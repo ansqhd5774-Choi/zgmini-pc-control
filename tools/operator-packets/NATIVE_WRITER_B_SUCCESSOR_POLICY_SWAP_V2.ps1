@@ -80,7 +80,7 @@ function Owner-Host {
  if($v.total_count -ne @($v.variables).Count){Stop-S 'NATIVE_SUCCESSOR_VARIABLE_READ_STOP'}
  foreach($n in @('ZGMINI_CI_NATIVE_WRITER_B_ENABLED','ZGMINI_CI_NATIVE_WRITER_B_PUBLIC_ENABLED','ZGMINI_CI_NATIVE_WRITER_B_EXEC_ENABLED')){
   $found=@($v.variables|Where-Object {$_.name -ceq $n})
-  if($found.Count -gt 1 -or ($found.Count -eq 1 -and $found[0].value -cne 'true')){Stop-S 'NATIVE_SUCCESSOR_VARIABLE_PREIMAGE_STOP'}
+  if($found.Count -ne 1 -or $found[0].value -cne 'true'){Stop-S 'NATIVE_SUCCESSOR_VARIABLE_PREIMAGE_STOP'}
  };return $hn
 }
 function Remote-Json([string]$path){
@@ -177,6 +177,15 @@ try{
   $priorReceipt.requestSha256 -cne '15fe91a91915e10551698de38200ff7c1f354fdae61ce117248b31182c8f35fa' -or
   $priorReceipt.status -cne 'POLICY_INSTALLED_VERIFIED' -or $priorReceipt.hosts.Count -ne 2){
   Stop-S 'NATIVE_SUCCESSOR_PRIOR_RECEIPT_EFFECT_STOP'
+ }
+ foreach($hostName in @('PC','DESKTOP-N62L0NG')){
+  $hr=@($priorReceipt.hosts|Where-Object {$_.host -ceq $hostName})
+  if($hr.Count -ne 1 -or $hr[0].status -cne 'SCOPE_INSTALLED_VERIFIED' -or
+   $hr[0].scopeSha256 -cne $OldScope -or $hr[0].policySha256 -cne $OldPolicy -or
+   $hr[0].aclVerified -ne $true -or $hr[0].backupVerified -ne $true -or
+   $hr[0].independentOperatorVerified -ne $true){
+   Stop-S 'NATIVE_SUCCESSOR_PRIOR_RECEIPT_HOST_STOP'
+  }
  }
  $backup=$root+'.successor-backup-'+$OldScope
  $stage=$root+'.successor-stage-'+$NewScopeSha256
