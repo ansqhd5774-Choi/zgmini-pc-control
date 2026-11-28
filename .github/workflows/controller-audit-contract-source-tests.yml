@@ -46,12 +46,12 @@ jobs:
         run: |
           git show-ref --verify --quiet refs/remotes/origin/codex/controller-operating-audit-selective-one-20261128
           if ($LASTEXITCODE -ne 0) { throw 'HISTORICAL_CONTROLLER_AUDIT_BRANCH_MISSING' }
-          git cat-file -e 555f95708984580cd7d5a0fd05a80b718e867710^{commit}
-          if ($LASTEXITCODE -ne 0) { throw 'CONTROLLER_AUDIT_BASE_COMMIT_MISSING' }
-          git cat-file -e cde1dd372210e4658ae348cb9e2577967cb11634^{commit}
-          if ($LASTEXITCODE -ne 0) { throw 'CONTROLLER_AUDIT_TARGET_COMMIT_MISSING' }
-          git cat-file -e 89430d68db34716c355f60126a0ed6c1f0753c84^{commit}
-          if ($LASTEXITCODE -ne 0) { throw 'CONTROLLER_AUDIT_MAIN_SOURCE_COMMIT_MISSING' }
+          $baseType = git cat-file -t '555f95708984580cd7d5a0fd05a80b718e867710'
+          if ($LASTEXITCODE -ne 0 -or $baseType -ne 'commit') { throw 'CONTROLLER_AUDIT_BASE_COMMIT_MISSING' }
+          $targetType = git cat-file -t 'cde1dd372210e4658ae348cb9e2577967cb11634'
+          if ($LASTEXITCODE -ne 0 -or $targetType -ne 'commit') { throw 'CONTROLLER_AUDIT_TARGET_COMMIT_MISSING' }
+          $mainSourceType = git cat-file -t '89430d68db34716c355f60126a0ed6c1f0753c84'
+          if ($LASTEXITCODE -ne 0 -or $mainSourceType -ne 'commit') { throw 'CONTROLLER_AUDIT_MAIN_SOURCE_COMMIT_MISSING' }
       - name: Run Controller audit source and approval contract tests
         run: >-
           node --test --test-concurrency=1
