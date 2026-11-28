@@ -89,6 +89,27 @@ export function summarizeZizmorJsonRuleIds(...streams){
  return [...ids].sort();
 }
 
+export function summarizeZizmorSarifRuleIds(stdout){
+ if(typeof stdout!=='string'||stdout.length>8*1024*1024)
+  throw Error('ZIZMOR_FINDING_METADATA_UNSAFE');
+ let doc;try{doc=JSON.parse(stdout);}catch{throw Error('ZIZMOR_FINDING_METADATA_UNSAFE');}
+ if(doc?.version!=='2.1.0'||!Array.isArray(doc.runs)||doc.runs.length>16)
+  throw Error('ZIZMOR_FINDING_METADATA_UNSAFE');
+ const ids=new Set();let count=0;
+ for(const run of doc.runs){
+  if(!Array.isArray(run?.results)||run.results.length>1000)
+   throw Error('ZIZMOR_FINDING_METADATA_UNSAFE');
+  for(const result of run.results){
+   count++;
+   const id=result?.ruleId;
+   if(count>1000||typeof id!=='string'||!/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(id))
+    throw Error('ZIZMOR_FINDING_METADATA_UNSAFE');
+   ids.add(id);
+  }
+ }
+ return [...ids].sort();
+}
+
 export function summarizeZizmorFindings(stdout){
  if(typeof stdout!=='string'||stdout.length>8*1024*1024)
   throw Error('ZIZMOR_FINDING_METADATA_UNSAFE');
@@ -168,6 +189,19 @@ export async function auditChangedActions(){
          ids=summarizeZizmorRuleIds(plain.stdout??'',plain.stderr??'');
          console.log('ZIZMOR_PLAIN_DIAGNOSTIC_STATUS='+
            String(plain.error?'EXEC':(plain.status??'UNKNOWN')));
+         const plainIds=ids;
+         if(!plainIds.length){
+           const sarif=spawnSync(exe,['--offline','--strict-collection',
+             '--min-severity=medium','--min-confidence=high','--color=never',
+             '--format=sarif',...files],{
+               cwd:process.cwd(),windowsHide:true,stdio:'pipe',encoding:'utf8',
+               timeout:120000,maxBuffer:8*1024*1024});
+           let sarifIds=[];
+           try{sarifIds=summarizeZizmorSarifRuleIds(sarif.stdout??'');}catch{}
+           if(sarifIds.length)console.log('ZIZMOR_SARIF_RULE_IDS='+sarifIds.join(','));
+           console.log('ZIZMOR_SARIF_DIAGNOSTIC_STATUS='+
+             String(sarif.error?'EXEC':(sarif.status??'UNKNOWN')));
+         }
          const streams=classifyZizmorJsonStreams(audit.stdout??'',audit.stderr??'');
          console.log('ZIZMOR_JSON_STREAMS stdout='+streams[0]+' stderr='+streams[1]);
        }
