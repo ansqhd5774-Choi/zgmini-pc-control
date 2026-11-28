@@ -69,7 +69,7 @@ function Check-RunnerIdentity([string]$hn){
   })
   if($service.Count -ne 1){Stop-S 'NATIVE_SUCCESSOR_RUNNER_SERVICE_STOP'}
   $account=[string]$service[0].StartName
-  if($account.StartsWith('.\\')){$account=$hn+'\\'+$account.Substring(2)}
+  if($account.StartsWith('.\')){$account=$hn+'\'+$account.Substring(2)}
   $sid=([Security.Principal.NTAccount]::new($account)).Translate([Security.Principal.SecurityIdentifier]).Value
   if($sid -cne $RunnerSid){Stop-S 'NATIVE_SUCCESSOR_RUNNER_SID_STOP'}
   $matched=$true
@@ -238,6 +238,7 @@ try{
   if($new.policy.approvedRequestSha256 -eq '15fe91a91915e10551698de38200ff7c1f354fdae61ce117248b31182c8f35fa' -or
    -not [IO.Path]::IsPathRooted($SuccessorClaimPath)){Stop-S 'NATIVE_SUCCESSOR_REQUEST_OR_CLAIM_STOP'}
   $claim=[IO.Path]::GetFullPath($SuccessorClaimPath)
+  Check-PlainPath ([IO.Path]::GetDirectoryName($claim))
   if(($hn -eq 'PC' -and -not $claim.StartsWith('E:\ZGmini\data\pc-writer\',[StringComparison]::OrdinalIgnoreCase)) -or
    ($hn -eq 'DESKTOP-N62L0NG' -and -not $claim.StartsWith('C:\ProgramData\ZGMINI-CI\',[StringComparison]::OrdinalIgnoreCase)) -or
    -not [IO.Path]::GetFileName($claim).Contains($rq.requestId) -or (Test-Path -LiteralPath $claim)){
@@ -257,6 +258,7 @@ try{
    beforeScopeSha256=$OldScope;afterScopeSha256=$NewScopeSha256;backup=$backup;stage=$stage;requestId=$rq.requestId;
    priorProofSha256=$OldProof;priorReceiptSha256=$OldReceipt;createdAt=[DateTime]::UtcNow.ToString('o')}
   Write-Once $intent ([Text.Encoding]::UTF8.GetBytes(($journal|ConvertTo-Json -Compress)))
+  if(Test-Path -LiteralPath $claim){Stop-S 'NATIVE_SUCCESSOR_CLAIM_CHANGED_BEFORE_SWAP_STOP'}
   [IO.Directory]::Move($root,$backup)
   try{
    [IO.Directory]::Move($stage,$root);Check-NewRoot $root $hn;Check-OldRoot $backup $hn
@@ -317,6 +319,7 @@ try{
    $journal.afterScopeSha256 -cne $NewScopeSha256 -or -not $journal.requestId){Stop-S 'NATIVE_SUCCESSOR_ROLLBACK_INTENT_STOP'}
   if(-not [IO.Path]::IsPathRooted($SuccessorClaimPath)){Stop-S 'NATIVE_SUCCESSOR_ROLLBACK_CLAIM_PATH_STOP'}
   $claim=[IO.Path]::GetFullPath($SuccessorClaimPath)
+  Check-PlainPath ([IO.Path]::GetDirectoryName($claim))
   if(($hn -eq 'PC' -and -not $claim.StartsWith('E:\ZGmini\data\pc-writer\',[StringComparison]::OrdinalIgnoreCase)) -or
    ($hn -eq 'DESKTOP-N62L0NG' -and -not $claim.StartsWith('C:\ProgramData\ZGMINI-CI\',[StringComparison]::OrdinalIgnoreCase)) -or
    -not [IO.Path]::GetFileName($claim).Contains($journal.requestId)){
