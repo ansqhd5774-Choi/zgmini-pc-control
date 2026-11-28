@@ -281,3 +281,36 @@ test('Controller pre-admission failure never logs raw diagnostic code',async()=>
  assert.deepEqual(projected,{status:'BLOCKED',code:'PUBLIC_LOCAL_RESULT_REDACTED'});
  assert.doesNotMatch(JSON.stringify(projected),/DO_NOT_PUBLISH_TEST_SECRET/);
 });
+
+
+// Runtime #4481: the installed scoped A completed successfully, but the
+// hosted observer denied its legitimate nine-field request shape.
+const scopedRequest=()=>({...request(),operation:'writer-install-preimage-readonly',
+ preimageManifestPath:'approvals/writer-preimage/us-breadth-r2-backfill-20261127.json',
+ preimageManifestSha256:'a'.repeat(64)});
+test('scoped Writer A preimage is a source-only candidate without approval authority',()=>{
+ const s=good();s.event.issue.body=JSON.stringify(scopedRequest());
+ const out=assessPublicPcJobCandidate(s);
+ assert.equal(out.status,'CANDIDATE_ONLY');
+ for(const k of ['executionAuthorized','selfHostedAuthorized','controllerBAuthorized','approvalVerified'])
+  assert.equal(out[k],false,k);
+ assert.equal(out.sourceOnly,true);
+ assert.equal(out.operationalWrites,0);
+ assert.equal(out.requestDigest,createHash('sha256').update(s.event.issue.body).digest('hex'));
+ assert.doesNotMatch(JSON.stringify(out),/preimageManifest|writer-preimage/);
+});
+for(const [name,change] of [
+ ['missing path',r=>delete r.preimageManifestPath],
+ ['missing digest',r=>delete r.preimageManifestSha256],
+ ['wrong operation',r=>r.operation='runner-smoke'],
+ ['B operation',r=>r.operation='controller-update'],
+ ['path traversal',r=>r.preimageManifestPath='approvals/writer-preimage/../elsewhere.json'],
+ ['foreign root',r=>r.preimageManifestPath='approvals/writer-updates/fixture.json'],
+ ['invalid digest',r=>r.preimageManifestSha256='a'.repeat(63)],
+ ['unknown field',r=>r.extra=true],
+ ['nonstring path',r=>r.preimageManifestPath=['approvals/writer-preimage/fixture.json']]
+])test('scoped A candidate rejects '+name,()=>{
+ const s=good(),r=scopedRequest();change(r);
+ s.event.issue.body=JSON.stringify(r);
+ deny(s,'PUBLIC_PC_JOB_CONTRACT_DENIED');
+});
