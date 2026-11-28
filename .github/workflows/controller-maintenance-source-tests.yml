@@ -675,8 +675,7 @@ jobs:
       github.repository == 'ansqhd5774-Choi/zgmini-pc-control' &&
       github.event.repository.private == false &&
       github.event.pull_request.head.repo.full_name == github.repository &&
-      github.event.pull_request.user.login == 'ansqhd5774-Choi' &&
-      contains(github.event.pull_request.changed_files, 'tools/operator-packets/NATIVE_WRITER_B_SUCCESSOR_POLICY_SWAP_ONCE.ps1')
+      github.event.pull_request.user.login == 'ansqhd5774-Choi'
     runs-on: windows-latest
     timeout-minutes: 2
     permissions:
