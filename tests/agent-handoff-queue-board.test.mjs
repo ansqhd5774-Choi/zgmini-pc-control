@@ -206,6 +206,23 @@ test('runner requires authenticated workflow provenance and never grants arbitra
   assert.throws(()=>validateBoardEvent(scheduled,{...scheduleEnv,GITHUB_REF:'refs/heads/dev'}),/SCHEDULE_PROVENANCE_STOP/);
   assert.throws(()=>validateBoardEvent({...scheduled,repository:{...scheduled.repository,private:false}},scheduleEnv),/EVENT_SCOPE_STOP/);
 });
+
+test('Public scheduled Board event admits only the exact repository Owner and cron',()=>{
+  const repository={full_name:HANDOFF_REPOSITORY,id:1442936296,private:false,
+    owner:{id:327938088,login:HANDOFF_OWNER}};
+  const event={repository,schedule:BOARD_CRON};
+  const env={GITHUB_REPOSITORY:HANDOFF_REPOSITORY,GITHUB_EVENT_PATH:'event.json',
+    GITHUB_EVENT_NAME:'schedule',GITHUB_REF:'refs/heads/main',GITHUB_ACTOR:HANDOFF_OWNER};
+  assert.doesNotThrow(()=>validateBoardEvent(event,env));
+  assert.throws(()=>validateBoardEvent({...event,repository:{...repository,id:1}},env),/EVENT_SCOPE_STOP/);
+  assert.throws(()=>validateBoardEvent({...event,repository:{...repository,owner:{id:1,login:'intruder'}}},env),/EVENT_SCOPE_STOP/);
+  assert.throws(()=>validateBoardEvent({...event,schedule:'* * * * *'},env),/SCHEDULE_PROVENANCE_STOP/);
+  const workflow=read('agent-handoff-queue-board.yml');
+  assert.match(workflow,/github\.event\.repository\.id == 1442936296/);
+  assert.match(workflow,/github\.event\.repository\.owner\.id == 327938088/);
+  assert.match(workflow,/github\.actor == 'ansqhd5774-Choi'/);
+});
+
 test('read-only collector uses exact inventory/readback and fails when issue changes',async()=>{
   const f=fixture();
   const io={listIssues:async()=>[structuredClone(f.issue)],
