@@ -1,0 +1,29 @@
+name: Public Migration Matrix Source Tests
+on:
+  push:
+    branches: [codex/public-migration-matrix-20261129]
+  pull_request:
+    paths:
+      - 'docs/operations/public-migration-matrix.md'
+      - 'docs/operations/public-migration-matrix.json'
+      - 'tests/public-migration-matrix.test.mjs'
+      - '.github/workflows/public-migration-matrix-source-tests.yml'
+permissions:
+  contents: read
+concurrency:
+  group: public-migration-matrix-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  matrix-integrity:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Validate 58-workflow matrix integrity and safety classification
+        run: node --test tests/public-migration-matrix.test.mjs
