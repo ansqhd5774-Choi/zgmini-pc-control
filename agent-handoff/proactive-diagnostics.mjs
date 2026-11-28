@@ -11,7 +11,7 @@ export const SCOUT_POLICY=Object.freeze({
   maxShardPages:4,
   maxJobsPerRun:100,
   ledgerIssueNumber:1743,
-  schedule:'10,25,40,55 * * * *'
+  schedule:'9,24,39,54 * * * *'
 });
 const dayMs=24*60*60*1000;
 const stop=code=>{throw Error('PROACTIVE_DIAG_'+code);};
