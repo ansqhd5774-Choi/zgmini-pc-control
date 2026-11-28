@@ -75,8 +75,7 @@ export function validateFailureIntakeFollowup(event,env,job){
 }
 
 export function validateBoardEvent(event,env) {
-  if(!event||event.repository?.private!==true||
-    event.repository.full_name!==HANDOFF_REPOSITORY||
+  if(!event||!isAllowedHandoffRepository(event.repository)||
     env.GITHUB_REPOSITORY!==HANDOFF_REPOSITORY||!env.GITHUB_EVENT_PATH)
     fail('EVENT_SCOPE_STOP');
   // The workflow's needs dependency verifies selection success. Recheck the
