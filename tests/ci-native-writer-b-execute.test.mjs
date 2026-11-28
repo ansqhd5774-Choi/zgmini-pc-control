@@ -374,7 +374,8 @@ test('real isolated Git checkouts keep the approved runtime after receipt public
  t.after(()=>fs.rmSync(temp,{recursive:true,force:true}));
  const source=path.join(temp,'source'),workspace=path.join(temp,'dispatch');
  const git=(cwd,...args)=>execFileSync('git',['-C',cwd,...args],
-  {encoding:'utf8',stdio:['ignore','pipe','pipe'],windowsHide:true}).trim();
+  {encoding:'utf8',stdio:['ignore','pipe','pipe'],windowsHide:true,
+   env:isolatedGitEnvironment(process.env)}).trim();
  const commit=(cwd,message)=>git(cwd,'-c','user.name=Source fixture',
   '-c','user.email=fixture@example.invalid','-c','commit.gpgsign=false','commit','-m',message);
  fs.mkdirSync(source);
