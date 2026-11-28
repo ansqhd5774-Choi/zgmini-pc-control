@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import {POLICY_INSTALL as F,policyDigest as hash} from '../ci-approval/native-policy-install.mjs';
 import {
  make4135SuccessorRequestBytes,prepare4135ActivatedSuccessor,
@@ -46,10 +47,11 @@ test('#4135 successor Owner plan requires authenticated active predecessor evide
 
 test('#4135 successor Owner finalization refuses partial host evidence',()=>{
  const requestBytes=originalRequest;
+ const approvalBytes=fs.readFileSync(new URL('../'+F.approvalPath,import.meta.url));
  const scopeBytes=Buffer.from(JSON.stringify({
   schema:'ZGMINI_CI_NATIVE_READONLY_SCOPE_V1',
   policy:{approvedRequestSha256:hash(requestBytes)},
-  approvalBytesBase64:Buffer.from('approved').toString('base64'),
+  approvalBytesBase64:approvalBytes.toString('base64'),
   requestBytesBase64:requestBytes.toString('base64')
  })+'\n');
  const plan={
@@ -59,5 +61,5 @@ test('#4135 successor Owner finalization refuses partial host evidence',()=>{
  };
  assert.throws(()=>finalize4135ActivatedSuccessor({
   packagePlan:plan,hostReports:[{host:'PC'},{}]
- }),/NATIVE_POLICY_SUCCESSOR_HOST_REPORT_STOP/);
+ }),/NATIVE_POLICY_SUCCESSOR_HOST_IDENTITY_STOP/);
 });
