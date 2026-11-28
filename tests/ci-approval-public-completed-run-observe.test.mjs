@@ -26,17 +26,21 @@ const env=()=>({GITHUB_EVENT_NAME:'workflow_run',GITHUB_REPOSITORY:REPO,
  RUNNER_ENVIRONMENT:'github-hosted'});
 
 const SOURCE_PATH='.github/workflows/controller-maintenance-source-tests.yml';
-const PIN='8e9f795a3c63601b698a37b7b0e478950b67083f';
+const PIN='4f48158141dc5a63c2b2554a1e3f04fd4f71df66';
 const sourceBytes=readFileSync(new URL('../'+SOURCE_PATH,import.meta.url));
 const reviewedWorkflow=()=>({type:'file',path:SOURCE_PATH,encoding:'base64',sha:PIN,
  content:sourceBytes.toString('base64')});
-const jobs=e=>({total_count:2,jobs:[
+const jobs=e=>({total_count:3,jobs:[
  {id:991,run_id:e.workflow_run.id,name:'public-source-only',status:'completed',
   conclusion:'success',steps:[
    {name:'Verify exact public source-only event origin',status:'completed',conclusion:'success'},
    {name:'Verify public source/runner isolation and deferred B approval',
     status:'completed',conclusion:'success'}]},
- {id:992,run_id:e.workflow_run.id,name:'source-only',status:'completed',conclusion:'skipped'}
+ {id:992,run_id:e.workflow_run.id,name:'source-only',status:'completed',conclusion:'skipped'},
+ {id:993,run_id:e.workflow_run.id,name:'successor-windows-powershell-parse',status:'completed',
+  conclusion:'success',steps:[
+   {name:'Parse activated successor operator packet with Windows PowerShell 5.1',
+    status:'completed',conclusion:'success'}]}
 ]});
 const proof=e=>({getJobs:async()=>jobs(e),getWorkflow:async()=>reviewedWorkflow()});
 
@@ -131,10 +135,17 @@ test('success without the authenticated job or workflow read cannot count',async
 
 for(const [name,mutate] of [
  ['missing job',x=>{x.jobs=[];x.total_count=0;}],
- ['truncated first page',x=>{x.total_count=3;}],
- ['duplicate successful job',x=>{x.jobs[1]={...x.jobs[0],id:999};}],
+ ['truncated first page',x=>{x.total_count=4;}],
+ ['unexpected job',x=>{x.jobs.push({...x.jobs[2],id:994,name:'unreviewed-extra-job'});x.total_count=4;}],
+ ['duplicate successful job',x=>{x.jobs.push({...x.jobs[0],id:999});x.total_count=4;}],
  ['public job skipped',x=>{x.jobs[0].conclusion='skipped';}],
  ['private job activated',x=>{x.jobs[1].conclusion='success';}],
+ ['Windows parser job missing',x=>{x.jobs.pop();x.total_count=2;}],
+ ['Windows parser job failed',x=>{x.jobs[2].conclusion='failure';}],
+ ['Windows parser step missing',x=>{x.jobs[2].steps=[];}],
+ ['Windows parser step failed',x=>{x.jobs[2].steps[0].conclusion='failure';}],
+ ['Windows parser run binding mismatch',x=>{x.jobs[2].run_id++;}],
+ ['Windows parser duplicate step',x=>{x.jobs[2].steps.push({...x.jobs[2].steps[0]});}],
  ['wrong run binding',x=>{x.jobs[0].run_id++;}],
  ['missing security step',x=>{x.jobs[0].steps.pop();}],
  ['failed security step',x=>{x.jobs[0].steps[0].conclusion='failure';}],

@@ -16,6 +16,7 @@ on:
       - 'ZGMINI W04 DOL Manual Source Tests'
       - 'SEC Core Structural Insert Contract (source-only)'
       - 'ZGMINI Agent Handoff PR Evidence CI'
+      - 'ZGMINI CI Controller B Submission'
     types: [completed]
 permissions:
   contents: read
@@ -35,7 +36,9 @@ jobs:
       github.event.workflow_run.head_repository.full_name == github.repository &&
       (github.event.workflow_run.event == 'pull_request' ||
        github.event.workflow_run.event == 'push' ||
-       github.event.workflow_run.event == 'workflow_dispatch') &&
+       github.event.workflow_run.event == 'workflow_dispatch' ||
+       (github.event.workflow_run.event == 'workflow_run' &&
+        github.event.workflow_run.name == 'ZGMINI CI Controller B Submission')) &&
       github.event.workflow_run.status == 'completed' &&
       (github.event.repository.private == true ||
        (github.event.repository.id == 1442936296 &&

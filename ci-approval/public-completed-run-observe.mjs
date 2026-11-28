@@ -12,7 +12,7 @@ const SOURCE_WORKFLOW_ID=416355595;
 const SOURCE_PATH='.github/workflows/controller-maintenance-source-tests.yml';
 // Reviewed source-workflow Git blob for the exact run revision. A PR editing this
 // workflow must review the complete bytes before aligning this pin and its fixture.
-const SOURCE_WORKFLOW_BLOB='8e9f795a3c63601b698a37b7b0e478950b67083f';
+const SOURCE_WORKFLOW_BLOB='4f48158141dc5a63c2b2554a1e3f04fd4f71df66';
 export const PUBLIC_SOURCE_CI=Object.freeze({id:SOURCE_WORKFLOW_ID,path:SOURCE_PATH,blobSha:SOURCE_WORKFLOW_BLOB});
 const REQUIRED_STEPS=Object.freeze([
  'Verify exact public source-only event origin',
@@ -36,21 +36,31 @@ const validRun=r=>isId(r?.id)&&isId(r.run_attempt)&&
   r.head_repository.full_name===REPO;
 
 function exactPublicJobProof(data,runId){
- if(!data||data.total_count!==2||!Array.isArray(data.jobs)||data.jobs.length!==2)
+ // The reviewed source workflow has exactly three jobs. Require all three
+ // by immutable name and outcome; never accept an unexpected/missing job.
+ if(!data||data.total_count!==3||!Array.isArray(data.jobs)||data.jobs.length!==3)
   return false; // First-page truncation or unexpected new jobs is not proof.
  const publicJobs=data.jobs.filter(j=>j?.name==='public-source-only');
  const privateJobs=data.jobs.filter(j=>j?.name==='source-only');
- if(publicJobs.length!==1||privateJobs.length!==1)return false;
- const [job]=publicJobs,[privateJob]=privateJobs;
+ const parserJobs=data.jobs.filter(j=>j?.name==='successor-windows-powershell-parse');
+ if(publicJobs.length!==1||privateJobs.length!==1||parserJobs.length!==1)return false;
+ const [job]=publicJobs,[privateJob]=privateJobs,[parserJob]=parserJobs;
  if(!isId(job.id)||job.run_id!==runId||job.status!=='completed'||
     job.conclusion!=='success'||!Array.isArray(job.steps)||
     !isId(privateJob.id)||privateJob.run_id!==runId||
-    privateJob.status!=='completed'||privateJob.conclusion!=='skipped')return false;
+    privateJob.status!=='completed'||privateJob.conclusion!=='skipped'||
+    !isId(parserJob.id)||parserJob.run_id!==runId||
+    parserJob.status!=='completed'||parserJob.conclusion!=='success'||
+    !Array.isArray(parserJob.steps))return false;
  for(const name of REQUIRED_STEPS){
   const steps=job.steps.filter(x=>x?.name===name);
   if(steps.length!==1||steps[0].status!=='completed'||steps[0].conclusion!=='success')
    return false;
  }
+ const parseSteps=parserJob.steps.filter(x=>
+  x?.name==='Parse activated successor operator packet with Windows PowerShell 5.1');
+ if(parseSteps.length!==1||parseSteps[0].status!=='completed'||
+    parseSteps[0].conclusion!=='success')return false;
  return true;
 }
 export function exactReviewedWorkflowBlob(file){

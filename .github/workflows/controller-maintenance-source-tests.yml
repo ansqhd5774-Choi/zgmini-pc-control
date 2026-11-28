@@ -285,6 +285,9 @@ on:
       - 'ci-approval/native-policy-successor-owner.mjs'
       - 'tests/ci-native-policy-successor-owner.test.mjs'
       - '.github/workflows/controller-maintenance-source-tests.yml'
+      - 'scripts/ci-failure-issue.mjs'
+      - 'tests/ci-failure-issue.test.mjs'
+      - '.github/workflows/ci-failure-issue-intake.yml'
 permissions:
   contents: read
 concurrency:
@@ -341,6 +344,7 @@ jobs:
           node --test --test-concurrency=1 tests/ci-approval-public-completed-run-observe.test.mjs
           node --test --test-concurrency=1 tests/supervisor-orphan-six-b-receiver-source.test.mjs
           node --test --test-concurrency=1 tests/supervisor-status-write.test.mjs
+          node --test --test-concurrency=1 tests/ci-failure-issue.test.mjs
   source-only:
     if: >-
       github.repository == 'ansqhd5774-Choi/zgmini-pc-control' &&
