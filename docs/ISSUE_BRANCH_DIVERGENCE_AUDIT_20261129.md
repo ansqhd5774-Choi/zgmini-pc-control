@@ -470,3 +470,27 @@ This work changed source, tests, CI reporting, and Issue lifecycle records only.
 - #2427 and #2426 remain monitoring shard records.
 - Repository `ansqhd5774-Choi/zgmini` currently returned no OPEN PRs or Issues in the search performed this turn.
 - No PC, Writer, Controller, Runner Group, Actions Variable, policy, ACL, Proof, Claim, backup or host effect occurred in this issue lifecycle pass.
+
+
+## Section 110 — PR #4638 merge correction and latest main (2026-11-29)
+
+PR #4638 was merged by the repository Owner at `2026-11-28T18:29:44Z`:
+- Merge commit / current main: `cf8bf8b0a1acab9493a52d71fc2086ea58cc9235`.
+- Final exact PR HEAD: `985fa15ffeb16e0a8ede796f9a1bb9d323d36089`.
+- The final review identified a missing numeric Owner ID readback in `agent-handoff/work-progress-broker.mjs`; same-login/different-ID now fails before any progress receipt POST.
+- Source Tests [46176039215](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/46176039215) SUCCESS, Windows PowerShell 5.1 parse SUCCESS.
+- Public Secret Scan [46176039317](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/46176039317) SUCCESS.
+- C996 [46176039220](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/46176039220) SUCCESS.
+- Source group counts: 430/430, Native A preview 235/235, Agent Handoff lifecycle/result 193/193; fail 0 across reported groups.
+- This supersedes the earlier entry that left PR #4638 waiting for independent review.
+
+Additional current state:
+- #4566 and duplicate diagnostic #4639 closed after exact fingerprint recovery via #4637; exact finding matches the already merged #4572 fingerprint entry.
+- PR #4637 forensic diagnostic closed without merge.
+- PR #4535 closed without merge: request `310c8035-7cbb-4158-afde-f759a95c852b` and effect key `897b1d234def5a06a57fc36fe1c07f66e1cafa97bd5097defdb2e8608a8e0c65` were already consumed; Receiver `46165285983` failed preflight; do not replay. Issue #4135 remains OPEN/incomplete.
+- PR #4396 is merged at `987f83158cc4b1c5cfac02b3be09a91c21e757b8`.
+- PR #4635 is merged at `5a09efc0806d217559fc5dc42b37ce8fea1f7099`.
+- PR #4602 is merged at `3ccbc59bf40719ce4544966dc681d363b6e9d658`.
+- Second repository `ansqhd5774-Choi/zgmini` had no OPEN PR or Issue returned in this checkpoint search.
+
+No PC/Writer/Controller operations, Runner Group changes, Actions variable changes, policy/ACL/Proof/Claim/backup mutations or host effects occurred in this lifecycle update.
