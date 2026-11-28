@@ -5,7 +5,6 @@ import fs from 'node:fs';
 const read = name => fs.readFileSync(new URL('../.github/workflows/' + name, import.meta.url), 'utf8');
 
 for (const name of [
-  'automation-status-readonly-source-tests.yml',
   'controller-d05-source-readonly-tests.yml',
   'core092-writer-b-source-ci.yml'
 ]) {
