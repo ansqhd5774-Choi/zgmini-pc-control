@@ -372,3 +372,18 @@ test('failure intake excludes ineligible events and public repository mismatches
   assert.ok(guard.includes(condition),condition);
  assert.match(yml,/    concurrency:\n      group: ci-failure-issue-intake\n      queue: max\n      cancel-in-progress: false/);
 });
+
+
+test('SEC source-only checks supersede stale PRs without sharing a lane or retaining credentials',()=>{
+ const cases=[['sec-core-fourfile-writer-b-ci.yml','sec-core-fourfile-pr','node --test tests/sec-core-fourfile-b-approval.test.mjs tests/sec-core-structural-insertion.test.mjs'],['sec-core-structural-insert-test.yml','sec-core-structural-pr','node --test tests/sec-core-structural-insertion.test.mjs']];
+ for(const [file,lane,command] of cases){
+  const yml=fs.readFileSync(new URL('../.github/workflows/'+file,import.meta.url),'utf8');
+  assert.ok(yml.includes('concurrency:\n  group: '+lane+'-'+String.fromCharCode(36)+'{{ github.event.pull_request.number }}\n  cancel-in-progress: true'));
+  assert.match(yml,/^  contents: read$/m);
+  assert.match(yml,/^  pull_request:/m);
+  assert.doesNotMatch(yml,/^  (issues|push|workflow_dispatch|schedule):/m);
+  assert.match(yml,/persist-credentials: false/);
+  assert.ok(yml.includes(command));
+  assert.doesNotMatch(yml,/self-hosted|issues: write/);
+ }
+});
