@@ -39,7 +39,7 @@ test('successor swap stages, backs up, journals and verifies protected readback'
   "NATIVE_SUCCESSOR_RESTORED_STOP",
   "NATIVE_SUCCESSOR_ROLLBACK_RECEIPT_EXISTS_STOP",
   "NATIVE_SUCCESSOR_PRIOR_RECEIPT_HOST_STOP",
-  "NATIVE_SUCCESSOR_CLAIM_ALREADY_EXISTS_STOP"
+  "NATIVE_SUCCESSOR_CLAIM_STATE_STOP"
  ]) assert.ok(source.includes(token),token);
  assert.match(source,/SetAccessRuleProtection\(\$true,\$false\)/);
  assert.match(source,/FileMode\]::CreateNew/);
@@ -70,4 +70,16 @@ test('operator packet contains no Actions variable writes or dispatch commands',
  assert.doesNotMatch(source,/workflow_dispatch|actions\/variables['"]/i);
  assert.doesNotMatch(source,/gh\s+api\s+--method\s+(POST|PATCH|PUT|DELETE)/i);
  assert.doesNotMatch(source,/writerChanged\s*=\s*\$true|dispatched\s*=\s*\$true/i);
+});
+
+test('successor packet requires all live activation variables and exact two-host prior receipt',()=>{
+ assert.match(source,/\$found\.Count -ne 1/);
+ assert.match(source,/NATIVE_SUCCESSOR_PRIOR_RECEIPT_HOST_STOP/);
+ assert.match(source,/ZGMINI_NATIVE_POLICY_INSTALL_RECEIPT_V1/);
+ assert.match(source,/ZGMINI_CI_NATIVE_POLICY_INSTALLED_PROOF_V1/);
+});
+test('swap transaction records the fresh request id and rollback reconciles stage or root',()=>{
+ assert.match(source,/requestId=\$rq\.requestId/);
+ assert.match(source,/elseif\(Test-Path -LiteralPath \$stage\)/);
+ assert.match(source,/NATIVE_SUCCESSOR_ROLLBACK_RECEIPT_EXISTS_STOP/);
 });
