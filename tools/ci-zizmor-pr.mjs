@@ -52,6 +52,34 @@ export function summarizeZizmorRuleIds(stdout,stderr){
  return [...ids].sort();
 }
 
+// Extract only rule identity and validated repository-relative source locations.
+// Never copy SARIF/JSON messages, snippets, or feature text into Actions logs.
+const SAFE_REPO_PATH=/^[A-Za-z0-9._/-]{1,240}$/;
+export function summarizeZizmorFindings(stdout){
+ if(typeof stdout!=='string'||stdout.length>8*1024*1024)
+  throw Error('ZIZMOR_FINDING_METADATA_UNSAFE');
+ let rows;try{rows=JSON.parse(stdout);}catch{throw Error('ZIZMOR_FINDING_METADATA_UNSAFE');}
+ if(!Array.isArray(rows)||rows.length>1000)throw Error('ZIZMOR_FINDING_METADATA_UNSAFE');
+ const out=[];
+ for(const finding of rows){
+  const ruleId=finding?.ident;
+  if(typeof ruleId!=='string'||!/^[a-z][a-z0-9-]{0,79}$/.test(ruleId))
+   throw Error('ZIZMOR_FINDING_METADATA_UNSAFE');
+  const locs=Array.isArray(finding.locations)?finding.locations:[];
+  const primary=locs.find(x=>x?.symbolic?.kind==='Primary')??locs[0];
+  const rawPath=primary?.symbolic?.key?.Local?.verbatim_path;
+  const row=primary?.concrete?.location?.start_point?.row;
+  const file=typeof rawPath==='string'&&rawPath.startsWith('./')?rawPath.slice(2):rawPath;
+  if(typeof file!=='string'||!SAFE_REPO_PATH.test(file)||file.startsWith('/')||
+     file.split('/').some(part=>!part||part==='.'||part==='..')||
+     !Number.isSafeInteger(row)||row<0)
+   throw Error('ZIZMOR_FINDING_METADATA_UNSAFE');
+  out.push({ruleId,file,line:row+1});
+ }
+ return [...new Map(out.map(x=>[JSON.stringify([x.ruleId,x.file,x.line]),x])).values()]
+  .sort((a,b)=>a.file.localeCompare(b.file)||a.line-b.line||a.ruleId.localeCompare(b.ruleId));
+}
+
 function run(cmd,args){
  const p=spawnSync(cmd,args,{windowsHide:true,stdio:'pipe',encoding:'utf8',
    timeout:120000,maxBuffer:8*1024*1024});
@@ -81,14 +109,21 @@ export async function auditChangedActions(){
    const exe=binaries[0];
    // Only modified CI configuration; no token, API call, or source leakage.
    const audit=spawnSync(exe,['--offline','--strict-collection',
-      '--min-severity=medium','--min-confidence=high','--color=never',...files],{
+      '--min-severity=medium','--min-confidence=high','--color=never','--format=json-v1',...files],{
      cwd:process.cwd(),windowsHide:true,stdio:'pipe',encoding:'utf8',
      timeout:120000,maxBuffer:8*1024*1024});
    // Avoid echoing potentially sensitive action YAML excerpts or literals.
    if(audit.error||audit.status!==0){
-     const ids=summarizeZizmorRuleIds(audit.stdout??'',audit.stderr??'');
-     console.log(ids.length?'ZIZMOR_FINDING_RULE_IDS='+ids.join(','):
-       'ZIZMOR_FINDING_RULE_IDS_UNAVAILABLE');
+     let findings=[];
+     try{findings=summarizeZizmorFindings(audit.stdout??'');}catch{}
+     if(findings.length){
+       console.log('ZIZMOR_FINDING_METADATA_ONLY count='+findings.length+
+         ' findings='+findings.map(x=>x.ruleId+'@'+x.file+':'+x.line).join(','));
+     }else{
+       const ids=summarizeZizmorRuleIds(audit.stdout??'',audit.stderr??'');
+       console.log(ids.length?'ZIZMOR_FINDING_RULE_IDS='+ids.join(','):
+         'ZIZMOR_FINDING_RULE_IDS_UNAVAILABLE');
+     }
      throw Error('ZIZMOR_ACTION_SECURITY_FAILED_'+String(audit.status??'EXEC'));
    }
    console.log('PASS: zizmor audited '+files.length+' modified workflow/action file(s).');

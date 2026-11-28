@@ -4,7 +4,7 @@ import {createHash} from 'node:crypto';
 import {pathToFileURL} from 'node:url';
 
 export const REPO='ansqhd5774-Choi/zgmini-pc-control';
-export const WORKFLOWS=Object.freeze(["C996 R5 Readonly Source Checks","ZGMINI PC Secret Scan","ZGMINI Controller Maintenance Source Tests","W05 QFR Publication - Focused Source CI","Issue Lifecycle Eligibility (offline)","ZGMINI Automation Status Readonly Source Tests","ZGMINI CNN Sidecar B Source Contract CI","ZGMINI D05 Readonly Source Tests","ZGMINI 092 Writer B Source and Lineage Tests","SEC Core four-file Writer B approval source tests","ZGMINI W04 DOL Manual Source Tests","SEC Core Structural Insert Contract (source-only)","ZGMINI Agent Handoff PR Evidence CI","ZGMINI CI Controller B Submission"]);
+export const WORKFLOWS=Object.freeze(["C996 R5 Readonly Source Checks","ZGMINI PC Secret Scan","ZGMINI Controller Maintenance Source Tests","W05 QFR Publication - Focused Source CI","Issue Lifecycle Eligibility (offline)","ZGMINI Automation Status Readonly Source Tests","ZGMINI CNN Sidecar B Source Contract CI","ZGMINI D05 Readonly Source Tests","ZGMINI 092 Writer B Source and Lineage Tests","SEC Core four-file Writer B approval source tests","ZGMINI W04 DOL Manual Source Tests","SEC Core Structural Insert Contract (source-only)","ZGMINI Agent Handoff PR Evidence CI","ZGMINI CI Controller B Submission","ZGMINI CI Native Writer B Receiver Admission"]);
 // Public intake accepts only the existing source CI names and their reviewed file paths.
 const PUBLIC_REPO_ID=1442936296;
 const PUBLIC_WORKFLOW_PATHS=Object.freeze({
@@ -21,7 +21,8 @@ const PUBLIC_WORKFLOW_PATHS=Object.freeze({
   "ZGMINI W04 DOL Manual Source Tests": ".github/workflows/w04-r6-dol-manual-source-tests.yml",
   "SEC Core Structural Insert Contract (source-only)": ".github/workflows/sec-core-structural-insert-test.yml",
   "ZGMINI Agent Handoff PR Evidence CI": ".github/workflows/agent-handoff-pr-evidence.yml",
-  "ZGMINI CI Controller B Submission": ".github/workflows/ci-approval-controller-b.yml"
+  "ZGMINI CI Controller B Submission": ".github/workflows/ci-approval-controller-b.yml",
+  "ZGMINI CI Native Writer B Receiver Admission": ".github/workflows/ci-approved-writer-b-once.yml"
 });
 const exactPublicRepo=r=>r?.id===PUBLIC_REPO_ID&&r.full_name===REPO&&r.private===false;
 function publicRunIdentity(run){
@@ -127,6 +128,14 @@ export async function triage({event,repository=REPO,request}){
       (run.event==='workflow_run'&&run.name==='ZGMINI CI Controller B Submission'))||
     run.head_repository?.full_name!==REPO||
     run.status!=='completed'||!['failure','timed_out'].includes(run.conclusion))
+  return {state:'IGNORED'};
+ if(run.name==='ZGMINI CI Native Writer B Receiver Admission'&&
+    (run.workflow_id!==431989246||
+     run.path!=='.github/workflows/ci-approved-writer-b-once.yml'||
+     run.event!=='workflow_dispatch'||
+     run.actor?.login!=='github-actions[bot]'||run.actor?.id!==41898282||
+     run.head_branch!=='main'||run.head_repository?.id!==PUBLIC_REPO_ID||
+     run.head_repository?.full_name!==REPO))
   return {state:'IGNORED'};
  if(!goodId(run.id)||!goodId(run.run_attempt)||
     !/^[a-f0-9]{40}$/.test(run.head_sha??''))fail('RUN_IDENTITY_INVALID');
