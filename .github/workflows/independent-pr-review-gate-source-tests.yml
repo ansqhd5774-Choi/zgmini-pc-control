@@ -1,0 +1,33 @@
+name: Independent PR Review Gate Source Tests
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - 'tools/independent-pr-review-gate.mjs'
+      - 'tests/independent-pr-review-gate.test.mjs'
+      - '.github/workflows/independent-pr-approval-gate.yml'
+      - '.github/workflows/independent-pr-review-gate-source-tests.yml'
+permissions:
+  contents: read
+concurrency:
+  group: independent-pr-gate-source-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  review-gate-tests:
+    if: >-
+      github.repository == 'ansqhd5774-Choi/zgmini-pc-control' &&
+      github.event.repository.private == false &&
+      github.event.pull_request.base.ref == 'main' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Test independent reviewer eligibility and exact-head logic
+        run: node --test tests/independent-pr-review-gate.test.mjs
