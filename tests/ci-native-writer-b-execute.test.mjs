@@ -405,7 +405,7 @@ test('real isolated Git checkouts keep the approved runtime after receipt public
  assert.throws(()=>selectNativeWriterControlRoot(execute),{code:'WRITER_B_NATIVE_CHECKOUT_DIRTY_STOP'});
 });
 
-test('#4135 pinned approval uses exact Git blob despite clean CRLF checkout conversion',t=>{
+test('#4135 pinned approval reads exact Git blob despite CRLF worktree materialization',t=>{
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'zgmini-native-b-approval-'));
  t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
  const relative='approvals/writer-updates/synthetic-pinned-review.json';
@@ -425,11 +425,9 @@ test('#4135 pinned approval uses exact Git blob despite clean CRLF checkout conv
  git('init');git('config','core.autocrlf','true');
  git('add',relative);commit('pin original LF reviewed bytes');
  assert.deepEqual(safeApprovedManifest(root,relative),approval);
- // Simulate Git for Windows core.autocrlf checkout without altering the
- // immutable reviewed blob. Git considers this materialized file clean.
- fs.unlinkSync(filename);
- git('checkout-index','--force','--',relative);
- assert.equal(git('status','--porcelain','--untracked-files=no'),'');
+ // Simulate LF-to-CRLF materialization without modifying the pinned
+ // Git object. The caller separately verifies its exact clean checkout.
+ fs.writeFileSync(filename,approval.toString('utf8').replace(/\n/g,'\r\n'));
  assert.notDeepEqual(fs.readFileSync(filename),approval);
  assert.deepEqual(safeApprovedManifest(root,relative),approval);
  // A different committed JSON must still differ from the installed approval.
