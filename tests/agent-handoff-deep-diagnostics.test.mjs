@@ -156,9 +156,11 @@ test('workflow stays owner/schedule gated on isolated Windows without write to c
   assert.doesNotMatch(workflow,/^  workflow_run:/m);assert.match(workflow,/issues:/);assert.doesNotMatch(workflow,/^  push:/m);
   assert.match(workflow,/types: \[labeled\]/);
   assert.doesNotMatch(workflow,/contents: write|actions: write|pull_request:/);
-  const event={repository:{private:true,full_name:repo},schedule:DEEP_POLICY.schedule};
-  const env={GITHUB_REPOSITORY:repo,GITHUB_EVENT_PATH:'event.json',
-    GITHUB_REF:'refs/heads/main',GITHUB_EVENT_NAME:'schedule'};
+  const event={schedule:DEEP_POLICY.schedule};
+  const env={GITHUB_REPOSITORY:repo,GITHUB_REPOSITORY_ID:'1442936296',
+    GITHUB_REPOSITORY_OWNER:owner,GITHUB_REPOSITORY_OWNER_ID:'327938088',
+    GITHUB_EVENT_PATH:'event.json',GITHUB_REF:'refs/heads/main',
+    GITHUB_EVENT_NAME:'schedule',GITHUB_ACTOR:owner};
   assert.doesNotThrow(()=>validateDeepEvent(event,env));
   assert.throws(()=>validateDeepEvent({...event,schedule:'* * * * *'},env),/CRON/);
 });
@@ -367,7 +369,7 @@ test('Public scheduled Deep Diagnostics accepts exact trusted repository context
   const env={GITHUB_REPOSITORY:repo,GITHUB_REPOSITORY_ID:'1442936296',
     GITHUB_REPOSITORY_OWNER:'ansqhd5774-Choi',GITHUB_REPOSITORY_OWNER_ID:'327938088',
     GITHUB_EVENT_PATH:'event.json',GITHUB_REF:'refs/heads/main',
-    GITHUB_EVENT_NAME:'schedule',GITHUB_ACTOR:OWNER};
+    GITHUB_EVENT_NAME:'schedule',GITHUB_ACTOR:owner};
   assert.doesNotThrow(()=>validateDeepEvent(event,env));
   assert.throws(()=>validateDeepEvent(event,{...env,GITHUB_REPOSITORY_ID:'1'}),/SCOPE/);
   assert.throws(()=>validateDeepEvent(event,{...env,GITHUB_REPOSITORY_OWNER_ID:'1'}),/SCOPE/);
