@@ -89,6 +89,7 @@ test('fresh successor accepts unchanged verified source workflow bytes',()=>{
 
 import {review4135ConsumedActiveGeneration} from '../ci-approval/native-policy-successor-owner.mjs';
 import {prepare4135NextGenerationReview} from '../ci-approval/native-policy-successor-owner.mjs';
+import {review4135InstalledNextGeneration} from '../ci-approval/native-policy-successor-owner.mjs';
 import {execFileSync} from 'node:child_process';
 function consumedActiveFixture(){
  const priorBytes=execFileSync('git',['show','HEAD:'+PREV.receiptPath],{
@@ -174,6 +175,7 @@ test('next generation preserves predecessor evidence and remains review only',()
  assert.throws(()=>prepare4135NextGenerationReview({...args,successorRequestId:oldRequest.requestId}),/REQUEST_STOP/);
  assert.throws(()=>prepare4135NextGenerationReview({...args,nextPolicy:{...nextPolicy,effect:'A_READONLY'}}),/POLICY_STOP/);
  assert.throws(()=>prepare4135NextGenerationReview({...args,evidence:{...evidence,proofBytes:Buffer.from('{}')}}));
+ assert.throws(()=>review4135InstalledNextGeneration(args),/INSTALLED_LINEAGE_STOP/);
 });
 test('#4135 consumed active generation reconciles exact receipt dispatch and preflight without authority',()=>{
  const x=consumedActiveFixture();
