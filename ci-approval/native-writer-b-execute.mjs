@@ -58,7 +58,7 @@ export function readInstalledControllerSha({
  return metadata.controllerSourceSha;
 }
 
-function safeApprovedManifest(root,relative){
+export function safeApprovedManifest(root,relative){
  need(typeof root==='string'&&path.isAbsolute(root)&&
   FILE.test(relative??''),'WRITER_B_NATIVE_APPROVAL_PATH_STOP');
  let cursor=path.resolve(root);
@@ -73,7 +73,17 @@ function safeApprovedManifest(root,relative){
  const st=fs.lstatSync(pathname);
  need(st.isFile()&&!st.isSymbolicLink()&&st.size>200&&st.size<=65536,
   'WRITER_B_NATIVE_APPROVAL_SOURCE_STOP');
- return fs.readFileSync(pathname);
+ // Git for Windows may materialize LF review bytes as CRLF even when the
+ // exact pinned checkout is clean. Compare the installed approval against
+ // the immutable Git blob, not the platform-converted worktree view.
+ const canonical=spawnSync('git',['-C',root,'cat-file','blob','HEAD:'+relative],{
+  encoding:'buffer',shell:false,windowsHide:true,timeout:15000,maxBuffer:131072,
+  env:{...process.env,GIT_NO_REPLACE_OBJECTS:'1'}
+ });
+ need(canonical.status===0&&canonical.error===undefined&&
+  Buffer.isBuffer(canonical.stdout)&&canonical.stdout.length>200&&
+  canonical.stdout.length<=65536,'WRITER_B_NATIVE_APPROVAL_SOURCE_STOP');
+ return canonical.stdout;
 }
 function gitHead(root){
  need(typeof root==='string'&&path.isAbsolute(root)&&
