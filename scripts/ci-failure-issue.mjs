@@ -186,8 +186,11 @@ export async function triage({event,repository=REPO,request}){
   if(matches.length>1)fail('DUPLICATE_INCIDENT_ISSUES');
   if(matches.length){
    const found=matches[0];
+   if(found.body.includes(receipt)){
+    results.push({state:'REUSED',issue:found.number});continue;
+   }
    const comments=await verifiedIssueComments(request,found.number);
-   if(comments.some(c=>c.body?.includes(receipt))||found.body.includes(receipt)){
+   if(comments.some(c=>c.body?.includes(receipt))){
     results.push({state:'REUSED',issue:found.number});continue;
    }
    const posted=await request('issues/'+found.number+'/comments',
@@ -204,6 +207,17 @@ export async function triage({event,repository=REPO,request}){
   const crossLink=legacy?'\n이전 Step 묶음 이력: #'+legacy.number+
     ' (동일 원인이라는 뜻이 아님).':'';
   if(!closedHistory)closedHistory=await closedCiCandidates(request);
+  // A replay of a previously resolved exact attempt is not a new failure.
+  // Only an authenticated bot Issue carrying BOTH identity markers qualifies.
+  // Closed history remains bounded/advisory; unrelated or unverified history
+  // must never prevent a genuinely new failure from being recorded.
+  const resolved=closedHistory.issues.filter(i=>!i.pull_request&&
+   i.user?.login==='github-actions[bot]'&&goodId(i.number)&&
+   typeof i.body==='string'&&i.body.includes(marker)&&i.body.includes(receipt));
+  if(resolved.length>1)fail('DUPLICATE_INCIDENT_ISSUES');
+  if(resolved.length===1){
+   results.push({state:'REUSED',issue:resolved[0].number});continue;
+  }
   const related=recurrenceCandidates(closedHistory.issues,{
    workflow:clean(run.name),job:incident.jobName,step:incident.stepName});
   const recurrenceNote='\n- 이전 종결 CI 관측 후보 ('+
