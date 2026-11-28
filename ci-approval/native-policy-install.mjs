@@ -236,3 +236,129 @@ export function reviewActivatedWriter4135Successor({
   beforeScopeSha256:policyDigest(oldScopeBytes),
   afterScopeSha256:policyDigest(newScopeBytes),newRequestId:newRequest.requestId});
 }
+
+
+// Native B successor receipt/proof acceptance. This does NOT apply a policy,
+// publish a receipt, reset a claim, or authorize the successor dispatch.
+// The independent elevated Owner must first verify live CAS, ACL and original
+// failed-run evidence before creating and protecting a successor receipt.
+export const ACTIVATED_4135_PREIMAGE=Object.freeze({
+ scopeSha256:'270193a4fd8b5ccd244bcd664cf3d5f2b4bdbba3a2008554b1ec213041f27e41',
+ policySha256:'d16e0d0d80607afc3d899994fea0a8f8833c6a5c4b90989ffefdaa2d047841ec',
+ proofSha256:'cb6b081441bc827ec9c5a9105cc2cf98bd57d881b4eb1b5b69dfd908856cf1a0',
+ receiptPath:'results/native-policy-656f5fa9-5ba0-4b52-b70c-fc0c6e3576ab.json',
+ receiptSha256:'a5243e0fe55c1bca18def241ec08a66eaac79ce099ac610f0512e56947f26c57',
+ // Recompute the public one-shot digest from the original immutable grant.
+ effectKey:policyDigest(JSON.stringify(['B_WRITER_SOURCE',
+  POLICY_INSTALL.approvalSha256,POLICY_INSTALL.requestSha256])),
+ failedReceiverRunId:46153936719,
+});
+export function verifyActivated4135SuccessorReceipt(receipt,policy,{priorReceiptBytes}={}){
+ const a=ACTIVATED_4135_PREIMAGE;
+ const hex=(v,n)=>typeof v==='string'&&new RegExp('^[a-f0-9]{'+n+'}$').test(v);
+ const uuid=v=>typeof v==='string'&&
+  /^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(v);
+ need(Buffer.isBuffer(priorReceiptBytes)&&
+  policyDigest(priorReceiptBytes)===a.receiptSha256,
+  'NATIVE_POLICY_SUCCESSOR_PRIOR_RECEIPT_BYTES_STOP');
+ let prior;try{prior=JSON.parse(priorReceiptBytes.toString('utf8'))}
+ catch{throw Error('NATIVE_POLICY_SUCCESSOR_PRIOR_RECEIPT_STOP')}
+ need(prior?.schema==='ZGMINI_NATIVE_POLICY_INSTALL_RECEIPT_V1'&&
+  prior.status==='POLICY_INSTALLED_VERIFIED'&&
+  prior.requestId===POLICY_INSTALL.requestId&&
+  prior.nativePolicySha256===a.policySha256&&
+  prior.approvalSha256===POLICY_INSTALL.approvalSha256&&
+  prior.requestSha256===POLICY_INSTALL.requestSha256&&
+  Array.isArray(prior.hosts)&&prior.hosts.length===2&&
+  POLICY_INSTALL.hosts.every(host=>
+   prior.hosts.filter(h=>h.host===host&&h.scopeSha256===a.scopeSha256&&
+    h.policySha256===a.policySha256&&h.aclVerified===true&&
+    h.backupVerified===true).length===1),
+  'NATIVE_POLICY_SUCCESSOR_PRIOR_RECEIPT_STOP');
+ need(policy?.schema==='ZGMINI_CI_NATIVE_DISPATCH_V1'&&
+  policy.enabled===true&&policy.effect==='B_WRITER_SOURCE'&&
+  policy.repositoryVisibility==='public'&&
+  policy.nativeWriterBExecutionEnabled===true&&
+  policy.nativeWriterBControlMode==='PINNED_CHECKOUT_V1'&&
+  policy.sourceRunMode==='EVENT_COMPLETION_V1'&&policy.sourceAttempt===1&&
+  policy.sourceWorkflowId===416355595&&
+  policy.sourceWorkflowPath==='.github/workflows/controller-maintenance-source-tests.yml'&&
+  policy.receiverWorkflowPath==='.github/workflows/ci-approved-writer-b-once.yml'&&
+  policy.businessApprovalSha256===POLICY_INSTALL.approvalSha256&&
+  hex(policy.approvedRequestSha256,64)&&
+  policy.approvedRequestSha256!==POLICY_INSTALL.requestSha256&&
+  policy.policyRevision===policy.nativeWriterBControlSha&&
+  hex(policy.nativeWriterBControlSha,40)&&
+  policy.nativeWriterBControlSha!=='8c198b3e47e0f8607f080a186560991fbfd71152'&&
+  hex(policy.nativeWriterBAdapterSha256,64)&&
+  hex(policy.sourceHeadSha,40)&&policy.sourceHeadSha!==FIRST_SOURCE_HEAD&&
+  hex(policy.sourceWorkflowBlobSha,40)&&
+  hex(policy.receiverWorkflowBlobSha,40)&&
+  policy.installedControllerSha===prior.actualControllerSha,
+  'NATIVE_POLICY_SUCCESSOR_POLICY_SCOPE_STOP');
+ const policySha=policyDigest(JSON.stringify(policy));
+ need(receipt?.schema==='ZGMINI_NATIVE_POLICY_SUCCESSOR_RECEIPT_V1'&&
+  receipt.effect==='B_WRITER_SOURCE'&&receipt.status==='POLICY_INSTALLED_VERIFIED'&&
+  uuid(receipt.successorRequestId)&&
+  receipt.successorRequestId!==POLICY_INSTALL.requestId&&
+  /^native-policy-[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(
+   receipt.installationRequestId??'')&&
+  receipt.nativePolicySha256===policySha&&
+  receipt.actualControllerSha===policy.installedControllerSha&&
+  receipt.approvalSha256===POLICY_INSTALL.approvalSha256&&
+  receipt.requestSha256===policy.approvedRequestSha256&&
+  receipt.previousScopeSha256===a.scopeSha256&&
+  receipt.previousPolicySha256===a.policySha256&&
+  receipt.previousProofSha256===a.proofSha256&&
+  receipt.previousReceiptPath===a.receiptPath&&
+  receipt.previousReceiptSha256===a.receiptSha256&&
+  receipt.previousEffectKey===a.effectKey&&
+  receipt.failedReceiverRunId===a.failedReceiverRunId&&
+  receipt.failedInstallEffect==='NOT_STARTED'&&
+  receipt.originalDispatchPreserved===true&&
+  receipt.originalWriterClaimPreserved===true&&
+  receipt.controllerChanged===false&&receipt.writerChanged===false&&
+  receipt.variablesChanged===false&&receipt.dispatched===false&&
+  Array.isArray(receipt.hosts)&&receipt.hosts.length===2,
+  'NATIVE_POLICY_SUCCESSOR_RECEIPT_SCOPE_STOP');
+ for(const host of POLICY_INSTALL.hosts){
+  const xs=receipt.hosts.filter(x=>x.host===host);
+  need(xs.length===1,'NATIVE_POLICY_SUCCESSOR_HOST_STOP');
+  const x=xs[0];
+  need(x.status==='SUCCESSOR_SCOPE_INSTALLED_VERIFIED'&&
+   hex(x.scopeSha256,64)&&hex(x.aclSha256,64)&&
+   x.previousScopeSha256===a.scopeSha256&&
+   x.previousProofSha256===a.proofSha256&&
+   x.policySha256===policySha&&
+   x.aclVerified===true&&x.independentOperatorVerified===true&&
+   x.originalClaimPreserved===true&&x.successorClaimAbsent===true&&
+   x.backupVerified===true&&
+   typeof x.observedAt==='string'&&Number.isFinite(Date.parse(x.observedAt)),
+   'NATIVE_POLICY_SUCCESSOR_HOST_PROOF_STOP');
+ }
+ need(receipt.hosts[0].scopeSha256===receipt.hosts[1].scopeSha256,
+  'NATIVE_POLICY_SUCCESSOR_HOST_BYTES_STOP');
+ return receipt;
+}
+export function makeActivated4135SuccessorProof({
+ policy,receipt,receiptBytes,priorReceiptBytes,installationRequestId
+}={}){
+ verifyActivated4135SuccessorReceipt(receipt,policy,{priorReceiptBytes});
+ need(Buffer.isBuffer(receiptBytes)&&receiptBytes.length>100&&
+  receiptBytes.length<=65536&&
+  JSON.stringify(JSON.parse(receiptBytes))===JSON.stringify(receipt)&&
+  installationRequestId===receipt.installationRequestId,
+  'NATIVE_POLICY_SUCCESSOR_RECEIPT_BYTES_STOP');
+ return Object.freeze({
+  schema:'ZGMINI_CI_NATIVE_POLICY_SUCCESSOR_PROOF_V1',
+  effect:'B_WRITER_SOURCE',policy,
+  nativePolicySha256:policyDigest(JSON.stringify(policy)),
+  installationRequestId,
+  installationReceiptPath:'results/'+installationRequestId+'.json',
+  installationReceiptSha256:policyDigest(receiptBytes),
+  actualControllerSha:policy.installedControllerSha,
+  successorRequestId:receipt.successorRequestId,
+  previousReceiptSha256:ACTIVATED_4135_PREIMAGE.receiptSha256,
+  previousEffectKey:ACTIVATED_4135_PREIMAGE.effectKey
+ });
+}
