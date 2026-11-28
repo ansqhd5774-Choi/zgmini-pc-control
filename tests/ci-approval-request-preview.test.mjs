@@ -240,3 +240,68 @@ for(const [name,alter,expected] of [
  assert.equal(Object.hasOwn(v,'scopeFile'),false);
  assert.equal(Object.hasOwn(v,'proofFile'),false);
 });
+
+
+import {preparePublicNativeAPolicyPreview} from '../ci-approval/request-preview.mjs';
+function publicAPreviewFixture(){
+ const sourceHeadSha='a'.repeat(40),controlHead='b'.repeat(40),installedControllerSha='c'.repeat(40);
+ const file=(revision,path,bytes)=>({repository:repo,revision,path,bytes,
+  blobSha:hash('sha1',Buffer.concat([Buffer.from('blob '+bytes.length+'\0'),bytes]))});
+ const config={controlRepository:repo,sourceRepository:'ansqhd5774-Choi/zgmini',
+  mutationsEnabled:false,allowedActors:['ansqhd5774-Choi'],seats:6,
+  operations:{'runner-smoke':{grade:'A',resource:'light'},'core-status':{grade:'A',resource:'light'},
+   'other-readonly':{grade:'A',resource:'light'}}};
+ const controllerPolicy=file(installedControllerSha,'config/operations.json',Buffer.from(JSON.stringify(config)));
+ const requestBytes=Buffer.from(JSON.stringify({schema:'ZGMINI_PC_JOB_V1',
+  requestId:'pc-test-native-preview',chatId:'chat-test-native-preview',operation:'core-status',
+  sourceRepository:config.sourceRepository,sourceBranch:'main',sourceSha:'d'.repeat(40)})+'\n');
+ const sourcePath='.github/workflows/controller-maintenance-source-tests.yml';
+ const receiverPath='.github/workflows/ci-approved-a-once.yml',adapterPath='ci-approval/native-a-execute.mjs';
+ return {requestBytes,requestState:'NEW',sourceHeadSha,controlHead,installedControllerSha,
+  installedPolicySha256:hash('sha256',controllerPolicy.bytes),controllerPolicy,
+  sourceWorkflow:file(sourceHeadSha,sourcePath,readFileSync(new URL('../'+sourcePath,import.meta.url))),
+  receiverWorkflow:file(controlHead,receiverPath,readFileSync(new URL('../'+receiverPath,import.meta.url))),
+  adapter:file(controlHead,adapterPath,readFileSync(new URL('../'+adapterPath,import.meta.url)))};
+}
+function noAPreviewAuthority(r){
+ assert.equal(r.mode,'SHADOW_ONLY');assert.equal(r.canPublish,false);
+ assert.equal(r.canExecute,false);assert.equal(r.canInstall,false);assert.equal(r.operationalWrites,0);
+}
+test('Public Native A policy preview retains exact preallocated raw request and remains nonauthorizing',()=>{
+ const x=publicAPreviewFixture(),r=preparePublicNativeAPolicyPreview(x);
+ noAPreviewAuthority(r);assert.equal(r.state,'PUBLIC_NATIVE_A_POLICY_PREVIEW_ONLY');
+ assert.deepEqual(r,preparePublicNativeAPolicyPreview(x));
+ assert.equal(r.proposedPolicy.approvedRequestSha256,hash('sha256',x.requestBytes));
+ assert.equal(r.proposedPolicy.businessApprovalSha256,x.installedPolicySha256);
+ assert.equal(r.proposedPolicy.nativeAAdapterSha256,hash('sha256',x.adapter.bytes));
+ assert.equal(r.proposedPolicy.nativeAOperation,'core-status');
+ assert.equal(r.proposedPolicy.sourceAttempt,1);
+ assert.equal(Object.hasOwn(r.proposedPolicy,'sourceRunId'),false);
+ assert.equal(Object.hasOwn(r,'proofFile'),false);
+ assert.equal(r.proposedPolicySha256,hash('sha256',JSON.stringify(r.proposedPolicy)));
+});
+for(const [name,edit,state] of [
+ ['consumed',x=>{x.requestState='CONSUMED'},'WAIT_RESOURCE'],
+ ['unknown',x=>{x.requestState='UNKNOWN'},'WAIT_RESOURCE'],
+ ['missing identity state',x=>{delete x.requestState},'EVIDENCE_MISSING'],
+ ['moving main',x=>{x.controlHead='main'},'EVIDENCE_MISSING'],
+ ['same source and control',x=>{x.sourceHeadSha=x.controlHead},'EVIDENCE_MISSING'],
+ ['installed bytes mismatch',x=>{x.installedPolicySha256='0'.repeat(64)},'EVIDENCE_MISSING'],
+ ['wrong installed revision',x=>{x.controllerPolicy.revision=x.controlHead},'EVIDENCE_MISSING'],
+ ['changed receiver',x=>{x.receiverWorkflow.bytes=Buffer.from('different')},'EVIDENCE_MISSING'],
+ ['changed adapter',x=>{x.adapter.bytes=Buffer.from('different')},'EVIDENCE_MISSING'],
+ ['unreviewed CI blob',x=>{const b=Buffer.from('changed');x.sourceWorkflow.bytes=b;
+  x.sourceWorkflow.blobSha=hash('sha1',Buffer.concat([Buffer.from('blob '+b.length+'\0'),b]))},'EVIDENCE_MISSING'],
+ ['arbitrary operation',x=>{const q=JSON.parse(x.requestBytes);q.operation='other-readonly';
+  x.requestBytes=Buffer.from(JSON.stringify(q))},'REJECTED'],
+ ['extra command',x=>{const q=JSON.parse(x.requestBytes);q.command='not-allowed';
+  x.requestBytes=Buffer.from(JSON.stringify(q))},'REJECTED'],
+ ['zero seats despite rehashed config',x=>{const p=JSON.parse(x.controllerPolicy.bytes);p.seats=0;
+  const b=Buffer.from(JSON.stringify(p));x.controllerPolicy.bytes=b;
+  x.controllerPolicy.blobSha=hash('sha1',Buffer.concat([Buffer.from('blob '+b.length+'\0'),b]));
+  x.installedPolicySha256=hash('sha256',b)},'REJECTED']
+])test('Public Native A policy preview refuses '+name,()=>{
+ const x=publicAPreviewFixture();edit(x);const r=preparePublicNativeAPolicyPreview(x);
+ noAPreviewAuthority(r);assert.equal(r.state,state);
+ assert.equal(Object.hasOwn(r,'proposedPolicy'),false);
+});

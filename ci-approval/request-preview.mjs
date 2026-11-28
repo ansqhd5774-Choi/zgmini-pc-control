@@ -2,6 +2,8 @@
 // No POST, approval issuance, actor impersonation, or operational authorization.
 // Retain the original requestId; the existing submission/claim contract owns IO.
 import {createHash} from 'node:crypto';
+import {validateRequest} from '../controller/common.mjs';
+import {PUBLIC_SOURCE_CI,exactReviewedWorkflowBlob} from './public-completed-run-observe.mjs';
 import {inspectPinnedManifestScope} from './pinned-manifest-scope.mjs';
 import {verifyNativeInstalledProof} from './native-publisher-entry.mjs';
 import {ISSUE_TITLE,ISSUE_LABEL,EXTENDED_DRAIN_LABEL,DRAIN_1200_LABEL} from '../writer-b/contract.mjs';
@@ -258,4 +260,65 @@ export async function preparePublicWriter4135LocalBundleCandidate({
    proofFile:Object.freeze({name:'ci-native-writer-b-installed-proof.json',
     sha256:digest(proofBytes),bytes:proofBytes})
   });
+}
+
+
+// Prepare the exact existing fixed A effect BEFORE its first CI completion.
+// This is a shadow proposal only: neither a caller's observation nor the
+// generated policy is an installation receipt, an Owner grant or an opt-in.
+export function preparePublicNativeAPolicyPreview({requestBytes,requestState,
+ sourceHeadSha,controlHead,installedControllerSha,installedPolicySha256,
+ controllerPolicy,sourceWorkflow,receiverWorkflow,adapter}={}){
+ const refuse=(state,reason)=>out(state,reason,{canInstall:false,operationalWrites:0});
+ try{
+  if(requestState==='CONSUMED'||requestState==='UNKNOWN')
+   return refuse('WAIT_RESOURCE','RECONCILE_EXISTING_REQUEST');
+  if(requestState!=='NEW')
+   return refuse('EVIDENCE_MISSING','PUBLIC_NATIVE_A_REQUEST_IDENTITY_REQUIRED');
+  const hex=(v,n)=>typeof v==='string'&&new RegExp('^[a-f0-9]{'+n+'}$').test(v);
+  if(![sourceHeadSha,controlHead,installedControllerSha].every(v=>hex(v,40))||
+     sourceHeadSha===controlHead||!hex(installedPolicySha256,64))
+   return refuse('EVIDENCE_MISSING','PUBLIC_NATIVE_A_EXACT_SOURCE_PINS_REQUIRED');
+  const blob=bytes=>createHash('sha1').update(Buffer.from('blob '+bytes.length+'\0')).update(bytes).digest('hex');
+  const pinned=(f,revision,path,limit)=>f?.repository===repo&&
+   f.revision===revision&&f.path===path&&hex(f.blobSha,40)&&
+   Buffer.isBuffer(f.bytes)&&f.bytes.length>0&&f.bytes.length<=limit&&
+   blob(f.bytes)===f.blobSha;
+  const receiverPath='.github/workflows/ci-approved-a-once.yml';
+  const adapterPath='ci-approval/native-a-execute.mjs';
+  if(!pinned(controllerPolicy,installedControllerSha,'config/operations.json',65536)||
+     digest(controllerPolicy.bytes)!==installedPolicySha256||
+     !pinned(sourceWorkflow,sourceHeadSha,PUBLIC_SOURCE_CI.path,120000)||
+     !exactReviewedWorkflowBlob({type:'file',path:sourceWorkflow.path,encoding:'base64',
+      sha:sourceWorkflow.blobSha,content:sourceWorkflow.bytes.toString('base64')})||
+     !pinned(receiverWorkflow,controlHead,receiverPath,65536)||
+     !pinned(adapter,controlHead,adapterPath,1048576))
+   return refuse('EVIDENCE_MISSING','PUBLIC_NATIVE_A_REVIEWED_BYTES_REQUIRED');
+  if(!Buffer.isBuffer(requestBytes)||requestBytes.length<2||requestBytes.length>32768)
+   return refuse('REJECTED','PUBLIC_NATIVE_A_REQUEST_BYTES_DENIED');
+  const local=JSON.parse(controllerPolicy.bytes.toString('utf8'));
+  const request=validateRequest(JSON.parse(requestBytes.toString('utf8')),local);
+  if(local.controlRepository!==repo||local.sourceRepository!=='ansqhd5774-Choi/zgmini'||
+     local.mutationsEnabled!==false||!Array.isArray(local.allowedActors)||
+     !Number.isSafeInteger(local.seats)||local.seats<1||
+     !['runner-smoke','core-status'].includes(request.operation)||
+     local.operations[request.operation]?.grade!=='A'||
+     local.operations[request.operation]?.resource!=='light')
+   return refuse('REJECTED','PUBLIC_NATIVE_A_FIXED_OPERATION_DENIED');
+  const proposedPolicy=Object.freeze({
+   schema:'ZGMINI_CI_NATIVE_DISPATCH_V1',enabled:true,effect:'A_READONLY',
+   repositoryVisibility:'public',sourceRunMode:'EVENT_COMPLETION_V1',
+   sourceAttempt:1,sourceWorkflowId:PUBLIC_SOURCE_CI.id,
+   sourceHeadSha,sourceWorkflowPath:PUBLIC_SOURCE_CI.path,
+   sourceWorkflowBlobSha:sourceWorkflow.blobSha,receiverWorkflowPath:receiverPath,
+   receiverWorkflowBlobSha:receiverWorkflow.blobSha,
+   businessApprovalSha256:installedPolicySha256,approvedRequestSha256:digest(requestBytes),
+   policyRevision:controlHead,installedControllerSha,nativeAExecutionEnabled:true,
+   nativeAOperation:request.operation,nativeAAdapterSha256:digest(adapter.bytes)
+  });
+  return out('PUBLIC_NATIVE_A_POLICY_PREVIEW_ONLY',
+   'INDEPENDENT_APPROVAL_TRANSPORT_REVIEW_AND_INSTALLATION_REQUIRED',{
+    canInstall:false,operationalWrites:0,requestId:request.requestId,
+    proposedPolicy,proposedPolicySha256:digest(JSON.stringify(proposedPolicy))});
+ }catch{return refuse('REJECTED','PUBLIC_NATIVE_A_PREVIEW_INVALID')}
 }
