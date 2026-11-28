@@ -288,9 +288,6 @@ on:
       - 'scripts/ci-failure-issue.mjs'
       - 'tests/ci-failure-issue.test.mjs'
       - '.github/workflows/ci-failure-issue-intake.yml'
-      - 'agent-handoff/**'
-      - '.github/workflows/agent-handoff*.yml'
-      - 'tests/agent-handoff-*.test.mjs'
 permissions:
   contents: read
 concurrency:
@@ -348,9 +345,6 @@ jobs:
           node --test --test-concurrency=1 tests/supervisor-orphan-six-b-receiver-source.test.mjs
           node --test --test-concurrency=1 tests/supervisor-status-write.test.mjs
           node --test --test-concurrency=1 tests/ci-failure-issue.test.mjs
-      - name: Verify Public Agent Handoff owner-only admission and isolated queue contracts
-        run: |
-          node --test --test-concurrency=1 tests/agent-handoff-job-concurrency.test.mjs tests/agent-handoff-queue-board.test.mjs tests/agent-handoff-wide-scout.test.mjs tests/agent-handoff-proactive-diagnostics.test.mjs tests/agent-handoff-deep-diagnostics.test.mjs tests/agent-handoff-result.test.mjs tests/agent-handoff-pc-resource-wait.test.mjs
   source-only:
     if: >-
       github.repository == 'ansqhd5774-Choi/zgmini-pc-control' &&
