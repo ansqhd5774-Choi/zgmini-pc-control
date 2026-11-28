@@ -21,17 +21,14 @@ jobs:
   publication-source:
     if: >-
       github.repository == 'ansqhd5774-Choi/zgmini-pc-control' &&
-      github.event.repository.private == true &&
       github.event.pull_request.head.repo.full_name == 'ansqhd5774-Choi/zgmini-pc-control'
-    runs-on: [self-hosted, Windows, X64, zgmini-handoff-ci-isolated]
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
-    defaults:
-      run:
-        shell: cmd
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         id: checkout
         with:
+          ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         id: node_setup
