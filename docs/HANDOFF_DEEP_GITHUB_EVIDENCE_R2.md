@@ -7,7 +7,7 @@
 
 ## 구현 요소
 - `agent-handoff/deep-diagnostics.mjs`: 인증된 핸드오프 원본과 bot 라우팅·후보 선정 영수증 대조, 7일/최신순 필터, 소스 blob 동치 판정, 근거·원인 후보·조치 결정표 생성.
-- `agent-handoff/deep-diagnostics-runner.mjs`: 승인된 비공개 제어 저장소의 열려 있는 `agent-handoff` Issue만 읽는다. 각 사건의 원본 Issue, 원본 댓글, 접수 시점의 정확한 source SHA 및 작업 당시 `main` SHA의 최대 3파일, 같은 SHA의 최근 7일 GitHub Actions 결과만 읽는다.
+- `agent-handoff/deep-diagnostics-runner.mjs`: 승인된 공개 제어 저장소의 열려 있는 `agent-handoff` Issue만 읽는다. 각 사건의 원본 Issue, 원본 댓글, 접수 시점의 정확한 source SHA 및 작업 당시 `main` SHA의 최대 3파일, 같은 SHA의 최근 7일 GitHub Actions 결과만 읽는다.
 - `.github/workflows/agent-handoff-deep-diagnostics.yml`: 기존 독립 Windows 격리 Runner의 15분 간격 예약(UTC 12/27/42/57분), R1과 동일 GitHub 원장 #1743 쓰기 동시성 그룹. 별도 Windows 작업 스케줄러 설치나 PC 상주 프로세스를 만들지 않는다.
 - 보고서는 각 접수 이슈·fingerprint의 고유 bot marker로 중복 방지, 매주기 최대 3건, 댓글 원격 재조회. 인증 미확인 사건은 진단 완료로 출력하지 않고 제외한다.
 - 원본 이슈·소스가 없거나 리포지토리 접근이 제한되면 `INSUFFICIENT_EVIDENCE` 또는 안전 중단. 최신 결과를 확인하기 전 '문제 해결'이라고 표현하지 않는다.
@@ -36,7 +36,7 @@
 - 2026-11-16 조사 기준 제어 저장소의 `actions/runs?event=schedule` 조회는 총 0건이었다. 이는 예약 시각대로 실행되었다는 증거가 아니며 활성화/등록 상태가 직접 검증된 것도 아니다.
 - **기존 15분 cron 유지.** GitHub 자체 예약 시각은 지연·누락될 수 있으므로 보조 경로는 정시 보장의 대체가 아니다.
 - 보조 경로: 기존 검증된 `ZGMINI Handoff Queue Candidate Selector` 또는 `ZGMINI Agent Handoff PR Evidence CI` 성공 완료, 소유자 작성 핸드오프 `handoff-agent-pending` 라벨 이벤트, `main`의 진단 전용 Workflow·Runner 파일이 변경된 push.
-- 각 보조 이벤트에 대해 정확한 저장소·비공개 여부·`main`·소유자·Workflow 결과/이슈 라벨을 YAML과 Node 실행기에서 **이중 확인**한다.
+- 각 보조 이벤트에 대해 정확한 저장소 ID·공개 여부·`main`·소유자 ID·Workflow 결과/이슈 라벨을 YAML과 Node 실행기에서 **이중 확인**한다.
 - `workflow_run`이 앞선 Workflow의 실제 성공을 증명하는 것이지, 새로운 진단 자체의 성공을 뜻하지 않는다. 원장 #1743에 봇 진단 댓글 또는 Job Summary가 확인되어야 R1/R2 결과를 합격 판정한다.
 - 새 보조 트리거는 자동 코드 수정, 설치, 운영 PC 권한, PR 실행 코드 권한, Windows 스케줄러를 추가하지 않는다. `contents:read`, `actions:read`, `issues:write`와 공유 원장 동시성 그룹을 유지한다.
 - 성공한 보조 이벤트가 전혀 없는 기간에는 이 경로만으로 **정기 점검이 보장되지 않는다**. 예약식 활성 상태 조회/실제 `schedule` 이벤트 수신 증거가 여전히 필요하다.
