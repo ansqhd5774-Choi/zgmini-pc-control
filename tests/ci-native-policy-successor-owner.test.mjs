@@ -88,6 +88,8 @@ test('fresh successor accepts unchanged verified source workflow bytes',()=>{
 });
 
 import {review4135ConsumedActiveGeneration} from '../ci-approval/native-policy-successor-owner.mjs';
+import {prepare4135NextGenerationReview} from '../ci-approval/native-policy-successor-owner.mjs';
+import {review4135InstalledNextGeneration} from '../ci-approval/native-policy-successor-owner.mjs';
 import {execFileSync} from 'node:child_process';
 function consumedActiveFixture(){
  const priorBytes=execFileSync('git',['show','HEAD:'+PREV.receiptPath],{
@@ -156,6 +158,34 @@ function consumedActiveFixture(){
   writerClaimCreated:false,backupCreated:false,writerTransactionReached:false,resultBytes};
  return {scope,proofBytes,receiptBytes,priorBytes,dispatch,evidence,request};
 }
+test('next generation preserves predecessor evidence and remains review only',()=>{
+ const x=consumedActiveFixture(),evidence={scopeBytes:x.scope,proofBytes:x.proofBytes,
+  receiptBytes:x.receiptBytes,priorReceiptBytes:x.priorBytes,dispatchBytes:x.dispatch,receiverEvidence:x.evidence};
+ const old=JSON.parse(x.scope),oldRequest=JSON.parse(x.request);
+ const id='22222222-2222-4222-8222-222222222222';
+ const nextRequest=Buffer.from(JSON.stringify({...oldRequest,requestId:id}));
+ const nextPolicy={...old.policy,approvedRequestSha256:hash(nextRequest),policyRevision:'b'.repeat(40),
+  nativeWriterBControlSha:'b'.repeat(40),nativeWriterBAdapterSha256:'c'.repeat(64),sourceHeadSha:'d'.repeat(40)};
+ const args={evidence,successorRequestId:id,nextPolicy};
+ const result=prepare4135NextGenerationReview(args);
+ assert.equal(result.state,'NEXT_GENERATION_REVIEW_ONLY');assert.equal(result.canInstall,false);
+ assert.equal(result.canDispatch,false);assert.equal(result.requiresAuthorization,true);
+ assert.equal(result.previousScopeSha256,hash(x.scope));
+ assert.deepEqual({...JSON.parse(Buffer.from(JSON.parse(result.scopeBytes).requestBytesBase64,'base64')),requestId:oldRequest.requestId},oldRequest);
+ assert.throws(()=>prepare4135NextGenerationReview({...args,successorRequestId:oldRequest.requestId}),/REQUEST_STOP/);
+ assert.throws(()=>prepare4135NextGenerationReview({...args,nextPolicy:{...nextPolicy,effect:'A_READONLY'}}),/POLICY_STOP/);
+ assert.throws(()=>prepare4135NextGenerationReview({...args,evidence:{...evidence,proofBytes:Buffer.from('{}')}}));
+ assert.throws(()=>review4135InstalledNextGeneration(args),/INSTALLED_LINEAGE_STOP/);
+ for(const field of ['scopeBytes','proofBytes','receiptBytes','priorReceiptBytes']){
+  const modified=Buffer.concat([evidence[field],Buffer.from(' ')]);
+  assert.throws(()=>prepare4135NextGenerationReview({...args,evidence:{...evidence,[field]:modified}}),field);
+ }
+ assert.throws(()=>prepare4135NextGenerationReview({...args,evidence:{...evidence,
+  receiverEvidence:{...evidence.receiverEvidence,writerTransactionReached:true}}}),/EFFECT_STOP/);
+ assert.throws(()=>prepare4135NextGenerationReview({...args,nextPolicy:{...nextPolicy,
+  businessApprovalSha256:'0'.repeat(64)}}),/POLICY_STOP/);
+ assert.throws(()=>prepare4135NextGenerationReview({...args,successorRequestId:F.requestId}),/REQUEST_STOP/);
+});
 test('#4135 consumed active generation reconciles exact receipt dispatch and preflight without authority',()=>{
  const x=consumedActiveFixture();
  const result=review4135ConsumedActiveGeneration({scopeBytes:x.scope,proofBytes:x.proofBytes,
@@ -181,3 +211,6 @@ for(const [name,edit] of [
   receiptBytes:x.receiptBytes,priorReceiptBytes:x.priorBytes,dispatchBytes:x.dispatch,
   receiverEvidence:x.evidence}),/NATIVE_POLICY_ACTIVE_GENERATION_.*_STOP/);
 });
+
+// Keep the existing reviewed source-workflow byte pin; run generation2 in its Owner suite.
+import './ci-native-policy-generation2.test.mjs';
