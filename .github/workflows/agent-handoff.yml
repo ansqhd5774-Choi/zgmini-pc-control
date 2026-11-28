@@ -70,6 +70,7 @@ jobs:
       github.event.issue.pull_request == null &&
       (github.event.repository.private == true || github.event.issue.user.id == 327938088) &&
       contains(github.event.issue.labels.*.name, 'agent-handoff') &&
+      startsWith(github.event.comment.body, '{') &&
       (contains(github.event.comment.body, 'ZGMINI_AGENT_HANDOFF_RESULT_V1') ||
        contains(github.event.comment.body, 'ZGMINI_AGENT_HANDOFF_DIAGNOSIS_V1')) &&
       vars.ZGMINI_AGENT_HANDOFF_ENABLED == 'true'
@@ -115,6 +116,7 @@ jobs:
       (github.event.repository.private == true || github.event.issue.user.id == 327938088) &&
       contains(github.event.issue.labels.*.name, 'agent-handoff') &&
       contains(github.event.issue.labels.*.name, 'handoff-agent-pending') &&
+      startsWith(github.event.comment.body, '{') &&
       contains(github.event.comment.body, 'ZGMINI_HANDOFF_WORK_UPDATE_V1') &&
       vars.ZGMINI_AGENT_HANDOFF_ENABLED == 'true'
     runs-on: [self-hosted, Windows, X64, zgmini-handoff-ci-isolated]
