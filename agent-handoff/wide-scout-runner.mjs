@@ -151,16 +151,15 @@ export async function recentRuns(now,requestRuns=request){
     dateDays.push(new Date(d).toISOString().slice(0,10));
   if(dateDays.length>9)stop('RUN_WINDOW_OVERFLOW');
 
-  const pageSize=100,maxPagesPerSearch=10,maxSubpartitionCalls=96;
-  let subpartitionCalls=0;
-  async function readWindow(created,startMs,endMs,{budgeted=false,maxItems=Infinity}={}){
+  const pageSize=100,maxPagesPerSearch=10;
+  const maxRunInventoryApiCalls=WIDE_POLICY.maxRunInventoryApiCalls;
+  let runInventoryApiCalls=0;
+  async function readWindow(created,startMs,endMs,{maxItems=Infinity}={}){
     const items=[],seen=new Set();
     let complete=false,limited=false,invalid=false;
     for(let page=1;page<=maxPagesPerSearch;page++){
-      if(budgeted){
-        if(subpartitionCalls>=maxSubpartitionCalls){limited=true;break;}
-        subpartitionCalls++;
-      }
+      if(runInventoryApiCalls>=maxRunInventoryApiCalls){limited=true;break;}
+      runInventoryApiCalls++;
       const resource='actions/runs?created='+encodeURIComponent(created)+
         '&per_page='+pageSize+'&page='+page;
       const response=await requestRuns(resource);
@@ -202,8 +201,8 @@ export async function recentRuns(now,requestRuns=request){
       if(!withinLimit()){fineComplete=false;fineLimited=true;break;}
       const from=dayStart+hour*3600000,to=from+4*3600000;
       const range=new Date(from).toISOString()+'..'+new Date(to-1).toISOString();
-      const block=await readWindow(range,from,to,{budgeted:true,
-        maxItems:remainingCapacity-finer.length+1});
+      const block=await readWindow(range,from,to,
+        {maxItems:remainingCapacity-finer.length+1});
       if(block.complete){
         add(block.items);
         if(!withinLimit()){fineComplete=false;fineLimited=true;break;}
@@ -230,8 +229,8 @@ export async function recentRuns(now,requestRuns=request){
         }
         const hFrom=dayStart+h*3600000,hTo=hFrom+3600000;
         const hRange=new Date(hFrom).toISOString()+'..'+new Date(hTo-1).toISOString();
-        const part=await readWindow(hRange,hFrom,hTo,{budgeted:true,
-          maxItems:remainingCapacity-finer.length-hourly.length+1});
+        const part=await readWindow(hRange,hFrom,hTo,
+          {maxItems:remainingCapacity-finer.length-hourly.length+1});
         hourly.push(...part.items);
         if(!part.complete){hoursComplete=false;fineLimited ||= part.limited;break;}
       }
@@ -301,7 +300,9 @@ export async function recentRuns(now,requestRuns=request){
       status,
       count:all.filter(run=>run.status===status||run.conclusion===status).length,
       complete
-    }))
+    })),
+    apiCalls:runInventoryApiCalls,
+    apiCallLimit:maxRunInventoryApiCalls
   };
 }
 async function readWorkflows(){
@@ -387,6 +388,8 @@ export async function scoutWide(io,now){
     }
   }
   return {report,posted,decision,generated:textReport,
+    runInventoryApiCalls:runs.apiCalls,
+    runInventoryApiCallLimit:runs.apiCallLimit,
     operationalWrites:0,aiCalls:0,codeEdits:0};
 }
 export async function main(env=process.env){
@@ -415,6 +418,8 @@ export async function main(env=process.env){
     issues:result.report.inventory.issues,
     pulls:result.report.inventory.pulls,
     completeness:result.report.inventory.complete,
+    runInventoryApiCalls:result.runInventoryApiCalls,
+    runInventoryApiCallLimit:result.runInventoryApiCallLimit,
     counts:result.report.counts,
     schedule:result.report.schedule,
     posted:result.posted,decision:result.decision,
