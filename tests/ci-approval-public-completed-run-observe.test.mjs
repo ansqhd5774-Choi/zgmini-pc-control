@@ -206,6 +206,8 @@ function nativeFixture(){
  const e=event(),run=e.workflow_run,source=reviewedWorkflow(),jobProof=jobs(e);
  const receiverPath='.github/workflows/ci-approved-a-once.yml';
  const receiver=nativeFile(receiverPath,readFileSync(new URL('../'+receiverPath,import.meta.url)));
+ const adapterPath='ci-approval/native-a-execute.mjs';
+ const adapter=readFileSync(new URL('../'+adapterPath,import.meta.url));
  const approvalBytes=Buffer.from(JSON.stringify({controlRepository:REPO,
   sourceRepository:'ansqhd5774-Choi/zgmini',mutationsEnabled:false,
   seats:6,allowedActors:['ansqhd5774-Choi'],operations:{'core-status':{grade:'A',resource:'light'}}}));
@@ -214,7 +216,7 @@ function nativeFixture(){
   sourceRepository:'ansqhd5774-Choi/zgmini',sourceBranch:'main',sourceSha:'a'.repeat(40)}));
  const policy={schema:'ZGMINI_CI_NATIVE_DISPATCH_V1',effect:'A_READONLY',
   repositoryVisibility:'public',enabled:true,nativeAExecutionEnabled:true,
-  nativeAOperation:'core-status',nativeAAdapterSha256:'b'.repeat(64),
+  nativeAOperation:'core-status',nativeAAdapterSha256:nativeDigest(adapter),
   installedControllerSha:'c'.repeat(40),sourceRunMode:'EVENT_COMPLETION_V1',
   sourceAttempt:1,sourceWorkflowId:run.workflow_id,sourceHeadSha:run.head_sha,
   sourceWorkflowPath:SOURCE_PATH,sourceWorkflowBlobSha:source.sha,
@@ -240,6 +242,12 @@ function nativeFixture(){
   getJobs:async(id,attempt)=>{assert.equal(id,run.id);assert.equal(attempt,1);return jobProof},
   getWorkflow:async(path,ref)=>{if(path===SOURCE_PATH){assert.equal(ref,policy.sourceHeadSha);return source}
    assert.equal(path,receiverPath);assert.equal(ref,'main');return receiver},
+  getControlFile:async(path,ref)=>{
+   if(path==='config/operations.json'){assert.equal(ref,policy.installedControllerSha);return nativeFile(path,approvalBytes)}
+   assert.equal(ref,policy.policyRevision);
+   if(path===adapterPath)return nativeFile(path,adapter);
+   assert.equal(path,receiverPath);return receiver;
+  },
   getJson:async route=>{assert.equal(route,'contents/'+proof.installationReceiptPath+'?ref=main');
    return nativeFile(proof.installationReceiptPath,receiptBytes)},
   dispatchWorkflow:async()=>{writes++;throw Error('unexpected dispatch')},
@@ -276,6 +284,8 @@ for(const [name,mutate,code] of [
  ['foreign source repository',x=>{x.run.head_repository.id++},'PUBLIC_NATIVE_A_SOURCE_EVIDENCE_UNVERIFIED'],
  ['source bytes changed',x=>{x.source.content=Buffer.from('fake').toString('base64')},'PUBLIC_NATIVE_A_SOURCE_EVIDENCE_UNVERIFIED'],
  ['receiver bytes changed',x=>{x.receiver.content=Buffer.from('fake').toString('base64')},'PUBLIC_NATIVE_A_RECEIVER_PIN_UNVERIFIED'],
+ ['missing immutable control reader',x=>{delete x.ports.getControlFile},'PUBLIC_NATIVE_A_CONTROL_READ_PORT_UNAVAILABLE'],
+ ...['config/operations.json','ci-approval/native-a-execute.mjs','.github/workflows/ci-approved-a-once.yml'].map(path=>['immutable control drift '+path,x=>{const get=x.ports.getControlFile;x.ports.getControlFile=async(p,ref)=>p===path?nativeFile(p,Buffer.from('changed')):get(p,ref)},'PUBLIC_NATIVE_A_CONTROL_BYTES_UNVERIFIED']),
  ['missing installed scope',x=>{x.ports.readNativeScope=async()=>{throw Error('not installed')}},'PUBLIC_NATIVE_A_INSTALLED_SCOPE_UNAVAILABLE']
 ])test('Public Native A rejects '+name,async()=>{
  const x=nativeFixture();mutate(x);const r=await inspectPublicNativeACandidate(x);
