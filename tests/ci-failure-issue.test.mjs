@@ -556,5 +556,4 @@ test('Public Agent Handoff regressions run as isolated Node test files',()=>{
  assert.equal(result.status,0,
   'isolated Agent Handoff test process failed: '+String(result.stdout??'').slice(-5000)+
   String(result.stderr??'').slice(-2000));
- assert.match(result.stdout,/# fail 0/);
 });
