@@ -6,19 +6,19 @@ const workflows = [
   {file:'agent-handoff-proactive-diagnostics.yml',
    job:'newest-first-diagnostic-scanner',
    group:'zgmini-proactive-diagnostics-ledger',
-   cron:"10,25,40,55"},
+   cron:"9,24,39,54"},
   {file:'agent-handoff-deep-diagnostics.yml',
    job:'handoff-evidence-and-conditional-simulation',
    group:'zgmini-proactive-diagnostics-ledger',
-   cron:"12,27,42,57"},
+   cron:"11,26,41,56"},
   {file:'agent-handoff-wide-scout.yml',
    job:'read-only-extended-monitor',
    group:'zgmini-wide-scout-ledger',
-   cron:"14,29,44,59"},
+   cron:"13,28,43,58"},
   {file:'agent-handoff-queue-board.yml',
    job:'authenticated-readonly-board',
    group:'zgmini-handoff-control-board',
-   cron:"7,22,37,52"}
+   cron:"8,23,38,53"}
 ];
 
 const read = file => readFileSync(
