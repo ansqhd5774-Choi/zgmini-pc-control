@@ -146,7 +146,7 @@ test('invalid bot selector evidence does not post',async()=>{
 });
 test('workflow stays owner/schedule gated on isolated Windows without write to code',()=>{
   const workflow=readFileSync(new URL('../.github/workflows/agent-handoff-deep-diagnostics.yml',import.meta.url),'utf8');
-  assert.match(workflow,/cron: '12,27,42,57 \* \* \* \*'/);
+  assert.match(workflow,/cron: '11,26,41,56 \* \* \* \*'/);
   assert.match(workflow,/contents: read/);
   assert.match(workflow,/actions: read/);
   assert.match(workflow,/issues: write/);
