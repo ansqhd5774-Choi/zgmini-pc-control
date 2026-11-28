@@ -246,7 +246,7 @@ test('native B preflight error creates bounded, sanitized, create-only artifact 
  assert.equal(record.requestId,null);
  assert.match(txt,/RETRY=READ_ONLY_RECONCILE_NO_REEXECUTE/);
  assert.doesNotMatch(json+txt,/SECRET_TOKEN_OR_PATH_CANARY|native.*policy.*bytes/i);
- assert.equal(fs.readdirSync(root).length,2);
+ assert.equal(fs.readdirSync(root).length,3);
  assert.equal(recordNativeWriterBFailure({env,mode:'--preflight',error}).recorded,false);
  assert.equal(fs.readFileSync(base+'.json','utf8'),json);
  assert.equal(fs.readFileSync(base+'.txt','utf8'),txt);
