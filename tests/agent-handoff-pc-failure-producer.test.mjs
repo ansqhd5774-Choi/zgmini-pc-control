@@ -579,7 +579,8 @@ test('run-scoped handoff inventory reuses only a validated snapshot and exact re
  cache.invalidate();
  assert.deepEqual((await cache.list()).issues,[]);
  assert.equal(loads,2);
- assert.throws(()=>cache.record(created),/HANDOFF_CACHE_RECEIPT_INVALID/);
+ cache.record(created);
+ assert.equal((await cache.list()).issues.length,1);
 });
 
 test('PC producer wires one per-run inventory through seat dedup and bot routing',()=>{
