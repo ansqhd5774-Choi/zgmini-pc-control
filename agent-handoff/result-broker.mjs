@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {pathToFileURL} from 'node:url';
-import {parseHandoff} from './contract.mjs';
+import {parseHandoff,isAllowedHandoffRepository,isPublicOwnerIssue} from './contract.mjs';
 import {readIssueCommentLedger} from './comment-ledger.mjs';
 import {parseAgentResult, resultDigest, verifyAgentResult} from './result-contract.mjs';
 import {centralResultReceipt, originResultReceipt} from './result-receipts.mjs';
@@ -164,8 +164,8 @@ async function verifiedOriginIssue(handoff, handoffIssueNumber) {
 function authorize(event, env) {
   if (env.GITHUB_REPOSITORY !== REPOSITORY || env.GITHUB_EVENT_NAME !== 'issue_comment' ||
       env.GITHUB_ACTOR !== OWNER || event.action !== 'created' ||
-      event.repository?.private !== true || event.issue?.pull_request ||
-      ![OWNER, BOT].includes(event.issue?.user?.login) ||
+      !isAllowedHandoffRepository(event.repository) || event.issue?.pull_request ||
+      ![OWNER, BOT].includes(event.issue?.user?.login) || (event.repository?.private === false && event.issue?.user?.login === OWNER && !isPublicOwnerIssue(event.issue)) ||
       event.comment?.user?.login !== OWNER ||
       !event.issue?.labels?.some((label) => label.name === 'agent-handoff') ||
       !Number.isSafeInteger(event.issue.number)) throw new Error('RESULT_EVENT_NOT_ALLOWED');

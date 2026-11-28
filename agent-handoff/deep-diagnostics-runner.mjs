@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {pathToFileURL} from 'node:url';
+import {isAllowedHandoffRepository,isPublicOwnerIssue} from './contract.mjs';
 import {
   DEEP_POLICY,selectRecentHandoffs,verifyHandoff,alreadyReported,buildDeepReport
 } from './deep-diagnostics.mjs';
@@ -19,7 +20,7 @@ const sha=x=>typeof x==='string'&&/^[a-f0-9]{40}$/.test(x);
 
 export function validateDeepEvent(event,env){
   if(!event||event.repository?.full_name!==HANDOFF_REPOSITORY||
-    event.repository.private!==true||env.GITHUB_REPOSITORY!==HANDOFF_REPOSITORY||
+    !isAllowedHandoffRepository(event.repository)||env.GITHUB_REPOSITORY!==HANDOFF_REPOSITORY||
     !env.GITHUB_EVENT_PATH||env.GITHUB_REF!=='refs/heads/main')stop('SCOPE');
   if(env.GITHUB_EVENT_NAME==='schedule'){
     if(event.schedule!==DEEP_POLICY.schedule)stop('CRON');
@@ -35,7 +36,7 @@ export function validateDeepEvent(event,env){
        run.head_branch!=='main'))stop('FALLBACK_WORKFLOW');
   }else if(env.GITHUB_EVENT_NAME==='issues'){
     if(event.action!=='labeled'||event.label?.name!=='handoff-agent-pending'||
-      event.issue?.state!=='open'||event.issue?.user?.login!==owner||
+      event.issue?.state!=='open'||event.issue?.user?.login!==owner||(event.repository.private===false&&!isPublicOwnerIssue(event.issue))||
       !event.issue?.labels?.some?.(x=>x.name==='agent-handoff')||
       env.GITHUB_ACTOR!==owner)stop('FALLBACK_ISSUE');
   }else stop('EVENT');

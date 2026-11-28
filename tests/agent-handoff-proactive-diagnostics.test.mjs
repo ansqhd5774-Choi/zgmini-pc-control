@@ -465,3 +465,14 @@ test('403 diagnostics identify only a fixed API phase without exposing query or 
   assert.match(source,/GITHUB_HTTP_.*githubRequestPhase\(resource,method\)/);
   assert.doesNotMatch(source,/res\.status\+'_'+resource/);
 });
+
+
+test('Public Proactive Diagnostics admission requires exact Owner issue provenance',()=>{
+ const event={repository:{full_name:REPO,id:1442936296,private:false,owner:{id:327938088,login:OWNER}},
+  action:'labeled',label:{name:'handoff-agent-pending'},
+  issue:{user:{login:OWNER,id:327938088},state:'open',labels:[{name:'agent-handoff'}]}};
+ const env={GITHUB_REPOSITORY:REPO,GITHUB_REF:'refs/heads/main',GITHUB_EVENT_PATH:'event.json',GITHUB_EVENT_NAME:'issues',GITHUB_ACTOR:OWNER};
+ assert.doesNotThrow(()=>validateScoutEvent(event,env));
+ assert.throws(()=>validateScoutEvent({...event,repository:{...event.repository,id:1}},env),/SCOPE_STOP/);
+ assert.throws(()=>validateScoutEvent(event,{...env,GITHUB_ACTOR:'attacker'}),/FALLBACK_ISSUE_STOP/);
+});

@@ -131,7 +131,7 @@ async function simulate({lostComment = false, collision = false, unauthorized = 
   }
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'zgmini-handoff-result-'));
   const eventPath = path.join(temp, 'event.json');
-  fs.writeFileSync(eventPath, JSON.stringify({action: 'created', repository: {private: true},
+  fs.writeFileSync(eventPath, JSON.stringify({action: 'created', repository: {full_name: 'ansqhd5774-Choi/zgmini-pc-control', id: 1442936296, private: true, owner: {id: 327938088, login: 'ansqhd5774-Choi'}},
     issue: {number: 2001, title: botBadTitle ? 'incorrect title' :
       `agent-handoff ${handoff.incidentId}`, labels: [{name: 'agent-handoff'}],
       user: {login: untrustedIssueAuthor ? 'untrusted-user' :
@@ -337,7 +337,7 @@ async function simulatePublicFeature({invalidOriginal = false, wrongSource = fal
       sourceRepository: wrongSource ? 'ansqhd5774-Choi/zgmini-pc-control' : 'ansqhd5774-Choi/zgmini'})};
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'zgmini-handoff-public-'));
   const eventPath = path.join(temp, 'event.json');
-  fs.writeFileSync(eventPath, JSON.stringify({action: 'created', repository: {private: true},
+  fs.writeFileSync(eventPath, JSON.stringify({action: 'created', repository: {full_name: 'ansqhd5774-Choi/zgmini-pc-control', id: 1442936296, private: true, owner: {id: 327938088, login: 'ansqhd5774-Choi'}},
     issue: {number: 2001, title: `agent-handoff ${handoff.incidentId}`,
       labels: [{name: 'agent-handoff'}], user: {login: 'github-actions[bot]'},
       body: JSON.stringify(handoff)},
