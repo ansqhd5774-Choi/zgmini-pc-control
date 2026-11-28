@@ -274,9 +274,11 @@ test('ledger invalid or source drift fails before writing',async()=>{
   assert.equal(io2.posted.length,0);
 });
 test('event gate protects repository, branch, schedule and actor',()=>{
-  const event={repository:{full_name:REPO,private:true},schedule:SCOUT_POLICY.schedule};
-  const env={GITHUB_REPOSITORY:REPO,GITHUB_EVENT_PATH:'event.json',
-    GITHUB_EVENT_NAME:'schedule',GITHUB_REF:'refs/heads/main'};
+  const event={schedule:SCOUT_POLICY.schedule};
+  const env={GITHUB_REPOSITORY:REPO,GITHUB_REPOSITORY_ID:'1442936296',
+    GITHUB_REPOSITORY_OWNER:'ansqhd5774-Choi',GITHUB_REPOSITORY_OWNER_ID:'327938088',
+    GITHUB_EVENT_PATH:'event.json',GITHUB_EVENT_NAME:'schedule',
+    GITHUB_REF:'refs/heads/main',GITHUB_ACTOR:OWNER};
   assert.doesNotThrow(()=>validateScoutEvent(event,env));
   assert.throws(()=>validateScoutEvent({...event,schedule:'* * * * *'},env),/SCHEDULE_STOP/);
   assert.throws(()=>validateScoutEvent(event,{...env,GITHUB_REF:'refs/heads/dev'}),/MAIN_REF_STOP/);
