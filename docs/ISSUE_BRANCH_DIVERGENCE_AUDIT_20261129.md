@@ -156,3 +156,16 @@ Run 46147188909의 Gitleaks step 및 Run 46147188853의 Zizmor audit step이 모
 - #4575 원본 CI 관측 Issue: 실제 후속 회귀 PASS를 연결한 뒤 종결.
 - #4396 PR: 계보 분석 결과 및 최신 base 기준 재검증 요청 댓글만 추가. PR 코드·브랜치·병합 상태는 변경하지 않음.
 - main 및 운영 PC/Controller/Writer/Actions 설정 변경: 0.
+
+## #4396 최신 main 동기화 및 CI 재검증 — 2026-11-29
+
+- PR `codex/native-writer-4135-powershell-parser-guard-20261128`에 최신 main을 통합하고 기존 PR head 및 최신 main을 부모로 보존한 fast-forward merge commit을 생성했다.
+- 최신 main: `ce4d466e7f35f994f6c34d9482b10e96136664eb`.
+- 최종 PR HEAD: `da52b1048eaf34b374b763e4dab625d050828985`.
+- 비교: ahead 8 / behind 0. PR 변경 범위: 테스트 파일 2개, additions 69, deletions 0. PR mergeable=true.
+- 정확 HEAD Source Tests Run [46170859375](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/46170859375) SUCCESS. Native A preview regression group 235/235 PASS, fail 0; 통합 로그의 각 그룹에서 failure 0.
+- 동일 Run의 Windows PowerShell 5.1 parser job SUCCESS. [Public Secret Scan 46170859422](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/46170859422) SUCCESS. [C996 Workflow Audit 46170859376](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/46170859376) SUCCESS.
+- Native Writer PowerShell installer, Controller, Writer, 정책/Proof/claim, Actions variables 또는 운영 PC는 수정·실행하지 않았다.
+- PR #4396에 최신 증거와 independent review 필요사항을 댓글로 기록했다. PR은 OPEN 유지. Branch protection REST 조회는 GitHub integration의 403으로 제한되며, review/merge protection 요건을 확정하지 못했다. 이를 우회하거나 자체 승인하지 않는다.
+- 다음: 독립 리뷰어의 검토 및 repo protection 조건 충족 후 병합 여부 재판정.
+
