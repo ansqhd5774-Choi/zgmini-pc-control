@@ -49,6 +49,7 @@ async function readIssue(number) {
 function sameIssue(a,b) {
   return a.number===b.number&&a.body===b.body&&a.title===b.title&&
     a.state===b.state&&a.user?.login===b.user?.login&&
+    (a.user?.id == null || a.user.id === b.user?.id)&&
     JSON.stringify(a.labels?.map(x=>x.name).sort())===
     JSON.stringify(b.labels?.map(x=>x.name).sort());
 }
