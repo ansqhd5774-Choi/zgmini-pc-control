@@ -14,8 +14,8 @@ export const GITLEAKS_ZIP_SHA256='d29144deff3a68aa93ced33dddf84b7fdc26070add4aa0
 // execution failures as hard errors. No findings, stderr or secrets are logged.
 export const GITLEAKS_FINDINGS_EXIT_CODE=2;
 const RULE_ID=/^[a-z][a-z0-9-]{0,79}$/;
-// Parse ONLY the reporter's rule IDs; it must never surface the matched bytes,
-// paths, line numbers or secret-bearing unparsed scanner output.
+// Parse only rule IDs and validated repository-relative file/line metadata.
+// Never surface matched bytes, snippets or unparsed scanner output.
 const SAFE_REPO_PATH=/^[A-Za-z0-9._/-]{1,240}$/;
 export function summarizeFindingMetadata(output){
   if(typeof output!=='string'||output.length>20000)throw Error('GITLEAKS_REPORT_UNSAFE');
@@ -108,7 +108,7 @@ export function scanPr(){
       cwd:process.cwd(),windowsHide:true,stdio:'pipe',encoding:'utf8',
       maxBuffer:8*1024*1024});
     if(!scan.error&&!scan.signal&&scan.status===GITLEAKS_FINDINGS_EXIT_CODE){
-      // Only validated rule identifiers and counts leave the scan process.
+      // Only validated rule identifiers and repository-relative locations leave the scanner.
       const summary=summarizeFindingMetadata(scan.stdout);
       const safe=summary.findings.map(x=>x.ruleId+'@'+x.file+':'+x.line).join(',');
       console.log('GITLEAKS_FINDINGS_METADATA_ONLY count='+summary.findingCount+
