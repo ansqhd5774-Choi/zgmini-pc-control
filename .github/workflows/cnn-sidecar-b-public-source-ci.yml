@@ -1,0 +1,78 @@
+name: ZGMINI CNN Sidecar B Public Source CI
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - 'sidecar-b/**'
+      - '.github/workflows/cnn-sidecar-b-public-source-ci.yml'
+      - '.github/workflows/cnn-sidecar-b-source-ci.yml'
+      - '.github/workflows/cnn-sidecar-b-once.yml'
+      - 'tests/cnn-sidecar-source-split.test.mjs'
+permissions:
+  contents: read
+concurrency:
+  group: zgmini-cnn-sidecar-public-source-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  hosted-source:
+    if: >-
+      github.repository == 'ansqhd5774-Choi/zgmini-pc-control' &&
+      github.event.repository.private == false &&
+      github.event.pull_request.base.ref == 'main' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: windows-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Syntax-check Sidecar B modules on hosted Windows
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $modules = @(
+            'admission.mjs',
+            'contract.mjs',
+            'entry.mjs',
+            'natural-idle-window.mjs',
+            'operating-probe.mjs',
+            'pinned-candidate.mjs',
+            'preflight.mjs',
+            'public-v3-independent-owner-b-once.mjs',
+            'public-v3-independent-preimage-readonly.mjs',
+            'receiver.mjs',
+            'report.mjs',
+            'trusted-approval.mjs',
+            'windows-file-adapter.mjs'
+          )
+          foreach ($module in $modules) {
+            node --check "sidecar-b/$module"
+            if ($LASTEXITCODE -ne 0) { throw "Syntax check failed: $module" }
+          }
+      - name: Run public-safe contract, approval and mocked adapter suites
+        run: >-
+          node --test --test-concurrency=1
+          sidecar-b/admission.test.mjs
+          sidecar-b/approval-cnn1521-exact.test.mjs
+          sidecar-b/approval-cnn1521-r2-exact.test.mjs
+          sidecar-b/candidate-source-identity.test.mjs
+          sidecar-b/contract.test.mjs
+          sidecar-b/natural-idle-window.test.mjs
+          sidecar-b/operating-probe.test.mjs
+          sidecar-b/pinned-candidate.test.mjs
+          sidecar-b/public-v3-independent-owner-b-once.test.mjs
+          sidecar-b/public-v3-independent-preimage-readonly.test.mjs
+          sidecar-b/r3-successor-contract.test.mjs
+          sidecar-b/receiver.test.mjs
+          sidecar-b/report.test.mjs
+          sidecar-b/trusted-approval.test.mjs
+          sidecar-b/w06-approved-pin.test.mjs
+          sidecar-b/w06-r3-operating-approval.test.mjs
+          sidecar-b/w06-r3-ready-approval.test.mjs
+          sidecar-b/w06-r3-sevenmin-approval.test.mjs
+          sidecar-b/w06-v2-to-v3-pin-only.test.mjs
+          tests/cnn-sidecar-source-split.test.mjs

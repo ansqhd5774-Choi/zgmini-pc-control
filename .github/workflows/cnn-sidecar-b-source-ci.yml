@@ -1,7 +1,7 @@
-name: ZGMINI CNN Sidecar B Source Contract CI
+name: ZGMINI CNN Sidecar B Isolated Windows Adapter Proof
 on:
   pull_request:
-    types: [opened, synchronize, reopened]
+    types: [labeled]
     paths:
       - 'sidecar-b/**'
       - '.github/workflows/cnn-sidecar-b-source-ci.yml'
@@ -9,21 +9,26 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: zgmini-cnn-sidecar-b-source-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
+  group: zgmini-cnn-sidecar-isolated-adapter-${{ github.event.pull_request.number }}-${{ github.event.pull_request.head.sha }}
+  cancel-in-progress: false
 jobs:
-  isolated-source:
+  isolated-windows-adapter:
     if: >-
       github.repository == 'ansqhd5774-Choi/zgmini-pc-control' &&
-      github.event.repository.private == true &&
-      github.event.pull_request.head.repo.full_name == github.repository
+      github.event.repository.private == false &&
+      github.event.pull_request.base.ref == 'main' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.login == 'ansqhd5774-Choi' &&
+      github.event.action == 'labeled' &&
+      github.event.label.name == 'cnn-sidecar-b-isolated-source' &&
+      contains(github.event.pull_request.labels.*.name, 'cnn-sidecar-b-isolated-source')
     runs-on: [self-hosted, Windows, X64, zgmini-handoff-ci-isolated]
     timeout-minutes: 5
     defaults:
       run:
         shell: cmd
     steps:
-      - name: Assert isolated host
+      - name: Assert the dedicated low-privilege isolated host
         run: |
           if /I "%COMPUTERNAME%"=="DESKTOP-N62L0NG" (
             echo CNN_SIDECAR_B_SOURCE_ONLY_ISOLATED=TRUE
@@ -37,15 +42,5 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22'
-      - name: Validate fixed target, fail-closed install and rollback source tests
-        run: |
-          node --check sidecar-b/windows-file-adapter.mjs
-          node --check sidecar-b/admission.mjs
-          node --check sidecar-b/receiver.mjs
-          node --check sidecar-b/trusted-approval.mjs
-          node --check sidecar-b/operating-probe.mjs
-          node --check sidecar-b/pinned-candidate.mjs
-          node --check sidecar-b/preflight.mjs
-          node --check sidecar-b/entry.mjs
-          node --check sidecar-b/report.mjs
-          node --test sidecar-b/*.test.mjs
+      - name: Run only the physical isolated Windows file-adapter contract
+        run: node --test sidecar-b/windows-file-adapter.test.mjs
