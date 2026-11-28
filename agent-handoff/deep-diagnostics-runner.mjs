@@ -12,6 +12,13 @@ const API_METRICS=createGithubApiMetrics();
 
 const API='https://api.github.com/repos/';
 const owner='ansqhd5774-Choi';
+function exactScheduleContext(env){
+  return env.GITHUB_REPOSITORY===HANDOFF_REPOSITORY&&
+    env.GITHUB_REPOSITORY_ID==='1442936296'&&
+    env.GITHUB_REPOSITORY_OWNER===owner&&
+    env.GITHUB_REPOSITORY_OWNER_ID==='327938088'&&
+    env.GITHUB_ACTOR===owner;
+}
 const ledgerIssue=DEEP_POLICY.ledgerIssueNumber;
 const stop=x=>{throw Error('HANDOFF_DEEP_RUNNER_'+x);};
 const ledgerMarker='<!-- ZGMINI_PROACTIVE_DIAGNOSTIC_LEDGER_R1 -->';
@@ -19,11 +26,14 @@ const id=x=>Number.isSafeInteger(x)&&x>0;
 const sha=x=>typeof x==='string'&&/^[a-f0-9]{40}$/.test(x);
 
 export function validateDeepEvent(event,env){
-  if(!event||event.repository?.full_name!==HANDOFF_REPOSITORY||
-    !isAllowedHandoffRepository(event.repository)||env.GITHUB_REPOSITORY!==HANDOFF_REPOSITORY||
+  const scheduled=env.GITHUB_EVENT_NAME==='schedule';
+  const repositoryAllowed=scheduled?exactScheduleContext(env):
+    event?.repository?.full_name===HANDOFF_REPOSITORY&&
+      isAllowedHandoffRepository(event.repository);
+  if(!event||!repositoryAllowed||env.GITHUB_REPOSITORY!==HANDOFF_REPOSITORY||
     !env.GITHUB_EVENT_PATH||env.GITHUB_REF!=='refs/heads/main')stop('SCOPE');
   if(env.GITHUB_EVENT_NAME==='schedule'){
-    if(event.schedule!==DEEP_POLICY.schedule)stop('CRON');
+    if(!exactScheduleContext(env)||event.schedule!==DEEP_POLICY.schedule)stop('CRON');
   }else if(env.GITHUB_EVENT_NAME==='workflow_dispatch'){
     if(event.sender?.login!==owner||env.GITHUB_ACTOR!==owner)stop('ACTOR');
   }else if(env.GITHUB_EVENT_NAME==='workflow_run'){
