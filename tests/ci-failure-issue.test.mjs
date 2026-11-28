@@ -3,6 +3,13 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {REPO,WORKFLOWS,triage,markerFor,caseKeyFor,recurrenceCandidates} from '../scripts/ci-failure-issue.mjs';
 import {createGithubApiMetrics,githubApiRoute} from '../agent-handoff/github-api-metrics.mjs';
+import './agent-handoff-job-concurrency.test.mjs';
+import './agent-handoff-queue-board.test.mjs';
+import './agent-handoff-wide-scout.test.mjs';
+import './agent-handoff-proactive-diagnostics.test.mjs';
+import './agent-handoff-deep-diagnostics.test.mjs';
+import './agent-handoff-result.test.mjs';
+import './agent-handoff-pc-resource-wait.test.mjs';
 
 const event=(overrides={})=>({
  action:'completed',repository:{full_name:REPO,private:true},
