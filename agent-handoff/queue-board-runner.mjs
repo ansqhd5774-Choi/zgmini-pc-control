@@ -18,7 +18,7 @@ const SELECTOR_INTAKES=new Set([
   'ZGMINI Agent Handoff Writer B Failure Intake'
 ]);
 const AFTER_SELECTION_JOB='authenticated-readonly-board-after-selection';
-export const BOARD_CRON='7,22,37,52 * * * *';
+export const BOARD_CRON='8,23,38,53 * * * *';
 const fail=code=>{throw Error('HANDOFF_BOARD_RUNNER_'+code);};
 
 // The exact intake Workflow's successful needs dependency is the admission
