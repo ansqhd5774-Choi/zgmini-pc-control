@@ -411,3 +411,62 @@ No Agent Handoff Runner Group, Actions variable, PC, Writer, Controller, policy,
 ### 최종 안전 경계
 
 This work changed source, tests, CI reporting, and Issue lifecycle records only. It did not dispatch a Writer, replay a consumed request, perform a PC/Controller operation, change Runner Group access, alter Actions variables, install policy, modify ACL, create Proof/Claim/backup, or change host configuration.
+
+
+## Section 109 — Gitleaks #4566 forensic resolution, Owner lifecycle PR, and consumed Writer trigger closeout (2026-11-29)
+
+### #4566 and #4639 exact fingerprint recovery
+
+- Original #4566 Run `46169124824`, historical head `d11b6a299e93007dc2f6139e5d663a58be1c7fbb`, first parent/base `13dbbfa5754a7d17989b559ea4ee985bf19862f4`.
+- Temporary Public forensic PR #4637 preserved the historical ancestry and removed only the candidate #4488 fingerprint from its own `.gitleaksignore`; main was untouched.
+- Exact replay [Run 46175547467](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/46175547467) reported one safe metadata record:
+  - rule: `generic-api-key`
+  - location: `ci-approval/native-policy-install.mjs:251`
+  - exact fingerprint: `6a0fb44bd2c5e5899f9b7b55faebaeaf86c1352f:ci-approval/native-policy-install.mjs:generic-api-key:251`
+- This is the same exact fingerprint already allowed by merged PR #4572. Current main contains that exact one-entry allowlist; no rule-wide/path-wide/wildcard suppression.
+- #4566 and duplicate diagnostic #4639 closed with individual evidence. #4637 closed without merge.
+
+### More historical CI issues closed
+
+- #4633: old exact source Workflow pin mismatch; final Native A preview 235/235 PASS in #4602.
+- #4631: interim Public Owner identity/test-contract mismatches; final Agent Handoff 426/426 PASS in #4602.
+- #4624: aggregate test log parser expectation stale; final Source suite passed.
+- #4629, #4627, #4625, #4623: strict Zizmor failure from duplicate `permissions` declaration in candidate-selector Board Job. Removed duplicate and added a regression test; final C996 [46174320317](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/46174320317) audited all seven changed workflows successfully.
+- Each incident comment references its original Run; no historical failed Run was replayed.
+
+### Latest main and PR closeout
+
+- Current main: `987f83158cc4b1c5cfac02b3be09a91c21e757b8`.
+- PR #4602 merged: Public Agent Handoff exact provenance integration, merge `3ccbc59bf40719ce4544966dc681d363b6e9d658`.
+- PR #4635 merged: Public scheduled-runner exact Owner admission tests, merge `5a09efc0806d217559fc5dc42b37ce8fea1f7099`.
+- PR #4396 merged: Owner PowerShell parser regression guard, merge `987f83158cc4b1c5cfac02b3be09a91c21e757b8`.
+- PR #4531 merged earlier as `766f068f28e84fd9bf23f37f33a429952b213ff3`; previous #4533 “pending merge” wording is superseded by this state.
+
+### PR #4535 / #4135 — consumed request retained, no replay
+
+- PR #4535 was closed without merge because it is a one-time Source trigger and its Publisher effect was already consumed.
+- Request: `310c8035-7cbb-4158-afde-f759a95c852b`.
+- Consumed Publisher effect key: `897b1d234def5a06a57fc36fe1c07f66e1cafa97bd5097defdb2e8608a8e0c65`.
+- Source Run `46165216148`, Publisher `46165253530`, Receiver `46165285983`.
+- Receiver failed closed at `WRITER_B_PREFLIGHT_STOP / WRITER_B_CANDIDATE_DRIFT_STOP`; artifact retry directive `READ_ONLY_RECONCILE_NO_REEXECUTE`.
+- #4135 remains OPEN/incomplete. No re-run, re-dispatch, request ID reuse, installation, Claim, backup, host operation or new Receiver was performed. Any next attempt needs a fresh canonical Owner-prepared request and separate explicit approval after read-only reconciliation.
+
+### PR #4638 — Public Owner lifecycle identity hardening
+
+- Main base: `987f83158cc4b1c5cfac02b3be09a91c21e757b8`.
+- HEAD: `07f99392440131b7938ee6a6dc699ef4ed4a2d95`; ahead 15 / behind 0; 8 files.
+- Strengthens numeric Owner account ID readback across Issue intake, Result Broker and Work Progress Broker; rejects mismatched Public repository/Owner/Issue IDs, bot-created Public Issues and readback identity drift.
+- Source Tests [46175686687](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/46175686687) SUCCESS; Agent Handoff lifecycle tests 193/193 PASS; Native A preview 235/235 PASS.
+- Public Secret Scan [46175686634](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/46175686634) SUCCESS.
+- C996 [46175686670](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/46175686670) SUCCESS; no changed workflows in this diff.
+- Windows PowerShell 5.1 parser SUCCESS.
+- Marked Ready for Review; no independent review submission or thread currently exists. Keep OPEN and do not merge until an independent maintainer reviews the production-code identity changes.
+
+### Current open work / second repository
+
+- #4135 remains OPEN/incomplete.
+- PR #4638 remains OPEN / Ready for Review.
+- #4533 remains the append-only CI failure ledger.
+- #2427 and #2426 remain monitoring shard records.
+- Repository `ansqhd5774-Choi/zgmini` currently returned no OPEN PRs or Issues in the search performed this turn.
+- No PC, Writer, Controller, Runner Group, Actions Variable, policy, ACL, Proof, Claim, backup or host effect occurred in this issue lifecycle pass.
