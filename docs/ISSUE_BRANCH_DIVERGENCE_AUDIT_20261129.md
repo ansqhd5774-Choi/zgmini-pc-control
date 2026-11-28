@@ -322,3 +322,45 @@ PR #4572는 현재 Draft/OPEN이며 exact fingerprint exception은 Public Secret
 - #4592 closed after current #4581 head run [46172212059](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/46172212059) showed Agent Handoff suite 426/426 PASS; its unrelated Native A workflow blob and Zizmor blockers remain in #4598/#4597.
 - #4598 and #4597 remain OPEN with distinct causes. #4566 remains OPEN pending exact fingerprint.
 - Main and operations: no Runner Group, Actions variables, PC, Writer, Controller, policy, ACL, Proof, Claim or install effect was changed in this follow-up.
+
+## Final exact-head CI update — 2026-11-29
+
+### PR #4396
+
+- Main at synchronization: `b6cc7bd6805cefa8e4a850cb4457f067dd6f3165`.
+- Final head: `21c1c172bd04b55430515b57211f65540f32238b`; ahead 9 / behind 0.
+- Diff: 2 test files, 69 additions.
+- Source Tests [46173032827](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/46173032827) SUCCESS.
+- Windows PowerShell 5.1 parser job `141065484593` SUCCESS.
+- Public Secret Scan [46173032834](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/46173032834) SUCCESS.
+- C996 Workflow Audit [46173032836](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/46173032836) SUCCESS.
+- PR is mergeable, but remains open for independent review. No merge performed.
+
+### PR #4599 Zizmor safe-ID fallback
+
+- Head `92b964d4c212399743a67eb18cf681b1691a69b6`, based on main `b6cc7bd6805cefa8e4a850cb4457f067dd6f3165`.
+- Effective diff: two JS/test files, 37 additions / 3 deletions.
+- Public Secret Scan [46172866531](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/46172866531) SUCCESS; Gitleaks tests 8/8 PASS, source PR scan PASS, Oxlint PASS.
+- C996 [46172866521](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/46172866521) SUCCESS; Zizmor fallback tests 8/8 PASS. Because this PR changes only JS/tests, the audit correctly reported no changed workflows; it does not prove #4581's current workflow finding resolved.
+- PR remains Draft/open for independent review.
+
+### Current open blockers (do not auto-close)
+
+| Item | State | Evidence needed |
+|---|---|---|
+| #4598 / #4581 | OPEN | Exact reviewed Workflow Blob transition for Native A preview; do not loosen pin equality |
+| #4597 / #4581 | OPEN | Merge/review #4599, rerun #4581 exact-head Zizmor and identify/remediate the sanitized rule |
+| #4566 | OPEN | Original finding path/line/fingerprint not recovered; no broad Gitleaks ignore |
+| PR #4581 | OPEN | Clear both exact-head workflow audit blockers and obtain independent review |
+| PR #4599 | OPEN/Draft | Independent review and then fresh #4581 audit |
+| PR #4396 | OPEN | Exact checks pass; independent review outstanding |
+
+### Resolved this turn
+
+- PR #4572 and #4576 merged to main.
+- #4571 and #4567 closed against exact fingerprint evidence.
+- #4582, #4585, #4586, #4587, #4589, #4594, #4596 closed against final main Owner 11/11 PASS.
+- #4592 closed against current Agent Handoff suite 426/426 PASS.
+- Main HEAD at final check: `b6cc7bd6805cefa8e4a850cb4457f067dd6f3165`.
+
+No Agent Handoff Runner Group, Actions variable, PC, Writer, Controller, policy, ACL, Proof, Claim or installation effect was enabled or changed.
