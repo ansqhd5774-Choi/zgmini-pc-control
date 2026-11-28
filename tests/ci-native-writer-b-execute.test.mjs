@@ -475,9 +475,12 @@ test('native Git subprocess environment ignores inherited repository and index r
 });
 test('Writer B candidate HEAD drift and dirty worktree produce separate fail-closed codes',()=>{
  const adapter=fs.readFileSync(new URL('../writer-b/windows-adapter.mjs',import.meta.url),'utf8');
+ const execute=fs.readFileSync(new URL('../ci-approval/native-writer-b-execute.mjs',import.meta.url),'utf8');
  assert.match(adapter,/candidateHead===m\.candidateSourceSha/);
  assert.match(adapter,/WRITER_B_CANDIDATE_HEAD_DRIFT_STOP/);
  assert.match(adapter,/candidateStatus===''/);
  assert.match(adapter,/WRITER_B_CANDIDATE_WORKTREE_DIRTY_STOP/);
  assert.match(adapter,/isolatedGitEnvironment\(process\.env\)/);
+ assert.match(execute,/import \{isolatedGitEnvironment\} from '\.\.\/writer-b\/git-environment\.mjs'/);
+ assert.equal([...execute.matchAll(/env:isolatedGitEnvironment\(process\.env\)/g)].length,2);
 });
