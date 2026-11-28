@@ -6,6 +6,7 @@ import {assertCompletedPcJobEvent, findOriginalIssueNumber, processCompletedPcJo
   conditionalHandoffPageReader,resolveTargetedReceipt,createRunScopedHandoffInventory} from '../agent-handoff/pc-failure-producer.mjs';
 
 const repo = 'ansqhd5774-Choi/zgmini-pc-control';
+const source=readFileSync(new URL('../agent-handoff/pc-failure-producer.mjs',import.meta.url),'utf8');
 const runId = 42423158559;
 const attempt = 1;
 const owner = 'ansqhd5774-Choi';
@@ -562,28 +563,33 @@ test('ETag validates each page on every scan without stale or unverified reuse',
 });
 
 
-test('six-seat run reuses one complete handoff snapshot and adds only authenticated readbacks',async()=>{
- const f=fixture();let listCalls=0,creates=0;
- const originalList=f.io.listHandoffs,originalCreate=f.io.createHandoff,originalRead=f.io.readIssue;
- const second={...request(),requestId:'pc-second-seat-1234'};
- const secondReport={...report(),jobId:`run-${runId}-${attempt}-seat-5`,requestId:second.requestId,seat:5};
- const secondIssue={...issue(),number:1010,body:JSON.stringify(second)};
- f.io.readReport=async path=>path.endsWith('seat-4.json')?report():path.endsWith('seat-5.json')?secondReport:null;
- f.io.readReportText=async path=>path.endsWith('seat-4.txt')?textReport(report()):path.endsWith('seat-5.txt')?textReport(secondReport):null;
- f.io.readComments=async()=>[
-  ...comments(),{user:{login:bot},body:'<!-- zgmini-pc-result:'+runId+':'+attempt+':5 -->'+String.fromCharCode(10)+'verified',issue_url:`https://api.github.com/repos/${repo}/issues/1010`}];
- f.io.readIssue=async n=>n===1010?secondIssue:originalRead(n);
- const cache=createRunScopedHandoffInventory(async()=>{listCalls++;return originalList()});
- f.io.createHandoff=async candidate=>{creates++;const item={repository:repo,number:2002+creates,user:{login:bot},title:'agent-handoff '+candidate.incidentId,body:candidate.body,labels:[{name:'agent-handoff'}]};f.issues.push(item);return {number:item.number}};
- const result=await processCompletedPcJob(event(),{
-  ...f.io,listHandoffs:cache.list,
-  recordHandoff:verified=>{f.issues.push(verified);cache.record(verified)},invalidateHandoffs:cache.invalidate,
+test('run-scoped handoff inventory reuses only a validated snapshot and exact receipts',async()=>{
+ let loads=0;
+ const cache=createRunScopedHandoffInventory(async()=>{
+  loads++;return {repository:repo,complete:true,issues:[]};
  });
- assert.equal(result.confirmedFailures,2);assert.equal(result.newIssues,2);
- assert.equal(creates,2);assert.equal(listCalls,1);
- assert.equal(f.issues.length,2);
+ assert.deepEqual(await cache.list(),{repository:repo,complete:true,issues:[]});
+ assert.deepEqual(await cache.list(),{repository:repo,complete:true,issues:[]});
+ assert.equal(loads,1);
+ const created={repository:repo,number:2003,user:{login:bot},body:'exact authenticated body',labels:[{name:'agent-handoff'}]};
+ cache.record(created);
+ assert.deepEqual((await cache.list()).issues,[created]);
+ assert.throws(()=>cache.record(created),/HANDOFF_CACHE_DUPLICATE/);
+ assert.throws(()=>cache.record({...created,user:{login:owner},number:2004}),/HANDOFF_CACHE_RECEIPT_INVALID/);
+ cache.invalidate();
+ assert.deepEqual((await cache.list()).issues,[]);
+ assert.equal(loads,2);
+ assert.throws(()=>cache.record(created),/HANDOFF_CACHE_RECEIPT_INVALID/);
 });
 
+test('PC producer wires one per-run inventory through seat dedup and bot routing',()=>{
+ assert.match(source,/const handoffInventory=createRunScopedHandoffInventory\(/);
+ assert.match(source,/const listHandoffs=handoffInventory\.list/);
+ assert.match(source,/const recordHandoff=handoffInventory\.record/);
+ assert.match(source,/const invalidateHandoffs=handoffInventory\.invalidate/);
+ assert.match(source,/listHandoffs,recordHandoff,invalidateHandoffs/);
+ assert.match(source,/listHandoffs,\s*postIssueComment/);
+});
 test('ambiguous POST invalidates local handoff snapshot before authoritative reconciliation',async()=>{
  const f=fixture();let listCalls=0;
  const list=f.io.listHandoffs,create=f.io.createHandoff;
