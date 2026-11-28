@@ -248,3 +248,35 @@ PR #4572는 현재 Draft/OPEN이며 exact fingerprint exception은 Public Secret
 - #4572 exact-head Public Secret Scan and C996 both PASS.
 - #4576 exact-head Gitleaks tests 8/8, Gitleaks scan, Oxlint 10-file check, Zizmor tests 7/7, Zizmor audit all PASS.
 - 두 PR 모두 Draft 상태, independent review 0건. Clean mergeability does not waive review requirements; no PR was marked ready or merged.
+
+## #4577 consumed-active-generation CI 장애 후속 해결 — 2026-11-29
+
+### 원인 계보
+
+- #4578/#4579/#4580은 PR #4577 신규 consumed-active-generation fixture에서 발생한 동일 테스트 실패의 개별 Run 사건이었다.
+- 최초 로그에서 누락된 predecessor constant import, 이후 proof helper import 누락을 확인했다.
+- helper import 수정 후 fixture JSON에 실제 LF가 아닌 literal backslash+n을 넣은 문제가 확인되어 canonical scope/proof 검사에서 차단됐다.
+- 이를 바로잡은 뒤 추가로 production verifier가 proof JSON 종결 문자를 비교할 때 double-escaped newline을 사용하고, publisher source_run_id 정규식도 \\d로 이중 escape된 것을 확인했다. 이 두 결함은 정상 canonical evidence를 잘못 거부하는 fail-closed false stop이었다.
+- Source run ID 검증은 positive decimal integer 제한을 그대로 유지하고 올바른 digit regex escape만 수정했다.
+
+### Main 반영 및 최종 검증
+
+- PR #4577은 main에 병합됨: merge commit `b8e94d36348614af708df1af92ca2798863e3ced`.
+- main commit 계보에는 helper imports, canonical LF fixture, canonical proof newline, decimal source-run ID validator 수정이 포함된다.
+- 최종 exact main commit: `5239e226d08848177ff0a5dea8069e39088dbaf3`.
+- Source Tests [Run 46171937602](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/46171937602) SUCCESS.
+- Native policy successor Owner regression: **11/11 PASS, fail 0**.
+- Windows PowerShell 5.1 parse: SUCCESS.
+- Public Secret Scan [Run 46171937544](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/46171937544) SUCCESS.
+- C996 Workflow Audit [Run 46171937538](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/46171937538) SUCCESS.
+- Issues #4578/#4579/#4580 were individually commented with exact main evidence and closed as completed.
+- Redundant follow-up PRs #4583/#4590/#4593/#4595 were commented and closed without merge. Their historical commits remain; no main regression was introduced.
+
+### Safety boundary and current effect state
+
+- Only code-level verifier and test fixture fixes were merged as part of main #4577 flow.
+- No consumed Writer request was replayed.
+- No new request UUID was created or dispatched.
+- No Writer install, Controller change, policy/ACL/Proof/Claim/backup mutation, host operation or Actions variable change was performed.
+- The reconciliation function's output remains non-authorizing: no next request, install, dispatch or reexecution permission.
+
