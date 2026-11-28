@@ -11,6 +11,7 @@ const API_METRICS=createGithubApiMetrics();
 
 const API='https://api.github.com/repos/';
 const owner='ansqhd5774-Choi';
+const PUBLIC_REPO_ID=1442936296,PUBLIC_OWNER_ID=327938088;
 const ledgerIssue=DEEP_POLICY.ledgerIssueNumber;
 const stop=x=>{throw Error('HANDOFF_DEEP_RUNNER_'+x);};
 const ledgerMarker='<!-- ZGMINI_PROACTIVE_DIAGNOSTIC_LEDGER_R1 -->';
@@ -19,7 +20,9 @@ const sha=x=>typeof x==='string'&&/^[a-f0-9]{40}$/.test(x);
 
 export function validateDeepEvent(event,env){
   if(!event||event.repository?.full_name!==HANDOFF_REPOSITORY||
-    event.repository.private!==true||env.GITHUB_REPOSITORY!==HANDOFF_REPOSITORY||
+    event.repository.id!==PUBLIC_REPO_ID||event.repository.private!==false||
+    event.repository.owner?.id!==PUBLIC_OWNER_ID||event.repository.owner?.login!==owner||
+    env.GITHUB_REPOSITORY!==HANDOFF_REPOSITORY||
     !env.GITHUB_EVENT_PATH||env.GITHUB_REF!=='refs/heads/main')stop('SCOPE');
   if(env.GITHUB_EVENT_NAME==='schedule'){
     if(event.schedule!==DEEP_POLICY.schedule)stop('CRON');

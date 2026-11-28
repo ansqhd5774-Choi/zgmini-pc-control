@@ -156,7 +156,7 @@ test('workflow stays owner/schedule gated on isolated Windows without write to c
   assert.doesNotMatch(workflow,/^  workflow_run:/m);assert.match(workflow,/issues:/);assert.doesNotMatch(workflow,/^  push:/m);
   assert.match(workflow,/types: \[labeled\]/);
   assert.doesNotMatch(workflow,/contents: write|actions: write|pull_request:/);
-  const event={repository:{private:true,full_name:repo},schedule:DEEP_POLICY.schedule};
+  const event={repository:{id:1442936296,private:false,full_name:repo,owner:{id:327938088,login:owner}},schedule:DEEP_POLICY.schedule};
   const env={GITHUB_REPOSITORY:repo,GITHUB_EVENT_PATH:'event.json',
     GITHUB_REF:'refs/heads/main',GITHUB_EVENT_NAME:'schedule'};
   assert.doesNotThrow(()=>validateDeepEvent(event,env));
@@ -358,4 +358,11 @@ test('deep incident lost ACK reuses one authenticated readback without a second 
  };
  const result=await processDeepQueue(io,now);
  assert.equal(result.posted,1);assert.equal(writes,1);assert.equal(postReads,1);
+});
+
+test('Public repository identity is exact; private, foreign and lookalike forks are rejected',()=>{
+ const event={repository:{id:1442936296,private:false,full_name:repo,owner:{id:327938088,login:owner}},schedule:DEEP_POLICY.schedule};
+ const env={GITHUB_REPOSITORY:repo,GITHUB_EVENT_PATH:'event.json',GITHUB_REF:'refs/heads/main',GITHUB_EVENT_NAME:'schedule'};
+ assert.doesNotThrow(()=>validateDeepEvent(event,env));
+ for(const repository of [{...event.repository,private:true},{...event.repository,id:1},{...event.repository,owner:{id:1,login:'attacker'}},{...event.repository,full_name:'attacker/fork'}]) assert.throws(()=>validateDeepEvent({...event,repository},env),/HANDOFF_DEEP_RUNNER_SCOPE/);
 });

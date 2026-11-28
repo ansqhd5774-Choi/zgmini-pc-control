@@ -10,6 +10,7 @@ import {
 import {createGithubApiMetrics} from './github-api-metrics.mjs';
 const API_METRICS=createGithubApiMetrics();
 const ROOT='https://api.github.com/repos/'+CONTROL_REPO+'/';
+const PUBLIC_REPO_ID=1442936296,PUBLIC_OWNER_ID=327938088;
 const stop=x=>{throw Error('WIDE_SCOUT_RUNNER_'+x)};
 const workflowFiles=['agent-handoff-queue-board.yml',
   'agent-handoff-proactive-diagnostics.yml','agent-handoff-deep-diagnostics.yml'];
@@ -72,7 +73,9 @@ async function ensureShard(io,month,shards){
 }
 export function validateWideEvent(event,env){
   if(event?.repository?.full_name!==CONTROL_REPO||
-    event.repository.private!==true||env.GITHUB_REPOSITORY!==CONTROL_REPO||
+    event.repository.id!==PUBLIC_REPO_ID||event.repository.private!==false||
+    event.repository.owner?.id!==PUBLIC_OWNER_ID||event.repository.owner?.login!==OWNER||
+    env.GITHUB_REPOSITORY!==CONTROL_REPO||
     env.GITHUB_REF!=='refs/heads/main'||!env.GITHUB_EVENT_PATH)stop('SCOPE');
   const kind=env.GITHUB_EVENT_NAME;
   if(kind==='schedule'){

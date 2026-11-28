@@ -274,13 +274,13 @@ test('ledger invalid or source drift fails before writing',async()=>{
   assert.equal(io2.posted.length,0);
 });
 test('event gate protects repository, branch, schedule and actor',()=>{
-  const event={repository:{full_name:REPO,private:true},schedule:SCOUT_POLICY.schedule};
+  const event={repository:{id:1442936296,full_name:REPO,private:false,owner:{id:327938088,login:OWNER}},schedule:SCOUT_POLICY.schedule};
   const env={GITHUB_REPOSITORY:REPO,GITHUB_EVENT_PATH:'event.json',
     GITHUB_EVENT_NAME:'schedule',GITHUB_REF:'refs/heads/main'};
   assert.doesNotThrow(()=>validateScoutEvent(event,env));
   assert.throws(()=>validateScoutEvent({...event,schedule:'* * * * *'},env),/SCHEDULE_STOP/);
   assert.throws(()=>validateScoutEvent(event,{...env,GITHUB_REF:'refs/heads/dev'}),/MAIN_REF_STOP/);
-  assert.throws(()=>validateScoutEvent({...event,repository:{full_name:REPO,private:false}},env),/SCOPE_STOP/);
+  assert.throws(()=>validateScoutEvent({...event,repository:{...event.repository,private:true}},env),/SCOPE_STOP/);
   assert.doesNotThrow(()=>validateScoutEvent({repository:event.repository,sender:{login:OWNER}},
     {...env,GITHUB_EVENT_NAME:'workflow_dispatch',GITHUB_ACTOR:OWNER}));
 });
@@ -297,7 +297,7 @@ test('new workflow uses existing isolated runner with bounded permissions',()=>{
 });
 
 test('R1 fallback gate allows only verified owner events on main',()=>{
-  const e={repository:{full_name:REPO,private:true}};
+  const e={repository:{id:1442936296,full_name:REPO,private:false,owner:{id:327938088,login:OWNER}}};
   const base={GITHUB_REPOSITORY:REPO,GITHUB_REF:'refs/heads/main',GITHUB_EVENT_PATH:'event.json'};
   const accepted={...e,action:'completed',workflow_run:{name:'ZGMINI Handoff Queue Candidate Selector',head_branch:'main',actor:{login:OWNER},conclusion:'success'}};
   assert.doesNotThrow(()=>validateScoutEvent(accepted,{...base,GITHUB_EVENT_NAME:'workflow_run'}));
@@ -464,4 +464,11 @@ test('403 diagnostics identify only a fixed API phase without exposing query or 
   const source=readFileSync(new URL('../agent-handoff/proactive-diagnostics-runner.mjs',import.meta.url),'utf8');
   assert.match(source,/GITHUB_HTTP_.*githubRequestPhase\(resource,method\)/);
   assert.doesNotMatch(source,/res\.status\+'_'+resource/);
+});
+
+test('Public repository identity is exact; private, foreign and lookalike forks are rejected',()=>{
+ const event={repository:{id:1442936296,full_name:REPO,private:false,owner:{id:327938088,login:OWNER}},schedule:SCOUT_POLICY.schedule};
+ const env={GITHUB_REPOSITORY:REPO,GITHUB_EVENT_PATH:'event.json',GITHUB_REF:'refs/heads/main',GITHUB_EVENT_NAME:'schedule'};
+ assert.doesNotThrow(()=>validateScoutEvent(event,env));
+ for(const repository of [{...event.repository,private:true},{...event.repository,id:1},{...event.repository,owner:{id:1,login:'attacker'}},{...event.repository,full_name:'attacker/fork'}]) assert.throws(()=>validateScoutEvent({...event,repository},env),/SCOPE_STOP/);
 });

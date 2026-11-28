@@ -167,7 +167,7 @@ test('workflow is guarded on Windows, least-privilege and no production writes',
   assert.doesNotMatch(s,/contents: write|actions: write|pull_requests: write/);
 });
 test('event identity and owner provenance are strict',()=>{
-  const e={repository:{private:true,full_name:CONTROL_REPO},
+  const e={repository:{id:1442936296,private:false,full_name:CONTROL_REPO,owner:{id:327938088,login:OWNER}},
     schedule:WIDE_POLICY.schedule};
   const env={GITHUB_REPOSITORY:CONTROL_REPO,
     GITHUB_EVENT_PATH:'event.json',GITHUB_REF:'refs/heads/main',
@@ -501,4 +501,11 @@ test('wide scout lost ACK reconciles with one exact bot marker readback and no r
  const result=await scoutWide(io,now);
  assert.equal(result.posted,1);assert.equal(writes,1);assert.equal(postReads,1);
  const again=await scoutWide(io,now);assert.equal(again.posted,0);assert.equal(writes,1);
+});
+
+test('Public repository identity is exact; private, foreign and lookalike forks are rejected',()=>{
+ const event={repository:{id:1442936296,private:false,full_name:CONTROL_REPO,owner:{id:327938088,login:OWNER}},schedule:WIDE_POLICY.schedule};
+ const env={GITHUB_REPOSITORY:CONTROL_REPO,GITHUB_EVENT_PATH:'event.json',GITHUB_REF:'refs/heads/main',GITHUB_EVENT_NAME:'schedule'};
+ assert.doesNotThrow(()=>validateWideEvent(event,env));
+ for(const repository of [{...event.repository,private:true},{...event.repository,id:1},{...event.repository,owner:{id:1,login:'attacker'}},{...event.repository,full_name:'attacker/fork'}]) assert.throws(()=>validateWideEvent({...event,repository},env),/WIDE_SCOUT_RUNNER_SCOPE/);
 });

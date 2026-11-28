@@ -12,6 +12,7 @@ const API_METRICS=createGithubApiMetrics();
 
 export const REPO='ansqhd5774-Choi/zgmini-pc-control';
 export const OWNER='ansqhd5774-Choi';
+const PUBLIC_REPO_ID=1442936296,PUBLIC_OWNER_ID=327938088;
 const API='https://api.github.com/repos/'+REPO+'/';
 const BOT='github-actions[bot]';
 const stop=s=>{throw Error('PROACTIVE_DIAG_RUNNER_'+s);};
@@ -20,7 +21,9 @@ const marker='<!-- ZGMINI_PROACTIVE_DIAGNOSTIC_LEDGER_R1 -->';
 
 export function validateScoutEvent(event,env){
   if(!event||event.repository?.full_name!==REPO||
-    event.repository.private!==true||env.GITHUB_REPOSITORY!==REPO||
+    event.repository.id!==PUBLIC_REPO_ID||event.repository.private!==false||
+    event.repository.owner?.id!==PUBLIC_OWNER_ID||event.repository.owner?.login!==OWNER||
+    env.GITHUB_REPOSITORY!==REPO||
     typeof env.GITHUB_EVENT_PATH!=='string'||!env.GITHUB_EVENT_PATH)
     stop('SCOPE_STOP');
   if(env.GITHUB_REF!=='refs/heads/main')stop('MAIN_REF_STOP');

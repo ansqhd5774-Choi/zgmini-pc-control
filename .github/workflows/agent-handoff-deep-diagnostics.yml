@@ -21,7 +21,9 @@ jobs:
       queue: max
     if: >-
       github.repository == 'ansqhd5774-Choi/zgmini-pc-control' &&
-      github.event.repository.private == true &&
+      github.repository_id == '1442936296' &&
+      github.repository_owner == 'ansqhd5774-Choi' &&
+      github.event.repository.private == false &&
       vars.ZGMINI_AGENT_HANDOFF_ENABLED == 'true' &&
       github.ref == 'refs/heads/main' &&
       ((github.event_name == 'schedule') ||
