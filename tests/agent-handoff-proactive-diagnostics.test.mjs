@@ -463,5 +463,7 @@ test('403 diagnostics identify only a fixed API phase without exposing query or 
   assert.equal(githubRequestPhase('other?token=private'),'OTHER');
   const source=readFileSync(new URL('../agent-handoff/proactive-diagnostics-runner.mjs',import.meta.url),'utf8');
   assert.match(source,/GITHUB_HTTP_.*githubRequestPhase\(resource,method\)/);
+  assert.match(source,/API_METRICS\.begin\(resource,method\)/);
+  assert.match(source,/ZGMINI_GITHUB_API_METRICS=/);
   assert.doesNotMatch(source,/res\.status\+'_'+resource/);
 });

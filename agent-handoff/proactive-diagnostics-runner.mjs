@@ -7,6 +7,8 @@ import {
   SCOUT_POLICY,selectRecentFailures,recordedFor,classifyLogs,
   assertSameRun,buildDiagnosis
 } from './proactive-diagnostics.mjs';
+import {createGithubApiMetrics} from './github-api-metrics.mjs';
+const API_METRICS=createGithubApiMetrics();
 
 export const REPO='ansqhd5774-Choi/zgmini-pc-control';
 export const OWNER='ansqhd5774-Choi';
@@ -327,14 +329,17 @@ export async function readBoundedLogEvidence(reader,{maxBytes=4194304}={}){
 async function request(resource,{method='GET',body,text=false}={}){
   if(!process.env.GITHUB_TOKEN)stop('TOKEN_MISSING');
   const endpoint=resource.startsWith('search/')?'https://api.github.com/':API;
-  const res=await fetch(endpoint+resource,{
+  const ticket=API_METRICS.begin(resource,method);
+  let res;
+  try{res=await fetch(endpoint+resource,{
     method,headers:{'Authorization':'Bearer '+process.env.GITHUB_TOKEN,
       'Accept':'application/vnd.github+json',
       'X-GitHub-Api-Version':'2022-11-28',
       ...(body?{'Content-Type':'application/json'}:{})},
     ...(body?{body:JSON.stringify(body)}:{}),
     signal:AbortSignal.timeout(20000)
-  });
+  });API_METRICS.finish(ticket,res.status);
+  }catch(error){API_METRICS.fail(ticket);throw error;}
   if(!res.ok)stop('GITHUB_HTTP_'+res.status+'_'+githubRequestPhase(resource,method)+
     (res.status===403?'_'+github403Signal(res.headers):''));
   if(!text)return res.json();
@@ -426,4 +431,5 @@ export async function main(env=process.env){
   return result;
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(path.resolve(process.argv[1])).href)
-  main().catch(e=>{process.stderr.write(e.message+'\n');process.exitCode=1;});
+  main().catch(e=>{process.stderr.write(e.message+'\n');process.exitCode=1;})
+    .finally(()=>process.stdout.write('ZGMINI_GITHUB_API_METRICS='+JSON.stringify(API_METRICS.snapshot())+'\n'));

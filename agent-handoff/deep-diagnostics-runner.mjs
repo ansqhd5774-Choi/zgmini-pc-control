@@ -6,6 +6,8 @@ import {
   DEEP_POLICY,selectRecentHandoffs,verifyHandoff,alreadyReported,buildDeepReport
 } from './deep-diagnostics.mjs';
 import {HANDOFF_REPOSITORY,HANDOFF_OWNER} from './queue-selector.mjs';
+import {createGithubApiMetrics} from './github-api-metrics.mjs';
+const API_METRICS=createGithubApiMetrics();
 
 const API='https://api.github.com/repos/';
 const owner='ansqhd5774-Choi';
@@ -180,24 +182,31 @@ export async function processDeepQueue(io,now){
 async function api(repo,resource){
   if(![HANDOFF_REPOSITORY,owner+'/zgmini'].includes(repo))stop('REPOSITORY');
   if(!process.env.GITHUB_TOKEN)stop('TOKEN');
-  const response=await fetch(API+repo+'/'+resource,{
+  const ticket=API_METRICS.begin(resource,'GET');
+  let response;
+  try{response=await fetch(API+repo+'/'+resource,{
     headers:{Authorization:'Bearer '+process.env.GITHUB_TOKEN,
       Accept:'application/vnd.github+json',
       'X-GitHub-Api-Version':'2022-11-28'},
     signal:AbortSignal.timeout(20000)
-  });
+  });API_METRICS.finish(ticket,response.status);
+  }catch(error){API_METRICS.fail(ticket);throw error;}
   if(response.status===404)return null;
   if(!response.ok)stop('GITHUB_HTTP_'+response.status);
   return response.json();
 }
 async function postIncidentReport(issueNumber,body){
   if(!id(issueNumber)||issueNumber===ledgerIssue)stop('INCIDENT_POST_SCOPE');
-  const response=await fetch(API+HANDOFF_REPOSITORY+'/issues/'+issueNumber+'/comments',{
+  const resource='issues/'+issueNumber+'/comments';
+  const ticket=API_METRICS.begin(resource,'POST');
+  let response;
+  try{response=await fetch(API+HANDOFF_REPOSITORY+'/issues/'+issueNumber+'/comments',{
     method:'POST',headers:{Authorization:'Bearer '+process.env.GITHUB_TOKEN,
       Accept:'application/vnd.github+json','Content-Type':'application/json',
       'X-GitHub-Api-Version':'2022-11-28'},body:JSON.stringify({body}),
     signal:AbortSignal.timeout(20000)
-  });
+  });API_METRICS.finish(ticket,response.status);
+  }catch(error){API_METRICS.fail(ticket);throw error;}
   if(!response.ok)stop('POST_HTTP_'+response.status);
   const x=await response.json();
   if(!id(x.id))stop('POST_RECEIPT');
@@ -266,4 +275,5 @@ export async function main(env=process.env){
   return outcome;
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(path.resolve(process.argv[1])).href)
-  main().catch(e=>{process.stderr.write(e.message+'\n');process.exitCode=1;});
+  main().catch(e=>{process.stderr.write(e.message+'\n');process.exitCode=1;})
+    .finally(()=>process.stdout.write('ZGMINI_GITHUB_API_METRICS='+JSON.stringify(API_METRICS.snapshot())+'\n'));

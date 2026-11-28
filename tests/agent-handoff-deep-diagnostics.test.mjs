@@ -359,3 +359,10 @@ test('deep incident lost ACK reuses one authenticated readback without a second 
  const result=await processDeepQueue(io,now);
  assert.equal(result.posted,1);assert.equal(writes,1);assert.equal(postReads,1);
 });
+
+test('deep diagnostics runner exposes per-run GitHub API accounting without request URLs',()=>{
+ const source=readFileSync(new URL('../agent-handoff/deep-diagnostics-runner.mjs',import.meta.url),'utf8');
+ assert.match(source,/API_METRICS\.begin\(resource,'GET'\)/);
+ assert.match(source,/API_METRICS\.begin\(resource,'POST'\)/);
+ assert.match(source,/ZGMINI_GITHUB_API_METRICS=/);
+});
