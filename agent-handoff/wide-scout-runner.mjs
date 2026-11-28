@@ -7,6 +7,8 @@ import {
   WIDE_POLICY,CONTROL_REPO,OWNER,reportDecision,evaluateWideSnapshot,
   snapshotMarker,renderWideReport
 } from './wide-scout.mjs';
+import {createGithubApiMetrics} from './github-api-metrics.mjs';
+const API_METRICS=createGithubApiMetrics();
 const ROOT='https://api.github.com/repos/'+CONTROL_REPO+'/';
 const stop=x=>{throw Error('WIDE_SCOUT_RUNNER_'+x)};
 const workflowFiles=['agent-handoff-queue-board.yml',
@@ -87,8 +89,11 @@ export function validateWideEvent(event,env){
 async function request(resource,{body=null}={}){
   if(!process.env.GITHUB_TOKEN)stop('TOKEN');
   const endpoint=resource.startsWith('search/')?'https://api.github.com/':ROOT;
-  const response=await fetch(endpoint+resource,{
-    method:body===null?'GET':'POST',
+  const method=body===null?'GET':'POST';
+  const ticket=API_METRICS.begin(resource,method);
+  let response;
+  try{response=await fetch(endpoint+resource,{
+    method,
     headers:{
       Authorization:'Bearer '+process.env.GITHUB_TOKEN,
       Accept:'application/vnd.github+json',
@@ -97,7 +102,8 @@ async function request(resource,{body=null}={}){
     },
     ...(body!==null?{body:JSON.stringify(body)}:{}),
     signal:AbortSignal.timeout(20000)
-  });
+  });API_METRICS.finish(ticket,response.status);
+  }catch(error){API_METRICS.fail(ticket);throw error;}
   if(response.status===404&&body===null)return null;
   if(!response.ok)stop('GITHUB_HTTP_'+response.status);
   return response.json();
@@ -399,4 +405,5 @@ export async function main(env=process.env){
   return result;
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(path.resolve(process.argv[1])).href)
-  main().catch(e=>{process.stderr.write(e.message+'\n');process.exitCode=1;});
+  main().catch(e=>{process.stderr.write(e.message+'\n');process.exitCode=1;})
+    .finally(()=>process.stdout.write('ZGMINI_GITHUB_API_METRICS='+JSON.stringify(API_METRICS.snapshot())+'\n'));
