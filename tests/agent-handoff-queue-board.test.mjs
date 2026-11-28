@@ -508,3 +508,16 @@ test('failure-intake board independently validates original producer scope',()=>
   assert.throws(()=>validateBoardEvent(manual,{...manualEnv,GITHUB_WORKFLOW_REF:writerRef}));
   assert.throws(()=>validateBoardEvent({...manual,sender:{login:'other'}},manualEnv));
 });
+
+
+test('Public control repository Board event is admitted only for exact Owner identity',()=>{
+ const repository={full_name:HANDOFF_REPOSITORY,id:1442936296,private:false,owner:{id:327938088,login:HANDOFF_OWNER}};
+ const event={repository,sender:{login:HANDOFF_OWNER}};
+ const env={GITHUB_REPOSITORY:HANDOFF_REPOSITORY,GITHUB_EVENT_PATH:'event.json',
+  GITHUB_REF:'refs/heads/main',GITHUB_ACTOR:HANDOFF_OWNER,
+  GITHUB_EVENT_NAME:'workflow_dispatch',
+  GITHUB_WORKFLOW_REF:HANDOFF_REPOSITORY+'/.github/workflows/agent-handoff-queue-board.yml@refs/heads/main'};
+ assert.doesNotThrow(()=>validateBoardEvent(event,env));
+ assert.throws(()=>validateBoardEvent({...event,repository:{...repository,id:1}},env),/EVENT_SCOPE_STOP/);
+ assert.throws(()=>validateBoardEvent(event,{...env,GITHUB_ACTOR:'attacker'}),/DISPATCH_OWNER_STOP/);
+});

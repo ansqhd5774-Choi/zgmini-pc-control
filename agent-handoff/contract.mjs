@@ -3,6 +3,15 @@ import {createHash} from 'node:crypto';
 export const HANDOFF_SCHEMA = 'ZGMINI_AGENT_HANDOFF_V1';
 export const RESULT_SCHEMA = 'ZGMINI_AGENT_HANDOFF_RESULT_V1';
 export const DEFAULT_POLICY = Object.freeze({automaticPcRetries: 0, agentDispatchLimit: 1});
+export function isAllowedHandoffRepository(repository){
+  if(repository?.full_name!=='ansqhd5774-Choi/zgmini-pc-control')return false;
+  if(repository.private===true)return true;
+  return repository.private===false&&repository.id===1442936296&&
+    repository.owner?.id===327938088&&repository.owner?.login==='ansqhd5774-Choi';
+}
+export function isPublicOwnerIssue(issue){
+  return issue?.user?.login==='ansqhd5774-Choi'&&issue.user.id===327938088;
+}
 
 const REPOSITORIES = new Set(['ansqhd5774-Choi/zgmini-pc-control', 'ansqhd5774-Choi/zgmini']);
 const FAILURE_KINDS = new Set(['COMMON_CONTROLLER', 'COMMON_RUNNER', 'COMMON_WRITER', 'FEATURE']);

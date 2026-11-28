@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {ZIZMOR_ZIP_SHA256,ZIZMOR_LINUX_SHA256,selectZizmorRelease,selectChangedActionFiles,verifyZizmorArchive,summarizeZizmorRuleIds,summarizeZizmorFindings,summarizeZizmorJsonRuleIds}
+import {ZIZMOR_ZIP_SHA256,ZIZMOR_LINUX_SHA256,selectZizmorRelease,selectChangedActionFiles,verifyZizmorArchive,summarizeZizmorRuleIds,summarizeZizmorFindings,summarizeZizmorJsonRuleIds,summarizeZizmorSarifRuleIds}
   from '../tools/ci-zizmor-pr.mjs';
 
 test('audit only valid changed workflow or local action paths',()=>{
@@ -54,6 +54,12 @@ test('zizmor findings expose only validated rule identity and repository line lo
  assert.throws(()=>summarizeZizmorFindings('not json'),/ZIZMOR_FINDING_METADATA_UNSAFE/);
 });
 
+test('plain diagnostics recover only case-insensitive fixed-form rule IDs',()=>{
+ const ids=summarizeZizmorRuleIds('ERROR[Excessive_Permissions] unsafe content\nWarning[template.injection] private snippet','');
+ assert.deepEqual(ids,['Excessive_Permissions','template.injection']);
+ assert.doesNotMatch(JSON.stringify(ids),/unsafe content|private snippet/);
+});
+
 test('invalid finding locations still expose only independently validated JSON rule IDs',()=>{
  const input=[{ident:'excessive-permissions',desc:'PRIVATE WORKFLOW SNIPPET',
   locations:[{symbolic:{kind:'Primary',key:{Local:{verbatim_path:'../outside.yml'}}},
@@ -64,6 +70,23 @@ test('invalid finding locations still expose only independently validated JSON r
  assert.doesNotMatch(JSON.stringify(output),/PRIVATE|SNIPPET|YAML|outside/);
  assert.throws(()=>summarizeZizmorJsonRuleIds(JSON.stringify([{ident:'INVALID ID'}])),/ZIZMOR_FINDING_METADATA_UNSAFE/);
  assert.throws(()=>summarizeZizmorJsonRuleIds('not json'),/ZIZMOR_FINDING_METADATA_UNSAFE/);
+});
+
+test('JSON v1 rule IDs can be recovered from stderr when stdout has no JSON',()=>{
+ const rows=[{ident:'excessive-permissions'},{ident:'rule_42.v1'}];
+ assert.deepEqual(summarizeZizmorJsonRuleIds('no JSON here',JSON.stringify(rows)),['excessive-permissions','rule_42.v1']);
+ assert.throws(()=>summarizeZizmorJsonRuleIds('no JSON','still no JSON'),/ZIZMOR_FINDING_METADATA_UNSAFE/);
+});
+
+test('SARIF fallback exposes validated rule IDs and never messages or locations',()=>{
+ const input={version:'2.1.0',runs:[{tool:{driver:{rules:[{id:'excessive-permissions'}]}},
+  results:[{ruleId:'excessive-permissions',message:{text:'PRIVATE WORKFLOW SNIPPET'},
+   locations:[{physicalLocation:{artifactLocation:{uri:'../outside.yml'}}}]}]}]};
+ const ids=summarizeZizmorSarifRuleIds(JSON.stringify(input));
+ assert.deepEqual(ids,['excessive-permissions']);
+ assert.doesNotMatch(JSON.stringify(ids),/PRIVATE|SNIPPET|outside/);
+ assert.throws(()=>summarizeZizmorSarifRuleIds(JSON.stringify({version:'2.1.0',runs:[{results:[{ruleId:'INVALID RULE'}]}]})),/ZIZMOR_FINDING_METADATA_UNSAFE/);
+ assert.throws(()=>summarizeZizmorSarifRuleIds('not json'),/ZIZMOR_FINDING_METADATA_UNSAFE/);
 });
 
 test('malformed or oversized audit output never exposes unsafe content',()=>{

@@ -502,3 +502,14 @@ test('wide scout lost ACK reconciles with one exact bot marker readback and no r
  assert.equal(result.posted,1);assert.equal(writes,1);assert.equal(postReads,1);
  const again=await scoutWide(io,now);assert.equal(again.posted,0);assert.equal(writes,1);
 });
+
+
+test('Public Wide Scout admission requires the exact public repository and Owner issue',()=>{
+ const event={repository:{full_name:CONTROL_REPO,id:1442936296,private:false,owner:{id:327938088,login:OWNER}},
+  action:'labeled',label:{name:'handoff-agent-pending'},
+  issue:{user:{login:OWNER,id:327938088},state:'open',labels:[{name:'agent-handoff'}]}};
+ const env={GITHUB_REPOSITORY:CONTROL_REPO,GITHUB_REF:'refs/heads/main',GITHUB_EVENT_PATH:'event.json',GITHUB_EVENT_NAME:'issues',GITHUB_ACTOR:OWNER};
+ assert.doesNotThrow(()=>validateWideEvent(event,env));
+ assert.throws(()=>validateWideEvent({...event,repository:{...event.repository,id:1}},env),/SCOPE|ISSUE_PROVENANCE/);
+ assert.throws(()=>validateWideEvent({...event,issue:{...event.issue,user:{login:OWNER,id:1}}},env),/ISSUE_PROVENANCE/);
+});

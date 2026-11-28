@@ -359,3 +359,14 @@ test('deep incident lost ACK reuses one authenticated readback without a second 
  const result=await processDeepQueue(io,now);
  assert.equal(result.posted,1);assert.equal(writes,1);assert.equal(postReads,1);
 });
+
+
+test('Public Deep Diagnostics admission requires exact Owner issue provenance',()=>{
+ const event={repository:{full_name:repo,id:1442936296,private:false,owner:{id:327938088,login:owner}},
+  action:'labeled',label:{name:'handoff-agent-pending'},
+  issue:{user:{login:owner,id:327938088},state:'open',labels:[{name:'agent-handoff'}]}};
+ const env={GITHUB_REPOSITORY:repo,GITHUB_REF:'refs/heads/main',GITHUB_EVENT_PATH:'event.json',GITHUB_EVENT_NAME:'issues',GITHUB_ACTOR:owner};
+ assert.doesNotThrow(()=>validateDeepEvent(event,env));
+ assert.throws(()=>validateDeepEvent({...event,repository:{...event.repository,id:1}},env),/SCOPE/);
+ assert.throws(()=>validateDeepEvent(event,{...env,GITHUB_ACTOR:'attacker'}),/FALLBACK_ISSUE/);
+});
