@@ -3,13 +3,12 @@ on:
   workflow_run:
     workflows: ['ZGMINI CI Native Writer B Receiver Admission']
     types: [completed]
-permissions: {}
+permissions:
+  contents: read
+  actions: read
+  issues: write
 jobs:
   enqueue-native-writer-b-failure:
-    permissions:
-      contents: read
-      actions: read
-      issues: write
     concurrency:
       group: agent-handoff-native-writer-b-failure-intake
       cancel-in-progress: false
