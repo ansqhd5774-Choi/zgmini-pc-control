@@ -26,17 +26,21 @@ const env=()=>({GITHUB_EVENT_NAME:'workflow_run',GITHUB_REPOSITORY:REPO,
  RUNNER_ENVIRONMENT:'github-hosted'});
 
 const SOURCE_PATH='.github/workflows/controller-maintenance-source-tests.yml';
-const PIN='a8f49337200d2e7ce902ab3ecf23d42c811fabe2';
+const PIN='4f48158141dc5a63c2b2554a1e3f04fd4f71df66';
 const sourceBytes=readFileSync(new URL('../'+SOURCE_PATH,import.meta.url));
 const reviewedWorkflow=()=>({type:'file',path:SOURCE_PATH,encoding:'base64',sha:PIN,
  content:sourceBytes.toString('base64')});
-const jobs=e=>({total_count:2,jobs:[
+const jobs=e=>({total_count:3,jobs:[
  {id:991,run_id:e.workflow_run.id,name:'public-source-only',status:'completed',
   conclusion:'success',steps:[
    {name:'Verify exact public source-only event origin',status:'completed',conclusion:'success'},
    {name:'Verify public source/runner isolation and deferred B approval',
     status:'completed',conclusion:'success'}]},
- {id:992,run_id:e.workflow_run.id,name:'source-only',status:'completed',conclusion:'skipped'}
+ {id:992,run_id:e.workflow_run.id,name:'source-only',status:'completed',conclusion:'skipped'},
+ {id:993,run_id:e.workflow_run.id,name:'successor-windows-powershell-parse',status:'completed',
+  conclusion:'success',steps:[
+   {name:'Parse activated successor operator packet with Windows PowerShell 5.1',
+    status:'completed',conclusion:'success'}]}
 ]});
 const proof=e=>({getJobs:async()=>jobs(e),getWorkflow:async()=>reviewedWorkflow()});
 
@@ -131,10 +135,17 @@ test('success without the authenticated job or workflow read cannot count',async
 
 for(const [name,mutate] of [
  ['missing job',x=>{x.jobs=[];x.total_count=0;}],
- ['truncated first page',x=>{x.total_count=3;}],
- ['duplicate successful job',x=>{x.jobs[1]={...x.jobs[0],id:999};}],
+ ['truncated first page',x=>{x.total_count=4;}],
+ ['unexpected job',x=>{x.jobs.push({...x.jobs[2],id:994,name:'unreviewed-extra-job'});x.total_count=4;}],
+ ['duplicate successful job',x=>{x.jobs.push({...x.jobs[0],id:999});x.total_count=4;}],
  ['public job skipped',x=>{x.jobs[0].conclusion='skipped';}],
  ['private job activated',x=>{x.jobs[1].conclusion='success';}],
+ ['Windows parser job missing',x=>{x.jobs.pop();x.total_count=2;}],
+ ['Windows parser job failed',x=>{x.jobs[2].conclusion='failure';}],
+ ['Windows parser step missing',x=>{x.jobs[2].steps=[];}],
+ ['Windows parser step failed',x=>{x.jobs[2].steps[0].conclusion='failure';}],
+ ['Windows parser run binding mismatch',x=>{x.jobs[2].run_id++;}],
+ ['Windows parser duplicate step',x=>{x.jobs[2].steps.push({...x.jobs[2].steps[0]});}],
  ['wrong run binding',x=>{x.jobs[0].run_id++;}],
  ['missing security step',x=>{x.jobs[0].steps.pop();}],
  ['failed security step',x=>{x.jobs[0].steps[0].conclusion='failure';}],
@@ -206,15 +217,17 @@ function nativeFixture(){
  const e=event(),run=e.workflow_run,source=reviewedWorkflow(),jobProof=jobs(e);
  const receiverPath='.github/workflows/ci-approved-a-once.yml';
  const receiver=nativeFile(receiverPath,readFileSync(new URL('../'+receiverPath,import.meta.url)));
+ const adapterPath='ci-approval/native-a-execute.mjs';
+ const adapter=readFileSync(new URL('../'+adapterPath,import.meta.url));
  const approvalBytes=Buffer.from(JSON.stringify({controlRepository:REPO,
   sourceRepository:'ansqhd5774-Choi/zgmini',mutationsEnabled:false,
-  allowedActors:['ansqhd5774-Choi'],operations:{'core-status':{grade:'A',resource:'light'}}}));
+  seats:6,allowedActors:['ansqhd5774-Choi'],operations:{'core-status':{grade:'A',resource:'light'}}}));
  const requestBytes=Buffer.from(JSON.stringify({schema:'ZGMINI_PC_JOB_V1',
   requestId:'pc-test-public-native-a',chatId:'chat-test-native-a',operation:'core-status',
   sourceRepository:'ansqhd5774-Choi/zgmini',sourceBranch:'main',sourceSha:'a'.repeat(40)}));
  const policy={schema:'ZGMINI_CI_NATIVE_DISPATCH_V1',effect:'A_READONLY',
   repositoryVisibility:'public',enabled:true,nativeAExecutionEnabled:true,
-  nativeAOperation:'core-status',nativeAAdapterSha256:'b'.repeat(64),
+  nativeAOperation:'core-status',nativeAAdapterSha256:nativeDigest(adapter),
   installedControllerSha:'c'.repeat(40),sourceRunMode:'EVENT_COMPLETION_V1',
   sourceAttempt:1,sourceWorkflowId:run.workflow_id,sourceHeadSha:run.head_sha,
   sourceWorkflowPath:SOURCE_PATH,sourceWorkflowBlobSha:source.sha,
@@ -240,6 +253,12 @@ function nativeFixture(){
   getJobs:async(id,attempt)=>{assert.equal(id,run.id);assert.equal(attempt,1);return jobProof},
   getWorkflow:async(path,ref)=>{if(path===SOURCE_PATH){assert.equal(ref,policy.sourceHeadSha);return source}
    assert.equal(path,receiverPath);assert.equal(ref,'main');return receiver},
+  getControlFile:async(path,ref)=>{
+   if(path==='config/operations.json'){assert.equal(ref,policy.installedControllerSha);return nativeFile(path,approvalBytes)}
+   assert.equal(ref,policy.policyRevision);
+   if(path===adapterPath)return nativeFile(path,adapter);
+   assert.equal(path,receiverPath);return receiver;
+  },
   getJson:async route=>{assert.equal(route,'contents/'+proof.installationReceiptPath+'?ref=main');
    return nativeFile(proof.installationReceiptPath,receiptBytes)},
   dispatchWorkflow:async()=>{writes++;throw Error('unexpected dispatch')},
@@ -276,11 +295,33 @@ for(const [name,mutate,code] of [
  ['foreign source repository',x=>{x.run.head_repository.id++},'PUBLIC_NATIVE_A_SOURCE_EVIDENCE_UNVERIFIED'],
  ['source bytes changed',x=>{x.source.content=Buffer.from('fake').toString('base64')},'PUBLIC_NATIVE_A_SOURCE_EVIDENCE_UNVERIFIED'],
  ['receiver bytes changed',x=>{x.receiver.content=Buffer.from('fake').toString('base64')},'PUBLIC_NATIVE_A_RECEIVER_PIN_UNVERIFIED'],
+ ['missing immutable control reader',x=>{delete x.ports.getControlFile},'PUBLIC_NATIVE_A_CONTROL_READ_PORT_UNAVAILABLE'],
+ ...['config/operations.json','ci-approval/native-a-execute.mjs','.github/workflows/ci-approved-a-once.yml'].map(path=>['immutable control drift '+path,x=>{const get=x.ports.getControlFile;x.ports.getControlFile=async(p,ref)=>p===path?nativeFile(p,Buffer.from('changed')):get(p,ref)},'PUBLIC_NATIVE_A_CONTROL_BYTES_UNVERIFIED']),
  ['missing installed scope',x=>{x.ports.readNativeScope=async()=>{throw Error('not installed')}},'PUBLIC_NATIVE_A_INSTALLED_SCOPE_UNAVAILABLE']
 ])test('Public Native A rejects '+name,async()=>{
  const x=nativeFixture();mutate(x);const r=await inspectPublicNativeACandidate(x);
  assert.equal(r.code,code);assert.notEqual(r.state,'CANDIDATE_ONLY');assertNoNativeAuthority(x,r);
 });
+
+// Candidate-only readiness must reject an A policy no existing seat can execute.
+for(const [name,seats] of [['missing',undefined],['zero',0],['negative',-1],['fractional',1.5],['string','6']]){
+ test('Public Native A rejects '+name+' seat count under exact re-attestation',async()=>{
+  const x=nativeFixture(),p=x.scope.policy,local=JSON.parse(x.scope.approvalBytes);
+  if(seats===undefined)delete local.seats;else local.seats=seats;
+  x.scope.approvalBytes=Buffer.from(JSON.stringify(local));
+  p.businessApprovalSha256=nativeDigest(x.scope.approvalBytes);
+  x.proof.policy=structuredClone(p);
+  x.proof.nativePolicySha256=nativeDigest(Buffer.from(JSON.stringify(p)));
+  const receiptBytes=Buffer.from(JSON.stringify({schema:'ZGMINI_PC_MAINTENANCE_RESULT_V1',
+   requestId:x.proof.installationRequestId,actualControllerSha:p.installedControllerSha,
+   targetControllerSha:p.installedControllerSha,status:'SUCCEEDED',protectedStateUnchanged:true,
+   ciNativeEffect:p.effect,ciNativePolicySha256:x.proof.nativePolicySha256}));
+  x.proof.installationReceiptSha256=nativeDigest(receiptBytes);
+  x.ports.getJson=async()=>nativeFile(x.proof.installationReceiptPath,receiptBytes);
+  const r=await inspectPublicNativeACandidate(x);
+  assert.equal(r.code,'PUBLIC_NATIVE_A_FIXED_OPERATION_DENIED');assertNoNativeAuthority(x,r);
+ });
+}
 
 function writerFixture(){
  const x=nativeFixture(),p=x.scope.policy;

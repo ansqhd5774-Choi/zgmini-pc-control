@@ -12,6 +12,7 @@ import {authorizeWriterBNative} from '../writer-b/contract.mjs';
 import {makeWindowsBAdapter} from '../writer-b/windows-adapter.mjs';
 import {performWriterBInstall} from '../writer-b/installer.mjs';
 import {sanitizeWriterBResult} from '../writer-b/report.mjs';
+import {isolatedGitEnvironment} from '../writer-b/git-environment.mjs';
 
 const REPO='ansqhd5774-Choi/zgmini-pc-control';
 const SELF=fileURLToPath(import.meta.url);
@@ -58,7 +59,7 @@ export function readInstalledControllerSha({
  return metadata.controllerSourceSha;
 }
 
-function safeApprovedManifest(root,relative){
+export function safeApprovedManifest(root,relative){
  need(typeof root==='string'&&path.isAbsolute(root)&&
   FILE.test(relative??''),'WRITER_B_NATIVE_APPROVAL_PATH_STOP');
  let cursor=path.resolve(root);
@@ -73,16 +74,43 @@ function safeApprovedManifest(root,relative){
  const st=fs.lstatSync(pathname);
  need(st.isFile()&&!st.isSymbolicLink()&&st.size>200&&st.size<=65536,
   'WRITER_B_NATIVE_APPROVAL_SOURCE_STOP');
- return fs.readFileSync(pathname);
+ // Git for Windows may materialize LF review bytes as CRLF even when the
+ // exact pinned checkout is clean. Compare the installed approval against
+ // the immutable Git blob, not the platform-converted worktree view.
+ const canonical=spawnSync('git',['-C',root,'cat-file','blob','HEAD:'+relative],{
+  encoding:'buffer',shell:false,windowsHide:true,timeout:15000,maxBuffer:131072,
+  env:isolatedGitEnvironment(process.env)
+ });
+ need(canonical.status===0&&canonical.error===undefined&&
+  Buffer.isBuffer(canonical.stdout)&&canonical.stdout.length>200&&
+  canonical.stdout.length<=65536,'WRITER_B_NATIVE_APPROVAL_SOURCE_STOP');
+ return canonical.stdout;
 }
 function gitHead(root){
  need(typeof root==='string'&&path.isAbsolute(root)&&
   fs.lstatSync(root).isDirectory()&&!fs.lstatSync(root).isSymbolicLink(),
   'WRITER_B_NATIVE_CHECKOUT_MISSING_STOP');
  const result=spawnSync('git',['-C',root,'rev-parse','HEAD'],{
-  encoding:'utf8',shell:false,windowsHide:true,timeout:15000});
+  encoding:'utf8',shell:false,windowsHide:true,timeout:15000,
+  env:isolatedGitEnvironment(process.env)});
  const head=result.status===0?result.stdout.trim():'';
  need(HASH.test(head),'WRITER_B_NATIVE_CHECKOUT_SHA_STOP');
+ return head;
+}
+// The nested checkout must be its own exact Git worktree, not an arbitrary
+// directory that inherits the parent repository HEAD. Tracked source drift
+// is rejected; the separately checked-out candidate is not a tracked change.
+function gitControlHead(root){
+ const head=gitHead(root);
+ const read=args=>spawnSync('git',['-C',root,...args],{
+  encoding:'utf8',shell:false,windowsHide:true,timeout:15000,
+  env:isolatedGitEnvironment(process.env)});
+ const top=read(['rev-parse','--show-toplevel']);
+ const comparable=v=>{const resolved=path.resolve(v);return process.platform==='win32'?fs.realpathSync.native(resolved).toLowerCase():resolved;};
+ need(top.status===0&&comparable(top.stdout.trim())===comparable(root),
+  'WRITER_B_NATIVE_CHECKOUT_ROOT_STOP');
+ const status=read(['status','--porcelain','--untracked-files=no']);
+ need(status.status===0&&status.stdout.trim()==='','WRITER_B_NATIVE_CHECKOUT_DIRTY_STOP');
  return head;
 }
 async function getJson(route,token){
@@ -101,7 +129,27 @@ async function getJson(route,token){
  return JSON.parse(body);
 }
 
-async function prepare(env){
+export function selectNativeWriterControlRoot({workspace,ownRoot,policy,mode,env,readHead}){
+ need(typeof workspace==='string'&&path.isAbsolute(workspace)&&typeof ownRoot==='string'&&
+  path.isAbsolute(ownRoot),'WRITER_B_NATIVE_CHECKOUT_MISSING_STOP');
+ const origin=path.resolve(workspace),actual=path.resolve(ownRoot);
+ const pinned=policy?.repositoryVisibility==='public'&&policy.nativeWriterBControlMode==='PINNED_CHECKOUT_V1';
+ // Existing Private/legacy contracts keep the original HEAD check.
+ const read=readHead??(pinned?gitControlHead:gitHead);
+ const dispatchControlHead=read(origin);
+ need(dispatchControlHead===env.GITHUB_SHA,'WRITER_B_NATIVE_SOURCE_OR_HOST_STOP');
+ need(policy?.nativeWriterBControlMode===undefined||pinned,'WRITER_B_NATIVE_SOURCE_OR_HOST_STOP');
+ const expected=mode==='--resolve-control'||!pinned?origin:path.join(origin,'writer-b-control');
+ const comparable=v=>process.platform==='win32'?v.toLowerCase():v;
+ need(comparable(actual)===comparable(expected),'WRITER_B_NATIVE_SOURCE_OR_HOST_STOP');
+ const controlHead=read(actual);
+ if(mode==='--resolve-control'){
+  need(pinned&&HASH.test(policy.nativeWriterBControlSha??''),'WRITER_B_NATIVE_SOURCE_OR_HOST_STOP');
+ }else need(controlHead===policy.nativeWriterBControlSha,'WRITER_B_NATIVE_SOURCE_OR_HOST_STOP');
+ return {controlRoot:actual,controlHead,dispatchControlHead};
+}
+
+async function prepare(env,mode){
  need(process.platform==='win32','WRITER_B_NATIVE_WINDOWS_ONLY_STOP');
  need(env.GITHUB_EVENT_NAME==='workflow_dispatch'&&
   env.GITHUB_REPOSITORY===REPO&&env.GITHUB_ACTOR==='github-actions[bot]'&&
@@ -120,13 +168,20 @@ async function prepare(env){
   effect:'B_WRITER_SOURCE',event,env,
   ports:{readNativeScope:()=>scope,getJson:route=>getJson(route,env.GITHUB_TOKEN)}
  });
- const controlRoot=env.GITHUB_WORKSPACE;
- const controlHead=gitHead(controlRoot);
+ const {controlRoot,controlHead,dispatchControlHead}=selectNativeWriterControlRoot({
+  workspace:env.GITHUB_WORKSPACE,ownRoot:path.resolve(path.dirname(SELF),'..'),
+  policy:scope.policy,mode,env});
+ if(mode==='--resolve-control'){
+  need(observation.state==='CONTRACT_MATCH_ONLY'&&
+   observation.code==='CI_NATIVE_RECEIVER_INDEPENDENT_EVIDENCE_MATCH'&&
+   scope.policy.nativeWriterBExecutionEnabled===true,'WRITER_B_NATIVE_INDEPENDENT_GRANT_STOP');
+  return {pinnedControlSha:scope.policy.nativeWriterBControlSha};
+ }
  // The private legacy receiver keeps its existing admission contract.
  const installedControllerSha=scope.policy?.repositoryVisibility==='public'
   ?readInstalledControllerSha():undefined;
  const auth=authorizeWriterBNative({observation,scope,env,controlHead,
-  installedControllerSha,adapterBytes:fs.readFileSync(SELF)});
+  installedControllerSha,dispatchControlHead,adapterBytes:fs.readFileSync(SELF)});
  const reviewed=safeApprovedManifest(controlRoot,auth.manifestPath);
  need(reviewed.equals(scope.approvalBytes),'WRITER_B_NATIVE_CHECKOUT_APPROVAL_DRIFT_STOP');
  return {auth,controlRoot};
@@ -194,10 +249,16 @@ export function recordNativeWriterBFailure({
 }
 async function main(){
  const mode=process.argv[2];
- need(mode==='--preflight'||mode==='--execute',
+ need(mode==='--preflight'||mode==='--execute'||mode==='--resolve-control',
   'WRITER_B_NATIVE_MODE_STOP');
  const env=process.env;
- const {auth,controlRoot}=await prepare(env);
+ const {auth,controlRoot,pinnedControlSha}=await prepare(env,mode);
+ if(mode==='--resolve-control'){
+  need(typeof env.GITHUB_OUTPUT==='string'&&path.isAbsolute(env.GITHUB_OUTPUT),
+   'WRITER_B_NATIVE_OUTPUT_STOP');
+  fs.appendFileSync(env.GITHUB_OUTPUT,'controlSha='+pinnedControlSha+'\n');
+  console.log('WRITER_B_NATIVE_CONTROL_PIN_RESOLVED');return 0;
+ }
  if(mode==='--preflight'){
   need(typeof env.GITHUB_OUTPUT==='string'&&
    path.isAbsolute(env.GITHUB_OUTPUT),'WRITER_B_NATIVE_OUTPUT_STOP');
@@ -206,7 +267,7 @@ async function main(){
   console.log('WRITER_B_NATIVE_PREFLIGHT_PIN_VERIFIED');
   return 0;
  }
- const candidateRoot=path.join(controlRoot,'writer-b-candidate');
+ const candidateRoot=path.join(env.GITHUB_WORKSPACE,'writer-b-candidate');
  need(gitHead(candidateRoot)===auth.manifest.candidateSourceSha,
   'WRITER_B_NATIVE_CANDIDATE_DRIFT_STOP');
  // Original Writer B source/CAS/lease/rollback transaction reused exactly.

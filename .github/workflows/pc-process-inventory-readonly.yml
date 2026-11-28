@@ -53,21 +53,27 @@ jobs:
         shell: cmd
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        id: checkout
         with:
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        id: node_setup
         with:
           node-version: '22'
       - name: Verify process discovery excludes commands and secrets
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.node_setup.outcome == 'success' }}
         run: node --test tests/pc-process-inventory-readonly.test.mjs tests/w06-cnn-task-cadence-readonly.test.mjs tests/runner-job-history-readonly.test.mjs tests/w03-paid-private-readonly.test.mjs tests/w03-paid-source-coverage-readonly.test.mjs tests/cnn-r10-guard-replay-readonly.test.mjs writer-config-b/result-pair-atomic.test.mjs
       - name: Verify configured Controller B policy is read-only and redacted
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.node_setup.outcome == 'success' }}
         run: node --test tests/ci-controller-b-activation-readonly.test.mjs
       - name: Verify redacted native publisher fixed local read-only scope
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.node_setup.outcome == 'success' }}
         run: node --test tests/ci-native-publisher-local-readonly.test.mjs
       - name: Verify isolated receipt proof is exclusively scoped
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.node_setup.outcome == 'success' }}
         run: node --test tests/ci-controller-b-receipt-proof.test.mjs
       - name: Check C operator service account preflight remains readonly
-        if: hashFiles('tests/ci-controller-b-c-operator-readonly.test.mjs') != ''
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.node_setup.outcome == 'success' && hashFiles('tests/ci-controller-b-c-operator-readonly.test.mjs') != '' }}
         run: node --test tests/ci-controller-b-c-operator-readonly.test.mjs
   operating-process-snapshot:
     permissions:

@@ -3,9 +3,10 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {assertCompletedPcJobEvent, findOriginalIssueNumber, processCompletedPcJob,
   scopedSeatRead,scopedSeatProof,completeHandoffPages,
-  conditionalHandoffPageReader,resolveTargetedReceipt} from '../agent-handoff/pc-failure-producer.mjs';
+  conditionalHandoffPageReader,resolveTargetedReceipt,createRunScopedHandoffInventory} from '../agent-handoff/pc-failure-producer.mjs';
 
 const repo = 'ansqhd5774-Choi/zgmini-pc-control';
+const source=readFileSync(new URL('../agent-handoff/pc-failure-producer.mjs',import.meta.url),'utf8');
 const runId = 42423158559;
 const attempt = 1;
 const owner = 'ansqhd5774-Choi';
@@ -559,4 +560,45 @@ test('ETag validates each page on every scan without stale or unverified reuse',
   await assert.rejects(()=>unsafe(1),/HANDOFF_CACHE_304_WITHOUT_PROOF/);
   const refused=conditionalHandoffPageReader(async()=>{throw Error('GITHUB_HTTP_403');});
   await assert.rejects(()=>refused(1),/GITHUB_HTTP_403/);
+});
+
+
+test('run-scoped handoff inventory reuses only a validated snapshot and exact receipts',async()=>{
+ let loads=0;
+ const cache=createRunScopedHandoffInventory(async()=>{
+  loads++;return {repository:repo,complete:true,issues:[]};
+ });
+ assert.deepEqual(await cache.list(),{repository:repo,complete:true,issues:[]});
+ assert.deepEqual(await cache.list(),{repository:repo,complete:true,issues:[]});
+ assert.equal(loads,1);
+ const created={repository:repo,number:2003,user:{login:bot},body:'exact authenticated body',labels:[{name:'agent-handoff'}]};
+ cache.record(created);
+ assert.deepEqual((await cache.list()).issues,[created]);
+ assert.throws(()=>cache.record(created),/HANDOFF_CACHE_DUPLICATE/);
+ assert.throws(()=>cache.record({...created,user:{login:owner},number:2004}),/HANDOFF_CACHE_RECEIPT_INVALID/);
+ cache.invalidate();
+ assert.deepEqual((await cache.list()).issues,[]);
+ assert.equal(loads,2);
+ cache.record(created);
+ assert.equal((await cache.list()).issues.length,1);
+});
+
+test('PC producer wires one per-run inventory through seat dedup and bot routing',()=>{
+ assert.match(source,/const handoffInventory=createRunScopedHandoffInventory\(/);
+ assert.match(source,/const listHandoffs=handoffInventory\.list/);
+ assert.match(source,/const recordHandoff=handoffInventory\.record/);
+ assert.match(source,/const invalidateHandoffs=handoffInventory\.invalidate/);
+ assert.match(source,/listHandoffs,recordHandoff,invalidateHandoffs/);
+ assert.match(source,/listHandoffs,\s*listIssueComments/);
+});
+test('ambiguous POST invalidates local handoff snapshot before authoritative reconciliation',async()=>{
+ const f=fixture();let listCalls=0;
+ const list=f.io.listHandoffs,create=f.io.createHandoff;
+ const cache=createRunScopedHandoffInventory(async()=>{listCalls++;return list()});
+ f.io.createHandoff=async candidate=>{await create(candidate);throw Error('ACK_LOST')};
+ let invalidations=0;
+ const io={...f.io,listHandoffs:cache.list,recordHandoff:()=>assert.fail('uncertain POST cannot seed cache'),invalidateHandoffs:()=>{invalidations++;cache.invalidate()}};
+ // The reconciliation must fetch a new complete snapshot after a lost ACK.
+ await processCompletedPcJob(event(),io);
+ assert.equal(invalidations,1);assert.equal(listCalls,2);assert.equal(f.posts,1);
 });

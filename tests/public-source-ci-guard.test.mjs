@@ -142,3 +142,281 @@ test('all archived workflow fixtures remain outside the live workflow directory'
  assert.ok(names.length>0);
  for(const name of names)assert.equal(fs.existsSync(new URL(name,active)),false,name);
 });
+
+// A completed-event subscription is necessary for failure intake; only
+// admitted failure jobs may reserve its serialized write lane.
+test('CI failure intake keeps its writer queue inside the admitted job',()=>{
+ const yml=fs.readFileSync(new URL('../.github/workflows/ci-failure-issue-intake.yml',import.meta.url),'utf8');
+ assert.equal(yml.split('\n').filter(line=>line==='concurrency:').length,0);
+ assert.ok(yml.includes('    concurrency:\n      group: ci-failure-issue-intake\n      queue: max\n      cancel-in-progress: false'));
+});
+
+// Keep existing private read-only admission and resource groups intact; unrelated
+// issue events must not occupy or replace the pending diagnostic job.
+test('Inflation read-only workflows serialize only admitted diagnostic jobs',()=>{
+ const cases=[
+  [
+    "pc-inflation19-public-diff-readonly-once.yml",
+    "compare",
+    "zgmini-inflation19-pc-public-diff-readonly",
+    "pc-inflation19-pc-public-diff-readonly-once"
+  ],
+  [
+    "pc-inflation19-public-preview-readonly-once.yml",
+    "inflation19_preview",
+    "zgmini-inflation19-public-preview-readonly",
+    "pc-inflation19-public-preview-readonly-once"
+  ],
+  [
+    "pc-inflation19-public-runtime-readonly-once.yml",
+    "verify",
+    "zgmini-inflation19-public-runtime-readonly",
+    "pc-inflation19-public-runtime-readonly-once"
+  ],
+  [
+    "pc-inflation19-writer-source-a.yml",
+    "read-only-source-identity",
+    "inflation19-writer-source-a-single-lane",
+    "pc-inflation19-writer-source-inventory-a"
+  ],
+  [
+    "pc-inflation-19-inventory-b-once.yml",
+    "inflation19",
+    "zgmini-inflation19-private-inventory",
+    "pc-inflation-19-inventory-readonly-once"
+  ]
+];
+ for(const [name,job,group,title] of cases){
+  const yml=fs.readFileSync(new URL('../.github/workflows/'+name,import.meta.url),'utf8').replace(/\r\n/g,'\n');
+  assert.equal(yml.split('\n').filter(line=>line==='concurrency:').length,0,name);
+  assert.ok(yml.includes('  '+job+':\n    # Reserve the existing single lane only for admitted read-only requests.\n    concurrency:\n      group: '+group+'\n      cancel-in-progress: false\n    if: >-'),name);
+  assert.ok(yml.includes("github.event.repository.private == true"),name);
+  assert.ok(yml.includes("github.actor == 'ansqhd5774-Choi'"),name);
+  assert.ok(yml.includes("github.event.issue.title == '"+title+"'"),name);
+  assert.ok(yml.includes('runs-on: [self-hosted, Windows, X64, zgmini-pc-control]'),name);
+  assert.equal(yml.includes('workflow_dispatch:'),false,name);
+ }
+});
+
+// Preserve the shared batch/pair lane and every original admission condition.
+test('ER1 queues are scoped to admitted jobs with original lane names',()=>{
+ const cases=[
+  [
+    "pc-er1-nov-forecast-publish.yml",
+    "zgmini-er1-nov-forecast-publish-b",
+    [
+      [
+        "saved-forecast-publish",
+        "pc-er1-nov-forecast-publish"
+      ]
+    ]
+  ],
+  [
+    "pc-er1-nov-forecast-shadow.yml",
+    "zgmini-er1-nov-forecast-shadow",
+    [
+      [
+        "saved-forecast-shadow",
+        "pc-er1-nov-forecast-shadow"
+      ]
+    ]
+  ],
+  [
+    "pc-er1-nov30-capture.yml",
+    "zgmini-er1-nov30-one-shot",
+    [
+      [
+        "capture",
+        "pc-er1-nov30-capture-one-shot"
+      ]
+    ]
+  ],
+  [
+    "pc-er1-nov30-full.yml",
+    "zgmini-er1-nov30-full-b",
+    [
+      [
+        "november-full",
+        "pc-er1-nov30-full"
+      ]
+    ]
+  ],
+  [
+    "pc-er1-nov30-saved-actual-audit.yml",
+    "zgmini-er1-nov30-saved-audit",
+    [
+      [
+        "saved-audit",
+        "pc-er1-nov30-saved-actual-audit"
+      ]
+    ]
+  ],
+  [
+    "pc-er1-dec31-symbol-batch-a.yml",
+    "zgmini-er1-dec31-symbol-batch-a-one-shot",
+    [
+      [
+        "batch",
+        "pc-er1-dec31-symbol-batch-a-one-shot"
+      ],
+      [
+        "resume-pair",
+        "pc-er1-dec31-symbol-pair-resume-once"
+      ]
+    ]
+  ]
+];
+ for(const [name,group,jobs] of cases){
+  const yml=fs.readFileSync(new URL('../.github/workflows/'+name,import.meta.url),'utf8').replace(/\r\n/g,'\n');
+  assert.equal(yml.split('\n').filter(line=>line==='concurrency:').length,0,name);
+  assert.equal(yml.split('    concurrency:\n').length-1,jobs.length,name);
+  for(const [job,title] of jobs){
+   const block=yml.split('  '+job+':\n')[1];
+   assert.ok(block,name+':'+job);
+   assert.ok(block.startsWith('    # Keep the existing lane for admitted requests only.\n    concurrency:\n      group: '+group+'\n      cancel-in-progress: false\n    if: >-'),name+':'+job);
+   const guard=block.split('    runs-on:')[0];
+   for(const condition of ["github.event.repository.private == true","github.actor == 'ansqhd5774-Choi'","github.event.issue.user.login == 'ansqhd5774-Choi'","github.event.issue.title == '"+title+"'","contains(github.event.issue.labels.*.name, 'pc-er1-approved')"])assert.ok(guard.includes(condition),name+':'+job+':'+condition);
+  }
+  assert.ok(yml.includes('runs-on: [self-hosted, Windows, X64, zgmini-pc-control]'),name);
+  assert.ok(!yml.includes('workflow_dispatch:'),name);
+ }
+});
+
+// Reuse existing effect/issue locks only after admission; no authority changes.
+test('Common publication and approval admission lanes belong to admitted jobs',()=>{
+ const cases=[
+  [
+    "pc-publication-b.yml",
+    "approved-publication-b",
+    "zgmini-pc-publication-b-single-lane",
+    false
+  ],
+  [
+    "pc-shared-issue-admission.yml",
+    "inspect-known-approval-issue",
+    "zgmini-shared-admission-${{ github.event.issue.number }}",
+    true
+  ],
+  [
+    "pc-approved-runtime-a-once.yml",
+    "read-approved-runtime",
+    "zgmini-approved-runtime-a-${{ github.event.issue.number }}",
+    false
+  ]
+];
+ for(const [name,job,group,queue] of cases){
+  const yml=fs.readFileSync(new URL('../.github/workflows/'+name,import.meta.url),'utf8').replace(/\r\n/g,'\n');
+  assert.equal(yml.split('\n').filter(line=>line==='concurrency:').length,0,name);
+  const block=yml.split('  '+job+':\n')[1];
+  assert.ok(block,name);
+  assert.ok(block.startsWith('    # Reserve the existing lane only for admitted requests.\n    concurrency:\n      group: '+group+'\n      cancel-in-progress: false\n'+(queue?'      queue: max\n':'')),name);
+  assert.ok(block.includes("github.event.repository.private == true"),name);
+  assert.ok(block.includes("github.actor == 'ansqhd5774-Choi'"),name);
+  assert.ok(!yml.includes('workflow_dispatch:'),name);
+ }
+});
+import './publication-preflight.test.mjs';
+import './publication-executor.test.mjs';
+import './shared-resource-issue-admission.test.mjs';
+import './shared-resource-controller-independent.test.mjs';
+
+// Reuse the existing hosted fixture harness without changing pinned workflow bytes.
+import './agent-handoff-job-concurrency.test.mjs';
+import './agent-handoff-queue-selector.test.mjs';
+
+
+test('Watchdog upgrade and activation retain one shared lane only for admitted jobs',()=>{
+ for(const [name,job] of [['pc-watchdog-b-upgrade-once.yml','watchdog-b-approved-only'],['pc-watchdog-guardian-activate-once.yml','guardian-watchdog-activation-b']]){
+  const yml=fs.readFileSync(new URL('../.github/workflows/'+name,import.meta.url),'utf8').replace(/\r\n/g,'\n');
+  assert.doesNotMatch(yml,/^concurrency:/m);
+  const block=yml.split('  '+job+':\n')[1];
+  assert.ok(block,name);
+  assert.match(block,/^    # Preserve one shared Watchdog lane, only after the job is admitted\.\n    concurrency:\n      group: zgmini-watchdog-b-one-at-a-time\n      cancel-in-progress: false\n    if: >-/);
+  assert.equal((yml.match(/group: zgmini-watchdog-b-one-at-a-time/g)||[]).length,1);
+  for(const guard of ["github.event.repository.private == true","github.actor == 'ansqhd5774-Choi'","github.event.sender.login == 'ansqhd5774-Choi'","github.event.issue.user.login == 'ansqhd5774-Choi'","contains(github.event.issue.labels.*.name, 'pc-maintenance')","github.run_attempt == 1"])assert.ok(block.includes(guard),guard);
+  assert.ok(!yml.includes('workflow_dispatch:'));
+ }
+});
+
+test('Host inventory PRs do not share an empty Issue queue and source tests have no write permission',()=>{
+ const yml=fs.readFileSync(new URL('../.github/workflows/pc-host-inventory-readonly.yml',import.meta.url),'utf8').replace(/\r\n/g,'\n');
+ assert.ok(yml.includes("group: pc-host-inventory-${{ github.event.issue.number || format('pr-{0}', github.event.pull_request.number) }}"));
+ assert.match(yml,/^permissions: \{\}$/m);
+ const source=yml.split('  inventory-source-tests:\n')[1].split('  operating-pc-inventory:\n')[0];
+ assert.match(source,/^    permissions:\n      contents: read\n    if: >-/);
+ assert.doesNotMatch(source,/contents: write|issues: write/);
+ for(const job of ['operating-pc-inventory','handoff-pc-inventory','operating-c996-volume-identity','handoff-c996-winpe-vm-firmware']){
+   const block=yml.split('  '+job+':\n')[1];
+   assert.match(block,/^    permissions:\n      contents: write\n      issues: write\n    if: >-/);
+ }
+});
+
+// Exercise the exact closed-receipt replay contract in the existing hosted suite.
+import './ci-failure-issue-replay.test.mjs';
+
+
+test('offline issue lifecycle fixtures isolate PR supersession from manual dispatch',()=>{
+ const yml=fs.readFileSync(new URL('../.github/workflows/issue-lifecycle-eligibility-ci.yml',import.meta.url),'utf8');
+ assert.ok(yml.includes("group: issue-lifecycle-fixtures-"+String.fromCharCode(36)+"{{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('manual-{0}', github.run_id) }}"));
+ assert.ok(yml.includes("cancel-in-progress: "+String.fromCharCode(36)+"{{ github.event_name == 'pull_request' }}"));
+ assert.match(yml,/^  workflow_dispatch:/m);
+ assert.match(yml,/^  contents: read$/m);
+ assert.doesNotMatch(yml,/self-hosted|issues: write/);
+});
+
+test('failure intake excludes ineligible events and public repository mismatches before runner allocation',()=>{
+ const yml=fs.readFileSync(new URL('../.github/workflows/ci-failure-issue-intake.yml',import.meta.url),'utf8');
+ const guard=yml.split('    if: >-\n')[1].split('    runs-on:')[0];
+ for(const event of ['pull_request','push','workflow_dispatch'])assert.ok(guard.includes("github.event.workflow_run.event == '"+event+"'"));
+ for(const condition of ["github.event.workflow_run.status == 'completed'","github.event.workflow_run.repository.id == 1442936296","github.event.workflow_run.repository.full_name == github.repository","github.event.workflow_run.repository.private == false","github.event.workflow_run.head_repository.id == 1442936296","github.event.workflow_run.head_repository.private == false","github.event.repository.private == true ||"])
+  assert.ok(guard.includes(condition),condition);
+ assert.match(yml,/    concurrency:\n      group: ci-failure-issue-intake\n      queue: max\n      cancel-in-progress: false/);
+});
+
+
+test('SEC source-only checks supersede stale PRs without sharing a lane or retaining credentials',()=>{
+ const cases=[['sec-core-fourfile-writer-b-ci.yml','sec-core-fourfile-pr','node --test tests/sec-core-fourfile-b-approval.test.mjs tests/sec-core-structural-insertion.test.mjs'],['sec-core-structural-insert-test.yml','sec-core-structural-pr','node --test tests/sec-core-structural-insertion.test.mjs']];
+ for(const [file,lane,command] of cases){
+  const yml=fs.readFileSync(new URL('../.github/workflows/'+file,import.meta.url),'utf8');
+  assert.ok(yml.includes('concurrency:\n  group: '+lane+'-'+String.fromCharCode(36)+'{{ github.event.pull_request.number }}\n  cancel-in-progress: true'));
+  assert.match(yml,/^  contents: read$/m);
+  assert.match(yml,/^  pull_request:/m);
+  assert.doesNotMatch(yml,/^  (issues|push|workflow_dispatch|schedule):/m);
+  assert.match(yml,/persist-credentials: false/);
+  assert.ok(yml.includes(command));
+  assert.doesNotMatch(yml,/self-hosted|issues: write/);
+ }
+});
+
+
+test('independent source checks run after actual preparation while retaining hard failures',()=>{
+ const cases=[['controller-d05-source-readonly-tests.yml',2,true],['w04-r6-dol-manual-source-tests.yml',9,true],['w05-publication-source-ci.yml',4,false],['pc-process-inventory-readonly.yml',5,false]];
+ for(const [file,count,host] of cases){
+  const all=fs.readFileSync(new URL('../.github/workflows/'+file,import.meta.url),'utf8');
+  const yml=file==='pc-process-inventory-readonly.yml'?all.split('  operating-process-snapshot:')[0]:all;
+  const steps=yml.split(/(?=^      - name: )/m).filter(s=>/^        run: node --(?:test|check)\b/m.test(s));
+  assert.equal(steps.length,count,file);
+  const guard="!cancelled() && steps.checkout.outcome == 'success' && steps.node_setup.outcome == 'success'"+(host?" && steps.isolated_host.outcome == 'success'":"");
+  for(const step of steps){
+   const optional=step.includes("Check C operator service account preflight")?" && hashFiles('tests/ci-controller-b-c-operator-readonly.test.mjs') != ''":'';
+   assert.ok(step.includes('        if: '+String.fromCharCode(36)+'{{ '+guard+optional+' }}'),file+':'+step.split('\n')[0]);
+  }
+  assert.match(yml,/id: checkout\n/);assert.match(yml,/id: node_setup\n/);
+  if(host)assert.ok(yml.indexOf('id: isolated_host')<yml.indexOf(steps[0]),file);
+  assert.doesNotMatch(yml,/continue-on-error:\s*true/);
+ }
+ const w05=fs.readFileSync(new URL('../.github/workflows/w05-publication-source-ci.yml',import.meta.url),'utf8');
+ for(const command of ['node --check w05-r304-service-b/once.mjs','node --check w05-r304-service-b/report.mjs','node --test w05-r304-service-b/contract.test.mjs'])assert.ok(w05.includes('        run: '+command));
+});
+
+// Exercise the existing diagnostic suites, including real injected lost-ACK paths,
+// on the existing Public source-only host without changing its pinned workflow.
+import './agent-handoff-proactive-diagnostics.test.mjs';
+import './agent-handoff-wide-scout.test.mjs';
+import './agent-handoff-deep-diagnostics.test.mjs';
+
+// Exercise the shared PC/Writer B direct-route readback contract on hosted CI.
+import './agent-handoff-bot-direct-route.test.mjs';
+
+import './agent-handoff-pc-failure-producer.test.mjs';
+import './shared-resource-wait-ledger.test.mjs';

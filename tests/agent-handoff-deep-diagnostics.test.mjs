@@ -346,3 +346,16 @@ test('incident report write readback is required; unknown post does not retry',a
   assert.equal(attempts,1);
   assert.ok(reads>=3);
 });
+
+
+test('deep incident lost ACK reuses one authenticated readback without a second POST',async()=>{
+ const f=fixture(761);let writes=0,postReads=0;
+ const io={listIssues:async()=>[f.issue],readIssue:async()=>structuredClone(f.issue),
+  readComments:async()=>{if(writes)postReads++;return structuredClone(f.comments)},
+  readLegacyReports:async()=>[],readLedger:async()=>({number:1743,state:'open',user:{login:owner},body:'<!-- ZGMINI_PROACTIVE_DIAGNOSTIC_LEDGER_R1 -->',comments:410}),
+  readOrigin:async()=>originFor(f),readOriginComments:async()=>[],mainSha:async()=>mainSha,compareFile:async()=> 'SAME_BLOB',recentHistory:async()=>[],
+  postIncidentReport:async(n,body)=>{assert.equal(n,761);writes++;f.comments.push({id:9000,created_at:when,user:{login:'github-actions[bot]'},body});throw Error('lost ACK');}
+ };
+ const result=await processDeepQueue(io,now);
+ assert.equal(result.posted,1);assert.equal(writes,1);assert.equal(postReads,1);
+});

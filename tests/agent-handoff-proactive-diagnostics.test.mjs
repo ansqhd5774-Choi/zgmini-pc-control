@@ -358,11 +358,13 @@ test('300-comment shard rotation continues on an independently authenticated nex
 
 test('lost comment acknowledgement is reconciled without a second write',async()=>{
   const io=ioFor([run(720)]);
-  const original=io.postComment;let calls=0;
+  const original=io.postComment,read=io.readShardComments;let calls=0,postReads=0;
   io.postComment=async(n,body)=>{calls++;await original(n,body);throw Error('lost ACK');};
+  io.readShardComments=async n=>{if(calls)postReads++;return read(n);};
   const result=await scanLatest(io,now);
   assert.equal(result.newReports,1);
   assert.equal(calls,1);
+  assert.equal(postReads,1,'one exact readback after lost ACK');
   const again=await scanLatest(io,now);
   assert.equal(again.newReports,0);
   assert.equal(again.alreadyRecorded,1);

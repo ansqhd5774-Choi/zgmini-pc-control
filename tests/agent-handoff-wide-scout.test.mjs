@@ -487,3 +487,18 @@ test('second shard closure preserves SHARD_WRITE_SCOPE safe stop',async()=>{
   assert.equal(entries.length,2);
   assert.equal([...comments.values()].reduce((sum,c)=>sum+c.length,0),0);
 });
+
+
+test('wide scout lost ACK reconciles with one exact bot marker readback and no retry',async()=>{
+ const issues=[],comments=new Map();let writes=0,postReads=0;
+ const io={getRuns:async()=>({items:[run(51)],complete:true}),getIssues:async()=>({items:[],complete:true}),getPulls:async()=>({items:[],complete:true}),getWorkflows:async()=>workflows,getScheduleCount:async()=>0,
+  findShards:async month=>issues.filter(x=>x.title.startsWith('ZGMINI Wide Scout '+month+' #')),
+  readShard:async n=>issues.find(x=>x.number===n),
+  readShardComments:async n=>{if(writes)postReads++;return structuredClone(comments.get(n)||[])},
+  createShard:async(month,index,title,marker)=>{const issue={number:2000,title,body:marker,state:'open',user:{login:OWNER}};issues.push(issue);comments.set(issue.number,[]);return issue;},
+  postComment:async(n,body)=>{writes++;comments.get(n).push({id:100,created_at:recent,user:{login:'github-actions[bot]'},body});throw Error('lost ACK');}
+ };
+ const result=await scoutWide(io,now);
+ assert.equal(result.posted,1);assert.equal(writes,1);assert.equal(postReads,1);
+ const again=await scoutWide(io,now);assert.equal(again.posted,0);assert.equal(writes,1);
+});

@@ -281,3 +281,63 @@ test('Controller pre-admission failure never logs raw diagnostic code',async()=>
  assert.deepEqual(projected,{status:'BLOCKED',code:'PUBLIC_LOCAL_RESULT_REDACTED'});
  assert.doesNotMatch(JSON.stringify(projected),/DO_NOT_PUBLISH_TEST_SECRET/);
 });
+
+
+// Runtime #4481: the installed scoped A completed successfully, but the
+// hosted observer denied its legitimate nine-field request shape.
+const scopedRequest=()=>({...request(),operation:'writer-install-preimage-readonly',
+ preimageManifestPath:'approvals/writer-preimage/us-breadth-r2-backfill-20261127.json',
+ preimageManifestSha256:'a'.repeat(64)});
+test('scoped Writer A preimage is a source-only candidate without approval authority',()=>{
+ const s=good();s.event.issue.body=JSON.stringify(scopedRequest());
+ const out=assessPublicPcJobCandidate(s);
+ assert.equal(out.status,'CANDIDATE_ONLY');
+ for(const k of ['executionAuthorized','selfHostedAuthorized','controllerBAuthorized','approvalVerified'])
+  assert.equal(out[k],false,k);
+ assert.equal(out.sourceOnly,true);
+ assert.equal(out.operationalWrites,0);
+ assert.equal(out.requestDigest,createHash('sha256').update(s.event.issue.body).digest('hex'));
+ assert.doesNotMatch(JSON.stringify(out),/preimageManifest|writer-preimage/);
+});
+for(const [name,change] of [
+ ['missing path',r=>delete r.preimageManifestPath],
+ ['missing digest',r=>delete r.preimageManifestSha256],
+ ['wrong operation',r=>r.operation='runner-smoke'],
+ ['B operation',r=>r.operation='controller-update'],
+ ['path traversal',r=>r.preimageManifestPath='approvals/writer-preimage/../elsewhere.json'],
+ ['foreign root',r=>r.preimageManifestPath='approvals/writer-updates/fixture.json'],
+ ['invalid digest',r=>r.preimageManifestSha256='a'.repeat(63)],
+ ['unknown field',r=>r.extra=true],
+ ['nonstring path',r=>r.preimageManifestPath=['approvals/writer-preimage/fixture.json']]
+])test('scoped A candidate rejects '+name,()=>{
+ const s=good(),r=scopedRequest();change(r);
+ s.event.issue.body=JSON.stringify(r);
+ deny(s,'PUBLIC_PC_JOB_CONTRACT_DENIED');
+});
+
+
+test('hosted contract denial identifies the exact rejected condition without changing authority or exposing input',()=>{
+ const cases=[
+  ['OBJECT_SHAPE',()=>JSON.stringify([])],
+  ['NON_COMPACT_BODY',r=>JSON.stringify(r,null,2)],
+  ['REQUIRED_FIELDS',r=>{delete r.chatId;return JSON.stringify(r)}],
+  ['FIELD_COUNT',r=>JSON.stringify({...r,unexpected:'fixture-redacted-value'})],
+  ['SCOPED_PREIMAGE_SHAPE',r=>JSON.stringify({...r,operation:'writer-install-preimage-readonly',preimageManifestPath:'fixture-redacted-value',preimageManifestSha256:'a'.repeat(64)})],
+  ['SCHEMA',r=>JSON.stringify({...r,schema:'fixture-redacted-value'})],
+  ['REQUEST_ID',r=>JSON.stringify({...r,requestId:'fixture-redacted-value'})],
+  ['CHAT_ID',r=>JSON.stringify({...r,chatId:'fixture-redacted-value'})],
+  ['OPERATION_OR_TITLE_SCOPE',r=>JSON.stringify({...r,operation:'fixture-redacted-value'})],
+  ['SOURCE_REPOSITORY',r=>JSON.stringify({...r,sourceRepository:'fixture-redacted-value'})],
+  ['SOURCE_BRANCH',r=>JSON.stringify({...r,sourceBranch:'fixture-redacted-value'})],
+  ['SOURCE_SHA',r=>JSON.stringify({...r,sourceSha:'fixture-redacted-value'})]
+ ];
+ for(const [reason,body] of cases){
+  const s=good();s.event.issue.body=body(request());
+  deny(s,'PUBLIC_PC_JOB_CONTRACT_DENIED');
+  const out=assessPublicPcJobCandidate(s);
+  assert.equal(out.contractReason,reason);
+  assert.equal(out.sourceOnly,true);
+  assert.doesNotMatch(JSON.stringify(out),/fixture-redacted-value|preimageManifestPath|requestDigest/);
+ }
+ assert.equal(Object.hasOwn(assessPublicPcJobCandidate(good()),'contractReason'),false);
+});

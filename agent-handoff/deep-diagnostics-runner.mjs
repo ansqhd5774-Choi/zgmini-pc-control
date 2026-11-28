@@ -157,14 +157,15 @@ export async function processDeepQueue(io,now){
       unverifiedIssues.push({issueNumber:issue.number,reason:'INCIDENT_COMMENT_CAP'});
       continue;
     }
+    let after;
     try{await io.postIncidentReport(issue.number,report);}
     catch{
       // An uncertain write outcome must NEVER be retried blindly.
-      if(!alreadyReported(await io.readComments(issue.number),issue,handoff))
-        stop('POST_RESULT_UNKNOWN');
+      after=await io.readComments(issue.number);
+      if(!alreadyReported(after,issue,handoff))stop('POST_RESULT_UNKNOWN');
     }
-    if(!alreadyReported(await io.readComments(issue.number),issue,handoff))
-      stop('POST_READBACK');
+    after??=await io.readComments(issue.number);
+    if(!alreadyReported(after,issue,handoff))stop('POST_READBACK');
     posted++;
     observed.push({issue:issue.number,origin:handoff.origin.issueNumber,
       result:'STATIC_REVIEW_ONLY'});

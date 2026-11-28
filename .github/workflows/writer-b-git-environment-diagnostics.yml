@@ -1,0 +1,71 @@
+name: Writer B Git Environment Diagnostics
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - 'writer-b/git-environment.mjs'
+      - 'writer-b/windows-adapter.mjs'
+      - 'ci-approval/native-writer-b-execute.mjs'
+      - 'tests/writer-b-git-environment.test.mjs'
+      - '.github/workflows/writer-b-git-environment-diagnostics.yml'
+permissions:
+  contents: read
+concurrency:
+  group: writer-b-git-env-diagnostics-${{ github.event.pull_request.number }}-${{ github.sha }}
+  cancel-in-progress: true
+jobs:
+  linux-git-environment:
+    if: >-
+      github.repository == 'ansqhd5774-Choi/zgmini-pc-control' &&
+      github.event.repository.private == false &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.login == 'ansqhd5774-Choi'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Run isolated Git environment integration tests
+        run: node --test tests/writer-b-git-environment.test.mjs
+      - name: Run native Writer B execute contract regressions
+        run: node --test --test-concurrency=1 tests/ci-native-writer-b-execute.test.mjs
+  windows-git-environment:
+    if: >-
+      github.repository == 'ansqhd5774-Choi/zgmini-pc-control' &&
+      github.event.repository.private == false &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.login == 'ansqhd5774-Choi'
+    runs-on: windows-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Verify Git for Windows environment isolation
+        run: node --test tests/writer-b-git-environment.test.mjs
+      - name: Verify native Writer B execute source invariants
+        run: node --test --test-concurrency=1 tests/ci-native-writer-b-execute.test.mjs
+      - name: Parse activated successor operator packet with Windows PowerShell 5.1
+        shell: powershell
+        run: |
+          $errors = $null
+          $tokens = $null
+          [System.Management.Automation.Language.Parser]::ParseFile(
+            "tools/operator-packets/NATIVE_WRITER_B_SUCCESSOR_POLICY_SWAP_V2.ps1",
+            [ref]$tokens,
+            [ref]$errors
+          ) | Out-Null
+          if ($errors.Count -gt 0) {
+            $errors | ForEach-Object { Write-Error $_ }
+            exit 1
+          }
+          Write-Output "WINDOWS_POWERSHELL_51_AST_PARSE=PASS"

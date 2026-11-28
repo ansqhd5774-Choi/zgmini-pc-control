@@ -6,7 +6,7 @@ import {fileURLToPath} from 'node:url';
 import crypto from 'node:crypto';
 import {execFileSync,spawnSync} from 'node:child_process';
 import {assessPublicSourceCi} from './public-source-ci-guard.mjs';
-import {verifiedPublicMergeRange} from './public-ci-merge-tree.mjs';
+import {verifiedPublicMergeRange,publicMergeLogOptions} from './public-ci-merge-tree.mjs';
 
 export const GITLEAKS_VERSION='8.30.1';
 export const GITLEAKS_ZIP_SHA256='d29144deff3a68aa93ced33dddf84b7fdc26070add4aa0f4513094c8332afc4e';
@@ -89,8 +89,9 @@ export function scanPr(){
     // an Actions log or a file containing raw findings. Template is inert.
     const template=path.join(folder,'gitleaks-rule-only.tmpl');
     fs.writeFileSync(template,'{{range .}}{{.RuleID}}\n{{end}}',{flag:'wx',mode:0o600});
+    for(const logOptions of publicMergeLogOptions(range)){
     const scan=spawnSync(exe,['git','--redact=100','--no-banner','--no-color',
-      `--exit-code=${GITLEAKS_FINDINGS_EXIT_CODE}`,'--report-format=template',`--report-template=${template}`,'--report-path=-',`--log-opts=${range.base}..${range.head}`],{
+      `--exit-code=${GITLEAKS_FINDINGS_EXIT_CODE}`,'--report-format=template',`--report-template=${template}`,'--report-path=-',`--log-opts=${logOptions}`],{
       cwd:process.cwd(),windowsHide:true,stdio:'pipe',encoding:'utf8',
       maxBuffer:8*1024*1024});
     if(!scan.error&&!scan.signal&&scan.status===GITLEAKS_FINDINGS_EXIT_CODE){
@@ -100,6 +101,7 @@ export function scanPr(){
         ' rules='+summary.ruleIds.join(','));
     }
     requireGitleaksClean(scan);
+    }
     console.log('PASS: Gitleaks source PR commit-range scan, details withheld.');
   }finally{
     fs.rmSync(folder,{recursive:true,force:true});
