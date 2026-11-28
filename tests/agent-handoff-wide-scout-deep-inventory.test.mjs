@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {
   DEEP_INVENTORY_POLICY, collectSevenDayInventory
 } from '../agent-handoff/wide-scout-deep-inventory.mjs';
@@ -122,4 +123,24 @@ test('policy exposes explicit request and inventory bounds', () => {
   assert.equal(DEEP_INVENTORY_POLICY.maxResultsPerFilteredSearch, 1000);
   assert.equal(DEEP_INVENTORY_POLICY.maxApiRequests, 256);
   assert.equal(DEEP_INVENTORY_POLICY.maxRuns, 25600);
+});
+
+
+test('manual deep workflow remains Owner-only, read-only and unscheduled', () => {
+  const workflow = readFileSync(
+    new URL('../.github/workflows/agent-handoff-wide-scout-deep-inventory.yml', import.meta.url),
+    'utf8'
+  );
+  assert.match(workflow, /^  workflow_dispatch: \{\}$/m);
+  assert.doesNotMatch(workflow, /^  schedule:/m);
+  assert.doesNotMatch(workflow, /cron:/i);
+  assert.match(workflow, /github\.event\.repository\.id == 1442936296/);
+  assert.match(workflow, /github\.event\.repository\.owner\.id == 327938088/);
+  assert.match(workflow, /github\.actor == 'ansqhd5774-Choi'/);
+  assert.match(workflow, /vars\.ZGMINI_AGENT_HANDOFF_ENABLED == 'true'/);
+  assert.match(workflow, /github\.ref == 'refs\/heads\/main'/);
+  assert.match(workflow, /actions: read/);
+  assert.match(workflow, /contents: read/);
+  assert.match(workflow, /zgmini-handoff-ci-isolated/);
+  assert.doesNotMatch(workflow, /contents: write|actions: write|issues: write/);
 });
