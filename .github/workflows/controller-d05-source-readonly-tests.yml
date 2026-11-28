@@ -36,13 +36,16 @@ jobs:
         shell: cmd
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        id: checkout
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        id: node_setup
         with:
           node-version: '22'
       - name: Confirm isolated CI host
+        id: isolated_host
         run: |
           if /I "%COMPUTERNAME%"=="DESKTOP-N62L0NG" (
             echo D05_SOURCE_ONLY_ISOLATED_HOST=TRUE
@@ -51,6 +54,8 @@ jobs:
             exit /b 5
           )
       - name: Run D05 isolated read-only fixture tests
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.node_setup.outcome == 'success' && steps.isolated_host.outcome == 'success' }}
         run: node --test --test-concurrency=1 tests/d05-lineage-readonly.test.mjs tests/sector-r3-dated-ledger-readonly.test.mjs tests/sector-r3-d1-api-readback-readonly.test.mjs
       - name: Run W05 fixed five-key Controller A source-only regression tests
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.node_setup.outcome == 'success' && steps.isolated_host.outcome == 'success' }}
         run: node --test --test-concurrency=1 tests/w05-five-key-controller-readonly.test.mjs

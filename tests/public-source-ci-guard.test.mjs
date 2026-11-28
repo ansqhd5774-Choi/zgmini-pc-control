@@ -387,3 +387,24 @@ test('SEC source-only checks supersede stale PRs without sharing a lane or retai
   assert.doesNotMatch(yml,/self-hosted|issues: write/);
  }
 });
+
+
+test('independent source checks run after actual preparation while retaining hard failures',()=>{
+ const cases=[['controller-d05-source-readonly-tests.yml',2,true],['w04-r6-dol-manual-source-tests.yml',9,true],['w05-publication-source-ci.yml',4,false],['pc-process-inventory-readonly.yml',5,false]];
+ for(const [file,count,host] of cases){
+  const all=fs.readFileSync(new URL('../.github/workflows/'+file,import.meta.url),'utf8');
+  const yml=file==='pc-process-inventory-readonly.yml'?all.split('  operating-process-snapshot:')[0]:all;
+  const steps=yml.split(/(?=^      - name: )/m).filter(s=>/^        run: node --(?:test|check)\b/m.test(s));
+  assert.equal(steps.length,count,file);
+  const guard="!cancelled() && steps.checkout.outcome == 'success' && steps.node_setup.outcome == 'success'"+(host?" && steps.isolated_host.outcome == 'success'":"");
+  for(const step of steps){
+   const optional=step.includes("Check C operator service account preflight")?" && hashFiles('tests/ci-controller-b-c-operator-readonly.test.mjs') != ''":'';
+   assert.ok(step.includes('        if: '+String.fromCharCode(36)+'{{ '+guard+optional+' }}'),file+':'+step.split('\n')[0]);
+  }
+  assert.match(yml,/id: checkout\n/);assert.match(yml,/id: node_setup\n/);
+  if(host)assert.ok(yml.indexOf('id: isolated_host')<yml.indexOf(steps[0]),file);
+  assert.doesNotMatch(yml,/continue-on-error:\s*true/);
+ }
+ const w05=fs.readFileSync(new URL('../.github/workflows/w05-publication-source-ci.yml',import.meta.url),'utf8');
+ for(const command of ['node --check w05-r304-service-b/once.mjs','node --check w05-r304-service-b/report.mjs','node --test w05-r304-service-b/contract.test.mjs'])assert.ok(w05.includes('        run: '+command));
+});
