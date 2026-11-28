@@ -123,7 +123,7 @@ export async function triage({event,repository=REPO,request}){
  if(event?.action!=='completed'||event.repository?.full_name!==REPO||
     typeof event.repository.private!=='boolean'||
     repository!==REPO||!run||!WORKFLOWS.includes(run.name)||
-    !['pull_request','push','workflow_dispatch'].includes(run.event)||
+    !['pull_request','push','workflow_dispatch','workflow_run'].includes(run.event)||
     run.head_repository?.full_name!==REPO||
     run.status!=='completed'||!['failure','timed_out'].includes(run.conclusion))
   return {state:'IGNORED'};
