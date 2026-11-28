@@ -111,7 +111,8 @@ test('result digest fixes exact result payload for collision detection', () => {
 async function simulate({lostComment = false, collision = false, unauthorized = false,
   botOrigin = false, botBadTitle = false, botForeignOrigin = false,
   botMissingEvidence = false, untrustedIssueAuthor = false,
-  invalidOriginalAuthor = false, wrongOriginalRequest = false,
+  invalidOriginalAuthor = false, invalidOriginalAuthorId = false,
+  wrongOriginalRequest = false,
   originPostFailsOnce = false, writerOrigin = false, wrongWriterSource = false,
   centralAckLost = false, originAckLost = false, partialCentral = false,
   partialOrigin = false, priorCentralResult = false, priorOriginResult = false,
@@ -192,7 +193,7 @@ async function simulate({lostComment = false, collision = false, unauthorized = 
     body:`HANDOFF_ORIGIN_RESULT_RECORDED\nresultId: ${result.resultId}\ndigest: ${resultDigest(result)}\nincidentId: ${result.incidentId}\nhandoffIssue: 2001`});
   const originalIssue = {number: 1009,
     user: {login: invalidOriginalAuthor ? 'untrusted-user' : 'ansqhd5774-Choi',
-      ...(publicOwnerEvent && !invalidOriginalAuthor ? {id:327938088} : {})},
+      id: invalidOriginalAuthorId ? 1 : 327938088},
     title: writerOrigin ? 'pc-writer-source-install' : 'pc-job',
     labels: [{name: writerOrigin ? 'pc-writer-b-install' : 'pc-job'}],
     body: JSON.stringify(writerOrigin ? {schema: 'ZGMINI_PC_WRITER_SOURCE_B_REQUEST_V1',
@@ -257,7 +258,7 @@ async function simulate({lostComment = false, collision = false, unauthorized = 
       assert.deepEqual(seen, ['comment']);
       assert.equal(originComments.length,1);
     } else if (lostComment) await assert.rejects(runResultBroker(env), /RESULT_COMMENT_READBACK_STOP/);
-    else if (invalidOriginalAuthor || wrongOriginalRequest) {
+    else if (invalidOriginalAuthor || invalidOriginalAuthorId || wrongOriginalRequest) {
       await assert.rejects(runResultBroker(env),
         /RESULT_ORIGIN_ISSUE_NOT_AUTHORIZED|RESULT_ORIGIN_REQUEST_BINDING_STOP/);
     } else if (originPostFailsOnce) {
@@ -281,7 +282,7 @@ async function simulate({lostComment = false, collision = false, unauthorized = 
       assert.deepEqual(seen, (botOrigin || publicOwnerEvent)
         ? ['comment', 'origin-comment'] : ['comment']); }
     if (unauthorized || publicIdentityRejected || untrustedIssueAuthor || botBadTitle || botForeignOrigin ||
-        botMissingEvidence || collision || invalidOriginalAuthor || wrongOriginalRequest)
+        botMissingEvidence || collision || invalidOriginalAuthor || invalidOriginalAuthorId || wrongOriginalRequest)
       assert.deepEqual(seen, []);
   } finally {
     globalThis.fetch = originalFetch;
@@ -449,4 +450,7 @@ test('Public result return requires exact repository and Owner-authored handoff 
   await simulate({publicOwnerEvent:true,publicOwnerId:1,publicIdentityRejected:true});
   await simulate({publicOwnerEvent:true,publicIssueAuthorId:1,publicIdentityRejected:true});
   await simulate({publicOwnerEvent:true,publicIssueBot:true,publicIdentityRejected:true});
+});
+test('result broker verifies the numeric identity of the original Owner Issue',async()=>{
+  await simulate({invalidOriginalAuthorId:true});
 });
