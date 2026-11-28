@@ -224,10 +224,11 @@ test('Public scheduled Board admits a repository-less event only through exact t
   assert.throws(()=>validateBoardEvent({...event,schedule:'* * * * *'},env),/SCHEDULE_PROVENANCE_STOP/);
   const workflow=readFileSync(new URL('../.github/workflows/agent-handoff-queue-board.yml',import.meta.url),'utf8');
   assert.match(workflow,/github\.repository_id == '1442936296'/);
+  assert.match(workflow,/github\.repository_owner == 'ansqhd5774-Choi'/);
   assert.match(workflow,/github\.repository_owner_id == '327938088'/);
   assert.match(workflow,/github\.actor == 'ansqhd5774-Choi'/);
-  assert.doesNotMatch(workflow,/github\.event\\.repository\\.(?:private|id|owner\\.id)/);
-});;
+  assert.doesNotMatch(workflow,/github\.event\.repository\.(?:private|id|owner\.id)/);
+});
 
 test('read-only collector uses exact inventory/readback and fails when issue changes',async()=>{
   const f=fixture();
