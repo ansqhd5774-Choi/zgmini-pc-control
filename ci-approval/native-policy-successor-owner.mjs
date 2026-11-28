@@ -232,7 +232,7 @@ export function review4135ConsumedActiveGeneration({
   dispatch.inputs?.effect_key===key&&
   dispatch.inputs?.request_sha256===policy.approvedRequestSha256&&
   dispatch.inputs?.approval_sha256===policy.businessApprovalSha256&&
-  /^[1-9]\\d*$/.test(dispatch.inputs?.source_run_id??'')&&
+  /^[1-9]\d*$/.test(dispatch.inputs?.source_run_id??'')&&
   dispatch.inputs?.source_attempt==='1'&&
   Number.isSafeInteger(dispatch.downstreamRunId),
   'NATIVE_POLICY_ACTIVE_GENERATION_DISPATCH_STOP');
