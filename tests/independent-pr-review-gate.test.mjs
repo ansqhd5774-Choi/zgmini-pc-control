@@ -55,7 +55,7 @@ test('supports manual workflow dispatch using an explicit PR number',async()=>{
     request:async url=>{requestedUrl=url;return {base:{ref:'main'},state:'open',user:{login:'author'},head:{sha:head}}},
     reviewReader:async()=>[]
   });
-  assert.match(requestedUrl,/\\/pulls\\/42$/);
+  assert.equal(requestedUrl.endsWith('/pulls/42'),true);
   assert.equal(result.code,'INDEPENDENT_REVIEW_REQUIRED');
 });
 
