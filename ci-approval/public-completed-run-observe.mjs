@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// CI probe note: the merged main observer is exercised by the follow-up Source completion event.
 // A GitHub-hosted, READ-ONLY observer of successful source CI in the Public
 // control repository. No approval issuance, Issue POST, workflow dispatch,
 // self-hosted Runner access, local policy input or Controller/Writer execution.
