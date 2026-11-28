@@ -116,3 +116,123 @@ export function makeIndependentPolicyProof({policy,receipt,receiptBytes,installa
   installationReceiptPath:'results/'+installationRequestId+'.json',
   installationReceiptSha256:policyDigest(receiptBytes),actualControllerSha:policy.installedControllerSha};
 }
+
+
+// Read-only review of a successor to an already activated Public Writer B policy.
+// It does not replace the protected scope, authorize a new request, alter a
+// receipt, post a dispatch, or prove the absence of a local Writer transaction.
+// The independent Owner must authenticate every remote/host input separately.
+export function reviewActivatedWriter4135Successor({
+ oldScopeBytes,newScopeBytes,oldProof,priorDispatch,receiverRun,receiverJobs
+}={}){
+ const stop=code=>need(false,'NATIVE_POLICY_SUCCESSOR_'+code+'_STOP');
+ const hex=(x,n)=>typeof x==='string'&&new RegExp('^[a-f0-9]{'+n+'}$').test(x);
+ const uuid=x=>typeof x==='string'&&
+  /^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(x);
+ const read=bytes=>{
+  if(!Buffer.isBuffer(bytes)||bytes.length<100||bytes.length>131072)
+   stop('SCOPE_BYTES');
+  let o;
+  try{o=JSON.parse(bytes.toString('utf8'));}catch{stop('SCOPE_BYTES')}
+  if(o?.schema!=='ZGMINI_CI_NATIVE_READONLY_SCOPE_V1'||
+    Object.keys(o).sort().join('|')!=='approvalBytesBase64|policy|requestBytesBase64|schema'||
+    !o.policy||typeof o.policy!=='object'||
+    !Buffer.from(JSON.stringify(o)+'\n').equals(bytes))
+   stop('SCOPE_BYTES');
+  const decode=(b,n)=>{
+   if(typeof b!=='string'||b.length>n*2)stop('SCOPE_BYTES');
+   const result=Buffer.from(b,'base64');
+   if(result.toString('base64')!==b||result.length<2||result.length>n)
+    stop('SCOPE_BYTES');
+   return result;
+  };
+  const approvalBytes=decode(o.approvalBytesBase64,65536);
+  const requestBytes=decode(o.requestBytesBase64,32768);
+  let request;try{request=JSON.parse(requestBytes)}catch{stop('REQUEST')}
+  return {...o,approvalBytes,requestBytes,request};
+ };
+ const old=read(oldScopeBytes),next=read(newScopeBytes);
+ // The first approved request remains immutable; it is never replayed.
+ try{
+  if(!makeIndependentPolicyScope({policy:old.policy,
+   approvalBytes:old.approvalBytes,requestBytes:old.requestBytes}).equals(oldScopeBytes))
+   stop('OLD_SCOPE');
+ }catch{stop('OLD_SCOPE')}
+ const p=old.policy,q=next.policy,first=old.request,newRequest=next.request;
+ if(p.nativeWriterBControlMode!=='PINNED_CHECKOUT_V1'||
+    p.policyRevision!==p.nativeWriterBControlSha||
+    p.sourceHeadSha!==FIRST_SOURCE_HEAD||
+    policyDigest(old.approvalBytes)!==POLICY_INSTALL.approvalSha256||
+    !old.approvalBytes.equals(next.approvalBytes))
+  stop('APPROVAL');
+ if(oldProof?.schema!=='ZGMINI_CI_NATIVE_POLICY_INSTALLED_PROOF_V1'||
+    oldProof.effect!=='B_WRITER_SOURCE'||
+    oldProof.nativePolicySha256!==policyDigest(JSON.stringify(p))||
+    JSON.stringify(oldProof.policy)!==JSON.stringify(p)||
+    oldProof.actualControllerSha!==p.installedControllerSha||
+    !hex(oldProof.installationReceiptSha256,64)||
+    !/^results\/native-policy-[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\.json$/.test(oldProof.installationReceiptPath??''))
+  stop('OLD_PROOF');
+ const originalKeys=['schema','requestId','chatId','operation','controlRepository',
+  'approvalManifestPath','approvalManifestSha256'];
+ if(!originalKeys.every(k=>Object.hasOwn(newRequest,k))||
+    Object.keys(newRequest).length!==originalKeys.length||
+    newRequest.schema!=='ZGMINI_PC_WRITER_SOURCE_B_REQUEST_V1'||
+    !uuid(newRequest.requestId)||newRequest.requestId===first.requestId||
+    originalKeys.filter(k=>k!=='requestId').some(k=>newRequest[k]!==first[k])||
+    newRequest.approvalManifestPath!==POLICY_INSTALL.approvalPath||
+    newRequest.approvalManifestSha256!==POLICY_INSTALL.approvalSha256)
+  stop('NEW_REQUEST');
+ const changed=new Set(['approvedRequestSha256','policyRevision','nativeWriterBControlSha',
+  'nativeWriterBAdapterSha256','sourceHeadSha','sourceWorkflowBlobSha']);
+ if(Object.keys(q).length!==Object.keys(p).length||
+    Object.keys(p).some(k=>!Object.hasOwn(q,k)||
+     (!changed.has(k)&&q[k]!==p[k]))||
+    q.policyRevision!==q.nativeWriterBControlSha||
+    !hex(q.nativeWriterBControlSha,40)||q.nativeWriterBControlSha===p.nativeWriterBControlSha||
+    !hex(q.sourceHeadSha,40)||q.sourceHeadSha===p.sourceHeadSha||
+    !hex(q.nativeWriterBAdapterSha256,64)||
+    q.nativeWriterBAdapterSha256===p.nativeWriterBAdapterSha256||
+    !hex(q.sourceWorkflowBlobSha,40)||
+    q.approvedRequestSha256!==policyDigest(next.requestBytes)||
+    q.approvedRequestSha256===p.approvedRequestSha256)
+  stop('POLICY_EFFECT');
+ const oldKey=policyDigest(JSON.stringify([
+  'B_WRITER_SOURCE',p.businessApprovalSha256,p.approvedRequestSha256]));
+ const newKey=policyDigest(JSON.stringify([
+  'B_WRITER_SOURCE',q.businessApprovalSha256,q.approvedRequestSha256]));
+ if(oldKey===newKey||
+    priorDispatch?.schema!=='ZGMINI_CI_NATIVE_DISPATCH_RECEIPT_V1'||
+    priorDispatch.phase!=='DISPATCH_ACCEPTED_NOT_EXECUTED'||
+    priorDispatch.effect!=='B_WRITER_SOURCE'||priorDispatch.effectKey!==oldKey||
+    priorDispatch.inputs?.effect_key!==oldKey||
+    priorDispatch.inputs?.request_sha256!==p.approvedRequestSha256||
+    priorDispatch.inputs?.approval_sha256!==p.businessApprovalSha256||
+    !/^[1-9]\d*$/.test(priorDispatch.inputs?.source_run_id??'')||
+    priorDispatch.inputs?.source_attempt!=='1'||
+    !Number.isSafeInteger(priorDispatch.downstreamRunId))
+  stop('PRIOR_DISPATCH');
+ if(receiverRun?.id!==priorDispatch.downstreamRunId||
+    receiverRun.status!=='completed'||receiverRun.conclusion!=='failure'||
+    receiverRun.run_attempt!==1||receiverRun.event!=='workflow_dispatch'||
+    !Array.isArray(receiverJobs))
+  stop('RECEIVER_RUN');
+ const eligible=receiverJobs.filter(j=>j.name==='verify-native-receiver');
+ const job=eligible.length===1?eligible[0]:null;
+ const step=(name)=>job?.steps?.filter(s=>s.name===name)??[];
+ const single=(name,conclusion)=>{
+  const s=step(name);
+  return s.length===1&&s[0].conclusion===conclusion;
+ };
+ if(job?.conclusion!=='failure'||
+    !single('Independently verify CI receiver scope without PC execution','success')||
+    !single('Verify installed native Writer B grant and emit exact approved candidate','failure')||
+    !single('Checkout only the independently approved Writer B candidate SHA','skipped')||
+    !single('Execute existing Writer B CAS lease and rollback transaction once','skipped'))
+  stop('PREINSTALL_FAILURE');
+ return Object.freeze({state:'SUCCESSOR_REVIEW_ONLY',canInstall:false,canDispatch:false,
+  requiresIndependentOwnerHostCAS:true,requiresNewIndependentProof:true,
+  previousRunId:receiverRun.id,previousEffectKey:oldKey,newEffectKey:newKey,
+  beforeScopeSha256:policyDigest(oldScopeBytes),
+  afterScopeSha256:policyDigest(newScopeBytes),newRequestId:newRequest.requestId});
+}

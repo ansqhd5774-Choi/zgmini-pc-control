@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {makeIndependentPolicyScope,makeIndependentPolicyProof,verifyIndependentPolicyReceipt,
- verifyPolicyTransportTransition,verifyFirstScopeTransition,POLICY_INSTALL as F,policyDigest as hash} from '../ci-approval/native-policy-install.mjs';
+ verifyPolicyTransportTransition,verifyFirstScopeTransition,reviewActivatedWriter4135Successor,FIRST_SOURCE_HEAD,POLICY_INSTALL as F,policyDigest as hash} from '../ci-approval/native-policy-install.mjs';
 import {verifyNativeInstalledProof} from '../ci-approval/native-publisher-entry.mjs';
 function fixture(){
  const approvalBytes=fs.readFileSync(new URL('../'+F.approvalPath,import.meta.url));
@@ -319,4 +319,101 @@ test('Windows elevated synthetic Owner mutex denies concurrent acquisition', {sk
  if(result.status===77){t.skip('independent elevated Owner fixture required');return;}
  assert.equal(result.status,0,result.stderr+result.stdout);
  assert.match(result.stdout,/MUTEX_ACL_CONTENTION_PASS/);
+});
+
+
+function activatedSuccessorFixture(){
+ const x=fixture();
+ x.policy.nativeWriterBControlMode='PINNED_CHECKOUT_V1';
+ x.policy.sourceHeadSha=FIRST_SOURCE_HEAD;
+ const oldScopeBytes=makeIndependentPolicyScope(x);
+ const oldProof={schema:'ZGMINI_CI_NATIVE_POLICY_INSTALLED_PROOF_V1',
+  effect:'B_WRITER_SOURCE',policy:x.policy,
+  nativePolicySha256:hash(JSON.stringify(x.policy)),
+  installationReceiptPath:'results/native-policy-656f5fa9-5ba0-4b52-b70c-fc0c6e3576ab.json',
+  installationReceiptSha256:'1'.repeat(64),
+  actualControllerSha:x.policy.installedControllerSha};
+ const original=JSON.parse(x.requestBytes);
+ const nextRequest={...original,requestId:'11111111-1111-4111-8111-111111111111'};
+ const requestBytes=Buffer.from(JSON.stringify(nextRequest));
+ const nextPolicy={...x.policy,sourceHeadSha:'8'.repeat(40),
+  sourceWorkflowBlobSha:'9'.repeat(40),
+  policyRevision:'2'.repeat(40),nativeWriterBControlSha:'2'.repeat(40),
+  nativeWriterBAdapterSha256:'3'.repeat(64),
+  approvedRequestSha256:hash(requestBytes)};
+ const newScopeBytes=Buffer.from(JSON.stringify({
+  schema:'ZGMINI_CI_NATIVE_READONLY_SCOPE_V1',policy:nextPolicy,
+  approvalBytesBase64:x.approvalBytes.toString('base64'),
+  requestBytesBase64:requestBytes.toString('base64')})+'\n');
+ const previousEffectKey=hash(JSON.stringify([
+  'B_WRITER_SOURCE',x.policy.businessApprovalSha256,x.policy.approvedRequestSha256]));
+ const priorDispatch={schema:'ZGMINI_CI_NATIVE_DISPATCH_RECEIPT_V1',
+  phase:'DISPATCH_ACCEPTED_NOT_EXECUTED',effect:'B_WRITER_SOURCE',
+  effectKey:previousEffectKey,downstreamRunId:46153936719,
+  inputs:{effect_key:previousEffectKey,
+   approval_sha256:x.policy.businessApprovalSha256,
+   request_sha256:x.policy.approvedRequestSha256,
+   source_run_id:'46153862987',source_attempt:'1'}};
+ const receiverRun={id:46153936719,status:'completed',
+  conclusion:'failure',run_attempt:1,event:'workflow_dispatch'};
+ const receiverJobs=[{name:'verify-native-receiver',conclusion:'failure',steps:[
+  {name:'Independently verify CI receiver scope without PC execution',conclusion:'success'},
+  {name:'Verify installed native Writer B grant and emit exact approved candidate',conclusion:'failure'},
+  {name:'Checkout only the independently approved Writer B candidate SHA',conclusion:'skipped'},
+  {name:'Execute existing Writer B CAS lease and rollback transaction once',conclusion:'skipped'}
+ ]}];
+ return {oldScopeBytes,newScopeBytes,oldProof,priorDispatch,receiverRun,receiverJobs};
+}
+test('#4135 activated successor preview never grants execution or reuses first claim',()=>{
+ const fixture=activatedSuccessorFixture();
+ const r=reviewActivatedWriter4135Successor(fixture);
+ assert.equal(r.state,'SUCCESSOR_REVIEW_ONLY');
+ assert.equal(r.canInstall,false);
+ assert.equal(r.canDispatch,false);
+ assert.equal(r.requiresIndependentOwnerHostCAS,true);
+ assert.equal(r.requiresNewIndependentProof,true);
+ assert.notEqual(r.previousEffectKey,r.newEffectKey);
+ assert.equal(r.newRequestId,'11111111-1111-4111-8111-111111111111');
+});
+test('#4135 activated successor review rejects a replayed or altered request',()=>{
+ for(const mutate of [
+  f=>{const v=JSON.parse(f.newScopeBytes);
+   const old=JSON.parse(f.oldScopeBytes);
+   v.requestBytesBase64=old.requestBytesBase64;
+   v.policy.approvedRequestSha256=old.policy.approvedRequestSha256;
+   f.newScopeBytes=Buffer.from(JSON.stringify(v)+'\n');},
+  f=>{const v=JSON.parse(f.newScopeBytes);
+   const b=JSON.parse(Buffer.from(v.requestBytesBase64,'base64'));
+   b.approvalManifestSha256='a'.repeat(64);
+   const raw=Buffer.from(JSON.stringify(b));
+   v.requestBytesBase64=raw.toString('base64');v.policy.approvedRequestSha256=hash(raw);
+   f.newScopeBytes=Buffer.from(JSON.stringify(v)+'\n');},
+  f=>{const v=JSON.parse(f.newScopeBytes);
+   v.policy.installedControllerSha='7'.repeat(40);
+   f.newScopeBytes=Buffer.from(JSON.stringify(v)+'\n');},
+  f=>{const v=JSON.parse(f.newScopeBytes);
+   v.policy.effect='A_READONLY';
+   f.newScopeBytes=Buffer.from(JSON.stringify(v)+'\n');},
+  f=>{const v=JSON.parse(f.newScopeBytes);
+   v.approvalBytesBase64=Buffer.from('unauthorized new approval').toString('base64');
+   f.newScopeBytes=Buffer.from(JSON.stringify(v)+'\n');},
+ ]){
+  const x=activatedSuccessorFixture();mutate(x);
+  assert.throws(()=>reviewActivatedWriter4135Successor(x),/NATIVE_POLICY_SUCCESSOR_.*_STOP/);
+ }
+});
+test('#4135 activated successor review rejects any uncertain first receiver outcome',()=>{
+ for(const mutate of [
+  x=>x.oldProof.nativePolicySha256='0'.repeat(64),
+  x=>x.priorDispatch.phase='DISPATCH_OUTCOME_UNKNOWN',
+  x=>x.priorDispatch.downstreamRunId=12345,
+  x=>x.receiverRun.conclusion='success',
+  x=>x.receiverJobs[0].steps[2].conclusion='success',
+  x=>x.receiverJobs[0].steps[3].conclusion='success',
+  x=>x.receiverJobs[0].steps.pop(),
+  x=>x.receiverJobs[0].steps[1].conclusion='skipped'
+ ]){
+  const x=activatedSuccessorFixture();mutate(x);
+  assert.throws(()=>reviewActivatedWriter4135Successor(x),/NATIVE_POLICY_SUCCESSOR_.*_STOP/);
+ }
 });
