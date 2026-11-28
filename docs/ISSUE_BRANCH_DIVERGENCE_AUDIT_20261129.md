@@ -169,3 +169,45 @@ Run 46147188909의 Gitleaks step 및 Run 46147188853의 Zizmor audit step이 모
 - PR #4396에 최신 증거와 independent review 필요사항을 댓글로 기록했다. PR은 OPEN 유지. Branch protection REST 조회는 GitHub integration의 403으로 제한되며, review/merge protection 요건을 확정하지 못했다. 이를 우회하거나 자체 승인하지 않는다.
 - 다음: 독립 리뷰어의 검토 및 repo protection 조건 충족 후 병합 여부 재판정.
 
+
+## 추가 Open CI 사건 10건 원인 분류 및 처리 — 2026-11-29
+
+### 후속 검증으로 종결한 사건
+
+| Issue | 과거 실패 | 근본 원인 | 후속 정확 증거 |
+|---|---|---|---|
+| #4574 | Run 46169603309 / public-source-only, 4/235 fail | Native A source Workflow blob vs reviewed pin 불일치 (#4575와 동일 원인) | #4539 Run 46170071310, 동일 그룹 235/235 PASS |
+| #4573 | Run 46169603355 / public-workflow-audit | 과거 실패 HEAD에만 있던 별도 experimental workflow의 Zizmor excessive-permissions | 현재 main 및 기준 main에 해당 workflow 파일 없음. 공통 ci-failure-issue-intake로 경로 통합 |
+| #4564 | Run 46168903556 / successor Owner guard import | isFresh4135SuccessorRequestId export 누락 | Run 46170859375에서 동일 successor Owner test 5/5 PASS |
+| #4563 | Run 46168866553 / Native A preview 4/235 fail | Workflow blob pin 불일치 | Run 46170859375 Native A preview group 235/235 PASS |
+| #4560 | Run 46168426179 / Native A preview 4/235 fail | Workflow blob pin 불일치 | Run 46170859375 Native A preview group 235/235 PASS |
+| #4554 | Run 46167830541 / public-source-ci-guard SyntaxError | 당시 테스트 소스 정규식 구문 오류 | Run 46170859375 public-source-ci-guard suite 423/423 PASS |
+| #4552 | Run 46167791179 / Native A preview 4/235 fail | Workflow blob pin 불일치 | Run 46170859375 Native A preview group 235/235 PASS |
+| #4570 | Run 46169302712 / Gitleaks metadata test 1 fail | WIP finding metadata parser 테스트 실패 | PR #4576 exact head Public Secret Scan + C996 SUCCESS |
+| #4569 | Run 46169287516 / Gitleaks metadata test 1 fail | WIP finding metadata parser 테스트 실패 | PR #4576 exact head Public Secret Scan + C996 SUCCESS |
+
+각 원본 Issue에 개별 근거 댓글을 남긴 뒤 completed로 종결했다. 과거 Run을 재실행하거나 과거 결과를 수정하지 않았다.
+
+### 현재 OPEN 보존한 Gitleaks finding 사건
+
+| Issue | 원본 결과 | 원인 판정 | 수정 후보 |
+|---|---|---|---|
+| #4571 | generic-api-key at ci-approval/native-policy-install.mjs:251, exact fingerprint 6a0fb44bd2c5e5899f9b7b55faebaeaf86c1352f:ci-approval/native-policy-install.mjs:generic-api-key:251 | effect identity digest false positive 후보 | PR #4572 exact single-fingerprint .gitleaksignore exception; Public Secret Scan PASS |
+| #4567 | same exact path/fingerprint | #4571과 일치하는 finding | PR #4572 |
+| #4566 | sanitized generic-api-key rule only | 로그가 path/fingerprint를 노출하지 않아 동일 finding으로 단정 불가 | PR #4572를 후보로 참고하되 독립 사건 보존 |
+
+PR #4572는 현재 Draft/OPEN이며 exact fingerprint exception은 Public Secret Scan run [46169531006](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/46169531006)에서 PASS. 아직 main에 반영되지 않았으므로 #4571/#4567/#4566은 OPEN 상태를 유지하고 main 반영 이후 재대조한다.
+
+### 보안 로그 관련 구분
+
+- Zizmor #4573의 과거 run은 experimental standalone workflow에 contents:read/actions:read/issues:write가 넓게 설정됐던 것을 직접 검출. 해당 파일은 main에 없고, Native Writer B failure workflow 대상은 현재 공통 .github/workflows/ci-failure-issue-intake.yml에 합쳐져 있다.
+- Gitleaks #4571/#4567의 exact fingerprint 예외는 단일 digest false positive에만 해당한다. 모든 generic-api-key 결과 또는 다른 scanner rule을 전역 무시하지 않는다.
+- #4570/#4569 metadata parser 오류의 회복 PR #4576도 Draft/OPEN이므로 테스트 사건은 후속 성공을 기록해 종결하되, PR의 main 반영과 CI issue 처리 완료를 같은 뜻으로 취급하지 않는다.
+
+## 이번 회차 Issue 수명주기 정리 요약
+
+- 후속 exact regression 또는 main 파일 제거 증거로 종결: #4575, #4574, #4573, #4564, #4563, #4560, #4554, #4552, #4570, #4569.
+- 원인 특정 및 PR 연결 후 OPEN 유지: #4571, #4567, #4566.
+- #4396: 최신 main ce4d466e7f35f994f6c34d9482b10e96136664eb를 통합한 HEAD da52b1048eaf34b374b763e4dab625d050828985, ahead 8 / behind 0, exact HEAD Source/Parser/Secret/C996 checks PASS. PR은 OPEN/mergeable이며 independent review 및 branch-protection 확인을 기다린다.
+- #4572/#4576: 보안 담당자의 Draft PR로 타 담당 브랜치를 임의 수정하지 않고 exact run evidence만 참조한다.
+- main / 운영 PC / Controller / Writer / 승인·정책·Actions 변수 변경: 0.
