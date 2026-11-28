@@ -165,7 +165,7 @@ function authorize(event, env) {
   if (env.GITHUB_REPOSITORY !== REPOSITORY || env.GITHUB_EVENT_NAME !== 'issue_comment' ||
       env.GITHUB_ACTOR !== OWNER || event.action !== 'created' ||
       !isAllowedHandoffRepository(event.repository) || event.issue?.pull_request ||
-      ![OWNER, BOT].includes(event.issue?.user?.login) || (event.repository?.private === false && event.issue?.user?.login === OWNER && !isPublicOwnerIssue(event.issue)) ||
+      ![OWNER, BOT].includes(event.issue?.user?.login) || (event.repository?.private === false && !isPublicOwnerIssue(event.issue)) ||
       event.comment?.user?.login !== OWNER ||
       !event.issue?.labels?.some((label) => label.name === 'agent-handoff') ||
       !Number.isSafeInteger(event.issue.number)) throw new Error('RESULT_EVENT_NOT_ALLOWED');
