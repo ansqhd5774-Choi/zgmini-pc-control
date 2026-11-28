@@ -1,11 +1,10 @@
 name: Zizmor metadata parser isolated fixture
 on:
   workflow_dispatch:
-permissions:
-  contents: write
+permissions: write-all
 jobs:
   harmless:
     runs-on: ubuntu-24.04
     steps:
       - name: No-op
-        run: echo "isolated parser fixture"
+        run: echo "${{ github.event.issue.title }}"
