@@ -11,6 +11,10 @@ for (const name of [
   test(name + ' runs source-only checks on GitHub-hosted Windows with read-only checkout', () => {
     const source = read(name);
     assert.match(source, /runs-on: windows-latest/);
+    if (name === 'controller-d05-source-readonly-tests.yml') {
+      assert.ok(source.includes("'controller/fixed-readonly-bytes.mjs'"));
+      assert.ok(source.includes("'controller/preimage-manifest-contract.mjs'"));
+    }
     assert.match(source, /permissions:\n  contents: read/);
     assert.match(source, /github\.event\.pull_request\.head\.repo\.full_name == github\.repository/);
     assert.match(source, /ref: \$\{\{ github\.event\.pull_request\.head\.sha \}\}/);
