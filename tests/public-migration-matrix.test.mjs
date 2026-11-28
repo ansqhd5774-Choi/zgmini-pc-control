@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import crypto from 'node:crypto';
 
 const matrixPath = path.resolve('docs/operations/public-migration-matrix.json');
 const matrix = JSON.parse(fs.readFileSync(matrixPath, 'utf8'));
@@ -12,13 +13,24 @@ test('matrix inventories all 58 workflows from the reviewed baseline', () => {
   assert.equal(new Set(matrix.workflows.map(x => x.file)).size, 58);
 });
 
-test('each row has an immutable source SHA, classification, and action', () => {
+test('each row source SHA matches the exact workflow Git blob', () => {
   for (const row of matrix.workflows) {
     assert.match(row.source_sha, /^[0-9a-f]{40}$/);
+    const workflowPath = path.resolve('.github/workflows', row.file);
+    const content = fs.readFileSync(workflowPath);
+    const header = Buffer.from(`blob ${content.length}\0`, 'utf8');
+    const actualBlobSha = crypto.createHash('sha1')
+      .update(Buffer.concat([header, content])).digest('hex');
+    assert.equal(actualBlobSha, row.source_sha, row.file);
     assert.ok(matrix.classification.includes(row.classification), row.file);
     assert.ok(row.observed.length > 0, row.file);
     assert.ok(row.next_action.length > 0, row.file);
   }
+});
+
+test('classification enum contains exactly the classes in use', () => {
+  const used = new Set(matrix.workflows.map(row => row.classification));
+  assert.deepEqual([...matrix.classification].sort(), [...used].sort());
 });
 
 test('Private-only host workflows never instruct direct Public activation', () => {
