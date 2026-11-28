@@ -14,14 +14,27 @@ export const GITLEAKS_ZIP_SHA256='d29144deff3a68aa93ced33dddf84b7fdc26070add4aa0
 // execution failures as hard errors. No findings, stderr or secrets are logged.
 export const GITLEAKS_FINDINGS_EXIT_CODE=2;
 const RULE_ID=/^[a-z][a-z0-9-]{0,79}$/;
-// Parse ONLY the reporter's rule IDs; it must never surface the matched bytes,
-// paths, line numbers or secret-bearing unparsed scanner output.
-export function summarizeRuleOnlyOutput(output){
+// Parse only rule IDs and validated repository-relative file/line metadata.
+// Never surface matched bytes, snippets or unparsed scanner output.
+const SAFE_REPO_PATH=/^[A-Za-z0-9._/-]{1,240}$/;
+export function summarizeFindingMetadata(output){
   if(typeof output!=='string'||output.length>20000)throw Error('GITLEAKS_REPORT_UNSAFE');
   const lines=output.trim().split(/\r?\n/);
-  if(lines.length<1||lines.length>1000||lines.some(rule=>!RULE_ID.test(rule)))
-    throw Error('GITLEAKS_REPORT_UNSAFE');
-  return {findingCount:lines.length,ruleIds:[...new Set(lines)].sort()};
+  if(lines.length<1||lines.length>1000)throw Error('GITLEAKS_REPORT_UNSAFE');
+  const findings=lines.map(line=>{
+    const fields=line.split(String.fromCharCode(9));
+    if(fields.length!==3)throw Error('GITLEAKS_REPORT_UNSAFE');
+    const [ruleId,filePath,startLine]=fields;
+    const normalized=filePath.startsWith('./')?filePath.slice(2):filePath;
+    if(!RULE_ID.test(ruleId)||!SAFE_REPO_PATH.test(normalized)||
+       normalized.startsWith('/')||normalized.split('/').some(part=>!part||part==='.'||part==='..')||
+       !/^[1-9][0-9]{0,6}$/.test(startLine))
+      throw Error('GITLEAKS_REPORT_UNSAFE');
+    return {ruleId,file:normalized,line:Number(startLine)};
+  });
+  const unique=[...new Map(findings.map(x=>[JSON.stringify([x.ruleId,x.file,x.line]),x])).values()]
+    .sort((a,b)=>a.file.localeCompare(b.file)||a.line-b.line||a.ruleId.localeCompare(b.ruleId));
+  return {findingCount:findings.length,findings:unique};
 }
 
 export function requireGitleaksClean(scan){
@@ -88,17 +101,18 @@ export function scanPr(){
     // The official reporter writes rule IDs only to captured stdout, never to
     // an Actions log or a file containing raw findings. Template is inert.
     const template=path.join(folder,'gitleaks-rule-only.tmpl');
-    fs.writeFileSync(template,'{{range .}}{{.RuleID}}\n{{end}}',{flag:'wx',mode:0o600});
+    fs.writeFileSync(template,'{{range .}}{{.RuleID}}\t{{.File}}\t{{.StartLine}}\n{{end}}',{flag:'wx',mode:0o600});
     for(const logOptions of publicMergeLogOptions(range)){
     const scan=spawnSync(exe,['git','--redact=100','--no-banner','--no-color',
       `--exit-code=${GITLEAKS_FINDINGS_EXIT_CODE}`,'--report-format=template',`--report-template=${template}`,'--report-path=-',`--log-opts=${logOptions}`],{
       cwd:process.cwd(),windowsHide:true,stdio:'pipe',encoding:'utf8',
       maxBuffer:8*1024*1024});
     if(!scan.error&&!scan.signal&&scan.status===GITLEAKS_FINDINGS_EXIT_CODE){
-      // Only validated rule identifiers and counts leave the scan process.
-      const summary=summarizeRuleOnlyOutput(scan.stdout);
+      // Only validated rule identifiers and repository-relative locations leave the scanner.
+      const summary=summarizeFindingMetadata(scan.stdout);
+      const safe=summary.findings.map(x=>x.ruleId+'@'+x.file+':'+x.line).join(',');
       console.log('GITLEAKS_FINDINGS_METADATA_ONLY count='+summary.findingCount+
-        ' rules='+summary.ruleIds.join(','));
+        ' findings='+safe);
     }
     requireGitleaksClean(scan);
     }
