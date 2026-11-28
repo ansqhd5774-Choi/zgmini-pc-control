@@ -117,7 +117,7 @@ export async function runNativeAReadOnly({observation,scope,host,controllerPolic
  try{
   result=await executeJob(admission.request,{root:ROOT,policy:admission.policy,
    host,seat:admission.seat,runId:admission.runId,attempt:1});
- }catch{return failed('CI_NATIVE_A_ENGINE_OUTCOME_UNKNOWN');}
+ }catch{return failed('CI_NATIVE_A_ENGINE_OUTCOME_UNKNOWN',{state:'STATE_UNKNOWN'});}
  const report=result?.report;
  if(report?.schema!=='ZGMINI_PC_RESULT_V1'||report.requestId!==admission.request.requestId||
     report.operation!==admission.operation||
@@ -135,17 +135,25 @@ export async function runNativeAReadOnly({observation,scope,host,controllerPolic
      report.protectedStateUnchanged!==true||
      report.jobId!=='run-'+admission.runId+'-'+admission.attempt+'-seat-'+admission.seat))
   return failed('CI_NATIVE_A_PASS_PROVENANCE_UNVERIFIED');
- return Object.freeze({state:report.status,code:report.code,
+ // The installed engine's duplicate ledger path creates a NEW report/jobId
+ // while copying the PREVIOUS operation status and execution SHA. Reuse is
+ // legitimate deduplication, but cannot certify a fresh CI-to-PC execution.
+ const reused=report.reused===true;
+ const state=reused&&report.status==='PASS'?'BLOCKED':report.status;
+ const code=reused&&report.status==='PASS'?
+  'CI_NATIVE_A_PRIOR_PASS_REUSED_NO_NEW_EXECUTION':report.code;
+ return Object.freeze({state,code,
   canExecute:false,operationalWrites:report.operationalWrites??0,
   sanitized:Object.freeze({
    schema:'ZGMINI_CI_NATIVE_A_RECEIPT_V1',
    requestId:report.requestId,
    operation:report.operation,jobId:report.jobId,
-   status:report.status,code:report.code,
+   status:state,code,
    runId:admission.runId,seat:admission.seat,
-   reused:report.reused===true,
-   actualExecutionSha:report.actualExecutionSha??null,
-   protectedStateUnchanged:report.protectedStateUnchanged??null,
+   reused,
+   ...(reused?{priorStatus:report.status}:{}),
+   actualExecutionSha:reused?null:report.actualExecutionSha??null,
+   protectedStateUnchanged:reused?null:report.protectedStateUnchanged??null,
    providerCalls:report.providerCalls??null,
    d1Writes:report.d1Writes??null,
    operationalWrites:report.operationalWrites??null
