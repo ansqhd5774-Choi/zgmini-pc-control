@@ -100,7 +100,8 @@ export function validateBoardEvent(event,env) {
   // The workflow's needs dependency verifies selection success. Recheck the
   // original event here, with the exact default-branch workflow/job identity.
   if(env.GITHUB_JOB===AFTER_SELECTION_JOB){
-    if(FAILURE_INTAKE_REFS.has(env.GITHUB_WORKFLOW_REF)){
+    if(FAILURE_INTAKE_REFS.has(env.GITHUB_WORKFLOW_REF)||
+      env.GITHUB_WORKFLOW_REF===NATIVE_PUBLIC_INTAKE_REF){
       validateFailureIntakeFollowup(event,env,AFTER_SELECTION_JOB);
       return;
     }
