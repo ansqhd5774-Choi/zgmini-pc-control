@@ -217,7 +217,7 @@ test('Public scheduled Board event admits only the exact repository Owner and cr
   assert.throws(()=>validateBoardEvent({...event,repository:{...repository,id:1}},env),/EVENT_SCOPE_STOP/);
   assert.throws(()=>validateBoardEvent({...event,repository:{...repository,owner:{id:1,login:'intruder'}}},env),/EVENT_SCOPE_STOP/);
   assert.throws(()=>validateBoardEvent({...event,schedule:'* * * * *'},env),/SCHEDULE_PROVENANCE_STOP/);
-  const workflow=read('agent-handoff-queue-board.yml');
+  const workflow=readFileSync(new URL('../.github/workflows/agent-handoff-queue-board.yml',import.meta.url),'utf8');
   assert.match(workflow,/github\.event\.repository\.id == 1442936296/);
   assert.match(workflow,/github\.event\.repository\.owner\.id == 327938088/);
   assert.match(workflow,/github\.actor == 'ansqhd5774-Choi'/);
