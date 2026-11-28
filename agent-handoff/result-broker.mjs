@@ -136,7 +136,8 @@ async function verifiedOriginIssue(handoff, handoffIssueNumber) {
   const number = handoff.origin.issueNumber;
   if (number === handoffIssueNumber) throw new Error('RESULT_ORIGIN_SELF_REFERENCE_STOP');
   const issue = await api(`/repos/${REPOSITORY}/issues/${number}`);
-  if (issue?.number !== number || issue?.user?.login !== OWNER || issue?.pull_request ||
+  if (issue?.number !== number || issue?.user?.login !== OWNER ||
+      issue?.user?.id !== 327938088 || issue?.pull_request ||
       typeof issue.body !== 'string' || issue.body.length > 8192) {
     throw new Error('RESULT_ORIGIN_ISSUE_NOT_AUTHORIZED');
   }
