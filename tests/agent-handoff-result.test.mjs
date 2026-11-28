@@ -352,7 +352,7 @@ async function simulatePublicFeature({invalidOriginal = false, wrongSource = fal
   run.name = 'Node.js CI';
   if (wrongSha) run.head_sha = 'c'.repeat(40);
   if (failedCi) run.conclusion = 'failure';
-  const origin = {number: 1009, user: {login: invalidOriginal ? 'intruder' : 'ansqhd5774-Choi'},
+  const origin = {number: 1009, user: {login: invalidOriginal ? 'intruder' : 'ansqhd5774-Choi',id:327938088},
     labels: [{name: 'pc-job'}], body: JSON.stringify({schema: 'ZGMINI_PC_JOB_V1',
       requestId: wrongIdentity ? 'pc-different-id' : handoff.origin.requestId,
       chatId: wrongChat ? 'chat-different' : handoff.origin.chatId,
@@ -453,7 +453,7 @@ test('Public result return requires exact repository and Owner-authored handoff 
   await simulate({publicOwnerEvent:true,publicIssueBot:true,publicIdentityRejected:true});
 });
 test('result broker verifies the numeric identity of the original Owner Issue',async()=>{
-  await simulate({invalidOriginalAuthorId:true});
+  await simulate({publicOwnerEvent:true,invalidOriginalAuthorId:true});
 });
 
 test('public intake and work-progress suites execute in isolated Node test processes',()=>{
