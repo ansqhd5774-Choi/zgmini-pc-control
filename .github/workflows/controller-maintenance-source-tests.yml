@@ -691,7 +691,7 @@ jobs:
           $errors = $null
           $tokens = $null
           [System.Management.Automation.Language.Parser]::ParseFile(
-            "tools/operator-packets/NATIVE_WRITER_B_SUCCESSOR_POLICY_SWAP_ONCE.ps1",
+            "tools/operator-packets/NATIVE_WRITER_B_SUCCESSOR_POLICY_SWAP_V2.ps1",
             [ref]$tokens,
             [ref]$errors
           ) | Out-Null
