@@ -39,7 +39,8 @@ test('failed audit exposes only fixed-form rule IDs, never paths or source excer
 
 test('zizmor findings expose only validated rule identity and repository line locations',()=>{
  const input=[{ident:'excessive-permissions',desc:'PRIVATE SNIPPET MUST NOT APPEAR',
-  locations:[{symbolic:{kind:'Hidden',key:{Local:{verbatim_path:'./.github/workflows/hidden.yml'}}},concrete:{location:{start_point:{row:1,column:0}}}},\n  {symbolic:{kind:'Primary',key:{Local:{verbatim_path:'./.github/workflows/ci.yml'}}},
+  locations:[{symbolic:{kind:'Hidden',key:{Local:{verbatim_path:'./.github/workflows/hidden.yml'}}},concrete:{location:{start_point:{row:1,column:0}}}},
+  {symbolic:{kind:'Primary',key:{Local:{verbatim_path:'./.github/workflows/ci.yml'}}},
    concrete:{location:{start_point:{row:18,column:3}}},feature:'PRIVATE YAML'}]}];
  const output=summarizeZizmorFindings(JSON.stringify(input));
  assert.deepEqual(output,[{ruleId:'excessive-permissions',file:'.github/workflows/ci.yml',line:19}]);
