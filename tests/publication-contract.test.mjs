@@ -249,7 +249,7 @@ test('BEA native JSON uses a separately approved effect in the existing one-key 
  assert.throws(()=>admitted(missingFile),/PUBLICATION_SOURCE_FILES_INVALID/);
 });
 
-test('publication B approval manifest edits trigger existing isolated contract CI',()=>{
+test('publication B approval manifest edits trigger public GitHub-hosted source CI',()=>{
  const workflow=readFileSync(
   new URL('../.github/workflows/w05-publication-source-ci.yml',import.meta.url),'utf8');
  const trigger=workflow.slice(0,workflow.indexOf('\npermissions:'));
@@ -260,6 +260,11 @@ test('publication B approval manifest edits trigger existing isolated contract C
  assert.match(workflow,/tests\/publication-contract\.test\.mjs/);
  assert.match(workflow,/tests\/publication-preflight\.test\.mjs/);
  assert.match(workflow,/tests\/publication-executor\.test\.mjs/);
- assert.match(workflow,/runs-on: \[self-hosted, Windows, X64, zgmini-handoff-ci-isolated\]/);
+ assert.match(workflow,/runs-on: ubuntu-24\.04/);
+ assert.match(workflow,/permissions:\n  contents: read/);
+ assert.match(workflow,/head\.repo\.full_name == 'ansqhd5774-Choi\/zgmini-pc-control'/);
+ assert.match(workflow,/ref: \$\{\{ github\.event\.pull_request\.head\.sha \}\}/);
+ assert.match(workflow,/persist-credentials: false/);
+ assert.doesNotMatch(workflow,/self-hosted|github\.event\.repository\.private == true/);
  assert.doesNotMatch(trigger,/schedule:|workflow_dispatch:/);
 });
