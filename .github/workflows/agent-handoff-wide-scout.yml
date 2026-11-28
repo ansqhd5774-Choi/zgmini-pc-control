@@ -2,7 +2,7 @@ name: ZGMINI Handoff Wide GitHub Scout R3
 on:
   # Source pushes use PR CI; periodic and authenticated owner diagnostic paths remain.
   schedule:
-    - cron: '14,29,44,59 * * * *'
+    - cron: '13,28,43,58 * * * *'
   issues:
     types: [labeled]
   workflow_dispatch: {}

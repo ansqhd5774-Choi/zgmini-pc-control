@@ -288,7 +288,7 @@ test('board GitHub workflow is isolated, origin-guarded, read-only, and has a bo
   assert.match(flow,/runs-on: \[self-hosted, Windows, X64, zgmini-handoff-ci-isolated\]/);
   assert.match(flow,/issues: read/);
   assert.match(flow,/workflow_dispatch:/);
-  assert.match(flow,/schedule:\s*\n\s*- cron: '7,22,37,52 \* \* \* \*'/);
+  assert.match(flow,/schedule:\s*\n\s*- cron: '8,23,38,53 \* \* \* \*'/);
   assert.match(flow,/github\.event_name == 'schedule'/);
   assert.doesNotMatch(flow,/^  workflow_run:/m);
   assert.doesNotMatch(flow,/github\.event\.workflow_run/);

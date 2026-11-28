@@ -6,7 +6,7 @@ on:
   issues:
     types: [labeled]
   schedule:
-    - cron: '12,27,42,57 * * * *'
+    - cron: '11,26,41,56 * * * *'
   workflow_dispatch: {}
 permissions: {}
 # Serialize both diagnostic writers to the shared evidence ledger.
