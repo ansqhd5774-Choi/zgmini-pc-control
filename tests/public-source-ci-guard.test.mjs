@@ -408,3 +408,9 @@ test('independent source checks run after actual preparation while retaining har
  const w05=fs.readFileSync(new URL('../.github/workflows/w05-publication-source-ci.yml',import.meta.url),'utf8');
  for(const command of ['node --check w05-r304-service-b/once.mjs','node --check w05-r304-service-b/report.mjs','node --test w05-r304-service-b/contract.test.mjs'])assert.ok(w05.includes('        run: '+command));
 });
+
+// Exercise the existing diagnostic suites, including real injected lost-ACK paths,
+// on the existing Public source-only host without changing its pinned workflow.
+import './agent-handoff-proactive-diagnostics.test.mjs';
+import './agent-handoff-wide-scout.test.mjs';
+import './agent-handoff-deep-diagnostics.test.mjs';

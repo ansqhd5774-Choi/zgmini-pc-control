@@ -227,16 +227,18 @@ export async function scanLatest(io,nowMs){
     const actual=shards.find(x=>x.issue.number===target.number);
     if(!actual||actual.issue.state!=='open'||actual.comments.length>=
       SCOUT_POLICY.maxShardComments)stop('SHARD_WRITE_SCOPE_DRIFT');
+    let after;
     try{await io.postComment(target.number,report);}
     catch(error){
-      const after=await loadShardEvidence(io,month);
+      after=await loadShardEvidence(io,month);
       if(!recordedInEntries(after,run)){
         // Preserve fixed HTTP denial phase without retrying an uncertain POST.
         if(/^PROACTIVE_DIAG_RUNNER_GITHUB_HTTP_(?:401|403)_COMMENT_WRITE(?:_(?:RATE_LIMIT_SIGNAL|CAUSE_UNVERIFIED))?$/.test(error?.message??''))throw error;
         stop('WRITE_RESULT_UNKNOWN');
       }
     }
-    const after=await loadShardEvidence(io,month);
+    // A reconciled lost ACK already supplied the exact authenticated readback.
+    after??=await loadShardEvidence(io,month);
     if(!recordedInEntries(after,run))stop('WRITE_READBACK_STOP');
     // A verified write must update the early-dedup snapshot for later runs.
     checkedMonths.set(month,after);
