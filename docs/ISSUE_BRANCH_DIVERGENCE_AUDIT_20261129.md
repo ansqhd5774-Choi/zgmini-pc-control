@@ -130,3 +130,29 @@ Run/Job 직접 링크:
 ### #4396 실패의 현재 결론
 
 Run 46147188909의 Gitleaks step 및 Run 46147188853의 Zizmor audit step이 모두 PUBLIC_CI_MERGE_TREE_MISMATCH로 실패했다. Public source-only test는 PASS다. 이 메시지는 Public PR merge-tree 검증이 일치하지 않았다는 직접 증거지만, 이번 로그만으로 stale base, merge ref 갱신 시점 또는 실제 tree 변경 중 어느 원인인지 확정하지 않는다. PR #4396은 현재 mergeable=false이고 base SHA가 e9d73d3447fffc72d46ab5147f80452841cbf1e5로 기록돼 있다. 담당자에게 exact base/head/merge commit 계보 대조가 필요하다. 이슈 담당자는 해당 PR을 임의 rebase하거나 수정하지 않는다.
+
+## 2026-11-29 후속 검증 및 종결
+
+### #4575 — 후속 regression PASS로 종결
+
+- 원본 실패 사건은 Run 46169709396 / Job 141055125928 / head `867e6e258705917e8a37a2eb94ba95df73249075`. 235개 통합 테스트 중 231 PASS / 4 FAIL.
+- 네 실패 공통 원인은 해당 head의 source workflow blob `9e0a9a413552eadd01e438b7e17082dff27a0f74`와 observer의 reviewed pin `4f48158141dc5a63c2b2554a1e3f04fd4f71df66` 불일치였다.
+- 후속 PR #4539의 exact run [46170071310](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/46170071310)은 base `7a5691febba7e37b813b1e779c3816e5b16f71bd`에서 실행됐고, public-source-only Job 141056253142에서 동일 `ci-approval-request-preview` 테스트 그룹 **235/235 PASS / fail 0**을 확인했다.
+- 후속 Run의 workflow blob `4f48158141dc5a63c2b2554a1e3f04fd4f71df66`와 `public-completed-run-observe.mjs`의 reviewed blob pin은 일치했다.
+- #4575 원본에 후속 근거를 댓글로 보존하고 2026-11-29 `completed`로 종결. 기록된 과거 실패를 삭제하거나 재실행하지 않았다.
+- 주의: 이 증거는 main SHA를 base로 한 후속 PR exact run이며 main 단독 push Run으로 표시하지 않는다.
+
+### #4396 — merge-tree 과거 실패 계보 확인 / 최신 CI 대기
+
+- PR head `52020daa809922701bcca6fe31db48f1dd46bf1a`, recorded base `e9d73d3447fffc72d46ab5147f80452841cbf1e5`.
+- 실패 merge commit `94c07751fa06f2467fd094d20fef101f4f90b547`의 첫 parent는 `ff968e396bc5994e04d5a4b637702b5d32811e14`, 두 번째 parent는 PR head였다.
+- 현재 main `7a5691febba7e37b813b1e779c3816e5b16f71bd`과 해당 PR head 비교는 **ahead 6 / behind 211**, merge-base는 당시 base `e9d73d...`. 과거 Public Gitleaks/Zizmor run의 `PUBLIC_CI_MERGE_TREE_MISMATCH`는 옛 merge tree 결과이며 현재 실패 원인이나 현재 mergeability 상태를 뜻하지 않는다.
+- 현재 GitHub PR metadata는 `mergeable=true`. 과거의 실패 Run을 재실행해도 최신 merge tree를 검증하지 않는다.
+- PR에 exact merge base 갱신 및 Source Tests / Public Secret Scan / C996 Workflow Audit 재검증 요청을 댓글로 남겼다. 변경 파일 2개는 테스트 전용이며 운영 설치/Writer 요청을 실행하지 않는다. PR은 담당자 조치와 최신 exact-head checks 확보 전까지 OPEN 보존.
+
+## 이번 후속 작업 변경 범위
+
+- 신규 이슈 감사 브랜치만 갱신.
+- #4575 원본 CI 관측 Issue: 실제 후속 회귀 PASS를 연결한 뒤 종결.
+- #4396 PR: 계보 분석 결과 및 최신 base 기준 재검증 요청 댓글만 추가. PR 코드·브랜치·병합 상태는 변경하지 않음.
+- main 및 운영 PC/Controller/Writer/Actions 설정 변경: 0.
