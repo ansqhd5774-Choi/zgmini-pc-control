@@ -288,6 +288,15 @@ on:
       - 'scripts/ci-failure-issue.mjs'
       - 'tests/ci-failure-issue.test.mjs'
       - '.github/workflows/ci-failure-issue-intake.yml'
+      - '.github/workflows/agent-handoff-wide-scout.yml'
+      - '.github/workflows/agent-handoff-proactive-diagnostics.yml'
+      - '.github/workflows/agent-handoff-deep-diagnostics.yml'
+      - 'agent-handoff/wide-scout-runner.mjs'
+      - 'agent-handoff/proactive-diagnostics-runner.mjs'
+      - 'agent-handoff/deep-diagnostics-runner.mjs'
+      - 'tests/agent-handoff-wide-scout.test.mjs'
+      - 'tests/agent-handoff-proactive-diagnostics.test.mjs'
+      - 'tests/agent-handoff-deep-diagnostics.test.mjs'
 permissions:
   contents: read
 concurrency:
@@ -345,6 +354,11 @@ jobs:
           node --test --test-concurrency=1 tests/supervisor-orphan-six-b-receiver-source.test.mjs
           node --test --test-concurrency=1 tests/supervisor-status-write.test.mjs
           node --test --test-concurrency=1 tests/ci-failure-issue.test.mjs
+      - name: Verify public handoff diagnostics remain owner-only and reject foreign repositories
+        run: |
+          node --test --test-concurrency=1 tests/agent-handoff-wide-scout.test.mjs
+          node --test --test-concurrency=1 tests/agent-handoff-proactive-diagnostics.test.mjs
+          node --test --test-concurrency=1 tests/agent-handoff-deep-diagnostics.test.mjs
   source-only:
     if: >-
       github.repository == 'ansqhd5774-Choi/zgmini-pc-control' &&
