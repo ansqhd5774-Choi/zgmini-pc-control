@@ -482,7 +482,7 @@ test('Writer B candidate HEAD drift and dirty worktree produce separate fail-clo
  assert.match(adapter,/WRITER_B_CANDIDATE_HEAD_DRIFT_STOP/);
  assert.match(adapter,/candidateStatus===''/);
  assert.match(adapter,/WRITER_B_CANDIDATE_WORKTREE_DIRTY_STOP/);
- assert.match(adapter,/isolatedGitEnvironment\(process\.env\)/);
+ assert.match(adapter,/isolatedGitEnvironment\(process\.env,env\)/);
  assert.match(execute,/import \{isolatedGitEnvironment\} from '\.\.\/writer-b\/git-environment\.mjs'/);
  assert.equal([...execute.matchAll(/env:isolatedGitEnvironment\(process\.env\)/g)].length,2);
 });
