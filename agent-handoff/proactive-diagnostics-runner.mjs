@@ -3,6 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {pathToFileURL} from 'node:url';
+import {isAllowedHandoffRepository,isPublicOwnerIssue} from './contract.mjs';
 import {
   SCOUT_POLICY,selectRecentFailures,recordedFor,classifyLogs,
   assertSameRun,buildDiagnosis
@@ -20,7 +21,7 @@ const marker='<!-- ZGMINI_PROACTIVE_DIAGNOSTIC_LEDGER_R1 -->';
 
 export function validateScoutEvent(event,env){
   if(!event||event.repository?.full_name!==REPO||
-    event.repository.private!==true||env.GITHUB_REPOSITORY!==REPO||
+    !isAllowedHandoffRepository(event.repository)||env.GITHUB_REPOSITORY!==REPO||
     typeof env.GITHUB_EVENT_PATH!=='string'||!env.GITHUB_EVENT_PATH)
     stop('SCOPE_STOP');
   if(env.GITHUB_REF!=='refs/heads/main')stop('MAIN_REF_STOP');
@@ -39,7 +40,7 @@ export function validateScoutEvent(event,env){
        run.head_branch!=='main'))stop('FALLBACK_WORKFLOW_STOP');
   }else if(env.GITHUB_EVENT_NAME==='issues'){
     if(event.action!=='labeled'||event.label?.name!=='handoff-agent-pending'||
-      event.issue?.state!=='open'||event.issue?.user?.login!==OWNER||
+      event.issue?.state!=='open'||event.issue?.user?.login!==OWNER||(event.repository.private===false&&!isPublicOwnerIssue(event.issue))||
       !event.issue?.labels?.some?.(x=>x.name==='agent-handoff')||
       env.GITHUB_ACTOR!==OWNER)stop('FALLBACK_ISSUE_STOP');
   }else stop('EVENT_TYPE_STOP');

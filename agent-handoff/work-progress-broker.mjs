@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {evaluateWorkUpdate,WORK_SCHEMA,WORK_RECEIPT,parseWorkUpdate} from './work-progress-contract.mjs';
+import {isAllowedHandoffRepository,isPublicOwnerIssue} from './contract.mjs';
 import {readIssueCommentLedger} from './comment-ledger.mjs';
 
 const REPO='ansqhd5774-Choi/zgmini-pc-control';
@@ -15,12 +16,12 @@ export function isWorkUpdateComment(body){
 export function validateWorkEvent(event,env) {
   if(env.GITHUB_REPOSITORY!==REPO||env.GITHUB_EVENT_NAME!=='issue_comment'||
     env.GITHUB_ACTOR!==OWNER||event?.action!=='created'||
-    event?.repository?.full_name!==REPO||event?.repository?.private!==true||
+    event?.repository?.full_name!==REPO||!isAllowedHandoffRepository(event?.repository)||
     event.issue?.pull_request||event.issue?.state!=='open'||
     !Number.isSafeInteger(event.issue?.number)||
     !event.issue?.labels?.some(x=>x.name==='agent-handoff')||
     !event.issue?.labels?.some(x=>x.name==='handoff-agent-pending')||
-    ![OWNER,'github-actions[bot]'].includes(event.issue?.user?.login)||
+    ![OWNER,'github-actions[bot]'].includes(event.issue?.user?.login) || (event.repository?.private === false && event.issue?.user?.login === OWNER && !isPublicOwnerIssue(event.issue))||
     event.comment?.user?.login!==OWNER||
     typeof event.comment?.body!=='string'||
     !isWorkUpdateComment(event.comment.body))

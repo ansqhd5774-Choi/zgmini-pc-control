@@ -3,6 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {pathToFileURL} from 'node:url';
+import {isAllowedHandoffRepository,isPublicOwnerIssue} from './contract.mjs';
 import {
   WIDE_POLICY,CONTROL_REPO,OWNER,reportDecision,evaluateWideSnapshot,
   snapshotMarker,renderWideReport
@@ -72,7 +73,7 @@ async function ensureShard(io,month,shards){
 }
 export function validateWideEvent(event,env){
   if(event?.repository?.full_name!==CONTROL_REPO||
-    event.repository.private!==true||env.GITHUB_REPOSITORY!==CONTROL_REPO||
+    !isAllowedHandoffRepository(event.repository)||env.GITHUB_REPOSITORY!==CONTROL_REPO||
     env.GITHUB_REF!=='refs/heads/main'||!env.GITHUB_EVENT_PATH)stop('SCOPE');
   const kind=env.GITHUB_EVENT_NAME;
   if(kind==='schedule'){
@@ -81,7 +82,7 @@ export function validateWideEvent(event,env){
     if(event.sender?.login!==OWNER||env.GITHUB_ACTOR!==OWNER)stop('OWNER');
   }else if(kind==='issues'){
     if(event.action!=='labeled'||event.label?.name!=='handoff-agent-pending'||
-      event.issue?.user?.login!==OWNER||event.issue.state!=='open'||
+      event.issue?.user?.login!==OWNER||(event.repository.private===false&&!isPublicOwnerIssue(event.issue))||event.issue.state!=='open'||
       !event.issue?.labels?.some?.(x=>x.name==='agent-handoff')||
       env.GITHUB_ACTOR!==OWNER)stop('ISSUE_PROVENANCE');
   }else stop('EVENT');
