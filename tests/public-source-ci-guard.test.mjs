@@ -414,3 +414,6 @@ test('independent source checks run after actual preparation while retaining har
 import './agent-handoff-proactive-diagnostics.test.mjs';
 import './agent-handoff-wide-scout.test.mjs';
 import './agent-handoff-deep-diagnostics.test.mjs';
+
+// Exercise the shared PC/Writer B direct-route readback contract on hosted CI.
+import './agent-handoff-bot-direct-route.test.mjs';
