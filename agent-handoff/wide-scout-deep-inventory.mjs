@@ -155,8 +155,9 @@ async function githubRequest(resource) {
   const token = process.env.GITHUB_TOKEN;
   if (!token) fail('TOKEN_MISSING');
   const ticket = API_METRICS.begin(resource, 'GET');
+  let response;
   try {
-    const response = await fetch(ROOT + resource, {
+    response = await fetch(ROOT + resource, {
       method: 'GET',
       headers: {
         Authorization: 'Bearer ' + token,
@@ -165,13 +166,13 @@ async function githubRequest(resource) {
       },
       signal: AbortSignal.timeout(20000)
     });
-    API_METRICS.finish(ticket, response.status);
-    if (!response.ok) fail('GITHUB_HTTP_' + response.status);
-    return await response.json();
-  } catch (error) {
+  } catch {
     API_METRICS.fail(ticket);
-    throw error;
+    throw new InventoryError('TRANSPORT_FAILURE');
   }
+  API_METRICS.finish(ticket, response.status);
+  if (!response.ok) fail('GITHUB_HTTP_' + response.status);
+  return await response.json();
 }
 
 export async function main(env = process.env) {
@@ -201,7 +202,7 @@ export async function main(env = process.env) {
     await (await import('node:fs/promises')).appendFile(
       env.GITHUB_STEP_SUMMARY,
       '# Wide Scout — on-demand deep inventory\\n\\n' +
-      '` + text + '`' + '\\n'
+      text + '\\n'
     );
   return summary;
 }
