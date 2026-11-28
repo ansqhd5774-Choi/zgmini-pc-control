@@ -55,6 +55,24 @@ export function summarizeZizmorRuleIds(stdout,stderr){
 // Extract only rule identity and validated repository-relative source locations.
 // Never copy SARIF/JSON messages, snippets, or feature text into Actions logs.
 const SAFE_REPO_PATH=/^[A-Za-z0-9._/-]{1,240}$/;
+// When a finding's location is unsafe or incomplete, retain only its validated rule ID.
+// This keeps diagnostics useful without logging file paths, excerpts, descriptions or literals.
+export function summarizeZizmorJsonRuleIds(stdout){
+ if(typeof stdout!=='string'||stdout.length>8*1024*1024)
+  throw Error('ZIZMOR_FINDING_METADATA_UNSAFE');
+ let rows;try{rows=JSON.parse(stdout);}catch{throw Error('ZIZMOR_FINDING_METADATA_UNSAFE');}
+ if(!Array.isArray(rows)||rows.length>1000)
+  throw Error('ZIZMOR_FINDING_METADATA_UNSAFE');
+ const ids=new Set();
+ for(const finding of rows){
+  const id=finding?.ident;
+  if(typeof id!=='string'||!/^[a-z][a-z0-9-]{0,79}$/.test(id))
+   throw Error('ZIZMOR_FINDING_METADATA_UNSAFE');
+  ids.add(id);
+ }
+ return [...ids].sort();
+}
+
 export function summarizeZizmorFindings(stdout){
  if(typeof stdout!=='string'||stdout.length>8*1024*1024)
   throw Error('ZIZMOR_FINDING_METADATA_UNSAFE');
@@ -114,11 +132,15 @@ export async function auditChangedActions(){
      timeout:120000,maxBuffer:8*1024*1024});
    // Avoid echoing potentially sensitive action YAML excerpts or literals.
    if(audit.error||audit.status!==0){
-     let findings=[];
-     try{findings=summarizeZizmorFindings(audit.stdout??'');}catch{}
+     let findings=[],jsonRuleIds=[];
+     try{findings=summarizeZizmorFindings(audit.stdout??'');}catch{
+       try{jsonRuleIds=summarizeZizmorJsonRuleIds(audit.stdout??'');}catch{}
+     }
      if(findings.length){
        console.log('ZIZMOR_FINDING_METADATA_ONLY count='+findings.length+
          ' findings='+findings.map(x=>x.ruleId+'@'+x.file+':'+x.line).join(','));
+     }else if(jsonRuleIds.length){
+       console.log('ZIZMOR_FINDING_RULE_IDS='+jsonRuleIds.join(','));
      }else{
        const ids=summarizeZizmorRuleIds(audit.stdout??'',audit.stderr??'');
        console.log(ids.length?'ZIZMOR_FINDING_RULE_IDS='+ids.join(','):
