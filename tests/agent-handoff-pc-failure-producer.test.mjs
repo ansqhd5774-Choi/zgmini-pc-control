@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {assertCompletedPcJobEvent, findOriginalIssueNumber, processCompletedPcJob,
   scopedSeatRead,scopedSeatProof,completeHandoffPages,
-  conditionalHandoffPageReader,resolveTargetedReceipt} from '../agent-handoff/pc-failure-producer.mjs';
+  conditionalHandoffPageReader,resolveTargetedReceipt,createRunScopedHandoffInventory} from '../agent-handoff/pc-failure-producer.mjs';
 
 const repo = 'ansqhd5774-Choi/zgmini-pc-control';
 const runId = 42423158559;
@@ -573,11 +573,11 @@ test('six-seat run reuses one complete handoff snapshot and adds only authentica
  f.io.readComments=async()=>[
   ...comments(),{user:{login:bot},body:`<!-- zgmini-pc-result:${runId}:${attempt}:5 -->\\nverified`,issue_url:`https://api.github.com/repos/${repo}/issues/1010`}];
  f.io.readIssue=async n=>n===1010?secondIssue:originalRead(n);
- f.io.listHandoffs=async()=>{listCalls++;return originalList()};
+ const cache=createRunScopedHandoffInventory(async()=>{listCalls++;return originalList()});
  f.io.createHandoff=async candidate=>{creates++;const item=await originalCreate(candidate);return {...item,number:2002+creates}};
  const result=await processCompletedPcJob(event(),{
-  ...f.io,
-  recordHandoff:verified=>{f.issues.push(verified)},
+  ...f.io,listHandoffs:cache.list,
+  recordHandoff:verified=>{f.issues.push(verified);cache.record(verified)},invalidateHandoffs:cache.invalidate,
  });
  assert.equal(result.confirmedFailures,2);assert.equal(result.newIssues,2);
  assert.equal(creates,2);assert.equal(listCalls,1);
@@ -587,10 +587,10 @@ test('six-seat run reuses one complete handoff snapshot and adds only authentica
 test('ambiguous POST invalidates local handoff snapshot before authoritative reconciliation',async()=>{
  const f=fixture();let listCalls=0;
  const list=f.io.listHandoffs,create=f.io.createHandoff;
- f.io.listHandoffs=async()=>{listCalls++;return list()};
+ const cache=createRunScopedHandoffInventory(async()=>{listCalls++;return list()});
  f.io.createHandoff=async candidate=>{await create(candidate);throw Error('ACK_LOST')};
  let invalidations=0;
- const io={...f.io,recordHandoff:()=>assert.fail('uncertain POST cannot seed cache'),invalidateHandoffs:()=>{invalidations++}};
+ const io={...f.io,listHandoffs:cache.list,recordHandoff:()=>assert.fail('uncertain POST cannot seed cache'),invalidateHandoffs:()=>{invalidations++;cache.invalidate()}};
  // The reconciliation must fetch a new complete snapshot after a lost ACK.
  await processCompletedPcJob(event(),io);
  assert.equal(invalidations,1);assert.equal(listCalls,2);assert.equal(f.posts,1);

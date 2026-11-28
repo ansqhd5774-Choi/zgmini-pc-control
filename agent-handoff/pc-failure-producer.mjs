@@ -325,6 +325,35 @@ export async function processCompletedPcJob(event, {
   return Object.freeze(result);
 }
 
+
+// Run-local inventory only: no cross-run cache or persistent authority.
+// A validated snapshot is reused across Seats after exact Issue readback;
+// an ambiguous POST invalidates it before authoritative re-read.
+export function createRunScopedHandoffInventory(load){
+ if(typeof load!=='function')stop('HANDOFF_CACHE_LOADER_INVALID');
+ let snapshot;
+ return Object.freeze({
+  async list(){
+   if(snapshot)return {repository:REPO,complete:true,issues:[...snapshot]};
+   const loaded=await load();
+   if(loaded?.repository!==REPO||loaded.complete!==true||
+      !Array.isArray(loaded.issues)||loaded.issues.length>MAX_HANDOFF_INVENTORY_ISSUES)
+    stop('HANDOFF_CACHE_LOAD_UNVERIFIED');
+   snapshot=[...loaded.issues];
+   return {repository:REPO,complete:true,issues:[...snapshot]};
+  },
+  record(issue){
+   if(!snapshot||issue?.repository!==REPO||!issueNumber(issue.number)||
+      issue.user?.login!==BOT||typeof issue.body!=='string'||
+      !issue.labels?.some(x=>x.name==='agent-handoff'))
+    stop('HANDOFF_CACHE_RECEIPT_INVALID');
+   if(snapshot.some(x=>x.number===issue.number))stop('HANDOFF_CACHE_DUPLICATE');
+   snapshot.push({...issue});
+  },
+  invalidate(){snapshot=undefined;}
+ });
+}
+
 // Metadata-only adapter, never invoked by a pc-job Controller.
 async function request(resource, {method = 'GET', body, missingOk = false} = {}) {
   const token = process.env.GITHUB_TOKEN;
@@ -413,22 +442,14 @@ export async function main(env = process.env) {
     return {status:200,etag:response.headers.get('etag'),
       rows:await response.json()};
   });
-  let handoffSnapshot;
-  const listHandoffs=async()=>{
-    if(handoffSnapshot)return {repository:REPO,complete:true,issues:[...handoffSnapshot]};
-    handoffSnapshot=(await completeHandoffPages(getHandoffPage))
-      .filter(x=>!x.pull_request).map(x=>({...x,repository:REPO}));
-    return {repository:REPO,complete:true,issues:[...handoffSnapshot]};
-  };
-  const recordHandoff=verified=>{
-    if(!handoffSnapshot)stop('HANDOFF_SNAPSHOT_NOT_INITIALIZED');
-    if(verified?.repository!==REPO||!issueNumber(verified.number)||
-       verified.user?.login!==BOT||typeof verified.body!=='string'||
-       !verified.labels?.some(x=>x.name==='agent-handoff'))stop('HANDOFF_SNAPSHOT_RECEIPT_INVALID');
-    if(handoffSnapshot.some(x=>x.number===verified.number))stop('HANDOFF_SNAPSHOT_DUPLICATE');
-    handoffSnapshot.push({...verified});
-  };
-  const invalidateHandoffs=()=>{handoffSnapshot=undefined;};
+  const handoffInventory=createRunScopedHandoffInventory(async()=>{
+    return {repository:REPO,complete:true,
+      issues:(await completeHandoffPages(getHandoffPage))
+        .filter(x=>!x.pull_request).map(x=>({...x,repository:REPO}))};
+  });
+  const listHandoffs=handoffInventory.list;
+  const recordHandoff=handoffInventory.record;
+  const invalidateHandoffs=handoffInventory.invalidate;
   const report = await processCompletedPcJob(event, {
     readReport: async resultPath => {
       const content = await request(`contents/${resultPath}?ref=main`, {missingOk: true});
