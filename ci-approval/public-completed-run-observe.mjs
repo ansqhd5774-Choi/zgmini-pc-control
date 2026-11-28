@@ -12,7 +12,7 @@ const SOURCE_WORKFLOW_ID=416355595;
 const SOURCE_PATH='.github/workflows/controller-maintenance-source-tests.yml';
 // Reviewed main workflow Git blob. A PR editing the CI workflow cannot silently
 // redefine which check steps count as success. Updating this pin requires review.
-const SOURCE_WORKFLOW_BLOB='a8f49337200d2e7ce902ab3ecf23d42c811fabe2';
+const SOURCE_WORKFLOW_BLOB='8e9f795a3c63601b698a37b7b0e478950b67083f';
 export const PUBLIC_SOURCE_CI=Object.freeze({id:SOURCE_WORKFLOW_ID,path:SOURCE_PATH,blobSha:SOURCE_WORKFLOW_BLOB});
 const REQUIRED_STEPS=Object.freeze([
  'Verify exact public source-only event origin',
