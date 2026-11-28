@@ -196,17 +196,24 @@ export async function recentRuns(now,requestRuns=request){
       const range=new Date(from).toISOString()+'..'+new Date(to-1).toISOString();
       const block=await readWindow(range,from,to,{budgeted:true,
         maxItems:remainingCapacity-finer.length+1});
-      add(block.items);
-      if(block.limited){fineComplete=false;fineLimited=true;break;}
       if(block.complete){
+        add(block.items);
         if(!withinLimit()){fineComplete=false;fineLimited=true;break;}
         continue;
       }
-      if(block.invalid||!block.overflow){fineComplete=false;break;}
+      if(block.limited){
+        add(block.items);fineComplete=false;fineLimited=true;break;
+      }
+      if(block.invalid||!block.overflow){
+        add(block.items);fineComplete=false;break;
+      }
 
       // An overfull four-hour interval is drilled into its four individual
-      // hours. If an hourly search also reaches the 1,000-result API cap,
-      // coverage remains incomplete rather than being guessed complete.
+      // hours. Do not add the coarse results to the fine inventory first:
+      // the hourly partitions intentionally repeat those baseline IDs.
+      // Recover only when every coarse ID appears in exactly one verified
+      // hourly partition. Otherwise preserve both known sets as incomplete.
+      const blockIds=new Set(block.items.map(x=>x.id));
       const hourly=[];
       let hoursComplete=true;
       for(let h=hour+3;h>=hour;h--){
@@ -220,10 +227,19 @@ export async function recentRuns(now,requestRuns=request){
         hourly.push(...part.items);
         if(!part.complete){hoursComplete=false;fineLimited ||= part.limited;break;}
       }
-      add(hourly);
-      if(!hoursComplete||fineLimited||!withinLimit()){
-        fineComplete=false;break;
+      const hourlyIds=new Set(hourly.map(x=>x.id));
+      const recovered=[...blockIds].every(id=>hourlyIds.has(id));
+      const hourlyUnique=hourlyIds.size===hourly.length;
+      if(hoursComplete&&recovered&&hourlyUnique&&!fineLimited&&withinLimit()){
+        add(hourly);
+        if(!withinLimit()){fineComplete=false;fineLimited=true;break;}
+        continue;
       }
+      // Incomplete refinement retains the coarse observations plus any
+      // verified hourly observations, but it can never claim completeness.
+      add(block.items);
+      add(hourly);
+      fineComplete=false;break;
     }
     const allBaselineRecovered=[...baselineIds].every(id=>fineIds.has(id));
     const uniqueFine=fineIds.size===finer.length;
