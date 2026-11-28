@@ -5,8 +5,8 @@ import path from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {isAllowedHandoffRepository,isPublicOwnerIssue} from './contract.mjs';
 import {
-  WIDE_POLICY,CONTROL_REPO,OWNER,reportDecision,evaluateWideSnapshot,
-  snapshotMarker,renderWideReport
+  WIDE_POLICY,CONTROL_REPO,OWNER,HANDOFF_SCHEDULE_WORKFLOWS,
+  reportDecision,evaluateWideSnapshot,snapshotMarker,renderWideReport
 } from './wide-scout.mjs';
 import {createGithubApiMetrics} from './github-api-metrics.mjs';
 const API_METRICS=createGithubApiMetrics();
@@ -130,6 +130,14 @@ export const RUN_STATUS_PARTITIONS=Object.freeze([
   'failure','timed_out','cancelled','action_required',
   'queued','waiting','in_progress','pending'
 ]);
+export function countHandoffScheduleRuns(runs){
+  if(!Array.isArray(runs))stop('SCHEDULE_RUN_INVENTORY');
+  return HANDOFF_SCHEDULE_WORKFLOWS.map(file=>({
+    file,
+    count:runs.filter(run=>run?.event==='schedule'&&
+      run?.path==='.github/workflows/'+file).length
+  }));
+}
 // Overflow is resolved by at most eight day-scoped partitions, not by
 // increasing the regular scan of every status or removing coverage limits.
 // The first (partial) UTC day is retained; reports exclude pre-cutoff items.
@@ -324,16 +332,16 @@ async function readShardComments(n){
 }
 export async function scoutWide(io,now){
   if(!io||!Number.isFinite(now)||
-    ['getRuns','getIssues','getPulls','getWorkflows','getScheduleCount',
+    ['getRuns','getIssues','getPulls','getWorkflows',
       'findShards','readShard','readShardComments','createShard','postComment']
       .some(k=>typeof io[k]!=='function'))stop('IO');
-  const [runs,issues,pulls,workflows,schedules]=await Promise.all([
-    io.getRuns(now),io.getIssues(now),io.getPulls(now),
-    io.getWorkflows(),io.getScheduleCount()
+  const [runs,issues,pulls,workflows]=await Promise.all([
+    io.getRuns(now),io.getIssues(now),io.getPulls(now),io.getWorkflows()
   ]);
+  const scheduleWorkflowCounts=countHandoffScheduleRuns(runs.items);
   const report=evaluateWideSnapshot({
     runs:runs.items,issues:issues.items,pulls:pulls.items,
-    workflows,scheduleRunCount:schedules,coverage:runs.coverage,
+    workflows,scheduleWorkflowCounts,coverage:runs.coverage,
     complete:{runs:runs.complete,issues:issues.complete,pulls:pulls.complete}
   },now);
   const textReport=renderWideReport(report);
@@ -390,11 +398,6 @@ export async function main(env=process.env){
       '&sort=created&direction=desc',2,true,now),
     getPulls:now=>paged('pulls?state=open&sort=updated&direction=desc',5,false,now),
     getWorkflows:readWorkflows,
-    getScheduleCount:async()=>{
-      const x=await request('actions/runs?event=schedule&per_page=1');
-      if(!Number.isSafeInteger(x?.total_count))stop('SCHEDULE_COUNT_UNVERIFIED');
-      return x.total_count;
-    },
     findShards,
     readShard:n=>request('issues/'+n),
     readShardComments,

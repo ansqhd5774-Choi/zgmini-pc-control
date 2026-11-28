@@ -2,10 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {
-  WIDE_POLICY,evaluateWideSnapshot,reportDecision,renderWideReport,snapshotMarker,
-  CONTROL_REPO,OWNER
+  WIDE_POLICY,HANDOFF_SCHEDULE_WORKFLOWS,evaluateWideSnapshot,
+  reportDecision,renderWideReport,snapshotMarker,CONTROL_REPO,OWNER
 } from '../agent-handoff/wide-scout.mjs';
-import {validateWideEvent,scoutWide,RUN_STATUS_PARTITIONS,recentRuns} from '../agent-handoff/wide-scout-runner.mjs';
+import {validateWideEvent,scoutWide,RUN_STATUS_PARTITIONS,recentRuns,
+  countHandoffScheduleRuns} from '../agent-handoff/wide-scout-runner.mjs';
 const now=Date.parse('2026-11-16T15:00:00Z');
 const recent='2026-11-16T14:00:00Z';
 const older='2026-08-16T12:00:00Z';
@@ -28,7 +29,8 @@ const pr=(n,created_at=half,patch={})=>({
   labels:[{name:'agent-handoff-ci'}],user:{login:OWNER},...patch
 });
 const snapshot=(patch={})=>({
-  runs:[],issues:[],pulls:[],workflows,scheduleRunCount:0,
+  runs:[],issues:[],pulls:[],workflows,
+  scheduleWorkflowCounts:HANDOFF_SCHEDULE_WORKFLOWS.map(file=>({file,count:0})),
   complete:{runs:true,issues:true,pulls:true},...patch
 });
 test('expanded categories, old exclusion and newest-first',()=>{
@@ -100,6 +102,50 @@ test('time bounds, identity, and pagination completeness stay explicit',()=>{
   assert.deepEqual(invalid.inventory.complete,{runs:false,issues:false,pulls:false});
   assert.equal(invalid.hasActionableReview,true);
 });
+test('schedule inventory counts only the four Handoff workflows',()=>{
+  const rows=[
+    ...HANDOFF_SCHEDULE_WORKFLOWS.map((file,i)=>({
+      id:100+i,event:'schedule',path:'.github/workflows/'+file
+    })),
+    {id:200,event:'workflow_dispatch',path:'.github/workflows/agent-handoff-queue-board.yml'},
+    {id:201,event:'schedule',path:'.github/workflows/unrelated.yml'}
+  ];
+  const counts=countHandoffScheduleRuns(rows);
+  assert.deepEqual(counts,HANDOFF_SCHEDULE_WORKFLOWS.map(file=>({file,count:1})));
+  const report=evaluateWideSnapshot(snapshot({scheduleWorkflowCounts:counts}),now);
+  assert.equal(report.schedule.observedRuns,4);
+  assert.equal(report.schedule.inventoryComplete,true);
+  const rendered=renderWideReport(report);
+  assert.match(rendered,/최근 7일 Handoff 4개 Workflow Schedule 관측: 4/);
+  assert.match(rendered,/agent-handoff-wide-scout.yml: 1회/);
+});
+test('schedule inventory is explicitly incomplete when the 1,600-run source scan is incomplete',()=>{
+  const counts=HANDOFF_SCHEDULE_WORKFLOWS.map((file,i)=>({file,count:i===0?3:0}));
+  const report=evaluateWideSnapshot(snapshot({
+    scheduleWorkflowCounts:counts,
+    complete:{runs:false,issues:true,pulls:true}
+  }),now);
+  assert.equal(report.schedule.observedRuns,3);
+  assert.equal(report.schedule.inventoryComplete,false);
+  assert.match(renderWideReport(report),/Handoff 4개 Workflow Schedule 관측: 3 \/ 인벤토리 미완전/);
+});
+test('schedule run count and workflow-level distribution participate in snapshot identity',()=>{
+  const baseline=snapshot();
+  const changed=snapshot({scheduleWorkflowCounts:HANDOFF_SCHEDULE_WORKFLOWS.map((file,i)=>({
+    file,count:i===1?1:0
+  }))});
+  const first=evaluateWideSnapshot(baseline,now);
+  const second=evaluateWideSnapshot(changed,now);
+  assert.notEqual(snapshotMarker(first),snapshotMarker(second));
+});
+test('schedule count records must match the fixed four-workflow identity and valid counts',()=>{
+  assert.throws(()=>evaluateWideSnapshot(snapshot({
+    scheduleWorkflowCounts:[{file:'other.yml',count:1},...HANDOFF_SCHEDULE_WORKFLOWS.slice(1).map(file=>({file,count:0}))]
+  }),now),/SCHEDULE_COUNT_SCOPE/);
+  assert.throws(()=>evaluateWideSnapshot(snapshot({
+    scheduleWorkflowCounts:HANDOFF_SCHEDULE_WORKFLOWS.map(file=>({file,count:-1}))
+  }),now),/SCHEDULE_COUNT_SCOPE/);
+});
 test('bot-only duplicate and cooldown protections',()=>{
   const r=evaluateWideSnapshot(snapshot({runs:[run(33)]}),now);
   const body=renderWideReport(r);
@@ -120,7 +166,6 @@ test('monthly shards preserve one report, readback, and deduplication',async()=>
     getIssues:async()=>({items:[],complete:true}),
     getPulls:async()=>({items:[],complete:true}),
     getWorkflows:async()=>workflows,
-    getScheduleCount:async()=>0,
     findShards:async month=>issues.filter(x=>x.title.startsWith('ZGMINI Wide Scout '+month+' #')),
     readShard:async n=>issues.find(x=>x.number===n),
     readShardComments:async n=>structuredClone(comments.get(n)||[]),
@@ -377,7 +422,6 @@ test('shard closing after selection recovers with a fresh authenticated shard',a
     getIssues:async()=>({items:[],complete:true}),
     getPulls:async()=>({items:[],complete:true}),
     getWorkflows:async()=>workflows.map((w,i)=>i===0?{...w,state:'disabled_manually'}:w),
-    getScheduleCount:async()=>0,
     findShards:async()=>{
       // Close the first shard immediately before post-selection readback.
       if(entries.length===1&&!closedOnce){entries[0].state='closed';closedOnce=true;}
@@ -417,7 +461,6 @@ test('shard filling after selection recovers without posting to full shard',asyn
     getIssues:async()=>({items:[],complete:true}),
     getPulls:async()=>({items:[],complete:true}),
     getWorkflows:async()=>workflows.map((w,i)=>i===0?{...w,state:'disabled_manually'}:w),
-    getScheduleCount:async()=>0,
     findShards:async()=>{
       if(entries.length===1&&!filled){
         comments.set(entries[0].number,Array.from({length:WIDE_POLICY.maxComments},
@@ -450,7 +493,6 @@ test('second shard closure preserves SHARD_WRITE_SCOPE safe stop',async()=>{
     getIssues:async()=>({items:[],complete:true}),
     getPulls:async()=>({items:[],complete:true}),
     getWorkflows:async()=>workflows.map((w,i)=>i===0?{...w,state:'disabled_manually'}:w),
-    getScheduleCount:async()=>0,
     findShards:async()=>{
       if(entries.length)entries.at(-1).state='closed';
       return entries.map(x=>({...x}));
@@ -472,7 +514,7 @@ test('second shard closure preserves SHARD_WRITE_SCOPE safe stop',async()=>{
 
 test('wide scout lost ACK reconciles with one exact bot marker readback and no retry',async()=>{
  const issues=[],comments=new Map();let writes=0,postReads=0;
- const io={getRuns:async()=>({items:[run(51)],complete:true}),getIssues:async()=>({items:[],complete:true}),getPulls:async()=>({items:[],complete:true}),getWorkflows:async()=>workflows,getScheduleCount:async()=>0,
+ const io={getRuns:async()=>({items:[run(51)],complete:true}),getIssues:async()=>({items:[],complete:true}),getPulls:async()=>({items:[],complete:true}),getWorkflows:async()=>workflows,
   findShards:async month=>issues.filter(x=>x.title.startsWith('ZGMINI Wide Scout '+month+' #')),
   readShard:async n=>issues.find(x=>x.number===n),
   readShardComments:async n=>{if(writes)postReads++;return structuredClone(comments.get(n)||[])},
