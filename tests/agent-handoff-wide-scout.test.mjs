@@ -6,7 +6,6 @@ import {
   CONTROL_REPO,OWNER
 } from '../agent-handoff/wide-scout.mjs';
 import {validateWideEvent,scoutWide,RUN_STATUS_PARTITIONS,recentRuns} from '../agent-handoff/wide-scout-runner.mjs';
-import {createGithubApiMetrics,githubApiRoute} from '../agent-handoff/github-api-metrics.mjs';
 const now=Date.parse('2026-11-16T15:00:00Z');
 const recent='2026-11-16T14:00:00Z';
 const older='2026-08-16T12:00:00Z';
@@ -502,20 +501,4 @@ test('wide scout lost ACK reconciles with one exact bot marker readback and no r
  const result=await scoutWide(io,now);
  assert.equal(result.posted,1);assert.equal(writes,1);assert.equal(postReads,1);
  const again=await scoutWide(io,now);assert.equal(again.posted,0);assert.equal(writes,1);
-});
-
-test('GitHub API usage metrics count actual attempts without retaining sensitive request data',()=>{
- let now=100;const m=createGithubApiMetrics({now:()=>now});
- const a=m.begin('actions/runs?status=failure&created=private&page=2','GET');now=125;m.finish(a,200);
- const b=m.begin('issues/1743/comments?per_page=100&page=1','GET');now=140;m.finish(b,403);
- const c=m.begin('issues/123/comments','POST');now=150;m.fail(c);
- const result=m.snapshot();
- assert.equal(result.schema,'ZGMINI_GITHUB_API_USAGE_V1');assert.equal(result.requests,3);
- assert.equal(result.completed,2);assert.equal(result.transportFailures,1);
- assert.equal(result.byRoute['actions.runs.list'].requests,1);
- assert.equal(result.byRoute['issues.comments'].requests,2);
- assert.equal(result.byStatus['2xx'],1);assert.equal(result.byStatus['4xx'],1);
- assert.deepEqual(result.pages,{'actions.runs.list':1,'issues.comments':1});
- assert.equal(githubApiRoute('actions/jobs/99/logs'),'actions.jobs.logs');
- assert.doesNotMatch(JSON.stringify(result),/private|created=/i);
 });

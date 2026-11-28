@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {REPO,WORKFLOWS,triage,markerFor,caseKeyFor,recurrenceCandidates} from '../scripts/ci-failure-issue.mjs';
+import {createGithubApiMetrics,githubApiRoute} from '../agent-handoff/github-api-metrics.mjs';
 
 const event=(overrides={})=>({
  action:'completed',repository:{full_name:REPO,private:true},
@@ -507,4 +508,30 @@ test('Public intake timeout and repeated exact receipt preserve idempotency',asy
   return f.request(resource,options);
  }}),{state:'REUSED',issue:6200});
  assert.equal(f.calls.filter(x=>x.method==='POST').length,0);
+});
+
+
+test('handoff API metrics report actual route/method/page/status/time counts without URL or body retention',()=>{
+ let now=100;const metrics=createGithubApiMetrics({now:()=>now});
+ const a=metrics.begin('actions/runs?status=failure&created=private&page=2','GET');now=125;metrics.finish(a,200);
+ const b=metrics.begin('issues/1743/comments?per_page=100&page=1','GET');now=140;metrics.finish(b,403);
+ const c=metrics.begin('issues/123/comments','POST');now=150;metrics.fail(c);
+ const value=metrics.snapshot();
+ assert.equal(value.schema,'ZGMINI_GITHUB_API_USAGE_V1');
+ assert.equal(value.requests,3);assert.equal(value.completed,2);assert.equal(value.transportFailures,1);
+ assert.equal(value.byRoute['actions.runs.list'].requests,1);
+ assert.equal(value.byRoute['issues.comments'].requests,2);
+ assert.equal(value.byStatus['2xx'],1);assert.equal(value.byStatus['4xx'],1);
+ assert.deepEqual(value.pages,{'actions.runs.list':1,'issues.comments':1});
+ assert.equal(githubApiRoute('actions/jobs/99/logs'),'actions.jobs.logs');
+ assert.doesNotMatch(JSON.stringify(value),/private|created=/i);
+});
+
+test('all three private handoff runners emit sanitized per-run GitHub API metrics',()=>{
+ for(const path of ['wide-scout-runner.mjs','proactive-diagnostics-runner.mjs','deep-diagnostics-runner.mjs']){
+  const source=readFileSync(new URL('../agent-handoff/'+path,import.meta.url),'utf8');
+  assert.match(source,/API_METRICS\.begin\(/,path);
+  assert.match(source,/API_METRICS\.finish\(/,path);
+  assert.match(source,/ZGMINI_GITHUB_API_METRICS=/,path);
+ }
 });
