@@ -1,0 +1,50 @@
+name: ZGMINI W04 Public DOL Source Contract Tests
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    branches: [main]
+    paths:
+      - 'r6-registered-data-b/**'
+      - '.github/workflows/w04-dol-public-source-tests.yml'
+      - 'tests/w04-dol-public-source-boundary.test.mjs'
+permissions:
+  contents: read
+concurrency:
+  group: w04-public-dol-source-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  portable-source:
+    if: >-
+      github.repository == 'ansqhd5774-Choi/zgmini-pc-control' &&
+      github.event.repository.private == false &&
+      github.event.pull_request.base.ref == 'main' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.login == 'ansqhd5774-Choi'
+    runs-on: windows-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 1
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Verify DOL source contract modules parse
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $modules = @('dol-manual-v1.mjs', 'operation.mjs', 'operation-injected.mjs', 'report.mjs', 'history-repair.mjs')
+          foreach ($module in $modules) {
+            node --check "r6-registered-data-b/$module"
+            if ($LASTEXITCODE -ne 0) { throw "R6_DOL_SOURCE_SYNTAX_FAILED: $module" }
+          }
+      - name: Run five public-safe R6 DOL source contract suites
+        run: >-
+          node --test --test-concurrency=1
+          r6-registered-data-b/dol-manual-v1.test.mjs
+          r6-registered-data-b/operation.test.mjs
+          r6-registered-data-b/operation-injected.test.mjs
+          r6-registered-data-b/report.test.mjs
+          r6-registered-data-b/history-repair.test.mjs
