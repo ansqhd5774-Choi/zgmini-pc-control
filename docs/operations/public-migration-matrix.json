@@ -1,0 +1,429 @@
+{
+  "schema_version": 1,
+  "repository": "ansqhd5774-Choi/zgmini-pc-control",
+  "base_sha": "8b00421d8da093138b4a67b86afe8819a450d2a9",
+  "visibility": "public",
+  "workflow_count": 58,
+  "classification": [
+    "HYBRID_OWNER_GATED_ISOLATED",
+    "PRIVATE_ONLY_HOST_EXEC",
+    "PRIVATE_ONLY_SOURCE_CI",
+    "HYBRID_HOSTED_AND_PRIVATE",
+    "HYBRID_PUBLIC_OBSERVER_PRIVATE_OR_APPROVED_B",
+    "PUBLIC_EFFECT_FLAGGED_SELFHOSTED",
+    "HYBRID_GITHUB_HOSTED",
+    "HYBRID_PUBLIC_APPROVAL_FLAGS",
+    "PUBLIC_HOSTED_CI",
+    "HYBRID_PUBLIC_A_GUARDED",
+    "HYBRID_PUBLIC_READONLY_GUARDED",
+    "PUBLIC_OWNER_GATED_SELFHOSTED_ISOLATED"
+  ],
+  "workflows": [
+    {
+      "file": "agent-handoff-candidate-selector.yml",
+      "source_sha": "8d120afb6146c1533aa83f4481792e34ecdd4acd",
+      "classification": "HYBRID_OWNER_GATED_ISOLATED",
+      "observed": "Public/private split; owner actor and ZGMINI_AGENT_HANDOFF_ENABLED; isolated self-hosted Runner",
+      "next_action": "Keep split; verify public owner-created event IDs and isolated runner scope."
+    },
+    {
+      "file": "agent-handoff-deep-diagnostics.yml",
+      "source_sha": "54bd6c39d18e89ea40a8a4612354f2c8555aa0c4",
+      "classification": "HYBRID_OWNER_GATED_ISOLATED",
+      "observed": "Public/private split; owner and feature-variable gates; isolated self-hosted Runner",
+      "next_action": "Keep split; audit diagnostics data exposure before any Public enablement."
+    },
+    {
+      "file": "agent-handoff-pc-failure-intake.yml",
+      "source_sha": "263b5a26c8b91095d0e33d3663b956d62c7459ca",
+      "classification": "PRIVATE_ONLY_HOST_EXEC",
+      "observed": "All intake/selection/board jobs include private == true; isolated self-hosted Runner",
+      "next_action": "Do not remove guard. Design Public GitHub-hosted intake only after sanitized proof + external-event admission review."
+    },
+    {
+      "file": "agent-handoff-pr-evidence.yml",
+      "source_sha": "e24bc792fbd6633fbe33fba7f81297f3960c27ea",
+      "classification": "PUBLIC_OWNER_GATED_SELFHOSTED_ISOLATED",
+      "observed": "pull_request:labeled; base main, PR author Owner, same-repository head, explicit agent-handoff-ci label; dedicated isolated self-hosted Runner",
+      "next_action": "Verify actual runner group contains only the approved low-privilege spare PC; no six operating PC labels, local secrets, or E:\\ZGmini access. Keep Owner/same-repo/label checks."
+    },
+    {
+      "file": "agent-handoff-proactive-diagnostics.yml",
+      "source_sha": "bbe0d58aa5f136a00b1b761bdd840dc79f6b0887",
+      "classification": "HYBRID_OWNER_GATED_ISOLATED",
+      "observed": "Public/private split; owner and feature-variable gates; isolated self-hosted Runner",
+      "next_action": "Keep split; verify Public diagnostics disclose only approved metadata."
+    },
+    {
+      "file": "agent-handoff-queue-board.yml",
+      "source_sha": "d76e83bf18b24aa239cc58f820c74c1f5a39a262",
+      "classification": "HYBRID_OWNER_GATED_ISOLATED",
+      "observed": "Public/private split; owner and feature-variable gates; isolated self-hosted Runner",
+      "next_action": "Keep split; verify queue board is metadata-only in Public mode."
+    },
+    {
+      "file": "agent-handoff-wide-scout.yml",
+      "source_sha": "5c4925b7f705307a8db458dd9fcbe2069d5d2c87",
+      "classification": "HYBRID_OWNER_GATED_ISOLATED",
+      "observed": "Public/private split; owner and feature-variable gates; isolated self-hosted Runner",
+      "next_action": "Keep split; measure API completeness and enforce Public data-minimization."
+    },
+    {
+      "file": "agent-handoff-writer-b-failure-intake.yml",
+      "source_sha": "2c55c138b8fa9d73824f97fe4303ceb9f356550b",
+      "classification": "PRIVATE_ONLY_HOST_EXEC",
+      "observed": "Failure intake, selection and board jobs private-only; isolated self-hosted Runner",
+      "next_action": "Do not remove guard. Build separate sanitized Public intake if required."
+    },
+    {
+      "file": "agent-handoff.yml",
+      "source_sha": "05df0b2fd1bacc051f87daa0ee6e30ebc85588ab",
+      "classification": "HYBRID_OWNER_GATED_ISOLATED",
+      "observed": "Multiple jobs have explicit Public/private owner gates; isolated self-hosted Runner",
+      "next_action": "Audit every job independently; never infer Public authorization from another job's guard."
+    },
+    {
+      "file": "automation-status-readonly-source-tests.yml",
+      "source_sha": "a5e1deb74f15d655d99a8c5555563636631de819",
+      "classification": "PRIVATE_ONLY_SOURCE_CI",
+      "observed": "PR source test currently restricted to own repo PR and private == true; isolated self-hosted Runner",
+      "next_action": "Candidate for migration to GitHub-hosted read-only source tests after inspecting private fixture dependencies."
+    },
+    {
+      "file": "c996-r5-readonly-source-checks.yml",
+      "source_sha": "4bb6f98c72659e9a896ca3f7466e0eab82e2753c",
+      "classification": "HYBRID_HOSTED_AND_PRIVATE",
+      "observed": "Private isolated source check plus Public GitHub-hosted workflow audit",
+      "next_action": "Keep Public GitHub-hosted job; maintain private-only self-hosted job; add explicit fork denial regression."
+    },
+    {
+      "file": "ci-approval-controller-b.yml",
+      "source_sha": "096ed86c8ce75bc5a3a71d638ea57606d6b1d820",
+      "classification": "HYBRID_PUBLIC_OBSERVER_PRIVATE_OR_APPROVED_B",
+      "observed": "Public GitHub-hosted observer; separate B effect requires public effect approval variable and isolated Runner",
+      "next_action": "Keep observer/effect split; read back approval variables and B policy before any activation."
+    },
+    {
+      "file": "ci-approval-event-intake.yml",
+      "source_sha": "9cb66a8c68e6e8af9870b9b6d0250a6cd38215d4",
+      "classification": "PRIVATE_ONLY_HOST_EXEC",
+      "observed": "Private-only approval event intake on isolated Runner",
+      "next_action": "Do not simply remove privacy guard; design Public read-only observer with explicit allowlist if needed."
+    },
+    {
+      "file": "ci-approved-a-once.yml",
+      "source_sha": "fd611306443931a0859da05b869f9150e6f9f63e",
+      "classification": "PRIVATE_ONLY_HOST_EXEC",
+      "observed": "Native A one-shot workflow requires private repository and operating-PC Runner",
+      "next_action": "Keep disabled for Public until a separately reviewed Public A policy and host proof exist."
+    },
+    {
+      "file": "ci-approved-writer-b-once.yml",
+      "source_sha": "5dfd0a01c05fde78879c46237af8353b1e665f38",
+      "classification": "PUBLIC_EFFECT_FLAGGED_SELFHOSTED",
+      "observed": "Public path exists behind ZGMINI_CI_NATIVE_WRITER_B_PUBLIC_ENABLED; uses PC self-hosted Runner",
+      "next_action": "Verify exact Public approval, Runner exposure model, host receiver identity and execution flags; do not enable by privacy flip."
+    },
+    {
+      "file": "ci-failure-issue-intake.yml",
+      "source_sha": "1e429bcb5dd988f6a599f058d650918ede75aa1f",
+      "classification": "HYBRID_GITHUB_HOSTED",
+      "observed": "Supports Public/private workflow_run filters; GitHub-hosted Ubuntu Runner",
+      "next_action": "Retain split; validate public workflow_run actor/head-repository provenance and least-privilege permissions."
+    },
+    {
+      "file": "ci-native-auto-publish.yml",
+      "source_sha": "905710e6afd59ef983572ccc94a1dc9184601376",
+      "classification": "HYBRID_PUBLIC_APPROVAL_FLAGS",
+      "observed": "Public/private logic and separate A/Writer-B Public enablement variables; isolated self-hosted Runner",
+      "next_action": "Keep Public effects off until variables, publisher source pins and host receipts are verified."
+    },
+    {
+      "file": "cnn-sidecar-b-once.yml",
+      "source_sha": "6f68e372efaa3fb20d626ac3b9db6b4de2661b31",
+      "classification": "PRIVATE_ONLY_HOST_EXEC",
+      "observed": "CNN Sidecar B one-shot requires private == true and PC Runner",
+      "next_action": "Keep disabled for Public; design new Public approval contract rather than reusing Private event contract."
+    },
+    {
+      "file": "cnn-sidecar-b-source-ci.yml",
+      "source_sha": "f550beb3eb9a5fd51761523b1d41a0790637fc18",
+      "classification": "PRIVATE_ONLY_SOURCE_CI",
+      "observed": "PR source CI requires private == true and isolated self-hosted Runner",
+      "next_action": "Move only source-only checks to GitHub-hosted after confirming no private fixtures or tools."
+    },
+    {
+      "file": "controller-d05-source-readonly-tests.yml",
+      "source_sha": "a76fa83eefa1f24fa0649287d84ff06dd4c92131",
+      "classification": "PRIVATE_ONLY_SOURCE_CI",
+      "observed": "PR source tests require private == true and isolated self-hosted Runner",
+      "next_action": "Candidate for GitHub-hosted read-only migration; add Public Fork denial tests."
+    },
+    {
+      "file": "controller-maintenance-source-tests.yml",
+      "source_sha": "b6507d1efbd87b44eb1752f4ec6ec43e87260776",
+      "classification": "HYBRID_HOSTED_AND_PRIVATE",
+      "observed": "Public Ubuntu source checks and Windows-hosted branch plus private isolated lane",
+      "next_action": "Keep public-hosted checks; verify Windows-hosted runner is GitHub-hosted windows-latest, not self-hosted."
+    },
+    {
+      "file": "core092-writer-b-source-ci.yml",
+      "source_sha": "3b18aa5b68d563c7aa1c219b06274f94a83c2126",
+      "classification": "PRIVATE_ONLY_SOURCE_CI",
+      "observed": "PR source CI requires private == true and isolated self-hosted Runner",
+      "next_action": "Candidate for GitHub-hosted static checks after source/fixture separation."
+    },
+    {
+      "file": "issue-lifecycle-eligibility-ci.yml",
+      "source_sha": "4c9be4eee65b117eb107dc20175fcd893e00ee01",
+      "classification": "PUBLIC_HOSTED_CI",
+      "observed": "GitHub-hosted Ubuntu; no privacy guard; PR and manual fixture triggers",
+      "next_action": "Already Public-compatible; verify fixture data has no private metadata."
+    },
+    {
+      "file": "pc-approved-runtime-a-once.yml",
+      "source_sha": "06bc41d5dca9fe2d5652d8a9505b73570478ad6e",
+      "classification": "PRIVATE_ONLY_HOST_EXEC",
+      "observed": "Owner-authored issue, but requires private == true and PC Runner",
+      "next_action": "Keep blocked in Public until a separate Public A admission and exact host verification exist."
+    },
+    {
+      "file": "pc-approved-runtime-b-once.yml",
+      "source_sha": "4d17c1345e9320a324c76c3fac16089f7311e2c5",
+      "classification": "PRIVATE_ONLY_HOST_EXEC",
+      "observed": "Three B effect jobs each require private == true and PC Runner",
+      "next_action": "Keep Private-only; do not expose B installation/effects via public Issue events."
+    },
+    {
+      "file": "pc-employment-r6-registered-data-once.yml",
+      "source_sha": "0e74f9ef0c46ce5a9f2c736096affd83a1a806ef",
+      "classification": "PRIVATE_ONLY_HOST_EXEC",
+      "observed": "R6 registered-data execution requires private == true and PC Runner",
+      "next_action": "Keep Private-only until data entitlement, authorization and public data handling are separately redesigned."
+    },
+    {
+      "file": "pc-er1-dec31-symbol-batch-a.yml",
+      "source_sha": "6991be5b73fb233331dbd2380ad7fec9b40fcef2",
+      "classification": "PRIVATE_ONLY_HOST_EXEC",
+      "observed": "Batch A jobs require private == true and PC Runner",
+      "next_action": "Keep Private-only; separate Public data collection from any host write or publication."
+    },
+    {
+      "file": "pc-er1-dec31-symbol-pair-contract-tests.yml",
+      "source_sha": "a3a06f90093dee20f57c3c047ec6c8269a7d442b",
+      "classification": "PUBLIC_HOSTED_CI",
+      "observed": "GitHub-hosted Ubuntu; no private guard; PR contract tests",
+      "next_action": "Already Public-compatible; verify tests use synthetic fixtures only."
+    },
+    {
+      "file": "pc-er1-nov-forecast-publish.yml",
+      "source_sha": "50440e529ab6620aba3802756cee21df379b9567",
+      "classification": "PRIVATE_ONLY_HOST_EXEC",
+      "observed": "Forecast publish requires private == true and PC Runner",
+      "next_action": "Keep Private-only; if Public publishing is needed, create separate signed publication admission."
+    },
+    {
+      "file": "pc-er1-nov-forecast-shadow.yml",
+      "source_sha": "5312eff1b90ffd6b1d88c97b1fd4687b7bd610b3",
+      "classification": "PRIVATE_ONLY_HOST_EXEC",
+      "observed": "Forecast shadow workflow requires private == true and PC Runner",
+      "next_action": "Keep Private-only pending explicit Public shadow-read scope."
+    },
+    {
+      "file": "pc-er1-nov30-capture.yml",
+      "source_sha": "215c8ced8914b003a8b049b2fc5a9d7d9e25f34a",
+      "classification": "PRIVATE_ONLY_HOST_EXEC",
+      "observed": "Capture workflow requires private == true and PC Runner",
+      "next_action": "Keep Private-only; validate capture content classification before any Public mirror."
+    },
+    {
+      "file": "pc-er1-nov30-full.yml",
+      "source_sha": "fe0074fe4235cb9d1632ebbcfaf84d95485d7859",
+      "classification": "PRIVATE_ONLY_HOST_EXEC",
+      "observed": "Full Nov30 workflow requires private == true and PC Runner",
+      "next_action": "Keep Private-only; split Public read-only collection from write/publish operations."
+    },
+    {
+      "file": "pc-er1-nov30-saved-actual-audit.yml",
+      "source_sha": "eed9cb0cf965c85a607b0875c6826fb093d1cc3f",
+      "classification": "PRIVATE_ONLY_HOST_EXEC",
+      "observed": "Saved actual audit requires private == true and PC Runner",
+      "next_action": "Keep Private-only until saved records are classified and approved for Public disclosure."
+    },
+    {
+      "file": "pc-host-inventory-readonly.yml",
+      "source_sha": "02f740eed3ac95c860778c82997a905f25cf51c1",
+      "classification": "PRIVATE_ONLY_HOST_EXEC",
+      "observed": "Five private-only job gates across isolated and PC Runner inventory jobs",
+      "next_action": "Keep Private-only; host inventory can reveal machine identifiers and security posture."
+    },
+    {
+      "file": "pc-inflation-19-inventory-b-once.yml",
+      "source_sha": "969826cc95889b458868be874de3a520a5dda786",
+      "classification": "PRIVATE_ONLY_HOST_EXEC",
+      "observed": "Inflation inventory B requires private == true and PC Runner",
+      "next_action": "Keep Private-only; separate public data research from host/database mutation."
+    },
+    {
+      "file": "pc-inflation-official-manual-b-once.yml",
+      "source_sha": "2d3078cdc0f2f6fc18bddf4c5a270ea4f4eaa6a0",
+      "classification": "PRIVATE_ONLY_HOST_EXEC",
+      "observed": "Manual B requires private == true and a feature flag",
+      "next_action": "Keep disabled for Public pending approval and manual data-access review."
+    },
+    {
+      "file": "pc-inflation19-public-diff-readonly-once.yml",
+      "source_sha": "ffe03675cf6e0ef0aae3e17067e79c8640c4cfc6",
+      "classification": "PRIVATE_ONLY_HOST_EXEC",
+      "observed": "Despite 'public' data name, the job is private-only and uses PC Runner",
+      "next_action": "Name refers to data scope, not repository visibility; do not classify as Public-safe."
+    },
+    {
+      "file": "pc-inflation19-public-preview-readonly-once.yml",
+      "source_sha": "99c0f7c402a2e569f6c8a62793fa33836b5c3fc9",
+      "classification": "PRIVATE_ONLY_HOST_EXEC",
+      "observed": "Preview workflow remains private-only and uses PC Runner",
+      "next_action": "Keep Private-only; public dataset does not mean public runner authorization."
+    },
+    {
+      "file": "pc-inflation19-public-runtime-readonly-once.yml",
+      "source_sha": "c32cea5f59b25e4049686005d9bfb5eb17b4069c",
+      "classification": "PRIVATE_ONLY_HOST_EXEC",
+      "observed": "Runtime read-only job remains private-only and uses PC Runner",
+      "next_action": "Keep Private-only until a GitHub-hosted read-only alternative is reviewed."
+    },
+    {
+      "file": "pc-inflation19-writer-source-a.yml",
+      "source_sha": "2ae1d1c792774e0d0fb63776009f358cfde944c9",
+      "classification": "PRIVATE_ONLY_HOST_EXEC",
+      "observed": "Writer Source A requires private == true and PC Runner",
+      "next_action": "Keep Private-only; no Public writer install by removing a visibility predicate."
+    },
+    {
+      "file": "pc-job.yml",
+      "source_sha": "4f2b285376d8b223cd909690086c77d60e8ca219",
+      "classification": "HYBRID_PUBLIC_A_GUARDED",
+      "observed": "Private PC Job, separate Public A with repository/owner IDs and installed Controller hash guard, plus hosted read-only candidate",
+      "next_action": "Keep distinct lanes; regression-test foreign Issue and fork inputs cannot reach operating PC."
+    },
+    {
+      "file": "pc-process-inventory-readonly.yml",
+      "source_sha": "5f88e1758eca31a19994145c261056d5382d9fcd",
+      "classification": "HYBRID_PUBLIC_READONLY_GUARDED",
+      "observed": "Private host jobs plus Public-only read-only branch using isolated Runner and owner/repo gates",
+      "next_action": "Inspect exact Public job steps/runner labels; confirm no host mutation or sensitive inventory is emitted."
+    },
+    {
+      "file": "pc-publication-b.yml",
+      "source_sha": "ebc5ff6d47a8c3abe0239298e662d6f8be47f0c8",
+      "classification": "PRIVATE_ONLY_HOST_EXEC",
+      "observed": "Publication B requires private == true and ZGMINI_B_PUBLICATION_APPLY_ENABLED still separate",
+      "next_action": "Keep effects disabled; design Public publication only with separate content approval and one-shot receipt."
+    },
+    {
+      "file": "pc-secret-scan.yml",
+      "source_sha": "22e40c7c40c3e9f9bad48b40b9e5a441e23d94ad",
+      "classification": "HYBRID_HOSTED_AND_PRIVATE",
+      "observed": "Private self-hosted scan plus Public GitHub-hosted 24.04 scan",
+      "next_action": "Retain; verify Public branch never selects self-hosted runner."
+    },
+    {
+      "file": "pc-shared-issue-admission.yml",
+      "source_sha": "004be7ce48b9fd1f1f89227baa276e927fe673b9",
+      "classification": "PRIVATE_ONLY_HOST_EXEC",
+      "observed": "Admission job is private-only and uses isolated self-hosted Runner",
+      "next_action": "Design Public admission as GitHub-hosted metadata-only check before any runner dispatch."
+    },
+    {
+      "file": "pc-theme-r54-evidence-once.yml",
+      "source_sha": "b806b14d848bf060ab6c5e3b309eda08c33b5d53",
+      "classification": "PRIVATE_ONLY_HOST_EXEC",
+      "observed": "R54 evidence readback requires private == true and PC Runner",
+      "next_action": "Keep Private-only until evidence sensitivity and public export are reviewed."
+    },
+    {
+      "file": "pc-theme-r54-readiness-once.yml",
+      "source_sha": "eff633aaa7149977dd2b9b1011796ffafdc59399",
+      "classification": "PRIVATE_ONLY_HOST_EXEC",
+      "observed": "R54 readiness requires private == true and PC Runner",
+      "next_action": "Keep Private-only; separate public source readiness from PC evidence."
+    },
+    {
+      "file": "pc-watchdog-b-upgrade-once.yml",
+      "source_sha": "7eddc34702d314249c92cc139151a32b37ba6874",
+      "classification": "PRIVATE_ONLY_HOST_EXEC",
+      "observed": "Watchdog B upgrade requires private == true and PC Runner",
+      "next_action": "Keep Private-only; upgrade has direct host impact."
+    },
+    {
+      "file": "pc-watchdog-guardian-activate-once.yml",
+      "source_sha": "8a8d44426f2b862b60127a3ce1a1f835a3afa2a4",
+      "classification": "PRIVATE_ONLY_HOST_EXEC",
+      "observed": "Watchdog guardian activation requires private == true and PC Runner",
+      "next_action": "Keep Private-only; activation is a host-side effect."
+    },
+    {
+      "file": "pc-writer-b-source-once.yml",
+      "source_sha": "9d87733c88103151d5393cc6eeb9f89d46cb1847",
+      "classification": "PRIVATE_ONLY_HOST_EXEC",
+      "observed": "Writer B installation requires private == true and PC Runner",
+      "next_action": "Keep Private-only until separate Public Writer B proof and installation contract is approved."
+    },
+    {
+      "file": "pc-writer-insert-preview-once.yml",
+      "source_sha": "61339d86a205d35d00b92c2be99e367f64e73f4e",
+      "classification": "PRIVATE_ONLY_HOST_EXEC",
+      "observed": "Writer insert preview uses PC Runner and private-only guard",
+      "next_action": "Keep Private-only pending proof that preview is non-mutating and contains no sensitive material."
+    },
+    {
+      "file": "pc-writer-provider-flags-once.yml",
+      "source_sha": "4b74a923489860fd17fcba49134ac4668f1a00e1",
+      "classification": "PRIVATE_ONLY_HOST_EXEC",
+      "observed": "Writer provider flags workflow uses PC Runner and private-only guard",
+      "next_action": "Keep Private-only; flags affect downstream Writer behaviour."
+    },
+    {
+      "file": "sec-core-fourfile-writer-b-ci.yml",
+      "source_sha": "c57d635b0623cad7c2ba421104ce25e65835f9c8",
+      "classification": "PUBLIC_HOSTED_CI",
+      "observed": "PR CI runs on GitHub-hosted Ubuntu with read-only contents permission",
+      "next_action": "Already Public-compatible; verify no secrets or PC runner dependencies."
+    },
+    {
+      "file": "sec-core-structural-insert-test.yml",
+      "source_sha": "33101f49110b08e89eed8cc765ba9b8b4d8964f4",
+      "classification": "PUBLIC_HOSTED_CI",
+      "observed": "Structural PR tests run on GitHub-hosted Ubuntu",
+      "next_action": "Already Public-compatible; verify fixture-only behavior."
+    },
+    {
+      "file": "w04-r6-dol-manual-source-tests.yml",
+      "source_sha": "bc711de2944e2f0d3271e14b67c038c055b4d761",
+      "classification": "PRIVATE_ONLY_SOURCE_CI",
+      "observed": "Source tests gated private == true and isolated self-hosted Runner",
+      "next_action": "Move public-safe parser/tests to GitHub-hosted; isolate private fixtures."
+    },
+    {
+      "file": "w05-publication-source-ci.yml",
+      "source_sha": "b3ad86df487e475fe113a284241967684c02366b",
+      "classification": "PRIVATE_ONLY_SOURCE_CI",
+      "observed": "Publication source CI requires private == true and isolated self-hosted Runner",
+      "next_action": "Split pure source CI to GitHub-hosted; keep deployment/credential fixtures private."
+    },
+    {
+      "file": "w06-task-create-b-source-ci.yml",
+      "source_sha": "a4579186c128d26f2253ad80ecab3db4cb4a3389",
+      "classification": "PRIVATE_ONLY_SOURCE_CI",
+      "observed": "W06 source CI requires private == true and isolated self-hosted Runner",
+      "next_action": "Move deterministic source tests to GitHub-hosted; keep host-side integration private."
+    },
+    {
+      "file": "writer-b-git-environment-diagnostics.yml",
+      "source_sha": "b2159b6cd788bc65940340b94bcd76962ab9c9c1",
+      "classification": "PUBLIC_HOSTED_CI",
+      "observed": "Public-only own-repo PR diagnostics on ubuntu-latest/windows-latest; own-head repo guard",
+      "next_action": "Already Public-compatible; maintain own-repo guard and hosted runner only."
+    }
+  ]
+}
