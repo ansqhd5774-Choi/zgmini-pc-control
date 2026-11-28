@@ -26,7 +26,7 @@ const env=()=>({GITHUB_EVENT_NAME:'workflow_run',GITHUB_REPOSITORY:REPO,
  RUNNER_ENVIRONMENT:'github-hosted'});
 
 const SOURCE_PATH='.github/workflows/controller-maintenance-source-tests.yml';
-const PIN='8e9f795a3c63601b698a37b7b0e478950b67083f';
+const PIN='4f48158141dc5a63c2b2554a1e3f04fd4f71df66';
 const sourceBytes=readFileSync(new URL('../'+SOURCE_PATH,import.meta.url));
 const reviewedWorkflow=()=>({type:'file',path:SOURCE_PATH,encoding:'base64',sha:PIN,
  content:sourceBytes.toString('base64')});
