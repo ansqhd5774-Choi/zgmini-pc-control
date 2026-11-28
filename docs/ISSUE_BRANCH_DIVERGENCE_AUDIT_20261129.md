@@ -364,3 +364,50 @@ PR #4572는 현재 Draft/OPEN이며 exact fingerprint exception은 Public Secret
 - Main HEAD at final check: `b6cc7bd6805cefa8e4a850cb4457f067dd6f3165`.
 
 No Agent Handoff Runner Group, Actions variable, PC, Writer, Controller, policy, ACL, Proof, Claim or installation effect was enabled or changed.
+
+
+## 2026-11-29 최종 통합 병합 및 이슈 종결 기록
+
+### PR #4602 — Public Agent Handoff + exact provenance — main 병합
+
+- Main merge commit: `3ccbc59bf40719ce4544966dc681d363b6e9d658`.
+- Integrated changes: public owner/repository identity gate, existing isolated Windows Runner Group and least-privilege job permissions, exact source Workflow blob transition, sanitized Zizmor diagnostics, duplicate candidate-selector Job permissions removal.
+- Reviewed Workflow blob: `b6507d1efbd87b44eb1752f4ec6ec43e87260776`. Observer and regression test pin the same exact blob. No wildcard / dynamic accept-any hash.
+- Final exact-head Source Tests [46174320342](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/46174320342) SUCCESS.
+- Public Agent Handoff suite: 426/426 PASS; additional Agent Handoff queue/result regression suite: 185/185 PASS.
+- Native A preview suite: 235/235 PASS.
+- Windows PowerShell 5.1 parse: SUCCESS.
+- Public Secret Scan [46174320304](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/46174320304) SUCCESS.
+- C996 / strict Zizmor [46174320317](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/46174320317) SUCCESS; `PASS: zizmor audited 7 modified workflow/action file(s)`.
+- PR #4602 is merged and closed. Superseded #4581 and #4600 were closed without merge; #4599 was merged to main before #4602 and its code was incorporated into the final PR tree.
+- No Runner Group allowlist, Actions Variable, repository visibility, Windows host, PC, Controller, Writer, policy, ACL, Proof, Claim or installation effect was changed.
+
+### #4597 / #4598 — 원본 CI 인시던트 종결
+
+- #4598 Native A preview issue closed with exact Workflow observer blob evidence and the final 235/235 regression.
+- #4597 Zizmor issue closed after removing the duplicate `permissions` mapping in the candidate-selector Board Job and passing strict audit across all seven changed workflows.
+- Both Issues contain individual comments with exact main merge / CI evidence.
+- #4566 remains OPEN because its sanitized original Gitleaks output provides no file, line or exact fingerprint. Do not infer it matches the exact allowlist entry.
+
+### PR #4396 — 최신 main 재동기화 및 검증
+
+- Main: `3ccbc59bf40719ce4544966dc681d363b6e9d658`.
+- Final PR HEAD: `51ae31ec18b84429e43c366ef08663ea882e5256`.
+- Ahead 10 / behind 0; effective diff: two test files, 69 additions.
+- Source Tests [46174615767](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/46174615767) SUCCESS.
+- Windows PowerShell 5.1 parser: SUCCESS.
+- Public Secret Scan [46174615691](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/46174615691) SUCCESS.
+- C996 Workflow Audit [46174615661](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/46174615661) SUCCESS.
+- PR remains OPEN / mergeable awaiting independent review. Review submissions were empty at the final check; no self-approval or merge was attempted.
+
+### 현재 미종결 업무
+
+| Item | State | Next action |
+|---|---|---|
+| #4566 | OPEN | Retrieve exact finding fingerprint from original scanner evidence or a new safe diagnostic source; no broad suppression |
+| PR #4396 | OPEN | Obtain independent review; exact main checks already pass |
+| issue-manager ledger branch | Active | Continue lifecycle triage against current main and preserve historical evidence |
+
+### 최종 안전 경계
+
+This work changed source, tests, CI reporting, and Issue lifecycle records only. It did not dispatch a Writer, replay a consumed request, perform a PC/Controller operation, change Runner Group access, alter Actions variables, install policy, modify ACL, create Proof/Claim/backup, or change host configuration.
