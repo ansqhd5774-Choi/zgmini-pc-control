@@ -146,7 +146,10 @@ test('010 status CI runs mock/read-only regression tests on exact Owner-gated ho
  for(const dependency of [
   'tools/automation-status.mjs','tools/maintenance-lock.mjs','tools/update.mjs',
   'tools/runner-watchdog.mjs','tests/automation-status.test.mjs',
-  'tests/runner-watchdog.test.mjs'
+  'tests/runner-watchdog.test.mjs',
+  'tests/controller-operating-audit-selective.test.mjs',
+  'tests/controller-operating-audit-b-manifest.test.mjs',
+  'approvals/controller-updates/**','approvals/controller-selective-targets/**'
  ])assert.ok(workflow.includes("      - '"+dependency+"'"),dependency);
  for(const required of [
   'github.event.repository.id == 1442936296',
@@ -163,6 +166,10 @@ test('010 status CI runs mock/read-only regression tests on exact Owner-gated ho
   assert.equal(workflow.includes(forbidden),false,forbidden);
  assert.match(workflow,/cancel-in-progress: true/);
  assert.match(workflow,/permissions:\r?\n  contents: read/);
+ assert.ok(workflow.includes(
+  'git fetch --no-tags origin +refs/heads/codex/controller-operating-audit-selective-one-20261128:refs/remotes/origin/codex/controller-operating-audit-selective-one-20261128'));
+ assert.ok(workflow.includes(
+  'node --test --test-concurrency=1 tests/controller-operating-audit-selective.test.mjs tests/controller-operating-audit-b-manifest.test.mjs'));
 });
 
 test('runner status report includes exactly six fixed operating seats, not other registered computers',()=>{
