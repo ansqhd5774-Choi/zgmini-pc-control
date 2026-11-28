@@ -127,8 +127,6 @@ export function reviewActivatedWriter4135Successor({
 }={}){
  const stop=code=>need(false,'NATIVE_POLICY_SUCCESSOR_'+code+'_STOP');
  const hex=(x,n)=>typeof x==='string'&&new RegExp('^[a-f0-9]{'+n+'}$').test(x);
- const uuid=x=>typeof x==='string'&&
-  /^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(x);
  const read=bytes=>{
   if(!Buffer.isBuffer(bytes)||bytes.length<100||bytes.length>131072)
    stop('SCOPE_BYTES');
@@ -178,7 +176,7 @@ export function reviewActivatedWriter4135Successor({
  if(!originalKeys.every(k=>Object.hasOwn(newRequest,k))||
     Object.keys(newRequest).length!==originalKeys.length||
     newRequest.schema!=='ZGMINI_PC_WRITER_SOURCE_B_REQUEST_V1'||
-    !uuid(newRequest.requestId)||newRequest.requestId===first.requestId||
+    !isFresh4135SuccessorRequestId(newRequest.requestId)||
     originalKeys.filter(k=>k!=='requestId').some(k=>newRequest[k]!==first[k])||
     newRequest.approvalManifestPath!==POLICY_INSTALL.approvalPath||
     newRequest.approvalManifestSha256!==POLICY_INSTALL.approvalSha256)
@@ -253,11 +251,14 @@ export const ACTIVATED_4135_PREIMAGE=Object.freeze({
   POLICY_INSTALL.approvalSha256,POLICY_INSTALL.requestSha256])),
  failedReceiverRunId:46153936719,
 });
-export function verifyActivated4135SuccessorReceipt(receipt,policy,{priorReceiptBytes}={}){
+// Both historical requests are consumed; a new receipt cannot rename either.
+export function isFresh4135SuccessorRequestId(id){
+ return typeof id==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(id)&&
+ ![POLICY_INSTALL.requestId,'d1e33802-9e86-4b4b-ae20-6cfdb0c2c2b8'].includes(id);
+}
+export function verifyActivated4135SuccessorReceipt(receipt,policy,{priorReceiptBytes,requestBytes}={}){
  const a=ACTIVATED_4135_PREIMAGE;
  const hex=(v,n)=>typeof v==='string'&&new RegExp('^[a-f0-9]{'+n+'}$').test(v);
- const uuid=v=>typeof v==='string'&&
-  /^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(v);
  need(Buffer.isBuffer(priorReceiptBytes)&&
   policyDigest(priorReceiptBytes)===a.receiptSha256,
   'NATIVE_POLICY_SUCCESSOR_PRIOR_RECEIPT_BYTES_STOP');
@@ -299,8 +300,7 @@ export function verifyActivated4135SuccessorReceipt(receipt,policy,{priorReceipt
  const policySha=policyDigest(JSON.stringify(policy));
  need(receipt?.schema==='ZGMINI_NATIVE_POLICY_SUCCESSOR_RECEIPT_V1'&&
   receipt.effect==='B_WRITER_SOURCE'&&receipt.status==='POLICY_INSTALLED_VERIFIED'&&
-  uuid(receipt.successorRequestId)&&
-  receipt.successorRequestId!==POLICY_INSTALL.requestId&&
+  isFresh4135SuccessorRequestId(receipt.successorRequestId)&&
   /^native-policy-[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(
    receipt.installationRequestId??'')&&
   receipt.nativePolicySha256===policySha&&
@@ -321,6 +321,18 @@ export function verifyActivated4135SuccessorReceipt(receipt,policy,{priorReceipt
   receipt.variablesChanged===false&&receipt.dispatched===false&&
   Array.isArray(receipt.hosts)&&receipt.hosts.length===2,
   'NATIVE_POLICY_SUCCESSOR_RECEIPT_SCOPE_STOP');
+ // Authenticate the same exact compact request bytes used for dispatch, not
+ // just a caller-provided UUID. Replacing only its ID must recover the original
+ // approved request digest (all other fields and byte ordering unchanged).
+ need(Buffer.isBuffer(requestBytes)&&requestBytes.length<=32768&&
+  policyDigest(requestBytes)===policy.approvedRequestSha256,
+  'NATIVE_POLICY_SUCCESSOR_REQUEST_BYTES_STOP');
+ let request;try{request=JSON.parse(requestBytes.toString('utf8'))}catch{throw Error('NATIVE_POLICY_SUCCESSOR_REQUEST_BYTES_STOP')}
+ need(request&&typeof request==='object'&&!Array.isArray(request)&&
+  Buffer.from(JSON.stringify(request)).equals(requestBytes)&&
+  request.requestId===receipt.successorRequestId&&
+  policyDigest(JSON.stringify({...request,requestId:POLICY_INSTALL.requestId}))===POLICY_INSTALL.requestSha256,
+  'NATIVE_POLICY_SUCCESSOR_REQUEST_IDENTITY_STOP');
  for(const host of POLICY_INSTALL.hosts){
   const xs=receipt.hosts.filter(x=>x.host===host);
   need(xs.length===1,'NATIVE_POLICY_SUCCESSOR_HOST_STOP');
@@ -341,9 +353,9 @@ export function verifyActivated4135SuccessorReceipt(receipt,policy,{priorReceipt
  return receipt;
 }
 export function makeActivated4135SuccessorProof({
- policy,receipt,receiptBytes,priorReceiptBytes,installationRequestId
+ policy,receipt,receiptBytes,priorReceiptBytes,requestBytes,installationRequestId
 }={}){
- verifyActivated4135SuccessorReceipt(receipt,policy,{priorReceiptBytes});
+ verifyActivated4135SuccessorReceipt(receipt,policy,{priorReceiptBytes,requestBytes});
  need(Buffer.isBuffer(receiptBytes)&&receiptBytes.length>100&&
   receiptBytes.length<=65536&&
   JSON.stringify(JSON.parse(receiptBytes))===JSON.stringify(receipt)&&
