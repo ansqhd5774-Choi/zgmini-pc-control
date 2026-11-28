@@ -417,3 +417,5 @@ import './agent-handoff-deep-diagnostics.test.mjs';
 
 // Exercise the shared PC/Writer B direct-route readback contract on hosted CI.
 import './agent-handoff-bot-direct-route.test.mjs';
+
+import './agent-handoff-pc-failure-producer.test.mjs';

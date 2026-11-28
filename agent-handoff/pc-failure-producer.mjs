@@ -150,7 +150,8 @@ export async function resolveTargetedReceipt({requestId,runId,attempt,seat},
 export async function processCompletedPcJob(event, {
   readReport, readComments, readIssue, listHandoffs, createHandoff,
   readReportText, listResourceWaitComments, createResourceWaitComment,
-  readResourceWaitComment, routeHandoff, readTargetedReceipt
+  readResourceWaitComment, routeHandoff, readTargetedReceipt,
+  recordHandoff, invalidateHandoffs
 }) {
   const run = assertCompletedPcJobEvent(event);
   if ([readReport, readComments, readIssue, listHandoffs, createHandoff]
@@ -282,6 +283,7 @@ export async function processCompletedPcJob(event, {
     try { created = await createHandoff(prepared); }
     catch {
       // Lost POST response: read the ledger once, never blindly POST again.
+      await invalidateHandoffs?.();
       const after = reconcileHandoffInventory(prepared, await listHandoffs());
       if (after.state !== 'REUSE_EXISTING') stop('POST_OUTCOME_UNKNOWN');
       if (!after.closed) await confirmRoute(prepared, after.issueNumber);
@@ -295,6 +297,7 @@ export async function processCompletedPcJob(event, {
         !verified.labels?.some(x => x.name === 'agent-handoff')) {
       stop('CREATE_READBACK_STOP');
     }
+    await recordHandoff?.(verified);
     await confirmRoute(prepared, created.number);
     result.newIssues++;
   }
@@ -410,9 +413,22 @@ export async function main(env = process.env) {
     return {status:200,etag:response.headers.get('etag'),
       rows:await response.json()};
   });
-  const listHandoffs=async()=>({repository:REPO,complete:true,
-    issues:(await completeHandoffPages(getHandoffPage))
-      .filter(x=>!x.pull_request).map(x=>({...x,repository:REPO}))});
+  let handoffSnapshot;
+  const listHandoffs=async()=>{
+    if(handoffSnapshot)return {repository:REPO,complete:true,issues:[...handoffSnapshot]};
+    handoffSnapshot=(await completeHandoffPages(getHandoffPage))
+      .filter(x=>!x.pull_request).map(x=>({...x,repository:REPO}));
+    return {repository:REPO,complete:true,issues:[...handoffSnapshot]};
+  };
+  const recordHandoff=verified=>{
+    if(!handoffSnapshot)stop('HANDOFF_SNAPSHOT_NOT_INITIALIZED');
+    if(verified?.repository!==REPO||!issueNumber(verified.number)||
+       verified.user?.login!==BOT||typeof verified.body!=='string'||
+       !verified.labels?.some(x=>x.name==='agent-handoff'))stop('HANDOFF_SNAPSHOT_RECEIPT_INVALID');
+    if(handoffSnapshot.some(x=>x.number===verified.number))stop('HANDOFF_SNAPSHOT_DUPLICATE');
+    handoffSnapshot.push({...verified});
+  };
+  const invalidateHandoffs=()=>{handoffSnapshot=undefined;};
   const report = await processCompletedPcJob(event, {
     readReport: async resultPath => {
       const content = await request(`contents/${resultPath}?ref=main`, {missingOk: true});
@@ -446,7 +462,7 @@ export async function main(env = process.env) {
       const item = await request(`issues/${number}`);
       return {...item, repository: REPO};
     },
-    listHandoffs,
+    listHandoffs,recordHandoff,invalidateHandoffs,
     createHandoff: async prepared => request('issues', {method: 'POST',
       body: {title: `agent-handoff ${prepared.incidentId}`,
         labels: ['agent-handoff'], body: prepared.body}}),

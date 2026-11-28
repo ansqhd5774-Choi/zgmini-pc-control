@@ -560,3 +560,38 @@ test('ETag validates each page on every scan without stale or unverified reuse',
   const refused=conditionalHandoffPageReader(async()=>{throw Error('GITHUB_HTTP_403');});
   await assert.rejects(()=>refused(1),/GITHUB_HTTP_403/);
 });
+
+
+test('six-seat run reuses one complete handoff snapshot and adds only authenticated readbacks',async()=>{
+ const f=fixture();let listCalls=0,creates=0;
+ const originalList=f.io.listHandoffs,originalCreate=f.io.createHandoff,originalRead=f.io.readIssue;
+ const second={...request(),requestId:'pc-second-seat-1234'};
+ const secondReport={...report(),jobId:`run-${runId}-${attempt}-seat-5`,requestId:second.requestId};
+ const secondIssue={...issue(),number:1010,body:JSON.stringify(second)};
+ f.io.readReport=async path=>path.endsWith('seat-4.json')?report():path.endsWith('seat-5.json')?secondReport:null;
+ f.io.readReportText=async path=>path.endsWith('seat-4.txt')?textReport(report()):path.endsWith('seat-5.txt')?textReport(secondReport):null;
+ f.io.readComments=async()=>[
+  ...comments(),{user:{login:bot},body:`<!-- zgmini-pc-result:${runId}:${attempt}:5 -->\\nverified`,issue_url:`https://api.github.com/repos/${repo}/issues/1010`}];
+ f.io.readIssue=async n=>n===1010?secondIssue:originalRead(n);
+ f.io.listHandoffs=async()=>{listCalls++;return originalList()};
+ f.io.createHandoff=async candidate=>{creates++;const item=await originalCreate(candidate);return {...item,number:2002+creates}};
+ const result=await processCompletedPcJob(event(),{
+  ...f.io,
+  recordHandoff:verified=>{f.issues.push(verified)},
+ });
+ assert.equal(result.confirmedFailures,2);assert.equal(result.newIssues,2);
+ assert.equal(creates,2);assert.equal(listCalls,1);
+ assert.equal(f.issues.length,2);
+});
+
+test('ambiguous POST invalidates local handoff snapshot before authoritative reconciliation',async()=>{
+ const f=fixture();let listCalls=0;
+ const list=f.io.listHandoffs,create=f.io.createHandoff;
+ f.io.listHandoffs=async()=>{listCalls++;return list()};
+ f.io.createHandoff=async candidate=>{await create(candidate);throw Error('ACK_LOST')};
+ let invalidations=0;
+ const io={...f.io,recordHandoff:()=>assert.fail('uncertain POST cannot seed cache'),invalidateHandoffs:()=>{invalidations++}};
+ // The reconciliation must fetch a new complete snapshot after a lost ACK.
+ await processCompletedPcJob(event(),io);
+ assert.equal(invalidations,1);assert.equal(listCalls,2);assert.equal(f.posts,1);
+});
