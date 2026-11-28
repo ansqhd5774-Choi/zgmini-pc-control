@@ -131,7 +131,7 @@ async function simulate({lostComment = false, collision = false, unauthorized = 
   }
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'zgmini-handoff-result-'));
   const eventPath = path.join(temp, 'event.json');
-  fs.writeFileSync(eventPath, JSON.stringify({action: 'created', repository: {private: true},
+  fs.writeFileSync(eventPath, JSON.stringify({action: 'created', repository: {full_name: 'ansqhd5774-Choi/zgmini-pc-control', private: true},
     issue: {number: 2001, title: botBadTitle ? 'incorrect title' :
       `agent-handoff ${handoff.incidentId}`, labels: [{name: 'agent-handoff'}],
       user: {login: untrustedIssueAuthor ? 'untrusted-user' :
