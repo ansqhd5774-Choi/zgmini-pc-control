@@ -11,7 +11,7 @@ test('Public Sidecar contract tests run on hosted Windows with no credentials or
   assert.match(source, /github\.event\.pull_request\.head\.repo\.full_name == github\.repository/);
   assert.match(source, /github\.event\.pull_request\.base\.ref == 'main'/);
   assert.match(source, /runs-on: windows-latest/);
-  assert.match(source, /permissions:\n  contents: read/);
+  assert.match(source, /permissions:\r?\n  contents: read/);
   assert.match(source, /ref: \$\{\{ github\.event\.pull_request\.head\.sha \}\}/);
   assert.match(source, /persist-credentials: false/);
   assert.match(source, /sidecar-b\/windows-file-adapter\.mjs/);
