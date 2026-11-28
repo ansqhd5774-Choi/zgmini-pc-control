@@ -23,16 +23,16 @@ export function summarizeFindingMetadata(output){
   if(lines.length<1||lines.length>1000)throw Error('GITLEAKS_REPORT_UNSAFE');
   const findings=lines.map(line=>{
     const fields=line.split(String.fromCharCode(9));
-    if(fields.length!==3)throw Error('GITLEAKS_REPORT_UNSAFE');
-    const [ruleId,filePath,startLine]=fields;
+    if(fields.length!==4)throw Error('GITLEAKS_REPORT_UNSAFE');
+    const [ruleId,filePath,startLine,fingerprint]=fields;
     const normalized=filePath.startsWith('./')?filePath.slice(2):filePath;
     if(!RULE_ID.test(ruleId)||!SAFE_REPO_PATH.test(normalized)||
        normalized.startsWith('/')||normalized.split('/').some(part=>!part||part==='.'||part==='..')||
        !/^[1-9][0-9]{0,6}$/.test(startLine))
       throw Error('GITLEAKS_REPORT_UNSAFE');
-    return {ruleId,file:normalized,line:Number(startLine)};
+    return {ruleId,file:normalized,line:Number(startLine),fingerprint};
   });
-  const unique=[...new Map(findings.map(x=>[JSON.stringify([x.ruleId,x.file,x.line]),x])).values()]
+  const unique=[...new Map(findings.map(x=>[JSON.stringify([x.ruleId,x.file,x.line,x.fingerprint]),x])).values()]
     .sort((a,b)=>a.file.localeCompare(b.file)||a.line-b.line||a.ruleId.localeCompare(b.ruleId));
   return {findingCount:findings.length,findings:unique};
 }
@@ -110,7 +110,7 @@ export function scanPr(){
     if(!scan.error&&!scan.signal&&scan.status===GITLEAKS_FINDINGS_EXIT_CODE){
       // Only validated rule identifiers and repository-relative locations leave the scanner.
       const summary=summarizeFindingMetadata(scan.stdout);
-      const safe=summary.findings.map(x=>x.ruleId+'@'+x.file+':'+x.line).join(',');
+      const safe=summary.findings.map(x=>x.ruleId+'@'+x.file+':'+x.line+'#'+x.fingerprint).join(',');
       console.log('GITLEAKS_FINDINGS_METADATA_ONLY count='+summary.findingCount+
         ' findings='+safe);
     }
