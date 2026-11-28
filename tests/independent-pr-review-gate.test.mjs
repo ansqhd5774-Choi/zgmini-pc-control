@@ -12,6 +12,14 @@ test('accepts a formal approval from a different human on the exact current head
   assert.deepEqual(result,{approved:true,code:'INDEPENDENT_REVIEW_APPROVED',reviewer:'reviewer'});
 });
 
+test('does not treat case-variant copies of one GitHub login as separate reviewers',()=>{
+  const result=assessReviews({author:'author',headSha:head,reviews:[
+    approved('Reviewer'),
+    approved('reviewer',head,'2026-11-29T00:01:00Z','COMMENTED')
+  ]});
+  assert.equal(result.code,'INDEPENDENT_REVIEW_REQUIRED');
+});
+
 test('rejects author self-approval',()=>{
   const result=assessReviews({author:'author',headSha:head,reviews:[approved('author')]});
   assert.equal(result.code,'INDEPENDENT_REVIEW_REQUIRED');
