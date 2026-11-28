@@ -2,6 +2,7 @@ name: ZGMINI Automation Status Readonly Source Tests
 on:
   pull_request:
     types: [opened, synchronize, reopened]
+    branches: [main]
     paths:
       - 'tools/automation-status.mjs'
       - 'tools/maintenance-lock.mjs'
@@ -19,29 +20,20 @@ jobs:
   source-only:
     if: >-
       github.repository == 'ansqhd5774-Choi/zgmini-pc-control' &&
-      github.event.repository.private == true &&
+      github.event.repository.private == false &&
+      github.event.pull_request.base.ref == 'main' &&
       github.event.pull_request.head.repo.full_name == github.repository &&
       github.event.pull_request.user.login == 'ansqhd5774-Choi'
-    runs-on: [self-hosted, Windows, X64, zgmini-handoff-ci-isolated]
-    timeout-minutes: 4
-    defaults:
-      run:
-        shell: cmd
+    runs-on: windows-latest
+    timeout-minutes: 6
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 1
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22'
-      - name: Confirm isolated CI host
-        run: |
-          if /I "%COMPUTERNAME%"=="DESKTOP-N62L0NG" (
-            echo AUTOMATION_STATUS_SOURCE_ONLY_ISOLATED_HOST=TRUE
-          ) else (
-            echo AUTOMATION_STATUS_SOURCE_ONLY_ISOLATED_HOST=FALSE
-            exit /b 5
-          )
-      - name: Run automation status read-only regression tests
+      - name: Run Automation Status and Runner Watchdog read-only regression tests
         run: node --test --test-concurrency=1 tests/automation-status.test.mjs tests/runner-watchdog.test.mjs
