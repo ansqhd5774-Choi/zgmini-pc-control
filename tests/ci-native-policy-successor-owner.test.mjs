@@ -114,7 +114,7 @@ function consumedActiveFixture(){
  const approval=fs.readFileSync(new URL('../'+F.approvalPath,import.meta.url));
  const scope=Buffer.from(JSON.stringify({schema:'ZGMINI_CI_NATIVE_READONLY_SCOPE_V1',
   policy,approvalBytesBase64:approval.toString('base64'),
-  requestBytesBase64:request.toString('base64')})+'\\n');
+  requestBytesBase64:request.toString('base64')})+'\n');
  const policySha=hash(JSON.stringify(policy));
  const hosts=['PC','DESKTOP-N62L0NG'].map((host,i)=>({host,
   status:'SUCCESSOR_SCOPE_INSTALLED_VERIFIED',scopeSha256:hash(scope),
@@ -137,7 +137,7 @@ function consumedActiveFixture(){
  const receiptBytes=Buffer.from(JSON.stringify(receipt));
  const proof=makeActivated4135SuccessorProof({policy,receipt,receiptBytes,
   priorReceiptBytes:priorBytes,requestBytes:request,installationRequestId:receipt.installationRequestId});
- const proofBytes=Buffer.from(JSON.stringify(proof)+'\\n');
+ const proofBytes=Buffer.from(JSON.stringify(proof)+'\n');
  const key=hash(JSON.stringify(['B_WRITER_SOURCE',F.approvalSha256,policy.approvedRequestSha256]));
  const dispatch=Buffer.from(JSON.stringify({schema:'ZGMINI_CI_NATIVE_DISPATCH_RECEIPT_V1',
   phase:'DISPATCH_ACCEPTED_NOT_EXECUTED',effect:'B_WRITER_SOURCE',effectKey:key,
@@ -170,7 +170,7 @@ test('#4135 consumed active generation reconciles exact receipt dispatch and pre
  assert.equal(result.writerEffect,'NOT_STARTED');
 });
 for(const [name,edit] of [
- ['request bytes changed',x=>{const s=JSON.parse(x.scope);const q=JSON.parse(Buffer.from(s.requestBytesBase64,'base64'));q.requestId='49428fe3-8667-4589-b1a2-8a067dfb536e';s.requestBytesBase64=Buffer.from(JSON.stringify(q)).toString('base64');x.scope=Buffer.from(JSON.stringify(s)+'\\n')}],
+ ['request bytes changed',x=>{const s=JSON.parse(x.scope);const q=JSON.parse(Buffer.from(s.requestBytesBase64,'base64'));q.requestId='49428fe3-8667-4589-b1a2-8a067dfb536e';s.requestBytesBase64=Buffer.from(JSON.stringify(q)).toString('base64');x.scope=Buffer.from(JSON.stringify(s)+'\n')}],
  ['dispatch effect changed',x=>{const d=JSON.parse(x.dispatch);d.effectKey='0'.repeat(64);x.dispatch=Buffer.from(JSON.stringify(d))}],
  ['wrong receiver run',x=>{x.evidence.runId++}],
  ['claim created',x=>{x.evidence.writerClaimCreated=true}],
