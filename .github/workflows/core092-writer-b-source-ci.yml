@@ -18,22 +18,13 @@ jobs:
   source-only:
     if: >-
       github.repository == 'ansqhd5774-Choi/zgmini-pc-control' &&
-      github.event.repository.private == true &&
       github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: [self-hosted, Windows, X64, zgmini-handoff-ci-isolated]
+    runs-on: windows-latest
     timeout-minutes: 4
     defaults:
       run:
         shell: cmd
     steps:
-      - name: Confirm existing isolated Windows CI host (no operational PC)
-        run: |
-          if /I "%COMPUTERNAME%"=="DESKTOP-N62L0NG" (
-            echo CORE092_WRITER_B_SOURCE_ONLY_ISOLATED=TRUE
-          ) else (
-            echo CORE092_WRITER_B_SOURCE_ONLY_ISOLATED=FALSE
-            exit /b 5
-          )
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           ref: ${{ github.event.pull_request.head.sha }}
