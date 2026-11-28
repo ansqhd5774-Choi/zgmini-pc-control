@@ -211,3 +211,29 @@ PR #4572는 현재 Draft/OPEN이며 exact fingerprint exception은 Public Secret
 - #4396: 최신 main ce4d466e7f35f994f6c34d9482b10e96136664eb를 통합한 HEAD da52b1048eaf34b374b763e4dab625d050828985, ahead 8 / behind 0, exact HEAD Source/Parser/Secret/C996 checks PASS. PR은 OPEN/mergeable이며 independent review 및 branch-protection 확인을 기다린다.
 - #4572/#4576: 보안 담당자의 Draft PR로 타 담당 브랜치를 임의 수정하지 않고 exact run evidence만 참조한다.
 - main / 운영 PC / Controller / Writer / 승인·정책·Actions 변수 변경: 0.
+
+## #4572 / #4576 최신 main 동기화와 보안 검증 — 2026-11-29
+
+### #4572 — exact Gitleaks fingerprint 예외
+
+- Latest main `ce4d466e7f35f994f6c34d9482b10e96136664eb` 통합 후 head `1b319e1e7de817b3f0539064c8a82f1485b630df`.
+- Effective diff는 `.gitleaksignore` 단일 파일에 정확한 fingerprint 1개(+5줄).
+- 허용 대상은 `generic-api-key` false positive로 검증한 effect identity digest의 정확 commit/path/rule/line fingerprint `6a0fb44bd2c5e5899f9b7b55faebaeaf86c1352f:ci-approval/native-policy-install.mjs:generic-api-key:251`.
+- Wildcard, rule 전체, path 전체 허용 또는 scanner version/severity 변경 없음.
+- [Public Secret Scan 46171471674](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/46171471674) SUCCESS, [C996 Workflow Audit 46171471717](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/46171471717) SUCCESS.
+- PR Draft 유지: exact fingerprint의 독립 리뷰 미확보. #4571/#4567/#4566도 main 반영 전까지 OPEN 유지.
+
+### #4576 — Gitleaks finding metadata 안전 출력
+
+- Latest main `ce4d466e7f35f994f6c34d9482b10e96136664eb` 통합 후 head `ae70ff5045b148dba8dc5fe07f85695d45191260`.
+- Zizmor JSON-v1 parser/test는 current main과 파일 SHA가 같아서 effective PR diff에서 자동 제외됨.
+- Effective diff는 Gitleaks 도구 및 테스트 두 파일로 축소됨.
+- Gitleaks parser는 validated rule ID, repository-relative file/line, exact fingerprint만 출력하고 matched bytes/snippet/unparsed scanner output은 출력하지 않는다. Invalid columns, traversal/absolute path, invalid line, fingerprint mismatch, malformed output은 fail-closed.
+- [Public Secret Scan 46171488869](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/46171488869) SUCCESS: Gitleaks tests 8/8 PASS, actual source PR commit-range scan PASS, Oxlint 10 files PASS.
+- [C996 Workflow Audit 46171488880](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/46171488880) SUCCESS: Zizmor tests 7/7 PASS and audit PASS.
+- PR body updated to describe effective diff accurately. Draft 유지: independent review 미확보.
+
+### 리뷰 게이트
+
+#4572, #4576, #4396 모두 독립 PR review가 아직 등록되지 않았다. Review action tool provides no authenticated reviewer identity available for an independent approval; branch protection read is also restricted (403). Therefore no self-approval, Draft-to-ready transition or merge was attempted.
+
