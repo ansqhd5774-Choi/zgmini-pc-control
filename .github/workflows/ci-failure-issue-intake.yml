@@ -17,6 +17,7 @@ on:
       - 'SEC Core Structural Insert Contract (source-only)'
       - 'ZGMINI Agent Handoff PR Evidence CI'
       - 'ZGMINI CI Controller B Submission'
+      - 'ZGMINI CI Native Writer B Receiver Admission'
     types: [completed]
 permissions:
   contents: read
@@ -39,6 +40,13 @@ jobs:
        github.event.workflow_run.event == 'workflow_dispatch' ||
        (github.event.workflow_run.event == 'workflow_run' &&
         github.event.workflow_run.name == 'ZGMINI CI Controller B Submission')) &&
+      (github.event.workflow_run.name != 'ZGMINI CI Native Writer B Receiver Admission' ||
+       (github.event.workflow_run.workflow_id == 431989246 &&
+        github.event.workflow_run.path == '.github/workflows/ci-approved-writer-b-once.yml' &&
+        github.event.workflow_run.event == 'workflow_dispatch' &&
+        github.event.workflow_run.actor.login == 'github-actions[bot]' &&
+        github.event.workflow_run.head_branch == 'main' &&
+        github.event.workflow_run.head_repository.id == 1442936296)) &&
       github.event.workflow_run.status == 'completed' &&
       (github.event.repository.private == true ||
        (github.event.repository.id == 1442936296 &&

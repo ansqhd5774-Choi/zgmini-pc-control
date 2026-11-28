@@ -46,36 +46,19 @@ export function validateDirectIntakeFollowup(event,env,job){
 // Both independently authenticated failure producers keep their original
 // trigger and evidence readback. Their successful needs result admits this
 // same-workflow followup; the selector never executes a production PC action.
-const NATIVE_PUBLIC_INTAKE_REF=HANDOFF_REPOSITORY+'/.github/workflows/agent-handoff-native-writer-b-failure-intake.yml@refs/heads/main';
 const FAILURE_INTAKE_REFS=new Map([
   [HANDOFF_REPOSITORY+'/.github/workflows/agent-handoff-pc-failure-intake.yml@refs/heads/main','ZGMINI PC Job'],
   [HANDOFF_REPOSITORY+'/.github/workflows/agent-handoff-writer-b-failure-intake.yml@refs/heads/main','ZGMINI Approved Writer B Source Overlay Once']
 ]);
 export function validateFailureIntakeFollowup(event,env,job){
-  const native=env.GITHUB_WORKFLOW_REF===NATIVE_PUBLIC_INTAKE_REF;
-  if(native){
-    const run=event?.workflow_run;
-    if(env.GITHUB_JOB!==job||env.GITHUB_REF!=='refs/heads/main'||
-      env.GITHUB_ACTOR!== 'github-actions[bot]'||
-      env.GITHUB_REPOSITORY!==HANDOFF_REPOSITORY||!env.GITHUB_EVENT_PATH||
-      env.ZGMINI_AGENT_HANDOFF_PUBLIC_ENABLED!=='true'||
-      event?.repository?.full_name!==HANDOFF_REPOSITORY||event.repository.private!==false||
-      env.GITHUB_EVENT_NAME!=='workflow_run'||event.action!=='completed'||
-      run?.name!=='ZGMINI CI Native Writer B Receiver Admission'||
-      run.event!=='workflow_dispatch'||run.actor?.login!=='github-actions[bot]'||
-      run.head_repository?.id!==1442936296||run.head_repository?.full_name!==HANDOFF_REPOSITORY||
-      run.head_branch!=='main'||run.conclusion!=='failure'||run.run_attempt!==1||
-      !Number.isSafeInteger(run.id)||run.id<1||!/^[a-f0-9]{40}$/.test(run.head_sha??''))
-      fail('NATIVE_PUBLIC_FAILURE_INTAKE_SCOPE_STOP');
-    return;
-  }
   const source=FAILURE_INTAKE_REFS.get(env.GITHUB_WORKFLOW_REF);
   if(!source||env.GITHUB_JOB!==job||env.GITHUB_REF!=='refs/heads/main'||
     env.GITHUB_ACTOR!==HANDOFF_OWNER||env.GITHUB_REPOSITORY!==HANDOFF_REPOSITORY||
     !env.GITHUB_EVENT_PATH||event?.repository?.full_name!==HANDOFF_REPOSITORY||
     event.repository.private!==true)fail('FAILURE_INTAKE_SCOPE_STOP');
   if(env.GITHUB_EVENT_NAME==='workflow_dispatch'&&source==='ZGMINI PC Job'){
-    if(event.sender?.login===HANDOFF_OWNER&&event.inputs?.confirmation==='reconcile-2307-resource-wait'&&
+    if(event.sender?.login===HANDOFF_OWNER&&
+      event.inputs?.confirmation==='reconcile-2307-resource-wait'&&
       ['preview','apply'].includes(event.inputs.mode))return;
     fail('FAILURE_INTAKE_EVENT_STOP');
   }
@@ -91,17 +74,14 @@ export function validateFailureIntakeFollowup(event,env,job){
 }
 
 export function validateBoardEvent(event,env) {
-  const nativePublic=env.GITHUB_WORKFLOW_REF===NATIVE_PUBLIC_INTAKE_REF&&
-    event?.repository?.private===false&&env.ZGMINI_AGENT_HANDOFF_PUBLIC_ENABLED==='true';
-  if(!event||(!nativePublic&&event.repository?.private!==true)||
+  if(!event||event.repository?.private!==true||
     event.repository.full_name!==HANDOFF_REPOSITORY||
     env.GITHUB_REPOSITORY!==HANDOFF_REPOSITORY||!env.GITHUB_EVENT_PATH)
     fail('EVENT_SCOPE_STOP');
   // The workflow's needs dependency verifies selection success. Recheck the
   // original event here, with the exact default-branch workflow/job identity.
   if(env.GITHUB_JOB===AFTER_SELECTION_JOB){
-    if(FAILURE_INTAKE_REFS.has(env.GITHUB_WORKFLOW_REF)||
-      env.GITHUB_WORKFLOW_REF===NATIVE_PUBLIC_INTAKE_REF){
+    if(FAILURE_INTAKE_REFS.has(env.GITHUB_WORKFLOW_REF)){
       validateFailureIntakeFollowup(event,env,AFTER_SELECTION_JOB);
       return;
     }

@@ -18,11 +18,6 @@ on:
       - 'tests/ci-native-publisher-entry.test.mjs'
       - 'tests/ci-native-a-execute.test.mjs'
       - 'tests/ci-native-writer-b-execute.test.mjs'
-      - 'agent-handoff/native-writer-b-failure-evidence.mjs'
-      - 'agent-handoff/native-writer-b-failure-producer.mjs'
-      - 'tests/native-writer-b-failure-producer.test.mjs'
-      - 'tests/native-writer-b-public-handoff-trigger.test.mjs'
-      - '.github/workflows/agent-handoff-native-writer-b-failure-intake.yml'
       - 'tests/ci-native-receiver-observe.test.mjs'
       - 'tests/ci-approval-shadow-decision.test.mjs'
       - 'tests/ci-native-dispatch.test.mjs'
@@ -350,15 +345,6 @@ jobs:
           node --test --test-concurrency=1 tests/supervisor-orphan-six-b-receiver-source.test.mjs
           node --test --test-concurrency=1 tests/supervisor-status-write.test.mjs
           node --test --test-concurrency=1 tests/ci-failure-issue.test.mjs
-      - name: Verify Native Writer B failure evidence and shared intake without PC effects
-        if: hashFiles('agent-handoff/native-writer-b-failure-evidence.mjs', 'tests/native-writer-b-failure-producer.test.mjs') != ''
-        run: |
-          node --check ci-approval/native-writer-b-execute.mjs
-          node --check agent-handoff/native-writer-b-failure-evidence.mjs
-          node --check agent-handoff/native-writer-b-failure-producer.mjs
-          node --check agent-handoff/queue-board-runner.mjs
-          node --check agent-handoff/queue-dispatcher.mjs
-          node --test --test-concurrency=1 tests/ci-native-writer-b-execute.test.mjs tests/native-writer-b-failure-producer.test.mjs tests/native-writer-b-public-handoff-trigger.test.mjs
   source-only:
     if: >-
       github.repository == 'ansqhd5774-Choi/zgmini-pc-control' &&
