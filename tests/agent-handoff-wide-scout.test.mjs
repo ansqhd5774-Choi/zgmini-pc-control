@@ -195,10 +195,10 @@ test('Public scheduled Wide Scout accepts a repository-less event only with exac
   assert.throws(()=>validateWideEvent(event,{...env,GITHUB_ACTOR:'intruder'}),/SCOPE/);
   assert.throws(()=>validateWideEvent({...event,schedule:'* * * * *'},env),/SCHEDULE/);
   const workflow=readFileSync(new URL('../.github/workflows/agent-handoff-wide-scout.yml',import.meta.url),'utf8');
-  assert.match(workflow,/github\\.repository_id == '1442936296'/);
-  assert.match(workflow,/github\\.repository_owner_id == '327938088'/);
-  assert.match(workflow,/github\\.actor == 'ansqhd5774-Choi'/);
-  assert.doesNotMatch(workflow,/github\\.event\\.repository\\.(?:private|id|owner\\.id)/);
+  assert.match(workflow,/github\.repository_id == '1442936296'/);
+  assert.match(workflow,/github\.repository_owner_id == '327938088'/);
+  assert.match(workflow,/github\.actor == 'ansqhd5774-Choi'/);
+  assert.doesNotMatch(workflow,/github\.event\\.repository\\.(?:private|id|owner\\.id)/);
 });;
 
 test('seven-day overflow uses bounded UTC daily queries to recover all recent failures and cancellations',async()=>{
