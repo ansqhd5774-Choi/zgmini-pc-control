@@ -197,12 +197,12 @@ export async function main(env = process.env) {
     partitions: result.partitions.length
   };
   const text = JSON.stringify(summary);
-  process.stdout.write(text + '\\n');
+  process.stdout.write(text + '\n');
   if (env.GITHUB_STEP_SUMMARY)
     await (await import('node:fs/promises')).appendFile(
       env.GITHUB_STEP_SUMMARY,
-      '# Wide Scout — on-demand deep inventory\\n\\n' +
-      text + '\\n'
+      '# Wide Scout — on-demand deep inventory\n\n' +
+      text + '\n'
     );
   return summary;
 }
@@ -211,12 +211,12 @@ if (process.argv[1] &&
     import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
   main().catch(error => {
     process.stderr.write(
-      error instanceof InventoryError ? error.code + '\\n' : 'DEEP_INVENTORY_FAILED\\n'
+      error instanceof InventoryError ? error.code + '\n' : 'DEEP_INVENTORY_FAILED\n'
     );
     process.exitCode = 1;
   }).finally(() => {
     process.stdout.write(
-      'ZGMINI_GITHUB_API_METRICS=' + JSON.stringify(API_METRICS.snapshot()) + '\\n'
+      'ZGMINI_GITHUB_API_METRICS=' + JSON.stringify(API_METRICS.snapshot()) + '\n'
     );
   });
 }
