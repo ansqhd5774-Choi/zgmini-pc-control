@@ -69,9 +69,9 @@ test('no new triggers, runner, provider operations or permissions are introduced
     assert.doesNotMatch(yaml,/runs-on: \[.*zgmini-pc-control.*\]/);
     assert.doesNotMatch(yaml,/\bsecrets\.|\bwrangler\b|\bnpm install\b/);
     assert.ok(yaml.includes('github.repository =='));
-    assert.ok(yaml.includes('github.event.repository.private == false'));
-    assert.ok(yaml.includes('github.event.repository.id == 1442936296'));
-    assert.ok(yaml.includes('github.event.repository.owner.id == 327938088'));
+    assert.ok(yaml.includes("github.repository_id == '1442936296'"));
+    assert.ok(yaml.includes("github.repository_owner == 'ansqhd5774-Choi'"));
+    assert.ok(yaml.includes("github.repository_owner_id == '327938088'"));
   }
 });
 
@@ -244,5 +244,17 @@ test('Public intake, progress and return require exact Owner repository and Issu
   ]) assert.ok(block.includes(required),name+' missing '+required);
   assert.match(block,/runs-on: \[self-hosted, Windows, X64, zgmini-handoff-ci-isolated\]/);
   assert.doesNotMatch(block,/contents: write|actions: write|pull-requests: write|secrets\./);
+ }
+});
+
+test('scheduled jobs use trusted repository context while preserving each existing cron',()=>{
+ for(const {file,cron} of workflows){
+  const yaml=read(file);
+  assert.match(yaml,/github\\.repository_id == '1442936296'/);
+  assert.match(yaml,/github\\.repository_owner == 'ansqhd5774-Choi'/);
+  assert.match(yaml,/github\\.repository_owner_id == '327938088'/);
+  assert.match(yaml,/github\\.actor == 'ansqhd5774-Choi'/);
+  assert.doesNotMatch(yaml,/github\\.event\\.repository\\.(?:private|id|owner\\.id)/);
+  assert.ok(yaml.includes("- cron: '"+cron+" * * * *'"));
  }
 });
