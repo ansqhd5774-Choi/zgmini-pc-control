@@ -13,6 +13,13 @@ const API_METRICS=createGithubApiMetrics();
 
 export const REPO='ansqhd5774-Choi/zgmini-pc-control';
 export const OWNER='ansqhd5774-Choi';
+function exactScheduleContext(env){
+  return env.GITHUB_REPOSITORY===REPO&&
+    env.GITHUB_REPOSITORY_ID==='1442936296'&&
+    env.GITHUB_REPOSITORY_OWNER===OWNER&&
+    env.GITHUB_REPOSITORY_OWNER_ID==='327938088'&&
+    env.GITHUB_ACTOR===OWNER;
+}
 const API='https://api.github.com/repos/'+REPO+'/';
 const BOT='github-actions[bot]';
 const stop=s=>{throw Error('PROACTIVE_DIAG_RUNNER_'+s);};
@@ -20,13 +27,16 @@ const goodId=n=>Number.isSafeInteger(n)&&n>0;
 const marker='<!-- ZGMINI_PROACTIVE_DIAGNOSTIC_LEDGER_R1 -->';
 
 export function validateScoutEvent(event,env){
-  if(!event||event.repository?.full_name!==REPO||
-    !isAllowedHandoffRepository(event.repository)||env.GITHUB_REPOSITORY!==REPO||
+  const scheduled=env.GITHUB_EVENT_NAME==='schedule';
+  const repositoryAllowed=scheduled?exactScheduleContext(env):
+    event?.repository?.full_name===REPO&&isAllowedHandoffRepository(event.repository);
+  if(!event||!repositoryAllowed||env.GITHUB_REPOSITORY!==REPO||
     typeof env.GITHUB_EVENT_PATH!=='string'||!env.GITHUB_EVENT_PATH)
     stop('SCOPE_STOP');
   if(env.GITHUB_REF!=='refs/heads/main')stop('MAIN_REF_STOP');
   if(env.GITHUB_EVENT_NAME==='schedule'){
-    if(event.schedule!==SCOUT_POLICY.schedule)stop('SCHEDULE_STOP');
+    if(!exactScheduleContext(env)||event.schedule!==SCOUT_POLICY.schedule)
+      stop('SCHEDULE_STOP');
   }else if(env.GITHUB_EVENT_NAME==='workflow_dispatch'){
     if(event.sender?.login!==OWNER||env.GITHUB_ACTOR!==OWNER)
       stop('DISPATCH_STOP');
