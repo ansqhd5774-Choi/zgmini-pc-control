@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {POLICY_INSTALL as F,policyDigest as hash} from '../ci-approval/native-policy-install.mjs';
+import {POLICY_INSTALL as F,policyDigest as hash,ACTIVATED_4135_PREIMAGE as PREV} from '../ci-approval/native-policy-install.mjs';
 import {
  make4135SuccessorRequestBytes,prepare4135ActivatedSuccessor,
  finalize4135ActivatedSuccessor
