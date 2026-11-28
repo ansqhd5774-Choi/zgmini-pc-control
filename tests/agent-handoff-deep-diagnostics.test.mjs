@@ -361,6 +361,23 @@ test('deep incident lost ACK reuses one authenticated readback without a second 
 });
 
 
+
+test('Public scheduled Deep Diagnostics admits only the exact repository Owner and cron',()=>{
+  const repository={full_name:repo,id:1442936296,private:false,
+    owner:{id:327938088,login:owner}};
+  const event={repository,schedule:DEEP_POLICY.schedule};
+  const env={GITHUB_REPOSITORY:repo,GITHUB_EVENT_PATH:'event.json',
+    GITHUB_REF:'refs/heads/main',GITHUB_EVENT_NAME:'schedule',GITHUB_ACTOR:owner};
+  assert.doesNotThrow(()=>validateDeepEvent(event,env));
+  assert.throws(()=>validateDeepEvent({...event,repository:{...repository,id:1}},env),/SCOPE/);
+  assert.throws(()=>validateDeepEvent({...event,repository:{...repository,owner:{id:1,login:'intruder'}}},env),/SCOPE/);
+  assert.throws(()=>validateDeepEvent({...event,schedule:'* * * * *'},env),/CRON/);
+  const workflow=readFileSync(new URL('../.github/workflows/agent-handoff-deep-diagnostics.yml',import.meta.url),'utf8');
+  assert.match(workflow,/github\.event\.repository\.id == 1442936296/);
+  assert.match(workflow,/github\.event\.repository\.owner\.id == 327938088/);
+  assert.match(workflow,/github\.actor == 'ansqhd5774-Choi'/);
+});
+
 test('Public Deep Diagnostics admission requires exact Owner issue provenance',()=>{
  const event={repository:{full_name:repo,id:1442936296,private:false,owner:{id:327938088,login:owner}},
   action:'labeled',label:{name:'handoff-agent-pending'},
