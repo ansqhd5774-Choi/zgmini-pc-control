@@ -43,7 +43,25 @@ A repository administrator must configure a ruleset or branch protection rule ta
 - Restrict bypass permissions to explicitly named administrators/roles; document any bypass.
 - Confirm the rule applies to administrators if that is the repository's intended governance policy.
 
-**Not applied by this change:** The connected GitHub operations available to this task do not expose branch-protection/ruleset read or write operations. Therefore this document does not claim that the settings above are active. An administrator must apply them in repository Settings and provide a readback/export proving the effective rule.
+### Actual main ruleset audit (2026-11-29)
+
+The repository currently has an active ruleset named `ZGMINI-main-safety` (ID `28112009`) targeting the default branch. Its actual rules are only:
+
+- `deletion`
+- `non_fast_forward`
+
+It has no pull-request requirement, approving-review requirement, stale-approval dismissal, or required status-check rule. Therefore it does **not** enforce the independent review contract described above.
+
+The GitHub Rulesets read endpoint returned this configuration. The classic branch-protection endpoint returned HTTP 403 (`Resource not accessible by integration`). The connected operations expose no ruleset mutation endpoint. No repository protection settings have been changed by this task.
+
+An administrator must update the effective ruleset and provide a fresh readback showing:
+- a pull-request-before-merge rule,
+- at least one approving review from someone other than the author,
+- stale approval dismissal / latest-push approval controls,
+- required CI status checks,
+- the intended bypass policy.
+
+Until that readback exists, the gate remains **documented but not enforced**.
 
 ## 4. Merge-time evidence checklist
 
