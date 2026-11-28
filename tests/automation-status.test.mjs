@@ -145,16 +145,33 @@ test('missing, offline and unrelated runner errors retain scoped diagnosis',()=>
  assert.equal(blocked.next,'USE_CONTROLLER_RECOVERY_RUNBOOK');
 });
 
-test('010 status CI covers direct status imports and verifies isolated host before tests',()=>{
+test('010 status CI runs mock/read-only regression tests on exact Owner-gated hosted Windows',()=>{
  const workflow=readFileSync(new URL('../.github/workflows/automation-status-readonly-source-tests.yml',import.meta.url),'utf8');
  for(const dependency of [
   'tools/automation-status.mjs','tools/maintenance-lock.mjs','tools/update.mjs',
   'tools/runner-watchdog.mjs','tests/automation-status.test.mjs',
   'tests/runner-watchdog.test.mjs'
  ])assert.ok(workflow.includes("      - '"+dependency+"'"),dependency);
- const host=workflow.indexOf('      - name: Confirm isolated CI host');
- const test=workflow.indexOf('      - name: Run automation status read-only regression tests');
- assert.ok(host>=0 && test>host);
+ for(const required of [
+  "github.repository == 'ansqhd5774-Choi/zgmini-pc-control'",
+  "github.event.repository.full_name == 'ansqhd5774-Choi/zgmini-pc-control'",
+  'github.event.repository.private == false',
+  'github.event.repository.id == 1442936296',
+  'github.event.repository.owner.id == 327938088',
+  'github.event.pull_request.head.repo.full_name == github.repository',
+  'github.event.pull_request.head.repo.id == 1442936296',
+  "github.event.pull_request.base.ref == 'main'",
+  "github.event.pull_request.user.login == 'ansqhd5774-Choi'",
+  'github.event.pull_request.user.id == 327938088',
+  "github.actor == 'ansqhd5774-Choi'",
+  'runs-on: windows-latest',
+  'fetch-depth: 0',
+  'persist-credentials: false'
+ ])assert.ok(workflow.includes(required),required);
+ for(const forbidden of [
+  'self-hosted','DESKTOP-N62L0NG','isolated_host',
+  'github.event.repository.private == true','GITHUB_TOKEN:','secrets.'
+ ])assert.equal(workflow.includes(forbidden),false,forbidden);
  assert.match(workflow,/cancel-in-progress: true/);
  assert.match(workflow,/permissions:\r?\n  contents: read/);
 });
