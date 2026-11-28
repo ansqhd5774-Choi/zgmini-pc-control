@@ -123,6 +123,7 @@ test('engine exceptions are UNKNOWN, not success',async()=>{
  const x=make();
  const r=await runNativeAReadOnly({...x,executeJob:async()=>{throw Error('interrupted')}});
  assert.equal(r.code,'CI_NATIVE_A_ENGINE_OUTCOME_UNKNOWN');
+ assert.equal(r.state,'STATE_UNKNOWN');
 });
 test('unverified engine response cannot yield successful A receipt',async()=>{
  const x=make();
@@ -183,3 +184,30 @@ for(const [name,mutate] of [
  assert.equal(r.code,'CI_NATIVE_A_RECEIVER_EFFECT_KEY_MISMATCH');
  assert.equal(r.canExecute,false);assert.equal(calls,0);
 });
+
+
+// Mirror the installed Controller engine's real duplicate-ledger shape:
+// the new workspace jobId and original execution evidence are both present.
+for(const priorStatus of ['PASS','FAIL','BLOCKED','STATE_UNKNOWN'])
+ test('Native A duplicate ledger '+priorStatus+' never proves fresh execution',async()=>{
+  const x=make();let calls=0;
+  const r=await runNativeAReadOnly({...x,executeJob:async raw=>{
+   calls++;
+   return {report:{schema:'ZGMINI_PC_RESULT_V1',requestId:raw.requestId,
+    operation:raw.operation,status:priorStatus,code:'RUNNER_COMMAND_EXECUTED',
+    jobId:'run-110004-1-seat-1',actualExecutionSha:x.host.controllerSourceSha,
+    protectedStateUnchanged:true,providerCalls:0,d1Writes:0,operationalWrites:0,
+    reused:true,reuseCode:'DUPLICATE_REUSED_NO_EXECUTION',
+    prior:{jobId:'run-100000-1-seat-2',status:priorStatus}}};
+  }});
+  assert.equal(calls,1);
+  assert.equal(r.state,priorStatus==='PASS'?'BLOCKED':priorStatus);
+  assert.equal(r.sanitized.status,r.state);
+  if(priorStatus==='PASS')assert.equal(r.code,'CI_NATIVE_A_PRIOR_PASS_REUSED_NO_NEW_EXECUTION');
+  assert.equal(r.sanitized.reused,true);
+  assert.equal(r.sanitized.priorStatus,priorStatus);
+  assert.equal(r.sanitized.actualExecutionSha,null);
+  assert.equal(r.sanitized.protectedStateUnchanged,null);
+  assert.equal(r.sanitized.prior,undefined);
+  assert.equal(r.canExecute,false);
+ });
