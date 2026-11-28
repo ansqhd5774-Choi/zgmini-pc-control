@@ -350,3 +350,6 @@ test('Host inventory PRs do not share an empty Issue queue and source tests have
    assert.match(block,/^    permissions:\n      contents: write\n      issues: write\n    if: >-/);
  }
 });
+
+// Exercise the exact closed-receipt replay contract in the existing hosted suite.
+import './ci-failure-issue-replay.test.mjs';
