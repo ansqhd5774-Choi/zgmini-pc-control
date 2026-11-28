@@ -313,7 +313,7 @@ try{
   Write-Once $OutputFile ([Text.Encoding]::UTF8.GetBytes(($out|ConvertTo-Json -Compress)))
   Write-Output 'status=SUCCESSOR_SCOPE_AND_PROOF_VERIFIED;dispatched=false'
  }else{
-  if(-not (Test-Path -LiteralPath $intent) -or -not (Test-Path -LiteralPath $backup)){Stop-S 'NATIVE_SUCCESSOR_ROLLBACK_PREIMAGE_MISSING_STOP'}
+  if(-not (Test-Path -LiteralPath $intent)){Stop-S 'NATIVE_SUCCESSOR_ROLLBACK_PREIMAGE_MISSING_STOP'}
   $journal=Get-Content -LiteralPath $intent -Raw|ConvertFrom-Json
   if($journal.host -cne $hn -or $journal.beforeScopeSha256 -cne $OldScope -or
    $journal.afterScopeSha256 -cne $NewScopeSha256 -or -not $journal.requestId){Stop-S 'NATIVE_SUCCESSOR_ROLLBACK_INTENT_STOP'}
@@ -326,6 +326,21 @@ try{
    Stop-S 'NATIVE_SUCCESSOR_ROLLBACK_CLAIM_PATH_STOP'
   }
   if(Test-Path -LiteralPath $claim){Stop-S 'NATIVE_SUCCESSOR_ROLLBACK_CLAIM_EXISTS_STOP'}
+  if(-not (Test-Path -LiteralPath $backup)){
+   Check-OldRoot $root $hn
+   if(Test-Path -LiteralPath $stage){
+    Check-NewRoot $stage $hn
+    $abandoned=$stage+'.abandoned'
+    if(Test-Path -LiteralPath $abandoned){Stop-S 'NATIVE_SUCCESSOR_ABANDONED_STAGE_PATH_STOP'}
+    [IO.Directory]::Move($stage,$abandoned)
+   }
+   [IO.File]::Delete($intent)
+   $noEffect=[ordered]@{host=$hn;status='SUCCESSOR_NO_EFFECT_OLD_SCOPE_VERIFIED';restoredScopeSha256=$OldScope;
+    variablesChanged=$false;dispatched=$false}
+   Write-Once $OutputFile ([Text.Encoding]::UTF8.GetBytes(($noEffect|ConvertTo-Json -Compress)))
+   Write-Output 'status=SUCCESSOR_NO_EFFECT_OLD_SCOPE_VERIFIED;dispatched=false'
+   exit 0
+  }
   if(Test-Path -LiteralPath $ProofFile){
    $candidateProof=[Text.Encoding]::UTF8.GetString([IO.File]::ReadAllBytes($ProofFile))|ConvertFrom-Json
    if($candidateProof.installationReceiptPath){
