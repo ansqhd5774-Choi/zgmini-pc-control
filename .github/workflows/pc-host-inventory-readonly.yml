@@ -13,14 +13,15 @@ on:
       - 'tools/pc-winpe-vm-firmware-readonly.mjs'
       - 'tests/pc-winpe-vm-firmware-readonly.test.mjs'
       - '.github/workflows/pc-host-inventory-readonly.yml'
-permissions:
-  contents: write
-  issues: write
+permissions: {}
 concurrency:
-  group: pc-host-inventory-${{ github.event.issue.number }}
+  # PR events have no Issue number. Preserve the existing Issue lane and key PRs separately.
+  group: pc-host-inventory-${{ github.event.issue.number || format('pr-{0}', github.event.pull_request.number) }}
   cancel-in-progress: false
 jobs:
   inventory-source-tests:
+    permissions:
+      contents: read
     if: >-
       github.event_name == 'pull_request' &&
       github.repository == 'ansqhd5774-Choi/zgmini-pc-control' &&
@@ -41,6 +42,9 @@ jobs:
       - name: Verify fixed inventory admission and host isolation
         run: node --test tests/pc-host-inventory-readonly.test.mjs tests/pc-volume-identity-readonly.test.mjs tests/pc-winpe-vm-firmware-readonly.test.mjs
   operating-pc-inventory:
+    permissions:
+      contents: write
+      issues: write
     if: >-
       github.repository == 'ansqhd5774-Choi/zgmini-pc-control' &&
       github.event.repository.private == true &&
@@ -63,6 +67,9 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: '"E:\ZGmini\runtime\node.exe" tools/pc-host-inventory-readonly.mjs operating'
   handoff-pc-inventory:
+    permissions:
+      contents: write
+      issues: write
     if: >-
       github.repository == 'ansqhd5774-Choi/zgmini-pc-control' &&
       github.event.repository.private == true &&
@@ -89,6 +96,9 @@ jobs:
         run: node tools/pc-host-inventory-readonly.mjs handoff
 
   operating-c996-volume-identity:
+    permissions:
+      contents: write
+      issues: write
     if: >-
       github.event_name == 'issues' &&
       github.repository == 'ansqhd5774-Choi/zgmini-pc-control' &&
@@ -113,6 +123,9 @@ jobs:
         run: '"E:\ZGmini\runtime\node.exe" tools/pc-volume-identity-readonly.mjs'
 
   handoff-c996-winpe-vm-firmware:
+    permissions:
+      contents: write
+      issues: write
     if: >-
       github.event_name == 'issues' &&
       github.repository == 'ansqhd5774-Choi/zgmini-pc-control' &&
