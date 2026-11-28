@@ -63,6 +63,13 @@ An administrator must update the effective ruleset and provide a fresh readback 
 
 Until that readback exists, the gate remains **documented but not enforced**.
 
+### Latest administration capability check (2026-11-29)
+
+The authenticated GitHub account was confirmed as repository permission `admin`. However, the connected GitHub action set exposes Rulesets through a read-only fetch operation and has no Ruleset create/update mutation. The classic branch-protection readback remains blocked by the integration's 403 permission boundary. Therefore administrator membership is confirmed, but no effective Ruleset mutation could be issued or verified from this session.
+
+The available browser-control service was also unavailable for a settings write. No direct API token or alternate credential path was used. The Ruleset remains unchanged until an authorized settings UI or write-capable administration integration is available.
+
+
 
 ### Automated approval check implementation
 
