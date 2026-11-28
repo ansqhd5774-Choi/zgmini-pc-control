@@ -66,7 +66,7 @@ export function summarizeZizmorFindings(stdout){
   if(typeof ruleId!=='string'||!/^[a-z][a-z0-9-]{0,79}$/.test(ruleId))
    throw Error('ZIZMOR_FINDING_METADATA_UNSAFE');
   const locs=Array.isArray(finding.locations)?finding.locations:[];
-  const primary=locs.find(x=>x?.kind==='Primary')??locs[0];
+  const primary=locs.find(x=>x?.symbolic?.kind==='Primary')??locs[0];
   const rawPath=primary?.symbolic?.key?.Local?.verbatim_path;
   const row=primary?.concrete?.location?.start_point?.row;
   const file=typeof rawPath==='string'&&rawPath.startsWith('./')?rawPath.slice(2):rawPath;
