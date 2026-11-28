@@ -72,7 +72,7 @@ export function prepare4135ActivatedSuccessor({oldScopeBytes,oldProof,priorDispa
     q.nativeWriterBAdapterSha256!==p.nativeWriterBAdapterSha256&&
     HEX(q.nativeWriterBAdapterSha256,64)&&
     q.sourceHeadSha!==p.sourceHeadSha&&HEX(q.sourceHeadSha,40)&&
-    q.sourceWorkflowBlobSha!==p.sourceWorkflowBlobSha&&HEX(q.sourceWorkflowBlobSha,40),
+    HEX(q.sourceWorkflowBlobSha,40),
     'NATIVE_POLICY_SUCCESSOR_NEW_POLICY_PIN_STOP');
   const changed=new Set(['approvedRequestSha256','policyRevision','nativeWriterBControlSha',
     'nativeWriterBAdapterSha256','sourceHeadSha','sourceWorkflowBlobSha']);
