@@ -390,7 +390,7 @@ test('SEC source-only checks supersede stale PRs without sharing a lane or retai
 
 
 test('independent source checks run after actual preparation while retaining hard failures',()=>{
- const cases=[['controller-d05-source-readonly-tests.yml',1,true],['w04-r6-dol-manual-source-tests.yml',9,true],['w05-publication-source-ci.yml',4,false],['pc-process-inventory-readonly.yml',5,false]];
+ const cases=[['controller-d05-source-readonly-tests.yml',1,false],['w04-r6-dol-manual-source-tests.yml',9,true],['w05-publication-source-ci.yml',4,false],['pc-process-inventory-readonly.yml',5,false]];
  for(const [file,count,host] of cases){
   const all=fs.readFileSync(new URL('../.github/workflows/'+file,import.meta.url),'utf8');
   const yml=file==='pc-process-inventory-readonly.yml'?all.split('  operating-process-snapshot:')[0]:all;
