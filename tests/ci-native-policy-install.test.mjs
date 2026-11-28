@@ -3,9 +3,11 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {spawnSync} from 'node:child_process';
+import {spawnSync,execFileSync} from 'node:child_process';
 import {makeIndependentPolicyScope,makeIndependentPolicyProof,verifyIndependentPolicyReceipt,
- verifyPolicyTransportTransition,verifyFirstScopeTransition,reviewActivatedWriter4135Successor,FIRST_SOURCE_HEAD,POLICY_INSTALL as F,policyDigest as hash} from '../ci-approval/native-policy-install.mjs';
+ verifyPolicyTransportTransition,verifyFirstScopeTransition,reviewActivatedWriter4135Successor,
+ verifyActivated4135SuccessorReceipt,makeActivated4135SuccessorProof,ACTIVATED_4135_PREIMAGE as PREV,
+ FIRST_SOURCE_HEAD,POLICY_INSTALL as F,policyDigest as hash} from '../ci-approval/native-policy-install.mjs';
 import {verifyNativeInstalledProof} from '../ci-approval/native-publisher-entry.mjs';
 function fixture(){
  const approvalBytes=fs.readFileSync(new URL('../'+F.approvalPath,import.meta.url));
@@ -416,4 +418,109 @@ test('#4135 activated successor review rejects any uncertain first receiver outc
   const x=activatedSuccessorFixture();mutate(x);
   assert.throws(()=>reviewActivatedWriter4135Successor(x),/NATIVE_POLICY_SUCCESSOR_.*_STOP/);
  }
+});
+
+
+function successorProofFixture(){
+ const prevBytes=execFileSync('git',['show','HEAD:'+PREV.receiptPath],{
+  cwd:process.cwd(),windowsHide:true,maxBuffer:200000});
+ assert.equal(hash(prevBytes),PREV.receiptSha256);
+ const prior=JSON.parse(prevBytes),first=fixture();
+ const policy={...first.policy,nativeWriterBControlMode:'PINNED_CHECKOUT_V1',
+  sourceHeadSha:'8'.repeat(40),sourceWorkflowBlobSha:'9'.repeat(40),
+  policyRevision:'2'.repeat(40),nativeWriterBControlSha:'2'.repeat(40),
+  nativeWriterBAdapterSha256:'3'.repeat(64),
+  approvedRequestSha256:'4'.repeat(64),
+  installedControllerSha:prior.actualControllerSha};
+ const installationRequestId='native-policy-aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+ const receipt={schema:'ZGMINI_NATIVE_POLICY_SUCCESSOR_RECEIPT_V1',
+  effect:'B_WRITER_SOURCE',status:'POLICY_INSTALLED_VERIFIED',
+  installationRequestId,successorRequestId:'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+  nativePolicySha256:hash(JSON.stringify(policy)),
+  actualControllerSha:policy.installedControllerSha,
+  approvalSha256:F.approvalSha256,requestSha256:policy.approvedRequestSha256,
+  previousScopeSha256:PREV.scopeSha256,previousPolicySha256:PREV.policySha256,
+  previousProofSha256:PREV.proofSha256,previousReceiptPath:PREV.receiptPath,
+  previousReceiptSha256:PREV.receiptSha256,previousEffectKey:PREV.effectKey,
+  failedReceiverRunId:PREV.failedReceiverRunId,failedInstallEffect:'NOT_STARTED',
+  originalDispatchPreserved:true,originalWriterClaimPreserved:true,
+  controllerChanged:false,writerChanged:false,variablesChanged:false,dispatched:false,
+  hosts:F.hosts.map(host=>({host,status:'SUCCESSOR_SCOPE_INSTALLED_VERIFIED',
+   scopeSha256:'e'.repeat(64),aclSha256:'f'.repeat(64),
+   previousScopeSha256:PREV.scopeSha256,previousProofSha256:PREV.proofSha256,
+   policySha256:hash(JSON.stringify(policy)),
+   aclVerified:true,independentOperatorVerified:true,
+   originalClaimPreserved:true,successorClaimAbsent:true,backupVerified:true,
+   observedAt:'2026-11-28T12:00:00Z'}))};
+ const receiptBytes=Buffer.from(JSON.stringify(receipt));
+ const proof=makeActivated4135SuccessorProof({policy,receipt,receiptBytes,
+  priorReceiptBytes:prevBytes,installationRequestId});
+ const nextFile={type:'file',path:proof.installationReceiptPath,
+  encoding:'base64',content:receiptBytes.toString('base64')};
+ const oldFile={type:'file',path:PREV.receiptPath,
+  encoding:'base64',content:prevBytes.toString('base64')};
+ const getJson=async route=>{
+  if(route==='contents/'+proof.installationReceiptPath+'?ref=main')return nextFile;
+  if(route==='contents/'+PREV.receiptPath+'?ref=main')return oldFile;
+  throw Error('unapproved route');
+ };
+ return {policy,receipt,receiptBytes,prevBytes,proof,getJson};
+}
+test('#4135 successor verifies exact prior receipt and future Owner proof',async()=>{
+ const x=successorProofFixture();
+ assert.equal(x.proof.schema,'ZGMINI_CI_NATIVE_POLICY_SUCCESSOR_PROOF_V1');
+ assert.equal(verifyActivated4135SuccessorReceipt(x.receipt,x.policy,{
+  priorReceiptBytes:x.prevBytes}),x.receipt);
+ assert.deepEqual(await verifyNativeInstalledProof('B_WRITER_SOURCE',x.proof,{getJson:x.getJson}),x.policy);
+});
+test('#4135 successor receipt refuses request replay and protection drift',()=>{
+ const changes=[
+  x=>{x.receipt.successorRequestId=F.requestId},
+  x=>{x.receipt.requestSha256=F.requestSha256},
+  x=>{x.receipt.previousReceiptSha256='0'.repeat(64)},
+  x=>{x.receipt.originalDispatchPreserved=false},
+  x=>{x.receipt.originalWriterClaimPreserved=false},
+  x=>{x.receipt.failedInstallEffect='UNVERIFIED'},
+  x=>{x.receipt.failedReceiverRunId=12345},
+  x=>{x.receipt.hosts[0].backupVerified=false},
+  x=>{x.receipt.hosts[1].originalClaimPreserved=false},
+  x=>{x.receipt.hosts[1].successorClaimAbsent=false},
+  x=>{x.receipt.hosts[0].scopeSha256='c'.repeat(64)},
+  x=>{x.receipt.hosts[0].host='PC'},
+  x=>{x.policy.businessApprovalSha256='0'.repeat(64)},
+  x=>{x.policy.installedControllerSha='0'.repeat(40)},
+  x=>{x.policy.nativeWriterBExecutionEnabled=false},
+  x=>{x.policy.sourceHeadSha=FIRST_SOURCE_HEAD}
+ ];
+ for(const mutate of changes){
+  const x=successorProofFixture();mutate(x);
+  assert.throws(()=>verifyActivated4135SuccessorReceipt(x.receipt,x.policy,{
+   priorReceiptBytes:x.prevBytes}),/NATIVE_POLICY_SUCCESSOR_.*_STOP/);
+ }
+});
+test('#4135 successor publisher denies forged proof or remote prior bytes',async()=>{
+ const x=successorProofFixture();
+ await assert.rejects(()=>verifyNativeInstalledProof('B_WRITER_SOURCE',
+  {...x.proof,successorRequestId:F.requestId},{getJson:x.getJson}));
+ await assert.rejects(()=>verifyNativeInstalledProof('B_WRITER_SOURCE',
+  {...x.proof,previousEffectKey:'0'.repeat(64)},{getJson:x.getJson}));
+ await assert.rejects(()=>verifyNativeInstalledProof('B_WRITER_SOURCE',
+  x.proof,{getJson:async route=>{
+   if(route==='contents/'+PREV.receiptPath+'?ref=main')throw Error('unavailable');
+   return x.getJson(route);
+  }}));
+ await assert.rejects(()=>verifyNativeInstalledProof('B_WRITER_SOURCE',
+  x.proof,{getJson:async route=>{
+   if(route==='contents/'+PREV.receiptPath+'?ref=main')
+    return {type:'file',path:PREV.receiptPath,encoding:'base64',
+     content:Buffer.from('{}').toString('base64')};
+   return x.getJson(route);
+  }}));
+ await assert.rejects(()=>verifyNativeInstalledProof('B_WRITER_SOURCE',
+  x.proof,{getJson:async route=>{
+   if(route==='contents/'+x.proof.installationReceiptPath+'?ref=main')
+    return {type:'file',path:x.proof.installationReceiptPath,encoding:'base64',
+     content:Buffer.from('{}').toString('base64')};
+   return x.getJson(route);
+  }}));
 });
