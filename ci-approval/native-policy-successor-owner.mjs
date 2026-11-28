@@ -3,7 +3,8 @@
 import {
   POLICY_INSTALL as F, ACTIVATED_4135_PREIMAGE as PREV,
   policyDigest as hash, isFresh4135SuccessorRequestId,
-  reviewActivatedWriter4135Successor, makeActivated4135SuccessorProof
+  reviewActivatedWriter4135Successor, makeActivated4135SuccessorProof,
+  verifyActivated4135SuccessorReceipt
 } from './native-policy-install.mjs';
 
 const need=(value,code)=>{if(!value)throw Error(code)};
@@ -170,4 +171,102 @@ export function finalize4135ActivatedSuccessor({packagePlan,hostReports,
     proofBytes:Buffer.from(JSON.stringify(proof)+'\n'),
     status:'RECEIPT_READY_NOT_PUBLISHED',variablesChanged:false,dispatched:false
   });
+}
+
+
+// Read-only reconciliation of a generation that has already been activated
+// and whose Publisher effect has been consumed. It creates no next request,
+// Owner package, installation, policy change, or dispatch authority.
+export function review4135ConsumedActiveGeneration({
+ scopeBytes,proofBytes,receiptBytes,priorReceiptBytes,dispatchBytes,receiverEvidence
+}={}){
+ const stop=code=>{throw Error('NATIVE_POLICY_ACTIVE_GENERATION_'+code+'_STOP')};
+ const scope=parseCanonicalScope(scopeBytes,'NATIVE_POLICY_ACTIVE_GENERATION_SCOPE_STOP');
+ let proof,receipt,dispatch;
+ try{
+  proof=JSON.parse(Buffer.from(proofBytes).toString('utf8'));
+  receipt=JSON.parse(Buffer.from(receiptBytes).toString('utf8'));
+  dispatch=JSON.parse(Buffer.from(dispatchBytes).toString('utf8'));
+ }catch{stop('JSON')}
+ need(Buffer.isBuffer(proofBytes)&&proofBytes.length<=65536&&
+  Buffer.from(JSON.stringify(proof)+'\n').equals(proofBytes),
+  'NATIVE_POLICY_ACTIVE_GENERATION_PROOF_BYTES_STOP');
+ need(Buffer.isBuffer(receiptBytes)&&receiptBytes.length<=65536&&
+  hash(receiptBytes)===proof.installationReceiptSha256&&
+  proof.schema==='ZGMINI_CI_NATIVE_POLICY_SUCCESSOR_PROOF_V1'&&
+  proof.effect==='B_WRITER_SOURCE'&&
+  proof.installationReceiptPath==='results/'+receipt.installationRequestId+'.json'&&
+  proof.installationRequestId===receipt.installationRequestId&&
+  proof.successorRequestId===receipt.successorRequestId&&
+  proof.previousReceiptSha256===PREV.receiptSha256&&
+  proof.previousEffectKey===PREV.effectKey,
+  'NATIVE_POLICY_ACTIVE_GENERATION_PROOF_RECEIPT_STOP');
+ const policy=scope.value.policy;
+ need(receipt.hosts?.length===2&&
+  receipt.hosts[0].scopeSha256===hash(scopeBytes)&&
+  receipt.hosts[1].scopeSha256===hash(scopeBytes)&&
+  hash(JSON.stringify(policy))===proof.nativePolicySha256&&
+  proof.nativePolicySha256===receipt.nativePolicySha256&&
+  proof.actualControllerSha===policy.installedControllerSha&&
+  receipt.actualControllerSha===policy.installedControllerSha&&
+  hash(scope.approval)===receipt.approvalSha256&&
+  hash(scope.request)===policy.approvedRequestSha256,
+  'NATIVE_POLICY_ACTIVE_GENERATION_SCOPE_PROOF_STOP');
+ verifyActivated4135SuccessorReceipt(receipt,policy,{
+  priorReceiptBytes,requestBytes:scope.request
+ });
+ const request=JSON.parse(scope.request.toString('utf8'));
+ need(request.requestId===receipt.successorRequestId&&
+  request.approvalManifestPath===F.approvalPath&&
+  request.approvalManifestSha256===F.approvalSha256&&
+  request.operation==='pc-writer-source-install'&&
+  request.controlRepository==='ansqhd5774-Choi/zgmini-pc-control',
+  'NATIVE_POLICY_ACTIVE_GENERATION_REQUEST_STOP');
+ const key=hash(JSON.stringify(['B_WRITER_SOURCE',
+  policy.businessApprovalSha256,policy.approvedRequestSha256]));
+ need(dispatch?.schema==='ZGMINI_CI_NATIVE_DISPATCH_RECEIPT_V1'&&
+  dispatch.phase==='DISPATCH_ACCEPTED_NOT_EXECUTED'&&
+  dispatch.effect==='B_WRITER_SOURCE'&&
+  dispatch.receiver==='.github/workflows/ci-approved-writer-b-once.yml'&&
+  dispatch.ref==='main'&&dispatch.effectKey===key&&
+  dispatch.inputs?.effect_key===key&&
+  dispatch.inputs?.request_sha256===policy.approvedRequestSha256&&
+  dispatch.inputs?.approval_sha256===policy.businessApprovalSha256&&
+  /^[1-9]\d*$/.test(dispatch.inputs?.source_run_id??'')&&
+  dispatch.inputs?.source_attempt==='1'&&
+  Number.isSafeInteger(dispatch.downstreamRunId),
+  'NATIVE_POLICY_ACTIVE_GENERATION_DISPATCH_STOP');
+ const e=receiverEvidence;
+ need(e&&e.runId===dispatch.downstreamRunId&&
+  e.workflowId===431989246&&
+  e.workflowPath==='.github/workflows/ci-approved-writer-b-once.yml'&&
+  e.event==='workflow_dispatch'&&e.actor==='github-actions[bot]'&&
+  e.runAttempt===1&&e.conclusion==='failure'&&
+  Number.isSafeInteger(e.sourceRunId)&&
+  e.sourceRunId===Number(dispatch.inputs.source_run_id)&&
+  e.sourceAttempt===1&&e.installedControlVerified===true&&
+  e.candidateCheckout==='SUCCESS'&&e.executeStep==='FAILED',
+  'NATIVE_POLICY_ACTIVE_GENERATION_RECEIVER_STOP');
+ let result;
+ try{result=JSON.parse(e.resultBytes.toString('utf8'))}catch{stop('RESULT')}
+ need(Buffer.isBuffer(e.resultBytes)&&
+  result.requestId===request.requestId&&
+  result.status==='WRITER_B_PREFLIGHT_STOP'&&
+  result.code==='WRITER_B_CANDIDATE_DRIFT_STOP'&&
+  result.retry==='READ_ONLY_RECONCILE_NO_REEXECUTE'&&
+  e.writerClaimCreated===false&&e.backupCreated===false&&
+  e.writerTransactionReached===false,
+  'NATIVE_POLICY_ACTIVE_GENERATION_EFFECT_STOP');
+ return Object.freeze({
+  state:'ACTIVE_GENERATION_CONSUMED_PREFLIGHT_FAILED',
+  requestId:request.requestId,effectKey:key,
+  sourceRunId:e.sourceRunId,receiverRunId:e.runId,
+  currentScopeSha256:hash(scopeBytes),currentProofSha256:hash(proofBytes),
+  currentReceiptSha256:hash(receiptBytes),
+  previousReceiptSha256:proof.previousReceiptSha256,
+  writerEffect:'NOT_STARTED',writerClaim:'NOT_CREATED',backup:'NOT_CREATED',
+  publisherEffect:'CONSUMED',canPrepareNextRequest:false,
+  canInstall:false,canDispatch:false,canReexecute:false,
+  next:'READ_ONLY_RECONCILE_ONLY'
+ });
 }
