@@ -50,6 +50,8 @@ const noAuthority={schema:'ZGMINI_PUBLIC_PC_JOB_REVIEW_V1',
   operationalWrites:0,executionAuthorized:false,selfHostedAuthorized:false,
   controllerBAuthorized:false,approvalVerified:false,sourceOnly:true};
 const blocked=code=>({...noAuthority,status:'BLOCKED',code});
+// Fixed classifications only: never expose body values, paths or digests on denial.
+const deniedContract=reason=>({...blocked('PUBLIC_PC_JOB_CONTRACT_DENIED'),contractReason:reason});
 
 export function assessPublicPcJobCandidate({event,env}={}) {
   if(env?.GITHUB_REPOSITORY!==REPO||env.GITHUB_EVENT_NAME!=='issues'||
@@ -82,10 +84,11 @@ export function assessPublicPcJobCandidate({event,env}={}) {
   try {request=JSON.parse(body);}
   catch{return blocked('PUBLIC_PC_JOB_BODY_INVALID');}
   // Compact roundtrip disallows duplicate keys, hidden extra data and aliases.
-  if(!request||typeof request!=='object'||Array.isArray(request)||
-     body!==JSON.stringify(request)||
-     FIELDS.some(field=>!Object.hasOwn(request,field)))
-    return blocked('PUBLIC_PC_JOB_CONTRACT_DENIED');
+  if(!request||typeof request!=='object'||Array.isArray(request))
+    return deniedContract('OBJECT_SHAPE');
+  if(body!==JSON.stringify(request))return deniedContract('NON_COMPACT_BODY');
+  if(FIELDS.some(field=>!Object.hasOwn(request,field)))
+    return deniedContract('REQUIRED_FIELDS');
   // Match the installed Controller's bounded, already-supported scoped A
   // shape. This observer verifies syntax only; the credential-isolated
   // installed stager remains the sole authority for actual manifest bytes.
@@ -99,14 +102,15 @@ export function assessPublicPcJobCandidate({event,env}={}) {
     typeof request.preimageManifestSha256==='string'&&
     /^[0-9a-f]{64}$/.test(request.preimageManifestSha256);
   if(Object.keys(request).length!==FIELDS.length&&!scopedPreimage)
-    return blocked('PUBLIC_PC_JOB_CONTRACT_DENIED');
-  if(request.schema!=='ZGMINI_PC_JOB_V1'||
-     !REQUEST_ID.test(request.requestId??'')||
-     !CHAT_ID.test(request.chatId??'')||
-     !isPublicAReviewScope(issue,request)||
-     request.sourceRepository!==SOURCE_REPO||
-     request.sourceBranch!=='main'||!SHA40.test(request.sourceSha??''))
-    return blocked('PUBLIC_PC_JOB_CONTRACT_DENIED');
+    return deniedContract(request.operation==='writer-install-preimage-readonly'?
+      'SCOPED_PREIMAGE_SHAPE':'FIELD_COUNT');
+  if(request.schema!=='ZGMINI_PC_JOB_V1')return deniedContract('SCHEMA');
+  if(!REQUEST_ID.test(request.requestId??''))return deniedContract('REQUEST_ID');
+  if(!CHAT_ID.test(request.chatId??''))return deniedContract('CHAT_ID');
+  if(!isPublicAReviewScope(issue,request))return deniedContract('OPERATION_OR_TITLE_SCOPE');
+  if(request.sourceRepository!==SOURCE_REPO)return deniedContract('SOURCE_REPOSITORY');
+  if(request.sourceBranch!=='main')return deniedContract('SOURCE_BRANCH');
+  if(!SHA40.test(request.sourceSha??''))return deniedContract('SOURCE_SHA');
   // A candidate proves only shape and webhook origin, NOT installed source,
   // current PC state, a unique request claim, or the permission to execute.
   return {...noAuthority,status:'CANDIDATE_ONLY',code:'PUBLIC_PC_JOB_READONLY_CANDIDATE',
