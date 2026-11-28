@@ -470,7 +470,7 @@ test('native Git subprocess environment ignores inherited repository and index r
  assert.equal(execFileSync('git',['-C',candidate,'status','--porcelain=v1','--untracked-files=all'],
   {encoding:'utf8',env:redirected}).trim(),'');
  for(const key of Object.keys(redirected))assert.equal(/^GIT_/i.test(key)&&
-  !['GIT_CONFIG_NOSYSTEM','GIT_TERMINAL_PROMPT','GIT_OPTIONAL_LOCKS','GIT_NO_REPLACE_OBJECTS'].includes(key),
+  !['GIT_CONFIG_NOSYSTEM','GIT_CONFIG_GLOBAL','GIT_TERMINAL_PROMPT','GIT_OPTIONAL_LOCKS','GIT_NO_REPLACE_OBJECTS'].includes(key),
   false,key);
 });
 test('Writer B candidate HEAD drift and dirty worktree produce separate fail-closed codes',()=>{
@@ -483,4 +483,24 @@ test('Writer B candidate HEAD drift and dirty worktree produce separate fail-clo
  assert.match(adapter,/isolatedGitEnvironment\(process\.env\)/);
  assert.match(execute,/import \{isolatedGitEnvironment\} from '\.\.\/writer-b\/git-environment\.mjs'/);
  assert.equal([...execute.matchAll(/env:isolatedGitEnvironment\(process\.env\)/g)].length,2);
+});
+
+test('isolated Git allows only explicit commit identity overrides and disables global config',()=>{
+ const env=isolatedGitEnvironment({
+  ...process.env,GIT_CONFIG_GLOBAL:'C:\\unsafe\\global.gitconfig',
+  GIT_CONFIG_COUNT:'1',GIT_CONFIG_KEY_0:'core.worktree',
+  GIT_CONFIG_VALUE_0:'C:\\redirected',GIT_DIR:'C:\\redirected\\.git'
+ },{
+  GIT_AUTHOR_NAME:'ZGMINI Approved Writer B',
+  GIT_AUTHOR_EMAIL:'writer-b@localhost',
+  GIT_COMMITTER_NAME:'ZGMINI Approved Writer B',
+  GIT_COMMITTER_EMAIL:'writer-b@localhost'
+ });
+ assert.equal(env.GIT_CONFIG_GLOBAL,process.platform==='win32'?'NUL':'/dev/null');
+ assert.equal(env.GIT_CONFIG_COUNT,undefined);
+ assert.equal(env.GIT_DIR,undefined);
+ assert.equal(env.GIT_AUTHOR_NAME,'ZGMINI Approved Writer B');
+ assert.equal(env.GIT_COMMITTER_EMAIL,'writer-b@localhost');
+ assert.throws(()=>isolatedGitEnvironment(process.env,{GIT_DIR:'C:\\redirected'}),
+  {code:'WRITER_B_GIT_ENV_OVERRIDE_STOP'});
 });
