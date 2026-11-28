@@ -45,12 +45,19 @@ test('#4135 successor Owner plan requires authenticated active predecessor evide
 });
 
 test('#4135 successor Owner finalization refuses partial host evidence',()=>{
+ const requestBytes=originalRequest;
+ const scopeBytes=Buffer.from(JSON.stringify({
+  schema:'ZGMINI_CI_NATIVE_READONLY_SCOPE_V1',
+  policy:{approvedRequestSha256:hash(requestBytes)},
+  approvalBytesBase64:Buffer.from('approved').toString('base64'),
+  requestBytesBase64:requestBytes.toString('base64')
+ })+'\\n');
  const plan={
   schema:'ZGMINI_NATIVE_POLICY_SUCCESSOR_OWNER_PACKAGE_V1',
   state:'REVIEWED_NOT_INSTALLED',canInstall:false,canDispatch:false,
-  scopeBytes:Buffer.from('{}'),scopeSha256:hash(Buffer.from('{}'))
+  scopeBytes,scopeSha256:hash(scopeBytes),requestSha256:hash(requestBytes)
  };
  assert.throws(()=>finalize4135ActivatedSuccessor({
-  packagePlan:plan,hostReports:[{host:'PC'}]
- }),/NATIVE_POLICY_SUCCESSOR_PACKAGE_STOP/);
+  packagePlan:plan,hostReports:[{host:'PC'},{}]
+ }),/NATIVE_POLICY_SUCCESSOR_HOST_REPORT_STOP/);
 });
