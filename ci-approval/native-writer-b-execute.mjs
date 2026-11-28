@@ -79,7 +79,7 @@ export function safeApprovedManifest(root,relative){
  // the immutable Git blob, not the platform-converted worktree view.
  const canonical=spawnSync('git',['-C',root,'cat-file','blob','HEAD:'+relative],{
   encoding:'buffer',shell:false,windowsHide:true,timeout:15000,maxBuffer:131072,
-  env:{...process.env,GIT_NO_REPLACE_OBJECTS:'1'}
+  env:isolatedGitEnvironment(process.env)
  });
  need(canonical.status===0&&canonical.error===undefined&&
   Buffer.isBuffer(canonical.stdout)&&canonical.stdout.length>200&&
