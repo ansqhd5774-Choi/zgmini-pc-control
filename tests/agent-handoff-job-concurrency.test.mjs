@@ -233,6 +233,6 @@ test('candidate selector declares one least-privilege permissions block per job'
   const board=yaml.slice(yaml.indexOf('  authenticated-readonly-board-after-selection:'));
   assert.equal((selector.match(/^    permissions:$/gm)||[]).length,1);
   assert.equal((board.match(/^    permissions:$/gm)||[]).length,1);
-  assert.match(selector,/contents: read\\s+issues: write/);
-  assert.match(board,/contents: read\\s+issues: read\\s+pull-requests: read/);
+  assert.match(selector,/contents: read\s+issues: write/);
+  assert.match(board,/contents: read\s+issues: read\s+pull-requests: read/);
 });
