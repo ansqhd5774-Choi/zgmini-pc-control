@@ -1,0 +1,28 @@
+name: Public Source CI Windows Migration Tests
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/automation-status-readonly-source-tests.yml'
+      - '.github/workflows/controller-d05-source-readonly-tests.yml'
+      - '.github/workflows/core092-writer-b-source-ci.yml'
+      - 'tests/public-source-ci-windows-migration.test.mjs'
+      - '.github/workflows/public-source-ci-windows-migration-tests.yml'
+permissions:
+  contents: read
+concurrency:
+  group: public-source-ci-windows-migration-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  workflow-boundaries:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Verify Windows source CI moved off private self-hosted runners
+        run: node --test tests/public-source-ci-windows-migration.test.mjs
