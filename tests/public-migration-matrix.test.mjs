@@ -33,8 +33,9 @@ test('no Private-only host workflow is automatically marked Public-enabled', () 
 test('self-hosted Public pull request path is explicitly escalated for review', () => {
   const row = matrix.workflows.find(x => x.file === 'agent-handoff-pr-evidence.yml');
   assert.ok(row);
-  assert.equal(row.classification, 'PUBLIC_SELFHOSTED_REVIEW');
-  assert.match(row.next_action, /external Fork/i);
+  assert.equal(row.classification, 'PUBLIC_OWNER_GATED_SELFHOSTED_ISOLATED');
+  assert.match(row.observed, /PR author Owner/);
+  assert.match(row.next_action, /low-privilege spare PC/);
 });
 
 test('workflow file names and source hashes are unique', () => {
