@@ -1,10 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import path from 'node:path';
-import './controller-operating-audit-selective.test.mjs';
-import './controller-operating-audit-b-manifest.test.mjs';
-import './controller-audit-public-b-operator-once.test.mjs';
-import './controller-audit-lineage-approval.test.mjs';
 import {summarizeAutomation,dedicatedPcRunnersOnline,classifyRunnerQueryError,scopedRunnerRosterCliOptions,safeRuntimeSignals,operatingPcRunnerEvidence,inspectWatchdogReadOnly,summarizeSupervisorReadOnly,summarizeRequestedRecoveryEvidence,summarizeRequestProgress} from '../tools/automation-status.mjs';
 import {inspectControllerOperatingAuditReadonly} from '../controller/operations.mjs';
 const healthy=()=>({installLock:{held:false},actualControllerSha:'a'.repeat(40),
@@ -145,18 +141,26 @@ test('missing, offline and unrelated runner errors retain scoped diagnosis',()=>
  assert.equal(blocked.next,'USE_CONTROLLER_RECOVERY_RUNBOOK');
 });
 
-test('010 status CI covers direct status imports and verifies isolated host before tests',()=>{
+test('010 status CI uses read-only GitHub-hosted Windows and never reaches an operational PC runner',()=>{
  const workflow=readFileSync(new URL('../.github/workflows/automation-status-readonly-source-tests.yml',import.meta.url),'utf8');
  for(const dependency of [
   'tools/automation-status.mjs','tools/maintenance-lock.mjs','tools/update.mjs',
   'tools/runner-watchdog.mjs','tests/automation-status.test.mjs',
   'tests/runner-watchdog.test.mjs'
  ])assert.ok(workflow.includes("      - '"+dependency+"'"),dependency);
- const host=workflow.indexOf('      - name: Confirm isolated CI host');
- const test=workflow.indexOf('      - name: Run automation status read-only regression tests');
- assert.ok(host>=0 && test>host);
- assert.match(workflow,/cancel-in-progress: true/);
- assert.match(workflow,/permissions:\r?\n  contents: read/);
+ for(const required of [
+  'github.event.repository.private == false',
+  'github.event.pull_request.base.ref == \'main\'',
+  'github.event.pull_request.head.repo.full_name == github.repository',
+  'github.event.pull_request.user.login == \'ansqhd5774-Choi\'',
+  'runs-on: windows-latest',
+  'ref: ${{ github.event.pull_request.head.sha }}',
+  'fetch-depth: 1','persist-credentials: false',
+  'node --test --test-concurrency=1 tests/automation-status.test.mjs tests/runner-watchdog.test.mjs'
+ ])assert.ok(workflow.includes(required),required);
+ assert.ok(workflow.includes('permissions:')&&workflow.includes('contents: read'));
+ for(const forbidden of ['self-hosted','DESKTOP-N62L0NG','GITHUB_TOKEN:','secrets.'])
+  assert.equal(workflow.includes(forbidden),false,forbidden);
 });
 
 test('runner status report includes exactly six fixed operating seats, not other registered computers',()=>{
