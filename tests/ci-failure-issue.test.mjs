@@ -86,6 +86,43 @@ test('tracked workflows and intake permission are fixed, without schedule or PC 
  assert.doesNotMatch(yml,/schedule:|issue_comment:|workflow_dispatch:|pc-job\.yml/);
 });
 
+test('Public Controller B workflow_run failures are authenticated and recorded',async()=>{
+ const publicRepository={id:1442936296,full_name:REPO,private:false,
+  owner:{id:327938088,login:'ansqhd5774-Choi'}};
+ const run={id:456789,run_attempt:1,workflow_id:430972394,
+  name:'ZGMINI CI Controller B Submission',
+  path:'.github/workflows/ci-approval-controller-b.yml',
+  head_sha:'d'.repeat(40),event:'workflow_run',status:'completed',conclusion:'failure',
+  repository:publicRepository,head_repository:publicRepository};
+ const calls=[];
+ const request=async(resource,{method='GET',body}={})=>{
+  calls.push({resource,method,body});
+  if(resource==='actions/runs/456789/attempts/1')return structuredClone(run);
+  if(resource==='actions/runs/456789/attempts/1/jobs?per_page=100')
+   return {total_count:1,jobs:[{id:987,name:'observe-public-source',conclusion:'failure',
+    steps:[{number:4,name:'Verify Public source CI completion from independent read-only run',
+     conclusion:'failure'}]}]};
+  if(resource==='issues?state=open&per_page=100&page=1')return [];
+  if(resource==='issues?state=closed&per_page=100&page=1')return [];
+  if(resource==='issues'&&method==='POST')return {number:6203,body:body.body};
+  if(resource==='issues/6203')return {number:6203,body:bodyForCreated};
+  throw Error('unexpected route '+method+' '+resource);
+ };
+ let bodyForCreated='';
+ const wrapped=async(resource,opts={})=>{
+  const result=await request(resource,opts);
+  if(resource==='issues'&&opts.method==='POST')bodyForCreated=opts.body.body;
+  return result;
+ };
+ const result=await triage({event:{action:'completed',repository:publicRepository,workflow_run:run},
+  request:wrapped});
+ assert.deepEqual(result,{state:'CREATED',issue:6203});
+ assert.ok(calls.some(x=>x.resource==='actions/runs/456789/attempts/1'));
+ assert.ok(calls.some(x=>x.resource==='actions/runs/456789/attempts/1/jobs?per_page=100'));
+ assert.ok(bodyForCreated.includes('ZGMINI CI Controller B Submission'));
+ assert.ok(bodyForCreated.includes('Run 456789')||bodyForCreated.includes('actions/runs/456789'));
+});
+
 test('timed out second attempt records the exact attempt and timeout metadata',async()=>{
  const calls=[];
  const issue={number:6201,user:{login:'github-actions[bot]'}};
