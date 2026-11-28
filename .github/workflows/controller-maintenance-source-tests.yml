@@ -282,6 +282,8 @@ on:
       - 'tests/public-source-ci-guard.test.mjs'
       - 'tools/public-pc-job-candidate.mjs'
       - 'tests/public-pc-job-candidate.test.mjs'
+      - 'ci-approval/native-policy-successor-owner.mjs'
+      - 'tests/ci-native-policy-successor-owner.test.mjs'
       - '.github/workflows/controller-maintenance-source-tests.yml'
 permissions:
   contents: read
@@ -314,6 +316,13 @@ jobs:
         run: |
           node --check tools/public-source-ci-guard.mjs
           node tools/public-source-ci-guard.mjs
+      - name: Verify activated Writer B host swap packet guards independently
+        run: |
+          node --test --test-concurrency=1 tests/ci-native-policy-successor-host-swap.test.mjs
+      - name: Verify activated Writer B successor Owner guards independently
+        run: |
+          node --check ci-approval/native-policy-successor-owner.mjs
+          node --test --test-concurrency=1 tests/ci-native-policy-successor-owner.test.mjs
       - name: Verify public source/runner isolation and deferred B approval
         run: |
           node --test --test-concurrency=1 tests/public-source-ci-guard.test.mjs
@@ -412,6 +421,11 @@ jobs:
         run: |
           node --check ci-approval/native-publisher-entry.mjs
           node --test --test-concurrency=1 tests/ci-native-publisher-entry.test.mjs
+      - name: Verify activated Writer B successor Owner transition planning
+        if: hashFiles('ci-approval/native-policy-successor-owner.mjs', 'tests/ci-native-policy-successor-owner.test.mjs') != ''
+        run: |
+          node --check ci-approval/native-policy-successor-owner.mjs
+          node --test --test-concurrency=1 tests/ci-native-policy-successor-owner.test.mjs
       - name: Verify pinned fixed A operational execution adapter without PC effects
         if: hashFiles('ci-approval/native-a-execute.mjs') != '' && hashFiles('tests/ci-native-a-execute.test.mjs') != ''
         run: |
@@ -656,3 +670,33 @@ jobs:
           if not "%ERRORLEVEL%"=="2" exit /b 9
           findstr /c:"INVALID_PID" "%RUNNER_TEMP%\watchdog-origin-denied.txt" >nul
           if errorlevel 1 exit /b 10
+  successor-windows-powershell-parse:
+    if: >-
+      github.repository == 'ansqhd5774-Choi/zgmini-pc-control' &&
+      github.event.repository.private == false &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.login == 'ansqhd5774-Choi'
+    runs-on: windows-latest
+    timeout-minutes: 2
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Parse activated successor operator packet with Windows PowerShell 5.1
+        shell: powershell
+        run: |
+          $errors = $null
+          $tokens = $null
+          [System.Management.Automation.Language.Parser]::ParseFile(
+            "tools/operator-packets/NATIVE_WRITER_B_SUCCESSOR_POLICY_SWAP_V2.ps1",
+            [ref]$tokens,
+            [ref]$errors
+          ) | Out-Null
+          if ($errors.Count -gt 0) {
+            $errors | ForEach-Object { Write-Error $_ }
+            exit 1
+          }
+          Write-Output "WINDOWS_POWERSHELL_51_AST_PARSE=PASS"

@@ -1,0 +1,88 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {POLICY_INSTALL as F,policyDigest as hash} from '../ci-approval/native-policy-install.mjs';
+import {
+ make4135SuccessorRequestBytes,prepare4135ActivatedSuccessor,
+ finalize4135ActivatedSuccessor
+} from '../ci-approval/native-policy-successor-owner.mjs';
+
+const originalRequest=Buffer.from(JSON.stringify({
+ schema:'ZGMINI_PC_WRITER_SOURCE_B_REQUEST_V1',
+ requestId:F.requestId,
+ chatId:'a67cd0f6-508a-4a73-87e3-88174bd8e52e',
+ operation:'pc-writer-source-install',
+ controlRepository:'ansqhd5774-Choi/zgmini-pc-control',
+ approvalManifestPath:F.approvalPath,
+ approvalManifestSha256:F.approvalSha256
+}));
+
+test('#4135 successor request changes only the consumed request UUID',()=>{
+ const next=make4135SuccessorRequestBytes({
+  originalRequestBytes:originalRequest,
+  successorRequestId:'11111111-1111-4111-8111-111111111111'
+ });
+ const parsed=JSON.parse(next.bytes);
+ assert.equal(next.sha256,hash(next.bytes));
+ assert.equal(parsed.requestId,next.requestId);
+ assert.deepEqual({...parsed,requestId:F.requestId},JSON.parse(originalRequest));
+ assert.equal(hash(Buffer.from(JSON.stringify({...parsed,requestId:F.requestId}))),F.requestSha256);
+});
+
+test('#4135 successor request refuses consumed, malformed and modified inputs',()=>{
+ for(const id of [F.requestId,'d1e33802-9e86-4b4b-ae20-6cfdb0c2c2b8','bad']) {
+  assert.throws(()=>make4135SuccessorRequestBytes({originalRequestBytes:originalRequest,successorRequestId:id}),
+   /NATIVE_POLICY_SUCCESSOR_REQUEST_ID_STOP/);
+ }
+ const changed=Buffer.from(JSON.stringify({...JSON.parse(originalRequest),operation:'other'}));
+ assert.throws(()=>make4135SuccessorRequestBytes({
+  originalRequestBytes:changed,successorRequestId:'11111111-1111-4111-8111-111111111111'
+ }),/NATIVE_POLICY_SUCCESSOR_ORIGINAL_REQUEST_STOP/);
+});
+
+test('#4135 successor Owner plan requires authenticated active predecessor evidence',()=>{
+ assert.throws(()=>prepare4135ActivatedSuccessor({}),/NATIVE_POLICY_SUCCESSOR_OLD_SCOPE_STOP/);
+ assert.throws(()=>finalize4135ActivatedSuccessor({}),/NATIVE_POLICY_SUCCESSOR_PACKAGE_STOP/);
+});
+
+test('#4135 successor Owner finalization refuses partial host evidence',()=>{
+ const requestBytes=originalRequest;
+ const approvalBytes=fs.readFileSync(new URL('../'+F.approvalPath,import.meta.url));
+ const scopeBytes=Buffer.from(JSON.stringify({
+  schema:'ZGMINI_CI_NATIVE_READONLY_SCOPE_V1',
+  policy:{approvedRequestSha256:hash(requestBytes)},
+  approvalBytesBase64:approvalBytes.toString('base64'),
+  requestBytesBase64:requestBytes.toString('base64')
+ })+'\n');
+ const plan={
+  schema:'ZGMINI_NATIVE_POLICY_SUCCESSOR_OWNER_PACKAGE_V1',
+  state:'REVIEWED_NOT_INSTALLED',canInstall:false,canDispatch:false,
+  scopeBytes,scopeSha256:hash(scopeBytes),requestSha256:hash(requestBytes)
+ };
+ assert.throws(()=>finalize4135ActivatedSuccessor({
+  packagePlan:plan,hostReports:[{host:'PC'},{}]
+ }),/NATIVE_POLICY_SUCCESSOR_HOST_REPORT_STOP/);
+});
+
+test('fresh successor accepts unchanged verified source workflow bytes',()=>{
+ const p={"schema":"ZGMINI_CI_NATIVE_DISPATCH_V1","enabled":true,"effect":"B_WRITER_SOURCE","repositoryVisibility":"public","sourceRunMode":"EVENT_COMPLETION_V1","sourceAttempt":1,"sourceWorkflowId":416355595,"sourceHeadSha":"55e40e183d5d85fa4897e6449f3c8a13161f9adf","sourceWorkflowPath":".github/workflows/controller-maintenance-source-tests.yml","sourceWorkflowBlobSha":"a8f49337200d2e7ce902ab3ecf23d42c811fabe2","receiverWorkflowPath":".github/workflows/ci-approved-writer-b-once.yml","receiverWorkflowBlobSha":"5dfd0a01c05fde78879c46237af8353b1e665f38","businessApprovalSha256":"c4f58408f4360f7d03b9c359cda78ce4602c447d86ff15ad538cdb57d820acda","approvedRequestSha256":"15fe91a91915e10551698de38200ff7c1f354fdae61ce117248b31182c8f35fa","policyRevision":"8c198b3e47e0f8607f080a186560991fbfd71152","installedControllerSha":"15c109dcc2e64a9d2d443f50efc7fe4ce06ff807","nativeWriterBExecutionEnabled":true,"nativeWriterBControlMode":"PINNED_CHECKOUT_V1","nativeWriterBControlSha":"8c198b3e47e0f8607f080a186560991fbfd71152","nativeWriterBAdapterSha256":"e93794b006caa41cd930b9e1f9b7cb81148fa6834d3f094becdc073a5b7a855a"};
+ const approval=fs.readFileSync(new URL('../'+F.approvalPath,import.meta.url));
+ const oldScopeBytes=Buffer.from(JSON.stringify({schema:'ZGMINI_CI_NATIVE_READONLY_SCOPE_V1',policy:p,approvalBytesBase64:approval.toString('base64'),requestBytesBase64:originalRequest.toString('base64')})+'\n');
+ assert.equal(hash(oldScopeBytes),'270193a4fd8b5ccd244bcd664cf3d5f2b4bdbba3a2008554b1ec213041f27e41');
+ const id='11111111-1111-4111-8111-111111111111';
+ const request=make4135SuccessorRequestBytes({originalRequestBytes:originalRequest,successorRequestId:id});
+ const oldProof={schema:'ZGMINI_CI_NATIVE_POLICY_INSTALLED_PROOF_V1',effect:'B_WRITER_SOURCE',nativePolicySha256:hash(JSON.stringify(p)),policy:p,actualControllerSha:p.installedControllerSha,installationReceiptSha256:'a5243e0fe55c1bca18def241ec08a66eaac79ce099ac610f0512e56947f26c57',installationReceiptPath:'results/native-policy-656f5fa9-5ba0-4b52-b70c-fc0c6e3576ab.json'};
+ const key=hash(JSON.stringify(['B_WRITER_SOURCE',p.businessApprovalSha256,p.approvedRequestSha256]));
+ const priorDispatch={schema:'ZGMINI_CI_NATIVE_DISPATCH_RECEIPT_V1',phase:'DISPATCH_ACCEPTED_NOT_EXECUTED',effect:'B_WRITER_SOURCE',effectKey:key,inputs:{effect_key:key,request_sha256:p.approvedRequestSha256,approval_sha256:p.businessApprovalSha256,source_run_id:'46153862987',source_attempt:'1'},downstreamRunId:46153936719};
+ const receiverRun={id:46153936719,status:'completed',conclusion:'failure',run_attempt:1,event:'workflow_dispatch'};
+ const receiverJobs=[{name:'verify-native-receiver',conclusion:'failure',steps:[
+ ['Independently verify CI receiver scope without PC execution','success'],
+ ['Verify installed native Writer B grant and emit exact approved candidate','failure'],
+ ['Checkout only the independently approved Writer B candidate SHA','skipped'],
+ ['Execute existing Writer B CAS lease and rollback transaction once','skipped']
+ ].map(([name,conclusion])=>({name,conclusion}))}];
+ const nextPolicy={...p,approvedRequestSha256:request.sha256,policyRevision:'a'.repeat(40),nativeWriterBControlSha:'a'.repeat(40),nativeWriterBAdapterSha256:'b'.repeat(64),sourceHeadSha:'c'.repeat(40)};
+ const result=prepare4135ActivatedSuccessor({oldScopeBytes,oldProof,priorDispatch,receiverRun,receiverJobs,successorRequestId:id,nextPolicy});
+ assert.equal(result.state,'REVIEWED_NOT_INSTALLED');assert.equal(result.canDispatch,false);
+ assert.equal(JSON.parse(result.scopeBytes).policy.sourceWorkflowBlobSha,p.sourceWorkflowBlobSha);
+});
