@@ -9,7 +9,7 @@ import {readNativeScope} from './native-receiver-observe.mjs';
 import {nativeVisibilityMatches,publicWriterEventOptIn} from './native-visibility.mjs';
 import {dispatchApprovedCiEffect,createCiNativeReceiptStore} from './native-dispatch.mjs';
 import {verifyIndependentPolicyReceipt,verifyActivated4135SuccessorReceipt,
- ACTIVATED_4135_PREIMAGE,isFresh4135SuccessorRequestId} from './native-policy-install.mjs';
+ ACTIVATED_4135_PREIMAGE} from './native-policy-install.mjs';
 
 const REPO='ansqhd5774-Choi/zgmini-pc-control',REPO_ID=1442936296;
 const RECEIVERS=Object.freeze({
@@ -52,7 +52,8 @@ function validateNativeInstalledProof(effect,v){
      digest(JSON.stringify(v.policy))!==v.nativePolicySha256)
    fail('CI_NATIVE_PROOF_INVALID');
   if(v.schema==='ZGMINI_CI_NATIVE_POLICY_SUCCESSOR_PROOF_V1'&&
-     (!isFresh4135SuccessorRequestId(v.successorRequestId)||
+     (!/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(v.successorRequestId??'')||
+      v.successorRequestId==='db6a4814-d8ea-5343-9539-cf797835c231'||
       v.previousReceiptSha256!==ACTIVATED_4135_PREIMAGE.receiptSha256||
       v.previousEffectKey!==ACTIVATED_4135_PREIMAGE.effectKey))
    fail('CI_NATIVE_SUCCESSOR_PROOF_INVALID');
@@ -137,7 +138,7 @@ function decodeContents(f,pathValue){
  if(bytes.length<2||bytes.length>65536)fail('CI_NATIVE_PROOF_GITHUB_RECEIPT_INVALID');
  return bytes;
 }
-export async function verifyNativeInstalledProof(effect,proof,{getJson,requestBytes}={}){
+export async function verifyNativeInstalledProof(effect,proof,{getJson}={}){
  if(proof?.effect!==effect||typeof getJson!=='function')
   fail('CI_NATIVE_PROOF_INDEPENDENT_EVIDENCE_REQUIRED');
  validateNativeInstalledProof(effect,proof);
@@ -158,7 +159,7 @@ export async function verifyNativeInstalledProof(effect,proof,{getJson,requestBy
   const priorBytes=decodeContents(priorFile,ACTIVATED_4135_PREIMAGE.receiptPath);
   if(digest(priorBytes)!==ACTIVATED_4135_PREIMAGE.receiptSha256)
    fail('CI_NATIVE_SUCCESSOR_PRIOR_RECEIPT_MISMATCH');
-  verifyActivated4135SuccessorReceipt(receipt,proof.policy,{priorReceiptBytes:priorBytes,requestBytes});
+  verifyActivated4135SuccessorReceipt(receipt,proof.policy,{priorReceiptBytes:priorBytes});
   if(receipt.installationRequestId!==proof.installationRequestId||
      receipt.successorRequestId!==proof.successorRequestId||
      receipt.previousReceiptSha256!==proof.previousReceiptSha256||
@@ -224,7 +225,7 @@ export async function publishNativeCompletion({effect,event,env,ports}={}){
  // neither an approval grant nor a replacement for the installed SHA pins.
  const approvedPolicy=scope.policy.sourceRunMode==='EVENT_COMPLETION_V1'
   ?{...scope.policy,sourceRunId:event.workflow_run.id}:scope.policy;
- const publishPorts={...ports,readInstalledReceiver:effect=>ports.readInstalledReceiver(effect,scope.requestBytes)};
+ const publishPorts={...ports};
  return dispatchApprovedCiEffect({policy:approvedPolicy,requestBytes:scope.requestBytes,
   ports:publishPorts});
 }
@@ -276,9 +277,9 @@ async function main(){
   readSourceRun:(id,attempt)=>getJson('actions/runs/'+id+'/attempts/'+attempt),
   readSourceWorkflow:(workflow,ref)=>getJson('contents/'+workflow+'?ref='+ref),
   readReceiverWorkflow:workflow=>getJson('contents/'+workflow+'?ref=main'),
-  readInstalledReceiver:async (effect,requestBytes)=>{
+  readInstalledReceiver:async effect=>{
    const proof=local.readNativeInstalledProof(effect);
-   return verifyNativeInstalledProof(effect,proof,{getJson,requestBytes});
+   return verifyNativeInstalledProof(effect,proof,{getJson});
   },
   loadReceipt:store.loadReceipt,saveReceipt:store.saveReceipt,dispatchWorkflow};
  const result=await publishNativeCompletion({effect,event,env,ports});
