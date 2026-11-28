@@ -248,7 +248,9 @@ export const ACTIVATED_4135_PREIMAGE=Object.freeze({
  proofSha256:'cb6b081441bc827ec9c5a9105cc2cf98bd57d881b4eb1b5b69dfd908856cf1a0',
  receiptPath:'results/native-policy-656f5fa9-5ba0-4b52-b70c-fc0c6e3576ab.json',
  receiptSha256:'a5243e0fe55c1bca18def241ec08a66eaac79ce099ac610f0512e56947f26c57',
- effectKey:'287c32ba0ae695f2b17176b48bdbf1828797d04e53f5d6d346ae4f66c7b818b4',
+ // Recompute the public one-shot digest from the original immutable grant.
+ effectKey:policyDigest(JSON.stringify(['B_WRITER_SOURCE',
+  POLICY_INSTALL.approvalSha256,POLICY_INSTALL.requestSha256])),
  failedReceiverRunId:46153936719,
 });
 export function verifyActivated4135SuccessorReceipt(receipt,policy,{priorReceiptBytes}={}){
