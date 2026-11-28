@@ -5,7 +5,7 @@ import {execFileSync} from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {readInstalledControllerSha,recordNativeWriterBFailure,selectNativeWriterControlRoot,safeApprovedManifest,nativeWriterBFailureIdentity} from '../ci-approval/native-writer-b-execute.mjs';
+import {readInstalledControllerSha,recordNativeWriterBFailure,selectNativeWriterControlRoot,safeApprovedManifest} from '../ci-approval/native-writer-b-execute.mjs';
 import {authorizeWriterBNative,assertAuthenticatedWriterBIssue,
  validateWriterBRequestManifest,ISSUE_LABEL}
  from '../writer-b/contract.mjs';
@@ -441,34 +441,4 @@ test('#4135 pinned approval reads exact Git blob despite CRLF worktree materiali
  fs.writeFileSync(path.join(root,...untracked.split('/')),approval);
  assert.throws(()=>safeApprovedManifest(root,untracked),
   {code:'WRITER_B_NATIVE_APPROVAL_SOURCE_STOP'});
-});
-
-
-test('Native B failure identity is reconstructed only from the exact installed scope and dispatch hashes',()=>{
- const repo='ansqhd5774-Choi/zgmini-pc-control';
- const digest=x=>createHash('sha256').update(x).digest('hex');
- const request={schema:'ZGMINI_PC_WRITER_SOURCE_B_REQUEST_V1',
-  requestId:'a1b2c3d4-e5f6-4789-8123-abcdef012345',chatId:'chat-abc123',
-  operation:'pc-writer-source-install',controlRepository:repo,
-  approvalManifestPath:'approvals/writer-updates/native-fixture.json',
-  approvalManifestSha256:''};
- const approval={schema:'ZGMINI_PC_WRITER_SOURCE_B_APPROVAL_V1',status:'APPROVED_B',
-  scope:'PC_WRITER_APPROVED_FILE_OVERLAY_ONLY',runCount:1,candidateSourceSha:'b'.repeat(40)};
- const approvalBytes=Buffer.from(JSON.stringify(approval));
- request.approvalManifestSha256=digest(approvalBytes);
- const requestBytes=Buffer.from(JSON.stringify(request));
- const approvalSha=digest(approvalBytes),requestSha=digest(requestBytes);
- const effectKey=digest(Buffer.from(JSON.stringify(['B_WRITER_SOURCE',approvalSha,requestSha])));
- const scope={policy:{effect:'B_WRITER_SOURCE',enabled:true,nativeWriterBExecutionEnabled:true,
-  businessApprovalSha256:approvalSha,approvedRequestSha256:requestSha,
-  sourceRunMode:'EVENT_COMPLETION_V1',sourceAttempt:1},requestBytes,approvalBytes};
- const event={repository:{id:1442936296,full_name:repo,private:false},
-  sender:{id:41898282,login:'github-actions[bot]',type:'Bot'},
-  inputs:{effect:'B_WRITER_SOURCE',source_run_id:'123456789',source_attempt:'1',
-   approval_sha256:approvalSha,request_sha256:requestSha,effect_key:effectKey}};
- const result=nativeWriterBFailureIdentity({event,scope,controlSourceSha:'c'.repeat(40)});
- assert.equal(result.requestId,request.requestId);
- assert.equal(result.effectKey,effectKey);
- const altered=structuredClone(event);altered.inputs.request_sha256='0'.repeat(64);
- assert.equal(nativeWriterBFailureIdentity({event:altered,scope,controlSourceSha:'c'.repeat(40)}),null);
 });

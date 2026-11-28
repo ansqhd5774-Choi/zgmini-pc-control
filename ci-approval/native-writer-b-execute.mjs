@@ -4,7 +4,6 @@
 // The independent scope remains disabled until an explicitly installed
 // nativeWriterBExecutionEnabled grant and exact adapter SHA are present.
 import fs from 'node:fs';
-import {createHash} from 'node:crypto';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
@@ -21,58 +20,6 @@ const need=(yes,code)=>{if(!yes)fail(code);};
 const HASH=/^[a-f0-9]{40}$/;
 const SAFE_CODE=/^WRITER_B_[A-Z0-9_]{1,100}$/;
 const FILE=/^approvals\/writer-updates\/[a-z0-9][a-z0-9._-]{0,95}\.json$/;
-
-const UUID=/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
-const SHA64=/^[a-f0-9]{64}$/;
-const digest=value=>createHash('sha256').update(value).digest('hex');
-
-/** Recover immutable request identity only from exact installed scope + dispatch input hashes. */
-export function nativeWriterBFailureIdentity({event,scope,controlSourceSha}={}){
- const p=scope?.policy,inputs=event?.inputs;
- if(event?.repository?.id!==1442936296||event.repository.full_name!==REPO||
-    event.sender?.id!==41898282||event.sender?.login!=='github-actions[bot]'||
-    event.sender?.type!=='Bot'||!inputs||inputs.effect!=='B_WRITER_SOURCE'||
-    !/^[1-9][0-9]{0,18}$/.test(inputs.source_run_id??'')||inputs.source_attempt!=='1'||
-    !SHA64.test(inputs.approval_sha256??'')||!SHA64.test(inputs.request_sha256??'')||
-    !SHA64.test(inputs.effect_key??'')||p?.effect!=='B_WRITER_SOURCE'||
-    p.enabled!==true||p.nativeWriterBExecutionEnabled!==true||
-    !Buffer.isBuffer(scope.requestBytes)||!Buffer.isBuffer(scope.approvalBytes)||
-    digest(scope.requestBytes)!==p.approvedRequestSha256||
-    digest(scope.approvalBytes)!==p.businessApprovalSha256||
-    inputs.approval_sha256!==p.businessApprovalSha256||
-    inputs.request_sha256!==p.approvedRequestSha256||!HASH.test(controlSourceSha??''))return null;
- let request,manifest;try{request=JSON.parse(scope.requestBytes.toString('utf8'));
-  manifest=JSON.parse(scope.approvalBytes.toString('utf8'));}catch{return null;}
- if(!request||typeof request!=='object'||Array.isArray(request)||
-    !Buffer.from(JSON.stringify(request)).equals(scope.requestBytes)||
-    request.schema!=='ZGMINI_PC_WRITER_SOURCE_B_REQUEST_V1'||
-    !UUID.test(request.requestId??'')||
-    typeof request.chatId!=='string'||!/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/.test(request.chatId)||
-    request.operation!=='pc-writer-source-install'||request.controlRepository!==REPO||
-    !FILE.test(request.approvalManifestPath??'')||
-    !SHA64.test(request.approvalManifestSha256??'')||
-    manifest?.schema!=='ZGMINI_PC_WRITER_SOURCE_B_APPROVAL_V1'||
-    manifest.status!=='APPROVED_B'||manifest.scope!=='PC_WRITER_APPROVED_FILE_OVERLAY_ONLY'||
-    manifest.runCount!==1||!HASH.test(manifest.candidateSourceSha??'')||
-    request.approvalManifestSha256!==p.businessApprovalSha256)return null;
- const key=digest(Buffer.from(JSON.stringify(['B_WRITER_SOURCE',p.businessApprovalSha256,p.approvedRequestSha256])));
- if(inputs.effect_key!==key||
-   (p.sourceRunMode==='EVENT_COMPLETION_V1'?
-    (Object.hasOwn(p,'sourceRunId')||p.sourceAttempt!==1):
-    (String(p.sourceRunId)!==inputs.source_run_id||String(p.sourceAttempt)!=='1')))return null;
- return Object.freeze({requestId:request.requestId,requestSha256:p.approvedRequestSha256,
-  approvalSha256:p.businessApprovalSha256,effectKey:key,sourceRunId:inputs.source_run_id,
-  sourceAttempt:inputs.source_attempt,approvalManifestPath:request.approvalManifestPath,
-  approvalManifestSha256:request.approvalManifestSha256,candidateSourceSha:manifest.candidateSourceSha,
-  controlSourceSha});
-}
-function readFailureIdentity(env,io=fs){
- try{const file=env.GITHUB_EVENT_PATH;if(typeof file!=='string'||!path.isAbsolute(file))return null;
-  const st=io.lstatSync(file);if(!st.isFile()||st.isSymbolicLink()||st.size<2||st.size>32768)return null;
-  const event=JSON.parse(io.readFileSync(file,'utf8')),scope=readNativeScope('B_WRITER_SOURCE');
-  return nativeWriterBFailureIdentity({event,scope,controlSourceSha:env.GITHUB_SHA});
- }catch{return null;}
-}
 
 // The installed Controller identity comes from fixed operating-host metadata,
 // never an event input, the PR checkout, or the native policy itself.
@@ -277,34 +224,16 @@ export function recordNativeWriterBFailure({
   if(typeof dir!=='string'||!path.isAbsolute(dir))throw Error('TEMP');
   const root=io.lstatSync(dir);
   if(!root.isDirectory()||root.isSymbolicLink())throw Error('TEMP');
-  const identity=readFailureIdentity(env,io);
   const report=Object.freeze({
    schema:'ZGMINI_CI_NATIVE_WRITER_B_FAILURE_V1',
    runId:env.GITHUB_RUN_ID,attempt:1,stage,
    status:stage==='preflight'?'WRITER_B_SETUP_STOP':'WRITER_B_STATE_UNKNOWN',
-   code,installEffect:stage==='preflight'?'NOT_STARTED':'UNVERIFIED',
-   retry:'READ_ONLY_RECONCILE_NO_REEXECUTE',
-   requestId:identity?.requestId??null,requestSha256:identity?.requestSha256??null,
-   approvalSha256:identity?.approvalSha256??null,effectKey:identity?.effectKey??null,
-   sourceRunId:identity?.sourceRunId??null,sourceAttempt:identity?.sourceAttempt??null,
-   approvalManifestPath:identity?.approvalManifestPath??null,
-   approvalManifestSha256:identity?.approvalManifestSha256??null,
-   candidateSourceSha:identity?.candidateSourceSha??null,
-   controlSourceSha:identity?.controlSourceSha??null
+   code,requestId:null,installEffect:stage==='preflight'?'NOT_STARTED':'UNVERIFIED',
+   retry:'READ_ONLY_RECONCILE_NO_REEXECUTE'
   });
   const json=JSON.stringify(report)+'\n';
   const txt=['RUN_ID='+report.runId,'STAGE='+stage,'STATUS='+report.status,
-   'CODE='+code,'REQUEST_ID='+(report.requestId??'UNVERIFIED'),
-   'REQUEST_SHA256='+(report.requestSha256??'UNVERIFIED'),
-   'APPROVAL_SHA256='+(report.approvalSha256??'UNVERIFIED'),
-   'EFFECT_KEY='+(report.effectKey??'UNVERIFIED'),
-   'SOURCE_RUN_ID='+(report.sourceRunId??'UNVERIFIED'),
-   'SOURCE_ATTEMPT='+(report.sourceAttempt??'UNVERIFIED'),
-   'MANIFEST_PATH='+(report.approvalManifestPath??'UNVERIFIED'),
-   'MANIFEST_SHA256='+(report.approvalManifestSha256??'UNVERIFIED'),
-   'CANDIDATE_SOURCE_SHA='+(report.candidateSourceSha??'UNVERIFIED'),
-   'CONTROL_SOURCE_SHA='+(report.controlSourceSha??'UNVERIFIED'),
-   'INSTALL_EFFECT='+report.installEffect,
+   'CODE='+code,'REQUEST_ID=UNVERIFIED','INSTALL_EFFECT='+report.installEffect,
    'RETRY=READ_ONLY_RECONCILE_NO_REEXECUTE',''].join('\n');
   if(Buffer.byteLength(json)>1024||Buffer.byteLength(txt)>1024)
    throw Error('SIZE');
