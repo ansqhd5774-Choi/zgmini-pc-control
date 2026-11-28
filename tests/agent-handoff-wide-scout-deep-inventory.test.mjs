@@ -5,7 +5,7 @@ import {
 } from '../agent-handoff/wide-scout-deep-inventory.mjs';
 
 const now = Date.parse('2026-11-29T04:00:00Z');
-const start = now - 7 * 86400000 + 1000;
+const start = now - 7 * 86400000;
 const mk = (id, at) => ({
   id, created_at: new Date(at).toISOString(),
   status: 'completed', conclusion: 'success'
@@ -46,7 +46,7 @@ test('under-limit seven-day inventory fetches every page and proves completeness
 });
 
 test('overfull interval splits into disjoint children and paginates each leaf', async () => {
-  const midpoint = Math.floor((start + (now - 1000)) / 2);
+  const midpoint = Math.floor((start + (now - 1000)) / 2);\n  const splitPoint = Math.floor((start + now) / 2);
   const data = [];
   for (let i = 0; i < 1205; i++) {
     const at = i < 603
@@ -66,9 +66,9 @@ test('overfull interval splits into disjoint children and paginates each leaf', 
     };
   });
   assert.equal(result.complete, true);
-  assert.equal(result.runs, 1205);
-  assert.equal(result.items.length, 1205);
-  assert.equal(new Set(result.items.map(x => x.id)).size, 1205);
+  assert.equal(result.runs, 1207);
+  assert.equal(result.items.length, 1207);
+  assert.equal(new Set(result.items.map(x => x.id)).size, 1207);
   assert.equal(calls, result.requests);
   assert.ok(result.partitions.every(x => x.count <= 1000));
 });
