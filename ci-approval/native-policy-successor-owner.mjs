@@ -41,7 +41,8 @@ export function make4135SuccessorRequestBytes({originalRequestBytes,successorReq
     original.approvalManifestPath===F.approvalPath&&
     original.approvalManifestSha256===F.approvalSha256,
     'NATIVE_POLICY_SUCCESSOR_ORIGINAL_REQUEST_STOP');
-  need(isFresh4135SuccessorRequestId(successorRequestId),
+  need(isFresh4135SuccessorRequestId(successorRequestId)&&
+    successorRequestId!=='310c8035-7cbb-4158-afde-f759a95c852b',
     'NATIVE_POLICY_SUCCESSOR_REQUEST_ID_STOP');
   const next={...original,requestId:successorRequestId};
   const bytes=Buffer.from(JSON.stringify(next));
