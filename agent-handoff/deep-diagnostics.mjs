@@ -10,7 +10,7 @@ export const DEEP_POLICY=Object.freeze({
   // reports go to their authenticated incident Issues, not the growing ledger.
   legacyAnchorCommentId:6997545800,legacyDeepReportCount:12,
   maxNewReports:3,maxComments:400,maxSourceFiles:3,maxHistory:50,
-  schedule:'12,27,42,57 * * * *'
+  schedule:'11,26,41,56 * * * *'
 });
 const fail=x=>{throw Error('HANDOFF_DEEP_'+x);};
 const positive=x=>Number.isSafeInteger(x)&&x>0;
