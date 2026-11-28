@@ -49,8 +49,7 @@ function exec(name,args,{cwd,stdin,env={}}={}){
    fs.existsSync(BINARY[name]),'WRITER_B_EXECUTABLE_SCOPE_STOP');
  const out=spawnSync(BINARY[name],args,{cwd,windowsHide:true,shell:false,
   input:stdin,encoding:null,maxBuffer:4_000_000,timeout:45_000,
-  env:{...(name==='git'?isolatedGitEnvironment(process.env):process.env),
-   GIT_TERMINAL_PROMPT:'0',GIT_CONFIG_NOSYSTEM:'1',...env}});
+  env:name==='git'?isolatedGitEnvironment(process.env,env):{...process.env,...env}});
  need(out.status===0&&!out.error,'WRITER_B_EXECUTION_FAILED_STOP');
  return out.stdout;
 }
