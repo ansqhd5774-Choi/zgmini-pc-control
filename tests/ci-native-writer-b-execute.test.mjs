@@ -5,7 +5,7 @@ import {execFileSync} from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {readInstalledControllerSha,recordNativeWriterBFailure,selectNativeWriterControlRoot} from '../ci-approval/native-writer-b-execute.mjs';
+import {readInstalledControllerSha,recordNativeWriterBFailure,selectNativeWriterControlRoot,safeApprovedManifest} from '../ci-approval/native-writer-b-execute.mjs';
 import {authorizeWriterBNative,assertAuthenticatedWriterBIssue,
  validateWriterBRequestManifest,ISSUE_LABEL}
  from '../writer-b/contract.mjs';
@@ -403,4 +403,44 @@ test('real isolated Git checkouts keep the approved runtime after receipt public
  assert.equal(selectNativeWriterControlRoot(execute).controlHead,pin);
  fs.appendFileSync(path.join(pinned,'runtime.mjs'),'// unexpected tracked change\n');
  assert.throws(()=>selectNativeWriterControlRoot(execute),{code:'WRITER_B_NATIVE_CHECKOUT_DIRTY_STOP'});
+});
+
+test('#4135 pinned approval uses exact Git blob despite clean CRLF checkout conversion',t=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'zgmini-native-b-approval-'));
+ t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+ const relative='approvals/writer-updates/synthetic-pinned-review.json';
+ const filename=path.join(root,...relative.split('/'));
+ fs.mkdirSync(path.dirname(filename),{recursive:true});
+ const approval=Buffer.from(JSON.stringify({
+  schema:'ZGMINI_APPROVAL_SYNTHETIC_TEST_ONLY',
+  note:'synthetic fixture, never a real installation grant',
+  payload:'A'.repeat(240)
+ },null,2)+'\n');
+ fs.writeFileSync(filename,approval);
+ const git=(...args)=>execFileSync('git',['-C',root,...args],{
+  encoding:'utf8',windowsHide:true,stdio:['ignore','pipe','pipe']
+ }).trim();
+ const commit=(message)=>git('-c','user.name=Fixture',
+  '-c','user.email=fixture@example.invalid','-c','commit.gpgsign=false','commit','-m',message);
+ git('init');git('config','core.autocrlf','false');
+ git('add',relative);commit('pin original LF reviewed bytes');
+ assert.deepEqual(safeApprovedManifest(root,relative),approval);
+ // Simulate Git for Windows core.autocrlf checkout without altering the
+ // immutable reviewed blob. Git considers this materialized file clean.
+ fs.writeFileSync(filename,approval.toString('utf8').replace(/\n/g,'\r\n'));
+ git('config','core.autocrlf','true');
+ assert.equal(git('status','--porcelain','--untracked-files=no'),'');
+ assert.notDeepEqual(fs.readFileSync(filename),approval);
+ assert.deepEqual(safeApprovedManifest(root,relative),approval);
+ // A different committed JSON must still differ from the installed approval.
+ git('config','core.autocrlf','false');
+ const changed=Buffer.from(approval.toString('utf8').replace('A'.repeat(240),'B'.repeat(240)));
+ fs.writeFileSync(filename,changed);
+ git('add',relative);commit('different reviewed bytes cannot match installed grant');
+ assert.notDeepEqual(safeApprovedManifest(root,relative),approval);
+ // Files absent from the reviewed Git tree cannot satisfy the approval check.
+ const untracked='approvals/writer-updates/untracked-source.json';
+ fs.writeFileSync(path.join(root,...untracked.split('/')),approval);
+ assert.throws(()=>safeApprovedManifest(root,untracked),
+  {code:'WRITER_B_NATIVE_APPROVAL_SOURCE_STOP'});
 });
