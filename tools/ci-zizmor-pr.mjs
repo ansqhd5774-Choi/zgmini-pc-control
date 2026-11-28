@@ -198,7 +198,7 @@ export async function auditChangedActions(){
                timeout:120000,maxBuffer:8*1024*1024});
            let sarifIds=[];
            try{sarifIds=summarizeZizmorSarifRuleIds(sarif.stdout??'');}catch{}
-           if(sarifIds.length)console.log('ZIZMOR_SARIF_RULE_IDS='+sarifIds.join(','));
+           if(sarifIds.length){ids=sarifIds;console.log('ZIZMOR_DIAGNOSTIC_SOURCE=SARIF');}
            console.log('ZIZMOR_SARIF_DIAGNOSTIC_STATUS='+
              String(sarif.error?'EXEC':(sarif.status??'UNKNOWN')));
          }
