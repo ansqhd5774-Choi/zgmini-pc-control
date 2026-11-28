@@ -12,8 +12,9 @@ export function assessReviews({author, headSha, reviews}) {
     const login = review?.user?.login;
     const submittedAt = review?.submitted_at;
     if (typeof login !== 'string' || !login || typeof submittedAt !== 'string') continue;
-    const previous = latestByReviewer.get(login);
-    if (!previous || submittedAt >= previous.submitted_at) latestByReviewer.set(login, review);
+    const reviewerKey = login.toLowerCase();
+    const previous = latestByReviewer.get(reviewerKey);
+    if (!previous || submittedAt >= previous.submitted_at) latestByReviewer.set(reviewerKey, review);
   }
 
   const eligible = [...latestByReviewer.entries()]
