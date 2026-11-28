@@ -106,7 +106,7 @@ function gitControlHead(root){
   encoding:'utf8',shell:false,windowsHide:true,timeout:15000,
   env:isolatedGitEnvironment(process.env)});
  const top=read(['rev-parse','--show-toplevel']);
- const comparable=v=>process.platform==='win32'?path.resolve(v).toLowerCase():path.resolve(v);
+ const comparable=v=>{const resolved=path.resolve(v);return process.platform==='win32'?fs.realpathSync.native(resolved).toLowerCase():resolved;};
  need(top.status===0&&comparable(top.stdout.trim())===comparable(root),
   'WRITER_B_NATIVE_CHECKOUT_ROOT_STOP');
  const status=read(['status','--porcelain','--untracked-files=no']);
