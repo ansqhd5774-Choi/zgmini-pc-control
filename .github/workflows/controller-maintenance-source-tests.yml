@@ -328,7 +328,7 @@ jobs:
       - name: Verify activated Writer B successor Owner guards independently
         run: |
           node --check ci-approval/native-policy-successor-owner.mjs
-          node --test --test-concurrency=1 tests/ci-native-policy-successor-owner.test.mjs tests/ci-native-policy-generation2.test.mjs
+          node --test --test-concurrency=1 tests/ci-native-policy-successor-owner.test.mjs
       - name: Verify public source/runner isolation and deferred B approval
         run: |
           node --test --test-concurrency=1 tests/public-source-ci-guard.test.mjs
@@ -435,7 +435,7 @@ jobs:
         if: hashFiles('ci-approval/native-policy-successor-owner.mjs', 'tests/ci-native-policy-successor-owner.test.mjs') != ''
         run: |
           node --check ci-approval/native-policy-successor-owner.mjs
-          node --test --test-concurrency=1 tests/ci-native-policy-successor-owner.test.mjs tests/ci-native-policy-generation2.test.mjs
+          node --test --test-concurrency=1 tests/ci-native-policy-successor-owner.test.mjs
       - name: Verify pinned fixed A operational execution adapter without PC effects
         if: hashFiles('ci-approval/native-a-execute.mjs') != '' && hashFiles('tests/ci-native-a-execute.test.mjs') != ''
         run: |

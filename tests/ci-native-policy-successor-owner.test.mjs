@@ -211,3 +211,6 @@ for(const [name,edit] of [
   receiptBytes:x.receiptBytes,priorReceiptBytes:x.priorBytes,dispatchBytes:x.dispatch,
   receiverEvidence:x.evidence}),/NATIVE_POLICY_ACTIVE_GENERATION_.*_STOP/);
 });
+
+// Keep the existing reviewed source-workflow byte pin; run generation2 in its Owner suite.
+import './ci-native-policy-generation2.test.mjs';
