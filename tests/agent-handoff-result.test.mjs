@@ -135,6 +135,7 @@ async function simulate({lostComment = false, collision = false, unauthorized = 
   if (publicOwnerEvent) {
     const candidate = structuredClone(handoff);
     candidate.origin.repository = 'ansqhd5774-Choi/zgmini-pc-control';
+    candidate.failure.evidenceIssueNumber = candidate.origin.issueNumber;
     handoff = parseHandoff(JSON.stringify(candidate));
     result.fingerprint = fingerprintHandoff(handoff);
   }
@@ -277,7 +278,8 @@ async function simulate({lostComment = false, collision = false, unauthorized = 
       assert.deepEqual(seen, []);
     }
     else { await runResultBroker(env); await runResultBroker(env);
-      assert.deepEqual(seen, botOrigin ? ['comment', 'origin-comment'] : ['comment']); }
+      assert.deepEqual(seen, (botOrigin || publicOwnerEvent)
+        ? ['comment', 'origin-comment'] : ['comment']); }
     if (unauthorized || publicIdentityRejected || untrustedIssueAuthor || botBadTitle || botForeignOrigin ||
         botMissingEvidence || collision || invalidOriginalAuthor || wrongOriginalRequest)
       assert.deepEqual(seen, []);
