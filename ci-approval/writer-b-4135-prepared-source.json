@@ -1,0 +1,9 @@
+{
+  "schema": "ZGMINI_WRITER_B_PREPARED_SOURCE_V1",
+  "issue": 4135,
+  "requestId": "49428fe3-8667-4589-b1a2-8a067dfb536e",
+  "requestSha256": "8a69c84d9022cc8a044e15a1cf8dcf29e1661592eff6fe3f29346f4af0ff473f",
+  "approvalSha256": "c4f58408f4360f7d03b9c359cda78ce4602c447d86ff15ad538cdb57d820acda",
+  "controlSha": "13dbbfa5754a7d17989b559ea4ee985bf19862f4",
+  "status": "PREPARED_NOT_DISPATCHED"
+}
