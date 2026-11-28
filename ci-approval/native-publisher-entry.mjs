@@ -10,6 +10,7 @@ import {nativeVisibilityMatches,publicWriterEventOptIn} from './native-visibilit
 import {dispatchApprovedCiEffect,createCiNativeReceiptStore} from './native-dispatch.mjs';
 import {verifyIndependentPolicyReceipt,verifyActivated4135SuccessorReceipt,
  ACTIVATED_4135_PREIMAGE,isFresh4135SuccessorRequestId} from './native-policy-install.mjs';
+import {GENERATION2_PREIMAGE,verify4135Generation2Receipt} from './native-policy-generation2.mjs';
 
 const REPO='ansqhd5774-Choi/zgmini-pc-control',REPO_ID=1442936296;
 const RECEIVERS=Object.freeze({
@@ -42,7 +43,8 @@ const scoped=(pathValue,root,{io=fs,singleLink=false}={})=>{
 };
 function validateNativeInstalledProof(effect,v){
  if(v?.schema==='ZGMINI_CI_NATIVE_POLICY_INSTALLED_PROOF_V1'||
-     v?.schema==='ZGMINI_CI_NATIVE_POLICY_SUCCESSOR_PROOF_V1'){
+     v?.schema==='ZGMINI_CI_NATIVE_POLICY_SUCCESSOR_PROOF_V1'||
+     v?.schema==='ZGMINI_CI_NATIVE_POLICY_SUCCESSOR_PROOF_V2'){
   if(effect!=='B_WRITER_SOURCE'||v.effect!==effect||
      !/^native-policy-[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(v.installationRequestId??'')||
      v.installationReceiptPath!=='results/'+v.installationRequestId+'.json'||
@@ -56,6 +58,11 @@ function validateNativeInstalledProof(effect,v){
       v.previousReceiptSha256!==ACTIVATED_4135_PREIMAGE.receiptSha256||
       v.previousEffectKey!==ACTIVATED_4135_PREIMAGE.effectKey))
    fail('CI_NATIVE_SUCCESSOR_PROOF_INVALID');
+  if(v.schema==='ZGMINI_CI_NATIVE_POLICY_SUCCESSOR_PROOF_V2'&&
+     (!isFresh4135SuccessorRequestId(v.successorRequestId)||v.successorRequestId===GENERATION2_PREIMAGE.requestId||
+      v.previousReceiptSha256!==GENERATION2_PREIMAGE.receiptSha256||
+      v.previousEffectKey!==GENERATION2_PREIMAGE.effectKey))
+   fail('CI_NATIVE_GENERATION2_PROOF_INVALID');
   return;
  }
  if(!Object.hasOwn(INSTALLED,effect)||v?.schema!=='ZGMINI_CI_NATIVE_B_INSTALLED_PROOF_V1'||v.effect!==effect||
@@ -149,6 +156,18 @@ export async function verifyNativeInstalledProof(effect,proof,{getJson,requestBy
  let receipt;try{receipt=JSON.parse(bytes.toString('utf8'))}catch{fail('CI_NATIVE_PROOF_RECEIPT_INVALID')}
  if(proof.schema==='ZGMINI_CI_NATIVE_POLICY_INSTALLED_PROOF_V1'){
   verifyIndependentPolicyReceipt(receipt,proof.policy);
+  return Object.freeze(proof.policy);
+ }
+ if(proof.schema==='ZGMINI_CI_NATIVE_POLICY_SUCCESSOR_PROOF_V2'){
+  const read=async p=>decodeContents(await getJson('contents/'+p+'?ref=main'),p);
+  const priorReceiptBytes=await read(GENERATION2_PREIMAGE.receiptPath);
+  const ancestorReceiptBytes=await read(ACTIVATED_4135_PREIMAGE.receiptPath);
+  verify4135Generation2Receipt(receipt,proof.policy,{priorReceiptBytes,ancestorReceiptBytes,requestBytes});
+  if(receipt.installationRequestId!==proof.installationRequestId||
+     receipt.successorRequestId!==proof.successorRequestId||
+     receipt.previousReceiptSha256!==proof.previousReceiptSha256||
+     receipt.previousEffectKey!==proof.previousEffectKey)
+   fail('CI_NATIVE_GENERATION2_PROOF_RECEIPT_MISMATCH');
   return Object.freeze(proof.policy);
  }
  if(proof.schema==='ZGMINI_CI_NATIVE_POLICY_SUCCESSOR_PROOF_V1'){
