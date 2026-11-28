@@ -2,6 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
+import {isolatedGitEnvironment} from '../writer-b/git-environment.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -441,4 +442,42 @@ test('#4135 pinned approval reads exact Git blob despite CRLF worktree materiali
  fs.writeFileSync(path.join(root,...untracked.split('/')),approval);
  assert.throws(()=>safeApprovedManifest(root,untracked),
   {code:'WRITER_B_NATIVE_APPROVAL_SOURCE_STOP'});
+});
+
+test('native Git subprocess environment ignores inherited repository and index redirects',t=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'writer-b-git-env-'));
+ t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+ const candidate=path.join(root,'candidate'),other=path.join(root,'other');
+ fs.mkdirSync(candidate);fs.mkdirSync(other);
+ const clean=isolatedGitEnvironment(process.env);
+ execFileSync('git',['init','-q',candidate],{env:clean});
+ execFileSync('git',['init','-q',other],{env:clean});
+ execFileSync('git',['-C',candidate,'-c','user.name=Test','-c',
+  'user.email=test@example.invalid','commit','--allow-empty','-m','candidate'],
+  {env:clean});
+ const expected=execFileSync('git',['-C',candidate,'rev-parse','HEAD'],
+  {encoding:'utf8',env:clean}).trim();
+ const redirected=isolatedGitEnvironment({
+  ...process.env,GIT_DIR:path.join(other,'.git'),
+  GIT_WORK_TREE:other,GIT_INDEX_FILE:path.join(other,'.git','index'),
+  GIT_COMMON_DIR:path.join(other,'.git'),
+  GIT_OBJECT_DIRECTORY:path.join(other,'.git','objects'),
+  GIT_CONFIG_COUNT:'1',GIT_CONFIG_KEY_0:'core.worktree',
+  GIT_CONFIG_VALUE_0:other
+ });
+ assert.equal(execFileSync('git',['-C',candidate,'rev-parse','HEAD'],
+  {encoding:'utf8',env:redirected}).trim(),expected);
+ assert.equal(execFileSync('git',['-C',candidate,'status','--porcelain=v1','--untracked-files=all'],
+  {encoding:'utf8',env:redirected}).trim(),'');
+ for(const key of Object.keys(redirected))assert.equal(/^GIT_/i.test(key)&&
+  !['GIT_CONFIG_NOSYSTEM','GIT_TERMINAL_PROMPT','GIT_OPTIONAL_LOCKS','GIT_NO_REPLACE_OBJECTS'].includes(key),
+  false,key);
+});
+test('Writer B candidate HEAD drift and dirty worktree produce separate fail-closed codes',()=>{
+ const adapter=fs.readFileSync(new URL('../writer-b/windows-adapter.mjs',import.meta.url),'utf8');
+ assert.match(adapter,/candidateHead===m\.candidateSourceSha/);
+ assert.match(adapter,/WRITER_B_CANDIDATE_HEAD_DRIFT_STOP/);
+ assert.match(adapter,/candidateStatus===''/);
+ assert.match(adapter,/WRITER_B_CANDIDATE_WORKTREE_DIRTY_STOP/);
+ assert.match(adapter,/isolatedGitEnvironment\(process\.env\)/);
 });
