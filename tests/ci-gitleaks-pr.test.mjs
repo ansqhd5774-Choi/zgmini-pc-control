@@ -68,3 +68,21 @@ test('Linux Gitleaks release requires exact Public hosted owner PR and pinned x6
   assert.throws(()=>verifiedPublicMergeRange(event,env,git(actual,parents)),/PUBLIC_CI_MERGE_TREE_MISMATCH/);
  assert.throws(()=>verifiedPublicMergeRange(event,{...env,RUNNER_ENVIRONMENT:'self-hosted'},git(merge,[merge,base,head].join(' '))),/PUBLIC_CI_MERGE_ORIGIN_UNTRUSTED/);
 });
+
+
+test('Public merge failure reports exact comparison without relaxing the gate or leaking raw input',()=>{
+ const repo='ansqhd5774-Choi/zgmini-pc-control',id=1442936296,owner='ansqhd5774-Choi',ownerId=327938088,merge='c'.repeat(40),advanced='d'.repeat(40);
+ const env={GITHUB_EVENT_NAME:'pull_request',GITHUB_REPOSITORY:repo,RUNNER_ENVIRONMENT:'github-hosted',GITHUB_SHA:merge};
+ const event={action:'synchronize',number:42,repository:{id,full_name:repo,private:false,visibility:'public',owner:{id:ownerId,login:owner}},pull_request:{number:42,user:{id:ownerId,login:owner},head:{sha:head,repo:{id,full_name:repo}},base:{ref:'main',sha:base,repo:{id,full_name:repo}}}};
+ const git=(actual,parents)=>args=>args[0]==='rev-parse'?actual:parents.join(' ');
+ for(const [actual,parents,reason] of [[merge,[merge,advanced,head],'BASE_PARENT'],[merge,[merge,base,advanced],'HEAD_PARENT'],[merge,[merge,base,head,advanced],'PARENT_SHAPE'],[advanced,[advanced,base,head],'CHECKOUT_SHA'],[merge,[merge,'raw-untrusted-value',head],'BASE_PARENT']]){
+  assert.throws(()=>verifiedPublicMergeRange(event,env,git(actual,parents)),e=>{
+   assert.ok(e.message.startsWith('PUBLIC_CI_MERGE_TREE_MISMATCH '+reason+' '));
+   assert.ok(e.message.includes('eventBase='+base));
+   assert.ok(e.message.includes('eventHead='+head));
+   assert.ok(!e.message.includes('raw-untrusted-value'));
+   return true;
+  });
+ }
+ assert.deepEqual(verifiedPublicMergeRange(event,env,git(merge,[merge,base,head])),{base,head});
+});
