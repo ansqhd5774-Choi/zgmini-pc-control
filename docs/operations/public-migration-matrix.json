@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "repository": "ansqhd5774-Choi/zgmini-pc-control",
-  "base_sha": "d060f4262120019c6ebd051fef336ee23491457b",
+  "base_sha": "8b00421d8da093138b4a67b86afe8819a450d2a9",
   "visibility": "public",
   "workflow_count": 58,
   "classification": [
@@ -77,7 +77,7 @@
     },
     {
       "file": "agent-handoff.yml",
-      "source_sha": "b4eb5d223191312f71b28d51b9bff645e7d80301",
+      "source_sha": "05df0b2fd1bacc051f87daa0ee6e30ebc85588ab",
       "classification": "HYBRID_OWNER_GATED_ISOLATED",
       "observed": "Multiple jobs have explicit Public/private owner gates; isolated self-hosted Runner",
       "next_action": "Audit every job independently; never infer Public authorization from another job's guard."
