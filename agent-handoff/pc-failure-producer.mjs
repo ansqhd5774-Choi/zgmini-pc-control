@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {pathToFileURL} from 'node:url';
-import {preparePcFailureHandoff,preparePcSharedResourceWait,
+import {MAX_HANDOFF_INVENTORY_ISSUES,preparePcFailureHandoff,preparePcSharedResourceWait,
   reconcileHandoffInventory, verifyPcFailureResultPair} from './pc-result-to-incident.mjs';
 import {persistResourceWait} from './resource-wait-ledger.mjs';
 import {routeVerifiedBotIssue} from './bot-direct-route.mjs';
@@ -150,7 +150,8 @@ export async function resolveTargetedReceipt({requestId,runId,attempt,seat},
 export async function processCompletedPcJob(event, {
   readReport, readComments, readIssue, listHandoffs, createHandoff,
   readReportText, listResourceWaitComments, createResourceWaitComment,
-  readResourceWaitComment, routeHandoff, readTargetedReceipt
+  readResourceWaitComment, routeHandoff, readTargetedReceipt,
+  recordHandoff, invalidateHandoffs
 }) {
   const run = assertCompletedPcJobEvent(event);
   if ([readReport, readComments, readIssue, listHandoffs, createHandoff]
@@ -282,6 +283,7 @@ export async function processCompletedPcJob(event, {
     try { created = await createHandoff(prepared); }
     catch {
       // Lost POST response: read the ledger once, never blindly POST again.
+      await invalidateHandoffs?.();
       const after = reconcileHandoffInventory(prepared, await listHandoffs());
       if (after.state !== 'REUSE_EXISTING') stop('POST_OUTCOME_UNKNOWN');
       if (!after.closed) await confirmRoute(prepared, after.issueNumber);
@@ -295,6 +297,7 @@ export async function processCompletedPcJob(event, {
         !verified.labels?.some(x => x.name === 'agent-handoff')) {
       stop('CREATE_READBACK_STOP');
     }
+    await recordHandoff?.(verified);
     await confirmRoute(prepared, created.number);
     result.newIssues++;
   }
@@ -320,6 +323,35 @@ export async function processCompletedPcJob(event, {
   else if (result.waitsRecorded || result.waitsReused || result.waitsPostReconciled)
     result.state = 'WAITING_SHARED_RESOURCE_RECORDED';
   return Object.freeze(result);
+}
+
+
+// Run-local inventory only: no cross-run cache or persistent authority.
+// A validated snapshot is reused across Seats after exact Issue readback;
+// an ambiguous POST invalidates it before authoritative re-read.
+export function createRunScopedHandoffInventory(load){
+ if(typeof load!=='function')stop('HANDOFF_CACHE_LOADER_INVALID');
+ let snapshot;
+ return Object.freeze({
+  async list(){
+   if(snapshot)return {repository:REPO,complete:true,issues:[...snapshot]};
+   const loaded=await load();
+   if(loaded?.repository!==REPO||loaded.complete!==true||
+      !Array.isArray(loaded.issues)||loaded.issues.length>MAX_HANDOFF_INVENTORY_ISSUES)
+    stop('HANDOFF_CACHE_LOAD_UNVERIFIED');
+   snapshot=[...loaded.issues];
+   return {repository:REPO,complete:true,issues:[...snapshot]};
+  },
+  record(issue){
+   if(!snapshot||issue?.repository!==REPO||!issueNumber(issue.number)||
+      issue.user?.login!==BOT||typeof issue.body!=='string'||
+      !issue.labels?.some(x=>x.name==='agent-handoff'))
+    stop('HANDOFF_CACHE_RECEIPT_INVALID');
+   if(snapshot.some(x=>x.number===issue.number))stop('HANDOFF_CACHE_DUPLICATE');
+   snapshot.push({...issue});
+  },
+  invalidate(){snapshot=undefined;}
+ });
 }
 
 // Metadata-only adapter, never invoked by a pc-job Controller.
@@ -410,9 +442,14 @@ export async function main(env = process.env) {
     return {status:200,etag:response.headers.get('etag'),
       rows:await response.json()};
   });
-  const listHandoffs=async()=>({repository:REPO,complete:true,
-    issues:(await completeHandoffPages(getHandoffPage))
-      .filter(x=>!x.pull_request).map(x=>({...x,repository:REPO}))});
+  const handoffInventory=createRunScopedHandoffInventory(async()=>{
+    return {repository:REPO,complete:true,
+      issues:(await completeHandoffPages(getHandoffPage))
+        .filter(x=>!x.pull_request).map(x=>({...x,repository:REPO}))};
+  });
+  const listHandoffs=handoffInventory.list;
+  const recordHandoff=handoffInventory.record;
+  const invalidateHandoffs=handoffInventory.invalidate;
   const report = await processCompletedPcJob(event, {
     readReport: async resultPath => {
       const content = await request(`contents/${resultPath}?ref=main`, {missingOk: true});
@@ -446,7 +483,7 @@ export async function main(env = process.env) {
       const item = await request(`issues/${number}`);
       return {...item, repository: REPO};
     },
-    listHandoffs,
+    listHandoffs,recordHandoff,invalidateHandoffs,
     createHandoff: async prepared => request('issues', {method: 'POST',
       body: {title: `agent-handoff ${prepared.incidentId}`,
         labels: ['agent-handoff'], body: prepared.body}}),
