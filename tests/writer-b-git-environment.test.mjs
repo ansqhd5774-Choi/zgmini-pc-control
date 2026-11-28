@@ -34,8 +34,8 @@ test('Git checkout and global config cannot be redirected by inherited GIT varia
  });
  assert.equal(poisoned.GIT_CONFIG_GLOBAL,process.platform==='win32'?'NUL':'/dev/null');
  assert.equal(git(poisoned,['-C',candidate,'rev-parse','HEAD']),expected);
- assert.equal(git(poisoned,['-C',candidate,'rev-parse','--show-toplevel']).toLowerCase(),
-  path.resolve(candidate).toLowerCase());
+ assert.equal(path.resolve(git(poisoned,['-C',candidate,'rev-parse','--show-toplevel'])).toLowerCase(),
+  fs.realpathSync.native(candidate).toLowerCase());
  assert.equal(git(poisoned,['-C',candidate,'status','--porcelain=v1','--untracked-files=all']),'');
 });
 
