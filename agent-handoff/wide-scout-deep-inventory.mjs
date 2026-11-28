@@ -21,11 +21,11 @@ class InventoryError extends Error {
 }
 const fail = code => { throw new InventoryError(code); };
 
-function isoSecond(ms) {
-  return new Date(ms).toISOString().replace(/\\.\\d{3}Z$/, 'Z');
+function isoTimestamp(ms) {
+  return new Date(ms).toISOString();
 }
 function rangeQuery(startMs, endMs) {
-  return isoSecond(startMs) + '..' + isoSecond(endMs);
+  return isoTimestamp(startMs) + '..' + isoTimestamp(endMs);
 }
 function validRun(row, startMs, endMs) {
   const at = Date.parse(row?.created_at ?? '');
@@ -47,7 +47,7 @@ export async function collectSevenDayInventory(now, request, limits = {}) {
       !Number.isSafeInteger(maxRuns) || maxRuns < 1) fail('INPUT');
 
   const endMs = Math.floor(now / 1000) * 1000;
-  const startMs = endMs - DEEP_INVENTORY_POLICY.lookbackDays * 86400000 + 1000;
+  const startMs = endMs - DEEP_INVENTORY_POLICY.lookbackDays * 86400000;
   let requests = 0;
   let rowsSeen = 0;
   const ids = new Set();
@@ -118,7 +118,7 @@ export async function collectSevenDayInventory(now, request, limits = {}) {
       appendPage(values, from, to);
     }
     if (items.length > maxRuns) fail('RUN_BUDGET_EXCEEDED');
-    partitions.push({from: isoSecond(from), to: isoSecond(to), count: total});
+    partitions.push({from: isoTimestamp(from), to: isoTimestamp(to), count: total});
   };
 
   try {
@@ -129,8 +129,8 @@ export async function collectSevenDayInventory(now, request, limits = {}) {
       complete: true,
       reason: 'COMPLETE',
       lookbackDays: DEEP_INVENTORY_POLICY.lookbackDays,
-      from: isoSecond(startMs),
-      to: isoSecond(endMs),
+      from: isoTimestamp(startMs),
+      to: isoTimestamp(endMs),
       runs: items.length,
       requests,
       partitions,
@@ -141,8 +141,8 @@ export async function collectSevenDayInventory(now, request, limits = {}) {
       complete: false,
       reason: error instanceof InventoryError ? error.code : 'REQUEST_FAILED',
       lookbackDays: DEEP_INVENTORY_POLICY.lookbackDays,
-      from: isoSecond(startMs),
-      to: isoSecond(endMs),
+      from: isoTimestamp(startMs),
+      to: isoTimestamp(endMs),
       runs: items.length,
       requests,
       partitions,
