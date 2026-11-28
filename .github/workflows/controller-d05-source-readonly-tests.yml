@@ -55,4 +55,7 @@ jobs:
           node-version: '22'
       - name: Run D05 read-only fixture tests on hosted Windows
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.node_setup.outcome == 'success' }}
-        run: node --test --test-concurrency=1 tests/d05-lineage-readonly.test.mjs tests/sector-r3-dated-ledger-readonly.test.mjs tests/sector-r3-d1-api-readback-readonly.test.mjs tests/w05-five-key-controller-readonly.test.mjs
+        run: node --test --test-concurrency=1 tests/d05-lineage-readonly.test.mjs tests/sector-r3-dated-ledger-readonly.test.mjs tests/sector-r3-d1-api-readback-readonly.test.mjs
+      - name: Run W05 fixed five-key Controller A source-only regression tests
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.node_setup.outcome == 'success' }}
+        run: node --test --test-concurrency=1 tests/w05-five-key-controller-readonly.test.mjs
