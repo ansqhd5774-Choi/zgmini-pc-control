@@ -77,6 +77,23 @@ test('rejects a PR that does not target main',async()=>{
   assert.equal(result.code,'INDEPENDENT_REVIEW_SCOPE_INVALID');
 });
 
+test('propagates a failed GitHub review read instead of treating missing data as approval',async()=>{
+  await assert.rejects(
+    runGate({
+      event:{pull_request:{number:19}},
+      repo:'owner/repo',token:'read-only-token',
+      request:async()=>({base:{ref:'main'},state:'open',user:{login:'author'},head:{sha:head}}),
+      reviewReader:async()=>{throw new Error('GITHUB_REVIEW_READ_FAILED_403')}
+    }),
+    /GITHUB_REVIEW_READ_FAILED_403/
+  );
+});
+
+test('rejects an approval when the current HEAD is missing',()=>{
+  const result=assessReviews({author:'author',headSha:null,reviews:[approved('reviewer')]});
+  assert.equal(result.code,'INDEPENDENT_REVIEW_CONTEXT_INVALID');
+});
+
 test('reads the live PR head and fails closed when no external approval exists',async()=>{
   const calls=[];
   const result=await runGate({
