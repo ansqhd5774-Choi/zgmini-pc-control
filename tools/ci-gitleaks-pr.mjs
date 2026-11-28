@@ -109,9 +109,10 @@ export function scanPr(){
       maxBuffer:8*1024*1024});
     if(!scan.error&&!scan.signal&&scan.status===GITLEAKS_FINDINGS_EXIT_CODE){
       // Only validated rule identifiers and counts leave the scan process.
-      const summary=summarizeRuleOnlyOutput(scan.stdout);
+      const summary=summarizeFindingMetadata(scan.stdout);
+      const safe=summary.findings.map(x=>x.ruleId+'@'+x.file+':'+x.line).join(',');
       console.log('GITLEAKS_FINDINGS_METADATA_ONLY count='+summary.findingCount+
-        ' rules='+summary.ruleIds.join(','));
+        ' findings='+safe);
     }
     requireGitleaksClean(scan);
     }
