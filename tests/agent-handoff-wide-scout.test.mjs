@@ -196,198 +196,134 @@ test('Public scheduled Wide Scout admits only the exact repository Owner and cro
   assert.match(workflow,/github\.actor == 'ansqhd5774-Choi'/);
 });
 
-test('seven-day overflow uses bounded UTC daily queries to recover all recent failures and cancellations',async()=>{
+test('seven-day inventory queries all workflow conclusions by UTC day with fewer requests',async()=>{
  const time=Date.parse('2026-11-16T15:00:00Z');
  const data=[];
- for(const [kind,idOffset] of [['failure',0],['cancelled',1000]]){
-  for(let day=10;day<=16;day++)for(let i=0;i<30;i++)data.push({
-   id:idOffset+day*100+i,created_at:'2026-11-'+String(day)+'T12:00:00Z',
-   run_started_at:'2026-11-'+String(day)+'T12:00:00Z',
-   status:'completed',conclusion:kind
-  });
+ for(const day of ['10','11','12','13','14','15','16']){
+  for(let i=0;i<30;i++)data.push({id:10000+Number(day)*100+i,
+   created_at:'2026-11-'+day+'T12:'+String(i).padStart(2,'0')+':00Z',
+   status:'completed',conclusion:'failure'});
+  for(let i=0;i<30;i++)data.push({id:20000+Number(day)*100+i,
+   created_at:'2026-11-'+day+'T13:'+String(i).padStart(2,'0')+':00Z',
+   status:'completed',conclusion:'cancelled'});
  }
- let calls=0;
- const fetchRun=async resource=>{
-  calls++;
+ const calls=[];
+ const requestRuns=async resource=>{
+  calls.push(resource);
   const q=new URL(resource,'https://api.github.com/').searchParams;
-  const kind=q.get('status'),created=q.get('created'),page=Number(q.get('page'));
-  const sorted=data.filter(x=>x.conclusion===kind&&
-    (created.startsWith('>=')?x.created_at.slice(0,10)>=created.slice(2):
-      x.created_at.slice(0,10)===created)).sort((a,b)=>b.id-a.id);
-  return {workflow_runs:sorted.slice((page-1)*100,page*100)};
+  const created=q.get('created'),page=Number(q.get('page'));
+  assert.equal(q.has('status'),false,'one UTC-day query covers every run conclusion');
+  let rows=data.filter(x=>x.created_at.slice(0,10)===created);
+  rows.sort((a,b)=>b.created_at.localeCompare(a.created_at)||b.id-a.id);
+  return {workflow_runs:rows.slice((page-1)*100,page*100)};
  };
- const result=await recentRuns(time,fetchRun);
+ const result=await recentRuns(time,requestRuns);
  assert.equal(result.complete,true);
  assert.equal(result.items.length,420);
- assert.deepEqual(result.coverage.filter(x=>['failure','cancelled'].includes(x.status))
-   .map(x=>[x.count,x.complete]),[[210,true],[210,true]]);
- assert.ok(calls<=44,'bounded page calls without an unlimited retry');
+ assert.equal(result.coverage.find(x=>x.status==='failure').count,210);
+ assert.equal(result.coverage.find(x=>x.status==='cancelled').count,210);
+ assert.ok(calls.length<=8,'one request per ordinary UTC day');
 });
-test('saturated cancellation day recovers 288 runs via bounded hourly queries',async()=>{
+
+test('newest-first daily scan stops at the 1,600-run evidence cap and marks coverage incomplete',async()=>{
  const time=Date.parse('2026-11-16T15:00:00Z');
- const runs=Array.from({length:288},(_,i)=>{
-   const hour=String(i%24).padStart(2,'0');
-   const minute=String(Math.floor(i/24)).padStart(2,'0');
-   return {id:1000+i,status:'completed',conclusion:'cancelled',
-     created_at:'2026-11-16T'+hour+':'+minute+':00Z'};
- });
- let count=0;
+ const data=[];
+ for(const day of ['10','11','12','13','14','15','16'])
+  for(let i=0;i<300;i++)data.push({id:30000+Number(day)*1000+i,
+   created_at:'2026-11-'+day+'T'+String(Math.floor(i/60)).padStart(2,'0')+':'+
+     String(i%60).padStart(2,'0')+':00Z',status:'completed',conclusion:'cancelled'});
+ const calls=[];
  const requestRuns=async resource=>{
-   count++;
-   const q=new URL(resource,'https://api.github.com/').searchParams;
-   const status=q.get('status'),created=q.get('created');
-   const page=Number(q.get('page'));
-   let matches=runs.filter(x=>x.conclusion===status);
-   if(created.includes('..')){
-     const [start,end]=created.split('..');
-     matches=matches.filter(x=>x.created_at>=start&&x.created_at<=end);
-   }else if(created.startsWith('>=')){
-     matches=matches.filter(x=>x.created_at.slice(0,10)>=created.slice(2));
-   }else matches=matches.filter(x=>x.created_at.slice(0,10)===created);
-   matches.sort((a,b)=>b.created_at.localeCompare(a.created_at)||b.id-a.id);
-   return {workflow_runs:matches.slice((page-1)*100,page*100)};
+  calls.push(resource);
+  const q=new URL(resource,'https://api.github.com/').searchParams;
+  const day=q.get('created'),page=Number(q.get('page'));
+  assert.equal(q.has('status'),false);
+  const rows=data.filter(x=>x.created_at.slice(0,10)===day)
+   .sort((a,b)=>b.created_at.localeCompare(a.created_at)||b.id-a.id);
+  return {workflow_runs:rows.slice((page-1)*100,page*100)};
+ };
+ const result=await recentRuns(time,requestRuns);
+ assert.equal(result.complete,false);
+ assert.equal(result.items.length,1600);
+ assert.ok(result.items.every(x=>x.created_at>='2026-11-11T'));
+ assert.ok(calls.length<=18,'stop querying older days after the cap is exceeded');
+});
+
+test('a saturated UTC day is recovered by disjoint four-hour windows',async()=>{
+ const time=Date.parse('2026-11-16T15:00:00Z'),day='2026-11-16';
+ const data=[];
+ for(let hour=0;hour<24;hour++)for(let i=0;i<45;i++)
+  data.push({id:50000+hour*45+i,
+   created_at:new Date(Date.parse(day+'T00:00:00Z')+hour*3600000+i*80000).toISOString(),
+   status:'completed',conclusion:'cancelled'});
+ const calls=[];
+ const requestRuns=async resource=>{
+  calls.push(resource);
+  const q=new URL(resource,'https://api.github.com/').searchParams;
+  const created=q.get('created'),page=Number(q.get('page'));
+  let rows;
+  if(created.includes('..')){
+   const [from,to]=created.split('..');
+   rows=data.filter(x=>x.created_at>=from&&x.created_at<=to);
+  }else rows=data.filter(x=>x.created_at.slice(0,10)===created);
+  rows.sort((a,b)=>b.created_at.localeCompare(a.created_at)||b.id-a.id);
+  return {workflow_runs:rows.slice((page-1)*100,page*100)};
  };
  const result=await recentRuns(time,requestRuns);
  assert.equal(result.complete,true);
- assert.equal(result.items.length,288);
- assert.equal(result.coverage.find(x=>x.status==='cancelled').count,288);
- assert.equal(new Set(result.items.map(x=>x.id)).size,288);
- assert.ok(count<=50,'hourly extension stays bounded and skips ordinary statuses');
-});
-test('five saturated days fit the shared 96-call partition budget',async()=>{
- const time=Date.parse('2026-11-16T15:00:00Z');
- const dates=['2026-11-11','2026-11-12','2026-11-13','2026-11-14','2026-11-15'];
- const runs=dates.flatMap((date,di)=>Array.from({length:250},(_,i)=>({
-   id:30000+di*250+i,status:'completed',conclusion:'cancelled',
-   created_at:date+'T'+String(i%24).padStart(2,'0')+':'+
-     String(Math.floor(i/24)).padStart(2,'0')+':00Z'
- })));
- let totalCalls=0,segmentedCalls=0;
- const requestRuns=async resource=>{
-   totalCalls++;
-   const params=new URL(resource,'https://api.github.com/').searchParams;
-   const status=params.get('status'),created=params.get('created');
-   const page=Number(params.get('page'));
-   if(created.includes('..'))segmentedCalls++;
-   let rows=runs.filter(x=>x.conclusion===status);
-   if(created.includes('..')){
-     const [from,to]=created.split('..');
-     rows=rows.filter(x=>x.created_at>=from&&x.created_at<=to);
-   }else if(created.startsWith('>=')){
-     rows=rows.filter(x=>x.created_at.slice(0,10)>=created.slice(2));
-   }else rows=rows.filter(x=>x.created_at.slice(0,10)===created);
-   rows.sort((a,b)=>b.created_at.localeCompare(a.created_at)||b.id-a.id);
-   return {workflow_runs:rows.slice((page-1)*100,page*100)};
- };
- const result=await recentRuns(time,requestRuns);
- assert.equal(result.complete,true);
- assert.equal(result.items.length,1250);
- assert.equal(result.coverage.find(x=>x.status==='cancelled').count,1250);
- assert.equal(new Set(result.items.map(x=>x.id)).size,1250);
- assert.ok(segmentedCalls<=60,'only busy days need bounded four-hour ranges');
- assert.ok(totalCalls<=96,'all regular and secondary calls remain economical');
+ assert.equal(result.items.length,1080);
+ assert.equal(result.coverage.find(x=>x.status==='cancelled').count,1080);
+ assert.ok(calls.length<=30,'ten broad pages plus bounded four-hour and empty-day reads');
 });
 
-test('unsupported hourly filter cannot fake complete day coverage',async()=>{
- const time=Date.parse('2026-11-16T15:00:00Z');
- const all=Array.from({length:230},(_,i)=>({
-  id:2000+i,created_at:'2026-11-16T12:00:00Z',
-  status:'completed',conclusion:'cancelled'})).reverse();
+test('failed finer partitions preserve known broad records and keep the day incomplete',async()=>{
+ const time=Date.parse('2026-11-16T15:00:00Z'),day='2026-11-16';
+ const data=Array.from({length:1080},(_,i)=>({
+  id:70000+i,created_at:new Date(Date.parse(day+'T00:00:00Z')+(i%24)*3600000).toISOString(),
+  status:'completed',conclusion:'failure'
+ }));
  const requestRuns=async resource=>{
   const q=new URL(resource,'https://api.github.com/').searchParams;
-  const page=Number(q.get('page'));
-  if(q.get('status')!=='cancelled'||q.get('created').includes('..')||
-    !(q.get('created')==='2026-11-16'||q.get('created').startsWith('>=')))
-   return {workflow_runs:[]};
-  return {workflow_runs:all.slice((page-1)*100,page*100)};
+  const created=q.get('created'),page=Number(q.get('page'));
+  if(created.includes('..'))return {workflow_runs:[]};
+  const rows=data.filter(x=>x.created_at.slice(0,10)===created)
+   .sort((a,b)=>b.created_at.localeCompare(a.created_at)||b.id-a.id);
+  return {workflow_runs:rows.slice((page-1)*100,page*100)};
  };
  const result=await recentRuns(time,requestRuns);
  assert.equal(result.complete,false);
- assert.equal(result.coverage.find(x=>x.status==='cancelled').complete,false);
- assert.equal(result.coverage.find(x=>x.status==='cancelled').count,200);
-});
-test('overfull single-day inventory remains incomplete rather than falsely verified',async()=>{
- const time=Date.parse('2026-11-16T15:00:00Z');
- const rows=Array.from({length:230},(_,i)=>({
-  id:i+1,status:'completed',conclusion:'failure',
-  created_at:'2026-11-16T12:00:00Z'
- })).reverse();
- const fetchRun=async resource=>{
-  const q=new URL(resource,'https://api.github.com/').searchParams;
-  const page=Number(q.get('page'));
-  return {workflow_runs:q.get('status')==='failure'&&
-   (q.get('created').startsWith('>=')||q.get('created')==='2026-11-16')?
-   rows.slice((page-1)*100,page*100):[]};
- };
- const result=await recentRuns(time,fetchRun);
- assert.equal(result.complete,false);
- assert.deepEqual(result.coverage.find(x=>x.status==='failure'),{
-  status:'failure',count:200,complete:false
- });
-});
-test('empty day partitions cannot erase known status runs or report complete',async()=>{
- const time=Date.parse('2026-11-16T15:00:00Z');
- const baseline=Array.from({length:230},(_,i)=>({
-   id:4000+i,status:'completed',conclusion:'failure',
-   created_at:'2026-11-16T14:00:00Z'
- })).reverse();
- const requestRuns=async resource=>{
-   const q=new URL(resource,'https://api.github.com/').searchParams;
-   const page=Number(q.get('page')),created=q.get('created');
-   return {workflow_runs:q.get('status')==='failure'&&created.startsWith('>=')?
-     baseline.slice((page-1)*100,page*100):[]};
- };
- const result=await recentRuns(time,requestRuns);
- assert.equal(result.complete,false);
- assert.deepEqual(result.coverage.find(x=>x.status==='failure'),{
-   status:'failure',count:200,complete:false
- });
- assert.equal(result.items.length,200);
- assert.ok(result.items.every(x=>baseline.some(y=>y.id===x.id)));
+ assert.equal(result.coverage.find(x=>x.status==='failure').complete,false);
+ assert.equal(result.items.length,1000);
+ assert.ok(result.items.every(x=>data.some(y=>y.id===x.id)));
 });
 
-test('day-partition filter drift fails closed even when all baseline IDs appear',async()=>{
+test('wrong-day records in a daily result fail closed and are never admitted',async()=>{
  const time=Date.parse('2026-11-16T15:00:00Z');
- const rows=[
-   ...Array.from({length:120},(_,i)=>({
-     id:5000+i,status:'completed',conclusion:'cancelled',
-     created_at:'2026-11-16T14:00:00Z'
-   })),
-   ...Array.from({length:81},(_,i)=>({
-     id:6000+i,status:'completed',conclusion:'cancelled',
-     created_at:'2026-11-15T14:00:00Z'
-   }))
- ].sort((a,b)=>b.created_at.localeCompare(a.created_at)||b.id-a.id);
- const rogue={id:9000,status:'completed',conclusion:'cancelled',
-   created_at:'2026-11-14T12:00:00Z'};
+ const rogue={id:900001,created_at:'2026-11-15T12:00:00Z',status:'completed',conclusion:'failure'};
  const requestRuns=async resource=>{
-   const q=new URL(resource,'https://api.github.com/').searchParams;
-   const page=Number(q.get('page')),created=q.get('created');
-   if(q.get('status')!=='cancelled')return {workflow_runs:[]};
-   let matches=created.startsWith('>=')?rows:
-     created==='2026-11-12'?[rogue]:
-     rows.filter(x=>x.created_at.slice(0,10)===created);
-   return {workflow_runs:matches.slice((page-1)*100,page*100)};
+  const q=new URL(resource,'https://api.github.com/').searchParams;
+  const created=q.get('created');
+  return {workflow_runs:created==='2026-11-16'?[rogue]:[]};
  };
  const result=await recentRuns(time,requestRuns);
  assert.equal(result.complete,false);
- assert.equal(result.coverage.find(x=>x.status==='cancelled').complete,false);
- assert.equal(result.items.length,201);
  assert.ok(!result.items.some(x=>x.id===rogue.id));
 });
 
-test('under-cap status inventory retains the existing one-page read pattern',async()=>{
- const time=Date.parse('2026-11-16T15:00:00Z');
- const calls=[];
+test('under-cap inventory makes one all-status request per UTC day',async()=>{
+ const time=Date.parse('2026-11-16T15:00:00Z'),calls=[];
  const result=await recentRuns(time,async resource=>{
   calls.push(resource);
+  const q=new URL(resource,'https://api.github.com/').searchParams;
+  assert.equal(q.has('status'),false);
+  assert.equal(q.get('per_page'),'100');
+  assert.equal(q.get('page'),'1');
   return {workflow_runs:[]};
  });
  assert.equal(result.complete,true);
  assert.equal(result.items.length,0);
- assert.equal(calls.length,RUN_STATUS_PARTITIONS.length);
- assert.ok(calls.every(q=>q.includes('per_page=100&page=1')));
- assert.ok(calls.every(q=>!q.includes('..')));
+ assert.equal(calls.length,8);
+ assert.ok(calls.every(x=>x.includes('created=')));
 });
 test('status-partition coverage prevents a newest-300-only blind spot',()=>{
   assert.deepEqual(RUN_STATUS_PARTITIONS,[
