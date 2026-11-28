@@ -316,6 +316,9 @@ jobs:
         run: |
           node --check tools/public-source-ci-guard.mjs
           node tools/public-source-ci-guard.mjs
+      - name: Verify activated Writer B host swap packet guards independently
+        run: |
+          node --test --test-concurrency=1 tests/ci-native-policy-successor-host-swap.test.mjs
       - name: Verify activated Writer B successor Owner guards independently
         run: |
           node --check ci-approval/native-policy-successor-owner.mjs
