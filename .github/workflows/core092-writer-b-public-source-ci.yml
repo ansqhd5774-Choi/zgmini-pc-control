@@ -1,0 +1,69 @@
+name: ZGMINI Core092 Writer B Public Hosted Source CI
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - 'approvals/writer-updates/core092-natural-cycle-sixfile-20261121.json'
+      - 'approvals/writer-updates/core092-origin-hidden-task-onefile-20261122.json'
+      - 'approvals/writer-previews/core092-*.json'
+      - 'writer-b/contract.mjs'
+      - 'writer-b/insert-preview-readonly.mjs'
+      - 'writer-b/insert-only-patch.mjs'
+      - 'writer-b/installer.mjs'
+      - 'tools/core092-completed-lineage-readonly.mjs'
+      - 'controller/core-runtime-source-readonly.mjs'
+      - 'tests/core092-sixfile-writer-b-approval.test.mjs'
+      - 'tests/core092-completed-lineage.test.mjs'
+      - 'tests/w06-core092-public-source-ci.test.mjs'
+      - '.github/workflows/core092-writer-b-source-ci.yml'
+      - '.github/workflows/core092-writer-b-public-source-ci.yml'
+permissions:
+  contents: read
+concurrency:
+  group: zgmini-core092-public-source-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  hosted-source:
+    if: >-
+      github.repository == 'ansqhd5774-Choi/zgmini-pc-control' &&
+      github.event.repository.private == false &&
+      github.event.pull_request.base.ref == 'main' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.login == 'ansqhd5774-Choi'
+    runs-on: windows-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Syntax-check Core092 contract and lineage source
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $files = @(
+            'writer-b/contract.mjs',
+            'writer-b/insert-preview-readonly.mjs',
+            'writer-b/insert-only-patch.mjs',
+            'writer-b/installer.mjs',
+            'tools/core092-completed-lineage-readonly.mjs',
+            'controller/core-runtime-source-readonly.mjs',
+            'tests/core092-sixfile-writer-b-approval.test.mjs',
+            'tests/core092-completed-lineage.test.mjs',
+            'tests/w06-core092-public-source-ci.test.mjs'
+          )
+          foreach ($file in $files) {
+            node --check $file
+            if ($LASTEXITCODE -ne 0) { throw "Syntax check failed: $file" }
+          }
+      - name: Run approval, injected-IO Writer contract and synthetic lineage tests
+        run: >-
+          node --test --test-concurrency=1
+          tests/core092-sixfile-writer-b-approval.test.mjs
+          tests/core092-completed-lineage.test.mjs
+          writer-b/installer.test.mjs
+          writer-b/contract.test.mjs
+          tests/w06-core092-public-source-ci.test.mjs
