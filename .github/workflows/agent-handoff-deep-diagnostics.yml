@@ -12,11 +12,6 @@ permissions: {}
 # Serialize both diagnostic writers to the shared evidence ledger.
 jobs:
   handoff-evidence-and-conditional-simulation:
-    permissions:
-      contents: read
-      actions: read
-      issues: write
-
     concurrency:
       group: zgmini-proactive-diagnostics-ledger
       cancel-in-progress: false
@@ -36,6 +31,11 @@ jobs:
         github.event.issue.user.login == 'ansqhd5774-Choi' &&
         github.event.issue.user.id == 327938088 &&
         github.actor == 'ansqhd5774-Choi'))
+    permissions:
+      contents: read
+      actions: read
+      issues: write
+
     runs-on: [self-hosted, Windows, X64, zgmini-handoff-ci-isolated]
     timeout-minutes: 6
     defaults:

@@ -6,16 +6,6 @@ on:
 permissions: {}
 jobs:
   authenticated-readonly-board:
-    permissions:
-      contents: read
-      issues: read
-      pull-requests: read
-
-    permissions:
-      contents: read
-      issues: read
-      pull-requests: read
-
     concurrency:
       group: zgmini-handoff-control-board
       cancel-in-progress: false
@@ -28,6 +18,11 @@ jobs:
         github.actor == 'ansqhd5774-Choi') ||
        (github.event_name == 'schedule' &&
         github.ref == 'refs/heads/main'))
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+
     runs-on: [self-hosted, Windows, X64, zgmini-handoff-ci-isolated]
     timeout-minutes: 6
     defaults:

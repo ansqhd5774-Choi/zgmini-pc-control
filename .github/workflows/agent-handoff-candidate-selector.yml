@@ -10,10 +10,6 @@ on:
 permissions: {}
 jobs:
   verify-and-select-candidates:
-    permissions:
-      contents: read
-      issues: write
-
     concurrency:
       group: zgmini-handoff-candidate-selector
       cancel-in-progress: false
@@ -27,6 +23,10 @@ jobs:
        (github.event_name == 'push' &&
         github.ref == 'refs/heads/main' &&
         github.actor == 'ansqhd5774-Choi'))
+    permissions:
+      contents: read
+      issues: write
+
     runs-on: [self-hosted, Windows, X64, zgmini-handoff-ci-isolated]
     timeout-minutes: 5
     defaults:
