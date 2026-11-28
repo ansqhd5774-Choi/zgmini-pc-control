@@ -40,7 +40,7 @@ test('physical file-adapter test stays on the old private isolated lane only', (
   assert.match(source, /github\.event\.repository\.private == true/);
   assert.match(source, /runs-on: \[self-hosted, Windows, X64, zgmini-handoff-ci-isolated\]/);
   assert.match(source, /COMPUTERNAME.*DESKTOP-N62L0NG/);
-  assert.match(source, /windows-file-adapter\.test\.mjs/);
+  assert.match(source, /node --test sidecar-b\/\*\.test\.mjs/);
 
   const once = read('cnn-sidecar-b-once.yml');
   assert.match(once, /github\.event\.repository\.private == true/);
