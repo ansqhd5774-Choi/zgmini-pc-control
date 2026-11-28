@@ -179,6 +179,23 @@ test('event identity and owner provenance are strict',()=>{
     {...env,GITHUB_EVENT_NAME:'push',GITHUB_ACTOR:OWNER}),/WIDE_SCOUT_RUNNER_EVENT/);
 });
 
+
+test('Public scheduled Wide Scout admits only the exact repository Owner and cron',()=>{
+  const repository={full_name:CONTROL_REPO,id:1442936296,private:false,
+    owner:{id:327938088,login:OWNER}};
+  const event={repository,schedule:WIDE_POLICY.schedule};
+  const env={GITHUB_REPOSITORY:CONTROL_REPO,GITHUB_EVENT_PATH:'event.json',
+    GITHUB_REF:'refs/heads/main',GITHUB_EVENT_NAME:'schedule',GITHUB_ACTOR:OWNER};
+  assert.doesNotThrow(()=>validateWideEvent(event,env));
+  assert.throws(()=>validateWideEvent({...event,repository:{...repository,id:1}},env),/SCOPE/);
+  assert.throws(()=>validateWideEvent({...event,repository:{...repository,owner:{id:1,login:'intruder'}}},env),/SCOPE/);
+  assert.throws(()=>validateWideEvent({...event,schedule:'* * * * *'},env),/SCHEDULE/);
+  const workflow=readFileSync(new URL('../.github/workflows/agent-handoff-wide-scout.yml',import.meta.url),'utf8');
+  assert.match(workflow,/github\.event\.repository\.id == 1442936296/);
+  assert.match(workflow,/github\.event\.repository\.owner\.id == 327938088/);
+  assert.match(workflow,/github\.actor == 'ansqhd5774-Choi'/);
+});
+
 test('seven-day overflow uses bounded UTC daily queries to recover all recent failures and cancellations',async()=>{
  const time=Date.parse('2026-11-16T15:00:00Z');
  const data=[];
