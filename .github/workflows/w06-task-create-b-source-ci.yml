@@ -18,21 +18,10 @@ jobs:
   source-only:
     if: >-
       github.repository == 'ansqhd5774-Choi/zgmini-pc-control' &&
-      github.event.repository.private == true &&
       github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: [self-hosted, Windows, X64, zgmini-handoff-ci-isolated]
+    runs-on: ubuntu-24.04
     timeout-minutes: 8
-    defaults:
-      run:
-        shell: cmd
     steps:
-      - name: Prove dedicated isolated PC
-        run: |
-          if /I "%COMPUTERNAME%"=="DESKTOP-N62L0NG" (
-            echo W06_TASK_CREATE_B_SOURCE_ONLY_ISOLATED=TRUE
-          ) else (
-            exit /b 5
-          )
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           ref: ${{ github.event.pull_request.head.sha }}
@@ -42,6 +31,8 @@ jobs:
           node-version: '22'
       - name: Syntax check all fixed Task B source modules
         run: |
-          for %%f in (task-create-b\*.mjs) do node --check "%%f"
+          for file in task-create-b/*.mjs; do
+            node --check "$file"
+          done
       - name: Regress source-only owner manifest and recovery contracts
         run: node --test tests/task-create-b.test.mjs tests/task-create-b-flow.test.mjs tests/task-create-b-recovery.test.mjs tests/task-create-b-finalize.test.mjs
