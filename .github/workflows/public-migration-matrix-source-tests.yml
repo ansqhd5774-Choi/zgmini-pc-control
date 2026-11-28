@@ -1,5 +1,7 @@
 name: Public Migration Matrix Source Tests
 on:
+  push:
+    branches: [codex/public-migration-matrix-20261129]
   pull_request:
     paths:
       - 'docs/operations/public-migration-matrix.md'
