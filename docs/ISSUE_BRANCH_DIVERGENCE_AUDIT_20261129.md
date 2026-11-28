@@ -237,3 +237,14 @@ PR #4572는 현재 Draft/OPEN이며 exact fingerprint exception은 Public Secret
 
 #4572, #4576, #4396 모두 독립 PR review가 아직 등록되지 않았다. Review action tool provides no authenticated reviewer identity available for an independent approval; branch protection read is also restricted (403). Therefore no self-approval, Draft-to-ready transition or merge was attempted.
 
+
+## Pull request base-ref 재확인 — 2026-11-29
+
+#4572 및 #4576의 base를 `main`으로 명시 재확인한 직후 GitHub API가 일시적으로 `mergeable=false`를 반환했으나, 최신 compare 및 PR metadata 재조회에서 두 PR 모두 `mergeable=true`, `mergeable_state=clean`으로 수렴했다.
+
+- main: `ce4d466e7f35f994f6c34d9482b10e96136664eb`.
+- #4572 head: `1b319e1e7de817b3f0539064c8a82f1485b630df`, ahead 2 / behind 0, effective diff .gitleaksignore 단일 파일, mergeable clean.
+- #4576 head: `ae70ff5045b148dba8dc5fe07f85695d45191260`, ahead 5 / behind 0, effective diff Gitleaks tool/test 2개 파일, mergeable clean.
+- #4572 exact-head Public Secret Scan and C996 both PASS.
+- #4576 exact-head Gitleaks tests 8/8, Gitleaks scan, Oxlint 10-file check, Zizmor tests 7/7, Zizmor audit all PASS.
+- 두 PR 모두 Draft 상태, independent review 0건. Clean mergeability does not waive review requirements; no PR was marked ready or merged.
