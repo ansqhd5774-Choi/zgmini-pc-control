@@ -457,8 +457,10 @@ test('native Git subprocess environment ignores inherited repository and index r
   {env:clean});
  const expected=execFileSync('git',['-C',candidate,'rev-parse','HEAD'],
   {encoding:'utf8',env:clean}).trim();
+ const rogueGlobal=path.join(root,'rogue.gitconfig');
+ fs.writeFileSync(rogueGlobal,'[core]\\n\\tworktree = '+other.replace(/\\/g,'/')+'\\n');
  const redirected=isolatedGitEnvironment({
-  ...process.env,GIT_DIR:path.join(other,'.git'),
+  ...process.env,GIT_CONFIG_GLOBAL:rogueGlobal,GIT_DIR:path.join(other,'.git'),
   GIT_WORK_TREE:other,GIT_INDEX_FILE:path.join(other,'.git','index'),
   GIT_COMMON_DIR:path.join(other,'.git'),
   GIT_OBJECT_DIRECTORY:path.join(other,'.git','objects'),
