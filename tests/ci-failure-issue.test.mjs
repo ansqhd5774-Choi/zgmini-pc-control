@@ -1,16 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {spawnSync} from 'node:child_process';
 import {REPO,WORKFLOWS,triage,markerFor,caseKeyFor,recurrenceCandidates} from '../scripts/ci-failure-issue.mjs';
 import {createGithubApiMetrics,githubApiRoute} from '../agent-handoff/github-api-metrics.mjs';
-// Keep Public Agent Handoff regressions inside the pinned Source test entrypoint.
-import './agent-handoff-job-concurrency.test.mjs';
-import './agent-handoff-queue-board.test.mjs';
-import './agent-handoff-wide-scout.test.mjs';
-import './agent-handoff-proactive-diagnostics.test.mjs';
-import './agent-handoff-deep-diagnostics.test.mjs';
-import './agent-handoff-result.test.mjs';
-import './agent-handoff-pc-resource-wait.test.mjs';
 
 const event=(overrides={})=>({
  action:'completed',repository:{full_name:REPO,private:true},
@@ -542,4 +535,26 @@ test('all three private handoff runners emit sanitized per-run GitHub API metric
   assert.match(source,/API_METRICS\.finish\(/,path);
   assert.match(source,/ZGMINI_GITHUB_API_METRICS=/,path);
  }
+});
+
+test('Public Agent Handoff regressions run as isolated Node test files',()=>{
+ const files=[
+  'tests/agent-handoff-job-concurrency.test.mjs',
+  'tests/agent-handoff-queue-board.test.mjs',
+  'tests/agent-handoff-wide-scout.test.mjs',
+  'tests/agent-handoff-proactive-diagnostics.test.mjs',
+  'tests/agent-handoff-deep-diagnostics.test.mjs',
+  'tests/agent-handoff-result.test.mjs',
+  'tests/agent-handoff-pc-resource-wait.test.mjs'
+ ];
+ const result=spawnSync(process.execPath,
+  ['--test','--test-concurrency=1',...files],{
+   cwd:process.cwd(),encoding:'utf8',windowsHide:true,
+   timeout:120000,maxBuffer:8*1024*1024
+  });
+ assert.equal(result.error,undefined,result.error?.message);
+ assert.equal(result.status,0,
+  'isolated Agent Handoff test process failed: '+String(result.stdout??'').slice(-5000)+
+  String(result.stderr??'').slice(-2000));
+ assert.match(result.stdout,/# fail 0/);
 });
