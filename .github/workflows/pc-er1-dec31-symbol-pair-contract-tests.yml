@@ -13,6 +13,11 @@ on:
       - 'tests/ci-er1-workflow-pr-boundary.test.mjs'
 permissions:
   contents: read
+# Supersede only stale source-only runs of the same PR.
+concurrency:
+  group: er1-pair-contract-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
 jobs:
   pair-contract-tests:
     runs-on: ubuntu-24.04
