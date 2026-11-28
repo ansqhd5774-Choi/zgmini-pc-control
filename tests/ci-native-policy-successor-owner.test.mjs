@@ -51,7 +51,7 @@ test('#4135 successor Owner finalization refuses partial host evidence',()=>{
   policy:{approvedRequestSha256:hash(requestBytes)},
   approvalBytesBase64:Buffer.from('approved').toString('base64'),
   requestBytesBase64:requestBytes.toString('base64')
- })+'\\n');
+ })+'\n');
  const plan={
   schema:'ZGMINI_NATIVE_POLICY_SUCCESSOR_OWNER_PACKAGE_V1',
   state:'REVIEWED_NOT_INSTALLED',canInstall:false,canDispatch:false,
