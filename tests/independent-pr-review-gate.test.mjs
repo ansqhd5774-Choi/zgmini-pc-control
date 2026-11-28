@@ -27,7 +27,7 @@ test('a later non-approval supersedes the same reviewers earlier approval',()=>{
     approved('reviewer',head,'2026-11-29T00:00:00Z','APPROVED'),
     approved('reviewer',head,'2026-11-29T00:01:00Z','CHANGES_REQUESTED')
   ]});
-  assert.equal(result.code,'INDEPENDENT_REVIEW_REQUIRED');
+  assert.equal(result.code,'INDEPENDENT_REVIEW_CHANGES_REQUESTED');
 });
 
 test('a latest changes-requested review blocks even when another reviewer approved',()=>{
