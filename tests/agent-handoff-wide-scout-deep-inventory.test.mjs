@@ -46,7 +46,8 @@ test('under-limit seven-day inventory fetches every page and proves completeness
 });
 
 test('overfull interval splits into disjoint children and paginates each leaf', async () => {
-  const midpoint = Math.floor((start + (now - 1000)) / 2);\n  const splitPoint = Math.floor((start + now) / 2);
+  const midpoint = Math.floor((start + (now - 1000)) / 2);
+  const splitPoint = Math.floor((start + now) / 2);
   const data = [];
   for (let i = 0; i < 1205; i++) {
     const at = i < 603
