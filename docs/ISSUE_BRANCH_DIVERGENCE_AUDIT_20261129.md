@@ -97,3 +97,36 @@
 - 자동 생성 CI 이슈를 종료하기 전에는 관련 Run/Attempt의 실제 conclusion, 실패 Job/Step, issue marker 중복 여부, 기존 실패 원장과의 연결을 확인한다.
 - 다른 담당자의 PR은 소스 수정·merge·dispatch를 하지 않는다. 이슈 담당자는 evidence review, 원본 Issue/PR lifecycle 정합 및 명시적으로 인수한 문제만 직접 수정한다.
 
+
+## CI 실행 증거 대조 후속 — 최신 PR/Issue
+
+### Open PR exact-HEAD check 결과
+
+| PR | Public/source 결과 | 기타 판정 |
+|---|---|---|
+| #4572 | Public Secret Scan PASS, Public Workflow Audit PASS | private secret-scan/C996 SKIPPED. Draft 유지 |
+| #4549 | Public Secret Scan PASS, Public Workflow Audit PASS | private secret-scan/C996 SKIPPED. Draft 유지 |
+| #4539 | Public Source-only PASS, Windows PowerShell parse PASS, Public Secret Scan PASS, Workflow Audit PASS | private source-only/secret-scan/C996 SKIPPED. Draft 유지 |
+| #4535 | Public Source-only PASS, Windows PowerShell parse PASS, Public Secret Scan PASS, Workflow Audit PASS | CI 성공은 승인된 단회 실행 효과 완료가 아니다. PR 본문의 no-merge/no-dispatch/no-replay 조건 유지 |
+| #4463 | Public Source-only PASS, Public Secret Scan PASS, Workflow Audit PASS | 과거 소비 요청이므로 재실행 금지 |
+| #4396 | Public Source-only PASS | Public Secret Scan 및 C996 Workflow Audit 실패. 아래 exact 로그 원인 참고 |
+
+Run/Job 직접 링크:
+- #4572: [Secret Scan 46169531006](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/46169531006), [C996 46169531021](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/46169531021)
+- #4549: [Secret Scan 46168124689](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/46168124689), [C996 46168124865](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/46168124865)
+- #4539: [Source Tests 46170071310](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/46170071310), [C996 46170071328](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/46170071328), [Secret Scan 46170071327](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/46170071327)
+- #4535: [Source Tests 46165216148](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/46165216148), [Secret Scan 46165216279](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/46165216279), [C996 46165216172](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/46165216172)
+- #4463: [Source Tests 46153862987](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/46153862987), [Secret Scan 46153862997](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/46153862997), [C996 46153863004](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/46153863004)
+- #4396: [Source Tests 46147189242](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/46147189242), [Secret Scan 46147188909](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/46147188909), [C996 46147188853](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/46147188853)
+
+### #4575 실패 원인 식별
+
+- Original failure: Run [46169709396](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/46169709396), Job 141055125928, public-source-only, step 7.
+- 235개 테스트 중 231 PASS / 4 FAIL. 실패 4건은 tests/ci-approval-request-preview.test.mjs의 Native A policy preview fixture다. 기대 상태는 PUBLIC_NATIVE_A_POLICY_PREVIEW_ONLY/REJECTED, 실제는 모두 EVIDENCE_MISSING.
+- 실행 HEAD 867e6e258705917e8a37a2eb94ba95df73249075에서 .github/workflows/controller-maintenance-source-tests.yml 실제 blob은 9e0a9a413552eadd01e438b7e17082dff27a0f74였으나 observer의 고정 reviewed blob은 4f48158141dc5a63c2b2554a1e3f04fd4f71df66였다. exactReviewedWorkflowBlob 검증 불일치로 policy preview가 fail-closed EVIDENCE_MISSING을 반환한 것이 4개 테스트 공통 실패 원인이다.
+- 현재 main의 해당 Workflow blob은 4f48158141dc5a63c2b2554a1e3f04fd4f71df66로 observer pin과 일치한다. 정적 main 파일 간 pin 정합은 회복됐지만, 최신 main exact HEAD에서 해당 테스트가 통과한 Actions Run은 아직 이번 조회에서 확보하지 못했다. #4575를 완료로 닫지 않고, 최신 main exact SHA source CI 증거 확보 후 재판정한다.
+- #4575는 다른 담당의 PR 변경이나 운영 효과가 아닌 자동 생성 CI 실패 사건이다. 원본 실패 기록을 보존하고 같은 과거 Run을 재실행하지 않는다.
+
+### #4396 실패의 현재 결론
+
+Run 46147188909의 Gitleaks step 및 Run 46147188853의 Zizmor audit step이 모두 PUBLIC_CI_MERGE_TREE_MISMATCH로 실패했다. Public source-only test는 PASS다. 이 메시지는 Public PR merge-tree 검증이 일치하지 않았다는 직접 증거지만, 이번 로그만으로 stale base, merge ref 갱신 시점 또는 실제 tree 변경 중 어느 원인인지 확정하지 않는다. PR #4396은 현재 mergeable=false이고 base SHA가 e9d73d3447fffc72d46ab5147f80452841cbf1e5로 기록돼 있다. 담당자에게 exact base/head/merge commit 계보 대조가 필요하다. 이슈 담당자는 해당 PR을 임의 rebase하거나 수정하지 않는다.
