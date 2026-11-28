@@ -30,6 +30,24 @@ for (const name of [
     assert.match(source, /ref: \$\{\{ github\.event\.pull_request\.head\.sha \}\}/);
     assert.match(source, /persist-credentials: false/);
     assert.match(source, /node --test/);
-    assert.doesNotMatch(source, /self-hosted|DESKTOP-N62L0NG|isolated_host|github\\.event\\.repository\\.private == true|GITHUB_TOKEN:|secrets\\./);
+    for (const forbidden of ['self-hosted','DESKTOP-N62L0NG','isolated_host',
+      'github.event.repository.private == true','GITHUB_TOKEN:','secrets.'])
+      assert.equal(source.includes(forbidden), false, forbidden);
   });
 }
+
+test('migration audit itself is read-only, Owner-gated and hosted',()=>{
+ const workflow=read('public-source-ci-windows-migration-tests.yml');
+ for(const required of [
+  "github.repository == 'ansqhd5774-Choi/zgmini-pc-control'",
+  'github.event.repository.id == 1442936296',
+  'github.event.repository.owner.id == 327938088',
+  "github.actor == 'ansqhd5774-Choi'",
+  'runs-on: ubuntu-24.04',
+  'contents: read',
+  'persist-credentials: false'
+ ]) assert.ok(workflow.includes(required),required);
+ assert.equal(workflow.includes('self-hosted'),false);
+ assert.equal(workflow.includes('secrets.'),false);
+ assert.equal(workflow.includes('contents: write'),false);
+});
