@@ -33,16 +33,23 @@ test('gitleaks scanner failure remains fail-closed with sanitized distinct class
  }
 });
 
-test('gitleaks metadata includes only validated rule, repository path and line',()=>{
+test('gitleaks metadata includes only validated rule, path, line and exact fingerprint',()=>{
  const summary=summarizeFindingMetadata(
-  'generic-api-key\ttests/fixture.mjs\t12\naws-access-token\t.github/workflows/ci.yml\t7\ngeneric-api-key\ttests/fixture.mjs\t12\n');
+  'generic-api-key\ttests/fixture.mjs\t12\t'+'a'.repeat(40)+':tests/fixture.mjs:generic-api-key:12\n'+
+  'aws-access-token\t.github/workflows/ci.yml\t7\t'+'b'.repeat(40)+':.github/workflows/ci.yml:aws-access-token:7\n'+
+  'generic-api-key\ttests/fixture.mjs\t12\t'+'a'.repeat(40)+':tests/fixture.mjs:generic-api-key:12\n');
  assert.deepEqual(summary,{findingCount:3,findings:[
-  {ruleId:'aws-access-token',file:'.github/workflows/ci.yml',line:7},
-  {ruleId:'generic-api-key',file:'tests/fixture.mjs',line:12}
+  {ruleId:'aws-access-token',file:'.github/workflows/ci.yml',line:7,
+   fingerprint:'b'.repeat(40)+':.github/workflows/ci.yml:aws-access-token:7'},
+  {ruleId:'generic-api-key',file:'tests/fixture.mjs',line:12,
+   fingerprint:'a'.repeat(40)+':tests/fixture.mjs:generic-api-key:12'}
  ]});
- for(const bad of ['', 'generic-api-key\t../outside\t1', 'generic-api-key\tC:/secret\t1',
-  'generic-api-key\ttests/file.mjs\t0', 'generic-api-key\ttests/file.mjs\t1\tRAW',
-  'generic-api-key\ttests/file.mjs\t1\nRAW_SECRET_VALUE', 1, null]){
+ for(const bad of ['', 'generic-api-key\t../outside\t1\t'+'a'.repeat(40)+':../outside:generic-api-key:1',
+  'generic-api-key\tC:/secret\t1\t'+'a'.repeat(40)+':C:/secret:generic-api-key:1',
+  'generic-api-key\ttests/file.mjs\t0\t'+'a'.repeat(40)+':tests/file.mjs:generic-api-key:0',
+  'generic-api-key\ttests/file.mjs\t1\tbad-fingerprint',
+  'generic-api-key\ttests/file.mjs\t1\t'+'a'.repeat(40)+':other.mjs:generic-api-key:1',
+  'generic-api-key\ttests/file.mjs\t1\t'+'a'.repeat(40)+':tests/file.mjs:generic-api-key:1\nRAW_SECRET_VALUE', 1, null]){
   assert.throws(()=>summarizeFindingMetadata(bad),/GITLEAKS_REPORT_UNSAFE/);
  }
 });
