@@ -63,6 +63,17 @@ An administrator must update the effective ruleset and provide a fresh readback 
 
 Until that readback exists, the gate remains **documented but not enforced**.
 
+
+### Automated approval check implementation
+
+This branch adds a source-controlled check with two separate responsibilities:
+
+- `.github/workflows/independent-pr-approval-gate.yml` runs on `pull_request_target` and review submitted/edited/dismissed events. It checks out only the trusted base commit, uses read-only `contents:read` and `pull-requests:read` permissions, and never checks out or executes PR-head code.
+- `tools/independent-pr-review-gate.mjs` reads the live PR metadata and paginated formal review records. It passes only when a non-author, non-bot reviewer’s latest formal review is `APPROVED` for the exact current HEAD SHA. Missing, stale, dismissed, superseded, malformed, or unreadable review evidence fails closed.
+- `.github/workflows/independent-pr-review-gate-source-tests.yml` runs offline regression tests for author self-approval, stale SHA, later changes-requested review, bot reviews, invalid context and the no-approval case. It has no write token or operational credentials.
+
+The resulting check is named `Independent PR Approval Gate / independent-review`. The check is advisory until the workflow is merged to `main` and the active main Ruleset explicitly requires this check together with an approving-review rule. This branch cannot grant that repository-level enforcement by itself.
+
 ## 4. Merge-time evidence checklist
 
 - [ ] PR is not draft.
@@ -86,7 +97,7 @@ A missing item means **REVIEW_GATE_BLOCKED**. Do not merge based only on green C
 | Review contract documented | Complete in this branch | This file |
 | Main branch protection/ruleset readback | Blocked | Requires repository administrator settings access |
 | Main branch protection/ruleset configuration | Not applied | Requires administrator action |
-| Independent review workflow automation | Not implemented | Design only after effective ruleset and supported API/permissions are confirmed |
+| Independent review workflow automation | Implemented in this branch | `Independent PR Approval Gate` checks the live PR HEAD and formal review API; becomes enforceable only after merge and required-check Ruleset configuration |
 | Verification after settings change | Pending | Read back rule and test an unapproved PR is blocked from merge |
 
 ## 6. Safety boundaries
