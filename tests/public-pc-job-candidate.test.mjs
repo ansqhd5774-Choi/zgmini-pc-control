@@ -314,3 +314,30 @@ for(const [name,change] of [
  s.event.issue.body=JSON.stringify(r);
  deny(s,'PUBLIC_PC_JOB_CONTRACT_DENIED');
 });
+
+
+test('hosted contract denial identifies the exact rejected condition without changing authority or exposing input',()=>{
+ const cases=[
+  ['OBJECT_SHAPE',()=>JSON.stringify([])],
+  ['NON_COMPACT_BODY',r=>JSON.stringify(r,null,2)],
+  ['REQUIRED_FIELDS',r=>{delete r.chatId;return JSON.stringify(r)}],
+  ['FIELD_COUNT',r=>JSON.stringify({...r,unexpected:'fixture-redacted-value'})],
+  ['SCOPED_PREIMAGE_SHAPE',r=>JSON.stringify({...r,operation:'writer-install-preimage-readonly',preimageManifestPath:'fixture-redacted-value',preimageManifestSha256:'a'.repeat(64)})],
+  ['SCHEMA',r=>JSON.stringify({...r,schema:'fixture-redacted-value'})],
+  ['REQUEST_ID',r=>JSON.stringify({...r,requestId:'fixture-redacted-value'})],
+  ['CHAT_ID',r=>JSON.stringify({...r,chatId:'fixture-redacted-value'})],
+  ['OPERATION_OR_TITLE_SCOPE',r=>JSON.stringify({...r,operation:'fixture-redacted-value'})],
+  ['SOURCE_REPOSITORY',r=>JSON.stringify({...r,sourceRepository:'fixture-redacted-value'})],
+  ['SOURCE_BRANCH',r=>JSON.stringify({...r,sourceBranch:'fixture-redacted-value'})],
+  ['SOURCE_SHA',r=>JSON.stringify({...r,sourceSha:'fixture-redacted-value'})]
+ ];
+ for(const [reason,body] of cases){
+  const s=good();s.event.issue.body=body(request());
+  deny(s,'PUBLIC_PC_JOB_CONTRACT_DENIED');
+  const out=assessPublicPcJobCandidate(s);
+  assert.equal(out.contractReason,reason);
+  assert.equal(out.sourceOnly,true);
+  assert.doesNotMatch(JSON.stringify(out),/fixture-redacted-value|preimageManifestPath|requestDigest/);
+ }
+ assert.equal(Object.hasOwn(assessPublicPcJobCandidate(good()),'contractReason'),false);
+});
