@@ -16,7 +16,7 @@ $ErrorActionPreference='Stop'
 $OldScopeSha='270193a4fd8b5ccd244bcd664cf3d5f2b4bdbba3a2008554b1ec213041f27e41'
 $OldPolicySha='d16e0d0d80607afc3d899994fea0a8f8833c6a5c4b90989ffefdaa2d047841ec'
 $OldProofSha='cb6b081441bc827ec9c5a9105cc2cf98bd57d881b4eb1b5b69dfd908856cf1a0'
-$OldReceiptSha='a5243e0fe55c1bca18def241ec08a66eaac610f0512e56947f26c57'
+$OldReceiptSha='a5243e0fe55c1bca18def241ec08a66eaac79ce099ac610f0512e56947f26c57'
 $OldReceiptPath='results/native-policy-656f5fa9-5ba0-4b52-b70c-fc0c6e3576ab.json'
 $OldRequestIds=@('db6a4814-d8ea-5343-9539-cf797835c231','d1e33802-9e86-4b4b-ae20-6cfdb0c2c2b8')
 $repo='ansqhd5774-Choi/zgmini-pc-control'
@@ -95,7 +95,7 @@ function Read-RemotePriorReceipt {
  if((Hash-Bytes $b) -cne $OldReceiptSha){Stop-S 'NATIVE_SUCCESSOR_PRIOR_RECEIPT_SHA_STOP'}
  $r=[Text.Encoding]::UTF8.GetString($b)|ConvertFrom-Json
  if($r.schema -cne 'ZGMINI_NATIVE_POLICY_SUCCESSOR_RECEIPT_V1' -or $r.status -cne 'POLICY_INSTALLED_VERIFIED' -or
-  $r.previousReceiptSha256 -cne 'a5243e0fe55c1bca18def241ec08a66eaac610f0512e56947f26c57' -or
+  $r.previousReceiptSha256 -cne $OldReceiptSha -or
   $r.previousProofSha256 -cne $OldProofSha -or $r.previousScopeSha256 -cne $OldScopeSha){
   Stop-S 'NATIVE_SUCCESSOR_PRIOR_RECEIPT_EFFECT_STOP'
  };return $b
@@ -222,8 +222,13 @@ try{
   if($j.host -cne $hn -or $j.beforeScopeSha256 -cne $OldScopeSha -or $j.afterScopeSha256 -cne $NewScopeSha256){Stop-S 'NATIVE_SUCCESSOR_ROLLBACK_INTENT_STOP'}
   $current=[Text.Encoding]::UTF8.GetString([IO.File]::ReadAllBytes((Join-Path $root 'ci-native-writer-b-approved.json')))|ConvertFrom-Json
   $rq=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($current.requestBytesBase64))|ConvertFrom-Json
-  $claim=if($hn -eq 'PC'){'E:\ZGmini\data\pc-writer\writer-b-install-once\'+$rq.requestId}else{'C:\ProgramData\ZGMINI-CI\NativeWriterBClaims\'+$rq.requestId}
+  if(-not [IO.Path]::IsPathRooted($SuccessorClaimPath)){Stop-S 'NATIVE_SUCCESSOR_ROLLBACK_CLAIM_PATH_STOP'}
+  $claim=[IO.Path]::GetFullPath($SuccessorClaimPath)
+  if($hn -eq 'PC' -and -not $claim.StartsWith('E:\ZGmini\data\pc-writer\',[StringComparison]::OrdinalIgnoreCase)){Stop-S 'NATIVE_SUCCESSOR_ROLLBACK_CLAIM_PATH_STOP'}
+  if($hn -eq 'DESKTOP-N62L0NG' -and -not $claim.StartsWith('C:\ProgramData\ZGMINI-CI\',[StringComparison]::OrdinalIgnoreCase)){Stop-S 'NATIVE_SUCCESSOR_ROLLBACK_CLAIM_PATH_STOP'}
   if(Test-Path -LiteralPath $claim){Stop-S 'NATIVE_SUCCESSOR_ROLLBACK_CLAIM_EXISTS_STOP'}
+  if(Test-Path -LiteralPath (Join-Path $root 'ci-native-writer-b-installed-proof.json')){Stop-S 'NATIVE_SUCCESSOR_ROLLBACK_PROOF_ALREADY_INSTALLED_STOP'}
+  $proofDest=$OldReceiptPath
   Verify-NewScope $root $hn;[void](Verify-OldRoot $backup)
   $failed=$root+'.rollback-failed';if(Test-Path -LiteralPath $failed){Stop-S 'NATIVE_SUCCESSOR_ROLLBACK_FAILED_PATH_EXISTS_STOP'}
   [IO.Directory]::Move($root,$failed);[IO.Directory]::Move($backup,$root);[void](Verify-OldRoot $root)
