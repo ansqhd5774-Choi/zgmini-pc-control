@@ -79,11 +79,11 @@ PR #4531 HEAD: `dcd71ccfe5e411994a057c35860314fb1d57f7e1`
 - C996 [Run 46164819474](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/46164819474): SUCCESS
 - Secret Scan [Run 46164819547](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/46164819547): SUCCESS
 
-The Source workflow executed its 3-job contract test and the new Controller B failure-intake regression test. Post-merge main observer success remains unverified.
+The Source workflow executed its 3-job contract test and the new Controller B failure-intake regression test. Post-merge main observer success was verified in Run 46165382128; see the post-merge confirmation below.
 
 ## Merge impact gate
 
-PR #4531 changes `ci-approval/**`. The existing Controller B Submission workflow watches main pushes to `ci-approval/**`. Merge may therefore trigger the existing gated Controller B submit job. Keep PR #4531 open until its request-receipt/idempotence effect is independently reviewed. Do not auto-merge or treat the observer fix as operational approval.
+PR #4531 changes `ci-approval/**`. The existing Controller B Submission workflow watches main pushes to `ci-approval/**`. Merge may therefore trigger the existing gated Controller B submit job. PR #4531 was merged after checking this path. The merge-triggered Controller B run 46165188974 completed with `NO_CONTROLLER_APPROVAL_CHANGE` and no request submission. The post-merge Source completion then verified the main observer successfully in Run 46165382128. Observer success is not operational approval.
 
 ## Branch integrity
 
@@ -92,10 +92,20 @@ The existing `codex/controller-ops-lessons-20261105` branch is diverged from mai
 This ledger uses a fresh main-based branch:
 `codex/controller-ops-lessons-20261105-ci-ledger-20261129`.
 
+## Post-merge confirmation (2026-11-29 KST)
+
+- Observer fix PR #4531 merged at `766f068f28e84fd9bf23f37f33a429952b213ff3`.
+- Ledger documentation PR #4534 merged at `562571e55bef560b7adb456da69ff60effb32d35`.
+- A verification-only probe PR #4536 (comment-only change in an existing observer source file) caused a qualifying Source CI completion and was closed unmerged after verification.
+- Probe Source Run [46165350843](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/46165350843): SUCCESS; C996 [46165350881](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/46165350881): SUCCESS; Secret Scan [46165350915](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/46165350915): SUCCESS.
+- Main's downstream Controller B [Run 46165382128](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/46165382128): observer Job 141041654801 SUCCESS; submit Job 141041655070 SUCCESS with `NO_OWNER_MERGED_CONTROLLER_APPROVAL` / IGNORED.
+- The merge-triggered Controller B push [Run 46165188974](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/46165188974): SUCCESS with `NO_CONTROLLER_APPROVAL_CHANGE` / IGNORED.
+- Both downstream paths produced no Controller approval, Writer request, dispatch, PC change, Claim or lease mutation.
+
 ## Remaining work
 
 1. Obtain independent review of PR #4531 and assess the main-push Controller B receipt behavior.
-2. After merge, verify a new qualifying Source completion makes the main observer return `OBSERVED_ONLY`; separately verify Controller B's exact resulting receipt.
+2. Main observer is verified after merge. Continue monitoring subsequent qualified Source completions and separately review the exact Controller B receipt path.
 3. Classify the remaining 23 of 31 Source failure Runs from exact failed jobs/steps; do not infer root cause merely from matching workflow or step names.
 4. Keep latest-SHA cancellation semantics; reduce churn by batching commits.
 5. Append future dated snapshots to Issue #4533 and link exact per-run incident Issues; never merge distinct failure incidents without verified common-cause evidence.
