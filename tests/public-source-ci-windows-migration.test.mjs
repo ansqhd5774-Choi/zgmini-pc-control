@@ -24,9 +24,12 @@ for (const name of [
     assert.match(source, /github\.event\.pull_request\.user\.id == 327938088/);
     assert.match(source, /github\.actor == 'ansqhd5774-Choi'/);
     assert.match(source, /github\.event\.repository\.private == false/);
+    assert.ok(source.includes("github.event.repository.full_name == 'ansqhd5774-Choi/zgmini-pc-control'"));
+    assert.ok(source.includes("github.event.pull_request.base.ref == 'main'"));
+    assert.ok(source.includes("github.event.pull_request.user.login == 'ansqhd5774-Choi'"));
     assert.match(source, /ref: \$\{\{ github\.event\.pull_request\.head\.sha \}\}/);
     assert.match(source, /persist-credentials: false/);
     assert.match(source, /node --test/);
-    assert.doesNotMatch(source, /self-hosted|DESKTOP-N62L0NG|github\.event\.repository\.private == true|GITHUB_TOKEN:|secrets\./);
+    assert.doesNotMatch(source, /self-hosted|DESKTOP-N62L0NG|isolated_host|github\\.event\\.repository\\.private == true|GITHUB_TOKEN:|secrets\\./);
   });
 }
