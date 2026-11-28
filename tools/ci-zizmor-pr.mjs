@@ -133,18 +133,30 @@ export async function auditChangedActions(){
    // Avoid echoing potentially sensitive action YAML excerpts or literals.
    if(audit.error||audit.status!==0){
      let findings=[],jsonRuleIds=[];
-     try{findings=summarizeZizmorFindings(audit.stdout??'');}catch{
-       try{jsonRuleIds=summarizeZizmorJsonRuleIds(audit.stdout??'');}catch{}
+     for(const source of [audit.stdout??'',audit.stderr??'']){
+       try{
+         const rows=summarizeZizmorFindings(source);
+         if(rows.length)findings.push(...rows);
+       }catch{
+         try{jsonRuleIds.push(...summarizeZizmorJsonRuleIds(source));}catch{}
+       }
      }
      if(findings.length){
-       console.log('ZIZMOR_FINDING_METADATA_ONLY count='+findings.length+
-         ' findings='+findings.map(x=>x.ruleId+'@'+x.file+':'+x.line).join(','));
-     }else if(jsonRuleIds.length){
-       console.log('ZIZMOR_FINDING_RULE_IDS='+jsonRuleIds.join(','));
+       const unique=[...new Map(findings.map(x=>[JSON.stringify(x),x])).values()];
+       console.log('ZIZMOR_FINDING_METADATA_ONLY count='+unique.length+
+         ' findings='+unique.map(x=>x.ruleId+'@'+x.file+':'+x.line).join(','));
      }else{
-       const ids=summarizeZizmorRuleIds(audit.stdout??'',audit.stderr??'');
-       console.log(ids.length?'ZIZMOR_FINDING_RULE_IDS='+ids.join(','):
-         'ZIZMOR_FINDING_RULE_IDS_UNAVAILABLE');
+       const ids=[...new Set([...jsonRuleIds,...summarizeZizmorRuleIds(audit.stdout??'',audit.stderr??'')])].sort();
+       if(ids.length)console.log('ZIZMOR_FINDING_RULE_IDS='+ids.join(','));
+       else{
+         const shape=s=>{if(typeof s!=='string')return 'NON_STRING';
+           if(s.length>8*1024*1024)return 'OVERSIZED';
+           try{const v=JSON.parse(s);return Array.isArray(v)?'JSON_ARRAY_'+v.length:'JSON_'+(v===null?'NULL':typeof v).toUpperCase();}
+           catch{return s.trim()?'NON_JSON':'EMPTY';}};
+         console.log('ZIZMOR_OUTPUT_SHAPE stdout='+shape(audit.stdout??'')+
+           ' stderr='+shape(audit.stderr??'')+' exit='+String(audit.status??'NULL'));
+         console.log('ZIZMOR_FINDING_RULE_IDS_UNAVAILABLE');
+       }
      }
      throw Error('ZIZMOR_ACTION_SECURITY_FAILED_'+String(audit.status??'EXEC'));
    }
