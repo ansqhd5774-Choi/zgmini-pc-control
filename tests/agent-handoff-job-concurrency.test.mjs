@@ -69,7 +69,10 @@ test('no new triggers, runner, provider operations or permissions are introduced
     assert.doesNotMatch(yaml,/runs-on: \[.*zgmini-pc-control.*\]/);
     assert.doesNotMatch(yaml,/\bsecrets\.|\bwrangler\b|\bnpm install\b/);
     assert.ok(yaml.includes('github.repository =='));
-    assert.ok(yaml.includes('github.event.repository.private == true'));
+    if(workflows.slice(0,3).some(x=>x.file===file)){
+      assert.ok(yaml.includes("github.repository_id == '1442936296'"));
+      assert.ok(yaml.includes('github.event.repository.private == false'));
+    }else assert.ok(yaml.includes('github.event.repository.private == true'));
   }
 });
 

@@ -164,7 +164,7 @@ test('workflow stays owner/schedule gated on isolated Windows without write to c
 });
 
 test('R2 fallback gate refuses untrusted events and accepts authorized source receipts',()=>{
-  const e={repository:{private:true,full_name:repo}};
+  const e={repository:{id:1442936296,private:false,full_name:repo,owner:{id:327938088,login:owner}}};
   const base={GITHUB_REPOSITORY:repo,GITHUB_EVENT_PATH:'event.json',GITHUB_REF:'refs/heads/main'};
   const run={...e,action:'completed',workflow_run:{name:'ZGMINI Handoff Queue Candidate Selector',
     conclusion:'success',actor:{login:owner},head_branch:'main'}};
