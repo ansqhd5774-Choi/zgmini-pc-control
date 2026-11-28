@@ -1,16 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-  assert.ok(publicWorkflow.includes("github.event.repository.full_name == 'ansqhd5774-Choi/zgmini-pc-control'"));
-  assert.ok(publicWorkflow.includes('github.event.repository.private == false'));
-  assert.ok(publicWorkflow.includes('github.event.repository.id == 1442936296'));
-  assert.ok(publicWorkflow.includes('github.event.repository.owner.id == 327938088'));
-  assert.ok(publicWorkflow.includes("github.event.pull_request.base.ref == 'main'"));
-  assert.ok(publicWorkflow.includes('github.event.pull_request.head.repo.full_name == github.repository'));
-  assert.ok(publicWorkflow.includes('github.event.pull_request.head.repo.id == 1442936296'));
-  assert.ok(publicWorkflow.includes("github.event.pull_request.user.login == 'ansqhd5774-Choi'"));
-  assert.ok(publicWorkflow.includes('github.event.pull_request.user.id == 327938088'));
-  assert.ok(publicWorkflow.includes("github.actor == 'ansqhd5774-Choi'"));
 
 const publicWorkflow = fs.readFileSync(
   new URL('../.github/workflows/w04-r6-dol-public-source-ci.yml', import.meta.url),
@@ -29,19 +19,26 @@ const privateLedgerTests = fs.readFileSync(
   'utf8'
 );
 
-test('W04 public source lane is hosted-only, owner-scoped and least-privilege', () => {
-
-
-
-
-
-  assert.ok(publicWorkflow.includes('runs-on: windows-latest'));
-  assert.ok(publicWorkflow.includes('permissions:\n  contents: read'));
-  assert.ok(publicWorkflow.includes('persist-credentials: false'));
-  assert.ok(publicWorkflow.includes('ref: ${{ github.event.pull_request.head.sha }}'));
-  assert.ok(!publicWorkflow.includes('self-hosted'));
-  assert.ok(!publicWorkflow.includes('secrets.'));
-  assert.ok(!publicWorkflow.includes('GITHUB_TOKEN:'));
+test('W04 public source lane is hosted-only, exact-Owner-scoped and least-privilege', () => {
+  for (const required of [
+    "github.repository == 'ansqhd5774-Choi/zgmini-pc-control'",
+    "github.event.repository.full_name == 'ansqhd5774-Choi/zgmini-pc-control'",
+    'github.event.repository.private == false',
+    'github.event.repository.id == 1442936296',
+    'github.event.repository.owner.id == 327938088',
+    "github.event.pull_request.base.ref == 'main'",
+    'github.event.pull_request.head.repo.full_name == github.repository',
+    'github.event.pull_request.head.repo.id == 1442936296',
+    "github.event.pull_request.user.login == 'ansqhd5774-Choi'",
+    'github.event.pull_request.user.id == 327938088',
+    "github.actor == 'ansqhd5774-Choi'",
+    'runs-on: windows-latest',
+    'permissions:\n  contents: read',
+    'persist-credentials: false',
+    'ref: ${{ github.event.pull_request.head.sha }}'
+  ]) assert.ok(publicWorkflow.includes(required), required);
+  for (const forbidden of ['self-hosted', 'secrets.', 'GITHUB_TOKEN:'])
+    assert.equal(publicWorkflow.includes(forbidden), false, forbidden);
 });
 
 test('W04 readonly and private-ledger tests use synthetic fixtures and keep the old private gate', () => {
