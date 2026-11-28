@@ -49,3 +49,10 @@ test('offline PR verification uses hosted runner, read-only token and credential
   assert.ok(trigger.includes("      - '"+p+"'"),'missing PR trigger: '+p);
  }
 });
+
+
+test('ER1 offline PR concurrency is isolated by PR and never touches the operational lane',()=>{
+ assert.ok(offline.includes('concurrency:\n  group: er1-pair-contract-pr-'+String.fromCharCode(36)+'{{ github.event.pull_request.number }}\n  cancel-in-progress: true'));
+ assert.doesNotMatch(operational,/er1-pair-contract-pr-/);
+ assert.doesNotMatch(offline,/zgmini-er1-dec31-symbol-batch-a-one-shot/);
+});
