@@ -97,11 +97,20 @@ function Read-RemotePriorReceipt {
  $b=[Convert]::FromBase64String(($f.content -replace '\s',''))
  if((Hash-Bytes $b) -cne $OldReceiptSha){Stop-S 'NATIVE_SUCCESSOR_PRIOR_RECEIPT_SHA_STOP'}
  $r=[Text.Encoding]::UTF8.GetString($b)|ConvertFrom-Json
- if($r.schema -cne 'ZGMINI_NATIVE_POLICY_SUCCESSOR_RECEIPT_V1' -or
+ if($r.schema -cne 'ZGMINI_NATIVE_POLICY_INSTALL_RECEIPT_V1' -or
+  $r.requestId -cne 'db6a4814-d8ea-5343-9539-cf797835c231' -or
   $r.status -cne 'POLICY_INSTALLED_VERIFIED' -or
-  $r.previousReceiptSha256 -cne 'a5243e0fe55c1bca18def241ec08a66eaac79ce099ac610f0512e56947f26c57' -or
-  $r.previousProofSha256 -cne $OldProofSha -or $r.previousScopeSha256 -cne $OldScopeSha){
+  $r.nativePolicySha256 -cne $OldPolicySha -or
+  $r.requestSha256 -cne '15fe91a91915e10551698de38200ff7c1f354fdae61ce117248b31182c8f35fa' -or
+  $r.hosts.Count -ne 2){
   Stop-S 'NATIVE_SUCCESSOR_PRIOR_RECEIPT_EFFECT_STOP'
+ }
+ foreach($expectedHost in @('PC','DESKTOP-N62L0NG')){
+  $h=@($r.hosts|Where-Object {$_.host -ceq $expectedHost})
+  if($h.Count -ne 1 -or $h[0].status -cne 'SCOPE_INSTALLED_VERIFIED' -or
+   $h[0].scopeSha256 -cne $OldScopeSha -or $h[0].policySha256 -cne $OldPolicySha -or
+   $h[0].aclVerified -ne $true -or $h[0].backupVerified -ne $true -or
+   $h[0].independentOperatorVerified -ne $true){Stop-S 'NATIVE_SUCCESSOR_PRIOR_RECEIPT_HOST_STOP'}
  };return $b
 }
 function Verify-OldRoot([string]$candidate){
@@ -118,7 +127,7 @@ function Verify-OldRoot([string]$candidate){
  $s=[Text.Encoding]::UTF8.GetString($sb)|ConvertFrom-Json;$p=$s.policy
  if((Hash-Bytes ([Text.Encoding]::UTF8.GetBytes(($p|ConvertTo-Json -Depth 30 -Compress)))) -cne $OldPolicySha){Stop-S 'NATIVE_SUCCESSOR_OLD_POLICY_STOP'}
  $proof=[Text.Encoding]::UTF8.GetString($pb)|ConvertFrom-Json
- if($proof.schema -cne 'ZGMINI_CI_NATIVE_POLICY_SUCCESSOR_PROOF_V1' -or
+ if($proof.schema -cne 'ZGMINI_CI_NATIVE_POLICY_INSTALLED_PROOF_V1' -or
   $proof.nativePolicySha256 -cne $OldPolicySha -or $proof.installationReceiptSha256 -cne $OldReceiptSha -or
   $proof.installationReceiptPath -cne $OldReceiptPath){Stop-S 'NATIVE_SUCCESSOR_OLD_PROOF_STOP'}
  $ob=Get-Content -LiteralPath (Join-Path $candidate 'installation-observation.json') -Raw|ConvertFrom-Json
