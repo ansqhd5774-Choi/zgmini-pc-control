@@ -1,0 +1,37 @@
+name: ZGMINI Wide Scout Deep Inventory Source Tests
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    branches: [main]
+    paths:
+      - 'agent-handoff/wide-scout-deep-inventory.mjs'
+      - 'tests/agent-handoff-wide-scout-deep-inventory.test.mjs'
+      - '.github/workflows/agent-handoff-wide-scout-deep-inventory.yml'
+      - '.github/workflows/wide-scout-deep-inventory-source-tests.yml'
+permissions:
+  contents: read
+concurrency:
+  group: wide-scout-deep-inventory-source-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  source-only:
+    if: >-
+      github.repository == 'ansqhd5774-Choi/zgmini-pc-control' &&
+      github.event.repository.private == false &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.base.ref == 'main' &&
+      github.event.pull_request.user.login == 'ansqhd5774-Choi'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Syntax-check bounded deep inventory module
+        run: node --check agent-handoff/wide-scout-deep-inventory.mjs
+      - name: Run bounded seven-day inventory contract tests
+        run: node --test --test-concurrency=1 tests/agent-handoff-wide-scout-deep-inventory.test.mjs
