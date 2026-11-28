@@ -1,5 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
 import path from 'node:path';
 import './controller-operating-audit-selective.test.mjs';
 import './controller-operating-audit-b-manifest.test.mjs';
@@ -591,4 +592,11 @@ test('fixed operating audit correlates two live READY standbys, six children and
  assert.equal(audit().status,'STATE_UNKNOWN');
  docs.set(path.join(wd,'receiver','owner.json'),missing);
  assert.equal(audit().status,'PASS');
+});
+
+// Keep the checkout bytes identical to the immutable approved Git blob on Windows.
+test('operating audit approval checkout preserves the pinned raw bytes',()=>{
+ const file='approvals/controller-updates/cde1dd372210e4658ae348cb9e2577967cb11634.json';
+ const bytes=readFileSync(new URL('../'+file,import.meta.url));
+ assert.equal(createHash('sha256').update(bytes).digest('hex'),'211e833de94751b7577356c3304f30b5ddc81171d5ecb44136ee3e3ff41b8ce9');
 });
