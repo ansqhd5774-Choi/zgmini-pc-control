@@ -2,13 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
-const source=fs.readFileSync(new URL('../tools/operator-packets/NATIVE_WRITER_B_SUCCESSOR_POLICY_SWAP_ONCE.ps1',import.meta.url),'utf8');
+const source=fs.readFileSync(new URL('../tools/operator-packets/NATIVE_WRITER_B_SUCCESSOR_POLICY_SWAP_V2.ps1',import.meta.url),'utf8');
 
 test('successor host packet is Owner-only and rejects hosted Runner contexts',()=>{
  for(const token of [
   "#Requires -Version 5.1","ValidateSet('Swap','InstallProof','Recover')",
-  "NATIVE_SUCCESSOR_INDEPENDENT_OWNER_REQUIRED_STOP",
-  "NATIVE_SUCCESSOR_ADMIN_REQUIRED_STOP",
+  "NATIVE_SUCCESSOR_OWNER_CONTEXT_STOP",
+  "NATIVE_SUCCESSOR_ADMIN_STOP",
   "NATIVE_SUCCESSOR_OWNER_STOP","327938088",
   "NATIVE_SUCCESSOR_HOST_STOP","PC","DESKTOP-N62L0NG",
   "NATIVE_SUCCESSOR_VARIABLE_PREIMAGE_STOP"
@@ -21,7 +21,7 @@ test('successor host packet pins the activated preimage and prior immutable proo
   "d16e0d0d80607afc3d899994fea0a8f8833c6a5c4b90989ffefdaa2d047841ec",
   "cb6b081441bc827ec9c5a9105cc2cf98bd57d881b4eb1b5b69dfd908856cf1a0",
   "a5243e0fe55c1bca18def241ec08a66eaac79ce099ac610f0512e56947f26c57",
-  "NATIVE_SUCCESSOR_OLD_SCOPE_PROOF_CAS_STOP",
+  "NATIVE_SUCCESSOR_OLD_CAS_STOP",
   "NATIVE_SUCCESSOR_PRIOR_RECEIPT_SHA_STOP",
   "NATIVE_SUCCESSOR_PRIOR_RECEIPT_EFFECT_STOP"
  ]) assert.ok(source.includes(token),token);
@@ -33,10 +33,13 @@ test('successor swap stages, backs up, journals and verifies protected readback'
   "NATIVE_SUCCESSOR_MUTEX_ACL_STOP",
   "ZGMINI_NATIVE_POLICY_SUCCESSOR_SWAP_INTENT_V1",
   ".successor-backup-",".successor-stage-",
-  "NATIVE_SUCCESSOR_NEW_SCOPE_READBACK_STOP",
+  "NATIVE_SUCCESSOR_NEW_SCOPE_SHA_STOP",
   "NATIVE_SUCCESSOR_REPORT_READBACK_STOP",
   "NATIVE_SUCCESSOR_RECOVERY_REQUIRED_STOP",
-  "NATIVE_SUCCESSOR_RESTORED_STOP"
+  "NATIVE_SUCCESSOR_RESTORED_STOP",
+  "NATIVE_SUCCESSOR_ROLLBACK_RECEIPT_EXISTS_STOP",
+  "NATIVE_SUCCESSOR_PRIOR_RECEIPT_HOST_STOP",
+  "NATIVE_SUCCESSOR_CLAIM_ALREADY_EXISTS_STOP"
  ]) assert.ok(source.includes(token),token);
  assert.match(source,/SetAccessRuleProtection\(\$true,\$false\)/);
  assert.match(source,/FileMode\]::CreateNew/);
@@ -44,9 +47,9 @@ test('successor swap stages, backs up, journals and verifies protected readback'
 
 test('proof installation is bound to remote receipt and exact successor policy',()=>{
  for(const token of [
-  "NATIVE_SUCCESSOR_REMOTE_RECEIPT_PATH_STOP",
-  "NATIVE_SUCCESSOR_REMOTE_RECEIPT_SHA_STOP",
-  "NATIVE_SUCCESSOR_REMOTE_RECEIPT_EFFECT_STOP",
+  "NATIVE_SUCCESSOR_RECEIPT_PATH_STOP",
+  "NATIVE_SUCCESSOR_RECEIPT_SHA_STOP",
+  "NATIVE_SUCCESSOR_PROOF_SCOPE_STOP",
   "ZGMINI_CI_NATIVE_POLICY_SUCCESSOR_PROOF_V1",
   "ci-native-writer-b-installed-proof.json",
   "NATIVE_SUCCESSOR_PROOF_READBACK_STOP"
@@ -57,7 +60,7 @@ test('rollback requires caller-supplied observed claim absence and prior backup 
  for(const token of [
   "$SuccessorClaimPath","NATIVE_SUCCESSOR_ROLLBACK_CLAIM_PATH_STOP",
   "NATIVE_SUCCESSOR_ROLLBACK_CLAIM_EXISTS_STOP",
-  "NATIVE_SUCCESSOR_ROLLBACK_PROOF_ALREADY_INSTALLED_STOP",
+  "NATIVE_SUCCESSOR_ROLLBACK_PROOF_EXISTS_STOP",
   "NATIVE_SUCCESSOR_ROLLBACK_INTENT_STOP",
   "SUCCESSOR_ROLLED_BACK_VERIFIED"
  ]) assert.ok(source.includes(token),token);
