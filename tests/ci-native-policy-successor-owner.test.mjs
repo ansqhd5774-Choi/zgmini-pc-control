@@ -61,5 +61,5 @@ test('#4135 successor Owner finalization refuses partial host evidence',()=>{
  };
  assert.throws(()=>finalize4135ActivatedSuccessor({
   packagePlan:plan,hostReports:[{host:'PC'},{}]
- }),/NATIVE_POLICY_SUCCESSOR_HOST_IDENTITY_STOP/);
+ }),/NATIVE_POLICY_SUCCESSOR_HOST_REPORT_STOP/);
 });
