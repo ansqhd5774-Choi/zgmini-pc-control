@@ -143,21 +143,25 @@ test('missing, offline and unrelated runner errors retain scoped diagnosis',()=>
 
 test('010 status CI uses read-only GitHub-hosted Windows and never reaches an operational PC runner',()=>{
  const workflow=readFileSync(new URL('../.github/workflows/automation-status-readonly-source-tests.yml',import.meta.url),'utf8');
+ const normalized=workflow.replace(/\\r\\n/g,'\\n');
  for(const dependency of [
   'tools/automation-status.mjs','tools/maintenance-lock.mjs','tools/update.mjs',
   'tools/runner-watchdog.mjs','tests/automation-status.test.mjs',
   'tests/runner-watchdog.test.mjs'
  ])assert.ok(workflow.includes("      - '"+dependency+"'"),dependency);
- assert.match(workflow,/github\\.event\\.repository\\.private == false/);
- assert.match(workflow,/github\\.event\\.pull_request\\.head\\.repo\\.full_name == github\\.repository/);
- assert.match(workflow,/github\\.event\\.pull_request\\.user\\.login == 'ansqhd5774-Choi'/);
- assert.match(workflow,/runs-on: windows-latest/);
- assert.match(workflow,/ref: \\$\\{\\{ github\\.event\\.pull_request\\.head\\.sha \\}\\}/);
- assert.match(workflow,/fetch-depth: 1/);
- assert.match(workflow,/persist-credentials: false/);
- assert.match(workflow,/permissions:\\r?\\n  contents: read/);
- assert.match(workflow,/node --test --test-concurrency=1 tests\\/automation-status\\.test\\.mjs tests\\/runner-watchdog\\.test\\.mjs/);
- assert.doesNotMatch(workflow,/self-hosted|DESKTOP-N62L0NG|GITHUB_TOKEN:|secrets\\./);
+ for(const required of [
+  'github.event.repository.private == false',
+  'github.event.pull_request.base.ref == \'main\'',
+  'github.event.pull_request.head.repo.full_name == github.repository',
+  'github.event.pull_request.user.login == \'ansqhd5774-Choi\'',
+  'runs-on: windows-latest',
+  'ref: ${{ github.event.pull_request.head.sha }}',
+  'fetch-depth: 1','persist-credentials: false',
+  'node --test --test-concurrency=1 tests/automation-status.test.mjs tests/runner-watchdog.test.mjs'
+ ])assert.ok(workflow.includes(required),required);
+ assert.ok(normalized.includes('permissions:\\n  contents: read'));
+ for(const forbidden of ['self-hosted','DESKTOP-N62L0NG','GITHUB_TOKEN:','secrets.'])
+  assert.equal(workflow.includes(forbidden),false,forbidden);
 });
 
 test('runner status report includes exactly six fixed operating seats, not other registered computers',()=>{
