@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {pathToFileURL} from 'node:url';
-import {preparePcFailureHandoff,preparePcSharedResourceWait,
+import {MAX_HANDOFF_INVENTORY_ISSUES,preparePcFailureHandoff,preparePcSharedResourceWait,
   reconcileHandoffInventory, verifyPcFailureResultPair} from './pc-result-to-incident.mjs';
 import {persistResourceWait} from './resource-wait-ledger.mjs';
 import {routeVerifiedBotIssue} from './bot-direct-route.mjs';
