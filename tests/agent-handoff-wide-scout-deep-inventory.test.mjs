@@ -85,17 +85,18 @@ test('request budget exhaustion returns incomplete and never a partial success',
   assert.equal(result.requests, 2);
 });
 
-test('duplicate IDs across partitions fail closed', async () => {
-  let calls = 0;
-  const duplicate = mk(7777, start + 500);
+test('duplicate run IDs across response pages fail closed', async () => {
+  const firstPage = Array.from({length: 100}, (_, i) =>
+    mk(7700 + i, start + i * 1000));
+  const duplicate = firstPage[0];
   const result = await collectSevenDayInventory(now, async resource => {
-    calls++;
     const p = urlParts(resource);
-    if (p.page !== 1) return {total_count: 0, workflow_runs: []};
-    return {total_count: 1001, workflow_runs: [duplicate]};
-  }, {maxApiRequests: 32});
+    return p.page === 1
+      ? {total_count: 101, workflow_runs: firstPage}
+      : {total_count: 101, workflow_runs: [duplicate]};
+  });
   assert.equal(result.complete, false);
-  assert.equal(result.reason, 'PAGE_COUNT_MISMATCH');
+  assert.equal(result.reason, 'DUPLICATE_RUN_ID');
   assert.equal(result.items.length, 0);
 });
 
