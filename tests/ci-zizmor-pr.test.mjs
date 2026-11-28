@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {ZIZMOR_ZIP_SHA256,ZIZMOR_LINUX_SHA256,selectZizmorRelease,selectChangedActionFiles,verifyZizmorArchive,summarizeZizmorRuleIds}
+import {ZIZMOR_ZIP_SHA256,ZIZMOR_LINUX_SHA256,selectZizmorRelease,selectChangedActionFiles,verifyZizmorArchive,summarizeZizmorRuleIds,summarizeZizmorFindings}
   from '../tools/ci-zizmor-pr.mjs';
 
 test('audit only valid changed workflow or local action paths',()=>{
@@ -35,6 +35,22 @@ test('failed audit exposes only fixed-form rule IDs, never paths or source excer
  ]);
  const metadata=summarizeZizmorRuleIds(noisy,'').join(',');
  assert.doesNotMatch(metadata,/private|location|snippet|other-path/);
+});
+
+test('zizmor findings expose only validated rule identity and repository line locations',()=>{
+ const input=[{ident:'excessive-permissions',desc:'PRIVATE SNIPPET MUST NOT APPEAR',
+  locations:[{kind:'Primary',symbolic:{key:{Local:{verbatim_path:'./.github/workflows/ci.yml'}}},
+   concrete:{location:{start_point:{row:18,column:3}}},feature:'PRIVATE YAML'}]}];
+ const output=summarizeZizmorFindings(JSON.stringify(input));
+ assert.deepEqual(output,[{ruleId:'excessive-permissions',file:'.github/workflows/ci.yml',line:19}]);
+ assert.doesNotMatch(JSON.stringify(output),/PRIVATE|SNIPPET|YAML/);
+ for(const bad of [
+  [{ident:'excessive-permissions',locations:[{kind:'Primary',symbolic:{key:{Local:{verbatim_path:'../outside.yml'}}},concrete:{location:{start_point:{row:1}}}}]}],
+  [{ident:'excessive-permissions',locations:[{kind:'Primary',symbolic:{key:{Local:{verbatim_path:'C:/secret.yml'}}},concrete:{location:{start_point:{row:1}}}}]}],
+  [{ident:'invalid id',locations:[]}],
+  {not:'an array'}
+ ])assert.throws(()=>summarizeZizmorFindings(JSON.stringify(bad)),/ZIZMOR_FINDING_METADATA_UNSAFE/);
+ assert.throws(()=>summarizeZizmorFindings('not json'),/ZIZMOR_FINDING_METADATA_UNSAFE/);
 });
 
 test('malformed or oversized audit output never exposes unsafe content',()=>{
