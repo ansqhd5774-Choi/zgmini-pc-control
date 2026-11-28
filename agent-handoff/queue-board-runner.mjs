@@ -19,6 +19,13 @@ const SELECTOR_INTAKES=new Set([
 ]);
 const AFTER_SELECTION_JOB='authenticated-readonly-board-after-selection';
 export const BOARD_CRON='7,22,37,52 * * * *';
+function exactScheduleContext(env){
+  return env.GITHUB_REPOSITORY===HANDOFF_REPOSITORY&&
+    env.GITHUB_REPOSITORY_ID==='1442936296'&&
+    env.GITHUB_REPOSITORY_OWNER===HANDOFF_OWNER&&
+    env.GITHUB_REPOSITORY_OWNER_ID==='327938088'&&
+    env.GITHUB_ACTOR===HANDOFF_OWNER;
+}
 const fail=code=>{throw Error('HANDOFF_BOARD_RUNNER_'+code);};
 
 // The exact intake Workflow's successful needs dependency is the admission
@@ -75,7 +82,10 @@ export function validateFailureIntakeFollowup(event,env,job){
 }
 
 export function validateBoardEvent(event,env) {
-  if(!event||!isAllowedHandoffRepository(event.repository)||
+  const scheduled=env.GITHUB_EVENT_NAME==='schedule';
+  const repositoryAllowed=scheduled?exactScheduleContext(env):
+    isAllowedHandoffRepository(event?.repository);
+  if(!event||!repositoryAllowed||
     env.GITHUB_REPOSITORY!==HANDOFF_REPOSITORY||!env.GITHUB_EVENT_PATH)
     fail('EVENT_SCOPE_STOP');
   // The workflow's needs dependency verifies selection success. Recheck the
@@ -115,7 +125,8 @@ export function validateBoardEvent(event,env) {
       event.workflow_run.head_branch!=='main')
       fail('RUN_PROVENANCE_STOP');
   }else if(env.GITHUB_EVENT_NAME==='schedule'){
-    if(env.GITHUB_REF!=='refs/heads/main'||event.schedule!==BOARD_CRON)
+    if(!exactScheduleContext(env)||env.GITHUB_REF!=='refs/heads/main'||
+      event.schedule!==BOARD_CRON)
       fail('SCHEDULE_PROVENANCE_STOP');
   }else fail('EVENT_TYPE_STOP');
 }
