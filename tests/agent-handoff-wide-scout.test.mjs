@@ -102,6 +102,50 @@ test('time bounds, identity, and pagination completeness stay explicit',()=>{
   assert.deepEqual(invalid.inventory.complete,{runs:false,issues:false,pulls:false});
   assert.equal(invalid.hasActionableReview,true);
 });
+test('schedule inventory counts only the four Handoff workflows',()=>{
+  const rows=[
+    ...HANDOFF_SCHEDULE_WORKFLOWS.map((file,i)=>({
+      id:100+i,event:'schedule',path:'.github/workflows/'+file
+    })),
+    {id:200,event:'workflow_dispatch',path:'.github/workflows/agent-handoff-queue-board.yml'},
+    {id:201,event:'schedule',path:'.github/workflows/unrelated.yml'}
+  ];
+  const counts=countHandoffScheduleRuns(rows);
+  assert.deepEqual(counts,HANDOFF_SCHEDULE_WORKFLOWS.map(file=>({file,count:1})));
+  const report=evaluateWideSnapshot(snapshot({scheduleWorkflowCounts:counts}),now);
+  assert.equal(report.schedule.observedRuns,4);
+  assert.equal(report.schedule.inventoryComplete,true);
+  const rendered=renderWideReport(report);
+  assert.match(rendered,/최근 7일 Handoff 4개 Workflow Schedule 관측: 4/);
+  assert.match(rendered,/agent-handoff-wide-scout.yml: 1회/);
+});
+test('schedule inventory is explicitly incomplete when the 1,600-run source scan is incomplete',()=>{
+  const counts=HANDOFF_SCHEDULE_WORKFLOWS.map((file,i)=>({file,count:i===0?3:0}));
+  const report=evaluateWideSnapshot(snapshot({
+    scheduleWorkflowCounts:counts,
+    complete:{runs:false,issues:true,pulls:true}
+  }),now);
+  assert.equal(report.schedule.observedRuns,3);
+  assert.equal(report.schedule.inventoryComplete,false);
+  assert.match(renderWideReport(report),/Handoff 4개 Workflow Schedule 관측: 3 \/ 인벤토리 미완전/);
+});
+test('schedule run count and workflow-level distribution participate in snapshot identity',()=>{
+  const baseline=snapshot();
+  const changed=snapshot({scheduleWorkflowCounts:HANDOFF_SCHEDULE_WORKFLOWS.map((file,i)=>({
+    file,count:i===1?1:0
+  }))});
+  const first=evaluateWideSnapshot(baseline,now);
+  const second=evaluateWideSnapshot(changed,now);
+  assert.notEqual(snapshotMarker(first),snapshotMarker(second));
+});
+test('schedule count records must match the fixed four-workflow identity and valid counts',()=>{
+  assert.throws(()=>evaluateWideSnapshot(snapshot({
+    scheduleWorkflowCounts:[{file:'other.yml',count:1},...HANDOFF_SCHEDULE_WORKFLOWS.slice(1).map(file=>({file,count:0}))]
+  }),now),/SCHEDULE_COUNT_SCOPE/);
+  assert.throws(()=>evaluateWideSnapshot(snapshot({
+    scheduleWorkflowCounts:HANDOFF_SCHEDULE_WORKFLOWS.map(file=>({file,count:-1}))
+  }),now),/SCHEDULE_COUNT_SCOPE/);
+});
 test('bot-only duplicate and cooldown protections',()=>{
   const r=evaluateWideSnapshot(snapshot({runs:[run(33)]}),now);
   const body=renderWideReport(r);
