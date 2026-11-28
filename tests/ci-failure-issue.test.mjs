@@ -63,7 +63,8 @@ test('same failure class links to existing Issue and repeated run is idempotent'
 });
 test('success, cancelled, unknown workflow and fork origin cause no GitHub API calls',async()=>{
  for(const changed of [{conclusion:'success'},{conclusion:'cancelled'},
-  {name:'unlisted workflow'},{head_repository:{full_name:'outsider/fork'}}]){
+  {name:'unlisted workflow'},{event:'workflow_run',name:WORKFLOWS[0]},
+  {head_repository:{full_name:'outsider/fork'}}]){
   let calls=0;
   const r=await triage({event:event(changed),request:async()=>{calls++;throw Error('must not call');}});
   assert.deepEqual(r,{state:'IGNORED'});assert.equal(calls,0);
