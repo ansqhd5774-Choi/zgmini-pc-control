@@ -67,7 +67,7 @@ Until that readback exists, the gate remains **documented but not enforced**.
 
 The authenticated GitHub account was confirmed as repository permission `admin`. However, the connected GitHub action set exposes Rulesets through a read-only fetch operation and has no Ruleset create/update mutation. The classic branch-protection readback remains blocked by the integration's 403 permission boundary. Therefore administrator membership is confirmed, but no effective Ruleset mutation could be issued or verified from this session.
 
-The available browser-control service was also unavailable for a settings write. No direct API token or alternate credential path was used. The Ruleset remains unchanged until an authorized settings UI or write-capable administration integration is available.
+The browser-based settings-write attempt could not start because its service reported insufficient credits. The linked Desktop Commander PC was also confirmed offline (last seen 1378 hours ago), so no local browser session was available. No direct API token or alternate credential path was used. The Ruleset remains unchanged until an authorized settings UI or write-capable administration integration is available.
 
 
 
@@ -79,7 +79,7 @@ Reviewer identities are normalized case-insensitively before evaluating the late
 
 - `.github/workflows/independent-pr-approval-gate.yml` runs on `pull_request_target` and review submitted/edited/dismissed events. It checks out only the trusted base commit, uses read-only `contents:read` and `pull-requests:read` permissions, and never checks out or executes PR-head code.
 - `tools/independent-pr-review-gate.mjs` reads the live PR metadata and paginated formal review records. It passes only when a non-author, non-bot reviewer’s latest formal review is `APPROVED` for the exact current HEAD SHA. Missing, stale, dismissed, superseded, malformed, or unreadable review evidence fails closed.
-- `.github/workflows/independent-pr-review-gate-source-tests.yml` runs offline regression tests for author self-approval, stale SHA, later changes-requested review, bot reviews, invalid context and the no-approval case. It has no write token or operational credentials.
+- `.github/workflows/independent-pr-review-gate-source-tests.yml` runs offline regression tests for author self-approval, stale SHA, reviewer-login normalization, later COMMENTED and CHANGES_REQUESTED reviews, bot reviews, invalid context, missing HEAD, failed review API reads and the no-approval case. It has no write token or operational credentials.
 
 The resulting check is named `Independent PR Approval Gate / independent-review`. A manual `workflow_dispatch` is also available for an open PR number targeting `main`, using the same live metadata and review readback. The check is advisory until the workflow is merged to `main` and the active main Ruleset explicitly requires this check together with an approving-review rule. This branch cannot grant that repository-level enforcement by itself.
 
@@ -106,8 +106,19 @@ A missing item means **REVIEW_GATE_BLOCKED**. Do not merge based only on green C
 | Review contract documented | Complete in this branch | This file |
 | Main branch protection/ruleset readback | Blocked | Requires repository administrator settings access |
 | Main branch protection/ruleset configuration | Not applied | Requires administrator action |
-| Independent review workflow automation | Implemented in this branch | `Independent PR Approval Gate` checks the live PR HEAD and formal review API; becomes enforceable only after merge and required-check Ruleset configuration |
+| Independent review workflow automation | Implemented and source CI verified | `Independent PR Approval Gate` checks the live PR HEAD and formal review API; becomes enforceable only after merge and required-check Ruleset configuration |
 | Verification after settings change | Pending | Read back rule and test an unapproved PR is blocked from merge |
+
+
+### Latest verification (2026-11-29)
+
+PR #4651 HEAD: `a334bd27fc18113aa1e81d99b070fd3a1718d49c`.
+
+- Review gate source tests Run `46178384996`: **PASS**, 13 tests, 13 passed, 0 failed.
+- Public Secret Scan Run `46178384982`: **PASS**, including Gitleaks.
+- Public Workflow Audit Run `46178385001`: **PASS**.
+- PR #4651 remains open/Draft; formal review submissions: **0**.
+- Current active Ruleset `ZGMINI-main-safety` (28112009) remains unchanged with only `deletion` and `non_fast_forward` rules.
 
 ## 6. Safety boundaries
 
