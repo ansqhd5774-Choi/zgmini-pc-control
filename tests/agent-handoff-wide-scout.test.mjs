@@ -178,7 +178,7 @@ test('event identity and owner provenance are strict',()=>{
   assert.throws(()=>validateWideEvent(e,{...env,GITHUB_REPOSITORY_ID:'1'}),/SCOPE/);
   assert.throws(()=>validateWideEvent(e,{...env,GITHUB_REPOSITORY_OWNER_ID:'1'}),/SCOPE/);
   assert.throws(()=>validateWideEvent(e,{...env,GITHUB_ACTOR:'intruder'}),/SCOPE/);
-  assert.throws(()=>validateWideEvent({...e,ref:'refs/heads/main'},
+  assert.throws(()=>validateWideEvent({...e,repository:{private:true,full_name:CONTROL_REPO},ref:'refs/heads/main'},
     {...env,GITHUB_EVENT_NAME:'push'}),/WIDE_SCOUT_RUNNER_EVENT/);
 });;
 
