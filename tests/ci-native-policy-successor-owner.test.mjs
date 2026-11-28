@@ -30,7 +30,7 @@ test('#4135 successor request changes only the consumed request UUID',()=>{
 });
 
 test('#4135 successor request refuses consumed, malformed and modified inputs',()=>{
- for(const id of [F.requestId,'d1e33802-9e86-4b4b-ae20-6cfdb0c2c2b8','bad']) {
+ for(const id of [F.requestId,'d1e33802-9e86-4b4b-ae20-6cfdb0c2c2b8','310c8035-7cbb-4158-afde-f759a95c852b','bad']) {
   assert.throws(()=>make4135SuccessorRequestBytes({originalRequestBytes:originalRequest,successorRequestId:id}),
    /NATIVE_POLICY_SUCCESSOR_REQUEST_ID_STOP/);
  }
