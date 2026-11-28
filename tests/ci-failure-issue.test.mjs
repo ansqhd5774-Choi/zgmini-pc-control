@@ -446,7 +446,7 @@ test('Native Writer B Receiver failure uses exact-attempt shared CI incident int
  assert.ok(f.calls.some(x=>x.resource==='actions/runs/123456/attempts/1/jobs?per_page=100'));
  const post=f.calls.find(x=>x.resource==='issues'&&x.method==='POST');
  assert.match(post.body.title,/ZGMINI CI Native Writer B Receiver Admission/);
- assert.match(post.body.body,/actions\\/runs\\/123456/);assert.match(post.body.body,/- Attempt: 1/);
+ assert.match(post.body.body,/actions\/runs\/123456/);assert.match(post.body.body,/- Attempt: 1/);
  assert.doesNotMatch(post.body.body,/requestId|approvalManifestSha256|manifestBytes|raw trace/i);
  assert.equal(f.calls.filter(x=>x.method==='POST').length,1);
 });
