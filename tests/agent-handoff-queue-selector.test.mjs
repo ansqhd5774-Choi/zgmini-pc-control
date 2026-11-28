@@ -309,10 +309,13 @@ test('001 activation matches 009 and 006 without adding a global queue',()=>{
  assert.ok(selector.includes("verify-and-select-candidates:\n    concurrency:"));
  assert.ok(selector.includes('queue: max'));
  const intake=read('agent-handoff.yml');
- assert.ok(!intake.includes('startsWith(github.event.comment.body'));
- for(const name of ['ZGMINI_AGENT_HANDOFF_RESULT_V1',
-  'ZGMINI_AGENT_HANDOFF_DIAGNOSIS_V1','ZGMINI_HANDOFF_WORK_UPDATE_V1'])
-   assert.ok(intake.includes("contains(github.event.comment.body, '"+name+"'"));
+ const resultJob=intake.slice(intake.indexOf('  record-verified-return:'),intake.indexOf('  record-work-progress:'));
+ const progressJob=intake.slice(intake.indexOf('  record-work-progress:'),intake.indexOf('  verify-and-select-after-intake:'));
+ assert.ok(resultJob.includes("startsWith(github.event.comment.body, '{')"));
+ assert.ok(progressJob.includes("startsWith(github.event.comment.body, '{')"));
+ assert.ok(resultJob.includes("contains(github.event.comment.body, 'ZGMINI_AGENT_HANDOFF_RESULT_V1'"));
+ assert.ok(resultJob.includes("contains(github.event.comment.body, 'ZGMINI_AGENT_HANDOFF_DIAGNOSIS_V1'"));
+ assert.ok(progressJob.includes("contains(github.event.comment.body, 'ZGMINI_HANDOFF_WORK_UPDATE_V1'"));
 
 });
 
