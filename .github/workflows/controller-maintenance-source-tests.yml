@@ -282,6 +282,8 @@ on:
       - 'tests/public-source-ci-guard.test.mjs'
       - 'tools/public-pc-job-candidate.mjs'
       - 'tests/public-pc-job-candidate.test.mjs'
+      - 'ci-approval/native-policy-successor-owner.mjs'
+      - 'tests/ci-native-policy-successor-owner.test.mjs'
       - '.github/workflows/controller-maintenance-source-tests.yml'
 permissions:
   contents: read
@@ -412,6 +414,11 @@ jobs:
         run: |
           node --check ci-approval/native-publisher-entry.mjs
           node --test --test-concurrency=1 tests/ci-native-publisher-entry.test.mjs
+      - name: Verify activated Writer B successor Owner transition planning
+        if: hashFiles('ci-approval/native-policy-successor-owner.mjs', 'tests/ci-native-policy-successor-owner.test.mjs') != ''
+        run: |
+          node --check ci-approval/native-policy-successor-owner.mjs
+          node --test --test-concurrency=1 tests/ci-native-policy-successor-owner.test.mjs
       - name: Verify pinned fixed A operational execution adapter without PC effects
         if: hashFiles('ci-approval/native-a-execute.mjs') != '' && hashFiles('tests/ci-native-a-execute.test.mjs') != ''
         run: |
