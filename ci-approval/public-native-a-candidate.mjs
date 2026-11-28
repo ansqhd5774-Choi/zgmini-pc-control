@@ -126,21 +126,26 @@ async function inspectPublicNativeCandidate(EFFECT,{sourceRunId,ports}={}){
   const blob=createHash('sha1').update(Buffer.from('blob '+bytes.length+'\0')).update(bytes).digest('hex');
   if(!bytes.length||bytes.length>65536||blob!==p.receiverWorkflowBlobSha)
    return result('EVIDENCE_MISSING','PUBLIC_NATIVE_A_RECEIVER_PIN_UNVERIFIED');
-  if(!isA){
-   // Writer pins a complete reviewed control commit. Compare exact approved
-   // manifest and adapter bytes there, not in an untrusted PR checkout.
-   if(typeof ports.getControlFile!=='function')
-    return result('EVIDENCE_MISSING','PUBLIC_NATIVE_A_CONTROL_READ_PORT_UNAVAILABLE');
-   const check=async (path,expected,limit)=>{
-    const f=await ports.getControlFile(path,p.nativeWriterBControlSha);
-    if(f?.type!=='file'||f.path!==path||f.encoding!=='base64'||
-       typeof f.content!=='string'||f.content.length>Math.ceil(limit/3)*4+8192)return false;
-    const data=Buffer.from(f.content,'base64');
-    return data.length>0&&data.length<=limit&&digest(data)===expected;
-   };
-   if(!await check(writerRequest.approvalManifestPath,p.businessApprovalSha256,65536)||
-      !await check('ci-approval/native-writer-b-execute.mjs',p.nativeWriterBAdapterSha256,1048576)||
-      !await check(RECEIVER,digest(bytes),65536))
+  // Bind all exact source bytes in the policy to immutable Git revisions.
+  // Reuse the existing Writer control reader for A; this is still candidate-only.
+  if(typeof ports.getControlFile!=='function')
+   return result('EVIDENCE_MISSING','PUBLIC_NATIVE_A_CONTROL_READ_PORT_UNAVAILABLE');
+  const check=async (path,revision,expected,limit)=>{
+   const f=await ports.getControlFile(path,revision);
+   if(f?.type!=='file'||f.path!==path||f.encoding!=='base64'||
+      typeof f.content!=='string'||f.content.length>Math.ceil(limit/3)*4+8192)return false;
+   const data=Buffer.from(f.content,'base64');
+   return data.length>0&&data.length<=limit&&digest(data)===expected;
+  };
+  if(isA){
+   if(!await check('config/operations.json',p.installedControllerSha,p.businessApprovalSha256,65536)||
+      !await check('ci-approval/native-a-execute.mjs',p.policyRevision,p.nativeAAdapterSha256,1048576)||
+      !await check(RECEIVER,p.policyRevision,digest(bytes),65536))
+    return result('EVIDENCE_MISSING','PUBLIC_NATIVE_A_CONTROL_BYTES_UNVERIFIED');
+  }else{
+   if(!await check(writerRequest.approvalManifestPath,p.nativeWriterBControlSha,p.businessApprovalSha256,65536)||
+      !await check('ci-approval/native-writer-b-execute.mjs',p.nativeWriterBControlSha,p.nativeWriterBAdapterSha256,1048576)||
+      !await check(RECEIVER,p.nativeWriterBControlSha,digest(bytes),65536))
     return result('EVIDENCE_MISSING','PUBLIC_NATIVE_A_CONTROL_BYTES_UNVERIFIED');
   }
   // Even exact matching evidence does not admit Public workflow dispatch.
