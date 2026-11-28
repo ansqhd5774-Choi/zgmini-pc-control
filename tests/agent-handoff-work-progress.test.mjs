@@ -122,6 +122,19 @@ test('Public work updates require exact repository, Owner and Issue identities',
     user:{login:HANDOFF_BOT}}},env),/HANDOFF_WORK_BROKER_EVENT_NOT_ALLOWED/);
 });
 
+test('Public Owner identity readback drift stops before a progress receipt is posted',async()=>{
+  const f=fixture(),a=makeUpdate(f,f.issue.number,'ACKNOWLEDGED');
+  const publicIssue={...f.issue,user:{login:owner,id:327938088}};
+  const event={issue:publicIssue,comment:a};
+  let posts=0;
+  const io={readIssue:async()=>({...structuredClone(publicIssue),
+      user:{login:owner,id:1}}),
+    readComments:async()=>structuredClone(f.comments),
+    postComment:async()=>{posts++;}};
+  await assert.rejects(()=>processWorkComment(event,io),/ISSUE_DRIFT/);
+  assert.equal(posts,0);
+});
+
 test('processes once and reconciles lost POST without duplicate posting',async()=>{
   const f=fixture(),a=makeUpdate(f,f.issue.number,'ACKNOWLEDGED');
   let comments=[...f.comments,a],posts=0;
