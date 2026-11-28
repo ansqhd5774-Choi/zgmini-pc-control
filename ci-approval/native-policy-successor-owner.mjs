@@ -270,3 +270,35 @@ export function review4135ConsumedActiveGeneration({
   next:'READ_ONLY_RECONCILE_ONLY'
  });
 }
+
+// Prepare bytes for review only: no approval, host IO or dispatch authority is
+// created here. The predecessor must first pass the existing generation audit.
+export function prepare4135NextGenerationReview({evidence,successorRequestId,nextPolicy}={}){
+ const previous=review4135ConsumedActiveGeneration(evidence);
+ need(previous.state==='ACTIVE_GENERATION_CONSUMED_PREFLIGHT_FAILED'&&previous.writerEffect==='NOT_STARTED',
+  'NATIVE_POLICY_NEXT_GENERATION_PREDECESSOR_STOP');
+ const old=parseCanonicalScope(evidence.scopeBytes,'NATIVE_POLICY_NEXT_GENERATION_SCOPE_STOP');
+ const request=JSON.parse(old.request.toString('utf8'));
+ need(isFresh4135SuccessorRequestId(successorRequestId)&&successorRequestId!==request.requestId,
+  'NATIVE_POLICY_NEXT_GENERATION_REQUEST_STOP');
+ const requestBytes=Buffer.from(JSON.stringify({...request,requestId:successorRequestId}));
+ const p=old.value.policy,q=nextPolicy;
+ const mutable=new Set(['approvedRequestSha256','policyRevision','nativeWriterBControlSha',
+  'nativeWriterBAdapterSha256','sourceHeadSha','sourceWorkflowBlobSha']);
+ need(q&&typeof q==='object'&&!Array.isArray(q)&&Object.keys(q).length===Object.keys(p).length&&
+  Object.keys(p).every(k=>Object.hasOwn(q,k)&&(mutable.has(k)||JSON.stringify(q[k])===JSON.stringify(p[k])))&&
+  q.approvedRequestSha256===hash(requestBytes)&&q.policyRevision===q.nativeWriterBControlSha&&
+  HEX(q.nativeWriterBControlSha,40)&&q.nativeWriterBControlSha!==p.nativeWriterBControlSha&&
+  HEX(q.nativeWriterBAdapterSha256,64)&&q.nativeWriterBAdapterSha256!==p.nativeWriterBAdapterSha256&&
+  HEX(q.sourceHeadSha,40)&&q.sourceHeadSha!==p.sourceHeadSha&&HEX(q.sourceWorkflowBlobSha,40),
+  'NATIVE_POLICY_NEXT_GENERATION_POLICY_STOP');
+ const scopeBytes=Buffer.from(JSON.stringify({schema:'ZGMINI_CI_NATIVE_READONLY_SCOPE_V1',policy:q,
+  approvalBytesBase64:old.approval.toString('base64'),requestBytesBase64:requestBytes.toString('base64')})+'\n');
+ const effectKey=hash(JSON.stringify(['B_WRITER_SOURCE',q.businessApprovalSha256,q.approvedRequestSha256]));
+ need(effectKey!==previous.effectKey,'NATIVE_POLICY_NEXT_GENERATION_EFFECT_STOP');
+ return Object.freeze({state:'NEXT_GENERATION_REVIEW_ONLY',scopeBytes,scopeSha256:hash(scopeBytes),
+  requestId:successorRequestId,requestSha256:hash(requestBytes),effectKey,
+  previousScopeSha256:previous.currentScopeSha256,previousProofSha256:previous.currentProofSha256,
+  previousReceiptSha256:previous.currentReceiptSha256,previousEffectKey:previous.effectKey,
+  canInstall:false,canDispatch:false,requiresHostCAS:true,requiresAuthorization:true});
+}
