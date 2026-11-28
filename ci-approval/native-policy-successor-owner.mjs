@@ -310,7 +310,8 @@ export function review4135InstalledNextGeneration(args={}){
  need(r.previousScopeSha256==='1e1033730fd446614de924d64e42166620209e5fb068a52e61c8c9b7e8928f31'&&
   r.previousProofSha256==='ce488eba72c6e4abefb1db6b86d994d9a38a4769ba0844fae3a4d6e66542fa07'&&
   r.previousReceiptSha256==='14bca72e37b8808b8a6ac6604e4c677bb5a21d97391139546d373c6a0504789c'&&
-  r.previousEffectKey==='897b1d234def5a06a57fc36fe1c07f66e1cafa97bd5097defdb2e8608a8e0c65',
+  r.previousEffectKey==='897b1d234def5a06a57fc36fe1c07f66e1cafa97bd5097defdb2e8608a8e0c65'&&
+  hash(args.evidence.dispatchBytes)==='b870cd5284979d377219f1d3fa5492da14eebc430927c57bca2ea5550d0ab30f',
   'NATIVE_POLICY_NEXT_GENERATION_INSTALLED_LINEAGE_STOP');
  return r;
 }

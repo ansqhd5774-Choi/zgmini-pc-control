@@ -176,6 +176,15 @@ test('next generation preserves predecessor evidence and remains review only',()
  assert.throws(()=>prepare4135NextGenerationReview({...args,nextPolicy:{...nextPolicy,effect:'A_READONLY'}}),/POLICY_STOP/);
  assert.throws(()=>prepare4135NextGenerationReview({...args,evidence:{...evidence,proofBytes:Buffer.from('{}')}}));
  assert.throws(()=>review4135InstalledNextGeneration(args),/INSTALLED_LINEAGE_STOP/);
+ for(const field of ['scopeBytes','proofBytes','receiptBytes','priorReceiptBytes']){
+  const modified=Buffer.concat([evidence[field],Buffer.from(' ')]);
+  assert.throws(()=>prepare4135NextGenerationReview({...args,evidence:{...evidence,[field]:modified}}),field);
+ }
+ assert.throws(()=>prepare4135NextGenerationReview({...args,evidence:{...evidence,
+  receiverEvidence:{...evidence.receiverEvidence,writerTransactionReached:true}}}),/EFFECT_STOP/);
+ assert.throws(()=>prepare4135NextGenerationReview({...args,nextPolicy:{...nextPolicy,
+  businessApprovalSha256:'0'.repeat(64)}}),/POLICY_STOP/);
+ assert.throws(()=>prepare4135NextGenerationReview({...args,successorRequestId:F.requestId}),/REQUEST_STOP/);
 });
 test('#4135 consumed active generation reconciles exact receipt dispatch and preflight without authority',()=>{
  const x=consumedActiveFixture();
