@@ -1,6 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+  assert.ok(publicWorkflow.includes("github.event.repository.full_name == 'ansqhd5774-Choi/zgmini-pc-control'"));
+  assert.ok(publicWorkflow.includes('github.event.repository.private == false'));
+  assert.ok(publicWorkflow.includes('github.event.repository.id == 1442936296'));
+  assert.ok(publicWorkflow.includes('github.event.repository.owner.id == 327938088'));
+  assert.ok(publicWorkflow.includes("github.event.pull_request.base.ref == 'main'"));
+  assert.ok(publicWorkflow.includes('github.event.pull_request.head.repo.full_name == github.repository'));
+  assert.ok(publicWorkflow.includes('github.event.pull_request.head.repo.id == 1442936296'));
+  assert.ok(publicWorkflow.includes("github.event.pull_request.user.login == 'ansqhd5774-Choi'"));
+  assert.ok(publicWorkflow.includes('github.event.pull_request.user.id == 327938088'));
+  assert.ok(publicWorkflow.includes("github.actor == 'ansqhd5774-Choi'"));
 
 const publicWorkflow = fs.readFileSync(
   new URL('../.github/workflows/w06-task-create-b-public-source-ci.yml', import.meta.url),
@@ -12,11 +22,11 @@ const existingPrivateWorkflow = fs.readFileSync(
 ).replaceAll(String.fromCharCode(13), '');
 
 test('W06 public source lane runs only on hosted Windows with read-only exact-head checkout', () => {
-  assert.ok(publicWorkflow.includes("github.repository == 'ansqhd5774-Choi/zgmini-pc-control'"));
-  assert.ok(publicWorkflow.includes('github.event.repository.private == false'));
-  assert.ok(publicWorkflow.includes("github.event.pull_request.base.ref == 'main'"));
-  assert.ok(publicWorkflow.includes('github.event.pull_request.head.repo.full_name == github.repository'));
-  assert.ok(publicWorkflow.includes("github.event.pull_request.user.login == 'ansqhd5774-Choi'"));
+
+
+
+
+
   assert.ok(publicWorkflow.includes('runs-on: windows-latest'));
   assert.ok(publicWorkflow.includes('permissions:\n  contents: read'));
   assert.ok(publicWorkflow.includes('persist-credentials: false'));
