@@ -14,6 +14,13 @@ const ROOT='https://api.github.com/repos/'+CONTROL_REPO+'/';
 const stop=x=>{throw Error('WIDE_SCOUT_RUNNER_'+x)};
 const workflowFiles=['agent-handoff-queue-board.yml',
   'agent-handoff-proactive-diagnostics.yml','agent-handoff-deep-diagnostics.yml'];
+function exactScheduleContext(env){
+  return env.GITHUB_REPOSITORY===CONTROL_REPO&&
+    env.GITHUB_REPOSITORY_ID==='1442936296'&&
+    env.GITHUB_REPOSITORY_OWNER===OWNER&&
+    env.GITHUB_REPOSITORY_OWNER_ID==='327938088'&&
+    env.GITHUB_ACTOR===OWNER;
+}
 const BOT='github-actions[bot]';
 const MARKER='<!-- ZGMINI_WIDE_SCOUT_LEDGER_R4';
 const shardTitle=(month,index)=>'ZGMINI Wide Scout '+month+' #'+index;
@@ -72,12 +79,13 @@ async function ensureShard(io,month,shards){
   return created;
 }
 export function validateWideEvent(event,env){
-  if(event?.repository?.full_name!==CONTROL_REPO||
-    !isAllowedHandoffRepository(event.repository)||env.GITHUB_REPOSITORY!==CONTROL_REPO||
-    env.GITHUB_REF!=='refs/heads/main'||!env.GITHUB_EVENT_PATH)stop('SCOPE');
   const kind=env.GITHUB_EVENT_NAME;
+  const repositoryAllowed=kind==='schedule'?exactScheduleContext(env):
+    event?.repository?.full_name===CONTROL_REPO&&isAllowedHandoffRepository(event.repository);
+  if(!event||!repositoryAllowed||env.GITHUB_REPOSITORY!==CONTROL_REPO||
+    env.GITHUB_REF!=='refs/heads/main'||!env.GITHUB_EVENT_PATH)stop('SCOPE');
   if(kind==='schedule'){
-    if(event.schedule!==WIDE_POLICY.schedule)stop('SCHEDULE');
+    if(!exactScheduleContext(env)||event.schedule!==WIDE_POLICY.schedule)stop('SCHEDULE');
   }else if(kind==='workflow_dispatch'){
     if(event.sender?.login!==OWNER||env.GITHUB_ACTOR!==OWNER)stop('OWNER');
   }else if(kind==='issues'){
