@@ -2,10 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {
-  WIDE_POLICY,evaluateWideSnapshot,reportDecision,renderWideReport,snapshotMarker,
-  CONTROL_REPO,OWNER
+  WIDE_POLICY,HANDOFF_SCHEDULE_WORKFLOWS,evaluateWideSnapshot,
+  reportDecision,renderWideReport,snapshotMarker,CONTROL_REPO,OWNER
 } from '../agent-handoff/wide-scout.mjs';
-import {validateWideEvent,scoutWide,RUN_STATUS_PARTITIONS,recentRuns} from '../agent-handoff/wide-scout-runner.mjs';
+import {validateWideEvent,scoutWide,RUN_STATUS_PARTITIONS,recentRuns,
+  countHandoffScheduleRuns} from '../agent-handoff/wide-scout-runner.mjs';
 const now=Date.parse('2026-11-16T15:00:00Z');
 const recent='2026-11-16T14:00:00Z';
 const older='2026-08-16T12:00:00Z';
@@ -28,7 +29,8 @@ const pr=(n,created_at=half,patch={})=>({
   labels:[{name:'agent-handoff-ci'}],user:{login:OWNER},...patch
 });
 const snapshot=(patch={})=>({
-  runs:[],issues:[],pulls:[],workflows,scheduleRunCount:0,
+  runs:[],issues:[],pulls:[],workflows,
+  scheduleWorkflowCounts:HANDOFF_SCHEDULE_WORKFLOWS.map(file=>({file,count:0})),
   complete:{runs:true,issues:true,pulls:true},...patch
 });
 test('expanded categories, old exclusion and newest-first',()=>{
@@ -120,7 +122,6 @@ test('monthly shards preserve one report, readback, and deduplication',async()=>
     getIssues:async()=>({items:[],complete:true}),
     getPulls:async()=>({items:[],complete:true}),
     getWorkflows:async()=>workflows,
-    getScheduleCount:async()=>0,
     findShards:async month=>issues.filter(x=>x.title.startsWith('ZGMINI Wide Scout '+month+' #')),
     readShard:async n=>issues.find(x=>x.number===n),
     readShardComments:async n=>structuredClone(comments.get(n)||[]),
@@ -377,7 +378,6 @@ test('shard closing after selection recovers with a fresh authenticated shard',a
     getIssues:async()=>({items:[],complete:true}),
     getPulls:async()=>({items:[],complete:true}),
     getWorkflows:async()=>workflows.map((w,i)=>i===0?{...w,state:'disabled_manually'}:w),
-    getScheduleCount:async()=>0,
     findShards:async()=>{
       // Close the first shard immediately before post-selection readback.
       if(entries.length===1&&!closedOnce){entries[0].state='closed';closedOnce=true;}
@@ -417,7 +417,6 @@ test('shard filling after selection recovers without posting to full shard',asyn
     getIssues:async()=>({items:[],complete:true}),
     getPulls:async()=>({items:[],complete:true}),
     getWorkflows:async()=>workflows.map((w,i)=>i===0?{...w,state:'disabled_manually'}:w),
-    getScheduleCount:async()=>0,
     findShards:async()=>{
       if(entries.length===1&&!filled){
         comments.set(entries[0].number,Array.from({length:WIDE_POLICY.maxComments},
@@ -450,7 +449,6 @@ test('second shard closure preserves SHARD_WRITE_SCOPE safe stop',async()=>{
     getIssues:async()=>({items:[],complete:true}),
     getPulls:async()=>({items:[],complete:true}),
     getWorkflows:async()=>workflows.map((w,i)=>i===0?{...w,state:'disabled_manually'}:w),
-    getScheduleCount:async()=>0,
     findShards:async()=>{
       if(entries.length)entries.at(-1).state='closed';
       return entries.map(x=>({...x}));
@@ -472,7 +470,7 @@ test('second shard closure preserves SHARD_WRITE_SCOPE safe stop',async()=>{
 
 test('wide scout lost ACK reconciles with one exact bot marker readback and no retry',async()=>{
  const issues=[],comments=new Map();let writes=0,postReads=0;
- const io={getRuns:async()=>({items:[run(51)],complete:true}),getIssues:async()=>({items:[],complete:true}),getPulls:async()=>({items:[],complete:true}),getWorkflows:async()=>workflows,getScheduleCount:async()=>0,
+ const io={getRuns:async()=>({items:[run(51)],complete:true}),getIssues:async()=>({items:[],complete:true}),getPulls:async()=>({items:[],complete:true}),getWorkflows:async()=>workflows,
   findShards:async month=>issues.filter(x=>x.title.startsWith('ZGMINI Wide Scout '+month+' #')),
   readShard:async n=>issues.find(x=>x.number===n),
   readShardComments:async n=>{if(writes)postReads++;return structuredClone(comments.get(n)||[])},
