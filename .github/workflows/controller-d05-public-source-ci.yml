@@ -1,0 +1,67 @@
+name: ZGMINI Controller D05 Public Hosted Source CI
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - 'controller/d05-lineage-readonly.mjs'
+      - 'controller/sector-r3-dated-ledger-readonly.mjs'
+      - 'controller/sector-r3-d1-api-readback-readonly.mjs'
+      - 'controller/fixed-readonly-bytes.mjs'
+      - 'controller/preimage-manifest-contract.mjs'
+      - 'tests/d05-lineage-readonly.test.mjs'
+      - 'tests/sector-r3-dated-ledger-readonly.test.mjs'
+      - 'tests/sector-r3-d1-api-readback-readonly.test.mjs'
+      - 'tests/w05-five-key-controller-readonly.test.mjs'
+      - 'tests/controller-d05-public-source-ci.test.mjs'
+      - '.github/workflows/controller-d05-public-source-ci.yml'
+permissions:
+  contents: read
+concurrency:
+  group: zgmini-controller-d05-public-source-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  hosted-source:
+    if: >-
+      github.repository == 'ansqhd5774-Choi/zgmini-pc-control' &&
+      github.event.repository.private == false &&
+      github.event.pull_request.base.ref == 'main' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.login == 'ansqhd5774-Choi'
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Syntax-check read-only D05 source and test modules
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $files = @(
+            'controller/d05-lineage-readonly.mjs',
+            'controller/sector-r3-dated-ledger-readonly.mjs',
+            'controller/sector-r3-d1-api-readback-readonly.mjs',
+            'controller/fixed-readonly-bytes.mjs',
+            'controller/preimage-manifest-contract.mjs',
+            'tests/d05-lineage-readonly.test.mjs',
+            'tests/sector-r3-dated-ledger-readonly.test.mjs',
+            'tests/sector-r3-d1-api-readback-readonly.test.mjs',
+            'tests/w05-five-key-controller-readonly.test.mjs',
+            'tests/controller-d05-public-source-ci.test.mjs'
+          )
+          foreach ($file in $files) {
+            node --check $file
+            if ($LASTEXITCODE -ne 0) { throw "Syntax check failed: $file" }
+          }
+      - name: Run synthetic read-only lineage and API contract tests
+        run: >-
+          node --test --test-concurrency=1
+          tests/d05-lineage-readonly.test.mjs
+          tests/sector-r3-dated-ledger-readonly.test.mjs
+          tests/sector-r3-d1-api-readback-readonly.test.mjs
+          tests/w05-five-key-controller-readonly.test.mjs
+          tests/controller-d05-public-source-ci.test.mjs
