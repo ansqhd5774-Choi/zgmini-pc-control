@@ -316,6 +316,10 @@ jobs:
         run: |
           node --check tools/public-source-ci-guard.mjs
           node tools/public-source-ci-guard.mjs
+      - name: Verify activated Writer B successor Owner guards independently
+        run: |
+          node --check ci-approval/native-policy-successor-owner.mjs
+          node --test --test-concurrency=1 tests/ci-native-policy-successor-owner.test.mjs
       - name: Verify public source/runner isolation and deferred B approval
         run: |
           node --test --test-concurrency=1 tests/public-source-ci-guard.test.mjs
@@ -334,8 +338,6 @@ jobs:
           node --test --test-concurrency=1 tests/ci-approval-public-completed-run-observe.test.mjs
           node --test --test-concurrency=1 tests/supervisor-orphan-six-b-receiver-source.test.mjs
           node --test --test-concurrency=1 tests/supervisor-status-write.test.mjs
-          node --check ci-approval/native-policy-successor-owner.mjs
-          node --test --test-concurrency=1 tests/ci-native-policy-successor-owner.test.mjs
   source-only:
     if: >-
       github.repository == 'ansqhd5774-Choi/zgmini-pc-control' &&
