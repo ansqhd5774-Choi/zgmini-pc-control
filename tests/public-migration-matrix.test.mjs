@@ -21,13 +21,10 @@ test('each row has an immutable source SHA, classification, and action', () => {
   }
 });
 
-test('no Private-only host workflow is automatically marked Public-enabled', () => {
-  const unsafe = matrix.workflows.filter(x =>
-    x.classification === 'PRIVATE_ONLY_HOST_EXEC' &&
-    /enable|public.*runner|public.*effect/i.test(x.next_action) &&
-    !/Keep (Private-only|blocked|disabled)|Do not/i.test(x.next_action)
-  );
-  assert.deepEqual(unsafe, []);
+test('Private-only host workflows never instruct direct Public activation', () => {
+  for (const row of matrix.workflows.filter(x => x.classification === 'PRIVATE_ONLY_HOST_EXEC')) {
+    assert.match(row.next_action, /^(Keep|Do not|Name refers|Design Public admission)/, row.file);
+  }
 });
 
 test('self-hosted Public pull request path is explicitly escalated for review', () => {
