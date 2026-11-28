@@ -55,6 +55,7 @@ test('overfull interval splits into disjoint children and paginates each leaf', 
       : midpoint + 1 + Math.floor(((now - 1000) - midpoint - 1) * (i - 603) / 602);
     data.push(mk(2000 + i, at));
   }
+  data.push(mk(40000, splitPoint), mk(40001, splitPoint + 1));
   let calls = 0;
   const result = await collectSevenDayInventory(now, async resource => {
     calls++;
