@@ -4,7 +4,7 @@ import {
   POLICY_INSTALL as F, ACTIVATED_4135_PREIMAGE as PREV,
   policyDigest as hash, isFresh4135SuccessorRequestId,
   reviewActivatedWriter4135Successor, makeActivated4135SuccessorProof,
-  verifyActivated4135SuccessorReceipt, ACTIVATED_4135_PREIMAGE
+  verifyActivated4135SuccessorReceipt
 } from './native-policy-install.mjs';
 
 const need=(value,code)=>{if(!value)throw Error(code)};
@@ -198,8 +198,8 @@ export function review4135ConsumedActiveGeneration({
   proof.installationReceiptPath==='results/'+receipt.installationRequestId+'.json'&&
   proof.installationRequestId===receipt.installationRequestId&&
   proof.successorRequestId===receipt.successorRequestId&&
-  proof.previousReceiptSha256===ACTIVATED_4135_PREIMAGE.receiptSha256&&
-  proof.previousEffectKey===ACTIVATED_4135_PREIMAGE.effectKey,
+  proof.previousReceiptSha256===PREV.receiptSha256&&
+  proof.previousEffectKey===PREV.effectKey,
   'NATIVE_POLICY_ACTIVE_GENERATION_PROOF_RECEIPT_STOP');
  const policy=scope.value.policy;
  need(receipt.hosts?.length===2&&
