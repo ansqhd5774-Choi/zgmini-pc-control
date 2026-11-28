@@ -1,3 +1,4 @@
+// Regression probe: this file's PR CI completion must be accepted by the merged three-job observer.
 import './ci-native-receiver-contract.test.mjs';
 import './ci-native-dispatch.test.mjs';
 import './ci-native-publisher-entry.test.mjs';
