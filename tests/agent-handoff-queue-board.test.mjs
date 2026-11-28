@@ -199,29 +199,35 @@ test('runner requires authenticated workflow provenance and never grants arbitra
   assert.throws(()=>validateBoardEvent({...event,repository:{...event.repository,private:false}},env),/EVENT_SCOPE_STOP/);
   assert.doesNotThrow(()=>validateBoardEvent({repository:event.repository,sender:{login:HANDOFF_OWNER}},
     {...env,GITHUB_EVENT_NAME:'workflow_dispatch',GITHUB_ACTOR:HANDOFF_OWNER}));
-  const scheduled={repository:event.repository,schedule:BOARD_CRON};
-  const scheduleEnv={...env,GITHUB_EVENT_NAME:'schedule',GITHUB_REF:'refs/heads/main'};
+  const scheduled={schedule:BOARD_CRON};
+  const scheduleEnv={...env,GITHUB_EVENT_NAME:'schedule',GITHUB_REF:'refs/heads/main',
+    GITHUB_REPOSITORY_ID:'1442936296',GITHUB_REPOSITORY_OWNER:'ansqhd5774-Choi',
+    GITHUB_REPOSITORY_OWNER_ID:'327938088',GITHUB_ACTOR:HANDOFF_OWNER};
   assert.doesNotThrow(()=>validateBoardEvent(scheduled,scheduleEnv));
   assert.throws(()=>validateBoardEvent({...scheduled,schedule:'* * * * *'},scheduleEnv),/SCHEDULE_PROVENANCE_STOP/);
   assert.throws(()=>validateBoardEvent(scheduled,{...scheduleEnv,GITHUB_REF:'refs/heads/dev'}),/SCHEDULE_PROVENANCE_STOP/);
-  assert.throws(()=>validateBoardEvent({...scheduled,repository:{...scheduled.repository,private:false}},scheduleEnv),/EVENT_SCOPE_STOP/);
+  assert.throws(()=>validateBoardEvent(scheduled,{...scheduleEnv,GITHUB_REPOSITORY_ID:'1'}),/EVENT_SCOPE_STOP/);
+  assert.throws(()=>validateBoardEvent(scheduled,{...scheduleEnv,GITHUB_REPOSITORY_OWNER_ID:'1'}),/EVENT_SCOPE_STOP/);
+  assert.throws(()=>validateBoardEvent(scheduled,{...scheduleEnv,GITHUB_ACTOR:'intruder'}),/EVENT_SCOPE_STOP/);
 });
 
-test('Public scheduled Board event admits only the exact repository Owner and cron',()=>{
-  const repository={full_name:HANDOFF_REPOSITORY,id:1442936296,private:false,
-    owner:{id:327938088,login:HANDOFF_OWNER}};
-  const event={repository,schedule:BOARD_CRON};
-  const env={GITHUB_REPOSITORY:HANDOFF_REPOSITORY,GITHUB_EVENT_PATH:'event.json',
-    GITHUB_EVENT_NAME:'schedule',GITHUB_REF:'refs/heads/main',GITHUB_ACTOR:HANDOFF_OWNER};
+test('Public scheduled Board admits a repository-less event only through exact trusted GitHub context',()=>{
+  const event={schedule:BOARD_CRON};
+  const env={GITHUB_REPOSITORY:HANDOFF_REPOSITORY,GITHUB_REPOSITORY_ID:'1442936296',
+    GITHUB_REPOSITORY_OWNER:'ansqhd5774-Choi',GITHUB_REPOSITORY_OWNER_ID:'327938088',
+    GITHUB_EVENT_PATH:'event.json',GITHUB_EVENT_NAME:'schedule',
+    GITHUB_REF:'refs/heads/main',GITHUB_ACTOR:HANDOFF_OWNER};
   assert.doesNotThrow(()=>validateBoardEvent(event,env));
-  assert.throws(()=>validateBoardEvent({...event,repository:{...repository,id:1}},env),/EVENT_SCOPE_STOP/);
-  assert.throws(()=>validateBoardEvent({...event,repository:{...repository,owner:{id:1,login:'intruder'}}},env),/EVENT_SCOPE_STOP/);
+  assert.throws(()=>validateBoardEvent(event,{...env,GITHUB_REPOSITORY_ID:'1'}),/EVENT_SCOPE_STOP/);
+  assert.throws(()=>validateBoardEvent(event,{...env,GITHUB_REPOSITORY_OWNER_ID:'1'}),/EVENT_SCOPE_STOP/);
+  assert.throws(()=>validateBoardEvent(event,{...env,GITHUB_ACTOR:'intruder'}),/EVENT_SCOPE_STOP/);
   assert.throws(()=>validateBoardEvent({...event,schedule:'* * * * *'},env),/SCHEDULE_PROVENANCE_STOP/);
   const workflow=readFileSync(new URL('../.github/workflows/agent-handoff-queue-board.yml',import.meta.url),'utf8');
-  assert.match(workflow,/github\.event\.repository\.id == 1442936296/);
-  assert.match(workflow,/github\.event\.repository\.owner\.id == 327938088/);
-  assert.match(workflow,/github\.actor == 'ansqhd5774-Choi'/);
-});
+  assert.match(workflow,/github\\.repository_id == '1442936296'/);
+  assert.match(workflow,/github\\.repository_owner_id == '327938088'/);
+  assert.match(workflow,/github\\.actor == 'ansqhd5774-Choi'/);
+  assert.doesNotMatch(workflow,/github\\.event\\.repository\\.(?:private|id|owner\\.id)/);
+});;
 
 test('read-only collector uses exact inventory/readback and fails when issue changes',async()=>{
   const f=fixture();
