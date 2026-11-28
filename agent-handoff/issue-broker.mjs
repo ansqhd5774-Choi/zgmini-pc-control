@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {prepareHandoff} from './route.mjs';
+import {isAllowedHandoffRepository,isPublicOwnerIssue} from './contract.mjs';
 import {parseHandoff} from './contract.mjs';
 import {readIssueCommentLedger} from './comment-ledger.mjs';
 
@@ -15,7 +16,7 @@ function assertEvent(event, env) {
     (event.action === 'labeled' && event.label?.name === 'agent-handoff');
   if (env.GITHUB_REPOSITORY !== REPOSITORY || env.GITHUB_ACTOR !== 'ansqhd5774-Choi' ||
       env.GITHUB_EVENT_NAME !== 'issues' || !validIntake ||
-      event.repository?.private !== true || event.issue?.user?.login !== 'ansqhd5774-Choi' ||
+      !isAllowedHandoffRepository(event.repository) || event.issue?.user?.login !== 'ansqhd5774-Choi' || (event.repository?.private === false && !isPublicOwnerIssue(event.issue)) ||
       !event.issue.labels?.some((label) => label.name === 'agent-handoff') ||
       !Number.isSafeInteger(event.issue.number)) throw new Error('HANDOFF_EVENT_NOT_ALLOWED');
 }

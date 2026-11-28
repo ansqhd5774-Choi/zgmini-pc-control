@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {HANDOFF_REPOSITORY,HANDOFF_OWNER} from './queue-selector.mjs';
+import {isAllowedHandoffRepository} from './contract.mjs';
 import {readIssueCommentLedger} from './comment-ledger.mjs';
 import {compileQueueBoard,renderBoardMarkdown,MAX_BOARD_ISSUES} from './queue-board.mjs';
 import {DIRECT_OWNER_REVIEWS,compileDirectOwnerBoard,renderDirectOwnerMarkdown}
@@ -27,7 +28,7 @@ export function validateDirectIntakeFollowup(event,env,job){
   if(env.GITHUB_WORKFLOW_REF!==ref||env.GITHUB_JOB!==job||
     env.GITHUB_REF!=='refs/heads/main'||env.GITHUB_ACTOR!==HANDOFF_OWNER||
     env.GITHUB_REPOSITORY!==HANDOFF_REPOSITORY||!env.GITHUB_EVENT_PATH||
-    event?.repository?.full_name!==HANDOFF_REPOSITORY||event.repository.private!==true)
+    event?.repository?.full_name!==HANDOFF_REPOSITORY||!isAllowedHandoffRepository(event.repository))
     fail('DIRECT_INTAKE_SCOPE_STOP');
   const labels=event.issue?.labels;
   if(!Array.isArray(labels)||!labels.some(x=>x?.name==='agent-handoff'))
@@ -55,7 +56,7 @@ export function validateFailureIntakeFollowup(event,env,job){
   if(!source||env.GITHUB_JOB!==job||env.GITHUB_REF!=='refs/heads/main'||
     env.GITHUB_ACTOR!==HANDOFF_OWNER||env.GITHUB_REPOSITORY!==HANDOFF_REPOSITORY||
     !env.GITHUB_EVENT_PATH||event?.repository?.full_name!==HANDOFF_REPOSITORY||
-    event.repository.private!==true)fail('FAILURE_INTAKE_SCOPE_STOP');
+    !isAllowedHandoffRepository(event.repository))fail('FAILURE_INTAKE_SCOPE_STOP');
   if(env.GITHUB_EVENT_NAME==='workflow_dispatch'&&source==='ZGMINI PC Job'){
     if(event.sender?.login===HANDOFF_OWNER&&
       event.inputs?.confirmation==='reconcile-2307-resource-wait'&&

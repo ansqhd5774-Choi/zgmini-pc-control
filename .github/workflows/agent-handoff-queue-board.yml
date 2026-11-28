@@ -15,7 +15,7 @@ jobs:
       queue: max
     if: >-
       github.repository == 'ansqhd5774-Choi/zgmini-pc-control' &&
-      github.event.repository.private == true &&
+      (github.event.repository.private == true || (github.event.repository.private == false && github.event.repository.id == 1442936296 && github.event.repository.owner.id == 327938088 && github.actor == 'ansqhd5774-Choi')) &&
       vars.ZGMINI_AGENT_HANDOFF_ENABLED == 'true' &&
       ((github.event_name == 'workflow_dispatch' &&
         github.actor == 'ansqhd5774-Choi') ||
