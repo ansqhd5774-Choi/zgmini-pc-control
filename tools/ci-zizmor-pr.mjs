@@ -57,6 +57,18 @@ export function summarizeZizmorRuleIds(stdout,stderr){
 const SAFE_REPO_PATH=/^[A-Za-z0-9._/-]{1,240}$/;
 // When a finding's location is unsafe or incomplete, retain only its validated rule ID.
 // This keeps diagnostics useful without logging file paths, excerpts, descriptions or literals.
+export function classifyZizmorJsonStreams(...streams){
+ return streams.map(source=>{
+  if(typeof source!=='string'||!source.length)return 'empty';
+  if(source.length>8*1024*1024)return 'oversized';
+  let rows;try{rows=JSON.parse(source);}catch{return 'non-json';}
+  if(!Array.isArray(rows))return 'non-array-json';
+  if(rows.length>1000)return 'oversized-array';
+  if(rows.every(x=>typeof x?.ident==='string'&&/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(x.ident)))return 'array-valid';
+  return 'array-invalid-rule-id';
+ });
+}
+
 export function summarizeZizmorJsonRuleIds(...streams){
  const ids=new Set();let parsed=false;
  for(const source of streams){
@@ -149,6 +161,7 @@ export async function auditChangedActions(){
        const ids=summarizeZizmorRuleIds(audit.stdout??'',audit.stderr??'');
        console.log(ids.length?'ZIZMOR_FINDING_RULE_IDS='+ids.join(','):
          'ZIZMOR_FINDING_RULE_IDS_UNAVAILABLE');
+       if(!ids.length){const streams=classifyZizmorJsonStreams(audit.stdout??'',audit.stderr??'');console.log('ZIZMOR_JSON_STREAMS stdout='+streams[0]+' stderr='+streams[1]);}
      }
      throw Error('ZIZMOR_ACTION_SECURITY_FAILED_'+String(audit.status??'EXEC'));
    }
