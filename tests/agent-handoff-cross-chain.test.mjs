@@ -94,7 +94,7 @@ test('verified PC FAIL crosses bot Issue, routing contract and owner result read
     testRun: {repository: repo, runId: 42570000002, headSha: repairSha}};
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'zgmini-cross-chain-'));
   const eventFile = path.join(temp, 'event.json');
-  fs.writeFileSync(eventFile, JSON.stringify({action: 'created', repository: {private: true},
+  fs.writeFileSync(eventFile, JSON.stringify({action: 'created', repository: {full_name: repo, private: true},
     issue: incident, comment: {body: JSON.stringify(result), user: {login: owner}}}));
   const originalFetch = globalThis.fetch;
   const originalToken = process.env.GITHUB_TOKEN;
@@ -266,7 +266,7 @@ test('verified Writer B STOP reaches the same handoff and result contract withou
     testRun: {repository: repo, runId: 42570000004, headSha: repairSha}};
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'zgmini-writer-return-'));
   const eventFile = path.join(temp, 'event.json');
-  fs.writeFileSync(eventFile, JSON.stringify({action: 'created', repository: {private: true},
+  fs.writeFileSync(eventFile, JSON.stringify({action: 'created', repository: {full_name: repo, private: true},
     issue: incident, comment: {user: {login: owner}, body: JSON.stringify(result)}}));
   const oldFetch = globalThis.fetch;
   const oldToken = process.env.GITHUB_TOKEN;
