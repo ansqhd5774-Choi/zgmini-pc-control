@@ -5,7 +5,7 @@ import fs from 'node:fs';
 const workflow = fs.readFileSync(
   new URL('../.github/workflows/controller-d05-public-source-ci.yml', import.meta.url),
   'utf8'
-);
+).replace(/\\r\\n/g, '\\n');
 
 test('D05 public source lane is hosted, owner-scoped and least-privilege', () => {
   assert.ok(workflow.includes("github.repository == 'ansqhd5774-Choi/zgmini-pc-control'"));
