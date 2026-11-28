@@ -120,6 +120,12 @@ PR #4651 HEAD: `a334bd27fc18113aa1e81d99b070fd3a1718d49c`.
 - PR #4651 remains open/Draft; formal review submissions: **0**.
 - Current active Ruleset `ZGMINI-main-safety` (28112009) remains unchanged with only `deletion` and `non_fast_forward` rules.
 
+### Administrator action issue
+
+The remaining main Ruleset changes are tracked separately in [#4653](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/4653). It records the precise current ruleset, safe additions, sequence dependency (do not require the new status check before the workflow is on main), bypass policy, and required readback/negative-test evidence.
+
+A retrospective sample of 24 merged PRs in this repository was queried for formal review submissions; the sample returned no submitted reviews. This does not prove that no eligible collaborator exists, but it provides no verified reviewer account to request. PR #4651 itself currently has zero formal approvals.
+
 ## 6. Safety boundaries
 
 This policy change does not authorize or perform any Windows installation, Writer or Controller operation, Runner administration, automation configuration update, local policy or access-control change, evidence mutation, schedule change, or workflow dispatch.
