@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {GITLEAKS_LINUX_SHA256,selectScanRelease,GITLEAKS_ZIP_SHA256,GITLEAKS_FINDINGS_EXIT_CODE,prCommitRange,requireExactSha256,requireGitleaksClean,summarizeRuleOnlyOutput} from '../tools/ci-gitleaks-pr.mjs';
+import {GITLEAKS_LINUX_SHA256,selectScanRelease,GITLEAKS_ZIP_SHA256,GITLEAKS_FINDINGS_EXIT_CODE,prCommitRange,requireExactSha256,requireGitleaksClean,summarizeFindingMetadata} from '../tools/ci-gitleaks-pr.mjs';
 import {verifiedPublicMergeRange,publicMergeChangedPaths,publicMergeLogOptions} from '../tools/public-ci-merge-tree.mjs';
 import {execFileSync} from 'node:child_process';
 import {mkdtempSync,writeFileSync,rmSync} from 'node:fs';
@@ -33,12 +33,17 @@ test('gitleaks scanner failure remains fail-closed with sanitized distinct class
  }
 });
 
-test('gitleaks template metadata strips matches and fails closed on unexpected output',()=>{
- const summary=summarizeRuleOnlyOutput('generic-api-key\naws-access-token\ngeneric-api-key\n');
- assert.deepEqual(summary,{findingCount:3,ruleIds:['aws-access-token','generic-api-key']});
- for(const bad of ['', 'generic-api-key\nUNEXPECTED_OR_RAW', 'unexpected=value',
-  'aws-access-token\nnot usable', 1, null]){
-  assert.throws(()=>summarizeRuleOnlyOutput(bad),/GITLEAKS_REPORT_UNSAFE/);
+test('gitleaks metadata includes only validated rule, repository path and line',()=>{
+ const summary=summarizeFindingMetadata(
+  'generic-api-key\ttests/fixture.mjs\t12\naws-access-token\t.github/workflows/ci.yml\t7\ngeneric-api-key\ttests/fixture.mjs\t12\n');
+ assert.deepEqual(summary,{findingCount:3,findings:[
+  {ruleId:'aws-access-token',file:'.github/workflows/ci.yml',line:7},
+  {ruleId:'generic-api-key',file:'tests/fixture.mjs',line:12}
+ ]});
+ for(const bad of ['', 'generic-api-key\t../outside\t1', 'generic-api-key\tC:/secret\t1',
+  'generic-api-key\ttests/file.mjs\t0', 'generic-api-key\ttests/file.mjs\t1\tRAW',
+  'generic-api-key\ttests/file.mjs\t1\nRAW_SECRET_VALUE', 1, null]){
+  assert.throws(()=>summarizeFindingMetadata(bad),/GITLEAKS_REPORT_UNSAFE/);
  }
 });
 
