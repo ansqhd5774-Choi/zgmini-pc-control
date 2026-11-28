@@ -72,7 +72,7 @@ This branch adds a source-controlled check with two separate responsibilities:
 - `tools/independent-pr-review-gate.mjs` reads the live PR metadata and paginated formal review records. It passes only when a non-author, non-bot reviewer’s latest formal review is `APPROVED` for the exact current HEAD SHA. Missing, stale, dismissed, superseded, malformed, or unreadable review evidence fails closed.
 - `.github/workflows/independent-pr-review-gate-source-tests.yml` runs offline regression tests for author self-approval, stale SHA, later changes-requested review, bot reviews, invalid context and the no-approval case. It has no write token or operational credentials.
 
-The resulting check is named `Independent PR Approval Gate / independent-review`. The check is advisory until the workflow is merged to `main` and the active main Ruleset explicitly requires this check together with an approving-review rule. This branch cannot grant that repository-level enforcement by itself.
+The resulting check is named `Independent PR Approval Gate / independent-review`. A manual `workflow_dispatch` is also available for an open PR number targeting `main`, using the same live metadata and review readback. The check is advisory until the workflow is merged to `main` and the active main Ruleset explicitly requires this check together with an approving-review rule. This branch cannot grant that repository-level enforcement by itself.
 
 ## 4. Merge-time evidence checklist
 
