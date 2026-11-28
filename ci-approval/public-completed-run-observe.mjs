@@ -10,8 +10,8 @@ const REPO='ansqhd5774-Choi/zgmini-pc-control',REPO_ID=1442936296;
 const OWNER='ansqhd5774-Choi',OWNER_ID=327938088;
 const SOURCE_WORKFLOW_ID=416355595;
 const SOURCE_PATH='.github/workflows/controller-maintenance-source-tests.yml';
-// Reviewed main workflow Git blob. A PR editing the CI workflow cannot silently
-// redefine which check steps count as success. Updating this pin requires review.
+// Reviewed source-workflow Git blob for the exact run revision. A PR editing this
+// workflow must review the complete bytes before aligning this pin and its fixture.
 const SOURCE_WORKFLOW_BLOB='8e9f795a3c63601b698a37b7b0e478950b67083f';
 export const PUBLIC_SOURCE_CI=Object.freeze({id:SOURCE_WORKFLOW_ID,path:SOURCE_PATH,blobSha:SOURCE_WORKFLOW_BLOB});
 const REQUIRED_STEPS=Object.freeze([
