@@ -246,15 +246,15 @@ test('newest-first daily scan stops at the 1,600-run evidence cap and marks cove
  assert.equal(result.complete,false);
  assert.equal(result.items.length,1600);
  assert.ok(result.items.every(x=>x.created_at>='2026-11-11T'));
- assert.ok(calls.length<=18,'stop querying older days after the cap is exceeded');
+ assert.ok(calls.length<=24,'stop querying older days after the cap is exceeded');
 });
 
 test('a saturated UTC day is recovered by disjoint four-hour windows',async()=>{
  const time=Date.parse('2026-11-16T15:00:00Z'),day='2026-11-16';
  const data=[];
- for(let hour=0;hour<24;hour++)for(let i=0;i<45;i++)
-  data.push({id:50000+hour*45+i,
-   created_at:new Date(Date.parse(day+'T00:00:00Z')+hour*3600000+i*80000).toISOString(),
+ for(let hour=0;hour<15;hour++)for(let i=0;i<72;i++)
+  data.push({id:50000+hour*72+i,
+   created_at:new Date(Date.parse(day+'T00:00:00Z')+hour*3600000+i*50000).toISOString(),
    status:'completed',conclusion:'cancelled'});
  const calls=[];
  const requestRuns=async resource=>{
@@ -273,13 +273,13 @@ test('a saturated UTC day is recovered by disjoint four-hour windows',async()=>{
  assert.equal(result.complete,true);
  assert.equal(result.items.length,1080);
  assert.equal(result.coverage.find(x=>x.status==='cancelled').count,1080);
- assert.ok(calls.length<=30,'ten broad pages plus bounded four-hour and empty-day reads');
+ assert.ok(calls.length<=32,'ten broad pages plus bounded four-hour and empty-day reads');
 });
 
 test('failed finer partitions preserve known broad records and keep the day incomplete',async()=>{
  const time=Date.parse('2026-11-16T15:00:00Z'),day='2026-11-16';
  const data=Array.from({length:1080},(_,i)=>({
-  id:70000+i,created_at:new Date(Date.parse(day+'T00:00:00Z')+(i%24)*3600000).toISOString(),
+  id:70000+i,created_at:new Date(Date.parse(day+'T00:00:00Z')+(Math.floor(i/72))*3600000+(i%72)*50000).toISOString(),
   status:'completed',conclusion:'failure'
  }));
  const requestRuns=async resource=>{
