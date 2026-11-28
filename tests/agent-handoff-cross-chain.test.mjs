@@ -25,7 +25,7 @@ const request = {
   operation: 'core-status', sourceRepository: 'ansqhd5774-Choi/zgmini',
   sourceBranch: 'main', sourceSha
 };
-const original = {repository: repo, number: originalNumber, user: {login: owner},
+const original = {repository: repo, number: originalNumber, user: {login: owner, id: 327938088},
   labels: [{name: 'pc-job'}], body: JSON.stringify(request)};
 const pcEvent = {action: 'completed', repository: {full_name: repo, private: true},
   workflow_run: {name: 'ZGMINI PC Job', event: 'issues', actor: {login: owner},
@@ -181,7 +181,7 @@ test('verified Writer B STOP reaches the same handoff and result contract withou
     requestId: writerRequestId, chatId: writerChatId, operation: 'pc-writer-source-install',
     controlRepository: repo, approvalManifestPath: manifestPath,
     approvalManifestSha256: manifestDigest};
-  const originIssue = {repository: repo, number: 2403, user: {login: owner},
+  const originIssue = {repository: repo, number: 2403, user: {login: owner, id: 327938088},
     title: 'pc-writer-source-install', labels: [{name: 'pc-writer-b-install'}],
     body: JSON.stringify(writerRequest)};
   const writerEvent = {action: 'completed', repository: {full_name: repo, private: true},

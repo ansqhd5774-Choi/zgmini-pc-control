@@ -23,7 +23,7 @@ const sha256=b=>createHash('sha256').update(b).digest('hex');
 
 test('proposed operating-audit B manifest has two exact immutable source files, not execution approval',()=>{
  const m=read(specPath),pin=read(pinPath);
- assert.equal(sha256(fs.readFileSync(specPath)),'211e833de94751b7577356c3304f30b5ddc81171d5ecb44136ee3e3ff41b8ce9');
+ assert.equal(sha256(gitBytes('HEAD','approvals/controller-updates/'+TARGET+'.json')),'211e833de94751b7577356c3304f30b5ddc81171d5ecb44136ee3e3ff41b8ce9');
  assert.equal(m.schema,'ZGMINI_PC_UPDATE_V1');
  assert.equal(m.installedSha,INSTALLED);
  assert.equal(m.targetSha,TARGET);
