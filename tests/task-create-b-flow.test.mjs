@@ -121,3 +121,16 @@ test('user-approved W06 B manifest authorizes only fixed Task, candidate and exp
  assert.throws(()=>authorizeTaskCreateB({event,manifestBytes:approvedBytes,
   manifestCommitted:false}),e=>e.code==='TASK_CREATE_B_OWNER_OR_COMMIT_STOP');
 });
+
+
+test('W06 source-only tests run on public hosted Ubuntu without operational runner access',()=>{
+ const source=fs.readFileSync(new URL(
+  '../.github/workflows/w06-task-create-b-source-ci.yml',import.meta.url),'utf8');
+ assert.match(source,/runs-on: ubuntu-24\.04/);
+ assert.match(source,/permissions:\n  contents: read/);
+ assert.match(source,/github\.event\.pull_request\.head\.repo\.full_name == github\.repository/);
+ assert.match(source,/ref: \$\{\{ github\.event\.pull_request\.head\.sha \}\}/);
+ assert.match(source,/persist-credentials: false/);
+ assert.doesNotMatch(source,/self-hosted|DESKTOP-N62L0NG|github\.event\.repository\.private == true|GITHUB_TOKEN:|secrets\./);
+ assert.match(source,/for file in task-create-b\/\*\.mjs/);
+});
