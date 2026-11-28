@@ -246,3 +246,26 @@ test('Public intake, progress and return require exact Owner repository and Issu
   assert.doesNotMatch(block,/contents: write|actions: write|pull-requests: write|secrets\./);
  }
 });
+
+
+
+test('raw JSON schema envelopes alone can wake result and work-progress parsers',()=>{
+ const yaml=read('agent-handoff.yml');
+ const returnStart=yaml.indexOf('  record-verified-return:\n');
+ const progressStart=yaml.indexOf('  record-work-progress:\n');
+ const followStart=yaml.indexOf('  verify-and-select-after-intake:\n');
+ assert.ok(returnStart>=0&&progressStart>returnStart&&followStart>progressStart);
+ const returned=yaml.slice(returnStart,progressStart);
+ const progress=yaml.slice(progressStart,followStart);
+ assert.match(returned,/startsWith\(github\.event\.comment\.body, '\{'\)/);
+ assert.match(progress,/startsWith\(github\.event\.comment\.body, '\{'\)/);
+ assert.match(returned,/ZGMINI_AGENT_HANDOFF_RESULT_V1/);
+ assert.match(returned,/ZGMINI_AGENT_HANDOFF_DIAGNOSIS_V1/);
+ assert.match(progress,/ZGMINI_HANDOFF_WORK_UPDATE_V1/);
+ // Human-readable Markdown may mention a schema marker, but must not satisfy
+ // the raw-JSON prefix gate and therefore must not start a JSON parser job.
+ const markdown='## Actual Owner diagnostic\n\nZGMINI_AGENT_HANDOFF_DIAGNOSIS_V1';
+ assert.equal(markdown.startsWith('{'),false);
+ const json=JSON.stringify({schema:'ZGMINI_HANDOFF_WORK_UPDATE_V1'});
+ assert.equal(json.startsWith('{'),true);
+});
