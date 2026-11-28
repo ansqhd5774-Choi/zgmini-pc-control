@@ -90,7 +90,7 @@ test('fresh successor accepts unchanged verified source workflow bytes',()=>{
 import {review4135ConsumedActiveGeneration} from '../ci-approval/native-policy-successor-owner.mjs';
 import {execFileSync} from 'node:child_process';
 function consumedActiveFixture(){
- const priorBytes=execFileSync('git',['show','HEAD:'+PREV_RECEIPT_PATH],{
+ const priorBytes=execFileSync('git',['show','HEAD:'+PREV.receiptPath],{
   cwd:process.cwd(),windowsHide:true,maxBuffer:200000});
  const prior=JSON.parse(priorBytes),policy={
   schema:'ZGMINI_CI_NATIVE_DISPATCH_V1',enabled:true,effect:'B_WRITER_SOURCE',
