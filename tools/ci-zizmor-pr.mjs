@@ -201,6 +201,24 @@ export async function auditChangedActions(){
            if(sarifIds.length){ids=sarifIds;console.log('ZIZMOR_DIAGNOSTIC_SOURCE=SARIF');}
            console.log('ZIZMOR_SARIF_DIAGNOSTIC_STATUS='+
              String(sarif.error?'EXEC':(sarif.status??'UNKNOWN')));
+           if(!ids.length){
+             const perFile=[];
+             for(const file of files.slice(0,100)){
+               if(typeof file!=='string'||!SAFE_REPO_PATH.test(file)||file.startsWith('/')||
+                  file.split('/').some(part=>!part||part==='.'||part==='..'))continue;
+               const one=spawnSync(exe,['--offline','--strict-collection',
+                 '--min-severity=medium','--min-confidence=high','--color=never',
+                 '--format=json-v1',file],{
+                   cwd:process.cwd(),windowsHide:true,stdio:'pipe',encoding:'utf8',
+                   timeout:120000,maxBuffer:8*1024*1024});
+               let oneIds=[];
+               try{oneIds=summarizeZizmorJsonRuleIds(one.stdout??'',one.stderr??'');}
+               catch{oneIds=summarizeZizmorRuleIds(one.stdout??'',one.stderr??'');}
+               const status=one.error?'EXEC':String(one.status??'UNKNOWN');
+               perFile.push(file+':'+status+(oneIds.length?'#'+oneIds.join(','):''));
+             }
+             console.log('ZIZMOR_PER_FILE_SUMMARY='+perFile.join('|'));
+           }
          }
          const streams=classifyZizmorJsonStreams(audit.stdout??'',audit.stderr??'');
          console.log('ZIZMOR_JSON_STREAMS stdout='+streams[0]+' stderr='+streams[1]);
