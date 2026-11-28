@@ -30,6 +30,14 @@ test('a later non-approval supersedes the same reviewers earlier approval',()=>{
   assert.equal(result.code,'INDEPENDENT_REVIEW_REQUIRED');
 });
 
+test('a latest changes-requested review blocks even when another reviewer approved',()=>{
+  const result=assessReviews({author:'author',headSha:head,reviews:[
+    approved('reviewer-one'),
+    approved('reviewer-two',head,'2026-11-29T00:01:00Z','CHANGES_REQUESTED')
+  ]});
+  assert.equal(result.code,'INDEPENDENT_REVIEW_CHANGES_REQUESTED');
+});
+
 test('rejects bot approvals',()=>{
   const result=assessReviews({author:'author',headSha:head,reviews:[approved('dependency-bot[bot]')]});
   assert.equal(result.code,'INDEPENDENT_REVIEW_REQUIRED');
