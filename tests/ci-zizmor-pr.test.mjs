@@ -54,6 +54,12 @@ test('zizmor findings expose only validated rule identity and repository line lo
  assert.throws(()=>summarizeZizmorFindings('not json'),/ZIZMOR_FINDING_METADATA_UNSAFE/);
 });
 
+test('plain diagnostics recover only case-insensitive fixed-form rule IDs',()=>{
+ const ids=summarizeZizmorRuleIds('ERROR[Excessive_Permissions] unsafe content\nWarning[template.injection] private snippet','');
+ assert.deepEqual(ids,['Excessive_Permissions','template.injection']);
+ assert.doesNotMatch(JSON.stringify(ids),/unsafe content|private snippet/);
+});
+
 test('invalid finding locations still expose only independently validated JSON rule IDs',()=>{
  const input=[{ident:'excessive-permissions',desc:'PRIVATE WORKFLOW SNIPPET',
   locations:[{symbolic:{kind:'Primary',key:{Local:{verbatim_path:'../outside.yml'}}},

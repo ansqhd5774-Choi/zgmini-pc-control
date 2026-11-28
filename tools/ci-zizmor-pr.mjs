@@ -44,7 +44,7 @@ export function summarizeZizmorRuleIds(stdout,stderr){
    return [];
  const ids=new Set();
  for(const source of texts){
-  for(const match of source.matchAll(/(?:^|\n)\s*(?:error|warning|note|info)\[([a-z][a-z0-9-]{0,79})\]/g)){
+  for(const match of source.matchAll(/(?:^|\n)\s*(?:error|warning|note|info)\[([A-Za-z][A-Za-z0-9._-]{0,127})\]/gi)){
    if(ids.size>=64)break;
    ids.add(match[1]);
   }
