@@ -374,10 +374,10 @@ test('Public scheduled Deep Diagnostics accepts exact trusted repository context
   assert.throws(()=>validateDeepEvent(event,{...env,GITHUB_ACTOR:'intruder'}),/SCOPE/);
   assert.throws(()=>validateDeepEvent({...event,schedule:'* * * * *'},env),/CRON/);
   const workflow=readFileSync(new URL('../.github/workflows/agent-handoff-deep-diagnostics.yml',import.meta.url),'utf8');
-  assert.match(workflow,/github\\.repository_id == '1442936296'/);
-  assert.match(workflow,/github\\.repository_owner_id == '327938088'/);
-  assert.match(workflow,/github\\.actor == 'ansqhd5774-Choi'/);
-  assert.doesNotMatch(workflow,/github\\.event\\.repository\\.(?:private|id|owner\\.id)/);
+  assert.match(workflow,/github\.repository_id == '1442936296'/);
+  assert.match(workflow,/github\.repository_owner_id == '327938088'/);
+  assert.match(workflow,/github\.actor == 'ansqhd5774-Choi'/);
+  assert.doesNotMatch(workflow,/github\.event\\.repository\\.(?:private|id|owner\\.id)/);
 });;
 
 test('Public Deep Diagnostics admission requires exact Owner issue provenance',()=>{
