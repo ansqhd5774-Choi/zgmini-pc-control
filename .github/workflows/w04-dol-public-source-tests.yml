@@ -48,3 +48,4 @@ jobs:
           r6-registered-data-b/operation-injected.test.mjs
           r6-registered-data-b/report.test.mjs
           r6-registered-data-b/history-repair.test.mjs
+          tests/w04-dol-public-source-boundary.test.mjs
