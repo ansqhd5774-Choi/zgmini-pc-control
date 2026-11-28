@@ -14,10 +14,17 @@ const SOURCE_WORKFLOWS = new Set([
 ]);
 
 export function validateTrigger(event, env) {
+  const nativePublic=env.GITHUB_JOB==='verify-and-select-after-native-writer-b-intake'&&
+    env.GITHUB_WORKFLOW_REF===HANDOFF_REPOSITORY+'/.github/workflows/agent-handoff-native-writer-b-failure-intake.yml@refs/heads/main'&&
+    event?.repository?.private===false&&env.ZGMINI_AGENT_HANDOFF_PUBLIC_ENABLED==='true';
   if (env.GITHUB_REPOSITORY !== HANDOFF_REPOSITORY ||
-      !env.GITHUB_EVENT_PATH || event?.repository?.private !== true ||
+      !env.GITHUB_EVENT_PATH || (!nativePublic&&event?.repository?.private !== true) ||
       event.repository.full_name !== HANDOFF_REPOSITORY)
     throw Error('HANDOFF_SELECTOR_EVENT_REJECTED');
+  if(env.GITHUB_JOB==='verify-and-select-after-native-writer-b-intake'){
+    validateFailureIntakeFollowup(event,env,'verify-and-select-after-native-writer-b-intake');
+    return;
+  }
   if (env.GITHUB_JOB === 'verify-and-select-after-failure-intake') {
     validateFailureIntakeFollowup(event,env,'verify-and-select-after-failure-intake');
     return;
