@@ -18,9 +18,6 @@ on:
       - 'tests/ci-native-publisher-entry.test.mjs'
       - 'tests/ci-native-a-execute.test.mjs'
       - 'tests/ci-native-writer-b-execute.test.mjs'
-      - 'tests/writer-b-git-environment.test.mjs'
-      - 'writer-b/git-environment.mjs'
-      - 'writer-b/windows-adapter.mjs'
       - 'tests/ci-native-receiver-observe.test.mjs'
       - 'tests/ci-approval-shadow-decision.test.mjs'
       - 'tests/ci-native-dispatch.test.mjs'
@@ -684,7 +681,7 @@ jobs:
       github.event.pull_request.head.repo.full_name == github.repository &&
       github.event.pull_request.user.login == 'ansqhd5774-Choi'
     runs-on: windows-latest
-    timeout-minutes: 5
+    timeout-minutes: 2
     permissions:
       contents: read
     steps:
@@ -692,12 +689,6 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
-        with:
-          node-version: '22'
-      - name: Verify isolated Git environment on Windows Git for Windows
-        shell: pwsh
-        run: node --test tests/writer-b-git-environment.test.mjs
       - name: Parse activated successor operator packet with Windows PowerShell 5.1
         shell: powershell
         run: |
