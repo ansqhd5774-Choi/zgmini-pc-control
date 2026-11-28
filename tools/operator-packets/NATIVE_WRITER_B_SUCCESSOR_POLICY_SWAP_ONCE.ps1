@@ -9,6 +9,7 @@ param(
  [Parameter(Mandatory=$true)][string]$ScopeFile,
  [Parameter(Mandatory=$true)][string]$ProofFile,
  [Parameter(Mandatory=$true)][string]$OutputFile,
+ [string]$SuccessorClaimPath,
  [switch]$Apply
 )
 Set-StrictMode -Version Latest
@@ -27,7 +28,8 @@ function Hash-Bytes([byte[]]$bytes){
  try{return ([BitConverter]::ToString($h.ComputeHash($bytes))).Replace('-','').ToLowerInvariant()}finally{$h.Dispose()}
 }
 function New-DirAcl([string]$rights){
- $a=[Security.AccessControl.DirectorySecurity]::new();$a.SetAccessRuleProtection($true,$false)
+ $a=[Security.AccessControl.DirectorySecurity]::new()
+ $a.SetAccessRuleProtection($true,$false)
  $a.SetOwner([Security.Principal.SecurityIdentifier]::new('S-1-5-32-544'))
  foreach($s in @(@('S-1-5-18','FullControl'),@('S-1-5-32-544','FullControl'),@($RunnerSid,$rights))){
   $r=[Security.AccessControl.FileSystemAccessRule]::new([Security.Principal.SecurityIdentifier]::new($s[0]),
@@ -37,7 +39,8 @@ function New-DirAcl([string]$rights){
  };return $a
 }
 function New-FileAcl {
- $a=[Security.AccessControl.FileSecurity]::new();$a.SetAccessRuleProtection($true,$false)
+ $a=[Security.AccessControl.FileSecurity]::new()
+ $a.SetAccessRuleProtection($true,$false)
  $a.SetOwner([Security.Principal.SecurityIdentifier]::new('S-1-5-32-544'))
  foreach($sid in @('S-1-5-18','S-1-5-32-544',$RunnerSid)){
   $rights=if($sid -eq $RunnerSid){[Security.AccessControl.FileSystemRights]::ReadAndExecute}else{[Security.AccessControl.FileSystemRights]::FullControl}
@@ -94,14 +97,16 @@ function Read-RemotePriorReceipt {
  $b=[Convert]::FromBase64String(($f.content -replace '\s',''))
  if((Hash-Bytes $b) -cne $OldReceiptSha){Stop-S 'NATIVE_SUCCESSOR_PRIOR_RECEIPT_SHA_STOP'}
  $r=[Text.Encoding]::UTF8.GetString($b)|ConvertFrom-Json
- if($r.schema -cne 'ZGMINI_NATIVE_POLICY_SUCCESSOR_RECEIPT_V1' -or $r.status -cne 'POLICY_INSTALLED_VERIFIED' -or
-  $r.previousReceiptSha256 -cne $OldReceiptSha -or
+ if($r.schema -cne 'ZGMINI_NATIVE_POLICY_SUCCESSOR_RECEIPT_V1' -or
+  $r.status -cne 'POLICY_INSTALLED_VERIFIED' -or
+  $r.previousReceiptSha256 -cne 'a5243e0fe55c1bca18def241ec08a66eaac79ce099ac610f0512e56947f26c57' -or
   $r.previousProofSha256 -cne $OldProofSha -or $r.previousScopeSha256 -cne $OldScopeSha){
   Stop-S 'NATIVE_SUCCESSOR_PRIOR_RECEIPT_EFFECT_STOP'
  };return $b
 }
 function Verify-OldRoot([string]$candidate){
- Plain-Path $candidate;[void](Exact-Acl $candidate (New-DirAcl 'ReadAndExecute'))
+ Plain-Path $candidate
+ [void](Exact-Acl $candidate (New-DirAcl 'ReadAndExecute'))
  $names=@(Get-ChildItem -LiteralPath $candidate -Force|ForEach-Object {$_.Name}|Sort-Object)
  if(($names -join '|') -cne 'ci-native-writer-b-approved.json|ci-native-writer-b-installed-proof.json|installation-observation.json'){
   Stop-S 'NATIVE_SUCCESSOR_OLD_ROOT_CONTENT_STOP'
@@ -113,8 +118,9 @@ function Verify-OldRoot([string]$candidate){
  $s=[Text.Encoding]::UTF8.GetString($sb)|ConvertFrom-Json;$p=$s.policy
  if((Hash-Bytes ([Text.Encoding]::UTF8.GetBytes(($p|ConvertTo-Json -Depth 30 -Compress)))) -cne $OldPolicySha){Stop-S 'NATIVE_SUCCESSOR_OLD_POLICY_STOP'}
  $proof=[Text.Encoding]::UTF8.GetString($pb)|ConvertFrom-Json
- if($proof.schema -cne 'ZGMINI_CI_NATIVE_POLICY_SUCCESSOR_PROOF_V1' -or $proof.nativePolicySha256 -cne $OldPolicySha -or
-  $proof.installationReceiptSha256 -cne $OldReceiptSha -or $proof.installationReceiptPath -cne $OldReceiptPath){Stop-S 'NATIVE_SUCCESSOR_OLD_PROOF_STOP'}
+ if($proof.schema -cne 'ZGMINI_CI_NATIVE_POLICY_SUCCESSOR_PROOF_V1' -or
+  $proof.nativePolicySha256 -cne $OldPolicySha -or $proof.installationReceiptSha256 -cne $OldReceiptSha -or
+  $proof.installationReceiptPath -cne $OldReceiptPath){Stop-S 'NATIVE_SUCCESSOR_OLD_PROOF_STOP'}
  $ob=Get-Content -LiteralPath (Join-Path $candidate 'installation-observation.json') -Raw|ConvertFrom-Json
  if($ob.host -cne [Environment]::MachineName.ToUpperInvariant() -or $ob.scopeSha256 -cne $OldScopeSha -or
   $ob.policySha256 -cne $OldPolicySha -or $ob.aclVerified -ne $true){Stop-S 'NATIVE_SUCCESSOR_OLD_OBSERVATION_STOP'}
@@ -132,8 +138,8 @@ function Verify-NewScope([string]$candidate,[string]$hn){
  if($s.schema -cne 'ZGMINI_CI_NATIVE_READONLY_SCOPE_V1' -or $p.nativeWriterBControlMode -cne 'PINNED_CHECKOUT_V1' -or
   $p.effect -cne 'B_WRITER_SOURCE' -or $p.enabled -ne $true -or $p.nativeWriterBExecutionEnabled -ne $true -or
   $p.businessApprovalSha256 -cne 'c4f58408f4360f7d03b9c359cda78ce4602c447d86ff15ad538cdb57d820acda' -or
-  $p.policyRevision -cne $p.nativeWriterBControlSha -or
-  $rq.requestId -in $OldRequestIds -or $rq.requestId -notmatch '^[a-f0-9-]{36}$'){
+  $p.policyRevision -cne $p.nativeWriterBControlSha -or $rq.requestId -in $OldRequestIds -or
+  $rq.requestId -notmatch '^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$'){
   Stop-S 'NATIVE_SUCCESSOR_NEW_EFFECT_STOP'
  }
  $ob=Get-Content -LiteralPath (Join-Path $candidate 'installation-observation.json') -Raw|ConvertFrom-Json
@@ -144,13 +150,13 @@ try{
  $hn=Require-OwnerAndHost
  $root=if($hn -eq 'PC'){'E:\ZGmini\data\pc-writer\ci-native'}else{'C:\ProgramData\ZGMINI-CI\NativeWriterBPolicy'}
  $parent=[IO.Path]::GetDirectoryName($root);Plain-Path $parent
- $OutputFile=[IO.Path]::GetFullPath($OutputFile);if(Test-Path -LiteralPath $OutputFile){Stop-S 'NATIVE_SUCCESSOR_OUTPUT_EXISTS_STOP'}
+ $OutputFile=[IO.Path]::GetFullPath($OutputFile)
+ if(Test-Path -LiteralPath $OutputFile){Stop-S 'NATIVE_SUCCESSOR_OUTPUT_EXISTS_STOP'}
  $sec=[Security.AccessControl.MutexSecurity]::new();$sec.SetAccessRuleProtection($true,$false)
  $sec.SetOwner([Security.Principal.SecurityIdentifier]::new('S-1-5-32-544'))
  foreach($sid in @('S-1-5-18','S-1-5-32-544')){
-  [void]$sec.AddAccessRule([Security.AccessControl.MutexAccessRule]::new(
-   [Security.Principal.SecurityIdentifier]::new($sid),[Security.AccessControl.MutexRights]::FullControl,
-   [Security.AccessControl.AccessControlType]::Allow))
+  [void]$sec.AddAccessRule([Security.AccessControl.MutexAccessRule]::new([Security.Principal.SecurityIdentifier]::new($sid),
+   [Security.AccessControl.MutexRights]::FullControl,[Security.AccessControl.AccessControlType]::Allow))
  }
  $created=$false;$mutex=[Threading.Mutex]::new($false,'Global\ZGMINI-NativeWriterB-4135-SuccessorOwner',[ref]$created,$sec)
  if($mutex.GetAccessControl().GetSecurityDescriptorSddlForm('Access,Owner') -cne $sec.GetSecurityDescriptorSddlForm('Access,Owner')){Stop-S 'NATIVE_SUCCESSOR_MUTEX_ACL_STOP'}
@@ -160,9 +166,7 @@ try{
  $backup=$root+'.successor-backup-'+$OldScopeSha;$stage=$root+'.successor-stage-'+$NewScopeSha256
  $intent=$root+'.successor-intent.json'
  if($Mode -eq 'Swap'){
-  if((Test-Path -LiteralPath $intent) -or (Test-Path -LiteralPath $backup) -or (Test-Path -LiteralPath $stage)){
-   Stop-S 'NATIVE_SUCCESSOR_RECOVERY_REQUIRED_STOP'
-  }
+  if((Test-Path -LiteralPath $intent) -or (Test-Path -LiteralPath $backup) -or (Test-Path -LiteralPath $stage)){Stop-S 'NATIVE_SUCCESSOR_RECOVERY_REQUIRED_STOP'}
   [void](Verify-OldRoot $root)
   $bytes=[IO.File]::ReadAllBytes($ScopeFile)
   if((Hash-Bytes $bytes) -cne $NewScopeSha256){Stop-S 'NATIVE_SUCCESSOR_PACKAGE_SCOPE_SHA_STOP'}
@@ -203,53 +207,15 @@ try{
   $pb=[IO.File]::ReadAllBytes($ProofFile)
   if((Hash-Bytes $pb) -cne $NewProofSha256){Stop-S 'NATIVE_SUCCESSOR_PROOF_PACKAGE_SHA_STOP'}
   $proof=[Text.Encoding]::UTF8.GetString($pb)|ConvertFrom-Json
-  if($proof.installationReceiptPath -notmatch '^results/native-policy-[a-f0-9-]{36}\\.json  $scope=[Text.Encoding]::UTF8.GetString([IO.File]::ReadAllBytes((Join-Path $root 'ci-native-writer-b-approved.json')))|ConvertFrom-Json
-  if($proof.schema -cne 'ZGMINI_CI_NATIVE_POLICY_SUCCESSOR_PROOF_V1' -or
-   $proof.nativePolicySha256 -cne (Hash-Bytes ([Text.Encoding]::UTF8.GetBytes(($scope.policy|ConvertTo-Json -Depth 30 -Compress)))) -or
-   $proof.policy.approvedRequestSha256 -cne $scope.policy.approvedRequestSha256 -or
-   $proof.previousReceiptSha256 -cne $OldReceiptSha -or $proof.previousEffectKey -eq $null){Stop-S 'NATIVE_SUCCESSOR_PROOF_SCOPE_STOP'}
-  $dest=Join-Path $root 'ci-native-writer-b-installed-proof.json';if(Test-Path -LiteralPath $dest){Stop-S 'NATIVE_SUCCESSOR_PROOF_EXISTS_STOP'}
-  Write-New $dest $pb;[void](Exact-Acl $dest (New-FileAcl))
-  if((Hash-Bytes ([IO.File]::ReadAllBytes($dest))) -cne $NewProofSha256){Stop-S 'NATIVE_SUCCESSOR_PROOF_READBACK_STOP'}
-  $out=[ordered]@{host=$hn;status='SUCCESSOR_SCOPE_AND_PROOF_VERIFIED';scopeSha256=$NewScopeSha256;
-   proofSha256=$NewProofSha256;previousScopeSha256=$OldScopeSha;previousProofSha256=$OldProofSha;
-   previousReceiptSha256=$OldReceiptSha;backupVerified=$true;aclVerified=$true;variablesChanged=$false;dispatched=$false}
-  Write-New $OutputFile ([Text.Encoding]::UTF8.GetBytes(($out|ConvertTo-Json -Compress))) $false
-  Write-Output 'status=SUCCESSOR_SCOPE_AND_PROOF_VERIFIED;dispatched=false'
- }else{
-  if(-not (Test-Path -LiteralPath $intent) -or -not (Test-Path -LiteralPath $backup)){Stop-S 'NATIVE_SUCCESSOR_ROLLBACK_PREIMAGE_MISSING_STOP'}
-  $j=Get-Content -LiteralPath $intent -Raw|ConvertFrom-Json
-  if($j.host -cne $hn -or $j.beforeScopeSha256 -cne $OldScopeSha -or $j.afterScopeSha256 -cne $NewScopeSha256){Stop-S 'NATIVE_SUCCESSOR_ROLLBACK_INTENT_STOP'}
-  $current=[Text.Encoding]::UTF8.GetString([IO.File]::ReadAllBytes((Join-Path $root 'ci-native-writer-b-approved.json')))|ConvertFrom-Json
-  $rq=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($current.requestBytesBase64))|ConvertFrom-Json
-  if(-not [IO.Path]::IsPathRooted($SuccessorClaimPath)){Stop-S 'NATIVE_SUCCESSOR_ROLLBACK_CLAIM_PATH_STOP'}
-  $claim=[IO.Path]::GetFullPath($SuccessorClaimPath)
-  if($hn -eq 'PC' -and -not $claim.StartsWith('E:\ZGmini\data\pc-writer\',[StringComparison]::OrdinalIgnoreCase)){Stop-S 'NATIVE_SUCCESSOR_ROLLBACK_CLAIM_PATH_STOP'}
-  if($hn -eq 'DESKTOP-N62L0NG' -and -not $claim.StartsWith('C:\ProgramData\ZGMINI-CI\',[StringComparison]::OrdinalIgnoreCase)){Stop-S 'NATIVE_SUCCESSOR_ROLLBACK_CLAIM_PATH_STOP'}
-  if(Test-Path -LiteralPath $claim){Stop-S 'NATIVE_SUCCESSOR_ROLLBACK_CLAIM_EXISTS_STOP'}
-  if(Test-Path -LiteralPath (Join-Path $root 'ci-native-writer-b-installed-proof.json')){Stop-S 'NATIVE_SUCCESSOR_ROLLBACK_PROOF_ALREADY_INSTALLED_STOP'}
-  Verify-NewScope $root $hn;[void](Verify-OldRoot $backup)
-  $failed=$root+'.rollback-failed';if(Test-Path -LiteralPath $failed){Stop-S 'NATIVE_SUCCESSOR_ROLLBACK_FAILED_PATH_EXISTS_STOP'}
-  [IO.Directory]::Move($root,$failed);[IO.Directory]::Move($backup,$root);[void](Verify-OldRoot $root)
-  $out=[ordered]@{host=$hn;status='SUCCESSOR_ROLLED_BACK_VERIFIED';restoredScopeSha256=$OldScopeSha;variablesChanged=$false;dispatched=$false}
-  Write-New $OutputFile ([Text.Encoding]::UTF8.GetBytes(($out|ConvertTo-Json -Compress))) $false
-  Write-Output 'status=SUCCESSOR_ROLLED_BACK_VERIFIED;dispatched=false'
- }
- exit 0
-}catch{
- $c=[string]$_.Exception.Message;if($c -notmatch '^NATIVE_[A-Z_]+$'){$c='NATIVE_SUCCESSOR_STATE_UNKNOWN_NO_RETRY'}
- Write-Output ('status=STOPPED;code='+$c);exit 1
-}finally{if($held -and $mutex){$mutex.ReleaseMutex()};if($mutex){$mutex.Dispose()}}
- -or
-   $proof.installationReceiptPath -match '\\.\\.|%2f|%5c'){Stop-S 'NATIVE_SUCCESSOR_REMOTE_RECEIPT_PATH_STOP'}
+  if($proof.installationReceiptPath -notmatch '^results/native-policy-[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}\.json$'){
+   Stop-S 'NATIVE_SUCCESSOR_REMOTE_RECEIPT_PATH_STOP'
+  }
   $gh=(Get-Command gh.exe -ErrorAction Stop).Source
   $remoteText=& $gh api ('repos/'+$repo+'/contents/'+$proof.installationReceiptPath+'?ref=main')
   if($LASTEXITCODE -ne 0){Stop-S 'NATIVE_SUCCESSOR_REMOTE_RECEIPT_READ_STOP'}
   $remote=($remoteText -join [Environment]::NewLine)|ConvertFrom-Json
-  if($remote.type -cne 'file' -or $remote.path -cne $proof.installationReceiptPath -or $remote.encoding -cne 'base64'){
-   Stop-S 'NATIVE_SUCCESSOR_REMOTE_RECEIPT_PATH_STOP'
-  }
-  $remoteBytes=[Convert]::FromBase64String(($remote.content -replace '\\s',''))
+  if($remote.type -cne 'file' -or $remote.path -cne $proof.installationReceiptPath -or $remote.encoding -cne 'base64'){Stop-S 'NATIVE_SUCCESSOR_REMOTE_RECEIPT_PATH_STOP'}
+  $remoteBytes=[Convert]::FromBase64String(($remote.content -replace '\s',''))
   if((Hash-Bytes $remoteBytes) -cne $proof.installationReceiptSha256){Stop-S 'NATIVE_SUCCESSOR_REMOTE_RECEIPT_SHA_STOP'}
   $remoteReceipt=[Text.Encoding]::UTF8.GetString($remoteBytes)|ConvertFrom-Json
   if($remoteReceipt.schema -cne 'ZGMINI_NATIVE_POLICY_SUCCESSOR_RECEIPT_V1' -or
@@ -257,20 +223,19 @@ try{
    $remoteReceipt.nativePolicySha256 -cne $proof.nativePolicySha256 -or
    $remoteReceipt.installationRequestId -cne $proof.installationRequestId -or
    $remoteReceipt.successorRequestId -cne $proof.successorRequestId -or
-   $remoteReceipt.previousReceiptSha256 -cne $OldReceiptSha){
-   Stop-S 'NATIVE_SUCCESSOR_REMOTE_RECEIPT_EFFECT_STOP'
-  }
+   $remoteReceipt.previousReceiptSha256 -cne $OldReceiptSha){Stop-S 'NATIVE_SUCCESSOR_REMOTE_RECEIPT_EFFECT_STOP'}
   $scope=[Text.Encoding]::UTF8.GetString([IO.File]::ReadAllBytes((Join-Path $root 'ci-native-writer-b-approved.json')))|ConvertFrom-Json
   if($proof.schema -cne 'ZGMINI_CI_NATIVE_POLICY_SUCCESSOR_PROOF_V1' -or
    $proof.nativePolicySha256 -cne (Hash-Bytes ([Text.Encoding]::UTF8.GetBytes(($scope.policy|ConvertTo-Json -Depth 30 -Compress)))) -or
    $proof.policy.approvedRequestSha256 -cne $scope.policy.approvedRequestSha256 -or
    $proof.previousReceiptSha256 -cne $OldReceiptSha -or $proof.previousEffectKey -eq $null){Stop-S 'NATIVE_SUCCESSOR_PROOF_SCOPE_STOP'}
-  $dest=Join-Path $root 'ci-native-writer-b-installed-proof.json';if(Test-Path -LiteralPath $dest){Stop-S 'NATIVE_SUCCESSOR_PROOF_EXISTS_STOP'}
+  $dest=Join-Path $root 'ci-native-writer-b-installed-proof.json'
+  if(Test-Path -LiteralPath $dest){Stop-S 'NATIVE_SUCCESSOR_PROOF_EXISTS_STOP'}
   Write-New $dest $pb;[void](Exact-Acl $dest (New-FileAcl))
   if((Hash-Bytes ([IO.File]::ReadAllBytes($dest))) -cne $NewProofSha256){Stop-S 'NATIVE_SUCCESSOR_PROOF_READBACK_STOP'}
-  $out=[ordered]@{host=$hn;status='SUCCESSOR_SCOPE_AND_PROOF_VERIFIED';scopeSha256=$NewScopeSha256;
-   proofSha256=$NewProofSha256;previousScopeSha256=$OldScopeSha;previousProofSha256=$OldProofSha;
-   previousReceiptSha256=$OldReceiptSha;backupVerified=$true;aclVerified=$true;variablesChanged=$false;dispatched=$false}
+  $out=[ordered]@{host=$hn;status='SUCCESSOR_SCOPE_AND_PROOF_VERIFIED';scopeSha256=$NewScopeSha256;proofSha256=$NewProofSha256;
+   previousScopeSha256=$OldScopeSha;previousProofSha256=$OldProofSha;previousReceiptSha256=$OldReceiptSha;
+   backupVerified=$true;aclVerified=$true;variablesChanged=$false;dispatched=$false}
   Write-New $OutputFile ([Text.Encoding]::UTF8.GetBytes(($out|ConvertTo-Json -Compress))) $false
   Write-Output 'status=SUCCESSOR_SCOPE_AND_PROOF_VERIFIED;dispatched=false'
  }else{
