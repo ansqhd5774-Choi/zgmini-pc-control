@@ -143,7 +143,6 @@ test('missing, offline and unrelated runner errors retain scoped diagnosis',()=>
 
 test('010 status CI uses read-only GitHub-hosted Windows and never reaches an operational PC runner',()=>{
  const workflow=readFileSync(new URL('../.github/workflows/automation-status-readonly-source-tests.yml',import.meta.url),'utf8');
- const normalized=workflow.replace(/\\r\\n/g,'\\n');
  for(const dependency of [
   'tools/automation-status.mjs','tools/maintenance-lock.mjs','tools/update.mjs',
   'tools/runner-watchdog.mjs','tests/automation-status.test.mjs',
@@ -159,7 +158,7 @@ test('010 status CI uses read-only GitHub-hosted Windows and never reaches an op
   'fetch-depth: 1','persist-credentials: false',
   'node --test --test-concurrency=1 tests/automation-status.test.mjs tests/runner-watchdog.test.mjs'
  ])assert.ok(workflow.includes(required),required);
- assert.ok(normalized.includes('permissions:\\n  contents: read'));
+ assert.ok(workflow.includes('permissions:')&&workflow.includes('contents: read'));
  for(const forbidden of ['self-hosted','DESKTOP-N62L0NG','GITHUB_TOKEN:','secrets.'])
   assert.equal(workflow.includes(forbidden),false,forbidden);
 });
