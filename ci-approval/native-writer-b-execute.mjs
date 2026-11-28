@@ -12,6 +12,7 @@ import {authorizeWriterBNative} from '../writer-b/contract.mjs';
 import {makeWindowsBAdapter} from '../writer-b/windows-adapter.mjs';
 import {performWriterBInstall} from '../writer-b/installer.mjs';
 import {sanitizeWriterBResult} from '../writer-b/report.mjs';
+import {isolatedGitEnvironment} from '../writer-b/git-environment.mjs';
 
 const REPO='ansqhd5774-Choi/zgmini-pc-control';
 const SELF=fileURLToPath(import.meta.url);
@@ -90,7 +91,8 @@ function gitHead(root){
   fs.lstatSync(root).isDirectory()&&!fs.lstatSync(root).isSymbolicLink(),
   'WRITER_B_NATIVE_CHECKOUT_MISSING_STOP');
  const result=spawnSync('git',['-C',root,'rev-parse','HEAD'],{
-  encoding:'utf8',shell:false,windowsHide:true,timeout:15000});
+  encoding:'utf8',shell:false,windowsHide:true,timeout:15000,
+  env:isolatedGitEnvironment(process.env)});
  const head=result.status===0?result.stdout.trim():'';
  need(HASH.test(head),'WRITER_B_NATIVE_CHECKOUT_SHA_STOP');
  return head;
@@ -101,7 +103,8 @@ function gitHead(root){
 function gitControlHead(root){
  const head=gitHead(root);
  const read=args=>spawnSync('git',['-C',root,...args],{
-  encoding:'utf8',shell:false,windowsHide:true,timeout:15000});
+  encoding:'utf8',shell:false,windowsHide:true,timeout:15000,
+  env:isolatedGitEnvironment(process.env)});
  const top=read(['rev-parse','--show-toplevel']);
  const comparable=v=>process.platform==='win32'?path.resolve(v).toLowerCase():path.resolve(v);
  need(top.status===0&&comparable(top.stdout.trim())===comparable(root),
