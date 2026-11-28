@@ -468,21 +468,23 @@ test('403 diagnostics identify only a fixed API phase without exposing query or 
 
 
 
-test('Public scheduled Proactive Diagnostics admits only the exact repository Owner and cron',()=>{
-  const repository={full_name:REPO,id:1442936296,private:false,
-    owner:{id:327938088,login:OWNER}};
-  const event={repository,schedule:SCOUT_POLICY.schedule};
-  const env={GITHUB_REPOSITORY:REPO,GITHUB_EVENT_PATH:'event.json',
-    GITHUB_REF:'refs/heads/main',GITHUB_EVENT_NAME:'schedule',GITHUB_ACTOR:OWNER};
+test('Public scheduled Proactive Diagnostics accepts exact trusted repository context and cron',()=>{
+  const event={schedule:SCOUT_POLICY.schedule};
+  const env={GITHUB_REPOSITORY:REPO,GITHUB_REPOSITORY_ID:'1442936296',
+    GITHUB_REPOSITORY_OWNER:'ansqhd5774-Choi',GITHUB_REPOSITORY_OWNER_ID:'327938088',
+    GITHUB_EVENT_PATH:'event.json',GITHUB_REF:'refs/heads/main',
+    GITHUB_EVENT_NAME:'schedule',GITHUB_ACTOR:OWNER};
   assert.doesNotThrow(()=>validateScoutEvent(event,env));
-  assert.throws(()=>validateScoutEvent({...event,repository:{...repository,id:1}},env),/SCOPE_STOP/);
-  assert.throws(()=>validateScoutEvent({...event,repository:{...repository,owner:{id:1,login:'intruder'}}},env),/SCOPE_STOP/);
+  assert.throws(()=>validateScoutEvent(event,{...env,GITHUB_REPOSITORY_ID:'1'}),/SCOPE_STOP/);
+  assert.throws(()=>validateScoutEvent(event,{...env,GITHUB_REPOSITORY_OWNER_ID:'1'}),/SCOPE_STOP/);
+  assert.throws(()=>validateScoutEvent(event,{...env,GITHUB_ACTOR:'intruder'}),/SCOPE_STOP/);
   assert.throws(()=>validateScoutEvent({...event,schedule:'* * * * *'},env),/SCHEDULE_STOP/);
   const workflow=readFileSync(new URL('../.github/workflows/agent-handoff-proactive-diagnostics.yml',import.meta.url),'utf8');
-  assert.match(workflow,/github\.event\.repository\.id == 1442936296/);
-  assert.match(workflow,/github\.event\.repository\.owner\.id == 327938088/);
-  assert.match(workflow,/github\.actor == 'ansqhd5774-Choi'/);
-});
+  assert.match(workflow,/github\\.repository_id == '1442936296'/);
+  assert.match(workflow,/github\\.repository_owner_id == '327938088'/);
+  assert.match(workflow,/github\\.actor == 'ansqhd5774-Choi'/);
+  assert.doesNotMatch(workflow,/github\\.event\\.repository\\.(?:private|id|owner\\.id)/);
+});;
 
 test('Public Proactive Diagnostics admission requires exact Owner issue provenance',()=>{
  const event={repository:{full_name:REPO,id:1442936296,private:false,owner:{id:327938088,login:OWNER}},
