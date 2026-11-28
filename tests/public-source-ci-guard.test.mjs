@@ -323,3 +323,30 @@ import './shared-resource-controller-independent.test.mjs';
 // Reuse the existing hosted fixture harness without changing pinned workflow bytes.
 import './agent-handoff-job-concurrency.test.mjs';
 import './agent-handoff-queue-selector.test.mjs';
+
+
+test('Watchdog upgrade and activation retain one shared lane only for admitted jobs',()=>{
+ for(const [name,job] of [['pc-watchdog-b-upgrade-once.yml','watchdog-b-approved-only'],['pc-watchdog-guardian-activate-once.yml','guardian-watchdog-activation-b']]){
+  const yml=fs.readFileSync(new URL('../.github/workflows/'+name,import.meta.url),'utf8').replace(/\r\n/g,'\n');
+  assert.doesNotMatch(yml,/^concurrency:/m);
+  const block=yml.split('  '+job+':\n')[1];
+  assert.ok(block,name);
+  assert.match(block,/^    # Preserve one shared Watchdog lane, only after the job is admitted\.\n    concurrency:\n      group: zgmini-watchdog-b-one-at-a-time\n      cancel-in-progress: false\n    if: >-/);
+  assert.equal((yml.match(/group: zgmini-watchdog-b-one-at-a-time/g)||[]).length,1);
+  for(const guard of ["github.event.repository.private == true","github.actor == 'ansqhd5774-Choi'","github.event.sender.login == 'ansqhd5774-Choi'","github.event.issue.user.login == 'ansqhd5774-Choi'","contains(github.event.issue.labels.*.name, 'pc-maintenance')","github.run_attempt == 1"])assert.ok(block.includes(guard),guard);
+  assert.ok(!yml.includes('workflow_dispatch:'));
+ }
+});
+
+test('Host inventory PRs do not share an empty Issue queue and source tests have no write permission',()=>{
+ const yml=fs.readFileSync(new URL('../.github/workflows/pc-host-inventory-readonly.yml',import.meta.url),'utf8').replace(/\r\n/g,'\n');
+ assert.ok(yml.includes("group: pc-host-inventory-${{ github.event.issue.number || format('pr-{0}', github.event.pull_request.number) }}"));
+ assert.match(yml,/^permissions: \{\}$/m);
+ const source=yml.split('  inventory-source-tests:\n')[1].split('  operating-pc-inventory:\n')[0];
+ assert.match(source,/^    permissions:\n      contents: read\n    if: >-/);
+ assert.doesNotMatch(source,/contents: write|issues: write/);
+ for(const job of ['operating-pc-inventory','handoff-pc-inventory','operating-c996-volume-identity','handoff-c996-winpe-vm-firmware']){
+   const block=yml.split('  '+job+':\n')[1];
+   assert.match(block,/^    permissions:\n      contents: write\n      issues: write\n    if: >-/);
+ }
+});
