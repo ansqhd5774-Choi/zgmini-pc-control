@@ -4,6 +4,7 @@ export const WIDE_POLICY=Object.freeze({
   version:'ZGMINI_GITHUB_WIDE_SCOUT_R3',lookbackDays:7,
   maxRuns:1600,maxIssues:500,maxPulls:500,maxComments:350,
   maxFindings:25,minReportHours:6,ledgerIssue:1743,
+  maxRunInventoryApiCalls:96,
   schedule:'13,28,43,58 * * * *'
 });
 export const CONTROL_REPO='ansqhd5774-Choi/zgmini-pc-control';
