@@ -8,9 +8,20 @@ export function verifiedPublicMergeRange(event,env,git){
  const base=event.pull_request.base.sha,head=event.pull_request.head.sha;
  const merge=git(['rev-parse','HEAD']).trim();
  const parents=git(['rev-list','--parents','-n','1','HEAD']).trim().split(/\s+/);
- if(!sha.test(merge)||merge!==env.GITHUB_SHA||merge===base||merge===head||
-    parents.length!==3||parents[0]!==merge||parents[1]!==base||parents[2]!==head)
-  throw Error('PUBLIC_CI_MERGE_TREE_MISMATCH');
+ // Keep the exact trust gate; distinguish base advancement from a wrong
+ // checkout or head. Only validated commit IDs may leave the scanner.
+ const reason=!sha.test(merge)||merge!==env.GITHUB_SHA?'CHECKOUT_SHA':
+  merge===base||merge===head?'NOT_MERGE_COMMIT':
+  parents.length!==3||parents[0]!==merge?'PARENT_SHAPE':
+  parents[2]!==head?'HEAD_PARENT':
+  parents[1]!==base?'BASE_PARENT':null;
+ if(reason){
+  const safe=value=>sha.test(value??'')?value:'INVALID';
+  throw Error('PUBLIC_CI_MERGE_TREE_MISMATCH '+reason+
+   ' eventBase='+safe(base)+' mergeBase='+safe(parents[1])+
+   ' eventHead='+safe(head)+' mergeHead='+safe(parents[2])+
+   ' expectedMerge='+safe(env.GITHUB_SHA)+' checkout='+safe(merge));
+ }
  return {base,head};
 }
 export function verifyPublicMergeCheckout(event,env){
