@@ -75,7 +75,7 @@ export function validateFailureIntakeFollowup(event,env,job){
 }
 
 export function validateBoardEvent(event,env) {
-  if(!event||event.repository?.private!==true||
+  if(!event||!isAllowedHandoffRepository(event.repository)||
     event.repository.full_name!==HANDOFF_REPOSITORY||
     env.GITHUB_REPOSITORY!==HANDOFF_REPOSITORY||!env.GITHUB_EVENT_PATH)
     fail('EVENT_SCOPE_STOP');
