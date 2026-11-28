@@ -2,6 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
+import {isolatedGitEnvironment} from '../writer-b/git-environment.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -137,7 +138,10 @@ test('public Writer B seal remains bound to exact independent execution opt-in',
 test('#4135 paid MarketParquet four-file manifest is exact native B scope, never an execution grant',()=>{
  // Historical request reconstructed for source-only validation, not replayed.
  const p='approvals/writer-updates/us-breadth-paid-r2-guarded-fourfile-natural-idle-20261127.json';
- const bytes=fs.readFileSync(new URL('../'+p,import.meta.url));
+ // Git for Windows may materialize this tracked UTF-8 JSON as CRLF. The
+ // approval pins the canonical Git blob bytes, not platform checkout bytes.
+ const bytes=execFileSync('git',['-C',path.resolve('.'),'cat-file','blob',`HEAD:${p}`],{
+  encoding:'buffer',windowsHide:true,env:isolatedGitEnvironment(process.env)});
  const digest='c4f58408f4360f7d03b9c359cda78ce4602c447d86ff15ad538cdb57d820acda';
  assert.equal(hash(bytes),digest);
  const original={schema:'ZGMINI_PC_WRITER_SOURCE_B_REQUEST_V1',
@@ -370,7 +374,8 @@ test('real isolated Git checkouts keep the approved runtime after receipt public
  t.after(()=>fs.rmSync(temp,{recursive:true,force:true}));
  const source=path.join(temp,'source'),workspace=path.join(temp,'dispatch');
  const git=(cwd,...args)=>execFileSync('git',['-C',cwd,...args],
-  {encoding:'utf8',stdio:['ignore','pipe','pipe'],windowsHide:true}).trim();
+  {encoding:'utf8',stdio:['ignore','pipe','pipe'],windowsHide:true,
+   env:isolatedGitEnvironment(process.env)}).trim();
  const commit=(cwd,message)=>git(cwd,'-c','user.name=Source fixture',
   '-c','user.email=fixture@example.invalid','-c','commit.gpgsign=false','commit','-m',message);
  fs.mkdirSync(source);
@@ -441,4 +446,67 @@ test('#4135 pinned approval reads exact Git blob despite CRLF worktree materiali
  fs.writeFileSync(path.join(root,...untracked.split('/')),approval);
  assert.throws(()=>safeApprovedManifest(root,untracked),
   {code:'WRITER_B_NATIVE_APPROVAL_SOURCE_STOP'});
+});
+
+test('native Git subprocess environment ignores inherited repository and index redirects',t=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'writer-b-git-env-'));
+ t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+ const candidate=path.join(root,'candidate'),other=path.join(root,'other');
+ fs.mkdirSync(candidate);fs.mkdirSync(other);
+ const clean=isolatedGitEnvironment(process.env);
+ execFileSync('git',['init','-q',candidate],{env:clean});
+ execFileSync('git',['init','-q',other],{env:clean});
+ execFileSync('git',['-C',candidate,'-c','user.name=Test','-c',
+  'user.email=test@example.invalid','commit','--allow-empty','-m','candidate'],
+  {env:clean});
+ const expected=execFileSync('git',['-C',candidate,'rev-parse','HEAD'],
+  {encoding:'utf8',env:clean}).trim();
+ const rogueGlobal=path.join(root,'rogue.gitconfig');
+ fs.writeFileSync(rogueGlobal,'[core]\\n\\tworktree = '+other.replace(/\\/g,'/')+'\\n');
+ const redirected=isolatedGitEnvironment({
+  ...process.env,GIT_CONFIG_GLOBAL:rogueGlobal,GIT_DIR:path.join(other,'.git'),
+  GIT_WORK_TREE:other,GIT_INDEX_FILE:path.join(other,'.git','index'),
+  GIT_COMMON_DIR:path.join(other,'.git'),
+  GIT_OBJECT_DIRECTORY:path.join(other,'.git','objects'),
+  GIT_CONFIG_COUNT:'1',GIT_CONFIG_KEY_0:'core.worktree',
+  GIT_CONFIG_VALUE_0:other
+ });
+ assert.equal(execFileSync('git',['-C',candidate,'rev-parse','HEAD'],
+  {encoding:'utf8',env:redirected}).trim(),expected);
+ assert.equal(execFileSync('git',['-C',candidate,'status','--porcelain=v1','--untracked-files=all'],
+  {encoding:'utf8',env:redirected}).trim(),'');
+ for(const key of Object.keys(redirected))assert.equal(/^GIT_/i.test(key)&&
+  !['GIT_CONFIG_NOSYSTEM','GIT_CONFIG_GLOBAL','GIT_TERMINAL_PROMPT','GIT_OPTIONAL_LOCKS','GIT_NO_REPLACE_OBJECTS'].includes(key),
+  false,key);
+});
+test('Writer B candidate HEAD drift and dirty worktree produce separate fail-closed codes',()=>{
+ const adapter=fs.readFileSync(new URL('../writer-b/windows-adapter.mjs',import.meta.url),'utf8');
+ const execute=fs.readFileSync(new URL('../ci-approval/native-writer-b-execute.mjs',import.meta.url),'utf8');
+ assert.match(adapter,/candidateHead===m\.candidateSourceSha/);
+ assert.match(adapter,/WRITER_B_CANDIDATE_HEAD_DRIFT_STOP/);
+ assert.match(adapter,/candidateStatus===''/);
+ assert.match(adapter,/WRITER_B_CANDIDATE_WORKTREE_DIRTY_STOP/);
+ assert.match(adapter,/isolatedGitEnvironment\(process\.env,env\)/);
+ assert.match(execute,/import \{isolatedGitEnvironment\} from '\.\.\/writer-b\/git-environment\.mjs'/);
+ assert.equal([...execute.matchAll(/env:isolatedGitEnvironment\(process\.env\)/g)].length,3);
+});
+
+test('isolated Git allows only explicit commit identity overrides and disables global config',()=>{
+ const env=isolatedGitEnvironment({
+  ...process.env,GIT_CONFIG_GLOBAL:'C:\\unsafe\\global.gitconfig',
+  GIT_CONFIG_COUNT:'1',GIT_CONFIG_KEY_0:'core.worktree',
+  GIT_CONFIG_VALUE_0:'C:\\redirected',GIT_DIR:'C:\\redirected\\.git'
+ },{
+  GIT_AUTHOR_NAME:'ZGMINI Approved Writer B',
+  GIT_AUTHOR_EMAIL:'writer-b@localhost',
+  GIT_COMMITTER_NAME:'ZGMINI Approved Writer B',
+  GIT_COMMITTER_EMAIL:'writer-b@localhost'
+ });
+ assert.equal(env.GIT_CONFIG_GLOBAL,process.platform==='win32'?'NUL':'/dev/null');
+ assert.equal(env.GIT_CONFIG_COUNT,undefined);
+ assert.equal(env.GIT_DIR,undefined);
+ assert.equal(env.GIT_AUTHOR_NAME,'ZGMINI Approved Writer B');
+ assert.equal(env.GIT_COMMITTER_EMAIL,'writer-b@localhost');
+ assert.throws(()=>isolatedGitEnvironment(process.env,{GIT_DIR:'C:\\redirected'}),
+  {code:'WRITER_B_GIT_ENV_OVERRIDE_STOP'});
 });
