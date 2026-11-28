@@ -282,8 +282,10 @@ test('event gate protects repository, branch, schedule and actor',()=>{
   assert.doesNotThrow(()=>validateScoutEvent(event,env));
   assert.throws(()=>validateScoutEvent({...event,schedule:'* * * * *'},env),/SCHEDULE_STOP/);
   assert.throws(()=>validateScoutEvent(event,{...env,GITHUB_REF:'refs/heads/dev'}),/MAIN_REF_STOP/);
-  assert.throws(()=>validateScoutEvent({...event,repository:{full_name:REPO,private:false}},env),/SCOPE_STOP/);
-  assert.doesNotThrow(()=>validateScoutEvent({repository:event.repository,sender:{login:OWNER}},
+  // Schedule admission is bound to trusted GitHub repository context, not webhook repository fields.
+  assert.doesNotThrow(()=>validateScoutEvent({...event,repository:{full_name:'attacker/repo',private:false}},env));
+  assert.throws(()=>validateScoutEvent(event,{...env,GITHUB_REPOSITORY_ID:'1'}),/SCOPE_STOP/);
+  assert.doesNotThrow(()=>validateScoutEvent({repository:{full_name:REPO,private:true},sender:{login:OWNER}},
     {...env,GITHUB_EVENT_NAME:'workflow_dispatch',GITHUB_ACTOR:OWNER}));
 });
 test('new workflow uses existing isolated runner with bounded permissions',()=>{
