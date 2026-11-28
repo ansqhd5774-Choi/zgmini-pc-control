@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { execFileSync } from 'node:child_process';
 
 const matrixPath = path.resolve('docs/operations/public-migration-matrix.json');
 const matrix = JSON.parse(fs.readFileSync(matrixPath, 'utf8'));
@@ -16,8 +17,9 @@ test('matrix inventories all 58 workflows from the reviewed baseline', () => {
 test('each row source SHA matches the exact workflow Git blob', () => {
   for (const row of matrix.workflows) {
     assert.match(row.source_sha, /^[0-9a-f]{40}$/);
-    const workflowPath = path.resolve('.github/workflows', row.file);
-    const content = fs.readFileSync(workflowPath);
+    assert.match(matrix.base_sha, /^[0-9a-f]{40}$/);
+    const sourcePath = `.github/workflows/${row.file}`;
+    const content = execFileSync('git', ['show', `${matrix.base_sha}:${sourcePath}`]);
     const header = Buffer.from(`blob ${content.length}\0`, 'utf8');
     const actualBlobSha = crypto.createHash('sha1')
       .update(Buffer.concat([header, content])).digest('hex');
