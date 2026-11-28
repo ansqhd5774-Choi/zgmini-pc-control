@@ -16,8 +16,13 @@ export function assessReviews({author, headSha, reviews}) {
     if (!previous || submittedAt >= previous.submitted_at) latestByReviewer.set(login, review);
   }
 
-  for (const [login, review] of latestByReviewer) {
-    if (login.toLowerCase() === author.toLowerCase() || login.endsWith('[bot]')) continue;
+  const eligible = [...latestByReviewer.entries()]
+    .filter(([login]) => login.toLowerCase() !== author.toLowerCase() && !login.toLowerCase().endsWith('[bot]'));
+
+  if (eligible.some(([, review]) => review.state === 'CHANGES_REQUESTED')) {
+    return {approved:false, code:'INDEPENDENT_REVIEW_CHANGES_REQUESTED', reviewer:null};
+  }
+  for (const [login, review] of eligible) {
     if (review.state === 'APPROVED' && review.commit_id === headSha) {
       return {approved:true, code:'INDEPENDENT_REVIEW_APPROVED', reviewer:login};
     }
