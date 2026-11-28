@@ -83,8 +83,22 @@ export function assessPublicPcJobCandidate({event,env}={}) {
   catch{return blocked('PUBLIC_PC_JOB_BODY_INVALID');}
   // Compact roundtrip disallows duplicate keys, hidden extra data and aliases.
   if(!request||typeof request!=='object'||Array.isArray(request)||
-     body!==JSON.stringify(request)||Object.keys(request).length!==FIELDS.length||
+     body!==JSON.stringify(request)||
      FIELDS.some(field=>!Object.hasOwn(request,field)))
+    return blocked('PUBLIC_PC_JOB_CONTRACT_DENIED');
+  // Match the installed Controller's bounded, already-supported scoped A
+  // shape. This observer verifies syntax only; the credential-isolated
+  // installed stager remains the sole authority for actual manifest bytes.
+  const scopedPreimage=issue.title==='pc-job'&&
+    request.operation==='writer-install-preimage-readonly'&&
+    Object.keys(request).length===FIELDS.length+2&&
+    Object.hasOwn(request,'preimageManifestPath')&&
+    Object.hasOwn(request,'preimageManifestSha256')&&
+    typeof request.preimageManifestPath==='string'&&
+    /^approvals\/writer-preimage\/[a-z0-9][a-z0-9-]{3,79}\.json$/.test(request.preimageManifestPath)&&
+    typeof request.preimageManifestSha256==='string'&&
+    /^[0-9a-f]{64}$/.test(request.preimageManifestSha256);
+  if(Object.keys(request).length!==FIELDS.length&&!scopedPreimage)
     return blocked('PUBLIC_PC_JOB_CONTRACT_DENIED');
   if(request.schema!=='ZGMINI_PC_JOB_V1'||
      !REQUEST_ID.test(request.requestId??'')||
