@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import {spawnSync} from 'node:child_process';
 import {parseHandoff, fingerprintHandoff} from '../agent-handoff/contract.mjs';
 import {parseAgentResult, resultDigest, verifyAgentResult} from '../agent-handoff/result-contract.mjs';
 import {main as runResultBroker, assertWorkflowResultRepository} from '../agent-handoff/result-broker.mjs';
@@ -453,4 +454,17 @@ test('Public result return requires exact repository and Owner-authored handoff 
 });
 test('result broker verifies the numeric identity of the original Owner Issue',async()=>{
   await simulate({invalidOriginalAuthorId:true});
+});
+
+test('public intake and work-progress suites execute in isolated Node test processes',()=>{
+  for(const file of ['tests/agent-handoff.test.mjs','tests/agent-handoff-work-progress.test.mjs']){
+    const result=spawnSync(process.execPath,['--test','--test-concurrency=1',file],{
+      cwd:process.cwd(),encoding:'utf8',windowsHide:true,
+      timeout:120000,maxBuffer:8*1024*1024
+    });
+    assert.equal(result.error,undefined,result.error?.message);
+    assert.equal(result.status,0,
+      file+' failed: '+String(result.stdout??'').slice(-5000)+
+      String(result.stderr??'').slice(-2000));
+  }
 });
