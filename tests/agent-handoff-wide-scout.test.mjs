@@ -398,6 +398,34 @@ test('under-cap inventory makes one all-status request per UTC day',async()=>{
  assert.equal(calls.length,8);
  assert.ok(calls.every(x=>x.includes('created=')));
 });
+test('run inventory exposes a single cap covering broad pages and refinements',async()=>{
+ const time=Date.parse('2026-11-16T15:00:00Z');
+ const calls=[];
+ const requestRuns=async resource=>{
+  calls.push(resource);
+  const q=new URL(resource,'https://api.github.com/').searchParams;
+  const created=q.get('created'),page=Number(q.get('page'));
+  let from,to;
+  if(created.includes('..')){
+   [from,to]=created.split('..');
+  }else{
+   from=created+'T00:00:00.000Z';
+   to=new Date(Date.parse(from)+86400000).toISOString();
+  }
+  const start=Date.parse(from),end=Date.parse(to);
+  const rows=Array.from({length:100},(_,i)=>({
+   id:100000+calls.length*100+i,
+   created_at:new Date(start+Math.floor((end-start)/2)).toISOString(),
+   status:'completed',conclusion:'cancelled'
+  }));
+  return {workflow_runs:rows};
+ };
+ const result=await recentRuns(time,requestRuns);
+ assert.equal(result.apiCalls,calls.length);
+ assert.equal(result.apiCallLimit,WIDE_POLICY.maxRunInventoryApiCalls);
+ assert.ok(result.apiCalls<=result.apiCallLimit);
+ assert.equal(result.complete,false,'repeated full pages cannot be represented as complete when page/call bounds are reached');
+});
 test('status-partition coverage prevents a newest-300-only blind spot',()=>{
   assert.deepEqual(RUN_STATUS_PARTITIONS,[
     'failure','timed_out','cancelled','action_required',
