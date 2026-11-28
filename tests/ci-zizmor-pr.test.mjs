@@ -66,6 +66,12 @@ test('invalid finding locations still expose only independently validated JSON r
  assert.throws(()=>summarizeZizmorJsonRuleIds('not json'),/ZIZMOR_FINDING_METADATA_UNSAFE/);
 });
 
+test('JSON v1 rule IDs can be recovered from stderr when stdout has no JSON',()=>{
+ const rows=[{ident:'excessive-permissions'},{ident:'rule_42.v1'}];
+ assert.deepEqual(summarizeZizmorJsonRuleIds('no JSON here',JSON.stringify(rows)),['excessive-permissions','rule_42.v1']);
+ assert.throws(()=>summarizeZizmorJsonRuleIds('no JSON','still no JSON'),/ZIZMOR_FINDING_METADATA_UNSAFE/);
+});
+
 test('malformed or oversized audit output never exposes unsafe content',()=>{
  assert.deepEqual(summarizeZizmorRuleIds('error[not valid]',''),[]);
  assert.deepEqual(summarizeZizmorRuleIds('error[valid]','x'.repeat(8*1024*1024+1)),[]);

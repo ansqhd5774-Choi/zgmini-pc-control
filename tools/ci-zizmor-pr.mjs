@@ -57,19 +57,23 @@ export function summarizeZizmorRuleIds(stdout,stderr){
 const SAFE_REPO_PATH=/^[A-Za-z0-9._/-]{1,240}$/;
 // When a finding's location is unsafe or incomplete, retain only its validated rule ID.
 // This keeps diagnostics useful without logging file paths, excerpts, descriptions or literals.
-export function summarizeZizmorJsonRuleIds(stdout){
- if(typeof stdout!=='string'||stdout.length>8*1024*1024)
-  throw Error('ZIZMOR_FINDING_METADATA_UNSAFE');
- let rows;try{rows=JSON.parse(stdout);}catch{throw Error('ZIZMOR_FINDING_METADATA_UNSAFE');}
- if(!Array.isArray(rows)||rows.length>1000)
-  throw Error('ZIZMOR_FINDING_METADATA_UNSAFE');
- const ids=new Set();
- for(const finding of rows){
-  const id=finding?.ident;
-  if(typeof id!=='string'||!/^[a-z][a-z0-9-]{0,79}$/.test(id))
-   throw Error('ZIZMOR_FINDING_METADATA_UNSAFE');
-  ids.add(id);
+export function summarizeZizmorJsonRuleIds(...streams){
+ const ids=new Set();let parsed=false;
+ for(const source of streams){
+  if(typeof source!=='string'||!source.length||source.length>8*1024*1024)continue;
+  let rows;try{rows=JSON.parse(source);}catch{continue;}
+  if(!Array.isArray(rows)||rows.length>1000)continue;
+  const local=new Set();let valid=true;
+  for(const finding of rows){
+   const id=finding?.ident;
+   if(typeof id!=='string'||!/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(id)){
+    valid=false;break;
+   }
+   local.add(id);
+  }
+  if(valid){parsed=true;for(const id of local)ids.add(id);}
  }
+ if(!parsed)throw Error('ZIZMOR_FINDING_METADATA_UNSAFE');
  return [...ids].sort();
 }
 
@@ -134,7 +138,7 @@ export async function auditChangedActions(){
    if(audit.error||audit.status!==0){
      let findings=[],jsonRuleIds=[];
      try{findings=summarizeZizmorFindings(audit.stdout??'');}catch{
-       try{jsonRuleIds=summarizeZizmorJsonRuleIds(audit.stdout??'');}catch{}
+       try{jsonRuleIds=summarizeZizmorJsonRuleIds(audit.stdout??'',audit.stderr??'');}catch{}
      }
      if(findings.length){
        console.log('ZIZMOR_FINDING_METADATA_ONLY count='+findings.length+
