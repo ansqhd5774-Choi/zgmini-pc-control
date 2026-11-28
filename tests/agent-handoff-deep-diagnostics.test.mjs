@@ -362,21 +362,23 @@ test('deep incident lost ACK reuses one authenticated readback without a second 
 
 
 
-test('Public scheduled Deep Diagnostics admits only the exact repository Owner and cron',()=>{
-  const repository={full_name:repo,id:1442936296,private:false,
-    owner:{id:327938088,login:owner}};
-  const event={repository,schedule:DEEP_POLICY.schedule};
-  const env={GITHUB_REPOSITORY:repo,GITHUB_EVENT_PATH:'event.json',
-    GITHUB_REF:'refs/heads/main',GITHUB_EVENT_NAME:'schedule',GITHUB_ACTOR:owner};
+test('Public scheduled Deep Diagnostics accepts exact trusted repository context and cron',()=>{
+  const event={schedule:DEEP_POLICY.schedule};
+  const env={GITHUB_REPOSITORY:repo,GITHUB_REPOSITORY_ID:'1442936296',
+    GITHUB_REPOSITORY_OWNER:'ansqhd5774-Choi',GITHUB_REPOSITORY_OWNER_ID:'327938088',
+    GITHUB_EVENT_PATH:'event.json',GITHUB_REF:'refs/heads/main',
+    GITHUB_EVENT_NAME:'schedule',GITHUB_ACTOR:OWNER};
   assert.doesNotThrow(()=>validateDeepEvent(event,env));
-  assert.throws(()=>validateDeepEvent({...event,repository:{...repository,id:1}},env),/SCOPE/);
-  assert.throws(()=>validateDeepEvent({...event,repository:{...repository,owner:{id:1,login:'intruder'}}},env),/SCOPE/);
+  assert.throws(()=>validateDeepEvent(event,{...env,GITHUB_REPOSITORY_ID:'1'}),/SCOPE/);
+  assert.throws(()=>validateDeepEvent(event,{...env,GITHUB_REPOSITORY_OWNER_ID:'1'}),/SCOPE/);
+  assert.throws(()=>validateDeepEvent(event,{...env,GITHUB_ACTOR:'intruder'}),/SCOPE/);
   assert.throws(()=>validateDeepEvent({...event,schedule:'* * * * *'},env),/CRON/);
   const workflow=readFileSync(new URL('../.github/workflows/agent-handoff-deep-diagnostics.yml',import.meta.url),'utf8');
-  assert.match(workflow,/github\.event\.repository\.id == 1442936296/);
-  assert.match(workflow,/github\.event\.repository\.owner\.id == 327938088/);
-  assert.match(workflow,/github\.actor == 'ansqhd5774-Choi'/);
-});
+  assert.match(workflow,/github\\.repository_id == '1442936296'/);
+  assert.match(workflow,/github\\.repository_owner_id == '327938088'/);
+  assert.match(workflow,/github\\.actor == 'ansqhd5774-Choi'/);
+  assert.doesNotMatch(workflow,/github\\.event\\.repository\\.(?:private|id|owner\\.id)/);
+});;
 
 test('Public Deep Diagnostics admission requires exact Owner issue provenance',()=>{
  const event={repository:{full_name:repo,id:1442936296,private:false,owner:{id:327938088,login:owner}},
