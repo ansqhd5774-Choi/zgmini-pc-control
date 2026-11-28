@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {prepareResourceWait} from '../shared-resource/lifecycle.mjs';
-import {persistResourceWait, resourceWaitCommentBody, parseResourceWaitComment}
+import {persistResourceWait, resourceWaitCommentBody, parseResourceWaitComment, createResourceWaitInventory}
   from '../agent-handoff/resource-wait-ledger.mjs';
 
 const repo='ansqhd5774-Choi/zgmini-pc-control';
@@ -90,4 +90,39 @@ test('malformed bot marker and excessive inventory fail closed',async()=>{
   const y=fixture();
   y.control.comments.push(...Array(2001).fill({}));
   await assert.rejects(()=>persistResourceWait(wait,y.io),/INVENTORY_INCOMPLETE/);
+});
+
+
+test('run-scoped wait inventory reuses a complete snapshot and verified POST readbacks',async()=>{
+ const f=fixture(),cache=createResourceWaitInventory(f.io.listComments);
+ assert.equal((await cache.list()).records.length,0);
+ assert.equal((await cache.list()).records.length,0);
+ assert.equal(f.control.scans,1);
+ const first=await persistResourceWait(wait,{...f.io,inventoryCache:cache});
+ assert.equal(first.state,'WAIT_RECORDED');
+ assert.equal(f.control.scans,1);
+ assert.equal((await cache.list()).records.length,1);
+ const again=await persistResourceWait(wait,{...f.io,inventoryCache:cache});
+ assert.equal(again.state,'WAIT_REUSED');
+ assert.equal(f.control.scans,1);
+ assert.equal(f.control.posts,1);
+});
+
+test('ambiguous POST invalidates snapshot before one authoritative re-list',async()=>{
+ const f=fixture();f.control.setLostAfter();
+ const cache=createResourceWaitInventory(f.io.listComments);
+ assert.equal((await cache.list()).records.length,0);
+ const result=await persistResourceWait(wait,{...f.io,inventoryCache:cache});
+ assert.equal(result.state,'WAIT_POST_RECONCILED');
+ assert.equal(f.control.posts,1);
+ assert.equal(f.control.scans,2);
+ assert.equal((await cache.list()).records.length,1);
+ assert.equal(f.control.scans,2);
+});
+
+test('incomplete wait inventory is never cached',async()=>{
+ let calls=0;const cache=createResourceWaitInventory(async()=>{calls++;return Array(2001).fill({})});
+ await assert.rejects(()=>cache.list(),/INVENTORY_INCOMPLETE/);
+ await assert.rejects(()=>cache.list(),/INVENTORY_INCOMPLETE/);
+ assert.equal(calls,2);
 });

@@ -47,12 +47,40 @@ function inventory(comments) {
   return {complete:true, records:comments.map(parseResourceWaitComment).filter(Boolean)};
 }
 
+/** Complete authenticated #68 inventory, scoped to one workflow execution. */
+export function createResourceWaitInventory(listComments){
+  if(typeof listComments!=='function')stop('IO_NOT_CONFIGURED');
+  let snapshot=null;
+  return Object.freeze({
+    async list(){
+      if(snapshot)return {complete:true,records:[...snapshot.records]};
+      const loaded=inventory(await listComments());
+      snapshot={complete:true,records:[...loaded.records]};
+      return {complete:true,records:[...snapshot.records]};
+    },
+    record(comment){
+      if(!snapshot)stop('CACHE_NOT_INITIALIZED');
+      if(!Number.isSafeInteger(comment?.id)||comment.id<1)
+        stop('CACHE_RECEIPT_INVALID');
+      const parsed=parseResourceWaitComment(comment);
+      if(!parsed)stop('CACHE_RECEIPT_INVALID');
+      if(snapshot.records.some(x=>x.waitId===parsed.waitId))
+        stop('CACHE_DUPLICATE_WAIT');
+      snapshot.records.push(parsed);
+      return parsed;
+    },
+    invalidate(){snapshot=null;}
+  });
+}
+
 /** The caller supplies complete authenticated GET/list, POST and GET-by-ID. */
-export async function persistResourceWait(wait, {listComments, postComment, getComment}) {
+export async function persistResourceWait(wait, {listComments, postComment, getComment, inventoryCache}) {
   if ([listComments,postComment,getComment].some(x=>typeof x!=='function'))
     stop('IO_NOT_CONFIGURED');
+  if(inventoryCache&&typeof inventoryCache.list!=='function')stop('CACHE_NOT_CONFIGURED');
   const body=resourceWaitCommentBody(wait);
-  let decision=reconcileResourceWait(wait,inventory(await listComments()));
+  const readInventory=async()=>inventoryCache?await inventoryCache.list():inventory(await listComments());
+  let decision=reconcileResourceWait(wait,await readInventory());
   if (decision.state==='REUSE_EXISTING')
     return Object.freeze({state:'WAIT_REUSED',waitId:wait.waitId,automaticPcRetries:0});
   if (decision.state!=='CREATE_CANDIDATE_ONLY') stop('DECISION_INVALID');
@@ -61,7 +89,8 @@ export async function persistResourceWait(wait, {listComments, postComment, getC
   try {created=await postComment(body);}
   catch {
     // Ambiguous POST: read back once. Never POST again.
-    decision=reconcileResourceWait(wait,inventory(await listComments()));
+    inventoryCache?.invalidate();
+    decision=reconcileResourceWait(wait,await readInventory());
     if (decision.state!=='REUSE_EXISTING')stop('POST_OUTCOME_UNKNOWN');
     return Object.freeze({state:'WAIT_POST_RECONCILED',
       waitId:wait.waitId,automaticPcRetries:0});
@@ -72,6 +101,7 @@ export async function persistResourceWait(wait, {listComments, postComment, getC
   if (readback?.id!==created.id ||
       readback.body!==body || !parseResourceWaitComment(readback))
     stop('POST_READBACK_UNVERIFIED');
+  inventoryCache?.record(readback);
   return Object.freeze({state:'WAIT_RECORDED',
     waitId:wait.waitId,commentId:created.id,automaticPcRetries:0});
 }
