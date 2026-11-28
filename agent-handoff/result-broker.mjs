@@ -136,7 +136,8 @@ async function verifiedOriginIssue(handoff, handoffIssueNumber) {
   const number = handoff.origin.issueNumber;
   if (number === handoffIssueNumber) throw new Error('RESULT_ORIGIN_SELF_REFERENCE_STOP');
   const issue = await api(`/repos/${REPOSITORY}/issues/${number}`);
-  if (issue?.number !== number || issue?.user?.login !== OWNER || issue?.pull_request ||
+  if (issue?.number !== number || issue?.user?.login !== OWNER ||
+      issue?.user?.id !== 327938088 || issue?.pull_request ||
       typeof issue.body !== 'string' || issue.body.length > 8192) {
     throw new Error('RESULT_ORIGIN_ISSUE_NOT_AUTHORIZED');
   }
@@ -165,7 +166,7 @@ function authorize(event, env) {
   if (env.GITHUB_REPOSITORY !== REPOSITORY || env.GITHUB_EVENT_NAME !== 'issue_comment' ||
       env.GITHUB_ACTOR !== OWNER || event.action !== 'created' ||
       !isAllowedHandoffRepository(event.repository) || event.issue?.pull_request ||
-      ![OWNER, BOT].includes(event.issue?.user?.login) || (event.repository?.private === false && event.issue?.user?.login === OWNER && !isPublicOwnerIssue(event.issue)) ||
+      ![OWNER, BOT].includes(event.issue?.user?.login) || (event.repository?.private === false && !isPublicOwnerIssue(event.issue)) ||
       event.comment?.user?.login !== OWNER ||
       !event.issue?.labels?.some((label) => label.name === 'agent-handoff') ||
       !Number.isSafeInteger(event.issue.number)) throw new Error('RESULT_EVENT_NOT_ALLOWED');

@@ -103,12 +103,21 @@ async function simulateBroker({untrustedActor = false, loseComment = false,
   expectConflictPosts = null, existingBotReceipt = null,
   expectReceiptError = null, previousIssues = [], expectedDuplicate = false,
   issueState = 'open', closeBeforeComment = false, closeOnComment = false,
-  expectedClosedPosts = null, unrelatedCommentCount = 0} = {}) {
+  expectedClosedPosts = null, unrelatedCommentCount = 0,
+  publicOwnerEvent = false, publicRepositoryId = 1442936296,
+  publicOwnerId = 327938088, publicIssueAuthorId = 327938088,
+  publicReadbackAuthorId = publicIssueAuthorId, expectReadbackDrift = false} = {}) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'zgmini-handoff-test-'));
   const eventPath = path.join(tmp, 'event.json');
   const issueTitle = 'agent-handoff handoff-123456789abc';
-  fs.writeFileSync(eventPath, JSON.stringify({action, label: {name: labelName}, repository: {private: true},
-    issue: {number: 2001, title:issueTitle, user: {login: 'ansqhd5774-Choi'},
+  const repository = publicOwnerEvent
+    ? {full_name:'ansqhd5774-Choi/zgmini-pc-control',id:publicRepositoryId,
+       private:false,owner:{id:publicOwnerId,login:'ansqhd5774-Choi'}}
+    : {full_name:'ansqhd5774-Choi/zgmini-pc-control',private:true};
+  const issueUser = {login:'ansqhd5774-Choi',...(publicOwnerEvent?{id:publicIssueAuthorId}:{})};
+  const readbackUser = {login:'ansqhd5774-Choi',...(publicOwnerEvent?{id:publicReadbackAuthorId}:{})};
+  fs.writeFileSync(eventPath, JSON.stringify({action, label: {name: labelName}, repository,
+    issue: {number: 2001, title:issueTitle, user: issueUser,
       labels: [{name: 'agent-handoff'}], body: json()}}));
   const previousToken = process.env.GITHUB_TOKEN;
   const previousFetch = globalThis.fetch;
@@ -177,7 +186,7 @@ async function simulateBroker({untrustedActor = false, loseComment = false,
       value = labels.map((name) => ({name}));
     } else if (uri.pathname.endsWith('/issues/2001') && method === 'GET') {
       value = {number:2001,title:issueTitle,state:currentIssueState,
-        user:{login:'ansqhd5774-Choi'},
+        user:readbackUser,
         body:tamperIssue?'TAMPERED':json(),
         labels: labels.map((name) => ({name}))};
     } else throw new Error(`unexpected request: ${method} ${uri.pathname}`);
@@ -189,6 +198,9 @@ async function simulateBroker({untrustedActor = false, loseComment = false,
     if (untrustedActor || expectRejected) {
       await assert.rejects(runIssueBroker(env), /HANDOFF_EVENT_NOT_ALLOWED/);
       assert.equal(posts.length, 0);
+    } else if (expectReadbackDrift) {
+      await assert.rejects(runIssueBroker(env), /HANDOFF_ISSUE_DRIFT_STOP/);
+      assert.deepEqual(posts, []);
     } else if (expectedClosedPosts !== null) {
       await assert.rejects(runIssueBroker(env), /HANDOFF_ISSUE_CLOSED_STOP/);
       assert.deepEqual(posts, expectedClosedPosts);
@@ -335,4 +347,13 @@ test('009 still rejects conflicting route receipt past the fourth page',async()=
   await simulateBroker({unrelatedCommentCount:405,
     existingBotReceipt:'conflicting-route',
     expectReceiptError:'HANDOFF_COMMENT_CONFLICT_STOP'});
+});
+
+test('Public Owner intake accepts only the exact repository, Owner and Issue identities',async()=>{
+  await simulateBroker({publicOwnerEvent:true});
+  await simulateBroker({publicOwnerEvent:true,publicRepositoryId:1,expectRejected:true});
+  await simulateBroker({publicOwnerEvent:true,publicOwnerId:1,expectRejected:true});
+  await simulateBroker({publicOwnerEvent:true,publicIssueAuthorId:1,expectRejected:true});
+  await simulateBroker({publicOwnerEvent:true,expectReadbackDrift:true,
+    publicReadbackAuthorId:1});
 });
