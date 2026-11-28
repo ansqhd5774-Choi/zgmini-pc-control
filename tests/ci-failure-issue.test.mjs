@@ -11,10 +11,10 @@ const event=(overrides={})=>({
 });
 const failureJob={id:87,name:'source-check',conclusion:'failure',steps:[
  {name:'checkout',conclusion:'success'},{name:'Regression tests',conclusion:'failure'}]};
-function fixture({existing=false,comments=[],commentPage2=[]}={}){
+function fixture({existing=false,comments=[],commentPage2=[],workflowName=WORKFLOWS[0]}={}){
  const calls=[];
  let lastPostedComment=null;
- const hash=caseKeyFor(WORKFLOWS[0],'source-check','Regression tests',123456,1,87,2);
+ const hash=caseKeyFor(workflowName,'source-check','Regression tests',123456,1,87,2);
  const marker=markerFor(hash);
  const issue={number:6200,body:marker+'\nold failure',
   user:{login:'github-actions[bot]'}};
@@ -423,6 +423,44 @@ const publicEvent=(patch={})=>{
   path:'.github/workflows/c996-r5-readonly-source-checks.yml',...patch});
  e.repository=r;return e;
 };
+const nativeWriterFailureEvent=(patch={})=>{
+ const r={full_name:REPO,id:1442936296,private:false,owner:{id:327938088,login:'ansqhd5774-Choi'}};
+ return {action:'completed',repository:r,workflow_run:{
+  id:123456,run_attempt:1,workflow_id:431989246,
+  name:'ZGMINI CI Native Writer B Receiver Admission',
+  path:'.github/workflows/ci-approved-writer-b-once.yml',
+  event:'workflow_dispatch',status:'completed',conclusion:'failure',
+  head_sha:'d'.repeat(40),head_branch:'main',actor:{login:'github-actions[bot]',id:41898282},
+  repository:r,head_repository:r,...patch
+ }};
+};
+test('Native Writer B Receiver failure uses exact-attempt shared CI incident intake',async()=>{
+ const e=nativeWriterFailureEvent(),f=fixture({workflowName:e.workflow_run.name}),calls=[];
+ const result=await triage({event:e,request:async(resource,options)=>{
+  calls.push(resource);
+  if(resource==='actions/runs/123456/attempts/1')return structuredClone(e.workflow_run);
+  return f.request(resource,options);
+ }});
+ assert.deepEqual(result,{state:'CREATED',issue:6200});
+ assert.equal(calls[0],'actions/runs/123456/attempts/1');
+ assert.ok(f.calls.some(x=>x.resource==='actions/runs/123456/attempts/1/jobs?per_page=100'));
+ const post=f.calls.find(x=>x.resource==='issues'&&x.method==='POST');
+ assert.match(post.body.title,/ZGMINI CI Native Writer B Receiver Admission/);
+ assert.match(post.body.body,/actions\/runs\/123456/);assert.match(post.body.body,/- Attempt: 1/);
+ assert.doesNotMatch(post.body.body,/requestId|approvalManifestSha256|manifestBytes|raw trace/i);
+ assert.equal(f.calls.filter(x=>x.method==='POST').length,1);
+});
+test('Native Writer B Receiver intake rejects wrong workflow, actor or control branch',async()=>{
+ for(const patch of [{workflow_id:1},{path:'.github/workflows/other.yml'},
+  {actor:{login:'owner',id:327938088}},{head_branch:'feature'},
+  {head_repository:{id:1,full_name:'other/fork'}}]){
+  let reads=0;
+  const result=await triage({event:nativeWriterFailureEvent(patch),request:async()=>{
+   reads++;throw Error('untrusted run must not be read');
+  }});
+  assert.deepEqual(result,{state:'IGNORED'});assert.equal(reads,0);
+ }
+});
 test('Public CI failure verifies exact attempt before existing metadata-only Issue intake',async()=>{
  const e=publicEvent(),f=fixture();
  const calls=[];
