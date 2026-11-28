@@ -67,7 +67,7 @@ async function allReviews(repo, number, token) {
 
 export async function runGate({event, repo, token, request=githubJson, reviewReader=allReviews}) {
   const pr = event?.pull_request;
-  const number = pr?.number;
+  const number = pr?.number ?? Number(event?.inputs?.pr_number);
   if (!Number.isInteger(number) || !repo || !token) throw new Error('INDEPENDENT_REVIEW_EVENT_INVALID');
 
   const current = await request(`${API}/repos/${repo}/pulls/${number}`, token);
