@@ -96,7 +96,9 @@ test('terminated native child resumes recovery from intent and backup',{skip:!wi
  const x=fixture(),signal=path.join(x.dir,'paused');
  fs.writeFileSync(path.join(x.dir,'pause.ps1'),x.native.replace('[IO.Directory]::Move($root,$backup)',`[IO.Directory]::Move($root,$backup)\n [IO.File]::WriteAllText(${psq(signal)},'paused');Start-Sleep -Seconds 60`));
  const child=spawn('powershell.exe',['-NoProfile','-File',path.join(x.dir,'pause.ps1'),...x.args,'-Apply'],{env,windowsHide:true,stdio:'ignore'});
- try{const until=Date.now()+15000;while(!fs.existsSync(signal)&&Date.now()<until)await new Promise(r=>setTimeout(r,100));assert.ok(fs.existsSync(signal),'child did not reach rename');}
+ try{const until=Date.now()+15000;while(!fs.existsSync(signal)&&Date.now()<until)await new Promise(r=>setTimeout(r,100));assert.ok(fs.existsSync(signal),'child did not reach rename');
+  const concurrent=x.run();assert.equal(concurrent.status,1);assert.match(concurrent.stdout,/BUSY_STOP/);
+ }
  finally{await new Promise(resolve=>{child.once('exit',resolve);child.kill();});}
  const r=x.run('Recover');assert.equal(r.status,0,r.stdout+r.stderr);assert.match(r.stdout,/ROLLED_BACK_VERIFIED/);
  assert.equal(fs.readFileSync(path.join(x.root,'ci-native-writer-b-approved.json'),'utf8'),x.oldScope);

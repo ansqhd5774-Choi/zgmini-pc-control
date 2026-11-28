@@ -295,6 +295,8 @@ try{
   }catch{
    try{
     if(Test-Path -LiteralPath $OutputFile){Stop-S 'NATIVE_SUCCESSOR_RESULT_UNKNOWN_STOP'}
+    Check-OriginalClaim $hn
+    if(Test-Path -LiteralPath $claim){Stop-S 'NATIVE_SUCCESSOR_ROLLBACK_CLAIM_EXISTS_STOP'}
     if(Test-Path -LiteralPath $root){
      Check-NewRoot $root $hn;$failed=$root+'.failed'
      if(Test-Path -LiteralPath $failed){Stop-S 'NATIVE_SUCCESSOR_FAILED_PATH_EXISTS_STOP'}
@@ -342,6 +344,7 @@ try{
   Write-Output 'status=SUCCESSOR_SCOPE_AND_PROOF_VERIFIED;dispatched=false'
  }else{
   if(-not (Test-Path -LiteralPath $intent)){Stop-S 'NATIVE_SUCCESSOR_ROLLBACK_PREIMAGE_MISSING_STOP'}
+  Check-PlainFile $intent 32768;Check-Acl $intent (File-Acl)
   $journal=Get-Content -LiteralPath $intent -Raw|ConvertFrom-Json
   if($journal.host -cne $hn -or $journal.beforeScopeSha256 -cne $OldScope -or
    $journal.afterScopeSha256 -cne $NewScopeSha256 -or -not $journal.requestId){Stop-S 'NATIVE_SUCCESSOR_ROLLBACK_INTENT_STOP'}
