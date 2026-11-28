@@ -427,8 +427,9 @@ test('#4135 pinned approval uses exact Git blob despite clean CRLF checkout conv
  assert.deepEqual(safeApprovedManifest(root,relative),approval);
  // Simulate Git for Windows core.autocrlf checkout without altering the
  // immutable reviewed blob. Git considers this materialized file clean.
- fs.writeFileSync(filename,approval.toString('utf8').replace(/\n/g,'\r\n'));
  git('config','core.autocrlf','true');
+ fs.unlinkSync(filename);
+ git('checkout-index','--force','--',relative);
  assert.equal(git('status','--porcelain','--untracked-files=no'),'');
  assert.notDeepEqual(fs.readFileSync(filename),approval);
  assert.deepEqual(safeApprovedManifest(root,relative),approval);
