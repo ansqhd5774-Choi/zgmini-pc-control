@@ -1,7 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {GITLEAKS_LINUX_SHA256,selectScanRelease,GITLEAKS_ZIP_SHA256,GITLEAKS_FINDINGS_EXIT_CODE,prCommitRange,requireExactSha256,requireGitleaksClean,summarizeRuleOnlyOutput} from '../tools/ci-gitleaks-pr.mjs';
-import {verifiedPublicMergeRange} from '../tools/public-ci-merge-tree.mjs';
+import {verifiedPublicMergeRange,publicMergeChangedPaths,publicMergeLogOptions} from '../tools/public-ci-merge-tree.mjs';
+import {execFileSync} from 'node:child_process';
+import {mkdtempSync,writeFileSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
 const base='a'.repeat(40),head='b'.repeat(40);
 test('validate exact PR base/head with no ambiguous ref',()=>{
  assert.deepEqual(prCommitRange({pull_request:{base:{sha:base},head:{sha:head}}},head),
@@ -85,4 +89,38 @@ test('Public merge failure reports exact comparison without relaxing the gate or
   });
  }
  assert.deepEqual(verifiedPublicMergeRange(event,env,git(merge,[merge,base,head])),{base,head});
+});
+
+
+test('real Git forward-only main advancement preserves original history and actual merge scope',()=>{
+ const dir=mkdtempSync(join(tmpdir(),'zgmini-ci-merge-'));
+ const git=args=>execFileSync('git',args,{cwd:dir,encoding:'utf8',stdio:['ignore','pipe','pipe']});
+ const write=(name,body)=>writeFileSync(join(dir,name),body);
+ const commit=message=>{git(['add','.']);git(['commit','-m',message]);return git(['rev-parse','HEAD']).trim()};
+ try{
+  git(['init','-b','main']);git(['config','user.name','CI fixture']);git(['config','user.email','fixture@example.invalid']);git(['config','commit.gpgsign','false']);
+  write('initial.txt','base');const base=commit('base');
+  git(['checkout','-b','pr']);write('pr.js','export const value=1;');const head=commit('pr');
+  git(['checkout','main']);write('main.js','export const main=1;');const advanced=commit('advanced main');
+  git(['merge','--no-ff','--no-commit',head]);write('merge-only.js','export const merge=1;');const merge=commit('merge fixture');
+  const repo='ansqhd5774-Choi/zgmini-pc-control',id=1442936296,owner='ansqhd5774-Choi',ownerId=327938088;
+  const env={GITHUB_EVENT_NAME:'pull_request',GITHUB_REPOSITORY:repo,RUNNER_ENVIRONMENT:'github-hosted',GITHUB_SHA:merge};
+  const event={action:'synchronize',number:42,repository:{id,full_name:repo,private:false,visibility:'public',owner:{id:ownerId,login:owner}},pull_request:{number:42,user:{id:ownerId,login:owner},head:{sha:head,repo:{id,full_name:repo}},base:{ref:'main',sha:base,repo:{id,full_name:repo}}}};
+  const range=verifiedPublicMergeRange(event,env,git);
+  assert.deepEqual(range,{base,head,mergeBase:advanced,merge});
+  assert.deepEqual(publicMergeChangedPaths(range,['pr.js','original-only.js'],git).sort(),['merge-only.js','original-only.js','pr.js']);
+  assert.deepEqual(publicMergeLogOptions(range),[base+'..'+head,'--diff-merges=first-parent -1 '+merge]);
+  const patch=git(['log','-p','--diff-merges=first-parent','-1',merge]);
+  assert.match(patch,/diff --git a\/merge-only\.js b\/merge-only\.js/);
+  assert.match(patch,/diff --git a\/pr\.js b\/pr\.js/);
+  assert.doesNotMatch(patch,/diff --git a\/main\.js b\/main\.js/);
+  assert.throws(()=>publicMergeChangedPaths(range,null,git),/ORIGINAL_SCOPE_UNVERIFIED/);
+  assert.throws(()=>publicMergeChangedPaths(range,[],()=>{throw Error('missing objects')}),/MERGE_SCOPE_UNVERIFIED/);
+  assert.throws(()=>publicMergeChangedPaths(range,[],()=> 'partial filename'),/MERGE_SCOPE_UNVERIFIED/);
+  assert.throws(()=>verifiedPublicMergeRange(event,env,args=>args[0]==='merge-base'?head:git(args)),/BASE_PARENT/);
+  assert.throws(()=>verifiedPublicMergeRange(event,env,args=>{if(args[0]==='merge-base')throw Error('shallow history');return git(args)}),/BASE_PARENT/);
+  const same=structuredClone(event);same.pull_request.base.sha=advanced;
+  assert.deepEqual(verifiedPublicMergeRange(same,env,git),{base:advanced,head});
+  assert.deepEqual(publicMergeLogOptions({base:advanced,head}),[advanced+'..'+head]);
+ }finally{rmSync(dir,{recursive:true,force:true})}
 });
