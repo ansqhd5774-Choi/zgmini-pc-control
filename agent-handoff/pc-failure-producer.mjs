@@ -5,7 +5,7 @@ import path from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {MAX_HANDOFF_INVENTORY_ISSUES,preparePcFailureHandoff,preparePcSharedResourceWait,
   reconcileHandoffInventory, verifyPcFailureResultPair} from './pc-result-to-incident.mjs';
-import {persistResourceWait} from './resource-wait-ledger.mjs';
+import {persistResourceWait,createResourceWaitInventory} from './resource-wait-ledger.mjs';
 import {routeVerifiedBotIssue} from './bot-direct-route.mjs';
 
 const REPO = 'ansqhd5774-Choi/zgmini-pc-control';
@@ -177,6 +177,9 @@ export async function processCompletedPcJob(event, {
   const readSeat=(seat,phase,read)=>scopedSeatRead(seat,phase,read,recordPending);
   const verifySeat=(seat,phase,verify)=>scopedSeatProof(seat,phase,verify,
     problem=>{result.seatProofUnverified++;result.seatProofProblems.push(problem);});
+  // A complete authenticated #68 snapshot is reused only within this six-seat run.
+  const resourceWaitInventory=typeof listResourceWaitComments==='function'?
+    createResourceWaitInventory(listResourceWaitComments):null;
   let comments = null, commentInventoryOverflow=false;
   const resolveOriginal=async(seat,report)=>{
     if(commentInventoryOverflow)
@@ -233,7 +236,8 @@ export async function processCompletedPcJob(event, {
       const ledger=await persistResourceWait(wait.wait,{
         listComments:listResourceWaitComments,
         postComment:createResourceWaitComment,
-        getComment:readResourceWaitComment});
+        getComment:readResourceWaitComment,
+        inventoryCache:resourceWaitInventory});
       if(ledger.state==='WAIT_RECORDED')result.waitsRecorded++;
        else if(ledger.state==='WAIT_REUSED')result.waitsReused++;
        else if(ledger.state==='WAIT_POST_RECONCILED')result.waitsPostReconciled++;
