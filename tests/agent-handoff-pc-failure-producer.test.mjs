@@ -588,7 +588,7 @@ test('PC producer wires one per-run inventory through seat dedup and bot routing
  assert.match(source,/const recordHandoff=handoffInventory\.record/);
  assert.match(source,/const invalidateHandoffs=handoffInventory\.invalidate/);
  assert.match(source,/listHandoffs,recordHandoff,invalidateHandoffs/);
- assert.match(source,/listHandoffs,\s*postIssueComment/);
+ assert.match(source,/listHandoffs,\s*listIssueComments/);
 });
 test('ambiguous POST invalidates local handoff snapshot before authoritative reconciliation',async()=>{
  const f=fixture();let listCalls=0;
