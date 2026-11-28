@@ -335,6 +335,11 @@ jobs:
         run: |
           node --check ci-approval/native-policy-successor-owner.mjs
           node --test --test-concurrency=1 tests/ci-native-policy-successor-owner.test.mjs
+      - name: Verify public handoff diagnostics remain owner-only and reject foreign repositories
+        run: |
+          node --test --test-concurrency=1 tests/agent-handoff-wide-scout.test.mjs
+          node --test --test-concurrency=1 tests/agent-handoff-proactive-diagnostics.test.mjs
+          node --test --test-concurrency=1 tests/agent-handoff-deep-diagnostics.test.mjs
       - name: Verify public source/runner isolation and deferred B approval
         run: |
           node --test --test-concurrency=1 tests/public-source-ci-guard.test.mjs
@@ -354,11 +359,6 @@ jobs:
           node --test --test-concurrency=1 tests/supervisor-orphan-six-b-receiver-source.test.mjs
           node --test --test-concurrency=1 tests/supervisor-status-write.test.mjs
           node --test --test-concurrency=1 tests/ci-failure-issue.test.mjs
-      - name: Verify public handoff diagnostics remain owner-only and reject foreign repositories
-        run: |
-          node --test --test-concurrency=1 tests/agent-handoff-wide-scout.test.mjs
-          node --test --test-concurrency=1 tests/agent-handoff-proactive-diagnostics.test.mjs
-          node --test --test-concurrency=1 tests/agent-handoff-deep-diagnostics.test.mjs
   source-only:
     if: >-
       github.repository == 'ansqhd5774-Choi/zgmini-pc-control' &&
