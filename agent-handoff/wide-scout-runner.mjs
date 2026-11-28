@@ -342,13 +342,15 @@ export async function scoutWide(io,now){
       }
       decision=reportDecision(recentComments([...previousShards,...shards]),report,now);
       if(decision==='REPORT'){
+        let after;
         try{await io.postComment(target.number,textReport);}
         catch(error){
-          const after=await loadShards(io,month);
+          after=await loadShards(io,month);
           if(!after.some(x=>x.comments.some(c=>c?.body?.includes(snapshotMarker(report))&&
              c.user?.login===BOT)))throw error;
         }
-        const after=await loadShards(io,month);
+        // Reuse the exact readback that reconciled an uncertain POST.
+        after??=await loadShards(io,month);
         if(!after.some(x=>x.comments.some(c=>c?.body?.includes(snapshotMarker(report))&&
            c.user?.login===BOT)))stop('READBACK');
         posted=1;
