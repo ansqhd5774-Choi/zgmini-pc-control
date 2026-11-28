@@ -1,0 +1,62 @@
+name: ZGMINI Controller Audit Contract Source Tests
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    branches: [main]
+    paths:
+      - 'controller/operations.mjs'
+      - 'controller/common.mjs'
+      - 'tools/maintenance-contract.mjs'
+      - 'tools/update.mjs'
+      - 'tools/controller-audit-public-b-operator-once.mjs'
+      - 'tests/controller-operating-audit-selective.test.mjs'
+      - 'tests/controller-operating-audit-b-manifest.test.mjs'
+      - 'tests/controller-audit-public-b-operator-once.test.mjs'
+      - 'tests/controller-audit-lineage-approval.test.mjs'
+      - 'tests/controller-audit-source-workflow.test.mjs'
+      - 'approvals/controller-updates/cde1dd372210e4658ae348cb9e2577967cb11634.json'
+      - 'approvals/controller-selective-targets/cde1dd372210e4658ae348cb9e2577967cb11634.json'
+      - '.github/workflows/controller-audit-contract-source-tests.yml'
+permissions:
+  contents: read
+concurrency:
+  group: zgmini-controller-audit-contract-source-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  source-only:
+    if: >-
+      github.repository == 'ansqhd5774-Choi/zgmini-pc-control' &&
+      github.event.repository.private == false &&
+      github.event.pull_request.base.ref == 'main' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.login == 'ansqhd5774-Choi'
+    runs-on: windows-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Verify immutable historical Controller audit refs are available
+        shell: pwsh
+        run: |
+          git show-ref --verify --quiet refs/remotes/origin/codex/controller-operating-audit-selective-one-20261128
+          if ($LASTEXITCODE -ne 0) { throw 'HISTORICAL_CONTROLLER_AUDIT_BRANCH_MISSING' }
+          $baseType = git cat-file -t '555f95708984580cd7d5a0fd05a80b718e867710'
+          if ($LASTEXITCODE -ne 0 -or $baseType -ne 'commit') { throw 'CONTROLLER_AUDIT_BASE_COMMIT_MISSING' }
+          $targetType = git cat-file -t 'cde1dd372210e4658ae348cb9e2577967cb11634'
+          if ($LASTEXITCODE -ne 0 -or $targetType -ne 'commit') { throw 'CONTROLLER_AUDIT_TARGET_COMMIT_MISSING' }
+          $mainSourceType = git cat-file -t '89430d68db34716c355f60126a0ed6c1f0753c84'
+          if ($LASTEXITCODE -ne 0 -or $mainSourceType -ne 'commit') { throw 'CONTROLLER_AUDIT_MAIN_SOURCE_COMMIT_MISSING' }
+      - name: Run Controller audit source and approval contract tests
+        run: >-
+          node --test --test-concurrency=1
+          tests/controller-operating-audit-selective.test.mjs
+          tests/controller-operating-audit-b-manifest.test.mjs
+          tests/controller-audit-public-b-operator-once.test.mjs
+          tests/controller-audit-lineage-approval.test.mjs
+          tests/controller-audit-source-workflow.test.mjs
