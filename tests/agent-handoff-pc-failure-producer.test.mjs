@@ -566,7 +566,7 @@ test('six-seat run reuses one complete handoff snapshot and adds only authentica
  const f=fixture();let listCalls=0,creates=0;
  const originalList=f.io.listHandoffs,originalCreate=f.io.createHandoff,originalRead=f.io.readIssue;
  const second={...request(),requestId:'pc-second-seat-1234'};
- const secondReport={...report(),jobId:`run-${runId}-${attempt}-seat-5`,requestId:second.requestId};
+ const secondReport={...report(),jobId:`run-${runId}-${attempt}-seat-5`,requestId:second.requestId,seat:5};
  const secondIssue={...issue(),number:1010,body:JSON.stringify(second)};
  f.io.readReport=async path=>path.endsWith('seat-4.json')?report():path.endsWith('seat-5.json')?secondReport:null;
  f.io.readReportText=async path=>path.endsWith('seat-4.txt')?textReport(report()):path.endsWith('seat-5.txt')?textReport(secondReport):null;
