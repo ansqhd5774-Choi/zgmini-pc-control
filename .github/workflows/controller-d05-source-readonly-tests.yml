@@ -6,6 +6,8 @@ on:
       - 'controller/d05-lineage-readonly.mjs'
       - 'controller/sector-r3-dated-ledger-readonly.mjs'
       - 'controller/sector-r3-d1-api-readback-readonly.mjs'
+      - 'controller/fixed-readonly-bytes.mjs'
+      - 'controller/preimage-manifest-contract.mjs'
       - 'controller/operations.mjs'
       - 'controller/w05-five-key-d1-api-readback-readonly.mjs'
       - 'tests/w05-five-key-controller-readonly.test.mjs'
