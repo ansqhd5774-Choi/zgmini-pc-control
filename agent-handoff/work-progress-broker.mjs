@@ -21,7 +21,7 @@ export function validateWorkEvent(event,env) {
     !Number.isSafeInteger(event.issue?.number)||
     !event.issue?.labels?.some(x=>x.name==='agent-handoff')||
     !event.issue?.labels?.some(x=>x.name==='handoff-agent-pending')||
-    ![OWNER,'github-actions[bot]'].includes(event.issue?.user?.login) || (event.repository?.private === false && event.issue?.user?.login === OWNER && !isPublicOwnerIssue(event.issue))||
+    ![OWNER,'github-actions[bot]'].includes(event.issue?.user?.login) || (event.repository?.private === false && !isPublicOwnerIssue(event.issue))||
     event.comment?.user?.login!==OWNER||
     typeof event.comment?.body!=='string'||
     !isWorkUpdateComment(event.comment.body))
@@ -49,6 +49,7 @@ async function readIssue(number) {
 function sameIssue(a,b) {
   return a.number===b.number&&a.body===b.body&&a.title===b.title&&
     a.state===b.state&&a.user?.login===b.user?.login&&
+    (a.user?.id == null || a.user.id === b.user?.id)&&
     JSON.stringify(a.labels?.map(x=>x.name).sort())===
     JSON.stringify(b.labels?.map(x=>x.name).sort());
 }

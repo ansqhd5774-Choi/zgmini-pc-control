@@ -94,6 +94,7 @@ async function hasVerifiedComment(issueNumber, expectedBody) {
 function exactOwnerIssue(current, original, stateLabel) {
   return current?.number === original.number &&
     current.user?.login === 'ansqhd5774-Choi' &&
+    (original.user?.id == null || current.user?.id === original.user.id) &&
     current.title === original.title && current.body === original.body &&
     current.labels?.some(label => label.name === 'agent-handoff') &&
     (stateLabel == null || current.labels.some(label => label.name === stateLabel));
