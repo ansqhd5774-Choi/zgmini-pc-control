@@ -47,6 +47,28 @@ test('fails closed on invalid review context',()=>{
   assert.equal(assessReviews({author:'author',headSha:head,reviews:null}).code,'INDEPENDENT_REVIEW_CONTEXT_INVALID');
 });
 
+test('supports manual workflow dispatch using an explicit PR number',async()=>{
+  let requestedUrl='';
+  const result=await runGate({
+    event:{inputs:{pr_number:'42'}},
+    repo:'owner/repo',token:'read-only-token',
+    request:async url=>{requestedUrl=url;return {base:{ref:'main'},state:'open',user:{login:'author'},head:{sha:head}}},
+    reviewReader:async()=>[]
+  });
+  assert.match(requestedUrl,/\\/pulls\\/42$/);
+  assert.equal(result.code,'INDEPENDENT_REVIEW_REQUIRED');
+});
+
+test('rejects a PR that does not target main',async()=>{
+  const result=await runGate({
+    event:{pull_request:{number:7}},
+    repo:'owner/repo',token:'read-only-token',
+    request:async()=>({base:{ref:'release'},state:'open',user:{login:'author'},head:{sha:head}}),
+    reviewReader:async()=>[]
+  });
+  assert.equal(result.code,'INDEPENDENT_REVIEW_SCOPE_INVALID');
+});
+
 test('reads the live PR head and fails closed when no external approval exists',async()=>{
   const calls=[];
   const result=await runGate({
