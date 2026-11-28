@@ -19,7 +19,7 @@ test('Git checkout and global config cannot be redirected by inherited GIT varia
   'user.email=fixture@example.invalid','commit','--allow-empty','-m','candidate']);
  const expected=git(clean,['-C',candidate,'rev-parse','HEAD']);
  const rogueGlobal=path.join(root,'rogue.gitconfig');
- fs.writeFileSync(rogueGlobal,'[core]'+String.fromCharCode(10)+'\\tworktree = '+other.split(path.sep).join('/')+String.fromCharCode(10));
+ fs.writeFileSync(rogueGlobal,'[core]'+String.fromCharCode(10)+'    worktree = '+other.split(path.sep).join('/')+String.fromCharCode(10));
  const poisoned=isolatedGitEnvironment({
   ...process.env,
   GIT_DIR:path.join(other,'.git'),
