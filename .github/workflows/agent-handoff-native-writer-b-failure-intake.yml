@@ -1,0 +1,48 @@
+name: ZGMINI Agent Handoff Native Writer B Failure Intake
+on:
+  workflow_run:
+    workflows: ['ZGMINI CI Native Writer B Receiver Admission']
+    types: [completed]
+permissions:
+  contents: read
+  actions: read
+  issues: write
+jobs:
+  enqueue-native-writer-b-failure:
+    concurrency:
+      group: agent-handoff-native-writer-b-failure-intake
+      cancel-in-progress: false
+      queue: max
+    if: >-
+      vars.ZGMINI_PC_HANDOFF_NATIVE_WRITER_B_INTAKE_ENABLED == 'true' &&
+      github.repository == 'ansqhd5774-Choi/zgmini-pc-control' &&
+      github.event.repository.id == 1442936296 &&
+      github.event.repository.private == false &&
+      github.event.workflow_run.event == 'workflow_dispatch' &&
+      github.event.workflow_run.conclusion == 'failure' &&
+      github.event.workflow_run.name == 'ZGMINI CI Native Writer B Receiver Admission' &&
+      github.event.workflow_run.actor.login == 'github-actions[bot]' &&
+      github.event.workflow_run.run_attempt == 1
+    runs-on: [self-hosted, Windows, X64, zgmini-handoff-ci-isolated]
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Download the exact failed Receiver Run Artifact
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: zgmini-ci-native-writer-b-${{ github.event.workflow_run.id }}-${{ github.event.workflow_run.run_attempt }}
+          path: ${{ runner.temp }}\native-writer-b-failure
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
+          run-id: ${{ github.event.workflow_run.id }}
+      - name: Verify Receiver evidence and route one confirmed failure
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        shell: cmd
+        run: node agent-handoff/native-writer-b-failure-producer.mjs
