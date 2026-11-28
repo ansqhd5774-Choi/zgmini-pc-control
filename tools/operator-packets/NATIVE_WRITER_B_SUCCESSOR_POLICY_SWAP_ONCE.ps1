@@ -243,13 +243,32 @@ try{
   $j=Get-Content -LiteralPath $intent -Raw|ConvertFrom-Json
   if($j.host -cne $hn -or $j.beforeScopeSha256 -cne $OldScopeSha -or $j.afterScopeSha256 -cne $NewScopeSha256){Stop-S 'NATIVE_SUCCESSOR_ROLLBACK_INTENT_STOP'}
   $current=[Text.Encoding]::UTF8.GetString([IO.File]::ReadAllBytes((Join-Path $root 'ci-native-writer-b-approved.json')))|ConvertFrom-Json
-  $rq=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($current.requestBytesBase64))|ConvertFrom-Json
   if(-not [IO.Path]::IsPathRooted($SuccessorClaimPath)){Stop-S 'NATIVE_SUCCESSOR_ROLLBACK_CLAIM_PATH_STOP'}
   $claim=[IO.Path]::GetFullPath($SuccessorClaimPath)
   if($hn -eq 'PC' -and -not $claim.StartsWith('E:\ZGmini\data\pc-writer\',[StringComparison]::OrdinalIgnoreCase)){Stop-S 'NATIVE_SUCCESSOR_ROLLBACK_CLAIM_PATH_STOP'}
   if($hn -eq 'DESKTOP-N62L0NG' -and -not $claim.StartsWith('C:\ProgramData\ZGMINI-CI\',[StringComparison]::OrdinalIgnoreCase)){Stop-S 'NATIVE_SUCCESSOR_ROLLBACK_CLAIM_PATH_STOP'}
   if(Test-Path -LiteralPath $claim){Stop-S 'NATIVE_SUCCESSOR_ROLLBACK_CLAIM_EXISTS_STOP'}
   if(Test-Path -LiteralPath (Join-Path $root 'ci-native-writer-b-installed-proof.json')){Stop-S 'NATIVE_SUCCESSOR_ROLLBACK_PROOF_ALREADY_INSTALLED_STOP'}
+  if(Test-Path -LiteralPath $ProofFile){
+   $candidateProof=[Text.Encoding]::UTF8.GetString([IO.File]::ReadAllBytes($ProofFile))|ConvertFrom-Json
+   if($candidateProof.installationReceiptPath -match '^results/native-policy-[a-f0-9-]{36}\.json  Verify-NewScope $root $hn;[void](Verify-OldRoot $backup)
+  $failed=$root+'.rollback-failed';if(Test-Path -LiteralPath $failed){Stop-S 'NATIVE_SUCCESSOR_ROLLBACK_FAILED_PATH_EXISTS_STOP'}
+  [IO.Directory]::Move($root,$failed);[IO.Directory]::Move($backup,$root);[void](Verify-OldRoot $root)
+  $out=[ordered]@{host=$hn;status='SUCCESSOR_ROLLED_BACK_VERIFIED';restoredScopeSha256=$OldScopeSha;variablesChanged=$false;dispatched=$false}
+  Write-New $OutputFile ([Text.Encoding]::UTF8.GetBytes(($out|ConvertTo-Json -Compress))) $false
+  Write-Output 'status=SUCCESSOR_ROLLED_BACK_VERIFIED;dispatched=false'
+ }
+ exit 0
+}catch{
+ $c=[string]$_.Exception.Message;if($c -notmatch '^NATIVE_[A-Z_]+$'){$c='NATIVE_SUCCESSOR_STATE_UNKNOWN_NO_RETRY'}
+ Write-Output ('status=STOPPED;code='+$c);exit 1
+}finally{if($held -and $mutex){$mutex.ReleaseMutex()};if($mutex){$mutex.Dispose()}}
+){
+    $gh=(Get-Command gh.exe -ErrorAction Stop).Source
+    & $gh api ('repos/'+$repo+'/contents/'+$candidateProof.installationReceiptPath+'?ref=main') *> $null
+    if($LASTEXITCODE -eq 0){Stop-S 'NATIVE_SUCCESSOR_ROLLBACK_RECEIPT_ALREADY_PUBLISHED_STOP'}
+   }
+  }
   Verify-NewScope $root $hn;[void](Verify-OldRoot $backup)
   $failed=$root+'.rollback-failed';if(Test-Path -LiteralPath $failed){Stop-S 'NATIVE_SUCCESSOR_ROLLBACK_FAILED_PATH_EXISTS_STOP'}
   [IO.Directory]::Move($root,$failed);[IO.Directory]::Move($backup,$root);[void](Verify-OldRoot $root)
