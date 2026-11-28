@@ -8,6 +8,12 @@ export const WIDE_POLICY=Object.freeze({
 });
 export const CONTROL_REPO='ansqhd5774-Choi/zgmini-pc-control';
 export const OWNER='ansqhd5774-Choi', BOT='github-actions[bot]';
+export const HANDOFF_SCHEDULE_WORKFLOWS=Object.freeze([
+  'agent-handoff-queue-board.yml',
+  'agent-handoff-wide-scout.yml',
+  'agent-handoff-deep-diagnostics.yml',
+  'agent-handoff-proactive-diagnostics.yml'
+]);
 const stop=c=>{throw Error('WIDE_SCOUT_'+c)};
 const goodId=n=>Number.isSafeInteger(n)&&n>0;
 const time=(s,now)=>{
@@ -25,14 +31,20 @@ function validateArray(arr,max,kind){
 function entry(kind,id,at,link,meaning){
   return {kind,id,at,link,meaning};
 }
-export function evaluateWideSnapshot({runs,issues,pulls,workflows,scheduleRunCount,complete,coverage=[]},now){
+export function evaluateWideSnapshot({runs,issues,pulls,workflows,scheduleWorkflowCounts,complete,coverage=[]},now){
   if(!Number.isFinite(now)||now<Date.UTC(2020,0,1))stop('CLOCK');
   validateArray(runs,WIDE_POLICY.maxRuns,'RUN');
   validateArray(issues,WIDE_POLICY.maxIssues,'ISSUE');
   validateArray(pulls,WIDE_POLICY.maxPulls,'PR');
   validateArray(workflows,3,'WORKFLOW');
-  if(workflows.length!==3||!Number.isSafeInteger(scheduleRunCount)||
-      scheduleRunCount<0||!complete||typeof complete!=='object')stop('SCOPE');
+  if(workflows.length!==3||!Array.isArray(scheduleWorkflowCounts)||
+      scheduleWorkflowCounts.length!==HANDOFF_SCHEDULE_WORKFLOWS.length||
+      !complete||typeof complete!=='object')stop('SCOPE');
+  for(let i=0;i<HANDOFF_SCHEDULE_WORKFLOWS.length;i++){
+    const item=scheduleWorkflowCounts[i];
+    if(item?.file!==HANDOFF_SCHEDULE_WORKFLOWS[i]||
+       !Number.isSafeInteger(item.count)||item.count<0)stop('SCHEDULE_COUNT_SCOPE');
+  }
   const cutoff=now-WIDE_POLICY.lookbackDays*86400000;
   if(!Array.isArray(coverage)||coverage.length>8)stop('COVERAGE_INVENTORY');
   const seenRuns=new Set(),seenIssues=new Set(),seenPrs=new Set();
@@ -96,6 +108,8 @@ export function evaluateWideSnapshot({runs,issues,pulls,workflows,scheduleRunCou
     if(w?.file!==accepted[i]||typeof w.state!=='string')stop('WORKFLOW_IDENTITY');
     workflowStatus.push({file:w.file,state:w.state});
   }
+  const scheduleObservedRuns=scheduleWorkflowCounts.reduce((sum,x)=>sum+x.count,0);
+  const scheduleObservedByWorkflow=scheduleWorkflowCounts.map(x=>({file:x.file,count:x.count}));
   observations.sort((a,b)=>b.at-a.at||b.id-a.id);
   // A large number of possibly intentional PR/CI cancellations must not
   // hide the actual pending handoff/approval/delay IDs from a 25-row report.
@@ -115,7 +129,8 @@ export function evaluateWideSnapshot({runs,issues,pulls,workflows,scheduleRunCou
       oldExcluded:old,statusCoverage:coverage.map(x=>({status:x.status,count:x.count,complete:x.complete===true}))},
     counts:{failedHandledByR1:failed,delayedRuns:stale,cancelled,actionRequired,
       pendingHandoffs:issuesDue,waitingPRs:prsDue},
-    schedule:{observedRuns:scheduleRunCount,workflows:workflowStatus},
+    schedule:{observedRuns:scheduleObservedRuns,workflowRunCounts:scheduleObservedByWorkflow,
+      inventoryComplete:complete.runs===true,workflows:workflowStatus},
     findings,omittedFindings:Math.max(0,observations.length-findings.length),
     hasActionableReview:observations.length>0||workflowStatus.some(w=>w.state.startsWith('disabled'))||
       !complete.runs||!complete.issues||!complete.pulls||Object.values(invalid).some(n=>n>0),
@@ -124,6 +139,7 @@ export function evaluateWideSnapshot({runs,issues,pulls,workflows,scheduleRunCou
 }
 const fingerprintData=report=>JSON.stringify([report.cutoff.slice(0,10),
   report.counts,report.findings.map(x=>[x.kind,x.id]),report.schedule.workflows,
+  report.schedule.workflowRunCounts,report.schedule.inventoryComplete,
   report.inventory.complete,report.inventory.invalid,report.inventory.statusCoverage]);
 export function snapshotMarker(report){
   if(report?.version!==WIDE_POLICY.version)stop('REPORT_SCHEMA');
@@ -172,7 +188,9 @@ export function renderWideReport(report){
     '- 승인·조치 필요 표시: '+report.counts.actionRequired,
     '- 미처리 핸드오프 검토 후보: '+report.counts.pendingHandoffs,
     '- PR 검토 지연 후보: '+report.counts.waitingPRs,
-    '- schedule 관측 실행 수: '+report.schedule.observedRuns+' (0도 미작동 확정 아님)',
+    '- 최근 7일 Handoff 4개 Workflow Schedule 관측: '+report.schedule.observedRuns+
+      ' / 인벤토리 '+(report.schedule.inventoryComplete?'완전':'미완전·상한 도달 가능'),
+    ...report.schedule.workflowRunCounts.map(x=>'- '+x.file+': '+x.count+'회'),
     '',
     '**Workflow 상태 (GitHub API 기반)**',
     ...report.schedule.workflows.map(x=>'- '+x.file+': '+x.state),
