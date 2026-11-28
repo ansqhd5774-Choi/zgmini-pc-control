@@ -12,7 +12,7 @@ const SOURCE_WORKFLOW_ID=416355595;
 const SOURCE_PATH='.github/workflows/controller-maintenance-source-tests.yml';
 // Reviewed source-workflow Git blob for the exact run revision. A PR editing this
 // workflow must review the complete bytes before aligning this pin and its fixture.
-const SOURCE_WORKFLOW_BLOB='4f48158141dc5a63c2b2554a1e3f04fd4f71df66';
+const SOURCE_WORKFLOW_BLOB='b6507d1efbd87b44eb1752f4ec6ec43e87260776';
 export const PUBLIC_SOURCE_CI=Object.freeze({id:SOURCE_WORKFLOW_ID,path:SOURCE_PATH,blobSha:SOURCE_WORKFLOW_BLOB});
 const REQUIRED_STEPS=Object.freeze([
  'Verify exact public source-only event origin',
