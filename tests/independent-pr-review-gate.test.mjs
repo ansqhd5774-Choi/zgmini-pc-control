@@ -1,0 +1,53 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {assessReviews, runGate} from '../tools/independent-pr-review-gate.mjs';
+
+const head='a'.repeat(40);
+const approved=(login,commit_id=head,submitted_at='2026-11-29T00:00:00Z',state='APPROVED')=>({
+  user:{login},commit_id,submitted_at,state
+});
+
+test('accepts a formal approval from a different human on the exact current head',()=>{
+  const result=assessReviews({author:'author',headSha:head,reviews:[approved('reviewer')]});
+  assert.deepEqual(result,{approved:true,code:'INDEPENDENT_REVIEW_APPROVED',reviewer:'reviewer'});
+});
+
+test('rejects author self-approval',()=>{
+  const result=assessReviews({author:'author',headSha:head,reviews:[approved('author')]});
+  assert.equal(result.code,'INDEPENDENT_REVIEW_REQUIRED');
+});
+
+test('rejects an approval against an older commit',()=>{
+  const result=assessReviews({author:'author',headSha:head,reviews:[approved('reviewer','b'.repeat(40))]});
+  assert.equal(result.code,'INDEPENDENT_REVIEW_REQUIRED');
+});
+
+test('a later non-approval supersedes the same reviewers earlier approval',()=>{
+  const result=assessReviews({author:'author',headSha:head,reviews:[
+    approved('reviewer',head,'2026-11-29T00:00:00Z','APPROVED'),
+    approved('reviewer',head,'2026-11-29T00:01:00Z','CHANGES_REQUESTED')
+  ]});
+  assert.equal(result.code,'INDEPENDENT_REVIEW_REQUIRED');
+});
+
+test('rejects bot approvals',()=>{
+  const result=assessReviews({author:'author',headSha:head,reviews:[approved('dependency-bot[bot]')]});
+  assert.equal(result.code,'INDEPENDENT_REVIEW_REQUIRED');
+});
+
+test('fails closed on invalid review context',()=>{
+  assert.equal(assessReviews({author:'author',headSha:head,reviews:null}).code,'INDEPENDENT_REVIEW_CONTEXT_INVALID');
+});
+
+test('reads the live PR head and fails closed when no external approval exists',async()=>{
+  const calls=[];
+  const result=await runGate({
+    event:{pull_request:{number:12}},
+    repo:'owner/repo',token:'read-only-token',
+    request:async url=>{calls.push(url);return {base:{ref:'main'},state:'open',user:{login:'author'},head:{sha:head}}},
+    reviewReader:async()=>[]
+  });
+  assert.equal(calls.length,1);
+  assert.equal(result.code,'INDEPENDENT_REVIEW_REQUIRED');
+  assert.equal(result.headSha,head);
+});
