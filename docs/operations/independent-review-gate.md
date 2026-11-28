@@ -73,6 +73,6 @@ A missing item means **REVIEW_GATE_BLOCKED**. Do not merge based only on green C
 
 ## 6. Safety boundaries
 
-This policy change does not authorize or perform any Windows installation, Writer or Controller operation, Runner modification, Actions variable/secret change, policy/ACL/Proof/Claim mutation, schedule change, or workflow dispatch.
+This policy change does not authorize or perform any Windows installation, Writer or Controller operation, Runner administration, automation configuration update, local policy or access-control change, evidence mutation, schedule change, or workflow dispatch.
 
 The retrospective review count must remain truthful: #4396 was merged after CI validation, but no formal independent review submission was recorded. Do not rewrite history or manufacture an approval.
