@@ -3,12 +3,19 @@ on:
   workflow_dispatch: {}
   schedule:
     - cron: '7,22,37,52 * * * *'
-permissions:
-  contents: read
-  issues: read
-  pull-requests: read
+permissions: {}
 jobs:
   authenticated-readonly-board:
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+
     concurrency:
       group: zgmini-handoff-control-board
       cancel-in-progress: false

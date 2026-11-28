@@ -6,13 +6,15 @@ on:
   issues:
     types: [labeled]
   workflow_dispatch: {}
-permissions:
-  contents: read
-  actions: read
-  pull-requests: read
-  issues: write
+permissions: {}
 jobs:
   read-only-extended-monitor:
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+      issues: write
+
     concurrency:
       group: zgmini-wide-scout-ledger
       cancel-in-progress: false

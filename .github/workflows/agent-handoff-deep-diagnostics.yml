@@ -8,13 +8,15 @@ on:
   schedule:
     - cron: '12,27,42,57 * * * *'
   workflow_dispatch: {}
-permissions:
-  contents: read
-  actions: read
-  issues: write
+permissions: {}
 # Serialize both diagnostic writers to the shared evidence ledger.
 jobs:
   handoff-evidence-and-conditional-simulation:
+    permissions:
+      contents: read
+      actions: read
+      issues: write
+
     concurrency:
       group: zgmini-proactive-diagnostics-ledger
       cancel-in-progress: false

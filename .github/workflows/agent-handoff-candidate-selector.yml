@@ -7,11 +7,13 @@ on:
       - agent-handoff/queue-selector.mjs
       - agent-handoff/queue-dispatcher.mjs
       - .github/workflows/agent-handoff-candidate-selector.yml
-permissions:
-  contents: read
-  issues: write
+permissions: {}
 jobs:
   verify-and-select-candidates:
+    permissions:
+      contents: read
+      issues: write
+
     concurrency:
       group: zgmini-handoff-candidate-selector
       cancel-in-progress: false
@@ -44,6 +46,11 @@ jobs:
         run: node agent-handoff/queue-dispatcher.mjs
   # Preserve full board readback without another completed-event Workflow Run.
   authenticated-readonly-board-after-selection:
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+
     needs: verify-and-select-candidates
     if: >-
       needs.verify-and-select-candidates.result == 'success' &&
