@@ -27,7 +27,7 @@ The main finding is that the repository contains multiple distinct operating mod
 | `HYBRID_*` | Separate public/private paths, approval variables, or owner gates | Audit each job independently; preserve least privilege |
 | `PRIVATE_ONLY_SOURCE_CI` | Source tests still use Private-only guard and self-hosted runner | Candidate to split pure tests onto GitHub-hosted runners |
 | `PRIVATE_ONLY_HOST_EXEC` | Host-side effect/readback or operational admission gated to Private | Keep blocked; design a new Public path only with separate approval |
-| `PUBLIC_SELFHOSTED_REVIEW` | Public PR trigger currently reaches an isolated self-hosted Runner under repo/label scope | Highest-priority runner-boundary review before enabling/retaining |
+| `PUBLIC_OWNER_GATED_SELFHOSTED_ISOLATED` | Owner-authored same-repository PR with explicit label reaches isolated self-hosted Runner | Verify actual runner is the dedicated low-privilege spare PC and has no operational secrets or `E:\ZGmini` access |
 
 ## 58-workflow matrix
 
@@ -97,7 +97,7 @@ Machine-readable source: [`public-migration-matrix.json`](./public-migration-mat
 ## High-priority findings
 
 1. **Private-only source CI:** `automation-status-readonly-source-tests.yml`, `cnn-sidecar-b-source-ci.yml`, `controller-d05-source-readonly-tests.yml`, `core092-writer-b-source-ci.yml`, `w04-r6-dol-manual-source-tests.yml`, `w05-publication-source-ci.yml`, and `w06-task-create-b-source-ci.yml` have pure-source test candidates but currently select self-hosted runners under Private-only guards. They should be assessed for GitHub-hosted migration, not opened up on the current self-hosted runner.
-2. **Public self-hosted trigger:** `agent-handoff-pr-evidence.yml` is triggered by `pull_request` and uses the isolated self-hosted runner. Its exact actor, head-repository, label, checkout and script behaviour needs a dedicated threat review. Do not accept external Fork PRs on that runner.
+2. **Owner-gated Public self-hosted trigger:** `agent-handoff-pr-evidence.yml` uses `pull_request:labeled` and requires base `main`, PR author Owner, same-repository head, and explicit `agent-handoff-ci` label. The workflow comments require a dedicated low-privilege spare Windows PC, not one of the six operational PC runners. Verify the actual Runner Group/labels and ensure no local secrets or `E:\ZGmini` access; preserve all current admission conditions.
 3. **Public issue to PC runner paths:** `pc-job.yml` contains a distinct Public A path with repository/owner ID checks and installed Controller hash validation. Preserve those guards. Other one-shot workflows remain Private-only and must not inherit this path without individual authorization.
 4. **Public B execution flags:** `ci-approval-controller-b.yml`, `ci-approved-writer-b-once.yml`, and `ci-native-auto-publish.yml` expose Public-specific variables. A variable's presence is not evidence that its value is enabled or that the installed host receiver/policy is approved. Read back the actual values and approved source pins before any effect.
 5. **Misleading names:** `pc-inflation19-public-diff-readonly-once.yml`, `pc-inflation19-public-preview-readonly-once.yml`, and `pc-inflation19-public-runtime-readonly-once.yml` still have Private-only admission and use the operating-PC runner. “Public” refers to the data/source scope; it does not make the workflow Public-enabled.
