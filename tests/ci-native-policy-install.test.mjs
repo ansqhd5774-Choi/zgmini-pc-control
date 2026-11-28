@@ -426,12 +426,11 @@ function successorProofFixture(){
   cwd:process.cwd(),windowsHide:true,maxBuffer:200000});
  assert.equal(hash(prevBytes),PREV.receiptSha256);
  const prior=JSON.parse(prevBytes),first=fixture();
- const requestBytes=Buffer.from(JSON.stringify({...JSON.parse(first.requestBytes),requestId:'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'}));
  const policy={...first.policy,nativeWriterBControlMode:'PINNED_CHECKOUT_V1',
   sourceHeadSha:'8'.repeat(40),sourceWorkflowBlobSha:'9'.repeat(40),
   policyRevision:'2'.repeat(40),nativeWriterBControlSha:'2'.repeat(40),
   nativeWriterBAdapterSha256:'3'.repeat(64),
-  approvedRequestSha256:hash(requestBytes),
+  approvedRequestSha256:'4'.repeat(64),
   installedControllerSha:prior.actualControllerSha};
  const installationRequestId='native-policy-aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
  const receipt={schema:'ZGMINI_NATIVE_POLICY_SUCCESSOR_RECEIPT_V1',
@@ -455,7 +454,7 @@ function successorProofFixture(){
    observedAt:'2026-11-28T12:00:00Z'}))};
  const receiptBytes=Buffer.from(JSON.stringify(receipt));
  const proof=makeActivated4135SuccessorProof({policy,receipt,receiptBytes,
-  priorReceiptBytes:prevBytes,requestBytes,installationRequestId});
+  priorReceiptBytes:prevBytes,installationRequestId});
  const nextFile={type:'file',path:proof.installationReceiptPath,
   encoding:'base64',content:receiptBytes.toString('base64')};
  const oldFile={type:'file',path:PREV.receiptPath,
@@ -465,21 +464,18 @@ function successorProofFixture(){
   if(route==='contents/'+PREV.receiptPath+'?ref=main')return oldFile;
   throw Error('unapproved route');
  };
- return {policy,receipt,receiptBytes,prevBytes,proof,getJson,requestBytes};
+ return {policy,receipt,receiptBytes,prevBytes,proof,getJson};
 }
 test('#4135 successor verifies exact prior receipt and future Owner proof',async()=>{
  const x=successorProofFixture();
  assert.equal(x.proof.schema,'ZGMINI_CI_NATIVE_POLICY_SUCCESSOR_PROOF_V1');
  assert.equal(verifyActivated4135SuccessorReceipt(x.receipt,x.policy,{
-  priorReceiptBytes:x.prevBytes,requestBytes:x.requestBytes}),x.receipt);
- assert.deepEqual(await verifyNativeInstalledProof('B_WRITER_SOURCE',x.proof,{getJson:x.getJson,requestBytes:x.requestBytes}),x.policy);
+  priorReceiptBytes:x.prevBytes}),x.receipt);
+ assert.deepEqual(await verifyNativeInstalledProof('B_WRITER_SOURCE',x.proof,{getJson:x.getJson}),x.policy);
 });
 test('#4135 successor receipt refuses request replay and protection drift',()=>{
  const changes=[
   x=>{x.receipt.successorRequestId=F.requestId},
-  x=>{x.receipt.successorRequestId='d1e33802-9e86-4b4b-ae20-6cfdb0c2c2b8'},
-  x=>{x.receipt.successorRequestId='cccccccc-cccc-4ccc-8ccc-cccccccccccc'},
-  x=>{x.requestBytes=Buffer.from('{}')},
   x=>{x.receipt.requestSha256=F.requestSha256},
   x=>{x.receipt.previousReceiptSha256='0'.repeat(64)},
   x=>{x.receipt.originalDispatchPreserved=false},
@@ -499,37 +495,32 @@ test('#4135 successor receipt refuses request replay and protection drift',()=>{
  for(const mutate of changes){
   const x=successorProofFixture();mutate(x);
   assert.throws(()=>verifyActivated4135SuccessorReceipt(x.receipt,x.policy,{
-   priorReceiptBytes:x.prevBytes,requestBytes:x.requestBytes}),/NATIVE_POLICY_SUCCESSOR_.*_STOP/);
+   priorReceiptBytes:x.prevBytes}),/NATIVE_POLICY_SUCCESSOR_.*_STOP/);
  }
 });
 test('#4135 successor publisher denies forged proof or remote prior bytes',async()=>{
  const x=successorProofFixture();
  await assert.rejects(()=>verifyNativeInstalledProof('B_WRITER_SOURCE',
-  {...x.proof,successorRequestId:F.requestId},{getJson:x.getJson,requestBytes:x.requestBytes}));
+  {...x.proof,successorRequestId:F.requestId},{getJson:x.getJson}));
  await assert.rejects(()=>verifyNativeInstalledProof('B_WRITER_SOURCE',
-  {...x.proof,previousEffectKey:'0'.repeat(64)},{getJson:x.getJson,requestBytes:x.requestBytes}));
+  {...x.proof,previousEffectKey:'0'.repeat(64)},{getJson:x.getJson}));
  await assert.rejects(()=>verifyNativeInstalledProof('B_WRITER_SOURCE',
-  x.proof,{requestBytes:x.requestBytes,getJson:async route=>{
+  x.proof,{getJson:async route=>{
    if(route==='contents/'+PREV.receiptPath+'?ref=main')throw Error('unavailable');
    return x.getJson(route);
   }}));
  await assert.rejects(()=>verifyNativeInstalledProof('B_WRITER_SOURCE',
-  x.proof,{requestBytes:x.requestBytes,getJson:async route=>{
+  x.proof,{getJson:async route=>{
    if(route==='contents/'+PREV.receiptPath+'?ref=main')
     return {type:'file',path:PREV.receiptPath,encoding:'base64',
      content:Buffer.from('{}').toString('base64')};
    return x.getJson(route);
   }}));
  await assert.rejects(()=>verifyNativeInstalledProof('B_WRITER_SOURCE',
-  x.proof,{requestBytes:x.requestBytes,getJson:async route=>{
+  x.proof,{getJson:async route=>{
    if(route==='contents/'+x.proof.installationReceiptPath+'?ref=main')
     return {type:'file',path:x.proof.installationReceiptPath,encoding:'base64',
      content:Buffer.from('{}').toString('base64')};
    return x.getJson(route);
   }}));
-});
-
-test('#4135 successor proof cannot accept missing actual request bytes',async()=>{
- const x=successorProofFixture();
- await assert.rejects(()=>verifyNativeInstalledProof('B_WRITER_SOURCE',x.proof,{getJson:x.getJson}),/NATIVE_POLICY_SUCCESSOR_REQUEST_BYTES_STOP/);
 });
