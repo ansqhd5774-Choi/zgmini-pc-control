@@ -111,7 +111,8 @@ function Check-OldRoot([string]$path,[string]$hn){
   $p.schema -cne 'ZGMINI_CI_NATIVE_POLICY_INSTALLED_PROOF_V1' -or
   $p.nativePolicySha256 -cne $OldPolicy -or $p.installationReceiptSha256 -cne $OldReceipt -or
   $p.installationReceiptPath -cne $OldReceiptPath){Stop-S 'NATIVE_SUCCESSOR_OLD_PROOF_STOP'}
- $ob=Get-Content -LiteralPath (Join-Path $path 'installation-observation.json') -Raw|ConvertFrom-Json
+ $obPath=Join-Path $path 'installation-observation.json';Check-Acl $obPath (File-Acl)
+ $ob=Get-Content -LiteralPath $obPath -Raw|ConvertFrom-Json
  if($ob.host -cne $hn -or $ob.scopeSha256 -cne $OldScope -or $ob.policySha256 -cne $OldPolicy -or $ob.aclVerified -ne $true){
   Stop-S 'NATIVE_SUCCESSOR_OLD_OBSERVATION_STOP'
  }
@@ -196,7 +197,6 @@ try{
   if($new.policy.approvedRequestSha256 -eq '15fe91a91915e10551698de38200ff7c1f354fdae61ce117248b31182c8f35fa' -or
    -not [IO.Path]::IsPathRooted($SuccessorClaimPath)){Stop-S 'NATIVE_SUCCESSOR_REQUEST_OR_CLAIM_STOP'}
   $claim=[IO.Path]::GetFullPath($SuccessorClaimPath)
-  if(-not [IO.Path]::GetFileName($claim).Contains($rq.requestId)){Stop-S 'NATIVE_SUCCESSOR_CLAIM_ID_STOP'}
   if(($hn -eq 'PC' -and -not $claim.StartsWith('E:\ZGmini\data\pc-writer\',[StringComparison]::OrdinalIgnoreCase)) -or
    ($hn -eq 'DESKTOP-N62L0NG' -and -not $claim.StartsWith('C:\ProgramData\ZGMINI-CI\',[StringComparison]::OrdinalIgnoreCase)) -or
    -not [IO.Path]::GetFileName($claim).Contains($rq.requestId) -or (Test-Path -LiteralPath $claim)){
@@ -213,7 +213,7 @@ try{
   Write-Once (Join-Path $stage 'installation-observation.json') $obsBytes
   Check-NewRoot $stage $hn
   $journal=[ordered]@{schema='ZGMINI_NATIVE_POLICY_SUCCESSOR_SWAP_INTENT_V1';host=$hn;
-   beforeScopeSha256=$OldScope;afterScopeSha256=$NewScopeSha256;backup=$backup;stage=$stage;
+   beforeScopeSha256=$OldScope;afterScopeSha256=$NewScopeSha256;backup=$backup;stage=$stage;requestId=$rq.requestId;
    priorProofSha256=$OldProof;priorReceiptSha256=$OldReceipt;createdAt=[DateTime]::UtcNow.ToString('o')}
   Write-Once $intent ([Text.Encoding]::UTF8.GetBytes(($journal|ConvertTo-Json -Compress)))
   [IO.Directory]::Move($root,$backup)
@@ -256,6 +256,7 @@ try{
    $newReceipt.nativePolicySha256 -cne $proof.nativePolicySha256 -or
    $newReceipt.installationRequestId -cne $proof.installationRequestId -or
    $newReceipt.successorRequestId -cne $proof.successorRequestId -or
+   $proof.successorRequestId -cne ([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($scope.requestBytesBase64))|ConvertFrom-Json).requestId -or
    $newReceipt.previousReceiptSha256 -cne $OldReceipt){
    Stop-S 'NATIVE_SUCCESSOR_PROOF_SCOPE_STOP'
   }
@@ -292,10 +293,20 @@ try{
    }
   }
   if(Test-Path -LiteralPath (Join-Path $root 'ci-native-writer-b-installed-proof.json')){Stop-S 'NATIVE_SUCCESSOR_ROLLBACK_PROOF_EXISTS_STOP'}
-  Check-NewRoot $root $hn;Check-OldRoot $backup $hn
   $failed=$root+'.rollback-failed'
-  if(Test-Path -LiteralPath $failed){Stop-S 'NATIVE_SUCCESSOR_ROLLBACK_FAILED_PATH_STOP'}
-  [IO.Directory]::Move($root,$failed);[IO.Directory]::Move($backup,$root);Check-OldRoot $root $hn
+  $newLocation=$null
+  if(Test-Path -LiteralPath $root){
+   Check-NewRoot $root $hn;$newLocation=$root
+  }elseif(Test-Path -LiteralPath $stage){
+   Check-NewRoot $stage $hn;$newLocation=$stage
+  }
+  if($null -ne $newLocation){
+   if(Test-Path -LiteralPath $failed){Stop-S 'NATIVE_SUCCESSOR_ROLLBACK_FAILED_PATH_STOP'}
+   [IO.Directory]::Move($newLocation,$failed)
+  }
+  Check-OldRoot $backup $hn
+  if(Test-Path -LiteralPath $root){Stop-S 'NATIVE_SUCCESSOR_ROLLBACK_ROOT_OCCUPIED_STOP'}
+  [IO.Directory]::Move($backup,$root);Check-OldRoot $root $hn
   $out=[ordered]@{host=$hn;status='SUCCESSOR_ROLLED_BACK_VERIFIED';restoredScopeSha256=$OldScope;variablesChanged=$false;dispatched=$false}
   Write-Once $OutputFile ([Text.Encoding]::UTF8.GetBytes(($out|ConvertTo-Json -Compress))) $false
   Write-Output 'status=SUCCESSOR_ROLLED_BACK_VERIFIED;dispatched=false'
