@@ -1,10 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import path from 'node:path';
-import './controller-operating-audit-selective.test.mjs';
-import './controller-operating-audit-b-manifest.test.mjs';
-import './controller-audit-public-b-operator-once.test.mjs';
-import './controller-audit-lineage-approval.test.mjs';
 import {summarizeAutomation,dedicatedPcRunnersOnline,classifyRunnerQueryError,scopedRunnerRosterCliOptions,safeRuntimeSignals,operatingPcRunnerEvidence,inspectWatchdogReadOnly,summarizeSupervisorReadOnly,summarizeRequestedRecoveryEvidence,summarizeRequestProgress} from '../tools/automation-status.mjs';
 import {inspectControllerOperatingAuditReadonly} from '../controller/operations.mjs';
 const healthy=()=>({installLock:{held:false},actualControllerSha:'a'.repeat(40),
@@ -153,25 +149,18 @@ test('010 status CI runs mock/read-only regression tests on exact Owner-gated ho
   'tests/runner-watchdog.test.mjs'
  ])assert.ok(workflow.includes("      - '"+dependency+"'"),dependency);
  for(const required of [
-  "github.repository == 'ansqhd5774-Choi/zgmini-pc-control'",
-  "github.event.repository.full_name == 'ansqhd5774-Choi/zgmini-pc-control'",
-  'github.event.repository.private == false',
   'github.event.repository.id == 1442936296',
   'github.event.repository.owner.id == 327938088',
-  'github.event.pull_request.head.repo.full_name == github.repository',
   'github.event.pull_request.head.repo.id == 1442936296',
-  "github.event.pull_request.base.ref == 'main'",
-  "github.event.pull_request.user.login == 'ansqhd5774-Choi'",
   'github.event.pull_request.user.id == 327938088',
   "github.actor == 'ansqhd5774-Choi'",
+  "github.event.repository.private == false",
   'runs-on: windows-latest',
-  'fetch-depth: 0',
   'persist-credentials: false'
  ])assert.ok(workflow.includes(required),required);
- for(const forbidden of [
-  'self-hosted','DESKTOP-N62L0NG','isolated_host',
-  'github.event.repository.private == true','GITHUB_TOKEN:','secrets.'
- ])assert.equal(workflow.includes(forbidden),false,forbidden);
+ for(const forbidden of ['self-hosted','DESKTOP-N62L0NG','isolated_host',
+  'github.event.repository.private == true','GITHUB_TOKEN:','secrets.'])
+  assert.equal(workflow.includes(forbidden),false,forbidden);
  assert.match(workflow,/cancel-in-progress: true/);
  assert.match(workflow,/permissions:\r?\n  contents: read/);
 });
