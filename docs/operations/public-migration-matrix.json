@@ -44,9 +44,9 @@
     {
       "file": "agent-handoff-pr-evidence.yml",
       "source_sha": "e24bc792fbd6633fbe33fba7f81297f3960c27ea",
-      "classification": "PUBLIC_SELFHOSTED_REVIEW",
-      "observed": "Pull-request workflow; self-hosted isolated Runner; repo-head guard and agent-handoff-ci label",
-      "next_action": "High-priority security review: verify actor/author restrictions and ensure no external Fork can reach runner."
+      "classification": "PUBLIC_OWNER_GATED_SELFHOSTED_ISOLATED",
+      "observed": "pull_request:labeled; base main, PR author Owner, same-repository head, explicit agent-handoff-ci label; dedicated isolated self-hosted Runner",
+      "next_action": "Verify actual runner group contains only the approved low-privilege spare PC; no six operating PC labels, local secrets, or E:\\ZGmini access. Keep Owner/same-repo/label checks."
     },
     {
       "file": "agent-handoff-proactive-diagnostics.yml",
