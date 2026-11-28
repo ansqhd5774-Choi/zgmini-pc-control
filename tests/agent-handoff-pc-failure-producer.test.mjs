@@ -574,7 +574,7 @@ test('six-seat run reuses one complete handoff snapshot and adds only authentica
   ...comments(),{user:{login:bot},body:`<!-- zgmini-pc-result:${runId}:${attempt}:5 -->\\nverified`,issue_url:`https://api.github.com/repos/${repo}/issues/1010`}];
  f.io.readIssue=async n=>n===1010?secondIssue:originalRead(n);
  const cache=createRunScopedHandoffInventory(async()=>{listCalls++;return originalList()});
- f.io.createHandoff=async candidate=>{creates++;const item=await originalCreate(candidate);return {...item,number:2002+creates}};
+ f.io.createHandoff=async candidate=>{creates++;const item={repository:repo,number:2002+creates,user:{login:bot},title:'agent-handoff '+candidate.incidentId,body:candidate.body,labels:[{name:'agent-handoff'}]};f.issues.push(item);return {number:item.number}};
  const result=await processCompletedPcJob(event(),{
   ...f.io,listHandoffs:cache.list,
   recordHandoff:verified=>{f.issues.push(verified);cache.record(verified)},invalidateHandoffs:cache.invalidate,
