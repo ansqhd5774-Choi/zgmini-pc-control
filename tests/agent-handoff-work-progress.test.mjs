@@ -103,6 +103,25 @@ test('event requires real owner-authored comment, accepted repository and label'
   assert.throws(()=>validateWorkEvent({...event,issue:{...f.issue,labels:[]}},env));
 });
 
+test('Public work updates require exact repository, Owner and Issue identities',()=>{
+  const f=fixture(),a=makeUpdate(f,f.issue.number,'ACKNOWLEDGED');
+  const repository={full_name:HANDOFF_REPOSITORY,id:1442936296,private:false,
+    owner:{id:327938088,login:owner}};
+  const publicIssue={...f.issue,user:{login:owner,id:327938088}};
+  const event={repository,action:'created',issue:publicIssue,comment:a};
+  const env={GITHUB_REPOSITORY:HANDOFF_REPOSITORY,
+    GITHUB_EVENT_NAME:'issue_comment',GITHUB_ACTOR:owner};
+  assert.doesNotThrow(()=>validateWorkEvent(event,env));
+  assert.throws(()=>validateWorkEvent({...event,repository:{...repository,id:1}},env),
+    /HANDOFF_WORK_BROKER_EVENT_NOT_ALLOWED/);
+  assert.throws(()=>validateWorkEvent({...event,repository:{...repository,
+    owner:{...repository.owner,id:1}}},env),/HANDOFF_WORK_BROKER_EVENT_NOT_ALLOWED/);
+  assert.throws(()=>validateWorkEvent({...event,issue:{...publicIssue,
+    user:{login:owner,id:1}}},env),/HANDOFF_WORK_BROKER_EVENT_NOT_ALLOWED/);
+  assert.throws(()=>validateWorkEvent({...event,issue:{...f.issue,
+    user:{login:HANDOFF_BOT}}},env),/HANDOFF_WORK_BROKER_EVENT_NOT_ALLOWED/);
+});
+
 test('processes once and reconciles lost POST without duplicate posting',async()=>{
   const f=fixture(),a=makeUpdate(f,f.issue.number,'ACKNOWLEDGED');
   let comments=[...f.comments,a],posts=0;
