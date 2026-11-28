@@ -24,7 +24,7 @@ test('new handoff CI is PR-only, owner-label gated, and cannot run on push or sc
   assert.doesNotMatch(workflow, /(^|\n)\s*(push|schedule|workflow_dispatch|pull_request_target):/);
 });
 
-test('new handoff CI checks out exact PR head and preserves read-only credentials', () => {
+test('new handoff CI runs on ephemeral hosted Windows with read-only exact-head checkout', () => {
   assert.match(workflow, /permissions:\n  contents: read/);
   assert.match(workflow, /ref: \$\{\{ github\.event\.pull_request\.head\.sha \}\}/);
   assert.match(workflow, /persist-credentials: false/);
@@ -32,7 +32,14 @@ test('new handoff CI checks out exact PR head and preserves read-only credential
   assert.match(workflow, /actions\/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020/);
   assert.doesNotMatch(workflow, /uses: actions\/(checkout|setup-node)@v\d/);
   assert.match(workflow, /run: node --test --test-concurrency=1 "tests\/agent-handoff\*\.test\.mjs"/);
-  assert.match(workflow, /runs-on: \[self-hosted, Windows, X64, zgmini-handoff-ci-isolated\]/);
+  assert.match(workflow, /runs-on: windows-latest/);
+  assert.doesNotMatch(workflow, /self-hosted|zgmini-handoff-ci-isolated/);
+  assert.match(workflow, /github\.repository == 'ansqhd5774-Choi\/zgmini-pc-control'/);
+  assert.match(workflow, /github\.event\.repository\.id == 1442936296/);
+  assert.match(workflow, /github\.event\.repository\.owner\.id == 327938088/);
+  assert.match(workflow, /github\.event\.pull_request\.user\.id == 327938088/);
+  assert.match(workflow, /github\.event\.pull_request\.head\.repo\.id == 1442936296/);
+  assert.match(workflow, /github\.actor == 'ansqhd5774-Choi'/);
   assert.match(workflow, /defaults:\s*\n\s+run:\s*\n\s+shell: cmd/);
   assert.match(workflow, /timeout-minutes: 5/);
   // Only admitted jobs enter the queue. Every manually reviewed PR HEAD
