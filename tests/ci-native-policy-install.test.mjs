@@ -486,7 +486,7 @@ test('#4135 successor receipt refuses request replay and protection drift',()=>{
   x=>{x.receipt.hosts[1].originalClaimPreserved=false},
   x=>{x.receipt.hosts[1].successorClaimAbsent=false},
   x=>{x.receipt.hosts[0].scopeSha256='c'.repeat(64)},
-  x=>{x.receipt.hosts[0].host='PC'},
+  x=>{x.receipt.hosts[0].host='DESKTOP-N62L0NG'},
   x=>{x.policy.businessApprovalSha256='0'.repeat(64)},
   x=>{x.policy.installedControllerSha='0'.repeat(40)},
   x=>{x.policy.nativeWriterBExecutionEnabled=false},
