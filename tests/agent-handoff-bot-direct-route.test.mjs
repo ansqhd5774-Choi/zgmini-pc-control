@@ -340,3 +340,27 @@ test('verified 650-Issue inventory keeps duplicate routing protection',async()=>
   assert.equal(result.state,'ROUTE_RECORDED');
   assert.equal(f.postCount,1);
 });
+
+
+test('lost comment and label ACK each require exactly one authenticated post-write readback',async()=>{
+ const f=fixture();f.losePostAfterWrite();
+ const read=f.io.readIssue,comments=f.io.listIssueComments,add=f.io.addIssueLabel;
+ let commentReadbacks=0,labelReadbacks=0;
+ f.io.listIssueComments=async n=>{if(f.postCount)commentReadbacks++;return comments(n)};
+ f.io.readIssue=async n=>{if(f.labelCount)labelReadbacks++;return read(n)};
+ f.io.addIssueLabel=async(n,label)=>{await add(n,label);throw Error('ACK_LOST')};
+ const result=await routeVerifiedBotIssue(prepared(),1200,f.io);
+ assert.equal(result.state,'ROUTE_RECORDED');
+ assert.equal(commentReadbacks,1);assert.equal(labelReadbacks,1);
+ assert.equal(f.postCount,1);assert.equal(f.labelCount,1);
+ assert.equal(result.pcOperationalWrites,0);assert.equal(result.automaticPcRetries,0);
+});
+
+test('acknowledged writes still require one independent readback for each effect',async()=>{
+ const f=fixture();const read=f.io.readIssue,comments=f.io.listIssueComments;
+ let commentReadbacks=0,labelReadbacks=0;
+ f.io.listIssueComments=async n=>{if(f.postCount)commentReadbacks++;return comments(n)};
+ f.io.readIssue=async n=>{if(f.labelCount)labelReadbacks++;return read(n)};
+ assert.equal((await routeVerifiedBotIssue(prepared(),1200,f.io)).state,'ROUTE_RECORDED');
+ assert.equal(commentReadbacks,1);assert.equal(labelReadbacks,1);
+});

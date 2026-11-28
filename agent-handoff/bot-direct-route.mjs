@@ -78,12 +78,15 @@ export async function routeVerifiedBotIssue(prepared, issueNumber, {
   };
   const existed = await hasReceipt();
   if (!existed) {
+    let confirmed=false;
     try { await postIssueComment(issueNumber, receipt); }
     catch {
       // An ambiguous POST must be reconciled by readback, never blindly retried.
-      if (!await hasReceipt()) stop('COMMENT_POST_OUTCOME_UNKNOWN');
+      confirmed=await hasReceipt();
+      if (!confirmed) stop('COMMENT_POST_OUTCOME_UNKNOWN');
     }
-    if (!await hasReceipt()) stop('COMMENT_READBACK_STOP');
+    // The exact receipt verified in reconciliation is already a post-write readback.
+    if (!confirmed && !await hasReceipt()) stop('COMMENT_READBACK_STOP');
   }
   const current = await readIssue(issueNumber);
   if (current?.repository !== REPOSITORY || current.number !== issueNumber ||
@@ -102,17 +105,17 @@ export async function routeVerifiedBotIssue(prepared, issueNumber, {
       issue.title === `agent-handoff ${prepared.incidentId}` &&
       issue.labels?.some(label => label.name === 'agent-handoff') &&
       issue.labels?.some(label => label.name === stateLabel);
+    let after;
     try {
       await addIssueLabel(issueNumber, stateLabel);
     } catch {
       // A lost label POST response can follow a successful GitHub write.
       // Reconcile the exact Issue/label instead of repeating the POST.
-      const afterUncertain = await readIssue(issueNumber);
-      if (!expectedLabelReadback(afterUncertain))
+      after = await readIssue(issueNumber);
+      if (!expectedLabelReadback(after))
         stop('LABEL_POST_OUTCOME_UNKNOWN');
-      assertExclusiveLabel(afterUncertain);
     }
-    const after = await readIssue(issueNumber);
+    after ??= await readIssue(issueNumber);
     if (!expectedLabelReadback(after))
       stop('LABEL_READBACK_STOP');
     assertExclusiveLabel(after);
