@@ -6,7 +6,7 @@ on:
   issues:
     types: [labeled]
   schedule:
-    - cron: '10,25,40,55 * * * *'
+    - cron: '9,24,39,54 * * * *'
   workflow_dispatch: {}
 permissions: {}
 jobs:
