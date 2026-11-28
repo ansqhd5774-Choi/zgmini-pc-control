@@ -139,148 +139,162 @@ export async function recentRuns(now,requestRuns=request){
   const lastDay=new Date(now).toISOString().slice(0,10);
   const dateDays=[];
   for(let d=Date.parse(firstDay+'T00:00:00Z');
-      d<=Date.parse(lastDay+'T00:00:00Z');d+=86400000){
+      d<=Date.parse(lastDay+'T00:00:00Z');d+=86400000)
     dateDays.push(new Date(d).toISOString().slice(0,10));
-  }
   if(dateDays.length>9)stop('RUN_WINDOW_OVERFLOW');
-  async function pageFor(status,created,page){
-    const x=await requestRuns('actions/runs?status='+encodeURIComponent(status)+
-      '&created='+encodeURIComponent(created)+'&per_page=100&page='+page);
-    if(!Array.isArray(x?.workflow_runs)||x.workflow_runs.length>100)
-      stop('RUN_PAGINATION_'+status);
-    return x.workflow_runs;
-  }
-  function endsWindow(rows){
-    if(rows.length<100)return true;
-    const oldest=Date.parse(rows.at(-1)?.created_at||'');
-    return Number.isFinite(oldest)&&oldest<cutoff;
-  }
-  // Bounded secondary partition budget across all statuses (read-only API).
-  // If exhausted, retain known results and mark coverage incomplete.
-  let hourlyCalls=0;
-  const maxHourlyCalls=96;
-  const batches=await Promise.all(RUN_STATUS_PARTITIONS.map(async status=>{
-    const items=[];let complete=false;
-    for(let page=1;page<=2;page++){
-      const rows=await pageFor(status,'>='+firstDay,page);
-      items.push(...rows);
-      if(endsWindow(rows)){complete=true;break;}
-    }
-    if(!complete){
-      // A busy seven-day status exceeds 200 runs. Partition by calendar day
-      // using bounded one/two-page reads; never infer completeness from cap.
-      // A finer query must not silently discard known recent runs from the
-      // original status pages when GitHub returns empty or partial day data.
-      const baselineIds=new Set(items.filter(x=>{
-        const at=Date.parse(x?.created_at??'');
-        return Number.isFinite(at)&&at>=cutoff;
-      }).map(x=>x.id));
-      const daily=[];complete=true;
-      for(const day of dateDays){
-        let dayComplete=false;
-        for(let page=1;page<=2;page++){
-          const rows=await pageFor(status,day,page);
-          // A successful HTTP response does not establish that GitHub applied
-          // the calendar-day filter. Keep an incomplete result on a mismatch.
-          if(rows.some(x=>typeof x?.created_at!=='string'||
-            x.created_at.slice(0,10)!==day)){complete=false;break;}
-          daily.push(...rows);
-          if(endsWindow(rows)){dayComplete=true;break;}
-        }
-        if(!dayComplete){
-          // Several saturated days can exceed the 96-call budget when each
-          // day unconditionally expands into 24 hours. Start with six 4-hour
-          // windows, drilling down to individual hours only for windows with
-          // 200+ runs. Query results are checked against their exact interval.
-          const hourly=[];
-          let hoursComplete=true;
-          const within=(rows,start,end)=>rows.every(x=>{
-            const at=Date.parse(x?.created_at??'');
-            return Number.isFinite(at)&&at>=start&&at<end;
-          });
-          for(let h=0;h<24;h+=4){
-            const start=Date.parse(day+'T'+String(h).padStart(2,'0')+':00:00Z');
-            const end=start+4*3600000;
-            const range=day+'T'+String(h).padStart(2,'0')+':00:00Z..'+
-              day+'T'+String(h+3).padStart(2,'0')+':59:59Z';
-            const window=[];
-            let windowComplete=false;
-            for(let page=1;page<=2;page++){
-              if(hourlyCalls>=maxHourlyCalls)break;
-              hourlyCalls++;
-              const rows=await pageFor(status,range,page);
-              if(!within(rows,start,end))break;
-              window.push(...rows);
-              if(endsWindow(rows)){windowComplete=true;break;}
-            }
-            if(windowComplete){hourly.push(...window);continue;}
-            // An overfull 4-hour window may still be recoverable by hour.
-            // Never treat a failed or unsupported range as complete.
-            const hours=[];
-            let segmentComplete=true;
-            for(let hour=h;hour<h+4;hour++){
-              const hh=String(hour).padStart(2,'0');
-              const hourRange=day+'T'+hh+':00:00Z..'+day+'T'+hh+':59:59Z';
-              const hourStart=Date.parse(day+'T'+hh+':00:00Z');
-              let completeHour=false;
-              for(let page=1;page<=2;page++){
-                if(hourlyCalls>=maxHourlyCalls)break;
-                hourlyCalls++;
-                const rows=await pageFor(status,hourRange,page);
-                if(!within(rows,hourStart,hourStart+3600000))break;
-                hours.push(...rows);
-                if(endsWindow(rows)){completeHour=true;break;}
-              }
-              if(!completeHour){segmentComplete=false;break;}
-            }
-            const ids=new Set(hours.map(x=>x.id));
-            if(!segmentComplete||!window.every(x=>ids.has(x.id))){
-              hoursComplete=false;break;
-            }
-            hourly.push(...hours);
-          }
-          // Ensure the finer-grained GitHub query returned every known
-          // day-level run. An unsupported range must never look complete.
-          const known=daily.slice(-200);
-          const found=new Set(hourly.map(x=>x.id));
-          if(hoursComplete&&known.every(x=>found.has(x.id))){
-            daily.splice(daily.length-200,200,...hourly);
-          }else complete=false;
-        }
+
+  const pageSize=100,maxPagesPerSearch=10,maxSubpartitionCalls=96;
+  let subpartitionCalls=0;
+  async function readWindow(created,startMs,endMs,{budgeted=false,maxItems=Infinity}={}){
+    const items=[],seen=new Set();
+    let complete=false,limited=false,invalid=false;
+    for(let page=1;page<=maxPagesPerSearch;page++){
+      if(budgeted){
+        if(subpartitionCalls>=maxSubpartitionCalls){limited=true;break;}
+        subpartitionCalls++;
       }
-      const recoveredIds=new Set(daily.map(x=>x.id));
-      if([...baselineIds].some(id=>!recoveredIds.has(id)))complete=false;
-      if(complete)items.splice(0,items.length,...daily);
-      else{
-        // Preserve every uniquely identified observation without claiming
-        // completeness when the narrower pages cannot certify their coverage.
-        const retained=new Map();
-        for(const row of [...items,...daily])if(goodId(row?.id))retained.set(row.id,row);
-        items.splice(0,items.length,...retained.values());
+      const resource='actions/runs?created='+encodeURIComponent(created)+
+        '&per_page='+pageSize+'&page='+page;
+      const response=await requestRuns(resource);
+      const rows=response?.workflow_runs;
+      if(!Array.isArray(rows)||rows.length>pageSize)stop('RUN_PAGINATION');
+      for(const row of rows){
+        const at=Date.parse(row?.created_at??'');
+        if(!goodId(row?.id)||!Number.isFinite(at)||at<startMs||at>=endMs){
+          invalid=true;continue;
+        }
+        if(seen.has(row.id)){invalid=true;continue;}
+        seen.add(row.id);items.push(row);
       }
+      if(items.length>=maxItems){limited=true;break;}
+      if(rows.length<pageSize){complete=true;break;}
     }
-    return {status,items,complete};
-  }));
-  // A run can change status between separate API queries; never claim full
-  // completeness when the same run appears in multiple status partitions.
-  const map=new Map();let complete=batches.every(x=>x.complete);
+    const overflow=!complete&&!invalid&&!limited;
+    return {items,complete:complete&&!invalid&&!limited,limited,invalid,overflow};
+  }
+  async function collectDay(day,remainingCapacity){
+    const dayStart=Date.parse(day+'T00:00:00Z');
+    const dayEnd=dayStart+86400000;
+    const broad=await readWindow(day,dayStart,dayEnd,{maxItems:remainingCapacity+1});
+    if(broad.complete||broad.limited||!broad.overflow)return broad;
+
+    // GitHub caps a created-filter search at 1,000 results. Recover only
+    // saturated days with disjoint, newest-first four-hour windows.
+    const baselineIds=new Set(broad.items.map(x=>x.id));
+    const finer=[],fineIds=new Set();
+    let fineComplete=true,fineLimited=false;
+    const add=(rows)=>{
+      for(const row of rows){
+        if(fineIds.has(row.id)){fineComplete=false;continue;}
+        fineIds.add(row.id);finer.push(row);
+      }
+    };
+    const withinLimit=()=>finer.length<=remainingCapacity;
+    for(let hour=20;hour>=0;hour-=4){
+      if(!withinLimit()){fineComplete=false;fineLimited=true;break;}
+      const from=dayStart+hour*3600000,to=from+4*3600000;
+      const range=new Date(from).toISOString()+'..'+new Date(to-1).toISOString();
+      const block=await readWindow(range,from,to,{budgeted:true,
+        maxItems:remainingCapacity-finer.length+1});
+      if(block.complete){
+        add(block.items);
+        if(!withinLimit()){fineComplete=false;fineLimited=true;break;}
+        continue;
+      }
+      if(block.limited){
+        add(block.items);fineComplete=false;fineLimited=true;break;
+      }
+      if(block.invalid||!block.overflow){
+        add(block.items);fineComplete=false;break;
+      }
+
+      // An overfull four-hour interval is drilled into its four individual
+      // hours. Do not add the coarse results to the fine inventory first:
+      // the hourly partitions intentionally repeat those baseline IDs.
+      // Recover only when every coarse ID appears in exactly one verified
+      // hourly partition. Otherwise preserve both known sets as incomplete.
+      const blockIds=new Set(block.items.map(x=>x.id));
+      const hourly=[];
+      let hoursComplete=true;
+      for(let h=hour+3;h>=hour;h--){
+        if(finer.length+hourly.length>remainingCapacity){
+          hoursComplete=false;fineLimited=true;break;
+        }
+        const hFrom=dayStart+h*3600000,hTo=hFrom+3600000;
+        const hRange=new Date(hFrom).toISOString()+'..'+new Date(hTo-1).toISOString();
+        const part=await readWindow(hRange,hFrom,hTo,{budgeted:true,
+          maxItems:remainingCapacity-finer.length-hourly.length+1});
+        hourly.push(...part.items);
+        if(!part.complete){hoursComplete=false;fineLimited ||= part.limited;break;}
+      }
+      const hourlyIds=new Set(hourly.map(x=>x.id));
+      const recovered=[...blockIds].every(id=>hourlyIds.has(id));
+      const hourlyUnique=hourlyIds.size===hourly.length;
+      if(hoursComplete&&recovered&&hourlyUnique&&!fineLimited&&withinLimit()){
+        add(hourly);
+        if(!withinLimit()){fineComplete=false;fineLimited=true;break;}
+        continue;
+      }
+      // Incomplete refinement retains the coarse observations plus any
+      // verified hourly observations, but it can never claim completeness.
+      add(block.items);
+      add(hourly);
+      fineComplete=false;break;
+    }
+    const allBaselineRecovered=[...baselineIds].every(id=>fineIds.has(id));
+    const uniqueFine=fineIds.size===finer.length;
+    if(fineComplete&&allBaselineRecovered&&uniqueFine&&!broad.invalid)
+      return {items:finer,complete:true,limited:false,invalid:false};
+
+    // Preserve broad observations and verified finer observations. Never
+    // replace known records with an empty or incomplete narrow search.
+    const retained=new Map();
+    for(const row of [...broad.items,...finer])retained.set(row.id,row);
+    return {items:[...retained.values()],complete:false,
+      limited:fineLimited||!withinLimit(),invalid:broad.invalid};
+  }
+
+  const gathered=[];
+  let complete=true,capped=false,invalid=false;
+  for(const day of dateDays.slice().reverse()){
+    const remaining=WIDE_POLICY.maxRuns-gathered.length;
+    if(remaining<0){complete=false;capped=true;break;}
+    const dayResult=await collectDay(day,remaining);
+    invalid ||= dayResult.invalid===true;
+    if(!dayResult.complete)complete=false;
+    const recent=dayResult.items.filter(x=>{
+      const at=Date.parse(x?.created_at??'');
+      return Number.isFinite(at)&&at>=cutoff&&at<=now+60000;
+    });
+    gathered.push(...recent);
+    if(gathered.length>WIDE_POLICY.maxRuns||dayResult.limited){
+      complete=false;capped=true;break;
+    }
+  }
+
   const rank={completed:4,in_progress:3,waiting:2,queued:1,pending:0};
-  for(const batch of batches){
-    for(const run of batch.items){
-      if(!goodId(run?.id)){complete=false;continue;}
-      const prev=map.get(run.id);
-      if(prev){
-        complete=false;
-        if((rank[run.status]??-1)>(rank[prev.status]??-1))map.set(run.id,run);
-      }else map.set(run.id,run);
-    }
+  const map=new Map();
+  for(const run of gathered){
+    if(!goodId(run?.id)){complete=false;continue;}
+    const previous=map.get(run.id);
+    if(previous){
+      complete=false;
+      if((rank[run.status]??-1)>(rank[previous.status]??-1))map.set(run.id,run);
+    }else map.set(run.id,run);
   }
   const all=[...map.values()].sort((a,b)=>
     Date.parse(b.created_at)-Date.parse(a.created_at)||b.id-a.id);
-  if(all.length>WIDE_POLICY.maxRuns)complete=false;
-  return {items:all.slice(0,WIDE_POLICY.maxRuns),complete,
-    coverage:batches.map(x=>({status:x.status,count:x.items.length,
-      complete:x.complete}))};
+  if(all.length>WIDE_POLICY.maxRuns){complete=false;capped=true;}
+  complete=complete&&!capped&&!invalid&&all.length<=WIDE_POLICY.maxRuns;
+  return {
+    items:all.slice(0,WIDE_POLICY.maxRuns),
+    complete,
+    coverage:RUN_STATUS_PARTITIONS.map(status=>({
+      status,
+      count:all.filter(run=>run.status===status||run.conclusion===status).length,
+      complete
+    }))
+  };
 }
 async function readWorkflows(){
   const values=[];
