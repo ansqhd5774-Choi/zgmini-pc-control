@@ -79,6 +79,7 @@ async function inspectPublicNativeCandidate(EFFECT,{sourceRunId,ports}={}){
   const request=validateRequest(JSON.parse(scope.requestBytes.toString('utf8')),local);
   if(local.controlRepository!==REPO||local.sourceRepository!=='ansqhd5774-Choi/zgmini'||
      local.mutationsEnabled!==false||!Array.isArray(local.allowedActors)||
+     !Number.isSafeInteger(local.seats)||local.seats<1||
      !['runner-smoke','core-status'].includes(request.operation)||
      request.operation!==p.nativeAOperation||
      local.operations?.[request.operation]?.grade!=='A'||

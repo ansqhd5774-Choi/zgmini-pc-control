@@ -208,7 +208,7 @@ function nativeFixture(){
  const receiver=nativeFile(receiverPath,readFileSync(new URL('../'+receiverPath,import.meta.url)));
  const approvalBytes=Buffer.from(JSON.stringify({controlRepository:REPO,
   sourceRepository:'ansqhd5774-Choi/zgmini',mutationsEnabled:false,
-  allowedActors:['ansqhd5774-Choi'],operations:{'core-status':{grade:'A',resource:'light'}}}));
+  seats:6,allowedActors:['ansqhd5774-Choi'],operations:{'core-status':{grade:'A',resource:'light'}}}));
  const requestBytes=Buffer.from(JSON.stringify({schema:'ZGMINI_PC_JOB_V1',
   requestId:'pc-test-public-native-a',chatId:'chat-test-native-a',operation:'core-status',
   sourceRepository:'ansqhd5774-Choi/zgmini',sourceBranch:'main',sourceSha:'a'.repeat(40)}));
@@ -281,6 +281,26 @@ for(const [name,mutate,code] of [
  const x=nativeFixture();mutate(x);const r=await inspectPublicNativeACandidate(x);
  assert.equal(r.code,code);assert.notEqual(r.state,'CANDIDATE_ONLY');assertNoNativeAuthority(x,r);
 });
+
+// Candidate-only readiness must reject an A policy no existing seat can execute.
+for(const [name,seats] of [['missing',undefined],['zero',0],['negative',-1],['fractional',1.5],['string','6']]){
+ test('Public Native A rejects '+name+' seat count under exact re-attestation',async()=>{
+  const x=nativeFixture(),p=x.scope.policy,local=JSON.parse(x.scope.approvalBytes);
+  if(seats===undefined)delete local.seats;else local.seats=seats;
+  x.scope.approvalBytes=Buffer.from(JSON.stringify(local));
+  p.businessApprovalSha256=nativeDigest(x.scope.approvalBytes);
+  x.proof.policy=structuredClone(p);
+  x.proof.nativePolicySha256=nativeDigest(Buffer.from(JSON.stringify(p)));
+  const receiptBytes=Buffer.from(JSON.stringify({schema:'ZGMINI_PC_MAINTENANCE_RESULT_V1',
+   requestId:x.proof.installationRequestId,actualControllerSha:p.installedControllerSha,
+   targetControllerSha:p.installedControllerSha,status:'SUCCEEDED',protectedStateUnchanged:true,
+   ciNativeEffect:p.effect,ciNativePolicySha256:x.proof.nativePolicySha256}));
+  x.proof.installationReceiptSha256=nativeDigest(receiptBytes);
+  x.ports.getJson=async()=>nativeFile(x.proof.installationReceiptPath,receiptBytes);
+  const r=await inspectPublicNativeACandidate(x);
+  assert.equal(r.code,'PUBLIC_NATIVE_A_FIXED_OPERATION_DENIED');assertNoNativeAuthority(x,r);
+ });
+}
 
 function writerFixture(){
  const x=nativeFixture(),p=x.scope.policy;
