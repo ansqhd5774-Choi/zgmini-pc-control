@@ -229,10 +229,10 @@ test('direct handoff workflow grants only the original permissions to each admit
 test('Public intake, progress and return require exact Owner repository and Issue identities',()=>{
  const yaml=read('agent-handoff.yml');
  for(const name of ['route-sanitized-incident','record-verified-return','record-work-progress']){
-  const start=yaml.indexOf('  '+name+':\\n');
+  const start=yaml.indexOf('  '+name+':\n');
   assert.notEqual(start,-1,name+' job missing');
   const tail=yaml.slice(start+1);
-  const next=tail.search(/\\n  [a-z][a-z0-9-]*:\\n/);
+  const next=tail.search(/\n  [a-z][a-z0-9-]*:\n/);
   const block=next<0?tail:tail.slice(0,next);
   for(const required of [
    "github.repository == 'ansqhd5774-Choi/zgmini-pc-control'",
@@ -242,7 +242,7 @@ test('Public intake, progress and return require exact Owner repository and Issu
    'github.event.issue.user.id == 327938088',
    "vars.ZGMINI_AGENT_HANDOFF_ENABLED == 'true'"
   ]) assert.ok(block.includes(required),name+' missing '+required);
-  assert.match(block,/runs-on: \\[self-hosted, Windows, X64, zgmini-handoff-ci-isolated\\]/);
-  assert.doesNotMatch(block,/contents: write|actions: write|pull-requests: write|secrets\\./);
+  assert.match(block,/runs-on: \[self-hosted, Windows, X64, zgmini-handoff-ci-isolated\]/);
+  assert.doesNotMatch(block,/contents: write|actions: write|pull-requests: write|secrets\./);
  }
 });
