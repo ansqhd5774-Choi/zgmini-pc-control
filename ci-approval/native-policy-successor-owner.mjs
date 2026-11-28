@@ -189,7 +189,7 @@ export function review4135ConsumedActiveGeneration({
   dispatch=JSON.parse(Buffer.from(dispatchBytes).toString('utf8'));
  }catch{stop('JSON')}
  need(Buffer.isBuffer(proofBytes)&&proofBytes.length<=65536&&
-  Buffer.from(JSON.stringify(proof)+'\\n').equals(proofBytes),
+  Buffer.from(JSON.stringify(proof)+'\n').equals(proofBytes),
   'NATIVE_POLICY_ACTIVE_GENERATION_PROOF_BYTES_STOP');
  need(Buffer.isBuffer(receiptBytes)&&receiptBytes.length<=65536&&
   hash(receiptBytes)===proof.installationReceiptSha256&&
