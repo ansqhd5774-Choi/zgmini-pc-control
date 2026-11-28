@@ -12,6 +12,11 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+# Replace only superseded PR fixture runs, not independent manual requests.
+concurrency:
+  group: issue-lifecycle-fixtures-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('manual-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   lifecycle-fixtures:
     runs-on: ubuntu-latest

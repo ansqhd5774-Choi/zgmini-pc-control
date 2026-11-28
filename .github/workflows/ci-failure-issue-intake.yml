@@ -33,6 +33,17 @@ jobs:
       github.repository == 'ansqhd5774-Choi/zgmini-pc-control' &&
       (github.event.repository.private == true || github.event.repository.private == false) &&
       github.event.workflow_run.head_repository.full_name == github.repository &&
+      (github.event.workflow_run.event == 'pull_request' ||
+       github.event.workflow_run.event == 'push' ||
+       github.event.workflow_run.event == 'workflow_dispatch') &&
+      github.event.workflow_run.status == 'completed' &&
+      (github.event.repository.private == true ||
+       (github.event.repository.id == 1442936296 &&
+        github.event.workflow_run.repository.id == 1442936296 &&
+        github.event.workflow_run.repository.full_name == github.repository &&
+        github.event.workflow_run.repository.private == false &&
+        github.event.workflow_run.head_repository.id == 1442936296 &&
+        github.event.workflow_run.head_repository.private == false)) &&
       (github.event.workflow_run.conclusion == 'failure' ||
        github.event.workflow_run.conclusion == 'timed_out')
     runs-on: ubuntu-24.04

@@ -353,3 +353,22 @@ test('Host inventory PRs do not share an empty Issue queue and source tests have
 
 // Exercise the exact closed-receipt replay contract in the existing hosted suite.
 import './ci-failure-issue-replay.test.mjs';
+
+
+test('offline issue lifecycle fixtures isolate PR supersession from manual dispatch',()=>{
+ const yml=fs.readFileSync(new URL('../.github/workflows/issue-lifecycle-eligibility-ci.yml',import.meta.url),'utf8');
+ assert.ok(yml.includes("group: issue-lifecycle-fixtures-"+String.fromCharCode(36)+"{{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('manual-{0}', github.run_id) }}"));
+ assert.ok(yml.includes("cancel-in-progress: "+String.fromCharCode(36)+"{{ github.event_name == 'pull_request' }}"));
+ assert.match(yml,/^  workflow_dispatch:/m);
+ assert.match(yml,/^  contents: read$/m);
+ assert.doesNotMatch(yml,/self-hosted|issues: write/);
+});
+
+test('failure intake excludes ineligible events and public repository mismatches before runner allocation',()=>{
+ const yml=fs.readFileSync(new URL('../.github/workflows/ci-failure-issue-intake.yml',import.meta.url),'utf8');
+ const guard=yml.split('    if: >-\n')[1].split('    runs-on:')[0];
+ for(const event of ['pull_request','push','workflow_dispatch'])assert.ok(guard.includes("github.event.workflow_run.event == '"+event+"'"));
+ for(const condition of ["github.event.workflow_run.status == 'completed'","github.event.workflow_run.repository.id == 1442936296","github.event.workflow_run.repository.full_name == github.repository","github.event.workflow_run.repository.private == false","github.event.workflow_run.head_repository.id == 1442936296","github.event.workflow_run.head_repository.private == false","github.event.repository.private == true ||"])
+  assert.ok(guard.includes(condition),condition);
+ assert.match(yml,/    concurrency:\n      group: ci-failure-issue-intake\n      queue: max\n      cancel-in-progress: false/);
+});
