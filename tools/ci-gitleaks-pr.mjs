@@ -28,7 +28,9 @@ export function summarizeFindingMetadata(output){
     const normalized=filePath.startsWith('./')?filePath.slice(2):filePath;
     if(!RULE_ID.test(ruleId)||!SAFE_REPO_PATH.test(normalized)||
        normalized.startsWith('/')||normalized.split('/').some(part=>!part||part==='.'||part==='..')||
-       !/^[1-9][0-9]{0,6}$/.test(startLine))
+       !/^[1-9][0-9]{0,6}$/.test(startLine)||
+       !/^[a-f0-9]{40}:[A-Za-z0-9._/-]{1,240}:[a-z][a-z0-9-]{0,79}:[1-9][0-9]{0,6}$/.test(fingerprint)||
+       !fingerprint.endsWith(':'+normalized+':'+ruleId+':'+startLine))
       throw Error('GITLEAKS_REPORT_UNSAFE');
     return {ruleId,file:normalized,line:Number(startLine),fingerprint};
   });
@@ -101,7 +103,7 @@ export function scanPr(){
     // The official reporter writes rule IDs only to captured stdout, never to
     // an Actions log or a file containing raw findings. Template is inert.
     const template=path.join(folder,'gitleaks-rule-only.tmpl');
-    fs.writeFileSync(template,'{{range .}}{{.RuleID}}\t{{.File}}\t{{.StartLine}}\n{{end}}',{flag:'wx',mode:0o600});
+    fs.writeFileSync(template,'{{range .}}{{.RuleID}}\t{{.File}}\t{{.StartLine}}\t{{.Fingerprint}}\n{{end}}',{flag:'wx',mode:0o600});
     for(const logOptions of publicMergeLogOptions(range)){
     const scan=spawnSync(exe,['git','--redact=100','--no-banner','--no-color',
       `--exit-code=${GITLEAKS_FINDINGS_EXIT_CODE}`,'--report-format=template',`--report-template=${template}`,'--report-path=-',`--log-opts=${logOptions}`],{
