@@ -276,6 +276,34 @@ test('a saturated UTC day is recovered by disjoint four-hour windows',async()=>{
  assert.ok(calls.length<=32,'ten broad pages plus bounded four-hour and empty-day reads');
 });
 
+test('an overfull four-hour interval is recovered by disjoint hourly partitions',async()=>{
+ const time=Date.parse('2026-11-16T15:00:00Z'),day='2026-11-16';
+ const data=[];
+ for(let hour=12;hour<16;hour++)for(let i=0;i<300;i++)
+  data.push({id:80000+(hour-12)*300+i,
+   created_at:new Date(Date.parse(day+'T00:00:00Z')+hour*3600000+i*10000).toISOString(),
+   status:'completed',conclusion:'failure'});
+ const calls=[];
+ const requestRuns=async resource=>{
+  calls.push(resource);
+  const q=new URL(resource,'https://api.github.com/').searchParams;
+  const created=q.get('created'),page=Number(q.get('page'));
+  let rows;
+  if(created.includes('..')){
+   const [from,to]=created.split('..');
+   rows=data.filter(x=>x.created_at>=from&&x.created_at<=to);
+  }else rows=data.filter(x=>x.created_at.slice(0,10)===created);
+  rows.sort((a,b)=>b.created_at.localeCompare(a.created_at)||b.id-a.id);
+  return {workflow_runs:rows.slice((page-1)*100,page*100)};
+ };
+ const result=await recentRuns(time,requestRuns);
+ assert.equal(result.complete,true);
+ assert.equal(result.items.length,1200);
+ assert.equal(new Set(result.items.map(x=>x.id)).size,1200);
+ assert.equal(result.coverage.find(x=>x.status==='failure').count,1200);
+ assert.ok(calls.length<=40,'the saturated four-hour interval is recovered with bounded hourly reads');
+});
+
 test('failed finer partitions preserve known broad records and keep the day incomplete',async()=>{
  const time=Date.parse('2026-11-16T15:00:00Z'),day='2026-11-16';
  const data=Array.from({length:1080},(_,i)=>({
