@@ -138,7 +138,10 @@ test('public Writer B seal remains bound to exact independent execution opt-in',
 test('#4135 paid MarketParquet four-file manifest is exact native B scope, never an execution grant',()=>{
  // Historical request reconstructed for source-only validation, not replayed.
  const p='approvals/writer-updates/us-breadth-paid-r2-guarded-fourfile-natural-idle-20261127.json';
- const bytes=fs.readFileSync(new URL('../'+p,import.meta.url));
+ // Git for Windows may materialize this tracked UTF-8 JSON as CRLF. The
+ // approval pins the canonical Git blob bytes, not platform checkout bytes.
+ const bytes=execFileSync('git',['-C',path.resolve('.'),'cat-file','blob',`HEAD:${p}`],{
+  encoding:'buffer',windowsHide:true,env:isolatedGitEnvironment(process.env)});
  const digest='c4f58408f4360f7d03b9c359cda78ce4602c447d86ff15ad538cdb57d820acda';
  assert.equal(hash(bytes),digest);
  const original={schema:'ZGMINI_PC_WRITER_SOURCE_B_REQUEST_V1',
