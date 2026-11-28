@@ -280,3 +280,45 @@ PR #4572는 현재 Draft/OPEN이며 exact fingerprint exception은 Public Secret
 - No Writer install, Controller change, policy/ACL/Proof/Claim/backup mutation, host operation or Actions variable change was performed.
 - The reconciliation function's output remains non-authorizing: no next request, install, dispatch or reexecution permission.
 
+
+## 2026-11-29 최신 이슈·보안 PR 후속 작업
+
+### Security PR #4572 / #4576 병합 확인
+
+- Latest main after these merges: `b6cc7bd6805cefa8e4a850cb4457f067dd6f3165`.
+- PR #4572 merged: `903312b5940e253de97a760fa60eccb023ff29b0`. Effective change remains exact single `.gitleaksignore` fingerprint `6a0fb44bd2c5e5899f9b7b55faebaeaf86c1352f:ci-approval/native-policy-install.mjs:generic-api-key:251`; no wildcard/rule-wide/path-wide exception.
+- PR #4576 merged: final merge SHA `b6cc7bd6805cefa8e4a850cb4457f067dd6f3165`. Gitleaks safe metadata changes are in main.
+- #4571 and #4567 were separately commented and closed because their original Gitleaks finding matches the exact fingerprint in the merged ignore entry; exact-head Public Secret Scan [46171471674](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/46171471674) passed.
+- #4566 remains OPEN: its sanitized result exposed only generic-api-key and did not reveal path/line/fingerprint. Do not assume it is the same finding or broaden the ignore.
+
+### Zizmor sanitized rule-ID fallback — PR #4599
+
+- Public Workflow Audit failure #4597's sanitizer could not extract rule IDs because its full location validator rejected an unsafe/incomplete location object, then attempted to parse JSON output as plain diagnostics.
+- Created [PR #4599](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/4599), head `92b964d4c212399743a67eb18cf681b1691a69b6`.
+- The new fallback parses the JSON-v1 flat array, validates each rule ID against a fixed allowlist pattern and emits only rule IDs when location metadata is unsafe. Descriptions, paths, snippets, feature text and raw JSON are never printed. Invalid JSON/invalid IDs remain fail-closed.
+- [Public Secret Scan 46172866531](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/46172866531) SUCCESS; Gitleaks tests 8/8 PASS and lint PASS.
+- [C996 46172866521](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/46172866521) SUCCESS; Zizmor metadata tests 8/8 PASS. The audit itself reported `ZIZMOR_NO_CHANGED_WORKFLOWS` because this PR changes JS/tests only; it did not rerun #4581 workflow findings.
+- #4597 remains OPEN pending independent review/merge of #4599 and exact #4581 rerun.
+
+### Public Agent Handoff PR #4581 — current blockers
+
+- Latest PR head under review: `6b4ff4266171d4a8108d12571274fe1853d08258`.
+- The Agent Handoff suite itself passes 426/426 in Source Tests Run [46172212059](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/46172212059).
+- Native A preview suite still fails 4/235 because the modified `.github/workflows/controller-maintenance-source-tests.yml` blob `b6507d1efbd87b44eb1752f4ec6ec43e87260776` differs from the reviewed blob pin `4f48158141dc5a63c2b2554a1e3f04fd4f71df66` in `public-completed-run-observe.mjs`. #4598 stays OPEN. Required: exact reviewed-blob transition with tests, or relocate the new test invocation without changing the pinned workflow. Do not loosen exact equality.
+- Public Workflow Audit Run [46172212040](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/46172212040) failed with Zizmor status 1 and the prior sanitizer printed only `ZIZMOR_FINDING_RULE_IDS_UNAVAILABLE`. #4597 stays OPEN pending #4599 then a fresh exact-head audit.
+- Public Secret Scan Run 46172212050 and Windows PowerShell parse succeeded.
+- PR #4581 remains OPEN. No self-hosted Runner Group, Actions variable, PC or Writer enablement was changed.
+
+### PR #4396 latest-base sync
+
+- Branch `codex/native-writer-4135-powershell-parser-guard-20261128` synchronized to main `b6cc7bd6805cefa8e4a850cb4457f067dd6f3165`.
+- Exact HEAD `21c1c172bd04b55430515b57211f65540f32238b`; ahead 9 / behind 0; two test files / 69 additions.
+- Source Tests, Windows PowerShell 5.1 parse, Public Secret Scan, C996 checks are in progress at the time of this ledger update. PR remains OPEN.
+- No installer body, Writer, Controller, PC or Actions variable was changed by this sync.
+
+### Additional incident lifecycle closure
+
+- #4582, #4585, #4586, #4587, #4589, #4594, #4596 closed after final main regression [46171937602](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/46171937602) passed Native Successor Owner tests 11/11 and Source Tests, Windows parser, Public Secret Scan and C996 all succeeded.
+- #4592 closed after current #4581 head run [46172212059](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/46172212059) showed Agent Handoff suite 426/426 PASS; its unrelated Native A workflow blob and Zizmor blockers remain in #4598/#4597.
+- #4598 and #4597 remain OPEN with distinct causes. #4566 remains OPEN pending exact fingerprint.
+- Main and operations: no Runner Group, Actions variables, PC, Writer, Controller, policy, ACL, Proof, Claim or install effect was changed in this follow-up.
