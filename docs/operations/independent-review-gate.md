@@ -1,0 +1,78 @@
+# Independent PR Review Gate
+
+Status: **proposal / enforcement pending repository ruleset configuration**
+
+Owner: Issues lifecycle manager  
+Created: 2026-11-29  
+Base at creation: `8b00421d8da093138b4a67b86afe8819a450d2a9`
+
+## 1. Why this gate exists
+
+A successful CI run proves that the configured checks passed for a commit. It does not prove that a person independent of the author reviewed the change.
+
+Two recent merged PRs demonstrate the gap:
+
+| PR | Scope | Formal review submissions | Inline review threads | CI / merge evidence |
+|---|---|---:|---:|---|
+| [#4396](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/4396) | Owner PowerShell parser regression tests | 0 | 0 | Exact-head Source Tests, Windows PowerShell parser, Public Secret Scan and C996 passed; merged at `987f83158cc4b1c5cfac02b3be09a91c21e757b8` |
+| [#4641](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/4641) | Wide Scout Actions API inventory optimization | 0 (recorded in PR closeout) | Not reported | Corrected-head Source Tests, C996 and Secret Scan passed; merged at `8b00421d8da093138b4a67b86afe8819a450d2a9` |
+
+These are process-control findings, not evidence that either merged change is defective.
+
+## 2. Required review contract
+
+For every non-draft pull request targeting `main`:
+
+1. Require at least **one formal APPROVED review** from a reviewer other than the PR author.
+2. Do not count issue comments, inline comments without an approval decision, requested-reviewer entries, CI results, or author self-approval as an approval.
+3. The approval must apply to the current PR head. Any new commit after approval must dismiss stale approval or require a fresh approval.
+4. Require all designated status checks for the current head to pass before merge.
+5. For changes to security controls, approval/authorization, Runner or Controller execution, Writer installation, policy, ACL, Proof, Claim, secrets, or repository permissions, require a reviewer with relevant ownership/maintainer responsibility. The PR author cannot satisfy this requirement.
+6. Record the reviewer login, review state, reviewed commit SHA, review timestamp, and the final merge commit in the PR closeout.
+7. If the repository cannot produce an eligible independent reviewer, leave the PR open; do not silently waive the gate.
+
+## 3. GitHub repository settings required
+
+A repository administrator must configure a ruleset or branch protection rule targeting `main`:
+
+- Require a pull request before merging.
+- Require at least one approving review.
+- Dismiss stale pull request approvals when new commits are pushed.
+- Require approval of the most recent reviewable push by someone other than the person who pushed it, where supported.
+- Require all designated status checks.
+- Restrict bypass permissions to explicitly named administrators/roles; document any bypass.
+- Confirm the rule applies to administrators if that is the repository's intended governance policy.
+
+**Not applied by this change:** The connected GitHub operations available to this task do not expose branch-protection/ruleset read or write operations. Therefore this document does not claim that the settings above are active. An administrator must apply them in repository Settings and provide a readback/export proving the effective rule.
+
+## 4. Merge-time evidence checklist
+
+- [ ] PR is not draft.
+- [ ] At least one formal APPROVED review exists.
+- [ ] Approver login differs from PR author.
+- [ ] Approval's commit SHA equals current PR head SHA.
+- [ ] No later commit invalidated the approval.
+- [ ] Required CI checks for current head are successful.
+- [ ] Required ownership/security review is satisfied for sensitive scope.
+- [ ] Effective main ruleset/branch protection was read back and covers this PR.
+- [ ] Closeout records the review and merge evidence.
+
+A missing item means **REVIEW_GATE_BLOCKED**. Do not merge based only on green CI.
+
+## 5. Current evidence and work ledger
+
+| Item | Status | Evidence / next action |
+|---|---|---|
+| #4396 retrospective review audit | Complete: zero formal approvals and zero inline threads | GitHub review and thread APIs returned empty arrays |
+| #4641 retrospective review audit | Complete: closeout records zero formal review submissions | [PR #4641 closeout](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/4641) |
+| Review contract documented | Complete in this branch | This file |
+| Main branch protection/ruleset readback | Blocked | Requires repository administrator settings access |
+| Main branch protection/ruleset configuration | Not applied | Requires administrator action |
+| Independent review workflow automation | Not implemented | Design only after effective ruleset and supported API/permissions are confirmed |
+| Verification after settings change | Pending | Read back rule and test an unapproved PR is blocked from merge |
+
+## 6. Safety boundaries
+
+This policy change does not authorize or perform any Windows installation, Writer or Controller operation, Runner modification, Actions variable/secret change, policy/ACL/Proof/Claim mutation, schedule change, or workflow dispatch.
+
+The retrospective review count must remain truthful: #4396 was merged after CI validation, but no formal independent review submission was recorded. Do not rewrite history or manufacture an approval.
