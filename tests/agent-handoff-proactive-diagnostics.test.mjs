@@ -485,10 +485,11 @@ test('Public scheduled Proactive Diagnostics accepts exact trusted repository co
   assert.throws(()=>validateScoutEvent({...event,schedule:'* * * * *'},env),/SCHEDULE_STOP/);
   const workflow=readFileSync(new URL('../.github/workflows/agent-handoff-proactive-diagnostics.yml',import.meta.url),'utf8');
   assert.match(workflow,/github\.repository_id == '1442936296'/);
+  assert.match(workflow,/github\.repository_owner == 'ansqhd5774-Choi'/);
   assert.match(workflow,/github\.repository_owner_id == '327938088'/);
   assert.match(workflow,/github\.actor == 'ansqhd5774-Choi'/);
-  assert.doesNotMatch(workflow,/github\.event\\.repository\\.(?:private|id|owner\\.id)/);
-});;
+  assert.doesNotMatch(workflow,/github\.event\.repository\.(?:private|id|owner\.id)/);
+});
 
 test('Public Proactive Diagnostics admission requires exact Owner issue provenance',()=>{
  const event={repository:{full_name:REPO,id:1442936296,private:false,owner:{id:327938088,login:OWNER}},
