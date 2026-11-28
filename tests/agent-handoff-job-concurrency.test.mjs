@@ -250,11 +250,11 @@ test('Public intake, progress and return require exact Owner repository and Issu
 test('scheduled jobs use trusted repository context while preserving each existing cron',()=>{
  for(const {file,cron} of workflows){
   const yaml=read(file);
-  assert.match(yaml,/github\\.repository_id == '1442936296'/);
-  assert.match(yaml,/github\\.repository_owner == 'ansqhd5774-Choi'/);
-  assert.match(yaml,/github\\.repository_owner_id == '327938088'/);
-  assert.match(yaml,/github\\.actor == 'ansqhd5774-Choi'/);
-  assert.doesNotMatch(yaml,/github\\.event\\.repository\\.(?:private|id|owner\\.id)/);
+  assert.match(yaml,/github\.repository_id == '1442936296'/);
+  assert.match(yaml,/github\.repository_owner == 'ansqhd5774-Choi'/);
+  assert.match(yaml,/github\.repository_owner_id == '327938088'/);
+  assert.match(yaml,/github\.actor == 'ansqhd5774-Choi'/);
+  assert.doesNotMatch(yaml,/github\.event\\.repository\\.(?:private|id|owner\\.id)/);
   assert.ok(yaml.includes("- cron: '"+cron+" * * * *'"));
  }
 });
