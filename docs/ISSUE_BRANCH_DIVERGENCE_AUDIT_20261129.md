@@ -67,3 +67,33 @@
 - 기존 PC 요청 재실행: 0.
 - Issue 상태 변경 및 PR 병합: 0.
 - 본 문서의 작성은 전수조사·운영 정상화의 완료로 계산하지 않는다.
+
+## 최신 Open Issue/PR 1차 스냅샷 — 2026-11-29
+
+조회는 GitHub REST `issues?state=open&per_page=100&sort=created&direction=desc` 및 `pulls?state=open&per_page=100&sort=created&direction=desc`를 사용했다. Issue 응답은 100건 상한의 첫 페이지이며 전체 Open Issue 총수로 간주하지 않는다. Open PR은 6건 전부 반환됐다.
+
+### 최신 Open Issue 표본
+
+최신 생성 Issue는 #4575, #4574, #4573이며 모두 자동 생성된 CI 인시던트 기록이다. 이어서 #4572는 PR #4572의 PR-issue 표현이다. #4571, #4570, #4569, #4567, #4566, #4564, #4563, #4560 등이 자동 생성 CI 기록이다. CI Issue는 원본 Run/Attempt/Job/Step와 최종 로그를 대조하기 전에는 같은 원인의 중복으로 종결하지 않는다.
+
+### Open PR 6건
+
+| PR | 담당 범위 | 현재 상태 | 이슈 담당자 조치 |
+|---|---|---|---|
+| #4572 | Gitleaks 단일 fingerprint 허용 목록 | OPEN, Draft, mergeable=true | 정확한 fingerprint·scanner 증거 독립 검토. 보안 담당 변경을 임의 수정하지 않음 |
+| #4549 | Secret Scan/Zizmor 안전한 finding 위치 출력 | OPEN, Draft, mergeable=true | 민감값 비노출 및 fail-closed 검토 후 담당자 결과 확인 |
+| #4539 | Writer B Receiver 실패의 공유 CI intake 편입 및 Git 환경 보호 | OPEN, Draft, mergeable=true | 워크플로우 담당자 소유. 정확 HEAD 검증 결과와 intake 중복 처리 계약 확인 |
+| #4535 | #4135 successor UUID 310c8035-7cbb-4158-afde-f759a95c852b 단회 source event | OPEN, non-Draft, mergeable=false | 본문 금지사항 준수. 수동 merge/dispatch/replay/새 UUID 발행 금지. 실제 기존 Publisher/Receiver 및 JSON/TXT 결과만 대조 |
+| #4463 | 과거 #4135 예약 UUID db6a4814-d8ea-5343-9539-cf797835c231 전용 | OPEN, non-Draft, mergeable=false | 기존 요청 소비 이력과 원본 증거 대조. 재실행 금지 |
+| #4396 | #4135 Owner PowerShell installer parse regression | OPEN, non-Draft, mergeable=false | Native Writer 소유 범위. 설치 실행 없이 source/test 결과만 검토 |
+
+위 PR의 head SHA는 각각 #4572 04ce82d6daa729be9f9674b0c75ac87dcbb41493, #4549 aae2c1e8a2bc9396f5278dcdb6995e002778e6b9, #4539 c0dc443af4d23e051fcb5d846aabdd4d58872cf2, #4535 b844f13a5b65144a2a7f341961917bc0c01952fa, #4463 55e40e183d5d85fa4897e6449f3c8a13161f9adf, #4396 52020daa809922701bcca6fe31db48f1dd46bf1a.
+
+### 판정 제한 및 다음 이슈 작업
+
+- PR metadata의 mergeable=false는 충돌/병합 불가 상태의 원인 상세를 뜻하지 않는다. 파일 diff와 최신 base/head 비교를 더 확인해야 한다.
+- Combined commit status endpoint는 위 6개 HEAD에 대해 개별 status 항목을 반환하지 않았다. 이를 CI 성공·실패 또는 Checks 미실행의 증거로 취급하지 않는다. 다음에는 각 PR의 Check Runs/Workflow Runs/Job 로그를 exact head SHA로 재조회한다.
+- 이번 1차 Issue 조회는 첫 100건이므로 전체 페이지·기간 분할 및 PR 제외 필터를 적용한 추가 회수가 필요하다.
+- 자동 생성 CI 이슈를 종료하기 전에는 관련 Run/Attempt의 실제 conclusion, 실패 Job/Step, issue marker 중복 여부, 기존 실패 원장과의 연결을 확인한다.
+- 다른 담당자의 PR은 소스 수정·merge·dispatch를 하지 않는다. 이슈 담당자는 evidence review, 원본 Issue/PR lifecycle 정합 및 명시적으로 인수한 문제만 직접 수정한다.
+
