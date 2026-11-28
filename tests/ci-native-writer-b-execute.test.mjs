@@ -422,12 +422,11 @@ test('#4135 pinned approval uses exact Git blob despite clean CRLF checkout conv
  }).trim();
  const commit=(message)=>git('-c','user.name=Fixture',
   '-c','user.email=fixture@example.invalid','-c','commit.gpgsign=false','commit','-m',message);
- git('init');git('config','core.autocrlf','false');
+ git('init');git('config','core.autocrlf','true');
  git('add',relative);commit('pin original LF reviewed bytes');
  assert.deepEqual(safeApprovedManifest(root,relative),approval);
  // Simulate Git for Windows core.autocrlf checkout without altering the
  // immutable reviewed blob. Git considers this materialized file clean.
- git('config','core.autocrlf','true');
  fs.unlinkSync(filename);
  git('checkout-index','--force','--',relative);
  assert.equal(git('status','--porcelain','--untracked-files=no'),'');
