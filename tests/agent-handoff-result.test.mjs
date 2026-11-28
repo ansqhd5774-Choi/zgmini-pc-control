@@ -114,7 +114,10 @@ async function simulate({lostComment = false, collision = false, unauthorized = 
   invalidOriginalAuthor = false, wrongOriginalRequest = false,
   originPostFailsOnce = false, writerOrigin = false, wrongWriterSource = false,
   centralAckLost = false, originAckLost = false, partialCentral = false,
-  partialOrigin = false, priorCentralResult = false, priorOriginResult = false} = {}) {
+  partialOrigin = false, priorCentralResult = false, priorOriginResult = false,
+  publicOwnerEvent = false, publicRepositoryId = 1442936296,
+  publicOwnerId = 327938088, publicIssueAuthorId = 327938088,
+  publicIssueBot = false, publicIdentityRejected = false} = {}) {
   let {handoff, result, pr, run} = setup();
   if (botOrigin) {
     const candidate = structuredClone(handoff);
@@ -129,14 +132,29 @@ async function simulate({lostComment = false, collision = false, unauthorized = 
     handoff = parseHandoff(JSON.stringify(candidate));
     result.fingerprint = fingerprintHandoff(handoff);
   }
+  if (publicOwnerEvent) {
+    const candidate = structuredClone(handoff);
+    candidate.origin.repository = 'ansqhd5774-Choi/zgmini-pc-control';
+    handoff = parseHandoff(JSON.stringify(candidate));
+    result.fingerprint = fingerprintHandoff(handoff);
+  }
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'zgmini-handoff-result-'));
   const eventPath = path.join(temp, 'event.json');
-  fs.writeFileSync(eventPath, JSON.stringify({action: 'created', repository: {full_name: 'ansqhd5774-Choi/zgmini-pc-control', id: 1442936296, private: true, owner: {id: 327938088, login: 'ansqhd5774-Choi'}},
+  const repository = publicOwnerEvent
+    ? {full_name:'ansqhd5774-Choi/zgmini-pc-control',id:publicRepositoryId,
+       private:false,owner:{id:publicOwnerId,login:'ansqhd5774-Choi'}}
+    : {full_name:'ansqhd5774-Choi/zgmini-pc-control',id:1442936296,
+       private:true,owner:{id:327938088,login:'ansqhd5774-Choi'}};
+  const issueLogin = untrustedIssueAuthor ? 'untrusted-user' :
+    (publicIssueBot || botOrigin) ? 'github-actions[bot]' : 'ansqhd5774-Choi';
+  const issueUser = {login:issueLogin,
+    ...(!publicIssueBot && !untrustedIssueAuthor && !botOrigin && publicOwnerEvent
+      ? {id:publicIssueAuthorId} : {})};
+  fs.writeFileSync(eventPath, JSON.stringify({action: 'created', repository,
     issue: {number: 2001, title: botBadTitle ? 'incorrect title' :
       `agent-handoff ${handoff.incidentId}`, labels: [{name: 'agent-handoff'}],
-      user: {login: untrustedIssueAuthor ? 'untrusted-user' :
-        botOrigin ? 'github-actions[bot]' : 'ansqhd5774-Choi'},
-      body: JSON.stringify(handoff)}, comment: {body: JSON.stringify(result), user: {login: 'ansqhd5774-Choi'}}}));
+      user: issueUser, body: JSON.stringify(handoff)},
+    comment: {body: JSON.stringify(result), user: {login: 'ansqhd5774-Choi'}}}));
   const originalToken = process.env.GITHUB_TOKEN;
   const originalFetch = globalThis.fetch;
   const seen = [];
@@ -172,7 +190,8 @@ async function simulate({lostComment = false, collision = false, unauthorized = 
     issue_url:originIssueUrl,
     body:`HANDOFF_ORIGIN_RESULT_RECORDED\nresultId: ${result.resultId}\ndigest: ${resultDigest(result)}\nincidentId: ${result.incidentId}\nhandoffIssue: 2001`});
   const originalIssue = {number: 1009,
-    user: {login: invalidOriginalAuthor ? 'untrusted-user' : 'ansqhd5774-Choi'},
+    user: {login: invalidOriginalAuthor ? 'untrusted-user' : 'ansqhd5774-Choi',
+      ...(publicOwnerEvent && !invalidOriginalAuthor ? {id:327938088} : {})},
     title: writerOrigin ? 'pc-writer-source-install' : 'pc-job',
     labels: [{name: writerOrigin ? 'pc-writer-b-install' : 'pc-job'}],
     body: JSON.stringify(writerOrigin ? {schema: 'ZGMINI_PC_WRITER_SOURCE_B_REQUEST_V1',
@@ -222,7 +241,8 @@ async function simulate({lostComment = false, collision = false, unauthorized = 
   const env = {GITHUB_EVENT_PATH: eventPath, GITHUB_REPOSITORY: 'ansqhd5774-Choi/zgmini-pc-control',
     GITHUB_EVENT_NAME: 'issue_comment', GITHUB_ACTOR: unauthorized ? 'unknown-user' : 'ansqhd5774-Choi'};
   try {
-    if (unauthorized) await assert.rejects(runResultBroker(env), /RESULT_EVENT_NOT_ALLOWED/);
+    if (unauthorized || publicIdentityRejected)
+      await assert.rejects(runResultBroker(env), /RESULT_EVENT_NOT_ALLOWED/);
     else if (untrustedIssueAuthor) await assert.rejects(runResultBroker(env), /RESULT_EVENT_NOT_ALLOWED/);
     else if (botBadTitle || botForeignOrigin || botMissingEvidence)
       await assert.rejects(runResultBroker(env), /RESULT_BOT_INCIDENT_BINDING_STOP/);
@@ -258,7 +278,7 @@ async function simulate({lostComment = false, collision = false, unauthorized = 
     }
     else { await runResultBroker(env); await runResultBroker(env);
       assert.deepEqual(seen, botOrigin ? ['comment', 'origin-comment'] : ['comment']); }
-    if (unauthorized || untrustedIssueAuthor || botBadTitle || botForeignOrigin ||
+    if (unauthorized || publicIdentityRejected || untrustedIssueAuthor || botBadTitle || botForeignOrigin ||
         botMissingEvidence || collision || invalidOriginalAuthor || wrongOriginalRequest)
       assert.deepEqual(seen, []);
   } finally {
@@ -420,3 +440,11 @@ test('public return stops on a public API 404 without a GitHub write',
   async () => simulatePublicFeature({publicMissing: true}));
 test('public return stops on a public API timeout without a GitHub write',
   async () => simulatePublicFeature({publicTimeout: true}));
+
+test('Public result return requires exact repository and Owner-authored handoff Issue',async()=>{
+  await simulate({publicOwnerEvent:true});
+  await simulate({publicOwnerEvent:true,publicRepositoryId:1,publicIdentityRejected:true});
+  await simulate({publicOwnerEvent:true,publicOwnerId:1,publicIdentityRejected:true});
+  await simulate({publicOwnerEvent:true,publicIssueAuthorId:1,publicIdentityRejected:true});
+  await simulate({publicOwnerEvent:true,publicIssueBot:true,publicIdentityRejected:true});
+});
