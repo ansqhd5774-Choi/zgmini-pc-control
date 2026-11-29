@@ -161,7 +161,9 @@ test('late-run source is inert until existing Controller B receiver pin is separ
  assert.match(y,/vars\.ZGMINI_CI_CONTROLLER_B_ENABLED == 'true'/);
  assert.doesNotMatch(y,/vars\.ZGMINI_CI_CONTROLLER_B_POLICY != ''/);
  assert.match(y,/ref: cfe57f3d720219613c87eff21338de0d35edbf6b/);
- assert.match(publisher,/return publishLateOwnerMergedControllerApproval\(event,opts\)/);
+ assert.match(publisher,/if\(eventName!=='push'\)return \{state:'DISABLED',code:'CI_PUBLICATION_EVENT_RETIRED'/);
+ assert.doesNotMatch(publisher,/return publishLateOwnerMergedControllerApproval\(event,opts\)/);
+ assert.doesNotMatch(y,/workflow_run:/);
  assert.doesNotMatch(y,/workflow_dispatch:|schedule:/);
 });
 function publicationFixture(){
