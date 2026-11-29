@@ -949,3 +949,12 @@ Issue 정정 댓글: https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues
 - Current exact-head Windows Source Run `46287311913`: SUCCESS, 54/54 PASS / 0 FAIL / 0 SKIP.
 - Current exact-head Intake Run `46287311897`: SUCCESS; focused 501 / 496 PASS / 0 FAIL / 5 SKIP; Controller evidence 210/210 PASS; Maintenance Preflight 54/54 PASS / 0 FAIL / 0 SKIP.
 - Both job logs read back; the added literal-pinning test passed on Windows and Intake. PR comment `7259403811`, Issue #4734 comment `7259405435`. PR remains OPEN pending its scoped review/merge decision; no live operator-host mutation or installation.
+
+
+### 2026-11-30 KST — #4654 W05 candidate consolidation
+
+- PR #4826 advanced to current HEAD `8c745b9fa477668cd871d3e7eae53692e48417bb`, Main +20 / -0.
+- Current exact-head matrix all SUCCESS: W05 `46287652433`; migration parity `46287652442`; CNN `46287652757`; W06 `46287652538`; Intake `46287652468`; PC Process `46287652491`; PC Host `46287652428`; W04 `46287652457`.
+- Intermediate CNN parity failure on HEAD `2ca4d7...` was isolated to a source-path assertion that did not match the workflow's module-name array. Commit `8c745b9...` corrected the assertion; the eight current-head lanes completed green.
+- PR #4826 includes the W05 path-filter correction from PR #4825 and the parity regression checks the full W05 approval/workflow input list, Public/Private gates, and hosted test contract. The W05 contract test in the integrated lane exercises its injected fakeFetch path.
+- PR #4825 comment `7259451882` records the duplicate/superseded disposition; PR #4825 was closed UNMERGED. PR #4826 comment `7259455878` and Issue #4654 comment `7259457662` record canonical candidate and exact-head evidence. #4654 remains OPEN for the remaining 58-workflow matrix and final review/Owner disposition.
