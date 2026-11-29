@@ -958,3 +958,56 @@ Issue 정정 댓글: https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues
 - Intermediate CNN parity failure on HEAD `2ca4d7...` was isolated to a source-path assertion that did not match the workflow's module-name array. Commit `8c745b9...` corrected the assertion; the eight current-head lanes completed green.
 - PR #4826 includes the W05 path-filter correction from PR #4825 and the parity regression checks the full W05 approval/workflow input list, Public/Private gates, and hosted test contract. The W05 contract test in the integrated lane exercises its injected fakeFetch path.
 - PR #4825 comment `7259451882` records the duplicate/superseded disposition; PR #4825 was closed UNMERGED. PR #4826 comment `7259455878` and Issue #4654 comment `7259457662` record canonical candidate and exact-head evidence. #4654 remains OPEN for the remaining 58-workflow matrix and final review/Owner disposition.
+
+
+### 2026-11-30 KST — Issue/PR lifecycle R3 live repository audit
+
+#### 조사 범위와 기준
+- GitHub live search 기준으로 `ansqhd5774-Choi/zgmini-pc-control`의 Open Issue **10건**, Open PR **11건**을 확인했다. 검색 한도 100보다 적게 반환된 전체 결과다.
+- `ansqhd5774-Choi/zgmini`는 Open Issue **0건**, Open PR **0건**이다. 이는 현재 검색 결과에 대한 수치이며, 과거 전체 업무 완료율로 확대하지 않는다.
+- 저장소 권한 readback: 두 저장소 모두 연결 계정에 admin/push 권한이 보인다.
+- 지정 브랜치 `codex/issues-lifecycle-manager-20261118`는 존재한다. Main `097836406f9f3fb6abb1a4ad8e34a97708af51f8` 대비 **78 ahead / 4,488 behind, diverged**. 기존 이력을 보존하며 reset/rebase/force-push 또는 대규모 Main 동기화는 실행하지 않았다.
+
+#### Open Issue 현황 — 종결 여부 판단
+| Issue | 현재 판정 | 미완료 이유 / 종결 판단 |
+|---|---|---|
+| #4751 | OPEN 유지 | A/B/C 분류기는 advisory 상태이며 실제 admission 연결·운영 증거가 아직 완료되지 않았다. B의 #4654 pin drift 및 승인된 운영 readback 선행조건이 남아 있다. |
+| #4533 | OPEN 유지 | #4531은 MERGED이고 Main observer 후속 검증도 성공했으나 Controller B 두 번의 결과는 명시적 IGNORED였다. 원래 원장의 나머지 23개 Source 실패 분류가 남아 있다. |
+| #4654 | OPEN 유지 | #4826의 8개 Public/Private source CI lane과 #4829 observer identity CI는 통과했지만 58개 Workflow 전체 disposition matrix와 잔여 Private-only 경로 판정은 미완료다. |
+| #4734 | OPEN 유지 | 승인된 DACL 기준 구현 PR #4827의 현재 HEAD CI는 통과했지만 아직 Main 병합·실제 운영 PC의 새 read-only preflight가 없다. |
+| #4773 | OPEN 유지 | 독립 Controller/Watchdog 회복의 실제 설치·CAS 영수증·운영 호스트 검증이 남아 있다. #4734 DACL 검증과 동일한 완료 항목으로 취급하지 않는다. |
+| #4135 | OPEN 유지 | Writer B 승인 요청/효과는 과거에 소비되었고 재실행 금지다. 실제 설치 완료 영수증이 없어 source 변경만으로 종결할 수 없다. |
+| #2427 / #2426 / #1743 / #68 | OPEN 유지 | Wide Scout·진단·공용 큐의 영속 원장이다. 각각의 보존/후속 조건이 남아 있어 Open 수 축소 목적으로 닫지 않는다. |
+
+#### Open PR 11건 — 최신 metadata / exact-head CI readback
+| PR | 상태 | 최신 확인 결과 | 처리 판단 |
+|---|---|---|---|
+| #4829 | OPEN, Ready | exact HEAD `1102a939`; 6/6 Workflow SUCCESS | observer identity hardening 소스 검증 통과. formal review 0; 소유 Issue #4654의 전체 migration 완료로 간주하지 않는다. |
+| #4827 | OPEN, Ready | exact HEAD `0adfb973`; Windows 54/54 PASS + Intake SUCCESS | DACL policy source 검증 통과. Main 반영 및 운영 PC preflight 미완료. |
+| #4823 | OPEN, Draft | exact HEAD `db03d417`; Maintenance Source + Intake 2/2 SUCCESS | backup-before-write 수정 검증 통과. Draft 및 별도 merge/운영 결정 상태를 보존한다. |
+| #4830 | OPEN, Draft | exact HEAD `e4d256b3`; Maintenance Source + Intake 2/2 SUCCESS | #4823 + #4827 결합 후보. 별도 통합 후보이며 중복 병합/임의 승격 금지. |
+| #4828 | OPEN, Ready | exact HEAD `2a95d0fa`; Intake SUCCESS | Source completion observer source 테스트 통과. 후속 Main event 관측은 별도다. |
+| #4826 | OPEN, Ready | exact HEAD `8c745b9f`; 관련 8개 Workflow SUCCESS | Public hosted source/parity 범위 통과. 전체 #4654 수용 조건은 미완료. |
+| #4824 | OPEN, Draft | head `main`, base `codex/pc-automation-process-improvement-20261119`, mergeable=false | 자동화 담당 브랜치 동기화 PR. 이슈 담당자가 타 담당자 브랜치의 통합을 대신하지 않는다. |
+| #4717 | OPEN, Draft | exact HEAD `b20fef65`; Source + Intake SUCCESS; Main 대비 9 ahead / 302 behind, diverged | 오래된 Wide Scout 작업. 최신 Main 재동기화와 담당자 결정이 필요하나 해당 담당자 작업을 대신하지 않는다. |
+| #4770 | OPEN, Draft | exact HEAD `32359da7`; Main 대비 3 ahead / 114 behind, diverged; mergeable=false | Public Controller B 변경. workflow pin/운영 정책 경계를 유지하며 이슈 담당자가 임의 병합하지 않는다. |
+| #4802 | OPEN, Ready | exact HEAD `dfef60a5`; 3/3 Workflow SUCCESS | ZIP/artifact observer source 검증 통과. 실제 다음 자연 발생 이벤트 관찰 조건은 별도다. |
+| #4801 | OPEN, Ready | exact HEAD `265a3a48`; 4/4 Workflow SUCCESS | source 검증 통과. 독립 운영 PC CAS/ACL readback 및 설치/활성화 증거가 없어 운영 완료가 아니다. |
+
+- PR 11건 모두 formal review submission **0건**, inline review thread **0건**으로 조회됐다. 이는 모든 PR에 새로운 전역 승인 조건을 추가해야 한다는 뜻이 아니다. 각 PR의 Draft/운영 승인/민감 권한 변경 조건을 개별적으로 보존한다.
+- #4717과 #4770의 CI는 현재 PR HEAD에서 통과했더라도 Main과 각각 302/114 commits diverged이므로 현 Main 통합 검증으로 승격하지 않는다.
+- #4531은 실제 MERGED 확인(merge SHA `766f068f28e84fd9bf23f37f33a429952b213ff3`). #4533의 기존 댓글에서 Main observer 성공 및 Controller B의 명시적 IGNORED 결과가 이미 확인된다. 따라서 #4533의 남은 원장 분류를 지우거나 Issue를 닫지 않는다.
+- #4653은 최신 댓글 `7259397004`에서 live Main branch summary와 Ruleset readback, 현행 선택형 review verifier 정책 정합성을 재확인하고 완료 종결했다. 최초 전역 필수 승인 Gate 목표는 superseded된 상태이므로 reopen하지 않는다.
+
+#### 이번 담당자 처리 결과 / 경계
+- 두 저장소의 현재 Open Issue/PR 수량과 지정 브랜치의 정확한 divergence를 확인했다.
+- 11개 PR의 metadata, exact HEAD CI, 정식 리뷰 제출, inline thread를 대조했다.
+- 원본 Issue의 최신 진행 댓글을 교차 확인해 source 완료와 실제 운영 완료를 분리했다.
+- 이번 조사에서 **근거가 충족된 채 열려 있는 Issue/PR 종결 후보는 확인되지 않았다**. 따라서 Issue close 0, PR merge 0은 미처리가 아니라 오종결·승인 경계 위반을 피한 결과다.
+- 다른 담당자 소유의 기능·자동화·독립 Controller 작업 브랜치, 운영 PC/ACL/Runner/Writer/Controller/Publisher 상태, Actions 변수/스케줄은 변경하지 않았다. 소비된 요청 replay, workflow rerun도 수행하지 않았다.
+
+#### 다음 실행 순서
+1. 신규 생성/갱신 Open Issue와 Open PR을 기존 R2의 **생성 시각 내림차순** 규칙으로 계속 처리한다. 현재 #4751/#4533/#4654/#4734/#4773/#4135는 각각 실제 수용 조건이 남아 있으므로 종결하지 않는다.
+2. PR 자체의 완료 조건이 충족되면 해당 원본 PR에서 검증·병합·Main 반영 SHA를 확인하되 Draft/HOLD 및 별도 운영 증거 조건을 먼저 해제하지 않는다.
+3. 지정 브랜치는 4,488 commits behind 상태이므로 우선 브랜치 이력과 현재 Main 간 변경 범위를 분리 평가한다. 일괄 병합·강제 동기화는 사용하지 않는다.
+
