@@ -9,7 +9,7 @@ function trustedDirectory(io,dir){
 }
 function readReceipt(io,file){
  const st=io.lstatSync(file);
- if(!st.isFile()||st.isSymbolicLink()||st.size<1||st.size>4096)throw Error('RECEIPT_FILE_UNTRUSTED');
+ if(!st.isFile()||st.isSymbolicLink()||st.size<1||st.size>4096)throw Object.assign(Error('RECEIPT_FILE_UNTRUSTED'),{code:'RECEIPT_FILE_UNTRUSTED'});
  return JSON.parse(io.readFileSync(file,'utf8'));
 }
 function reconcileTerminal({io,directory,request,issueNumber}){
@@ -54,7 +54,7 @@ export function claimIndependentCasReceipt({directory,request,issueNumber,at,io=
    const classified=classifyIndependentCasReceipt({receipt:existing,request,issueNumber});
    return {...classified,receipt:existing,executionAuthorized:false};
   }
- }catch{return {status:'UNKNOWN',code:'RECEIPT_STORAGE_UNAVAILABLE',executionAuthorized:false};}
+ }catch(e){return e?.code==='RECEIPT_FILE_UNTRUSTED'?{status:'BLOCKED',code:'RECEIPT_FILE_UNTRUSTED',executionAuthorized:false}:{status:'UNKNOWN',code:'RECEIPT_STORAGE_UNAVAILABLE',executionAuthorized:false};}
 }
 export function finalizeIndependentCasReceipt({directory,request,issueNumber,status,code,at,io=fs}={}){
  try{
@@ -85,5 +85,5 @@ export function finalizeIndependentCasReceipt({directory,request,issueNumber,sta
    }
    return {status:'UNKNOWN',code:'RECEIPT_FINALIZE_UNCERTAIN',executionAuthorized:false};
   }
- }catch{return {status:'UNKNOWN',code:'RECEIPT_FINALIZE_UNCERTAIN',executionAuthorized:false};}
+ }catch(e){return e?.code==='RECEIPT_FILE_UNTRUSTED'?{status:'BLOCKED',code:'RECEIPT_FILE_UNTRUSTED',executionAuthorized:false}:{status:'UNKNOWN',code:'RECEIPT_FINALIZE_UNCERTAIN',executionAuthorized:false};}
 }
