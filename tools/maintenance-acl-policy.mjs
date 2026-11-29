@@ -81,12 +81,25 @@ function startupDirectories(startupPath){
  }
  return rows;
 }
+function verifyOwnerWithCmd(target,isDirectory,spawn){
+ const absolute=path.resolve(target);
+ const command='dir /a /q /-c "'+absolute.replace(/"/g,'""')+'"';
+ const output=spawn('C:/Windows/System32/cmd.exe',['/d','/c',command],{
+  encoding:'utf8',windowsHide:true,timeout:10000,maxBuffer:32768
+ });
+ if(typeof output!=='string')throw Error('ACL_OWNER_OUTPUT_UNAVAILABLE');
+ const suffix=baseline.principals.operator+' '+(isDirectory?'.':path.basename(absolute));
+ const found=output.split(/\r?\n/).some(line=>line.trimEnd().endsWith(suffix));
+ if(!found)throw Error('ACL_OWNER_POLICY_MISMATCH');
+ return {path:absolute,ownerSid:baseline.ownerScope.ownerSid};
+}
 function buildFingerprint(treeRows,extraRows){
  const value={
   baselineId:baseline.baselineId,
   maintenance:treeRows.map(x=>({path:x.path,kind:x.kind,aces:uniqueSorted(x.aces)})),
   boundary:extraRows.boundary,
-  startup:extraRows.startup
+  startup:extraRows.startup,
+  owners:extraRows.owners
  };
  return sha256(Buffer.from(JSON.stringify(value)));
 }
@@ -158,15 +171,22 @@ export function inspectApprovedMaintenanceAcl({
   querySingle(startupPath,baseline.rules.startupFile.aces,spawn,io);
   startupRows.push({path:startupPath,kind:'file',aces:baseline.rules.startupFile.aces});
 
+  const ownerTargets=baseline.ownerScope.maintenancePaths.map(rel=>rel==='.'?rootPath:path.join(rootPath,rel));
+  ownerTargets.push(startupPath);
+  const owners=ownerTargets.map(target=>{
+   const stat=io.lstatSync(target);
+   if(stat.isSymbolicLink()||(!stat.isDirectory()&&!stat.isFile()))throw Error('ACL_OWNER_TARGET_TYPE_INVALID');
+   return verifyOwnerWithCmd(target,stat.isDirectory(),spawn);
+  });
   const fingerprint=buildFingerprint(treeRows,{
-   boundary:baseline.rules.zgminiBoundary.aces,startup:startupRows
+   boundary:baseline.rules.zgminiBoundary.aces,startup:startupRows,owners
   });
   return {
    status:'ACL_POLICY_VERIFIED',aclVerified:true,
    baselineId:baseline.baselineId,baselineSha256:PINNED_BASELINE_SHA256,
    operatorSid:baseline.approvedBySid,objectsVerified:treeRows.length,
    aceEntriesVerified:aceCount+boundaryCount+startupRows.reduce((n,x)=>n+x.aces.length,0),
-   startupTargetsVerified:startupRows.length,fingerprint
+   startupTargetsVerified:startupRows.length,ownerTargetsVerified:owners.length,fingerprint
   };
  }catch(error){
   const code=typeof error?.message==='string'&&/^[A-Z0-9_]{3,80}$/.test(error.message)
@@ -174,7 +194,7 @@ export function inspectApprovedMaintenanceAcl({
   return result(code==='ACL_TARGET_POLICY_MISMATCH'||code==='ACL_UNRECOGNIZED_ACE'
    ||code==='ACL_UNEXPECTED_OR_DUPLICATE_OBJECT'||code==='ACL_ORPHAN_ACE_LINE'
    ||code==='ACL_TREE_REPARSE_OR_SPECIAL_FILE'||code==='ACL_TREE_DUPLICATE_PATH'
-   ||code==='ACL_TREE_CHANGED_DURING_OBSERVATION'
+   ||code==='ACL_TREE_CHANGED_DURING_OBSERVATION'||code==='ACL_OWNER_POLICY_MISMATCH'
    ?'ACL_POLICY_MISMATCH':'ACL_QUERY_UNAVAILABLE',code);
  }
 }
