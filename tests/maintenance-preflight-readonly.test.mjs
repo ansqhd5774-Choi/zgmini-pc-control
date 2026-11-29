@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import {createHash} from 'node:crypto';
-import {inspect} from '../tools/maintenance-preflight-readonly.mjs';
+import {inspect,identifyWindowsReceiver} from '../tools/maintenance-preflight-readonly.mjs';
 import {nextRuntimeFiles} from '../tools/handoff-maintenance.mjs';
 const hash=b=>createHash('sha256').update(b).digest('hex');
 function fixture(fn){
@@ -32,3 +32,6 @@ function receiverFixture(fn){fixture((root,m,save)=>{m.startupSha256=hash('start
 test('receiver identity observation matches origin',()=>receiverFixture((root,p)=>{const x=inspect(root,fs,null,pid=>{assert.equal(pid,123);return 'IDENTIFIED|'+p.created+'|'+p.session+'|'+p.sid});assert.equal(x.receiverVerified,true);assert.equal(x.executionAuthorized,false)}));
 test('receiver identity mismatch rejected',()=>receiverFixture(root=>assert.equal(inspect(root,fs,null,()=> 'IDENTIFIED|wrong').status,'STATE_UNKNOWN')));
 test('receiver observation failure rejected',()=>receiverFixture(root=>assert.equal(inspect(root,fs,null,()=>{throw Error('unavailable')}).status,'STATE_UNKNOWN')));
+
+test('invalid PID never invokes Windows helper',()=>{for(const pid of [0,-1,1.5,2147483648,'123'])assert.throws(()=>identifyWindowsReceiver(pid,{},()=>assert.fail('unexpected execution')),/INVALID_PID/)});
+for(const rel of ['leases/controller-install','leases/receiver/RECOVERY_REQUIRED.json','HANDOFF_RECEIVER_PROBE_GUARD.json','STOP_REQUEST.json'])test('active marker rejected: '+rel,()=>fixture(root=>{const p=path.join(root,rel);fs.mkdirSync(path.dirname(p),{recursive:true});fs.writeFileSync(p,'fixture');assert.equal(inspect(root).status,'STATE_UNKNOWN')}));
