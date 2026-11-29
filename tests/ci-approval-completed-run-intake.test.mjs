@@ -159,7 +159,7 @@ test('late-run source is inert until existing Controller B receiver pin is separ
  const y=readFileSync(new URL('../.github/workflows/ci-approval-controller-b.yml',import.meta.url),'utf8');
  const publisher=readFileSync(new URL('../ci-approval/completed-run-intake.mjs',import.meta.url),'utf8');
  assert.match(y,/vars\.ZGMINI_CI_CONTROLLER_B_ENABLED == 'true'/);
- assert.match(y,/vars\.ZGMINI_CI_CONTROLLER_B_POLICY != ''/);
+ assert.doesNotMatch(y,/vars\.ZGMINI_CI_CONTROLLER_B_POLICY != ''/);
  assert.match(y,/ref: cfe57f3d720219613c87eff21338de0d35edbf6b/);
  assert.match(publisher,/return publishLateOwnerMergedControllerApproval\(event,opts\)/);
  assert.doesNotMatch(y,/workflow_dispatch:|schedule:/);
@@ -275,7 +275,7 @@ test('submission workflow is activation-gated, source-event driven and pinned to
  const y=readFileSync(new URL('../.github/workflows/ci-approval-controller-b.yml',import.meta.url),'utf8');
  const trigger=y.slice(0,y.indexOf('\npermissions:'));
  assert.match(trigger,/push:\s+branches: \[main\]/);
- assert.match(trigger,/workflow_run:\s+workflows: \['ZGMINI Controller Maintenance Source Tests'\]\s+types: \[completed\]/);
+ assert.doesNotMatch(trigger,/workflow_run:\s+workflows: \['ZGMINI Controller Maintenance Source Tests'\]\s+types: \[completed\]/);
  assert.match(trigger,/'controller\/\*\*'/);
  // A merged CI automation source change must not be lost to push path filtering.
  assert.match(trigger,/'ci-approval\/\*\*'/);
@@ -290,9 +290,9 @@ test('submission workflow is activation-gated, source-event driven and pinned to
  assert.match(y,/ref: cfe57f3d720219613c87eff21338de0d35edbf6b\s+persist-credentials: false/);
  assert.match(y,/run: node ci-approval\/completed-run-intake\.mjs --publish-existing/);
  assert.match(y,/cancel-in-progress: false/);
- assert.match(y,/github\.event\.workflow_run\.conclusion == 'success'/);
- assert.match(y,/github\.event\.workflow_run\.head_repository\.id == 1442936296/);
- assert.match(y,/vars\.ZGMINI_CI_CONTROLLER_B_POLICY != ''/);
+ assert.doesNotMatch(y,/github\.event\.workflow_run\.conclusion == 'success'/);
+ assert.doesNotMatch(y,/github\.event\.workflow_run\.head_repository\.id == 1442936296/);
+ assert.doesNotMatch(y,/vars\.ZGMINI_CI_CONTROLLER_B_POLICY != ''/);
  assert.match(y,/ZGMINI_CI_CONTROLLER_B_POLICY: \$\{\{ vars\.ZGMINI_CI_CONTROLLER_B_POLICY \}\}/);
  assert.match(y,/contents: write/);
  assert.match(y,/pull-requests: write/);
@@ -309,9 +309,9 @@ test('separate Public B activation flag never authorizes uninstalled effect or b
  assert.match(pub,/vars\.ZGMINI_CI_CONTROLLER_B_PUBLIC_EFFECT_APPROVED == 'true'/);
  assert.match(y,/name: Checkout existing Private B source pin\s+if: github\.event\.repository\.private == true\s+uses: actions\/checkout@[a-f0-9]{40}\s+with:\s+ref: cfe57f3d720219613c87eff21338de0d35edbf6b/);
  assert.match(y,/name: Checkout separately approved Public B candidate source pin\s+if: github\.event\.repository\.private == false\s+uses: actions\/checkout@[a-f0-9]{40}\s+with:\s+ref: d8b8090d80fc09f4462ae5d5c17d5244d7159cc3/);
- assert.match(pub,/github\.event\.workflow_run\.workflow_id == 416355595/);
- assert.match(pub,/github\.event\.workflow_run\.event == 'pull_request'/);
- assert.match(pub,/github\.event\.workflow_run\.head_repository\.id == 1442936296/);
+ assert.doesNotMatch(pub,/github\.event\.workflow_run\.workflow_id == 416355595/);
+ assert.doesNotMatch(pub,/github\.event\.workflow_run\.event == 'pull_request'/);
+ assert.doesNotMatch(pub,/github\.event\.workflow_run\.head_repository\.id == 1442936296/);
  assert.match(y,/runs-on: \[self-hosted, Windows, X64, zgmini-handoff-ci-isolated\]/);
  assert.match(y,/ref: d8b8090d80fc09f4462ae5d5c17d5244d7159cc3\s+persist-credentials: false/);
  const publisher=readFileSync(new URL('../ci-approval/completed-run-intake.mjs',import.meta.url),'utf8');

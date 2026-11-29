@@ -4,43 +4,9 @@ on:
     branches: [main]
     # A source PR may finish CI before merging; its main push wakes the gated pipeline.
     paths: ['approvals/controller-updates/*.json', 'controller/**', 'ci-approval/**']
-  workflow_run:
-    workflows: ['ZGMINI Controller Maintenance Source Tests']
-    types: [completed]
 permissions: {}
 jobs:
-  # Public repositories cannot use the existing Private B publisher.
-  # Observe the *source CI event only* on GitHub-hosted infrastructure.
-  # This job does not request A/B execution, mutate an Issue or load PC policy.
-  observe-public-source:
-    name: observe-public-source
-    if: >-
-      github.repository == 'ansqhd5774-Choi/zgmini-pc-control' &&
-      github.event.repository.id == 1442936296 &&
-      github.event.repository.private == false &&
-      github.event_name == 'workflow_run' &&
-      github.ref == 'refs/heads/main' &&
-      github.event.workflow_run.workflow_id == 416355595 &&
-      github.event.workflow_run.event == 'pull_request' &&
-      github.event.workflow_run.conclusion == 'success'
-    permissions:
-      contents: read
-      actions: read
-    runs-on: ubuntu-latest
-    timeout-minutes: 3
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
-          ref: ${{ github.sha }}
-          persist-credentials: false
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
-        with:
-          node-version: '22'
-      - name: Verify Public source CI completion from independent read-only run
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: node ci-approval/public-completed-run-observe.mjs
-
+  # Historical CI evidence remains readable; retired CI no longer triggers publication.
   submit-controller-b:
     name: submit-controller-b
     # Operational activation remains separate from source review and CI PASS.
@@ -56,16 +22,9 @@ jobs:
        (github.event.repository.private == false &&
         vars.ZGMINI_CI_CONTROLLER_B_PUBLIC_EFFECT_APPROVED == 'true')) &&
       github.ref == 'refs/heads/main' &&
-      ((github.event_name == 'push' &&
-        github.event.forced == false &&
-        github.event.deleted == false) ||
-       (github.event_name == 'workflow_run' &&
-        (github.event.repository.private == false ||
-         vars.ZGMINI_CI_CONTROLLER_B_POLICY != '') &&
-        github.event.workflow_run.workflow_id == 416355595 &&
-        github.event.workflow_run.event == 'pull_request' &&
-        github.event.workflow_run.conclusion == 'success' &&
-        github.event.workflow_run.head_repository.id == 1442936296))
+      github.event_name == 'push' &&
+      github.event.forced == false &&
+      github.event.deleted == false
     permissions:
       # Only the fixed publisher can merge an exact two-file approval PR.
       # GitHub's existing merge rules remain in force. No repository-wide
