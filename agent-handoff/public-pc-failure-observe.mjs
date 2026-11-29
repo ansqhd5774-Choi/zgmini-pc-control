@@ -19,3 +19,17 @@ export async function observePcFailure({event,env,getRun}={}){
  return {state:'RUN_OBSERVED_ONLY',runId:r.id,attempt:r.run_attempt,pcOperationalWrites:0,automaticPcRetries:0};
  }catch{return denied();}
 }
+
+ // Public summaries are observations, never sufficient incident evidence.
+export function classifyPublicPcSummary(report,{runId,attempt,seat}={}){
+ const base={incidentAuthorized:false,pcOperationalWrites:0,automaticPcRetries:0};
+ if(!Number.isSafeInteger(runId)||runId<1||!Number.isSafeInteger(attempt)||attempt<1||
+ !Number.isSafeInteger(seat)||seat<1||seat>6||
+ report?.schema!=='ZGMINI_PC_RESULT_V1'||report.jobId!==`run-${runId}-${attempt}-seat-${seat}`||
+ report.seat!==seat||report.reportTransfer?.status!=='SUMMARY_ONLY'||
+ report.reportTransfer?.code!=='PUBLIC_REPOSITORY_REDACTED'||
+ report.code!=='PUBLIC_RESULT_CODE_REDACTED'||
+ !['PASS','FAIL','RUNTIME_FAILED','BLOCKED','STATE_UNKNOWN'].includes(report.status))
+ return {...base,state:'EVIDENCE_UNVERIFIED'};
+ return {...base,state:'PUBLIC_SUMMARY_ONLY',requiresFullEvidence:true};
+}
