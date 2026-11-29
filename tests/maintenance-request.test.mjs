@@ -702,3 +702,27 @@ test('Owner submission scope still rejects changed workflow and changed effect b
  if(kind==='workflow')f.ports.readPublisherWorkflowIdentity=async()=>({workflowId:1,workflowBlobSha:'f'.repeat(40)});else f.input.targetSha='5'.repeat(40);
  await assert.rejects(submitExistingControllerApprovalFromCi(f.input,f.ports),/MISMATCH/);assert.equal(f.posts,0);assert.equal(f.saved,null);}
 });
+
+test('approval CI resolver rejects artifact-only evidence without authoritative candidate job verification',async()=>{
+ const {resolveControllerApprovalCI}=await import('../tools/maintenance-request.mjs');
+ const head='a'.repeat(40),run={id:77,head_sha:head,workflow_id:434245006,repository:{full_name:'ansqhd5774-Choi/zgmini-pc-control'},status:'completed',conclusion:'success',run_attempt:1};
+ const calls=[];
+ await assert.rejects(()=>resolveControllerApprovalCI('https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/9',{
+  readApprovalPr:async()=>({number:9,merged:true,state:'closed',draft:false,base:{ref:'main',repo:{full_name:'ansqhd5774-Choi/zgmini-pc-control'}},head:{repo:{full_name:'ansqhd5774-Choi/zgmini-pc-control'},sha:head}}),
+  listRuns:async()=>({workflow_runs:[]}),readRun:async id=>(calls.push(id),run),
+  regressionArtifactPorts:{
+   listRuns:async()=>({workflow_runs:[run]}),
+   readRun:async()=>run,
+   readArtifact:async()=>({id:88,name:'regression-evidence-77-1',expired:false,expires_at:'2026-12-30T00:00:00Z',workflow_run:{id:77,head_sha:head}}),
+   readSummary:async()=>({schema:'zgmini.regression-evidence.v1',repository:'ansqhd5774-Choi/zgmini-pc-control',commit:head,runId:77,runAttempt:1,testContractSha256:'b'.repeat(64),conclusion:'success'}),
+   readTestContractSha256:async()=> 'b'.repeat(64),now:Date.parse('2026-11-29T00:00:00Z')
+  }
+ }),/MAINTENANCE_CI_SUCCESS_NOT_FOUND/);
+ assert.deepEqual(calls,[]);
+});
+test('approval CI resolver does not accept artifact evidence from unreviewed workflow IDs',async()=>{
+ const {discoverReusableRegressionArtifactEvidence}=await import('../ci-approval/source-ci-contract.mjs');
+ const head='a'.repeat(40);
+ const result=await discoverReusableRegressionArtifactEvidence({headSha:head,listRuns:async()=>({workflow_runs:[{id:77,head_sha:head,workflow_id:999,repository:{full_name:'ansqhd5774-Choi/zgmini-pc-control'},status:'completed',conclusion:'success'}]})});
+ assert.equal(result,null);
+});
