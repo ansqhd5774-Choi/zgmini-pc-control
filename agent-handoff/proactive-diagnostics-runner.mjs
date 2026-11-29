@@ -1,7 +1,6 @@
 // GitHub-only proactive diagnosis runner. GitHub API reads, bounded evidence,
  // and append-only GitHub diagnostic comments are the only side effects.
 import fs from 'node:fs';
-import {isLegacyLedgerVerified} from './legacy-ledger-contract.mjs';
 import path from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {isAllowedHandoffRepository,isPublicOwnerIssue} from './contract.mjs';
@@ -56,8 +55,10 @@ const shardMonth=run=>{
   return date;
 };
 function assertLegacyLedger(issue){
-  if(!isLegacyLedgerVerified(issue,{number:SCOUT_POLICY.ledgerIssueNumber,owner:OWNER,marker}))
-    stop('LEDGER_NOT_VERIFIED');
+  if(issue?.number!==SCOUT_POLICY.ledgerIssueNumber||
+     issue.state!=='open'||issue.pull_request||
+     issue.user?.login!==OWNER||typeof issue.body!=='string'||
+     !issue.body.includes(marker))stop('LEDGER_NOT_VERIFIED');
 }
 // The historical 167 R1 reports are immutable, not a growing shared queue.
 // Always read only the prefix ending at a known authenticated bot comment.
