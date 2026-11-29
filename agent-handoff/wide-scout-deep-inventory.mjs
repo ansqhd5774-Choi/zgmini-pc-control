@@ -24,6 +24,14 @@ export const SCHEDULE_MONITOR_WORKFLOWS = Object.freeze([
 const ROOT = 'https://api.github.com/repos/ansqhd5774-Choi/zgmini-pc-control/';
 const API_METRICS = createGithubApiMetrics();
 
+export function readRemainingApiBudget(headers) {
+  const raw = headers.get('x-ratelimit-remaining');
+  if (raw === null || !/^\d+$/.test(raw)) return null;
+  const remaining = Number(raw);
+  return Number.isSafeInteger(remaining) ? remaining : null;
+}
+
+
 class InventoryError extends Error {
   constructor(code) { super(code); this.code = code; }
 }
@@ -43,7 +51,6 @@ function validRun(row, startMs, endMs) {
     Number.isFinite(at) && at % 1000 === 0 &&
     at >= startMs && at <= endMs;
 }
-
 
 export function createInventoryCheckpoint({from, to, partitions, uncoveredWindows, verifiedItems}) {
   const payload = {schema: 'ZGMINI_INVENTORY_CHECKPOINT_V1', from, to, partitions, uncoveredWindows, verifiedItems: verifiedItems.map(row => ({id: row.id, created_at: row.created_at}))};
@@ -104,6 +111,7 @@ export function restoreInventoryCheckpoint(serialized) {
   return validateInventoryCheckpoint(checkpoint);
 }
 
+
 export async function readWorkflowStates(request) {
   if (typeof request !== 'function') fail('INPUT');
   const values = [];
@@ -145,8 +153,6 @@ export async function collectSevenDayInventory(now, request, limits = {}) {
   const items = [];
   const partitions = [];
   const pendingWindows = new Map();
-  let verifiedCount = 0;
-  // A checkpoint contains only verified leaf records, never partial pages.
   const windowKey = (from, to) => from + ':' + to;
 
   const call = async resource => {
@@ -224,7 +230,6 @@ export async function collectSevenDayInventory(now, request, limits = {}) {
     }
     if (items.length > maxRuns) fail('RUN_BUDGET_EXCEEDED');
     partitions.push({from: isoTimestamp(from), to: isoTimestamp(to), count: total});
-    verifiedCount = items.length;
     pendingWindows.delete(key);
     } catch (error) {
       if (error && typeof error === 'object' && !error.window)
@@ -257,7 +262,6 @@ export async function collectSevenDayInventory(now, request, limits = {}) {
       items
     };
   } catch (error) {
-    // Only fully verified leaves may be retained for a future checkpoint.
     const verifiedItems = items.slice(0, verifiedCount);
     const uncoveredWindows = [...pendingWindows.values()]
       .sort((a, b) => a.from - b.from)
@@ -282,7 +286,12 @@ export async function collectSevenDayInventory(now, request, limits = {}) {
   }
 }
 
-async function githubRequest(resource, deadline) {
+export function assertApiBudget(budget) {
+  if (budget.remaining !== null && budget.remaining <= 20) fail('API_RATE_RESERVE_REACHED');
+}
+
+async function githubRequest(resource, deadline, budget) {
+  assertApiBudget(budget);
   const remaining = deadline - performance.now();
   if (remaining < 1) fail('DEADLINE_EXCEEDED');
   const token = process.env.GITHUB_TOKEN;
@@ -304,6 +313,8 @@ async function githubRequest(resource, deadline) {
     throw new InventoryError(performance.now() >= deadline ? 'DEADLINE_EXCEEDED' : 'TRANSPORT_FAILURE');
   }
   API_METRICS.finish(ticket, response.status);
+  const observed = readRemainingApiBudget(response.headers);
+  budget.remaining = observed ?? (budget.remaining === null ? null : Math.max(0, budget.remaining - 1));
   if (!response.ok) fail('GITHUB_HTTP_' + response.status);
   return await response.json();
 }
@@ -316,7 +327,8 @@ export async function main(env = process.env) {
       env.ZGMINI_AGENT_HANDOFF_ENABLED !== 'true')
     fail('ADMISSION');
   const deadline = performance.now() + 15 * 60 * 1000;
-  const request = resource => githubRequest(resource, deadline);
+  const budget = {remaining: null};
+  const request = resource => githubRequest(resource, deadline, budget);
   const workflowStates = await readWorkflowStates(request);
   const workflowStateRequests = SCHEDULE_MONITOR_WORKFLOWS.length;
   const result = await collectSevenDayInventory(Date.now(), request, {
@@ -335,6 +347,8 @@ export async function main(env = process.env) {
     workflowStateRequests,
     inventoryRequests: result.requests,
     workflowStates,
+    rateLimitRemaining: budget.remaining,
+    rateLimitReserve: 20,
     maxApiRequests: DEEP_INVENTORY_POLICY.maxApiRequests,
     maxRuns: DEEP_INVENTORY_POLICY.maxRuns,
     partitionCount: result.partitions.length,
