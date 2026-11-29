@@ -16,8 +16,9 @@ function sourceWorkflowEvidence(){
  return {run:{id:46257243903,workflow_id:434557874,path:workflowPath,event:'pull_request',
   status:'completed',conclusion:'success',run_attempt:1,head_sha:'f0018b283c6143dadc97c1fbfa305360bb172170',
   repository:{id:1442936296,full_name:'ansqhd5774-Choi/zgmini-pc-control'},
-  head_repository:{id:1442936296,full_name:'ansqhd5774-Choi/zgmini-pc-control'}},
-  workflow:{type:'file',path:workflowPath,sha:workflowBlobSha,encoding:'base64',content:workflowBytes.toString('base64')}};
+  head_repository:{id:1442936296,full_name:'ansqhd5774-Choi/zgmini-pc-control'},
+  pull_requests:[{head:{sha:'f0018b283c6143dadc97c1fbfa305360bb172170',repo:{id:1442936296}},base:{ref:'main'}}]},
+  workflow:{type:'file',path:workflowPath,ref:'f0018b283c6143dadc97c1fbfa305360bb172170',sha:workflowBlobSha,encoding:'base64',content:workflowBytes.toString('base64')}};
 }
 
 
