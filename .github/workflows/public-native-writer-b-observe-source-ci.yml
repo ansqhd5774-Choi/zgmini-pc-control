@@ -3,7 +3,9 @@ on:
   pull_request:
     paths:
       - 'agent-handoff/native-writer-b-artifact-content.mjs'
+      - 'agent-handoff/native-writer-b-artifact-zip.mjs'
       - 'tests/native-writer-b-artifact-content.test.mjs'
+      - 'tests/native-writer-b-artifact-zip.test.mjs'
       - 'agent-handoff/public-native-writer-b-observe.mjs'
       - 'agent-handoff/public-native-writer-b-observe-read-ports.mjs'
       - 'agent-handoff/public-native-writer-b-observe-cli.mjs'
@@ -26,4 +28,4 @@ jobs:
         with:
           node-version: '22'
       - run: node --check agent-handoff/public-native-writer-b-observe-cli.mjs
-      - run: node --test tests/public-native-writer-b-observe.test.mjs tests/native-writer-b-artifact-content.test.mjs
+      - run: node --test tests/public-native-writer-b-observe.test.mjs tests/native-writer-b-artifact-content.test.mjs tests/native-writer-b-artifact-zip.test.mjs
