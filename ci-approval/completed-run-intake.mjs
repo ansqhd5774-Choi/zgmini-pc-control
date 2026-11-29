@@ -692,6 +692,31 @@ export function publicPublisherGateFailure(stage){
    'CI_PUBLICATION_PUBLIC_GATE_UNVERIFIED',results:[]});
 }
 
+
+ // Negative-only preflight: never grants publication or execution authority.
+export async function preflightPublicBPush(event,{getJson}={}){
+ const unknown=()=>out('EVIDENCE_MISSING','PUBLICATION_PREFLIGHT_UNVERIFIED');
+ if(!sameRepo(event?.repository,true)||event.ref!=='refs/heads/main'||
+    event.deleted!==false||event.forced!==false||!sha(event.before)||!sha(event.after)||
+    event.before===event.after||/^0{40}$/.test(event.before)||/^0{40}$/.test(event.after)||
+    typeof getJson!=='function')return unknown();
+ try{
+  const live=await getJson('');
+  if(!sameRepo(live,true)||live.owner?.id!==327938088||live.owner?.login!=='ansqhd5774-Choi')return unknown();
+  const diff=await getJson('compare/'+event.before+'...'+event.after);
+  if(diff?.status!=='ahead'||diff.behind_by!==0||diff.base_commit?.sha!==event.before||
+     diff.merge_base_commit?.sha!==event.before||!Array.isArray(diff.files)||diff.files.length>=300)return unknown();
+  const approval=p=>/^approvals\/controller-updates\//.test(p);
+  let candidate=false;
+  for(const f of diff.files){
+   if(typeof f?.filename!=='string'||!f.filename||!['added','modified','removed','renamed','copied','changed','unchanged'].includes(f.status)||
+      (f.status==='renamed'&&typeof f.previous_filename!=='string'))return unknown();
+   if(approval(f.filename)||(typeof f.previous_filename==='string'&&approval(f.previous_filename)))candidate=true;
+  }
+  return candidate?out('CANDIDATE','EXISTING_PUBLIC_GATE_REQUIRED'):out('IGNORED','NO_CONTROLLER_APPROVAL_CHANGE');
+ }catch{return unknown()}
+}
+
 export async function main({eventPath=process.env.GITHUB_EVENT_PATH,token=process.env.GITHUB_TOKEN,publish=false}={}){
  const eventName=process.env.GITHUB_EVENT_NAME;
  if(!eventPath||!token||!['workflow_run','push'].includes(eventName)||process.env.GITHUB_REPOSITORY!==repo)
@@ -717,6 +742,10 @@ export async function main({eventPath=process.env.GITHUB_EVENT_PATH,token=proces
      process.env.GITHUB_REF!=='refs/heads/main'||process.env.GITHUB_SHA!==event.after||
      process.env.RUNNER_NAME!=='zgmini-handoff-ci-spare-01'||os.hostname().toUpperCase()!=='DESKTOP-N62L0NG')
    return {state:'DISABLED',code:'CI_PUBLICATION_CONTEXT_DENIED',results:[]};
+  if(event?.repository?.private===false){
+   const preflight=await preflightPublicBPush(event,{getJson});
+   if(preflight.state!=='CANDIDATE')return {state:preflight.state,code:preflight.reason,results:[]};
+  }
   const store=createCiEffectReceiptStore(process.env.ZGMINI_CI_CONTROLLER_B_RECEIPT_ROOT,{
    volatileRoots:[process.env.RUNNER_TEMP,process.env.GITHUB_WORKSPACE,
     process.env.TEMP,process.env.TMP]
