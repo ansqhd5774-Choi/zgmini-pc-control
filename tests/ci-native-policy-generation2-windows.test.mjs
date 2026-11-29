@@ -26,13 +26,16 @@ function fixture(){
   chatId:'a67cd0f6-508a-4a73-87e3-88174bd8e52e',operation:'pc-writer-source-install',
   controlRepository:'ansqhd5774-Choi/zgmini-pc-control',approvalManifestPath:F.approvalPath,approvalManifestSha256:F.approvalSha256};
  const policy={nativeWriterBControlMode:'PINNED_CHECKOUT_V1',effect:'B_WRITER_SOURCE',enabled:true,nativeWriterBExecutionEnabled:true,
-  businessApprovalSha256:F.approvalSha256,approvedRequestSha256:hash(JSON.stringify(request)),policyRevision:'a'.repeat(40),nativeWriterBControlSha:'a'.repeat(40),\n  sourceWorkflowId:416355595,sourceWorkflowPath:'.github/workflows/controller-maintenance-source-tests.yml',sourceHeadSha:'d'.repeat(40),sourceWorkflowBlobSha:'e'.repeat(40)};
+  businessApprovalSha256:F.approvalSha256,approvedRequestSha256:hash(JSON.stringify(request)),policyRevision:'a'.repeat(40),nativeWriterBControlSha:'a'.repeat(40),
+  sourceWorkflowId:416355595,sourceWorkflowPath:'.github/workflows/controller-maintenance-source-tests.yml',sourceHeadSha:'d'.repeat(40),sourceWorkflowBlobSha:'e'.repeat(40)};
  const scope=(p,r)=>JSON.stringify({schema:'ZGMINI_CI_NATIVE_READONLY_SCOPE_V1',policy:p,approvalBytesBase64:approval.toString('base64'),requestBytesBase64:Buffer.from(JSON.stringify(r)).toString('base64')})+'\n';
  const oldScope=scope(policy,request),oldPolicy=hash(JSON.stringify(policy));
  const receipt={schema:'ZGMINI_NATIVE_POLICY_SUCCESSOR_RECEIPT_V1',successorRequestId:'310c8035-7cbb-4158-afde-f759a95c852b',nativePolicySha256:oldPolicy,requestSha256:'fce8e1a74e219d7ea3cb1bd19f670ac173bd9a418d491f1944cf30c4a752390d',status:'POLICY_INSTALLED_VERIFIED',hosts:['PC','DESKTOP-N62L0NG'].map(host=>({host,status:'SUCCESSOR_SCOPE_INSTALLED_VERIFIED',scopeSha256:hash(oldScope),policySha256:oldPolicy,aclVerified:true,backupVerified:true,independentOperatorVerified:true}))};
  const receiptBytes=JSON.stringify(receipt);
  const oldProof=JSON.stringify({schema:'ZGMINI_CI_NATIVE_POLICY_SUCCESSOR_PROOF_V1',nativePolicySha256:oldPolicy,installationReceiptSha256:hash(receiptBytes),installationReceiptPath:'results/native-policy-99ff7015-ad04-470e-8b6d-36ea1adf850f.json'});
- const nextRequest={...request,requestId:fresh},nextPolicy={...policy,approvedRequestSha256:hash(JSON.stringify(nextRequest)),policyRevision:'b'.repeat(40),nativeWriterBControlSha:'b'.repeat(40),\n  sourceWorkflowId:434557874,sourceWorkflowPath:'.github/workflows/native-writer-b-source-review.yml',\n  sourceHeadSha:'f0018b283c6143dadc97c1fbfa305360bb172170',sourceWorkflowBlobSha:'340a67a9a28d1e08b93f38d1ba2cd86eee63aed1'};
+ const nextRequest={...request,requestId:fresh},nextPolicy={...policy,approvedRequestSha256:hash(JSON.stringify(nextRequest)),policyRevision:'b'.repeat(40),nativeWriterBControlSha:'b'.repeat(40),
+  sourceWorkflowId:434557874,sourceWorkflowPath:'.github/workflows/native-writer-b-source-review.yml',
+  sourceHeadSha:'f0018b283c6143dadc97c1fbfa305360bb172170',sourceWorkflowBlobSha:'340a67a9a28d1e08b93f38d1ba2cd86eee63aed1'};
  const nextScope=scope(nextPolicy,nextRequest),nextSha=hash(nextScope);
  for(const [name,bytes] of Object.entries({'old-scope.json':oldScope,'old-proof.json':oldProof,'prior.json':receiptBytes,'next.json':nextScope,'old-observation.json':JSON.stringify({host:'PC',scopeSha256:hash(oldScope),policySha256:oldPolicy,aclVerified:true})}))fs.writeFileSync(path.join(dir,name),bytes);
  let native=src.replaceAll('S-1-5-32-544',sid)
@@ -125,7 +128,7 @@ for(const [name,edit] of [
  ['wrong Source Workflow path',p=>{p.sourceWorkflowPath='.github/workflows/controller-maintenance-source-tests.yml'}]
 ])test('Windows transition rejects '+name,{skip:!win},()=>{
  const x=fixture(),scope=JSON.parse(x.nextScope);edit(scope.policy);
- const bytes=JSON.stringify(scope)+'\\n';fs.writeFileSync(path.join(x.dir,'next.json'),bytes);
+ const bytes=JSON.stringify(scope)+'\n';fs.writeFileSync(path.join(x.dir,'next.json'),bytes);
  const args=x.args.map(v=>v===x.nextSha?hash(bytes):v);
  const r=ps(['-File',path.join(x.dir,'test-only.ps1'),...args,'-Apply']);
  assert.equal(r.status,1);assert.match(r.stdout,/NEW_EFFECT_STOP/);assert.equal(fs.existsSync(x.backup),false);
