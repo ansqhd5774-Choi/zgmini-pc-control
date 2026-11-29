@@ -78,10 +78,10 @@ export const approvedMaintenanceAclPolicy=Object.freeze({
    ])
   })),
   Object.freeze({label:'startup:ZGMINI_PC_MAINTENANCE.vbs',aces:Object.freeze([
-   'PC\\CodexSandboxUsers:(I)(OI)(CI)(RX)',
-   'NT AUTHORITY\\SYSTEM:(I)(OI)(CI)(F)',
-   'BUILTIN\\Administrators:(I)(OI)(CI)(F)',
-   'PC\\c06:(I)(OI)(CI)(F)'
+   'PC\\CodexSandboxUsers:(I)(RX)',
+   'NT AUTHORITY\\SYSTEM:(I)(F)',
+   'BUILTIN\\Administrators:(I)(F)',
+   'PC\\c06:(I)(F)'
   ])})
  ])
 });
