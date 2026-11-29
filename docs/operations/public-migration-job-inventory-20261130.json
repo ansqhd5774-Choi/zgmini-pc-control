@@ -6,9 +6,9 @@
     "workflowFileCount": 79
   },
   "summary": {
-    "workflowFilesInspected": 30,
-    "workflowFilesRemaining": 49,
-    "jobsInspected": 41,
+    "workflowFilesInspected": 40,
+    "workflowFilesRemaining": 39,
+    "jobsInspected": 54,
     "status": "IN_PROGRESS"
   },
   "workflows": [
@@ -786,6 +786,238 @@
           "persistCredentialsFalse": true,
           "privateGuard": false,
           "publicGuard": true,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/pc-approved-runtime-a-once.yml",
+      "blobSha": "06bc41d5dca9fe2d5652d8a9505b73570478ad6e",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "read-approved-runtime",
+          "runner": "[self-hosted, Windows, X64, zgmini-pc-control]",
+          "gate": ">-",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": true,
+          "publicGuard": false,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/pc-approved-runtime-b-once.yml",
+      "blobSha": "4d17c1345e9320a324c76c3fac16089f7311e2c5",
+      "jobCount": 3,
+      "jobs": [
+        {
+          "jobId": "approved-runtime-b",
+          "runner": "[self-hosted, Windows, X64, zgmini-pc-control]",
+          "gate": ">-",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": true,
+          "publicGuard": false,
+          "classification": "UNCLASSIFIED"
+        },
+        {
+          "jobId": "r47-cmd-onefile-b",
+          "runner": "[self-hosted, Windows, X64, zgmini-pc-control]",
+          "gate": ">-",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": true,
+          "publicGuard": false,
+          "classification": "UNCLASSIFIED"
+        },
+        {
+          "jobId": "w05-r304-service-bls-once",
+          "runner": "[self-hosted, Windows, X64, zgmini-pc-control]",
+          "gate": ">-",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": true,
+          "publicGuard": false,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/pc-employment-r6-registered-data-once.yml",
+      "blobSha": "0e74f9ef0c46ce5a9f2c736096affd83a1a806ef",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "r6-registered-b",
+          "runner": "[self-hosted, Windows, X64, zgmini-pc-control]",
+          "gate": ">-",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": true,
+          "publicGuard": false,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/pc-er1-dec31-symbol-batch-a.yml",
+      "blobSha": "6991be5b73fb233331dbd2380ad7fec9b40fcef2",
+      "jobCount": 2,
+      "jobs": [
+        {
+          "jobId": "batch",
+          "runner": "[self-hosted, Windows, X64, zgmini-pc-control]",
+          "gate": ">-",
+          "permissions": [
+            "contents:read",
+            "issues:write"
+          ],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": true,
+          "publicGuard": false,
+          "classification": "UNCLASSIFIED"
+        },
+        {
+          "jobId": "resume-pair",
+          "runner": "[self-hosted, Windows, X64, zgmini-pc-control]",
+          "gate": ">-",
+          "permissions": [
+            "contents:read",
+            "issues:write"
+          ],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": true,
+          "publicGuard": false,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/pc-er1-dec31-symbol-pair-contract-tests.yml",
+      "blobSha": "a3a06f90093dee20f57c3c047ec6c8269a7d442b",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "pair-contract-tests",
+          "runner": "ubuntu-24.04",
+          "gate": "not-static-or-multiline",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": false,
+          "publicGuard": false,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/pc-er1-nov-forecast-publish.yml",
+      "blobSha": "50440e529ab6620aba3802756cee21df379b9567",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "saved-forecast-publish",
+          "runner": "[self-hosted, Windows, X64, zgmini-pc-control]",
+          "gate": ">-",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": true,
+          "publicGuard": false,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/pc-er1-nov-forecast-shadow.yml",
+      "blobSha": "5312eff1b90ffd6b1d88c97b1fd4687b7bd610b3",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "saved-forecast-shadow",
+          "runner": "[self-hosted, Windows, X64, zgmini-pc-control]",
+          "gate": ">-",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": true,
+          "publicGuard": false,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/pc-er1-nov30-capture.yml",
+      "blobSha": "215c8ced8914b003a8b049b2fc5a9d7d9e25f34a",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "capture",
+          "runner": "[self-hosted, Windows, X64, zgmini-pc-control]",
+          "gate": ">-",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": true,
+          "publicGuard": false,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/pc-er1-nov30-full.yml",
+      "blobSha": "fe0074fe4235cb9d1632ebbcfaf84d95485d7859",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "november-full",
+          "runner": "[self-hosted, Windows, X64, zgmini-pc-control]",
+          "gate": ">-",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": true,
+          "publicGuard": false,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/pc-er1-nov30-saved-actual-audit.yml",
+      "blobSha": "eed9cb0cf965c85a607b0875c6826fb093d1cc3f",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "saved-audit",
+          "runner": "[self-hosted, Windows, X64, zgmini-pc-control]",
+          "gate": ">-",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": true,
+          "publicGuard": false,
           "classification": "UNCLASSIFIED"
         }
       ]
