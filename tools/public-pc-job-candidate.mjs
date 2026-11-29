@@ -4,6 +4,7 @@
 import {createHash} from 'node:crypto';
 import fs from 'node:fs';
 import {pathToFileURL} from 'node:url';
+import {classifyAutomaticApproval} from '../ci-approval/abc-auto-approval.mjs';
 
 const REPO='ansqhd5774-Choi/zgmini-pc-control', REPO_ID=1442936296;
 const OWNER='ansqhd5774-Choi', OWNER_ID=327938088;
@@ -13,22 +14,24 @@ const OWNER='ansqhd5774-Choi', OWNER_ID=327938088;
 // The hosted observer must recognize every *existing* grade-A operation
 // accepted by the fixed owner-only PC policy, not just runner-smoke.
 // It only labels a source-only candidate; it can never grant PC execution.
-function fixedGradeACandidate(operation){
- if(typeof operation!=='string'||!/^[a-z0-9-]{3,80}$/.test(operation))return false;
+function readPolicy(){
  try{
   const file=new URL('../config/operations.json',import.meta.url);
   const stat=fs.lstatSync(file);
   if(!stat.isFile()||stat.isSymbolicLink()||stat.size<2||stat.size>131072)
-   return false;
+   return null;
   const policy=JSON.parse(fs.readFileSync(file,'utf8'));
   return policy?.schema==='ZGMINI_PC_OPERATIONS_V1'&&
    policy.controlRepository===REPO&&policy.sourceRepository===SOURCE_REPO&&
    policy.mutationsEnabled===false&&policy.maxAutomaticRetries===0&&
    policy.operations!==null&&typeof policy.operations==='object'&&
-   !Array.isArray(policy.operations)&&
-   Object.hasOwn(policy.operations,operation)&&
-   policy.operations[operation]?.grade==='A';
- }catch{return false;}
+   !Array.isArray(policy.operations)?policy:null;
+ }catch{return null;}
+}
+function fixedGradeACandidate(operation){
+ const policy=readPolicy();
+ return Boolean(typeof operation==='string'&&/^[a-z0-9-]{3,80}$/.test(operation)&&
+  policy&&Object.hasOwn(policy.operations,operation)&&policy.operations[operation]?.grade==='A');
 }
 function isPublicAReviewScope(issue,request){
  if(issue?.title==='pc-job')return typeof request?.requestId==='string'&&
@@ -113,7 +116,22 @@ export function assessPublicPcJobCandidate({event,env}={}) {
   if(!SHA40.test(request.sourceSha??''))return deniedContract('SOURCE_SHA');
   // A candidate proves only shape and webhook origin, NOT installed source,
   // current PC state, a unique request claim, or the permission to execute.
+  const policy=readPolicy();
+  const operation=policy?.operations?.[request.operation];
+  // This hosted observer cannot inspect the operating PC's installed host
+  // manifest. Record an advisory denial for missing host/hash evidence; never
+  // infer installed registration from repository source alone.
+  const approvalAdvisory=classifyAutomaticApproval({class:'A',
+    allowlisted:Boolean(operation&&operation.grade==='A'),
+    registeredHost:false,
+    authenticated:true,
+    policyMatch:false,
+    readOnly:Boolean(policy?.mutationsEnabled===false&&policy?.maxAutomaticRetries===0&&operation?.grade==='A'),
+    fixedScope:true,
+    callerControlledTarget:false
+  });
   return {...noAuthority,status:'CANDIDATE_ONLY',code:'PUBLIC_PC_JOB_READONLY_CANDIDATE',
+    approvalAdvisory:{...approvalAdvisory,missingEvidence:['installedHostRegistration','installedPolicyHashMatch']},
     issueNumber:issue.number,requestDigest:createHash('sha256').update(body).digest('hex')};
 }
 
