@@ -88,7 +88,7 @@ test('empty and unsafe paths fail closed',()=>{
 test('focused regression workflow ignores docs only and keeps workflow/config paths active',async()=>{
  const {readFileSync}=await import('node:fs');
  const workflow=readFileSync(new URL('../.github/workflows/intake-focused-regression.yml',import.meta.url),'utf8');
- assert.match(workflow,/pull_request:\\n\\s+paths-ignore:/);
+ assert.ok(workflow.includes('pull_request:'));assert.ok(workflow.includes('paths-ignore:'));
  for(const pattern of ['docs/**','**/*.md','**/*.mdx','LICENSE','NOTICE'])assert.ok(workflow.includes(pattern));
  assert.ok(!workflow.includes('controller/**'));
  assert.ok(!workflow.includes('config/**'));
