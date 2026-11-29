@@ -1,11 +1,11 @@
-const SENSITIVE=/(^|\\/)(auth|authorization|approval|approvals|secrets?|permissions?|branch-protection|rulesets?)(\\/|\\.|$)|(^|\\/)(controller|receiver|writer-b|pc-install|rollback|signing|provenance)(-|\\.|\\/)/i;
+const SENSITIVE=/(^|\/)(auth|authorization|approval|approvals|secrets?|permissions?|branch-protection|rulesets?)(\/|\.|$)|(^|\/)(controller|receiver|writer-b|pc-install|rollback|signing|provenance)(-|\.|\/)/i;
 const AUTH_FILES=new Set(['.github/CODEOWNERS','.github/dependabot.yml']);
 
 function isNonExecutableSupportPath(path) {
   return path.startsWith('docs/') || path.startsWith('tests/') || path.split('/').includes('docs') ||
     path.split('/').includes('__tests__') ||
-    /\\.(?:test|spec)\\.[^.]+$/i.test(path) ||
-    /(^|\\/)(README|CHANGELOG|CONTRIBUTING)(?:\\.[^.]+)?$/i.test(path);
+    /\.(?:test|spec)\.[^.]+$/i.test(path) ||
+    /(^|\/)(README|CHANGELOG|CONTRIBUTING)(?:\.[^.]+)?$/i.test(path);
 }
 
 export function classifyPullRequestRisk(files, options={}) {
@@ -14,7 +14,7 @@ export function classifyPullRequestRisk(files, options={}) {
   const independentReviewRequired=options?.existingIndependentReviewRequired===true;
   const normalized=Array.isArray(files)?files.map(f=>typeof f==='string'?f.split(String.fromCharCode(92)).join('/'):f):null;
   if(!Array.isArray(normalized)||files.length===0||files.length>500||
-     normalized.some(f=>typeof f!=='string'||!f||f.startsWith('/')||/^[a-z]:/i.test(f)||f.split('/').some(p=>p===''||p==='.'||p==='..')||/[\\x00-\\x1f\\x7f]/.test(f))) {
+     normalized.some(f=>typeof f!=='string'||!f||f.startsWith('/')||/^[a-z]:/i.test(f)||f.split('/').some(p=>p===''||p==='.'||p==='..')||/[\x00-\x1f\x7f]/.test(f))) {
     return {valid:false,risk:'UNKNOWN',ownerDecisionRequired:true,independentReviewRequired,reason:'DIFF_CONTEXT_INVALID'};
   }
   const sensitive=normalized.some(f=>{
