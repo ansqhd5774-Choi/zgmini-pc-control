@@ -266,6 +266,25 @@ test('manual deep workflow remains Owner-only, read-only and unscheduled', () =>
   assert.ok(source.includes('sourceSha: env.GITHUB_SHA ?? null'));
 });
 
+test('CLI retries transient GitHub 502 and 503 responses within the actual API request budget', () => {
+  const entry = fileURLToPath(new URL('../agent-handoff/wide-scout-deep-inventory.mjs', import.meta.url));
+  const preload = `let calls=0; globalThis.fetch=async(url)=>{ calls++; const value=String(url); if(calls===1) return new Response('upstream',{status:502,headers:{'x-ratelimit-remaining':'4790'}}); const match=value.match(/actions\\/workflows\\/([^?]+)/); if(match) return new Response(JSON.stringify({id:420000000+calls,path:'.github/workflows/'+match[1],state:'active'}),{status:200,headers:{'x-ratelimit-remaining':'4780','content-type':'application/json'}}); return new Response('upstream',{status:503,headers:{'x-ratelimit-remaining':'4770'}}); };`;
+  const child = spawnSync(process.execPath, ['--import', 'data:text/javascript,' + encodeURIComponent(preload), entry], {
+    encoding: 'utf8', timeout: 10000,
+    env: {...process.env, GITHUB_REPOSITORY:'ansqhd5774-Choi/zgmini-pc-control', GITHUB_REF:'refs/heads/main', GITHUB_EVENT_NAME:'workflow_dispatch', GITHUB_ACTOR:'ansqhd5774-Choi', ZGMINI_AGENT_HANDOFF_ENABLED:'true', GITHUB_TOKEN:'fixture-only', GITHUB_STEP_SUMMARY:'', GITHUB_SHA:'c'.repeat(40)}
+  });
+  assert.ifError(child.error);
+  assert.equal(child.status, 1);
+  const summary = JSON.parse(child.stdout.split('\\n')[0]);
+  assert.equal(summary.complete, false);
+  assert.equal(summary.reason, 'GITHUB_HTTP_503');
+  assert.equal(summary.requests, 8);
+  assert.equal(summary.workflowStateRequests, 4);
+  assert.equal(summary.inventoryRequests, 4);
+  assert.equal(summary.logicalInventoryRequests, 1);
+  assert.equal(summary.transientRetries, 3);
+});
+
 test('CLI subprocess rejects incomplete inventory and emits evidence without network', () => {
   const entry = fileURLToPath(new URL('../agent-handoff/wide-scout-deep-inventory.mjs', import.meta.url));
   const preload = "globalThis.fetch = async () => new Response(null,{status:503});";
