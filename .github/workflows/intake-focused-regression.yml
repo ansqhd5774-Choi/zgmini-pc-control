@@ -1,16 +1,6 @@
 name: Intake focused regression
 on:
   pull_request:
-    paths-ignore:
-      - 'README'
-      - 'README.*'
-      - 'docs/**'
-      - 'LICENSE'
-      - 'LICENSE.*'
-      - 'NOTICE'
-      - 'NOTICE.*'
-      - '.github/ISSUE_TEMPLATE/**'
-      - '.github/PULL_REQUEST_TEMPLATE/**'
   workflow_dispatch:
 permissions:
   contents: read
