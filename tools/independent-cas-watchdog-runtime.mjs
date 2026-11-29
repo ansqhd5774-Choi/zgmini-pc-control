@@ -52,7 +52,7 @@ function trustedReceiptDirectory(){
 export async function pollIndependentCasReadOnly({installed,isAlive,run=execFileSync,observe=observeLocalCas}={}){
  try{
   const policy=installed?.independentCasPolicy;
-  if(installed?.scope!=='INDEPENDENT_CAS_READONLY_V1'||!policy||
+  if(policy?.scope!=='INDEPENDENT_CAS_READONLY_V1'||!policy||
      policy.schema!==POLICY_SCHEMA||policy.enabled!==true||
      policy.repository!==REPO||policy.repositoryId!==REPO_ID||
      policy.ownerId!==OWNER_ID||!policy.bundleManifest||
