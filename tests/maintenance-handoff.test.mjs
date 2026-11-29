@@ -299,7 +299,7 @@ function backupFixture(){
 test('handoff backup must be read back byte-identically before runtime writes',t=>{
  const f=backupFixture();t.after(()=>fs.rmSync(f.root,{recursive:true,force:true}));
  assert.equal(verifyHandoffBackupSnapshot(f.backup,f.snapshot),true);
-}));
+});
 test('handoff backup rejects a missing or modified runtime file',t=>{
  const f=backupFixture();t.after(()=>fs.rmSync(f.root,{recursive:true,force:true}));
  const target=path.join(f.backup,nextRuntimeFiles[0]);
@@ -307,7 +307,7 @@ test('handoff backup rejects a missing or modified runtime file',t=>{
  assert.equal(verifyHandoffBackupSnapshot(f.backup,f.snapshot),false);
  fs.writeFileSync(target,'replacement');
  assert.equal(verifyHandoffBackupSnapshot(f.backup,f.snapshot),false);
-}));
+});
 test('handoff backup rejects a modified snapshot digest or unexpected entry',t=>{
  const f=backupFixture();t.after(()=>fs.rmSync(f.root,{recursive:true,force:true}));
  const p=path.join(f.backup,'SNAPSHOT.json');
@@ -315,7 +315,7 @@ test('handoff backup rejects a modified snapshot digest or unexpected entry',t=>
  assert.equal(verifyHandoffBackupSnapshot(f.backup,f.snapshot),false);
  fs.writeFileSync(p,JSON.stringify({...f.snapshot,'../escape':'f'.repeat(64)}));
  assert.equal(verifyHandoffBackupSnapshot(f.backup,f.snapshot),false);
-}));
+});
 test('handoff backup rejects file drift during the verification window',t=>{
  const f=backupFixture();t.after(()=>fs.rmSync(f.root,{recursive:true,force:true}));
  const target=path.join(f.backup,nextRuntimeFiles[0]);let reads=0;
@@ -329,7 +329,7 @@ test('handoff backup rejects file drift during the verification window',t=>{
   return object[key];
  }});
  assert.equal(verifyHandoffBackupSnapshot(f.backup,f.snapshot,io),false);
-}));
+});
 
 test('unfinished prior handoff journal blocks other targets, and completed proof is reusable',t=>{
  const temp=fs.mkdtempSync(path.join(os.tmpdir(),'zgmini-handoff-prior-'));
