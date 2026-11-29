@@ -5,7 +5,7 @@ import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {
   DEEP_INVENTORY_POLICY, SCHEDULE_MONITOR_WORKFLOWS,
-  readWorkflowStates, collectSevenDayInventory, readRemainingApiBudget
+  readWorkflowStates, collectSevenDayInventory, readRemainingApiBudget, assertApiBudget
 } from '../agent-handoff/wide-scout-deep-inventory.mjs';
 
 const now = Date.parse('2026-11-29T04:00:00Z');
@@ -304,4 +304,9 @@ test('rate limit header accepts only nonnegative safe integers', () => {
     const headers = {get: name => { assert.equal(name, 'x-ratelimit-remaining'); return raw; }};
     assert.equal(readRemainingApiBudget(headers), expected);
   }
+});
+
+test('rate reserve blocks requests at or below threshold', () => {
+  for (const remaining of [0, 19, 20]) assert.throws(() => assertApiBudget({remaining}), /API_RATE_RESERVE_REACHED/);
+  for (const remaining of [21, 1000, null]) assert.doesNotThrow(() => assertApiBudget({remaining}));
 });
