@@ -1,28 +1,41 @@
 const REPO='ansqhd5774-Choi/zgmini-pc-control';
 const repoId=1442936296, ownerId=327938088;
+const JOBS=Object.freeze(['approved-pc-job','public-approved-a','public-readonly-intake']);
 const exactRepo=r=>r?.id===repoId&&r.full_name===REPO&&r.private===false&&r.owner?.id===ownerId;
-const denied=()=>({state:'EVIDENCE_UNVERIFIED',pcOperationalWrites:0,automaticPcRetries:0});
-export async function observePcFailure({event,env,getRun,getWorkflow}={}){
+const denied=()=>({state:'EVIDENCE_UNVERIFIED',pcOperationalWrites:0,automaticPcRetries:0,incidentAuthorized:false});
+export async function observePcFailure({event,env,getRun,getWorkflow,getJobs}={}){
  const r=event?.workflow_run;
  if(event?.action!=='completed'||!exactRepo(event.repository)||
  env?.GITHUB_REPOSITORY!==REPO||env.GITHUB_EVENT_NAME!=='workflow_run'||
  env.GITHUB_REF!=='refs/heads/main'||env.ZGMINI_OBSERVER_RUNNER_ENV!=='github-hosted'||
- !Number.isSafeInteger(r?.id)||r.id<=0||!Number.isSafeInteger(r.run_attempt)||r.run_attempt<1||
+ !Number.isSafeInteger(r?.id)||r.id<=0||!Number.isSafeInteger(r.run_attempt)||r.run_attempt!==1||
  r.name!=='ZGMINI PC Job'||r.path!=='.github/workflows/pc-job.yml'||
  r.event!=='issues'||r.status!=='completed'||r.actor?.id!==ownerId||
  r.head_repository?.id!==repoId||!exactRepo(r.repository)||
- !/^[a-f0-9]{40}$/.test(r.head_sha??'')||typeof getRun!=='function'||typeof getWorkflow!=='function'||!Number.isSafeInteger(r.workflow_id)||r.workflow_id<1)return denied();
+ !/^[a-f0-9]{40}$/.test(r.head_sha??'')||typeof getRun!=='function'||
+ typeof getWorkflow!=='function'||typeof getJobs!=='function'||
+ !Number.isSafeInteger(r.workflow_id)||r.workflow_id<1)return denied();
  try{
- const w=await getWorkflow('.github/workflows/pc-job.yml');
- if(w?.id!==r.workflow_id||w.path!==r.path||w.name!==r.name||w.state!=='active')return denied();
- const a=await getRun(r.id,r.run_attempt);
- if(!exactRepo(a?.repository)||a.head_repository?.id!==repoId||a.actor?.id!==ownerId||
- ['id','run_attempt','workflow_id','name','path','event','status','conclusion','head_sha'].some(k=>a[k]!==r[k]))return denied();
- return {state:'RUN_OBSERVED_ONLY',runId:r.id,attempt:r.run_attempt,pcOperationalWrites:0,automaticPcRetries:0};
+  const w=await getWorkflow('.github/workflows/pc-job.yml');
+  if(w?.id!==r.workflow_id||w.path!==r.path||w.name!==r.name||w.state!=='active')return denied();
+  const a=await getRun(r.id,1);
+  if(!exactRepo(a?.repository)||a.head_repository?.id!==repoId||a.actor?.id!==ownerId||
+   ['id','run_attempt','workflow_id','name','path','event','status','conclusion','head_sha'].some(k=>a[k]!==r[k]))return denied();
+  const jobs=await getJobs(r.id,1);
+  if(!Array.isArray(jobs)||jobs.length!==JOBS.length||
+   new Set(jobs.map(j=>j?.name)).size!==JOBS.length||
+   JOBS.some(name=>!jobs.some(j=>j?.name===name&&j.status==='completed'&&['success','failure','cancelled','skipped'].includes(j.conclusion))))return denied();
+  const outcomes=Object.fromEntries(JOBS.map(name=>[name,jobs.find(j=>j.name===name).conclusion]));
+  let state='SOURCE_JOB_MIXED_OUTCOME';
+  if(JOBS.every(name=>outcomes[name]==='skipped'))state='SOURCE_JOBS_ALL_SKIPPED';
+  else if(outcomes['public-readonly-intake']==='success'&&outcomes['public-approved-a']==='skipped'&&outcomes['approved-pc-job']==='skipped')state='PUBLIC_READONLY_ONLY';
+  else if(outcomes['public-approved-a']==='success')state='PUBLIC_A_JOB_RAN';
+  else if(JOBS.some(name=>['failure','cancelled'].includes(outcomes[name])))state='SOURCE_JOB_FAILURE_OR_CANCELLED';
+  return {state,runId:r.id,attempt:1,jobOutcomes:outcomes,incidentAuthorized:false,pcOperationalWrites:0,automaticPcRetries:0};
  }catch{return denied();}
 }
 
- // Public summaries are observations, never sufficient incident evidence.
+// Public summaries are observations, never sufficient incident evidence.
 export function classifyPublicPcSummary(report,{runId,attempt,seat}={}){
  const base={incidentAuthorized:false,pcOperationalWrites:0,automaticPcRetries:0};
  if(!Number.isSafeInteger(runId)||runId<1||!Number.isSafeInteger(attempt)||attempt<1||
