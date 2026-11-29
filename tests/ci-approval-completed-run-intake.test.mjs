@@ -3,7 +3,7 @@ import {publishExactControllerApprovalPair} from '../ci-approval/approval-pr-pub
 import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {observeCompletedRun,observePublishedControllerApprovals,observeLateOwnerMergedControllerApproval,publishLateOwnerMergedControllerApproval,createControllerPublicationPorts,publishExistingControllerApprovals,createAutoApprovalContextReader,ciPublicationExitCode,publishConfiguredControllerApproval,createConfiguredSelectivePreparer,createControllerPrPublicationIo,initialControllerPublicationPolicy} from '../ci-approval/completed-run-intake.mjs';
+import {observeCompletedRun,observePublishedControllerApprovals,observeLateOwnerMergedControllerApproval,publishLateOwnerMergedControllerApproval,createControllerPublicationPorts,publishExistingControllerApprovals,createAutoApprovalContextReader,ciPublicationExitCode,publishConfiguredControllerApproval,createConfiguredSelectivePreparer,createControllerPrPublicationIo,initialControllerPublicationPolicy,publicPublisherGateFailure} from '../ci-approval/completed-run-intake.mjs';
 
 const repository={id:1442936296,full_name:'ansqhd5774-Choi/zgmini-pc-control',private:true};
 const event=()=>({action:'completed',repository:{...repository},workflow_run:{
@@ -12,6 +12,19 @@ const event=()=>({action:'completed',repository:{...repository},workflow_run:{
  event:'pull_request',repository:{...repository},head_repository:{...repository},
  head_sha:'742d5843a59742f3215f20884fb58acd4cb8e8ce',status:'completed',conclusion:'success'
 }});
+test('Public publisher gate reports a fixed failing stage without leaking exception details',()=>{
+ for(const stage of ['REPOSITORY_READBACK','OWNER_SCOPE','INSTALLED_POLICY',
+  'WORKFLOW_IDENTITY','SOURCE_ANCESTRY','POLICY_MATCH']){
+  const result=publicPublisherGateFailure(stage);
+  assert.equal(result.state,'EVIDENCE_MISSING');
+  assert.equal(result.code,'CI_PUBLICATION_PUBLIC_GATE_'+stage+'_UNVERIFIED');
+  assert.deepEqual(result.results,[]);
+  assert.equal(JSON.stringify(result).includes('C:\\\\private'),false);
+ }
+ assert.equal(publicPublisherGateFailure('UNTRUSTED_RAW_ERROR').code,
+  'CI_PUBLICATION_PUBLIC_GATE_UNVERIFIED');
+});
+
 test('completion re-reads exact run identity without granting authority',async()=>{
  const e=event();let reads=0;
  const r=await observeCompletedRun(e,{getRun:async n=>{reads++;assert.equal(n,e.workflow_run.id);return {...e.workflow_run,pull_requests:[{head:{sha:'a'.repeat(40)}}]}}});
