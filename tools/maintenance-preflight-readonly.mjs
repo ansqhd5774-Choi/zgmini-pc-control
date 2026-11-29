@@ -20,7 +20,7 @@ export function identifyWindowsReceiver(pid,io=fs,exec=execFileSync){
  if(hash(io.readFileSync(helper))!=='0af210b7003347a6c0ee6dcde20c1e74ecb3a8cbcfc9a9a6667702c7d794c516')throw Error('HELPER_PIN_MISMATCH');
  return output;
 }
-export function inspect(rootPath,io=fs,startupPath=null,identify=null){
+export function inspect(rootPath,io=fs,startupPath=null,identify=null,backupPath=null){
  const result={schema:'ZGMINI_MAINTENANCE_PREFLIGHT_READONLY_V1',status:'STATE_UNKNOWN',executionAuthorized:false,operationalWrites:0,receiverVerified:false,aclVerified:false,backupVerified:false,startupVerified:false};
  try{
   const name='MAINTENANCE_INSTALL.json';
@@ -48,6 +48,20 @@ export function inspect(rootPath,io=fs,startupPath=null,identify=null){
    if(!read(name).equals(bytes))return result;
    result.startupVerified=true;
   }
+  if(backupPath!==null){
+   const snapshotPath=path.join(backupPath,'SNAPSHOT.json');
+   requireDirectInstalledFiles(backupPath,['SNAPSHOT.json'],io);
+   const snapshotBytes=io.readFileSync(snapshotPath),snapshot=JSON.parse(snapshotBytes.toString('utf8'));
+   const allowed=new Set([...nextRuntimeFiles,'MAINTENANCE_INSTALL.json','startup.vbs']);
+   const entries=Object.entries(snapshot);
+   if(entries.length!==nextRuntimeFiles.length+2||entries.some(([rel,digest])=>!allowed.has(rel)||!sha64(digest)))return result;
+   for(const [rel,digest] of entries){
+    requireDirectInstalledFiles(backupPath,[rel],io);
+    if(hash(io.readFileSync(path.join(backupPath,rel)))!==digest)return result;
+   }
+   if(!io.readFileSync(snapshotPath).equals(snapshotBytes))return result;
+   result.backupVerified=true;
+  }
   if(identify!==null){
    const ownerRel='leases/receiver/owner.json';
    requireDirectInstalledFiles(rootPath,[ownerRel],io);
@@ -66,7 +80,7 @@ export function inspect(rootPath,io=fs,startupPath=null,identify=null){
  }catch{return result;}
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
- const result=process.platform==='win32'&&!process.env.GITHUB_ACTIONS&&!process.env.RUNNER_NAME&&process.argv.length===2&&process.env.APPDATA&&path.isAbsolute(process.env.APPDATA)?inspect(root,fs,path.join(process.env.APPDATA,'Microsoft/Windows/Start Menu/Programs/Startup/ZGMINI_PC_MAINTENANCE.vbs'),identifyWindowsReceiver):{status:'STATE_UNKNOWN',executionAuthorized:false,operationalWrites:0};
+ const result=process.platform==='win32'&&!process.env.GITHUB_ACTIONS&&!process.env.RUNNER_NAME&&process.argv.length===2&&process.env.APPDATA&&path.isAbsolute(process.env.APPDATA)?inspect(root,fs,path.join(process.env.APPDATA,'Microsoft/Windows/Start Menu/Programs/Startup/ZGMINI_PC_MAINTENANCE.vbs'),identifyWindowsReceiver,path.join(root,'backups','handoff-'+(JSON.parse(fs.readFileSync(path.join(root,'MAINTENANCE_INSTALL.json'),'utf8')).sourceSha))):{status:'STATE_UNKNOWN',executionAuthorized:false,operationalWrites:0};
  console.log(JSON.stringify(result));
  process.exitCode=result.status==='FILES_OBSERVED'?0:1;
 }
