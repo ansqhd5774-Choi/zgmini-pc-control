@@ -389,3 +389,21 @@ test('expired checkpoint is ignored after its seven-day resume window', async ()
   assert.notEqual(result.from, from);
   assert.equal(requested, result.from + '..' + result.to);
 });
+
+
+test('checkpoint artifact workflow restores only the newest completed run and retains incomplete state', () => {
+  const workflow = readFileSync(
+    new URL('../.github/workflows/agent-handoff-wide-scout-deep-inventory.yml', import.meta.url),
+    'utf8'
+  );
+  assert.match(workflow, /actions:\s*read/);
+  assert.match(workflow, /gh run list --workflow agent-handoff-wide-scout-deep-inventory\.yml --branch main/);
+  assert.match(workflow, /if \(\$prior\.status -ne 'completed'\) \{ continue \}/);
+  assert.match(workflow, /# Only the latest completed run is authoritative/);
+  assert.match(workflow, /break\s*\}/);
+  assert.match(workflow, /gh run download \$prior\.databaseId --name wide-scout-checkpoint/);
+  assert.match(workflow, /name: wide-scout-checkpoint/);
+  assert.match(workflow, /retention-days: 7/);
+  assert.match(workflow, /if: always\(\) && hashFiles\('wide-scout-checkpoint\.json'\) != ''/);
+  assert.doesNotMatch(workflow, /^  schedule:/m);
+});
