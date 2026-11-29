@@ -700,3 +700,12 @@ Issue 정정 댓글: https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues
 - [PR #4784](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/4784)은 별도 작업에서 Main에 병합된 사실을 재조회: merge SHA `c8f82152a9cf67e194d7f741dc5fec390a2020cc`, exact head `8ab173b2cef6bee40bf3cdd25159faadff46328c`, Deep Inventory Source Tests / Group D Ledger Source Tests / Intake focused regression 3개 성공. 본 담당자의 병합 실적으로 계산하지 않는다.
 - 잔여 PR 재조회: #4772 Draft, 최신 head `4baa12b1049fcf4c38aae4d6eec00cbca648c2bd`, exact-head workflow run 미확인, Main 대비 64 behind / compare diverged, mergeable=false. #4774 Draft, head `3ee414c28d07439956a3ea5bdc6416f737a2ce3a`, Intake focused regression 및 Independent CAS Source Tests 2/2 성공, Main 대비 64 behind / mergeable=true; 순수 계약·source CI 범위로 운영 복구 완료가 아니다. 두 PR 모두 타 담당 브랜치의 변경을 무단 수정·병합하지 않고 Draft/미완료 유지.
 - 연계 `zgmini`는 현재 Open Issue 0 / Open PR 0으로 재조회. 이력 유지.
+
+
+## 2026-11-29 — #4772/#4774/#4744 추가 독립 검토
+
+- #4774 exact HEAD `3ee414c28d07439956a3ea5bdc6416f737a2ce3a`에서 Intake focused regression 및 Independent CAS Source Tests 2/2 성공을 재확인. 단, source review에서 terminal receipt 회수 누락(`finalizeIndependentCasReceipt`가 `.result.json`을 기록하나 claim/replay 경로가 terminal 파일을 읽지 않음)과 receiver identity가 PID + non-empty nonce + liveness만으로 판단되어 origin-bound proof를 검증하지 않는 문제를 추가 발견. PR #4774 및 #4773에 상세 기록. Draft 유지, 실제 host/운영 복구 증거 아님.
+- #4772 최신 HEAD가 `23aa4ca42265c93334c27a78363fe7dfb19d8d3d`로 이동한 것을 확인. Run 46268548346 / Job 141363981827 exact-head SUCCESS: Intake focused regression 201/201, maintenance preflight 25/25. 추가 검토에서 CLI 진입부가 `inspect()` fail-closed 경로에 들어가기 전 MAINTENANCE_INSTALL.json을 직접 JSON.parse하여 누락/손상 manifest에서 구조화된 STATE_UNKNOWN 대신 uncaught exception을 낼 수 있음을 발견. PR에 수정 방향 및 fixture 요구를 기록. CI 성공은 유지하되 이 미검증 경로 때문에 Draft 유지.
+- #4744는 `RUNNER_ENVIRONMENT` 검사를 호출 Workflow가 정적으로 주입하는 `ZGMINI_OBSERVER_RUNNER_ENV`로 바꾼 사실을 검토. 현재 두 Workflow는 ubuntu-24.04를 지정하지만 해당 env는 caller assertion이므로 모듈 재사용 경로에서 실제 Runner provenance를 증명하지 못할 가능성. 호출 범위와 trust boundary 확인을 요청하는 PR 코멘트 기록. 취약점으로 단정하지 않으며 independent review/merge 판정 보류.
+- #4770 기존 installed Public B workflow pin 불일치와 연계하여 Draft/비활성 유지. #4785 OPEN 및 #4786 duplicate 종결 상태 보존.
+- 운영 PC/Controller/Writer 변경 0, B/C 실행 요청·재실행 0, PR 병합 0. 본 회차는 source review·CI evidence 및 Issue/PR 기록만 수행.
