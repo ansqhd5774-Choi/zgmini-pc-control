@@ -312,7 +312,54 @@
       }
     ],
     "p2PrivateMetadataReadRationale": "The two post-intake Queue Board jobs are not source CI. They are GET-only GitHub metadata readers under Private intake dependencies; Public has separate Owner-gated Queue Board/selector paths. They should not be ported as source tests.",
-    "p2Decision": "Do not delete or broaden Private workflows. Four matched source CI families already have GitHub-hosted Public counterparts. Public events use those counterparts; Private events retain their isolated runners. The remaining two Private source suites need platform fixture parity tests before migration. No source workflow change is required in this round."
+    "p2Decision": "Do not delete or broaden Private workflows. Four matched source CI families already have GitHub-hosted Public counterparts. Public events use those counterparts; Private events retain their isolated runners. The remaining two Private source suites need platform fixture parity tests before migration. No source workflow change is required in this round.",
+    "progressLedger": [
+      {
+        "package": "P0 baseline snapshot",
+        "status": "DONE",
+        "acceptance": "4/4"
+      },
+      {
+        "package": "P1 105 Job inventory and security disposition",
+        "status": "DONE",
+        "acceptance": "4/4",
+        "evidence": "79/79 Workflow, 105/105 Job, 0 unclassified, 0 UNKNOWN/HOLD; Wide Scout source fix and historical isolated spare run evidence reconciled."
+      },
+      {
+        "package": "P2 per-Job final disposition and Source CI migration",
+        "status": "IN_PROGRESS",
+        "acceptance": "3/4",
+        "evidence": "All 105 dispositions/reasons recorded; 4 Public/Private Source CI pairs mapped; 2 remaining Private source suites retained pending hosted Windows parity; no Private guards weakened. Exact-head hosted CI parity validation remains."
+      },
+      {
+        "package": "P3 Public negative tests and Observer integration",
+        "status": "NOT_STARTED",
+        "acceptance": "0/4"
+      },
+      {
+        "package": "P4 Actions/Runner/operating-host readback",
+        "status": "BLOCKED_OR_PENDING",
+        "acceptance": "0/4",
+        "evidence": "Historical Runner readback and isolated spare execution proofs exist; actual current Windows installed host/ACL/pre-write backup verification is separate and not claimed. Natural Schedule stability was explicitly excluded when #4661 was closed."
+      },
+      {
+        "package": "P5 final migration audit",
+        "status": "NOT_STARTED",
+        "acceptance": "0/4"
+      }
+    ],
+    "overallProgress": {
+      "completedAcceptanceChecks": 11,
+      "totalAcceptanceChecks": 24,
+      "percent": 45.8333333333,
+      "calculation": "P0 4/4 + P1 4/4 + P2 3/4 = 11/24; P3-P5 remain 0/4."
+    },
+    "p2RemainingAcceptance": [
+      "Compare exact test and syntax-check coverage for CNN, W04, W05 and W06 public hosted/private isolated workflow pairs; fix only genuine public-lane gaps.",
+      "Obtain exact-head GitHub Actions PASS for the selected current public hosted lanes after coverage is confirmed.",
+      "Assess PC Host Inventory and PC Process Inventory source tests on hosted Windows; retain isolated Private jobs until platform parity is demonstrated.",
+      "Keep all Private operational gates and existing effect/approval boundaries unchanged."
+    ]
   },
   "workflows": [
     {
