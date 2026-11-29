@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {spawnSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
 import {
   DEEP_INVENTORY_POLICY, SCHEDULE_MONITOR_WORKFLOWS,
   readWorkflowStates, collectSevenDayInventory
@@ -233,4 +235,20 @@ test('manual deep workflow remains Owner-only, read-only and unscheduled', () =>
   assert.ok(source.includes("fail('DEADLINE_EXCEEDED')"));
   assert.ok(source.includes('performance.now() + 15 * 60 * 1000'));
   assert.ok(source.includes('sourceSha: env.GITHUB_SHA ?? null'));
+});
+
+test('CLI subprocess rejects incomplete inventory and emits evidence without network', () => {
+  const entry = fileURLToPath(new URL('../agent-handoff/wide-scout-deep-inventory.mjs', import.meta.url));
+  const preload = "globalThis.fetch = async () => ({ok:false,status:503});";
+  const child = spawnSync(process.execPath, ['--import', 'data:text/javascript,' + encodeURIComponent(preload), entry], {
+    encoding: 'utf8', timeout: 10000,
+    env: {...process.env, GITHUB_REPOSITORY:'ansqhd5774-Choi/zgmini-pc-control', GITHUB_REF:'refs/heads/main', GITHUB_EVENT_NAME:'workflow_dispatch', GITHUB_ACTOR:'ansqhd5774-Choi', ZGMINI_AGENT_HANDOFF_ENABLED:'true', GITHUB_TOKEN:'fixture-only', GITHUB_STEP_SUMMARY:'', GITHUB_SHA:'a'.repeat(40)}
+  });
+  assert.ifError(child.error);
+  assert.equal(child.status, 1);
+  const summary = JSON.parse(child.stdout.split('\n')[0]);
+  assert.equal(summary.complete, false);
+  assert.equal(summary.reason, 'GITHUB_HTTP_503');
+  assert.equal(summary.sourceSha, 'a'.repeat(40));
+  assert.ok(summary.uncoveredWindows.length > 0);
 });
