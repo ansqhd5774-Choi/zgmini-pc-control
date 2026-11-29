@@ -1,0 +1,52 @@
+name: ZGMINI PC Host Inventory Public Hosted Source CI
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - 'tools/pc-host-inventory-readonly.mjs'
+      - 'tests/pc-host-inventory-readonly.test.mjs'
+      - 'tests/pc-volume-identity-readonly.test.mjs'
+      - 'tools/pc-volume-identity-readonly.mjs'
+      - 'tools/pc-volume-identity-win32-readonly.cs'
+      - 'tools/pc-winpe-vm-firmware-readonly.mjs'
+      - 'tests/pc-winpe-vm-firmware-readonly.test.mjs'
+      - 'writer-config-b/result-pair-atomic.mjs'
+      - '.github/workflows/pc-host-inventory-readonly.yml'
+      - '.github/workflows/pc-host-inventory-public-source-ci.yml'
+      - 'tests/pc-host-inventory-public-source-ci.test.mjs'
+permissions:
+  contents: read
+concurrency:
+  group: zgmini-pc-host-public-source-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  hosted-source:
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.repository == 'ansqhd5774-Choi/zgmini-pc-control' &&
+      github.event.repository.full_name == 'ansqhd5774-Choi/zgmini-pc-control' &&
+      github.event.repository.private == false &&
+      github.event.repository.id == 1442936296 &&
+      github.event.repository.owner.id == 327938088 &&
+      github.event.pull_request.base.ref == 'main' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.head.repo.id == 1442936296 &&
+      github.event.pull_request.user.login == 'ansqhd5774-Choi' &&
+      github.event.pull_request.user.id == 327938088 &&
+      github.actor == 'ansqhd5774-Choi'
+    runs-on: windows-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Run fixed host inventory and fixture-backed Windows source contracts
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          node --test --test-concurrency=1 tests/pc-host-inventory-readonly.test.mjs tests/pc-volume-identity-readonly.test.mjs tests/pc-winpe-vm-firmware-readonly.test.mjs
+          if ($LASTEXITCODE -ne 0) { throw 'PC Host Inventory source tests failed' }
