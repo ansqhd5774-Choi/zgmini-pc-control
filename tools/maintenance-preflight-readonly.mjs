@@ -10,6 +10,8 @@ const sha40=v=>typeof v==='string'&&/^[a-f0-9]{40}$/.test(v);
 const sha64=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
 const root='E:/ZGmini/automation/pc-maintenance';
 const approvedInstalledSourceSha='e588d2f42e49d5cad734ce6137ada510387810d4';
+const approvedTargetSourceSha='3bef39966e43994152950dd821c24871cd83a1bc';
+const approvedPriorWorkflowBlobSha='096ed86c8ce75bc5a3a71d638ea57606d6b1d820';
 const approvedControllerBPolicy=Object.freeze({
  schema:'ZGMINI_CI_CONTROLLER_B_INSTALLED_POLICY_V2',
  enabled:true,
@@ -37,8 +39,8 @@ export function requireApprovedInstallIdentity(manifest){
  const files=manifest?.files;
  const sameFiles=files&&Object.keys(files).length===nextRuntimeFiles.length
   &&nextRuntimeFiles.every(rel=>files[rel]===approvedRuntimeHashes[rel]);
- if(manifest?.sourceSha!==approvedInstalledSourceSha)
-  throw Error('APPROVED_INSTALLED_SOURCE_SHA_MISMATCH');
+ if(manifest?.sourceSha!==approvedTargetSourceSha)
+  throw Error('APPROVED_TARGET_SOURCE_SHA_MISMATCH');
  if(!samePolicy)throw Error('APPROVED_CONTROLLER_B_POLICY_MISMATCH');
  if(!sameFiles)throw Error('APPROVED_RUNTIME_FILE_PIN_MISMATCH');
  return true;
@@ -79,7 +81,7 @@ export function resolveBackupPath(rootPath,io=fs){
   const bytes=io.readFileSync(manifestPath);
   if(bytes.length!==stat.size)return null;
   const manifest=JSON.parse(bytes.toString('utf8'));
-  if(manifest.schema!=='ZGMINI_PC_MAINTENANCE_INSTALL_V1'||!sha40(manifest.sourceSha))return null;
+  if(manifest.schema!=='ZGMINI_PC_MAINTENANCE_INSTALL_V1'||manifest.sourceSha!==approvedTargetSourceSha)return null;
   requireDirectInstalledFiles(rootPath,['MAINTENANCE_INSTALL.json'],io);
   if(!io.readFileSync(manifestPath).equals(bytes))return null;
   return path.join(rootPath,'backups','handoff-'+manifest.sourceSha);
@@ -141,13 +143,29 @@ export function inspect(rootPath,io=fs,startupPath=null,identify=null,backupPath
    const allowed=new Set([...nextRuntimeFiles,'MAINTENANCE_INSTALL.json','startup.vbs']);
    const entries=Object.entries(snapshot);
    if(entries.length!==nextRuntimeFiles.length+2||entries.some(([rel,digest])=>!allowed.has(rel)||!sha64(digest)))return result;
-   // A self-consistent backup is not necessarily the backup of THIS installed
-   // generation. Bind every snapshot digest to the live install manifest and
-   // startup pin before reporting it verified.
-   if(!sha64(m.startupSha256)||!sha64(m.files?.[nextRuntimeFiles[0]]))return result;
-   const expected=new Map(nextRuntimeFiles.map(rel=>[rel,m.files[rel]]));
-   expected.set('MAINTENANCE_INSTALL.json',hash(bytes));
-   expected.set('startup.vbs',m.startupSha256);
+   // The handoff backup is deliberately the PREVIOUS generation while
+   // the live installation is the approved TARGET generation. Bind the
+   // archive to its own prior manifest, not to the new live manifest.
+   const archivedManifestPath=path.join(backupPath,'MAINTENANCE_INSTALL.json');
+   requireDirectInstalledFiles(backupPath,['MAINTENANCE_INSTALL.json'],io);
+   const archivedStat=io.lstatSync(archivedManifestPath);
+   if(archivedStat.size<1||archivedStat.size>131072)return result;
+   const archivedBytes=io.readFileSync(archivedManifestPath);
+   if(archivedBytes.length!==archivedStat.size)return result;
+   const archived=JSON.parse(archivedBytes.toString('utf8'));
+   const priorPolicy={...approvedControllerBPolicy,workflowBlobSha:approvedPriorWorkflowBlobSha};
+   const archivedPolicy=archived?.ciControllerBPolicy;
+   const samePriorPolicy=archivedPolicy&&Object.keys(priorPolicy).length===Object.keys(archivedPolicy).length
+    &&Object.entries(priorPolicy).every(([key,value])=>archivedPolicy[key]===value);
+   const archivedFiles=archived?.files;
+   if(archived?.schema!=='ZGMINI_PC_MAINTENANCE_INSTALL_V1'
+      ||archived.sourceSha!==approvedInstalledSourceSha
+      ||!sha64(archived.startupSha256)||!samePriorPolicy
+      ||!archivedFiles||Object.keys(archivedFiles).length!==nextRuntimeFiles.length
+      ||!nextRuntimeFiles.every(rel=>sha64(archivedFiles[rel])))return result;
+   const expected=new Map(nextRuntimeFiles.map(rel=>[rel,archivedFiles[rel]]));
+   expected.set('MAINTENANCE_INSTALL.json',hash(archivedBytes));
+   expected.set('startup.vbs',archived.startupSha256);
    if(entries.some(([rel,digest])=>expected.get(rel)!==digest))return result;
    const observedBackupBytes=new Map();
    for(const [rel,digest] of entries){
@@ -171,6 +189,7 @@ export function inspect(rootPath,io=fs,startupPath=null,identify=null,backupPath
    const finalSnapshotStat=io.lstatSync(snapshotPath);
    if(finalSnapshotStat.size!==snapshotBytes.length||
       !io.readFileSync(snapshotPath).equals(snapshotBytes))return result;
+   if(!io.readFileSync(archivedManifestPath).equals(archivedBytes))return result;
    result.backupVerified=true;
   }
   stage='RECEIVER_VERIFICATION';
