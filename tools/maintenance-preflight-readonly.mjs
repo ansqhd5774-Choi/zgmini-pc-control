@@ -423,8 +423,8 @@ export function inspectPreHandoff({
   if(git(['branch','--show-current']).toString().trim()!=='main'
     ||!io.readFileSync(approvalFile).equals(approvalBytes)
     ||!io.readFileSync(path.join(repoRoot,priorApprovalPath)).equals(priorApprovalBytes)
-    ||!git(['show','HEAD:'+approvalManifestPath]).equals(approvalBytes)
-    ||!git(['show','HEAD:'+priorApprovalPath]).equals(priorApprovalBytes))
+    ||!checkoutBlobMatches(approvalManifestPath,approvalBytes)
+    ||!checkoutBlobMatches(priorApprovalPath,priorApprovalBytes))
    return unknown('APPROVED_POLICY_CHANGED_DURING_OBSERVATION');
   for(const rel of approvalKeys){
    requireDirectInstalledFiles(repoRoot,[rel],io);
