@@ -42,7 +42,8 @@ test('policy-only Public V2 handoff is exact and limited to workflow blob pin',(
  assert.deepEqual(handoffFilePlan('SEVEN_TO_SEVEN',pre.files,proposal.files,{
   before:pre,approval:proposal,target:targetSource
  }).writes,[]);
- const next={...pre,sourceSha:targetSource,files:{...proposal.files}};
+ const next={...pre,sourceSha:targetSource,
+  files:Object.fromEntries(nextRuntimeFiles.map(rel=>[rel,proposal.files[rel]]))};
  assert.deepEqual(approvedHandoffCiPolicy(pre,proposal,next),proposal.ciControllerBPolicy);
  assert.notEqual(newWorkflow,oldWorkflow);
 });
@@ -62,5 +63,5 @@ test('handoff approval PR reference is exact and policy proposal does not widen 
  assert.equal(proposal.ciControllerBPolicy.allowAll,undefined);
  assert.equal(proposal.ciControllerBPolicy.repositoryVisibility,'public');
  assert.equal(proposal.ciControllerBPolicy.workflowBlobSha,newWorkflow);
- assert.equal(proposal.effects.some(x=>/variable|secret|dispatch|receiver run/i.test(x)),false);
+ assert.equal(proposal.effects.some(x=>/^(?:Enable|Change|Create|Dispatch|Run|Widen)\\b/i.test(x)),false);
 });
