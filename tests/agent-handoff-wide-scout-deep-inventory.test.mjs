@@ -1,6 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {readFileSync, mkdtempSync, writeFileSync, rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {spawnSync} from 'node:child_process';
+import {fileURLToPath, pathToFileURL} from 'node:url';
 import {
   DEEP_INVENTORY_POLICY, collectSevenDayInventory
 } from '../agent-handoff/wide-scout-deep-inventory.mjs';
@@ -197,4 +201,26 @@ test('CLI maps incomplete summary to nonzero exit while retaining metrics', () =
   const source = readFileSync(new URL('../agent-handoff/wide-scout-deep-inventory.mjs', import.meta.url), 'utf8');
   assert.match(source, /if \(!summary\.complete\) process\.exitCode = 1/);
   assert.match(source, /ZGMINI_GITHUB_API_METRICS=/);
+});
+
+
+test('actual CLI exits nonzero for incomplete inventory and emits summary and metrics', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'deep-inventory-cli-'));
+  try {
+    const preload = join(dir, 'mock-fetch.mjs');
+    writeFileSync(preload, 'globalThis.fetch = async () => new Response(JSON.stringify({total_count: 1, workflow_runs: []}), {status: 200});');
+    const entry = fileURLToPath(new URL('../agent-handoff/wide-scout-deep-inventory.mjs', import.meta.url));
+    const env = {...process.env, GITHUB_REPOSITORY:'ansqhd5774-Choi/zgmini-pc-control', GITHUB_REF:'refs/heads/main', GITHUB_EVENT_NAME:'workflow_dispatch', GITHUB_ACTOR:'ansqhd5774-Choi', ZGMINI_AGENT_HANDOFF_ENABLED:'true', GITHUB_TOKEN:'fixture-only'};
+    delete env.GITHUB_STEP_SUMMARY;
+    delete env.NODE_OPTIONS;
+    const result = spawnSync(process.execPath, ['--import', pathToFileURL(preload).href, entry], {env, encoding:'utf8', timeout:10000});
+    assert.ifError(result.error);
+    assert.equal(result.status, 1, result.stderr);
+    const lines = result.stdout.trim().split(/\\r?\\n/);
+    const summary = JSON.parse(lines[0]);
+    assert.equal(summary.complete, false);
+    assert.equal(summary.reason, 'PAGE_COUNT_MISMATCH');
+    assert.equal(summary.runIdsSha256, null);
+    assert.ok(lines.some(line => line.startsWith('ZGMINI_GITHUB_API_METRICS=')));
+  } finally { rmSync(dir, {recursive:true, force:true}); }
 });
