@@ -103,3 +103,8 @@ test('reject post-read file identity, link count and ancestor replacement',()=>{
   assert.equal(inspectPolicyCas(f).status,'STATE_UNKNOWN',target);assert.equal(f.closed,1);
  }
 });
+
+test('diagnose invalid policy without granting CAS match or exposing policy bytes',()=>{
+ const cases=[[{...validManifest,ciControllerBPolicy:{...policy,enabled:false}},'POLICY_DISABLED'],[{...validManifest,files:{}},'MANIFEST_FILE_INVENTORY_MISMATCH'],[{...validManifest,ciControllerBPolicy:{...policy,schema:'future'}},'POLICY_SCHEMA_UNSUPPORTED'],[{...validManifest,ciControllerBPolicy:{...policy,extra:true}},'POLICY_FIELDS_MISMATCH'],[{...validManifest,ciControllerBPolicy:null},'POLICY_MISSING_OR_INVALID']];
+ for(const [manifest,diagnostic] of cases){const r=inspectPolicyCas(fixture({manifest}));assert.equal(r.diagnostic,diagnostic);assert.equal(r.policyCas,null);assert.equal(r.executionAuthorized,false);assert.equal(comparePolicyCas(r,inspectPolicyCas(fixture()).policyCas).comparison,'STATE_UNKNOWN');}
+});
