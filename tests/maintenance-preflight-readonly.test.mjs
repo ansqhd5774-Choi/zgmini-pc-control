@@ -190,6 +190,7 @@ test('backup file drift during observation is rejected',()=>fixture(root=>{
 function priorFixture(fn){
  const root=fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()),'maintenance-preflight-prior-'));
  const repoRoot=path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+ const approvalPath='approvals/maintenance-handoffs/ed876f457071f14a7be85b7bf973397e0a7cd9b3.json';
  try{
   const files={};
   for(const rel of nextRuntimeFiles){
@@ -216,34 +217,45 @@ function priorFixture(fn){
    const p=path.join(root,rel);fs.mkdirSync(path.dirname(p),{recursive:true});fs.writeFileSync(p,JSON.stringify(obj));
   }
   fs.mkdirSync(path.join(root,'backups'),{recursive:true});
+  const draftApprovalPath=path.join(repoRoot,approvalPath);
+  const draftApproval=JSON.parse(fs.readFileSync(draftApprovalPath,'utf8'));
+  const simulatedApprovedBytes=Buffer.from(JSON.stringify({...draftApproval,approved:true},null,2)+'\n');
   const gitBlobSha=bytes=>{
    const value=Buffer.isBuffer(bytes)?bytes:Buffer.from(bytes);
    return createHash('sha1').update(Buffer.from('blob '+value.length+'\0')).update(value).digest('hex');
   };
+  const io=new Proxy(fs,{get(target,key){
+   if(key==='readFileSync')return (file,...args)=>{
+    const normalized=String(file).split(String.fromCharCode(92)).join('/');
+    if(normalized.endsWith(approvalPath))return Buffer.from(simulatedApprovedBytes);
+    return fs.readFileSync(file,...args);
+   };
+   return target[key];
+  }});
   const git=(args,options={})=>{
    if(args[0]==='status')return Buffer.from('');
    if(args[0]==='branch')return Buffer.from('main');
    if(args[0]==='merge-base')return Buffer.from('');
    if(args[0]==='show'){
     const refPath=args[1].slice(args[1].indexOf(':')+1);
+    if(refPath===approvalPath)return Buffer.from(simulatedApprovedBytes);
     return fs.readFileSync(path.join(repoRoot,refPath));
    }
    if(args[0]==='rev-parse'&&args[1]?.startsWith('HEAD:')){
     const refPath=args[1].slice('HEAD:'.length);
+    if(refPath===approvalPath)return Buffer.from(gitBlobSha(simulatedApprovedBytes));
     const canonical=fs.readFileSync(path.join(repoRoot,refPath)).toString('utf8').replace(/\r\n/g,'\n');
     return Buffer.from(gitBlobSha(Buffer.from(canonical)));
    }
    if(args[0]==='hash-object'&&args.includes('--stdin')){
     const pathArg=args.find(value=>value.startsWith('--path='));
     if(!pathArg)throw Error('HASH_OBJECT_PATH_REQUIRED');
-    // Model core.autocrlf=true for these JSON fixtures: the clean filter
-    // converts worktree CRLF to the canonical LF blob before hashing.
     const input=Buffer.from(options.input??'').toString('utf8').replace(/\r\n/g,'\n');
     return Buffer.from(gitBlobSha(Buffer.from(input)));
    }
    throw Error('UNEXPECTED_GIT_READ');
   };
-  fn({root,repoRoot,startupPath,manifest,owner,proof,git});
+  fn({root,repoRoot,startupPath,manifest,owner,proof,git,io,approvalPath,simulatedApprovedBytes});
  }finally{fs.rmSync(root,{recursive:true,force:true});}
 }
 const inertAcl=()=>({status:'ACL_OBSERVED_POLICY_UNVERIFIED',aclVerified:false,
