@@ -28,10 +28,11 @@ function verifyNextGenerationSourceWorkflow({sourceWorkflowEvidence,policy}={}){
     run.run_attempt===1&&run.head_sha===policy?.sourceHeadSha&&
     run.repository?.id===expected.repositoryId&&
     run.repository?.full_name===expected.repositoryFullName&&
-    run.head_repository?.id===expected.repositoryId&&
-    Array.isArray(run.pull_requests)&&run.pull_requests.some(pr=>
-      pr.head?.sha===run.head_sha&&pr.head?.repo?.id===expected.repositoryId&&pr.base?.ref==='main'),
+    run.head_repository?.id===expected.repositoryId,
     'NATIVE_POLICY_NEXT_GENERATION_SOURCE_RUN_STOP');
+  need(Array.isArray(run.pull_requests)&&run.pull_requests.some(pr=>
+    pr.head?.sha===run.head_sha&&pr.head?.repo?.id===expected.repositoryId&&pr.base?.ref==='main'),
+    'NATIVE_POLICY_NEXT_GENERATION_SOURCE_PR_BINDING_STOP');
   need(file?.type==='file'&&file.path===expected.workflowPath&&file.ref===run.head_sha&&
     file.encoding==='base64'&&typeof file.content==='string'&&file.content.length<=180000&&
     HEX(file.sha,40)&&file.sha===policy?.sourceWorkflowBlobSha,
