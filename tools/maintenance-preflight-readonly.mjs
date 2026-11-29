@@ -97,6 +97,7 @@ export function inspect(rootPath,io=fs,startupPath=null,identify=null,backupPath
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
  const result=process.platform==='win32'&&!process.env.GITHUB_ACTIONS&&!process.env.RUNNER_NAME&&process.argv.length===2&&process.env.APPDATA&&path.isAbsolute(process.env.APPDATA)?inspect(root,fs,path.join(process.env.APPDATA,'Microsoft/Windows/Start Menu/Programs/Startup/ZGMINI_PC_MAINTENANCE.vbs'),identifyWindowsReceiver,path.join(root,'backups','handoff-'+(JSON.parse(fs.readFileSync(path.join(root,'MAINTENANCE_INSTALL.json'),'utf8')).sourceSha))):{status:'STATE_UNKNOWN',executionAuthorized:false,operationalWrites:0};
- if(result.status==='FILES_OBSERVED')result.aclObservation=inspectAcl(root);\n console.log(JSON.stringify(result));
+ if(result.status==='FILES_OBSERVED')result.aclObservation=inspectAcl(root);
+ console.log(JSON.stringify(result));
  process.exitCode=result.status==='FILES_OBSERVED'?0:1;
 }
