@@ -62,11 +62,127 @@ test('candidate discovery verifies exact evidence through read-only API',async()
  assert.equal(await discoverCandidateSourceEvidence({headSha:head,contract:{...evidence.contract,workflowSha256:'0'.repeat(64)},getJson}),null);
 });
 
-test('registered candidate contract matches checked-in workflow bytes',async()=>{
+test('candidate workflow identity is anchored by exact run HEAD and verified Git blob bytes',async()=>{
  const {REVIEWED_CANDIDATE_SOURCE_CI:c}=await import('../ci-approval/source-ci-contract.mjs');
- const {readFileSync}=await import('node:fs');
- const bytes=readFileSync(new URL('../'+c.path,import.meta.url));
- assert.equal(createHash('sha256').update(bytes).digest('hex'),c.workflowSha256);
  assert.equal(c.id,434245006);
+ assert.equal(c.path,'.github/workflows/intake-focused-regression.yml');
+ assert.equal('workflowSha256' in c,false);
  assert.ok(Object.isFrozen(c.requiredJobs[0].steps));
+});
+
+import {classifySourceChangeImpact} from '../ci-approval/source-ci-contract.mjs';
+test('documentation-only changes avoid redundant source CI but retain immutable pins',()=>{
+ const x=classifySourceChangeImpact(['README.md','docs/operations.md','LICENSE']);
+ assert.equal(x.impact,'documentation');assert.equal(x.requiresSourceCI,false);assert.equal(x.requiresApprovalReview,false);
+});
+test('workflow, source, config, runtime text and unknown changes require source CI',()=>{
+ for(const path of ['controller/engine.mjs','config/operations.json','.github/workflows/build.yml','scripts/release.sh','package.json','prompts/system.md','fixtures/expected.txt','templates/release.mdx','policy/notes.rst']){
+  const x=classifySourceChangeImpact([path]);assert.equal(x.impact,'executable-or-policy');assert.equal(x.requiresSourceCI,true);assert.equal(x.requiresApprovalReview,true);
+ }
+});
+test('runtime Markdown and text outside the documentation boundary are not documentation-only',()=>{
+ for(const path of ['prompts/system.md','policy/access.md','templates/release.mdx','fixtures/expected.txt','config/help.rst']){
+  const x=classifySourceChangeImpact([path]);assert.equal(x.impact,'executable-or-policy');assert.equal(x.requiresSourceCI,true);assert.equal(x.requiresApprovalReview,true);
+ }
+});
+test('empty and unsafe paths fail closed',()=>{
+ for(const paths of [[],null,['../secret'],['/tmp/x']]){const x=classifySourceChangeImpact(paths);assert.equal(x.valid,false);assert.equal(x.requiresSourceCI,true);assert.equal(x.requiresApprovalReview,true);}
+});
+
+test('focused regression workflow always runs on pull requests until docs-only evidence has a separate resolver contract',async()=>{
+ const {readFileSync}=await import('node:fs');
+ const workflow=readFileSync(new URL('../.github/workflows/intake-focused-regression.yml',import.meta.url),'utf8');
+ assert.ok(workflow.includes('pull_request:'));assert.ok(!workflow.includes('paths-ignore:'));
+
+ assert.ok(!workflow.includes('controller/**'));
+ assert.ok(!workflow.includes('config/**'));
+ assert.ok(!workflow.includes('.github/workflows/**'));
+ assert.match(workflow,/workflow_dispatch:/);
+});
+
+import {verifyRegressionArtifactEvidence} from '../ci-approval/source-ci-contract.mjs';
+const artifactNow=Date.parse('2026-11-29T12:00:00Z');
+const artifactRun={id:77,run_attempt:1,head_sha:'a'.repeat(40),workflow_id:434245006,status:'completed',conclusion:'success',repository:{full_name:'ansqhd5774-Choi/zgmini-pc-control'}};
+const artifactSummary={schema:'zgmini.regression-evidence.v1',repository:'ansqhd5774-Choi/zgmini-pc-control',commit:artifactRun.head_sha,runId:77,runAttempt:1,testContractSha256:'b'.repeat(64),conclusion:'success'};
+const artifactMeta={id:99,name:'regression-evidence-77-1',expired:false,expires_at:'2026-12-29T00:00:00Z',workflow_run:{id:77,head_sha:artifactRun.head_sha}};
+const artifactArgs={summary:artifactSummary,artifact:artifactMeta,run:artifactRun,repository:artifactSummary.repository,headSha:artifactRun.head_sha,testContractSha256:artifactSummary.testContractSha256,now:artifactNow};
+test('regression artifact is reusable only for exact successful run, head and contract',()=>assert.equal(verifyRegressionArtifactEvidence(artifactArgs),true));
+for(const [name,change] of Object.entries({
+ expired:{artifact:{...artifactMeta,expired:true}},
+ wrongArtifact:{artifact:{...artifactMeta,name:'regression-evidence-76-1'}},
+ wrongRun:{summary:{...artifactSummary,runId:76}},
+ wrongAttempt:{summary:{...artifactSummary,runAttempt:2}},
+ wrongHead:{summary:{...artifactSummary,commit:'c'.repeat(40)}},
+ wrongContract:{summary:{...artifactSummary,testContractSha256:'d'.repeat(64)}},
+ failedRun:{run:{...artifactRun,conclusion:'failure'}},
+ wrongRepository:{summary:{...artifactSummary,repository:'someone/else'}},
+ missingExpiry:{artifact:{id:99,name:artifactMeta.name,expired:false}},
+ expiredTimestamp:{artifact:{...artifactMeta,expires_at:'2026-11-29T11:59:59Z'}}
+}))test('reject artifact '+name,()=>assert.equal(verifyRegressionArtifactEvidence({...artifactArgs,...change}),false));
+
+test('regression evidence serializes run identity as JSON numbers',async()=>{
+ const {readFileSync}=await import('node:fs');
+ const workflow=readFileSync(new URL('../.github/workflows/intake-focused-regression.yml',import.meta.url),'utf8');
+ assert.match(workflow,/runId:Number\(process\.env\.GITHUB_RUN_ID\)/);
+ assert.match(workflow,/runAttempt:Number\(process\.env\.GITHUB_RUN_ATTEMPT\)/);
+});
+
+test('regression test contract digest has one authoritative file list',async()=>{
+ const {REGRESSION_EVIDENCE_TEST_FILES,computeRegressionTestContractSha256}=await import('../ci-approval/source-ci-contract.mjs');
+ assert.equal(REGRESSION_EVIDENCE_TEST_FILES.length,10);
+ assert.equal(new Set(REGRESSION_EVIDENCE_TEST_FILES).size,10);
+ const digest=computeRegressionTestContractSha256(path=>Buffer.from('fixture:'+path));
+ assert.match(digest,/^[a-f0-9]{64}$/);
+ assert.equal(computeRegressionTestContractSha256(path=>Buffer.from('fixture:'+path)),digest);
+});
+test('artifact metadata must bind exact run HEAD, not merely Run ID',()=>{
+ assert.equal(verifyRegressionArtifactEvidence({...artifactArgs,artifact:{...artifactMeta,workflow_run:{id:77,head_sha:'c'.repeat(40)}}}),false);
+ assert.equal(verifyRegressionArtifactEvidence({...artifactArgs,artifact:{...artifactMeta,workflow_run:{id:77,head_sha:artifactRun.head_sha}}}),true);
+});
+
+test('reviewed workflow uses verified Git blob bytes without a manually duplicated SHA pin',async()=>{
+ const {REVIEWED_CANDIDATE_SOURCE_CI:c,verifyCandidateSourceEvidence}=await import('../ci-approval/source-ci-contract.mjs');
+ const bytes=Buffer.from('workflow from immutable commit');
+ Object.defineProperty(bytes,'gitBlobVerified',{value:true});
+ const x={...evidence,run:{...evidence.run,workflow_id:c.id,path:c.path},contract:{...c,requiredJobs:evidence.contract.requiredJobs},workflowBytes:bytes};
+ assert.equal('workflowSha256' in c,false);
+ assert.equal(verifyCandidateSourceEvidence(x),true);
+ assert.equal(verifyCandidateSourceEvidence({...x,workflowBytes:Buffer.from('unverified') }),false);
+});
+
+test('read-and-verify artifact adapter binds downloaded summary to authoritative GitHub run and artifact',async()=>{
+ const {readAndVerifyRegressionArtifactEvidence}=await import('../ci-approval/source-ci-contract.mjs');
+ const calls=[];
+ const ports={
+  runId:77,headSha:artifactRun.head_sha,repository:artifactSummary.repository,now:artifactNow,
+  readRun:async id=>(calls.push(['run',id]),artifactRun),
+  readArtifact:async(id,attempt)=>(calls.push(['artifact',id,attempt]),{...artifactMeta,workflow_run:{id:77,head_sha:artifactRun.head_sha}}),
+  readSummary:async id=>(calls.push(['summary',id]),artifactSummary),
+  readTestContractSha256:async sha=>(calls.push(['contract',sha]),artifactSummary.testContractSha256)
+ };
+ assert.equal(await readAndVerifyRegressionArtifactEvidence(ports),true);
+ assert.deepEqual(calls.map(x=>x[0]),['run','artifact','contract','summary']);
+ assert.equal(await readAndVerifyRegressionArtifactEvidence({...ports,readSummary:async()=>({...artifactSummary,commit:'c'.repeat(40)})}),false);
+ assert.equal(await readAndVerifyRegressionArtifactEvidence({...ports,readArtifact:async()=>({...artifactMeta,workflow_run:{id:77,head_sha:'c'.repeat(40)}})}),false);
+});
+
+test('reusable evidence discovery selects only newest exact-head run with fully verified artifact',async()=>{
+ const {discoverReusableRegressionArtifactEvidence}=await import('../ci-approval/source-ci-contract.mjs');
+ const older={...artifactRun,id:76,head_sha:artifactRun.head_sha};
+ const wrong={...artifactRun,id:78,head_sha:'c'.repeat(40)};
+ const calls=[];
+ const result=await discoverReusableRegressionArtifactEvidence({
+  headSha:artifactRun.head_sha,repository:artifactSummary.repository,now:artifactNow,
+  listRuns:async()=>({workflow_runs:[older,wrong,artifactRun]}),
+  readRun:async id=>(calls.push(id),{...artifactRun,id}),
+  readArtifact:async id=>({...artifactMeta,id:99+id,name:'regression-evidence-'+id+'-1',workflow_run:{id,head_sha:artifactRun.head_sha}}),
+  readSummary:async()=>artifactSummary,
+  readTestContractSha256:async()=>artifactSummary.testContractSha256
+ });
+ assert.deepEqual(result,{runId:77,headSha:artifactRun.head_sha,repository:artifactSummary.repository,workflowId:artifactRun.workflow_id,reusable:true});
+ assert.deepEqual(calls,[77]);
+});
+test('reusable evidence discovery fails closed on incomplete run listing',async()=>{
+ const {discoverReusableRegressionArtifactEvidence}=await import('../ci-approval/source-ci-contract.mjs');
+ assert.equal(await discoverReusableRegressionArtifactEvidence({headSha:artifactRun.head_sha,listRuns:async()=>({workflow_runs:null})}),null);
 });

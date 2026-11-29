@@ -14,7 +14,9 @@ const stop=code=>{throw new Error('SHARED_ADMISSION_REPORT_'+code);};
 
 function authorize(event) {
   if(event?.action!=='opened'||event.repository?.full_name!==REPO||
-    event.repository?.private!==true||event.sender?.login!==OWNER||
+    (event.repository?.private!==true && !(event.repository?.private===false &&
+      event.repository.id===1442936296 && event.repository.owner?.id===327938088 &&
+      event.sender?.id===327938088 && event.issue?.user?.id===327938088))||event.sender?.login!==OWNER||
     event.issue?.user?.login!==OWNER||
     !Number.isSafeInteger(event.issue?.number)||event.issue.number<1||
     event.issue.pull_request||!Array.isArray(event.issue.labels))

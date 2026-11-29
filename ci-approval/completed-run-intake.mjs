@@ -681,6 +681,17 @@ export async function publishConfiguredControllerApproval(event,{getJson,ports,p
   return {state:'PUBLICATION_PROCESSED',results:[{targetSha:policy.targetSha,status:'STATE_UNKNOWN',code}]};
  }
 }
+const PUBLIC_GATE_STAGES=Object.freeze([
+ 'REPOSITORY_READBACK','OWNER_SCOPE','INSTALLED_POLICY',
+ 'WORKFLOW_IDENTITY','SOURCE_ANCESTRY','POLICY_MATCH'
+]);
+export function publicPublisherGateFailure(stage){
+ return Object.freeze({state:'EVIDENCE_MISSING',
+  code:PUBLIC_GATE_STAGES.includes(stage)?
+   'CI_PUBLICATION_PUBLIC_GATE_'+stage+'_UNVERIFIED':
+   'CI_PUBLICATION_PUBLIC_GATE_UNVERIFIED',results:[]});
+}
+
 export async function main({eventPath=process.env.GITHUB_EVENT_PATH,token=process.env.GITHUB_TOKEN,publish=false}={}){
  const eventName=process.env.GITHUB_EVENT_NAME;
  if(!eventPath||!token||!['workflow_run','push'].includes(eventName)||process.env.GITHUB_REPOSITORY!==repo)
@@ -731,19 +742,25 @@ export async function main({eventPath=process.env.GITHUB_EVENT_PATH,token=proces
   // staging, Issue POST, or durable effect receipt claim.
   let allowPublic=false,publicEffectPin=null,readOwnerScope=null;
   if(event?.repository?.private===false){
+   let publicGateStage='REPOSITORY_READBACK';
    try{
     const live=await getJson('');
     if(live?.id!==repositoryId||live.full_name!==repo||live.private!==false||
        live.owner?.id!==327938088||live.owner?.login!=='ansqhd5774-Choi')
      throw Error('PUBLIC_REPOSITORY_READBACK_MISMATCH');
+    publicGateStage='OWNER_SCOPE';
     const roleSeparated=Object.hasOwn(policy??{},'maintenanceSourceSha');
     if(roleSeparated)readOwnerScope=()=>readOwnerApprovedSubmissionScope({getJson,handoffSourceSha:policy.maintenanceSourceSha});
+    publicGateStage='INSTALLED_POLICY';
     const grant=roleSeparated?ownerSubmissionPolicy(await readOwnerScope()):
      installedControllerBPolicy(readIndependentlyInstalledControllerBPublisherPolicy());
+    publicGateStage='WORKFLOW_IDENTITY';
     const current=await readAuthenticatedControllerBPublisherWorkflow({getJson});
     // The checked-out executor must be a validated ancestor of main, not a
     // still-unmerged Draft branch SHA or a GitHub Actions event-supplied SHA.
+    publicGateStage='SOURCE_ANCESTRY';
     await readAuthenticatedPublicBPublisherSourceAncestry({getJson});
+    publicGateStage='POLICY_MATCH';
     if(grant?.repositoryVisibility!=='public'||grant.workflowId!==current.workflowId||
        grant.workflowBlobSha!==current.workflowBlobSha||
        (policy?.targetSha!==undefined&&grant.targetSha!==policy.targetSha)||
@@ -758,7 +775,9 @@ export async function main({eventPath=process.env.GITHUB_EVENT_PATH,token=proces
     allowPublic=true;
     publicEffectPin=grant.targetSha;
    }catch{
-    return {state:'EVIDENCE_MISSING',code:'CI_PUBLICATION_PUBLIC_GATE_UNVERIFIED',results:[]};
+    // Preserve only a fixed stage label. Never emit raw exception text,
+    // API response bodies, paths, policy bytes or credentials.
+    return publicPublisherGateFailure(publicGateStage);
    }
   }
   const ports=createControllerPublicationPorts({getJson,postIssue:body=>github('issues',body),store,

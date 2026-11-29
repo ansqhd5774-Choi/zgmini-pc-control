@@ -108,5 +108,4 @@ test('only existing read-only isolated workflow can receive policy vars',()=>{
  assert.doesNotMatch(y,/workflow_dispatch:|schedule:/);
 });
 
-// Fixed CAS observation regression; retain the reviewed CI workflow bytes.
 import './policy-cas-readonly.test.mjs';

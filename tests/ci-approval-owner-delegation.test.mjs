@@ -34,3 +34,15 @@ const cases=[
  ['no independent pin',v=>{v.pin=null},'INVALID']
 ];
 for(const [name,edit,state] of cases)test(name,()=>{const v=fixture();edit(v);const r=inspect(v);assert.equal(r.state,state);assert.equal(r.canPublish,false);assert.equal(r.canExecute,false);});
+
+test('repository visibility change does not invalidate owner identity',()=>{
+ for(const visibility of [true,false]){
+  const v=fixture();v.repository.private=visibility;
+  const result=inspect(v);
+  assert.equal(result.state,match);
+  assert.equal(result.canPublish,false);
+  assert.equal(result.canExecute,false);
+ }
+ const v=fixture();delete v.repository.private;
+ assert.equal(inspect(v).reason,'REPOSITORY_IDENTITY_MISMATCH');
+});

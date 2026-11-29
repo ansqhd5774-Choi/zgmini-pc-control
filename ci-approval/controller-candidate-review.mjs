@@ -6,7 +6,7 @@ import {buildControllerCandidate} from './contract-adapter.mjs';
 import {collectDelegatedScope} from './delegation-evidence-reader.mjs';
 import {inspectIntegrationTree} from './integration-tree-evidence.mjs';
 import {resolveControllerApprovalCI} from '../tools/maintenance-request.mjs';
-import {prepareControllerUpdateRequest,validateControllerSelectivePin,validateControllerOnlyInstallDelta} from '../tools/maintenance-contract.mjs';
+import {prepareControllerUpdateRequest,validateControllerSelectivePin,validateControllerOnlyInstallDelta,validateControllerConfigTransition} from '../tools/maintenance-contract.mjs';
 const digest=b=>createHash('sha256').update(b).digest('hex');
 const sha=x=>typeof x==='string'&&/^[a-f0-9]{40}$/.test(x);
 const out=(state,reason,extra={})=>Object.freeze({mode:'SHADOW_ONLY',state,reason,canPublish:false,canExecute:false,...extra});
@@ -68,7 +68,7 @@ export async function prepareSelectiveApprovalPublication({
   if(proposed.state!=='CANDIDATE_ONLY')return fail(proposed.state,proposed.reason);
   const candidate=proposed.candidate,p=candidate.plan,scope=delegation?.scope;
   if(p.purpose!=='pc-controller-maintenance'||p.postOperation!=='core-status'||
-     !p.allowFiles.every(f=>/^controller\/[a-z][a-z0-9-]*\.mjs$/.test(f.path)))
+     !p.allowFiles.every(f=>f.path==='config/operations.json'||/^controller\/[a-z][a-z0-9-]*\.mjs$/.test(f.path)))
    return fail('OUT_OF_SCOPE','SELECTIVE_PUBLICATION_SCOPE_DENIED');
   if(!id(sourcePrNumber)||!id(approvalPrNumber)||sourcePrNumber===approvalPrNumber||!sha(sourceMainSha)||
      !sha(policy?.sourceWorkflowBlobSha)||!policy?.delegationPin||
@@ -132,6 +132,14 @@ export async function prepareSelectiveApprovalPublication({
     if(!Buffer.isBuffer(bytes)||!bytes.length||digest(bytes)!==f.sha256)
      return fail('REJECTED','SELECTIVE_PUBLICATION_FILE_BYTES_MISMATCH');
    }
+  }
+  if(paths.includes('config/operations.json')){
+   const configPath='config/operations.json';
+   const previous=await readFileBytes(repo,p.installedSha,configPath);
+   const next=await readFileBytes(repo,p.targetSha,configPath);
+   if(!Buffer.isBuffer(previous)||!previous.length||!Buffer.isBuffer(next)||!next.length)
+    return fail('EVIDENCE_MISSING','SELECTIVE_PUBLICATION_CONFIG_BYTES_MISSING');
+   validateControllerConfigTransition(JSON.parse(previous.toString('utf8')),JSON.parse(next.toString('utf8')));
   }
   const approvalRef='https://github.com/'+repo+'/pull/'+approvalPrNumber;
   const manifest={schema:'ZGMINI_PC_UPDATE_V1',installedSha:p.installedSha,targetSha:p.targetSha,

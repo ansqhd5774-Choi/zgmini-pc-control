@@ -195,6 +195,9 @@ function Check-NewRoot([string]$path,[string]$hn){
   $p.effect -cne 'B_WRITER_SOURCE' -or $p.enabled -ne $true -or $p.nativeWriterBExecutionEnabled -ne $true -or
   $p.businessApprovalSha256 -cne 'c4f58408f4360f7d03b9c359cda78ce4602c447d86ff15ad538cdb57d820acda' -or
   $p.policyRevision -cne $p.nativeWriterBControlSha -or $p.nativeWriterBControlSha -notmatch '^[a-f0-9]{40}$' -or
+  $p.sourceWorkflowId -ne 434557874 -or
+  $p.sourceWorkflowPath -cne '.github/workflows/native-writer-b-source-review.yml' -or
+  $p.sourceHeadSha -notmatch '^[a-f0-9]{40}$' -or $p.sourceWorkflowBlobSha -notmatch '^[a-f0-9]{40}$' -or
   $rq.schema -cne 'ZGMINI_PC_WRITER_SOURCE_B_REQUEST_V1' -or
   $rq.requestId -in $OldRequestIds -or
   $rq.requestId -notmatch '^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$' -or
@@ -215,7 +218,7 @@ function Check-NewRoot([string]$path,[string]$hn){
 function Check-Transition([string]$oldPath,[string]$newPath){
  $old=Get-Content -LiteralPath (Join-Path $oldPath 'ci-native-writer-b-approved.json') -Raw|ConvertFrom-Json
  $new=Get-Content -LiteralPath (Join-Path $newPath 'ci-native-writer-b-approved.json') -Raw|ConvertFrom-Json
- $mutable=@('approvedRequestSha256','policyRevision','nativeWriterBControlSha','nativeWriterBAdapterSha256','sourceHeadSha','sourceWorkflowBlobSha')
+ $mutable=@('approvedRequestSha256','policyRevision','nativeWriterBControlSha','nativeWriterBAdapterSha256','sourceHeadSha','sourceWorkflowBlobSha','sourceWorkflowId','sourceWorkflowPath')
  if($old.approvalBytesBase64 -cne $new.approvalBytesBase64 -or
   @($old.policy.PSObject.Properties).Count -ne @($new.policy.PSObject.Properties).Count){Stop-S 'NATIVE_SUCCESSOR_POLICY_DRIFT_STOP'}
  foreach($prop in $old.policy.PSObject.Properties){

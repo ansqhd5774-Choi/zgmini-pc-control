@@ -1,0 +1,58 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {classifyPullRequestRisk} from '../ci-approval/pr-review-risk.mjs';
+
+test('routine docs, tests and ordinary source require neither Owner decision nor independent review',()=>{
+  for(const files of [['docs/guide.md'],['tests/widget.test.mjs'],['agent-handoff/read-only-observer.mjs']]){
+    const r=classifyPullRequestRisk(files);
+    assert.equal(r.risk,'ROUTINE');
+    assert.equal(r.ownerDecisionRequired,false);
+    assert.equal(r.independentReviewRequired,false);
+  }
+});
+
+test('sensitive authority changes route to the existing Owner decision, not a new reviewer gate',()=>{
+  for(const files of [['ci-approval/owner-delegation.mjs'],['.github/workflows/pc-job.yml'],['controller/receiver.mjs'],['approvals/policy.json'],['.github/CODEOWNERS']]){
+    const r=classifyPullRequestRisk(files);
+    assert.equal(r.risk,'SENSITIVE',files[0]);
+    assert.equal(r.ownerDecisionRequired,true,files[0]);
+    assert.equal(r.independentReviewRequired,false,files[0]);
+  }
+});
+
+test('an explicitly named pre-existing policy can require independent review for a scoped PR',()=>{
+  const r=classifyPullRequestRisk(['agent-handoff/deep-diagnostics-runner.mjs'],{
+    existingIndependentReviewRequired:true
+  });
+  assert.equal(r.risk,'ROUTINE');
+  assert.equal(r.independentReviewRequired,true);
+});
+
+test('mixed PR takes highest risk without inventing independent review',()=>{
+  const r=classifyPullRequestRisk(['docs/guide.md','ci-approval/owner-delegation.mjs']);
+  assert.equal(r.risk,'SENSITIVE');
+  assert.equal(r.ownerDecisionRequired,true);
+  assert.equal(r.independentReviewRequired,false);
+});
+
+test('invalid or incomplete diff holds for Owner assessment without inventing reviewer assignment',()=>{
+  for(const files of [null,[],['../escape'],['/root/file'],new Array(501).fill('a')]){
+    const r=classifyPullRequestRisk(files);
+    assert.equal(r.valid,false);
+    assert.equal(r.risk,'UNKNOWN');
+    assert.equal(r.ownerDecisionRequired,true);
+    assert.equal(r.independentReviewRequired,false);
+  }
+  assert.equal(classifyPullRequestRisk(null,{existingIndependentReviewRequired:true}).independentReviewRequired,true);
+});
+
+test('Windows path separators are normalized before sensitivity classification',()=>{
+  const r=classifyPullRequestRisk(['ci-approval\\owner-delegation.mjs']);
+  assert.equal(r.risk,'SENSITIVE');
+  assert.equal(r.ownerDecisionRequired,true);
+  assert.equal(r.independentReviewRequired,false);
+});
+
+test('approval directory documentation alone does not require Owner decision',()=>{
+ for(const p of ['ci-approval/README.md','ci-approval/docs/guide.md'])assert.equal(classifyPullRequestRisk([p]).ownerDecisionRequired,false);
+});

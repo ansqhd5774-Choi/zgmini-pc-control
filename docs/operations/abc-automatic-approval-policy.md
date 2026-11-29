@@ -1,0 +1,149 @@
+# A/B/C automatic approval policy
+
+## Goal
+Remove repeated human approval for already-authorized work while keeping operational authority bounded. Approval automation never expands a request's scope.
+
+## Two independent axes
+- PR change risk (L0/L1/L2) governs code review and merge safeguards.
+- Operational class (A/B/C) governs what a deployed runner may do.
+A low-risk PR does not authorize a PC operation. An operational approval does not waive required CI.
+
+## A class — automatic by default within existing allowlist
+Automatically issue/validate the execution manifest and submit once when all are true:
+- operation is already present in the installed A allowlist;
+- fixed read-only query/health/status scope; no caller-controlled URL, account, query, date range or target;
+- authenticated registered host and expected workflow/source identity;
+- integrity and policy revision match;
+- receipt is durably written before dispatch.
+No writes to PC state, provider, database, D1 or SQLite. Unknown result is read-only reconciled; never replay the effect.
+
+## B class — automatic by default within existing approval and manifest
+Automatically process an existing approved B task when all are true:
+- Owner-approved manifest already exists and is current;
+- exact request ID, effect key, repository, host, target files, source SHA256 and policy revision match;
+- operation is within the previously approved file overlay and one-shot scope;
+- lock/lease, backup and rollback preconditions pass;
+- durable consumption receipt is recorded before dispatch;
+- post-install readback and result JSON/TXT are collected.
+No new target, file, permission, command, persistence, administrator privilege or repeat execution may be inferred. A new or expanded effect requires new explicit authorization.
+
+## C class — only enumerated automatic subset
+C is not globally manual, but it is not generally auto-approved. The following may be placed on a versioned C-AUTO allowlist only after the Owner has approved the exact runbook and effect boundary in advance:
+
+1. Fixed, non-admin, read-only preflight and integrity checks.
+2. Fixed, non-admin, one-shot recovery runbooks that restore a known prior state without changing system-wide security policy, user privileges, trust roots, credentials, firewall, services, startup persistence or protected ACL policy.
+3. Evidence/lease archival and readback steps that are deterministic, bounded, and do not delete or overwrite the only original evidence.
+
+For every C-AUTO entry require:
+- immutable runbook ID and SHA256;
+- exact host/session identity and fixed target set;
+- explicit maximum effect count of one;
+- precondition/CAS checks for every affected object;
+- verified backup or recoverable prior state;
+- non-admin execution unless a separate explicit Owner authorization states otherwise;
+- durable pre-dispatch receipt and post-execution readback;
+- timeout and bounded resource limits;
+- fail-closed behavior on drift, conflict, partial result, unknown outcome or missing evidence;
+- no automatic retry, replay, broadened target or fallback execution path.
+
+A failed or ambiguous one-shot C operation is quarantined for evidence collection. It is not auto-approved again.
+
+## Never auto-approve C
+- new administrator, Owner, service-account or trusted-identity privileges;
+- system-wide execution policy changes, security-control disablement, trust-root/signing changes;
+- credential/secret rotation or exposure;
+- arbitrary PowerShell, shell, remote desktop or general-purpose command execution;
+- unknown targets, dynamic file lists, broad ACL changes, destructive deletion, irreversible migration;
+- new runbook/effect not already approved in the C-AUTO allowlist;
+- any request whose provenance, manifest, host identity, source hash or CAS cannot be proven.
+
+## Approval engine behavior
+- A/B: auto-approval is the default only for exact existing authorized scope; out-of-scope requests are rejected, not queued for silent approval.
+- C-AUTO: auto-approval only for exact allowlist entry and pre-authorized runbook/effect contract.
+- C-MANUAL: all other C requests require explicit Owner authorization.
+- Classification uncertainty never upgrades a task to auto-approved.
+- PR review risk L0/L1/L2 remains separate from A/B/C execution authorization.
+
+## Rollout
+1. Add policy and unit tests in advisory mode.
+2. Inventory current A/B/C allowlists and map each entry to exact runbook/hash/effect.
+3. Enable A/B auto-processing only where existing manifest/allowlist evidence is complete.
+4. Enable C-AUTO entries one at a time after evidence and pre-authorization checks.
+5. Report exclusions and blocked entries; do not silently broaden policy.
+
+## Required audit fields
+class, allowlist revision, runbook ID/hash, request/effect ID, host/session identity, target set, manifest hash, policy revision, precondition/CAS result, receipt ID, execution count, result hash/readback, final decision and reason.
+
+## Main inventory audit — 2026-11-29
+
+- Main `config/operations.json` contains 68 registered grade-A operations.
+- The current configuration explicitly has `mutationsEnabled: false` and `maxAutomaticRetries: 0`. The 68 A operations are not evidence that write-capable automation is enabled; they are the fixed operation registry and must retain their individual read-only contracts.
+- Main contains 143 JSON records under `approvals/writer-updates`; this is an inventory count, not a count of currently executable approvals. Each record must be checked for status, runCount, source SHA, target, and whether it has already been consumed before automation.
+- Main contains 3 records under `approvals/approved-runtime-b`; these require the same exact-scope and one-shot checks before any automatic processing.
+- Main contains 46 records under `approvals/maintenance-handoffs`. The set includes historical/approved candidates and at least one explicitly not-approved draft. Folder membership alone must never confer approval.
+
+## C-AUTO candidate evidence audit
+
+### Historical candidate: #4263 continuation
+`tools/controller-public-b-recover-4263.mjs` is explicitly a narrow C-grade continuation of the already-approved and already-SWITCHED #4263 operation. It is bound to request `pc-update-3f1c0413-37dd-4b44-900e-75c709d492ff`, issue #4263, target `555f95708984580cd7d5a0fd05a80b718e867710`, manifest SHA256 `e36ab64432b5c4e8891140fdec5d226de77f1821fe73f0d11a836a0fc14a8939`, and existing approval PR #4260 / recovery source PR #4265. Issue #4263 is closed as completed. This is a historical proof pattern only; it must not be replayed or added as an active allowlist item.
+
+### Held candidate: maintenance handoff #905c
+`proposals/maintenance-handoffs/905c0b1806a3988f39400dc82536fd753b9ff764.json` explicitly says `approved: false`, `USER_DEFERRED`, and prohibits merge/installation/activation until separate operating evidence and new explicit Owner authorization. It is not eligible for C-AUTO.
+
+### Current C-AUTO activation decision
+No current C-grade operation is promoted into the active automatic allowlist by this change. The repository contains bounded historical C continuation patterns, but the identified #4263 item is completed and #905c is expressly held. Do not treat the absence of a current eligible C item as a reason to create an independent-reviewer gate. The next C-AUTO candidate must be an exact, live, not-consumed runbook with a pre-existing Owner authorization and contemporaneous CAS/backup/receipt proof.
+
+## Approval workflow correction
+Sensitive PR classification routes to the existing Owner decision, not to a newly created independent reviewer requirement. No global reviewer requirement is introduced. Existing repository rules remain authoritative.
+
+## Runtime operation-dispatch audit — 2026-11-29
+
+A static audit of Main `3bef39966e43994152950dd821c24871cd83a1bc` compared the 68 keys in `config/operations.json` with explicit `request.operation === '<id>'` dispatch branches in `controller/operations.mjs` and `controller/engine.mjs`.
+
+- All 68 registered IDs had an explicit dispatch branch.
+- No registered ID was missing or appeared in multiple explicit dispatch conditions.
+- This is a source-level dispatch-coverage result only. It does not prove each handler's full behavioral safety, live host installation, or successful execution.
+- A new source test now pins registry/dispatch parity and checks bounded grade-A resource metadata, Public A-only admission invariants, registry-based request validation, and duplicate-request non-replay.
+- The test is deliberately read-only and does not connect the PR #4749 classifier to operational admission. The existing Controller remains the authority; no new execution authority is granted.
+- Registry count changes require intentional review of the audit baseline and dispatch coverage.
+
+
+## A-handler effect audit — persistent R6 evidence modes
+
+Main handler inspection found a material exception inside the A-registered `employment-r6-candidate-stage-readonly` operation. The ordinary candidate inspection is read-only, but its optional `pit0605Raw` and `pit0408Private` request modes call `retainPit0605PrivateEvidence` / `retainPit0408PrivateEvidence`, which create files under the operating PC's `dataRoot/pc-writer/pit-evidence` using exclusive file creation and readback.
+
+That is a persistent PC filesystem effect. It is not covered by the A contract's read-only boundary, even though the operation ID ends in `readonly` and its SQLite/provider/D1 write counters remain zero.
+
+Correction in this PR:
+- Reject either persistence flag with `A_READONLY_EFFECT_NOT_ALLOWED` before importing/dispatching the Worker.
+- Keep the ordinary R6 read-only candidate path and `pit04Offset` read-only inspection available.
+- Do not delete, overwrite, or modify existing evidence files.
+- The two persistence modes require a separately named and explicitly Owner-approved one-shot B runbook before they can be offered again.
+
+The static test checks the exact write implementation, both triggering flags, and that the admission denial precedes Worker dispatch. This is a source-level correction; Main merge does not install it on a live PC.
+
+Other nontrivial A handlers also require separate effect treatment: `source-audit` performs fixed-repository GitHub GETs with a request-selected branch; `theme-common-tests` and `theme-platform-shadow-readonly` execute immutable host-approved source in bounded workspaces; `core-conflict-proof` and `isolation-proof` write only job-workspace fixtures; and the readback family performs bounded external GET/read operations. Grade A must not be interpreted as "no local workspace writes" or "no external read calls" without the operation-specific contract.
+
+Current runtime admission remains A-grade registry based and the PR #4749 classifier remains advisory-only; no broad classifier activation or new execution authority is introduced here.
+
+## A-grade handler effect classification — 2026-11-29 follow-up
+
+A source audit of the remaining nontrivial handlers separates their actual effects instead of treating every A handler as a zero-effect operation:
+
+| Handler family | Observed effect | Boundary |
+| --- | --- | --- |
+| `core-status`, `employment-r6-collection-evidence-readonly` | Write a bounded phase marker | Per-request Worker workspace only |
+| `core-conflict-proof`, `isolation-proof` | Create and verify fixture files | Per-request isolated workspace only |
+| `theme-common-tests` | Execute host-approved tests | SHA/manifest/branch-gated source copied into workspace; isolated TEMP/HOME; no PC data-root or Cloudflare token passed |
+| `theme-platform-shadow-readonly` | Execute B-approved immutable source; read existing D1/public API data | Fixed repository, branch and entrypoint; transient in-memory checkpoint; outcome requires zero D1/scheduler writes and reports D1/public API read counts |
+| `w05-wpsfd42-service-readonly` | Execute B-approved stored-data reader | Exact two-file manifest; generated output and TEMP confined to workspace; no Cloudflare token passed |
+| `source-audit` | Two GitHub API GET requests | Repository pinned by request validation to installed policy; no candidate code execution or local writes |
+| `employment-r6-candidate-stage-readonly` | Optional private evidence persistence | `pit0605Raw` and `pit0408Private` are denied before Worker dispatch; ordinary read-only inspection remains available |
+
+Important distinctions:
+- HTTP POST is the Cloudflare D1 transport method; the shadow's approved query path uses the fixed `READ` query and `write:false`. It is counted as D1 read activity, not a D1 write.
+- The shadow CLI explicitly injects `createTransientThemeCheckpointStore()`; it does not use the default durable checkpoint store. The result contract requires `TRANSIENT_MEMORY_ONLY`, `d1Writes:0`, and `schedulerWrites:0`.
+- `providerCalls:0` does not mean no external reads. D1 and public API reads are exposed separately as `d1Reads` and `publicApiReads`.
+- Workspace writes, external GET/POST transport used for SELECT, and PC operational persistence are three different effect classes. Only the last class is prohibited by the A read-only boundary.
+
+A focused source regression test now pins these contracts. These remain source-level checks, not a live host execution or PC installation receipt.
