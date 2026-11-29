@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'tools/independent-cas-*.mjs'
+      - 'tools/runner-watchdog.mjs'
       - 'tests/independent-cas-*.test.mjs'
       - '.github/workflows/independent-cas-source-tests.yml'
 permissions:
