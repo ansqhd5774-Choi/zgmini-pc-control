@@ -79,7 +79,7 @@
       ],
       "result": "The available GitHub fetch connector rejected these Actions administration endpoint families as unsupported. Actual runner group, labels, hostnames and group-repository assignment are therefore unverified."
     },
-    "jobDispositionReviewed": 90,
+    "jobDispositionReviewed": 105,
     "jobDispositionStatus": "PROPOSED_WITH_SOURCE_EVIDENCE; final classification pending remaining 89 Jobs and admin readback",
     "runnerAdminReadbackStatus": "BLOCKED_BY_CONNECTOR_UNSUPPORTED_ACTIONS_ADMIN_ENDPOINTS",
     "sourceScriptReviewRemaining": "Transitive imports and host-installed Windows entrypoints unresolved",
@@ -89,11 +89,11 @@
       "runnerDimension": "Record GitHub-hosted versus self-hosted separately from effect class. PUB-METADATA-WRITE on self-hosted is not considered approved until Runner group/host assignment is read back."
     },
     "dispositionCounts": {
-      "PUB-SOURCE": 17,
+      "PUB-SOURCE": 26,
       "PUB-OWNER-FIXED": 5,
       "PUB-METADATA-WRITE": 7,
       "PRIVATE-METADATA-WRITE": 5,
-      "PRIVATE-SOURCE": 5,
+      "PRIVATE-SOURCE": 8,
       "PUB-OWNER-FIXED-READONLY": 4,
       "UNKNOWN/HOLD": 1,
       "PRIVATE-HOST-READONLY-EVIDENCE": 17,
@@ -102,7 +102,7 @@
       "PUB-OWNER-FIXED-EFFECT": 2,
       "PRIVATE-HOST": 7,
       "PRIVATE-HOST-EFFECT": 9,
-      "PUB-SOURCE-CANDIDATE": 1
+      "PUB-SOURCE-CANDIDATE": 4
     },
     "transitiveTrace": {
       "pathsReviewed": [
@@ -200,7 +200,16 @@
         "Result broker verifies Issue/PR/CI origin and records GitHub receipt comments; diagnosis broker parses and records diagnosis metadata only."
       ],
       "status": "METADATA_ONLY_ROUTING_AND_RECEIPTS; NO_PC_RETRY_OR_EFFECT_IN_THESE_BROKERS"
-    }
+    },
+    "finalDispositionStatus": "PROPOSED_DISPOSITION_COMPLETE_FOR_ALL_JOBS; ACTUAL_RUNNER_READBACK_AND_FINAL_APPROVAL_PENDING",
+    "unknownJobs": [
+      {
+        "workflow": ".github/workflows/agent-handoff-wide-scout.yml",
+        "job": "read-only-extended-monitor"
+      }
+    ],
+    "jobsWithoutDisposition": [],
+    "reviewQualityNote": "All 105 jobs have a proposed classification. This is not final approval: 67 jobs use self-hosted labels in the source inventory, and actual runner group/host assignment could not be read via connected Actions administration endpoint. In addition, selected proposed dispositions are conditional on script-level or installed-host evidence."
   },
   "workflows": [
     {
@@ -3281,7 +3290,10 @@
           "externalInputInterpolation": false,
           "rawExpressionInRun": false,
           "apiTokenEnv": false,
-          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED",
+          "proposedDisposition": "PUB-SOURCE-CANDIDATE",
+          "dispositionStatus": "REVIEWED_WORKFLOW",
+          "dispositionEvidence": "GitHub-hosted windows-2025, contents:read, PR/manual source CAS and Windows filesystem tests only. No self-hosted PC/operational credentials. PR trigger lacks explicit fixed same-repo Owner gate; token remains read-only, so no host/effect authority, but actor/fork policy and CI exposure should be reviewed."
         }
       ]
     },
@@ -3312,7 +3324,10 @@
           "externalInputInterpolation": true,
           "rawExpressionInRun": false,
           "apiTokenEnv": false,
-          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED",
+          "proposedDisposition": "PUB-SOURCE",
+          "dispositionStatus": "REVIEWED_WORKFLOW",
+          "dispositionEvidence": "Public fixed repo ID and same-repo Owner PR, Ubuntu-hosted contents:read; tests PR review risk policy and performs advisory-only live PR risk GET. No write/host effect."
         }
       ]
     },
@@ -3513,7 +3528,10 @@
           "externalInputInterpolation": true,
           "rawExpressionInRun": false,
           "apiTokenEnv": false,
-          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED",
+          "proposedDisposition": "PUB-SOURCE",
+          "dispositionStatus": "REVIEWED_WORKFLOW",
+          "dispositionEvidence": "Public fixed repository/owner and same-repo Owner PR, Ubuntu-hosted contents:read; validates that source CI uses GitHub-hosted Windows runners. No host effect."
         }
       ]
     },
@@ -3611,7 +3629,10 @@
           "externalInputInterpolation": false,
           "rawExpressionInRun": false,
           "apiTokenEnv": false,
-          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED",
+          "proposedDisposition": "PUB-SOURCE-CANDIDATE",
+          "dispositionStatus": "REVIEWED_WORKFLOW",
+          "dispositionEvidence": "Ubuntu-hosted contents:read and source approval contract tests only. PR trigger lacks explicit repo/actor/head repo gate; no secret/write/self-hosted path, so no operational effect but public CI exposure should be confirmed."
         }
       ]
     },
@@ -3642,7 +3663,10 @@
           "externalInputInterpolation": false,
           "rawExpressionInRun": false,
           "apiTokenEnv": false,
-          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED",
+          "proposedDisposition": "PUB-SOURCE-CANDIDATE",
+          "dispositionStatus": "REVIEWED_WORKFLOW",
+          "dispositionEvidence": "Ubuntu-hosted contents:read, source-only structural insertion contract test and no PC. PR trigger lacks explicit fixed Owner/same-repository gate; no operational authority, but CI exposure should be confirmed."
         }
       ]
     },
@@ -3671,7 +3695,10 @@
           "externalInputInterpolation": true,
           "rawExpressionInRun": false,
           "apiTokenEnv": false,
-          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED",
+          "proposedDisposition": "PUB-SOURCE",
+          "dispositionStatus": "REVIEWED_WORKFLOW",
+          "dispositionEvidence": "Public fixed repo ID and same-repository Owner PR, Ubuntu-hosted contents:read; tests shared-resource issue admission source; no Issue write or host effect."
         }
       ]
     },
@@ -3711,7 +3738,10 @@
           "externalInputInterpolation": true,
           "rawExpressionInRun": false,
           "apiTokenEnv": false,
-          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED",
+          "proposedDisposition": "PRIVATE-SOURCE",
+          "dispositionStatus": "REVIEWED_WORKFLOW",
+          "dispositionEvidence": "Private same-repository Owner PR; isolated handoff Windows runner with explicit machine assertion and contents:read. Executes fixture/injected-IO source tests only; not live PC R6 operation."
         }
       ]
     },
@@ -3743,7 +3773,10 @@
           "externalInputInterpolation": true,
           "rawExpressionInRun": false,
           "apiTokenEnv": false,
-          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED",
+          "proposedDisposition": "PUB-SOURCE",
+          "dispositionStatus": "REVIEWED_WORKFLOW",
+          "dispositionEvidence": "Public fixed repo/owner and same-repository Owner PR, windows-latest contents:read; syntax and fixture-backed R6/lineage/admission contracts; no PC or provider operation."
         }
       ]
     },
@@ -3775,7 +3808,10 @@
           "externalInputInterpolation": true,
           "rawExpressionInRun": false,
           "apiTokenEnv": false,
-          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED",
+          "proposedDisposition": "PUB-SOURCE",
+          "dispositionStatus": "REVIEWED_WORKFLOW",
+          "dispositionEvidence": "Public fixed repo/owner same-repo Owner PR, windows-latest contents:read; syntax and fake-transport publication contracts; explicit no PC/provider access."
         }
       ]
     },
@@ -3809,7 +3845,10 @@
           "externalInputInterpolation": false,
           "rawExpressionInRun": false,
           "apiTokenEnv": false,
-          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED",
+          "proposedDisposition": "PRIVATE-SOURCE",
+          "dispositionStatus": "REVIEWED_WORKFLOW",
+          "dispositionEvidence": "Private same-repository PR, isolated handoff Windows runner, contents:read; publication preflight/executor fake-transport tests and syntax checks only; no PC/provider access."
         }
       ]
     },
@@ -3841,7 +3880,10 @@
           "externalInputInterpolation": true,
           "rawExpressionInRun": false,
           "apiTokenEnv": false,
-          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED",
+          "proposedDisposition": "PUB-SOURCE",
+          "dispositionStatus": "REVIEWED_WORKFLOW",
+          "dispositionEvidence": "Public fixed repo/owner same-repo Owner PR, windows-latest contents:read; syntax plus injected-IO Task B recovery/finalization contract tests; no real Task creation."
         }
       ]
     },
@@ -3874,7 +3916,10 @@
           "externalInputInterpolation": true,
           "rawExpressionInRun": false,
           "apiTokenEnv": false,
-          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED",
+          "proposedDisposition": "PRIVATE-SOURCE",
+          "dispositionStatus": "REVIEWED_WORKFLOW",
+          "dispositionEvidence": "Private same-repository PR, isolated handoff host with explicit host-name check, contents:read; syntax and fixture Task B contract/recovery tests only; no Task creation."
         }
       ]
     },
@@ -3906,7 +3951,10 @@
           "externalInputInterpolation": true,
           "rawExpressionInRun": false,
           "apiTokenEnv": false,
-          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED",
+          "proposedDisposition": "PUB-SOURCE",
+          "dispositionStatus": "REVIEWED_WORKFLOW",
+          "dispositionEvidence": "Public fixed repo/owner same-repo Owner PR, Ubuntu-hosted contents:read; bounded 7-day inventory module syntax and fixture tests only."
         }
       ]
     },
@@ -3938,7 +3986,10 @@
           "externalInputInterpolation": true,
           "rawExpressionInRun": false,
           "apiTokenEnv": false,
-          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED",
+          "proposedDisposition": "PUB-SOURCE",
+          "dispositionStatus": "REVIEWED_WORKFLOW",
+          "dispositionEvidence": "Public same-repository Owner PR, Ubuntu-hosted contents:read; isolated Git environment and Native Writer B source invariants tests only."
         },
         {
           "jobId": "windows-git-environment",
@@ -3964,7 +4015,10 @@
           "externalInputInterpolation": true,
           "rawExpressionInRun": false,
           "apiTokenEnv": false,
-          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED",
+          "proposedDisposition": "PUB-SOURCE",
+          "dispositionStatus": "REVIEWED_WORKFLOW",
+          "dispositionEvidence": "Public same-repository Owner PR, windows-latest contents:read; Git for Windows isolation tests, Native Writer B source invariant tests and PS5.1 AST parsing only. No self-hosted host effect."
         }
       ]
     }
