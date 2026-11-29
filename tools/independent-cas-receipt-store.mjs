@@ -49,7 +49,7 @@ export function finalizeIndependentCasReceipt({directory,request,issueNumber,sta
   const terminal=path.join(directory,request.requestId+'.result.json');
   let fd;
   try{
-   fd=io.openSync(terminal,'wx',0o600);io.writeFileSync(fd,JSON.stringify(next)+'\\n');io.fsyncSync(fd);io.closeSync(fd);fd=undefined;
+   fd=io.openSync(terminal,'wx',0o600);io.writeFileSync(fd,JSON.stringify(next)+'\n');io.fsyncSync(fd);io.closeSync(fd);fd=undefined;
    const dirfd=io.openSync(directory,'r');try{io.fsyncSync(dirfd);}finally{io.closeSync(dirfd);}
    return {status:'FINALIZED',receipt:next,executionAuthorized:false};
   }catch(e){
