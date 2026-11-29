@@ -50,6 +50,12 @@ try{
   need(policy.operations[raw.operation]?.grade==='A'&&
    policy.mutationsEnabled===false&&policy.maxAutomaticRetries===0,
    'PUBLIC_A_ONLY_POLICY_UNVERIFIED');
+ // The R6 private-evidence modes persist files under PC dataRoot. They are not
+ // read-only A effects; keep them out of this A operation until separately
+ // split into an exact, Owner-approved one-shot B runbook.
+ if(raw.operation==='employment-r6-candidate-stage-readonly'&&
+   (raw.pit0605Raw===true||raw.pit0408Private===true))
+  need(false,'A_READONLY_EFFECT_NOT_ALLOWED');
  if(Object.hasOwn(raw,'preimageManifestPath'))need([
   'controller/preimage-manifest-stager.mjs',
   'controller/preimage-manifest-contract.mjs'].every(x=>

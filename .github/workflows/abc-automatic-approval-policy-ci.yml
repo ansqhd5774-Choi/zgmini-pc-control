@@ -3,6 +3,15 @@ on:
   pull_request:
     paths:
       - 'ci-approval/abc-auto-approval.mjs'
+      - 'config/operations.json'
+      - 'controller/common.mjs'
+      - 'controller/entry.mjs'
+      - 'controller/employment-r6-candidate-readonly.mjs'
+      - 'controller/engine.mjs'
+      - 'controller/operations.mjs'
+      - 'tests/abc-operation-dispatch-audit.test.mjs'
+      - 'tests/controller-public-a-effect-boundary.test.mjs'
+      - 'tests/controller-a-operation-effects.test.mjs'
       - 'tests/abc-auto-approval.test.mjs'
       - 'docs/operations/abc-automatic-approval-policy.md'
       - '.github/workflows/abc-automatic-approval-policy-ci.yml'
@@ -21,4 +30,4 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22'
-      - run: node --test tests/abc-auto-approval.test.mjs
+      - run: node --test tests/abc-auto-approval.test.mjs tests/abc-operation-dispatch-audit.test.mjs tests/controller-public-a-effect-boundary.test.mjs tests/controller-a-operation-effects.test.mjs
