@@ -79,7 +79,7 @@
       ],
       "result": "The available GitHub fetch connector rejected these Actions administration endpoint families as unsupported. Actual runner group, labels, hostnames and group-repository assignment are therefore unverified."
     },
-    "jobDispositionReviewed": 64,
+    "jobDispositionReviewed": 76,
     "jobDispositionStatus": "PROPOSED_WITH_SOURCE_EVIDENCE; final classification pending remaining 89 Jobs and admin readback",
     "runnerAdminReadbackStatus": "BLOCKED_BY_CONNECTOR_UNSUPPORTED_ACTIONS_ADMIN_ENDPOINTS",
     "sourceScriptReviewRemaining": "Transitive imports and host-installed Windows entrypoints unresolved",
@@ -95,12 +95,13 @@
       "PRIVATE-SOURCE": 5,
       "PUB-OWNER-FIXED-READONLY": 4,
       "UNKNOWN/HOLD": 1,
-      "PRIVATE-HOST-READONLY-EVIDENCE": 16,
-      "PUB-READ": 2,
-      "PRIVATE-HOST-EFFECT-GATED": 3,
+      "PRIVATE-HOST-READONLY-EVIDENCE": 17,
+      "PUB-READ": 5,
+      "PRIVATE-HOST-EFFECT-GATED": 5,
       "PUB-OWNER-FIXED-EFFECT": 2,
       "PRIVATE-HOST": 7,
-      "PRIVATE-HOST-EFFECT": 7
+      "PRIVATE-HOST-EFFECT": 9,
+      "PUB-SOURCE": 4
     },
     "transitiveTrace": {
       "pathsReviewed": [
@@ -2995,7 +2996,10 @@
           "externalInputInterpolation": false,
           "rawExpressionInRun": false,
           "apiTokenEnv": true,
-          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED",
+          "proposedDisposition": "PRIVATE-HOST-EFFECT-GATED",
+          "dispositionStatus": "REVIEWED_WORKFLOW_AND_ENTRYPOINT",
+          "dispositionEvidence": "Private Owner Issue with exact allowlisted titles and pc-maintenance label, attempt 1; only upgrade title invokes watchdog-b/upgrade.mjs, which stages a bounded independent Watchdog bridge; other allowlisted titles call read-only probes. Exact file/Task/process effect remains title-gated and no process kill is permitted. Result/report writes are local temp plus GitHub evidence."
         }
       ]
     },
@@ -3030,7 +3034,10 @@
           "externalInputInterpolation": false,
           "rawExpressionInRun": false,
           "apiTokenEnv": true,
-          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED",
+          "proposedDisposition": "PRIVATE-HOST-EFFECT",
+          "dispositionStatus": "REVIEWED_WORKFLOW_AND_ENTRYPOINT",
+          "dispositionEvidence": "Private Owner Issue exact Guardian activation title/label, attempt 1; guardian-activation.mjs rotates only the confirmed Guardian-owned Watchdog process; no maintenance receiver handoff or Controller install. Exact process/lease identity and rollback evidence required."
         }
       ]
     },
@@ -3121,7 +3128,10 @@
           "externalInputInterpolation": false,
           "rawExpressionInRun": false,
           "apiTokenEnv": true,
-          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED",
+          "proposedDisposition": "PRIVATE-HOST-EFFECT-GATED",
+          "dispositionStatus": "REVIEWED_WORKFLOW_AND_ENTRYPOINT",
+          "dispositionEvidence": "Private Owner Issue exact allowlisted set of operation titles/label, attempt 1; this Job multiplexes source installation, W06 Task creation/recovery/finalize, R181 route installs, readback-only probes, W01 Census API and several Writer B effects. Must not classify as one effect: per-title step conditions and per-entrypoint behavior are separate sub-dispositions. The generic pc-writer-source-install path uses immutable approval preflight, pinned candidate SHA and Windows adapter. Other titles require separate mapping; overall Private-host-effect gate."
         }
       ]
     },
@@ -3156,7 +3166,10 @@
           "externalInputInterpolation": false,
           "rawExpressionInRun": false,
           "apiTokenEnv": true,
-          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED",
+          "proposedDisposition": "PRIVATE-HOST-READONLY-EVIDENCE",
+          "dispositionStatus": "REVIEWED_WORKFLOW_AND_ENTRYPOINT",
+          "dispositionEvidence": "Private Owner Issue exact title/label, attempt 1; fixed preview-entry inspects exact PC writer source without mutation, then sanitized read-only JSON/TXT and Issue comment."
         }
       ]
     },
@@ -3191,7 +3204,10 @@
           "externalInputInterpolation": false,
           "rawExpressionInRun": false,
           "apiTokenEnv": true,
-          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED",
+          "proposedDisposition": "PRIVATE-HOST-EFFECT",
+          "dispositionStatus": "REVIEWED_WORKFLOW_AND_ENTRYPOINT",
+          "dispositionEvidence": "Private Owner Issue exact title/label, attempt 1; provider-flags-b/run.mjs applies exactly approved provider flag keys, protects original and verifies readback; result report is create-only."
         }
       ]
     },
@@ -3282,7 +3298,10 @@
           "externalInputInterpolation": true,
           "rawExpressionInRun": false,
           "apiTokenEnv": false,
-          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED",
+          "proposedDisposition": "PUB-SOURCE",
+          "dispositionStatus": "REVIEWED_WORKFLOW_AND_ENTRYPOINT",
+          "dispositionEvidence": "Public-only fixed repo ID, same-repository owner PR, contents:read, Ubuntu-hosted; exact PR HEAD checkout with persist-credentials false, node --check and observer test suite only."
         }
       ]
     },
@@ -3316,7 +3335,10 @@
           "externalInputInterpolation": false,
           "rawExpressionInRun": false,
           "apiTokenEnv": true,
-          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED",
+          "proposedDisposition": "PUB-READ",
+          "dispositionStatus": "REVIEWED_WORKFLOW_AND_ENTRYPOINT",
+          "dispositionEvidence": "Public fixed repo/owner ID, same-repository original run and bot actor, workflow_dispatch Main attempt 1; Ubuntu-hosted, contents/actions read; observer CLI runs with github-hosted mode and no operational writes."
         }
       ]
     },
@@ -3345,7 +3367,10 @@
           "externalInputInterpolation": true,
           "rawExpressionInRun": false,
           "apiTokenEnv": false,
-          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED",
+          "proposedDisposition": "PUB-SOURCE",
+          "dispositionStatus": "REVIEWED_WORKFLOW_AND_ENTRYPOINT",
+          "dispositionEvidence": "Public fixed repository and Owner PR identity, Ubuntu-hosted contents:read; exact PR head tests observer modules only."
         }
       ]
     },
@@ -3374,7 +3399,10 @@
           "externalInputInterpolation": true,
           "rawExpressionInRun": false,
           "apiTokenEnv": false,
-          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED",
+          "proposedDisposition": "PUB-SOURCE",
+          "dispositionStatus": "REVIEWED_WORKFLOW_AND_ENTRYPOINT",
+          "dispositionEvidence": "Public fixed repository and Owner PR identity, Ubuntu-hosted contents:read; node --check and observer regression tests only."
         }
       ]
     },
@@ -3408,7 +3436,10 @@
           "externalInputInterpolation": false,
           "rawExpressionInRun": false,
           "apiTokenEnv": true,
-          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED",
+          "proposedDisposition": "PUB-READ",
+          "dispositionStatus": "REVIEWED_WORKFLOW_AND_ENTRYPOINT",
+          "dispositionEvidence": "Public fixed repo/owner, same-repo original PC Job and Owner actor, Main; Ubuntu-hosted, contents/actions read; github-hosted observer CLI, no operational write."
         }
       ]
     },
@@ -3468,7 +3499,10 @@
           "externalInputInterpolation": true,
           "rawExpressionInRun": false,
           "apiTokenEnv": false,
-          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED",
+          "proposedDisposition": "PUB-SOURCE",
+          "dispositionStatus": "REVIEWED_WORKFLOW_AND_ENTRYPOINT",
+          "dispositionEvidence": "Public fixed repo and Owner PR identity, Ubuntu-hosted contents:read; observer syntax and regression tests only."
         }
       ]
     },
@@ -3502,7 +3536,10 @@
           "externalInputInterpolation": false,
           "rawExpressionInRun": false,
           "apiTokenEnv": true,
-          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED",
+          "proposedDisposition": "PUB-READ",
+          "dispositionStatus": "REVIEWED_WORKFLOW_AND_ENTRYPOINT",
+          "dispositionEvidence": "Public fixed repo/owner, same-repo original Writer B run and Owner actor, attempt 1, Main; Ubuntu-hosted contents/actions read and github-hosted observer CLI, no operational writes."
         }
       ]
     },
