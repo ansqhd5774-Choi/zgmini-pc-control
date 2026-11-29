@@ -191,6 +191,7 @@ export function inspect(rootPath,io=fs,startupPath=null,identify=null,backupPath
    const finalSnapshotStat=io.lstatSync(snapshotPath);
    if(finalSnapshotStat.size!==snapshotBytes.length||
       !io.readFileSync(snapshotPath).equals(snapshotBytes))return result;
+   requireDirectInstalledFiles(backupPath,['MAINTENANCE_INSTALL.json'],io);
    if(!io.readFileSync(archivedManifestPath).equals(archivedBytes))return result;
    result.backupVerified=true;
   }
