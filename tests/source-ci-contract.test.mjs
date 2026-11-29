@@ -97,7 +97,7 @@ test('focused regression workflow ignores docs only and keeps workflow/config pa
 
 import {verifyRegressionArtifactEvidence} from '../ci-approval/source-ci-contract.mjs';
 const artifactNow=Date.parse('2026-11-29T12:00:00Z');
-const artifactRun={id:77,run_attempt:1,head_sha:'a'.repeat(40),status:'completed',conclusion:'success',repository:{full_name:'ansqhd5774-Choi/zgmini-pc-control'}};
+const artifactRun={id:77,run_attempt:1,head_sha:'a'.repeat(40),workflow_id:434245006,status:'completed',conclusion:'success',repository:{full_name:'ansqhd5774-Choi/zgmini-pc-control'}};
 const artifactSummary={schema:'zgmini.regression-evidence.v1',repository:'ansqhd5774-Choi/zgmini-pc-control',commit:artifactRun.head_sha,runId:77,runAttempt:1,testContractSha256:'b'.repeat(64),conclusion:'success'};
 const artifactMeta={id:99,name:'regression-evidence-77-1',expired:false,expires_at:'2026-12-29T00:00:00Z',workflow_run:{id:77,head_sha:artifactRun.head_sha}};
 const artifactArgs={summary:artifactSummary,artifact:artifactMeta,run:artifactRun,repository:artifactSummary.repository,headSha:artifactRun.head_sha,testContractSha256:artifactSummary.testContractSha256,now:artifactNow};
