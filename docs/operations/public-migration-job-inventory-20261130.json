@@ -1,0 +1,307 @@
+{
+  "schema": "ZGMINI_PUBLIC_MIGRATION_JOB_INVENTORY_V1",
+  "source": {
+    "branch": "main",
+    "commitSha": "6264032548ede41e8a30a8a2c42c784727df0464",
+    "workflowFileCount": 79
+  },
+  "summary": {
+    "workflowFilesInspected": 10,
+    "workflowFilesRemaining": 69,
+    "jobsInspected": 15,
+    "status": "IN_PROGRESS"
+  },
+  "workflows": [
+    {
+      "path": ".github/workflows/abc-automatic-approval-policy-ci.yml",
+      "blobSha": "6bcff882c6973ceb2c3a923c6df9b64138ce416d",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "regression",
+          "runner": "ubuntu-24.04",
+          "gate": "github.event.repository.private == false && github.event.repository.id == 1442936296 && (github.event_name == 'push' || (github.event.pull_request.head.repo.id == 1442936296 && github.event.pull_request.user.id == 327938088))",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": false,
+          "publicGuard": true,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/agent-handoff-candidate-selector.yml",
+      "blobSha": "8d120afb6146c1533aa83f4481792e34ecdd4acd",
+      "jobCount": 2,
+      "jobs": [
+        {
+          "jobId": "verify-and-select-candidates",
+          "runner": "[self-hosted, Windows, X64, zgmini-handoff-ci-isolated]",
+          "gate": ">-",
+          "permissions": [
+            "contents:read",
+            "issues:write"
+          ],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": true,
+          "publicGuard": true,
+          "classification": "UNCLASSIFIED"
+        },
+        {
+          "jobId": "authenticated-readonly-board-after-selection",
+          "runner": "[self-hosted, Windows, X64, zgmini-handoff-ci-isolated]",
+          "gate": ">-",
+          "permissions": [
+            "contents:read",
+            "issues:read",
+            "pull-requests:read"
+          ],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": false,
+          "publicGuard": false,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/agent-handoff-deep-diagnostics.yml",
+      "blobSha": "ee8f1882ccddad1e165e273587731707d175bf49",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "handoff-evidence-and-conditional-simulation",
+          "runner": "[self-hosted, Windows, X64, zgmini-handoff-ci-isolated]",
+          "gate": ">-",
+          "permissions": [
+            "contents:read",
+            "actions:read",
+            "issues:write"
+          ],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": true,
+          "publicGuard": true,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/agent-handoff-pc-failure-intake.yml",
+      "blobSha": "263b5a26c8b91095d0e33d3663b956d62c7459ca",
+      "jobCount": 3,
+      "jobs": [
+        {
+          "jobId": "enqueue-confirmed-failures",
+          "runner": "[self-hosted, Windows, X64, zgmini-handoff-ci-isolated]",
+          "gate": ">-",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": true,
+          "publicGuard": false,
+          "classification": "UNCLASSIFIED"
+        },
+        {
+          "jobId": "verify-and-select-after-failure-intake",
+          "runner": "[self-hosted, Windows, X64, zgmini-handoff-ci-isolated]",
+          "gate": ">-",
+          "permissions": [
+            "contents:read",
+            "issues:write"
+          ],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": true,
+          "publicGuard": false,
+          "classification": "UNCLASSIFIED"
+        },
+        {
+          "jobId": "authenticated-readonly-board-after-selection",
+          "runner": "[self-hosted, Windows, X64, zgmini-handoff-ci-isolated]",
+          "gate": ">-",
+          "permissions": [
+            "contents:read",
+            "issues:read",
+            "pull-requests:read"
+          ],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": true,
+          "publicGuard": false,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/agent-handoff-pr-evidence.yml",
+      "blobSha": "0ab59d61c257d6f34b7a9c86b7b83e8226bbffec",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "handoff-source-tests",
+          "runner": "windows-latest",
+          "gate": ">-",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": false,
+          "publicGuard": false,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/agent-handoff-proactive-diagnostics.yml",
+      "blobSha": "e4aff5608ea787262cacbeceb0501bf4edd0d64b",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "newest-first-diagnostic-scanner",
+          "runner": "[self-hosted, Windows, X64, zgmini-handoff-ci-isolated]",
+          "gate": ">-",
+          "permissions": [
+            "contents:read",
+            "actions:read",
+            "issues:write"
+          ],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": true,
+          "publicGuard": true,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/agent-handoff-queue-board.yml",
+      "blobSha": "fde98365399b5dd014c0709667cb74063ad6f005",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "authenticated-readonly-board",
+          "runner": "[self-hosted, Windows, X64, zgmini-handoff-ci-isolated]",
+          "gate": ">-",
+          "permissions": [
+            "contents:read",
+            "issues:read",
+            "pull-requests:read"
+          ],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": true,
+          "publicGuard": true,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/agent-handoff-wide-scout-deep-inventory.yml",
+      "blobSha": "1eee4f145e742f6d60ec22fe1a1767367304ecdb",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "deep-inventory",
+          "runner": "windows-latest",
+          "gate": ">-",
+          "permissions": [
+            "contents:read",
+            "actions:read"
+          ],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": false,
+          "publicGuard": true,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/agent-handoff-wide-scout.yml",
+      "blobSha": "08c6f7e13b0dd1b1458b2b86ecc6c1db53a3ee0d",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "read-only-extended-monitor",
+          "runner": "[self-hosted, Windows, X64, zgmini-handoff-ci-isolated]",
+          "gate": ">-",
+          "permissions": [
+            "contents:read",
+            "actions:read",
+            "pull-requests:read",
+            "issues:write"
+          ],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": false,
+          "publicGuard": false,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/agent-handoff-writer-b-failure-intake.yml",
+      "blobSha": "2c55c138b8fa9d73824f97fe4303ceb9f356550b",
+      "jobCount": 3,
+      "jobs": [
+        {
+          "jobId": "enqueue-verified-writer-b-failures",
+          "runner": "[self-hosted, Windows, X64, zgmini-handoff-ci-isolated]",
+          "gate": ">-",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": true,
+          "publicGuard": false,
+          "classification": "UNCLASSIFIED"
+        },
+        {
+          "jobId": "verify-and-select-after-failure-intake",
+          "runner": "[self-hosted, Windows, X64, zgmini-handoff-ci-isolated]",
+          "gate": ">-",
+          "permissions": [
+            "contents:read",
+            "issues:write"
+          ],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": true,
+          "publicGuard": false,
+          "classification": "UNCLASSIFIED"
+        },
+        {
+          "jobId": "authenticated-readonly-board-after-selection",
+          "runner": "[self-hosted, Windows, X64, zgmini-handoff-ci-isolated]",
+          "gate": ">-",
+          "permissions": [
+            "contents:read",
+            "issues:read",
+            "pull-requests:read"
+          ],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": true,
+          "publicGuard": false,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    }
+  ]
+}
