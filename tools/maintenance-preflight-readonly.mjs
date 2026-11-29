@@ -564,7 +564,8 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
    const aclObservation=inspectAcl(root,process.platform,execFileSync,startupPath,fs);
    if(!completeAclObservation(aclObservation)){
     result={...result,status:'STATE_UNKNOWN',reason:aclObservation?.status==='ACL_POLICY_MISMATCH'
-     ?'ACL_POLICY_MISMATCH':aclObservation?.status==='ACL_POLICY_MATCHED_UNAPPROVED'\n      ?'ACL_POLICY_NOT_OWNER_APPROVED':'ACL_OBSERVATION_UNAVAILABLE',aclVerified:false,aclObservation};
+     ?'ACL_POLICY_MISMATCH':aclObservation?.status==='ACL_POLICY_MATCHED_UNAPPROVED'
+      ?'ACL_POLICY_NOT_OWNER_APPROVED':'ACL_OBSERVATION_UNAVAILABLE',aclVerified:false,aclObservation};
    }else result={...result,aclVerified:true,aclObservation};
   }
  }

@@ -413,7 +413,8 @@ test('pre-handoff accepts CRLF approval worktree bytes when Git clean-filter blo
   env:{},startupPath:x.startupPath,
   identify:()=> 'IDENTIFIED|'+x.proof.created+'|'+x.proof.session+'|'+x.proof.sid,
   alive:()=>true,readGroups:()=> 'S-1-16-8192',git:x.git,acl:inertAcl,io:crlfIo});
- assert.equal(result.status,'STATE_UNKNOWN',JSON.stringify(result));\n assert.equal(result.reason,'ACL_POLICY_NOT_OWNER_APPROVED');
+ assert.equal(result.status,'STATE_UNKNOWN',JSON.stringify(result));
+ assert.equal(result.reason,'ACL_POLICY_NOT_OWNER_APPROVED');
  assert.equal(result.executionAuthorized,false);
  assert.equal(result.operationalWrites,0);
  assert.equal(result.aclVerified,true);
