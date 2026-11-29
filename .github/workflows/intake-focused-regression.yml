@@ -41,8 +41,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p evidence
-          TEST_FILES='tests/ci-failure-issue.test.mjs tests/ci-approval-completed-run-intake.test.mjs tests/source-ci-contract.test.mjs tests/ci-approval-public-completed-run-observe.test.mjs tests/ci-controller-b-activation-readonly.test.mjs tests/maintenance-request.test.mjs tests/ci-approval-github-ci-evidence.test.mjs tests/ci-approval-approval-source-integrity.test.mjs tests/ci-approval-pinned-manifest-scope.test.mjs tests/ci-approval-controller-candidate-review.test.mjs'
-          CONTRACT_SHA=$(printf '%s\n' $TEST_FILES | xargs sha256sum | sha256sum | cut -d' ' -f1)
+          CONTRACT_SHA=$(node --input-type=module -e 'import {createHash} from "node:crypto";import {readFileSync} from "node:fs";import {REGRESSION_EVIDENCE_TEST_FILES} from "./ci-approval/source-ci-contract.mjs";const rows=REGRESSION_EVIDENCE_TEST_FILES.map(path=>createHash("sha256").update(readFileSync(path)).digest("hex")+"  "+path);process.stdout.write(createHash("sha256").update(rows.join("\\n")+"\\n").digest("hex"))')
           export CONTRACT_SHA
           node -e 'const fs=require("fs");fs.writeFileSync("evidence/regression-summary.json",JSON.stringify({schema:"zgmini.regression-evidence.v1",repository:process.env.GITHUB_REPOSITORY,commit:process.env.PR_HEAD_SHA,runId:Number(process.env.GITHUB_RUN_ID),runAttempt:Number(process.env.GITHUB_RUN_ATTEMPT),workflow:process.env.GITHUB_WORKFLOW,job:"regression",testContractSha256:process.env.CONTRACT_SHA,conclusion:"success"},null,2)+String.fromCharCode(10))'
       - name: Upload regression evidence summary
