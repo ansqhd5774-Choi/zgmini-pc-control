@@ -534,7 +534,7 @@ test('Writer B candidate HEAD drift and dirty worktree produce separate fail-clo
  assert.match(adapter,/WRITER_B_CANDIDATE_WORKTREE_DIRTY_STOP/);
  assert.match(adapter,/isolatedGitEnvironment\(process\.env,env\)/);
  assert.match(execute,/import \{isolatedGitEnvironment\} from '\.\.\/writer-b\/git-environment\.mjs'/);
- assert.equal([...execute.matchAll(/env:isolatedGitEnvironment\(process\.env\)/g)].length,3);
+ assert.equal([...execute.matchAll(/env:isolatedGitEnvironment\(process\.env\)/g)].length,4);
 });
 
 test('isolated Git allows only explicit commit identity overrides and disables global config',()=>{
