@@ -12,7 +12,18 @@ export function createPublicNativeWriterBReadPorts({token,fetchImpl=fetch}={}){
   getWorkflow:path=>{if(path!=='.github/workflows/ci-approved-writer-b-once.yml')throw Error('WORKFLOW_SCOPE_DENIED');return get('actions/workflows/ci-approved-writer-b-once.yml');},
   getRun:(id,attempt)=>get(runPath(id,attempt)),
   getJobs:async(id,attempt)=>{const j=await get(runPath(id,attempt)+'/jobs?per_page=100');if(j.total_count!==1||!Array.isArray(j.jobs)||j.jobs.length!==1)throw Error('JOBS_INCOMPLETE');return j.jobs;},
-  getArtifactZip:async (id,maxBytes)=>{\n   if(!Number.isSafeInteger(id)||id<1||!Number.isSafeInteger(maxBytes)||maxBytes<1||maxBytes>1048576)throw Error('ARTIFACT_DOWNLOAD_SCOPE_DENIED');\n   const response=await fetchImpl(base+'actions/artifacts/'+id+'/zip',{method:'GET',redirect:'follow',signal:AbortSignal.timeout(15000),headers:{Authorization:'Bearer '+token,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'}});\n   if(!response.ok)throw Error('ARTIFACT_DOWNLOAD_UNAVAILABLE');\n   const declared=Number(response.headers?.get?.('content-length')??0);if(declared>maxBytes)throw Error('ARTIFACT_DOWNLOAD_TOO_LARGE');\n   const chunks=[];let size=0;\n   if(response.body?.[Symbol.asyncIterator]){for await(const chunk of response.body){const b=Buffer.from(chunk);size+=b.length;if(size>maxBytes)throw Error('ARTIFACT_DOWNLOAD_TOO_LARGE');chunks.push(b);}}\n   else {const b=Buffer.from(await response.arrayBuffer());size=b.length;if(size>maxBytes)throw Error('ARTIFACT_DOWNLOAD_TOO_LARGE');chunks.push(b);}\n   if(size!==maxBytes)throw Error('ARTIFACT_DOWNLOAD_SIZE_MISMATCH');\n   return new Uint8Array(Buffer.concat(chunks));\n  },\n  getArtifacts:async id=>{if(!Number.isSafeInteger(id)||id<1)throw Error('ARTIFACT_SCOPE_DENIED');const a=await get('actions/runs/'+id+'/artifacts?per_page=100');if(!Number.isSafeInteger(a.total_count)||!Array.isArray(a.artifacts)||a.total_count!==a.artifacts.length)throw Error('ARTIFACT_INVENTORY_INCOMPLETE');return a;}
+  getArtifactZip:async (id,maxBytes)=>{
+   if(!Number.isSafeInteger(id)||id<1||!Number.isSafeInteger(maxBytes)||maxBytes<1||maxBytes>1048576)throw Error('ARTIFACT_DOWNLOAD_SCOPE_DENIED');
+   const response=await fetchImpl(base+'actions/artifacts/'+id+'/zip',{method:'GET',redirect:'follow',signal:AbortSignal.timeout(15000),headers:{Authorization:'Bearer '+token,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'}});
+   if(!response.ok)throw Error('ARTIFACT_DOWNLOAD_UNAVAILABLE');
+   const declared=Number(response.headers?.get?.('content-length')??0);if(declared>maxBytes)throw Error('ARTIFACT_DOWNLOAD_TOO_LARGE');
+   const chunks=[];let size=0;
+   if(response.body?.[Symbol.asyncIterator]){for await(const chunk of response.body){const b=Buffer.from(chunk);size+=b.length;if(size>maxBytes)throw Error('ARTIFACT_DOWNLOAD_TOO_LARGE');chunks.push(b);}}
+   else {const b=Buffer.from(await response.arrayBuffer());size=b.length;if(size>maxBytes)throw Error('ARTIFACT_DOWNLOAD_TOO_LARGE');chunks.push(b);}
+   if(size!==maxBytes)throw Error('ARTIFACT_DOWNLOAD_SIZE_MISMATCH');
+   return new Uint8Array(Buffer.concat(chunks));
+  },
+  getArtifacts:async id=>{if(!Number.isSafeInteger(id)||id<1)throw Error('ARTIFACT_SCOPE_DENIED');const a=await get('actions/runs/'+id+'/artifacts?per_page=100');if(!Number.isSafeInteger(a.total_count)||!Array.isArray(a.artifacts)||a.total_count!==a.artifacts.length)throw Error('ARTIFACT_INVENTORY_INCOMPLETE');return a;}
  });
 }
 export async function observePublicNativeWriterBWithGithub({event,env=process.env,fetchImpl}={}){
