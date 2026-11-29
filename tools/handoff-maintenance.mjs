@@ -151,6 +151,55 @@ export function requireDirectInstalledFiles(installRoot,relFiles,io=fs){
   need(file.isFile()&&!file.isSymbolicLink()&&file.nlink===1,'HANDOFF_PATH_ALIAS');
  }
 }
+// The approved handoff must prove that every backup copy actually reached
+// disk and remained byte-identical BEFORE the first installed runtime write.
+// A digest recorded from the source bytes alone is not a verified backup.
+export function verifyHandoffBackupSnapshot(backupPath,expectedSnapshot,io=fs){
+ try{
+  const required=[...nextRuntimeFiles,'MAINTENANCE_INSTALL.json','startup.vbs'];
+  need(expectedSnapshot&&typeof expectedSnapshot==='object'&&!Array.isArray(expectedSnapshot)
+   &&Object.keys(expectedSnapshot).length===required.length
+   &&required.every(rel=>/^[a-f0-9]{64}$/.test(expectedSnapshot[rel]??''))
+   &&Object.keys(expectedSnapshot).every(rel=>required.includes(rel)),
+   'HANDOFF_BACKUP_SNAPSHOT_SCHEMA_INVALID');
+  requireDirectInstalledFiles(backupPath,['SNAPSHOT.json',...required],io);
+  const snapshotPath=path.join(backupPath,'SNAPSHOT.json');
+  const snapshotStat=io.lstatSync(snapshotPath);
+  need(snapshotStat.isFile()&&snapshotStat.size>0&&snapshotStat.size<=131072,
+   'HANDOFF_BACKUP_SNAPSHOT_INVALID');
+  const snapshotBytes=io.readFileSync(snapshotPath);
+  need(snapshotBytes.length===snapshotStat.size,'HANDOFF_BACKUP_SNAPSHOT_DRIFT');
+  const recorded=JSON.parse(snapshotBytes.toString('utf8'));
+  need(recorded&&typeof recorded==='object'&&!Array.isArray(recorded)
+   &&Object.keys(recorded).length===required.length
+   &&required.every(rel=>recorded[rel]===expectedSnapshot[rel])
+   &&Object.keys(recorded).every(rel=>required.includes(rel)),
+   'HANDOFF_BACKUP_SNAPSHOT_MISMATCH');
+  const firstReads=new Map();
+  for(const rel of required){
+   requireDirectInstalledFiles(backupPath,[rel],io);
+   const file=path.join(backupPath,rel),stat=io.lstatSync(file);
+   need(stat.isFile()&&!stat.isSymbolicLink()&&stat.size>0&&stat.size<=16777216,
+    'HANDOFF_BACKUP_FILE_INVALID');
+   const bytes=io.readFileSync(file);
+   need(bytes.length===stat.size&&sha(bytes)===expectedSnapshot[rel],
+    'HANDOFF_BACKUP_FILE_MISMATCH');
+   firstReads.set(rel,bytes);
+  }
+  for(const [rel,priorBytes] of firstReads){
+   requireDirectInstalledFiles(backupPath,[rel],io);
+   const file=path.join(backupPath,rel),stat=io.lstatSync(file),bytes=io.readFileSync(file);
+   need(bytes.length===stat.size&&bytes.equals(priorBytes),
+    'HANDOFF_BACKUP_CHANGED_DURING_VERIFY');
+  }
+  requireDirectInstalledFiles(backupPath,['SNAPSHOT.json'],io);
+  const finalStat=io.lstatSync(snapshotPath);
+  need(finalStat.size===snapshotBytes.length
+   &&io.readFileSync(snapshotPath).equals(snapshotBytes),
+   'HANDOFF_BACKUP_SNAPSHOT_CHANGED_DURING_VERIFY');
+  return true;
+ }catch{return false;}
+}
 // Old handoff journals are immutable operational evidence. A crashed or
 // unverified handoff cannot be silently superseded by a different target SHA.
 export function requireNoUnfinishedHandoff(installRoot,io=fs){
@@ -388,6 +437,7 @@ export async function main(args=process.argv.slice(2)){
  requireOriginalStartupBytes(before,fs.readFileSync(startup));
  fs.writeFileSync(backup+'/startup.vbs',oldStartup,{flag:'wx'});snapshot['startup.vbs']=sha(oldStartup);
  fs.writeFileSync(backup+'/SNAPSHOT.json',JSON.stringify(snapshot,null,2),{flag:'wx'});
+ need(verifyHandoffBackupSnapshot(backup,snapshot),'HANDOFF_BACKUP_NOT_VERIFIED');
  const result={schema:'ZGMINI_MAINTENANCE_HANDOFF_RESULT_V1',targetSha:target,installedShaBefore:before.sourceSha,status:'RUNNING',backup};
  const persist=()=>fs.writeFileSync(record,JSON.stringify({...result,at:new Date().toISOString()},null,2));persist();
  let reservation=null,sharedGuard=null,startupInvoked=false;
