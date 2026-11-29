@@ -180,7 +180,7 @@ function priorFixture(fn){
   }
   const startupPath=path.join(root,'startup.vbs');fs.writeFileSync(startupPath,'prior-startup');
   const priorPolicy={schema:'ZGMINI_CI_CONTROLLER_B_INSTALLED_POLICY_V2',enabled:true,
-   workflowId:430972394,workflowBlobSha:'de8959f3bca02f50da5d1459290d21410bac1f5d',
+   workflowId:430972394,workflowBlobSha:'096ed86c8ce75bc5a3a71d638ea57606d6b1d820',
    workflowPath:'.github/workflows/ci-approval-controller-b.yml',repositoryVisibility:'public',
    installedSha:'66b8a66c6112441576917e0ac9fbe4d39cbd5eea',
    targetSha:'15c109dcc2e64a9d2d443f50efc7fe4ce06ff807',
