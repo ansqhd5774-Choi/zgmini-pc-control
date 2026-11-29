@@ -862,3 +862,17 @@ Issue 정정 댓글: https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues
 - CI success is not used as substitute for independent review or operational evidence.
 - No source branch owned by a feature maintainer was directly modified; lifecycle findings were posted as PR comments.
 - No PC/Runner install, policy activation, schedule, Actions secret/variable, request consumption, or runtime write performed.
+
+
+### 2026-11-29 추가 회수 — PR #4801 CI 복구 및 #4805 테스트 누락
+
+- **PR #4801** 담당자가 receipt newline serialization을 commit `748b6626e504737984482f7c851991f5aaf73d20`에서 수정. exact-head CI:
+  - Independent CAS Source Tests `46273888409`: Ubuntu + Windows SUCCESS
+  - Intake Regression `46273888461`: SUCCESS
+  - Automation Status Readonly `46273888421`: SUCCESS
+  - 기존 8개 회귀 실패는 수정 후 exact-head 기준 해소됨. 이전 원인 RCA/보정과 최신 PASS를 PR 및 #4773에 함께 기록. Independent review 0건이므로 OPEN/merge hold.
+- **PR #4805** exact HEAD `40c7cf57c3bbccf0b2039c067bf857d8a088e792`, Intake Regression Run `46274098561` SUCCESS. 그러나 로그의 실제 Node test command는 기존 6개 파일만 실행하고 신규 `tests/maintenance-preflight-readonly.test.mjs`는 실행하지 않음. 신규 테스트 3건은 현재 green CI의 검증 범위 밖. PR comment #7257515934로 테스트 명령/path filter 연결 및 exact-head 재검증 요청. Independent review 0건, Windows operator-host 실행 없음. OPEN.
+- **Issue #4804** read-only 진단 요청은 격리 Publisher host에서 SUCCESS였으나 maintenanceRoot ABSENT, manifest NOT_READ, policy UNVERIFIED, 실행 권한/쓰기 0. 운영 PC 증거가 아니며 요청 Issue는 담당자가 진단 결과 복사 후 CLOSED 처리. #4785에 복사된 결과를 근거로 #4785는 OPEN 유지.
+- **#4785** 승인된 #4764 정책 전이 source manifest는 Main에 존재하고 Workflow blob pin도 소스 기준 일치. 그러나 실제 운영 Windows 설치·CAS·ACL·backup·receiver·lease readback 미확보. 기존 실패 Run 재실행 금지.
+- **#4734** 원래 issue-open request는 다섯 Job SKIPPED / Artifact 0이며 replay 금지. #4805는 새 read-only preflight source candidate이나 신규 test file 미실행 및 independent review 미완.
+- #4801/#4805/#4773에 최신 근거와 lifecycle 상태를 댓글로 반영. Feature branch 직접 수정, merge, 운영 설치/정책 변경 없음.
