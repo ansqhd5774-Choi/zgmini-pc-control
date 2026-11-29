@@ -98,8 +98,15 @@ jobs:
         shell: pwsh
         run: |
           $script = @'
+          const fs=require('node:fs');
+          const emit=(receipt)=>{
+            const line=JSON.stringify(receipt);
+            console.log(line);
+            if(process.env.GITHUB_STEP_SUMMARY)fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,
+              '\n### A approval advisory\n\n'+line+'\n',{encoding:'utf8'});
+          };
           (async()=>{
-            const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
+            const path=require('node:path'),crypto=require('node:crypto');
             const root='E:/ZGmini/automation/pc-control';
             const host=JSON.parse(fs.readFileSync(path.join(root,'host.json'),'utf8'));
             const policyBytes=fs.readFileSync(path.join(root,'config/operations.json'));
@@ -126,8 +133,11 @@ jobs:
             const policySha=crypto.createHash('sha256').update(policyBytes).digest('hex');
             const policyMatch=host.controllerFiles['config/operations.json']===policySha;
             const decision=classifyAutomaticApproval({class:'A',allowlisted:operation?.grade==='A',registeredHost:true,authenticated:attested.ownerVerified===true,policyMatch,readOnly:operation?.grade==='A'&&policy.mutationsEnabled===false&&policy.maxAutomaticRetries===0,fixedScope:true,callerControlledTarget:false});
-            console.log(JSON.stringify({advisoryOnly:true,executionAuthorized:false,decision:decision.decision,reason:decision.reason,executionCount:decision.executionCount,operation:request.operation,registeredHost:true,policyMatch}));
-          })().catch(()=>console.log(JSON.stringify({advisoryOnly:true,executionAuthorized:false,decision:'DENY',reason:'A_ADVISORY_EVIDENCE_UNAVAILABLE',executionCount:0})));
+            emit({advisoryOnly:true,executionAuthorized:false,decision:decision.decision,reason:decision.reason,executionCount:decision.executionCount,operation:request.operation,registeredHost:true,hostManifestVerified:true,ownerEventVerified:attested.ownerVerified===true,supervisorOwnerVerified:true,installedPolicyHashMatch:policyMatch,readOnly:operation?.grade==='A'&&policy.mutationsEnabled===false&&policy.maxAutomaticRetries===0});
+          })().catch(()=>{
+            const receipt={advisoryOnly:true,executionAuthorized:false,decision:'DENY',reason:'A_ADVISORY_EVIDENCE_UNAVAILABLE',executionCount:0,hostManifestVerified:false,ownerEventVerified:false,supervisorOwnerVerified:false,installedPolicyHashMatch:false};
+            emit(receipt);
+          });
           '@
           & 'E:\ZGmini\runtime\node.exe' -e $script
       - name: Stage approved read-only preimage scope
