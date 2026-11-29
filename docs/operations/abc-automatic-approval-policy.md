@@ -95,3 +95,15 @@ No current C-grade operation is promoted into the active automatic allowlist by 
 
 ## Approval workflow correction
 Sensitive PR classification routes to the existing Owner decision, not to a newly created independent reviewer requirement. No global reviewer requirement is introduced. Existing repository rules remain authoritative.
+
+## Runtime operation-dispatch audit — 2026-11-29
+
+A static audit of Main `3bef39966e43994152950dd821c24871cd83a1bc` compared the 68 keys in `config/operations.json` with explicit `request.operation === '<id>'` dispatch branches in `controller/operations.mjs` and `controller/engine.mjs`.
+
+- All 68 registered IDs had an explicit dispatch branch.
+- No registered ID was missing or appeared in multiple explicit dispatch conditions.
+- This is a source-level dispatch-coverage result only. It does not prove each handler's full behavioral safety, live host installation, or successful execution.
+- A new source test now pins registry/dispatch parity and checks bounded grade-A resource metadata, Public A-only admission invariants, registry-based request validation, and duplicate-request non-replay.
+- The test is deliberately read-only and does not connect the PR #4749 classifier to operational admission. The existing Controller remains the authority; no new execution authority is granted.
+- Registry count changes require intentional review of the audit baseline and dispatch coverage.
+
