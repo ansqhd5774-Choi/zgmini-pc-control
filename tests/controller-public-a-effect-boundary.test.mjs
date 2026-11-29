@@ -5,7 +5,7 @@ import fs from 'node:fs';
 const read = relative => fs.readFileSync(new URL('../' + relative, import.meta.url), 'utf8');
 const entry = read('controller/entry.mjs');
 const candidate = read('controller/employment-r6-candidate-readonly.mjs');
-const engine = read('controller/engine.mjs');
+const operations = read('controller/operations.mjs');
 
 test('A-grade R6 read operation rejects modes that persist private evidence on the PC', () => {
   const requestValidation = entry.indexOf('const raw=validateRequest(JSON.parse(event.issue.body),policy)');
