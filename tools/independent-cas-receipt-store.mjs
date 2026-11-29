@@ -107,8 +107,14 @@ export function claimIndependentCasReceipt({directory,trustedRoot=directory,requ
   }catch(e){
    if(fd!==undefined)try{io.closeSync(fd);}catch{}
    if(e?.code!=='EEXIST')throw e;
-   trustedDirectory(io,directory,trustedRoot);
+   // A terminal result may be committed after the first reconciliation but
+   // before this exclusive-claim collision. Reconcile again before treating
+   // the surviving RUNNING claim as interrupted.
+   const terminalAfterCollision=reconcileTerminal({io,directory,trustedRoot,request,issueNumber});
+   if(terminalAfterCollision)return terminalAfterCollision;
    const existing=readReceipt(io,file,directory,trustedRoot);
+   if(!validRunningClaim(existing,request,issueNumber))
+    return {status:'BLOCKED',code:'RUNNING_RECEIPT_INVALID',executionAuthorized:false};
    const classified=classifyIndependentCasReceipt({receipt:existing,request,issueNumber});
    return {...classified,receipt:existing,executionAuthorized:false};
   }
