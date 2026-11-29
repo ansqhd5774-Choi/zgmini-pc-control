@@ -12,14 +12,14 @@ function directBytes(io,p,limit){
     if(path.dirname(q)===q)break;
   }
   const st=io.lstatSync(p);
-  if(!st.isFile()||st.isSymbolicLink()||st.size<1||st.size>limit)throw Error('UNSAFE_FILE');
+  if(!st.isFile()||st.isSymbolicLink()||st.nlink!==1||st.size<1||st.size>limit)throw Error('UNSAFE_FILE');
   const b=io.readFileSync(p);
   if(!Buffer.isBuffer(b)||b.length!==st.size)throw Error('READ_DRIFT');
   return b;
 }
 // Internal test seam; production caller must use fixed installed root and trusted startup path.
 export function inspectInstalledBytes({root,startup,io=fs}){
-  const unknown={manifestSha256:null,maintenanceFilesVerified:false,startupHashVerified:false};
+  const unknown={manifestSha256:null,sourceSha:null,startupSha256:null,maintenanceFilesVerified:false,startupHashVerified:false};
   try{
     const manifestPath=path.join(root,'MAINTENANCE_INSTALL.json');
     const bytes=directBytes(io,manifestPath,131072);
@@ -47,6 +47,6 @@ export function inspectInstalledBytes({root,startup,io=fs}){
     }
     if(!directBytes(io,startup,131072).equals(startupBytes))return unknown;
     if(!bytes.equals(directBytes(io,manifestPath,131072)))return unknown;
-    return {manifestSha256:sha(bytes),maintenanceFilesVerified:true,startupHashVerified:true};
+    return {manifestSha256:sha(bytes),sourceSha:m.sourceSha,startupSha256:m.startupSha256,maintenanceFilesVerified:true,startupHashVerified:true};
   }catch{return unknown;}
 }
