@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
+import {spawnSync} from 'node:child_process';
 import {assessPublicPcJobCandidate,runPublicPcJobCandidate} from '../tools/public-pc-job-candidate.mjs';
 
 const repo='ansqhd5774-Choi/zgmini-pc-control',owner='ansqhd5774-Choi';
@@ -355,4 +356,23 @@ test('Public A self-hosted admission records a pinned advisory without making it
  assert.match(advisory,/99a80bfaf8f7eef91b20d187544a2ab74d2f7937/);
  assert.match(advisory,/installedHostRegistration|registeredHost:true/);
  assert.doesNotMatch(advisory,/if:.*decision|AUTO_APPROVE.*if|exit 1/);
+});
+
+test('installed-host advisory Node payload parses and its classifier pin matches the canonical module',()=>{
+ const job=fs.readFileSync(new URL('../.github/workflows/pc-job.yml',import.meta.url),'utf8');
+ const start=job.indexOf('Record installed A approval advisory (non-authoritative)');
+ const end=job.indexOf('Stage approved read-only preimage scope',start);
+ const advisory=job.slice(start,end);
+ const match=advisory.match(/\\$script = @'\\r?\\n([\\s\\S]*?)\\r?\\n\\s*'@/);
+ assert.ok(match,'PowerShell here-string must contain the Node advisory source');
+ const source=fs.readFileSync(new URL('../ci-approval/abc-auto-approval.mjs',import.meta.url),'utf8');
+ const blob=Buffer.concat([Buffer.from('blob '+Buffer.byteLength(source)+String.fromCharCode(0)),Buffer.from(source)]);
+ assert.equal(createHash('sha1').update(blob).digest('hex'),'99a80bfaf8f7eef91b20d187544a2ab74d2f7937');
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'zgmini-a-advisory-'));
+ try{
+  const file=path.join(root,'advisory.mjs');
+  fs.writeFileSync(file,match[1]);
+  const checked=spawnSync(process.execPath,['--check',file],{encoding:'utf8'});
+  assert.equal(checked.status,0,checked.stderr||checked.stdout);
+ }finally{fs.rmSync(root,{recursive:true,force:true});}
 });
