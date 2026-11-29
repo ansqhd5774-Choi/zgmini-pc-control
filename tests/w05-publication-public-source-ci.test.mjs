@@ -23,6 +23,17 @@ test('W05 Public source lane is exact-Owner-gated, hosted Windows and least-priv
  for(const value of ['self-hosted','secrets.','GITHUB_TOKEN:','wrangler deploy'])
   assert.equal(publicWorkflow.includes(value),false,value);
 });
+test('W05 Public path filters cover every approval and workflow input read by its test suite',()=>{
+ for(const path of [
+  "      - 'tools/publication-*.mjs'",
+  "      - 'approvals/publications/**'",
+  "      - 'approvals/w05-r304-service-b/**'",
+  "      - '.github/workflows/pc-publication-b.yml'",
+  "      - 'tests/publication-*.test.mjs'"
+ ])assert.ok(publicWorkflow.includes(path),path);
+ assert.ok(w05ContractTest.includes("../approvals/w05-r304-service-b/approval.json"));
+ assert.ok(fs.readFileSync(new URL('../tests/w05-qfr-publication-draft.test.mjs',import.meta.url),'utf8').includes('../approvals/publications/'));
+});
 test('W05 result transport is fake and old private lane remains isolated',()=>{
  assert.ok(w05ContractTest.includes('upload(cfg,fakeFetch)'));
  assert.ok(w05ContractTest.includes('const fakeFetch=async'));
