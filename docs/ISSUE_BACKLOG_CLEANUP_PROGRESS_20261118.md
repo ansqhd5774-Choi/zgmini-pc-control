@@ -890,3 +890,15 @@ Issue 정정 댓글: https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues
 - **#4770/#4769/#4724/#4717** remain stale (104/104/346/292 commits behind respectively); preserve open status pending owner disposition/reconstruction.
 - #4785 operating-host policy install remains unverified; #4804 isolated Publisher read-only diagnostic is closed and is not operating-host proof.
 - All relevant latest findings were added to PR #4803, #4805, #4773 and issue #4734. No merge, host write, policy activation, Runner change, request replay, or branch owned by another feature maintainer modified by lifecycle manager.
+
+
+### 2026-11-29 후속 — #4806 CI 회복 후 실사용 경로 결함 발견
+
+- #4806 latest HEAD `07cd2903e35d606e66183ec8b281ab9ef086c137`: Intake `46274748348` + Windows source `46274748382` SUCCESS, 신규 preflight suite 33/33 PASS on both platforms.
+- CI PASS 이후 source review에서 실제 handoff backup generation과 preflight verifier 간 불일치 확인. handoff는 새 설치 전에 구 manifest·구 runtime·구 startup을 backup으로 저장한 뒤 live root의 manifest를 target SHA로 교체한다. 그러나 preflight는 backup SNAPSHOT의 `MAINTENANCE_INSTALL.json` hash를 현재 live manifest hash와 비교한다. 실제 유효 backup은 구 manifest bytes이므로 이 비교는 불일치하며 CLI는 STATE_UNKNOWN으로 끝난다.
+- 신규 test fixture는 live manifest를 backup에도 그대로 복사해 실제 before/after 전이를 모델링하지 못한다. PR #4806 comment `7257613638`에 코드 근거·수정안 기록. 백업 검증은 archived manifest의 sourceSha/runtime hashes/startup pin에 대조해야 하며, #4764 prior SHA `e588d2f42e49d5cad734ce6137ada510387810d4`와 결속 필요. Fail-closed 유지.
+- #4806은 CI 녹색이어도 위 결함으로 Draft/OPEN 및 merge/운영 사용 보류.
+- #4805는 canonical successor #4806으로 superseded 되어 CLOSED 확인.
+- #4802는 current Main 대비 12 ahead / 1 behind, 3 green checks는 stale HEAD; sync 후 exact-head CI 필요. Independent review 0.
+- 저장소 `ansqhd5774-Choi/zgmini`: open Issues 0, open PRs 0 (조회 시점).
+- #4734에 lifecycle follow-up 기록. 운영 PC 접근·설치·정책·Runner 변경 없음.
