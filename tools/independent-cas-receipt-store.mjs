@@ -7,10 +7,31 @@ function trustedDirectory(io,dir){
  const st=io.lstatSync(dir);
  if(!st.isDirectory()||st.isSymbolicLink())throw Error('RECEIPT_DIRECTORY_UNTRUSTED');
 }
+function readReceipt(io,file){
+ const st=io.lstatSync(file);
+ if(!st.isFile()||st.isSymbolicLink()||st.size<1||st.size>4096)throw Error('RECEIPT_FILE_UNTRUSTED');
+ return JSON.parse(io.readFileSync(file,'utf8'));
+}
+function reconcileTerminal({io,directory,request,issueNumber}){
+ const file=path.join(directory,request.requestId+'.result.json');
+ try{
+  const receipt=readReceipt(io,file);
+  const classified=classifyIndependentCasReceipt({receipt,request,issueNumber});
+  if(classified.status!=='EXISTING'||!safeCode(receipt.code)||
+     typeof receipt.at!=='string'||!Number.isFinite(Date.parse(receipt.at)))
+   return {status:'BLOCKED',code:'TERMINAL_RECEIPT_INVALID',executionAuthorized:false};
+  return {...classified,receipt,executionAuthorized:false};
+ }catch(e){
+  if(e?.code==='ENOENT')return null;
+  return {status:'BLOCKED',code:'TERMINAL_RECEIPT_UNTRUSTED',executionAuthorized:false};
+ }
+}
 export function claimIndependentCasReceipt({directory,request,issueNumber,at,io=fs}={}){
  try{
   if(!directory||!path.isAbsolute(directory)||!safeRequestId(request?.requestId))return {status:'BLOCKED',code:'RECEIPT_PATH_INVALID',executionAuthorized:false};
   trustedDirectory(io,directory);
+  const terminal=reconcileTerminal({io,directory,request,issueNumber});
+  if(terminal)return terminal;
   const receipt=makeIndependentCasReceipt({request,issueNumber,status:'RUNNING',code:'REQUEST_CLAIMED',at});
   if(!receipt)return {status:'BLOCKED',code:'RECEIPT_INPUT_INVALID',executionAuthorized:false};
   const file=path.join(directory,request.requestId+'.json');
@@ -29,9 +50,7 @@ export function claimIndependentCasReceipt({directory,request,issueNumber,at,io=
   }catch(e){
    if(fd!==undefined)try{io.closeSync(fd);}catch{}
    if(e?.code!=='EEXIST')throw e;
-   const st=io.lstatSync(file);
-   if(!st.isFile()||st.isSymbolicLink()||st.size>4096) return {status:'BLOCKED',code:'RECEIPT_FILE_UNTRUSTED',executionAuthorized:false};
-   const existing=JSON.parse(io.readFileSync(file,'utf8'));
+   const existing=readReceipt(io,file);
    const classified=classifyIndependentCasReceipt({receipt:existing,request,issueNumber});
    return {...classified,receipt:existing,executionAuthorized:false};
   }
@@ -42,9 +61,8 @@ export function finalizeIndependentCasReceipt({directory,request,issueNumber,sta
   if(!directory||!path.isAbsolute(directory)||!safeRequestId(request?.requestId)||!['PASS','UNKNOWN','BLOCKED'].includes(status)||!safeCode(code))
    return {status:'BLOCKED',code:'RECEIPT_FINALIZE_INPUT_INVALID',executionAuthorized:false};
   trustedDirectory(io,directory);
-  const running=path.join(directory,request.requestId+'.json'),st=io.lstatSync(running);
-  if(!st.isFile()||st.isSymbolicLink()||st.size>4096)return {status:'BLOCKED',code:'RECEIPT_FILE_UNTRUSTED',executionAuthorized:false};
-  const existing=JSON.parse(io.readFileSync(running,'utf8'));
+  const running=path.join(directory,request.requestId+'.json');
+  const existing=readReceipt(io,running);
   if(existing.schema!=='ZGMINI_INDEPENDENT_CAS_RECEIPT_V1'||existing.requestId!==request.requestId||
      existing.issueNumber!==issueNumber||existing.status!=='RUNNING'||existing.executionAuthorized!==false)
    return {status:'BLOCKED',code:'RECEIPT_FINALIZE_IDENTITY_MISMATCH',executionAuthorized:false};
@@ -60,8 +78,9 @@ export function finalizeIndependentCasReceipt({directory,request,issueNumber,sta
   }catch(e){
    if(fd!==undefined)try{io.closeSync(fd);}catch{}
    if(e?.code==='EEXIST'){
-    const old=JSON.parse(io.readFileSync(terminal,'utf8'));
-    if(old.requestId===request.requestId&&old.issueNumber===issueNumber&&old.executionAuthorized===false)
+    const old=readReceipt(io,terminal);
+    const classified=classifyIndependentCasReceipt({receipt:old,request,issueNumber});
+    if(classified.status==='EXISTING'&&safeCode(old.code)&&typeof old.at==='string'&&Number.isFinite(Date.parse(old.at)))
      return {status:'EXISTING',receipt:old,executionAuthorized:false};
    }
    return {status:'UNKNOWN',code:'RECEIPT_FINALIZE_UNCERTAIN',executionAuthorized:false};
