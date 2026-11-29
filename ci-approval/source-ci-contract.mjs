@@ -119,7 +119,7 @@ export const REVIEWED_CANDIDATE_SOURCE_CI=Object.freeze({id:434245006,path:'.git
 // source pins or approval checks; unknown paths conservatively require source CI.
 export function classifySourceChangeImpact(paths){
  if(!Array.isArray(paths)||!paths.length||paths.some(p=>typeof p!=='string'||!p||p.startsWith('/')||p.split('/').includes('..')))return Object.freeze({valid:false,impact:'unknown',requiresSourceCI:true,requiresApprovalReview:true});
- const isDoc=p=>p==='README'||p.startsWith('README.')||p.startsWith('docs/')||/\.(md|mdx|rst|txt)$/i.test(p);
+ const isDoc=p=>p==='README'||p.startsWith('README.')||p.startsWith('docs/');
  const isMetadata=p=>p==='LICENSE'||p.startsWith('LICENSE.')||p==='NOTICE'||p.startsWith('NOTICE.')||(/^\.github\/(ISSUE_TEMPLATE|PULL_REQUEST_TEMPLATE)\/.+\.md$/i.test(p));
  const docsOnly=paths.every(p=>isDoc(p)||isMetadata(p));
  return Object.freeze({valid:true,impact:docsOnly?'documentation':'executable-or-policy',requiresSourceCI:!docsOnly,requiresApprovalReview:!docsOnly,changedPaths:paths.length});
