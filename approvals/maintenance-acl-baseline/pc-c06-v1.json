@@ -53,6 +53,21 @@
       ]
     }
   },
+  "ownerScope": {
+    "ownerSid": "S-1-5-21-1827498423-240436441-3347350340-1001",
+    "maintenancePaths": [
+      ".",
+      "tools",
+      "tools/maintenance-agent.mjs",
+      "tools/maintenance-ancestry.vbs",
+      "tools/maintenance-apply.mjs",
+      "tools/maintenance-contract.mjs",
+      "tools/maintenance-lock.mjs",
+      "tools/source-bundle-register.mjs",
+      "tools/update.mjs"
+    ],
+    "startupFile": "startup:ZGMINI_PC_MAINTENANCE.vbs"
+  },
   "approvalBasis": "The Owner explicitly approved this exact observed-state principal, rights and inheritance baseline in the conversation on 2026-11-30. The uploaded read-only full DACL audit observed 17,377 maintenance objects and 34,754 ACEs with exactly SYSTEM and PC\\c06 Full Control; Startup ancestry and file grant CodexSandboxUsers RX and SYSTEM/Administrators/PC\\c06 Full Control. This approval authorizes source policy implementation and verification only; it does not authorize ACL changes, ownership changes, policy installation, Publisher dispatch or Controller B handoff.",
   "preserve": {
     "maintenanceObjectOwner": "PC\\c06",
