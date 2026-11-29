@@ -345,10 +345,11 @@ test('hosted contract denial identifies the exact rejected condition without cha
 
 test('Public A self-hosted admission records a pinned advisory without making it authoritative',()=>{
  const job=fs.readFileSync(new URL('../.github/workflows/pc-job.yml',import.meta.url),'utf8');
- const a=job.split('  public-approved-a:\\n')[1]?.split('  public-readonly-intake:')[0];
- assert.ok(a);
- const advisory=a.split('      - name: Record installed A approval advisory (non-authoritative)')[1]?.split('      - name: Stage approved read-only preimage scope')[0];
- assert.ok(advisory);
+ const publicAt=job.indexOf('public-approved-a:');
+ const advisoryAt=job.indexOf('Record installed A approval advisory (non-authoritative)');
+ const stageAt=job.indexOf('Stage approved read-only preimage scope',publicAt);
+ assert.ok(publicAt>=0&&advisoryAt>publicAt&&advisoryAt<stageAt);
+ const advisory=job.slice(advisoryAt,stageAt);
  assert.match(advisory,/continue-on-error: true/);
  assert.match(advisory,/executionAuthorized:false/);
  assert.match(advisory,/99a80bfaf8f7eef91b20d187544a2ab74d2f7937/);
