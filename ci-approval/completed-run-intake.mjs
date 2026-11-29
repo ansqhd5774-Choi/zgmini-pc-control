@@ -276,7 +276,7 @@ export async function readAuthenticatedPublicBPublisherSourceAncestry({
  }catch{fail()}
 }
 
-export function createControllerPublicationPorts({getJson,postIssue,store,autoApprovalPolicy,readJobLogs,putMerge,readIndependentInstalledCiPolicy,readOwnerApprovedSubmissionScope:readOwnerScope,readPublisherWorkflowIdentity}){
+export function createControllerPublicationPorts({getJson,postIssue,store,autoApprovalPolicy,readJobLogs,putMerge,readIndependentInstalledCiPolicy,readOwnerApprovedSubmissionScope:readOwnerScope,readPublisherWorkflowIdentity,candidateContract}){
  const readBytes=async(target,revision)=>{
   if(!sha(target)||!(revision==='main'||sha(revision)))throw Error('CI_PUBLICATION_SOURCE_INVALID');
   const path='approvals/controller-updates/'+target+'.json';
@@ -289,6 +289,10 @@ export function createControllerPublicationPorts({getJson,postIssue,store,autoAp
   return bytes;
  };
  return {
+  ...(candidateContract?{candidateContract,candidateGetJson:route=>{
+   if(typeof route!=='string'||!(/^(?:actions\/runs\/[1-9]\d*(?:\/attempts\/[1-9]\d*\/jobs\?per_page=100&page=[1-9]\d*)?|actions\/workflows\/434245006\/runs\?head_sha=[a-f0-9]{40}&event=pull_request&status=success&per_page=100|contents\/\.github\/workflows\/intake-focused-regression\.yml\?ref=[a-f0-9]{40})$/.test(route)))throw Error('CI_PUBLICATION_SOURCE_INVALID');
+   return getJson(route);
+  }}:{}),
   readRepository:()=>getJson(''),readManifest:target=>readBytes(target,'main'),
   readMergedManifest:readBytes,readApprovalPr:n=>{if(!id(n))throw Error('CI_PUBLICATION_PR_INVALID');return getJson('pulls/'+n);},
   listRuns:head=>{if(!sha(head))throw Error('CI_PUBLICATION_SOURCE_INVALID');return getJson(legacySourceRunsRoute(head));},
