@@ -88,7 +88,7 @@ test('Public B source pin transition is exact policy-only Owner handoff',()=>{
  assert.equal(sourcePinProposal.ciControllerBPolicy.targetSha,proposal.ciControllerBPolicy.targetSha);
  assert.equal(sourcePinProposal.ciControllerBPolicy.manifestSha256,proposal.ciControllerBPolicy.manifestSha256);
  const workflowBytes=readFileSync(new URL('../.github/workflows/ci-approval-controller-b.yml',import.meta.url));
- const workflowBlob=createHash('sha1').update(Buffer.from('blob '+workflowBytes.length+'\\0')).update(workflowBytes).digest('hex');
+ const workflowBlob=createHash('sha1').update(Buffer.from('blob '+workflowBytes.length+'\0')).update(workflowBytes).digest('hex');
  assert.equal(workflowBlob,sourcePinProposal.ciControllerBPolicy.workflowBlobSha);
  const pre={schema:'ZGMINI_PC_MAINTENANCE_INSTALL_V1',sourceSha:oldSource,
   startupSha256:'a'.repeat(64),
