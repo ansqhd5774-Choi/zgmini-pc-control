@@ -58,10 +58,10 @@ export function identifyWindowsReceiver(pid,io=fs,exec=execFileSync){
  if(hash(io.readFileSync(helper))!=='0af210b7003347a6c0ee6dcde20c1e74ecb3a8cbcfc9a9a6667702c7d794c516')throw Error('HELPER_PIN_MISMATCH');
  return output;
 }
-export const approvedMaintenanceAclPolicy=Object.freeze({
+export const maintenanceAclPolicyCandidate=Object.freeze({
  schema:'ZGMINI_MAINTENANCE_DACL_POLICY_V1',
  revision:'PC-C06-OBSERVED-20261130',
- approvalBasis:'Owner-approved observed-state DACL baseline 2026-11-30',
+ approvalStatus:'PENDING_OWNER_APPROVAL',\n ownerApproved:false,\n approvalBasis:'Observed-state DACL candidate; not yet Owner-approved',
  operatorAccount:'PC\\c06',
  operatorSid:'S-1-5-21-1827498423-240436441-3347350340-1001',
  targets:Object.freeze([
@@ -85,8 +85,8 @@ export const approvedMaintenanceAclPolicy=Object.freeze({
   ])})
  ])
 });
-export const approvedMaintenanceAclPolicySha256=hash(Buffer.from(JSON.stringify(approvedMaintenanceAclPolicy)));
-const requiredAclObservationPaths=Object.freeze(approvedMaintenanceAclPolicy.targets.map(x=>x.label));
+export const maintenanceAclPolicyCandidateSha256=hash(Buffer.from(JSON.stringify(maintenanceAclPolicyCandidate)));
+const requiredAclObservationPaths=Object.freeze(maintenanceAclPolicyCandidate.targets.map(x=>x.label));
 function parseIcaclsEntries(output,target){
  if(typeof output!=='string')return null;
  const rows=output.replace(/\r/g,'').split('\n');
@@ -110,7 +110,7 @@ function parseIcaclsEntries(output,target){
 function completeAclObservation(value){
  return value?.status==='ACL_POLICY_VERIFIED'
   &&value.aclVerified===true
-  &&value.policySha256===approvedMaintenanceAclPolicySha256
+  &&value.policySha256===maintenanceAclPolicyCandidateSha256
   &&Array.isArray(value.entries)
   &&value.entries.length===requiredAclObservationPaths.length
   &&requiredAclObservationPaths.every(label=>{
@@ -147,7 +147,7 @@ export function inspectAcl(rootPath,platform=process.platform,spawn=execFileSync
    const observed=parseIcaclsEntries(output,target);
    if(!observed)return {status:'ACL_QUERY_UNAVAILABLE',aclVerified:false};
    if(item.file)requireDirectInstalledFiles(path.dirname(item.root),[path.basename(item.root)],io);
-   const expected=approvedMaintenanceAclPolicy.targets.find(x=>x.label===item.label)?.aces
+   const expected=maintenanceAclPolicyCandidate.targets.find(x=>x.label===item.label)?.aces
     .map(x=>x.toUpperCase()).sort();
    if(!expected)return {status:'ACL_POLICY_DEFINITION_INVALID',aclVerified:false};
    const observedSha256=hash(Buffer.from(observed.join('\n')));
@@ -160,10 +160,12 @@ export function inspectAcl(rootPath,platform=process.platform,spawn=execFileSync
   if(entries.length!==requiredAclObservationPaths.length)
    return {status:'ACL_QUERY_UNAVAILABLE',aclVerified:false};
   if(mismatches.length)return {status:'ACL_POLICY_MISMATCH',aclVerified:false,
-   policyId:approvedMaintenanceAclPolicy.revision,policySha256:approvedMaintenanceAclPolicySha256,
+   policyId:maintenanceAclPolicyCandidate.revision,policySha256:maintenanceAclPolicyCandidateSha256,
    entries,mismatches};
+  if(maintenanceAclPolicyCandidate.ownerApproved!==true)return {status:'ACL_POLICY_MATCHED_UNAPPROVED',aclVerified:false,
+   policyId:maintenanceAclPolicyCandidate.revision,policySha256:maintenanceAclPolicyCandidateSha256,entries};
   return {status:'ACL_POLICY_VERIFIED',aclVerified:true,
-   policyId:approvedMaintenanceAclPolicy.revision,policySha256:approvedMaintenanceAclPolicySha256,entries};
+   policyId:maintenanceAclPolicyCandidate.revision,policySha256:maintenanceAclPolicyCandidateSha256,entries};
  }catch{return {status:'ACL_QUERY_UNAVAILABLE',aclVerified:false};}
 }
 export function resolveBackupPath(rootPath,io=fs){
@@ -484,7 +486,8 @@ export function inspectPreHandoff({
   // re-read so live host and policy bytes cannot drift during the slow observer.
   const aclObservation=acl();
   if(!completeAclObservation(aclObservation))
-    return unknown(aclObservation?.status==='ACL_POLICY_MISMATCH'?'ACL_POLICY_MISMATCH':'ACL_OBSERVATION_UNAVAILABLE');
+    return unknown(aclObservation?.status==='ACL_POLICY_MISMATCH'?'ACL_POLICY_MISMATCH'
+     :aclObservation?.status==='ACL_POLICY_MATCHED_UNAPPROVED'?'ACL_POLICY_NOT_OWNER_APPROVED':'ACL_OBSERVATION_UNAVAILABLE');
 
   requireDirectInstalledFiles(repoRoot,[approvalManifestPath,priorApprovalPath,...approvalKeys],io);
   if(git(['branch','--show-current']).toString().trim()!=='main'
@@ -561,7 +564,7 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
    const aclObservation=inspectAcl(root,process.platform,execFileSync,startupPath,fs);
    if(!completeAclObservation(aclObservation)){
     result={...result,status:'STATE_UNKNOWN',reason:aclObservation?.status==='ACL_POLICY_MISMATCH'
-     ?'ACL_POLICY_MISMATCH':'ACL_OBSERVATION_UNAVAILABLE',aclVerified:false,aclObservation};
+     ?'ACL_POLICY_MISMATCH':aclObservation?.status==='ACL_POLICY_MATCHED_UNAPPROVED'\n      ?'ACL_POLICY_NOT_OWNER_APPROVED':'ACL_OBSERVATION_UNAVAILABLE',aclVerified:false,aclObservation};
    }else result={...result,aclVerified:true,aclObservation};
   }
  }

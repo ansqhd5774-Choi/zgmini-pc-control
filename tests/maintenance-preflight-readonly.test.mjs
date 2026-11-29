@@ -5,7 +5,7 @@ import path from 'node:path';
 import os from 'node:os';
 import {createHash} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
-import {inspect,inspectPreHandoff,identifyWindowsReceiver,inspectAcl,resolveBackupPath,requireApprovedInstallIdentity,approvedMaintenanceAclPolicy,approvedMaintenanceAclPolicySha256} from '../tools/maintenance-preflight-readonly.mjs';
+import {inspect,inspectPreHandoff,identifyWindowsReceiver,inspectAcl,resolveBackupPath,requireApprovedInstallIdentity,maintenanceAclPolicyCandidate,maintenanceAclPolicyCandidateSha256} from '../tools/maintenance-preflight-readonly.mjs';
 import {nextRuntimeFiles} from '../tools/handoff-maintenance.mjs';
 const hash=b=>createHash('sha256').update(b).digest('hex');
 function fixture(fn){
@@ -85,7 +85,7 @@ test('backup snapshot verifies prior generation against archived manifest and ta
 }));
 test('backup drift rejected',()=>fixture(root=>{const dir=path.join(root,'backup');fs.mkdirSync(dir);const snapshot={};for(const rel of [...nextRuntimeFiles,'MAINTENANCE_INSTALL.json','startup.vbs']){const p=path.join(dir,rel);fs.mkdirSync(path.dirname(p),{recursive:true});fs.writeFileSync(p,rel);snapshot[rel]=hash(rel)}fs.writeFileSync(path.join(dir,'SNAPSHOT.json'),JSON.stringify(snapshot));fs.appendFileSync(path.join(dir,nextRuntimeFiles[0]),'drift');assert.equal(inspect(root,fs,null,null,dir).backupVerified,false)}));
 
-test('approved DACL policy literals remain pinned to Owner-reviewed ACEs and operator SID',()=>{
+test('observed DACL policy candidate remains unapproved and pinned to captured ACEs/operator SID',()=>{
  const directoryAces=[
   'NT AUTHORITY\\SYSTEM:(I)(OI)(CI)(F)',
   'PC\\c06:(I)(OI)(CI)(F)'
@@ -105,9 +105,12 @@ test('approved DACL policy literals remain pinned to Owner-reviewed ACEs and ope
   ...['MAINTENANCE_INSTALL.json',...nextRuntimeFiles].map(label=>[label,fileAces]),
   ['startup:ZGMINI_PC_MAINTENANCE.vbs',startupAces]
  ];
- assert.deepEqual(approvedMaintenanceAclPolicy.targets.map(x=>[x.label,[...x.aces].sort()]),expected);
- assert.equal(approvedMaintenanceAclPolicy.operatorAccount,'PC\\c06');
- assert.equal(approvedMaintenanceAclPolicy.operatorSid,'S-1-5-21-1827498423-240436441-3347350340-1001');
+ assert.deepEqual(maintenanceAclPolicyCandidate.targets.map(x=>[x.label,[...x.aces].sort()]),expected);
+ assert.equal(maintenanceAclPolicyCandidate.operatorAccount,'PC\\c06');
+ assert.equal(maintenanceAclPolicyCandidate.operatorSid,'S-1-5-21-1827498423-240436441-3347350340-1001');
+ assert.equal(maintenanceAclPolicyCandidate.ownerApproved,false);
+ assert.equal(maintenanceAclPolicyCandidate.approvalStatus,'PENDING_OWNER_APPROVAL');
+ assert.match(maintenanceAclPolicyCandidate.approvalBasis,/not yet Owner-approved/i);
 });
 test('ACL policy verifies exact principal rights and inheritance on all 14 targets',()=>fixture(root=>{
  for(const rel of ['receivers','leases','backups'])fs.mkdirSync(path.join(root,rel),{recursive:true});
@@ -119,7 +122,7 @@ test('ACL policy verifies exact principal rights and inheritance on all 14 targe
   const label=normal.toLowerCase()===normalizedRoot.toLowerCase()?'.'
    :normal.toLowerCase()===normalizedStartup.toLowerCase()?'startup:ZGMINI_PC_MAINTENANCE.vbs'
    :path.win32.relative(normalizedRoot,normal).replace(/\\/g,'/');
-  const rule=approvedMaintenanceAclPolicy.targets.find(item=>item.label===label);
+  const rule=maintenanceAclPolicyCandidate.targets.find(item=>item.label===label);
   assert.ok(rule,label);
   // Startup VBS is a file: the captured inherited ACEs have (I), not directory-only (OI)(CI) flags.
   const aces=label==='startup:ZGMINI_PC_MAINTENANCE.vbs'
@@ -134,7 +137,7 @@ test('ACL policy verifies exact principal rights and inheritance on all 14 targe
  },startup,fs);
  assert.equal(x.status,'ACL_POLICY_VERIFIED',JSON.stringify(x));
  assert.equal(x.aclVerified,true);
- assert.equal(x.policySha256,approvedMaintenanceAclPolicySha256);
+ assert.equal(x.policySha256,maintenanceAclPolicyCandidateSha256);
  assert.equal(x.entries.length,14);
  assert.equal(calls.length,14);
  assert.ok(calls.every(c=>c.exe.endsWith('icacls.exe')&&c.opts.windowsHide===true&&c.opts.timeout===10000));
@@ -148,7 +151,7 @@ test('ACL policy rejects an added Everyone Full Control ACE',()=>fixture(root=>{
   const label=normal.toLowerCase()===normalizedRoot.toLowerCase()?'.'
    :normal.toLowerCase()===normalizedStartup.toLowerCase()?'startup:ZGMINI_PC_MAINTENANCE.vbs'
    :path.win32.relative(normalizedRoot,normal).replace(/\\/g,'/');
-  const rule=approvedMaintenanceAclPolicy.targets.find(item=>item.label===label);
+  const rule=maintenanceAclPolicyCandidate.targets.find(item=>item.label===label);
   const aces=[...rule.aces];
   if(label==='leases')aces.push('Everyone:(I)(OI)(CI)(F)');
   return normal+' '+aces.join('\r\n')+'\r\n1 파일을 처리했으며 0 파일은 처리하지 못했습니다.\r\n';
@@ -166,7 +169,7 @@ test('ACL policy rejects a broadened CodexSandboxUsers Startup right',()=>fixtur
   const label=normal.toLowerCase()===normalizedRoot.toLowerCase()?'.'
    :normal.toLowerCase()===normalizedStartup.toLowerCase()?'startup:ZGMINI_PC_MAINTENANCE.vbs'
    :path.win32.relative(normalizedRoot,normal).replace(/\\/g,'/');
-  const rule=approvedMaintenanceAclPolicy.targets.find(item=>item.label===label);
+  const rule=maintenanceAclPolicyCandidate.targets.find(item=>item.label===label);
   const aces=rule.aces.map(ace=>label==='startup:ZGMINI_PC_MAINTENANCE.vbs'
    ?ace.replace(':(I)(RX)',':(I)(F)'):ace);
   return normal+' '+aces.join('\r\n')+'\r\n1 파일을 처리했으며 0 파일은 처리하지 못했습니다.\r\n';
@@ -184,7 +187,7 @@ test('ACL policy rejects missing SYSTEM and changed inheritance',()=>fixture(roo
   const label=normal.toLowerCase()===normalizedRoot.toLowerCase()?'.'
    :normal.toLowerCase()===normalizedStartup.toLowerCase()?'startup:ZGMINI_PC_MAINTENANCE.vbs'
    :path.win32.relative(normalizedRoot,normal).replace(/\\/g,'/');
-  const rule=approvedMaintenanceAclPolicy.targets.find(item=>item.label===label);
+  const rule=maintenanceAclPolicyCandidate.targets.find(item=>item.label===label);
   let aces=[...rule.aces];
   if(label==='tools')aces=aces.filter(ace=>!ace.startsWith('NT AUTHORITY\\SYSTEM:'));
   if(label==='backups')aces=aces.map(ace=>ace.replace('(I)(OI)(CI)(F)','(OI)(CI)(F)'));
@@ -202,7 +205,7 @@ test('ACL inspection rejects unrecognized icacls output instead of trusting part
   const label=normal.toLowerCase()===normalizedRoot.toLowerCase()?'.'
    :normal.toLowerCase()===normalizedStartup.toLowerCase()?'startup:ZGMINI_PC_MAINTENANCE.vbs'
    :path.win32.relative(normalizedRoot,normal).replace(/\\/g,'/');
-  const rule=approvedMaintenanceAclPolicy.targets.find(item=>item.label===label);
+  const rule=maintenanceAclPolicyCandidate.targets.find(item=>item.label===label);
   return normal+' '+rule.aces.join('\r\n')+'\r\nunexpected output\r\n';
  },startup,fs);
  assert.equal(x.status,'ACL_QUERY_UNAVAILABLE');
@@ -362,9 +365,9 @@ function priorFixture(fn){
   fn({root,repoRoot,startupPath,manifest,owner,proof,git,io,approvalPath,simulatedApprovedBytes});
  }finally{fs.rmSync(root,{recursive:true,force:true});}
 }
-const inertAcl=()=>({status:'ACL_POLICY_VERIFIED',aclVerified:true,
- policySha256:approvedMaintenanceAclPolicySha256,
- entries:approvedMaintenanceAclPolicy.targets.map(item=>({path:item.label,sha256:'a'.repeat(64),aceCount:item.aces.length}))});
+const inertAcl=()=>({status:'ACL_POLICY_MATCHED_UNAPPROVED',aclVerified:false,
+ policySha256:maintenanceAclPolicyCandidateSha256,
+ entries:maintenanceAclPolicyCandidate.targets.map(item=>({path:item.label,sha256:'a'.repeat(64),aceCount:item.aces.length}))});
 test('pre-handoff rejects the successor draft until approved=true',()=>priorFixture(x=>{
  const result=inspectPreHandoff({rootPath:x.root,repoRoot:x.repoRoot,platform:'win32',
   env:{},startupPath:x.startupPath,identify:()=>'',alive:()=>true,
@@ -414,7 +417,7 @@ test('pre-handoff accepts CRLF approval worktree bytes when Git clean-filter blo
   env:{},startupPath:x.startupPath,
   identify:()=> 'IDENTIFIED|'+x.proof.created+'|'+x.proof.session+'|'+x.proof.sid,
   alive:()=>true,readGroups:()=> 'S-1-16-8192',git:x.git,acl:inertAcl,io:crlfIo});
- assert.equal(result.status,'PRE_HANDOFF_READY',JSON.stringify(result));
+ assert.equal(result.status,'STATE_UNKNOWN',JSON.stringify(result));\n assert.equal(result.reason,'ACL_POLICY_NOT_OWNER_APPROVED');
  assert.equal(result.executionAuthorized,false);
  assert.equal(result.operationalWrites,0);
  assert.equal(result.aclVerified,true);
