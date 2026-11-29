@@ -70,3 +70,17 @@ test('registered candidate contract matches checked-in workflow bytes',async()=>
  assert.equal(c.id,434245006);
  assert.ok(Object.isFrozen(c.requiredJobs[0].steps));
 });
+
+import {classifySourceChangeImpact} from '../ci-approval/source-ci-contract.mjs';
+test('documentation-only changes avoid redundant source CI but retain immutable pins',()=>{
+ const x=classifySourceChangeImpact(['README.md','docs/operations.md','LICENSE']);
+ assert.equal(x.impact,'documentation');assert.equal(x.requiresSourceCI,false);assert.equal(x.requiresApprovalReview,false);
+});
+test('workflow, source, config and unknown changes require source CI',()=>{
+ for(const path of ['controller/engine.mjs','config/operations.json','.github/workflows/build.yml','scripts/release.sh','package.json']){
+  const x=classifySourceChangeImpact([path]);assert.equal(x.impact,'executable-or-policy');assert.equal(x.requiresSourceCI,true);assert.equal(x.requiresApprovalReview,true);
+ }
+});
+test('empty and unsafe paths fail closed',()=>{
+ for(const paths of [[],null,['../secret'],['/tmp/x']]){const x=classifySourceChangeImpact(paths);assert.equal(x.valid,false);assert.equal(x.requiresSourceCI,true);assert.equal(x.requiresApprovalReview,true);}
+});
