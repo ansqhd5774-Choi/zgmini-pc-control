@@ -15,9 +15,15 @@ import './ci-native-a-execute.test.mjs';
 const REPO='ansqhd5774-Choi/zgmini-pc-control';
 const repository=()=>({id:1442936296,full_name:REPO,private:false,
  owner:{id:327938088,login:'ansqhd5774-Choi'}});
-const event=()=>({action:'completed',repository:repository(),
+const legacyEvent=()=>({action:'completed',repository:repository(),
  workflow_run:{id:46050000000,run_attempt:1,workflow_id:416355595,
   path:'.github/workflows/controller-maintenance-source-tests.yml',
+  event:'pull_request',head_sha:'a'.repeat(40),status:'completed',
+  conclusion:'success',repository:repository(),
+  head_repository:{id:1442936296,full_name:REPO}}});
+const event=()=>({action:'completed',repository:repository(),
+ workflow_run:{id:46060000000,run_attempt:1,workflow_id:434245006,
+  path:'.github/workflows/intake-focused-regression.yml',
   event:'pull_request',head_sha:'a'.repeat(40),status:'completed',
   conclusion:'success',repository:repository(),
   head_repository:{id:1442936296,full_name:REPO}}});
@@ -28,21 +34,32 @@ const env=()=>({GITHUB_EVENT_NAME:'workflow_run',GITHUB_REPOSITORY:REPO,
 const SOURCE_PATH='.github/workflows/controller-maintenance-source-tests.yml';
 const PIN='b6507d1efbd87b44eb1752f4ec6ec43e87260776';
 const sourceBytes=readFileSync(new URL('./fixtures/retired-controller-maintenance-source-tests.yml',import.meta.url));
+const INTAKE_PATH='.github/workflows/intake-focused-regression.yml';
+const INTAKE_PIN='ae4d323bbc97c3d8f0cd7edd1c868b691dc33505';
+const intakeBytes=readFileSync(new URL('../.github/workflows/intake-focused-regression.yml',import.meta.url));
+const intakeWorkflow=()=>({type:'file',path:INTAKE_PATH,encoding:'base64',sha:INTAKE_PIN,
+ content:intakeBytes.toString('base64')});
 const reviewedWorkflow=()=>({type:'file',path:SOURCE_PATH,encoding:'base64',sha:PIN,
  content:sourceBytes.toString('base64')});
-const jobs=e=>({total_count:3,jobs:[
+const legacyJobs=e=>({total_count:3,jobs:[
  {id:991,run_id:e.workflow_run.id,name:'public-source-only',status:'completed',
   conclusion:'success',steps:[
    {name:'Verify exact public source-only event origin',status:'completed',conclusion:'success'},
-   {name:'Verify public source/runner isolation and deferred B approval',
-    status:'completed',conclusion:'success'}]},
+   {name:'Verify public source/runner isolation and deferred B approval',status:'completed',conclusion:'success'}]},
  {id:992,run_id:e.workflow_run.id,name:'source-only',status:'completed',conclusion:'skipped'},
  {id:993,run_id:e.workflow_run.id,name:'successor-windows-powershell-parse',status:'completed',
   conclusion:'success',steps:[
-   {name:'Parse activated successor operator packet with Windows PowerShell 5.1',
-    status:'completed',conclusion:'success'}]}
+   {name:'Parse activated successor operator packet with Windows PowerShell 5.1',status:'completed',conclusion:'success'}]}
 ]});
-const proof=e=>({getJobs:async()=>jobs(e),getWorkflow:async()=>reviewedWorkflow()});
+const jobs=e=>({total_count:1,jobs:[{id:991,run_id:e.workflow_run.id,name:'regression',
+ status:'completed',conclusion:'success',steps:[
+  'Run focused source regression',
+  'Run existing Controller approval evidence regression',
+  'Run maintenance preflight regression',
+  'Create regression evidence summary',
+  'Upload regression evidence summary'
+ ].map(name=>({name,status:'completed',conclusion:'success'}))}]});
+const proof=e=>({getJobs:async()=>jobs(e),getWorkflow:async()=>intakeWorkflow()});
 
 
 test('public source CI is observed by an independent exact run read, never approved',async()=>{
@@ -52,11 +69,11 @@ test('public source CI is observed by an independent exact run read, never appro
  },...proof(e)});
  assert.deepEqual(seen,[e.workflow_run.id]);
  assert.equal(r.state,'OBSERVED_ONLY');
- assert.equal(r.code,'PUBLIC_CI_COMPLETION_SOURCE_OBSERVED');
+ assert.equal(r.code,'PUBLIC_INTAKE_REGRESSION_OBSERVED');
  assert.equal(r.runId,e.workflow_run.id);
  assert.equal(r.headSha,e.workflow_run.head_sha);
- assert.equal(r.sourceJobId,991);
- assert.equal(r.reviewedWorkflowBlobSha,PIN);
+ assert.equal(r.regressionJobId,991);
+ assert.equal(r.reviewedWorkflowBlobSha,INTAKE_PIN);
  for(const key of ['canPublish','canExecute','approvalVerified','selfHostedAuthorized',
   'controllerBAuthorized'])assert.equal(r[key],false,key);
  for(const key of ['operationalWrites','providerCalls','d1Writes'])
@@ -135,28 +152,21 @@ test('success without the authenticated job or workflow read cannot count',async
 
 for(const [name,mutate] of [
  ['missing job',x=>{x.jobs=[];x.total_count=0;}],
- ['truncated first page',x=>{x.total_count=4;}],
- ['unexpected job',x=>{x.jobs.push({...x.jobs[2],id:994,name:'unreviewed-extra-job'});x.total_count=4;}],
- ['duplicate successful job',x=>{x.jobs.push({...x.jobs[0],id:999});x.total_count=4;}],
- ['public job skipped',x=>{x.jobs[0].conclusion='skipped';}],
- ['private job activated',x=>{x.jobs[1].conclusion='success';}],
- ['Windows parser job missing',x=>{x.jobs.pop();x.total_count=2;}],
- ['Windows parser job failed',x=>{x.jobs[2].conclusion='failure';}],
- ['Windows parser step missing',x=>{x.jobs[2].steps=[];}],
- ['Windows parser step failed',x=>{x.jobs[2].steps[0].conclusion='failure';}],
- ['Windows parser run binding mismatch',x=>{x.jobs[2].run_id++;}],
- ['Windows parser duplicate step',x=>{x.jobs[2].steps.push({...x.jobs[2].steps[0]});}],
+ ['truncated first page',x=>{x.total_count=2;}],
+ ['unexpected extra job',x=>{x.jobs.push({...x.jobs[0],id:992,name:'unreviewed-extra-job'});x.total_count=2;}],
+ ['duplicate regression job',x=>{x.jobs.push({...x.jobs[0],id:993});x.total_count=2;}],
+ ['wrong job name',x=>{x.jobs[0].name='source-only';}],
+ ['failed job',x=>{x.jobs[0].conclusion='failure';}],
  ['wrong run binding',x=>{x.jobs[0].run_id++;}],
- ['missing security step',x=>{x.jobs[0].steps.pop();}],
- ['failed security step',x=>{x.jobs[0].steps[0].conclusion='failure';}],
+ ['missing required step',x=>{x.jobs[0].steps.pop();}],
+ ['failed required step',x=>{x.jobs[0].steps[0].conclusion='failure';}],
  ['duplicate required step',x=>{x.jobs[0].steps.push({...x.jobs[0].steps[0]});}]
 ]){
- test(name+' cannot become Public CI source proof',async()=>{
+ test(name+' cannot become Public Intake regression proof',async()=>{
   const e=event(),j=jobs(e);mutate(j);
   const r=await observePublicSourceCompletion({event:e,env:env(),
-   getRun:async()=>e.workflow_run,getJobs:async()=>j,
-   getWorkflow:async()=>reviewedWorkflow()});
-  assert.equal(r.code,'PUBLIC_CI_COMPLETION_JOB_EVIDENCE_UNVERIFIED');
+   getRun:async()=>e.workflow_run,getJobs:async()=>j,getWorkflow:async()=>intakeWorkflow()});
+  assert.equal(r.code,'PUBLIC_INTAKE_REGRESSION_JOB_EVIDENCE_UNVERIFIED');
   assert.equal(r.canPublish,false);assert.equal(r.canExecute,false);
  });
 }
@@ -169,20 +179,20 @@ for(const [name,change] of [
  ['wrong encoding',x=>{x.encoding='utf-8';}]
 ]){
  test(name+' cannot promote PR-edited workflow',async()=>{
-  const e=event(),f=reviewedWorkflow();change(f);
+  const e=event(),f=intakeWorkflow();change(f);
   const r=await observePublicSourceCompletion({event:e,env:env(),
    getRun:async()=>e.workflow_run,getJobs:async()=>jobs(e),
    getWorkflow:async()=>f});
-  assert.equal(r.code,'PUBLIC_CI_COMPLETION_WORKFLOW_BLOB_UNVERIFIED');
+  assert.equal(r.code,'PUBLIC_INTAKE_REGRESSION_WORKFLOW_BLOB_UNVERIFIED');
   assert.equal(r.canPublish,false);assert.equal(r.canExecute,false);
  });
 }
 
 test('actual immutable main workflow bytes equal the reviewed pinned Git blob',async()=>{
  const {createHash}=await import('node:crypto');
- const h=createHash('sha1').update(Buffer.from('blob '+sourceBytes.length))
-  .update(Buffer.from([0])).update(sourceBytes).digest('hex');
- assert.equal(h,PIN);
+ const h=createHash('sha1').update(Buffer.from('blob '+intakeBytes.length))
+  .update(Buffer.from([0])).update(intakeBytes).digest('hex');
+ assert.equal(h,INTAKE_PIN);
 });
 
 test('retired source observer is no longer subscribed; existing push gate remains',()=>{
@@ -199,7 +209,7 @@ const nativeDigest=b=>nativeHash('sha256').update(b).digest('hex');
 const nativeBlob=b=>nativeHash('sha1').update(Buffer.from('blob '+b.length+'\0')).update(b).digest('hex');
 const nativeFile=(path,b)=>({type:'file',path,encoding:'base64',sha:nativeBlob(b),content:b.toString('base64')});
 function nativeFixture(){
- const e=event(),run=e.workflow_run,source=reviewedWorkflow(),jobProof=jobs(e);
+ const e=legacyEvent(),run=e.workflow_run,source=reviewedWorkflow(),jobProof=legacyJobs(e);
  const receiverPath='.github/workflows/ci-approved-a-once.yml';
  const receiver=nativeFile(receiverPath,readFileSync(new URL('../'+receiverPath,import.meta.url)));
  const adapterPath='ci-approval/native-a-execute.mjs';
@@ -428,4 +438,16 @@ test('Public B preflight excludes only verified non-target pushes',async()=>{
  assert.equal((await run([{filename:'docs/a',status:'renamed'}])).state,'EVIDENCE_MISSING');
  assert.equal((await run([], {...e,forced:true})).state,'EVIDENCE_MISSING');
  assert.equal((await preflightPublicBPush(e,{getJson:async()=>{throw Error('offline')}})).state,'EVIDENCE_MISSING');
+});
+
+test('public completion observer subscribes only to the current Intake regression workflow',()=>{
+ const y=readFileSync(new URL('../.github/workflows/public-intake-regression-observer.yml',import.meta.url),'utf8');
+ assert.match(y,/workflow_run:/);
+ assert.match(y,/Intake focused regression/);
+ assert.match(y,/workflow_id == 434245006/);
+ assert.match(y,/github\.event\.workflow_run\.event == 'pull_request'/);
+ assert.match(y,/runs-on: ubuntu-24\.04/);
+ assert.match(y,/contents: read/);
+ assert.match(y,/actions: read/);
+ assert.doesNotMatch(y,/self-hosted|workflow_dispatch|issues: write|pull-requests: write/);
 });
