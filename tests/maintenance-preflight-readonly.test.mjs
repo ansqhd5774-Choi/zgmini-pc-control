@@ -307,6 +307,8 @@ test('pre-handoff observes the exact prior generation without authorizing writes
  assert.equal(result.backupSlotAvailable,true);
  assert.equal(result.executionAuthorized,false);
  assert.equal(result.operationalWrites,0);
+ assert.equal(result.aclVerified,true);
+ assert.equal(result.aclObservation.status,'ACL_POLICY_VERIFIED');
 }));
 test('pre-handoff rejects the already-target generation instead of treating it as prior',()=>priorFixture(x=>{
  const p=path.join(x.root,'MAINTENANCE_INSTALL.json'),m={...x.manifest,sourceSha:'f54118651c7e404e87261379c28de5294edc2b46'};
