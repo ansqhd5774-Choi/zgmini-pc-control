@@ -29,7 +29,7 @@ export function inspectAcl(rootPath,platform=process.platform,spawn=execFileSync
    const target=path.win32.normalize(rel==='.'?rootPath:path.join(rootPath,rel));
    const output=spawn('C:/Windows/System32/icacls.exe',[target],{encoding:'utf8',windowsHide:true,timeout:10000,maxBuffer:32768});
    if(typeof output!=='string'||!output.startsWith(target))return {status:'ACL_QUERY_UNAVAILABLE',aclVerified:false};
-   const normalized=output.slice(target.length).split(/\\r?\\n/).map(x=>x.trim()).filter(Boolean).join('\\n');
+   const normalized=output.slice(target.length).split(/\r?\n/).map(x=>x.trim()).filter(Boolean).join('\n');
    if(!normalized)return {status:'ACL_QUERY_UNAVAILABLE',aclVerified:false};
    entries.push({path:rel,sha256:hash(Buffer.from(normalized))});
   }
