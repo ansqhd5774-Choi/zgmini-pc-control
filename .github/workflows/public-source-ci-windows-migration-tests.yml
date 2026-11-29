@@ -7,6 +7,8 @@ on:
       - '.github/workflows/core092-writer-b-source-ci.yml'
       - 'tests/public-source-ci-windows-migration.test.mjs'
       - '.github/workflows/public-source-ci-windows-migration-tests.yml'
+      - '.github/workflows/pc-host-inventory-public-source-ci.yml'
+      - 'tests/pc-host-inventory-public-source-ci.test.mjs'
 permissions:
   contents: read
 concurrency:
@@ -36,4 +38,4 @@ jobs:
         with:
           node-version: '22'
       - name: Verify Windows source CI uses GitHub-hosted Windows runners
-        run: node --test tests/public-source-ci-windows-migration.test.mjs
+        run: node --test tests/public-source-ci-windows-migration.test.mjs tests/pc-host-inventory-public-source-ci.test.mjs
