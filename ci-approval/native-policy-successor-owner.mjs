@@ -1,5 +1,6 @@
 // Owner-side preparation/finalization primitives for the already activated #4135 grant.
 // This module never performs host IO, changes policy/ACLs, enables variables or dispatches Writer.
+import {createHash} from 'node:crypto';
 import {
   POLICY_INSTALL as F, ACTIVATED_4135_PREIMAGE as PREV,
   policyDigest as hash, isFresh4135SuccessorRequestId,
@@ -9,6 +10,43 @@ import {
 
 const need=(value,code)=>{if(!value)throw Error(code)};
 const HEX=(value,n)=>typeof value==='string'&&new RegExp('^[a-f0-9]{'+n+'}$').test(value);
+export const NEXT_GENERATION_SOURCE_CI=Object.freeze({
+  workflowId:434557874,
+  workflowPath:'.github/workflows/native-writer-b-source-review.yml',
+  repositoryId:1442936296,
+  repositoryFullName:'ansqhd5774-Choi/zgmini-pc-control'
+});
+function gitBlobSha(bytes){
+  return createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex');
+}
+function verifyNextGenerationSourceWorkflow({sourceWorkflowEvidence,policy}={}){
+  const run=sourceWorkflowEvidence?.run,file=sourceWorkflowEvidence?.workflow;
+  const expected=NEXT_GENERATION_SOURCE_CI;
+  need(run&&Number.isSafeInteger(run.id)&&run.id>0&&
+    run.workflow_id===expected.workflowId&&run.path===expected.workflowPath&&
+    run.event==='pull_request'&&run.status==='completed'&&run.conclusion==='success'&&
+    run.run_attempt===1&&run.head_sha===policy?.sourceHeadSha&&
+    run.repository?.id===expected.repositoryId&&
+    run.repository?.full_name===expected.repositoryFullName&&
+    run.head_repository?.id===expected.repositoryId,
+    'NATIVE_POLICY_NEXT_GENERATION_SOURCE_RUN_STOP');
+  need(Array.isArray(run.pull_requests)&&run.pull_requests.some(pr=>
+    pr.head?.sha===run.head_sha&&pr.head?.repo?.id===expected.repositoryId&&pr.base?.ref==='main'),
+    'NATIVE_POLICY_NEXT_GENERATION_SOURCE_PR_BINDING_STOP');
+  need(file?.type==='file'&&file.path===expected.workflowPath&&file.ref===run.head_sha&&
+    file.encoding==='base64'&&typeof file.content==='string'&&file.content.length<=180000&&
+    HEX(file.sha,40)&&file.sha===policy?.sourceWorkflowBlobSha,
+    'NATIVE_POLICY_NEXT_GENERATION_SOURCE_FILE_STOP');
+  const bytes=Buffer.from(file.content,'base64');
+  need(bytes.length>0&&bytes.toString('base64')===file.content&&
+    gitBlobSha(bytes)===file.sha&&gitBlobSha(bytes)===policy.sourceWorkflowBlobSha,
+    'NATIVE_POLICY_NEXT_GENERATION_SOURCE_BLOB_STOP');
+  need(policy.sourceWorkflowId===expected.workflowId&&
+    policy.sourceWorkflowPath===expected.workflowPath&&HEX(policy.sourceHeadSha,40),
+    'NATIVE_POLICY_NEXT_GENERATION_SOURCE_IDENTITY_STOP');
+  return Object.freeze({runId:run.id,workflowId:run.workflow_id,
+    workflowPath:run.path,sourceHeadSha:run.head_sha,workflowBlobSha:file.sha});
+}
 
 function parseCanonicalScope(bytes,code){
   need(Buffer.isBuffer(bytes)&&bytes.length>=100&&bytes.length<=131072,code);
@@ -273,7 +311,7 @@ export function review4135ConsumedActiveGeneration({
 
 // Prepare bytes for review only: no approval, host IO or dispatch authority is
 // created here. The predecessor must first pass the existing generation audit.
-export function prepare4135NextGenerationReview({evidence,successorRequestId,nextPolicy}={}){
+export function prepare4135NextGenerationReview({evidence,successorRequestId,nextPolicy,sourceWorkflowEvidence}={}){
  const previous=review4135ConsumedActiveGeneration(evidence);
  need(previous.state==='ACTIVE_GENERATION_CONSUMED_PREFLIGHT_FAILED'&&previous.writerEffect==='NOT_STARTED',
   'NATIVE_POLICY_NEXT_GENERATION_PREDECESSOR_STOP');
@@ -283,8 +321,9 @@ export function prepare4135NextGenerationReview({evidence,successorRequestId,nex
   'NATIVE_POLICY_NEXT_GENERATION_REQUEST_STOP');
  const requestBytes=Buffer.from(JSON.stringify({...request,requestId:successorRequestId}));
  const p=old.value.policy,q=nextPolicy;
+ const sourceIdentity=verifyNextGenerationSourceWorkflow({sourceWorkflowEvidence,policy:q});
  const mutable=new Set(['approvedRequestSha256','policyRevision','nativeWriterBControlSha',
-  'nativeWriterBAdapterSha256','sourceHeadSha','sourceWorkflowBlobSha']);
+  'nativeWriterBAdapterSha256','sourceHeadSha','sourceWorkflowBlobSha','sourceWorkflowId','sourceWorkflowPath']);
  need(q&&typeof q==='object'&&!Array.isArray(q)&&Object.keys(q).length===Object.keys(p).length&&
   Object.keys(p).every(k=>Object.hasOwn(q,k)&&(mutable.has(k)||JSON.stringify(q[k])===JSON.stringify(p[k])))&&
   q.approvedRequestSha256===hash(requestBytes)&&q.policyRevision===q.nativeWriterBControlSha&&
@@ -300,7 +339,8 @@ export function prepare4135NextGenerationReview({evidence,successorRequestId,nex
   requestId:successorRequestId,requestSha256:hash(requestBytes),effectKey,
   previousScopeSha256:previous.currentScopeSha256,previousProofSha256:previous.currentProofSha256,
   previousReceiptSha256:previous.currentReceiptSha256,previousEffectKey:previous.effectKey,
-  canInstall:false,canDispatch:false,requiresHostCAS:true,requiresAuthorization:true});
+  canInstall:false,canDispatch:false,requiresHostCAS:true,requiresAuthorization:true,
+  sourceWorkflow:sourceIdentity});
 }
 
 // This pins the reviewed lineage to the actual already-installed generation.

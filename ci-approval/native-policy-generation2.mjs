@@ -36,12 +36,13 @@ export function verify4135Generation2Receipt(receipt,policy,{priorReceiptBytes,a
   id!==P.requestId&&id!=='49428fe3-8667-4589-b1a2-8a067dfb536e'&&
   hash(JSON.stringify({...request,requestId:F.requestId}))===F.requestSha256,'REQUEST');
  const mutable=new Set(['approvedRequestSha256','policyRevision','nativeWriterBControlSha',
-  'nativeWriterBAdapterSha256','sourceHeadSha','sourceWorkflowBlobSha']);
+  'nativeWriterBAdapterSha256','sourceHeadSha','sourceWorkflowBlobSha','sourceWorkflowId','sourceWorkflowPath']);
  need(policy&&Object.keys(policy).length===Object.keys(oldScope.policy).length&&
   Object.keys(oldScope.policy).every(k=>Object.hasOwn(policy,k)&&(mutable.has(k)||JSON.stringify(policy[k])===JSON.stringify(oldScope.policy[k])))&&
   policy.policyRevision===policy.nativeWriterBControlSha&&hex(policy.nativeWriterBControlSha,40)&&
   policy.nativeWriterBControlSha!==oldScope.policy.nativeWriterBControlSha&&hex(policy.nativeWriterBAdapterSha256,64)&&
-  hex(policy.sourceHeadSha,40)&&policy.sourceHeadSha!==oldScope.policy.sourceHeadSha&&hex(policy.sourceWorkflowBlobSha,40),'POLICY');
+  hex(policy.sourceHeadSha,40)&&policy.sourceHeadSha!==oldScope.policy.sourceHeadSha&&hex(policy.sourceWorkflowBlobSha,40)&&
+  policy.sourceWorkflowId===434557874&&policy.sourceWorkflowPath==='.github/workflows/native-writer-b-source-review.yml','POLICY');
  const scopeBytes=Buffer.from(JSON.stringify({...oldScope,policy,requestBytesBase64:requestBytes.toString('base64')})+'\n');
  const policySha=hash(JSON.stringify(policy));
  need(receipt.effect==='B_WRITER_SOURCE'&&receipt.status==='POLICY_INSTALLED_VERIFIED'&&
@@ -69,8 +70,8 @@ export function verify4135Generation2Receipt(receipt,policy,{priorReceiptBytes,a
 
 // Called only with actual independent host reports, after Swap on BOTH hosts.
 // It creates bytes; it does not publish, install or dispatch anything.
-export function finalize4135Generation2({evidence,successorRequestId,nextPolicy,hostReports,installationRequestId}={}){
- const plan=review4135InstalledNextGeneration({evidence,successorRequestId,nextPolicy});
+export function finalize4135Generation2({evidence,successorRequestId,nextPolicy,sourceWorkflowEvidence,hostReports,installationRequestId}={}){
+ const plan=review4135InstalledNextGeneration({evidence,successorRequestId,nextPolicy,sourceWorkflowEvidence});
  const scope=JSON.parse(plan.scopeBytes),policy=scope.policy;
  const receipt={schema:'ZGMINI_NATIVE_POLICY_SUCCESSOR_RECEIPT_V2',effect:'B_WRITER_SOURCE',
   status:'POLICY_INSTALLED_VERIFIED',installationRequestId,successorRequestId,

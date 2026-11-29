@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import {createHash} from 'node:crypto';
 import {POLICY_INSTALL as F,policyDigest as hash,ACTIVATED_4135_PREIMAGE as PREV,makeActivated4135SuccessorProof} from '../ci-approval/native-policy-install.mjs';
 import {
  make4135SuccessorRequestBytes,prepare4135ActivatedSuccessor,
@@ -158,15 +159,31 @@ function consumedActiveFixture(){
   writerClaimCreated:false,backupCreated:false,writerTransactionReached:false,resultBytes};
  return {scope,proofBytes,receiptBytes,priorBytes,dispatch,evidence,request};
 }
+function sourceWorkflowEvidence(){
+ const workflowPath='.github/workflows/native-writer-b-source-review.yml';
+ const workflowBytes=fs.readFileSync(new URL('../'+workflowPath,import.meta.url));
+ const workflowBlobSha=createHash('sha1').update('blob '+workflowBytes.length+'\0').update(workflowBytes).digest('hex');
+ assert.equal(workflowBlobSha,'340a67a9a28d1e08b93f38d1ba2cd86eee63aed1');
+ return {run:{id:46257243903,workflow_id:434557874,path:workflowPath,event:'pull_request',
+  status:'completed',conclusion:'success',run_attempt:1,head_sha:'f0018b283c6143dadc97c1fbfa305360bb172170',
+  repository:{id:1442936296,full_name:'ansqhd5774-Choi/zgmini-pc-control'},
+  head_repository:{id:1442936296,full_name:'ansqhd5774-Choi/zgmini-pc-control'},
+  pull_requests:[{head:{sha:'f0018b283c6143dadc97c1fbfa305360bb172170',repo:{id:1442936296}},base:{ref:'main'}}]},
+  workflow:{type:'file',path:workflowPath,ref:'f0018b283c6143dadc97c1fbfa305360bb172170',sha:workflowBlobSha,encoding:'base64',content:workflowBytes.toString('base64')}};
+}
+
 test('next generation preserves predecessor evidence and remains review only',()=>{
  const x=consumedActiveFixture(),evidence={scopeBytes:x.scope,proofBytes:x.proofBytes,
   receiptBytes:x.receiptBytes,priorReceiptBytes:x.priorBytes,dispatchBytes:x.dispatch,receiverEvidence:x.evidence};
  const old=JSON.parse(x.scope),oldRequest=JSON.parse(x.request);
  const id='22222222-2222-4222-8222-222222222222';
  const nextRequest=Buffer.from(JSON.stringify({...oldRequest,requestId:id}));
+ const source=sourceWorkflowEvidence();
  const nextPolicy={...old.policy,approvedRequestSha256:hash(nextRequest),policyRevision:'b'.repeat(40),
-  nativeWriterBControlSha:'b'.repeat(40),nativeWriterBAdapterSha256:'c'.repeat(64),sourceHeadSha:'d'.repeat(40)};
- const args={evidence,successorRequestId:id,nextPolicy};
+  nativeWriterBControlSha:'b'.repeat(40),nativeWriterBAdapterSha256:'c'.repeat(64),
+  sourceHeadSha:source.run.head_sha,sourceWorkflowBlobSha:source.workflow.sha,
+  sourceWorkflowId:434557874,sourceWorkflowPath:source.workflow.path};
+ const args={evidence,successorRequestId:id,nextPolicy,sourceWorkflowEvidence:source};
  const result=prepare4135NextGenerationReview(args);
  assert.equal(result.state,'NEXT_GENERATION_REVIEW_ONLY');assert.equal(result.canInstall,false);
  assert.equal(result.canDispatch,false);assert.equal(result.requiresAuthorization,true);
@@ -184,6 +201,17 @@ test('next generation preserves predecessor evidence and remains review only',()
   receiverEvidence:{...evidence.receiverEvidence,writerTransactionReached:true}}}),/EFFECT_STOP/);
  assert.throws(()=>prepare4135NextGenerationReview({...args,nextPolicy:{...nextPolicy,
   businessApprovalSha256:'0'.repeat(64)}}),/POLICY_STOP/);
+ for(const [name,edit] of [
+  ['wrong workflow id',x=>{x.run.workflow_id=416355595}],
+  ['wrong workflow path',x=>{x.run.path='.github/workflows/controller-maintenance-source-tests.yml'}],
+  ['wrong workflow blob',x=>{x.workflow.sha='0'.repeat(40)}],
+  ['wrong source head',x=>{x.run.head_sha='0'.repeat(40)}],
+  ['wrong workflow ref',x=>{x.workflow.ref='0'.repeat(40)}],
+  ['wrong PR head',x=>{x.run.pull_requests[0].head.sha='0'.repeat(40)}],
+  ['wrong PR base',x=>{x.run.pull_requests[0].base.ref='dev'}],
+  ['non-success run',x=>{x.run.conclusion='failure'}],
+  ['wrong event',x=>{x.run.event='workflow_dispatch'}]
+ ]){const bad=sourceWorkflowEvidence();edit(bad);assert.throws(()=>prepare4135NextGenerationReview({...args,sourceWorkflowEvidence:bad}),/NATIVE_POLICY_NEXT_GENERATION_SOURCE_/,name)}
  assert.throws(()=>prepare4135NextGenerationReview({...args,successorRequestId:F.requestId}),/REQUEST_STOP/);
 });
 test('#4135 consumed active generation reconciles exact receipt dispatch and preflight without authority',()=>{
