@@ -29,4 +29,5 @@ jobs:
       - name: Observe run identity without operational writes
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          ZGMINI_OBSERVER_RUNNER_ENV: github-hosted
         run: node agent-handoff/public-pc-failure-observe-cli.mjs
