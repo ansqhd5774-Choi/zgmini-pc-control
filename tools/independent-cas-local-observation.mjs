@@ -40,7 +40,7 @@ function requireOrigin(owner,proof,manifest,identified){
 export function observeLocalCas({request,identity,root,startup,io=fs,clock=Date.now,
  isAlive,runAncestry=execFileSync}={}){
  try{
-  if(typeof isAlive!=='function')return unknown();
+  if(typeof isAlive!=='function'||typeof startup!=='string'||!path.isAbsolute(startup))return unknown();
   const start=clock();
   const lease=path.join(root,'leases','controller-install');
   const guard=path.join(root,'HANDOFF_RECEIVER_PROBE_GUARD.json');
