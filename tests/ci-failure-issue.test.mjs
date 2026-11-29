@@ -85,7 +85,7 @@ test('tracked workflows and intake permission are fixed, without schedule or PC 
  const subscriptions=[...yml.matchAll(/^      - '([^']+)'\s*$/gm)].map(match=>match[1]);
  assert.equal(active.length,12);
  assert.deepEqual(subscriptions,active);
- for(const name of retired)assert.ok(!subscriptions.includes(name));
+ for(const name of retired){assert.ok(WORKFLOWS.includes(name));assert.ok(!subscriptions.includes(name));}
  assert.match(yml,/workflow_run:/);
  assert.match(yml,/issues: write/);
  assert.match(yml,/actions: read/);
@@ -289,11 +289,9 @@ test('missing failed-job identity is refused before incident writes',async()=>{
  assert.equal(calls.length,1);
 });
 
-test('retired CI names remain available for historical incident parsing but not event subscriptions',()=>{
- const yml=readFileSync(new URL('../.github/workflows/ci-failure-issue-intake.yml',import.meta.url),'utf8');
- for(const name of ['C996 R5 Readonly Source Checks','ZGMINI PC Secret Scan','ZGMINI Controller Maintenance Source Tests']){
-  assert.ok(WORKFLOWS.includes(name));
-  assert.ok(!yml.includes("'"+name+"'"));
+test('Retired C996 and Secret Scan workflows remain absent',()=>{
+ for(const path of ['c996-r5-readonly-source-checks.yml','pc-secret-scan.yml','controller-maintenance-source-tests.yml']){
+  assert.throws(()=>readFileSync(new URL('../.github/workflows/'+path,import.meta.url),'utf8'),{code:'ENOENT'},'retired workflow must remain absent: '+path);
  }
 });
 
