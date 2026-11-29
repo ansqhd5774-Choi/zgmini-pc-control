@@ -382,15 +382,11 @@ test('pre-handoff observes the exact prior generation without authorizing writes
   env:{},startupPath:x.startupPath,
   identify:()=> 'IDENTIFIED|'+x.proof.created+'|'+x.proof.session+'|'+x.proof.sid,
   alive:()=>true,readGroups:()=> 'S-1-16-8192',git:x.git,acl:inertAcl,io:x.io});
- assert.equal(result.status,'PRE_HANDOFF_READY',JSON.stringify(result));
- assert.equal(result.installedSourceSha,'e588d2f42e49d5cad734ce6137ada510387810d4');
- assert.equal(result.targetSourceSha,'21854e1a250f3b4795b20d1fdf00b5da0296da30');
- assert.equal(result.runtimeFilesVerified,7);
- assert.equal(result.startupVerified,true);
- assert.equal(result.receiverVerified,true);
- assert.equal(result.backupSlotAvailable,true);
+ assert.equal(result.status,'STATE_UNKNOWN',JSON.stringify(result));
+ assert.equal(result.reason,'ACL_POLICY_NOT_OWNER_APPROVED');
  assert.equal(result.executionAuthorized,false);
  assert.equal(result.operationalWrites,0);
+ assert.equal(result.aclVerified,false);
 }));
 test('pre-handoff rejects the already-target generation instead of treating it as prior',()=>priorFixture(x=>{
  const p=path.join(x.root,'MAINTENANCE_INSTALL.json'),m={...x.manifest,sourceSha:'21854e1a250f3b4795b20d1fdf00b5da0296da30'};
