@@ -56,7 +56,7 @@ export function claimIndependentCasReceipt({directory,request,issueNumber,at,io=
   const receipt=makeIndependentCasReceipt({request,issueNumber,status:'RUNNING',code:'REQUEST_CLAIMED',at});
   if(!receipt)return {status:'BLOCKED',code:'RECEIPT_INPUT_INVALID',executionAuthorized:false};
   const file=path.join(directory,request.requestId+'.json');
-  const bytes=Buffer.from(JSON.stringify(receipt)+'\\n','utf8');
+  const bytes=Buffer.from(JSON.stringify(receipt)+'\n','utf8');
   let fd;
   try{
    fd=io.openSync(file,'wx',0o600);io.writeFileSync(fd,bytes);io.fsyncSync(fd);
@@ -87,7 +87,7 @@ export function finalizeIndependentCasReceipt({directory,request,issueNumber,sta
   const terminal=path.join(directory,request.requestId+'.result.json');
   let fd;
   try{
-   fd=io.openSync(terminal,'wx',0o600);io.writeFileSync(fd,JSON.stringify(next)+'\\n');io.fsyncSync(fd);
+   fd=io.openSync(terminal,'wx',0o600);io.writeFileSync(fd,JSON.stringify(next)+'\n');io.fsyncSync(fd);
    io.closeSync(fd);fd=undefined;
    if(process.platform!=='win32'){
     const dirfd=io.openSync(directory,'r');try{io.fsyncSync(dirfd);}finally{io.closeSync(dirfd);}
