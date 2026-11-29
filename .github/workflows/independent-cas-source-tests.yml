@@ -1,0 +1,19 @@
+name: Independent CAS Source Tests
+on:
+  pull_request:
+    paths:
+      - 'tools/independent-cas-*.mjs'
+      - 'tests/independent-cas-*.test.mjs'
+      - '.github/workflows/independent-cas-source-tests.yml'
+permissions:
+  contents: read
+jobs:
+  source-only:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Run fixed source tests
+        run: node --test tests/independent-cas-contract.test.mjs tests/independent-cas-installed-bytes.test.mjs
