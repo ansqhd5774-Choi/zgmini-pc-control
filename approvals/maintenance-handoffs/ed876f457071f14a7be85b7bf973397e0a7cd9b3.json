@@ -1,0 +1,57 @@
+{
+  "schema": "ZGMINI_MAINTENANCE_HANDOFF_V2",
+  "transition": "SEVEN_TO_SEVEN",
+  "installedSha": "e588d2f42e49d5cad734ce6137ada510387810d4",
+  "targetSha": "ed876f457071f14a7be85b7bf973397e0a7cd9b3",
+  "approved": false,
+  "scope": "COOPERATIVE_OR_STOPPED_RECEIVER_IN_PLACE",
+  "publisherApprovalRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/4823",
+  "approvalBasis": "DRAFT_NOT_APPROVED. This successor proposal changes only the operator-side handoff-maintenance.mjs source hash within the nine-file maintenance source bundle. It adds a pre-write readback verification of all seven installed-runtime backup files, the prior MAINTENANCE_INSTALL.json and Startup bytes plus stable SNAPSHOT.json. The existing seven installed runtime file hashes and CI Controller B policy remain unchanged. PR #4823 is Draft; no Owner approval for this successor effect has been received. This manifest must remain approved=false until the exact target SHA, source hashes, preflight pin and tests are reviewed and explicitly approved.",
+  "files": {
+    "tools/maintenance-contract.mjs": "527e71e20c8f12d4698a9b8aa04e9748b74bceaf615f24a775f4f904ca03aa74",
+    "tools/maintenance-apply.mjs": "cf0d9c82fa25c343c0d540b6c432c3e6d090c9924474851c22c277867d841096",
+    "tools/maintenance-agent.mjs": "0a80b485ddd9d1d78995a38759233b3c60b9273dc5ab37a0e5bf1e47fc350d34",
+    "tools/maintenance-lock.mjs": "d53be9486c2c86c816969cc80a3f1c97623f2ee10aae6882ae9fc7ed4dc5fecd",
+    "tools/update.mjs": "8b46919994b8b2758be9fd83c35f6155b5625b17d6e3a922200fa5a7375bdc04",
+    "tools/maintenance-ancestry.vbs": "0af210b7003347a6c0ee6dcde20c1e74ecb3a8cbcfc9a9a6667702c7d794c516",
+    "tools/source-bundle-register.mjs": "af31ab1f6a159aa1d8467d2585eb16750e8a1a293f9ecfb90b85c388d8640d70",
+    "tools/bootstrap-maintenance.mjs": "6b8eba1982b74a344138fa856066e9eba2bad9fc8f6dcfedcc3ef56d788ff1ac",
+    "tools/handoff-maintenance.mjs": "45afcb412948301fb6c6f948aca3c65e8a550230c0ed58b01891f4f436b23953"
+  },
+  "ciControllerBPolicy": {
+    "schema": "ZGMINI_CI_CONTROLLER_B_INSTALLED_POLICY_V2",
+    "enabled": true,
+    "workflowId": 430972394,
+    "workflowBlobSha": "d56e7feeeadeb96b5229c324fb6cdb2cbd92e052",
+    "workflowPath": ".github/workflows/ci-approval-controller-b.yml",
+    "repositoryVisibility": "public",
+    "installedSha": "66b8a66c6112441576917e0ac9fbe4d39cbd5eea",
+    "targetSha": "15c109dcc2e64a9d2d443f50efc7fe4ce06ff807",
+    "manifestSha256": "8891d9482fe20e86bcd9a128059b5140a829072a178975b20b9c22104383872a"
+  },
+  "runtimeChangedFiles": [],
+  "checks": {
+    "sourceProvenance": "Target ed876f457071f14a7be85b7bf973397e0a7cd9b3 is the immutable PR #4823 commit containing the exact candidate handoff-maintenance.mjs bytes. The nine source-file SHA-256 values were emitted by Windows Actions Run 46284556005 from its checkout and include the candidate helper hash 45afcb412948301fb6c6f948aca3c65e8a550230c0ed58b01891f4f436b23953.",
+    "backupVerifier": "verifyHandoffBackupSnapshot validates the exact 9-path backup set (seven Runtime files, prior install manifest and startup.vbs), stable file sizes, SHA-256 against captured preimage, direct/non-aliased paths, second reads and stable SNAPSHOT.json before the first Runtime write. HANDOFF_BACKUP_NOT_VERIFIED is fail-closed.",
+    "sourceCi": "Windows handoff transaction suite passed 30/30 at PR #4823 HEAD 050f19626014424fda04cd63e67046ee60a6f328. Intake handoff transaction suite passed 30/30 at the preceding exact branch HEAD. The existing Preflight source-pin tests correctly block the new helper until this successor pin and manifest are reviewed; no current installed Windows CAS for this new source is claimed.",
+    "priorGeneration": "The currently installed generation remains e588d2f42e49d5cad734ce6137ada510387810d4. Its historical approved source map remains immutable and is represented separately from the successor source map.",
+    "preflight": "DRAFT. The updated Preflight pin points to this exact candidate source commit and separates prior-generation source hashes from successor source hashes. The checked-in manifest is approved=false, so production Preflight must reject it with APPROVED_HANDOFF_MANIFEST_MISMATCH. No operational readiness is conferred by this draft.",
+    "installedWindowsEvidence": "HISTORICAL ONLY: actual operating-PC PRE_HANDOFF_READY was observed at Main 097836406f9f3fb6abb1a4ad8e34a97708af51f8 for the existing #4813 manifest. This is not fresh CAS evidence for the successor helper.",
+    "rollout": "HOLD. No handoff execution, backup creation, Receiver stop/restart, ACL write, Controller B dispatch, Actions variable change or request replay."
+  },
+  "backup": "BYTE_VERIFIED_EXISTING_SEVEN_RUNTIME_FILES_MANIFEST_AND_STARTUP_BEFORE_FIRST_RUNTIME_WRITE",
+  "rollback": "RESTORE_ONLY_WHILE_NEW_RECEIVER_NOT_STARTED_AND_PRIOR_RECEIVER_PROVEN_STOPPED; HOLD_FOR_RECOVERY_IF_RECEIVER_ORIGIN_UNVERIFIED",
+  "effects": [
+    "One operator-side handoff helper source change to verify all copied backup bytes before the first installed Runtime write.",
+    "No change to the seven installed Runtime file hashes or CI Controller B policy pins.",
+    "No Actions variable/secret change, Publisher dispatch, Receiver execution, ACL mutation, PC data, Writer, Core, DB, D1, task or schedule change."
+  ],
+  "preserve": [
+    "Existing approved #4813 manifest and its nine source hashes unchanged",
+    "Existing installed e588d2f42e49d5cad734ce6137ada510387810d4 Runtime and Startup bytes",
+    "Existing Receiver ownership, leases, prior journals and backup history",
+    "Existing CI Controller B one-effect targetSha and manifestSha256",
+    "Existing Private B behavior and all consumed request/effect records"
+  ],
+  "scopeNote": "NON-EXECUTING SUCCESSOR DRAFT. approved=false is intentional. A separate explicit Owner approval is required before this manifest can authorize the one-shot 7-to-7 handoff. The old #4813 source map remains immutable and must be verified independently as the prior generation."
+}
