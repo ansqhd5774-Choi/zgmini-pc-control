@@ -34,7 +34,7 @@ test('under-limit seven-day inventory fetches every page and proves completeness
   const data = Array.from({length: 235}, (_, i) =>
     mk(1000 + i, start + i * 1000));
   let calls = 0;
-  const result = await collectSevenDayInventory(now + 60_000, async resource => {
+  const result = await collectSevenDayInventory(now, async resource => {
     calls++;
     const p = urlParts(resource);
     const matches = data.filter(x => inside(x, p.range));
