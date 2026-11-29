@@ -135,8 +135,8 @@ test('ACL policy verifies exact principal rights and inheritance on all 14 targe
    :rule.aces;
   return normal+' '+aces.join('\r\n')+'\r\n1 파일을 처리했으며 0 파일은 처리하지 못했습니다.\r\n';
  },startup,fs);
- assert.equal(x.status,'ACL_POLICY_VERIFIED',JSON.stringify(x));
- assert.equal(x.aclVerified,true);
+ assert.equal(x.status,'ACL_POLICY_MATCHED_UNAPPROVED',JSON.stringify(x));
+ assert.equal(x.aclVerified,false);
  assert.equal(x.policySha256,maintenanceAclPolicyCandidateSha256);
  assert.equal(x.entries.length,14);
  assert.equal(calls.length,14);
