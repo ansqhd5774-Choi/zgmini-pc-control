@@ -26,6 +26,7 @@ on:
       - 'approvals/employment-r6-registered-data/**'
       - '.github/workflows/w04-r6-dol-manual-source-tests.yml'
       - '.github/workflows/w04-r6-dol-public-source-ci.yml'
+      - 'tests/public-source-ci-pair-parity.test.mjs'
 permissions:
   contents: read
 concurrency:
@@ -55,6 +56,11 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22'
+      - name: Verify cross-family Public and Private Source CI parity
+        shell: pwsh
+        run: |
+          node --test tests/public-source-ci-pair-parity.test.mjs
+          if ($LASTEXITCODE -ne 0) { throw 'Cross-family Source CI parity tests failed' }
       - name: Syntax-check R6 readonly and injected-operation source/tests
         shell: pwsh
         run: |
