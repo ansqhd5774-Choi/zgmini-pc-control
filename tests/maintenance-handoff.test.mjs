@@ -6,7 +6,7 @@ import {requireHandoffCheckoutScope,requireStopped,requireNoReplacement,requireR
   priorRuntimeFiles,nextRuntimeFiles,requireSixToSevenContract,requireSevenToSevenContract,
   requireHandoffApproval,approvedRuntimeChanges,approvedHandoffCiPolicy,approvedPolicyOnlyHandoff,handoffFilePlan,
   requireDirectInstalledFiles,verifyHandoffBackupSnapshot,requireNoUnfinishedHandoff,requireOwnedInstallGuard,requireRollbackWindow,
-  requireOriginalStartupBytes,prewriteBackupFailureReceipt,preserveRollbackReservation}from'../tools/handoff-maintenance.mjs';
+  requireOriginalStartupBytes,prewriteBackupFailureReceipt,persistPrewriteBackupFailure,preserveRollbackReservation}from'../tools/handoff-maintenance.mjs';
 import {sourceFiles as bootstrapFiles}from'../tools/bootstrap-maintenance.mjs';
 import {maintenanceOriginFiles}from'../tools/update.mjs';
 import {acquireMaintenanceLock,maintenanceLockStatus}from'../tools/maintenance-lock.mjs';
@@ -283,19 +283,31 @@ test('seven-to-seven rejects symlinks, hardlinks and parent aliases even with ma
  assert.throws(()=>requireDirectInstalledFiles(path.join(linkedParent,'receiver'),
   ['tools/update.mjs']),/HANDOFF_PATH_ALIAS/);
 });
-test('failed pre-write backup verification returns a durable recovery-required receipt',()=>{
- const receipt=prewriteBackupFailureReceipt({
-  targetSha:'a'.repeat(40),installedShaBefore:'b'.repeat(40),
-  backup:'E:/ZGmini/automation/pc-maintenance/backups/handoff-'+ 'a'.repeat(40),
-  cause:'ENOSPC'
+test('backup failure persists RECOVERY_REQUIRED journal and install lock as one operation',t=>{
+ const root=fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()),'zgmini-backup-failure-'));
+ t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+ const record=path.join(root,'handoff-'+ 'a'.repeat(40)+'.json');
+ const receipt=persistPrewriteBackupFailure({
+  root,record,targetSha:'a'.repeat(40),installedShaBefore:'b'.repeat(40),
+  backup:path.join(root,'backups','handoff-'+ 'a'.repeat(40)),cause:'ENOSPC'
  });
  assert.equal(receipt.schema,'ZGMINI_MAINTENANCE_HANDOFF_RESULT_V1');
- assert.equal(receipt.targetSha,'a'.repeat(40));
- assert.equal(receipt.installedShaBefore,'b'.repeat(40));
  assert.equal(receipt.status,'RECOVERY_REQUIRED');
  assert.equal(receipt.code,'HANDOFF_BACKUP_NOT_VERIFIED');
  assert.equal(receipt.recoveryState,'PRIOR_RECEIVER_STOPPED_BACKUP_NOT_PROVEN');
  assert.equal(receipt.backupFailure,'ENOSPC');
+ assert.equal(receipt.controllerInstallRecovery,'HELD');
+ assert.equal(receipt.journalPersisted,true);
+ assert.equal(fs.existsSync(record),true);
+ const disk=JSON.parse(fs.readFileSync(record,'utf8'));
+ assert.equal(disk.status,'RECOVERY_REQUIRED');
+ assert.equal(disk.code,'HANDOFF_BACKUP_NOT_VERIFIED');
+ const lock=maintenanceLockStatus(root,'controller-install');
+ assert.equal(lock.held,true);
+ assert.equal(lock.recoveryRequired,true);
+ assert.equal(lock.ownerPid,process.pid);
+ assert.throws(()=>acquireMaintenanceLock(root,'controller-install'),
+  /MAINTENANCE_LOCK_BUSY_OR_RECOVERY_REQUIRED/);
  const sanitized=prewriteBackupFailureReceipt({
   targetSha:'a'.repeat(40),installedShaBefore:'b'.repeat(40),
   backup:'safe',cause:'C:/Users/operator/private/path'
