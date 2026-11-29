@@ -21,6 +21,13 @@ export function verifyIndependentCasBundle({root,manifest,expectedManifestSha256
    !Array.isArray(manifest.files)||manifest.files.length!==independentCasFiles.length||
    typeof expectedManifestSha256!=='string'||!/^[a-f0-9]{64}$/.test(expectedManifestSha256))
    return blocked('BUNDLE_MANIFEST_INVALID');
+  // Validate every ancestor of the fixed bundle root. Checking only the
+  // root leaf still follows a symlinked parent and can redirect the bundle.
+  for(let current=path.resolve(root);;current=path.dirname(current)){
+   const st=fs.lstatSync(current);
+   if(!st.isDirectory()||st.isSymbolicLink())return blocked('BUNDLE_ROOT_INVALID');
+   if(path.dirname(current)===current)break;
+  }
   const manifestBytes=Buffer.from(JSON.stringify(manifest));
   if(sha(manifestBytes)!==expectedManifestSha256)return blocked('BUNDLE_MANIFEST_HASH_MISMATCH');
   const expected=new Map(independentCasFiles.map(x=>[x,null]));
