@@ -11,6 +11,7 @@ on:
       - 'tests/pc-host-inventory-public-source-ci.test.mjs'
       - '.github/workflows/pc-process-inventory-public-source-ci.yml'
       - 'tests/pc-process-inventory-public-source-ci.test.mjs'
+      - 'tests/public-source-ci-pair-parity.test.mjs'
 permissions:
   contents: read
 concurrency:
@@ -40,4 +41,4 @@ jobs:
         with:
           node-version: '22'
       - name: Verify Windows source CI uses GitHub-hosted Windows runners
-        run: node --test tests/public-source-ci-windows-migration.test.mjs tests/pc-host-inventory-public-source-ci.test.mjs tests/pc-process-inventory-public-source-ci.test.mjs
+        run: node --test tests/public-source-ci-windows-migration.test.mjs tests/pc-host-inventory-public-source-ci.test.mjs tests/pc-process-inventory-public-source-ci.test.mjs tests/public-source-ci-pair-parity.test.mjs
