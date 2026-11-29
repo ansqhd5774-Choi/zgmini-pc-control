@@ -437,6 +437,22 @@ export function inspectPreHandoff({
       }catch{return true;}
      }))
    return unknown('PRE_HANDOFF_STATE_CHANGED_DURING_OBSERVATION');
+  // Recheck lease/recovery markers, journal set and the unused target slot after
+  // the slow ACL observer; these admission facts can change independently of file hashes.
+  for(const rel of ['leases/controller-install','leases/receiver/RECOVERY_REQUIRED.json',
+   'HANDOFF_RECEIVER_PROBE_GUARD.json','STOP_REQUEST.json']){
+   try{io.lstatSync(path.join(rootPath,rel));return unknown('ACTIVE_LEASE_OR_RECOVERY_MARKER');}
+   catch(e){if(e?.code!=='ENOENT')return unknown('LEASE_STATE_UNKNOWN');}
+  }
+  const finalJournals=io.readdirSync(rootPath).filter(name=>/^handoff-[a-f0-9]{40}\\.json$/.test(name));
+  if(finalJournals.length!==priorJournals.length
+    ||finalJournals.some(name=>!priorJournalBytes.has(name)))
+   return unknown('PRE_HANDOFF_STATE_CHANGED_DURING_OBSERVATION');
+  requireNoUnfinishedHandoff(rootPath,io);
+  for(const rel of ['handoff-'+approvedTargetSourceSha+'.json','backups/handoff-'+approvedTargetSourceSha]){
+   try{io.lstatSync(path.join(rootPath,rel));return unknown('TARGET_HANDOFF_SLOT_ALREADY_USED');}
+   catch(e){if(e?.code!=='ENOENT')return unknown('TARGET_HANDOFF_SLOT_STATE_UNKNOWN');}
+  }
   return {...result,status:'PRE_HANDOFF_READY',installedSourceSha:manifest.sourceSha,
    targetSourceSha:approvedTargetSourceSha,manifestSha256:hash(manifestBytes),
    startupSha256:hash(startupBytes),workflowBlobSha:manifest.ciControllerBPolicy.workflowBlobSha,
