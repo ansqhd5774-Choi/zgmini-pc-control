@@ -24,7 +24,7 @@ function ancestry(script,args,run){
  if(typeof output!=='string'||output.length>512)throw Error('ANCESTRY_OUTPUT_INVALID');
  return output.trim();
 }
-function requireOrigin(owner,proof,manifest,capture,identified){
+function requireOrigin(owner,proof,manifest,identified){
  if(!Number.isSafeInteger(owner?.pid)||owner.pid<1||!uuid(owner.nonce)||
     !Number.isFinite(owner.bootAt)||owner.bootAt<=0||
     proof?.schema!=='ZGMINI_PC_RECEIVER_ORIGIN_V1'||
@@ -33,7 +33,6 @@ function requireOrigin(owner,proof,manifest,capture,identified){
     !/^[0-9]{14}\\.[0-9]{6}[+-][0-9]{3}$/.test(proof.created??'')||
     !/^[0-9]{1,9}$/.test(String(proof.session??''))||
     !/^S-1-[0-9-]{4,100}$/.test(proof.sid??'')||
-    capture!==`ATTESTED|${proof.created}|${proof.session}|${proof.sid}`||
     identified!==`IDENTIFIED|${proof.created}|${proof.session}|${proof.sid}`)
   throw Error('RECEIVER_ORIGIN_NOT_PROVEN');
 }
@@ -56,18 +55,16 @@ export function observeLocalCas({request,identity,root,startup,io=fs,clock=Date.
   const proofPath=path.join(root,'receivers',owner.nonce+'.json');
   const proof=json(io,proofPath);
   const script=path.join(root,'tools','maintenance-ancestry.vbs');
-  const capture=ancestry(script,['CAPTURE',String(owner.pid)],runAncestry);
   const identified=ancestry(script,['IDENTIFY',String(owner.pid)],runAncestry);
-  requireOrigin(owner,proof,manifest,capture,identified);
+  requireOrigin(owner,proof,manifest,identified);
   if(isAlive(owner.pid)!==true)return unknown();
   const end=clock(),at=Date.parse(receiver.at);
   const ownerAgain=json(io,ownerPath),receiverAgain=json(io,statusPath),proofAgain=json(io,proofPath);
-  const captureAgain=ancestry(script,['CAPTURE',String(owner.pid)],runAncestry);
   const identifiedAgain=ancestry(script,['IDENTIFY',String(owner.pid)],runAncestry);
   if(JSON.stringify(owner)!==JSON.stringify(ownerAgain)||
      JSON.stringify(receiver)!==JSON.stringify(receiverAgain)||
      JSON.stringify(proof)!==JSON.stringify(proofAgain)||
-     captureAgain!==capture||identifiedAgain!==identified||
+     identifiedAgain!==identified||
      isAlive(owner.pid)!==true||!absent(io,lease)||!absent(io,guard)||
      end<start||end-start>60000)return unknown();
   return projectIndependentCas(request,identity,{...bytes,observedAtMs:start,
