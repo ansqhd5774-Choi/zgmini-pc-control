@@ -80,6 +80,18 @@ export function parseNativeWriterBArtifactZip({runId,zipBytes,expectedSize,expec
     bytes.subarray(nameStart,nameEnd).toString('utf8')!==entry.name||
     (!(entry.flags&8)&&(localCrc!==entry.crc||localCompressed!==entry.compressed||localUncompressed!==entry.uncompressed))||
     ((entry.flags&8)&&!([0,entry.crc].includes(localCrc)&&[0,entry.compressed].includes(localCompressed)&&[0,entry.uncompressed].includes(localUncompressed))))return fail('ZIP_LOCAL_CENTRAL_MISMATCH');
+   let descriptorEnd=dataEnd;
+   if(entry.flags&8){
+    const remaining=nextOffset-dataEnd;
+    if(remaining!==12&&remaining!==16)return fail('ZIP_DATA_DESCRIPTOR_INVALID');
+    const hasSignature=remaining===16&&bytes.readUInt32LE(dataEnd)===0x08074b50;
+    const descriptorStart=dataEnd+(hasSignature?4:0);
+    if(bytes.readUInt32LE(descriptorStart)!==entry.crc||
+     bytes.readUInt32LE(descriptorStart+4)!==entry.compressed||
+     bytes.readUInt32LE(descriptorStart+8)!==entry.uncompressed)return fail('ZIP_DATA_DESCRIPTOR_INVALID');
+    descriptorEnd=nextOffset;
+   }
+   if(descriptorEnd>nextOffset)return fail('ZIP_ENTRY_OVERLAP');
    const compressed=bytes.subarray(dataStart,dataEnd);
    let content;
    try{content=entry.method===0?Buffer.from(compressed):inflateRawSync(compressed,{maxOutputLength:MAX_ENTRY});}catch{return fail('ZIP_DECOMPRESSION_FAILED');}
