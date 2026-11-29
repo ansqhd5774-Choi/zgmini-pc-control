@@ -348,9 +348,16 @@ export async function main(env = process.env) {
   const checkpointPath = env.ZGMINI_CHECKPOINT_PATH;
   const fs = await import('node:fs/promises');
   let checkpoint = null;
+  let checkpointDiscardedReason = null;
   if (checkpointPath) {
     try { checkpoint = JSON.parse(await fs.readFile(checkpointPath, 'utf8')); validateInventoryCheckpoint(checkpoint); }
-    catch (error) { if (error?.code !== 'ENOENT') fail('CHECKPOINT_RESTORE_REJECTED'); }
+    catch (error) {
+      if (error?.code !== 'ENOENT') {
+        checkpoint = null;
+        checkpointDiscardedReason = 'CHECKPOINT_RESTORE_REJECTED';
+        try { await fs.unlink(checkpointPath); } catch (unlinkError) { if (unlinkError?.code !== 'ENOENT') throw unlinkError; }
+      }
+    }
   }
   const result = await collectSevenDayInventory(Date.now(), request, {
     maxApiRequests: DEEP_INVENTORY_POLICY.maxApiRequests - workflowStateRequests,
@@ -368,6 +375,7 @@ export async function main(env = process.env) {
     sourceSha: env.GITHUB_SHA ?? null,
     complete: result.complete,
     reason: result.reason,
+    checkpointDiscardedReason,
     lookbackDays: result.lookbackDays,
     from: result.from,
     to: result.to,
