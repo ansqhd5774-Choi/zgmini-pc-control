@@ -234,7 +234,7 @@ function priorFixture(fn){
 const inertAcl=()=>({status:'ACL_POLICY_VERIFIED',aclVerified:true,
  baselineId:'PC-C06-MAINTENANCE-ACL-2026-11-30-V1',
  baselineSha256:'e2d8f27b6c05b1923a919371d9ad49e77328a8695bf44b11fe1f8c01ed6491e2',
- objectsVerified:1,aceEntriesVerified:32,startupTargetsVerified:7,
+ objectsVerified:1,aceEntriesVerified:32,startupTargetsVerified:7,ownerTargetsVerified:10,
  fingerprint:'a'.repeat(64)});
 test('pre-handoff observes the exact prior generation without authorizing writes',()=>priorFixture(x=>{
  const result=inspectPreHandoff({rootPath:x.root,repoRoot:x.repoRoot,platform:'win32',
