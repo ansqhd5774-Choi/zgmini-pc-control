@@ -1,0 +1,26 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import os from 'node:os';
+import {createHash} from 'node:crypto';
+import {inspect} from '../tools/maintenance-preflight-readonly.mjs';
+import {nextRuntimeFiles} from '../tools/handoff-maintenance.mjs';
+const hash=b=>createHash('sha256').update(b).digest('hex');
+function fixture(fn){
+ const root=fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()),'maintenance-preflight-'));
+ try{
+ const files={};
+ for(const rel of nextRuntimeFiles){const p=path.join(root,rel);fs.mkdirSync(path.dirname(p),{recursive:true});fs.writeFileSync(p,rel);files[rel]=hash(rel);}
+ const manifest={schema:'ZGMINI_PC_MAINTENANCE_INSTALL_V1',sourceSha:'a'.repeat(40),files,ciControllerBPolicy:{schema:'ZGMINI_CI_CONTROLLER_B_INSTALLED_POLICY_V2',repositoryVisibility:'public',workflowId:430972394,workflowPath:'.github/workflows/ci-approval-controller-b.yml',workflowBlobSha:'b'.repeat(40),enabled:true,installedSha:'c'.repeat(40),targetSha:'d'.repeat(40),manifestSha256:'e'.repeat(64)}};
+ const save=()=>fs.writeFileSync(path.join(root,'MAINTENANCE_INSTALL.json'),JSON.stringify(manifest));save();
+ fn(root,manifest,save);
+ }finally{fs.rmSync(root,{recursive:true,force:true});}
+}
+test('valid files observed without authorization',()=>fixture(root=>{const x=inspect(root);assert.equal(x.status,'FILES_OBSERVED');assert.equal(x.runtimeFilesVerified,7);assert.equal(x.executionAuthorized,false);assert.equal(x.operationalWrites,0);for(const k of ['receiverVerified','aclVerified','backupVerified','startupVerified'])assert.equal(x[k],false)}));
+test('modified runtime rejected',()=>fixture(root=>{fs.appendFileSync(path.join(root,nextRuntimeFiles[0]),'changed');assert.equal(inspect(root).status,'STATE_UNKNOWN')}));
+test('missing runtime rejected',()=>fixture(root=>{fs.unlinkSync(path.join(root,nextRuntimeFiles[0]));assert.equal(inspect(root).status,'STATE_UNKNOWN')}));
+test('wrong policy identity rejected',()=>fixture((root,m,save)=>{m.ciControllerBPolicy.workflowId=1;save();assert.equal(inspect(root).status,'STATE_UNKNOWN')}));
+test('unfinished handoff rejected',()=>fixture(root=>{fs.writeFileSync(path.join(root,'handoff-'+'f'.repeat(40)+'.json'),JSON.stringify({status:'RUNNING'}));assert.equal(inspect(root).status,'STATE_UNKNOWN')}));
+test('hardlinked runtime rejected',()=>fixture(root=>{fs.linkSync(path.join(root,nextRuntimeFiles[0]),path.join(root,'alias'));assert.equal(inspect(root).status,'STATE_UNKNOWN')}));
+test('read-only filesystem port',()=>fixture(root=>{const allowed=new Set(['lstatSync','readFileSync','readdirSync']);const io=new Proxy(fs,{get(target,key){assert.ok(allowed.has(key),String(key));return target[key]}});assert.equal(inspect(root,io).status,'FILES_OBSERVED')}));
