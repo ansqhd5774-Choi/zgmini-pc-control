@@ -93,7 +93,7 @@ export async function pollIndependentCasReadOnly({installed,isAlive,run=execFile
   if(admission.status!=='ADMITTED')return admission;
   const receiptDirectory=trustedReceiptDirectory();
   const result=await processIndependentCasReadOnly({
-   ...admission,receiptDirectory,at:new Date().toISOString(),
+   ...admission,receiptDirectory,trustedRoot:'E:/ZGmini',at:new Date().toISOString(),
    observe:({request,identity})=>observe({request,identity,root:maintenance,
     startup:path.join(process.env.APPDATA??'','Microsoft','Windows','Start Menu','Programs','Startup','ZGMINI_PC_MAINTENANCE.vbs'),isAlive})
   });
