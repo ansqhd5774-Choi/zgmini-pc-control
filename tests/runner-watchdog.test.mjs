@@ -226,7 +226,7 @@ test('pre-import CAS verifier accepts only exact ordered nine-file policy and by
   readFileSync(p){if(!files.has(p))throw Error('missing');return files.get(p);}
  };
  const manifest={schema:'ZGMINI_INDEPENDENT_CAS_BUNDLE_V1',files:independentCasBundleFiles.map(rel=>({path:rel,sha256:createHash('sha256').update(files.get(path.join(root,rel))).digest('hex')}))};
- const policy={schema:'ZGMINI_INDEPENDENT_CAS_WATCHDOG_POLICY_V1',scope:'INDEPENDENT_CAS_READONLY_V1',enabled:true,repository:'ansqhd5774-Choi/zgmini-pc-control',repositoryId:1442936296,ownerId:327938088,bundleManifest:manifest,bundleManifestSha256:createHash('sha256').update(Buffer.from(JSON.stringify(manifest))).digest('hex')};
+ const policy={schema:'ZGMINI_INDEPENDENT_CAS_WATCHDOG_POLICY_V1',scope:'INDEPENDENT_CAS_READONLY_V1',enabled:true,repository:'ansqhd5774-Choi/zgmini-pc-control',repositoryId:1442936296,ownerId:327938088,bundleManifest:manifest,bundleManifestSha256:createHash('sha256').update(Buffer.from(JSON.stringify(manifest))).digest('hex'),receiptPathAclSha256:'c'.repeat(64)};
  assert.equal(verifyIndependentCasBundleBeforeImport(policy,io),true);
  for(const mutate of [
   p=>p.extra=true,
@@ -234,7 +234,9 @@ test('pre-import CAS verifier accepts only exact ordered nine-file policy and by
   p=>p.bundleManifest.files.pop(),
   p=>p.bundleManifest.files[0].extra=true,
   p=>p.bundleManifest.files[0].path='../escape.mjs',
-  p=>p.bundleManifest.files[0].sha256='f'.repeat(64)
+  p=>p.bundleManifest.files[0].sha256='f'.repeat(64),
+  p=>delete p.receiptPathAclSha256,
+  p=>p.receiptPathAclSha256='not-a-sha256'
  ]){const changed=structuredClone(policy);mutate(changed);assert.equal(verifyIndependentCasBundleBeforeImport(changed,io),false);}
  const drift=new Map(files);drift.set(path.join(root,independentCasBundleFiles[0]),Buffer.from('tampered'));
  const changedIo={...io,readFileSync(p){return drift.get(p)??io.readFileSync(p);},lstatSync(p){const bytes=drift.get(p);if(bytes)return {isDirectory:()=>false,isFile:()=>true,isSymbolicLink:()=>false,nlink:1,size:bytes.length,mtimeMs:1,ino:1};return io.lstatSync(p);}};
