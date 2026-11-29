@@ -275,7 +275,7 @@ test('CLI retries transient GitHub 502 and 503 responses within the actual API r
   });
   assert.ifError(child.error);
   assert.equal(child.status, 1);
-  const summary = JSON.parse(child.stdout.split('\\n')[0]);
+  const summary = JSON.parse(child.stdout.split('\n')[0]);
   assert.equal(summary.complete, false);
   assert.equal(summary.reason, 'GITHUB_HTTP_503');
   assert.equal(summary.requests, 8);
