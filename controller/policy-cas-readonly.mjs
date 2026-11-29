@@ -26,7 +26,7 @@ export function inspectPolicyCas(filesystem=fs){
   }finally{filesystem.closeSync(fd);}
   if(!Buffer.isBuffer(bytes)||bytes.length!==before.size)return unknown();
   const m=JSON.parse(bytes.toString('utf8')),p=m.ciControllerBPolicy;
-  if(!sha(m.sourceSha)||!p||p.enabled!==true||!Number.isSafeInteger(p.workflowId)||p.workflowId<=0||!sha(p.workflowBlobSha)||p.workflowPath!=='.github/workflows/ci-approval-controller-b.yml')return unknown();
+  if(m.schema!=='ZGMINI_PC_MAINTENANCE_INSTALL_V1'||!sha(m.sourceSha)||typeof m.startupSha256!=='string'||!/^[a-f0-9]{64}$/.test(m.startupSha256)||!m.files||typeof m.files!=='object'||Array.isArray(m.files)||Object.keys(m.files).length!==7||!p||typeof p!=='object'||Array.isArray(p)||p.enabled!==true||!Number.isSafeInteger(p.workflowId)||p.workflowId<=0||!sha(p.workflowBlobSha)||p.workflowPath!=='.github/workflows/ci-approval-controller-b.yml')return unknown();
   if(!['ZGMINI_CI_CONTROLLER_B_INSTALLED_POLICY_V1','ZGMINI_CI_CONTROLLER_B_INSTALLED_POLICY_V2'].includes(p.schema))return unknown();
   if(p.schema.endsWith('_V2')&&(p.repositoryVisibility!=='public'||!sha(p.installedSha)||!sha(p.targetSha)||p.installedSha===p.targetSha||typeof p.manifestSha256!=='string'||!/^[a-f0-9]{64}$/.test(p.manifestSha256)))return unknown();
   const keys=['schema','enabled','workflowId','workflowBlobSha','workflowPath',...(p.schema.endsWith('_V2')?['repositoryVisibility','installedSha','targetSha','manifestSha256']:[])];
