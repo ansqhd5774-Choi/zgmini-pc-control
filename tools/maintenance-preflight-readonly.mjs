@@ -102,6 +102,7 @@ export function inspect(rootPath,io=fs,startupPath=null,identify=null,backupPath
   if(m.schema!=='ZGMINI_PC_MAINTENANCE_INSTALL_V1')return result;
   stage='APPROVED_IDENTITY';
   requireApprovedInstallIdentity(m);
+  const p=m.ciControllerBPolicy;
   stage='RUNTIME_HASHES';
   if(!nextRuntimeFiles.every(rel=>sha64(m.files[rel])&&hash(read(rel))===m.files[rel]))return result;
   // Handoff journals are trust-boundary inputs too: reject symlinked or hardlinked
