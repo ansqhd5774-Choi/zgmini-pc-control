@@ -314,9 +314,16 @@ export function assertApiBudget(budget) {
   if (budget.remaining !== null && budget.remaining <= 20) fail('API_RATE_RESERVE_REACHED');
 }
 
-export function retryDelayMs(retryAfterHeader, attempt) {
-  const retryAfter = Number(retryAfterHeader);
-  if (Number.isFinite(retryAfter) && retryAfter > 0) return Math.ceil(retryAfter * 1000);
+export function retryDelayMs(retryAfterHeader, attempt, nowMs = Date.now()) {
+  const header = typeof retryAfterHeader === 'string' ? retryAfterHeader.trim() : '';
+  if (/^\d+(?:\.\d+)?$/.test(header)) {
+    const seconds = Number(header);
+    if (Number.isFinite(seconds)) return Math.ceil(Math.max(0, seconds) * 1000);
+  }
+  if (header) {
+    const retryAt = Date.parse(header);
+    if (Number.isFinite(retryAt)) return Math.max(0, retryAt - nowMs);
+  }
   return Math.min(2000, 250 * (2 ** (attempt - 1)));
 }
 
