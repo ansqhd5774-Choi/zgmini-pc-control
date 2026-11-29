@@ -1531,7 +1531,7 @@ test('new Public B submission branch is separately opt-in and bound to installed
  assert.match(section,/name: Checkout existing Private B source pin\s+if: github\.event\.repository\.private == true/);
  assert.match(section,/ref: cfe57f3d720219613c87eff21338de0d35edbf6b/);
  assert.match(section,/name: Checkout separately approved Public B candidate source pin\s+if: github\.event\.repository\.private == false/);
- assert.match(section,/ref: d8b8090d80fc09f4462ae5d5c17d5244d7159cc3/);
+ assert.match(section,/ref: f54118651c7e404e87261379c28de5294edc2b46/);
  assert.match(section,/runs-on: \[self-hosted, Windows, X64, zgmini-handoff-ci-isolated\]/);
  assert.match(section,/persist-credentials: false/);
  assert.match(section,/run: node ci-approval\/completed-run-intake\.mjs --publish-existing/);
