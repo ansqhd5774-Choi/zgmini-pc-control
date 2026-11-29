@@ -106,7 +106,7 @@ ConvertTo-Json -InputObject $rows -Compress`;
    sha256:createHash('sha256').update(Buffer.from(JSON.stringify(canonical))).digest('hex')};
  }catch{return {status:'UNKNOWN',code:'RECEIPT_ACL_READ_UNAVAILABLE'};}
 }
-function trustedReceiptDirectory(policy,{run=execFileSync,io=fs,readAcl=readTrustedReceiptAclDigest}={}){
+export function trustedReceiptDirectory(policy,{run=execFileSync,io=fs,readAcl=readTrustedReceiptAclDigest}={}){
  const acl=readAcl({run});
  if(acl?.status!=='OBSERVED'||acl.sha256!==policy?.receiptPathAclSha256)
   throw Error('RECEIPT_ACL_PIN_MISMATCH');
