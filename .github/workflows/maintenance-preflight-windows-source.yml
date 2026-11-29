@@ -23,6 +23,10 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22'
+      - name: Report exact candidate handoff source SHA-256
+        shell: pwsh
+        run: |
+          node -e "const fs=require('node:fs'),c=require('node:crypto');const paths=['tools/maintenance-contract.mjs','tools/maintenance-apply.mjs','tools/maintenance-agent.mjs','tools/maintenance-lock.mjs','tools/update.mjs','tools/maintenance-ancestry.vbs','tools/source-bundle-register.mjs','tools/bootstrap-maintenance.mjs','tools/handoff-maintenance.mjs'];for(const p of paths){const b=fs.readFileSync(p);console.log('HANDOFF_SOURCE_SHA256 '+p+' '+c.createHash('sha256').update(b).digest('hex'));}"
       - name: Run maintenance handoff transaction regression on Windows
         run: node --test tests/maintenance-handoff.test.mjs
       - name: Run maintenance preflight source regression on Windows
