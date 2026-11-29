@@ -20,6 +20,22 @@ export function identifyWindowsReceiver(pid,io=fs,exec=execFileSync){
  if(hash(io.readFileSync(helper))!=='0af210b7003347a6c0ee6dcde20c1e74ecb3a8cbcfc9a9a6667702c7d794c516')throw Error('HELPER_PIN_MISMATCH');
  return output;
 }
+export function inspectAcl(rootPath,platform=process.platform,spawn=execFileSync){
+ if(platform!=='win32')return {status:'NOT_WINDOWS',aclVerified:false};
+ const targets=['.','tools','receivers','leases','backups'];
+ const entries=[];
+ try{
+  for(const rel of targets){
+   const target=rel==='.'?rootPath:path.join(rootPath,rel);
+   const output=spawn('C:/Windows/System32/icacls.exe',[target],{encoding:'utf8',windowsHide:true,timeout:10000,maxBuffer:32768});
+   if(typeof output!=='string'||!output.startsWith(target))return {status:'ACL_QUERY_UNAVAILABLE',aclVerified:false};
+   const normalized=output.slice(target.length).split(/\\r?\\n/).map(x=>x.trim()).filter(Boolean).join('\\n');
+   if(!normalized)return {status:'ACL_QUERY_UNAVAILABLE',aclVerified:false};
+   entries.push({path:rel,sha256:hash(Buffer.from(normalized))});
+  }
+  return {status:'ACL_OBSERVED_POLICY_UNVERIFIED',aclVerified:false,entries};
+ }catch{return {status:'ACL_QUERY_UNAVAILABLE',aclVerified:false};}
+}
 export function inspect(rootPath,io=fs,startupPath=null,identify=null,backupPath=null){
  const result={schema:'ZGMINI_MAINTENANCE_PREFLIGHT_READONLY_V1',status:'STATE_UNKNOWN',executionAuthorized:false,operationalWrites:0,receiverVerified:false,aclVerified:false,backupVerified:false,startupVerified:false};
  try{
