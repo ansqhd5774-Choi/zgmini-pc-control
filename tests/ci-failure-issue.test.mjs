@@ -414,6 +414,7 @@ test('closed issue read failure does not block original incident submission or a
 const publicEvent=(patch={})=>{
  const r={full_name:REPO,id:1442936296,private:false};
  const e=event({repository:r,head_repository:r,workflow_id:415136577,
+  actor:{login:'ansqhd5774-Choi',id:327938088},head_branch:'feature/public-source-tests',
   path:'.github/workflows/c996-r5-readonly-source-checks.yml',...patch});
  e.repository=r;return e;
 };
@@ -488,6 +489,21 @@ test('Public stale or mismatched exact run attempt cannot write an Issue',async(
   const e=publicEvent(),calls=[];
   await assert.rejects(triage({event:e,request:async(resource,{method='GET'}={})=>{
    calls.push({resource,method});
+   return {...e.workflow_run,...patch};
+  }}),/CI_INCIDENT_PUBLIC_RUN_IDENTITY_UNVERIFIED/);
+  assert.deepEqual(calls,[{resource:'actions/runs/123456/attempts/1',method:'GET'}]);
+ }
+});
+test('Public exact-attempt readback rejects actor and head-branch drift before any Issue write',async()=>{
+ for(const patch of [
+  {actor:{login:'attacker',id:9}},
+  {actor:{login:'github-actions[bot]',id:41898282}},
+  {head_branch:'main'},
+  {head_repository:{full_name:'outsider/fork',id:9,private:false}}
+ ]){
+  const e=publicEvent(),calls=[];
+  await assert.rejects(triage({event:e,request:async(resource,options={})=>{
+   calls.push({resource,method:options.method??'GET'});
    return {...e.workflow_run,...patch};
   }}),/CI_INCIDENT_PUBLIC_RUN_IDENTITY_UNVERIFIED/);
   assert.deepEqual(calls,[{resource:'actions/runs/123456/attempts/1',method:'GET'}]);
