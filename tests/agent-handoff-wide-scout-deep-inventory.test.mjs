@@ -191,10 +191,42 @@ test('policy exposes explicit request and inventory bounds', () => {
   assert.equal(DEEP_INVENTORY_POLICY.lookbackDays, 7);
   assert.equal(DEEP_INVENTORY_POLICY.pageSize, 100);
   assert.equal(DEEP_INVENTORY_POLICY.maxResultsPerFilteredSearch, 1000);
-  assert.equal(DEEP_INVENTORY_POLICY.maxApiRequests, 256);
-  assert.equal(DEEP_INVENTORY_POLICY.maxRuns, 25600);
+  assert.equal(DEEP_INVENTORY_POLICY.maxApiRequests, 1200);
+  assert.equal(DEEP_INVENTORY_POLICY.maxRuns, 100000);
 });
 
+
+
+test('measured-scale seven-day inventory completes within the revised bounded capacity', async () => {
+  const now = Date.parse('2026-11-29T04:00:00Z');
+  const start = now - 7 * 86400000;
+  const data = Array.from({length: 60000}, (_, i) => ({
+    id: 100000 + i,
+    created_at: new Date(start + 2000 + Math.floor(i * 604798 / 60000) * 1000).toISOString(),
+    status: 'completed',
+    conclusion: 'success'
+  }));
+  let calls = 0;
+  const result = await collectSevenDayInventory(now, async resource => {
+    calls++;
+    const p = urlParts(resource);
+    const matches = data.filter(x => inside(x, p.range));
+    const offset = (p.page - 1) * p.perPage;
+    return {
+      total_count: matches.length,
+      workflow_runs: matches.slice(offset, offset + p.perPage)
+    };
+  });
+  assert.equal(result.complete, true);
+  assert.equal(result.runs, 60000);
+  assert.equal(result.items.length, 60000);
+  assert.equal(new Set(result.items.map(x => x.id)).size, 60000);
+  assert.equal(result.requests, calls);
+  assert.ok(result.requests < DEEP_INVENTORY_POLICY.maxApiRequests);
+  assert.ok(result.runs < DEEP_INVENTORY_POLICY.maxRuns);
+  assert.equal(result.partitions.reduce((sum, part) => sum + part.count, 0), 60000);
+  assert.deepEqual(result.uncoveredWindows, []);
+});
 
 test('manual deep workflow remains Owner-only, read-only and unscheduled', () => {
   const workflow = readFileSync(
