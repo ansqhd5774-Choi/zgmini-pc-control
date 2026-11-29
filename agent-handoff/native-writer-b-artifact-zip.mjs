@@ -90,7 +90,7 @@ export function parseNativeWriterBArtifactZip({runId,zipBytes,expectedSize,expec
      bytes.readUInt32LE(descriptorStart+4)!==entry.compressed||
      bytes.readUInt32LE(descriptorStart+8)!==entry.uncompressed)return fail('ZIP_DATA_DESCRIPTOR_INVALID');
     descriptorEnd=nextOffset;
-   }
+   }else if(dataEnd!==nextOffset)return fail('ZIP_ENTRY_OVERLAP');
    if(descriptorEnd>nextOffset)return fail('ZIP_ENTRY_OVERLAP');
    const compressed=bytes.subarray(dataStart,dataEnd);
    let content;
