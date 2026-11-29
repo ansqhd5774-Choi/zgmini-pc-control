@@ -58,6 +58,19 @@ export function identifyWindowsReceiver(pid,io=fs,exec=execFileSync){
  if(hash(io.readFileSync(helper))!=='0af210b7003347a6c0ee6dcde20c1e74ecb3a8cbcfc9a9a6667702c7d794c516')throw Error('HELPER_PIN_MISMATCH');
  return output;
 }
+const requiredAclObservationPaths=Object.freeze([
+ '.', 'tools','receivers','leases','backups','MAINTENANCE_INSTALL.json',
+ ...nextRuntimeFiles,'startup:ZGMINI_PC_MAINTENANCE.vbs'
+]);
+function completeAclObservation(value){
+ return value?.status==='ACL_OBSERVED_POLICY_UNVERIFIED'
+  &&value.aclVerified===false&&Array.isArray(value.entries)
+  &&value.entries.length===requiredAclObservationPaths.length
+  &&requiredAclObservationPaths.every(label=>{
+   const entry=value.entries.find(item=>item?.path===label);
+   return typeof entry?.sha256==='string'&&/^[a-f0-9]{64}$/.test(entry.sha256);
+  });
+}
 export function inspectAcl(rootPath,platform=process.platform,spawn=execFileSync,startupPath=null,io=fs){
  if(platform!=='win32')return {status:'NOT_WINDOWS',aclVerified:false};
  const targets=[
@@ -394,6 +407,7 @@ export function inspectPreHandoff({
   // ACL inspection may take several seconds. Run it before the final CAS-style
   // re-read so live host and policy bytes cannot drift during the slow observer.
   const aclObservation=acl();
+  if(!completeAclObservation(aclObservation))return unknown('ACL_OBSERVATION_UNAVAILABLE');
 
   requireDirectInstalledFiles(repoRoot,[approvalManifestPath,priorApprovalPath,...approvalKeys],io);
   if(git(['branch','--show-current']).toString().trim()!=='main'
@@ -449,7 +463,13 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
    :{schema:'ZGMINI_MAINTENANCE_PREFLIGHT_READONLY_V1',phase:'POST_HANDOFF',
      status:'STATE_UNKNOWN',executionAuthorized:false,operationalWrites:0,
      reason:'INDEPENDENT_WINDOWS_OPERATOR_REQUIRED'};
-  if(result.status==='FILES_OBSERVED')result.aclObservation=inspectAcl(root,process.platform,execFileSync,process.env.APPDATA?path.join(process.env.APPDATA,'Microsoft/Windows/Start Menu/Programs/Startup/ZGMINI_PC_MAINTENANCE.vbs'):null,fs);
+  if(result.status==='FILES_OBSERVED'){
+   const startupPath=process.env.APPDATA?path.join(process.env.APPDATA,'Microsoft/Windows/Start Menu/Programs/Startup/ZGMINI_PC_MAINTENANCE.vbs'):null;
+   const aclObservation=inspectAcl(root,process.platform,execFileSync,startupPath,fs);
+   if(!completeAclObservation(aclObservation)){
+    result={...result,status:'STATE_UNKNOWN',reason:'ACL_OBSERVATION_UNAVAILABLE',aclVerified:false,aclObservation};
+   }else result.aclObservation=aclObservation;
+  }
  }
  console.log(JSON.stringify(result));
  process.exitCode=['PRE_HANDOFF_READY','FILES_OBSERVED'].includes(result.status)?0:1;
