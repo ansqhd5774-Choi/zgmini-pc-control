@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {createHash} from 'node:crypto';
-import {readAuthenticatedIndependentCasRequest} from '../tools/independent-cas-watchdog-runtime.mjs';
+import {readAuthenticatedIndependentCasRequest,readTrustedReceiptAclDigest,pollIndependentCasReadOnly} from '../tools/independent-cas-watchdog-runtime.mjs';
 import {independentCasFiles} from '../tools/independent-cas-bundle-verifier.mjs';
 const viewer={id:327938088,login:'ansqhd5774-Choi'};
 const repo={id:1442936296,full_name:'ansqhd5774-Choi/zgmini-pc-control',private:false,owner:{id:327938088}};
@@ -45,7 +45,6 @@ test('unbounded issue inventory fails closed',()=>{
  assert.equal(result.code,'GITHUB_ISSUE_INVENTORY_INCOMPLETE');
 });
 
-import {pollIndependentCasReadOnly} from '../tools/independent-cas-watchdog-runtime.mjs';
 test('runtime remains inert without an installed policy',async()=>{
  const result=await pollIndependentCasReadOnly({installed:{scope:'RUNNER_RECOVERY_ONLY'}});
  assert.equal(result.status,'IDLE');assert.equal(result.code,'INDEPENDENT_CAS_NOT_INSTALLED');
@@ -92,4 +91,52 @@ test('watchdog verifies the pinned CAS bundle before dynamically loading CAS mod
  const gate=source.indexOf('verifyIndependentCasBundleBeforeImport(policy)');
  const load=source.indexOf("await import('./independent-cas-watchdog-runtime.mjs')");
  assert.ok(scope>=0&&gate>scope&&load>gate);
+});
+
+const aclPaths=['E:/ZGmini','E:/ZGmini/automation','E:/ZGmini/automation/pc-watchdog','E:/ZGmini/automation/pc-watchdog/independent-cas-receipts'];
+const aclRows=()=>aclPaths.map(path=>({path,sddl:'O:S-1-5-18G:S-1-5-18D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)'}));
+test('receipt ACL digest reads the complete fixed chain without writing',()=>{
+ let called;
+ const rows=aclRows();
+ const result=readTrustedReceiptAclDigest({run:(exe,args,options)=>{
+  called={exe,args,options};return JSON.stringify(rows);
+ }});
+ assert.equal(result.status,'OBSERVED');
+ assert.match(result.sha256,/^[a-f0-9]{64}$/);
+ assert.equal(called.exe,'C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe');
+ assert.ok(called.args.includes('-NonInteractive'));
+ assert.equal(called.options.windowsHide,true);
+ assert.equal(called.options.timeout,10000);
+ assert.match(called.args[3],/Get-Acl/);
+ assert.match(called.args[3],/ReparsePoint/);
+});
+test('receipt ACL digest rejects missing path components and reparse paths',()=>{
+ const short=aclRows().slice(0,3);
+ assert.equal(readTrustedReceiptAclDigest({run:()=>JSON.stringify(short)}).status,'UNKNOWN');
+ const alias=aclRows();alias[2].sddl='O:S-1-5-18';
+ assert.equal(readTrustedReceiptAclDigest({run:()=>JSON.stringify(alias)}).status,'UNKNOWN');
+});
+test('receipt ACL digest fails closed when PowerShell or ACL read is unavailable',()=>{
+ assert.equal(readTrustedReceiptAclDigest({run:()=>{throw Error('denied')}}).code,'RECEIPT_ACL_READ_UNAVAILABLE');
+ assert.equal(readTrustedReceiptAclDigest({run:()=> 'not-json'}).status,'UNKNOWN');
+});
+test('installed CAS policy requires explicit trusted receipt ACL digest pin',async()=>{
+ const policy=validPolicy();delete policy.receiptPathAclSha256;
+ const result=await pollIndependentCasReadOnly({installed:validInstalled(policy)});
+ assert.equal(result.code,'INDEPENDENT_CAS_NOT_INSTALLED');
+});
+test('receipt ACL check is performed before GitHub issue inventory or receipt creation',async()=>{
+ const policy=validPolicy();let calls=0;
+ const run=()=>{calls++;throw Error('GitHub must not be called before ACL pin')};
+ const result=await pollIndependentCasReadOnly({
+  installed:validInstalled(policy),run,readAcl:()=>({status:'OBSERVED',sha256:'d'.repeat(64)}),
+  io:{existsSync:()=>false,lstatSync:()=>({isDirectory:()=>true,isSymbolicLink:()=>false})}
+ });
+ assert.equal(result.code,'INDEPENDENT_CAS_RUNTIME_UNAVAILABLE');
+ assert.equal(calls,0);
+});
+test('receipt directory is not implicitly created by the Watchdog runtime',()=>{
+ const source=fs.readFileSync(new URL('../tools/independent-cas-watchdog-runtime.mjs',import.meta.url),'utf8');
+ assert.doesNotMatch(source,/ensureTrustedIndependentCasDirectory|mkdirSync/);
+ assert.match(source,/RECEIPT_ACL_PIN_MISMATCH/);
 });
