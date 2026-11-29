@@ -24,14 +24,6 @@ export const SCHEDULE_MONITOR_WORKFLOWS = Object.freeze([
 const ROOT = 'https://api.github.com/repos/ansqhd5774-Choi/zgmini-pc-control/';
 const API_METRICS = createGithubApiMetrics();
 
-export function readRemainingApiBudget(headers) {
-  const raw = headers.get('x-ratelimit-remaining');
-  if (raw === null || !/^\d+$/.test(raw)) return null;
-  const remaining = Number(raw);
-  return Number.isSafeInteger(remaining) ? remaining : null;
-}
-
-
 class InventoryError extends Error {
   constructor(code) { super(code); this.code = code; }
 }
@@ -50,6 +42,52 @@ function validRun(row, startMs, endMs) {
   return Number.isSafeInteger(row?.id) && row.id > 0 &&
     Number.isFinite(at) && at % 1000 === 0 &&
     at >= startMs && at <= endMs;
+}
+
+
+export function createInventoryCheckpoint({from, to, partitions, uncoveredWindows, verifiedItems}) {
+  const payload = {schema: 'ZGMINI_INVENTORY_CHECKPOINT_V1', from, to, partitions, uncoveredWindows, verifiedItems: verifiedItems.map(row => ({id: row.id, created_at: row.created_at}))};
+  return {payload, sha256: createHash('sha256').update(JSON.stringify(payload)).digest('hex')};
+}
+
+
+export function validateInventoryCheckpoint(checkpoint) {
+  const p = checkpoint?.payload;
+  if (!p || p.schema !== 'ZGMINI_INVENTORY_CHECKPOINT_V1' ||
+      !Array.isArray(p.partitions) || !Array.isArray(p.uncoveredWindows) ||
+      !Array.isArray(p.verifiedItems) || p.verifiedItems.length > DEEP_INVENTORY_POLICY.maxRuns ||
+      checkpoint.sha256 !== createHash('sha256').update(JSON.stringify(p)).digest('hex'))
+    fail('CHECKPOINT_INTEGRITY');
+  const timestamp = value => {
+    const ms = Date.parse(value);
+    if (!Number.isSafeInteger(ms) || isoTimestamp(ms) !== value) fail('CHECKPOINT_TIME');
+    return ms;
+  };
+  const from = timestamp(p.from), to = timestamp(p.to);
+  if (to - from !== DEEP_INVENTORY_POLICY.lookbackDays * 86400000) fail('CHECKPOINT_RANGE');
+  const windows = [...p.partitions.map(x => ({...x, done:true})), ...p.uncoveredWindows.map(x => ({...x, done:false}))]
+    .map(x => ({...x, start:timestamp(x.from), end:timestamp(x.to), seen:0}))
+    .sort((a,b) => a.start-b.start);
+  let cursor = from;
+  for (const w of windows) {
+    if (w.start !== cursor || w.end < w.start || w.end > to ||
+        (w.done ? !Number.isSafeInteger(w.count) || w.count < 0 || w.count > 1000 :
+          !Number.isSafeInteger(w.depth) || w.depth < 0 || w.depth > DEEP_INVENTORY_POLICY.maxDepth))
+      fail('CHECKPOINT_COVERAGE');
+    cursor = w.end + 1000;
+  }
+  if (cursor !== to + 1000) fail('CHECKPOINT_COVERAGE');
+  const ids = new Set();
+  for (const row of p.verifiedItems) {
+    const at = timestamp(row.created_at);
+    let lo=0, hi=windows.length-1;
+    while (lo<=hi) { const mid=(lo+hi)>>1; if (windows[mid].end < at) lo=mid+1; else hi=mid-1; }
+    const w=windows[lo];
+    if (!w?.done || !validRun(row,w.start,w.end) || ids.has(row.id)) fail('CHECKPOINT_RECORD');
+    ids.add(row.id); w.seen++;
+  }
+  if (windows.some(w => w.done && w.seen !== w.count)) fail('CHECKPOINT_COUNT');
+  return p;
 }
 
 export async function readWorkflowStates(request) {
@@ -93,6 +131,8 @@ export async function collectSevenDayInventory(now, request, limits = {}) {
   const items = [];
   const partitions = [];
   const pendingWindows = new Map();
+  let verifiedCount = 0;
+  // A checkpoint contains only verified leaf records, never partial pages.
   const windowKey = (from, to) => from + ':' + to;
 
   const call = async resource => {
@@ -170,6 +210,7 @@ export async function collectSevenDayInventory(now, request, limits = {}) {
     }
     if (items.length > maxRuns) fail('RUN_BUDGET_EXCEEDED');
     partitions.push({from: isoTimestamp(from), to: isoTimestamp(to), count: total});
+    verifiedCount = items.length;
     pendingWindows.delete(key);
     } catch (error) {
       if (error && typeof error === 'object' && !error.window)
@@ -202,6 +243,8 @@ export async function collectSevenDayInventory(now, request, limits = {}) {
       items
     };
   } catch (error) {
+    // Only fully verified leaves may be retained for a future checkpoint.
+    const verifiedItems = items.slice(0, verifiedCount);
     const uncoveredWindows = [...pendingWindows.values()]
       .sort((a, b) => a.from - b.from)
       .map(x => ({from: isoTimestamp(x.from), to: isoTimestamp(x.to), depth: x.depth}));
@@ -218,17 +261,14 @@ export async function collectSevenDayInventory(now, request, limits = {}) {
       coverageSha256: null,
       uncoveredWindows,
       failureWindow: error?.window ?? null,
+      verifiedItems,
+      checkpoint: createInventoryCheckpoint({from: isoTimestamp(startMs), to: isoTimestamp(endMs), partitions, uncoveredWindows, verifiedItems}),
       items: []
     };
   }
 }
 
-export function assertApiBudget(budget) {
-  if (budget.remaining !== null && budget.remaining <= 20) fail('API_RATE_RESERVE_REACHED');
-}
-
-async function githubRequest(resource, deadline, budget) {
-  assertApiBudget(budget);
+async function githubRequest(resource, deadline) {
   const remaining = deadline - performance.now();
   if (remaining < 1) fail('DEADLINE_EXCEEDED');
   const token = process.env.GITHUB_TOKEN;
@@ -250,8 +290,6 @@ async function githubRequest(resource, deadline, budget) {
     throw new InventoryError(performance.now() >= deadline ? 'DEADLINE_EXCEEDED' : 'TRANSPORT_FAILURE');
   }
   API_METRICS.finish(ticket, response.status);
-  const observed = readRemainingApiBudget(response.headers);
-  budget.remaining = observed ?? (budget.remaining === null ? null : Math.max(0, budget.remaining - 1));
   if (!response.ok) fail('GITHUB_HTTP_' + response.status);
   return await response.json();
 }
@@ -264,8 +302,7 @@ export async function main(env = process.env) {
       env.ZGMINI_AGENT_HANDOFF_ENABLED !== 'true')
     fail('ADMISSION');
   const deadline = performance.now() + 15 * 60 * 1000;
-  const budget = {remaining: null};
-  const request = resource => githubRequest(resource, deadline, budget);
+  const request = resource => githubRequest(resource, deadline);
   const workflowStates = await readWorkflowStates(request);
   const workflowStateRequests = SCHEDULE_MONITOR_WORKFLOWS.length;
   const result = await collectSevenDayInventory(Date.now(), request, {
@@ -284,8 +321,6 @@ export async function main(env = process.env) {
     workflowStateRequests,
     inventoryRequests: result.requests,
     workflowStates,
-    rateLimitRemaining: budget.remaining,
-    rateLimitReserve: 20,
     maxApiRequests: DEEP_INVENTORY_POLICY.maxApiRequests,
     maxRuns: DEEP_INVENTORY_POLICY.maxRuns,
     partitionCount: result.partitions.length,
