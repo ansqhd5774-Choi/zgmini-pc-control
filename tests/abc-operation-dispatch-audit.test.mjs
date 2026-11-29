@@ -14,7 +14,7 @@ const dispatchCount = (source, id) =>
 
 test('every registered operation has exactly one explicit runtime dispatch', () => {
   const ids = Object.keys(policy.operations);
-  assert.equal(ids.length, 68, 'registry inventory changed; review and update this audit intentionally');
+  assert.equal(ids.length, 69, 'registry inventory changed; review and update this audit intentionally');
   assert.equal(new Set(ids).size, ids.length, 'duplicate operation IDs');
   const missing = [];
   const duplicated = [];
@@ -55,4 +55,9 @@ test('request validation rejects operation IDs outside the installed registry', 
   assert.match(common, /Object\.hasOwn\(policy\.operations,request\.operation\)/);
   assert.match(engineSource, /if\(fs\.existsSync\(ledger\)\)[\s\S]*?DUPLICATE_REUSED_NO_EXECUTION/);
   assert.match(common, /OPERATION_NOT_ALLOWED/);
+});
+
+test('policy CAS observation remains a bounded A-grade read-only dispatch',()=>{
+ assert.deepEqual(policy.operations['ci-controller-b-policy-cas-readonly'],{grade:'A',timeoutSeconds:60,resource:'light'});
+ assert.equal(dispatchCount(operationsSource,'ci-controller-b-policy-cas-readonly'),1);
 });
