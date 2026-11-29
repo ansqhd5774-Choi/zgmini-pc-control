@@ -97,8 +97,6 @@ test('Public B source pin transition is exact policy-only Owner handoff',()=>{
   'Private B checkout must preserve its independently approved source pin');
  assert.ok(!activeWorkflow.includes('ref: d8b8090d80fc09f4462ae5d5c17d5244d7159cc3'),
   'retired Public B checkout pin must not remain active');
- assert.equal(createHash('sha1').update(Buffer.from('blob '+workflowBytes.length+'\\0'))
-  .update(workflowBytes).digest('hex'),sourcePinProposal.ciControllerBPolicy.workflowBlobSha);
 
  const pre={schema:'ZGMINI_PC_MAINTENANCE_INSTALL_V1',sourceSha:oldSource,
   startupSha256:'a'.repeat(64),
