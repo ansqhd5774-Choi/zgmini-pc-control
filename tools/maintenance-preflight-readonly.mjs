@@ -6,6 +6,15 @@ import {fileURLToPath} from 'node:url';
 import {nextRuntimeFiles,requireDirectInstalledFiles,requireNoUnfinishedHandoff,requireOriginalStartupBytes,requireReceiverOrigin,requireCurrentReceiverIdentity} from './handoff-maintenance.mjs';
 
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
+function checkoutTextMatchesGitObject(checkoutBytes,gitObjectBytes){
+ if(!Buffer.isBuffer(checkoutBytes)||!Buffer.isBuffer(gitObjectBytes))return false;
+ const text=checkoutBytes.toString('utf8');
+ if(!Buffer.from(text,'utf8').equals(checkoutBytes)||/\\r(?!\\n)/.test(text))return false;
+ // Normalize only Windows CRLF checkout conversion. Mixed/lone CR and all
+ // non-EOL content differences remain a hard failure against the Git blob.
+ return Buffer.from(text.replace(/\\r\\n/g,'\\n'),'utf8').equals(gitObjectBytes);
+}
+
 const sha40=v=>typeof v==='string'&&/^[a-f0-9]{40}$/.test(v);
 const sha64=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
 const root='E:/ZGmini/automation/pc-maintenance';
@@ -319,7 +328,7 @@ export function inspectPreHandoff({
   git(['merge-base','--is-ancestor',approvedTargetSourceSha,'HEAD']);
   if(git(['status','--porcelain','--',...approvalKeys,approvalManifestPath]).toString().trim())
    return unknown('APPROVED_CHECKOUT_SCOPE_DIRTY');
-  if(!git(['show','HEAD:'+approvalManifestPath]).equals(approvalBytes))
+  if(!checkoutTextMatchesGitObject(approvalBytes,git(['show','HEAD:'+approvalManifestPath])))
    return unknown('APPROVAL_CHECKOUT_BYTES_MISMATCH');
   for(const rel of approvalKeys){
    requireDirectInstalledFiles(repoRoot,[rel],io);
@@ -340,7 +349,7 @@ export function inspectPreHandoff({
    &&approvalKeys.every(rel=>priorFiles[rel]===approvedHandoffSourceHashes[rel]);
   if(priorApproval?.schema!=='ZGMINI_MAINTENANCE_HANDOFF_V2'||priorApproval.approved!==true
    ||priorApproval.targetSha!==approvedInstalledSourceSha||!samePriorPolicy||!samePriorFiles
-   ||!git(['show','HEAD:'+priorApprovalPath]).equals(priorApprovalBytes))
+   ||!checkoutTextMatchesGitObject(priorApprovalBytes,git(['show','HEAD:'+priorApprovalPath])))
    return unknown('HISTORICAL_PRIOR_INSTALL_APPROVAL_MISMATCH');
   result.sourceVerified=true;
   requireDirectInstalledFiles(rootPath,['MAINTENANCE_INSTALL.json',...nextRuntimeFiles],io);
@@ -413,8 +422,8 @@ export function inspectPreHandoff({
   if(git(['branch','--show-current']).toString().trim()!=='main'
     ||!io.readFileSync(approvalFile).equals(approvalBytes)
     ||!io.readFileSync(path.join(repoRoot,priorApprovalPath)).equals(priorApprovalBytes)
-    ||!git(['show','HEAD:'+approvalManifestPath]).equals(approvalBytes)
-    ||!git(['show','HEAD:'+priorApprovalPath]).equals(priorApprovalBytes))
+    ||!checkoutTextMatchesGitObject(approvalBytes,git(['show','HEAD:'+approvalManifestPath]))
+    ||!checkoutTextMatchesGitObject(priorApprovalBytes,git(['show','HEAD:'+priorApprovalPath])))
    return unknown('APPROVED_POLICY_CHANGED_DURING_OBSERVATION');
   for(const rel of approvalKeys){
    requireDirectInstalledFiles(repoRoot,[rel],io);
