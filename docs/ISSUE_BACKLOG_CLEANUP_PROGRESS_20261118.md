@@ -798,3 +798,33 @@ Issue 정정 댓글: https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues
 ### 2026-11-29 23:xx KST — #4801 exact HEAD 최신 상태 보정
 - #4801 HEAD `a5acc6392e5bb3701f858a1dc0c8f40f505237d5` 재조회: Intake regression Run 46272502448 SUCCESS, Independent CAS Source Tests Run 46272502465의 Ubuntu `source-only`와 Windows `windows-source` 모두 SUCCESS. Deep Inventory Run 46272502366은 source-only Job IN_PROGRESS로 전환되어 최종 완료 미확정.
 - 따라서 #4801은 CI 일부 통과, Deep Inventory pending/in progress 상태로 OPEN 유지. 이전 문구의 단순 pending 표기를 보정하며 아직 전체 exact-HEAD CI PASS로 판정하지 않음.
+
+
+## 2026-11-29 — 최신 Main 비교 및 열린 PR 생명주기 후속
+
+### 현재 Main / 검증
+- Main HEAD: `fe49c469af75cefa0353dc3cdd33c8eae2374d25`.
+- PR #4801 최신 HEAD: `47f34c068819a0ab931efde9fc0f952671b0a85b`; Main 대비 35 ahead / 0 behind. Exact-HEAD check-runs 4/4 SUCCESS: Independent CAS Ubuntu + Windows (46272915164), Intake Regression (46272915479), Automation Status Readonly Source Tests (46272915076). Independent review 제출 없음. OPEN 유지.
+- PR #4802 HEAD: `dfef60a54cb00adb5148150402ba9f1ede09c839`; exact-HEAD CI 3/3 SUCCESS (46272544121, 46272544105, 46272544144)이지만 Main 대비 12 ahead / 1 behind. Independent review 제출 없음. Main 동기화 후 3개 CI 재실행 필요. OPEN 유지.
+- PR #4801은 Raw GitHub mergeable=true / mergeable_state=unstable로 조회됨. normalized connector mergeable=false 값과 상충하므로 병합 가능 판정은 보류.
+
+### 오래된 열린 PR — 병합 금지, 담당 후속 필요
+| PR | Main 대비 | 확인된 범위 | 조치 |
+|---|---:|---|---|
+| #4772 | 24 ahead / 77 behind | local maintenance preflight CLI, Windows 테스트 미완 | OPEN, Main 재구성 및 Windows source 회귀 필요 |
+| #4770 | 3 ahead / 104 behind | Controller B Workflow admission 변경 | Draft/OPEN 유지, 정책 전이 계약 전 병합 금지 |
+| #4769 | 1 ahead / 104 behind | Controller B recovery boundary 문서 | OPEN, 최신 source 대조 후 문서 중복 여부 결정 |
+| #4717 | 9 ahead / 292 behind | Deep Inventory 및 여러 승인/CI 파일 | OPEN, Main 재구성 필요. #4799의 transient retry 병합 보존 |
+| #4724 | 1 ahead / 346 behind | retired source transition 문서 | OPEN, #4769와 중복 검토 후 최신 Main에서 재작성 또는 종료 |
+
+각 PR에 exact behind 수치, 기존 CI의 유효 범위, 재작업 조건을 코멘트로 기록. stale branch 병합·force-push·무조건 close 없음.
+
+### 실제 미해결 이슈 유지
+- #4785: Public B installed policy의 workflowBlobSha `096ed86c8ce75bc5a3a71d638ea57606d6b1d820`와 Main workflow blob `de8959f3bca02f50da5d1459290d21410bac1f5d` 불일치. 실패 Run 46268142196, receipt step 실패. Runner 오류가 아닌 승인/설치 정책 pin mismatch. 새 실행·정책 변경 없이 OPEN 유지.
+- #4653: 전역 mandatory review gate 제안은 폐기/대체. 현재 정책과 Ruleset 정합성 잔여 검증만 OPEN.
+- #4654: Public migration matrix/Private-only 경로 조정 원장 OPEN. PR #4655는 stale baseline 및 무관한 Schedule 변경 혼입으로 CLOSED unmerged.
+
+### CI ledger
+- #4533에 위 exact HEAD CI, Main 비교, stale PR, #4785 blocker 분류를 기록.
+- 실패·cancelled·skipped를 서로 다른 상태로 유지. 과거 SHA 실패를 최신 HEAD 실패로 계산하지 않음.
+- 운영 PC, Runner, Writer, Controller, Actions variables/secrets, installed policy, Schedule, Ruleset 변경 0건.
