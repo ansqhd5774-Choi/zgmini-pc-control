@@ -27,9 +27,26 @@ export function inspectInstalledBytes({root,startup,io=fs}){
     if(m?.schema!=='ZGMINI_PC_MAINTENANCE_INSTALL_V1'||!m.files||
        Object.keys(m.files).length!==runtime.length||
        !runtime.every(k=>Object.hasOwn(m.files,k)&&hex(m.files[k]))||!hex(m.startupSha256))return unknown;
-    const maintenanceFilesVerified=runtime.every(k=>sha(directBytes(io,path.join(root,k),4194304))===m.files[k]);
-    const startupHashVerified=sha(directBytes(io,startup,131072))===m.startupSha256;
+    const runtimeBytes=new Map();
+    let maintenanceFilesVerified=true;
+    for(const rel of runtime){
+      const observed=directBytes(io,path.join(root,rel),4194304);
+      runtimeBytes.set(rel,observed);
+      if(sha(observed)!==m.files[rel])maintenanceFilesVerified=false;
+    }
+    const startupBytes=directBytes(io,startup,131072);
+    const startupHashVerified=sha(startupBytes)===m.startupSha256;
+    if(!maintenanceFilesVerified||!startupHashVerified)return unknown;
+
+    // A manifest reread alone does not make the tree observation stable:
+    // a runtime file or Startup can change after its first hash was computed.
+    // Bind the result to a second direct read of every byte-verified file.
+    for(const rel of runtime){
+      const current=directBytes(io,path.join(root,rel),4194304);
+      if(!current.equals(runtimeBytes.get(rel)))return unknown;
+    }
+    if(!directBytes(io,startup,131072).equals(startupBytes))return unknown;
     if(!bytes.equals(directBytes(io,manifestPath,131072)))return unknown;
-    return {manifestSha256:sha(bytes),maintenanceFilesVerified,startupHashVerified};
+    return {manifestSha256:sha(bytes),maintenanceFilesVerified:true,startupHashVerified:true};
   }catch{return unknown;}
 }
