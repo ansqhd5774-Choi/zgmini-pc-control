@@ -22,7 +22,13 @@ function fixture(t){
 test('all seven runtime files and startup match',t=>{
  const f=fixture(t),r=inspectInstalledBytes(f);
  assert.equal(r.maintenanceFilesVerified,true);assert.equal(r.startupHashVerified,true);
+ assert.equal(r.sourceSha,f.manifest.sourceSha);assert.equal(r.startupSha256,f.manifest.startupSha256);
  assert.equal(r.manifestSha256,hash(fs.readFileSync(f.manifestPath)));
+});
+test('hardlinked runtime files are rejected',t=>{
+ const f=fixture(t),file=path.join(f.root,files[0]),alias=path.join(f.root,'runtime-alias');
+ fs.linkSync(file,alias);
+ assert.equal(inspectInstalledBytes(f).manifestSha256,null);
 });
 test('runtime drift rejected',t=>{const f=fixture(t);fs.appendFileSync(path.join(f.root,files[0]),'drift');assert.equal(inspectInstalledBytes(f).maintenanceFilesVerified,false);});
 test('startup drift rejected',t=>{const f=fixture(t);fs.appendFileSync(f.startup,'drift');assert.equal(inspectInstalledBytes(f).startupHashVerified,false);});
