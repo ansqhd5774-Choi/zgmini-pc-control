@@ -14,6 +14,18 @@ const maintenance='E:/ZGmini/automation/pc-maintenance';
 const home='E:/ZGmini/automation/pc-watchdog';
 const gh='C:/Program Files/GitHub CLI/gh.exe';
 const safe=(status,code)=>({status,code,executionAuthorized:false});
+const POLICY_KEYS=Object.freeze(['schema','scope','enabled','repository','repositoryId','ownerId','bundleManifest','bundleManifestSha256']);
+function validInstalledPolicy(installed){
+ const policy=installed?.independentCasPolicy;
+ return installed?.schema==='ZGMINI_PC_MAINTENANCE_INSTALL_V1'&&
+  policy!==null&&typeof policy==='object'&&!Array.isArray(policy)&&
+  Object.keys(policy).length===POLICY_KEYS.length&&POLICY_KEYS.every(k=>Object.hasOwn(policy,k))&&
+  policy.schema===POLICY_SCHEMA&&policy.scope==='INDEPENDENT_CAS_READONLY_V1'&&
+  policy.enabled===true&&policy.repository===REPO&&policy.repositoryId===REPO_ID&&
+  policy.ownerId===OWNER_ID&&policy.bundleManifest?.schema==='ZGMINI_INDEPENDENT_CAS_BUNDLE_V1'&&
+  Array.isArray(policy.bundleManifest.files)&&
+  /^[a-f0-9]{64}$/.test(policy.bundleManifestSha256??'');
+}
 function ghJson(args,run=execFileSync){
  const raw=run(gh,['api',...args],{encoding:'utf8',windowsHide:true,timeout:20000,maxBuffer:2*1024*1024});
  if(typeof raw!=='string'||Buffer.byteLength(raw)>2*1024*1024)throw Error('GITHUB_RESPONSE_INVALID');
@@ -52,11 +64,7 @@ function trustedReceiptDirectory(){
 export async function pollIndependentCasReadOnly({installed,isAlive,run=execFileSync,observe=observeLocalCas}={}){
  try{
   const policy=installed?.independentCasPolicy;
-  if(policy?.scope!=='INDEPENDENT_CAS_READONLY_V1'||!policy||
-     policy.schema!==POLICY_SCHEMA||policy.enabled!==true||
-     policy.repository!==REPO||policy.repositoryId!==REPO_ID||
-     policy.ownerId!==OWNER_ID||!policy.bundleManifest||
-     !/^[a-f0-9]{64}$/.test(policy.bundleManifestSha256??''))
+  if(!validInstalledPolicy(installed))
    return safe('IDLE','INDEPENDENT_CAS_NOT_INSTALLED');
   if(process.platform!=='win32'||process.env.GITHUB_ACTIONS||process.env.RUNNER_NAME)
    return safe('BLOCKED','NOT_WATCHDOG_HOST');
