@@ -38,3 +38,10 @@ test('API adapter rejects incomplete pagination',async()=>{const p=createCandida
  assert.equal(legacySourceRunsRoute(head),'actions/workflows/416355595/runs?head_sha='+head+'&event=pull_request&status=success&per_page=100');
  for(const invalid of [null,undefined,'main',head+'&page=2','A'.repeat(40)])assert.throws(()=>legacySourceRunsRoute(invalid));
  });
+
+test('candidate lookup uses explicit workflow identity without granting authority',async()=>{
+ const {candidateSourceRunsRoute}=await import('../ci-approval/source-ci-contract.mjs');
+ const head='a'.repeat(40);
+ assert.equal(candidateSourceRunsRoute(head,{id:434245006}),'actions/workflows/434245006/runs?head_sha='+head+'&event=pull_request&status=success&per_page=100');
+ for(const id of [416355595,0,-1,'434245006',undefined])assert.throws(()=>candidateSourceRunsRoute(head,{id}));
+});

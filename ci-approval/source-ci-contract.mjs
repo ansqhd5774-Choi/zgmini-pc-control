@@ -74,3 +74,9 @@ export function legacySourceRunsRoute(headSha){
  if(typeof headSha!=='string'||!/^[a-f0-9]{40}$/.test(headSha))throw Error('invalid source head');
  return 'actions/workflows/'+LEGACY_SOURCE_CI.id+'/runs?head_sha='+headSha+'&event=pull_request&status=success&per_page=100';
 }
+
+// Candidate discovery is read-only; the contract is supplied by a trusted caller.
+export function candidateSourceRunsRoute(headSha,contract){
+ if(typeof headSha!=='string'||!/^[a-f0-9]{40}$/.test(headSha)||!Number.isSafeInteger(contract?.id)||contract.id<=0||contract.id===LEGACY_SOURCE_CI.id)throw Error('invalid candidate source');
+ return 'actions/workflows/'+contract.id+'/runs?head_sha='+headSha+'&event=pull_request&status=success&per_page=100';
+}
