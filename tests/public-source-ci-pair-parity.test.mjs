@@ -113,7 +113,7 @@ for (const lane of lanes) {
 test('CNN physical file adapter test remains isolated and is never executed by Public hosted CI', () => {
   const pub = read(lanes[0].publicPath);
   const priv = read(lanes[0].privatePath);
-  assert.ok(pub.includes('sidecar-b/windows-file-adapter.mjs'));
+  assert.ok(pub.includes("'windows-file-adapter.mjs'"));
   assert.equal(pub.includes('sidecar-b/windows-file-adapter.test.mjs'), false);
   assert.ok(priv.includes('node --test sidecar-b/*.test.mjs'));
   assert.ok(priv.includes('runs-on: [self-hosted, Windows, X64, zgmini-handoff-ci-isolated]'));
