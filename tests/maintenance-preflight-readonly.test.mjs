@@ -12,7 +12,8 @@ function fixture(fn){
  try{
  const files={};
  for(const rel of nextRuntimeFiles){const p=path.join(root,rel);fs.mkdirSync(path.dirname(p),{recursive:true});fs.writeFileSync(p,rel);files[rel]=hash(rel);}
- const manifest={schema:'ZGMINI_PC_MAINTENANCE_INSTALL_V1',sourceSha:'a'.repeat(40),files,ciControllerBPolicy:{schema:'ZGMINI_CI_CONTROLLER_B_INSTALLED_POLICY_V2',repositoryVisibility:'public',workflowId:430972394,workflowPath:'.github/workflows/ci-approval-controller-b.yml',workflowBlobSha:'b'.repeat(40),enabled:true,installedSha:'c'.repeat(40),targetSha:'d'.repeat(40),manifestSha256:'e'.repeat(64)}};
+ fs.writeFileSync(path.join(root,'startup.vbs'),'startup.vbs');
+ const manifest={schema:'ZGMINI_PC_MAINTENANCE_INSTALL_V1',startupSha256:hash('startup.vbs'),sourceSha:'a'.repeat(40),files,ciControllerBPolicy:{schema:'ZGMINI_CI_CONTROLLER_B_INSTALLED_POLICY_V2',repositoryVisibility:'public',workflowId:430972394,workflowPath:'.github/workflows/ci-approval-controller-b.yml',workflowBlobSha:'b'.repeat(40),enabled:true,installedSha:'c'.repeat(40),targetSha:'d'.repeat(40),manifestSha256:'e'.repeat(64)}};
  const save=()=>fs.writeFileSync(path.join(root,'MAINTENANCE_INSTALL.json'),JSON.stringify(manifest));save();
  fn(root,manifest,save);
  }finally{fs.rmSync(root,{recursive:true,force:true});}
@@ -36,7 +37,7 @@ test('receiver observation failure rejected',()=>receiverFixture(root=>assert.eq
 test('invalid PID never invokes Windows helper',()=>{for(const pid of [0,-1,1.5,2147483648,'123'])assert.throws(()=>identifyWindowsReceiver(pid,{},()=>assert.fail('unexpected execution')),/INVALID_PID/)});
 for(const rel of ['leases/controller-install','leases/receiver/RECOVERY_REQUIRED.json','HANDOFF_RECEIVER_PROBE_GUARD.json','STOP_REQUEST.json'])test('active marker rejected: '+rel,()=>fixture(root=>{const p=path.join(root,rel);fs.mkdirSync(path.dirname(p),{recursive:true});fs.writeFileSync(p,'fixture');assert.equal(inspect(root).status,'STATE_UNKNOWN')}));
 
-test('backup snapshot and all files verified',()=>fixture((root)=>{const dir=path.join(root,'backup');fs.mkdirSync(dir);const snapshot={};for(const rel of [...nextRuntimeFiles,'MAINTENANCE_INSTALL.json','startup.vbs']){const p=path.join(dir,rel);fs.mkdirSync(path.dirname(p),{recursive:true});fs.writeFileSync(p,rel);snapshot[rel]=hash(rel)}fs.writeFileSync(path.join(dir,'SNAPSHOT.json'),JSON.stringify(snapshot));const x=inspect(root,fs,null,null,dir);assert.equal(x.backupVerified,true);assert.equal(x.executionAuthorized,false)}));
+test('backup snapshot and all files verified',()=>fixture((root)=>{const dir=path.join(root,'backup');fs.mkdirSync(dir);const snapshot={};for(const rel of [...nextRuntimeFiles,'MAINTENANCE_INSTALL.json','startup.vbs']){const p=path.join(dir,rel);fs.mkdirSync(path.dirname(p),{recursive:true});const bytes=fs.readFileSync(path.join(root,rel));fs.writeFileSync(p,bytes);snapshot[rel]=hash(bytes)}fs.writeFileSync(path.join(dir,'SNAPSHOT.json'),JSON.stringify(snapshot));const x=inspect(root,fs,null,null,dir);assert.equal(x.backupVerified,true);assert.equal(x.executionAuthorized,false)}));
 test('backup drift rejected',()=>fixture(root=>{const dir=path.join(root,'backup');fs.mkdirSync(dir);const snapshot={};for(const rel of [...nextRuntimeFiles,'MAINTENANCE_INSTALL.json','startup.vbs']){const p=path.join(dir,rel);fs.mkdirSync(path.dirname(p),{recursive:true});fs.writeFileSync(p,rel);snapshot[rel]=hash(rel)}fs.writeFileSync(path.join(dir,'SNAPSHOT.json'),JSON.stringify(snapshot));fs.appendFileSync(path.join(dir,nextRuntimeFiles[0]),'drift');assert.equal(inspect(root,fs,null,null,dir).backupVerified,false)}));
 
 test('ACL observation is bounded and does not claim policy approval',()=>{const calls=[];const x=inspectAcl('E:/ZGmini/automation/pc-maintenance','win32',(exe,args,opts)=>{calls.push({exe,args,opts});return args[0]+'\n BUILTIN\\Administrators:(F)\r\n'});assert.equal(x.status,'ACL_OBSERVED_POLICY_UNVERIFIED');assert.equal(x.aclVerified,false);assert.equal(x.entries.length,5);assert.equal(x.entries[0].sha256,hash(Buffer.from('BUILTIN\\Administrators:(F)')));assert.ok(calls.every(c=>c.exe.endsWith('icacls.exe')&&c.opts.windowsHide===true&&c.opts.timeout===10000))});
@@ -47,9 +48,10 @@ test('stale but internally consistent backup rejected',()=>fixture((root,m,save)
  const snapshot={};
  for(const rel of [...nextRuntimeFiles,'MAINTENANCE_INSTALL.json','startup.vbs']){
   const p=path.join(dir,rel);fs.mkdirSync(path.dirname(p),{recursive:true});
-  const stale=rel==='tools/maintenance-contract.mjs'?'older-generation':rel;
-  fs.writeFileSync(p,rel==='MAINTENANCE_INSTALL.json'?Buffer.from('stale manifest'):stale);
-  snapshot[rel]=hash(rel==='tools/maintenance-contract.mjs'?stale:rel==='MAINTENANCE_INSTALL.json'?Buffer.from('stale manifest'):rel);
+  const bytes=fs.readFileSync(path.join(root,rel));
+  const stale=rel==='tools/maintenance-contract.mjs'?Buffer.from('older-generation'):bytes;
+  fs.writeFileSync(p,stale);
+  snapshot[rel]=hash(stale);
  }
  fs.writeFileSync(path.join(dir,'SNAPSHOT.json'),JSON.stringify(snapshot));
  assert.equal(inspect(root,fs,null,null,dir).backupVerified,false);
