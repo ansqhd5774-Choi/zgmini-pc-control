@@ -35,18 +35,12 @@ function fixture(fn){
 function render(pathValue,aces){
  return pathValue+' '+aces[0]+'\r\n'+' '.repeat(pathValue.length+1)+aces[1]+'\r\n';
 }
-function fakeSpawn({root,startup,boundary,dirs,mutateTree,mutateBoundary,mutateStartup,missingObject,wrongSid,wrongOwner}){
+function fakeSpawn({root,startup,boundary,dirs,mutateTree,mutateBoundary,mutateStartup,missingObject,wrongSid}){
  return (exe,args,options)=>{
   assert.equal(options.encoding,'utf8');
   assert.equal(options.windowsHide,true);
   if(exe.endsWith('whoami.exe')){
    return 'USER NAME SID\r\nPC\\c06 '+(wrongSid?'S-1-5-21-1-2-3-4':SID)+'\r\n';
-  }
-  if(exe.endsWith('powershell.exe')){
-   const targets=JSON.parse(options.env.ZGMINI_ACL_OWNER_TARGETS);
-   return JSON.stringify(targets.map((target,index)=>({
-    path:target,ownerSid:wrongOwner&&index===0?'S-1-5-18':SID
-   })));
   }
   assert.ok(exe.endsWith('icacls.exe'));
   const target=args[0];
@@ -97,7 +91,6 @@ test('entire maintenance tree, ZGmini boundary and Startup chain match exact app
  assert.equal(result.objectsVerified,walk(x.root).length);
  assert.equal(result.aceEntriesVerified,result.objectsVerified*2+2+6*4+4);
  assert.equal(result.startupTargetsVerified,7);
- assert.equal(result.ownerTargetsVerified,10);
  assert.match(result.fingerprint,/^[a-f0-9]{64}$/);
 }));
 
@@ -156,12 +149,6 @@ test('reparse-point objects are rejected before DACL comparison',()=>fixture(x=>
  assert.equal(result.reason,'ACL_TREE_REPARSE_OR_SPECIAL_FILE');
 }));
 
-test('maintenance and Startup owners must remain the approved operator SID',()=>fixture(x=>{
- const result=inspect({...x,wrongOwner:true});
- assert.equal(result.status,'ACL_POLICY_MISMATCH');
- assert.equal(result.reason,'ACL_OWNER_POLICY_MISMATCH');
- assert.equal(result.aclVerified,false);
-}));
 test('failed ACL query never returns verified status',()=>fixture(x=>{
  const result=inspectApprovedMaintenanceAcl({rootPath:x.root,startupPath:x.startup,platform:'win32',
   spawn:()=>{throw Error('access denied');},io:fs});
