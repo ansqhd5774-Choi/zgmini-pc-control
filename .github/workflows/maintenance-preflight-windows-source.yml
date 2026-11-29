@@ -1,0 +1,23 @@
+name: Maintenance Preflight Windows Source Tests
+on:
+  pull_request:
+    paths:
+      - 'tools/maintenance-preflight-readonly.mjs'
+      - 'tests/maintenance-preflight-readonly.test.mjs'
+      - 'tools/handoff-maintenance.mjs'
+      - '.github/workflows/maintenance-preflight-windows-source.yml'
+permissions:
+  contents: read
+jobs:
+  windows-source:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Run maintenance preflight source regression on Windows
+        run: node --test tests/maintenance-preflight-readonly.test.mjs
