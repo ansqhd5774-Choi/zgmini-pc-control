@@ -62,12 +62,11 @@ test('candidate discovery verifies exact evidence through read-only API',async()
  assert.equal(await discoverCandidateSourceEvidence({headSha:head,contract:{...evidence.contract,workflowSha256:'0'.repeat(64)},getJson}),null);
 });
 
-test('registered candidate contract matches checked-in workflow bytes',async()=>{
+test('candidate workflow identity is anchored by exact run HEAD and verified Git blob bytes',async()=>{
  const {REVIEWED_CANDIDATE_SOURCE_CI:c}=await import('../ci-approval/source-ci-contract.mjs');
- const {readFileSync}=await import('node:fs');
- const bytes=readFileSync(new URL('../'+c.path,import.meta.url));
- assert.equal(createHash('sha256').update(bytes).digest('hex'),c.workflowSha256);
  assert.equal(c.id,434245006);
+ assert.equal(c.path,'.github/workflows/intake-focused-regression.yml');
+ assert.equal('workflowSha256' in c,false);
  assert.ok(Object.isFrozen(c.requiredJobs[0].steps));
 });
 
