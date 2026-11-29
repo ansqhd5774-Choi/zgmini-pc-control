@@ -48,7 +48,7 @@ function handoffFixture({duplicate=false}={}){
  if(duplicate)manifests.set(duplicateSha,make(duplicateSha,installedSource,activeWorkflow.workflowBlobSha));
  const pack=(sha,manifest)=>{
   const path='approvals/maintenance-handoffs/'+sha+'.json',bytes=Buffer.from(JSON.stringify(manifest));
-  const blob=createHash('sha1').update(Buffer.from('blob '+bytes.length+'\\0')).update(bytes).digest('hex');
+  const blob=createHash('sha1').update(Buffer.from('blob '+bytes.length+'\0')).update(bytes).digest('hex');
   return {type:'file',path,sha:blob,encoding:'base64',content:bytes.toString('base64')};
  };
  const rows=[...manifests].map(([sha,manifest])=>{const p=pack(sha,manifest);return {type:'file',path:p.path,sha:p.sha,name:sha+'.json'};});
@@ -59,7 +59,7 @@ function handoffFixture({duplicate=false}={}){
   calls.push(route);
   if(route==='contents/approvals/maintenance-handoffs?ref=main')return rows;
   if(route==='pulls/12')return pr;
-  const match=route.match(/^contents\\/approvals\\/maintenance-handoffs\\/([a-f0-9]{40})\\.json\\?ref=(.+)$/);
+  const match=route.match(/^contents\/approvals\/maintenance-handoffs\/([a-f0-9]{40})\.json\?ref=(.+)$/);
   if(match){const item=manifests.get(match[1]);if(!item)throw Error('NOT_FOUND');return pack(match[1],item);}
   throw Error('UNEXPECTED_ROUTE');
  }};
