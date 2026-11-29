@@ -9,3 +9,17 @@ function setup(t,id=valid){const directory=fs.mkdtempSync(path.join(fs.realpathS
 test('reject path traversal request id',t=>{const x=setup(t,'../../outside');assert.equal(claimIndependentCasReceipt(x).status,'BLOCKED');});
 test('reject malformed request id on finalize',t=>{const x=setup(t,'../bad');assert.equal(finalizeIndependentCasReceipt({...x,status:'PASS',code:'OK'}).status,'BLOCKED');});
 test('reject symlink running receipt',t=>{const x=setup(t);const target=path.join(x.directory,'target');fs.writeFileSync(target,'{}');fs.symlinkSync(target,path.join(x.directory,valid+'.json'));assert.equal(finalizeIndependentCasReceipt({...x,status:'PASS',code:'OK'}).status,'BLOCKED');});
+
+test('reject receipt directory beneath a symlinked parent',t=>{
+ const root=fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()),'receipt-parent-'));
+ t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+ const real=path.join(root,'real');fs.mkdirSync(path.join(real,'receipts'),{recursive:true});
+ const alias=path.join(root,'alias');
+ try{fs.symlinkSync(real,alias,'junction');}catch(error){
+  if(['EPERM','EACCES','ENOTSUP'].includes(error?.code))return t.skip('directory symlinks unavailable');
+  throw error;
+ }
+ const x={directory:path.join(alias,'receipts'),request:{requestId:valid},issueNumber:9,at:'2026-11-29T00:00:00.000Z'};
+ assert.equal(claimIndependentCasReceipt(x).status,'UNKNOWN');
+ assert.equal(fs.existsSync(path.join(real,'receipts',valid+'.json')),false);
+});
