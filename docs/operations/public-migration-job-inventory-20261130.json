@@ -39,8 +39,8 @@
     "sourceTraceWorkflows": 79,
     "sourceTraceJobs": 105,
     "workflowFilesRemainingForSourceTrace": 0,
-    "scriptTraceCount": 20,
-    "scriptTraceRemaining": 6
+    "scriptTraceCount": 26,
+    "scriptTraceRemaining": 0
   },
   "workflows": [
     {
@@ -4086,6 +4086,266 @@
       "tokenUse": true,
       "writes": false,
       "sourceHead": "#!/usr/bin/env node\n// Source-only ingress reporter: records a rejected known resource request.\n// It never runs an installer/Controller, edits a request or retries a job.\nimport fs from 'node:fs';\nimport path from 'node:path';\nimport {pathToFileURL} from 'node:url';\nimport {inspectSharedIssueAdmission} from './issue-admission.mjs';\n\nconst REPO='ansqhd5774-Choi/zgmini-pc-control';\nconst OWNER='ansqhd5774-Choi';\nconst BOT='github-actions[bot]';\nconst API=`https://api.github.com/repos/${REPO}`;\nconst stop=code=>{throw new Error('SHARED_ADMISSION_REPORT_'+code);};\n\nfunction authorize(event) {\n  if(event?.action!=='opened'||event.repository?.full_name!==REPO||\n    (event.repository?.private!==true && !(event.repository?.private===false &&\n      event.repository.id===1442936296 && event.repository.owner?.id===327938088 &&\n      event.sender?.id===327938088 && event.issue?.user?.id===327938088))||event.sender?.login!==OWNER||\n    event.issue?.user?.login!==OWNER||\n    !Number.isSafeInteger(event.issue?.number)||event.issue.number<1||\n    event.issue.pull_request||!Array.isArray(event.issue.labels))\n    stop('EVENT_NOT_ALLOWED');\n  return event.issue;\n}\n\nconst marker=issueNumber=>`<!-- zg"
+    },
+    {
+      "path": "tools/ci-controller-b-host-state-readonly.mjs",
+      "bytes": 5010,
+      "imports": [
+        "node:fs",
+        "node:os",
+        "node:path",
+        "node:crypto",
+        "node:child_process",
+        "node:url",
+        "./maintenance-contract.mjs"
+      ],
+      "exports": [
+        "observePublisherHostState",
+        "requireReadonlyOwnerContext",
+        "main"
+      ],
+      "markers": [
+        "github-read",
+        "github-write",
+        "host-fs",
+        "process"
+      ],
+      "tokenUse": true,
+      "writes": true,
+      "sourceHead": "// Fixed isolated-publisher observation. Never installs policy or submits B.\nimport fs from 'node:fs';\nimport os from 'node:os';\nimport path from 'node:path';\nimport {createHash} from 'node:crypto';\nimport {execFileSync} from 'node:child_process';\nimport {fileURLToPath} from 'node:url';\nimport {installedControllerBPolicy} from './maintenance-contract.mjs';\nconst ROOT='E:/ZGmini/automation/pc-maintenance';\nconst RECEIPTS='C:/ProgramData/ZGMINI-CI/ControllerBReceipts';\nconst FILES=['maintenance-contract.mjs','maintenance-apply.mjs','maintenance-agent.mjs',\n 'maintenance-lock.mjs','update.mjs','maintenance-ancestry.vbs','source-bundle-register.mjs'].map(n=>'tools/'+n);\nconst hash=b=>createHash('sha256').update(b).digest('hex');\nconst state=(io,p)=>{try{const s=io.lstatSync(p);return s.isSymbolicLink()?'ALIAS':s.isDirectory()?'DIRECTORY':'OTHER';}catch(e){return e.code==='ENOENT'?'ABSENT':'UNREADABLE';}};\nexport function observePublisherHostState(io=fs){\n const out={schema:'ZGMINI_CI_CONTROLLER_B_HOST_STATE_READONLY_V1',\n  status:'READ_ONLY_OBSERVED',maintenanceRootState:state(io,ROOT),\n  receiptRootState:state(io,RECEIPTS),manifestState:'NOT_READ',manifestSha256:null,\n  installedSourc"
+    },
+    {
+      "path": "tools/ci-controller-b-receipt-proof.mjs",
+      "bytes": 7393,
+      "imports": [
+        "node:fs",
+        "node:path",
+        "node:os",
+        "node:fs",
+        "node:url",
+        "node:crypto",
+        "./ci-controller-b-receipt-root-readonly.mjs"
+      ],
+      "exports": [
+        "runCiReceiptProof"
+      ],
+      "markers": [
+        "host-fs",
+        "retry-replay"
+      ],
+      "tokenUse": false,
+      "writes": true,
+      "sourceHead": "// Owner-only two-run proof for the existing isolated CI Controller B receipt root.\n// The publisher remains disabled; this file never creates an approval or B request.\nimport fs from 'node:fs';\nimport path from 'node:path';\nimport os from 'node:os';\nimport {readFileSync} from 'node:fs';\nimport {pathToFileURL} from 'node:url';\nimport {createHash} from 'node:crypto';\nimport {inspectCiControllerBReceiptRootReadonly} from './ci-controller-b-receipt-root-readonly.mjs';\n\nconst REPO='ansqhd5774-Choi/zgmini-pc-control';\nconst ROOT='C:\\\\ProgramData\\\\ZGMINI-CI\\\\ControllerBReceipts';\nconst OWNER='ansqhd5774-Choi';\nconst HOST='DESKTOP-N62L0NG';\nconst RUNNER='zgmini-handoff-ci-spare-01';\nconst SCHEMA='ZGMINI_CI_RECEIPT_PROOF_REQUEST_V1';\nconst RECORD='ZGMINI_CI_RECEIPT_PROOF_RECORD_V1';\nconst TITLE='ci-controller-b-receipt-proof';\nconst uuid=x=>typeof x==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(x);\nconst id=x=>Number.isSafeInteger(x)&&x>0;\nconst result=(status,code,extra={})=>({\n schema:'ZGMINI_CI_RECEIPT_PROOF_RESULT_V1',status,code,\n writableVerified:false,durableAcrossRunsVerified:false,\n operationalWrites:0,providerCalls:0,d1Writes:0,\n au"
+    },
+    {
+      "path": "tools/pc-host-inventory-readonly.mjs",
+      "bytes": 8790,
+      "imports": [
+        "node:fs",
+        "node:os",
+        "node:path",
+        "../writer-config-b/result-pair-atomic.mjs",
+        "node:url"
+      ],
+      "exports": [
+        "authenticate",
+        "validateSeat",
+        "probeFixedVmPrograms",
+        "collectInventory",
+        "toText"
+      ],
+      "markers": [
+        "github-write",
+        "host-fs",
+        "retry-replay"
+      ],
+      "tokenUse": true,
+      "writes": true,
+      "sourceHead": "// Fixed, read-only inventory on already registered ZGMINI self-hosted Windows runners.\n// No child processes, system configuration changes, source installation, or operational data access.\nimport fs from 'node:fs';\nimport os from 'node:os';\nimport path from 'node:path';\nimport {uploadResultPairAtomic} from '../writer-config-b/result-pair-atomic.mjs';\n\nexport const REPOSITORY='ansqhd5774-Choi/zgmini-pc-control';\nexport const TITLE='pc-host-inventory-readonly';\nexport const SCHEMA='ZGMINI_PC_HOST_INVENTORY_REQUEST_V1';\nconst REQUEST_ID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;\nconst ROLES=['operating','handoff'];\nconst QUEUE_HOST='DESKTOP-N62L0NG';\nfunction stop(code){const error=new Error(code);error.code=code;throw error;}\nfunction clean(s,max=120){return String(s||'').replace(/[^\\x20-\\x7e]/g,'?').slice(0,max);}\nexport function authenticate(event,env,role){\n if(!ROLES.includes(role) || env.GITHUB_REPOSITORY!==REPOSITORY ||\n    env.GITHUB_ACTOR!=='ansqhd5774-Choi' || env.GITHUB_EVENT_NAME!=='issues' ||\n    event?.action!=='opened' || event?.repository?.full_name!==REPOSITORY ||\n    event?.repository?.private!==true || event?.issue?.user?.login!=='"
+    },
+    {
+      "path": "tools/pc-process-inventory-readonly.mjs",
+      "bytes": 218488,
+      "imports": [
+        "../controller/s6-journal-readonly.mjs",
+        "node:fs",
+        "node:os",
+        "node:path",
+        "node:child_process",
+        "./runner-watchdog.mjs",
+        "../watchdog-b/activation-first-fail-readonly.mjs",
+        "node:url",
+        "./pc-host-inventory-readonly.mjs",
+        "../writer-config-b/result-pair-atomic.mjs",
+        "./automation-status.mjs",
+        "./maintenance-contract.mjs",
+        "./ci-controller-b-receipt-root-readonly.mjs",
+        "./ci-controller-b-activation-readonly.mjs",
+        "./ci-native-publisher-local-readonly.mjs",
+        "./ci-controller-b-c-operator-readonly.mjs",
+        "../controller/provider-activity-runtime-readonly.mjs",
+        "../controller/http32-two-host-checkpoints-readonly.mjs",
+        "../controller/fear-greed-archive-readonly.mjs",
+        "../controller/cnn-sidecar-git-predicates-readonly.mjs",
+        "../sidecar-b/operating-probe.mjs",
+        "./maintenance-lock.mjs",
+        "./update.mjs",
+        "../controller/fixed-readonly-bytes.mjs",
+        "node:crypto",
+        "../watchdog-b/standby-r6-contract.mjs",
+        "./marketparquet-task-source-readonly.mjs",
+        "./w03-paid-private-readonly.mjs",
+        "./runner-job-history-readonly.mjs",
+        "../controller/w06-cnn-task-cadence-readonly.mjs",
+        "./w04-3409-source-preflight-readonly.mjs",
+        "./supervisor-orphan-seat-readonly.mjs",
+        "./supervisor-orphan-console-readonly.mjs",
+        "./supervisor-orphan-owner-preimage-readonly.mjs",
+        "./supervisor-orphan-runner-self-nonce-readonly.mjs",
+        "./supervisor-orphan-six-birth-bound-readonly.mjs",
+        "./supervisor-orphan-six-runner-binary-readonly.mjs",
+        "./w04-3409-archive-receipt-readonly.mjs",
+        "./w04-3516-archive-receipt-readonly.mjs",
+        "./w04-3409-operator-file-safety-readonly.mjs"
+      ],
+      "exports": [
+        "classifyR3RunnerWmiRows",
+        "inspectR3RunnerWmiReadonly",
+        "inspectR3WatchdogPreimageReadonly",
+        "assessR4StandbyRuntimeSnapshot",
+        "inspectR4StandbyRuntimeReadonly",
+        "assessR5StandbyRuntimeSnapshot",
+        "inspectR5StandbyRuntimeReadonly",
+        "assessR6StandbyRuntimeSnapshot",
+        "inspectR6StandbyRuntimeReadonly",
+        "classifyR4GuardianOrigin",
+        "inspectR4GuardianOriginReadonly",
+        "authenticateProcess",
+        "sanitizeProbe",
+        "sanitizeRuntimeSignals",
+        "sanitizeDedicatedRunnerEvidence",
+        "sanitizeMaintenanceStatus",
+        "project2960MaintenanceStatus",
+        "project3409MaintenanceStatus",
+        "projectEr1PostcheckLinkReadonly",
+        "project3516MaintenanceStatus",
+        "compare2960ProtectedBaseline",
+        "classify2960ProtectionDifference",
+        "assess2960OriginalLeaseLineage",
+        "assess3409OriginalLeaseLineage",
+        "assess3516OriginalLeaseLineage",
+        "project3409PauseWindows",
+        "compact2960ProcessResult",
+        "compact3409ProcessResult",
+        "compact3516ProcessResult",
+        "projectD05WriterTiming",
+        "projectD05WriterCheckpoint",
+        "inspectD05WriterCheckpointReadonly",
+        "inspectD05PrivateFinalReceiptReadonly",
+        "compactD05WriterResult",
+        "inspectCiControllerBPolicyCasReadonly",
+        "inspectCiControllerBReceiverReadOnly",
+        "project2505RecoveryReadonly",
+        "inspect2505RecoveryReadonly",
+        "project2505WriterSourceOnlyDelta",
+        "inspect2505RecoveryByteProof",
+        "summarize2094StageStatus",
+        "inspect2094StageReadonly",
+        "classify996LeaseCorrelation",
+        "inspect996LeaseCorrelation",
+        "classify1501LeaseCorrelation",
+        "classify1501RecoveryCheckpoint",
+        "inspect1501LeaseCorrelation",
+        "classify1841RecoveryCheckpoint",
+        "inspect1841LeaseCorrelation",
+        "classifyW052821OwnerPidChronology",
+        "inspectW052821CheckoutReadonly",
+        "inspectW052821RecoveryCasReadonly",
+        "inspect3160RecoveryCasReadonly",
+        "inspect3160RollbackPreflightReadonly",
+        "projectObservedProviderHosts",
+        "classify1501BacklogBytes",
+        "inspect1501BacklogReadonly",
+        "projectTargetEndpointStatus",
+        "sanitizeW05OperatorTopologyProbe",
+        "collectW05OperatorTopology",
+        "w05OperatorTopologyText",
+        "projectCnnSidecarStaticGuard",
+        "projectS6ApprovalPreimageReadonly",
+        "inspectS6ApprovalPreimageReadonly",
+        "projectS6ReceiverLedgerReadonly",
+        "inspectS6ReceiverLedgerReadonly",
+        "projectS6PreDrainInputsReadonly",
+        "inspectS6PreDrainInputsReadonly",
+        "collect",
+        "serializeProcessResult",
+        "toText"
+      ],
+      "markers": [
+        "github-write",
+        "host-fs",
+        "process",
+        "retry-replay"
+      ],
+      "tokenUse": true,
+      "writes": true,
+      "sourceHead": "import {projectS64078BacklogReadonly,projectS6OnceJournalReadonly,s6OncePinnedApprovalCheckoutBytes,inspectS6OnceJournalReadonly} from '../controller/s6-journal-readonly.mjs';\nexport {projectS64078BacklogReadonly,projectS6OnceJournalReadonly,s6OncePinnedApprovalCheckoutBytes,inspectS6OnceJournalReadonly};\n// Fixed one-shot Windows read-only process/operating-mode inventory.\n// Never capture or publish process command lines, the full environment, secrets,\n// user profiles, credentials or DB content. The sole fixed orphan self-nonce\n// diagnostic performs an in-process equality comparison without returning either value.\nimport fs from 'node:fs';\nimport os from 'node:os';\nimport path from 'node:path';\nimport {spawnSync} from 'node:child_process';\nimport {classifyRunnerExecutableProof} from './runner-watchdog.mjs';\nimport {parseOriginProof} from '../watchdog-b/activation-first-fail-readonly.mjs';\nimport {fileURLToPath} from 'node:url';\nimport {authenticate,validateSeat} from './pc-host-inventory-readonly.mjs';\nimport {uploadResultPairAtomic} from '../writer-config-b/result-pair-atomic.mjs';\nimport {collectAutomationStatus} from './automation-status.mjs';\nimport {installedControllerBPol"
+    },
+    {
+      "path": "tools/pc-winpe-vm-firmware-readonly.mjs",
+      "bytes": 17961,
+      "imports": [
+        "node:fs",
+        "node:os",
+        "node:path",
+        "node:child_process",
+        "node:url",
+        "./pc-host-inventory-readonly.mjs",
+        "../writer-config-b/result-pair-atomic.mjs"
+      ],
+      "exports": [
+        "authenticateVmRequest",
+        "handoffSeat",
+        "parseWmi",
+        "parseVmDiscovery",
+        "probeVmDiscovery",
+        "pinnedVmPathState",
+        "probePinnedOwnerVmEvidence",
+        "parseRunnerOwnerCounts",
+        "probeRunnerOwnerCounts",
+        "probeVmFirmware",
+        "toVmText"
+      ],
+      "markers": [
+        "github-write",
+        "host-fs",
+        "process",
+        "retry-replay"
+      ],
+      "tokenUse": true,
+      "writes": true,
+      "sourceHead": "// #996 fixed isolated WinPE feasibility. A-grade READ-ONLY evidence only.\n// Existing GitHub Issue->isolated Runner->atomic JSON/TXT. NO VM install, boot,\n// arbitrary shell, arbitrary paths, C grade work or automatic retries.\nimport fs from 'node:fs';\nimport os from 'node:os';\nimport path from 'node:path';\nimport {spawnSync} from 'node:child_process';\nimport {fileURLToPath} from 'node:url';\nimport {probeFixedVmPrograms} from './pc-host-inventory-readonly.mjs';\nimport {uploadResultPairAtomic} from '../writer-config-b/result-pair-atomic.mjs';\n\nconst REPO='ansqhd5774-Choi/zgmini-pc-control',OWNER='ansqhd5774-Choi';\nexport const TITLE='pc-winpe-vm-firmware-readonly';\nexport const SCHEMA='ZGMINI_PC_WINPE_VM_FIRMWARE_REQUEST_V1';\nconst UUID=/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;\nconst PS='C:\\\\Windows\\\\System32\\\\WindowsPowerShell\\\\v1.0\\\\powershell.exe';\nconst KEYS=['VM_MONITOR','SLAT','FIRMWARE_ENABLED','HYPERVISOR_PRESENT'];\nconst stop=code=>{throw Object.assign(new Error(code),{code});};\nconst blocked=code=>({\n schema:'ZGMINI_PC_WINPE_VM_FIRMWARE_RESULT_V1',\n status:'STATE_UNKNOWN',code,firmwareEvidence:'NOT_ATTESTED',\n vmInstalledByProbe:false,wi"
+    },
+    {
+      "path": "tools/public-pc-job-candidate.mjs",
+      "bytes": 8761,
+      "imports": [
+        "node:crypto",
+        "node:fs",
+        "node:url",
+        "../ci-approval/abc-auto-approval.mjs"
+      ],
+      "exports": [
+        "assessPublicPcJobCandidate",
+        "runPublicPcJobCandidate"
+      ],
+      "markers": [
+        "host-fs",
+        "retry-replay"
+      ],
+      "tokenUse": false,
+      "writes": false,
+      "sourceHead": "#!/usr/bin/env node\n// Public GitHub Issues may be observed on GitHub-hosted CI; never dispatch them\n// to an operating PC or treat GitHub ownership as a B-effect approval.\nimport {createHash} from 'node:crypto';\nimport fs from 'node:fs';\nimport {pathToFileURL} from 'node:url';\nimport {classifyAutomaticApproval} from '../ci-approval/abc-auto-approval.mjs';\n\nconst REPO='ansqhd5774-Choi/zgmini-pc-control', REPO_ID=1442936296;\nconst OWNER='ansqhd5774-Choi', OWNER_ID=327938088;\n// Public host-side precheck remains source-only. A maintenance postcheck is\n// a candidate only when its Issue title, requestId and A operation are the\n// exact immutable relationship already produced by tools/update.mjs.\n// The hosted observer must recognize every *existing* grade-A operation\n// accepted by the fixed owner-only PC policy, not just runner-smoke.\n// It only labels a source-only candidate; it can never grant PC execution.\nfunction readPolicy(){\n try{\n  const file=new URL('../config/operations.json',import.meta.url);\n  const stat=fs.lstatSync(file);\n  if(!stat.isFile()||stat.isSymbolicLink()||stat.size<2||stat.size>131072)\n   return null;\n  const policy=JSON.parse(fs.readFileSync(file,'utf8'));\n  "
     }
   ]
 }
