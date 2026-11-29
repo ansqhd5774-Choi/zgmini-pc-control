@@ -1,0 +1,40 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {LEGACY_SOURCE_CI,matchesLegacySourceCI,matchesCandidateSourceCI,verifyCandidateSourceEvidence,readCandidateSourceEvidence,createCandidateEvidencePorts} from '../ci-approval/source-ci-contract.mjs';
+const head='a'.repeat(40);
+const run={id:1,workflow_id:LEGACY_SOURCE_CI.id,path:LEGACY_SOURCE_CI.path,event:'pull_request',status:'completed',conclusion:'success',repository:{id:1442936296,full_name:'ansqhd5774-Choi/zgmini-pc-control'},head_repository:{id:1442936296},head_sha:head};
+test('exact historical evidence',()=>assert.equal(matchesLegacySourceCI(run,head),true));
+for(const [key,value] of Object.entries({id:0,workflow_id:42,path:'other.yml',event:'push',status:'queued',conclusion:'failure',head_repository:{id:42},repository:{id:42},head_sha:'b'.repeat(40)}))test('reject '+key,()=>assert.equal(matchesLegacySourceCI({...run,[key]:value},head),false));
+test('reject absent run',()=>assert.equal(matchesLegacySourceCI(null,head),false));
+test('reject malformed head',()=>assert.equal(matchesLegacySourceCI(run,'bad'),false));
+
+const candidate={id:42,path:'.github/workflows/candidate.yml'};
+const candidateRun={...run,workflow_id:candidate.id,path:candidate.path};
+test('candidate identity matches without granting authority',()=>assert.equal(matchesCandidateSourceCI(candidateRun,head,candidate),true));
+test('missing candidate contract fails closed',()=>assert.equal(matchesCandidateSourceCI(candidateRun,head,null),false));
+test('legacy cannot be registered as candidate',()=>assert.equal(matchesCandidateSourceCI(run,head,LEGACY_SOURCE_CI),false));
+test('candidate rejects wrong head',()=>assert.equal(matchesCandidateSourceCI(candidateRun,'b'.repeat(40),candidate),false));
+test('candidate rejects wrong path',()=>assert.equal(matchesCandidateSourceCI({...candidateRun,path:'other.yml'},head,candidate),false));
+
+import {createHash} from 'node:crypto';
+const workflowBytes=Buffer.from('reviewed workflow');
+const evidence={run:{...candidateRun,run_attempt:1},headSha:head,contract:{...candidate,workflowSha256:createHash('sha256').update(workflowBytes).digest('hex'),requiredJobs:[{name:'regression',steps:['test']}]},workflowBytes,jobs:[{name:'regression',run_id:1,run_attempt:1,status:'completed',conclusion:'success',steps:[{name:'test',status:'completed',conclusion:'success'}]}]};
+test('candidate exact evidence',()=>assert.equal(verifyCandidateSourceEvidence(evidence),true));
+for(const [name,change] of Object.entries({wrongBytes:{workflowBytes:Buffer.from('other')},missingJob:{jobs:[]},duplicateJob:{jobs:[...evidence.jobs,...evidence.jobs]},wrongAttempt:{jobs:[{...evidence.jobs[0],run_attempt:2}]},failedStep:{jobs:[{...evidence.jobs[0],steps:[{name:'test',status:'completed',conclusion:'failure'}]}]},missingContract:{contract:null}}))test('reject '+name,()=>assert.equal(verifyCandidateSourceEvidence({...evidence,...change}),false));
+
+const ports={runId:1,headSha:head,contract:evidence.contract,readRun:async()=>evidence.run,readAttemptJobs:async()=>({total_count:1,jobs:evidence.jobs}),readWorkflowBytes:async()=>workflowBytes};
+test('adapter reads exact evidence',async()=>assert.equal(await readCandidateSourceEvidence(ports),true));
+test('adapter rejects incomplete pagination',async()=>assert.equal(await readCandidateSourceEvidence({...ports,readAttemptJobs:async()=>({total_count:2,jobs:evidence.jobs})}),false));
+test('adapter rejects API failure',async()=>assert.equal(await readCandidateSourceEvidence({...ports,readRun:async()=>{throw Error('API')}}),false));
+test('adapter rejects changed attempt',async()=>{let n=0;assert.equal(await readCandidateSourceEvidence({...ports,readRun:async()=>({...evidence.run,run_attempt:++n})}),false)});
+
+test('API adapter reads exact attempt and immutable source',async()=>{const routes=[];const p=createCandidateEvidencePorts(async route=>{routes.push(route);if(route==='actions/runs/1')return evidence.run;if(route==='actions/runs/1/attempts/1/jobs?per_page=100&page=1')return {total_count:1,jobs:evidence.jobs};if(route==='contents/'+candidate.path+'?ref='+head)return {type:'file',path:candidate.path,encoding:'base64',content:workflowBytes.toString('base64'),sha:createHash('sha1').update(Buffer.from('blob '+workflowBytes.length+'\\0')).update(workflowBytes).digest('hex')};throw Error('unexpected route');});assert.equal(await readCandidateSourceEvidence({runId:1,headSha:head,contract:evidence.contract,...p}),true);assert.equal(routes.length,4);});
+test('API adapter rejects arbitrary paths',async()=>{const p=createCandidateEvidencePorts(async()=>{throw Error('unexpected call')});await assert.rejects(p.readWorkflowBytes('../secret',head),/invalid source/);});
+test('API adapter rejects incomplete pagination',async()=>{const p=createCandidateEvidencePorts(async()=>({total_count:2,jobs:[]}));await assert.rejects(p.readAttemptJobs(1,1),/incomplete jobs/);});
+
+ test('shared historical lookup preserves exact head and rejects malformed input',async()=>{
+ const {legacySourceRunsRoute}=await import('../ci-approval/source-ci-contract.mjs');
+ const head='a'.repeat(40);
+ assert.equal(legacySourceRunsRoute(head),'actions/workflows/416355595/runs?head_sha='+head+'&event=pull_request&status=success&per_page=100');
+ for(const invalid of [null,undefined,'main',head+'&page=2','A'.repeat(40)])assert.throws(()=>legacySourceRunsRoute(invalid));
+ });
