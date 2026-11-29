@@ -154,8 +154,8 @@ export async function collectSevenDayInventory(now, request, limits = {}) {
   const partitions = [];
   const pendingWindows = new Map();
   const verifiedIds = new Set();
-  const checkpoint = limits.checkpoint ? validateInventoryCheckpoint(limits.checkpoint) : null;
-  if (checkpoint && (checkpoint.from !== isoTimestamp(startMs) || checkpoint.to !== isoTimestamp(endMs))) fail('CHECKPOINT_RANGE_MISMATCH');
+  const restoredCheckpoint = limits.checkpoint ? validateInventoryCheckpoint(limits.checkpoint) : null;
+  const checkpoint = restoredCheckpoint && restoredCheckpoint.from === isoTimestamp(startMs) && restoredCheckpoint.to === isoTimestamp(endMs) ? restoredCheckpoint : null;
   if (checkpoint) {
     partitions.push(...checkpoint.partitions);
     for (const row of checkpoint.verifiedItems) { items.push(row); ids.add(row.id); verifiedIds.add(row.id); }
