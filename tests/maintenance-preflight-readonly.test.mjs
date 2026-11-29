@@ -236,6 +236,29 @@ test('pre-handoff rejects the already-target generation instead of treating it a
  assert.equal(result.status,'STATE_UNKNOWN');
  assert.equal(result.reason,'APPROVED_PRIOR_INSTALL_IDENTITY_MISMATCH');
 }));
+test('pre-handoff rejects superseded prior workflow pin',()=>priorFixture(x=>{
+ const p=path.join(x.root,'MAINTENANCE_INSTALL.json');
+ x.manifest.ciControllerBPolicy.workflowBlobSha='de8959f3bca02f50da5d1459290d21410bac1f5d';
+ fs.writeFileSync(p,JSON.stringify(x.manifest));
+ const result=inspectPreHandoff({rootPath:x.root,repoRoot:x.repoRoot,platform:'win32',
+  env:{},startupPath:x.startupPath,identify:()=>'',alive:()=>true,
+  readGroups:()=> 'S-1-16-8192',git:x.git,acl:inertAcl});
+ assert.equal(result.status,'STATE_UNKNOWN');
+ assert.equal(result.reason,'APPROVED_PRIOR_INSTALL_IDENTITY_MISMATCH');
+}));
+
+test('pre-handoff rejects prior approval bytes that differ from Main',()=>priorFixture(x=>{
+ const git=args=>{
+  if(args[0]==='show'&&args[1]==='HEAD:approvals/maintenance-handoffs/e588d2f42e49d5cad734ce6137ada510387810d4.json')
+   return Buffer.from('{}');
+  return x.git(args);
+ };
+ const result=inspectPreHandoff({rootPath:x.root,repoRoot:x.repoRoot,platform:'win32',
+  env:{},startupPath:x.startupPath,identify:()=>'',alive:()=>true,
+  readGroups:()=> 'S-1-16-8192',git,acl:inertAcl});
+ assert.equal(result.status,'STATE_UNKNOWN');
+ assert.equal(result.reason,'HISTORICAL_PRIOR_INSTALL_APPROVAL_MISMATCH');
+}));
 test('pre-handoff rejects a used target backup slot',()=>priorFixture(x=>{
  fs.mkdirSync(path.join(x.root,'backups','handoff-f54118651c7e404e87261379c28de5294edc2b46'));
  const result=inspectPreHandoff({rootPath:x.root,repoRoot:x.repoRoot,platform:'win32',
