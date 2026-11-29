@@ -107,3 +107,21 @@ A static audit of Main `3bef39966e43994152950dd821c24871cd83a1bc` compared the 6
 - The test is deliberately read-only and does not connect the PR #4749 classifier to operational admission. The existing Controller remains the authority; no new execution authority is granted.
 - Registry count changes require intentional review of the audit baseline and dispatch coverage.
 
+
+## A-handler effect audit — persistent R6 evidence modes
+
+Main handler inspection found a material exception inside the A-registered `employment-r6-candidate-stage-readonly` operation. The ordinary candidate inspection is read-only, but its optional `pit0605Raw` and `pit0408Private` request modes call `retainPit0605PrivateEvidence` / `retainPit0408PrivateEvidence`, which create files under the operating PC's `dataRoot/pc-writer/pit-evidence` using exclusive file creation and readback.
+
+That is a persistent PC filesystem effect. It is not covered by the A contract's read-only boundary, even though the operation ID ends in `readonly` and its SQLite/provider/D1 write counters remain zero.
+
+Correction in this PR:
+- Reject either persistence flag with `A_READONLY_EFFECT_NOT_ALLOWED` before importing/dispatching the Worker.
+- Keep the ordinary R6 read-only candidate path and `pit04Offset` read-only inspection available.
+- Do not delete, overwrite, or modify existing evidence files.
+- The two persistence modes require a separately named and explicitly Owner-approved one-shot B runbook before they can be offered again.
+
+The static test checks the exact write implementation, both triggering flags, and that the admission denial precedes Worker dispatch. This is a source-level correction; Main merge does not install it on a live PC.
+
+Other nontrivial A handlers also require separate effect treatment: `source-audit` performs fixed-repository GitHub GETs with a request-selected branch; `theme-common-tests` and `theme-platform-shadow-readonly` execute immutable host-approved source in bounded workspaces; `core-conflict-proof` and `isolation-proof` write only job-workspace fixtures; and the readback family performs bounded external GET/read operations. Grade A must not be interpreted as "no local workspace writes" or "no external read calls" without the operation-specific contract.
+
+Current runtime admission remains A-grade registry based and the PR #4749 classifier remains advisory-only; no broad classifier activation or new execution authority is introduced here.
