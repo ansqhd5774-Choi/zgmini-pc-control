@@ -42,6 +42,18 @@ test('backup drift rejected',()=>fixture(root=>{const dir=path.join(root,'backup
 test('ACL observation is bounded and does not claim policy approval',()=>{const calls=[];const x=inspectAcl('E:/ZGmini/automation/pc-maintenance','win32',(exe,args,opts)=>{calls.push({exe,args,opts});return args[0]+'\n BUILTIN\\Administrators:(F)\r\n'});assert.equal(x.status,'ACL_OBSERVED_POLICY_UNVERIFIED');assert.equal(x.aclVerified,false);assert.equal(x.entries.length,5);assert.equal(x.entries[0].sha256,hash(Buffer.from('BUILTIN\\Administrators:(F)')));assert.ok(calls.every(c=>c.exe.endsWith('icacls.exe')&&c.opts.windowsHide===true&&c.opts.timeout===10000))});
 test('ACL query failure never grants access',()=>{assert.equal(inspectAcl('E:/ZGmini/automation/pc-maintenance','win32',()=>{throw Error('denied')}).status,'ACL_QUERY_UNAVAILABLE');assert.equal(inspectAcl('/tmp','linux').aclVerified,false)});
 
+test('stale but internally consistent backup rejected',()=>fixture((root,m,save)=>{
+ const dir=path.join(root,'backup');fs.mkdirSync(dir);
+ const snapshot={};
+ for(const rel of [...nextRuntimeFiles,'MAINTENANCE_INSTALL.json','startup.vbs']){
+  const p=path.join(dir,rel);fs.mkdirSync(path.dirname(p),{recursive:true});
+  const stale=rel==='tools/maintenance-contract.mjs'?'older-generation':rel;
+  fs.writeFileSync(p,rel==='MAINTENANCE_INSTALL.json'?Buffer.from('stale manifest'):stale);
+  snapshot[rel]=hash(rel==='tools/maintenance-contract.mjs'?stale:rel==='MAINTENANCE_INSTALL.json'?Buffer.from('stale manifest'):rel);
+ }
+ fs.writeFileSync(path.join(dir,'SNAPSHOT.json'),JSON.stringify(snapshot));
+ assert.equal(inspect(root,fs,null,null,dir).backupVerified,false);
+}));
 test('backup missing snapshot rejected',()=>fixture(root=>{const dir=path.join(root,'backup');fs.mkdirSync(dir);assert.equal(inspect(root,fs,null,null,dir).status,'STATE_UNKNOWN')}));
 test('backup unexpected snapshot path rejected',()=>fixture(root=>{const dir=path.join(root,'backup');fs.mkdirSync(dir);const snapshot={['../outside']: 'a'.repeat(64)};fs.writeFileSync(path.join(dir,'SNAPSHOT.json'),JSON.stringify(snapshot));assert.equal(inspect(root,fs,null,null,dir).status,'STATE_UNKNOWN')}));
 test('backup symlink snapshot rejected',()=>fixture(root=>{const dir=path.join(root,'backup');fs.mkdirSync(dir);const outside=path.join(root,'outside.json');fs.writeFileSync(outside,'{}');fs.symlinkSync(outside,path.join(dir,'SNAPSHOT.json'));assert.equal(inspect(root,fs,null,null,dir).status,'STATE_UNKNOWN')}));
