@@ -37,8 +37,10 @@ export function requireApprovedInstallIdentity(manifest){
  const files=manifest?.files;
  const sameFiles=files&&Object.keys(files).length===nextRuntimeFiles.length
   &&nextRuntimeFiles.every(rel=>files[rel]===approvedRuntimeHashes[rel]);
- if(manifest?.sourceSha!==approvedInstalledSourceSha
-   ||!samePolicy||!sameFiles)throw Error('APPROVED_INSTALL_IDENTITY_MISMATCH');
+ if(manifest?.sourceSha!==approvedInstalledSourceSha)
+  throw Error('APPROVED_INSTALLED_SOURCE_SHA_MISMATCH');
+ if(!samePolicy)throw Error('APPROVED_CONTROLLER_B_POLICY_MISMATCH');
+ if(!sameFiles)throw Error('APPROVED_RUNTIME_FILE_PIN_MISMATCH');
  return true;
 }
 export function identifyWindowsReceiver(pid,io=fs,exec=execFileSync){
