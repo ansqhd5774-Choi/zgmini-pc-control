@@ -4,10 +4,11 @@ import {createHash} from 'node:crypto';
 
 const baselineBytes=fs.readFileSync(new URL('../approvals/maintenance-acl-baseline/pc-c06-v1.json',import.meta.url));
 const sha256=bytes=>createHash('sha256').update(bytes).digest('hex');
-const PINNED_BASELINE_SHA256='e2d8f27b6c05b1923a919371d9ad49e77328a8695bf44b11fe1f8c01ed6491e2';
+const PINNED_BASELINE_SHA256='caa76cd50c692148a97bdd1d82a9be3ef16fbb0a51abf2c9596d59d41eaf9cc3';
 if(sha256(baselineBytes)!==PINNED_BASELINE_SHA256)throw Error('ACL_BASELINE_PIN_MISMATCH');
 const baseline=JSON.parse(baselineBytes.toString('utf8'));
-if(baseline.schema!=='ZGMINI_MAINTENANCE_ACL_BASELINE_V1'||baseline.approved!==true)
+if(baseline.schema!=='ZGMINI_MAINTENANCE_ACL_BASELINE_V1'||baseline.approved!==true
+  ||baseline.ownerScope?.ownerSid!==baseline.approvedBySid||!Array.isArray(baseline.ownerScope?.maintenancePaths))
  throw Error('ACL_BASELINE_SCHEMA_INVALID');
 
 const result=(status,reason,extra={})=>({status,reason,aclVerified:false,...extra});
@@ -85,7 +86,8 @@ function buildFingerprint(treeRows,extraRows){
   baselineId:baseline.baselineId,
   maintenance:treeRows.map(x=>({path:x.path,kind:x.kind,aces:uniqueSorted(x.aces)})),
   boundary:extraRows.boundary,
-  startup:extraRows.startup
+  startup:extraRows.startup,
+  owners:extraRows.owners
  };
  return sha256(Buffer.from(JSON.stringify(value)));
 }
@@ -157,15 +159,35 @@ export function inspectApprovedMaintenanceAcl({
   querySingle(startupPath,baseline.rules.startupFile.aces,spawn,io);
   startupRows.push({path:startupPath,kind:'file',aces:baseline.rules.startupFile.aces});
 
+  const ownerTargets=[
+   ...baseline.ownerScope.maintenancePaths.map(rel=>rel==='.'?rootPath:path.join(rootPath,rel)),
+   startupPath
+  ].map(value=>path.resolve(value));
+  const ownerScript='[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding; $ErrorActionPreference = "Stop"; $targets = ConvertFrom-Json $env:ZGMINI_ACL_OWNER_TARGETS; $rows = @(); foreach ($p in @($targets)) { $acl = Get-Acl -LiteralPath $p -ErrorAction Stop; $sid = $acl.GetOwner([System.Security.Principal.SecurityIdentifier]).Value; $rows += [pscustomobject]@{ path = [string]$p; ownerSid = [string]$sid } }; ConvertTo-Json -Compress -InputObject @($rows)';
+  const ownerOutput=spawn('C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe',
+   ['-NoProfile','-NonInteractive','-Command',ownerScript],{
+    encoding:'utf8',windowsHide:true,timeout:30000,maxBuffer:65536,
+    env:{...process.env,ZGMINI_ACL_OWNER_TARGETS:JSON.stringify(ownerTargets)}
+   });
+  let ownerRows;
+  try{ownerRows=JSON.parse(ownerOutput);}catch{throw Error('ACL_OWNER_OUTPUT_INVALID');}
+  if(!Array.isArray(ownerRows)||ownerRows.length!==ownerTargets.length)
+   throw Error('ACL_OWNER_TARGET_SET_MISMATCH');
+  const ownerMap=new Map(ownerRows.map(row=>[normalize(row?.path??''),row?.ownerSid]));
+  if(ownerMap.size!==ownerTargets.length||ownerTargets.some(target=>
+    ownerMap.get(normalize(target))!==baseline.ownerScope.ownerSid))
+   throw Error('ACL_OWNER_POLICY_MISMATCH');
+  const owners=ownerTargets.map(target=>({path:path.relative(path.resolve(rootPath),target)||'startup',ownerSid:ownerMap.get(normalize(target))}));
   const fingerprint=buildFingerprint(treeRows,{
-   boundary:baseline.rules.zgminiBoundary.aces,startup:startupRows
+   boundary:baseline.rules.zgminiBoundary.aces,startup:startupRows,owners
   });
   return {
    status:'ACL_POLICY_VERIFIED',aclVerified:true,
    baselineId:baseline.baselineId,baselineSha256:PINNED_BASELINE_SHA256,
    operatorSid:baseline.approvedBySid,objectsVerified:treeRows.length,
    aceEntriesVerified:aceCount+boundaryCount+startupRows.reduce((n,x)=>n+x.aces.length,0),
-   startupTargetsVerified:startupRows.length+1,fingerprint
+   startupTargetsVerified:startupRows.length,
+   ownerTargetsVerified:ownerTargets.length,fingerprint
   };
  }catch(error){
   const code=typeof error?.message==='string'&&/^[A-Z0-9_]{3,80}$/.test(error.message)
@@ -173,7 +195,8 @@ export function inspectApprovedMaintenanceAcl({
   return result(code==='ACL_TARGET_POLICY_MISMATCH'||code==='ACL_UNRECOGNIZED_ACE'
    ||code==='ACL_UNEXPECTED_OR_DUPLICATE_OBJECT'||code==='ACL_ORPHAN_ACE_LINE'
    ||code==='ACL_TREE_REPARSE_OR_SPECIAL_FILE'||code==='ACL_TREE_DUPLICATE_PATH'
-   ||code==='ACL_TREE_CHANGED_DURING_OBSERVATION'
+   ||code==='ACL_TREE_CHANGED_DURING_OBSERVATION'||code==='ACL_OWNER_TARGET_SET_MISMATCH'
+   ||code==='ACL_OWNER_POLICY_MISMATCH'
    ?'ACL_POLICY_MISMATCH':'ACL_QUERY_UNAVAILABLE',code);
  }
 }
