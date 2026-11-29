@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {LEGACY_SOURCE_CI,matchesLegacySourceCI,matchesCandidateSourceCI,verifyCandidateSourceEvidence} from '../ci-approval/source-ci-contract.mjs';
+import {LEGACY_SOURCE_CI,matchesLegacySourceCI,matchesCandidateSourceCI,verifyCandidateSourceEvidence,readCandidateSourceEvidence} from '../ci-approval/source-ci-contract.mjs';
 const head='a'.repeat(40);
 const run={id:1,workflow_id:LEGACY_SOURCE_CI.id,path:LEGACY_SOURCE_CI.path,event:'pull_request',status:'completed',conclusion:'success',repository:{id:1442936296,full_name:'ansqhd5774-Choi/zgmini-pc-control'},head_repository:{id:1442936296},head_sha:head};
 test('exact historical evidence',()=>assert.equal(matchesLegacySourceCI(run,head),true));
@@ -21,3 +21,9 @@ const workflowBytes=Buffer.from('reviewed workflow');
 const evidence={run:{...candidateRun,run_attempt:1},headSha:head,contract:{...candidate,workflowSha256:createHash('sha256').update(workflowBytes).digest('hex'),requiredJobs:[{name:'regression',steps:['test']}]},workflowBytes,jobs:[{name:'regression',run_id:1,run_attempt:1,status:'completed',conclusion:'success',steps:[{name:'test',status:'completed',conclusion:'success'}]}]};
 test('candidate exact evidence',()=>assert.equal(verifyCandidateSourceEvidence(evidence),true));
 for(const [name,change] of Object.entries({wrongBytes:{workflowBytes:Buffer.from('other')},missingJob:{jobs:[]},duplicateJob:{jobs:[...evidence.jobs,...evidence.jobs]},wrongAttempt:{jobs:[{...evidence.jobs[0],run_attempt:2}]},failedStep:{jobs:[{...evidence.jobs[0],steps:[{name:'test',status:'completed',conclusion:'failure'}]}]},missingContract:{contract:null}}))test('reject '+name,()=>assert.equal(verifyCandidateSourceEvidence({...evidence,...change}),false));
+
+const ports={runId:1,headSha:head,contract:evidence.contract,readRun:async()=>evidence.run,readAttemptJobs:async()=>({total_count:1,jobs:evidence.jobs}),readWorkflowBytes:async()=>workflowBytes};
+test('adapter reads exact evidence',async()=>assert.equal(await readCandidateSourceEvidence(ports),true));
+test('adapter rejects incomplete pagination',async()=>assert.equal(await readCandidateSourceEvidence({...ports,readAttemptJobs:async()=>({total_count:2,jobs:evidence.jobs})}),false));
+test('adapter rejects API failure',async()=>assert.equal(await readCandidateSourceEvidence({...ports,readRun:async()=>{throw Error('API')}}),false));
+test('adapter rejects changed attempt',async()=>{let n=0;assert.equal(await readCandidateSourceEvidence({...ports,readRun:async()=>({...evidence.run,run_attempt:++n})}),false)});

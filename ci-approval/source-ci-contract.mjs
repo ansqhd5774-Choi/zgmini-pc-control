@@ -26,3 +26,17 @@ export function verifyCandidateSourceEvidence({run,headSha,contract,workflowByte
  }
  return true;
 }
+
+// Read-only adapter. No operational caller is enabled by this function.
+export async function readCandidateSourceEvidence({runId,headSha,contract,readRun,readAttemptJobs,readWorkflowBytes}={}){
+ if(!Number.isSafeInteger(runId)||runId<=0||typeof readRun!=='function'||typeof readAttemptJobs!=='function'||typeof readWorkflowBytes!=='function')return false;
+ try{
+  const run=await readRun(runId);
+  if(run?.id!==runId||!matchesCandidateSourceCI(run,headSha,contract)||!Number.isSafeInteger(run.run_attempt)||run.run_attempt<1)return false;
+  const [listing,workflowBytes]=await Promise.all([readAttemptJobs(runId,run.run_attempt),readWorkflowBytes(contract.path,headSha)]);
+  if(!Array.isArray(listing?.jobs)||listing.total_count!==listing.jobs.length)return false;
+  if(!verifyCandidateSourceEvidence({run,headSha,contract,workflowBytes,jobs:listing.jobs}))return false;
+  const current=await readRun(runId);
+  return current?.id===runId&&current.run_attempt===run.run_attempt&&matchesCandidateSourceCI(current,headSha,contract);
+ }catch{return false;}
+}
