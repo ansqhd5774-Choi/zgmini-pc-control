@@ -74,7 +74,7 @@ export function readAuthenticatedIndependentCasRequest({run=execFileSync}={}){
  }catch{return {status:'UNKNOWN',code:'GITHUB_READER_UNAVAILABLE',executionAuthorized:false};}
 }
 function trustedReceiptDirectory(){
- return ensureTrustedIndependentCasDirectory(path.join(home,'independent-cas-receipts'));
+ return ensureTrustedIndependentCasDirectory(path.join(home,'independent-cas-receipts'),'E:/ZGmini');
 }
 export async function pollIndependentCasReadOnly({installed,isAlive,run=execFileSync,observe=observeLocalCas}={}){
  try{
