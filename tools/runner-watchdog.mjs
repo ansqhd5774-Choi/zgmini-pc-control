@@ -5,6 +5,7 @@ import {createHash,randomUUID} from 'node:crypto';
 import {execFileSync,execFile,spawn} from 'node:child_process';
 import os from 'node:os';
 import {pathToFileURL} from 'node:url';
+import {pollIndependentCasReadOnly} from './independent-cas-watchdog-runtime.mjs';
 
 const control='E:/ZGmini/automation/pc-control';
 const maintenance='E:/ZGmini/automation/pc-maintenance';
@@ -624,7 +625,26 @@ export async function main(){
      status:'BLOCKED',code:c,issueNumber});
   }finally{handoffActive=false;}
  }
+ let independentCasPolling=false;
+ async function pollIndependentCas(){
+  if(independentCasPolling||installed.scope!=='INDEPENDENT_CAS_READONLY_V1')return;
+  independentCasPolling=true;
+  try{
+   const result=await pollIndependentCasReadOnly({installed,isAlive:alive});
+   write(path.join(home,'INDEPENDENT_CAS_STATUS.json'),{
+    at:new Date().toISOString(),status:result.status,code:result.code,
+    executionAuthorized:false,issueNumber:result.issueNumber??null,
+    requestId:result.requestId??null
+   });
+  }catch{
+   write(path.join(home,'INDEPENDENT_CAS_STATUS.json'),{
+    at:new Date().toISOString(),status:'UNKNOWN',
+    code:'INDEPENDENT_CAS_POLL_FAILED',executionAuthorized:false
+   });
+  }finally{independentCasPolling=false;}
+ }
  ensureStandby();await tick();setInterval(()=>{ensureStandby();void tick();},15000);
  void pollHandoff();setInterval(()=>{void pollHandoff();},60000);
+ void pollIndependentCas();setInterval(()=>{void pollIndependentCas();},60000);
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href)main().catch(()=>{process.exitCode=1;});
