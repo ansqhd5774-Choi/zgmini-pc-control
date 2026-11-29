@@ -793,3 +793,8 @@ Issue 정정 댓글: https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues
 - #4801/#4802 PR에 이전 실패와 최신 HEAD 검증의 구분을 기록.
 - #4655를 stale/scope-mixed 근거로 CLOSED 확인.
 - 운영 PC/Runner/Writer/Controller, 설치 정책, Actions 변수/Secret, Schedule 및 Ruleset 변경 0건.
+
+
+### 2026-11-29 23:xx KST — #4801 exact HEAD 최신 상태 보정
+- #4801 HEAD `a5acc6392e5bb3701f858a1dc0c8f40f505237d5` 재조회: Intake regression Run 46272502448 SUCCESS, Independent CAS Source Tests Run 46272502465의 Ubuntu `source-only`와 Windows `windows-source` 모두 SUCCESS. Deep Inventory Run 46272502366은 source-only Job IN_PROGRESS로 전환되어 최종 완료 미확정.
+- 따라서 #4801은 CI 일부 통과, Deep Inventory pending/in progress 상태로 OPEN 유지. 이전 문구의 단순 pending 표기를 보정하며 아직 전체 exact-HEAD CI PASS로 판정하지 않음.
