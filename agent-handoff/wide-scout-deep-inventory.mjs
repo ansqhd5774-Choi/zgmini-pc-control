@@ -154,6 +154,7 @@ export async function collectSevenDayInventory(now, request, limits = {}) {
   const partitions = [];
   const pendingWindows = new Map();
   const verifiedIds = new Set();
+  const windowKey = (from, to) => from + ':' + to;
   const restoredCheckpoint = limits.checkpoint ? validateInventoryCheckpoint(limits.checkpoint) : null;
   const checkpoint = restoredCheckpoint && restoredCheckpoint.from === isoTimestamp(startMs) && restoredCheckpoint.to === isoTimestamp(endMs) ? restoredCheckpoint : null;
   if (checkpoint) {
