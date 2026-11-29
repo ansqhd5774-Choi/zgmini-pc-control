@@ -12,7 +12,7 @@ export function classifyPullRequestRisk(files, options={}) {
       independentReviewRequired,reason:'DIFF_CONTEXT_INVALID'
     };
   }
-  const normalized=files.map(f=>f.replaceAll('\\\\','/'));
+  const normalized=files.map(f=>f.split(String.fromCharCode(92)).join('/'));
   const sensitive=normalized.some(f=>
     SENSITIVE.test(f)||AUTH_FILES.has(f)||f.startsWith('ci-approval/')||
     f.startsWith('approvals/')||f.startsWith('controller/')||
