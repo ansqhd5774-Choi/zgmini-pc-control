@@ -6,9 +6,9 @@
     "workflowFileCount": 79
   },
   "summary": {
-    "workflowFilesInspected": 20,
-    "workflowFilesRemaining": 59,
-    "jobsInspected": 31,
+    "workflowFilesInspected": 30,
+    "workflowFilesRemaining": 49,
+    "jobsInspected": 41,
     "status": "IN_PROGRESS"
   },
   "workflows": [
@@ -589,6 +589,196 @@
         {
           "jobId": "hosted-source",
           "runner": "windows-latest",
+          "gate": ">-",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": false,
+          "publicGuard": true,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/cnn-sidecar-b-source-ci.yml",
+      "blobSha": "f550beb3eb9a5fd51761523b1d41a0790637fc18",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "isolated-source",
+          "runner": "[self-hosted, Windows, X64, zgmini-handoff-ci-isolated]",
+          "gate": ">-",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": true,
+          "publicGuard": false,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/controller-audit-contract-source-tests.yml",
+      "blobSha": "8ca79c98481471eb254475ff87d47625b92294a4",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "source-only",
+          "runner": "windows-latest",
+          "gate": ">-",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": false,
+          "publicGuard": true,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/controller-d05-source-readonly-tests.yml",
+      "blobSha": "bd7110ac5f51eb7d5427339c8f16e91cdbb68a3f",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "source-only",
+          "runner": "windows-latest",
+          "gate": ">-",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": false,
+          "publicGuard": true,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/core092-writer-b-source-ci.yml",
+      "blobSha": "e7329f905362f7885f7c13a54b3098d35d7f4735",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "source-only",
+          "runner": "windows-latest",
+          "gate": ">-",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": false,
+          "publicGuard": true,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/group-d-ledger-source-tests.yml",
+      "blobSha": "f14ec1033ce4ebcf6246bbc5a3dd58331ab7f910",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "source",
+          "runner": "ubuntu-24.04",
+          "gate": "github.event.repository.id == 1442936296 && github.event.repository.owner.id == 327938088 && github.event.pull_request.head.repo.id == 1442936296 && github.actor == 'ansqhd5774-Choi'",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": false,
+          "publicGuard": false,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/independent-pr-review-gate-source-tests.yml",
+      "blobSha": "eae60add6ed675ff889e0139ac6c147cef23bb15",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "review-gate-tests",
+          "runner": "ubuntu-24.04",
+          "gate": ">-",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": false,
+          "publicGuard": true,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/intake-focused-regression.yml",
+      "blobSha": "ae4d323bbc97c3d8f0cd7edd1c868b691dc33505",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "regression",
+          "runner": "ubuntu-24.04",
+          "gate": "success()",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": false,
+          "publicGuard": false,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/issue-lifecycle-eligibility-ci.yml",
+      "blobSha": "4c9be4eee65b117eb107dc20175fcd893e00ee01",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "lifecycle-fixtures",
+          "runner": "ubuntu-latest",
+          "gate": "not-static-or-multiline",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": false,
+          "publicGuard": false,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/maintenance-preflight-windows-source.yml",
+      "blobSha": "d878d395949af6458c838e2d336d4f3b02a150db",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "windows-source",
+          "runner": "windows-latest",
+          "gate": "not-static-or-multiline",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": false,
+          "publicGuard": false,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/native-writer-b-source-review.yml",
+      "blobSha": "340a67a9a28d1e08b93f38d1ba2cd86eee63aed1",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "source-review",
+          "runner": "${{ matrix.os }}",
           "gate": ">-",
           "permissions": [],
           "hasSecrets": false,
