@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'agent-handoff/public-pc-failure-observe.mjs'
+      - 'agent-handoff/public-pc-failure-read-ports.mjs'
       - 'tests/public-pc-failure-observe.test.mjs'
       - '.github/workflows/public-pc-failure-observe-source-ci.yml'
 permissions:
