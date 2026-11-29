@@ -85,6 +85,7 @@ export async function collectSevenDayInventory(now, request, limits = {}) {
   const items = [];
   const partitions = [];
   const pendingWindows = new Map();
+  let verifiedCount = 0;
   const windowKey = (from, to) => from + ':' + to;
 
   const call = async resource => {
@@ -162,6 +163,7 @@ export async function collectSevenDayInventory(now, request, limits = {}) {
     }
     if (items.length > maxRuns) fail('RUN_BUDGET_EXCEEDED');
     partitions.push({from: isoTimestamp(from), to: isoTimestamp(to), count: total});
+    verifiedCount = items.length;
     pendingWindows.delete(key);
     } catch (error) {
       if (error && typeof error === 'object' && !error.window)
@@ -195,10 +197,7 @@ export async function collectSevenDayInventory(now, request, limits = {}) {
     };
   } catch (error) {
     // Only fully verified leaves may be retained for a future checkpoint.
-    const verifiedItems = items.filter(row => partitions.some(part => {
-      const at = Date.parse(row.created_at);
-      return at >= Date.parse(part.from) && at <= Date.parse(part.to);
-    }));
+    const verifiedItems = items.slice(0, verifiedCount);
     const uncoveredWindows = [...pendingWindows.values()]
       .sort((a, b) => a.from - b.from)
       .map(x => ({from: isoTimestamp(x.from), to: isoTimestamp(x.to), depth: x.depth}));
