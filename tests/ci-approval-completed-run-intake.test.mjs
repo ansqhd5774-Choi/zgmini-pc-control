@@ -721,3 +721,19 @@ test('retired source event is absent from read-only approval intake while main p
  assert.match(yml,/zgmini-handoff-ci-isolated/);
  assert.match(yml,/persist-credentials: false/);
 });
+
+// Exercise the real CLI in an isolated child environment; no network or operational writes.
+test('retired workflow_run publication is disabled by the real CLI',async()=>{
+ const {spawnSync}=await import('node:child_process');
+ const {mkdtempSync,writeFileSync,rmSync}=await import('node:fs');
+ const {tmpdir}=await import('node:os');
+ const {join}=await import('node:path');
+ const {fileURLToPath}=await import('node:url');
+ const dir=mkdtempSync(join(tmpdir(),'zgmini-retired-event-'));
+ try{
+  const eventPath=join(dir,'event.json');writeFileSync(eventPath,JSON.stringify(event()));
+  const child=spawnSync(process.execPath,[fileURLToPath(new URL('../ci-approval/completed-run-intake.mjs',import.meta.url)),'--publish-existing'],{encoding:'utf8',timeout:10000,env:{...process.env,GITHUB_EVENT_PATH:eventPath,GITHUB_EVENT_NAME:'workflow_run',GITHUB_REPOSITORY:repository.full_name,GITHUB_TOKEN:'test-only',ZGMINI_CI_CONTROLLER_B_ENABLED:'true'}});
+  assert.ifError(child.error);assert.equal(child.status,1,child.stderr);
+  assert.deepEqual(JSON.parse(child.stdout),{state:'DISABLED',code:'CI_PUBLICATION_EVENT_RETIRED',results:[]});
+ }finally{rmSync(dir,{recursive:true,force:true});}
+});
