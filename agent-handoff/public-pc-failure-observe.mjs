@@ -2,7 +2,7 @@ const REPO='ansqhd5774-Choi/zgmini-pc-control';
 const repoId=1442936296, ownerId=327938088;
 const exactRepo=r=>r?.id===repoId&&r.full_name===REPO&&r.private===false&&r.owner?.id===ownerId;
 const denied=()=>({state:'EVIDENCE_UNVERIFIED',pcOperationalWrites:0,automaticPcRetries:0});
-export async function observePcFailure({event,env,getRun}={}){
+export async function observePcFailure({event,env,getRun,getWorkflow}={}){
  const r=event?.workflow_run;
  if(event?.action!=='completed'||!exactRepo(event.repository)||
  env?.GITHUB_REPOSITORY!==REPO||env.GITHUB_EVENT_NAME!=='workflow_run'||
@@ -11,8 +11,10 @@ export async function observePcFailure({event,env,getRun}={}){
  r.name!=='ZGMINI PC Job'||r.path!=='.github/workflows/pc-job.yml'||
  r.event!=='issues'||r.status!=='completed'||r.actor?.id!==ownerId||
  r.head_repository?.id!==repoId||!exactRepo(r.repository)||
- !/^[a-f0-9]{40}$/.test(r.head_sha??'')||typeof getRun!=='function')return denied();
+ !/^[a-f0-9]{40}$/.test(r.head_sha??'')||typeof getRun!=='function'||typeof getWorkflow!=='function'||!Number.isSafeInteger(r.workflow_id)||r.workflow_id<1)return denied();
  try{
+ const w=await getWorkflow('.github/workflows/pc-job.yml');
+ if(w?.id!==r.workflow_id||w.path!==r.path||w.name!==r.name||w.state!=='active')return denied();
  const a=await getRun(r.id,r.run_attempt);
  if(!exactRepo(a?.repository)||a.head_repository?.id!==repoId||a.actor?.id!==ownerId||
  ['id','run_attempt','workflow_id','name','path','event','status','conclusion','head_sha'].some(k=>a[k]!==r[k]))return denied();
