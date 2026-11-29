@@ -876,3 +876,17 @@ Issue 정정 댓글: https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues
 - **#4785** 승인된 #4764 정책 전이 source manifest는 Main에 존재하고 Workflow blob pin도 소스 기준 일치. 그러나 실제 운영 Windows 설치·CAS·ACL·backup·receiver·lease readback 미확보. 기존 실패 Run 재실행 금지.
 - **#4734** 원래 issue-open request는 다섯 Job SKIPPED / Artifact 0이며 replay 금지. #4805는 새 read-only preflight source candidate이나 신규 test file 미실행 및 independent review 미완.
 - #4801/#4805/#4773에 최신 근거와 lifecycle 상태를 댓글로 반영. Feature branch 직접 수정, merge, 운영 설치/정책 변경 없음.
+
+
+### 2026-11-29 최신 브랜치 전수 재조회 — PR #4806/#4803 후속
+
+- Main remains `fe49c469af75cefa0353dc3cdd33c8eae2374d25`.
+- **#4801** latest canonical HEAD `748b6626e504737984482f7c851991f5aaf73d20`, 43 ahead / 0 behind. Independent CAS Ubuntu+Windows, Intake, Automation Status all PASS. No independent review; OPEN.
+- **#4803** latest HEAD `bacc5177893edbd5b8f0f525770c9a7308f8cc5d`, 8 ahead / 0 behind. A/B/C Policy CI `46274366020` + Intake `46274366007` PASS. Advisory-only DENY on missing installed host/hash evidence. No independent review; OPEN.
+- **#4806** new Draft successor for #4734 preflight; HEAD `102ac574d1d044f02423790b291d74f18849eaf8`, 5 ahead / 0 behind. Exact-head Intake `46274278979` and Windows Source `46274278992` PASS. Direct log read confirms preflight tests 30/30 PASS on Ubuntu and 30/30 PASS on Windows. Source-only; no operator host/ACL/live backup proof. No independent review; Draft/OPEN.
+- **#4805** predecessor preflight PR HEAD `7062b5afd45c30e49cedbfa71655d49c681cb361`, 2 ahead / 0 behind. Its green Intake run `46274260617` omitted its new `maintenance-preflight-readonly.test.mjs`; it is not a valid test result for that new module. #4806 overlaps/rebuilds its implementation and adds the missing test execution. Keep #4805 open temporarily as predecessor; close as superseded only after #4806 independently reviewed and merged and unique changes reconciled.
+- **#4802** remains 12 ahead / 1 behind Main, CI 3/3 pass, independent review absent; do not merge until synchronized and rerun.
+- **#4772** remains 24 ahead / 77 behind Main; Draft, hosted source only; do not merge.
+- **#4770/#4769/#4724/#4717** remain stale (104/104/346/292 commits behind respectively); preserve open status pending owner disposition/reconstruction.
+- #4785 operating-host policy install remains unverified; #4804 isolated Publisher read-only diagnostic is closed and is not operating-host proof.
+- All relevant latest findings were added to PR #4803, #4805, #4773 and issue #4734. No merge, host write, policy activation, Runner change, request replay, or branch owned by another feature maintainer modified by lifecycle manager.
