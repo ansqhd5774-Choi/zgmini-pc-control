@@ -155,6 +155,16 @@ export async function collectSevenDayInventory(now, request, limits = {}) {
   const pendingWindows = new Map();
   const verifiedIds = new Set();
   const windowKey = (from, to) => from + ':' + to;
+  const restoredCheckpoint = limits.checkpoint ? validateInventoryCheckpoint(limits.checkpoint) : null;
+  const checkpoint = restoredCheckpoint && restoredCheckpoint.from === isoTimestamp(startMs) && restoredCheckpoint.to === isoTimestamp(endMs) ? restoredCheckpoint : null;
+  if (checkpoint) {
+    partitions.push(...checkpoint.partitions);
+    for (const row of checkpoint.verifiedItems) { items.push(row); ids.add(row.id); verifiedIds.add(row.id); }
+    rowsSeen = items.length;
+    if (rowsSeen > maxRuns) fail('RUN_BUDGET_EXCEEDED');
+    for (const window of checkpoint.uncoveredWindows) pendingWindows.set(windowKey(Date.parse(window.from), Date.parse(window.to)), {from:Date.parse(window.from),to:Date.parse(window.to),depth:window.depth});
+  }
+
 
   const call = async resource => {
     if (requests >= maxApiRequests) fail('API_BUDGET_EXCEEDED');
@@ -241,7 +251,12 @@ export async function collectSevenDayInventory(now, request, limits = {}) {
   };
 
   try {
-    await scanWindow(startMs, endMs);
+    if (checkpoint) {
+      const windows = [...pendingWindows.values()].sort((a,b) => b.from-a.from);
+      for (const window of windows) await scanWindow(window.from, window.to, window.depth);
+    } else {
+      await scanWindow(startMs, endMs);
+    }
     items.sort((a, b) =>
       Date.parse(b.created_at) - Date.parse(a.created_at) || b.id - a.id);
     const partitionRuns = partitions.reduce((sum, part) => sum + part.count, 0);
@@ -333,14 +348,37 @@ export async function main(env = process.env) {
   const request = resource => githubRequest(resource, deadline, budget);
   const workflowStates = await readWorkflowStates(request);
   const workflowStateRequests = SCHEDULE_MONITOR_WORKFLOWS.length;
+  const checkpointPath = env.ZGMINI_CHECKPOINT_PATH;
+  const fs = await import('node:fs/promises');
+  let checkpoint = null;
+  let checkpointDiscardedReason = null;
+  if (checkpointPath) {
+    try { checkpoint = JSON.parse(await fs.readFile(checkpointPath, 'utf8')); validateInventoryCheckpoint(checkpoint); }
+    catch (error) {
+      if (error?.code !== 'ENOENT') {
+        checkpoint = null;
+        checkpointDiscardedReason = 'CHECKPOINT_RESTORE_REJECTED';
+        try { await fs.unlink(checkpointPath); } catch (unlinkError) { if (unlinkError?.code !== 'ENOENT') throw unlinkError; }
+      }
+    }
+  }
   const result = await collectSevenDayInventory(Date.now(), request, {
-    maxApiRequests: DEEP_INVENTORY_POLICY.maxApiRequests - workflowStateRequests
+    maxApiRequests: DEEP_INVENTORY_POLICY.maxApiRequests - workflowStateRequests,
+    checkpoint
   });
+  if (checkpointPath) {
+    if (!result.complete && result.checkpoint)
+      await fs.writeFile(checkpointPath, serializeInventoryCheckpoint(result.checkpoint), {encoding:'utf8', mode:0o600});
+    else {
+      try { await fs.unlink(checkpointPath); } catch (error) { if (error?.code !== 'ENOENT') throw error; }
+    }
+  }
   const summary = {
     schema: 'ZGMINI_WIDE_SCOUT_DEEP_INVENTORY_V1',
     sourceSha: env.GITHUB_SHA ?? null,
     complete: result.complete,
     reason: result.reason,
+    checkpointDiscardedReason,
     lookbackDays: result.lookbackDays,
     from: result.from,
     to: result.to,
