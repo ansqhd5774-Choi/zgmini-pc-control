@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {classifyPullRequestRisk,classifyComparedPullRequestRisk,classifyGitHubComparison} from '../ci-approval/pr-review-risk.mjs';
+import {classifyPullRequestRisk,classifyComparedPullRequestRisk,classifyGitHubComparison,observePullRequestRisk} from '../ci-approval/pr-review-risk.mjs';
 
 test('routine docs, tests and ordinary source require neither Owner decision nor independent review',()=>{
   for(const files of [['docs/guide.md'],['tests/widget.test.mjs'],['agent-handoff/read-only-observer.mjs']]){
@@ -76,4 +76,20 @@ test('GitHub compare adapter rejects stale, capped and incomplete evidence and c
  assert.equal(classifyGitHubComparison({...e,files:[{filename:'docs/guide.md',previous_filename:'ci-approval/owner-delegation.mjs',status:'renamed'}]},expected).risk,'SENSITIVE');
  for(const patch of [{status:'diverged'},{total_commits:2},{files:Array(300).fill(e.files[0])},{files:[{filename:'docs/guide.md',status:'renamed'}]}])
   assert.equal(classifyGitHubComparison({...e,...patch},expected).risk,'UNKNOWN');
+});
+
+test('live observer uses exact public API snapshots and rejects concurrent drift',async()=>{
+ const repository='ansqhd5774-Choi/zgmini-pc-control',base='a'.repeat(40),head='b'.repeat(40);
+ for(const drift of [false,true]){
+  let reads=0;
+  const fetchImpl=async url=>{
+   let data;
+   if(url.endsWith('/pulls/4747'))data={state:'open',base:{ref:'main',repo:{full_name:repository}},head:{sha:head,repo:{full_name:repository}}};
+   else if(url.endsWith('/branches/main'))data={commit:{sha:++reads===2&&drift?'c'.repeat(40):base}};
+   else {assert.ok(url.endsWith('/compare/'+base+'...'+head));data={base_commit:{sha:base},merge_base_commit:{sha:base},status:'ahead',behind_by:0,total_commits:1,commits:[{sha:head}],files:[{filename:'docs/guide.md',status:'modified'}]};}
+   return {ok:true,json:async()=>data};
+  };
+  assert.equal((await observePullRequestRisk({repository,number:4747,fetchImpl})).risk,drift?'UNKNOWN':'ROUTINE');
+ }
+ assert.equal((await observePullRequestRisk({repository,number:4747,fetchImpl:async()=>({ok:false})})).risk,'UNKNOWN');
 });
