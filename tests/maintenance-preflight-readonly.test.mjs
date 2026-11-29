@@ -216,13 +216,30 @@ function priorFixture(fn){
    const p=path.join(root,rel);fs.mkdirSync(path.dirname(p),{recursive:true});fs.writeFileSync(p,JSON.stringify(obj));
   }
   fs.mkdirSync(path.join(root,'backups'),{recursive:true});
-  const git=args=>{
+  const gitBlobSha=bytes=>{
+   const value=Buffer.isBuffer(bytes)?bytes:Buffer.from(bytes);
+   return createHash('sha1').update(Buffer.from('blob '+value.length+'\0')).update(value).digest('hex');
+  };
+  const git=(args,options={})=>{
    if(args[0]==='status')return Buffer.from('');
    if(args[0]==='branch')return Buffer.from('main');
    if(args[0]==='merge-base')return Buffer.from('');
    if(args[0]==='show'){
     const refPath=args[1].slice(args[1].indexOf(':')+1);
     return fs.readFileSync(path.join(repoRoot,refPath));
+   }
+   if(args[0]==='rev-parse'&&args[1]?.startsWith('HEAD:')){
+    const refPath=args[1].slice('HEAD:'.length);
+    const canonical=fs.readFileSync(path.join(repoRoot,refPath)).toString('utf8').replace(/\r\n/g,'\n');
+    return Buffer.from(gitBlobSha(Buffer.from(canonical)));
+   }
+   if(args[0]==='hash-object'&&args.includes('--stdin')){
+    const pathArg=args.find(value=>value.startsWith('--path='));
+    if(!pathArg)throw Error('HASH_OBJECT_PATH_REQUIRED');
+    // Model core.autocrlf=true for these JSON fixtures: the clean filter
+    // converts worktree CRLF to the canonical LF blob before hashing.
+    const input=Buffer.from(options.input??'').toString('utf8').replace(/\r\n/g,'\n');
+    return Buffer.from(gitBlobSha(Buffer.from(input)));
    }
    throw Error('UNEXPECTED_GIT_READ');
   };
@@ -256,6 +273,41 @@ test('pre-handoff rejects the already-target generation instead of treating it a
  assert.equal(result.status,'STATE_UNKNOWN');
  assert.equal(result.reason,'APPROVED_PRIOR_INSTALL_IDENTITY_MISMATCH');
 }));
+test('pre-handoff accepts CRLF approval worktree bytes when Git clean-filter blob matches',()=>priorFixture(x=>{
+ const crlfIo=new Proxy(fs,{get(target,key){
+  if(key==='readFileSync')return (file,...args)=>{
+   const bytes=fs.readFileSync(file,...args);
+   const value=String(file).split(String.fromCharCode(92)).join('/');
+   if(value.endsWith('approvals/maintenance-handoffs/f54118651c7e404e87261379c28de5294edc2b46.json')
+    ||value.endsWith('approvals/maintenance-handoffs/e588d2f42e49d5cad734ce6137ada510387810d4.json'))
+    return Buffer.from(bytes.toString('utf8').replace(/\r?\n/g,'\r\n'));
+   return bytes;
+  };
+  return target[key];
+ }});
+ const result=inspectPreHandoff({rootPath:x.root,repoRoot:x.repoRoot,platform:'win32',
+  env:{},startupPath:x.startupPath,
+  identify:()=> 'IDENTIFIED|'+x.proof.created+'|'+x.proof.session+'|'+x.proof.sid,
+  alive:()=>true,readGroups:()=> 'S-1-16-8192',git:x.git,acl:inertAcl,io:crlfIo});
+ assert.equal(result.status,'PRE_HANDOFF_READY',JSON.stringify(result));
+ assert.equal(result.executionAuthorized,false);
+ assert.equal(result.operationalWrites,0);
+ assert.equal(result.aclVerified,false);
+}));
+
+test('pre-handoff rejects target approval blob identity mismatch',()=>priorFixture(x=>{
+ const git=(args,options={})=>{
+  if(args[0]==='rev-parse'&&args[1]==='HEAD:approvals/maintenance-handoffs/f54118651c7e404e87261379c28de5294edc2b46.json')
+   return Buffer.from('0'.repeat(40));
+  return x.git(args,options);
+ };
+ const result=inspectPreHandoff({rootPath:x.root,repoRoot:x.repoRoot,platform:'win32',
+  env:{},startupPath:x.startupPath,identify:()=>'',alive:()=>true,
+  readGroups:()=> 'S-1-16-8192',git,acl:inertAcl});
+ assert.equal(result.status,'STATE_UNKNOWN');
+ assert.equal(result.reason,'APPROVAL_CHECKOUT_BYTES_MISMATCH');
+}));
+
 test('pre-handoff rejects superseded prior workflow pin',()=>priorFixture(x=>{
  const p=path.join(x.root,'MAINTENANCE_INSTALL.json');
  x.manifest.ciControllerBPolicy.workflowBlobSha='de8959f3bca02f50da5d1459290d21410bac1f5d';
@@ -267,11 +319,11 @@ test('pre-handoff rejects superseded prior workflow pin',()=>priorFixture(x=>{
  assert.equal(result.reason,'APPROVED_PRIOR_INSTALL_IDENTITY_MISMATCH');
 }));
 
-test('pre-handoff rejects prior approval bytes that differ from Main',()=>priorFixture(x=>{
- const git=args=>{
-  if(args[0]==='show'&&args[1]==='HEAD:approvals/maintenance-handoffs/e588d2f42e49d5cad734ce6137ada510387810d4.json')
-   return Buffer.from('{}');
-  return x.git(args);
+test('pre-handoff rejects prior approval blob identity that differs from Main',()=>priorFixture(x=>{
+ const git=(args,options={})=>{
+  if(args[0]==='rev-parse'&&args[1]==='HEAD:approvals/maintenance-handoffs/e588d2f42e49d5cad734ce6137ada510387810d4.json')
+   return Buffer.from('0'.repeat(40));
+  return x.git(args,options);
  };
  const result=inspectPreHandoff({rootPath:x.root,repoRoot:x.repoRoot,platform:'win32',
   env:{},startupPath:x.startupPath,identify:()=>'',alive:()=>true,
