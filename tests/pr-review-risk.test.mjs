@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {classifyPullRequestRisk} from '../ci-approval/pr-review-risk.mjs';
+import {classifyPullRequestRisk,classifyComparedPullRequestRisk,classifyGitHubComparison,observePullRequestRisk} from '../ci-approval/pr-review-risk.mjs';
 
 test('routine docs, tests and ordinary source require neither Owner decision nor independent review',()=>{
   for(const files of [['docs/guide.md'],['tests/widget.test.mjs'],['agent-handoff/read-only-observer.mjs']]){
@@ -55,4 +55,52 @@ test('Windows path separators are normalized before sensitivity classification',
 
 test('approval directory documentation alone does not require Owner decision',()=>{
  for(const p of ['ci-approval/README.md','ci-approval/docs/guide.md'])assert.equal(classifyPullRequestRisk([p]).ownerDecisionRequired,false);
+});
+
+test('normalized traversal and absolute paths fail closed',()=>{
+ for(const p of ['..\\escape','\\root\\file','C:\\file','a//b','a/./b','a/\u0000b'])assert.equal(classifyPullRequestRisk([p]).valid,false);
+});
+test('comparison must bind exact current base and head and complete file count',()=>{
+ const expected={baseSha:'a'.repeat(40),headSha:'b'.repeat(40)};
+ const e={...expected,complete:true,behindBy:0,fileCount:1,files:['docs/guide.md']};
+ assert.equal(classifyComparedPullRequestRisk(e,expected).risk,'ROUTINE');
+ for(const patch of [{baseSha:'c'.repeat(40)},{headSha:'c'.repeat(40)},{complete:false},{behindBy:-1},{fileCount:2}])
+  assert.equal(classifyComparedPullRequestRisk({...e,...patch},expected).risk,'UNKNOWN');
+ assert.equal(classifyComparedPullRequestRisk(e,expected,{existingIndependentReviewRequired:true}).independentReviewRequired,true);
+});
+
+test('GitHub compare adapter rejects stale, capped and incomplete evidence and checks renamed paths',()=>{
+ const expected={baseSha:'a'.repeat(40),headSha:'b'.repeat(40)};
+ const e={base_commit:{sha:expected.baseSha},merge_base_commit:{sha:expected.baseSha},status:'ahead',behind_by:0,total_commits:1,commits:[{sha:expected.headSha}],files:[{filename:'docs/guide.md',status:'modified'}]};
+ assert.equal(classifyGitHubComparison(e,expected).risk,'ROUTINE');
+ assert.equal(classifyGitHubComparison({...e,files:[{filename:'docs/guide.md',previous_filename:'ci-approval/owner-delegation.mjs',status:'renamed'}]},expected).risk,'SENSITIVE');
+ for(const patch of [{status:'diverged'},{total_commits:2},{files:Array(300).fill(e.files[0])},{files:[{filename:'docs/guide.md',status:'renamed'}]}])
+  assert.equal(classifyGitHubComparison({...e,...patch},expected).risk,'UNKNOWN');
+});
+
+test('live observer uses exact public API snapshots and rejects concurrent drift',async()=>{
+ const repository='ansqhd5774-Choi/zgmini-pc-control',base='a'.repeat(40),head='b'.repeat(40);
+ for(const drift of [false,true]){
+  let reads=0;
+  const fetchImpl=async url=>{
+   let data;
+   if(url.endsWith('/pulls/4747'))data={state:'open',base:{ref:'main',repo:{full_name:repository}},head:{sha:head,repo:{full_name:repository}}};
+   else if(url.endsWith('/branches/main'))data={commit:{sha:++reads===2&&drift?'c'.repeat(40):base}};
+   else {assert.ok(url.endsWith('/compare/'+base+'...'+head));data={base_commit:{sha:base},merge_base_commit:{sha:base},status:'ahead',behind_by:0,total_commits:1,commits:[{sha:head}],files:[{filename:'docs/guide.md',status:'modified'}]};}
+   return {ok:true,json:async()=>data};
+  };
+  assert.equal((await observePullRequestRisk({repository,number:4747,fetchImpl})).risk,drift?'UNKNOWN':'ROUTINE');
+ }
+ assert.equal((await observePullRequestRisk({repository,number:4747,fetchImpl:async()=>({ok:false})})).risk,'UNKNOWN');
+});
+
+test('diverged PR has advisory risk without granting integration readiness',()=>{
+ const expected={baseSha:'a'.repeat(40),headSha:'b'.repeat(40)};
+ const e={base_commit:{sha:expected.baseSha},merge_base_commit:{sha:'c'.repeat(40)},status:'diverged',behind_by:9,total_commits:1,commits:[{sha:expected.headSha}],files:[{filename:'docs/guide.md',status:'modified'}]};
+ const r=classifyGitHubComparison(e,expected,{existingIndependentReviewRequired:true});
+ assert.equal(r.risk,'ROUTINE');
+ assert.equal(r.advisoryOnly,true);
+ assert.equal(r.baseBehindBy,9);
+ assert.equal(r.requiresIntegrationCheck,true);
+ assert.equal(r.independentReviewRequired,true);
 });
