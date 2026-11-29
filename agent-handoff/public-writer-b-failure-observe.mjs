@@ -26,3 +26,17 @@ export async function observePublicWriterB({event,env,getWorkflow,getRun,getJobs
  return outcome('RECEIPT_VERIFICATION_REQUIRED');
  }catch{return outcome('EVIDENCE_UNVERIFIED');}
 }
+
+ // Receipt shape alone is not authenticated provenance or installation proof.
+export function classifyWriterBReceipt({comments,runId,issueNumber,botId}={}){
+ if(!Number.isSafeInteger(runId)||runId<1||!Number.isSafeInteger(issueNumber)||issueNumber<1||
+ !Number.isSafeInteger(botId)||botId<1||!Array.isArray(comments)||comments.length>500)return outcome('EVIDENCE_UNVERIFIED');
+ const origin='https://api.github.com/repos/'+REPO+'/issues/'+issueNumber;
+ const rejection='<!-- zgmini-writer-b-request-rejected:'+runId+' -->\nWriter B request: **REJECTED_BEFORE_PC** (WRITER_B_REQUEST_CONTRACT_STOP)\nPC_INSTALL: NOT_EXECUTED; RESULT_PAIR: NOT_CREATED_INVALID_REQUEST\nRUN_ID: '+runId+'; RETRY: NO_REEXECUTE\n';
+ const candidates=comments.filter(c=>c?.user?.login==='github-actions[bot]'&&c.user.id===botId&&c.user.type==='Bot'&&c.issue_url===origin&&typeof c.body==='string'&&c.body.length<=4096&&c.body.split('\n').includes('RUN_ID: '+runId+'; RETRY: NO_REEXECUTE')&&(/^<!-- zgmini-writer-b-install:[a-f0-9-]{36} -->\n/.test(c.body)||c.body.startsWith('<!-- zgmini-writer-b-request-rejected:')));
+ if(candidates.length!==1)return outcome('EVIDENCE_UNVERIFIED');
+ const body=candidates[0].body;
+ if(body===rejection)return outcome('REJECTION_RECEIPT_OBSERVED');
+ if(!/^<!-- zgmini-writer-b-install:[a-f0-9-]{36} -->\n/.test(body)||!body.includes('DELIVERY: RESULT_PAIR_READBACK_VERIFIED\n')||!/^RESULT_CREATED: [0-2]\/2; RESULT_READBACK: 2\/2$/m.test(body))return outcome('EVIDENCE_UNVERIFIED');
+ return outcome('RESULT_PAIR_VERIFICATION_REQUIRED');
+}
