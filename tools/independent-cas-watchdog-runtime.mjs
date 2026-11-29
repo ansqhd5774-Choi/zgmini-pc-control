@@ -6,7 +6,7 @@ import {pathToFileURL} from 'node:url';
 import {processIndependentCasReadOnly} from './independent-cas-readonly-dispatch.mjs';
 import {observeLocalCas} from './independent-cas-local-observation.mjs';
 import {verifyIndependentCasBundle,independentCasFiles} from './independent-cas-bundle-verifier.mjs';
-import {ensureTrustedIndependentCasDirectory} from './independent-cas-receipt-store.mjs';
+
 const REPO='ansqhd5774-Choi/zgmini-pc-control',REPO_ID=1442936296;
 const OWNER='ansqhd5774-Choi',OWNER_ID=327938088;
 const TITLE='pc-independent-cas-readonly';
@@ -17,7 +17,7 @@ const maintenance='E:/ZGmini/automation/pc-maintenance';
 const home='E:/ZGmini/automation/pc-watchdog';
 const gh='C:/Program Files/GitHub CLI/gh.exe';
 const safe=(status,code)=>({status,code,executionAuthorized:false});
-const POLICY_KEYS=Object.freeze(['schema','scope','enabled','repository','repositoryId','ownerId','bundleManifest','bundleManifestSha256']);
+const POLICY_KEYS=Object.freeze(['schema','scope','enabled','repository','repositoryId','ownerId','bundleManifest','bundleManifestSha256','receiptPathAclSha256']);
 function validInstalledPolicy(installed){
  const policy=installed?.independentCasPolicy;
  return installed?.scope===WATCHDOG_SCOPE&&
@@ -43,7 +43,7 @@ function validInstalledPolicy(installed){
    entry.path===independentCasFiles[i]&&/^[a-f0-9]{64}$/.test(entry.sha256??''))&&
   /^[a-f0-9]{64}$/.test(policy.bundleManifestSha256??'')&&
   createHash('sha256').update(Buffer.from(JSON.stringify(policy.bundleManifest))).digest('hex')===
-   policy.bundleManifestSha256;
+   /^[a-f0-9]{64}$/.test(policy.receiptPathAclSha256??'')&&\n  policy.bundleManifestSha256;
 }
 function ghJson(args,run=execFileSync){
  const raw=run(gh,['api',...args],{encoding:'utf8',windowsHide:true,timeout:20000,maxBuffer:2*1024*1024});
@@ -73,10 +73,51 @@ export function readAuthenticatedIndependentCasRequest({run=execFileSync}={}){
    issues:[issue],readerVerified:true,executionAuthorized:false};
  }catch{return {status:'UNKNOWN',code:'GITHUB_READER_UNAVAILABLE',executionAuthorized:false};}
 }
-function trustedReceiptDirectory(){
- return ensureTrustedIndependentCasDirectory(path.join(home,'independent-cas-receipts'),'E:/ZGmini');
+const RECEIPT_TRUSTED_PATHS=Object.freeze([
+ 'E:/ZGmini','E:/ZGmini/automation','E:/ZGmini/automation/pc-watchdog',
+ 'E:/ZGmini/automation/pc-watchdog/independent-cas-receipts'
+]);
+export function readTrustedReceiptAclDigest({run=execFileSync}={}){
+ try{
+  const script=String.raw`$ErrorActionPreference='Stop'
+$paths=@('E:\\ZGmini','E:\\ZGmini\\automation','E:\\ZGmini\\automation\\pc-watchdog','E:\\ZGmini\\automation\\pc-watchdog\\independent-cas-receipts')
+$rows=@(foreach($p in $paths){
+  $item=Get-Item -LiteralPath $p -Force
+  if(-not $item.PSIsContainer -or (($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0)){ throw 'RECEIPT_PATH_REPARSE_POINT' }
+  $acl=Get-Acl -LiteralPath $p
+  [pscustomobject]@{path=$p;sddl=$acl.GetSecurityDescriptorSddlForm([Security.AccessControl.AccessControlSections]::All)}
+})
+ConvertTo-Json -InputObject $rows -Compress`;
+  const raw=run('C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe',
+   ['-NoProfile','-NonInteractive','-Command',script],
+   {encoding:'utf8',windowsHide:true,timeout:10000,maxBuffer:32768});
+  if(typeof raw!=='string'||Buffer.byteLength(raw)>32768)return {status:'UNKNOWN',code:'RECEIPT_ACL_READ_INVALID'};
+  const rows=JSON.parse(raw);
+  if(!Array.isArray(rows)||rows.length!==RECEIPT_TRUSTED_PATHS.length)return {status:'UNKNOWN',code:'RECEIPT_ACL_CHAIN_INCOMPLETE'};
+  const canonical=[];
+  for(let i=0;i<rows.length;i++){
+   const row=rows[i];
+   if(row?.path!==RECEIPT_TRUSTED_PATHS[i]||typeof row.sddl!=='string'||
+      row.sddl.length<20||row.sddl.length>8192||/[\\r\\n\\0]/.test(row.sddl))
+    return {status:'UNKNOWN',code:'RECEIPT_ACL_CHAIN_INVALID'};
+   canonical.push({path:row.path,sddl:row.sddl});
+  }
+  return {status:'OBSERVED',code:'RECEIPT_ACL_CHAIN_OBSERVED',
+   sha256:createHash('sha256').update(Buffer.from(JSON.stringify(canonical))).digest('hex')};
+ }catch{return {status:'UNKNOWN',code:'RECEIPT_ACL_READ_UNAVAILABLE'};}
 }
-export async function pollIndependentCasReadOnly({installed,isAlive,run=execFileSync,observe=observeLocalCas}={}){
+function trustedReceiptDirectory(policy,{run=execFileSync,io=fs,readAcl=readTrustedReceiptAclDigest}={}){
+ const acl=readAcl({run});
+ if(acl?.status!=='OBSERVED'||acl.sha256!==policy?.receiptPathAclSha256)
+  throw Error('RECEIPT_ACL_PIN_MISMATCH');
+ const directory=RECEIPT_TRUSTED_PATHS.at(-1);
+ for(const target of RECEIPT_TRUSTED_PATHS){
+  const st=io.lstatSync(target);
+  if(!st.isDirectory()||st.isSymbolicLink())throw Error('RECEIPT_DIRECTORY_UNTRUSTED');
+ }
+ return directory;
+}
+export async function pollIndependentCasReadOnly({installed,isAlive,run=execFileSync,observe=observeLocalCas,io=fs,readAcl=readTrustedReceiptAclDigest}={}){
  try{
   const policy=installed?.independentCasPolicy;
   if(!validInstalledPolicy(installed))
@@ -89,9 +130,9 @@ export async function pollIndependentCasReadOnly({installed,isAlive,run=execFile
   const bundle=verifyIndependentCasBundle({root:control,manifest:policy.bundleManifest,
    expectedManifestSha256:policy.bundleManifestSha256});
   if(bundle.status!=='PASS')return safe('BLOCKED',bundle.code);
+  const receiptDirectory=trustedReceiptDirectory(policy,{run,io,readAcl});
   const admission=readAuthenticatedIndependentCasRequest({run});
   if(admission.status!=='ADMITTED')return admission;
-  const receiptDirectory=trustedReceiptDirectory();
   const result=await processIndependentCasReadOnly({
    ...admission,receiptDirectory,trustedRoot:'E:/ZGmini',at:new Date().toISOString(),
    observe:({request,identity})=>observe({request,identity,root:maintenance,
