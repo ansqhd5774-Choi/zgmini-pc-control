@@ -15,6 +15,29 @@ test('completed request is never observed or executed again',async t=>{
  const second=await processIndependentCasReadOnly({...x,observe});
  assert.notEqual(second.status,'PASS');assert.equal(calls,1);
 });
+test('changed ACL/path pin blocks before creating a running claim',async t=>{
+ const x=fixture(t);let observed=0;
+ const result=await processIndependentCasReadOnly({...x,
+  verifyTrustedPath:()=>false,
+  observe:async()=>{observed++;return {status:'PASS',code:'READONLY_CAS_OBSERVED',executionAuthorized:false};}
+ });
+ assert.equal(result.status,'BLOCKED');
+ assert.equal(result.code,'RECEIPT_TRUST_CHANGED_BEFORE_CLAIM');
+ assert.equal(observed,0);
+ assert.deepEqual(fs.readdirSync(x.receiptDirectory),[]);
+});
+test('changed ACL/path pin after observation prevents terminal receipt write',async t=>{
+ const x=fixture(t);let trustChecks=0,observed=0;
+ const result=await processIndependentCasReadOnly({...x,
+  verifyTrustedPath:()=>++trustChecks===1,
+  observe:async()=>{observed++;return {status:'PASS',code:'READONLY_CAS_OBSERVED',executionAuthorized:false};}
+ });
+ assert.equal(result.status,'UNKNOWN');
+ assert.equal(result.code,'RECEIPT_TRUST_CHANGED_AFTER_OBSERVATION');
+ assert.equal(observed,1);
+ assert.equal(fs.existsSync(path.join(x.receiptDirectory,request.requestId+'.json')),true);
+ assert.equal(fs.existsSync(path.join(x.receiptDirectory,request.requestId+'.result.json')),false);
+});
 test('running claim blocks duplicate dispatcher',async t=>{
  const x=fixture(t);const observe=async()=>({status:'PASS',code:'READONLY_CAS_OBSERVED',executionAuthorized:false});
  // A first observer failure still finalizes UNKNOWN; the durable claim prevents a second pass.
