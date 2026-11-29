@@ -39,3 +39,16 @@ export function classifyComparedPullRequestRisk(evidence, expected, options={}) 
     return classifyPullRequestRisk(null,options);
   return classifyPullRequestRisk(evidence.files,options);
 }
+
+// GitHub compare responses expose at most 300 changed files. At the cap,
+// completeness is ambiguous; renamed paths must include both names.
+export function classifyGitHubComparison(compare, expected, options={}) {
+  const files=compare?.files;
+  if(compare?.merge_base_commit?.sha!==expected?.baseSha||compare?.base_commit?.sha!==expected?.baseSha||
+     !Array.isArray(files)||files.length>=300||compare?.status!=='ahead'||
+     !Array.isArray(compare?.commits)||compare.commits.at(-1)?.sha!==expected?.headSha||
+     compare.total_commits!==compare.commits.length||files.some(f=>!f||typeof f.filename!=='string'||(f.status==='renamed'&&typeof f.previous_filename!=='string')))
+    return classifyPullRequestRisk(null,options);
+  const paths=files.flatMap(f=>f.status==='renamed'?[f.filename,f.previous_filename]:[f.filename]);
+  return classifyComparedPullRequestRisk({baseSha:compare.base_commit.sha,headSha:compare.commits.at(-1).sha,complete:true,behindBy:compare.behind_by,fileCount:paths.length,files:paths},expected,options);
+}
