@@ -43,3 +43,5 @@ The active `ZGMINI-main-safety` ruleset (ID `28112009`) targets the default bran
 ## Current known case: PR #4744
 
 PR #4744 changes only the hosted-runner provenance input for read-only observers. It does not itself change permissions, operational authority, PC execution, installation, approval policy, or secrets. It is routine/read-only observer maintenance and does not require an additional independent review under this policy unless an existing repository rule or named pre-existing policy explicitly requires one.
+
+Directory membership alone is not an approval obligation for explicit documentation-only paths. Executable approval and evidence trust-boundary changes retain the existing authorization requirement; an explicit Owner instruction authorizing a specific PR satisfies that decision without a second confirmation.

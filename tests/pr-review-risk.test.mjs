@@ -52,3 +52,7 @@ test('Windows path separators are normalized before sensitivity classification',
   assert.equal(r.ownerDecisionRequired,true);
   assert.equal(r.independentReviewRequired,false);
 });
+
+test('approval directory documentation alone does not require Owner decision',()=>{
+ for(const p of ['ci-approval/README.md','ci-approval/docs/guide.md'])assert.equal(classifyPullRequestRisk([p]).ownerDecisionRequired,false);
+});

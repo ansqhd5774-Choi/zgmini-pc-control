@@ -14,7 +14,7 @@ export function classifyPullRequestRisk(files, options={}) {
   }
   const normalized=files.map(f=>f.split(String.fromCharCode(92)).join('/'));
   const sensitive=normalized.some(f=>
-    SENSITIVE.test(f)||AUTH_FILES.has(f)||f.startsWith('ci-approval/')||
+    (!/^ci-approval\/(?:README\.md|docs\/[a-zA-Z0-9_-]+\.md)$/.test(f)&&SENSITIVE.test(f))||AUTH_FILES.has(f)||(f.startsWith('ci-approval/')&& !/^ci-approval\/(?:README\.md|docs\/[a-zA-Z0-9_-]+\.md)$/.test(f))||
     f.startsWith('approvals/')||f.startsWith('controller/')||
     f.startsWith('sidecar-b/')||
     (f.startsWith('.github/workflows/')&&/(approval|deploy|release|writer|pc-job|controller)/i.test(f))

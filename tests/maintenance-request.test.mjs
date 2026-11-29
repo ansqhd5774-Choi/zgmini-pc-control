@@ -703,11 +703,11 @@ test('Owner submission scope still rejects changed workflow and changed effect b
  await assert.rejects(submitExistingControllerApprovalFromCi(f.input,f.ports),/MISMATCH/);assert.equal(f.posts,0);assert.equal(f.saved,null);}
 });
 
-test('approval CI resolver accepts artifact-backed regression evidence only through explicit read-only ports',async()=>{
+test('approval CI resolver rejects artifact-only evidence without authoritative candidate job verification',async()=>{
  const {resolveControllerApprovalCI}=await import('../tools/maintenance-request.mjs');
  const head='a'.repeat(40),run={id:77,head_sha:head,workflow_id:434245006,repository:{full_name:'ansqhd5774-Choi/zgmini-pc-control'},status:'completed',conclusion:'success',run_attempt:1};
  const calls=[];
- const result=await resolveControllerApprovalCI('https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/9',{
+ await assert.rejects(()=>resolveControllerApprovalCI('https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/9',{
   readApprovalPr:async()=>({number:9,merged:true,state:'closed',draft:false,base:{ref:'main',repo:{full_name:'ansqhd5774-Choi/zgmini-pc-control'}},head:{repo:{full_name:'ansqhd5774-Choi/zgmini-pc-control'},sha:head}}),
   listRuns:async()=>({workflow_runs:[]}),readRun:async id=>(calls.push(id),run),
   regressionArtifactPorts:{
@@ -717,9 +717,8 @@ test('approval CI resolver accepts artifact-backed regression evidence only thro
    readSummary:async()=>({schema:'zgmini.regression-evidence.v1',repository:'ansqhd5774-Choi/zgmini-pc-control',commit:head,runId:77,runAttempt:1,testContractSha256:'b'.repeat(64),conclusion:'success'}),
    readTestContractSha256:async()=> 'b'.repeat(64),now:Date.parse('2026-11-29T00:00:00Z')
   }
- });
- assert.deepEqual(result,{approvalPr:9,headSha:head,runId:77});
- assert.deepEqual(calls,[77]);
+ }),/MAINTENANCE_CI_SUCCESS_NOT_FOUND/);
+ assert.deepEqual(calls,[]);
 });
 test('approval CI resolver does not accept artifact evidence from unreviewed workflow IDs',async()=>{
  const {discoverReusableRegressionArtifactEvidence}=await import('../ci-approval/source-ci-contract.mjs');

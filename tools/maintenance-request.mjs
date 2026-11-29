@@ -95,7 +95,7 @@ export async function resolveControllerApprovalCI(approvalRef,{runId,readRun,lis
     !/^[a-f0-9]{40}$/.test(pr.head?.sha??''))
   fail('MAINTENANCE_CI_APPROVAL_SOURCE_MISMATCH');
  const matches=run=>matchesLegacySourceCI(run,pr.head.sha);
- let artifactEvidenceRunId;
+
  // A main approval publication may not carry a source CI run ID. Find
  // positive evidence for its exact PR head, then independently re-read it.
  if(runId===undefined){
@@ -107,15 +107,11 @@ export async function resolveControllerApprovalCI(approvalRef,{runId,readRun,lis
    const candidate=await discoverCandidateSourceEvidence({headSha:pr.head.sha,contract:candidateContract,getJson:candidateGetJson});
    if(candidate)runId=candidate.runId;
   }
-  if(runId===undefined&&regressionArtifactPorts&&typeof regressionArtifactPorts.listRuns==='function'){
-   const candidate=await discoverReusableRegressionArtifactEvidence({headSha:pr.head.sha,...regressionArtifactPorts});
-   if(candidate){runId=candidate.runId;artifactEvidenceRunId=candidate.runId;}
-  }
   if(runId===undefined)fail('MAINTENANCE_CI_SUCCESS_NOT_FOUND');
  }
  const run=await readRun(runId);
  if(run?.id!==runId)fail('MAINTENANCE_CI_APPROVAL_SOURCE_MISMATCH');
- if(!matches(run)&&!(artifactEvidenceRunId===run.id&&run.head_sha===pr.head.sha&&run.repository?.full_name===CONTROL_REPOSITORY&&run.workflow_id===434245006)){
+ if(!matches(run)){
   if(!candidateContract||typeof candidateGetJson!=='function'||!await readCandidateSourceEvidence({runId,headSha:pr.head.sha,contract:candidateContract,...createCandidateEvidencePorts(candidateGetJson)}))
    fail('MAINTENANCE_CI_APPROVAL_SOURCE_MISMATCH');
  }
