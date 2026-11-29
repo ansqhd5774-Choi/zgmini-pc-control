@@ -828,3 +828,10 @@ Issue 정정 댓글: https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues
 - #4533에 위 exact HEAD CI, Main 비교, stale PR, #4785 blocker 분류를 기록.
 - 실패·cancelled·skipped를 서로 다른 상태로 유지. 과거 SHA 실패를 최신 HEAD 실패로 계산하지 않음.
 - 운영 PC, Runner, Writer, Controller, Actions variables/secrets, installed policy, Schedule, Ruleset 변경 0건.
+
+
+### #4785 — Controller B Public V2 policy handoff 후속 상태 정정
+- #4764 Owner-approved exact policy-only handoff PR is MERGED. Main manifest: `approvals/maintenance-handoffs/3bef39966e43994152950dd821c24871cd83a1bc.json`, blob `f38ea8e64ab4461da164764ba57a7db8d733382f`.
+- Independently read current Main branch `fe49c469af75cefa0353dc3cdd33c8eae2374d25` Git tree: actual `.github/workflows/ci-approval-controller-b.yml` blob `de8959f3bca02f50da5d1459290d21410bac1f5d`, matching the new handoff's target workflow pin.
+- This resolves the source-side identity target and supplies the already approved handoff manifest, but does **not** prove host installation. The manifest explicitly records fresh Windows preflight NOT PERFORMED and installed MAINTENANCE_INSTALL.json/runtime/startup/ACL/backup/receiver/lease/recovery-marker state NOT re-read.
+- #4785 remains OPEN for the exact Windows operator preflight, existing CAS/backup checks, one authorized handoff execution, and independent installed-policy/runtime/ACL/backup/receiver readback. No Publisher dispatch, old Run retry, Actions variable change, or policy edit performed in this lifecycle task.
