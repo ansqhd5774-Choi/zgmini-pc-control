@@ -64,15 +64,72 @@ export function exactReviewedIntakeWorkflow(file){
   .update(bytes).digest('hex');
  return gitBlob===INTAKE_WORKFLOW_BLOB;
 }
+// Historical Source-CI proof contract retained for installed Native A/Writer
+// candidate evaluators. It is not a live event subscription and cannot authorize
+// execution; the retired workflow identity remains historical-only.
+const LEGACY_SOURCE_WORKFLOW_ID=416355595;
+const LEGACY_SOURCE_PATH='.github/workflows/controller-maintenance-source-tests.yml';
+const LEGACY_SOURCE_BLOB='b6507d1efbd87b44eb1752f4ec6ec43e87260776';
+export const PUBLIC_SOURCE_CI=Object.freeze({
+ id:LEGACY_SOURCE_WORKFLOW_ID,path:LEGACY_SOURCE_PATH,blobSha:LEGACY_SOURCE_BLOB
+});
+function validLegacyRun(r){
+ return isId(r?.id)&&isId(r.run_attempt)&&r.workflow_id===LEGACY_SOURCE_WORKFLOW_ID&&
+  r.path===LEGACY_SOURCE_PATH&&r.event==='pull_request'&&isSha(r.head_sha)&&
+  r.status==='completed'&&r.conclusion==='success'&&isPublicRepo(r.repository)&&
+  r.head_repository?.id===REPO_ID&&r.head_repository.full_name===REPO;
+}
+function exactLegacyJobs(data,runId){
+ if(!data||data.total_count!==3||!Array.isArray(data.jobs)||data.jobs.length!==3)return false;
+ const pub=data.jobs.filter(j=>j?.name==='public-source-only');
+ const priv=data.jobs.filter(j=>j?.name==='source-only');
+ const parser=data.jobs.filter(j=>j?.name==='successor-windows-powershell-parse');
+ if(pub.length!==1||priv.length!==1||parser.length!==1)return false;
+ const [job]=pub,[privateJob]=priv,[parserJob]=parser;
+ if(!isId(job.id)||job.run_id!==runId||job.status!=='completed'||job.conclusion!=='success'||
+    !Array.isArray(job.steps)||!isId(privateJob.id)||privateJob.run_id!==runId||
+    privateJob.status!=='completed'||privateJob.conclusion!=='skipped'||
+    !isId(parserJob.id)||parserJob.run_id!==runId||parserJob.status!=='completed'||
+    parserJob.conclusion!=='success'||!Array.isArray(parserJob.steps))return false;
+ for(const name of [
+  'Verify exact public source-only event origin',
+  'Verify public source/runner isolation and deferred B approval'
+ ]){
+  const steps=job.steps.filter(x=>x?.name===name);
+  if(steps.length!==1||steps[0].status!=='completed'||steps[0].conclusion!=='success')return false;
+ }
+ const parse=parserJob.steps.filter(x=>x?.name==='Parse activated successor operator packet with Windows PowerShell 5.1');
+ return parse.length===1&&parse[0].status==='completed'&&parse[0].conclusion==='success';
+}
+function exactLegacyWorkflow(file){
+ if(file?.type!=='file'||file.path!==LEGACY_SOURCE_PATH||file.encoding!=='base64'||
+    file.sha!==LEGACY_SOURCE_BLOB||typeof file.content!=='string'||file.content.length>200000)return false;
+ const bytes=Buffer.from(file.content,'base64');
+ if(bytes.length<1||bytes.length>120000)return false;
+ const blob=createHash('sha1').update(Buffer.from('blob '+bytes.length)).update(Buffer.from([0])).update(bytes).digest('hex');
+ return blob===LEGACY_SOURCE_BLOB;
+}
 export function inspectPublicSourceRunEvidence({run,jobs,workflow}={}){
- if(!validRun(run))
-  return result('EVIDENCE_MISSING','PUBLIC_INTAKE_REGRESSION_API_MISMATCH');
- if(!exactIntakeJobProof(jobs,run.id))
-  return result('EVIDENCE_MISSING','PUBLIC_INTAKE_REGRESSION_JOB_EVIDENCE_UNVERIFIED');
- if(!exactReviewedIntakeWorkflow(workflow))
-  return result('EVIDENCE_MISSING','PUBLIC_INTAKE_REGRESSION_WORKFLOW_BLOB_UNVERIFIED');
+ if(!validLegacyRun(run))return result('EVIDENCE_MISSING','PUBLIC_CI_COMPLETION_API_MISMATCH');
+ if(!exactLegacyJobs(jobs,run.id))return result('EVIDENCE_MISSING','PUBLIC_CI_COMPLETION_JOB_EVIDENCE_UNVERIFIED');
+ if(!exactLegacyWorkflow(workflow))return result('EVIDENCE_MISSING','PUBLIC_CI_COMPLETION_WORKFLOW_BLOB_UNVERIFIED');
+ return Object.freeze({
+  schema:'ZGMINI_CI_PUBLIC_SOURCE_COMPLETION_READONLY_V1',
+  state:'OBSERVED_ONLY',code:'PUBLIC_CI_COMPLETION_SOURCE_OBSERVED',
+  sourceOnly:true,approvalVerified:false,canPublish:false,canExecute:false,
+  selfHostedAuthorized:false,controllerBAuthorized:false,operationalWrites:0,
+  providerCalls:0,d1Writes:0,runId:run.id,attempt:run.run_attempt,
+  headSha:run.head_sha,workflowId:LEGACY_SOURCE_WORKFLOW_ID,
+  sourceJobId:jobs.jobs.find(j=>j.name==='public-source-only').id,
+  reviewedWorkflowBlobSha:LEGACY_SOURCE_BLOB
+ });
+}
+export function inspectPublicIntakeRegressionEvidence({run,jobs,workflow}={}){
+ if(!validRun(run))return result('EVIDENCE_MISSING','PUBLIC_INTAKE_REGRESSION_API_MISMATCH');
+ if(!exactIntakeJobProof(jobs,run.id))return result('EVIDENCE_MISSING','PUBLIC_INTAKE_REGRESSION_JOB_EVIDENCE_UNVERIFIED');
+ if(!exactReviewedIntakeWorkflow(workflow))return result('EVIDENCE_MISSING','PUBLIC_INTAKE_REGRESSION_WORKFLOW_BLOB_UNVERIFIED');
  const job=jobs.jobs.find(j=>j.name==='regression');
- return result('OBSERVED_ONLY','PUBLIC_INTAKE_REGRESSION_OBSERVED', {
+ return result('OBSERVED_ONLY','PUBLIC_INTAKE_REGRESSION_OBSERVED',{
   runId:run.id,attempt:run.run_attempt,headSha:run.head_sha,
   workflowId:INTAKE_WORKFLOW_ID,regressionJobId:job.id,
   reviewedWorkflowBlobSha:INTAKE_WORKFLOW_BLOB
@@ -96,7 +153,7 @@ export async function observePublicSourceCompletion({event,env,getRun,getJobs,ge
   const [jobs,workflow]=await Promise.all([
    getJobs(run.id,run.run_attempt),getWorkflow(INTAKE_PATH,run.head_sha)
   ]);
-  return inspectPublicSourceRunEvidence({run,jobs,workflow});
+  return inspectPublicIntakeRegressionEvidence({run,jobs,workflow});
  }catch{return result('EVIDENCE_MISSING','PUBLIC_INTAKE_REGRESSION_API_READ_FAILED');}
 }
 export async function runPublicSourceCompletion(env=process.env){
