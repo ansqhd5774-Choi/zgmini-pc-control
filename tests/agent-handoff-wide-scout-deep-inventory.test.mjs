@@ -268,7 +268,7 @@ test('manual deep workflow remains Owner-only, read-only and unscheduled', () =>
 
 test('CLI subprocess rejects incomplete inventory and emits evidence without network', () => {
   const entry = fileURLToPath(new URL('../agent-handoff/wide-scout-deep-inventory.mjs', import.meta.url));
-  const preload = "globalThis.fetch = async () => ({ok:false,status:503});";
+  const preload = "globalThis.fetch = async () => new Response(null,{status:503});";
   const child = spawnSync(process.execPath, ['--import', 'data:text/javascript,' + encodeURIComponent(preload), entry], {
     encoding: 'utf8', timeout: 10000,
     env: {...process.env, GITHUB_REPOSITORY:'ansqhd5774-Choi/zgmini-pc-control', GITHUB_REF:'refs/heads/main', GITHUB_EVENT_NAME:'workflow_dispatch', GITHUB_ACTOR:'ansqhd5774-Choi', ZGMINI_AGENT_HANDOFF_ENABLED:'true', GITHUB_TOKEN:'fixture-only', GITHUB_STEP_SUMMARY:'', GITHUB_SHA:'a'.repeat(40)}
@@ -309,4 +309,16 @@ test('rate limit header accepts only nonnegative safe integers', () => {
 test('rate reserve blocks requests at or below threshold', () => {
   for (const remaining of [0, 19, 20]) assert.throws(() => assertApiBudget({remaining}), /API_RATE_RESERVE_REACHED/);
   for (const remaining of [21, 1000, null]) assert.doesNotThrow(() => assertApiBudget({remaining}));
+});
+
+test('CLI stops network calls when rate reserve is reached', () => {
+  const entry = fileURLToPath(new URL('../agent-handoff/wide-scout-deep-inventory.mjs', import.meta.url));
+  const preload = "let calls=0; globalThis.fetch=async()=>{if(++calls>1) throw new Error('unexpected network'); return new Response(null,{status:503,headers:{'x-ratelimit-remaining':'20'}});};";
+  const child=spawnSync(process.execPath,['--import','data:text/javascript,'+encodeURIComponent(preload),entry],{encoding:'utf8',timeout:10000,env:{...process.env,GITHUB_REPOSITORY:'ansqhd5774-Choi/zgmini-pc-control',GITHUB_REF:'refs/heads/main',GITHUB_EVENT_NAME:'workflow_dispatch',GITHUB_ACTOR:'ansqhd5774-Choi',ZGMINI_AGENT_HANDOFF_ENABLED:'true',GITHUB_TOKEN:'fixture-only',GITHUB_STEP_SUMMARY:''}});
+  assert.ifError(child.error);
+  assert.equal(child.status,1);
+  const summary=JSON.parse(child.stdout.split('\\n')[0]);
+  assert.equal(summary.reason,'API_RATE_RESERVE_REACHED');
+  assert.equal(summary.rateLimitRemaining,20);
+  assert.equal(summary.complete,false);
 });
