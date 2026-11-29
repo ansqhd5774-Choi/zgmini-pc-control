@@ -1,5 +1,24 @@
 name: A-B-C Automatic Approval Policy CI
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'ci-approval/abc-auto-approval.mjs'
+      - 'config/operations.json'
+      - 'controller/common.mjs'
+      - 'controller/entry.mjs'
+      - 'controller/employment-r6-candidate-readonly.mjs'
+      - 'controller/engine.mjs'
+      - 'controller/operations.mjs'
+      - 'tests/abc-operation-dispatch-audit.test.mjs'
+      - 'tests/controller-public-a-effect-boundary.test.mjs'
+      - 'tests/controller-a-operation-effects.test.mjs'
+      - 'tests/abc-auto-approval.test.mjs'
+      - 'tools/public-pc-job-candidate.mjs'
+      - 'tests/public-pc-job-candidate.test.mjs'
+      - '.github/workflows/pc-job.yml'
+      - 'docs/operations/abc-automatic-approval-policy.md'
+      - '.github/workflows/abc-automatic-approval-policy-ci.yml'
   pull_request:
     paths:
       - 'ci-approval/abc-auto-approval.mjs'
@@ -22,13 +41,13 @@ permissions:
   contents: read
 jobs:
   regression:
-    if: github.event.repository.private == false && github.event.repository.id == 1442936296 && github.event.pull_request.head.repo.id == 1442936296 && github.event.pull_request.user.id == 327938088
+    if: github.event.repository.private == false && github.event.repository.id == 1442936296 && (github.event_name == 'push' || (github.event.pull_request.head.repo.id == 1442936296 && github.event.pull_request.user.id == 327938088))
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
