@@ -9,6 +9,39 @@ const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
 const sha40=v=>typeof v==='string'&&/^[a-f0-9]{40}$/.test(v);
 const sha64=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
 const root='E:/ZGmini/automation/pc-maintenance';
+const approvedInstalledSourceSha='e588d2f42e49d5cad734ce6137ada510387810d4';
+const approvedTargetSourceSha='3bef39966e43994152950dd821c24871cd83a1bc';
+const approvedControllerBPolicy=Object.freeze({
+ schema:'ZGMINI_CI_CONTROLLER_B_INSTALLED_POLICY_V2',
+ enabled:true,
+ workflowId:430972394,
+ workflowBlobSha:'de8959f3bca02f50da5d1459290d21410bac1f5d',
+ workflowPath:'.github/workflows/ci-approval-controller-b.yml',
+ repositoryVisibility:'public',
+ installedSha:'66b8a66c6112441576917e0ac9fbe4d39cbd5eea',
+ targetSha:'15c109dcc2e64a9d2d443f50efc7fe4ce06ff807',
+ manifestSha256:'8891d9482fe20e86bcd9a128059b5140a829072a178975b20b9c22104383872a'
+});
+const approvedRuntimeHashes=Object.freeze({
+ 'tools/maintenance-contract.mjs':'527e71e20c8f12d4698a9b8aa04e9748b74bceaf615f24a775f4f904ca03aa74',
+ 'tools/maintenance-apply.mjs':'cf0d9c82fa25c343c0d540b6c432c3e6d090c9924474851c22c277867d841096',
+ 'tools/maintenance-agent.mjs':'0a80b485ddd9d1d78995a38759233b3c60b9273dc5ab37a0e5bf1e47fc350d34',
+ 'tools/maintenance-lock.mjs':'d53be9486c2c86c816969cc80a3f1c97623f2ee10aae6882ae9fc7ed4dc5fecd',
+ 'tools/update.mjs':'8b46919994b8b2758be9fd83c35f6155b5625b17d6e3a922200fa5a7375bdc04',
+ 'tools/maintenance-ancestry.vbs':'0af210b7003347a6c0ee6dcde20c1e74ecb3a8cbcfc9a9a6667702c7d794c516',
+ 'tools/source-bundle-register.mjs':'af31ab1f6a159aa1d8467d2585eb16750e8a1a293f9ecfb90b85c388d8640d70'
+});
+export function requireApprovedInstallIdentity(manifest){
+ const p=manifest?.ciControllerBPolicy;
+ const samePolicy=p&&Object.keys(approvedControllerBPolicy).length===Object.keys(p).length
+  &&Object.entries(approvedControllerBPolicy).every(([key,value])=>p[key]===value);
+ const files=manifest?.files;
+ const sameFiles=files&&Object.keys(files).length===nextRuntimeFiles.length
+  &&nextRuntimeFiles.every(rel=>files[rel]===approvedRuntimeHashes[rel]);
+ if(manifest?.sourceSha!==approvedInstalledSourceSha
+   ||!samePolicy||!sameFiles)throw Error('APPROVED_INSTALL_IDENTITY_MISMATCH');
+ return true;
+}
 export function identifyWindowsReceiver(pid,io=fs,exec=execFileSync){
  if(!Number.isSafeInteger(pid)||pid<1||pid>2147483647)throw Error('INVALID_PID');
  const rel='tools/maintenance-ancestry.vbs';
@@ -62,9 +95,9 @@ export function inspect(rootPath,io=fs,startupPath=null,identify=null,backupPath
   const bytes=read(name);
   if(bytes.length!==stat.size)return result;
   const m=JSON.parse(bytes.toString('utf8'));
-  const p=m.ciControllerBPolicy;
-  if(m.schema!=='ZGMINI_PC_MAINTENANCE_INSTALL_V1'||!sha40(m.sourceSha)||!p||p.schema!=='ZGMINI_CI_CONTROLLER_B_INSTALLED_POLICY_V2'||p.repositoryVisibility!=='public'||p.workflowId!==430972394||p.workflowPath!=='.github/workflows/ci-approval-controller-b.yml'||!sha40(p.workflowBlobSha)||typeof p.enabled!=='boolean'||!sha40(p.installedSha)||!sha40(p.targetSha)||p.installedSha===p.targetSha||!sha64(p.manifestSha256))return result;
-  if(Object.keys(m.files??{}).length!==nextRuntimeFiles.length||!nextRuntimeFiles.every(rel=>sha64(m.files[rel])&&hash(read(rel))===m.files[rel]))return result;
+  if(m.schema!=='ZGMINI_PC_MAINTENANCE_INSTALL_V1')return result;
+  requireApprovedInstallIdentity(m);
+  if(!nextRuntimeFiles.every(rel=>sha64(m.files[rel])&&hash(read(rel))===m.files[rel]))return result;
   // Handoff journals are trust-boundary inputs too: reject symlinked or hardlinked
   // journal files before the shared helper reads them, otherwise an external
   // PASS record could mask an unfinished in-root handoff.

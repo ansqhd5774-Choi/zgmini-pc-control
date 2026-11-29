@@ -4,21 +4,41 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import {createHash} from 'node:crypto';
-import {inspect,identifyWindowsReceiver,inspectAcl,resolveBackupPath} from '../tools/maintenance-preflight-readonly.mjs';
+import {inspect,identifyWindowsReceiver,inspectAcl,resolveBackupPath,requireApprovedInstallIdentity} from '../tools/maintenance-preflight-readonly.mjs';
 import {nextRuntimeFiles} from '../tools/handoff-maintenance.mjs';
 const hash=b=>createHash('sha256').update(b).digest('hex');
 function fixture(fn){
  const root=fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()),'maintenance-preflight-'));
  try{
  const files={};
- for(const rel of nextRuntimeFiles){const p=path.join(root,rel);fs.mkdirSync(path.dirname(p),{recursive:true});fs.writeFileSync(p,rel);files[rel]=hash(rel);}
+ for(const rel of nextRuntimeFiles){
+  const p=path.join(root,rel);fs.mkdirSync(path.dirname(p),{recursive:true});
+  const bytes=fs.readFileSync(new URL('../'+rel,import.meta.url));fs.writeFileSync(p,bytes);files[rel]=hash(bytes);
+ }
  fs.writeFileSync(path.join(root,'startup.vbs'),'startup.vbs');
- const manifest={schema:'ZGMINI_PC_MAINTENANCE_INSTALL_V1',startupSha256:hash('startup.vbs'),sourceSha:'a'.repeat(40),files,ciControllerBPolicy:{schema:'ZGMINI_CI_CONTROLLER_B_INSTALLED_POLICY_V2',repositoryVisibility:'public',workflowId:430972394,workflowPath:'.github/workflows/ci-approval-controller-b.yml',workflowBlobSha:'b'.repeat(40),enabled:true,installedSha:'c'.repeat(40),targetSha:'d'.repeat(40),manifestSha256:'e'.repeat(64)}};
+ const manifest={schema:'ZGMINI_PC_MAINTENANCE_INSTALL_V1',startupSha256:hash('startup.vbs'),sourceSha:'e588d2f42e49d5cad734ce6137ada510387810d4',files,ciControllerBPolicy:{schema:'ZGMINI_CI_CONTROLLER_B_INSTALLED_POLICY_V2',repositoryVisibility:'public',workflowId:430972394,workflowPath:'.github/workflows/ci-approval-controller-b.yml',workflowBlobSha:'de8959f3bca02f50da5d1459290d21410bac1f5d',enabled:true,installedSha:'66b8a66c6112441576917e0ac9fbe4d39cbd5eea',targetSha:'15c109dcc2e64a9d2d443f50efc7fe4ce06ff807',manifestSha256:'8891d9482fe20e86bcd9a128059b5140a829072a178975b20b9c22104383872a'}};
  const save=()=>fs.writeFileSync(path.join(root,'MAINTENANCE_INSTALL.json'),JSON.stringify(manifest));save();
  fn(root,manifest,save);
  }finally{fs.rmSync(root,{recursive:true,force:true});}
 }
 test('valid files observed without authorization',()=>fixture(root=>{const x=inspect(root);assert.equal(x.status,'FILES_OBSERVED');assert.equal(x.runtimeFilesVerified,7);assert.equal(x.executionAuthorized,false);assert.equal(x.operationalWrites,0);for(const k of ['receiverVerified','aclVerified','backupVerified','startupVerified'])assert.equal(x[k],false)}));
+
+test('exact approved #4764 installation identity is required',()=>fixture((root,m)=>{
+ assert.equal(requireApprovedInstallIdentity(m),true);
+ for(const key of ['workflowBlobSha','installedSha','targetSha','manifestSha256']){
+  const original=m.ciControllerBPolicy[key];
+  m.ciControllerBPolicy[key]='f'.repeat(original.length);
+  assert.throws(()=>requireApprovedInstallIdentity(m),/APPROVED_INSTALL_IDENTITY_MISMATCH/);
+  m.ciControllerBPolicy[key]=original;
+ }
+ const source=m.sourceSha;m.sourceSha='f'.repeat(40);
+ assert.throws(()=>requireApprovedInstallIdentity(m),/APPROVED_INSTALL_IDENTITY_MISMATCH/);
+ m.sourceSha=source;
+ const rel=nextRuntimeFiles[0],originalHash=m.files[rel];m.files[rel]='f'.repeat(64);
+ assert.throws(()=>requireApprovedInstallIdentity(m),/APPROVED_INSTALL_IDENTITY_MISMATCH/);
+ m.files[rel]=originalHash;
+}));
+
 test('modified runtime rejected',()=>fixture(root=>{fs.appendFileSync(path.join(root,nextRuntimeFiles[0]),'changed');assert.equal(inspect(root).status,'STATE_UNKNOWN')}));
 test('missing runtime rejected',()=>fixture(root=>{fs.unlinkSync(path.join(root,nextRuntimeFiles[0]));assert.equal(inspect(root).status,'STATE_UNKNOWN')}));
 test('wrong policy identity rejected',()=>fixture((root,m,save)=>{m.ciControllerBPolicy.workflowId=1;save();assert.equal(inspect(root).status,'STATE_UNKNOWN')}));
