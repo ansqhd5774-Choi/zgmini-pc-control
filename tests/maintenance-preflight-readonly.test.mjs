@@ -276,10 +276,10 @@ test('pre-handoff accepts CRLF approval worktree bytes when Git clean-filter blo
  const crlfIo=new Proxy(fs,{get(target,key){
   if(key==='readFileSync')return (file,...args)=>{
    const bytes=fs.readFileSync(file,...args);
-   const value=String(file).replaceAll('\\\\','/');
+   const value=String(file).split(String.fromCharCode(92)).join('/');
    if(value.endsWith('approvals/maintenance-handoffs/f54118651c7e404e87261379c28de5294edc2b46.json')
     ||value.endsWith('approvals/maintenance-handoffs/e588d2f42e49d5cad734ce6137ada510387810d4.json'))
-    return Buffer.from(bytes.toString('utf8').replace(/\\r?\\n/g,'\\r\\n'));
+    return Buffer.from(bytes.toString('utf8').replace(/\r?\n/g,'\r\n'));
    return bytes;
   };
   return target[key];
