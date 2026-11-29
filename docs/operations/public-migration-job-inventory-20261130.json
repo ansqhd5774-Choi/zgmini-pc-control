@@ -6,9 +6,9 @@
     "workflowFileCount": 79
   },
   "summary": {
-    "workflowFilesInspected": 40,
-    "workflowFilesRemaining": 39,
-    "jobsInspected": 54,
+    "workflowFilesInspected": 50,
+    "workflowFilesRemaining": 29,
+    "jobsInspected": 74,
     "status": "IN_PROGRESS"
   },
   "workflows": [
@@ -1010,6 +1010,346 @@
       "jobs": [
         {
           "jobId": "saved-audit",
+          "runner": "[self-hosted, Windows, X64, zgmini-pc-control]",
+          "gate": ">-",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": true,
+          "publicGuard": false,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/pc-host-inventory-readonly.yml",
+      "blobSha": "02f740eed3ac95c860778c82997a905f25cf51c1",
+      "jobCount": 5,
+      "jobs": [
+        {
+          "jobId": "inventory-source-tests",
+          "runner": "[self-hosted, Windows, X64, zgmini-handoff-ci-isolated]",
+          "gate": ">-",
+          "permissions": [
+            "contents:read"
+          ],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": true,
+          "publicGuard": false,
+          "classification": "UNCLASSIFIED"
+        },
+        {
+          "jobId": "operating-pc-inventory",
+          "runner": "[self-hosted, Windows, X64, zgmini-pc-control]",
+          "gate": ">-",
+          "permissions": [
+            "contents:write",
+            "issues:write"
+          ],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": true,
+          "publicGuard": false,
+          "classification": "UNCLASSIFIED"
+        },
+        {
+          "jobId": "handoff-pc-inventory",
+          "runner": "[self-hosted, Windows, X64, zgmini-handoff-ci-isolated]",
+          "gate": ">-",
+          "permissions": [
+            "contents:write",
+            "issues:write"
+          ],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": true,
+          "publicGuard": false,
+          "classification": "UNCLASSIFIED"
+        },
+        {
+          "jobId": "operating-c996-volume-identity",
+          "runner": "[self-hosted, Windows, X64, zgmini-pc-control]",
+          "gate": ">-",
+          "permissions": [
+            "contents:write",
+            "issues:write"
+          ],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": true,
+          "publicGuard": false,
+          "classification": "UNCLASSIFIED"
+        },
+        {
+          "jobId": "handoff-c996-winpe-vm-firmware",
+          "runner": "[self-hosted, Windows, X64, zgmini-handoff-ci-isolated]",
+          "gate": ">-",
+          "permissions": [
+            "contents:write",
+            "issues:write"
+          ],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": true,
+          "publicGuard": false,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/pc-inflation-19-inventory-b-once.yml",
+      "blobSha": "969826cc95889b458868be874de3a520a5dda786",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "inflation19",
+          "runner": "[self-hosted, Windows, X64, zgmini-pc-control]",
+          "gate": ">-",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": true,
+          "publicGuard": false,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/pc-inflation-official-manual-b-once.yml",
+      "blobSha": "2d3078cdc0f2f6fc18bddf4c5a270ea4f4eaa6a0",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "inflation-official-manual-b",
+          "runner": "[self-hosted, Windows, X64, zgmini-pc-control]",
+          "gate": ">-",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": true,
+          "publicGuard": false,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/pc-inflation19-public-diff-readonly-once.yml",
+      "blobSha": "ffe03675cf6e0ef0aae3e17067e79c8640c4cfc6",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "compare",
+          "runner": "[self-hosted, Windows, X64, zgmini-pc-control]",
+          "gate": ">-",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": true,
+          "publicGuard": false,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/pc-inflation19-public-preview-readonly-once.yml",
+      "blobSha": "99c0f7c402a2e569f6c8a62793fa33836b5c3fc9",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "inflation19_preview",
+          "runner": "[self-hosted, Windows, X64, zgmini-pc-control]",
+          "gate": ">-",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": true,
+          "publicGuard": false,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/pc-inflation19-public-runtime-readonly-once.yml",
+      "blobSha": "c32cea5f59b25e4049686005d9bfb5eb17b4069c",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "verify",
+          "runner": "[self-hosted, Windows, X64, zgmini-pc-control]",
+          "gate": ">-",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": true,
+          "publicGuard": false,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/pc-inflation19-writer-source-a.yml",
+      "blobSha": "2ae1d1c792774e0d0fb63776009f358cfde944c9",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "read-only-source-identity",
+          "runner": "[self-hosted, Windows, X64, zgmini-pc-control]",
+          "gate": ">-",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": true,
+          "publicGuard": false,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/pc-job.yml",
+      "blobSha": "171736650fa6620b4baae1eb87ab24694ad76871",
+      "jobCount": 3,
+      "jobs": [
+        {
+          "jobId": "approved-pc-job",
+          "runner": "[self-hosted, Windows, X64, zgmini-pc-control]",
+          "gate": ">-",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": false,
+          "persistCredentialsFalse": false,
+          "privateGuard": true,
+          "publicGuard": false,
+          "classification": "UNCLASSIFIED"
+        },
+        {
+          "jobId": "public-approved-a",
+          "runner": "[self-hosted, Windows, X64, zgmini-pc-control]",
+          "gate": ">-",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": false,
+          "persistCredentialsFalse": false,
+          "privateGuard": false,
+          "publicGuard": true,
+          "classification": "UNCLASSIFIED"
+        },
+        {
+          "jobId": "public-readonly-intake",
+          "runner": "ubuntu-latest",
+          "gate": ">-",
+          "permissions": [
+            "contents:read"
+          ],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": false,
+          "publicGuard": true,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/pc-process-inventory-readonly.yml",
+      "blobSha": "5f88e1758eca31a19994145c261056d5382d9fcd",
+      "jobCount": 5,
+      "jobs": [
+        {
+          "jobId": "process-source-tests",
+          "runner": "[self-hosted, Windows, X64, zgmini-handoff-ci-isolated]",
+          "gate": ">-",
+          "permissions": [
+            "contents:read"
+          ],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": true,
+          "publicGuard": false,
+          "classification": "UNCLASSIFIED"
+        },
+        {
+          "jobId": "operating-process-snapshot",
+          "runner": "[self-hosted, Windows, X64, zgmini-pc-control]",
+          "gate": ">-",
+          "permissions": [
+            "contents:write",
+            "issues:write",
+            "actions:read"
+          ],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": true,
+          "publicGuard": false,
+          "classification": "UNCLASSIFIED"
+        },
+        {
+          "jobId": "handoff-process-snapshot",
+          "runner": "[self-hosted, Windows, X64, zgmini-handoff-ci-isolated]",
+          "gate": ">-",
+          "permissions": [
+            "contents:write",
+            "issues:write"
+          ],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": true,
+          "publicGuard": false,
+          "classification": "UNCLASSIFIED"
+        },
+        {
+          "jobId": "ci-receipt-proof",
+          "runner": "[self-hosted, Windows, X64, zgmini-handoff-ci-isolated]",
+          "gate": ">-",
+          "permissions": [
+            "contents:read"
+          ],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": true,
+          "publicGuard": false,
+          "classification": "UNCLASSIFIED"
+        },
+        {
+          "jobId": "public-controller-b-host-state",
+          "runner": "[self-hosted, Windows, X64, zgmini-handoff-ci-isolated]",
+          "gate": ">-",
+          "permissions": [
+            "contents:read",
+            "issues:write"
+          ],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": false,
+          "publicGuard": true,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/pc-publication-b.yml",
+      "blobSha": "ebc5ff6d47a8c3abe0239298e662d6f8be47f0c8",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "approved-publication-b",
           "runner": "[self-hosted, Windows, X64, zgmini-pc-control]",
           "gate": ">-",
           "permissions": [],
