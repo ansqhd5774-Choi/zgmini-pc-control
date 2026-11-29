@@ -57,6 +57,7 @@ export async function observePublishedControllerApprovals(event,{getJson,allowPu
     /^0{40}$/.test(event.before)||/^0{40}$/.test(event.after))
   return out('IGNORED','NOT_ELIGIBLE_MAIN_PUBLICATION');
  if(typeof getJson!=='function')return out('EVIDENCE_MISSING','AUTHENTICATED_READ_PORT_REQUIRED');
+ const candidateReadPorts=candidateEvidenceReadPorts(getJson,REVIEWED_CANDIDATE_SOURCE_CI);
  const before=event.before,after=event.after;
  try{
   const diff=await getJson('compare/'+before+'...'+after);
@@ -93,7 +94,8 @@ export async function observePublishedControllerApprovals(event,{getJson,allowPu
      observed.sourceCI=await resolveControllerApprovalCI(manifest.approval?.ref,{
       readApprovalPr:n=>getJson('pulls/'+n),
       listRuns:head=>getJson(legacySourceRunsRoute(head)),
-      readRun:n=>getJson('actions/runs/'+n)});
+      readRun:n=>getJson('actions/runs/'+n),
+      ...candidateReadPorts});
      observed.ciState='SOURCE_CI_MATCH_ONLY';
     }catch(error){
      observed.ciState='SOURCE_CI_UNVERIFIED';
@@ -276,6 +278,13 @@ export async function readAuthenticatedPublicBPublisherSourceAncestry({
  }catch{fail()}
 }
 
+function candidateEvidenceReadPorts(getJson,candidateContract){
+ return candidateContract?{candidateContract,candidateGetJson:route=>{
+   if(typeof route!=='string'||!(/^(?:actions\/runs\/[1-9]\d*(?:\/attempts\/[1-9]\d*\/jobs\?per_page=100&page=[1-9]\d*)?|actions\/workflows\/434245006\/runs\?head_sha=[a-f0-9]{40}&event=pull_request&status=success&per_page=100|contents\/\.github\/workflows\/intake-focused-regression\.yml\?ref=[a-f0-9]{40})$/.test(route)))throw Error('CI_PUBLICATION_SOURCE_INVALID');
+   return getJson(route);
+  }}:{};
+}
+
 export function createControllerPublicationPorts({getJson,postIssue,store,autoApprovalPolicy,readJobLogs,putMerge,readIndependentInstalledCiPolicy,readOwnerApprovedSubmissionScope:readOwnerScope,readPublisherWorkflowIdentity,candidateContract}){
  const readBytes=async(target,revision)=>{
   if(!sha(target)||!(revision==='main'||sha(revision)))throw Error('CI_PUBLICATION_SOURCE_INVALID');
@@ -289,10 +298,7 @@ export function createControllerPublicationPorts({getJson,postIssue,store,autoAp
   return bytes;
  };
  return {
-  ...(candidateContract?{candidateContract,candidateGetJson:route=>{
-   if(typeof route!=='string'||!(/^(?:actions\/runs\/[1-9]\d*(?:\/attempts\/[1-9]\d*\/jobs\?per_page=100&page=[1-9]\d*)?|actions\/workflows\/434245006\/runs\?head_sha=[a-f0-9]{40}&event=pull_request&status=success&per_page=100|contents\/\.github\/workflows\/intake-focused-regression\.yml\?ref=[a-f0-9]{40})$/.test(route)))throw Error('CI_PUBLICATION_SOURCE_INVALID');
-   return getJson(route);
-  }}:{}),
+  ...candidateEvidenceReadPorts(getJson,candidateContract),
   readRepository:()=>getJson(''),readManifest:target=>readBytes(target,'main'),
   readMergedManifest:readBytes,readApprovalPr:n=>{if(!id(n))throw Error('CI_PUBLICATION_PR_INVALID');return getJson('pulls/'+n);},
   listRuns:head=>{if(!sha(head))throw Error('CI_PUBLICATION_SOURCE_INVALID');return getJson(legacySourceRunsRoute(head));},
