@@ -50,3 +50,20 @@ test('reject receiver evidence beneath a symlinked parent',t=>{
  }
  assert.equal(observeLocalCas(x).status,'UNKNOWN');
 });
+
+test('manifest changed between installed-byte verification and observation is rejected',t=>{
+ const f=fixture(t);let manifestReads=0;
+ const io=new Proxy(fs,{get(target,key){
+  if(key==='readFileSync')return (file,...args)=>{
+   const value=fs.readFileSync(file,...args);
+   if(String(file).endsWith('MAINTENANCE_INSTALL.json')&&++manifestReads===3){
+    const changed=JSON.parse(value.toString('utf8'));changed.sourceSha='b'.repeat(40);
+    return Buffer.from(JSON.stringify(changed));
+   }
+   return value;
+  };
+  const value=Reflect.get(target,key,target);
+  return typeof value==='function'?value.bind(target):value;
+ }});
+ assert.equal(observeLocalCas({...f,io}).status,'UNKNOWN');
+});
