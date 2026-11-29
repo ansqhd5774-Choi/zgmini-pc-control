@@ -218,7 +218,7 @@ function priorFixture(fn){
   fs.mkdirSync(path.join(root,'backups'),{recursive:true});
   const git=args=>{
    const blobSha=bytes=>{
-    const header=Buffer.from('blob '+bytes.length+'\\0');
+    const header=Buffer.from('blob '+bytes.length+'\0');
     return createHash('sha1').update(Buffer.concat([header,bytes])).digest('hex');
    };
    if(args[0]==='status')return Buffer.from('');
@@ -228,7 +228,7 @@ function priorFixture(fn){
     const rel=args[1].slice('--path='.length);
     const file=args[2];
     const bytes=fs.readFileSync(file);
-    const cleaned=Buffer.from(bytes.toString('utf8').replace(/\\r\\n/g,'\\n'));
+    const cleaned=Buffer.from(bytes.toString('utf8').replace(/\r\n/g,'\n'));
     return Buffer.from(blobSha(cleaned));
    }
    if(args[0]==='rev-parse'){
@@ -285,7 +285,7 @@ test('pre-handoff rejects superseded prior workflow pin',()=>priorFixture(x=>{
 test('pre-handoff rejects prior approval whose Git blob differs from Main',()=>priorFixture(x=>{
  const git=args=>{
   if(args[0]==='rev-parse'&&args[1]==='HEAD:approvals/maintenance-handoffs/e588d2f42e49d5cad734ce6137ada510387810d4.json'){
-   const bytes=Buffer.from('{}'),header=Buffer.from('blob '+bytes.length+'\\0');
+   const bytes=Buffer.from('{}'),header=Buffer.from('blob '+bytes.length+'\0');
    return Buffer.from(createHash('sha1').update(Buffer.concat([header,bytes])).digest('hex'));
   }
   return x.git(args);
@@ -300,11 +300,11 @@ test('pre-handoff accepts CRLF approval checkout when Git clean-filter blob matc
  const target='approvals/maintenance-handoffs/f54118651c7e404e87261379c28de5294edc2b46.json';
  const prior='approvals/maintenance-handoffs/e588d2f42e49d5cad734ce6137ada510387810d4.json';
  const windowsBytes=new Map([target,prior].map(rel=>[
-  rel,Buffer.from(fs.readFileSync(path.join(x.repoRoot,rel)).toString('utf8').replace(/\\n/g,'\\r\\n'))
+  rel,Buffer.from(fs.readFileSync(path.join(x.repoRoot,rel)).toString('utf8').replace(/\n/g,'\r\n'))
  ]));
  const io=new Proxy(fs,{get(obj,key){
   if(key==='readFileSync')return (file,...args)=>{
-   const rel=path.relative(x.repoRoot,String(file)).replace(/\\\\/g,'/');
+   const rel=path.relative(x.repoRoot,String(file)).replace(/\\/g,'/');
    if(windowsBytes.has(rel))return windowsBytes.get(rel);
    return fs.readFileSync(file,...args);
   };
@@ -314,7 +314,7 @@ test('pre-handoff accepts CRLF approval checkout when Git clean-filter blob matc
  const git=args=>{
   if(args[0]==='hash-object'){
    const rel=args[1].slice('--path='.length),bytes=windowsBytes.get(rel)??fs.readFileSync(args[2]);
-   const cleaned=Buffer.from(bytes.toString('utf8').replace(/\\r\\n/g,'\\n'));
+   const cleaned=Buffer.from(bytes.toString('utf8').replace(/\r\n/g,'\n'));
    const header=Buffer.from('blob '+cleaned.length+'\\0');
    return Buffer.from(createHash('sha1').update(Buffer.concat([header,cleaned])).digest('hex'));
   }
