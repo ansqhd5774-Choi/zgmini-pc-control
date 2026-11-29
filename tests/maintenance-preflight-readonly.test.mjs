@@ -85,3 +85,18 @@ test('CLI backup path resolution is read-only',()=>{
   assert.equal(resolveBackupPath(root,io),path.join(root,'backups','handoff-'+'a'.repeat(40)));
  });
 });
+
+test('symlinked handoff journal is rejected before journal parsing',()=>fixture(root=>{
+ const external=path.join(root,'external-handoff.json');
+ fs.writeFileSync(external,JSON.stringify({status:'PASS'}));
+ const journal=path.join(root,'handoff-'+'f'.repeat(40)+'.json');
+ fs.symlinkSync(external,journal);
+ assert.equal(inspect(root).status,'STATE_UNKNOWN');
+}));
+test('hardlinked handoff journal is rejected before journal parsing',()=>fixture(root=>{
+ const external=path.join(root,'external-handoff.json');
+ fs.writeFileSync(external,JSON.stringify({status:'PASS'}));
+ const journal=path.join(root,'handoff-'+'f'.repeat(40)+'.json');
+ fs.linkSync(external,journal);
+ assert.equal(inspect(root).status,'STATE_UNKNOWN');
+}));

@@ -65,6 +65,12 @@ export function inspect(rootPath,io=fs,startupPath=null,identify=null,backupPath
   const p=m.ciControllerBPolicy;
   if(m.schema!=='ZGMINI_PC_MAINTENANCE_INSTALL_V1'||!sha40(m.sourceSha)||!p||p.schema!=='ZGMINI_CI_CONTROLLER_B_INSTALLED_POLICY_V2'||p.repositoryVisibility!=='public'||p.workflowId!==430972394||p.workflowPath!=='.github/workflows/ci-approval-controller-b.yml'||!sha40(p.workflowBlobSha)||typeof p.enabled!=='boolean'||!sha40(p.installedSha)||!sha40(p.targetSha)||p.installedSha===p.targetSha||!sha64(p.manifestSha256))return result;
   if(Object.keys(m.files??{}).length!==nextRuntimeFiles.length||!nextRuntimeFiles.every(rel=>sha64(m.files[rel])&&hash(read(rel))===m.files[rel]))return result;
+  // Handoff journals are trust-boundary inputs too: reject symlinked or hardlinked
+  // journal files before the shared helper reads them, otherwise an external
+  // PASS record could mask an unfinished in-root handoff.
+  for(const journal of io.readdirSync(rootPath).filter(name=>/^handoff-[a-f0-9]{40}\\.json$/.test(name))){
+   requireDirectInstalledFiles(rootPath,[journal],io);
+  }
   requireNoUnfinishedHandoff(rootPath,io);
   for(const rel of ['leases/controller-install','leases/receiver/RECOVERY_REQUIRED.json','HANDOFF_RECEIVER_PROBE_GUARD.json','STOP_REQUEST.json']){
    try{io.lstatSync(path.join(rootPath,rel));return result;}catch(e){if(e?.code!=='ENOENT')return result;}
