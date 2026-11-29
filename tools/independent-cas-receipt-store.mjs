@@ -58,8 +58,13 @@ function readReceipt(io,file,directory,trustedRoot){
  try{return JSON.parse(bytes.toString('utf8'));}
  catch{throw Object.assign(Error('RECEIPT_FILE_UNTRUSTED'),{code:'RECEIPT_FILE_UNTRUSTED'});}
 }
+function validReceiptShape(receipt){
+ const keys=['schema','requestId','issueNumber','status','code','at','executionAuthorized'];
+ return receipt!==null&&typeof receipt==='object'&&!Array.isArray(receipt)&&
+  Object.keys(receipt).length===keys.length&&keys.every(key=>Object.hasOwn(receipt,key));
+}
 function validRunningClaim(receipt,request,issueNumber){
- return receipt?.schema==='ZGMINI_INDEPENDENT_CAS_RECEIPT_V1'&&
+ return validReceiptShape(receipt)&&receipt.schema==='ZGMINI_INDEPENDENT_CAS_RECEIPT_V1'&&
   receipt.requestId===request?.requestId&&receipt.issueNumber===issueNumber&&
   receipt.status==='RUNNING'&&receipt.code==='REQUEST_CLAIMED'&&
   receipt.executionAuthorized===false&&typeof receipt.at==='string'&&
@@ -71,7 +76,7 @@ function reconcileTerminal({io,directory,trustedRoot,request,issueNumber}){
   trustedDirectory(io,directory,trustedRoot);
   const receipt=readReceipt(io,file,directory,trustedRoot);
   const classified=classifyIndependentCasReceipt({receipt,request,issueNumber});
-  if(classified.status!=='EXISTING'||!safeCode(receipt.code)||
+  if(!validReceiptShape(receipt)||classified.status!=='EXISTING'||!safeCode(receipt.code)||
      typeof receipt.at!=='string'||!Number.isFinite(Date.parse(receipt.at)))
    return {status:'BLOCKED',code:'TERMINAL_RECEIPT_INVALID',executionAuthorized:false};
   return {...classified,receipt,executionAuthorized:false};
@@ -120,6 +125,7 @@ export function finalizeIndependentCasReceipt({directory,trustedRoot=directory,r
   if(!validRunningClaim(existing,request,issueNumber))
    return {status:'BLOCKED',code:'RECEIPT_FINALIZE_IDENTITY_MISMATCH',executionAuthorized:false};
   const next=makeIndependentCasReceipt({request,issueNumber,status,code,at});
+  if(!next)return {status:'BLOCKED',code:'RECEIPT_FINALIZE_INPUT_INVALID',executionAuthorized:false};
   const terminal=path.join(directory,request.requestId+'.result.json');
   trustedDirectory(io,directory,trustedRoot);
   let fd;
