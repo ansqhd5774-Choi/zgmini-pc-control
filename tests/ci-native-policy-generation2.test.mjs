@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';\nimport {createHash} from 'node:crypto';
+import fs from 'node:fs';
+import {createHash} from 'node:crypto';
 import {policyDigest as hash,ACTIVATED_4135_PREIMAGE as ANCESTOR} from '../ci-approval/native-policy-install.mjs';
 import {GENERATION2_PREIMAGE as P,finalize4135Generation2,verify4135Generation2Receipt} from '../ci-approval/native-policy-generation2.mjs';
 import {review4135InstalledNextGeneration} from '../ci-approval/native-policy-successor-owner.mjs';
@@ -10,7 +11,7 @@ const fixture=n=>read('tests/fixtures/native-policy-generation2/'+n);
 function sourceWorkflowEvidence(){
  const workflowPath='.github/workflows/native-writer-b-source-review.yml';
  const workflowBytes=read(workflowPath);
- const workflowBlobSha=createHash('sha1').update('blob '+workflowBytes.length+'\\0').update(workflowBytes).digest('hex');
+ const workflowBlobSha=createHash('sha1').update('blob '+workflowBytes.length+'\0').update(workflowBytes).digest('hex');
  assert.equal(workflowBlobSha,'340a67a9a28d1e08b93f38d1ba2cd86eee63aed1');
  return {run:{id:46257243903,workflow_id:434557874,path:workflowPath,event:'pull_request',
   status:'completed',conclusion:'success',run_attempt:1,head_sha:'f0018b283c6143dadc97c1fbfa305360bb172170',
@@ -18,6 +19,7 @@ function sourceWorkflowEvidence(){
   head_repository:{id:1442936296,full_name:'ansqhd5774-Choi/zgmini-pc-control'}},
   workflow:{type:'file',path:workflowPath,sha:workflowBlobSha,encoding:'base64',content:workflowBytes.toString('base64')}};
 }
+
 
 function setup(){
  const scopeBytes=fixture('scope.json'),old=JSON.parse(scopeBytes),proofBytes=fixture('proof.json');
@@ -31,14 +33,17 @@ function setup(){
     status:'WRITER_B_PREFLIGHT_STOP',code:'WRITER_B_CANDIDATE_DRIFT_STOP',retry:'READ_ONLY_RECONCILE_NO_REEXECUTE'}))}};
  const successorRequestId='22222222-2222-4222-8222-222222222222';
  const requestBytes=Buffer.from(JSON.stringify({...JSON.parse(Buffer.from(old.requestBytesBase64,'base64')),requestId:successorRequestId}));
+ const source=sourceWorkflowEvidence();
  const nextPolicy={...old.policy,approvedRequestSha256:hash(requestBytes),policyRevision:'b'.repeat(40),
-  nativeWriterBControlSha:'b'.repeat(40),nativeWriterBAdapterSha256:'c'.repeat(64),sourceHeadSha:'d'.repeat(40)};
- const plan=review4135InstalledNextGeneration({evidence,successorRequestId,nextPolicy});
+  nativeWriterBControlSha:'b'.repeat(40),nativeWriterBAdapterSha256:'c'.repeat(64),
+  sourceHeadSha:source.run.head_sha,sourceWorkflowBlobSha:source.workflow.sha,
+  sourceWorkflowId:434557874,sourceWorkflowPath:source.workflow.path};
+ const plan=review4135InstalledNextGeneration({evidence,successorRequestId,nextPolicy,sourceWorkflowEvidence:source});
  const hostReports=['PC','DESKTOP-N62L0NG'].map((host,i)=>({host,status:'SUCCESSOR_SCOPE_INSTALLED_VERIFIED',
   scopeSha256:plan.scopeSha256,policySha256:hash(JSON.stringify(nextPolicy)),previousScopeSha256:P.scopeSha256,
   previousProofSha256:P.proofSha256,aclSha256:(i?'e':'f').repeat(64),aclVerified:true,independentOperatorVerified:true,
   originalClaimPreserved:true,successorClaimAbsent:true,backupVerified:true,observedAt:'2026-11-29T00:00:00Z'}));
- const args={evidence,successorRequestId,nextPolicy,sourceWorkflowEvidence:sourceEvidence,hostReports,installationRequestId:'native-policy-33333333-3333-4333-8333-333333333333'};
+ const args={evidence,successorRequestId,nextPolicy,sourceWorkflowEvidence:source,hostReports,installationRequestId:'native-policy-33333333-3333-4333-8333-333333333333'};
  const check={priorReceiptBytes:evidence.receiptBytes,ancestorReceiptBytes:evidence.priorReceiptBytes,requestBytes};
  return {args,check,plan};
 }
