@@ -52,3 +52,13 @@ test('runtime rejects an incomplete installed policy',async()=>{
  const result=await pollIndependentCasReadOnly({installed:{scope:'INDEPENDENT_CAS_READONLY_V1',independentCasPolicy:{enabled:true}}});
  assert.equal(result.status,'IDLE');assert.equal(result.code,'INDEPENDENT_CAS_NOT_INSTALLED');
 });
+
+test('nested install policy is required and top-level scope cannot activate runtime',async()=>{
+ const result=await pollIndependentCasReadOnly({installed:{
+  scope:'INDEPENDENT_CAS_READONLY_V1',
+  independentCasPolicy:{enabled:true}
+ }});
+ assert.equal(result.status,'IDLE');
+ assert.equal(result.code,'INDEPENDENT_CAS_NOT_INSTALLED');
+ assert.equal(result.executionAuthorized,false);
+});
