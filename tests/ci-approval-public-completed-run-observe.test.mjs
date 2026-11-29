@@ -383,3 +383,30 @@ for(const [name,mutate,code] of [
 // Execute the real receiver snapshot regressions in the existing hosted source suite.
 import './ci-native-receiver-observe.test.mjs';
 import './ci-native-publisher-entry.test.mjs';
+
+import {observePublicPublication} from '../ci-approval/public-publication-observe.mjs';
+const publicationEvent=()=>({repository:repository(),ref:'refs/heads/main',forced:false,deleted:false,before:'a'.repeat(40),after:'b'.repeat(40)});
+const publicationEnv=()=>({...env(),GITHUB_EVENT_NAME:'push'});
+test('public publication observer reads only exact repository and diff',async()=>{
+ const e=publicationEvent(),calls=[];
+ const result=await observePublicPublication({event:e,env:publicationEnv(),getJson:async route=>{
+ calls.push(route);if(!route)return repository();
+ return {status:'ahead',behind_by:0,base_commit:{sha:e.before},merge_base_commit:{sha:e.before},files:[]};
+ }});
+ assert.equal(result.state,'IGNORED');assert.equal(result.canPublish,false);assert.equal(result.canExecute,false);
+ assert.deepEqual(calls,['','compare/'+e.before+'...'+e.after]);
+});
+test('public publication observer rejects forged identity and host before API',async()=>{
+ for(const change of [(e,v)=>e.repository.id++, (e,v)=>e.repository.owner.id++,
+ (e,v)=>v.RUNNER_ENVIRONMENT='self-hosted',(e,v)=>v.GITHUB_SHA='c'.repeat(40),
+ (e,v)=>v.GITHUB_REF='refs/heads/other']){
+ const e=publicationEvent(),v=publicationEnv();change(e,v);let reads=0;
+ const result=await observePublicPublication({event:e,env:v,getJson:async()=>{reads++;return repository();}});
+ assert.equal(result.state,'EVIDENCE_MISSING');assert.equal(reads,0);
+ }
+});
+test('public publication observer fails closed on live repository mismatch',async()=>{
+ const result=await observePublicPublication({event:publicationEvent(),env:publicationEnv(),
+ getJson:async()=>({...repository(),private:true})});
+ assert.equal(result.state,'EVIDENCE_MISSING');assert.equal(result.canExecute,false);
+});
