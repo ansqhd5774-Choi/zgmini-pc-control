@@ -41,7 +41,7 @@ export function verify4135Generation2Receipt(receipt,policy,{priorReceiptBytes,a
   Object.keys(oldScope.policy).every(k=>Object.hasOwn(policy,k)&&(mutable.has(k)||JSON.stringify(policy[k])===JSON.stringify(oldScope.policy[k])))&&
   policy.policyRevision===policy.nativeWriterBControlSha&&hex(policy.nativeWriterBControlSha,40)&&
   policy.nativeWriterBControlSha!==oldScope.policy.nativeWriterBControlSha&&hex(policy.nativeWriterBAdapterSha256,64)&&
-  hex(policy.sourceHeadSha,40)&&policy.sourceHeadSha!==oldScope.policy.sourceHeadSha&&hex(policy.sourceWorkflowBlobSha,40),'POLICY');
+  hex(policy.sourceHeadSha,40)&&policy.sourceHeadSha!==oldScope.policy.sourceHeadSha&&hex(policy.sourceWorkflowBlobSha,40)&&\n  policy.sourceWorkflowId===434557874&&policy.sourceWorkflowPath==='.github/workflows/native-writer-b-source-review.yml','POLICY');
  const scopeBytes=Buffer.from(JSON.stringify({...oldScope,policy,requestBytesBase64:requestBytes.toString('base64')})+'\n');
  const policySha=hash(JSON.stringify(policy));
  need(receipt.effect==='B_WRITER_SOURCE'&&receipt.status==='POLICY_INSTALLED_VERIFIED'&&
