@@ -845,3 +845,20 @@ Issue 정정 댓글: https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues
 - Lifecycle role did not commit to another feature owner's branch, did not merge, and did not modify any PC/Watchdog installation or policy.
 - PR #4801 is now 38 commits ahead / 0 behind current Main at last read, but exact latest HEAD has two failed source jobs and no independent review. Keep OPEN / do not merge until source fix, exact-head CI, and independent review.
 - PR #4802 remains 12 ahead / 1 behind Main with 3/3 old-head CI PASS and no independent review. No update-branch action is exposed by the connected GitHub tool set; do not claim synchronized. Keep OPEN pending current-Main reconstruction and exact-head rerun.
+
+
+### 2026-11-29 후속 lifecycle 점검 — Main `fe49c469af75cefa0353dc3cdd33c8eae2374d25`
+
+#### 최신 PR 상태
+- **#4801** HEAD `c4837b50ad4ce41244a3eb8f58c453db955beeef`, 42 ahead / 0 behind. Exact-head Run `46273797791`: Ubuntu + Windows Independent CAS Source Tests FAILED; Run `46273797797` Intake PASS; Run `46273797799` Automation Status Readonly PASS. Windows 120 tests: 112 PASS / 8 FAIL. Independent review 0. OPEN, merge hold.
+- #4801 exact-head source re-read found the root-walk trust-anchor issue and invalid receipt JSON serialization are distinct. At current HEAD, both running and terminal receipt writers still append literal backslash+n (`'\\\\n'`) rather than an LF (`'\\n'`); this makes the subsequent JSON.parse fail and accounts for dispatch/replay, terminal finalize/reconcile, and concurrency failures. Added correction comment #7257483160; corrected the prior incomplete attribution. Feature owner must patch and rerun both OS suites.
+- **#4802** HEAD `dfef60a54cb00adb5148150402ba9f1ede09c839`, 12 ahead / 1 behind Main, 3/3 exact-head checks SUCCESS, no independent review. Added current-Main compatibility hold comment #7257483682. OPEN.
+- **#4803** HEAD `79f3465a13e9a408461ff2e5dd6e6b6c0618b42a`, 3 ahead / 0 behind, exact-head A/B/C policy CI + Intake Regression 2/2 SUCCESS. The observer reports advisory DENY when installed host registration/hash evidence is absent and grants no execution authority. No independent review; added lifecycle hold comment #7257484805. OPEN.
+- **#4772** HEAD `23aa4ca42265c93334c27a78363fe7dfb19d8d3d`, 24 ahead / 77 behind Main, Draft, no independent review. Added stale-base / CLI error-path / missing Windows coverage note #7257484157. OPEN; do not merge.
+- #4770 (3 ahead / 104 behind), #4769 (1 ahead / 104 behind), #4724 (1 ahead / 346 behind), #4717 (9 ahead / 292 behind; mergeable_state dirty) remain stale; prior lifecycle comments remain applicable. No stale branch merged or force-pushed.
+
+#### PR review/lifecycle rules applied
+- No PR above has a submitted independent review in the live reviews endpoint.
+- CI success is not used as substitute for independent review or operational evidence.
+- No source branch owned by a feature maintainer was directly modified; lifecycle findings were posted as PR comments.
+- No PC/Runner install, policy activation, schedule, Actions secret/variable, request consumption, or runtime write performed.
