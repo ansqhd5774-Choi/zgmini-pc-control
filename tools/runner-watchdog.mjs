@@ -44,6 +44,20 @@ export const independentCasBundleFiles=Object.freeze([
 ]);
 // The watchdog itself is hash-pinned by INSTALL.json. Verify every module
 // before loading any CAS dependency so unverified top-level code cannot run.
+function directWindowsDirectoryChain(directory,io){
+ const win=path.win32,normalized=win.normalize(directory),volume=win.parse(normalized).root;
+ if(!volume)return false;
+ let cursor=volume;
+ const rootStat=io.lstatSync(cursor);
+ if(!rootStat.isDirectory()||rootStat.isSymbolicLink())return false;
+ const relative=win.relative(volume,normalized);
+ for(const part of relative.split(win.sep).filter(Boolean)){
+  cursor=win.join(cursor,part);
+  const st=io.lstatSync(cursor);
+  if(!st.isDirectory()||st.isSymbolicLink())return false;
+ }
+ return true;
+}
 export function verifyIndependentCasBundleBeforeImport(policy,io=fs){
  try{
   if(policy?.schema!=='ZGMINI_INDEPENDENT_CAS_WATCHDOG_POLICY_V1'||
@@ -67,8 +81,9 @@ export function verifyIndependentCasBundleBeforeImport(policy,io=fs){
       entry.path!==independentCasBundleFiles[index]||!sha64.test(entry.sha256??''))return false;
    expected.set(entry.path,entry.sha256);
   }
+  if(!directWindowsDirectoryChain(control,io))return false;
   for(const [relative,digest] of expected){
-   if(!digest)return false;
+   if(!digest||!directWindowsDirectoryChain(control,io))return false;
    const target=path.join(control,relative),rel=path.relative(control,target);
    if(path.isAbsolute(rel)||rel==='..'||rel.startsWith('..'+path.sep))return false;
    const parts=rel.split(path.sep);let cursor=control;
@@ -78,8 +93,10 @@ export function verifyIndependentCasBundleBeforeImport(policy,io=fs){
     if(st.isSymbolicLink()||(i<parts.length-1?!st.isDirectory():!st.isFile()||st.nlink!==1))return false;
    }
    const before=io.lstatSync(target),bytes=io.readFileSync(target),after=io.lstatSync(target);
-   if(before.size!==after.size||before.mtimeMs!==after.mtimeMs||before.ino!==after.ino||
-      bytes.length!==after.size||sha(bytes)!==digest)return false;
+   if(!directWindowsDirectoryChain(control,io)||!after.isFile()||after.isSymbolicLink()||
+      after.nlink!==1||before.size!==after.size||before.mtimeMs!==after.mtimeMs||
+      before.ctimeMs!==after.ctimeMs||before.ino!==after.ino||before.dev!==after.dev||
+      bytes.length!==before.size||bytes.length!==after.size||sha(bytes)!==digest)return false;
   }
   return true;
  }catch{return false;}
