@@ -24,6 +24,14 @@ export const SCHEDULE_MONITOR_WORKFLOWS = Object.freeze([
 const ROOT = 'https://api.github.com/repos/ansqhd5774-Choi/zgmini-pc-control/';
 const API_METRICS = createGithubApiMetrics();
 
+export function readRemainingApiBudget(headers) {
+  const raw = headers.get('x-ratelimit-remaining');
+  if (raw === null || !/^\d+$/.test(raw)) return null;
+  const remaining = Number(raw);
+  return Number.isSafeInteger(remaining) ? remaining : null;
+}
+
+
 class InventoryError extends Error {
   constructor(code) { super(code); this.code = code; }
 }
@@ -215,7 +223,8 @@ export async function collectSevenDayInventory(now, request, limits = {}) {
   }
 }
 
-async function githubRequest(resource, deadline) {
+async function githubRequest(resource, deadline, budget) {
+  if (budget.remaining !== null && budget.remaining <= 20) fail('API_RATE_RESERVE_REACHED');
   const remaining = deadline - performance.now();
   if (remaining < 1) fail('DEADLINE_EXCEEDED');
   const token = process.env.GITHUB_TOKEN;
@@ -237,6 +246,7 @@ async function githubRequest(resource, deadline) {
     throw new InventoryError(performance.now() >= deadline ? 'DEADLINE_EXCEEDED' : 'TRANSPORT_FAILURE');
   }
   API_METRICS.finish(ticket, response.status);
+  budget.remaining = readRemainingApiBudget(response.headers);
   if (!response.ok) fail('GITHUB_HTTP_' + response.status);
   return await response.json();
 }
@@ -249,7 +259,8 @@ export async function main(env = process.env) {
       env.ZGMINI_AGENT_HANDOFF_ENABLED !== 'true')
     fail('ADMISSION');
   const deadline = performance.now() + 15 * 60 * 1000;
-  const request = resource => githubRequest(resource, deadline);
+  const budget = {remaining: null};
+  const request = resource => githubRequest(resource, deadline, budget);
   const workflowStates = await readWorkflowStates(request);
   const workflowStateRequests = SCHEDULE_MONITOR_WORKFLOWS.length;
   const result = await collectSevenDayInventory(Date.now(), request, {
@@ -268,6 +279,8 @@ export async function main(env = process.env) {
     workflowStateRequests,
     inventoryRequests: result.requests,
     workflowStates,
+    rateLimitRemaining: budget.remaining,
+    rateLimitReserve: 20,
     maxApiRequests: DEEP_INVENTORY_POLICY.maxApiRequests,
     maxRuns: DEEP_INVENTORY_POLICY.maxRuns,
     partitionCount: result.partitions.length,
