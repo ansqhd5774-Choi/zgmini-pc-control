@@ -1,14 +1,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {makeIndependentCasReceipt,classifyIndependentCasReceipt} from './independent-cas-watchdog-adapter.mjs';
-const safeCode=v=>typeof v==='string'&&/^[A-Z0-9_]{1,80}$/.test(v);
+const safeCode=v=>typeof v==='string'&&/^[A-Z0-9_]{1,80}$/.test(v);\nconst safeRequestId=v=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(v);
 function trustedDirectory(io,dir){
  const st=io.lstatSync(dir);
  if(!st.isDirectory()||st.isSymbolicLink())throw Error('RECEIPT_DIRECTORY_UNTRUSTED');
 }
 export function claimIndependentCasReceipt({directory,request,issueNumber,at,io=fs}={}){
  try{
-  if(!directory||!path.isAbsolute(directory))return {status:'BLOCKED',code:'RECEIPT_PATH_INVALID',executionAuthorized:false};
+  if(!directory||!path.isAbsolute(directory)||!safeRequestId(request?.requestId))return {status:'BLOCKED',code:'RECEIPT_PATH_INVALID',executionAuthorized:false};
   trustedDirectory(io,directory);
   const receipt=makeIndependentCasReceipt({request,issueNumber,status:'RUNNING',code:'REQUEST_CLAIMED',at});
   if(!receipt)return {status:'BLOCKED',code:'RECEIPT_INPUT_INVALID',executionAuthorized:false};
@@ -36,7 +36,7 @@ export function claimIndependentCasReceipt({directory,request,issueNumber,at,io=
 }
 export function finalizeIndependentCasReceipt({directory,request,issueNumber,status,code,at,io=fs}={}){
  try{
-  if(!directory||!path.isAbsolute(directory)||!['PASS','UNKNOWN','BLOCKED'].includes(status)||!safeCode(code))
+  if(!directory||!path.isAbsolute(directory)||!safeRequestId(request?.requestId)||!['PASS','UNKNOWN','BLOCKED'].includes(status)||!safeCode(code))
    return {status:'BLOCKED',code:'RECEIPT_FINALIZE_INPUT_INVALID',executionAuthorized:false};
   trustedDirectory(io,directory);
   const running=path.join(directory,request.requestId+'.json'),st=io.lstatSync(running);
