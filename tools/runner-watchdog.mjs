@@ -31,7 +31,7 @@ const code=x=>{throw Object.assign(Error(x),{code:x});};
 const safeCode=x=>/^[A-Z][A-Z0-9_]{2,100}$/.test(String(x??''))?String(x):'HANDOFF_UNCLASSIFIED';
 
 const sha=b=>createHash('sha256').update(b).digest('hex');
-const independentCasBundleFiles=Object.freeze([
+export const independentCasBundleFiles=Object.freeze([
  'tools/independent-cas-contract.mjs',
  'tools/independent-cas-installed-bytes.mjs',
  'tools/independent-cas-projection.mjs',
@@ -49,15 +49,22 @@ export function verifyIndependentCasBundleBeforeImport(policy,io=fs){
   if(policy?.schema!=='ZGMINI_INDEPENDENT_CAS_WATCHDOG_POLICY_V1'||
      policy.scope!=='INDEPENDENT_CAS_READONLY_V1'||policy.enabled!==true||
      policy.repository!==repo||policy.repositoryId!==1442936296||policy.ownerId!==327938088||
-     !Array.isArray(policy.bundleManifest?.files)||
+     Object.keys(policy).length!==8||
+     !['schema','scope','enabled','repository','repositoryId','ownerId','bundleManifest','bundleManifestSha256'].every(k=>Object.hasOwn(policy,k))||
+     !policy.bundleManifest||typeof policy.bundleManifest!=='object'||Array.isArray(policy.bundleManifest)||
+     Object.keys(policy.bundleManifest).length!==2||
+     !Object.hasOwn(policy.bundleManifest,'schema')||!Object.hasOwn(policy.bundleManifest,'files')||
+     !Array.isArray(policy.bundleManifest.files)||
      policy.bundleManifest.schema!=='ZGMINI_INDEPENDENT_CAS_BUNDLE_V1'||
      policy.bundleManifest.files.length!==independentCasBundleFiles.length||
      !sha64.test(policy.bundleManifestSha256??''))return false;
   if(sha(Buffer.from(JSON.stringify(policy.bundleManifest)))!==policy.bundleManifestSha256)return false;
   const expected=new Map(independentCasBundleFiles.map(x=>[x,null]));
-  for(const entry of policy.bundleManifest.files){
-   if(!entry||!expected.has(entry.path)||expected.get(entry.path)!==null||
-      !sha64.test(entry.sha256??''))return false;
+  for(let index=0;index<independentCasBundleFiles.length;index++){
+   const entry=policy.bundleManifest.files[index];
+   if(!entry||typeof entry!=='object'||Array.isArray(entry)||Object.keys(entry).length!==2||
+      !Object.hasOwn(entry,'path')||!Object.hasOwn(entry,'sha256')||
+      entry.path!==independentCasBundleFiles[index]||!sha64.test(entry.sha256??''))return false;
    expected.set(entry.path,entry.sha256);
   }
   for(const [relative,digest] of expected){
