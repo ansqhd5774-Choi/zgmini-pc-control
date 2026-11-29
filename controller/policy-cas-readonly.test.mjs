@@ -20,3 +20,14 @@ test('fixed observation returns only expected identifiers',()=>{
 for(const [name,options] of Object.entries({badSchema:{manifest:{...validManifest,schema:'bad'}},badStartup:{manifest:{...validManifest,startupSha256:'bad'}},badFiles:{manifest:{...validManifest,files:{}}},hardlink:{links:2},alias:{alias:true},changed:{changed:true},badSource:{manifest:{...validManifest,sourceSha:'bad'}},extraPolicy:{manifest:{...validManifest,ciControllerBPolicy:{...policy,extra:true}}}})){
  test('reject '+name,()=>{const r=inspectPolicyCas(fixture(options));assert.equal(r.status,'STATE_UNKNOWN');assert.equal(r.policyCas,null);assert.equal(r.executionAuthorized,false);});
 }
+
+test('CAS observer agrees with canonical installed policy validator',async()=>{
+ const {installedControllerBPolicy}=await import('../tools/maintenance-contract.mjs');
+ const v2={...policy,schema:'ZGMINI_CI_CONTROLLER_B_INSTALLED_POLICY_V2',repositoryVisibility:'public',installedSha:'e'.repeat(40),targetSha:'f'.repeat(40),manifestSha256:'1'.repeat(64)};
+ const cases=[validManifest,{...validManifest,ciControllerBPolicy:v2},{...validManifest,ciControllerBPolicy:{...v2,targetSha:v2.installedSha}},{...validManifest,ciControllerBPolicy:{...v2,repositoryVisibility:'private'}},{...validManifest,ciControllerBPolicy:{...policy,enabled:false}},{...validManifest,ciControllerBPolicy:{...policy,workflowId:0}},{...validManifest,ciControllerBPolicy:{...policy,workflowPath:'other'}},{...validManifest,ciControllerBPolicy:undefined},{...validManifest,files:[]},{...validManifest,startupSha256:'bad'}];
+ for(const manifest of cases){
+  let expected=false;
+  try{expected=installedControllerBPolicy(manifest)!==null;}catch{}
+  assert.equal(inspectPolicyCas(fixture({manifest})).status==='PASS',expected,JSON.stringify(manifest));
+ }
+});
