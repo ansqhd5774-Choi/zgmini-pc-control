@@ -36,6 +36,7 @@ on:
       - 'tools/pc-host-inventory-readonly.mjs'
       - 'tools/automation-status.mjs'
       - 'tools/maintenance-contract.mjs'
+      - 'tools/maintenance-recovery.mjs'
       - 'tools/ci-controller-b-c-operator-readonly.mjs'
       - 'controller/provider-activity-runtime-readonly.mjs'
       - 'controller/http32-two-host-checkpoints-readonly.mjs'
