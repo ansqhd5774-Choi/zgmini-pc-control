@@ -19,7 +19,7 @@ test('every registered operation has exactly one explicit runtime dispatch', () 
   const missing = [];
   const duplicated = [];
   for (const id of ids) {
-    const count = dispatchCount(operationsSource + '\\n' + engineSource, id);
+    const count = dispatchCount(operationsSource, id);
     if (count === 0) missing.push(id);
     if (count > 1) duplicated.push({ id, count });
   }
@@ -54,5 +54,5 @@ test('request validation rejects operation IDs outside the installed registry', 
   const common = read('controller/common.mjs');
   assert.match(common, /Object\.hasOwn\(policy\.operations,request\.operation\)/);
   assert.match(engineSource, /if\(fs\.existsSync\(ledger\)\)[\s\S]*?DUPLICATE_REUSED_NO_EXECUTION/);
-  assert.match(engineSource, /OPERATION_NOT_ALLOWED/);
+  assert.match(common, /OPERATION_NOT_ALLOWED/);
 });
