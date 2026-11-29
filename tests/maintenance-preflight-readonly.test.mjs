@@ -228,7 +228,7 @@ function priorFixture(fn){
     const rel=args[1].slice('--path='.length);
     const file=args[2];
     const bytes=fs.readFileSync(file);
-    const cleaned=Buffer.from(bytes.toString('utf8').replace(/\r\n/g,'\n'));
+   const cleaned=Buffer.from(bytes.toString('utf8').replace(/\r\n/g,'\n'));
     return Buffer.from(blobSha(cleaned));
    }
    if(args[0]==='rev-parse'){
