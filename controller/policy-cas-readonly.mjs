@@ -1,0 +1,45 @@
+import fs from 'node:fs';
+import {createHash} from 'node:crypto';
+
+const ROOT='E:/ZGmini/automation/pc-maintenance';
+const FILE=ROOT+'/MAINTENANCE_INSTALL.json';
+const sha=v=>typeof v==='string'&&/^[a-f0-9]{40}$/.test(v);
+const unknown=()=>({schema:'ZGMINI_CI_CONTROLLER_B_POLICY_CAS_READONLY_V1',status:'STATE_UNKNOWN',code:'CI_POLICY_CAS_READONLY_UNAVAILABLE',policyCas:null,executionAuthorized:false,operationalWrites:0});
+
+// Source-only candidate. No CLI, network, writes or public transport.
+export function inspectPolicyCas(filesystem=fs){
+ try{
+  for(const dir of ['E:/','E:/ZGmini','E:/ZGmini/automation',ROOT]){
+   const s=filesystem.lstatSync(dir);
+   if(!s.isDirectory()||s.isSymbolicLink())return unknown();
+  }
+  const before=filesystem.lstatSync(FILE);
+  if(!before.isFile()||before.isSymbolicLink()||before.nlink!==1||before.size<1||before.size>131072)return unknown();
+  const fd=filesystem.openSync(FILE,'r');
+  let bytes;
+  try{
+   const opened=filesystem.fstatSync(fd);
+   if(!opened.isFile()||opened.nlink!==1||opened.dev!==before.dev||opened.ino!==before.ino||opened.size!==before.size)return unknown();
+   bytes=filesystem.readFileSync(fd);
+   const after=filesystem.fstatSync(fd);
+   if(after.size!==before.size||after.mtimeMs!==before.mtimeMs||after.ctimeMs!==before.ctimeMs)return unknown();
+  }finally{filesystem.closeSync(fd);}
+  if(!Buffer.isBuffer(bytes)||bytes.length!==before.size)return unknown();
+  const m=JSON.parse(bytes.toString('utf8')),p=m.ciControllerBPolicy;
+  if(m.schema!=='ZGMINI_PC_MAINTENANCE_INSTALL_V1'||!sha(m.sourceSha)||typeof m.startupSha256!=='string'||!/^[a-f0-9]{64}$/.test(m.startupSha256)||!m.files||typeof m.files!=='object'||Array.isArray(m.files)||Object.keys(m.files).length!==7||!p||typeof p!=='object'||Array.isArray(p)||p.enabled!==true||!Number.isSafeInteger(p.workflowId)||p.workflowId<=0||!sha(p.workflowBlobSha)||p.workflowPath!=='.github/workflows/ci-approval-controller-b.yml')return unknown();
+  if(!['ZGMINI_CI_CONTROLLER_B_INSTALLED_POLICY_V1','ZGMINI_CI_CONTROLLER_B_INSTALLED_POLICY_V2'].includes(p.schema))return unknown();
+  if(p.schema.endsWith('_V2')&&(p.repositoryVisibility!=='public'||!sha(p.installedSha)||!sha(p.targetSha)||p.installedSha===p.targetSha||typeof p.manifestSha256!=='string'||!/^[a-f0-9]{64}$/.test(p.manifestSha256)))return unknown();
+  const keys=['schema','enabled','workflowId','workflowBlobSha','workflowPath',...(p.schema.endsWith('_V2')?['repositoryVisibility','installedSha','targetSha','manifestSha256']:[])];
+  if(Object.keys(p).length!==keys.length||!keys.every(k=>Object.hasOwn(p,k)))return unknown();
+  return {...unknown(),status:'PASS',code:'CI_POLICY_CAS_READONLY_OBSERVED',policyCas:{sourceSha:m.sourceSha,installedManifestSha256:createHash('sha256').update(bytes).digest('hex'),workflowId:p.workflowId,workflowBlobSha:p.workflowBlobSha}};
+ }catch{return unknown();}
+}
+
+// Local-only comparison. The caller must obtain expected from an independently
+// approved maintenance scope; this helper does not authenticate that scope.
+export function comparePolicyCas(observation,expected){
+ const keys=['sourceSha','installedManifestSha256','workflowId','workflowBlobSha'];
+ const valid=v=>v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).length===keys.length&&keys.every(k=>Object.hasOwn(v,k))&&sha(v.sourceSha)&&typeof v.installedManifestSha256==='string'&&/^[a-f0-9]{64}$/.test(v.installedManifestSha256)&&Number.isSafeInteger(v.workflowId)&&v.workflowId>0&&sha(v.workflowBlobSha);
+ const verified=observation?.schema==='ZGMINI_CI_CONTROLLER_B_POLICY_CAS_READONLY_V1'&&observation.status==='PASS'&&observation.code==='CI_POLICY_CAS_READONLY_OBSERVED'&&observation.executionAuthorized===false&&observation.operationalWrites===0&&valid(observation.policyCas)&&valid(expected);
+ return Object.freeze({schema:'ZGMINI_CI_POLICY_CAS_COMPARISON_V1',comparison:!verified?'STATE_UNKNOWN':keys.every(k=>observation.policyCas[k]===expected[k])?'MATCH':'MISMATCH',executionAuthorized:false,operationalWrites:0});
+}
