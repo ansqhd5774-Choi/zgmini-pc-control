@@ -9,6 +9,7 @@ import {verifyIndependentCasBundle,independentCasFiles} from './independent-cas-
 const REPO='ansqhd5774-Choi/zgmini-pc-control',REPO_ID=1442936296;
 const OWNER='ansqhd5774-Choi',OWNER_ID=327938088;
 const TITLE='pc-independent-cas-readonly';
+const WATCHDOG_SCOPE='RUNNER_RECOVERY_AND_MAINTENANCE_HANDOFF_V1';
 const POLICY_SCHEMA='ZGMINI_INDEPENDENT_CAS_WATCHDOG_POLICY_V1';
 const control='E:/ZGmini/automation/pc-control';
 const maintenance='E:/ZGmini/automation/pc-maintenance';
@@ -18,7 +19,12 @@ const safe=(status,code)=>({status,code,executionAuthorized:false});
 const POLICY_KEYS=Object.freeze(['schema','scope','enabled','repository','repositoryId','ownerId','bundleManifest','bundleManifestSha256']);
 function validInstalledPolicy(installed){
  const policy=installed?.independentCasPolicy;
- return installed?.schema==='ZGMINI_PC_MAINTENANCE_INSTALL_V1'&&
+ return installed?.scope===WATCHDOG_SCOPE&&
+  /^[a-f0-9]{64}$/.test(installed?.sha256??'')&&
+  /^[a-f0-9]{64}$/.test(installed?.startupSha256??'')&&
+  /^[a-f0-9]{64}$/.test(installed?.priorStartupSha256??'')&&
+  /^[a-f0-9]{40}$/.test(installed?.approvedTargetSourceSha??'')&&
+  installed?.standby?.mode==='ACTIVE_1_STANDBY_2'&&installed?.standby?.approved===true&&
   policy!==null&&typeof policy==='object'&&!Array.isArray(policy)&&
   Object.keys(policy).length===POLICY_KEYS.length&&POLICY_KEYS.every(k=>Object.hasOwn(policy,k))&&
   policy.schema===POLICY_SCHEMA&&policy.scope==='INDEPENDENT_CAS_READONLY_V1'&&
