@@ -294,6 +294,20 @@ export function inspectPreHandoff({
     ||!git(['show',approvedTargetSourceSha+':'+rel]).equals(local))
     return unknown('APPROVED_HANDOFF_SOURCE_DRIFT');
   }
+  const priorApprovalPath='approvals/maintenance-handoffs/'+approvedInstalledSourceSha+'.json';
+  requireDirectInstalledFiles(repoRoot,[priorApprovalPath],io);
+  const priorApprovalBytes=io.readFileSync(path.join(repoRoot,priorApprovalPath));
+  const priorApproval=JSON.parse(priorApprovalBytes.toString('utf8'));
+  const priorPolicy=priorApproval?.ciControllerBPolicy;
+  const samePriorPolicy=priorPolicy&&Object.keys(approvedPriorControllerBPolicy).length===Object.keys(priorPolicy).length
+   &&Object.entries(approvedPriorControllerBPolicy).every(([key,value])=>priorPolicy[key]===value);
+  const priorFiles=priorApproval?.files;
+  const samePriorFiles=priorFiles&&Object.keys(priorFiles).length===approvalKeys.length
+   &&approvalKeys.every(rel=>priorFiles[rel]===approvedHandoffSourceHashes[rel]);
+  if(priorApproval?.schema!=='ZGMINI_MAINTENANCE_HANDOFF_V2'||priorApproval.approved!==true
+   ||priorApproval.targetSha!==approvedInstalledSourceSha||!samePriorPolicy||!samePriorFiles
+   ||!git(['show','HEAD:'+priorApprovalPath]).equals(priorApprovalBytes))
+   return unknown('HISTORICAL_PRIOR_INSTALL_APPROVAL_MISMATCH');
   result.sourceVerified=true;
   requireDirectInstalledFiles(rootPath,['MAINTENANCE_INSTALL.json',...nextRuntimeFiles],io);
   const manifestPath=path.join(rootPath,'MAINTENANCE_INSTALL.json');
