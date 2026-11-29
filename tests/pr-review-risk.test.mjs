@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {classifyPullRequestRisk} from '../ci-approval/pr-review-risk.mjs';
+import {classifyPullRequestRisk,classifyComparedPullRequestRisk} from '../ci-approval/pr-review-risk.mjs';
 
 test('routine docs, tests and ordinary source require neither Owner decision nor independent review',()=>{
   for(const files of [['docs/guide.md'],['tests/widget.test.mjs'],['agent-handoff/read-only-observer.mjs']]){
@@ -55,4 +55,16 @@ test('Windows path separators are normalized before sensitivity classification',
 
 test('approval directory documentation alone does not require Owner decision',()=>{
  for(const p of ['ci-approval/README.md','ci-approval/docs/guide.md'])assert.equal(classifyPullRequestRisk([p]).ownerDecisionRequired,false);
+});
+
+test('normalized traversal and absolute paths fail closed',()=>{
+ for(const p of ['..\\escape','\\root\\file','C:\\file','a//b','a/./b','a/\u0000b'])assert.equal(classifyPullRequestRisk([p]).valid,false);
+});
+test('comparison must bind exact current base and head and complete file count',()=>{
+ const expected={baseSha:'a'.repeat(40),headSha:'b'.repeat(40)};
+ const e={...expected,complete:true,behindBy:0,fileCount:1,files:['docs/guide.md']};
+ assert.equal(classifyComparedPullRequestRisk(e,expected).risk,'ROUTINE');
+ for(const patch of [{baseSha:'c'.repeat(40)},{headSha:'c'.repeat(40)},{complete:false},{behindBy:1},{fileCount:2}])
+  assert.equal(classifyComparedPullRequestRisk({...e,...patch},expected).risk,'UNKNOWN');
+ assert.equal(classifyComparedPullRequestRisk(e,expected,{existingIndependentReviewRequired:true}).independentReviewRequired,true);
 });
