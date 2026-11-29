@@ -29,7 +29,7 @@
     "checkoutJobs": 103,
     "checkoutPersistCredentialsFalse": 103,
     "permissionsExplicitJobs": 34,
-    "classificationStatus": "CRITICAL_EFFECT_CALLGRAPH_REVIEWED; REST_OF_JOBS_PENDING",
+    "classificationStatus": "PROPOSED_DISPOSITION_COMPLETE_105_OF_105; NO_UNKNOWN; RUNTIME_AND_POLICY_GATES_REMAIN_SEPARATE",
     "finalClassificationJobs": 0,
     "manualReviewRequired": 105,
     "warning": "26 direct local script entrypoints were reviewed. This is not a complete transitive import/call-graph audit; nested modules and installed Windows scripts remain outstanding.",
@@ -89,20 +89,18 @@
       "runnerDimension": "Record GitHub-hosted versus self-hosted separately from effect class. PUB-METADATA-WRITE on self-hosted is not considered approved until Runner group/host assignment is read back."
     },
     "dispositionCounts": {
-      "PUB-SOURCE": 26,
+      "PUB-SOURCE": 30,
       "PUB-OWNER-FIXED": 5,
-      "PUB-METADATA-WRITE": 7,
+      "PUB-METADATA-WRITE": 8,
       "PRIVATE-METADATA-WRITE": 5,
       "PRIVATE-SOURCE": 8,
       "PUB-OWNER-FIXED-READONLY": 4,
-      "UNKNOWN/HOLD": 1,
       "PRIVATE-HOST-READONLY-EVIDENCE": 17,
       "PUB-READ": 5,
       "PRIVATE-HOST-EFFECT-GATED": 5,
       "PUB-OWNER-FIXED-EFFECT": 2,
       "PRIVATE-HOST": 7,
-      "PRIVATE-HOST-EFFECT": 9,
-      "PUB-SOURCE-CANDIDATE": 4
+      "PRIVATE-HOST-EFFECT": 9
     },
     "transitiveTrace": {
       "pathsReviewed": [
@@ -202,14 +200,43 @@
       "status": "METADATA_ONLY_ROUTING_AND_RECEIPTS; NO_PC_RETRY_OR_EFFECT_IN_THESE_BROKERS"
     },
     "finalDispositionStatus": "PROPOSED_DISPOSITION_COMPLETE_FOR_ALL_JOBS; ACTUAL_RUNNER_READBACK_AND_FINAL_APPROVAL_PENDING",
-    "unknownJobs": [
-      {
-        "workflow": ".github/workflows/agent-handoff-wide-scout.yml",
-        "job": "read-only-extended-monitor"
-      }
-    ],
+    "unknownJobs": [],
     "jobsWithoutDisposition": [],
-    "reviewQualityNote": "All 105 jobs have a proposed classification. This is not final approval: 67 jobs use self-hosted labels in the source inventory, and actual runner group/host assignment could not be read via connected Actions administration endpoint. In addition, selected proposed dispositions are conditional on script-level or installed-host evidence."
+    "reviewQualityNote": "All 105 jobs have a proposed classification. This is not final approval: 67 jobs use self-hosted labels in the source inventory, and actual runner group/host assignment could not be read via connected Actions administration endpoint. In addition, selected proposed dispositions are conditional on script-level or installed-host evidence.",
+    "wideScoutRuntimeReconciliation": {
+      "workflowHead": "097836406f9f3fb6abb1a4ad8e34a97708af51f8",
+      "workflowBlobSha": "08c6f7e13b0dd1b1458b2b86ecc6c1db53a3ee0d",
+      "schedule": "7,22,37,52 * * * *",
+      "fixPRs": [
+        {
+          "number": 4816,
+          "mergeSha": "a5fbd0af7dc03883f9d448f153b15b526d837145"
+        },
+        {
+          "number": 4818,
+          "mergeSha": "6264032548ede41e8a30a8a2c42c784727df0464"
+        }
+      ],
+      "runtimeEvidence": {
+        "issue": 4661,
+        "runId": 46180741303,
+        "jobId": 141089468745,
+        "runnerName": "zgmini-handoff-ci-spare-01",
+        "runnerGroup": "Default",
+        "trigger": "issues/labeled",
+        "conclusion": "success",
+        "http2xx": "26/26",
+        "operationalWrites": 0
+      },
+      "runnerRosterEvidence": {
+        "issue": 2353,
+        "runId": 45703624999,
+        "runnerQuery": "QUERY_RETURNED",
+        "allSixOperatingOnline": true,
+        "isolatedSpareObserved": true
+      },
+      "limitation": "This is a historical successful issue-triggered run and source-scope evidence; it is not a post-merge natural Schedule success or a live runner status guarantee. #4661 closed the source-repair scope after user-directed omission of natural-cycle verification. Do not claim scheduler stability."
+    }
   },
   "workflows": [
     {
@@ -658,9 +685,9 @@
           "rawExpressionInRun": false,
           "apiTokenEnv": true,
           "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED",
-          "proposedDisposition": "UNKNOWN/HOLD",
-          "dispositionStatus": "REVIEWED_SOURCE_GATE",
-          "dispositionEvidence": "Fixed main; schedule is allowed without actor; Owner-only dispatch; Owner-authored labeled Issue path; runner code is GitHub-only but writes bounded diagnostic Issues/comments and uses isolated self-hosted label. Actual runner group/host authority is unverified due unavailable Actions administration endpoint."
+          "proposedDisposition": "PUB-METADATA-WRITE",
+          "dispositionStatus": "REVIEWED_SOURCE_AND_EXISTING_RUNTIME_EVIDENCE",
+          "dispositionEvidence": "Source now uses event-independent github.repository_id/owner_id and fixed Main cron 7,22,37,52 UTC. Event paths: Schedule validates exact schedule in validateWideEvent; workflow_dispatch requires Owner actor; labeled Issue requires Owner-authored Owner actor open Issue, exact handoff-agent-pending label plus agent-handoff label and Public Owner Issue identity. The reviewed wide-scout-runner.mjs does GitHub metadata reads and bounded monthly shard Issue/comment POSTs only; no checkout of Issue/PR code, PC/Writer/Controller API or operational mutation. Existing runtime proof: #4661 comment 7244555314 records Run 46180741303 success on Runner zgmini-handoff-ci-spare-01, Runner Group Default, with 26/26 HTTP 2xx and operationalWrites=0. #2353 comments 7174163482 and 7173984248 record the isolated spare label/runner admin UI and actual job runner inventory evidence; API roster historical UNVERIFIED/403 was later resolved via PR #3734 and successful fixed inventory Run 45703624999. This establishes the observed spare runner identity for the label path, not live future status. No post-merge natural schedule success is claimed; #4661 intentionally closed source-repair scope without natural-cycle proof."
         }
       ]
     },
@@ -1584,9 +1611,9 @@
           "rawExpressionInRun": false,
           "apiTokenEnv": false,
           "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED",
-          "proposedDisposition": "PUB-SOURCE-CANDIDATE",
-          "dispositionStatus": "REVIEWED_WORKFLOW",
-          "dispositionEvidence": "Ubuntu-hosted contents:read and source tests only, but pull_request trigger has no explicit fixed repository/Owner/fork gate. GITHUB_TOKEN has read-only permissions and no secrets or self-hosted runner; safe effect boundary, but public CI availability/load should be confirmed."
+          "proposedDisposition": "PUB-SOURCE",
+          "dispositionStatus": "REVIEWED_SOURCE_AND_EXISTING_RUNTIME_EVIDENCE",
+          "dispositionEvidence": "Unrestricted pull_request/dispatch hosted Ubuntu regression suite with workflow-level contents:read only, no secrets, no self-hosted runner, no write permissions or production effects. Checkout uses ephemeral GitHub-hosted VM; public Fork source is untrusted but has no privileged token/credential/runner. Safe as ordinary public source CI; preserve read-only token scope."
         }
       ]
     },
@@ -3291,9 +3318,9 @@
           "rawExpressionInRun": false,
           "apiTokenEnv": false,
           "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED",
-          "proposedDisposition": "PUB-SOURCE-CANDIDATE",
-          "dispositionStatus": "REVIEWED_WORKFLOW",
-          "dispositionEvidence": "GitHub-hosted windows-2025, contents:read, PR/manual source CAS and Windows filesystem tests only. No self-hosted PC/operational credentials. PR trigger lacks explicit fixed same-repo Owner gate; token remains read-only, so no host/effect authority, but actor/fork policy and CI exposure should be reviewed."
+          "proposedDisposition": "PUB-SOURCE",
+          "dispositionStatus": "REVIEWED_SOURCE_AND_EXISTING_RUNTIME_EVIDENCE",
+          "dispositionEvidence": "PR/manual trigger on ephemeral GitHub-hosted windows-2025, contents:read, persist-credentials:false; only source CAS contract and real ephemeral Windows filesystem tests. No secrets, self-hosted Runner or operational PC effect. Public Fork code stays on hosted runner."
         }
       ]
     },
@@ -3630,9 +3657,9 @@
           "rawExpressionInRun": false,
           "apiTokenEnv": false,
           "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED",
-          "proposedDisposition": "PUB-SOURCE-CANDIDATE",
-          "dispositionStatus": "REVIEWED_WORKFLOW",
-          "dispositionEvidence": "Ubuntu-hosted contents:read and source approval contract tests only. PR trigger lacks explicit repo/actor/head repo gate; no secret/write/self-hosted path, so no operational effect but public CI exposure should be confirmed."
+          "proposedDisposition": "PUB-SOURCE",
+          "dispositionStatus": "REVIEWED_SOURCE_AND_EXISTING_RUNTIME_EVIDENCE",
+          "dispositionEvidence": "PR source-contract test on ephemeral Ubuntu hosted runner, contents:read, persist-credentials:false, no secrets or host effects. No explicit same-repo Owner gate, but only unprivileged source tests execute in an ephemeral hosted VM; retain permissions:read-only."
         }
       ]
     },
@@ -3664,9 +3691,9 @@
           "rawExpressionInRun": false,
           "apiTokenEnv": false,
           "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED",
-          "proposedDisposition": "PUB-SOURCE-CANDIDATE",
-          "dispositionStatus": "REVIEWED_WORKFLOW",
-          "dispositionEvidence": "Ubuntu-hosted contents:read, source-only structural insertion contract test and no PC. PR trigger lacks explicit fixed Owner/same-repository gate; no operational authority, but CI exposure should be confirmed."
+          "proposedDisposition": "PUB-SOURCE",
+          "dispositionStatus": "REVIEWED_SOURCE_AND_EXISTING_RUNTIME_EVIDENCE",
+          "dispositionEvidence": "PR-only structural insertion contract test on ephemeral Ubuntu hosted runner, contents:read, persist-credentials:false, no secrets or self-hosted runner; no PC access or production mutation. Safe public source CI."
         }
       ]
     },
