@@ -104,3 +104,32 @@ test('diverged PR has advisory risk without granting integration readiness',()=>
  assert.equal(r.requiresIntegrationCheck,true);
  assert.equal(r.independentReviewRequired,true);
 });
+
+test('documentation and test files under sensitive implementation directories do not create Owner approval gates',()=>{
+ for(const p of [
+  'controller/README.md',
+  'controller/docs/recovery-design.md',
+  'controller/tests/receiver.test.mjs',
+  'ci-approval/tests/abc-auto-approval.test.mjs',
+  'approvals/docs/manifest-format.md',
+  'sidecar-b/__tests__/contract.spec.mjs'
+ ]){
+  const r=classifyPullRequestRisk([p]);
+  assert.equal(r.risk,'ROUTINE',p);
+  assert.equal(r.ownerDecisionRequired,false,p);
+ }
+});
+
+test('executable authority sources and operational approval manifests remain sensitive',()=>{
+ for(const p of [
+  'controller/receiver.mjs',
+  'ci-approval/abc-auto-approval.mjs',
+  'approvals/writer-updates/current.json',
+  'sidecar-b/dispatch.mjs',
+  '.github/workflows/pc-job.yml'
+ ]){
+  const r=classifyPullRequestRisk([p]);
+  assert.equal(r.risk,'SENSITIVE',p);
+  assert.equal(r.ownerDecisionRequired,true,p);
+ }
+});

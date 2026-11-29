@@ -45,3 +45,9 @@ The active `ZGMINI-main-safety` ruleset (ID `28112009`) targets the default bran
 PR #4744 changes only the hosted-runner provenance input for read-only observers. It does not itself change permissions, operational authority, PC execution, installation, approval policy, or secrets. It is routine/read-only observer maintenance and does not require an additional independent review under this policy unless an existing repository rule or named pre-existing policy explicitly requires one.
 
 Directory membership alone is not an approval obligation for explicit documentation-only paths. Executable approval and evidence trust-boundary changes retain the existing authorization requirement; an explicit Owner instruction authorizing a specific PR satisfies that decision without a second confirmation.
+
+## Path-risk precision correction — 2026-11-29
+
+Directory names are not sufficient evidence of an authority change. The advisory classifier now treats documentation and test-only paths as routine even when nested under `controller/`, `ci-approval/`, `approvals/`, or `sidecar-b/`. Executable source in those authority directories and operational approval manifests remain sensitive. Workflow files retain their existing targeted classification.
+
+This is a PR review-routing classification only. It does not change branch protection, required checks, operational A/B/C admission, or Owner authorization requirements for executable authority changes.
