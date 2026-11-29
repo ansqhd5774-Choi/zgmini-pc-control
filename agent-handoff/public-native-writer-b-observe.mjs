@@ -1,3 +1,4 @@
+import {parseNativeWriterBArtifactZip} from './native-writer-b-artifact-zip.mjs';
 const REPO='ansqhd5774-Choi/zgmini-pc-control',RID=1442936296,OWNER=327938088,BOT=41898282;
 const PATH='.github/workflows/ci-approved-writer-b-once.yml',NAME='ZGMINI CI Native Writer B Receiver Admission';
 const exactRepo=r=>r?.id===RID&&r.full_name===REPO&&r.private===false&&r.owner?.id===OWNER;
@@ -12,7 +13,7 @@ export async function observePublicNativeWriterB({event,env,getWorkflow,getRun,g
  r.head_repository?.id!==RID||r.head_branch!=='main'||!/^[a-f0-9]{40}$/.test(r.head_sha??'')||
  !Number.isSafeInteger(r.id)||r.id<1||!Number.isSafeInteger(r.workflow_id)||r.workflow_id<1||
  typeof getWorkflow!=='function'||typeof getRun!=='function'||typeof getJobs!=='function'||
- typeof getArtifacts!=='function')return denied();
+ typeof getArtifacts!=='function'||typeof getArtifactZip!=='function')return denied();
  try{
   const w=await getWorkflow(PATH);
   if(w?.id!==r.workflow_id||w.path!==PATH||w.name!==NAME||w.state!=='active')return denied();
@@ -35,7 +36,7 @@ export async function observePublicNativeWriterB({event,env,getWorkflow,getRun,g
   if(inventory.total_count!==1)return denied();
   const artifact=inventory.artifacts[0],expectedName='zgmini-ci-native-writer-b-'+r.id+'-1';
   if(!Number.isSafeInteger(artifact?.id)||artifact.id<1||artifact.name!==expectedName||
-   artifact.expired!==false||!Number.isSafeInteger(artifact.size_in_bytes)||
+   artifact.expired!==false||!/^sha256:[a-f0-9]{64}$/i.test(artifact.digest??'')||!Number.isSafeInteger(artifact.size_in_bytes)||
    artifact.size_in_bytes<1||artifact.size_in_bytes>1048576||
    typeof artifact.created_at!=='string'||!Number.isFinite(Date.parse(artifact.created_at)))return denied();
   return {
