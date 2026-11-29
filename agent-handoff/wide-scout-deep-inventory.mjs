@@ -52,6 +52,66 @@ function validRun(row, startMs, endMs) {
     at >= startMs && at <= endMs;
 }
 
+export function createInventoryCheckpoint({from, to, partitions, uncoveredWindows, verifiedItems}) {
+  const payload = {schema: 'ZGMINI_INVENTORY_CHECKPOINT_V1', from, to, partitions, uncoveredWindows, verifiedItems: verifiedItems.map(row => ({id: row.id, created_at: row.created_at}))};
+  return {payload, sha256: createHash('sha256').update(JSON.stringify(payload)).digest('hex')};
+}
+
+
+export function validateInventoryCheckpoint(checkpoint) {
+  const p = checkpoint?.payload;
+  if (!p || p.schema !== 'ZGMINI_INVENTORY_CHECKPOINT_V1' ||
+      !Array.isArray(p.partitions) || !Array.isArray(p.uncoveredWindows) ||
+      !Array.isArray(p.verifiedItems) || p.verifiedItems.length > DEEP_INVENTORY_POLICY.maxRuns ||
+      checkpoint.sha256 !== createHash('sha256').update(JSON.stringify(p)).digest('hex'))
+    fail('CHECKPOINT_INTEGRITY');
+  const timestamp = value => {
+    const ms = Date.parse(value);
+    if (!Number.isSafeInteger(ms) || (isoTimestamp(ms) !== value && new Date(ms).toISOString() !== value)) fail('CHECKPOINT_TIME');
+    return ms;
+  };
+  const from = timestamp(p.from), to = timestamp(p.to);
+  if (to - from !== DEEP_INVENTORY_POLICY.lookbackDays * 86400000) fail('CHECKPOINT_RANGE');
+  const windows = [...p.partitions.map(x => ({...x, done:true})), ...p.uncoveredWindows.map(x => ({...x, done:false}))]
+    .map(x => ({...x, start:timestamp(x.from), end:timestamp(x.to), seen:0}))
+    .sort((a,b) => a.start-b.start);
+  let cursor = from;
+  for (const w of windows) {
+    if (w.start !== cursor || w.end < w.start || w.end > to ||
+        (w.done ? !Number.isSafeInteger(w.count) || w.count < 0 || w.count > 1000 :
+          !Number.isSafeInteger(w.depth) || w.depth < 0 || w.depth > DEEP_INVENTORY_POLICY.maxDepth))
+      fail('CHECKPOINT_COVERAGE');
+    cursor = w.end + 1000;
+  }
+  if (cursor !== to + 1000) fail('CHECKPOINT_COVERAGE');
+  const ids = new Set();
+  for (const row of p.verifiedItems) {
+    const at = timestamp(row.created_at);
+    let lo=0, hi=windows.length-1;
+    while (lo<=hi) { const mid=(lo+hi)>>1; if (windows[mid].end < at) lo=mid+1; else hi=mid-1; }
+    const w=windows[lo];
+    if (!w?.done || !validRun(row,w.start,w.end) || ids.has(row.id)) fail('CHECKPOINT_RECORD');
+    ids.add(row.id); w.seen++;
+  }
+  if (windows.some(w => w.done && w.seen !== w.count)) fail('CHECKPOINT_COUNT');
+  return p;
+}
+
+
+export function serializeInventoryCheckpoint(checkpoint) {
+  validateInventoryCheckpoint(checkpoint);
+  return JSON.stringify(checkpoint);
+}
+
+export function restoreInventoryCheckpoint(serialized) {
+  if (typeof serialized !== 'string' || serialized.length > 16 * 1024 * 1024)
+    fail('CHECKPOINT_FORMAT');
+  let checkpoint;
+  try { checkpoint = JSON.parse(serialized); } catch { fail('CHECKPOINT_FORMAT'); }
+  return validateInventoryCheckpoint(checkpoint);
+}
+
+
 export async function readWorkflowStates(request) {
   if (typeof request !== 'function') fail('INPUT');
   const values = [];
@@ -93,6 +153,7 @@ export async function collectSevenDayInventory(now, request, limits = {}) {
   const items = [];
   const partitions = [];
   const pendingWindows = new Map();
+  const verifiedIds = new Set();
   const windowKey = (from, to) => from + ':' + to;
 
   const call = async resource => {
@@ -170,6 +231,7 @@ export async function collectSevenDayInventory(now, request, limits = {}) {
     }
     if (items.length > maxRuns) fail('RUN_BUDGET_EXCEEDED');
     partitions.push({from: isoTimestamp(from), to: isoTimestamp(to), count: total});
+    for (const row of items) { const at = Date.parse(row.created_at); if (at >= from && at <= to) verifiedIds.add(row.id); }
     pendingWindows.delete(key);
     } catch (error) {
       if (error && typeof error === 'object' && !error.window)
@@ -202,6 +264,7 @@ export async function collectSevenDayInventory(now, request, limits = {}) {
       items
     };
   } catch (error) {
+    const verifiedItems = items.filter(row => verifiedIds.has(row.id));
     const uncoveredWindows = [...pendingWindows.values()]
       .sort((a, b) => a.from - b.from)
       .map(x => ({from: isoTimestamp(x.from), to: isoTimestamp(x.to), depth: x.depth}));
@@ -218,6 +281,8 @@ export async function collectSevenDayInventory(now, request, limits = {}) {
       coverageSha256: null,
       uncoveredWindows,
       failureWindow: error?.window ?? null,
+      verifiedItems,
+      checkpoint: createInventoryCheckpoint({from: isoTimestamp(startMs), to: isoTimestamp(endMs), partitions, uncoveredWindows, verifiedItems}),
       items: []
     };
   }

@@ -5,7 +5,7 @@ import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {
   DEEP_INVENTORY_POLICY, SCHEDULE_MONITOR_WORKFLOWS,
-  readWorkflowStates, collectSevenDayInventory, readRemainingApiBudget, assertApiBudget
+  readWorkflowStates, collectSevenDayInventory, createInventoryCheckpoint, validateInventoryCheckpoint, serializeInventoryCheckpoint, restoreInventoryCheckpoint, readRemainingApiBudget, assertApiBudget
 } from '../agent-handoff/wide-scout-deep-inventory.mjs';
 
 const now = Date.parse('2026-11-29T04:00:00Z');
@@ -321,4 +321,24 @@ test('CLI stops network calls when rate reserve is reached', () => {
   assert.equal(summary.reason,'API_RATE_RESERVE_REACHED');
   assert.equal(summary.rateLimitRemaining,20);
   assert.equal(summary.complete,false);
+});
+
+test('checkpoint serialization restores only intact, exact-coverage payloads', () => {
+ const from='2026-11-22T04:00:00Z',to='2026-11-29T04:00:00Z';
+ const partitions=[{from,to,count:1}];
+ const verifiedItems=[mk(9999,Date.parse('2026-11-25T04:00:00Z'))];
+ const checkpoint=createInventoryCheckpoint({from,to,partitions,uncoveredWindows:[],verifiedItems});
+ const serialized=serializeInventoryCheckpoint(checkpoint);
+ assert.deepEqual(restoreInventoryCheckpoint(serialized),checkpoint.payload);
+ const tampered=JSON.parse(serialized); tampered.payload.verifiedItems[0].id++;
+ assert.throws(()=>restoreInventoryCheckpoint(JSON.stringify(tampered)),/CHECKPOINT_INTEGRITY/);
+ assert.throws(()=>restoreInventoryCheckpoint('{bad json'),/CHECKPOINT_FORMAT/);
+});
+test('checkpoint rejects missing coverage and duplicate run IDs', () => {
+ const from='2026-11-22T04:00:00Z',to='2026-11-29T04:00:00Z';
+ const row=mk(7777,Date.parse('2026-11-25T04:00:00Z'));
+ for(const verifiedItems of [[row,{...row}],[]]) {
+  const cp=createInventoryCheckpoint({from,to,partitions:[{from,to,count:verifiedItems.length===2?2:1}],uncoveredWindows:[],verifiedItems});
+  assert.throws(()=>validateInventoryCheckpoint(cp));
+ }
 });
