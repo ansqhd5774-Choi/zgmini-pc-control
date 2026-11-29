@@ -85,6 +85,5 @@
 - 구현/모의 검사/등록/Online/실제 Actions 실행/결과 회수/자연 재연결을 별개로 검증한다. AUTOMATION_BLOCKED와 RUNTIME_FAILED를 구분한다.
 - 실제 작업에 관련된 경우 공개 zgmini main AGENTS.md와 PC_CORE_5MIN_CONFLICT_RUNBOOK.md, PC_WRITER_R2.md, PC_STORAGE_E_DRIVE.md를 참조한다. 테마 업무에만 `codex/theme-fear-greed-integration-20261025`의 THEME_PLATFORM_STANDARD.md를 추가 참조한다. 특정 기능 문서의 제한을 다른 업무의 공통 조건으로 확대하지 않는다.
 
-
 ### 일반 소스 PR 병합 절차 (2026-11-29)
 최초 Owner 작업 승인 범위 내에서 PR 생성·수정·Main 병합은 추가 Owner 승인 없이 수행한다. 일반 소스 PR에는 자체 독립 리뷰 Gate, 운영 승인 manifest, 승인 댓글 재조회 또는 Owner 직접 병합을 필수 조건으로 적용하지 않는다. 기존 관련 CI와 GitHub 기본 보호 규칙을 사용하며, 병합 API에는 검증한 HEAD를 지정한다. 별도 독립 리뷰 도구는 선택적 검토에만 사용한다. 운영 PC 설치·실행·권한 변경 계약은 이 절차와 분리하여 유지한다. 승인 범위 확대는 기존 권한 규칙을 따른다.
