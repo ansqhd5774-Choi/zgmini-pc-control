@@ -11,6 +11,48 @@ test('claim receipt cannot authorize execution',t=>{const x=setup(t);const r=cla
 test('terminal receipt is immutable and separate',t=>{const x=setup(t);claimIndependentCasReceipt(x);assert.equal(finalizeIndependentCasReceipt({...x,status:'PASS',code:'READONLY_CAS_OBSERVED'}).status,'FINALIZED');assert.equal(fs.existsSync(path.join(x.directory,x.request.requestId+'.json')),true);assert.equal(fs.existsSync(path.join(x.directory,x.request.requestId+'.result.json')),true);});
 test('claim reconciles a terminal receipt without re-executing',t=>{const x=setup(t);claimIndependentCasReceipt(x);finalizeIndependentCasReceipt({...x,status:'PASS',code:'READONLY_CAS_OBSERVED'});const recovered=claimIndependentCasReceipt(x);assert.equal(recovered.status,'EXISTING');assert.equal(recovered.receipt.status,'PASS');assert.equal(recovered.executionAuthorized,false);});
 test('duplicate terminal finalize does not overwrite',t=>{const x=setup(t);claimIndependentCasReceipt(x);finalizeIndependentCasReceipt({...x,status:'PASS',code:'READONLY_CAS_OBSERVED'});assert.equal(finalizeIndependentCasReceipt({...x,status:'BLOCKED',code:'OTHER_RESULT'}).status,'EXISTING');const stored=JSON.parse(fs.readFileSync(path.join(x.directory,x.request.requestId+'.result.json'),'utf8'));assert.equal(stored.status,'PASS');});
+test('finalize rejects invalid terminal timestamp without creating a result file',t=>{
+ const x=setup(t);assert.equal(claimIndependentCasReceipt(x).status,'CLAIMED');
+ const result=finalizeIndependentCasReceipt({...x,status:'PASS',code:'READONLY_CAS_OBSERVED',at:'not-a-time'});
+ assert.equal(result.status,'BLOCKED');
+ assert.equal(result.code,'RECEIPT_FINALIZE_INPUT_INVALID');
+ assert.equal(fs.existsSync(path.join(x.directory,x.request.requestId+'.result.json')),false);
+});
+test('finalize rejects a mutated running claim code',t=>{
+ const x=setup(t);assert.equal(claimIndependentCasReceipt(x).status,'CLAIMED');
+ const file=path.join(x.directory,x.request.requestId+'.json');
+ const receipt=JSON.parse(fs.readFileSync(file,'utf8'));receipt.code='FORGED_PASS';
+ fs.writeFileSync(file,JSON.stringify(receipt)+'\n');
+ const result=finalizeIndependentCasReceipt({...x,status:'PASS',code:'READONLY_CAS_OBSERVED'});
+ assert.equal(result.status,'BLOCKED');
+ assert.equal(result.code,'RECEIPT_FINALIZE_IDENTITY_MISMATCH');
+ assert.equal(fs.existsSync(path.join(x.directory,x.request.requestId+'.result.json')),false);
+});
+test('receipt reads reject hardlinked terminal files',t=>{
+ const x=setup(t);assert.equal(claimIndependentCasReceipt(x).status,'CLAIMED');
+ assert.equal(finalizeIndependentCasReceipt({...x,status:'PASS',code:'READONLY_CAS_OBSERVED'}).status,'FINALIZED');
+ const file=path.join(x.directory,x.request.requestId+'.result.json');
+ fs.linkSync(file,path.join(x.directory,'terminal-alias.json'));
+ const result=claimIndependentCasReceipt(x);
+ assert.equal(result.status,'BLOCKED');
+ assert.equal(result.code,'TERMINAL_RECEIPT_UNTRUSTED');
+});
+test('receipt read fails closed when bytes change during the read',t=>{
+ const x=setup(t);assert.equal(claimIndependentCasReceipt(x).status,'CLAIMED');
+ const file=path.join(x.directory,x.request.requestId+'.json');let changed=false;
+ const io=new Proxy(fs,{get(target,key){
+  if(key==='readFileSync')return (p,...args)=>{
+   const bytes=fs.readFileSync(p,...args);
+   if(p===file&&!changed){fs.appendFileSync(file,' ');changed=true;}
+   return bytes;
+  };
+  return Reflect.get(target,key);
+ }});
+ const result=finalizeIndependentCasReceipt({...x,status:'PASS',code:'READONLY_CAS_OBSERVED',io});
+ assert.equal(result.status,'BLOCKED');
+ assert.equal(result.code,'RECEIPT_FILE_UNTRUSTED');
+ assert.equal(fs.existsSync(path.join(x.directory,x.request.requestId+'.result.json')),false);
+});
 test('symlink receipt directory rejected',t=>{const x=setup(t);const target=x.directory+'-target';fs.mkdirSync(target);t.after(()=>fs.rmSync(target,{recursive:true,force:true}));const link=x.directory+'-link';fs.symlinkSync(target,link,'dir');t.after(()=>fs.rmSync(link,{recursive:true,force:true}));assert.equal(claimIndependentCasReceipt({...x,directory:link}).status,'UNKNOWN');});
 
 function nestedTrustedFixture(t){
