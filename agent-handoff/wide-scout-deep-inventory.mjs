@@ -67,7 +67,7 @@ export function validateInventoryCheckpoint(checkpoint) {
     fail('CHECKPOINT_INTEGRITY');
   const timestamp = value => {
     const ms = Date.parse(value);
-    if (!Number.isSafeInteger(ms) || isoTimestamp(ms) !== value) fail('CHECKPOINT_TIME');
+    if (!Number.isSafeInteger(ms) || (isoTimestamp(ms) !== value && new Date(ms).toISOString() !== value)) fail('CHECKPOINT_TIME');
     return ms;
   };
   const from = timestamp(p.from), to = timestamp(p.to);
@@ -153,6 +153,7 @@ export async function collectSevenDayInventory(now, request, limits = {}) {
   const items = [];
   const partitions = [];
   const pendingWindows = new Map();
+  const verifiedIds = new Set();
   const windowKey = (from, to) => from + ':' + to;
 
   const call = async resource => {
@@ -230,6 +231,7 @@ export async function collectSevenDayInventory(now, request, limits = {}) {
     }
     if (items.length > maxRuns) fail('RUN_BUDGET_EXCEEDED');
     partitions.push({from: isoTimestamp(from), to: isoTimestamp(to), count: total});
+    for (const row of items) { const at = Date.parse(row.created_at); if (at >= from && at <= to) verifiedIds.add(row.id); }
     pendingWindows.delete(key);
     } catch (error) {
       if (error && typeof error === 'object' && !error.window)
@@ -262,7 +264,7 @@ export async function collectSevenDayInventory(now, request, limits = {}) {
       items
     };
   } catch (error) {
-    const verifiedItems = items.slice(0, verifiedCount);
+    const verifiedItems = items.filter(row => verifiedIds.has(row.id));
     const uncoveredWindows = [...pendingWindows.values()]
       .sort((a, b) => a.from - b.from)
       .map(x => ({from: isoTimestamp(x.from), to: isoTimestamp(x.to), depth: x.depth}));
