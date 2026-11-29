@@ -78,7 +78,11 @@
         "GET /repos/{owner}/{repo}/actions/runners"
       ],
       "result": "The available GitHub fetch connector rejected these Actions administration endpoint families as unsupported. Actual runner group, labels, hostnames and group-repository assignment are therefore unverified."
-    }
+    },
+    "jobDispositionReviewed": 16,
+    "jobDispositionStatus": "PROPOSED_WITH_SOURCE_EVIDENCE; final classification pending remaining 89 Jobs and admin readback",
+    "runnerAdminReadbackStatus": "BLOCKED_BY_CONNECTOR_UNSUPPORTED_ACTIONS_ADMIN_ENDPOINTS",
+    "sourceScriptReviewRemaining": "Transitive imports and host-installed Windows entrypoints unresolved"
   },
   "workflows": [
     {
@@ -140,7 +144,10 @@
           "externalInputInterpolation": false,
           "rawExpressionInRun": false,
           "apiTokenEnv": true,
-          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED",
+          "proposedDisposition": "PUB-OWNER-FIXED",
+          "dispositionStatus": "REVIEWED_SOURCE_GATE",
+          "dispositionEvidence": "Public gate requires fixed repo/owner IDs and Owner actor, and event branch is only Owner workflow_dispatch or Owner main push. The called queue dispatcher validates event/Owner source and writes only scoped GitHub handoff records/receipts."
         },
         {
           "jobId": "authenticated-readonly-board-after-selection",
@@ -174,7 +181,10 @@
           "externalInputInterpolation": false,
           "rawExpressionInRun": false,
           "apiTokenEnv": true,
-          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED",
+          "proposedDisposition": "PUB-OWNER-FIXED",
+          "dispositionStatus": "REVIEWED_SOURCE_GATE",
+          "dispositionEvidence": "No direct visibility predicate, but strictly needs the successful authenticated predecessor. Contents/issues/pull-requests read-only; queue-board runner performs GET-only inventory."
         }
       ]
     },
@@ -493,7 +503,10 @@
           "externalInputInterpolation": false,
           "rawExpressionInRun": false,
           "apiTokenEnv": true,
-          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED",
+          "proposedDisposition": "UNKNOWN/HOLD",
+          "dispositionStatus": "REVIEWED_SOURCE_GATE",
+          "dispositionEvidence": "Fixed main; schedule is allowed without actor; Owner-only dispatch; Owner-authored labeled Issue path; runner code is GitHub-only but writes bounded diagnostic Issues/comments and uses isolated self-hosted label. Actual runner group/host authority is unverified due unavailable Actions administration endpoint."
         }
       ]
     },
@@ -814,7 +827,10 @@
           "externalInputInterpolation": false,
           "rawExpressionInRun": false,
           "apiTokenEnv": true,
-          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED",
+          "proposedDisposition": "PUB-OWNER-FIXED",
+          "dispositionStatus": "REVIEWED_SOURCE_GATE",
+          "dispositionEvidence": "Public path requires repository ID, main push, fixed Public source pin, separate Public effect variable and independently installed exact one-effect policy. Entrypoint completed-run-intake performs GitHub Publisher writes/PR operations; self-hosted isolated Runner and live installed host proof remain required."
         }
       ]
     },
@@ -954,7 +970,10 @@
           "externalInputInterpolation": true,
           "rawExpressionInRun": false,
           "apiTokenEnv": true,
-          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED",
+          "proposedDisposition": "PUB-OWNER-FIXED",
+          "dispositionStatus": "REVIEWED_SOURCE_GATE",
+          "dispositionEvidence": "Only github-actions[bot] identity, exact fixed B_WRITER_SOURCE effect, main, attempt 1, Public activation variable and separate EXEC_ENABLED variable; native-publisher-entry is the only known fixed dispatch path. Receiver then checks installed scope and runs a CAS/rollback transaction. Needs exact runner/host and receipt readback."
         }
       ]
     },
@@ -1471,7 +1490,10 @@
           "externalInputInterpolation": true,
           "rawExpressionInRun": false,
           "apiTokenEnv": true,
-          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED",
+          "proposedDisposition": "PRIVATE-HOST",
+          "dispositionStatus": "REVIEWED_SOURCE_GATE",
+          "dispositionEvidence": "Private-only Owner Issue on operating PC Runner. Reads fixed approved A profiles and writes only result evidence; retain Private guard until full operating-host provenance and Public alternative are proven."
         }
       ]
     },
@@ -1508,7 +1530,10 @@
           "externalInputInterpolation": false,
           "rawExpressionInRun": false,
           "apiTokenEnv": true,
-          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED",
+          "proposedDisposition": "PRIVATE-HOST",
+          "dispositionStatus": "REVIEWED_SOURCE_GATE",
+          "dispositionEvidence": "Private-only Owner Issue on operating PC Runner; direct runtime B writes, fixed source pins, and serialized one-shot transaction."
         },
         {
           "jobId": "r47-cmd-onefile-b",
@@ -1538,7 +1563,10 @@
           "externalInputInterpolation": false,
           "rawExpressionInRun": false,
           "apiTokenEnv": true,
-          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED",
+          "proposedDisposition": "PRIVATE-HOST",
+          "dispositionStatus": "REVIEWED_SOURCE_GATE",
+          "dispositionEvidence": "Private-only Owner Issue on operating PC Runner; applies approved one-file Task CMD CAS effect."
         },
         {
           "jobId": "w05-r304-service-bls-once",
@@ -1566,7 +1594,10 @@
           "externalInputInterpolation": false,
           "rawExpressionInRun": false,
           "apiTokenEnv": true,
-          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED",
+          "proposedDisposition": "PRIVATE-HOST",
+          "dispositionStatus": "REVIEWED_SOURCE_GATE",
+          "dispositionEvidence": "Private-only Owner Issue on operating PC Runner; approved service/SQLite effect and evidence report."
         }
       ]
     },
@@ -2266,7 +2297,10 @@
           "externalInputInterpolation": false,
           "rawExpressionInRun": false,
           "apiTokenEnv": true,
-          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED",
+          "proposedDisposition": "PRIVATE-HOST",
+          "dispositionStatus": "REVIEWED_SOURCE_GATE",
+          "dispositionEvidence": "Private-only operating Controller path; invokes installed E:/ZGmini controller files not present in the repository. Must remain Private-only pending separate controlled public policy."
         },
         {
           "jobId": "public-approved-a",
@@ -2301,7 +2335,10 @@
           "externalInputInterpolation": false,
           "rawExpressionInRun": false,
           "apiTokenEnv": true,
-          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED",
+          "proposedDisposition": "PUB-OWNER-FIXED",
+          "dispositionStatus": "REVIEWED_SOURCE_GATE",
+          "dispositionEvidence": "Exact public repo/owner IDs, main workflow_ref, attempt 1, Owner actor/sender/author IDs, exact Issue title/label and installed Controller hashes before host actions; invoked controller path is outside repository and requires live host readback."
         },
         {
           "jobId": "public-readonly-intake",
@@ -2330,7 +2367,10 @@
           "externalInputInterpolation": false,
           "rawExpressionInRun": false,
           "apiTokenEnv": false,
-          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED",
+          "proposedDisposition": "PUB-READ",
+          "dispositionStatus": "REVIEWED_SOURCE_GATE",
+          "dispositionEvidence": "Ubuntu-hosted candidate parser, contents:read only, no API token or self-hosted dispatch; the tool explicitly reports executionAuthorized:false and operationalWrites:0."
         }
       ]
     },
@@ -2365,7 +2405,10 @@
           "externalInputInterpolation": false,
           "rawExpressionInRun": false,
           "apiTokenEnv": false,
-          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED",
+          "proposedDisposition": "PRIVATE-SOURCE",
+          "dispositionStatus": "REVIEWED_SOURCE_GATE",
+          "dispositionEvidence": "Private-only same-repository PR source tests on isolated Windows runner; contents:read; no operating PC effect in this Job."
         },
         {
           "jobId": "operating-process-snapshot",
@@ -2391,7 +2434,10 @@
           "externalInputInterpolation": false,
           "rawExpressionInRun": false,
           "apiTokenEnv": true,
-          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED",
+          "proposedDisposition": "PRIVATE-HOST",
+          "dispositionStatus": "REVIEWED_SOURCE_GATE",
+          "dispositionEvidence": "Private-only Owner Issue and operating runner label; reads process/host state, emits local result evidence and GitHub acknowledgement."
         },
         {
           "jobId": "handoff-process-snapshot",
@@ -2418,7 +2464,10 @@
           "externalInputInterpolation": false,
           "rawExpressionInRun": false,
           "apiTokenEnv": true,
-          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED",
+          "proposedDisposition": "PRIVATE-HOST",
+          "dispositionStatus": "REVIEWED_SOURCE_GATE",
+          "dispositionEvidence": "Private-only Owner Issue on isolated runner; reads handoff host/process/policy state and emits bounded evidence. Actual runner host still requires admin readback."
         },
         {
           "jobId": "ci-receipt-proof",
@@ -2444,7 +2493,10 @@
           "externalInputInterpolation": false,
           "rawExpressionInRun": false,
           "apiTokenEnv": false,
-          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED",
+          "proposedDisposition": "PRIVATE-HOST",
+          "dispositionStatus": "REVIEWED_SOURCE_GATE",
+          "dispositionEvidence": "Private-only Owner Issue; fixed receipt-root proof may create an exclusive local receipt file and read it back; no B effect."
         },
         {
           "jobId": "public-controller-b-host-state",
@@ -2477,7 +2529,10 @@
           "externalInputInterpolation": false,
           "rawExpressionInRun": false,
           "apiTokenEnv": true,
-          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED",
+          "proposedDisposition": "PUB-OWNER-FIXED",
+          "dispositionStatus": "REVIEWED_SOURCE_GATE",
+          "dispositionEvidence": "Public Owner-only fixed Issue identity, isolated runner, exact source SHA, host/Runner identity checks in called script; reads installed manifest/runtime and posts sanitized Issue comment, no install/publisher."
         }
       ]
     },
