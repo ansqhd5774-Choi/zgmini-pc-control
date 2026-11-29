@@ -13,12 +13,12 @@ function fixture({manifest=validManifest,links=1,alias=false,changed=false}={}){
 }
 test('fixed observation returns only expected identifiers',()=>{
  const f=fixture(),r=inspectPolicyCas(f);
- assert.equal(r.status,'PASS');
+ assert.equal(r.status,'PASS');assert.equal(r.code,'CI_POLICY_CAS_READONLY_OBSERVED');
  assert.deepEqual(r.policyCas,{sourceSha:'b'.repeat(40),installedManifestSha256:createHash('sha256').update(f.bytes).digest('hex'),workflowId:123,workflowBlobSha:'a'.repeat(40)});
  assert.equal(r.executionAuthorized,false);assert.equal(r.operationalWrites,0);assert.equal(f.closed,1);
 });
 for(const [name,options] of Object.entries({badSchema:{manifest:{...validManifest,schema:'bad'}},badStartup:{manifest:{...validManifest,startupSha256:'bad'}},badFiles:{manifest:{...validManifest,files:{}}},hardlink:{links:2},alias:{alias:true},changed:{changed:true},badSource:{manifest:{...validManifest,sourceSha:'bad'}},extraPolicy:{manifest:{...validManifest,ciControllerBPolicy:{...policy,extra:true}}}})){
- test('reject '+name,()=>{const r=inspectPolicyCas(fixture(options));assert.equal(r.status,'STATE_UNKNOWN');assert.equal(r.policyCas,null);assert.equal(r.executionAuthorized,false);});
+ test('reject '+name,()=>{const r=inspectPolicyCas(fixture(options));assert.equal(r.status,'STATE_UNKNOWN');assert.equal(r.code,'CI_POLICY_CAS_READONLY_UNAVAILABLE');assert.equal(r.policyCas,null);assert.equal(r.executionAuthorized,false);});
 }
 
 test('CAS observer agrees with canonical installed policy validator',async()=>{
@@ -30,4 +30,10 @@ test('CAS observer agrees with canonical installed policy validator',async()=>{
   try{expected=installedControllerBPolicy(manifest)!==null;}catch{}
   assert.equal(inspectPolicyCas(fixture({manifest})).status==='PASS',expected,JSON.stringify(manifest));
  }
+});
+
+test('CAS operation is registered as fixed light grade A',async()=>{
+ const {readFileSync}=await import('node:fs');
+ const config=JSON.parse(readFileSync(new URL('../config/operations.json',import.meta.url)));
+ assert.deepEqual(config.operations['ci-controller-b-policy-cas-readonly'],{grade:'A',timeoutSeconds:60,resource:'light'});
 });
