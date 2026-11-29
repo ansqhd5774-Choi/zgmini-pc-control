@@ -36,9 +36,9 @@
     "reviewedExceptions": 4,
     "selfHostedJobsWithoutLiteralPrivateGuard": 4,
     "preliminarySecurityDisposition": "3 Owner/fixed-scope candidate paths requiring runner/host admin proof; 1 Wide Scout scheduled isolated-host path held for runner and schedule readback",
-    "sourceTraceWorkflows": 10,
-    "sourceTraceJobs": 15,
-    "workflowFilesRemainingForSourceTrace": 69
+    "sourceTraceWorkflows": 20,
+    "sourceTraceJobs": 31,
+    "workflowFilesRemainingForSourceTrace": 59
   },
   "workflows": [
     {
@@ -575,7 +575,21 @@
           "persistCredentialsFalse": true,
           "privateGuard": true,
           "publicGuard": true,
-          "classification": "UNCLASSIFIED"
+          "classification": "UNCLASSIFIED",
+          "workflowPermissions": [],
+          "commands": [
+            "node agent-handoff/issue-broker.mjs",
+            "node agent-handoff/queue-dispatcher.mjs --verify-noop"
+          ],
+          "actionUses": [],
+          "localScriptRefs": [
+            "agent-handoff/issue-broker.mjs",
+            "agent-handoff/queue-dispatcher.mjs"
+          ],
+          "externalInputInterpolation": true,
+          "rawExpressionInRun": false,
+          "apiTokenEnv": true,
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
         },
         {
           "jobId": "record-verified-return",
@@ -592,7 +606,21 @@
           "persistCredentialsFalse": true,
           "privateGuard": true,
           "publicGuard": true,
-          "classification": "UNCLASSIFIED"
+          "classification": "UNCLASSIFIED",
+          "workflowPermissions": [],
+          "commands": [
+            "node agent-handoff/result-entry.mjs",
+            "node agent-handoff/queue-dispatcher.mjs --verify-noop"
+          ],
+          "actionUses": [],
+          "localScriptRefs": [
+            "agent-handoff/result-entry.mjs",
+            "agent-handoff/queue-dispatcher.mjs"
+          ],
+          "externalInputInterpolation": true,
+          "rawExpressionInRun": false,
+          "apiTokenEnv": true,
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
         },
         {
           "jobId": "record-work-progress",
@@ -607,7 +635,21 @@
           "persistCredentialsFalse": true,
           "privateGuard": true,
           "publicGuard": true,
-          "classification": "UNCLASSIFIED"
+          "classification": "UNCLASSIFIED",
+          "workflowPermissions": [],
+          "commands": [
+            "node agent-handoff/work-progress-broker.mjs",
+            "node agent-handoff/queue-dispatcher.mjs --verify-noop"
+          ],
+          "actionUses": [],
+          "localScriptRefs": [
+            "agent-handoff/work-progress-broker.mjs",
+            "agent-handoff/queue-dispatcher.mjs"
+          ],
+          "externalInputInterpolation": true,
+          "rawExpressionInRun": false,
+          "apiTokenEnv": true,
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
         },
         {
           "jobId": "verify-and-select-after-intake",
@@ -622,7 +664,19 @@
           "persistCredentialsFalse": true,
           "privateGuard": true,
           "publicGuard": true,
-          "classification": "UNCLASSIFIED"
+          "classification": "UNCLASSIFIED",
+          "workflowPermissions": [],
+          "commands": [
+            "node agent-handoff/queue-dispatcher.mjs"
+          ],
+          "actionUses": [],
+          "localScriptRefs": [
+            "agent-handoff/queue-dispatcher.mjs"
+          ],
+          "externalInputInterpolation": false,
+          "rawExpressionInRun": false,
+          "apiTokenEnv": true,
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
         },
         {
           "jobId": "authenticated-readonly-board-after-selection",
@@ -638,7 +692,19 @@
           "persistCredentialsFalse": true,
           "privateGuard": true,
           "publicGuard": true,
-          "classification": "UNCLASSIFIED"
+          "classification": "UNCLASSIFIED",
+          "workflowPermissions": [],
+          "commands": [
+            "node agent-handoff/queue-board-runner.mjs"
+          ],
+          "actionUses": [],
+          "localScriptRefs": [
+            "agent-handoff/queue-board-runner.mjs"
+          ],
+          "externalInputInterpolation": false,
+          "rawExpressionInRun": false,
+          "apiTokenEnv": true,
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
         }
       ]
     },
@@ -657,7 +723,19 @@
           "persistCredentialsFalse": true,
           "privateGuard": false,
           "publicGuard": true,
-          "classification": "UNCLASSIFIED"
+          "classification": "UNCLASSIFIED",
+          "workflowPermissions": [
+            "contents:read"
+          ],
+          "commands": [
+            "node --test --test-concurrency=1 tests/automation-status.test.mjs tests/runner-watchdog.test.mjs"
+          ],
+          "actionUses": [],
+          "localScriptRefs": [],
+          "externalInputInterpolation": true,
+          "rawExpressionInRun": false,
+          "apiTokenEnv": false,
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
         }
       ]
     },
@@ -681,7 +759,22 @@
           "persistCredentialsFalse": true,
           "privateGuard": true,
           "publicGuard": true,
-          "classification": "UNCLASSIFIED"
+          "classification": "UNCLASSIFIED",
+          "workflowPermissions": [],
+          "commands": [
+            "node ci-approval/completed-run-intake.mjs --publish-existing"
+          ],
+          "actionUses": [
+            "actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+            "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
+          ],
+          "localScriptRefs": [
+            "ci-approval/completed-run-intake.mjs"
+          ],
+          "externalInputInterpolation": false,
+          "rawExpressionInRun": false,
+          "apiTokenEnv": true,
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
         }
       ]
     },
@@ -700,7 +793,24 @@
           "persistCredentialsFalse": true,
           "privateGuard": true,
           "publicGuard": false,
-          "classification": "UNCLASSIFIED"
+          "classification": "UNCLASSIFIED",
+          "workflowPermissions": [
+            "actions:read",
+            "contents:read",
+            "pull-requests:read # Existing private approval PR metadata only; no write access."
+          ],
+          "commands": [
+            "|",
+            "node ci-approval/completed-run-intake.mjs"
+          ],
+          "actionUses": [],
+          "localScriptRefs": [
+            "ci-approval/completed-run-intake.mjs"
+          ],
+          "externalInputInterpolation": false,
+          "rawExpressionInRun": false,
+          "apiTokenEnv": true,
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
         },
         {
           "jobId": "observe-public-publication",
@@ -712,7 +822,23 @@
           "persistCredentialsFalse": true,
           "privateGuard": false,
           "publicGuard": true,
-          "classification": "UNCLASSIFIED"
+          "classification": "UNCLASSIFIED",
+          "workflowPermissions": [
+            "actions:read",
+            "contents:read",
+            "pull-requests:read # Existing private approval PR metadata only; no write access."
+          ],
+          "commands": [
+            "node ci-approval/public-publication-observe.mjs"
+          ],
+          "actionUses": [],
+          "localScriptRefs": [
+            "ci-approval/public-publication-observe.mjs"
+          ],
+          "externalInputInterpolation": false,
+          "rawExpressionInRun": false,
+          "apiTokenEnv": true,
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
         }
       ]
     },
@@ -734,7 +860,21 @@
           "persistCredentialsFalse": true,
           "privateGuard": true,
           "publicGuard": false,
-          "classification": "UNCLASSIFIED"
+          "classification": "UNCLASSIFIED",
+          "workflowPermissions": [],
+          "commands": [
+            "'\"E:\\ZGmini\\runtime\\node.exe\" ci-approval\\native-receiver-observe.mjs'",
+            "'\"E:\\ZGmini\\runtime\\node.exe\" ci-approval\\native-a-execute.mjs'"
+          ],
+          "actionUses": [
+            "actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+            "actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02"
+          ],
+          "localScriptRefs": [],
+          "externalInputInterpolation": true,
+          "rawExpressionInRun": false,
+          "apiTokenEnv": true,
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
         }
       ]
     },
@@ -756,7 +896,25 @@
           "persistCredentialsFalse": true,
           "privateGuard": true,
           "publicGuard": true,
-          "classification": "UNCLASSIFIED"
+          "classification": "UNCLASSIFIED",
+          "workflowPermissions": [],
+          "commands": [
+            "'\"E:\\ZGmini\\runtime\\node.exe\" ci-approval\\native-receiver-observe.mjs'",
+            "'\"E:\\ZGmini\\runtime\\node.exe\" ci-approval\\native-writer-b-execute.mjs --resolve-control'",
+            "'\"E:\\ZGmini\\runtime\\node.exe\" ci-approval\\native-writer-b-execute.mjs --preflight'",
+            "'\"E:\\ZGmini\\runtime\\node.exe\" ci-approval\\native-writer-b-execute.mjs --execute'"
+          ],
+          "actionUses": [
+            "actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+            "actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+            "actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+            "actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02"
+          ],
+          "localScriptRefs": [],
+          "externalInputInterpolation": true,
+          "rawExpressionInRun": false,
+          "apiTokenEnv": true,
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
         }
       ]
     },
@@ -775,7 +933,23 @@
           "persistCredentialsFalse": true,
           "privateGuard": true,
           "publicGuard": true,
-          "classification": "UNCLASSIFIED"
+          "classification": "UNCLASSIFIED",
+          "workflowPermissions": [
+            "contents:read",
+            "actions:read",
+            "issues:write"
+          ],
+          "commands": [
+            "node scripts/ci-failure-issue.mjs"
+          ],
+          "actionUses": [],
+          "localScriptRefs": [
+            "scripts/ci-failure-issue.mjs"
+          ],
+          "externalInputInterpolation": false,
+          "rawExpressionInRun": false,
+          "apiTokenEnv": true,
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
         }
       ]
     },
@@ -797,7 +971,19 @@
           "persistCredentialsFalse": true,
           "privateGuard": true,
           "publicGuard": false,
-          "classification": "UNCLASSIFIED"
+          "classification": "UNCLASSIFIED",
+          "workflowPermissions": [],
+          "commands": [
+            "node ci-approval/native-publisher-entry.mjs"
+          ],
+          "actionUses": [],
+          "localScriptRefs": [
+            "ci-approval/native-publisher-entry.mjs"
+          ],
+          "externalInputInterpolation": false,
+          "rawExpressionInRun": false,
+          "apiTokenEnv": true,
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
         },
         {
           "jobId": "issue-approved-native-writer-b",
@@ -812,7 +998,19 @@
           "persistCredentialsFalse": true,
           "privateGuard": true,
           "publicGuard": true,
-          "classification": "UNCLASSIFIED"
+          "classification": "UNCLASSIFIED",
+          "workflowPermissions": [],
+          "commands": [
+            "node ci-approval/native-publisher-entry.mjs"
+          ],
+          "actionUses": [],
+          "localScriptRefs": [
+            "ci-approval/native-publisher-entry.mjs"
+          ],
+          "externalInputInterpolation": false,
+          "rawExpressionInRun": false,
+          "apiTokenEnv": true,
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
         }
       ]
     },
@@ -831,7 +1029,25 @@
           "persistCredentialsFalse": true,
           "privateGuard": true,
           "publicGuard": false,
-          "classification": "UNCLASSIFIED"
+          "classification": "UNCLASSIFIED",
+          "workflowPermissions": [
+            "contents:write # Only the bounded reporter step receives GITHUB_TOKEN.",
+            "issues:write # A single originating Issue result comment."
+          ],
+          "commands": [
+            "'\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\cnn-b-control\\sidecar-b\\preflight.mjs\"'",
+            "'\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\cnn-b-control\\sidecar-b\\entry.mjs\"'",
+            "'\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\cnn-b-control\\sidecar-b\\report.mjs\"'"
+          ],
+          "actionUses": [
+            "actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+            "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
+          ],
+          "localScriptRefs": [],
+          "externalInputInterpolation": false,
+          "rawExpressionInRun": false,
+          "apiTokenEnv": true,
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
         }
       ]
     },
@@ -850,7 +1066,20 @@
           "persistCredentialsFalse": true,
           "privateGuard": false,
           "publicGuard": true,
-          "classification": "UNCLASSIFIED"
+          "classification": "UNCLASSIFIED",
+          "workflowPermissions": [
+            "contents:read"
+          ],
+          "commands": [
+            "|",
+            ">-"
+          ],
+          "actionUses": [],
+          "localScriptRefs": [],
+          "externalInputInterpolation": true,
+          "rawExpressionInRun": false,
+          "apiTokenEnv": false,
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
         }
       ]
     },
