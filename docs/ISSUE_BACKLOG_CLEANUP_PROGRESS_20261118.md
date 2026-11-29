@@ -746,3 +746,31 @@ Issue 정정 댓글: https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues
 - #4795 exact HEAD `c045f76b418a63b2316b32be346cb8f9c33c6e5a`는 `--paginate --slurp`로 pagination을 개선하지만, `proof.created` timestamp regex를 잘못 escape하고 실제 Startup VBS 대신 `maintenance-agent.mjs`를 전달해 local observer fixture가 Windows/Ubuntu 모두 실패 (Run 46269809245, 107 PASS / 1 FAIL). #4792의 검증된 두 구현을 되돌린 회귀임을 코드 blob 비교로 확인.
 - 두 PR에 동일 파일 중복 병합을 방지하고 하나의 canonical PR로 통합하되 pagination 개선은 보존하고 timestamp/Startup VBS 수정은 복원하라는 exact evidence 코멘트를 남김. 둘 다 Draft 유지, 본 담당자가 타 브랜치에 직접 수정/병합하지 않음.
 - 최종 열린 Issue 목록은 13개로 재조회됨: #4773, #4654, #2427, #4785, #4734, #4135, #4661, #4751, #1743, #2426, #4653, #4533, #68. 최종 열린 PR 목록은 9개: #4792, #4795, #4774, #4769, #4772, #4770, #4717, #4724, #4655. 이는 조회 시점 상태이며 Main/다른 담당자 변경에 따라 변동 가능.
+
+
+## 2026-11-29 — Issue/PR lifecycle 후속 정리
+
+### 완료한 생명주기 조치
+- PR #4792는 PR #4798과 동일한 Independent CAS Watchdog 통합 핵심을 공유하고 #4798이 후속 v3 구현 및 추가 Observer/회귀시험을 포함하는 것을 변경 파일로 대조했다. #4792에 대체 관계와 비운영 완료 경계를 기록한 뒤 CLOSED 확인. 병합·설치 완료로 계산하지 않는다.
+- PR #4799의 exact HEAD `18b39d21fa2ceb9310422d86a52ecbe3aa8062f8`에서 Retry-After가 5초 초과 시 5초로 잘리는 결함을 추가 발견했다. 지연 계산을 `retryDelayMs()`로 분리하고 서버 지정 6초/30초 값을 축소하지 않는 회귀시험을 추가했다. Deep Inventory Source Tests, Group D Ledger Source Tests, Intake focused regression 3/3 PASS 후 merge `206f95756a2d7bc273154a43d8a6d5bf4e8c4e64`. Main에서 함수 및 테스트 반영 readback 확인. 실제 7일 inventory 완전성은 별도 미검증.
+- #4785와 #4654에 현재 Main의 Controller B Workflow blob SHA `de8959f3bca02f50da5d1459290d21410bac1f5d`와 기존 설치 handoff manifest pin `096ed86c8ce75bc5a3a71d638ea57606d6b1d820` 불일치가 계속됨을 재기록하고 교차 연결했다. 두 Issue 모두 OPEN 유지.
+
+### Open PR의 현재 수명주기 판단
+- #4798: 최신 HEAD `d6db0bca4c3a416f108f21cc4eff03c244c91696`의 Independent CAS Source Tests, Intake focused regression, Automation Status Readonly Source Tests 3/3 성공. Draft·독립 리뷰·운영 설치/readback 미완료이므로 OPEN.
+- #4797: 최신 HEAD `c429fb6411c2639e774d322357471555d64c8863`는 Main 대비 2커밋 뒤처짐. 이 exact HEAD에 연결된 Workflow Run을 찾지 못했고 ZIP download/decompression 검증의 live Observer 연결도 PR 본문상 미완료. OPEN 유지.
+- #4655: 58 Workflow matrix의 과거 exact-head CI 3개는 성공했으나 현재 Main 대비 372커밋 뒤처짐. workflow blob SHA 및 분류의 현행성을 보장할 수 없어 PR에 Main 재기준화와 CI 재실행 요구 기록. OPEN 유지.
+- #4769/#4724는 각각 문서 1개짜리이나 mergeability/독립 검토 상태가 확인되지 않아 자동 종결하지 않음.
+- #4770/#4772/#4717은 기능 담당자의 구현·운영 증거가 필요한 PR로 분리. Issue lifecycle 담당자는 타 기능 소스를 대신 수정하거나 운영 효과를 활성화하지 않음.
+
+### 현재 남은 대표 추적
+- #4785/#4654: Controller B workflow pin 전이, 정규 설치/readback, 후속 실행 증거.
+- #4135: Native Writer B 실제 설치·사후 검증. 과거 consumed request 재실행 금지.
+- #4734: host process inventory readback.
+- #4661: 자연 Schedule 이벤트 증거.
+- #2427/#2426/#1743: 영속 진단 원장 및 운영 증거.
+- #4751/#4653: A/B/C admission 통합 및 저장소 보호 정책 정합성.
+
+### 작업 경계
+- 본 회차에서 Issue/PR 댓글 및 상태 정리, PR #4799 소스 수정·회귀검증·병합만 수행했다.
+- 운영 PC, Runner, Secret, Actions variable, schedule, installed policy, DB/D1 변경 및 과거 실패 Run 재실행은 0건.
+- #4799 병합은 소스 개선 완료이며 실제 inventory 수집 운영 검증 완료가 아니다.
