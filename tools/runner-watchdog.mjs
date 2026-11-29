@@ -627,7 +627,7 @@ export async function main(){
  }
  let independentCasPolling=false;
  async function pollIndependentCas(){
-  if(independentCasPolling||installed.scope!=='INDEPENDENT_CAS_READONLY_V1')return;
+  if(independentCasPolling||installed.independentCasPolicy?.scope!=='INDEPENDENT_CAS_READONLY_V1')return;
   independentCasPolling=true;
   try{
    const result=await pollIndependentCasReadOnly({installed,isAlive:alive});
