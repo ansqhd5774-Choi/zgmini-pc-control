@@ -40,3 +40,31 @@ export async function readCandidateSourceEvidence({runId,headSha,contract,readRu
   return current?.id===runId&&current.run_attempt===run.run_attempt&&matchesCandidateSourceCI(current,headSha,contract);
  }catch{return false;}
 }
+
+// Repository-relative GET routes only; caller supplies authenticated read-only transport.
+export function createCandidateEvidencePorts(getJson){
+ if(typeof getJson!=='function')throw new TypeError('read-only transport required');
+ const positive=n=>Number.isSafeInteger(n)&&n>0;
+ return Object.freeze({
+  readRun:async id=>{if(!positive(id))throw Error('invalid run');return getJson('actions/runs/'+id);},
+  readAttemptJobs:async(id,attempt)=>{
+   if(!positive(id)||!positive(attempt))throw Error('invalid attempt');
+   const jobs=[];let total;
+   for(let page=1;page<=100;page++){
+    const x=await getJson('actions/runs/'+id+'/attempts/'+attempt+'/jobs?per_page=100&page='+page);
+    if(!Number.isSafeInteger(x?.total_count)||x.total_count<0||!Array.isArray(x.jobs)||(total!==undefined&&total!==x.total_count))throw Error('incomplete jobs');
+    total=x.total_count;jobs.push(...x.jobs);
+    if(jobs.length===total)return {total_count:total,jobs};
+    if(!x.jobs.length||jobs.length>total)throw Error('incomplete jobs');
+   }throw Error('pagination limit');
+  },
+  readWorkflowBytes:async(path,sha)=>{
+   if(typeof path!=='string'||!/^\.github\/workflows\/[a-zA-Z0-9_.-]+\.ya?ml$/.test(path)||!/^[a-f0-9]{40}$/.test(sha))throw Error('invalid source');
+   const x=await getJson('contents/'+path+'?ref='+sha);
+   if(x?.type!=='file'||x.path!==path||x.encoding!=='base64'||typeof x.content!=='string'||!/^[a-f0-9]{40}$/.test(x.sha??''))throw Error('invalid source response');
+   const bytes=Buffer.from(x.content,'base64');
+   if(createHash('sha1').update(Buffer.from('blob '+bytes.length+'\\0')).update(bytes).digest('hex')!==x.sha)throw Error('source blob mismatch');
+   return bytes;
+  }
+ });
+}

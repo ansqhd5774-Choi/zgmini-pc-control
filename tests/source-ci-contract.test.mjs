@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {LEGACY_SOURCE_CI,matchesLegacySourceCI,matchesCandidateSourceCI,verifyCandidateSourceEvidence,readCandidateSourceEvidence} from '../ci-approval/source-ci-contract.mjs';
+import {LEGACY_SOURCE_CI,matchesLegacySourceCI,matchesCandidateSourceCI,verifyCandidateSourceEvidence,readCandidateSourceEvidence,createCandidateEvidencePorts} from '../ci-approval/source-ci-contract.mjs';
 const head='a'.repeat(40);
 const run={id:1,workflow_id:LEGACY_SOURCE_CI.id,path:LEGACY_SOURCE_CI.path,event:'pull_request',status:'completed',conclusion:'success',repository:{id:1442936296,full_name:'ansqhd5774-Choi/zgmini-pc-control'},head_repository:{id:1442936296},head_sha:head};
 test('exact historical evidence',()=>assert.equal(matchesLegacySourceCI(run,head),true));
@@ -27,3 +27,7 @@ test('adapter reads exact evidence',async()=>assert.equal(await readCandidateSou
 test('adapter rejects incomplete pagination',async()=>assert.equal(await readCandidateSourceEvidence({...ports,readAttemptJobs:async()=>({total_count:2,jobs:evidence.jobs})}),false));
 test('adapter rejects API failure',async()=>assert.equal(await readCandidateSourceEvidence({...ports,readRun:async()=>{throw Error('API')}}),false));
 test('adapter rejects changed attempt',async()=>{let n=0;assert.equal(await readCandidateSourceEvidence({...ports,readRun:async()=>({...evidence.run,run_attempt:++n})}),false)});
+
+test('API adapter reads exact attempt and immutable source',async()=>{const routes=[];const p=createCandidateEvidencePorts(async route=>{routes.push(route);if(route==='actions/runs/1')return evidence.run;if(route==='actions/runs/1/attempts/1/jobs?per_page=100&page=1')return {total_count:1,jobs:evidence.jobs};if(route==='contents/'+candidate.path+'?ref='+head)return {type:'file',path:candidate.path,encoding:'base64',content:workflowBytes.toString('base64'),sha:createHash('sha1').update(Buffer.from('blob '+workflowBytes.length+'\\0')).update(workflowBytes).digest('hex')};throw Error('unexpected route');});assert.equal(await readCandidateSourceEvidence({runId:1,headSha:head,contract:evidence.contract,...p}),true);assert.equal(routes.length,4);});
+test('API adapter rejects arbitrary paths',async()=>{const p=createCandidateEvidencePorts(async()=>{throw Error('unexpected call')});await assert.rejects(p.readWorkflowBytes('../secret',head),/invalid source/);});
+test('API adapter rejects incomplete pagination',async()=>{const p=createCandidateEvidencePorts(async()=>({total_count:2,jobs:[]}));await assert.rejects(p.readAttemptJobs(1,1),/incomplete jobs/);});
