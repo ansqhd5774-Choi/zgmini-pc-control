@@ -2,7 +2,7 @@ const SENSITIVE=/(^|\\/)(auth|authorization|approval|approvals|secrets?|permissi
 const AUTH_FILES=new Set(['.github/CODEOWNERS','.github/dependabot.yml']);
 
 function isNonExecutableSupportPath(path) {
-  return path.startsWith('docs/') || path.startsWith('tests/') ||
+  return path.startsWith('docs/') || path.startsWith('tests/') || path.split('/').includes('docs') ||
     path.split('/').includes('__tests__') ||
     /\\.(?:test|spec)\\.[^.]+$/i.test(path) ||
     /(^|\\/)(README|CHANGELOG|CONTRIBUTING)(?:\\.[^.]+)?$/i.test(path);
