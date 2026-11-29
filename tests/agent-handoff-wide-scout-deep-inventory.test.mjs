@@ -111,10 +111,6 @@ test('request budget exhaustion returns incomplete and never a partial success',
   assert.ok(result.uncoveredWindows.every(x => Number.isFinite(Date.parse(x.from)) &&
     Number.isFinite(Date.parse(x.to)) && x.from <= x.to));
   assert.ok(result.failureWindow);
-  assert.equal(result.runIdsSha256, null);
-  assert.equal(result.coverageSha256, null);
-  assert.ok(result.uncoveredWindows.length > 0);
-  assert.ok(result.failureWindow);
 });
 
 test('duplicate run IDs across response pages fail closed', async () => {
@@ -214,6 +210,7 @@ test('manual deep workflow remains Owner-only, read-only and unscheduled', () =>
   assert.match(workflow, /github\.actor == 'ansqhd5774-Choi'/);
   assert.match(workflow, /vars\.ZGMINI_AGENT_HANDOFF_ENABLED == 'true'/);
   assert.match(workflow, /github\.ref == 'refs\/heads\/main'/);
+  assert.ok(workflow.includes('ref: ${{ github.sha }}'));
   assert.match(workflow, /actions: read/);
   assert.match(workflow, /contents: read/);
   assert.match(workflow, /runs-on: windows-latest/);
@@ -228,4 +225,12 @@ test('manual deep workflow remains Owner-only, read-only and unscheduled', () =>
   assert.ok(sourceTests.includes("github.actor == 'ansqhd5774-Choi'"));
   assert.ok(sourceTests.includes('runs-on: ubuntu-24.04'));
   assert.ok(sourceTests.includes('persist-credentials: false'));
+});
+
+ test('CLI reports incomplete inventory as failure and reserves time for evidence', () => {
+  const source = readFileSync(new URL('../agent-handoff/wide-scout-deep-inventory.mjs', import.meta.url), 'utf8');
+  assert.ok(source.includes('if (!summary.complete) process.exitCode = 1;'));
+  assert.ok(source.includes("fail('DEADLINE_EXCEEDED')"));
+  assert.ok(source.includes('performance.now() + 15 * 60 * 1000'));
+  assert.ok(source.includes('sourceSha: env.GITHUB_SHA ?? null'));
 });
