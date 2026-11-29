@@ -223,8 +223,12 @@ export async function collectSevenDayInventory(now, request, limits = {}) {
   }
 }
 
-async function githubRequest(resource, deadline, budget) {
+export function assertApiBudget(budget) {
   if (budget.remaining !== null && budget.remaining <= 20) fail('API_RATE_RESERVE_REACHED');
+}
+
+async function githubRequest(resource, deadline, budget) {
+  assertApiBudget(budget);
   const remaining = deadline - performance.now();
   if (remaining < 1) fail('DEADLINE_EXCEEDED');
   const token = process.env.GITHUB_TOKEN;
@@ -246,7 +250,8 @@ async function githubRequest(resource, deadline, budget) {
     throw new InventoryError(performance.now() >= deadline ? 'DEADLINE_EXCEEDED' : 'TRANSPORT_FAILURE');
   }
   API_METRICS.finish(ticket, response.status);
-  budget.remaining = readRemainingApiBudget(response.headers);
+  const observed = readRemainingApiBudget(response.headers);
+  budget.remaining = observed ?? (budget.remaining === null ? null : Math.max(0, budget.remaining - 1));
   if (!response.ok) fail('GITHUB_HTTP_' + response.status);
   return await response.json();
 }
