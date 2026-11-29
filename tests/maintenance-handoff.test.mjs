@@ -9,7 +9,7 @@ import {requireHandoffCheckoutScope,requireStopped,requireNoReplacement,requireR
   requireOriginalStartupBytes,prewriteBackupFailureReceipt,preserveRollbackReservation}from'../tools/handoff-maintenance.mjs';
 import {sourceFiles as bootstrapFiles}from'../tools/bootstrap-maintenance.mjs';
 import {maintenanceOriginFiles}from'../tools/update.mjs';
-import {acquireMaintenanceLock}from'../tools/maintenance-lock.mjs';
+import {acquireMaintenanceLock,maintenanceLockStatus}from'../tools/maintenance-lock.mjs';
 test('post-S6 Owner-directed policy-only V2 admits exact CAS and changes no executable byte',()=>{
  const previous=JSON.parse(fs.readFileSync(new URL(
   '../approvals/maintenance-handoffs/20a2939d419675ede3e8ab38a3ea3b70756981ac.json',
@@ -301,6 +301,19 @@ test('failed pre-write backup verification returns a durable recovery-required r
   backup:'safe',cause:'C:/Users/operator/private/path'
  });
  assert.equal(sanitized.backupFailure,'BACKUP_VERIFICATION_UNKNOWN');
+});
+test('backup failure recovery lock persists and blocks a second installer',t=>{
+ const root=fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()),'zgmini-handoff-recovery-lock-'));
+ t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+ const guard=acquireMaintenanceLock(root,'controller-install');
+ guard.holdForRecovery();
+ const status=maintenanceLockStatus(root,'controller-install');
+ assert.equal(status.held,true);
+ assert.equal(status.recoveryRequired,true);
+ assert.equal(status.ownerPid,process.pid);
+ assert.throws(()=>acquireMaintenanceLock(root,'controller-install'),
+  /MAINTENANCE_LOCK_BUSY_OR_RECOVERY_REQUIRED/);
+ // Deliberately do not release: recovery requires an explicit operator action.
 });
 function backupFixture(){
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'zgmini-handoff-backup-'));
