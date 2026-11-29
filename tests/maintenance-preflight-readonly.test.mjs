@@ -263,7 +263,7 @@ test('pre-handoff rejects mixed LF and CRLF approval checkout bytes',()=>priorFi
    if(path.resolve(String(file))===path.resolve(approvalFile)){
     const text=bytes.toString('utf8');
     const first=text.indexOf('\n');
-    return Buffer.from(text.slice(0,first).replace(/\n/g,'\r\n')+text.slice(first+1),'utf8');
+    return Buffer.from(text.slice(0,first)+'\r\n'+text.slice(first+1),'utf8');
    }
    return bytes;
   };
