@@ -144,3 +144,19 @@ test('reviewed workflow uses verified Git blob bytes without a manually duplicat
  assert.equal(verifyCandidateSourceEvidence(x),true);
  assert.equal(verifyCandidateSourceEvidence({...x,workflowBytes:Buffer.from('unverified') }),false);
 });
+
+test('read-and-verify artifact adapter binds downloaded summary to authoritative GitHub run and artifact',async()=>{
+ const {readAndVerifyRegressionArtifactEvidence}=await import('../ci-approval/source-ci-contract.mjs');
+ const calls=[];
+ const ports={
+  runId:77,headSha:artifactRun.head_sha,repository:artifactSummary.repository,now:artifactNow,
+  readRun:async id=>(calls.push(['run',id]),artifactRun),
+  readArtifact:async(id,attempt)=>(calls.push(['artifact',id,attempt]),{...artifactMeta,workflow_run:{id:77,head_sha:artifactRun.head_sha}}),
+  readSummary:async id=>(calls.push(['summary',id]),artifactSummary),
+  readTestContractSha256:async sha=>(calls.push(['contract',sha]),artifactSummary.testContractSha256)
+ };
+ assert.equal(await readAndVerifyRegressionArtifactEvidence(ports),true);
+ assert.deepEqual(calls.map(x=>x[0]),['run','artifact','contract','summary']);
+ assert.equal(await readAndVerifyRegressionArtifactEvidence({...ports,readSummary:async()=>({...artifactSummary,commit:'c'.repeat(40)})}),false);
+ assert.equal(await readAndVerifyRegressionArtifactEvidence({...ports,readArtifact:async()=>({...artifactMeta,workflow_run:{id:77,head_sha:'c'.repeat(40)}})}),false);
+});
