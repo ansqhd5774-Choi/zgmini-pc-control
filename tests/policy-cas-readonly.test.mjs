@@ -78,3 +78,15 @@ test('CAS registration satisfies existing maintenance transition and import clos
  assert.equal(validateControllerImportClosure(paths,changed,read).status,'VERIFIED');
  assert.equal(validateControllerOnlyInstallDelta(changed,changed.slice(0,3).map(path=>({path}))),true);
 });
+
+test('CAS install candidate fingerprint is deterministic and has no approval authority',async()=>{
+ const {readFileSync}=await import('node:fs');
+ const {manifestFingerprint}=await import('../tools/maintenance-contract.mjs');
+ const paths=['controller/operations.mjs','controller/policy-cas-readonly.mjs','config/operations.json'];
+ const files=paths.map(path=>({path,sha256:createHash('sha256').update(readFileSync(new URL('../'+path,import.meta.url))).digest('hex')}));
+ const fingerprint=manifestFingerprint(files);
+ assert.deepEqual(fingerprint,manifestFingerprint([...files].reverse()));
+ assert.notEqual(fingerprint.sha256,manifestFingerprint(files.map((f,i)=>i===0?{...f,sha256:'0'.repeat(64)}:f)).sha256);
+ assert.throws(()=>manifestFingerprint([...files,files[0]]),/UPDATE_FILE_PATH_NOT_ALLOWED/);
+ console.log('CAS_INSTALL_CANDIDATE_UNAPPROVED '+JSON.stringify(fingerprint));
+});
