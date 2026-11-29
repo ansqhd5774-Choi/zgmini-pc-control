@@ -17,3 +17,19 @@ test('redacted public summary never authorizes incident even when failure',()=>{
 });
 
 test('independent workflow registration mismatch stops run lookup',async()=>{const x=fixture();let reads=0;const result=await observePcFailure({...x,getWorkflow:async()=>({id:999,path:'.github/workflows/pc-job.yml',name:'ZGMINI PC Job',state:'active'}),getRun:async()=>{reads++}});assert.equal(result.state,'EVIDENCE_UNVERIFIED');assert.equal(reads,0)});
+
+import {createPublicPcReadPorts,observeWithGithub} from '../agent-handoff/public-pc-failure-read-ports.mjs';
+test('live adapter uses fixed GET endpoints and rejects redirects',async()=>{
+ const x=fixture(),calls=[];
+ const result=await observeWithGithub({...x,env:{...x.env,GITHUB_TOKEN:'fixture-token'},fetchImpl:async(url,options)=>{
+ calls.push(url);assert.equal(options.method,'GET');assert.equal(options.redirect,'error');
+ return {ok:true,json:async()=>url.endsWith('pc-job.yml')?await x.getWorkflow():x.event.workflow_run};
+ }});
+ assert.equal(result.state,'RUN_OBSERVED_ONLY');
+ assert.deepEqual(calls,['https://api.github.com/repos/ansqhd5774-Choi/zgmini-pc-control/actions/workflows/pc-job.yml','https://api.github.com/repos/ansqhd5774-Choi/zgmini-pc-control/actions/runs/123/attempts/1']);
+});
+test('read ports reject arbitrary workflow and invalid run paths',()=>{
+ const p=createPublicPcReadPorts({token:'fixture-token',fetchImpl:()=>{throw Error('unexpected fetch')}});
+ assert.throws(()=>p.getWorkflow('other.yml'),/SCOPE_DENIED/);
+ assert.throws(()=>p.getRun('../issues',1),/SCOPE_DENIED/);
+});
