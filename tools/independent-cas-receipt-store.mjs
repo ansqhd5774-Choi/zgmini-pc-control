@@ -24,18 +24,30 @@ export function ensureTrustedIndependentCasDirectory(dir,trustedRoot=dir,io=fs){
  }
  return resolved;
 }
-function trustedDirectory(io,dir){
- const st=io.lstatSync(dir);
- if(!st.isDirectory()||st.isSymbolicLink())throw Error('RECEIPT_DIRECTORY_UNTRUSTED');
+function trustedDirectory(io,dir,trustedRoot=dir){
+ if(typeof dir!=='string'||typeof trustedRoot!=='string'||!path.isAbsolute(dir)||!path.isAbsolute(trustedRoot))
+  throw Error('RECEIPT_PATH_INVALID');
+ const resolved=path.resolve(dir),root=path.resolve(trustedRoot),relative=path.relative(root,resolved);
+ if(path.isAbsolute(relative)||relative==='..'||relative.startsWith('..'+path.sep))
+  throw Error('RECEIPT_PATH_OUTSIDE_TRUSTED_ROOT');
+ let cursor=root;
+ const parts=relative?relative.split(path.sep).filter(Boolean):[];
+ for(let i=-1;i<parts.length;i++){
+  if(i>=0)cursor=path.join(cursor,parts[i]);
+  const st=io.lstatSync(cursor);
+  if(!st.isDirectory()||st.isSymbolicLink())throw Error('RECEIPT_DIRECTORY_UNTRUSTED');
+ }
+ return resolved;
 }
 function readReceipt(io,file){
  const st=io.lstatSync(file);
  if(!st.isFile()||st.isSymbolicLink()||st.size<1||st.size>4096)throw Object.assign(Error('RECEIPT_FILE_UNTRUSTED'),{code:'RECEIPT_FILE_UNTRUSTED'});
  return JSON.parse(io.readFileSync(file,'utf8'));
 }
-function reconcileTerminal({io,directory,request,issueNumber}){
+function reconcileTerminal({io,directory,trustedRoot,request,issueNumber}){
  const file=path.join(directory,request.requestId+'.result.json');
  try{
+  trustedDirectory(io,directory,trustedRoot);
   const receipt=readReceipt(io,file);
   const classified=classifyIndependentCasReceipt({receipt,request,issueNumber});
   if(classified.status!=='EXISTING'||!safeCode(receipt.code)||
@@ -47,15 +59,16 @@ function reconcileTerminal({io,directory,request,issueNumber}){
   return {status:'BLOCKED',code:'TERMINAL_RECEIPT_UNTRUSTED',executionAuthorized:false};
  }
 }
-export function claimIndependentCasReceipt({directory,request,issueNumber,at,io=fs}={}){
+export function claimIndependentCasReceipt({directory,trustedRoot=directory,request,issueNumber,at,io=fs}={}){
  try{
   if(!directory||!path.isAbsolute(directory)||!safeRequestId(request?.requestId))return {status:'BLOCKED',code:'RECEIPT_PATH_INVALID',executionAuthorized:false};
-  trustedDirectory(io,directory);
-  const terminal=reconcileTerminal({io,directory,request,issueNumber});
+  trustedDirectory(io,directory,trustedRoot);
+  const terminal=reconcileTerminal({io,directory,trustedRoot,request,issueNumber});
   if(terminal)return terminal;
   const receipt=makeIndependentCasReceipt({request,issueNumber,status:'RUNNING',code:'REQUEST_CLAIMED',at});
   if(!receipt)return {status:'BLOCKED',code:'RECEIPT_INPUT_INVALID',executionAuthorized:false};
   const file=path.join(directory,request.requestId+'.json');
+  trustedDirectory(io,directory,trustedRoot);
   const bytes=Buffer.from(JSON.stringify(receipt)+'\n','utf8');
   let fd;
   try{
@@ -68,23 +81,27 @@ export function claimIndependentCasReceipt({directory,request,issueNumber,at,io=
   }catch(e){
    if(fd!==undefined)try{io.closeSync(fd);}catch{}
    if(e?.code!=='EEXIST')throw e;
+   trustedDirectory(io,directory,trustedRoot);
    const existing=readReceipt(io,file);
    const classified=classifyIndependentCasReceipt({receipt:existing,request,issueNumber});
    return {...classified,receipt:existing,executionAuthorized:false};
   }
  }catch(e){return e?.code==='RECEIPT_FILE_UNTRUSTED'?{status:'BLOCKED',code:'RECEIPT_FILE_UNTRUSTED',executionAuthorized:false}:{status:'UNKNOWN',code:'RECEIPT_STORAGE_UNAVAILABLE',executionAuthorized:false};}
 }
-export function finalizeIndependentCasReceipt({directory,request,issueNumber,status,code,at,io=fs}={}){
+export function finalizeIndependentCasReceipt({directory,trustedRoot=directory,request,issueNumber,status,code,at,io=fs}={}){
  try{
   if(!directory||!path.isAbsolute(directory)||!safeRequestId(request?.requestId)||!['PASS','UNKNOWN','BLOCKED'].includes(status)||!safeCode(code))
    return {status:'BLOCKED',code:'RECEIPT_FINALIZE_INPUT_INVALID',executionAuthorized:false};
-  trustedDirectory(io,directory);
-  const running=path.join(directory,request.requestId+'.json'),existing=readReceipt(io,running);
+  trustedDirectory(io,directory,trustedRoot);
+  const running=path.join(directory,request.requestId+'.json');
+  trustedDirectory(io,directory,trustedRoot);
+  const existing=readReceipt(io,running);
   if(existing.schema!=='ZGMINI_INDEPENDENT_CAS_RECEIPT_V1'||existing.requestId!==request.requestId||
      existing.issueNumber!==issueNumber||existing.status!=='RUNNING'||existing.executionAuthorized!==false)
    return {status:'BLOCKED',code:'RECEIPT_FINALIZE_IDENTITY_MISMATCH',executionAuthorized:false};
   const next=makeIndependentCasReceipt({request,issueNumber,status,code,at});
   const terminal=path.join(directory,request.requestId+'.result.json');
+  trustedDirectory(io,directory,trustedRoot);
   let fd;
   try{
    fd=io.openSync(terminal,'wx',0o600);io.writeFileSync(fd,JSON.stringify(next)+'\n');io.fsyncSync(fd);
@@ -96,6 +113,7 @@ export function finalizeIndependentCasReceipt({directory,request,issueNumber,sta
   }catch(e){
    if(fd!==undefined)try{io.closeSync(fd);}catch{}
    if(e?.code==='EEXIST'){
+    trustedDirectory(io,directory,trustedRoot);
     const old=readReceipt(io,terminal),classified=classifyIndependentCasReceipt({receipt:old,request,issueNumber});
     if(classified.status==='EXISTING'&&safeCode(old.code)&&typeof old.at==='string'&&Number.isFinite(Date.parse(old.at)))
      return {status:'EXISTING',receipt:old,executionAuthorized:false};
