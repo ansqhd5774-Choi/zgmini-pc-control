@@ -42,3 +42,10 @@ N2 전환기 구현 및 회귀시험, N3 #4560 로그 확인, N1 전체 페이�
 
 ## #4568 검증 및 병합
 정확한 HEAD 18c154ede572f5ebd3fae4320e74b91109865247 CI 3/3 SUCCESS: 46169265910, 46169265857, 46169265935. main 병합 7a5691febba7e37b813b1e779c3816e5b16f71bd. 신규 Owner 요청 재사용 방지 부분 수정 완료. 두 번째 전환 전체 구현 및 실제 설치 미완료, N2 5/12 유지. 다음: 직전 successor Proof 및 실제 preinstall artifact 연결 검증 확장.
+
+## 2026-11-29 최신 Issue·PR 처리 기록
+최신 Main 기준 OPEN Issue 검색 30건, OPEN PR 검색 11건 반환. 상위 최신 항목에는 #4780/#4778/#4776/#4771 등 Controller B receipt CI 이슈와 #4784 Wide Scout checkpoint, #4783 PR risk classification, #4782 C-AUTO admission/readback 분리, #4774 Controller recovery contract, #4772 local maintenance preflight가 포함됨. 전체 저장소가 아닌 해당 검색 결과 페이지의 반환 건수로 기록.
+- #4784 실패 Run 46268043248 / Job 141362365777: resume test 실패 `Cannot access 'windowKey' before initialization`. 실제 원인은 checkpoint restore가 windowKey 선언보다 먼저 참조한 TDZ.
+- #4784 head `codex/wide-scout-checkpoint-artifact-20261129`에 선언 순서 수정 후 중복 선언 제거. 수정 Commit `45c8c03793c9c71014e15176e32b4e474b17b215`, `8ab173b2cef6bee40bf3cdd25159faadff46328c`. PR #4784 OPEN, mergeable true. 최신 수정 SHA의 PR CI Run은 아직 반환되지 않음. CI 검증 전 병합 금지.
+- 이슈 담당 브랜치 `codex/issues-lifecycle-manager-20261118`는 Main 대비 ahead 57 / behind 4454, diverged. 강제 동기화·rebase 금지. 해당 브랜치의 변경 57개를 파일 단위로 분류하기 전 main 병합 또는 대규모 동기화하지 않음.
+- #4135 최신 원장 댓글에는 PR #4746 정책 전이 기능 이미 병합, #4755/#4758/#4760 진단 개선 병합, 실제 Receiver drift는 checkout requested SHA와 execute-time compare 차이로 국소화됐으나 observed HEAD 미기록으로 정확한 mismatch 미입증이라고 기재됨. 기존 PR #4568 부분 수정은 main에 병합. 따라서 과거 전환기 한정 설명은 최신 증거와 대조해 갱신 필요.
