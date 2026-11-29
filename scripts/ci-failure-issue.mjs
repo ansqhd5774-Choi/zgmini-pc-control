@@ -33,6 +33,8 @@ async function verifyPublicRun(request,run){
  // Read the exact attempt, not the latest run (a rerun may have started).
  const actual=await request('actions/runs/'+run.id+'/attempts/'+run.run_attempt);
  if(!publicRunIdentity(actual)||
+    actual.actor?.id!==run.actor?.id||actual.actor?.login!==run.actor?.login||
+    actual.head_branch!==run.head_branch||
     ['id','run_attempt','workflow_id','path','name','head_sha','event','status','conclusion'].some(k=>actual[k]!==run[k]))
    fail('PUBLIC_RUN_IDENTITY_UNVERIFIED');
 }
