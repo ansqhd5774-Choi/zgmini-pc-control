@@ -27,7 +27,7 @@ test('issue by a non-owner is blocked',()=>{
 test('valid owner-authored request is admitted only after authenticated reads',()=>{
  const body=JSON.stringify({schema:'ZGMINI_INDEPENDENT_CAS_REQUEST_V1',operation:'operating-policy-cas-readonly',requestId:'12345678-1234-4234-8234-123456789abc',expectedManifestSha256:'a'.repeat(64)});
  const issue={number:41,title:'pc-independent-cas-readonly',state:'open',user:viewer,body};
- const result=readAuthenticatedIndependentCasRequest({run:fake([viewer,repo,[issue]])});
+ const result=readAuthenticatedIndependentCasRequest({run:fake([viewer,repo,[[issue]]])});
  assert.equal(result.status,'ADMITTED');assert.equal(result.readerVerified,true);
  assert.equal(result.repository.id,1442936296);
 });
