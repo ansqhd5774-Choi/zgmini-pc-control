@@ -58,18 +58,39 @@ export function identifyWindowsReceiver(pid,io=fs,exec=execFileSync){
  if(hash(io.readFileSync(helper))!=='0af210b7003347a6c0ee6dcde20c1e74ecb3a8cbcfc9a9a6667702c7d794c516')throw Error('HELPER_PIN_MISMATCH');
  return output;
 }
-export function inspectAcl(rootPath,platform=process.platform,spawn=execFileSync){
+export function inspectAcl(rootPath,platform=process.platform,spawn=execFileSync,startupPath=null,io=fs){
  if(platform!=='win32')return {status:'NOT_WINDOWS',aclVerified:false};
- const targets=['.','tools','receivers','leases','backups'];
+ const targets=[
+  {label:'.',file:false,root:rootPath},
+  {label:'tools',file:false,root:path.join(rootPath,'tools')},
+  {label:'receivers',file:false,root:path.join(rootPath,'receivers')},
+  {label:'leases',file:false,root:path.join(rootPath,'leases')},
+  {label:'backups',file:false,root:path.join(rootPath,'backups')},
+  {label:'MAINTENANCE_INSTALL.json',file:true,root:path.join(rootPath,'MAINTENANCE_INSTALL.json')},
+  ...nextRuntimeFiles.map(rel=>({label:rel,file:true,root:path.join(rootPath,rel)})),
+  ...(startupPath?[{label:'startup:ZGMINI_PC_MAINTENANCE.vbs',file:true,root:startupPath}]:[])
+ ];
  const entries=[];
  try{
-  for(const rel of targets){
-   const target=path.win32.normalize(rel==='.'?rootPath:path.join(rootPath,rel));
-   const output=spawn('C:/Windows/System32/icacls.exe',[target],{encoding:'utf8',windowsHide:true,timeout:10000,maxBuffer:32768});
-   if(typeof output!=='string'||!output.startsWith(target))return {status:'ACL_QUERY_UNAVAILABLE',aclVerified:false};
-   const normalized=output.slice(target.length).split(/\r?\n/).map(x=>x.trim()).filter(Boolean).join('\n');
+  for(const item of targets){
+   if(item.file){
+    const parent=path.dirname(item.root),name=path.basename(item.root);
+    requireDirectInstalledFiles(parent,[name],io);
+   }else{
+    const stat=io.lstatSync(item.root);
+    if(!stat.isDirectory()||stat.isSymbolicLink())return {status:'ACL_QUERY_UNAVAILABLE',aclVerified:false};
+   }
+   const target=path.win32.normalize(item.root);
+   const output=spawn('C:/Windows/System32/icacls.exe',[target],{
+    encoding:'utf8',windowsHide:true,timeout:10000,maxBuffer:32768
+   });
+   if(typeof output!=='string'||!output.startsWith(target))
+    return {status:'ACL_QUERY_UNAVAILABLE',aclVerified:false};
+   const normalized=output.slice(target.length).split(/\r?\n/)
+    .map(x=>x.trim()).filter(Boolean).join('\n');
    if(!normalized)return {status:'ACL_QUERY_UNAVAILABLE',aclVerified:false};
-   entries.push({path:rel,sha256:hash(Buffer.from(normalized))});
+   if(item.file)requireDirectInstalledFiles(path.dirname(item.root),[path.basename(item.root)],io);
+   entries.push({path:item.label,sha256:hash(Buffer.from(normalized))});
   }
   return {status:'ACL_OBSERVED_POLICY_UNVERIFIED',aclVerified:false,entries};
  }catch{return {status:'ACL_QUERY_UNAVAILABLE',aclVerified:false};}
@@ -254,7 +275,7 @@ export function inspectPreHandoff({
  alive=pid=>{try{process.kill(pid,0);return true;}catch(e){return e?.code==='ESRCH'?false:null;}},
  readGroups=()=>execFileSync('C:/Windows/System32/whoami.exe',['/groups'],{encoding:'utf8',windowsHide:true,timeout:10000,maxBuffer:32768}),
  git=args=>execFileSync('git',args,{cwd:repoRoot,encoding:null,windowsHide:true,timeout:15000,maxBuffer:3000000,env:{...env,GIT_OPTIONAL_LOCKS:'0',GIT_TERMINAL_PROMPT:'0'}}),
- acl=()=>inspectAcl(rootPath,platform),
+ acl=()=>inspectAcl(rootPath,platform,execFileSync,startupPath,io),
 }={}){
  const result={schema:'ZGMINI_MAINTENANCE_PREFLIGHT_READONLY_V1',phase:'PRE_HANDOFF',
   status:'STATE_UNKNOWN',executionAuthorized:false,operationalWrites:0,
@@ -411,7 +432,7 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
    :{schema:'ZGMINI_MAINTENANCE_PREFLIGHT_READONLY_V1',phase:'POST_HANDOFF',
      status:'STATE_UNKNOWN',executionAuthorized:false,operationalWrites:0,
      reason:'INDEPENDENT_WINDOWS_OPERATOR_REQUIRED'};
-  if(result.status==='FILES_OBSERVED')result.aclObservation=inspectAcl(root);
+  if(result.status==='FILES_OBSERVED')result.aclObservation=inspectAcl(root,process.platform,execFileSync,process.env.APPDATA?path.join(process.env.APPDATA,'Microsoft/Windows/Start Menu/Programs/Startup/ZGMINI_PC_MAINTENANCE.vbs'):null,fs);
  }
  console.log(JSON.stringify(result));
  process.exitCode=['PRE_HANDOFF_READY','FILES_OBSERVED'].includes(result.status)?0:1;
