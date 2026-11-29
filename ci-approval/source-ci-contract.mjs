@@ -155,12 +155,12 @@ export async function readAndVerifyRegressionArtifactEvidence({runId,headSha,rep
  }catch{return false;}
 }
 
-export async function discoverReusableRegressionArtifactEvidence({headSha,repository='ansqhd5774-Choi/zgmini-pc-control',listRuns,readRun,readArtifact,readSummary,readTestContractSha256,now=Date.now()}={}){
+export async function discoverReusableRegressionArtifactEvidence({headSha,repository='ansqhd5774-Choi/zgmini-pc-control',workflowId=434245006,listRuns,readRun,readArtifact,readSummary,readTestContractSha256,now=Date.now()}={}){
  if(typeof headSha!=='string'||!/^[a-f0-9]{40}$/.test(headSha)||typeof listRuns!=='function')return null;
  try{
   const listing=await listRuns(headSha);
   if(!Array.isArray(listing?.workflow_runs))return null;
-  const candidates=listing.workflow_runs.filter(x=>x?.head_sha===headSha&&x?.repository?.full_name===repository&&x?.status==='completed'&&x?.conclusion==='success'&&Number.isSafeInteger(x.id)&&x.id>0).sort((a,b)=>b.id-a.id);
+  const candidates=listing.workflow_runs.filter(x=>x?.head_sha===headSha&&x?.repository?.full_name===repository&&x?.workflow_id===workflowId&&x?.status==='completed'&&x?.conclusion==='success'&&Number.isSafeInteger(x.id)&&x.id>0).sort((a,b)=>b.id-a.id);
   for(const candidate of candidates){
    const valid=await readAndVerifyRegressionArtifactEvidence({runId:candidate.id,headSha,repository,readRun,readArtifact,readSummary,readTestContractSha256,now});
    if(valid)return Object.freeze({runId:candidate.id,headSha,repository,workflowId:candidate.workflow_id,reusable:true});
