@@ -50,6 +50,46 @@ export function createInventoryCheckpoint({from, to, partitions, uncoveredWindow
   return {payload, sha256: createHash('sha256').update(JSON.stringify(payload)).digest('hex')};
 }
 
+
+export function validateInventoryCheckpoint(checkpoint) {
+  const p = checkpoint?.payload;
+  if (!p || p.schema !== 'ZGMINI_INVENTORY_CHECKPOINT_V1' ||
+      !Array.isArray(p.partitions) || !Array.isArray(p.uncoveredWindows) ||
+      !Array.isArray(p.verifiedItems) || p.verifiedItems.length > DEEP_INVENTORY_POLICY.maxRuns ||
+      checkpoint.sha256 !== createHash('sha256').update(JSON.stringify(p)).digest('hex'))
+    fail('CHECKPOINT_INTEGRITY');
+  const timestamp = value => {
+    const ms = Date.parse(value);
+    if (!Number.isSafeInteger(ms) || isoTimestamp(ms) !== value) fail('CHECKPOINT_TIME');
+    return ms;
+  };
+  const from = timestamp(p.from), to = timestamp(p.to);
+  if (to - from !== DEEP_INVENTORY_POLICY.lookbackDays * 86400000) fail('CHECKPOINT_RANGE');
+  const windows = [...p.partitions.map(x => ({...x, done:true})), ...p.uncoveredWindows.map(x => ({...x, done:false}))]
+    .map(x => ({...x, start:timestamp(x.from), end:timestamp(x.to), seen:0}))
+    .sort((a,b) => a.start-b.start);
+  let cursor = from;
+  for (const w of windows) {
+    if (w.start !== cursor || w.end < w.start || w.end > to ||
+        (w.done ? !Number.isSafeInteger(w.count) || w.count < 0 || w.count > 1000 :
+          !Number.isSafeInteger(w.depth) || w.depth < 0 || w.depth > DEEP_INVENTORY_POLICY.maxDepth))
+      fail('CHECKPOINT_COVERAGE');
+    cursor = w.end + 1000;
+  }
+  if (cursor !== to + 1000) fail('CHECKPOINT_COVERAGE');
+  const ids = new Set();
+  for (const row of p.verifiedItems) {
+    const at = timestamp(row.created_at);
+    let lo=0, hi=windows.length-1;
+    while (lo<=hi) { const mid=(lo+hi)>>1; if (windows[mid].end < at) lo=mid+1; else hi=mid-1; }
+    const w=windows[lo];
+    if (!w?.done || !validRun(row,w.start,w.end) || ids.has(row.id)) fail('CHECKPOINT_RECORD');
+    ids.add(row.id); w.seen++;
+  }
+  if (windows.some(w => w.done && w.seen !== w.count)) fail('CHECKPOINT_COUNT');
+  return p;
+}
+
 export async function readWorkflowStates(request) {
   if (typeof request !== 'function') fail('INPUT');
   const values = [];
