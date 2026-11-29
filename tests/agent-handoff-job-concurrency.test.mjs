@@ -14,7 +14,7 @@ const workflows = [
   {file:'agent-handoff-wide-scout.yml',
    job:'read-only-extended-monitor',
    group:'zgmini-wide-scout-ledger',
-   cron:"13,28,43,58"},
+   cron:"7,22,37,52"},
   {file:'agent-handoff-queue-board.yml',
    job:'authenticated-readonly-board',
    group:'zgmini-handoff-control-board',
