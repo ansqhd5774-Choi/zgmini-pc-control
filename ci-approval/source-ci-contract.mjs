@@ -95,3 +95,14 @@ export async function discoverCandidateSourceEvidence({headSha,contract,getJson}
 
 // Reviewed candidate identity; registration alone does not authorize effects.
 export const REVIEWED_CANDIDATE_SOURCE_CI=Object.freeze({id:434245006,path:'.github/workflows/intake-focused-regression.yml',workflowSha256:'3220cd5eb735be8c61ea15902cbcc71551c2782db1f18b8e662e17cc384d9dfc',requiredJobs:Object.freeze([Object.freeze({name:'regression',steps:Object.freeze(['Run focused source regression','Run existing Controller approval evidence regression'])})])});
+
+
+// Classify changed paths for CI selection only. This never waives immutable
+// source pins or approval checks; unknown paths conservatively require source CI.
+export function classifySourceChangeImpact(paths){
+ if(!Array.isArray(paths)||!paths.length||paths.some(p=>typeof p!=='string'||!p||p.startsWith('/')||p.split('/').includes('..')))return Object.freeze({valid:false,impact:'unknown',requiresSourceCI:true,requiresApprovalReview:true});
+ const documentation=/^(README(?:\\.[^/]*)?|docs\\/.+|.*\\.(?:md|mdx|rst|txt))$/i;
+ const nonExecutableMetadata=/^(LICENSE(?:\\.[^/]*)?|NOTICE(?:\\.[^/]*)?|\\.github\\/(?:ISSUE_TEMPLATE|PULL_REQUEST_TEMPLATE)\\/.+\\.md)$/i;
+ const docsOnly=paths.every(p=>documentation.test(p)||nonExecutableMetadata.test(p));
+ return Object.freeze({valid:true,impact:docsOnly?'documentation':'executable-or-policy',requiresSourceCI:!docsOnly,requiresApprovalReview:!docsOnly,changedPaths:paths.length});
+}
