@@ -1,5 +1,6 @@
 // R2 GitHub-only handoff evidence runner. No shell execution from Issue data.
 import fs from 'node:fs';
+import {isLegacyLedgerVerified} from './legacy-ledger-contract.mjs';
 import path from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {isAllowedHandoffRepository,isPublicOwnerIssue} from './contract.mjs';
@@ -42,11 +43,7 @@ export function validateDeepEvent(event,env){
   }else stop('EVENT');
 }
 function checkLedger(x){
-  // Historical ledger is never written by this runner again. Its current
-  // comment count may grow due to the independent proactive diagnostics job.
-  if(!x||x.number!==ledgerIssue||x.state!=='open'||x.pull_request||
-    x.user?.login!==owner||!x.body?.includes(ledgerMarker)||
-    !Number.isSafeInteger(x.comments)||x.comments<0)
+  if(!isLegacyLedgerVerified(x,{number:ledgerIssue,owner,marker:ledgerMarker,requireCommentCount:true}))
     stop('LEDGER_UNVERIFIED');
 }
 
