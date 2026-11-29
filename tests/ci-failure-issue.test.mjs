@@ -80,11 +80,12 @@ test('incomplete GitHub evidence fails closed without Issue writes',async()=>{
 });
 test('tracked workflows and intake permission are fixed, without schedule or PC operations',()=>{
  const yml=readFileSync(new URL('../.github/workflows/ci-failure-issue-intake.yml',import.meta.url),'utf8');
- const retired=WORKFLOWS.slice(0,3);
+ const retired=['C996 R5 Readonly Source Checks','ZGMINI PC Secret Scan','ZGMINI Controller Maintenance Source Tests'];
  const active=WORKFLOWS.filter(name=>!retired.includes(name));
+ const subscriptions=[...yml.matchAll(/^      - '([^']+)'\s*$/gm)].map(match=>match[1]);
  assert.equal(active.length,12);
- for(const name of active)assert.ok(yml.includes("'"+name+"'"));
- for(const name of retired)assert.ok(!yml.includes("'"+name+"'"));
+ assert.deepEqual(subscriptions,active);
+ for(const name of retired)assert.ok(!subscriptions.includes(name));
  assert.match(yml,/workflow_run:/);
  assert.match(yml,/issues: write/);
  assert.match(yml,/actions: read/);
