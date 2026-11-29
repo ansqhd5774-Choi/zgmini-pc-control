@@ -302,7 +302,11 @@ test('pre-handoff accepts CRLF approval checkout when Git clean-filter blob matc
  const target='approvals/maintenance-handoffs/f54118651c7e404e87261379c28de5294edc2b46.json';
  const prior='approvals/maintenance-handoffs/e588d2f42e49d5cad734ce6137ada510387810d4.json';
  const windowsBytes=new Map([target,prior].map(rel=>[
-  rel,Buffer.from(fs.readFileSync(path.join(x.repoRoot,rel)).toString('utf8').replace(/\n/g,'\r\n'))
+  rel,(()=>{
+   const original=fs.readFileSync(path.join(x.repoRoot,rel)).toString('utf8');
+   const lf=original.replace(/\r\n/g,'\n');
+   return Buffer.from(lf.replace(/\n/g,'\r\n'));
+  })()
  ]));
  const io=new Proxy(fs,{get(obj,key){
   if(key==='readFileSync')return (file,...args)=>{
