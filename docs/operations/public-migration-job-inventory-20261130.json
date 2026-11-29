@@ -79,7 +79,7 @@
       ],
       "result": "The available GitHub fetch connector rejected these Actions administration endpoint families as unsupported. Actual runner group, labels, hostnames and group-repository assignment are therefore unverified."
     },
-    "jobDispositionReviewed": 33,
+    "jobDispositionReviewed": 47,
     "jobDispositionStatus": "PROPOSED_WITH_SOURCE_EVIDENCE; final classification pending remaining 89 Jobs and admin readback",
     "runnerAdminReadbackStatus": "BLOCKED_BY_CONNECTOR_UNSUPPORTED_ACTIONS_ADMIN_ENDPOINTS",
     "sourceScriptReviewRemaining": "Transitive imports and host-installed Windows entrypoints unresolved",
@@ -92,13 +92,15 @@
       "PUB-OWNER-FIXED": 5,
       "PUB-METADATA-WRITE": 6,
       "PRIVATE-METADATA-WRITE": 4,
-      "PRIVATE-SOURCE": 3,
+      "PRIVATE-SOURCE": 4,
+      "PUB-OWNER-FIXED-READONLY": 4,
       "UNKNOWN/HOLD": 1,
-      "PUB-OWNER-FIXED-READONLY": 2,
+      "PRIVATE-HOST-READONLY-EVIDENCE": 4,
+      "PUB-READ": 2,
+      "PRIVATE-HOST-EFFECT-GATED": 1,
       "PUB-OWNER-FIXED-EFFECT": 2,
       "PRIVATE-HOST": 7,
-      "PUB-READ": 1,
-      "PRIVATE-HOST-READONLY-EVIDENCE": 2
+      "PRIVATE-HOST-EFFECT": 7
     },
     "transitiveTrace": {
       "pathsReviewed": [
@@ -552,7 +554,10 @@
           "externalInputInterpolation": false,
           "rawExpressionInRun": false,
           "apiTokenEnv": true,
-          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED",
+          "proposedDisposition": "PUB-OWNER-FIXED-READONLY",
+          "dispositionStatus": "REVIEWED_WORKFLOW_AND_ENTRYPOINT",
+          "dispositionEvidence": "Public only on fixed repo/owner IDs and Owner dispatch, or fixed Main schedule; isolated self-hosted label, contents/issues/PR read only, Queue Board GET-only. Actual runner-host mapping remains pending."
         }
       ]
     },
@@ -589,7 +594,10 @@
           "externalInputInterpolation": false,
           "rawExpressionInRun": false,
           "apiTokenEnv": true,
-          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED",
+          "proposedDisposition": "PUB-OWNER-FIXED-READONLY",
+          "dispositionStatus": "REVIEWED_WORKFLOW_AND_ENTRYPOINT",
+          "dispositionEvidence": "Public fixed repo/owner IDs, Owner workflow_dispatch, Main, GitHub-hosted windows-latest, contents/actions read only. Script uses bounded GitHub GETs and writes a checkpoint Artifact, no Issue/PR or PC effect."
         }
       ]
     },
@@ -1019,7 +1027,10 @@
           "externalInputInterpolation": false,
           "rawExpressionInRun": false,
           "apiTokenEnv": true,
-          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED",
+          "proposedDisposition": "PRIVATE-HOST-READONLY-EVIDENCE",
+          "dispositionStatus": "REVIEWED_WORKFLOW_AND_ENTRYPOINT",
+          "dispositionEvidence": "Private-only Main push on approval metadata path; isolated runner with explicit hostname assertion; completed-run-intake validates/reads approved metadata and may publish only GitHub approval/Issue metadata under installed scope; not an operational PC install."
         },
         {
           "jobId": "observe-public-publication",
@@ -1047,7 +1058,10 @@
           "externalInputInterpolation": false,
           "rawExpressionInRun": false,
           "apiTokenEnv": true,
-          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED",
+          "proposedDisposition": "PUB-READ",
+          "dispositionStatus": "REVIEWED_WORKFLOW_AND_ENTRYPOINT",
+          "dispositionEvidence": "Public Main push with fixed repository/owner identity; Ubuntu-hosted, public-publication-observe.mjs GET-only, no effect/Publisher write."
         }
       ]
     },
@@ -1083,7 +1097,10 @@
           "externalInputInterpolation": true,
           "rawExpressionInRun": false,
           "apiTokenEnv": true,
-          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED",
+          "proposedDisposition": "PRIVATE-HOST-EFFECT-GATED",
+          "dispositionStatus": "REVIEWED_WORKFLOW_AND_ENTRYPOINT",
+          "dispositionEvidence": "Private-only bot-origin fixed A_READONLY workflow_dispatch to operating Runner; first step is independent read-only scope verification, but separate A_EXEC_ENABLED step calls native-a-execute.mjs. Therefore whole Job has potential read-only evidence and separately gated A operation; exact installed host/receipt proof remains required."
         }
       ]
     },
@@ -1268,7 +1285,10 @@
           "externalInputInterpolation": false,
           "rawExpressionInRun": false,
           "apiTokenEnv": true,
-          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED",
+          "proposedDisposition": "PRIVATE-HOST-EFFECT",
+          "dispositionStatus": "REVIEWED_WORKFLOW_AND_ENTRYPOINT",
+          "dispositionEvidence": "Private Owner Issue with exact title/label, attempt 1; preflight verifies approval before pinned candidate checkout, then entry.mjs executes a fixed one-file sidecar transaction on operating PC and report.mjs uploads sanitized evidence. Contents/Issues write limited to report step."
         }
       ]
     },
@@ -1332,7 +1352,10 @@
           "externalInputInterpolation": true,
           "rawExpressionInRun": false,
           "apiTokenEnv": false,
-          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED",
+          "proposedDisposition": "PRIVATE-SOURCE",
+          "dispositionStatus": "REVIEWED_WORKFLOW_AND_ENTRYPOINT",
+          "dispositionEvidence": "Private same-repository PR only, isolated handoff Runner, contents read; Node checks and node --test sidecar-b tests only. No operating PC Runner or secrets."
         }
       ]
     },
@@ -1794,7 +1817,10 @@
           "externalInputInterpolation": false,
           "rawExpressionInRun": false,
           "apiTokenEnv": true,
-          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED",
+          "proposedDisposition": "PRIVATE-HOST-EFFECT",
+          "dispositionStatus": "REVIEWED_WORKFLOW_AND_ENTRYPOINT",
+          "dispositionEvidence": "Private Owner Issue exact title/label, attempt 1; operating PC Runner executes fixed R6 registered data operation using immutable control/source checkout then uploads sanitized result. Separate from install and functional provider/DB/D1 effects; exact implementation still to trace."
         }
       ]
     },
@@ -1832,7 +1858,10 @@
           "externalInputInterpolation": false,
           "rawExpressionInRun": false,
           "apiTokenEnv": true,
-          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED",
+          "proposedDisposition": "PRIVATE-HOST-EFFECT",
+          "dispositionStatus": "REVIEWED_WORKFLOW_AND_ENTRYPOINT",
+          "dispositionEvidence": "Private Owner Issue exact title/label; operating PC Runner checks out fixed source SHA and runs bounded 40-call batch without GitHub token, then uploads sanitized per-symbol counts. This is a bounded external-data operation, not generic CI."
         },
         {
           "jobId": "resume-pair",
@@ -1863,7 +1892,10 @@
           "externalInputInterpolation": false,
           "rawExpressionInRun": false,
           "apiTokenEnv": true,
-          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED",
+          "proposedDisposition": "PRIVATE-HOST-EFFECT",
+          "dispositionStatus": "REVIEWED_WORKFLOW_AND_ENTRYPOINT",
+          "dispositionEvidence": "Private Owner Issue exact pair-resume title/label; exact fixed source SHA and separate pair-only invocation; uploads counts only. Retains original one-shot operation identity; effect/credentials separate from batch."
         }
       ]
     },
@@ -1933,7 +1965,10 @@
           "externalInputInterpolation": false,
           "rawExpressionInRun": false,
           "apiTokenEnv": true,
-          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED",
+          "proposedDisposition": "PRIVATE-HOST-EFFECT",
+          "dispositionStatus": "REVIEWED_WORKFLOW_AND_ENTRYPOINT",
+          "dispositionEvidence": "Private Owner Issue exact publish title/label; operating PC Runner executes fixed saved forecast publisher from pinned source SHA, uploads status without raw earnings. Needs script callgraph and provider scope proof."
         }
       ]
     },
@@ -1969,7 +2004,10 @@
           "externalInputInterpolation": false,
           "rawExpressionInRun": false,
           "apiTokenEnv": true,
-          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED",
+          "proposedDisposition": "PRIVATE-HOST-READONLY-EVIDENCE",
+          "dispositionStatus": "REVIEWED_WORKFLOW_AND_ENTRYPOINT",
+          "dispositionEvidence": "Private Owner Issue exact title/label; reads saved November inputs, computes aggregate shadow distribution and uploads aggregate-only output. No source/config Task mutation in workflow; script needs callgraph confirmation."
         }
       ]
     },
@@ -2005,7 +2043,10 @@
           "externalInputInterpolation": false,
           "rawExpressionInRun": false,
           "apiTokenEnv": true,
-          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED",
+          "proposedDisposition": "PRIVATE-HOST-EFFECT",
+          "dispositionStatus": "REVIEWED_WORKFLOW_AND_ENTRYPOINT",
+          "dispositionEvidence": "Private Owner Issue exact capture title/label; approved immutable collector and operating host one-shot capture, no Core/source install, scheduler, D1 or Cloudflare mutation declared; sanitized result comment only."
         }
       ]
     },
@@ -2041,7 +2082,10 @@
           "externalInputInterpolation": false,
           "rawExpressionInRun": false,
           "apiTokenEnv": true,
-          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED",
+          "proposedDisposition": "PRIVATE-HOST-EFFECT",
+          "dispositionStatus": "REVIEWED_WORKFLOW_AND_ENTRYPOINT",
+          "dispositionEvidence": "Private Owner Issue exact title/label, fixed source SHA; executes bounded November ER1 private/full action. Comment says review-only registration but workflow runs the approved operation; separate merge/PC semantics require entrypoint trace."
         }
       ]
     },
