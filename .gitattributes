@@ -22,3 +22,4 @@ tools/operator-packets/CI_CONTROLLER_B_RECEIPT_ROOT_C1.ps1 text eol=lf
 approvals/controller-s6/*.json text eol=lf
 tests/fixtures/native-policy-generation2/*.json -text
 tools/operator-packets/NATIVE_WRITER_B_SUCCESSOR_POLICY_SWAP_V3.ps1 text eol=lf
+approvals/controller-updates/cde1dd372210e4658ae348cb9e2577967cb11634.json text eol=lf
