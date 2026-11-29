@@ -1,4 +1,4 @@
-import {matchesLegacySourceCI,legacySourceRunsRoute,discoverCandidateSourceEvidence,readCandidateSourceEvidence,createCandidateEvidencePorts} from '../ci-approval/source-ci-contract.mjs';
+import {matchesLegacySourceCI,legacySourceRunsRoute,discoverCandidateSourceEvidence,readCandidateSourceEvidence,createCandidateEvidencePorts,discoverReusableRegressionArtifactEvidence} from '../ci-approval/source-ci-contract.mjs';
 import {ownerSubmissionPolicy} from '../ci-approval/public-owner-submission-scope.mjs';
 // Owner-side request submission. This is not a PC installer or approval source.
 import fs from 'node:fs';
@@ -75,7 +75,7 @@ export async function submitPreparedMaintenanceIssue(expected,{installedSha,read
 }
 // Shared read-only CI discovery for approval publication and the regular submitter.
 // A matching CI run is not a business approval, an execution credential or a live CAS.
-export async function resolveControllerApprovalCI(approvalRef,{runId,readRun,listRuns,readApprovalPr,approvalState='MERGED',candidateContract,candidateGetJson}={}){
+export async function resolveControllerApprovalCI(approvalRef,{runId,readRun,listRuns,readApprovalPr,approvalState='MERGED',candidateContract,candidateGetJson,regressionArtifactPorts}={}){
  if((runId!==undefined&&(!Number.isSafeInteger(runId)||runId<=0))||typeof readRun!=='function'||
     (runId===undefined&&typeof listRuns!=='function'))
   fail('MAINTENANCE_CI_RUN_REQUIRED');
@@ -94,7 +94,7 @@ export async function resolveControllerApprovalCI(approvalRef,{runId,readRun,lis
     pr.head?.repo?.full_name!==CONTROL_REPOSITORY||
     !/^[a-f0-9]{40}$/.test(pr.head?.sha??''))
   fail('MAINTENANCE_CI_APPROVAL_SOURCE_MISMATCH');
- const matches=run=>matchesLegacySourceCI(run,pr.head.sha);
+ const matches=run=>matchesLegacySourceCI(run,pr.head.sha);\n let artifactEvidenceRunId;
  // A main approval publication may not carry a source CI run ID. Find
  // positive evidence for its exact PR head, then independently re-read it.
  if(runId===undefined){
