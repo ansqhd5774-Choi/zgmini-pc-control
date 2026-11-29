@@ -80,7 +80,7 @@ const RECEIPT_TRUSTED_PATHS=Object.freeze([
 export function readTrustedReceiptAclDigest({run=execFileSync}={}){
  try{
   const script=String.raw`$ErrorActionPreference='Stop'
-$paths=@('E:\\ZGmini','E:\\ZGmini\\automation','E:\\ZGmini\\automation\\pc-watchdog','E:\\ZGmini\\automation\\pc-watchdog\\independent-cas-receipts')
+$paths=@('E:/ZGmini','E:/ZGmini/automation','E:/ZGmini/automation/pc-watchdog','E:/ZGmini/automation/pc-watchdog/independent-cas-receipts')
 $rows=@(foreach($p in $paths){
   $item=Get-Item -LiteralPath $p -Force
   if(-not $item.PSIsContainer -or (($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0)){ throw 'RECEIPT_PATH_REPARSE_POINT' }
