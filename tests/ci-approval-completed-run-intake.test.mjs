@@ -702,3 +702,20 @@ test('publisher rejects incorrect original source identity and altered output by
   assert.deepEqual(f.events,[]);
  }
 });
+
+
+test('retired source event is absent from read-only approval intake while main push remains gated',()=>{
+ const yml=readFileSync(new URL('../.github/workflows/ci-approval-event-intake.yml',import.meta.url),'utf8');
+ assert.doesNotMatch(yml,/workflow_run|416355595|workflow_dispatch|schedule:/);
+ assert.match(yml,/branches: \[main\]/);
+ assert.match(yml,/github.event.repository.private == true/);
+ assert.match(yml,/github.event.repository.id == 1442936296/);
+ assert.match(yml,/github.event_name == 'push' && github.ref == 'refs\/heads\/main'/);
+ assert.match(yml,/github.event.forced == false && github.event.deleted == false/);
+ assert.match(yml,/actions: read/);
+ assert.match(yml,/contents: read/);
+ assert.match(yml,/pull-requests: read/);
+ assert.doesNotMatch(yml,/: write\b|--publish-existing/);
+ assert.match(yml,/zgmini-handoff-ci-isolated/);
+ assert.match(yml,/persist-credentials: false/);
+});

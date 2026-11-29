@@ -80,7 +80,12 @@ test('incomplete GitHub evidence fails closed without Issue writes',async()=>{
 });
 test('tracked workflows and intake permission are fixed, without schedule or PC operations',()=>{
  const yml=readFileSync(new URL('../.github/workflows/ci-failure-issue-intake.yml',import.meta.url),'utf8');
- for(const name of WORKFLOWS)assert.ok(yml.includes("'"+name+"'"));
+ const retired=['C996 R5 Readonly Source Checks','ZGMINI PC Secret Scan','ZGMINI Controller Maintenance Source Tests'];
+ const active=WORKFLOWS.filter(name=>!retired.includes(name));
+ const subscriptions=[...yml.matchAll(/^      - '([^']+)'\s*$/gm)].map(match=>match[1]);
+ assert.equal(active.length,12);
+ assert.deepEqual(subscriptions,active);
+ for(const name of retired){assert.ok(WORKFLOWS.includes(name));assert.ok(!subscriptions.includes(name));}
  assert.match(yml,/workflow_run:/);
  assert.match(yml,/issues: write/);
  assert.match(yml,/actions: read/);
@@ -284,21 +289,9 @@ test('missing failed-job identity is refused before incident writes',async()=>{
  assert.equal(calls.length,1);
 });
 
-test('PC isolated C996 and Secret Scan retain independent checks after unrelated failed steps',()=>{
- const c996=readFileSync(new URL('../.github/workflows/c996-r5-readonly-source-checks.yml',import.meta.url),'utf8').replace(/\r\n/g,'\n');
- const secret=readFileSync(new URL('../.github/workflows/pc-secret-scan.yml',import.meta.url),'utf8').replace(/\r\n/g,'\n');
- for(const [yml,names,guard] of [
-  [c996,['Validate pinned workflow security scanner',
-   'Audit changed GitHub Actions workflow security'],
-   "!cancelled() && steps.checkout.outcome == 'success' && steps.node_setup.outcome == 'success' && steps.queue_host.outcome == 'success'"],
-  [secret,['Verify Oxlint source selector and SHA256 guard',
-   'Lint changed JavaScript and TypeScript with pinned Oxlint'],
-   "!cancelled() && steps.queue_host.outcome == 'success' && steps.checkout.outcome == 'success' && steps.node_setup.outcome == 'success'"]
- ]){
-  for(const name of names)
-   assert.ok(yml.includes("      - name: "+name+"\n        if: "+String.fromCharCode(36)+"{{ "+guard+" }}"),
-    'missing isolated execution: '+name);
-  assert.doesNotMatch(yml,/continue-on-error:\s*true/);
+test('Retired C996 and Secret Scan workflows remain absent',()=>{
+ for(const path of ['c996-r5-readonly-source-checks.yml','pc-secret-scan.yml','controller-maintenance-source-tests.yml']){
+  assert.throws(()=>readFileSync(new URL('../.github/workflows/'+path,import.meta.url),'utf8'),{code:'ENOENT'},'retired workflow must remain absent: '+path);
  }
 });
 
