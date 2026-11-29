@@ -36,9 +36,9 @@
     "reviewedExceptions": 4,
     "selfHostedJobsWithoutLiteralPrivateGuard": 4,
     "preliminarySecurityDisposition": "3 Owner/fixed-scope candidate paths requiring runner/host admin proof; 1 Wide Scout scheduled isolated-host path held for runner and schedule readback",
-    "sourceTraceWorkflows": 30,
-    "sourceTraceJobs": 41,
-    "workflowFilesRemainingForSourceTrace": 49
+    "sourceTraceWorkflows": 40,
+    "sourceTraceJobs": 54,
+    "workflowFilesRemainingForSourceTrace": 39
   },
   "workflows": [
     {
@@ -1415,7 +1415,23 @@
           "persistCredentialsFalse": true,
           "privateGuard": true,
           "publicGuard": false,
-          "classification": "UNCLASSIFIED"
+          "classification": "UNCLASSIFIED",
+          "workflowPermissions": [
+            "contents:write",
+            "issues:write"
+          ],
+          "commands": [
+            "'\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\approved-a-control\\windows-runtime-mode-a\\run.mjs\"'",
+            "'\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\approved-a-control\\windows-runtime-mode-a\\report.mjs\"'"
+          ],
+          "actionUses": [
+            "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
+          ],
+          "localScriptRefs": [],
+          "externalInputInterpolation": true,
+          "rawExpressionInRun": false,
+          "apiTokenEnv": true,
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
         }
       ]
     },
@@ -1434,7 +1450,25 @@
           "persistCredentialsFalse": true,
           "privateGuard": true,
           "publicGuard": false,
-          "classification": "UNCLASSIFIED"
+          "classification": "UNCLASSIFIED",
+          "workflowPermissions": [
+            "contents:write",
+            "issues:write"
+          ],
+          "commands": [
+            "'\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\generic-b-control\\direct-writer-b\\configured-source-pin.mjs\"'",
+            "|",
+            "'\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\generic-b-control\\direct-writer-b\\report.mjs\"'"
+          ],
+          "actionUses": [
+            "actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+            "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
+          ],
+          "localScriptRefs": [],
+          "externalInputInterpolation": false,
+          "rawExpressionInRun": false,
+          "apiTokenEnv": true,
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
         },
         {
           "jobId": "r47-cmd-onefile-b",
@@ -1446,7 +1480,25 @@
           "persistCredentialsFalse": true,
           "privateGuard": true,
           "publicGuard": false,
-          "classification": "UNCLASSIFIED"
+          "classification": "UNCLASSIFIED",
+          "workflowPermissions": [
+            "contents:write",
+            "issues:write"
+          ],
+          "commands": [
+            "'\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\r47-control\\task-cmd-b\\source-pin.mjs\"'",
+            "'\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\r47-control\\task-cmd-b\\windows-adapter.mjs\"'",
+            "'\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\r47-control\\task-cmd-b\\report.mjs\"'"
+          ],
+          "actionUses": [
+            "actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+            "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
+          ],
+          "localScriptRefs": [],
+          "externalInputInterpolation": false,
+          "rawExpressionInRun": false,
+          "apiTokenEnv": true,
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
         },
         {
           "jobId": "w05-r304-service-bls-once",
@@ -1458,7 +1510,23 @@
           "persistCredentialsFalse": true,
           "privateGuard": true,
           "publicGuard": false,
-          "classification": "UNCLASSIFIED"
+          "classification": "UNCLASSIFIED",
+          "workflowPermissions": [
+            "contents:write",
+            "issues:write"
+          ],
+          "commands": [
+            "'\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\w05-r304-control\\w05-r304-service-b\\once.mjs\"'",
+            "'\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\w05-r304-control\\w05-r304-service-b\\report.mjs\"'"
+          ],
+          "actionUses": [
+            "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
+          ],
+          "localScriptRefs": [],
+          "externalInputInterpolation": false,
+          "rawExpressionInRun": false,
+          "apiTokenEnv": true,
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
         }
       ]
     },
@@ -1477,7 +1545,23 @@
           "persistCredentialsFalse": true,
           "privateGuard": true,
           "publicGuard": false,
-          "classification": "UNCLASSIFIED"
+          "classification": "UNCLASSIFIED",
+          "workflowPermissions": [
+            "contents:write # Create-only one atomic sanitized JSON/TXT result pair.",
+            "issues:write # Result notification to the originating owner Issue."
+          ],
+          "commands": [
+            "'\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\r6-registered-control\\r6-registered-data-b\\operation.mjs\"'",
+            "'\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\r6-registered-control\\r6-registered-data-b\\report.mjs\"'"
+          ],
+          "actionUses": [
+            "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
+          ],
+          "localScriptRefs": [],
+          "externalInputInterpolation": false,
+          "rawExpressionInRun": false,
+          "apiTokenEnv": true,
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
         }
       ]
     },
@@ -1499,7 +1583,23 @@
           "persistCredentialsFalse": true,
           "privateGuard": true,
           "publicGuard": false,
-          "classification": "UNCLASSIFIED"
+          "classification": "UNCLASSIFIED",
+          "workflowPermissions": [
+            "contents:read"
+          ],
+          "commands": [
+            "'\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\control\\er1-dec31-symbol-batch-a-entry.mjs\"'",
+            "'\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\control\\er1-dec31-symbol-batch-a-entry.mjs\" --upload'"
+          ],
+          "actionUses": [
+            "actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+            "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
+          ],
+          "localScriptRefs": [],
+          "externalInputInterpolation": false,
+          "rawExpressionInRun": false,
+          "apiTokenEnv": true,
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
         },
         {
           "jobId": "resume-pair",
@@ -1514,7 +1614,23 @@
           "persistCredentialsFalse": true,
           "privateGuard": true,
           "publicGuard": false,
-          "classification": "UNCLASSIFIED"
+          "classification": "UNCLASSIFIED",
+          "workflowPermissions": [
+            "contents:read"
+          ],
+          "commands": [
+            "'\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\control\\er1-dec31-symbol-batch-a-entry.mjs\" --pair-resume'",
+            "'\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\control\\er1-dec31-symbol-batch-a-entry.mjs\" --upload-pair'"
+          ],
+          "actionUses": [
+            "actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+            "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
+          ],
+          "localScriptRefs": [],
+          "externalInputInterpolation": false,
+          "rawExpressionInRun": false,
+          "apiTokenEnv": true,
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
         }
       ]
     },
@@ -1533,7 +1649,22 @@
           "persistCredentialsFalse": true,
           "privateGuard": false,
           "publicGuard": false,
-          "classification": "UNCLASSIFIED"
+          "classification": "UNCLASSIFIED",
+          "workflowPermissions": [
+            "contents:read"
+          ],
+          "commands": [
+            "|",
+            "|"
+          ],
+          "actionUses": [
+            "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
+          ],
+          "localScriptRefs": [],
+          "externalInputInterpolation": false,
+          "rawExpressionInRun": false,
+          "apiTokenEnv": false,
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
         }
       ]
     },
@@ -1552,7 +1683,24 @@
           "persistCredentialsFalse": true,
           "privateGuard": true,
           "publicGuard": false,
-          "classification": "UNCLASSIFIED"
+          "classification": "UNCLASSIFIED",
+          "workflowPermissions": [
+            "contents:read",
+            "issues:write"
+          ],
+          "commands": [
+            "'\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\control\\er1-nov-forecast-publish-entry.mjs\"'",
+            "'\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\control\\er1-nov-forecast-publish-entry.mjs\" --upload'"
+          ],
+          "actionUses": [
+            "actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+            "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
+          ],
+          "localScriptRefs": [],
+          "externalInputInterpolation": false,
+          "rawExpressionInRun": false,
+          "apiTokenEnv": true,
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
         }
       ]
     },
@@ -1571,7 +1719,24 @@
           "persistCredentialsFalse": true,
           "privateGuard": true,
           "publicGuard": false,
-          "classification": "UNCLASSIFIED"
+          "classification": "UNCLASSIFIED",
+          "workflowPermissions": [
+            "contents:read",
+            "issues:write"
+          ],
+          "commands": [
+            "'\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\control\\er1-nov30-forecast-shadow.mjs\"'",
+            "'\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\control\\er1-nov30-forecast-shadow.mjs\" --upload'"
+          ],
+          "actionUses": [
+            "actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+            "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
+          ],
+          "localScriptRefs": [],
+          "externalInputInterpolation": false,
+          "rawExpressionInRun": false,
+          "apiTokenEnv": true,
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
         }
       ]
     },
@@ -1590,7 +1755,24 @@
           "persistCredentialsFalse": true,
           "privateGuard": true,
           "publicGuard": false,
-          "classification": "UNCLASSIFIED"
+          "classification": "UNCLASSIFIED",
+          "workflowPermissions": [
+            "contents:read",
+            "issues:write"
+          ],
+          "commands": [
+            "'\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\control\\er1-nov30-entry.mjs\"'",
+            "'\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\control\\er1-nov30-entry.mjs\" --upload'"
+          ],
+          "actionUses": [
+            "actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+            "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
+          ],
+          "localScriptRefs": [],
+          "externalInputInterpolation": false,
+          "rawExpressionInRun": false,
+          "apiTokenEnv": true,
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
         }
       ]
     },
@@ -1609,7 +1791,24 @@
           "persistCredentialsFalse": true,
           "privateGuard": true,
           "publicGuard": false,
-          "classification": "UNCLASSIFIED"
+          "classification": "UNCLASSIFIED",
+          "workflowPermissions": [
+            "contents:read",
+            "issues:write"
+          ],
+          "commands": [
+            "'\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\control\\er1-nov30-full-entry.mjs\"'",
+            "'\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\control\\er1-nov30-full-entry.mjs\" --upload'"
+          ],
+          "actionUses": [
+            "actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+            "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
+          ],
+          "localScriptRefs": [],
+          "externalInputInterpolation": false,
+          "rawExpressionInRun": false,
+          "apiTokenEnv": true,
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
         }
       ]
     },
@@ -1628,7 +1827,24 @@
           "persistCredentialsFalse": true,
           "privateGuard": true,
           "publicGuard": false,
-          "classification": "UNCLASSIFIED"
+          "classification": "UNCLASSIFIED",
+          "workflowPermissions": [
+            "contents:read",
+            "issues:write"
+          ],
+          "commands": [
+            "'\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\control\\er1-nov30-saved-actual-audit.mjs\"'",
+            "'\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\control\\er1-nov30-saved-actual-audit.mjs\" --upload'"
+          ],
+          "actionUses": [
+            "actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+            "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
+          ],
+          "localScriptRefs": [],
+          "externalInputInterpolation": false,
+          "rawExpressionInRun": false,
+          "apiTokenEnv": true,
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
         }
       ]
     },
