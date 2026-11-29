@@ -366,5 +366,44 @@ test('resume scans only uncovered windows from a validated checkpoint', async ()
   assert.equal(calls,1);
   assert.equal(result.complete,true);
   assert.equal(result.runs,1);
+  assert.equal(result.from, from);
+  assert.equal(result.to, to);
   assert.equal(result.partitions.length,2);
+});
+
+test('expired checkpoint is ignored after its seven-day resume window', async () => {
+  const from = new Date(start).toISOString().replace('.000Z','Z');
+  const to = new Date(now).toISOString().replace('.000Z','Z');
+  const checkpoint = createInventoryCheckpoint({
+    from, to,
+    partitions: [{from, to, count:0}],
+    uncoveredWindows: [],
+    verifiedItems: []
+  });
+  let requested;
+  const result = await collectSevenDayInventory(now + 8 * 86400000, async resource => {
+    requested = urlParts(resource).range;
+    return {total_count:0, workflow_runs:[]};
+  }, {checkpoint});
+  assert.equal(result.complete,true);
+  assert.notEqual(result.from, from);
+  assert.equal(requested, result.from + '..' + result.to);
+});
+
+
+test('checkpoint artifact workflow restores only the newest completed run and retains incomplete state', () => {
+  const workflow = readFileSync(
+    new URL('../.github/workflows/agent-handoff-wide-scout-deep-inventory.yml', import.meta.url),
+    'utf8'
+  );
+  assert.match(workflow, /actions:\s*read/);
+  assert.match(workflow, /gh run list --workflow agent-handoff-wide-scout-deep-inventory\.yml --branch main/);
+  assert.match(workflow, /if \(\$prior\.status -ne 'completed'\) \{ continue \}/);
+  assert.match(workflow, /# Only the latest completed run is authoritative/);
+  assert.match(workflow, /break\s*\}/);
+  assert.match(workflow, /gh run download \$prior\.databaseId --name wide-scout-checkpoint/);
+  assert.match(workflow, /name: wide-scout-checkpoint/);
+  assert.match(workflow, /retention-days: 7/);
+  assert.match(workflow, /if: always\(\) && hashFiles\('wide-scout-checkpoint\.json'\) != ''/);
+  assert.doesNotMatch(workflow, /^  schedule:/m);
 });
