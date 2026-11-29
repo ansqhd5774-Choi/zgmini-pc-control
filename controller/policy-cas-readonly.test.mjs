@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {inspectPolicyCas} from './policy-cas-readonly.mjs';
+import {inspectPolicyCas,comparePolicyCas} from './policy-cas-readonly.mjs';
 
 const policy={schema:'ZGMINI_CI_CONTROLLER_B_INSTALLED_POLICY_V1',enabled:true,workflowId:123,workflowBlobSha:'a'.repeat(40),workflowPath:'.github/workflows/ci-approval-controller-b.yml'};
 const validManifest={schema:'ZGMINI_PC_MAINTENANCE_INSTALL_V1',sourceSha:'b'.repeat(40),startupSha256:'c'.repeat(64),files:Object.fromEntries(Array.from({length:7},(_,i)=>['file'+i,'d'.repeat(64)])),ciControllerBPolicy:policy};
@@ -36,4 +36,16 @@ test('CAS operation is registered as fixed light grade A',async()=>{
  const {readFileSync}=await import('node:fs');
  const config=JSON.parse(readFileSync(new URL('../config/operations.json',import.meta.url)));
  assert.deepEqual(config.operations['ci-controller-b-policy-cas-readonly'],{grade:'A',timeoutSeconds:60,resource:'light'});
+});
+
+test('local CAS comparison never grants authority or returns raw identifiers',()=>{
+ const observed=inspectPolicyCas(fixture()),expected=observed.policyCas;
+ const result=comparePolicyCas(observed,expected);
+ assert.deepEqual(result,{schema:'ZGMINI_CI_POLICY_CAS_COMPARISON_V1',comparison:'MATCH',executionAuthorized:false,operationalWrites:0});
+ for(const [k,v] of Object.entries({sourceSha:'e'.repeat(40),installedManifestSha256:'f'.repeat(64),workflowId:456,workflowBlobSha:'e'.repeat(40)}))
+  assert.equal(comparePolicyCas(observed,{...expected,[k]:v}).comparison,'MISMATCH');
+ for(const invalid of [null,{}, {...expected,extra:true},{...expected,workflowId:0}])
+  assert.equal(comparePolicyCas(observed,invalid).comparison,'STATE_UNKNOWN');
+ assert.equal(comparePolicyCas({...observed,status:'STATE_UNKNOWN'},expected).comparison,'STATE_UNKNOWN');
+ assert.equal(comparePolicyCas({...observed,executionAuthorized:true},expected).comparison,'STATE_UNKNOWN');
 });
