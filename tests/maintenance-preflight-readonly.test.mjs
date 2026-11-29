@@ -24,3 +24,6 @@ test('wrong policy identity rejected',()=>fixture((root,m,save)=>{m.ciController
 test('unfinished handoff rejected',()=>fixture(root=>{fs.writeFileSync(path.join(root,'handoff-'+'f'.repeat(40)+'.json'),JSON.stringify({status:'RUNNING'}));assert.equal(inspect(root).status,'STATE_UNKNOWN')}));
 test('hardlinked runtime rejected',()=>fixture(root=>{fs.linkSync(path.join(root,nextRuntimeFiles[0]),path.join(root,'alias'));assert.equal(inspect(root).status,'STATE_UNKNOWN')}));
 test('read-only filesystem port',()=>fixture(root=>{const allowed=new Set(['lstatSync','readFileSync','readdirSync']);const io=new Proxy(fs,{get(target,key){assert.ok(allowed.has(key),String(key));return target[key]}});assert.equal(inspect(root,io).status,'FILES_OBSERVED')}));
+
+test('startup bytes verified without launch',()=>fixture((root,m,save)=>{const p=path.join(root,'startup.vbs');fs.writeFileSync(p,'fixture');m.startupSha256=hash('fixture');save();const x=inspect(root,fs,p);assert.equal(x.status,'FILES_OBSERVED');assert.equal(x.startupVerified,true);assert.equal(x.executionAuthorized,false)}));
+test('startup drift rejected',()=>fixture((root,m,save)=>{const p=path.join(root,'startup.vbs');fs.writeFileSync(p,'changed');m.startupSha256=hash('fixture');save();assert.equal(inspect(root,fs,p).status,'STATE_UNKNOWN')}));
