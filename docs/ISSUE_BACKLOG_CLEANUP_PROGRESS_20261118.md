@@ -995,7 +995,7 @@ Issue 정정 댓글: https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues
 | #4801 | OPEN, Ready | exact HEAD `265a3a48`; 4/4 Workflow SUCCESS | source 검증 통과. 독립 운영 PC CAS/ACL readback 및 설치/활성화 증거가 없어 운영 완료가 아니다. |
 
 - PR 11건 모두 formal review submission **0건**, inline review thread **0건**으로 조회됐다. 이는 모든 PR에 새로운 전역 승인 조건을 추가해야 한다는 뜻이 아니다. 각 PR의 Draft/운영 승인/민감 권한 변경 조건을 개별적으로 보존한다.
-- #4717과 #4770의 CI는 현재 PR HEAD에서 통과했더라도 Main과 각각 302/114 commits diverged이므로 현 Main 통합 검증으로 승격하지 않는다.
+- #4717은 현재 PR HEAD의 Source + Intake 두 Workflow가 통과했지만 Main과 302 commits diverged이므로 현 Main 통합 검증으로 승격하지 않는다. #4770은 Main과 114 commits diverged이며 이번 점검에서 exact-head CI 결과를 새로 확인하지 못했으므로 CI 통과로 간주하지 않는다.
 - #4531은 실제 MERGED 확인(merge SHA `766f068f28e84fd9bf23f37f33a429952b213ff3`). #4533의 기존 댓글에서 Main observer 성공 및 Controller B의 명시적 IGNORED 결과가 이미 확인된다. 따라서 #4533의 남은 원장 분류를 지우거나 Issue를 닫지 않는다.
 - #4653은 최신 댓글 `7259397004`에서 live Main branch summary와 Ruleset readback, 현행 선택형 review verifier 정책 정합성을 재확인하고 완료 종결했다. 최초 전역 필수 승인 Gate 목표는 superseded된 상태이므로 reopen하지 않는다.
 
