@@ -98,7 +98,7 @@ ConvertTo-Json -InputObject $rows -Compress`;
   for(let i=0;i<rows.length;i++){
    const row=rows[i];
    if(row?.path!==RECEIPT_TRUSTED_PATHS[i]||typeof row.sddl!=='string'||
-      row.sddl.length<20||row.sddl.length>8192||/[\\r\\n\\0]/.test(row.sddl))
+      row.sddl.length<20||row.sddl.length>8192||/[\r\n\0]/.test(row.sddl))
     return {status:'UNKNOWN',code:'RECEIPT_ACL_CHAIN_INVALID'};
    canonical.push({path:row.path,sddl:row.sddl});
   }
