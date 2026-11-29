@@ -9,7 +9,8 @@ const read = name => fs.readFileSync(
 for (const name of [
   'controller-d05-source-readonly-tests.yml',
   'core092-writer-b-source-ci.yml',
-  'pc-host-inventory-public-source-ci.yml'
+  'pc-host-inventory-public-source-ci.yml',
+  'pc-process-inventory-public-source-ci.yml'
 ]) {
   test(name + ' runs only on exact Owner-approved hosted Windows source CI', () => {
     const source = read(name);
