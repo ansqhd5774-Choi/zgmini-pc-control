@@ -68,3 +68,9 @@ export function createCandidateEvidencePorts(getJson){
   }
  });
 }
+
+// Shared historical lookup route; does not promote a candidate CI to operational trust.
+export function legacySourceRunsRoute(headSha){
+ if(typeof headSha!=='string'||!/^[a-f0-9]{40}$/.test(headSha))throw Error('invalid source head');
+ return 'actions/workflows/'+LEGACY_SOURCE_CI.id+'/runs?head_sha='+headSha+'&event=pull_request&status=success&per_page=100';
+}

@@ -1,3 +1,4 @@
+import {legacySourceRunsRoute} from './source-ci-contract.mjs';
 import {readOwnerApprovedSubmissionScope,ownerSubmissionPolicy} from './public-owner-submission-scope.mjs';
 // Read-only event intake, not a trust root or approval. Never execute candidate
 // code here. The follow-up must independently establish authority, tested tree,
@@ -91,7 +92,7 @@ export async function observePublishedControllerApprovals(event,{getJson,allowPu
     try{
      observed.sourceCI=await resolveControllerApprovalCI(manifest.approval?.ref,{
       readApprovalPr:n=>getJson('pulls/'+n),
-      listRuns:head=>getJson('actions/workflows/'+workflowId+'/runs?head_sha='+head+'&event=pull_request&status=success&per_page=100'),
+      listRuns:head=>getJson(legacySourceRunsRoute(head)),
       readRun:n=>getJson('actions/runs/'+n)});
      observed.ciState='SOURCE_CI_MATCH_ONLY';
     }catch(error){
@@ -290,7 +291,7 @@ export function createControllerPublicationPorts({getJson,postIssue,store,autoAp
  return {
   readRepository:()=>getJson(''),readManifest:target=>readBytes(target,'main'),
   readMergedManifest:readBytes,readApprovalPr:n=>{if(!id(n))throw Error('CI_PUBLICATION_PR_INVALID');return getJson('pulls/'+n);},
-  listRuns:head=>{if(!sha(head))throw Error('CI_PUBLICATION_SOURCE_INVALID');return getJson('actions/workflows/'+workflowId+'/runs?head_sha='+head+'&event=pull_request&status=success&per_page=100');},
+  listRuns:head=>{if(!sha(head))throw Error('CI_PUBLICATION_SOURCE_INVALID');return getJson(legacySourceRunsRoute(head));},
   readRun:n=>{if(!id(n))throw Error('CI_PUBLICATION_RUN_INVALID');return getJson('actions/runs/'+n);},
   readIssue:n=>{if(!id(n))throw Error('CI_PUBLICATION_ISSUE_INVALID');return getJson('issues/'+n);},
   async readApprovalPrFiles(n){

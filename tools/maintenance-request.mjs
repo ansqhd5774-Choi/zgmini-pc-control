@@ -1,4 +1,4 @@
-import {matchesLegacySourceCI} from '../ci-approval/source-ci-contract.mjs';
+import {matchesLegacySourceCI,legacySourceRunsRoute} from '../ci-approval/source-ci-contract.mjs';
 import {ownerSubmissionPolicy} from '../ci-approval/public-owner-submission-scope.mjs';
 // Owner-side request submission. This is not a PC installer or approval source.
 import fs from 'node:fs';
@@ -614,7 +614,7 @@ export async function main(argv=process.argv.slice(2),{githubApi=github}={}){
   if(ci)return submitCiPreparedMaintenanceIssue(expected,{...ports,findIssues,
    runId:o['--run-id']===undefined?undefined:Number(o['--run-id']),
    readApprovalPr:n=>githubApi(`repos/${CONTROL_REPOSITORY}/pulls/${n}`),
-   listRuns:head=>githubApi(`repos/${CONTROL_REPOSITORY}/actions/workflows/416355595/runs?head_sha=${head}&event=pull_request&status=success&per_page=100`),
+   listRuns:head=>githubApi(`repos/${CONTROL_REPOSITORY}/${legacySourceRunsRoute(head)}`),
    readRun:n=>githubApi(`repos/${CONTROL_REPOSITORY}/actions/runs/${n}`)});
   return submitPreparedMaintenanceIssue(expected,ports);
  }
