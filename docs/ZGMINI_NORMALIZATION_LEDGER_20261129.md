@@ -49,3 +49,10 @@ N2 전환기 구현 및 회귀시험, N3 #4560 로그 확인, N1 전체 페이�
 - #4784 head `codex/wide-scout-checkpoint-artifact-20261129`에 선언 순서 수정 후 중복 선언 제거. 수정 Commit `45c8c03793c9c71014e15176e32b4e474b17b215`, `8ab173b2cef6bee40bf3cdd25159faadff46328c`. PR #4784 OPEN, mergeable true. 최신 수정 SHA의 PR CI Run은 아직 반환되지 않음. CI 검증 전 병합 금지.
 - 이슈 담당 브랜치 `codex/issues-lifecycle-manager-20261118`는 Main 대비 ahead 57 / behind 4454, diverged. 강제 동기화·rebase 금지. 해당 브랜치의 변경 57개를 파일 단위로 분류하기 전 main 병합 또는 대규모 동기화하지 않음.
 - #4135 최신 원장 댓글에는 PR #4746 정책 전이 기능 이미 병합, #4755/#4758/#4760 진단 개선 병합, 실제 Receiver drift는 checkout requested SHA와 execute-time compare 차이로 국소화됐으나 observed HEAD 미기록으로 정확한 mismatch 미입증이라고 기재됨. 기존 PR #4568 부분 수정은 main에 병합. 따라서 과거 전환기 한정 설명은 최신 증거와 대조해 갱신 필요.
+
+## 2026-11-30 03:16 KST — CRLF lifecycle reconciliation
+- PR #4821 merged at `097836406f9f3fb6abb1a4ad8e34a97708af51f8`; exact tested head `675a3572b5f4393367906c4085f6d7d225cc6edb`. PR records Windows Source 46282697726 and Intake 46282697707 SUCCESS, preflight 48/48. #4819/#4820/#4822 directly re-read as closed, unmerged; do not reopen or duplicate the fix.
+- #4819 comment 7258749801 records live operator PRE_HANDOFF_READY, operationalWrites=0. This is a reported read-only receipt, not installation evidence. #4821 changes target/prior approval manifest blob comparison; source/runtime SHA checks remain unchanged.
+- #4770 directly re-read OPEN/Draft, mergeable=false, head `32359da75f60e69b2982f9ff34c8b04aeb22774b`. Do not infer Controller B recovery from CRLF preflight.
+- Search returned ten PC-control open issue records and zero service records; is:pr and is:issue returned identical PC results despite #4770 being open. PR inventory is therefore incomplete; do not treat search as authoritative count.
+- Branch compare before this ledger update: 80 ahead / 4488 behind, ten changed paths. Preserve history; no force push or wholesale merge. Next: classify each branch-only source/test change against Main and verify #4770 current-base compatibility separately.
