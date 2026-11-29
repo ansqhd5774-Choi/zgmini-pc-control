@@ -385,7 +385,7 @@ export function inspectPreHandoff({
    try{io.lstatSync(path.join(rootPath,rel));return unknown('ACTIVE_LEASE_OR_RECOVERY_MARKER');}
    catch(e){if(e?.code!=='ENOENT')return unknown('LEASE_STATE_UNKNOWN');}
   }
-  const priorJournals=io.readdirSync(rootPath).filter(name=>/^handoff-[a-f0-9]{40}\\.json$/.test(name));
+  const priorJournals=io.readdirSync(rootPath).filter(name=>/^handoff-[a-f0-9]{40}\.json$/.test(name));
   const priorJournalBytes=new Map();
   for(const name of priorJournals){
    requireDirectInstalledFiles(rootPath,[name],io);
@@ -444,7 +444,7 @@ export function inspectPreHandoff({
    try{io.lstatSync(path.join(rootPath,rel));return unknown('ACTIVE_LEASE_OR_RECOVERY_MARKER');}
    catch(e){if(e?.code!=='ENOENT')return unknown('LEASE_STATE_UNKNOWN');}
   }
-  const finalJournals=io.readdirSync(rootPath).filter(name=>/^handoff-[a-f0-9]{40}\\.json$/.test(name));
+  const finalJournals=io.readdirSync(rootPath).filter(name=>/^handoff-[a-f0-9]{40}\.json$/.test(name));
   if(finalJournals.length!==priorJournals.length
     ||finalJournals.some(name=>!priorJournalBytes.has(name)))
    return unknown('PRE_HANDOFF_STATE_CHANGED_DURING_OBSERVATION');
