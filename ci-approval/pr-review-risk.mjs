@@ -34,18 +34,21 @@ export function classifyComparedPullRequestRisk(evidence, expected, options={}) 
   const sha=s=>typeof s==='string'&&/^[0-9a-f]{40}$/.test(s);
   if(!sha(expected?.baseSha)||!sha(expected?.headSha)||
      evidence?.baseSha!==expected.baseSha||evidence?.headSha!==expected.headSha||
-     evidence?.complete!==true||evidence?.behindBy!==0||
+     evidence?.complete!==true||!Number.isSafeInteger(evidence?.behindBy)||evidence.behindBy<0||
      !Array.isArray(evidence.files)||evidence.fileCount!==evidence.files.length)
     return classifyPullRequestRisk(null,options);
-  return classifyPullRequestRisk(evidence.files,options);
+  const risk=classifyPullRequestRisk(evidence.files,options);
+  return {...risk,advisoryOnly:true,baseBehindBy:evidence.behindBy,requiresIntegrationCheck:evidence.behindBy>0};
 }
 
 // GitHub compare responses expose at most 300 changed files. At the cap,
 // completeness is ambiguous; renamed paths must include both names.
 export function classifyGitHubComparison(compare, expected, options={}) {
   const files=compare?.files;
-  if(compare?.merge_base_commit?.sha!==expected?.baseSha||compare?.base_commit?.sha!==expected?.baseSha||
-     !Array.isArray(files)||files.length>=300||compare?.status!=='ahead'||
+  if(!/^[0-9a-f]{40}$/.test(compare?.merge_base_commit?.sha??'')||compare?.base_commit?.sha!==expected?.baseSha||
+     !Array.isArray(files)||files.length>=300||!['ahead','diverged'].includes(compare?.status)||
+     (compare.status==='ahead'&&(compare.behind_by!==0||compare.merge_base_commit.sha!==expected.baseSha))||
+     (compare.status==='diverged'&&(!(compare.behind_by>0)||compare.merge_base_commit.sha===expected.baseSha))||
      !Array.isArray(compare?.commits)||compare.commits.at(-1)?.sha!==expected?.headSha||
      compare.total_commits!==compare.commits.length||files.some(f=>!f||typeof f.filename!=='string'||(f.status==='renamed'&&typeof f.previous_filename!=='string')))
     return classifyPullRequestRisk(null,options);
