@@ -281,5 +281,5 @@ for(const [name,edit,ok] of [
  const result=await prepareSelectiveApprovalPublication(f.inputs);
  assert.equal(result.state==='SELECTIVE_APPROVAL_FILES_PREPARED',ok,result.reason);
  assert.equal(result.canPublish,false);assert.equal(result.canExecute,false);
- if(!ok)assert.equal(result.files,undefined);
+ if(!ok){assert.equal(result.files,undefined);assert.equal(result.reason,'SELECTIVE_PUBLICATION_PREPARATION_FAILED');}
 });
