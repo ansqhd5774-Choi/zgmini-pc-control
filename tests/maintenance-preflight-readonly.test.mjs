@@ -32,7 +32,7 @@ test('exact approved #4764 installation identity is required',()=>fixture((root,
   m.ciControllerBPolicy[key]=original;
  }
  const source=m.sourceSha;m.sourceSha='f'.repeat(40);
- assert.throws(()=>requireApprovedInstallIdentity(m),/APPROVED_INSTALLED_SOURCE_SHA_MISMATCH/);
+ assert.throws(()=>requireApprovedInstallIdentity(m),/APPROVED_INSTALL_IDENTITY_MISMATCH/);
  m.sourceSha=source;
  const rel=nextRuntimeFiles[0],originalHash=m.files[rel];m.files[rel]='f'.repeat(64);
  assert.throws(()=>requireApprovedInstallIdentity(m),/APPROVED_INSTALL_IDENTITY_MISMATCH/);
