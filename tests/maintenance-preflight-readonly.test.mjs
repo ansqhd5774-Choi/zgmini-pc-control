@@ -62,10 +62,10 @@ test('backup snapshot verifies prior generation against archived manifest and ta
  const priorFiles={...current.files},snapshot={};
  for(const rel of nextRuntimeFiles){
   const p=path.join(dir,rel);fs.mkdirSync(path.dirname(p),{recursive:true});
-  const oldBytes=Buffer.from('prior-generation:'+rel);
-  fs.writeFileSync(p,oldBytes);priorFiles[rel]=hash(oldBytes);
+  const priorBytes=fs.readFileSync(path.join(root,rel));
+  fs.writeFileSync(p,priorBytes);priorFiles[rel]=hash(priorBytes);
  }
- const oldStartup=Buffer.from('prior-startup-vbs');
+ const oldStartup=Buffer.from('startup.vbs');
  fs.writeFileSync(path.join(dir,'startup.vbs'),oldStartup);
  const priorManifest={...current,sourceSha:'e588d2f42e49d5cad734ce6137ada510387810d4',
   startupSha256:hash(oldStartup),files:priorFiles,
