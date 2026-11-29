@@ -10,15 +10,15 @@ const sha40=v=>typeof v==='string'&&/^[a-f0-9]{40}$/.test(v);
 const sha64=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
 const root='E:/ZGmini/automation/pc-maintenance';
 const approvedInstalledSourceSha='e588d2f42e49d5cad734ce6137ada510387810d4';
-const approvedTargetSourceSha='3bef39966e43994152950dd821c24871cd83a1bc';
-const approvedPriorWorkflowBlobSha='096ed86c8ce75bc5a3a71d638ea57606d6b1d820';
+const approvedTargetSourceSha='f54118651c7e404e87261379c28de5294edc2b46';
+const approvedPriorWorkflowBlobSha='de8959f3bca02f50da5d1459290d21410bac1f5d';
 
 
 const approvedControllerBPolicy=Object.freeze({
  schema:'ZGMINI_CI_CONTROLLER_B_INSTALLED_POLICY_V2',
  enabled:true,
  workflowId:430972394,
- workflowBlobSha:'de8959f3bca02f50da5d1459290d21410bac1f5d',
+ workflowBlobSha:'d56e7feeeadeb96b5229c324fb6cdb2cbd92e052',
  workflowPath:'.github/workflows/ci-approval-controller-b.yml',
  repositoryVisibility:'public',
  installedSha:'66b8a66c6112441576917e0ac9fbe4d39cbd5eea',
