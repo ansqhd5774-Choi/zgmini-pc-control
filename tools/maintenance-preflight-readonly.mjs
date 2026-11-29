@@ -108,7 +108,8 @@ function parseIcaclsEntries(output,target){
  return entries.length?entries.sort():null;
 }
 function completeAclObservation(value){
- return value?.status==='ACL_POLICY_VERIFIED'
+ return maintenanceAclPolicyCandidate.ownerApproved===true
+  &&value?.status==='ACL_POLICY_VERIFIED'
   &&value.aclVerified===true
   &&value.policySha256===maintenanceAclPolicyCandidateSha256
   &&Array.isArray(value.entries)
