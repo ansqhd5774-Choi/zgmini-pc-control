@@ -86,7 +86,7 @@ test('backup snapshot verifies prior generation against archived manifest and ta
 test('backup drift rejected',()=>fixture(root=>{const dir=path.join(root,'backup');fs.mkdirSync(dir);const snapshot={};for(const rel of [...nextRuntimeFiles,'MAINTENANCE_INSTALL.json','startup.vbs']){const p=path.join(dir,rel);fs.mkdirSync(path.dirname(p),{recursive:true});fs.writeFileSync(p,rel);snapshot[rel]=hash(rel)}fs.writeFileSync(path.join(dir,'SNAPSHOT.json'),JSON.stringify(snapshot));fs.appendFileSync(path.join(dir,nextRuntimeFiles[0]),'drift');assert.equal(inspect(root,fs,null,null,dir).backupVerified,false)}));
 
 test('ACL policy query failure never grants access',()=>{
- const x=inspectAcl('E:/ZGmini/automation/pc-maintenance','win32',()=>{throw Error('denied');});
+ const x=inspectAcl('E:/ZGmini/automation/pc-maintenance','win32',()=>{throw Error('denied');},'/tmp/startup.vbs');
  assert.equal(x.status,'ACL_QUERY_UNAVAILABLE');
  assert.equal(x.aclVerified,false);
  assert.equal(inspectAcl('/tmp','linux').aclVerified,false);
