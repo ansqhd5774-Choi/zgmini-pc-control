@@ -30,7 +30,7 @@ export function matchesCandidateSourceCI(run,headSha,contract){
 
 // Pure candidate evidence check. Callers must independently fetch exact run-attempt jobs and source bytes at the reviewed revision.
 export function verifyCandidateSourceEvidence({run,headSha,contract,workflowBytes,jobs}={}){
- if(!matchesCandidateSourceCI(run,headSha,contract)||!Buffer.isBuffer(workflowBytes)||workflowBytes.length===0||!Number.isSafeInteger(run.run_attempt)||run.run_attempt<1||!Array.isArray(jobs)||!Array.isArray(contract.requiredJobs)||!contract.requiredJobs.length)return false;
+ if(!matchesCandidateSourceCI(run,headSha,contract)||!Buffer.isBuffer(workflowBytes)||workflowBytes.length===0||(typeof contract.workflowSha256==='string'?(createHash('sha256').update(workflowBytes).digest('hex')!==contract.workflowSha256):(workflowBytes.gitBlobVerified!==true))||!Number.isSafeInteger(run.run_attempt)||run.run_attempt<1||!Array.isArray(jobs)||!Array.isArray(contract.requiredJobs)||!contract.requiredJobs.length)return false;
  const names=new Set();
  for(const required of contract.requiredJobs){
   if(typeof required?.name!=='string'||!required.name||names.has(required.name)||!Array.isArray(required.steps)||!required.steps.length||new Set(required.steps).size!==required.steps.length)return false;
@@ -81,6 +81,7 @@ export function createCandidateEvidencePorts(getJson){
    if(x?.type!=='file'||x.path!==path||x.encoding!=='base64'||typeof x.content!=='string'||!/^[a-f0-9]{40}$/.test(x.sha??''))throw Error('invalid source response');
    const bytes=Buffer.from(x.content,'base64');
    if(createHash('sha1').update(Buffer.from('blob '+bytes.length+'\0')).update(bytes).digest('hex')!==x.sha)throw Error('source blob mismatch');
+   Object.defineProperty(bytes,'gitBlobVerified',{value:true});
    return bytes;
   }
  });
