@@ -80,3 +80,15 @@ export function candidateSourceRunsRoute(headSha,contract){
  if(typeof headSha!=='string'||!/^[a-f0-9]{40}$/.test(headSha)||!Number.isSafeInteger(contract?.id)||contract.id<=0||contract.id===LEGACY_SOURCE_CI.id)throw Error('invalid candidate source');
  return 'actions/workflows/'+contract.id+'/runs?head_sha='+headSha+'&event=pull_request&status=success&per_page=100';
 }
+
+// Read-only discovery and verification; never an operational authorization.
+export async function discoverCandidateSourceEvidence({headSha,contract,getJson}={}){
+ try{
+  const ports=createCandidateEvidencePorts(getJson);
+  const listing=await getJson(candidateSourceRunsRoute(headSha,contract));
+  if(!Array.isArray(listing?.workflow_runs))return null;
+  const runs=listing.workflow_runs.filter(r=>matchesCandidateSourceCI(r,headSha,contract)).sort((a,b)=>b.id-a.id);
+  for(const run of runs){if(await readCandidateSourceEvidence({runId:run.id,headSha,contract,...ports}))return Object.freeze({runId:run.id,headSha,workflowId:contract.id});}
+  return null;
+ }catch{return null;}
+}
