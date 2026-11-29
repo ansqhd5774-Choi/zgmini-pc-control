@@ -255,6 +255,26 @@ test('pre-handoff accepts Windows CRLF checkout for approval JSON while preservi
  assert.equal(result.executionAuthorized,false);
  assert.equal(result.operationalWrites,0);
 }));
+test('pre-handoff rejects mixed LF and CRLF approval checkout bytes',()=>priorFixture(x=>{
+ const approvalFile=path.join(x.repoRoot,'approvals/maintenance-handoffs/f54118651c7e404e87261379c28de5294edc2b46.json');
+ const io=new Proxy(fs,{get(target,key){
+  if(key==='readFileSync')return (file,...args)=>{
+   const bytes=fs.readFileSync(file,...args);
+   if(path.resolve(String(file))===path.resolve(approvalFile)){
+    const text=bytes.toString('utf8');
+    const first=text.indexOf('\n');
+    return Buffer.from(text.slice(0,first).replace(/\n/g,'\r\n')+text.slice(first+1),'utf8');
+   }
+   return bytes;
+  };
+  return Reflect.get(target,key);
+ }});
+ const result=inspectPreHandoff({rootPath:x.root,repoRoot:x.repoRoot,platform:'win32',
+  env:{},startupPath:x.startupPath,
+  identify:()=>'',alive:()=>true,readGroups:()=> 'S-1-16-8192',git:x.git,io,acl:inertAcl});
+ assert.equal(result.status,'STATE_UNKNOWN');
+ assert.equal(result.reason,'APPROVAL_CHECKOUT_BYTES_MISMATCH');
+}));
 test('pre-handoff still rejects non-EOL approval content drift',()=>priorFixture(x=>{
  const approvalFile=path.join(x.repoRoot,'approvals/maintenance-handoffs/f54118651c7e404e87261379c28de5294edc2b46.json');
  const io=new Proxy(fs,{get(target,key){
