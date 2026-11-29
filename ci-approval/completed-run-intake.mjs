@@ -689,8 +689,10 @@ export async function main({eventPath=process.env.GITHUB_EVENT_PATH,token=proces
  };
  const getJson=route=>github(route);
  if(publish){
+  // Publication is push-only; historical workflow_run evidence remains read-only.
+  if(eventName!=='push')return {state:'DISABLED',code:'CI_PUBLICATION_EVENT_RETIRED',results:[]};
   if(process.env.ZGMINI_CI_CONTROLLER_B_ENABLED!=='true'||
-     process.env.GITHUB_REF!=='refs/heads/main'||(eventName==='push'&&process.env.GITHUB_SHA!==event.after)||
+     process.env.GITHUB_REF!=='refs/heads/main'||process.env.GITHUB_SHA!==event.after||
      process.env.RUNNER_NAME!=='zgmini-handoff-ci-spare-01'||os.hostname().toUpperCase()!=='DESKTOP-N62L0NG')
    return {state:'DISABLED',code:'CI_PUBLICATION_CONTEXT_DENIED',results:[]};
   const store=createCiEffectReceiptStore(process.env.ZGMINI_CI_CONTROLLER_B_RECEIPT_ROOT,{
@@ -776,8 +778,7 @@ export async function main({eventPath=process.env.GITHUB_EVENT_PATH,token=proces
    const result=await publishConfiguredControllerApproval(event,{...opts,policy,stageApprovalPr});
    if(result.state!=='IGNORED')return result;
   }
-  if(eventName==='push')return publishExistingControllerApprovals(event,opts);
-  return publishLateOwnerMergedControllerApproval(event,opts);
+  return publishExistingControllerApprovals(event,opts);
  }
  if(eventName==='push')return observePublishedControllerApprovals(event,{getJson});
  return observeCompletedRun(event,{getRun:async runId=>{
