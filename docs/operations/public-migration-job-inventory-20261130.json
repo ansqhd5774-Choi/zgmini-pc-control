@@ -36,9 +36,9 @@
     "reviewedExceptions": 4,
     "selfHostedJobsWithoutLiteralPrivateGuard": 4,
     "preliminarySecurityDisposition": "3 Owner/fixed-scope candidate paths requiring runner/host admin proof; 1 Wide Scout scheduled isolated-host path held for runner and schedule readback",
-    "sourceTraceWorkflows": 50,
-    "sourceTraceJobs": 74,
-    "workflowFilesRemainingForSourceTrace": 29
+    "sourceTraceWorkflows": 60,
+    "sourceTraceJobs": 85,
+    "workflowFilesRemainingForSourceTrace": 19
   },
   "workflows": [
     {
@@ -2492,7 +2492,22 @@
           "persistCredentialsFalse": true,
           "privateGuard": true,
           "publicGuard": false,
-          "classification": "UNCLASSIFIED"
+          "classification": "UNCLASSIFIED",
+          "workflowPermissions": [
+            "contents:read",
+            "issues:write"
+          ],
+          "commands": [
+            "node shared-resource\\issue-admission-report.mjs"
+          ],
+          "actionUses": [],
+          "localScriptRefs": [
+            "shared-resource/issue-admission-report.mjs"
+          ],
+          "externalInputInterpolation": true,
+          "rawExpressionInRun": false,
+          "apiTokenEnv": true,
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
         },
         {
           "jobId": "public-inspect-known-approval-issue",
@@ -2504,7 +2519,22 @@
           "persistCredentialsFalse": true,
           "privateGuard": false,
           "publicGuard": true,
-          "classification": "UNCLASSIFIED"
+          "classification": "UNCLASSIFIED",
+          "workflowPermissions": [
+            "contents:read",
+            "issues:write"
+          ],
+          "commands": [
+            "node shared-resource/issue-admission-report.mjs"
+          ],
+          "actionUses": [],
+          "localScriptRefs": [
+            "shared-resource/issue-admission-report.mjs"
+          ],
+          "externalInputInterpolation": true,
+          "rawExpressionInRun": false,
+          "apiTokenEnv": true,
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
         }
       ]
     },
@@ -2523,7 +2553,24 @@
           "persistCredentialsFalse": true,
           "privateGuard": true,
           "publicGuard": false,
-          "classification": "UNCLASSIFIED"
+          "classification": "UNCLASSIFIED",
+          "workflowPermissions": [
+            "contents:read",
+            "issues:write"
+          ],
+          "commands": [
+            "'\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\r54-control\\r54-evidence-once\\entry.mjs\"'",
+            "'\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\r54-control\\r54-evidence-once\\entry.mjs\" --upload'"
+          ],
+          "actionUses": [
+            "actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+            "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
+          ],
+          "localScriptRefs": [],
+          "externalInputInterpolation": false,
+          "rawExpressionInRun": false,
+          "apiTokenEnv": true,
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
         }
       ]
     },
@@ -2542,7 +2589,23 @@
           "persistCredentialsFalse": true,
           "privateGuard": true,
           "publicGuard": false,
-          "classification": "UNCLASSIFIED"
+          "classification": "UNCLASSIFIED",
+          "workflowPermissions": [
+            "contents:read",
+            "issues:write"
+          ],
+          "commands": [
+            "'\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\control\\r54-readiness-once\\entry.mjs\"'",
+            "'\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\control\\r54-readiness-once\\entry.mjs\" --upload'"
+          ],
+          "actionUses": [
+            "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
+          ],
+          "localScriptRefs": [],
+          "externalInputInterpolation": false,
+          "rawExpressionInRun": false,
+          "apiTokenEnv": true,
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
         }
       ]
     },
@@ -2561,7 +2624,26 @@
           "persistCredentialsFalse": true,
           "privateGuard": true,
           "publicGuard": false,
-          "classification": "UNCLASSIFIED"
+          "classification": "UNCLASSIFIED",
+          "workflowPermissions": [
+            "contents:write",
+            "issues:write"
+          ],
+          "commands": [
+            "'\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\watchdog-b-control\\watchdog-b\\upgrade.mjs\" > \"%RUNNER_TEMP%\\watchdog-b-apply.json\"'",
+            "'\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\watchdog-b-control\\watchdog-b\\report.mjs\"'",
+            "'\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\watchdog-b-control\\watchdog-b\\protected-drift-readonly.mjs\"'",
+            "'\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\watchdog-b-control\\watchdog-b\\activation-first-fail-readonly.mjs\"'",
+            "'\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\watchdog-b-control\\watchdog-b\\handoff-firstfail-readonly.mjs\"'"
+          ],
+          "actionUses": [
+            "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
+          ],
+          "localScriptRefs": [],
+          "externalInputInterpolation": false,
+          "rawExpressionInRun": false,
+          "apiTokenEnv": true,
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
         }
       ]
     },
@@ -2580,7 +2662,23 @@
           "persistCredentialsFalse": true,
           "privateGuard": true,
           "publicGuard": false,
-          "classification": "UNCLASSIFIED"
+          "classification": "UNCLASSIFIED",
+          "workflowPermissions": [
+            "contents:write",
+            "issues:write"
+          ],
+          "commands": [
+            "'\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\watchdog-activation-control\\watchdog-b\\guardian-activation.mjs\" > \"%RUNNER_TEMP%\\watchdog-activation-apply.json\"'",
+            "'\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\watchdog-activation-control\\watchdog-b\\guardian-result.mjs\"'"
+          ],
+          "actionUses": [
+            "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
+          ],
+          "localScriptRefs": [],
+          "externalInputInterpolation": false,
+          "rawExpressionInRun": false,
+          "apiTokenEnv": true,
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
         }
       ]
     },
@@ -2599,7 +2697,79 @@
           "persistCredentialsFalse": true,
           "privateGuard": true,
           "publicGuard": false,
-          "classification": "UNCLASSIFIED"
+          "classification": "UNCLASSIFIED",
+          "workflowPermissions": [
+            "contents:write # Create-only sanitized result evidence.",
+            "issues:write # One bounded result comment to originating Issue."
+          ],
+          "commands": [
+            "'\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\writer-b-control\\inflation-census-api-b\\windows-adapter.mjs\"'",
+            "'\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\writer-b-control\\inflation-census-api-b\\report.mjs\"'",
+            "'\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\writer-b-control\\writer-b\\preflight.mjs\"'",
+            "'\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\writer-b-control\\writer-b\\windows-adapter.mjs\" > \"%RUNNER_TEMP%\\writer-b-install-result.json\"'",
+            "'\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\writer-b-control\\task-create-b\\preflight.mjs\"'",
+            "'\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\writer-b-control\\task-create-b\\entry.mjs\"'",
+            "'\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\writer-b-control\\task-create-b\\report.mjs\"'",
+            "'\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\writer-b-control\\task-create-b\\recovery-entry.mjs\"'",
+            "'\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\writer-b-control\\task-create-b\\recovery-report.mjs\"'",
+            "'\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\writer-b-control\\task-create-b\\finalize-entry.mjs\"'",
+            "'\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\writer-b-control\\task-create-b\\finalize-report.mjs\"'",
+            "'\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\writer-b-control\\tools\\r181-protected-b-entry.mjs\"'",
+            "'\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\writer-b-control\\tools\\r181-protected-b-report.mjs\"'",
+            "'\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\writer-b-control\\tools\\r181-primary-b-entry.mjs\"'",
+            "'\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\writer-b-control\\tools\\r181-primary-b-report.mjs\"'",
+            "'\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\writer-b-control\\tools\\r181-existing-task-once.mjs\"'",
+            "'\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\writer-b-control\\tools\\r181-existing-task-report.mjs\"'",
+            "'\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\writer-b-control\\tools\\r47-existing-task-once.mjs\"'",
+            "'\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\writer-b-control\\tools\\r47-existing-task-report.mjs\"'",
+            "'\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\writer-b-control\\tools\\marketparquet-task-retire-once.mjs\"'",
+            "'\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\writer-b-control\\tools\\marketparquet-task-retire-report.mjs\"'",
+            "'\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\writer-b-control\\tools\\r181-source-shape-run.mjs\"'",
+            "'\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\writer-b-control\\tools\\r181-source-shape-report.mjs\"'",
+            "'\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\writer-b-control\\tools\\r181-saved-ledger-readonly.mjs\"'",
+            "'\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\writer-b-control\\tools\\r181-saved-ledger-report.mjs\"'",
+            "'\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\writer-b-control\\tools\\w03-r179-stored-handoff-readonly.mjs\"'",
+            "'\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\writer-b-control\\tools\\w03-r179-stored-handoff-report.mjs\"'",
+            "'\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\writer-b-control\\tools\\w03-r179-guard-shape-readonly.mjs\"'",
+            "'\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\writer-b-control\\tools\\w03-r179-guard-shape-report.mjs\"'",
+            "'\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\writer-b-control\\tools\\w03-r179-seven-readback-entry.mjs\"'",
+            "'\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\writer-b-control\\tools\\w03-r179-seven-readback-report.mjs\"'",
+            "'\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\writer-b-control\\tools\\w03-gmh-seven-manual-preflight.mjs\"'",
+            "'\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\writer-b-control\\tools\\w03-gmh-seven-manual-once.mjs\"'",
+            "'\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\writer-b-control\\tools\\w03-gmh-seven-manual-report.mjs\"'",
+            "'\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\writer-b-control\\tools\\w03-gmh-seven-private-score-preflight.mjs\"'",
+            "'\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\writer-b-control\\tools\\w03-gmh-seven-private-score-once.mjs\"'",
+            "'\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\writer-b-control\\tools\\w03-gmh-seven-private-score-report.mjs\"'",
+            "'\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\writer-b-control\\tools\\w03-gmh-seven-public-compat-a.mjs\"'",
+            "'\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\writer-b-control\\tools\\w03-gmh-seven-public-compat-report.mjs\"'",
+            "'\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\writer-b-control\\tools\\w03-gmh-seven-d1-seed-preflight.mjs\"'",
+            "'\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\writer-b-control\\tools\\w03-gmh-seven-d1-seed-a.mjs\"'",
+            "'\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\writer-b-control\\tools\\w03-gmh-seven-d1-seed-report.mjs\"'",
+            "'\"E:\\\\ZGmini\\\\runtime\\\\node.exe\" \"%GITHUB_WORKSPACE%\\\\writer-b-control\\\\tools\\\\w03-gmh-seven-collection-time-preflight.mjs\"'",
+            "'\"E:\\\\ZGmini\\\\runtime\\\\node.exe\" \"%GITHUB_WORKSPACE%\\\\writer-b-control\\\\tools\\\\w03-gmh-seven-collection-time-a.mjs\"'",
+            "'\"E:\\\\ZGmini\\\\runtime\\\\node.exe\" \"%GITHUB_WORKSPACE%\\\\writer-b-control\\\\tools\\\\w03-gmh-seven-collection-time-report.mjs\"'",
+            "'\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\writer-b-control\\tools\\w03-r47-private-readback.mjs\"'",
+            "'\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\writer-b-control\\tools\\w03-r47-private-readback-report.mjs\"'",
+            "'\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\writer-b-control\\tools\\w03-r48-private-readback.mjs\"'",
+            "'\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\writer-b-control\\tools\\w03-r48-private-readback-report.mjs\"'",
+            "'\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\writer-b-control\\tools\\w03-r51-stored-date-readback.mjs\"'",
+            "'\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\writer-b-control\\tools\\w03-r51-stored-date-report.mjs\"'",
+            "'\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\writer-b-control\\writer-b\\report.mjs\"'"
+          ],
+          "actionUses": [
+            "actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+            "actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+            "actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+            "actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+            "actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+            "actions/checkout@11d5960a326750d5838078e36cf38b85af677262",
+            "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
+          ],
+          "localScriptRefs": [],
+          "externalInputInterpolation": false,
+          "rawExpressionInRun": false,
+          "apiTokenEnv": true,
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
         }
       ]
     },
@@ -2618,7 +2788,23 @@
           "persistCredentialsFalse": true,
           "privateGuard": true,
           "publicGuard": false,
-          "classification": "UNCLASSIFIED"
+          "classification": "UNCLASSIFIED",
+          "workflowPermissions": [
+            "contents:write",
+            "issues:write"
+          ],
+          "commands": [
+            "'\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\writer-preview-control\\writer-b\\preview-entry.mjs\"'",
+            "'\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\writer-preview-control\\writer-b\\preview-report.mjs\"'"
+          ],
+          "actionUses": [
+            "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
+          ],
+          "localScriptRefs": [],
+          "externalInputInterpolation": false,
+          "rawExpressionInRun": false,
+          "apiTokenEnv": true,
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
         }
       ]
     },
@@ -2637,7 +2823,23 @@
           "persistCredentialsFalse": true,
           "privateGuard": true,
           "publicGuard": false,
-          "classification": "UNCLASSIFIED"
+          "classification": "UNCLASSIFIED",
+          "workflowPermissions": [
+            "contents:write # Create-only sanitized JSON/TXT readback.",
+            "issues:write # One bounded comment on originating request."
+          ],
+          "commands": [
+            "'\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\provider-b-control\\provider-flags-b\\run.mjs\"'",
+            "'\"E:\\ZGmini\\runtime\\node.exe\" \"%GITHUB_WORKSPACE%\\provider-b-control\\provider-flags-b\\report.mjs\"'"
+          ],
+          "actionUses": [
+            "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"
+          ],
+          "localScriptRefs": [],
+          "externalInputInterpolation": false,
+          "rawExpressionInRun": false,
+          "apiTokenEnv": true,
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
         }
       ]
     },
@@ -2656,7 +2858,19 @@
           "persistCredentialsFalse": true,
           "privateGuard": false,
           "publicGuard": false,
-          "classification": "UNCLASSIFIED"
+          "classification": "UNCLASSIFIED",
+          "workflowPermissions": [
+            "contents:read"
+          ],
+          "commands": [
+            "node --test tests/policy-cas-readonly.test.mjs tests/policy-cas-windows.test.mjs"
+          ],
+          "actionUses": [],
+          "localScriptRefs": [],
+          "externalInputInterpolation": false,
+          "rawExpressionInRun": false,
+          "apiTokenEnv": false,
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
         }
       ]
     },
@@ -2675,7 +2889,19 @@
           "persistCredentialsFalse": true,
           "privateGuard": false,
           "publicGuard": true,
-          "classification": "UNCLASSIFIED"
+          "classification": "UNCLASSIFIED",
+          "workflowPermissions": [
+            "contents:read"
+          ],
+          "commands": [
+            "|"
+          ],
+          "actionUses": [],
+          "localScriptRefs": [],
+          "externalInputInterpolation": true,
+          "rawExpressionInRun": false,
+          "apiTokenEnv": false,
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
         }
       ]
     },
