@@ -42,7 +42,7 @@ jobs:
           TEST_FILES='tests/ci-failure-issue.test.mjs tests/ci-approval-completed-run-intake.test.mjs tests/source-ci-contract.test.mjs tests/ci-approval-public-completed-run-observe.test.mjs tests/ci-controller-b-activation-readonly.test.mjs tests/maintenance-request.test.mjs tests/ci-approval-github-ci-evidence.test.mjs tests/ci-approval-approval-source-integrity.test.mjs tests/ci-approval-pinned-manifest-scope.test.mjs tests/ci-approval-controller-candidate-review.test.mjs'
           CONTRACT_SHA=$(printf '%s\n' $TEST_FILES | xargs sha256sum | sha256sum | cut -d' ' -f1)
           export CONTRACT_SHA
-          node -e 'const fs=require("fs");fs.writeFileSync("evidence/regression-summary.json",JSON.stringify({schema:"zgmini.regression-evidence.v1",repository:process.env.GITHUB_REPOSITORY,commit:process.env.GITHUB_SHA,runId:process.env.GITHUB_RUN_ID,runAttempt:process.env.GITHUB_RUN_ATTEMPT,workflow:process.env.GITHUB_WORKFLOW,job:"regression",testContractSha256:process.env.CONTRACT_SHA,conclusion:"success"},null,2)+String.fromCharCode(10))'
+          node -e 'const fs=require("fs");fs.writeFileSync("evidence/regression-summary.json",JSON.stringify({schema:"zgmini.regression-evidence.v1",repository:process.env.GITHUB_REPOSITORY,commit:process.env.GITHUB_SHA,runId:Number(process.env.GITHUB_RUN_ID),runAttempt:Number(process.env.GITHUB_RUN_ATTEMPT),workflow:process.env.GITHUB_WORKFLOW,job:"regression",testContractSha256:process.env.CONTRACT_SHA,conclusion:"success"},null,2)+String.fromCharCode(10))'
       - name: Upload regression evidence summary
         if: success()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
