@@ -3,10 +3,13 @@ import path from 'node:path';
 import {makeIndependentCasReceipt,classifyIndependentCasReceipt} from './independent-cas-watchdog-adapter.mjs';
 const safeCode=v=>typeof v==='string'&&/^[A-Z0-9_]{1,80}$/.test(v);
 const safeRequestId=v=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(v);
-export function ensureTrustedIndependentCasDirectory(dir,io=fs){
- if(typeof dir!=='string'||!path.isAbsolute(dir))throw Error('RECEIPT_PATH_INVALID');
- const resolved=path.resolve(dir),root=path.parse(resolved).root;
- const parts=path.relative(root,resolved).split(path.sep).filter(Boolean);
+export function ensureTrustedIndependentCasDirectory(dir,trustedRoot=dir,io=fs){
+ if(typeof dir!=='string'||typeof trustedRoot!=='string'||!path.isAbsolute(dir)||!path.isAbsolute(trustedRoot))throw Error('RECEIPT_PATH_INVALID');
+ const resolved=path.resolve(dir),root=path.resolve(trustedRoot),relative=path.relative(root,resolved);
+ if(path.isAbsolute(relative)||relative==='..'||relative.startsWith('..'+path.sep))throw Error('RECEIPT_PATH_OUTSIDE_TRUSTED_ROOT');
+ let rootStat=io.lstatSync(root);
+ if(!rootStat.isDirectory()||rootStat.isSymbolicLink())throw Error('RECEIPT_DIRECTORY_UNTRUSTED');
+ const parts=relative?relative.split(path.sep).filter(Boolean):[];
  let cursor=root;
  for(const part of parts){
   cursor=path.join(cursor,part);
@@ -21,7 +24,7 @@ export function ensureTrustedIndependentCasDirectory(dir,io=fs){
  }
  return resolved;
 }
-function trustedDirectory(io,dir){ensureTrustedIndependentCasDirectory(dir,io);}
+function trustedDirectory(io,dir){ensureTrustedIndependentCasDirectory(dir,dir,io);}
 function readReceipt(io,file){
  const st=io.lstatSync(file);
  if(!st.isFile()||st.isSymbolicLink()||st.size<1||st.size>4096)throw Object.assign(Error('RECEIPT_FILE_UNTRUSTED'),{code:'RECEIPT_FILE_UNTRUSTED'});
