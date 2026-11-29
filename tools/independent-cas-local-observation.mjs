@@ -25,6 +25,23 @@ function ancestry(script,args,run){
  if(typeof output!=='string'||output.length>512)throw Error('ANCESTRY_OUTPUT_INVALID');
  return output.trim();
 }
+function recoveryState(io,root){
+ const controller=path.join(root,'leases','controller-install');
+ const receiver=path.join(root,'leases','receiver');
+ const markerPaths=[path.join(root,'RECOVERY_REQUIRED.json'),
+  path.join(root,'MAINTENANCE_RECOVERY_REQUIRED.json'),
+  path.join(receiver,'RECOVERY_REQUIRED.json'),
+  path.join(controller,'RECOVERY_REQUIRED.json')];
+ let controllerHeld=false,receiverHeld=false;
+ for(const [dir,key] of [[controller,'controller'],[receiver,'receiver']]){
+  try{const st=io.lstatSync(dir);if(!st.isDirectory()||st.isSymbolicLink())return null;
+   if(key==='controller')controllerHeld=true;else receiverHeld=true;
+  }catch(error){if(error?.code!=='ENOENT')return null;}
+ }
+ let markersAbsent=true;
+ for(const file of markerPaths){try{io.lstatSync(file);markersAbsent=false;}catch(error){if(error?.code!=='ENOENT')return null;}}
+ return {held:controllerHeld,recoveryRequired:!markersAbsent,unfinishedRecoveryMarkersAbsent:markersAbsent,receiverLeaseHeld:receiverHeld};
+}
 function requireOrigin(owner,proof,manifest,identified){
  if(!Number.isSafeInteger(owner?.pid)||owner.pid<1||!uuid(owner.nonce)||
     !Number.isFinite(owner.bootAt)||owner.bootAt<=0||
@@ -45,6 +62,8 @@ export function observeLocalCas({request,identity,root,startup,io=fs,clock=Date.
   const lease=path.join(root,'leases','controller-install');
   const guard=path.join(root,'HANDOFF_RECEIVER_PROBE_GUARD.json');
   if(!absent(io,lease)||!absent(io,guard))return unknown();
+  const locks=recoveryState(io,root);
+  if(!locks||locks.held||locks.recoveryRequired||!locks.receiverLeaseHeld||!locks.unfinishedRecoveryMarkersAbsent)return unknown('LOCAL_OBSERVATION_LOCK_OR_RECOVERY_UNVERIFIED');
   const bytes=inspectInstalledBytes({root,startup,io});
   if(bytes.maintenanceFilesVerified!==true||bytes.startupHashVerified!==true)return unknown();
   const manifest=JSON.parse(io.readFileSync(path.join(root,'MAINTENANCE_INSTALL.json'),'utf8'));
@@ -67,11 +86,13 @@ export function observeLocalCas({request,identity,root,startup,io=fs,clock=Date.
      JSON.stringify(proof)!==JSON.stringify(proofAgain)||
      identifiedAgain!==identified||
      isAlive(owner.pid)!==true||!absent(io,lease)||!absent(io,guard)||
+     JSON.stringify(recoveryState(io,root))!==JSON.stringify(locks)||
      end<start||end-start>60000)return unknown();
   return projectIndependentCas(request,identity,{...bytes,observedAtMs:start,
    receiverIdentityVerified:true,
    receiverFresh:Number.isFinite(at)&&at<=end&&end-at<180000,
    receiverListening:receiver.status==='LISTENING',receiverSourceOnly:receiver.status==='PUBLIC_SOURCE_ONLY',
-   installLock:{held:false,recoveryRequired:false},unfinishedRecoveryMarkersAbsent:true},end);
+   installLock:{held:locks.held,recoveryRequired:locks.recoveryRequired},
+   unfinishedRecoveryMarkersAbsent:locks.unfinishedRecoveryMarkersAbsent},end);
  }catch(error){const reason=error?.code??error?.message??'';const code=/^[A-Z0-9_]{1,80}$/.test(reason)?reason:'FAILED';return unknown('LOCAL_OBSERVATION_'+code);}
 }
