@@ -39,16 +39,37 @@ function trustedDirectory(io,dir,trustedRoot=dir){
  }
  return resolved;
 }
-function readReceipt(io,file){
- const st=io.lstatSync(file);
- if(!st.isFile()||st.isSymbolicLink()||st.size<1||st.size>4096)throw Object.assign(Error('RECEIPT_FILE_UNTRUSTED'),{code:'RECEIPT_FILE_UNTRUSTED'});
- return JSON.parse(io.readFileSync(file,'utf8'));
+function readReceipt(io,file,directory,trustedRoot){
+ // Revalidate the complete trusted parent chain both before and after the read.
+ // A leaf lstat alone does not bind a receipt to the configured trusted root.
+ trustedDirectory(io,directory,trustedRoot);
+ const before=io.lstatSync(file);
+ if(!before.isFile()||before.isSymbolicLink()||before.nlink!==1||
+    before.size<1||before.size>4096)
+  throw Object.assign(Error('RECEIPT_FILE_UNTRUSTED'),{code:'RECEIPT_FILE_UNTRUSTED'});
+ const bytes=io.readFileSync(file);
+ const after=io.lstatSync(file);
+ trustedDirectory(io,directory,trustedRoot);
+ if(!Buffer.isBuffer(bytes)||bytes.length!==before.size||
+    after.size!==before.size||after.mtimeMs!==before.mtimeMs||
+    after.ctimeMs!==before.ctimeMs||after.ino!==before.ino||
+    after.dev!==before.dev||after.nlink!==1)
+  throw Object.assign(Error('RECEIPT_FILE_UNTRUSTED'),{code:'RECEIPT_FILE_UNTRUSTED'});
+ try{return JSON.parse(bytes.toString('utf8'));}
+ catch{throw Object.assign(Error('RECEIPT_FILE_UNTRUSTED'),{code:'RECEIPT_FILE_UNTRUSTED'});}
+}
+function validRunningClaim(receipt,request,issueNumber){
+ return receipt?.schema==='ZGMINI_INDEPENDENT_CAS_RECEIPT_V1'&&
+  receipt.requestId===request?.requestId&&receipt.issueNumber===issueNumber&&
+  receipt.status==='RUNNING'&&receipt.code==='REQUEST_CLAIMED'&&
+  receipt.executionAuthorized===false&&typeof receipt.at==='string'&&
+  Number.isFinite(Date.parse(receipt.at));
 }
 function reconcileTerminal({io,directory,trustedRoot,request,issueNumber}){
  const file=path.join(directory,request.requestId+'.result.json');
  try{
   trustedDirectory(io,directory,trustedRoot);
-  const receipt=readReceipt(io,file);
+  const receipt=readReceipt(io,file,directory,trustedRoot);
   const classified=classifyIndependentCasReceipt({receipt,request,issueNumber});
   if(classified.status!=='EXISTING'||!safeCode(receipt.code)||
      typeof receipt.at!=='string'||!Number.isFinite(Date.parse(receipt.at)))
@@ -82,7 +103,7 @@ export function claimIndependentCasReceipt({directory,trustedRoot=directory,requ
    if(fd!==undefined)try{io.closeSync(fd);}catch{}
    if(e?.code!=='EEXIST')throw e;
    trustedDirectory(io,directory,trustedRoot);
-   const existing=readReceipt(io,file);
+   const existing=readReceipt(io,file,directory,trustedRoot);
    const classified=classifyIndependentCasReceipt({receipt:existing,request,issueNumber});
    return {...classified,receipt:existing,executionAuthorized:false};
   }
@@ -95,9 +116,8 @@ export function finalizeIndependentCasReceipt({directory,trustedRoot=directory,r
   trustedDirectory(io,directory,trustedRoot);
   const running=path.join(directory,request.requestId+'.json');
   trustedDirectory(io,directory,trustedRoot);
-  const existing=readReceipt(io,running);
-  if(existing.schema!=='ZGMINI_INDEPENDENT_CAS_RECEIPT_V1'||existing.requestId!==request.requestId||
-     existing.issueNumber!==issueNumber||existing.status!=='RUNNING'||existing.executionAuthorized!==false)
+  const existing=readReceipt(io,running,directory,trustedRoot);
+  if(!validRunningClaim(existing,request,issueNumber))
    return {status:'BLOCKED',code:'RECEIPT_FINALIZE_IDENTITY_MISMATCH',executionAuthorized:false};
   const next=makeIndependentCasReceipt({request,issueNumber,status,code,at});
   const terminal=path.join(directory,request.requestId+'.result.json');
@@ -114,7 +134,7 @@ export function finalizeIndependentCasReceipt({directory,trustedRoot=directory,r
    if(fd!==undefined)try{io.closeSync(fd);}catch{}
    if(e?.code==='EEXIST'){
     trustedDirectory(io,directory,trustedRoot);
-    const old=readReceipt(io,terminal),classified=classifyIndependentCasReceipt({receipt:old,request,issueNumber});
+    const old=readReceipt(io,terminal,directory,trustedRoot),classified=classifyIndependentCasReceipt({receipt:old,request,issueNumber});
     if(classified.status==='EXISTING'&&safeCode(old.code)&&typeof old.at==='string'&&Number.isFinite(Date.parse(old.at)))
      return {status:'EXISTING',receipt:old,executionAuthorized:false};
    }
