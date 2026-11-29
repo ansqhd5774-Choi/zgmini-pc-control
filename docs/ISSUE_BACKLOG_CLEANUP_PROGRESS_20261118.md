@@ -709,3 +709,9 @@ Issue 정정 댓글: https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues
 - #4744는 `RUNNER_ENVIRONMENT` 검사를 호출 Workflow가 정적으로 주입하는 `ZGMINI_OBSERVER_RUNNER_ENV`로 바꾼 사실을 검토. 현재 두 Workflow는 ubuntu-24.04를 지정하지만 해당 env는 caller assertion이므로 모듈 재사용 경로에서 실제 Runner provenance를 증명하지 못할 가능성. 호출 범위와 trust boundary 확인을 요청하는 PR 코멘트 기록. 취약점으로 단정하지 않으며 independent review/merge 판정 보류.
 - #4770 기존 installed Public B workflow pin 불일치와 연계하여 Draft/비활성 유지. #4785 OPEN 및 #4786 duplicate 종결 상태 보존.
 - 운영 PC/Controller/Writer 변경 0, B/C 실행 요청·재실행 0, PR 병합 0. 본 회차는 source review·CI evidence 및 Issue/PR 기록만 수행.
+
+
+## 2026-11-29 — #4769 문서 PR과 Public B RCA 연계
+
+- PR #4769 exact HEAD `53abd85e58c58823aade33331fc6a17da2e11563`의 Intake focused regression Run 46265065641 SUCCESS 확인. 변경 파일은 `docs/operations/controller-b-executor-recovery-boundary.md` 1개. Main 대비 1 ahead / 92 behind, GitHub mergeable=true. 문서 내용은 과거 Public B grant를 재사용 가능한 실행 권한으로 보지 않고, 정확한 successor policy/효과와 별도 설치/readback을 요구한다. #4785의 현재 installed workflow pin 불일치와 일치함을 PR 코멘트로 연결. 독립 리뷰/기존 PR 승인 증거가 없어 이번 회차 병합하지 않음.
+- #4769 문서 반영 외 운영 효과 0. 담당 브랜치 원장만 갱신.
