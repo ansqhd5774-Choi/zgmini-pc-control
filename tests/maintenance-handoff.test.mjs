@@ -34,9 +34,11 @@ test('post-S6 Owner-directed policy-only V2 admits exact CAS and changes no exec
  requireSevenToSevenContract(existingFiles,candidate.files);
  for(const rel of source){
   assert.equal(candidate.files[rel],previous.files[rel],'no executable SHA drift: '+rel);
-  assert.equal(createHash('sha256').update(
-   fs.readFileSync(new URL('../'+rel,import.meta.url))).digest('hex'),
-   candidate.files[rel],'checkout bytes must match approved target: '+rel);
+  const committed=execFileSync('git',['show',candidate.targetSha+':'+rel],{
+   encoding:null,windowsHide:true,maxBuffer:3000000
+  });
+  assert.equal(createHash('sha256').update(committed).digest('hex'),
+   candidate.files[rel],'immutable target bytes must match approved source: '+rel);
  }
  const syntheticOldPolicy={...candidate.ciControllerBPolicy,
   workflowBlobSha:'b568bbc5de05b2d6fff75419b88322b3e2de020c'};
