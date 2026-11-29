@@ -311,7 +311,7 @@ test('handoff backup rejects a missing or modified runtime file',t=>{
 test('handoff backup rejects a modified snapshot digest or unexpected entry',t=>{
  const f=backupFixture();t.after(()=>fs.rmSync(f.root,{recursive:true,force:true}));
  const p=path.join(f.backup,'SNAPSHOT.json');
- fs.writeFileSync(p,JSON.stringify({...f.snapshot,[nextRuntimeFiles[0]:'0'.repeat(64)}));
+ fs.writeFileSync(p,JSON.stringify({...f.snapshot,[nextRuntimeFiles[0]]:'0'.repeat(64)}));
  assert.equal(verifyHandoffBackupSnapshot(f.backup,f.snapshot),false);
  fs.writeFileSync(p,JSON.stringify({...f.snapshot,'../escape':'f'.repeat(64)}));
  assert.equal(verifyHandoffBackupSnapshot(f.backup,f.snapshot),false);
