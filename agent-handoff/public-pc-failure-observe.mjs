@@ -6,7 +6,7 @@ export async function observePcFailure({event,env,getRun,getWorkflow}={}){
  const r=event?.workflow_run;
  if(event?.action!=='completed'||!exactRepo(event.repository)||
  env?.GITHUB_REPOSITORY!==REPO||env.GITHUB_EVENT_NAME!=='workflow_run'||
- env.GITHUB_REF!=='refs/heads/main'||env.RUNNER_ENVIRONMENT!=='github-hosted'||
+ env.GITHUB_REF!=='refs/heads/main'||env.ZGMINI_OBSERVER_RUNNER_ENV!=='github-hosted'||
  !Number.isSafeInteger(r?.id)||r.id<=0||!Number.isSafeInteger(r.run_attempt)||r.run_attempt<1||
  r.name!=='ZGMINI PC Job'||r.path!=='.github/workflows/pc-job.yml'||
  r.event!=='issues'||r.status!=='completed'||r.actor?.id!==ownerId||

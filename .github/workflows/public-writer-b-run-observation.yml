@@ -30,4 +30,5 @@ jobs:
       - name: Observe Writer B source run without operational writes
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          ZGMINI_OBSERVER_RUNNER_ENV: github-hosted
         run: node agent-handoff/public-writer-b-observe-cli.mjs
