@@ -379,8 +379,9 @@ test('installed-host advisory Node payload parses and its classifier pin matches
 
 test('A/B/C policy regression also runs on matching Main pushes',()=>{
  const workflow=fs.readFileSync(new URL('../.github/workflows/abc-automatic-approval-policy-ci.yml',import.meta.url),'utf8');
- assert.ok(workflow.includes('  push:\\n    branches: [main]'));
+ const nl=String.fromCharCode(10);
+ assert.ok(workflow.includes('  push:'+nl+'    branches: [main]'));
  assert.ok(workflow.includes("github.event_name == 'push'"));
  assert.ok(workflow.includes('github.event.pull_request.head.sha || github.sha'));
- assert.ok(workflow.includes('  pull_request:\\n'));
+ assert.ok(workflow.includes('  pull_request:'+nl));
 });
