@@ -448,7 +448,10 @@ try{
  if($held -and $mutex){$mutex.ReleaseMutex()}
  if($mutex){$mutex.Dispose()}
 }
- -or\n  $p.sourceWorkflowId -ne 434557874 -or\n  $p.sourceWorkflowPath -cne '.github/workflows/native-writer-b-source-review.yml' -or\n  $p.sourceHeadSha -notmatch '^[a-f0-9]{40}
+ -or
+  $p.sourceWorkflowId -ne 434557874 -or
+  $p.sourceWorkflowPath -cne '.github/workflows/native-writer-b-source-review.yml' -or
+  $p.sourceHeadSha -notmatch '^[a-f0-9]{40}
   $rq.schema -cne 'ZGMINI_PC_WRITER_SOURCE_B_REQUEST_V1' -or
   $rq.requestId -in $OldRequestIds -or
   $rq.requestId -notmatch '^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$' -or
