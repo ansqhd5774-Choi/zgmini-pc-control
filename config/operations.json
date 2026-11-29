@@ -5,6 +5,7 @@
   "allowedActors": ["ansqhd5774-Choi"],
   "seats": 6,
   "operations": {
+    "ci-controller-b-policy-cas-readonly": {"grade":"A","timeoutSeconds":60,"resource":"light"},
     "runner-smoke": {"grade":"A","timeoutSeconds":60,"resource":"light"},
     "controller-operating-audit-readonly": {"grade":"A","timeoutSeconds":60,"resource":"light"},
     "controller-s6-4069-journal-readonly": {"grade":"A","timeoutSeconds":60,"resource":"light"},

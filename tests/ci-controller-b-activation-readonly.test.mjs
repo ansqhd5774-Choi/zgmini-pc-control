@@ -107,3 +107,5 @@ test('only existing read-only isolated workflow can receive policy vars',()=>{
  assert.match(y,/name: Collect read-only runtime process snapshot on isolated handoff PC/);
  assert.doesNotMatch(y,/workflow_dispatch:|schedule:/);
 });
+
+import './policy-cas-readonly.test.mjs';
