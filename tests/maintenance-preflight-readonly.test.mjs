@@ -230,7 +230,8 @@ function priorFixture(fn){
    }
    if(args[0]==='rev-parse'&&args[1]?.startsWith('HEAD:')){
     const refPath=args[1].slice('HEAD:'.length);
-    return Buffer.from(gitBlobSha(fs.readFileSync(path.join(repoRoot,refPath))));
+    const canonical=fs.readFileSync(path.join(repoRoot,refPath)).toString('utf8').replace(/\r\n/g,'\n');
+    return Buffer.from(gitBlobSha(Buffer.from(canonical)));
    }
    if(args[0]==='hash-object'&&args.includes('--stdin')){
     const pathArg=args.find(value=>value.startsWith('--path='));
