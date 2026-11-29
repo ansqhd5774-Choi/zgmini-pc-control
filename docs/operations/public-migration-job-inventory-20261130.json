@@ -29,7 +29,7 @@
     "checkoutJobs": 103,
     "checkoutPersistCredentialsFalse": 103,
     "permissionsExplicitJobs": 34,
-    "classificationStatus": "STATIC_AND_DIRECT_ENTRYPOINT_REVIEW_COMPLETE; FINAL_JOB_DISPOSITION_PENDING",
+    "classificationStatus": "CRITICAL_EFFECT_CALLGRAPH_REVIEWED; REST_OF_JOBS_PENDING",
     "finalClassificationJobs": 0,
     "manualReviewRequired": 105,
     "warning": "26 direct local script entrypoints were reviewed. This is not a complete transitive import/call-graph audit; nested modules and installed Windows scripts remain outstanding.",
@@ -79,7 +79,7 @@
       ],
       "result": "The available GitHub fetch connector rejected these Actions administration endpoint families as unsupported. Actual runner group, labels, hostnames and group-repository assignment are therefore unverified."
     },
-    "jobDispositionReviewed": 21,
+    "jobDispositionReviewed": 22,
     "jobDispositionStatus": "PROPOSED_WITH_SOURCE_EVIDENCE; final classification pending remaining 89 Jobs and admin readback",
     "runnerAdminReadbackStatus": "BLOCKED_BY_CONNECTOR_UNSUPPORTED_ACTIONS_ADMIN_ENDPOINTS",
     "sourceScriptReviewRemaining": "Transitive imports and host-installed Windows entrypoints unresolved",
@@ -89,12 +89,62 @@
       "runnerDimension": "Record GitHub-hosted versus self-hosted separately from effect class. PUB-METADATA-WRITE on self-hosted is not considered approved until Runner group/host assignment is read back."
     },
     "dispositionCounts": {
-      "PUB-OWNER-FIXED": 7,
+      "PUB-OWNER-FIXED": 5,
       "PUB-METADATA-WRITE": 3,
       "UNKNOWN/HOLD": 1,
+      "PUB-OWNER-FIXED-EFFECT": 2,
       "PRIVATE-HOST": 9,
       "PUB-READ": 1,
       "PRIVATE-SOURCE": 1
+    },
+    "transitiveTrace": {
+      "pathsReviewed": [
+        "tools/maintenance-request.mjs",
+        "tools/maintenance-contract.mjs",
+        "tools/handoff-maintenance.mjs",
+        "ci-approval/approval-pr-publisher.mjs",
+        "ci-approval/native-receiver-observe.mjs",
+        "ci-approval/native-receiver-contract.mjs",
+        "ci-approval/native-visibility.mjs",
+        "ci-approval/native-dispatch.mjs",
+        "ci-approval/native-policy-install.mjs",
+        "ci-approval/native-policy-generation2.mjs",
+        "ci-approval/native-writer-b-execute.mjs",
+        "writer-b/contract.mjs",
+        "writer-b/windows-adapter.mjs",
+        "writer-b/installer.mjs",
+        "writer-b/git-environment.mjs",
+        "direct-writer-b/run.mjs",
+        "direct-writer-b/approval-contract.mjs",
+        "writer-b/approved-versioned-bundle/configured-runtime-b-dispatcher.mjs"
+      ],
+      "directWriterBEffectConfirmed": {
+        "entrypoint": "ci-approval/native-writer-b-execute.mjs --execute",
+        "calls": "performWriterBInstall(auth, makeWindowsBAdapter(...))",
+        "adapterEffects": [
+          "fixed Windows Git/schtasks subprocess calls",
+          "Task/config/source compare-and-swap",
+          "backup/rollback and final readback"
+        ],
+        "gates": [
+          "github-actions[bot] workflow_dispatch",
+          "effect B_WRITER_SOURCE",
+          "repository ID 1442936296 and Main",
+          "run_attempt=1",
+          "installed nativeWriterBExecutionEnabled policy",
+          "Public opt-in variable when Public",
+          "separate ZGMINI_CI_NATIVE_WRITER_B_EXEC_ENABLED",
+          "exact source and receiver Workflow blob SHAs",
+          "exact adapter/control/candidate source pins",
+          "durable one-shot effect receipt"
+        ],
+        "dispatchState": "Publisher dispatch response is DISPATCH_ACCEPTED_NOT_EXECUTED. Receiver execution and PC result require independent run/receipt verification."
+      },
+      "publisherBoundary": {
+        "controllerPublisher": "completed-run-intake.mjs validates installed one-effect V2 grant, exact workflow identity, manifest bytes, original approved PR provenance and exact two-file pair; it may create/update only the fixed Publisher PR/branch and create one Controller maintenance Issue request. It does not prove PC installation.",
+        "nativePublisher": "native-publisher-entry.mjs validates exact source Run/attempt, source and receiver blob hashes, independently installed local scope and proof, then claims durable effect key before dispatching fixed receiver workflows. It returns wakeup-only, never execution success.",
+        "receiptRules": "Ambiguous POST or previous claim blocks repost; exact same receipt/run/effect reconciliation only. No blind retry."
+      }
     }
   },
   "workflows": [
@@ -990,9 +1040,9 @@
           "rawExpressionInRun": false,
           "apiTokenEnv": true,
           "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED",
-          "proposedDisposition": "PUB-OWNER-FIXED",
-          "dispositionStatus": "REVIEWED_SOURCE_GATE",
-          "dispositionEvidence": "Only github-actions[bot] identity, exact fixed B_WRITER_SOURCE effect, main, attempt 1, Public activation variable and separate EXEC_ENABLED variable; native-publisher-entry is the only known fixed dispatch path. Receiver then checks installed scope and runs a CAS/rollback transaction. Needs exact runner/host and receipt readback."
+          "proposedDisposition": "PUB-OWNER-FIXED-EFFECT",
+          "dispositionStatus": "REVIEWED_SOURCE_CALLGRAPH",
+          "dispositionEvidence": "This Job is the actual Public-capable Writer B executor when installed nativeWriterBExecutionEnabled and ZGMINI_CI_NATIVE_WRITER_B_EXEC_ENABLED are true. Sequence: observeNativeReceiver validates fixed dispatch/effect and installed proof; native-writer-b-execute prepare() rechecks installed native scope, Public enable variable, exact installed Controller SHA, adapter SHA and approval manifest; --preflight only emits exact candidate SHA; --execute invokes performWriterBInstall(makeWindowsBAdapter). The adapter uses fixed Windows executables/schtasks and performs Task/config/source CAS, rollback and readback. This is a real bounded Writer B effect, not a passive observer. Gates include fixed bot event, Main, attempt 1, exact source pins, installed policy and durable one-shot receipt."
         }
       ]
     },
@@ -1066,8 +1116,8 @@
           "apiTokenEnv": true,
           "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED",
           "proposedDisposition": "PRIVATE-HOST",
-          "dispositionStatus": "REVIEWED_SOURCE_GATE",
-          "dispositionEvidence": "Private-only authenticated workflow_run path; Publisher script verifies installed local scope/receipt then dispatches fixed A_READONLY receiver. Although source event is PR CI, this is a workflow-effect dispatch and remains Private-only."
+          "dispositionStatus": "REVIEWED_SOURCE_CALLGRAPH",
+          "dispositionEvidence": "Private-only A_READONLY workflow-effect dispatch; reads exact successful same-repository PR CI, installed native scope and proof, writes one-shot receipt then dispatches fixed A receiver. Receiver is a separate read-only host evidence path; no Public enable path exists here."
         },
         {
           "jobId": "issue-approved-native-writer-b",
@@ -1095,9 +1145,9 @@
           "rawExpressionInRun": false,
           "apiTokenEnv": true,
           "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED",
-          "proposedDisposition": "PUB-OWNER-FIXED",
-          "dispositionStatus": "REVIEWED_SOURCE_GATE",
-          "dispositionEvidence": "Public path requires separate Public enable variable, exact same-repository successful PR workflow_run and approved B_WRITER_SOURCE effect; native-publisher-entry validates installed local business scope, one-effect receipt and dispatches a fixed receiver on main. Actual installed host/Runner mapping remains pending."
+          "proposedDisposition": "PUB-OWNER-FIXED-EFFECT",
+          "dispositionStatus": "REVIEWED_SOURCE_CALLGRAPH",
+          "dispositionEvidence": "native-publisher-entry verifies exact source Run/attempt, source workflow blob SHA, receiver workflow blob SHA, independently installed native scope/proof and exact approval/request hashes. It creates a durable one-shot effect claim before fixed workflow_dispatch. A 204/200 response returns DISPATCH_ACCEPTED_NOT_EXECUTED; dispatch is not Receiver execution evidence. Receiver separately checks installed grant and exact adapter/control/candidate SHA before performWriterBInstall. Public enable and separate EXEC_ENABLED variables required."
         }
       ]
     },
@@ -1560,8 +1610,8 @@
           "apiTokenEnv": true,
           "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED",
           "proposedDisposition": "PRIVATE-HOST",
-          "dispositionStatus": "REVIEWED_SOURCE_GATE",
-          "dispositionEvidence": "Private-only Owner Issue on operating PC Runner; direct runtime B writes, fixed source pins, and serialized one-shot transaction."
+          "dispositionStatus": "REVIEWED_SOURCE_CALLGRAPH",
+          "dispositionEvidence": "Private-only Owner Issue, operating Runner and one-shot group; direct-writer-b/run.mjs authenticates Owner Issue and immutable approval manifest, verifies exact candidate source checkout, then calls configured runtime dispatcher/BEA native source adapter. Effects can change local writer source/config/Task state; rollback, result pair and readback are required."
         },
         {
           "jobId": "r47-cmd-onefile-b",
