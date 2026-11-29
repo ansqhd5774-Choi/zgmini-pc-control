@@ -61,7 +61,9 @@ export function identifyWindowsReceiver(pid,io=fs,exec=execFileSync){
 export const maintenanceAclPolicyCandidate=Object.freeze({
  schema:'ZGMINI_MAINTENANCE_DACL_POLICY_V1',
  revision:'PC-C06-OBSERVED-20261130',
- approvalStatus:'PENDING_OWNER_APPROVAL',\n ownerApproved:false,\n approvalBasis:'Observed-state DACL candidate; not yet Owner-approved',
+ approvalStatus:'PENDING_OWNER_APPROVAL',
+ ownerApproved:false,
+ approvalBasis:'Observed-state DACL candidate; not yet Owner-approved',
  operatorAccount:'PC\\c06',
  operatorSid:'S-1-5-21-1827498423-240436441-3347350340-1001',
  targets:Object.freeze([
