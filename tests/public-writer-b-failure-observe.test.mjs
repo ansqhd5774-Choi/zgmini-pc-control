@@ -9,3 +9,14 @@ const fixture=()=>{
 test('reporter completion requires receipt, never incident authorization',async()=>{const x=await observePublicWriterB(fixture());assert.equal(x.state,'RECEIPT_VERIFICATION_REQUIRED');assert.equal(x.incidentAuthorized,false);assert.equal(x.automaticPcRetries,0)});
 test('skipped source and skipped reporter are distinct',async()=>{for(const [jobs,state] of [[[{name:'writer-source-approved-b',conclusion:'skipped'}],'SOURCE_JOB_SKIPPED'],[[{name:'writer-source-approved-b',conclusion:'failure',steps:[{name:'Create-only sanitized result and originating Issue comment',conclusion:'skipped'}]}],'REPORTER_SKIPPED_UNVERIFIED']])assert.equal((await observePublicWriterB({...fixture(),getJobs:async()=>jobs})).state,state)});
 test('rerun and forged workflow registration fail closed',async()=>{const x=fixture();x.event.workflow_run.run_attempt=2;assert.equal((await observePublicWriterB(x)).state,'EVIDENCE_UNVERIFIED');assert.equal((await observePublicWriterB({...fixture(),getWorkflow:async()=>({id:999})})).state,'EVIDENCE_UNVERIFIED')});
+
+import {classifyWriterBReceipt} from '../agent-handoff/public-writer-b-failure-observe.mjs';
+test('rejection receipt is distinct from installation failure and duplicate is denied',()=>{
+ const body='<!-- zgmini-writer-b-request-rejected:123 -->\nWriter B request: **REJECTED_BEFORE_PC** (WRITER_B_REQUEST_CONTRACT_STOP)\nPC_INSTALL: NOT_EXECUTED; RESULT_PAIR: NOT_CREATED_INVALID_REQUEST\nRUN_ID: 123; RETRY: NO_REEXECUTE\n';
+ const c={user:{login:'github-actions[bot]',id:42,type:'Bot'},issue_url:'https://api.github.com/repos/ansqhd5774-Choi/zgmini-pc-control/issues/4135',body};
+ const x={comments:[c],runId:123,issueNumber:4135,botId:42};
+ assert.equal(classifyWriterBReceipt(x).state,'REJECTION_RECEIPT_OBSERVED');
+ assert.equal(classifyWriterBReceipt(x).incidentAuthorized,false);
+ assert.equal(classifyWriterBReceipt({...x,comments:[c,c]}).state,'EVIDENCE_UNVERIFIED');
+ assert.equal(classifyWriterBReceipt({...x,botId:43}).state,'EVIDENCE_UNVERIFIED');
+});
