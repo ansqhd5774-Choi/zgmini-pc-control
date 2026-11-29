@@ -16,7 +16,8 @@ export const REGRESSION_EVIDENCE_TEST_FILES=Object.freeze([
  'tests/ci-approval-github-ci-evidence.test.mjs',
  'tests/ci-approval-approval-source-integrity.test.mjs',
  'tests/ci-approval-pinned-manifest-scope.test.mjs',
- 'tests/ci-approval-controller-candidate-review.test.mjs'
+ 'tests/ci-approval-controller-candidate-review.test.mjs',
+ 'tests/maintenance-preflight-readonly.test.mjs'
 ]);
 export function computeRegressionTestContractSha256(readFile){
  if(typeof readFile!=='function')throw new TypeError('trusted file reader required');
