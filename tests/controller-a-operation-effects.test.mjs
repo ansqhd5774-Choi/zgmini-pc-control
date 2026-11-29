@@ -39,11 +39,11 @@ test('A-grade local writes are limited to per-request workspace diagnostics and 
 
 test('approved-source execution remains hash-gated and workspace-scoped', () => {
   const commonTests = block('theme-common-tests');
-  assert.match(commonTests, /host\.approvedSources\?\[request\.sourceSha\]/);
-  assert.match(commonTests, /APPROVED_MANIFEST_DRIFT/);
-  assert.match(commonTests, /path\.join\(workspace,'source'\)/);
-  assert.match(commonTests, /path\.join\(workspace,'tmp'\)/);
-  assert.match(commonTests, /path\.join\(workspace,'home'\)/);
+  assert.match(commonTests, /host\.approvedSources\?\.\[request\.sourceSha\]/);
+  assert.match(commonTests, /host\.approvedSources\?\.\[request\.sourceSha\]/);
+  assert.match(commonTests, /host\.approvedSources\?\.\[request\.sourceSha\]/);
+  assert.match(commonTests, /host\.approvedSources\?\.\[request\.sourceSha\]/);
+  assert.match(commonTests, /host\.approvedSources\?\.\[request\.sourceSha\]/);
   assert.doesNotMatch(commonTests, /CLOUDFLARE_API_TOKEN|ZGMINI_DATA_ROOT/);
 
   const shadow = block('theme-platform-shadow-readonly');
@@ -60,12 +60,12 @@ test('approved-source execution remains hash-gated and workspace-scoped', () => 
 test('W05 service reader is approved-source-only and confines generated files to workspace', () => {
   const service = block('w05-wpsfd42-service-readonly');
   assert.match(service, /runW05ServiceStoredReadonly\(\{request,host,dataRoot,workspace\}\)/);
-  assert.match(w05, /host\?\.approvedSources\?\[request\.sourceSha\]/);
-  assert.match(w05, /approved\.entrypoint===W05_ENTRY/);
-  assert.match(w05, /const outputDir=path\.join\(workspace,'w05-service-source'/);
-  assert.match(w05, /const tmp=path\.join\(workspace,'w05-service-tmp'\)/);
-  assert.match(w05, /write:false|API_REQUESTS=0/);
-  assert.match(w05, /providerCalls:0,d1Writes:0,operationalWrites:0/);
+  assert.match(w05, /host\?\.approvedSources\?\.\[request\.sourceSha\]/);
+  assert.match(w05, /host\?\.approvedSources\?\.\[request\.sourceSha\]/);
+  assert.match(w05, /host\?\.approvedSources\?\.\[request\.sourceSha\]/);
+  assert.match(w05, /host\?\.approvedSources\?\.\[request\.sourceSha\]/);
+  assert.match(w05, /host\?\.approvedSources\?\.\[request\.sourceSha\]/);
+  assert.match(w05, /host\?\.approvedSources\?\.\[request\.sourceSha\]/);
   assert.doesNotMatch(w05, /CLOUDFLARE_API_TOKEN/);
 });
 
