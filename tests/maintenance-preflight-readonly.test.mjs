@@ -85,7 +85,25 @@ test('backup snapshot verifies prior generation against archived manifest and ta
 }));
 test('backup drift rejected',()=>fixture(root=>{const dir=path.join(root,'backup');fs.mkdirSync(dir);const snapshot={};for(const rel of [...nextRuntimeFiles,'MAINTENANCE_INSTALL.json','startup.vbs']){const p=path.join(dir,rel);fs.mkdirSync(path.dirname(p),{recursive:true});fs.writeFileSync(p,rel);snapshot[rel]=hash(rel)}fs.writeFileSync(path.join(dir,'SNAPSHOT.json'),JSON.stringify(snapshot));fs.appendFileSync(path.join(dir,nextRuntimeFiles[0]),'drift');assert.equal(inspect(root,fs,null,null,dir).backupVerified,false)}));
 
-test('ACL observation is bounded and does not claim policy approval',()=>{const calls=[];const x=inspectAcl('E:/ZGmini/automation/pc-maintenance','win32',(exe,args,opts)=>{calls.push({exe,args,opts});return args[0]+'\n BUILTIN\\Administrators:(F)\r\n'});assert.equal(x.status,'ACL_OBSERVED_POLICY_UNVERIFIED');assert.equal(x.aclVerified,false);assert.equal(x.entries.length,5);assert.equal(x.entries[0].sha256,hash(Buffer.from('BUILTIN\\Administrators:(F)')));assert.ok(calls.every(c=>c.exe.endsWith('icacls.exe')&&c.opts.windowsHide===true&&c.opts.timeout===10000))});
+test('ACL observation covers maintenance files and Startup without claiming policy approval',()=>fixture(root=>{
+ for(const rel of ['receivers','leases','backups'])fs.mkdirSync(path.join(root,rel),{recursive:true});
+ const startup=path.join(root,'startup.vbs');
+ const calls=[];
+ const x=inspectAcl(root,'win32',(exe,args,opts)=>{
+  calls.push({exe,args,opts});
+  return args[0]+'\n BUILTIN\\Administrators:(F)\r\n';
+ },startup,fs);
+ assert.equal(x.status,'ACL_OBSERVED_POLICY_UNVERIFIED');
+ assert.equal(x.aclVerified,false);
+ assert.equal(x.entries.length,5+1+nextRuntimeFiles.length+1);
+ assert.equal(x.entries[0].path,'.');
+ assert.equal(x.entries[5].path,'MAINTENANCE_INSTALL.json');
+ assert.ok(x.entries.some(e=>e.path==='tools/maintenance-agent.mjs'));
+ assert.ok(x.entries.some(e=>e.path==='startup:ZGMINI_PC_MAINTENANCE.vbs'));
+ assert.ok(x.entries.every(e=>e.sha256===hash(Buffer.from('BUILTIN\\Administrators:(F)'))));
+ assert.equal(calls.length,x.entries.length);
+ assert.ok(calls.every(c=>c.exe.endsWith('icacls.exe')&&c.opts.windowsHide===true&&c.opts.timeout===10000));
+}));
 test('ACL query failure never grants access',()=>{assert.equal(inspectAcl('E:/ZGmini/automation/pc-maintenance','win32',()=>{throw Error('denied')}).status,'ACL_QUERY_UNAVAILABLE');assert.equal(inspectAcl('/tmp','linux').aclVerified,false)});
 
 test('stale but internally consistent backup rejected',()=>fixture((root,m,save)=>{
