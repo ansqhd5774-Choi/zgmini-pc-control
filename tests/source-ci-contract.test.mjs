@@ -160,3 +160,24 @@ test('read-and-verify artifact adapter binds downloaded summary to authoritative
  assert.equal(await readAndVerifyRegressionArtifactEvidence({...ports,readSummary:async()=>({...artifactSummary,commit:'c'.repeat(40)})}),false);
  assert.equal(await readAndVerifyRegressionArtifactEvidence({...ports,readArtifact:async()=>({...artifactMeta,workflow_run:{id:77,head_sha:'c'.repeat(40)}})}),false);
 });
+
+test('reusable evidence discovery selects only newest exact-head run with fully verified artifact',async()=>{
+ const {discoverReusableRegressionArtifactEvidence}=await import('../ci-approval/source-ci-contract.mjs');
+ const older={...artifactRun,id:76,head_sha:artifactRun.head_sha};
+ const wrong={...artifactRun,id:78,head_sha:'c'.repeat(40)};
+ const calls=[];
+ const result=await discoverReusableRegressionArtifactEvidence({
+  headSha:artifactRun.head_sha,repository:artifactSummary.repository,now:artifactNow,
+  listRuns:async()=>({workflow_runs:[older,wrong,artifactRun]}),
+  readRun:async id=>(calls.push(id),{...artifactRun,id}),
+  readArtifact:async id=>({...artifactMeta,id:99+id,name:'regression-evidence-'+id+'-1',workflow_run:{id,head_sha:artifactRun.head_sha}}),
+  readSummary:async()=>artifactSummary,
+  readTestContractSha256:async()=>artifactSummary.testContractSha256
+ });
+ assert.deepEqual(result,{runId:77,headSha:artifactRun.head_sha,repository:artifactSummary.repository,workflowId:artifactRun.workflow_id,reusable:true});
+ assert.deepEqual(calls,[77]);
+});
+test('reusable evidence discovery fails closed on incomplete run listing',async()=>{
+ const {discoverReusableRegressionArtifactEvidence}=await import('../ci-approval/source-ci-contract.mjs');
+ assert.equal(await discoverReusableRegressionArtifactEvidence({headSha:artifactRun.head_sha,listRuns:async()=>({workflow_runs:null})}),null);
+});
