@@ -100,3 +100,25 @@ test('hardlinked handoff journal is rejected before journal parsing',()=>fixture
  fs.linkSync(external,journal);
  assert.equal(inspect(root).status,'STATE_UNKNOWN');
 }));
+
+test('backup file drift during observation is rejected',()=>fixture(root=>{
+ const dir=path.join(root,'backup');fs.mkdirSync(dir);
+ const snapshot={};
+ for(const rel of [...nextRuntimeFiles,'MAINTENANCE_INSTALL.json','startup.vbs']){
+  const p=path.join(dir,rel);fs.mkdirSync(path.dirname(p),{recursive:true});
+  const bytes=fs.readFileSync(path.join(root,rel));fs.writeFileSync(p,bytes);snapshot[rel]=hash(bytes);
+ }
+ fs.writeFileSync(path.join(dir,'SNAPSHOT.json'),JSON.stringify(snapshot));
+ const target=path.join(dir,nextRuntimeFiles[0]);let reads=0;
+ const io=new Proxy(fs,{get(object,key){
+  if(key==='readFileSync')return (file,...args)=>{
+   const bytes=fs.readFileSync(file,...args);
+   if(path.resolve(String(file))===path.resolve(target)&&++reads===1)fs.appendFileSync(target,'concurrent-drift');
+   return bytes;
+  };
+  return object[key];
+ }});
+ const result=inspect(root,io,null,null,dir);
+ assert.equal(result.backupVerified,false);
+ assert.equal(result.status,'FILES_OBSERVED');
+}));
