@@ -410,3 +410,22 @@ test('public publication observer fails closed on live repository mismatch',asyn
  getJson:async()=>({...repository(),private:true})});
  assert.equal(result.state,'EVIDENCE_MISSING');assert.equal(result.canExecute,false);
 });
+
+
+import {preflightPublicBPush} from '../ci-approval/completed-run-intake.mjs';
+test('Public B preflight excludes only verified non-target pushes',async()=>{
+ const before='a'.repeat(40),after='b'.repeat(40);
+ const e={repository:repository(),ref:'refs/heads/main',before,after,forced:false,deleted:false};
+ const diff=files=>({status:'ahead',behind_by:0,base_commit:{sha:before},merge_base_commit:{sha:before},files});
+ const run=(files,event=e)=>preflightPublicBPush(event,{getJson:async route=>route===''?repository():diff(files)});
+ assert.equal((await run([{filename:'controller/entry.mjs',status:'modified'}])).state,'IGNORED');
+ for(const status of ['added','modified','removed','renamed']){
+  const f={filename:'approvals/controller-updates/'+after+'.json',status,previous_filename:'old.json'};
+  const result=await run([f]);assert.equal(result.state,'CANDIDATE');assert.equal(result.canExecute,false);
+ }
+ assert.equal((await run([{filename:'docs/old.json',previous_filename:'approvals/controller-updates/'+after+'.json',status:'renamed'}])).state,'CANDIDATE');
+ assert.equal((await run(Array.from({length:300},()=>({filename:'docs/a',status:'modified'})))).state,'EVIDENCE_MISSING');
+ assert.equal((await run([{filename:'docs/a',status:'renamed'}])).state,'EVIDENCE_MISSING');
+ assert.equal((await run([], {...e,forced:true})).state,'EVIDENCE_MISSING');
+ assert.equal((await preflightPublicBPush(e,{getJson:async()=>{throw Error('offline')}})).state,'EVIDENCE_MISSING');
+});
