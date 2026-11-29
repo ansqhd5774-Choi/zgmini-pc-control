@@ -79,7 +79,7 @@
       ],
       "result": "The available GitHub fetch connector rejected these Actions administration endpoint families as unsupported. Actual runner group, labels, hostnames and group-repository assignment are therefore unverified."
     },
-    "jobDispositionReviewed": 22,
+    "jobDispositionReviewed": 33,
     "jobDispositionStatus": "PROPOSED_WITH_SOURCE_EVIDENCE; final classification pending remaining 89 Jobs and admin readback",
     "runnerAdminReadbackStatus": "BLOCKED_BY_CONNECTOR_UNSUPPORTED_ACTIONS_ADMIN_ENDPOINTS",
     "sourceScriptReviewRemaining": "Transitive imports and host-installed Windows entrypoints unresolved",
@@ -90,12 +90,15 @@
     },
     "dispositionCounts": {
       "PUB-OWNER-FIXED": 5,
-      "PUB-METADATA-WRITE": 3,
+      "PUB-METADATA-WRITE": 6,
+      "PRIVATE-METADATA-WRITE": 4,
+      "PRIVATE-SOURCE": 3,
       "UNKNOWN/HOLD": 1,
+      "PUB-OWNER-FIXED-READONLY": 2,
       "PUB-OWNER-FIXED-EFFECT": 2,
-      "PRIVATE-HOST": 9,
+      "PRIVATE-HOST": 7,
       "PUB-READ": 1,
-      "PRIVATE-SOURCE": 1
+      "PRIVATE-HOST-READONLY-EVIDENCE": 2
     },
     "transitiveTrace": {
       "pathsReviewed": [
@@ -145,6 +148,54 @@
         "nativePublisher": "native-publisher-entry.mjs validates exact source Run/attempt, source and receiver blob hashes, independently installed local scope and proof, then claims durable effect key before dispatching fixed receiver workflows. It returns wakeup-only, never execution success.",
         "receiptRules": "Ambiguous POST or previous claim blocks repost; exact same receipt/run/effect reconciliation only. No blind retry."
       }
+    },
+    "processInventoryCallGraph": {
+      "inspectedFiles": 29,
+      "root": "tools/pc-process-inventory-readonly.mjs",
+      "processCommand": "Fixed Windows PowerShell path; spawnSync with -NoLogo -NoProfile -NonInteractive -EncodedCommand, shell:false, 45s timeout",
+      "powershellQueries": [
+        "Win32_Process via Get-CimInstance",
+        "Win32_Service filtered to Actions Runner/ZGmini services",
+        "Scheduled Tasks filtered to ZGMINI prefix",
+        "Startup folder filtered to ZGMINI prefix"
+      ],
+      "collectionExclusions": [
+        "process command lines",
+        "environment values",
+        "arbitrary executable command input"
+      ],
+      "localWrites": "No operational or evidence files written by collect(); local read-only probes only. One fixed Git subprocess uses git show/--version. Some read-only helpers count filesystem inspection calls as write primitives syntactically but are not invoked for writes.",
+      "remoteWrites": [
+        "Create two fixed JSON/TXT result content files through atomic GitHub Contents API write/readback",
+        "Post a sanitized Issue acknowledgement comment after exact result pair readback"
+      ],
+      "importedUpdateModule": "tools/update.mjs is large and includes operational mutators, but this collector imports only readMaintenanceRecoveryStatus, protectedSnapshot and backlogPauseWindows; these read current manifest/ledger/lock/artifact and Git evidence. No update.mjs CLI/main or mutation entrypoint is called from collect().",
+      "status": "DIRECT_READ_ONLY_COLLECTOR_PATH_CONFIRMED; REMOTE_EVIDENCE_WRITES_PRESENT"
+    },
+    "queueCallGraph": {
+      "inspectedFiles": [
+        "agent-handoff/queue-dispatcher.mjs",
+        "agent-handoff/queue-selector.mjs",
+        "agent-handoff/bot-direct-route.mjs",
+        "agent-handoff/issue-broker.mjs",
+        "agent-handoff/result-broker.mjs",
+        "agent-handoff/diagnosis-broker.mjs",
+        "agent-handoff/diagnosis-result.mjs",
+        "agent-handoff/pc-failure-producer.mjs",
+        "agent-handoff/writer-b-failure-producer.mjs",
+        "agent-handoff/pc-2307-wait-recovery.mjs",
+        "agent-handoff/route.mjs",
+        "agent-handoff/comment-ledger.mjs"
+      ],
+      "findings": [
+        "Queue Dispatcher validates fixed control repository and Owner-authenticated workflow_dispatch, Owner main push, or exact successful allowlisted source workflow_run; it reads bounded pending Issues and comments and creates selection receipt comments only.",
+        "bot-direct-route requires an exact bot-authored Issue with exact incident title/body, rechecks inventory and receipt comments, then adds a routing comment and one fixed state label; ambiguous writes are read back, never blindly repeated.",
+        "PC failure producer requires Private source repository and exact completed Owner PC Job workflow_run/attempt; reads verified JSON/TXT result pair, creates a bot handoff Issue, routes comment/label receipts and never retries PC execution.",
+        "Writer B failure producer requires exact Private Owner Writer B workflow_run and receipt evidence; creates/routes bot handoff metadata only, no install or PC/Controller action.",
+        "Issue broker Public path is Owner and Owner-issue constrained and writes a routing receipt comment plus fixed state label only.",
+        "Result broker verifies Issue/PR/CI origin and records GitHub receipt comments; diagnosis broker parses and records diagnosis metadata only."
+      ],
+      "status": "METADATA_ONLY_ROUTING_AND_RECEIPTS; NO_PC_RETRY_OR_EFFECT_IN_THESE_BROKERS"
     }
   },
   "workflows": [
@@ -324,7 +375,10 @@
           "externalInputInterpolation": false,
           "rawExpressionInRun": false,
           "apiTokenEnv": true,
-          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED",
+          "proposedDisposition": "PRIVATE-METADATA-WRITE",
+          "dispositionStatus": "REVIEWED_TRANSITIVE_SOURCE",
+          "dispositionEvidence": "Private-only workflow_run from the Owner-authenticated PC Job or explicit Owner main dispatch with exact historical confirmation. Reads exact Run/attempt/result pair and creates one bounded bot handoff Issue plus receipt/label comments; metadata only, no PC retry or Controller execution."
         },
         {
           "jobId": "verify-and-select-after-failure-intake",
@@ -355,7 +409,10 @@
           "externalInputInterpolation": false,
           "rawExpressionInRun": false,
           "apiTokenEnv": true,
-          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED",
+          "proposedDisposition": "PRIVATE-METADATA-WRITE",
+          "dispositionStatus": "REVIEWED_TRANSITIVE_SOURCE",
+          "dispositionEvidence": "Runs only after successful Private intake, same Owner actor/Main and opt-in. Queue Dispatcher reads bounded open Issues/comments and posts selection receipts only; no PC operation or arbitrary workflow dispatch."
         },
         {
           "jobId": "authenticated-readonly-board-after-selection",
@@ -387,7 +444,10 @@
           "externalInputInterpolation": false,
           "rawExpressionInRun": false,
           "apiTokenEnv": true,
-          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED",
+          "proposedDisposition": "PRIVATE-SOURCE",
+          "dispositionStatus": "REVIEWED_TRANSITIVE_SOURCE",
+          "dispositionEvidence": "Private-only dependent Job; contents/issues/pull-requests read permissions and GET-only Queue Board runner. No write beyond step summary."
         }
       ]
     },
@@ -612,7 +672,10 @@
           "externalInputInterpolation": false,
           "rawExpressionInRun": false,
           "apiTokenEnv": true,
-          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED",
+          "proposedDisposition": "PRIVATE-METADATA-WRITE",
+          "dispositionStatus": "REVIEWED_TRANSITIVE_SOURCE",
+          "dispositionEvidence": "Private-only, Owner-authenticated workflow_run from the exact Writer B Source Overlay Once with attempt 1 and independent opt-in. Reads receipt/candidate/Run evidence, creates/routes a bot handoff Issue and comments/labels; no installer, Controller, PC Job or recovery action."
         },
         {
           "jobId": "verify-and-select-after-failure-intake",
@@ -643,7 +706,10 @@
           "externalInputInterpolation": false,
           "rawExpressionInRun": false,
           "apiTokenEnv": true,
-          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED",
+          "proposedDisposition": "PRIVATE-METADATA-WRITE",
+          "dispositionStatus": "REVIEWED_TRANSITIVE_SOURCE",
+          "dispositionEvidence": "Runs only after the successful Private Writer B metadata intake, Owner actor/Main and handoff opt-in. Queue Dispatcher writes bounded Issue selection receipts only; no host effect."
         },
         {
           "jobId": "authenticated-readonly-board-after-selection",
@@ -675,7 +741,10 @@
           "externalInputInterpolation": false,
           "rawExpressionInRun": false,
           "apiTokenEnv": true,
-          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED",
+          "proposedDisposition": "PRIVATE-SOURCE",
+          "dispositionStatus": "REVIEWED_TRANSITIVE_SOURCE",
+          "dispositionEvidence": "Private-only dependent Job, read-only Issue/PR board inventory; GET-only and step-summary output."
         }
       ]
     },
@@ -711,7 +780,10 @@
           "externalInputInterpolation": true,
           "rawExpressionInRun": false,
           "apiTokenEnv": true,
-          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED",
+          "proposedDisposition": "PUB-METADATA-WRITE",
+          "dispositionStatus": "REVIEWED_TRANSITIVE_SOURCE",
+          "dispositionEvidence": "Public path requires fixed repository/owner IDs, Owner actor and Owner-authored Issue, exact agent-handoff label and global opt-in. issue-broker verifies identity and writes only a routing receipt comment and fixed state label with exact GET readback/no blind retry. Self-hosted isolated Runner binding needs admin proof."
         },
         {
           "jobId": "record-verified-return",
@@ -742,7 +814,10 @@
           "externalInputInterpolation": true,
           "rawExpressionInRun": false,
           "apiTokenEnv": true,
-          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED",
+          "proposedDisposition": "PUB-METADATA-WRITE",
+          "dispositionStatus": "REVIEWED_TRANSITIVE_SOURCE",
+          "dispositionEvidence": "Public path requires fixed repo/owner IDs, Owner actor and Owner-owned Issue, no PR, agent-handoff label and exact result/diagnosis marker. Delegated result broker verifies PR/CI provenance and records GitHub comment receipts only; runner binding pending."
         },
         {
           "jobId": "record-work-progress",
@@ -771,7 +846,10 @@
           "externalInputInterpolation": true,
           "rawExpressionInRun": false,
           "apiTokenEnv": true,
-          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED",
+          "proposedDisposition": "PUB-METADATA-WRITE",
+          "dispositionStatus": "REVIEWED_TRANSITIVE_SOURCE",
+          "dispositionEvidence": "Public path requires fixed repo/owner IDs, Owner actor and Owner-owned Issue, both handoff labels and exact work-update marker. work-progress-broker validates structured update and posts exact receipt comment/readback only; self-hosted Runner binding pending."
         },
         {
           "jobId": "verify-and-select-after-intake",
@@ -798,7 +876,10 @@
           "externalInputInterpolation": false,
           "rawExpressionInRun": false,
           "apiTokenEnv": true,
-          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED",
+          "proposedDisposition": "PUB-OWNER-FIXED",
+          "dispositionStatus": "REVIEWED_TRANSITIVE_SOURCE",
+          "dispositionEvidence": "Only after at least one admitted Owner intake Job succeeds; fixed Public repo/owner IDs, Owner actor, Main and opt-in. Queue Dispatcher writes bounded selection receipt comments to existing authorized handoff Issues; no PC or Writer effects."
         },
         {
           "jobId": "authenticated-readonly-board-after-selection",
@@ -826,7 +907,10 @@
           "externalInputInterpolation": false,
           "rawExpressionInRun": false,
           "apiTokenEnv": true,
-          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED",
+          "proposedDisposition": "PUB-OWNER-FIXED-READONLY",
+          "dispositionStatus": "REVIEWED_TRANSITIVE_SOURCE",
+          "dispositionEvidence": "Only after successful authenticated Owner intake and selection dependencies. Contents/issues/pull-requests read permissions; Queue Board runner performs GET-only issue/comment/PR inventory and step-summary output."
         }
       ]
     },
@@ -2513,9 +2597,9 @@
           "rawExpressionInRun": false,
           "apiTokenEnv": true,
           "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED",
-          "proposedDisposition": "PRIVATE-HOST",
-          "dispositionStatus": "REVIEWED_SOURCE_GATE",
-          "dispositionEvidence": "Private-only Owner Issue and operating runner label; reads process/host state, emits local result evidence and GitHub acknowledgement."
+          "proposedDisposition": "PRIVATE-HOST-READONLY-EVIDENCE",
+          "dispositionStatus": "REVIEWED_TRANSITIVE_SOURCE",
+          "dispositionEvidence": "The entrypoint validates an exact Owner/private Issue request and operating host/runner identity. It reads fixed local manifests/leases/receipt state, WMI process/service/Task/Startup metadata via a fixed PowerShell -EncodedCommand using Get-CimInstance/Get-ScheduledTask/Get-ChildItem, and fixed probes; it does not capture process command lines or environment values. It uploads a fixed JSON/TXT result pair through uploadResultPairAtomic (bounded remote GitHub content write + readback), then posts an Issue acknowledgement. No operational PC writes, provider calls, D1 writes, or automatic retries are reported; local evidence is read-only. Importing update.mjs does not invoke its CLI/mutators; collect() calls only readMaintenanceRecoveryStatus/protectedSnapshot/backlogPauseWindows read paths."
         },
         {
           "jobId": "handoff-process-snapshot",
@@ -2543,9 +2627,9 @@
           "rawExpressionInRun": false,
           "apiTokenEnv": true,
           "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED",
-          "proposedDisposition": "PRIVATE-HOST",
-          "dispositionStatus": "REVIEWED_SOURCE_GATE",
-          "dispositionEvidence": "Private-only Owner Issue on isolated runner; reads handoff host/process/policy state and emits bounded evidence. Actual runner host still requires admin readback."
+          "proposedDisposition": "PRIVATE-HOST-READONLY-EVIDENCE",
+          "dispositionStatus": "REVIEWED_TRANSITIVE_SOURCE",
+          "dispositionEvidence": "Private-only Owner handoff Issue, isolated handoff Runner. Same fixed read-only process/host probes and sanitized evidence upload/comment as the operating snapshot; no PC operational effect. Actual Runner host assignment still unverified."
         },
         {
           "jobId": "ci-receipt-proof",
@@ -2608,9 +2692,9 @@
           "rawExpressionInRun": false,
           "apiTokenEnv": true,
           "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED",
-          "proposedDisposition": "PUB-OWNER-FIXED",
-          "dispositionStatus": "REVIEWED_SOURCE_GATE",
-          "dispositionEvidence": "Public Owner-only fixed Issue identity, isolated runner, exact source SHA, host/Runner identity checks in called script; reads installed manifest/runtime and posts sanitized Issue comment, no install/publisher."
+          "proposedDisposition": "PUB-OWNER-FIXED-READONLY",
+          "dispositionStatus": "REVIEWED_TRANSITIVE_SOURCE",
+          "dispositionEvidence": "Public fixed Owner Issue, Public repo/owner IDs, exact body and source SHA, fixed spare Runner/host assertion; reads installed manifest/runtime hashes and policy, then posts a sanitized comment. It does not install or publish. Actual Runner group/host binding remains unverified."
         }
       ]
     },
