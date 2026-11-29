@@ -337,6 +337,12 @@ export function inspectPreHandoff({
    try{io.lstatSync(path.join(rootPath,rel));return unknown('ACTIVE_LEASE_OR_RECOVERY_MARKER');}
    catch(e){if(e?.code!=='ENOENT')return unknown('LEASE_STATE_UNKNOWN');}
   }
+  const priorJournals=io.readdirSync(rootPath).filter(name=>/^handoff-[a-f0-9]{40}\\.json$/.test(name));
+  const priorJournalBytes=new Map();
+  for(const name of priorJournals){
+   requireDirectInstalledFiles(rootPath,[name],io);
+   priorJournalBytes.set(name,io.readFileSync(path.join(rootPath,name)));
+  }
   requireNoUnfinishedHandoff(rootPath,io);
   result.leasesClear=true;result.recoveryClear=true;
   const backupsPath=path.join(rootPath,'backups');
@@ -356,7 +362,13 @@ export function inspectPreHandoff({
     ||!nextRuntimeFiles.every(rel=>hash(io.readFileSync(path.join(rootPath,rel)))===manifest.files[rel])
     ||!io.readFileSync(path.join(rootPath,ownerRel)).equals(ownerBytes)
     ||!io.readFileSync(path.join(rootPath,proofRel)).equals(proofBytes)
-    ||!io.readFileSync(startupPath).equals(startupBytes)||alive(owner.pid)!==true)
+    ||!io.readFileSync(startupPath).equals(startupBytes)||alive(owner.pid)!==true
+    ||[...priorJournalBytes].some(([name,bytes])=>{
+      try{
+       requireDirectInstalledFiles(rootPath,[name],io);
+       return !io.readFileSync(path.join(rootPath,name)).equals(bytes);
+      }catch{return true;}
+     }))
    return unknown('PRE_HANDOFF_STATE_CHANGED_DURING_OBSERVATION');
   const aclObservation=acl();
   return {...result,status:'PRE_HANDOFF_READY',installedSourceSha:manifest.sourceSha,
