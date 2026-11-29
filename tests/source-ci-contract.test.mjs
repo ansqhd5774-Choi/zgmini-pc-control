@@ -45,3 +45,19 @@ test('candidate lookup uses explicit workflow identity without granting authorit
  assert.equal(candidateSourceRunsRoute(head,{id:434245006}),'actions/workflows/434245006/runs?head_sha='+head+'&event=pull_request&status=success&per_page=100');
  for(const id of [416355595,0,-1,'434245006',undefined])assert.throws(()=>candidateSourceRunsRoute(head,{id}));
 });
+
+test('candidate discovery verifies exact evidence through read-only API',async()=>{
+ const {discoverCandidateSourceEvidence,candidateSourceRunsRoute}=await import('../ci-approval/source-ci-contract.mjs');
+ const routes=[];
+ const getJson=async route=>{
+  routes.push(route);
+  if(route===candidateSourceRunsRoute(head,evidence.contract))return {workflow_runs:[evidence.run]};
+  if(route==='actions/runs/1')return evidence.run;
+  if(route==='actions/runs/1/attempts/1/jobs?per_page=100&page=1')return {total_count:1,jobs:evidence.jobs};
+  if(route==='contents/'+candidate.path+'?ref='+head)return {type:'file',path:candidate.path,encoding:'base64',content:workflowBytes.toString('base64'),sha:createHash('sha1').update(Buffer.from('blob '+workflowBytes.length+'\0')).update(workflowBytes).digest('hex')};
+  throw Error('unexpected route');
+ };
+ assert.deepEqual(await discoverCandidateSourceEvidence({headSha:head,contract:evidence.contract,getJson}),{runId:1,headSha:head,workflowId:42});
+ assert.equal(routes.length,5);
+ assert.equal(await discoverCandidateSourceEvidence({headSha:head,contract:{...evidence.contract,workflowSha256:'0'.repeat(64)},getJson}),null);
+});
