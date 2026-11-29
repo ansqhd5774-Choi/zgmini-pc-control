@@ -44,6 +44,12 @@ function validRun(row, startMs, endMs) {
     at >= startMs && at <= endMs;
 }
 
+
+export function createInventoryCheckpoint({from, to, partitions, uncoveredWindows, verifiedItems}) {
+  const payload = {schema: 'ZGMINI_INVENTORY_CHECKPOINT_V1', from, to, partitions, uncoveredWindows, verifiedItems: verifiedItems.map(row => ({id: row.id, created_at: row.created_at}))};
+  return {payload, sha256: createHash('sha256').update(JSON.stringify(payload)).digest('hex')};
+}
+
 export async function readWorkflowStates(request) {
   if (typeof request !== 'function') fail('INPUT');
   const values = [];
@@ -86,6 +92,7 @@ export async function collectSevenDayInventory(now, request, limits = {}) {
   const partitions = [];
   const pendingWindows = new Map();
   let verifiedCount = 0;
+  // A checkpoint contains only verified leaf records, never partial pages.
   const windowKey = (from, to) => from + ':' + to;
 
   const call = async resource => {
@@ -215,6 +222,7 @@ export async function collectSevenDayInventory(now, request, limits = {}) {
       uncoveredWindows,
       failureWindow: error?.window ?? null,
       verifiedItems,
+      checkpoint: createInventoryCheckpoint({from: isoTimestamp(startMs), to: isoTimestamp(endMs), partitions, uncoveredWindows, verifiedItems}),
       items: []
     };
   }
