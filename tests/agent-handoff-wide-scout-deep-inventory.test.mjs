@@ -5,7 +5,7 @@ import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {
   DEEP_INVENTORY_POLICY, SCHEDULE_MONITOR_WORKFLOWS,
-  readWorkflowStates, collectSevenDayInventory
+  readWorkflowStates, collectSevenDayInventory, readRemainingApiBudget
 } from '../agent-handoff/wide-scout-deep-inventory.mjs';
 
 const now = Date.parse('2026-11-29T04:00:00Z');
@@ -296,4 +296,12 @@ test('CLI deadline expires before network access and retains incomplete evidence
   assert.equal(summary.reason,'DEADLINE_EXCEEDED');
   assert.ok(summary.uncoveredWindows.length>0);
   assert.equal(summary.sourceSha,'b'.repeat(40));
+});
+
+
+test('rate limit header accepts only nonnegative safe integers', () => {
+  for (const [raw, expected] of [['0',0],['20',20],['1000',1000],['-1',null],['1.5',null],['',null],['9007199254740992',null],[null,null]]) {
+    const headers = {get: name => { assert.equal(name, 'x-ratelimit-remaining'); return raw; }};
+    assert.equal(readRemainingApiBudget(headers), expected);
+  }
 });
