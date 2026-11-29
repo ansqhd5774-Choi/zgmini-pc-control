@@ -10,7 +10,9 @@ export async function observePcFailure({event,env,getRun,getWorkflow,getJobs}={}
  env.GITHUB_REF!=='refs/heads/main'||env.ZGMINI_OBSERVER_RUNNER_ENV!=='github-hosted'||
  !Number.isSafeInteger(r?.id)||r.id<=0||!Number.isSafeInteger(r.run_attempt)||r.run_attempt!==1||
  r.name!=='ZGMINI PC Job'||r.path!=='.github/workflows/pc-job.yml'||
- r.event!=='issues'||r.status!=='completed'||r.actor?.id!==ownerId||
+ r.event!=='issues'||r.status!=='completed'||r.head_branch!=='main'||
+  r.actor?.id!==ownerId||r.actor?.login!==ownerLogin||
+  !exactRepo(r.head_repository)||
  r.head_repository?.id!==repoId||!exactRepo(r.repository)||
  !/^[a-f0-9]{40}$/.test(r.head_sha??'')||typeof getRun!=='function'||
  typeof getWorkflow!=='function'||typeof getJobs!=='function'||
@@ -19,8 +21,9 @@ export async function observePcFailure({event,env,getRun,getWorkflow,getJobs}={}
   const w=await getWorkflow('.github/workflows/pc-job.yml');
   if(w?.id!==r.workflow_id||w.path!==r.path||w.name!==r.name||w.state!=='active')return denied();
   const a=await getRun(r.id,1);
-  if(!exactRepo(a?.repository)||a.head_repository?.id!==repoId||a.actor?.id!==ownerId||
-   ['id','run_attempt','workflow_id','name','path','event','status','conclusion','head_sha'].some(k=>a[k]!==r[k]))return denied();
+  if(!exactRepo(a?.repository)||!exactRepo(a.head_repository)||
+   a.actor?.id!==ownerId||a.actor?.login!==ownerLogin||a.head_branch!=='main'||
+   ['id','run_attempt','workflow_id','name','path','event','status','conclusion','head_sha','head_branch'].some(k=>a[k]!==r[k]))return denied();
   const jobs=await getJobs(r.id,1);
   if(!Array.isArray(jobs)||jobs.length!==JOBS.length||
    new Set(jobs.map(j=>j?.name)).size!==JOBS.length||
