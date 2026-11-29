@@ -273,18 +273,21 @@ test('pre-handoff rejects the already-target generation instead of treating it a
  assert.equal(result.reason,'APPROVED_PRIOR_INSTALL_IDENTITY_MISMATCH');
 }));
 test('pre-handoff accepts CRLF approval worktree bytes when Git clean-filter blob matches',()=>priorFixture(x=>{
- for(const rel of [
-  'approvals/maintenance-handoffs/f54118651c7e404e87261379c28de5294edc2b46.json',
-  'approvals/maintenance-handoffs/e588d2f42e49d5cad734ce6137ada510387810d4.json'
- ]){
-  const p=path.join(x.repoRoot,rel);
-  const text=fs.readFileSync(p,'utf8');
-  fs.writeFileSync(p,text.replace(/\r?\n/g,'\r\n'));
- }
+ const crlfIo=new Proxy(fs,{get(target,key){
+  if(key==='readFileSync')return (file,...args)=>{
+   const bytes=fs.readFileSync(file,...args);
+   const value=String(file).replaceAll('\\\\','/');
+   if(value.endsWith('approvals/maintenance-handoffs/f54118651c7e404e87261379c28de5294edc2b46.json')
+    ||value.endsWith('approvals/maintenance-handoffs/e588d2f42e49d5cad734ce6137ada510387810d4.json'))
+    return Buffer.from(bytes.toString('utf8').replace(/\\r?\\n/g,'\\r\\n'));
+   return bytes;
+  };
+  return target[key];
+ }});
  const result=inspectPreHandoff({rootPath:x.root,repoRoot:x.repoRoot,platform:'win32',
   env:{},startupPath:x.startupPath,
   identify:()=> 'IDENTIFIED|'+x.proof.created+'|'+x.proof.session+'|'+x.proof.sid,
-  alive:()=>true,readGroups:()=> 'S-1-16-8192',git:x.git,acl:inertAcl});
+  alive:()=>true,readGroups:()=> 'S-1-16-8192',git:x.git,acl:inertAcl,io:crlfIo});
  assert.equal(result.status,'PRE_HANDOFF_READY',JSON.stringify(result));
  assert.equal(result.executionAuthorized,false);
  assert.equal(result.operationalWrites,0);
