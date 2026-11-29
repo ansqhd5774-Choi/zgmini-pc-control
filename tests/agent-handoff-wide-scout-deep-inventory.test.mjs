@@ -331,8 +331,8 @@ test('Retry-After honors delta-seconds, HTTP-date and zero without shortening se
   assert.equal(retryDelayMs('6', 2, now), 6000);
   assert.equal(retryDelayMs('30', 3, now), 30000);
   assert.equal(retryDelayMs('0', 1, now), 0);
-  assert.equal(retryDelayMs('Wed, 29 Nov 2026 14:00:30 GMT', 2, now), 30000);
-  assert.equal(retryDelayMs('Wed, 29 Nov 2026 13:59:30 GMT', 2, now), 0);
+  assert.equal(retryDelayMs('Sun, 29 Nov 2026 14:00:30 GMT', 2, now), 30000);
+  assert.equal(retryDelayMs('Sun, 29 Nov 2026 13:59:30 GMT', 2, now), 0);
   assert.equal(retryDelayMs('not-a-date', 2, now), 500);
   assert.equal(retryDelayMs(null, 2, now), 500);
 });
