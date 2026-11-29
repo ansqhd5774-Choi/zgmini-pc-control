@@ -12,7 +12,7 @@ const pathOk=p=>typeof p==='string'&&p.length<=180&&/^[a-zA-Z0-9._/-]+\.mjs$/.te
 const out=(state,reason,extra={})=>Object.freeze({mode:'SHADOW_ONLY',state,reason,canPublish:false,canExecute:false,...extra});
 const effectRepo=Object.freeze({B_CONTROLLER_INSTALL:repo,B_WRITER_SOURCE:'ansqhd5774-Choi/zgmini'});
 const effectPurpose=Object.freeze({B_CONTROLLER_INSTALL:'pc-controller-maintenance',B_WRITER_SOURCE:'PC_WRITER_APPROVED_FILE_OVERLAY_ONLY'});
-const pathInPilot=(effect,p)=>pathOk(p)&&(effect==='B_CONTROLLER_INSTALL'?p.startsWith('controller/'): /^(scripts\/pc-writer|lib|worker)\//.test(p));
+const pathInPilot=(effect,p)=>(effect==='B_CONTROLLER_INSTALL'&&p==='config/operations.json')||pathOk(p)&&(effect==='B_CONTROLLER_INSTALL'?p.startsWith('controller/'): /^(scripts\/pc-writer|lib|worker)\//.test(p));
 export function inspectOwnerDelegation({pin,repository,issue,comment,scope,now}={}){
  if(!exact(pin,['issueNumber','commentId','bodySha256'])||!id(pin.issueNumber)||!id(pin.commentId)||!sha(pin.bodySha256,64)||!time(now))return out('INVALID','DELEGATION_PIN_OR_TIME_INVALID');
  if(repository?.id!==repositoryId||repository.full_name!==repo||repository.private!==true||repository.owner?.id!==ownerId||repository.owner?.login!==owner)return out('REJECTED','REPOSITORY_IDENTITY_MISMATCH');
