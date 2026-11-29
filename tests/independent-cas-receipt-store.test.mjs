@@ -1,0 +1,14 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {claimIndependentCasReceipt,finalizeIndependentCasReceipt} from '../tools/independent-cas-receipt-store.mjs';
+const request={requestId:'12345678-1234-4234-8234-123456789abc'};
+function setup(t){const directory=fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()),'receipt-'));t.after(()=>fs.rmSync(directory,{recursive:true,force:true}));return {directory,request,issueNumber:9,at:'2026-11-29T00:00:00.000Z'};}
+test('exclusive durable claim succeeds once',t=>{const x=setup(t);assert.equal(claimIndependentCasReceipt(x).status,'CLAIMED');assert.equal(claimIndependentCasReceipt(x).status,'UNKNOWN');});
+test('claim receipt cannot authorize execution',t=>{const x=setup(t);const r=claimIndependentCasReceipt(x);assert.equal(r.receipt.executionAuthorized,false);});
+test('terminal receipt is immutable and separate',t=>{const x=setup(t);claimIndependentCasReceipt(x);assert.equal(finalizeIndependentCasReceipt({...x,status:'PASS',code:'READONLY_CAS_OBSERVED'}).status,'FINALIZED');assert.equal(fs.existsSync(path.join(x.directory,x.request.requestId+'.json')),true);assert.equal(fs.existsSync(path.join(x.directory,x.request.requestId+'.result.json')),true);});
+test('claim reconciles a terminal receipt without re-executing',t=>{const x=setup(t);claimIndependentCasReceipt(x);finalizeIndependentCasReceipt({...x,status:'PASS',code:'READONLY_CAS_OBSERVED'});const recovered=claimIndependentCasReceipt(x);assert.equal(recovered.status,'EXISTING');assert.equal(recovered.receipt.status,'PASS');assert.equal(recovered.executionAuthorized,false);});
+test('duplicate terminal finalize does not overwrite',t=>{const x=setup(t);claimIndependentCasReceipt(x);finalizeIndependentCasReceipt({...x,status:'PASS',code:'READONLY_CAS_OBSERVED'});assert.equal(finalizeIndependentCasReceipt({...x,status:'BLOCKED',code:'OTHER_RESULT'}).status,'EXISTING');const stored=JSON.parse(fs.readFileSync(path.join(x.directory,x.request.requestId+'.result.json'),'utf8'));assert.equal(stored.status,'PASS');});
+test('symlink receipt directory rejected',t=>{const x=setup(t);const target=x.directory+'-target';fs.mkdirSync(target);t.after(()=>fs.rmSync(target,{recursive:true,force:true}));const link=x.directory+'-link';fs.symlinkSync(target,link,'dir');t.after(()=>fs.rmSync(link,{recursive:true,force:true}));assert.equal(claimIndependentCasReceipt({...x,directory:link}).status,'UNKNOWN');});
