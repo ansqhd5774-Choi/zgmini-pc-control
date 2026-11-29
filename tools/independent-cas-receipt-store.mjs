@@ -1,7 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {makeIndependentCasReceipt,classifyIndependentCasReceipt} from './independent-cas-watchdog-adapter.mjs';
-const safeCode=v=>typeof v==='string'&&/^[A-Z0-9_]{1,80}$/.test(v);\nconst safeRequestId=v=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(v);
+const safeCode=v=>typeof v==='string'&&/^[A-Z0-9_]{1,80}$/.test(v);
+const safeRequestId=v=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(v);
 function trustedDirectory(io,dir){
  const st=io.lstatSync(dir);
  if(!st.isDirectory()||st.isSymbolicLink())throw Error('RECEIPT_DIRECTORY_UNTRUSTED');
