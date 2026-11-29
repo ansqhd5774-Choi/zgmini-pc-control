@@ -41,6 +41,7 @@ test('Public process CI path filter includes the existing Private job source/tes
     "      - 'tools/pc-process-inventory-readonly.mjs'",
     "      - 'tests/pc-process-inventory-readonly.test.mjs'",
     "      - 'tools/ci-controller-b-activation-readonly.mjs'",
+    "      - 'tools/maintenance-recovery.mjs'",
     "      - 'tools/ci-native-publisher-local-readonly.mjs'",
     "      - 'tools/ci-controller-b-receipt-proof.mjs'",
     "      - 'tools/ci-controller-b-c-operator-readonly.mjs'",
