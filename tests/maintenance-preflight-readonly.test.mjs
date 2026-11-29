@@ -166,3 +166,99 @@ test('backup file drift during observation is rejected',()=>fixture(root=>{
  assert.equal(result.backupVerified,false);
  assert.equal(result.status,'STATE_UNKNOWN');
 }));
+
+
+function priorFixture(fn){
+ const root=fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()),'maintenance-preflight-prior-'));
+ const repoRoot=path.dirname(path.dirname(new URL(import.meta.url).pathname));
+ try{
+  const files={};
+  for(const rel of nextRuntimeFiles){
+   const p=path.join(root,rel);fs.mkdirSync(path.dirname(p),{recursive:true});
+   const bytes=fs.readFileSync(new URL('../'+rel,import.meta.url));fs.writeFileSync(p,bytes);files[rel]=hash(bytes);
+  }
+  const startupPath=path.join(root,'startup.vbs');fs.writeFileSync(startupPath,'prior-startup');
+  const priorPolicy={schema:'ZGMINI_CI_CONTROLLER_B_INSTALLED_POLICY_V2',enabled:true,
+   workflowId:430972394,workflowBlobSha:'096ed86c8ce75bc5a3a71d638ea57606d6b1d820',
+   workflowPath:'.github/workflows/ci-approval-controller-b.yml',repositoryVisibility:'public',
+   installedSha:'66b8a66c6112441576917e0ac9fbe4d39cbd5eea',
+   targetSha:'15c109dcc2e64a9d2d443f50efc7fe4ce06ff807',
+   manifestSha256:'8891d9482fe20e86bcd9a128059b5140a829072a178975b20b9c22104383872a'};
+  const manifest={schema:'ZGMINI_PC_MAINTENANCE_INSTALL_V1',
+   sourceSha:'e588d2f42e49d5cad734ce6137ada510387810d4',
+   startupSha256:hash('prior-startup'),files,capabilities:{cooperativeStop:true},
+   ciControllerBPolicy:priorPolicy};
+  fs.writeFileSync(path.join(root,'MAINTENANCE_INSTALL.json'),JSON.stringify(manifest));
+  const owner={pid:123,nonce:'a'.repeat(36),bootAt:123};
+  const proof={schema:'ZGMINI_PC_RECEIVER_ORIGIN_V1',pid:123,nonce:owner.nonce,
+   bootAt:123,sourceSha:manifest.sourceSha,startupSha256:manifest.startupSha256,
+   created:'20261129120000.000000+000',session:1,sid:'S-1-5-21-123'};
+  for(const [rel,obj] of [['leases/receiver/owner.json',owner],['receivers/'+owner.nonce+'.json',proof]]){
+   const p=path.join(root,rel);fs.mkdirSync(path.dirname(p),{recursive:true});fs.writeFileSync(p,JSON.stringify(obj));
+  }
+  fs.mkdirSync(path.join(root,'backups'),{recursive:true});
+  const git=args=>{
+   if(args[0]==='status')return Buffer.from('');
+   if(args[0]==='branch')return Buffer.from('main');
+   if(args[0]==='merge-base')return Buffer.from('');
+   if(args[0]==='show'){
+    const refPath=args[1].slice(args[1].indexOf(':')+1);
+    return fs.readFileSync(path.join(repoRoot,refPath));
+   }
+   throw Error('UNEXPECTED_GIT_READ');
+  };
+  fn({root,repoRoot,startupPath,manifest,owner,proof,git});
+ }finally{fs.rmSync(root,{recursive:true,force:true});}
+}
+const inertAcl=()=>({status:'ACL_OBSERVED_POLICY_UNVERIFIED',aclVerified:false,entries:[]});
+test('pre-handoff observes the exact prior generation without authorizing writes',()=>priorFixture(x=>{
+ const result=inspectPreHandoff({rootPath:x.root,repoRoot:x.repoRoot,platform:'win32',
+  env:{},startupPath:x.startupPath,
+  identify:()=> 'IDENTIFIED|'+x.proof.created+'|'+x.proof.session+'|'+x.proof.sid,
+  alive:()=>true,readGroups:()=> 'S-1-16-8192',git:x.git,acl:inertAcl});
+ assert.equal(result.status,'PRE_HANDOFF_READY',JSON.stringify(result));
+ assert.equal(result.installedSourceSha,'e588d2f42e49d5cad734ce6137ada510387810d4');
+ assert.equal(result.targetSourceSha,'3bef39966e43994152950dd821c24871cd83a1bc');
+ assert.equal(result.runtimeFilesVerified,7);
+ assert.equal(result.startupVerified,true);
+ assert.equal(result.receiverVerified,true);
+ assert.equal(result.backupSlotAvailable,true);
+ assert.equal(result.executionAuthorized,false);
+ assert.equal(result.operationalWrites,0);
+}));
+test('pre-handoff rejects the already-target generation instead of treating it as prior',()=>priorFixture(x=>{
+ const p=path.join(x.root,'MAINTENANCE_INSTALL.json'),m={...x.manifest,sourceSha:'3bef39966e43994152950dd821c24871cd83a1bc'};
+ fs.writeFileSync(p,JSON.stringify(m));
+ const result=inspectPreHandoff({rootPath:x.root,repoRoot:x.repoRoot,platform:'win32',
+  env:{},startupPath:x.startupPath,identify:()=>'',alive:()=>true,
+  readGroups:()=> 'S-1-16-8192',git:x.git,acl:inertAcl});
+ assert.equal(result.status,'STATE_UNKNOWN');
+ assert.equal(result.reason,'APPROVED_PRIOR_INSTALL_IDENTITY_MISMATCH');
+}));
+test('pre-handoff rejects a used target backup slot',()=>priorFixture(x=>{
+ fs.mkdirSync(path.join(x.root,'backups','handoff-3bef39966e43994152950dd821c24871cd83a1bc'));
+ const result=inspectPreHandoff({rootPath:x.root,repoRoot:x.repoRoot,platform:'win32',
+  env:{},startupPath:x.startupPath,
+  identify:()=> 'IDENTIFIED|'+x.proof.created+'|'+x.proof.session+'|'+x.proof.sid,
+  alive:()=>true,readGroups:()=> 'S-1-16-8192',git:x.git,acl:inertAcl});
+ assert.equal(result.status,'STATE_UNKNOWN');
+ assert.equal(result.reason,'TARGET_HANDOFF_SLOT_ALREADY_USED');
+}));
+test('pre-handoff rejects active install lease',()=>priorFixture(x=>{
+ fs.mkdirSync(path.join(x.root,'leases/controller-install'),{recursive:true});
+ const result=inspectPreHandoff({rootPath:x.root,repoRoot:x.repoRoot,platform:'win32',
+  env:{},startupPath:x.startupPath,
+  identify:()=> 'IDENTIFIED|'+x.proof.created+'|'+x.proof.session+'|'+x.proof.sid,
+  alive:()=>true,readGroups:()=> 'S-1-16-8192',git:x.git,acl:inertAcl});
+ assert.equal(result.status,'STATE_UNKNOWN');
+ assert.equal(result.reason,'ACTIVE_LEASE_OR_RECOVERY_MARKER');
+}));
+test('pre-handoff refuses hosted Actions and Runner contexts',()=>priorFixture(x=>{
+ for(const env of [{GITHUB_ACTIONS:'true'},{RUNNER_NAME:'hosted'}]){
+  const result=inspectPreHandoff({rootPath:x.root,repoRoot:x.repoRoot,platform:'win32',
+   env,startupPath:x.startupPath,identify:()=>'',alive:()=>true,
+   readGroups:()=> 'S-1-16-8192',git:x.git,acl:inertAcl});
+  assert.equal(result.status,'STATE_UNKNOWN');
+  assert.equal(result.reason,'INDEPENDENT_WINDOWS_OPERATOR_REQUIRED');
+ }
+}));

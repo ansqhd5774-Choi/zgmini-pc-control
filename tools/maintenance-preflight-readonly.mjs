@@ -218,10 +218,175 @@ export function inspect(rootPath,io=fs,startupPath=null,identify=null,backupPath
   return result;
  }
 }
+
+const approvedHandoffSourceHashes=Object.freeze({
+ 'tools/maintenance-contract.mjs':'527e71e20c8f12d4698a9b8aa04e9748b74bceaf615f24a775f4f904ca03aa74',
+ 'tools/maintenance-apply.mjs':'cf0d9c82fa25c343c0d540b6c432c3e6d090c9924474851c22c277867d841096',
+ 'tools/maintenance-agent.mjs':'0a80b485ddd9d1d78995a38759233b3c60b9273dc5ab37a0e5bf1e47fc350d34',
+ 'tools/maintenance-lock.mjs':'d53be9486c2c86c816969cc80a3f1c97623f2ee10aae6882ae9fc7ed4dc5fecd',
+ 'tools/update.mjs':'8b46919994b8b2758be9fd83c35f6155b5625b17d6e3a922200fa5a7375bdc04',
+ 'tools/maintenance-ancestry.vbs':'0af210b7003347a6c0ee6dcde20c1e74ecb3a8cbcfc9a9a6667702c7d794c516',
+ 'tools/source-bundle-register.mjs':'af31ab1f6a159aa1d8467d2585eb16750e8a1a293f9ecfb90b85c388d8640d70',
+ 'tools/bootstrap-maintenance.mjs':'6b8eba1982b74a344138fa856066e9eba2bad9fc8f6dcfedcc3ef56d788ff1ac',
+ 'tools/handoff-maintenance.mjs':'e58528d27aa529d8dfea4f4fe8352a644590617ba9fda66630c21fc3a70244b4'
+});
+const approvedPriorControllerBPolicy=Object.freeze({...approvedControllerBPolicy,workflowBlobSha:approvedPriorWorkflowBlobSha});
+const approvalManifestPath='approvals/maintenance-handoffs/'+approvedTargetSourceSha+'.json';
+export function requireApprovedPriorInstallIdentity(manifest){
+ const p=manifest?.ciControllerBPolicy;
+ const samePolicy=p&&Object.keys(approvedPriorControllerBPolicy).length===Object.keys(p).length
+  &&Object.entries(approvedPriorControllerBPolicy).every(([key,value])=>p[key]===value);
+ const files=manifest?.files;
+ const sameFiles=files&&Object.keys(files).length===nextRuntimeFiles.length
+  &&nextRuntimeFiles.every(rel=>files[rel]===approvedRuntimeHashes[rel]);
+ if(manifest?.sourceSha!==approvedInstalledSourceSha||!samePolicy||!sameFiles)
+  throw Error('APPROVED_PRIOR_INSTALL_IDENTITY_MISMATCH');
+ return true;
+}
+
+// Pre-handoff phase: inspect the installed PRIOR generation. This operation
+// never stops the receiver, creates a backup, acquires a lease or writes files.
+export function inspectPreHandoff({
+ rootPath=root,repoRoot=path.dirname(path.dirname(fileURLToPath(import.meta.url))),
+ platform=process.platform,env=process.env,
+ startupPath=env.APPDATA?path.join(env.APPDATA,'Microsoft/Windows/Start Menu/Programs/Startup/ZGMINI_PC_MAINTENANCE.vbs'):null,
+ io=fs,identify=pid=>identifyWindowsReceiver(pid,io),
+ alive=pid=>{try{process.kill(pid,0);return true;}catch(e){return e?.code==='ESRCH'?false:null;}},
+ readGroups=()=>execFileSync('C:/Windows/System32/whoami.exe',['/groups'],{encoding:'utf8',windowsHide:true,timeout:10000,maxBuffer:32768}),
+ git=args=>execFileSync('git',args,{cwd:repoRoot,encoding:null,windowsHide:true,timeout:15000,maxBuffer:3000000,env:{...env,GIT_OPTIONAL_LOCKS:'0',GIT_TERMINAL_PROMPT:'0'}}),
+ acl=()=>inspectAcl(rootPath,platform),
+}={}){
+ const result={schema:'ZGMINI_MAINTENANCE_PREFLIGHT_READONLY_V1',phase:'PRE_HANDOFF',
+  status:'STATE_UNKNOWN',executionAuthorized:false,operationalWrites:0,
+  sourceVerified:false,manifestVerified:false,runtimeFilesVerified:0,
+  startupVerified:false,receiverVerified:false,leasesClear:false,
+  recoveryClear:false,backupSlotAvailable:false,aclVerified:false};
+ const unknown=code=>({...result,reason:code});
+ try{
+  if(platform!=='win32'||env.GITHUB_ACTIONS||env.RUNNER_NAME||!startupPath||!path.isAbsolute(startupPath))
+   return unknown('INDEPENDENT_WINDOWS_OPERATOR_REQUIRED');
+  const approvalFile=path.join(repoRoot,approvalManifestPath);
+  requireDirectInstalledFiles(repoRoot,[approvalManifestPath],io);
+  const approvalBytes=io.readFileSync(approvalFile);
+  const approval=JSON.parse(approvalBytes.toString('utf8'));
+  const approvalKeys=Object.keys(approvedHandoffSourceHashes);
+  const sameApprovalFiles=approval.files&&Object.keys(approval.files).length===approvalKeys.length
+   &&approvalKeys.every(rel=>approval.files[rel]===approvedHandoffSourceHashes[rel]);
+  const approvedScope=approval.schema==='ZGMINI_MAINTENANCE_HANDOFF_V2'
+   &&approval.approved===true&&approval.transition==='SEVEN_TO_SEVEN'
+   &&approval.installedSha===approvedInstalledSourceSha
+   &&approval.targetSha===approvedTargetSourceSha
+   &&approval.scope==='COOPERATIVE_OR_STOPPED_RECEIVER_IN_PLACE'
+   &&approval.runtimeChangedFiles?.length===0&&sameApprovalFiles
+   &&approval.ciControllerBPolicy?.workflowBlobSha===approvedControllerBPolicy.workflowBlobSha;
+  if(!approvedScope)return unknown('APPROVED_HANDOFF_MANIFEST_MISMATCH');
+  if(git(['branch','--show-current']).toString().trim()!=='main')
+   return unknown('APPROVED_CHECKOUT_MAIN_REQUIRED');
+  git(['merge-base','--is-ancestor',approvedTargetSourceSha,'HEAD']);
+  if(git(['status','--porcelain','--',...approvalKeys,approvalManifestPath]).toString().trim())
+   return unknown('APPROVED_CHECKOUT_SCOPE_DIRTY');
+  if(!git(['show','HEAD:'+approvalManifestPath]).equals(approvalBytes))
+   return unknown('APPROVAL_CHECKOUT_BYTES_MISMATCH');
+  for(const rel of approvalKeys){
+   requireDirectInstalledFiles(repoRoot,[rel],io);
+   const local=io.readFileSync(path.join(repoRoot,rel));
+   if(hash(local)!==approvedHandoffSourceHashes[rel]
+    ||!git(['show',approvedTargetSourceSha+':'+rel]).equals(local))
+    return unknown('APPROVED_HANDOFF_SOURCE_DRIFT');
+  }
+  result.sourceVerified=true;
+  requireDirectInstalledFiles(rootPath,['MAINTENANCE_INSTALL.json',...nextRuntimeFiles],io);
+  const manifestPath=path.join(rootPath,'MAINTENANCE_INSTALL.json');
+  const manifestStat=io.lstatSync(manifestPath);
+  if(manifestStat.size<1||manifestStat.size>131072)return unknown('INSTALL_MANIFEST_SIZE_INVALID');
+  const manifestBytes=io.readFileSync(manifestPath);
+  if(manifestBytes.length!==manifestStat.size)return unknown('INSTALL_MANIFEST_READ_DRIFT');
+  const manifest=JSON.parse(manifestBytes.toString('utf8'));
+  if(manifest.schema!=='ZGMINI_PC_MAINTENANCE_INSTALL_V1')
+   return unknown('INSTALL_MANIFEST_SCHEMA_MISMATCH');
+  requireApprovedPriorInstallIdentity(manifest);
+  if(!manifest.capabilities?.cooperativeStop)return unknown('COOPERATIVE_STOP_CAPABILITY_MISSING');
+  result.manifestVerified=true;
+  for(const rel of nextRuntimeFiles){
+   const file=path.join(rootPath,rel),stat=io.lstatSync(file),bytes=io.readFileSync(file);
+   if(!stat.isFile()||bytes.length!==stat.size||hash(bytes)!==manifest.files[rel])
+    return unknown('PRIOR_RUNTIME_HASH_MISMATCH');
+  }
+  if(!io.readFileSync(manifestPath).equals(manifestBytes))return unknown('INSTALL_MANIFEST_READ_DRIFT');
+  result.runtimeFilesVerified=nextRuntimeFiles.length;
+  requireDirectInstalledFiles(path.dirname(startupPath),[path.basename(startupPath)],io);
+  const startupBytes=io.readFileSync(startupPath);
+  requireOriginalStartupBytes(manifest,startupBytes);
+  result.startupVerified=true;
+  const ownerRel='leases/receiver/owner.json';
+  requireDirectInstalledFiles(rootPath,[ownerRel],io);
+  const ownerBytes=io.readFileSync(path.join(rootPath,ownerRel));
+  const owner=JSON.parse(ownerBytes.toString('utf8'));
+  if(!Number.isSafeInteger(owner.pid)||owner.pid<=0||!/^[a-f0-9-]{36}$/.test(owner.nonce??''))
+   return unknown('RECEIVER_OWNER_INVALID');
+  const proofRel='receivers/'+owner.nonce+'.json';
+  requireDirectInstalledFiles(rootPath,[proofRel],io);
+  const proofBytes=io.readFileSync(path.join(rootPath,proofRel));
+  const proof=JSON.parse(proofBytes.toString('utf8'));
+  requireReceiverOrigin(owner,proof,manifest);
+  if(alive(owner.pid)!==true)return unknown('PRIOR_RECEIVER_NOT_LIVE');
+  requireCurrentReceiverIdentity(owner,proof,manifest,identify(owner.pid));
+  result.receiverVerified=true;
+  for(const rel of ['leases/controller-install','leases/receiver/RECOVERY_REQUIRED.json',
+   'HANDOFF_RECEIVER_PROBE_GUARD.json','STOP_REQUEST.json']){
+   try{io.lstatSync(path.join(rootPath,rel));return unknown('ACTIVE_LEASE_OR_RECOVERY_MARKER');}
+   catch(e){if(e?.code!=='ENOENT')return unknown('LEASE_STATE_UNKNOWN');}
+  }
+  requireNoUnfinishedHandoff(rootPath,io);
+  result.leasesClear=true;result.recoveryClear=true;
+  const backupsPath=path.join(rootPath,'backups');
+  try{const stat=io.lstatSync(backupsPath);if(!stat.isDirectory()||stat.isSymbolicLink())return unknown('BACKUP_ROOT_NOT_DIRECT');}
+  catch(e){if(e?.code!=='ENOENT')return unknown('BACKUP_ROOT_STATE_UNKNOWN');}
+  for(const rel of ['handoff-'+approvedTargetSourceSha+'.json','backups/handoff-'+approvedTargetSourceSha]){
+   try{io.lstatSync(path.join(rootPath,rel));return unknown('TARGET_HANDOFF_SLOT_ALREADY_USED');}
+   catch(e){if(e?.code!=='ENOENT')return unknown('TARGET_HANDOFF_SLOT_STATE_UNKNOWN');}
+  }
+  result.backupSlotAvailable=true;
+  const groups=readGroups();
+  if(typeof groups!=='string'||!groups.includes('S-1-16-8192')||groups.includes('S-1-16-12288'))
+   return unknown('HANDOFF_MEDIUM_TOKEN_REQUIRED');
+  requireDirectInstalledFiles(rootPath,['MAINTENANCE_INSTALL.json',...nextRuntimeFiles,ownerRel,proofRel],io);
+  requireDirectInstalledFiles(path.dirname(startupPath),[path.basename(startupPath)],io);
+  if(!io.readFileSync(manifestPath).equals(manifestBytes)
+    ||!nextRuntimeFiles.every(rel=>hash(io.readFileSync(path.join(rootPath,rel)))===manifest.files[rel])
+    ||!io.readFileSync(path.join(rootPath,ownerRel)).equals(ownerBytes)
+    ||!io.readFileSync(path.join(rootPath,proofRel)).equals(proofBytes)
+    ||!io.readFileSync(startupPath).equals(startupBytes)||alive(owner.pid)!==true)
+   return unknown('PRE_HANDOFF_STATE_CHANGED_DURING_OBSERVATION');
+  const aclObservation=acl();
+  return {...result,status:'PRE_HANDOFF_READY',installedSourceSha:manifest.sourceSha,
+   targetSourceSha:approvedTargetSourceSha,manifestSha256:hash(manifestBytes),
+   startupSha256:hash(startupBytes),workflowBlobSha:manifest.ciControllerBPolicy.workflowBlobSha,
+   workflowId:manifest.ciControllerBPolicy.workflowId,receiverOrigin:'ATTESTED',
+   receiverHealth:'LIVE',controllerInstallLease:'ABSENT',recoveryMarkers:'ABSENT',
+   targetBackupSlot:'AVAILABLE',aclVerified:false,aclObservation};
+ }catch(error){
+  const reason=error?.code??error?.message;
+  return unknown(typeof reason==='string'&&/^[A-Z][A-Z0-9_]{2,90}$/.test(reason)?reason:'PRE_HANDOFF_OBSERVATION_FAILED');
+ }
+}
+
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
- const backupPath=resolveBackupPath(root);
- const result=process.platform==='win32'&&!process.env.GITHUB_ACTIONS&&!process.env.RUNNER_NAME&&process.argv.length===2&&process.env.APPDATA&&path.isAbsolute(process.env.APPDATA)&&backupPath?inspect(root,fs,path.join(process.env.APPDATA,'Microsoft/Windows/Start Menu/Programs/Startup/ZGMINI_PC_MAINTENANCE.vbs'),identifyWindowsReceiver,backupPath):{schema:'ZGMINI_MAINTENANCE_PREFLIGHT_READONLY_V1',status:'STATE_UNKNOWN',executionAuthorized:false,operationalWrites:0,receiverVerified:false,aclVerified:false,backupVerified:false,startupVerified:false};
- if(result.status==='FILES_OBSERVED')result.aclObservation=inspectAcl(root);
+ const args=process.argv.slice(2);
+ let result={schema:'ZGMINI_MAINTENANCE_PREFLIGHT_READONLY_V1',status:'STATE_UNKNOWN',
+  executionAuthorized:false,operationalWrites:0,reason:'EXPLICIT_PHASE_REQUIRED'};
+ if(args.length===2&&args[0]==='--phase'&&args[1]==='pre-handoff'){
+  result=inspectPreHandoff();
+ }else if(args.length===2&&args[0]==='--phase'&&args[1]==='post-handoff'){
+  const backupPath=resolveBackupPath(root);
+  result=process.platform==='win32'&&!process.env.GITHUB_ACTIONS&&!process.env.RUNNER_NAME
+   &&process.env.APPDATA&&path.isAbsolute(process.env.APPDATA)&&backupPath
+   ?inspect(root,fs,path.join(process.env.APPDATA,'Microsoft/Windows/Start Menu/Programs/Startup/ZGMINI_PC_MAINTENANCE.vbs'),identifyWindowsReceiver,backupPath)
+   :{schema:'ZGMINI_MAINTENANCE_PREFLIGHT_READONLY_V1',phase:'POST_HANDOFF',
+     status:'STATE_UNKNOWN',executionAuthorized:false,operationalWrites:0,
+     reason:'INDEPENDENT_WINDOWS_OPERATOR_REQUIRED'};
+  if(result.status==='FILES_OBSERVED')result.aclObservation=inspectAcl(root);
+ }
  console.log(JSON.stringify(result));
- process.exitCode=result.status==='FILES_OBSERVED'?0:1;
+ process.exitCode=['PRE_HANDOFF_READY','FILES_OBSERVED'].includes(result.status)?0:1;
 }
