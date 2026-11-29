@@ -70,7 +70,7 @@ export function verify4135Generation2Receipt(receipt,policy,{priorReceiptBytes,a
 
 // Called only with actual independent host reports, after Swap on BOTH hosts.
 // It creates bytes; it does not publish, install or dispatch anything.
-export function finalize4135Generation2({evidence,successorRequestId,nextPolicy,hostReports,installationRequestId}={}){
+export function finalize4135Generation2({evidence,successorRequestId,nextPolicy,sourceWorkflowEvidence,hostReports,installationRequestId}={}){
  const plan=review4135InstalledNextGeneration({evidence,successorRequestId,nextPolicy,sourceWorkflowEvidence});
  const scope=JSON.parse(plan.scopeBytes),policy=scope.policy;
  const receipt={schema:'ZGMINI_NATIVE_POLICY_SUCCESSOR_RECEIPT_V2',effect:'B_WRITER_SOURCE',
