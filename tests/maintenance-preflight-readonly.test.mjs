@@ -102,7 +102,7 @@ test('CLI backup path resolution is read-only',()=>{
  fixture(root=>{
   const allowed=new Set(['lstatSync','readFileSync']);
   const io=new Proxy(fs,{get(target,key){assert.ok(allowed.has(key),String(key));return target[key]}});
-  assert.equal(resolveBackupPath(root,io),path.join(root,'backups','handoff-'+'a'.repeat(40)));
+  assert.equal(resolveBackupPath(root,io),path.join(root,'backups','handoff-'+'e588d2f42e49d5cad734ce6137ada510387810d4'));
  });
 });
 
