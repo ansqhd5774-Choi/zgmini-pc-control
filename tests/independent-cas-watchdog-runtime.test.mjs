@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {createHash} from 'node:crypto';
-import {readAuthenticatedIndependentCasRequest,readTrustedReceiptAclDigest,pollIndependentCasReadOnly} from '../tools/independent-cas-watchdog-runtime.mjs';
+import {readAuthenticatedIndependentCasRequest,readTrustedReceiptAclDigest, trustedReceiptDirectory,pollIndependentCasReadOnly} from '../tools/independent-cas-watchdog-runtime.mjs';
 import {independentCasFiles} from '../tools/independent-cas-bundle-verifier.mjs';
 const viewer={id:327938088,login:'ansqhd5774-Choi'};
 const repo={id:1442936296,full_name:'ansqhd5774-Choi/zgmini-pc-control',private:false,owner:{id:327938088}};
@@ -66,7 +66,7 @@ test('nested install policy is required and top-level scope cannot activate runt
 });
 
 const validInstalled=policy=>({scope:'RUNNER_RECOVERY_AND_MAINTENANCE_HANDOFF_V1',sha256:'a'.repeat(64),startupSha256:'b'.repeat(64),priorStartupSha256:'c'.repeat(64),approvedTargetSourceSha:'d'.repeat(40),standby:{mode:'ACTIVE_1_STANDBY_2',approved:true},independentCasPolicy:policy});
-const validPolicy=()=>{const bundleManifest={schema:'ZGMINI_INDEPENDENT_CAS_BUNDLE_V1',files:independentCasFiles.map(path=>({path,sha256:'b'.repeat(64)}))};return {schema:'ZGMINI_INDEPENDENT_CAS_WATCHDOG_POLICY_V1',scope:'INDEPENDENT_CAS_READONLY_V1',enabled:true,repository:'ansqhd5774-Choi/zgmini-pc-control',repositoryId:1442936296,ownerId:327938088,bundleManifest,bundleManifestSha256:createHash('sha256').update(Buffer.from(JSON.stringify(bundleManifest))).digest('hex')}};
+const validPolicy=()=>{const bundleManifest={schema:'ZGMINI_INDEPENDENT_CAS_BUNDLE_V1',files:independentCasFiles.map(path=>({path,sha256:'b'.repeat(64)}))};return {schema:'ZGMINI_INDEPENDENT_CAS_WATCHDOG_POLICY_V1',scope:'INDEPENDENT_CAS_READONLY_V1',enabled:true,repository:'ansqhd5774-Choi/zgmini-pc-control',repositoryId:1442936296,ownerId:327938088,bundleManifest,bundleManifestSha256:createHash('sha256').update(Buffer.from(JSON.stringify(bundleManifest))).digest('hex'),receiptPathAclSha256:'c'.repeat(64)}};
 test('exact nested policy on the real Watchdog INSTALL shape passes schema validation but remains blocked off host',async()=>{const result=await pollIndependentCasReadOnly({installed:validInstalled(validPolicy())});assert.equal(result.status,'BLOCKED');assert.equal(result.code,'NOT_WATCHDOG_HOST');assert.equal(result.executionAuthorized,false);});
 test('maintenance manifest schema is not accepted as the Watchdog INSTALL file',async()=>{const result=await pollIndependentCasReadOnly({installed:{...validInstalled(validPolicy()),schema:'ZGMINI_PC_MAINTENANCE_INSTALL_V1',scope:'RUNNER_RECOVERY_ONLY'}});assert.equal(result.status,'IDLE');assert.equal(result.code,'INDEPENDENT_CAS_NOT_INSTALLED');});
 test('unknown installed policy fields cannot activate independent CAS',async()=>{const policy={...validPolicy(),allowExecution:true};const result=await pollIndependentCasReadOnly({installed:validInstalled(policy)});assert.equal(result.status,'IDLE');assert.equal(result.code,'INDEPENDENT_CAS_NOT_INSTALLED');});
@@ -125,15 +125,30 @@ test('installed CAS policy requires explicit trusted receipt ACL digest pin',asy
  const result=await pollIndependentCasReadOnly({installed:validInstalled(policy)});
  assert.equal(result.code,'INDEPENDENT_CAS_NOT_INSTALLED');
 });
-test('receipt ACL check is performed before GitHub issue inventory or receipt creation',async()=>{
- const policy=validPolicy();let calls=0;
- const run=()=>{calls++;throw Error('GitHub must not be called before ACL pin')};
- const result=await pollIndependentCasReadOnly({
-  installed:validInstalled(policy),run,readAcl:()=>({status:'OBSERVED',sha256:'d'.repeat(64)}),
-  io:{existsSync:()=>false,lstatSync:()=>({isDirectory:()=>true,isSymbolicLink:()=>false})}
+test('receipt ACL pin mismatch blocks before any receipt path access',()=>{
+ let pathReads=0;
+ assert.throws(()=>trustedReceiptDirectory(validPolicy(),{
+  readAcl:()=>({status:'OBSERVED',sha256:'d'.repeat(64)}),
+  io:{lstatSync(){pathReads++;return {isDirectory:()=>true,isSymbolicLink:()=>false}}}
+ }),/RECEIPT_ACL_PIN_MISMATCH/);
+ assert.equal(pathReads,0);
+});
+test('receipt directory requires every existing component and never creates them',()=>{
+ const policy=validPolicy();let reads=0;
+ const directory=trustedReceiptDirectory(policy,{
+  readAcl:()=>({status:'OBSERVED',sha256:policy.receiptPathAclSha256}),
+  io:{lstatSync(){reads++;return {isDirectory:()=>true,isSymbolicLink:()=>false}}}
  });
- assert.equal(result.code,'INDEPENDENT_CAS_RUNTIME_UNAVAILABLE');
- assert.equal(calls,0);
+ assert.equal(directory,'E:/ZGmini/automation/pc-watchdog/independent-cas-receipts');
+ assert.equal(reads,4);
+});
+test('receipt directory rejects a reparse ancestor even with a matching ACL pin',()=>{
+ const policy=validPolicy();let reads=0;
+ assert.throws(()=>trustedReceiptDirectory(policy,{
+  readAcl:()=>({status:'OBSERVED',sha256:policy.receiptPathAclSha256}),
+  io:{lstatSync(){reads++;return {isDirectory:()=>true,isSymbolicLink:()=>reads===3}}}
+ }),/RECEIPT_DIRECTORY_UNTRUSTED/);
+ assert.equal(reads,3);
 });
 test('receipt directory is not implicitly created by the Watchdog runtime',()=>{
  const source=fs.readFileSync(new URL('../tools/independent-cas-watchdog-runtime.mjs',import.meta.url),'utf8');
