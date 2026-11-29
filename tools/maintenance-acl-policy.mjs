@@ -86,8 +86,7 @@ function buildFingerprint(treeRows,extraRows){
   baselineId:baseline.baselineId,
   maintenance:treeRows.map(x=>({path:x.path,kind:x.kind,aces:uniqueSorted(x.aces)})),
   boundary:extraRows.boundary,
-  startup:extraRows.startup,
-  
+  startup:extraRows.startup
  };
  return sha256(Buffer.from(JSON.stringify(value)));
 }
@@ -175,8 +174,7 @@ export function inspectApprovedMaintenanceAcl({
   return result(code==='ACL_TARGET_POLICY_MISMATCH'||code==='ACL_UNRECOGNIZED_ACE'
    ||code==='ACL_UNEXPECTED_OR_DUPLICATE_OBJECT'||code==='ACL_ORPHAN_ACE_LINE'
    ||code==='ACL_TREE_REPARSE_OR_SPECIAL_FILE'||code==='ACL_TREE_DUPLICATE_PATH'
-   ||code==='ACL_TREE_CHANGED_DURING_OBSERVATION'||code==='ACL_OWNER_TARGET_SET_MISMATCH'
-   ||code==='ACL_OWNER_POLICY_MISMATCH'
+   ||code==='ACL_TREE_CHANGED_DURING_OBSERVATION'
    ?'ACL_POLICY_MISMATCH':'ACL_QUERY_UNAVAILABLE',code);
  }
 }
