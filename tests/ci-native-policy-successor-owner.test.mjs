@@ -168,7 +168,7 @@ function sourceWorkflowEvidence(){
   status:'completed',conclusion:'success',run_attempt:1,head_sha:'f0018b283c6143dadc97c1fbfa305360bb172170',
   repository:{id:1442936296,full_name:'ansqhd5774-Choi/zgmini-pc-control'},
   head_repository:{id:1442936296,full_name:'ansqhd5774-Choi/zgmini-pc-control'},
-  pull_requests:[{head:{sha:'f0018b283c6143dadc97c1fbfa305360bb172170',repo:{id:1442936296}},base:{ref:'main'}}]},
+  pull_requests:[{head:{sha:'a861a27a39c46001e0f4cce88ce94d133d45d3f5',repo:{id:1442936296}},base:{ref:'main'}}]},
   workflow:{type:'file',path:workflowPath,ref:'f0018b283c6143dadc97c1fbfa305360bb172170',sha:workflowBlobSha,encoding:'base64',content:workflowBytes.toString('base64')}};
 }
 
