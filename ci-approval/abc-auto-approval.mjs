@@ -10,12 +10,15 @@ export function classifyAutomaticApproval(x={}){
   return ['existingOwnerApprovedManifest','exactRequest','exactEffect','exactTarget','sourceHashMatch','policyMatch','lockLeasePass','backupPass','oneShot','receiptDurable'].every(k=>yes(x[k]))?{decision:'AUTO_APPROVE',reason:'EXISTING_B_APPROVED_ONE_SHOT',executionCount:1}:deny('B_APPROVAL_OR_MANIFEST_MISMATCH');
  }
  if(x.class==='C'){
-  return missingCPreflight(x).length===0&&yes(x.readbackPass)?{decision:'AUTO_APPROVE',reason:'PREAUTHORIZED_C_AUTO_RUNBOOK',executionCount:1}:deny('C_NOT_IN_PREAUTHORIZED_AUTO_ALLOWLIST');
+  // Admission is decided only from preflight evidence. Post-execution readback
+  // is reported separately and must never be a prerequisite for dispatch.
+  return missingCPreflight(x).length===0?{decision:'AUTO_APPROVE',reason:'PREAUTHORIZED_C_AUTO_RUNBOOK',executionCount:1}:deny('C_NOT_IN_PREAUTHORIZED_AUTO_ALLOWLIST');
  }
  return deny('UNKNOWN_OPERATION_CLASS');
 }
 
-// Advisory phase diagnosis only: does not replace the existing admission gate.
+// Readback is a post-execution result, not a preflight/admission condition.
+// This diagnostic is advisory and never grants execution authority.
 export function diagnoseCAutoApprovalPhases(x={}){
  const missing=missingCPreflight(x);
  return {preflight:missing.length?'BLOCKED':'READY_FOR_EXISTING_ADMISSION',missing,postExecution:x.readbackPass===true?'VERIFIED':x.readbackPass===false?'FAILED':'NOT_OBSERVED',executionAuthorized:false};
