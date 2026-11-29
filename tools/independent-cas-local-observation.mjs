@@ -2,6 +2,7 @@
 // hash-pinned ancestry helper; caller-supplied PID/nonce flags are never proof.
 import fs from 'node:fs';
 import path from 'node:path';
+import {createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import {inspectInstalledBytes} from './independent-cas-installed-bytes.mjs';
 import {projectIndependentCas} from './independent-cas-projection.mjs';
@@ -17,13 +18,16 @@ function absent(io,p){
  trustedParentChain(io,p);
  try{io.lstatSync(p);return false;}catch(e){if(e?.code==='ENOENT')return true;throw e;}
 }
-function json(io,p){
+function bytes(io,p,limit=131072){
  trustedParentChain(io,p);
  const st=io.lstatSync(p);
- if(!st.isFile()||st.isSymbolicLink()||st.size<1||st.size>131072)throw Error('UNSAFE_RECORD');
- const b=io.readFileSync(p);if(!Buffer.isBuffer(b)||b.length!==st.size)throw Error('RECORD_DRIFT');
- return JSON.parse(b.toString('utf8'));
+ if(!st.isFile()||st.isSymbolicLink()||st.size<1||st.size>limit)throw Error('UNSAFE_RECORD');
+ const b=io.readFileSync(p);
+ if(!Buffer.isBuffer(b)||b.length!==st.size)throw Error('RECORD_DRIFT');
+ return b;
 }
+function json(io,p){return JSON.parse(bytes(io,p).toString('utf8'));}
+const sha=b=>createHash('sha256').update(b).digest('hex');
 const uuid=v=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(v);
 const sha64=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
 const sha40=v=>typeof v==='string'&&/^[a-f0-9]{40}$/.test(v);
@@ -56,7 +60,10 @@ export function observeLocalCas({request,identity,root,startup,io=fs,clock=Date.
   if(!absent(io,lease)||!absent(io,guard))return unknown();
   const bytes=inspectInstalledBytes({root,startup,io});
   if(bytes.maintenanceFilesVerified!==true||bytes.startupHashVerified!==true)return unknown();
-  const manifest=JSON.parse(io.readFileSync(path.join(root,'MAINTENANCE_INSTALL.json'),'utf8'));
+  const manifestPath=path.join(root,'MAINTENANCE_INSTALL.json');
+  const manifestBytes=bytes(io,manifestPath);
+  if(sha(manifestBytes)!==bytes.manifestSha256)return unknown();
+  const manifest=JSON.parse(manifestBytes.toString('utf8'));
   if(!sha40(manifest.sourceSha)||!sha64(manifest.startupSha256))return unknown();
   const ownerPath=path.join(root,'leases','receiver','owner.json');
   const statusPath=path.join(root,'RECEIVER_STATUS.json');
@@ -71,7 +78,9 @@ export function observeLocalCas({request,identity,root,startup,io=fs,clock=Date.
   const end=clock(),at=Date.parse(receiver.at);
   const ownerAgain=json(io,ownerPath),receiverAgain=json(io,statusPath),proofAgain=json(io,proofPath);
   const identifiedAgain=ancestry(script,['IDENTIFY',String(owner.pid)],runAncestry);
-  if(JSON.stringify(owner)!==JSON.stringify(ownerAgain)||
+  const manifestBytesAgain=bytes(io,manifestPath);
+  if(sha(manifestBytesAgain)!==bytes.manifestSha256||!manifestBytes.equals(manifestBytesAgain)||
+     JSON.stringify(owner)!==JSON.stringify(ownerAgain)||
      JSON.stringify(receiver)!==JSON.stringify(receiverAgain)||
      JSON.stringify(proof)!==JSON.stringify(proofAgain)||
      identifiedAgain!==identified||
