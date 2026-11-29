@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import {createHash} from 'node:crypto';
+import {fileURLToPath} from 'node:url';
 import {inspect,identifyWindowsReceiver,inspectAcl,resolveBackupPath,requireApprovedInstallIdentity} from '../tools/maintenance-preflight-readonly.mjs';
 import {nextRuntimeFiles} from '../tools/handoff-maintenance.mjs';
 const hash=b=>createHash('sha256').update(b).digest('hex');
@@ -170,7 +171,7 @@ test('backup file drift during observation is rejected',()=>fixture(root=>{
 
 function priorFixture(fn){
  const root=fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()),'maintenance-preflight-prior-'));
- const repoRoot=path.dirname(path.dirname(new URL(import.meta.url).pathname));
+ const repoRoot=path.dirname(path.dirname(fileURLToPath(import.meta.url)));
  try{
   const files={};
   for(const rel of nextRuntimeFiles){
