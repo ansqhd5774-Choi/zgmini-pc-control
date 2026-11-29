@@ -70,7 +70,7 @@ export async function pollIndependentCasReadOnly({installed,isAlive,run=execFile
   const result=await processIndependentCasReadOnly({
    ...admission,receiptDirectory,at:new Date().toISOString(),
    observe:({request,identity})=>observe({request,identity,root:maintenance,
-    startup:path.join(maintenance,'tools','maintenance-agent.mjs'),isAlive})
+    startup:path.join(process.env.APPDATA??'', 'Microsoft','Windows','Start Menu','Programs','Startup','ZGMINI_PC_MAINTENANCE.vbs'),isAlive})
   });
   return {...result,executionAuthorized:false};
  }catch{return safe('UNKNOWN','INDEPENDENT_CAS_RUNTIME_UNAVAILABLE');}
