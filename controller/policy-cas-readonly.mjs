@@ -4,7 +4,7 @@ import {createHash} from 'node:crypto';
 const ROOT='E:/ZGmini/automation/pc-maintenance';
 const FILE=ROOT+'/MAINTENANCE_INSTALL.json';
 const sha=v=>typeof v==='string'&&/^[a-f0-9]{40}$/.test(v);
-const unknown=()=>({schema:'ZGMINI_CI_CONTROLLER_B_POLICY_CAS_READONLY_V1',status:'STATE_UNKNOWN',policyCas:null,executionAuthorized:false,operationalWrites:0});
+const unknown=()=>({schema:'ZGMINI_CI_CONTROLLER_B_POLICY_CAS_READONLY_V1',status:'STATE_UNKNOWN',code:'CI_POLICY_CAS_READONLY_UNAVAILABLE',policyCas:null,executionAuthorized:false,operationalWrites:0});
 
 // Source-only candidate. No CLI, network, writes or public transport.
 export function inspectPolicyCas(filesystem=fs){
@@ -31,6 +31,6 @@ export function inspectPolicyCas(filesystem=fs){
   if(p.schema.endsWith('_V2')&&(p.repositoryVisibility!=='public'||!sha(p.installedSha)||!sha(p.targetSha)||p.installedSha===p.targetSha||typeof p.manifestSha256!=='string'||!/^[a-f0-9]{64}$/.test(p.manifestSha256)))return unknown();
   const keys=['schema','enabled','workflowId','workflowBlobSha','workflowPath',...(p.schema.endsWith('_V2')?['repositoryVisibility','installedSha','targetSha','manifestSha256']:[])];
   if(Object.keys(p).length!==keys.length||!keys.every(k=>Object.hasOwn(p,k)))return unknown();
-  return {...unknown(),status:'PASS',policyCas:{sourceSha:m.sourceSha,installedManifestSha256:createHash('sha256').update(bytes).digest('hex'),workflowId:p.workflowId,workflowBlobSha:p.workflowBlobSha}};
+  return {...unknown(),status:'PASS',code:'CI_POLICY_CAS_READONLY_OBSERVED',policyCas:{sourceSha:m.sourceSha,installedManifestSha256:createHash('sha256').update(bytes).digest('hex'),workflowId:p.workflowId,workflowBlobSha:p.workflowBlobSha}};
  }catch{return unknown();}
 }
