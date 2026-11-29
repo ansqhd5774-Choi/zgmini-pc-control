@@ -54,9 +54,6 @@ test('under-limit seven-day inventory fetches every page and proves completeness
   assert.match(result.runIdsSha256, /^[a-f0-9]{64}$/);
   assert.match(result.coverageSha256, /^[a-f0-9]{64}$/);
   assert.deepEqual(result.uncoveredWindows, []);
-  assert.match(result.runIdsSha256, /^[a-f0-9]{64}$/);
-  assert.match(result.coverageSha256, /^[a-f0-9]{64}$/);
-  assert.equal(result.uncoveredWindows.length, 0);
   assert.equal(result.partitions.reduce((sum, x) => sum + x.count, 0), 235);
 });
 
