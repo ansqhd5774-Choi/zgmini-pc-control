@@ -218,7 +218,7 @@ function priorFixture(fn){
   fs.mkdirSync(path.join(root,'backups'),{recursive:true});
   const gitBlobSha=bytes=>{
    const value=Buffer.isBuffer(bytes)?bytes:Buffer.from(bytes);
-   return createHash('sha1').update(Buffer.from('blob '+value.length+'\\0')).update(value).digest('hex');
+   return createHash('sha1').update(Buffer.from('blob '+value.length+'\0')).update(value).digest('hex');
   };
   const git=(args,options={})=>{
    if(args[0]==='status')return Buffer.from('');
@@ -237,7 +237,7 @@ function priorFixture(fn){
     if(!pathArg)throw Error('HASH_OBJECT_PATH_REQUIRED');
     // Model core.autocrlf=true for these JSON fixtures: the clean filter
     // converts worktree CRLF to the canonical LF blob before hashing.
-    const input=Buffer.from(options.input??'').toString('utf8').replace(/\\r\\n/g,'\\n');
+    const input=Buffer.from(options.input??'').toString('utf8').replace(/\r\n/g,'\n');
     return Buffer.from(gitBlobSha(Buffer.from(input)));
    }
    throw Error('UNEXPECTED_GIT_READ');
@@ -279,7 +279,7 @@ test('pre-handoff accepts CRLF approval worktree bytes when Git clean-filter blo
  ]){
   const p=path.join(x.repoRoot,rel);
   const text=fs.readFileSync(p,'utf8');
-  fs.writeFileSync(p,text.replace(/\\r?\\n/g,'\\r\\n'));
+  fs.writeFileSync(p,text.replace(/\r?\n/g,'\r\n'));
  }
  const result=inspectPreHandoff({rootPath:x.root,repoRoot:x.repoRoot,platform:'win32',
   env:{},startupPath:x.startupPath,
