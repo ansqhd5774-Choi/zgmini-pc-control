@@ -12,7 +12,6 @@ const root='E:/ZGmini/automation/pc-maintenance';
 const approvedInstalledSourceSha='e588d2f42e49d5cad734ce6137ada510387810d4';
 const approvedTargetSourceSha='3bef39966e43994152950dd821c24871cd83a1bc';
 const approvedPriorWorkflowBlobSha='096ed86c8ce75bc5a3a71d638ea57606d6b1d820';
-const approvedTargetSourceSha='3bef39966e43994152950dd821c24871cd83a1bc';
 
 
 const approvedControllerBPolicy=Object.freeze({
