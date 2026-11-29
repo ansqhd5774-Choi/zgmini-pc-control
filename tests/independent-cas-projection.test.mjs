@@ -1,0 +1,12 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {projectIndependentCas} from '../tools/independent-cas-projection.mjs';
+const request={schema:'ZGMINI_INDEPENDENT_CAS_REQUEST_V1',operation:'operating-policy-cas-readonly',requestId:'12345678-1234-4234-8234-123456789abc',expectedManifestSha256:'a'.repeat(64)};
+const identity={ownerVerified:true,repositoryVerified:true,readerVerified:true};
+const evidence={observedAtMs:99000,manifestSha256:'a'.repeat(64),maintenanceFilesVerified:true,startupHashVerified:true,receiverIdentityVerified:true,receiverFresh:true,receiverListening:true,installLock:{held:false,recoveryRequired:false},unfinishedRecoveryMarkersAbsent:true};
+const run=e=>projectIndependentCas(request,identity,e,100000);
+test('complete evidence passes without authority',()=>assert.deepEqual(run(evidence),{status:'PASS',code:'READONLY_CAS_OBSERVED',executionAuthorized:false}));
+test('public source-only receiver accepted as observation only',()=>assert.equal(run({...evidence,receiverListening:false,receiverSourceOnly:true}).executionAuthorized,false));
+for(const [name,patch] of Object.entries({manifest:{manifestSha256:'b'.repeat(64)},runtime:{maintenanceFilesVerified:false},startup:{startupHashVerified:false},receiver:{receiverIdentityVerified:false},freshness:{receiverFresh:false},mode:{receiverListening:false},lease:{installLock:{held:true,recoveryRequired:false}},recovery:{installLock:{held:false,recoveryRequired:true}},missingRecovery:{installLock:{held:false}},marker:{unfinishedRecoveryMarkersAbsent:false},stale:{observedAtMs:1}})){
+ test('reject '+name,()=>assert.equal(run({...evidence,...patch}).status,'UNKNOWN'));
+}
