@@ -215,7 +215,9 @@ export async function collectSevenDayInventory(now, request, limits = {}) {
   }
 }
 
-async function githubRequest(resource) {
+async function githubRequest(resource, deadline) {
+  const remaining = deadline - performance.now();
+  if (remaining < 1) fail('DEADLINE_EXCEEDED');
   const token = process.env.GITHUB_TOKEN;
   if (!token) fail('TOKEN_MISSING');
   const ticket = API_METRICS.begin(resource, 'GET');
@@ -228,11 +230,11 @@ async function githubRequest(resource) {
         Accept: 'application/vnd.github+json',
         'X-GitHub-Api-Version': '2022-11-28'
       },
-      signal: AbortSignal.timeout(20000)
+      signal: AbortSignal.timeout(Math.max(1, Math.floor(Math.min(20000, remaining))))
     });
   } catch {
     API_METRICS.fail(ticket);
-    throw new InventoryError('TRANSPORT_FAILURE');
+    throw new InventoryError(performance.now() >= deadline ? 'DEADLINE_EXCEEDED' : 'TRANSPORT_FAILURE');
   }
   API_METRICS.finish(ticket, response.status);
   if (!response.ok) fail('GITHUB_HTTP_' + response.status);
@@ -246,13 +248,16 @@ export async function main(env = process.env) {
       env.GITHUB_ACTOR !== 'ansqhd5774-Choi' ||
       env.ZGMINI_AGENT_HANDOFF_ENABLED !== 'true')
     fail('ADMISSION');
-  const workflowStates = await readWorkflowStates(githubRequest);
+  const deadline = performance.now() + 15 * 60 * 1000;
+  const request = resource => githubRequest(resource, deadline);
+  const workflowStates = await readWorkflowStates(request);
   const workflowStateRequests = SCHEDULE_MONITOR_WORKFLOWS.length;
-  const result = await collectSevenDayInventory(Date.now(), githubRequest, {
+  const result = await collectSevenDayInventory(Date.now(), request, {
     maxApiRequests: DEEP_INVENTORY_POLICY.maxApiRequests - workflowStateRequests
   });
   const summary = {
     schema: 'ZGMINI_WIDE_SCOUT_DEEP_INVENTORY_V1',
+    sourceSha: env.GITHUB_SHA ?? null,
     complete: result.complete,
     reason: result.reason,
     lookbackDays: result.lookbackDays,
@@ -285,7 +290,9 @@ export async function main(env = process.env) {
 
 if (process.argv[1] &&
     import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
-  main().catch(error => {
+  main().then(summary => {
+    if (!summary.complete) process.exitCode = 1;
+  }).catch(error => {
     process.stderr.write(
       error instanceof InventoryError ? error.code + '\n' : 'DEEP_INVENTORY_FAILED\n'
     );
