@@ -283,3 +283,5 @@ for(const [name,edit,ok] of [
  assert.equal(result.canPublish,false);assert.equal(result.canExecute,false);
  if(!ok){assert.equal(result.files,undefined);assert.equal(result.reason,'SELECTIVE_PUBLICATION_PREPARATION_FAILED');}
 });
+
+import './ci-approval-owner-delegation.test.mjs';
