@@ -9,10 +9,10 @@ const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
 function checkoutTextMatchesGitObject(checkoutBytes,gitObjectBytes){
  if(!Buffer.isBuffer(checkoutBytes)||!Buffer.isBuffer(gitObjectBytes))return false;
  const text=checkoutBytes.toString('utf8');
- if(!Buffer.from(text,'utf8').equals(checkoutBytes)||/\\r(?!\\n)/.test(text))return false;
+ if(!Buffer.from(text,'utf8').equals(checkoutBytes)||/\r(?!\n)/.test(text))return false;
  // Normalize only Windows CRLF checkout conversion. Mixed/lone CR and all
  // non-EOL content differences remain a hard failure against the Git blob.
- return Buffer.from(text.replace(/\\r\\n/g,'\\n'),'utf8').equals(gitObjectBytes);
+ return Buffer.from(text.replace(/\r\n/g,'\n'),'utf8').equals(gitObjectBytes);
 }
 
 const sha40=v=>typeof v==='string'&&/^[a-f0-9]{40}$/.test(v);
