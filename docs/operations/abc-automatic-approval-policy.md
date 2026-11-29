@@ -73,3 +73,25 @@ A failed or ambiguous one-shot C operation is quarantined for evidence collectio
 
 ## Required audit fields
 class, allowlist revision, runbook ID/hash, request/effect ID, host/session identity, target set, manifest hash, policy revision, precondition/CAS result, receipt ID, execution count, result hash/readback, final decision and reason.
+
+## Main inventory audit — 2026-11-29
+
+- Main `config/operations.json` contains 68 registered grade-A operations.
+- The current configuration explicitly has `mutationsEnabled: false` and `maxAutomaticRetries: 0`. The 68 A operations are not evidence that write-capable automation is enabled; they are the fixed operation registry and must retain their individual read-only contracts.
+- Main contains 143 JSON records under `approvals/writer-updates`; this is an inventory count, not a count of currently executable approvals. Each record must be checked for status, runCount, source SHA, target, and whether it has already been consumed before automation.
+- Main contains 3 records under `approvals/approved-runtime-b`; these require the same exact-scope and one-shot checks before any automatic processing.
+- Main contains 46 records under `approvals/maintenance-handoffs`. The set includes historical/approved candidates and at least one explicitly not-approved draft. Folder membership alone must never confer approval.
+
+## C-AUTO candidate evidence audit
+
+### Historical candidate: #4263 continuation
+`tools/controller-public-b-recover-4263.mjs` is explicitly a narrow C-grade continuation of the already-approved and already-SWITCHED #4263 operation. It is bound to request `pc-update-3f1c0413-37dd-4b44-900e-75c709d492ff`, issue #4263, target `555f95708984580cd7d5a0fd05a80b718e867710`, manifest SHA256 `e36ab64432b5c4e8891140fdec5d226de77f1821fe73f0d11a836a0fc14a8939`, and existing approval PR #4260 / recovery source PR #4265. Issue #4263 is closed as completed. This is a historical proof pattern only; it must not be replayed or added as an active allowlist item.
+
+### Held candidate: maintenance handoff #905c
+`proposals/maintenance-handoffs/905c0b1806a3988f39400dc82536fd753b9ff764.json` explicitly says `approved: false`, `USER_DEFERRED`, and prohibits merge/installation/activation until separate operating evidence and new explicit Owner authorization. It is not eligible for C-AUTO.
+
+### Current C-AUTO activation decision
+No current C-grade operation is promoted into the active automatic allowlist by this change. The repository contains bounded historical C continuation patterns, but the identified #4263 item is completed and #905c is expressly held. Do not treat the absence of a current eligible C item as a reason to create an independent-reviewer gate. The next C-AUTO candidate must be an exact, live, not-consumed runbook with a pre-existing Owner authorization and contemporaneous CAS/backup/receipt proof.
+
+## Approval workflow correction
+Sensitive PR classification routes to the existing Owner decision, not to a newly created independent reviewer requirement. No global reviewer requirement is introduced. Existing repository rules remain authoritative.
