@@ -160,6 +160,21 @@ test('ACL policy rejects missing SYSTEM and changed inheritance',()=>fixture(roo
  assert.equal(x.status,'ACL_POLICY_MISMATCH');
  assert.deepEqual(x.mismatches.map(x=>x.path),['tools','backups']);
 }));
+test('ACL inspection rejects unrecognized icacls output instead of trusting partial ACEs',()=>fixture(root=>{
+ for(const rel of ['receivers','leases','backups'])fs.mkdirSync(path.join(root,rel),{recursive:true});
+ const startup=path.join(root,'startup.vbs');
+ const x=inspectAcl(root,'win32',(exe,args)=>{
+  const rawPath=args[0],normal=path.win32.normalize(rawPath);
+  const normalizedRoot=path.win32.normalize(root),normalizedStartup=path.win32.normalize(startup);
+  const label=normal.toLowerCase()===normalizedRoot.toLowerCase()?'.'
+   :normal.toLowerCase()===normalizedStartup.toLowerCase()?'startup:ZGMINI_PC_MAINTENANCE.vbs'
+   :path.win32.relative(normalizedRoot,normal).replace(/\\/g,'/');
+  const rule=approvedMaintenanceAclPolicy.targets.find(item=>item.label===label);
+  return normal+' '+rule.aces.join('\r\n')+'\r\nunexpected output\r\n';
+ },startup,fs);
+ assert.equal(x.status,'ACL_QUERY_UNAVAILABLE');
+ assert.equal(x.aclVerified,false);
+}));
 test('ACL query failure never grants access',()=>{assert.equal(inspectAcl('E:/ZGmini/automation/pc-maintenance','win32',()=>{throw Error('denied')}).status,'ACL_QUERY_UNAVAILABLE');assert.equal(inspectAcl('/tmp','linux').aclVerified,false)});
 
 test('stale but internally consistent backup rejected',()=>fixture((root,m,save)=>{
@@ -326,7 +341,7 @@ test('pre-handoff rejects the already-target generation instead of treating it a
  const p=path.join(x.root,'MAINTENANCE_INSTALL.json'),m={...x.manifest,sourceSha:'f54118651c7e404e87261379c28de5294edc2b46'};
  fs.writeFileSync(p,JSON.stringify(m));
  const result=inspectPreHandoff({rootPath:x.root,repoRoot:x.repoRoot,platform:'win32',
-  env:{},startupPath:x.startupPath,identify:()=>'',alive:()=>true,
+  env:{},startupPath:x.startupPath,alive:()=>true,
   readGroups:()=> 'S-1-16-8192',git:x.git,acl:inertAcl});
  assert.equal(result.status,'STATE_UNKNOWN');
  assert.equal(result.reason,'APPROVED_PRIOR_INSTALL_IDENTITY_MISMATCH');
