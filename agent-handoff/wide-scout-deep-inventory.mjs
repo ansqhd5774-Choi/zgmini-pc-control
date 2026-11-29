@@ -90,6 +90,20 @@ export function validateInventoryCheckpoint(checkpoint) {
   return p;
 }
 
+
+export function serializeInventoryCheckpoint(checkpoint) {
+  validateInventoryCheckpoint(checkpoint);
+  return JSON.stringify(checkpoint);
+}
+
+export function restoreInventoryCheckpoint(serialized) {
+  if (typeof serialized !== 'string' || serialized.length > 16 * 1024 * 1024)
+    fail('CHECKPOINT_FORMAT');
+  let checkpoint;
+  try { checkpoint = JSON.parse(serialized); } catch { fail('CHECKPOINT_FORMAT'); }
+  return validateInventoryCheckpoint(checkpoint);
+}
+
 export async function readWorkflowStates(request) {
   if (typeof request !== 'function') fail('INPUT');
   const values = [];
