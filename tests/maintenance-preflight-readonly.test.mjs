@@ -70,7 +70,7 @@ test('backup snapshot verifies prior generation against archived manifest and ta
  fs.writeFileSync(path.join(dir,'startup.vbs'),oldStartup);
  const priorManifest={...current,sourceSha:'e588d2f42e49d5cad734ce6137ada510387810d4',
   startupSha256:hash(oldStartup),files:priorFiles,
-  ciControllerBPolicy:{...current.ciControllerBPolicy,workflowBlobSha:'de8959f3bca02f50da5d1459290d21410bac1f5d'}};
+  ciControllerBPolicy:{...current.ciControllerBPolicy,workflowBlobSha:'096ed86c8ce75bc5a3a71d638ea57606d6b1d820'}};
  const archivedBytes=Buffer.from(JSON.stringify(priorManifest));
  fs.writeFileSync(path.join(dir,'MAINTENANCE_INSTALL.json'),archivedBytes);
  for(const rel of nextRuntimeFiles)snapshot[rel]=priorFiles[rel];
