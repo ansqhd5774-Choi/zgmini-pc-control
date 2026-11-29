@@ -58,7 +58,7 @@ test('invalid PID never invokes Windows helper',()=>{for(const pid of [0,-1,1.5,
 for(const rel of ['leases/controller-install','leases/receiver/RECOVERY_REQUIRED.json','HANDOFF_RECEIVER_PROBE_GUARD.json','STOP_REQUEST.json'])test('active marker rejected: '+rel,()=>fixture(root=>{const p=path.join(root,rel);fs.mkdirSync(path.dirname(p),{recursive:true});fs.writeFileSync(p,'fixture');assert.equal(inspect(root).status,'STATE_UNKNOWN')}));
 
 test('backup snapshot verifies prior generation against archived manifest and target folder',()=>fixture((root,current)=>{
- const dir=path.join(root,'backup');fs.mkdirSync(dir);
+ const dir=path.join(root,'backups','handoff-3bef39966e43994152950dd821c24871cd83a1bc');fs.mkdirSync(dir,{recursive:true});
  const priorFiles={...current.files},snapshot={};
  for(const rel of nextRuntimeFiles){
   const p=path.join(dir,rel);fs.mkdirSync(path.dirname(p),{recursive:true});
