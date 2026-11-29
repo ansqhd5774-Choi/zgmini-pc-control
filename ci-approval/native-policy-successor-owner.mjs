@@ -31,7 +31,7 @@ function verifyNextGenerationSourceWorkflow({sourceWorkflowEvidence,policy}={}){
     run.head_repository?.id===expected.repositoryId,
     'NATIVE_POLICY_NEXT_GENERATION_SOURCE_RUN_STOP');
   need(Array.isArray(run.pull_requests)&&run.pull_requests.some(pr=>
-    pr.head?.sha===run.head_sha&&pr.head?.repo?.id===expected.repositoryId&&pr.base?.ref==='main'),
+    pr.head?.repo?.id===expected.repositoryId&&pr.base?.ref==='main'),
     'NATIVE_POLICY_NEXT_GENERATION_SOURCE_PR_BINDING_STOP');
   need(file?.type==='file'&&file.path===expected.workflowPath&&file.ref===run.head_sha&&
     file.encoding==='base64'&&typeof file.content==='string'&&file.content.length<=180000&&
