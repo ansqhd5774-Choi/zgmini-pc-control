@@ -9,7 +9,7 @@ function fixture({manifest=validManifest,links=1,alias=false,changed=false}={}){
  const bytes=Buffer.from(JSON.stringify(manifest));
  const stat={isFile:()=>true,isSymbolicLink:()=>false,nlink:links,size:bytes.length,dev:1,ino:2,mtimeMs:3,ctimeMs:4};
  let reads=0,closed=0;
- return {bytes,get closed(){return closed},lstatSync(p){return p.endsWith('.json')?stat:{isDirectory:()=>true,isSymbolicLink:()=>alias}},openSync(){return 7},fstatSync(){return {...stat,mtimeMs:changed&&++reads>1?9:3}},readFileSync(){return bytes},closeSync(){closed++}};
+ return {bytes,get closed(){return closed},lstatSync(p){return p.endsWith('.json')?stat:{isDirectory:()=>true,isSymbolicLink:()=>alias,dev:1,ino:3}},openSync(){return 7},fstatSync(){return {...stat,mtimeMs:changed&&++reads>1?9:3}},readFileSync(){return bytes},closeSync(){closed++}};
 }
 test('fixed observation returns only expected identifiers',()=>{
  const f=fixture(),r=inspectPolicyCas(f);
@@ -89,4 +89,17 @@ test('CAS install candidate fingerprint is deterministic and has no approval aut
  assert.notEqual(fingerprint.sha256,manifestFingerprint(files.map((f,i)=>i===0?{...f,sha256:'0'.repeat(64)}:f)).sha256);
  assert.throws(()=>manifestFingerprint([...files,files[0]]),/UPDATE_FILE_PATH_NOT_ALLOWED/);
  console.log('CAS_INSTALL_CANDIDATE_UNAPPROVED '+JSON.stringify(fingerprint));
+});
+
+test('reject post-read file identity, link count and ancestor replacement',()=>{
+ for(const key of ['ino','dev','nlink']){
+  const f=fixture(),original=f.fstatSync;let calls=0;
+  f.fstatSync=()=>{const s=original();return ++calls===2?{...s,[key]:99}:s;};
+  assert.equal(inspectPolicyCas(f).status,'STATE_UNKNOWN',key);assert.equal(f.closed,1);
+ }
+ for(const target of ['file','ancestor']){
+  const f=fixture(),original=f.lstatSync;let calls=0;
+  f.lstatSync=p=>{const s=original(p);calls++;return calls>5&&((target==='file')===p.endsWith('.json'))?{...s,ino:99}:s;};
+  assert.equal(inspectPolicyCas(f).status,'STATE_UNKNOWN',target);assert.equal(f.closed,1);
+ }
 });

@@ -9,9 +9,14 @@ const unknown=()=>({schema:'ZGMINI_CI_CONTROLLER_B_POLICY_CAS_READONLY_V1',statu
 // Source-only candidate. No CLI, network, writes or public transport.
 export function inspectPolicyCas(filesystem=fs){
  try{
-  for(const dir of ['E:/','E:/ZGmini','E:/ZGmini/automation',ROOT]){
+  const dirs=['E:/','E:/ZGmini','E:/ZGmini/automation',ROOT];
+  const ancestors=[];
+  const sameIdentity=(a,b)=>a.dev===b.dev&&a.ino===b.ino;
+  const sameFile=(a,b)=>b.isFile()&&b.nlink===1&&sameIdentity(a,b)&&a.size===b.size&&a.mtimeMs===b.mtimeMs&&a.ctimeMs===b.ctimeMs;
+  for(const dir of dirs){
    const s=filesystem.lstatSync(dir);
    if(!s.isDirectory()||s.isSymbolicLink())return unknown();
+   ancestors.push(s);
   }
   const before=filesystem.lstatSync(FILE);
   if(!before.isFile()||before.isSymbolicLink()||before.nlink!==1||before.size<1||before.size>131072)return unknown();
@@ -19,10 +24,16 @@ export function inspectPolicyCas(filesystem=fs){
   let bytes;
   try{
    const opened=filesystem.fstatSync(fd);
-   if(!opened.isFile()||opened.nlink!==1||opened.dev!==before.dev||opened.ino!==before.ino||opened.size!==before.size)return unknown();
+   if(!sameFile(before,opened))return unknown();
    bytes=filesystem.readFileSync(fd);
    const after=filesystem.fstatSync(fd);
-   if(after.size!==before.size||after.mtimeMs!==before.mtimeMs||after.ctimeMs!==before.ctimeMs)return unknown();
+   if(!sameFile(before,after))return unknown();
+   const current=filesystem.lstatSync(FILE);
+   if(current.isSymbolicLink()||!sameFile(before,current))return unknown();
+   for(let i=0;i<dirs.length;i++){
+    const currentDir=filesystem.lstatSync(dirs[i]);
+    if(!currentDir.isDirectory()||currentDir.isSymbolicLink()||!sameIdentity(ancestors[i],currentDir))return unknown();
+   }
   }finally{filesystem.closeSync(fd);}
   if(!Buffer.isBuffer(bytes)||bytes.length!==before.size)return unknown();
   const m=JSON.parse(bytes.toString('utf8')),p=m.ciControllerBPolicy;
