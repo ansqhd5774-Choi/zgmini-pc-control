@@ -26,9 +26,11 @@ export function readAuthenticatedIndependentCasRequest({run=execFileSync}={}){
   if(viewer?.id!==OWNER_ID||viewer?.login!==OWNER||
      repo?.id!==REPO_ID||repo?.full_name!==REPO||repo?.owner?.id!==OWNER_ID||repo?.private!==false)
    return {status:'BLOCKED',code:'GITHUB_READER_IDENTITY_MISMATCH',executionAuthorized:false};
-  const issues=ghJson(['repos/'+REPO+'/issues?state=open&per_page=100'],run);
-  if(!Array.isArray(issues)||issues.length>=100)
+  const pages=ghJson(['--paginate','--slurp','repos/'+REPO+'/issues?state=open&per_page=100'],run);
+  if(!Array.isArray(pages)||!pages.every(page=>Array.isArray(page))||pages.length>10)
    return {status:'BLOCKED',code:'GITHUB_ISSUE_INVENTORY_INCOMPLETE',executionAuthorized:false};
+  const issues=pages.flat();
+  if(issues.length>1000)return {status:'BLOCKED',code:'GITHUB_ISSUE_INVENTORY_INCOMPLETE',executionAuthorized:false};
   const matches=issues.filter(x=>x?.title===TITLE&&!x.pull_request);
   if(matches.length===0)return {status:'IDLE',code:'NO_REQUEST',executionAuthorized:false};
   if(matches.length!==1)return {status:'BLOCKED',code:'MULTIPLE_REQUESTS',executionAuthorized:false};
