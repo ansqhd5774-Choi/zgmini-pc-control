@@ -10,8 +10,10 @@ function checkoutTextMatchesGitObject(checkoutBytes,gitObjectBytes){
  if(!Buffer.isBuffer(checkoutBytes)||!Buffer.isBuffer(gitObjectBytes))return false;
  const text=checkoutBytes.toString('utf8');
  if(!Buffer.from(text,'utf8').equals(checkoutBytes)||/\r(?!\n)/.test(text))return false;
- // Normalize only Windows CRLF checkout conversion. Mixed/lone CR and all
- // non-EOL content differences remain a hard failure against the Git blob.
+ const hasCrlf=/\r\n/.test(text),withoutCrlf=text.replace(/\r\n/g,'');
+ // Accept uniformly LF or uniformly CRLF only. Mixed newline styles, lone CR,
+ // invalid UTF-8 and non-EOL content drift remain a hard failure.
+ if(hasCrlf&&withoutCrlf.includes('\n'))return false;
  return Buffer.from(text.replace(/\r\n/g,'\n'),'utf8').equals(gitObjectBytes);
 }
 
