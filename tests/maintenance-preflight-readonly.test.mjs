@@ -229,7 +229,9 @@ function priorFixture(fn){
   fn({root,repoRoot,startupPath,manifest,owner,proof,git});
  }finally{fs.rmSync(root,{recursive:true,force:true});}
 }
-const inertAcl=()=>({status:'ACL_OBSERVED_POLICY_UNVERIFIED',aclVerified:false,entries:[]});
+const inertAcl=()=>({status:'ACL_OBSERVED_POLICY_UNVERIFIED',aclVerified:false,
+ entries:['.','tools','receivers','leases','backups','MAINTENANCE_INSTALL.json',
+  ...nextRuntimeFiles,'startup:ZGMINI_PC_MAINTENANCE.vbs'].map(path=>({path,sha256:'a'.repeat(64)}))});
 test('pre-handoff observes the exact prior generation without authorizing writes',()=>priorFixture(x=>{
  const result=inspectPreHandoff({rootPath:x.root,repoRoot:x.repoRoot,platform:'win32',
   env:{},startupPath:x.startupPath,
@@ -306,6 +308,17 @@ test('pre-handoff rejects active install lease',()=>priorFixture(x=>{
   alive:()=>true,readGroups:()=> 'S-1-16-8192',git:x.git,acl:inertAcl});
  assert.equal(result.status,'STATE_UNKNOWN');
  assert.equal(result.reason,'ACTIVE_LEASE_OR_RECOVERY_MARKER');
+}));
+test('pre-handoff blocks when ACL observations are unavailable',()=>priorFixture(x=>{
+ const result=inspectPreHandoff({rootPath:x.root,repoRoot:x.repoRoot,platform:'win32',
+  env:{},startupPath:x.startupPath,
+  identify:()=> 'IDENTIFIED|'+x.proof.created+'|'+x.proof.session+'|'+x.proof.sid,
+  alive:()=>true,readGroups:()=> 'S-1-16-8192',git:x.git,
+  acl:()=>({status:'ACL_QUERY_UNAVAILABLE',aclVerified:false,entries:[]})});
+ assert.equal(result.status,'STATE_UNKNOWN');
+ assert.equal(result.reason,'ACL_OBSERVATION_UNAVAILABLE');
+ assert.equal(result.executionAuthorized,false);
+ assert.equal(result.operationalWrites,0);
 }));
 test('pre-handoff refuses hosted Actions and Runner contexts',()=>priorFixture(x=>{
  for(const env of [{GITHUB_ACTIONS:'true'},{RUNNER_NAME:'hosted'}]){
