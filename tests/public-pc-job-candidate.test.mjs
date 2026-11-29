@@ -363,7 +363,7 @@ test('installed-host advisory Node payload parses and its classifier pin matches
  const start=job.indexOf('Record installed A approval advisory (non-authoritative)');
  const end=job.indexOf('Stage approved read-only preimage scope',start);
  const advisory=job.slice(start,end);
- const match=advisory.match(/\\$script = @'\\r?\\n([\\s\\S]*?)\\r?\\n\\s*'@/);
+ const match=advisory.match(/\$script = @'\r?\n([\s\S]*?)\r?\n\s*'@/);
  assert.ok(match,'PowerShell here-string must contain the Node advisory source');
  const source=fs.readFileSync(new URL('../ci-approval/abc-auto-approval.mjs',import.meta.url),'utf8');
  const blob=Buffer.concat([Buffer.from('blob '+Buffer.byteLength(source)+String.fromCharCode(0)),Buffer.from(source)]);
