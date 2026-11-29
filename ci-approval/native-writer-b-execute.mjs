@@ -328,7 +328,7 @@ async function main(){
  const candidateEvidence=inspectCandidateCheckout({
   root:candidateRoot,expectedSha:auth.manifest.candidateSourceSha
  });
- if(!candidateEvidence.headMatches){
+ if(!candidateEvidence.headMatches||!candidateEvidence.gitTopLevelMatches){
   throw Object.assign(new Error('WRITER_B_CANDIDATE_DRIFT_STOP'),{
    code:'WRITER_B_CANDIDATE_DRIFT_STOP',candidateEvidence
   });
