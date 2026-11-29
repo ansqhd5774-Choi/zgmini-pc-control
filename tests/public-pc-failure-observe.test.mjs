@@ -6,3 +6,12 @@ const fixture=()=>({event:{action:'completed',repository:structuredClone(repo),w
 test('exact public run observation never authorizes PC writes',async()=>{const x=fixture();const result=await observePcFailure({...x,getRun:async(id,attempt)=>{assert.equal(id,123);assert.equal(attempt,1);return structuredClone(x.event.workflow_run)}});assert.equal(result.state,'RUN_OBSERVED_ONLY');assert.equal(result.pcOperationalWrites,0);assert.equal(result.automaticPcRetries,0)});
 test('untrusted events stop before API read',async()=>{for(const mutate of [x=>x.event.repository.id++,x=>x.event.workflow_run.actor.id++,x=>x.event.workflow_run.head_repository.id++,x=>x.env.RUNNER_ENVIRONMENT='self-hosted',x=>x.event.workflow_run.path='other.yml']){const x=fixture();mutate(x);let reads=0;assert.equal((await observePcFailure({...x,getRun:async()=>{reads++}})).state,'EVIDENCE_UNVERIFIED');assert.equal(reads,0)}});
 test('live run mismatch or API failure fails closed',async()=>{for(const getRun of [async()=>{throw Error('network')},async()=>({...fixture().event.workflow_run,run_attempt:2}),async()=>({...fixture().event.workflow_run,conclusion:'success'})])assert.equal((await observePcFailure({...fixture(),getRun})).state,'EVIDENCE_UNVERIFIED')});
+
+import {classifyPublicPcSummary} from '../agent-handoff/public-pc-failure-observe.mjs';
+test('redacted public summary never authorizes incident even when failure',()=>{
+ const context={runId:123,attempt:1,seat:5};
+ const report={schema:'ZGMINI_PC_RESULT_V1',jobId:'run-123-1-seat-5',seat:5,status:'FAIL',code:'PUBLIC_RESULT_CODE_REDACTED',reportTransfer:{status:'SUMMARY_ONLY',code:'PUBLIC_REPOSITORY_REDACTED'}};
+ assert.equal(classifyPublicPcSummary(report,context).state,'PUBLIC_SUMMARY_ONLY');
+ assert.equal(classifyPublicPcSummary(report,context).incidentAuthorized,false);
+ assert.equal(classifyPublicPcSummary({...report,seat:4},context).state,'EVIDENCE_UNVERIFIED');
+});
