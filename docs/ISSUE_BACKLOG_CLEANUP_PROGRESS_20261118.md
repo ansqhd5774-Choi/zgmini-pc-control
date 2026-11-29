@@ -940,3 +940,12 @@ Issue 정정 댓글: https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues
 - PR #4825: W05 exact-head source CI and Intake passed; review/owner disposition remains. PR #4823: handoff 32/32, Preflight 49/49 and Intake suites passed; Draft/HOLD and candidate manifest approved=false. PR #4802: 12 ahead / 11 behind Main, prior tests stale; keep OPEN. PR #4801: exact-head source suites passed but approved live ACL pin and host CAS receipt absent; keep OPEN. PR #4770/#4717 remain stale diverged Drafts owned by other workflows; PR #4824 is the automation branch sync; none were modified.
 - Batch result: this latest-created search set (11 Issues / 9 PRs) was lifecycle-triaged. Two existing PR branches were advanced or corrected and original Issue/PR threads updated. Issue close 0, PR merge 0, operational PC/Runner/ACL/Writer/Controller/Publisher/Actions-variable/schedule/DB/D1 changes 0, consumed-request replay 0. No item was closed without its actual completion evidence.
 - Next actions: obtain the applicable merge/Owner decisions for #4827/#4826, complete the remaining #4654 workflow disposition matrix and authorized #4653 classic protection readback. Feature owners' PC execution remains outside this lifecycle batch.
+
+
+### 2026-11-30 KST — PR #4827 subsequent exact-head readback
+
+- PR branch advanced after the previous lifecycle update with commit `0adfb973c206fbd776d5c271819af335a4f557e2`, adding an independent regression that pins all observed DACL ACE literals and operator SID. The earlier 714c4eb exact-head test results are historical for that SHA; they are not used to represent the newer HEAD.
+- Current PR #4827 HEAD: `0adfb973c206fbd776d5c271819af335a4f557e2`, Main +7 / -0.
+- Current exact-head Windows Source Run `46287311913`: SUCCESS, 54/54 PASS / 0 FAIL / 0 SKIP.
+- Current exact-head Intake Run `46287311897`: SUCCESS; focused 501 / 496 PASS / 0 FAIL / 5 SKIP; Controller evidence 210/210 PASS; Maintenance Preflight 54/54 PASS / 0 FAIL / 0 SKIP.
+- Both job logs read back; the added literal-pinning test passed on Windows and Intake. PR comment `7259403811`, Issue #4734 comment `7259405435`. PR remains OPEN pending its scoped review/merge decision; no live operator-host mutation or installation.
