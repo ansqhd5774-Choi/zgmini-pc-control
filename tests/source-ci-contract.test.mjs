@@ -89,12 +89,11 @@ test('empty and unsafe paths fail closed',()=>{
  for(const paths of [[],null,['../secret'],['/tmp/x']]){const x=classifySourceChangeImpact(paths);assert.equal(x.valid,false);assert.equal(x.requiresSourceCI,true);assert.equal(x.requiresApprovalReview,true);}
 });
 
-test('focused regression workflow ignores docs only and keeps workflow/config paths active',async()=>{
+test('focused regression workflow always runs on pull requests until docs-only evidence has a separate resolver contract',async()=>{
  const {readFileSync}=await import('node:fs');
  const workflow=readFileSync(new URL('../.github/workflows/intake-focused-regression.yml',import.meta.url),'utf8');
- assert.ok(workflow.includes('pull_request:'));assert.ok(workflow.includes('paths-ignore:'));
- for(const pattern of ['docs/**','README.*','LICENSE','NOTICE'])assert.ok(workflow.includes(pattern));
- for(const pattern of ['**/*.md','**/*.mdx','**/*.rst','**/*.txt'])assert.ok(!workflow.includes(pattern));
+ assert.ok(workflow.includes('pull_request:'));assert.ok(!workflow.includes('paths-ignore:'));
+
  assert.ok(!workflow.includes('controller/**'));
  assert.ok(!workflow.includes('config/**'));
  assert.ok(!workflow.includes('.github/workflows/**'));
