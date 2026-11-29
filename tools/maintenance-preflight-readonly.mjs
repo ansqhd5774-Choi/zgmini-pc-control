@@ -63,6 +63,7 @@ function completeAclObservation(value){
  return value?.status==='ACL_POLICY_VERIFIED'&&value.aclVerified===true
   &&value.baselineId===APPROVED_MAINTENANCE_ACL_BASELINE.baselineId
   &&value.baselineSha256===APPROVED_MAINTENANCE_ACL_BASELINE.policySha256
+  &&value.operatorSid===APPROVED_MAINTENANCE_ACL_BASELINE.approvedBySid
   &&Number.isSafeInteger(value.objectsVerified)&&value.objectsVerified>0
   &&value.aceEntriesVerified===value.objectsVerified*2+30
   &&value.startupTargetsVerified===7
