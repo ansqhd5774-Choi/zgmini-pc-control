@@ -11,10 +11,11 @@ export function createPublicNativeWriterBReadPorts({token,fetchImpl=fetch}={}){
  return Object.freeze({
   getWorkflow:path=>{if(path!=='.github/workflows/ci-approved-writer-b-once.yml')throw Error('WORKFLOW_SCOPE_DENIED');return get('actions/workflows/ci-approved-writer-b-once.yml');},
   getRun:(id,attempt)=>get(runPath(id,attempt)),
-  getJobs:async(id,attempt)=>{const j=await get(runPath(id,attempt)+'/jobs?per_page=100');if(j.total_count!==1||!Array.isArray(j.jobs)||j.jobs.length!==1)throw Error('JOBS_INCOMPLETE');return j.jobs;}
+  getJobs:async(id,attempt)=>{const j=await get(runPath(id,attempt)+'/jobs?per_page=100');if(j.total_count!==1||!Array.isArray(j.jobs)||j.jobs.length!==1)throw Error('JOBS_INCOMPLETE');return j.jobs;},
+  getArtifacts:async id=>{if(!Number.isSafeInteger(id)||id<1)throw Error('ARTIFACT_SCOPE_DENIED');const a=await get('actions/runs/'+id+'/artifacts?per_page=100');if(!Number.isSafeInteger(a.total_count)||!Array.isArray(a.artifacts)||a.total_count!==a.artifacts.length)throw Error('ARTIFACT_INVENTORY_INCOMPLETE');return a;}
  });
 }
 export async function observePublicNativeWriterBWithGithub({event,env=process.env,fetchImpl}={}){
  try{return await observePublicNativeWriterB({event,env,...createPublicNativeWriterBReadPorts({token:env.GITHUB_TOKEN,fetchImpl})});}
- catch{return {state:'EVIDENCE_UNVERIFIED',incidentAuthorized:false,pcOperationalWrites:0,automaticPcRetries:0};}
+ catch{return {state:'EVIDENCE_UNVERIFIED',incidentAuthorized:false,pcOperationalWrites:0,automaticPcRetries:0,artifactContentVerified:false,installationVerified:false};}
 }
