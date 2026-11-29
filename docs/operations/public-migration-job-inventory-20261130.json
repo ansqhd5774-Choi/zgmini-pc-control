@@ -6,9 +6,9 @@
     "workflowFileCount": 79
   },
   "summary": {
-    "workflowFilesInspected": 60,
-    "workflowFilesRemaining": 19,
-    "jobsInspected": 85,
+    "workflowFilesInspected": 70,
+    "workflowFilesRemaining": 9,
+    "jobsInspected": 95,
     "status": "IN_PROGRESS"
   },
   "workflows": [
@@ -1560,6 +1560,196 @@
           "persistCredentialsFalse": true,
           "privateGuard": false,
           "publicGuard": true,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/public-native-writer-b-observe-source-ci.yml",
+      "blobSha": "3eacb85221cbd73c877da766ed88db6367c26efb",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "regression",
+          "runner": "ubuntu-24.04",
+          "gate": "github.event.repository.private == false && github.event.repository.id == 1442936296 && github.event.pull_request.head.repo.id == 1442936296 && github.event.pull_request.user.id == 327938088",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": false,
+          "publicGuard": true,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/public-native-writer-b-run-observation.yml",
+      "blobSha": "564c4f01c9358c40dffa95f9afef0a1b3dd6f14e",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "observe",
+          "runner": "ubuntu-24.04",
+          "gate": ">-",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": false,
+          "publicGuard": true,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/public-observer-runner-env-source-ci.yml",
+      "blobSha": "b71b05a5af82bfb44494b2a699c478b9d5b492ad",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "regression",
+          "runner": "ubuntu-24.04",
+          "gate": "github.event.repository.private == false && github.event.repository.id == 1442936296 && github.event.pull_request.head.repo.id == 1442936296 && github.event.pull_request.user.id == 327938088",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": false,
+          "publicGuard": true,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/public-pc-failure-observe-source-ci.yml",
+      "blobSha": "fb19b29c3e4b1beeedf146624b129389899746cb",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "regression",
+          "runner": "ubuntu-24.04",
+          "gate": ">-",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": false,
+          "publicGuard": true,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/public-pc-failure-run-observation.yml",
+      "blobSha": "bd854a5a275b074005660cfb28c9993da3ff045d",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "observe",
+          "runner": "ubuntu-24.04",
+          "gate": ">-",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": false,
+          "publicGuard": true,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/public-source-ci-windows-migration-tests.yml",
+      "blobSha": "0aa0a1d3ad5c001727dd4e2f5f7330bba3d8598c",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "workflow-boundaries",
+          "runner": "ubuntu-24.04",
+          "gate": ">-",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": false,
+          "publicGuard": true,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/public-writer-b-failure-observe-source-ci.yml",
+      "blobSha": "2cd1b1c14b5c9102979ce806d3a5832c273a570c",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "regression",
+          "runner": "ubuntu-24.04",
+          "gate": "github.event.repository.private == false && github.event.repository.id == 1442936296 && github.event.pull_request.head.repo.id == 1442936296 && github.event.pull_request.user.id == 327938088",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": false,
+          "publicGuard": true,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/public-writer-b-run-observation.yml",
+      "blobSha": "dfe01a36026032d34c163d1690a7b4091ef7ced9",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "observe",
+          "runner": "ubuntu-24.04",
+          "gate": ">-",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": false,
+          "publicGuard": true,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/sec-core-fourfile-writer-b-ci.yml",
+      "blobSha": "c57d635b0623cad7c2ba421104ce25e65835f9c8",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "source-contract",
+          "runner": "ubuntu-latest",
+          "gate": "not-static-or-multiline",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": false,
+          "publicGuard": false,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/sec-core-structural-insert-test.yml",
+      "blobSha": "33101f49110b08e89eed8cc765ba9b8b4d8964f4",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "source-only",
+          "runner": "ubuntu-latest",
+          "gate": "not-static-or-multiline",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": false,
+          "publicGuard": false,
           "classification": "UNCLASSIFIED"
         }
       ]
