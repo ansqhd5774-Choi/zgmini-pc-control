@@ -71,6 +71,14 @@ export function inspect(rootPath,io=fs,startupPath=null,identify=null,backupPath
    const allowed=new Set([...nextRuntimeFiles,'MAINTENANCE_INSTALL.json','startup.vbs']);
    const entries=Object.entries(snapshot);
    if(entries.length!==nextRuntimeFiles.length+2||entries.some(([rel,digest])=>!allowed.has(rel)||!sha64(digest)))return result;
+   // A self-consistent backup is not necessarily the backup of THIS installed
+   // generation. Bind every snapshot digest to the live install manifest and
+   // startup pin before reporting it verified.
+   if(!sha64(m.startupSha256)||!sha64(m.files?.[nextRuntimeFiles[0]]))return result;
+   const expected=new Map(nextRuntimeFiles.map(rel=>[rel,m.files[rel]]));
+   expected.set('MAINTENANCE_INSTALL.json',hash(bytes));
+   expected.set('startup.vbs',m.startupSha256);
+   if(entries.some(([rel,digest])=>expected.get(rel)!==digest))return result;
    for(const [rel,digest] of entries){
     requireDirectInstalledFiles(backupPath,[rel],io);
     if(hash(io.readFileSync(path.join(backupPath,rel)))!==digest)return result;
