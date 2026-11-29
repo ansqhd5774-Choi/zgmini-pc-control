@@ -87,30 +87,39 @@ export function resolveBackupPath(rootPath,io=fs){
 }
 export function inspect(rootPath,io=fs,startupPath=null,identify=null,backupPath=null){
  const result={schema:'ZGMINI_MAINTENANCE_PREFLIGHT_READONLY_V1',status:'STATE_UNKNOWN',executionAuthorized:false,operationalWrites:0,receiverVerified:false,aclVerified:false,backupVerified:false,startupVerified:false};
+ let stage='ROOT_FILE_DIRECTNESS';
  try{
   const name='MAINTENANCE_INSTALL.json';
+  stage='FINAL_RUNTIME_READBACK';
   requireDirectInstalledFiles(rootPath,[name,...nextRuntimeFiles],io);
   const read=rel=>io.readFileSync(path.join(rootPath,rel));
+  stage='MANIFEST_READ';
   const stat=io.lstatSync(path.join(rootPath,name));
   if(stat.size<1||stat.size>131072)return result;
   const bytes=read(name);
   if(bytes.length!==stat.size)return result;
   const m=JSON.parse(bytes.toString('utf8'));
   if(m.schema!=='ZGMINI_PC_MAINTENANCE_INSTALL_V1')return result;
+  stage='APPROVED_IDENTITY';
   requireApprovedInstallIdentity(m);
+  stage='RUNTIME_HASHES';
   if(!nextRuntimeFiles.every(rel=>sha64(m.files[rel])&&hash(read(rel))===m.files[rel]))return result;
   // Handoff journals are trust-boundary inputs too: reject symlinked or hardlinked
   // journal files before the shared helper reads them, otherwise an external
   // PASS record could mask an unfinished in-root handoff.
+  stage='HANDOFF_JOURNAL_GUARD';
   for(const journal of io.readdirSync(rootPath).filter(name=>/^handoff-[a-f0-9]{40}\.json$/.test(name))){
    requireDirectInstalledFiles(rootPath,[journal],io);
   }
+  stage='HANDOFF_JOURNAL_STATUS';
   requireNoUnfinishedHandoff(rootPath,io);
+  stage='LEASE_AND_RECOVERY_MARKERS';
   for(const rel of ['leases/controller-install','leases/receiver/RECOVERY_REQUIRED.json','HANDOFF_RECEIVER_PROBE_GUARD.json','STOP_REQUEST.json']){
    try{io.lstatSync(path.join(rootPath,rel));return result;}catch(e){if(e?.code!=='ENOENT')return result;}
   }
   requireDirectInstalledFiles(rootPath,[name,...nextRuntimeFiles],io);
   if(!read(name).equals(bytes)||!nextRuntimeFiles.every(rel=>hash(read(rel))===m.files[rel]))return result;
+  stage='STARTUP_VERIFICATION';
   if(startupPath!==null){
    requireDirectInstalledFiles(path.dirname(startupPath),[path.basename(startupPath)],io);
    requireOriginalStartupBytes(m,io.readFileSync(startupPath));
@@ -119,6 +128,7 @@ export function inspect(rootPath,io=fs,startupPath=null,identify=null,backupPath
    if(!read(name).equals(bytes))return result;
    result.startupVerified=true;
   }
+  stage='BACKUP_VERIFICATION';
   if(backupPath!==null){
    const snapshotPath=path.join(backupPath,'SNAPSHOT.json');
    requireDirectInstalledFiles(backupPath,['SNAPSHOT.json'],io);
@@ -162,6 +172,7 @@ export function inspect(rootPath,io=fs,startupPath=null,identify=null,backupPath
       !io.readFileSync(snapshotPath).equals(snapshotBytes))return result;
    result.backupVerified=true;
   }
+  stage='RECEIVER_VERIFICATION';
   if(identify!==null){
    const ownerRel='leases/receiver/owner.json';
    requireDirectInstalledFiles(rootPath,[ownerRel],io);
@@ -180,7 +191,7 @@ export function inspect(rootPath,io=fs,startupPath=null,identify=null,backupPath
  }catch(error){
   const reason=error?.code??error?.message;
   result.reason=typeof reason==='string'&&/^[A-Z][A-Z0-9_]{2,90}$/.test(reason)
-   ?reason:'PREFLIGHT_OBSERVATION_FAILED';
+   ?reason:stage;
   return result;
  }
 }
