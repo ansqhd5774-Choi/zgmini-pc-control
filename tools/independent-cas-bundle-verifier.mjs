@@ -6,7 +6,6 @@ export const independentCasFiles=Object.freeze([
  'tools/independent-cas-contract.mjs',
  'tools/independent-cas-installed-bytes.mjs',
  'tools/independent-cas-projection.mjs',
- 'tools/independent-cas-bundle-verifier.mjs',
  'tools/independent-cas-watchdog-runtime.mjs',
  'tools/independent-cas-intake.mjs',
  'tools/independent-cas-watchdog-adapter.mjs',
@@ -32,7 +31,7 @@ export function verifyIndependentCasBundle({root,manifest,expectedManifestSha256
    expected.set(entry.path,entry.sha256);
   }
   for(const [relative,digest] of expected){
-   const rootStat=io.lstatSync(root);
+   const rootStat=fs.lstatSync(root);
    if(!rootStat.isDirectory()||rootStat.isSymbolicLink())return blocked('BUNDLE_ROOT_INVALID');
    const target=path.join(root,relative);
    const rel=path.relative(root,target);
