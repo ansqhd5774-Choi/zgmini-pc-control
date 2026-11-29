@@ -85,6 +85,30 @@ test('backup snapshot verifies prior generation against archived manifest and ta
 }));
 test('backup drift rejected',()=>fixture(root=>{const dir=path.join(root,'backup');fs.mkdirSync(dir);const snapshot={};for(const rel of [...nextRuntimeFiles,'MAINTENANCE_INSTALL.json','startup.vbs']){const p=path.join(dir,rel);fs.mkdirSync(path.dirname(p),{recursive:true});fs.writeFileSync(p,rel);snapshot[rel]=hash(rel)}fs.writeFileSync(path.join(dir,'SNAPSHOT.json'),JSON.stringify(snapshot));fs.appendFileSync(path.join(dir,nextRuntimeFiles[0]),'drift');assert.equal(inspect(root,fs,null,null,dir).backupVerified,false)}));
 
+test('approved DACL policy literals remain pinned to Owner-reviewed ACEs and operator SID',()=>{
+ const directoryAces=[
+  'NT AUTHORITY\\SYSTEM:(I)(OI)(CI)(F)',
+  'PC\\c06:(I)(OI)(CI)(F)'
+ ].sort();
+ const fileAces=[
+  'NT AUTHORITY\\SYSTEM:(I)(F)',
+  'PC\\c06:(I)(F)'
+ ].sort();
+ const startupAces=[
+  'PC\\CodexSandboxUsers:(I)(RX)',
+  'NT AUTHORITY\\SYSTEM:(I)(F)',
+  'BUILTIN\\Administrators:(I)(F)',
+  'PC\\c06:(I)(F)'
+ ].sort();
+ const expected=[
+  ...['.','tools','receivers','leases','backups'].map(label=>[label,directoryAces]),
+  ...['MAINTENANCE_INSTALL.json',...nextRuntimeFiles].map(label=>[label,fileAces]),
+  ['startup:ZGMINI_PC_MAINTENANCE.vbs',startupAces]
+ ];
+ assert.deepEqual(approvedMaintenanceAclPolicy.targets.map(x=>[x.label,[...x.aces].sort()]),expected);
+ assert.equal(approvedMaintenanceAclPolicy.operatorAccount,'PC\\c06');
+ assert.equal(approvedMaintenanceAclPolicy.operatorSid,'S-1-5-21-1827498423-240436441-3347350340-1001');
+});
 test('ACL policy verifies exact principal rights and inheritance on all 14 targets',()=>fixture(root=>{
  for(const rel of ['receivers','leases','backups'])fs.mkdirSync(path.join(root,rel),{recursive:true});
  const startup=path.join(root,'startup.vbs'),calls=[];
