@@ -29,10 +29,13 @@
     "checkoutJobs": 103,
     "checkoutPersistCredentialsFalse": 103,
     "permissionsExplicitJobs": 34,
-    "classificationStatus": "STATIC_FIELDS_EXTRACTED_ONLY",
+    "classificationStatus": "STATIC_EXTRACTION_COMPLETE; MANUAL_SECURITY_REVIEW_IN_PROGRESS",
     "finalClassificationJobs": 0,
     "manualReviewRequired": 105,
-    "warning": "Static YAML extraction is not a final security classification. Called scripts, nested reusable workflows, token scopes, runner groups and event provenance remain to be audited."
+    "warning": "Static YAML extraction is not a final security classification. Called scripts, nested reusable workflows, token scopes, runner groups and event provenance remain to be audited.",
+    "reviewedExceptions": 4,
+    "selfHostedJobsWithoutLiteralPrivateGuard": 4,
+    "preliminarySecurityDisposition": "3 Owner/fixed-scope candidate paths requiring runner/host admin proof; 1 Wide Scout scheduled isolated-host path held for runner and schedule readback"
   },
   "workflows": [
     {
@@ -88,7 +91,13 @@
           "persistCredentialsFalse": true,
           "privateGuard": false,
           "publicGuard": false,
-          "classification": "UNCLASSIFIED"
+          "classification": "UNCLASSIFIED",
+          "manualReview": {
+            "status": "REVIEWED_SOURCE_GATE_DEPENDENCY",
+            "candidateDisposition": "PUB-OWNER-FIXED_CANDIDATE",
+            "evidence": "needs.verify-and-select-candidates.result == success; predecessor job authenticates repo identity, Owner actor, visibility/owner ID, and allows only Owner workflow_dispatch or main push. This dependent job has read-only contents/issues/pull-requests permissions.",
+            "remaining": "Confirm isolated runner label is bound only to intended low-privilege spare host; verify actual repository runner group."
+          }
         }
       ]
     },
@@ -272,7 +281,14 @@
           "persistCredentialsFalse": true,
           "privateGuard": false,
           "publicGuard": false,
-          "classification": "UNCLASSIFIED"
+          "classification": "UNCLASSIFIED",
+          "manualReview": {
+            "status": "REVIEW_REQUIRED",
+            "candidateDisposition": "UNKNOWN/HOLD",
+            "evidence": "No literal repository.private guard. Fixed main ref; schedule or Owner workflow_dispatch; issues:labeled requires Owner-authored Issue, Owner actor, exact label, open state, and repository contract in wide-scout-runner. Runner is self-hosted isolated label; runner code performs GitHub-only monitoring and writes bounded bot summary issues.",
+            "risks": "Scheduled path is allowed on Public without an Owner actor condition; token includes issues:write. No PR checkout trigger. The actual runner binding/segregation is not readable through current connection.",
+            "requiredProof": "Admin readback for runner group/labels/host identity and Actions schedule enabled state; confirm isolated runner has no PC/Writer/Controller authority; inspect remaining runner module and regression coverage."
+          }
         }
       ]
     },
@@ -1267,7 +1283,13 @@
           "persistCredentialsFalse": false,
           "privateGuard": false,
           "publicGuard": true,
-          "classification": "UNCLASSIFIED"
+          "classification": "UNCLASSIFIED",
+          "manualReview": {
+            "status": "REVIEWED_SOURCE_AUTHORIZATION_SHAPE",
+            "candidateDisposition": "PUB-OWNER-FIXED_PENDING_HOST_PROOF",
+            "evidence": "Public visibility, fixed repository/owner IDs, exact main workflow_ref, attempt 1, Owner actor/sender/Issue author IDs, exact Issue title/label, no PR, and installed Controller hash verification precede host execution. Public observer is GitHub-hosted and source-only.",
+            "requiredProof": "Negative external Issue/Fork regression tests, exact installed Controller/host readback and claim/receipt evidence. Do not infer live authorization from YAML or source candidate."
+          }
         },
         {
           "jobId": "public-readonly-intake",
@@ -1362,7 +1384,13 @@
           "persistCredentialsFalse": true,
           "privateGuard": false,
           "publicGuard": true,
-          "classification": "UNCLASSIFIED"
+          "classification": "UNCLASSIFIED",
+          "manualReview": {
+            "status": "REVIEWED_SOURCE_AUTHORIZATION_SHAPE",
+            "candidateDisposition": "PUB-OWNER-FIXED_READONLY_PENDING_RUNNER_PROOF",
+            "evidence": "Public issue path requires fixed repo/owner IDs, Public visibility, Owner actor/Issue author ID, exact Issue title, attempt 1. Script further requires Owner sender ID, opened event, exact body, fixed source SHA, exact spare runner name and host, and only reads host state then posts a sanitized result.",
+            "requiredProof": "Admin readback proving the isolated runner name maps exclusively to the expected spare host, and verify that no repository/group runner reassignment weakens this boundary."
+          }
         }
       ]
     },
