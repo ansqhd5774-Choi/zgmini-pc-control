@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import {execFileSync} from 'node:child_process';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
@@ -8,6 +9,17 @@ const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
 const sha40=v=>typeof v==='string'&&/^[a-f0-9]{40}$/.test(v);
 const sha64=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
 const root='E:/ZGmini/automation/pc-maintenance';
+export function identifyWindowsReceiver(pid,io=fs,exec=execFileSync){
+ if(!Number.isSafeInteger(pid)||pid<1||pid>2147483647)throw Error('INVALID_PID');
+ const rel='tools/maintenance-ancestry.vbs';
+ requireDirectInstalledFiles(root,[rel],io);
+ const helper=path.join(root,rel);
+ if(hash(io.readFileSync(helper))!=='0af210b7003347a6c0ee6dcde20c1e74ecb3a8cbcfc9a9a6667702c7d794c516')throw Error('HELPER_PIN_MISMATCH');
+ const output=exec('C:/Windows/System32/cscript.exe',['//NoLogo',helper,'IDENTIFY',String(pid)],{encoding:'utf8',windowsHide:true,timeout:10000,maxBuffer:4096});
+ requireDirectInstalledFiles(root,[rel],io);
+ if(hash(io.readFileSync(helper))!=='0af210b7003347a6c0ee6dcde20c1e74ecb3a8cbcfc9a9a6667702c7d794c516')throw Error('HELPER_PIN_MISMATCH');
+ return output;
+}
 export function inspect(rootPath,io=fs,startupPath=null,identify=null){
  const result={schema:'ZGMINI_MAINTENANCE_PREFLIGHT_READONLY_V1',status:'STATE_UNKNOWN',executionAuthorized:false,operationalWrites:0,receiverVerified:false,aclVerified:false,backupVerified:false,startupVerified:false};
  try{
@@ -51,7 +63,7 @@ export function inspect(rootPath,io=fs,startupPath=null,identify=null){
  }catch{return result;}
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
- const result=process.platform==='win32'&&process.argv.length===2&&process.env.APPDATA&&path.isAbsolute(process.env.APPDATA)?inspect(root,fs,path.join(process.env.APPDATA,'Microsoft/Windows/Start Menu/Programs/Startup/ZGMINI_PC_MAINTENANCE.vbs')):{status:'STATE_UNKNOWN',executionAuthorized:false,operationalWrites:0};
+ const result=process.platform==='win32'&&!process.env.GITHUB_ACTIONS&&!process.env.RUNNER_NAME&&process.argv.length===2&&process.env.APPDATA&&path.isAbsolute(process.env.APPDATA)?inspect(root,fs,path.join(process.env.APPDATA,'Microsoft/Windows/Start Menu/Programs/Startup/ZGMINI_PC_MAINTENANCE.vbs'),identifyWindowsReceiver):{status:'STATE_UNKNOWN',executionAuthorized:false,operationalWrites:0};
  console.log(JSON.stringify(result));
  process.exitCode=result.status==='FILES_OBSERVED'?0:1;
 }
