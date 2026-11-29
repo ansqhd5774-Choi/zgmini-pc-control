@@ -120,5 +120,5 @@ test('backup file drift during observation is rejected',()=>fixture(root=>{
  }});
  const result=inspect(root,io,null,null,dir);
  assert.equal(result.backupVerified,false);
- assert.equal(result.status,'FILES_OBSERVED');
+ assert.equal(result.status,'STATE_UNKNOWN');
 }));
