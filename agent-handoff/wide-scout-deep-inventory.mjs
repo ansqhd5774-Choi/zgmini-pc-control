@@ -159,6 +159,8 @@ export async function collectSevenDayInventory(now, request, limits = {}) {
   if (checkpoint) {
     partitions.push(...checkpoint.partitions);
     for (const row of checkpoint.verifiedItems) { items.push(row); ids.add(row.id); verifiedIds.add(row.id); }
+    rowsSeen = items.length;
+    if (rowsSeen > maxRuns) fail('RUN_BUDGET_EXCEEDED');
     for (const window of checkpoint.uncoveredWindows) pendingWindows.set(windowKey(Date.parse(window.from), Date.parse(window.to)), {from:Date.parse(window.from),to:Date.parse(window.to),depth:window.depth});
   }
   const windowKey = (from, to) => from + ':' + to;
