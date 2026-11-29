@@ -92,6 +92,54 @@ jobs:
         id: installed_controller
         run: >-
           "E:\ZGmini\runtime\node.exe" -e "try{const f=require('node:fs'),c=require('node:crypto'),r='E:/ZGmini/automation/pc-control';const ht=f.lstatSync(r+'/host.json');if(!ht.isFile()||ht.isSymbolicLink())process.exit(2);const h=JSON.parse(f.readFileSync(r+'/host.json','utf8'));const p={'controller/common.mjs':'9e940a92c0f3ac332ba4d8a5d52b4bac0d647340bdb30863e2628b5b70d27083','controller/entry.mjs':'1874aa1b0b9c6ce109a15737a608a711b81aecb7e3bdcc475032be8b54c1dca7','controller/preimage-manifest-stager.mjs':'806950791803cfc9a1fb387dfdbc4b74757304c48df20e90a2d9b76d52c8cf10','controller/upload.mjs':'a0a6065c7f2fd8f816e6b0a9efd9e7aba14e990bd0336aadc6b0be74baaefe8e'};const next='cde1dd372210e4658ae348cb9e2577967cb11634',lineage='d3764580fdb08ecddd5f9b1064051eec30f90492';const s6='66b8a66c6112441576917e0ac9fbe4d39cbd5eea',s6fix='ee8d8ea8fc7f29a64fb3636f4280e5c6ba51a5c9',s6fix2='15c109dcc2e64a9d2d443f50efc7fe4ce06ff807';if(h.controllerSourceSha!==s6&&h.controllerSourceSha!==s6fix&&h.controllerSourceSha!==s6fix2&&h.controllerSourceSha!==next&&h.controllerSourceSha!==lineage){if(h.controllerSourceSha!=='555f95708984580cd7d5a0fd05a80b718e867710')process.exit(2);}if(h.controllerSourceSha===next||h.controllerSourceSha===lineage){p['controller/operations.mjs']=h.controllerSourceSha===lineage?'6c0441108c244d1d5dd58e7793b785a371169a9d96b69e606200d905e8f59966':'0507663515206b97bb2cad72a2b3fb19032d5ab0f3c2bdd1305eaa6d225d5375';p['config/operations.json']='177cb15b40ca34fc415a091bf93f8f6ac6d607ce4d6f7f429a77d73c8abdcccf';}if(h.controllerSourceSha===s6||h.controllerSourceSha===s6fix||h.controllerSourceSha===s6fix2){p['controller/operations.mjs']='d8d26f2ff7e0740676a2be3d25a35bd3799ab8d08b4f82d4d7426b9a89942631';p['config/operations.json']='95873e17a8e0d44be78b7353f99c99288500a2566cf7b1708ff51c463abaf32c';p['controller/s6-journal-readonly.mjs']=(h.controllerSourceSha===s6fix||h.controllerSourceSha===s6fix2)?'79a0480ac66454829bd7cfe6fb93d2a3fd3c57371c1ea2537f58e92624af4a52':'0801332a91641be02ca62f9237e9b8fc01b052651ac99caa07044b305351b46d';}if(!h.controllerFiles||typeof h.controllerFiles!=='object'||Array.isArray(h.controllerFiles))process.exit(2);for(const [n,d] of Object.entries(p)){if(h.controllerFiles[n]!==d)process.exit(2);const t=f.lstatSync(r+'/'+n);if(!t.isFile()||t.isSymbolicLink())process.exit(2);if(c.createHash('sha256').update(f.readFileSync(r+'/'+n)).digest('hex')!==d)process.exit(2)}}catch{process.exitCode=2}"
+      - name: Record installed A approval advisory (non-authoritative)
+        if: steps.installed_controller.outcome == 'success'
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $script = @'
+          const fs=require('node:fs');
+          const emit=(receipt)=>{
+            const line=JSON.stringify(receipt);
+            console.log(line);
+            if(process.env.GITHUB_STEP_SUMMARY)fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,
+              '\n### A approval advisory\n\n'+line+'\n',{encoding:'utf8'});
+          };
+          (async()=>{
+            const path=require('node:path'),crypto=require('node:crypto');
+            const root='E:/ZGmini/automation/pc-control';
+            const host=JSON.parse(fs.readFileSync(path.join(root,'host.json'),'utf8'));
+            const policyBytes=fs.readFileSync(path.join(root,'config/operations.json'));
+            const policy=JSON.parse(policyBytes.toString('utf8'));
+            const required=['config/operations.json','controller/common.mjs','controller/engine.mjs','controller/entry.mjs','controller/fear-greed-archive-readonly.mjs','controller/operations.mjs','controller/supervisor.mjs','controller/upload.mjs','controller/worker.mjs'];
+            const files=Object.entries(host.controllerFiles||{});
+            if(!/^[a-f0-9]{40}$/.test(host.controllerSourceSha||'')||!required.every(x=>/^[a-f0-9]{64}$/.test(host.controllerFiles?.[x]||''))||!files.every(([rel,sha])=>/^(controller\/[a-z0-9-]+\.mjs|config\/operations\.json)$/.test(rel)&&/^[a-f0-9]{64}$/.test(sha)))throw Error('HOST_MANIFEST_INVALID');
+            for(const [rel,sha] of files){const actual=crypto.createHash('sha256').update(fs.readFileSync(path.join(root,...rel.split('/')))).digest('hex');if(actual!==sha)throw Error('HOST_SOURCE_DRIFT');}
+            const classifierUrl='https://raw.githubusercontent.com/ansqhd5774-Choi/zgmini-pc-control/fe49c469af75cefa0353dc3cdd33c8eae2374d25/ci-approval/abc-auto-approval.mjs';
+            const response=await fetch(classifierUrl,{redirect:'error'});if(!response.ok)throw Error('CLASSIFIER_FETCH_FAILED');
+            const source=await response.text();
+            const blob=Buffer.concat([Buffer.from('blob '+Buffer.byteLength(source)+String.fromCharCode(0)),Buffer.from(source)]);
+            if(crypto.createHash('sha1').update(blob).digest('hex')!=='99a80bfaf8f7eef91b20d187544a2ab74d2f7937')throw Error('CLASSIFIER_PIN_MISMATCH');
+            const {classifyAutomaticApproval}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
+            const common=await import(require('node:url').pathToFileURL(path.join(root,'controller/common.mjs')).href);
+            const event=JSON.parse(fs.readFileSync(process.env.GITHUB_EVENT_PATH,'utf8'));
+            const attested=common.attestOwnerPcJobEvent(event,process.env,policy);
+            if(!policy.allowedActors.includes(process.env.GITHUB_ACTOR))throw Error('ACTOR_NOT_ALLOWED');
+            const request=common.validateRequest(JSON.parse(event.issue.body),policy);
+            if(request.sourceRepository!==policy.sourceRepository||request.sourceBranch!=='main')throw Error('A_FIXED_SCOPE_NOT_PROVEN');
+            if(request.operation==='employment-r6-candidate-stage-readonly'&&(request.pit0605Raw===true||request.pit0408Private===true))throw Error('A_READONLY_EFFECT_NOT_ALLOWED');
+            common.assertSupervisorOwner(root,host);
+            const operation=policy.operations[request.operation];
+            const policySha=crypto.createHash('sha256').update(policyBytes).digest('hex');
+            const policyMatch=host.controllerFiles['config/operations.json']===policySha;
+            const decision=classifyAutomaticApproval({class:'A',allowlisted:operation?.grade==='A',registeredHost:true,authenticated:attested.ownerVerified===true,policyMatch,readOnly:operation?.grade==='A'&&policy.mutationsEnabled===false&&policy.maxAutomaticRetries===0,fixedScope:true,callerControlledTarget:false});
+            emit({advisoryOnly:true,executionAuthorized:false,decision:decision.decision,reason:decision.reason,executionCount:decision.executionCount,operation:request.operation,registeredHost:true,hostManifestVerified:true,ownerEventVerified:attested.ownerVerified===true,supervisorOwnerVerified:true,installedPolicyHashMatch:policyMatch,readOnly:operation?.grade==='A'&&policy.mutationsEnabled===false&&policy.maxAutomaticRetries===0});
+          })().catch(()=>{
+            const receipt={advisoryOnly:true,executionAuthorized:false,decision:'DENY',reason:'A_ADVISORY_EVIDENCE_UNAVAILABLE',executionCount:0,hostManifestVerified:false,ownerEventVerified:false,supervisorOwnerVerified:false,installedPolicyHashMatch:false};
+            emit(receipt);
+          });
+          '@
+          & 'E:\ZGmini\runtime\node.exe' -e $script
       - name: Stage approved read-only preimage scope
         if: steps.installed_controller.outcome == 'success' && contains(github.event.issue.body, 'preimageManifestPath')
         # The fixed Controller entry must still produce a BLOCKED JSON/TXT
