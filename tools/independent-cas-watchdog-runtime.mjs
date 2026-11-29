@@ -85,7 +85,7 @@ $rows=@(foreach($p in $paths){
   $item=Get-Item -LiteralPath $p -Force
   if(-not $item.PSIsContainer -or (($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0)){ throw 'RECEIPT_PATH_REPARSE_POINT' }
   $acl=Get-Acl -LiteralPath $p
-  [pscustomobject]@{path=$p;sddl=$acl.GetSecurityDescriptorSddlForm([Security.AccessControl.AccessControlSections]::All)}
+  [pscustomobject]@{path=$p;sddl=$acl.GetSecurityDescriptorSddlForm(([Security.AccessControl.AccessControlSections]::Access -bor [Security.AccessControl.AccessControlSections]::Owner -bor [Security.AccessControl.AccessControlSections]::Group))}
 })
 ConvertTo-Json -InputObject $rows -Compress`;
   const raw=run('C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe',
