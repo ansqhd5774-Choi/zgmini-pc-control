@@ -64,7 +64,7 @@ test('comparison must bind exact current base and head and complete file count',
  const expected={baseSha:'a'.repeat(40),headSha:'b'.repeat(40)};
  const e={...expected,complete:true,behindBy:0,fileCount:1,files:['docs/guide.md']};
  assert.equal(classifyComparedPullRequestRisk(e,expected).risk,'ROUTINE');
- for(const patch of [{baseSha:'c'.repeat(40)},{headSha:'c'.repeat(40)},{complete:false},{behindBy:1},{fileCount:2}])
+ for(const patch of [{baseSha:'c'.repeat(40)},{headSha:'c'.repeat(40)},{complete:false},{behindBy:-1},{fileCount:2}])
   assert.equal(classifyComparedPullRequestRisk({...e,...patch},expected).risk,'UNKNOWN');
  assert.equal(classifyComparedPullRequestRisk(e,expected,{existingIndependentReviewRequired:true}).independentReviewRequired,true);
 });
@@ -92,4 +92,15 @@ test('live observer uses exact public API snapshots and rejects concurrent drift
   assert.equal((await observePullRequestRisk({repository,number:4747,fetchImpl})).risk,drift?'UNKNOWN':'ROUTINE');
  }
  assert.equal((await observePullRequestRisk({repository,number:4747,fetchImpl:async()=>({ok:false})})).risk,'UNKNOWN');
+});
+
+test('diverged PR has advisory risk without granting integration readiness',()=>{
+ const expected={baseSha:'a'.repeat(40),headSha:'b'.repeat(40)};
+ const e={base_commit:{sha:expected.baseSha},merge_base_commit:{sha:'c'.repeat(40)},status:'diverged',behind_by:9,total_commits:1,commits:[{sha:expected.headSha}],files:[{filename:'docs/guide.md',status:'modified'}]};
+ const r=classifyGitHubComparison(e,expected,{existingIndependentReviewRequired:true});
+ assert.equal(r.risk,'ROUTINE');
+ assert.equal(r.advisoryOnly,true);
+ assert.equal(r.baseBehindBy,9);
+ assert.equal(r.requiresIntegrationCheck,true);
+ assert.equal(r.independentReviewRequired,true);
 });
