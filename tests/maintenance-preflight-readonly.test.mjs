@@ -274,7 +274,7 @@ test('pre-handoff observes the exact prior generation without authorizing writes
  const result=inspectPreHandoff({rootPath:x.root,repoRoot:x.repoRoot,platform:'win32',
   env:{},startupPath:x.startupPath,
   identify:()=> 'IDENTIFIED|'+x.proof.created+'|'+x.proof.session+'|'+x.proof.sid,
-  alive:()=>true,readGroups:()=> 'S-1-16-8192',git:x.git,acl:inertAcl,io:x.io,io:x.io});
+  alive:()=>true,readGroups:()=> 'S-1-16-8192',git:x.git,acl:inertAcl,io:x.io});
  assert.equal(result.status,'PRE_HANDOFF_READY',JSON.stringify(result));
  assert.equal(result.installedSourceSha,'e588d2f42e49d5cad734ce6137ada510387810d4');
  assert.equal(result.targetSourceSha,'ed876f457071f14a7be85b7bf973397e0a7cd9b3');
@@ -290,7 +290,7 @@ test('pre-handoff rejects the already-target generation instead of treating it a
  fs.writeFileSync(p,JSON.stringify(m));
  const result=inspectPreHandoff({rootPath:x.root,repoRoot:x.repoRoot,platform:'win32',
   env:{},startupPath:x.startupPath,identify:()=>'',alive:()=>true,
-  readGroups:()=> 'S-1-16-8192',git:x.git,acl:inertAcl,io:x.io,io:x.io});
+  readGroups:()=> 'S-1-16-8192',git:x.git,acl:inertAcl,io:x.io});
  assert.equal(result.status,'STATE_UNKNOWN');
  assert.equal(result.reason,'APPROVED_PRIOR_INSTALL_IDENTITY_MISMATCH');
 }));
@@ -309,7 +309,7 @@ test('pre-handoff accepts CRLF approval worktree bytes when Git clean-filter blo
  const result=inspectPreHandoff({rootPath:x.root,repoRoot:x.repoRoot,platform:'win32',
   env:{},startupPath:x.startupPath,
   identify:()=> 'IDENTIFIED|'+x.proof.created+'|'+x.proof.session+'|'+x.proof.sid,
-  alive:()=>true,readGroups:()=> 'S-1-16-8192',git:x.git,acl:inertAcl,io:x.io,io:x.io,io:crlfIo});
+  alive:()=>true,readGroups:()=> 'S-1-16-8192',git:x.git,acl:inertAcl,io:crlfIo});
  assert.equal(result.status,'PRE_HANDOFF_READY',JSON.stringify(result));
  assert.equal(result.executionAuthorized,false);
  assert.equal(result.operationalWrites,0);
@@ -335,7 +335,7 @@ test('pre-handoff rejects superseded prior workflow pin',()=>priorFixture(x=>{
  fs.writeFileSync(p,JSON.stringify(x.manifest));
  const result=inspectPreHandoff({rootPath:x.root,repoRoot:x.repoRoot,platform:'win32',
   env:{},startupPath:x.startupPath,identify:()=>'',alive:()=>true,
-  readGroups:()=> 'S-1-16-8192',git:x.git,acl:inertAcl,io:x.io,io:x.io});
+  readGroups:()=> 'S-1-16-8192',git:x.git,acl:inertAcl,io:x.io});
  assert.equal(result.status,'STATE_UNKNOWN');
  assert.equal(result.reason,'APPROVED_PRIOR_INSTALL_IDENTITY_MISMATCH');
 }));
@@ -408,7 +408,7 @@ test('pre-handoff rejects a used target backup slot',()=>priorFixture(x=>{
  const result=inspectPreHandoff({rootPath:x.root,repoRoot:x.repoRoot,platform:'win32',
   env:{},startupPath:x.startupPath,
   identify:()=> 'IDENTIFIED|'+x.proof.created+'|'+x.proof.session+'|'+x.proof.sid,
-  alive:()=>true,readGroups:()=> 'S-1-16-8192',git:x.git,acl:inertAcl,io:x.io,io:x.io});
+  alive:()=>true,readGroups:()=> 'S-1-16-8192',git:x.git,acl:inertAcl,io:x.io});
  assert.equal(result.status,'STATE_UNKNOWN');
  assert.equal(result.reason,'TARGET_HANDOFF_SLOT_ALREADY_USED');
 }));
@@ -417,7 +417,7 @@ test('pre-handoff rejects active install lease',()=>priorFixture(x=>{
  const result=inspectPreHandoff({rootPath:x.root,repoRoot:x.repoRoot,platform:'win32',
   env:{},startupPath:x.startupPath,
   identify:()=> 'IDENTIFIED|'+x.proof.created+'|'+x.proof.session+'|'+x.proof.sid,
-  alive:()=>true,readGroups:()=> 'S-1-16-8192',git:x.git,acl:inertAcl,io:x.io,io:x.io});
+  alive:()=>true,readGroups:()=> 'S-1-16-8192',git:x.git,acl:inertAcl,io:x.io});
  assert.equal(result.status,'STATE_UNKNOWN');
  assert.equal(result.reason,'ACTIVE_LEASE_OR_RECOVERY_MARKER');
 }));
@@ -436,7 +436,7 @@ test('pre-handoff refuses hosted Actions and Runner contexts',()=>priorFixture(x
  for(const env of [{GITHUB_ACTIONS:'true'},{RUNNER_NAME:'hosted'}]){
   const result=inspectPreHandoff({rootPath:x.root,repoRoot:x.repoRoot,platform:'win32',
    env,startupPath:x.startupPath,identify:()=>'',alive:()=>true,
-   readGroups:()=> 'S-1-16-8192',git:x.git,acl:inertAcl,io:x.io,io:x.io});
+   readGroups:()=> 'S-1-16-8192',git:x.git,acl:inertAcl,io:x.io});
   assert.equal(result.status,'STATE_UNKNOWN');
   assert.equal(result.reason,'INDEPENDENT_WINDOWS_OPERATOR_REQUIRED');
  }
