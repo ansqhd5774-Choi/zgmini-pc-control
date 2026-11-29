@@ -225,7 +225,7 @@ test('pre-import CAS verifier accepts only exact ordered nine-file policy and by
    const e=Error('missing');e.code='ENOENT';throw e;},
   readFileSync(p){if(!files.has(p))throw Error('missing');return files.get(p);}
  };
- const manifest={schema:'ZGMINI_INDEPENDENT_CAS_BUNDLE_V1',files:independentCasBundleFiles.map(path=>({path,sha256:createHash('sha256').update(files.get(path.join(root,path))).digest('hex')}))};
+ const manifest={schema:'ZGMINI_INDEPENDENT_CAS_BUNDLE_V1',files:independentCasBundleFiles.map(rel=>({path:rel,sha256:createHash('sha256').update(files.get(path.join(root,rel))).digest('hex')}))};
  const policy={schema:'ZGMINI_INDEPENDENT_CAS_WATCHDOG_POLICY_V1',scope:'INDEPENDENT_CAS_READONLY_V1',enabled:true,repository:'ansqhd5774-Choi/zgmini-pc-control',repositoryId:1442936296,ownerId:327938088,bundleManifest:manifest,bundleManifestSha256:createHash('sha256').update(Buffer.from(JSON.stringify(manifest))).digest('hex')};
  assert.equal(verifyIndependentCasBundleBeforeImport(policy,io),true);
  for(const mutate of [
