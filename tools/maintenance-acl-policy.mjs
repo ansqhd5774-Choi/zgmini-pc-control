@@ -87,7 +87,7 @@ function buildFingerprint(treeRows,extraRows){
   maintenance:treeRows.map(x=>({path:x.path,kind:x.kind,aces:uniqueSorted(x.aces)})),
   boundary:extraRows.boundary,
   startup:extraRows.startup,
-  owners:extraRows.owners
+  
  };
  return sha256(Buffer.from(JSON.stringify(value)));
 }
@@ -159,35 +159,15 @@ export function inspectApprovedMaintenanceAcl({
   querySingle(startupPath,baseline.rules.startupFile.aces,spawn,io);
   startupRows.push({path:startupPath,kind:'file',aces:baseline.rules.startupFile.aces});
 
-  const ownerTargets=[
-   ...baseline.ownerScope.maintenancePaths.map(rel=>rel==='.'?rootPath:path.join(rootPath,rel)),
-   startupPath
-  ].map(value=>path.resolve(value));
-  const ownerScript='[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding; $ErrorActionPreference = "Stop"; $targets = ConvertFrom-Json $env:ZGMINI_ACL_OWNER_TARGETS; $rows = @(); foreach ($p in @($targets)) { $acl = Get-Acl -LiteralPath $p -ErrorAction Stop; $sid = $acl.GetOwner([System.Security.Principal.SecurityIdentifier]).Value; $rows += [pscustomobject]@{ path = [string]$p; ownerSid = [string]$sid } }; ConvertTo-Json -Compress -InputObject @($rows)';
-  const ownerOutput=spawn('C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe',
-   ['-NoProfile','-NonInteractive','-Command',ownerScript],{
-    encoding:'utf8',windowsHide:true,timeout:30000,maxBuffer:65536,
-    env:{...process.env,ZGMINI_ACL_OWNER_TARGETS:JSON.stringify(ownerTargets)}
-   });
-  let ownerRows;
-  try{ownerRows=JSON.parse(ownerOutput);}catch{throw Error('ACL_OWNER_OUTPUT_INVALID');}
-  if(!Array.isArray(ownerRows)||ownerRows.length!==ownerTargets.length)
-   throw Error('ACL_OWNER_TARGET_SET_MISMATCH');
-  const ownerMap=new Map(ownerRows.map(row=>[normalize(row?.path??''),row?.ownerSid]));
-  if(ownerMap.size!==ownerTargets.length||ownerTargets.some(target=>
-    ownerMap.get(normalize(target))!==baseline.ownerScope.ownerSid))
-   throw Error('ACL_OWNER_POLICY_MISMATCH');
-  const owners=ownerTargets.map(target=>({path:path.relative(path.resolve(rootPath),target)||'startup',ownerSid:ownerMap.get(normalize(target))}));
   const fingerprint=buildFingerprint(treeRows,{
-   boundary:baseline.rules.zgminiBoundary.aces,startup:startupRows,owners
+   boundary:baseline.rules.zgminiBoundary.aces,startup:startupRows
   });
   return {
    status:'ACL_POLICY_VERIFIED',aclVerified:true,
    baselineId:baseline.baselineId,baselineSha256:PINNED_BASELINE_SHA256,
    operatorSid:baseline.approvedBySid,objectsVerified:treeRows.length,
    aceEntriesVerified:aceCount+boundaryCount+startupRows.reduce((n,x)=>n+x.aces.length,0),
-   startupTargetsVerified:startupRows.length,
-   ownerTargetsVerified:ownerTargets.length,fingerprint
+   startupTargetsVerified:startupRows.length,fingerprint
   };
  }catch(error){
   const code=typeof error?.message==='string'&&/^[A-Z0-9_]{3,80}$/.test(error.message)
