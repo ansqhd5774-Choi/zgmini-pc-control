@@ -35,12 +35,21 @@ function fixture(fn){
 function render(pathValue,aces){
  return pathValue+' '+aces[0]+'\r\n'+' '.repeat(pathValue.length+1)+aces[1]+'\r\n';
 }
-function fakeSpawn({root,startup,boundary,dirs,mutateTree,mutateBoundary,mutateStartup,missingObject,wrongSid}){
+function fakeSpawn({root,startup,boundary,dirs,mutateTree,mutateBoundary,mutateStartup,missingObject,wrongSid,wrongOwner}){
  return (exe,args,options)=>{
   assert.equal(options.encoding,'utf8');
   assert.equal(options.windowsHide,true);
   if(exe.endsWith('whoami.exe')){
    return 'USER NAME SID\r\nPC\\c06 '+(wrongSid?'S-1-5-21-1-2-3-4':SID)+'\r\n';
+  }
+  if(exe.endsWith('cmd.exe')){
+   const command=args[2];
+   const match=command.match(/"([^"]+)"\\s*$/);
+   assert.ok(match,command);
+   const target=match[1],stat=fs.lstatSync(target);
+   const owner=wrongOwner&&path.resolve(target)===path.resolve(root)?'NT AUTHORITY\\SYSTEM':'PC\\c06';
+   const name=stat.isDirectory()?'.':path.basename(target);
+   return ' Directory of '+target+'\\r\\n11/30/2026  01:00 AM    <DIR>          '+owner+' '+name+'\\r\\n';
   }
   assert.ok(exe.endsWith('icacls.exe'));
   const target=args[0];
@@ -147,6 +156,12 @@ test('reparse-point objects are rejected before DACL comparison',()=>fixture(x=>
  const result=inspect(x);
  assert.equal(result.status,'ACL_POLICY_MISMATCH');
  assert.equal(result.reason,'ACL_TREE_REPARSE_OR_SPECIAL_FILE');
+}));
+test('maintenance and Startup owners must remain the approved PC c06 account',()=>fixture(x=>{
+ const result=inspect({...x,wrongOwner:true});
+ assert.equal(result.status,'ACL_POLICY_MISMATCH');
+ assert.equal(result.reason,'ACL_OWNER_POLICY_MISMATCH');
+ assert.equal(result.aclVerified,false);
 }));
 
 test('failed ACL query never returns verified status',()=>fixture(x=>{
