@@ -1,11 +1,6 @@
 name: Intake focused regression
 on:
   pull_request:
-    paths:
-      - '.github/workflows/intake-focused-regression.yml'
-      - '.github/workflows/ci-*-intake.yml'
-      - 'tests/ci-failure-issue.test.mjs'
-      - 'tests/ci-approval-completed-run-intake.test.mjs'
   workflow_dispatch:
 permissions:
   contents: read
