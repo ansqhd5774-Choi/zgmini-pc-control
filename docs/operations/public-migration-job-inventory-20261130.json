@@ -93,14 +93,15 @@
       "PUB-OWNER-FIXED": 5,
       "PUB-METADATA-WRITE": 8,
       "PRIVATE-METADATA-WRITE": 5,
-      "PRIVATE-SOURCE": 8,
+      "PRIVATE-METADATA-READ": 2,
       "PUB-OWNER-FIXED-READONLY": 4,
       "PRIVATE-HOST-READONLY-EVIDENCE": 17,
       "PUB-READ": 5,
       "PRIVATE-HOST-EFFECT-GATED": 5,
       "PUB-OWNER-FIXED-EFFECT": 2,
       "PRIVATE-HOST": 7,
-      "PRIVATE-HOST-EFFECT": 9
+      "PRIVATE-HOST-EFFECT": 9,
+      "PRIVATE-SOURCE": 6
     },
     "transitiveTrace": {
       "pathsReviewed": [
@@ -236,7 +237,82 @@
         "isolatedSpareObserved": true
       },
       "limitation": "This is a historical successful issue-triggered run and source-scope evidence; it is not a post-merge natural Schedule success or a live runner status guarantee. #4661 closed the source-repair scope after user-directed omission of natural-cycle verification. Do not claim scheduler stability."
-    }
+    },
+    "p2SourceCiPairs": [
+      {
+        "family": "CNN Sidecar B source tests",
+        "privateWorkflow": ".github/workflows/cnn-sidecar-b-source-ci.yml",
+        "privateRunner": "self-hosted Windows isolated",
+        "publicWorkflow": ".github/workflows/cnn-sidecar-b-public-source-ci.yml",
+        "publicRunner": "windows-latest",
+        "status": "PUBLIC_HOSTED_PARITY_CANDIDATE",
+        "checks": [
+          "node --check Sidecar B modules",
+          "approval/contract/candidate/pinned candidate/natural idle/operating probe/report/receiver/trusted approval tests",
+          "source-split regression"
+        ],
+        "decision": "Use Public hosted lane for Public repository source PRs; retain Private isolated lane for Private repository PRs only. Verify exact test list parity before retiring either."
+      },
+      {
+        "family": "W04 R6 DOL source tests",
+        "privateWorkflow": ".github/workflows/w04-r6-dol-manual-source-tests.yml",
+        "privateRunner": "self-hosted Windows isolated + host assertion",
+        "publicWorkflow": ".github/workflows/w04-r6-dol-public-source-ci.yml",
+        "publicRunner": "windows-latest",
+        "status": "PUBLIC_HOSTED_PARITY_CANDIDATE",
+        "checks": [
+          "R6 operation/injected/report/history-repair fixtures",
+          "collection evidence and raw-run attestation",
+          "candidate/ledger/selective B manifests",
+          "shared-resource admission"
+        ],
+        "decision": "Public PRs use the hosted Windows lane; Private PRs retain isolated lane because private ledger and approval fixtures are intentionally exercised. Do not route Public PRs to self-hosted."
+      },
+      {
+        "family": "W05 Publication source tests",
+        "privateWorkflow": ".github/workflows/w05-publication-source-ci.yml",
+        "privateRunner": "self-hosted Windows isolated",
+        "publicWorkflow": ".github/workflows/w05-publication-public-source-ci.yml",
+        "publicRunner": "windows-latest",
+        "status": "PUBLIC_HOSTED_PARITY_CANDIDATE",
+        "checks": [
+          "publication contract/preflight/executor/BEA result fake-transport tests",
+          "W05 QFR draft tests",
+          "W05 scoped BLS once/report syntax and contract"
+        ],
+        "decision": "Public PRs use hosted Windows fake-transport suite; Private PRs retain isolated lane. Neither source CI executes a real Publisher/PC/provider operation."
+      },
+      {
+        "family": "W06 Task B source tests",
+        "privateWorkflow": ".github/workflows/w06-task-create-b-source-ci.yml",
+        "privateRunner": "self-hosted Windows isolated + host assertion",
+        "publicWorkflow": ".github/workflows/w06-task-create-b-public-source-ci.yml",
+        "publicRunner": "windows-latest",
+        "status": "PUBLIC_HOSTED_PARITY_CANDIDATE",
+        "checks": [
+          "Task B syntax",
+          "manifest and flow",
+          "recovery/finalization injected-I/O tests"
+        ],
+        "decision": "Public PRs use hosted Windows suite; Private PRs retain isolated lane. Source CI does not create a real Task."
+      }
+    ],
+    "p2PrivateSourceRemainder": [
+      {
+        "workflow": ".github/workflows/pc-host-inventory-readonly.yml",
+        "job": "inventory-source-tests",
+        "disposition": "PRIVATE-SOURCE",
+        "decision": "Retain pending proof that volume/WinPE/WMI tests are fully fixture-backed on windows-latest and do not depend on handoff host state."
+      },
+      {
+        "workflow": ".github/workflows/pc-process-inventory-readonly.yml",
+        "job": "process-source-tests",
+        "disposition": "PRIVATE-SOURCE",
+        "decision": "Retain pending review of WMI, Windows service/task and update.mjs imported test contracts on windows-latest; no Public mirror is yet proven equivalent."
+      }
+    ],
+    "p2PrivateMetadataReadRationale": "The two post-intake Queue Board jobs are not source CI. They are GET-only GitHub metadata readers under Private intake dependencies; Public has separate Owner-gated Queue Board/selector paths. They should not be ported as source tests.",
+    "p2Decision": "Do not delete or broaden Private workflows. Four matched source CI families already have GitHub-hosted Public counterparts. Public events use those counterparts; Private events retain their isolated runners. The remaining two Private source suites need platform fixture parity tests before migration. No source workflow change is required in this round."
   },
   "workflows": [
     {
@@ -488,9 +564,9 @@
           "rawExpressionInRun": false,
           "apiTokenEnv": true,
           "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED",
-          "proposedDisposition": "PRIVATE-SOURCE",
-          "dispositionStatus": "REVIEWED_TRANSITIVE_SOURCE",
-          "dispositionEvidence": "Private-only dependent Job; contents/issues/pull-requests read permissions and GET-only Queue Board runner. No write beyond step summary."
+          "proposedDisposition": "PRIVATE-METADATA-READ",
+          "dispositionStatus": "REVIEWED_P2_DISPOSITION",
+          "dispositionEvidence": "Post-intake Queue Board is a GET-only GitHub Issue/PR/run metadata reader on isolated handoff Runner; private intake only. Public counterpart is the independently Owner-gated agent-handoff queue/board path. Keep private workflow for legacy Private event path; no source migration needed."
         }
       ]
     },
@@ -794,9 +870,9 @@
           "rawExpressionInRun": false,
           "apiTokenEnv": true,
           "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED",
-          "proposedDisposition": "PRIVATE-SOURCE",
-          "dispositionStatus": "REVIEWED_TRANSITIVE_SOURCE",
-          "dispositionEvidence": "Private-only dependent Job, read-only Issue/PR board inventory; GET-only and step-summary output."
+          "proposedDisposition": "PRIVATE-METADATA-READ",
+          "dispositionStatus": "REVIEWED_P2_DISPOSITION",
+          "dispositionEvidence": "Post-intake Queue Board is GET-only GitHub metadata read on isolated handoff Runner. Public Queue Board/selection paths exist separately; keep this dependency scoped to Private Writer B failure intake."
         }
       ]
     },
