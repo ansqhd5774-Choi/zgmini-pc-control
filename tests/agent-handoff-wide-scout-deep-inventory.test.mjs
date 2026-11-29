@@ -216,7 +216,7 @@ test('actual CLI exits nonzero for incomplete inventory and emits summary and me
     const result = spawnSync(process.execPath, ['--import', pathToFileURL(preload).href, entry], {env, encoding:'utf8', timeout:10000});
     assert.ifError(result.error);
     assert.equal(result.status, 1, result.stderr);
-    const lines = result.stdout.trim().split(/\\r?\\n/);
+    const lines = result.stdout.trim().split(/\r?\n/);
     const summary = JSON.parse(lines[0]);
     assert.equal(summary.complete, false);
     assert.equal(summary.reason, 'PAGE_COUNT_MISMATCH');
