@@ -57,6 +57,7 @@ export async function observePublishedControllerApprovals(event,{getJson,allowPu
     /^0{40}$/.test(event.before)||/^0{40}$/.test(event.after))
   return out('IGNORED','NOT_ELIGIBLE_MAIN_PUBLICATION');
  if(typeof getJson!=='function')return out('EVIDENCE_MISSING','AUTHENTICATED_READ_PORT_REQUIRED');
+ const candidateReadPorts=(({candidateContract,candidateGetJson})=>({candidateContract,candidateGetJson}))(createControllerPublicationPorts({getJson,candidateContract:REVIEWED_CANDIDATE_SOURCE_CI}));
  const before=event.before,after=event.after;
  try{
   const diff=await getJson('compare/'+before+'...'+after);
@@ -93,7 +94,8 @@ export async function observePublishedControllerApprovals(event,{getJson,allowPu
      observed.sourceCI=await resolveControllerApprovalCI(manifest.approval?.ref,{
       readApprovalPr:n=>getJson('pulls/'+n),
       listRuns:head=>getJson(legacySourceRunsRoute(head)),
-      readRun:n=>getJson('actions/runs/'+n)});
+      readRun:n=>getJson('actions/runs/'+n),
+      ...candidateReadPorts});
      observed.ciState='SOURCE_CI_MATCH_ONLY';
     }catch(error){
      observed.ciState='SOURCE_CI_UNVERIFIED';
