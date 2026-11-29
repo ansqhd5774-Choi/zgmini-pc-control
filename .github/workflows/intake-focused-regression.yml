@@ -16,4 +16,4 @@ jobs:
         with:
           node-version: '22'
       - name: Run focused source regression
-        run: node --test tests/ci-failure-issue.test.mjs tests/ci-approval-completed-run-intake.test.mjs
+        run: node --test tests/ci-failure-issue.test.mjs tests/ci-approval-completed-run-intake.test.mjs tests/source-ci-contract.test.mjs

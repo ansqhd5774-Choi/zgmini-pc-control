@@ -1,3 +1,4 @@
+import {matchesLegacySourceCI} from '../ci-approval/source-ci-contract.mjs';
 import {ownerSubmissionPolicy} from '../ci-approval/public-owner-submission-scope.mjs';
 // Owner-side request submission. This is not a PC installer or approval source.
 import fs from 'node:fs';
@@ -93,11 +94,7 @@ export async function resolveControllerApprovalCI(approvalRef,{runId,readRun,lis
     pr.head?.repo?.full_name!==CONTROL_REPOSITORY||
     !/^[a-f0-9]{40}$/.test(pr.head?.sha??''))
   fail('MAINTENANCE_CI_APPROVAL_SOURCE_MISMATCH');
- const matches=run=>Number.isSafeInteger(run?.id)&&run.id>0&&run.workflow_id===416355595&&
-    run.path==='.github/workflows/controller-maintenance-source-tests.yml'&&
-    run.event==='pull_request'&&run.status==='completed'&&run.conclusion==='success'&&
-    run.repository?.id===1442936296&&run.repository?.full_name===CONTROL_REPOSITORY&&
-    run.head_repository?.id===1442936296&&run.head_sha===pr.head.sha;
+ const matches=run=>matchesLegacySourceCI(run,pr.head.sha);
  // A main approval publication may not carry a source CI run ID. Find
  // positive evidence for its exact PR head, then independently re-read it.
  if(runId===undefined){
