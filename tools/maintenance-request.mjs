@@ -1,4 +1,4 @@
-import {matchesLegacySourceCI,legacySourceRunsRoute} from '../ci-approval/source-ci-contract.mjs';
+import {matchesLegacySourceCI,legacySourceRunsRoute,discoverCandidateSourceEvidence,readCandidateSourceEvidence,createCandidateEvidencePorts} from '../ci-approval/source-ci-contract.mjs';
 import {ownerSubmissionPolicy} from '../ci-approval/public-owner-submission-scope.mjs';
 // Owner-side request submission. This is not a PC installer or approval source.
 import fs from 'node:fs';
@@ -75,7 +75,7 @@ export async function submitPreparedMaintenanceIssue(expected,{installedSha,read
 }
 // Shared read-only CI discovery for approval publication and the regular submitter.
 // A matching CI run is not a business approval, an execution credential or a live CAS.
-export async function resolveControllerApprovalCI(approvalRef,{runId,readRun,listRuns,readApprovalPr,approvalState='MERGED'}={}){
+export async function resolveControllerApprovalCI(approvalRef,{runId,readRun,listRuns,readApprovalPr,approvalState='MERGED',candidateContract,candidateGetJson}={}){
  if((runId!==undefined&&(!Number.isSafeInteger(runId)||runId<=0))||typeof readRun!=='function'||
     (runId===undefined&&typeof listRuns!=='function'))
   fail('MAINTENANCE_CI_RUN_REQUIRED');
@@ -101,12 +101,19 @@ export async function resolveControllerApprovalCI(approvalRef,{runId,readRun,lis
   const listing=await listRuns(pr.head.sha);
   if(!Array.isArray(listing?.workflow_runs))fail('MAINTENANCE_CI_RUN_LIST_UNVERIFIED');
   const selected=listing.workflow_runs.filter(matches).sort((a,b)=>b.id-a.id)[0];
-  if(!selected)fail('MAINTENANCE_CI_SUCCESS_NOT_FOUND');
-  runId=selected.id;
+  if(selected)runId=selected.id;
+  else if(candidateContract&&typeof candidateGetJson==='function'){
+   const candidate=await discoverCandidateSourceEvidence({headSha:pr.head.sha,contract:candidateContract,getJson:candidateGetJson});
+   if(candidate)runId=candidate.runId;
+  }
+  if(runId===undefined)fail('MAINTENANCE_CI_SUCCESS_NOT_FOUND');
  }
  const run=await readRun(runId);
- if(!matches(run)||run.id!==runId)
-  fail('MAINTENANCE_CI_APPROVAL_SOURCE_MISMATCH');
+ if(run?.id!==runId)fail('MAINTENANCE_CI_APPROVAL_SOURCE_MISMATCH');
+ if(!matches(run)){
+  if(!candidateContract||typeof candidateGetJson!=='function'||!await readCandidateSourceEvidence({runId,headSha:pr.head.sha,contract:candidateContract,...createCandidateEvidencePorts(candidateGetJson)}))
+   fail('MAINTENANCE_CI_APPROVAL_SOURCE_MISMATCH');
+ }
  return Object.freeze({approvalPr:number,headSha:pr.head.sha,runId:run.id});
 }
 // CI submission integration for an explicitly selected, already-approved
@@ -149,7 +156,7 @@ export async function submitCiPreparedMaintenanceIssue(expected,{runId,readRun,l
  const bytes=await ports.readManifest(request.targetControllerSha);
  if(!Buffer.isBuffer(bytes))fail('MAINTENANCE_REMOTE_MANIFEST_BYTES_MISSING');
  const {manifest}=validateUpdateRequest(request,bytes,{actor:CONTROL_ACTOR,installedSha:ports.installedSha});
- await resolveControllerApprovalCI(manifest.approval.ref,{runId,readRun,listRuns,readApprovalPr:ports.readApprovalPr});
+ await resolveControllerApprovalCI(manifest.approval.ref,{runId,readRun,listRuns,readApprovalPr:ports.readApprovalPr,candidateContract:ports.candidateContract,candidateGetJson:ports.candidateGetJson});
  // Existing submitter re-reads main manifest and checks owner identity and
  // exact request before its original atomic receipt and only POST.
  // A moved or altered approval cannot reuse the prior CI evidence.
@@ -321,7 +328,7 @@ export async function submitExistingControllerApprovalFromCi({targetSha,approval
   fail('MAINTENANCE_CI_EXISTING_APPROVAL_BYTES_MISMATCH');
  if(ownerMerged){
   await resolveControllerApprovalCI(manifest.approval.ref,{readApprovalPr:ports.readApprovalPr,
-   listRuns:ports.listRuns,readRun:ports.readRun});
+   listRuns:ports.listRuns,readRun:ports.readRun,candidateContract:ports.candidateContract,candidateGetJson:ports.candidateGetJson});
  }else{
   // This port is supplied by the independently reviewed fixed publisher,
   // not by the approval PR, manifest or Issue. No production context is
