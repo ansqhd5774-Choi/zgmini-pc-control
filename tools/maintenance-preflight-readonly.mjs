@@ -10,6 +10,7 @@ const sha40=v=>typeof v==='string'&&/^[a-f0-9]{40}$/.test(v);
 const sha64=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
 const root='E:/ZGmini/automation/pc-maintenance';
 const approvedInstalledSourceSha='e588d2f42e49d5cad734ce6137ada510387810d4';
+const approvedTargetSourceSha='3bef39966e43994152950dd821c24871cd83a1bc';
 
 
 const approvedControllerBPolicy=Object.freeze({
@@ -39,7 +40,7 @@ export function requireApprovedInstallIdentity(manifest){
  const files=manifest?.files;
  const sameFiles=files&&Object.keys(files).length===nextRuntimeFiles.length
   &&nextRuntimeFiles.every(rel=>files[rel]===approvedRuntimeHashes[rel]);
- if(manifest?.sourceSha!==approvedInstalledSourceSha)
+ if(manifest?.sourceSha!==approvedTargetSourceSha)
   throw Error('APPROVED_INSTALLED_SOURCE_SHA_MISMATCH');
  if(!samePolicy)throw Error('APPROVED_INSTALL_IDENTITY_MISMATCH');
  if(!sameFiles)throw Error('APPROVED_INSTALL_IDENTITY_MISMATCH');
@@ -81,7 +82,7 @@ export function resolveBackupPath(rootPath,io=fs){
   const bytes=io.readFileSync(manifestPath);
   if(bytes.length!==stat.size)return null;
   const manifest=JSON.parse(bytes.toString('utf8'));
-  if(manifest.schema!=='ZGMINI_PC_MAINTENANCE_INSTALL_V1'||manifest.sourceSha!==approvedInstalledSourceSha)return null;
+  if(manifest.schema!=='ZGMINI_PC_MAINTENANCE_INSTALL_V1'||manifest.sourceSha!==approvedTargetSourceSha)return null;
   requireDirectInstalledFiles(rootPath,['MAINTENANCE_INSTALL.json'],io);
   if(!io.readFileSync(manifestPath).equals(bytes))return null;
   return path.join(rootPath,'backups','handoff-'+manifest.sourceSha);
@@ -162,7 +163,7 @@ export function inspect(rootPath,io=fs,startupPath=null,identify=null,backupPath
       ||archived.sourceSha!==approvedInstalledSourceSha
       ||!sha64(archived.startupSha256)||!samePriorPolicy
       ||!archivedFiles||Object.keys(archivedFiles).length!==nextRuntimeFiles.length
-      ||!nextRuntimeFiles.every(rel=>sha64(archivedFiles[rel])))return result;
+      ||!nextRuntimeFiles.every(rel=>archivedFiles[rel]===approvedRuntimeHashes[rel]))return result;
    const expected=new Map(nextRuntimeFiles.map(rel=>[rel,archivedFiles[rel]]));
    expected.set('MAINTENANCE_INSTALL.json',hash(archivedBytes));
    expected.set('startup.vbs',archived.startupSha256);
