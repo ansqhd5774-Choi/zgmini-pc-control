@@ -31,7 +31,7 @@ function requireOrigin(owner,proof,manifest,identified){
     proof?.schema!=='ZGMINI_PC_RECEIVER_ORIGIN_V1'||
     proof.pid!==owner.pid||proof.nonce!==owner.nonce||proof.bootAt!==owner.bootAt||
     proof.sourceSha!==manifest.sourceSha||proof.startupSha256!==manifest.startupSha256||
-    !/^[0-9]{14}\\.[0-9]{6}[+-][0-9]{3}$/.test(proof.created??'')||
+    !/^[0-9]{14}\.[0-9]{6}[+-][0-9]{3}$/.test(proof.created??'')||
     !/^[0-9]{1,9}$/.test(String(proof.session??''))||
     !/^S-1-[0-9-]{4,100}$/.test(proof.sid??'')||
     identified!==`IDENTIFIED|${proof.created}|${proof.session}|${proof.sid}`)
