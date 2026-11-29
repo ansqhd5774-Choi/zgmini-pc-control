@@ -12,3 +12,33 @@ test('terminal receipt is immutable and separate',t=>{const x=setup(t);claimInde
 test('claim reconciles a terminal receipt without re-executing',t=>{const x=setup(t);claimIndependentCasReceipt(x);finalizeIndependentCasReceipt({...x,status:'PASS',code:'READONLY_CAS_OBSERVED'});const recovered=claimIndependentCasReceipt(x);assert.equal(recovered.status,'EXISTING');assert.equal(recovered.receipt.status,'PASS');assert.equal(recovered.executionAuthorized,false);});
 test('duplicate terminal finalize does not overwrite',t=>{const x=setup(t);claimIndependentCasReceipt(x);finalizeIndependentCasReceipt({...x,status:'PASS',code:'READONLY_CAS_OBSERVED'});assert.equal(finalizeIndependentCasReceipt({...x,status:'BLOCKED',code:'OTHER_RESULT'}).status,'EXISTING');const stored=JSON.parse(fs.readFileSync(path.join(x.directory,x.request.requestId+'.result.json'),'utf8'));assert.equal(stored.status,'PASS');});
 test('symlink receipt directory rejected',t=>{const x=setup(t);const target=x.directory+'-target';fs.mkdirSync(target);t.after(()=>fs.rmSync(target,{recursive:true,force:true}));const link=x.directory+'-link';fs.symlinkSync(target,link,'dir');t.after(()=>fs.rmSync(link,{recursive:true,force:true}));assert.equal(claimIndependentCasReceipt({...x,directory:link}).status,'UNKNOWN');});
+
+function nestedTrustedFixture(t){
+ const root=fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()),'cas-trusted-root-'));
+ t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+ const parent=path.join(root,'automation'),directory=path.join(parent,'pc-watchdog','receipts');
+ fs.mkdirSync(directory,{recursive:true});
+ return {root,parent,directory,request,issueNumber:9,at:'2026-11-29T00:00:00.000Z'};
+}
+function swapTrustedAncestor(x,t){
+ const saved=x.parent+'-saved',outside=x.root+'-outside';
+ fs.renameSync(x.parent,saved);fs.mkdirSync(outside);
+ t.after(()=>fs.rmSync(saved,{recursive:true,force:true}));
+ t.after(()=>fs.rmSync(outside,{recursive:true,force:true}));
+ fs.symlinkSync(outside,x.parent,process.platform==='win32'?'junction':'dir');
+}
+test('claim revalidates every trusted-root ancestor immediately before receipt creation',t=>{
+ const x=nestedTrustedFixture(t);swapTrustedAncestor(x,t);
+ const out=claimIndependentCasReceipt({...x,trustedRoot:x.root});
+ assert.equal(out.status,'UNKNOWN');
+ assert.deepEqual(fs.readdirSync(x.root),['automation','automation-saved']);
+ assert.deepEqual(fs.readdirSync(x.root+'-outside'),[]);
+});
+test('finalize revalidates every trusted-root ancestor before terminal receipt creation',t=>{
+ const x=nestedTrustedFixture(t);
+ assert.equal(claimIndependentCasReceipt({...x,trustedRoot:x.root}).status,'CLAIMED');
+ swapTrustedAncestor(x,t);
+ const out=finalizeIndependentCasReceipt({...x,trustedRoot:x.root,status:'PASS',code:'READONLY_CAS_OBSERVED'});
+ assert.equal(out.status,'UNKNOWN');
+ assert.deepEqual(fs.readdirSync(x.root+'-outside'),[]);
+});
