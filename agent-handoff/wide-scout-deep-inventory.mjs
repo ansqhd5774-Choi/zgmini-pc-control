@@ -95,7 +95,7 @@ export async function collectSevenDayInventory(now, request, limits = {}) {
 
     // GitHub filtered searches are bounded. Split an overfull interval into
     // disjoint millisecond ranges; never claim a saturated interval complete.
-    if (total > DEEP_INVENTORY_POLICY.maxResultsPerFilteredSearch) {
+    if (total >= DEEP_INVENTORY_POLICY.maxResultsPerFilteredSearch) {
       if (to - from < 1000) fail('UNSPLITTABLE_SATURATED_WINDOW');
       const middle = Math.floor((from + to) / 2);
       const right = {from: middle + 1, to, depth: depth + 1};
@@ -246,7 +246,9 @@ export async function main(env = process.env) {
 
 if (process.argv[1] &&
     import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
-  main().catch(error => {
+  main().then(summary => {
+    if (!summary.complete) process.exitCode = 1;
+  }).catch(error => {
     process.stderr.write(
       error instanceof InventoryError ? error.code + '\n' : 'DEEP_INVENTORY_FAILED\n'
     );

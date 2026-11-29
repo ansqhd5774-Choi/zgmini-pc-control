@@ -163,6 +163,7 @@ test('manual deep workflow remains Owner-only, read-only and unscheduled', () =>
   assert.match(workflow, /github\.actor == 'ansqhd5774-Choi'/);
   assert.match(workflow, /vars\.ZGMINI_AGENT_HANDOFF_ENABLED == 'true'/);
   assert.match(workflow, /github\.ref == 'refs\/heads\/main'/);
+  assert.ok(workflow.includes('ref: ${{ github.sha }}'));
   assert.match(workflow, /actions: read/);
   assert.match(workflow, /contents: read/);
   assert.match(workflow, /runs-on: windows-latest/);
@@ -177,4 +178,23 @@ test('manual deep workflow remains Owner-only, read-only and unscheduled', () =>
   assert.ok(sourceTests.includes("github.actor == 'ansqhd5774-Choi'"));
   assert.ok(sourceTests.includes('runs-on: ubuntu-24.04'));
   assert.ok(sourceTests.includes('persist-credentials: false'));
+});
+
+
+test('exactly saturated search is partitioned rather than accepted', async () => {
+  const data = Array.from({length: 1000}, (_, i) => mk(90000+i, start + i*600000));
+  const result = await collectSevenDayInventory(now, async resource => {
+    const p = urlParts(resource);
+    const matches = data.filter(x => inside(x,p.range));
+    return {total_count: matches.length, workflow_runs: matches.slice((p.page-1)*p.perPage,p.page*p.perPage)};
+  });
+  assert.equal(result.complete,true);
+  assert.equal(result.runs,1000);
+  assert.ok(result.partitions.length > 1);
+});
+
+test('CLI maps incomplete summary to nonzero exit while retaining metrics', () => {
+  const source = readFileSync(new URL('../agent-handoff/wide-scout-deep-inventory.mjs', import.meta.url), 'utf8');
+  assert.match(source, /if \(!summary\.complete\) process\.exitCode = 1/);
+  assert.match(source, /ZGMINI_GITHUB_API_METRICS=/);
 });
