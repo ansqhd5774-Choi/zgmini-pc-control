@@ -34,3 +34,17 @@ test('pair consistency is not provenance and altered bytes are rejected',()=>{
  assert.equal(verifyWriterBPublicPair({...x,manifestBytes:manifestBytes+' '}).state,'EVIDENCE_UNVERIFIED');
  assert.equal(verifyWriterBPublicPair({...x,txtBytes:txtBytes+'\nRUN_ID=123'}).state,'EVIDENCE_UNVERIFIED');
 });
+
+import {createWriterBReadPorts,observeWriterBWithGithub} from '../agent-handoff/public-writer-b-read-ports.mjs';
+test('Writer B adapter uses exact attempt and complete job inventory',async()=>{
+ const x=fixture(),calls=[];
+ const result=await observeWriterBWithGithub({event:x.event,env:{...x.env,GITHUB_TOKEN:'fixture'},fetchImpl:async(url,o)=>{
+ calls.push(url);assert.equal(o.method,'GET');assert.equal(o.redirect,'error');
+ return {ok:true,json:async()=>url.endsWith('pc-writer-b-source-once.yml')?x.getWorkflow():url.endsWith('per_page=100')?{total_count:1,jobs:await x.getJobs()}:x.getRun()};
+ }});
+ assert.equal(result.state,'RECEIPT_VERIFICATION_REQUIRED');assert.equal(calls.length,3);
+ assert.ok(calls[2].endsWith('/runs/123/attempts/1/jobs?per_page=100'));
+ const p=createWriterBReadPorts({token:'fixture',fetchImpl:async()=>({ok:true,json:async()=>({total_count:2,jobs:[]})})});
+ await assert.rejects(p.getJobs(123,1),/JOBS_INCOMPLETE/);
+ assert.throws(()=>p.getRun(123,2),/RUN_SCOPE_DENIED/);
+});
