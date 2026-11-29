@@ -1,5 +1,6 @@
 // Owner-side preparation/finalization primitives for the already activated #4135 grant.
 // This module never performs host IO, changes policy/ACLs, enables variables or dispatches Writer.
+import {createHash} from 'node:crypto';
 import {
   POLICY_INSTALL as F, ACTIVATED_4135_PREIMAGE as PREV,
   policyDigest as hash, isFresh4135SuccessorRequestId,
@@ -283,8 +284,9 @@ export function prepare4135NextGenerationReview({evidence,successorRequestId,nex
   'NATIVE_POLICY_NEXT_GENERATION_REQUEST_STOP');
  const requestBytes=Buffer.from(JSON.stringify({...request,requestId:successorRequestId}));
  const p=old.value.policy,q=nextPolicy;
+ const sourceIdentity=verifyNextGenerationSourceWorkflow({sourceWorkflowEvidence,policy:q});
  const mutable=new Set(['approvedRequestSha256','policyRevision','nativeWriterBControlSha',
-  'nativeWriterBAdapterSha256','sourceHeadSha','sourceWorkflowBlobSha']);
+  'nativeWriterBAdapterSha256','sourceHeadSha','sourceWorkflowBlobSha','sourceWorkflowId','sourceWorkflowPath']);
  need(q&&typeof q==='object'&&!Array.isArray(q)&&Object.keys(q).length===Object.keys(p).length&&
   Object.keys(p).every(k=>Object.hasOwn(q,k)&&(mutable.has(k)||JSON.stringify(q[k])===JSON.stringify(p[k])))&&
   q.approvedRequestSha256===hash(requestBytes)&&q.policyRevision===q.nativeWriterBControlSha&&
@@ -300,7 +302,8 @@ export function prepare4135NextGenerationReview({evidence,successorRequestId,nex
   requestId:successorRequestId,requestSha256:hash(requestBytes),effectKey,
   previousScopeSha256:previous.currentScopeSha256,previousProofSha256:previous.currentProofSha256,
   previousReceiptSha256:previous.currentReceiptSha256,previousEffectKey:previous.effectKey,
-  canInstall:false,canDispatch:false,requiresHostCAS:true,requiresAuthorization:true,\n  sourceWorkflow:sourceIdentity});
+  canInstall:false,canDispatch:false,requiresHostCAS:true,requiresAuthorization:true,
+  sourceWorkflow:sourceIdentity});
 }
 
 // This pins the reviewed lineage to the actual already-installed generation.
@@ -323,7 +326,7 @@ export const NEXT_GENERATION_SOURCE_CI=Object.freeze({
   repositoryFullName:'ansqhd5774-Choi/zgmini-pc-control'
 });
 function gitBlobSha(bytes){
-  return createHash('sha1').update('blob '+bytes.length+'\\0').update(bytes).digest('hex');
+  return createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex');
 }
 function verifyNextGenerationSourceWorkflow({sourceWorkflowEvidence,policy}={}){
   const run=sourceWorkflowEvidence?.run,file=sourceWorkflowEvidence?.workflow;
