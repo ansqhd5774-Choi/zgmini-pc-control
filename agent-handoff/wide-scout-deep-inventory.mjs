@@ -145,8 +145,8 @@ export async function collectSevenDayInventory(now, request, limits = {}) {
       !Number.isSafeInteger(maxApiRequests) || maxApiRequests < 1 ||
       !Number.isSafeInteger(maxRuns) || maxRuns < 1) fail('INPUT');
 
-  const endMs = Math.floor(now / 1000) * 1000;
-  const startMs = endMs - DEEP_INVENTORY_POLICY.lookbackDays * 86400000;
+  let endMs = Math.floor(now / 1000) * 1000;
+  let startMs = endMs - DEEP_INVENTORY_POLICY.lookbackDays * 86400000;
   let requests = 0;
   let rowsSeen = 0;
   const ids = new Set();
@@ -156,7 +156,14 @@ export async function collectSevenDayInventory(now, request, limits = {}) {
   const verifiedIds = new Set();
   const windowKey = (from, to) => from + ':' + to;
   const restoredCheckpoint = limits.checkpoint ? validateInventoryCheckpoint(limits.checkpoint) : null;
-  const checkpoint = restoredCheckpoint && restoredCheckpoint.from === isoTimestamp(startMs) && restoredCheckpoint.to === isoTimestamp(endMs) ? restoredCheckpoint : null;
+  const checkpointAgeMs = restoredCheckpoint ? endMs - Date.parse(restoredCheckpoint.to) : null;
+  const checkpoint = restoredCheckpoint && checkpointAgeMs >= 0 && checkpointAgeMs <= DEEP_INVENTORY_POLICY.lookbackDays * 86400000 ? restoredCheckpoint : null;
+  if (checkpoint) {
+    // Keep the original seven-day interval stable across retries; a rolling now()
+    // would otherwise invalidate every checkpoint on the next dispatch.
+    startMs = Date.parse(checkpoint.from);
+    endMs = Date.parse(checkpoint.to);
+  }
   if (checkpoint) {
     partitions.push(...checkpoint.partitions);
     for (const row of checkpoint.verifiedItems) { items.push(row); ids.add(row.id); verifiedIds.add(row.id); }
