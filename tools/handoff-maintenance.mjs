@@ -3,6 +3,7 @@
 import fs from 'node:fs';import path from 'node:path';import {createHash,randomUUID} from 'node:crypto';
 import {installedControllerBPolicy} from './maintenance-contract.mjs';
 import {execFileSync} from 'node:child_process';import {fileURLToPath,pathToFileURL} from 'node:url';
+import {acquireMaintenanceLock} from './maintenance-lock.mjs';
 const root='E:/ZGmini/automation/pc-maintenance';
 const repo=path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 // The initial handoff grows an approved six-file receiver to seven files.
@@ -214,6 +215,22 @@ export function prewriteBackupFailureReceipt({targetSha,installedShaBefore,backu
   backup,backupFailure:safeCause
  };
 }
+export function persistPrewriteBackupFailure({
+ root,record,targetSha,installedShaBefore,backup,cause,io=fs
+}={}){
+ const failure=prewriteBackupFailureReceipt({targetSha,installedShaBefore,backup,cause});
+ try{
+  const recoveryGuard=acquireMaintenanceLock(root,'controller-install');
+  recoveryGuard.holdForRecovery();
+  failure.controllerInstallRecovery='HELD';
+ }catch{failure.controllerInstallRecovery='NOT_CONFIRMED';}
+ try{
+  io.writeFileSync(record,JSON.stringify({...failure,at:new Date().toISOString()},null,2),{flag:'wx'});
+  failure.journalPersisted=true;
+ }catch{failure.journalPersisted=false;}
+ return failure;
+}
+
 // Old handoff journals are immutable operational evidence. A crashed or
 // unverified handoff cannot be silently superseded by a different target SHA.
 export function requireNoUnfinishedHandoff(installRoot,io=fs){
@@ -454,20 +471,9 @@ export async function main(args=process.argv.slice(2)){
   fs.writeFileSync(backup+'/SNAPSHOT.json',JSON.stringify(snapshot,null,2),{flag:'wx'});
   need(verifyHandoffBackupSnapshot(backup,snapshot),'HANDOFF_BACKUP_NOT_VERIFIED');
  }catch(error){
-  const failure=prewriteBackupFailureReceipt({targetSha:target,
+  return persistPrewriteBackupFailure({root,record,targetSha:target,
    installedShaBefore:before.sourceSha,backup,
    cause:error?.code??'HANDOFF_BACKUP_NOT_VERIFIED'});
-  try{
-   const {acquireMaintenanceLock}=await import(pathToFileURL(path.join(repo,'tools/maintenance-lock.mjs')));
-   const recoveryGuard=acquireMaintenanceLock(root,'controller-install');
-   recoveryGuard.holdForRecovery();
-   failure.controllerInstallRecovery='HELD';
-  }catch{failure.controllerInstallRecovery='NOT_CONFIRMED';}
-  try{
-   fs.writeFileSync(record,JSON.stringify({...failure,at:new Date().toISOString()},null,2),{flag:'wx'});
-   failure.journalPersisted=true;
-  }catch{failure.journalPersisted=false;}
-  return failure;
  }
  const result={schema:'ZGMINI_MAINTENANCE_HANDOFF_RESULT_V1',targetSha:target,installedShaBefore:before.sourceSha,status:'RUNNING',backup};
  const persist=()=>fs.writeFileSync(record,JSON.stringify({...result,at:new Date().toISOString()},null,2));persist();
