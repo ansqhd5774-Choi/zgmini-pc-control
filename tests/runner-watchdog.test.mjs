@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import fs from 'node:fs';import path from 'node:path';import os from 'node:os';
 import {createHash} from 'node:crypto';
-import {decide,archiveDeadLease,validateHandoffIntent,verifyHandoffPass,validateHandoffStaging,validateExistingHandoffReceipt,verifyHandoffIsolatedSource} from '../tools/runner-watchdog.mjs';
+import {decide,archiveDeadLease,validateHandoffIntent,verifyHandoffPass,validateHandoffStaging,validateExistingHandoffReceipt,verifyHandoffIsolatedSource,verifyIndependentCasBundleBeforeImport,independentCasBundleFiles} from '../tools/runner-watchdog.mjs';
 test('fresh heartbeat is required for healthy status',()=>{
  const now=Date.now(),owner={pid:123};
  assert.equal(decide({owner,live:true,heartbeat:new Date(now).toISOString(),now}),'HEALTHY');
@@ -214,4 +214,29 @@ test('future heartbeat cannot certify a live Supervisor as healthy',()=>{
  assert.equal(decide({owner,live:true,heartbeat:'invalid-timestamp',now}),'BLOCKED_LIVE_OR_UNKNOWN');
  assert.equal(decide({owner,live:true,heartbeat:new Date(now-44999).toISOString(),now}),'HEALTHY');
  assert.equal(decide({owner,live:true,heartbeat:new Date(now-45000).toISOString(),now}),'BLOCKED_LIVE_OR_UNKNOWN');
+});
+
+test('pre-import CAS verifier accepts only exact ordered nine-file policy and bytes',()=>{
+ const root='E:/ZGmini/automation/pc-control',files=new Map(),dirs=new Set([root,path.join(root,'tools')]);
+ for(const rel of independentCasBundleFiles)files.set(path.join(root,rel),Buffer.from('approved:'+rel));
+ const io={
+  lstatSync(p){if(dirs.has(p))return {isDirectory:()=>true,isFile:()=>false,isSymbolicLink:()=>false};
+   const bytes=files.get(p);if(bytes)return {isDirectory:()=>false,isFile:()=>true,isSymbolicLink:()=>false,nlink:1,size:bytes.length,mtimeMs:1,ino:1};
+   const e=Error('missing');e.code='ENOENT';throw e;},
+  readFileSync(p){if(!files.has(p))throw Error('missing');return files.get(p);}
+ };
+ const manifest={schema:'ZGMINI_INDEPENDENT_CAS_BUNDLE_V1',files:independentCasBundleFiles.map(path=>({path,sha256:createHash('sha256').update(files.get(path.join(root,path))).digest('hex')}))};
+ const policy={schema:'ZGMINI_INDEPENDENT_CAS_WATCHDOG_POLICY_V1',scope:'INDEPENDENT_CAS_READONLY_V1',enabled:true,repository:'ansqhd5774-Choi/zgmini-pc-control',repositoryId:1442936296,ownerId:327938088,bundleManifest:manifest,bundleManifestSha256:createHash('sha256').update(Buffer.from(JSON.stringify(manifest))).digest('hex')};
+ assert.equal(verifyIndependentCasBundleBeforeImport(policy,io),true);
+ for(const mutate of [
+  p=>p.extra=true,
+  p=>p.bundleManifest.files.reverse(),
+  p=>p.bundleManifest.files.pop(),
+  p=>p.bundleManifest.files[0].extra=true,
+  p=>p.bundleManifest.files[0].path='../escape.mjs',
+  p=>p.bundleManifest.files[0].sha256='f'.repeat(64)
+ ]){const changed=structuredClone(policy);mutate(changed);assert.equal(verifyIndependentCasBundleBeforeImport(changed,io),false);}
+ const drift=new Map(files);drift.set(path.join(root,independentCasBundleFiles[0]),Buffer.from('tampered'));
+ const changedIo={...io,readFileSync(p){return drift.get(p)??io.readFileSync(p);},lstatSync(p){const bytes=drift.get(p);if(bytes)return {isDirectory:()=>false,isFile:()=>true,isSymbolicLink:()=>false,nlink:1,size:bytes.length,mtimeMs:1,ino:1};return io.lstatSync(p);}};
+ assert.equal(verifyIndependentCasBundleBeforeImport(policy,changedIo),false);
 });
