@@ -368,6 +368,12 @@ test('installed-host advisory Node payload parses and its classifier pin matches
  const source=fs.readFileSync(new URL('../ci-approval/abc-auto-approval.mjs',import.meta.url),'utf8');
  const blob=Buffer.concat([Buffer.from('blob '+Buffer.byteLength(source)+String.fromCharCode(0)),Buffer.from(source)]);
  assert.equal(createHash('sha1').update(blob).digest('hex'),'99a80bfaf8f7eef91b20d187544a2ab74d2f7937');
+ const workflowSource=fs.readFileSync(new URL('../.github/workflows/pc-job.yml',import.meta.url),'utf8');
+ const advisoryStart=workflowSource.indexOf('Record installed A approval advisory (non-authoritative)');
+ const advisoryEnd=workflowSource.indexOf('Stage approved read-only preimage scope',advisoryStart);
+ const advisoryBlock=workflowSource.slice(advisoryStart,advisoryEnd);
+ for(const token of ['GITHUB_STEP_SUMMARY','hostManifestVerified:true','ownerEventVerified','supervisorOwnerVerified:true','installedPolicyHashMatch:policyMatch','A_ADVISORY_EVIDENCE_UNAVAILABLE'])assert.ok(advisoryBlock.includes(token),token);
+
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'zgmini-a-advisory-'));
  try{
   const file=path.join(root,'advisory.mjs');
