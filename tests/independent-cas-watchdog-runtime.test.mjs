@@ -1,0 +1,93 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {createHash} from 'node:crypto';
+import {readAuthenticatedIndependentCasRequest} from '../tools/independent-cas-watchdog-runtime.mjs';
+import {independentCasFiles} from '../tools/independent-cas-bundle-verifier.mjs';
+const viewer={id:327938088,login:'ansqhd5774-Choi'};
+const repo={id:1442936296,full_name:'ansqhd5774-Choi/zgmini-pc-control',private:false,owner:{id:327938088}};
+function fake(values){let i=0;return (_bin,args)=>JSON.stringify(values[i++]);}
+test('authenticated owner and public repository with no request is idle',()=>{
+ const run=fake([viewer,repo,[[]]]);assert.equal(readAuthenticatedIndependentCasRequest({run}).status,'IDLE');
+});
+test('wrong authenticated viewer is blocked',()=>{
+ const run=fake([{id:2,login:'other'},repo,[]]);assert.equal(readAuthenticatedIndependentCasRequest({run}).code,'GITHUB_READER_IDENTITY_MISMATCH');
+});
+test('wrong repository identity is blocked',()=>{
+ const run=fake([viewer,{...repo,id:99},[]]);assert.equal(readAuthenticatedIndependentCasRequest({run}).code,'GITHUB_READER_IDENTITY_MISMATCH');
+});
+test('multiple open requests are blocked',()=>{
+ const issue={number:4,title:'pc-independent-cas-readonly',state:'open',user:viewer,body:'{}'};
+ const run=fake([viewer,repo,[[issue,{...issue,number:5}]]]);
+ assert.equal(readAuthenticatedIndependentCasRequest({run}).code,'MULTIPLE_REQUESTS');
+});
+test('issue by a non-owner is blocked',()=>{
+ const issue={number:4,title:'pc-independent-cas-readonly',state:'open',user:{id:2,login:'other'},body:'{}'};
+ const run=fake([viewer,repo,[[issue]]]);
+ assert.equal(readAuthenticatedIndependentCasRequest({run}).code,'GITHUB_ISSUE_IDENTITY_MISMATCH');
+});
+
+test('valid owner-authored request is admitted only after authenticated reads',()=>{
+ const body=JSON.stringify({schema:'ZGMINI_INDEPENDENT_CAS_REQUEST_V1',operation:'operating-policy-cas-readonly',requestId:'12345678-1234-4234-8234-123456789abc',expectedManifestSha256:'a'.repeat(64)});
+ const issue={number:41,title:'pc-independent-cas-readonly',state:'open',user:viewer,body};
+ const result=readAuthenticatedIndependentCasRequest({run:fake([viewer,repo,[[issue]]])});
+ assert.equal(result.status,'ADMITTED');assert.equal(result.readerVerified,true);
+ assert.equal(result.repository.id,1442936296);
+});
+test('complete paginated issue inventory is accepted',()=>{
+ const issues=Array.from({length:100},(_,i)=>({number:i+1,title:'ordinary',state:'open',user:viewer,body:''}));
+ const result=readAuthenticatedIndependentCasRequest({run:fake([viewer,repo,[issues,[]]])});
+ assert.equal(result.status,'IDLE');
+});
+test('unbounded issue inventory fails closed',()=>{
+ const pages=Array.from({length:11},()=>[]);
+ const result=readAuthenticatedIndependentCasRequest({run:fake([viewer,repo,pages])});
+ assert.equal(result.code,'GITHUB_ISSUE_INVENTORY_INCOMPLETE');
+});
+
+import {pollIndependentCasReadOnly} from '../tools/independent-cas-watchdog-runtime.mjs';
+test('runtime remains inert without an installed policy',async()=>{
+ const result=await pollIndependentCasReadOnly({installed:{scope:'RUNNER_RECOVERY_ONLY'}});
+ assert.equal(result.status,'IDLE');assert.equal(result.code,'INDEPENDENT_CAS_NOT_INSTALLED');
+ assert.equal(result.executionAuthorized,false);
+});
+test('runtime rejects an incomplete installed policy',async()=>{
+ const result=await pollIndependentCasReadOnly({installed:{scope:'INDEPENDENT_CAS_READONLY_V1',independentCasPolicy:{enabled:true}}});
+ assert.equal(result.status,'IDLE');assert.equal(result.code,'INDEPENDENT_CAS_NOT_INSTALLED');
+});
+
+test('nested install policy is required and top-level scope cannot activate runtime',async()=>{
+ const result=await pollIndependentCasReadOnly({installed:{
+  scope:'INDEPENDENT_CAS_READONLY_V1',
+  independentCasPolicy:{enabled:true}
+ }});
+ assert.equal(result.status,'IDLE');
+ assert.equal(result.code,'INDEPENDENT_CAS_NOT_INSTALLED');
+ assert.equal(result.executionAuthorized,false);
+});
+
+const validPolicy=()=>{const bundleManifest={schema:'ZGMINI_INDEPENDENT_CAS_BUNDLE_V1',files:independentCasFiles.map(path=>({path,sha256:'b'.repeat(64)}))};return {schema:'ZGMINI_INDEPENDENT_CAS_WATCHDOG_POLICY_V1',scope:'INDEPENDENT_CAS_READONLY_V1',enabled:true,repository:'ansqhd5774-Choi/zgmini-pc-control',repositoryId:1442936296,ownerId:327938088,bundleManifest,bundleManifestSha256:createHash('sha256').update(Buffer.from(JSON.stringify(bundleManifest))).digest('hex')}};
+test('exact nested installed policy passes schema validation but remains blocked off watchdog host',async()=>{const result=await pollIndependentCasReadOnly({installed:{schema:'ZGMINI_PC_MAINTENANCE_INSTALL_V1',independentCasPolicy:validPolicy()}});assert.equal(result.status,'BLOCKED');assert.equal(result.code,'NOT_WATCHDOG_HOST');assert.equal(result.executionAuthorized,false);});
+test('unknown installed policy fields cannot activate independent CAS',async()=>{const policy={...validPolicy(),allowExecution:true};const result=await pollIndependentCasReadOnly({installed:{schema:'ZGMINI_PC_MAINTENANCE_INSTALL_V1',independentCasPolicy:policy}});assert.equal(result.status,'IDLE');assert.equal(result.code,'INDEPENDENT_CAS_NOT_INSTALLED');});
+test('wrong owner or repository pin cannot activate independent CAS',async()=>{for(const patch of [{ownerId:1},{repositoryId:1},{repository:'other/repo'},{scope:'WRITE'},{enabled:false}]){const result=await pollIndependentCasReadOnly({installed:{schema:'ZGMINI_PC_MAINTENANCE_INSTALL_V1',independentCasPolicy:{...validPolicy(),...patch}}});assert.equal(result.code,'INDEPENDENT_CAS_NOT_INSTALLED');}});
+
+test('installed CAS bundle must have the exact ordered nine-file schema and matching manifest digest',async()=>{
+ const base=validPolicy();
+ for(const mutate of [
+  p=>p.bundleManifest.extra=true,
+  p=>p.bundleManifest.files.pop(),
+  p=>p.bundleManifest.files.reverse(),
+  p=>p.bundleManifest.files[0].extra=true,
+  p=>p.bundleManifest.files[0].sha256='c'.repeat(64),
+  p=>p.bundleManifest.files[0].path='../escape.mjs'
+ ]){const policy=structuredClone(base);mutate(policy);const result=await pollIndependentCasReadOnly({installed:{schema:'ZGMINI_PC_MAINTENANCE_INSTALL_V1',independentCasPolicy:policy}});assert.equal(result.status,'IDLE');assert.equal(result.code,'INDEPENDENT_CAS_NOT_INSTALLED');assert.equal(result.executionAuthorized,false);}
+});
+
+test('watchdog verifies the pinned CAS bundle before dynamically loading CAS modules',()=>{
+ const source=fs.readFileSync(new URL('../tools/runner-watchdog.mjs',import.meta.url),'utf8');
+ assert.equal(source.includes("import {pollIndependentCasReadOnly} from './independent-cas-watchdog-runtime.mjs';"),false);
+ const scope=source.indexOf("installed.independentCasPolicy?.scope!=='INDEPENDENT_CAS_READONLY_V1'");
+ const gate=source.indexOf('verifyIndependentCasBundleBeforeImport(policy)');
+ const load=source.indexOf("await import('./independent-cas-watchdog-runtime.mjs')");
+ assert.ok(scope>=0&&gate>scope&&load>gate);
+});
