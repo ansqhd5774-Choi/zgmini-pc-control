@@ -17,5 +17,5 @@ console.log(JSON.stringify({
  missingFields:result.missingFields??[],
  installationVerified:false,incidentAuthorized:false,pcOperationalWrites:0,automaticPcRetries:0
 }));
-if(!['ARTIFACT_CONTENT_VERIFIED_DIAGNOSTIC_ONLY','ARTIFACT_DIAGNOSTIC_FIELDS_MISSING',
- 'ARTIFACT_CONTENT_INCONSISTENT','RUN_OBSERVED_ARTIFACT_MISSING','RECEIVER_JOB_SKIPPED'].includes(result.state))process.exitCode=1;
+if(!['ARTIFACT_CONTENT_VERIFIED_DIAGNOSTIC_ONLY','RUN_OBSERVED_ARTIFACT_MISSING',
+ 'RECEIVER_JOB_SKIPPED'].includes(result.state))process.exitCode=1;
