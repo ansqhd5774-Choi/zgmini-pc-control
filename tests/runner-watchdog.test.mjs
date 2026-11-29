@@ -217,7 +217,7 @@ test('future heartbeat cannot certify a live Supervisor as healthy',()=>{
 });
 
 test('pre-import CAS verifier accepts only exact ordered nine-file policy and bytes',()=>{
- const root='E:/ZGmini/automation/pc-control',files=new Map(),dirs=new Set([root,path.join(root,'tools')]);
+ const root='E:/ZGmini/automation/pc-control',files=new Map(),dirs=new Set([root,path.join(root,'tools'),'E:\\','E:\\ZGmini','E:\\ZGmini\\automation']);
  for(const rel of independentCasBundleFiles)files.set(path.join(root,rel),Buffer.from('approved:'+rel));
  const io={
   lstatSync(p){if(dirs.has(p))return {isDirectory:()=>true,isFile:()=>false,isSymbolicLink:()=>false};
@@ -228,6 +228,13 @@ test('pre-import CAS verifier accepts only exact ordered nine-file policy and by
  const manifest={schema:'ZGMINI_INDEPENDENT_CAS_BUNDLE_V1',files:independentCasBundleFiles.map(rel=>({path:rel,sha256:createHash('sha256').update(files.get(path.join(root,rel))).digest('hex')}))};
  const policy={schema:'ZGMINI_INDEPENDENT_CAS_WATCHDOG_POLICY_V1',scope:'INDEPENDENT_CAS_READONLY_V1',enabled:true,repository:'ansqhd5774-Choi/zgmini-pc-control',repositoryId:1442936296,ownerId:327938088,bundleManifest:manifest,bundleManifestSha256:createHash('sha256').update(Buffer.from(JSON.stringify(manifest))).digest('hex'),receiptPathAclSha256:'c'.repeat(64)};
  assert.equal(verifyIndependentCasBundleBeforeImport(policy,io),true);
+ for(const replaced of ['E:\\ZGmini\\automation','E:\\ZGmini\\automation\\pc-control']){
+  const reparseIo={...io,lstatSync(p){
+   if(p===replaced)return {isDirectory:()=>true,isFile:()=>false,isSymbolicLink:()=>true};
+   return io.lstatSync(p);
+  }};
+  assert.equal(verifyIndependentCasBundleBeforeImport(policy,reparseIo),false);
+ }
  for(const mutate of [
   p=>p.extra=true,
   p=>p.bundleManifest.files.reverse(),
