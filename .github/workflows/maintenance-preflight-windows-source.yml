@@ -5,6 +5,7 @@ on:
       - 'tools/maintenance-preflight-readonly.mjs'
       - 'tests/maintenance-preflight-readonly.test.mjs'
       - 'tools/handoff-maintenance.mjs'
+      - 'tests/maintenance-handoff.test.mjs'
       - '.github/workflows/maintenance-preflight-windows-source.yml'
 permissions:
   contents: read
@@ -19,5 +20,7 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22'
+      - name: Run maintenance handoff transaction regression on Windows
+        run: node --test tests/maintenance-handoff.test.mjs
       - name: Run maintenance preflight source regression on Windows
         run: node --test tests/maintenance-preflight-readonly.test.mjs
