@@ -54,3 +54,31 @@ test('wrong label, invalid body and unknown route fail without PC effects',()=>{
  assert.throws(()=>prepareSharedApprovalIssue('inflation-manual-b',writer()),
   /SHARED_ISSUE_ADMISSION_REQUEST_INVALID/);
 });
+
+import {reportRejectedAdmission} from './issue-admission-report.mjs';
+const publicEvent=()=>({action:'opened',repository:{full_name:base.controlRepository,
+ private:false,id:1442936296,owner:{id:327938088}},
+ sender:{login:'ansqhd5774-Choi',id:327938088},
+ issue:{number:1,user:{login:'ansqhd5774-Choi',id:327938088},
+ title:'pc-writer-source-install',labels:[],body:''}});
+test('public rejection receipt is metadata only and idempotent',async()=>{
+ const event=publicEvent();let posts=0;let receipt;
+ const io={listComments:async()=>receipt?[receipt]:[],
+ postComment:async body=>{posts++;receipt={id:1,user:{login:'github-actions[bot]'},
+ issue_url:'https://api.github.com/repos/'+base.controlRepository+'/issues/1',body};return receipt;},
+ getComment:async()=>receipt};
+ const first=await reportRejectedAdmission(event,io);
+ assert.equal(first.state,'REJECTION_RECORDED');
+ assert.equal(first.pcOperationalWrites,0);
+ assert.equal(first.automaticPcRetries,0);
+ assert.equal((await reportRejectedAdmission(event,io)).state,'REJECTION_REUSED');
+ assert.equal(posts,1);
+});
+test('public admission rejects forged repository, owner, sender and issue author before IO',async()=>{
+ for(const mutate of [e=>e.repository.id=1,e=>e.repository.owner.id=1,
+ e=>e.sender.id=1,e=>e.issue.user.id=1,e=>delete e.repository.private,
+ e=>e.issue.pull_request={},e=>e.action='edited']){
+  const e=publicEvent();mutate(e);
+  await assert.rejects(reportRejectedAdmission(e,{}),/EVENT_NOT_ALLOWED/);
+ }
+});
