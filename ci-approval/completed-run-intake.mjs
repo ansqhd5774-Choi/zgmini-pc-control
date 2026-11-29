@@ -1,5 +1,5 @@
 import {legacySourceRunsRoute,REVIEWED_CANDIDATE_SOURCE_CI} from './source-ci-contract.mjs';
-import {readOwnerApprovedSubmissionScopeForInstalledSource,readOwnerApprovedSubmissionScope,ownerSubmissionPolicy} from './public-owner-submission-scope.mjs';
+import {readOwnerApprovedSubmissionScopeForInstalledSource,ownerSubmissionPolicy} from './public-owner-submission-scope.mjs';
 // Read-only event intake, not a trust root or approval. Never execute candidate
 // code here. The follow-up must independently establish authority, tested tree,
 // exact effect and live preconditions before any operational submission.
