@@ -25,6 +25,19 @@ test('CAS observer agrees with canonical installed policy validator',async()=>{
  const {installedControllerBPolicy}=await import('../tools/maintenance-contract.mjs');
  const v2={...policy,schema:'ZGMINI_CI_CONTROLLER_B_INSTALLED_POLICY_V2',repositoryVisibility:'public',installedSha:'e'.repeat(40),targetSha:'f'.repeat(40),manifestSha256:'1'.repeat(64)};
  const cases=[validManifest,{...validManifest,ciControllerBPolicy:v2},{...validManifest,ciControllerBPolicy:{...v2,targetSha:v2.installedSha}},{...validManifest,ciControllerBPolicy:{...v2,repositoryVisibility:'private'}},{...validManifest,ciControllerBPolicy:{...policy,enabled:false}},{...validManifest,ciControllerBPolicy:{...policy,workflowId:0}},{...validManifest,ciControllerBPolicy:{...policy,workflowPath:'other'}},{...validManifest,ciControllerBPolicy:undefined},{...validManifest,files:[]},{...validManifest,startupSha256:'bad'}];
+ // Keep the Controller deployment independent of the seven-file maintenance
+ // package. Differential tests enforce the shared eligibility contract.
+ for(const key of Object.keys(policy)){
+  const missing={...policy};delete missing[key];
+  cases.push({...validManifest,ciControllerBPolicy:missing});
+ }
+ for(const key of Object.keys(v2)){
+  const missing={...v2};delete missing[key];
+  cases.push({...validManifest,ciControllerBPolicy:missing});
+ }
+ for(const value of [null,false,[],{},'invalid'])cases.push({...validManifest,ciControllerBPolicy:value});
+ for(const value of [-1,1.5,Number.MAX_SAFE_INTEGER+1,'123'])cases.push({...validManifest,ciControllerBPolicy:{...policy,workflowId:value}});
+ cases.push({...validManifest,ciControllerBPolicy:{...v2,extra:true}}, {...validManifest,ciControllerBPolicy:{...v2,manifestSha256:'bad'}});
  for(const manifest of cases){
   let expected=false;
   try{expected=installedControllerBPolicy(manifest)!==null;}catch{}
