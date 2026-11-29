@@ -29,10 +29,10 @@
     "checkoutJobs": 103,
     "checkoutPersistCredentialsFalse": 103,
     "permissionsExplicitJobs": 34,
-    "classificationStatus": "STATIC_EXTRACTION_COMPLETE; MANUAL_SECURITY_REVIEW_IN_PROGRESS",
+    "classificationStatus": "STATIC_AND_DIRECT_ENTRYPOINT_REVIEW_COMPLETE; FINAL_JOB_DISPOSITION_PENDING",
     "finalClassificationJobs": 0,
     "manualReviewRequired": 105,
-    "warning": "Static YAML extraction is not a final security classification. Called scripts, nested reusable workflows, token scopes, runner groups and event provenance remain to be audited.",
+    "warning": "26 direct local script entrypoints were reviewed. This is not a complete transitive import/call-graph audit; nested modules and installed Windows scripts remain outstanding.",
     "reviewedExceptions": 4,
     "selfHostedJobsWithoutLiteralPrivateGuard": 4,
     "preliminarySecurityDisposition": "3 Owner/fixed-scope candidate paths requiring runner/host admin proof; 1 Wide Scout scheduled isolated-host path held for runner and schedule readback",
@@ -40,7 +40,45 @@
     "sourceTraceJobs": 105,
     "workflowFilesRemainingForSourceTrace": 0,
     "scriptTraceCount": 26,
-    "scriptTraceRemaining": 0
+    "scriptTraceRemaining": 0,
+    "scriptSecurityReviewed": 26,
+    "scriptCategories": {
+      "githubMetadataWrite": 11,
+      "publisherGitHubWrite": 1,
+      "workflowEffectDispatch": 1,
+      "githubReadOnly": 3,
+      "hostReadOnlyEvidenceWrite": 4,
+      "boundedLocalReceiptWrite": 1,
+      "publicHostedReadOnlyCandidate": 1
+    },
+    "unresolvedHostEntrypoints": [
+      {
+        "workflow": ".github/workflows/pc-job.yml",
+        "job": "approved-pc-job",
+        "path": "E:/ZGmini/automation/pc-control/controller/entry.mjs",
+        "status": "NOT_IN_REPOSITORY; needs installed host/source readback"
+      },
+      {
+        "workflow": ".github/workflows/pc-job.yml",
+        "job": "public-approved-a",
+        "path": "E:/ZGmini/automation/pc-control/controller/entry.mjs",
+        "status": "NOT_IN_REPOSITORY; workflow performs inline installed Controller hash verification; needs host readback"
+      },
+      {
+        "workflow": ".github/workflows/pc-approved-runtime-b-once.yml",
+        "job": "approved-runtime-b",
+        "path": "direct-writer-b/run.mjs and adapters from installed/checked-out source",
+        "status": "TRACE THROUGH PINNED SOURCE AND CURRENT INSTALLED POLICY REQUIRED"
+      }
+    ],
+    "runnerAdminReadback": {
+      "status": "BLOCKED_BY_CONNECTOR_ENDPOINT_SUPPORT",
+      "attempted": [
+        "GET /repos/{owner}/{repo}/actions/runner-groups",
+        "GET /repos/{owner}/{repo}/actions/runners"
+      ],
+      "result": "The available GitHub fetch connector rejected these Actions administration endpoint families as unsupported. Actual runner group, labels, hostnames and group-repository assignment are therefore unverified."
+    }
   },
   "workflows": [
     {
@@ -4346,6 +4384,138 @@
       "tokenUse": false,
       "writes": false,
       "sourceHead": "#!/usr/bin/env node\n// Public GitHub Issues may be observed on GitHub-hosted CI; never dispatch them\n// to an operating PC or treat GitHub ownership as a B-effect approval.\nimport {createHash} from 'node:crypto';\nimport fs from 'node:fs';\nimport {pathToFileURL} from 'node:url';\nimport {classifyAutomaticApproval} from '../ci-approval/abc-auto-approval.mjs';\n\nconst REPO='ansqhd5774-Choi/zgmini-pc-control', REPO_ID=1442936296;\nconst OWNER='ansqhd5774-Choi', OWNER_ID=327938088;\n// Public host-side precheck remains source-only. A maintenance postcheck is\n// a candidate only when its Issue title, requestId and A operation are the\n// exact immutable relationship already produced by tools/update.mjs.\n// The hosted observer must recognize every *existing* grade-A operation\n// accepted by the fixed owner-only PC policy, not just runner-smoke.\n// It only labels a source-only candidate; it can never grant PC execution.\nfunction readPolicy(){\n try{\n  const file=new URL('../config/operations.json',import.meta.url);\n  const stat=fs.lstatSync(file);\n  if(!stat.isFile()||stat.isSymbolicLink()||stat.size<2||stat.size>131072)\n   return null;\n  const policy=JSON.parse(fs.readFileSync(file,'utf8'));\n  "
+    }
+  ],
+  "scriptSecurityReview": [
+    {
+      "path": "agent-handoff/issue-broker.mjs",
+      "class": "GITHUB_METADATA_WRITE",
+      "detail": "Posts sanitized receipt comments and adds state labels; fixed Issue route, post-write GET readback, no blind POST retry."
+    },
+    {
+      "path": "agent-handoff/pc-failure-producer.mjs",
+      "class": "GITHUB_METADATA_WRITE",
+      "detail": "Reads exact source Run/attempt/Job/receipt inventory; creates or routes handoff Issues/comments; ambiguous create reconciles through GET and never blindly reposts."
+    },
+    {
+      "path": "agent-handoff/writer-b-failure-producer.mjs",
+      "class": "GITHUB_METADATA_WRITE",
+      "detail": "Reads exact Writer B source run and receipt; creates/routes handoff Issues/comments with ambiguous POST reconciliation and no automatic replay."
+    },
+    {
+      "path": "agent-handoff/work-progress-broker.mjs",
+      "class": "GITHUB_METADATA_WRITE",
+      "detail": "Posts a work-progress comment after Owner/event/Issue validation; uncertain POST reconciles by exact readback."
+    },
+    {
+      "path": "agent-handoff/wide-scout-runner.mjs",
+      "class": "GITHUB_METADATA_WRITE_ON_ISOLATED_RUNNER",
+      "detail": "GETs repository/run/Issue metadata and POSTs bounded monthly diagnostic shard Issues/comments. Event validation allows fixed schedule, Owner dispatch, or Owner-authored labeled Issue. No PC/Writer/Controller calls were found in runner source. Actual runner group/host authority remains unverified."
+    },
+    {
+      "path": "agent-handoff/queue-board-runner.mjs",
+      "class": "GITHUB_READ_ONLY",
+      "detail": "GET-only issue/comment/run inventory and board classification; writes only GitHub step summary/stdout."
+    },
+    {
+      "path": "agent-handoff/queue-dispatcher.mjs",
+      "class": "GITHUB_METADATA_WRITE",
+      "detail": "Validates Owner-authenticated push/dispatch and successful trusted workflow_run inputs; writes selection receipts as Issue comments with readback and no blind retry."
+    },
+    {
+      "path": "agent-handoff/deep-diagnostics-runner.mjs",
+      "class": "GITHUB_METADATA_WRITE",
+      "detail": "Reads scoped run/Issue/log metadata and writes bounded diagnostic comments to existing Issues; schedule/Owner/workflow_run provenance checks, ambiguous writes are reconciled."
+    },
+    {
+      "path": "agent-handoff/proactive-diagnostics-runner.mjs",
+      "class": "GITHUB_METADATA_WRITE",
+      "detail": "Reads scoped Actions/Issue metadata; creates append-only monthly diagnostic shard Issues and comments; uncertain POST reconciled, no blind retry."
+    },
+    {
+      "path": "agent-handoff/issue-broker.mjs",
+      "class": "GITHUB_METADATA_WRITE",
+      "detail": "Writes receipt comments and fixed state labels; performs exact readback after ambiguous responses."
+    },
+    {
+      "path": "ci-approval/completed-run-intake.mjs",
+      "class": "PUBLISHER_GITHUB_WRITE",
+      "detail": "Not a read-only observer: creates Git tree/commit/branch/PR records and updates fixed Publisher branch via POST/PATCH under bounded Public/Private source pin, installed Public B policy, and exact run/approval identity checks. Binds to isolated Windows Runner. Requires separate installed-host proof; don't count source CI as effect completion."
+    },
+    {
+      "path": "ci-approval/native-publisher-entry.mjs",
+      "class": "WORKFLOW_EFFECT_DISPATCH",
+      "detail": "Not read-only: validates local installed native scope/approval/receipt and dispatches only fixed receiver workflows on main via POST. It dispatches, but does not itself execute the PC Writer operation; Receiver has a separate local gate/transaction."
+    },
+    {
+      "path": "ci-approval/public-publication-observe.mjs",
+      "class": "GITHUB_READ_ONLY",
+      "detail": "Fixed GET-only public publication observer; no Issue/PR or workflow writes."
+    },
+    {
+      "path": "scripts/ci-failure-issue.mjs",
+      "class": "GITHUB_METADATA_WRITE",
+      "detail": "Reads and verifies exact completed run/attempt identity; creates bounded failure Issue and comments with exact readback. Need verify trigger actor/visibility policy and permission scope before final disposition."
+    },
+    {
+      "path": "shared-resource/issue-admission-report.mjs",
+      "class": "GITHUB_METADATA_WRITE",
+      "detail": "Posts a rejection comment only after scoped admission checks; verifies exact bot comment readback and never blindly reposts."
+    },
+    {
+      "path": "tools/ci-controller-b-host-state-readonly.mjs",
+      "class": "HOST_READ_ONLY_PLUS_GITHUB_COMMENT",
+      "detail": "Reads fixed local install manifest/runtime hashes and receiver policy; verifies fixed host/Runner/source SHA; posts sanitized Issue comment. Does not install or dispatch."
+    },
+    {
+      "path": "tools/ci-controller-b-receipt-proof.mjs",
+      "class": "BOUNDED_LOCAL_RECEIPT_WRITE",
+      "detail": "Creates one fixed receipt file exclusively with wx, fsyncs and readbacks; no overwrite/delete/directory creation or B effect. This is a local evidence write, not zero filesystem writes."
+    },
+    {
+      "path": "tools/pc-host-inventory-readonly.mjs",
+      "class": "HOST_READ_ONLY_PLUS_EVIDENCE_WRITE",
+      "detail": "Collects fixed host/Runner inventory; writes bounded result-pair evidence and posts a GitHub Issue acknowledgement. No operational PC mutation is identified in the entrypoint."
+    },
+    {
+      "path": "tools/pc-process-inventory-readonly.mjs",
+      "class": "HOST_READ_ONLY_PLUS_EVIDENCE_WRITE",
+      "detail": "Large 218 KB orchestrator imports many fixed read-only process/runtime probes, WMI/process/runner and policy observers; it produces sanitized result evidence and GitHub acknowledgement. Its imported modules still require deeper call-graph audit; no broad zero-filesystem-write assertion is valid."
+    },
+    {
+      "path": "tools/pc-winpe-vm-firmware-readonly.mjs",
+      "class": "HOST_READ_ONLY_PLUS_EVIDENCE_WRITE",
+      "detail": "Uses fixed Windows process/WMI probes and writes/readbacks bounded result-pair evidence; posts sanitized acknowledgement. No VM/firmware mutation in the inspected entrypoint."
+    },
+    {
+      "path": "tools/public-pc-job-candidate.mjs",
+      "class": "PUBLIC_HOSTED_READ_ONLY_CANDIDATE",
+      "detail": "Parses Public owner Issue on GitHub-hosted runner and reads checked-out policy; explicitly returns executionAuthorized:false and operationalWrites:0. It does not dispatch or connect to a PC."
+    },
+    {
+      "path": "agent-handoff/public-native-writer-b-observe-cli.mjs",
+      "class": "OBSERVER_CLI",
+      "detail": "CLI delegates to fixed read-port observer; content verification delegated to read-only API adapters."
+    },
+    {
+      "path": "agent-handoff/public-pc-failure-observe-cli.mjs",
+      "class": "OBSERVER_CLI",
+      "detail": "CLI delegates to fixed public PC failure observer ports."
+    },
+    {
+      "path": "agent-handoff/public-writer-b-observe-cli.mjs",
+      "class": "OBSERVER_CLI",
+      "detail": "CLI delegates to fixed public Writer B observer ports."
+    },
+    {
+      "path": "agent-handoff/result-entry.mjs",
+      "class": "BROKER_ENTRY",
+      "detail": "Thin CLI delegates to result/diagnosis brokers; nested broker implementations remain to be traced."
+    },
+    {
+      "path": "agent-handoff/wide-scout-deep-inventory.mjs",
+      "class": "GITHUB_READ_ONLY",
+      "detail": "Inventory/checkpoint logic reads GitHub workflow state and Actions/run inventory; no writes were detected in this entrypoint. Retry-After is bounded."
     }
   ]
 }
