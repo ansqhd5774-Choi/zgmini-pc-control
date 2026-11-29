@@ -42,7 +42,7 @@ export function requireApprovedInstallIdentity(manifest){
  const sameFiles=files&&Object.keys(files).length===nextRuntimeFiles.length
   &&nextRuntimeFiles.every(rel=>files[rel]===approvedRuntimeHashes[rel]);
  if(manifest?.sourceSha!==approvedTargetSourceSha)
-  throw Error('APPROVED_INSTALLED_SOURCE_SHA_MISMATCH');
+  throw Error('APPROVED_INSTALL_IDENTITY_MISMATCH');
  if(!samePolicy)throw Error('APPROVED_INSTALL_IDENTITY_MISMATCH');
  if(!sameFiles)throw Error('APPROVED_INSTALL_IDENTITY_MISMATCH');
  return true;
