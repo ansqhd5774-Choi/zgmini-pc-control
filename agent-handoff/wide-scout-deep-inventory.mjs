@@ -314,33 +314,67 @@ export function assertApiBudget(budget) {
   if (budget.remaining !== null && budget.remaining <= 20) fail('API_RATE_RESERVE_REACHED');
 }
 
-async function githubRequest(resource, deadline, budget) {
-  assertApiBudget(budget);
-  const remaining = deadline - performance.now();
-  if (remaining < 1) fail('DEADLINE_EXCEEDED');
-  const token = process.env.GITHUB_TOKEN;
-  if (!token) fail('TOKEN_MISSING');
-  const ticket = API_METRICS.begin(resource, 'GET');
-  let response;
-  try {
-    response = await fetch(ROOT + resource, {
-      method: 'GET',
-      headers: {
-        Authorization: 'Bearer ' + token,
-        Accept: 'application/vnd.github+json',
-        'X-GitHub-Api-Version': '2022-11-28'
-      },
-      signal: AbortSignal.timeout(Math.max(1, Math.floor(Math.min(20000, remaining))))
-    });
-  } catch {
-    API_METRICS.fail(ticket);
-    throw new InventoryError(performance.now() >= deadline ? 'DEADLINE_EXCEEDED' : 'TRANSPORT_FAILURE');
+export function retryDelayMs(retryAfterHeader, attempt, nowMs = Date.now()) {
+  const header = typeof retryAfterHeader === 'string' ? retryAfterHeader.trim() : '';
+  if (/^\d+(?:\.\d+)?$/.test(header)) {
+    const seconds = Number(header);
+    if (Number.isFinite(seconds)) return Math.ceil(Math.max(0, seconds) * 1000);
   }
-  API_METRICS.finish(ticket, response.status);
-  const observed = readRemainingApiBudget(response.headers);
-  budget.remaining = observed ?? (budget.remaining === null ? null : Math.max(0, budget.remaining - 1));
-  if (!response.ok) fail('GITHUB_HTTP_' + response.status);
-  return await response.json();
+  if (header) {
+    const retryAt = Date.parse(header);
+    if (Number.isFinite(retryAt)) return Math.max(0, retryAt - nowMs);
+  }
+  return Math.min(2000, 250 * (2 ** (attempt - 1)));
+}
+
+async function githubRequest(resource, deadline, budget) {
+  const maxAttempts = 3;
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    assertApiBudget(budget);
+    if (budget.requests >= budget.maxRequests) fail('API_BUDGET_EXCEEDED');
+    const remaining = deadline - performance.now();
+    if (remaining < 1) fail('DEADLINE_EXCEEDED');
+    const token = process.env.GITHUB_TOKEN;
+    if (!token) fail('TOKEN_MISSING');
+    budget.requests++;
+    const ticket = API_METRICS.begin(resource, 'GET');
+    let response;
+    try {
+      response = await fetch(ROOT + resource, {
+        method: 'GET',
+        headers: {
+          Authorization: 'Bearer ' + token,
+          Accept: 'application/vnd.github+json',
+          'X-GitHub-Api-Version': '2022-11-28'
+        },
+        signal: AbortSignal.timeout(Math.max(1, Math.floor(Math.min(20000, remaining))))
+      });
+    } catch {
+      API_METRICS.fail(ticket);
+      if (attempt === maxAttempts) {
+        throw new InventoryError(performance.now() >= deadline ? 'DEADLINE_EXCEEDED' : 'TRANSPORT_FAILURE');
+      }
+      const delay = Math.min(2000, 250 * (2 ** (attempt - 1)));
+      if (performance.now() + delay >= deadline) fail('DEADLINE_EXCEEDED');
+      await new Promise(resolve => setTimeout(resolve, delay));
+      continue;
+    }
+    API_METRICS.finish(ticket, response.status);
+    const observed = readRemainingApiBudget(response.headers);
+    budget.remaining = observed ?? (budget.remaining === null ? null : Math.max(0, budget.remaining - 1));
+    if (response.ok) return await response.json();
+
+    const retryable = response.status === 429 ||
+      response.status === 500 || response.status === 502 ||
+      response.status === 503 || response.status === 504;
+    if (!retryable || attempt === maxAttempts)
+      fail('GITHUB_HTTP_' + response.status);
+
+    const delay = retryDelayMs(response.headers.get('retry-after'), attempt);
+    if (performance.now() + delay >= deadline) fail('DEADLINE_EXCEEDED');
+    await new Promise(resolve => setTimeout(resolve, delay));
+  }
+  fail('REQUEST_RETRY_EXHAUSTED');
 }
 
 export async function main(env = process.env) {
@@ -351,7 +385,7 @@ export async function main(env = process.env) {
       env.ZGMINI_AGENT_HANDOFF_ENABLED !== 'true')
     fail('ADMISSION');
   const deadline = performance.now() + 15 * 60 * 1000;
-  const budget = {remaining: null};
+  const budget = {remaining: null, requests: 0, maxRequests: DEEP_INVENTORY_POLICY.maxApiRequests};
   const request = resource => githubRequest(resource, deadline, budget);
   const workflowStates = await readWorkflowStates(request);
   const workflowStateRequests = SCHEDULE_MONITOR_WORKFLOWS.length;
@@ -390,9 +424,11 @@ export async function main(env = process.env) {
     from: result.from,
     to: result.to,
     runs: result.runs,
-    requests: result.requests + workflowStateRequests,
+    requests: budget.requests,
     workflowStateRequests,
-    inventoryRequests: result.requests,
+    inventoryRequests: budget.requests - workflowStateRequests,
+    logicalInventoryRequests: result.requests,
+    transientRetries: Math.max(0, budget.requests - workflowStateRequests - result.requests),
     workflowStates,
     rateLimitRemaining: budget.remaining,
     rateLimitReserve: 20,
