@@ -736,3 +736,13 @@ Issue 정정 댓글: https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues
 - #4135 Writer B 실제 설치 및 사후 검증, #4734 host process inventory readback, #4661 자연 Schedule 이벤트, #2427/#2426/#1743 Group D 운영 증거/원장, #4751 A/B/C live admission 통합, #4653 저장소 보호 정책 정합성은 완료 증거 부족으로 OPEN 유지.
 - Open PR #4774/#4772/#4770/#4769/#4717/#4724/#4655는 모두 unmerged. Draft·stale base·merge conflict·미완료 운영/독립 검토 계약이 각각 존재하므로 이번 회차에서 임의 종결하지 않음. #4764는 이미 merged/closed 상태를 확인.
 - 이번 회차에서 타 담당자의 PR 소스나 운영 설정은 수정하지 않음. #4654에 정리 결과와 제한사항을 기록.
+
+
+## 2026-11-29 — 최신 Main 재조회 및 신규 Watchdog PR 중복 분석
+
+- 최신 재조회 Main HEAD: `dcef1082c9bad18ea24f31f599b0041421f62783`. 담당 브랜치 원장 HEAD는 이전 기록 커밋 `4fca7ed5a00264c1719b17b0596efafed335e7b2`에서 갱신 예정이며, Main 동기화/리베이스는 수행하지 않음.
+- 현재 Main에서도 Controller B Workflow blob `de8959f3bca02f50da5d1459290d21410bac1f5d`, 기존 installed manifest `e588d2f42e49d5cad734ce6137ada510387810d4` pin `096ed86c8ce75bc5a3a71d638ea57606d6b1d820`으로 불일치가 지속. PR #4764 merge는 policy-only handoff candidate의 승인 근거이며 live Windows 설치/readback을 대체하지 않는다.
+- 새로 열린 PR #4792/#4795가 동일한 26개 파일을 변경하는 Independent CAS Watchdog 통합 작업임을 확인. #4792 exact HEAD `d4aa68b43add4a5b57bdb1c869a411eda75b5b64`는 Windows/Ubuntu Source Tests 105/105 및 Intake/Automation Status CI 3/3 PASS. 다만 GitHub Issue 조회가 단일 100개 페이지라 이슈 수가 100개 이상이면 잘못된 IDLE 판정 위험.
+- #4795 exact HEAD `c045f76b418a63b2316b32be346cb8f9c33c6e5a`는 `--paginate --slurp`로 pagination을 개선하지만, `proof.created` timestamp regex를 잘못 escape하고 실제 Startup VBS 대신 `maintenance-agent.mjs`를 전달해 local observer fixture가 Windows/Ubuntu 모두 실패 (Run 46269809245, 107 PASS / 1 FAIL). #4792의 검증된 두 구현을 되돌린 회귀임을 코드 blob 비교로 확인.
+- 두 PR에 동일 파일 중복 병합을 방지하고 하나의 canonical PR로 통합하되 pagination 개선은 보존하고 timestamp/Startup VBS 수정은 복원하라는 exact evidence 코멘트를 남김. 둘 다 Draft 유지, 본 담당자가 타 브랜치에 직접 수정/병합하지 않음.
+- 최종 열린 Issue 목록은 13개로 재조회됨: #4773, #4654, #2427, #4785, #4734, #4135, #4661, #4751, #1743, #2426, #4653, #4533, #68. 최종 열린 PR 목록은 9개: #4792, #4795, #4774, #4769, #4772, #4770, #4717, #4724, #4655. 이는 조회 시점 상태이며 Main/다른 담당자 변경에 따라 변동 가능.
