@@ -1,0 +1,62 @@
+{
+  "schema": "ZGMINI_MAINTENANCE_ACL_BASELINE_V1",
+  "baselineId": "PC-C06-MAINTENANCE-ACL-2026-11-30-V1",
+  "approved": true,
+  "approvedBy": "PC\\c06",
+  "approvedBySid": "S-1-5-21-1827498423-240436441-3347350340-1001",
+  "scope": "EXACT_OBSERVED_DACL_POLICY_FOR_MAINTENANCE_TREE_AND_STARTUP; E:\\ root is excluded",
+  "principals": {
+    "system": "NT AUTHORITY\\SYSTEM",
+    "operator": "PC\\c06",
+    "administrators": "BUILTIN\\Administrators",
+    "sandbox": "PC\\CodexSandboxUsers"
+  },
+  "rules": {
+    "zgminiBoundary": {
+      "path": "two directories above maintenance root",
+      "kind": "directory",
+      "aces": [
+        "NT AUTHORITY\\SYSTEM:(OI)(CI)(F)",
+        "PC\\c06:(OI)(CI)(F)"
+      ]
+    },
+    "maintenanceDirectory": {
+      "kind": "directory",
+      "aces": [
+        "NT AUTHORITY\\SYSTEM:(I)(OI)(CI)(F)",
+        "PC\\c06:(I)(OI)(CI)(F)"
+      ]
+    },
+    "maintenanceFile": {
+      "kind": "file",
+      "aces": [
+        "NT AUTHORITY\\SYSTEM:(I)(F)",
+        "PC\\c06:(I)(F)"
+      ]
+    },
+    "startupAncestorDirectory": {
+      "kind": "directory",
+      "aces": [
+        "PC\\CodexSandboxUsers:(I)(OI)(CI)(RX)",
+        "NT AUTHORITY\\SYSTEM:(I)(OI)(CI)(F)",
+        "BUILTIN\\Administrators:(I)(OI)(CI)(F)",
+        "PC\\c06:(I)(OI)(CI)(F)"
+      ]
+    },
+    "startupFile": {
+      "kind": "file",
+      "aces": [
+        "PC\\CodexSandboxUsers:(I)(RX)",
+        "NT AUTHORITY\\SYSTEM:(I)(F)",
+        "BUILTIN\\Administrators:(I)(F)",
+        "PC\\c06:(I)(F)"
+      ]
+    }
+  },
+  "approvalBasis": "The Owner explicitly approved this exact observed-state principal, rights and inheritance baseline in the conversation on 2026-11-30. The uploaded read-only full DACL audit observed 17,377 maintenance objects and 34,754 ACEs with exactly SYSTEM and PC\\c06 Full Control; Startup ancestry and file grant CodexSandboxUsers RX and SYSTEM/Administrators/PC\\c06 Full Control. This approval authorizes source policy implementation and verification only; it does not authorize ACL changes, ownership changes, policy installation, Publisher dispatch or Controller B handoff.",
+  "preserve": {
+    "maintenanceObjectOwner": "PC\\c06",
+    "inheritance": "Preserve observed inherited ACE relationships; do not rewrite ACLs",
+    "eDriveRoot": "OUT_OF_SCOPE; do not change E:\\ DACL"
+  }
+}
