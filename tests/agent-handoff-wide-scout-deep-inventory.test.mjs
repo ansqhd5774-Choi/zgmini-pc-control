@@ -317,7 +317,7 @@ test('CLI stops network calls when rate reserve is reached', () => {
   const child=spawnSync(process.execPath,['--import','data:text/javascript,'+encodeURIComponent(preload),entry],{encoding:'utf8',timeout:10000,env:{...process.env,GITHUB_REPOSITORY:'ansqhd5774-Choi/zgmini-pc-control',GITHUB_REF:'refs/heads/main',GITHUB_EVENT_NAME:'workflow_dispatch',GITHUB_ACTOR:'ansqhd5774-Choi',ZGMINI_AGENT_HANDOFF_ENABLED:'true',GITHUB_TOKEN:'fixture-only',GITHUB_STEP_SUMMARY:''}});
   assert.ifError(child.error);
   assert.equal(child.status,1);
-  const summary=JSON.parse(child.stdout.split('\\n')[0]);
+  const summary=JSON.parse(child.stdout.split('\n')[0]);
   assert.equal(summary.reason,'API_RATE_RESERVE_REACHED');
   assert.equal(summary.rateLimitRemaining,20);
   assert.equal(summary.complete,false);
