@@ -36,3 +36,14 @@ test('truncated issue inventory fails closed',()=>{
  const result=readAuthenticatedIndependentCasRequest({run:fake([viewer,repo,issues])});
  assert.equal(result.code,'GITHUB_ISSUE_INVENTORY_INCOMPLETE');
 });
+
+import {pollIndependentCasReadOnly} from '../tools/independent-cas-watchdog-runtime.mjs';
+test('runtime remains inert without an installed policy',async()=>{
+ const result=await pollIndependentCasReadOnly({installed:{scope:'RUNNER_RECOVERY_ONLY'}});
+ assert.equal(result.status,'IDLE');assert.equal(result.code,'INDEPENDENT_CAS_NOT_INSTALLED');
+ assert.equal(result.executionAuthorized,false);
+});
+test('runtime rejects an incomplete installed policy',async()=>{
+ const result=await pollIndependentCasReadOnly({installed:{scope:'INDEPENDENT_CAS_READONLY_V1',independentCasPolicy:{enabled:true}}});
+ assert.equal(result.status,'IDLE');assert.equal(result.code,'INDEPENDENT_CAS_NOT_INSTALLED');
+});
