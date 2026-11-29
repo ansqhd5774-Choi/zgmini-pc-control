@@ -109,4 +109,4 @@ test('only existing read-only isolated workflow can receive policy vars',()=>{
 });
 
 // Fixed CAS observation regression; retain the reviewed CI workflow bytes.
-import '../controller/policy-cas-readonly.test.mjs';
+import './policy-cas-readonly.test.mjs';
