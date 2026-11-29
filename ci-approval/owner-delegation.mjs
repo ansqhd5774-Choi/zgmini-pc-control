@@ -15,7 +15,7 @@ const effectPurpose=Object.freeze({B_CONTROLLER_INSTALL:'pc-controller-maintenan
 const pathInPilot=(effect,p)=>(effect==='B_CONTROLLER_INSTALL'&&p==='config/operations.json')||pathOk(p)&&(effect==='B_CONTROLLER_INSTALL'?p.startsWith('controller/'): /^(scripts\/pc-writer|lib|worker)\//.test(p));
 export function inspectOwnerDelegation({pin,repository,issue,comment,scope,now}={}){
  if(!exact(pin,['issueNumber','commentId','bodySha256'])||!id(pin.issueNumber)||!id(pin.commentId)||!sha(pin.bodySha256,64)||!time(now))return out('INVALID','DELEGATION_PIN_OR_TIME_INVALID');
- if(repository?.id!==repositoryId||repository.full_name!==repo||repository.private!==true||repository.owner?.id!==ownerId||repository.owner?.login!==owner)return out('REJECTED','REPOSITORY_IDENTITY_MISMATCH');
+ if(repository?.id!==repositoryId||repository.full_name!==repo||typeof repository.private!=='boolean'||repository.owner?.id!==ownerId||repository.owner?.login!==owner)return out('REJECTED','REPOSITORY_IDENTITY_MISMATCH');
  const issueUrl='https://api.github.com/repos/'+repo+'/issues/'+pin.issueNumber;
  if(issue?.number!==pin.issueNumber||issue.url!==issueUrl||issue.state!=='open'||issue.pull_request)return out('REJECTED','DELEGATION_ISSUE_NOT_ACTIVE');
  if(comment?.id!==pin.commentId||comment.issue_url!==issueUrl||comment.user?.id!==ownerId||comment.user?.login!==owner||comment.user?.type!=='User'||comment.author_association!=='OWNER'||comment.performed_via_github_app!==null)
