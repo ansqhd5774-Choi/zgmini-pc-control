@@ -1,0 +1,56 @@
+# Review-only source validation. No Publisher subscription or operational authority.
+name: ZGMINI Native Writer B Source Review
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    branches: [main]
+    paths:
+      - 'ci-approval/native-*.mjs'
+      - 'writer-b/**'
+      - 'tests/ci-native-*.test.mjs'
+      - 'tests/writer-b-git-environment.test.mjs'
+      - 'tools/operator-packets/NATIVE_WRITER_B_SUCCESSOR_POLICY_SWAP_V3.ps1'
+      - '.github/workflows/native-writer-b-source-review.yml'
+permissions:
+  contents: read
+jobs:
+  source-review:
+    if: >-
+      github.repository == 'ansqhd5774-Choi/zgmini-pc-control' &&
+      github.event.repository.id == 1442936296 &&
+      github.event.repository.owner.id == 327938088 &&
+      github.event.repository.private == false &&
+      github.event.pull_request.head.repo.id == 1442936296 &&
+      github.event.pull_request.user.id == 327938088 &&
+      github.actor == 'ansqhd5774-Choi'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Verify Native Writer B source contracts
+        run: >-
+          node --test --test-concurrency=1
+          tests/ci-native-dispatch.test.mjs
+          tests/ci-native-publisher-entry.test.mjs
+          tests/ci-native-receiver-contract.test.mjs
+          tests/ci-native-receiver-observe.test.mjs
+          tests/ci-native-writer-b-execute.test.mjs
+          tests/ci-native-policy-generation2.test.mjs
+          tests/ci-native-policy-successor-owner.test.mjs
+          tests/writer-b-git-environment.test.mjs
+          writer-b/contract.test.mjs
+          writer-b/installer.test.mjs
+          writer-b/us-breadth-r2-guarded-fourfile-approval.test.mjs
+      - name: Verify Windows policy transition fixtures
+        if: runner.os == 'Windows'
+        run: node --test --test-concurrency=1 tests/ci-native-policy-generation2-windows.test.mjs
