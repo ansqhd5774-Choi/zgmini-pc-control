@@ -90,6 +90,16 @@ test('Public B source pin transition is exact policy-only Owner handoff',()=>{
  const workflowBytes=readFileSync(new URL('../.github/workflows/ci-approval-controller-b.yml',import.meta.url));
  const workflowBlob=createHash('sha1').update(Buffer.from('blob '+workflowBytes.length+'\0')).update(workflowBytes).digest('hex');
  assert.equal(workflowBlob,sourcePinProposal.ciControllerBPolicy.workflowBlobSha);
+ const activeWorkflow=readFileSync(new URL('../.github/workflows/ci-approval-controller-b.yml',import.meta.url),'utf8');
+ assert.ok(activeWorkflow.includes('ref: f54118651c7e404e87261379c28de5294edc2b46'),
+  'Public B checkout must use the resolver-enabled immutable source pin');
+ assert.ok(activeWorkflow.includes('ref: cfe57f3d720219613c87eff21338de0d35edbf6b'),
+  'Private B checkout must preserve its independently approved source pin');
+ assert.ok(!activeWorkflow.includes('ref: d8b8090d80fc09f4462ae5d5c17d5244d7159cc3'),
+  'retired Public B checkout pin must not remain active');
+ assert.equal(createHash('sha1').update(Buffer.from('blob '+workflowBytes.length+'\\0'))
+  .update(workflowBytes).digest('hex'),sourcePinProposal.ciControllerBPolicy.workflowBlobSha);
+
  const pre={schema:'ZGMINI_PC_MAINTENANCE_INSTALL_V1',sourceSha:oldSource,
   startupSha256:'a'.repeat(64),
   files:Object.fromEntries(nextRuntimeFiles.map(rel=>[rel,sourcePinProposal.files[rel]])),
