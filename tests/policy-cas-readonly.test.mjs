@@ -63,3 +63,18 @@ test('public report projection never publishes CAS identifiers or comparison',as
  for(const value of Object.values(observed.policyCas))assert.equal(JSON.stringify(projected).includes(String(value).length>3?String(value):JSON.stringify({workflowId:value})),false);
  assert.equal(Object.hasOwn(projected,'comparison'),false);
 });
+
+test('CAS registration satisfies existing maintenance transition and import closure',async()=>{
+ const {readFileSync, readdirSync}=await import('node:fs');
+ const {validateControllerConfigTransition,validateControllerImportClosure,validateControllerOnlyInstallDelta}=await import('../tools/maintenance-contract.mjs');
+ const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
+ const next=JSON.parse(read('config/operations.json')),previous=structuredClone(next);
+ delete previous.operations['ci-controller-b-policy-cas-readonly'];
+ assert.equal(validateControllerConfigTransition(previous,next),true);
+ const bad=structuredClone(next);bad.operations['ci-controller-b-policy-cas-readonly'].grade='B';
+ assert.throws(()=>validateControllerConfigTransition(previous,bad),/CONTROLLER_NEW_OPERATION_NOT_READONLY_A/);
+ const paths=readdirSync(new URL('../controller/',import.meta.url),{recursive:true}).map(p=>'controller/'+p.replaceAll('\\','/'));
+ const changed=['controller/operations.mjs','controller/policy-cas-readonly.mjs','config/operations.json','tests/policy-cas-readonly.test.mjs','tests/ci-controller-b-activation-readonly.test.mjs'];
+ assert.equal(validateControllerImportClosure(paths,changed,read).status,'VERIFIED');
+ assert.equal(validateControllerOnlyInstallDelta(changed,changed.slice(0,3).map(path=>({path}))),true);
+});
