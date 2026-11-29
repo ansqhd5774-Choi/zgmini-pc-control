@@ -40,3 +40,13 @@ test('missing origin proof rejected',t=>{const f=fixture(t);fs.unlinkSync(path.j
 test('PID-reused process with different creation identity rejected',t=>{const f=fixture(t);f.runAncestry=(exe,args)=>args[0]==='CAPTURE'?'ATTESTED|20261129120100.123456+000|1|S-1-5-21-100':'IDENTIFIED|20261129120100.123456+000|1|S-1-5-21-100';assert.equal(observeLocalCas(f).status,'UNKNOWN');});
 test('forged nonempty nonce without receiver-origin binding rejected',t=>{const f=fixture(t);const p=path.join(f.root,'receivers',nonce+'.json');const proof=JSON.parse(fs.readFileSync(p,'utf8'));proof.nonce='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';fs.writeFileSync(p,JSON.stringify(proof));assert.equal(observeLocalCas(f).status,'UNKNOWN');});
 test('CAPTURE and IDENTIFY disagreement rejected',t=>{const f=fixture(t);f.runAncestry=(exe,args)=>args[0]==='CAPTURE'?`ATTESTED|${created}|${session}|${sid}`:'IDENTIFIED|20261129120001.123456+000|1|S-1-5-21-100';assert.equal(observeLocalCas(f).status,'UNKNOWN');});
+
+test('reject receiver evidence beneath a symlinked parent',t=>{
+ const x=fixture(t),leases=path.join(x.root,'leases'),receiver=path.join(leases,'receiver');
+ const real=path.join(leases,'receiver-real');fs.renameSync(receiver,real);
+ try{fs.symlinkSync(real,receiver,'junction');}catch(error){
+  if(['EPERM','EACCES','ENOTSUP'].includes(error?.code))return t.skip('directory symlinks unavailable');
+  throw error;
+ }
+ assert.equal(observeLocalCas(x).status,'UNKNOWN');
+});
