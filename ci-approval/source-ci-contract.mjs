@@ -106,3 +106,21 @@ export function classifySourceChangeImpact(paths){
  const docsOnly=paths.every(p=>isDoc(p)||isMetadata(p));
  return Object.freeze({valid:true,impact:docsOnly?'documentation':'executable-or-policy',requiresSourceCI:!docsOnly,requiresApprovalReview:!docsOnly,changedPaths:paths.length});
 }
+
+
+// Validate a downloaded regression summary against GitHub's authoritative run
+// and artifact metadata. This is test evidence only, never an approval.
+export function verifyRegressionArtifactEvidence({summary,artifact,run,repository,headSha,testContractSha256,now=Date.now()}={}){
+ const sha=x=>typeof x==='string'&&/^[a-f0-9]{40}$/.test(x);
+ const digest=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x);
+ if(!summary||!artifact||!run||typeof repository!=='string'||!repository)return false;
+ if(summary.schema!=='zgmini.regression-evidence.v1'||summary.repository!==repository||run.repository?.full_name!==repository)return false;
+ if(!Number.isSafeInteger(summary.runId)||summary.runId<=0||summary.runId!==run.id||!Number.isSafeInteger(summary.runAttempt)||summary.runAttempt<=0||summary.runAttempt!==run.run_attempt)return false;
+ if(!sha(summary.commit)||summary.commit!==run.head_sha||!sha(headSha)||headSha!==run.head_sha)return false;
+ if(!digest(summary.testContractSha256)||summary.testContractSha256!==testContractSha256||!digest(testContractSha256))return false;
+ if(summary.conclusion!=='success'||run.status!=='completed'||run.conclusion!=='success')return false;
+ if(artifact.expired!==false||artifact.name!=='regression-evidence-'+run.id+'-'+run.run_attempt||artifact.workflow_run?.id&&artifact.workflow_run.id!==run.id)return false;
+ if(!Number.isSafeInteger(artifact.id)||artifact.id<=0)return false;
+ if(!Number.isFinite(now)||!Number.isFinite(Date.parse(artifact.expires_at??''))||Date.parse(artifact.expires_at)<=now)return false;
+ return true;
+}
