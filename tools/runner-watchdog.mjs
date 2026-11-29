@@ -5,7 +5,6 @@ import {createHash,randomUUID} from 'node:crypto';
 import {execFileSync,execFile,spawn} from 'node:child_process';
 import os from 'node:os';
 import {pathToFileURL} from 'node:url';
-import {pollIndependentCasReadOnly} from './independent-cas-watchdog-runtime.mjs';
 
 const control='E:/ZGmini/automation/pc-control';
 const maintenance='E:/ZGmini/automation/pc-maintenance';
@@ -32,6 +31,52 @@ const code=x=>{throw Object.assign(Error(x),{code:x});};
 const safeCode=x=>/^[A-Z][A-Z0-9_]{2,100}$/.test(String(x??''))?String(x):'HANDOFF_UNCLASSIFIED';
 
 const sha=b=>createHash('sha256').update(b).digest('hex');
+const independentCasBundleFiles=Object.freeze([
+ 'tools/independent-cas-contract.mjs',
+ 'tools/independent-cas-installed-bytes.mjs',
+ 'tools/independent-cas-projection.mjs',
+ 'tools/independent-cas-watchdog-runtime.mjs',
+ 'tools/independent-cas-intake.mjs',
+ 'tools/independent-cas-watchdog-adapter.mjs',
+ 'tools/independent-cas-receipt-store.mjs',
+ 'tools/independent-cas-local-observation.mjs',
+ 'tools/independent-cas-readonly-dispatch.mjs'
+]);
+// This verifier is inside the watchdog's separately hash-pinned source. Do
+// not import any CAS module until every module in its dependency bundle passes.
+export function verifyIndependentCasBundleBeforeImport(policy,io=fs){
+ try{
+  if(policy?.schema!=='ZGMINI_INDEPENDENT_CAS_WATCHDOG_POLICY_V1'||policy.enabled!==true||
+     policy.repository!==repo||policy.repositoryId!==1442936296||policy.ownerId!==327938088||
+     !Array.isArray(policy.bundleManifest?.files)||
+     policy.bundleManifest.schema!=='ZGMINI_INDEPENDENT_CAS_BUNDLE_V1'||
+     policy.bundleManifest.files.length!==independentCasBundleFiles.length||
+     !sha64.test(policy.bundleManifestSha256??''))return false;
+  const manifestBytes=Buffer.from(JSON.stringify(policy.bundleManifest));
+  if(sha(manifestBytes)!==policy.bundleManifestSha256)return false;
+  const expected=new Map(independentCasBundleFiles.map(x=>[x,null]));
+  for(const entry of policy.bundleManifest.files){
+   if(!entry||!expected.has(entry.path)||expected.get(entry.path)!==null||
+      !sha64.test(entry.sha256??''))return false;
+   expected.set(entry.path,entry.sha256);
+  }
+  for(const [relative,digest] of expected){
+   if(!digest)return false;
+   const target=path.join(control,relative),rel=path.relative(control,target);
+   if(path.isAbsolute(rel)||rel==='..'||rel.startsWith('..'+path.sep))return false;
+   let cursor=control;
+   for(const [i,part] of rel.split(path.sep).entries()){
+    cursor=path.join(cursor,part);
+    const st=io.lstatSync(cursor);
+    if(st.isSymbolicLink()||(i<rel.split(path.sep).length-1?!st.isDirectory():!st.isFile()||st.nlink!==1))return false;
+   }
+   const before=io.lstatSync(target),bytes=io.readFileSync(target),after=io.lstatSync(target);
+   if(before.size!==after.size||before.mtimeMs!==after.mtimeMs||before.ino!==after.ino||
+      bytes.length!==after.size||sha(bytes)!==digest)return false;
+  }
+  return true;
+ }catch{return false;}
+}
 const read=p=>JSON.parse(fs.readFileSync(p,'utf8'));
 const write=(p,x)=>{const tmp=p+'.'+randomUUID()+'.tmp';fs.writeFileSync(tmp,JSON.stringify(x,null,2)+'\n',{flag:'wx'});fs.renameSync(tmp,p);};
 // Deterministic single choice: an unresolved promotion blocks BOTH candidates.
@@ -630,6 +675,15 @@ export async function main(){
   if(independentCasPolling||installed.scope!=='INDEPENDENT_CAS_READONLY_V1')return;
   independentCasPolling=true;
   try{
+   const policy=installed.independentCasPolicy;
+   if(!verifyIndependentCasBundleBeforeImport(policy)){
+    write(path.join(home,'INDEPENDENT_CAS_STATUS.json'),{
+     at:new Date().toISOString(),status:'BLOCKED',
+     code:'INDEPENDENT_CAS_BUNDLE_UNVERIFIED',executionAuthorized:false
+    });
+    return;
+   }
+   const {pollIndependentCasReadOnly}=await import('./independent-cas-watchdog-runtime.mjs');
    const result=await pollIndependentCasReadOnly({installed,isAlive:alive});
    write(path.join(home,'INDEPENDENT_CAS_STATUS.json'),{
     at:new Date().toISOString(),status:result.status,code:result.code,
