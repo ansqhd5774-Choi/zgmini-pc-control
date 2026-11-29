@@ -142,3 +142,15 @@ export function verifyRegressionArtifactEvidence({summary,artifact,run,repositor
  if(!Number.isFinite(now)||!Number.isFinite(Date.parse(artifact.expires_at??''))||Date.parse(artifact.expires_at)<=now)return false;
  return true;
 }
+
+export async function readAndVerifyRegressionArtifactEvidence({runId,headSha,repository=CONTROL_REPOSITORY,readRun,readArtifact,readSummary,readTestContractSha256,now=Date.now()}={}){
+ if(!Number.isSafeInteger(runId)||runId<=0||typeof readRun!=='function'||typeof readArtifact!=='function'||typeof readSummary!=='function'||typeof readTestContractSha256!=='function')return false;
+ try{
+  const run=await readRun(runId);
+  if(run?.id!==runId||run.repository?.full_name!==repository||run.head_sha!==headSha)return false;
+  const [artifact,testContractSha256]=await Promise.all([readArtifact(runId,run.run_attempt),readTestContractSha256(headSha)]);
+  if(!artifact||artifact.workflow_run?.id!==runId||artifact.workflow_run?.head_sha!==headSha)return false;
+  const summary=await readSummary(artifact.id);
+  return verifyRegressionArtifactEvidence({summary,artifact,run,repository,headSha,testContractSha256,now});
+ }catch{return false;}
+}
