@@ -105,7 +105,7 @@ export function inspectCandidateCheckout({root,expectedSha,io=fs,run=spawnSync}=
  let top,head,status;
  try{top=invoke(['rev-parse','--show-toplevel']);}catch{}
  try{head=invoke(['rev-parse','HEAD']);}catch{}
- try{status=invoke(['status','--porcelain=v1','--untracked-files=no']);}catch{}
+ try{status=invoke(['status','--porcelain=v1','--untracked-files=all']);}catch{}
  if(top&&Number.isInteger(top.status)){
   evidence.topLevelExitCode=top.status;
   if(top.status===0&&typeof top.stdout==='string'){
@@ -271,7 +271,10 @@ export function recordNativeWriterBFailure({
   const root=io.lstatSync(dir);
   if(!root.isDirectory()||root.isSymbolicLink())throw Error('TEMP');
   const candidate=error?.candidateEvidence;
-  const candidateEvidence=code==='WRITER_B_CANDIDATE_DRIFT_STOP'&&candidate&&
+  const candidateFailure=['WRITER_B_CANDIDATE_DRIFT_STOP',
+   'WRITER_B_CANDIDATE_HEAD_DRIFT_STOP',
+   'WRITER_B_CANDIDATE_WORKTREE_DIRTY_STOP'].includes(code);
+  const candidateEvidence=candidateFailure&&candidate&&
    candidate.schema==='ZGMINI_WRITER_B_CANDIDATE_CHECKOUT_EVIDENCE_V1'&&
    (candidate.expectedSha===null||HASH.test(candidate.expectedSha))&&
    (candidate.observedSha===null||HASH.test(candidate.observedSha))
@@ -294,6 +297,16 @@ export function recordNativeWriterBFailure({
   const json=JSON.stringify(report)+'\n';
   const txt=['RUN_ID='+report.runId,'STAGE='+stage,'STATUS='+report.status,
    'CODE='+code,'REQUEST_ID=UNVERIFIED','INSTALL_EFFECT='+report.installEffect,
+   ...(candidateEvidence?[
+    'CANDIDATE_EXPECTED_SHA='+candidateEvidence.expectedSha,
+    'CANDIDATE_OBSERVED_SHA='+candidateEvidence.observedSha,
+    'CANDIDATE_ROOT_VALID='+candidateEvidence.rootValid,
+    'CANDIDATE_GIT_TOP_LEVEL_MATCHES='+candidateEvidence.gitTopLevelMatches,
+    'CANDIDATE_HEAD_EXIT_CODE='+candidateEvidence.headExitCode,
+    'CANDIDATE_STATUS_EXIT_CODE='+candidateEvidence.statusExitCode,
+    'CANDIDATE_WORKTREE_CLEAN='+candidateEvidence.worktreeClean,
+    'CANDIDATE_HEAD_MATCHES='+candidateEvidence.headMatches
+   ]:[]),
    'RETRY=READ_ONLY_RECONCILE_NO_REEXECUTE',''].join('\n');
   if(Buffer.byteLength(json)>1024||Buffer.byteLength(txt)>1024)
    throw Error('SIZE');
@@ -335,8 +348,23 @@ async function main(){
  }
  // Original Writer B source/CAS/lease/rollback transaction reused exactly.
  // Only an authenticated, in-process native grant reaches the coordinator.
- const raw=await performWriterBInstall(auth,
-  makeWindowsBAdapter(auth,{candidateRoot,controlRoot}));
+ let raw;
+ try{
+  raw=await performWriterBInstall(auth,
+   makeWindowsBAdapter(auth,{candidateRoot,controlRoot}));
+ }catch(error){
+  // Candidate checks run before claimRequest/backup/Task/source mutation.
+  // Re-read bounded evidence if the adapter's second check detects a race.
+  if(['WRITER_B_CANDIDATE_HEAD_DRIFT_STOP',
+      'WRITER_B_CANDIDATE_WORKTREE_DIRTY_STOP'].includes(error?.code)){
+   throw Object.assign(new Error(error.code),{
+    code:error.code,candidateEvidence:inspectCandidateCheckout({
+     root:candidateRoot,expectedSha:auth.manifest.candidateSourceSha
+    })
+   });
+  }
+  throw error;
+ }
  const sanitized=sanitizeWriterBResult(raw,auth.requestId,
   env.GITHUB_RUN_ID,auth.manifestSha256);
  safeResultTemp(env,auth,sanitized);

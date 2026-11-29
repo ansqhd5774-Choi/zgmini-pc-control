@@ -256,6 +256,12 @@ test('candidate checkout diagnostics identify the observed immutable Git state w
  assert.equal(valid.observedSha,expected);
  assert.equal(valid.headMatches,true);
  assert.equal(valid.worktreeClean,true);
+ const untracked=path.join(candidate,'untracked-diagnostic-canary.txt');
+ fs.writeFileSync(untracked,'diagnostic only');
+ const dirty=inspectCandidateCheckout({root:candidate,expectedSha:expected});
+ assert.equal(dirty.headMatches,true);
+ assert.equal(dirty.worktreeClean,false);
+ fs.rmSync(untracked);
  const mismatch=inspectCandidateCheckout({root:candidate,expectedSha:'f'.repeat(40)});
  assert.equal(mismatch.observedSha,expected);
  assert.equal(mismatch.headMatches,false);
@@ -290,6 +296,8 @@ test('native B preflight error creates bounded, sanitized, create-only artifact 
  assert.equal(record.candidateEvidence.expectedSha,'a'.repeat(40));
  assert.equal(record.candidateEvidence.observedSha,'b'.repeat(40));
  assert.equal(record.candidateEvidence.headMatches,false);
+ assert.match(txt,/CANDIDATE_EXPECTED_SHA=/);
+ assert.match(txt,/CANDIDATE_OBSERVED_SHA=/);
  assert.equal(JSON.stringify(record).includes('absolutePath'),false);
  assert.equal(JSON.stringify(record).includes('private'),false);
  assert.equal(record.requestId,null);
@@ -300,6 +308,32 @@ test('native B preflight error creates bounded, sanitized, create-only artifact 
  assert.equal(fs.readFileSync(base+'.json','utf8'),json);
  assert.equal(fs.readFileSync(base+'.txt','utf8'),txt);
 });
+test('split candidate failure codes retain sanitized fresh checkout evidence',t=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'zgmini-native-b-split-evidence-'));
+ t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+ for(const [n,code] of ['WRITER_B_CANDIDATE_HEAD_DRIFT_STOP',
+  'WRITER_B_CANDIDATE_WORKTREE_DIRTY_STOP'].entries()){
+  const env={RUNNER_TEMP:root,GITHUB_RUN_ID:String(901+n),GITHUB_RUN_ATTEMPT:'1'};
+  const evidence={schema:'ZGMINI_WRITER_B_CANDIDATE_CHECKOUT_EVIDENCE_V1',
+   expectedSha:'a'.repeat(40),observedSha:'b'.repeat(40),rootValid:true,
+   gitTopLevelMatches:true,topLevelExitCode:0,headExitCode:0,statusExitCode:0,
+   worktreeClean:n===0,headMatches:n===1};
+  const error=Object.assign(new Error('PRIVATE_PATH_CANARY'),{code,candidateEvidence:evidence});
+  const result=recordNativeWriterBFailure({env,mode:'--execute',error});
+  assert.equal(result.code,code);
+  const base=path.join(root,'zgmini-ci-native-writer-b-'+env.GITHUB_RUN_ID+'-setup-execute');
+  const json=fs.readFileSync(base+'.json','utf8'),txt=fs.readFileSync(base+'.txt','utf8');
+  const record=JSON.parse(json);
+  assert.equal(record.code,code);
+  assert.equal(record.candidateEvidence.expectedSha,evidence.expectedSha);
+  assert.equal(record.candidateEvidence.observedSha,evidence.observedSha);
+  assert.match(txt,/CANDIDATE_EXPECTED_SHA=/);
+  assert.match(txt,/CANDIDATE_OBSERVED_SHA=/);
+  assert.match(txt,/RETRY=READ_ONLY_RECONCILE_NO_REEXECUTE/);
+  assert.doesNotMatch(json+txt,/PRIVATE_PATH_CANARY/);
+ }
+});
+
 test('execute-stage B failure reports state UNKNOWN rather than false restored or no-effect',t=>{
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'zgmini-native-b-outcome-'));
  t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
