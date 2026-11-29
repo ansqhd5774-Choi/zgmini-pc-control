@@ -52,3 +52,28 @@ export function classifyGitHubComparison(compare, expected, options={}) {
   const paths=files.flatMap(f=>f.status==='renamed'?[f.filename,f.previous_filename]:[f.filename]);
   return classifyComparedPullRequestRisk({baseSha:compare.base_commit.sha,headSha:compare.commits.at(-1).sha,complete:true,behindBy:compare.behind_by,fileCount:paths.length,files:paths},expected,options);
 }
+
+ // Read-only public API observer; never authorizes or merges a PR.
+export async function observePullRequestRisk({repository,number,fetchImpl=globalThis.fetch}={}) {
+  const unknown=()=>classifyPullRequestRisk(null);
+  if(repository!=='ansqhd5774-Choi/zgmini-pc-control'||!Number.isSafeInteger(number)||number<1)return unknown();
+  const root='https://api.github.com/repos/'+repository;
+  const get=async path=>{
+    const r=await fetchImpl(root+path,{headers:{Accept:'application/vnd.github+json'},redirect:'error',signal:AbortSignal.timeout(10000)});
+    if(!r.ok)throw new Error('API_READ_FAILED');
+    return r.json();
+  };
+  try {
+    const snapshot=async()=>{
+      const [pr,main]=await Promise.all([get('/pulls/'+number),get('/branches/main')]);
+      if(pr.state!=='open'||pr.base?.ref!=='main'||pr.base?.repo?.full_name!==repository||pr.head?.repo?.full_name!==repository)throw new Error('PR_SCOPE_INVALID');
+      return {baseSha:main.commit.sha,headSha:pr.head.sha};
+    };
+    const expected=await snapshot();
+    if(!Object.values(expected).every(s=>typeof s==='string'&&/^[0-9a-f]{40}$/.test(s)))return unknown();
+    const compare=await get('/compare/'+expected.baseSha+'...'+expected.headSha);
+    const after=await snapshot();
+    if(after.baseSha!==expected.baseSha||after.headSha!==expected.headSha)return unknown();
+    return classifyGitHubComparison(compare,expected);
+  }catch{return unknown();}
+}
