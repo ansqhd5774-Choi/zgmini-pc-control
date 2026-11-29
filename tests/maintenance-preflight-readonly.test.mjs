@@ -247,6 +247,29 @@ test('pre-handoff observes the exact prior generation without authorizing writes
  assert.equal(result.executionAuthorized,false);
  assert.equal(result.operationalWrites,0);
 }));
+test('pre-handoff accepts CRLF checkout bytes for target and prior approval manifests',()=>priorFixture(x=>{
+ const manifestPaths=new Set([
+  path.resolve(x.repoRoot,'approvals/maintenance-handoffs/f54118651c7e404e87261379c28de5294edc2b46.json'),
+  path.resolve(x.repoRoot,'approvals/maintenance-handoffs/e588d2f42e49d5cad734ce6137ada510387810d4.json')
+ ]);
+ const io=new Proxy(fs,{get(target,key){
+  if(key==='readFileSync')return (file,...args)=>{
+   const bytes=fs.readFileSync(file,...args);
+   if(manifestPaths.has(path.resolve(String(file))))
+    return Buffer.from(bytes.toString('utf8').replace(/\n/g,'\r\n'),'utf8');
+   return bytes;
+  };
+  return target[key];
+ }});
+ const result=inspectPreHandoff({rootPath:x.root,repoRoot:x.repoRoot,platform:'win32',
+  env:{},startupPath:x.startupPath,
+  identify:()=> 'IDENTIFIED|'+x.proof.created+'|'+x.proof.session+'|'+x.proof.sid,
+  alive:()=>true,readGroups:()=> 'S-1-16-8192',git:x.git,acl:inertAcl,io});
+ assert.equal(result.status,'PRE_HANDOFF_READY',JSON.stringify(result));
+ assert.equal(result.executionAuthorized,false);
+ assert.equal(result.operationalWrites,0);
+}));
+
 test('pre-handoff rejects the already-target generation instead of treating it as prior',()=>priorFixture(x=>{
  const p=path.join(x.root,'MAINTENANCE_INSTALL.json'),m={...x.manifest,sourceSha:'f54118651c7e404e87261379c28de5294edc2b46'};
  fs.writeFileSync(p,JSON.stringify(m));
