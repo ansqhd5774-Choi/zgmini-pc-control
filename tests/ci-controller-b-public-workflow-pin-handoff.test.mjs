@@ -65,3 +65,42 @@ test('handoff approval PR reference is exact and policy proposal does not widen 
  assert.equal(proposal.ciControllerBPolicy.workflowBlobSha,newWorkflow);
  assert.equal(proposal.effects.some(x=>/^(?:Enable|Change|Create|Dispatch|Run|Widen)\\b/i.test(x)),false);
 });
+
+
+const sourcePinProposal=JSON.parse(readFileSync(new URL(
+ '../approvals/maintenance-handoffs/f54118651c7e404e87261379c28de5294edc2b46.json',import.meta.url),'utf8'));
+const sourcePinOldWorkflow='de8959f3bca02f50da5d1459290d21410bac1f5d';
+const sourcePinTarget='f54118651c7e404e87261379c28de5294edc2b46';
+
+test('Public B source pin transition is exact policy-only Owner handoff',()=>{
+ assert.equal(sourcePinProposal.schema,'ZGMINI_MAINTENANCE_HANDOFF_V2');
+ assert.equal(sourcePinProposal.transition,'SEVEN_TO_SEVEN');
+ assert.equal(sourcePinProposal.approved,true);
+ assert.equal(sourcePinProposal.installedSha,oldSource);
+ assert.equal(sourcePinProposal.targetSha,sourcePinTarget);
+ assert.equal(sourcePinProposal.publisherApprovalRef,
+  'https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/4813');
+ assert.equal(sourcePinProposal.runtimeChangedFiles.length,0);
+ assert.equal(Object.keys(sourcePinProposal.files).length,9);
+ assert.equal(sourcePinProposal.ciControllerBPolicy.workflowId,430972394);
+ assert.equal(sourcePinProposal.ciControllerBPolicy.workflowPath,'.github/workflows/ci-approval-controller-b.yml');
+ assert.equal(sourcePinProposal.ciControllerBPolicy.workflowBlobSha,'d56e7feeeadeb96b5229c324fb6cdb2cbd92e052');
+ assert.equal(sourcePinProposal.ciControllerBPolicy.targetSha,proposal.ciControllerBPolicy.targetSha);
+ assert.equal(sourcePinProposal.ciControllerBPolicy.manifestSha256,proposal.ciControllerBPolicy.manifestSha256);
+ const workflowBytes=readFileSync(new URL('../.github/workflows/ci-approval-controller-b.yml',import.meta.url));
+ const workflowBlob=createHash('sha1').update(Buffer.from('blob '+workflowBytes.length+'\\0')).update(workflowBytes).digest('hex');
+ assert.equal(workflowBlob,sourcePinProposal.ciControllerBPolicy.workflowBlobSha);
+ const pre={schema:'ZGMINI_PC_MAINTENANCE_INSTALL_V1',sourceSha:oldSource,
+  startupSha256:'a'.repeat(64),
+  files:Object.fromEntries(nextRuntimeFiles.map(rel=>[rel,sourcePinProposal.files[rel]])),
+  ciControllerBPolicy:{...sourcePinProposal.ciControllerBPolicy,workflowBlobSha:sourcePinOldWorkflow}};
+ assert.equal(requireHandoffApproval(sourcePinProposal,sourcePinTarget,oldSource),'SEVEN_TO_SEVEN');
+ assert.equal(approvedPolicyOnlyHandoff(pre,sourcePinProposal,sourcePinTarget),true);
+ assert.deepEqual(handoffFilePlan('SEVEN_TO_SEVEN',pre.files,sourcePinProposal.files,{
+  before:pre,approval:sourcePinProposal,target:sourcePinTarget
+ }).writes,[]);
+ const next={...pre,sourceSha:sourcePinTarget,
+  files:Object.fromEntries(nextRuntimeFiles.map(rel=>[rel,sourcePinProposal.files[rel]]))};
+ assert.deepEqual(approvedHandoffCiPolicy(pre,sourcePinProposal,next),
+  sourcePinProposal.ciControllerBPolicy);
+});
