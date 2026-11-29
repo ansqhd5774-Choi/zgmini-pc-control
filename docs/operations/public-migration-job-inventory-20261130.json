@@ -35,7 +35,10 @@
     "warning": "Static YAML extraction is not a final security classification. Called scripts, nested reusable workflows, token scopes, runner groups and event provenance remain to be audited.",
     "reviewedExceptions": 4,
     "selfHostedJobsWithoutLiteralPrivateGuard": 4,
-    "preliminarySecurityDisposition": "3 Owner/fixed-scope candidate paths requiring runner/host admin proof; 1 Wide Scout scheduled isolated-host path held for runner and schedule readback"
+    "preliminarySecurityDisposition": "3 Owner/fixed-scope candidate paths requiring runner/host admin proof; 1 Wide Scout scheduled isolated-host path held for runner and schedule readback",
+    "sourceTraceWorkflows": 10,
+    "sourceTraceJobs": 15,
+    "workflowFilesRemainingForSourceTrace": 69
   },
   "workflows": [
     {
@@ -53,7 +56,17 @@
           "persistCredentialsFalse": true,
           "privateGuard": false,
           "publicGuard": true,
-          "classification": "UNCLASSIFIED"
+          "classification": "UNCLASSIFIED",
+          "workflowPermissions": [
+            "contents:read"
+          ],
+          "commands": [],
+          "actionUses": [],
+          "localScriptRefs": [],
+          "externalInputInterpolation": true,
+          "rawExpressionInRun": false,
+          "apiTokenEnv": false,
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
         }
       ]
     },
@@ -75,7 +88,19 @@
           "persistCredentialsFalse": true,
           "privateGuard": true,
           "publicGuard": true,
-          "classification": "UNCLASSIFIED"
+          "classification": "UNCLASSIFIED",
+          "workflowPermissions": [],
+          "commands": [
+            "node agent-handoff/queue-dispatcher.mjs"
+          ],
+          "actionUses": [],
+          "localScriptRefs": [
+            "agent-handoff/queue-dispatcher.mjs"
+          ],
+          "externalInputInterpolation": false,
+          "rawExpressionInRun": false,
+          "apiTokenEnv": true,
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
         },
         {
           "jobId": "authenticated-readonly-board-after-selection",
@@ -97,7 +122,19 @@
             "candidateDisposition": "PUB-OWNER-FIXED_CANDIDATE",
             "evidence": "needs.verify-and-select-candidates.result == success; predecessor job authenticates repo identity, Owner actor, visibility/owner ID, and allows only Owner workflow_dispatch or main push. This dependent job has read-only contents/issues/pull-requests permissions.",
             "remaining": "Confirm isolated runner label is bound only to intended low-privilege spare host; verify actual repository runner group."
-          }
+          },
+          "workflowPermissions": [],
+          "commands": [
+            "node agent-handoff/queue-board-runner.mjs"
+          ],
+          "actionUses": [],
+          "localScriptRefs": [
+            "agent-handoff/queue-board-runner.mjs"
+          ],
+          "externalInputInterpolation": false,
+          "rawExpressionInRun": false,
+          "apiTokenEnv": true,
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
         }
       ]
     },
@@ -120,7 +157,19 @@
           "persistCredentialsFalse": true,
           "privateGuard": true,
           "publicGuard": true,
-          "classification": "UNCLASSIFIED"
+          "classification": "UNCLASSIFIED",
+          "workflowPermissions": [],
+          "commands": [
+            "node agent-handoff/deep-diagnostics-runner.mjs"
+          ],
+          "actionUses": [],
+          "localScriptRefs": [
+            "agent-handoff/deep-diagnostics-runner.mjs"
+          ],
+          "externalInputInterpolation": false,
+          "rawExpressionInRun": false,
+          "apiTokenEnv": true,
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
         }
       ]
     },
@@ -139,7 +188,27 @@
           "persistCredentialsFalse": true,
           "privateGuard": true,
           "publicGuard": false,
-          "classification": "UNCLASSIFIED"
+          "classification": "UNCLASSIFIED",
+          "workflowPermissions": [
+            "contents:read",
+            "actions:read",
+            "issues:write"
+          ],
+          "commands": [
+            "node agent-handoff/pc-failure-producer.mjs",
+            "node agent-handoff/pc-2307-wait-recovery.mjs",
+            "node agent-handoff/queue-dispatcher.mjs --verify-noop"
+          ],
+          "actionUses": [],
+          "localScriptRefs": [
+            "agent-handoff/pc-failure-producer.mjs",
+            "agent-handoff/pc-2307-wait-recovery.mjs",
+            "agent-handoff/queue-dispatcher.mjs"
+          ],
+          "externalInputInterpolation": false,
+          "rawExpressionInRun": false,
+          "apiTokenEnv": true,
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
         },
         {
           "jobId": "verify-and-select-after-failure-intake",
@@ -154,7 +223,23 @@
           "persistCredentialsFalse": true,
           "privateGuard": true,
           "publicGuard": false,
-          "classification": "UNCLASSIFIED"
+          "classification": "UNCLASSIFIED",
+          "workflowPermissions": [
+            "contents:read",
+            "actions:read",
+            "issues:write"
+          ],
+          "commands": [
+            "node agent-handoff/queue-dispatcher.mjs"
+          ],
+          "actionUses": [],
+          "localScriptRefs": [
+            "agent-handoff/queue-dispatcher.mjs"
+          ],
+          "externalInputInterpolation": false,
+          "rawExpressionInRun": false,
+          "apiTokenEnv": true,
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
         },
         {
           "jobId": "authenticated-readonly-board-after-selection",
@@ -170,7 +255,23 @@
           "persistCredentialsFalse": true,
           "privateGuard": true,
           "publicGuard": false,
-          "classification": "UNCLASSIFIED"
+          "classification": "UNCLASSIFIED",
+          "workflowPermissions": [
+            "contents:read",
+            "actions:read",
+            "issues:write"
+          ],
+          "commands": [
+            "node agent-handoff/queue-board-runner.mjs"
+          ],
+          "actionUses": [],
+          "localScriptRefs": [
+            "agent-handoff/queue-board-runner.mjs"
+          ],
+          "externalInputInterpolation": false,
+          "rawExpressionInRun": false,
+          "apiTokenEnv": true,
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
         }
       ]
     },
@@ -189,7 +290,20 @@
           "persistCredentialsFalse": true,
           "privateGuard": false,
           "publicGuard": false,
-          "classification": "UNCLASSIFIED"
+          "classification": "UNCLASSIFIED",
+          "workflowPermissions": [
+            "contents:read"
+          ],
+          "commands": [
+            "node --test --test-concurrency=1 \"tests/agent-handoff*.test.mjs\" \"tests/shared-resource*.test.mjs\" \"tests/resource-recheck-readback.test.mjs\" \"tests/writer-b-recovery-proof.test.mjs\" \"writer-b/receiver.test.mjs\" \"writer-b/installer.test.mjs\" \"writer-b/core-idle-window.test.mjs\" \"writer-b/report-rejection.test.mjs\" \"writer-b/windows-guards.test.mjs\"",
+            "node --test --test-concurrency=1 tests/engine.test.mjs tests/memory-admission.test.mjs tests/retired-iran-controller.test.mjs"
+          ],
+          "actionUses": [],
+          "localScriptRefs": [],
+          "externalInputInterpolation": true,
+          "rawExpressionInRun": false,
+          "apiTokenEnv": false,
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
         }
       ]
     },
@@ -212,7 +326,19 @@
           "persistCredentialsFalse": true,
           "privateGuard": true,
           "publicGuard": true,
-          "classification": "UNCLASSIFIED"
+          "classification": "UNCLASSIFIED",
+          "workflowPermissions": [],
+          "commands": [
+            "node agent-handoff/proactive-diagnostics-runner.mjs"
+          ],
+          "actionUses": [],
+          "localScriptRefs": [
+            "agent-handoff/proactive-diagnostics-runner.mjs"
+          ],
+          "externalInputInterpolation": false,
+          "rawExpressionInRun": false,
+          "apiTokenEnv": true,
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
         }
       ]
     },
@@ -235,7 +361,19 @@
           "persistCredentialsFalse": true,
           "privateGuard": true,
           "publicGuard": true,
-          "classification": "UNCLASSIFIED"
+          "classification": "UNCLASSIFIED",
+          "workflowPermissions": [],
+          "commands": [
+            "node agent-handoff/queue-board-runner.mjs"
+          ],
+          "actionUses": [],
+          "localScriptRefs": [
+            "agent-handoff/queue-board-runner.mjs"
+          ],
+          "externalInputInterpolation": false,
+          "rawExpressionInRun": false,
+          "apiTokenEnv": true,
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
         }
       ]
     },
@@ -257,7 +395,22 @@
           "persistCredentialsFalse": true,
           "privateGuard": false,
           "publicGuard": true,
-          "classification": "UNCLASSIFIED"
+          "classification": "UNCLASSIFIED",
+          "workflowPermissions": [],
+          "commands": [
+            "|",
+            "node agent-handoff/wide-scout-deep-inventory.mjs"
+          ],
+          "actionUses": [
+            "actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02"
+          ],
+          "localScriptRefs": [
+            "agent-handoff/wide-scout-deep-inventory.mjs"
+          ],
+          "externalInputInterpolation": false,
+          "rawExpressionInRun": false,
+          "apiTokenEnv": true,
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
         }
       ]
     },
@@ -288,7 +441,19 @@
             "evidence": "No literal repository.private guard. Fixed main ref; schedule or Owner workflow_dispatch; issues:labeled requires Owner-authored Issue, Owner actor, exact label, open state, and repository contract in wide-scout-runner. Runner is self-hosted isolated label; runner code performs GitHub-only monitoring and writes bounded bot summary issues.",
             "risks": "Scheduled path is allowed on Public without an Owner actor condition; token includes issues:write. No PR checkout trigger. The actual runner binding/segregation is not readable through current connection.",
             "requiredProof": "Admin readback for runner group/labels/host identity and Actions schedule enabled state; confirm isolated runner has no PC/Writer/Controller authority; inspect remaining runner module and regression coverage."
-          }
+          },
+          "workflowPermissions": [],
+          "commands": [
+            "node agent-handoff/wide-scout-runner.mjs"
+          ],
+          "actionUses": [],
+          "localScriptRefs": [
+            "agent-handoff/wide-scout-runner.mjs"
+          ],
+          "externalInputInterpolation": false,
+          "rawExpressionInRun": false,
+          "apiTokenEnv": true,
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
         }
       ]
     },
@@ -307,7 +472,25 @@
           "persistCredentialsFalse": true,
           "privateGuard": true,
           "publicGuard": false,
-          "classification": "UNCLASSIFIED"
+          "classification": "UNCLASSIFIED",
+          "workflowPermissions": [
+            "contents:read",
+            "actions:read",
+            "issues:write"
+          ],
+          "commands": [
+            "node agent-handoff/writer-b-failure-producer.mjs",
+            "node agent-handoff/queue-dispatcher.mjs --verify-noop"
+          ],
+          "actionUses": [],
+          "localScriptRefs": [
+            "agent-handoff/writer-b-failure-producer.mjs",
+            "agent-handoff/queue-dispatcher.mjs"
+          ],
+          "externalInputInterpolation": false,
+          "rawExpressionInRun": false,
+          "apiTokenEnv": true,
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
         },
         {
           "jobId": "verify-and-select-after-failure-intake",
@@ -322,7 +505,23 @@
           "persistCredentialsFalse": true,
           "privateGuard": true,
           "publicGuard": false,
-          "classification": "UNCLASSIFIED"
+          "classification": "UNCLASSIFIED",
+          "workflowPermissions": [
+            "contents:read",
+            "actions:read",
+            "issues:write"
+          ],
+          "commands": [
+            "node agent-handoff/queue-dispatcher.mjs"
+          ],
+          "actionUses": [],
+          "localScriptRefs": [
+            "agent-handoff/queue-dispatcher.mjs"
+          ],
+          "externalInputInterpolation": false,
+          "rawExpressionInRun": false,
+          "apiTokenEnv": true,
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
         },
         {
           "jobId": "authenticated-readonly-board-after-selection",
@@ -338,7 +537,23 @@
           "persistCredentialsFalse": true,
           "privateGuard": true,
           "publicGuard": false,
-          "classification": "UNCLASSIFIED"
+          "classification": "UNCLASSIFIED",
+          "workflowPermissions": [
+            "contents:read",
+            "actions:read",
+            "issues:write"
+          ],
+          "commands": [
+            "node agent-handoff/queue-board-runner.mjs"
+          ],
+          "actionUses": [],
+          "localScriptRefs": [
+            "agent-handoff/queue-board-runner.mjs"
+          ],
+          "externalInputInterpolation": false,
+          "rawExpressionInRun": false,
+          "apiTokenEnv": true,
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
         }
       ]
     },
