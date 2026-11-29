@@ -154,6 +154,13 @@ export async function collectSevenDayInventory(now, request, limits = {}) {
   const partitions = [];
   const pendingWindows = new Map();
   const verifiedIds = new Set();
+  const checkpoint = limits.checkpoint ? validateInventoryCheckpoint(limits.checkpoint) : null;
+  if (checkpoint && (checkpoint.from !== isoTimestamp(startMs) || checkpoint.to !== isoTimestamp(endMs))) fail('CHECKPOINT_RANGE_MISMATCH');
+  if (checkpoint) {
+    partitions.push(...checkpoint.partitions);
+    for (const row of checkpoint.verifiedItems) { items.push(row); ids.add(row.id); verifiedIds.add(row.id); }
+    for (const window of checkpoint.uncoveredWindows) pendingWindows.set(windowKey(Date.parse(window.from), Date.parse(window.to)), {from:Date.parse(window.from),to:Date.parse(window.to),depth:window.depth});
+  }
   const windowKey = (from, to) => from + ':' + to;
 
   const call = async resource => {
@@ -241,7 +248,12 @@ export async function collectSevenDayInventory(now, request, limits = {}) {
   };
 
   try {
-    await scanWindow(startMs, endMs);
+    if (checkpoint) {
+      const windows = [...pendingWindows.values()].sort((a,b) => b.from-a.from);
+      for (const window of windows) await scanWindow(window.from, window.to, window.depth);
+    } else {
+      await scanWindow(startMs, endMs);
+    }
     items.sort((a, b) =>
       Date.parse(b.created_at) - Date.parse(a.created_at) || b.id - a.id);
     const partitionRuns = partitions.reduce((sum, part) => sum + part.count, 0);
