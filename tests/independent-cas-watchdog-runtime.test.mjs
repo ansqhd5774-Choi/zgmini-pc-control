@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import {createHash} from 'node:crypto';
 import {readAuthenticatedIndependentCasRequest} from '../tools/independent-cas-watchdog-runtime.mjs';
 import {independentCasFiles} from '../tools/independent-cas-bundle-verifier.mjs';
@@ -80,4 +81,13 @@ test('installed CAS bundle must have the exact ordered nine-file schema and matc
   p=>p.bundleManifest.files[0].sha256='c'.repeat(64),
   p=>p.bundleManifest.files[0].path='../escape.mjs'
  ]){const policy=structuredClone(base);mutate(policy);const result=await pollIndependentCasReadOnly({installed:{schema:'ZGMINI_PC_MAINTENANCE_INSTALL_V1',independentCasPolicy:policy}});assert.equal(result.status,'IDLE');assert.equal(result.code,'INDEPENDENT_CAS_NOT_INSTALLED');assert.equal(result.executionAuthorized,false);}
+});
+
+test('watchdog verifies the pinned CAS bundle before dynamically loading CAS modules',()=>{
+ const source=fs.readFileSync(new URL('../tools/runner-watchdog.mjs',import.meta.url),'utf8');
+ assert.equal(source.includes("import {pollIndependentCasReadOnly} from './independent-cas-watchdog-runtime.mjs';"),false);
+ const scope=source.indexOf("installed.independentCasPolicy?.scope!=='INDEPENDENT_CAS_READONLY_V1'");
+ const gate=source.indexOf('verifyIndependentCasBundleBeforeImport(policy)');
+ const load=source.indexOf("await import('./independent-cas-watchdog-runtime.mjs')");
+ assert.ok(scope>=0&&gate>scope&&load>gate);
 });
