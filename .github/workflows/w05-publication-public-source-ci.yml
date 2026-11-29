@@ -6,6 +6,11 @@ on:
       - 'tools/publication-preflight.mjs'
       - 'tools/publication-executor.mjs'
       - 'tools/publication-bea-mfg-result.mjs'
+      - 'tools/publication-*.mjs'
+      - 'approvals/publications/**'
+      - 'approvals/w05-r304-service-b/**'
+      - '.github/workflows/pc-publication-b.yml'
+      - 'tests/publication-*.test.mjs'
       - 'w05-r304-service-b/**'
       - 'tests/publication-contract.test.mjs'
       - 'tests/publication-preflight.test.mjs'
@@ -15,6 +20,7 @@ on:
       - 'tests/w05-publication-public-source-ci.test.mjs'
       - '.github/workflows/w05-publication-source-ci.yml'
       - '.github/workflows/w05-publication-public-source-ci.yml'
+      - 'tests/public-source-ci-pair-parity.test.mjs'
 permissions:
   contents: read
 concurrency:
@@ -44,6 +50,11 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22'
+      - name: Verify cross-family Public and Private Source CI parity
+        shell: pwsh
+        run: |
+          node --test tests/public-source-ci-pair-parity.test.mjs
+          if ($LASTEXITCODE -ne 0) { throw 'Cross-family Source CI parity tests failed' }
       - name: Syntax-check W05 publisher contracts and safe source entrypoints
         shell: pwsh
         run: |
