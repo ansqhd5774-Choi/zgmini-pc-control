@@ -5,7 +5,7 @@ const viewer={id:327938088,login:'ansqhd5774-Choi'};
 const repo={id:1442936296,full_name:'ansqhd5774-Choi/zgmini-pc-control',private:false,owner:{id:327938088}};
 function fake(values){let i=0;return (_bin,args)=>JSON.stringify(values[i++]);}
 test('authenticated owner and public repository with no request is idle',()=>{
- const run=fake([viewer,repo,[]]);assert.equal(readAuthenticatedIndependentCasRequest({run}).status,'IDLE');
+ const run=fake([viewer,repo,[[]]]);assert.equal(readAuthenticatedIndependentCasRequest({run}).status,'IDLE');
 });
 test('wrong authenticated viewer is blocked',()=>{
  const run=fake([{id:2,login:'other'},repo,[]]);assert.equal(readAuthenticatedIndependentCasRequest({run}).code,'GITHUB_READER_IDENTITY_MISMATCH');
@@ -15,12 +15,12 @@ test('wrong repository identity is blocked',()=>{
 });
 test('multiple open requests are blocked',()=>{
  const issue={number:4,title:'pc-independent-cas-readonly',state:'open',user:viewer,body:'{}'};
- const run=fake([viewer,repo,[issue,{...issue,number:5}]]);
+ const run=fake([viewer,repo,[[issue,{...issue,number:5}]]]);
  assert.equal(readAuthenticatedIndependentCasRequest({run}).code,'MULTIPLE_REQUESTS');
 });
 test('issue by a non-owner is blocked',()=>{
  const issue={number:4,title:'pc-independent-cas-readonly',state:'open',user:{id:2,login:'other'},body:'{}'};
- const run=fake([viewer,repo,[issue]]);
+ const run=fake([viewer,repo,[[issue]]]);
  assert.equal(readAuthenticatedIndependentCasRequest({run}).code,'GITHUB_ISSUE_IDENTITY_MISMATCH');
 });
 
@@ -31,9 +31,14 @@ test('valid owner-authored request is admitted only after authenticated reads',(
  assert.equal(result.status,'ADMITTED');assert.equal(result.readerVerified,true);
  assert.equal(result.repository.id,1442936296);
 });
-test('truncated issue inventory fails closed',()=>{
+test('complete paginated issue inventory is accepted',()=>{
  const issues=Array.from({length:100},(_,i)=>({number:i+1,title:'ordinary',state:'open',user:viewer,body:''}));
- const result=readAuthenticatedIndependentCasRequest({run:fake([viewer,repo,issues])});
+ const result=readAuthenticatedIndependentCasRequest({run:fake([viewer,repo,[issues,[]]])});
+ assert.equal(result.status,'IDLE');
+});
+test('unbounded issue inventory fails closed',()=>{
+ const pages=Array.from({length:11},()=>[]);
+ const result=readAuthenticatedIndependentCasRequest({run:fake([viewer,repo,pages])});
  assert.equal(result.code,'GITHUB_ISSUE_INVENTORY_INCOMPLETE');
 });
 
