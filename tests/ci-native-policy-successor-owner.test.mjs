@@ -167,8 +167,9 @@ function sourceWorkflowEvidence(){
  return {run:{id:46257243903,workflow_id:434557874,path:workflowPath,event:'pull_request',
   status:'completed',conclusion:'success',run_attempt:1,head_sha:'f0018b283c6143dadc97c1fbfa305360bb172170',
   repository:{id:1442936296,full_name:'ansqhd5774-Choi/zgmini-pc-control'},
-  head_repository:{id:1442936296,full_name:'ansqhd5774-Choi/zgmini-pc-control'}},
-  workflow:{type:'file',path:workflowPath,sha:workflowBlobSha,encoding:'base64',content:workflowBytes.toString('base64')}};
+  head_repository:{id:1442936296,full_name:'ansqhd5774-Choi/zgmini-pc-control'},
+  pull_requests:[{head:{sha:'f0018b283c6143dadc97c1fbfa305360bb172170',repo:{id:1442936296}},base:{ref:'main'}}]},
+  workflow:{type:'file',path:workflowPath,ref:'f0018b283c6143dadc97c1fbfa305360bb172170',sha:workflowBlobSha,encoding:'base64',content:workflowBytes.toString('base64')}};
 }
 
 test('next generation preserves predecessor evidence and remains review only',()=>{
@@ -205,6 +206,9 @@ test('next generation preserves predecessor evidence and remains review only',()
   ['wrong workflow path',x=>{x.run.path='.github/workflows/controller-maintenance-source-tests.yml'}],
   ['wrong workflow blob',x=>{x.workflow.sha='0'.repeat(40)}],
   ['wrong source head',x=>{x.run.head_sha='0'.repeat(40)}],
+  ['wrong workflow ref',x=>{x.workflow.ref='0'.repeat(40)}],
+  ['wrong PR head',x=>{x.run.pull_requests[0].head.sha='0'.repeat(40)}],
+  ['wrong PR base',x=>{x.run.pull_requests[0].base.ref='dev'}],
   ['non-success run',x=>{x.run.conclusion='failure'}],
   ['wrong event',x=>{x.run.event='workflow_dispatch'}]
  ]){const bad=sourceWorkflowEvidence();edit(bad);assert.throws(()=>prepare4135NextGenerationReview({...args,sourceWorkflowEvidence:bad}),/NATIVE_POLICY_NEXT_GENERATION_SOURCE_/,name)}
