@@ -40,7 +40,7 @@ export function verifyIndependentCasBundle({root,manifest,expectedManifestSha256
    const parts=rel.split(path.sep);
    for(let i=0;i<parts.length;i++){
     cursor=path.join(cursor,parts[i]);
-    const st=io.lstatSync(cursor);
+    const st=fs.lstatSync(cursor);
     if(st.isSymbolicLink()||(i<parts.length-1?!st.isDirectory():!st.isFile()))
      return blocked('BUNDLE_FILE_TYPE_INVALID');
    }
