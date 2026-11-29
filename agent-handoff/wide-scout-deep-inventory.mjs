@@ -164,7 +164,7 @@ export async function collectSevenDayInventory(now, request, limits = {}) {
     if (rowsSeen > maxRuns) fail('RUN_BUDGET_EXCEEDED');
     for (const window of checkpoint.uncoveredWindows) pendingWindows.set(windowKey(Date.parse(window.from), Date.parse(window.to)), {from:Date.parse(window.from),to:Date.parse(window.to),depth:window.depth});
   }
-  const windowKey = (from, to) => from + ':' + to;
+
 
   const call = async resource => {
     if (requests >= maxApiRequests) fail('API_BUDGET_EXCEEDED');
