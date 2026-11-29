@@ -77,3 +77,11 @@ test('CLI backup path resolver rejects invalid sourceSha without throwing',()=>{
 test('CLI backup path resolver binds valid backup path to installed sourceSha',()=>{
  fixture((root,m)=>{assert.equal(resolveBackupPath(root),path.join(root,'backups','handoff-'+m.sourceSha));});
 });
+
+test('CLI backup path resolution is read-only',()=>{
+ fixture(root=>{
+  const allowed=new Set(['lstatSync','readFileSync']);
+  const io=new Proxy(fs,{get(target,key){assert.ok(allowed.has(key),String(key));return target[key]}});
+  assert.equal(resolveBackupPath(root,io),path.join(root,'backups','handoff-'+'a'.repeat(40)));
+ });
+});
