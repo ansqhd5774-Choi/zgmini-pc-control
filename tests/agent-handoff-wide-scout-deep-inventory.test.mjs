@@ -342,3 +342,29 @@ test('checkpoint rejects missing coverage and duplicate run IDs', () => {
   assert.throws(()=>validateInventoryCheckpoint(cp));
  }
 });
+
+test('resume scans only uncovered windows from a validated checkpoint', async () => {
+  const middle = start + 3 * 86400000;
+  const from = new Date(start).toISOString().replace('.000Z','Z');
+  const leftTo = new Date(middle - 1000).toISOString().replace('.000Z','Z');
+  const rightFrom = new Date(middle).toISOString().replace('.000Z','Z');
+  const to = new Date(now).toISOString().replace('.000Z','Z');
+  const verifiedItems = [mk(88001, start)];
+  const checkpoint = createInventoryCheckpoint({
+    from, to,
+    partitions: [{from, to:leftTo, count:1}],
+    uncoveredWindows: [{from:rightFrom, to, depth:0}],
+    verifiedItems
+  });
+  let calls = 0;
+  const result = await collectSevenDayInventory(now, async resource => {
+    calls++;
+    const q = urlParts(resource);
+    assert.equal(q.range, rightFrom + '..' + to);
+    return {total_count:0, workflow_runs:[]};
+  }, {checkpoint});
+  assert.equal(calls,1);
+  assert.equal(result.complete,true);
+  assert.equal(result.runs,1);
+  assert.equal(result.partitions.length,2);
+});
