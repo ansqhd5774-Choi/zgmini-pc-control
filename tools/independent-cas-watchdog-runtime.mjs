@@ -1,10 +1,11 @@
 import {execFileSync} from 'node:child_process';
+import {createHash} from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {processIndependentCasReadOnly} from './independent-cas-readonly-dispatch.mjs';
 import {observeLocalCas} from './independent-cas-local-observation.mjs';
-import {verifyIndependentCasBundle} from './independent-cas-bundle-verifier.mjs';
+import {verifyIndependentCasBundle,independentCasFiles} from './independent-cas-bundle-verifier.mjs';
 const REPO='ansqhd5774-Choi/zgmini-pc-control',REPO_ID=1442936296;
 const OWNER='ansqhd5774-Choi',OWNER_ID=327938088;
 const TITLE='pc-independent-cas-readonly';
@@ -22,9 +23,20 @@ function validInstalledPolicy(installed){
   Object.keys(policy).length===POLICY_KEYS.length&&POLICY_KEYS.every(k=>Object.hasOwn(policy,k))&&
   policy.schema===POLICY_SCHEMA&&policy.scope==='INDEPENDENT_CAS_READONLY_V1'&&
   policy.enabled===true&&policy.repository===REPO&&policy.repositoryId===REPO_ID&&
-  policy.ownerId===OWNER_ID&&policy.bundleManifest?.schema==='ZGMINI_INDEPENDENT_CAS_BUNDLE_V1'&&
+  policy.ownerId===OWNER_ID&&policy.bundleManifest!==null&&
+  typeof policy.bundleManifest==='object'&&!Array.isArray(policy.bundleManifest)&&
+  Object.keys(policy.bundleManifest).length===2&&
+  Object.hasOwn(policy.bundleManifest,'schema')&&Object.hasOwn(policy.bundleManifest,'files')&&
+  policy.bundleManifest.schema==='ZGMINI_INDEPENDENT_CAS_BUNDLE_V1'&&
   Array.isArray(policy.bundleManifest.files)&&
-  /^[a-f0-9]{64}$/.test(policy.bundleManifestSha256??'');
+  policy.bundleManifest.files.length===independentCasFiles.length&&
+  policy.bundleManifest.files.every((entry,i)=>entry!==null&&typeof entry==='object'&&
+   !Array.isArray(entry)&&Object.keys(entry).length===2&&
+   Object.hasOwn(entry,'path')&&Object.hasOwn(entry,'sha256')&&
+   entry.path===independentCasFiles[i]&&/^[a-f0-9]{64}$/.test(entry.sha256??''))&&
+  /^[a-f0-9]{64}$/.test(policy.bundleManifestSha256??'')&&
+  createHash('sha256').update(Buffer.from(JSON.stringify(policy.bundleManifest))).digest('hex')===
+   policy.bundleManifestSha256;
 }
 function ghJson(args,run=execFileSync){
  const raw=run(gh,['api',...args],{encoding:'utf8',windowsHide:true,timeout:20000,maxBuffer:2*1024*1024});
