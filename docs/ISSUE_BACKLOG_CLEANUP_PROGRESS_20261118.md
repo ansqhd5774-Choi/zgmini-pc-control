@@ -774,3 +774,22 @@ Issue 정정 댓글: https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues
 - 본 회차에서 Issue/PR 댓글 및 상태 정리, PR #4799 소스 수정·회귀검증·병합만 수행했다.
 - 운영 PC, Runner, Secret, Actions variable, schedule, installed policy, DB/D1 변경 및 과거 실패 Run 재실행은 0건.
 - #4799 병합은 소스 개선 완료이며 실제 inventory 수집 운영 검증 완료가 아니다.
+
+
+## 2026-11-29 — 후속 CI/PR 생명주기 분류
+
+### 오래된 PR 종결
+- PR #4655 CLOSED (unmerged). 58-workflow matrix는 baseline `8b00421d8da093138b4a67b86afe8819a450d2a9`에 고정되어 현행 Main 검증으로 재사용할 수 없다. 변경분에 Deep Diagnostics, Proactive Diagnostics, Queue Board, Wide Scout의 cron 및 runtime schedule 상수 변경이 함께 포함되어 matrix 문서 목적과 범위가 혼합됨. 이 PR을 병합하지 않고 이력 보존 종료. 후속 필요 시 최신 Main 기반 matrix-only PR로 재작성. 기존 Schedule은 변경하지 않음.
+- PR #4797 CLOSED, successor #4802. PR #4798 CLOSED, successor #4801. 이전 원장에 OPEN으로 남아 있던 상태를 최신 GitHub 메타데이터로 정정.
+- #4653의 전역 독립 승인 Gate 제안은 #4726~#4729 후속 정책으로 대체. 전역 required check를 새로 만들지 않음. 현행 Ruleset readback의 잔여 보호 정합성만 미확정으로 보존.
+
+### 최근 CI 실패 원본 로그 분류
+- PR #4802 Run 46272205077, predecessor HEAD `65ca7d9ede96a30128d7f1877937c9fcb2c0c1d5`: 3개 regression 실패. receipt outcome 기대값 불일치 및 테스트 Response mock의 `arrayBuffer()` 누락. 후속 exact HEAD `3f83b7c0d137a06de4adb709b694d8c61bd7bedc`에서 Observer Source CI 46272299078, Intake 46272299071, Group D Ledger 46272299073 3/3 SUCCESS. 해당 실패는 superseded historical SHA.
+- PR #4798 predecessor Runs 46271563156 / 46271658269 / 46271666911: Ubuntu/Windows source test의 invalid regex literal(`SyntaxError: Invalid regular expression flags`), Windows fixture의 BLOCKED/IDLE 기대값 불일치. 이 PR은 #4801로 대체됨. 현재 #4801 HEAD `a5acc6392e5bb3701f858a1dc0c8f40f505237d5`의 Intake Run 46272502448 SUCCESS, Independent CAS Run 46272502465 진행 중, Deep Inventory Run 46272502366 pending 시점으로 확인. exact-HEAD 최종 결과 전까지 PASS/완료 판정 보류.
+- 원본 실패 Run 재실행·삭제 없음. predecessor SHA 실패를 최신 HEAD 실패로 계산하지 않음.
+
+### 최신 생명주기 조치
+- #4533에 위 CI 사건별 원인, exact SHA, 후속 검증 결과 및 남은 pending 검증을 기록.
+- #4801/#4802 PR에 이전 실패와 최신 HEAD 검증의 구분을 기록.
+- #4655를 stale/scope-mixed 근거로 CLOSED 확인.
+- 운영 PC/Runner/Writer/Controller, 설치 정책, Actions 변수/Secret, Schedule 및 Ruleset 변경 0건.
