@@ -915,3 +915,11 @@ Issue 정정 댓글: https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues
 - **#4805** CLOSED as superseded by #4806.
 - Open backlog snapshot: 13 non-PR Issues and 8 PRs. #4785/#4135 operational host proof outstanding; #4773 Watchdog install/host receipt outstanding; #4734 read-only preflight source remains blocked by #4806; #4661 natural Schedule recurrence not stable; #4654 migration reconciliation; #4653 independent PR review enforcement; #4533 CI ledger; #2427/#2426/#1743 Group D. These are not auto-closed because live completion evidence is absent or a separate operational deliverable remains.
 - Latest comments posted to #4808, #4801, #4802, #4806. No branch merge, host install, policy activation, request replay, schedule modification, or operational write performed.
+
+
+### 2026-11-29 23:58 KST — PR #4808 및 #4785 CI incident 연결 정정
+
+- #4808 is **Ready for review (non-Draft)**, HEAD `b86c65369913ba4121020e7f052b22a25e1fbd8b`, 4 ahead / 0 behind Main `bee6395ca2e9a36a7c9fbc48e96503ee875dbbdf`.
+- Exact-head Intake `46275352904`: SUCCESS; 500 tests / 495 pass / 0 fail / 5 skipped, plus 210 / 210 pass. No independent review, no merge. Lifecycle source review found bounded candidate enumeration + blob integrity + exact active workflow pin + immutable Owner merge verification; ambiguity fails closed. Publication scope only; not Windows execution authority.
+- #4785 incident now explicitly linked to #4808: old `maintenanceSourceSha=e588d2f...` is installed baseline, not handoff manifest filename. The correct Owner-approved manifest target is `3bef399...` and carries active Publisher workflow blob `de8959f...`. Comment `7257720228`; #4785 stays OPEN until reviewed merge and fresh exact-path Publisher run.
+- #4806 remains independent #4734 preflight track; latest HEAD `4f1e67a...` has Ubuntu and Windows both fail 30/34 due prior-vs-target SHA identity contract. It is not superseded by #4808; no conflation.
