@@ -391,6 +391,24 @@ export function inspectPreHandoff({
   const groups=readGroups();
   if(typeof groups!=='string'||!groups.includes('S-1-16-8192')||groups.includes('S-1-16-12288'))
    return unknown('HANDOFF_MEDIUM_TOKEN_REQUIRED');
+  // ACL inspection may take several seconds. Run it before the final CAS-style
+  // re-read so live host and policy bytes cannot drift during the slow observer.
+  const aclObservation=acl();
+
+  requireDirectInstalledFiles(repoRoot,[approvalManifestPath,priorApprovalPath,...approvalKeys],io);
+  if(git(['branch','--show-current']).toString().trim()!=='main'
+    ||!io.readFileSync(approvalFile).equals(approvalBytes)
+    ||!io.readFileSync(path.join(repoRoot,priorApprovalPath)).equals(priorApprovalBytes)
+    ||!git(['show','HEAD:'+approvalManifestPath]).equals(approvalBytes)
+    ||!git(['show','HEAD:'+priorApprovalPath]).equals(priorApprovalBytes))
+   return unknown('APPROVED_POLICY_CHANGED_DURING_OBSERVATION');
+  for(const rel of approvalKeys){
+   requireDirectInstalledFiles(repoRoot,[rel],io);
+   const bytes=io.readFileSync(path.join(repoRoot,rel));
+   if(hash(bytes)!==approvedHandoffSourceHashes[rel]
+     ||!git(['show',approvedTargetSourceSha+':'+rel]).equals(bytes))
+    return unknown('APPROVED_SOURCE_CHANGED_DURING_OBSERVATION');
+  }
   requireDirectInstalledFiles(rootPath,['MAINTENANCE_INSTALL.json',...nextRuntimeFiles,ownerRel,proofRel],io);
   requireDirectInstalledFiles(path.dirname(startupPath),[path.basename(startupPath)],io);
   if(!io.readFileSync(manifestPath).equals(manifestBytes)
@@ -405,7 +423,6 @@ export function inspectPreHandoff({
       }catch{return true;}
      }))
    return unknown('PRE_HANDOFF_STATE_CHANGED_DURING_OBSERVATION');
-  const aclObservation=acl();
   return {...result,status:'PRE_HANDOFF_READY',installedSourceSha:manifest.sourceSha,
    targetSourceSha:approvedTargetSourceSha,manifestSha256:hash(manifestBytes),
    startupSha256:hash(startupBytes),workflowBlobSha:manifest.ciControllerBPolicy.workflowBlobSha,

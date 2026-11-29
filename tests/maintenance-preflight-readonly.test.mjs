@@ -277,6 +277,18 @@ test('pre-handoff rejects prior approval bytes that differ from Main',()=>priorF
  assert.equal(result.status,'STATE_UNKNOWN');
  assert.equal(result.reason,'HISTORICAL_PRIOR_INSTALL_APPROVAL_MISMATCH');
 }));
+test('pre-handoff rejects runtime drift during ACL observation',()=>priorFixture(x=>{
+ const result=inspectPreHandoff({rootPath:x.root,repoRoot:x.repoRoot,platform:'win32',
+  env:{},startupPath:x.startupPath,
+  identify:()=> 'IDENTIFIED|'+x.proof.created+'|'+x.proof.session+'|'+x.proof.sid,
+  alive:()=>true,readGroups:()=> 'S-1-16-8192',git:x.git,
+  acl:()=>{
+   fs.appendFileSync(path.join(x.root,nextRuntimeFiles[0]),'concurrent-change');
+   return inertAcl();
+  }});
+ assert.equal(result.status,'STATE_UNKNOWN');
+ assert.equal(result.reason,'PRE_HANDOFF_STATE_CHANGED_DURING_OBSERVATION');
+}));
 test('pre-handoff rejects a used target backup slot',()=>priorFixture(x=>{
  fs.mkdirSync(path.join(x.root,'backups','handoff-f54118651c7e404e87261379c28de5294edc2b46'));
  const result=inspectPreHandoff({rootPath:x.root,repoRoot:x.repoRoot,platform:'win32',
