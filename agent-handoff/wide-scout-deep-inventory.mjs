@@ -9,8 +9,8 @@ export const DEEP_INVENTORY_POLICY = Object.freeze({
   lookbackDays: 7,
   pageSize: 100,
   maxResultsPerFilteredSearch: 1000,
-  maxApiRequests: 256,
-  maxRuns: 25600,
+  maxApiRequests: 1200,
+  maxRuns: 100000,
   maxDepth: 24
 });
 
