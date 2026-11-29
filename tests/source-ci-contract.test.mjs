@@ -121,3 +121,16 @@ test('regression evidence serializes run identity as JSON numbers',async()=>{
  assert.match(workflow,/runId:Number\(process\.env\.GITHUB_RUN_ID\)/);
  assert.match(workflow,/runAttempt:Number\(process\.env\.GITHUB_RUN_ATTEMPT\)/);
 });
+
+test('regression test contract digest has one authoritative file list',async()=>{
+ const {REGRESSION_EVIDENCE_TEST_FILES,computeRegressionTestContractSha256}=await import('../ci-approval/source-ci-contract.mjs');
+ assert.equal(REGRESSION_EVIDENCE_TEST_FILES.length,10);
+ assert.equal(new Set(REGRESSION_EVIDENCE_TEST_FILES).size,10);
+ const digest=computeRegressionTestContractSha256(path=>Buffer.from('fixture:'+path));
+ assert.match(digest,/^[a-f0-9]{64}$/);
+ assert.equal(computeRegressionTestContractSha256(path=>Buffer.from('fixture:'+path)),digest);
+});
+test('artifact metadata must bind exact run HEAD, not merely Run ID',()=>{
+ assert.equal(verifyRegressionArtifactEvidence({...artifactArgs,artifact:{...artifactMeta,workflow_run:{id:77,head_sha:'c'.repeat(40)}}}),false);
+ assert.equal(verifyRegressionArtifactEvidence({...artifactArgs,artifact:{...artifactMeta,workflow_run:{id:77,head_sha:artifactRun.head_sha}}}),true);
+});
