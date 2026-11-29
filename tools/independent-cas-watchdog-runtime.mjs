@@ -131,10 +131,14 @@ export async function pollIndependentCasReadOnly({installed,isAlive,run=execFile
    expectedManifestSha256:policy.bundleManifestSha256});
   if(bundle.status!=='PASS')return safe('BLOCKED',bundle.code);
   const receiptDirectory=trustedReceiptDirectory(policy,{run,io,readAcl});
+  const verifyTrustedPath=()=>{
+   try{return trustedReceiptDirectory(policy,{run,io,readAcl})===receiptDirectory;}
+   catch{return false;}
+  };
   const admission=readAuthenticatedIndependentCasRequest({run});
   if(admission.status!=='ADMITTED')return admission;
   const result=await processIndependentCasReadOnly({
-   ...admission,receiptDirectory,trustedRoot:'E:/ZGmini',at:new Date().toISOString(),
+   ...admission,receiptDirectory,trustedRoot:'E:/ZGmini',verifyTrustedPath,at:new Date().toISOString(),
    observe:({request,identity})=>observe({request,identity,root:maintenance,
     startup:path.join(process.env.APPDATA??'','Microsoft','Windows','Start Menu','Programs','Startup','ZGMINI_PC_MAINTENANCE.vbs'),isAlive})
   });
