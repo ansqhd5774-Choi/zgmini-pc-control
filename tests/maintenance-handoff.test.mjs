@@ -5,7 +5,7 @@ import {execFileSync}from'node:child_process';
 import {requireHandoffCheckoutScope,requireStopped,requireNoReplacement,requireReceiverOrigin,requireNewReceiverOrigin,requireCurrentReceiverIdentity,reserveReceiverSlot,reservationFailureStatus,rollbackStatus,
   priorRuntimeFiles,nextRuntimeFiles,requireSixToSevenContract,requireSevenToSevenContract,
   requireHandoffApproval,approvedRuntimeChanges,approvedHandoffCiPolicy,approvedPolicyOnlyHandoff,handoffFilePlan,
-  requireDirectInstalledFiles,requireNoUnfinishedHandoff,requireOwnedInstallGuard,requireRollbackWindow,
+  requireDirectInstalledFiles,verifyHandoffBackupSnapshot,requireNoUnfinishedHandoff,requireOwnedInstallGuard,requireRollbackWindow,
   requireOriginalStartupBytes,preserveRollbackReservation}from'../tools/handoff-maintenance.mjs';
 import {sourceFiles as bootstrapFiles}from'../tools/bootstrap-maintenance.mjs';
 import {maintenanceOriginFiles}from'../tools/update.mjs';
@@ -281,6 +281,56 @@ test('seven-to-seven rejects symlinks, hardlinks and parent aliases even with ma
  assert.throws(()=>requireDirectInstalledFiles(path.join(linkedParent,'receiver'),
   ['tools/update.mjs']),/HANDOFF_PATH_ALIAS/);
 });
+function backupFixture(){
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'zgmini-handoff-backup-'));
+ const backup=path.join(root,'backups','handoff-target');
+ fs.mkdirSync(backup,{recursive:true});
+ const paths=[...nextRuntimeFiles,'MAINTENANCE_INSTALL.json','startup.vbs'];
+ const snapshot={};
+ for(const rel of paths){
+  const file=path.join(backup,rel),bytes=Buffer.from('approved preimage '+rel+'\\n');
+  fs.mkdirSync(path.dirname(file),{recursive:true});
+  fs.writeFileSync(file,bytes);
+  snapshot[rel]=createHash('sha256').update(bytes).digest('hex');
+ }
+ fs.writeFileSync(path.join(backup,'SNAPSHOT.json'),JSON.stringify(snapshot,null,2),{flag:'wx'});
+ return {root,backup,snapshot,paths};
+}
+test('handoff backup must be read back byte-identically before runtime writes',t=>{
+ const f=backupFixture();t.after(()=>fs.rmSync(f.root,{recursive:true,force:true}));
+ assert.equal(verifyHandoffBackupSnapshot(f.backup,f.snapshot),true);
+}));
+test('handoff backup rejects a missing or modified runtime file',t=>{
+ const f=backupFixture();t.after(()=>fs.rmSync(f.root,{recursive:true,force:true}));
+ const target=path.join(f.backup,nextRuntimeFiles[0]);
+ fs.unlinkSync(target);
+ assert.equal(verifyHandoffBackupSnapshot(f.backup,f.snapshot),false);
+ fs.writeFileSync(target,'replacement');
+ assert.equal(verifyHandoffBackupSnapshot(f.backup,f.snapshot),false);
+}));
+test('handoff backup rejects a modified snapshot digest or unexpected entry',t=>{
+ const f=backupFixture();t.after(()=>fs.rmSync(f.root,{recursive:true,force:true}));
+ const p=path.join(f.backup,'SNAPSHOT.json');
+ fs.writeFileSync(p,JSON.stringify({...f.snapshot,[nextRuntimeFiles[0]:'0'.repeat(64)}));
+ assert.equal(verifyHandoffBackupSnapshot(f.backup,f.snapshot),false);
+ fs.writeFileSync(p,JSON.stringify({...f.snapshot,'../escape':'f'.repeat(64)}));
+ assert.equal(verifyHandoffBackupSnapshot(f.backup,f.snapshot),false);
+}));
+test('handoff backup rejects file drift during the verification window',t=>{
+ const f=backupFixture();t.after(()=>fs.rmSync(f.root,{recursive:true,force:true}));
+ const target=path.join(f.backup,nextRuntimeFiles[0]);let reads=0;
+ const io=new Proxy(fs,{get(object,key){
+  if(key==='readFileSync')return (file,...args)=>{
+   const bytes=fs.readFileSync(file,...args);
+   if(path.resolve(String(file))===path.resolve(target)&&++reads===1)
+    fs.appendFileSync(target,'concurrent drift');
+   return bytes;
+  };
+  return object[key];
+ }});
+ assert.equal(verifyHandoffBackupSnapshot(f.backup,f.snapshot,io),false);
+}));
+
 test('unfinished prior handoff journal blocks other targets, and completed proof is reusable',t=>{
  const temp=fs.mkdtempSync(path.join(os.tmpdir(),'zgmini-handoff-prior-'));
  t.after(()=>fs.rmSync(temp,{recursive:true,force:true}));
