@@ -86,6 +86,49 @@ export function safeApprovedManifest(root,relative){
   canonical.stdout.length<=65536,'WRITER_B_NATIVE_APPROVAL_SOURCE_STOP');
  return canonical.stdout;
 }
+export function inspectCandidateCheckout({root,expectedSha,io=fs,run=spawnSync}={}){
+ const evidence={
+  schema:'ZGMINI_WRITER_B_CANDIDATE_CHECKOUT_EVIDENCE_V1',
+  expectedSha:HASH.test(expectedSha??'')?expectedSha:null,
+  observedSha:null,rootValid:false,gitTopLevelMatches:false,
+  headExitCode:null,statusExitCode:null,worktreeClean:null,headMatches:false
+ };
+ if(typeof root!=='string'||!path.isAbsolute(root)||root.includes('\\0'))return Object.freeze(evidence);
+ let st;
+ try{st=io.lstatSync(root);}catch{return Object.freeze(evidence);}
+ if(!st.isDirectory()||st.isSymbolicLink())return Object.freeze(evidence);
+ evidence.rootValid=true;
+ const invoke=args=>run('git',['-C',root,...args],{
+  encoding:'utf8',shell:false,windowsHide:true,timeout:15000,
+  env:isolatedGitEnvironment(process.env)
+ });
+ let top,head,status;
+ try{top=invoke(['rev-parse','--show-toplevel']);}catch{}
+ try{head=invoke(['rev-parse','HEAD']);}catch{}
+ try{status=invoke(['status','--porcelain=v1','--untracked-files=no']);}catch{}
+ if(top&&Number.isInteger(top.status)){
+  evidence.topLevelExitCode=top.status;
+  if(top.status===0&&typeof top.stdout==='string'){
+   try{
+    const comparable=v=>{const resolved=io.realpathSync.native(path.resolve(v));
+     return process.platform==='win32'?resolved.toLowerCase():resolved;};
+    evidence.gitTopLevelMatches=comparable(top.stdout.trim())===comparable(root);
+   }catch{}
+  }
+ }
+ if(head&&Number.isInteger(head.status)){
+  evidence.headExitCode=head.status;
+  const observed=head.status===0&&typeof head.stdout==='string'?head.stdout.trim():'';
+  evidence.observedSha=HASH.test(observed)?observed:null;
+ }
+ if(status&&Number.isInteger(status.status)){
+  evidence.statusExitCode=status.status;
+  if(status.status===0&&typeof status.stdout==='string')evidence.worktreeClean=status.stdout.trim()==='';
+ }
+ evidence.headMatches=evidence.expectedSha!==null&&evidence.observedSha===evidence.expectedSha;
+ return Object.freeze(evidence);
+}
+
 function gitHead(root){
  need(typeof root==='string'&&path.isAbsolute(root)&&
   fs.lstatSync(root).isDirectory()&&!fs.lstatSync(root).isSymbolicLink(),
@@ -227,11 +270,25 @@ export function recordNativeWriterBFailure({
   if(typeof dir!=='string'||!path.isAbsolute(dir))throw Error('TEMP');
   const root=io.lstatSync(dir);
   if(!root.isDirectory()||root.isSymbolicLink())throw Error('TEMP');
+  const candidate=error?.candidateEvidence;
+  const candidateEvidence=code==='WRITER_B_CANDIDATE_DRIFT_STOP'&&candidate&&
+   candidate.schema==='ZGMINI_WRITER_B_CANDIDATE_CHECKOUT_EVIDENCE_V1'&&
+   (candidate.expectedSha===null||HASH.test(candidate.expectedSha))&&
+   (candidate.observedSha===null||HASH.test(candidate.observedSha))
+   ?Object.freeze({schema:candidate.schema,expectedSha:candidate.expectedSha,
+    observedSha:candidate.observedSha,rootValid:candidate.rootValid===true,
+    gitTopLevelMatches:candidate.gitTopLevelMatches===true,
+    topLevelExitCode:Number.isInteger(candidate.topLevelExitCode)?candidate.topLevelExitCode:null,
+    headExitCode:Number.isInteger(candidate.headExitCode)?candidate.headExitCode:null,
+    statusExitCode:Number.isInteger(candidate.statusExitCode)?candidate.statusExitCode:null,
+    worktreeClean:typeof candidate.worktreeClean==='boolean'?candidate.worktreeClean:null,
+    headMatches:candidate.headMatches===true}):null;
   const report=Object.freeze({
    schema:'ZGMINI_CI_NATIVE_WRITER_B_FAILURE_V1',
    runId:env.GITHUB_RUN_ID,attempt:1,stage,
    status:stage==='preflight'?'WRITER_B_SETUP_STOP':'WRITER_B_STATE_UNKNOWN',
    code,requestId:null,installEffect:stage==='preflight'?'NOT_STARTED':'UNVERIFIED',
+   ...(candidateEvidence?{candidateEvidence}:{}),
    retry:'READ_ONLY_RECONCILE_NO_REEXECUTE'
   });
   const json=JSON.stringify(report)+'\n';
@@ -268,8 +325,14 @@ async function main(){
   return 0;
  }
  const candidateRoot=path.join(env.GITHUB_WORKSPACE,'writer-b-candidate');
- need(gitHead(candidateRoot)===auth.manifest.candidateSourceSha,
-  'WRITER_B_NATIVE_CANDIDATE_DRIFT_STOP');
+ const candidateEvidence=inspectCandidateCheckout({
+  root:candidateRoot,expectedSha:auth.manifest.candidateSourceSha
+ });
+ if(!candidateEvidence.headMatches){
+  throw Object.assign(new Error('WRITER_B_CANDIDATE_DRIFT_STOP'),{
+   code:'WRITER_B_CANDIDATE_DRIFT_STOP',candidateEvidence
+  });
+ }
  // Original Writer B source/CAS/lease/rollback transaction reused exactly.
  // Only an authenticated, in-process native grant reaches the coordinator.
  const raw=await performWriterBInstall(auth,
