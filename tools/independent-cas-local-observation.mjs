@@ -16,7 +16,8 @@ function json(io,p){
  return JSON.parse(b.toString('utf8'));
 }
 const uuid=v=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(v);
-const sha=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
+const sha64=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
+const sha40=v=>typeof v==='string'&&/^[a-f0-9]{40}$/.test(v);
 function ancestry(script,args,run){
  const output=run('C:/Windows/System32/cscript.exe',['//Nologo',script,...args],{
   encoding:'utf8',windowsHide:true,timeout:10000,stdio:['ignore','pipe','ignore']
@@ -47,7 +48,7 @@ export function observeLocalCas({request,identity,root,startup,io=fs,clock=Date.
   const bytes=inspectInstalledBytes({root,startup,io});
   if(bytes.maintenanceFilesVerified!==true||bytes.startupHashVerified!==true)return unknown();
   const manifest=JSON.parse(io.readFileSync(path.join(root,'MAINTENANCE_INSTALL.json'),'utf8'));
-  if(!sha(manifest.sourceSha)||!sha(manifest.startupSha256))return unknown();
+  if(!sha40(manifest.sourceSha)||!sha64(manifest.startupSha256))return unknown();
   const ownerPath=path.join(root,'leases','receiver','owner.json');
   const statusPath=path.join(root,'RECEIVER_STATUS.json');
   const owner=json(io,ownerPath),receiver=json(io,statusPath);
