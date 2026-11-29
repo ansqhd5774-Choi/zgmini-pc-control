@@ -3,13 +3,34 @@
   "source": {
     "branch": "main",
     "commitSha": "6264032548ede41e8a30a8a2c42c784727df0464",
-    "workflowFileCount": 79
+    "workflowFileCount": 79,
+    "liveMainSha": "097836406f9f3fb6abb1a4ad8e34a97708af51f8",
+    "liveMainTreeSha": "60377de275a65c53d037ac00fe9ab84af299a437"
   },
   "summary": {
     "workflowFilesInspected": 79,
     "workflowFilesRemaining": 0,
     "jobsInspected": 105,
-    "status": "IN_PROGRESS"
+    "status": "IN_PROGRESS",
+    "workflowsExtracted": 79,
+    "workflowPathsUnique": 79,
+    "jobsExtracted": 105,
+    "jobsWithExplicitRunner": 105,
+    "jobsSelfHosted": 67,
+    "jobsWindowsHosted": 12,
+    "jobsUbuntuHosted": 24,
+    "jobsOtherHosted": 0,
+    "jobsRunnerNotStatic": 0,
+    "privateGuardJobs": 64,
+    "publicGuardJobs": 43,
+    "secretsReferenced": 0,
+    "checkoutJobs": 103,
+    "checkoutPersistCredentialsFalse": 103,
+    "permissionsExplicitJobs": 34,
+    "classificationStatus": "STATIC_FIELDS_EXTRACTED_ONLY",
+    "finalClassificationJobs": 0,
+    "manualReviewRequired": 105,
+    "warning": "Static YAML extraction is not a final security classification. Called scripts, nested reusable workflows, token scopes, runner groups and event provenance remain to be audited."
   },
   "workflows": [
     {
