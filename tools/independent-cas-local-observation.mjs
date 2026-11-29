@@ -6,10 +6,19 @@ import {execFileSync} from 'node:child_process';
 import {inspectInstalledBytes} from './independent-cas-installed-bytes.mjs';
 import {projectIndependentCas} from './independent-cas-projection.mjs';
 const unknown=()=>({status:'UNKNOWN',code:'LOCAL_OBSERVATION_UNVERIFIED',executionAuthorized:false});
+function trustedParentChain(io,p){
+ for(let current=path.resolve(path.dirname(p));;current=path.dirname(current)){
+  const st=io.lstatSync(current);
+  if(!st.isDirectory()||st.isSymbolicLink())throw Error('UNSAFE_PARENT');
+  if(path.dirname(current)===current)break;
+ }
+}
 function absent(io,p){
+ trustedParentChain(io,p);
  try{io.lstatSync(p);return false;}catch(e){if(e?.code==='ENOENT')return true;throw e;}
 }
 function json(io,p){
+ trustedParentChain(io,p);
  const st=io.lstatSync(p);
  if(!st.isFile()||st.isSymbolicLink()||st.size<1||st.size>131072)throw Error('UNSAFE_RECORD');
  const b=io.readFileSync(p);if(!Buffer.isBuffer(b)||b.length!==st.size)throw Error('RECORD_DRIFT');
