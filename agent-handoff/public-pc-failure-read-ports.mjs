@@ -1,0 +1,18 @@
+import {observePcFailure} from './public-pc-failure-observe.mjs';
+const base='https://api.github.com/repos/ansqhd5774-Choi/zgmini-pc-control/actions/';
+export function createPublicPcReadPorts({token,fetchImpl=fetch}={}){
+ if(typeof token!=='string'||!token||typeof fetchImpl!=='function')throw Error('READ_PORT_UNAVAILABLE');
+ const get=async route=>{
+  const response=await fetchImpl(base+route,{method:'GET',redirect:'error',signal:AbortSignal.timeout(15000),headers:{Authorization:'Bearer '+token,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'}});
+  if(!response.ok)throw Error('READ_UNAVAILABLE');
+  return response.json();
+ };
+ return Object.freeze({
+  getWorkflow:path=>{if(path!=='.github/workflows/pc-job.yml')throw Error('WORKFLOW_SCOPE_DENIED');return get('workflows/pc-job.yml');},
+  getRun:(id,attempt)=>{if(!Number.isSafeInteger(id)||id<1||!Number.isSafeInteger(attempt)||attempt<1)throw Error('RUN_SCOPE_DENIED');return get('runs/'+id+'/attempts/'+attempt);}
+ });
+}
+export async function observeWithGithub({event,env=process.env,fetchImpl}={}){
+ try{return await observePcFailure({event,env,...createPublicPcReadPorts({token:env.GITHUB_TOKEN,fetchImpl})});}
+ catch{return {state:'EVIDENCE_UNVERIFIED',pcOperationalWrites:0,automaticPcRetries:0};}
+}
