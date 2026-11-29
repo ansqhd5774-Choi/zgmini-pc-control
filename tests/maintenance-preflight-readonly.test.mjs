@@ -91,7 +91,10 @@ test('ACL policy verifies exact principal rights and inheritance on all 14 targe
  const x=inspectAcl(root,'win32',(exe,args,opts)=>{
   calls.push({exe,args,opts});
   const rawPath=args[0],normal=path.win32.normalize(rawPath);
-  const label=rawPath===root?'.':rawPath===startup?'startup:ZGMINI_PC_MAINTENANCE.vbs':path.relative(root,rawPath).replace(/\\/g,'/');
+  const normalizedRoot=path.win32.normalize(root),normalizedStartup=path.win32.normalize(startup);
+  const label=normal.toLowerCase()===normalizedRoot.toLowerCase()?'.'
+   :normal.toLowerCase()===normalizedStartup.toLowerCase()?'startup:ZGMINI_PC_MAINTENANCE.vbs'
+   :path.win32.relative(normalizedRoot,normal).replace(/\\/g,'/');
   const rule=approvedMaintenanceAclPolicy.targets.find(item=>item.label===label);
   assert.ok(rule,label);
   return normal+' '+rule.aces.join('\r\n')+'\r\n1 파일을 처리했으며 0 파일은 처리하지 못했습니다.\r\n';
@@ -108,7 +111,10 @@ test('ACL policy rejects an added Everyone Full Control ACE',()=>fixture(root=>{
  const startup=path.join(root,'startup.vbs');
  const x=inspectAcl(root,'win32',(exe,args)=>{
   const rawPath=args[0],normal=path.win32.normalize(rawPath);
-  const label=rawPath===root?'.':rawPath===startup?'startup:ZGMINI_PC_MAINTENANCE.vbs':path.relative(root,rawPath).replace(/\\/g,'/');
+  const normalizedRoot=path.win32.normalize(root),normalizedStartup=path.win32.normalize(startup);
+  const label=normal.toLowerCase()===normalizedRoot.toLowerCase()?'.'
+   :normal.toLowerCase()===normalizedStartup.toLowerCase()?'startup:ZGMINI_PC_MAINTENANCE.vbs'
+   :path.win32.relative(normalizedRoot,normal).replace(/\\/g,'/');
   const rule=approvedMaintenanceAclPolicy.targets.find(item=>item.label===label);
   const aces=[...rule.aces];
   if(label==='leases')aces.push('Everyone:(I)(OI)(CI)(F)');
@@ -123,7 +129,10 @@ test('ACL policy rejects a broadened CodexSandboxUsers Startup right',()=>fixtur
  const startup=path.join(root,'startup.vbs');
  const x=inspectAcl(root,'win32',(exe,args)=>{
   const rawPath=args[0],normal=path.win32.normalize(rawPath);
-  const label=rawPath===root?'.':rawPath===startup?'startup:ZGMINI_PC_MAINTENANCE.vbs':path.relative(root,rawPath).replace(/\\/g,'/');
+  const normalizedRoot=path.win32.normalize(root),normalizedStartup=path.win32.normalize(startup);
+  const label=normal.toLowerCase()===normalizedRoot.toLowerCase()?'.'
+   :normal.toLowerCase()===normalizedStartup.toLowerCase()?'startup:ZGMINI_PC_MAINTENANCE.vbs'
+   :path.win32.relative(normalizedRoot,normal).replace(/\\/g,'/');
   const rule=approvedMaintenanceAclPolicy.targets.find(item=>item.label===label);
   const aces=rule.aces.map(ace=>label==='startup:ZGMINI_PC_MAINTENANCE.vbs'
    ?ace.replace(':(I)(OI)(CI)(RX)',':(I)(OI)(CI)(F)'):ace);
@@ -138,7 +147,10 @@ test('ACL policy rejects missing SYSTEM and changed inheritance',()=>fixture(roo
  const startup=path.join(root,'startup.vbs');
  const x=inspectAcl(root,'win32',(exe,args)=>{
   const rawPath=args[0],normal=path.win32.normalize(rawPath);
-  const label=rawPath===root?'.':rawPath===startup?'startup:ZGMINI_PC_MAINTENANCE.vbs':path.relative(root,rawPath).replace(/\\/g,'/');
+  const normalizedRoot=path.win32.normalize(root),normalizedStartup=path.win32.normalize(startup);
+  const label=normal.toLowerCase()===normalizedRoot.toLowerCase()?'.'
+   :normal.toLowerCase()===normalizedStartup.toLowerCase()?'startup:ZGMINI_PC_MAINTENANCE.vbs'
+   :path.win32.relative(normalizedRoot,normal).replace(/\\/g,'/');
   const rule=approvedMaintenanceAclPolicy.targets.find(item=>item.label===label);
   let aces=[...rule.aces];
   if(label==='tools')aces=aces.filter(ace=>!ace.startsWith('NT AUTHORITY\\SYSTEM:'));
@@ -450,6 +462,7 @@ test('pre-handoff blocks an exact ACL policy mismatch',()=>priorFixture(x=>{
  const result=inspectPreHandoff({rootPath:x.root,repoRoot:x.repoRoot,platform:'win32',
   env:{},startupPath:x.startupPath,identify:()=>'',alive:()=>true,
   readGroups:()=> 'S-1-16-8192',git:x.git,
+  identify:()=> 'IDENTIFIED|'+x.proof.created+'|'+x.proof.session+'|'+x.proof.sid,
   acl:()=>({status:'ACL_POLICY_MISMATCH',aclVerified:false,policySha256:approvedMaintenanceAclPolicySha256,
    entries:[],mismatches:[{path:'leases'}]})});
  assert.equal(result.status,'STATE_UNKNOWN');
