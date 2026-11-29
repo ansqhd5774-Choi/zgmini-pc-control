@@ -94,7 +94,7 @@ export async function discoverCandidateSourceEvidence({headSha,contract,getJson}
 }
 
 // Reviewed candidate identity; registration alone does not authorize effects.
-export const REVIEWED_CANDIDATE_SOURCE_CI=Object.freeze({id:434245006,path:'.github/workflows/intake-focused-regression.yml',workflowSha256:'c72275eb1bccc0e941ef8a76ea863545355f0b7ca0e455965cdf3fb32bafde77',requiredJobs:Object.freeze([Object.freeze({name:'regression',steps:Object.freeze(['Run focused source regression','Run existing Controller approval evidence regression'])})])});
+export const REVIEWED_CANDIDATE_SOURCE_CI=Object.freeze({id:434245006,path:'.github/workflows/intake-focused-regression.yml',workflowSha256:'62c0fdfa90693cfcd2d21593e1b5a58aa6fb30915e41bbe7a8e6865e7b98f119',requiredJobs:Object.freeze([Object.freeze({name:'regression',steps:Object.freeze(['Run focused source regression','Run existing Controller approval evidence regression'])})])});
 
 
 // Classify changed paths for CI selection only. This never waives immutable
