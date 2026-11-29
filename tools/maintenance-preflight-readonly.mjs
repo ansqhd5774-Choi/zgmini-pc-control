@@ -11,8 +11,8 @@ function sameCheckoutTextBlob(checkoutBytes,blobBytes){
  const checkoutText=checkoutBytes.toString('utf8');
  const blobText=blobBytes.toString('utf8');
  if(!Buffer.from(checkoutText,'utf8').equals(checkoutBytes)
-  ||!Buffer.from(blobText,'utf8').equals(blobBytes)||blobText.includes('\\r'))return false;
- return checkoutText.replace(/\\r\\n/g,'\\n')===blobText;
+  ||!Buffer.from(blobText,'utf8').equals(blobBytes)||blobText.includes('\r'))return false;
+ return checkoutText.replace(/\r\n/g,'\n')===blobText;
 }
 const sha40=v=>typeof v==='string'&&/^[a-f0-9]{40}$/.test(v);
 const sha64=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
