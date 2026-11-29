@@ -1,0 +1,370 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import os from 'node:os';
+import {createHash} from 'node:crypto';
+import {fileURLToPath} from 'node:url';
+import {inspect,inspectPreHandoff,identifyWindowsReceiver,inspectAcl,resolveBackupPath,requireApprovedInstallIdentity} from '../tools/maintenance-preflight-readonly.mjs';
+import {nextRuntimeFiles} from '../tools/handoff-maintenance.mjs';
+const hash=b=>createHash('sha256').update(b).digest('hex');
+function fixture(fn){
+ const root=fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()),'maintenance-preflight-'));
+ try{
+ const files={};
+ for(const rel of nextRuntimeFiles){
+  const p=path.join(root,rel);fs.mkdirSync(path.dirname(p),{recursive:true});
+  const bytes=fs.readFileSync(new URL('../'+rel,import.meta.url));fs.writeFileSync(p,bytes);files[rel]=hash(bytes);
+ }
+ fs.writeFileSync(path.join(root,'startup.vbs'),'startup.vbs');
+ const manifest={schema:'ZGMINI_PC_MAINTENANCE_INSTALL_V1',startupSha256:hash('startup.vbs'),sourceSha:'f54118651c7e404e87261379c28de5294edc2b46',files,ciControllerBPolicy:{schema:'ZGMINI_CI_CONTROLLER_B_INSTALLED_POLICY_V2',repositoryVisibility:'public',workflowId:430972394,workflowPath:'.github/workflows/ci-approval-controller-b.yml',workflowBlobSha:'d56e7feeeadeb96b5229c324fb6cdb2cbd92e052',enabled:true,installedSha:'66b8a66c6112441576917e0ac9fbe4d39cbd5eea',targetSha:'15c109dcc2e64a9d2d443f50efc7fe4ce06ff807',manifestSha256:'8891d9482fe20e86bcd9a128059b5140a829072a178975b20b9c22104383872a'}};
+ const save=()=>fs.writeFileSync(path.join(root,'MAINTENANCE_INSTALL.json'),JSON.stringify(manifest));save();
+ fn(root,manifest,save);
+ }finally{fs.rmSync(root,{recursive:true,force:true});}
+}
+test('valid files observed without authorization',()=>fixture((root,m)=>{assert.equal(requireApprovedInstallIdentity(m),true);const x=inspect(root);assert.equal(x.status,'FILES_OBSERVED',JSON.stringify(x));assert.equal(x.runtimeFilesVerified,7);assert.equal(x.executionAuthorized,false);assert.equal(x.operationalWrites,0);for(const k of ['receiverVerified','aclVerified','backupVerified','startupVerified'])assert.equal(x[k],false)}));
+
+test('exact approved #4764 installation identity is required',()=>fixture((root,m)=>{
+ assert.equal(requireApprovedInstallIdentity(m),true);
+ for(const key of ['workflowBlobSha','installedSha','targetSha','manifestSha256']){
+  const original=m.ciControllerBPolicy[key];
+  m.ciControllerBPolicy[key]='f'.repeat(original.length);
+  assert.throws(()=>requireApprovedInstallIdentity(m),/APPROVED_INSTALL_IDENTITY_MISMATCH/);
+  m.ciControllerBPolicy[key]=original;
+ }
+ const source=m.sourceSha;m.sourceSha='f'.repeat(40);
+ assert.throws(()=>requireApprovedInstallIdentity(m),/APPROVED_INSTALL_IDENTITY_MISMATCH/);
+ m.sourceSha=source;
+ const rel=nextRuntimeFiles[0],originalHash=m.files[rel];m.files[rel]='f'.repeat(64);
+ assert.throws(()=>requireApprovedInstallIdentity(m),/APPROVED_INSTALL_IDENTITY_MISMATCH/);
+ m.files[rel]=originalHash;
+}));
+
+test('modified runtime rejected',()=>fixture(root=>{fs.appendFileSync(path.join(root,nextRuntimeFiles[0]),'changed');assert.equal(inspect(root).status,'STATE_UNKNOWN')}));
+test('missing runtime rejected',()=>fixture(root=>{fs.unlinkSync(path.join(root,nextRuntimeFiles[0]));assert.equal(inspect(root).status,'STATE_UNKNOWN')}));
+test('wrong policy identity rejected',()=>fixture((root,m,save)=>{m.ciControllerBPolicy.workflowId=1;save();assert.equal(inspect(root).status,'STATE_UNKNOWN')}));
+test('unfinished handoff rejected',()=>fixture(root=>{fs.writeFileSync(path.join(root,'handoff-'+'f'.repeat(40)+'.json'),JSON.stringify({status:'RUNNING'}));assert.equal(inspect(root).status,'STATE_UNKNOWN')}));
+test('hardlinked runtime rejected',()=>fixture(root=>{fs.linkSync(path.join(root,nextRuntimeFiles[0]),path.join(root,'alias'));assert.equal(inspect(root).status,'STATE_UNKNOWN')}));
+test('read-only filesystem port',()=>fixture(root=>{const allowed=new Set(['lstatSync','readFileSync','readdirSync']);const io=new Proxy(fs,{get(target,key){assert.ok(allowed.has(key),String(key));return target[key]}});assert.equal(inspect(root,io).status,'FILES_OBSERVED')}));
+
+test('startup bytes verified without launch',()=>fixture((root,m,save)=>{const p=path.join(root,'startup.vbs');fs.writeFileSync(p,'fixture');m.startupSha256=hash('fixture');save();const x=inspect(root,fs,p);assert.equal(x.status,'FILES_OBSERVED');assert.equal(x.startupVerified,true);assert.equal(x.executionAuthorized,false)}));
+test('startup drift rejected',()=>fixture((root,m,save)=>{const p=path.join(root,'startup.vbs');fs.writeFileSync(p,'changed');m.startupSha256=hash('fixture');save();assert.equal(inspect(root,fs,p).status,'STATE_UNKNOWN')}));
+
+function receiverFixture(fn){fixture((root,m,save)=>{m.startupSha256=hash('startup');save();const owner={pid:123,nonce:'a'.repeat(36),bootAt:1};const proof={...owner,schema:'ZGMINI_PC_RECEIVER_ORIGIN_V1',sourceSha:m.sourceSha,startupSha256:m.startupSha256,created:'20261129120000.000000+000',session:1,sid:'S-1-5-21-123'};for(const [rel,obj] of [['leases/receiver/owner.json',owner],['receivers/'+owner.nonce+'.json',proof]]){const p=path.join(root,rel);fs.mkdirSync(path.dirname(p),{recursive:true});fs.writeFileSync(p,JSON.stringify(obj))}fn(root,proof)})}
+test('receiver identity observation matches origin',()=>receiverFixture((root,p)=>{const x=inspect(root,fs,null,pid=>{assert.equal(pid,123);return 'IDENTIFIED|'+p.created+'|'+p.session+'|'+p.sid});assert.equal(x.receiverVerified,true);assert.equal(x.executionAuthorized,false)}));
+test('receiver identity mismatch rejected',()=>receiverFixture(root=>assert.equal(inspect(root,fs,null,()=> 'IDENTIFIED|wrong').status,'STATE_UNKNOWN')));
+test('receiver observation failure rejected',()=>receiverFixture(root=>assert.equal(inspect(root,fs,null,()=>{throw Error('unavailable')}).status,'STATE_UNKNOWN')));
+
+test('invalid PID never invokes Windows helper',()=>{for(const pid of [0,-1,1.5,2147483648,'123'])assert.throws(()=>identifyWindowsReceiver(pid,{},()=>assert.fail('unexpected execution')),/INVALID_PID/)});
+for(const rel of ['leases/controller-install','leases/receiver/RECOVERY_REQUIRED.json','HANDOFF_RECEIVER_PROBE_GUARD.json','STOP_REQUEST.json'])test('active marker rejected: '+rel,()=>fixture(root=>{const p=path.join(root,rel);fs.mkdirSync(path.dirname(p),{recursive:true});fs.writeFileSync(p,'fixture');assert.equal(inspect(root).status,'STATE_UNKNOWN')}));
+
+test('backup snapshot verifies prior generation against archived manifest and target folder',()=>fixture((root,current)=>{
+ const dir=path.join(root,'backups','handoff-f54118651c7e404e87261379c28de5294edc2b46');fs.mkdirSync(dir,{recursive:true});
+ const priorFiles={...current.files},snapshot={};
+ for(const rel of nextRuntimeFiles){
+  const p=path.join(dir,rel);fs.mkdirSync(path.dirname(p),{recursive:true});
+  const priorBytes=fs.readFileSync(path.join(root,rel));
+  fs.writeFileSync(p,priorBytes);priorFiles[rel]=hash(priorBytes);
+ }
+ const oldStartup=Buffer.from('startup.vbs');
+ fs.writeFileSync(path.join(dir,'startup.vbs'),oldStartup);
+ const priorManifest={...current,sourceSha:'e588d2f42e49d5cad734ce6137ada510387810d4',
+  startupSha256:hash(oldStartup),files:priorFiles,
+  ciControllerBPolicy:{...current.ciControllerBPolicy,workflowBlobSha:'096ed86c8ce75bc5a3a71d638ea57606d6b1d820'}};
+ const archivedBytes=Buffer.from(JSON.stringify(priorManifest));
+ fs.writeFileSync(path.join(dir,'MAINTENANCE_INSTALL.json'),archivedBytes);
+ for(const rel of nextRuntimeFiles)snapshot[rel]=priorFiles[rel];
+ snapshot['MAINTENANCE_INSTALL.json']=hash(archivedBytes);
+ snapshot['startup.vbs']=hash(oldStartup);
+ fs.writeFileSync(path.join(dir,'SNAPSHOT.json'),JSON.stringify(snapshot));
+ const x=inspect(root,fs,null,null,dir);
+ assert.equal(x.status,'FILES_OBSERVED',JSON.stringify(x));
+ assert.equal(x.backupVerified,true);
+ assert.equal(x.executionAuthorized,false);
+ assert.equal(x.sourceSha,'f54118651c7e404e87261379c28de5294edc2b46');
+}));
+test('backup drift rejected',()=>fixture(root=>{const dir=path.join(root,'backup');fs.mkdirSync(dir);const snapshot={};for(const rel of [...nextRuntimeFiles,'MAINTENANCE_INSTALL.json','startup.vbs']){const p=path.join(dir,rel);fs.mkdirSync(path.dirname(p),{recursive:true});fs.writeFileSync(p,rel);snapshot[rel]=hash(rel)}fs.writeFileSync(path.join(dir,'SNAPSHOT.json'),JSON.stringify(snapshot));fs.appendFileSync(path.join(dir,nextRuntimeFiles[0]),'drift');assert.equal(inspect(root,fs,null,null,dir).backupVerified,false)}));
+
+test('ACL observation covers maintenance files and Startup without claiming policy approval',()=>fixture(root=>{
+ for(const rel of ['receivers','leases','backups'])fs.mkdirSync(path.join(root,rel),{recursive:true});
+ const startup=path.join(root,'startup.vbs');
+ const calls=[];
+ const x=inspectAcl(root,'win32',(exe,args,opts)=>{
+  calls.push({exe,args,opts});
+  return args[0]+'\n BUILTIN\\Administrators:(F)\r\n';
+ },startup,fs);
+ assert.equal(x.status,'ACL_OBSERVED_POLICY_UNVERIFIED');
+ assert.equal(x.aclVerified,false);
+ assert.equal(x.entries.length,5+1+nextRuntimeFiles.length+1);
+ assert.equal(x.entries[0].path,'.');
+ assert.equal(x.entries[5].path,'MAINTENANCE_INSTALL.json');
+ assert.ok(x.entries.some(e=>e.path==='tools/maintenance-agent.mjs'));
+ assert.ok(x.entries.some(e=>e.path==='startup:ZGMINI_PC_MAINTENANCE.vbs'));
+ assert.ok(x.entries.every(e=>e.sha256===hash(Buffer.from('BUILTIN\\Administrators:(F)'))));
+ assert.equal(calls.length,x.entries.length);
+ assert.ok(calls.every(c=>c.exe.endsWith('icacls.exe')&&c.opts.windowsHide===true&&c.opts.timeout===10000));
+}));
+test('ACL query failure never grants access',()=>{assert.equal(inspectAcl('E:/ZGmini/automation/pc-maintenance','win32',()=>{throw Error('denied')}).status,'ACL_QUERY_UNAVAILABLE');assert.equal(inspectAcl('/tmp','linux').aclVerified,false)});
+
+test('stale but internally consistent backup rejected',()=>fixture((root,m,save)=>{
+ const dir=path.join(root,'backup');fs.mkdirSync(dir);
+ const snapshot={};
+ for(const rel of [...nextRuntimeFiles,'MAINTENANCE_INSTALL.json','startup.vbs']){
+  const p=path.join(dir,rel);fs.mkdirSync(path.dirname(p),{recursive:true});
+  const bytes=fs.readFileSync(path.join(root,rel));
+  const stale=rel==='tools/maintenance-contract.mjs'?Buffer.from('older-generation'):bytes;
+  fs.writeFileSync(p,stale);
+  snapshot[rel]=hash(stale);
+ }
+ fs.writeFileSync(path.join(dir,'SNAPSHOT.json'),JSON.stringify(snapshot));
+ assert.equal(inspect(root,fs,null,null,dir).backupVerified,false);
+}));
+test('backup missing snapshot rejected',()=>fixture(root=>{const dir=path.join(root,'backup');fs.mkdirSync(dir);assert.equal(inspect(root,fs,null,null,dir).status,'STATE_UNKNOWN')}));
+test('backup unexpected snapshot path rejected',()=>fixture(root=>{const dir=path.join(root,'backup');fs.mkdirSync(dir);const snapshot={['../outside']: 'a'.repeat(64)};fs.writeFileSync(path.join(dir,'SNAPSHOT.json'),JSON.stringify(snapshot));assert.equal(inspect(root,fs,null,null,dir).status,'STATE_UNKNOWN')}));
+test('backup symlink snapshot rejected',()=>fixture(root=>{const dir=path.join(root,'backup');fs.mkdirSync(dir);const outside=path.join(root,'outside.json');fs.writeFileSync(outside,'{}');fs.symlinkSync(outside,path.join(dir,'SNAPSHOT.json'));assert.equal(inspect(root,fs,null,null,dir).status,'STATE_UNKNOWN')}));
+
+test('CLI backup path resolver rejects missing install manifest without throwing',()=>{
+ const root=fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()),'preflight-cli-missing-'));
+ try{
+  const result=resolveBackupPath(root);
+  assert.equal(result,null);
+  assert.equal(JSON.stringify({status:result?'FILES_OBSERVED':'STATE_UNKNOWN',executionAuthorized:false,operationalWrites:0}).includes('STATE_UNKNOWN'),true);
+ }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
+test('CLI backup path resolver rejects corrupt install manifest without throwing',()=>{
+ fixture((root,m)=>{fs.writeFileSync(path.join(root,'MAINTENANCE_INSTALL.json'),'{broken');assert.equal(resolveBackupPath(root),null);});
+});
+test('CLI backup path resolver rejects invalid sourceSha without throwing',()=>{
+ fixture((root,m)=>{m.sourceSha='../escape';fs.writeFileSync(path.join(root,'MAINTENANCE_INSTALL.json'),JSON.stringify(m));assert.equal(resolveBackupPath(root),null);});
+});
+test('CLI backup path resolver binds valid backup path to installed sourceSha',()=>{
+ fixture((root,m)=>{assert.equal(resolveBackupPath(root),path.join(root,'backups','handoff-'+m.sourceSha));});
+});
+
+test('CLI backup path resolution is read-only',()=>{
+ fixture(root=>{
+  const allowed=new Set(['lstatSync','readFileSync']);
+  const io=new Proxy(fs,{get(target,key){assert.ok(allowed.has(key),String(key));return target[key]}});
+  assert.equal(resolveBackupPath(root,io),path.join(root,'backups','handoff-'+'f54118651c7e404e87261379c28de5294edc2b46'));
+ });
+});
+
+test('symlinked handoff journal is rejected before journal parsing',()=>fixture(root=>{
+ const external=path.join(root,'external-handoff.json');
+ fs.writeFileSync(external,JSON.stringify({status:'PASS'}));
+ const journal=path.join(root,'handoff-'+'f'.repeat(40)+'.json');
+ fs.symlinkSync(external,journal);
+ assert.equal(inspect(root).status,'STATE_UNKNOWN');
+}));
+test('hardlinked handoff journal is rejected before journal parsing',()=>fixture(root=>{
+ const external=path.join(root,'external-handoff.json');
+ fs.writeFileSync(external,JSON.stringify({status:'PASS'}));
+ const journal=path.join(root,'handoff-'+'f'.repeat(40)+'.json');
+ fs.linkSync(external,journal);
+ assert.equal(inspect(root).status,'STATE_UNKNOWN');
+}));
+
+test('backup file drift during observation is rejected',()=>fixture(root=>{
+ const dir=path.join(root,'backup');fs.mkdirSync(dir);
+ const snapshot={};
+ for(const rel of [...nextRuntimeFiles,'MAINTENANCE_INSTALL.json','startup.vbs']){
+  const p=path.join(dir,rel);fs.mkdirSync(path.dirname(p),{recursive:true});
+  const bytes=fs.readFileSync(path.join(root,rel));fs.writeFileSync(p,bytes);snapshot[rel]=hash(bytes);
+ }
+ fs.writeFileSync(path.join(dir,'SNAPSHOT.json'),JSON.stringify(snapshot));
+ const target=path.join(dir,nextRuntimeFiles[0]);let reads=0;
+ const io=new Proxy(fs,{get(object,key){
+  if(key==='readFileSync')return (file,...args)=>{
+   const bytes=fs.readFileSync(file,...args);
+   if(path.resolve(String(file))===path.resolve(target)&&++reads===1)fs.appendFileSync(target,'concurrent-drift');
+   return bytes;
+  };
+  return object[key];
+ }});
+ const result=inspect(root,io,null,null,dir);
+ assert.equal(result.backupVerified,false);
+ assert.equal(result.status,'STATE_UNKNOWN');
+}));
+
+
+function priorFixture(fn){
+ const root=fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()),'maintenance-preflight-prior-'));
+ const repoRoot=path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+ try{
+  const files={};
+  for(const rel of nextRuntimeFiles){
+   const p=path.join(root,rel);fs.mkdirSync(path.dirname(p),{recursive:true});
+   const bytes=fs.readFileSync(new URL('../'+rel,import.meta.url));fs.writeFileSync(p,bytes);files[rel]=hash(bytes);
+  }
+  const startupPath=path.join(root,'startup.vbs');fs.writeFileSync(startupPath,'prior-startup');
+  const priorPolicy={schema:'ZGMINI_CI_CONTROLLER_B_INSTALLED_POLICY_V2',enabled:true,
+   workflowId:430972394,workflowBlobSha:'096ed86c8ce75bc5a3a71d638ea57606d6b1d820',
+   workflowPath:'.github/workflows/ci-approval-controller-b.yml',repositoryVisibility:'public',
+   installedSha:'66b8a66c6112441576917e0ac9fbe4d39cbd5eea',
+   targetSha:'15c109dcc2e64a9d2d443f50efc7fe4ce06ff807',
+   manifestSha256:'8891d9482fe20e86bcd9a128059b5140a829072a178975b20b9c22104383872a'};
+  const manifest={schema:'ZGMINI_PC_MAINTENANCE_INSTALL_V1',
+   sourceSha:'e588d2f42e49d5cad734ce6137ada510387810d4',
+   startupSha256:hash('prior-startup'),files,capabilities:{cooperativeStop:true},
+   ciControllerBPolicy:priorPolicy};
+  fs.writeFileSync(path.join(root,'MAINTENANCE_INSTALL.json'),JSON.stringify(manifest));
+  const owner={pid:123,nonce:'a'.repeat(36),bootAt:123};
+  const proof={schema:'ZGMINI_PC_RECEIVER_ORIGIN_V1',pid:123,nonce:owner.nonce,
+   bootAt:123,sourceSha:manifest.sourceSha,startupSha256:manifest.startupSha256,
+   created:'20261129120000.000000+000',session:1,sid:'S-1-5-21-123'};
+  for(const [rel,obj] of [['leases/receiver/owner.json',owner],['receivers/'+owner.nonce+'.json',proof]]){
+   const p=path.join(root,rel);fs.mkdirSync(path.dirname(p),{recursive:true});fs.writeFileSync(p,JSON.stringify(obj));
+  }
+  fs.mkdirSync(path.join(root,'backups'),{recursive:true});
+  const git=args=>{
+   if(args[0]==='status')return Buffer.from('');
+   if(args[0]==='branch')return Buffer.from('main');
+   if(args[0]==='merge-base')return Buffer.from('');
+   if(args[0]==='show'){
+    const refPath=args[1].slice(args[1].indexOf(':')+1);
+    return fs.readFileSync(path.join(repoRoot,refPath));
+   }
+   throw Error('UNEXPECTED_GIT_READ');
+  };
+  fn({root,repoRoot,startupPath,manifest,owner,proof,git});
+ }finally{fs.rmSync(root,{recursive:true,force:true});}
+}
+const inertAcl=()=>({status:'ACL_OBSERVED_POLICY_UNVERIFIED',aclVerified:false,
+ entries:['.','tools','receivers','leases','backups','MAINTENANCE_INSTALL.json',
+  ...nextRuntimeFiles,'startup:ZGMINI_PC_MAINTENANCE.vbs'].map(path=>({path,sha256:'a'.repeat(64)}))});
+test('pre-handoff observes the exact prior generation without authorizing writes',()=>priorFixture(x=>{
+ const result=inspectPreHandoff({rootPath:x.root,repoRoot:x.repoRoot,platform:'win32',
+  env:{},startupPath:x.startupPath,
+  identify:()=> 'IDENTIFIED|'+x.proof.created+'|'+x.proof.session+'|'+x.proof.sid,
+  alive:()=>true,readGroups:()=> 'S-1-16-8192',git:x.git,acl:inertAcl});
+ assert.equal(result.status,'PRE_HANDOFF_READY',JSON.stringify(result));
+ assert.equal(result.installedSourceSha,'e588d2f42e49d5cad734ce6137ada510387810d4');
+ assert.equal(result.targetSourceSha,'f54118651c7e404e87261379c28de5294edc2b46');
+ assert.equal(result.runtimeFilesVerified,7);
+ assert.equal(result.startupVerified,true);
+ assert.equal(result.receiverVerified,true);
+ assert.equal(result.backupSlotAvailable,true);
+ assert.equal(result.executionAuthorized,false);
+ assert.equal(result.operationalWrites,0);
+}));
+test('pre-handoff rejects the already-target generation instead of treating it as prior',()=>priorFixture(x=>{
+ const p=path.join(x.root,'MAINTENANCE_INSTALL.json'),m={...x.manifest,sourceSha:'f54118651c7e404e87261379c28de5294edc2b46'};
+ fs.writeFileSync(p,JSON.stringify(m));
+ const result=inspectPreHandoff({rootPath:x.root,repoRoot:x.repoRoot,platform:'win32',
+  env:{},startupPath:x.startupPath,identify:()=>'',alive:()=>true,
+  readGroups:()=> 'S-1-16-8192',git:x.git,acl:inertAcl});
+ assert.equal(result.status,'STATE_UNKNOWN');
+ assert.equal(result.reason,'APPROVED_PRIOR_INSTALL_IDENTITY_MISMATCH');
+}));
+test('pre-handoff rejects superseded prior workflow pin',()=>priorFixture(x=>{
+ const p=path.join(x.root,'MAINTENANCE_INSTALL.json');
+ x.manifest.ciControllerBPolicy.workflowBlobSha='de8959f3bca02f50da5d1459290d21410bac1f5d';
+ fs.writeFileSync(p,JSON.stringify(x.manifest));
+ const result=inspectPreHandoff({rootPath:x.root,repoRoot:x.repoRoot,platform:'win32',
+  env:{},startupPath:x.startupPath,identify:()=>'',alive:()=>true,
+  readGroups:()=> 'S-1-16-8192',git:x.git,acl:inertAcl});
+ assert.equal(result.status,'STATE_UNKNOWN');
+ assert.equal(result.reason,'APPROVED_PRIOR_INSTALL_IDENTITY_MISMATCH');
+}));
+
+test('pre-handoff rejects prior approval bytes that differ from Main',()=>priorFixture(x=>{
+ const git=args=>{
+  if(args[0]==='show'&&args[1]==='HEAD:approvals/maintenance-handoffs/e588d2f42e49d5cad734ce6137ada510387810d4.json')
+   return Buffer.from('{}');
+  return x.git(args);
+ };
+ const result=inspectPreHandoff({rootPath:x.root,repoRoot:x.repoRoot,platform:'win32',
+  env:{},startupPath:x.startupPath,identify:()=>'',alive:()=>true,
+  readGroups:()=> 'S-1-16-8192',git,acl:inertAcl});
+ assert.equal(result.status,'STATE_UNKNOWN');
+ assert.equal(result.reason,'HISTORICAL_PRIOR_INSTALL_APPROVAL_MISMATCH');
+}));
+test('pre-handoff rejects runtime drift during ACL observation',()=>priorFixture(x=>{
+ const result=inspectPreHandoff({rootPath:x.root,repoRoot:x.repoRoot,platform:'win32',
+  env:{},startupPath:x.startupPath,
+  identify:()=> 'IDENTIFIED|'+x.proof.created+'|'+x.proof.session+'|'+x.proof.sid,
+  alive:()=>true,readGroups:()=> 'S-1-16-8192',git:x.git,
+  acl:()=>{
+   fs.appendFileSync(path.join(x.root,nextRuntimeFiles[0]),'concurrent-change');
+   return inertAcl();
+  }});
+ assert.equal(result.status,'STATE_UNKNOWN');
+ assert.equal(result.reason,'PRE_HANDOFF_STATE_CHANGED_DURING_OBSERVATION');
+}));
+test('pre-handoff rejects a controller lease created during ACL observation',()=>priorFixture(x=>{
+ const result=inspectPreHandoff({rootPath:x.root,repoRoot:x.repoRoot,platform:'win32',
+  env:{},startupPath:x.startupPath,
+  identify:()=> 'IDENTIFIED|'+x.proof.created+'|'+x.proof.session+'|'+x.proof.sid,
+  alive:()=>true,readGroups:()=> 'S-1-16-8192',git:x.git,
+  acl:()=>{
+   fs.mkdirSync(path.join(x.root,'leases/controller-install'),{recursive:true});
+   return inertAcl();
+  }});
+ assert.equal(result.status,'STATE_UNKNOWN');
+ assert.equal(result.reason,'ACTIVE_LEASE_OR_RECOVERY_MARKER');
+}));
+
+test('pre-handoff rejects a target backup slot created during ACL observation',()=>priorFixture(x=>{
+ const result=inspectPreHandoff({rootPath:x.root,repoRoot:x.repoRoot,platform:'win32',
+  env:{},startupPath:x.startupPath,
+  identify:()=> 'IDENTIFIED|'+x.proof.created+'|'+x.proof.session+'|'+x.proof.sid,
+  alive:()=>true,readGroups:()=> 'S-1-16-8192',git:x.git,
+  acl:()=>{
+   fs.mkdirSync(path.join(x.root,'backups/handoff-f54118651c7e404e87261379c28de5294edc2b46'),{recursive:true});
+   return inertAcl();
+  }});
+ assert.equal(result.status,'STATE_UNKNOWN');
+ assert.equal(result.reason,'TARGET_HANDOFF_SLOT_ALREADY_USED');
+}));
+
+test('pre-handoff rejects a new handoff journal created during ACL observation',()=>priorFixture(x=>{
+ const result=inspectPreHandoff({rootPath:x.root,repoRoot:x.repoRoot,platform:'win32',
+  env:{},startupPath:x.startupPath,
+  identify:()=> 'IDENTIFIED|'+x.proof.created+'|'+x.proof.session+'|'+x.proof.sid,
+  alive:()=>true,readGroups:()=> 'S-1-16-8192',git:x.git,
+  acl:()=>{
+   fs.writeFileSync(path.join(x.root,'handoff-'+'b'.repeat(40)+'.json'),JSON.stringify({status:'RUNNING'}));
+   return inertAcl();
+  }});
+ assert.equal(result.status,'STATE_UNKNOWN');
+ assert.equal(result.reason,'PRE_HANDOFF_STATE_CHANGED_DURING_OBSERVATION');
+}));
+
+test('pre-handoff rejects a used target backup slot',()=>priorFixture(x=>{
+ fs.mkdirSync(path.join(x.root,'backups','handoff-f54118651c7e404e87261379c28de5294edc2b46'));
+ const result=inspectPreHandoff({rootPath:x.root,repoRoot:x.repoRoot,platform:'win32',
+  env:{},startupPath:x.startupPath,
+  identify:()=> 'IDENTIFIED|'+x.proof.created+'|'+x.proof.session+'|'+x.proof.sid,
+  alive:()=>true,readGroups:()=> 'S-1-16-8192',git:x.git,acl:inertAcl});
+ assert.equal(result.status,'STATE_UNKNOWN');
+ assert.equal(result.reason,'TARGET_HANDOFF_SLOT_ALREADY_USED');
+}));
+test('pre-handoff rejects active install lease',()=>priorFixture(x=>{
+ fs.mkdirSync(path.join(x.root,'leases/controller-install'),{recursive:true});
+ const result=inspectPreHandoff({rootPath:x.root,repoRoot:x.repoRoot,platform:'win32',
+  env:{},startupPath:x.startupPath,
+  identify:()=> 'IDENTIFIED|'+x.proof.created+'|'+x.proof.session+'|'+x.proof.sid,
+  alive:()=>true,readGroups:()=> 'S-1-16-8192',git:x.git,acl:inertAcl});
+ assert.equal(result.status,'STATE_UNKNOWN');
+ assert.equal(result.reason,'ACTIVE_LEASE_OR_RECOVERY_MARKER');
+}));
+test('pre-handoff blocks when ACL observations are unavailable',()=>priorFixture(x=>{
+ const result=inspectPreHandoff({rootPath:x.root,repoRoot:x.repoRoot,platform:'win32',
+  env:{},startupPath:x.startupPath,
+  identify:()=> 'IDENTIFIED|'+x.proof.created+'|'+x.proof.session+'|'+x.proof.sid,
+  alive:()=>true,readGroups:()=> 'S-1-16-8192',git:x.git,
+  acl:()=>({status:'ACL_QUERY_UNAVAILABLE',aclVerified:false,entries:[]})});
+ assert.equal(result.status,'STATE_UNKNOWN');
+ assert.equal(result.reason,'ACL_OBSERVATION_UNAVAILABLE');
+ assert.equal(result.executionAuthorized,false);
+ assert.equal(result.operationalWrites,0);
+}));
+test('pre-handoff refuses hosted Actions and Runner contexts',()=>priorFixture(x=>{
+ for(const env of [{GITHUB_ACTIONS:'true'},{RUNNER_NAME:'hosted'}]){
+  const result=inspectPreHandoff({rootPath:x.root,repoRoot:x.repoRoot,platform:'win32',
+   env,startupPath:x.startupPath,identify:()=>'',alive:()=>true,
+   readGroups:()=> 'S-1-16-8192',git:x.git,acl:inertAcl});
+  assert.equal(result.status,'STATE_UNKNOWN');
+  assert.equal(result.reason,'INDEPENDENT_WINDOWS_OPERATOR_REQUIRED');
+ }
+}));
