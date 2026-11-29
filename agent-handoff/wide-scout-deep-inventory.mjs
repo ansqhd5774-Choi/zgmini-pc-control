@@ -345,9 +345,24 @@ export async function main(env = process.env) {
   const request = resource => githubRequest(resource, deadline, budget);
   const workflowStates = await readWorkflowStates(request);
   const workflowStateRequests = SCHEDULE_MONITOR_WORKFLOWS.length;
+  const checkpointPath = env.ZGMINI_CHECKPOINT_PATH;
+  const fs = await import('node:fs/promises');
+  let checkpoint = null;
+  if (checkpointPath) {
+    try { checkpoint = JSON.parse(await fs.readFile(checkpointPath, 'utf8')); validateInventoryCheckpoint(checkpoint); }
+    catch (error) { if (error?.code !== 'ENOENT') fail('CHECKPOINT_RESTORE_REJECTED'); }
+  }
   const result = await collectSevenDayInventory(Date.now(), request, {
-    maxApiRequests: DEEP_INVENTORY_POLICY.maxApiRequests - workflowStateRequests
+    maxApiRequests: DEEP_INVENTORY_POLICY.maxApiRequests - workflowStateRequests,
+    checkpoint
   });
+  if (checkpointPath) {
+    if (!result.complete && result.checkpoint)
+      await fs.writeFile(checkpointPath, serializeInventoryCheckpoint(result.checkpoint), {encoding:'utf8', mode:0o600});
+    else {
+      try { await fs.unlink(checkpointPath); } catch (error) { if (error?.code !== 'ENOENT') throw error; }
+    }
+  }
   const summary = {
     schema: 'ZGMINI_WIDE_SCOUT_DEEP_INVENTORY_V1',
     sourceSha: env.GITHUB_SHA ?? null,
