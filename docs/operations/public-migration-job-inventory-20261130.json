@@ -36,9 +36,9 @@
     "reviewedExceptions": 4,
     "selfHostedJobsWithoutLiteralPrivateGuard": 4,
     "preliminarySecurityDisposition": "3 Owner/fixed-scope candidate paths requiring runner/host admin proof; 1 Wide Scout scheduled isolated-host path held for runner and schedule readback",
-    "sourceTraceWorkflows": 20,
-    "sourceTraceJobs": 31,
-    "workflowFilesRemainingForSourceTrace": 59
+    "sourceTraceWorkflows": 30,
+    "sourceTraceJobs": 41,
+    "workflowFilesRemainingForSourceTrace": 49
   },
   "workflows": [
     {
@@ -1098,7 +1098,20 @@
           "persistCredentialsFalse": true,
           "privateGuard": true,
           "publicGuard": false,
-          "classification": "UNCLASSIFIED"
+          "classification": "UNCLASSIFIED",
+          "workflowPermissions": [
+            "contents:read"
+          ],
+          "commands": [
+            "|",
+            "|"
+          ],
+          "actionUses": [],
+          "localScriptRefs": [],
+          "externalInputInterpolation": true,
+          "rawExpressionInRun": false,
+          "apiTokenEnv": false,
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
         }
       ]
     },
@@ -1117,7 +1130,20 @@
           "persistCredentialsFalse": true,
           "privateGuard": false,
           "publicGuard": true,
-          "classification": "UNCLASSIFIED"
+          "classification": "UNCLASSIFIED",
+          "workflowPermissions": [
+            "contents:read"
+          ],
+          "commands": [
+            "|",
+            ">-"
+          ],
+          "actionUses": [],
+          "localScriptRefs": [],
+          "externalInputInterpolation": true,
+          "rawExpressionInRun": false,
+          "apiTokenEnv": false,
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
         }
       ]
     },
@@ -1136,7 +1162,19 @@
           "persistCredentialsFalse": true,
           "privateGuard": false,
           "publicGuard": true,
-          "classification": "UNCLASSIFIED"
+          "classification": "UNCLASSIFIED",
+          "workflowPermissions": [
+            "contents:read"
+          ],
+          "commands": [
+            "node --test --test-concurrency=1 tests/d05-lineage-readonly.test.mjs tests/sector-r3-dated-ledger-readonly.test.mjs tests/sector-r3-d1-api-readback-readonly.test.mjs tests/w05-five-key-controller-readonly.test.mjs"
+          ],
+          "actionUses": [],
+          "localScriptRefs": [],
+          "externalInputInterpolation": true,
+          "rawExpressionInRun": false,
+          "apiTokenEnv": false,
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
         }
       ]
     },
@@ -1155,7 +1193,19 @@
           "persistCredentialsFalse": true,
           "privateGuard": false,
           "publicGuard": true,
-          "classification": "UNCLASSIFIED"
+          "classification": "UNCLASSIFIED",
+          "workflowPermissions": [
+            "contents:read"
+          ],
+          "commands": [
+            "node --test --test-concurrency=1 tests/core092-sixfile-writer-b-approval.test.mjs tests/core092-completed-lineage.test.mjs writer-b/installer.test.mjs writer-b/contract.test.mjs"
+          ],
+          "actionUses": [],
+          "localScriptRefs": [],
+          "externalInputInterpolation": true,
+          "rawExpressionInRun": false,
+          "apiTokenEnv": false,
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
         }
       ]
     },
@@ -1174,7 +1224,17 @@
           "persistCredentialsFalse": true,
           "privateGuard": false,
           "publicGuard": false,
-          "classification": "UNCLASSIFIED"
+          "classification": "UNCLASSIFIED",
+          "workflowPermissions": [
+            "contents:read"
+          ],
+          "commands": [],
+          "actionUses": [],
+          "localScriptRefs": [],
+          "externalInputInterpolation": false,
+          "rawExpressionInRun": false,
+          "apiTokenEnv": false,
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
         }
       ]
     },
@@ -1193,7 +1253,19 @@
           "persistCredentialsFalse": true,
           "privateGuard": false,
           "publicGuard": true,
-          "classification": "UNCLASSIFIED"
+          "classification": "UNCLASSIFIED",
+          "workflowPermissions": [
+            "contents:read"
+          ],
+          "commands": [
+            "node --test tests/independent-pr-review-gate.test.mjs"
+          ],
+          "actionUses": [],
+          "localScriptRefs": [],
+          "externalInputInterpolation": true,
+          "rawExpressionInRun": false,
+          "apiTokenEnv": false,
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
         }
       ]
     },
@@ -1212,7 +1284,24 @@
           "persistCredentialsFalse": true,
           "privateGuard": false,
           "publicGuard": false,
-          "classification": "UNCLASSIFIED"
+          "classification": "UNCLASSIFIED",
+          "workflowPermissions": [
+            "contents:read"
+          ],
+          "commands": [
+            "node --test tests/ci-failure-issue.test.mjs tests/ci-approval-completed-run-intake.test.mjs tests/source-ci-contract.test.mjs tests/ci-approval-public-completed-run-observe.test.mjs tests/ci-controller-b-activation-readonly.test.mjs tests/ci-controller-b-public-workflow-pin-handoff.test.mjs",
+            "node --test --test-concurrency=1 tests/ci-public-owner-submission-scope.test.mjs tests/maintenance-request.test.mjs tests/ci-approval-github-ci-evidence.test.mjs tests/ci-approval-approval-source-integrity.test.mjs tests/ci-approval-pinned-manifest-scope.test.mjs tests/ci-approval-controller-candidate-review.test.mjs",
+            "node --test tests/maintenance-preflight-readonly.test.mjs",
+            "|"
+          ],
+          "actionUses": [
+            "actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02"
+          ],
+          "localScriptRefs": [],
+          "externalInputInterpolation": true,
+          "rawExpressionInRun": false,
+          "apiTokenEnv": false,
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
         }
       ]
     },
@@ -1231,7 +1320,19 @@
           "persistCredentialsFalse": true,
           "privateGuard": false,
           "publicGuard": false,
-          "classification": "UNCLASSIFIED"
+          "classification": "UNCLASSIFIED",
+          "workflowPermissions": [
+            "contents:read"
+          ],
+          "commands": [
+            "node --test tests/issue-lifecycle-eligibility.test.mjs tests/issue-lifecycle-review-evidence.test.mjs tests/issue-lifecycle-github-reader.test.mjs"
+          ],
+          "actionUses": [],
+          "localScriptRefs": [],
+          "externalInputInterpolation": false,
+          "rawExpressionInRun": false,
+          "apiTokenEnv": false,
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
         }
       ]
     },
@@ -1250,7 +1351,19 @@
           "persistCredentialsFalse": true,
           "privateGuard": false,
           "publicGuard": false,
-          "classification": "UNCLASSIFIED"
+          "classification": "UNCLASSIFIED",
+          "workflowPermissions": [
+            "contents:read"
+          ],
+          "commands": [
+            "node --test tests/maintenance-preflight-readonly.test.mjs"
+          ],
+          "actionUses": [],
+          "localScriptRefs": [],
+          "externalInputInterpolation": false,
+          "rawExpressionInRun": false,
+          "apiTokenEnv": false,
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
         }
       ]
     },
@@ -1269,7 +1382,21 @@
           "persistCredentialsFalse": true,
           "privateGuard": false,
           "publicGuard": true,
-          "classification": "UNCLASSIFIED"
+          "classification": "UNCLASSIFIED",
+          "workflowPermissions": [
+            "contents:read"
+          ],
+          "commands": [
+            "git config --global core.autocrlf false",
+            ">-",
+            "node --test --test-concurrency=1 tests/ci-native-policy-generation2-windows.test.mjs"
+          ],
+          "actionUses": [],
+          "localScriptRefs": [],
+          "externalInputInterpolation": true,
+          "rawExpressionInRun": false,
+          "apiTokenEnv": false,
+          "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
         }
       ]
     },
