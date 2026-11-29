@@ -34,7 +34,7 @@ test('under-limit seven-day inventory fetches every page and proves completeness
   const data = Array.from({length: 235}, (_, i) =>
     mk(1000 + i, start + i * 1000));
   let calls = 0;
-  const result = await collectSevenDayInventory(now, async resource => {
+  const result = await collectSevenDayInventory(now + 60_000, async resource => {
     calls++;
     const p = urlParts(resource);
     const matches = data.filter(x => inside(x, p.range));
@@ -366,5 +366,26 @@ test('resume scans only uncovered windows from a validated checkpoint', async ()
   assert.equal(calls,1);
   assert.equal(result.complete,true);
   assert.equal(result.runs,1);
+  assert.equal(result.from, from);
+  assert.equal(result.to, to);
   assert.equal(result.partitions.length,2);
+});
+
+test('expired checkpoint is ignored after its seven-day resume window', async () => {
+  const from = new Date(start).toISOString().replace('.000Z','Z');
+  const to = new Date(now).toISOString().replace('.000Z','Z');
+  const checkpoint = createInventoryCheckpoint({
+    from, to,
+    partitions: [{from, to, count:0}],
+    uncoveredWindows: [],
+    verifiedItems: []
+  });
+  let requested;
+  const result = await collectSevenDayInventory(now + 8 * 86400000, async resource => {
+    requested = urlParts(resource).range;
+    return {total_count:0, workflow_runs:[]};
+  }, {checkpoint});
+  assert.equal(result.complete,true);
+  assert.notEqual(result.from, from);
+  assert.equal(requested, result.from + '..' + result.to);
 });
