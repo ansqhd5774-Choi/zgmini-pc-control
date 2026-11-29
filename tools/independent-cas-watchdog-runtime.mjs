@@ -6,6 +6,7 @@ import {pathToFileURL} from 'node:url';
 import {processIndependentCasReadOnly} from './independent-cas-readonly-dispatch.mjs';
 import {observeLocalCas} from './independent-cas-local-observation.mjs';
 import {verifyIndependentCasBundle,independentCasFiles} from './independent-cas-bundle-verifier.mjs';
+import {ensureTrustedIndependentCasDirectory} from './independent-cas-receipt-store.mjs';
 const REPO='ansqhd5774-Choi/zgmini-pc-control',REPO_ID=1442936296;
 const OWNER='ansqhd5774-Choi',OWNER_ID=327938088;
 const TITLE='pc-independent-cas-readonly';
@@ -73,11 +74,7 @@ export function readAuthenticatedIndependentCasRequest({run=execFileSync}={}){
  }catch{return {status:'UNKNOWN',code:'GITHUB_READER_UNAVAILABLE',executionAuthorized:false};}
 }
 function trustedReceiptDirectory(){
- const dir=path.join(home,'independent-cas-receipts');
- fs.mkdirSync(dir,{recursive:true});
- const st=fs.lstatSync(dir);
- if(!st.isDirectory()||st.isSymbolicLink())throw Error('RECEIPT_DIRECTORY_UNTRUSTED');
- return dir;
+ return ensureTrustedIndependentCasDirectory(path.join(home,'independent-cas-receipts'));
 }
 export async function pollIndependentCasReadOnly({installed,isAlive,run=execFileSync,observe=observeLocalCas}={}){
  try{
