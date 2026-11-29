@@ -10,7 +10,6 @@ const sha40=v=>typeof v==='string'&&/^[a-f0-9]{40}$/.test(v);
 const sha64=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
 const root='E:/ZGmini/automation/pc-maintenance';
 const approvedInstalledSourceSha='e588d2f42e49d5cad734ce6137ada510387810d4';
-const approvedTargetSourceSha='3bef39966e43994152950dd821c24871cd83a1bc';
 const approvedControllerBPolicy=Object.freeze({
  schema:'ZGMINI_CI_CONTROLLER_B_INSTALLED_POLICY_V2',
  enabled:true,
