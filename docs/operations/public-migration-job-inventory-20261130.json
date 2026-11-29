@@ -38,7 +38,9 @@
     "preliminarySecurityDisposition": "3 Owner/fixed-scope candidate paths requiring runner/host admin proof; 1 Wide Scout scheduled isolated-host path held for runner and schedule readback",
     "sourceTraceWorkflows": 79,
     "sourceTraceJobs": 105,
-    "workflowFilesRemainingForSourceTrace": 0
+    "workflowFilesRemainingForSourceTrace": 0,
+    "scriptTraceCount": 10,
+    "scriptTraceRemaining": 16
   },
   "workflows": [
     {
@@ -3535,6 +3537,283 @@
           "sourceTraceStatus": "YAML_COMMANDS_EXTRACTED"
         }
       ]
+    }
+  ],
+  "scriptTrace": [
+    {
+      "path": "agent-handoff/deep-diagnostics-runner.mjs",
+      "bytes": 12998,
+      "imports": [
+        "node:fs",
+        "./legacy-ledger-contract.mjs",
+        "node:path",
+        "node:url",
+        "./contract.mjs",
+        "./deep-diagnostics.mjs",
+        "./queue-selector.mjs",
+        "./github-api-metrics.mjs"
+      ],
+      "exports": [
+        "validateDeepEvent",
+        "readLegacyDeepArchive",
+        "processDeepQueue",
+        "main"
+      ],
+      "apiMethods": [
+        "GET",
+        "POST"
+      ],
+      "markers": [
+        "workflow.dispatch",
+        "network"
+      ],
+      "tokenUse": true,
+      "writeMethods": true,
+      "sourceHead": "// R2 GitHub-only handoff evidence runner. No shell execution from Issue data.\nimport fs from 'node:fs';\nimport {isLegacyLedgerVerified} from './legacy-ledger-contract.mjs';\nimport path from 'node:path';\nimport {pathToFileURL} from 'node:url';\nimport {isAllowedHandoffRepository,isPublicOwnerIssue} from './contract.mjs';\nimport {\n  DEEP_POLICY,selectRecentHandoffs,verifyHandoff,alreadyReported,buildDeepReport\n} from './deep-diagnostics.mjs';\nimport {HANDOFF_REPOSITORY,HANDOFF_OWNER} from './queue-selector.mjs';\nimport {createGithubApiMetrics} from './github-api-metrics.mjs';\nconst API_METRICS=createGithubApiMetrics();\n\nconst API='https://api.github.com/repos/';\nconst owner='ansqhd5774-Choi';\nconst ledgerIssue=DEEP_POLICY.ledgerIssueNumber;\nconst stop=x=>{throw Error('HANDOFF_DEEP_RUNNER_'+x);};\nconst ledgerMarker='<!-- ZGMINI_PROACTIVE_DIAGNOSTIC_LEDGER_R1 -->';\nconst id=x=>Number.isSafeInteger(x)&&x>0;\nconst sha=x=>typeof x==='string'&&/^[a-f0-9]{40}$/.test(x);\n\nexport function validateDeepEvent(event,env){\n  if(!event||event.repository?.full_name!==HANDOFF_REPOSITORY||\n    !isAllowedHandoffRepository(event.repository)||env.GITHUB_REPOSITORY!==HANDOFF_REPOSITORY||\n    !env.GITHUB_EVENT_PATH||env.GITHUB_REF!=='refs/heads/main')stop('SCOPE');\n  if(env.GITHUB_EVENT_NAME==='schedule'){\n    if(event.schedule!==DEEP_POLICY.schedule)stop('CRON');\n  }else if(env.GITHUB_EVENT_NAME==='workflow_dispatch'){\n    if(event.sender?.login!==owner||env.GITHUB_ACTOR!==owner)stop('ACTOR');\n  }else if(env.GITHUB_EVENT_NAME==='workflow_run'){\n    const run=event.workflow_run;\n    if(event.action!=='completed'||run?.conclusion!=='success'||\n      !['ZGMINI Handoff Queue Candidate Selector',\n        'ZGMINI Agent Handoff PR Evidence CI'].includes(run.name)||\n      run.actor?.login!==owner||\n      (run.name==='ZGMINI Handoff Queue Candidate Selector'&&\n       run.head_branch!=='main'))stop('FALLBACK_WORKFLOW');\n  }else if(env.GITHUB_EVENT_NAME==='issues'){\n    if(event.action!=='labeled'||e"
+    },
+    {
+      "path": "agent-handoff/issue-broker.mjs",
+      "bytes": 9514,
+      "imports": [
+        "node:fs",
+        "node:path",
+        "node:url",
+        "./route.mjs",
+        "./contract.mjs",
+        "./contract.mjs",
+        "./comment-ledger.mjs"
+      ],
+      "exports": [
+        "main"
+      ],
+      "apiMethods": [
+        "GET",
+        "POST"
+      ],
+      "markers": [
+        "issues.write",
+        "network",
+        "retry-or-replay"
+      ],
+      "tokenUse": true,
+      "writeMethods": true,
+      "sourceHead": "import fs from 'node:fs';\nimport path from 'node:path';\nimport {pathToFileURL} from 'node:url';\nimport {prepareHandoff} from './route.mjs';\nimport {isAllowedHandoffRepository,isPublicOwnerIssue} from './contract.mjs';\nimport {parseHandoff} from './contract.mjs';\nimport {readIssueCommentLedger} from './comment-ledger.mjs';\n\n// No agent or PC source is executed here. The broker only validates structured\n// reports and records a durable routing decision in the original queue Issue.\nconst API = 'https://api.github.com';\nconst REPOSITORY = 'ansqhd5774-Choi/zgmini-pc-control';\n\nfunction assertEvent(event, env) {\n  const validIntake = event.action === 'opened' ||\n    (event.action === 'labeled' && event.label?.name === 'agent-handoff');\n  if (env.GITHUB_REPOSITORY !== REPOSITORY || env.GITHUB_ACTOR !== 'ansqhd5774-Choi' ||\n      env.GITHUB_EVENT_NAME !== 'issues' || !validIntake ||\n      !isAllowedHandoffRepository(event.repository) || event.issue?.user?.login !== 'ansqhd5774-Choi' || (event.repository?.private === false && !isPublicOwnerIssue(event.issue)) ||\n      !event.issue.labels?.some((label) => label.name === 'agent-handoff') ||\n      !Number.isSafeInteger(event.issue.number)) throw new Error('HANDOFF_EVENT_NOT_ALLOWED');\n}\n\nasync function api(path, {method = 'GET', body} = {}) {\n  const token = process.env.GITHUB_TOKEN;\n  if (!token) throw new Error('GITHUB_TOKEN_UNAVAILABLE');\n  const response = await fetch(`${API}${path}`, {\n    method, headers: {Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json',\n      'X-GitHub-Api-Version': '2022-11-28', ...(body ? {'Content-Type': 'application/json'} : {})},\n    ...(body ? {body: JSON.stringify(body)} : {})\n  });\n  if (!response.ok) throw new Error(`GITHUB_API_${response.status}_STOP`);\n  return response.status === 204 ? null : response.json();\n}\n\nasync function listPreviousBodies(currentIssue, currentBody) {\n  // The fingerprint includes requestId. Search only this request, not every\n  // unrelated hist"
+    },
+    {
+      "path": "agent-handoff/pc-2307-wait-recovery.mjs",
+      "bytes": 7333,
+      "imports": [
+        "node:fs",
+        "node:path",
+        "node:url",
+        "./pc-result-to-incident.mjs",
+        "./resource-wait-ledger.mjs",
+        "../shared-resource/lifecycle.mjs"
+      ],
+      "exports": [
+        "reconcileArchived2307",
+        "main"
+      ],
+      "apiMethods": [
+        "GET",
+        "POST"
+      ],
+      "markers": [
+        "issues.write",
+        "workflow.dispatch",
+        "network",
+        "retry-or-replay"
+      ],
+      "tokenUse": true,
+      "writeMethods": true,
+      "sourceHead": "// Authenticated one-event recovery for historical #2307. The original PC Job\n// is never rerun. No other Issue/Run, new workflow or PC effect is accepted.\nimport fs from 'node:fs';\nimport path from 'node:path';\nimport {pathToFileURL} from 'node:url';\nimport {preparePcSharedResourceWait} from './pc-result-to-incident.mjs';\nimport {persistResourceWait,parseResourceWaitComment} from './resource-wait-ledger.mjs';\nimport {reconcileResourceWait} from '../shared-resource/lifecycle.mjs';\n\nconst REPO='ansqhd5774-Choi/zgmini-pc-control';\nconst API='https://api.github.com/repos/'+REPO;\nconst OWNER='ansqhd5774-Choi',BOT='github-actions[bot]';\nconst ISSUE=2307,RUN=44493517681,ATTEMPT=1,SEAT=2;\nconst JSON_PATH='results/44493517681-1-seat-2.json';\nconst TXT_PATH='results/44493517681-1-seat-2.txt';\nconst JSON_BLOB='1daf81e6cb08effa7b4cf21ea46bd8875ae13d00';\nconst TXT_BLOB='1987ce935f6b137370800c1f589fa926849437cc';\nconst RUN_HEAD='a7401b234dc117a75107c205cda9050de739cfc1';\nconst REQUEST='pc-82e8d098-90c8-4524-8514-c5f5343444d3';\nconst WAIT='resource-wait-25d1ea46e9015156f1a51993';\nconst MARKER='<!-- zgmini-pc-result:44493517681:1:2 -->';\nconst fail=code=>{throw Error('PC_2307_RECOVERY_'+code);};\n\nexport async function reconcileArchived2307(io,{apply=false}={}){\n  const required=['readRun','readIssue','readOriginComments','readResult',\n    'listWaitComments','postWaitComment','readWaitComment'];\n  if(required.some(k=>typeof io?.[k]!=='function')||\n     typeof apply!=='boolean')fail('IO_INVALID');\n  const run=await io.readRun();\n  if(run?.id!==RUN||run.name!=='ZGMINI PC Job'||run.event!=='issues'||\n     run.status!=='completed'||run.conclusion!=='success'||\n     run.run_attempt!==ATTEMPT||run.head_sha!==RUN_HEAD||\n     run.actor?.login!==OWNER||\n     run.head_repository?.full_name!==REPO)fail('ORIGIN_RUN_UNVERIFIED');\n  const issue=await io.readIssue();\n  if(issue?.number!==ISSUE||issue.title!=='pc-job'||\n     issue.repository!==REPO||issue.user?.login!==OWNER||\n     !issue.labels?."
+    },
+    {
+      "path": "agent-handoff/pc-failure-producer.mjs",
+      "bytes": 25915,
+      "imports": [
+        "node:fs",
+        "node:path",
+        "node:url",
+        "./pc-result-to-incident.mjs",
+        "./resource-wait-ledger.mjs",
+        "./bot-direct-route.mjs"
+      ],
+      "exports": [
+        "assertCompletedPcJobEvent",
+        "scopedSeatRead",
+        "scopedSeatProof",
+        "findOriginalIssueNumber",
+        "resolveTargetedReceipt",
+        "processCompletedPcJob",
+        "createRunScopedHandoffInventory",
+        "completeHandoffPages",
+        "conditionalHandoffPageReader",
+        "main"
+      ],
+      "apiMethods": [
+        "POST",
+        "GET"
+      ],
+      "markers": [
+        "issues.write",
+        "network",
+        "retry-or-replay"
+      ],
+      "tokenUse": true,
+      "writeMethods": true,
+      "sourceHead": "// Metadata-only workflow_run on the approved isolated self-hosted runner.\n// A verified bot Incident is directly routed in this job. No PC retry.\nimport fs from 'node:fs';\nimport path from 'node:path';\nimport {pathToFileURL} from 'node:url';\nimport {MAX_HANDOFF_INVENTORY_ISSUES,preparePcFailureHandoff,preparePcSharedResourceWait,\n  reconcileHandoffInventory, verifyPcFailureResultPair} from './pc-result-to-incident.mjs';\nimport {persistResourceWait,createResourceWaitInventory} from './resource-wait-ledger.mjs';\nimport {routeVerifiedBotIssue} from './bot-direct-route.mjs';\n\nconst REPO = 'ansqhd5774-Choi/zgmini-pc-control';\nconst OWNER = 'ansqhd5774-Choi';\nconst BOT = 'github-actions[bot]';\nconst API = `https://api.github.com/repos/${REPO}`;\nconst MAX_PAGES = 5;\nconst MAX_QUEUE_PAGES = 20;\nconst MAX_HANDOFF_PAGES = 100;\nconst MAX_BYTES = 65536;\n\nfunction stop(code) { throw new Error(`PC_HANDOFF_PRODUCER_${code}`); }\nconst issueNumber = number => Number.isSafeInteger(number) && number > 0;\n\nexport function assertCompletedPcJobEvent(event) {\n  const run = event?.workflow_run;\n  if (event?.action !== 'completed' || event.repository?.full_name !== REPO ||\n      event.repository?.private !== true || run?.name !== 'ZGMINI PC Job' ||\n      run?.event !== 'issues' || run?.actor?.login !== OWNER ||\n      run?.head_repository?.full_name !== REPO ||\n      !issueNumber(run.id) || !Number.isSafeInteger(run.run_attempt) ||\n      run.run_attempt < 1 || run.run_attempt > 999 ||\n      typeof run.created_at !== 'string' ||\n      !Number.isFinite(Date.parse(run.created_at))) stop('EVENT_NOT_ALLOWED');\n  return {runId: run.id, attempt: run.run_attempt, since: run.created_at};\n}\n\n// Only transient, read-only GitHub failures can be isolated to one Seat.\n// Authentication failures, malformed data, provenance conflicts and uncertain\n// GitHub writes remain hard stops; these could invalidate another Seat too.\nexport async function scopedSeatRead(seat, phase, read, recordPending) {\n  if (!issu"
+    },
+    {
+      "path": "agent-handoff/proactive-diagnostics-runner.mjs",
+      "bytes": 19943,
+      "imports": [
+        "node:fs",
+        "./legacy-ledger-contract.mjs",
+        "node:path",
+        "node:url",
+        "./contract.mjs",
+        "./proactive-diagnostics.mjs",
+        "./github-api-metrics.mjs"
+      ],
+      "exports": [
+        "validateScoutEvent",
+        "readLegacyProactiveArchive",
+        "lookbackQuery",
+        "scanLatest",
+        "githubRequestPhase",
+        "github403Signal",
+        "readBoundedLogEvidence",
+        "main"
+      ],
+      "apiMethods": [
+        "POST",
+        "GET"
+      ],
+      "markers": [
+        "workflow.dispatch",
+        "network",
+        "retry-or-replay"
+      ],
+      "tokenUse": true,
+      "writeMethods": true,
+      "sourceHead": "// GitHub-only proactive diagnosis runner. GitHub API reads, bounded evidence,\n // and append-only GitHub diagnostic comments are the only side effects.\nimport fs from 'node:fs';\nimport {isLegacyLedgerVerified} from './legacy-ledger-contract.mjs';\nimport path from 'node:path';\nimport {pathToFileURL} from 'node:url';\nimport {isAllowedHandoffRepository,isPublicOwnerIssue} from './contract.mjs';\nimport {\n  SCOUT_POLICY,selectRecentFailures,recordedFor,classifyLogs,\n  assertSameRun,buildDiagnosis\n} from './proactive-diagnostics.mjs';\nimport {createGithubApiMetrics} from './github-api-metrics.mjs';\nconst API_METRICS=createGithubApiMetrics();\n\nexport const REPO='ansqhd5774-Choi/zgmini-pc-control';\nexport const OWNER='ansqhd5774-Choi';\nconst API='https://api.github.com/repos/'+REPO+'/';\nconst BOT='github-actions[bot]';\nconst stop=s=>{throw Error('PROACTIVE_DIAG_RUNNER_'+s);};\nconst goodId=n=>Number.isSafeInteger(n)&&n>0;\nconst marker='<!-- ZGMINI_PROACTIVE_DIAGNOSTIC_LEDGER_R1 -->';\n\nexport function validateScoutEvent(event,env){\n  if(!event||event.repository?.full_name!==REPO||\n    !isAllowedHandoffRepository(event.repository)||env.GITHUB_REPOSITORY!==REPO||\n    typeof env.GITHUB_EVENT_PATH!=='string'||!env.GITHUB_EVENT_PATH)\n    stop('SCOPE_STOP');\n  if(env.GITHUB_REF!=='refs/heads/main')stop('MAIN_REF_STOP');\n  if(env.GITHUB_EVENT_NAME==='schedule'){\n    if(event.schedule!==SCOUT_POLICY.schedule)stop('SCHEDULE_STOP');\n  }else if(env.GITHUB_EVENT_NAME==='workflow_dispatch'){\n    if(event.sender?.login!==OWNER||env.GITHUB_ACTOR!==OWNER)\n      stop('DISPATCH_STOP');\n  }else if(env.GITHUB_EVENT_NAME==='workflow_run'){\n    const run=event.workflow_run;\n    if(event.action!=='completed'||run?.conclusion!=='success'||\n      !['ZGMINI Handoff Queue Candidate Selector',\n        'ZGMINI Agent Handoff PR Evidence CI'].includes(run.name)||\n      run.actor?.login!==OWNER||\n      (run.name==='ZGMINI Handoff Queue Candidate Selector'&&\n       run.head_branch!=='main'))stop('FALLBACK_W"
+    },
+    {
+      "path": "agent-handoff/public-native-writer-b-observe-cli.mjs",
+      "bytes": 1065,
+      "imports": [
+        "node:fs",
+        "./public-native-writer-b-observe-read-ports.mjs"
+      ],
+      "exports": [],
+      "apiMethods": [],
+      "markers": [
+        "host.fs"
+      ],
+      "tokenUse": false,
+      "writeMethods": false,
+      "sourceHead": "import fs from 'node:fs';\nimport {observePublicNativeWriterBWithGithub} from './public-native-writer-b-observe-read-ports.mjs';\nlet result={state:'EVIDENCE_UNVERIFIED'};\ntry{\n const p=process.env.GITHUB_EVENT_PATH,s=fs.lstatSync(p);\n if(!s.isFile()||s.isSymbolicLink()||s.size<2||s.size>1000000)throw Error('EVENT_INVALID');\n result=await observePublicNativeWriterBWithGithub({event:JSON.parse(fs.readFileSync(p,'utf8'))});\n}catch{}\nconsole.log(JSON.stringify({\n state:result.state,runId:result.runId??null,attempt:result.attempt??null,\n jobConclusion:result.jobConclusion??null,artifactState:result.artifactState??'UNVERIFIED',\n artifactId:result.artifactId??null,artifactName:result.artifactName??null,\n artifactSizeBytes:result.artifactSizeBytes??null,\n artifactContentVerified:false,installationVerified:false,\n incidentAuthorized:false,pcOperationalWrites:0,automaticPcRetries:0\n}));\nif(!['RUN_OBSERVED_ARTIFACT_PRESENT','RUN_OBSERVED_ARTIFACT_MISSING','RECEIVER_JOB_SKIPPED','RECEIVER_JOB_SKIPPED_ARTIFACT_PRESENT'].includes(result.state))process.exitCode=1;\n"
+    },
+    {
+      "path": "agent-handoff/public-pc-failure-observe-cli.mjs",
+      "bytes": 846,
+      "imports": [
+        "node:fs",
+        "./public-pc-failure-read-ports.mjs"
+      ],
+      "exports": [],
+      "apiMethods": [],
+      "markers": [
+        "host.fs"
+      ],
+      "tokenUse": false,
+      "writeMethods": false,
+      "sourceHead": "import fs from 'node:fs';\nimport {observeWithGithub} from './public-pc-failure-read-ports.mjs';\nlet result={state:'EVIDENCE_UNVERIFIED',pcOperationalWrites:0,automaticPcRetries:0,incidentAuthorized:false};\ntry{\n const p=process.env.GITHUB_EVENT_PATH;\n const s=fs.lstatSync(p);\n if(!s.isFile()||s.isSymbolicLink()||s.size<2||s.size>1000000)throw Error('EVENT_INVALID');\n result=await observeWithGithub({event:JSON.parse(fs.readFileSync(p,'utf8'))});\n}catch{}\nconsole.log(JSON.stringify({state:result.state,runId:result.runId??null,attempt:result.attempt??null,jobOutcomes:result.jobOutcomes??null,incidentAuthorized:false,pcOperationalWrites:0,automaticPcRetries:0}));\nif(!['SOURCE_JOBS_ALL_SKIPPED','PUBLIC_READONLY_ONLY','PUBLIC_A_JOB_RAN','SOURCE_JOB_MIXED_OUTCOME','SOURCE_JOB_FAILURE_OR_CANCELLED'].includes(result.state))process.exitCode=1;\n"
+    },
+    {
+      "path": "agent-handoff/public-writer-b-observe-cli.mjs",
+      "bytes": 615,
+      "imports": [
+        "node:fs",
+        "./public-writer-b-read-ports.mjs"
+      ],
+      "exports": [],
+      "apiMethods": [],
+      "markers": [
+        "host.fs"
+      ],
+      "tokenUse": false,
+      "writeMethods": false,
+      "sourceHead": "import fs from 'node:fs';\nimport {observeWriterBWithGithub} from './public-writer-b-read-ports.mjs';\nlet result={state:'EVIDENCE_UNVERIFIED'};\ntry{\n const p=process.env.GITHUB_EVENT_PATH,s=fs.lstatSync(p);\n if(!s.isFile()||s.isSymbolicLink()||s.size<2||s.size>1000000)throw Error('EVENT_INVALID');\n result=await observeWriterBWithGithub({event:JSON.parse(fs.readFileSync(p,'utf8'))});\n}catch{}\nconsole.log(JSON.stringify({state:result.state,incidentAuthorized:false,pcOperationalWrites:0,automaticPcRetries:0}));\nif(!['SOURCE_JOB_SKIPPED','RECEIPT_VERIFICATION_REQUIRED'].includes(result.state))process.exitCode=1;\n"
+    },
+    {
+      "path": "agent-handoff/queue-board-runner.mjs",
+      "bytes": 12204,
+      "imports": [
+        "node:fs",
+        "node:path",
+        "node:url",
+        "./queue-selector.mjs",
+        "./contract.mjs",
+        "./comment-ledger.mjs",
+        "./queue-board.mjs",
+        "./direct-owner-reviews.mjs"
+      ],
+      "exports": [
+        "validateDirectIntakeFollowup",
+        "validateFailureIntakeFollowup",
+        "validateBoardEvent",
+        "pages",
+        "mapBounded",
+        "collectBoard",
+        "main"
+      ],
+      "apiMethods": [
+        "GET"
+      ],
+      "markers": [
+        "workflow.dispatch",
+        "network"
+      ],
+      "tokenUse": true,
+      "writeMethods": true,
+      "sourceHead": "import fs from 'node:fs';\nimport path from 'node:path';\nimport {pathToFileURL} from 'node:url';\nimport {HANDOFF_REPOSITORY,HANDOFF_OWNER} from './queue-selector.mjs';\nimport {isAllowedHandoffRepository} from './contract.mjs';\nimport {readIssueCommentLedger} from './comment-ledger.mjs';\nimport {compileQueueBoard,renderBoardMarkdown,MAX_BOARD_ISSUES} from './queue-board.mjs';\nimport {DIRECT_OWNER_REVIEWS,compileDirectOwnerBoard,renderDirectOwnerMarkdown}\n  from './direct-owner-reviews.mjs';\n\nconst API='https://api.github.com/repos/'+HANDOFF_REPOSITORY+'/';\n// Keep the legacy completion validator for already-created pre-change Runs.\nconst WORKFLOWS=new Set(['ZGMINI Handoff Queue Candidate Selector']);\nconst SELECTOR_WORKFLOW_REF=HANDOFF_REPOSITORY+'/.github/workflows/agent-handoff-candidate-selector.yml@refs/heads/main';\nconst SELECTOR_INTAKES=new Set([\n  'ZGMINI Agent Handoff Intake',\n  'ZGMINI Agent Handoff PC Failure Intake',\n  'ZGMINI Agent Handoff Writer B Failure Intake'\n]);\nconst AFTER_SELECTION_JOB='authenticated-readonly-board-after-selection';\nexport const BOARD_CRON='8,23,38,53 * * * *';\nconst fail=code=>{throw Error('HANDOFF_BOARD_RUNNER_'+code);};\n\n// The exact intake Workflow's successful needs dependency is the admission\n// receipt; validate the original owner event before either follow-up job.\nexport function validateDirectIntakeFollowup(event,env,job){\n  const ref=HANDOFF_REPOSITORY+'/.github/workflows/agent-handoff.yml@refs/heads/main';\n  if(env.GITHUB_WORKFLOW_REF!==ref||env.GITHUB_JOB!==job||\n    env.GITHUB_REF!=='refs/heads/main'||env.GITHUB_ACTOR!==HANDOFF_OWNER||\n    env.GITHUB_REPOSITORY!==HANDOFF_REPOSITORY||!env.GITHUB_EVENT_PATH||\n    event?.repository?.full_name!==HANDOFF_REPOSITORY||!isAllowedHandoffRepository(event.repository))\n    fail('DIRECT_INTAKE_SCOPE_STOP');\n  const labels=event.issue?.labels;\n  if(!Array.isArray(labels)||!labels.some(x=>x?.name==='agent-handoff'))\n    fail('DIRECT_INTAKE_EVENT_STOP');\n  if(env.GITHUB_EVENT_NAME==='"
+    },
+    {
+      "path": "agent-handoff/queue-dispatcher.mjs",
+      "bytes": 11889,
+      "imports": [
+        "node:fs",
+        "node:path",
+        "node:url",
+        "./queue-selector.mjs",
+        "./contract.mjs",
+        "./queue-board-runner.mjs",
+        "./queue-board.mjs",
+        "./comment-ledger.mjs"
+      ],
+      "exports": [
+        "validateTrigger",
+        "pages",
+        "finalizeSelection",
+        "isolateInitialCommentRead",
+        "validateNoopTrigger",
+        "verifyNoopSelection",
+        "verifyNoopMain",
+        "main"
+      ],
+      "apiMethods": [
+        "GET",
+        "POST"
+      ],
+      "markers": [
+        "workflow.dispatch",
+        "network"
+      ],
+      "tokenUse": true,
+      "writeMethods": true,
+      "sourceHead": "import fs from 'node:fs';\nimport path from 'node:path';\nimport {pathToFileURL} from 'node:url';\nimport {HANDOFF_REPOSITORY, HANDOFF_OWNER, processQueue, assessIncident} from './queue-selector.mjs';\nimport {isAllowedHandoffRepository} from './contract.mjs';\nimport {collectBoard,mapBounded,validateDirectIntakeFollowup,validateFailureIntakeFollowup} from './queue-board-runner.mjs';\nimport {ownerExecutionPlan} from './queue-board.mjs';\nimport {readIssueCommentLedger} from './comment-ledger.mjs';\n\nconst API = 'https://api.github.com/repos/' + HANDOFF_REPOSITORY;\nconst SOURCE_WORKFLOWS = new Set([\n  'ZGMINI Agent Handoff Intake',\n  'ZGMINI Agent Handoff PC Failure Intake',\n  'ZGMINI Agent Handoff Writer B Failure Intake'\n]);\n\nexport function validateTrigger(event, env) {\n  if (env.GITHUB_REPOSITORY !== HANDOFF_REPOSITORY ||\n      !env.GITHUB_EVENT_PATH || !isAllowedHandoffRepository(event?.repository) ||\n      event.repository.full_name !== HANDOFF_REPOSITORY)\n    throw Error('HANDOFF_SELECTOR_EVENT_REJECTED');\n  if (env.GITHUB_JOB === 'verify-and-select-after-failure-intake') {\n    validateFailureIntakeFollowup(event,env,'verify-and-select-after-failure-intake');\n    return;\n  }\n  if (env.GITHUB_JOB === 'verify-and-select-after-intake') {\n    validateDirectIntakeFollowup(event,env,'verify-and-select-after-intake');\n    return;\n  }\n  if (env.GITHUB_EVENT_NAME === 'workflow_run') {\n    if (event.action !== 'completed' ||\n        !SOURCE_WORKFLOWS.has(event.workflow_run?.name) ||\n        event.workflow_run?.conclusion !== 'success' ||\n        event.workflow_run?.actor?.login !== HANDOFF_OWNER)\n      throw Error('HANDOFF_SELECTOR_WORKFLOW_PROVENANCE_STOP');\n  } else if (env.GITHUB_EVENT_NAME === 'push') {\n    if (event.ref !== 'refs/heads/main' || event.deleted === true ||\n        env.GITHUB_ACTOR !== HANDOFF_OWNER)\n      throw Error('HANDOFF_SELECTOR_MAIN_PUSH_ONLY');\n  } else if (env.GITHUB_EVENT_NAME === 'workflow_dispatch') {\n    if (event.sender?.login !== HANDOFF_OWNER"
     }
   ]
 }
