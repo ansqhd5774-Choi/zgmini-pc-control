@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {classifyAutomaticApproval} from '../ci-approval/abc-auto-approval.mjs';
+import {classifyAutomaticApproval,diagnoseCAutoApprovalPhases} from '../ci-approval/abc-auto-approval.mjs';
 test('A is automatic only for fixed read-only allowlisted operations',()=>{
  const base={class:'A',allowlisted:true,registeredHost:true,authenticated:true,policyMatch:true,readOnly:true,fixedScope:true,callerControlledTarget:false};
  assert.equal(classifyAutomaticApproval(base).decision,'AUTO_APPROVE');
@@ -21,4 +21,12 @@ test('C auto approval requires exact preapproved allowlisted non-admin bounded r
 test('unknown class or missing evidence never auto approves',()=>{
  assert.equal(classifyAutomaticApproval({class:'C'}).decision,'DENY');
  assert.equal(classifyAutomaticApproval({class:'X'}).decision,'DENY');
+});
+
+test('C phase diagnosis separates preflight and post-execution evidence without granting authority',()=>{
+ const x={cAutoAllowlisted:true,ownerPreauthorizedExactRunbook:true,runbookHashMatch:true,nonAdmin:true,fixedTarget:true,oneShot:true,casPass:true,backupPass:true,receiptDurable:true,noSecurityPolicyChange:true};
+ assert.deepEqual(diagnoseCAutoApprovalPhases(x),{preflight:'READY_FOR_EXISTING_ADMISSION',missing:[],postExecution:'NOT_OBSERVED',executionAuthorized:false});
+ assert.equal(diagnoseCAutoApprovalPhases({...x,readbackPass:false}).postExecution,'FAILED');
+ assert.equal(diagnoseCAutoApprovalPhases({...x,casPass:false,readbackPass:true}).preflight,'BLOCKED');
+ assert.equal(classifyAutomaticApproval({...x,class:'C'}).decision,'DENY');
 });

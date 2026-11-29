@@ -12,3 +12,10 @@ export function classifyAutomaticApproval(x={}){
  }
  return deny('UNKNOWN_OPERATION_CLASS');
 }
+
+// Advisory phase diagnosis only: does not replace the existing admission gate.
+export function diagnoseCAutoApprovalPhases(x={}){
+ const preconditions=['cAutoAllowlisted','ownerPreauthorizedExactRunbook','runbookHashMatch','nonAdmin','fixedTarget','oneShot','casPass','backupPass','receiptDurable','noSecurityPolicyChange'];
+ const missing=preconditions.filter(k=>x[k]!==true);
+ return {preflight:missing.length?'BLOCKED':'READY_FOR_EXISTING_ADMISSION',missing,postExecution:x.readbackPass===true?'VERIFIED':x.readbackPass===false?'FAILED':'NOT_OBSERVED',executionAuthorized:false};
+}
