@@ -715,3 +715,24 @@ Issue 정정 댓글: https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues
 
 - PR #4769 exact HEAD `53abd85e58c58823aade33331fc6a17da2e11563`의 Intake focused regression Run 46265065641 SUCCESS 확인. 변경 파일은 `docs/operations/controller-b-executor-recovery-boundary.md` 1개. Main 대비 1 ahead / 92 behind, GitHub mergeable=true. 문서 내용은 과거 Public B grant를 재사용 가능한 실행 권한으로 보지 않고, 정확한 successor policy/효과와 별도 설치/readback을 요구한다. #4785의 현재 installed workflow pin 불일치와 일치함을 PR 코멘트로 연결. 독립 리뷰/기존 PR 승인 증거가 없어 이번 회차 병합하지 않음.
 - #4769 문서 반영 외 운영 효과 0. 담당 브랜치 원장만 갱신.
+
+
+## 2026-11-29 — 완료 Issue 종결 및 CI 사건 중복 정리
+
+### 완료로 종결
+- #4481: 요청 `pc-4135-post-preflight-cas-20261128-01` / `writer-install-preimage-readonly`; Run 46155089070, seat 5의 requestId·operation·actualExecutionSha `15c109dcc2e64a9d2d443f50efc7fe4ce06ff807`·PASS를 확인. 해당 읽기 전용 preimage 작업만 completed로 종결. 결과 전송은 SUMMARY_ONLY이므로 파일별 inventory/해시, #4135 Writer 설치 완료로 확대하지 않음.
+
+### 동일 Public B gate 실행별 사건 종결 (원본 이력 보존)
+- #4780, #4778, #4776, #4771, #4768, #4766, #4763, #4762, #4761, #4759, #4757, #4756, #4753, #4750, #4731의 원본 Job 로그를 이번 회차 재조회. 모두 `EVIDENCE_MISSING / CI_PUBLICATION_PUBLIC_GATE_UNVERIFIED`, `results=[]`로 종료됨.
+- #4733, #4738은 개별 Issue의 기존 원본 로그 대조 기록에서 동일한 exact result 및 Public B pin 불일치 근거를 확인. 각 실행 Issue에 대표 추적 #4785 및 근본 운영 이슈 #4654 연결 댓글을 남기고 duplicate 종결.
+- #4786은 앞선 회차에서 동일 근본 원인의 별도 실행 로그를 확인한 후 #4785 중복으로 이미 종결됨.
+- 이들 17개 run별 Issue 종결은 개별 사건 기록/중복 bookkeeping 종료이며 운영 장애 복구 완료가 아님. #4785와 #4654는 계속 OPEN.
+
+### 대표 장애가 계속 열려 있는 이유
+- 현재 Main `626476f08aef34e96db967b1238936470d5f836a`의 Controller B Workflow blob은 `de8959f3bca02f50da5d1459290d21410bac1f5d`.
+- 기존 installed manifest `approvals/maintenance-handoffs/e588d2f42e49d5cad734ce6137ada510387810d4.json`은 여전히 `096ed86c8ce75bc5a3a71d638ea57606d6b1d820`을 pin. PR #4764는 policy-only successor handoff proposal을 Main에 병합했지만, live Windows CAS/설치/readback 및 후속 자연 Publisher 검증은 증거가 없다. 따라서 #4785/#4654는 닫지 않음.
+
+### 기타 열린 범위 — 미완료 증거 유지
+- #4135 Writer B 실제 설치 및 사후 검증, #4734 host process inventory readback, #4661 자연 Schedule 이벤트, #2427/#2426/#1743 Group D 운영 증거/원장, #4751 A/B/C live admission 통합, #4653 저장소 보호 정책 정합성은 완료 증거 부족으로 OPEN 유지.
+- Open PR #4774/#4772/#4770/#4769/#4717/#4724/#4655는 모두 unmerged. Draft·stale base·merge conflict·미완료 운영/독립 검토 계약이 각각 존재하므로 이번 회차에서 임의 종결하지 않음. #4764는 이미 merged/closed 상태를 확인.
+- 이번 회차에서 타 담당자의 PR 소스나 운영 설정은 수정하지 않음. #4654에 정리 결과와 제한사항을 기록.
