@@ -84,3 +84,14 @@ test('workflow, source, config and unknown changes require source CI',()=>{
 test('empty and unsafe paths fail closed',()=>{
  for(const paths of [[],null,['../secret'],['/tmp/x']]){const x=classifySourceChangeImpact(paths);assert.equal(x.valid,false);assert.equal(x.requiresSourceCI,true);assert.equal(x.requiresApprovalReview,true);}
 });
+
+test('focused regression workflow ignores docs only and keeps workflow/config paths active',async()=>{
+ const {readFileSync}=await import('node:fs');
+ const workflow=readFileSync(new URL('../.github/workflows/intake-focused-regression.yml',import.meta.url),'utf8');
+ assert.match(workflow,/pull_request:\\n\\s+paths-ignore:/);
+ for(const pattern of ['docs/**','**/*.md','**/*.mdx','LICENSE','NOTICE'])assert.ok(workflow.includes(pattern));
+ assert.ok(!workflow.includes('controller/**'));
+ assert.ok(!workflow.includes('config/**'));
+ assert.ok(!workflow.includes('.github/workflows/**'));
+ assert.match(workflow,/workflow_dispatch:/);
+});
