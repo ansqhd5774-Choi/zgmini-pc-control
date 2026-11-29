@@ -31,6 +31,45 @@ function fixture(t){
   request:{schema:'ZGMINI_INDEPENDENT_CAS_REQUEST_V1',operation:'operating-policy-cas-readonly',requestId:'12345678-1234-4234-8234-123456789abc',expectedManifestSha256:hash(bytes)}};
 }
 test('complete local fixture passes only with installed origin proof',t=>assert.deepEqual(observeLocalCas(fixture(t)),{status:'PASS',code:'READONLY_CAS_OBSERVED',executionAuthorized:false}));
+test('manifest drift after initial byte verification is rejected',t=>{
+ const f=fixture(t),manifestPath=path.join(f.root,'MAINTENANCE_INSTALL.json');
+ const statusPath=path.join(f.root,'RECEIVER_STATUS.json');let changed=false;
+ const io={lstatSync:fs.lstatSync,readFileSync(p,...args){
+  const bytes=fs.readFileSync(p,...args);
+  if(p===statusPath&&!changed){
+   const manifest=JSON.parse(fs.readFileSync(manifestPath,'utf8'));
+   manifest.sourceSha='b'.repeat(40);
+   fs.writeFileSync(manifestPath,JSON.stringify(manifest));changed=true;
+  }
+  return bytes;
+ }};
+ assert.equal(observeLocalCas({...f,io}).status,'UNKNOWN');
+});
+
+test('runtime drift after initial byte verification is rejected',t=>{
+ const f=fixture(t),runtimePath=path.join(f.root,'tools','maintenance-agent.mjs');
+ const statusPath=path.join(f.root,'RECEIVER_STATUS.json');let changed=false;
+ const io={lstatSync:fs.lstatSync,readFileSync(p,...args){
+  const bytes=fs.readFileSync(p,...args);
+  if(p===statusPath&&!changed){fs.appendFileSync(runtimePath,'late-drift');changed=true;}
+  return bytes;
+ }};
+ assert.equal(observeLocalCas({...f,io}).status,'UNKNOWN');
+});
+
+test('symlinked leases ancestor is rejected before receiver records are trusted',t=>{
+ const f=fixture(t),leases=path.join(f.root,'leases'),saved=path.join(f.root,'leases-saved');
+ fs.renameSync(leases,saved);
+ fs.symlinkSync(saved,leases,process.platform==='win32'?'junction':'dir');
+ assert.equal(observeLocalCas(f).status,'UNKNOWN');
+});
+
+test('hardlinked receiver owner record is rejected',t=>{
+ const f=fixture(t),owner=path.join(f.root,'leases','receiver','owner.json');
+ fs.linkSync(owner,path.join(f.root,'owner-alias.json'));
+ assert.equal(observeLocalCas(f).status,'UNKNOWN');
+});
+
 test('dead receiver rejected',t=>assert.equal(observeLocalCas({...fixture(t),isAlive:()=>false}).status,'UNKNOWN'));
 test('active install lease rejected',t=>{const f=fixture(t);fs.mkdirSync(path.join(f.root,'leases','controller-install'));assert.equal(observeLocalCas(f).status,'UNKNOWN');});
 test('handoff guard rejected',t=>{const f=fixture(t);fs.writeFileSync(path.join(f.root,'HANDOFF_RECEIVER_PROBE_GUARD.json'),'{}');assert.equal(observeLocalCas(f).status,'UNKNOWN');});
