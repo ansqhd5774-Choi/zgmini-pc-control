@@ -88,7 +88,11 @@ export function inspect(rootPath,io=fs,startupPath=null,identify=null,backupPath
   if(backupPath!==null){
    const snapshotPath=path.join(backupPath,'SNAPSHOT.json');
    requireDirectInstalledFiles(backupPath,['SNAPSHOT.json'],io);
-   const snapshotBytes=io.readFileSync(snapshotPath),snapshot=JSON.parse(snapshotBytes.toString('utf8'));
+   const snapshotStat=io.lstatSync(snapshotPath);
+   if(snapshotStat.size<1||snapshotStat.size>131072)return result;
+   const snapshotBytes=io.readFileSync(snapshotPath);
+   if(snapshotBytes.length!==snapshotStat.size)return result;
+   const snapshot=JSON.parse(snapshotBytes.toString('utf8'));
    const allowed=new Set([...nextRuntimeFiles,'MAINTENANCE_INSTALL.json','startup.vbs']);
    const entries=Object.entries(snapshot);
    if(entries.length!==nextRuntimeFiles.length+2||entries.some(([rel,digest])=>!allowed.has(rel)||!sha64(digest)))return result;
@@ -100,11 +104,28 @@ export function inspect(rootPath,io=fs,startupPath=null,identify=null,backupPath
    expected.set('MAINTENANCE_INSTALL.json',hash(bytes));
    expected.set('startup.vbs',m.startupSha256);
    if(entries.some(([rel,digest])=>expected.get(rel)!==digest))return result;
+   const observedBackupBytes=new Map();
    for(const [rel,digest] of entries){
     requireDirectInstalledFiles(backupPath,[rel],io);
-    if(hash(io.readFileSync(path.join(backupPath,rel)))!==digest)return result;
+    const file=path.join(backupPath,rel),fileStat=io.lstatSync(file);
+    if(fileStat.size<1||fileStat.size>16777216)return result;
+    const fileBytes=io.readFileSync(file);
+    if(fileBytes.length!==fileStat.size||hash(fileBytes)!==digest)return result;
+    observedBackupBytes.set(rel,fileBytes);
    }
-   if(!io.readFileSync(snapshotPath).equals(snapshotBytes))return result;
+   // Re-read every backup file after the full snapshot pass. A one-time hash
+   // is not a stable observation if a file can change before this function
+   // returns; bind both bytes and metadata to the same read-only window.
+   for(const [rel,priorBytes] of observedBackupBytes){
+    const file=path.join(backupPath,rel);
+    requireDirectInstalledFiles(backupPath,[rel],io);
+    const fileStat=io.lstatSync(file),currentBytes=io.readFileSync(file);
+    if(currentBytes.length!==fileStat.size||!currentBytes.equals(priorBytes))return result;
+   }
+   requireDirectInstalledFiles(backupPath,['SNAPSHOT.json'],io);
+   const finalSnapshotStat=io.lstatSync(snapshotPath);
+   if(finalSnapshotStat.size!==snapshotBytes.length||
+      !io.readFileSync(snapshotPath).equals(snapshotBytes))return result;
    result.backupVerified=true;
   }
   if(identify!==null){
