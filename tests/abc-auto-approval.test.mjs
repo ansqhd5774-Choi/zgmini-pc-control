@@ -13,20 +13,21 @@ test('B is automatic only for exact existing approved one-shot manifest',()=>{
  assert.equal(classifyAutomaticApproval({...base,exactTarget:false}).decision,'DENY');
  assert.equal(classifyAutomaticApproval({...base,oneShot:false}).decision,'DENY');
 });
-test('C auto approval requires exact preapproved allowlisted non-admin bounded runbook',()=>{
- const base={class:'C',cAutoAllowlisted:true,ownerPreauthorizedExactRunbook:true,runbookHashMatch:true,nonAdmin:true,fixedTarget:true,oneShot:true,casPass:true,backupPass:true,receiptDurable:true,readbackPass:true,noSecurityPolicyChange:true};
- assert.equal(classifyAutomaticApproval(base).decision,'AUTO_APPROVE');
- for(const k of ['cAutoAllowlisted','ownerPreauthorizedExactRunbook','runbookHashMatch','nonAdmin','fixedTarget','oneShot','casPass','backupPass','receiptDurable','readbackPass','noSecurityPolicyChange'])assert.equal(classifyAutomaticApproval({...base,[k]:false}).decision,'DENY',k);
+test('C admission uses only exact preflight evidence; post-execution readback is independent',()=>{
+ const base={class:'C',cAutoAllowlisted:true,ownerPreauthorizedExactRunbook:true,runbookHashMatch:true,nonAdmin:true,fixedTarget:true,oneShot:true,casPass:true,backupPass:true,receiptDurable:true,noSecurityPolicyChange:true};
+ assert.equal(classifyAutomaticApproval(base).decision,'AUTO_APPROVE','missing readback must not block admission');
+ assert.equal(classifyAutomaticApproval({...base,readbackPass:false}).decision,'AUTO_APPROVE','failed post-check must not retroactively alter preflight decision');
+ for(const k of ['cAutoAllowlisted','ownerPreauthorizedExactRunbook','runbookHashMatch','nonAdmin','fixedTarget','oneShot','casPass','backupPass','receiptDurable','noSecurityPolicyChange'])assert.equal(classifyAutomaticApproval({...base,[k]:false}).decision,'DENY',k);
 });
-test('unknown class or missing evidence never auto approves',()=>{
+test('unknown class or missing preflight evidence never auto approves',()=>{
  assert.equal(classifyAutomaticApproval({class:'C'}).decision,'DENY');
  assert.equal(classifyAutomaticApproval({class:'X'}).decision,'DENY');
 });
-
-test('C phase diagnosis separates preflight and post-execution evidence without granting authority',()=>{
+test('C phase diagnosis reports post-execution readback separately and never grants authority',()=>{
  const x={cAutoAllowlisted:true,ownerPreauthorizedExactRunbook:true,runbookHashMatch:true,nonAdmin:true,fixedTarget:true,oneShot:true,casPass:true,backupPass:true,receiptDurable:true,noSecurityPolicyChange:true};
  assert.deepEqual(diagnoseCAutoApprovalPhases(x),{preflight:'READY_FOR_EXISTING_ADMISSION',missing:[],postExecution:'NOT_OBSERVED',executionAuthorized:false});
  assert.equal(diagnoseCAutoApprovalPhases({...x,readbackPass:false}).postExecution,'FAILED');
+ assert.equal(diagnoseCAutoApprovalPhases({...x,readbackPass:true}).postExecution,'VERIFIED');
  assert.equal(diagnoseCAutoApprovalPhases({...x,casPass:false,readbackPass:true}).preflight,'BLOCKED');
- assert.equal(classifyAutomaticApproval({...x,class:'C'}).decision,'DENY');
+ assert.equal(diagnoseCAutoApprovalPhases(x).executionAuthorized,false);
 });
