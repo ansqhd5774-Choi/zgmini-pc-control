@@ -139,7 +139,7 @@ test('reviewed workflow uses verified Git blob bytes without a manually duplicat
  const {REVIEWED_CANDIDATE_SOURCE_CI:c,verifyCandidateSourceEvidence}=await import('../ci-approval/source-ci-contract.mjs');
  const bytes=Buffer.from('workflow from immutable commit');
  Object.defineProperty(bytes,'gitBlobVerified',{value:true});
- const x={...evidence,contract:{...c,requiredJobs:evidence.contract.requiredJobs},workflowBytes:bytes};
+ const x={...evidence,run:{...evidence.run,workflow_id:c.id,path:c.path},contract:{...c,requiredJobs:evidence.contract.requiredJobs},workflowBytes:bytes};
  assert.equal('workflowSha256' in c,false);
  assert.equal(verifyCandidateSourceEvidence(x),true);
  assert.equal(verifyCandidateSourceEvidence({...x,workflowBytes:Buffer.from('unverified') }),false);
