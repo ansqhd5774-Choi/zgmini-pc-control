@@ -50,9 +50,54 @@ export async function readOwnerApprovedSubmissionScope({getJson,handoffSourceSha
  const scope=Object.freeze({schema:'ZGMINI_OWNER_CONTROLLER_B_SUBMISSION_SCOPE_V1',
   approvalPrNumber:n,approvalMergeSha:pr.merge_commit_sha,
   approvalManifestSha256:createHash('sha256').update(bytes).digest('hex'),
-  maintenanceSourceSha:handoffSourceSha,executionAuthorized:false});
+  maintenanceSourceSha:handoffSourceSha,installedSourceSha:a.installedSha,
+  handoffManifestSha:handoffSourceSha,executionAuthorized:false});
  verified.set(scope,policy);return scope;
 }
+
+/**
+ * Resolve the single Owner-approved handoff manifest for the currently
+ * installed maintenance source and the exact active Publisher workflow pin.
+ * maintenanceSourceSha is the installed source baseline, NOT the manifest
+ * filename. The directory is read as a bounded inventory and ambiguity fails
+ * closed; the selected manifest is then re-authenticated by the existing
+ * immutable Owner-merge verifier above.
+ */
+export async function readOwnerApprovedSubmissionScopeForInstalledSource({
+ getJson,installedSourceSha,targetSha,workflowId,workflowBlobSha
+}={}){
+ if(typeof getJson!=='function'||!sha(installedSourceSha)||!sha(targetSha)||
+    !Number.isSafeInteger(workflowId)||workflowId<=0||!sha(workflowBlobSha))fail();
+ const rows=await getJson('contents/approvals/maintenance-handoffs?ref=main');
+ if(!Array.isArray(rows)||rows.length>=100)fail();
+ const candidates=[];
+ for(const row of rows){
+  const match=typeof row?.path==='string'&&row.path.match(
+   /^approvals\\/maintenance-handoffs\\/([a-f0-9]{40})\\.json$/);
+  if(row?.type!=='file'||!match)continue;
+  const file=await getJson('contents/'+row.path+'?ref=main');
+  if(file?.type!=='file'||file.path!==row.path||file.sha!==row.sha||
+     !sha(file.sha)||file.encoding!=='base64'||typeof file.content!=='string'||
+     file.content.length>180000)fail();
+  const bytes=Buffer.from(file.content,'base64');
+  if(bytes.length<2||bytes.length>131072||
+     createHash('sha1').update(Buffer.from('blob '+bytes.length+'\\0')).update(bytes).digest('hex')!==file.sha)fail();
+  let manifest;try{manifest=JSON.parse(bytes.toString('utf8'));}catch{fail();}
+  const policy=manifest?.ciControllerBPolicy;
+  if(manifest?.schema==='ZGMINI_MAINTENANCE_HANDOFF_V2'&&
+     manifest.approved===true&&manifest.targetSha===match[1]&&
+     manifest.installedSha===installedSourceSha&&
+     policy?.targetSha===targetSha&&policy?.workflowId===workflowId&&
+     policy?.workflowBlobSha===workflowBlobSha)candidates.push(match[1]);
+ }
+ if(candidates.length!==1)fail();
+ const scope=await readOwnerApprovedSubmissionScope({getJson,handoffSourceSha:candidates[0]});
+ const policy=ownerSubmissionPolicy(scope);
+ if(scope.installedSourceSha!==installedSourceSha||policy.targetSha!==targetSha||
+    policy.workflowId!==workflowId||policy.workflowBlobSha!==workflowBlobSha)fail();
+ return scope;
+}
+
 export function ownerSubmissionPolicy(scope){
  if(!scope||!verified.has(scope))fail();return verified.get(scope);
 }
