@@ -315,7 +315,7 @@ test('pre-handoff accepts CRLF approval checkout when Git clean-filter blob matc
   if(args[0]==='hash-object'){
    const rel=args[1].slice('--path='.length),bytes=windowsBytes.get(rel)??fs.readFileSync(args[2]);
    const cleaned=Buffer.from(bytes.toString('utf8').replace(/\r\n/g,'\n'));
-   const header=Buffer.from('blob '+cleaned.length+'\\0');
+   const header=Buffer.from('blob '+cleaned.length+'\0');
    return Buffer.from(createHash('sha1').update(Buffer.concat([header,cleaned])).digest('hex'));
   }
   return x.git(args);
