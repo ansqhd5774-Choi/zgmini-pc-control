@@ -194,6 +194,11 @@ export async function collectSevenDayInventory(now, request, limits = {}) {
       items
     };
   } catch (error) {
+    // Only fully verified leaves may be retained for a future checkpoint.
+    const verifiedItems = items.filter(row => partitions.some(part => {
+      const at = Date.parse(row.created_at);
+      return at >= Date.parse(part.from) && at <= Date.parse(part.to);
+    }));
     const uncoveredWindows = [...pendingWindows.values()]
       .sort((a, b) => a.from - b.from)
       .map(x => ({from: isoTimestamp(x.from), to: isoTimestamp(x.to), depth: x.depth}));
@@ -210,6 +215,7 @@ export async function collectSevenDayInventory(now, request, limits = {}) {
       coverageSha256: null,
       uncoveredWindows,
       failureWindow: error?.window ?? null,
+      verifiedItems,
       items: []
     };
   }
