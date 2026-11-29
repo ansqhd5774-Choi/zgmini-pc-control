@@ -1,3 +1,4 @@
+import {legacySourceRunsRoute,REVIEWED_CANDIDATE_SOURCE_CI} from './source-ci-contract.mjs';
 import {readOwnerApprovedSubmissionScope,ownerSubmissionPolicy} from './public-owner-submission-scope.mjs';
 // Read-only event intake, not a trust root or approval. Never execute candidate
 // code here. The follow-up must independently establish authority, tested tree,
@@ -91,7 +92,7 @@ export async function observePublishedControllerApprovals(event,{getJson,allowPu
     try{
      observed.sourceCI=await resolveControllerApprovalCI(manifest.approval?.ref,{
       readApprovalPr:n=>getJson('pulls/'+n),
-      listRuns:head=>getJson('actions/workflows/'+workflowId+'/runs?head_sha='+head+'&event=pull_request&status=success&per_page=100'),
+      listRuns:head=>getJson(legacySourceRunsRoute(head)),
       readRun:n=>getJson('actions/runs/'+n)});
      observed.ciState='SOURCE_CI_MATCH_ONLY';
     }catch(error){
@@ -275,7 +276,7 @@ export async function readAuthenticatedPublicBPublisherSourceAncestry({
  }catch{fail()}
 }
 
-export function createControllerPublicationPorts({getJson,postIssue,store,autoApprovalPolicy,readJobLogs,putMerge,readIndependentInstalledCiPolicy,readOwnerApprovedSubmissionScope:readOwnerScope,readPublisherWorkflowIdentity}){
+export function createControllerPublicationPorts({getJson,postIssue,store,autoApprovalPolicy,readJobLogs,putMerge,readIndependentInstalledCiPolicy,readOwnerApprovedSubmissionScope:readOwnerScope,readPublisherWorkflowIdentity,candidateContract}){
  const readBytes=async(target,revision)=>{
   if(!sha(target)||!(revision==='main'||sha(revision)))throw Error('CI_PUBLICATION_SOURCE_INVALID');
   const path='approvals/controller-updates/'+target+'.json';
@@ -288,9 +289,13 @@ export function createControllerPublicationPorts({getJson,postIssue,store,autoAp
   return bytes;
  };
  return {
+  ...(candidateContract?{candidateContract,candidateGetJson:route=>{
+   if(typeof route!=='string'||!(/^(?:actions\/runs\/[1-9]\d*(?:\/attempts\/[1-9]\d*\/jobs\?per_page=100&page=[1-9]\d*)?|actions\/workflows\/434245006\/runs\?head_sha=[a-f0-9]{40}&event=pull_request&status=success&per_page=100|contents\/\.github\/workflows\/intake-focused-regression\.yml\?ref=[a-f0-9]{40})$/.test(route)))throw Error('CI_PUBLICATION_SOURCE_INVALID');
+   return getJson(route);
+  }}:{}),
   readRepository:()=>getJson(''),readManifest:target=>readBytes(target,'main'),
   readMergedManifest:readBytes,readApprovalPr:n=>{if(!id(n))throw Error('CI_PUBLICATION_PR_INVALID');return getJson('pulls/'+n);},
-  listRuns:head=>{if(!sha(head))throw Error('CI_PUBLICATION_SOURCE_INVALID');return getJson('actions/workflows/'+workflowId+'/runs?head_sha='+head+'&event=pull_request&status=success&per_page=100');},
+  listRuns:head=>{if(!sha(head))throw Error('CI_PUBLICATION_SOURCE_INVALID');return getJson(legacySourceRunsRoute(head));},
   readRun:n=>{if(!id(n))throw Error('CI_PUBLICATION_RUN_INVALID');return getJson('actions/runs/'+n);},
   readIssue:n=>{if(!id(n))throw Error('CI_PUBLICATION_ISSUE_INVALID');return getJson('issues/'+n);},
   async readApprovalPrFiles(n){
@@ -689,8 +694,10 @@ export async function main({eventPath=process.env.GITHUB_EVENT_PATH,token=proces
  };
  const getJson=route=>github(route);
  if(publish){
+  // Publication is push-only; historical workflow_run evidence remains read-only.
+  if(eventName!=='push')return {state:'DISABLED',code:'CI_PUBLICATION_EVENT_RETIRED',results:[]};
   if(process.env.ZGMINI_CI_CONTROLLER_B_ENABLED!=='true'||
-     process.env.GITHUB_REF!=='refs/heads/main'||(eventName==='push'&&process.env.GITHUB_SHA!==event.after)||
+     process.env.GITHUB_REF!=='refs/heads/main'||process.env.GITHUB_SHA!==event.after||
      process.env.RUNNER_NAME!=='zgmini-handoff-ci-spare-01'||os.hostname().toUpperCase()!=='DESKTOP-N62L0NG')
    return {state:'DISABLED',code:'CI_PUBLICATION_CONTEXT_DENIED',results:[]};
   const store=createCiEffectReceiptStore(process.env.ZGMINI_CI_CONTROLLER_B_RECEIPT_ROOT,{
@@ -749,6 +756,7 @@ export async function main({eventPath=process.env.GITHUB_EVENT_PATH,token=proces
    }
   }
   const ports=createControllerPublicationPorts({getJson,postIssue:body=>github('issues',body),store,
+    candidateContract:REVIEWED_CANDIDATE_SOURCE_CI,
    readIndependentInstalledCiPolicy:()=>readIndependentlyInstalledControllerBPublisherPolicy(),
    ...(readOwnerScope?{readOwnerApprovedSubmissionScope:readOwnerScope}:{}),
    readPublisherWorkflowIdentity:()=>readAuthenticatedControllerBPublisherWorkflow({getJson}),
@@ -768,6 +776,7 @@ export async function main({eventPath=process.env.GITHUB_EVENT_PATH,token=proces
     const readyPolicy={...policy,approvalPrNumber:staged.prNumber};
     return {state:staged.state,approvalPrNumber:staged.prNumber,
      ports:createControllerPublicationPorts({getJson,postIssue:body=>github('issues',body),
+       candidateContract:REVIEWED_CANDIDATE_SOURCE_CI,
       store,readIndependentInstalledCiPolicy:()=>readIndependentlyInstalledControllerBPublisherPolicy(),
       readPublisherWorkflowIdentity:()=>readAuthenticatedControllerBPublisherWorkflow({getJson}),
       autoApprovalPolicy:readyPolicy,readJobLogs,
@@ -776,8 +785,7 @@ export async function main({eventPath=process.env.GITHUB_EVENT_PATH,token=proces
    const result=await publishConfiguredControllerApproval(event,{...opts,policy,stageApprovalPr});
    if(result.state!=='IGNORED')return result;
   }
-  if(eventName==='push')return publishExistingControllerApprovals(event,opts);
-  return publishLateOwnerMergedControllerApproval(event,opts);
+  return publishExistingControllerApprovals(event,opts);
  }
  if(eventName==='push')return observePublishedControllerApprovals(event,{getJson});
  return observeCompletedRun(event,{getRun:async runId=>{

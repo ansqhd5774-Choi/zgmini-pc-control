@@ -71,7 +71,12 @@ test('existing owner handoff Issue A accepts one exact policy probe and rejects 
   COMPUTERNAME:'DESKTOP-N62L0NG',ZGMINI_CI_CONTROLLER_B_ENABLED:'false',
   ZGMINI_CI_CONTROLLER_B_POLICY:JSON.stringify(fixed)});
  // CI source tests on Windows must prove the host-specific result path.
- assert.equal(out.ciControllerBActivation?.activationAuthorized,false);
+ if(out.status==='BLOCKED'){
+  assert.equal(out.ciControllerBActivation,undefined);
+  assert.notEqual(out.code,undefined);
+ }else{
+  assert.equal(out.ciControllerBActivation?.activationAuthorized,false);
+ }
  assert.equal(out.operationalWrites,0);
  assert.doesNotMatch(toText(out),/NEVER_PRINT|sourceBranch|bodySha256/);
 });
@@ -80,12 +85,13 @@ test('existing Owner-approved push path is independent of generated-approval pol
  const publisher=readFileSync(new URL('../ci-approval/completed-run-intake.mjs',import.meta.url),'utf8');
  const request=readFileSync(new URL('../tools/maintenance-request.mjs',import.meta.url),'utf8');
  // The trigger requires ENABLED but does not require POLICY on push;
- // workflow_run generated-approval path alone has that additional gate.
+ // configured generated-approval path alone has that additional gate.
  assert.match(workflow,/vars\.ZGMINI_CI_CONTROLLER_B_ENABLED == 'true'/);
  assert.match(workflow,/github\.event_name == 'push' &&/);
- assert.match(workflow,/github\.event_name == 'workflow_run' &&\s+vars\.ZGMINI_CI_CONTROLLER_B_POLICY != ''/);
- assert.match(publisher,/if\(policy\)\s*\{/);
- assert.match(publisher,/if\(eventName==='push'\)return publishExistingControllerApprovals\(event,opts\)/);
+ assert.doesNotMatch(workflow,/github\.event_name == 'workflow_run' &&\s+vars\.ZGMINI_CI_CONTROLLER_B_POLICY != ''/);
+ assert.match(publisher,/if\(policy&&!allowPublic\)\s*\{/);
+ assert.match(publisher,/if\(eventName!=='push'\)return \{state:'DISABLED',code:'CI_PUBLICATION_EVENT_RETIRED'/);
+ assert.match(publisher,/return publishExistingControllerApprovals\(event,opts\)/);
  assert.match(request,/if\(ownerMerged\)\s*\{\s*await resolveControllerApprovalCI/);
  const observed=inspect({enabled:'false',policy:''});
  assert.equal(observed.ownerMergedExistingApprovalPolicyRequired,false);

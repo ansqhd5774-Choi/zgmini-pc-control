@@ -27,7 +27,7 @@ const env=()=>({GITHUB_EVENT_NAME:'workflow_run',GITHUB_REPOSITORY:REPO,
 
 const SOURCE_PATH='.github/workflows/controller-maintenance-source-tests.yml';
 const PIN='b6507d1efbd87b44eb1752f4ec6ec43e87260776';
-const sourceBytes=readFileSync(new URL('../'+SOURCE_PATH,import.meta.url));
+const sourceBytes=readFileSync(new URL('./fixtures/retired-controller-maintenance-source-tests.yml',import.meta.url));
 const reviewedWorkflow=()=>({type:'file',path:SOURCE_PATH,encoding:'base64',sha:PIN,
  content:sourceBytes.toString('base64')});
 const jobs=e=>({total_count:3,jobs:[
@@ -185,27 +185,12 @@ test('actual immutable main workflow bytes equal the reviewed pinned Git blob',a
  assert.equal(h,PIN);
 });
 
-test('Public CI observer is hosted and read-only; original Private B gate remains',async()=>{
- const {readFileSync}=await import('node:fs');
- const {URL}=await import('node:url');
+test('retired source observer is no longer subscribed; existing push gate remains',()=>{
  const y=readFileSync(new URL('../.github/workflows/ci-approval-controller-b.yml',import.meta.url),'utf8');
- const hosted=y.split('  observe-public-source:')[1]?.split('  submit-controller-b:')[0];
- const existing=y.split('  submit-controller-b:')[1];
- assert.ok(hosted);
- assert.ok(existing);
- assert.match(hosted,/github\.event\.repository\.private == false/);
- assert.match(hosted,/github\.event_name == 'workflow_run'/);
- assert.match(hosted,/runs-on: ubuntu-latest/);
- assert.match(hosted,/contents: read/);
- assert.match(hosted,/actions: read/);
- assert.match(hosted,/node ci-approval\/public-completed-run-observe\.mjs/);
- assert.doesNotMatch(hosted,/self-hosted|contents: write|issues: write|pull-requests: write|workflow_dispatch/);
- assert.match(existing,/github\.event\.repository\.private == true/);
- assert.match(existing,/vars\.ZGMINI_CI_CONTROLLER_B_ENABLED == 'true'/);
- assert.match(existing,/runs-on: \[self-hosted, Windows, X64, zgmini-handoff-ci-isolated\]/);
- const verify=readFileSync(new URL('../.github/workflows/controller-maintenance-source-tests.yml',import.meta.url),'utf8');
- const publicCi=verify.split('  public-source-only:')[1]?.split('  source-only:')[0];
- assert.match(publicCi,/node --test --test-concurrency=1 tests\/ci-approval-public-completed-run-observe\.test\.mjs/);
+ assert.doesNotMatch(y,/workflow_run:|observe-public-source:|416355595/);
+ assert.match(y,/github\.event_name == 'push'/);
+ assert.match(y,/vars\.ZGMINI_CI_CONTROLLER_B_ENABLED == 'true'/);
+ assert.match(y,/vars\.ZGMINI_CI_CONTROLLER_B_PUBLIC_EFFECT_APPROVED == 'true'/);
 });
 
 import {createHash as nativeHash} from 'node:crypto';

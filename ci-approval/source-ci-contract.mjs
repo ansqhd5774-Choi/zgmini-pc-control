@@ -63,7 +63,7 @@ export function createCandidateEvidencePorts(getJson){
    const x=await getJson('contents/'+path+'?ref='+sha);
    if(x?.type!=='file'||x.path!==path||x.encoding!=='base64'||typeof x.content!=='string'||!/^[a-f0-9]{40}$/.test(x.sha??''))throw Error('invalid source response');
    const bytes=Buffer.from(x.content,'base64');
-   if(createHash('sha1').update(Buffer.from('blob '+bytes.length+'\\0')).update(bytes).digest('hex')!==x.sha)throw Error('source blob mismatch');
+   if(createHash('sha1').update(Buffer.from('blob '+bytes.length+'\0')).update(bytes).digest('hex')!==x.sha)throw Error('source blob mismatch');
    return bytes;
   }
  });
@@ -74,3 +74,24 @@ export function legacySourceRunsRoute(headSha){
  if(typeof headSha!=='string'||!/^[a-f0-9]{40}$/.test(headSha))throw Error('invalid source head');
  return 'actions/workflows/'+LEGACY_SOURCE_CI.id+'/runs?head_sha='+headSha+'&event=pull_request&status=success&per_page=100';
 }
+
+// Candidate discovery is read-only; the contract is supplied by a trusted caller.
+export function candidateSourceRunsRoute(headSha,contract){
+ if(typeof headSha!=='string'||!/^[a-f0-9]{40}$/.test(headSha)||!Number.isSafeInteger(contract?.id)||contract.id<=0||contract.id===LEGACY_SOURCE_CI.id)throw Error('invalid candidate source');
+ return 'actions/workflows/'+contract.id+'/runs?head_sha='+headSha+'&event=pull_request&status=success&per_page=100';
+}
+
+// Read-only discovery and verification; never an operational authorization.
+export async function discoverCandidateSourceEvidence({headSha,contract,getJson}={}){
+ try{
+  const ports=createCandidateEvidencePorts(getJson);
+  const listing=await getJson(candidateSourceRunsRoute(headSha,contract));
+  if(!Array.isArray(listing?.workflow_runs))return null;
+  const runs=listing.workflow_runs.filter(r=>matchesCandidateSourceCI(r,headSha,contract)).sort((a,b)=>b.id-a.id);
+  for(const run of runs){if(await readCandidateSourceEvidence({runId:run.id,headSha,contract,...ports}))return Object.freeze({runId:run.id,headSha,workflowId:contract.id});}
+  return null;
+ }catch{return null;}
+}
+
+// Reviewed candidate identity; registration alone does not authorize effects.
+export const REVIEWED_CANDIDATE_SOURCE_CI=Object.freeze({id:434245006,path:'.github/workflows/intake-focused-regression.yml',workflowSha256:'3220cd5eb735be8c61ea15902cbcc71551c2782db1f18b8e662e17cc384d9dfc',requiredJobs:Object.freeze([Object.freeze({name:'regression',steps:Object.freeze(['Run focused source regression','Run existing Controller approval evidence regression'])})])});

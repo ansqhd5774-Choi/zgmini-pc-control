@@ -28,7 +28,7 @@ test('adapter rejects incomplete pagination',async()=>assert.equal(await readCan
 test('adapter rejects API failure',async()=>assert.equal(await readCandidateSourceEvidence({...ports,readRun:async()=>{throw Error('API')}}),false));
 test('adapter rejects changed attempt',async()=>{let n=0;assert.equal(await readCandidateSourceEvidence({...ports,readRun:async()=>({...evidence.run,run_attempt:++n})}),false)});
 
-test('API adapter reads exact attempt and immutable source',async()=>{const routes=[];const p=createCandidateEvidencePorts(async route=>{routes.push(route);if(route==='actions/runs/1')return evidence.run;if(route==='actions/runs/1/attempts/1/jobs?per_page=100&page=1')return {total_count:1,jobs:evidence.jobs};if(route==='contents/'+candidate.path+'?ref='+head)return {type:'file',path:candidate.path,encoding:'base64',content:workflowBytes.toString('base64'),sha:createHash('sha1').update(Buffer.from('blob '+workflowBytes.length+'\\0')).update(workflowBytes).digest('hex')};throw Error('unexpected route');});assert.equal(await readCandidateSourceEvidence({runId:1,headSha:head,contract:evidence.contract,...p}),true);assert.equal(routes.length,4);});
+test('API adapter reads exact attempt and immutable source',async()=>{const routes=[];const p=createCandidateEvidencePorts(async route=>{routes.push(route);if(route==='actions/runs/1')return evidence.run;if(route==='actions/runs/1/attempts/1/jobs?per_page=100&page=1')return {total_count:1,jobs:evidence.jobs};if(route==='contents/'+candidate.path+'?ref='+head)return {type:'file',path:candidate.path,encoding:'base64',content:workflowBytes.toString('base64'),sha:createHash('sha1').update(Buffer.from('blob '+workflowBytes.length+'\0')).update(workflowBytes).digest('hex')};throw Error('unexpected route');});assert.equal(await readCandidateSourceEvidence({runId:1,headSha:head,contract:evidence.contract,...p}),true);assert.equal(routes.length,4);});
 test('API adapter rejects arbitrary paths',async()=>{const p=createCandidateEvidencePorts(async()=>{throw Error('unexpected call')});await assert.rejects(p.readWorkflowBytes('../secret',head),/invalid source/);});
 test('API adapter rejects incomplete pagination',async()=>{const p=createCandidateEvidencePorts(async()=>({total_count:2,jobs:[]}));await assert.rejects(p.readAttemptJobs(1,1),/incomplete jobs/);});
 
@@ -38,3 +38,35 @@ test('API adapter rejects incomplete pagination',async()=>{const p=createCandida
  assert.equal(legacySourceRunsRoute(head),'actions/workflows/416355595/runs?head_sha='+head+'&event=pull_request&status=success&per_page=100');
  for(const invalid of [null,undefined,'main',head+'&page=2','A'.repeat(40)])assert.throws(()=>legacySourceRunsRoute(invalid));
  });
+
+test('candidate lookup uses explicit workflow identity without granting authority',async()=>{
+ const {candidateSourceRunsRoute}=await import('../ci-approval/source-ci-contract.mjs');
+ const head='a'.repeat(40);
+ assert.equal(candidateSourceRunsRoute(head,{id:434245006}),'actions/workflows/434245006/runs?head_sha='+head+'&event=pull_request&status=success&per_page=100');
+ for(const id of [416355595,0,-1,'434245006',undefined])assert.throws(()=>candidateSourceRunsRoute(head,{id}));
+});
+
+test('candidate discovery verifies exact evidence through read-only API',async()=>{
+ const {discoverCandidateSourceEvidence,candidateSourceRunsRoute}=await import('../ci-approval/source-ci-contract.mjs');
+ const routes=[];
+ const getJson=async route=>{
+  routes.push(route);
+  if(route===candidateSourceRunsRoute(head,evidence.contract))return {workflow_runs:[evidence.run]};
+  if(route==='actions/runs/1')return evidence.run;
+  if(route==='actions/runs/1/attempts/1/jobs?per_page=100&page=1')return {total_count:1,jobs:evidence.jobs};
+  if(route==='contents/'+candidate.path+'?ref='+head)return {type:'file',path:candidate.path,encoding:'base64',content:workflowBytes.toString('base64'),sha:createHash('sha1').update(Buffer.from('blob '+workflowBytes.length+'\0')).update(workflowBytes).digest('hex')};
+  throw Error('unexpected route');
+ };
+ assert.deepEqual(await discoverCandidateSourceEvidence({headSha:head,contract:evidence.contract,getJson}),{runId:1,headSha:head,workflowId:42});
+ assert.equal(routes.length,5);
+ assert.equal(await discoverCandidateSourceEvidence({headSha:head,contract:{...evidence.contract,workflowSha256:'0'.repeat(64)},getJson}),null);
+});
+
+test('registered candidate contract matches checked-in workflow bytes',async()=>{
+ const {REVIEWED_CANDIDATE_SOURCE_CI:c}=await import('../ci-approval/source-ci-contract.mjs');
+ const {readFileSync}=await import('node:fs');
+ const bytes=readFileSync(new URL('../'+c.path,import.meta.url));
+ assert.equal(createHash('sha256').update(bytes).digest('hex'),c.workflowSha256);
+ assert.equal(c.id,434245006);
+ assert.ok(Object.isFrozen(c.requiredJobs[0].steps));
+});
