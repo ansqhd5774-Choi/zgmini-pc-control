@@ -11,7 +11,7 @@ const sha64=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
 const root='E:/ZGmini/automation/pc-maintenance';
 const approvedInstalledSourceSha='e588d2f42e49d5cad734ce6137ada510387810d4';
 const approvedTargetSourceSha='f54118651c7e404e87261379c28de5294edc2b46';
-const approvedPriorWorkflowBlobSha='de8959f3bca02f50da5d1459290d21410bac1f5d';
+const approvedPriorWorkflowBlobSha='096ed86c8ce75bc5a3a71d638ea57606d6b1d820';
 
 
 const approvedControllerBPolicy=Object.freeze({
@@ -294,6 +294,20 @@ export function inspectPreHandoff({
     ||!git(['show',approvedTargetSourceSha+':'+rel]).equals(local))
     return unknown('APPROVED_HANDOFF_SOURCE_DRIFT');
   }
+  const priorApprovalPath='approvals/maintenance-handoffs/'+approvedInstalledSourceSha+'.json';
+  requireDirectInstalledFiles(repoRoot,[priorApprovalPath],io);
+  const priorApprovalBytes=io.readFileSync(path.join(repoRoot,priorApprovalPath));
+  const priorApproval=JSON.parse(priorApprovalBytes.toString('utf8'));
+  const priorPolicy=priorApproval?.ciControllerBPolicy;
+  const samePriorPolicy=priorPolicy&&Object.keys(approvedPriorControllerBPolicy).length===Object.keys(priorPolicy).length
+   &&Object.entries(approvedPriorControllerBPolicy).every(([key,value])=>priorPolicy[key]===value);
+  const priorFiles=priorApproval?.files;
+  const samePriorFiles=priorFiles&&Object.keys(priorFiles).length===approvalKeys.length
+   &&approvalKeys.every(rel=>priorFiles[rel]===approvedHandoffSourceHashes[rel]);
+  if(priorApproval?.schema!=='ZGMINI_MAINTENANCE_HANDOFF_V2'||priorApproval.approved!==true
+   ||priorApproval.targetSha!==approvedInstalledSourceSha||!samePriorPolicy||!samePriorFiles
+   ||!git(['show','HEAD:'+priorApprovalPath]).equals(priorApprovalBytes))
+   return unknown('HISTORICAL_PRIOR_INSTALL_APPROVAL_MISMATCH');
   result.sourceVerified=true;
   requireDirectInstalledFiles(rootPath,['MAINTENANCE_INSTALL.json',...nextRuntimeFiles],io);
   const manifestPath=path.join(rootPath,'MAINTENANCE_INSTALL.json');
