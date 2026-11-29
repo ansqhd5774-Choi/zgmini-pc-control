@@ -5,7 +5,7 @@ const outcome=state=>({state,incidentAuthorized:false,pcOperationalWrites:0,auto
 export async function observePublicWriterB({event,env,getWorkflow,getRun,getJobs}={}){
  const r=event?.workflow_run;
  if(event?.action!=='completed'||!repo(event.repository)||!repo(r?.repository)||
- env?.GITHUB_REPOSITORY!==REPO||env.GITHUB_EVENT_NAME!=='workflow_run'||env.GITHUB_REF!=='refs/heads/main'||env.RUNNER_ENVIRONMENT!=='github-hosted'||
+ env?.GITHUB_REPOSITORY!==REPO||env.GITHUB_EVENT_NAME!=='workflow_run'||env.GITHUB_REF!=='refs/heads/main'||env.ZGMINI_OBSERVER_RUNNER_ENV!=='github-hosted'||
  r.name!==NAME||r.path!==PATH||r.event!=='issues'||r.status!=='completed'||r.run_attempt!==1||
  r.actor?.id!==OWNER||r.head_repository?.id!==RID||r.head_branch!=='main'||!(/^[a-f0-9]{40}$/).test(r.head_sha??'')||
  !Number.isSafeInteger(r.id)||r.id<1||!Number.isSafeInteger(r.workflow_id)||r.workflow_id<1)return outcome('EVIDENCE_UNVERIFIED');
