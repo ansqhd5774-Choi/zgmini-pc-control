@@ -1,5 +1,5 @@
 import {legacySourceRunsRoute,REVIEWED_CANDIDATE_SOURCE_CI} from './source-ci-contract.mjs';
-import {readOwnerApprovedSubmissionScope,ownerSubmissionPolicy} from './public-owner-submission-scope.mjs';
+import {readOwnerApprovedSubmissionScopeForInstalledSource,ownerSubmissionPolicy} from './public-owner-submission-scope.mjs';
 // Read-only event intake, not a trust root or approval. Never execute candidate
 // code here. The follow-up must independently establish authority, tested tree,
 // exact effect and live preconditions before any operational submission.
@@ -777,14 +777,15 @@ export async function main({eventPath=process.env.GITHUB_EVENT_PATH,token=proces
     if(live?.id!==repositoryId||live.full_name!==repo||live.private!==false||
        live.owner?.id!==327938088||live.owner?.login!=='ansqhd5774-Choi')
      throw Error('PUBLIC_REPOSITORY_READBACK_MISMATCH');
-    publicGateStage='OWNER_SCOPE';
-    const roleSeparated=Object.hasOwn(policy??{},'maintenanceSourceSha');
-    if(roleSeparated)readOwnerScope=()=>readOwnerApprovedSubmissionScope({getJson,handoffSourceSha:policy.maintenanceSourceSha});
-    publicGateStage='INSTALLED_POLICY';
-    const grant=roleSeparated?ownerSubmissionPolicy(await readOwnerScope()):
-     installedControllerBPolicy(readIndependentlyInstalledControllerBPublisherPolicy());
     publicGateStage='WORKFLOW_IDENTITY';
     const current=await readAuthenticatedControllerBPublisherWorkflow({getJson});
+    publicGateStage='INSTALLED_POLICY';
+    const roleSeparated=Object.hasOwn(policy??{},'maintenanceSourceSha');
+    if(roleSeparated)readOwnerScope=()=>readOwnerApprovedSubmissionScopeForInstalledSource({
+     getJson,installedSourceSha:policy.maintenanceSourceSha,targetSha:policy.targetSha,
+     workflowId:current.workflowId,workflowBlobSha:current.workflowBlobSha});
+    const grant=roleSeparated?ownerSubmissionPolicy(await readOwnerScope()):
+     installedControllerBPolicy(readIndependentlyInstalledControllerBPublisherPolicy());
     // The checked-out executor must be a validated ancestor of main, not a
     // still-unmerged Draft branch SHA or a GitHub Actions event-supplied SHA.
     publicGateStage='SOURCE_ANCESTRY';
