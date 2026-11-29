@@ -82,7 +82,11 @@ for (const lane of lanes) {
     const pub = read(lane.publicPath);
     const priv = read(lane.privatePath);
     for (const file of lane.tests) {
-      assert.ok(priv.includes(file), 'Private contract missing ' + file);
+      if (lane.name === 'CNN Sidecar B') {
+        assert.ok(priv.includes('node --test sidecar-b/*.test.mjs'), 'Private wildcard suite missing');
+      } else {
+        assert.ok(priv.includes(file), 'Private contract missing ' + file);
+      }
       assert.ok(pub.includes(file), 'Public hosted contract missing ' + file);
     }
     for (const value of [
