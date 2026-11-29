@@ -15,11 +15,11 @@ test('reject symlinked ancestor and do not create receipts through it',t=>{
  const alias=path.join(parent,base+'-alias');
  fs.symlinkSync(parent,alias,'junction');
  const redirected=path.join(alias,base,'nested');
- assert.throws(()=>ensureTrustedIndependentCasDirectory(redirected),/RECEIPT_DIRECTORY_UNTRUSTED/);
+ assert.throws(()=>ensureTrustedIndependentCasDirectory(redirected,parent),/RECEIPT_DIRECTORY_UNTRUSTED/);
  assert.equal(fs.existsSync(path.join(x.directory,'nested')),false);
 });
 test('create missing receipt directory one verified component at a time',t=>{
  const x=setup(t),target=path.join(x.directory,'nested','receipts');
- assert.equal(ensureTrustedIndependentCasDirectory(target),target);
+ assert.equal(ensureTrustedIndependentCasDirectory(target,x.directory),target);
  assert.equal(fs.lstatSync(target).isDirectory(),true);
 });
