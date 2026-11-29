@@ -90,6 +90,7 @@ function buildFingerprint(treeRows,extraRows){
  return sha256(Buffer.from(JSON.stringify(value)));
 }
 
+export const MAINTENANCE_ACL_EXPECTED_RULES=Object.freeze(baseline.rules);
 export const APPROVED_MAINTENANCE_ACL_BASELINE=Object.freeze({
  baselineId:baseline.baselineId,
  approvedBy:baseline.approvedBy,
