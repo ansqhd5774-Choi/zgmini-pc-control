@@ -97,7 +97,16 @@ test('ACL policy verifies exact principal rights and inheritance on all 14 targe
    :path.win32.relative(normalizedRoot,normal).replace(/\\/g,'/');
   const rule=approvedMaintenanceAclPolicy.targets.find(item=>item.label===label);
   assert.ok(rule,label);
-  return normal+' '+rule.aces.join('\r\n')+'\r\n1 파일을 처리했으며 0 파일은 처리하지 못했습니다.\r\n';
+  // Startup VBS is a file: the captured inherited ACEs have (I), not directory-only (OI)(CI) flags.
+  const aces=label==='startup:ZGMINI_PC_MAINTENANCE.vbs'
+   ?[
+     'PC\\CodexSandboxUsers:(I)(RX)',
+     'NT AUTHORITY\\SYSTEM:(I)(F)',
+     'BUILTIN\\Administrators:(I)(F)',
+     'PC\\c06:(I)(F)'
+    ]
+   :rule.aces;
+  return normal+' '+aces.join('\r\n')+'\r\n1 파일을 처리했으며 0 파일은 처리하지 못했습니다.\r\n';
  },startup,fs);
  assert.equal(x.status,'ACL_POLICY_VERIFIED',JSON.stringify(x));
  assert.equal(x.aclVerified,true);
@@ -135,7 +144,7 @@ test('ACL policy rejects a broadened CodexSandboxUsers Startup right',()=>fixtur
    :path.win32.relative(normalizedRoot,normal).replace(/\\/g,'/');
   const rule=approvedMaintenanceAclPolicy.targets.find(item=>item.label===label);
   const aces=rule.aces.map(ace=>label==='startup:ZGMINI_PC_MAINTENANCE.vbs'
-   ?ace.replace(':(I)(OI)(CI)(RX)',':(I)(OI)(CI)(F)'):ace);
+   ?ace.replace(':(I)(RX)',':(I)(F)'):ace);
   return normal+' '+aces.join('\r\n')+'\r\n1 파일을 처리했으며 0 파일은 처리하지 못했습니다.\r\n';
  },startup,fs);
  assert.equal(x.status,'ACL_POLICY_MISMATCH');
