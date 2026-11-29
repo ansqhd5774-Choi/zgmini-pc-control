@@ -41,8 +41,16 @@ export function readAuthenticatedIndependentCasRequest({run=execFileSync}={}){
  }catch{return {status:'UNKNOWN',code:'GITHUB_READER_UNAVAILABLE',executionAuthorized:false};}
 }
 function trustedReceiptDirectory(){
+ // The watchdog home is created and self-verified before polling. Validate
+ // every existing component before creating the receipt leaf; recursive mkdir
+ // could otherwise follow an attacker-planted parent symlink.
+ for(let current=path.resolve(home);;current=path.dirname(current)){
+  const st=fs.lstatSync(current);
+  if(!st.isDirectory()||st.isSymbolicLink())throw Error('RECEIPT_DIRECTORY_UNTRUSTED');
+  if(path.dirname(current)===current)break;
+ }
  const dir=path.join(home,'independent-cas-receipts');
- fs.mkdirSync(dir,{recursive:true});
+ try{fs.mkdirSync(dir);}catch(error){if(error?.code!=='EEXIST')throw error;}
  const st=fs.lstatSync(dir);
  if(!st.isDirectory()||st.isSymbolicLink())throw Error('RECEIPT_DIRECTORY_UNTRUSTED');
  return dir;
