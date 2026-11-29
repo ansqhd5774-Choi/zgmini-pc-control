@@ -33,5 +33,5 @@ test('the R6 read-only operation remains available without persistent-evidence f
     entry.indexOf("if(Object.hasOwn(raw,'preimageManifestPath'))"));
   assert.match(guard, /raw\.pit0605Raw===true\|\|raw\.pit0408Private===true/);
   assert.doesNotMatch(guard, /pit04Offset/);
-  assert.match(engine, /if\(request\.operation==='employment-r6-candidate-stage-readonly'\)/);
+  assert.match(operations, /if\(request\.operation==='employment-r6-candidate-stage-readonly'\)/);
 });
