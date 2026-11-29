@@ -1,0 +1,39 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {deflateRawSync} from 'node:zlib';
+import {parseNativeWriterBArtifactZip} from '../agent-handoff/native-writer-b-artifact-zip.mjs';
+
+const crcTable=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=(c&1)?0xedb88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;})();
+function crc32(b){let c=0xffffffff;for(const x of b)c=crcTable[(c^x)&255]^(c>>>8);return (c^0xffffffff)>>>0;}
+function zip(files){
+ const locals=[],centrals=[];let offset=0;
+ for(const f of files){const name=Buffer.from(f.name),data=Buffer.from(f.content),compressed=deflateRawSync(data),crc=crc32(data);
+  const h=Buffer.alloc(30);h.writeUInt32LE(0x04034b50,0);h.writeUInt16LE(20,4);h.writeUInt16LE(0x808,6);h.writeUInt16LE(8,8);h.writeUInt32LE(crc,14);h.writeUInt32LE(compressed.length,18);h.writeUInt32LE(data.length,22);h.writeUInt16LE(name.length,26);
+  const descriptor=Buffer.alloc(16);descriptor.writeUInt32LE(0x08074b50,0);descriptor.writeUInt32LE(crc,4);descriptor.writeUInt32LE(compressed.length,8);descriptor.writeUInt32LE(data.length,12);locals.push(h,name,compressed,descriptor);
+  const c=Buffer.alloc(46);c.writeUInt32LE(0x02014b50,0);c.writeUInt16LE((3<<8)|20,4);c.writeUInt16LE(20,6);c.writeUInt16LE(0x808,8);c.writeUInt16LE(8,10);c.writeUInt32LE(crc,16);c.writeUInt32LE(compressed.length,20);c.writeUInt32LE(data.length,24);c.writeUInt16LE(name.length,28);c.writeUInt32LE((0x8000<<16)>>>0,38);c.writeUInt32LE(offset,42);
+  centrals.push(c,name);offset+=h.length+name.length+compressed.length+descriptor.length;
+ }
+ const central=Buffer.concat(centrals),local=Buffer.concat(locals),end=Buffer.alloc(22);
+ end.writeUInt32LE(0x06054b50,0);end.writeUInt16LE(files.length,8);end.writeUInt16LE(files.length,10);end.writeUInt32LE(central.length,12);end.writeUInt32LE(local.length,16);
+ return Buffer.concat([local,central,end]);
+}
+const run='46153936719',stem='setup-preflight';
+const json={schema:'ZGMINI_CI_NATIVE_WRITER_B_FAILURE_V1',runId:run,attempt:1,stage:'preflight',status:'WRITER_B_SETUP_STOP',code:'WRITER_B_NATIVE_CHECKOUT_APPROVAL_DRIFT_STOP',requestId:null,installEffect:'NOT_STARTED',retry:'READ_ONLY_RECONCILE_NO_REEXECUTE'};
+const txt='RUN_ID=46153936719\nSTAGE=preflight\nSTATUS=WRITER_B_SETUP_STOP\nCODE=WRITER_B_NATIVE_CHECKOUT_APPROVAL_DRIFT_STOP\nREQUEST_ID=UNVERIFIED\nINSTALL_EFFECT=NOT_STARTED\nRETRY=READ_ONLY_RECONCILE_NO_REEXECUTE\n';
+const files=[{name:'zgmini-ci-native-writer-b-'+run+'-'+stem+'.json',content:JSON.stringify(json)},{name:'zgmini-ci-native-writer-b-'+run+'-'+stem+'.txt',content:txt}];
+const archive=zip(files),digest='sha256:'+createHash('sha256').update(archive).digest('hex');
+const parse=(overrides={})=>parseNativeWriterBArtifactZip({runId:run,zipBytes:archive,expectedSize:archive.length,expectedDigest:digest,...overrides});
+test('valid bounded ZIP verifies digest, two files and JSON/TXT receipt',()=>{const r=parse();assert.equal(r.state,'PAIR_CONSISTENT_DIAGNOSTICS_BOUNDED');assert.equal(r.archiveDigestVerified,true);assert.equal(r.fileCount,2);assert.equal(r.receipt.installationVerified,false);});
+test('wrong digest, wrong size and malformed EOCD fail closed',()=>{assert.equal(parse({expectedDigest:'sha256:'+'0'.repeat(64)}).reason,'ARCHIVE_DIGEST_MISMATCH');assert.equal(parse({expectedSize:archive.length+1}).reason,'ARCHIVE_METADATA_INVALID');const broken=Buffer.from(archive);broken[broken.length-22]=0;assert.equal(parse({zipBytes:broken,expectedSize:broken.length}).reason,'ARCHIVE_DIGEST_MISMATCH');});
+test('path traversal, extra file and mismatched run filenames fail closed',()=>{for(const f of [[{...files[0],name:'../evil.json'},files[1]],[...files,{name:'extra.txt',content:'x'}],[{...files[0],name:files[0].name.replace(run,'46153936720')},files[1]]]){const b=zip(f),d='sha256:'+createHash('sha256').update(b).digest('hex');assert.equal(parseNativeWriterBArtifactZip({runId:run,zipBytes:b,expectedSize:b.length,expectedDigest:d}).state,'EVIDENCE_UNVERIFIED');}});
+test('compressed bomb and corrupt entry checksum are rejected',()=>{const huge=zip([{name:files[0].name,content:'A'.repeat(9000)},files[1]]),d='sha256:'+createHash('sha256').update(huge).digest('hex');assert.equal(parseNativeWriterBArtifactZip({runId:run,zipBytes:huge,expectedSize:huge.length,expectedDigest:d}).reason,'ZIP_ENTRY_LIMIT_OR_FLAGS');const corrupt=Buffer.from(archive);corrupt[35]^=0xff;const cd='sha256:'+createHash('sha256').update(corrupt).digest('hex');assert.equal(parseNativeWriterBArtifactZip({runId:run,zipBytes:corrupt,expectedSize:corrupt.length,expectedDigest:cd}).state,'EVIDENCE_UNVERIFIED');}});
+
+const historical1=Buffer.from('UEsDBBQACAAIAGRyfF0AAAAAAAAAAAAAAAA6AAAAemdtaW5pLWNpLW5hdGl2ZS13cml0ZXItYi00NjE1MzkzNjcxOS1zZXR1cC1wcmVmbGlnaHQuanNvbk2OMU/DMBSEd37GzVmiQqt6M84rtQh25DopsDxFqdNWSkNJnAEh/jtqBYj17rvT94mxOYRTDYHXhydtNCvNRnpdEW+d9uT4nldS56UjrlIkGKZe7yBwO0/vZsvZfJEukaCOMZzOESJNMMZ6HyBwHkLbHfeHiGsWpxECf6cb8mXBG28LJGjeduF/+WOg1qQebelZFoWzlcw5c3rlf1dDeJ/CGC86/dR1CY79GOuuo7YNTYSAsRdWOk/ZFY/DBwQcyYytyV/YkbJG6ZzYWHZEz6RKT/i6+QZQSwcI/O97stYAAAAXAQAAUEsDBBQACAAIAGRyfF0AAAAAAAAAAAAAAAA5AAAAemdtaW5pLWNpLW5hdGl2ZS13cml0ZXItYi00NjE1MzkzNjcxOS1zZXR1cC1wcmVmbGlnaHQudHh0RY09D8IgFEV3/k1TrenAgHBRIgF8PKqd3uRX4mCM/z+mcXC8OefkUksSnF4N3bof+2HTjaqy2UG/3pfr83G7f5bNreoTBQbJViq4Famci7LZ4Q+S4TBB7B72kBuLKYXyZKI4Cp5/BeHYUHn5bGkCBR/gVEiVTYwC72FZp7zYhhhOEZhmTTBOcoqzEGxONkRIykLAGbYx1BdQSwcIRiIl+ZgAAADIAAAAUEsBAi0DFAAIAAgAZHJ8Xfzve7LWAAAAFwEAADoAAAAAAAAAAAAgALaBAAAAAHpnbWluaS1jaS1uYXRpdmUtd3JpdGVyLWItNDYxNTM5MzY3MTktc2V0dXAtcHJlZmxpZ2h0Lmpzb25QSwECLQMUAAgACABkcnxdRiIl+ZgAAADIAAAAOQAAAAAAAAAAACAAtoE+AQAAemdtaW5pLWNpLW5hdGl2ZS13cml0ZXItYi00NjE1MzkzNjcxOS1zZXR1cC1wcmVmbGlnaHQudHh0UEsFBgAAAAACAAIAzwAAAD0CAAAAAA==','base64');
+const historical2=Buffer.from('UEsDBBQACAAIAL2DfF0AAAAAAAAAAAAAAABPAAAAemdtaW5pLWNpLW5hdGl2ZS13cml0ZXItYi00NjE2NTI4NTk4My0zMTBjODAzNS03Y2JiLTQxNTgtYWZkZS1mNzU5YTk1Yzg1MmIuanNvbm2PXWvCMBSG7/0VJdcrWDVavdM2aqBrJK37uglpckShti5JB2Psv49aGSpe5j3P++Scn57nIav2cJRo5qGP1TNNqdhE4pXTnHCRsS2PiFgITrJtkouXAD21FdNUVLeN0TgY40GIp+Gwm0jn4HhyaOYFHQmfDVjX0cOgr8L+EPsTVRT+KMChL3ca/N0ET+UUqxAPik5jnXSNbTuXTRZiw8kyoat1LrKcbTpM1RpuoGiexjSe50TEnC6vUVs3RkG2bw+tmrI8h8eu//8uayVLVpXf12EhLaxB6utMyUoftHSQPdTK6rAD67K9HODxvSs3AOxwozsZOEkD+uGo/oJKVudP7mwGnGlXRZzMY8HS5F1wErE0ogkRKROckDcSbXOCer+9P1BLBwik2oFVIwEAAOwBAABQSwMEFAAIAAgAvYN8XQAAAAAAAAAAAAAAAE4AAAB6Z21pbmktY2ktbmF0aXZlLXdyaXRlci1iLTQ2MTY1Mjg1OTgzLTMxMGM4MDM1LTdjYmItNDE1OC1hZmRlLWY3NTlhOTVjODUyYi50eHRFjsFqxCAUAO/+S8BEn5qDB5u8dKWpbo2yuycxuv7/J5RAoecZhgn4k/CI2a6ajbQqymCQ9TwHPoIaSm/voUuYywxVwXSSkNzlcjEKmBTMipEjmpgO/Qg2Ysgf+R5w2+3nLeYj+jtZ/Ir/cDFutauJmNdgtz/l2zi7XRfHzUwgdOUdFKeqcyZol42yc64M5tqKVPXNBZ0q57Ip0fsIpQFTtZ0gm5poqa2Qw6ew4JXTzjsku1/Mnr3bXzq5L+cfjgSM4aWdzwHxiUuKSH4BUEsHCOHM0HrNAAAADAEAAFBLAQItAxQACAAIAL2DfF2k2oFVIwEAAOwBAABPAAAAAAAAAAAAIAC2gQAAAAB6Z21pbmktY2ktbmF0aXZlLXdyaXRlci1iLTQ2MTY1Mjg1OTgzLTMxMGM4MDM1LTdjYmItNDE1OC1hZmRlLWY3NTlhOTVjODUyYi5qc29uUEsBAi0DFAAIAAgAvYN8XeHM0HrNAAAADAEAAE4AAAAAAAAAAAAgALaBoAEAAHpnbWluaS1jaS1uYXRpdmUtd3JpdGVyLWItNDYxNjUyODU5ODMtMzEwYzgwMzUtN2NiYi00MTU4LWFmZGUtZjc1OWE5NWM4NTJiLnR4dFBLBQYAAAAAAgACAPkAAADpAgAAAAA=','base64');
+test('real historical Receiver artifacts pass ZIP digest and expose their receipt outcomes',()=>{
+ const a=parseNativeWriterBArtifactZip({runId:'46153936719',zipBytes:historical1,expectedSize:802,expectedDigest:'sha256:d4612c3ac652434b965e1e367940ec3f800c189985a4a654a1de6162a6c9a108'});
+ assert.equal(a.archiveDigestVerified,true);assert.equal(a.state,'PAIR_CONSISTENT_DIAGNOSTICS_BOUNDED');
+ const b=parseNativeWriterBArtifactZip({runId:'46165285983',zipBytes:historical2,expectedSize:1016,expectedDigest:'sha256:af7b9b1c8fb5067824cc791278f693d5d5fb5b059ab68a0d1307d9d77f6e5437'});
+ assert.equal(b.archiveDigestVerified,true);assert.equal(b.state,'EVIDENCE_UNVERIFIED');assert.equal(b.reason,'JSON_TXT_MISMATCH');
+});
