@@ -41,6 +41,7 @@ test('owner public issue becomes a read-only candidate and never a PC authorizat
   assert.equal(r.selfHostedAuthorized,false);
   assert.equal(r.controllerBAuthorized,false);
   assert.equal(r.approvalVerified,false);
+  assert.deepEqual(r.approvalAdvisory,{decision:'DENY',reason:'A_SCOPE_OR_EVIDENCE_MISMATCH',executionCount:0,missingEvidence:['installedHostRegistration','installedPolicyHashMatch']});
   assert.equal(r.operationalWrites,0);
   assert.equal(JSON.stringify(r).includes(s.event.issue.body),false);
 });
