@@ -6,7 +6,7 @@ import {requireHandoffCheckoutScope,requireStopped,requireNoReplacement,requireR
   priorRuntimeFiles,nextRuntimeFiles,requireSixToSevenContract,requireSevenToSevenContract,
   requireHandoffApproval,approvedRuntimeChanges,approvedHandoffCiPolicy,approvedPolicyOnlyHandoff,handoffFilePlan,
   requireDirectInstalledFiles,verifyHandoffBackupSnapshot,requireNoUnfinishedHandoff,requireOwnedInstallGuard,requireRollbackWindow,
-  requireOriginalStartupBytes,preserveRollbackReservation}from'../tools/handoff-maintenance.mjs';
+  requireOriginalStartupBytes,prewriteBackupFailureReceipt,preserveRollbackReservation}from'../tools/handoff-maintenance.mjs';
 import {sourceFiles as bootstrapFiles}from'../tools/bootstrap-maintenance.mjs';
 import {maintenanceOriginFiles}from'../tools/update.mjs';
 import {acquireMaintenanceLock}from'../tools/maintenance-lock.mjs';
@@ -282,6 +282,25 @@ test('seven-to-seven rejects symlinks, hardlinks and parent aliases even with ma
  fs.symlinkSync(realParent,linkedParent,process.platform==='win32'?'junction':'dir');
  assert.throws(()=>requireDirectInstalledFiles(path.join(linkedParent,'receiver'),
   ['tools/update.mjs']),/HANDOFF_PATH_ALIAS/);
+});
+test('failed pre-write backup verification returns a durable recovery-required receipt',()=>{
+ const receipt=prewriteBackupFailureReceipt({
+  targetSha:'a'.repeat(40),installedShaBefore:'b'.repeat(40),
+  backup:'E:/ZGmini/automation/pc-maintenance/backups/handoff-'+ 'a'.repeat(40),
+  cause:'ENOSPC'
+ });
+ assert.equal(receipt.schema,'ZGMINI_MAINTENANCE_HANDOFF_RESULT_V1');
+ assert.equal(receipt.targetSha,'a'.repeat(40));
+ assert.equal(receipt.installedShaBefore,'b'.repeat(40));
+ assert.equal(receipt.status,'RECOVERY_REQUIRED');
+ assert.equal(receipt.code,'HANDOFF_BACKUP_NOT_VERIFIED');
+ assert.equal(receipt.recoveryState,'PRIOR_RECEIVER_STOPPED_BACKUP_NOT_PROVEN');
+ assert.equal(receipt.backupFailure,'ENOSPC');
+ const sanitized=prewriteBackupFailureReceipt({
+  targetSha:'a'.repeat(40),installedShaBefore:'b'.repeat(40),
+  backup:'safe',cause:'C:/Users/operator/private/path'
+ });
+ assert.equal(sanitized.backupFailure,'BACKUP_VERIFICATION_UNKNOWN');
 });
 function backupFixture(){
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'zgmini-handoff-backup-'));
