@@ -207,7 +207,7 @@ test('next generation preserves predecessor evidence and remains review only',()
   ['wrong workflow blob',x=>{x.workflow.sha='0'.repeat(40)}],
   ['wrong source head',x=>{x.run.head_sha='0'.repeat(40)}],
   ['wrong workflow ref',x=>{x.workflow.ref='0'.repeat(40)}],
-  ['wrong PR head',x=>{x.run.pull_requests[0].head.sha='0'.repeat(40)}],
+  ['wrong PR repository',x=>{x.run.pull_requests[0].head.repo.id=1}],
   ['wrong PR base',x=>{x.run.pull_requests[0].base.ref='dev'}],
   ['non-success run',x=>{x.run.conclusion='failure'}],
   ['wrong event',x=>{x.run.event='workflow_dispatch'}]
