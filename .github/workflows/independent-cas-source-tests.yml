@@ -16,4 +16,4 @@ jobs:
         with:
           persist-credentials: false
       - name: Run fixed source tests
-        run: node --test tests/independent-cas-contract.test.mjs tests/independent-cas-installed-bytes.test.mjs
+        run: node --test tests/independent-cas-*.test.mjs
