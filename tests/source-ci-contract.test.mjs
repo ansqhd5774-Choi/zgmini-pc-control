@@ -99,7 +99,7 @@ import {verifyRegressionArtifactEvidence} from '../ci-approval/source-ci-contrac
 const artifactNow=Date.parse('2026-11-29T12:00:00Z');
 const artifactRun={id:77,run_attempt:1,head_sha:'a'.repeat(40),status:'completed',conclusion:'success',repository:{full_name:'ansqhd5774-Choi/zgmini-pc-control'}};
 const artifactSummary={schema:'zgmini.regression-evidence.v1',repository:'ansqhd5774-Choi/zgmini-pc-control',commit:artifactRun.head_sha,runId:77,runAttempt:1,testContractSha256:'b'.repeat(64),conclusion:'success'};
-const artifactMeta={id:99,name:'regression-evidence-77-1',expired:false,expires_at:'2026-12-29T00:00:00Z'};
+const artifactMeta={id:99,name:'regression-evidence-77-1',expired:false,expires_at:'2026-12-29T00:00:00Z',workflow_run:{id:77,head_sha:artifactRun.head_sha}};
 const artifactArgs={summary:artifactSummary,artifact:artifactMeta,run:artifactRun,repository:artifactSummary.repository,headSha:artifactRun.head_sha,testContractSha256:artifactSummary.testContractSha256,now:artifactNow};
 test('regression artifact is reusable only for exact successful run, head and contract',()=>assert.equal(verifyRegressionArtifactEvidence(artifactArgs),true));
 for(const [name,change] of Object.entries({
@@ -133,4 +133,14 @@ test('regression test contract digest has one authoritative file list',async()=>
 test('artifact metadata must bind exact run HEAD, not merely Run ID',()=>{
  assert.equal(verifyRegressionArtifactEvidence({...artifactArgs,artifact:{...artifactMeta,workflow_run:{id:77,head_sha:'c'.repeat(40)}}}),false);
  assert.equal(verifyRegressionArtifactEvidence({...artifactArgs,artifact:{...artifactMeta,workflow_run:{id:77,head_sha:artifactRun.head_sha}}}),true);
+});
+
+test('reviewed workflow uses verified Git blob bytes without a manually duplicated SHA pin',async()=>{
+ const {REVIEWED_CANDIDATE_SOURCE_CI:c,verifyCandidateSourceEvidence}=await import('../ci-approval/source-ci-contract.mjs');
+ const bytes=Buffer.from('workflow from immutable commit');
+ Object.defineProperty(bytes,'gitBlobVerified',{value:true});
+ const x={...evidence,contract:{...c,requiredJobs:evidence.contract.requiredJobs},workflowBytes:bytes};
+ assert.equal('workflowSha256' in c,false);
+ assert.equal(verifyCandidateSourceEvidence(x),true);
+ assert.equal(verifyCandidateSourceEvidence({...x,workflowBytes:Buffer.from('unverified') }),false);
 });
