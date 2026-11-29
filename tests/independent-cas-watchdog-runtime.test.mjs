@@ -38,7 +38,6 @@ test('truncated issue inventory fails closed',()=>{
 });
 
 import fs from 'node:fs';
-import path from 'node:path';
 test('watchdog verifies the pinned CAS bundle before dynamically loading CAS modules',()=>{
  const source=fs.readFileSync(new URL('../tools/runner-watchdog.mjs',import.meta.url),'utf8');
  assert.doesNotMatch(source,/^import\\s+\\{\\s*pollIndependentCasReadOnly\\s*\\}\\s+from\\s+['"]\\.\\/independent-cas-watchdog-runtime\\.mjs['"]/m);
