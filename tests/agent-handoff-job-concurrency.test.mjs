@@ -70,8 +70,8 @@ test('no new triggers, runner, provider operations or permissions are introduced
     assert.doesNotMatch(yaml,/\bsecrets\.|\bwrangler\b|\bnpm install\b/);
     assert.ok(yaml.includes('github.repository =='));
     if(file==='agent-handoff-wide-scout.yml'){
-      assert.ok(yaml.includes(\"github.repository_id == '1442936296'\"));
-      assert.ok(yaml.includes(\"github.repository_owner_id == '327938088'\"));
+      assert.ok(yaml.includes("github.repository_id == '1442936296'"));
+      assert.ok(yaml.includes("github.repository_owner_id == '327938088'"));
       assert.doesNotMatch(yaml,/github[.]event[.]repository[.](?:private|id|owner[.]id)/,
         'scheduled events do not provide a repository webhook payload');
     }else{
