@@ -6,6 +6,14 @@ import {fileURLToPath} from 'node:url';
 import {nextRuntimeFiles,requireDirectInstalledFiles,requireNoUnfinishedHandoff,requireOriginalStartupBytes,requireReceiverOrigin,requireCurrentReceiverIdentity} from './handoff-maintenance.mjs';
 
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
+function sameCheckoutTextBlob(checkoutBytes,blobBytes){
+ if(checkoutBytes.equals(blobBytes))return true;
+ const checkoutText=checkoutBytes.toString('utf8');
+ const blobText=blobBytes.toString('utf8');
+ if(!Buffer.from(checkoutText,'utf8').equals(checkoutBytes)
+  ||!Buffer.from(blobText,'utf8').equals(blobBytes)||blobText.includes('\\r'))return false;
+ return checkoutText.replace(/\\r\\n/g,'\\n')===blobText;
+}
 const sha40=v=>typeof v==='string'&&/^[a-f0-9]{40}$/.test(v);
 const sha64=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
 const root='E:/ZGmini/automation/pc-maintenance';
@@ -319,7 +327,7 @@ export function inspectPreHandoff({
   git(['merge-base','--is-ancestor',approvedTargetSourceSha,'HEAD']);
   if(git(['status','--porcelain','--',...approvalKeys,approvalManifestPath]).toString().trim())
    return unknown('APPROVED_CHECKOUT_SCOPE_DIRTY');
-  if(!git(['show','HEAD:'+approvalManifestPath]).equals(approvalBytes))
+  if(!sameCheckoutTextBlob(approvalBytes,git(['show','HEAD:'+approvalManifestPath])))
    return unknown('APPROVAL_CHECKOUT_BYTES_MISMATCH');
   for(const rel of approvalKeys){
    requireDirectInstalledFiles(repoRoot,[rel],io);
@@ -340,7 +348,7 @@ export function inspectPreHandoff({
    &&approvalKeys.every(rel=>priorFiles[rel]===approvedHandoffSourceHashes[rel]);
   if(priorApproval?.schema!=='ZGMINI_MAINTENANCE_HANDOFF_V2'||priorApproval.approved!==true
    ||priorApproval.targetSha!==approvedInstalledSourceSha||!samePriorPolicy||!samePriorFiles
-   ||!git(['show','HEAD:'+priorApprovalPath]).equals(priorApprovalBytes))
+   ||!sameCheckoutTextBlob(priorApprovalBytes,git(['show','HEAD:'+priorApprovalPath])))
    return unknown('HISTORICAL_PRIOR_INSTALL_APPROVAL_MISMATCH');
   result.sourceVerified=true;
   requireDirectInstalledFiles(rootPath,['MAINTENANCE_INSTALL.json',...nextRuntimeFiles],io);
