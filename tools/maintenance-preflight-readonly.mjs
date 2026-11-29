@@ -10,8 +10,8 @@ const sha40=v=>typeof v==='string'&&/^[a-f0-9]{40}$/.test(v);
 const sha64=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
 const root='E:/ZGmini/automation/pc-maintenance';
 const approvedInstalledSourceSha='e588d2f42e49d5cad734ce6137ada510387810d4';
-const approvedTargetSourceSha='3bef39966e43994152950dd821c24871cd83a1bc';
-const approvedPriorWorkflowBlobSha='096ed86c8ce75bc5a3a71d638ea57606d6b1d820';
+
+
 const approvedControllerBPolicy=Object.freeze({
  schema:'ZGMINI_CI_CONTROLLER_B_INSTALLED_POLICY_V2',
  enabled:true,
@@ -39,8 +39,8 @@ export function requireApprovedInstallIdentity(manifest){
  const files=manifest?.files;
  const sameFiles=files&&Object.keys(files).length===nextRuntimeFiles.length
   &&nextRuntimeFiles.every(rel=>files[rel]===approvedRuntimeHashes[rel]);
- if(manifest?.sourceSha!==approvedTargetSourceSha)
-  throw Error('APPROVED_TARGET_SOURCE_SHA_MISMATCH');
+ if(manifest?.sourceSha!==approvedInstalledSourceSha)
+  throw Error('APPROVED_INSTALLED_SOURCE_SHA_MISMATCH');
  if(!samePolicy)throw Error('APPROVED_CONTROLLER_B_POLICY_MISMATCH');
  if(!sameFiles)throw Error('APPROVED_RUNTIME_FILE_PIN_MISMATCH');
  return true;
@@ -81,7 +81,7 @@ export function resolveBackupPath(rootPath,io=fs){
   const bytes=io.readFileSync(manifestPath);
   if(bytes.length!==stat.size)return null;
   const manifest=JSON.parse(bytes.toString('utf8'));
-  if(manifest.schema!=='ZGMINI_PC_MAINTENANCE_INSTALL_V1'||manifest.sourceSha!==approvedTargetSourceSha)return null;
+  if(manifest.schema!=='ZGMINI_PC_MAINTENANCE_INSTALL_V1'||manifest.sourceSha!==approvedInstalledSourceSha)return null;
   requireDirectInstalledFiles(rootPath,['MAINTENANCE_INSTALL.json'],io);
   if(!io.readFileSync(manifestPath).equals(bytes))return null;
   return path.join(rootPath,'backups','handoff-'+manifest.sourceSha);
