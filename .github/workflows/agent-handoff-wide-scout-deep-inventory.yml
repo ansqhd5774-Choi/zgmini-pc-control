@@ -46,8 +46,10 @@ jobs:
             gh run download $prior.databaseId --name wide-scout-checkpoint --dir $destination 2>$null
             if ($LASTEXITCODE -eq 0 -and (Test-Path (Join-Path $destination 'wide-scout-checkpoint.json'))) {
               Copy-Item (Join-Path $destination 'wide-scout-checkpoint.json') (Join-Path $env:GITHUB_WORKSPACE 'wide-scout-checkpoint.json') -Force
-              break
             }
+            # Only the latest completed run is authoritative. Never resurrect
+            # an older incomplete checkpoint after a newer complete run.
+            break
           }
       - name: Read-only seven-day inventory with hard API budget
         env:
