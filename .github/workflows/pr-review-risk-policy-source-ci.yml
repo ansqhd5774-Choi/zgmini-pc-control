@@ -22,3 +22,8 @@ jobs:
         with:
           node-version: '22'
       - run: node --test tests/pr-review-risk.test.mjs
+      - name: Observe live PR risk (advisory only)
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          node --input-type=module -e 'import {observePullRequestRisk} from "./ci-approval/pr-review-risk.mjs"; const result=await observePullRequestRisk({repository:"ansqhd5774-Choi/zgmini-pc-control",number:Number(process.env.PR_NUMBER)}); console.log(JSON.stringify(result));'
