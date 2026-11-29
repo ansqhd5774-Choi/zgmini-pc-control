@@ -44,7 +44,8 @@ test('approved-source execution remains hash-gated and workspace-scoped', () => 
   assert.match(commonTests, /host\.approvedSources\?\.\[request\.sourceSha\]/);
   assert.match(commonTests, /host\.approvedSources\?\.\[request\.sourceSha\]/);
   assert.match(commonTests, /host\.approvedSources\?\.\[request\.sourceSha\]/);
-  assert.doesNotMatch(commonTests, /CLOUDFLARE_API_TOKEN|ZGMINI_DATA_ROOT/);
+  assert.doesNotMatch(commonTests, /CLOUDFLARE_API_TOKEN/);
+  assert.match(commonTests, /ZGMINI_DATA_ROOT:path\.join\(tmp,'fixture-data'\)/);
 
   const shadow = block('theme-platform-shadow-readonly');
   assert.match(shadow, /runApprovedShadowReadOnly\(\{request,host,dataRoot\}\)/);
