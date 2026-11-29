@@ -5,7 +5,7 @@ import path from 'node:path';
 import os from 'node:os';
 import {createHash} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
-import {inspect,inspectPreHandoff,identifyWindowsReceiver,inspectAcl,resolveBackupPath,requireApprovedInstallIdentity} from '../tools/maintenance-preflight-readonly.mjs';
+import {inspect,inspectPreHandoff,identifyWindowsReceiver,inspectAcl,resolveBackupPath,requireApprovedInstallIdentity,approvedMaintenanceAclPolicy,approvedMaintenanceAclPolicySha256} from '../tools/maintenance-preflight-readonly.mjs';
 import {nextRuntimeFiles} from '../tools/handoff-maintenance.mjs';
 const hash=b=>createHash('sha256').update(b).digest('hex');
 function fixture(fn){
@@ -85,24 +85,68 @@ test('backup snapshot verifies prior generation against archived manifest and ta
 }));
 test('backup drift rejected',()=>fixture(root=>{const dir=path.join(root,'backup');fs.mkdirSync(dir);const snapshot={};for(const rel of [...nextRuntimeFiles,'MAINTENANCE_INSTALL.json','startup.vbs']){const p=path.join(dir,rel);fs.mkdirSync(path.dirname(p),{recursive:true});fs.writeFileSync(p,rel);snapshot[rel]=hash(rel)}fs.writeFileSync(path.join(dir,'SNAPSHOT.json'),JSON.stringify(snapshot));fs.appendFileSync(path.join(dir,nextRuntimeFiles[0]),'drift');assert.equal(inspect(root,fs,null,null,dir).backupVerified,false)}));
 
-test('ACL observation covers maintenance files and Startup without claiming policy approval',()=>fixture(root=>{
+test('ACL policy verifies exact principal rights and inheritance on all 14 targets',()=>fixture(root=>{
  for(const rel of ['receivers','leases','backups'])fs.mkdirSync(path.join(root,rel),{recursive:true});
- const startup=path.join(root,'startup.vbs');
- const calls=[];
+ const startup=path.join(root,'startup.vbs'),calls=[];
  const x=inspectAcl(root,'win32',(exe,args,opts)=>{
   calls.push({exe,args,opts});
-  return args[0]+'\n BUILTIN\\Administrators:(F)\r\n';
+  const rawPath=args[0],normal=path.win32.normalize(rawPath);
+  const label=rawPath===root?'.':rawPath===startup?'startup:ZGMINI_PC_MAINTENANCE.vbs':path.relative(root,rawPath).replace(/\\/g,'/');
+  const rule=approvedMaintenanceAclPolicy.targets.find(item=>item.label===label);
+  assert.ok(rule,label);
+  return normal+' '+rule.aces.join('\r\n')+'\r\n1 파일을 처리했으며 0 파일은 처리하지 못했습니다.\r\n';
  },startup,fs);
- assert.equal(x.status,'ACL_OBSERVED_POLICY_UNVERIFIED');
- assert.equal(x.aclVerified,false);
- assert.equal(x.entries.length,5+1+nextRuntimeFiles.length+1);
- assert.equal(x.entries[0].path,'.');
- assert.equal(x.entries[5].path,'MAINTENANCE_INSTALL.json');
- assert.ok(x.entries.some(e=>e.path==='tools/maintenance-agent.mjs'));
- assert.ok(x.entries.some(e=>e.path==='startup:ZGMINI_PC_MAINTENANCE.vbs'));
- assert.ok(x.entries.every(e=>e.sha256===hash(Buffer.from('BUILTIN\\Administrators:(F)'))));
- assert.equal(calls.length,x.entries.length);
+ assert.equal(x.status,'ACL_POLICY_VERIFIED',JSON.stringify(x));
+ assert.equal(x.aclVerified,true);
+ assert.equal(x.policySha256,approvedMaintenanceAclPolicySha256);
+ assert.equal(x.entries.length,14);
+ assert.equal(calls.length,14);
  assert.ok(calls.every(c=>c.exe.endsWith('icacls.exe')&&c.opts.windowsHide===true&&c.opts.timeout===10000));
+}));
+test('ACL policy rejects an added Everyone Full Control ACE',()=>fixture(root=>{
+ for(const rel of ['receivers','leases','backups'])fs.mkdirSync(path.join(root,rel),{recursive:true});
+ const startup=path.join(root,'startup.vbs');
+ const x=inspectAcl(root,'win32',(exe,args)=>{
+  const rawPath=args[0],normal=path.win32.normalize(rawPath);
+  const label=rawPath===root?'.':rawPath===startup?'startup:ZGMINI_PC_MAINTENANCE.vbs':path.relative(root,rawPath).replace(/\\/g,'/');
+  const rule=approvedMaintenanceAclPolicy.targets.find(item=>item.label===label);
+  const aces=[...rule.aces];
+  if(label==='leases')aces.push('Everyone:(I)(OI)(CI)(F)');
+  return normal+' '+aces.join('\r\n')+'\r\n1 파일을 처리했으며 0 파일은 처리하지 못했습니다.\r\n';
+ },startup,fs);
+ assert.equal(x.status,'ACL_POLICY_MISMATCH');
+ assert.equal(x.aclVerified,false);
+ assert.deepEqual(x.mismatches.map(x=>x.path),['leases']);
+}));
+test('ACL policy rejects a broadened CodexSandboxUsers Startup right',()=>fixture(root=>{
+ for(const rel of ['receivers','leases','backups'])fs.mkdirSync(path.join(root,rel),{recursive:true});
+ const startup=path.join(root,'startup.vbs');
+ const x=inspectAcl(root,'win32',(exe,args)=>{
+  const rawPath=args[0],normal=path.win32.normalize(rawPath);
+  const label=rawPath===root?'.':rawPath===startup?'startup:ZGMINI_PC_MAINTENANCE.vbs':path.relative(root,rawPath).replace(/\\/g,'/');
+  const rule=approvedMaintenanceAclPolicy.targets.find(item=>item.label===label);
+  const aces=rule.aces.map(ace=>label==='startup:ZGMINI_PC_MAINTENANCE.vbs'
+   ?ace.replace(':(I)(OI)(CI)(RX)',':(I)(OI)(CI)(F)'):ace);
+  return normal+' '+aces.join('\r\n')+'\r\n1 파일을 처리했으며 0 파일은 처리하지 못했습니다.\r\n';
+ },startup,fs);
+ assert.equal(x.status,'ACL_POLICY_MISMATCH');
+ assert.equal(x.aclVerified,false);
+ assert.deepEqual(x.mismatches.map(x=>x.path),['startup:ZGMINI_PC_MAINTENANCE.vbs']);
+}));
+test('ACL policy rejects missing SYSTEM and changed inheritance',()=>fixture(root=>{
+ for(const rel of ['receivers','leases','backups'])fs.mkdirSync(path.join(root,rel),{recursive:true});
+ const startup=path.join(root,'startup.vbs');
+ const x=inspectAcl(root,'win32',(exe,args)=>{
+  const rawPath=args[0],normal=path.win32.normalize(rawPath);
+  const label=rawPath===root?'.':rawPath===startup?'startup:ZGMINI_PC_MAINTENANCE.vbs':path.relative(root,rawPath).replace(/\\/g,'/');
+  const rule=approvedMaintenanceAclPolicy.targets.find(item=>item.label===label);
+  let aces=[...rule.aces];
+  if(label==='tools')aces=aces.filter(ace=>!ace.startsWith('NT AUTHORITY\\SYSTEM:'));
+  if(label==='backups')aces=aces.map(ace=>ace.replace('(I)(OI)(CI)(F)','(OI)(CI)(F)'));
+  return normal+' '+aces.join('\r\n')+'\r\n1 파일을 처리했으며 0 파일은 처리하지 못했습니다.\r\n';
+ },startup,fs);
+ assert.equal(x.status,'ACL_POLICY_MISMATCH');
+ assert.deepEqual(x.mismatches.map(x=>x.path),['tools','backups']);
 }));
 test('ACL query failure never grants access',()=>{assert.equal(inspectAcl('E:/ZGmini/automation/pc-maintenance','win32',()=>{throw Error('denied')}).status,'ACL_QUERY_UNAVAILABLE');assert.equal(inspectAcl('/tmp','linux').aclVerified,false)});
 
@@ -246,9 +290,9 @@ function priorFixture(fn){
   fn({root,repoRoot,startupPath,manifest,owner,proof,git});
  }finally{fs.rmSync(root,{recursive:true,force:true});}
 }
-const inertAcl=()=>({status:'ACL_OBSERVED_POLICY_UNVERIFIED',aclVerified:false,
- entries:['.','tools','receivers','leases','backups','MAINTENANCE_INSTALL.json',
-  ...nextRuntimeFiles,'startup:ZGMINI_PC_MAINTENANCE.vbs'].map(path=>({path,sha256:'a'.repeat(64)}))});
+const inertAcl=()=>({status:'ACL_POLICY_VERIFIED',aclVerified:true,
+ policySha256:approvedMaintenanceAclPolicySha256,
+ entries:approvedMaintenanceAclPolicy.targets.map(item=>({path:item.label,sha256:'a'.repeat(64),aceCount:item.aces.length}))});
 test('pre-handoff observes the exact prior generation without authorizing writes',()=>priorFixture(x=>{
  const result=inspectPreHandoff({rootPath:x.root,repoRoot:x.repoRoot,platform:'win32',
   env:{},startupPath:x.startupPath,
@@ -292,7 +336,7 @@ test('pre-handoff accepts CRLF approval worktree bytes when Git clean-filter blo
  assert.equal(result.status,'PRE_HANDOFF_READY',JSON.stringify(result));
  assert.equal(result.executionAuthorized,false);
  assert.equal(result.operationalWrites,0);
- assert.equal(result.aclVerified,false);
+ assert.equal(result.aclVerified,true);
 }));
 
 test('pre-handoff rejects target approval blob identity mismatch',()=>priorFixture(x=>{
@@ -399,6 +443,17 @@ test('pre-handoff rejects active install lease',()=>priorFixture(x=>{
   alive:()=>true,readGroups:()=> 'S-1-16-8192',git:x.git,acl:inertAcl});
  assert.equal(result.status,'STATE_UNKNOWN');
  assert.equal(result.reason,'ACTIVE_LEASE_OR_RECOVERY_MARKER');
+}));
+test('pre-handoff blocks an exact ACL policy mismatch',()=>priorFixture(x=>{
+ const result=inspectPreHandoff({rootPath:x.root,repoRoot:x.repoRoot,platform:'win32',
+  env:{},startupPath:x.startupPath,identify:()=>'',alive:()=>true,
+  readGroups:()=> 'S-1-16-8192',git:x.git,
+  acl:()=>({status:'ACL_POLICY_MISMATCH',aclVerified:false,policySha256:approvedMaintenanceAclPolicySha256,
+   entries:[],mismatches:[{path:'leases'}]})});
+ assert.equal(result.status,'STATE_UNKNOWN');
+ assert.equal(result.reason,'ACL_POLICY_MISMATCH');
+ assert.equal(result.executionAuthorized,false);
+ assert.equal(result.operationalWrites,0);
 }));
 test('pre-handoff blocks when ACL observations are unavailable',()=>priorFixture(x=>{
  const result=inspectPreHandoff({rootPath:x.root,repoRoot:x.repoRoot,platform:'win32',
