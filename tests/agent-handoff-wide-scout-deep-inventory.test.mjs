@@ -5,7 +5,7 @@ import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {
   DEEP_INVENTORY_POLICY, SCHEDULE_MONITOR_WORKFLOWS,
-  readWorkflowStates, collectSevenDayInventory, createInventoryCheckpoint, validateInventoryCheckpoint, serializeInventoryCheckpoint, restoreInventoryCheckpoint, readRemainingApiBudget, assertApiBudget
+  readWorkflowStates, collectSevenDayInventory, createInventoryCheckpoint, validateInventoryCheckpoint, serializeInventoryCheckpoint, restoreInventoryCheckpoint, readRemainingApiBudget, assertApiBudget, retryDelayMs
 } from '../agent-handoff/wide-scout-deep-inventory.mjs';
 
 const now = Date.parse('2026-11-29T04:00:00Z');
@@ -323,6 +323,14 @@ test('rate limit header accepts only nonnegative safe integers', () => {
     const headers = {get: name => { assert.equal(name, 'x-ratelimit-remaining'); return raw; }};
     assert.equal(readRemainingApiBudget(headers), expected);
   }
+});
+
+test('Retry-After is honored without shortening server-requested delays', () => {
+  assert.equal(retryDelayMs('1', 1), 1000);
+  assert.equal(retryDelayMs('6', 2), 6000);
+  assert.equal(retryDelayMs('30', 3), 30000);
+  assert.equal(retryDelayMs('0', 1), 250);
+  assert.equal(retryDelayMs(null, 2), 500);
 });
 
 test('rate reserve blocks requests at or below threshold', () => {
