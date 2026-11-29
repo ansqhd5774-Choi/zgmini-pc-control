@@ -325,12 +325,16 @@ test('rate limit header accepts only nonnegative safe integers', () => {
   }
 });
 
-test('Retry-After is honored without shortening server-requested delays', () => {
-  assert.equal(retryDelayMs('1', 1), 1000);
-  assert.equal(retryDelayMs('6', 2), 6000);
-  assert.equal(retryDelayMs('30', 3), 30000);
-  assert.equal(retryDelayMs('0', 1), 250);
-  assert.equal(retryDelayMs(null, 2), 500);
+test('Retry-After honors delta-seconds, HTTP-date and zero without shortening server delays', () => {
+  const now = Date.parse('2026-11-29T14:00:00Z');
+  assert.equal(retryDelayMs('1', 1, now), 1000);
+  assert.equal(retryDelayMs('6', 2, now), 6000);
+  assert.equal(retryDelayMs('30', 3, now), 30000);
+  assert.equal(retryDelayMs('0', 1, now), 0);
+  assert.equal(retryDelayMs('Wed, 29 Nov 2026 14:00:30 GMT', 2, now), 30000);
+  assert.equal(retryDelayMs('Wed, 29 Nov 2026 13:59:30 GMT', 2, now), 0);
+  assert.equal(retryDelayMs('not-a-date', 2, now), 500);
+  assert.equal(retryDelayMs(null, 2, now), 500);
 });
 
 test('rate reserve blocks requests at or below threshold', () => {
