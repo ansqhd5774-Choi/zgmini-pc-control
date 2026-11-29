@@ -115,3 +115,10 @@ for(const [name,change] of Object.entries({
  missingExpiry:{artifact:{id:99,name:artifactMeta.name,expired:false}},
  expiredTimestamp:{artifact:{...artifactMeta,expires_at:'2026-11-29T11:59:59Z'}}
 }))test('reject artifact '+name,()=>assert.equal(verifyRegressionArtifactEvidence({...artifactArgs,...change}),false));
+
+test('regression evidence serializes run identity as JSON numbers',async()=>{
+ const {readFileSync}=await import('node:fs');
+ const workflow=readFileSync(new URL('../.github/workflows/intake-focused-regression.yml',import.meta.url),'utf8');
+ assert.match(workflow,/runId:Number\(process\.env\.GITHUB_RUN_ID\)/);
+ assert.match(workflow,/runAttempt:Number\(process\.env\.GITHUB_RUN_ATTEMPT\)/);
+});
