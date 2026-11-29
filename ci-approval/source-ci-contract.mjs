@@ -143,7 +143,7 @@ export function verifyRegressionArtifactEvidence({summary,artifact,run,repositor
  return true;
 }
 
-export async function readAndVerifyRegressionArtifactEvidence({runId,headSha,repository=CONTROL_REPOSITORY,readRun,readArtifact,readSummary,readTestContractSha256,now=Date.now()}={}){
+export async function readAndVerifyRegressionArtifactEvidence({runId,headSha,repository='ansqhd5774-Choi/zgmini-pc-control',readRun,readArtifact,readSummary,readTestContractSha256,now=Date.now()}={}){
  if(!Number.isSafeInteger(runId)||runId<=0||typeof readRun!=='function'||typeof readArtifact!=='function'||typeof readSummary!=='function'||typeof readTestContractSha256!=='function')return false;
  try{
   const run=await readRun(runId);
