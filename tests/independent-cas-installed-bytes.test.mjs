@@ -29,4 +29,22 @@ test('startup drift rejected',t=>{const f=fixture(t);fs.appendFileSync(f.startup
 test('missing runtime rejected',t=>{const f=fixture(t);fs.unlinkSync(path.join(f.root,files[0]));assert.equal(inspectInstalledBytes(f).manifestSha256,null);});
 test('extra manifest file rejected',t=>{const f=fixture(t);f.manifest.files.extra='a'.repeat(64);fs.writeFileSync(f.manifestPath,JSON.stringify(f.manifest));assert.equal(inspectInstalledBytes(f).manifestSha256,null);});
 test('malformed manifest rejected',t=>{const f=fixture(t);fs.writeFileSync(f.manifestPath,'{');assert.equal(inspectInstalledBytes(f).manifestSha256,null);});
+test('runtime drift during Startup observation is rejected after the second read',t=>{
+ const f=fixture(t),runtimePath=path.join(f.root,files[0]);let changed=false;
+ const io={lstatSync:fs.lstatSync,readFileSync(p,...args){
+  const bytes=fs.readFileSync(p,...args);
+  if(p===f.startup&&!changed){changed=true;fs.appendFileSync(runtimePath,'late-drift');}
+  return bytes;
+ }};
+ assert.equal(inspectInstalledBytes({...f,io}).manifestSha256,null);
+});
+test('Startup drift during final runtime reread is rejected',t=>{
+ const f=fixture(t),runtimePath=path.join(f.root,files[0]);let reads=0;
+ const io={lstatSync:fs.lstatSync,readFileSync(p,...args){
+  const bytes=fs.readFileSync(p,...args);
+  if(p===runtimePath&&++reads===2)fs.appendFileSync(f.startup,'late-drift');
+  return bytes;
+ }};
+ assert.equal(inspectInstalledBytes({...f,io}).manifestSha256,null);
+});
 test('manifest changes during observation rejected',t=>{const f=fixture(t);let reads=0;const io={lstatSync:fs.lstatSync,readFileSync(p){const b=fs.readFileSync(p);if(p===f.manifestPath&&++reads===2)return Buffer.from(b.toString().replace('INSTALL_V1','INSTALL_V2'));return b;}};assert.equal(inspectInstalledBytes({...f,io}).manifestSha256,null);});
