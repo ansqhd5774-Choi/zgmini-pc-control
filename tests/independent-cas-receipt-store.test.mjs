@@ -53,6 +53,32 @@ test('receipt read fails closed when bytes change during the read',t=>{
  assert.equal(result.code,'RECEIPT_FILE_UNTRUSTED');
  assert.equal(fs.existsSync(path.join(x.directory,x.request.requestId+'.result.json')),false);
 });
+test('duplicate claim reconciles a terminal result committed after the first check',t=>{
+ const x=setup(t);assert.equal(claimIndependentCasReceipt(x).status,'CLAIMED');
+ const file=path.join(x.directory,x.request.requestId+'.json');let finalized=false;
+ const io=new Proxy(fs,{get(target,key){
+  if(key==='openSync')return (p,...args)=>{
+   if(p===file&&!finalized){
+    finalized=true;
+    assert.equal(finalizeIndependentCasReceipt({...x,status:'PASS',code:'READONLY_CAS_OBSERVED'}).status,'FINALIZED');
+   }
+   return fs.openSync(p,...args);
+  };
+  return Reflect.get(target,key);
+ }});
+ const result=claimIndependentCasReceipt({...x,io});
+ assert.equal(result.status,'EXISTING');
+ assert.equal(result.receipt.status,'PASS');
+});
+test('duplicate claim rejects a mutated running claim instead of returning it as valid',t=>{
+ const x=setup(t);assert.equal(claimIndependentCasReceipt(x).status,'CLAIMED');
+ const file=path.join(x.directory,x.request.requestId+'.json');
+ const receipt=JSON.parse(fs.readFileSync(file,'utf8'));receipt.code='FORGED_PASS';
+ fs.writeFileSync(file,JSON.stringify(receipt)+'\n');
+ const result=claimIndependentCasReceipt(x);
+ assert.equal(result.status,'BLOCKED');
+ assert.equal(result.code,'RUNNING_RECEIPT_INVALID');
+});
 test('symlink receipt directory rejected',t=>{const x=setup(t);const target=x.directory+'-target';fs.mkdirSync(target);t.after(()=>fs.rmSync(target,{recursive:true,force:true}));const link=x.directory+'-link';fs.symlinkSync(target,link,'dir');t.after(()=>fs.rmSync(link,{recursive:true,force:true}));assert.equal(claimIndependentCasReceipt({...x,directory:link}).status,'UNKNOWN');});
 
 function nestedTrustedFixture(t){
