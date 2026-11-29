@@ -234,7 +234,7 @@ function priorFixture(fn){
    if(args[0]==='rev-parse'){
     const refPath=args[1].slice(args[1].indexOf(':')+1);
     const bytes=fs.readFileSync(path.join(repoRoot,refPath));
-    const committed=Buffer.from(bytes.toString('utf8').replace(/\\r\\n/g,'\\n'));
+    const committed=Buffer.from(bytes.toString('utf8').replace(/\r\n/g,'\n'));
     return Buffer.from(blobSha(committed));
    }
    if(args[0]==='show'){
