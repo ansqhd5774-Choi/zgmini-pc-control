@@ -1,4 +1,4 @@
-import {legacySourceRunsRoute} from './source-ci-contract.mjs';
+import {legacySourceRunsRoute,REVIEWED_CANDIDATE_SOURCE_CI} from './source-ci-contract.mjs';
 import {readOwnerApprovedSubmissionScope,ownerSubmissionPolicy} from './public-owner-submission-scope.mjs';
 // Read-only event intake, not a trust root or approval. Never execute candidate
 // code here. The follow-up must independently establish authority, tested tree,
@@ -756,6 +756,7 @@ export async function main({eventPath=process.env.GITHUB_EVENT_PATH,token=proces
    }
   }
   const ports=createControllerPublicationPorts({getJson,postIssue:body=>github('issues',body),store,
+    candidateContract:REVIEWED_CANDIDATE_SOURCE_CI,
    readIndependentInstalledCiPolicy:()=>readIndependentlyInstalledControllerBPublisherPolicy(),
    ...(readOwnerScope?{readOwnerApprovedSubmissionScope:readOwnerScope}:{}),
    readPublisherWorkflowIdentity:()=>readAuthenticatedControllerBPublisherWorkflow({getJson}),
@@ -775,6 +776,7 @@ export async function main({eventPath=process.env.GITHUB_EVENT_PATH,token=proces
     const readyPolicy={...policy,approvalPrNumber:staged.prNumber};
     return {state:staged.state,approvalPrNumber:staged.prNumber,
      ports:createControllerPublicationPorts({getJson,postIssue:body=>github('issues',body),
+       candidateContract:REVIEWED_CANDIDATE_SOURCE_CI,
       store,readIndependentInstalledCiPolicy:()=>readIndependentlyInstalledControllerBPublisherPolicy(),
       readPublisherWorkflowIdentity:()=>readAuthenticatedControllerBPublisherWorkflow({getJson}),
       autoApprovalPolicy:readyPolicy,readJobLogs,
