@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {classifyPullRequestRisk,classifyComparedPullRequestRisk} from '../ci-approval/pr-review-risk.mjs';
+import {classifyPullRequestRisk,classifyComparedPullRequestRisk,classifyGitHubComparison} from '../ci-approval/pr-review-risk.mjs';
 
 test('routine docs, tests and ordinary source require neither Owner decision nor independent review',()=>{
   for(const files of [['docs/guide.md'],['tests/widget.test.mjs'],['agent-handoff/read-only-observer.mjs']]){
@@ -67,4 +67,13 @@ test('comparison must bind exact current base and head and complete file count',
  for(const patch of [{baseSha:'c'.repeat(40)},{headSha:'c'.repeat(40)},{complete:false},{behindBy:1},{fileCount:2}])
   assert.equal(classifyComparedPullRequestRisk({...e,...patch},expected).risk,'UNKNOWN');
  assert.equal(classifyComparedPullRequestRisk(e,expected,{existingIndependentReviewRequired:true}).independentReviewRequired,true);
+});
+
+test('GitHub compare adapter rejects stale, capped and incomplete evidence and checks renamed paths',()=>{
+ const expected={baseSha:'a'.repeat(40),headSha:'b'.repeat(40)};
+ const e={base_commit:{sha:expected.baseSha},merge_base_commit:{sha:expected.baseSha},status:'ahead',behind_by:0,total_commits:1,commits:[{sha:expected.headSha}],files:[{filename:'docs/guide.md',status:'modified'}]};
+ assert.equal(classifyGitHubComparison(e,expected).risk,'ROUTINE');
+ assert.equal(classifyGitHubComparison({...e,files:[{filename:'docs/guide.md',previous_filename:'ci-approval/owner-delegation.mjs',status:'renamed'}]},expected).risk,'SENSITIVE');
+ for(const patch of [{status:'diverged'},{total_commits:2},{files:Array(300).fill(e.files[0])},{files:[{filename:'docs/guide.md',status:'renamed'}]}])
+  assert.equal(classifyGitHubComparison({...e,...patch},expected).risk,'UNKNOWN');
 });
