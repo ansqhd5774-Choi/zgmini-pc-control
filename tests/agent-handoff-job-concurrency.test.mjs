@@ -72,7 +72,7 @@ test('no new triggers, runner, provider operations or permissions are introduced
     if(file==='agent-handoff-wide-scout.yml'){
       assert.ok(yaml.includes(\"github.repository_id == '1442936296'\"));
       assert.ok(yaml.includes(\"github.repository_owner_id == '327938088'\"));
-      assert.doesNotMatch(yaml,/github\\.event\\.repository\\.(?:private|id|owner\\.id)/,
+      assert.doesNotMatch(yaml,/github[.]event[.]repository[.](?:private|id|owner[.]id)/,
         'scheduled events do not provide a repository webhook payload');
     }else{
       assert.ok(yaml.includes('github.event.repository.private == false'));
@@ -86,13 +86,13 @@ test('Wide Scout Schedule admission uses event-independent repository identity',
   const yaml=read('agent-handoff-wide-scout.yml');
   const admission=yaml.slice(yaml.indexOf('    if:'),yaml.indexOf('    permissions:'));
   assert.match(yaml,/^  schedule:/m);
-  assert.match(admission,/github\\.repository_id == '1442936296'/);
-  assert.match(admission,/github\\.repository_owner_id == '327938088'/);
-  assert.match(admission,/github\\.event_name == 'schedule'/);
-  assert.doesNotMatch(admission,/github\\.event\\.repository/);
-  assert.match(admission,/vars\\.ZGMINI_AGENT_HANDOFF_ENABLED == 'true'/);
-  assert.match(admission,/github\\.ref == 'refs\\/heads\\/main'/);
-  assert.match(admission,/github\\.actor == 'ansqhd5774-Choi'/);
+  assert.ok(admission.includes("github.repository_id == '1442936296'"));
+  assert.ok(admission.includes("github.repository_owner_id == '327938088'"));
+  assert.ok(admission.includes("github.event_name == 'schedule'"));
+  assert.doesNotMatch(admission,/github[.]event[.]repository/);
+  assert.ok(admission.includes("vars.ZGMINI_AGENT_HANDOFF_ENABLED == 'true'"));
+  assert.ok(admission.includes("github.ref == 'refs/heads/main'"));
+  assert.ok(admission.includes("github.actor == 'ansqhd5774-Choi'"));
 });
 
 test('independent selector and board have no completion trigger; full board follows selection success',()=>{
