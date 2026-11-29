@@ -2,13 +2,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
-import {nextRuntimeFiles,requireDirectInstalledFiles,requireNoUnfinishedHandoff,requireOriginalStartupBytes} from './handoff-maintenance.mjs';
+import {nextRuntimeFiles,requireDirectInstalledFiles,requireNoUnfinishedHandoff,requireOriginalStartupBytes,requireReceiverOrigin,requireCurrentReceiverIdentity} from './handoff-maintenance.mjs';
 
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
 const sha40=v=>typeof v==='string'&&/^[a-f0-9]{40}$/.test(v);
 const sha64=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
 const root='E:/ZGmini/automation/pc-maintenance';
-export function inspect(rootPath,io=fs,startupPath=null){
+export function inspect(rootPath,io=fs,startupPath=null,identify=null){
  const result={schema:'ZGMINI_MAINTENANCE_PREFLIGHT_READONLY_V1',status:'STATE_UNKNOWN',executionAuthorized:false,operationalWrites:0,receiverVerified:false,aclVerified:false,backupVerified:false,startupVerified:false};
  try{
   const name='MAINTENANCE_INSTALL.json';
@@ -32,6 +32,20 @@ export function inspect(rootPath,io=fs,startupPath=null){
    requireOriginalStartupBytes(m,io.readFileSync(startupPath));
    if(!read(name).equals(bytes))return result;
    result.startupVerified=true;
+  }
+  if(identify!==null){
+   const ownerRel='leases/receiver/owner.json';
+   requireDirectInstalledFiles(rootPath,[ownerRel],io);
+   const ownerBytes=read(ownerRel),owner=JSON.parse(ownerBytes.toString('utf8'));
+   if(!/^[a-f0-9-]{36}$/.test(owner.nonce??''))return result;
+   const proofRel='receivers/'+owner.nonce+'.json';
+   requireDirectInstalledFiles(rootPath,[proofRel],io);
+   const proofBytes=read(proofRel),proof=JSON.parse(proofBytes.toString('utf8'));
+   requireReceiverOrigin(owner,proof,m);
+   requireCurrentReceiverIdentity(owner,proof,m,identify(owner.pid));
+   requireDirectInstalledFiles(rootPath,[ownerRel,proofRel],io);
+   if(!read(ownerRel).equals(ownerBytes)||!read(proofRel).equals(proofBytes)||!read(name).equals(bytes))return result;
+   result.receiverVerified=true;
   }
   return {...result,status:'FILES_OBSERVED',sourceSha:m.sourceSha,manifestSha256:hash(bytes),workflowBlobSha:p.workflowBlobSha,workflowId:p.workflowId,runtimeFilesVerified:nextRuntimeFiles.length,unfinishedHandoffObserved:false};
  }catch{return result;}
