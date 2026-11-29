@@ -21,8 +21,10 @@ export function claimIndependentCasReceipt({directory,request,issueNumber,at,io=
    io.writeFileSync(fd,bytes);
    io.fsyncSync(fd);
    io.closeSync(fd);fd=undefined;
-   const dirfd=io.openSync(directory,'r');
-   try{io.fsyncSync(dirfd);}finally{io.closeSync(dirfd);}
+   if(process.platform!=='win32'){
+    const dirfd=io.openSync(directory,'r');
+    try{io.fsyncSync(dirfd);}finally{io.closeSync(dirfd);}
+   }
    return {status:'CLAIMED',receipt,executionAuthorized:false};
   }catch(e){
    if(fd!==undefined)try{io.closeSync(fd);}catch{}
@@ -51,7 +53,9 @@ export function finalizeIndependentCasReceipt({directory,request,issueNumber,sta
   let fd;
   try{
    fd=io.openSync(terminal,'wx',0o600);io.writeFileSync(fd,JSON.stringify(next)+'\n');io.fsyncSync(fd);io.closeSync(fd);fd=undefined;
-   const dirfd=io.openSync(directory,'r');try{io.fsyncSync(dirfd);}finally{io.closeSync(dirfd);}
+   if(process.platform!=='win32'){
+    const dirfd=io.openSync(directory,'r');try{io.fsyncSync(dirfd);}finally{io.closeSync(dirfd);}
+   }
    return {status:'FINALIZED',receipt:next,executionAuthorized:false};
   }catch(e){
    if(fd!==undefined)try{io.closeSync(fd);}catch{}
