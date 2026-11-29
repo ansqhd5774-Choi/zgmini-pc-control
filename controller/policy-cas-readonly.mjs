@@ -34,3 +34,12 @@ export function inspectPolicyCas(filesystem=fs){
   return {...unknown(),status:'PASS',code:'CI_POLICY_CAS_READONLY_OBSERVED',policyCas:{sourceSha:m.sourceSha,installedManifestSha256:createHash('sha256').update(bytes).digest('hex'),workflowId:p.workflowId,workflowBlobSha:p.workflowBlobSha}};
  }catch{return unknown();}
 }
+
+// Local-only comparison. The caller must obtain expected from an independently
+// approved maintenance scope; this helper does not authenticate that scope.
+export function comparePolicyCas(observation,expected){
+ const keys=['sourceSha','installedManifestSha256','workflowId','workflowBlobSha'];
+ const valid=v=>v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).length===keys.length&&keys.every(k=>Object.hasOwn(v,k))&&sha(v.sourceSha)&&typeof v.installedManifestSha256==='string'&&/^[a-f0-9]{64}$/.test(v.installedManifestSha256)&&Number.isSafeInteger(v.workflowId)&&v.workflowId>0&&sha(v.workflowBlobSha);
+ const verified=observation?.schema==='ZGMINI_CI_CONTROLLER_B_POLICY_CAS_READONLY_V1'&&observation.status==='PASS'&&observation.code==='CI_POLICY_CAS_READONLY_OBSERVED'&&observation.executionAuthorized===false&&observation.operationalWrites===0&&valid(observation.policyCas)&&valid(expected);
+ return Object.freeze({schema:'ZGMINI_CI_POLICY_CAS_COMPARISON_V1',comparison:!verified?'STATE_UNKNOWN':keys.every(k=>observation.policyCas[k]===expected[k])?'MATCH':'MISMATCH',executionAuthorized:false,operationalWrites:0});
+}
