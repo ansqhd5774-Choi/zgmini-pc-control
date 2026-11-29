@@ -3,10 +3,25 @@ import path from 'node:path';
 import {makeIndependentCasReceipt,classifyIndependentCasReceipt} from './independent-cas-watchdog-adapter.mjs';
 const safeCode=v=>typeof v==='string'&&/^[A-Z0-9_]{1,80}$/.test(v);
 const safeRequestId=v=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(v);
-function trustedDirectory(io,dir){
- const st=io.lstatSync(dir);
- if(!st.isDirectory()||st.isSymbolicLink())throw Error('RECEIPT_DIRECTORY_UNTRUSTED');
+export function ensureTrustedIndependentCasDirectory(dir,io=fs){
+ if(typeof dir!=='string'||!path.isAbsolute(dir))throw Error('RECEIPT_PATH_INVALID');
+ const resolved=path.resolve(dir),root=path.parse(resolved).root;
+ const parts=path.relative(root,resolved).split(path.sep).filter(Boolean);
+ let cursor=root;
+ for(const part of parts){
+  cursor=path.join(cursor,part);
+  let st;
+  try{st=io.lstatSync(cursor);}
+  catch(error){
+   if(error?.code!=='ENOENT')throw error;
+   io.mkdirSync(cursor);
+   st=io.lstatSync(cursor);
+  }
+  if(!st.isDirectory()||st.isSymbolicLink())throw Error('RECEIPT_DIRECTORY_UNTRUSTED');
+ }
+ return resolved;
 }
+function trustedDirectory(io,dir){ensureTrustedIndependentCasDirectory(dir,io);}
 function readReceipt(io,file){
  const st=io.lstatSync(file);
  if(!st.isFile()||st.isSymbolicLink()||st.size<1||st.size>4096)throw Object.assign(Error('RECEIPT_FILE_UNTRUSTED'),{code:'RECEIPT_FILE_UNTRUSTED'});
@@ -35,16 +50,13 @@ export function claimIndependentCasReceipt({directory,request,issueNumber,at,io=
   const receipt=makeIndependentCasReceipt({request,issueNumber,status:'RUNNING',code:'REQUEST_CLAIMED',at});
   if(!receipt)return {status:'BLOCKED',code:'RECEIPT_INPUT_INVALID',executionAuthorized:false};
   const file=path.join(directory,request.requestId+'.json');
-  const bytes=Buffer.from(JSON.stringify(receipt)+'\n','utf8');
+  const bytes=Buffer.from(JSON.stringify(receipt)+'\\n','utf8');
   let fd;
   try{
-   fd=io.openSync(file,'wx',0o600);
-   io.writeFileSync(fd,bytes);
-   io.fsyncSync(fd);
+   fd=io.openSync(file,'wx',0o600);io.writeFileSync(fd,bytes);io.fsyncSync(fd);
    io.closeSync(fd);fd=undefined;
    if(process.platform!=='win32'){
-    const dirfd=io.openSync(directory,'r');
-    try{io.fsyncSync(dirfd);}finally{io.closeSync(dirfd);}
+    const dirfd=io.openSync(directory,'r');try{io.fsyncSync(dirfd);}finally{io.closeSync(dirfd);}
    }
    return {status:'CLAIMED',receipt,executionAuthorized:false};
   }catch(e){
@@ -61,8 +73,7 @@ export function finalizeIndependentCasReceipt({directory,request,issueNumber,sta
   if(!directory||!path.isAbsolute(directory)||!safeRequestId(request?.requestId)||!['PASS','UNKNOWN','BLOCKED'].includes(status)||!safeCode(code))
    return {status:'BLOCKED',code:'RECEIPT_FINALIZE_INPUT_INVALID',executionAuthorized:false};
   trustedDirectory(io,directory);
-  const running=path.join(directory,request.requestId+'.json');
-  const existing=readReceipt(io,running);
+  const running=path.join(directory,request.requestId+'.json'),existing=readReceipt(io,running);
   if(existing.schema!=='ZGMINI_INDEPENDENT_CAS_RECEIPT_V1'||existing.requestId!==request.requestId||
      existing.issueNumber!==issueNumber||existing.status!=='RUNNING'||existing.executionAuthorized!==false)
    return {status:'BLOCKED',code:'RECEIPT_FINALIZE_IDENTITY_MISMATCH',executionAuthorized:false};
@@ -70,7 +81,8 @@ export function finalizeIndependentCasReceipt({directory,request,issueNumber,sta
   const terminal=path.join(directory,request.requestId+'.result.json');
   let fd;
   try{
-   fd=io.openSync(terminal,'wx',0o600);io.writeFileSync(fd,JSON.stringify(next)+'\n');io.fsyncSync(fd);io.closeSync(fd);fd=undefined;
+   fd=io.openSync(terminal,'wx',0o600);io.writeFileSync(fd,JSON.stringify(next)+'\\n');io.fsyncSync(fd);
+   io.closeSync(fd);fd=undefined;
    if(process.platform!=='win32'){
     const dirfd=io.openSync(directory,'r');try{io.fsyncSync(dirfd);}finally{io.closeSync(dirfd);}
    }
@@ -78,8 +90,7 @@ export function finalizeIndependentCasReceipt({directory,request,issueNumber,sta
   }catch(e){
    if(fd!==undefined)try{io.closeSync(fd);}catch{}
    if(e?.code==='EEXIST'){
-    const old=readReceipt(io,terminal);
-    const classified=classifyIndependentCasReceipt({receipt:old,request,issueNumber});
+    const old=readReceipt(io,terminal),classified=classifyIndependentCasReceipt({receipt:old,request,issueNumber});
     if(classified.status==='EXISTING'&&safeCode(old.code)&&typeof old.at==='string'&&Number.isFinite(Date.parse(old.at)))
      return {status:'EXISTING',receipt:old,executionAuthorized:false};
    }
