@@ -1,0 +1,56 @@
+{
+  "schema": "ZGMINI_MAINTENANCE_HANDOFF_V2",
+  "transition": "SEVEN_TO_SEVEN",
+  "installedSha": "e588d2f42e49d5cad734ce6137ada510387810d4",
+  "targetSha": "3bef39966e43994152950dd821c24871cd83a1bc",
+  "approved": true,
+  "scope": "COOPERATIVE_OR_STOPPED_RECEIVER_IN_PLACE",
+  "publisherApprovalRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/1",
+  "files": {
+    "tools/maintenance-contract.mjs": "527e71e20c8f12d4698a9b8aa04e9748b74bceaf615f24a775f4f904ca03aa74",
+    "tools/maintenance-apply.mjs": "cf0d9c82fa25c343c0d540b6c432c3e6d090c9924474851c22c277867d841096",
+    "tools/maintenance-agent.mjs": "0a80b485ddd9d1d78995a38759233b3c60b9273dc5ab37a0e5bf1e47fc350d34",
+    "tools/maintenance-lock.mjs": "d53be9486c2c86c816969cc80a3f1c97623f2ee10aae6882ae9fc7ed4dc5fecd",
+    "tools/update.mjs": "8b46919994b8b2758be9fd83c35f6155b5625b17d6e3a922200fa5a7375bdc04",
+    "tools/maintenance-ancestry.vbs": "0af210b7003347a6c0ee6dcde20c1e74ecb3a8cbcfc9a9a6667702c7d794c516",
+    "tools/source-bundle-register.mjs": "af31ab1f6a159aa1d8467d2585eb16750e8a1a293f9ecfb90b85c388d8640d70",
+    "tools/bootstrap-maintenance.mjs": "6b8eba1982b74a344138fa856066e9eba2bad9fc8f6dcfedcc3ef56d788ff1ac",
+    "tools/handoff-maintenance.mjs": "e58528d27aa529d8dfea4f4fe8352a644590617ba9fda66630c21fc3a70244b4"
+  },
+  "ciControllerBPolicy": {
+    "schema": "ZGMINI_CI_CONTROLLER_B_INSTALLED_POLICY_V2",
+    "enabled": true,
+    "workflowId": 430972394,
+    "workflowBlobSha": "de8959f3bca02f50da5d1459290d21410bac1f5d",
+    "workflowPath": ".github/workflows/ci-approval-controller-b.yml",
+    "repositoryVisibility": "public",
+    "installedSha": "66b8a66c6112441576917e0ac9fbe4d39cbd5eea",
+    "targetSha": "15c109dcc2e64a9d2d443f50efc7fe4ce06ff807",
+    "manifestSha256": "8891d9482fe20e86bcd9a128059b5140a829072a178975b20b9c22104383872a"
+  },
+  "runtimeChangedFiles": [],
+  "approvalBasis": "Exact policy-only Public Controller B V2 workflow-blob pin rotation. This PR's Owner merge is the explicit approval for this exact transition; it does not itself install the policy. A fresh operator-only Windows preflight and independent CAS/backup/receiver readback remain mandatory before handoff execution. No GitHub Actions variable change or new B effect is authorized.",
+  "checks": {
+    "sourceProvenance": "Target 3bef39966e43994152950dd821c24871cd83a1bc is an ancestor of current Main d7448213f46e88c1e978e104033f9a2a8346432c (70 commits ahead, 0 behind). The exact nine maintenance source blobs are unchanged from installed source e588d2f42e49d5cad734ce6137ada510387810d4 through current Main.",
+    "workflowIdentity": "Workflow ID 430972394; exact workflow blob at target and current Main is de8959f3bca02f50da5d1459290d21410bac1f5d. Existing installed V2 pin is 096ed86c8ce75bc5a3a71d638ea57606d6b1d820.",
+    "policyScope": "Only ciControllerBPolicy.workflowBlobSha changes. schema, enabled, workflowId, workflowPath, repositoryVisibility, installedSha, targetSha and manifestSha256 remain byte-for-byte identical. The existing one-effect target and manifest are not enlarged.",
+    "installedWindowsEvidence": "HISTORICAL ONLY: existing e588d2 handoff records the prior installed policy. Current MAINTENANCE_INSTALL.json, startup, seven-file hashes, receiver origin/health, lease and backup have NOT been re-read in this task.",
+    "preflight": "NOT PERFORMED. Before install, require a fresh operator-only Windows readback of exact installed source SHA, MAINTENANCE_INSTALL.json bytes, seven runtime hashes, startup hash, receiver origin/health, lease state, unfinished handoff/recovery markers and byte-verified backup. Stop on any mismatch.",
+    "rollout": "HOLD until this exact PR is Owner-merged and a fresh Windows preflight proves the expected installed baseline. Then use the existing handoff tool once, verify installed policy/file hashes/ACL/backup/receiver origin, and only later consider a separate explicitly authorized one-shot publisher verification."
+  },
+  "backup": "REQUIRE_FRESH_BYTE_VERIFIED_EXISTING_SEVEN_RUNTIME_FILES_MANIFEST_AND_STARTUP_BEFORE_INSTALL",
+  "rollback": "RESTORE_ONLY_WHILE_NEW_RECEIVER_NOT_STARTED_AND_PRIOR_RECEIVER_PROVEN_STOPPED; HOLD_FOR_RECOVERY_IF_RECEIVER_ORIGIN_UNVERIFIED",
+  "effects": [
+    "One policy-only update to MAINTENANCE_INSTALL.json ciControllerBPolicy.workflowBlobSha from 096ed86c8ce75bc5a3a71d638ea57606d6b1d820 to de8959f3bca02f50da5d1459290d21410bac1f5d.",
+    "Zero runtime file writes; all seven installed runtime file hashes and startup bytes remain unchanged.",
+    "Preserve the existing Public V2 one-effect grant, exact targetSha and manifestSha256; no additional effect or target is added.",
+    "No GitHub Actions variable/secret change, no Publisher dispatch, no Receiver run and no PC/Writer/Core/data/DB/D1/Task/schedule changes."
+  ],
+  "preserve": [
+    "Existing Public repository visibility and workflow ID/path/permissions/runner identity",
+    "All seven maintenance runtime files, startup bytes, ACLs, leases, backups and receiver ownership",
+    "Existing Controller installedSha/targetSha/manifestSha256 and one-effect scope",
+    "All consumed request/effect records and existing failure receipts"
+  ],
+  "scopeNote": "POLICY_ONLY / NO_RUNTIME_DIFF. PR merge is the explicit Owner approval for this exact workflow-blob pin rotation; merge does not perform installation. Live Windows CAS, backup and receiver readback are separate mandatory gates."
+}
