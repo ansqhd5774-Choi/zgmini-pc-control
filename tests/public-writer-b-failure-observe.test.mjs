@@ -20,3 +20,17 @@ test('rejection receipt is distinct from installation failure and duplicate is d
  assert.equal(classifyWriterBReceipt({...x,comments:[c,c]}).state,'EVIDENCE_UNVERIFIED');
  assert.equal(classifyWriterBReceipt({...x,botId:43}).state,'EVIDENCE_UNVERIFIED');
 });
+
+import {verifyWriterBPublicPair} from '../agent-handoff/public-writer-b-failure-observe.mjs';
+import {createHash} from 'node:crypto';
+test('pair consistency is not provenance and altered bytes are rejected',()=>{
+ const requestId='12345678-1234-4234-8234-123456789abc',runId=123;
+ const manifestBytes=JSON.stringify({schema:'ZGMINI_PC_WRITER_SOURCE_B_APPROVAL_V1',status:'APPROVED_B',scope:'PC_WRITER_APPROVED_FILE_OVERLAY_ONLY',runCount:1,sourceRepository:'ansqhd5774-Choi/zgmini',candidateSourceSha:'a'.repeat(40)});
+ const j={schema:'ZGMINI_PC_WRITER_SOURCE_B_RESULT_V1',requestId,runId:String(runId),status:'WRITER_B_PREFLIGHT_STOP',code:'WRITER_B_TEST_STOP',retry:'READ_ONLY_RECONCILE_NO_REEXECUTE'};
+ const txtBytes=['REQUEST_ID='+requestId,'RUN_ID='+runId,'STATUS='+j.status,'CODE='+j.code,'RETRY='+j.retry].join('\n');
+ const x={requestId,runId,manifestBytes,manifestSha256:createHash('sha256').update(manifestBytes).digest('hex'),jsonBytes:JSON.stringify(j),txtBytes};
+ assert.equal(verifyWriterBPublicPair(x).state,'PAIR_CONSISTENT_PROVENANCE_REQUIRED');
+ assert.equal(verifyWriterBPublicPair(x).incidentAuthorized,false);
+ assert.equal(verifyWriterBPublicPair({...x,manifestBytes:manifestBytes+' '}).state,'EVIDENCE_UNVERIFIED');
+ assert.equal(verifyWriterBPublicPair({...x,txtBytes:txtBytes+'\nRUN_ID=123'}).state,'EVIDENCE_UNVERIFIED');
+});
