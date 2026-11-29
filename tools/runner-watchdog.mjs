@@ -49,15 +49,15 @@ export function verifyIndependentCasBundleBeforeImport(policy,io=fs){
   if(policy?.schema!=='ZGMINI_INDEPENDENT_CAS_WATCHDOG_POLICY_V1'||
      policy.scope!=='INDEPENDENT_CAS_READONLY_V1'||policy.enabled!==true||
      policy.repository!==repo||policy.repositoryId!==1442936296||policy.ownerId!==327938088||
-     Object.keys(policy).length!==8||
-     !['schema','scope','enabled','repository','repositoryId','ownerId','bundleManifest','bundleManifestSha256'].every(k=>Object.hasOwn(policy,k))||
+     Object.keys(policy).length!==9||
+     !['schema','scope','enabled','repository','repositoryId','ownerId','bundleManifest','bundleManifestSha256','receiptPathAclSha256'].every(k=>Object.hasOwn(policy,k))||
      !policy.bundleManifest||typeof policy.bundleManifest!=='object'||Array.isArray(policy.bundleManifest)||
      Object.keys(policy.bundleManifest).length!==2||
      !Object.hasOwn(policy.bundleManifest,'schema')||!Object.hasOwn(policy.bundleManifest,'files')||
      !Array.isArray(policy.bundleManifest.files)||
      policy.bundleManifest.schema!=='ZGMINI_INDEPENDENT_CAS_BUNDLE_V1'||
      policy.bundleManifest.files.length!==independentCasBundleFiles.length||
-     !sha64.test(policy.bundleManifestSha256??''))return false;
+     !sha64.test(policy.bundleManifestSha256??'')||!sha64.test(policy.receiptPathAclSha256??''))return false;
   if(sha(Buffer.from(JSON.stringify(policy.bundleManifest)))!==policy.bundleManifestSha256)return false;
   const expected=new Map(independentCasBundleFiles.map(x=>[x,null]));
   for(let index=0;index<independentCasBundleFiles.length;index++){
