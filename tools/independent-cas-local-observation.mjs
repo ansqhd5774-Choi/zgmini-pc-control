@@ -73,5 +73,5 @@ export function observeLocalCas({request,identity,root,startup,io=fs,clock=Date.
    receiverFresh:Number.isFinite(at)&&at<=end&&end-at<180000,
    receiverListening:receiver.status==='LISTENING',receiverSourceOnly:receiver.status==='PUBLIC_SOURCE_ONLY',
    installLock:{held:false,recoveryRequired:false},unfinishedRecoveryMarkersAbsent:true},end);
- }catch(error){const code=/^[A-Z0-9_]{1,40}$/.test(error?.code??'')?error.code:'FAILED';return unknown('LOCAL_OBSERVATION_'+code);}
+ }catch(error){const reason=error?.code??error?.message??'';const code=/^[A-Z0-9_]{1,80}$/.test(reason)?reason:'FAILED';return unknown('LOCAL_OBSERVATION_'+code);}
 }
