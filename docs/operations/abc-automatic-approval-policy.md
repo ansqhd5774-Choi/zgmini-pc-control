@@ -125,3 +125,25 @@ The static test checks the exact write implementation, both triggering flags, an
 Other nontrivial A handlers also require separate effect treatment: `source-audit` performs fixed-repository GitHub GETs with a request-selected branch; `theme-common-tests` and `theme-platform-shadow-readonly` execute immutable host-approved source in bounded workspaces; `core-conflict-proof` and `isolation-proof` write only job-workspace fixtures; and the readback family performs bounded external GET/read operations. Grade A must not be interpreted as "no local workspace writes" or "no external read calls" without the operation-specific contract.
 
 Current runtime admission remains A-grade registry based and the PR #4749 classifier remains advisory-only; no broad classifier activation or new execution authority is introduced here.
+
+## A-grade handler effect classification — 2026-11-29 follow-up
+
+A source audit of the remaining nontrivial handlers separates their actual effects instead of treating every A handler as a zero-effect operation:
+
+| Handler family | Observed effect | Boundary |
+| --- | --- | --- |
+| `core-status`, `employment-r6-collection-evidence-readonly` | Write a bounded phase marker | Per-request Worker workspace only |
+| `core-conflict-proof`, `isolation-proof` | Create and verify fixture files | Per-request isolated workspace only |
+| `theme-common-tests` | Execute host-approved tests | SHA/manifest/branch-gated source copied into workspace; isolated TEMP/HOME; no PC data-root or Cloudflare token passed |
+| `theme-platform-shadow-readonly` | Execute B-approved immutable source; read existing D1/public API data | Fixed repository, branch and entrypoint; transient in-memory checkpoint; outcome requires zero D1/scheduler writes and reports D1/public API read counts |
+| `w05-wpsfd42-service-readonly` | Execute B-approved stored-data reader | Exact two-file manifest; generated output and TEMP confined to workspace; no Cloudflare token passed |
+| `source-audit` | Two GitHub API GET requests | Repository pinned by request validation to installed policy; no candidate code execution or local writes |
+| `employment-r6-candidate-stage-readonly` | Optional private evidence persistence | `pit0605Raw` and `pit0408Private` are denied before Worker dispatch; ordinary read-only inspection remains available |
+
+Important distinctions:
+- HTTP POST is the Cloudflare D1 transport method; the shadow's approved query path uses the fixed `READ` query and `write:false`. It is counted as D1 read activity, not a D1 write.
+- The shadow CLI explicitly injects `createTransientThemeCheckpointStore()`; it does not use the default durable checkpoint store. The result contract requires `TRANSIENT_MEMORY_ONLY`, `d1Writes:0`, and `schedulerWrites:0`.
+- `providerCalls:0` does not mean no external reads. D1 and public API reads are exposed separately as `d1Reads` and `publicApiReads`.
+- Workspace writes, external GET/POST transport used for SELECT, and PC operational persistence are three different effect classes. Only the last class is prohibited by the A read-only boundary.
+
+A focused source regression test now pins these contracts. These remain source-level checks, not a live host execution or PC installation receipt.
