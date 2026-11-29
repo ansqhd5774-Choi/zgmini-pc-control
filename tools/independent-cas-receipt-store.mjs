@@ -24,7 +24,10 @@ export function ensureTrustedIndependentCasDirectory(dir,trustedRoot=dir,io=fs){
  }
  return resolved;
 }
-function trustedDirectory(io,dir){ensureTrustedIndependentCasDirectory(dir,dir,io);}
+function trustedDirectory(io,dir){
+ const st=io.lstatSync(dir);
+ if(!st.isDirectory()||st.isSymbolicLink())throw Error('RECEIPT_DIRECTORY_UNTRUSTED');
+}
 function readReceipt(io,file){
  const st=io.lstatSync(file);
  if(!st.isFile()||st.isSymbolicLink()||st.size<1||st.size>4096)throw Object.assign(Error('RECEIPT_FILE_UNTRUSTED'),{code:'RECEIPT_FILE_UNTRUSTED'});
