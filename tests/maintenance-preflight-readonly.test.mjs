@@ -21,7 +21,7 @@ function fixture(fn){
  fn(root,manifest,save);
  }finally{fs.rmSync(root,{recursive:true,force:true});}
 }
-test('valid files observed without authorization',()=>fixture((root,m)=>{assert.equal(requireApprovedInstallIdentity(m),true);const x=inspect(root);assert.equal(x.status,'FILES_OBSERVED');assert.equal(x.runtimeFilesVerified,7);assert.equal(x.executionAuthorized,false);assert.equal(x.operationalWrites,0);for(const k of ['receiverVerified','aclVerified','backupVerified','startupVerified'])assert.equal(x[k],false)}));
+test('valid files observed without authorization',()=>fixture((root,m)=>{assert.equal(requireApprovedInstallIdentity(m),true);const x=inspect(root);assert.equal(x.status,'FILES_OBSERVED',JSON.stringify(x));assert.equal(x.runtimeFilesVerified,7);assert.equal(x.executionAuthorized,false);assert.equal(x.operationalWrites,0);for(const k of ['receiverVerified','aclVerified','backupVerified','startupVerified'])assert.equal(x[k],false)}));
 
 test('exact approved #4764 installation identity is required',()=>fixture((root,m)=>{
  assert.equal(requireApprovedInstallIdentity(m),true);

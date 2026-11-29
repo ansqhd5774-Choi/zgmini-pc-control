@@ -177,7 +177,12 @@ export function inspect(rootPath,io=fs,startupPath=null,identify=null,backupPath
    result.receiverVerified=true;
   }
   return {...result,status:'FILES_OBSERVED',sourceSha:m.sourceSha,manifestSha256:hash(bytes),workflowBlobSha:p.workflowBlobSha,workflowId:p.workflowId,runtimeFilesVerified:nextRuntimeFiles.length,unfinishedHandoffObserved:false};
- }catch{return result;}
+ }catch(error){
+  const reason=error?.code??error?.message;
+  result.reason=typeof reason==='string'&&/^[A-Z][A-Z0-9_]{2,90}$/.test(reason)
+   ?reason:'PREFLIGHT_OBSERVATION_FAILED';
+  return result;
+ }
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
  const backupPath=resolveBackupPath(root);
