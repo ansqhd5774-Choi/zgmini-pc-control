@@ -68,7 +68,7 @@ export function inspect(rootPath,io=fs,startupPath=null,identify=null,backupPath
   // Handoff journals are trust-boundary inputs too: reject symlinked or hardlinked
   // journal files before the shared helper reads them, otherwise an external
   // PASS record could mask an unfinished in-root handoff.
-  for(const journal of io.readdirSync(rootPath).filter(name=>/^handoff-[a-f0-9]{40}\\.json$/.test(name))){
+  for(const journal of io.readdirSync(rootPath).filter(name=>/^handoff-[a-f0-9]{40}\.json$/.test(name))){
    requireDirectInstalledFiles(rootPath,[journal],io);
   }
   requireNoUnfinishedHandoff(rootPath,io);
