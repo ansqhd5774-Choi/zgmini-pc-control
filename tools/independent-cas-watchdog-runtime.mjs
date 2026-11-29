@@ -42,8 +42,8 @@ function validInstalledPolicy(installed){
    Object.hasOwn(entry,'path')&&Object.hasOwn(entry,'sha256')&&
    entry.path===independentCasFiles[i]&&/^[a-f0-9]{64}$/.test(entry.sha256??''))&&
   /^[a-f0-9]{64}$/.test(policy.bundleManifestSha256??'')&&
-  createHash('sha256').update(Buffer.from(JSON.stringify(policy.bundleManifest))).digest('hex')===
-   /^[a-f0-9]{64}$/.test(policy.receiptPathAclSha256??'')&&\n  policy.bundleManifestSha256;
+  /^[a-f0-9]{64}$/.test(policy.receiptPathAclSha256??'')&&
+  createHash('sha256').update(Buffer.from(JSON.stringify(policy.bundleManifest))).digest('hex')===policy.bundleManifestSha256;
 }
 function ghJson(args,run=execFileSync){
  const raw=run(gh,['api',...args],{encoding:'utf8',windowsHide:true,timeout:20000,maxBuffer:2*1024*1024});
