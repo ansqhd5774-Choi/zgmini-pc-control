@@ -417,7 +417,8 @@ test('pre-handoff accepts CRLF approval worktree bytes when Git clean-filter blo
  assert.equal(result.status,'PRE_HANDOFF_READY',JSON.stringify(result));
  assert.equal(result.executionAuthorized,false);
  assert.equal(result.operationalWrites,0);
- assert.equal(result.aclVerified,false);
+ assert.equal(result.aclVerified,true);
+ assert.equal(result.aclObservation.status,'ACL_POLICY_VERIFIED');
 }));
 
 test('pre-handoff rejects target approval blob identity mismatch',()=>priorFixture(x=>{
