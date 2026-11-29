@@ -75,8 +75,13 @@ test('documentation-only changes avoid redundant source CI but retain immutable 
  const x=classifySourceChangeImpact(['README.md','docs/operations.md','LICENSE']);
  assert.equal(x.impact,'documentation');assert.equal(x.requiresSourceCI,false);assert.equal(x.requiresApprovalReview,false);
 });
-test('workflow, source, config and unknown changes require source CI',()=>{
- for(const path of ['controller/engine.mjs','config/operations.json','.github/workflows/build.yml','scripts/release.sh','package.json']){
+test('workflow, source, config, runtime text and unknown changes require source CI',()=>{
+ for(const path of ['controller/engine.mjs','config/operations.json','.github/workflows/build.yml','scripts/release.sh','package.json','prompts/system.md','fixtures/expected.txt','templates/release.mdx','policy/notes.rst']){
+  const x=classifySourceChangeImpact([path]);assert.equal(x.impact,'executable-or-policy');assert.equal(x.requiresSourceCI,true);assert.equal(x.requiresApprovalReview,true);
+ }
+});
+test('runtime Markdown and text outside the documentation boundary are not documentation-only',()=>{
+ for(const path of ['prompts/system.md','policy/access.md','templates/release.mdx','fixtures/expected.txt','config/help.rst']){
   const x=classifySourceChangeImpact([path]);assert.equal(x.impact,'executable-or-policy');assert.equal(x.requiresSourceCI,true);assert.equal(x.requiresApprovalReview,true);
  }
 });
@@ -88,7 +93,8 @@ test('focused regression workflow ignores docs only and keeps workflow/config pa
  const {readFileSync}=await import('node:fs');
  const workflow=readFileSync(new URL('../.github/workflows/intake-focused-regression.yml',import.meta.url),'utf8');
  assert.ok(workflow.includes('pull_request:'));assert.ok(workflow.includes('paths-ignore:'));
- for(const pattern of ['docs/**','**/*.md','**/*.mdx','LICENSE','NOTICE'])assert.ok(workflow.includes(pattern));
+ for(const pattern of ['docs/**','README.*','LICENSE','NOTICE'])assert.ok(workflow.includes(pattern));
+ for(const pattern of ['**/*.md','**/*.mdx','**/*.rst','**/*.txt'])assert.ok(!workflow.includes(pattern));
  assert.ok(!workflow.includes('controller/**'));
  assert.ok(!workflow.includes('config/**'));
  assert.ok(!workflow.includes('.github/workflows/**'));
