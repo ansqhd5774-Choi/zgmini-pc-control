@@ -227,6 +227,17 @@ test('pre-handoff observes the exact prior generation without authorizing writes
  assert.equal(result.executionAuthorized,false);
  assert.equal(result.operationalWrites,0);
 }));
+test('pre-handoff rejects the replaced Main workflow pin as a false installed-prior identity',()=>priorFixture(x=>{
+ x.manifest.ciControllerBPolicy.workflowBlobSha='de8959f3bca02f50da5d1459290d21410bac1f5d';
+ fs.writeFileSync(path.join(x.root,'MAINTENANCE_INSTALL.json'),JSON.stringify(x.manifest));
+ const result=inspectPreHandoff({rootPath:x.root,repoRoot:x.repoRoot,platform:'win32',
+  env:{},startupPath:x.startupPath,
+  identify:()=> 'IDENTIFIED|'+x.proof.created+'|'+x.proof.session+'|'+x.proof.sid,
+  alive:()=>true,readGroups:()=> 'S-1-16-8192',git:x.git,acl:inertAcl});
+ assert.equal(result.status,'STATE_UNKNOWN');
+ assert.equal(result.reason,'APPROVED_PRIOR_INSTALL_IDENTITY_MISMATCH');
+}));
+
 test('pre-handoff rejects the already-target generation instead of treating it as prior',()=>priorFixture(x=>{
  const p=path.join(x.root,'MAINTENANCE_INSTALL.json'),m={...x.manifest,sourceSha:'f54118651c7e404e87261379c28de5294edc2b46'};
  fs.writeFileSync(p,JSON.stringify(m));
