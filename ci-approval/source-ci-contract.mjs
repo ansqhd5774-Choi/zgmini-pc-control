@@ -5,7 +5,24 @@ export function matchesLegacySourceCI(run,headSha){
  return typeof headSha==='string'&&/^[a-f0-9]{40}$/.test(headSha)&&Number.isSafeInteger(run?.id)&&run.id>0&&run.workflow_id===LEGACY_SOURCE_CI.id&&run.path===LEGACY_SOURCE_CI.path&&run.event==='pull_request'&&run.status==='completed'&&run.conclusion==='success'&&run.repository?.id===1442936296&&run.repository?.full_name==='ansqhd5774-Choi/zgmini-pc-control'&&run.head_repository?.id===1442936296&&run.head_sha===headSha;
 }
 
-// Candidate contract validation only. Registration and operational trust are separate.
+export const REGRESSION_EVIDENCE_TEST_FILES=Object.freeze([
+ 'tests/ci-failure-issue.test.mjs',
+ 'tests/ci-approval-completed-run-intake.test.mjs',
+ 'tests/source-ci-contract.test.mjs',
+ 'tests/ci-approval-public-completed-run-observe.test.mjs',
+ 'tests/ci-controller-b-activation-readonly.test.mjs',
+ 'tests/maintenance-request.test.mjs',
+ 'tests/ci-approval-github-ci-evidence.test.mjs',
+ 'tests/ci-approval-approval-source-integrity.test.mjs',
+ 'tests/ci-approval-pinned-manifest-scope.test.mjs',
+ 'tests/ci-approval-controller-candidate-review.test.mjs'
+]);
+export function computeRegressionTestContractSha256(readFile){
+ if(typeof readFile!=='function')throw new TypeError('trusted file reader required');
+ const rows=REGRESSION_EVIDENCE_TEST_FILES.map(path=>createHash('sha256').update(readFile(path)).digest('hex')+'  '+path);
+ return createHash('sha256').update(rows.join('\n')+'\n').digest('hex');
+}
+\n// Candidate contract validation only. Registration and operational trust are separate.
 export function matchesCandidateSourceCI(run,headSha,contract){
  if(!contract||!Number.isSafeInteger(contract.id)||contract.id<=0||contract.id===LEGACY_SOURCE_CI.id||typeof contract.path!=='string'||!/^\.github\/workflows\/[a-zA-Z0-9_.-]+\.ya?ml$/.test(contract.path)||contract.path===LEGACY_SOURCE_CI.path)return false;
  return typeof headSha==='string'&&/^[a-f0-9]{40}$/.test(headSha)&&Number.isSafeInteger(run?.id)&&run.id>0&&run.workflow_id===contract.id&&run.path===contract.path&&run.event==='pull_request'&&run.status==='completed'&&run.conclusion==='success'&&run.repository?.id===1442936296&&run.repository?.full_name==='ansqhd5774-Choi/zgmini-pc-control'&&run.head_repository?.id===1442936296&&run.head_sha===headSha;
@@ -119,7 +136,7 @@ export function verifyRegressionArtifactEvidence({summary,artifact,run,repositor
  if(!sha(summary.commit)||summary.commit!==run.head_sha||!sha(headSha)||headSha!==run.head_sha)return false;
  if(!digest(summary.testContractSha256)||summary.testContractSha256!==testContractSha256||!digest(testContractSha256))return false;
  if(summary.conclusion!=='success'||run.status!=='completed'||run.conclusion!=='success')return false;
- if(artifact.expired!==false||artifact.name!=='regression-evidence-'+run.id+'-'+run.run_attempt||artifact.workflow_run?.id&&artifact.workflow_run.id!==run.id)return false;
+ if(artifact.expired!==false||artifact.name!=='regression-evidence-'+run.id+'-'+run.run_attempt||artifact.workflow_run?.id!==run.id||artifact.workflow_run?.head_sha!==run.head_sha)return false;
  if(!Number.isSafeInteger(artifact.id)||artifact.id<=0)return false;
  if(!Number.isFinite(now)||!Number.isFinite(Date.parse(artifact.expires_at??''))||Date.parse(artifact.expires_at)<=now)return false;
  return true;
