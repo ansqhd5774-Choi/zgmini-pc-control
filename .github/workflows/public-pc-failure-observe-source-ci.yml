@@ -4,6 +4,8 @@ on:
     paths:
       - 'agent-handoff/public-pc-failure-observe.mjs'
       - 'agent-handoff/public-pc-failure-read-ports.mjs'
+      - 'agent-handoff/public-pc-failure-observe-cli.mjs'
+      - '.github/workflows/public-pc-failure-run-observation.yml'
       - 'tests/public-pc-failure-observe.test.mjs'
       - '.github/workflows/public-pc-failure-observe-source-ci.yml'
 permissions:
@@ -25,4 +27,5 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22'
+      - run: node --check agent-handoff/public-pc-failure-observe-cli.mjs
       - run: node --test tests/public-pc-failure-observe.test.mjs
