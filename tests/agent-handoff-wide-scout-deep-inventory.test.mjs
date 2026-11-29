@@ -252,3 +252,19 @@ test('CLI subprocess rejects incomplete inventory and emits evidence without net
   assert.equal(summary.sourceSha, 'a'.repeat(40));
   assert.ok(summary.uncoveredWindows.length > 0);
 });
+
+test('CLI deadline expires before network access and retains incomplete evidence', () => {
+  const entry = fileURLToPath(new URL('../agent-handoff/wide-scout-deep-inventory.mjs', import.meta.url));
+  const preload = "let calls=0; Object.defineProperty(globalThis.performance,'now',{value:()=>calls++===0?0:901000}); globalThis.fetch=async()=>{throw new Error('unexpected network');};";
+  const child = spawnSync(process.execPath, ['--import', 'data:text/javascript,' + encodeURIComponent(preload), entry], {
+    encoding:'utf8', timeout:10000,
+    env:{...process.env,GITHUB_REPOSITORY:'ansqhd5774-Choi/zgmini-pc-control',GITHUB_REF:'refs/heads/main',GITHUB_EVENT_NAME:'workflow_dispatch',GITHUB_ACTOR:'ansqhd5774-Choi',ZGMINI_AGENT_HANDOFF_ENABLED:'true',GITHUB_TOKEN:'fixture-only',GITHUB_STEP_SUMMARY:'',GITHUB_SHA:'b'.repeat(40)}
+  });
+  assert.ifError(child.error);
+  assert.equal(child.status,1);
+  const summary=JSON.parse(child.stdout.split('\n')[0]);
+  assert.equal(summary.complete,false);
+  assert.equal(summary.reason,'DEADLINE_EXCEEDED');
+  assert.ok(summary.uncoveredWindows.length>0);
+  assert.equal(summary.sourceSha,'b'.repeat(40));
+});
