@@ -232,6 +232,46 @@ function priorFixture(fn){
 const inertAcl=()=>({status:'ACL_OBSERVED_POLICY_UNVERIFIED',aclVerified:false,
  entries:['.','tools','receivers','leases','backups','MAINTENANCE_INSTALL.json',
   ...nextRuntimeFiles,'startup:ZGMINI_PC_MAINTENANCE.vbs'].map(path=>({path,sha256:'a'.repeat(64)}))});
+test('pre-handoff accepts Windows CRLF checkout for approval JSON while preserving exact Git object identity',()=>priorFixture(x=>{
+ const approvalFiles=new Set([
+  path.join(x.repoRoot,'approvals/maintenance-handoffs/f54118651c7e404e87261379c28de5294edc2b46.json'),
+  path.join(x.repoRoot,'approvals/maintenance-handoffs/e588d2f42e49d5cad734ce6137ada510387810d4.json')
+ ].map(p=>path.resolve(p)));
+ const io=new Proxy(fs,{get(target,key){
+  if(key==='readFileSync')return (file,...args)=>{
+   const bytes=fs.readFileSync(file,...args);
+   if(approvalFiles.has(path.resolve(String(file))))
+    return Buffer.from(bytes.toString('utf8').replace(/\n/g,'\r\n'),'utf8');
+   return bytes;
+  };
+  return Reflect.get(target,key);
+ }});
+ const result=inspectPreHandoff({rootPath:x.root,repoRoot:x.repoRoot,platform:'win32',
+  env:{},startupPath:x.startupPath,
+  identify:()=> 'IDENTIFIED|'+x.proof.created+'|'+x.proof.session+'|'+x.proof.sid,
+  alive:()=>true,readGroups:()=> 'S-1-16-8192',git:x.git,io,acl:inertAcl});
+ assert.equal(result.status,'PRE_HANDOFF_READY',JSON.stringify(result));
+ assert.equal(result.sourceVerified,true);
+ assert.equal(result.executionAuthorized,false);
+ assert.equal(result.operationalWrites,0);
+}));
+test('pre-handoff still rejects non-EOL approval content drift',()=>priorFixture(x=>{
+ const approvalFile=path.join(x.repoRoot,'approvals/maintenance-handoffs/f54118651c7e404e87261379c28de5294edc2b46.json');
+ const io=new Proxy(fs,{get(target,key){
+  if(key==='readFileSync')return (file,...args)=>{
+   const bytes=fs.readFileSync(file,...args);
+   if(path.resolve(String(file))===path.resolve(approvalFile))
+    return Buffer.from(bytes.toString('utf8').replace('"approved": true','"approved": false'),'utf8');
+   return bytes;
+  };
+  return Reflect.get(target,key);
+ }});
+ const result=inspectPreHandoff({rootPath:x.root,repoRoot:x.repoRoot,platform:'win32',
+  env:{},startupPath:x.startupPath,
+  identify:()=>'',alive:()=>true,readGroups:()=> 'S-1-16-8192',git:x.git,io,acl:inertAcl});
+ assert.equal(result.status,'STATE_UNKNOWN');
+ assert.equal(result.reason,'APPROVAL_CHECKOUT_BYTES_MISMATCH');
+}));
 test('pre-handoff observes the exact prior generation without authorizing writes',()=>priorFixture(x=>{
  const result=inspectPreHandoff({rootPath:x.root,repoRoot:x.repoRoot,platform:'win32',
   env:{},startupPath:x.startupPath,
