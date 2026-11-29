@@ -314,6 +314,12 @@ export function assertApiBudget(budget) {
   if (budget.remaining !== null && budget.remaining <= 20) fail('API_RATE_RESERVE_REACHED');
 }
 
+export function retryDelayMs(retryAfterHeader, attempt) {
+  const retryAfter = Number(retryAfterHeader);
+  if (Number.isFinite(retryAfter) && retryAfter > 0) return Math.ceil(retryAfter * 1000);
+  return Math.min(2000, 250 * (2 ** (attempt - 1)));
+}
+
 async function githubRequest(resource, deadline, budget) {
   const maxAttempts = 3;
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
@@ -357,10 +363,7 @@ async function githubRequest(resource, deadline, budget) {
     if (!retryable || attempt === maxAttempts)
       fail('GITHUB_HTTP_' + response.status);
 
-    const retryAfter = Number(response.headers.get('retry-after'));
-    const delay = Number.isFinite(retryAfter) && retryAfter > 0
-      ? Math.min(5000, retryAfter * 1000)
-      : Math.min(2000, 250 * (2 ** (attempt - 1)));
+    const delay = retryDelayMs(response.headers.get('retry-after'), attempt);
     if (performance.now() + delay >= deadline) fail('DEADLINE_EXCEEDED');
     await new Promise(resolve => setTimeout(resolve, delay));
   }
