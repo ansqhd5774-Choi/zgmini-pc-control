@@ -4,6 +4,10 @@ import path from 'node:path';
 const sha=b=>createHash('sha256').update(b).digest('hex');
 export const independentCasFiles=Object.freeze([
  'tools/independent-cas-contract.mjs',
+ 'tools/independent-cas-installed-bytes.mjs',
+ 'tools/independent-cas-projection.mjs',
+ 'tools/independent-cas-bundle-verifier.mjs',
+ 'tools/independent-cas-watchdog-runtime.mjs',
  'tools/independent-cas-intake.mjs',
  'tools/independent-cas-watchdog-adapter.mjs',
  'tools/independent-cas-receipt-store.mjs',
@@ -28,9 +32,19 @@ export function verifyIndependentCasBundle({root,manifest,expectedManifestSha256
    expected.set(entry.path,entry.sha256);
   }
   for(const [relative,digest] of expected){
+   const rootStat=io.lstatSync(root);
+   if(!rootStat.isDirectory()||rootStat.isSymbolicLink())return blocked('BUNDLE_ROOT_INVALID');
    const target=path.join(root,relative);
-   const st=fs.lstatSync(target);
-   if(!st.isFile()||st.isSymbolicLink())return blocked('BUNDLE_FILE_TYPE_INVALID');
+   const rel=path.relative(root,target);
+   if(path.isAbsolute(rel)||rel==='..'||rel.startsWith('..'+path.sep))return blocked('BUNDLE_PATH_ESCAPE');
+   let cursor=root;
+   const parts=rel.split(path.sep);
+   for(let i=0;i<parts.length;i++){
+    cursor=path.join(cursor,parts[i]);
+    const st=io.lstatSync(cursor);
+    if(st.isSymbolicLink()||(i<parts.length-1?!st.isDirectory():!st.isFile()))
+     return blocked('BUNDLE_FILE_TYPE_INVALID');
+   }
    if(sha(fs.readFileSync(target))!==digest)return blocked('BUNDLE_FILE_HASH_MISMATCH');
   }
   return {status:'PASS',code:'INDEPENDENT_CAS_BUNDLE_VERIFIED',executionAuthorized:false};
