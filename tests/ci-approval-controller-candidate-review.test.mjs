@@ -7,9 +7,9 @@ import {reviewControllerCandidate as review,prepareSelectiveApprovalPublication}
 import {submitExistingControllerApprovalFromCi,mergeAndSubmitPreparedControllerApproval} from '../tools/maintenance-request.mjs';
 const repo='ansqhd5774-Choi/zgmini-pc-control',root='repos/'+repo;
 const hash=b=>createHash('sha256').update(b).digest('hex');
-function fixture(){
+function fixture({path='controller/example.mjs',fileBytes=Buffer.from('export const value=1;')}={}){
  const targetSha='a'.repeat(40),baseSha='b'.repeat(40),tested='c'.repeat(40),blob='d'.repeat(40),bytes=Buffer.from('export const value=1;');
- const path='controller/example.mjs',allowFiles=[{path,sha256:hash(bytes)}];
+ const allowFiles=[{path,sha256:hash(fileBytes)}];
  const plan={installedSha:baseSha,targetSha,allowFiles,purpose:'pc-controller-maintenance',postOperation:CONTROLLER_POST_OPERATIONS[0],postSourceBranch:'main',postSourceSha:'e'.repeat(40)};
  const g={schema:'ZGMINI_CI_STANDING_DELEGATION_V1',effect:'B_CONTROLLER_INSTALL',businessApprovalSha256:'a'.repeat(64),policyRevision:'b'.repeat(40),sourceRepository:repo,sourceBranch:'codex/example',purpose:plan.purpose,allowedPaths:[path],notBefore:'2026-11-25T00:00:00Z',notAfter:'2026-11-26T00:00:00Z'};
  const url='https://api.github.com/'+root+'/issues/123',body=JSON.stringify(g),scope={...Object.fromEntries(['effect','businessApprovalSha256','policyRevision','sourceRepository','sourceBranch','purpose'].map(k=>[k,g[k]])),changedPaths:[path],targetSha,scopeDigest:manifestFingerprint(allowFiles).sha256,authorityChangesExcluded:true};
@@ -23,7 +23,7 @@ function fixture(){
  const expected={runId:10,jobId:20,attempt:1,headSha:targetSha,baseSha,workflowBlobSha:blob};
  const ci={expected,run:{id:10,run_attempt:1,head_sha:targetSha,path:'.github/workflows/controller-maintenance-source-tests.yml',event:'pull_request',repository:{full_name:repo},status:'completed',conclusion:'success'},job:{id:20,run_id:10,run_attempt:1,head_sha:targetSha,name:'source-only',status:'completed',conclusion:'success',steps:['Confirm source-only isolated CI host','Check CI scope selection regressions'].map(name=>({name,status:'completed',conclusion:'success'}))},logs:'2026-11-25T00:00:00Z [command]git checkout --progress --force '+tested+'\n2026-11-25T00:00:01Z CI_TESTED_INTEGRATION_SHA='+tested+'\n',commit:{sha:tested,tree:{sha:'f'.repeat(40)},parents:[{sha:baseSha},{sha:targetSha}]},workflowBlobSha:blob};
  const live={requestState:'NEW',resourceState:'READY',installedSha:baseSha,rollbackVerified:true,postcheckBound:true};
- return {plan,delegation,ci,live,getJson:async route=>structuredClone(responses[route]),readFileBytes:async()=>Buffer.from(bytes)};
+ return {plan,delegation,ci,live,getJson:async route=>structuredClone(responses[route]),readFileBytes:async()=>Buffer.from(fileBytes)};
 }
 const cases=[
  ['complete shadow flow',()=>{},'CANDIDATE_REVIEW_MATCH_ONLY'],
@@ -56,8 +56,8 @@ test('invalid provided live snapshot cannot become source-only',async()=>{
  const r=await review(v);assert.equal(r.state,'EVIDENCE_MISSING');assert.equal(r.canExecute,false);
 });
 
-function publicationFixture(){
- const v=fixture(),p=v.plan,sourceHead='1'.repeat(40),sourceMainSha='2'.repeat(40),merged='3'.repeat(40);
+function publicationFixture(options){
+ const v=fixture(options),p=v.plan,sourceHead='1'.repeat(40),sourceMainSha='2'.repeat(40),merged='3'.repeat(40);
  p.postOperation='core-status';
  const original=v.getJson,workflow=Buffer.from('reviewed source workflow fixture');
  const workflowBlobSha=createHash('sha1').update(Buffer.from('blob '+workflow.length+'\0')).update(workflow).digest('hex');
@@ -83,7 +83,7 @@ function publicationFixture(){
    return original(route);
   },
   readJobLogs:async()=>v.ci.logs,
-  readFileBytes:async(r,s,path)=>path.startsWith('.github/')?workflow:Buffer.from('export const value=1;')
+  readFileBytes:async(r,s,path)=>path.startsWith('.github/')?workflow:options?.fileBytes??Buffer.from('export const value=1;')
  };
  return {inputs,v,sourceHead,sourceMainSha,run,pr,job,tested};
 }
@@ -263,4 +263,23 @@ test('configured publisher reaches original owner grant + source CI with indepen
  const next=await configured.prepare(30);
  assert.equal(next.state,'SELECTIVE_APPROVAL_FILES_PREPARED',next.reason);
  assert.equal(JSON.parse(next.files[0].bytes).approval.ref,'https://github.com/'+repo+'/pull/30');
+});
+
+for(const [name,edit,ok] of [
+ ['readonly A addition',n=>{n.operations['new-readonly']={grade:'A',resource:'light',timeoutSeconds:60}},true],
+ ['B addition',n=>{n.operations['new-readonly']={grade:'B',resource:'light',timeoutSeconds:60}},false],
+ ['C addition',n=>{n.operations['new-readonly']={grade:'C',resource:'light',timeoutSeconds:60}},false],
+ ['existing operation change',n=>{n.operations['old-readonly'].timeoutSeconds=61},false],
+ ['existing operation deletion',n=>{delete n.operations['old-readonly']},false],
+ ['mutation enablement',n=>{n.mutationsEnabled=true},false]
+])test('selective config publication: '+name,async()=>{
+ const previous={seats:6,mutationsEnabled:false,operations:{'old-readonly':{grade:'A',resource:'light',timeoutSeconds:60}}};
+ const next=structuredClone(previous);edit(next);
+ const path='config/operations.json',fileBytes=Buffer.from(JSON.stringify(next));
+ const f=publicationFixture({path,fileBytes}),read=f.inputs.readFileBytes;
+ f.inputs.readFileBytes=async(r,s,p)=>p===path&&s===f.v.plan.installedSha?Buffer.from(JSON.stringify(previous)):read(r,s,p);
+ const result=await prepareSelectiveApprovalPublication(f.inputs);
+ assert.equal(result.state==='SELECTIVE_APPROVAL_FILES_PREPARED',ok,result.reason);
+ assert.equal(result.canPublish,false);assert.equal(result.canExecute,false);
+ if(!ok)assert.equal(result.files,undefined);
 });
