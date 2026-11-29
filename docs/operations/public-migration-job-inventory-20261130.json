@@ -6,9 +6,9 @@
     "workflowFileCount": 79
   },
   "summary": {
-    "workflowFilesInspected": 70,
-    "workflowFilesRemaining": 9,
-    "jobsInspected": 95,
+    "workflowFilesInspected": 79,
+    "workflowFilesRemaining": 0,
+    "jobsInspected": 105,
     "status": "IN_PROGRESS"
   },
   "workflows": [
@@ -1750,6 +1750,189 @@
           "persistCredentialsFalse": true,
           "privateGuard": false,
           "publicGuard": false,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/shared-admission-public-source-ci.yml",
+      "blobSha": "d54718a991c767f443ae9c0e56066fcddb8e3e6b",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "regression",
+          "runner": "ubuntu-24.04",
+          "gate": ">-",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": false,
+          "publicGuard": true,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/w04-r6-dol-manual-source-tests.yml",
+      "blobSha": "bc711de2944e2f0d3271e14b67c038c055b4d761",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "source-only",
+          "runner": "[self-hosted, Windows, X64, zgmini-handoff-ci-isolated]",
+          "gate": ">-",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": true,
+          "publicGuard": false,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/w04-r6-dol-public-source-ci.yml",
+      "blobSha": "127ca4024961628380fec958312126684246ed50",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "hosted-source",
+          "runner": "windows-latest",
+          "gate": ">-",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": false,
+          "publicGuard": true,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/w05-publication-public-source-ci.yml",
+      "blobSha": "33243f00660d43a79ac6f5e1285d2c23a5f83fde",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "hosted-source",
+          "runner": "windows-latest",
+          "gate": ">-",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": false,
+          "publicGuard": true,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/w05-publication-source-ci.yml",
+      "blobSha": "b3ad86df487e475fe113a284241967684c02366b",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "publication-source",
+          "runner": "[self-hosted, Windows, X64, zgmini-handoff-ci-isolated]",
+          "gate": ">-",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": true,
+          "publicGuard": false,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/w06-task-create-b-public-source-ci.yml",
+      "blobSha": "b9b8e698d3b4c8ed8fbc642ca9b7a26ee9d6a77a",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "hosted-source",
+          "runner": "windows-latest",
+          "gate": ">-",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": false,
+          "publicGuard": true,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/w06-task-create-b-source-ci.yml",
+      "blobSha": "a4579186c128d26f2253ad80ecab3db4cb4a3389",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "source-only",
+          "runner": "[self-hosted, Windows, X64, zgmini-handoff-ci-isolated]",
+          "gate": ">-",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": true,
+          "publicGuard": false,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/wide-scout-deep-inventory-source-tests.yml",
+      "blobSha": "f7f8a966aab203b24a6c9aa99021dbf50ca45de4",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "source-only",
+          "runner": "ubuntu-24.04",
+          "gate": ">-",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": false,
+          "publicGuard": true,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/writer-b-git-environment-diagnostics.yml",
+      "blobSha": "b2159b6cd788bc65940340b94bcd76962ab9c9c1",
+      "jobCount": 2,
+      "jobs": [
+        {
+          "jobId": "linux-git-environment",
+          "runner": "ubuntu-latest",
+          "gate": ">-",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": false,
+          "publicGuard": true,
+          "classification": "UNCLASSIFIED"
+        },
+        {
+          "jobId": "windows-git-environment",
+          "runner": "windows-latest",
+          "gate": ">-",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": false,
+          "publicGuard": true,
           "classification": "UNCLASSIFIED"
         }
       ]
