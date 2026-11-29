@@ -63,7 +63,7 @@ export function createCandidateEvidencePorts(getJson){
    const x=await getJson('contents/'+path+'?ref='+sha);
    if(x?.type!=='file'||x.path!==path||x.encoding!=='base64'||typeof x.content!=='string'||!/^[a-f0-9]{40}$/.test(x.sha??''))throw Error('invalid source response');
    const bytes=Buffer.from(x.content,'base64');
-   if(createHash('sha1').update(Buffer.from('blob '+bytes.length+'\\0')).update(bytes).digest('hex')!==x.sha)throw Error('source blob mismatch');
+   if(createHash('sha1').update(Buffer.from('blob '+bytes.length+'\0')).update(bytes).digest('hex')!==x.sha)throw Error('source blob mismatch');
    return bytes;
   }
  });
