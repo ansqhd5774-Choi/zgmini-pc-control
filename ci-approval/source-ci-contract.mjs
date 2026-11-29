@@ -92,3 +92,6 @@ export async function discoverCandidateSourceEvidence({headSha,contract,getJson}
   return null;
  }catch{return null;}
 }
+
+// Reviewed candidate identity; registration alone does not authorize effects.
+export const REVIEWED_CANDIDATE_SOURCE_CI=Object.freeze({id:434245006,path:'.github/workflows/intake-focused-regression.yml',workflowSha256:'3220cd5eb735be8c61ea15902cbcc71551c2782db1f18b8e662e17cc384d9dfc',requiredJobs:Object.freeze([Object.freeze({name:'regression',steps:Object.freeze(['Run focused source regression','Run existing Controller approval evidence regression'])})])});
