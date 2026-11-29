@@ -1,0 +1,1964 @@
+{
+  "schema": "ZGMINI_PUBLIC_MIGRATION_JOB_INVENTORY_V1",
+  "source": {
+    "branch": "main",
+    "commitSha": "097836406f9f3fb6abb1a4ad8e34a97708af51f8",
+    "workflowFileCount": 79,
+    "liveMainSha": "097836406f9f3fb6abb1a4ad8e34a97708af51f8",
+    "liveMainTreeSha": "60377de275a65c53d037ac00fe9ab84af299a437",
+    "treeSha": "60377de275a65c53d037ac00fe9ab84af299a437",
+    "revalidatedAt": "2026-11-30"
+  },
+  "summary": {
+    "workflowFilesInspected": 79,
+    "workflowFilesRemaining": 0,
+    "jobsInspected": 105,
+    "status": "IN_PROGRESS",
+    "workflowsExtracted": 79,
+    "workflowPathsUnique": 79,
+    "jobsExtracted": 105,
+    "jobsWithExplicitRunner": 105,
+    "jobsSelfHosted": 67,
+    "jobsWindowsHosted": 12,
+    "jobsUbuntuHosted": 24,
+    "jobsOtherHosted": 0,
+    "jobsRunnerNotStatic": 0,
+    "privateGuardJobs": 64,
+    "publicGuardJobs": 43,
+    "secretsReferenced": 0,
+    "checkoutJobs": 103,
+    "checkoutPersistCredentialsFalse": 103,
+    "permissionsExplicitJobs": 34,
+    "classificationStatus": "STATIC_FIELDS_EXTRACTED_ONLY",
+    "finalClassificationJobs": 0,
+    "manualReviewRequired": 105,
+    "warning": "Static YAML extraction is not a final security classification. Called scripts, nested reusable workflows, token scopes, runner groups and event provenance remain to be audited."
+  },
+  "workflows": [
+    {
+      "path": ".github/workflows/abc-automatic-approval-policy-ci.yml",
+      "blobSha": "6bcff882c6973ceb2c3a923c6df9b64138ce416d",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "regression",
+          "runner": "ubuntu-24.04",
+          "gate": "github.event.repository.private == false && github.event.repository.id == 1442936296 && (github.event_name == 'push' || (github.event.pull_request.head.repo.id == 1442936296 && github.event.pull_request.user.id == 327938088))",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": false,
+          "publicGuard": true,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/agent-handoff-candidate-selector.yml",
+      "blobSha": "8d120afb6146c1533aa83f4481792e34ecdd4acd",
+      "jobCount": 2,
+      "jobs": [
+        {
+          "jobId": "verify-and-select-candidates",
+          "runner": "[self-hosted, Windows, X64, zgmini-handoff-ci-isolated]",
+          "gate": ">-",
+          "permissions": [
+            "contents:read",
+            "issues:write"
+          ],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": true,
+          "publicGuard": true,
+          "classification": "UNCLASSIFIED"
+        },
+        {
+          "jobId": "authenticated-readonly-board-after-selection",
+          "runner": "[self-hosted, Windows, X64, zgmini-handoff-ci-isolated]",
+          "gate": ">-",
+          "permissions": [
+            "contents:read",
+            "issues:read",
+            "pull-requests:read"
+          ],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": false,
+          "publicGuard": false,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/agent-handoff-deep-diagnostics.yml",
+      "blobSha": "ee8f1882ccddad1e165e273587731707d175bf49",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "handoff-evidence-and-conditional-simulation",
+          "runner": "[self-hosted, Windows, X64, zgmini-handoff-ci-isolated]",
+          "gate": ">-",
+          "permissions": [
+            "contents:read",
+            "actions:read",
+            "issues:write"
+          ],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": true,
+          "publicGuard": true,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/agent-handoff-pc-failure-intake.yml",
+      "blobSha": "263b5a26c8b91095d0e33d3663b956d62c7459ca",
+      "jobCount": 3,
+      "jobs": [
+        {
+          "jobId": "enqueue-confirmed-failures",
+          "runner": "[self-hosted, Windows, X64, zgmini-handoff-ci-isolated]",
+          "gate": ">-",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": true,
+          "publicGuard": false,
+          "classification": "UNCLASSIFIED"
+        },
+        {
+          "jobId": "verify-and-select-after-failure-intake",
+          "runner": "[self-hosted, Windows, X64, zgmini-handoff-ci-isolated]",
+          "gate": ">-",
+          "permissions": [
+            "contents:read",
+            "issues:write"
+          ],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": true,
+          "publicGuard": false,
+          "classification": "UNCLASSIFIED"
+        },
+        {
+          "jobId": "authenticated-readonly-board-after-selection",
+          "runner": "[self-hosted, Windows, X64, zgmini-handoff-ci-isolated]",
+          "gate": ">-",
+          "permissions": [
+            "contents:read",
+            "issues:read",
+            "pull-requests:read"
+          ],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": true,
+          "publicGuard": false,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/agent-handoff-pr-evidence.yml",
+      "blobSha": "0ab59d61c257d6f34b7a9c86b7b83e8226bbffec",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "handoff-source-tests",
+          "runner": "windows-latest",
+          "gate": ">-",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": false,
+          "publicGuard": false,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/agent-handoff-proactive-diagnostics.yml",
+      "blobSha": "e4aff5608ea787262cacbeceb0501bf4edd0d64b",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "newest-first-diagnostic-scanner",
+          "runner": "[self-hosted, Windows, X64, zgmini-handoff-ci-isolated]",
+          "gate": ">-",
+          "permissions": [
+            "contents:read",
+            "actions:read",
+            "issues:write"
+          ],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": true,
+          "publicGuard": true,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/agent-handoff-queue-board.yml",
+      "blobSha": "fde98365399b5dd014c0709667cb74063ad6f005",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "authenticated-readonly-board",
+          "runner": "[self-hosted, Windows, X64, zgmini-handoff-ci-isolated]",
+          "gate": ">-",
+          "permissions": [
+            "contents:read",
+            "issues:read",
+            "pull-requests:read"
+          ],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": true,
+          "publicGuard": true,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/agent-handoff-wide-scout-deep-inventory.yml",
+      "blobSha": "1eee4f145e742f6d60ec22fe1a1767367304ecdb",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "deep-inventory",
+          "runner": "windows-latest",
+          "gate": ">-",
+          "permissions": [
+            "contents:read",
+            "actions:read"
+          ],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": false,
+          "publicGuard": true,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/agent-handoff-wide-scout.yml",
+      "blobSha": "08c6f7e13b0dd1b1458b2b86ecc6c1db53a3ee0d",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "read-only-extended-monitor",
+          "runner": "[self-hosted, Windows, X64, zgmini-handoff-ci-isolated]",
+          "gate": ">-",
+          "permissions": [
+            "contents:read",
+            "actions:read",
+            "pull-requests:read",
+            "issues:write"
+          ],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": false,
+          "publicGuard": false,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/agent-handoff-writer-b-failure-intake.yml",
+      "blobSha": "2c55c138b8fa9d73824f97fe4303ceb9f356550b",
+      "jobCount": 3,
+      "jobs": [
+        {
+          "jobId": "enqueue-verified-writer-b-failures",
+          "runner": "[self-hosted, Windows, X64, zgmini-handoff-ci-isolated]",
+          "gate": ">-",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": true,
+          "publicGuard": false,
+          "classification": "UNCLASSIFIED"
+        },
+        {
+          "jobId": "verify-and-select-after-failure-intake",
+          "runner": "[self-hosted, Windows, X64, zgmini-handoff-ci-isolated]",
+          "gate": ">-",
+          "permissions": [
+            "contents:read",
+            "issues:write"
+          ],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": true,
+          "publicGuard": false,
+          "classification": "UNCLASSIFIED"
+        },
+        {
+          "jobId": "authenticated-readonly-board-after-selection",
+          "runner": "[self-hosted, Windows, X64, zgmini-handoff-ci-isolated]",
+          "gate": ">-",
+          "permissions": [
+            "contents:read",
+            "issues:read",
+            "pull-requests:read"
+          ],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": true,
+          "publicGuard": false,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/agent-handoff.yml",
+      "blobSha": "b4eb5d223191312f71b28d51b9bff645e7d80301",
+      "jobCount": 5,
+      "jobs": [
+        {
+          "jobId": "route-sanitized-incident",
+          "runner": "[self-hosted, Windows, X64, zgmini-handoff-ci-isolated]",
+          "gate": ">-",
+          "permissions": [
+            "contents:read",
+            "issues:write"
+          ],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": true,
+          "publicGuard": true,
+          "classification": "UNCLASSIFIED"
+        },
+        {
+          "jobId": "record-verified-return",
+          "runner": "[self-hosted, Windows, X64, zgmini-handoff-ci-isolated]",
+          "gate": ">-",
+          "permissions": [
+            "contents:read",
+            "issues:write",
+            "pull-requests:read",
+            "actions:read"
+          ],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": true,
+          "publicGuard": true,
+          "classification": "UNCLASSIFIED"
+        },
+        {
+          "jobId": "record-work-progress",
+          "runner": "[self-hosted, Windows, X64, zgmini-handoff-ci-isolated]",
+          "gate": ">-",
+          "permissions": [
+            "contents:read",
+            "issues:write"
+          ],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": true,
+          "publicGuard": true,
+          "classification": "UNCLASSIFIED"
+        },
+        {
+          "jobId": "verify-and-select-after-intake",
+          "runner": "[self-hosted, Windows, X64, zgmini-handoff-ci-isolated]",
+          "gate": ">-",
+          "permissions": [
+            "contents:read",
+            "issues:write"
+          ],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": true,
+          "publicGuard": true,
+          "classification": "UNCLASSIFIED"
+        },
+        {
+          "jobId": "authenticated-readonly-board-after-selection",
+          "runner": "[self-hosted, Windows, X64, zgmini-handoff-ci-isolated]",
+          "gate": ">-",
+          "permissions": [
+            "contents:read",
+            "issues:read",
+            "pull-requests:read"
+          ],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": true,
+          "publicGuard": true,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/automation-status-readonly-source-tests.yml",
+      "blobSha": "c05e9afb2e6bee470d3fc061fe31fccf78112dce",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "source-only",
+          "runner": "windows-latest",
+          "gate": ">-",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": false,
+          "publicGuard": true,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/ci-approval-controller-b.yml",
+      "blobSha": "d56e7feeeadeb96b5229c324fb6cdb2cbd92e052",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "submit-controller-b",
+          "runner": "[self-hosted, Windows, X64, zgmini-handoff-ci-isolated]",
+          "gate": ">-",
+          "permissions": [
+            "contents:write",
+            "actions:read",
+            "pull-requests:write",
+            "issues:write"
+          ],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": true,
+          "publicGuard": true,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/ci-approval-event-intake.yml",
+      "blobSha": "b4cbc65d69846b670dfa413cf89cc098cc63a368",
+      "jobCount": 2,
+      "jobs": [
+        {
+          "jobId": "observe-source-completion",
+          "runner": "[self-hosted, Windows, X64, zgmini-handoff-ci-isolated]",
+          "gate": ">-",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": true,
+          "publicGuard": false,
+          "classification": "UNCLASSIFIED"
+        },
+        {
+          "jobId": "observe-public-publication",
+          "runner": "ubuntu-24.04",
+          "gate": ">-",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": false,
+          "publicGuard": true,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/ci-approved-a-once.yml",
+      "blobSha": "fd611306443931a0859da05b869f9150e6f9f63e",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "verify-native-receiver",
+          "runner": "[self-hosted, Windows, X64, zgmini-pc-control]",
+          "gate": ">-",
+          "permissions": [
+            "contents:read",
+            "actions:read"
+          ],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": true,
+          "publicGuard": false,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/ci-approved-writer-b-once.yml",
+      "blobSha": "5dfd0a01c05fde78879c46237af8353b1e665f38",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "verify-native-receiver",
+          "runner": "[self-hosted, Windows, X64, zgmini-pc-control]",
+          "gate": ">-",
+          "permissions": [
+            "contents:read",
+            "actions:read"
+          ],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": true,
+          "publicGuard": true,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/ci-failure-issue-intake.yml",
+      "blobSha": "30056f13cd4ef7fe28a29ee4e4227603fb5202e1",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "record-verified-failure",
+          "runner": "ubuntu-24.04",
+          "gate": ">-",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": true,
+          "publicGuard": true,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/ci-native-auto-publish.yml",
+      "blobSha": "905710e6afd59ef983572ccc94a1dc9184601376",
+      "jobCount": 2,
+      "jobs": [
+        {
+          "jobId": "issue-approved-native-a",
+          "runner": "[self-hosted, Windows, X64, zgmini-handoff-ci-isolated]",
+          "gate": ">-",
+          "permissions": [
+            "contents:read",
+            "actions:write"
+          ],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": true,
+          "publicGuard": false,
+          "classification": "UNCLASSIFIED"
+        },
+        {
+          "jobId": "issue-approved-native-writer-b",
+          "runner": "[self-hosted, Windows, X64, zgmini-handoff-ci-isolated]",
+          "gate": ">-",
+          "permissions": [
+            "contents:read",
+            "actions:write"
+          ],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": true,
+          "publicGuard": true,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/cnn-sidecar-b-once.yml",
+      "blobSha": "6f68e372efaa3fb20d626ac3b9db6b4de2661b31",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "cnn-sidecar-approved-onefile",
+          "runner": "[self-hosted, Windows, X64, zgmini-pc-control]",
+          "gate": ">-",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": true,
+          "publicGuard": false,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/cnn-sidecar-b-public-source-ci.yml",
+      "blobSha": "5ce81b747b446d4e213aaf58e0e25bd517fa8d39",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "hosted-source",
+          "runner": "windows-latest",
+          "gate": ">-",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": false,
+          "publicGuard": true,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/cnn-sidecar-b-source-ci.yml",
+      "blobSha": "f550beb3eb9a5fd51761523b1d41a0790637fc18",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "isolated-source",
+          "runner": "[self-hosted, Windows, X64, zgmini-handoff-ci-isolated]",
+          "gate": ">-",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": true,
+          "publicGuard": false,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/controller-audit-contract-source-tests.yml",
+      "blobSha": "8ca79c98481471eb254475ff87d47625b92294a4",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "source-only",
+          "runner": "windows-latest",
+          "gate": ">-",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": false,
+          "publicGuard": true,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/controller-d05-source-readonly-tests.yml",
+      "blobSha": "bd7110ac5f51eb7d5427339c8f16e91cdbb68a3f",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "source-only",
+          "runner": "windows-latest",
+          "gate": ">-",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": false,
+          "publicGuard": true,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/core092-writer-b-source-ci.yml",
+      "blobSha": "e7329f905362f7885f7c13a54b3098d35d7f4735",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "source-only",
+          "runner": "windows-latest",
+          "gate": ">-",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": false,
+          "publicGuard": true,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/group-d-ledger-source-tests.yml",
+      "blobSha": "f14ec1033ce4ebcf6246bbc5a3dd58331ab7f910",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "source",
+          "runner": "ubuntu-24.04",
+          "gate": "github.event.repository.id == 1442936296 && github.event.repository.owner.id == 327938088 && github.event.pull_request.head.repo.id == 1442936296 && github.actor == 'ansqhd5774-Choi'",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": false,
+          "publicGuard": false,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/independent-pr-review-gate-source-tests.yml",
+      "blobSha": "eae60add6ed675ff889e0139ac6c147cef23bb15",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "review-gate-tests",
+          "runner": "ubuntu-24.04",
+          "gate": ">-",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": false,
+          "publicGuard": true,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/intake-focused-regression.yml",
+      "blobSha": "ae4d323bbc97c3d8f0cd7edd1c868b691dc33505",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "regression",
+          "runner": "ubuntu-24.04",
+          "gate": "success()",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": false,
+          "publicGuard": false,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/issue-lifecycle-eligibility-ci.yml",
+      "blobSha": "4c9be4eee65b117eb107dc20175fcd893e00ee01",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "lifecycle-fixtures",
+          "runner": "ubuntu-latest",
+          "gate": "not-static-or-multiline",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": false,
+          "publicGuard": false,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/maintenance-preflight-windows-source.yml",
+      "blobSha": "d878d395949af6458c838e2d336d4f3b02a150db",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "windows-source",
+          "runner": "windows-latest",
+          "gate": "not-static-or-multiline",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": false,
+          "publicGuard": false,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/native-writer-b-source-review.yml",
+      "blobSha": "340a67a9a28d1e08b93f38d1ba2cd86eee63aed1",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "source-review",
+          "runner": "${{ matrix.os }}",
+          "gate": ">-",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": false,
+          "publicGuard": true,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/pc-approved-runtime-a-once.yml",
+      "blobSha": "06bc41d5dca9fe2d5652d8a9505b73570478ad6e",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "read-approved-runtime",
+          "runner": "[self-hosted, Windows, X64, zgmini-pc-control]",
+          "gate": ">-",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": true,
+          "publicGuard": false,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/pc-approved-runtime-b-once.yml",
+      "blobSha": "4d17c1345e9320a324c76c3fac16089f7311e2c5",
+      "jobCount": 3,
+      "jobs": [
+        {
+          "jobId": "approved-runtime-b",
+          "runner": "[self-hosted, Windows, X64, zgmini-pc-control]",
+          "gate": ">-",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": true,
+          "publicGuard": false,
+          "classification": "UNCLASSIFIED"
+        },
+        {
+          "jobId": "r47-cmd-onefile-b",
+          "runner": "[self-hosted, Windows, X64, zgmini-pc-control]",
+          "gate": ">-",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": true,
+          "publicGuard": false,
+          "classification": "UNCLASSIFIED"
+        },
+        {
+          "jobId": "w05-r304-service-bls-once",
+          "runner": "[self-hosted, Windows, X64, zgmini-pc-control]",
+          "gate": ">-",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": true,
+          "publicGuard": false,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/pc-employment-r6-registered-data-once.yml",
+      "blobSha": "0e74f9ef0c46ce5a9f2c736096affd83a1a806ef",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "r6-registered-b",
+          "runner": "[self-hosted, Windows, X64, zgmini-pc-control]",
+          "gate": ">-",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": true,
+          "publicGuard": false,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/pc-er1-dec31-symbol-batch-a.yml",
+      "blobSha": "6991be5b73fb233331dbd2380ad7fec9b40fcef2",
+      "jobCount": 2,
+      "jobs": [
+        {
+          "jobId": "batch",
+          "runner": "[self-hosted, Windows, X64, zgmini-pc-control]",
+          "gate": ">-",
+          "permissions": [
+            "contents:read",
+            "issues:write"
+          ],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": true,
+          "publicGuard": false,
+          "classification": "UNCLASSIFIED"
+        },
+        {
+          "jobId": "resume-pair",
+          "runner": "[self-hosted, Windows, X64, zgmini-pc-control]",
+          "gate": ">-",
+          "permissions": [
+            "contents:read",
+            "issues:write"
+          ],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": true,
+          "publicGuard": false,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/pc-er1-dec31-symbol-pair-contract-tests.yml",
+      "blobSha": "a3a06f90093dee20f57c3c047ec6c8269a7d442b",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "pair-contract-tests",
+          "runner": "ubuntu-24.04",
+          "gate": "not-static-or-multiline",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": false,
+          "publicGuard": false,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/pc-er1-nov-forecast-publish.yml",
+      "blobSha": "50440e529ab6620aba3802756cee21df379b9567",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "saved-forecast-publish",
+          "runner": "[self-hosted, Windows, X64, zgmini-pc-control]",
+          "gate": ">-",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": true,
+          "publicGuard": false,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/pc-er1-nov-forecast-shadow.yml",
+      "blobSha": "5312eff1b90ffd6b1d88c97b1fd4687b7bd610b3",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "saved-forecast-shadow",
+          "runner": "[self-hosted, Windows, X64, zgmini-pc-control]",
+          "gate": ">-",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": true,
+          "publicGuard": false,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/pc-er1-nov30-capture.yml",
+      "blobSha": "215c8ced8914b003a8b049b2fc5a9d7d9e25f34a",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "capture",
+          "runner": "[self-hosted, Windows, X64, zgmini-pc-control]",
+          "gate": ">-",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": true,
+          "publicGuard": false,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/pc-er1-nov30-full.yml",
+      "blobSha": "fe0074fe4235cb9d1632ebbcfaf84d95485d7859",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "november-full",
+          "runner": "[self-hosted, Windows, X64, zgmini-pc-control]",
+          "gate": ">-",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": true,
+          "publicGuard": false,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/pc-er1-nov30-saved-actual-audit.yml",
+      "blobSha": "eed9cb0cf965c85a607b0875c6826fb093d1cc3f",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "saved-audit",
+          "runner": "[self-hosted, Windows, X64, zgmini-pc-control]",
+          "gate": ">-",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": true,
+          "publicGuard": false,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/pc-host-inventory-readonly.yml",
+      "blobSha": "02f740eed3ac95c860778c82997a905f25cf51c1",
+      "jobCount": 5,
+      "jobs": [
+        {
+          "jobId": "inventory-source-tests",
+          "runner": "[self-hosted, Windows, X64, zgmini-handoff-ci-isolated]",
+          "gate": ">-",
+          "permissions": [
+            "contents:read"
+          ],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": true,
+          "publicGuard": false,
+          "classification": "UNCLASSIFIED"
+        },
+        {
+          "jobId": "operating-pc-inventory",
+          "runner": "[self-hosted, Windows, X64, zgmini-pc-control]",
+          "gate": ">-",
+          "permissions": [
+            "contents:write",
+            "issues:write"
+          ],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": true,
+          "publicGuard": false,
+          "classification": "UNCLASSIFIED"
+        },
+        {
+          "jobId": "handoff-pc-inventory",
+          "runner": "[self-hosted, Windows, X64, zgmini-handoff-ci-isolated]",
+          "gate": ">-",
+          "permissions": [
+            "contents:write",
+            "issues:write"
+          ],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": true,
+          "publicGuard": false,
+          "classification": "UNCLASSIFIED"
+        },
+        {
+          "jobId": "operating-c996-volume-identity",
+          "runner": "[self-hosted, Windows, X64, zgmini-pc-control]",
+          "gate": ">-",
+          "permissions": [
+            "contents:write",
+            "issues:write"
+          ],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": true,
+          "publicGuard": false,
+          "classification": "UNCLASSIFIED"
+        },
+        {
+          "jobId": "handoff-c996-winpe-vm-firmware",
+          "runner": "[self-hosted, Windows, X64, zgmini-handoff-ci-isolated]",
+          "gate": ">-",
+          "permissions": [
+            "contents:write",
+            "issues:write"
+          ],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": true,
+          "publicGuard": false,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/pc-inflation-19-inventory-b-once.yml",
+      "blobSha": "969826cc95889b458868be874de3a520a5dda786",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "inflation19",
+          "runner": "[self-hosted, Windows, X64, zgmini-pc-control]",
+          "gate": ">-",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": true,
+          "publicGuard": false,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/pc-inflation-official-manual-b-once.yml",
+      "blobSha": "2d3078cdc0f2f6fc18bddf4c5a270ea4f4eaa6a0",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "inflation-official-manual-b",
+          "runner": "[self-hosted, Windows, X64, zgmini-pc-control]",
+          "gate": ">-",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": true,
+          "publicGuard": false,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/pc-inflation19-public-diff-readonly-once.yml",
+      "blobSha": "ffe03675cf6e0ef0aae3e17067e79c8640c4cfc6",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "compare",
+          "runner": "[self-hosted, Windows, X64, zgmini-pc-control]",
+          "gate": ">-",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": true,
+          "publicGuard": false,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/pc-inflation19-public-preview-readonly-once.yml",
+      "blobSha": "99c0f7c402a2e569f6c8a62793fa33836b5c3fc9",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "inflation19_preview",
+          "runner": "[self-hosted, Windows, X64, zgmini-pc-control]",
+          "gate": ">-",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": true,
+          "publicGuard": false,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/pc-inflation19-public-runtime-readonly-once.yml",
+      "blobSha": "c32cea5f59b25e4049686005d9bfb5eb17b4069c",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "verify",
+          "runner": "[self-hosted, Windows, X64, zgmini-pc-control]",
+          "gate": ">-",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": true,
+          "publicGuard": false,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/pc-inflation19-writer-source-a.yml",
+      "blobSha": "2ae1d1c792774e0d0fb63776009f358cfde944c9",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "read-only-source-identity",
+          "runner": "[self-hosted, Windows, X64, zgmini-pc-control]",
+          "gate": ">-",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": true,
+          "publicGuard": false,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/pc-job.yml",
+      "blobSha": "171736650fa6620b4baae1eb87ab24694ad76871",
+      "jobCount": 3,
+      "jobs": [
+        {
+          "jobId": "approved-pc-job",
+          "runner": "[self-hosted, Windows, X64, zgmini-pc-control]",
+          "gate": ">-",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": false,
+          "persistCredentialsFalse": false,
+          "privateGuard": true,
+          "publicGuard": false,
+          "classification": "UNCLASSIFIED"
+        },
+        {
+          "jobId": "public-approved-a",
+          "runner": "[self-hosted, Windows, X64, zgmini-pc-control]",
+          "gate": ">-",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": false,
+          "persistCredentialsFalse": false,
+          "privateGuard": false,
+          "publicGuard": true,
+          "classification": "UNCLASSIFIED"
+        },
+        {
+          "jobId": "public-readonly-intake",
+          "runner": "ubuntu-latest",
+          "gate": ">-",
+          "permissions": [
+            "contents:read"
+          ],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": false,
+          "publicGuard": true,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/pc-process-inventory-readonly.yml",
+      "blobSha": "5f88e1758eca31a19994145c261056d5382d9fcd",
+      "jobCount": 5,
+      "jobs": [
+        {
+          "jobId": "process-source-tests",
+          "runner": "[self-hosted, Windows, X64, zgmini-handoff-ci-isolated]",
+          "gate": ">-",
+          "permissions": [
+            "contents:read"
+          ],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": true,
+          "publicGuard": false,
+          "classification": "UNCLASSIFIED"
+        },
+        {
+          "jobId": "operating-process-snapshot",
+          "runner": "[self-hosted, Windows, X64, zgmini-pc-control]",
+          "gate": ">-",
+          "permissions": [
+            "contents:write",
+            "issues:write",
+            "actions:read"
+          ],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": true,
+          "publicGuard": false,
+          "classification": "UNCLASSIFIED"
+        },
+        {
+          "jobId": "handoff-process-snapshot",
+          "runner": "[self-hosted, Windows, X64, zgmini-handoff-ci-isolated]",
+          "gate": ">-",
+          "permissions": [
+            "contents:write",
+            "issues:write"
+          ],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": true,
+          "publicGuard": false,
+          "classification": "UNCLASSIFIED"
+        },
+        {
+          "jobId": "ci-receipt-proof",
+          "runner": "[self-hosted, Windows, X64, zgmini-handoff-ci-isolated]",
+          "gate": ">-",
+          "permissions": [
+            "contents:read"
+          ],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": true,
+          "publicGuard": false,
+          "classification": "UNCLASSIFIED"
+        },
+        {
+          "jobId": "public-controller-b-host-state",
+          "runner": "[self-hosted, Windows, X64, zgmini-handoff-ci-isolated]",
+          "gate": ">-",
+          "permissions": [
+            "contents:read",
+            "issues:write"
+          ],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": false,
+          "publicGuard": true,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/pc-publication-b.yml",
+      "blobSha": "ebc5ff6d47a8c3abe0239298e662d6f8be47f0c8",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "approved-publication-b",
+          "runner": "[self-hosted, Windows, X64, zgmini-pc-control]",
+          "gate": ">-",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": true,
+          "publicGuard": false,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/pc-shared-issue-admission.yml",
+      "blobSha": "54d0432b8ead114824d3e5eba2a12380372324e6",
+      "jobCount": 2,
+      "jobs": [
+        {
+          "jobId": "inspect-known-approval-issue",
+          "runner": "[self-hosted, Windows, X64, zgmini-handoff-ci-isolated]",
+          "gate": ">-",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": true,
+          "publicGuard": false,
+          "classification": "UNCLASSIFIED"
+        },
+        {
+          "jobId": "public-inspect-known-approval-issue",
+          "runner": "ubuntu-24.04",
+          "gate": ">-",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": false,
+          "publicGuard": true,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/pc-theme-r54-evidence-once.yml",
+      "blobSha": "b806b14d848bf060ab6c5e3b309eda08c33b5d53",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "r54-raw-evidence-once",
+          "runner": "[self-hosted, Windows, X64, zgmini-pc-control]",
+          "gate": ">-",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": true,
+          "publicGuard": false,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/pc-theme-r54-readiness-once.yml",
+      "blobSha": "eff633aaa7149977dd2b9b1011796ffafdc59399",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "r54-readiness-once",
+          "runner": "[self-hosted, Windows, X64, zgmini-pc-control]",
+          "gate": ">-",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": true,
+          "publicGuard": false,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/pc-watchdog-b-upgrade-once.yml",
+      "blobSha": "7eddc34702d314249c92cc139151a32b37ba6874",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "watchdog-b-approved-only",
+          "runner": "[self-hosted, Windows, X64, zgmini-pc-control]",
+          "gate": ">-",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": true,
+          "publicGuard": false,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/pc-watchdog-guardian-activate-once.yml",
+      "blobSha": "8a8d44426f2b862b60127a3ce1a1f835a3afa2a4",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "guardian-watchdog-activation-b",
+          "runner": "[self-hosted, Windows, X64, zgmini-pc-control]",
+          "gate": ">-",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": true,
+          "publicGuard": false,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/pc-writer-b-source-once.yml",
+      "blobSha": "9d87733c88103151d5393cc6eeb9f89d46cb1847",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "writer-source-approved-b",
+          "runner": "[self-hosted, Windows, X64, zgmini-pc-control]",
+          "gate": ">-",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": true,
+          "publicGuard": false,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/pc-writer-insert-preview-once.yml",
+      "blobSha": "61339d86a205d35d00b92c2be99e367f64e73f4e",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "exact-writer-insert-preview-a",
+          "runner": "[self-hosted, Windows, X64, zgmini-pc-control]",
+          "gate": ">-",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": true,
+          "publicGuard": false,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/pc-writer-provider-flags-once.yml",
+      "blobSha": "4b74a923489860fd17fcba49134ac4668f1a00e1",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "provider-flags-approved-b",
+          "runner": "[self-hosted, Windows, X64, zgmini-pc-control]",
+          "gate": ">-",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": true,
+          "publicGuard": false,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/policy-cas-windows.yml",
+      "blobSha": "500f583a0f348fee89d3f910dde91f29aba82524",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "windows-cas",
+          "runner": "windows-2025",
+          "gate": "not-static-or-multiline",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": false,
+          "publicGuard": false,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/pr-review-risk-policy-source-ci.yml",
+      "blobSha": "00128361e4fdf71b35639b65ff15761ee58ced67",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "regression",
+          "runner": "ubuntu-24.04",
+          "gate": "github.event.repository.private == false && github.event.repository.id == 1442936296 && github.event.pull_request.head.repo.id == 1442936296 && github.event.pull_request.user.id == 327938088",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": false,
+          "publicGuard": true,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/public-native-writer-b-observe-source-ci.yml",
+      "blobSha": "3eacb85221cbd73c877da766ed88db6367c26efb",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "regression",
+          "runner": "ubuntu-24.04",
+          "gate": "github.event.repository.private == false && github.event.repository.id == 1442936296 && github.event.pull_request.head.repo.id == 1442936296 && github.event.pull_request.user.id == 327938088",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": false,
+          "publicGuard": true,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/public-native-writer-b-run-observation.yml",
+      "blobSha": "564c4f01c9358c40dffa95f9afef0a1b3dd6f14e",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "observe",
+          "runner": "ubuntu-24.04",
+          "gate": ">-",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": false,
+          "publicGuard": true,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/public-observer-runner-env-source-ci.yml",
+      "blobSha": "b71b05a5af82bfb44494b2a699c478b9d5b492ad",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "regression",
+          "runner": "ubuntu-24.04",
+          "gate": "github.event.repository.private == false && github.event.repository.id == 1442936296 && github.event.pull_request.head.repo.id == 1442936296 && github.event.pull_request.user.id == 327938088",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": false,
+          "publicGuard": true,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/public-pc-failure-observe-source-ci.yml",
+      "blobSha": "fb19b29c3e4b1beeedf146624b129389899746cb",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "regression",
+          "runner": "ubuntu-24.04",
+          "gate": ">-",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": false,
+          "publicGuard": true,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/public-pc-failure-run-observation.yml",
+      "blobSha": "bd854a5a275b074005660cfb28c9993da3ff045d",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "observe",
+          "runner": "ubuntu-24.04",
+          "gate": ">-",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": false,
+          "publicGuard": true,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/public-source-ci-windows-migration-tests.yml",
+      "blobSha": "0aa0a1d3ad5c001727dd4e2f5f7330bba3d8598c",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "workflow-boundaries",
+          "runner": "ubuntu-24.04",
+          "gate": ">-",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": false,
+          "publicGuard": true,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/public-writer-b-failure-observe-source-ci.yml",
+      "blobSha": "2cd1b1c14b5c9102979ce806d3a5832c273a570c",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "regression",
+          "runner": "ubuntu-24.04",
+          "gate": "github.event.repository.private == false && github.event.repository.id == 1442936296 && github.event.pull_request.head.repo.id == 1442936296 && github.event.pull_request.user.id == 327938088",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": false,
+          "publicGuard": true,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/public-writer-b-run-observation.yml",
+      "blobSha": "dfe01a36026032d34c163d1690a7b4091ef7ced9",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "observe",
+          "runner": "ubuntu-24.04",
+          "gate": ">-",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": false,
+          "publicGuard": true,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/sec-core-fourfile-writer-b-ci.yml",
+      "blobSha": "c57d635b0623cad7c2ba421104ce25e65835f9c8",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "source-contract",
+          "runner": "ubuntu-latest",
+          "gate": "not-static-or-multiline",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": false,
+          "publicGuard": false,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/sec-core-structural-insert-test.yml",
+      "blobSha": "33101f49110b08e89eed8cc765ba9b8b4d8964f4",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "source-only",
+          "runner": "ubuntu-latest",
+          "gate": "not-static-or-multiline",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": false,
+          "publicGuard": false,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/shared-admission-public-source-ci.yml",
+      "blobSha": "d54718a991c767f443ae9c0e56066fcddb8e3e6b",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "regression",
+          "runner": "ubuntu-24.04",
+          "gate": ">-",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": false,
+          "publicGuard": true,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/w04-r6-dol-manual-source-tests.yml",
+      "blobSha": "bc711de2944e2f0d3271e14b67c038c055b4d761",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "source-only",
+          "runner": "[self-hosted, Windows, X64, zgmini-handoff-ci-isolated]",
+          "gate": ">-",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": true,
+          "publicGuard": false,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/w04-r6-dol-public-source-ci.yml",
+      "blobSha": "127ca4024961628380fec958312126684246ed50",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "hosted-source",
+          "runner": "windows-latest",
+          "gate": ">-",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": false,
+          "publicGuard": true,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/w05-publication-public-source-ci.yml",
+      "blobSha": "33243f00660d43a79ac6f5e1285d2c23a5f83fde",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "hosted-source",
+          "runner": "windows-latest",
+          "gate": ">-",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": false,
+          "publicGuard": true,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/w05-publication-source-ci.yml",
+      "blobSha": "b3ad86df487e475fe113a284241967684c02366b",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "publication-source",
+          "runner": "[self-hosted, Windows, X64, zgmini-handoff-ci-isolated]",
+          "gate": ">-",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": true,
+          "publicGuard": false,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/w06-task-create-b-public-source-ci.yml",
+      "blobSha": "b9b8e698d3b4c8ed8fbc642ca9b7a26ee9d6a77a",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "hosted-source",
+          "runner": "windows-latest",
+          "gate": ">-",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": false,
+          "publicGuard": true,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/w06-task-create-b-source-ci.yml",
+      "blobSha": "a4579186c128d26f2253ad80ecab3db4cb4a3389",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "source-only",
+          "runner": "[self-hosted, Windows, X64, zgmini-handoff-ci-isolated]",
+          "gate": ">-",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": true,
+          "publicGuard": false,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/wide-scout-deep-inventory-source-tests.yml",
+      "blobSha": "f7f8a966aab203b24a6c9aa99021dbf50ca45de4",
+      "jobCount": 1,
+      "jobs": [
+        {
+          "jobId": "source-only",
+          "runner": "ubuntu-24.04",
+          "gate": ">-",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": false,
+          "publicGuard": true,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    },
+    {
+      "path": ".github/workflows/writer-b-git-environment-diagnostics.yml",
+      "blobSha": "b2159b6cd788bc65940340b94bcd76962ab9c9c1",
+      "jobCount": 2,
+      "jobs": [
+        {
+          "jobId": "linux-git-environment",
+          "runner": "ubuntu-latest",
+          "gate": ">-",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": false,
+          "publicGuard": true,
+          "classification": "UNCLASSIFIED"
+        },
+        {
+          "jobId": "windows-git-environment",
+          "runner": "windows-latest",
+          "gate": ">-",
+          "permissions": [],
+          "hasSecrets": false,
+          "checkout": true,
+          "persistCredentialsFalse": true,
+          "privateGuard": false,
+          "publicGuard": true,
+          "classification": "UNCLASSIFIED"
+        }
+      ]
+    }
+  ]
+}
