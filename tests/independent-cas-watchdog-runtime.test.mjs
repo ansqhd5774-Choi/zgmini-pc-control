@@ -62,3 +62,8 @@ test('nested install policy is required and top-level scope cannot activate runt
  assert.equal(result.code,'INDEPENDENT_CAS_NOT_INSTALLED');
  assert.equal(result.executionAuthorized,false);
 });
+
+const validPolicy=()=>({schema:'ZGMINI_INDEPENDENT_CAS_WATCHDOG_POLICY_V1',scope:'INDEPENDENT_CAS_READONLY_V1',enabled:true,repository:'ansqhd5774-Choi/zgmini-pc-control',repositoryId:1442936296,ownerId:327938088,bundleManifest:{schema:'ZGMINI_INDEPENDENT_CAS_BUNDLE_V1',files:[]},bundleManifestSha256:'a'.repeat(64)});
+test('exact nested installed policy passes schema validation but remains blocked off watchdog host',async()=>{const result=await pollIndependentCasReadOnly({installed:{schema:'ZGMINI_PC_MAINTENANCE_INSTALL_V1',independentCasPolicy:validPolicy()}});assert.equal(result.status,'BLOCKED');assert.equal(result.code,'NOT_WATCHDOG_HOST');assert.equal(result.executionAuthorized,false);});
+test('unknown installed policy fields cannot activate independent CAS',async()=>{const policy={...validPolicy(),allowExecution:true};const result=await pollIndependentCasReadOnly({installed:{schema:'ZGMINI_PC_MAINTENANCE_INSTALL_V1',independentCasPolicy:policy}});assert.equal(result.status,'IDLE');assert.equal(result.code,'INDEPENDENT_CAS_NOT_INSTALLED');});
+test('wrong owner or repository pin cannot activate independent CAS',async()=>{for(const patch of [{ownerId:1},{repositoryId:1},{repository:'other/repo'},{scope:'WRITE'},{enabled:false}]){const result=await pollIndependentCasReadOnly({installed:{schema:'ZGMINI_PC_MAINTENANCE_INSTALL_V1',independentCasPolicy:{...validPolicy(),...patch}}});assert.equal(result.code,'INDEPENDENT_CAS_NOT_INSTALLED');}});
