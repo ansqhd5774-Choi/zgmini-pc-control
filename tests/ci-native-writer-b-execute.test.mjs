@@ -8,7 +8,7 @@ import {isolatedGitEnvironment} from '../writer-b/git-environment.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {readInstalledControllerSha,recordNativeWriterBFailure,selectNativeWriterControlRoot,safeApprovedManifest} from '../ci-approval/native-writer-b-execute.mjs';
+import {readInstalledControllerSha,recordNativeWriterBFailure,selectNativeWriterControlRoot,safeApprovedManifest,inspectCandidateCheckout} from '../ci-approval/native-writer-b-execute.mjs';
 import {authorizeWriterBNative,assertAuthenticatedWriterBIssue,
  validateWriterBRequestManifest,ISSUE_LABEL}
  from '../writer-b/contract.mjs';
@@ -231,12 +231,51 @@ test('Public Writer B reads the actual fixed host.json bytes, refusing absence a
   {code:'WRITER_B_NATIVE_INSTALLED_CONTROLLER_UNVERIFIED_STOP'});
 });
 
+test('candidate checkout diagnostics identify the observed immutable Git state without exposing paths',t=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'zgmini-writer-b-candidate-evidence-'));
+ t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+ const source=path.join(root,'source'),candidate=path.join(root,'workspace','writer-b-candidate');
+ fs.mkdirSync(source,{recursive:true});
+ const git=(cwd,...args)=>execFileSync('git',['-C',cwd,...args],{
+  encoding:'utf8',windowsHide:true,stdio:['ignore','pipe','pipe'],
+  env:isolatedGitEnvironment(process.env)
+ }).trim();
+ fs.writeFileSync(path.join(source,'candidate.txt'),'approved\\n');
+ git(source,'init');git(source,'add','candidate.txt');
+ git(source,'-c','user.name=Fixture','-c','user.email=fixture@example.invalid',
+  '-c','commit.gpgsign=false','commit','-m','approved candidate');
+ const expected=git(source,'rev-parse','HEAD');
+ fs.mkdirSync(path.dirname(candidate),{recursive:true});
+ execFileSync('git',['clone','--no-hardlinks',source,candidate],{
+  encoding:'utf8',windowsHide:true,stdio:['ignore','pipe','pipe'],
+  env:isolatedGitEnvironment(process.env)
+ });
+ const valid=inspectCandidateCheckout({root:candidate,expectedSha:expected});
+ assert.equal(valid.rootValid,true);
+ assert.equal(valid.gitTopLevelMatches,true);
+ assert.equal(valid.observedSha,expected);
+ assert.equal(valid.headMatches,true);
+ assert.equal(valid.worktreeClean,true);
+ const mismatch=inspectCandidateCheckout({root:candidate,expectedSha:'f'.repeat(40)});
+ assert.equal(mismatch.observedSha,expected);
+ assert.equal(mismatch.headMatches,false);
+ const missing=inspectCandidateCheckout({root:path.join(root,'missing'),expectedSha:expected});
+ assert.equal(missing.rootValid,false);
+ assert.equal(missing.observedSha,null);
+ assert.equal(JSON.stringify(valid).includes(candidate),false);
+});
+
 test('native B preflight error creates bounded, sanitized, create-only artifact pair',t=>{
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'zgmini-native-b-failure-'));
  t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
  const env={RUNNER_TEMP:root,GITHUB_RUN_ID:'12345678',GITHUB_RUN_ATTEMPT:'1'};
  const error=Object.assign(new Error('SECRET_TOKEN_OR_PATH_CANARY'),{
-  code:'WRITER_B_NATIVE_INSTALLED_CONTROLLER_UNVERIFIED_STOP'
+  code:'WRITER_B_CANDIDATE_DRIFT_STOP',candidateEvidence:{
+   schema:'ZGMINI_WRITER_B_CANDIDATE_CHECKOUT_EVIDENCE_V1',
+   expectedSha:'a'.repeat(40),observedSha:'b'.repeat(40),rootValid:true,
+   gitTopLevelMatches:true,topLevelExitCode:0,headExitCode:0,statusExitCode:0,
+   worktreeClean:true,headMatches:false,absolutePath:'C:\\\\private\\\\runner'
+  }
  });
  const result=recordNativeWriterBFailure({env,mode:'--preflight',error});
  assert.deepEqual(result,{recorded:true,code:error.code});
@@ -248,6 +287,11 @@ test('native B preflight error creates bounded, sanitized, create-only artifact 
  assert.equal(record.status,'WRITER_B_SETUP_STOP');
  assert.equal(record.installEffect,'NOT_STARTED');
  assert.equal(record.code,error.code);
+ assert.equal(record.candidateEvidence.expectedSha,'a'.repeat(40));
+ assert.equal(record.candidateEvidence.observedSha,'b'.repeat(40));
+ assert.equal(record.candidateEvidence.headMatches,false);
+ assert.equal(JSON.stringify(record).includes('absolutePath'),false);
+ assert.equal(JSON.stringify(record).includes('private'),false);
  assert.equal(record.requestId,null);
  assert.match(txt,/RETRY=READ_ONLY_RECONCILE_NO_REEXECUTE/);
  assert.doesNotMatch(json+txt,/SECRET_TOKEN_OR_PATH_CANARY|native.*policy.*bytes/i);
@@ -490,7 +534,7 @@ test('Writer B candidate HEAD drift and dirty worktree produce separate fail-clo
  assert.match(adapter,/WRITER_B_CANDIDATE_WORKTREE_DIRTY_STOP/);
  assert.match(adapter,/isolatedGitEnvironment\(process\.env,env\)/);
  assert.match(execute,/import \{isolatedGitEnvironment\} from '\.\.\/writer-b\/git-environment\.mjs'/);
- assert.equal([...execute.matchAll(/env:isolatedGitEnvironment\(process\.env\)/g)].length,3);
+ assert.equal([...execute.matchAll(/env:isolatedGitEnvironment\(process\.env\)/g)].length,4);
 });
 
 test('isolated Git allows only explicit commit identity overrides and disables global config',()=>{

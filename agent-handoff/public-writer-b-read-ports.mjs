@@ -1,0 +1,20 @@
+import {observePublicWriterB} from './public-writer-b-failure-observe.mjs';
+const base='https://api.github.com/repos/ansqhd5774-Choi/zgmini-pc-control/';
+export function createWriterBReadPorts({token,fetchImpl=fetch}={}){
+ if(typeof token!=='string'||!token)throw Error('TOKEN_REQUIRED');
+ const get=async route=>{
+ const response=await fetchImpl(base+route,{method:'GET',redirect:'error',signal:AbortSignal.timeout(15000),headers:{Authorization:'Bearer '+token,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'}});
+ if(!response.ok)throw Error('READ_UNAVAILABLE');
+ return response.json();
+ };
+ const runPath=(id,attempt)=>{if(!Number.isSafeInteger(id)||id<1||attempt!==1)throw Error('RUN_SCOPE_DENIED');return 'actions/runs/'+id+'/attempts/1';};
+ return Object.freeze({
+ getWorkflow:path=>{if(path!=='.github/workflows/pc-writer-b-source-once.yml')throw Error('WORKFLOW_SCOPE_DENIED');return get('actions/workflows/pc-writer-b-source-once.yml');},
+ getRun:(id,attempt)=>get(runPath(id,attempt)),
+ getJobs:async(id,attempt)=>{const j=await get(runPath(id,attempt)+'/jobs?per_page=100');if(j.total_count!==1||!Array.isArray(j.jobs)||j.jobs.length!==1)throw Error('JOBS_INCOMPLETE');return j.jobs;}
+ });
+}
+export async function observeWriterBWithGithub({event,env=process.env,fetchImpl}={}){
+ try{return await observePublicWriterB({event,env,...createWriterBReadPorts({token:env.GITHUB_TOKEN,fetchImpl})});}
+ catch{return {state:'EVIDENCE_UNVERIFIED',incidentAuthorized:false,pcOperationalWrites:0,automaticPcRetries:0};}
+}
