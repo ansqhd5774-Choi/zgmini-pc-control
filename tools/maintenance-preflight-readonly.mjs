@@ -4,6 +4,7 @@ import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import {nextRuntimeFiles,requireDirectInstalledFiles,requireNoUnfinishedHandoff,requireOriginalStartupBytes,requireReceiverOrigin,requireCurrentReceiverIdentity} from './handoff-maintenance.mjs';
+import {inspectApprovedMaintenanceAcl,APPROVED_MAINTENANCE_ACL_BASELINE} from './maintenance-acl-policy.mjs';
 
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
 const sha40=v=>typeof v==='string'&&/^[a-f0-9]{40}$/.test(v);
@@ -58,55 +59,17 @@ export function identifyWindowsReceiver(pid,io=fs,exec=execFileSync){
  if(hash(io.readFileSync(helper))!=='0af210b7003347a6c0ee6dcde20c1e74ecb3a8cbcfc9a9a6667702c7d794c516')throw Error('HELPER_PIN_MISMATCH');
  return output;
 }
-const requiredAclObservationPaths=Object.freeze([
- '.', 'tools','receivers','leases','backups','MAINTENANCE_INSTALL.json',
- ...nextRuntimeFiles,'startup:ZGMINI_PC_MAINTENANCE.vbs'
-]);
 function completeAclObservation(value){
- return value?.status==='ACL_OBSERVED_POLICY_UNVERIFIED'
-  &&value.aclVerified===false&&Array.isArray(value.entries)
-  &&value.entries.length===requiredAclObservationPaths.length
-  &&requiredAclObservationPaths.every(label=>{
-   const entry=value.entries.find(item=>item?.path===label);
-   return typeof entry?.sha256==='string'&&/^[a-f0-9]{64}$/.test(entry.sha256);
-  });
+ return value?.status==='ACL_POLICY_VERIFIED'&&value.aclVerified===true
+  &&value.baselineId===APPROVED_MAINTENANCE_ACL_BASELINE.baselineId
+  &&value.baselineSha256===APPROVED_MAINTENANCE_ACL_BASELINE.policySha256
+  &&Number.isSafeInteger(value.objectsVerified)&&value.objectsVerified>0
+  &&value.aceEntriesVerified===value.objectsVerified*2+30
+  &&value.startupTargetsVerified===7
+  &&typeof value.fingerprint==='string'&&/^[a-f0-9]{64}$/.test(value.fingerprint);
 }
 export function inspectAcl(rootPath,platform=process.platform,spawn=execFileSync,startupPath=null,io=fs){
- if(platform!=='win32')return {status:'NOT_WINDOWS',aclVerified:false};
- const targets=[
-  {label:'.',file:false,root:rootPath},
-  {label:'tools',file:false,root:path.join(rootPath,'tools')},
-  {label:'receivers',file:false,root:path.join(rootPath,'receivers')},
-  {label:'leases',file:false,root:path.join(rootPath,'leases')},
-  {label:'backups',file:false,root:path.join(rootPath,'backups')},
-  {label:'MAINTENANCE_INSTALL.json',file:true,root:path.join(rootPath,'MAINTENANCE_INSTALL.json')},
-  ...nextRuntimeFiles.map(rel=>({label:rel,file:true,root:path.join(rootPath,rel)})),
-  ...(startupPath?[{label:'startup:ZGMINI_PC_MAINTENANCE.vbs',file:true,root:startupPath}]:[])
- ];
- const entries=[];
- try{
-  for(const item of targets){
-   if(item.file){
-    const parent=path.dirname(item.root),name=path.basename(item.root);
-    requireDirectInstalledFiles(parent,[name],io);
-   }else{
-    const stat=io.lstatSync(item.root);
-    if(!stat.isDirectory()||stat.isSymbolicLink())return {status:'ACL_QUERY_UNAVAILABLE',aclVerified:false};
-   }
-   const target=path.win32.normalize(item.root);
-   const output=spawn('C:/Windows/System32/icacls.exe',[target],{
-    encoding:'utf8',windowsHide:true,timeout:10000,maxBuffer:32768
-   });
-   if(typeof output!=='string'||!output.startsWith(target))
-    return {status:'ACL_QUERY_UNAVAILABLE',aclVerified:false};
-   const normalized=output.slice(target.length).split(/\r?\n/)
-    .map(x=>x.trim()).filter(Boolean).join('\n');
-   if(!normalized)return {status:'ACL_QUERY_UNAVAILABLE',aclVerified:false};
-   if(item.file)requireDirectInstalledFiles(path.dirname(item.root),[path.basename(item.root)],io);
-   entries.push({path:item.label,sha256:hash(Buffer.from(normalized))});
-  }
-  return {status:'ACL_OBSERVED_POLICY_UNVERIFIED',aclVerified:false,entries};
- }catch{return {status:'ACL_QUERY_UNAVAILABLE',aclVerified:false};}
+ return inspectApprovedMaintenanceAcl({rootPath,startupPath,platform,spawn,io});
 }
 export function resolveBackupPath(rootPath,io=fs){
  try{
@@ -413,7 +376,11 @@ export function inspectPreHandoff({
   // ACL inspection may take several seconds. Run it before the final CAS-style
   // re-read so live host and policy bytes cannot drift during the slow observer.
   const aclObservation=acl();
-  if(!completeAclObservation(aclObservation))return unknown('ACL_OBSERVATION_UNAVAILABLE');
+  if(!completeAclObservation(aclObservation)){
+   const reason=aclObservation?.status==='ACL_POLICY_MISMATCH'?'ACL_POLICY_MISMATCH':'ACL_OBSERVATION_UNAVAILABLE';
+   return {...unknown(reason),aclObservation};
+  }
+  result.aclVerified=true;
 
   requireDirectInstalledFiles(repoRoot,[approvalManifestPath,priorApprovalPath,...approvalKeys],io);
   if(git(['branch','--show-current']).toString().trim()!=='main'
@@ -464,7 +431,7 @@ export function inspectPreHandoff({
    startupSha256:hash(startupBytes),workflowBlobSha:manifest.ciControllerBPolicy.workflowBlobSha,
    workflowId:manifest.ciControllerBPolicy.workflowId,receiverOrigin:'ATTESTED',
    receiverHealth:'LIVE',controllerInstallLease:'ABSENT',recoveryMarkers:'ABSENT',
-   targetBackupSlot:'AVAILABLE',aclVerified:false,aclObservation};
+   targetBackupSlot:'AVAILABLE',aclVerified:true,aclObservation};
  }catch(error){
   const reason=error?.code??error?.message;
   return unknown(typeof reason==='string'&&/^[A-Z][A-Z0-9_]{2,90}$/.test(reason)?reason:'PRE_HANDOFF_OBSERVATION_FAILED');
@@ -489,8 +456,8 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
    const startupPath=process.env.APPDATA?path.join(process.env.APPDATA,'Microsoft/Windows/Start Menu/Programs/Startup/ZGMINI_PC_MAINTENANCE.vbs'):null;
    const aclObservation=inspectAcl(root,process.platform,execFileSync,startupPath,fs);
    if(!completeAclObservation(aclObservation)){
-    result={...result,status:'STATE_UNKNOWN',reason:'ACL_OBSERVATION_UNAVAILABLE',aclVerified:false,aclObservation};
-   }else result.aclObservation=aclObservation;
+    result={...result,status:'STATE_UNKNOWN',reason:aclObservation?.status==='ACL_POLICY_MISMATCH'?'ACL_POLICY_MISMATCH':'ACL_OBSERVATION_UNAVAILABLE',aclVerified:false,aclObservation};
+   }else {result.aclVerified=true;result.aclObservation=aclObservation;}
   }
  }
  console.log(JSON.stringify(result));
