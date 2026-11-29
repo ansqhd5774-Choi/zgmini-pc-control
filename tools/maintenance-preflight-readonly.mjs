@@ -10,7 +10,7 @@ const sha40=v=>typeof v==='string'&&/^[a-f0-9]{40}$/.test(v);
 const sha64=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
 const root='E:/ZGmini/automation/pc-maintenance';
 const approvedInstalledSourceSha='e588d2f42e49d5cad734ce6137ada510387810d4';
-const approvedTargetSourceSha='ed876f457071f14a7be85b7bf973397e0a7cd9b3';
+const approvedTargetSourceSha='796f6a2294275809817d4250e02799973ba555f7';
 const approvedPriorWorkflowBlobSha='096ed86c8ce75bc5a3a71d638ea57606d6b1d820';
 
 
@@ -262,7 +262,7 @@ const approvedHandoffSourceHashes=Object.freeze({
  'tools/maintenance-ancestry.vbs':'0af210b7003347a6c0ee6dcde20c1e74ecb3a8cbcfc9a9a6667702c7d794c516',
  'tools/source-bundle-register.mjs':'af31ab1f6a159aa1d8467d2585eb16750e8a1a293f9ecfb90b85c388d8640d70',
  'tools/bootstrap-maintenance.mjs':'6b8eba1982b74a344138fa856066e9eba2bad9fc8f6dcfedcc3ef56d788ff1ac',
- 'tools/handoff-maintenance.mjs':'45afcb412948301fb6c6f948aca3c65e8a550230c0ed58b01891f4f436b23953'
+ 'tools/handoff-maintenance.mjs':'9d2760e3999c5b7a648df5d7f8ebdb8b99ddd429b5ed5cf27c46f49b75c70129'
 });
 const approvedPriorHandoffSourceHashes=Object.freeze({
  'tools/maintenance-contract.mjs':'527e71e20c8f12d4698a9b8aa04e9748b74bceaf615f24a775f4f904ca03aa74',
