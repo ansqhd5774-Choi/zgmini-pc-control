@@ -121,7 +121,7 @@ for(const [name,change] of [
   const r=await observePublicSourceCompletion({event:e,env:env(),getRun:async()=>run,
    ...proof(e)});
   assert.equal(r.state,'EVIDENCE_MISSING');
-  assert.equal(r.code,'PUBLIC_CI_COMPLETION_API_MISMATCH');
+  assert.equal(r.code,'PUBLIC_INTAKE_REGRESSION_API_MISMATCH');
   assert.equal(r.canPublish,false);assert.equal(r.canExecute,false);
  });
 }
@@ -129,11 +129,11 @@ for(const [name,change] of [
 test('missing/failed authenticated read is neither approval nor execution',async()=>{
  const e=event();
  const missing=await observePublicSourceCompletion({event:e,env:env()});
- assert.equal(missing.code,'PUBLIC_CI_COMPLETION_READ_PORT_MISSING');
+ assert.equal(missing.code,'PUBLIC_INTAKE_REGRESSION_READ_PORT_MISSING');
  const broken=await observePublicSourceCompletion({event:e,env:env(),getRun:async()=>{
   throw Error('token or network unavailable');
  },...proof(e)});
- assert.equal(broken.code,'PUBLIC_CI_COMPLETION_API_READ_FAILED');
+ assert.equal(broken.code,'PUBLIC_INTAKE_REGRESSION_API_READ_FAILED');
  assert.equal(broken.operationalWrites,0);
  assert.doesNotMatch(JSON.stringify(broken),/token or network unavailable/);
 });
@@ -146,7 +146,7 @@ test('success without the authenticated job or workflow read cannot count',async
   {getRun:async()=>e.workflow_run,getJobs:async()=>jobs(e)}
  ]){
   const r=await observePublicSourceCompletion({event:e,env:env(),...x});
-  assert.equal(r.code,'PUBLIC_CI_COMPLETION_READ_PORT_MISSING');
+  assert.equal(r.code,'PUBLIC_INTAKE_REGRESSION_READ_PORT_MISSING');
  }
 });
 
