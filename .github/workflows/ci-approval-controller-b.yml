@@ -6,15 +6,57 @@ on:
     paths: ['approvals/controller-updates/*.json', 'controller/**', 'ci-approval/**']
 permissions: {}
 jobs:
+  public-admission:
+    if: github.event.repository.private == false && github.event.repository.id == 1442936296 && github.repository == 'ansqhd5774-Choi/zgmini-pc-control' && github.event.forced == false && github.event.deleted == false && vars.ZGMINI_CI_CONTROLLER_B_ENABLED == 'true' && vars.ZGMINI_CI_CONTROLLER_B_PUBLIC_EFFECT_APPROVED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      contents: read
+    outputs:
+      candidate: ${{ steps.classify.outputs.candidate }}
+    steps:
+      - id: classify
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json, os, re, urllib.request
+          with open(os.environ['GITHUB_EVENT_PATH']) as f:
+              event = json.load(f)
+          before, after = event['before'], event['after']
+          assert all(re.fullmatch(r'[0-9a-f]{40}', x) and x != '0'*40 for x in (before, after))
+          assert before != after and event['ref'] == 'refs/heads/main'
+          url = 'https://api.github.com/repos/ansqhd5774-Choi/zgmini-pc-control/compare/' + before + '...' + after
+          req = urllib.request.Request(url, headers={'Authorization': 'Bearer '+os.environ['GH_TOKEN'], 'Accept': 'application/vnd.github+json'})
+          with urllib.request.urlopen(req, timeout=20) as response:
+              diff = json.load(response)
+          assert diff['status'] == 'ahead' and diff['behind_by'] == 0
+          assert diff['base_commit']['sha'] == before and diff['merge_base_commit']['sha'] == before
+          files = diff['files']
+          assert isinstance(files, list) and len(files) < 300
+          candidate = False
+          for row in files:
+              assert row['status'] in ('added','modified','removed','renamed','copied','changed','unchanged')
+              assert isinstance(row['filename'], str) and row['filename']
+              if row['status'] == 'renamed':
+                  assert isinstance(row['previous_filename'], str) and row['previous_filename']
+              candidate |= any(row.get(k, '').startswith('approvals/controller-updates/') for k in ('filename','previous_filename'))
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as f:
+              f.write('candidate=' + str(candidate).lower() + '\n')
+          PY
   # Historical CI evidence remains readable; retired CI no longer triggers publication.
   submit-controller-b:
     name: submit-controller-b
+    needs: [public-admission]
     # Operational activation remains separate from source review and CI PASS.
     # A Public B activation flag is NOT an approval: the fixed publisher and
     # independent Windows maintenance receiver still require a separate,
     # installed, exact one-effect V2 policy and original source/Run/Job receipt.
     # No pull_request, workflow_dispatch, schedule, or arbitrary target input.
     if: >-
+      always() && !cancelled() &&
+      (github.event.repository.private == true || (needs.public-admission.result == 'success' && needs.public-admission.outputs.candidate == 'true')) &&
       vars.ZGMINI_CI_CONTROLLER_B_ENABLED == 'true' &&
       github.repository == 'ansqhd5774-Choi/zgmini-pc-control' &&
       github.event.repository.id == 1442936296 &&
