@@ -18,7 +18,7 @@ function absent(io,p){
  trustedParentChain(io,p);
  try{io.lstatSync(p);return false;}catch(e){if(e?.code==='ENOENT')return true;throw e;}
 }
-function bytes(io,p,limit=131072){
+function readVerifiedBytes(io,p,limit=131072){
  trustedParentChain(io,p);
  const st=io.lstatSync(p);
  if(!st.isFile()||st.isSymbolicLink()||st.size<1||st.size>limit)throw Error('UNSAFE_RECORD');
@@ -26,7 +26,7 @@ function bytes(io,p,limit=131072){
  if(!Buffer.isBuffer(b)||b.length!==st.size)throw Error('RECORD_DRIFT');
  return b;
 }
-function json(io,p){return JSON.parse(bytes(io,p).toString('utf8'));}
+function json(io,p){return JSON.parse(readVerifiedBytes(io,p).toString('utf8'));}
 const sha=b=>createHash('sha256').update(b).digest('hex');
 const uuid=v=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(v);
 const sha64=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
@@ -61,7 +61,7 @@ export function observeLocalCas({request,identity,root,startup,io=fs,clock=Date.
   const bytes=inspectInstalledBytes({root,startup,io});
   if(bytes.maintenanceFilesVerified!==true||bytes.startupHashVerified!==true)return unknown();
   const manifestPath=path.join(root,'MAINTENANCE_INSTALL.json');
-  const manifestBytes=bytes(io,manifestPath);
+  const manifestBytes=readVerifiedBytes(io,manifestPath);
   if(sha(manifestBytes)!==bytes.manifestSha256)return unknown();
   const manifest=JSON.parse(manifestBytes.toString('utf8'));
   if(!sha40(manifest.sourceSha)||!sha64(manifest.startupSha256))return unknown();
@@ -78,7 +78,7 @@ export function observeLocalCas({request,identity,root,startup,io=fs,clock=Date.
   const end=clock(),at=Date.parse(receiver.at);
   const ownerAgain=json(io,ownerPath),receiverAgain=json(io,statusPath),proofAgain=json(io,proofPath);
   const identifiedAgain=ancestry(script,['IDENTIFY',String(owner.pid)],runAncestry);
-  const manifestBytesAgain=bytes(io,manifestPath);
+  const manifestBytesAgain=readVerifiedBytes(io,manifestPath);
   if(sha(manifestBytesAgain)!==bytes.manifestSha256||!manifestBytes.equals(manifestBytesAgain)||
      JSON.stringify(owner)!==JSON.stringify(ownerAgain)||
      JSON.stringify(receiver)!==JSON.stringify(receiverAgain)||
