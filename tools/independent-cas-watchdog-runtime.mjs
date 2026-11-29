@@ -4,6 +4,7 @@ import path from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {processIndependentCasReadOnly} from './independent-cas-readonly-dispatch.mjs';
 import {observeLocalCas} from './independent-cas-local-observation.mjs';
+import {verifyIndependentCasBundle} from './independent-cas-bundle-verifier.mjs';
 const REPO='ansqhd5774-Choi/zgmini-pc-control',REPO_ID=1442936296;
 const OWNER='ansqhd5774-Choi',OWNER_ID=327938088;
 const TITLE='pc-independent-cas-readonly';
@@ -52,14 +53,17 @@ export async function pollIndependentCasReadOnly({installed,isAlive,run=execFile
   if(installed?.scope!=='INDEPENDENT_CAS_READONLY_V1'||!policy||
      policy.schema!==POLICY_SCHEMA||policy.enabled!==true||
      policy.repository!==REPO||policy.repositoryId!==REPO_ID||
-     policy.ownerId!==OWNER_ID||policy.workflowPath!=='.github/workflows/independent-cas-source-tests.yml'||
-     !/^[a-f0-9]{40}$/.test(policy.workflowSha??''))
+     policy.ownerId!==OWNER_ID||!policy.bundleManifest||
+     !/^[a-f0-9]{64}$/.test(policy.bundleManifestSha256??''))
    return safe('IDLE','INDEPENDENT_CAS_NOT_INSTALLED');
   if(process.platform!=='win32'||process.env.GITHUB_ACTIONS||process.env.RUNNER_NAME)
    return safe('BLOCKED','NOT_WATCHDOG_HOST');
   if(fs.existsSync(path.join(home,'PAUSE'))||fs.existsSync(path.join(control,'DRAIN'))||
      fs.existsSync(path.join(maintenance,'leases/controller-install')))
    return safe('BLOCKED','CONTROLLER_TRANSITION_ACTIVE');
+  const bundle=verifyIndependentCasBundle({root:control,manifest:policy.bundleManifest,
+   expectedManifestSha256:policy.bundleManifestSha256});
+  if(bundle.status!=='PASS')return safe('BLOCKED',bundle.code);
   const admission=readAuthenticatedIndependentCasRequest({run});
   if(admission.status!=='ADMITTED')return admission;
   const receiptDirectory=trustedReceiptDirectory();
