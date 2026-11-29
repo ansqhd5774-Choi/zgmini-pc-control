@@ -280,6 +280,12 @@ export function requireApprovedPriorInstallIdentity(manifest){
 
 // Pre-handoff phase: inspect the installed PRIOR generation. This operation
 // never stops the receiver, creates a backup, acquires a lease or writes files.
+function checkoutFileMatchesHeadBlob(git,relative,bytes){
+ const canonical=git(['rev-parse','HEAD:'+relative]).toString('utf8').trim();
+ const worktree=git(['hash-object','--path='+relative,'--stdin'],{input:bytes}).toString('utf8').trim();
+ return /^[a-f0-9]{40,64}$/.test(canonical)&&canonical===worktree;
+}
+
 export function inspectPreHandoff({
  rootPath=root,repoRoot=path.dirname(path.dirname(fileURLToPath(import.meta.url))),
  platform=process.platform,env=process.env,
@@ -287,7 +293,7 @@ export function inspectPreHandoff({
  io=fs,identify=pid=>identifyWindowsReceiver(pid,io),
  alive=pid=>{try{process.kill(pid,0);return true;}catch(e){return e?.code==='ESRCH'?false:null;}},
  readGroups=()=>execFileSync('C:/Windows/System32/whoami.exe',['/groups'],{encoding:'utf8',windowsHide:true,timeout:10000,maxBuffer:32768}),
- git=args=>execFileSync('git',args,{cwd:repoRoot,encoding:null,windowsHide:true,timeout:15000,maxBuffer:3000000,env:{...env,GIT_OPTIONAL_LOCKS:'0',GIT_TERMINAL_PROMPT:'0'}}),
+ git=(args,options={})=>execFileSync('git',args,{cwd:repoRoot,encoding:null,windowsHide:true,timeout:15000,maxBuffer:3000000,env:{...env,GIT_OPTIONAL_LOCKS:'0',GIT_TERMINAL_PROMPT:'0'},...options}),
  acl=()=>inspectAcl(rootPath,platform,execFileSync,startupPath,io),
 }={}){
  const result={schema:'ZGMINI_MAINTENANCE_PREFLIGHT_READONLY_V1',phase:'PRE_HANDOFF',
@@ -319,7 +325,7 @@ export function inspectPreHandoff({
   git(['merge-base','--is-ancestor',approvedTargetSourceSha,'HEAD']);
   if(git(['status','--porcelain','--',...approvalKeys,approvalManifestPath]).toString().trim())
    return unknown('APPROVED_CHECKOUT_SCOPE_DIRTY');
-  if(!git(['show','HEAD:'+approvalManifestPath]).equals(approvalBytes))
+  if(!checkoutFileMatchesHeadBlob(git,approvalManifestPath,approvalBytes))
    return unknown('APPROVAL_CHECKOUT_BYTES_MISMATCH');
   for(const rel of approvalKeys){
    requireDirectInstalledFiles(repoRoot,[rel],io);
@@ -340,7 +346,7 @@ export function inspectPreHandoff({
    &&approvalKeys.every(rel=>priorFiles[rel]===approvedHandoffSourceHashes[rel]);
   if(priorApproval?.schema!=='ZGMINI_MAINTENANCE_HANDOFF_V2'||priorApproval.approved!==true
    ||priorApproval.targetSha!==approvedInstalledSourceSha||!samePriorPolicy||!samePriorFiles
-   ||!git(['show','HEAD:'+priorApprovalPath]).equals(priorApprovalBytes))
+   ||!checkoutFileMatchesHeadBlob(git,priorApprovalPath,priorApprovalBytes))
    return unknown('HISTORICAL_PRIOR_INSTALL_APPROVAL_MISMATCH');
   result.sourceVerified=true;
   requireDirectInstalledFiles(rootPath,['MAINTENANCE_INSTALL.json',...nextRuntimeFiles],io);
@@ -413,8 +419,8 @@ export function inspectPreHandoff({
   if(git(['branch','--show-current']).toString().trim()!=='main'
     ||!io.readFileSync(approvalFile).equals(approvalBytes)
     ||!io.readFileSync(path.join(repoRoot,priorApprovalPath)).equals(priorApprovalBytes)
-    ||!git(['show','HEAD:'+approvalManifestPath]).equals(approvalBytes)
-    ||!git(['show','HEAD:'+priorApprovalPath]).equals(priorApprovalBytes))
+    ||!checkoutFileMatchesHeadBlob(git,approvalManifestPath,approvalBytes)
+    ||!checkoutFileMatchesHeadBlob(git,priorApprovalPath,priorApprovalBytes))
    return unknown('APPROVED_POLICY_CHANGED_DURING_OBSERVATION');
   for(const rel of approvalKeys){
    requireDirectInstalledFiles(repoRoot,[rel],io);
