@@ -296,6 +296,16 @@ export function inspectPreHandoff({
   startupVerified:false,receiverVerified:false,leasesClear:false,
   recoveryClear:false,backupSlotAvailable:false,aclVerified:false};
  const unknown=code=>({...result,reason:code});
+ const checkoutBlobMatches=(rel,bytes,commit='HEAD')=>{
+  const file=path.join(repoRoot,rel);
+  requireDirectInstalledFiles(repoRoot,[rel],io);
+  if(!io.readFileSync(file).equals(bytes))return false;
+  const localBlob=git(['hash-object','--path='+rel,file]).toString().trim();
+  const committedBlob=git(['rev-parse',commit+':'+rel]).toString().trim();
+  requireDirectInstalledFiles(repoRoot,[rel],io);
+  return /^[a-f0-9]{40}$/.test(localBlob)&&localBlob===committedBlob
+   &&io.readFileSync(file).equals(bytes);
+ };
  try{
   if(platform!=='win32'||env.GITHUB_ACTIONS||env.RUNNER_NAME||!startupPath||!path.isAbsolute(startupPath))
    return unknown('INDEPENDENT_WINDOWS_OPERATOR_REQUIRED');
@@ -319,13 +329,13 @@ export function inspectPreHandoff({
   git(['merge-base','--is-ancestor',approvedTargetSourceSha,'HEAD']);
   if(git(['status','--porcelain','--',...approvalKeys,approvalManifestPath]).toString().trim())
    return unknown('APPROVED_CHECKOUT_SCOPE_DIRTY');
-  if(!git(['show','HEAD:'+approvalManifestPath]).equals(approvalBytes))
-   return unknown('APPROVAL_CHECKOUT_BYTES_MISMATCH');
+  if(!checkoutBlobMatches(approvalManifestPath,approvalBytes))
+   return unknown('APPROVAL_CHECKOUT_BLOB_MISMATCH');
   for(const rel of approvalKeys){
    requireDirectInstalledFiles(repoRoot,[rel],io);
    const local=io.readFileSync(path.join(repoRoot,rel));
    if(hash(local)!==approvedHandoffSourceHashes[rel]
-    ||!git(['show',approvedTargetSourceSha+':'+rel]).equals(local))
+    ||!checkoutBlobMatches(rel,local,approvedTargetSourceSha))
     return unknown('APPROVED_HANDOFF_SOURCE_DRIFT');
   }
   const priorApprovalPath='approvals/maintenance-handoffs/'+approvedInstalledSourceSha+'.json';
@@ -340,7 +350,7 @@ export function inspectPreHandoff({
    &&approvalKeys.every(rel=>priorFiles[rel]===approvedHandoffSourceHashes[rel]);
   if(priorApproval?.schema!=='ZGMINI_MAINTENANCE_HANDOFF_V2'||priorApproval.approved!==true
    ||priorApproval.targetSha!==approvedInstalledSourceSha||!samePriorPolicy||!samePriorFiles
-   ||!git(['show','HEAD:'+priorApprovalPath]).equals(priorApprovalBytes))
+   ||!checkoutBlobMatches(priorApprovalPath,priorApprovalBytes))
    return unknown('HISTORICAL_PRIOR_INSTALL_APPROVAL_MISMATCH');
   result.sourceVerified=true;
   requireDirectInstalledFiles(rootPath,['MAINTENANCE_INSTALL.json',...nextRuntimeFiles],io);

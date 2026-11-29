@@ -217,9 +217,24 @@ function priorFixture(fn){
   }
   fs.mkdirSync(path.join(root,'backups'),{recursive:true});
   const git=args=>{
+   const blobSha=bytes=>{
+    const header=Buffer.from('blob '+bytes.length+'\\0');
+    return createHash('sha1').update(Buffer.concat([header,bytes])).digest('hex');
+   };
    if(args[0]==='status')return Buffer.from('');
    if(args[0]==='branch')return Buffer.from('main');
    if(args[0]==='merge-base')return Buffer.from('');
+   if(args[0]==='hash-object'){
+    const rel=args[1].slice('--path='.length);
+    const file=args[2];
+    const bytes=fs.readFileSync(file);
+    const cleaned=Buffer.from(bytes.toString('utf8').replace(/\\r\\n/g,'\\n'));
+    return Buffer.from(blobSha(cleaned));
+   }
+   if(args[0]==='rev-parse'){
+    const refPath=args[1].slice(args[1].indexOf(':')+1);
+    return Buffer.from(blobSha(fs.readFileSync(path.join(repoRoot,refPath))));
+   }
    if(args[0]==='show'){
     const refPath=args[1].slice(args[1].indexOf(':')+1);
     return fs.readFileSync(path.join(repoRoot,refPath));
@@ -267,10 +282,12 @@ test('pre-handoff rejects superseded prior workflow pin',()=>priorFixture(x=>{
  assert.equal(result.reason,'APPROVED_PRIOR_INSTALL_IDENTITY_MISMATCH');
 }));
 
-test('pre-handoff rejects prior approval bytes that differ from Main',()=>priorFixture(x=>{
+test('pre-handoff rejects prior approval whose Git blob differs from Main',()=>priorFixture(x=>{
  const git=args=>{
-  if(args[0]==='show'&&args[1]==='HEAD:approvals/maintenance-handoffs/e588d2f42e49d5cad734ce6137ada510387810d4.json')
-   return Buffer.from('{}');
+  if(args[0]==='rev-parse'&&args[1]==='HEAD:approvals/maintenance-handoffs/e588d2f42e49d5cad734ce6137ada510387810d4.json'){
+   const bytes=Buffer.from('{}'),header=Buffer.from('blob '+bytes.length+'\\0');
+   return Buffer.from(createHash('sha1').update(Buffer.concat([header,bytes])).digest('hex'));
+  }
   return x.git(args);
  };
  const result=inspectPreHandoff({rootPath:x.root,repoRoot:x.repoRoot,platform:'win32',
@@ -278,6 +295,38 @@ test('pre-handoff rejects prior approval bytes that differ from Main',()=>priorF
   readGroups:()=> 'S-1-16-8192',git,acl:inertAcl});
  assert.equal(result.status,'STATE_UNKNOWN');
  assert.equal(result.reason,'HISTORICAL_PRIOR_INSTALL_APPROVAL_MISMATCH');
+}));
+test('pre-handoff accepts CRLF approval checkout when Git clean-filter blob matches Main',()=>priorFixture(x=>{
+ const target='approvals/maintenance-handoffs/f54118651c7e404e87261379c28de5294edc2b46.json';
+ const prior='approvals/maintenance-handoffs/e588d2f42e49d5cad734ce6137ada510387810d4.json';
+ const windowsBytes=new Map([target,prior].map(rel=>[
+  rel,Buffer.from(fs.readFileSync(path.join(x.repoRoot,rel)).toString('utf8').replace(/\\n/g,'\\r\\n'))
+ ]));
+ const io=new Proxy(fs,{get(obj,key){
+  if(key==='readFileSync')return (file,...args)=>{
+   const rel=path.relative(x.repoRoot,String(file)).replace(/\\\\/g,'/');
+   if(windowsBytes.has(rel))return windowsBytes.get(rel);
+   return fs.readFileSync(file,...args);
+  };
+  const value=Reflect.get(obj,key,obj);
+  return typeof value==='function'?value.bind(obj):value;
+ }});
+ const git=args=>{
+  if(args[0]==='hash-object'){
+   const rel=args[1].slice('--path='.length),bytes=windowsBytes.get(rel)??fs.readFileSync(args[2]);
+   const cleaned=Buffer.from(bytes.toString('utf8').replace(/\\r\\n/g,'\\n'));
+   const header=Buffer.from('blob '+cleaned.length+'\\0');
+   return Buffer.from(createHash('sha1').update(Buffer.concat([header,cleaned])).digest('hex'));
+  }
+  return x.git(args);
+ };
+ const result=inspectPreHandoff({rootPath:x.root,repoRoot:x.repoRoot,platform:'win32',
+  env:{},io,startupPath:x.startupPath,
+  identify:()=> 'IDENTIFIED|'+x.proof.created+'|'+x.proof.session+'|'+x.proof.sid,
+  alive:()=>true,readGroups:()=> 'S-1-16-8192',git,acl:inertAcl});
+ assert.equal(result.status,'PRE_HANDOFF_READY',JSON.stringify(result));
+ assert.equal(result.executionAuthorized,false);
+ assert.equal(result.operationalWrites,0);
 }));
 test('pre-handoff rejects runtime drift during ACL observation',()=>priorFixture(x=>{
  const result=inspectPreHandoff({rootPath:x.root,repoRoot:x.repoRoot,platform:'win32',
