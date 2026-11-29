@@ -5,7 +5,7 @@ import path from 'node:path';
 import {execFileSync} from 'node:child_process';
 import {inspectInstalledBytes} from './independent-cas-installed-bytes.mjs';
 import {projectIndependentCas} from './independent-cas-projection.mjs';
-const unknown=()=>({status:'UNKNOWN',code:'LOCAL_OBSERVATION_UNVERIFIED',executionAuthorized:false});
+const unknown=(code='LOCAL_OBSERVATION_UNVERIFIED')=>({status:'UNKNOWN',code,executionAuthorized:false});
 function absent(io,p){
  try{io.lstatSync(p);return false;}catch(e){if(e?.code==='ENOENT')return true;throw e;}
 }
@@ -73,5 +73,5 @@ export function observeLocalCas({request,identity,root,startup,io=fs,clock=Date.
    receiverFresh:Number.isFinite(at)&&at<=end&&end-at<180000,
    receiverListening:receiver.status==='LISTENING',receiverSourceOnly:receiver.status==='PUBLIC_SOURCE_ONLY',
    installLock:{held:false,recoveryRequired:false},unfinishedRecoveryMarkersAbsent:true},end);
- }catch{return unknown();}
+ }catch(error){const code=/^[A-Z0-9_]{1,40}$/.test(error?.code??'')?error.code:'FAILED';return unknown('LOCAL_OBSERVATION_'+code);}
 }
