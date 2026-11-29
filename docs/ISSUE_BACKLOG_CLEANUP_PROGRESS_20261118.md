@@ -835,3 +835,13 @@ Issue 정정 댓글: https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues
 - Independently read current Main branch `fe49c469af75cefa0353dc3cdd33c8eae2374d25` Git tree: actual `.github/workflows/ci-approval-controller-b.yml` blob `de8959f3bca02f50da5d1459290d21410bac1f5d`, matching the new handoff's target workflow pin.
 - This resolves the source-side identity target and supplies the already approved handoff manifest, but does **not** prove host installation. The manifest explicitly records fresh Windows preflight NOT PERFORMED and installed MAINTENANCE_INSTALL.json/runtime/startup/ACL/backup/receiver/lease/recovery-marker state NOT re-read.
 - #4785 remains OPEN for the exact Windows operator preflight, existing CAS/backup checks, one authorized handoff execution, and independent installed-policy/runtime/ACL/backup/receiver readback. No Publisher dispatch, old Run retry, Actions variable change, or policy edit performed in this lifecycle task.
+
+
+### PR #4801 — 최신 HEAD `938325a82fb276d2a5ec7c32e41dc122717ac6e9` CI 장애 RCA (2026-11-29)
+- Exact-head Run `46273445260`: Ubuntu Source and Windows Source both FAILED; Intake Regression `46273445003` and Automation Status Readonly `46273444978` PASS.
+- Ubuntu: 120 tests, 112 PASS / 8 FAIL. Windows ran the same fixed test suite and also failed.
+- Confirmed source-level common cause in `tools/independent-cas-receipt-store.mjs`: running and terminal receipt serialization append literal backslash+n (`'\\\\n'`) rather than an LF newline. Subsequent `JSON.parse` in `readReceipt` rejects both receipts. This explains terminal receipt finalization/reconciliation returning UNKNOWN, dispatch replay failures, and concurrent terminal result file ENOENT.
+- Exact failure logs and root cause were added to PR #4801 comment. Suggested minimal fix: use actual LF suffix (`'\\n'`) at both serialization sites; retain fail-closed behavior for malformed prior receipts; rerun Ubuntu/Windows CAS Source Tests plus Intake regression on exact new HEAD.
+- Lifecycle role did not commit to another feature owner's branch, did not merge, and did not modify any PC/Watchdog installation or policy.
+- PR #4801 is now 38 commits ahead / 0 behind current Main at last read, but exact latest HEAD has two failed source jobs and no independent review. Keep OPEN / do not merge until source fix, exact-head CI, and independent review.
+- PR #4802 remains 12 ahead / 1 behind Main with 3/3 old-head CI PASS and no independent review. No update-branch action is exposed by the connected GitHub tool set; do not claim synchronized. Keep OPEN pending current-Main reconstruction and exact-head rerun.
