@@ -36,3 +36,14 @@ test('truncated issue inventory fails closed',()=>{
  const result=readAuthenticatedIndependentCasRequest({run:fake([viewer,repo,issues])});
  assert.equal(result.code,'GITHUB_ISSUE_INVENTORY_INCOMPLETE');
 });
+
+import fs from 'node:fs';
+import path from 'node:path';
+test('watchdog verifies the pinned CAS bundle before dynamically loading CAS modules',()=>{
+ const source=fs.readFileSync(new URL('../tools/runner-watchdog.mjs',import.meta.url),'utf8');
+ assert.doesNotMatch(source,/^import\\s+\\{\\s*pollIndependentCasReadOnly\\s*\\}\\s+from\\s+['"]\\.\\/independent-cas-watchdog-runtime\\.mjs['"]/m);
+ const scope=source.indexOf("installed.scope!=='INDEPENDENT_CAS_READONLY_V1'");
+ const gate=source.indexOf('verifyIndependentCasBundleBeforeImport(policy)');
+ const load=source.indexOf("await import('./independent-cas-watchdog-runtime.mjs')");
+ assert.ok(scope>=0&&gate>scope&&load>gate);
+});
