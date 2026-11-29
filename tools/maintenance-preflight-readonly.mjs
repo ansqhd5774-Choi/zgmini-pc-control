@@ -58,13 +58,60 @@ export function identifyWindowsReceiver(pid,io=fs,exec=execFileSync){
  if(hash(io.readFileSync(helper))!=='0af210b7003347a6c0ee6dcde20c1e74ecb3a8cbcfc9a9a6667702c7d794c516')throw Error('HELPER_PIN_MISMATCH');
  return output;
 }
-const requiredAclObservationPaths=Object.freeze([
- '.', 'tools','receivers','leases','backups','MAINTENANCE_INSTALL.json',
- ...nextRuntimeFiles,'startup:ZGMINI_PC_MAINTENANCE.vbs'
-]);
+export const approvedMaintenanceAclPolicy=Object.freeze({
+ schema:'ZGMINI_MAINTENANCE_DACL_POLICY_V1',
+ revision:'PC-C06-OBSERVED-20261130',
+ approvalBasis:'Owner-approved observed-state DACL baseline 2026-11-30',
+ operatorAccount:'PC\\c06',
+ operatorSid:'S-1-5-21-1827498423-240436441-3347350340-1001',
+ targets:Object.freeze([
+  ...['.','tools','receivers','leases','backups'].map(label=>Object.freeze({
+   label,aces:Object.freeze([
+    'NT AUTHORITY\\SYSTEM:(I)(OI)(CI)(F)',
+    'PC\\c06:(I)(OI)(CI)(F)'
+   ])
+  })),
+  ...['MAINTENANCE_INSTALL.json',...nextRuntimeFiles].map(label=>Object.freeze({
+   label,aces:Object.freeze([
+    'NT AUTHORITY\\SYSTEM:(I)(F)',
+    'PC\\c06:(I)(F)'
+   ])
+  })),
+  Object.freeze({label:'startup:ZGMINI_PC_MAINTENANCE.vbs',aces:Object.freeze([
+   'PC\\CodexSandboxUsers:(I)(RX)',
+   'NT AUTHORITY\\SYSTEM:(I)(F)',
+   'BUILTIN\\Administrators:(I)(F)',
+   'PC\\c06:(I)(F)'
+  ])})
+ ])
+});
+export const approvedMaintenanceAclPolicySha256=hash(Buffer.from(JSON.stringify(approvedMaintenanceAclPolicy)));
+const requiredAclObservationPaths=Object.freeze(approvedMaintenanceAclPolicy.targets.map(x=>x.label));
+function parseIcaclsEntries(output,target){
+ if(typeof output!=='string')return null;
+ const rows=output.replace(/\r/g,'').split('\n');
+ const first=rows.shift()??'';
+ if(first.slice(0,target.length).toLowerCase()!==target.toLowerCase())return null;
+ const lines=[first.slice(target.length),...rows].map(x=>x.trim()).filter(Boolean);
+ const entries=[];
+ for(const line of lines){
+  const match=line.match(/^(.+?):((?:\([A-Za-z0-9_-]+\))+)$/
+  );
+  if(match){
+   entries.push(match[1].replace(/\s+/g,' ').toUpperCase()+':'+match[2].toUpperCase());
+   continue;
+  }
+  const summary=/^(?:Successfully processed \d+ files?; Failed processing 0 files?|\d+ 파일을 처리했으며 \d+ 파일은 처리하지 못했습니다\.?)$/i;
+  if(summary.test(line))continue;
+  return null;
+ }
+ return entries.length?entries.sort():null;
+}
 function completeAclObservation(value){
- return value?.status==='ACL_OBSERVED_POLICY_UNVERIFIED'
-  &&value.aclVerified===false&&Array.isArray(value.entries)
+ return value?.status==='ACL_POLICY_VERIFIED'
+  &&value.aclVerified===true
+  &&value.policySha256===approvedMaintenanceAclPolicySha256
+  &&Array.isArray(value.entries)
   &&value.entries.length===requiredAclObservationPaths.length
   &&requiredAclObservationPaths.every(label=>{
    const entry=value.entries.find(item=>item?.path===label);
@@ -83,7 +130,7 @@ export function inspectAcl(rootPath,platform=process.platform,spawn=execFileSync
   ...nextRuntimeFiles.map(rel=>({label:rel,file:true,root:path.join(rootPath,rel)})),
   ...(startupPath?[{label:'startup:ZGMINI_PC_MAINTENANCE.vbs',file:true,root:startupPath}]:[])
  ];
- const entries=[];
+ const entries=[],mismatches=[];
  try{
   for(const item of targets){
    if(item.file){
@@ -97,15 +144,26 @@ export function inspectAcl(rootPath,platform=process.platform,spawn=execFileSync
    const output=spawn('C:/Windows/System32/icacls.exe',[target],{
     encoding:'utf8',windowsHide:true,timeout:10000,maxBuffer:32768
    });
-   if(typeof output!=='string'||!output.startsWith(target))
-    return {status:'ACL_QUERY_UNAVAILABLE',aclVerified:false};
-   const normalized=output.slice(target.length).split(/\r?\n/)
-    .map(x=>x.trim()).filter(Boolean).join('\n');
-   if(!normalized)return {status:'ACL_QUERY_UNAVAILABLE',aclVerified:false};
+   const observed=parseIcaclsEntries(output,target);
+   if(!observed)return {status:'ACL_QUERY_UNAVAILABLE',aclVerified:false};
    if(item.file)requireDirectInstalledFiles(path.dirname(item.root),[path.basename(item.root)],io);
-   entries.push({path:item.label,sha256:hash(Buffer.from(normalized))});
+   const expected=approvedMaintenanceAclPolicy.targets.find(x=>x.label===item.label)?.aces
+    .map(x=>x.toUpperCase()).sort();
+   if(!expected)return {status:'ACL_POLICY_DEFINITION_INVALID',aclVerified:false};
+   const observedSha256=hash(Buffer.from(observed.join('\n')));
+   entries.push({path:item.label,sha256:observedSha256,aceCount:observed.length});
+   if(observed.length!==expected.length||observed.some((ace,index)=>ace!==expected[index])){
+    mismatches.push({path:item.label,expectedSha256:hash(Buffer.from(expected.join('\n'))),
+     observedSha256,expectedAceCount:expected.length,observedAceCount:observed.length});
+   }
   }
-  return {status:'ACL_OBSERVED_POLICY_UNVERIFIED',aclVerified:false,entries};
+  if(entries.length!==requiredAclObservationPaths.length)
+   return {status:'ACL_QUERY_UNAVAILABLE',aclVerified:false};
+  if(mismatches.length)return {status:'ACL_POLICY_MISMATCH',aclVerified:false,
+   policyId:approvedMaintenanceAclPolicy.revision,policySha256:approvedMaintenanceAclPolicySha256,
+   entries,mismatches};
+  return {status:'ACL_POLICY_VERIFIED',aclVerified:true,
+   policyId:approvedMaintenanceAclPolicy.revision,policySha256:approvedMaintenanceAclPolicySha256,entries};
  }catch{return {status:'ACL_QUERY_UNAVAILABLE',aclVerified:false};}
 }
 export function resolveBackupPath(rootPath,io=fs){
@@ -425,7 +483,8 @@ export function inspectPreHandoff({
   // ACL inspection may take several seconds. Run it before the final CAS-style
   // re-read so live host and policy bytes cannot drift during the slow observer.
   const aclObservation=acl();
-  if(!completeAclObservation(aclObservation))return unknown('ACL_OBSERVATION_UNAVAILABLE');
+  if(!completeAclObservation(aclObservation))
+    return unknown(aclObservation?.status==='ACL_POLICY_MISMATCH'?'ACL_POLICY_MISMATCH':'ACL_OBSERVATION_UNAVAILABLE');
 
   requireDirectInstalledFiles(repoRoot,[approvalManifestPath,priorApprovalPath,...approvalKeys],io);
   if(git(['branch','--show-current']).toString().trim()!=='main'
@@ -476,7 +535,7 @@ export function inspectPreHandoff({
    startupSha256:hash(startupBytes),workflowBlobSha:manifest.ciControllerBPolicy.workflowBlobSha,
    workflowId:manifest.ciControllerBPolicy.workflowId,receiverOrigin:'ATTESTED',
    receiverHealth:'LIVE',controllerInstallLease:'ABSENT',recoveryMarkers:'ABSENT',
-   targetBackupSlot:'AVAILABLE',aclVerified:false,aclObservation};
+   targetBackupSlot:'AVAILABLE',aclVerified:true,aclObservation};
  }catch(error){
   const reason=error?.code??error?.message;
   return unknown(typeof reason==='string'&&/^[A-Z][A-Z0-9_]{2,90}$/.test(reason)?reason:'PRE_HANDOFF_OBSERVATION_FAILED');
@@ -501,8 +560,9 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
    const startupPath=process.env.APPDATA?path.join(process.env.APPDATA,'Microsoft/Windows/Start Menu/Programs/Startup/ZGMINI_PC_MAINTENANCE.vbs'):null;
    const aclObservation=inspectAcl(root,process.platform,execFileSync,startupPath,fs);
    if(!completeAclObservation(aclObservation)){
-    result={...result,status:'STATE_UNKNOWN',reason:'ACL_OBSERVATION_UNAVAILABLE',aclVerified:false,aclObservation};
-   }else result.aclObservation=aclObservation;
+    result={...result,status:'STATE_UNKNOWN',reason:aclObservation?.status==='ACL_POLICY_MISMATCH'
+     ?'ACL_POLICY_MISMATCH':'ACL_OBSERVATION_UNAVAILABLE',aclVerified:false,aclObservation};
+   }else result={...result,aclVerified:true,aclObservation};
   }
  }
  console.log(JSON.stringify(result));
