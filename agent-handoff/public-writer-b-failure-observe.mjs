@@ -40,3 +40,23 @@ export function classifyWriterBReceipt({comments,runId,issueNumber,botId}={}){
  if(!/^<!-- zgmini-writer-b-install:[a-f0-9-]{36} -->\n/.test(body)||!body.includes('DELIVERY: RESULT_PAIR_READBACK_VERIFIED\n')||!/^RESULT_CREATED: [0-2]\/2; RESULT_READBACK: 2\/2$/m.test(body))return outcome('EVIDENCE_UNVERIFIED');
  return outcome('RESULT_PAIR_VERIFICATION_REQUIRED');
 }
+
+import {createHash} from 'node:crypto';
+// Byte consistency only: caller must independently authenticate origin and readback.
+export function verifyWriterBPublicPair({requestId,runId,manifestSha256,manifestBytes,jsonBytes,txtBytes}={}){
+ const bad=()=>outcome('EVIDENCE_UNVERIFIED');
+ if(!/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(requestId??'')||
+ !Number.isSafeInteger(runId)||runId<1||!(/^[a-f0-9]{64}$/).test(manifestSha256??'')||
+ [[manifestBytes,131072],[jsonBytes,65536],[txtBytes,65536]].some(([v,max])=>typeof v!=='string'||Buffer.byteLength(v)>max||!v.length))return bad();
+ try{
+ if(createHash('sha256').update(manifestBytes).digest('hex')!==manifestSha256)return bad();
+ const m=JSON.parse(manifestBytes),j=JSON.parse(jsonBytes);
+ if(m.schema!=='ZGMINI_PC_WRITER_SOURCE_B_APPROVAL_V1'||m.status!=='APPROVED_B'||m.scope!=='PC_WRITER_APPROVED_FILE_OVERLAY_ONLY'||m.runCount!==1||m.sourceRepository!=='ansqhd5774-Choi/zgmini'||!(/^[a-f0-9]{40}$/).test(m.candidateSourceSha??''))return bad();
+ if(j.schema!=='ZGMINI_PC_WRITER_SOURCE_B_RESULT_V1'||j.requestId!==requestId||j.runId!==String(runId)||j.retry!=='READ_ONLY_RECONCILE_NO_REEXECUTE'||!/^WRITER_B_[A-Z0-9_]{1,70}$/.test(j.code??'')||!['WRITER_B_PREFLIGHT_STOP','WRITER_B_INSTALL_STOP_RESTORED','WRITER_B_RECOVERY_REQUIRED','WRITER_B_INSTALLED_VERIFIED','WRITER_B_STATE_UNKNOWN','WRITER_B_SETUP_STOP'].includes(j.status))return bad();
+ for(const [k,v] of [['REQUEST_ID',requestId],['RUN_ID',String(runId)],['STATUS',j.status],['CODE',j.code],['RETRY',j.retry]]){
+ const lines=txtBytes.split(/\r?\n/).filter(l=>l.startsWith(k+'='));
+ if(lines.length!==1||lines[0]!==k+'='+v)return bad();
+ }
+ return outcome('PAIR_CONSISTENT_PROVENANCE_REQUIRED');
+ }catch{return bad();}
+}
