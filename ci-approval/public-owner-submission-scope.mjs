@@ -73,7 +73,7 @@ export async function readOwnerApprovedSubmissionScopeForInstalledSource({
  const candidates=[];
  for(const row of rows){
   const match=typeof row?.path==='string'&&row.path.match(
-   /^approvals\\/maintenance-handoffs\\/([a-f0-9]{40})\\.json$/);
+   /^approvals\/maintenance-handoffs\/([a-f0-9]{40})\.json$/);
   if(row?.type!=='file'||!match)continue;
   const file=await getJson('contents/'+row.path+'?ref=main');
   if(file?.type!=='file'||file.path!==row.path||file.sha!==row.sha||
@@ -81,7 +81,7 @@ export async function readOwnerApprovedSubmissionScopeForInstalledSource({
      file.content.length>180000)fail();
   const bytes=Buffer.from(file.content,'base64');
   if(bytes.length<2||bytes.length>131072||
-     createHash('sha1').update(Buffer.from('blob '+bytes.length+'\\0')).update(bytes).digest('hex')!==file.sha)fail();
+     createHash('sha1').update(Buffer.from('blob '+bytes.length+'\0')).update(bytes).digest('hex')!==file.sha)fail();
   let manifest;try{manifest=JSON.parse(bytes.toString('utf8'));}catch{fail();}
   const policy=manifest?.ciControllerBPolicy;
   if(manifest?.schema==='ZGMINI_MAINTENANCE_HANDOFF_V2'&&
