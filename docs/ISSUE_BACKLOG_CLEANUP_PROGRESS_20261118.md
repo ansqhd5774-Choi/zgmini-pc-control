@@ -902,3 +902,16 @@ Issue 정정 댓글: https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues
 - #4802는 current Main 대비 12 ahead / 1 behind, 3 green checks는 stale HEAD; sync 후 exact-head CI 필요. Independent review 0.
 - 저장소 `ansqhd5774-Choi/zgmini`: open Issues 0, open PRs 0 (조회 시점).
 - #4734에 lifecycle follow-up 기록. 운영 PC 접근·설치·정책·Runner 변경 없음.
+
+
+### 2026-11-29 23:55 KST — 최신 Main/PR lifecycle 재점검
+
+- Current Main `bee6395ca2e9a36a7c9fbc48e96503ee875dbbdf`.
+- **#4808** new public Controller B owner-submission resolver: HEAD `b86c65369913ba4121020e7f052b22a25e1fbd8b`, 4 ahead / 0 behind Main, Ready for review (not Draft), Intake Run `46275352904` SUCCESS. Actual log: 500 tests / 495 pass / 0 fail / 5 skipped, then 210 tests / 210 pass / 0 fail. Code enumerates Main handoff manifests, checks listing/blob SHA, matches installed source + exact active workflow pin, then reauthenticates selected immutable Owner merge. No independent review submitted; lifecycle comment `7257694505`; OPEN.
+- **#4806** latest HEAD `4f1e67a32404727c0efc4d971e0d7f24b5e7e45f`, base still `fe49c469...`, compare current Main 13 ahead / 2 behind. Intake Run `46275314870` and Windows Source `46275314902` both FAILED; preflight suite 30 PASS / 4 FAIL on each platform. Failures: normal installed manifest, read-only FS port, startup verification, backup path resolver. Cause: current source requires live manifest sourceSha = prior SHA e588..., but actual handoff writes target SHA 3bef...; backup path is keyed by target SHA, archived manifest carries prior SHA. New target constant is unused. Exact finding comment `7257673349`; keep Draft/OPEN, no merge/host run.
+- **#4801** latest HEAD `27355c5b...`, 49 ahead / 0 behind; exact-head Independent CAS Source, Automation Status Readonly, Intake all SUCCESS (Runs `46275302878`, `46275302915`, `46275302910`). Independent review 0; OPEN.
+- **#4802** head `dfef60a5...`, base stale `206f9575...`; current Main compare 12 ahead / 3 behind, diverged. Old 3/3 checks do not validate current Main. Independent review 0; OPEN.
+- **#4803** merged into Main via `ed94c193...`; #4807 subsequently merged `bee6395...` to add Main push verification. #4751 remains OPEN because natural Owner A event/advisory receipt is still not observed.
+- **#4805** CLOSED as superseded by #4806.
+- Open backlog snapshot: 13 non-PR Issues and 8 PRs. #4785/#4135 operational host proof outstanding; #4773 Watchdog install/host receipt outstanding; #4734 read-only preflight source remains blocked by #4806; #4661 natural Schedule recurrence not stable; #4654 migration reconciliation; #4653 independent PR review enforcement; #4533 CI ledger; #2427/#2426/#1743 Group D. These are not auto-closed because live completion evidence is absent or a separate operational deliverable remains.
+- Latest comments posted to #4808, #4801, #4802, #4806. No branch merge, host install, policy activation, request replay, schedule modification, or operational write performed.
