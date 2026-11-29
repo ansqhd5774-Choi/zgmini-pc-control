@@ -1,7 +1,7 @@
 const REPO='ansqhd5774-Choi/zgmini-pc-control';
-const repoId=1442936296, ownerId=327938088;
+const repoId=1442936296, ownerId=327938088, ownerLogin='ansqhd5774-Choi';
 const JOBS=Object.freeze(['approved-pc-job','public-approved-a','public-readonly-intake']);
-const exactRepo=r=>r?.id===repoId&&r.full_name===REPO&&r.private===false&&r.owner?.id===ownerId;
+const exactRepo=r=>r?.id===repoId&&r.full_name===REPO&&r.private===false&&r.owner?.id===ownerId&&r.owner?.login===ownerLogin;
 const denied=()=>({state:'EVIDENCE_UNVERIFIED',pcOperationalWrites:0,automaticPcRetries:0,incidentAuthorized:false});
 export async function observePcFailure({event,env,getRun,getWorkflow,getJobs}={}){
  const r=event?.workflow_run;
