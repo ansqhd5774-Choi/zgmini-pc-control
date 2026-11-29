@@ -261,7 +261,7 @@ test('pre-handoff still rejects non-EOL approval content drift',()=>priorFixture
   if(key==='readFileSync')return (file,...args)=>{
    const bytes=fs.readFileSync(file,...args);
    if(path.resolve(String(file))===path.resolve(approvalFile))
-    return Buffer.from(bytes.toString('utf8').replace('"approved": true','"approved": false'),'utf8');
+    return Buffer.from(bytes.toString('utf8').replace('"approved": true','"approved":  true'),'utf8');
    return bytes;
   };
   return Reflect.get(target,key);
