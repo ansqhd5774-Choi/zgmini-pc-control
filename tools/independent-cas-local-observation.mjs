@@ -10,8 +10,13 @@ function absent(io,p){
  try{io.lstatSync(p);return false;}catch(e){if(e?.code==='ENOENT')return true;throw e;}
 }
 function json(io,p){
+ for(let q=path.dirname(p);;q=path.dirname(q)){
+  const parent=io.lstatSync(q);
+  if(!parent.isDirectory()||parent.isSymbolicLink())throw Error('UNSAFE_RECORD_PARENT');
+  if(path.dirname(q)===q)break;
+ }
  const st=io.lstatSync(p);
- if(!st.isFile()||st.isSymbolicLink()||st.size<1||st.size>131072)throw Error('UNSAFE_RECORD');
+ if(!st.isFile()||st.isSymbolicLink()||st.nlink!==1||st.size<1||st.size>131072)throw Error('UNSAFE_RECORD');
  const b=io.readFileSync(p);if(!Buffer.isBuffer(b)||b.length!==st.size)throw Error('RECORD_DRIFT');
  return JSON.parse(b.toString('utf8'));
 }
@@ -66,7 +71,9 @@ export function observeLocalCas({request,identity,root,startup,io=fs,clock=Date.
   if(!locks||locks.held||locks.recoveryRequired||!locks.receiverLeaseHeld||!locks.unfinishedRecoveryMarkersAbsent)return unknown('LOCAL_OBSERVATION_LOCK_OR_RECOVERY_UNVERIFIED');
   const bytes=inspectInstalledBytes({root,startup,io});
   if(bytes.maintenanceFilesVerified!==true||bytes.startupHashVerified!==true)return unknown();
-  const manifest=JSON.parse(io.readFileSync(path.join(root,'MAINTENANCE_INSTALL.json'),'utf8'));
+  // Use only the identity returned by the direct, byte-pinned install-manifest read.
+  // Do not perform a second unbound JSON read that could mix generations.
+  const manifest={sourceSha:bytes.sourceSha,startupSha256:bytes.startupSha256};
   if(!sha40(manifest.sourceSha)||!sha64(manifest.startupSha256))return unknown();
   const ownerPath=path.join(root,'leases','receiver','owner.json');
   const statusPath=path.join(root,'RECEIVER_STATUS.json');
@@ -78,13 +85,22 @@ export function observeLocalCas({request,identity,root,startup,io=fs,clock=Date.
   const identified=ancestry(script,['IDENTIFY',String(owner.pid)],runAncestry);
   requireOrigin(owner,proof,manifest,identified);
   if(isAlive(owner.pid)!==true)return unknown();
-  const end=clock(),at=Date.parse(receiver.at);
+  const at=Date.parse(receiver.at);
   const ownerAgain=json(io,ownerPath),receiverAgain=json(io,statusPath),proofAgain=json(io,proofPath);
   const identifiedAgain=ancestry(script,['IDENTIFY',String(owner.pid)],runAncestry);
+  // Re-read the full installed generation after receiver observation so the
+  // returned PASS cannot combine old manifest identity with later runtime bytes.
+  const bytesAgain=inspectInstalledBytes({root,startup,io});
+  const end=clock();
   if(JSON.stringify(owner)!==JSON.stringify(ownerAgain)||
      JSON.stringify(receiver)!==JSON.stringify(receiverAgain)||
      JSON.stringify(proof)!==JSON.stringify(proofAgain)||
      identifiedAgain!==identified||
+     bytesAgain.manifestSha256!==bytes.manifestSha256||
+     bytesAgain.sourceSha!==bytes.sourceSha||
+     bytesAgain.startupSha256!==bytes.startupSha256||
+     bytesAgain.maintenanceFilesVerified!==true||
+     bytesAgain.startupHashVerified!==true||
      isAlive(owner.pid)!==true||!absent(io,lease)||!absent(io,guard)||
      JSON.stringify(recoveryState(io,root))!==JSON.stringify(locks)||
      end<start||end-start>60000)return unknown();
