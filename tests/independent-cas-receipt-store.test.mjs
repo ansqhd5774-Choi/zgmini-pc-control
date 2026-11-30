@@ -119,12 +119,13 @@ test('Controller B detailed observation survives durable terminal receipt readba
   code:'CONTROLLER_B_POLICY_BYTES_OBSERVED',manifestSha256:'a'.repeat(64),
   installedSourceSha:'b'.repeat(40),policySchema:'ZGMINI_CI_CONTROLLER_B_INSTALLED_POLICY_V2',
   workflowId:430972394,workflowBlobSha:'d56e7feeeadeb96b5229c324fb6cdb2cbd92e052',
-  matchingRuntimeFiles:7,executionAuthorized:false,operationalWrites:0
+  workflowReferenceState:'RETIRED_REFERENCE_ONLY',matchingRuntimeFiles:7,executionAuthorized:false,operationalWrites:0
  };
- const result=finalizeIndependentCasReceipt({...x,request:bRequest,status:'PASS',
-  code:'CONTROLLER_B_POLICY_BYTES_OBSERVED',observation});
+ const result=finalizeIndependentCasReceipt({...x,request:bRequest,status:'UNKNOWN',
+  code:'CONTROLLER_B_WORKFLOW_REFERENCE_RETIRED',observation});
  assert.equal(result.status,'FINALIZED');
  const stored=JSON.parse(fs.readFileSync(path.join(x.directory,x.request.requestId+'.result.json'),'utf8'));
  assert.deepEqual(stored.observation,observation);
  assert.equal(stored.executionAuthorized,false);
+  assert.equal(stored.status,'UNKNOWN');assert.equal(stored.code,'CONTROLLER_B_WORKFLOW_REFERENCE_RETIRED');
 });
