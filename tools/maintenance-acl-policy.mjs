@@ -36,7 +36,13 @@ function enumerateTree(rootPath,io){
   seen.add(key);
   const st=io.lstatSync(current);
   if(st.isSymbolicLink()||(!st.isDirectory()&&!st.isFile()))throw Error('ACL_TREE_REPARSE_OR_SPECIAL_FILE');
-  objects.push({nativePath:current,outputPath:path.resolve(current),directory:st.isDirectory()});
+  if(!Number.isFinite(st.dev)||!Number.isFinite(st.ino)||st.ino<=0
+   ||!Number.isFinite(st.mode)||!Number.isFinite(st.size)
+   ||!Number.isFinite(st.mtimeMs)||!Number.isFinite(st.birthtimeMs))
+   throw Error('ACL_FILE_ID_UNAVAILABLE');
+  const identity={dev:st.dev,ino:st.ino,mode:st.mode,size:st.size,
+   mtimeMs:st.mtimeMs,birthtimeMs:st.birthtimeMs};
+  objects.push({nativePath:current,outputPath:path.resolve(current),directory:st.isDirectory(),identity});
   if(st.isDirectory()){
    const names=io.readdirSync(current).slice().sort((a,b)=>String(a).localeCompare(String(b),'en'));
    for(let i=names.length-1;i>=0;i--)stack.push(path.join(current,names[i]));
