@@ -1,6 +1,6 @@
 const REPO='ansqhd5774-Choi/zgmini-pc-control',RID=1442936296,OWNER=327938088,BOT=41898282;
 const PATH='.github/workflows/ci-approved-writer-b-once.yml',NAME='ZGMINI CI Native Writer B Receiver Admission';
-const exactRepo=r=>r?.id===RID&&r.full_name===REPO&&r.private===false&&r.owner?.id===OWNER;
+const exactRepo=r=>r?.id===RID&&r.full_name===REPO&&r.private===false&&r.owner?.id===OWNER&&r.owner?.login==='ansqhd5774-Choi';
 const denied=()=>({state:'EVIDENCE_UNVERIFIED',incidentAuthorized:false,pcOperationalWrites:0,automaticPcRetries:0,artifactContentVerified:false,installationVerified:false});
 export async function observePublicNativeWriterB({event,env,getWorkflow,getRun,getJobs,getArtifacts}={}){
  const r=event?.workflow_run;
@@ -9,7 +9,7 @@ export async function observePublicNativeWriterB({event,env,getWorkflow,getRun,g
  env.GITHUB_REF!=='refs/heads/main'||env.ZGMINI_OBSERVER_RUNNER_ENV!=='github-hosted'||
  r.name!==NAME||r.path!==PATH||r.event!=='workflow_dispatch'||r.status!=='completed'||
  r.run_attempt!==1||r.actor?.id!==BOT||r.actor?.login!=='github-actions[bot]'||
- r.head_repository?.id!==RID||r.head_branch!=='main'||!/^[a-f0-9]{40}$/.test(r.head_sha??'')||
+ !exactRepo(r.head_repository)||r.head_branch!=='main'||!/^[a-f0-9]{40}$/.test(r.head_sha??'')||
  !Number.isSafeInteger(r.id)||r.id<1||!Number.isSafeInteger(r.workflow_id)||r.workflow_id<1||
  typeof getWorkflow!=='function'||typeof getRun!=='function'||typeof getJobs!=='function'||
  typeof getArtifacts!=='function')return denied();
@@ -17,7 +17,7 @@ export async function observePublicNativeWriterB({event,env,getWorkflow,getRun,g
   const w=await getWorkflow(PATH);
   if(w?.id!==r.workflow_id||w.path!==PATH||w.name!==NAME||w.state!=='active')return denied();
   const a=await getRun(r.id,1);
-  if(!exactRepo(a?.repository)||a.actor?.id!==BOT||a.actor?.login!=='github-actions[bot]'||
+  if(!exactRepo(a?.repository)||!exactRepo(a.head_repository)||a.actor?.id!==BOT||a.actor?.login!=='github-actions[bot]'||a.head_branch!=='main'||
    ['id','workflow_id','path','name','event','status','conclusion','run_attempt','head_sha','head_branch'].some(k=>a[k]!==r[k]))return denied();
   const jobs=await getJobs(r.id,1);
   if(!Array.isArray(jobs)||jobs.length!==1||jobs[0]?.name!=='verify-native-receiver')return denied();
