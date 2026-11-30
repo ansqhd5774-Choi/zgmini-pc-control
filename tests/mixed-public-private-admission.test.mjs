@@ -90,7 +90,7 @@ test('Native Writer B Mixed Public branch is Bot-origin, dual-opt-in, pinned and
   assert.match(job.block, /ZGMINI_CI_NATIVE_WRITER_B_EXEC_ENABLED\s*==\s*'true'/);
 
   const observer = readSource('ci-approval/native-receiver-observe.mjs');
-  assert.match(observer, /event\?\.sender\?\.id!==41898282/);
+  assert.match(observer, /event\.sender\?\.id!==41898282/);
   assert.match(observer, /event\.sender\.type!=='Bot'/);
   assert.match(observer, /publicWriterEventOptIn\(effect,env,event\.repository\.private\)/);
   assert.match(observer, /oneShot:manifest\.runCount===1&&policy\.sourceAttempt===1/);
@@ -114,7 +114,7 @@ test('Public CI failure intake is a hosted metadata-only Bot observer with an ex
   assert.match(source, /const WORKFLOWS=Object\.freeze/);
   assert.match(source, /PUBLIC_WORKFLOW_PATHS=Object\.freeze/);
   assert.match(source, /function publicRunIdentity\(run\)/);
-  assert.match(source, /function exactPublicRepo\(r\)/);
+  assert.match(source, /const exactPublicRepo=r=>/);
   assert.match(source, /run\.actor\?\.id!==41898282/);
   assert.match(source, /event\.repository\.private===false/);
   assert.match(source, /workflow_id/);
@@ -127,7 +127,7 @@ test('Handoff Mixed routes revalidate Owner/source provenance inside their invok
   assert.match(contract, /repository\.private===false/);
   assert.match(contract, /repository\.id===1442936296/);
   assert.match(contract, /repository\.owner\?\.id===327938088/);
-  assert.match(contract, /issue\?\.user\?\.id===327938088/);
+  assert.match(contract, /issue\.user\.id===327938088/);
 
   const selector = readSource('agent-handoff/queue-dispatcher.mjs');
   assert.match(selector, /SOURCE_WORKFLOWS/);
