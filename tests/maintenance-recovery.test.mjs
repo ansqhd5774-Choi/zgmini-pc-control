@@ -220,6 +220,27 @@ test('installed recovery admits #4938 only through its exact fixed original requ
   assert.equal(fixedInstalledRecoveryCase(other),null);
 });
 
+test('#4938 installed recovery candidate remains unapproved and matches the fixed proof',()=>{
+ const file=JSON.parse(fs.readFileSync(new URL(
+  '../approvals/maintenance-recoveries/candidates/pc-update-5424f3a8-03c6-49a3-9bf2-6257c0e84ed6.installed.json',
+  import.meta.url),'utf8'));
+ const fixed=fixedInstalledRecoveryCase(file.requestId);
+ assert.equal(file.approved,false);
+ assert.equal(file.operation,'RECONCILE_INSTALLED');
+ assert.equal(file.issueNumber,4938);
+ assert.equal(file.sourceSha,'e8e11fcc8c3a22d24eb5972e0b5246533c8c733f');
+ assert.equal(file.targetControllerSha,'0323d47515b6be1687f3b93084461bd095554320');
+ assert.equal(file.proof.issueNumber,fixed.proof.issueNumber);
+ assert.equal(file.proof.runId,fixed.proof.runId);
+ assert.equal(file.proof.jobId,fixed.proof.jobId);
+ assert.equal(file.proof.runnerName,fixed.proof.runnerName);
+ assert.equal(file.proof.resultPath,fixed.proof.resultPath);
+ assert.equal(file.proof.resultSha256,fixed.proof.resultSha256);
+ assert.equal(file.casDigests.writerSha256,file.approvedCurrentWriterConfigSha256);
+ assert.equal(Object.keys(file.casDigests).length,7);
+ assert.match(file.note,/CANDIDATE_ONLY_NOT_APPROVED/);
+});
+
 test('only proven untouched prevalidation failure is eligible',()=>assert.equal(classifyRecovery(state()).status,'ABORT_UNTOUCHED_ELIGIBLE'));
 for(const [name,change] of Object.entries({liveOwner:s=>s.ownerAlive=true,unknownOwner:s=>s.ownerAlive=null,
  switched:s=>s.ledger.firstFail='SWITCHED',staged:s=>s.backupExists=true,paused:s=>s.backlogExists=true,
