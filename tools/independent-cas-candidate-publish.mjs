@@ -1,4 +1,4 @@
-import fs from 'node:fs';import{execFileSync}from'node:child_process';import{evaluateMainCandidate}from'./independent-cas-candidate.mjs';
+import fs from 'node:fs';import{execFileSync}from'node:child_process';import{evaluateMainCandidate,resolveMergedMainPullRequest}from'./independent-cas-candidate.mjs';
 const REPO='ansqhd5774-Choi/zgmini-pc-control',API=process.env.GITHUB_API_URL??'https://api.github.com',TOKEN=process.env.GITHUB_TOKEN,ISSUE=4751;
 const fail=c=>{throw Object.assign(Error(c),{code:c});},read=p=>JSON.parse(fs.readFileSync(p,'utf8'));
 async function api(p,m='GET',body){const r=await fetch(API+'/repos/'+REPO+'/'+p,{method:m,headers:{authorization:'Bearer '+TOKEN,accept:'application/vnd.github+json','x-github-api-version':'2022-11-28',...(body?{'content-type':'application/json'}:{})},body:body?JSON.stringify(body):undefined});if(!r.ok)fail('GITHUB_API_'+r.status);return r.status===204?null:r.json();}
@@ -7,7 +7,11 @@ async function main(){
  const e=read(process.env.GITHUB_EVENT_PATH),w=e.workflow_run;
  if(e.repository?.id!==1442936296||e.repository?.owner?.id!==327938088||e.repository?.private!==false||w?.event!=='push'||w?.head_branch!=='main'||w?.head_repository?.id!==1442936296||w?.repository?.id!==1442936296||w?.status!=='completed'||w?.conclusion!=='success'||!/^[a-f0-9]{40}$/.test(w?.head_sha??''))fail('PUBLISH_EVENT_DENIED');
  if(execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim()!==w.head_sha)fail('CHECKOUT_SHA_MISMATCH');
- const parents=execFileSync('git',['rev-list','--parents','-n','1',w.head_sha],{encoding:'utf8'}).trim().split(/\s+/);if(parents.length<3)fail('MERGE_COMMIT_REQUIRED');
+ const associated=await api('commits/'+w.head_sha+'/pulls?per_page=100');
+ const mergedPr=resolveMergedMainPullRequest({pullRequests:associated,mergeCommitSha:w.head_sha});
+ if(!mergedPr)fail('MERGED_OWNER_MAIN_PR_REQUIRED');
+ const parents=execFileSync('git',['rev-list','--parents','-n','1',w.head_sha],{encoding:'utf8'}).trim().split(/\s+/);
+ if(parents.length<2)fail('MAIN_COMMIT_PARENT_REQUIRED');
  const paths=execFileSync('git',['diff','--name-only','-z',parents[1],w.head_sha],{encoding:'utf8'}).split('\0').filter(Boolean);
  const runs=await api('actions/runs?head_sha='+w.head_sha+'&per_page=100'),result=evaluateMainCandidate({event:e,workflowRuns:runs.workflow_runs??[],changedPaths:paths});
  if(result.status==='WAITING_FOR_REQUIRED_CI'||result.status==='NO_CHANGE'){console.log(JSON.stringify({status:result.status,sha:w.head_sha,missing:result.missingWorkflows??[]}));return;}

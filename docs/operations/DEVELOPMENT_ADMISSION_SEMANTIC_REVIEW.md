@@ -152,6 +152,12 @@ Two additional Main workflows account for the increase to 82 workflows / 102 Job
 
 These Jobs do not change the existing Private-only or Mixed disposition counts. They add one Public-guard hosted observer and one Job with no Private predicate.
 
+### P2 — Main Candidate publisher accepts verified squash-merged PRs
+
+The Candidate Publisher previously required at least two commit parents (`MERGE_COMMIT_REQUIRED`). The repository's PR path uses squash merge, which produces a one-parent commit; the publisher therefore failed twice for legitimate Main merge `a01bf0b4` even though exact merged PR #4961 existed. The check now uses GitHub's commit-associated PR list: exactly one closed/merged PR must have `merge_commit_sha` equal to the source SHA, base `main`, fixed repository/Owner on both sides, and Owner as merger. Only then is the first-parent diff used. This rejects an open reverse PR whose head happens to equal the Main SHA.
+
+The publisher token gains only `pull-requests: read` for that association lookup. It retains `contents:read`, `actions:read`, bounded `issues:write`, exact SHA checkout, required CI, path-scope review, deterministic candidate ID, and deduplication. Candidate remains NOT_APPROVED; execution/install stay false.
+
 ### P2 — Writer B failure intake event-only gate
 
 The Writer B Failure Intake workflow has only a `workflow_run` trigger. Three Job-level conditions nevertheless contained an unused `workflow_dispatch` alternative, despite the producer requiring `GITHUB_EVENT_NAME=workflow_run` and reading the source `workflow_run` payload. Removed those unreachable alternatives. The actual completed-run admission remains unchanged: fixed Writer B source workflow ID `409924452`, `issues` event, Main branch, fixed Owner actor/repository IDs, attempt 1, opt-in variable, and independent producer receipt/manifest validation. The three Jobs remain self-hosted and opt-in; no new dispatch or operational effect is enabled.
