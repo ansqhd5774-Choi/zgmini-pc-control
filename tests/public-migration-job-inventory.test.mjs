@@ -253,3 +253,27 @@ test('semantic review disposition covers all mixed and Private-only Jobs', () =>
   assert.equal(privateRows.length, 16, 'every Private-only Job needs an explicit retained-effect reason');
   assert.match(semantic, /No mixed Job reviewed here was identified as a global general-development gate/);
 });
+test('Public admission negative-test coverage report names verified suites and unresolved gates', () => {
+  const report = fs.readFileSync(new URL('../docs/operations/PUBLIC_ADMISSION_NEGATIVE_TEST_COVERAGE.md', import.meta.url), 'utf8');
+  for (const required of [
+    'tests/agent-handoff.test.mjs',
+    'tests/agent-handoff-pc-failure-producer.test.mjs',
+    'tests/agent-handoff-writer-b-failure-producer.test.mjs',
+    'tests/agent-handoff-queue-board.test.mjs',
+    'tests/agent-handoff-deep-diagnostics.test.mjs',
+    'tests/agent-handoff-proactive-diagnostics.test.mjs',
+    'tests/ci-failure-issue.test.mjs',
+    'tests/ci-native-writer-b-execute.test.mjs',
+    'tests/pc-process-inventory-readonly.test.mjs',
+    'tests/pc-host-inventory-readonly.test.mjs',
+    'tests/pc-volume-identity-readonly.test.mjs',
+    'tests/inflation-19-inventory-b-once.test.mjs',
+    'tests/inflation19-runtime-readonly.test.mjs',
+    'tests/er1-dec31-entry.test.mjs',
+    'tests/er1-nov30-entry.test.mjs',
+    'tests/er1-nov30-forecast-shadow.test.mjs',
+    'inflation19-public-preview-b-once.test.mjs'
+  ]) assert.ok(report.includes(required), 'negative-test coverage report missing ' + required);
+  assert.match(report, /Per-Job negative parity is not yet proven/);
+  assert.match(report, /Required Checks, approval count, bypass actors/);
+});
