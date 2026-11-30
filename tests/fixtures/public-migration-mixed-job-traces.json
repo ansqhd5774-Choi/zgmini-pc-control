@@ -1,0 +1,366 @@
+{
+  "schema": "ZGMINI_PUBLIC_MIGRATION_MIXED_TRACE_V1",
+  "baseline": {
+    "workflowFiles": 81,
+    "topLevelJobs": 101,
+    "mixedJobs": 35
+  },
+  "traces": [
+    {
+      "file": "agent-handoff-candidate-selector.yml",
+      "job": "verify-and-select-candidates",
+      "entry": [
+        "agent-handoff/queue-dispatcher.mjs"
+      ],
+      "tests": [
+        "tests/agent-handoff-queue-selector.test.mjs"
+      ]
+    },
+    {
+      "file": "agent-handoff-deep-diagnostics.yml",
+      "job": "handoff-evidence-and-conditional-simulation",
+      "entry": [
+        "agent-handoff/deep-diagnostics-runner.mjs"
+      ],
+      "tests": [
+        "tests/agent-handoff-deep-diagnostics.test.mjs"
+      ]
+    },
+    {
+      "file": "agent-handoff-pc-failure-intake.yml",
+      "job": "enqueue-confirmed-failures",
+      "entry": [
+        "agent-handoff/pc-failure-producer.mjs"
+      ],
+      "tests": [
+        "tests/agent-handoff-pc-failure-producer.test.mjs",
+        "tests/agent-handoff-pc-result-to-incident.test.mjs"
+      ]
+    },
+    {
+      "file": "agent-handoff-pc-failure-intake.yml",
+      "job": "verify-and-select-after-failure-intake",
+      "entry": [
+        "agent-handoff/queue-dispatcher.mjs"
+      ],
+      "tests": [
+        "tests/agent-handoff-queue-selector.test.mjs"
+      ]
+    },
+    {
+      "file": "agent-handoff-pc-failure-intake.yml",
+      "job": "authenticated-readonly-board-after-selection",
+      "entry": [
+        "agent-handoff/queue-board-runner.mjs"
+      ],
+      "tests": [
+        "tests/agent-handoff-queue-board.test.mjs"
+      ]
+    },
+    {
+      "file": "agent-handoff-proactive-diagnostics.yml",
+      "job": "newest-first-diagnostic-scanner",
+      "entry": [
+        "agent-handoff/proactive-diagnostics-runner.mjs"
+      ],
+      "tests": [
+        "tests/agent-handoff-proactive-diagnostics.test.mjs"
+      ]
+    },
+    {
+      "file": "agent-handoff-queue-board.yml",
+      "job": "authenticated-readonly-board",
+      "entry": [
+        "agent-handoff/queue-board-runner.mjs"
+      ],
+      "tests": [
+        "tests/agent-handoff-queue-board.test.mjs"
+      ]
+    },
+    {
+      "file": "agent-handoff-writer-b-failure-intake.yml",
+      "job": "enqueue-verified-writer-b-failures",
+      "entry": [
+        "agent-handoff/writer-b-failure-producer.mjs"
+      ],
+      "tests": [
+        "tests/agent-handoff-writer-b-failure-producer.test.mjs",
+        "tests/agent-handoff-writer-b-result-to-incident.test.mjs"
+      ]
+    },
+    {
+      "file": "agent-handoff-writer-b-failure-intake.yml",
+      "job": "verify-and-select-after-failure-intake",
+      "entry": [
+        "agent-handoff/queue-dispatcher.mjs"
+      ],
+      "tests": [
+        "tests/agent-handoff-queue-selector.test.mjs"
+      ]
+    },
+    {
+      "file": "agent-handoff-writer-b-failure-intake.yml",
+      "job": "authenticated-readonly-board-after-selection",
+      "entry": [
+        "agent-handoff/queue-board-runner.mjs"
+      ],
+      "tests": [
+        "tests/agent-handoff-queue-board.test.mjs"
+      ]
+    },
+    {
+      "file": "agent-handoff.yml",
+      "job": "route-sanitized-incident",
+      "entry": [
+        "agent-handoff/issue-broker.mjs"
+      ],
+      "tests": [
+        "tests/agent-handoff.test.mjs"
+      ]
+    },
+    {
+      "file": "agent-handoff.yml",
+      "job": "record-verified-return",
+      "entry": [
+        "agent-handoff/result-entry.mjs"
+      ],
+      "tests": [
+        "tests/agent-handoff-result.test.mjs"
+      ]
+    },
+    {
+      "file": "agent-handoff.yml",
+      "job": "record-work-progress",
+      "entry": [
+        "agent-handoff/work-progress-broker.mjs"
+      ],
+      "tests": [
+        "tests/agent-handoff-work-progress.test.mjs"
+      ]
+    },
+    {
+      "file": "agent-handoff.yml",
+      "job": "verify-and-select-after-intake",
+      "entry": [
+        "agent-handoff/queue-dispatcher.mjs"
+      ],
+      "tests": [
+        "tests/agent-handoff-queue-selector.test.mjs"
+      ]
+    },
+    {
+      "file": "agent-handoff.yml",
+      "job": "authenticated-readonly-board-after-selection",
+      "entry": [
+        "agent-handoff/queue-board-runner.mjs"
+      ],
+      "tests": [
+        "tests/agent-handoff-queue-board.test.mjs"
+      ]
+    },
+    {
+      "file": "ci-approved-writer-b-once.yml",
+      "job": "verify-native-receiver",
+      "entry": [
+        "ci-approval/native-receiver-observe.mjs",
+        "ci-approval/native-writer-b-execute.mjs"
+      ],
+      "tests": [
+        "tests/ci-native-receiver-contract.test.mjs",
+        "tests/ci-native-receiver-observe.test.mjs",
+        "tests/ci-native-writer-b-execute.test.mjs"
+      ]
+    },
+    {
+      "file": "ci-failure-issue-intake.yml",
+      "job": "record-verified-failure",
+      "entry": [
+        "scripts/ci-failure-issue.mjs"
+      ],
+      "tests": [
+        "tests/ci-failure-issue.test.mjs"
+      ]
+    },
+    {
+      "file": "pc-approved-runtime-a-once.yml",
+      "job": "read-approved-runtime",
+      "entry": [
+        "windows-runtime-mode-a/run.mjs"
+      ],
+      "tests": [
+        "windows-runtime-mode-a/approved-runtime-a.test.mjs"
+      ]
+    },
+    {
+      "file": "pc-er1-dec31-symbol-batch-a.yml",
+      "job": "batch",
+      "entry": [
+        "er1-dec31-symbol-batch-a-entry.mjs"
+      ],
+      "tests": [
+        "tests/er1-dec31-entry.test.mjs"
+      ]
+    },
+    {
+      "file": "pc-er1-dec31-symbol-batch-a.yml",
+      "job": "resume-pair",
+      "entry": [
+        "er1-dec31-symbol-batch-a-entry.mjs"
+      ],
+      "tests": [
+        "er1-dec31-symbol-pair-resume-entry.test.mjs"
+      ]
+    },
+    {
+      "file": "pc-er1-nov-forecast-shadow.yml",
+      "job": "saved-forecast-shadow",
+      "entry": [
+        "er1-nov30-forecast-shadow.mjs"
+      ],
+      "tests": [
+        "tests/er1-nov30-forecast-shadow.test.mjs"
+      ]
+    },
+    {
+      "file": "pc-er1-nov30-capture.yml",
+      "job": "capture",
+      "entry": [
+        "er1-nov30-entry.mjs"
+      ],
+      "tests": [
+        "tests/er1-nov30-entry.test.mjs"
+      ]
+    },
+    {
+      "file": "pc-er1-nov30-full.yml",
+      "job": "november-full",
+      "entry": [
+        "er1-nov30-full-entry.mjs"
+      ],
+      "tests": [
+        "er1-nov30-full-entry.test.mjs"
+      ]
+    },
+    {
+      "file": "pc-er1-nov30-saved-actual-audit.yml",
+      "job": "saved-audit",
+      "entry": [
+        "er1-nov30-saved-actual-audit.mjs"
+      ],
+      "tests": [
+        "er1-nov30-saved-actual-audit.test.mjs"
+      ]
+    },
+    {
+      "file": "pc-host-inventory-readonly.yml",
+      "job": "operating-pc-inventory",
+      "entry": [
+        "tools/pc-host-inventory-readonly.mjs"
+      ],
+      "tests": [
+        "tests/pc-host-inventory-readonly.test.mjs"
+      ]
+    },
+    {
+      "file": "pc-host-inventory-readonly.yml",
+      "job": "operating-c996-volume-identity",
+      "entry": [
+        "tools/pc-volume-identity-readonly.mjs"
+      ],
+      "tests": [
+        "tests/pc-volume-identity-readonly.test.mjs"
+      ]
+    },
+    {
+      "file": "pc-inflation-19-inventory-b-once.yml",
+      "job": "inflation19",
+      "entry": [
+        "inflation-19-inventory-b-once.mjs"
+      ],
+      "tests": [
+        "tests/inflation-19-inventory-b-once.test.mjs"
+      ]
+    },
+    {
+      "file": "pc-inflation19-public-diff-readonly-once.yml",
+      "job": "compare",
+      "entry": [
+        "inflation19-public-diff-a-once.mjs"
+      ],
+      "tests": [
+        "inflation19-public-diff-a-once.test.mjs"
+      ]
+    },
+    {
+      "file": "pc-inflation19-public-preview-readonly-once.yml",
+      "job": "inflation19_preview",
+      "entry": [
+        "inflation19-public-preview-b-once.mjs"
+      ],
+      "tests": [
+        "inflation19-public-preview-b-once.test.mjs"
+      ]
+    },
+    {
+      "file": "pc-inflation19-public-runtime-readonly-once.yml",
+      "job": "verify",
+      "entry": [
+        "inflation19-public-runtime-readonly-once.mjs"
+      ],
+      "tests": [
+        "inflation19-public-runtime-readonly-once.test.mjs"
+      ]
+    },
+    {
+      "file": "pc-inflation19-writer-source-a.yml",
+      "job": "read-only-source-identity",
+      "entry": [
+        "tools/inflation19-writer-source-a/transport/entry.mjs"
+      ],
+      "tests": [
+        "tools/inflation19-writer-source-a/transport/transport.test.mjs"
+      ]
+    },
+    {
+      "file": "pc-process-inventory-readonly.yml",
+      "job": "operating-process-snapshot",
+      "entry": [
+        "tools/pc-process-inventory-readonly.mjs"
+      ],
+      "tests": [
+        "tests/pc-process-inventory-readonly.test.mjs"
+      ]
+    },
+    {
+      "file": "pc-theme-r54-readiness-once.yml",
+      "job": "r54-readiness-once",
+      "entry": [
+        "r54-readiness-once/entry.mjs"
+      ],
+      "tests": [
+        "r54-readiness-once/entry.test.mjs"
+      ]
+    },
+    {
+      "file": "pc-writer-insert-preview-once.yml",
+      "job": "exact-writer-insert-preview-a",
+      "entry": [
+        "writer-b/preview-entry.mjs"
+      ],
+      "tests": [
+        "writer-b/insert-preview-readonly.test.mjs",
+        "writer-b/preview-transport.test.mjs"
+      ]
+    },
+    {
+      "file": "pc-writer-provider-flags-once.yml",
+      "job": "provider-flags-approved-b",
+      "entry": [
+        "provider-flags-b/run.mjs"
+      ],
+      "tests": [
+        "provider-flags-b/provider-flags-b.test.mjs"
+      ]
+    }
+  ]
+}
