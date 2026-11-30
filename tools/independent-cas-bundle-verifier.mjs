@@ -13,7 +13,12 @@ export const independentCasFiles=Object.freeze([
  'tools/independent-cas-receipt-store.mjs',
  'tools/independent-cas-local-observation.mjs',
  'tools/independent-cas-readonly-dispatch.mjs',
- 'tools/independent-controller-b-observation.mjs'
+ 'tools/independent-controller-b-observation.mjs',
+ 'tools/independent-cas-writer-observation.mjs',
+ 'tools/independent-writer/writer-install-preimage-readonly.mjs',
+ 'tools/independent-writer/pc-source-readonly.mjs',
+ 'tools/independent-writer/fixed-readonly-bytes.mjs',
+ 'tools/independent-writer/preimage-manifest-contract.mjs'
 ]);
 function directDirectoryChain(directory,io){
  const absolute=path.resolve(directory),volume=path.parse(absolute).root;

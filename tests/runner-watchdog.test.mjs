@@ -218,7 +218,7 @@ test('future heartbeat cannot certify a live Supervisor as healthy',()=>{
 
 test('pre-import CAS verifier accepts only exact ordered nine-file policy and bytes',()=>{
  const root='E:/ZGmini/automation/pc-control',files=new Map(),dirs=new Set([root,path.win32.normalize(root),path.join(root,'tools'),'E:\\','E:\\ZGmini','E:\\ZGmini\\automation']);
- for(const rel of independentCasBundleFiles)files.set(path.join(root,rel),Buffer.from('approved:'+rel));
+ for(const rel of independentCasBundleFiles){files.set(path.join(root,rel),Buffer.from('approved:'+rel));dirs.add(path.dirname(path.join(root,rel)));}
  const io={
   lstatSync(p){if(dirs.has(p))return {isDirectory:()=>true,isFile:()=>false,isSymbolicLink:()=>false};
    const bytes=files.get(p);if(bytes)return {isDirectory:()=>false,isFile:()=>true,isSymbolicLink:()=>false,nlink:1,size:bytes.length,mtimeMs:1,ino:1};
