@@ -14,9 +14,6 @@ import {independentCasFiles as bundleRefreshFiles} from './independent-cas-bundl
 const refreshSha=b=>createHash('sha256').update(b).digest('hex');
 const refreshExact=(o,ks)=>o&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).length===ks.length&&ks.every(k=>Object.hasOwn(o,k));
 const refreshHex=(v,n)=>typeof v==='string'&&v.length===n&&/^[a-f0-9]+$/.test(v);
-const exact=(o,ks)=>o&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).length===ks.length&&ks.every(k=>Object.hasOwn(o,k));
-const sha=(v,n)=>typeof v==='string'&&new RegExp('^[a-f0-9]{'+n+'}$').test(v);
-const optionalSha=(v,n)=>v===null||sha(v,n);
 export function validWriterObservation(o){
  return exact(o,['schema','evidenceLevel','scopeSha256','files','source','coreTaskSha256','configSha256','installationAuthorized'])&&
   o.evidenceLevel==='FIXED_CHECKOUT_NOT_LIVE_CORE_PROCESS'&&
