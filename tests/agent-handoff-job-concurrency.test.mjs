@@ -69,30 +69,10 @@ test('no new triggers, runner, provider operations or permissions are introduced
     assert.doesNotMatch(yaml,/runs-on: \[.*zgmini-pc-control.*\]/);
     assert.doesNotMatch(yaml,/\bsecrets\.|\bwrangler\b|\bnpm install\b/);
     assert.ok(yaml.includes('github.repository =='));
-    if(file==='agent-handoff-wide-scout.yml'){
-      assert.ok(yaml.includes("github.repository_id == '1442936296'"));
-      assert.ok(yaml.includes("github.repository_owner_id == '327938088'"));
-      assert.doesNotMatch(yaml,/github[.]event[.]repository[.](?:private|id|owner[.]id)/,
-        'scheduled events do not provide a repository webhook payload');
-    }else{
-      assert.ok(yaml.includes('github.event.repository.private == false'));
-      assert.ok(yaml.includes('github.event.repository.id == 1442936296'));
-      assert.ok(yaml.includes('github.event.repository.owner.id == 327938088'));
-    }
+    assert.ok(yaml.includes('github.event.repository.private == false'));
+    assert.ok(yaml.includes('github.event.repository.id == 1442936296'));
+    assert.ok(yaml.includes('github.event.repository.owner.id == 327938088'));
   }
-});
-
-test('Wide Scout Schedule admission uses event-independent repository identity',()=>{
-  const yaml=read('agent-handoff-wide-scout.yml');
-  const admission=yaml.slice(yaml.indexOf('    if:'),yaml.indexOf('    permissions:'));
-  assert.match(yaml,/^  schedule:/m);
-  assert.ok(admission.includes("github.repository_id == '1442936296'"));
-  assert.ok(admission.includes("github.repository_owner_id == '327938088'"));
-  assert.ok(admission.includes("github.event_name == 'schedule'"));
-  assert.doesNotMatch(admission,/github[.]event[.]repository/);
-  assert.ok(admission.includes("vars.ZGMINI_AGENT_HANDOFF_ENABLED == 'true'"));
-  assert.ok(admission.includes("github.ref == 'refs/heads/main'"));
-  assert.ok(admission.includes("github.actor == 'ansqhd5774-Choi'"));
 });
 
 test('independent selector and board have no completion trigger; full board follows selection success',()=>{
