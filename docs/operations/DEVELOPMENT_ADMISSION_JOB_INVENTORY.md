@@ -1,7 +1,7 @@
 # Public Migration / Development Admission Job Inventory
 
 Audit date: 2026-12-01 KST  
-Audited Main commit: `6a78490fdc41386ac19a7f1734dcaf9ac086b212`
+Audited Main commit: `288347e5246339ec1e42d9a9884b1c475ea483d1`
 Repository: Public; default branch: `main`
 
 > Counts and generated rows are an advisory source snapshot. New hosted source CI is not blocked by an old count or missing Markdown row. Regenerate with `node tools/development-job-inventory.mjs --write`; operating effects retain their explicit identity and approval contracts.
@@ -148,16 +148,16 @@ Rows are appended in batches. Predicates below are extracted from the Job source
 
 ## 1st-pass Job-level results
 
-The matrix contains **101 Job rows across all 81 current workflow files**.
+The matrix contains **104 Job rows across all 82 current workflow files**.
 
 | Initial group | Jobs | Interpretation |
 |---|---:|---|
-| No `repository.private` predicate | 19 | Neither `repository.private == true` nor `repository.private == false` appears in the Job block; trigger/dependency admission still applies. |
+| No `repository.private` predicate | 21 | Neither `repository.private == true` nor `repository.private == false` appears in the Job block; trigger/dependency admission still applies. |
 | Private-only | 16 | Specific host/effect paths; keep restricted unless separately approved. |
 | Mixed Private/Public | 35 | Public path exists in addition to legacy Private route; verify validator parity and effect scope. |
-| Public guard | 31 | Explicit `repository.private == false` guard; not necessarily a self-hosted route. |
+| Public guard | 32 | Explicit `repository.private == false` guard; not necessarily a self-hosted route. |
 
-| **Total** | **101** | Canonical Main inventory snapshot; 101 rows are listed. Hosted-row drift remains advisory. |
+| **Total** | **104** | Canonical Main inventory snapshot; 104 rows are listed. Hosted-row drift remains advisory. |
 
 ### Private-only self-hosted review queue (16 Jobs)
 
@@ -206,19 +206,19 @@ The Public Owner read-only Source A path for Inflation19 was restored by PR #489
 
 ## Current Main reconciliation — 2026-12-01
 
-Baseline: `353766f7e389f7313329917541a55aceaba14d5c`.
+Baseline: `288347e5246339ec1e42d9a9884b1c475ea483d1`.
 
 #4890 moved `pc-inflation19-writer-source-a.yml / read-only-source-identity` from Private-only to mixed Public/Private. Its Public Owner branch is mirrored by `infl19-writer-source-a-public-owner-source-ci.yml / source-contract`.
 
-- Active Workflow files: **81**.
-- Top-level Jobs: **101**.
+- Active Workflow files: **82**.
+- Top-level Jobs: **104**.
 - Files containing `github.event.repository.private == true`: **39**.
 - Exact predicate occurrences: **55**.
 - Jobs with a Private predicate: **51**.
 - Private-only Jobs: **16**.
 - Mixed Private/Public Jobs: **35**.
-- Public-guard Jobs: **31**.
-- Jobs with no `repository.private == true` predicate: **50** (32 Public-guard plus 21 without either Private predicate).
+- Public-guard Jobs: **32**.
+- Jobs with no `repository.private == true` predicate: **53** (32 Public-guard plus 21 without either Private predicate).
 
 The canonical assertions live in `tests/public-migration-job-inventory.test.mjs`. The matrix includes one row for every current Main Job, including the Provider Flags source CI, Public Migration audit workflow, Inflation19 Writer Source A Public Owner source CI, and Public Event Negative Contract CI. PR #4921 removed the retired Wide Scout monitoring suite; its removed workflow/Job rows are not part of this baseline.
 
