@@ -461,6 +461,19 @@ test('read-only observation carries fixed #4938 recovery facts but never install
  assert.throws(()=>validateRefreshReceipt(unsafe,request,event),/READ_ONLY_CONTROLLER_RECOVERY_RESULT_INVALID/);
 });
 
+test('overall observation remains INCOMPLETE when the #4938 recovery projection is incomplete',()=>{
+ const id='pc-update-5424f3a8-03c6-49a3-9bf2-6257c0e84ed6';
+ const result=summarizeIndependentCasReadOnlyObservation({
+  checks:{manifestReadable:true,watchdogReadable:true,startupReadable:true,bundleReadable:true,
+   watchdogMatchesManifest:true,startupMatchesManifest:true,bundleMatchesManifest:true,receiptAclMatchesManifest:true},
+  controllerRecovery:{schema:'ZGMINI_INSTALLED_CONTROLLER_RECOVERY_READONLY_V1',
+   requestId:id,issueNumber:4938,status:'INCOMPLETE',executionAuthorized:false,installationAuthorized:false}
+ });
+ assert.equal(result.status,'INCOMPLETE');
+ assert.equal(result.executionAuthorized,false);
+ assert.equal(result.installationAuthorized,false);
+});
+
 test('read-only observation is operator-only and cannot be invoked from Actions',async()=>{
  const prior=process.env.GITHUB_ACTIONS;
  try{
