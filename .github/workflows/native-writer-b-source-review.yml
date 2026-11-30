@@ -44,6 +44,7 @@ jobs:
           node --test --test-concurrency=1
           tests/ci-native-dispatch.test.mjs
           tests/ci-native-publisher-entry.test.mjs
+          tests/ci-native-4773-publisher-route.test.mjs
           tests/ci-native-receiver-contract.test.mjs
           tests/ci-native-receiver-observe.test.mjs
           tests/ci-native-writer-b-execute.test.mjs

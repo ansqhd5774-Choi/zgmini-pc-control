@@ -4,13 +4,14 @@
 name: ZGMINI CI Native Approved A Writer Publisher
 on:
   workflow_run:
-    workflows: ['ZGMINI Controller Maintenance Source Tests']
+    workflows: ['ZGMINI Controller Maintenance Source Tests', 'ZGMINI Native Writer B Source Review']
     types: [completed]
 permissions: {}
 jobs:
   issue-approved-native-a:
     if: >-
       vars.ZGMINI_CI_NATIVE_A_ENABLED == 'true' &&
+      github.event.workflow_run.name == 'ZGMINI Controller Maintenance Source Tests' &&
       github.repository == 'ansqhd5774-Choi/zgmini-pc-control' &&
       github.event.repository.id == 1442936296 &&
       github.event.repository.private == true &&
