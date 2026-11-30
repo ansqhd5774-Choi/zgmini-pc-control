@@ -125,6 +125,21 @@ preflight only reports their presence; it does not clear, rename, archive,
 recover, or bypass them. The appropriate owning recovery process must reconcile
 a marker before a later, separately requested read-only preflight is run.
 
+When `CONTROLLER_INSTALL_LEASE` is active, the sanitized diagnostic also
+reports:
+- `state`: `HELD`, `OWNER_UNVERIFIED`, or `UNVERIFIED`;
+- `ownerProcess`: `ALIVE`, `DEAD`, or `UNKNOWN`;
+- `recoveryMarker`: `PRESENT`, `ABSENT`, or `UNKNOWN`.
+
+No PID, nonce, owner file contents, ledger contents, or absolute path is
+published. A DEAD owner with a PRESENT marker is still a recovery case; it
+must be handled through the original request ledger and the approved
+maintenance-recovery inspection/approval path. A DEAD owner without a marker
+is not automatically reclaimed either. Only the existing evidence-based
+recovery process may decide whether archival is eligible.
+
+
+
 ## Terminal outcomes and delivery recovery
 
 Every admitted request produces at most one terminal marker:
