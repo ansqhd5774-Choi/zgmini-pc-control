@@ -50,15 +50,15 @@ jobs:
         env:
           GITHUB_EVENT_ACTION: ${{ github.event.action }}
         run: >-
-          "E:\\ZGmini\\runtime\\node.exe"
-          "%GITHUB_WORKSPACE%\\refresh-preflight-source\\tools\\independent-cas-install.mjs"
+          "E:\ZGmini\runtime\node.exe"
+          "%GITHUB_WORKSPACE%\refresh-preflight-source\tools\independent-cas-install.mjs"
           --prepare-writer-refresh
-          > "%RUNNER_TEMP%\\independent-cas-refresh-preflight.json"
+          > "%RUNNER_TEMP%\independent-cas-refresh-preflight.json"
       - name: Export bounded read-only preimage for hosted receipt delivery
         id: export
         if: steps.preflight.outcome == 'success'
         run: >-
-          "E:\\ZGmini\\runtime\\node.exe" -e
+          "E:\ZGmini\runtime\node.exe" -e
           "const fs=require('node:fs'),path=require('node:path');const p=path.join(process.env.RUNNER_TEMP,'independent-cas-refresh-preflight.json');const b=fs.readFileSync(p);if(b.length>65536)process.exit(21);JSON.parse(b.toString('utf8'));fs.appendFileSync(process.env.GITHUB_OUTPUT,'preflight_json='+b.toString('base64')+String.fromCharCode(10));"
   deliver-readonly-receipt:
     needs: refresh-preimage-readonly
