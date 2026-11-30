@@ -178,7 +178,7 @@ function preflightEvent(){
    GITHUB_WORKFLOW_REF:'ansqhd5774-Choi/zgmini-pc-control/.github/workflows/pc-independent-cas-refresh-preflight.yml@refs/heads/main',
    RUNNER_OS:'Windows',RUNNER_ARCH:'X64',RUNNER_NAME:'zgmini-pc-06'}};
 }
-test('approved read-only refresh preflight admits only the owner issue on one of six operating seats',()=>{
+test('approved read-only refresh preflight admits only the owner issue on the single operating seat',()=>{
  const x=preflightEvent();assert.deepEqual(validateRefreshPreflightEvent(x),{
   operation:'writer-bundle-refresh-preimage-readonly',
   requestId:'12345678-1234-4234-8234-123456789abc',issueNumber:99,runnerName:'zgmini-pc-06'});
