@@ -792,6 +792,7 @@ export function authenticateProcess(event,env,role){
    const is3409=withW05&&raw.probe===PROBE3409;
    const isEr1Postcheck=withW05&&raw.probe===ER1_PROBE;
   const is3516=withW05&&raw.probe===PROBE3516;
+  const is4938=withW05&&raw.probe===PROBE4938;
   const isD05Writer=withW05&&raw.probe===D05_WRITER_PROBE;
   const isD05PrivateReceipt=withW05&&raw.probe===D05_PRIVATE_RECEIPT_PROBE;
   const isD05Theme=withW05&&raw.probe===D05_THEME_PROBE;
@@ -825,7 +826,7 @@ export function authenticateProcess(event,env,role){
  const isCiActivation=withW05&&raw.probe===CI_CONTROLLER_B_ACTIVATION_PROBE;
  const isCiNativeLocal=withW05&&raw.probe===CI_NATIVE_PUBLISHER_LOCAL_PROBE;
  const isCiPolicyCas=withW05&&raw.probe===CI_CONTROLLER_B_POLICY_CAS_PROBE;
- const allowedOperatingProbe=isOperator||is2960||is3409||isEr1Postcheck||is3516||
+ const allowedOperatingProbe=isOperator||is2960||is3409||isEr1Postcheck||is3516||is4938||
   isD05Writer||isD05PrivateReceipt||isD05Theme||isD05Registration||is3160||
   isCnnStaticGuard||isCnnGitPredicates||isCnnBPins||isCnnBResources||
   isCnnBCore||isW06Task||isR3Watchdog||isR3Wmi||isOrphanSeatMap||isOrphanConsoleCohort||isOrphanOwnerCas||isOrphanSelfNonce||isOrphanSixBirth||isOrphanSixBinary||isR4Runtime||isR5Runtime||isR6Runtime||isS6Preimage||isS6NextPreimage||isS6Predrain||isS6Journal||isS6CurrentJournal||isS6ReceiverLedger||isR4GuardianOrigin||isCiPolicyCas;
@@ -849,6 +850,7 @@ export function authenticateProcess(event,env,role){
     ...(is3409?{w043409MaintenanceStatus:true}:{}),
     ...(isEr1Postcheck?{w043587PostcheckLink:true}:{}),
    ...(is3516?{w043516MaintenanceStatus:true}:{}),
+   ...(is4938?{w04938MaintenanceStatus:true}:{}),
    ...(isD05Writer?{d05WriterCheckpoint:true}:{}),
    ...(isD05PrivateReceipt?{d05PrivateFinalReceipt:true}:{}),
    ...(isD05Theme?{d05ThemeFinalOutputs:true}:{}),
@@ -3607,6 +3609,8 @@ export function collect(role,ctx,env=process.env){
  }
  if(ctx.w043516MaintenanceStatus===true)
   return compact3516ProcessResult(base,inspect3516MaintenanceStatusReadonly());
+ if(ctx.w04938MaintenanceStatus===true)
+  return compact4938ProcessResult(base,inspect4938MaintenanceStatusReadonly());
  if(ctx.d05WriterCheckpoint===true)
   return compactD05WriterResult(base,inspectD05WriterCheckpointReadonly());
  if(ctx.d05PrivateFinalReceipt===true){
@@ -3683,6 +3687,18 @@ export function toText(r){
    's6PredrainQueued='+(r.s6PredrainInputs.workflowCounts.queued??'UNKNOWN'),
    's6PredrainWaiting='+(r.s6PredrainInputs.workflowCounts.waiting??'UNKNOWN'),
    's6PredrainClear='+(r.s6PredrainInputs.inputClearAtObservation??'UNKNOWN')]:[]),
+  ...(r.w04938MaintenanceStatus?[
+   'w04938Status='+r.w04938MaintenanceStatus.status,
+   'w04938HistoricalPhase='+(r.w04938MaintenanceStatus.historicalRequest?.phase??'UNKNOWN'),
+   'w04938LeaseHeld='+(r.w04938MaintenanceStatus.recoveryEvidence?.leaseHeld??'UNKNOWN'),
+   'w04938RecoveryRequired='+(r.w04938MaintenanceStatus.recoveryEvidence?.recoveryRequired??'UNKNOWN'),
+   'w04938LeaseLineage='+(r.w04938MaintenanceStatus.recoveryCas?.status??'UNVERIFIED'),
+   'w04938OwnerAlive='+(r.w04938MaintenanceStatus.recoveryCas?.ownerAlive??'UNKNOWN'),
+   'w04938ProtectedState='+(r.w04938MaintenanceStatus.protectedStateUnchanged??'UNVERIFIED'),
+   'w04938Workflow='+(r.w04938MaintenanceStatus.runtime?.workflowState??'UNVERIFIED'),
+   'w04938SupervisorChildrenVerified='+(r.w04938MaintenanceStatus.runtime?.supervisor?.childrenVerified??'UNKNOWN'),
+   'w04938RunnerCount='+(r.w04938MaintenanceStatus.runtime?.runners?.length??'UNKNOWN'),
+   'w04938SnapshotFilesVerified='+(r.w04938MaintenanceStatus.backup?.snapshotFilesVerified??'UNKNOWN')]:[]),
   ...(r.w043516MaintenanceStatus?[
    'w043516Status='+r.w043516MaintenanceStatus.status,
    'w043516HistoricalPhase='+(r.w043516MaintenanceStatus.historicalRequest?.phase??'UNKNOWN'),
