@@ -6,7 +6,7 @@
 
 - 대상: `E:\ZGmini\data\pc-writer\providers.env` 정확히 1파일
 - 고정 값: `ZGMINI_INFL19_RECURRING_APPROVED=1`, `ZGMINI_INFL19_GAS_DAILY_APPROVED=1`
-- 수신: private repo의 원소유자 `pc-writer-provider-flags-once` Issue, 기존 공통 B의 `pc-writer-b-install` label 재사용, `opened` 한 번만
+- 수신: Private 또는 Public 저장소의 원소유자가 `pc-writer-provider-flags-once` Issue를 생성하고 기존 공통 B의 `pc-writer-b-install` label을 붙인 경우, `opened` 한 번만. Public은 고정 Repository/Owner/actor/sender/Issue-author ID와 Main ref를 추가 확인
 - 승인: 기존은 `approvals/writer-config/inflation19-flags-<id>.json`, 신규 후보는 하단에 명시된 별도 경로. 어느 경우나 승인 JSON 원문 SHA256이 요청과 일치해야 함 (Windows checkout의 LF→CRLF 변환과 구별하기 위해 고정 Git `HEAD:path` 원본 blob 바이트로 계산; 워크트리에는 Git 줄바꿈 변환만 허용)
 - 실행: 자체 Windows Runner의 고정 `.github/workflows/pc-writer-provider-flags-once.yml`
 - 보호: Writer source B 공유 잠금, 기존 요청 ID 단회 claim, 원본 `providers.env`와 동일한 상위 폴더의 고유 이름·동일 ACL 비공개 백업·fsync, 최종 CAS, 원자적 파일 교체, 실파일 재조회·복구 확인 (백업 `fsync`는 Windows `FlushFileBuffers`의 요구에 맞는 쓰기 가능 핸들로만 호출; 권한 범위 확대·원본 파일 내용 수정 없음)

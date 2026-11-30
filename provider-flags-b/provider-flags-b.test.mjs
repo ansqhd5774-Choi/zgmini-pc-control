@@ -7,7 +7,7 @@ import {randomUUID} from 'node:crypto';
 import {changeProviderFlags} from './patch.mjs';
 import {FLAGS,FILE,APPROVAL_SCHEMA,SCOPE,verifyApproval,
   authorize,REQUEST_SCHEMA,OPERATION,CONTROL_REPO,ACTOR,ISSUE_TITLE,ISSUE_LABEL,
-  sha256} from './contract.mjs';
+  sha256,verifyEvent} from './contract.mjs';
 import {applyApprovedFlags,loadAuthorization,normalizeAclEvidence,
   flushCopiedBackup} from './run.mjs';
 import {sanitizeReport,uploadReport} from './report.mjs';
@@ -42,6 +42,28 @@ test('issue owner, unique request and raw manifest hash are required',()=>{
     manifestBytes:Buffer.from(JSON.stringify({...manifest,runCount:2}))}));
   assert.throws(()=>authorize({event:{...event(req),sender:{login:'other'}},env,
     manifestBytes:Buffer.from(JSON.stringify(manifest))}));
+});
+test('Public Owner provider flag B request requires exact repository, owner, sender, author IDs and Main ref',()=>{
+  const req=request();
+  const e=event(req);
+  e.repository={full_name:CONTROL_REPO,private:false,id:1442936296,owner:{id:327938088}};
+  e.sender={login:ACTOR,id:327938088};
+  e.issue.user={login:ACTOR,id:327938088};
+  const publicEnv={...env,GITHUB_REF:'refs/heads/main'};
+  assert.equal(verifyEvent(e,publicEnv).requestId,req.requestId);
+  for(const mutate of [
+    x=>x.repository.id=1,
+    x=>x.repository.owner.id=1,
+    x=>x.sender.id=1,
+    x=>x.issue.user.id=1
+  ]){
+    const bad=structuredClone(e);mutate(bad);
+    assert.throws(()=>verifyEvent(bad,publicEnv),{code:'PROVIDER_B_EVENT_AUTH_STOP'});
+  }
+  assert.throws(()=>verifyEvent(e,{...publicEnv,GITHUB_REF:'refs/heads/feature'}),
+    {code:'PROVIDER_B_EVENT_AUTH_STOP'});
+  const withoutLabel=structuredClone(e);withoutLabel.issue.labels=[];
+  assert.throws(()=>verifyEvent(withoutLabel,publicEnv),{code:'PROVIDER_B_EVENT_AUTH_STOP'});
 });
 test('workspace manifest must match exact owner event and pinned control SHA',()=>{
   const req=request(),root=fs.mkdtempSync(path.join(os.tmpdir(),'config-b-auth-'));
