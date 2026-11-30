@@ -1,7 +1,7 @@
 # Development Admission Semantic Review — Mixed and Private-only Jobs
 
 Audit date: 2026-12-01 KST  
-Audited Main commit: `631d5704c937283e459cecbc8b061681a23c2fba`
+Audited Main commit: `6a78490fdc41386ac19a7f1734dcaf9ac086b212`
 Repository: `ansqhd5774-Choi/zgmini-pc-control` (Public)
 
 ## Scope and result
