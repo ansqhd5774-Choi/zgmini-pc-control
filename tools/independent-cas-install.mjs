@@ -64,6 +64,45 @@ function observeControllerInstallLease(){
  const state=maintenanceLockStatus(maint,'controller-install');
  return summarizeControllerInstallLease({...state,ownerAlive:Number.isSafeInteger(state.ownerPid)?alive(state.ownerPid):null});
 }
+
+function observeControllerInstallLeaseReadOnly(){
+ const dir=maint+'/leases/controller-install';
+ try{
+  if(!fs.existsSync(dir))return {state:'ABSENT',ownerProcess:'UNKNOWN',recoveryMarker:'ABSENT'};
+  direct(dir,true);
+  direct(dir+'/owner.json');
+  const state=maintenanceLockStatus(maint,'controller-install');
+  if(state.held!==true)return {state:'ABSENT',ownerProcess:'UNKNOWN',recoveryMarker:'ABSENT'};
+  return summarizeControllerInstallLease({...state,ownerAlive:Number.isSafeInteger(state.ownerPid)?alive(state.ownerPid):null});
+ }catch{
+  return {state:'UNVERIFIED',ownerProcess:'UNKNOWN',recoveryMarker:'UNKNOWN'};
+ }
+}
+export function summarizeIndependentCasReadOnlyObservation({
+ activeMarkers=[],controllerInstallLease={},files={},checks={}
+}={}){
+ const allowedMarkers=new Set(independentCasTransitionMarkers.map(x=>x.id));
+ const markers=Array.isArray(activeMarkers)?[...new Set(activeMarkers.filter(x=>allowedMarkers.has(x)))]:[];
+ const leaseStates={
+  state:['ABSENT','HELD','OWNER_UNVERIFIED','UNVERIFIED'].includes(controllerInstallLease?.state)?controllerInstallLease.state:'UNVERIFIED',
+  ownerProcess:['ALIVE','DEAD','UNKNOWN'].includes(controllerInstallLease?.ownerProcess)?controllerInstallLease.ownerProcess:'UNKNOWN',
+  recoveryMarker:['PRESENT','ABSENT','UNKNOWN'].includes(controllerInstallLease?.recoveryMarker)?controllerInstallLease.recoveryMarker:'UNKNOWN'
+ };
+ const safeChecks=checks&&typeof checks==='object'&&!Array.isArray(checks)
+  ?Object.fromEntries(Object.entries(checks).filter(([,value])=>typeof value==='boolean')):{};
+ const complete=Object.keys(safeChecks).length>0&&Object.values(safeChecks).every(Boolean);
+ return Object.freeze({
+  schema:'ZGMINI_INDEPENDENT_CAS_READ_ONLY_OBSERVATION_V1',
+  status:complete?'COMPLETE':'INCOMPLETE',
+  observationOnly:true,
+  executionAuthorized:false,
+  installationAuthorized:false,
+  activeMarkers:markers,
+  controllerInstallLease:leaseStates,
+  files:files&&typeof files==='object'&&!Array.isArray(files)?files:{},
+  checks:safeChecks
+ });
+}
 function ready(){
  const activeMarkers=findActiveIndependentCasTransitionMarkers();
  if(activeMarkers.length){
@@ -89,6 +128,70 @@ function ready(){
 export const legacyIndependentCasFiles=Object.freeze(independentCasFiles.slice(0,10));
 export const priorWriterCasFiles=Object.freeze(independentCasFiles.slice(0,11));
 export const currentWriterCasFiles=Object.freeze([...independentCasFiles]);
+
+function inspectReadOnlyFile(file){
+ try{
+  direct(file);
+  const before=fs.lstatSync(file);
+  need(before.isFile()&&!before.isSymbolicLink()&&before.nlink===1&&before.size>0&&before.size<=1048576,
+   'OBSERVATION_FILE_UNTRUSTED');
+  const bytes=fs.readFileSync(file),after=fs.lstatSync(file);
+  direct(file);
+  need(Buffer.isBuffer(bytes)&&bytes.length===before.size&&after.isFile()&&!after.isSymbolicLink()&&
+   after.nlink===1&&after.size===before.size&&after.mtimeMs===before.mtimeMs&&
+   after.ctimeMs===before.ctimeMs&&after.ino===before.ino&&after.dev===before.dev,
+   'OBSERVATION_FILE_CHANGED_DURING_READ');
+  return {status:'READ',sha256:hash(bytes),size:bytes.length,bytes};
+ }catch(error){
+  const code=error?.code==='ENOENT'?'FILE_NOT_FOUND':
+   /^[A-Z][A-Z0-9_]{2,100}$/.test(error?.code??'')?error.code:'OBSERVATION_READ_FAILED';
+  return {status:'UNAVAILABLE',code};
+ }
+}
+function publicReadOnlyFile(file){
+ return file?.status==='READ'?{status:'READ',sha256:file.sha256,size:file.size}:
+  {status:'UNAVAILABLE',code:file?.code??'OBSERVATION_READ_FAILED'};
+}
+function observeReadOnly(){
+ const activeMarkers=findActiveIndependentCasTransitionMarkers();
+ const controllerInstallLease=observeControllerInstallLeaseReadOnly();
+ const manifestFile=inspectReadOnlyFile(install);
+ const watchdogFile=inspectReadOnlyFile(script);
+ const startupFile=inspectReadOnlyFile(startup);
+ const bundleFiles=Object.fromEntries(currentWriterCasFiles.map(rel=>
+  [rel,inspectReadOnlyFile(path.join(control,rel))]));
+ let manifest=null;
+ if(manifestFile.status==='READ'){
+  try{manifest=JSON.parse(manifestFile.bytes.toString('utf8'));}catch{}
+ }
+ const bundleReadable=Object.values(bundleFiles).every(x=>x.status==='READ');
+ const bundleHashes=bundleReadable?Object.fromEntries(Object.entries(bundleFiles).map(([rel,x])=>[rel,x.sha256])):null;
+ let acl={status:'UNAVAILABLE'};
+ try{acl=readTrustedReceiptAclDigest();}catch{}
+ const checks={
+  manifestReadable:manifestFile.status==='READ'&&manifest!==null,
+  watchdogReadable:watchdogFile.status==='READ',
+  startupReadable:startupFile.status==='READ',
+  bundleReadable,
+  watchdogMatchesManifest:!!manifest&&watchdogFile.status==='READ'&&manifest.sha256===watchdogFile.sha256,
+  startupMatchesManifest:!!manifest&&startupFile.status==='READ'&&manifest.startupSha256===startupFile.sha256,
+  bundleMatchesManifest:!!manifest&&!!bundleHashes&&validateSixteenModuleRefreshPreimage(manifest,bundleHashes,false),
+  receiptAclMatchesManifest:acl?.status==='OBSERVED'&&!!manifest&&
+   acl.sha256===manifest.independentCasPolicy?.receiptPathAclSha256
+ };
+ return summarizeIndependentCasReadOnlyObservation({
+  activeMarkers,controllerInstallLease,
+  files:{
+   manifest:publicReadOnlyFile(manifestFile),
+   watchdog:publicReadOnlyFile(watchdogFile),
+   startup:publicReadOnlyFile(startupFile),
+   bundle:Object.fromEntries(Object.entries(bundleFiles).map(([rel,file])=>[rel,publicReadOnlyFile(file)])),
+   receiptAcl:acl?.status==='OBSERVED'&&/^[a-f0-9]{64}$/.test(acl.sha256??'')
+    ?{status:'OBSERVED',sha256:acl.sha256}:{status:'UNAVAILABLE'}
+  },
+  checks
+ });
+}
 export function validateInstalledBundlePreimage(manifest,actualFiles,files,newModuleExists=false){
  if(!Array.isArray(files)||files.length===0)return false;
  const p=manifest?.independentCasPolicy,b=p?.bundleManifest;
@@ -218,8 +321,9 @@ export async function main(args=process.argv.slice(2)){
  }
  need(process.platform==='win32'&&(operatorSession||preflightContext!==null),'INSTALL_OPERATOR_ONLY');
  need(git(['remote','get-url','origin']).toString().trim().replace(/\.git$/,'')==='https://github.com/ansqhd5774-Choi/zgmini-pc-control','INSTALL_REPO_MISMATCH');
+ if(args.length===1&&args[0]==='--observe')return observeReadOnly();
  if(args.length===1&&args[0]==='--prepare'){
-  ready();
+  const state=ready();
   for(const p of [control+'/tools',receipts]){if(!fs.existsSync(p))fs.mkdirSync(p);direct(p,true);}
   const acl=readTrustedReceiptAclDigest();need(acl.status==='OBSERVED','INSTALL_ACL_UNAVAILABLE');
   return {status:'PREPARED',receiptPathAclSha256:acl.sha256,preimageManifestSha256:state.manifestSha256,preimageSourceSha256:state.sourceSha256,receiptDirectoryPrepared:true,aclWrites:0};
