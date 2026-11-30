@@ -82,7 +82,7 @@ export const GROUPS=Object.freeze({
 const ALL=Object.keys(GROUPS);
 const MATCH=Object.freeze({
  foundation:/^(?:c996-r5-readonly\/|\.github\/workflows\/pc-c996-r5-readonly\.yml$|tests\/(?:pc-source-origin-readonly|c996-r5-readonly-(?:collector|github)|market-calendar-r44-|agent-handoff-pc-resource-wait|shared-resource-lifecycle)|r54-readiness-once\/|market-calendar-|pc-job\/|tools\/(?:pc-source|r54-))/,
- handoff007:/^(?:tests\/agent-handoff-(?:wide-scout|job-concurrency|proactive-diagnostics)|agent-handoff\/(?:wide-scout|proactive-diagnostics|resource-wait)|\.github\/workflows\/agent-handoff-(?:wide-scout|proactive-diagnostics|deep-diagnostics|queue-board)\.yml)/,
+ handoff007:/^(?:tests\/agent-handoff-(?:job-concurrency|proactive-diagnostics)|agent-handoff\/(?:proactive-diagnostics|resource-wait)|\.github\/workflows\/agent-handoff-(?:proactive-diagnostics|deep-diagnostics|queue-board)\.yml)/,
  handoff009:/^(?:tests\/agent-handoff(?:\.|-(?:comment-ledger|result|work-progress|diagnosis|queue-selector|direct-owner|cross-chain))|agent-handoff\/(?:issue-broker|result-|diagnosis-|work-progress-|comment-ledger|queue-selector|contract|route)\b|\.github\/workflows\/agent-handoff\.yml)/,
  fearGreed:/^(?:tests\/(?:fear-greed-archive-status|cnn-public-d1-api-readback-readonly)\.test\.mjs|controller\/(?:fear-greed-archive-readonly|cnn-public-d1-api-readback-readonly)\.mjs)$/,
  handoff008:/^(?:tests\/(?:agent-handoff-writer-b-|shared-resource-controller-independent)|agent-handoff\/writer-b-|\.github\/workflows\/agent-handoff-writer-b-failure-intake\.yml)/,
