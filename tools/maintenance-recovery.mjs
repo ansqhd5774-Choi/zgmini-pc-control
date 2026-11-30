@@ -193,7 +193,12 @@ export async function observeInstalledControllerRecovery4938(){
   workflowEnabled:state.workflow==='active',
   sixRunnerSetVerified:state.runnerSetVerified===true,
   sixRunnersIdle:state.runnersIdle===true,
-  noOtherControllerLeases:state.otherLeaseCount===0
+  noOtherControllerLeases:state.otherLeaseCount===0,
+  supervisorVerified:supervisorStatus?.runtimeState==='HEALTHY'&&
+   supervisorStatus?.supervisor?.ownerProcessAlive===true&&
+   supervisorStatus?.supervisor?.identityVerified===true&&
+   supervisorStatus?.supervisor?.heartbeatFresh===true&&
+   supervisorStatus?.supervisor?.childrenVerified===true
  };
  const readComplete=Object.values(files).every(x=>x.status==='READ')&&
   ledger!==null&&backlog!==null&&snapshot!==null&&baseline!==null&&host!==null&&
