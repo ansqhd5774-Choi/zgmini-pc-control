@@ -76,11 +76,17 @@ export function issueRequest(event){
 }
 
 export function verifyEvent(event,env){
+  const privateRepository=event?.repository?.private===true;
+  const publicOwner=event?.repository?.private===false&&
+    event?.repository?.full_name===CONTROL_REPO&&event?.repository?.id===1442936296&&
+    event?.repository?.owner?.id===327938088&&event?.sender?.id===327938088&&
+    event?.issue?.user?.id===327938088&&env?.GITHUB_REF==='refs/heads/main';
   need(env?.GITHUB_REPOSITORY===CONTROL_REPO&&
     env.GITHUB_EVENT_NAME==='issues'&&env.GITHUB_EVENT_ACTION==='opened'&&
     env.GITHUB_ACTOR===ACTOR&&env.GITHUB_RUN_ATTEMPT==='1'&&
     SHA40.test(env.GITHUB_SHA??'')&&event?.repository?.full_name===CONTROL_REPO&&
-    event.repository.private===true&&event?.sender?.login===ACTOR&&
+    (privateRepository||publicOwner)&&
+    (publicOwner?event?.sender?.login===ACTOR:event?.sender?.login===ACTOR)&&
     event?.issue?.user?.login===ACTOR&&!event.issue.pull_request&&
     event.issue.title===ISSUE_TITLE&&
     event.issue.labels?.some(x=>x.name===ISSUE_LABEL)&&
