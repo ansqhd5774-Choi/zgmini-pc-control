@@ -54,6 +54,7 @@ jobs:
           tests/writer-b-git-environment.test.mjs
           writer-b/contract.test.mjs
           writer-b/installer.test.mjs
+          writer-b/single-pc-owner-once.test.mjs
           writer-b/us-breadth-r2-guarded-fourfile-approval.test.mjs
       - name: Verify Windows policy transition fixtures
         if: runner.os == 'Windows'

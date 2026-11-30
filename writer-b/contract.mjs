@@ -193,6 +193,38 @@ export function authorizeWriterBIssue({event,env,manifestBytes}){
    Number.isSafeInteger(event.issue.number)&&event.issue.number>0,
    'WRITER_B_ISSUE_AUTH_STOP');
  const {request,manifest}=validateWriterBRequestManifest({body:event.issue.body,labels:event.issue.labels,manifestBytes});
+ return sealWriterBIssue(request,manifest,env.GITHUB_SHA,event.issue.number);
+}
+
+// Separate, local Owner transaction for the single already-approved four-file
+// effect. It does not relax the existing Private Issue or Native proof gates.
+export const SINGLE_PC_WRITER=Object.freeze({
+ title:'pc-writer-single-pc-owner-once',label:'pc-writer-single-pc-owner-once',
+ manifestPath:'approvals/writer-updates/us-breadth-paid-r2-guarded-fourfile-natural-idle-20261127.json',
+ manifestSha256:'c4f58408f4360f7d03b9c359cda78ce4602c447d86ff15ad538cdb57d820acda',
+ ownerId:327938088,repositoryId:1442936296,
+});
+export function authorizeSinglePcWriterOwner({repository,issue,identity,controlSha,manifestBytes}={}){
+ const f=SINGLE_PC_WRITER;
+ need(repository?.id===f.repositoryId&&repository.full_name===CONTROL_REPO&&
+  repository.private===false&&repository.owner?.id===f.ownerId&&
+  identity?.id===f.ownerId&&identity.login===ACTOR&&
+  issue?.user?.id===f.ownerId&&issue.user.login===ACTOR&&
+  issue.state==='open'&&!issue.pull_request&&issue.title===f.title&&
+  Number.isSafeInteger(issue.number)&&issue.number>0&&SHA40.test(controlSha??'')&&
+  issue.labels?.some(x=>x.name===f.label),'WRITER_B_SINGLE_PC_OWNER_STOP');
+ const {request,manifest}=validateWriterBRequestManifest({body:issue.body,
+  labels:[...issue.labels,{name:ISSUE_LABEL}],manifestBytes});
+ need(request.approvalManifestPath===f.manifestPath&&
+  request.approvalManifestSha256===f.manifestSha256&&
+  !['d1e33802-9e86-4b4b-ae20-6cfdb0c2c2b8',
+    '310c8035-7cbb-4158-afde-f759a95c852b',
+    'f89327a9-9e87-4f8a-ac8e-fca518148e7f'].includes(request.requestId),
+  'WRITER_B_SINGLE_PC_EFFECT_STOP');
+ return sealWriterBIssue(request,manifest,controlSha,issue.number);
+}
+
+function sealWriterBIssue(request,manifest,controlSha,issueNumber){
  for(const entry of manifest.files){
   if(Object.hasOwn(entry,'insertions')){
    for(const insertion of entry.insertions)Object.freeze(insertion);
@@ -210,8 +242,7 @@ export function authorizeWriterBIssue({event,env,manifestBytes}){
  Object.freeze(manifest);
  const authorization=Object.freeze({requestId:request.requestId,chatId:request.chatId,
    manifest,manifestSha256:request.approvalManifestSha256,
-   manifestPath:request.approvalManifestPath,controlSha:env.GITHUB_SHA,
-   issueNumber:event.issue.number});
+   manifestPath:request.approvalManifestPath,controlSha,issueNumber});
  VERIFIED_ISSUES.add(authorization);
  return authorization;
 }
