@@ -5,7 +5,7 @@ import {dispatchApprovedCiEffect,createCiNativeReceiptStore} from '../ci-approva
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-const repo={id:1442936296,full_name:'ansqhd5774-Choi/zgmini-pc-control',private:true};
+const repo={id:1442936296,full_name:'ansqhd5774-Choi/zgmini-pc-control',private:true,owner:{id:327938088,login:'ansqhd5774-Choi'}};
 const hash=b=>createHash('sha256').update(b).digest('hex');
 const blob=b=>createHash('sha1').update(Buffer.from('blob '+b.length+'\0')).update(b).digest('hex');
 const make=(effect='A_READONLY')=>{
@@ -19,7 +19,7 @@ const make=(effect='A_READONLY')=>{
    businessApprovalSha256:'b'.repeat(64),approvedRequestSha256:hash(bytes),policyRevision:'c'.repeat(40)};
  const run={id:123,run_attempt:1,workflow_id:416355595,path:policy.sourceWorkflowPath,
    head_sha:policy.sourceHeadSha,status:'completed',conclusion:'success',event:'pull_request',
-   repository:repo,head_repository:repo};
+   head_branch:'feature/native-source-tests',repository:repo,head_repository:repo};
  let claims=[],dispatches=[],old=null;
  const ports={readSourceRun:async()=>run,
    readSourceWorkflow:async()=>({type:'file',path:policy.sourceWorkflowPath,encoding:'base64',sha:policy.sourceWorkflowBlobSha,content:source.toString('base64')}),
@@ -277,4 +277,23 @@ test('public Writer dispatch still needs installed exact policy and durable effe
  const refusal=await dispatchApprovedCiEffect({policy:noInstalled.policy,requestBytes:noInstalled.bytes,ports:noInstalled.ports});
  assert.equal(refusal.code,'CI_NATIVE_DISPATCH_RECEIVER_NOT_ATTESTED');
  assert.equal(noInstalled.dispatches.length,0);
+});
+
+test('native dispatch rejects incomplete or forged source repository provenance before claim or POST',async()=>{
+ for(const mutate of [
+  run=>{run.repository.owner={id:1,login:'ansqhd5774-Choi'};},
+  run=>{run.repository.owner.login='attacker';},
+  run=>{run.head_repository.id=99;},
+  run=>{run.head_repository.full_name='attacker/zgmini-pc-control';},
+  run=>{run.head_repository.owner={id:327938088,login:'attacker'};},
+  run=>{run.head_repository.private=false;},
+  run=>{delete run.head_branch;},
+  run=>{run.head_branch='';}
+ ]){
+  const x=make();mutate(x.run);
+  const result=await dispatchApprovedCiEffect({policy:x.policy,requestBytes:x.bytes,ports:x.ports});
+  assert.equal(result.code,'CI_NATIVE_DISPATCH_RUN_UNVERIFIED');
+  assert.equal(x.claims.length,0);
+  assert.equal(x.dispatches.length,0);
+ }
 });
