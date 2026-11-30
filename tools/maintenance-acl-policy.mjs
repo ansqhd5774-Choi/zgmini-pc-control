@@ -97,18 +97,52 @@ function startupDirectories(startupPath){
  }
  return rows;
 }
-function verifyOwnerWithCmd(target,spawn){
- const absolute=path.resolve(target),parent=path.dirname(absolute);
- const command='dir /a /q /-c "'+parent.replace(/"/g,'""')+'"';
- const output=spawn('C:/Windows/System32/cmd.exe',['/d','/c',command],{
-  encoding:'utf8',windowsHide:true,timeout:10000,maxBuffer:32768
- });
- if(typeof output!=='string')throw Error('ACL_OWNER_OUTPUT_UNAVAILABLE');
- const suffix=baseline.principals.operator+' '+path.basename(absolute);
- const found=output.split(/\r?\n/).some(line=>line.trimEnd().endsWith(suffix));
- if(!found)throw Error('ACL_OWNER_POLICY_MISMATCH');
- return {path:absolute,ownerSid:baseline.ownerScope.ownerSid};
+function parseWhoamiUser(output){
+ if(typeof output!=='string')throw Error('CURRENT_USER_OUTPUT_INVALID');
+ const rows=output.split(/\r?\n/).map(line=>line.trim()).filter(Boolean)
+  .map(line=>line.split(/\s+/))
+  .filter(parts=>parts.length>=2&&/^S-1-\d+(?:-\d+)+$/.test(parts[parts.length-1]));
+ if(rows.length!==1||rows[0].length!==2
+  ||rows[0][0]!==baseline.approvedBy||rows[0][1]!==baseline.approvedBySid)
+  throw Error('CURRENT_USER_SID_MISMATCH');
+ return {user:rows[0][0],sid:rows[0][1]};
 }
+function readOwnerSid(target,spawn,io){
+ const helperBytes=io.readFileSync(OWNER_SID_HELPER_PATH);
+ if(sha256(helperBytes)!==PINNED_OWNER_SID_HELPER_SHA256)
+  throw Error('ACL_OWNER_HELPER_PIN_MISMATCH');
+ const output=spawn('C:/Windows/System32/cscript.exe',
+  ['//NoLogo',OWNER_SID_HELPER_PATH,path.resolve(target)],{
+   encoding:'utf8',windowsHide:true,timeout:15000,maxBuffer:32768
+  });
+ if(typeof output!=='string')throw Error('ACL_OWNER_SID_OUTPUT_INVALID');
+ const lines=output.split(/\r?\n/).map(line=>line.trim()).filter(Boolean);
+ if(lines.length!==1)throw Error('ACL_OWNER_SID_OUTPUT_INVALID');
+ const match=lines[0].match(/^OWNER_SID=(S-1-\d+(?:-\d+)+)$/);
+ if(!match)throw Error('ACL_OWNER_SID_OUTPUT_INVALID');
+ return match[1];
+}
+function sameTreeIdentity(first,second){
+ return first.length===second.length&&first.every((item,index)=>{
+  const other=second[index];
+  return normalize(item.outputPath)===normalize(other.outputPath)
+   &&item.directory===other.directory
+   &&item.identity.dev===other.identity.dev&&item.identity.ino===other.identity.ino
+   &&item.identity.mode===other.identity.mode&&item.identity.size===other.identity.size
+   &&item.identity.mtimeMs===other.identity.mtimeMs
+   &&item.identity.birthtimeMs===other.identity.birthtimeMs;
+ });
+}
+function readTreeAcl(rootPath,objects,spawn){
+ const objectMap=new Map(objects.map(x=>[normalize(x.outputPath),x]));
+ const output=spawn('C:/Windows/System32/icacls.exe',[path.resolve(rootPath),'/T','/C'],{
+  encoding:'utf8',windowsHide:true,timeout:120000,maxBuffer:16*1024*1024
+ });
+ const parsed=parseAclOutput(output,objectMap);
+ if(parsed.size!==objectMap.size)throw Error('MAINTENANCE_TREE_OBJECT_SET_MISMATCH');
+ return parsed;
+}
+
 function buildFingerprint(treeRows,extraRows){
  const value={
   baselineId:baseline.baselineId,
