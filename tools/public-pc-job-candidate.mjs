@@ -37,7 +37,7 @@ function isPublicAReviewScope(issue,request){
  if(issue?.title==='pc-job')return typeof request?.requestId==='string'&&
   !request.requestId.endsWith('-postcheck')&&
   fixedGradeACandidate(request.operation);
- if(typeof request?.requestId!=='string'||!/^pc-(?:update-)?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}-postcheck$/.test(request.requestId))return false;
+ if(typeof request?.requestId!=='string'||!/^pc-[a-z0-9][a-z0-9-]{7,75}-postcheck$/.test(request.requestId))return false;
  const base=request.requestId.slice(0,-'-postcheck'.length);
  return issue?.title==='PC Update '+base+' postcheck'&&
    ['core-status','source-audit','fear-greed-archive-status'].includes(request.operation);
@@ -68,7 +68,7 @@ export function assessPublicPcJobCandidate({event,env}={}) {
   if(event?.sender?.id!==OWNER_ID||event.sender.login!==OWNER||
      issue?.user?.id!==OWNER_ID||issue.user.login!==OWNER||
      (issue.title!=='pc-job'&&
-      !/^PC Update pc-(?:update-)?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12} postcheck$/.test(issue.title??''))||
+      !/^PC Update pc-[a-z0-9][a-z0-9-]{7,75} postcheck$/.test(issue.title??''))||
      issue.state!=='open'||
      !Number.isSafeInteger(issue.number)||issue.number<=0||
      // GitHub 'issues' webhook identifies the Issue in issue.number;
