@@ -181,7 +181,7 @@ export async function observeInstalledControllerRecovery4938(){
   maintenanceBytesVerified:state.maintenanceVerified===true,
   ownerDead:state.ownerAlive===false,
   ownerMarkerCorrelated:state.identityVerified===true,
-  recoveryMarkerPresent:state.backupExists===true||state.ledger?.status==='RECOVERY_REQUIRED',
+  recoveryMarkerPresent:Buffer.isBuffer(before.markerBytes),
   backlogReadable:files.backlog.status==='READ'&&backlog?.schema==='ZGMINI_PC_BACKLOG_V1'&&backlog?.requestId===REC4938,
   snapshotReadable:files.snapshot.status==='READ'&&snapshotControllerSha===ledger?.installedShaBefore,
   protectedBeforeReadable:files.protection.status==='READ'&&baseline!==null,
@@ -246,7 +246,8 @@ function observe(requestId){
   issue.user?.login==='ansqhd5774-Choi'&&issue.title==='pc-controller-update'&&
   body?.requestId===requestId&&body?.targetControllerSha===ledger.targetSha;
  const operatingRunners=inspectOperatingRunners(()=>github('actions/runners?per_page=100'));
- const state={ledger,identityVerified,ownerAlive:alive(owner.pid),actualSha:host.controllerSourceSha,controllerVerified,
+ const installLock=maintenanceLockStatus(root,'controller-install');
+ const state={ledger,identityVerified,ownerAlive:alive(owner.pid),installLockHeld:installLock.held===true,actualSha:host.controllerSourceSha,controllerVerified,
   maintenanceVerified,backupExists:fs.existsSync(path.join(control,'backups','controller-update-'+requestId)),
   backlogExists:fs.existsSync(path.join(root,'backlog',requestId+'.json')),
   workflow:github('actions/workflows/pc-job.yml').state,
