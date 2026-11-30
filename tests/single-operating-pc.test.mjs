@@ -12,7 +12,7 @@ test('live workflows have no physical isolated-PC routing',()=>{
  for(const n of retired)assert.equal(fs.existsSync(new URL('.github/workflows/'+n,root)),false,n);
 });
 test('metadata uses existing operating seat without PR candidate execution or new permissions',()=>{
- for(const n of fs.readdirSync(new URL('.github/workflows/',root)).filter(n=>/^agent-handoff/.test(n)&&!['agent-handoff-pr-evidence.yml','agent-handoff-wide-scout-deep-inventory.yml'].includes(n))){
+ for(const n of fs.readdirSync(new URL('.github/workflows/',root)).filter(n=>/^agent-handoff/.test(n)&&!['agent-handoff-pr-evidence.yml'].includes(n))){
   const y=read(n);assert.match(y,/runs-on: \[self-hosted, Windows, X64, zgmini-pc-control, zgmini-seat-06\]/,n);
   assert.doesNotMatch(y,/^  pull_request(?:_target)?:|pull_request\.head\.sha|secrets\./m,n);
   assert.match(y,/cancel-in-progress: false/,n);assert.match(y,/persist-credentials: false/,n);
