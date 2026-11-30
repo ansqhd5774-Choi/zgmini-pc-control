@@ -107,7 +107,7 @@ function readInstalledBundlePreimage(manifest,files){
 export const installSourceFiles=Object.freeze([...independentCasFiles,'tools/runner-watchdog.mjs','tools/independent-cas-install.mjs','watchdog-b/guardian-rotate.vbs',
  'tools/maintenance-lock.mjs','tools/install-runner-watchdog.mjs','watchdog-b/upgrade.mjs','watchdog-b/contract.mjs',
  'watchdog-b/standby-r4-contract.mjs','watchdog-b/standby-r5-contract.mjs','watchdog-b/standby-r6-contract.mjs','tools/independent-cas-refresh-preflight-report.mjs','.github/workflows/pc-independent-cas-refresh-preflight.yml',
- 'tools/independent-cas-refresh-apply-report.mjs','.github/workflows/pc-independent-cas-refresh-apply-once.yml']);
+ 'tools/independent-cas-refresh-apply-report.mjs','tools/independent-cas-refresh-apply-runner.mjs',\n '.github/workflows/pc-independent-cas-refresh-apply-once.yml']);
 
 export function validateRefreshPreflightEvent({event,env}={}){
  try{
