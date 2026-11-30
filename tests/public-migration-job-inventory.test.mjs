@@ -9,6 +9,16 @@ const root = new URL('../.github/workflows/', import.meta.url);
 const names = fs.readdirSync(root).filter(name => /\.ya?ml$/i.test(name)).sort();
 const read = name => fs.readFileSync(new URL(name, root), 'utf8');
 
+
+test('A/B/C policy has no contradictory second Owner flag for bounded Controller B admission',()=>{
+  const policy=fs.readFileSync(new URL('../docs/operations/abc-automatic-approval-policy.md',import.meta.url),'utf8');
+  assert.match(policy,/generic `existingOwnerApprovedManifest` Boolean is not a required second approval/i);
+  assert.match(policy,/bounded Controller B Receiver independently denies each required fact/i);
+  assert.doesNotMatch(policy,/The B classifier's `existingOwnerApprovedManifest` is intentionally mandatory/i);
+  assert.match(policy,/authenticated installed-Publisher one-effect grant/i);
+  assert.match(policy,/durable one-shot effect claim/i);
+});
+
 test('self-hosted Jobs without Private predicates retain explicit Owner or dependency admission', () => {
   const inventory = names.flatMap(name => parseJobBlocks(read(name), name));
   const unguarded = inventory.filter(row =>
