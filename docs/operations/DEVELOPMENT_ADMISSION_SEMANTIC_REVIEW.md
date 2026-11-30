@@ -135,7 +135,3 @@ Exact source baseline: `e34cd3fb901199feefa45074450a38ca63f98510`.
 
 A dedicated Hosted regression now enumerates the current Mixed Job blocks and verifies the per-Job Private/Public split, exact Owner or Bot provenance pins, absence of PR-trigger admission, and the two special source validators. The Public Event Negative Contract CI watches all Workflow YAML changes and the validator/test paths. This is source-level admission parity; it does not simulate self-hosted execution or replace a future exact per-effect acceptance test.
 
-
-No mixed Job reviewed here was identified as a global general-development gate. The mixed routes are scoped to Owner-authenticated diagnostics/failure intake, fixed approved read-only workflows, or separately approved one-shot effects. The 16 Private-only Jobs protect host-local or privileged/sensitive operations and are intentionally retained.
-
-This review does not authorize additional Public effects, dispatch, Writer/Provider/Publisher activity, or operating-PC/isolated-PC access.
