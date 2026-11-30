@@ -49,7 +49,6 @@ export const currentWriterCasFiles=Object.freeze([...independentCasFiles]);
 export function validateInstalledBundlePreimage(manifest,actualFiles,files,newModuleExists=false){
  if(!Array.isArray(files)||files.length===0)return false;
  const p=manifest?.independentCasPolicy,b=p?.bundleManifest;
- const p=manifest?.independentCasPolicy,b=p?.bundleManifest;
  const policyKeys=['schema','scope','enabled','repository','repositoryId','ownerId','bundleManifest','bundleManifestSha256','receiptPathAclSha256'];
  if(newModuleExists!==false||!p||Object.keys(p).length!==policyKeys.length||!policyKeys.every(k=>Object.hasOwn(p,k))||
   p?.schema!=='ZGMINI_INDEPENDENT_CAS_WATCHDOG_POLICY_V1'||
