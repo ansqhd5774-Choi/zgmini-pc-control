@@ -119,6 +119,8 @@ test('Actions cannot invoke sixteen-module refresh preparation',async()=>{
 });
 
 import {validateRefreshPreflightEvent} from '../tools/independent-cas-install.mjs';
+import fs from 'node:fs';
+const refreshReporterSource=fs.readFileSync(new URL('../tools/independent-cas-refresh-preflight-report.mjs',import.meta.url),'utf8');
 function preflightEvent(){
  const request={schema:'ZGMINI_INDEPENDENT_CAS_REFRESH_PREFLIGHT_V1',
   operation:'writer-bundle-refresh-preimage-readonly',
@@ -151,6 +153,21 @@ test('approved read-only refresh preflight admits only the owner issue on one of
  ]){
   const bad=preflightEvent();mutate(bad);assert.equal(validateRefreshPreflightEvent(bad),null);
  }
+});
+
+test('receipt delivery uses event and preflight-result identity without duplicate runner env checks',()=>{
+ const eventStart=refreshReporterSource.indexOf('export function validateEvent(event){');
+ const resultStart=refreshReporterSource.indexOf('export function validateResult(result,request,event){');
+ const mainStart=refreshReporterSource.indexOf('async function main(){');
+ assert.ok(eventStart>=0&&resultStart>eventStart&&mainStart>resultStart);
+ const eventValidator=refreshReporterSource.slice(eventStart,resultStart);
+ const resultValidator=refreshReporterSource.slice(resultStart,mainStart);
+ assert.match(eventValidator,/event\.repository\?\.id!==1442936296/);
+ assert.match(eventValidator,/event\.issue\?\.title!=='pc-independent-cas-refresh-preimage'/);
+ assert.doesNotMatch(eventValidator,/GITHUB_WORKFLOW_REF|RUNNER_NAME|RUNNER_OS/);
+ assert.match(resultValidator,/preflightRequestId!==request\.requestId/);
+ assert.match(resultValidator,/preflightIssueNumber!==event\.issue\.number/);
+ assert.ok(resultValidator.includes('/^zgmini-pc-0[1-6]$/'));
 });
 
 test('16-module refresh approval source contract includes the exact preflight workflow and reporter',()=>{
