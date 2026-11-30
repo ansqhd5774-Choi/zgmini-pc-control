@@ -93,6 +93,31 @@ test('self-hosted Jobs without Private predicates retain explicit Owner or depen
   assert.ok(!/^  (issues|pull_request|push|schedule):/m.test(singlePc));
 });
 
+test('Public self-hosted admission pins immutable Owner or GitHub Bot actor IDs', () => {
+  const selector = read('agent-handoff-candidate-selector.yml');
+  assert.equal(selector.split('github.actor_id == 327938088').length - 1, 3);
+
+  const board = read('agent-handoff-queue-board.yml');
+  assert.equal(board.split('github.actor_id == 327938088').length - 1, 2);
+
+  const intake = read('agent-handoff.yml');
+  assert.equal(intake.split('github.actor_id == 327938088').length - 1, 10);
+
+  const scout = read('agent-handoff-wide-scout.yml');
+  assert.equal(scout.split('github.actor_id == 327938088').length - 1, 2);
+  assert.ok(scout.includes("github.event_name == 'schedule'"));
+
+  const nativeWriterB = read('ci-approved-writer-b-once.yml');
+  assert.ok(nativeWriterB.includes('github.actor_id == 41898282'));
+  assert.ok(nativeWriterB.includes('github.event.sender.id == 41898282'));
+  assert.ok(nativeWriterB.includes("github.actor == 'github-actions[bot]'"));
+  assert.ok(nativeWriterB.includes("vars.ZGMINI_CI_NATIVE_WRITER_B_PUBLIC_ENABLED == 'true'"));
+  assert.ok(nativeWriterB.includes("vars.ZGMINI_CI_NATIVE_WRITER_B_EXEC_ENABLED == 'true'"));
+
+  const failureIntake = read('ci-failure-issue-intake.yml');
+  assert.ok(failureIntake.includes('github.event.workflow_run.actor.id == 41898282'));
+});
+
 test('current Main migration baseline includes every workflow and every top-level Job', () => {
   const inventory = names.flatMap(name => parseJobBlocks(read(name), name));
   const privateRows = inventory.filter(row => row.privacyClass === 'private-guard-only' ||
