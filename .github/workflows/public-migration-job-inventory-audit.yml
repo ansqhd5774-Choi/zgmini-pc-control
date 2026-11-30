@@ -18,10 +18,18 @@ jobs:
       github.event.repository.private == false &&
       github.event.repository.id == 1442936296 &&
       github.event.repository.owner.id == 327938088 &&
-      github.event.pull_request.head.repo.id == 1442936296 &&
-      github.event.pull_request.user.id == 327938088 &&
-      github.event.pull_request.base.ref == 'main' &&
-      github.actor_id == 327938088
+      github.actor_id == 327938088 &&
+      (
+        (github.event_name == 'pull_request' &&
+         github.event.pull_request.head.repo.id == 1442936296 &&
+         github.event.pull_request.user.id == 327938088 &&
+         github.event.pull_request.base.ref == 'main') ||
+        (github.event_name == 'workflow_dispatch' &&
+         github.repository_id == '1442936296' &&
+         github.repository_owner_id == '327938088' &&
+         github.ref == 'refs/heads/main' &&
+         github.run_attempt == 1)
+      )
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
