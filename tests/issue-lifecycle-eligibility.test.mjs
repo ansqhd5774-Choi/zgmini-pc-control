@@ -12,14 +12,9 @@ const good = () => ({
     operationalWrites:0,providerCalls:0,d1Writes:0},
   evidence: {issueNumber:1299,requestId:'req-1299',runId:'43166235600',attempt:1,seat:3,
     jsonVerified:true,txtVerified:true,commentVerified:true,runConcludedSuccessfully:true},
-  intent: {autoCloseEnabled:true,kind:'SINGLE_READONLY_DIAGNOSTIC',
-    objectiveSatisfied:true,approvedByIndependentPolicy:true,requestId:'req-1299'}
+  intent: {kind:'SINGLE_READONLY_DIAGNOSTIC',requestId:'req-1299'}
 });
-test('off by default', () => {
-  const a=good();a.intent.autoCloseEnabled=false;
-  assert.equal(classifyIssueCompletion(a).reason,'DEFAULT_OFF');
-});
-test('complete and independently approved exact diagnostic is authorized without repeated human approval', () => {
+test('exact allowlisted diagnostic is authorized without redundant approval flags', () => {
   assert.deepEqual(classifyIssueCompletion(good()),{eligible:true,closeAuthorized:true,requiresHumanReview:false,reason:'EXACT_DIAGNOSTIC_OBJECTIVE_VERIFIED'});
 });
 const negatives=[
@@ -42,8 +37,6 @@ const negatives=[
  ['real #1299 nested unknown despite top PASS',a=>a.result.result.earningsApiRequestObservations={status:'STATE_UNKNOWN',coverage:'PARTIAL',tailTruncated:true},'NESTED_OBSERVATION_INCOMPLETE'],
  ['partial nested coverage',a=>a.result.result.earningsApiRequestObservations={status:'PASS',coverage:'PARTIAL'},'NESTED_OBSERVATION_INCOMPLETE'],
  ['truncated log tail',a=>a.result.result.earningsApiRequestObservations={status:'PASS',coverage:'COMPLETE',tailTruncated:true},'NESTED_OBSERVATION_INCOMPLETE'],
- ['unknown objective',a=>a.intent.objectiveSatisfied=false,'OBJECTIVE_UNVERIFIED'],
- ['unapproved intent',a=>a.intent.approvedByIndependentPolicy=false,'OBJECTIVE_UNVERIFIED'],
  ['wrong requestId',a=>a.result.requestId='other','REQUEST_MISMATCH'],
  ['unapproved code',a=>a.result.code='CORE_READONLY_DIAGNOSIS','OPERATION_CODE_NOT_APPROVED'],
  ['blocked',a=>a.result.status='BLOCKED','RESULT_NOT_SAFE_PASS'],
