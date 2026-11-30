@@ -24,9 +24,15 @@ const fail=code=>Object.freeze({
 });
 
 export function authenticateVolumeIssue(event,env){
+ const privateRepository=event?.repository?.private===true;
+ const publicOwner=event?.repository?.private===false&&
+    event?.repository?.id===1442936296&&event?.repository?.owner?.id===327938088&&
+    event?.sender?.id===327938088&&event?.issue?.user?.id===327938088&&
+    env?.GITHUB_REF==='refs/heads/main';
  if(env.GITHUB_REPOSITORY!==REPO||env.GITHUB_ACTOR!=='ansqhd5774-Choi'||
     env.GITHUB_EVENT_NAME!=='issues'||event?.action!=='opened'||
-    event?.repository?.full_name!==REPO||event?.repository?.private!==true||
+    event?.repository?.full_name!==REPO||!(privateRepository||publicOwner)||
+    (publicOwner&&event?.sender?.login!=='ansqhd5774-Choi')||
     event?.issue?.title!==TITLE||event?.issue?.user?.login!=='ansqhd5774-Choi'||
     !Number.isSafeInteger(event?.issue?.number)||event.issue.number<=0)
    stop('VOLUME_ISSUE_ADMISSION_DENIED');
