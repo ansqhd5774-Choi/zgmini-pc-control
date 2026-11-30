@@ -1,0 +1,168 @@
+{
+  "schema": "ZGMINI_4773_OPERATING_RECOVERY_V1",
+  "observedAt": "2026-11-30T13:40:52.061Z",
+  "refreshFixPr": 4859,
+  "compoundParserPr": 4862,
+  "refreshInstall": {
+    "schema": "ZGMINI_INDEPENDENT_CAS_INSTALL_RESULT_V1",
+    "requestId": "6e00fe52-56fe-47f8-a6f8-c98c9d464298",
+    "status": "PASS",
+    "code": "INDEPENDENT_CAS_INSTALLED_AND_GUARDIAN_ATTESTED",
+    "stage": "HEALTHY_AFTER_RELEASE",
+    "sourceSha": "ab762001a236f2a80473861343de5101e86a1e46",
+    "at": "2026-11-30T13:19:54.013Z"
+  },
+  "parserInstall": {
+    "schema": "ZGMINI_INDEPENDENT_CAS_INSTALL_RESULT_V1",
+    "requestId": "88c99658-c7ba-4d17-b3b0-ae527707939b",
+    "status": "PASS",
+    "code": "INDEPENDENT_CAS_INSTALLED_AND_GUARDIAN_ATTESTED",
+    "stage": "HEALTHY_AFTER_RELEASE",
+    "sourceSha": "15dff279a4bf5cf6755893468d256f0de1d74da1",
+    "at": "2026-11-30T13:33:21.291Z"
+  },
+  "refreshReceipt": {
+    "schema": "ZGMINI_INDEPENDENT_CAS_RECEIPT_V1",
+    "requestId": "ebc4b044-62ef-488d-9ae0-4cffa77c2444",
+    "issueNumber": 4860,
+    "status": "PASS",
+    "code": "WRITER_BUNDLE_REFRESH_PREIMAGE_OBSERVED",
+    "at": "2026-11-30T13:21:27.931Z",
+    "executionAuthorized": false,
+    "observation": {
+      "schema": "ZGMINI_INDEPENDENT_CAS_WRITER_REFRESH_PREIMAGE_V1",
+      "bundleManifestSha256": "312a501a61a41b947607b60d9aea0f3270fc56200f8995fc83c7a7080fdda260",
+      "installManifestSha256": "333a34ac65f3f85cd1575cd21b977e9cacda65f767c60164ed0bf3767dec33f1",
+      "watchdogSourceSha256": "85a3408b6f40da75198761849ebb7f8aad7f65c7f977c66825ef48b6d836e1d7",
+      "approvedTargetSourceSha": "ab762001a236f2a80473861343de5101e86a1e46",
+      "receiptPathAclSha256": "c541341e8f4c3505d125035e654577a06a882b7b07761f6be9e61e3accc8be60",
+      "moduleHashes": [
+        {
+          "path": "tools/independent-cas-bundle-verifier.mjs",
+          "sha256": "782e629e3c6715648dc5d881df306645ef0d3cca2de4e5b50baa2ba38b12656c"
+        },
+        {
+          "path": "tools/independent-cas-contract.mjs",
+          "sha256": "20805188e1a26b530a59c0d5cd55a5d5f35465cf14c7e2d8199d837bac1000cb"
+        },
+        {
+          "path": "tools/independent-cas-installed-bytes.mjs",
+          "sha256": "f902a67d3bb1ef9dfe4975d330d10a3da7020b93bd622542abaaf45cf5f55857"
+        },
+        {
+          "path": "tools/independent-cas-projection.mjs",
+          "sha256": "75b1e94d4658f6ed71c905fb5606eff184577ba1a7dec5681c8046e4b93b6d05"
+        },
+        {
+          "path": "tools/independent-cas-watchdog-runtime.mjs",
+          "sha256": "1588124592afd214d09802c241288d02782b7b9e20d31809336e8492f0c335b8"
+        },
+        {
+          "path": "tools/independent-cas-intake.mjs",
+          "sha256": "5e57c64e43af42fa57635aa70f789960e66f255b1b1751914c3e2f32fefcb62f"
+        },
+        {
+          "path": "tools/independent-cas-watchdog-adapter.mjs",
+          "sha256": "25a8f560129ef29130cea75769c12f66a12e49f93c72688b4e59dc18b5c59ea1"
+        },
+        {
+          "path": "tools/independent-cas-receipt-store.mjs",
+          "sha256": "7adbc1a86ae02bdbfa807d041b69a1c594b707f8848b2b46fe8cd0a06d7d3685"
+        },
+        {
+          "path": "tools/independent-cas-local-observation.mjs",
+          "sha256": "427272e56ffc885daa4bfde21475f8a16dea691fdafa40f9885a62abded2d960"
+        },
+        {
+          "path": "tools/independent-cas-readonly-dispatch.mjs",
+          "sha256": "7c8f1f17ffdc4d380c2d05b0264d55ce2ab4dce5b3a947573953cd055975f93a"
+        },
+        {
+          "path": "tools/independent-controller-b-observation.mjs",
+          "sha256": "e963276191c4672fafa8fae3839e5667edf1740d45589489dcb19b3f6eae9dbd"
+        },
+        {
+          "path": "tools/independent-cas-writer-observation.mjs",
+          "sha256": "3b6accb7b171c3357c63b47e64dac9bd73eff6c20a50e857bdea9562f0be4d9c"
+        },
+        {
+          "path": "tools/independent-writer/writer-install-preimage-readonly.mjs",
+          "sha256": "5d2aad66be973625619f5c3159fb3ba72abe65e3fb01c3ad5fdb82f642a1b946"
+        },
+        {
+          "path": "tools/independent-writer/pc-source-readonly.mjs",
+          "sha256": "95cab8e7251712e53e1a123e1f320b308426c2d19ca1bd41eab8da5c608d6690"
+        },
+        {
+          "path": "tools/independent-writer/fixed-readonly-bytes.mjs",
+          "sha256": "ef545e7621da26f790ac15089aba3c82956fb40e287c3a1ec9ad13cddfe3bdf8"
+        },
+        {
+          "path": "tools/independent-writer/preimage-manifest-contract.mjs",
+          "sha256": "c59d5d36f0024b7a4b1781ea6eef9351f6275db33c8799bec05bf99abebbfcc1"
+        }
+      ],
+      "installationAuthorized": false
+    }
+  },
+  "writerReceipt": {
+    "schema": "ZGMINI_INDEPENDENT_CAS_RECEIPT_V1",
+    "requestId": "9b6a738f-04a1-47c2-86cf-beecf2741682",
+    "issueNumber": 4863,
+    "status": "PASS",
+    "code": "WRITER_PREIMAGE_READONLY_OBSERVED",
+    "at": "2026-11-30T13:34:54.051Z",
+    "executionAuthorized": false,
+    "observation": {
+      "schema": "ZGMINI_INDEPENDENT_WRITER_PREIMAGE_V1",
+      "evidenceLevel": "FIXED_CHECKOUT_NOT_LIVE_CORE_PROCESS",
+      "scopeSha256": "2091a2efb32ccbf4f9304fc12935bb65196adaa6ac649060c8afa8417fd44d5d",
+      "files": [
+        {
+          "id": "localCycle",
+          "state": "PRESENT",
+          "sha256": "f69fb3cc1a6fdb85af34054f016b10dcbc7b1dcbf76e51c32b617121fe22d05d",
+          "trackedDirty": false
+        },
+        {
+          "id": "paidStore",
+          "state": "PRESENT",
+          "sha256": "4ba0a487868a2a028f080c06bdde75f41ffef5c8018541a0a43e7bd15acdfc23",
+          "trackedDirty": false
+        },
+        {
+          "id": "paidCycle",
+          "state": "PRESENT",
+          "sha256": "c350c8cf90bc989abef62c6764fa4c864d8fb64d72a8c3712ab06785ef1c1a88",
+          "trackedDirty": false
+        },
+        {
+          "id": "paidStored",
+          "state": "PRESENT",
+          "sha256": "21209308df4d2704faa38481d3ee81e2a25ab255a0c9d8ec5049b460c357097e",
+          "trackedDirty": false
+        }
+      ],
+      "source": {
+        "head": "c8ed53a3991212dd1778742cda8a86ac133e0796",
+        "configApprovedSha": "c8ed53a3991212dd1778742cda8a86ac133e0796",
+        "checkpointSha": "c8ed53a3991212dd1778742cda8a86ac133e0796",
+        "identityConsistent": true,
+        "taskLinked": true
+      },
+      "coreTaskSha256": "dd81987c7efa4b1e343af30329a580613bb920dec89c1aa7a436ef935f0bb028",
+      "configSha256": "d3e96bb21d8a93022a8b5c46409b2a950d508019ce66a19c6bd445b909b92622",
+      "installationAuthorized": false
+    }
+  },
+  "writerReceiptSha256": "225b8bc1a7324317730eb7fe05625de61698c14bc5377d0503c8a0d89824a4ab",
+  "watchdogState": "HEALTHY",
+  "standbyReadyCount": 2,
+  "installLeaseAbsent": true,
+  "writerBExecuted": false,
+  "nativePolicyChanged": false,
+  "providerCalls": 0,
+  "dbD1Writes": 0,
+  "taskDefinitionChanged": false,
+  "aclWrites": 0
+}
