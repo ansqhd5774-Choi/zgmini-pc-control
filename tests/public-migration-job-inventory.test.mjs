@@ -69,28 +69,28 @@ test('self-hosted Jobs without Private predicates retain explicit Owner or depen
   );
 
   const selector = read('agent-handoff-candidate-selector.yml');
-  assert.match(selector, /github\\.event\\.repository\\.id == 1442936296/);
-  assert.match(selector, /github\\.event\\.repository\\.owner\\.id == 327938088/);
-  assert.match(selector, /github\\.actor == 'ansqhd5774-Choi'/);
-  assert.match(selector, /needs: verify-and-select-candidates/);
-  assert.match(selector, /needs\\.verify-and-select-candidates\\.result == 'success'/);
-  assert.match(selector, /github\\.ref == 'refs\\/heads\\/main'/);
+  assert.ok(selector.includes('github.event.repository.id == 1442936296'));
+  assert.ok(selector.includes('github.event.repository.owner.id == 327938088'));
+  assert.ok(selector.includes("github.actor == 'ansqhd5774-Choi'"));
+  assert.ok(selector.includes('needs: verify-and-select-candidates'));
+  assert.ok(selector.includes("needs.verify-and-select-candidates.result == 'success'"));
+  assert.ok(selector.includes("github.ref == 'refs/heads/main'"));
 
   const scout = read('agent-handoff-wide-scout.yml');
-  assert.match(scout, /github\\.repository_id == '1442936296'/);
-  assert.match(scout, /github\\.repository_owner_id == '327938088'/);
-  assert.match(scout, /vars\\.ZGMINI_AGENT_HANDOFF_ENABLED == 'true'/);
-  assert.match(scout, /github\\.event\\.issue\\.user\\.id == 327938088/);
-  assert.match(scout, /github\\.event\\.label\\.name == 'handoff-agent-pending'/);
+  assert.ok(scout.includes("github.repository_id == '1442936296'"));
+  assert.ok(scout.includes("github.repository_owner_id == '327938088'"));
+  assert.ok(scout.includes("vars.ZGMINI_AGENT_HANDOFF_ENABLED == 'true'"));
+  assert.ok(scout.includes('github.event.issue.user.id == 327938088'));
+  assert.ok(scout.includes("github.event.label.name == 'handoff-agent-pending'"));
 
   const singlePc = read('single-operating-pc-readonly.yml');
-  assert.match(singlePc, /^on:\\n  workflow_dispatch:/m);
-  assert.match(singlePc, /github\\.repository_id == '1442936296'/);
-  assert.match(singlePc, /github\\.repository_owner_id == '327938088'/);
-  assert.match(singlePc, /github\\.actor == 'ansqhd5774-Choi'/);
-  assert.match(singlePc, /github\\.ref == 'refs\\/heads\\/main'/);
-  assert.match(singlePc, /github\\.run_attempt == 1/);
-  assert.doesNotMatch(singlePc, /^  (issues|pull_request|push|schedule):/m);
+  assert.ok(singlePc.startsWith('on:\\n  workflow_dispatch:'));
+  assert.ok(singlePc.includes("github.repository_id == '1442936296'"));
+  assert.ok(singlePc.includes("github.repository_owner_id == '327938088'"));
+  assert.ok(singlePc.includes("github.actor == 'ansqhd5774-Choi'"));
+  assert.ok(singlePc.includes("github.ref == 'refs/heads/main'"));
+  assert.ok(singlePc.includes('github.run_attempt == 1'));
+  assert.ok(!/^  (issues|pull_request|push|schedule):/m.test(singlePc));
 });
 
 test('current Main migration baseline includes every workflow and every top-level Job', () => {
