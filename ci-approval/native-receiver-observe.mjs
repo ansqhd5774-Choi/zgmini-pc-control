@@ -3,6 +3,7 @@
 // to inspectNativeReceiver. It MUST NOT call PC engines, installers, scripts,
 // workflow_dispatch, create Issues, or turn CONTRACT_MATCH_ONLY into a grant.
 import fs from 'node:fs';
+import {createHash} from 'node:crypto';
 import path from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {inspectNativeReceiver} from './native-receiver-contract.mjs';
@@ -15,6 +16,7 @@ const EFFECTS=Object.freeze({
  B_WRITER_SOURCE:'ci-native-writer-b-approved.json'
 });
 const sha=x=>typeof x==='string'&&/^[a-f0-9]{40}$/.test(x);
+const sha256=b=>createHash('sha256').update(b).digest('hex');
 const id=x=>Number.isSafeInteger(x)&&x>0;
 const out=(state,code)=>Object.freeze({state,code,canExecute:false,canInstall:false,
  canPublish:false,operationalWrites:0});
@@ -151,9 +153,9 @@ export async function observeNativeReceiver({event,env,effect,ports}={}){
    preauthorizedEffectPolicy:installedGrant,
    exactRequest:sha256(requestBytes)===policy.approvedRequestSha256&&
     request.approvalManifestSha256===policy.businessApprovalSha256,
-   exactEffect:policy.effect===effect&&res.effectKey===sha(JSON.stringify([
+   exactEffect:policy.effect===effect&&res.effectKey===sha256(Buffer.from(JSON.stringify([
     effect,policy.businessApprovalSha256,policy.approvedRequestSha256
-   ]))&&event.inputs?.effect===effect,
+   ])))&&event.inputs?.effect===effect,
    exactTarget:request.operation==='pc-writer-source-install'&&
     request.approvalManifestPath.startsWith('approvals/writer-updates/')&&
     /^[a-f0-9]{40}$/.test(manifest.candidateSourceSha??'')&&
