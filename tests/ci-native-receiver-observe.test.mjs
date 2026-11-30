@@ -52,7 +52,7 @@ const make=effect=>{
    if(route==='actions/runs/222/attempts/1')
     return {id:222,run_attempt:1,workflow_id:456,path:policy.sourceWorkflowPath,
      head_sha:policy.sourceHeadSha,status:'completed',conclusion:'success',event:'pull_request',
-     repository:{id:1442936296,private:true,full_name:REPO,owner:{id:327938088,login:'ansqhd5774-Choi'}},head_repository:{id:1442936296,full_name:REPO,owner:{id:327938088,login:'ansqhd5774-Choi'}}};
+     repository:{id:1442936296,private:true,full_name:REPO,owner:{id:327938088,login:'ansqhd5774-Choi'}},head_repository:{id:1442936296,private:true,full_name:REPO,owner:{id:327938088,login:'ansqhd5774-Choi'}},head_branch:'feature/native-source-tests'};
    if(route==='contents/'+policy.sourceWorkflowPath+'?ref='+policy.sourceHeadSha)
     return {type:'file',path:policy.sourceWorkflowPath,sha:policy.sourceWorkflowBlobSha,
      encoding:'base64',content:sourceBytes.toString('base64')};
@@ -266,7 +266,7 @@ test('public Writer receiver refuses absent opt-in before reading local scope',a
  const get=x.ports.getJson;
  x.ports.getJson=async route=>{
   const v=await get(route);
-  if(route.startsWith('actions/'))v.repository.private=false;
+  if(route.startsWith('actions/')){v.repository.private=false;v.head_repository.private=false;}
   return v;
  };
  const matched=await observeNativeReceiver(x);
@@ -308,3 +308,31 @@ test('Writer B refuses policy bytes changing between two pinned file reads',()=>
  fs.writeFileSync(a,JSON.stringify({...obj,policy:{effect:'A_READONLY'}}));
  assert.equal(readNativeScope('A_READONLY',{root}).policy.effect,'A_READONLY');
 }));
+
+test('Native observer rejects an event with a spoofed Owner login before local or REST reads',async()=>{
+ const x=make('B_WRITER_SOURCE');x.event.repository.owner.login='attacker';
+ const r=await observeNativeReceiver(x);
+ assert.equal(r.code,'CI_NATIVE_RECEIVER_EVENT_DENIED');
+ assert.equal(x.reads.length,0);
+});
+test('Native observer rejects incomplete or mismatched source head provenance',async()=>{
+ for(const mutate of [
+  run=>{run.repository.owner.login='attacker';},
+  run=>{run.head_repository.owner.login='attacker';},
+  run=>{run.head_repository.full_name='attacker/zgmini-pc-control';},
+  run=>{run.head_repository.private=false;},
+  run=>{delete run.head_branch;},
+  run=>{run.head_branch='';}
+ ]){
+  const x=make('B_WRITER_SOURCE'),original=x.ports.getJson;
+  x.ports.getJson=async route=>{
+   const result=await original(route);
+   if(route==='actions/runs/222/attempts/1')mutate(result);
+   return result;
+  };
+  const r=await observeNativeReceiver(x);
+  assert.equal(r.code,'CI_NATIVE_RECEIVER_SOURCE_RUN_UNVERIFIED');
+  assert.equal(r.canExecute,false);
+  assert.equal(r.operationalWrites,0);
+ }
+});
