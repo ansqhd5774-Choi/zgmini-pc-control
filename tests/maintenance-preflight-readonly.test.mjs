@@ -194,13 +194,20 @@ test('backup file drift during observation is rejected',()=>fixture(root=>{
 
 function priorFixture(fn){
  const root=fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()),'maintenance-preflight-prior-'));
- const repoRoot=path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+ const sourceRepoRoot=path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+ const repoRoot=path.join(root,'source');fs.mkdirSync(repoRoot);
+ const historical=rel=>execFileSync('git',['show','de191e805:'+rel],{cwd:sourceRepoRoot,windowsHide:true,maxBuffer:2_000_000});
+ for(const rel of [...nextRuntimeFiles,'tools/bootstrap-maintenance.mjs','tools/handoff-maintenance.mjs',
+  'approvals/maintenance-handoffs/21854e1a250f3b4795b20d1fdf00b5da0296da30.json',
+  'approvals/maintenance-handoffs/e588d2f42e49d5cad734ce6137ada510387810d4.json']){
+  const dest=path.join(repoRoot,rel);fs.mkdirSync(path.dirname(dest),{recursive:true});fs.writeFileSync(dest,historical(rel));
+ }
  const approvalPath='approvals/maintenance-handoffs/21854e1a250f3b4795b20d1fdf00b5da0296da30.json';
  try{
   const files={};
   for(const rel of nextRuntimeFiles){
    const p=path.join(root,rel);fs.mkdirSync(path.dirname(p),{recursive:true});
-   const bytes=fs.readFileSync(new URL('../'+rel,import.meta.url));fs.writeFileSync(p,bytes);files[rel]=hash(bytes);
+   const bytes=historical(rel);fs.writeFileSync(p,bytes);files[rel]=hash(bytes);
   }
   const startupPath=path.join(root,'startup.vbs');fs.writeFileSync(startupPath,'prior-startup');
   const priorPolicy={schema:'ZGMINI_CI_CONTROLLER_B_INSTALLED_POLICY_V2',enabled:true,
