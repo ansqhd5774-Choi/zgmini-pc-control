@@ -63,7 +63,6 @@ test('self-hosted Jobs without Private predicates retain explicit Owner or depen
     unguarded.map(row => `${row.file}#${row.job}`).sort(),
     [
       'agent-handoff-candidate-selector.yml#authenticated-readonly-board-after-selection',
-      'agent-handoff-wide-scout.yml#read-only-extended-monitor',
       'single-operating-pc-readonly.yml#verify-operating-seat'
     ].sort()
   );
@@ -75,13 +74,6 @@ test('self-hosted Jobs without Private predicates retain explicit Owner or depen
   assert.ok(selector.includes('needs: verify-and-select-candidates'));
   assert.ok(selector.includes("needs.verify-and-select-candidates.result == 'success'"));
   assert.ok(selector.includes("github.ref == 'refs/heads/main'"));
-
-  const scout = read('agent-handoff-wide-scout.yml');
-  assert.ok(scout.includes("github.repository_id == '1442936296'"));
-  assert.ok(scout.includes("github.repository_owner_id == '327938088'"));
-  assert.ok(scout.includes("vars.ZGMINI_AGENT_HANDOFF_ENABLED == 'true'"));
-  assert.ok(scout.includes('github.event.issue.user.id == 327938088'));
-  assert.ok(scout.includes("github.event.label.name == 'handoff-agent-pending'"));
 
   const singlePc = read('single-operating-pc-readonly.yml');
   assert.ok(singlePc.includes('on:\n  workflow_dispatch:'));
@@ -103,9 +95,6 @@ test('Public self-hosted admission pins immutable Owner or GitHub Bot actor IDs'
   const intake = read('agent-handoff.yml');
   assert.equal(intake.split('github.actor_id == 327938088').length - 1, 10);
 
-  const scout = read('agent-handoff-wide-scout.yml');
-  assert.equal(scout.split('github.actor_id == 327938088').length - 1, 2);
-  assert.ok(scout.includes("github.event_name == 'schedule'"));
 
   const nativeWriterB = read('ci-approved-writer-b-once.yml');
   assert.ok(nativeWriterB.includes('github.event.sender.id == 41898282'));
@@ -189,8 +178,8 @@ test('current Main migration baseline includes every workflow and every top-leve
       row.privacyClass === 'no-private-predicate').length
   };
   console.log('PUBLIC_MIGRATION_JOB_INVENTORY=' + JSON.stringify({summary, inventory}));
-  assert.equal(names.length, 81, 'PR-head workflow file count changed; review every addition deliberately');
-  assert.equal(inventory.length, 100, 'PR-head top-level Job count changed; review every addition deliberately');
+  assert.equal(names.length, 78, 'PR-head workflow file count changed; review every addition deliberately');
+  assert.equal(inventory.length, 97, 'PR-head top-level Job count changed; review every addition deliberately');
   assert.equal(privateFiles.size, 39, 'affected workflow count changed; review all affected files');
   assert.equal(rawPrivateMatches, 55, 'private predicate count changed; review all affected Jobs');
   assert.equal(parsedPrivateMatches, rawPrivateMatches,
