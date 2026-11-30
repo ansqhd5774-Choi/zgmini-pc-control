@@ -23,10 +23,12 @@ const request = () => ({schema: 'ZGMINI_PC_WRITER_SOURCE_B_REQUEST_V1', requestI
 const issue = () => ({repository: repo, number: 874, user: {login: owner},
   title: 'pc-writer-source-install', labels: [{name: 'pc-writer-b-install'}],
   body: JSON.stringify(request())});
-const event = () => ({action: 'completed', repository: {full_name: repo, private: true},
+const event = () => ({action: 'completed',
+  repository: {full_name: repo, private: true,id:1442936296,owner:{id:327938088}},
   workflow_run: {name: 'ZGMINI Approved Writer B Source Overlay Once',
-    event: 'issues', actor: {login: owner}, head_repository: {full_name: repo},
-    head_sha: sourceSha, head_branch: 'main', id: runId, run_attempt: 1,
+    workflow_id:409924452,event: 'issues',actor: {login: owner,id:327938088},
+    head_repository: {full_name: repo,id:1442936296,owner:{id:327938088}},
+    head_sha: sourceSha,head_branch: 'main',id: runId,run_attempt: 1,
     created_at: '2026-11-08T23:00:00Z'}});
 const result = (status = 'WRITER_B_PREFLIGHT_STOP',
   code = 'WRITER_B_IMPORT_MISSING_DEPENDENCY_STOP') => ({
@@ -182,6 +184,24 @@ test('event repository, workflow, owner, run attempt and control source are pinn
   }
 });
 
+test('Public Writer B completion accepts only fixed repository, Owner and source workflow identity',()=>{
+  const publicEvent=event();
+  publicEvent.repository.private=false;
+  assert.equal(assertCompletedWriterBEvent(publicEvent).runId,runId);
+  const badCases=[
+    e=>e.repository.id=1,
+    e=>e.repository.owner.id=1,
+    e=>e.workflow_run.workflow_id=1,
+    e=>e.workflow_run.actor.id=1,
+    e=>e.workflow_run.head_repository.id=1,
+    e=>e.workflow_run.head_repository.owner.id=1,
+    e=>e.workflow_run.head_branch='feature'
+  ];
+  for(const mutate of badCases){
+    const bad=structuredClone(publicEvent);mutate(bad);
+    assert.throws(()=>assertCompletedWriterBEvent(bad),/EVENT_NOT_ALLOWED/);
+  }
+});
 test('origin spoofing, unapproved manifest and tampered SHA stop before enqueue', () => {
   for (const mutate of [
     f => { f.originIssue.user.login = bot; },
