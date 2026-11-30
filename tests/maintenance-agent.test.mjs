@@ -9,6 +9,76 @@ import {execFileSync} from "node:child_process";
 import {requireHandoffApproval,handoffFilePlan,nextRuntimeFiles} from "../tools/handoff-maintenance.mjs";
 
 import {createMaintenanceAgent,failedUpdaterResult,normalizedResult,attachApprovedNativeBReceipt,parseS6NonzeroRecoveryReport,authorizePreinstallContinuation,claimPreinstallContinuation} from "../tools/maintenance-agent.mjs";
+import {buildMaintenanceBAdmissionEvidence} from "../tools/maintenance-agent.mjs";
+import {manifestFingerprint} from "../tools/maintenance-contract.mjs";
+import {classifyAutomaticApproval,diagnoseBAutoApprovalPhases} from "../ci-approval/abc-auto-approval.mjs";
+
+test('B auto admission uses validated exact-scope manifest and durable one-shot receipt, not a repeated Owner flag',()=>{
+ const files=[{path:'controller/s6-journal-readonly.mjs',sha256:'a'.repeat(64)}];
+ const manifest={schema:'ZGMINI_PC_UPDATE_V1',installedSha:'b'.repeat(40),targetSha:'c'.repeat(40),
+  allowFiles:files,purpose:'pc-controller-maintenance',
+  approval:{grade:'B',scope:'PC_CONTROL_CONTROLLER_UPDATE',
+   ref:'https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/4354'},
+  checks:{targetSha:'c'.repeat(40),status:'PASS',manifestSha256:manifestFingerprint(files).sha256},
+  backup:{strategy:'VERSIONED_SNAPSHOT',rollback:{kind:'RESTORE_INSTALLED_SHA',sha:'b'.repeat(40)}},
+  postOperation:'core-status',postSourceBranch:'main',postSourceSha:'d'.repeat(40),
+  controllerOnlyInstall:true,selectiveSource:{schema:'ZGMINI_CONTROLLER_SELECTIVE_SOURCE_V1',
+   branch:'codex/controller-s6-recovered-candidate-20261128',mainSha:'e'.repeat(40),customPaths:[]}};
+ const approvedBytes=Buffer.from('exact raw manifest bytes');
+ const request={operation:'controller-update',requestId:'pc-11223344-5566-4788-9aab-ccddeeff0011',
+  targetControllerSha:manifest.targetSha,approvalManifestSha256:crypto.createHash('sha256').update(approvedBytes).digest('hex')};
+ const approved={manifest};
+ const issue={number:77,author:{login:'ansqhd5774-Choi'}};
+ const preflight={actualControllerSha:manifest.installedSha,installLock:{held:false,recoveryRequired:false},ledger:null};
+ const common={request,approved,approvedBytes,issue,repositoryVisibility:'PRIVATE',preflight,installedSha:manifest.installedSha};
+ const pre=buildMaintenanceBAdmissionEvidence(common);
+ assert.equal(diagnoseBAutoApprovalPhases(pre).preflight,'READY_FOR_ONE_SHOT_CLAIM');
+ assert.equal(pre.policyMatch,true);
+ assert.equal(pre.boundedPolicyMatch,true);
+ assert.equal(pre.backupPlanMatch,true);
+ assert.equal(pre.oneShot,false);
+ assert.equal(pre.receiptDurable,false);
+ const record={schema:'ZGMINI_PC_MAINTENANCE_EFFECT_V1',key:pre.expectedEffectKey,
+  requestId:request.requestId,issueNumber:issue.number,actor:issue.author.login};
+ const effect={created:true,record};
+ const final=buildMaintenanceBAdmissionEvidence({...common,effect});
+ assert.equal(final.exactEffect,true);
+ assert.equal(final.oneShot,true);
+ assert.equal(final.receiptDurable,true);
+ assert.equal(classifyAutomaticApproval(final).decision,'AUTO_APPROVE');
+ assert.equal(classifyAutomaticApproval({...final,existingOwnerApprovedManifest:false}).decision,'AUTO_APPROVE');
+});
+test('B auto admission denies target, hash, policy, lock, backup and receipt drift',()=>{
+ const files=[{path:'controller/s6-journal-readonly.mjs',sha256:'a'.repeat(64)}];
+ const manifest={schema:'ZGMINI_PC_UPDATE_V1',installedSha:'b'.repeat(40),targetSha:'c'.repeat(40),
+  allowFiles:files,purpose:'pc-controller-maintenance',
+  approval:{grade:'B',scope:'PC_CONTROL_CONTROLLER_UPDATE',
+   ref:'https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/4354'},
+  checks:{targetSha:'c'.repeat(40),status:'PASS',manifestSha256:manifestFingerprint(files).sha256},
+  backup:{strategy:'VERSIONED_SNAPSHOT',rollback:{kind:'RESTORE_INSTALLED_SHA',sha:'b'.repeat(40)}},
+  postOperation:'core-status',postSourceBranch:'main',postSourceSha:'d'.repeat(40),
+  controllerOnlyInstall:true,selectiveSource:{schema:'ZGMINI_CONTROLLER_SELECTIVE_SOURCE_V1',
+   branch:'codex/controller-s6-recovered-candidate-20261128',mainSha:'e'.repeat(40),customPaths:[]}};
+ const approvedBytes=Buffer.from('exact raw manifest bytes');
+ const request={operation:'controller-update',requestId:'pc-11223344-5566-4788-9aab-ccddeeff0011',
+  targetControllerSha:manifest.targetSha,approvalManifestSha256:crypto.createHash('sha256').update(approvedBytes).digest('hex')};
+ const issue={number:77,author:{login:'ansqhd5774-Choi'}};
+ const base={request,approved:{manifest},approvedBytes,issue,repositoryVisibility:'PRIVATE',
+  preflight:{actualControllerSha:manifest.installedSha,installLock:{held:false,recoveryRequired:false},ledger:null},
+  installedSha:manifest.installedSha};
+ const pre=buildMaintenanceBAdmissionEvidence(base);
+ const receipt={schema:'ZGMINI_PC_MAINTENANCE_EFFECT_V1',key:pre.expectedEffectKey,
+  requestId:request.requestId,issueNumber:issue.number,actor:issue.author.login};
+ const good={...base,effect:{created:true,record:receipt}};
+ const reject=e=>assert.equal(classifyAutomaticApproval(buildMaintenanceBAdmissionEvidence(e)).decision,'DENY');
+ reject({...good,request:{...request,targetControllerSha:'f'.repeat(40)}});
+ reject({...good,approvedBytes:Buffer.from('modified bytes')});
+ reject({...good,issue:{...issue,author:{login:'other'}}});
+ reject({...good,preflight:{...base.preflight,installLock:{held:true,recoveryRequired:false}}});
+ reject({...good,approved:{manifest:{...manifest,backup:{strategy:'NONE',rollback:{kind:'RESTORE_INSTALLED_SHA',sha:manifest.installedSha}}}}});
+ reject({...good,effect:{created:true,record:{...receipt,key:'0'.repeat(64)}}});
+ reject({...good,effect:{created:false,record:receipt}});
+});
 
 function continuationCase(priorBytes,installed){
  const prior=JSON.parse(priorBytes),file=`approvals/maintenance-handoffs/${installed.sourceSha}.json`;
