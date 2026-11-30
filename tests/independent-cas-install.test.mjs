@@ -180,6 +180,7 @@ function preflightEvent(){
 }
 test('approved read-only refresh preflight admits only the owner issue on one of six operating seats',()=>{
  const x=preflightEvent();assert.deepEqual(validateRefreshPreflightEvent(x),{
+  operation:'writer-bundle-refresh-preimage-readonly',
   requestId:'12345678-1234-4234-8234-123456789abc',issueNumber:99,runnerName:'zgmini-pc-05'});
  for(const mutate of [
   x=>x.env.RUNNER_NAME='isolated-runner',
@@ -443,4 +444,16 @@ test('unknown lease state is reduced to bounded UNVERIFIED diagnostic data',()=>
  assert.deepEqual(result.controllerInstallLease,
   {state:'UNVERIFIED',ownerProcess:'UNKNOWN',recoveryMarker:'UNKNOWN'});
  assert.equal(result.status,'COMPLETE');
+});
+
+test('preflight UUID validation accepts the full four-character RFC 4122 variant group',()=>{
+ const x=preflightEvent();
+ assert.deepEqual(validateRefreshPreflightEvent(x),{
+  operation:'writer-bundle-refresh-preimage-readonly',
+  requestId:'12345678-1234-4234-8234-123456789abc',issueNumber:99,runnerName:'zgmini-pc-05'
+ });
+ const request=JSON.parse(x.event.issue.body);
+ request.requestId='12345678-1234-4234-8234-123456789ab';
+ x.event.issue.body=JSON.stringify(request);
+ assert.equal(validateRefreshPreflightEvent(x),null);
 });
