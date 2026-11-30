@@ -94,8 +94,7 @@ export async function runDiagnosticLifecycle(runId,api){
   if(freshRun.run_attempt!==1||freshRun.status!=='completed'||freshRun.conclusion!=='success')continue;
   const request=JSON.parse(issue.body);
   const proof={issue,request,result,evidence:pair.evidence,
-   intent:{autoCloseEnabled:true,kind:'SINGLE_READONLY_DIAGNOSTIC',requestId:request.requestId,
-    objectiveSatisfied:true,approvedByIndependentPolicy:true}};
+   intent:{kind:'SINGLE_READONLY_DIAGNOSTIC',requestId:request.requestId}};
   results.push(await closeVerifiedDiagnostic(proof,api));
  }
  return {results};
