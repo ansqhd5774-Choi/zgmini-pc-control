@@ -13,7 +13,7 @@ test('Actions cannot invoke operator prepare or installation',async()=>{
 });
 
 import {createHash} from 'node:crypto';
-import {legacyIndependentCasFiles,validateTenModuleUpgradePreimage} from '../tools/independent-cas-install.mjs';
+import {legacyIndependentCasFiles,priorWriterCasFiles,currentWriterCasFiles,validateTenModuleUpgradePreimage,validateSixteenModuleRefreshPreimage} from '../tools/independent-cas-install.mjs';
 const digest=x=>createHash('sha256').update(x).digest('hex');
 function legacyPreimage(){
  const files=Object.fromEntries(legacyIndependentCasFiles.map((p,i)=>[p,String(i+1).repeat(64).slice(0,64)]));
@@ -67,4 +67,53 @@ test('upgrade prepare is operator-only and performs no Actions-host preparation'
 
 test('upgrade source pin set includes the new Controller B observation module',()=>{
  assert.ok(installSourceFiles.includes('tools/independent-controller-b-observation.mjs'));
+});
+
+function writerBundle16(){
+ const files=Object.fromEntries(currentWriterCasFiles.map((p,i)=>[p,(i+1).toString(16).padStart(2,'0').repeat(32)]));
+ const bundle={schema:'ZGMINI_INDEPENDENT_CAS_BUNDLE_V1',
+  files:currentWriterCasFiles.map(path=>({path,sha256:files[path]}))};
+ const manifest={independentCasPolicy:{schema:'ZGMINI_INDEPENDENT_CAS_WATCHDOG_POLICY_V1',
+  scope:'INDEPENDENT_CAS_READONLY_V1',enabled:true,repository:'ansqhd5774-Choi/zgmini-pc-control',
+  repositoryId:1442936296,ownerId:327938088,bundleManifest:bundle,
+  bundleManifestSha256:digest(Buffer.from(JSON.stringify(bundle))),receiptPathAclSha256:'f'.repeat(64)}};
+ return {manifest,files};
+}
+test('sixteen-module in-place refresh requires the exact ordered current bundle preimage',()=>{
+ const {manifest,files}=writerBundle16();
+ assert.equal(currentWriterCasFiles.length,16);
+ assert.equal(priorWriterCasFiles.length,11);
+ assert.equal(validateSixteenModuleRefreshPreimage(manifest,files,false),true);
+ assert.equal(validateSixteenModuleRefreshPreimage(manifest,Object.fromEntries(Object.entries(files).reverse()),false),true);
+ assert.equal(validateSixteenModuleRefreshPreimage(manifest,files,true),false);
+});
+test('sixteen-module refresh rejects missing, reordered, extra or drifted installed files',()=>{
+ const {manifest,files}=writerBundle16();
+ const missing={...files};delete missing[currentWriterCasFiles[0]];
+ assert.equal(validateSixteenModuleRefreshPreimage(manifest,missing,false),false);
+ const drifted={...files,[currentWriterCasFiles[1]]:'0'.repeat(64)};
+ assert.equal(validateSixteenModuleRefreshPreimage(manifest,drifted,false),false);
+ const reordered={...manifest,independentCasPolicy:{...manifest.independentCasPolicy,
+  bundleManifest:{...manifest.independentCasPolicy.bundleManifest,
+   files:[...manifest.independentCasPolicy.bundleManifest.files].reverse()}}};
+ reordered.independentCasPolicy.bundleManifestSha256=digest(Buffer.from(JSON.stringify(reordered.independentCasPolicy.bundleManifest)));
+ assert.equal(validateSixteenModuleRefreshPreimage(reordered,files,false),false);
+ const extra={...files,'unexpected.mjs':'a'.repeat(64)};
+ assert.equal(validateSixteenModuleRefreshPreimage(manifest,extra,false),false);
+});
+test('sixteen-module refresh approval binds all 16 preimage hashes and fixed source set',()=>{
+ const {manifest,files}=writerBundle16();
+ const approval={...good(),mode:'UPGRADE_16_TO_16_WRITER_A',
+  preimageBundleManifestSha256:manifest.independentCasPolicy.bundleManifestSha256,
+  preimageBundleFiles:files};
+ assert.equal(validateInstallApproval(approval).mode,'UPGRADE_16_TO_16_WRITER_A');
+ const missing={...approval,preimageBundleFiles:{...files}};
+ delete missing.preimageBundleFiles[currentWriterCasFiles[5]];
+ assert.throws(()=>validateInstallApproval(missing));
+ assert.throws(()=>validateInstallApproval({...approval,mode:'UPGRADE_16_TO_11_WRITER_A'}));
+});
+test('Actions cannot invoke sixteen-module refresh preparation',async()=>{
+ const prior=process.env.GITHUB_ACTIONS;
+ try{process.env.GITHUB_ACTIONS='true';await assert.rejects(main(['--prepare-writer-refresh']),/INSTALL_OPERATOR_ONLY/);}
+ finally{if(prior===undefined)delete process.env.GITHUB_ACTIONS;else process.env.GITHUB_ACTIONS=prior;}
 });
