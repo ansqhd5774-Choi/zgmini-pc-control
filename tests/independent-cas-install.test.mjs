@@ -237,6 +237,11 @@ test('refresh preflight uses the operating Runner only for local reads and hoste
  assert.match(hostedJob,/UNKNOWN_RECEIPT_DELIVERY_UNCONFIRMED/);
  assert.match(refreshWorkflowSource,/checkout_outcome: \$\{\{ steps\.checkout\.outcome \}\}/);
  assert.match(refreshWorkflowSource,/preflight_outcome: \$\{\{ steps\.preflight\.outcome \}\}/);
+ assert.match(refreshWorkflowSource,/ownerProcess/);
+ assert.match(refreshWorkflowSource,/recoveryMarker/);
+ assert.match(refreshReporterSource,/ownerProcess/);
+ assert.match(refreshReporterSource,/recoveryMarker/);
+ assert.doesNotMatch(refreshReporterSource,/ownerPid|nonce|absolutePath/);
  assert.match(refreshReporterSource,/status:'FAILED'/);
  assert.match(refreshReporterSource,/status:'UNKNOWN'/);
  assert.match(refreshReporterSource,/retryAuthorized:false/);
