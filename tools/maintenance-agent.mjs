@@ -1397,18 +1397,24 @@ export function createMaintenanceAgent({
     // previously authorized effect boundary; this is not a new grant.
     let bAdmission=null;
     if(request.operation==='controller-update'){
-      bAdmission=buildMaintenanceBAdmissionEvidence({request,approved,approvedBytes,issue,
+      const candidate=buildMaintenanceBAdmissionEvidence({request,approved,approvedBytes,issue,
         repositoryVisibility,ciPolicy,ciAuthorization,preflight,installedSha});
-      const phase=diagnoseBAutoApprovalPhases(bAdmission);
-      if(phase.preflight!=='READY_FOR_ONE_SHOT_CLAIM'){
-        const code='B_AUTO_ADMISSION_EVIDENCE_MISMATCH';
-        const blocked=claim(request,issue,fingerprint,bodyDigest);
-        if(!blocked.created)return {status:'BLOCKED',code:'DUPLICATE_REQUEST_SUPPRESSED'};
-        const result=normalizedResult(request,{status:'BLOCKED',firstFail:code},code);
-        const stored=await deliverReports(persistResult(blocked.entry,result),request.operation);
-        await commentOnceAndRecord(stored);
-        return {status:'BLOCKED',code,reportUploadStatus:stored.reportUploadStatus,
-          requestId:request.requestId,operationalWrites:0};
+      // Only the predeclared Controller-only selective subset is automatic.
+      // Other already-authorized B purposes retain their existing explicit
+      // validation path; they are never silently widened into this allowlist.
+      if(candidate.boundedPolicyMatch){
+        bAdmission=candidate;
+        const phase=diagnoseBAutoApprovalPhases(bAdmission);
+        if(phase.preflight!=='READY_FOR_ONE_SHOT_CLAIM'){
+          const code='B_AUTO_ADMISSION_EVIDENCE_MISMATCH';
+          const blocked=claim(request,issue,fingerprint,bodyDigest);
+          if(!blocked.created)return {status:'BLOCKED',code:'DUPLICATE_REQUEST_SUPPRESSED'};
+          const result=normalizedResult(request,{status:'BLOCKED',firstFail:code},code);
+          const stored=await deliverReports(persistResult(blocked.entry,result),request.operation);
+          await commentOnceAndRecord(stored);
+          return {status:'BLOCKED',code,reportUploadStatus:stored.reportUploadStatus,
+            requestId:request.requestId,operationalWrites:0};
+        }
       }
     }
 
@@ -1420,7 +1426,7 @@ export function createMaintenanceAgent({
       requestId:request.requestId,originalIssueNumber:effect.record.issueNumber,
       originalRequestId:effect.record.requestId,executionStarted:false,
       operationalWrites:0};
-    if(request.operation==='controller-update'){
+    if(bAdmission){
       const decision=classifyAutomaticApproval({...bAdmission,
         oneShot:effect.created===true,receiptDurable:effect.record?.schema==='ZGMINI_PC_MAINTENANCE_EFFECT_V1'&&
           effect.record.key===bAdmission.expectedEffectKey&&effect.record.requestId===request.requestId&&
