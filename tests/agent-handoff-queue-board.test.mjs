@@ -579,5 +579,5 @@ test('Public control repository Board event is admitted only for exact Owner ide
  assert.ok(workflow.includes('github.event.repository.owner.id == 327938088'));
  assert.ok(workflow.includes('github.actor_id == 327938088'));
  assert.throws(()=>validateBoardEvent({...event,repository:{...repository,id:1}},env),/EVENT_SCOPE_STOP/);
- assert.throws(()=>validateBoardEvent(event,{...env,GITHUB_ACTOR:'attacker'}),/DISPATCH_OWNER_STOP/);
+ assert.throws(()=>validateBoardEvent(event,{...env,GITHUB_ACTOR:'attacker'}),/PUBLIC_OWNER_ACTOR_STOP/);
 });
