@@ -1,7 +1,7 @@
 # Public Migration / Development Admission Job Inventory
 
 Audit date: 2026-12-01 KST  
-Baseline Main: `4bf3c75f2b616c1d79e3127d38a75ef9c71dddc9`  
+Baseline Main: `6453c541d1bcd2a85d54b4582f517d6120990f98`  
 Repository: Public; default branch: `main`
 
 ## Purpose
@@ -19,7 +19,7 @@ This is a **source-level Job inventory**, not permission to execute operational 
 
 ## Current measured baseline
 
-- Recursive Git tree: 80 active `.github/workflows/*.yml` files, verified by the Main-hosted inventory regression.
+- Recursive Git tree: 78 active `.github/workflows/*.yml` files, verified by the Main-hosted inventory regression.
 - The canonical Main-hosted inventory test confirms 39 files with `private == true`, 55 occurrences, and 51 affected Jobs: 16 Private-only and 35 mixed Private/Public. Search hits across tests and retired fixtures are not counted as blocked Jobs.
 - Main's earlier P0 ACL contract remains in force: ordinary source/Intake CI does not require a live operating-PC ACL receipt; maintenance handoff, Watchdog receipt-path and Native Writer host-proof checks remain scoped.
 - Existing remediation batches #4875–#4890 are already merged. This inventory audits current Main and must not repeat their changes.
@@ -139,7 +139,7 @@ Rows are appended in batches. Predicates below are extracted from the Job source
 
 ## 1st-pass Job-level results
 
-The matrix contains **100 Job rows across all 81 current workflow files**.
+The matrix contains **97 Job rows across all 78 current workflow files**.
 
 | Initial group | Jobs | Interpretation |
 |---|---:|---|
@@ -197,21 +197,21 @@ The Public Owner read-only Source A path for Inflation19 was restored by PR #489
 
 ## Current Main reconciliation — 2026-12-01
 
-Baseline: `4bf3c75f2b616c1d79e3127d38a75ef9c71dddc9`.
+Baseline: `6453c541d1bcd2a85d54b4582f517d6120990f98`.
 
 #4890 moved `pc-inflation19-writer-source-a.yml / read-only-source-identity` from Private-only to mixed Public/Private. Its Public Owner branch is mirrored by `infl19-writer-source-a-public-owner-source-ci.yml / source-contract`.
 
-- Active Workflow files: **81**.
-- Top-level Jobs: **100**.
+- Active Workflow files: **78**.
+- Top-level Jobs: **97**.
 - Files containing `github.event.repository.private == true`: **39**.
 - Exact predicate occurrences: **55**.
 - Jobs with a Private predicate: **51**.
 - Private-only Jobs: **16**.
 - Mixed Private/Public Jobs: **35**.
-- Public-guard Jobs: **33**.
-- Jobs with no Private predicate: **16**.
+- Public-guard Jobs: **31**.
+- Jobs with no Private predicate: **15**.
 
-The canonical assertions live in `tests/public-migration-job-inventory.test.mjs`. The matrix includes one row for every Job, including the Provider Flags source CI, Public Migration audit workflow, Inflation19 Writer Source A Public Owner source CI, and Public Event Negative Contract CI.
+The canonical assertions live in `tests/public-migration-job-inventory.test.mjs`. The matrix includes one row for every current Main Job, including the Provider Flags source CI, Public Migration audit workflow, Inflation19 Writer Source A Public Owner source CI, and Public Event Negative Contract CI. PR #4921 removed the retired Wide Scout monitoring suite; its removed workflow/Job rows are not part of this baseline.
 
 ### Verified scope examples
 
@@ -224,4 +224,4 @@ The canonical assertions live in `tests/public-migration-job-inventory.test.mjs`
 
 Classic `main` branch protection could not be read through the current integration (HTTP 403). Required Checks, approval count, bypass actors and protected-environment reviewers remain **UNKNOWN**. The ruleset API read returned an empty list but historical Owner records describe `ZGMINI-main-safety`; this discrepancy requires an Owner/admin readback.
 
-This inventory and its CI parity assertion improve drift detection but do not yet constitute a blanket guarantee: all 35 mixed Jobs and 16 Private-only Jobs still need effect-by-effect semantic acceptance, and merge-governance settings remain partially unknown.
+This inventory and its CI parity assertion improve drift detection but do not yet constitute a blanket guarantee: all 35 mixed Jobs and 16 Private-only Jobs require continuing effect-by-effect semantic acceptance, and merge-governance settings remain partially unknown.
