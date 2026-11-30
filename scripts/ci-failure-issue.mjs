@@ -28,12 +28,16 @@ const exactPublicRepo=r=>r?.id===PUBLIC_REPO_ID&&r.full_name===REPO&&
  r.private===false&&r.owner?.id===327938088;
 function publicRunIdentity(run){
  return exactPublicRepo(run?.repository)&&exactPublicRepo(run?.head_repository)&&
-   goodId(run.workflow_id)&&PUBLIC_WORKFLOW_PATHS[run.name]===run.path;
+   goodId(run.workflow_id)&&PUBLIC_WORKFLOW_PATHS[run.name]===run.path&&
+   goodId(run.actor?.id)&&typeof run.actor.login==='string'&&run.actor.login.trim().length>0&&
+   typeof run.head_branch==='string'&&run.head_branch.trim().length>0;
 }
 async function verifyPublicRun(request,run){
  // Read the exact attempt, not the latest run (a rerun may have started).
  const actual=await request('actions/runs/'+run.id+'/attempts/'+run.run_attempt);
  if(!publicRunIdentity(actual)||
+    actual.actor?.id!==run.actor?.id||actual.actor?.login!==run.actor?.login||
+    actual.head_branch!==run.head_branch||
     ['id','run_attempt','workflow_id','path','name','head_sha','event','status','conclusion'].some(k=>actual[k]!==run[k]))
    fail('PUBLIC_RUN_IDENTITY_UNVERIFIED');
  // Native Writer B is a privileged Bot-originated one-shot path. Recheck
