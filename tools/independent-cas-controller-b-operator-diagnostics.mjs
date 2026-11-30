@@ -37,8 +37,7 @@ function deny(code){
  };
 }
 function realpath(io,target){
- const fn=io.realpathSync?.native??io.realpathSync;
- return fn.call(io,target);
+ return io.realpathSync(target);
 }
 function assertDirectChain(io,target,{directory=false,maxBytes=1048576}={}){
  const absolute=path.resolve(target);
