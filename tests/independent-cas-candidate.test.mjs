@@ -1,4 +1,4 @@
-import test from 'node:test';import assert from 'node:assert/strict';import{evaluateMainCandidate,resolveMergedMainPullRequest,standingPolicyDigest,requiredCandidateWorkflows,candidateSchema}from'../tools/independent-cas-candidate.mjs';
+import test from 'node:test';import assert from 'node:assert/strict';import{evaluateMainCandidate,resolveMainCommitPullRequestAssociation,resolveMergedMainPullRequest,standingPolicyDigest,requiredCandidateWorkflows,candidateSchema}from'../tools/independent-cas-candidate.mjs';
 const S='a'.repeat(40),E={action:'completed',repository:{id:1442936296,full_name:'ansqhd5774-Choi/zgmini-pc-control',private:false},workflow_run:{event:'push',head_branch:'main',head_sha:S,status:'completed',conclusion:'success',repository:{id:1442936296},head_repository:{id:1442936296}}},R=requiredCandidateWorkflows.map((name,i)=>({id:100+i,run_number:i+1,name,head_sha:S,head_branch:'main',event:'push',status:'completed',conclusion:'success'})),P=['tools/independent-cas-writer-observation.mjs'];
 test('policy digest is deterministic SHA-256',()=>{assert.match(standingPolicyDigest(),/^[a-f0-9]{64}$/);assert.equal(standingPolicyDigest(),standingPolicyDigest());});
 test('exact Main SHA plus required CI PASS yields candidate with no authority',()=>{const x=evaluateMainCandidate({event:E,workflowRuns:R,changedPaths:P});assert.equal(x.status,'CANDIDATE_CREATED');assert.equal(x.candidate.schema,candidateSchema);assert.equal(x.candidate.mainCommitSha,S);assert.equal(x.candidate.approvalState,'NOT_APPROVED');assert.equal(x.candidate.executionAuthorized,false);assert.equal(x.candidate.installationAuthorized,false);});
@@ -35,4 +35,20 @@ test('wrong base, fork head, wrong merger, or different merge SHA fail closed',(
 });
 test('ambiguous duplicate merged PR associations fail closed',()=>{
  assert.equal(resolveMergedMainPullRequest({pullRequests:[mergedPr,{...mergedPr,number:4962}],mergeCommitSha:S}),null);
+});
+
+test('lightweight commit PR association accepts numeric repository IDs only as a lookup hint',()=>{
+ const summary={number:4961,merge_commit_sha:S,base:{ref:'main',repo:1442936296},head:{repo:1442936296}};
+ assert.equal(resolveMainCommitPullRequestAssociation({pullRequests:[summary],mergeCommitSha:S}),summary);
+});
+test('lightweight PR association rejects wrong merge SHA, branch, fork and ambiguity',()=>{
+ const summary={number:4961,merge_commit_sha:S,base:{ref:'main',repo:1442936296},head:{repo:1442936296}};
+ const bad=[
+  {...summary,merge_commit_sha:'b'.repeat(40)},
+  {...summary,base:{...summary.base,ref:'feature'}},
+  {...summary,head:{repo:9}},
+  {...summary,number:4962}
+ ];
+ for(const pr of bad)assert.equal(resolveMainCommitPullRequestAssociation({pullRequests:[pr],mergeCommitSha:S}),null);
+ assert.equal(resolveMainCommitPullRequestAssociation({pullRequests:[summary,{...summary,number:4962}],mergeCommitSha:S}),null);
 });
