@@ -32,17 +32,25 @@ function witness(mode,pid){
  const out=execFileSync('C:/Windows/System32/cscript.exe',['//Nologo',path.join(repo,'watchdog-b/guardian-rotate.vbs'),mode,String(pid)],{encoding:'utf8',windowsHide:true,timeout:15000});
  need(out.trim()==={PROBE:'WATCHDOG_ROTATION_VERIFIED',ATTEST:'WATCHDOG_RUNTIME_ATTESTED',ACTIVATE:'WATCHDOG_ROTATION_SIGNALLED'}[mode],'INSTALL_GUARDIAN_UNVERIFIED');
 }
+export function summarizeReadyPreimageDigests(manifestBytes,watchdogBytes,manifest){
+ need(Buffer.isBuffer(manifestBytes)&&Buffer.isBuffer(watchdogBytes),'INSTALL_PREIMAGE_BYTES_INVALID');
+ const sourceSha256=hash(watchdogBytes);
+ need(sourceSha256===manifest?.sha256,'INSTALL_PREIMAGE_DRIFT');
+ return {manifestSha256:hash(manifestBytes),sourceSha256};
+}
 function ready(){
  for(const p of [home+'/PAUSE',home+'/GUARDIAN_STOP.txt',control+'/DRAIN',maint+'/leases/controller-install',maint+'/RECOVERY_REQUIRED.json',maint+'/MAINTENANCE_RECOVERY_REQUIRED.json',maint+'/HANDOFF_RECEIVER_PROBE_GUARD.json'])need(!fs.existsSync(p),'INSTALL_TRANSITION_OR_RECOVERY_ACTIVE');
  for(const p of [home,control,maint])direct(p,true);
  direct(script);direct(install);direct(startup);
- const m=load(install),owner=load(home+'/receiver/owner.json'),status=load(home+'/STATUS.json');
+ const manifestBytes=fs.readFileSync(install),m=JSON.parse(manifestBytes.toString('utf8'));
+ const watchdogBytes=fs.readFileSync(script),preimageDigests=summarizeReadyPreimageDigests(manifestBytes,watchdogBytes,m);
+ const owner=load(home+'/receiver/owner.json'),status=load(home+'/STATUS.json');
  need(m.scope==='RUNNER_RECOVERY_AND_MAINTENANCE_HANDOFF_V1'&&m.standby?.mode==='ACTIVE_1_STANDBY_2'&&m.standby.approved===true,'INSTALL_SCOPE_MISMATCH');
- need(hash(fs.readFileSync(script))===m.sha256&&hash(fs.readFileSync(startup))===m.startupSha256,'INSTALL_PREIMAGE_DRIFT');
+ need(hash(fs.readFileSync(startup))===m.startupSha256,'INSTALL_PREIMAGE_DRIFT');
  need(status.state==='HEALTHY'&&status.pid===owner.pid&&alive(owner.pid)===true&&Date.now()-Date.parse(status.at)>=0&&Date.now()-Date.parse(status.at)<60000&&status.standbyReadyCount===2,'INSTALL_RUNTIME_UNVERIFIED');
  witness('PROBE',owner.pid);
  const protectedState=protection();requireCurrentProtection({historical:load(home+'/PROTECTION_BEFORE.json'),current:protectedState});
- return {m,owner,protectedState};
+ return {m,owner,protectedState,...preimageDigests};
 }
 export const legacyIndependentCasFiles=Object.freeze(independentCasFiles.slice(0,10));
 export const priorWriterCasFiles=Object.freeze(independentCasFiles.slice(0,11));
@@ -180,7 +188,7 @@ export async function main(args=process.argv.slice(2)){
   ready();
   for(const p of [control+'/tools',receipts]){if(!fs.existsSync(p))fs.mkdirSync(p);direct(p,true);}
   const acl=readTrustedReceiptAclDigest();need(acl.status==='OBSERVED','INSTALL_ACL_UNAVAILABLE');
-  return {status:'PREPARED',receiptPathAclSha256:acl.sha256,preimageManifestSha256:hash(fs.readFileSync(install)),preimageSourceSha256:hash(fs.readFileSync(script)),receiptDirectoryPrepared:true,aclWrites:0};
+  return {status:'PREPARED',receiptPathAclSha256:acl.sha256,preimageManifestSha256:state.manifestSha256,preimageSourceSha256:state.sourceSha256,receiptDirectoryPrepared:true,aclWrites:0};
  }
  if(args.length===1&&['--prepare-upgrade','--prepare-writer-upgrade','--prepare-writer-refresh'].includes(args[0])){
   const writer=args[0]==='--prepare-writer-upgrade';
