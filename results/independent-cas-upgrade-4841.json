@@ -1,0 +1,43 @@
+{
+  "schema": "ZGMINI_INDEPENDENT_CAS_10_TO_11_RECOVERY_V1",
+  "observedAt": "2026-11-30T10:13:31.340Z",
+  "sourcePr": 4840,
+  "mergeSha": "7fc462ac598391dcce031fea3b7d226295d939b9",
+  "install": {
+    "schema": "ZGMINI_INDEPENDENT_CAS_INSTALL_RESULT_V1",
+    "requestId": "47311faf-15e9-4d36-9349-4c239a79d93b",
+    "status": "PASS",
+    "code": "INDEPENDENT_CAS_INSTALLED_AND_GUARDIAN_ATTESTED",
+    "stage": "HEALTHY_AFTER_RELEASE",
+    "sourceSha": "63fbb526f2b867f3ff6fdc2dcead8c89809b7bf5",
+    "at": "2026-11-30T10:12:13.039Z"
+  },
+  "receipt": {
+    "schema": "ZGMINI_INDEPENDENT_CAS_RECEIPT_V1",
+    "requestId": "c00be50a-d9c5-4f21-9387-cc123ae3f432",
+    "issueNumber": 4841,
+    "status": "PASS",
+    "code": "CONTROLLER_B_POLICY_BYTES_OBSERVED",
+    "at": "2026-11-30T10:12:44.339Z",
+    "executionAuthorized": false
+  },
+  "receiptSha256": "7a91a561c3b819744a24cd7c46943135053cf85e66b73ea758ca6f9859716fe0",
+  "moduleCount": 11,
+  "all11ModuleHashesVerified": true,
+  "all10BackupHashesVerified": true,
+  "watchdogState": "HEALTHY",
+  "standbyReadyCount": 2,
+  "installLeaseAbsent": true,
+  "ci": {
+    "windowsSourceTests": 160,
+    "windowsSourcePassed": 160,
+    "runId": 46397495587,
+    "intakeRunId": 46397495318
+  },
+  "aclWrites": 0,
+  "providerCalls": 0,
+  "dbD1Writes": 0,
+  "requestReplays": 0,
+  "newControllerBEffectExecuted": false,
+  "writerExecuted": false
+}
