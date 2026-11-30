@@ -4,7 +4,9 @@ on:
     paths:
       - 'tools/independent-cas-*.mjs'
       - 'tools/runner-watchdog.mjs'
+      - 'tools/independent-controller-b-observation.mjs'
       - 'tests/independent-cas-*.test.mjs'
+      - 'tests/independent-controller-b-observation.test.mjs'
       - '.github/workflows/independent-cas-source-tests.yml'
 permissions:
   contents: read
@@ -17,7 +19,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Run fixed source tests
-        run: node --test tests/independent-cas-*.test.mjs
+        run: node --test tests/independent-cas-*.test.mjs tests/independent-controller-b-observation.test.mjs
   windows-source:
     runs-on: windows-latest
     timeout-minutes: 5

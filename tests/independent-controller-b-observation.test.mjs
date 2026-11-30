@@ -10,7 +10,12 @@ const files=['maintenance-contract.mjs','maintenance-apply.mjs','maintenance-age
 function fixture(){
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'zgmini-b-'));
  fs.mkdirSync(path.join(root,'tools'));
- const m={sourceSha:'a'.repeat(40),files:{},ciControllerBPolicy:{schema:'ZGMINI_CI_CONTROLLER_B_POLICY_V1',workflowId:'fixed',workflowBlobSha:'b'.repeat(40)}};
+ const m={sourceSha:'a'.repeat(40),files:{},ciControllerBPolicy:{schema:'ZGMINI_CI_CONTROLLER_B_INSTALLED_POLICY_V2',enabled:true,
+  workflowId:430972394,workflowBlobSha:'d56e7feeeadeb96b5229c324fb6cdb2cbd92e052',
+  workflowPath:'.github/workflows/ci-approval-controller-b.yml',repositoryVisibility:'public',
+  installedSha:'66b8a66c6112441576917e0ac9fbe4d39cbd5eea',
+  targetSha:'15c109dcc2e64a9d2d443f50efc7fe4ce06ff807',
+  manifestSha256:'8891d9482fe20e86bcd9a128059b5140a829072a178975b20b9c22104383872a'}};
  for(const [i,f] of files.entries()){const bytes=Buffer.from('source '+i);fs.writeFileSync(path.join(root,f),bytes);m.files[f]=hash(bytes);}
  const bytes=Buffer.from(JSON.stringify(m));fs.writeFileSync(path.join(root,'MAINTENANCE_INSTALL.json'),bytes);
  return {root,manifest:m,expectedManifestSha256:hash(bytes),cleanup:()=>fs.rmSync(root,{recursive:true,force:true})};
@@ -33,4 +38,26 @@ test('reject missing Controller B policy',()=>{
 });
 test('reject symlinked runtime file',()=>{
  const f=fixture();try{const p=path.join(f.root,files[0]);const target=path.join(f.root,'target');fs.renameSync(p,target);try{fs.symlinkSync(target,p);}catch(e){if(e.code==='EPERM')return;throw e;}assert.equal(observeIndependentControllerB(f).status,'UNKNOWN');}finally{f.cleanup();}
+});
+
+test('accepts the numeric workflow ID and exact installed Public V2 policy shape',()=>{
+ const f=fixture();try{
+  const r=observeIndependentControllerB(f);
+  assert.equal(r.status,'OBSERVED');assert.equal(r.workflowId,430972394);
+  assert.equal(typeof r.workflowId,'number');
+ }finally{f.cleanup();}
+});
+test('rejects string workflow ID, wrong workflow, stale source pin, and unknown policy keys',()=>{
+ for(const mutate of [
+  p=>p.workflowId='430972394',p=>p.workflowId=1,
+  p=>p.workflowPath='.github/workflows/other.yml',p=>p.workflowBlobSha='c'.repeat(40),
+  p=>p.targetSha='a'.repeat(40),p=>p.extra='unexpected'
+ ]){
+  const f=fixture();try{
+   mutate(f.manifest.ciControllerBPolicy);
+   const bytes=Buffer.from(JSON.stringify(f.manifest));
+   fs.writeFileSync(path.join(f.root,'MAINTENANCE_INSTALL.json'),bytes);
+   assert.equal(observeIndependentControllerB({...f,expectedManifestSha256:hash(bytes)}).code,'CONTROLLER_B_POLICY_INVALID');
+  }finally{f.cleanup();}
+ }
 });
