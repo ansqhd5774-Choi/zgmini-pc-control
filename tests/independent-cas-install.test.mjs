@@ -117,3 +117,38 @@ test('Actions cannot invoke sixteen-module refresh preparation',async()=>{
  try{process.env.GITHUB_ACTIONS='true';await assert.rejects(main(['--prepare-writer-refresh']),/INSTALL_OPERATOR_ONLY/);}
  finally{if(prior===undefined)delete process.env.GITHUB_ACTIONS;else process.env.GITHUB_ACTIONS=prior;}
 });
+
+import {validateRefreshPreflightEvent} from '../tools/independent-cas-install.mjs';
+function preflightEvent(){
+ const request={schema:'ZGMINI_INDEPENDENT_CAS_REFRESH_PREFLIGHT_V1',
+  operation:'writer-bundle-refresh-preimage-readonly',
+  requestId:'12345678-1234-4234-8234-123456789abc'};
+ return {event:{action:'opened',
+  repository:{full_name:'ansqhd5774-Choi/zgmini-pc-control',id:1442936296,
+   owner:{id:327938088},private:false},
+  sender:{login:'ansqhd5774-Choi',id:327938088},
+  issue:{number:99,title:'pc-independent-cas-refresh-preimage',
+   user:{login:'ansqhd5774-Choi',id:327938088},
+   labels:[{name:'pc-maintenance'}],body:JSON.stringify(request)}},
+  env:{GITHUB_ACTIONS:'true',GITHUB_EVENT_NAME:'issues',GITHUB_EVENT_ACTION:'opened',
+   GITHUB_RUN_ATTEMPT:'1',GITHUB_REPOSITORY:'ansqhd5774-Choi/zgmini-pc-control',
+   GITHUB_ACTOR:'ansqhd5774-Choi',GITHUB_ACTOR_ID:'327938088',
+   GITHUB_WORKFLOW_REF:'ansqhd5774-Choi/zgmini-pc-control/.github/workflows/pc-independent-cas-refresh-preflight.yml@refs/heads/main',
+   RUNNER_OS:'Windows',RUNNER_ARCH:'X64',RUNNER_NAME:'zgmini-pc-05'}};
+}
+test('approved read-only refresh preflight admits only the owner issue on one of six operating seats',()=>{
+ const x=preflightEvent();assert.deepEqual(validateRefreshPreflightEvent(x),{
+  requestId:'12345678-1234-4234-8234-123456789abc',issueNumber:99,runnerName:'zgmini-pc-05'});
+ for(const mutate of [
+  x=>x.env.RUNNER_NAME='isolated-runner',
+  x=>x.env.GITHUB_RUN_ATTEMPT='2',
+  x=>x.env.GITHUB_WORKFLOW_REF='other/workflow',
+  x=>x.event.repository.private=true,
+  x=>x.event.sender.id=7,
+  x=>x.event.issue.title='pc-job',
+  x=>x.event.issue.labels=[],
+  x=>{const r=JSON.parse(x.event.issue.body);r.command='whoami';x.event.issue.body=JSON.stringify(r);}
+ ]){
+  const bad=preflightEvent();mutate(bad);assert.equal(validateRefreshPreflightEvent(bad),null);
+ }
+});
