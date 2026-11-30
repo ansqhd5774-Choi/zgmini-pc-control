@@ -333,6 +333,15 @@ test('Native Writer B semantic review preserves approval/readiness separation', 
   assert.match(semantic, /do not treat.*AUTO_APPROVE.*authorization/i);
 });
 
+test('semantic review audited Main SHA matches the canonical inventory baseline', () => {
+  const semantic = fs.readFileSync(new URL('../docs/operations/DEVELOPMENT_ADMISSION_SEMANTIC_REVIEW.md', import.meta.url), 'utf8');
+  const inventory = fs.readFileSync(new URL('../docs/operations/DEVELOPMENT_ADMISSION_JOB_INVENTORY.md', import.meta.url), 'utf8');
+  const semanticSha = semantic.match(/^Audited Main commit: `([0-9a-f]{40})`$/m)?.[1];
+  const inventorySha = inventory.match(/^Audited Main commit: `([0-9a-f]{40})`$/m)?.[1];
+  assert.ok(semanticSha, 'semantic review must declare its audited Main SHA');
+  assert.equal(semanticSha, inventorySha, 'semantic and canonical inventory baselines must not drift');
+});
+
 test('semantic review disposition covers all mixed and Private-only Jobs', () => {
   const semantic = fs.readFileSync(new URL('../docs/operations/DEVELOPMENT_ADMISSION_SEMANTIC_REVIEW.md', import.meta.url), 'utf8');
   const mixed = semantic.split('## A. 35 Mixed Private/Public Jobs')[1]?.split('## B. 16 Private-only self-hosted Jobs')[0] ?? '';
