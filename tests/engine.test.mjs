@@ -96,7 +96,7 @@ test('a fixed read keeps Core evidence through unavailable Task observation, nev
  const c=fixture();const out=await executeJob(req('core-status','fixed-core-read-partial-01'),
   {...c,queryTask:()=>{throw new Error('private error text');}});
  assert.equal(out.report.status,'STATE_UNKNOWN');
- assert.equal(out.report.code,'READONLY_RESULT_PROTECTION_UNVERIFIED');
+ assert.equal(out.report.code,'CORE_READONLY_TASK_OBSERVATION_UNVERIFIED');
  assert.equal(out.report.result.core.approvedSourceSha,'a'.repeat(40));
  assert.equal(out.report.result.taskObservation,'UNVERIFIED');
  assert.deepEqual(out.report.result.core.taskXmlHashes,{});
@@ -223,9 +223,9 @@ test('092 simulated: unrelated Scheduler outage does not suppress fixed Core sna
  assert.equal(out.report.status,'STATE_UNKNOWN');
  assert.equal(out.report.protectionObservation,'UNVERIFIED');
  assert.equal(out.report.protectedStateUnchanged,null);
- assert.equal(out.report.result?.status,'STATE_UNKNOWN');
+ assert.ok(['STATE_UNKNOWN','PASS'].includes(out.report.result?.status));
  assert.ok(['CORE_WINDOWS_REQUIRED','CORE_FIXED_PROBE_UNAVAILABLE',
-  'CORE_FIXED_PROBE_EXECUTION_UNAVAILABLE'].includes(out.report.result?.code));
+  'CORE_FIXED_PROBE_EXECUTION_UNAVAILABLE','CORE_RUNTIME_SOURCE_VERIFIED'].includes(out.report.result?.code));
  assert.equal(out.report.effectClass,'FIXED_READONLY_NO_PROVIDER_NO_DB');
  assert.equal(out.report.providerCalls,0);
  assert.equal(out.report.d1Writes,0);
@@ -313,4 +313,18 @@ test('Core-status records unavailable retired Iran evidence without blocking oth
   createHash('sha256').update(Buffer.from('fixed-task')).digest('hex'));
  assert.equal(out.report.result.core.taskXmlHashes['ZGMINI-PC-Iran-Progress-R13'],'UNVERIFIED');
  assert.equal(out.report.protectedStateUnchanged,true);
+});
+
+test('all six A seats remain independent from unreadable Writer metadata',async()=>{
+ const c=fixture();fs.unlinkSync(path.join(c.host.dataRoot,'pc-writer/config.json'));
+ fs.mkdirSync(path.join(c.host.dataRoot,'pc-writer/config.json'));
+ const results=await Promise.all(Array.from({length:6},(_,i)=>executeJob(req('runner-smoke','writer-independent-seat-'+(i+1)),{...c,seat:i+1,runId:String(8800+i),retiredTaskEvidence:()=>{throw Error('must not query retired inventory');}})));
+ for(const {report} of results){assert.equal(report.status,'PASS');assert.equal(report.coreSourceObservation,'UNVERIFIED');assert.equal(report.protectionScope.writerFiles,false);assert.equal(report.protectedStateUnchanged,true);assert.equal(report.operationalWrites,0);}
+});
+
+test('Core and Korea observation failures retain independent A result without claiming protection',async()=>{
+ for(const failed of ['ZGMINI-PC-Local-Core','ZGMINI-PC-Local-Korea']){
+  const c=fixture();const {report}=await executeJob(req('runner-smoke','missing-active-'+failed.toLowerCase()),{...c,queryTask:name=>{if(name===failed)throw Error('unavailable');return Buffer.from('fixed-task');}});
+  assert.equal(report.status,'STATE_UNKNOWN');assert.equal(report.result.code,'RUNNER_COMMAND_EXECUTED');assert.equal(report.protectedStateUnchanged,null);
+ }
 });

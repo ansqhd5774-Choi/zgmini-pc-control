@@ -46,8 +46,8 @@ test('protectedState and readCore keep both active task hashes and record expect
  const options={queryTask,retiredTaskEvidence:()=> 'APPROVED_RETIRED_ABSENT'};
  const state=protectedState('/nonexistent-retired-iran-fixture',options);
  const core=readCore('/nonexistent-retired-iran-fixture',options);
- assert.deepEqual(Object.keys(state.tasks),['ZGMINI-PC-Local-Core','ZGMINI-PC-Local-Korea','ZGMINI-PC-Iran-Progress-R13']);
- assert.equal(state.tasks['ZGMINI-PC-Iran-Progress-R13'],'APPROVED_RETIRED_ABSENT');
+ assert.deepEqual(Object.keys(state.tasks),['ZGMINI-PC-Local-Core','ZGMINI-PC-Local-Korea']);
+ assert.equal(Object.hasOwn(state.tasks,'ZGMINI-PC-Iran-Progress-R13'),false);
  assert.equal(core.taskXmlHashes['ZGMINI-PC-Iran-Progress-R13'],'APPROVED_RETIRED_ABSENT');
  assert.equal(queried.length,4);
  assert(!queried.some(name=>name.includes('Iran')));
@@ -69,7 +69,7 @@ test('core-status reports approved absent Iran without operational writes',async
  assert.equal(result.d1Writes,0);
  assert.equal(result.providerCalls,0);
 });
-test('engine retains precise retired-Iran refusal in read-only prevalidation',async()=>{
+test('unrelated retired-Iran observation never gates the smoke operation',async()=>{
  const policy=JSON.parse(fs.readFileSync(new URL('../config/operations.json',import.meta.url),'utf8'));
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'zgmini-retired-iran-engine-'));
  const dataRoot=path.join(dir,'data');
@@ -82,11 +82,9 @@ test('engine retains precise retired-Iran refusal in read-only prevalidation',as
   retiredTaskEvidence:()=>{throw Object.assign(Error('RETIRED_IRAN_UNEXPECTEDLY_ACTIVE'),
     {code:'RETIRED_IRAN_UNEXPECTEDLY_ACTIVE'});}
  });
- assert.equal(result.report.status,'BLOCKED');
- assert.equal(result.report.code,'RETIRED_IRAN_UNEXPECTEDLY_ACTIVE');
- assert.equal(result.report.failureOperation,'PROTECTED_STATE_SNAPSHOT');
- assert.equal(result.report.failedProtectedTask,'ZGMINI-PC-Iran-Progress-R13');
- assert.equal(result.report.mutationStarted,false);
+ assert.equal(result.report.status,'PASS');
+ assert.equal(result.report.code,'RUNNER_COMMAND_EXECUTED');
+ assert.equal(result.report.protectedStateUnchanged,true);
  assert.equal(result.report.operationalWrites,0);
  assert.equal(result.report.d1Writes,0);
 });

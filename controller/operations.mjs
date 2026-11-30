@@ -175,9 +175,9 @@ export function nativeRetiredIranEvidence(){
   inventory:spawnSync(schtasks,['/Query','/FO','CSV','/NH'],opt)
  });
 }
-export function protectedState(dataRoot,{queryTask}={}){
+export function protectedState(dataRoot,{queryTask,includeWriterFiles=true}={}){
  const output={files:{},tasks:{}};
- for(const name of ['config.json','quota-runner.cmd','run-local.cmd']){const f=path.join(dataRoot,'pc-writer',name);if(fs.existsSync(f))output.files[name]=digest(fs.readFileSync(f));}
+ if(includeWriterFiles)for(const name of ['config.json','quota-runner.cmd','run-local.cmd']){const f=path.join(dataRoot,'pc-writer',name);if(fs.existsSync(f))output.files[name]=digest(fs.readFileSync(f));}
  // Only active Core/Korea tasks are shared protected state for every PC job.
  // The retired Iran task is intentionally absent and is audited only by the
  // explicit Core-status operation, never as a global pre/post execution gate.
@@ -307,7 +307,8 @@ export function readCore(dataRoot,{queryTask,retiredTaskEvidence=nativeRetiredIr
  // protection state. Preserve the rest of the snapshot when this one check
  // is unavailable, and never convert unavailable evidence into absence.
  if(queryTask||taskXmlHashes){
-  try{out.taskXmlHashes[retiredIranTask]=retiredTaskEvidence();}
+  try{out.taskXmlHashes[retiredIranTask]=retiredTaskEvidence();
+   if(out.taskXmlHashes[retiredIranTask]==='UNVERIFIED')out.retiredTaskObservation='UNVERIFIED';}
   catch{out.taskXmlHashes[retiredIranTask]='UNVERIFIED';out.retiredTaskObservation='UNVERIFIED';}
  }
  stage('CORE_STATUS_DONE');
@@ -331,8 +332,11 @@ export async function runOperation(request,context){
    try{writeJson(path.join(workspace,'core-status-readonly-stage.json'),{stage});}catch{}
   };
   onStage('CORE_STATUS_ENTERED');
+  const retiredProbe=Object.hasOwn(context,'retiredTaskHash')?
+   ()=>context.retiredTaskHash:retiredTaskEvidence;
   const options=partial?{onStage}:context.protectedTaskHashes?
-   {taskXmlHashes:context.protectedTaskHashes,onStage}:{queryTask,retiredTaskEvidence,onStage};
+   {taskXmlHashes:context.protectedTaskHashes,retiredTaskEvidence:retiredProbe,onStage}:
+   {queryTask,retiredTaskEvidence:retiredProbe,onStage};
   const core=readCore(dataRoot,options);
    core.usBreadthR2=inspectUsBreadthR2PrivateReadonly(dataRoot);
    const taskObservationUnverified=partial||core.retiredTaskObservation==='UNVERIFIED';
