@@ -77,8 +77,8 @@ test('33 Owner-origin Public branches pin repository, Owner and immutable actor 
       `${job.file}#${job.id}: fixed repository ID`);
     assert.match(job.block, /github\.event\.repository\.owner\.id\s*==\s*327938088/,
       `${job.file}#${job.id}: fixed Owner ID`);
-    assert.match(job.block, /(?:github\.actor_id|github\.event\.sender\.id|github\.event\.issue\.user\.id)\s*==\s*327938088/,
-      `${job.file}#${job.id}: immutable Owner actor/sender/Issue ID`);
+    assert.match(job.block, /(?:github\.actor_id|github\.event\.sender\.id|github\.event\.issue\.user\.id|github\.event\.workflow_run\.actor\.id)\s*==\s*327938088/,
+      `${job.file}#${job.id}: immutable Owner actor/sender/Issue/workflow-run identity`);
   }
 });
 
