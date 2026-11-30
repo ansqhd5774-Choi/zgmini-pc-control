@@ -56,7 +56,6 @@ export function formatWriterReceipt(r){
   typeof r.at!=='string'||!/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(r.at)||!Number.isFinite(Date.parse(r.at))||!validWriterObservation(r.observation))return null;
  return '<!-- zgmini-independent-writer:'+r.requestId+' -->\nIndependent Watchdog Writer A result\n```json\n'+JSON.stringify(r,null,2)+'\n```';
 }
-).test(v);
 export function validWriterBundleRefreshObservation(o){
  return refreshExact(o,['schema','bundleManifestSha256','installManifestSha256','watchdogSourceSha256','approvedTargetSourceSha','receiptPathAclSha256','moduleHashes','installationAuthorized'])&&o.schema==='ZGMINI_INDEPENDENT_CAS_WRITER_REFRESH_PREIMAGE_V1'&&['bundleManifestSha256','installManifestSha256','watchdogSourceSha256','receiptPathAclSha256'].every(k=>refreshHex(o[k],64))&&refreshHex(o.approvedTargetSourceSha,40)&&o.installationAuthorized===false&&Array.isArray(o.moduleHashes)&&o.moduleHashes.length===bundleRefreshFiles.length&&o.moduleHashes.every((x,i)=>refreshExact(x,['path','sha256'])&&x.path===bundleRefreshFiles[i]&&refreshHex(x.sha256,64));
 }
