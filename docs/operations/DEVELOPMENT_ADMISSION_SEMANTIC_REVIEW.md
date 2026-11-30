@@ -115,7 +115,7 @@ No mixed Job reviewed here was identified as a global general-development gate. 
 
 ## F. Current Main re-audit — 2026-12-01
 
-Exact current Main baseline: `0e23591e01037a0a6a5e3806c2589ada1b5e717a`.
+Exact current Main baseline (after documentation-only PR #4944): `adcb19e83deeaf7c68082b0ae6957a77a2208544`.
 
 - Workflow files / top-level Jobs: **80 / 99**.
 - Jobs with `repository.private == true`: **51**, of which **35 Mixed** and **16 Private-only**.
