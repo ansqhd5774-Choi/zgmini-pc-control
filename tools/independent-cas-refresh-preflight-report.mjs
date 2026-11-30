@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {independentCasFiles} from './independent-cas-bundle-verifier.mjs';
-import {installSourceFiles,independentCasTransitionMarkers} from './independent-cas-install.mjs';
+import {installSourceFiles,independentCasTransitionMarkers,summarizeControllerInstallLease} from './independent-cas-install.mjs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
@@ -70,7 +70,12 @@ export function classifyPreflightOutcome({jobResult,checkoutOutcome,preflightOut
   const a=Array.isArray(payload.activeMarkers)&&payload.activeMarkers.length<=7&&
    new Set(payload.activeMarkers).size===payload.activeMarkers.length&&payload.activeMarkers.every(x=>allowed.has(x))
    ?Object.freeze([...payload.activeMarkers]):undefined;
-  return Object.freeze({status:'FAILED',code:payload.code,...(a?{activeMarkers:a}:{})});
+  let lease;
+  const c=payload.controllerInstallLease;
+  if(c&&['HELD','OWNER_UNVERIFIED','UNVERIFIED'].includes(c.state)&&
+   ['ALIVE','DEAD','UNKNOWN'].includes(c.ownerProcess)&&['PRESENT','ABSENT','UNKNOWN'].includes(c.recoveryMarker))
+   lease=Object.freeze({state:c.state,ownerProcess:c.ownerProcess,recoveryMarker:c.recoveryMarker});
+  return Object.freeze({status:'FAILED',code:payload.code,...(a?{activeMarkers:a}:{}),...(lease?{controllerInstallLease:lease}:{})});
  }
  if(checkoutOutcome==='failure')
   return Object.freeze({status:'UNKNOWN',code:'SOURCE_CHECKOUT_FAILED'});
@@ -134,7 +139,7 @@ async function main(){
  }else{
   safe={schema:'ZGMINI_INDEPENDENT_CAS_REFRESH_PREFLIGHT_V1',
    requestId:request.requestId,issueNumber:event.issue.number,status:outcome.status,
-   code:outcome.code,...(outcome.activeMarkers?{activeMarkers:outcome.activeMarkers}:{}),preflightJobResult:process.env.PREFLIGHT_JOB_RESULT??'unknown',
+   code:outcome.code,...(outcome.activeMarkers?{activeMarkers:outcome.activeMarkers}:{}),...(outcome.controllerInstallLease?{controllerInstallLease:outcome.controllerInstallLease}:{}),preflightJobResult:process.env.PREFLIGHT_JOB_RESULT??'unknown',
    checkoutOutcome:process.env.PREFLIGHT_CHECKOUT_OUTCOME??'unknown',
    preflightOutcome:process.env.PREFLIGHT_STEP_OUTCOME??'unknown',
    retryAuthorized:false,executionAuthorized:false,installationAuthorized:false};
