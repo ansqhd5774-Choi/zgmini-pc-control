@@ -183,7 +183,7 @@ test('both workflow registrations remain gated and read-only',()=>{
  }
 });
 const writerBWorkflow=file('.github/workflows/ci-approved-writer-b-once.yml').toString('utf8');
-assert.match(writerBWorkflow,/github\\.event\\.repository\\.owner\\.id == 327938088/);
+assert.ok(writerBWorkflow.includes('github.event.repository.owner.id == 327938088'));
 
 for(const effect of ['A_READONLY','B_WRITER_SOURCE'])test(effect+' receiver revalidates original source Run ID from dispatch against installed future-run policy',async()=>{
  const x=make(effect);
