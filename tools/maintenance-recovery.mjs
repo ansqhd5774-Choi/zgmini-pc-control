@@ -202,7 +202,7 @@ export async function observeInstalledControllerRecovery4938(){
  };
  const readComplete=Object.values(files).every(x=>x.status==='READ')&&
   ledger!==null&&backlog!==null&&snapshot!==null&&baseline!==null&&host!==null&&
-  currentProtection!==null;
+  currentProtection!==null&&supervisorStatus!==null;
  return Object.freeze({
   schema:'ZGMINI_INSTALLED_CONTROLLER_RECOVERY_READONLY_V1',
   requestId:REC4938,issueNumber:4938,status:readComplete?'COMPLETE':'INCOMPLETE',
