@@ -53,7 +53,7 @@ test('upgrade approval requires ten-file preimage pins; initial approval remains
   preimageBundleFiles:files};
  assert.equal(validateInstallApproval(a).mode,'UPGRADE_10_TO_11');
  for(const mutate of [x=>delete x.preimageBundleFiles[legacyIndependentCasFiles[0]],
-  x=>x.preimageBundleManifestSha256='0'.repeat(64),x=>x.mode='UNKNOWN']){
+  x=>x.preimageBundleManifestSha256='z'.repeat(64),x=>x.mode='UNKNOWN']){
   const bad={...a,preimageBundleFiles:{...a.preimageBundleFiles}};mutate(bad);
   assert.throws(()=>validateInstallApproval(bad));
  }
