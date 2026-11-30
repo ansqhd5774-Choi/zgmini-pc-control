@@ -5,6 +5,7 @@ import path from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {processIndependentCasReadOnly} from './independent-cas-readonly-dispatch.mjs';
 import {observeLocalCas} from './independent-cas-local-observation.mjs';
+import {observeIndependentControllerB} from './independent-controller-b-observation.mjs';
 import {verifyIndependentCasBundle,independentCasFiles} from './independent-cas-bundle-verifier.mjs';
 
 const REPO='ansqhd5774-Choi/zgmini-pc-control',REPO_ID=1442936296;
@@ -140,7 +141,10 @@ export async function pollIndependentCasReadOnly({installed,isAlive,run=execFile
   if(admission.status!=='ADMITTED')return admission;
   const result=await processIndependentCasReadOnly({
    ...admission,receiptDirectory,trustedRoot:'E:/ZGmini',verifyTrustedPath,at:new Date().toISOString(),
-   observe:({request,identity})=>observe({request,identity,root:maintenance,
+   observe:({request,identity})=>request.operation==='controller-b-policy-readonly'
+    ? (()=>{const b=observeIndependentControllerB({root:maintenance,expectedManifestSha256:request.expectedManifestSha256,io});
+      return {status:b.status==='OBSERVED'?'PASS':'UNKNOWN',code:b.status==='OBSERVED'?'CONTROLLER_B_POLICY_BYTES_OBSERVED':b.code,executionAuthorized:false};})()
+    : observe({request,identity,root:maintenance,
     startup:path.join(process.env.APPDATA??'','Microsoft','Windows','Start Menu','Programs','Startup','ZGMINI_PC_MAINTENANCE.vbs'),isAlive})
   });
   return {...result,executionAuthorized:false};

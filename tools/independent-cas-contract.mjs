@@ -10,13 +10,13 @@ const exact = (v, keys) => v !== null && typeof v === 'object' &&
 export function validateRequest(v, identity) {
   return identity?.ownerVerified === true && identity?.repositoryVerified === true &&
     exact(v,['schema','operation','requestId','expectedManifestSha256']) &&
-    v.schema === REQUEST_SCHEMA && v.operation === 'operating-policy-cas-readonly' &&
+    v.schema === REQUEST_SCHEMA && (v.operation === 'operating-policy-cas-readonly' || v.operation === 'controller-b-policy-readonly') &&
     typeof v.requestId === 'string' && UUID.test(v.requestId) &&
     typeof v.expectedManifestSha256 === 'string' && SHA.test(v.expectedManifestSha256);
 }
 export function assessResult(request, result, context) {
   const unknown = code => ({status:'UNKNOWN',code,executionAuthorized:false});
-  if (!validateRequest(request,context) || context?.readerVerified !== true)
+  if (!validateRequest(request,context) || request.operation !== 'operating-policy-cas-readonly' || context?.readerVerified !== true)
     return unknown('IDENTITY_UNVERIFIED');
   if (!exact(result,['schema','requestId','observedAtMs','manifestMatches','runtimeMatches','startupMatches','receiverVerified','leaseClear','recoveryClear','operationalWrites']) ||
       result.schema !== RESULT_SCHEMA || result.requestId !== request.requestId ||

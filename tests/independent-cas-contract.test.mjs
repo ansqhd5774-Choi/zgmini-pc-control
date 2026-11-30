@@ -18,3 +18,11 @@ for(const [name,patch] of Object.entries({stale:{observedAtMs:39999},future:{obs
 for(const key of ['manifestMatches','runtimeMatches','startupMatches','receiverVerified','leaseClear','recoveryClear']){
  test('reject failed precondition '+key,()=>assert.equal(assessResult(request,{...result,[key]:false},context).status,'UNKNOWN'));
 }
+
+test('Controller B operation is admitted only with the existing owner/repository identity',()=>{
+ const b={...request,operation:'controller-b-policy-readonly'};
+ assert.equal(validateRequest(b,context),true);
+ assert.equal(assessResult(b,result,context).status,'UNKNOWN');
+ assert.equal(validateRequest(b,{...context,ownerVerified:false}),false);
+ assert.equal(validateRequest({...b,command:'write'},context),false);
+});

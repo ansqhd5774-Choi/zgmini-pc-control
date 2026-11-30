@@ -41,7 +41,8 @@ export const independentCasBundleFiles=Object.freeze([
  'tools/independent-cas-watchdog-adapter.mjs',
  'tools/independent-cas-receipt-store.mjs',
  'tools/independent-cas-local-observation.mjs',
- 'tools/independent-cas-readonly-dispatch.mjs'
+ 'tools/independent-cas-readonly-dispatch.mjs',
+ 'tools/independent-controller-b-observation.mjs'
 ]);
 // The watchdog itself is hash-pinned by INSTALL.json. Verify every module
 // before loading any CAS dependency so unverified top-level code cannot run.
