@@ -119,6 +119,31 @@ test('strict issue admission prevents untrusted author, extra arguments and malf
     requestId:`pc-inflation19-${uuid}`,chatId:`chat-${uuid}`,controlSha,command:'cmd'})}},env),/REQUEST_DENIED/);
 });
 
+test('Public Owner inventory request requires fixed repository, owner, sender, author IDs and Main ref',()=>{
+  const uuid='123e4567-e89b-42d3-a456-426614174000';
+  const controlSha='a'.repeat(40);
+  const env={GITHUB_REPOSITORY:CONTROL_REPO,GITHUB_EVENT_NAME:'issues',
+    GITHUB_EVENT_ACTION:'opened',GITHUB_ACTOR:'ansqhd5774-Choi',
+    GITHUB_SHA:controlSha,GITHUB_REF:'refs/heads/main'};
+  const event={action:'opened',
+    repository:{full_name:CONTROL_REPO,private:false,id:1442936296,owner:{id:327938088}},
+    sender:{login:'ansqhd5774-Choi',id:327938088},
+    issue:{number:312,title:ISSUE_TITLE,user:{login:'ansqhd5774-Choi',id:327938088},
+      body:JSON.stringify({schema:REQUEST_SCHEMA,operation:'readonly-private-inventory-once',
+        requestId:'pc-inflation19-'+uuid,chatId:'chat-'+uuid,controlSha})}};
+  assert.equal(validateRequest(event,env).requestId,'pc-inflation19-'+uuid);
+  for(const mutate of [
+    e=>e.repository.id=1,
+    e=>e.repository.owner.id=1,
+    e=>e.sender.id=1,
+    e=>e.issue.user.id=1
+  ]){
+    const bad=structuredClone(event);mutate(bad);
+    assert.throws(()=>validateRequest(bad,env),/INFLATION19_ISSUE_DENIED/);
+  }
+  assert.throws(()=>validateRequest(event,{...env,GITHUB_REF:'refs/heads/feature'}),
+    /INFLATION19_ISSUE_DENIED/);
+});
 test('private approval rejects wrong hash and unverifiable source bytes',()=>mk(({parent})=>{
   const workspace=path.join(parent,'runner');fs.mkdirSync(path.join(workspace,'control'),{recursive:true});
   const script=fs.readFileSync(new URL('./inflation-19-inventory-b-once.mjs',import.meta.url));
