@@ -15,9 +15,9 @@ function fixture(fn){
  const files={};
  for(const rel of nextRuntimeFiles){
   const p=path.join(root,rel);fs.mkdirSync(path.dirname(p),{recursive:true});
-  // This fixture claims the historical 21854 installation. Materialize that
-  // revision, rather than pretending new Main bytes were installed years ago.
-  const bytes=execFileSync('git',['show','21854e1a250f3b4795b20d1fdf00b5da0296da30:'+rel],
+  // This policy-only fixture preserves the approved f541 runtime bytes.
+  // Its synthetic generation is not evidence that future Main was installed.
+  const bytes=execFileSync('git',['show','f54118651c7e404e87261379c28de5294edc2b46:'+rel],
    {cwd:new URL('../',import.meta.url),windowsHide:true,maxBuffer:2_000_000});
   fs.writeFileSync(p,bytes);files[rel]=hash(bytes);
  }

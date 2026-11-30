@@ -1,5 +1,6 @@
 name: A-B-C Automatic Approval Policy CI
 on:
+  workflow_dispatch:
   push:
     branches: [main]
     paths:
@@ -51,7 +52,7 @@ permissions:
   contents: read
 jobs:
   regression:
-    if: github.event.repository.private == false && github.event.repository.id == 1442936296 && (github.event_name == 'push' || (github.event.pull_request.head.repo.id == 1442936296 && github.event.pull_request.user.id == 327938088))
+    if: github.event.repository.private == false && github.event.repository.id == 1442936296 && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && github.actor_id == '327938088') || (github.event.pull_request.head.repo.id == 1442936296 && github.event.pull_request.user.id == 327938088))
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
