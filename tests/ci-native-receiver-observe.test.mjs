@@ -37,7 +37,7 @@ const make=effect=>{
   receiverWorkflowBlobSha:blob(receiverBytes),
   businessApprovalSha256:sha(approvalBytes),approvedRequestSha256:sha(requestBytes),
   policyRevision:'b'.repeat(40)};
- const event={repository:{id:1442936296,private:true,full_name:REPO},
+ const event={repository:{id:1442936296,private:true,full_name:REPO,owner:{id:327938088,login:'ansqhd5774-Choi'}},
   sender:{id:41898282,login:'github-actions[bot]',type:'Bot'},
   inputs:{effect,source_run_id:'222',source_attempt:'1',approval_sha256:policy.businessApprovalSha256,
    request_sha256:policy.approvedRequestSha256,
@@ -52,7 +52,7 @@ const make=effect=>{
    if(route==='actions/runs/222/attempts/1')
     return {id:222,run_attempt:1,workflow_id:456,path:policy.sourceWorkflowPath,
      head_sha:policy.sourceHeadSha,status:'completed',conclusion:'success',event:'pull_request',
-     repository:{id:1442936296,private:true,full_name:REPO},head_repository:{id:1442936296}};
+     repository:{id:1442936296,private:true,full_name:REPO,owner:{id:327938088,login:'ansqhd5774-Choi'}},head_repository:{id:1442936296,full_name:REPO,owner:{id:327938088,login:'ansqhd5774-Choi'}}};
    if(route==='contents/'+policy.sourceWorkflowPath+'?ref='+policy.sourceHeadSha)
     return {type:'file',path:policy.sourceWorkflowPath,sha:policy.sourceWorkflowBlobSha,
      encoding:'base64',content:sourceBytes.toString('base64')};
@@ -95,6 +95,29 @@ test('forged event stops before installed-policy and REST access',async()=>{
  const r=await observeNativeReceiver(x);
  assert.equal(r.code,'CI_NATIVE_RECEIVER_EVENT_DENIED');assert.equal(x.reads.length,0);
 });
+
+test('forged numeric repository Owner stops before local policy and REST reads',async()=>{
+ const x=make('B_WRITER_SOURCE');
+ x.event.repository.owner.id=1;
+ const r=await observeNativeReceiver(x);
+ assert.equal(r.code,'CI_NATIVE_RECEIVER_EVENT_DENIED');
+ assert.equal(x.reads.length,0);
+});
+
+test('Native observer rejects source Run repository or head Owner drift',async()=>{
+ const x=make('B_WRITER_SOURCE');
+ const original=x.ports.getJson;
+ x.ports.getJson=async route=>{
+  const value=await original(route);
+  if(route==='actions/runs/222/attempts/1')value.head_repository.owner.id=1;
+  return value;
+ };
+ const r=await observeNativeReceiver(x);
+ assert.equal(r.code,'CI_NATIVE_RECEIVER_SOURCE_RUN_UNVERIFIED');
+ assert.equal(r.canExecute,false);
+ assert.equal(r.operationalWrites,0);
+});
+
 test('missing installed scope gives missing evidence not approval',async()=>{
  const x=make('A_READONLY');x.ports.readNativeScope=async()=>{throw Error('not installed')};
  const r=await observeNativeReceiver(x);
@@ -159,7 +182,8 @@ test('both workflow registrations remain gated and read-only',()=>{
   assert.doesNotMatch(y,/controller\\entry\.mjs|writer-b\\windows-adapter\.mjs/);
  }
 });
-
+const writerBWorkflow=file('.github/workflows/ci-approved-writer-b-once.yml').toString('utf8');
+assert.match(writerBWorkflow,/github\\.event\\.repository\\.owner\\.id == 327938088/);
 
 for(const effect of ['A_READONLY','B_WRITER_SOURCE'])test(effect+' receiver revalidates original source Run ID from dispatch against installed future-run policy',async()=>{
  const x=make(effect);
