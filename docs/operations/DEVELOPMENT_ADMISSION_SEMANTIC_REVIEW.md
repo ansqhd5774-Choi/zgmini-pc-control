@@ -6,7 +6,7 @@ Repository: `ansqhd5774-Choi/zgmini-pc-control` (Public)
 
 ## Scope and result
 
-This review examines the 35 mixed Private/Public Jobs and the 16 Private-only Jobs in the current 81-workflow / 101-Job inventory. It asks whether each gate blocks ordinary source development, whether its Public branch is protected by equivalent identity/provenance validation, and whether a Private-only restriction protects a specific privileged or sensitive operation.
+This review examines the 35 mixed Private/Public Jobs and the 16 Private-only Jobs in the current 82-workflow / 104-Job inventory. It asks whether each gate blocks ordinary source development, whether its Public branch is protected by equivalent identity/provenance validation, and whether a Private-only restriction protects a specific privileged or sensitive operation.
 
 **Result:** no confirmed mixed Job acts as a global prerequisite for ordinary source development or standard GitHub-hosted source CI. The mixed Public paths are generally scoped Owner diagnostics, failure intake, or fixed/approved one-shot operations. The 16 Private-only Jobs protect host-local observers, sensitive evidence, or privileged B effects. Do not remove those restrictions in bulk.
 
@@ -117,7 +117,7 @@ No mixed Job reviewed here was identified as a global general-development gate. 
 
 Exact current Main baseline: `3e094ff67d60b540888ba462f0aaeac5bc5ad9c6`.
 
-- Workflow files / top-level Jobs: **81 / 101**.
+- Workflow files / top-level Jobs: **82 / 104**.
 - Public-only guard Jobs: **31**; Jobs without either Private predicate: **19**.
 - Total Jobs without `repository.private == true`: **50**.
 - Self-hosted Jobs: **54**.

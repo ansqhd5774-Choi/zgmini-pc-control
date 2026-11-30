@@ -23,7 +23,11 @@ export const protectedBootstrapPaths=Object.freeze([
  'watchdog-b/standby-r5-contract.mjs',
  'watchdog-b/standby-r6-contract.mjs',
  'tools/independent-cas-refresh-preflight-report.mjs',
- '.github/workflows/pc-independent-cas-refresh-preflight.yml'
+ '.github/workflows/pc-independent-cas-refresh-preflight.yml',
+ 'tools/independent-cas-standing-policy.mjs','tools/independent-cas-candidate.mjs',
+ 'tools/independent-cas-candidate-preflight.mjs','tools/independent-cas-candidate-preflight-gate.mjs',
+ 'tools/independent-cas-candidate-preflight-runner.mjs','tools/independent-cas-candidate-preflight-publish.mjs',
+ '.github/workflows/independent-cas-main-candidate-preflight.yml'
 ]);
 
 const runtimeSet=new Set(runtimeBundlePaths);

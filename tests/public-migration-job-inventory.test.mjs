@@ -28,7 +28,8 @@ test('self-hosted Jobs without Private predicates retain explicit Owner or depen
     unguarded.map(row => `${row.file}#${row.job}`).sort(),
     [
       'agent-handoff-candidate-selector.yml#authenticated-readonly-board-after-selection',
-      'single-operating-pc-readonly.yml#verify-operating-seat'
+      'single-operating-pc-readonly.yml#verify-operating-seat',
+      'independent-cas-main-candidate-preflight.yml#operator-preflight'
     ].sort()
   );
 
@@ -94,9 +95,9 @@ test('every remaining Private-only Job has an explicit source-grounded dispositi
 
   assert.equal(fixture.schema, 'ZGMINI_PUBLIC_MIGRATION_PRIVATE_JOB_DISPOSITION_V1');
   assert.deepEqual(fixture.baseline, {
-    workflowFiles: 81, topLevelJobs: 101, privateTrueOccurrences: 55,
+    workflowFiles: 82, topLevelJobs: 104, privateTrueOccurrences: 55,
     affectedJobs: 51, privateOnlyJobs: 16, hybridPrivatePublicJobs: 35,
-    publicGuardJobs: 31, noPrivatePredicateJobs: 19, selfHostedJobs: 54
+    publicGuardJobs: 32, noPrivatePredicateJobs: 21, selfHostedJobs: 55
   });
   assert.deepEqual(declared, actual);
   assert.equal(new Set(declared).size, declared.length);
@@ -140,7 +141,7 @@ test('all 35 Mixed Jobs trace to their actual execution entrypoints and focused 
     new URL('./fixtures/public-migration-mixed-job-traces.json', import.meta.url), 'utf8'));
   const inventory = names.flatMap(name => parseJobBlocks(read(name), name));
   const mixed = inventory.filter(row => row.privacyClass === 'private-plus-public-branch');
-  assert.deepEqual(fixture.baseline, {workflowFiles:81,topLevelJobs:101,mixedJobs:35});
+  assert.deepEqual(fixture.baseline, {workflowFiles:82,topLevelJobs:104,mixedJobs:35});
   assert.equal(fixture.traces.length, 35);
   assert.deepEqual(
     fixture.traces.map(row => row.file + '#' + row.job).sort(),
@@ -262,10 +263,10 @@ test('all 16 Private-only Jobs trace to their actual host entrypoint and a focus
 });
 
 
-test('all 54 self-hosted Jobs retain bounded trigger, runner and dependency entry boundaries', () => {
+test('all 55 self-hosted Jobs retain bounded trigger, runner and dependency entry boundaries', () => {
   const inventory = names.flatMap(name => parseJobBlocks(read(name), name));
   const selfHosted = inventory.filter(row => row.selfHosted);
-  assert.equal(selfHosted.length, 54, 'self-hosted Job set changed; re-audit all entry paths');
+  assert.equal(selfHosted.length, 55, 'self-hosted Job set changed; re-audit all entry paths');
 
   const parseRawJobs = file => {
     const lines = read(file).split(/\r?\n/);
@@ -359,7 +360,11 @@ test('all 54 self-hosted Jobs retain bounded trigger, runner and dependency entr
             row.job === 'verify-operating-seat' &&
             /workflow_dispatch/.test(events) &&
             /github\.ref\s*==\s*'refs\/heads\/main'/.test(job.block) &&
-            /github\.run_attempt\s*==\s*1/.test(job.block)),
+            /github\.run_attempt\s*==\s*1/.test(job.block)) ||
+          (file === 'independent-cas-main-candidate-preflight.yml' &&
+            row.job === 'operator-preflight' &&
+            /needs:\s*gate/.test(job.block) &&
+            /needs\.gate\.outputs\.eligible\s*==\s*'true'/.test(job.block)),
           file + '#' + row.job + ': unguarded self-hosted job must remain an explicitly reviewed dependency/seat-only exception'
         );
       }
@@ -379,8 +384,34 @@ test('all 54 self-hosted Jobs retain bounded trigger, runner and dependency entr
     if (/^  workflow_run:/m.test(events)) {
       assert.match(events, /types:\s*\[completed\]/,
         file + ': workflow_run must be completion-only');
+      if (file === 'independent-cas-main-candidate-preflight.yml') {
+        const gate = raw.find(candidate => candidate.id === 'gate');
+        const operator = raw.find(candidate => candidate.id === 'operator-preflight');
+        assert.ok(gate && operator, 'Candidate Preflight must have gate and operating jobs');
+        for (const fact of [
+          "github.event.repository.id == 1442936296",
+          "github.event.repository.owner.id == 327938088",
+          "github.event.repository.private == false",
+          "github.event.workflow_run.name == 'Independent CAS Main Candidate Publisher'",
+          "github.event.workflow_run.event == 'workflow_run'",
+          "github.event.workflow_run.head_branch == 'main'",
+          "github.event.workflow_run.status == 'completed'",
+          "github.event.workflow_run.conclusion == 'success'",
+          "github.event.workflow_run.repository.id == 1442936296",
+          "github.event.workflow_run.head_repository.id == 1442936296",
+          "github.run_attempt == 1"
+        ]) assert.ok(gate.block.includes(fact), 'Candidate gate missing fixed provenance: ' + fact);
+        assert.match(operator.block, /needs:\s*gate/);
+        assert.match(operator.block, /needs\.gate\.outputs\.eligible\s*==\s*'true'/);
+        assert.match(operator.block, /runs-on:\s*\[self-hosted,\s*Windows,\s*X64,\s*zgmini-pc-control\]/);
+      }
       for (const row of parsed) {
         const job = raw.find(candidate => candidate.id === row.job);
+        if (file === 'independent-cas-main-candidate-preflight.yml' && row.job === 'operator-preflight') {
+          // The hosted gate verifies the exact Publisher completion and Owner policy.
+          // The only self-hosted Job is downstream of that gate and has no separate event identity.
+          continue;
+        }
         assert.match(job.block, /github\.event\.workflow_run\.workflow_id\s*==\s*\d+/,
           file + '#' + row.job + ': source workflow ID must be fixed');
         assert.match(job.block, /github\.event\.workflow_run\.actor\.id\s*==\s*327938088/,
@@ -444,11 +475,11 @@ test('current Main migration baseline includes every workflow and every top-leve
       row.privacyClass === 'no-private-predicate').length
   };
   console.log('PUBLIC_MIGRATION_JOB_INVENTORY=' + JSON.stringify({summary, inventory}));
-  assert.equal(names.length, 81, 'current Main workflow file count changed; re-audit all current workflows');
-  assert.equal(inventory.length, 101, 'current Main top-level Job count changed; re-audit all current Jobs');
-  assert.equal(summary.publicGuardJobs, 31, 'Public-only guard count changed; review the full inventory');
-  assert.equal(summary.noPrivatePredicateJobs, 19, 'no-Private-predicate count changed; review the full inventory');
-  assert.equal(summary.selfHostedJobs, 54, 'self-hosted Job count changed; review the full inventory');
+  assert.equal(names.length, 82, 'current Main workflow file count changed; re-audit all current workflows');
+  assert.equal(inventory.length, 104, 'current Main top-level Job count changed; re-audit all current Jobs');
+  assert.equal(summary.publicGuardJobs, 32, 'Public-only guard count changed; review the full inventory');
+  assert.equal(summary.noPrivatePredicateJobs, 21, 'no-Private-predicate count changed; review the full inventory');
+  assert.equal(summary.selfHostedJobs, 55, 'self-hosted Job count changed; review the full inventory');
   assert.ok(names.length > 0 && names.every(name=>parseJobBlocks(read(name),name).length>0), 'every actual workflow must have parsed Jobs');
   assert.equal(new Set(inventory.map(row=>row.file+'::'+row.job)).size,inventory.length,'every actual Job must be unique');
   assert.equal(privateFiles.size, 39, 'affected workflow count changed; review all affected files');
@@ -497,7 +528,7 @@ test('development admission matrix matches every current Main workflow Job', () 
   }
   const result = { workflowFiles: names.length, jobs: inventory.length, matrixRows: lines.length, duplicate, missing, extra, mismatches };
   console.log('DEVELOPMENT_ADMISSION_MATRIX_AUDIT=' + JSON.stringify(result));
-  assert.equal(lines.length, 101, 'canonical Main matrix must contain one row per current Job');
+  assert.equal(lines.length, 104, 'canonical Main matrix must contain one row per current Job');
   assert.deepEqual(duplicate, [], 'matrix Job entries must be unique');
   assert.deepEqual(missing, [], 'every current Main Job must have a matrix row');
   assert.deepEqual(extra, [], 'matrix must not contain retired or unknown Job rows');
