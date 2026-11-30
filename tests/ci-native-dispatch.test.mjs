@@ -274,6 +274,7 @@ test('public Writer dispatch still needs installed exact policy and durable effe
  const noInstalled=make('B_WRITER_SOURCE');
  Object.assign(noInstalled.policy,x.policy);
  noInstalled.run.repository={...repo,private:false};
+  noInstalled.run.head_repository={...repo,private:false};
  noInstalled.ports.readInstalledReceiver=async()=>null;
  const refusal=await dispatchApprovedCiEffect({policy:noInstalled.policy,requestBytes:noInstalled.bytes,ports:noInstalled.ports});
  assert.equal(refusal.code,'CI_NATIVE_DISPATCH_RECEIVER_NOT_ATTESTED');
