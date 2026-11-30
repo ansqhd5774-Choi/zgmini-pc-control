@@ -57,8 +57,10 @@ function assertDirectChain(io,target,{directory=false,maxBytes=1048576}={}){
     throw Error(directory?'DIRECTORY_INVALID':'FILE_INVALID');
   }else if(!st.isDirectory())throw Error('PARENT_NOT_DIRECTORY');
  }
- const actual=realpath(io,absolute);
- if(path.normalize(actual)!==path.normalize(absolute))throw Error('PATH_REALPATH_MISMATCH');
+ const actual=path.normalize(realpath(io,absolute));
+ const expected=path.normalize(absolute);
+ const same=path.sep==='\\\\'?actual.toLowerCase()===expected.toLowerCase():actual===expected;
+ if(!same)throw Error('PATH_REALPATH_MISMATCH');
  return io.lstatSync(absolute);
 }
 function readPinned(io,file,{maxBytes=1048576,optional=false}={}){
