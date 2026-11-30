@@ -419,8 +419,10 @@ test('Windows CMD interprets immutable Public A gate with fail-closed missing-ho
  const temp=fs.mkdtempSync(path.join(os.tmpdir(),'zgmini-public-a-shell-'));
  try{
   const cmdFile=path.join(temp,'gate.cmd');
+  const fixtureGate=gate[1].replace("r='E:/ZGmini/automation/pc-control'","r='"+temp.replaceAll('\\','/')+"/missing-host'");
+  assert.notEqual(fixtureGate,gate[1]);
   fs.writeFileSync(cmdFile,'@echo off\r\n"'+process.execPath+
-   '" -e "'+gate[1]+'"\r\nexit /b %ERRORLEVEL%\r\n');
+   '" -e "'+fixtureGate+'"\r\nexit /b %ERRORLEVEL%\r\n');
   const result=spawnSync('cmd.exe',['/d','/c',cmdFile],{
    encoding:'utf8',windowsHide:true,timeout:10000,maxBuffer:16384});
   assert.equal(result.error,undefined);

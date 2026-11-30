@@ -1,7 +1,7 @@
 # Development Admission Semantic Review — Mixed and Private-only Jobs
 
 Audit date: 2026-12-01 KST  
-Workflow source digest (SHA256): `422eff4896a031587ac24b09a6a6dd6d01ad149b6f205e11686949184f887876`
+Workflow source digest (SHA256): `6f694e4d39389bd9f92b798a12929ab3e97b1f86f1ca322e9703d60e46d953de`
 Repository: `ansqhd5774-Choi/zgmini-pc-control` (Public)
 
 ## Scope and result
