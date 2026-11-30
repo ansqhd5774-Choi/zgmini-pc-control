@@ -55,6 +55,7 @@ jobs:
         if: always() && steps.checkout.outcome == 'success'
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_EVENT_ACTION: ${{ github.event.action }}
         run: >-
           "E:\ZGmini\runtime\node.exe"
           "%GITHUB_WORKSPACE%\refresh-preflight-source\tools\independent-cas-refresh-preflight-report.mjs"
