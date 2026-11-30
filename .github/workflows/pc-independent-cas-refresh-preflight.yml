@@ -51,7 +51,7 @@ jobs:
         if: steps.checkout.outcome == 'success'
         env:
           ZGMINI_JOB_RUNNER: ${{ runner.name }}
-        shell: pwsh
+        shell: powershell
         run: |
           $actualHost = [Environment]::MachineName.ToUpperInvariant()
           if ($actualHost -ne 'PC' -or $env:ZGMINI_JOB_RUNNER -ne 'zgmini-pc-06') {
