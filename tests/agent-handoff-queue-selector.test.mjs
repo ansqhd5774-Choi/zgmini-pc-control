@@ -347,6 +347,49 @@ test('direct intake selection accepts exact owner workflow and original admissib
 });
 
 
+
+test('Public selector independently authenticates immutable Owner IDs for dispatch, push and source Run',()=>{
+  const repository={full_name:HANDOFF_REPOSITORY,id:1442936296,private:false,
+    owner:{id:327938088,login:owner}};
+  const base={GITHUB_REPOSITORY:HANDOFF_REPOSITORY,GITHUB_EVENT_PATH:'event.json',
+    GITHUB_ACTOR:owner,GITHUB_ACTOR_ID:'327938088',GITHUB_EVENT_NAME:'workflow_dispatch'};
+  const dispatch={repository,sender:{login:owner,id:327938088}};
+  assert.doesNotThrow(()=>validateTrigger(dispatch,base));
+  assert.throws(()=>validateTrigger(dispatch,{...base,GITHUB_ACTOR_ID:'1'}),/PUBLIC_OWNER_ACTOR_STOP/);
+  assert.throws(()=>validateTrigger({...dispatch,sender:{login:owner,id:1}},base),/PUBLIC_OWNER_SENDER_STOP/);
+  const push={...dispatch,ref:'refs/heads/main'};
+  assert.doesNotThrow(()=>validateTrigger(push,{...base,GITHUB_EVENT_NAME:'push'}));
+  assert.throws(()=>validateTrigger({...push,sender:{login:owner,id:1}},{...base,GITHUB_EVENT_NAME:'push'}),/PUBLIC_OWNER_SENDER_STOP/);
+  const source={...dispatch,action:'completed',workflow_run:{name:'ZGMINI Agent Handoff Intake',
+    conclusion:'success',actor:{login:owner,id:327938088},
+    head_repository:{full_name:HANDOFF_REPOSITORY,id:1442936296,
+      owner:{id:327938088,login:owner}},head_branch:'main'}};
+  assert.doesNotThrow(()=>validateTrigger(source,{...base,GITHUB_EVENT_NAME:'workflow_run'}));
+  for(const change of [
+    {actor:{login:owner,id:1}},
+    {head_repository:{full_name:HANDOFF_REPOSITORY,id:1,owner:{id:327938088,login:owner}}},
+    {head_repository:{full_name:HANDOFF_REPOSITORY,id:1442936296,owner:{id:1,login:owner}}},
+    {head_branch:'feature'}
+  ]) assert.throws(()=>validateTrigger({...source,workflow_run:{...source.workflow_run,...change}},
+    {...base,GITHUB_EVENT_NAME:'workflow_run'}),/PUBLIC_OWNER_RUN_PROVENANCE_STOP/);
+});
+
+test('Public direct selector follow-up independently pins sender and Issue author IDs',()=>{
+  const repository={full_name:HANDOFF_REPOSITORY,id:1442936296,private:false,
+    owner:{id:327938088,login:owner}};
+  const issue={labels:[{name:'agent-handoff'},{name:'handoff-agent-pending'}],
+    user:{login:owner,id:327938088}};
+  const event={repository,issue,action:'opened',sender:{login:owner,id:327938088}};
+  const env={GITHUB_REPOSITORY:HANDOFF_REPOSITORY,GITHUB_EVENT_PATH:'event.json',
+    GITHUB_WORKFLOW_REF:HANDOFF_REPOSITORY+'/.github/workflows/agent-handoff.yml@refs/heads/main',
+    GITHUB_REF:'refs/heads/main',GITHUB_ACTOR:owner,GITHUB_ACTOR_ID:'327938088',
+    GITHUB_EVENT_NAME:'issues',GITHUB_JOB:'verify-and-select-after-intake'};
+  assert.doesNotThrow(()=>validateTrigger(event,env));
+  assert.throws(()=>validateTrigger({...event,sender:{login:owner,id:1}},env),/PUBLIC_OWNER_SENDER_STOP/);
+  assert.throws(()=>validateTrigger({...event,issue:{...issue,user:{login:owner,id:1}}},env),/PUBLIC_OWNER_ISSUE_PROVENANCE_STOP/);
+  assert.throws(()=>validateTrigger(event,{...env,GITHUB_ACTOR_ID:'1'}),/PUBLIC_OWNER_ACTOR_STOP/);
+});
+
 test('failure-intake selector preserves authorized producer and historical manual origins',()=>{
   const repo=HANDOFF_REPOSITORY;
   const repository={full_name:repo,private:true};
