@@ -41,7 +41,8 @@ test('workflow accepts exactly owner opened or pc-job labeled and retains pinned
  assert.match(wf,/github\.event\.action == 'opened'/);
  assert.match(wf,/github\.event\.action == 'labeled' &&\s*github\.event\.label\.name == 'pc-job' &&\s*vars\.ZGMINI_PC_JOB_LATE_LABEL_ENABLED == 'true'/);
  assert.match(wf,/github\.event\.action == 'opened' \|\|/);
- assert.match(wf,/Late-label entry remains opt-in; duplicate claims are not replayed./);
+ assert.match(wf,/Late-label entry is opt-in only after matching fixed Controller and/);
+ assert.match(publicA,/Exact pc-job label events enter only after pinned installed Controller/);
  assert.match(wf,/contains\(github\.event\.issue\.labels\.\*\.name, 'pc-job'\)/);
  assert.match(wf,/github\.actor == 'ansqhd5774-Choi'/);
  assert.match(wf,/github\.event\.repository\.id == 1442936296/);
