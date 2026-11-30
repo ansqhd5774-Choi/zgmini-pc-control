@@ -41,6 +41,9 @@ export const W04_INSTALLED_RECOVERY_CONTROLLER_SHA='6b3c9c0ce77354d81babe4c9ea77
 export const W04_3516_INSTALLED_RECOVERY_ORIGINAL_ID='pc-update-c087fa10-88e2-42e3-bc60-c758ab93f0c1';
 export const W04_3516_INSTALLED_RECOVERY_SOURCE_SHA='ec9009be720f3da33c3300a81aaf54be1e18c683';
 export const W04_3516_INSTALLED_RECOVERY_CONTROLLER_SHA='83679b013ac9a9820331d93311ec97e572b18e13';
+export const W04_4938_INSTALLED_RECOVERY_ORIGINAL_ID='pc-update-5424f3a8-03c6-49a3-9bf2-6257c0e84ed6';
+export const W04_4938_INSTALLED_RECOVERY_SOURCE_SHA='e8e11fcc8c3a22d24eb5972e0b5246533c8c733f';
+export const W04_4938_INSTALLED_RECOVERY_CONTROLLER_SHA='0323d47515b6be1687f3b93084461bd095554320';
 const INSTALLED_RECOVERY_CASES=Object.freeze([
  Object.freeze({originalId:INSTALLED_RECOVERY_ORIGINAL_ID,
   sourceSha:INSTALLED_RECOVERY_SOURCE_SHA,controllerSha:INSTALLED_RECOVERY_CONTROLLER_SHA,
@@ -58,6 +61,13 @@ const INSTALLED_RECOVERY_CASES=Object.freeze([
   issueNumber:3516,proof:Object.freeze({issueNumber:3528,runId:45579963186,
    jobId:139087219551,runnerName:'zgmini-pc-03',
    resultPath:'results/pc-process-inventory-45579963186-1-operating.json'})}),
+ Object.freeze({originalId:W04_4938_INSTALLED_RECOVERY_ORIGINAL_ID,
+  sourceSha:W04_4938_INSTALLED_RECOVERY_SOURCE_SHA,
+  controllerSha:W04_4938_INSTALLED_RECOVERY_CONTROLLER_SHA,
+  issueNumber:4938,proof:Object.freeze({issueNumber:4997,runId:46531761749,
+   jobId:142247229981,runnerName:'zgmini-pc-06',
+   resultPath:'results/pc-process-inventory-46531761749-1-operating.json',
+   resultSha256:'dddc18894360624c325609de89ef0e5079a9896aba3867d62f523f9ed4ae51db'})}),
 ]);
 const recoveryCaseForTarget=sha=>INSTALLED_RECOVERY_CASES.find(c=>c.controllerSha===sha)??null;
 const recoveryCaseForApproval=a=>{
@@ -1000,7 +1010,9 @@ export function createMaintenanceAgent({
       proof?.runId===fixed.proof.runId&&proof?.jobId===fixed.proof.jobId&&
       proof?.runnerName===fixed.proof.runnerName&&
       proof?.resultPath===fixed.proof.resultPath&&
-      digestPattern.test(proof?.resultSha256??'');
+      digestPattern.test(proof?.resultSha256??'')&&
+      (fixed.proof.resultSha256===undefined||
+       proof.resultSha256===fixed.proof.resultSha256);
   }
   async function processInstalledRecoveryIssue(issue){
     if(!issueIsTrusted(issue,{allowedActors,title:INSTALLED_RECOVERY_ISSUE_TITLE,label}))
