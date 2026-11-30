@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {independentCasFiles} from './independent-cas-bundle-verifier.mjs';
-import {installSourceFiles,independentCasTransitionMarkers,summarizeControllerInstallLease} from './independent-cas-install.mjs';
+import {installSourceFiles,independentCasTransitionMarkers} from './independent-cas-install.mjs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
