@@ -225,7 +225,7 @@ test('Workflow is fixed issue-gated, self-hosted, and token in uploader only',()
  assert.match(yaml,/github\.actor_id == 327938088/);
  assert.match(yaml,/github\.event\.sender\.id == 327938088/);
  assert.match(yaml,/github\.event\.issue\.user\.id == 327938088/);
- assert.match(yaml,/github\.ref == 'refs\\/heads\\/main'/);
+ assert.ok(yaml.includes("github.ref == 'refs/heads/main'"));
  assert.match(yaml,/github\.event\.repository\.private == true/);
  assert.match(yaml,/github\.event\.repository\.private == false/);
  assert.match(yaml,/group: inflation19-writer-source-a-single-lane/);
