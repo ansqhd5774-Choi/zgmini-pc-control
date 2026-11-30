@@ -44,12 +44,12 @@ function fakeSpawn({root,startup,boundary,dirs,mutateTree,mutateBoundary,mutateS
   }
   if(exe.endsWith('cmd.exe')){
    const command=args[2];
-   const match=command.match(/"([^"]+)"\\s*$/);
+   const match=command.match(/"([^"]+)"\s*$/);
    assert.ok(match,command);
    const target=match[1],stat=fs.lstatSync(target);
    const owner=wrongOwner&&path.resolve(target)===path.resolve(root)?'NT AUTHORITY\\SYSTEM':'PC\\c06';
    const name=stat.isDirectory()?'.':path.basename(target);
-   return ' Directory of '+target+'\\r\\n11/30/2026  01:00 AM    <DIR>          '+owner+' '+name+'\\r\\n';
+   return ' Directory of '+target+'\r\n11/30/2026  01:00 AM    <DIR>          '+owner+' '+name+'\r\n';
   }
   assert.ok(exe.endsWith('icacls.exe'));
   const target=args[0];
