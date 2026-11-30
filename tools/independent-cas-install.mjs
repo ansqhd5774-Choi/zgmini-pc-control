@@ -76,9 +76,14 @@ function samePinnedFiles(actual,expected){
 function readTenModuleUpgradePreimage(manifest){
  const actual={};
  for(const rel of legacyIndependentCasFiles){
-  const file=path.join(control,rel);direct(file);const st=fs.lstatSync(file);
-  need(st.isFile()&&!st.isSymbolicLink()&&st.nlink===1&&st.size>0&&st.size<=1048576,'UPGRADE_PREIMAGE_FILE_UNTRUSTED');
-  actual[rel]=hash(fs.readFileSync(file));
+  const file=path.join(control,rel);direct(file);const before=fs.lstatSync(file);
+  need(before.isFile()&&!before.isSymbolicLink()&&before.nlink===1&&before.size>0&&before.size<=1048576,'UPGRADE_PREIMAGE_FILE_UNTRUSTED');
+  const bytes=fs.readFileSync(file),after=fs.lstatSync(file);direct(file);
+  need(Buffer.isBuffer(bytes)&&bytes.length===before.size&&after.isFile()&&!after.isSymbolicLink()&&
+   after.nlink===1&&after.size===before.size&&after.mtimeMs===before.mtimeMs&&
+   after.ctimeMs===before.ctimeMs&&after.ino===before.ino&&after.dev===before.dev,
+   'UPGRADE_PREIMAGE_FILE_CHANGED_DURING_READ');
+  actual[rel]=hash(bytes);
  }
  let newModuleExists=false;
  try{fs.lstatSync(path.join(control,'tools/independent-controller-b-observation.mjs'));newModuleExists=true;}
