@@ -125,7 +125,7 @@ async function main(){
    executionAuthorized:false,installationAuthorized:false
   };
   body=[marker,'Independent operational Runner 16-module refresh preflight — READ ONLY',
-   'This receipt grants no install or Writer authorization.','\`\`\`json',JSON.stringify(safe,null,2),'\`\`\`'].join(String.fromCharCode(10));
+   'This receipt grants no install or Writer authorization.','```json',JSON.stringify(safe,null,2),'```'].join(String.fromCharCode(10));
  }else{
   safe={schema:'ZGMINI_INDEPENDENT_CAS_REFRESH_PREFLIGHT_V1',
    requestId:request.requestId,issueNumber:event.issue.number,status:outcome.status,
@@ -136,7 +136,7 @@ async function main(){
   body=[marker,'Independent operational Runner 16-module refresh preflight — '+outcome.status,
    outcome.status==='FAILED'?'The read-only preflight failed. Do not rerun this request. Inspect the code and create a new Owner request only after the cause is corrected.':
     'The read-only preflight result could not be confirmed. No PASS is asserted. Do not assume the local state was checked.',
-   'This record grants no install or Writer authorization.','\`\`\`json',JSON.stringify(safe,null,2),'\`\`\`'].join(String.fromCharCode(10));
+   'This record grants no install or Writer authorization.','```json',JSON.stringify(safe,null,2),'```'].join(String.fromCharCode(10));
  }
  // One terminal marker per request. If a post response is ambiguous, reread
  // comments once; never blindly retry a write that may already have succeeded.
