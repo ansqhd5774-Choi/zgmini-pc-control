@@ -202,12 +202,12 @@ test('incomplete listings are reportable without treating absence as healthy',()
 });
 test('workflow is guarded on Windows, least-privilege and no production writes',()=>{
   const s=readFileSync(new URL('../.github/workflows/agent-handoff-wide-scout.yml',import.meta.url),'utf8');
-  assert.match(s,/cron: '13,28,43,58 \* \* \* \*'/);
+  assert.match(s,/cron: '7,22,37,52 \* \* \* \*'/);
   assert.doesNotMatch(s,/^  workflow_run:/m);assert.match(s,/issues:/);
   assert.doesNotMatch(s,/^  push:/m);
   assert.match(s,/pull-requests: read/);
   assert.match(s,/contents: read/);assert.match(s,/actions: read/);
-  assert.match(s,/zgmini-handoff-ci-isolated/);
+  assert.match(s,/zgmini-pc-control, zgmini-seat-06/);
   assert.match(s,/ZGMINI_AGENT_HANDOFF_ENABLED/);
   assert.doesNotMatch(s,/contents: write|actions: write|pull_requests: write/);
 });
@@ -236,8 +236,8 @@ test('Public scheduled Wide Scout admits only the exact repository Owner and cro
   assert.throws(()=>validateWideEvent({...event,repository:{...repository,owner:{id:1,login:'intruder'}}},env),/SCOPE/);
   assert.throws(()=>validateWideEvent({...event,schedule:'* * * * *'},env),/SCHEDULE/);
   const workflow=readFileSync(new URL('../.github/workflows/agent-handoff-wide-scout.yml',import.meta.url),'utf8');
-  assert.match(workflow,/github\.event\.repository\.id == 1442936296/);
-  assert.match(workflow,/github\.event\.repository\.owner\.id == 327938088/);
+  assert.match(workflow,/github\.repository_id == '1442936296'/);
+  assert.match(workflow,/github\.repository_owner_id == '327938088'/);
   assert.match(workflow,/github\.actor == 'ansqhd5774-Choi'/);
 });
 

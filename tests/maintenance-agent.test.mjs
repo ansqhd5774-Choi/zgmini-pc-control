@@ -1,3 +1,4 @@
+// Historical two-PC workflow assertions use immutable fixtures; current topology is tested in single-operating-pc.test.mjs.
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -1518,7 +1519,7 @@ test('verified Public B never enters configured approval PR merge before exact O
 
 
 test('new Public B submission branch is separately opt-in and bound to installed Windows B pin',()=>{
- const workflow=fs.readFileSync(new URL('../.github/workflows/ci-approval-controller-b.yml',import.meta.url),'utf8');
+ const workflow=fs.readFileSync(new URL('./fixtures/retired-two-pc/workflows/ci-approval-controller-b.yml',import.meta.url),'utf8');
  const section=workflow.slice(workflow.indexOf('  submit-controller-b:'));
  const trigger=workflow.slice(0,workflow.indexOf('\npermissions:'));
  assert.match(section,/vars\.ZGMINI_CI_CONTROLLER_B_ENABLED == 'true'/);

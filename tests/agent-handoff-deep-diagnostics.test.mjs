@@ -150,7 +150,7 @@ test('workflow stays owner/schedule gated on isolated Windows without write to c
   assert.match(workflow,/contents: read/);
   assert.match(workflow,/actions: read/);
   assert.match(workflow,/issues: write/);
-  assert.match(workflow,/zgmini-handoff-ci-isolated/);
+  assert.match(workflow,/zgmini-pc-control, zgmini-seat-06/);
   assert.match(workflow,/ZGMINI_AGENT_HANDOFF_ENABLED/);
   assert.match(workflow,/deep-diagnostics-runner.mjs/);
   assert.doesNotMatch(workflow,/^  workflow_run:/m);assert.match(workflow,/issues:/);assert.doesNotMatch(workflow,/^  push:/m);

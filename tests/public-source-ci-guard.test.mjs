@@ -1,3 +1,5 @@
+// Historical two-PC workflow assertions use immutable fixtures; current topology is tested in single-operating-pc.test.mjs.
+import {historicalWorkflowUrl} from './helpers/historical-workflow-url.mjs';
 import './ci-controller-b-host-state-readonly.test.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
@@ -187,7 +189,7 @@ test('Inflation read-only workflows serialize only admitted diagnostic jobs',()=
   ]
 ];
  for(const [name,job,group,title] of cases){
-  const yml=fs.readFileSync(new URL('../.github/workflows/'+name,import.meta.url),'utf8').replace(/\r\n/g,'\n');
+  const yml=fs.readFileSync(historicalWorkflowUrl(name),'utf8').replace(/\r\n/g,'\n');
   assert.equal(yml.split('\n').filter(line=>line==='concurrency:').length,0,name);
   assert.ok(yml.includes('  '+job+':\n    # Reserve the existing single lane only for admitted read-only requests.\n    concurrency:\n      group: '+group+'\n      cancel-in-progress: false\n    if: >-'),name);
   assert.ok(yml.includes("github.event.repository.private == true"),name);
@@ -267,7 +269,7 @@ test('ER1 queues are scoped to admitted jobs with original lane names',()=>{
   ]
 ];
  for(const [name,group,jobs] of cases){
-  const yml=fs.readFileSync(new URL('../.github/workflows/'+name,import.meta.url),'utf8').replace(/\r\n/g,'\n');
+  const yml=fs.readFileSync(historicalWorkflowUrl(name),'utf8').replace(/\r\n/g,'\n');
   assert.equal(yml.split('\n').filter(line=>line==='concurrency:').length,0,name);
   assert.equal(yml.split('    concurrency:\n').length-1,jobs.length,name);
   for(const [job,title] of jobs){
@@ -305,7 +307,7 @@ test('Common publication and approval admission lanes belong to admitted jobs',(
   ]
 ];
  for(const [name,job,group,queue] of cases){
-  const yml=fs.readFileSync(new URL('../.github/workflows/'+name,import.meta.url),'utf8').replace(/\r\n/g,'\n');
+  const yml=fs.readFileSync(historicalWorkflowUrl(name),'utf8').replace(/\r\n/g,'\n');
   assert.equal(yml.split('\n').filter(line=>line==='concurrency:').length,0,name);
   const block=yml.split('  '+job+':\n')[1];
   assert.ok(block,name);
@@ -327,7 +329,7 @@ import './agent-handoff-queue-selector.test.mjs';
 
 test('Watchdog upgrade and activation retain one shared lane only for admitted jobs',()=>{
  for(const [name,job] of [['pc-watchdog-b-upgrade-once.yml','watchdog-b-approved-only'],['pc-watchdog-guardian-activate-once.yml','guardian-watchdog-activation-b']]){
-  const yml=fs.readFileSync(new URL('../.github/workflows/'+name,import.meta.url),'utf8').replace(/\r\n/g,'\n');
+  const yml=fs.readFileSync(historicalWorkflowUrl(name),'utf8').replace(/\r\n/g,'\n');
   assert.doesNotMatch(yml,/^concurrency:/m);
   const block=yml.split('  '+job+':\n')[1];
   assert.ok(block,name);
@@ -339,7 +341,7 @@ test('Watchdog upgrade and activation retain one shared lane only for admitted j
 });
 
 test('Host inventory PRs do not share an empty Issue queue and source tests have no write permission',()=>{
- const yml=fs.readFileSync(new URL('../.github/workflows/pc-host-inventory-readonly.yml',import.meta.url),'utf8').replace(/\r\n/g,'\n');
+ const yml=fs.readFileSync(new URL('./fixtures/retired-two-pc/workflows/pc-host-inventory-readonly.yml',import.meta.url),'utf8').replace(/\r\n/g,'\n');
  assert.ok(yml.includes("group: pc-host-inventory-${{ github.event.issue.number || format('pr-{0}', github.event.pull_request.number) }}"));
  assert.match(yml,/^permissions: \{\}$/m);
  const source=yml.split('  inventory-source-tests:\n')[1].split('  operating-pc-inventory:\n')[0];
@@ -377,7 +379,7 @@ test('failure intake excludes ineligible events and public repository mismatches
 test('SEC source-only checks supersede stale PRs without sharing a lane or retaining credentials',()=>{
  const cases=[['sec-core-fourfile-writer-b-ci.yml','sec-core-fourfile-pr','node --test tests/sec-core-fourfile-b-approval.test.mjs tests/sec-core-structural-insertion.test.mjs'],['sec-core-structural-insert-test.yml','sec-core-structural-pr','node --test tests/sec-core-structural-insertion.test.mjs']];
  for(const [file,lane,command] of cases){
-  const yml=fs.readFileSync(new URL('../.github/workflows/'+file,import.meta.url),'utf8');
+  const yml=fs.readFileSync(historicalWorkflowUrl(file),'utf8');
   assert.ok(yml.includes('concurrency:\n  group: '+lane+'-'+String.fromCharCode(36)+'{{ github.event.pull_request.number }}\n  cancel-in-progress: true'));
   assert.match(yml,/^  contents: read$/m);
   assert.match(yml,/^  pull_request:/m);
@@ -392,7 +394,7 @@ test('SEC source-only checks supersede stale PRs without sharing a lane or retai
 test('independent source checks run after actual preparation while retaining hard failures',()=>{
  const cases=[['controller-d05-source-readonly-tests.yml',1,false],['w04-r6-dol-manual-source-tests.yml',9,true],['w05-publication-source-ci.yml',4,false],['pc-process-inventory-readonly.yml',5,false]];
  for(const [file,count,host] of cases){
-  const all=fs.readFileSync(new URL('../.github/workflows/'+file,import.meta.url),'utf8');
+  const all=fs.readFileSync(historicalWorkflowUrl(file),'utf8');
   const yml=file==='pc-process-inventory-readonly.yml'?all.split('  operating-process-snapshot:')[0]:all;
   const steps=yml.split(/(?=^      - name: )/m).filter(s=>/^        run: node --(?:test|check)\b/m.test(s));
   assert.equal(steps.length,count,file);
@@ -405,7 +407,7 @@ test('independent source checks run after actual preparation while retaining har
   if(host)assert.ok(yml.indexOf('id: isolated_host')<yml.indexOf(steps[0]),file);
   assert.doesNotMatch(yml,/continue-on-error:\s*true/);
  }
- const w05=fs.readFileSync(new URL('../.github/workflows/w05-publication-source-ci.yml',import.meta.url),'utf8');
+ const w05=fs.readFileSync(new URL('./fixtures/retired-two-pc/workflows/w05-publication-source-ci.yml',import.meta.url),'utf8');
  for(const command of ['node --check w05-r304-service-b/once.mjs','node --check w05-r304-service-b/report.mjs','node --test w05-r304-service-b/contract.test.mjs'])assert.ok(w05.includes('        run: '+command));
 });
 

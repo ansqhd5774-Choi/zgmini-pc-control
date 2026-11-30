@@ -5,7 +5,7 @@ export const WIDE_POLICY=Object.freeze({
   maxRuns:1600,maxIssues:500,maxPulls:500,maxComments:350,
   maxFindings:25,minReportHours:6,ledgerIssue:1743,
   maxRunInventoryApiCalls:96,
-  schedule:'13,28,43,58 * * * *'
+  schedule:'7,22,37,52 * * * *'
 });
 export const CONTROL_REPO='ansqhd5774-Choi/zgmini-pc-control';
 export const OWNER='ansqhd5774-Choi', BOT='github-actions[bot]';

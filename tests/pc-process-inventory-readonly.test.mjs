@@ -1,3 +1,4 @@
+// Historical two-PC workflow assertions use immutable fixtures; current topology is tested in single-operating-pc.test.mjs.
 import './w04-3409-source-preflight-readonly.test.mjs';
 import './w04-3516-archive-receipt-readonly.test.mjs';
 import test from 'node:test';
@@ -2731,7 +2732,7 @@ test('R4 fixed read-only file evidence rejects a later R5 source and unsafe alia
 });
 
 test('CI source test queue isolates separate PRs from Issue A requests',()=>{
- const workflow=fs.readFileSync(new URL('../.github/workflows/pc-process-inventory-readonly.yml',import.meta.url),'utf8');
+ const workflow=fs.readFileSync(new URL('./fixtures/retired-two-pc/workflows/pc-process-inventory-readonly.yml',import.meta.url),'utf8');
  // Both events have a stable GitHub number; PR numbers are absent from issue payloads.
  assert.ok(workflow.includes(
   'group: pc-process-inventory-${{ github.event_name }}-${{ github.event.pull_request.number || github.event.issue.number }}'));
@@ -3628,7 +3629,7 @@ test('S6 PRE_DRAIN A inspects only fixed lease directory and three literal API G
  const contract=fs.readFileSync(new URL('../tools/update.mjs',import.meta.url),'utf8');
  assert.ok(contract.includes("x!=='supervisor'&&!x.startsWith('supervisor.dead-')"));
  assert.ok(contract.includes("['in_progress','queued','waiting']"));
- const workflow=fs.readFileSync(new URL('../.github/workflows/pc-process-inventory-readonly.yml',
+ const workflow=fs.readFileSync(new URL('./fixtures/retired-two-pc/workflows/pc-process-inventory-readonly.yml',
   import.meta.url),'utf8');
  assert.match(workflow,/operating-process-snapshot:\s*permissions:\s*contents: write\s*issues: write\s*actions: read/);
 });

@@ -1,3 +1,4 @@
+// Historical two-PC workflow assertions use immutable fixtures; current topology is tested in single-operating-pc.test.mjs.
 import fs from 'node:fs';
 import test from 'node:test';import assert from 'node:assert/strict';import{createHash}from'node:crypto';
 import{observePublisherHostState,requireReadonlyOwnerContext}from'../tools/ci-controller-b-host-state-readonly.mjs';
@@ -22,7 +23,7 @@ test('only exact Owner issue on actual isolated host enters read-only probe',()=
 });
 
 test('public host observation uses immutable source and cannot publish B',()=>{
- const yaml=fs.readFileSync(new URL('../.github/workflows/pc-process-inventory-readonly.yml',import.meta.url),'utf8');
+ const yaml=fs.readFileSync(new URL('./fixtures/retired-two-pc/workflows/pc-process-inventory-readonly.yml',import.meta.url),'utf8');
  const block=yaml.slice(yaml.indexOf('  public-controller-b-host-state:'));
  assert.match(block,/github.event.repository.private == false/);
  assert.match(block,/github.actor == 'ansqhd5774-Choi'/);

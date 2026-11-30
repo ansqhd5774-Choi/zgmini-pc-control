@@ -359,7 +359,7 @@ test('the new workflow remains opt-in, single-writer and self-hosted', () => {
   assert.match(yaml, /group: agent-handoff-pc-failure-intake/);
   assert.match(yaml, /queue: max/);
   assert.match(yaml, /cancel-in-progress: false/);
-  assert.match(yaml, /runs-on: \[self-hosted, Windows, X64, zgmini-handoff-ci-isolated\]/);
+  assert.match(yaml, /runs-on: \[self-hosted, Windows, X64, zgmini-pc-control, zgmini-seat-06\]/);
   // A workflow_run replay must not execute the original trigger SHA.
   assert.match(yaml, /- uses: actions\/checkout@11d5960a326750d5838078e36cf38b85af677262\s*\n\s*with:\s*\n(?:\s*#[^\n]*\n)*\s*ref: main\s*\n\s*persist-credentials: false/);
 

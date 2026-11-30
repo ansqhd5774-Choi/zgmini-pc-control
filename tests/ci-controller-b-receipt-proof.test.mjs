@@ -1,3 +1,4 @@
+// Historical two-PC workflow assertions use immutable fixtures; current topology is tested in single-operating-pc.test.mjs.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -94,13 +95,13 @@ test('identity, approval activation, root and stage validation stop before write
  assert.equal(filesystem.writes,0);
 });
 test('existing readonly A job and B publisher activation remain unchanged',()=>{
- const workflow=readFileSync(new URL('../.github/workflows/pc-process-inventory-readonly.yml',import.meta.url),'utf8');
+ const workflow=readFileSync(new URL('./fixtures/retired-two-pc/workflows/pc-process-inventory-readonly.yml',import.meta.url),'utf8');
  assert.match(workflow,/ci-receipt-proof:/);
  assert.match(workflow,/github\.actor == 'ansqhd5774-Choi'/);
  assert.match(workflow,/run: node tools\/ci-controller-b-receipt-proof\.mjs/);
  assert.match(workflow,/ZGMINI_CI_CONTROLLER_B_ENABLED: \$\{\{ vars\.ZGMINI_CI_CONTROLLER_B_ENABLED \}\}/);
  assert.match(workflow,/name: Collect read-only runtime process snapshot on isolated handoff PC/);
- const publisher=readFileSync(new URL('../.github/workflows/ci-approval-controller-b.yml',import.meta.url),'utf8');
+ const publisher=readFileSync(new URL('./fixtures/retired-two-pc/workflows/ci-approval-controller-b.yml',import.meta.url),'utf8');
  assert.match(publisher,/vars\.ZGMINI_CI_CONTROLLER_B_ENABLED == 'true'/);
  assert.doesNotMatch(publisher,/workflow_dispatch:|schedule:/);
 });

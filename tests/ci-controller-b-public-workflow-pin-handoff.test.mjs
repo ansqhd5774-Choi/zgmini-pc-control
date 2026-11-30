@@ -1,3 +1,4 @@
+// Historical two-PC workflow assertions use immutable fixtures; current topology is tested in single-operating-pc.test.mjs.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -87,10 +88,10 @@ test('Public B source pin transition is exact policy-only Owner handoff',()=>{
  assert.equal(sourcePinProposal.ciControllerBPolicy.workflowBlobSha,'d56e7feeeadeb96b5229c324fb6cdb2cbd92e052');
  assert.equal(sourcePinProposal.ciControllerBPolicy.targetSha,proposal.ciControllerBPolicy.targetSha);
  assert.equal(sourcePinProposal.ciControllerBPolicy.manifestSha256,proposal.ciControllerBPolicy.manifestSha256);
- const workflowBytes=readFileSync(new URL('../.github/workflows/ci-approval-controller-b.yml',import.meta.url));
+ const workflowBytes=readFileSync(new URL('./fixtures/retired-two-pc/workflows/ci-approval-controller-b.yml',import.meta.url));
  const workflowBlob=createHash('sha1').update(Buffer.from('blob '+workflowBytes.length+'\0')).update(workflowBytes).digest('hex');
  assert.equal(workflowBlob,sourcePinProposal.ciControllerBPolicy.workflowBlobSha);
- const activeWorkflow=readFileSync(new URL('../.github/workflows/ci-approval-controller-b.yml',import.meta.url),'utf8');
+ const activeWorkflow=readFileSync(new URL('./fixtures/retired-two-pc/workflows/ci-approval-controller-b.yml',import.meta.url),'utf8');
  assert.ok(activeWorkflow.includes('ref: f54118651c7e404e87261379c28de5294edc2b46'),
   'Public B checkout must use the resolver-enabled immutable source pin');
  assert.ok(activeWorkflow.includes('ref: cfe57f3d720219613c87eff21338de0d35edbf6b'),

@@ -1,0 +1,33 @@
+name: ZGMINI Single Operating PC Readonly
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify-operating-seat:
+    if: >-
+      github.repository_id == '1442936296' &&
+      github.repository_owner_id == '327938088' &&
+      github.actor == 'ansqhd5774-Choi' &&
+      github.ref == 'refs/heads/main' && github.run_attempt == 1
+    runs-on: [self-hosted, Windows, X64, zgmini-pc-control, zgmini-seat-06]
+    timeout-minutes: 2
+    steps:
+      # No checkout, provider call, policy installation, task change or Writer effect.
+      - name: Verify the existing operating PC and Runner
+        shell: powershell
+        run: |
+          if ($env:COMPUTERNAME -ne 'PC' -or $env:RUNNER_NAME -ne 'zgmini-pc-06') {
+            throw 'SINGLE_PC_IDENTITY_STOP'
+          }
+          if (!(Test-Path -LiteralPath 'E:\ZGmini\runtime\node.exe' -PathType Leaf)) {
+            throw 'SINGLE_PC_RUNTIME_MISSING'
+          }
+          [pscustomobject]@{
+            schema = 'ZGMINI_SINGLE_PC_READONLY_V1'
+            host = 'PC'
+            runner = 'zgmini-pc-06'
+            topology = 'SINGLE_OPERATING_PC'
+            operationalWrites = 0
+            status = 'PASS'
+          } | ConvertTo-Json -Compress

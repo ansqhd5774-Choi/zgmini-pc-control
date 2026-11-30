@@ -35,7 +35,7 @@ jobs:
       pull-requests: read
       issues: write
 
-    runs-on: [self-hosted, Windows, X64, zgmini-handoff-ci-isolated]
+    runs-on: [self-hosted, Windows, X64, zgmini-pc-control, zgmini-seat-06]
     timeout-minutes: 8
     defaults:
       run:

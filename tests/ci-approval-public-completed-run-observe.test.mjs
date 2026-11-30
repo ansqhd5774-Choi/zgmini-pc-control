@@ -1,3 +1,4 @@
+// Historical two-PC workflow assertions use immutable fixtures; current topology is tested in single-operating-pc.test.mjs.
 import './ci-native-receiver-contract.test.mjs';
 import './ci-native-dispatch.test.mjs';
 import './ci-native-publisher-entry.test.mjs';
@@ -186,7 +187,7 @@ test('actual immutable main workflow bytes equal the reviewed pinned Git blob',a
 });
 
 test('retired source observer is no longer subscribed; existing push gate remains',()=>{
- const y=readFileSync(new URL('../.github/workflows/ci-approval-controller-b.yml',import.meta.url),'utf8');
+ const y=readFileSync(new URL('./fixtures/retired-two-pc/workflows/ci-approval-controller-b.yml',import.meta.url),'utf8');
  assert.doesNotMatch(y,/workflow_run:|observe-public-source:|416355595/);
  assert.match(y,/github\.event_name == 'push'/);
  assert.match(y,/vars\.ZGMINI_CI_CONTROLLER_B_ENABLED == 'true'/);
