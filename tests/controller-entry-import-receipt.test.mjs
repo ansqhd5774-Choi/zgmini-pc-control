@@ -30,7 +30,7 @@ test('missing engine dependency or host manifest yields uploadable BLOCKED point
   const paths=['config/operations.json','controller/common.mjs','controller/engine.mjs',
    'controller/entry.mjs','controller/fear-greed-archive-readonly.mjs',
    'controller/operations.mjs','controller/supervisor.mjs',
-   'controller/upload.mjs','controller/worker.mjs',
+   'controller/upload.mjs','controller/report-upload-atomic.mjs','controller/worker.mjs',
    'controller/preimage-manifest-contract.mjs','controller/preimage-manifest-stager.mjs'];
   // Only the engine import graph executes in this isolated failure fixture.
   for(const rel of paths){
