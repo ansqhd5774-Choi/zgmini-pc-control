@@ -53,8 +53,8 @@ const negatives=[
  ['cancelled run',a=>a.evidence.runConcludedSuccessfully=false,'RECEIPT_NOT_VERIFIED'],
  ['Core lock remains (#1010)',a=>{a.intent.requiresCoreLockReleased=true;a.result.result={...a.result.result,core:{lockPresent:true}};},'CORE_LOCK_NOT_RELEASED'],
  ['runtime source unknown (#936)',a=>{a.intent.requiresRuntimeSourceVerified=true;a.result.result={...a.result.result,runtimeSourceVerified:false};},'RUNTIME_SOURCE_UNVERIFIED'],
- ['failure flow not proved (#1033)',a=>a.intent.objectiveSatisfied=false,'OBJECTIVE_UNVERIFIED'],
- ['D1 readback unverified (#930)',a=>a.intent.objectiveSatisfied=false,'OBJECTIVE_UNVERIFIED'],
+ ['failure-flow operation is outside the fixed diagnostic allowlist (#1033)',a=>{a.request.operation='failure-flow-readonly';a.result.operation='failure-flow-readonly';a.issue.body=JSON.stringify(a.request);},'OPERATION_CODE_NOT_APPROVED'],
+ ['D1 readback operation is outside the fixed diagnostic allowlist (#930)',a=>{a.request.operation='d1-readback';a.result.operation='d1-readback';a.issue.body=JSON.stringify(a.request);},'OPERATION_CODE_NOT_APPROVED'],
  ['unsupported inventory schema',a=>{a.request.schema='ZGMINI_PC_PROCESS_INVENTORY_REQUEST_V1';a.request.operation='process-inventory-readonly';a.result.operation='process-inventory-readonly';a.result.code='PROCESS_INVENTORY_COLLECTED';a.issue.body=JSON.stringify(a.request);},'SCHEMA_NOT_APPROVED'],
  ['runtime source not verified even with permissive intent',a=>{a.request.operation='core-runtime-source-readonly';a.result.operation='core-runtime-source-readonly';a.result.code='CORE_RUNTIME_SOURCE_VERIFIED';a.result.result={...a.result.result,code:'CORE_RUNTIME_SOURCE_VERIFIED',runtimeSourceVerified:false};a.issue.body=JSON.stringify(a.request);},'RUNTIME_SOURCE_UNVERIFIED']
 ];
@@ -62,11 +62,12 @@ for(const [name,mutate,reason] of negatives){
  test(name,()=>{const a=good();mutate(a);assert.equal(classifyIssueCompletion(a).reason,reason);});
 }
 
-test('only exact independently approved objective grants frozen closure authority',()=>{
+test('only exact allowlisted diagnostic grants frozen automatic closure authority',()=>{
  const answer=classifyIssueCompletion(good());
  assert.equal(answer.closeAuthorized,true);
  assert.equal(answer.requiresHumanReview,false);
  assert.equal(Object.isFrozen(answer),true);
- const denied=good();denied.intent.objectiveSatisfied=false;
- assert.notEqual(classifyIssueCompletion(denied).closeAuthorized,true);
+ const denied=good();denied.request.operation='write-capable';
+ denied.result.operation='write-capable';denied.issue.body=JSON.stringify(denied.request);
+ assert.equal(classifyIssueCompletion(denied).reason,'OPERATION_CODE_NOT_APPROVED');
 });
