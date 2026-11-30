@@ -212,7 +212,7 @@ test('Public scheduled Board event admits only the exact repository Owner and cr
     owner:{id:327938088,login:HANDOFF_OWNER}};
   const event={repository,schedule:BOARD_CRON};
   const env={GITHUB_REPOSITORY:HANDOFF_REPOSITORY,GITHUB_EVENT_PATH:'event.json',
-    GITHUB_EVENT_NAME:'schedule',GITHUB_REF:'refs/heads/main',GITHUB_ACTOR:HANDOFF_OWNER};
+    GITHUB_EVENT_NAME:'schedule',GITHUB_REF:'refs/heads/main',GITHUB_ACTOR:HANDOFF_OWNER,GITHUB_ACTOR_ID:'327938088'};
   assert.doesNotThrow(()=>validateBoardEvent(event,env));
   assert.throws(()=>validateBoardEvent({...event,repository:{...repository,id:1}},env),/EVENT_SCOPE_STOP/);
   assert.throws(()=>validateBoardEvent({...event,repository:{...repository,owner:{id:1,login:'intruder'}}},env),/EVENT_SCOPE_STOP/);
