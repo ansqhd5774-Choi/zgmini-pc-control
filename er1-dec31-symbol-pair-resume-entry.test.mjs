@@ -19,7 +19,8 @@ const env=()=>({
   GITHUB_EVENT_NAME:'issues',GITHUB_EVENT_ACTION:'opened'
 });
 const event=(body=request())=>({
-  action:'opened',issue:{user:{login:OWNER},title:TITLE,
+  action:'opened',repository:{full_name:REPO,private:true},
+  issue:{user:{login:OWNER},title:TITLE,
     labels:[{name:'pc-er1-approved'}],body:JSON.stringify(body)}
 });
 const approval=()=>JSON.parse(fs.readFileSync(
@@ -31,6 +32,23 @@ test('exact owner+issue+scope permits new request only',()=>{
   assert.equal(r.originalIssueNumber,173);
 });
 
+test('Public Owner TOL/CASY pair resume requires exact repository/owner/sender/author IDs and Main ref',()=>{
+  const e=event();
+  e.repository={full_name:REPO,private:false,id:1442936296,owner:{id:327938088}};
+  e.sender={login:OWNER,id:327938088};
+  e.issue.user={login:OWNER,id:327938088};
+  const publicEnv={...env(),GITHUB_REF:'refs/heads/main'};
+  assert.equal(validatePairRequest(e,publicEnv).originalIssueNumber,173);
+  for(const mutate of [
+    x=>x.repository.id=1,x=>x.repository.owner.id=1,
+    x=>x.sender.id=1,x=>x.issue.user.id=1
+  ]){
+    const bad=structuredClone(e);mutate(bad);
+    assert.throws(()=>validatePairRequest(bad,publicEnv),/DEC31_PAIR_REQUEST_OWNER_STOP/);
+  }
+  assert.throws(()=>validatePairRequest(e,{...publicEnv,GITHUB_REF:'refs/heads/feature'}),
+    /DEC31_PAIR_REQUEST_OWNER_STOP/);
+});
 test('non-owner, wrong title, missing label and wrong action are denied',()=>{
   const wrongActor=env();wrongActor.GITHUB_ACTOR='someone-else';
   assert.throws(()=>validatePairRequest(event(),wrongActor),
