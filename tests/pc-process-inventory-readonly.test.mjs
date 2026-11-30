@@ -97,12 +97,12 @@ test('#4938 maintenance reconciliation is fixed to the original installed Contro
  const target='0323d47515b6be1687f3b93084461bd095554320';
  const e=event(),body=JSON.parse(e.issue.body);
  const request={...e,issue:{...e.issue,number:4938,body:JSON.stringify({
-  ...body,requestId,probe:'w04-4938-maintenance-status-readonly'})}};
+  ...body,probe:'w04-4938-maintenance-status-readonly'})}};
  const scoped=authenticateProcess(request,env,'operating');
  assert.equal(scoped.w04938MaintenanceStatus,true);
  assert.throws(()=>authenticateProcess({...request,issue:{...request.issue,number:4939}},env,'operating'));
  assert.throws(()=>authenticateProcess({...request,issue:{...request.issue,body:JSON.stringify({
-  ...JSON.parse(request.issue.body),requestId:'pc-update-00000000-0000-0000-0000-000000000000'})}},env,'operating'));
+  ...JSON.parse(request.issue.body),path:'E:/private'})}},env,'operating'));
  assert.throws(()=>authenticateProcess(request,env,'handoff'));
  const raw={
   actualControllerSha:target,
