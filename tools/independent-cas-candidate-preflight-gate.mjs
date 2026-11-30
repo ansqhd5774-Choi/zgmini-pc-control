@@ -1,6 +1,9 @@
 // Resolves one exact Main Candidate for read-only operator Preflight.
 // No host I/O or execution authority. Callers supply GitHub API Issue #4751 comments.
 import {createHash} from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
 import {standingPolicyDigest,requiredCandidateWorkflows,candidateSchema,candidateRepository,candidateRepositoryId} from './independent-cas-candidate.mjs';
 import {classifyStandingPolicyChange} from './independent-cas-standing-policy.mjs';
 export const candidatePreflightWorkflow='.github/workflows/independent-cas-main-candidate-preflight.yml';
@@ -80,3 +83,24 @@ export function resolveCandidatePreflight({event,comments,now=Date.now()}={}){
   requestId,issueNumber:candidatePreflightIssue,candidate,approvalComment:approval.comment,
   candidateCommentId:selected.comment.id});
 }
+
+async function runGateCli(){
+ const token=process.env.GITHUB_TOKEN,eventPath=process.env.GITHUB_EVENT_PATH;
+ if(!token||!eventPath||!process.env.GITHUB_OUTPUT)throw Error('PREFLIGHT_GATE_ENV_INVALID');
+ const event=JSON.parse(fs.readFileSync(eventPath,'utf8'));
+ const headers={accept:'application/vnd.github+json',authorization:'Bearer '+token,'x-github-api-version':'2022-11-28'};
+ const comments=[];let page=1;
+ for(;page<=10;page++){
+  const r=await fetch('https://api.github.com/repos/ansqhd5774-Choi/zgmini-pc-control/issues/4751/comments?per_page=100&page='+page,{headers});
+  if(!r.ok)throw Error('PREFLIGHT_GATE_COMMENT_READ_FAILED');
+  const batch=await r.json();comments.push(...batch);if(batch.length<100)break;
+ }
+ if(page>10)throw Error('PREFLIGHT_GATE_COMMENT_PAGE_LIMIT');
+ const result=resolveCandidatePreflight({event,comments});
+ const out=['eligible='+(result.eligible?'true':'false'),'status='+result.status,'reason='+result.reason];
+ if(result.eligible)out.push('candidate_id='+result.candidateId,'main_sha='+result.mainCommitSha,'request_id='+result.requestId);
+ fs.appendFileSync(process.env.GITHUB_OUTPUT,out.join(String.fromCharCode(10))+String.fromCharCode(10));
+ console.log(JSON.stringify({status:result.status,reason:result.reason,candidateId:result.candidateId??null}));
+}
+if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url))
+ runGateCli().catch(error=>{console.log(JSON.stringify({status:'BLOCKED',code:/^[A-Z0-9_]+$/.test(error.message)?error.message:'PREFLIGHT_GATE_FAILED'}));process.exitCode=1;});
