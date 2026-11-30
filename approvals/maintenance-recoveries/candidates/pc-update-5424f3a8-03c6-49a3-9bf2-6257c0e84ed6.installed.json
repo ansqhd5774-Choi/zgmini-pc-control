@@ -1,0 +1,48 @@
+{
+  "schema": "ZGMINI_PC_INSTALLED_RECOVERY_APPROVAL_V1",
+  "approved": false,
+  "operation": "RECONCILE_INSTALLED",
+  "requestId": "pc-update-5424f3a8-03c6-49a3-9bf2-6257c0e84ed6",
+  "issueNumber": 4938,
+  "sourceSha": "e8e11fcc8c3a22d24eb5972e0b5246533c8c733f",
+  "targetControllerSha": "0323d47515b6be1687f3b93084461bd095554320",
+  "approvedCurrentWriterConfigSha256": "03be0363bb6fff23a249e0c54016c730182c4d970f90cd20adfabd40c809973f",
+  "files": [
+    {
+      "path": "tools/maintenance-recovery.mjs",
+      "sha256": "fb7145d5a72521904a151146a9bf468eed75dff337a0ee5a6e7ff4559a067b29"
+    },
+    {
+      "path": "tools/update.mjs",
+      "sha256": "8b46919994b8b2758be9fd83c35f6155b5625b17d6e3a922200fa5a7375bdc04"
+    },
+    {
+      "path": "tools/maintenance-contract.mjs",
+      "sha256": "4f7ef1caf6b8359c205c21a2c9d605c1ef0f2454ffa0380c07ae94c094f35d9b"
+    },
+    {
+      "path": "controller/fixed-readonly-bytes.mjs",
+      "sha256": "ef545e7621da26f790ac15089aba3c82956fb40e287c3a1ec9ad13cddfe3bdf8"
+    }
+  ],
+  "casDigests": {
+    "ledgerSha256": "03c9a1084f46fc0edb898b6349c96a789b728733264560af825bf750116661f4",
+    "ownerSha256": "01a7cf6532d925e4efdea1aff7af3e60c2cfab9e546fd343f56e6f5fdaec9bf2",
+    "markerSha256": "3057a84585236b9459c6573cd8eecbf70d221a3100eb771b3f297316fd1c3da5",
+    "backlogSha256": "523e07946bde3558af6eacb12c42dfd18d0b7f1c1beed120ec7cb860a41807f9",
+    "snapshotSha256": "eff8221e3e75013a7445a954ad5bc47f832a53d7d6591f0e310edd075170a80f",
+    "protectionSha256": "dc6f66796e807cac59891c550b5be2969089e2f01e275470a48ee78768000d1c",
+    "writerSha256": "03be0363bb6fff23a249e0c54016c730182c4d970f90cd20adfabd40c809973f"
+  },
+  "proof": {
+    "issueNumber": 4997,
+    "runId": 46531761749,
+    "jobId": 142247229981,
+    "runnerName": "zgmini-pc-06",
+    "resultPath": "results/pc-process-inventory-46531761749-1-operating.json",
+    "resultSha256": "dddc18894360624c325609de89ef0e5079a9896aba3867d62f523f9ed4ae51db"
+  },
+  "observedAtUtc": "2026-11-30T22:56:47.305Z",
+  "observedRunId": 46531761749,
+  "note": "CANDIDATE_ONLY_NOT_APPROVED. Exact #4938 installed-state reconciliation proposal based on read-only observation #4997. Preserve historical #4938 and #4942 POSTCHECK_OUTCOME_UNKNOWN/SUMMARY_ONLY records. No rollback, Controller reinstall, original request replay, lease deletion, Writer/DB/D1/Task change. A separate committed approved manifest at the standard path and a fresh operating-PC seven-file CAS/runtime observation are required before the one-shot lease archive."
+}
