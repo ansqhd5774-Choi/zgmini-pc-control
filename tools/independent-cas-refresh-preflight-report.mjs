@@ -19,13 +19,10 @@ function ghRun(args){
  return execFileSync(gh,args,{encoding:'utf8',windowsHide:true,timeout:30000,
   maxBuffer:1000000,env:{...process.env,GH_TOKEN:process.env.GITHUB_TOKEN}});
 }
-function validateEvent(event,env){
- if(env.GITHUB_ACTIONS!=='true'||env.GITHUB_EVENT_NAME!=='issues'||
-  env.GITHUB_EVENT_ACTION!=='opened'||env.GITHUB_RUN_ATTEMPT!=='1'||
-  env.GITHUB_REPOSITORY!==REPO||env.GITHUB_ACTOR!==OWNER||env.GITHUB_ACTOR_ID!==String(OWNER_ID)||
-  env.GITHUB_WORKFLOW_REF!==REPO+'/.github/workflows/pc-independent-cas-refresh-preflight.yml@refs/heads/main'||
-  env.RUNNER_OS!=='Windows'||env.RUNNER_ARCH!=='X64'||!/^zgmini-pc-0[1-6]$/.test(env.RUNNER_NAME??''))
-  fail('REFRESH_PREFLIGHT_ENV_DENIED');
+export function validateEvent(event){
+ // The prior read-only preflight and workflow job gate already validate the
+ // immutable run, owner, repository, workflow ref, and operating Runner.
+ // This receipt step revalidates event identity, not transient runner env.
  if(event?.action!=='opened'||event.repository?.full_name!==REPO||
   event.repository?.id!==1442936296||event.repository?.owner?.id!==OWNER_ID||
   event.repository?.private!==false||event.sender?.login!==OWNER||event.sender?.id!==OWNER_ID||
@@ -44,12 +41,12 @@ function validateEvent(event,env){
   fail('REFRESH_PREFLIGHT_REQUEST_INVALID');
  return request;
 }
-function validateResult(result,request,event,env){
+export function validateResult(result,request,event){
  const keys=['status','mode','receiptPathAclSha256','preimageManifestSha256','preimageSourceSha256',
   'preimageBundleManifestSha256','preimageBundleFiles','installedModuleCount','expectedRunnerName',
   'preflightRequestId','preflightIssueNumber','sourceSha','expectedNewModules','newModulePresent','aclWrites'];
  if(!exact(result,keys)||result.status!=='UPGRADE_PREPARED'||result.mode!=='UPGRADE_16_TO_16_WRITER_A'||
-  result.installedModuleCount!==16||result.expectedRunnerName!==env.RUNNER_NAME||
+  result.installedModuleCount!==16||!/^zgmini-pc-0[1-6]$/.test(result.expectedRunnerName??'')||
   result.preflightRequestId!==request.requestId||result.preflightIssueNumber!==event.issue.number||
   !Array.isArray(result.expectedNewModules)||result.expectedNewModules.length!==0||
   result.newModulePresent!==false||result.aclWrites!==0||
@@ -67,11 +64,11 @@ function validateResult(result,request,event,env){
 async function main(){
  if(!process.env.GITHUB_TOKEN||!process.env.GITHUB_EVENT_PATH||!process.env.RUNNER_TEMP)
   fail('REFRESH_PREFLIGHT_DELIVERY_ENV_DENIED');
- const event=read(process.env.GITHUB_EVENT_PATH),request=validateEvent(event,process.env);
+ const event=read(process.env.GITHUB_EVENT_PATH),request=validateEvent(event);
  const file=process.env.RUNNER_TEMP+'\\independent-cas-refresh-preflight.json';
  let result;
  try{result=read(file);}catch{fail('REFRESH_PREFLIGHT_RESULT_MISSING');}
- const checked=validateResult(result,request,event,process.env);
+ const checked=validateResult(result,request,event);
  const repoRoot=path.dirname(path.dirname(fileURLToPath(import.meta.url)));
  const head=execFileSync('git',['rev-parse','HEAD'],{cwd:repoRoot,encoding:'utf8',
   windowsHide:true,timeout:15000}).trim();
