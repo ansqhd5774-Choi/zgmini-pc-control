@@ -262,7 +262,7 @@ test('refresh preflight uses the operating Runner only for local reads and hoste
  assert.ok(preflightJob.includes('runs-on: [self-hosted, Windows, X64, zgmini-pc-control, zgmini-seat-06]'));
  assert.match(preflightJob,/shell: pwsh/);
  assert.match(preflightJob,/ZGMINI_JOB_RUNNER.*zgmini-pc-06/);
- assert.match(preflightJob,/actualHost = \\[Environment\\]::MachineName\\.ToUpperInvariant\\(\\)/);
+ assert.ok(preflightJob.includes('$actualHost = [Environment]::MachineName.ToUpperInvariant()'));
  assert.match(preflightJob,/-ne 'PC'/);
  assert.doesNotMatch(preflightJob,/%COMPUTERNAME%/);
  assert.match(preflightJob,/id: operating-seat/);
