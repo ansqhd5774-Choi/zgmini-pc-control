@@ -66,6 +66,17 @@ test('Public self-hosted admission pins immutable Owner or GitHub Bot actor IDs'
   assert.ok(nativeWriterB.includes("vars.ZGMINI_CI_NATIVE_WRITER_B_PUBLIC_ENABLED == 'true'"));
   assert.ok(nativeWriterB.includes("vars.ZGMINI_CI_NATIVE_WRITER_B_EXEC_ENABLED == 'true'"));
 
+  const writerFailureIntake = read('agent-handoff-writer-b-failure-intake.yml');
+  const parsedWriterFailureJobs = parseJobBlocks(writerFailureIntake, 'agent-handoff-writer-b-failure-intake.yml')
+    .filter(row => [
+      'enqueue-verified-writer-b-failures',
+      'verify-and-select-after-failure-intake',
+      'authenticated-readonly-board-after-selection'
+    ].includes(row.job));
+  assert.equal(parsedWriterFailureJobs.length, 3);
+  assert.ok(parsedWriterFailureJobs.every(row => row.actorId),
+    'workflow_run.actor.id must count as immutable Owner actor provenance in every dependent Mixed Job');
+
   const failureIntake = read('ci-failure-issue-intake.yml');
   assert.ok(failureIntake.includes('github.event.workflow_run.actor.id == 41898282'));
 });
