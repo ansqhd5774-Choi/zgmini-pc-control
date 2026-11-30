@@ -37,7 +37,7 @@ export function taskAction(xml){
 
 function candidatePaths(text){
  // Find only script references. Never interpret a discovered command or execute it.
- const matches=String(text).match(/(?:[A-Za-z]:\\[^\r\n"'<>|]*?|(?:\.\.?[\\/])?[A-Za-z0-9_.-]+(?:[\\/][A-Za-z0-9_.-]+)*)\.(?:cmd|bat|vbs|mjs)/gi)??[];
+ const matches=String(text).match(/(?:[A-Za-z]:\\[^\r\n"'<>|]*?|(?:\.\.?[\\/])?[A-Za-z0-9_.-]+(?:[\\/][A-Za-z0-9_.-]+)*)\.(?:cmd|bat|vbs|js|ps1|mjs)/gi)??[];
  return [...new Set(matches.map(s=>s.trim()))].slice(0,32);
 }
 

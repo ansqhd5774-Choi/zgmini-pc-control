@@ -21,7 +21,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Run fixed source tests
-        run: node --test tests/independent-cas-*.test.mjs tests/independent-controller-b-observation.test.mjs tests/runner-watchdog.test.mjs
+        run: node --test tests/independent-cas-*.test.mjs tests/independent-controller-b-observation.test.mjs tests/runner-watchdog.test.mjs tests/pc-source-readonly.test.mjs
   windows-source:
     runs-on: windows-latest
     timeout-minutes: 5
@@ -31,4 +31,4 @@ jobs:
           persist-credentials: false
       - name: Run independent CAS tests on Windows
         shell: pwsh
-        run: node --test tests/independent-cas-*.test.mjs tests/independent-controller-b-observation.test.mjs tests/runner-watchdog.test.mjs
+        run: node --test tests/independent-cas-*.test.mjs tests/independent-controller-b-observation.test.mjs tests/runner-watchdog.test.mjs tests/pc-source-readonly.test.mjs
