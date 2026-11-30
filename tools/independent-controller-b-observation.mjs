@@ -8,7 +8,7 @@ const SHA64=/^[a-f0-9]{64}$/;
 const hash=b=>createHash('sha256').update(b).digest('hex');
 const unknown=code=>({schema:'ZGMINI_INDEPENDENT_CONTROLLER_B_OBSERVATION_V1',status:'UNKNOWN',code,executionAuthorized:false,operationalWrites:0});
 const OBSERVED_KEYS=['schema','status','code','manifestSha256','installedSourceSha',
- 'policySchema','workflowId','workflowBlobSha','matchingRuntimeFiles',
+ 'policySchema','workflowId','workflowBlobSha','workflowReferenceState','matchingRuntimeFiles',
  'executionAuthorized','operationalWrites'];
 const UNKNOWN_KEYS=['schema','status','code','executionAuthorized','operationalWrites'];
 // B observations may be persisted only in their two bounded, non-authorizing
@@ -28,7 +28,7 @@ export function validControllerBObservation(value){
   value.policySchema==='ZGMINI_CI_CONTROLLER_B_INSTALLED_POLICY_V2'&&
   value.workflowId===430972394&&
   value.workflowBlobSha==='d56e7feeeadeb96b5229c324fb6cdb2cbd92e052'&&
-  value.matchingRuntimeFiles===7&&value.code==='CONTROLLER_B_POLICY_BYTES_OBSERVED';
+  value.workflowReferenceState==='RETIRED_REFERENCE_ONLY'&&value.matchingRuntimeFiles===7&&value.code==='CONTROLLER_B_POLICY_BYTES_OBSERVED';
 }
 const FILES=Object.freeze(['maintenance-contract.mjs','maintenance-apply.mjs','maintenance-agent.mjs','maintenance-lock.mjs','update.mjs','maintenance-ancestry.vbs','source-bundle-register.mjs'].map(n=>'tools/'+n));
 function readPinned(io,root,relative,max=1048576){
