@@ -60,6 +60,11 @@ const TARGET3516='pc-update-c087fa10-88e2-42e3-bc60-c758ab93f0c1';
 const PROBE3516='w04-3516-maintenance-status-readonly';
 const CONTROLLER3516='83679b013ac9a9820331d93311ec97e572b18e13';
 const BEFORE3516='6b3c9c0ce77354d81babe4c9ea7785663c6c2cb4';
+const TARGET4938='pc-update-5424f3a8-03c6-49a3-9bf2-6257c0e84ed6';
+const PROBE4938='w04-4938-maintenance-status-readonly';
+const CONTROLLER4938='0323d47515b6be1687f3b93084461bd095554320';
+const BEFORE4938='15c109dcc2e64a9d2d443f50efc7fe4ce06ff807';
+const POST4938=4942;
 const D05_WRITER_PROBE='d05-writer-checkpoint-readonly';
 const D05_PRIVATE_RECEIPT_PROBE='d05-private-final-events-readonly';
 const D05_THEME_PROBE='d05-theme-final-outputs-readonly';
@@ -787,6 +792,7 @@ export function authenticateProcess(event,env,role){
    const is3409=withW05&&raw.probe===PROBE3409;
    const isEr1Postcheck=withW05&&raw.probe===ER1_PROBE;
   const is3516=withW05&&raw.probe===PROBE3516;
+  const is4938=withW05&&raw.probe===PROBE4938;
   const isD05Writer=withW05&&raw.probe===D05_WRITER_PROBE;
   const isD05PrivateReceipt=withW05&&raw.probe===D05_PRIVATE_RECEIPT_PROBE;
   const isD05Theme=withW05&&raw.probe===D05_THEME_PROBE;
@@ -820,7 +826,7 @@ export function authenticateProcess(event,env,role){
  const isCiActivation=withW05&&raw.probe===CI_CONTROLLER_B_ACTIVATION_PROBE;
  const isCiNativeLocal=withW05&&raw.probe===CI_NATIVE_PUBLISHER_LOCAL_PROBE;
  const isCiPolicyCas=withW05&&raw.probe===CI_CONTROLLER_B_POLICY_CAS_PROBE;
- const allowedOperatingProbe=isOperator||is2960||is3409||isEr1Postcheck||is3516||
+ const allowedOperatingProbe=isOperator||is2960||is3409||isEr1Postcheck||is3516||is4938||
   isD05Writer||isD05PrivateReceipt||isD05Theme||isD05Registration||is3160||
   isCnnStaticGuard||isCnnGitPredicates||isCnnBPins||isCnnBResources||
   isCnnBCore||isW06Task||isR3Watchdog||isR3Wmi||isOrphanSeatMap||isOrphanConsoleCohort||isOrphanOwnerCas||isOrphanSelfNonce||isOrphanSixBirth||isOrphanSixBinary||isR4Runtime||isR5Runtime||isR6Runtime||isS6Preimage||isS6NextPreimage||isS6Predrain||isS6Journal||isS6CurrentJournal||isS6ReceiverLedger||isR4GuardianOrigin||isCiPolicyCas;
@@ -829,7 +835,8 @@ export function authenticateProcess(event,env,role){
  if(!raw||(!basic&&!withJobs&&!withW05)||
    raw.schema!==SCHEMA||raw.operation!==ROLE_OPERATION||raw.role!==role||
    (withJobs&&role!=='operating')||
-   (withW05&&!acceptedProbe))
+   (withW05&&!acceptedProbe)||
+   (is4938&&(event?.issue?.number!==4938||raw.requestId!==TARGET4938)))
   fail('REQUEST_SCOPE_INVALID');
  const runnerJobRefs=withJobs?validateRunnerJobRefs(raw.runnerJobRefs):null;
  const normalized=structuredClone(event);
@@ -844,6 +851,7 @@ export function authenticateProcess(event,env,role){
     ...(is3409?{w043409MaintenanceStatus:true}:{}),
     ...(isEr1Postcheck?{w043587PostcheckLink:true}:{}),
    ...(is3516?{w043516MaintenanceStatus:true}:{}),
+   ...(is4938?{w04938MaintenanceStatus:true}:{}),
    ...(isD05Writer?{d05WriterCheckpoint:true}:{}),
    ...(isD05PrivateReceipt?{d05PrivateFinalReceipt:true}:{}),
    ...(isD05Theme?{d05ThemeFinalOutputs:true}:{}),
@@ -1211,6 +1219,16 @@ export function project3516MaintenanceStatus(raw){
   return {...out,status:'STATE_UNKNOWN',code:'W04_3516_IDENTITY_UNVERIFIED'};
  return out;
 }
+export function project4938MaintenanceStatus(raw){
+ const out=projectFixedMaintenanceStatus(raw,{requestId:TARGET4938,
+  schema:'ZGMINI_W04_4938_MAINTENANCE_READONLY_V1',codePrefix:'W04_4938'});
+ if(out.status==='READ_ONLY_OBSERVED'&&
+  (out.actualControllerSha!==CONTROLLER4938||
+   out.historicalRequest?.postIssueNumber!==POST4938||
+   out.recoveryEvidence?.postIssueNumber!==POST4938))
+  return {...out,status:'STATE_UNKNOWN',code:'W04_4938_IDENTITY_UNVERIFIED'};
+ return out;
+}
 // Compare only the exact #2960 approved protected snapshot, never dump its
 // file hashes, local paths, secrets or current operating configuration.
 // Null means the baseline/current observation cannot be compared, not drift.
@@ -1286,6 +1304,11 @@ export function assess3516OriginalLeaseLineage(ledger,owner,marker){
  return assessFixedOriginalLeaseLineage(ledger,owner,marker,{
   requestId:TARGET3516,issueNumber:3516,postIssueNumber:3519,
   targetSha:CONTROLLER3516});
+}
+export function assess4938OriginalLeaseLineage(ledger,owner,marker){
+ return assessFixedOriginalLeaseLineage(ledger,owner,marker,{
+  requestId:TARGET4938,issueNumber:4938,postIssueNumber:POST4938,
+  targetSha:CONTROLLER4938});
 }
 /** Only exact #3409 intake pause windows; never raw backlog or credentials. */
 export function project3409PauseWindows(backlog){
@@ -1436,6 +1459,112 @@ function inspect3409MaintenanceStatusReadonly(){
 }
 
 // Installed-target and lease CAS only. No mutation or generic request path.
+
+function inspect4938SnapshotIntegrityReadonly(){
+ const unknown={status:'STATE_UNKNOWN',code:'W04_4938_SNAPSHOT_UNVERIFIED',
+  snapshotHostMatchesLedger:null,snapshotFilesVerified:null,snapshotFileCount:null,
+  previousHostMatchesSnapshot:null};
+ const control='E:/ZGmini/automation/pc-control';
+ const backup=path.join(control,'backups','controller-update-'+TARGET4938);
+ try{
+  const snap=readFixedReadonlyBytes(path.join(backup,'snapshot/host.json'),
+   {verifiedRoot:control,minBytes:1,maxBytes:65536});
+  const previous=readFixedReadonlyBytes(path.join(backup,'previous-host.json'),
+   {verifiedRoot:control,minBytes:1,maxBytes:65536});
+  const ledger=readFixedReadonlyBytes(
+   'E:/ZGmini/automation/pc-maintenance/ledger/'+TARGET4938+'.json',
+   {verifiedRoot:'E:/ZGmini/automation/pc-maintenance',minBytes:1,maxBytes:131072});
+  if(!snap.ok||!previous.ok||!ledger.ok)return unknown;
+  const host=JSON.parse(snap.bytes.toString('utf8'));
+  const journal=JSON.parse(ledger.bytes.toString('utf8'));
+  const files=host?.controllerFiles;
+  if(host?.controllerSourceSha!==BEFORE4938||
+    journal?.installedShaBefore!==BEFORE4938||
+    !files||typeof files!=='object'||Array.isArray(files)||
+    Object.keys(files).length<5||Object.keys(files).length>160)
+   return {...unknown,code:'W04_4938_SNAPSHOT_IDENTITY_DRIFT'};
+  let verified=0;
+  for(const [rel,sha] of Object.entries(files)){
+   if(!/^(?:controller\/[a-z0-9-]+\.mjs|config\/operations\.json)$/.test(rel)||
+      !/^[a-f0-9]{64}$/.test(sha))
+    return {...unknown,code:'W04_4938_SNAPSHOT_MANIFEST_INVALID'};
+   const file=readFixedReadonlyBytes(path.join(backup,'snapshot',rel),
+    {verifiedRoot:control,minBytes:1,maxBytes:2097152});
+   if(!file.ok||createHash('sha256').update(file.bytes).digest('hex')!==sha)
+    return {...unknown,code:'W04_4938_SNAPSHOT_FILE_HASH_MISMATCH'};
+   verified++;
+  }
+  return {status:'READ_ONLY_OBSERVED',code:'W04_4938_SNAPSHOT_BYTES_VERIFIED',
+   snapshotHostMatchesLedger:true,snapshotFilesVerified:verified===Object.keys(files).length,
+   snapshotFileCount:verified,
+   previousHostMatchesSnapshot:previous.bytes.equals(snap.bytes),
+   snapshotSourceSha:host.controllerSourceSha};
+ }catch{return unknown;}
+}
+function inspect4938MaintenanceStatusReadonly(){
+ try{
+  const automation=collectAutomationStatus(['--request-id',TARGET4938]);
+  const observed=project4938MaintenanceStatus(automation);
+  const recoveryCas=inspectFixedRecoveryCasReadonly(TARGET4938,
+   assess4938OriginalLeaseLineage,BEFORE4938);
+  const backup=inspect4938SnapshotIntegrityReadonly();
+  if(observed.status!=='READ_ONLY_OBSERVED')
+   return {...observed,recoveryCas,backup};
+  const control='E:/ZGmini/automation/pc-control';
+  const protectedFile=path.join(control,'backups',
+   'controller-update-'+TARGET4938,'PROTECTED_BEFORE.json');
+  let unchanged=null,differenceClass='UNVERIFIED';
+  try{
+   const saved=readFixedReadonlyBytes(protectedFile,
+    {verifiedRoot:control,minBytes:1,maxBytes:65536});
+   if(saved.ok===true){
+    const baseline=JSON.parse(saved.bytes.toString('utf8'));
+    const current=protectedSnapshot();
+    unchanged=compare2960ProtectedBaseline(baseline,current);
+    differenceClass=classify2960ProtectionDifference(baseline,current);
+   }
+  }catch{/* Missing or changed protection evidence remains unknown. */}
+  const supervisor=automation.supervisor??null;
+  return {...observed,
+   protectedStateUnchanged:unchanged,
+   protectedDifferenceClass:differenceClass,
+   recoveryCas,backup,
+   runtime:{
+    state:automation.runtimeState??'UNVERIFIED',
+    localControllerState:automation.localControllerState??'UNVERIFIED',
+    maintenanceFilesVerified:automation.maintenanceFilesVerified===true,
+    controllerFilesVerified:automation.runtimeSignals?.controllerFilesVerified===true,
+    workflowState:automation.workflowState??'UNVERIFIED',
+    supervisor:supervisor?{
+     mode:supervisor.mode??null,
+     identityVerified:supervisor.identityVerified===true,
+     ownerProcessAlive:supervisor.ownerProcessAlive===true,
+     heartbeatFresh:supervisor.heartbeatFresh===true,
+     childrenVerified:supervisor.childrenVerified===true,
+     childCount:supervisor.childCount??null
+    }:null,
+    runners:Array.isArray(automation.runners)?automation.runners.map(x=>({
+     name:x.name,registration:x.registration,status:x.status,busy:x.busy,
+     routeLabelState:x.routeLabelState,
+     assignmentCandidateAtObservation:x.assignmentCandidateAtObservation
+    })):null
+   },
+   backlogReconciled:observed.recoveryEvidence?.backlog?.file==='PRESENT'&&
+    Number.isSafeInteger(observed.recoveryEvidence.backlog.windows)&&
+    observed.recoveryEvidence.backlog.windows>0&&
+    observed.recoveryEvidence.backlog.openWindows===0
+  };
+ }catch{return {...project4938MaintenanceStatus(null),
+  recoveryCas:{status:'UNVERIFIED',code:'W04_4938_READBACK_FAILED',
+   leaseLineageCorrelated:null,ownerAlive:null,casDigests:null,recoveryEligible:false},
+  backup:inspect4938SnapshotIntegrityReadonly()};}
+}
+export function compact4938ProcessResult(base,status){
+ return {...base,observedAtUtc:new Date().toISOString(),
+  status:status?.status==='READ_ONLY_OBSERVED'?'PASS':'PARTIAL',
+  code:status?.code??'W04_4938_EVIDENCE_INCOMPLETE',
+  w04938MaintenanceStatus:status??project4938MaintenanceStatus(null)};
+}
 function inspect3516MaintenanceStatusReadonly(){
  try{
   const observed=project3516MaintenanceStatus(
@@ -3481,6 +3610,8 @@ export function collect(role,ctx,env=process.env){
  }
  if(ctx.w043516MaintenanceStatus===true)
   return compact3516ProcessResult(base,inspect3516MaintenanceStatusReadonly());
+ if(ctx.w04938MaintenanceStatus===true)
+  return compact4938ProcessResult(base,inspect4938MaintenanceStatusReadonly());
  if(ctx.d05WriterCheckpoint===true)
   return compactD05WriterResult(base,inspectD05WriterCheckpointReadonly());
  if(ctx.d05PrivateFinalReceipt===true){
@@ -3557,6 +3688,18 @@ export function toText(r){
    's6PredrainQueued='+(r.s6PredrainInputs.workflowCounts.queued??'UNKNOWN'),
    's6PredrainWaiting='+(r.s6PredrainInputs.workflowCounts.waiting??'UNKNOWN'),
    's6PredrainClear='+(r.s6PredrainInputs.inputClearAtObservation??'UNKNOWN')]:[]),
+  ...(r.w04938MaintenanceStatus?[
+   'w04938Status='+r.w04938MaintenanceStatus.status,
+   'w04938HistoricalPhase='+(r.w04938MaintenanceStatus.historicalRequest?.phase??'UNKNOWN'),
+   'w04938LeaseHeld='+(r.w04938MaintenanceStatus.recoveryEvidence?.leaseHeld??'UNKNOWN'),
+   'w04938RecoveryRequired='+(r.w04938MaintenanceStatus.recoveryEvidence?.recoveryRequired??'UNKNOWN'),
+   'w04938LeaseLineage='+(r.w04938MaintenanceStatus.recoveryCas?.status??'UNVERIFIED'),
+   'w04938OwnerAlive='+(r.w04938MaintenanceStatus.recoveryCas?.ownerAlive??'UNKNOWN'),
+   'w04938ProtectedState='+(r.w04938MaintenanceStatus.protectedStateUnchanged??'UNVERIFIED'),
+   'w04938Workflow='+(r.w04938MaintenanceStatus.runtime?.workflowState??'UNVERIFIED'),
+   'w04938SupervisorChildrenVerified='+(r.w04938MaintenanceStatus.runtime?.supervisor?.childrenVerified??'UNKNOWN'),
+   'w04938RunnerCount='+(r.w04938MaintenanceStatus.runtime?.runners?.length??'UNKNOWN'),
+   'w04938SnapshotFilesVerified='+(r.w04938MaintenanceStatus.backup?.snapshotFilesVerified??'UNKNOWN')]:[]),
   ...(r.w043516MaintenanceStatus?[
    'w043516Status='+r.w043516MaintenanceStatus.status,
    'w043516HistoricalPhase='+(r.w043516MaintenanceStatus.historicalRequest?.phase??'UNKNOWN'),
