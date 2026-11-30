@@ -281,8 +281,13 @@ test('event gate protects repository, branch, schedule and actor',()=>{
   assert.throws(()=>validateScoutEvent({...event,schedule:'* * * * *'},env),/SCHEDULE_STOP/);
   assert.throws(()=>validateScoutEvent(event,{...env,GITHUB_REF:'refs/heads/dev'}),/MAIN_REF_STOP/);
   assert.throws(()=>validateScoutEvent({...event,repository:{full_name:REPO,private:false}},env),/SCOPE_STOP/);
-  assert.doesNotThrow(()=>validateScoutEvent({repository:event.repository,sender:{login:OWNER,id:327938088}},
+  const dispatch={repository:event.repository,sender:{login:OWNER,id:327938088}};
+  assert.doesNotThrow(()=>validateScoutEvent(dispatch,
     {...env,GITHUB_EVENT_NAME:'workflow_dispatch',GITHUB_ACTOR:OWNER,GITHUB_ACTOR_ID:'327938088'}));
+  assert.throws(()=>validateScoutEvent(dispatch,
+    {...env,GITHUB_EVENT_NAME:'workflow_dispatch',GITHUB_ACTOR:OWNER}),/DISPATCH_STOP/);
+  assert.throws(()=>validateScoutEvent(dispatch,
+    {...env,GITHUB_EVENT_NAME:'workflow_dispatch',GITHUB_ACTOR:OWNER,GITHUB_ACTOR_ID:'1'}),/DISPATCH_STOP/);
 });
 test('new workflow uses existing isolated runner with bounded permissions',()=>{
   const s=readFileSync(new URL('../.github/workflows/agent-handoff-proactive-diagnostics.yml',import.meta.url),'utf8');
