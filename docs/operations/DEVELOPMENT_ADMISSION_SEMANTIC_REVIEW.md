@@ -152,6 +152,12 @@ Two additional Main workflows account for the increase to 82 workflows / 102 Job
 
 These Jobs do not change the existing Private-only or Mixed disposition counts. They add one Public-guard hosted observer and one Job with no Private predicate.
 
+### P2 — Writer B failure intake event-only gate
+
+The Writer B Failure Intake workflow has only a `workflow_run` trigger. Three Job-level conditions nevertheless contained an unused `workflow_dispatch` alternative, despite the producer requiring `GITHUB_EVENT_NAME=workflow_run` and reading the source `workflow_run` payload. Removed those unreachable alternatives. The actual completed-run admission remains unchanged: fixed Writer B source workflow ID `409924452`, `issues` event, Main branch, fixed Owner actor/repository IDs, attempt 1, opt-in variable, and independent producer receipt/manifest validation. The three Jobs remain self-hosted and opt-in; no new dispatch or operational effect is enabled.
+
+`tests/shared-resource-controller-independent.test.mjs` now asserts that the Writer B intake workflow contains no `workflow_dispatch` reference, while preserving the separately supported one-case manual recovery path in the PC Failure Intake workflow.
+
 ### P2 negative-contract coverage
 
 A dedicated Hosted regression now enumerates the current Mixed Job blocks and verifies the per-Job Private/Public split, exact Owner or Bot provenance pins, absence of PR-trigger admission, and the two special source validators. The Public Event Negative Contract CI watches all Workflow YAML changes and the validator/test paths. This is source-level admission parity; it does not simulate self-hosted execution or replace a future exact per-effect acceptance test.
