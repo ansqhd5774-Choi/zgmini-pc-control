@@ -260,7 +260,7 @@ test('refresh preflight uses the operating Runner only for local reads and hoste
  const preflightJob=refreshWorkflowSource.slice(preflightStart,hostedStart);
  const hostedJob=refreshWorkflowSource.slice(hostedStart);
  assert.ok(preflightJob.includes('runs-on: [self-hosted, Windows, X64, zgmini-pc-control, zgmini-seat-06]'));
- assert.match(preflightJob,/shell: pwsh/);
+ assert.match(preflightJob,/shell: powershell/);
  assert.ok(preflightJob.includes('$actualHost = [Environment]::MachineName.ToUpperInvariant()'));
  assert.ok(preflightJob.includes("$actualHost -ne 'PC'"));
  assert.doesNotMatch(preflightJob,/%COMPUTERNAME%/);
