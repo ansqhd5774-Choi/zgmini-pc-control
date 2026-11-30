@@ -76,10 +76,25 @@ function assertExactAces(actual,expected){
  return Array.isArray(actual)&&uniqueSorted(actual).join('\n')===uniqueSorted(expected).join('\n')
   &&actual.length===expected.length;
 }
-function querySingle(target,expected,spawn,io){
- const absolute=path.resolve(target),stat=io.lstatSync(absolute);
- if(stat.isSymbolicLink()||(!stat.isDirectory()&&!stat.isFile()))throw Error('ACL_TARGET_TYPE_INVALID');
- const known=new Map([[normalize(absolute),{nativePath:absolute,directory:stat.isDirectory()}]]);
+function identityOf(target,io){
+ const absolute=path.resolve(target),st=io.lstatSync(absolute);
+ if(st.isSymbolicLink()||(!st.isDirectory()&&!st.isFile()))throw Error('ACL_TARGET_TYPE_INVALID');
+ if(!Number.isFinite(st.dev)||!Number.isFinite(st.ino)||st.ino<=0
+  ||!Number.isFinite(st.mode)||!Number.isFinite(st.size)
+  ||!Number.isFinite(st.mtimeMs)||!Number.isFinite(st.birthtimeMs))
+  throw Error('ACL_FILE_ID_UNAVAILABLE');
+ return {path:absolute,directory:st.isDirectory(),dev:st.dev,ino:st.ino,mode:st.mode,
+  size:st.size,mtimeMs:st.mtimeMs,birthtimeMs:st.birthtimeMs};
+}
+function sameIdentity(a,b){
+ return normalize(a.path)===normalize(b.path)&&a.directory===b.directory
+  &&a.dev===b.dev&&a.ino===b.ino&&a.mode===b.mode&&a.size===b.size
+  &&a.mtimeMs===b.mtimeMs&&a.birthtimeMs===b.birthtimeMs;
+}
+function querySingle(target,expected,spawn,io,expectedKind){
+ const absolute=path.resolve(target),identity=identityOf(absolute,io);
+ if(expectedKind&&identity.directory!==(expectedKind==='directory'))throw Error('ACL_TARGET_TYPE_INVALID');
+ const known=new Map([[normalize(absolute),{nativePath:absolute,directory:identity.directory}]]);
  const output=spawn('C:/Windows/System32/icacls.exe',[absolute],{
   encoding:'utf8',windowsHide:true,timeout:10000,maxBuffer:32768
  });
@@ -199,15 +214,18 @@ export function inspectApprovedMaintenanceAcl({
     kind:object.directory?'directory':'file',aces});
   }
   const boundary=path.resolve(rootPath,'..','..');
-  const boundaryAces=querySingle(boundary,baseline.rules.zgminiBoundary.aces,spawn,io);
+  const startupPathRows=startupDirectories(startupPath);
+  const guardedTargets=[boundary,...startupPathRows,startupPath];
+  const guardedIdentities=guardedTargets.map(target=>identityOf(target,io));
+  const boundaryAces=querySingle(boundary,baseline.rules.zgminiBoundary.aces,spawn,io,'directory');
 
   const startupRows=[];
   const ancestorAces=baseline.rules.startupAncestorDirectory.aces;
-  for(const dir of startupDirectories(startupPath)){
-   const aces=querySingle(dir,ancestorAces,spawn,io);
+  for(const dir of startupPathRows){
+   const aces=querySingle(dir,ancestorAces,spawn,io,'directory');
    startupRows.push({path:dir,kind:'directory',aces});
   }
-  const startupFileAces=querySingle(startupPath,baseline.rules.startupFile.aces,spawn,io);
+  const startupFileAces=querySingle(startupPath,baseline.rules.startupFile.aces,spawn,io,'file');
   startupRows.push({path:startupPath,kind:'file',aces:startupFileAces});
 
   const ownerTargets=baseline.ownerScope.maintenancePaths.map(rel=>rel==='.'?rootPath:path.join(rootPath,rel));
@@ -230,18 +248,21 @@ export function inspectApprovedMaintenanceAcl({
    if(!assertExactAces(finalParsed.get(key),parsed.get(key)))
     throw Error('ACL_TREE_DACL_CHANGED_DURING_OBSERVATION');
   }
-  const finalBoundaryAces=querySingle(boundary,baseline.rules.zgminiBoundary.aces,spawn,io);
+  const finalBoundaryAces=querySingle(boundary,baseline.rules.zgminiBoundary.aces,spawn,io,'directory');
   if(!assertExactAces(finalBoundaryAces,boundaryAces))
    throw Error('ACL_BOUNDARY_DACL_CHANGED_DURING_OBSERVATION');
   for(const row of startupRows){
    const expected=row.kind==='file'?baseline.rules.startupFile.aces:baseline.rules.startupAncestorDirectory.aces;
-   const finalAces=querySingle(row.path,expected,spawn,io);
+   const finalAces=querySingle(row.path,expected,spawn,io,row.kind);
    if(!assertExactAces(finalAces,row.aces))
     throw Error('ACL_STARTUP_DACL_CHANGED_DURING_OBSERVATION');
   }
   const finalOwners=ownerTargets.map(target=>readOwnerSid(target,spawn,io));
   if(finalOwners.some(sid=>sid!==baseline.ownerScope.ownerSid))
    throw Error('ACL_OWNER_POLICY_MISMATCH');
+  const finalGuardedIdentities=guardedTargets.map(target=>identityOf(target,io));
+  if(guardedIdentities.some((identity,index)=>!sameIdentity(identity,finalGuardedIdentities[index])))
+   throw Error('ACL_SINGLE_TARGET_CHANGED_DURING_OBSERVATION');
   const fingerprint=buildFingerprint(treeRows,{
    boundary:baseline.rules.zgminiBoundary.aces,startup:startupRows,owners
   });
@@ -258,7 +279,8 @@ export function inspectApprovedMaintenanceAcl({
   return result(code==='ACL_TARGET_POLICY_MISMATCH'||code==='ACL_UNRECOGNIZED_ACE'
    ||code==='ACL_UNEXPECTED_OR_DUPLICATE_OBJECT'||code==='ACL_ORPHAN_ACE_LINE'
    ||code==='ACL_TREE_REPARSE_OR_SPECIAL_FILE'||code==='ACL_TREE_DUPLICATE_PATH'
-   ||code==='ACL_TREE_CHANGED_DURING_OBSERVATION'||code==='ACL_TREE_DACL_CHANGED_DURING_OBSERVATION'
+   ||code==='ACL_TREE_CHANGED_DURING_OBSERVATION'||code==='ACL_SINGLE_TARGET_CHANGED_DURING_OBSERVATION'
+   ||code==='ACL_TREE_DACL_CHANGED_DURING_OBSERVATION'
    ||code==='ACL_BOUNDARY_DACL_CHANGED_DURING_OBSERVATION'||code==='ACL_STARTUP_DACL_CHANGED_DURING_OBSERVATION'
    ||code==='ACL_OWNER_POLICY_MISMATCH'||code==='CURRENT_USER_SID_MISMATCH'
    ?'ACL_POLICY_MISMATCH':'ACL_QUERY_UNAVAILABLE',code);
