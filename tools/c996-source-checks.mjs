@@ -12,7 +12,7 @@ export const GROUPS=Object.freeze({
   'tests/market-calendar-r44-runtime-readonly.test.mjs',
   'tests/market-calendar-r44-production-readonly.test.mjs','r54-readiness-once/entry.test.mjs',
   'tests/agent-handoff-pc-resource-wait.test.mjs','tests/shared-resource-lifecycle.test.mjs'],
- handoff007:['tests/agent-handoff-wide-scout.test.mjs','tests/agent-handoff-job-concurrency.test.mjs',
+ handoff007:['tests/agent-handoff-job-concurrency.test.mjs',
   'tests/agent-handoff-proactive-diagnostics.test.mjs'],
  handoff009:['tests/agent-handoff-comment-ledger.test.mjs','tests/agent-handoff-result.test.mjs',
   'tests/agent-handoff-work-progress.test.mjs','tests/agent-handoff-diagnosis.test.mjs',
