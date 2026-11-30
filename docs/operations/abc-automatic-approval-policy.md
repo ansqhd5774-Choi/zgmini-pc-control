@@ -156,3 +156,32 @@ The C-AUTO contract has two temporally separate evidence phases:
 - **Post-execution verification:** readback is collected only after the effect has run. It reports VERIFIED, FAILED, or NOT_OBSERVED; it is not a preflight input and cannot be required to decide whether the operation may start.
 
 A failed or missing post-execution readback quarantines the consumed one-shot operation for evidence/recovery. It does not authorize retry, replay, or a second execution. The admission classifier remains a bounded eligibility decision only; it is not connected to runtime dispatch by this change. No active C-AUTO entry is created or enabled.
+
+## Live admission consumer audit — 2026-12-01
+
+The classifier is not itself an execution engine. Existing A/B/C admission consumers retain their own source, host, manifest, lease and effect checks. The policy is an eligibility decision inside those existing boundaries.
+
+### A — registered read-only admission
+
+- Public transport/advisory: `.github/workflows/pc-job.yml`, Job `public-approved-a`, step `Record installed A approval advisory (non-authoritative)`.
+- Existing execution authority: `controller/entry.mjs` `main` validates the Owner-authenticated Issue contract and registered A operation; it explicitly rejects non-A/publicly unsupported effects before `executeJob`.
+- Runtime controls: `controller/engine.mjs` `executeJob` validates the installed policy, request identity, request/seat/resource leases and fixed operation metadata before Worker spawn.
+- The A advisory output is non-authoritative (`advisoryOnly=true`, `executionAuthorized=false`) and must not bypass the existing Controller path.
+- Acceptance remains incomplete until a naturally occurring Owner-authenticated `issues` event produces the installed-host advisory receipt. Synthetic events and replay are prohibited.
+
+### B — existing Owner-approved one-shot admission
+
+Two separate layers must not be conflated:
+
+1. **Request publication:** `tools/maintenance-request.mjs` `submitExistingControllerApprovalFromCi` checks the existing approved manifest bytes, installed/public policy pins, exact target and request envelope, merged approval provenance, exact source CI evidence and a durable effect receipt before the only Issue POST. A repeated event reuses a verified original receipt or returns `STATE_UNKNOWN`; it does not post again.
+2. **Operating receiver:** `tools/maintenance-agent.mjs` `processIssue` validates the exact approved manifest/request, verifies public V2 one-effect policy where applicable, claims the effect atomically with `claimControllerEffect`, and packages the original approved bytes before updater execution. A second request ID for the same installed-to-target effect is suppressed. Public B remains held unless the installed V2 exact-effect grant and its matching CI receipt are verified.
+
+The B classifier's `existingOwnerApprovedManifest` is intentionally mandatory. It means the existing authorization may be processed automatically; it does not mean an unapproved draft, new target, expanded permission, or a second effect can be promoted automatically. Lock/lease, backup, one-shot and receipt checks remain separate runtime conditions and cannot be asserted by a CI observer that has not observed them.
+
+### C — no active candidate
+
+Main currently has no live C-grade operation in the 68-operation registry. Historical completed #4263 and the explicitly deferred #905c candidate do not qualify. Keep the active C-AUTO allowlist empty until a new exact, pre-authorized, not-consumed runbook is evidenced.
+
+### Classifier regression contract
+
+The B unit test independently denies each of the ten required facts: existing Owner-approved manifest, exact request, exact effect, exact target, source-hash match, policy match, lock/lease preflight, backup preflight, one-shot bound and durable receipt. A single false fact must return `DENY` with `executionCount=0`. A positive result is only `AUTO_APPROVE` for the exact already-approved one-shot scope; it does not mint an approval or bypass the receiver.
