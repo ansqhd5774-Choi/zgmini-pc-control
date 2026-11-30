@@ -16,7 +16,7 @@ export function validateRequest(v, identity) {
 }
 export function assessResult(request, result, context) {
   const unknown = code => ({status:'UNKNOWN',code,executionAuthorized:false});
-  if (!validateRequest(request,context) || context?.readerVerified !== true)
+  if (!validateRequest(request,context) || request.operation !== 'operating-policy-cas-readonly' || context?.readerVerified !== true)
     return unknown('IDENTITY_UNVERIFIED');
   if (!exact(result,['schema','requestId','observedAtMs','manifestMatches','runtimeMatches','startupMatches','receiverVerified','leaseClear','recoveryClear','operationalWrites']) ||
       result.schema !== RESULT_SCHEMA || result.requestId !== request.requestId ||
