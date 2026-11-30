@@ -29,9 +29,13 @@ function uploadFailure(code){return Object.assign(Error(code),{code});}
  */
 export async function uploadVerifiedReportPairAtomic({api,repository,runId,attempt,seat,json,txt,
  wait=ms=>new Promise(resolve=>setTimeout(resolve,ms)),maxRefRetries=3}){
- const repoParts=typeof repository==='string'?repository.split('/'):[];
-    !/^\\d{1,20}$/.test(String(runId??''))||
-    !(String(attempt??'').length>=1&&String(attempt).length<=3&&[...String(attempt)].every(c=>c>='0'&&c<='9'))||!['1','2','3','4','5','6'].includes(String(seat))||
+ const repoParts=typeof repository==='string'?repository.split('/') : [];
+ const runText=String(runId??''),attemptText=String(attempt??'');
+ const safePart=value=>typeof value==='string'&&/^[A-Za-z0-9_.-]+$/.test(value);
+ if(repoParts.length!==2||!repoParts.every(safePart)||
+    runText.length<1||runText.length>20||![...runText].every(c=>c>='0'&&c<='9')||
+    attemptText.length<1||attemptText.length>3||![...attemptText].every(c=>c>='0'&&c<='9')||
+    !['1','2','3','4','5','6'].includes(String(seat))||
     typeof json!=='string'||typeof txt!=='string'||
     !Number.isInteger(maxRefRetries)||maxRefRetries<1||maxRefRetries>5)
   throw uploadFailure('REPORT_GIT_ATOMIC_INPUT_INVALID');
