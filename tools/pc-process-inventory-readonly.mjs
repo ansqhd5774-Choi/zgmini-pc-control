@@ -835,7 +835,8 @@ export function authenticateProcess(event,env,role){
  if(!raw||(!basic&&!withJobs&&!withW05)||
    raw.schema!==SCHEMA||raw.operation!==ROLE_OPERATION||raw.role!==role||
    (withJobs&&role!=='operating')||
-   (withW05&&!acceptedProbe))
+   (withW05&&!acceptedProbe)||
+   (is4938&&(event?.issue?.number!==4938||raw.requestId!==TARGET4938)))
   fail('REQUEST_SCOPE_INVALID');
  const runnerJobRefs=withJobs?validateRunnerJobRefs(raw.runnerJobRefs):null;
  const normalized=structuredClone(event);
