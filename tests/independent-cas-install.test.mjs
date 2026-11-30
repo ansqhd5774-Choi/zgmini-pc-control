@@ -263,6 +263,8 @@ test('refresh preflight uses the operating Runner only for local reads and hoste
  assert.match(preflightJob,/shell: powershell/);
  assert.ok(preflightJob.includes('$actualHost = [Environment]::MachineName.ToUpperInvariant()'));
  assert.ok(preflightJob.includes("$actualHost -ne 'PC'"));
+ assert.ok(preflightJob.includes("throw 'SINGLE_PC_IDENTITY_STOP'"));
+ assert.doesNotMatch(preflightJob,/shell: pwsh/);
  assert.doesNotMatch(preflightJob,/%COMPUTERNAME%/);
  assert.match(preflightJob,/ZGMINI_JOB_RUNNER.*zgmini-pc-06/);
  assert.match(preflightJob,/id: operating-seat/);
