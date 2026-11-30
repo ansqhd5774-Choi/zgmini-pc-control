@@ -259,11 +259,11 @@ test('refresh preflight uses the operating Runner only for local reads and hoste
  assert.ok(preflightStart>=0&&hostedStart>preflightStart);
  const preflightJob=refreshWorkflowSource.slice(preflightStart,hostedStart);
  const hostedJob=refreshWorkflowSource.slice(hostedStart);
- assert.match(preflightJob,/runs-on: \\[self-hosted, Windows, X64, zgmini-pc-control, zgmini-seat-06\\]/);
+ assert.ok(preflightJob.includes('runs-on: [self-hosted, Windows, X64, zgmini-pc-control, zgmini-seat-06]'));
  assert.match(preflightJob,/COMPUTERNAME.*PC/);
  assert.match(preflightJob,/ZGMINI_JOB_RUNNER.*zgmini-pc-06/);
  assert.match(preflightJob,/id: operating-seat/);
- assert.match(preflightJob,/steps\\.operating-seat\\.outcome == 'success'/);
+ assert.ok(preflightJob.includes("steps.operating-seat.outcome == 'success'"));
  assert.match(preflightJob,/timeout-minutes: 5/);
  assert.match(preflightJob,/permissions:\s*\n\s+contents:\s*read/);
  assert.doesNotMatch(preflightJob,/issues:\s*write/);
