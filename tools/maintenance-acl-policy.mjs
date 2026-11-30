@@ -114,11 +114,12 @@ function startupDirectories(startupPath){
 }
 function parseWhoamiUser(output){
  if(typeof output!=='string')throw Error('CURRENT_USER_OUTPUT_INVALID');
- const rows=output.split(/\r?\n/).map(line=>line.trim()).filter(Boolean)
-  .map(line=>line.split(/\s+/))
-  .filter(parts=>parts.length>=2&&/^S-1-\d+(?:-\d+)+$/.test(parts[parts.length-1]));
+ const candidates=output.split(/\r?\n/).map(line=>line.trim()).filter(line=>
+  line.includes('\\')||/S-1-\d/.test(line));
+ const rows=candidates.map(line=>line.split(/\s+/));
  if(rows.length!==1||rows[0].length!==2
-  ||rows[0][0]!==baseline.approvedBy||rows[0][1]!==baseline.approvedBySid)
+  ||rows[0][0]!==baseline.approvedBy||rows[0][1]!==baseline.approvedBySid
+  ||!/^S-1-\d+(?:-\d+)+$/.test(rows[0][1]))
   throw Error('CURRENT_USER_SID_MISMATCH');
  return {user:rows[0][0],sid:rows[0][1]};
 }
@@ -130,6 +131,9 @@ function readOwnerSid(target,spawn,io){
   ['//NoLogo',OWNER_SID_HELPER_PATH,path.resolve(target)],{
    encoding:'utf8',windowsHide:true,timeout:15000,maxBuffer:32768
   });
+ const helperAfter=io.readFileSync(OWNER_SID_HELPER_PATH);
+ if(sha256(helperAfter)!==PINNED_OWNER_SID_HELPER_SHA256)
+  throw Error('ACL_OWNER_HELPER_CHANGED_DURING_OBSERVATION');
  if(typeof output!=='string')throw Error('ACL_OWNER_SID_OUTPUT_INVALID');
  const lines=output.split(/\r?\n/).map(line=>line.trim()).filter(Boolean);
  if(lines.length!==1)throw Error('ACL_OWNER_SID_OUTPUT_INVALID');
