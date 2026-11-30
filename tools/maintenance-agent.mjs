@@ -1359,7 +1359,7 @@ export function createMaintenanceAgent({
       }
     }
 
-    let approvedBytes,approved,preflight,installedSha;
+    let approvedBytes,approved,preflight,installedSha,prevalidatedBAdmission=null;
     try{
       approvedBytes=await manifestBytes(request);
       if(repositoryVisibility==='PUBLIC'&&!publicOwnerVerified){
@@ -1396,9 +1396,15 @@ export function createMaintenanceAgent({
         :request.operation==="employment-r6-host-register"
         ?validateR6HostRegistrationRequest(request,approvedBytes,args)
         :validateUpdateRequest(request,approvedBytes,args);
-      if(publicOwnerVerified&&!buildMaintenanceBAdmissionEvidence({request,approved,approvedBytes,issue,
-        repositoryVisibility,publicOwnerVerified,preflight,installedSha}).boundedPolicyMatch)
-        throw coded('PUBLIC_B_EFFECT_SEPARATE_AUTH_REQUIRED');
+      if(publicOwnerVerified&&request.operation==='controller-update'){
+        // Reuse this receiver-validated evidence in the following B admission
+        // phase. Rebuilding it would re-hash the same manifest and re-evaluate
+        // the same exact request/effect/target checks without a new observation.
+        prevalidatedBAdmission=buildMaintenanceBAdmissionEvidence({request,approved,approvedBytes,issue,
+          repositoryVisibility,publicOwnerVerified,preflight,installedSha});
+        if(!prevalidatedBAdmission.boundedPolicyMatch)
+          throw coded('PUBLIC_B_EFFECT_SEPARATE_AUTH_REQUIRED');
+      }
     }catch(error){
       const code=safeCode(error?.code??error?.message);
       const blocked=claim(request,issue,fingerprint,bodyDigest);
@@ -1415,7 +1421,7 @@ export function createMaintenanceAgent({
     // previously authorized effect boundary; this is not a new grant.
     let bAdmission=null;
     if(request.operation==='controller-update'){
-      const candidate=buildMaintenanceBAdmissionEvidence({request,approved,approvedBytes,issue,
+      const candidate=prevalidatedBAdmission??buildMaintenanceBAdmissionEvidence({request,approved,approvedBytes,issue,
         repositoryVisibility,publicOwnerVerified,ciPolicy,ciAuthorization,preflight,installedSha});
       // Only the predeclared Controller-only selective subset is automatic.
       // Other already-authorized B purposes retain their existing explicit
