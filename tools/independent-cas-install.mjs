@@ -240,6 +240,7 @@ export async function main(args=process.argv.slice(2),candidateEvidence={}){
  if(process.platform==='win32'&&args.length===1&&args[0]==='--prepare-writer-refresh-candidate'&&process.env.GITHUB_ACTIONS==='true'){
   try{candidatePreflightContext=validateCandidateRefreshPreflightEvent({event:load(process.env.GITHUB_EVENT_PATH),env:process.env,candidate:candidateEvidence.candidate,approvalComment:candidateEvidence.approvalComment});}catch{}
  }
+ if(args[0]==='--prepare-writer-refresh-candidate')need(candidatePreflightContext!==null,'INSTALL_CANDIDATE_PREFLIGHT_EVENT_DENIED');
  need(process.platform==='win32'&&(operatorSession||preflightContext!==null||candidatePreflightContext!==null),'INSTALL_OPERATOR_ONLY');
  need(git(['remote','get-url','origin']).toString().trim().replace(/\.git$/,'')==='https://github.com/ansqhd5774-Choi/zgmini-pc-control','INSTALL_REPO_MISMATCH');
  if(args.length===1&&args[0]==='--prepare'){

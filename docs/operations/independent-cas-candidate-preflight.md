@@ -21,3 +21,24 @@ This pure contract correlates one immutable Main Candidate with one fresh read-o
 - All checks valid: POLICY_ADMITTED.
 
 POLICY_ADMITTED means the update may proceed to the separate local Installer handoff stage. It still sets executionAuthorized=false and installationAuthorized=false. The existing Windows operator-session check, Maintenance Lease, backup/readback, exact CAS, Guardian rotation, recovery journal, and READY2 post-check remain mandatory.
+
+ 
+## Automatic Main Candidate trigger (protected bootstrap path)
+
+The Main Candidate Publisher completion triggers a hosted read-only gate. It verifies the exact
+Publisher Main SHA, Runtime-only scope, and the latest Owner approval/revocation comment on Issue
+#4751. The existing six operating Runner seats are eligible; no isolated Runner is selected.
+Only an eligible candidate schedules the existing Windows operator Runner.
+
+The Runner invokes the existing Installer's separate
+`--prepare-writer-refresh-candidate` command, which reuses the same read-only ready/preimage,
+bundle hash and receipt-path ACL checks. It does not invoke `--apply`, acquire a maintenance
+install lease, write bundle files, rotate Guardian, or modify the installed Controller.
+
+A hosted Publisher records one Candidate-correlated preflight receipt. Duplicate Candidate
+events are suppressed by the Candidate marker. If the operator job does not produce a verified
+PASS payload, the hosted job posts UNKNOWN and never treats it as install permission.
+
+This connector changes protected Installer and Standing Policy source; it remains review-required
+until the protected source change is explicitly reviewed and merged. It does not create the
+Owner's one-time Standing Policy approval comment.

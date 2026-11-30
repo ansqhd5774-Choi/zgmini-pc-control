@@ -41,7 +41,7 @@ async function main(){
   prepared.newModulePresent!==false||prepared.aclWrites!==0)fail('PREFLIGHT_RUNNER_RESULT_MISMATCH');
  const sourceFileHashes={};
  for(const rel of installSourceFiles){
-  const bytes=execFileSync('git',['show',prepared.sourceSha+':'+rel],{encoding:'buffer',windowsHide:true,timeout:30000,maxBuffer:8*1024*1024});
+  const bytes=execFileSync('git',['show',prepared.sourceSha+':'+rel],{windowsHide:true,timeout:30000,maxBuffer:8*1024*1024});
   sourceFileHashes[rel]=hash(bytes);
  }
  const receipt={

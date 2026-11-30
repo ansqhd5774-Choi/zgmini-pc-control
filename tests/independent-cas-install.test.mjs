@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {validateInstallApproval,validateRemoteRefreshApproval,installSourceFiles,main,summarizeReadyPreimageDigests} from '../tools/independent-cas-install.mjs';
+import {validateInstallApproval,validateRemoteRefreshApproval,installSourceFiles,main,summarizeReadyPreimageDigests,validateCandidateRefreshPreflightEvent} from '../tools/independent-cas-install.mjs';
 import {classifyPreflightOutcome,postOnceOrReconcile} from '../tools/independent-cas-refresh-preflight-report.mjs';
 const good=()=>({schema:'ZGMINI_INDEPENDENT_CAS_INSTALL_V1',approved:true,scope:'OPERATOR_WATCHDOG_CAS_READONLY_WITH_ONE_GUARDIAN_ROTATION',sourceSha:'a'.repeat(40),preimageManifestSha256:'b'.repeat(64),preimageSourceSha256:'c'.repeat(64),receiptPathAclSha256:'d'.repeat(64),requestId:'12345678-1234-4234-8234-123456789abc',files:Object.fromEntries(installSourceFiles.map(p=>[p,'e'.repeat(64)]))});
 test('ready preimage digests reuse the exact manifest and Watchdog byte snapshots',()=>{
@@ -300,4 +300,63 @@ test('hosted reporter fallback accepts the exact read-only preflight request sch
 test('16-module refresh approval source contract includes the exact preflight workflow and reporter',()=>{
  assert.ok(installSourceFiles.includes('tools/independent-cas-refresh-preflight-report.mjs'));
  assert.ok(installSourceFiles.includes('.github/workflows/pc-independent-cas-refresh-preflight.yml'));
+});
+
+import {standingPolicyDigest,requiredCandidateWorkflows,candidateSchema,candidateRepository,candidateRepositoryId} from '../tools/independent-cas-candidate.mjs';
+import {standingPolicyTemplate} from '../tools/independent-cas-standing-policy.mjs';
+import {standingPolicyApprovalCommand} from '../tools/independent-cas-candidate-preflight-gate.mjs';
+const candidateSourceSha='a'.repeat(40),candidatePolicyDigest=standingPolicyDigest();
+const candidateSourceId=createHash('sha256').update(String(candidateRepositoryId)+':'+candidateSourceSha+':'+candidatePolicyDigest).digest('hex');
+const candidateForPreflight={schema:candidateSchema,candidateId:candidateSourceId,repository:candidateRepository,
+ repositoryId:candidateRepositoryId,mainCommitSha:candidateSourceSha,
+ policySchema:standingPolicyTemplate.schema,policyVersion:standingPolicyTemplate.version,
+ policyDigest:candidatePolicyDigest,requiredCi:requiredCandidateWorkflows.map((name,i)=>({name,runId:50+i,runAttempt:1})),
+ changedPaths:['tools/independent-cas-writer-observation.mjs'],classification:'WITHIN_STANDING_POLICY_SCOPE',
+ approvalState:'NOT_APPROVED',executionAuthorized:false,installationAuthorized:false,candidateOnly:true};
+const publisherEvent={action:'completed',repository:{full_name:candidateRepository,id:candidateRepositoryId,
+ owner:{id:327938088},private:false},workflow_run:{name:'Independent CAS Main Candidate Publisher',
+ event:'workflow_run',head_branch:'main',head_sha:candidateSourceSha,status:'completed',conclusion:'success',
+ repository:{id:candidateRepositoryId},head_repository:{id:candidateRepositoryId}}};
+const policyApprovalComment={id:551,issue_url:'https://api.github.com/repos/ansqhd5774-Choi/zgmini-pc-control/issues/4751',
+ user:{login:'ansqhd5774-Choi',id:327938088},body:standingPolicyApprovalCommand(candidatePolicyDigest),
+ created_at:new Date().toISOString()};
+const candidateRunnerEnv={GITHUB_ACTIONS:'true',GITHUB_EVENT_NAME:'workflow_run',GITHUB_RUN_ATTEMPT:'1',
+ GITHUB_REPOSITORY:'ansqhd5774-Choi/zgmini-pc-control',
+ GITHUB_WORKFLOW_REF:'ansqhd5774-Choi/zgmini-pc-control/.github/workflows/independent-cas-main-candidate-preflight.yml@refs/heads/main',
+ RUNNER_OS:'Windows',RUNNER_ARCH:'X64',RUNNER_NAME:'zgmini-pc-06'};
+test('candidate preflight Runner accepts only exact Main Candidate Publisher, current policy and Owner approval',()=>{
+ const result=validateCandidateRefreshPreflightEvent({event:publisherEvent,env:candidateRunnerEnv,
+  candidate:candidateForPreflight,approvalComment:policyApprovalComment});
+ assert.deepEqual(result,{candidateId:candidateSourceId,
+  requestId:result.requestId,issueNumber:4751,runnerName:'zgmini-pc-06',
+  sourceSha:candidateSourceSha,approvalCommentId:551});
+ assert.match(result.requestId,/^[a-f0-9-]{36}$/);
+});
+test('candidate preflight Runner rejects non-runtime candidates, policy revocation and wrong event identity',()=>{
+ for(const c of [
+  {...candidateForPreflight,classification:'REVIEW_REQUIRED'},
+  {...candidateForPreflight,policyDigest:'b'.repeat(64)},
+  {...candidateForPreflight,executionAuthorized:true}
+ ])assert.equal(validateCandidateRefreshPreflightEvent({event:publisherEvent,env:candidateRunnerEnv,
+  candidate:c,approvalComment:policyApprovalComment}),null);
+ for(const e of [
+  {...publisherEvent,workflow_run:{...publisherEvent.workflow_run,head_branch:'feature'}},
+  {...publisherEvent,workflow_run:{...publisherEvent.workflow_run,name:'other'}},
+  {...publisherEvent,workflow_run:{...publisherEvent.workflow_run,conclusion:'failure'}}
+ ])assert.equal(validateCandidateRefreshPreflightEvent({event:e,env:candidateRunnerEnv,
+  candidate:candidateForPreflight,approvalComment:policyApprovalComment}),null);
+ assert.equal(validateCandidateRefreshPreflightEvent({event:publisherEvent,
+  env:{...candidateRunnerEnv,RUNNER_NAME:'isolated-runner'},candidate:candidateForPreflight,
+  approvalComment:policyApprovalComment}),null);
+ assert.equal(validateCandidateRefreshPreflightEvent({event:publisherEvent,env:candidateRunnerEnv,
+  candidate:candidateForPreflight,approvalComment:{...policyApprovalComment,user:{login:'other',id:1}}}),null);
+});
+test('Actions cannot invoke the new candidate preflight command without the verified Windows event',async()=>{
+ const prior={actions:process.env.GITHUB_ACTIONS,runner:process.env.RUNNER_NAME};
+ try{process.env.GITHUB_ACTIONS='true';process.env.RUNNER_NAME='zgmini-pc-06';
+  await assert.rejects(main(['--prepare-writer-refresh-candidate']),/INSTALL_CANDIDATE_PREFLIGHT_EVENT_DENIED/);
+ }finally{
+  if(prior.actions===undefined)delete process.env.GITHUB_ACTIONS;else process.env.GITHUB_ACTIONS=prior.actions;
+  if(prior.runner===undefined)delete process.env.RUNNER_NAME;else process.env.RUNNER_NAME=prior.runner;
+ }
 });
