@@ -122,6 +122,61 @@ test('every remaining Private-only Job has an explicit source-grounded dispositi
   }
 });
 
+
+test('all 16 Private-only Jobs trace to their actual host entrypoint and a focused regression test', () => {
+  const trace = [
+    {file:'ci-approval-event-intake.yml',job:'observe-source-completion',entry:['ci-approval/completed-run-intake.mjs'],tests:['ci-approval-completed-run-intake.test.mjs']},
+    {file:'ci-approved-a-once.yml',job:'verify-native-receiver',entry:['ci-approval\\native-receiver-observe.mjs','ci-approval\\native-a-execute.mjs'],tests:['ci-native-receiver-contract.test.mjs','ci-native-receiver-observe.test.mjs','ci-native-a-execute.test.mjs']},
+    {file:'cnn-sidecar-b-once.yml',job:'cnn-sidecar-approved-onefile',entry:['sidecar-b\\preflight.mjs','sidecar-b\\entry.mjs'],tests:['cnn-sidecar-source-split.test.mjs']},
+    {file:'pc-approved-runtime-b-once.yml',job:'approved-runtime-b',entry:['direct-writer-b\\configured-source-pin.mjs','direct-writer-b\\report.mjs'],tests:['direct-writer-b-bea-native-source-once.test.mjs']},
+    {file:'pc-approved-runtime-b-once.yml',job:'r47-cmd-onefile-b',entry:['task-cmd-b\\source-pin.mjs','task-cmd-b\\windows-adapter.mjs'],tests:['r47-cmd-approval-intake.test.mjs','r47-cmd-onefile-cas.test.mjs','r47-cmd-windows-boundary.test.mjs']},
+    {file:'pc-approved-runtime-b-once.yml',job:'w05-r304-service-bls-once',entry:['w05-r304-service-b\\once.mjs','w05-r304-service-b\\report.mjs'],tests:['w05-r304-report-recovery.test.mjs']},
+    {file:'pc-employment-r6-registered-data-once.yml',job:'r6-registered-b',entry:['r6-registered-data-b\\operation.mjs','r6-registered-data-b\\report.mjs'],tests:['employment-r6-controller-integration.test.mjs','r6-candidate-isolated-recovery.test.mjs']},
+    {file:'pc-er1-nov-forecast-publish.yml',job:'saved-forecast-publish',entry:['er1-nov-forecast-publish-entry.mjs'],tests:['er1-nov-forecast-publish-entry.test.mjs','er1-nov-forecast-b-core.test.mjs']},
+    {file:'pc-inflation-official-manual-b-once.yml',job:'inflation-official-manual-b',entry:['inflation-manual-b\\windows-adapter.mjs'],tests:['inflation-19-inventory-b-once.test.mjs'],disabledOnly:true},
+    {file:'pc-job.yml',job:'approved-pc-job',entry:['controller\\entry.mjs','controller\\preimage-manifest-stager.mjs'],tests:['pc-job-late-label-intake.test.mjs']},
+    {file:'pc-publication-b.yml',job:'approved-publication-b',entry:['tools\\publication-preflight.mjs','tools\\publication-executor.mjs'],tests:['publication-preflight.test.mjs','publication-executor.test.mjs','publication-contract.test.mjs'],disabledOnly:true},
+    {file:'pc-shared-issue-admission.yml',job:'inspect-known-approval-issue',entry:['shared-resource\\issue-admission-report.mjs'],tests:['shared-resource-issue-admission.test.mjs','shared-resource-lifecycle.test.mjs']},
+    {file:'pc-theme-r54-evidence-once.yml',job:'r54-raw-evidence-once',entry:['r54-evidence-once\\entry.mjs'],tests:['theme-r54-evidence-once.test.mjs','r54-b-one-shot-command.test.mjs']},
+    {file:'pc-watchdog-b-upgrade-once.yml',job:'watchdog-b-approved-only',entry:['watchdog-b\\upgrade.mjs','watchdog-b\\report.mjs'],tests:['watchdog-b-upgrade.test.mjs','watchdog-protected-drift.test.mjs']},
+    {file:'pc-watchdog-guardian-activate-once.yml',job:'guardian-watchdog-activation-b',entry:['watchdog-b\\guardian-activation.mjs'],tests:['watchdog-guardian-activation.test.mjs','watchdog-guardian-r6-activation.test.mjs']},
+    {file:'pc-writer-b-source-once.yml',job:'writer-source-approved-b',entry:['writer-b\\preflight.mjs','writer-b\\windows-adapter.mjs'],tests:['writer-b-shared-25-regression.test.mjs','w03-r179-stored-handoff.test.mjs','w05-r304-report-recovery.test.mjs']}
+  ];
+  const inventory = names.flatMap(name => parseJobBlocks(read(name), name));
+  const actualPrivate = inventory.filter(row => row.privacyClass === 'private-guard-only');
+  assert.equal(trace.length, 16);
+  assert.deepEqual(
+    trace.map(x => x.file + '#' + x.job).sort(),
+    actualPrivate.map(x => x.file + '#' + x.job).sort(),
+    'every and only Private-only Job must have a concrete source/test trace'
+  );
+  for (const item of trace) {
+    const row = inventory.find(x => x.file === item.file && x.job === item.job);
+    assert.ok(row, 'missing ' + item.file + '#' + item.job);
+    assert.equal(row.selfHosted, true, item.file + '#' + item.job + ' must remain an explicit host-local Job');
+    assert.match(row.block, /github\.event\.repository\.private\s*==\s*true/,
+      item.file + '#' + item.job + ' must retain the Private-only boundary');
+    assert.doesNotMatch(row.block, /github\.event\.repository\.private\s*==\s*false/,
+      item.file + '#' + item.job + ' must not silently become Mixed');
+    for (const fragment of item.entry) {
+      assert.ok(row.block.includes(fragment),
+        item.file + '#' + item.job + ' no longer invokes expected entrypoint fragment ' + fragment);
+    }
+    for (const testFile of item.tests) {
+      assert.ok(fs.existsSync(new URL('./' + testFile, import.meta.url)),
+        item.file + '#' + item.job + ' regression test is missing: ' + testFile);
+    }
+    if (item.disabledOnly) {
+      assert.match(row.block, /vars\.[A-Z0-9_]+_ENABLED\s*==\s*'true'/,
+        item.file + '#' + item.job + ' disabled candidate must keep a separate activation switch');
+    }
+    const downstream = inventory.filter(other => other.file === item.file && other.job !== item.job &&
+      new RegExp('\\bneeds:\\s*(?:\\[[^\\]]*\\b' + item.job + '\\b[^\\]]*\\]|' + item.job + '\\b)').test(other.block));
+    assert.deepEqual(downstream, [],
+      item.file + '#' + item.job + ' must not become an upstream prerequisite for another Job');
+  }
+});
+
 test('current Main migration baseline includes every workflow and every top-level Job', () => {
   const inventory = names.flatMap(name => parseJobBlocks(read(name), name));
   const privateRows = inventory.filter(row => row.privacyClass === 'private-guard-only' ||
