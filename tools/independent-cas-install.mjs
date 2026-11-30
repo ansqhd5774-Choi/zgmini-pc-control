@@ -125,7 +125,7 @@ export function validateRefreshPreflightEvent({event,env}={}){
    event.sender?.id!==327938088||event.issue?.user?.login!=='ansqhd5774-Choi'||
    event.issue?.user?.id!==327938088||event.issue?.title!=='pc-independent-cas-refresh-preimage'||
    event.issue?.pull_request!=null||!Array.isArray(event.issue?.labels)||
-   !event.issue.labels.some(x=>x?.name==='pc-maintenance'))return null;
+   !event.issue.labels.some(x=>x?.name==='pc-maintenance')||!Number.isSafeInteger(event.issue?.number)||event.issue.number<1)return null;
   const raw=event.issue.body;
   if(typeof raw!=='string'||raw.length>1024)return null;
   const request=JSON.parse(raw);
