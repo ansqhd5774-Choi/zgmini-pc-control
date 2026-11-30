@@ -305,6 +305,9 @@ test('001 activation matches 009 and 006 without adding a global queue',()=>{
  const read=n=>readFileSync(new URL('../.github/workflows/'+n,import.meta.url),'utf8').replace(/\r\n/g,'\n');
  const selector=read('agent-handoff-candidate-selector.yml');
  assert.ok(selector.includes("vars.ZGMINI_AGENT_HANDOFF_ENABLED == 'true'"));
+ assert.ok(selector.includes('github.event.repository.id == 1442936296'));
+ assert.ok(selector.includes('github.event.repository.owner.id == 327938088'));
+ assert.ok(selector.includes('github.actor_id == 327938088'));
  assert.ok(!selector.startsWith('concurrency:')&&!selector.includes('\nconcurrency:\n'));
  assert.ok(selector.includes("verify-and-select-candidates:\n    concurrency:"));
  assert.ok(selector.includes('queue: max'));
