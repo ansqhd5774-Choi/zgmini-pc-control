@@ -21,13 +21,11 @@ const legacyEvent=()=>({action:'completed',repository:repository(),
   path:'.github/workflows/controller-maintenance-source-tests.yml',
   event:'pull_request',head_sha:'a'.repeat(40),status:'completed',
   conclusion:'success',repository:repository(),
-  head_repository:{id:1442936296,full_name:REPO},
-  pull_requests:[{head:{sha:'a'.repeat(40),repo:{id:1442936296}},
-   base:{sha:'b'.repeat(40),ref:'main',repo:{id:1442936296}}}]}});
+  head_repository:{id:1442936296,full_name:REPO},pull_requests:[]}});
 const event=()=>({action:'completed',repository:repository(),
  workflow_run:{id:46060000000,run_attempt:1,workflow_id:434245006,
   path:'.github/workflows/intake-focused-regression.yml',
-  event:'pull_request',head_sha:'a'.repeat(40),status:'completed',
+  event:'pull_request',head_branch:'audit/intake-observer-test',head_sha:'a'.repeat(40),status:'completed',
   conclusion:'success',repository:repository(),
   head_repository:{id:1442936296,full_name:REPO},
   pull_requests:[{head:{sha:'a'.repeat(40),repo:{id:1442936296}},
@@ -69,7 +67,16 @@ const jobs=e=>({total_count:1,jobs:[{id:991,run_id:e.workflow_run.id,name:'regre
 const artifact=e=>({total_count:1,artifacts:[{id:1234,name:'regression-evidence-'+e.workflow_run.id+'-'+e.workflow_run.run_attempt,
  expired:false,workflow_run:{id:e.workflow_run.id,repository_id:1442936296,
  head_repository_id:1442936296,head_sha:e.workflow_run.head_sha}}]});
-const proof=e=>({getJobs:async()=>jobs(e),getWorkflow:async()=>intakeWorkflow(),
+const pullRequests=e=>[{
+ number:77,state:'open',
+ head:{ref:e.workflow_run.head_branch,sha:e.workflow_run.head_sha,repo:repository()},
+ base:{ref:'main',sha:'b'.repeat(40),repo:repository()},
+ user:{id:327938088,login:'ansqhd5774-Choi'}
+}];
+const proof=e=>({getPullRequests:async branch=>{
+ assert.equal(branch,e.workflow_run.head_branch);
+ return pullRequests(e);
+ },getJobs:async()=>jobs(e),getWorkflow:async()=>intakeWorkflow(),
  getArtifacts:async()=>artifact(e)});
 
 
@@ -84,6 +91,7 @@ test('public source CI is observed by an independent exact run read, never appro
  assert.equal(r.runId,e.workflow_run.id);
  assert.equal(r.headSha,e.workflow_run.head_sha);
  assert.equal(r.regressionJobId,991);
+ assert.equal(r.pullRequestNumber,77);
  assert.equal(r.reviewedWorkflowBlobSha,INTAKE_PIN); assert.equal(r.baseSha,'b'.repeat(40)); assert.equal(r.artifactId,1234);
  for(const key of ['canPublish','canExecute','approvalVerified','selfHostedAuthorized',
   'controllerBAuthorized'])assert.equal(r[key],false,key);
@@ -141,6 +149,9 @@ test('missing/failed authenticated read is neither approval nor execution',async
  const e=event();
  const missing=await observePublicSourceCompletion({event:e,env:env()});
  assert.equal(missing.code,'PUBLIC_INTAKE_REGRESSION_READ_PORT_MISSING');
+ const noPRPort=await observePublicSourceCompletion({event:e,env:env(),
+  getRun:async()=>e.workflow_run,...proof(e)});
+ assert.equal(noPRPort.code,'PUBLIC_INTAKE_REGRESSION_READ_PORT_MISSING');
  const broken=await observePublicSourceCompletion({event:e,env:env(),getRun:async()=>{
   throw Error('token or network unavailable');
  },...proof(e)});
@@ -156,7 +167,7 @@ test('success without the authenticated job or workflow read cannot count',async
   {getRun:async()=>e.workflow_run,getWorkflow:async()=>intakeWorkflow(),getJobs:async()=>jobs(e)},
   {getRun:async()=>e.workflow_run,getWorkflow:async()=>intakeWorkflow(),getArtifacts:async()=>artifact(e)}
  ]){
-  const r=await observePublicSourceCompletion({event:e,env:env(),...x});
+  const r=await observePublicSourceCompletion({event:e,env:env(),getPullRequests:async()=>pullRequests(e),...x});
   assert.equal(r.code,'PUBLIC_INTAKE_REGRESSION_READ_PORT_MISSING');
  }
 });
@@ -460,26 +471,47 @@ test('public completion observer subscribes only to the current Intake regressio
  assert.match(y,/runs-on: ubuntu-24\.04/);
  assert.match(y,/contents: read/);
  assert.match(y,/actions: read/);
+ assert.match(y,/pull-requests: read/);
  assert.doesNotMatch(y,/self-hosted|workflow_dispatch|issues: write|pull-requests: write/);
 });
 
 
-test('Public Intake observer rejects a PR that does not bind exactly to Main',async()=>{
- for(const mutate of [
-  r=>{r.pull_requests=[];},
-  r=>{r.pull_requests.push(structuredClone(r.pull_requests[0]));},
-  r=>{r.pull_requests[0].base.ref='feature';},
-  r=>{r.pull_requests[0].base.repo.id++;},
-  r=>{r.pull_requests[0].head.sha='c'.repeat(40);}
- ]){
-  const e=event(),run=structuredClone(e.workflow_run);mutate(run);
+test('Public Intake observer resolves PR binding independently from the empty workflow_run pull_requests array',async()=>{
+ const e=event(),run=structuredClone(e.workflow_run),prs=pullRequests(e);
+ run.pull_requests=[];
+ const out=await observePublicSourceCompletion({event:e,env:env(),
+  getRun:async()=>run,getPullRequests:async branch=>{
+   assert.equal(branch,run.head_branch);return prs;
+  },...proof(e)});
+ assert.equal(out.state,'OBSERVED_ONLY');
+ assert.equal(out.pullRequestNumber,77);
+ assert.equal(out.baseSha,'b'.repeat(40));
+ assert.equal(out.canExecute,false);
+});
+
+for(const [name,change] of [
+ ['no associated PR',prs=>{prs.splice(0);}],
+ ['duplicate exact PR',prs=>{prs.push(structuredClone(prs[0]));}],
+ ['wrong head branch',prs=>{prs[0].head.ref='other-branch';}],
+ ['wrong head SHA',prs=>{prs[0].head.sha='c'.repeat(40);}],
+ ['forked head repository',prs=>{prs[0].head.repo.id++;}],
+ ['foreign head repository name',prs=>{prs[0].head.repo.full_name='other/repo';}],
+ ['non-Main base',prs=>{prs[0].base.ref='feature';}],
+ ['foreign base repository',prs=>{prs[0].base.repo.id++;}],
+ ['invalid base SHA',prs=>{prs[0].base.sha='main';}],
+ ['branch reused by multiple PRs',prs=>{prs.push({...structuredClone(prs[0]),number:78});}]
+]){
+ test('Public Intake observer rejects '+name+' from the authenticated PR association read',async()=>{
+  const e=event(),prs=pullRequests(e);change(prs);
   const out=await observePublicSourceCompletion({event:e,env:env(),
-   getRun:async()=>run,...proof(e)});
+   getRun:async()=>structuredClone(e.workflow_run),
+   getPullRequests:async()=>prs,...proof(e)});
   assert.equal(out.state,'EVIDENCE_MISSING');
   assert.equal(out.code,'PUBLIC_INTAKE_REGRESSION_PR_BINDING_UNVERIFIED');
   assert.equal(out.canExecute,false);
- }
-});
+  assert.equal(out.operationalWrites,0);
+ });
+}
 
 test('Public Intake observer rejects absent, expired or misbound run artifacts',async()=>{
  const e=event();
