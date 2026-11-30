@@ -51,9 +51,12 @@ jobs:
         if: steps.checkout.outcome == 'success'
         env:
           ZGMINI_JOB_RUNNER: ${{ runner.name }}
+        shell: pwsh
         run: |
-          if /I not "%COMPUTERNAME%"=="PC" exit /b 41
-          if /I not "%ZGMINI_JOB_RUNNER%"=="zgmini-pc-06" exit /b 42
+          $actualHost = [Environment]::MachineName.ToUpperInvariant()
+          if ($actualHost -ne 'PC' -or $env:ZGMINI_JOB_RUNNER -ne 'zgmini-pc-06') {
+            throw 'SINGLE_PC_IDENTITY_STOP'
+          }
       - name: Read exact 16-module, INSTALL, Watchdog and ACL preimage
         id: preflight-refresh
         if: steps.checkout.outcome == 'success' && steps.operating-seat.outcome == 'success' && contains(github.event.issue.body, 'writer-bundle-refresh-preimage-readonly')
