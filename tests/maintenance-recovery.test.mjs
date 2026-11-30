@@ -209,8 +209,15 @@ function fixture(){
  fs.writeFileSync(path.join(root,'ledger',id+'.json'),ledgerBytes);
  return {root,requestId:id,ownerBytes,markerBytes,ledgerBytes,observe:state,isAlive:()=>false};
 }
-test('installed recovery remains unsupported for #4938 until an exact fixed case and approval exist',()=>{
- assert.equal(fixedInstalledRecoveryCase('pc-update-5424f3a8-03c6-49a3-9bf2-6257c0e84ed6'),null);
+test('installed recovery admits #4938 only through its exact fixed original request',()=>{
+ const fixed=fixedInstalledRecoveryCase('pc-update-5424f3a8-03c6-49a3-9bf2-6257c0e84ed6');
+ assert.equal(fixed.issueNumber,4938);
+ assert.equal(fixed.targetSha,'0323d47515b6be1687f3b93084461bd095554320');
+ assert.equal(fixed.proofMode,'EXACT_W04_4938_OPERATING_INVENTORY');
+ for(const other of ['pc-update-5424f3a8-03c6-49a3-9bf2-6257c0e84ed7',
+  'pc-update-5424f3a8-03c6-49a3-9bf2-6257c0e84ed6-postcheck',
+  'pc-update-00000000-0000-0000-0000-000000000000'])
+  assert.equal(fixedInstalledRecoveryCase(other),null);
 });
 
 test('only proven untouched prevalidation failure is eligible',()=>assert.equal(classifyRecovery(state()).status,'ABORT_UNTOUCHED_ELIGIBLE'));
