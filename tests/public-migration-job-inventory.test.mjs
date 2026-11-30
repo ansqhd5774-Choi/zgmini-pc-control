@@ -593,6 +593,7 @@ test('inventory documentation summary matches the current Main 82/104 admission 
   assert.ok(inventory.includes('| No `repository.private` predicate | 21 |'));
   assert.ok(inventory.includes('| Public guard | 32 |'));
   assert.ok(inventory.includes('| **Total** | **104** |'));
+  assert.ok(inventory.includes('104 rows are listed.'));
   assert.ok(inventory.includes('Jobs with no `repository.private == true` predicate: **53**'));
   assert.ok(semantic.includes('Exact current Main baseline: `288347e5246339ec1e42d9a9884b1c475ea483d1`'));
   assert.ok(semantic.includes('Public-only guard Jobs: **32**; Jobs without either Private predicate: **21**'));
