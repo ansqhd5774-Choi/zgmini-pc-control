@@ -161,7 +161,10 @@ export async function main(args=process.argv.slice(2)){
    try{
     const st=fs.lstatSync(d.file);need(st.isFile()&&!st.isSymbolicLink()&&st.nlink===1,'INSTALL_DESTINATION_UNTRUSTED');
     previousBytes=fs.readFileSync(d.file);
-    if(upgrading&&legacyIndependentCasFiles.includes(d.rel))need(hash(previousBytes)===a.preimageBundleFiles[d.rel],'INSTALL_DESTINATION_CAS_MISMATCH');
+    if(d.file===script)need(hash(previousBytes)===a.preimageSourceSha256,'INSTALL_DESTINATION_CAS_MISMATCH');
+    else if(d.file===install)need(hash(previousBytes)===a.preimageManifestSha256,'INSTALL_DESTINATION_CAS_MISMATCH');
+    else if(upgrading&&legacyIndependentCasFiles.includes(d.rel))
+     need(hash(previousBytes)===a.preimageBundleFiles[d.rel],'INSTALL_DESTINATION_CAS_MISMATCH');
     else fail(upgrading?'INSTALL_UPGRADE_NEW_MODULE_ALREADY_EXISTS':'INSTALL_BUNDLE_ALREADY_EXISTS');
     fs.copyFileSync(d.file,tmp,fs.constants.COPYFILE_EXCL);
    }catch(e){if(e?.code!=='ENOENT')throw e;need(!upgrading||!legacyIndependentCasFiles.includes(d.rel),'INSTALL_UPGRADE_PREIMAGE_MISSING');fs.writeFileSync(tmp,'',{flag:'wx'});}
