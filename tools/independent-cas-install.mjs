@@ -245,7 +245,7 @@ export async function main(args=process.argv.slice(2)){
   fs.writeFileSync(backup+'/SNAPSHOT.json',JSON.stringify({approval:a,protectedState:before.protectedState,oldOwner:before.owner},null,2)+'\n',{flag:'wx'});
   stage='BACKUP_VERIFIED';
   need(hash(fs.readFileSync(install))===a.preimageManifestSha256&&hash(fs.readFileSync(script))===a.preimageSourceSha256&&readTrustedReceiptAclDigest().sha256===a.receiptPathAclSha256,'INSTALL_PREWRITE_CAS_MISMATCH');
-  if(upgrading){const latest=readTenModuleUpgradePreimage(load(install),writer);need(latest.manifestSha256===a.preimageBundleManifestSha256&&samePinnedFiles(latest.files,a.preimageBundleFiles,prior),'INSTALL_PREWRITE_BUNDLE_CAS_MISMATCH');}
+  if(upgrading){const latest=readInstalledBundlePreimage(load(install),prior);need(latest.manifestSha256===a.preimageBundleManifestSha256&&samePinnedFiles(latest.files,a.preimageBundleFiles,prior),'INSTALL_PREWRITE_BUNDLE_CAS_MISMATCH');}
   for(const d of destinations){
    // The only added directory is the fixed, hash-pinned read-only snapshot.
    if(d.rel.startsWith('tools/independent-writer/')){
