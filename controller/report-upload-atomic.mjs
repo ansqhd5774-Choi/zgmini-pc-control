@@ -6,7 +6,7 @@ function verifyAtomicRemoteFile(response,bytes){
  const data=response.data;
  if(data?.type!=='file'||data?.encoding!=='base64'||typeof data.content!=='string')
   throw uploadFailure('REPORT_REMOTE_INVALID');
- const encoded=data.content.replace(/[\\r\\n]/g,'');
+ const encoded=data.content.replaceAll(String.fromCharCode(13),'').replaceAll(String.fromCharCode(10),'');
  if(!encoded||!/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(encoded))
   throw uploadFailure('REPORT_REMOTE_INVALID');
  const remote=Buffer.from(encoded,'base64');
@@ -29,9 +29,9 @@ function uploadFailure(code){return Object.assign(Error(code),{code});}
  */
 export async function uploadVerifiedReportPairAtomic({api,repository,runId,attempt,seat,json,txt,
  wait=ms=>new Promise(resolve=>setTimeout(resolve,ms)),maxRefRetries=3}){
- if(!/^[A-Za-z0-9_.-]+\\/[A-Za-z0-9_.-]+$/.test(repository??'')||
+ const repoParts=typeof repository==='string'?repository.split('/'):[];
     !/^\\d{1,20}$/.test(String(runId??''))||
-    !/^\\d{1,3}$/.test(String(attempt??''))||!/^([1-6])$/.test(String(seat??''))||
+    !(String(attempt??'').length>=1&&String(attempt).length<=3&&[...String(attempt)].every(c=>c>='0'&&c<='9'))||!['1','2','3','4','5','6'].includes(String(seat))||
     typeof json!=='string'||typeof txt!=='string'||
     !Number.isInteger(maxRefRetries)||maxRefRetries<1||maxRefRetries>5)
   throw uploadFailure('REPORT_GIT_ATOMIC_INPUT_INVALID');
