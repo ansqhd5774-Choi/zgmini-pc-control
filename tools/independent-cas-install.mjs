@@ -11,6 +11,7 @@ import {readTrustedReceiptAclDigest} from './independent-cas-watchdog-runtime.mj
 import {acquireMaintenanceLock,maintenanceLockStatus} from './maintenance-lock.mjs';
 import {protection} from './install-runner-watchdog.mjs';
 import {requireCurrentProtection} from '../watchdog-b/upgrade.mjs';
+import {observeInstalledControllerRecovery4938} from './maintenance-recovery.mjs';
 const repo=path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const home='E:/ZGmini/automation/pc-watchdog',control='E:/ZGmini/automation/pc-control';
 const maint='E:/ZGmini/automation/pc-maintenance',receipts=home+'/independent-cas-receipts';
@@ -79,7 +80,7 @@ function observeControllerInstallLeaseReadOnly(){
  }
 }
 export function summarizeIndependentCasReadOnlyObservation({
- activeMarkers=[],controllerInstallLease={},files={},checks={}
+ activeMarkers=[],controllerInstallLease={},files={},checks={},controllerRecovery=null
 }={}){
  const allowedMarkers=new Set(independentCasTransitionMarkers.map(x=>x.id));
  const markers=Array.isArray(activeMarkers)?[...new Set(activeMarkers.filter(x=>allowedMarkers.has(x)))]:[];
@@ -90,7 +91,8 @@ export function summarizeIndependentCasReadOnlyObservation({
  };
  const safeChecks=checks&&typeof checks==='object'&&!Array.isArray(checks)
   ?Object.fromEntries(Object.entries(checks).filter(([,value])=>typeof value==='boolean')):{};
- const complete=Object.keys(safeChecks).length>0&&Object.values(safeChecks).every(Boolean);
+ const complete=Object.keys(safeChecks).length>0&&Object.values(safeChecks).every(Boolean)&&
+  (!controllerRecovery||controllerRecovery.status==='COMPLETE');
  return Object.freeze({
   schema:'ZGMINI_INDEPENDENT_CAS_READ_ONLY_OBSERVATION_V1',
   status:complete?'COMPLETE':'INCOMPLETE',
@@ -100,7 +102,8 @@ export function summarizeIndependentCasReadOnlyObservation({
   activeMarkers:markers,
   controllerInstallLease:leaseStates,
   files:files&&typeof files==='object'&&!Array.isArray(files)?files:{},
-  checks:safeChecks
+  checks:safeChecks,
+  ...(controllerRecovery?{controllerRecovery}: {})
  });
 }
 function ready(){
@@ -152,7 +155,7 @@ function publicReadOnlyFile(file){
  return file?.status==='READ'?{status:'READ',sha256:file.sha256,size:file.size}:
   {status:'UNAVAILABLE',code:file?.code??'OBSERVATION_READ_FAILED'};
 }
-function observeReadOnly(){
+async function observeReadOnly(){
  const activeMarkers=findActiveIndependentCasTransitionMarkers();
  const controllerInstallLease=observeControllerInstallLeaseReadOnly();
  const manifestFile=inspectReadOnlyFile(install);
@@ -179,8 +182,28 @@ function observeReadOnly(){
   receiptAclMatchesManifest:acl?.status==='OBSERVED'&&!!manifest&&
    acl.sha256===manifest.independentCasPolicy?.receiptPathAclSha256
  };
+ let controllerRecovery;
+ try{controllerRecovery=await observeInstalledControllerRecovery4938();}
+ catch{controllerRecovery={schema:'ZGMINI_INSTALLED_CONTROLLER_RECOVERY_READONLY_V1',
+  requestId:'pc-update-5424f3a8-03c6-49a3-9bf2-6257c0e84ed6',issueNumber:4938,
+  status:'INCOMPLETE',targetControllerSha:'0323d47515b6be1687f3b93084461bd095554320',
+  actualControllerSha:null,
+  originalLedger:{status:'UNAVAILABLE',code:null,firstFail:null,installedShaBefore:null,targetSha:null,postIssueNumber:null},
+  lease:{state:'HELD',ownerProcess:'UNKNOWN',ownerMarkerCorrelated:false},
+  backlog:{status:'UNAVAILABLE',sha256:null,windowCount:null,openWindows:null,replayCount:null},
+  snapshot:{status:'UNAVAILABLE',sha256:null,controllerSourceSha:null,matchesInstalledBefore:false},
+  protectedBefore:{status:'UNAVAILABLE',sha256:null,currentComparison:'RECOVERY_CURRENT_PROTECTION_UNAVAILABLE',unchanged:false},
+  currentHost:{status:'UNAVAILABLE',sha256:null,controllerSourceSha:null,controllerFilesVerified:false},
+  maintenance:{verified:false},workflow:{state:'UNKNOWN'},
+  runners:{setVerified:false,idle:false,otherControllerLeaseCount:null},
+  facts:{originalIdentity:false,originalPostcheckUnknown:false,controllerAtTarget:false,
+   currentControllerBytesVerified:false,maintenanceBytesVerified:false,ownerDead:false,
+   ownerMarkerCorrelated:false,recoveryMarkerPresent:false,backlogReadable:false,
+   snapshotReadable:false,protectedBeforeReadable:false,protectedStateUnchanged:false,
+   workflowEnabled:false,sixRunnerSetVerified:false,sixRunnersIdle:false,noOtherControllerLeases:false},
+  operationalWrites:0,providerCalls:0,d1Writes:0,executionAuthorized:false,installationAuthorized:false};}
  return summarizeIndependentCasReadOnlyObservation({
-  activeMarkers,controllerInstallLease,
+  activeMarkers,controllerInstallLease,controllerRecovery,
   files:{
    manifest:publicReadOnlyFile(manifestFile),
    watchdog:publicReadOnlyFile(watchdogFile),
@@ -323,7 +346,7 @@ export async function main(args=process.argv.slice(2)){
  need(git(['remote','get-url','origin']).toString().trim().replace(/\.git$/,'')==='https://github.com/ansqhd5774-Choi/zgmini-pc-control','INSTALL_REPO_MISMATCH');
  if(args.length===1&&args[0]==='--observe'){
   need(operatorSession||preflightContext?.operation==='independent-cas-read-only-observation','INSTALL_OPERATOR_ONLY');
-  const observation=observeReadOnly();
+  const observation=await observeReadOnly();
   return preflightContext?{...observation,expectedRunnerName:preflightContext.runnerName,
    preflightRequestId:preflightContext.requestId,preflightIssueNumber:preflightContext.issueNumber}:observation;
  }
