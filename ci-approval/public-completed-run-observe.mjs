@@ -10,7 +10,7 @@ const REPO='ansqhd5774-Choi/zgmini-pc-control',REPO_ID=1442936296;
 const OWNER='ansqhd5774-Choi',OWNER_ID=327938088;
 const INTAKE_WORKFLOW_ID=434245006;
 const INTAKE_PATH='.github/workflows/intake-focused-regression.yml';
-const INTAKE_WORKFLOW_BLOB='1b1174d45727a83e0014f395047200d48f9c23f5';
+const INTAKE_WORKFLOW_BLOB='eeb9699c18ce94993eb1d407ba1444567f49dec2';
 export const PUBLIC_INTAKE_REGRESSION=Object.freeze({
  id:INTAKE_WORKFLOW_ID,path:INTAKE_PATH,blobSha:INTAKE_WORKFLOW_BLOB
 });
