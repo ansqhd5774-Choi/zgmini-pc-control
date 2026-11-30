@@ -165,6 +165,9 @@ const SHA64=/^[a-f0-9]{64}$/;
 const UUID_V4=/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
 const resolvedCandidateEvidence=new WeakSet();
 const verifiedCandidateCiEvidence=new WeakSet();
+const readyInstallTransitions=new WeakSet();
+const standingPolicyActivationSnapshots=new WeakSet();
+const standingPolicyInstallPlans=new WeakSet();
 const candidateBlock=(status,code,extra={})=>Object.freeze({
  status,code,executionAuthorized:false,installationAuthorized:false,...extra
 });
@@ -345,8 +348,10 @@ export function buildStandingPolicyInstallApproval({evidence,ciEvidence,now=Date
  });
  const request=Object.freeze({schema:'ZGMINI_INDEPENDENT_CAS_REMOTE_REFRESH_V1',
   operation:'writer-bundle-refresh',requestId,sourceSha,runnerName});
- return Object.freeze({status:'INSTALL_APPROVAL_READY',code:'ONE_SHOT_STANDING_POLICY_APPROVAL_DERIVED',
+ const plan=Object.freeze({status:'INSTALL_APPROVAL_READY',code:'ONE_SHOT_STANDING_POLICY_APPROVAL_DERIVED',
   approval,request,authorizationBasis,executionAuthorized:false,installationAuthorized:false});
+ standingPolicyInstallPlans.add(plan);
+ return plan;
 }
 /** Transition/recovery markers always take precedence over a standing policy. */
 export function evaluateStandingPolicyInstallTransition({
@@ -370,8 +375,211 @@ export function evaluateStandingPolicyInstallTransition({
   controllerInstallLease.recoveryMarker!=='ABSENT')
   return candidateBlock('BLOCKED','CONTROLLER_TRANSITION_OR_RECOVERY_ACTIVE',
    {activeMarkers:[...activeMarkers],controllerInstallLease});
- return Object.freeze({status:'READY',code:'NO_INSTALL_TRANSITION_OR_RECOVERY_MARKERS',
+ const ready=Object.freeze({status:'READY',code:'NO_INSTALL_TRANSITION_OR_RECOVERY_MARKERS',
   executionAuthorized:false,installationAuthorized:false});
+ readyInstallTransitions.add(ready);
+ return ready;
+}
+/**
+ * Creates a short-lived in-process activation snapshot. Callers must re-fetch
+ * Issue #4751 comments, the exact Main SHA and both required CI runs immediately
+ * before this snapshot is minted.
+ */
+export function createStandingPolicyActivationSnapshot({evidence,ciEvidence,transition,verifiedAt=Date.now()}={}){
+ if(!resolvedCandidateEvidence.has(evidence)||!verifiedCandidateCiEvidence.has(ciEvidence)||
+  !readyInstallTransitions.has(transition)||evidence.status!=='POLICY_ADMITTED'||
+  ciEvidence.status!=='CI_VERIFIED'||transition.status!=='READY'||
+  evidence.candidate?.mainCommitSha!==ciEvidence.mainCommitSha||
+  evidence.decision?.candidateId!==evidence.candidate?.candidateId||
+  evidence.decision?.policyDigest!==evidence.candidate?.policyDigest||
+  evidence.decision?.preflightRequestId!==evidence.preflightReceipt?.requestId||
+  !Number.isFinite(verifiedAt)||evidence.executionAuthorized!==false||
+  evidence.installationAuthorized!==false||ciEvidence.executionAuthorized!==false||
+  ciEvidence.installationAuthorized!==false)
+  return candidateBlock('BLOCKED','STANDING_POLICY_ACTIVATION_SNAPSHOT_INVALID');
+ const snapshot=Object.freeze({status:'FRESH_ACTIVATION_EVIDENCE',verifiedAt,
+  evidence,ciEvidence,transition,candidateId:evidence.candidate.candidateId,
+  mainCommitSha:evidence.candidate.mainCommitSha,policyDigest:evidence.candidate.policyDigest,
+  requestId:evidence.preflightReceipt.requestId,
+  executionAuthorized:false,installationAuthorized:false});
+ standingPolicyActivationSnapshots.add(snapshot);
+ return snapshot;
+}
+const sameLocalPath=(a,b)=>{
+ const left=path.resolve(a),right=path.resolve(b);
+ return process.platform==='win32'?left.toLowerCase()===right.toLowerCase():left===right;
+};
+function localGit(runGit,repoRoot,args){
+ return String(runGit(repoRoot,args)??'').trim();
+}
+function localDirectoryChain(io,root,target){
+ if(!path.isAbsolute(root)||!path.isAbsolute(target))return false;
+ const base=path.resolve(root),resolved=path.resolve(target),relative=path.relative(base,resolved);
+ if(path.isAbsolute(relative)||relative==='..'||relative.startsWith('..'+path.sep))return false;
+ let cursor=base;
+ const baseStat=io.lstatSync(cursor);
+ if(!baseStat.isDirectory()||baseStat.isSymbolicLink())return false;
+ for(const part of relative.split(path.sep).filter(Boolean)){
+  cursor=path.join(cursor,part);
+  const st=io.lstatSync(cursor);
+  if(!st.isDirectory()||st.isSymbolicLink())return false;
+ }
+ return true;
+}
+/**
+ * Persists the existing Installer's one-shot approval artifact. This is only
+ * an artifact-writing step: it never launches --apply. A durable file is
+ * consumed at most once; EEXIST, partial writes and uncertain readback never
+ * trigger overwrite, cleanup or retry.
+ */
+export function persistStandingPolicyInstallApproval({
+ repoRoot,refreshAuthorization,verifyTrustedApprovalDirectory,validateApproval,
+ validateRemoteBinding,runGit,io=fs,installJournalPath,installBackupPath,
+ clock=()=>Date.now(),now=clock()
+}={}){
+ const blocked=(code,extra={})=>candidateBlock('BLOCKED',code,extra);
+ if(typeof repoRoot!=='string'||!path.isAbsolute(repoRoot)||
+  typeof refreshAuthorization!=='function'||
+  typeof verifyTrustedApprovalDirectory!=='function'||
+  typeof validateApproval!=='function'||typeof validateRemoteBinding!=='function'||
+  typeof runGit!=='function'||typeof clock!=='function'||!Number.isFinite(now))
+  return blocked('STANDING_POLICY_ACTIVATION_WRITER_INPUT_INVALID');
+ let openedFd;
+ let approvalPath=null;
+ try{
+  const first=refreshAuthorization();
+  const firstNow=clock();
+  if(!standingPolicyActivationSnapshots.has(first)||first.status!=='FRESH_ACTIVATION_EVIDENCE'||
+   firstNow<first.verifiedAt||firstNow-first.verifiedAt>30_000)
+   return blocked('STANDING_POLICY_EVIDENCE_NOT_FRESH');
+  const plan=buildStandingPolicyInstallApproval({
+   evidence:first.evidence,ciEvidence:first.ciEvidence,now:firstNow
+  });
+  if(!standingPolicyInstallPlans.has(plan)||plan.status!=='INSTALL_APPROVAL_READY')
+   return blocked(plan?.code??'STANDING_POLICY_INSTALL_APPROVAL_NOT_READY');
+  if(plan.request.requestId!==first.requestId||plan.authorizationBasis.candidateId!==first.candidateId||
+   plan.authorizationBasis.mainCommitSha!==first.mainCommitSha||
+   plan.authorizationBasis.policyDigest!==first.policyDigest)
+   return blocked('STANDING_POLICY_PLAN_IDENTITY_MISMATCH');
+  let validated;
+  try{validated=validateApproval(plan.approval);}catch{return blocked('STANDING_POLICY_INSTALL_APPROVAL_INVALID');}
+  if(!validated||validated.requestId!==plan.request.requestId||validated.sourceSha!==first.mainCommitSha)
+   return blocked('STANDING_POLICY_INSTALL_APPROVAL_INVALID');
+  let binding;
+  try{binding=validateRemoteBinding({request:plan.request,approval:plan.approval,
+   runnerName:plan.request.runnerName,sourceSha:plan.request.sourceSha});}catch{return blocked('STANDING_POLICY_REMOTE_BINDING_INVALID');}
+  if(!binding||binding.requestId!==plan.request.requestId||binding.sourceSha!==first.mainCommitSha)
+   return blocked('STANDING_POLICY_REMOTE_BINDING_INVALID');
+  const root=path.resolve(repoRoot);
+  const sourceCheckoutIsExactMain=()=>{
+   try{
+    return sameLocalPath(localGit(runGit,root,['rev-parse','--show-toplevel']),root)&&
+     localGit(runGit,root,['branch','--show-current'])==='main'&&
+     ['https://github.com/ansqhd5774-Choi/zgmini-pc-control',
+      'https://github.com/ansqhd5774-Choi/zgmini-pc-control.git',
+      'git@github.com:ansqhd5774-Choi/zgmini-pc-control',
+      'git@github.com:ansqhd5774-Choi/zgmini-pc-control.git']
+      .includes(localGit(runGit,root,['remote','get-url','origin']))&&
+     localGit(runGit,root,['rev-parse','HEAD'])===first.mainCommitSha&&
+     localGit(runGit,root,['status','--porcelain','--untracked-files=all'])==='';
+   }catch{return false;}
+  };
+  if(!sourceCheckoutIsExactMain())
+   return blocked('STANDING_POLICY_SOURCE_CHECKOUT_NOT_EXACT_MAIN');
+  if(installJournalPath!==undefined&&(!path.isAbsolute(installJournalPath)||io.existsSync(installJournalPath)))
+   return blocked('STANDING_POLICY_INSTALL_JOURNAL_ALREADY_EXISTS');
+  if(installBackupPath!==undefined&&(!path.isAbsolute(installBackupPath)||io.existsSync(installBackupPath)))
+   return blocked('STANDING_POLICY_INSTALL_BACKUP_ALREADY_EXISTS');
+  const approvalDirectory=path.join(root,'approvals','independent-cas-activations');
+  if(!localDirectoryChain(io,root,approvalDirectory))
+   return blocked('STANDING_POLICY_APPROVAL_DIRECTORY_UNTRUSTED');
+  let trusted=false;
+  try{trusted=verifyTrustedApprovalDirectory(approvalDirectory)===true;}catch{}
+  if(!trusted)return blocked('STANDING_POLICY_APPROVAL_ACL_UNTRUSTED');
+  const candidatePath=path.join(approvalDirectory,plan.request.requestId+'.json');
+  try{io.lstatSync(candidatePath);return blocked('STANDING_POLICY_APPROVAL_ARTIFACT_ALREADY_EXISTS');}
+  catch(e){if(e?.code!=='ENOENT')return blocked('STANDING_POLICY_APPROVAL_ARTIFACT_STATE_UNKNOWN');}
+  // The final evidence fetch is deliberately after local path/ACL checks and
+  // immediately before the exclusive file creation.
+  const fresh=refreshAuthorization(),finalNow=clock();
+  if(!standingPolicyActivationSnapshots.has(fresh)||fresh.status!=='FRESH_ACTIVATION_EVIDENCE'||
+   finalNow<fresh.verifiedAt||finalNow-fresh.verifiedAt>30_000||
+   fresh.candidateId!==first.candidateId||fresh.mainCommitSha!==first.mainCommitSha||
+   fresh.policyDigest!==first.policyDigest||fresh.requestId!==first.requestId)
+   return blocked('STANDING_POLICY_EVIDENCE_CHANGED_BEFORE_WRITE');
+  const finalPlan=buildStandingPolicyInstallApproval({
+   evidence:fresh.evidence,ciEvidence:fresh.ciEvidence,now:finalNow
+  });
+  if(!standingPolicyInstallPlans.has(finalPlan)||finalPlan.status!=='INSTALL_APPROVAL_READY'||
+   finalPlan.request.requestId!==plan.request.requestId||
+   finalPlan.authorizationBasis.candidateId!==plan.authorizationBasis.candidateId||
+   finalPlan.authorizationBasis.ownerApprovalCommentId!==plan.authorizationBasis.ownerApprovalCommentId||
+   finalPlan.authorizationBasis.candidateCommentId!==plan.authorizationBasis.candidateCommentId||
+   finalPlan.authorizationBasis.preflightCommentId!==plan.authorizationBasis.preflightCommentId||
+   finalPlan.authorizationBasis.preflightReceiptCreatedAt!==plan.authorizationBasis.preflightReceiptCreatedAt)
+   return blocked('STANDING_POLICY_AUTHORIZATION_BASIS_CHANGED_BEFORE_WRITE');
+  try{
+   const checked=validateApproval(finalPlan.approval);
+   if(!checked||checked.requestId!==finalPlan.request.requestId||checked.sourceSha!==fresh.mainCommitSha)
+    return blocked('STANDING_POLICY_INSTALL_APPROVAL_INVALID');
+   const finalBinding=validateRemoteBinding({request:finalPlan.request,approval:finalPlan.approval,
+    runnerName:finalPlan.request.runnerName,sourceSha:finalPlan.request.sourceSha});
+   if(!finalBinding||finalBinding.requestId!==finalPlan.request.requestId||
+    finalBinding.sourceSha!==fresh.mainCommitSha)return blocked('STANDING_POLICY_REMOTE_BINDING_INVALID');
+  }catch{return blocked('STANDING_POLICY_FINAL_INSTALL_BINDING_INVALID');}
+  let finalTrusted=false;
+  try{finalTrusted=verifyTrustedApprovalDirectory(approvalDirectory)===true;}catch{}
+  if(!finalTrusted)return blocked('STANDING_POLICY_APPROVAL_ACL_CHANGED');
+  if(!sourceCheckoutIsExactMain())
+   return blocked('STANDING_POLICY_SOURCE_CHECKOUT_CHANGED_BEFORE_WRITE');
+  if(installJournalPath!==undefined&&io.existsSync(installJournalPath))
+   return blocked('STANDING_POLICY_INSTALL_JOURNAL_APPEARED_BEFORE_WRITE');
+  if(installBackupPath!==undefined&&io.existsSync(installBackupPath))
+   return blocked('STANDING_POLICY_INSTALL_BACKUP_APPEARED_BEFORE_WRITE');
+  try{io.lstatSync(candidatePath);return blocked('STANDING_POLICY_APPROVAL_ARTIFACT_ALREADY_EXISTS');}
+  catch(error){if(error?.code!=='ENOENT')return blocked('STANDING_POLICY_APPROVAL_ARTIFACT_STATE_UNKNOWN');}
+  const bytes=Buffer.from(JSON.stringify(finalPlan.approval,null,2)+'\n','utf8');
+  const expectedHash=createHash('sha256').update(bytes).digest('hex');
+  try{
+   openedFd=io.openSync(candidatePath,'wx',0o600);
+   io.writeFileSync(openedFd,bytes);
+   io.fsyncSync(openedFd);
+   io.closeSync(openedFd);openedFd=undefined;
+  }catch(error){
+   if(openedFd!==undefined){try{io.closeSync(openedFd);}catch{}openedFd=undefined;}
+   if(error?.code==='EEXIST')return blocked('STANDING_POLICY_APPROVAL_ARTIFACT_ALREADY_EXISTS');
+   return candidateBlock('UNKNOWN','STANDING_POLICY_APPROVAL_ARTIFACT_WRITE_UNCERTAIN',{
+    candidateId:first.candidateId,requestId:plan.request.requestId,approvalPath:candidatePath,
+    executionAuthorized:false,installationAuthorized:false
+   });
+  }
+  try{
+   const stat=io.lstatSync(candidatePath);
+   if(!stat.isFile()||stat.isSymbolicLink()||stat.nlink!==1||stat.size!==bytes.length)
+    throw Error('APPROVAL_ARTIFACT_FILE_UNTRUSTED');
+   const readback=io.readFileSync(candidatePath);
+   const parsed=JSON.parse(readback.toString('utf8'));
+   const trustedAfter=verifyTrustedApprovalDirectory(approvalDirectory)===true;
+   if(!trustedAfter||!localDirectoryChain(io,root,approvalDirectory)||
+    !Buffer.from(readback).equals(bytes)||createHash('sha256').update(readback).digest('hex')!==expectedHash||
+    JSON.stringify(parsed)!==JSON.stringify(finalPlan.approval))
+    throw Error('APPROVAL_ARTIFACT_READBACK_MISMATCH');
+  }catch{
+   return candidateBlock('UNKNOWN','STANDING_POLICY_APPROVAL_ARTIFACT_READBACK_UNKNOWN',{
+    candidateId:first.candidateId,requestId:plan.request.requestId,approvalPath:candidatePath,
+    approvalSha256:expectedHash,executionAuthorized:false,installationAuthorized:false
+   });
+  }
+  return Object.freeze({status:'ARTIFACT_CREATED',code:'ONE_SHOT_LOCAL_INSTALL_APPROVAL_WRITTEN',
+   candidateId:fresh.candidateId,mainCommitSha:fresh.mainCommitSha,policyDigest:fresh.policyDigest,
+   requestId:finalPlan.request.requestId,approvalPath:candidatePath,approvalSha256:expectedHash,
+   authorizationBasis:finalPlan.authorizationBasis,executionAuthorized:false,installationAuthorized:false});
+ }catch{
+  if(openedFd!==undefined){try{io.closeSync(openedFd);}catch{}}
+  return candidateBlock('UNKNOWN','STANDING_POLICY_ACTIVATION_WRITER_FAILED',{
+   executionAuthorized:false,installationAuthorized:false
+  });
+ }
 }
 export async function pollIndependentCasReadOnly({installed,isAlive,run=execFileSync,observe=observeLocalCas,io=fs,readAcl=readTrustedReceiptAclDigest}={}){
  try{

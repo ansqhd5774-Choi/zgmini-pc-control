@@ -1,8 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import {createHash} from 'node:crypto';
-import {readAuthenticatedIndependentCasRequest,readTrustedReceiptAclDigest, trustedReceiptDirectory,pollIndependentCasReadOnly,resolveStandingPolicyCandidateEvidence,validateStandingPolicyCandidateCi,buildStandingPolicyInstallApproval,evaluateStandingPolicyInstallTransition,candidatePreflightRequestId} from '../tools/independent-cas-watchdog-runtime.mjs';
+import {readAuthenticatedIndependentCasRequest,readTrustedReceiptAclDigest, trustedReceiptDirectory,pollIndependentCasReadOnly,resolveStandingPolicyCandidateEvidence,validateStandingPolicyCandidateCi,buildStandingPolicyInstallApproval,evaluateStandingPolicyInstallTransition,candidatePreflightRequestId,createStandingPolicyActivationSnapshot,persistStandingPolicyInstallApproval} from '../tools/independent-cas-watchdog-runtime.mjs';
 import {independentCasFiles} from '../tools/independent-cas-bundle-verifier.mjs';
 const viewer={id:327938088,login:'ansqhd5774-Choi'};
 const repo={id:1442936296,full_name:'ansqhd5774-Choi/zgmini-pc-control',private:false,owner:{id:327938088}};
@@ -326,4 +328,163 @@ test('local activation manifest cannot be built from caller-forged admission or 
  assert.equal(buildStandingPolicyInstallApproval({
   evidence:bridgeEvidence,ciEvidence:{...bridgeCiEvidence},now:bridgeNow
  }).code,'STANDING_POLICY_INSTALL_APPROVAL_INPUT_NOT_ADMITTED');
+});
+
+
+const bridgeReadyTransition=evaluateStandingPolicyInstallTransition({
+ activeMarkers:[],controllerInstallLease:{state:'ABSENT',ownerProcess:'UNKNOWN',recoveryMarker:'ABSENT'}
+});
+function makeBridgeActivationSnapshot(verifiedAt=bridgeNow-1_000){
+ return createStandingPolicyActivationSnapshot({
+  evidence:bridgeEvidence,ciEvidence:bridgeCiEvidence,transition:bridgeReadyTransition,verifiedAt
+ });
+}
+function setupActivationRepo(t){
+ const root=fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()),'zgmini-activation-'));
+ t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+ const approvalDir=path.join(root,'approvals','independent-cas-activations');
+ fs.mkdirSync(approvalDir,{recursive:true});
+ const runGit=(cwd,args)=>{
+  assert.equal(path.resolve(cwd),path.resolve(root));
+  const key=args.join(' ');
+  if(key==='rev-parse --show-toplevel')return root;
+  if(key==='branch --show-current')return 'main';
+  if(key==='remote get-url origin')return 'https://github.com/ansqhd5774-Choi/zgmini-pc-control';
+  if(key==='rev-parse HEAD')return bridgeSha;
+  if(key==='status --porcelain --untracked-files=all')return '';
+  throw Error('UNEXPECTED_GIT_COMMAND '+key);
+ };
+ return {root,approvalDir,runGit};
+}
+function persistBridgeApproval(x,overrides={}){
+ const snapshot=overrides.snapshot??makeBridgeActivationSnapshot();
+ return persistStandingPolicyInstallApproval({
+  repoRoot:x.root,refreshAuthorization:overrides.refreshAuthorization??(()=>snapshot),
+  verifyTrustedApprovalDirectory:overrides.verifyTrustedApprovalDirectory??(()=>true),
+  validateApproval:overrides.validateApproval??validateInstallApproval,
+  validateRemoteBinding:overrides.validateRemoteBinding??validateRemoteRefreshBinding,
+  runGit:overrides.runGit??x.runGit,io:overrides.io??fs,
+  installJournalPath:overrides.installJournalPath,installBackupPath:overrides.installBackupPath,
+  clock:overrides.clock??(()=>bridgeNow),now:overrides.now??bridgeNow
+ });
+}
+test('activation artifact writer persists exactly one existing Installer approval only after fresh evidence and trusted local checks',t=>{
+ const x=setupActivationRepo(t);
+ const result=persistBridgeApproval(x);
+ assert.equal(result.status,'ARTIFACT_CREATED',JSON.stringify(result));
+ assert.equal(result.candidateId,bridgeCandidateId);
+ assert.equal(result.mainCommitSha,bridgeSha);
+ assert.equal(result.requestId,bridgeRequestId);
+ assert.equal(result.executionAuthorized,false);
+ assert.equal(result.installationAuthorized,false);
+ const bytes=fs.readFileSync(result.approvalPath);
+ assert.equal(createHash('sha256').update(bytes).digest('hex'),result.approvalSha256);
+ const approval=JSON.parse(bytes.toString('utf8'));
+ assert.equal(approval.schema,'ZGMINI_INDEPENDENT_CAS_INSTALL_V1');
+ assert.equal(approval.approved,true);
+ assert.equal(approval.mode,'UPGRADE_16_TO_16_WRITER_A');
+ assert.equal(approval.standingPolicyAuthorization.candidateId,bridgeCandidateId);
+ assert.equal(approval.standingPolicyAuthorization.ownerApprovalCommentId,7701);
+ assert.equal(approval.standingPolicyAuthorization.preflightCommentId,7703);
+ assert.equal(approval.sourceSha,bridgeSha);
+ assert.doesNotThrow(()=>validateInstallApproval(approval));
+ assert.deepEqual(validateRemoteRefreshBinding({
+  request:{schema:'ZGMINI_INDEPENDENT_CAS_REMOTE_REFRESH_V1',operation:'writer-bundle-refresh',
+   requestId:approval.requestId,sourceSha:approval.sourceSha,runnerName:approval.expectedRunnerName},
+  approval,runnerName:approval.expectedRunnerName,sourceSha:approval.sourceSha
+ }),{requestId:approval.requestId,sourceSha:approval.sourceSha,runnerName:approval.expectedRunnerName});
+});
+test('activation artifact writer refuses replay and never overwrites an existing one-shot approval',t=>{
+ const x=setupActivationRepo(t),first=persistBridgeApproval(x);
+ assert.equal(first.status,'ARTIFACT_CREATED');
+ const before=fs.readFileSync(first.approvalPath);
+ const second=persistBridgeApproval(x);
+ assert.equal(second.status,'BLOCKED');
+ assert.equal(second.code,'STANDING_POLICY_APPROVAL_ARTIFACT_ALREADY_EXISTS');
+ assert.deepEqual(fs.readFileSync(first.approvalPath),before);
+});
+test('activation artifact writer blocks dead-owner lease recovery and never creates an approval file',t=>{
+ const x=setupActivationRepo(t);
+ const recovery=evaluateStandingPolicyInstallTransition({
+  activeMarkers:['CONTROLLER_INSTALL_LEASE','RECOVERY_REQUIRED'],
+  controllerInstallLease:{state:'HELD',ownerProcess:'DEAD',recoveryMarker:'PRESENT'}
+ });
+ const snapshot=createStandingPolicyActivationSnapshot({
+  evidence:bridgeEvidence,ciEvidence:bridgeCiEvidence,transition:recovery,verifiedAt:bridgeNow-1000
+ });
+ assert.equal(snapshot.status,'BLOCKED');
+ const result=persistBridgeApproval(x,{snapshot});
+ assert.equal(result.status,'BLOCKED');
+ assert.equal(result.code,'STANDING_POLICY_EVIDENCE_NOT_FRESH');
+ assert.equal(fs.readdirSync(x.approvalDir).length,0);
+});
+test('activation artifact writer requires immediate fresh evidence and current Main checkout',t=>{
+ const x=setupActivationRepo(t);
+ const stale=persistBridgeApproval(x,{snapshot:makeBridgeActivationSnapshot(bridgeNow-31_000)});
+ assert.equal(stale.code,'STANDING_POLICY_EVIDENCE_NOT_FRESH');
+ const wrongHead=persistBridgeApproval(x,{runGit:(cwd,args)=>{
+  if(args.join(' ')==='rev-parse HEAD')return 'c'.repeat(40);
+  return x.runGit(cwd,args);
+ }});
+ assert.equal(wrongHead.code,'STANDING_POLICY_SOURCE_CHECKOUT_NOT_EXACT_MAIN');
+ assert.equal(fs.readdirSync(x.approvalDir).length,0);
+});
+test('activation artifact writer requires trusted approval ACL and successful existing Installer validation',t=>{
+ const x=setupActivationRepo(t);
+ const untrusted=persistBridgeApproval(x,{verifyTrustedApprovalDirectory:()=>false});
+ assert.equal(untrusted.code,'STANDING_POLICY_APPROVAL_ACL_UNTRUSTED');
+ const invalid=persistBridgeApproval(x,{validateApproval:()=>{throw Error('invalid');}});
+ assert.equal(invalid.code,'STANDING_POLICY_INSTALL_APPROVAL_INVALID');
+ assert.equal(fs.readdirSync(x.approvalDir).length,0);
+});
+test('activation artifact writer stops when install journal or backup already exists',t=>{
+ const x=setupActivationRepo(t),journal=path.join(x.root,'already-running.json');
+ fs.writeFileSync(journal,'{}');
+ const result=persistBridgeApproval(x,{installJournalPath:journal});
+ assert.equal(result.code,'STANDING_POLICY_INSTALL_JOURNAL_ALREADY_EXISTS');
+ assert.equal(fs.readdirSync(x.approvalDir).length,0);
+});
+
+
+test('activation artifact writer rechecks Owner policy and Candidate immediately before create',t=>{
+ const x=setupActivationRepo(t),snapshot=makeBridgeActivationSnapshot();
+ let calls=0;
+ const result=persistBridgeApproval(x,{refreshAuthorization:()=>{
+  calls++;
+  return calls===1?snapshot:{status:'STANDING_POLICY_REVOKED',code:'STANDING_POLICY_REVOKED'};
+ }});
+ assert.equal(calls,2);
+ assert.equal(result.code,'STANDING_POLICY_EVIDENCE_CHANGED_BEFORE_WRITE');
+ assert.equal(fs.readdirSync(x.approvalDir).length,0);
+});
+
+
+test('activation artifact writer rechecks exact Main checkout immediately before the exclusive create',t=>{
+ const x=setupActivationRepo(t);let headReads=0;
+ const runGit=(cwd,args)=>{
+  if(args.join(' ')==='rev-parse HEAD'){
+   headReads++;
+   return headReads===1?bridgeSha:'c'.repeat(40);
+  }
+  return x.runGit(cwd,args);
+ };
+ const result=persistBridgeApproval(x,{runGit});
+ assert.equal(result.code,'STANDING_POLICY_SOURCE_CHECKOUT_CHANGED_BEFORE_WRITE');
+ assert.equal(headReads,2);
+ assert.equal(fs.readdirSync(x.approvalDir).length,0);
+});
+test('activation artifact writer rechecks journal and backup immediately before the exclusive create',t=>{
+ for(const target of ['journal','backup']){
+  const x=setupActivationRepo(t),late=path.join(x.root,'late-'+target+'.json');let refreshCount=0;
+  const result=persistBridgeApproval(x,{refreshAuthorization:()=>{
+   refreshCount++;
+   if(refreshCount===2)fs.writeFileSync(late,'{}');
+   return makeBridgeActivationSnapshot();
+  },installJournalPath:target==='journal'?late:undefined,
+    installBackupPath:target==='backup'?late:undefined});
+  assert.equal(result.code,target==='journal'
+   ?'STANDING_POLICY_INSTALL_JOURNAL_APPEARED_BEFORE_WRITE'
+   :'STANDING_POLICY_INSTALL_BACKUP_APPEARED_BEFORE_WRITE');
+  assert.equal(fs.readdirSync(x.approvalDir).length,0);
+ }
 });
