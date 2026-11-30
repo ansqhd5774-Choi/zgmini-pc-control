@@ -513,8 +513,6 @@ export function verify3516IndependentOperatingA({receipt,issue,run,job,cas,ledge
   Date.parse(receipt.observedAtUtc)>Date.parse(ledger.updatedAt);
 }
 
-async function reconcileInstalledRecoveryFixed({id,source,g,before}){
-
 // #4938 original #4942 postcheck remains UNKNOWN (its public receipt was
 // SUMMARY_ONLY). The only separate current-state proof admitted here is the
 // exact owner-authenticated operating A observation pinned above. This does
@@ -611,6 +609,7 @@ export function verify4938IndependentOperatingA({receipt,issue,run,job,cas,ledge
   Date.parse(receipt.observedAtUtc)>Date.parse(ledger.updatedAt);
 }
 
+async function reconcileInstalledRecoveryFixed({id,source,g,before}){
  const fixed=fixedInstalledRecoveryCase(id);
  need(fixed!==null,'INSTALLED_RECOVERY_SCOPE_NOT_ALLOWED');
  const targetSha=fixed.targetSha,proofCase=fixed.proof;
