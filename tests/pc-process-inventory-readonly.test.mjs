@@ -19,7 +19,7 @@ import {safeRuntimeSignals} from '../tools/automation-status.mjs';
 import {inspectCiControllerBReceiverReadOnly,inspectCiControllerBPolicyCasReadonly} from '../tools/pc-process-inventory-readonly.mjs';
 import assert from 'node:assert/strict';
 import {classifyInstalledReconciliationProof,main as maintenanceRecoveryMain} from '../tools/maintenance-recovery.mjs';
-import {authenticateProcess,collect,sanitizeProbe,sanitizeMaintenanceStatus,project2960MaintenanceStatus,project3409MaintenanceStatus,compact3409ProcessResult,projectEr1PostcheckLinkReadonly,assess3409OriginalLeaseLineage,project3516MaintenanceStatus,compact3516ProcessResult,assess3516OriginalLeaseLineage,project4938MaintenanceStatus,compact4938ProcessResult,assess4938OriginalLeaseLineage,project3409PauseWindows,compare2960ProtectedBaseline,classify2960ProtectionDifference,assess2960OriginalLeaseLineage,compact2960ProcessResult,projectD05WriterCheckpoint,compactD05WriterResult,inspectD05PrivateFinalReceiptReadonly,classify996LeaseCorrelation,inspect996LeaseCorrelation,classify1501LeaseCorrelation,inspect1501LeaseCorrelation,classify1501RecoveryCheckpoint,classify1841RecoveryCheckpoint,summarize2094StageStatus,inspect2094StageReadonly,project2505RecoveryReadonly,inspect2505RecoveryReadonly,inspect2505RecoveryByteProof,project2505WriterSourceOnlyDelta,inspect1841LeaseCorrelation,inspectW052821RecoveryCasReadonly,inspectW052821CheckoutReadonly,classifyW052821OwnerPidChronology,sanitizeW05OperatorTopologyProbe,collectW05OperatorTopology,w05OperatorTopologyText,projectObservedProviderHosts,classify1501BacklogBytes,inspect1501BacklogReadonly,sanitizeRuntimeSignals,sanitizeDedicatedRunnerEvidence,projectTargetEndpointStatus,serializeProcessResult,toText,SCHEMA,TITLE,ROLE_OPERATION}
+import {authenticateProcess,collect,sanitizeProbe,sanitizeMaintenanceStatus,project2960MaintenanceStatus,project3409MaintenanceStatus,compact3409ProcessResult,projectEr1PostcheckLinkReadonly,assess3409OriginalLeaseLineage,project3516MaintenanceStatus,compact3516ProcessResult,assess3516OriginalLeaseLineage,project4938MaintenanceStatus,compact4938ProcessResult,assess4938OriginalLeaseLineage,project3409PauseWindows,compare2960ProtectedBaseline,classify2960ProtectionDifference,assess2960OriginalLeaseLineage,compact2960ProcessResult,projectD05WriterCheckpoint,compactD05WriterResult,inspectD05PrivateFinalReceiptReadonly,classify996LeaseCorrelation,inspect996LeaseCorrelation,classify1501LeaseCorrelation,inspect1501LeaseCorrelation,classify1501RecoveryCheckpoint,classify1841RecoveryCheckpoint,summarize2094StageStatus,inspect2094StageReadonly,project2505RecoveryReadonly,inspect2505RecoveryReadonly,inspect2505RecoveryByteProof,project2505WriterSourceOnlyDelta,inspect1841LeaseCorrelation,inspectW052821RecoveryCasReadonly,inspectW052821CheckoutReadonly,classifyW052821OwnerPidChronology,sanitizeW05OperatorTopologyProbe,collectW05OperatorTopology,w05OperatorTopologyText,projectObservedProviderHosts,classify1501BacklogBytes,inspect1501BacklogReadonly,sanitizeRuntimeSignals,sanitizeDedicatedRunnerEvidence,projectTargetEndpointStatus,serializeProcessResult,toText,projectMaintenanceReceiverReadonly,SCHEMA,TITLE,ROLE_OPERATION}
  from '../tools/pc-process-inventory-readonly.mjs';
 import {inspect3160RecoveryCasReadonly} from '../tools/pc-process-inventory-readonly.mjs';
 import {inspect3160RollbackPreflightReadonly} from '../tools/pc-process-inventory-readonly.mjs';
@@ -39,6 +39,50 @@ function event(role='operating'){
 }
 const env={GITHUB_REPOSITORY:REPO,GITHUB_ACTOR:'ansqhd5774-Choi',
  GITHUB_EVENT_NAME:'issues',GITHUB_RUN_ID:'43110000000',GITHUB_RUN_ATTEMPT:'1'};
+
+test('maintenance receiver probe admits only a fixed operating read-only request',()=>{
+ const e=event(),raw=JSON.parse(e.issue.body);
+ const scoped={...e,issue:{...e.issue,body:JSON.stringify({...raw,
+  probe:'maintenance-receiver-readonly'})}};
+ const admitted=authenticateProcess(scoped,env,'operating');
+ assert.equal(admitted.maintenanceReceiverReadonly,true);
+ assert.throws(()=>authenticateProcess(scoped,env,'handoff'));
+ for(const probe of ['maintenance-receiver-readonly;cmd','maintenance-receiver-readonly-other']){
+  assert.throws(()=>authenticateProcess({...e,issue:{...e.issue,
+   body:JSON.stringify({...raw,probe})}},env,'operating'));
+ }
+ assert.throws(()=>authenticateProcess({...scoped,issue:{...scoped.issue,
+  body:JSON.stringify({...JSON.parse(scoped.issue.body),path:'E:/private'})}},env,'operating'));
+});
+
+test('maintenance receiver projection is fixed, minimal and under atomic result budget',()=>{
+ const projected=projectMaintenanceReceiverReadonly({
+  observedAt:'2026-12-01T00:00:00.000Z',
+  maintenanceSourceSha:'a'.repeat(40),maintenanceFilesVerified:true,
+  installLock:{held:true,recoveryRequired:true},receiverStatus:'LISTENING',
+  maintenanceState:'HEALTHY',automationState:'PARTIAL_OR_UNVERIFIED',
+  runtimeState:'HEALTHY',actualControllerSha:'b'.repeat(40),
+  controllerFilesVerified:true,workflowState:'active',
+  commandLine:'MUST_NOT_APPEAR',secret:'MUST_NOT_APPEAR'
+ });
+ assert.equal(projected.status,'READ_ONLY_OBSERVED');
+ assert.equal(projected.maintenanceSourceSha,'a'.repeat(40));
+ assert.equal(projected.receiverStatus,'LISTENING');
+ assert.equal(projected.receiverFresh,true);
+ assert.equal(projected.installLockHeld,true);
+ assert.equal(projected.installLockRecoveryRequired,true);
+ assert.equal(projected.operationalWrites,0);
+ assert.equal(projected.d1Writes,0);
+ assert.equal('secret' in projected,false);
+ assert.equal('commandLine' in projected,false);
+ assert.ok(Buffer.byteLength(JSON.stringify(projected))<32768);
+ const unknown=projectMaintenanceReceiverReadonly({
+  maintenanceSourceSha:null,maintenanceFilesVerified:false,
+  installLock:{held:null,recoveryRequired:null}
+ });
+ assert.equal(unknown.status,'STATE_UNKNOWN');
+});
+
 test('Public Owner Issue reaches fixed process read-only admission only with owner IDs and main',()=>{
  const e=event(),ownerEvent={...e,repository:{full_name:REPO,private:false,id:1442936296,
   owner:{id:327938088}},sender:{login:'ansqhd5774-Choi',id:327938088},
