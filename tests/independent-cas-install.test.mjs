@@ -27,6 +27,7 @@ function legacyPreimage(){
 test('ten-module to eleven-module upgrade requires the exact ordered installed bundle preimage',()=>{
  const {manifest,files}=legacyPreimage();
  assert.equal(validateTenModuleUpgradePreimage(manifest,files,false),true);
+ assert.equal(validateTenModuleUpgradePreimage(manifest,Object.fromEntries(Object.entries(files).reverse()),false),true);
  assert.equal(validateTenModuleUpgradePreimage(manifest,files,true),false);
 });
 test('upgrade preimage fails closed on a missing, reordered, extra, or drifted module',()=>{
