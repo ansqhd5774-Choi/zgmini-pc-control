@@ -104,7 +104,7 @@ jobs:
               event.issue?.user?.id !== 327938088 || event.issue?.title !== 'pc-independent-cas-refresh-preimage' ||
               event.issue?.pull_request != null ||
               !event.issue?.labels?.some(x => x?.name === 'pc-maintenance') ||
-              !exactKeys || request.schema !== 'ZGMINI_INDEPENDENT_CAS_REFRESH_V1' ||
+              !exactKeys || request.schema !== 'ZGMINI_INDEPENDENT_CAS_REFRESH_PREFLIGHT_V1' ||
               request.operation !== 'writer-bundle-refresh-preimage-readonly' ||
               !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(request.requestId ?? '') ||
               !Number.isSafeInteger(event.issue.number) || event.issue.number < 1) {
