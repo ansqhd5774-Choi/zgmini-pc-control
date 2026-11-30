@@ -461,3 +461,47 @@ test('public completion observer subscribes only to the current Intake regressio
  assert.match(y,/actions: read/);
  assert.doesNotMatch(y,/self-hosted|workflow_dispatch|issues: write|pull-requests: write/);
 });
+
+
+test('Public Intake observer rejects a PR that does not bind exactly to Main',async()=>{
+ for(const mutate of [
+  r=>{r.pull_requests=[];},
+  r=>{r.pull_requests.push(structuredClone(r.pull_requests[0]));},
+  r=>{r.pull_requests[0].base.ref='feature';},
+  r=>{r.pull_requests[0].base.repo.id++;},
+  r=>{r.pull_requests[0].head.sha='c'.repeat(40);}
+ ]){
+  const e=event(),run=structuredClone(e.workflow_run);mutate(run);
+  const out=await observePublicSourceCompletion({event:e,env:env(),
+   getRun:async()=>run,...proof(e)});
+  assert.equal(out.state,'EVIDENCE_MISSING');
+  assert.equal(out.code,'PUBLIC_INTAKE_REGRESSION_PR_BINDING_UNVERIFIED');
+  assert.equal(out.canExecute,false);
+ }
+});
+
+test('Public Intake observer rejects absent, expired or misbound run artifacts',async()=>{
+ const e=event();
+ const variants=[
+  {total_count:0,artifacts:[]},
+  {total_count:1,artifacts:[{...artifact(e).artifacts[0],expired:true}]},
+  {total_count:1,artifacts:[{...artifact(e).artifacts[0],workflow_run:{...artifact(e).artifacts[0].workflow_run,head_sha:'c'.repeat(40)}}]}
+ ];
+ for(const artifacts of variants){
+  const out=await observePublicSourceCompletion({event:e,env:env(),
+   getRun:async()=>structuredClone(e.workflow_run),...proof(e),
+   getArtifacts:async()=>artifacts});
+  assert.equal(out.state,'EVIDENCE_MISSING');
+  assert.equal(out.code,'PUBLIC_INTAKE_REGRESSION_ARTIFACT_UNVERIFIED');
+  assert.equal(out.canExecute,false);
+ }
+});
+
+test('Public Intake observer requires both PR head and base workflow pins',async()=>{
+ const e=event(),file=intakeWorkflow();
+ const out=await observePublicSourceCompletion({event:e,env:env(),
+  getRun:async()=>structuredClone(e.workflow_run),...proof(e),
+  getWorkflow:async(path,revision)=>revision==='b'.repeat(40)?{...file,sha:'f'.repeat(40)}:file});
+ assert.equal(out.state,'EVIDENCE_MISSING');
+ assert.equal(out.code,'PUBLIC_INTAKE_REGRESSION_WORKFLOW_BLOB_UNVERIFIED');
+});
