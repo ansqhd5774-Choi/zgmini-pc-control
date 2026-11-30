@@ -50,7 +50,10 @@ test('upgrade approval requires ten-file preimage pins; initial approval remains
  const {manifest,files}=legacyPreimage();
  const a={...good(),mode:'UPGRADE_10_TO_11',
   preimageBundleManifestSha256:manifest.independentCasPolicy.bundleManifestSha256,
-  preimageBundleFiles:files};
+  preimageBundleFiles:files,preflightIssueNumber:4857,
+  preflightRequestId:'9d3c69a7-6f16-40cb-82e7-b7d8a8c5f61c',
+  preflightSourceSha:'a'.repeat(40),
+  approvalBasis:'Owner approved one exact 16-module refresh for #4773 using the verified read-only preflight.'};
  assert.equal(validateInstallApproval(a).mode,'UPGRADE_10_TO_11');
  for(const mutate of [x=>delete x.preimageBundleFiles[legacyIndependentCasFiles[0]],
   x=>x.preimageBundleManifestSha256='z'.repeat(64),x=>x.mode='UNKNOWN']){
@@ -193,7 +196,7 @@ test('16-module apply admission requires one exact Owner issue, workflow, attemp
   x=>x.event.issue.title='pc-job',
   x=>x.event.issue.labels=[],
   x=>{const b=JSON.parse(x.event.issue.body);b.command='whoami';x.event.issue.body=JSON.stringify(b);},
-  x=>{const b=JSON.parse(x.event.issue.body);b.approvalManifestSha256='0'.repeat(64);x.event.issue.body=JSON.stringify(b);}
+  x=>{const b=JSON.parse(x.event.issue.body);b.approvalManifestSha256='0'.repeat(63);x.event.issue.body=JSON.stringify(b);}
  ]){
   const bad=applyEvent();mutate(bad);assert.equal(validateRefreshApplyEvent(bad),null);
  }
