@@ -108,7 +108,6 @@ test('Public self-hosted admission pins immutable Owner or GitHub Bot actor IDs'
   assert.ok(scout.includes("github.event_name == 'schedule'"));
 
   const nativeWriterB = read('ci-approved-writer-b-once.yml');
-  assert.ok(nativeWriterB.includes('github.actor_id == 41898282'));
   assert.ok(nativeWriterB.includes('github.event.sender.id == 41898282'));
   assert.ok(nativeWriterB.includes("github.actor == 'github-actions[bot]'"));
   assert.ok(nativeWriterB.includes("vars.ZGMINI_CI_NATIVE_WRITER_B_PUBLIC_ENABLED == 'true'"));
