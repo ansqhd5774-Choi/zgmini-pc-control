@@ -155,5 +155,5 @@ async function main(){
  console.log(JSON.stringify({status:outcome.status==='PASS'?'RECEIPT_POSTED':outcome.status,requestId:request.requestId}));
 }
 
-if(process.argv[1]&&new URL(import.meta.url).pathname.toLowerCase().endsWith('independent-cas-refresh-preflight-report.mjs'))
+if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url))
  main().catch(e=>{console.log(JSON.stringify({status:'BLOCKED',code:/^[A-Z0-9_]+$/.test(e.code??'')?e.code:'REFRESH_PREFLIGHT_REPORT_FAILED'}));process.exitCode=1;});
