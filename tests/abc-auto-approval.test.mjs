@@ -7,11 +7,23 @@ test('A is automatic only for fixed read-only allowlisted operations',()=>{
  assert.equal(classifyAutomaticApproval({...base,readOnly:false}).decision,'DENY');
  assert.equal(classifyAutomaticApproval({...base,callerControlledTarget:true}).decision,'DENY');
 });
-test('B is automatic only for exact existing approved one-shot manifest',()=>{
- const base={class:'B',existingOwnerApprovedManifest:true,exactRequest:true,exactEffect:true,exactTarget:true,sourceHashMatch:true,policyMatch:true,lockLeasePass:true,backupPass:true,oneShot:true,receiptDurable:true};
- assert.equal(classifyAutomaticApproval(base).decision,'AUTO_APPROVE');
- assert.equal(classifyAutomaticApproval({...base,exactTarget:false}).decision,'DENY');
- assert.equal(classifyAutomaticApproval({...base,oneShot:false}).decision,'DENY');
+test('B auto-approves only an already Owner-approved exact one-shot effect',()=>{
+ const base={class:'B',existingOwnerApprovedManifest:true,exactRequest:true,exactEffect:true,
+  exactTarget:true,sourceHashMatch:true,policyMatch:true,lockLeasePass:true,
+  backupPass:true,oneShot:true,receiptDurable:true};
+ assert.deepEqual(classifyAutomaticApproval(base),{
+  decision:'AUTO_APPROVE',reason:'EXISTING_B_APPROVED_ONE_SHOT',executionCount:1
+ });
+ // Every admission fact is independently required. A missing, stale or widened
+ // fact must deny before the existing one-shot receiver path can run.
+ for(const key of ['existingOwnerApprovedManifest','exactRequest','exactEffect','exactTarget',
+  'sourceHashMatch','policyMatch','lockLeasePass','backupPass','oneShot','receiptDurable']){
+  const result=classifyAutomaticApproval({...base,[key]:false});
+  assert.deepEqual(result,{decision:'DENY',reason:'B_APPROVAL_OR_MANIFEST_MISMATCH',executionCount:0},key);
+ }
+ // An unapproved draft is never made executable by a matching CI run or target hash.
+ assert.equal(classifyAutomaticApproval({...base,existingOwnerApprovedManifest:false,sourceHashMatch:true}).decision,'DENY');
+ assert.equal(classifyAutomaticApproval({...base,oneShot:false,receiptDurable:true}).executionCount,0);
 });
 test('C admission uses only exact preflight evidence; post-execution readback is independent',()=>{
  const base={class:'C',cAutoAllowlisted:true,ownerPreauthorizedExactRunbook:true,runbookHashMatch:true,nonAdmin:true,fixedTarget:true,oneShot:true,casPass:true,backupPass:true,receiptDurable:true,noSecurityPolicyChange:true};
