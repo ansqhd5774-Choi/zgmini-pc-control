@@ -1,4 +1,5 @@
-# Review-only source validation. No Publisher subscription or operational authority.
+# Source validation grants no operational authority. The separate Publisher
+# independently checks the installed exact policy/proof before any one-shot effect.
 name: ZGMINI Native Writer B Source Review
 on:
   pull_request:
