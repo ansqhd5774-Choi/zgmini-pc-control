@@ -7,7 +7,15 @@ export function classifyAutomaticApproval(x={}){
   return ['allowlisted','registeredHost','authenticated','policyMatch','readOnly','fixedScope'].every(k=>yes(x[k]))&&!yes(x.callerControlledTarget)?{decision:'AUTO_APPROVE',reason:'EXISTING_A_READ_ONLY_ALLOWLIST',executionCount:1}:deny('A_SCOPE_OR_EVIDENCE_MISMATCH');
  }
  if(x.class==='B'){
-  return ['existingOwnerApprovedManifest','exactRequest','exactEffect','exactTarget','sourceHashMatch','policyMatch','lockLeasePass','backupPass','oneShot','receiptDurable'].every(k=>yes(x[k]))?{decision:'AUTO_APPROVE',reason:'EXISTING_B_APPROVED_ONE_SHOT',executionCount:1}:deny('B_APPROVAL_OR_MANIFEST_MISMATCH');
+  // Approval is a policy decision, not an operational readiness checklist.
+  // An exact already-approved manifest OR an exact installed preauthorization
+  // is sufficient; runtime lock/backup/receipt checks are evaluated separately.
+  const authorization=yes(x.existingOwnerApprovedManifest)||yes(x.preauthorizedEffectPolicy);
+  const exact=['exactRequest','exactEffect','exactTarget','sourceHashMatch','policyMatch','oneShot'].every(k=>yes(x[k]));
+  if(authorization&&exact)return {decision:'AUTO_APPROVE',
+   reason:yes(x.preauthorizedEffectPolicy)&&!yes(x.existingOwnerApprovedManifest)
+    ?'INSTALLED_B_EFFECT_POLICY_ONE_SHOT':'EXISTING_B_APPROVED_ONE_SHOT',executionCount:1};
+  return deny('B_APPROVAL_OR_SCOPE_MISMATCH');
  }
  if(x.class==='C'){
   // Admission is decided only from preflight evidence. Post-execution readback
@@ -22,4 +30,12 @@ export function classifyAutomaticApproval(x={}){
 export function diagnoseCAutoApprovalPhases(x={}){
  const missing=missingCPreflight(x);
  return {preflight:missing.length?'BLOCKED':'READY_FOR_EXISTING_ADMISSION',missing,postExecution:x.readbackPass===true?'VERIFIED':x.readbackPass===false?'FAILED':'NOT_OBSERVED',executionAuthorized:false};
+}
+// Operational readiness is deliberately separate from approval. These facts
+// are checked by the real receiver/installer immediately before any effect.
+const B_READINESS=Object.freeze(['lockLeasePass','backupPass','receiptDurable']);
+export function diagnoseBAutomaticExecutionReadiness(x={}){
+ const missing=B_READINESS.filter(k=>!yes(x[k]));
+ return Object.freeze({state:missing.length?'WAIT_FOR_EXECUTION_PREFLIGHT':'READY_FOR_ONE_SHOT',
+  missing,executionAuthorized:false});
 }
