@@ -1,7 +1,7 @@
 # Public Migration / Development Admission Job Inventory
 
 Audit date: 2026-12-01 KST  
-Audited Main commit: `631d5704c937283e459cecbc8b061681a23c2fba`
+Audited Main commit: `3e094ff67d60b540888ba462f0aaeac5bc5ad9c6`
 Repository: Public; default branch: `main`
 
 > Counts and generated rows are an advisory source snapshot. New hosted source CI is not blocked by an old count or missing Markdown row. Regenerate with `node tools/development-job-inventory.mjs --write`; operating effects retain their explicit identity and approval contracts.
