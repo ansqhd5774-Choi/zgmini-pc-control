@@ -37,6 +37,7 @@ jobs:
       vars.ZGMINI_CI_NATIVE_A_ENABLED == 'true' &&
       github.repository == 'ansqhd5774-Choi/zgmini-pc-control' &&
       github.event.repository.id == 1442936296 &&
+      github.event.repository.owner.login == 'ansqhd5774-Choi' &&
       github.event.repository.private == true &&
       github.event.sender.id == 41898282 &&
       github.event.sender.login == 'github-actions[bot]' &&
