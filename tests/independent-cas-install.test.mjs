@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {validateInstallApproval,installSourceFiles,main,summarizeReadyPreimageDigests} from '../tools/independent-cas-install.mjs';
+import {validateInstallApproval,validateRemoteRefreshApproval,installSourceFiles,main,summarizeReadyPreimageDigests} from '../tools/independent-cas-install.mjs';
 const good=()=>({schema:'ZGMINI_INDEPENDENT_CAS_INSTALL_V1',approved:true,scope:'OPERATOR_WATCHDOG_CAS_READONLY_WITH_ONE_GUARDIAN_ROTATION',sourceSha:'a'.repeat(40),preimageManifestSha256:'b'.repeat(64),preimageSourceSha256:'c'.repeat(64),receiptPathAclSha256:'d'.repeat(64),requestId:'12345678-1234-4234-8234-123456789abc',files:Object.fromEntries(installSourceFiles.map(p=>[p,'e'.repeat(64)]))});
 test('ready preimage digests reuse the exact manifest and Watchdog byte snapshots',()=>{
  const manifestBytes=Buffer.from('{"sha256":"placeholder"}\n');
@@ -89,6 +89,33 @@ function writerBundle16(){
   bundleManifestSha256:digest(Buffer.from(JSON.stringify(bundle))),receiptPathAclSha256:'f'.repeat(64)}};
  return {manifest,files};
 }
+test('read-only preflight receipt is not installation approval; separate exact 16-file approval is required',()=>{
+ const {manifest,files}=writerBundle16();
+ const requestId='12345678-1234-4234-8234-123456789abc';
+ const sourceSha='a'.repeat(40),runnerName='zgmini-pc-04';
+ const approval={...good(),mode:'UPGRADE_16_TO_16_WRITER_A',sourceSha,requestId,
+  expectedRunnerName:runnerName,
+  preimageBundleManifestSha256:manifest.independentCasPolicy.bundleManifestSha256,
+  preimageBundleFiles:files};
+ const request={schema:'ZGMINI_INDEPENDENT_CAS_REMOTE_REFRESH_V1',
+  operation:'writer-bundle-refresh',requestId,sourceSha,runnerName};
+ assert.deepEqual(validateRemoteRefreshApproval({request,approval,runnerName,sourceSha}),
+  {requestId,sourceSha,runnerName});
+ const receipt={schema:'ZGMINI_INDEPENDENT_CAS_RECEIPT_V1',requestId,
+  issueNumber:4853,status:'PASS',code:'OBSERVED',executionAuthorized:false,
+  installationAuthorized:false};
+ assert.throws(()=>validateRemoteRefreshApproval({request,approval:receipt,runnerName,sourceSha}),
+  /INSTALL_APPROVAL_REQUIRED/);
+ const missingModule={...approval,preimageBundleFiles:{...files}};
+ delete missingModule.preimageBundleFiles[currentWriterCasFiles[0]];
+ assert.throws(()=>validateRemoteRefreshApproval({request,approval:missingModule,runnerName,sourceSha}),
+  /INSTALL_UPGRADE_PREIMAGE_INVALID/);
+ assert.throws(()=>validateRemoteRefreshApproval({request,approval,runnerName:'zgmini-pc-05',sourceSha}),
+  /INSTALL_REMOTE_REFRESH_BINDING_DENIED/);
+ assert.throws(()=>validateRemoteRefreshApproval({request:{...request,requestId:'87654321-1234-4234-8234-123456789abc'},approval,runnerName,sourceSha}),
+  /INSTALL_REMOTE_REFRESH_BINDING_DENIED/);
+});
+
 test('sixteen-module in-place refresh requires the exact ordered current bundle preimage',()=>{
  const {manifest,files}=writerBundle16();
  assert.equal(currentWriterCasFiles.length,16);
