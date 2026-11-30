@@ -266,7 +266,7 @@ test('public Writer receiver refuses absent opt-in before reading local scope',a
  const get=x.ports.getJson;
  x.ports.getJson=async route=>{
   const v=await get(route);
-  if(route.startsWith('actions/'))v.repository.private=false;
+  if(route.startsWith('actions/')){v.repository.private=false;v.head_repository.private=false;}
   return v;
  };
  const matched=await observeNativeReceiver(x);
