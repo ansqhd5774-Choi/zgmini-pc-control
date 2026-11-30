@@ -143,6 +143,24 @@ test('all 16 Private-only Jobs trace to their actual host entrypoint and a focus
     {file:'pc-writer-b-source-once.yml',job:'writer-source-approved-b',entry:['writer-b\\preflight.mjs','writer-b\\windows-adapter.mjs'],tests:['writer-b-shared-25-regression.test.mjs','w03-r179-stored-handoff.test.mjs','w05-r304-report-recovery.test.mjs']}
   ];
   const inventory = names.flatMap(name => parseJobBlocks(read(name), name));
+  const rawJobs = file => {
+    const lines = read(file).split(/\r?\n/);
+    const jobsIndex = lines.findIndex(line => /^jobs:\s*$/.test(line));
+    const rows = [];
+    let current = null;
+    for (const line of lines.slice(jobsIndex + 1)) {
+      const match = line.match(/^  ([A-Za-z0-9_-]+):\s*$/);
+      if (match) {
+        if (current) rows.push(current);
+        current = { id: match[1], lines: [] };
+      } else if (current) {
+        if (/^\S/.test(line) && line.trim()) break;
+        current.lines.push(line);
+      }
+    }
+    if (current) rows.push(current);
+    return rows.map(row => ({ id: row.id, block: row.lines.join('\n') }));
+  };
   const actualPrivate = inventory.filter(row => row.privacyClass === 'private-guard-only');
   assert.equal(trace.length, 16);
   assert.deepEqual(
@@ -153,13 +171,16 @@ test('all 16 Private-only Jobs trace to their actual host entrypoint and a focus
   for (const item of trace) {
     const row = inventory.find(x => x.file === item.file && x.job === item.job);
     assert.ok(row, 'missing ' + item.file + '#' + item.job);
+    const workflowJobs = rawJobs(item.file);
+    const raw = workflowJobs.find(x => x.id === item.job)?.block ?? '';
+    assert.ok(raw, 'could not extract raw Job block for ' + item.file + '#' + item.job);
     assert.equal(row.selfHosted, true, item.file + '#' + item.job + ' must remain an explicit host-local Job');
-    assert.match(row.block, /github\.event\.repository\.private\s*==\s*true/,
+    assert.match(raw, /github\.event\.repository\.private\s*==\s*true/,
       item.file + '#' + item.job + ' must retain the Private-only boundary');
-    assert.doesNotMatch(row.block, /github\.event\.repository\.private\s*==\s*false/,
+    assert.doesNotMatch(raw, /github\.event\.repository\.private\s*==\s*false/,
       item.file + '#' + item.job + ' must not silently become Mixed');
     for (const fragment of item.entry) {
-      assert.ok(row.block.includes(fragment),
+      assert.ok(raw.includes(fragment),
         item.file + '#' + item.job + ' no longer invokes expected entrypoint fragment ' + fragment);
     }
     for (const testFile of item.tests) {
@@ -167,10 +188,10 @@ test('all 16 Private-only Jobs trace to their actual host entrypoint and a focus
         item.file + '#' + item.job + ' regression test is missing: ' + testFile);
     }
     if (item.disabledOnly) {
-      assert.match(row.block, /vars\.[A-Z0-9_]+_ENABLED\s*==\s*'true'/,
+      assert.match(raw, /vars\.[A-Z0-9_]+_ENABLED\s*==\s*'true'/,
         item.file + '#' + item.job + ' disabled candidate must keep a separate activation switch');
     }
-    const downstream = inventory.filter(other => other.file === item.file && other.job !== item.job &&
+    const downstream = workflowJobs.filter(other => other.id !== item.job &&
       new RegExp('\\bneeds:\\s*(?:\\[[^\\]]*\\b' + item.job + '\\b[^\\]]*\\]|' + item.job + '\\b)').test(other.block));
     assert.deepEqual(downstream, [],
       item.file + '#' + item.job + ' must not become an upstream prerequisite for another Job');
