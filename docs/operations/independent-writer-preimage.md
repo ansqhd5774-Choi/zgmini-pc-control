@@ -88,6 +88,15 @@ maintenance CAS observer must PASS both before and after the bundle preimage rea
 The receipt never grants installation authority and does not perform Guardian,
 ACL, Task, Writer, Provider, DB or D1 changes.
 
+The read-only receipt is evidence only and is not an installation approval.
+The refresh apply path requires a separate Owner-approved
+`ZGMINI_INDEPENDENT_CAS_INSTALL_V1` artifact with
+`approved: true`, the exact `UPGRADE_16_TO_16_WRITER_A` mode, matching
+request/source/Runner identities, all sixteen preimage file hashes, and the
+complete transitive source hash set. The apply validator checks that artifact
+and the remote request binding independently; a terminal read-only receipt
+(`ZGMINI_INDEPENDENT_CAS_RECEIPT_V1`) cannot be substituted for it.
+
 This operation must only be requested after the source change is installed in the
 Watchdog bundle. Main merge alone does not update the already running 16-module
 bundle. The operator-authorized 16-to-16 refresh remains a separate one-shot
