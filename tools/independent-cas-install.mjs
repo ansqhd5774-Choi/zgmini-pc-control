@@ -5,6 +5,7 @@ import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
+import {validateRemoteRefreshBinding} from './independent-cas-remote-refresh-contract.mjs';
 import {independentCasFiles} from './independent-cas-bundle-verifier.mjs';
 import {readTrustedReceiptAclDigest} from './independent-cas-watchdog-runtime.mjs';
 import {acquireMaintenanceLock} from './maintenance-lock.mjs';
@@ -152,6 +153,13 @@ export function validateInstallApproval(a){
  const expected=installSourceFiles;
  need(a.files&&Object.keys(a.files).length===expected.length&&expected.every(p=>/^[a-f0-9]{64}$/.test(a.files[p]??'')),'INSTALL_FILE_SET_INVALID');
  return a;
+}
+// Validate both existing installation approval and remote request binding; no execution side effects.
+export function validateRemoteRefreshApproval(context){
+ const approval=validateInstallApproval(context?.approval);
+ const binding=validateRemoteRefreshBinding({...context,approval});
+ need(binding!==null,'INSTALL_REMOTE_REFRESH_BINDING_DENIED');
+ return binding;
 }
 export function activationReady(status,pid,underLease,isAlive=alive,now=Date.now()){
  return status?.pid===pid&&status.state===(underLease?'PAUSED':'HEALTHY')&&
