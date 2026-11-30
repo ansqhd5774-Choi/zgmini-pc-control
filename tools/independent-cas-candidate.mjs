@@ -25,3 +25,23 @@ export function evaluateMainCandidate({event,workflowRuns,changedPaths}={}){
  const candidate=Object.freeze({schema:candidateSchema,candidateId,repository:candidateRepository,repositoryId:candidateRepositoryId,mainCommitSha:w.head_sha,policySchema:standingPolicyTemplate.schema,policyVersion:standingPolicyTemplate.version,policyDigest,requiredCi:evidence,changedPaths:[...changedPaths].sort(),classification:c.classification,classificationReason:c.reason,runtimePaths:c.runtimePaths,protectedPaths:c.protectedPaths,outOfScopePaths:c.outOfScopePaths,approvalState:'NOT_APPROVED',executionAuthorized:false,installationAuthorized:false,candidateOnly:true});
  return Object.freeze({status:c.classification==='WITHIN_STANDING_POLICY_SCOPE'?'CANDIDATE_CREATED':'REVIEW_REQUIRED',reason:c.reason,candidate,executionAuthorized:false,installationAuthorized:false});
 }
+
+/**
+ * Resolve a Main commit to the exact merged, same-repository Owner PR.
+ * This supports squash and merge commits without trusting an open/reverse PR
+ * whose head happens to contain the same SHA.
+ */
+export function resolveMergedMainPullRequest({pullRequests,mergeCommitSha}={}) {
+ if(!sha40.test(mergeCommitSha??'')||!Array.isArray(pullRequests))return null;
+ const matches=pullRequests.filter(pr=>
+  pr?.state==='closed'&&typeof pr.merged_at==='string'&&pr.merged_at.length>0&&
+  pr?.merge_commit_sha===mergeCommitSha&&
+  pr?.base?.ref==='main'&&
+  pr?.base?.repo?.id===candidateRepositoryId&&
+  pr?.base?.user?.id===327938088&&
+  pr?.head?.repo?.id===candidateRepositoryId&&
+  pr?.head?.user?.id===327938088&&
+  pr?.merged_by?.id===327938088
+ );
+ return matches.length===1?matches[0]:null;
+}
