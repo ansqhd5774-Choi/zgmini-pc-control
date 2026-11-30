@@ -110,7 +110,7 @@ test('bundle refresh fails closed on module drift, install drift, watchdog drift
  const f=makeRefreshFixture(t);
  const target=path.join(f.root,independentCasFiles[4]);fs.writeFileSync(target,'drifted');
  assert.equal(observeIndependentWriterBundleRefresh({root:f.root,policy:f.policy,readAcl:f.readAcl}).status,'UNKNOWN');
- const g=makeRefreshFixture(t);fs.appendFileSync(path.join(g.root,'watchdog','INSTALL.json'),' ');
+ const g=makeRefreshFixture(t);fs.appendFileSync(path.join(g.root,'watchdog','INSTALL.json'),'not-json');
  assert.equal(observeIndependentWriterBundleRefresh({root:g.root,policy:g.policy,readAcl:g.readAcl}).status,'UNKNOWN');
  const h=makeRefreshFixture(t);fs.appendFileSync(path.join(h.root,'watchdog','runner-watchdog.mjs'),' ');
  assert.equal(observeIndependentWriterBundleRefresh({root:h.root,policy:h.policy,readAcl:h.readAcl}).status,'UNKNOWN');
