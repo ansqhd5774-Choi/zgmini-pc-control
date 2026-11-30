@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import './public-migration-job-inventory.test.mjs';
 const root=new URL('../',import.meta.url);
 const read=n=>fs.readFileSync(new URL('.github/workflows/'+n,root),'utf8').replaceAll('\r','');
 const retired=['ci-approval-controller-b.yml','ci-native-auto-publish.yml','cnn-sidecar-b-source-ci.yml','w04-r6-dol-manual-source-tests.yml','w05-publication-source-ci.yml','w06-task-create-b-source-ci.yml'];
