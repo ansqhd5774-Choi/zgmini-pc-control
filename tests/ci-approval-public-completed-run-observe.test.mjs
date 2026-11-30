@@ -188,7 +188,7 @@ for(const [name,mutate] of [
  test(name+' cannot become Public Intake regression proof',async()=>{
   const e=event(),j=jobs(e);mutate(j);
   const r=await observePublicSourceCompletion({event:e,env:env(),
-   getRun:async()=>e.workflow_run,getJobs:async()=>j,getWorkflow:async()=>intakeWorkflow(),getArtifacts:async()=>artifact(e)});
+   getRun:async()=>e.workflow_run,getPullRequests:async()=>pullRequests(e),getJobs:async()=>j,getWorkflow:async()=>intakeWorkflow(),getArtifacts:async()=>artifact(e)});
   assert.equal(r.code,'PUBLIC_INTAKE_REGRESSION_JOB_EVIDENCE_UNVERIFIED');
   assert.equal(r.canPublish,false);assert.equal(r.canExecute,false);
  });
@@ -204,7 +204,7 @@ for(const [name,change] of [
  test(name+' cannot promote PR-edited workflow',async()=>{
   const e=event(),f=intakeWorkflow();change(f);
   const r=await observePublicSourceCompletion({event:e,env:env(),
-   getRun:async()=>e.workflow_run,getJobs:async()=>jobs(e),
+   getRun:async()=>e.workflow_run,getPullRequests:async()=>pullRequests(e),getJobs:async()=>jobs(e),
    getWorkflow:async()=>f,getArtifacts:async()=>artifact(e)});
   assert.equal(r.code,'PUBLIC_INTAKE_REGRESSION_WORKFLOW_BLOB_UNVERIFIED');
   assert.equal(r.canPublish,false);assert.equal(r.canExecute,false);
@@ -481,9 +481,9 @@ test('Public Intake observer resolves PR binding independently from the empty wo
  const e=event(),run=structuredClone(e.workflow_run),prs=pullRequests(e);
  run.pull_requests=[];
  const out=await observePublicSourceCompletion({event:e,env:env(),
-  getRun:async()=>run,getPullRequests:async branch=>{
+  getRun:async()=>run,...proof(e),getPullRequests:async branch=>{
    assert.equal(branch,run.head_branch);return prs;
-  },...proof(e)});
+  }});
  assert.equal(out.state,'OBSERVED_ONLY');
  assert.equal(out.pullRequestNumber,77);
  assert.equal(out.baseSha,'b'.repeat(40));
@@ -506,7 +506,7 @@ for(const [name,change] of [
   const e=event(),prs=pullRequests(e);change(prs);
   const out=await observePublicSourceCompletion({event:e,env:env(),
    getRun:async()=>structuredClone(e.workflow_run),
-   getPullRequests:async()=>prs,...proof(e)});
+   ...proof(e),getPullRequests:async()=>prs});
   assert.equal(out.state,'EVIDENCE_MISSING');
   assert.equal(out.code,'PUBLIC_INTAKE_REGRESSION_PR_BINDING_UNVERIFIED');
   assert.equal(out.canExecute,false);
