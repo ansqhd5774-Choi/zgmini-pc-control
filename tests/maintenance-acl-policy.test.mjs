@@ -33,7 +33,8 @@ function fixture(fn){
  }finally{fs.rmSync(root,{recursive:true,force:true});}
 }
 function render(pathValue,aces){
- return pathValue+' '+aces[0]+'\r\n'+' '.repeat(pathValue.length+1)+aces[1]+'\r\n';
+ return pathValue+' '+aces[0]+'\r\n'
+  +aces.slice(1).map(ace=>' '.repeat(pathValue.length+1)+ace+'\r\n').join('');
 }
 function fakeSpawn({root,startup,boundary,dirs,mutateTree,mutateBoundary,mutateStartup,missingObject,wrongSid,wrongOwner}){
  return (exe,args,options)=>{
@@ -114,7 +115,7 @@ test('a changed operator right blocks verification',()=>fixture(x=>{
  const result=inspect({...x,mutateTree:(item,aces)=>item.path===path.resolve(x.root,'tools','maintenance-agent.mjs')
   ?[aces[0],'PC\\c06:(I)(M)']:aces});
  assert.equal(result.status,'ACL_POLICY_MISMATCH');
- assert.equal(result.reason,'ACL_TARGET_POLICY_MISMATCH');
+ assert.equal(result.reason,'MAINTENANCE_DACL_MISMATCH');
 }));
 
 test('an unknown principal ACE fails closed',()=>fixture(x=>{
