@@ -14,10 +14,17 @@ const QUEUE_HOST='DESKTOP-N62L0NG';
 function stop(code){const error=new Error(code);error.code=code;throw error;}
 function clean(s,max=120){return String(s||'').replace(/[^\x20-\x7e]/g,'?').slice(0,max);}
 export function authenticate(event,env,role){
+ const privateRepo=event?.repository?.private===true;
+ const publicOwner=event?.repository?.private===false&&
+  event?.repository?.id===1442936296&&event?.repository?.owner?.id===327938088&&
+  event?.sender?.id===327938088&&event?.issue?.user?.id===327938088&&
+  env?.GITHUB_REF==='refs/heads/main';
  if(!ROLES.includes(role) || env.GITHUB_REPOSITORY!==REPOSITORY ||
     env.GITHUB_ACTOR!=='ansqhd5774-Choi' || env.GITHUB_EVENT_NAME!=='issues' ||
     event?.action!=='opened' || event?.repository?.full_name!==REPOSITORY ||
-    event?.repository?.private!==true || event?.issue?.user?.login!=='ansqhd5774-Choi' ||
+    !(privateRepo||publicOwner) ||
+    event?.issue?.user?.login!=='ansqhd5774-Choi' ||
+    (publicOwner&&event?.sender?.login!=='ansqhd5774-Choi') ||
     event?.issue?.title!==TITLE || !Number.isSafeInteger(event.issue.number) ||
     event.issue.number<1) stop('ADMISSION_DENIED');
  let body;
