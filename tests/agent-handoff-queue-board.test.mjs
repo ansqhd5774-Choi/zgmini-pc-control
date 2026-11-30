@@ -574,6 +574,10 @@ test('Public control repository Board event is admitted only for exact Owner ide
   GITHUB_EVENT_NAME:'workflow_dispatch',
   GITHUB_WORKFLOW_REF:HANDOFF_REPOSITORY+'/.github/workflows/agent-handoff-queue-board.yml@refs/heads/main'};
  assert.doesNotThrow(()=>validateBoardEvent(event,env));
+ const workflow=readFileSync(new URL('../.github/workflows/agent-handoff-queue-board.yml',import.meta.url),'utf8');
+ assert.match(workflow,/github\\.event\\.repository\\.id == 1442936296/);
+ assert.match(workflow,/github\\.event\\.repository\\.owner\\.id == 327938088/);
+ assert.match(workflow,/github\\.actor_id == 327938088/);
  assert.throws(()=>validateBoardEvent({...event,repository:{...repository,id:1}},env),/EVENT_SCOPE_STOP/);
  assert.throws(()=>validateBoardEvent(event,{...env,GITHUB_ACTOR:'attacker'}),/DISPATCH_OWNER_STOP/);
 });
