@@ -28,7 +28,9 @@ const event=()=>({action:'completed',repository:repository(),
   path:'.github/workflows/intake-focused-regression.yml',
   event:'pull_request',head_sha:'a'.repeat(40),status:'completed',
   conclusion:'success',repository:repository(),
-  head_repository:{id:1442936296,full_name:REPO}}});
+  head_repository:{id:1442936296,full_name:REPO},
+  pull_requests:[{head:{sha:'a'.repeat(40),repo:{id:1442936296}},
+   base:{sha:'b'.repeat(40),ref:'main',repo:{id:1442936296}}}]}});
 const env=()=>({GITHUB_EVENT_NAME:'workflow_run',GITHUB_REPOSITORY:REPO,
  GITHUB_REF:'refs/heads/main',GITHUB_SHA:'b'.repeat(40),
  RUNNER_ENVIRONMENT:'github-hosted'});
