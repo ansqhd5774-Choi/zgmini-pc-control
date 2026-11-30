@@ -3,7 +3,7 @@ import fs from 'node:fs';import os from 'node:os';import path from 'node:path';
 import {writerScope,observeIndependentWriter,validWriterObservation,projectWriterObservation,observeIndependentWriterBundleRefresh,validWriterBundleRefreshObservation,formatWriterBundleRefreshReceipt} from '../tools/independent-cas-writer-observation.mjs';
 import {independentCasFiles} from '../tools/independent-cas-bundle-verifier.mjs';
 import {validateRequest} from '../tools/independent-cas-contract.mjs';
-import {makeIndependentCasReceipt} from '../tools/independent-cas-watchdog-adapter.mjs';
+import {makeIndependentCasReceipt,classifyIndependentCasReceipt} from '../tools/independent-cas-watchdog-adapter.mjs';
 import {processIndependentCasReadOnly} from '../tools/independent-cas-readonly-dispatch.mjs';
 import {observeWriterWithCas,observeWriterBundleRefreshWithCas,publishIndependentWriterReceipt} from '../tools/independent-cas-watchdog-runtime.mjs';
 import {validateTenModuleUpgradePreimage,priorWriterCasFiles,validateInstallApproval,installSourceFiles} from '../tools/independent-cas-install.mjs';
@@ -162,5 +162,5 @@ test('refresh terminal receipt cannot be replayed under the Writer A operation',
  const receipt=makeIndependentCasReceipt({request:req,issueNumber:92,status:'PASS',code:'WRITER_BUNDLE_REFRESH_PREIMAGE_OBSERVED',
   at:new Date().toISOString(),observation:obs.observation});
  const reused={...req,operation:'writer-install-preimage-readonly'};
- const {classifyIndependentCasReceipt}=requireAdapterForTest;
+ assert.equal(classifyIndependentCasReceipt({receipt,request:reused,issueNumber:92}).status,'BLOCKED');
 });
