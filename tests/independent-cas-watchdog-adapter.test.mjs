@@ -15,3 +15,5 @@ test('receipt is one-use and non-authorizing',()=>{assert.equal(receipt.executio
 test('existing terminal receipt is not re-executed',()=>assert.equal(classifyIndependentCasReceipt({receipt:{...receipt,status:'PASS'},request,issueNumber:7}).code,'DO_NOT_REEXECUTE'));
 test('receipt identity mismatch rejected',()=>assert.equal(classifyIndependentCasReceipt({receipt,request,issueNumber:8}).status,'BLOCKED'));
 test('invalid receipt cannot be created',()=>assert.equal(makeIndependentCasReceipt({request,issueNumber:7,status:'EXECUTE',code:'X',at:'bad'}),null));
+
+test('Writer bundle refresh receipt operation is accepted only for authenticated owner requests',()=>{const b={...request,operation:'writer-bundle-refresh-preimage-readonly'};const x={...issue,body:JSON.stringify(b)};assert.equal(selectIndependentCasIntent({repository,issues:[x],readerVerified:true}).status,'ADMITTED');assert.equal(selectIndependentCasIntent({repository,issues:[{...x,user:{id:2,login:'x'}}],readerVerified:true}).status,'BLOCKED');});
