@@ -196,3 +196,13 @@ test('development admission matrix matches every current Main workflow Job', () 
   assert.deepEqual(extra, [], 'matrix must not retain retired or unknown Jobs');
   assert.deepEqual(mismatches, [], 'matrix Private predicate and Runner class must match the source');
 });
+test('semantic review disposition covers all mixed and Private-only Jobs', () => {
+  const semantic = fs.readFileSync(new URL('../docs/operations/DEVELOPMENT_ADMISSION_SEMANTIC_REVIEW.md', import.meta.url), 'utf8');
+  const mixed = semantic.split('## A. 35 Mixed Private/Public Jobs')[1]?.split('## B. 16 Private-only self-hosted Jobs')[0] ?? '';
+  const privateOnly = semantic.split('## B. 16 Private-only self-hosted Jobs')[1]?.split('## C. Cross-cutting decision')[0] ?? '';
+  const mixedRows = mixed.split(/\r?\n/).filter(line => line.startsWith('| `'));
+  const privateRows = privateOnly.split(/\r?\n/).filter(line => line.startsWith('| `'));
+  assert.equal(mixedRows.length, 35, 'every mixed Public/Private Job needs a semantic disposition');
+  assert.equal(privateRows.length, 16, 'every Private-only Job needs an explicit retained-effect reason');
+  assert.match(semantic, /No mixed Job reviewed here was identified as a global general-development gate/);
+});
