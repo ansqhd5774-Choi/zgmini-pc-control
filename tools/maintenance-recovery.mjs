@@ -288,8 +288,6 @@ const TARGET3409='6b3c9c0ce77354d81babe4c9ea7785663c6c2cb4';
 const proof3409={issueNumber:3438,runId:45457196689,jobId:138669741465,
  runnerName:'zgmini-pc-03',resultPath:'results/45457196689-1-seat-3.json'};
 const REC3516='pc-update-c087fa10-88e2-42e3-bc60-c758ab93f0c1';
-const REC4938='pc-update-5424f3a8-03c6-49a3-9bf2-6257c0e84ed6';
-const TARGET4938='0323d47515b6be1687f3b93084461bd095554320';
 const BEFORE4938='15c109dcc2e64a9d2d443f50efc7fe4ce06ff807';
 const proof4938={issueNumber:4997,runId:46531761749,jobId:142247229981,
  runnerName:'zgmini-pc-06',
