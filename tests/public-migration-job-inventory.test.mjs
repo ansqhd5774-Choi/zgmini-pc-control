@@ -253,6 +253,25 @@ test('Public Event Negative Contract CI stays hosted-only and read-only', () => 
   assert.doesNotMatch(workflow, /self-hosted|pull_request_target|secrets\.|contents:\s*write|actions:\s*write/);
 });
 
+test('Native Writer B semantic review preserves approval/readiness separation', () => {
+  const semantic = fs.readFileSync(new URL('../docs/operations/DEVELOPMENT_ADMISSION_SEMANTIC_REVIEW.md', import.meta.url), 'utf8');
+  const classifier = fs.readFileSync(new URL('../ci-approval/abc-auto-approval.mjs', import.meta.url), 'utf8');
+  const observer = fs.readFileSync(new URL('../ci-approval/native-receiver-observe.mjs', import.meta.url), 'utf8');
+  const approvalTests = fs.readFileSync(new URL('./abc-auto-approval.test.mjs', import.meta.url), 'utf8');
+  const observerTests = fs.readFileSync(new URL('./ci-native-receiver-observe.test.mjs', import.meta.url), 'utf8');
+
+  assert.match(classifier, /const authorization=yes\(x\.existingOwnerApprovedManifest\)\|\|yes\(x\.preauthorizedEffectPolicy\)/);
+  assert.match(classifier, /exactRequest','exactEffect','exactTarget','sourceHashMatch','policyMatch','oneShot/);
+  assert.match(classifier, /B_READINESS=Object\.freeze\(\['lockLeasePass','backupPass','receiptDurable'\]\)/);
+  assert.match(observer, /canExecute:false,canInstall:false,canPublish:false,executionAuthorized:false/);
+  assert.match(observer, /operationalWrites:0/);
+  assert.match(approvalTests, /B execution readiness is independent and remains fail-closed/);
+  assert.match(observerTests, /policy-backed automatic approval separately from operational readiness/);
+  assert.match(semantic, /Native Writer B approval and execution readiness are separate/);
+  assert.match(semantic, /CONTRACT_MATCH_ONLY/);
+  assert.match(semantic, /AUTO_APPROVE.*not.*execution permission|AUTO_APPROVE.*not/i);
+});
+
 test('semantic review disposition covers all mixed and Private-only Jobs', () => {
   const semantic = fs.readFileSync(new URL('../docs/operations/DEVELOPMENT_ADMISSION_SEMANTIC_REVIEW.md', import.meta.url), 'utf8');
   const mixed = semantic.split('## A. 35 Mixed Private/Public Jobs')[1]?.split('## B. 16 Private-only self-hosted Jobs')[0] ?? '';
