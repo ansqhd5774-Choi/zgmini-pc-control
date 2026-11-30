@@ -225,6 +225,17 @@ test('refresh preflight uses the operating Runner only for local reads and hoste
  assert.match(hostedJob,/timeout-minutes: 3/);
  assert.match(hostedJob,/issues:\s*write/);
  assert.match(hostedJob,/PREFLIGHT_JSON_BASE64/);
+ assert.match(hostedJob,/if: always\(\) && needs\.refresh-preimage-readonly\.result != 'skipped'/);
+ assert.match(hostedJob,/PREFLIGHT_JOB_RESULT/);
+ assert.match(hostedJob,/PREFLIGHT_CHECKOUT_OUTCOME/);
+ assert.match(hostedJob,/PREFLIGHT_STEP_OUTCOME/);
+ assert.match(preflightJob,/if: always\(\) && steps\.checkout\.outcome == 'success'/);
+ assert.match(refreshWorkflowSource,/checkout_outcome: \$\{\{ steps\.checkout\.outcome \}\}/);
+ assert.match(refreshWorkflowSource,/preflight_outcome: \$\{\{ steps\.preflight\.outcome \}\}/);
+ assert.match(refreshReporterSource,/status:'FAILED'/);
+ assert.match(refreshReporterSource,/status:'UNKNOWN'/);
+ assert.match(refreshReporterSource,/retryAuthorized:false/);
+ assert.match(refreshReporterSource,/postOnceOrReconcile/);
  assert.doesNotMatch(refreshWorkflowSource,/schedule:/);
  assert.ok(refreshReporterSource.includes("path.join(process.env.RUNNER_TEMP,'independent-cas-refresh-preflight.json')"));
  assert.ok(refreshReporterSource.includes("process.platform==='win32'?'C:/Program Files/GitHub CLI/gh.exe':'gh'"));
