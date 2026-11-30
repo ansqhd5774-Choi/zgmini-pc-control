@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
+import {fileURLToPath} from 'node:url';
 import {independentCasFiles} from './independent-cas-bundle-verifier.mjs';
 
 const EXPECTED_PUBLIC_WORKFLOW_BLOB='d56e7feeeadeb96b5229c324fb6cdb2cbd92e052';
@@ -92,7 +93,7 @@ function readRootJson(io,root,relative,options={}){
  const state=rootState(io,root);
  if(state!=='PRESENT')return {state};
  try{
-  const found=readJson(io,path.join(root,relative),options);
+  const found=readJson(io,path.join(root,relative),{...options,optional:true});
   return found?{state:'READ',...found}:{state:'ABSENT'};
  }catch(error){return {state:'UNVERIFIED',code:safeError(error?.code??error?.message)};}
 }
@@ -127,6 +128,9 @@ function inspectMaintenance(io,root,appData,now){
  out.manifestState=record.state;
  if(record.state!=='READ')return out;
  const m=record.value;
+ if(m.schema!=='ZGMINI_PC_MAINTENANCE_INSTALL_V1'){
+  out.manifestState='SCHEMA_MISMATCH';return out;
+ }
  out.manifestSha256=record.sha256;
  out.sourceSha=validSha40(m.sourceSha)?m.sourceSha:null;
  if(!safeManifestFileSet(m.files)){out.manifestState='INVALID_FILE_SET';return out;}
@@ -272,7 +276,7 @@ export function collectControllerBOperatorDiagnostics({
  };
  return result;
 }
-if(process.argv[1]&&path.resolve(process.argv[1])===path.resolve(new URL(import.meta.url).pathname)){
+if(process.argv[1]&&path.resolve(process.argv[1])===path.resolve(fileURLToPath(import.meta.url))){
  try{process.stdout.write(JSON.stringify(collectControllerBOperatorDiagnostics())+'\n');}
  catch(error){process.stdout.write(JSON.stringify(deny(safeError(error?.code??error?.message)))+'\n');process.exitCode=1;}
 }
