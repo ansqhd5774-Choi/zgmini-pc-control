@@ -15,6 +15,36 @@ const spec={schema:PREVIEW_SCHEMA,
 const env={canonicalize:x=>x,head:()=>spec.baseHead,
  configSource:()=>spec.baseHead,isTargetClean:()=>true,
  readTarget:()=>before,taskXml:()=>Buffer.from('<Task></Task>')};
+test('Public Owner preview request requires exact repository, owner, sender, author and Main ref',()=>{
+ const request={schema:REQUEST_SCHEMA,
+  requestId:'123e4567-e89b-42d3-a456-426614174000',
+  chatId:'123e4567-e89b-42d3-a456-426614174001',
+  operation:'pc-writer-insert-preview',
+  previewSpecPath:'approvals/writer-previews/fixed-preview.json',
+  previewSpecSha256:'a'.repeat(64)};
+ const event={action:'opened',
+  repository:{full_name:'ansqhd5774-Choi/zgmini-pc-control',private:false,
+   id:1442936296,owner:{id:327938088}},
+  sender:{login:'ansqhd5774-Choi',id:327938088},
+  issue:{number:310,user:{login:'ansqhd5774-Choi',id:327938088},
+   title:ISSUE_TITLE,labels:[{name:ISSUE_LABEL}],body:JSON.stringify(request)}};
+ const env={GITHUB_REPOSITORY:'ansqhd5774-Choi/zgmini-pc-control',
+  GITHUB_EVENT_NAME:'issues',GITHUB_EVENT_ACTION:'opened',
+  GITHUB_ACTOR:'ansqhd5774-Choi',GITHUB_RUN_ATTEMPT:'1',
+  GITHUB_SHA:'a'.repeat(40),GITHUB_REF:'refs/heads/main'};
+ assert.deepEqual(authorizePreviewRequest(event,env),request);
+ for(const mutate of [
+  e=>e.repository.id=1,e=>e.repository.owner.id=1,
+  e=>e.sender.id=1,e=>e.issue.user.id=1
+ ]){
+  const bad=structuredClone(event);mutate(bad);
+  assert.throws(()=>authorizePreviewRequest(bad,env),/WRITER_B_PREVIEW_ISSUE_AUTH_STOP/);
+ }
+ assert.throws(()=>authorizePreviewRequest(event,{...env,GITHUB_REF:'refs/heads/feature'}),
+  /WRITER_B_PREVIEW_ISSUE_AUTH_STOP/);
+ const withoutLabel=structuredClone(event);withoutLabel.issue.labels=[];
+ assert.throws(()=>authorizePreviewRequest(withoutLabel,env),/WRITER_B_PREVIEW_ISSUE_AUTH_STOP/);
+});
 test('read-only preview returns exact digests, no source text or writes',()=>{
  const out=previewWriterInsertions(spec,env);
  assert.equal(out.status,'PASS_READONLY');

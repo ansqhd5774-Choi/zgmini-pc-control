@@ -56,11 +56,17 @@ const safeFile=(root,relative)=>{
 };
 
 export function authorizePreviewRequest(event,env){
+ const privateRepository=event?.repository?.private===true;
+ const publicOwner=event?.repository?.private===false&&
+  event?.repository?.full_name===CONTROL&&event?.repository?.id===1442936296&&
+  event?.repository?.owner?.id===327938088&&event?.sender?.id===327938088&&
+  event?.issue?.user?.id===327938088&&env?.GITHUB_REF==='refs/heads/main';
  need(env?.GITHUB_REPOSITORY===CONTROL&&env.GITHUB_EVENT_NAME==='issues'&&
   env.GITHUB_EVENT_ACTION==='opened'&&env.GITHUB_ACTOR===OWNER&&
   env.GITHUB_RUN_ATTEMPT==='1'&&SHA40.test(env.GITHUB_SHA??'')&&
-  event?.repository?.full_name===CONTROL&&event.repository.private===true&&
-  event.sender?.login===OWNER&&event.issue?.user?.login===OWNER&&
+  event?.repository?.full_name===CONTROL&&(privateRepository||publicOwner)&&
+  (publicOwner?event?.sender?.login===OWNER:event.sender?.login===OWNER)&&
+  event.issue?.user?.login===OWNER&&
   !event.issue.pull_request&&
   event.issue.title===ISSUE_TITLE&&
   event.issue.labels?.some(x=>x.name===ISSUE_LABEL)&&
