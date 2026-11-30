@@ -1,7 +1,7 @@
 # Public Migration / Development Admission Job Inventory
 
 Audit date: 2026-12-01 KST  
-Baseline Main: `9281db4b27253277ea6c1304f04347b90b1a5394`  
+Baseline Main: `90179b82513d8a9cd580722614bac34afc6f55c4`  
 Repository: Public; default branch: `main`
 
 ## Purpose
@@ -199,7 +199,7 @@ The Public Owner read-only Source A path for Inflation19 was restored by PR #489
 
 ## Current Main reconciliation — 2026-12-01
 
-Baseline: `9281db4b27253277ea6c1304f04347b90b1a5394`.
+Baseline: `90179b82513d8a9cd580722614bac34afc6f55c4`.
 
 #4890 moved `pc-inflation19-writer-source-a.yml / read-only-source-identity` from Private-only to mixed Public/Private. Its Public Owner branch is mirrored by `infl19-writer-source-a-public-owner-source-ci.yml / source-contract`.
 
