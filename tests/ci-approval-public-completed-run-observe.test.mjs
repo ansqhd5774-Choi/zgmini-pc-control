@@ -149,8 +149,9 @@ test('missing/failed authenticated read is neither approval nor execution',async
  const e=event();
  const missing=await observePublicSourceCompletion({event:e,env:env()});
  assert.equal(missing.code,'PUBLIC_INTAKE_REGRESSION_READ_PORT_MISSING');
+ const {getPullRequests:_omitted,...otherPorts}=proof(e);
  const noPRPort=await observePublicSourceCompletion({event:e,env:env(),
-  getRun:async()=>e.workflow_run,...proof(e)});
+  getRun:async()=>e.workflow_run,...otherPorts});
  assert.equal(noPRPort.code,'PUBLIC_INTAKE_REGRESSION_READ_PORT_MISSING');
  const broken=await observePublicSourceCompletion({event:e,env:env(),getRun:async()=>{
   throw Error('token or network unavailable');
