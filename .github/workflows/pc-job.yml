@@ -72,13 +72,13 @@ jobs:
       contains(github.event.issue.labels.*.name, 'pc-job') &&
       (github.event.action == 'opened' ||
        (github.event.action == 'labeled' &&
-        github.event.label.name == 'pc-job' &&
-        vars.ZGMINI_PC_JOB_LATE_LABEL_ENABLED == 'true'))
+        github.event.label.name == 'pc-job'))
     # Public visibility is not authorization: immutable repo/owner identity,
     # authenticated owner-created Issue and fixed main Workflow are required.
     # No PR trigger or checkout. The installed Controller independently checks
     # the identical origin and permits A grade only on Public.
-    # Late-label entry remains opt-in; duplicate claims are not replayed.
+    # Exact pc-job label events enter only after pinned installed Controller
+    # and stager verification; duplicate claims remain blocked by the request ledger.
     runs-on: [self-hosted, Windows, X64, zgmini-pc-control]
     timeout-minutes: 8
     defaults:
