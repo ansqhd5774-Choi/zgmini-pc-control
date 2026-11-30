@@ -157,7 +157,7 @@ The matrix contains **104 Job rows across all 82 current workflow files**.
 | Mixed Private/Public | 35 | Public path exists in addition to legacy Private route; verify validator parity and effect scope. |
 | Public guard | 32 | Explicit `repository.private == false` guard; not necessarily a self-hosted route. |
 
-| **Total** | **104** | Canonical Main inventory snapshot; 101 rows are listed. Hosted-row drift remains advisory. |
+| **Total** | **104** | Canonical Main inventory snapshot; 104 rows are listed. Hosted-row drift remains advisory. |
 
 ### Private-only self-hosted review queue (16 Jobs)
 
