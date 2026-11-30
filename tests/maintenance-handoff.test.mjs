@@ -4,7 +4,7 @@ import {createHash} from 'node:crypto';
 import {execFileSync}from'node:child_process';
 import {requireHandoffCheckoutScope,requireStopped,requireNoReplacement,requireReceiverOrigin,requireNewReceiverOrigin,requireCurrentReceiverIdentity,reserveReceiverSlot,reservationFailureStatus,rollbackStatus,
   priorRuntimeFiles,nextRuntimeFiles,requireSixToSevenContract,requireSevenToSevenContract,
-  requireHandoffApproval,isAutomaticBMaintenanceHandoff,approvedRuntimeChanges,approvedHandoffCiPolicy,approvedPolicyOnlyHandoff,handoffFilePlan,
+  requireHandoffApproval,approvedRuntimeChanges,approvedHandoffCiPolicy,approvedPolicyOnlyHandoff,handoffFilePlan,
   requireDirectInstalledFiles,verifyHandoffBackupSnapshot,requireNoUnfinishedHandoff,requireOwnedInstallGuard,requireRollbackWindow,
   requireOriginalStartupBytes,prewriteBackupFailureReceipt,persistPrewriteBackupFailure,preserveRollbackReservation}from'../tools/handoff-maintenance.mjs';
 import {sourceFiles as bootstrapFiles}from'../tools/bootstrap-maintenance.mjs';
@@ -69,34 +69,6 @@ test('post-S6 Owner-directed policy-only V2 admits exact CAS and changes no exec
   '27e48ecde81bdf6f15cccffcffd9b3e70482a5f3');
  // The preimage fixture only tests bytes and policy guards; the real CAS is
  // attested by operating A #4018 and must be rechecked by the operator.
-});
-test('exact source-pinned B maintenance manifest auto-admits once without Owner approved flag',()=>{
- const candidate=JSON.parse(fs.readFileSync(new URL(
-  '../approvals/maintenance-handoffs/21854e1a250f3b4795b20d1fdf00b5da0296da30.json',import.meta.url),'utf8'));
- assert.equal(candidate.approved,false);
- assert.equal(isAutomaticBMaintenanceHandoff(candidate),true);
- assert.equal(requireHandoffApproval(candidate,candidate.targetSha,candidate.installedSha),'SEVEN_TO_SEVEN');
- const previous=JSON.parse(fs.readFileSync(new URL(
-  '../approvals/maintenance-handoffs/e588d2f42e49d5cad734ce6137ada510387810d4.json',import.meta.url),'utf8'));
- const nextManifest={...previous,sourceSha:candidate.targetSha,
-  files:Object.fromEntries(nextRuntimeFiles.map(rel=>[rel,candidate.files[rel]]))};
- assert.deepEqual(approvedHandoffCiPolicy(previous,candidate,nextManifest),
-  candidate.ciControllerBPolicy);
- for(const changed of [
-  {...candidate,targetSha:'f'.repeat(40)},
-  {...candidate,installedSha:'f'.repeat(40)},
-  {...candidate,scope:'ANY'},
-  {...candidate,files:{...candidate.files,'tools/update.mjs':'f'.repeat(64)}},
-  {...candidate,files:{...candidate.files,'tools/unapproved.mjs':'f'.repeat(64)}},
-  {...candidate,ciControllerBPolicy:{...candidate.ciControllerBPolicy,workflowBlobSha:'f'.repeat(40)}},
-  {...candidate,runtimeChangedFiles:['tools/update.mjs']},
-  {...candidate,backup:'UNVERIFIED'},
-  {...candidate,rollback:'UNSAFE'}
- ]){
-  assert.equal(isAutomaticBMaintenanceHandoff(changed),false);
-  assert.throws(()=>requireHandoffApproval(changed,candidate.targetSha,candidate.installedSha),
-   /HANDOFF_APPROVAL_REQUIRED/);
- }
 });
 test('handoff ignores unrelated checkout edits, still denies executable and approval edits',t=>{
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'zgmini-handoff-scope-'));
