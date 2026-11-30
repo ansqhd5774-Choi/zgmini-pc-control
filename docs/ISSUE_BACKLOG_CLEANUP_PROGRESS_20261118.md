@@ -1033,3 +1033,14 @@ Issue 정정 댓글: https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues
 1. #4831의 provenance 검증을 계속 검토하되, 독립 리뷰가 필요한 신뢰경계 변경이므로 formal review evidence 확보 전 병합하지 않는다.
 2. #4654 P4의 현재 Runner admin readback 및 최신 operating/handoff receipt는 지원되는 경로가 생기거나 원본 읽기 전용 증거가 제공될 때만 진행한다. 이를 public runner/host 작업으로 대체하지 않는다.
 3. 다음 Open Issue/PR은 현행 R2 기준으로 생성 시각 내림차순으로 선택한다. 다른 담당자의 작업 브랜치를 대신 동기화하거나 운영 적용하지 않는다.
+
+### 2026-11-30 KST — PR #4831 missing-origin fail-open guard hardened
+
+- PR #4831's initial actor/branch equality check allowed absent values on both the event and exact-attempt readback to compare equal. This did not establish that the provenance fields were present. The Public identity validator now requires a positive actor ID, non-empty actor login and non-empty head branch on both the triggering event and independently fetched exact attempt.
+- New negative regression cases cover absent/invalid actor and branch on the triggering event (must be IGNORED before any API read) and on exact-attempt readback (must fail after only the one exact-attempt GET, before jobs/Issues/writes).
+- First exact-head CI on 872c658c179f2cafec9b9a71bf6fbaac44cc512f failed one existing synthetic Controller B fixture because it omitted actor/head_branch. The source guard was preserved; the fixture was updated with explicit actor and branch values.
+- Final exact HEAD 20cb82a59625e019dc4d050ba3af9fb8aec586d5, Intake focused regression Run 46366478161: SUCCESS; 498 PASS / 0 FAIL / 5 existing SKIP; Controller approval evidence 210/210 PASS; Maintenance Preflight 48/48 PASS.
+- PR #4831 description now documents the initial failure, fixture correction, final exact-head evidence and missing-origin regression. Issue #4654 received update comment 7270686968.
+- PR #4831 remains OPEN/unmerged. Formal reviews: 0; inline review threads: 0. This changes Public run-origin/provenance validation, so it is retained pending independent formal review; no self-approval or fabricated reviewer identity.
+- PR #4832 is merged (Main SHA 3217b31434e5221727ddff89b4af1e69af248e35) and its test workflow change was verified in Main. Issue #4654 P3 remains 4/4 DONE; P4 remains 1/4 and P5 remains pending.
+- No workflow rerun, PC/Writer/Controller effect, Runner/ACL/Actions permission or variable change, Issue intake dispatch, or consumed-request replay was performed.
