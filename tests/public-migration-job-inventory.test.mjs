@@ -93,3 +93,45 @@ test('current Main migration baseline includes every workflow and every top-leve
   assert.ok(inventory.every(row => row.runner !== 'UNDECLARED'),
     'every Job must declare a runner');
 });
+
+test('development admission matrix matches every current Main workflow Job', () => {
+  const matrix = fs.readFileSync(new URL('../docs/operations/DEVELOPMENT_ADMISSION_JOB_INVENTORY.md', import.meta.url), 'utf8');
+  const lines = matrix.split(/\\r?\\n/).filter(line => line.startsWith('| `') && line.includes('| `'));
+  const entries = new Map();
+  const duplicate = [];
+  for (const line of lines) {
+    const columns = line.split('|');
+    const file = columns[1]?.trim().replaceAll('`', '');
+    const job = columns[2]?.trim().replaceAll('`', '');
+    const runner = columns[3]?.trim().replaceAll('`', '');
+    const privacy = columns[4]?.trim();
+    const key = file + '::' + job;
+    if (!file || !job || entries.has(key)) duplicate.push(key);
+    entries.set(key, { runner, privacy });
+  }
+  const inventory = names.flatMap(name => parseJobBlocks(read(name), name));
+  const source = new Map(inventory.map(row => [path.basename(row.file) + '::' + row.job, row]));
+  const missing = [...source.keys()].filter(key => !entries.has(key));
+  const extra = [...entries.keys()].filter(key => !source.has(key));
+  const mismatches = [];
+  for (const [key, row] of source) {
+    const recorded = entries.get(key);
+    if (!recorded) continue;
+    const expected = row.privacyClass === 'private-guard-only' ? 'true-only'
+      : row.privacyClass === 'private-plus-public-branch' ? 'mixed'
+      : row.privacyClass === 'public-guard' ? 'false-only' : 'none';
+    const inheritedBoard = key === 'agent-handoff-candidate-selector.yml::authenticated-readonly-board-after-selection';
+    if (recorded.privacy !== expected && !(inheritedBoard && recorded.privacy === 'inherited via needs'))
+      mismatches.push({ key, expected, actual: recorded.privacy });
+    if (recorded.runner.startsWith('[self-hosted') !== row.selfHosted)
+      mismatches.push({ key, expectedRunner: row.runner, actualRunner: recorded.runner });
+  }
+  const result = { workflowFiles: names.length, jobs: inventory.length, matrixRows: lines.length,
+    duplicate, missing, extra, mismatches };
+  console.log('DEVELOPMENT_ADMISSION_MATRIX_AUDIT=' + JSON.stringify(result));
+  assert.equal(lines.length, inventory.length, 'matrix row count must equal current Main Job count');
+  assert.deepEqual(duplicate, [], 'matrix Job entries must be unique');
+  assert.deepEqual(missing, [], 'every current workflow Job must have a matrix row');
+  assert.deepEqual(extra, [], 'matrix must not retain retired or unknown Jobs');
+  assert.deepEqual(mismatches, [], 'matrix Private predicate and Runner class must match the source');
+});
