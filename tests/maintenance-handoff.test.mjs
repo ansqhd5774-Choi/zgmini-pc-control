@@ -71,12 +71,12 @@ test('post-S6 Owner-directed policy-only V2 admits exact CAS and changes no exec
  // attested by operating A #4018 and must be rechecked by the operator.
 });
 test('exact source-pinned B maintenance manifest auto-admits once without Owner approved flag',()=>{
- const candidate=JSON.parse(readFileSync(new URL(
+ const candidate=JSON.parse(fs.readFileSync(new URL(
   '../approvals/maintenance-handoffs/21854e1a250f3b4795b20d1fdf00b5da0296da30.json',import.meta.url),'utf8'));
  assert.equal(candidate.approved,false);
  assert.equal(isAutomaticBMaintenanceHandoff(candidate),true);
  assert.equal(requireHandoffApproval(candidate,candidate.targetSha,candidate.installedSha),'SEVEN_TO_SEVEN');
- const previous=JSON.parse(readFileSync(new URL(
+ const previous=JSON.parse(fs.readFileSync(new URL(
   '../approvals/maintenance-handoffs/e588d2f42e49d5cad734ce6137ada510387810d4.json',import.meta.url),'utf8'));
  const nextManifest={...previous,sourceSha:candidate.targetSha,
   files:Object.fromEntries(nextRuntimeFiles.map(rel=>[rel,candidate.files[rel]]))};
