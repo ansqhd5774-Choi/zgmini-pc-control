@@ -10,7 +10,7 @@ const exact = (v, keys) => v !== null && typeof v === 'object' &&
 export function validateRequest(v, identity) {
   return identity?.ownerVerified === true && identity?.repositoryVerified === true &&
     exact(v,['schema','operation','requestId','expectedManifestSha256']) &&
-    v.schema === REQUEST_SCHEMA && v.operation === 'operating-policy-cas-readonly' &&
+    v.schema === REQUEST_SCHEMA && (v.operation === 'operating-policy-cas-readonly' || v.operation === 'controller-b-policy-readonly') &&
     typeof v.requestId === 'string' && UUID.test(v.requestId) &&
     typeof v.expectedManifestSha256 === 'string' && SHA.test(v.expectedManifestSha256);
 }
