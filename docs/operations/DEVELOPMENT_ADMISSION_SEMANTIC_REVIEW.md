@@ -1,12 +1,12 @@
 # Development Admission Semantic Review — Mixed and Private-only Jobs
 
 Audit date: 2026-12-01 KST  
-Workflow source digest (SHA256): `f5dfc1a990a09cbab5e9f324d1bf7bd152c7c4901fe33d77dd8743245e9c26f5`
+Workflow source baseline: `6453c541d1bcd2a85d54b4582f517d6120990f98`
 Repository: `ansqhd5774-Choi/zgmini-pc-control` (Public)
 
 ## Scope and result
 
-This review examines the 35 mixed Private/Public Jobs and the 16 Private-only Jobs in the current 80-workflow / 99-Job inventory. It asks whether each gate blocks ordinary source development, whether its Public branch is protected by equivalent identity/provenance validation, and whether a Private-only restriction protects a specific privileged or sensitive operation.
+This review examines the 35 mixed Private/Public Jobs and the 16 Private-only Jobs in the current 78-workflow / 97-Job inventory. It asks whether each gate blocks ordinary source development, whether its Public branch is protected by equivalent identity/provenance validation, and whether a Private-only restriction protects a specific privileged or sensitive operation.
 
 **Result:** no confirmed mixed Job acts as a global prerequisite for ordinary source development or standard GitHub-hosted source CI. The mixed Public paths are generally scoped Owner diagnostics, failure intake, or fixed/approved one-shot operations. The 16 Private-only Jobs protect host-local observers, sensitive evidence, or privileged B effects. Do not remove those restrictions in bulk.
 
@@ -120,6 +120,7 @@ Exact source baseline: `6453c541d1bcd2a85d54b4582f517d6120990f98`.
 - Workflow files / top-level Jobs: **78 / 97**.
 - Jobs with Private predicates: **51**, of which **35 Mixed** and **16 Private-only**.
 - Private predicate occurrences: **55** across **39** workflow files.
+- Jobs without a Private condition: **46** (31 Public-guard plus 15 no-Private-predicate).
 - Mixed Jobs: **34 self-hosted Windows jobs** and **1 GitHub-hosted Ubuntu job**.
 - All 35 Mixed Job blocks contain both the Private and Public branches. The 33 Owner-origin Public branches contain the fixed repository/Owner numeric identity and immutable Owner actor identity. The two special Public branches are not Owner-identity omissions:
   - `ci-approved-writer-b-once.yml / verify-native-receiver`: GitHub Actions Bot sender ID 41898282, Bot type/login, explicit Public and execution opt-ins, fixed B effect, exact source/request/manifest and one-shot checks. `native-receiver-observe.mjs` itself remains non-authorizing; the native executor separately runs preflight before execute.
