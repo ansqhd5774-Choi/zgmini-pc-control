@@ -1,7 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {validateInstallApproval,installSourceFiles,main} from '../tools/independent-cas-install.mjs';
+import {validateInstallApproval,installSourceFiles,main,summarizeReadyPreimageDigests} from '../tools/independent-cas-install.mjs';
 const good=()=>({schema:'ZGMINI_INDEPENDENT_CAS_INSTALL_V1',approved:true,scope:'OPERATOR_WATCHDOG_CAS_READONLY_WITH_ONE_GUARDIAN_ROTATION',sourceSha:'a'.repeat(40),preimageManifestSha256:'b'.repeat(64),preimageSourceSha256:'c'.repeat(64),receiptPathAclSha256:'d'.repeat(64),requestId:'12345678-1234-4234-8234-123456789abc',files:Object.fromEntries(installSourceFiles.map(p=>[p,'e'.repeat(64)]))});
+test('ready preimage digests reuse the exact manifest and Watchdog byte snapshots',()=>{
+ const manifestBytes=Buffer.from('{"sha256":"placeholder"}\n');
+ const watchdogBytes=Buffer.from('watchdog-source');
+ const manifest={sha256:digest(watchdogBytes)};
+ const result=summarizeReadyPreimageDigests(manifestBytes,watchdogBytes,manifest);
+ assert.deepEqual(result,{manifestSha256:digest(manifestBytes),sourceSha256:digest(watchdogBytes)});
+ assert.throws(()=>summarizeReadyPreimageDigests(manifestBytes,watchdogBytes,{sha256:'0'.repeat(64)}),/INSTALL_PREIMAGE_DRIFT/);
+ assert.throws(()=>summarizeReadyPreimageDigests('not-bytes',watchdogBytes,manifest),/INSTALL_PREIMAGE_BYTES_INVALID/);
+});
+
 test('operator installation binds all transitive source and exact preimage',()=>assert.equal(validateInstallApproval(good()).approved,true));
 test('unapproved, missing trust pin, alias path and omitted dependency are rejected',()=>{
  for(const mutate of [a=>a.approved=false,a=>delete a.receiptPathAclSha256,a=>a.files['../escape.mjs']='f'.repeat(64),a=>delete a.files['tools/independent-cas-bundle-verifier.mjs'],a=>delete a.files['watchdog-b/upgrade.mjs'],a=>a.requestId='reused']){
