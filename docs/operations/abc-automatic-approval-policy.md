@@ -17,15 +17,21 @@ Automatically issue/validate the execution manifest and submit once when all are
 - receipt is durably written before dispatch.
 No writes to PC state, provider, database, D1 or SQLite. Unknown result is read-only reconciled; never replay the effect.
 
-## B class — automatic by default within existing approval and manifest
-Automatically process an existing approved B task when all are true:
-- Owner-approved manifest already exists and is current;
-- exact request ID, effect key, repository, host, target files, source SHA256 and policy revision match;
-- operation is within the previously approved file overlay and one-shot scope;
-- lock/lease, backup and rollback preconditions pass;
-- durable consumption receipt is recorded before dispatch;
-- post-install readback and result JSON/TXT are collected.
-No new target, file, permission, command, persistence, administrator privilege or repeat execution may be inferred. A new or expanded effect requires new explicit authorization.
+## B class — automatic inside a bounded, predeclared manifest
+The maintenance Receiver now consumes the B classifier in its live `controller-update` admission path. The automatic subset is deliberately limited to an existing, source-pinned Controller-only selective manifest. It does not require a second generic `existingOwnerApprovedManifest` approval flag after the exact request/manifest and authenticated origin have already been validated.
+
+Before the effect claim, all of these must match:
+- exact request ID and raw manifest SHA256;
+- B grade and `PC_CONTROL_CONTROLLER_UPDATE` scope;
+- fixed `pc-controller-maintenance` purpose, `controllerOnlyInstall=true`, selective-source schema, and only the declared `controller/*.mjs` / `config/operations.json` paths;
+- exact installed SHA, target SHA, file-hash manifest fingerprint and PASS check record;
+- authenticated Owner-originated request in Private mode, or an authenticated installed-Publisher request whose target, installed SHA and manifest SHA match its one-effect policy;
+- no prior request ledger, no existing effect consumption, and a readback-confirmed free install lock;
+- a versioned-snapshot rollback plan pinned to the installed SHA.
+
+After the exact effect key is claimed with an exclusive durable receipt, the classifier returns `AUTO_APPROVE` only when the receipt's key, request ID, Issue number and actor all read back consistently. A different request ID cannot replay the same effect.
+
+The automatic gate covers only that declared selective subset. Other B purposes retain their existing validation/explicit-authorization path and are not silently expanded into the allowlist. The updater independently verifies actual source bytes and creates/readbacks the backup before its first Runtime write. A backup failure remains `RECOVERY_REQUIRED`; a failed or ambiguous execution is never retried or replayed automatically. Post-install readback and result JSON/TXT remain required for completion.
 
 ## C class — only enumerated automatic subset
 C is not globally manual, but it is not generally auto-approved. The following may be placed on a versioned C-AUTO allowlist only after the Owner has approved the exact runbook and effect boundary in advance:
