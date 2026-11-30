@@ -83,8 +83,17 @@ export function observeIndependentWriterBundleRefresh({root='E:/ZGmini/automatio
  }catch{return {status:'UNKNOWN',code:'WRITER_BUNDLE_REFRESH_OBSERVATION_UNAVAILABLE',executionAuthorized:false};}
 }
 export function formatWriterBundleRefreshReceipt(r){
- if(!refreshExact(r,['schema','requestId','issueNumber','status','code','at','executionAuthorized','observation'])||r.schema!=='ZGMINI_INDEPENDENT_CAS_RECEIPT_V1'||r.executionAuthorized!==false||! /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(r.requestId??'')||!Number.isSafeInteger(r.issueNumber)||r.issueNumber<1||!['PASS','UNKNOWN'].includes(r.status)||!['WRITER_BUNDLE_REFRESH_PREIMAGE_OBSERVED','WRITER_BUNDLE_REFRESH_PREIMAGE_UNVERIFIED'].includes(r.code)||typeof r.at!=='string'||!/^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z$/.test(r.at)||!Number.isFinite(Date.parse(r.at))||!validWriterBundleRefreshObservation(r.observation))return null;
- return '<!-- zgmini-independent-writer-refresh:'+r.requestId+' -->\\nIndependent Watchdog Writer A bundle refresh preimage\\n\\`\\`\\`json\\n'+JSON.stringify(r,null,2)+'\\n\\`\\`\\`';
+ const nl=String.fromCharCode(10),fence=String.fromCharCode(96).repeat(3);
+ if(!refreshExact(r,['schema','requestId','issueNumber','status','code','at','executionAuthorized','observation'])||
+  r.schema!=='ZGMINI_INDEPENDENT_CAS_RECEIPT_V1'||r.executionAuthorized!==false||
+  !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(r.requestId??'')||
+  !Number.isSafeInteger(r.issueNumber)||r.issueNumber<1||!['PASS','UNKNOWN'].includes(r.status)||
+  !['WRITER_BUNDLE_REFRESH_PREIMAGE_OBSERVED','WRITER_BUNDLE_REFRESH_PREIMAGE_UNVERIFIED'].includes(r.code)||
+  typeof r.at!=='string'||!/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$/.test(r.at)||
+  !Number.isFinite(Date.parse(r.at))||!validWriterBundleRefreshObservation(r.observation))return null;
+ return '<!-- zgmini-independent-writer-refresh:'+r.requestId+' -->'+nl+
+  'Independent Watchdog Writer A bundle refresh preimage'+nl+fence+'json'+nl+
+  JSON.stringify(r,null,2)+nl+fence;
 }
 
 const exact=(o,ks)=>o&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).length===ks.length&&ks.every(k=>Object.hasOwn(o,k));
