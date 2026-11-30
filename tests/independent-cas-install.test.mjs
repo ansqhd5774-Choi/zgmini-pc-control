@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {validateInstallApproval,validateRemoteRefreshApproval,installSourceFiles,main,summarizeReadyPreimageDigests,findActiveIndependentCasTransitionMarkers,independentCasTransitionMarkers,summarizeControllerInstallLease,summarizeIndependentCasReadOnlyObservation} from '../tools/independent-cas-install.mjs';
-import {classifyPreflightOutcome,postOnceOrReconcile} from '../tools/independent-cas-refresh-preflight-report.mjs';
+import {classifyPreflightOutcome,validateResult,postOnceOrReconcile} from '../tools/independent-cas-refresh-preflight-report.mjs';
 const good=()=>({schema:'ZGMINI_INDEPENDENT_CAS_INSTALL_V1',approved:true,scope:'OPERATOR_WATCHDOG_CAS_READONLY_WITH_ONE_GUARDIAN_ROTATION',sourceSha:'a'.repeat(40),preimageManifestSha256:'b'.repeat(64),preimageSourceSha256:'c'.repeat(64),receiptPathAclSha256:'d'.repeat(64),requestId:'12345678-1234-4234-8234-123456789abc',files:Object.fromEntries(installSourceFiles.map(p=>[p,'e'.repeat(64)]))});
 test('ready preimage digests reuse the exact manifest and Watchdog byte snapshots',()=>{
  const manifestBytes=Buffer.from('{"sha256":"placeholder"}\n');
@@ -164,8 +164,7 @@ const fallbackStart=refreshWorkflowSource.indexOf('Publish a bounded UNKNOWN rec
 const fallbackSource=refreshWorkflowSource.slice(fallbackStart,refreshWorkflowSource.indexOf('      - name: Use the pinned Node runtime',fallbackStart));
 function preflightEvent(){
  const request={schema:'ZGMINI_INDEPENDENT_CAS_REFRESH_PREFLIGHT_V1',
-  operation:'writer-bundle-refresh-preimage-readonly',
-  requestId:'12345678-1234-4234-8234-123456789abc'};
+  operation:'writer-bundle-refresh-preimage-readonly',requestId:'12345678-1234-4234-8234-123456789abc'};
  return {event:{action:'opened',
   repository:{full_name:'ansqhd5774-Choi/zgmini-pc-control',id:1442936296,
    owner:{id:327938088},private:false},
@@ -181,6 +180,7 @@ function preflightEvent(){
 }
 test('approved read-only refresh preflight admits only the owner issue on one of six operating seats',()=>{
  const x=preflightEvent();assert.deepEqual(validateRefreshPreflightEvent(x),{
+  operation:'writer-bundle-refresh-preimage-readonly',
   requestId:'12345678-1234-4234-8234-123456789abc',issueNumber:99,runnerName:'zgmini-pc-05'});
  for(const mutate of [
   x=>x.env.RUNNER_NAME='isolated-runner',
@@ -194,6 +194,48 @@ test('approved read-only refresh preflight admits only the owner issue on one of
  ]){
   const bad=preflightEvent();mutate(bad);assert.equal(validateRefreshPreflightEvent(bad),null);
  }
+});
+
+test('owner-only read-only observation request is admitted with a separate non-install operation',()=>{
+ const x=preflightEvent();
+ const request=JSON.parse(x.event.issue.body);
+ request.operation='independent-cas-read-only-observation';
+ x.event.issue.body=JSON.stringify(request);
+ assert.deepEqual(validateRefreshPreflightEvent(x),{
+  operation:'independent-cas-read-only-observation',
+  requestId:'12345678-1234-4234-8234-123456789abc',
+  issueNumber:99,runnerName:'zgmini-pc-05'
+ });
+ request.operation='unapproved-operation';
+ x.event.issue.body=JSON.stringify(request);
+ assert.equal(validateRefreshPreflightEvent(x),null);
+});
+
+test('read-only operational receipt accepts only bounded diagnostic data and no authority',()=>{
+ const request={schema:'ZGMINI_INDEPENDENT_CAS_REFRESH_PREFLIGHT_V1',
+  operation:'independent-cas-read-only-observation',
+  requestId:'12345678-1234-4234-8234-123456789abc'};
+ const event={issue:{number:99}};
+ const read={status:'READ',sha256:'a'.repeat(64),size:100};
+ const result={
+  schema:'ZGMINI_INDEPENDENT_CAS_READ_ONLY_OBSERVATION_V1',
+  status:'COMPLETE',observationOnly:true,executionAuthorized:false,installationAuthorized:false,
+  activeMarkers:['PAUSE'],
+  controllerInstallLease:{state:'HELD',ownerProcess:'DEAD',recoveryMarker:'PRESENT'},
+  files:{manifest:read,watchdog:read,startup:read,
+   bundle:Object.fromEntries(currentWriterCasFiles.map(path=>[path,read])),
+   receiptAcl:{status:'OBSERVED',sha256:'b'.repeat(64)}},
+  checks:{manifestReadable:true,watchdogReadable:true,startupReadable:true,bundleReadable:true,
+   watchdogMatchesManifest:true,startupMatchesManifest:true,bundleMatchesManifest:true,receiptAclMatchesManifest:true},
+  expectedRunnerName:'zgmini-pc-05',preflightRequestId:request.requestId,preflightIssueNumber:99
+ };
+ assert.equal(validateResult(result,request,event),result);
+ assert.deepEqual(classifyPreflightOutcome({jobResult:'success',payload:result}),
+  {status:'OBSERVED',code:'READ_ONLY_OBSERVATION_COMPLETE'});
+ assert.throws(()=>validateResult({...result,installationAuthorized:true},request,event),
+  /READ_ONLY_OBSERVATION_RESULT_INVALID/);
+ assert.throws(()=>validateResult({...result,activeMarkers:['C:/secret/path']},request,event),
+  /READ_ONLY_OBSERVATION_RESULT_INVALID/);
 });
 
 test('receipt delivery uses event and preflight-result identity without duplicate runner env checks',()=>{
@@ -232,11 +274,17 @@ test('refresh preflight uses the operating Runner only for local reads and hoste
  assert.match(hostedJob,/PREFLIGHT_CHECKOUT_OUTCOME/);
  assert.match(hostedJob,/PREFLIGHT_STEP_OUTCOME/);
  assert.match(preflightJob,/if: always\(\) && steps\.checkout\.outcome == 'success'/);
+ assert.match(preflightJob,/id: preflight-observe/);
+ assert.match(preflightJob,/independent-cas-read-only-observation/);
+ assert.match(preflightJob,/--observe/);
+ assert.match(preflightJob,/id: preflight-observe/);
+ assert.match(preflightJob,/independent-cas-read-only-observation/);
+ assert.match(preflightJob,/--observe/);
  assert.match(hostedJob,/steps\.source\.outcome != 'success'/);
  assert.match(hostedJob,/HOSTED_REPORTER_SOURCE_CHECKOUT_FAILED/);
  assert.match(hostedJob,/UNKNOWN_RECEIPT_DELIVERY_UNCONFIRMED/);
  assert.match(refreshWorkflowSource,/checkout_outcome: \$\{\{ steps\.checkout\.outcome \}\}/);
- assert.match(refreshWorkflowSource,/preflight_outcome: \$\{\{ steps\.preflight\.outcome \}\}/);
+ assert.match(refreshWorkflowSource,/preflight_outcome:.*preflight-observe/);
  assert.match(refreshWorkflowSource,/ownerProcess/);
  assert.match(refreshWorkflowSource,/recoveryMarker/);
  assert.match(refreshReporterSource,/ownerProcess/);
@@ -396,4 +444,16 @@ test('unknown lease state is reduced to bounded UNVERIFIED diagnostic data',()=>
  assert.deepEqual(result.controllerInstallLease,
   {state:'UNVERIFIED',ownerProcess:'UNKNOWN',recoveryMarker:'UNKNOWN'});
  assert.equal(result.status,'COMPLETE');
+});
+
+test('preflight UUID validation accepts the full four-character RFC 4122 variant group',()=>{
+ const x=preflightEvent();
+ assert.deepEqual(validateRefreshPreflightEvent(x),{
+  operation:'writer-bundle-refresh-preimage-readonly',
+  requestId:'12345678-1234-4234-8234-123456789abc',issueNumber:99,runnerName:'zgmini-pc-05'
+ });
+ const request=JSON.parse(x.event.issue.body);
+ request.requestId='12345678-1234-4234-8234-123456789ab';
+ x.event.issue.body=JSON.stringify(request);
+ assert.equal(validateRefreshPreflightEvent(x),null);
 });
