@@ -153,7 +153,7 @@ export async function main(args=process.argv.slice(2)){
  const journal=home+'/independent-cas-install-'+a.requestId+'.json',backup=home+'/backups/independent-cas-'+a.requestId;
  need(!fs.existsSync(journal)&&!fs.existsSync(backup),'INSTALL_REQUEST_CONSUMED');
  const lock=acquireMaintenanceLock(maint,'controller-install');
- let stage='CLAIMED',rotated=false;
+ let stage='CLAIMED',rotated=false,lockReleased=false;
  const written=[];
  const record=(status,code)=>{const result={schema:'ZGMINI_INDEPENDENT_CAS_INSTALL_RESULT_V1',requestId:a.requestId,status,code,stage,sourceSha:a.sourceSha,at:new Date().toISOString()};fs.writeFileSync(journal,JSON.stringify(result,null,2)+'\n');return result;};
  try{
@@ -215,12 +215,14 @@ export async function main(args=process.argv.slice(2)){
    await wait(1000);
    let owner;try{owner=load(home+'/receiver/owner.json');}catch{continue;}
    if(owner.pid===before.owner.pid||owner.nonce===before.owner.nonce||alive(owner.pid)!==true)continue;
-   witness('ATTEST',owner.pid);stage='NEW_ORIGIN_VERIFIED';lock.release();
+   witness('ATTEST',owner.pid);stage='NEW_ORIGIN_VERIFIED';
    for(let j=0;j<35;j++){
     const status=load(home+'/STATUS.json');
     if(status.pid===owner.pid&&status.state==='HEALTHY'&&status.standbyReadyCount===2){
      need(readTrustedReceiptAclDigest().sha256===a.receiptPathAclSha256&&JSON.stringify(protection())===JSON.stringify(before.protectedState),'INSTALL_POSTCHECK_DRIFT');
      for(const d of destinations){direct(d.file);need(fs.readFileSync(d.file).equals(d.bytes),'INSTALL_POSTCHECK_BYTES_MISMATCH');}
+     stage='READY2_AND_POSTCHECK_VERIFIED';
+     lock.release();lockReleased=true;
      return record('PASS','INDEPENDENT_CAS_INSTALLED_AND_GUARDIAN_ATTESTED');
     }
     await wait(1000);
@@ -242,7 +244,7 @@ export async function main(args=process.argv.slice(2)){
    }
    lock.release();return record('ROLLED_BACK',e.code??'INSTALL_PREACTIVATION_FAILED');
   }
-  if(stage!=='NEW_ORIGIN_VERIFIED')lock.holdForRecovery();
+  if(!lockReleased)lock.holdForRecovery();
   return record('STATE_UNKNOWN',e.code??'INSTALL_ACTIVATION_UNVERIFIED');
  }
 }
