@@ -48,9 +48,9 @@ const completeProof=()=>{
  const code='RELEASE_CALENDAR_SOURCE_INVENTORY_READONLY';
  return {issue:{number:123,state:'open',title:'pc-job',labels:[{name:'pc-job'}],user:{id:327938088},body:JSON.stringify(request)},request,
  result:{schema:'ZGMINI_PC_RESULT_V1',controlRepository:REPO,controlSourceSha:'b'.repeat(40),actualExecutionSha:'b'.repeat(40),requestedSourceSha:request.sourceSha,sourceRepository:request.sourceRepository,sourceBranch:'main',requestId:request.requestId,operation:request.operation,jobId:'run-42-1-seat-3',status:'PASS',code,firstFail:null,exitCode:0,protectedStateUnchanged:true,protectedBeforeSha256:'c'.repeat(64),protectedAfterSha256:'c'.repeat(64),operationalWrites:0,providerCalls:0,d1Writes:0,result:{status:'PASS',code}},
- evidence:{issueNumber:123,requestId:request.requestId,runId:'42',attempt:1,seat:3,jsonVerified:true,txtVerified:true,commentVerified:true,runConcludedSuccessfully:true},intent:{autoCloseEnabled:true,kind:'SINGLE_READONLY_DIAGNOSTIC',objectiveSatisfied:true,approvedByIndependentPolicy:true,requestId:request.requestId}};
+ evidence:{issueNumber:123,requestId:request.requestId,runId:'42',attempt:1,seat:3,jsonVerified:true,txtVerified:true,commentVerified:true,runConcludedSuccessfully:true},intent:{kind:'SINGLE_READONLY_DIAGNOSTIC',requestId:request.requestId}};
 };
-test('exact standalone diagnostic closes after fresh objective read, with no repeated PATCH on lost response',async()=>{
+test('exact verified diagnostic auto-closes after fresh objective read, without second approval',async()=>{
  const proof=completeProof();let writes=0,closed=false;const outcome=await closeVerifiedDiagnostic(proof,async(route,m='GET')=>{if(m==='PATCH'){writes++;closed=true;throw Error('response lost');}return {...proof.issue,state:closed?'closed':'open'};});
  assert.equal(outcome.closed,true);assert.equal(writes,1);
 });
