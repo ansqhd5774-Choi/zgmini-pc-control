@@ -86,6 +86,7 @@ const assertEvent=(event,env,effect)=>{
   !(event.repository.private===true||
     publicWriterEventOptIn(effect,env,event.repository.private))||
   event.repository.full_name!==REPO||event.repository.owner?.id!==327938088||
+  event.repository.owner?.login!=='ansqhd5774-Choi'||
   event.sender?.id!==41898282||
   event.sender.login!=='github-actions[bot]'||event.sender.type!=='Bot')
   throw Error('CI_NATIVE_RECEIVER_EVENT_DENIED');
