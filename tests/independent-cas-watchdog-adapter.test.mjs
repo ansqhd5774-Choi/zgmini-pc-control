@@ -17,3 +17,28 @@ test('receipt identity mismatch rejected',()=>assert.equal(classifyIndependentCa
 test('invalid receipt cannot be created',()=>assert.equal(makeIndependentCasReceipt({request,issueNumber:7,status:'EXECUTE',code:'X',at:'bad'}),null));
 
 test('Writer bundle refresh receipt operation is accepted only for authenticated owner requests',()=>{const b={...request,operation:'writer-bundle-refresh-preimage-readonly'};const x={...issue,body:JSON.stringify(b)};assert.equal(selectIndependentCasIntent({repository,issues:[x],readerVerified:true}).status,'ADMITTED');assert.equal(selectIndependentCasIntent({repository,issues:[{...x,user:{id:2,login:'x'}}],readerVerified:true}).status,'BLOCKED');});
+
+const bRequest={...request,operation:'controller-b-policy-readonly'};
+const bObservation={
+ schema:'ZGMINI_INDEPENDENT_CONTROLLER_B_OBSERVATION_V1',status:'OBSERVED',
+ code:'CONTROLLER_B_POLICY_BYTES_OBSERVED',manifestSha256:'a'.repeat(64),
+ installedSourceSha:'b'.repeat(40),policySchema:'ZGMINI_CI_CONTROLLER_B_INSTALLED_POLICY_V2',
+ workflowId:430972394,workflowBlobSha:'d56e7feeeadeb96b5229c324fb6cdb2cbd92e052',
+ matchingRuntimeFiles:7,executionAuthorized:false,operationalWrites:0
+};
+test('Controller B observation is preserved in a non-authorizing terminal receipt',()=>{
+ const receipt=makeIndependentCasReceipt({request:bRequest,issueNumber:7,status:'PASS',
+  code:'CONTROLLER_B_POLICY_BYTES_OBSERVED',at:'2026-12-01T00:00:00.000Z',observation:bObservation});
+ assert.ok(receipt);assert.equal(receipt.executionAuthorized,false);
+ assert.deepEqual(receipt.observation,bObservation);
+ assert.equal(classifyIndependentCasReceipt({receipt,request:bRequest,issueNumber:7}).status,'EXISTING');
+});
+test('Controller B receipt rejects malformed or authorization-bearing observation',()=>{
+ const bad={...bObservation,executionAuthorized:true};
+ assert.equal(makeIndependentCasReceipt({request:bRequest,issueNumber:7,status:'PASS',
+  code:'CONTROLLER_B_POLICY_BYTES_OBSERVED',at:'2026-12-01T00:00:00.000Z',observation:bad}),null);
+});
+test('Controller B observation cannot be attached to unrelated operations',()=>{
+ assert.equal(makeIndependentCasReceipt({request,issueNumber:7,status:'PASS',
+  code:'CONTROLLER_B_POLICY_BYTES_OBSERVED',at:'2026-12-01T00:00:00.000Z',observation:bObservation}),null);
+});
