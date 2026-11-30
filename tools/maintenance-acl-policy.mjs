@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
+import {fileURLToPath} from 'node:url';
 
 const baselineBytes=fs.readFileSync(new URL('../approvals/maintenance-acl-baseline/pc-c06-v1.json',import.meta.url));
 const sha256=bytes=>createHash('sha256').update(bytes).digest('hex');
@@ -14,6 +15,8 @@ if(baselineHasCrlf&&baselineText.replace(/\r\n/g,'').includes('\n'))
 const canonicalBaselineBytes=Buffer.from(baselineText.replace(/\r\n/g,'\n'),'utf8');
 if(sha256(canonicalBaselineBytes)!==PINNED_BASELINE_SHA256)throw Error('ACL_BASELINE_PIN_MISMATCH');
 const baseline=JSON.parse(canonicalBaselineBytes.toString('utf8'));
+const OWNER_SID_HELPER_PATH=fileURLToPath(new URL('./maintenance-owner-sid.vbs',import.meta.url));
+const PINNED_OWNER_SID_HELPER_SHA256='8a3d573121c50a483b79952b2c45b7b76f9c3b01063f9c4716df0c6cde6afc63';
 if(baseline.schema!=='ZGMINI_MAINTENANCE_ACL_BASELINE_V1'||baseline.approved!==true
   ||baseline.ownerScope?.ownerSid!==baseline.approvedBySid||!Array.isArray(baseline.ownerScope?.maintenancePaths))
  throw Error('ACL_BASELINE_SCHEMA_INVALID');
