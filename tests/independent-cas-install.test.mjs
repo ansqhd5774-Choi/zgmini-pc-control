@@ -158,6 +158,7 @@ test('Actions cannot invoke sixteen-module refresh preparation',async()=>{
 import {validateRefreshPreflightEvent} from '../tools/independent-cas-install.mjs';
 import fs from 'node:fs';
 const refreshReporterSource=fs.readFileSync(new URL('../tools/independent-cas-refresh-preflight-report.mjs',import.meta.url),'utf8');
+const refreshWorkflowSource=fs.readFileSync(new URL('../.github/workflows/pc-independent-cas-refresh-preflight.yml',import.meta.url),'utf8');
 function preflightEvent(){
  const request={schema:'ZGMINI_INDEPENDENT_CAS_REFRESH_PREFLIGHT_V1',
   operation:'writer-bundle-refresh-preimage-readonly',
@@ -205,6 +206,27 @@ test('receipt delivery uses event and preflight-result identity without duplicat
  assert.match(resultValidator,/preflightRequestId!==request\.requestId/);
  assert.match(resultValidator,/preflightIssueNumber!==event\.issue\.number/);
  assert.ok(resultValidator.includes('/^zgmini-pc-0[1-6]$/'));
+});
+
+test('refresh preflight uses the operating Runner only for local reads and hosted reporting for GitHub work',()=>{
+ const preflightStart=refreshWorkflowSource.indexOf('  refresh-preimage-readonly:');
+ const hostedStart=refreshWorkflowSource.indexOf('  deliver-readonly-receipt:');
+ assert.ok(preflightStart>=0&&hostedStart>preflightStart);
+ const preflightJob=refreshWorkflowSource.slice(preflightStart,hostedStart);
+ const hostedJob=refreshWorkflowSource.slice(hostedStart);
+ assert.match(preflightJob,/runs-on: \[self-hosted, Windows, X64, zgmini-pc-control\]/);
+ assert.match(preflightJob,/timeout-minutes: 5/);
+ assert.match(preflightJob,/permissions:\s*\n\s+contents:\s*read/);
+ assert.doesNotMatch(preflightJob,/issues:\s*write/);
+ assert.match(preflightJob,/b\.length>65536/);
+ assert.match(preflightJob,/preflight_json:/);
+ assert.match(hostedJob,/runs-on: ubuntu-24\.04/);
+ assert.match(hostedJob,/timeout-minutes: 3/);
+ assert.match(hostedJob,/issues:\s*write/);
+ assert.match(hostedJob,/PREFLIGHT_JSON_BASE64/);
+ assert.doesNotMatch(refreshWorkflowSource,/schedule:/);
+ assert.ok(refreshReporterSource.includes("path.join(process.env.RUNNER_TEMP,'independent-cas-refresh-preflight.json')"));
+ assert.ok(refreshReporterSource.includes("process.platform==='win32'?'C:/Program Files/GitHub CLI/gh.exe':'gh'"));
 });
 
 test('16-module refresh approval source contract includes the exact preflight workflow and reporter',()=>{
