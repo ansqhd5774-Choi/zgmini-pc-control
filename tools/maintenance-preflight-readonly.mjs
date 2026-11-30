@@ -66,7 +66,7 @@ function completeAclObservation(value){
   &&value.operatorSid===APPROVED_MAINTENANCE_ACL_BASELINE.approvedBySid
   &&Number.isSafeInteger(value.objectsVerified)&&value.objectsVerified>0
   &&value.aceEntriesVerified===value.objectsVerified*2+30
-  &&value.startupTargetsVerified===7
+  &&value.startupTargetsVerified===7&&value.ownerTargetsVerified===10
   &&typeof value.fingerprint==='string'&&/^[a-f0-9]{64}$/.test(value.fingerprint);
 }
 export function inspectAcl(rootPath,platform=process.platform,spawn=execFileSync,startupPath=null,io=fs){
