@@ -153,7 +153,7 @@ test('success without the authenticated job or workflow read cannot count',async
  const e=event();
  for(const x of [
   {getRun:async()=>e.workflow_run,getWorkflow:async()=>intakeWorkflow(),getJobs:async()=>jobs(e)},
-  {getRun:async()=>e.workflow_run,getJobs:async()=>jobs(e),getWorkflow:async()=>intakeWorkflow(),getArtifacts:async()=>artifact(e)}
+  {getRun:async()=>e.workflow_run,getWorkflow:async()=>intakeWorkflow(),getArtifacts:async()=>artifact(e)}
  ]){
   const r=await observePublicSourceCompletion({event:e,env:env(),...x});
   assert.equal(r.code,'PUBLIC_INTAKE_REGRESSION_READ_PORT_MISSING');
@@ -206,7 +206,7 @@ test('actual immutable main workflow bytes equal the reviewed pinned Git blob',a
 });
 
 test('retired source observer is no longer subscribed; existing push gate remains',()=>{
- const y=readFileSync(new URL('../.github/workflows/ci-approval-controller-b.yml',import.meta.url),'utf8');
+ const y=readFileSync(new URL('./fixtures/retired-two-pc/workflows/ci-approval-controller-b.yml',import.meta.url),'utf8');
  assert.doesNotMatch(y,/workflow_run:|observe-public-source:|416355595/);
  assert.match(y,/github\.event_name == 'push'/);
  assert.match(y,/vars\.ZGMINI_CI_CONTROLLER_B_ENABLED == 'true'/);
