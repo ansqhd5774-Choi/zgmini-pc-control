@@ -550,3 +550,33 @@ test('pre-handoff refuses hosted Actions and Runner contexts',()=>priorFixture(x
   assert.equal(result.reason,'INDEPENDENT_WINDOWS_OPERATOR_REQUIRED');
  }
 }));
+
+
+test('ACL scope contract: exact 14-object DACL verification is automatic and explicitly bounded',()=>{
+ const source=fs.readFileSync(new URL('../tools/maintenance-preflight-readonly.mjs',import.meta.url),'utf8');
+ assert.match(source,/ZGMINI_MAINTENANCE_DACL_POLICY_V1/);
+ assert.match(source,/scope:'EXACT_14_NAMED_OBJECTS_ONLY'/);
+ assert.match(source,/approvalMode:'AUTOMATIC_EXACT_MATCH'/);
+ assert.match(source,/status:'ACL_POLICY_VERIFIED',aclVerified:true/);
+ assert.match(source,/status:'ACL_POLICY_MISMATCH',aclVerified:false/);
+ assert.match(source,/recursiveDescendantsIncluded:false/);
+ assert.match(source,/ownerMetadataIncluded:false/);
+ assert.match(source,/ACL_OBSERVATION_UNAVAILABLE/);
+ assert.doesNotMatch(source,/ACL_POLICY_NOT_OWNER_APPROVED|PENDING_OWNER_APPROVAL/);
+});
+
+test('ACL scope contract: ordinary Intake CI never invokes an operator-host ACL preflight',()=>{
+ const workflow=fs.readFileSync(new URL('../.github/workflows/intake-focused-regression.yml',import.meta.url),'utf8');
+ assert.match(workflow,/runs-on:\s*ubuntu-24\.04/);
+ assert.match(workflow,/tests\/maintenance-preflight-readonly\.test\.mjs/);
+ assert.doesNotMatch(workflow,/--phase\s+pre-handoff|icacls(?:\.exe)?|Get-Acl|receiptPathAclSha256|ACL_OBSERVATION_UNAVAILABLE/);
+});
+
+test('ACL scope contract: receipt-path and Native Writer ACL proof remain effect-specific protections',()=>{
+ const watchdog=fs.readFileSync(new URL('../tools/independent-cas-watchdog-runtime.mjs',import.meta.url),'utf8');
+ const writer=fs.readFileSync(new URL('../tools/native-writer-b-policy-package.mjs',import.meta.url),'utf8');
+ assert.match(watchdog,/readTrustedReceiptAclDigest/);
+ assert.match(watchdog,/RECEIPT_ACL_PIN_MISMATCH/);
+ assert.match(writer,/report\.aclVerified===true/);
+ assert.match(writer,/NATIVE_POLICY_FINAL_HOST_READBACK_STOP/);
+});
