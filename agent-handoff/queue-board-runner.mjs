@@ -21,6 +21,32 @@ const AFTER_SELECTION_JOB='authenticated-readonly-board-after-selection';
 export const BOARD_CRON='8,23,38,53 * * * *';
 const fail=code=>{throw Error('HANDOFF_BOARD_RUNNER_'+code);};
 
+export function validatePublicOwnerProvenance(event,env){
+  if(event?.repository?.private!==false)return;
+  if(env.GITHUB_ACTOR!==HANDOFF_OWNER||String(env.GITHUB_ACTOR_ID)!=='327938088')
+    fail('PUBLIC_OWNER_ACTOR_STOP');
+  const sender=event.sender;
+  if(env.GITHUB_EVENT_NAME==='workflow_dispatch'||env.GITHUB_EVENT_NAME==='push'){
+    if(sender?.login!==HANDOFF_OWNER||sender?.id!==327938088)
+      fail('PUBLIC_OWNER_SENDER_STOP');
+  }else if(env.GITHUB_EVENT_NAME==='workflow_run'){
+    const run=event.workflow_run;
+    if(run?.actor?.login!==HANDOFF_OWNER||run?.actor?.id!==327938088||
+      run?.head_repository?.full_name!==HANDOFF_REPOSITORY||
+      run?.head_repository?.id!==1442936296||
+      run?.head_repository?.owner?.id!==327938088||
+      run?.head_branch!=='main')
+      fail('PUBLIC_OWNER_RUN_PROVENANCE_STOP');
+  }else if(env.GITHUB_EVENT_NAME==='issues'||env.GITHUB_EVENT_NAME==='issue_comment'){
+    if(sender?.login!==HANDOFF_OWNER||sender?.id!==327938088||
+      event.issue?.user?.login!==HANDOFF_OWNER||event.issue?.user?.id!==327938088)
+      fail('PUBLIC_OWNER_ISSUE_PROVENANCE_STOP');
+  }else if(env.GITHUB_EVENT_NAME!=='schedule'){
+    fail('PUBLIC_OWNER_EVENT_TYPE_STOP');
+  }
+}
+
+
 // The exact intake Workflow's successful needs dependency is the admission
 // receipt; validate the original owner event before either follow-up job.
 export function validateDirectIntakeFollowup(event,env,job){
@@ -30,6 +56,7 @@ export function validateDirectIntakeFollowup(event,env,job){
     env.GITHUB_REPOSITORY!==HANDOFF_REPOSITORY||!env.GITHUB_EVENT_PATH||
     event?.repository?.full_name!==HANDOFF_REPOSITORY||!isAllowedHandoffRepository(event.repository))
     fail('DIRECT_INTAKE_SCOPE_STOP');
+  validatePublicOwnerProvenance(event,env);
   const labels=event.issue?.labels;
   if(!Array.isArray(labels)||!labels.some(x=>x?.name==='agent-handoff'))
     fail('DIRECT_INTAKE_EVENT_STOP');
@@ -48,8 +75,8 @@ export function validateDirectIntakeFollowup(event,env,job){
 // trigger and evidence readback. Their successful needs result admits this
 // same-workflow followup; the selector never executes a production PC action.
 const FAILURE_INTAKE_REFS=new Map([
-  [HANDOFF_REPOSITORY+'/.github/workflows/agent-handoff-pc-failure-intake.yml@refs/heads/main','ZGMINI PC Job'],
-  [HANDOFF_REPOSITORY+'/.github/workflows/agent-handoff-writer-b-failure-intake.yml@refs/heads/main','ZGMINI Approved Writer B Source Overlay Once']
+  [HANDOFF_REPOSITORY+'/.github/workflows/agent-handoff-pc-failure-intake.yml@refs/heads/main',{name:'ZGMINI PC Job',workflowId:404502862}],
+  [HANDOFF_REPOSITORY+'/.github/workflows/agent-handoff-writer-b-failure-intake.yml@refs/heads/main',{name:'ZGMINI Approved Writer B Source Overlay Once',workflowId:409924452}]
 ]);
 export function validateFailureIntakeFollowup(event,env,job){
   const source=FAILURE_INTAKE_REFS.get(env.GITHUB_WORKFLOW_REF);
@@ -57,7 +84,8 @@ export function validateFailureIntakeFollowup(event,env,job){
     env.GITHUB_ACTOR!==HANDOFF_OWNER||env.GITHUB_REPOSITORY!==HANDOFF_REPOSITORY||
     !env.GITHUB_EVENT_PATH||event?.repository?.full_name!==HANDOFF_REPOSITORY||
     !isAllowedHandoffRepository(event.repository))fail('FAILURE_INTAKE_SCOPE_STOP');
-  if(env.GITHUB_EVENT_NAME==='workflow_dispatch'&&source==='ZGMINI PC Job'){
+  validatePublicOwnerProvenance(event,env);
+  if(env.GITHUB_EVENT_NAME==='workflow_dispatch'&&source?.name==='ZGMINI PC Job'){
     if(event.sender?.login===HANDOFF_OWNER&&
       event.inputs?.confirmation==='reconcile-2307-resource-wait'&&
       ['preview','apply'].includes(event.inputs.mode))return;
@@ -65,8 +93,10 @@ export function validateFailureIntakeFollowup(event,env,job){
   }
   const run=event?.workflow_run;
   if(env.GITHUB_EVENT_NAME!=='workflow_run'||event.action!=='completed'||
-    run?.name!==source||run.event!=='issues'||run.actor?.login!==HANDOFF_OWNER||
-    run.head_repository?.full_name!==HANDOFF_REPOSITORY||run.conclusion==='skipped'||
+    run?.name!==source?.name||run.workflow_id!==source?.workflowId||
+    run.event!=='issues'||run.actor?.login!==HANDOFF_OWNER||run.actor?.id!==327938088||
+    run.head_repository?.full_name!==HANDOFF_REPOSITORY||run.head_repository?.id!==1442936296||
+    run.head_repository?.owner?.id!==327938088||run.conclusion==='skipped'||
     !Number.isSafeInteger(run.id)||run.id<1||!Number.isSafeInteger(run.run_attempt)||
     run.run_attempt<1||run.run_attempt>999||!Number.isFinite(Date.parse(run.created_at))||
     (source==='ZGMINI Approved Writer B Source Overlay Once'&&
@@ -78,6 +108,7 @@ export function validateBoardEvent(event,env) {
   if(!event||!isAllowedHandoffRepository(event.repository)||
     env.GITHUB_REPOSITORY!==HANDOFF_REPOSITORY||!env.GITHUB_EVENT_PATH)
     fail('EVENT_SCOPE_STOP');
+  validatePublicOwnerProvenance(event,env);
   // The workflow's needs dependency verifies selection success. Recheck the
   // original event here, with the exact default-branch workflow/job identity.
   if(env.GITHUB_JOB===AFTER_SELECTION_JOB){
