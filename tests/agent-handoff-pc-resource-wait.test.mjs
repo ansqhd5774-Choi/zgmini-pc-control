@@ -29,8 +29,8 @@ const blocked=(code='RESOURCE_WAIT_MEMORY')=>({
 });
 const textReport=r=>Object.entries(r).map(([k,v])=>`${k}=${v}`).join('\r\n')+'\r\n';
 const ev=()=>({action:'completed',repository:{full_name:repo,private:true},
-  workflow_run:{name:'ZGMINI PC Job',event:'issues',actor:{login:owner},
-    head_repository:{full_name:repo},id:runId,run_attempt:attempt,
+  workflow_run:{name:'ZGMINI PC Job',workflow_id:404502862,event:'issues',actor:{login:owner},
+    head_repository:{full_name:repo},head_branch:'main',head_sha:'a'.repeat(40),id:runId,run_attempt:attempt,
     created_at:'2026-11-08T22:00:00Z'}});
 const bot='github-actions[bot]';
 const receipt=()=>({user:{login:bot},

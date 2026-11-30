@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {processCompletedWriterB,findRunReceiptComments,scopedWriterBIncidents} from '../agent-handoff/writer-b-failure-producer.mjs';
 import {parseHandoff} from '../agent-handoff/contract.mjs';
@@ -24,11 +25,16 @@ const request = () => ({schema: 'ZGMINI_PC_WRITER_SOURCE_B_REQUEST_V1',
 const issue = () => ({repository: repo, number: 874, user: {login: owner},
   title: 'pc-writer-source-install', labels: [{name: 'pc-writer-b-install'}],
   body: JSON.stringify(request())});
-const event = () => ({action: 'completed', repository: {full_name: repo,
-  private: true}, workflow_run: {name: 'ZGMINI Approved Writer B Source Overlay Once',
-  event: 'issues', actor: {login: owner}, head_repository: {full_name: repo},
-  head_sha: sourceSha, head_branch: 'main', id: runId, run_attempt: 1,
-  created_at: '2026-11-08T02:11:00Z'}});
+const event = () => ({action: 'completed',
+  repository: {full_name: repo, private: true, id: 1442936296,
+    owner: {id: 327938088}},
+  workflow_run: {name: 'ZGMINI Approved Writer B Source Overlay Once',
+    workflow_id: 409924452, event: 'issues',
+    actor: {login: owner, id: 327938088},
+    head_repository: {full_name: repo, id: 1442936296,
+      owner: {id: 327938088}},
+    head_sha: sourceSha, head_branch: 'main', id: runId, run_attempt: 1,
+    created_at: '2026-11-08T02:11:00Z'}});
 const report = (status = 'WRITER_B_PREFLIGHT_STOP',
   code = 'WRITER_B_IMPORT_MISSING_DEPENDENCY_STOP') => ({
   schema: 'ZGMINI_PC_WRITER_SOURCE_B_RESULT_V1', requestId, status, code,
@@ -478,3 +484,40 @@ test('uncovered recent incident window refuses duplicate-unsafe creation',async(
     readIssue:async()=>{throw Error('unexpected');}
   }),/RECENT_WINDOW_INCOMPLETE/);
 });
+
+test('Public Writer B failure intake Jobs retain numeric Owner and source-run provenance gates',()=>{
+  const yaml=readFileSync(new URL('../.github/workflows/agent-handoff-writer-b-failure-intake.yml',import.meta.url),'utf8');
+  const validator=readFileSync(new URL('../agent-handoff/writer-b-result-to-incident.mjs',import.meta.url),'utf8');
+  const lines=yaml.split(/\r?\n/),blocks={};let active=false,current=null;
+  for(const line of lines){
+    if(line==='jobs:'){active=true;continue;}
+    if(active&&/^\S/.test(line)&&line.trim())break;
+    const job=line.match(/^  ([A-Za-z0-9_-]+):\s*$/);
+    if(job){current=job[1];blocks[current]=[line];continue;}
+    if(active&&current)blocks[current].push(line);
+  }
+  const common=[
+    "github.event.repository.id == 1442936296",
+    "github.event.repository.owner.id == 327938088",
+    "github.event.workflow_run.workflow_id == 409924452",
+    "github.event.workflow_run.actor.id == 327938088",
+    "github.event.workflow_run.head_repository.id == 1442936296",
+    "github.event.workflow_run.head_repository.owner.id == 327938088",
+    "github.event.workflow_run.head_branch == 'main'"
+  ];
+  const writerEnqueue=blocks['enqueue-verified-writer-b-failures'].join('\n');
+  assert.ok(writerEnqueue);
+  for(const gate of [...common,"github.event.workflow_run.run_attempt == 1"])
+    assert.ok(writerEnqueue.includes(gate),'enqueue Writer B: '+gate);
+  const select=blocks['verify-and-select-after-failure-intake'].join('\n');
+  assert.ok(select.includes('needs: enqueue-verified-writer-b-failures'));
+  assert.ok(select.includes("needs.enqueue-verified-writer-b-failures.result == 'success'"));
+  const board=blocks['authenticated-readonly-board-after-selection'].join('\n');
+  assert.ok(board.includes('needs: [enqueue-verified-writer-b-failures, verify-and-select-after-failure-intake]'));
+  assert.ok(board.includes("needs.verify-and-select-after-failure-intake.result == 'success'"));
+  for(const gate of ['run?.workflow_id === 409924452','run?.actor?.id === 327938088',
+    'run?.head_repository?.id === 1442936296','run?.head_repository?.owner?.id === 327938088',
+    "run?.head_branch === 'main'",'run.run_attempt !== 1'])
+    assert.ok(validator.includes(gate),'internal Writer B validator must independently require '+gate);
+});
+

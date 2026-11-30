@@ -17,7 +17,8 @@ const hash=value=>createHash('sha256').update(value).digest('hex');
 const pair=(path,object)=>({path,ref:'main',content:JSON.stringify(object)});
 const txt=(path,lines)=>({path,ref:'main',content:lines.map(([k,v])=>k+'='+v).join('\r\n')+'\r\n'});
 const receipt=(number,body)=>({user:{...bot},issue_url:api+'/issues/'+number,body});
-const run=(id,name,sha=source,observation=false)=>({id,name,event:'issues',
+const run=(id,name,sha=source,observation=false)=>({id,name,
+  workflow_id:name==='ZGMINI Approved Writer B Source Overlay Once'?409924452:404502862,event:'issues',
   status:'completed',actor:owner,head_repository:{full_name:repo},
   head_sha:sha,head_branch:'main',run_attempt:1,
   created_at:observation?'2026-11-09T20:15:00Z':'2026-11-09T20:00:00Z',
