@@ -1,7 +1,7 @@
 # Public Migration / Development Admission Job Inventory
 
 Audit date: 2026-12-01 KST  
-Audited Main commit: `0d9d4484027c903895c37e0008c7c23f1fd2a0eb`
+Audited Main commit: `325b84402f2a61186024eac35c626b725a95837c`
 Repository: Public; default branch: `main`
 
 > Counts and generated rows are an advisory source snapshot. New hosted source CI is not blocked by an old count or missing Markdown row. Regenerate with `node tools/development-job-inventory.mjs --write`; operating effects retain their explicit identity and approval contracts.
@@ -21,7 +21,7 @@ This is a **source-level Job inventory**, not permission to execute operational 
 
 ## Current measured baseline
 
-- Recursive Git tree: 82 active `.github/workflows/*.yml` files and 102 top-level Jobs, verified by the Main-hosted inventory regression.
+- Recursive Git tree: 81 active `.github/workflows/*.yml` files and 101 top-level Jobs, verified by the Main-hosted inventory regression.
 - The canonical Main-hosted inventory test confirms 39 files with `private == true`, 55 occurrences, and 51 affected Jobs: 16 Private-only and 35 mixed Private/Public. Search hits across tests and retired fixtures are not counted as blocked Jobs.
 - Main's earlier P0 ACL contract remains in force: ordinary source/Intake CI does not require a live operating-PC ACL receipt; maintenance handoff, Watchdog receipt-path and Native Writer host-proof checks remain scoped.
 - Existing remediation batches #4875–#4890 are already merged. This inventory audits current Main and must not repeat their changes.
