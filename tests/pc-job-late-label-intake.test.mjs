@@ -91,12 +91,14 @@ test('Public maintenance postcheck requires exact original owner requestId/title
  }
 });
 
-test('labeled workflow admission is independently gated from opened single-run entry',()=>{
+test('Public A admits exact late-label event only behind the pinned installed Controller preflight',()=>{
  const jobExpression=publicA.split('    if: >-\n')[1]?.split('\n    # Public visibility')[0];
  assert.ok(jobExpression,'expected fixed self-hosted job admission');
  assert.match(jobExpression,/github\.event\.action == 'opened' \|\|/);
  assert.match(jobExpression,/github\.event\.action == 'labeled'/);
- assert.match(jobExpression,/vars\.ZGMINI_PC_JOB_LATE_LABEL_ENABLED == 'true'/);
+ assert.doesNotMatch(jobExpression,/vars\.ZGMINI_PC_JOB_LATE_LABEL_ENABLED/);
+ assert.match(jobExpression,/github\.event\.label\.name == 'pc-job'/);
+ assert.match(publicA,/Verify pinned installed Public A Controller before all host actions/);
  assert.doesNotMatch(jobExpression,/vars\.ZGMINI_PC_JOB_LATE_LABEL_ENABLED == 'false'/);
  assert.match(jobExpression,/github\.event\.issue\.user\.login == 'ansqhd5774-Choi'/);
  assert.match(jobExpression,/github\.actor == 'ansqhd5774-Choi'/);
