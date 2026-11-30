@@ -29,7 +29,7 @@ function uploadFailure(code){return Object.assign(Error(code),{code});}
  */
 export async function uploadVerifiedReportPairAtomic({api,repository,runId,attempt,seat,json,txt,
  wait=ms=>new Promise(resolve=>setTimeout(resolve,ms)),maxRefRetries=3}){
- if(!/^[A-Za-z0-9_.-]{1,100}$/.test(repository??'')||
+ if(!/^[A-Za-z0-9_.-]+\\/[A-Za-z0-9_.-]+$/.test(repository??'')||
     !/^\\d{1,20}$/.test(String(runId??''))||
     !/^\\d{1,3}$/.test(String(attempt??''))||!/^([1-6])$/.test(String(seat??''))||
     typeof json!=='string'||typeof txt!=='string'||
