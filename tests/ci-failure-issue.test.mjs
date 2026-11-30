@@ -100,6 +100,7 @@ test('Public Controller B workflow_run failures are authenticated and recorded',
   name:'ZGMINI CI Controller B Submission',
   path:'.github/workflows/ci-approval-controller-b.yml',
   head_sha:'d'.repeat(40),event:'workflow_run',status:'completed',conclusion:'failure',
+  actor:{login:'ansqhd5774-Choi',id:327938088},head_branch:'main',
   repository:publicRepository,head_repository:publicRepository};
  const calls=[];
  const request=async(resource,{method='GET',body}={})=>{
