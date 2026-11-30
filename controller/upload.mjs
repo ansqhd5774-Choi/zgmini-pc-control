@@ -24,12 +24,12 @@ need(repository.status===200&&repository.data?.id===1442936296&&
 const {json,txt}=renderBoundedReport(repository.data.private?report:
  publicPcReportProjection(report),policy.maxReportBytes);
 let releaseUpload;for(let n=0;n<120&&!releaseUpload;n++){try{releaseUpload=exclusive(path.join(root,'leases'),'result-upload');}catch(error){if(error.code!=='LEASE_BUSY')throw error;await new Promise(r=>setTimeout(r,500));}}need(releaseUpload,'REPORT_UPLOAD_QUEUE_TIMEOUT');
-let files;
+let files,published;
 // The shared Main-branch lease protects only the two-file upload/readback
 // transaction. Issue comment reads/posts are per-Issue idempotent operations
 // and must not serialize unrelated Runner result publication.
 try{
- const published=await uploadVerifiedReportPairAtomic({api,repository:policy.controlRepository,runId,attempt,seat,json,txt});
+ published=await uploadVerifiedReportPairAtomic({api,repository:policy.controlRepository,runId,attempt,seat,json,txt});
  files=published.links;
 }finally{releaseUpload();}
 const marker=`<!-- zgmini-pc-result:${runId}:${attempt}:${seat} -->`,runUrl=`https://github.com/${policy.controlRepository}/actions/runs/${runId}`;
