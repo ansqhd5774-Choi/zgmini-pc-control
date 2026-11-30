@@ -4,6 +4,8 @@ on:
     paths:
       - 'tools/maintenance-preflight-readonly.mjs'
       - 'tools/maintenance-acl-policy.mjs'
+      - 'tools/maintenance-owner-sid.vbs'
+      - 'tests/maintenance-owner-sid.test.mjs'
       - 'approvals/maintenance-acl-baseline/pc-c06-v1.json'
       - 'tests/maintenance-acl-policy.test.mjs'
       - 'tests/maintenance-preflight-readonly.test.mjs'
@@ -23,4 +25,4 @@ jobs:
         with:
           node-version: '22'
       - name: Run maintenance preflight source regression on Windows
-        run: node --test tests/maintenance-preflight-readonly.test.mjs tests/maintenance-acl-policy.test.mjs
+        run: node --test tests/maintenance-preflight-readonly.test.mjs tests/maintenance-acl-policy.test.mjs tests/maintenance-owner-sid.test.mjs
