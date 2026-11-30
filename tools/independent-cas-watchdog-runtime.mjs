@@ -5,7 +5,7 @@ import path from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {processIndependentCasReadOnly} from './independent-cas-readonly-dispatch.mjs';
 import {observeLocalCas} from './independent-cas-local-observation.mjs';
-import {observeIndependentControllerB} from './independent-controller-b-observation.mjs';
+import {observeIndependentControllerB,controllerBObservationResult} from './independent-controller-b-observation.mjs';
 import {observeIndependentWriter,formatWriterReceipt,observeIndependentWriterBundleRefresh,formatWriterBundleRefreshReceipt,validWriterBundleRefreshObservation} from './independent-cas-writer-observation.mjs';
 import {verifyIndependentCasBundle,independentCasFiles} from './independent-cas-bundle-verifier.mjs';
 import {inspectInstalledBytes} from './independent-cas-installed-bytes.mjs';
@@ -182,7 +182,7 @@ export async function pollIndependentCasReadOnly({installed,isAlive,run=execFile
        startup:path.join(process.env.APPDATA??'','Microsoft','Windows','Start Menu','Programs','Startup','ZGMINI_PC_MAINTENANCE.vbs'),isAlive})})
     : request.operation==='controller-b-policy-readonly'
     ? (()=>{const b=observeIndependentControllerB({root:maintenance,expectedManifestSha256:request.expectedManifestSha256,io});
-      return {status:b.status==='OBSERVED'?'PASS':'UNKNOWN',code:b.status==='OBSERVED'?'CONTROLLER_B_POLICY_BYTES_OBSERVED':b.code,executionAuthorized:false};})()
+      return controllerBObservationResult(b);})()
     : observe({request,identity,root:maintenance,
     startup:path.join(process.env.APPDATA??'','Microsoft','Windows','Start Menu','Programs','Startup','ZGMINI_PC_MAINTENANCE.vbs'),isAlive})
   });
