@@ -1,0 +1,33 @@
+name: Inflation19 Writer Source A Public Owner Source CI
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/pc-inflation19-writer-source-a.yml'
+      - 'tools/inflation19-writer-source-a/**'
+      - '.github/workflows/infl19-writer-source-a-public-owner-source-ci.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  source-contract:
+    if: >-
+      github.repository == 'ansqhd5774-Choi/zgmini-pc-control' &&
+      github.event.repository.private == false &&
+      github.event.repository.id == 1442936296 &&
+      github.event.repository.owner.id == 327938088 &&
+      github.event.pull_request.head.repo.id == 1442936296 &&
+      github.event.pull_request.user.id == 327938088 &&
+      github.event.pull_request.base.ref == 'main' &&
+      github.actor_id == 327938088
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Run fixed read-only inventory source and transport tests
+        run: node --test tools/inflation19-writer-source-a/transport/transport.test.mjs tools/inflation19-writer-source-a/inventory.test.mjs
