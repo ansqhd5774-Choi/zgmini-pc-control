@@ -1,7 +1,7 @@
 # Public Migration / Development Admission Job Inventory
 
 Audit date: 2026-12-01 KST  
-Baseline Main: `acf2937ed540cf290c8cef93e62b5d06aafc4ac5`  
+Baseline Main: `6880b8b479563e00911ab4fbcfd1d1f502a14236`  
 Repository: Public; default branch: `main`
 
 ## Purpose
@@ -19,10 +19,10 @@ This is a **source-level Job inventory**, not permission to execute operational 
 
 ## Current measured baseline
 
-- Recursive Git tree: 77 active `.github/workflows/*.yml` files, not the former 58 or 76.
-- The source search for `github.event.repository.private == true` returned 87 results across active workflows, tests and retired fixtures. This is a search-hit count, **not** a count of unique blocked jobs.
+- Recursive Git tree: 79 active `.github/workflows/*.yml` files, verified by the current-Main inventory test.
+- The canonical Main-hosted inventory test confirms 39 files with `private == true`, 55 occurrences, and 51 affected Jobs: 17 Private-only and 34 mixed Private/Public. Search hits across tests and retired fixtures are not counted as blocked Jobs.
 - Main's earlier P0 ACL contract remains in force: ordinary source/Intake CI does not require a live operating-PC ACL receipt; maintenance handoff, Watchdog receipt-path and Native Writer host-proof checks remain scoped.
-- Existing batches #4875–#4886 are already merged. This inventory audits current Main and must not repeat their changes.
+- Existing remediation batches #4875–#4887 are already merged. This inventory audits current Main and must not repeat their changes.
 - Classic branch-protection read failed with HTTP 403 (integration permission unavailable). The readable repository rulesets endpoint returned an empty list in this read. Classic required checks and environment protection therefore remain **UNKNOWN**, not “none”.
 
 ## Job matrix
@@ -134,18 +134,21 @@ Rows are appended in batches. Predicates below are extracted from the Job source
 | `writer-b-git-environment-diagnostics.yml` | `linux-git-environment` | `ubuntu-latest` | false-only | not found by heuristic | D hosted/source | Review full folded `if`, internal validator, event provenance; commands: node --test tests/writer-b-git-environment.test.mjs; node --test --test-concurrency=1 tests/ci-native-writer-b-execute.test.mjs |
 | `writer-b-git-environment-diagnostics.yml` | `windows-git-environment` | `windows-latest` | false-only | not found by heuristic | D hosted/source | Review full folded `if`, internal validator, event provenance; commands: node --test tests/writer-b-git-environment.test.mjs; node --test --test-concurrency=1 tests/ci-native-writer-b-execute.test.mjs |
 
+| `provider-flags-b-source-ci.yml` | `provider-flags-contract` | `ubuntu-24.04` | none | not required; source-only PR CI | D hosted/source | Dedicated source contract CI; no operating PC or Provider execution |
+| `public-migration-job-inventory-audit.yml` | `audit` | `ubuntu-24.04` | false-only | fixed repository/owner/PR-head actor IDs | D hosted/source | Owner-authenticated PR-head source audit only; no self-hosted route |
+
 ## 1st-pass Job-level results
 
-The matrix contains **96 Job rows across all 77 current workflow files**.
+The matrix is reconciled to the **79-workflow / 98-Job** Main baseline.
 
 | Initial group | Jobs | Interpretation |
 |---|---:|---|
-| D — Hosted source/test/observer | 41 | No self-hosted operating runner; no hosted Job was classified as Private-only by the initial parser. |
-| C — Private-only self-hosted | 17 | Operational runner jobs gated to Private only. Not automatically defects; effect-specific review required. |
-| M — Mixed Public/Private self-hosted | 33 | Private path plus Public branch; review Owner identity and internal validators. |
-| A/B candidate self-hosted | 4 | Public/Owner markers visible in YAML; provenance and internal validator still require review. |
-| Inherited-auth follow-up | 1 | Read-only board Job inherits upstream selector success; verify dependency contract. |
-| **Total** | **96** | Initial source-block extraction; semantic verification remains open. |
+| Hosted source/test/observer | 43 | GitHub-hosted; no operating-PC Runner is required. |
+| Private-only self-hosted | 17 | Keep restricted unless a separate Public security design is approved. |
+| Mixed Private/Public self-hosted | 34 | Public branch must match the called validator and exact effect scope. |
+| Other Jobs without a Private predicate | 47 | Includes hosted source/observer jobs and fixed Owner/Public routes; each effect remains separately classified. |
+| **Total** | **98** | Counts come from the canonical current-Main inventory test. |
+
 
 ### Private-only self-hosted review queue (17 Jobs)
 
@@ -189,3 +192,48 @@ These restrictions remain in place pending effect-specific review:
 - Owner/identity marker is a source-text heuristic, not proof of authentication. It may be login-only or inherited from a predecessor Job.
 - A Private-only self-hosted Job may be a deliberate security boundary, not a development blocker.
 - No Job has been modified, dispatched or run on a self-hosted machine as part of this inventory.
+
+## Current Main reconciliation — 2026-12-01
+
+Baseline Main: `6880b8b479563e00911ab4fbcfd1d1f502a14236`.
+
+- Workflow files: **79**.
+- Top-level Jobs: **98**.
+- Files containing `github.event.repository.private == true`: **39**.
+- Exact occurrences: **55**.
+- Jobs with a Private predicate: **51**.
+- Private-only Jobs: **17**.
+- Mixed Private/Public Jobs: **34**.
+
+These values are asserted by `tests/public-migration-job-inventory.test.mjs`; that test is the current authoritative inventory baseline.
+
+## P1 semantic review — verified examples and dispositions
+
+### Public Owner admission with matching internal validators
+
+| Job family | Internal validation evidence | Disposition |
+|---|---|---|
+| Approved Runtime A | `windows-runtime-mode-a/run.mjs::verifyARequest` independently checks repository, owner, sender, Issue author, Main ref, actor, attempt and exact request. Positive and spoofed-identity negative tests exist. | Existing Public fixed A read-only path; do not duplicate. |
+| PC process/host inventory and C996 volume identity | `tools/pc-host-inventory-readonly.mjs::authenticate` and `tools/pc-volume-identity-readonly.mjs::authenticateVolumeIssue` repeat fixed repository/owner/sender/author IDs, Main and fixed scope. | Existing Public read-only paths; original #4734 request remains historical and must not be replayed. |
+| Independent CAS refresh preflight | `tools/independent-cas-install.mjs::validateRefreshPreflightEvent` independently validates repository/owner/actor/sender/author/Main and exact request. | Existing Public fixed read-only host preflight; preserve receipt-path ACL pin. |
+| Agent Handoff selector/deep/proactive diagnostics | `agent-handoff/contract.mjs::isAllowedHandoffRepository` and `isPublicOwnerIssue`, plus per-runner event/source-workflow checks. | Existing mixed path; no untrusted PR checkout or generic effect expansion. |
+| ER1 December batch/pair resume | `er1-dec31-symbol-batch-a-entry.mjs::validateRequest/validatePairRequest` repeats Owner identity, Main and exact body scope; approval validation fixes source SHA, symbols, request caps and prohibited writes. | Existing separately approved one-shot B paths; not general development permissions. |
+| Provider Flags B | YAML Public branch is opt-in; `provider-flags-b/contract.mjs::verifyEvent` repeats repository/owner/sender/author/Main validation. Dedicated Source CI has 19/19 PASS recorded in #4654. | Keep opt-in; do not change the activation variable or execute the effect during this audit. |
+
+### Private-only jobs are scoped operations, not generic development gates
+
+The 17 Private-only self-hosted Jobs are host/effect-specific. Examples include Native A receiver validation, Writer/Publisher/Watchdog B, raw R54 evidence, and specialized PC inventories. Do not remove their gates as a bulk cleanup.
+
+Two specific dispositions:
+
+1. `ci-approval-event-intake.yml / observe-source-completion` is a Private-only self-hosted observer triggered by Main approval-file pushes. It is not the general PR source-CI gate; a separate Public hosted publication observer exists. Keep the host-local observer scoped.
+2. `pc-inflation19-writer-source-a.yml / read-only-source-identity` remains Private-only in both YAML and `transport/contract.mjs::validateEvent`. It reads a fixed local Task XML and Writer source inventory on the operating host. This is an optional host diagnostic, not a prerequisite for ordinary software development.
+
+### Merge governance and final limitations
+
+- Standard source/Intake CI uses GitHub-hosted runners; the reviewed paths do not require live operating-PC ACL, Controller or Writer receipts.
+- Classic `main` branch-protection read still returns HTTP 403. Required Checks, approval count, bypass actors and protected-environment reviewers remain **UNKNOWN**.
+- The readable Rulesets endpoint returned `[]`, while historical #4654 records an active `ZGMINI-main-safety` branch ruleset protecting deletion/non-fast-forward. Resolve with Owner/admin readback; do not report protection absent.
+- This is not a blanket no-block guarantee until the matrix is CI-synchronized, all 34 mixed jobs and 17 Private-only jobs are dispositioned, and classic branch-protection settings are read back.
+
+No ACL, permission, Runner setting, Actions variable, Controller, Watchdog, Writer or operating-PC state was changed during this review.
