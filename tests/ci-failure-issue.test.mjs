@@ -498,7 +498,11 @@ test('Public exact-attempt readback rejects actor and head-branch drift before a
  for(const patch of [
   {actor:{login:'attacker',id:9}},
   {actor:{login:'github-actions[bot]',id:41898282}},
+  {actor:undefined},
+  {actor:{login:'',id:0}},
   {head_branch:'main'},
+  {head_branch:undefined},
+  {head_branch:''},
   {head_repository:{full_name:'outsider/fork',id:9,private:false}}
  ]){
   const e=publicEvent(),calls=[];
@@ -507,6 +511,21 @@ test('Public exact-attempt readback rejects actor and head-branch drift before a
    return {...e.workflow_run,...patch};
   }}),/CI_INCIDENT_PUBLIC_RUN_IDENTITY_UNVERIFIED/);
   assert.deepEqual(calls,[{resource:'actions/runs/123456/attempts/1',method:'GET'}]);
+ }
+});
+test('Public workflow event requires actor ID/login and head branch before API read',async()=>{
+ for(const patch of [
+  {actor:undefined},
+  {actor:{login:'',id:0}},
+  {actor:{login:'ansqhd5774-Choi',id:0}},
+  {head_branch:undefined},
+  {head_branch:''}
+ ]){
+  const e=publicEvent(patch);let reads=0;
+  assert.deepEqual(await triage({event:e,request:async()=>{
+   reads++;throw Error('incomplete event identity must be rejected before read');
+  }}),{state:'IGNORED'});
+  assert.equal(reads,0);
  }
 });
 test('Public intake timeout and repeated exact receipt preserve idempotency',async()=>{
