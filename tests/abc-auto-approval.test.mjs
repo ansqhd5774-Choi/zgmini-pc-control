@@ -1,17 +1,30 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {classifyAutomaticApproval,diagnoseCAutoApprovalPhases} from '../ci-approval/abc-auto-approval.mjs';
+import {classifyAutomaticApproval,diagnoseBAutoApprovalPhases,diagnoseCAutoApprovalPhases} from '../ci-approval/abc-auto-approval.mjs';
 test('A is automatic only for fixed read-only allowlisted operations',()=>{
  const base={class:'A',allowlisted:true,registeredHost:true,authenticated:true,policyMatch:true,readOnly:true,fixedScope:true,callerControlledTarget:false};
  assert.equal(classifyAutomaticApproval(base).decision,'AUTO_APPROVE');
  assert.equal(classifyAutomaticApproval({...base,readOnly:false}).decision,'DENY');
  assert.equal(classifyAutomaticApproval({...base,callerControlledTarget:true}).decision,'DENY');
 });
-test('B is automatic only for exact existing approved one-shot manifest',()=>{
- const base={class:'B',existingOwnerApprovedManifest:true,exactRequest:true,exactEffect:true,exactTarget:true,sourceHashMatch:true,policyMatch:true,lockLeasePass:true,backupPass:true,oneShot:true,receiptDurable:true};
+test('B is automatic inside a bounded manifest policy without a repeated Owner flag',()=>{
+ const base={class:'B',boundedPolicyMatch:true,exactRequest:true,exactEffect:true,exactTarget:true,
+  sourceHashMatch:true,policyMatch:true,lockLeasePass:true,backupPlanMatch:true,oneShot:true,receiptDurable:true};
  assert.equal(classifyAutomaticApproval(base).decision,'AUTO_APPROVE');
- assert.equal(classifyAutomaticApproval({...base,exactTarget:false}).decision,'DENY');
- assert.equal(classifyAutomaticApproval({...base,oneShot:false}).decision,'DENY');
+ assert.equal(classifyAutomaticApproval({...base,existingOwnerApprovedManifest:false}).decision,'AUTO_APPROVE',
+  'the generic historical Owner flag is not a second approval gate');
+ for(const key of ['boundedPolicyMatch','exactRequest','exactEffect','exactTarget','sourceHashMatch',
+  'policyMatch','lockLeasePass','backupPlanMatch','oneShot','receiptDurable'])
+  assert.equal(classifyAutomaticApproval({...base,[key]:false}).decision,'DENY',key);
+});
+test('B preflight is only eligible for a one-shot claim and never grants execution authority',()=>{
+ const preflight={boundedPolicyMatch:true,exactRequest:true,exactEffect:true,exactTarget:true,
+  sourceHashMatch:true,policyMatch:true,lockLeasePass:true,backupPlanMatch:true};
+ assert.deepEqual(diagnoseBAutoApprovalPhases(preflight),{
+  preflight:'READY_FOR_ONE_SHOT_CLAIM',missing:[],executionAuthorized:false});
+ assert.equal(diagnoseBAutoApprovalPhases({...preflight,sourceHashMatch:false}).preflight,'BLOCKED');
+ assert.equal(diagnoseBAutoApprovalPhases(preflight).executionAuthorized,false);
+ assert.equal(classifyAutomaticApproval({class:'B',...preflight,oneShot:false,receiptDurable:false}).decision,'DENY');
 });
 test('C admission uses only exact preflight evidence; post-execution readback is independent',()=>{
  const base={class:'C',cAutoAllowlisted:true,ownerPreauthorizedExactRunbook:true,runbookHashMatch:true,nonAdmin:true,fixedTarget:true,oneShot:true,casPass:true,backupPass:true,receiptDurable:true,noSecurityPolicyChange:true};
