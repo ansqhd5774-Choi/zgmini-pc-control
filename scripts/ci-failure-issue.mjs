@@ -27,7 +27,9 @@ const PUBLIC_WORKFLOW_PATHS=Object.freeze({
 const exactPublicRepo=r=>r?.id===PUBLIC_REPO_ID&&r.full_name===REPO&&r.private===false;
 function publicRunIdentity(run){
  return exactPublicRepo(run?.repository)&&exactPublicRepo(run?.head_repository)&&
-   goodId(run.workflow_id)&&PUBLIC_WORKFLOW_PATHS[run.name]===run.path;
+   goodId(run.workflow_id)&&PUBLIC_WORKFLOW_PATHS[run.name]===run.path&&
+   goodId(run.actor?.id)&&typeof run.actor.login==='string'&&run.actor.login.trim().length>0&&
+   typeof run.head_branch==='string'&&run.head_branch.trim().length>0;
 }
 async function verifyPublicRun(request,run){
  // Read the exact attempt, not the latest run (a rerun may have started).
