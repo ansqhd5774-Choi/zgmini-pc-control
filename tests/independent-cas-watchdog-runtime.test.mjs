@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {createHash} from 'node:crypto';
-import {readAuthenticatedIndependentCasRequest,readTrustedReceiptAclDigest, trustedReceiptDirectory,pollIndependentCasReadOnly} from '../tools/independent-cas-watchdog-runtime.mjs';
+import {readAuthenticatedIndependentCasRequest,readTrustedReceiptAclDigest, trustedReceiptDirectory,pollIndependentCasReadOnly,resolveStandingPolicyCandidateEvidence,validateStandingPolicyCandidateCi,buildStandingPolicyInstallApproval,evaluateStandingPolicyInstallTransition,candidatePreflightRequestId} from '../tools/independent-cas-watchdog-runtime.mjs';
 import {independentCasFiles} from '../tools/independent-cas-bundle-verifier.mjs';
 const viewer={id:327938088,login:'ansqhd5774-Choi'};
 const repo={id:1442936296,full_name:'ansqhd5774-Choi/zgmini-pc-control',private:false,owner:{id:327938088}};
@@ -154,4 +154,176 @@ test('receipt directory is not implicitly created by the Watchdog runtime',()=>{
  const source=fs.readFileSync(new URL('../tools/independent-cas-watchdog-runtime.mjs',import.meta.url),'utf8');
  assert.doesNotMatch(source,/ensureTrustedIndependentCasDirectory|mkdirSync/);
  assert.match(source,/RECEIPT_ACL_PIN_MISMATCH/);
+});
+
+
+import {evaluateCandidatePreflight} from '../tools/independent-cas-candidate-preflight.mjs';
+import {standingPolicyDigest,requiredCandidateWorkflows,candidateSchema,candidateRepository,candidateRepositoryId} from '../tools/independent-cas-candidate.mjs';
+import {standingPolicyTemplate} from '../tools/independent-cas-standing-policy.mjs';
+import {installSourceFiles,validateInstallApproval} from '../tools/independent-cas-install.mjs';
+import {validateRemoteRefreshBinding} from '../tools/independent-cas-remote-refresh-contract.mjs';
+
+const bridgeNow=Date.parse('2026-12-01T01:00:00.000Z');
+const bridgeSha='a'.repeat(40),bridgeHash='b'.repeat(64),bridgePolicyDigest=standingPolicyDigest();
+const bridgeCandidateId=createHash('sha256').update(String(candidateRepositoryId)+':'+bridgeSha+':'+bridgePolicyDigest).digest('hex');
+const bridgeCandidatePaths=[independentCasFiles[0],independentCasFiles[4]];
+const bridgeCandidate={
+ schema:candidateSchema,candidateId:bridgeCandidateId,repository:candidateRepository,repositoryId:candidateRepositoryId,
+ mainCommitSha:bridgeSha,policySchema:standingPolicyTemplate.schema,policyVersion:standingPolicyTemplate.version,
+ policyDigest:bridgePolicyDigest,
+ requiredCi:requiredCandidateWorkflows.map((name,i)=>({name,runId:300+i,runAttempt:1})),
+ changedPaths:bridgeCandidatePaths,classification:'WITHIN_STANDING_POLICY_SCOPE',
+ classificationReason:'FIXED_RUNTIME_BUNDLE_PATHS_ONLY',runtimePaths:[...bridgeCandidatePaths].sort(),
+ protectedPaths:[],outOfScopePaths:[],approvalState:'NOT_APPROVED',
+ executionAuthorized:false,installationAuthorized:false,candidateOnly:true
+};
+const bridgeRequestId=candidatePreflightRequestId(bridgeCandidateId);
+const bridgeObservedAt=new Date(bridgeNow-60_000).toISOString();
+const bridgeReceipt={
+ schema:'ZGMINI_INDEPENDENT_CAS_REFRESH_PREFLIGHT_V1',requestId:bridgeRequestId,issueNumber:4751,
+ status:'PASS',mode:'UPGRADE_16_TO_16_WRITER_A',runnerName:'zgmini-pc-04',sourceSha:bridgeSha,
+ preimageManifestSha256:bridgeHash,preimageSourceSha256:bridgeHash,
+ preimageBundleManifestSha256:bridgeHash,receiptPathAclSha256:bridgeHash,
+ preimageBundleFiles:Object.fromEntries(independentCasFiles.map(p=>[p,bridgeHash])),
+ sourceFileHashes:Object.fromEntries(installSourceFiles.map(p=>[p,bridgeHash])),
+ installedModuleCount:16,expectedNewModules:[],newModulePresent:false,aclWrites:0,
+ executionAuthorized:false,installationAuthorized:false,observedAtUtc:bridgeObservedAt
+};
+const bridgeApproval={
+ id:7701,issue_url:'https://api.github.com/repos/ansqhd5774-Choi/zgmini-pc-control/issues/4751',
+ user:{login:'ansqhd5774-Choi',id:327938088},
+ body:'APPROVE_STANDING_POLICY '+bridgePolicyDigest,
+ created_at:new Date(bridgeNow-180_000).toISOString()
+};
+const bridgeCandidateComment={
+ id:7702,issue_url:'https://api.github.com/repos/ansqhd5774-Choi/zgmini-pc-control/issues/4751',
+ user:{login:'github-actions[bot]'},
+ body:'<!-- independent-cas-candidate:'+bridgeCandidateId+' -->\nIndependent CAS Main Release Candidate\n'+JSON.stringify(bridgeCandidate,null,2),
+ created_at:new Date(bridgeNow-90_000).toISOString()
+};
+const bridgePreflightComment={
+ id:7703,issue_url:'https://api.github.com/repos/ansqhd5774-Choi/zgmini-pc-control/issues/4751',
+ user:{login:'github-actions[bot]'},
+ body:'<!-- independent-cas-candidate-preflight:'+bridgeCandidateId+' -->\nIndependent operational 16-module Candidate preflight — READ ONLY PASS\n'+
+  'This receipt contains no installation authorization.\n'+JSON.stringify({candidateId:bridgeCandidateId,preflightReceipt:bridgeReceipt},null,2),
+ created_at:new Date(bridgeNow-30_000).toISOString()
+};
+const bridgeComments=[bridgeApproval,bridgeCandidateComment,bridgePreflightComment];
+const bridgeEvaluate=({candidate,preflightReceipt,preflightReceiptCreatedAt,approvalComment,now})=>
+ evaluateCandidatePreflight({candidate,preflightReceipt,preflightReceiptCreatedAt,approvalComment,now});
+const bridgeEvidence=resolveStandingPolicyCandidateEvidence({
+ comments:bridgeComments,mainSha:bridgeSha,now:bridgeNow,evaluateAdmission:bridgeEvaluate
+});
+const bridgeCiRuns=requiredCandidateWorkflows.map((name,i)=>({
+ id:300+i,name,run_attempt:1,head_sha:bridgeSha,head_branch:'main',event:'push',
+ status:'completed',conclusion:'success',
+ repository:{id:candidateRepositoryId},head_repository:{id:candidateRepositoryId}
+}));
+const bridgeCiEvidence=validateStandingPolicyCandidateCi({
+ candidate:bridgeCandidate,runs:bridgeCiRuns,currentMainSha:bridgeSha
+});
+
+test('local Candidate resolver requires current Main, bot provenance, active Owner policy and exact PASS receipt',()=>{
+ assert.equal(bridgeEvidence.status,'POLICY_ADMITTED');
+ assert.equal(bridgeEvidence.decision.admitted,true);
+ assert.equal(bridgeEvidence.executionAuthorized,false);
+ assert.equal(bridgeEvidence.installationAuthorized,false);
+ assert.equal(bridgeEvidence.preflightReceipt.requestId,bridgeRequestId);
+ assert.equal(bridgeEvidence.ownerApproval.id,7701);
+});
+test('local Candidate resolver fails closed on later Owner revoke, missing approval, spoof and duplicate receipts',()=>{
+ const revoked={...bridgeApproval,id:7704,body:'REVOKE_STANDING_POLICY '+bridgePolicyDigest,
+  created_at:new Date(bridgeNow-10_000).toISOString()};
+ assert.equal(resolveStandingPolicyCandidateEvidence({
+  comments:[...bridgeComments,revoked],mainSha:bridgeSha,now:bridgeNow,evaluateAdmission:bridgeEvaluate
+ }).code,'STANDING_POLICY_REVOKED');
+ assert.equal(resolveStandingPolicyCandidateEvidence({
+  comments:[bridgeCandidateComment,bridgePreflightComment],mainSha:bridgeSha,now:bridgeNow,evaluateAdmission:bridgeEvaluate
+ }).code,'EXPLICIT_OWNER_POLICY_APPROVAL_REQUIRED');
+ const spoof={...bridgeCandidateComment,user:{login:'untrusted-user'},id:7705};
+ assert.equal(resolveStandingPolicyCandidateEvidence({
+  comments:[bridgeApproval,spoof,bridgePreflightComment],mainSha:bridgeSha,now:bridgeNow,evaluateAdmission:bridgeEvaluate
+ }).status,'REVIEW_REQUIRED');
+ assert.equal(resolveStandingPolicyCandidateEvidence({
+  comments:[...bridgeComments,{...bridgePreflightComment,id:7706}],mainSha:bridgeSha,now:bridgeNow,evaluateAdmission:bridgeEvaluate
+ }).code,'CANDIDATE_PREFLIGHT_RECEIPT_DUPLICATE');
+ assert.equal(resolveStandingPolicyCandidateEvidence({
+  comments:bridgeComments,mainSha:'c'.repeat(40),now:bridgeNow,evaluateAdmission:bridgeEvaluate
+ }).status,'CANDIDATE_NOT_FOUND');
+});
+test('Candidate CI verification binds both exact successful run IDs, attempts and current Main SHA',()=>{
+ assert.equal(bridgeCiEvidence.status,'CI_VERIFIED');
+ assert.equal(bridgeCiEvidence.runs.length,2);
+ assert.equal(validateStandingPolicyCandidateCi({
+  candidate:bridgeCandidate,runs:bridgeCiRuns,currentMainSha:'c'.repeat(40)
+ }).code,'CANDIDATE_CI_INPUT_INVALID');
+ const wrong=bridgeCiRuns.map(x=>({...x}));
+ wrong[0].head_sha='c'.repeat(40);
+ assert.equal(validateStandingPolicyCandidateCi({
+  candidate:bridgeCandidate,runs:wrong,currentMainSha:bridgeSha
+ }).code,'CANDIDATE_REQUIRED_CI_RUN_MISMATCH');
+ const failed=bridgeCiRuns.map(x=>({...x}));
+ failed[1].conclusion='failure';
+ assert.equal(validateStandingPolicyCandidateCi({
+  candidate:bridgeCandidate,runs:failed,currentMainSha:bridgeSha
+ }).code,'CANDIDATE_REQUIRED_CI_RUN_MISMATCH');
+});
+test('Standing Policy bridge builds only the existing exact 16-to-16 Installer approval contract',()=>{
+ assert.equal(bridgeCiEvidence.status,'CI_VERIFIED');
+ const result=buildStandingPolicyInstallApproval({evidence:bridgeEvidence,ciEvidence:bridgeCiEvidence,now:bridgeNow});
+ assert.equal(result.status,'INSTALL_APPROVAL_READY');
+ assert.equal(result.approval.approved,true);
+ assert.equal(result.approval.mode,'UPGRADE_16_TO_16_WRITER_A');
+ assert.equal(result.approval.requestId,bridgeRequestId);
+ assert.equal(result.approval.sourceSha,bridgeSha);
+ assert.equal(result.approval.expectedRunnerName,'zgmini-pc-04');
+ assert.equal(result.approval.standingPolicyAuthorization.ownerApprovalCommentId,7701);
+ assert.equal(result.approval.standingPolicyAuthorization.candidateId,bridgeCandidateId);
+ assert.equal(result.executionAuthorized,false);
+ assert.equal(result.installationAuthorized,false);
+ assert.doesNotThrow(()=>validateInstallApproval(result.approval));
+ assert.deepEqual(validateRemoteRefreshBinding({
+  request:result.request,approval:result.approval,runnerName:'zgmini-pc-04',sourceSha:bridgeSha
+ }),{requestId:bridgeRequestId,sourceSha:bridgeSha,runnerName:'zgmini-pc-04'});
+ assert.equal(validateRemoteRefreshBinding({
+  request:result.request,approval:result.approval,runnerName:'zgmini-pc-06',sourceSha:bridgeSha
+ }),null);
+});
+test('Standing Policy bridge refuses missing approval or invalid preflight even if caller requests a build',()=>{
+ assert.equal(buildStandingPolicyInstallApproval({evidence:{...bridgeEvidence,status:'STANDING_POLICY_APPROVAL_REQUIRED'},
+  ciEvidence:bridgeCiEvidence,now:bridgeNow}).code,'STANDING_POLICY_INSTALL_APPROVAL_INPUT_NOT_ADMITTED');
+ assert.equal(buildStandingPolicyInstallApproval({evidence:bridgeEvidence,
+  ciEvidence:{...bridgeCiEvidence,status:'BLOCKED'},now:bridgeNow}).code,'STANDING_POLICY_INSTALL_APPROVAL_INPUT_NOT_ADMITTED');
+});
+test('local auto-refresh transition gate blocks the observed dead-owner lease and any recovery marker',()=>{
+ const actualRecovery={
+  activeMarkers:['CONTROLLER_INSTALL_LEASE','RECOVERY_REQUIRED'],
+  controllerInstallLease:{state:'HELD',ownerProcess:'DEAD',recoveryMarker:'PRESENT'}
+ };
+ const blocked=evaluateStandingPolicyInstallTransition(actualRecovery);
+ assert.equal(blocked.status,'RECOVERY_REQUIRED');
+ assert.equal(blocked.code,'CONTROLLER_INSTALL_LEASE_DEAD_OWNER_RECOVERY_MARKER_PRESENT');
+ assert.equal(blocked.executionAuthorized,false);
+ assert.equal(evaluateStandingPolicyInstallTransition({
+  activeMarkers:['PAUSE'],
+  controllerInstallLease:{state:'ABSENT',ownerProcess:'UNKNOWN',recoveryMarker:'ABSENT'}
+ }).code,'CONTROLLER_TRANSITION_OR_RECOVERY_ACTIVE');
+ assert.equal(evaluateStandingPolicyInstallTransition({
+  activeMarkers:[],
+  controllerInstallLease:{state:'UNVERIFIED',ownerProcess:'UNKNOWN',recoveryMarker:'UNKNOWN'}
+ }).code,'CONTROLLER_TRANSITION_OR_RECOVERY_ACTIVE');
+ assert.equal(evaluateStandingPolicyInstallTransition({
+  activeMarkers:[],
+  controllerInstallLease:{state:'ABSENT',ownerProcess:'UNKNOWN',recoveryMarker:'ABSENT'}
+ }).status,'READY');
+});
+
+
+test('local activation manifest cannot be built from caller-forged admission or CI objects',()=>{
+ assert.equal(buildStandingPolicyInstallApproval({
+  evidence:{...bridgeEvidence},ciEvidence:bridgeCiEvidence,now:bridgeNow
+ }).code,'STANDING_POLICY_INSTALL_APPROVAL_INPUT_NOT_ADMITTED');
+ assert.equal(buildStandingPolicyInstallApproval({
+  evidence:bridgeEvidence,ciEvidence:{...bridgeCiEvidence},now:bridgeNow
+ }).code,'STANDING_POLICY_INSTALL_APPROVAL_INPUT_NOT_ADMITTED');
 });
