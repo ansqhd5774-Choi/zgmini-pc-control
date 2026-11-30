@@ -1,0 +1,15 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {validateRemoteRefreshBinding as validate} from '../tools/independent-cas-remote-refresh-contract.mjs';
+const requestId='12345678-1234-4123-8123-123456789abc',sourceSha='a'.repeat(40),runnerName='zgmini-pc-04',h='b'.repeat(64);
+const request={schema:'ZGMINI_INDEPENDENT_CAS_REMOTE_REFRESH_V1',operation:'writer-bundle-refresh',requestId,sourceSha,runnerName};
+const approval={schema:'ZGMINI_INDEPENDENT_CAS_INSTALL_V1',approved:true,scope:'OPERATOR_WATCHDOG_CAS_READONLY_WITH_ONE_GUARDIAN_ROTATION',mode:'UPGRADE_16_TO_16_WRITER_A',requestId,sourceSha,expectedRunnerName:runnerName,preimageManifestSha256:h,preimageSourceSha256:h,preimageBundleManifestSha256:h,receiptPathAclSha256:h};
+const valid={request,approval,runnerName,sourceSha};
+test('exact binding accepted',()=>assert.deepEqual(validate(valid),{requestId,sourceSha,runnerName}));
+for(const [key,value] of Object.entries({approved:false,mode:'UPGRADE_10_TO_11',requestId:'invalid',sourceSha:'c'.repeat(40),expectedRunnerName:'zgmini-pc-05',receiptPathAclSha256:'invalid',scope:'other'})){
+ test('reject approval '+key,()=>assert.equal(validate({...valid,approval:{...approval,[key]:value}}),null));
+}
+test('reject wrong runner',()=>assert.equal(validate({...valid,runnerName:'zgmini-pc-05'}),null));
+test('reject extra request field',()=>assert.equal(validate({...valid,request:{...request,command:'anything'}}),null));
+test('reject wrong source',()=>assert.equal(validate({...valid,sourceSha:'c'.repeat(40)}),null));
+test('reject absent approval',()=>assert.equal(validate({...valid,approval:null}),null));
