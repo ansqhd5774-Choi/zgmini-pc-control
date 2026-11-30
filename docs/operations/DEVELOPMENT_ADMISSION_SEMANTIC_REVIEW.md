@@ -1,7 +1,7 @@
 # Development Admission Semantic Review — Mixed and Private-only Jobs
 
 Audit date: 2026-12-01 KST  
-Audited Main commit: `6a78490fdc41386ac19a7f1734dcaf9ac086b212`
+Audited Main commit: `288347e5246339ec1e42d9a9884b1c475ea483d1`
 Repository: `ansqhd5774-Choi/zgmini-pc-control` (Public)
 
 ## Scope and result
@@ -115,18 +115,18 @@ No mixed Job reviewed here was identified as a global general-development gate. 
 
 ## F. Current Main re-audit — 2026-12-01
 
-Exact current Main baseline: `3e094ff67d60b540888ba462f0aaeac5bc5ad9c6`.
+Exact current Main baseline: `288347e5246339ec1e42d9a9884b1c475ea483d1`.
 
 - Workflow files / top-level Jobs: **82 / 104**.
-- Public-only guard Jobs: **31**; Jobs without either Private predicate: **19**.
-- Total Jobs without `repository.private == true`: **50**.
-- Self-hosted Jobs: **54**.
+- Public-only guard Jobs: **32**; Jobs without either Private predicate: **21**.
+- Total Jobs without `repository.private == true`: **53**.
+- Self-hosted Jobs: **55**.
 - Jobs with `repository.private == true`: **51**, of which **35 Mixed** and **16 Private-only**.
 - Private predicate occurrences: **55** across **39** workflow files.
 - Mixed Jobs: **34 self-hosted Windows jobs** and **1 GitHub-hosted Ubuntu job**.
 - All 35 Mixed Job blocks contain both the Private and Public branches. The 33 Owner-origin Public branches contain the fixed repository/Owner numeric identity and immutable Owner actor identity. The two special Public branches are not Owner-identity omissions:
   - `ci-approved-writer-b-once.yml / verify-native-receiver`: GitHub Actions Bot sender ID 41898282, Bot type/login, explicit Public and execution opt-ins, fixed B effect, exact source/request/manifest and one-shot checks. `native-receiver-observe.mjs` itself remains non-authorizing; the native executor separately runs preflight before execute.
-  - `ci-failure-issue-intake.yml / record-verified-failure`: GitHub-hosted Ubuntu; the public route is a metadata-only CI failure observer. `scripts/ci-failure-issue.mjs` restricts source workflow names/paths and verifies the immutable Run/Attempt identity and Bot provenance before creating an incident.
+  - `ci-failure-issue-intake.yml / record-verified-failure`: GitHub-hosted Ubuntu; the public route is a metadata-only CI failure observer. `scripts/ci-failure-issue.mjs` restricts source workflow names/paths and verifies the immutable Run/Attempt identity and Bot provenance before creating an incident. Its Public path now checks numeric Owner IDs on both base and head repository objects in the exact-attempt API readback; the Native Writer B Bot path also rechecks Bot ID/login and `main` against that readback (PR #5008).
 - No Mixed Job uses `pull_request` or `pull_request_target` as its workflow event. Issue, issue-comment, Owner dispatch, schedule and fixed workflow_run routes remain distinct; the called validator is still part of admission.
 - Existing Handoff validators independently re-check the fixed repository, Owner issue provenance, allowed source workflow, source Run conclusion/actor/branch/attempt and dependent-board workflow reference. PC/Writer failure intake only records verified failure evidence; it does not retry or install the failed effect.
 
