@@ -86,7 +86,7 @@ function querySingle(target,expected,spawn,io){
  const rows=parseAclOutput(output,known);
  const actual=rows.get(normalize(absolute));
  if(!actual||!assertExactAces(actual,expected))throw Error('ACL_TARGET_POLICY_MISMATCH');
- return actual.length;
+ return actual;
 }
 function startupDirectories(startupPath){
  const rows=[];
