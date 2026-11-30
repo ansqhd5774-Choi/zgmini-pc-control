@@ -69,7 +69,7 @@ test('W04 shared-lock A remains independent of retired Iran inventory',async()=>
   ...c,runId:'9843',retiredTaskEvidence:()=>{probes++;throw Error('must not be a shared gate');}
  });
  assert.equal(probes,0);
- assert.equal(out.report.effectClass,'FIXED_READONLY_NO_PROVIDER_NO_DB');
+ assert.equal(out.report.effectClass,'POLICY_A_MUTATIONS_DISABLED');
  assert.equal(out.report.status,'STATE_UNKNOWN');
  assert.ok(['SHARED_RESOURCE_WINDOWS_REQUIRED','SHARED_RESOURCE_READONLY_PROBE_UNAVAILABLE',
   'SHARED_RESOURCE_RELEASE_READONLY_UNVERIFIED'].includes(out.report.code) ||
@@ -241,7 +241,7 @@ test('092 simulated: unrelated Scheduler outage does not suppress fixed Core sna
  assert.ok(['STATE_UNKNOWN','PASS'].includes(out.report.result?.status));
  assert.ok(['CORE_WINDOWS_REQUIRED','CORE_FIXED_PROBE_UNAVAILABLE',
   'CORE_FIXED_PROBE_EXECUTION_UNAVAILABLE','CORE_RUNTIME_SOURCE_VERIFIED'].includes(out.report.result?.code));
- assert.equal(out.report.effectClass,'FIXED_READONLY_NO_PROVIDER_NO_DB');
+ assert.equal(out.report.effectClass,'POLICY_A_MUTATIONS_DISABLED');
  assert.equal(out.report.providerCalls,0);
  assert.equal(out.report.d1Writes,0);
  assert.doesNotMatch(JSON.stringify(out.report),/private scheduler error/);
