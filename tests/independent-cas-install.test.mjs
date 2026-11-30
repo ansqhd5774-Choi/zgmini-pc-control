@@ -219,11 +219,37 @@ test('read-only operational receipt accepts only bounded diagnostic data and no 
   requestId:'12345678-1234-4234-8234-123456789abc'};
  const event={issue:{number:99}};
  const read={status:'READ',sha256:'a'.repeat(64),size:100};
+ const controllerRecovery={
+  schema:'ZGMINI_INSTALLED_CONTROLLER_RECOVERY_READONLY_V1',
+  requestId:'pc-update-5424f3a8-03c6-49a3-9bf2-6257c0e84ed6',issueNumber:4938,
+  status:'COMPLETE',targetControllerSha:'0323d47515b6be1687f3b93084461bd095554320',
+  actualControllerSha:'0323d47515b6be1687f3b93084461bd095554320',
+  originalLedger:{sha256:'a'.repeat(64),status:'RECOVERY_REQUIRED',code:'POSTCHECK_OUTCOME_UNKNOWN',
+   firstFail:'POSTCHECK_PENDING',installedShaBefore:'b'.repeat(40),
+   targetSha:'0323d47515b6be1687f3b93084461bd095554320',postIssueNumber:null},
+  lease:{state:'HELD',ownerProcess:'DEAD',ownerSha256:'a'.repeat(64),markerSha256:'a'.repeat(64),ownerMarkerCorrelated:true},
+  backlog:{status:'READ',sha256:'a'.repeat(64),windowCount:1,openWindows:1,replayCount:0},
+  snapshot:{status:'READ',sha256:'a'.repeat(64),controllerSourceSha:'b'.repeat(40),matchesInstalledBefore:true},
+  protectedBefore:{status:'READ',sha256:'a'.repeat(64),currentComparison:'RECOVERY_ORIGINAL_PROTECTION_UNCHANGED',unchanged:true},
+  currentHost:{status:'READ',sha256:'a'.repeat(64),controllerSourceSha:'0323d47515b6be1687f3b93084461bd095554320',controllerFilesVerified:true},
+  maintenance:{verified:true},workflow:{state:'active'},
+  runners:{setVerified:true,idle:true,otherControllerLeaseCount:0},
+  supervisor:{evidenceAvailable:true,runtimeState:'HEALTHY',ownerProcessAlive:true,identityVerified:true,
+   heartbeatFresh:true,childrenVerified:true,childCount:6,mode:'LISTENING'},
+  facts:{originalIdentity:true,originalPostcheckUnknown:true,controllerAtTarget:true,
+   currentControllerBytesVerified:true,maintenanceBytesVerified:true,ownerDead:true,
+   ownerMarkerCorrelated:true,recoveryMarkerPresent:true,backlogReadable:true,
+   snapshotReadable:true,protectedBeforeReadable:true,protectedStateUnchanged:true,
+   workflowEnabled:true,sixRunnerSetVerified:true,sixRunnersIdle:true,noOtherControllerLeases:true,
+   supervisorVerified:true},
+  operationalWrites:0,providerCalls:0,d1Writes:0,executionAuthorized:false,installationAuthorized:false
+ };
  const result={
   schema:'ZGMINI_INDEPENDENT_CAS_READ_ONLY_OBSERVATION_V1',
   status:'COMPLETE',observationOnly:true,executionAuthorized:false,installationAuthorized:false,
   activeMarkers:['PAUSE'],
   controllerInstallLease:{state:'HELD',ownerProcess:'DEAD',recoveryMarker:'PRESENT'},
+  controllerRecovery,
   files:{manifest:read,watchdog:read,startup:read,
    bundle:Object.fromEntries(currentWriterCasFiles.map(path=>[path,read])),
    receiptAcl:{status:'OBSERVED',sha256:'b'.repeat(64)}},
