@@ -160,7 +160,7 @@ async function main(){
  const marker='<!-- independent-cas-refresh-apply:'+context.requestId+' -->';
  const pages=ghJson(['--paginate','--slurp','repos/'+REPO+'/issues/'+context.issueNumber+'/comments?per_page=100']);
  if(!Array.isArray(pages)||pages.length>10||!pages.every(Array.isArray))fail('REFRESH_APPLY_COMMENT_INVENTORY_INVALID');
- if(pages.flat().some(c=>c?.user?.id===OWNER_ID&&typeof c.body==='string'&&c.body.includes(marker))){
+ if(pages.flat().some(c=>c?.user?.id===41898282&&c?.user?.login==='github-actions[bot]'&&typeof c.body==='string'&&c.body.includes(marker))){
   console.log(JSON.stringify({status:'EXISTING',requestId:context.requestId}));return;
  }
  const safe={
