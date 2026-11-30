@@ -80,8 +80,8 @@ test('current Main migration baseline includes every workflow and every top-leve
       row.privacyClass === 'no-private-predicate').length
   };
   console.log('PUBLIC_MIGRATION_JOB_INVENTORY=' + JSON.stringify({summary, inventory}));
-  assert.equal(names.length, 78, 'workflow file baseline changed; refresh the inventory deliberately');
-  assert.equal(inventory.length, 96, 'top-level Job baseline changed; refresh the inventory deliberately');
+  assert.equal(names.length, 79, 'PR-head workflow file count changed; review every addition deliberately');
+  assert.equal(inventory.length, 97, 'PR-head top-level Job count changed; review every addition deliberately');
   assert.equal(privateFiles.size, 39, 'affected workflow count changed; review all affected files');
   assert.equal(rawPrivateMatches, 55, 'private predicate count changed; review all affected Jobs');
   assert.equal(parsedPrivateMatches, rawPrivateMatches,
