@@ -182,7 +182,7 @@ export async function pollIndependentCasReadOnly({installed,isAlive,run=execFile
        startup:path.join(process.env.APPDATA??'','Microsoft','Windows','Start Menu','Programs','Startup','ZGMINI_PC_MAINTENANCE.vbs'),isAlive})})
     : request.operation==='controller-b-policy-readonly'
     ? (()=>{const b=observeIndependentControllerB({root:maintenance,expectedManifestSha256:request.expectedManifestSha256,io});
-      return {status:b.status==='OBSERVED'?'PASS':'UNKNOWN',code:b.status==='OBSERVED'?'CONTROLLER_B_POLICY_BYTES_OBSERVED':b.code,executionAuthorized:false};})()
+      return {status:b.status==='OBSERVED'?'PASS':'UNKNOWN',code:b.status==='OBSERVED'?'CONTROLLER_B_POLICY_BYTES_OBSERVED':b.code,executionAuthorized:false,observation:b};})()
     : observe({request,identity,root:maintenance,
     startup:path.join(process.env.APPDATA??'','Microsoft','Windows','Start Menu','Programs','Startup','ZGMINI_PC_MAINTENANCE.vbs'),isAlive})
   });
