@@ -46,8 +46,16 @@ export function observeIndependentControllerB({root='E:/ZGmini/automation/pc-mai
   const policy=manifest.ciControllerBPolicy;
   if(!policy||typeof policy!=='object'||Array.isArray(policy))
    return unknown('CONTROLLER_B_POLICY_ABSENT');
-  if(typeof policy.schema!=='string'||typeof policy.workflowId!=='string'||
-     !SHA40.test(policy.workflowBlobSha??''))
+  const policyKeys=['schema','enabled','workflowId','workflowBlobSha','workflowPath',
+   'repositoryVisibility','installedSha','targetSha','manifestSha256'];
+  if(Object.keys(policy).length!==policyKeys.length||!policyKeys.every(k=>Object.hasOwn(policy,k))||
+     policy.schema!=='ZGMINI_CI_CONTROLLER_B_INSTALLED_POLICY_V2'||policy.enabled!==true||
+     policy.workflowId!==430972394||!SHA40.test(policy.workflowBlobSha??'')||
+     policy.workflowPath!=='.github/workflows/ci-approval-controller-b.yml'||
+     policy.repositoryVisibility!=='public'||
+     policy.installedSha!=='66b8a66c6112441576917e0ac9fbe4d39cbd5eea'||
+     policy.targetSha!=='15c109dcc2e64a9d2d443f50efc7fe4ce06ff807'||
+     policy.manifestSha256!=='8891d9482fe20e86bcd9a128059b5140a829072a178975b20b9c22104383872a')
    return unknown('CONTROLLER_B_POLICY_INVALID');
   return {schema:'ZGMINI_INDEPENDENT_CONTROLLER_B_OBSERVATION_V1',status:'OBSERVED',
    code:'CONTROLLER_B_POLICY_BYTES_OBSERVED',manifestSha256:hash(manifestBytes),
