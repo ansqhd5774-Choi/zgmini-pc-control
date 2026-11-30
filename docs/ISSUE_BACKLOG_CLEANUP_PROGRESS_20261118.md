@@ -1016,3 +1016,20 @@ Issue 정정 댓글: https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues
 - Live typed search (limit 50 each): PC control 10 Issues / 13 PRs; zgmini 0 / 0. Newly present relative to R3: #4831 and #4832. Search results use canonical `/issues/` and `/pull/` URLs; do not depend on absent `number` or `pull_request` fields.
 - Main `097836406f9f3fb6abb1a4ad8e34a97708af51f8`; lifecycle branch 81 ahead / 4488 behind, diverged. Compare reports 10 changed paths including lifecycle documents and shared-resource/controller source. Preserve all existing history; no bulk merge or force update.
 - Next: review #4832/#4831 exact HEAD and applicable disposition; compare #4830 against #4823/#4827 before any supersession. No closure or operational approval inferred from search.
+
+
+### 2026-11-30 KST — PR #4832 merge / #4654 P3 closure confirmation
+
+- 최신 생성순 Open PR 확인에서 #4832가 신규 최상위 작업이었다. 대상은 Public Owner Issue/Handoff broker의 중복·충돌·불확실한 POST readback 회귀 테스트를 Group D PR CI에 연결하는 단일 Workflow 변경이다.
+- Exact HEAD `acbc106341bd5edcbf15850d7ba5acc58ee02299`: Group D Ledger Source Tests Run `46289174757` SUCCESS, 105/105 PASS / 0 FAIL / 0 SKIP; Intake focused regression Run `46289174756` SUCCESS, 496 PASS / 0 FAIL / 5 기존 SKIP; Controller approval evidence 210/210 PASS; maintenance preflight 48/48 PASS.
+- PR #4832는 squash merge commit `3217b31434e5221727ddff89b4af1e69af248e35`로 실제 병합됐다. PR metadata readback에서 CLOSED / merged=true를 확인했고, Main의 `.github/workflows/group-d-ledger-source-tests.yml`를 다시 fetch하여 `.github/workflows/agent-handoff.yml` path filter와 `tests/agent-handoff-result.test.mjs` 실행 진입점의 반영을 확인했다.
+- Issue #4654에 merge SHA, exact-head CI, P3 및 P4 구분을 댓글 `7270631101`로 기록했다. P3은 기존 원장에 이미 4/4 DONE으로 판정되어 있었고 이번 병합은 해당 최종 테스트 연결을 Main에 반영한 것이다. P4는 1/4, P5 final migration audit는 미완료다.
+- 다음 신규 PR #4831은 Public CI failure intake의 actor ID/login 및 head_branch exact-attempt provenance readback 변경이다. Exact HEAD `7327dc18b4de8a4cecef80f993e0b8bdb355791d` Intake Run `46288926689` SUCCESS; 497 PASS / 0 FAIL / 5 기존 SKIP, approval 210/210, maintenance preflight 48/48. 그러나 provenance 신뢰 경계 변경이며 formal review 0, inline thread 0이다. 독립 리뷰 증거가 없으므로 이 PR은 병합하지 않고 OPEN 유지했다.
+- #4654 P4 재검토 결과, 연결 GitHub API 도구는 현재 Runner/Runner Group 행정 목록을 읽는 작업을 노출하지 않으며 과거 per-run job assignment는 현재 roster 증거가 아니다. P4는 기존 경계대로 1/4; Private-only 실제 host workflow guard를 완화하지 않는다.
+- 담당 브랜치 변경은 이 진행 원장에 한정한다. Main, 다른 담당자 브랜치, PC/Runner/ACL/설치/Publisher/Writer/Controller 상태 및 Actions variable/schedule은 변경하지 않았다. workflow rerun과 소비된 요청 replay도 하지 않았다.
+- 현재 Open PR은 #4832 병합 후 **12건**이며, Open Issue는 **10건**이다. zgmini 보조 저장소는 이전 live search에서 Open Issue/PR 0건이었다; 이번 실행에서 다시 전체 검색한 것으로 과장하지 않는다.
+
+#### 다음 작업
+1. #4831의 provenance 검증을 계속 검토하되, 독립 리뷰가 필요한 신뢰경계 변경이므로 formal review evidence 확보 전 병합하지 않는다.
+2. #4654 P4의 현재 Runner admin readback 및 최신 operating/handoff receipt는 지원되는 경로가 생기거나 원본 읽기 전용 증거가 제공될 때만 진행한다. 이를 public runner/host 작업으로 대체하지 않는다.
+3. 다음 Open Issue/PR은 현행 R2 기준으로 생성 시각 내림차순으로 선택한다. 다른 담당자의 작업 브랜치를 대신 동기화하거나 운영 적용하지 않는다.
