@@ -70,9 +70,9 @@ function observeControllerInstallLeaseReadOnly(){
  try{
   if(!fs.existsSync(dir))return {state:'ABSENT',ownerProcess:'UNKNOWN',recoveryMarker:'ABSENT'};
   direct(dir,true);
+  direct(dir+'/owner.json');
   const state=maintenanceLockStatus(maint,'controller-install');
   if(state.held!==true)return {state:'ABSENT',ownerProcess:'UNKNOWN',recoveryMarker:'ABSENT'};
-  direct(dir+'/owner.json');
   return summarizeControllerInstallLease({...state,ownerAlive:Number.isSafeInteger(state.ownerPid)?alive(state.ownerPid):null});
  }catch{
   return {state:'UNVERIFIED',ownerProcess:'UNKNOWN',recoveryMarker:'UNKNOWN'};
