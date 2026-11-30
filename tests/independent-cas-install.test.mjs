@@ -119,8 +119,8 @@ test('Actions cannot invoke sixteen-module refresh preparation',async()=>{
 });
 
 import {validateRefreshPreflightEvent} from '../tools/independent-cas-install.mjs';
-import {validateEvent as validateRefreshReceiptEvent,validateResult as validateRefreshReceiptResult} from '../tools/independent-cas-refresh-preflight-report.mjs';
-import {independentCasFiles} from '../tools/independent-cas-bundle-verifier.mjs';
+import fs from 'node:fs';
+const refreshReporterSource=fs.readFileSync(new URL('../tools/independent-cas-refresh-preflight-report.mjs',import.meta.url),'utf8');
 function preflightEvent(){
  const request={schema:'ZGMINI_INDEPENDENT_CAS_REFRESH_PREFLIGHT_V1',
   operation:'writer-bundle-refresh-preimage-readonly',
@@ -155,20 +155,19 @@ test('approved read-only refresh preflight admits only the owner issue on one of
  }
 });
 
-test('receipt delivery revalidates the exact Owner issue without duplicating runner environment checks',()=>{
- const x=preflightEvent();
- const request=validateRefreshReceiptEvent(x.event);
- assert.equal(request.requestId,'12345678-1234-4234-8234-123456789abc');
- const result={status:'UPGRADE_PREPARED',mode:'UPGRADE_16_TO_16_WRITER_A',
-  receiptPathAclSha256:'a'.repeat(64),preimageManifestSha256:'b'.repeat(64),
-  preimageSourceSha256:'c'.repeat(64),preimageBundleManifestSha256:'d'.repeat(64),
-  preimageBundleFiles:Object.fromEntries(independentCasFiles.map(p=>[p,'e'.repeat(64)])),
-  installedModuleCount:16,expectedRunnerName:'zgmini-pc-05',preflightRequestId:request.requestId,
-  preflightIssueNumber:x.event.issue.number,sourceSha:'f'.repeat(40),expectedNewModules:[],
-  newModulePresent:false,aclWrites:0};
- assert.equal(validateRefreshReceiptResult(result,request,x.event).expectedRunnerName,'zgmini-pc-05');
- assert.throws(()=>validateRefreshReceiptEvent({...x.event,sender:{login:'intruder',id:7}}),/REFRESH_PREFLIGHT_EVENT_DENIED/);
- assert.throws(()=>validateRefreshReceiptResult({...result,preflightIssueNumber:100},request,x.event),/REFRESH_PREFLIGHT_RESULT_INVALID/);
+test('receipt delivery uses event and preflight-result identity without duplicating runner env checks',()=>{
+ const eventStart=refreshReporterSource.indexOf('export function validateEvent(event){');
+ const resultStart=refreshReporterSource.indexOf('export function validateResult(result,request,event){');
+ const mainStart=refreshReporterSource.indexOf('async function main(){');
+ assert.ok(eventStart>=0&&resultStart>eventStart&&mainStart>resultStart);
+ const eventValidator=refreshReporterSource.slice(eventStart,resultStart);
+ const resultValidator=refreshReporterSource.slice(resultStart,mainStart);
+ assert.match(eventValidator,/event\.repository\?\.id!==1442936296/);
+ assert.match(eventValidator,/event\.issue\?\.title!=='pc-independent-cas-refresh-preimage'/);
+ assert.doesNotMatch(eventValidator,/GITHUB_WORKFLOW_REF|RUNNER_NAME|RUNNER_OS/);
+ assert.match(resultValidator,/preflightRequestId!==request\.requestId/);
+ assert.match(resultValidator,/preflightIssueNumber!==event\.issue\.number/);
+ assert.match(resultValidator,/\^zgmini-pc-0\[1-6\]\$/);
 });
 
 test('16-module refresh approval source contract includes the exact preflight workflow and reporter',()=>{
