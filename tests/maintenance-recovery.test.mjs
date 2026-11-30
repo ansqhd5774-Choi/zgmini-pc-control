@@ -111,6 +111,10 @@ function fixture(){
  fs.writeFileSync(path.join(root,'ledger',id+'.json'),ledgerBytes);
  return {root,requestId:id,ownerBytes,markerBytes,ledgerBytes,observe:state,isAlive:()=>false};
 }
+test('installed recovery remains unsupported for #4938 until an exact fixed case and approval exist',()=>{
+ assert.equal(fixedInstalledRecoveryCase('pc-update-5424f3a8-03c6-49a3-9bf2-6257c0e84ed6'),null);
+});
+
 test('only proven untouched prevalidation failure is eligible',()=>assert.equal(classifyRecovery(state()).status,'ABORT_UNTOUCHED_ELIGIBLE'));
 for(const [name,change] of Object.entries({liveOwner:s=>s.ownerAlive=true,unknownOwner:s=>s.ownerAlive=null,
  switched:s=>s.ledger.firstFail='SWITCHED',staged:s=>s.backupExists=true,paused:s=>s.backlogExists=true,
