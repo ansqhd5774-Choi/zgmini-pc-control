@@ -1,5 +1,7 @@
 # 새 일반챗의 자동 작업 시작
 
+**2026-11-30 승인된 Writer 4파일 A 조회:** `us-breadth-r2-backfill-20261127` 범위의 `writer-install-preimage-readonly`는 [독립 Watchdog 경로](operations/independent-writer-preimage.md)를 우선 사용한다. 제목 `pc-independent-cas-readonly`, `ZGMINI_INDEPENDENT_CAS_REQUEST_V1`의 새 UUID·현재 유지보수 manifest 해시로 요청한다. 경로/명령/Writer 승인 내용을 본문에 추가하지 않는다. 같은 제목의 진행 중 요청과 불변 영수증을 먼저 대조하며, 완료 요청은 원본 결과 회수 후 종료한다. #4844에서 Watchdog 직접 수신·조회·GitHub 자동 회신이 검증됐다. 이 고정 범위 조회를 이유 없이 일반 `pc-job`으로 반복 제출하지 않는다. 다른 Writer 범위와 B 설치·실행 권한은 확대하지 않는다.
+
 **2026-11-24 Cloudflare 조회 공식 경로:** Cloudflare Production Deployment·Version·트래픽·도메인 읽기 확인에는 [기존 PC Wrangler OAuth·고정 GET 표준](CLOUDFLARE_OFFICIAL_PC_READONLY_STANDARD.md)을 사용한다. 운영 PC A [#3306](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/3306) 원본 결과가 유효하면 재조회하지 않는다. 웹 디버그와 수동 대시보드는 필수가 아니다. 읽기 경로를 Cloudflare 배포·설정 변경 승인으로 해석하지 않는다.
 
 **2026-11-23 Controller 요청 작성:** 승인된 Controller 유지보수 요청은 [단회 제출 공통 경로](CONTROLLER_AUTO_UPDATE.md)의 `tools/maintenance-request.mjs`를 사용한다. 제목·라벨·본문을 함께 생성하고 생성 영수증과 원격 readback을 보존한다. 제출 timeout에는 같은 영수증의 `reconcile`만 수행하며 새 요청을 만들지 않는다. 원격 저장·수신·설치 성공은 구분한다. 기존 유효 승인·모듈 의존성 검사·롤백을 재사용하며 새 전역 Gate를 만들지 않는다.
