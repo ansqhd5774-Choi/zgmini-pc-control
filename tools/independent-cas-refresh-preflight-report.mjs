@@ -41,7 +41,7 @@ export function validateEvent(event){
   fail('REFRESH_PREFLIGHT_REQUEST_INVALID');
  return request;
 }
-export function validateResult(result,request,event){
+export export function validateResult(result,request,event){
  if(request?.operation==='independent-cas-read-only-observation'){
   const keys=['schema','status','observationOnly','executionAuthorized','installationAuthorized',
    'activeMarkers','controllerInstallLease','files','checks','expectedRunnerName','preflightRequestId','preflightIssueNumber','controllerRecovery'];
