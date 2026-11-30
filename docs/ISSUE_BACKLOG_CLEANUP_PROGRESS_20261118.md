@@ -1011,3 +1011,8 @@ Issue 정정 댓글: https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues
 2. PR 자체의 완료 조건이 충족되면 해당 원본 PR에서 검증·병합·Main 반영 SHA를 확인하되 Draft/HOLD 및 별도 운영 증거 조건을 먼저 해제하지 않는다.
 3. 지정 브랜치는 4,488 commits behind 상태이므로 우선 브랜치 이력과 현재 Main 간 변경 범위를 분리 평가한다. 일괄 병합·강제 동기화는 사용하지 않는다.
 
+### 2026-11-30 15:14 KST — lifecycle delta
+
+- Live typed search (limit 50 each): PC control 10 Issues / 13 PRs; zgmini 0 / 0. Newly present relative to R3: #4831 and #4832. Search results use canonical `/issues/` and `/pull/` URLs; do not depend on absent `number` or `pull_request` fields.
+- Main `097836406f9f3fb6abb1a4ad8e34a97708af51f8`; lifecycle branch 81 ahead / 4488 behind, diverged. Compare reports 10 changed paths including lifecycle documents and shared-resource/controller source. Preserve all existing history; no bulk merge or force update.
+- Next: review #4832/#4831 exact HEAD and applicable disposition; compare #4830 against #4823/#4827 before any supersession. No closure or operational approval inferred from search.
