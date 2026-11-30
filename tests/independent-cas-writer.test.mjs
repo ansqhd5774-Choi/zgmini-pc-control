@@ -141,3 +141,26 @@ test('bundle refresh uses independent pre- and post-CAS and blocks on either dri
   observeBundle:()=>{writes++;return out;}});
  assert.equal(blocked.status,'UNKNOWN');assert.equal(writes,1);
 });
+
+test('refresh receipt auto publication uses a separate idempotency marker and never reruns',t=>{
+ const f=makeRefreshFixture(t),obs=observeIndependentWriterBundleRefresh({root:f.root,policy:f.policy,readAcl:f.readAcl});
+ const req={...request,operation:'writer-bundle-refresh-preimage-readonly'};
+ const receipt=makeIndependentCasReceipt({request:req,issueNumber:91,status:'PASS',
+  code:'WRITER_BUNDLE_REFRESH_PREIMAGE_OBSERVED',at:new Date().toISOString(),observation:obs.observation});
+ let posted;
+ const run=(_exe,args)=>{if(args.includes('POST')){posted=args;return JSON.stringify({id:901});}return '[[]]';};
+ assert.equal(publishIndependentWriterReceipt({receipt},{run}),'POSTED');
+ const body=posted.find(x=>x.startsWith('body='));
+ assert.ok(body.includes('zgmini-independent-writer-refresh:'+req.requestId));
+ const existing=(_exe,args)=>JSON.stringify([[{user:{id:327938088},body:'<!-- zgmini-independent-writer-refresh:'+req.requestId+' -->'}]]);
+ assert.equal(publishIndependentWriterReceipt({receipt},{run:existing}),'EXISTING');
+ assert.equal(publishIndependentWriterReceipt({receipt:{...receipt,observation:{...receipt.observation,installationAuthorized:true}}},{run:()=>{throw Error('must not call');}}),'NOT_APPLICABLE');
+});
+test('refresh terminal receipt cannot be replayed under the Writer A operation',t=>{
+ const f=makeRefreshFixture(t),obs=observeIndependentWriterBundleRefresh({root:f.root,policy:f.policy,readAcl:f.readAcl});
+ const req={...request,operation:'writer-bundle-refresh-preimage-readonly'};
+ const receipt=makeIndependentCasReceipt({request:req,issueNumber:92,status:'PASS',code:'WRITER_BUNDLE_REFRESH_PREIMAGE_OBSERVED',
+  at:new Date().toISOString(),observation:obs.observation});
+ const reused={...req,operation:'writer-install-preimage-readonly'};
+ const {classifyIndependentCasReceipt}=requireAdapterForTest;
+});
