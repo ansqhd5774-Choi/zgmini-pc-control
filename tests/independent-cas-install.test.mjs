@@ -456,7 +456,7 @@ test('read-only observation carries fixed #4938 recovery facts but never install
    currentControllerBytesVerified:true,maintenanceBytesVerified:true,ownerDead:true,
    ownerMarkerCorrelated:true,recoveryMarkerPresent:true,backlogReadable:true,
    snapshotReadable:true,protectedBeforeReadable:true,protectedStateUnchanged:true,
-   workflowEnabled:true,sixRunnerSetVerified:true,sixRunnersIdle:true,noOtherControllerLeases:true},
+   workflowEnabled:true,sixRunnerSetVerified:true,sixRunnersIdle:true,noOtherControllerLeases:true,supervisorVerified:true},
   operationalWrites:0,providerCalls:0,d1Writes:0,executionAuthorized:false,installationAuthorized:false
  };
  const checks={manifestReadable:true,watchdogReadable:true,startupReadable:true,bundleReadable:true,
