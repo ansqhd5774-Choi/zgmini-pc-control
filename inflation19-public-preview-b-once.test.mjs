@@ -24,6 +24,17 @@ test('reject unsafe actor, changed SHA, extra code, replay attempts and public i
  assert.throws(()=>validate({...event,issue:{...event.issue,body:JSON.stringify({...body,command:'powershell'})}},env));
  assert.throws(()=>validate({...event,issue:{...event.issue,body:JSON.stringify({...body,sourceSha:'a'.repeat(40)})}},env));
 });
+test('Public Owner preview request requires fixed repository, owner, sender, author and Main ref',()=>{
+ const {event,env}=args();event.repository={private:false,full_name:'ansqhd5774-Choi/zgmini-pc-control',
+  id:1442936296,owner:{id:327938088}};
+ event.sender={login:'ansqhd5774-Choi',id:327938088};
+ event.issue.user={login:'ansqhd5774-Choi',id:327938088};
+ const publicEnv={...env,GITHUB_REF:'refs/heads/main'};
+ assert.equal(validate(event,publicEnv).sourceSha,SOURCE_SHA);
+ const forged=structuredClone(event);forged.sender.id=99;
+ assert.throws(()=>validate(forged,publicEnv));
+ assert.throws(()=>validate(event,{...publicEnv,GITHUB_REF:'refs/heads/feature'}));
+});
 test('19/19 sanitized status and 0 mutation valid, no raw input included',()=>{
  const latest=Object.fromEntries(['1','3','4','5','6','7','8','9','10','11','12','13','14','18','19','21','25','26','31'].map(id=>[id,'2026-09']));
  const s={status:'PASS_READONLY',code:'INFL19_PUBLIC_PREVIEW',ready:19,
