@@ -161,7 +161,7 @@ function consumedActiveFixture(){
 }
 function sourceWorkflowEvidence(){
  const workflowPath='.github/workflows/native-writer-b-source-review.yml';
- const workflowBytes=fs.readFileSync(new URL('../'+workflowPath,import.meta.url));
+ const workflowBytes=fs.readFileSync(new URL('./fixtures/native-policy-generation2/source-review-workflow.yml',import.meta.url));
  const workflowBlobSha=createHash('sha1').update('blob '+workflowBytes.length+'\0').update(workflowBytes).digest('hex');
  assert.equal(workflowBlobSha,'340a67a9a28d1e08b93f38d1ba2cd86eee63aed1');
  return {run:{id:46257243903,workflow_id:434557874,path:workflowPath,event:'pull_request',
