@@ -77,6 +77,15 @@ export function classifyPreflightOutcome({jobResult,checkoutOutcome,preflightOut
   return Object.freeze({status:'UNKNOWN',code:'PREFLIGHT_RESULT_MISSING'});
  return Object.freeze({status:'UNKNOWN',code:'PREFLIGHT_RESULT_UNCONFIRMED'});
 }
+export async function postOnceOrReconcile({findExisting,post}={}){
+ if(typeof findExisting!=='function'||typeof post!=='function')fail('REFRESH_PREFLIGHT_DELIVERY_CONTRACT_INVALID');
+ if(await findExisting())return 'EXISTING';
+ try{await post();return 'POSTED';}
+ catch(error){
+  if(await findExisting())return 'RECONCILED';
+  throw error;
+ }
+}
 async function main(){
  if(!process.env.GITHUB_TOKEN||!process.env.GITHUB_EVENT_PATH||!process.env.RUNNER_TEMP)
   fail('REFRESH_PREFLIGHT_DELIVERY_ENV_DENIED');
@@ -90,10 +99,6 @@ async function main(){
   payload
  });
  const marker='<!-- independent-cas-refresh-preflight:'+request.requestId+' -->';
- const prior=JSON.parse(ghRun(['issue','view',String(event.issue.number),'--repo',REPO,'--json','comments']));
- if(prior.comments?.some(c=>typeof c.body==='string'&&c.body.includes(marker))){
-  console.log(JSON.stringify({status:'EXISTING',requestId:request.requestId}));return;
- }
  let safe,body;
  if(outcome.status==='PASS'){
   const checked=validateResult(payload,request,event);
@@ -133,15 +138,17 @@ async function main(){
     'The read-only preflight result could not be confirmed. No PASS is asserted. Do not assume the local state was checked.',
    'This record grants no install or Writer authorization.','\`\`\`json',JSON.stringify(safe,null,2),'\`\`\`'].join(String.fromCharCode(10));
  }
- // One terminal marker per request. If the post response is ambiguous, reconcile
- // by rereading comments; never blindly post a duplicate on the same request.
- try{
-  ghRun(['issue','comment',String(event.issue.number),'--repo',REPO,'--body',body]);
- }catch{
-  const after=JSON.parse(ghRun(['issue','view',String(event.issue.number),'--repo',REPO,'--json','comments']));
-  if(!after.comments?.some(c=>typeof c.body==='string'&&c.body.includes(marker)))
-   fail('REFRESH_PREFLIGHT_DELIVERY_UNCONFIRMED');
-  console.log(JSON.stringify({status:'RECONCILED',requestId:request.requestId}));return;
+ // One terminal marker per request. If a post response is ambiguous, reread
+ // comments once; never blindly retry a write that may already have succeeded.
+ const delivery=await postOnceOrReconcile({
+  findExisting:()=>{
+   const prior=JSON.parse(ghRun(['issue','view',String(event.issue.number),'--repo',REPO,'--json','comments']));
+   return prior.comments?.some(c=>typeof c.body==='string'&&c.body.includes(marker))===true;
+  },
+  post:()=>ghRun(['issue','comment',String(event.issue.number),'--repo',REPO,'--body',body])
+ });
+ if(delivery==='EXISTING'||delivery==='RECONCILED'){
+  console.log(JSON.stringify({status:delivery,requestId:request.requestId}));return;
  }
  if(process.env.GITHUB_STEP_SUMMARY)fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,
   '### Read-only 16-module preimage '+outcome.status+'\n\n'+JSON.stringify(safe,null,2)+'\n');
