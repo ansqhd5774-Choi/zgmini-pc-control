@@ -1,7 +1,8 @@
+import {createHash} from 'node:crypto';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {classifyPullRequest,maintainPullRequest,closeVerifiedDiagnostic,REPO} from '../tools/development-lifecycle.mjs';
+import {classifyPullRequest,maintainPullRequest,closeVerifiedDiagnostic,runDiagnosticLifecycle,REPO} from '../tools/development-lifecycle.mjs';
 const repo={id:1442936296,full_name:REPO,owner:{id:327938088}};
 const pr=()=>({state:'open',user:{id:327938088},draft:false,mergeable:true,
  base:{ref:'main',sha:'a'.repeat(40),repo},head:{ref:'codex/work',sha:'b'.repeat(40),repo}});
@@ -57,4 +58,40 @@ test('changed objective and incomplete TXT receipt cannot close a business issue
  const p=completeProof();let writes=0;const api=async(_r,m='GET')=>{if(m!=='GET')writes++;return {...p.issue,body:'new objective'};};
  assert.equal((await closeVerifiedDiagnostic(p,api)).reason,'LIVE_OBJECTIVE_CHANGED');assert.equal(writes,0);
  p.evidence.txtVerified=false;assert.equal((await closeVerifiedDiagnostic(p,api)).closed,false);assert.equal(writes,0);
+});
+
+function lifecycleApiFixture({badTxt=false,rerun=false}={}){
+ const proof=completeProof();proof.result.seat=3;let closed=false,writes=0,runReads=0;
+ const json=JSON.stringify(proof.result);
+ const fields=['schema','jobId','requestId','controlRepository','controlSourceSha','sourceRepository','requestedSourceSha','sourceBranch','operation','seat','status','code','firstFail','exitCode','operationalWrites','providerCalls','d1Writes','protectedStateUnchanged','protectedBeforeSha256','protectedAfterSha256','actualExecutionSha'];
+ let txt=fields.map(f=>f+'='+String(proof.result[f])).join('\n')+'\n';
+ if(badTxt)txt=txt.replace('operationalWrites=0','operationalWrites=1');
+ const fence=String.fromCharCode(96).repeat(3),base='results/42-1-seat-3';
+ const comment={user:{id:41898282,login:'github-actions[bot]'},body:'<!-- zgmini-pc-result:42:1:3 -->\n'+base+'.json\n'+base+'.txt\n'+fence+'json\n'+json+fence+'\n'+fence+'text\n'+txt+fence};
+ const api=async(route,method='GET')=>{
+  if(method==='PATCH'){writes++;closed=true;return {};}
+  if(route==='actions/runs/42')return {id:42,workflow_id:7,event:'issues',name:'ZGMINI PC Job',head_branch:'main',status:'completed',run_attempt:rerun&&runReads++>0?2:1,conclusion:'success',actor:{id:327938088},repository:repo};
+  if(route==='actions/workflows/pc-job.yml')return {id:7};
+  if(route==='git/ref/heads/main')return {object:{sha:'d'.repeat(40)}};
+  if(route==='actions/runs/42/jobs?per_page=100')return {jobs:[{runner_name:'zgmini-pc-03',name:'public-approved-a',conclusion:'success',labels:['zgmini-pc-control']}]};
+  if(route.startsWith('contents/')){
+   assert.ok(route.endsWith('?ref='+'d'.repeat(40)));const ext=route.includes('.json?')?'json':'txt',bytes=Buffer.from(ext==='json'?json:txt);
+   return {path:base+'.'+ext,size:bytes.length,encoding:'base64',content:bytes.toString('base64'),sha:createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex')};
+  }
+  if(route.startsWith('issues?'))return [proof.issue];
+  if(route.startsWith('issues/123/comments?'))return [comment];
+  if(route==='issues/123')return {...proof.issue,state:closed?'closed':'open'};
+  throw Error('UNEXPECTED_TEST_ROUTE_'+route);
+ };
+ return {api,writes:()=>writes};
+}
+test('workflow-run adapter closes only the exact pinned JSON/TXT objective',async()=>{
+ const fixture=lifecycleApiFixture();const out=await runDiagnosticLifecycle(42,fixture.api);
+ assert.equal(out.results[0].closed,true);assert.equal(fixture.writes(),1);
+});
+test('pair mismatch and a run rerun during reads prevent lifecycle writes',async()=>{
+ for(const options of [{badTxt:true},{rerun:true}]){
+  const fixture=lifecycleApiFixture(options);const out=await runDiagnosticLifecycle(42,fixture.api);
+  assert.deepEqual(out.results,[]);assert.equal(fixture.writes(),0);
+ }
 });
