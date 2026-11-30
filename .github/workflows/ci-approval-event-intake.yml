@@ -22,8 +22,11 @@ jobs:
         shell: cmd
     steps:
       - name: Confirm operating PC read-only intake host
+        shell: powershell
         run: |
-          if /I NOT "%COMPUTERNAME%"=="PC" exit /b 5
+          if ([Environment]::MachineName.ToUpperInvariant() -ne 'PC') {
+            throw 'OPERATING_PC_IDENTITY_STOP'
+          }
       # Use the exact main publication revision; never execute candidate artifacts.
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:

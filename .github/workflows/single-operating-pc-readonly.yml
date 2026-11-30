@@ -16,8 +16,11 @@ jobs:
       # No checkout, provider call, policy installation, task change or Writer effect.
       - name: Verify the existing operating PC and Runner
         shell: powershell
+        env:
+          ZGMINI_JOB_RUNNER: ${{ runner.name }}
         run: |
-          if ($env:COMPUTERNAME -ne 'PC' -or $env:RUNNER_NAME -ne 'zgmini-pc-06') {
+          $actualHost = [Environment]::MachineName.ToUpperInvariant()
+          if ($actualHost -ne 'PC' -or $env:ZGMINI_JOB_RUNNER -ne 'zgmini-pc-06') {
             throw 'SINGLE_PC_IDENTITY_STOP'
           }
           if (!(Test-Path -LiteralPath 'E:\ZGmini\runtime\node.exe' -PathType Leaf)) {
