@@ -117,6 +117,10 @@ test('every remaining Private-only Job has an explicit source-grounded dispositi
   const declared = fixture.dispositions.map(row => `${row.file}#${row.job}`).sort();
 
   assert.equal(fixture.schema, 'ZGMINI_PUBLIC_MIGRATION_PRIVATE_JOB_DISPOSITION_V1');
+  assert.deepEqual(fixture.baseline, {
+    workflowFiles: 78, topLevelJobs: 97, privateTrueOccurrences: 55,
+    affectedJobs: 51, privateOnlyJobs: 16, hybridPrivatePublicJobs: 35
+  });
   assert.deepEqual(declared, actual);
   assert.equal(new Set(declared).size, declared.length);
   assert.equal(fixture.dispositions.length, 16);
