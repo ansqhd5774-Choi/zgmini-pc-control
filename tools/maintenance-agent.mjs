@@ -320,7 +320,7 @@ export function buildMaintenanceBAdmissionEvidence({
  const lockLeasePass=preflight?.installLock?.held===false&&
   !preflight?.installLock?.recoveryRequired&&!preflight?.installedReadbackCode&&
   !preflight?.ledgerReadbackCode&&!preflight?.lockReadbackCode&&!preflight?.ledger&&
-  installedShaFromStatus(preflight)===manifest?.installedSha;
+  isSha(installedSha)&&installedSha===manifest?.installedSha;
  const backupPlanMatch=manifest?.backup?.strategy==='VERSIONED_SNAPSHOT'&&
   manifest.backup.rollback?.kind==='RESTORE_INSTALLED_SHA'&&
   manifest.backup.rollback?.sha===manifest.installedSha;
