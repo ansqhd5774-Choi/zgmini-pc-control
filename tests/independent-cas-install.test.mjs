@@ -164,7 +164,6 @@ const fallbackStart=refreshWorkflowSource.indexOf('Publish a bounded UNKNOWN rec
 const fallbackSource=refreshWorkflowSource.slice(fallbackStart,refreshWorkflowSource.indexOf('      - name: Use the pinned Node runtime',fallbackStart));
 function preflightEvent(){
  const request={schema:'ZGMINI_INDEPENDENT_CAS_REFRESH_PREFLIGHT_V1',
-  operation:'writer-bundle-refresh-preimage-readonly',
   operation:'writer-bundle-refresh-preimage-readonly',requestId:'12345678-1234-4234-8234-123456789abc'};
  return {event:{action:'opened',
   repository:{full_name:'ansqhd5774-Choi/zgmini-pc-control',id:1442936296,
@@ -274,11 +273,14 @@ test('refresh preflight uses the operating Runner only for local reads and hoste
  assert.match(hostedJob,/PREFLIGHT_CHECKOUT_OUTCOME/);
  assert.match(hostedJob,/PREFLIGHT_STEP_OUTCOME/);
  assert.match(preflightJob,/if: always\(\) && steps\.checkout\.outcome == 'success'/);
+ assert.match(preflightJob,/id: preflight-observe/);
+ assert.match(preflightJob,/independent-cas-read-only-observation/);
+ assert.match(preflightJob,/--observe/);
  assert.match(hostedJob,/steps\.source\.outcome != 'success'/);
  assert.match(hostedJob,/HOSTED_REPORTER_SOURCE_CHECKOUT_FAILED/);
  assert.match(hostedJob,/UNKNOWN_RECEIPT_DELIVERY_UNCONFIRMED/);
  assert.match(refreshWorkflowSource,/checkout_outcome: \$\{\{ steps\.checkout\.outcome \}\}/);
- assert.match(refreshWorkflowSource,/preflight_outcome: \$\{\{ steps\.preflight\.outcome \}\}/);
+ assert.match(refreshWorkflowSource,/preflight_outcome:.*preflight-observe/);
  assert.match(refreshWorkflowSource,/ownerProcess/);
  assert.match(refreshWorkflowSource,/recoveryMarker/);
  assert.match(refreshReporterSource,/ownerProcess/);
