@@ -47,10 +47,13 @@ function fakeSpawn({root,startup,boundary,dirs,mutateTree,mutateBoundary,mutateS
    const command=args[2];
    const match=command.match(/"([^"]+)"\s*$/);
    assert.ok(match,command);
-   const target=match[1],stat=fs.lstatSync(target);
-   const owner=wrongOwner&&path.resolve(target)===path.resolve(root)?'NT AUTHORITY\\SYSTEM':'PC\\c06';
-   const name=stat.isDirectory()?'.':path.basename(target);
-   return ' Directory of '+target+'\r\n11/30/2026  01:00 AM    <DIR>          '+owner+' '+name+'\r\n';
+   const parent=match[1];
+   const rows=fs.readdirSync(parent).map(name=>{
+    const target=path.join(parent,name);
+    const owner=wrongOwner&&path.resolve(target)===path.resolve(root)?'NT AUTHORITY\\SYSTEM':'PC\\c06';
+    return '11/30/2026  01:00 AM    <DIR>          '+owner+' '+name+'\r\n';
+   }).join('');
+   return ' Directory of '+parent+'\r\n'+rows;
   }
   assert.ok(exe.endsWith('icacls.exe'));
   const target=args[0];
