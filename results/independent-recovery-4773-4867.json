@@ -1,0 +1,65 @@
+{
+  "schema": "ZGMINI_4773_BOUNDED_RECOVERY_ACCEPTANCE_V1",
+  "observedAt": "2026-11-30T13:53:43.052Z",
+  "sourcePr": 4866,
+  "sourceMergeSha": "2c277f86f2c3782caa6ce04f5c707c6d52a6e3b0",
+  "install": {
+    "schema": "ZGMINI_INDEPENDENT_CAS_INSTALL_RESULT_V1",
+    "requestId": "a99ee0c1-e5d7-4300-874e-33d933b2ac00",
+    "status": "PASS",
+    "code": "INDEPENDENT_CAS_INSTALLED_AND_GUARDIAN_ATTESTED",
+    "stage": "HEALTHY_AFTER_RELEASE",
+    "sourceSha": "6f6cf623e9026639d07aaaab5b3f9668a583eb7b",
+    "at": "2026-11-30T13:49:57.917Z"
+  },
+  "receipt": {
+    "schema": "ZGMINI_INDEPENDENT_CAS_RECEIPT_V1",
+    "requestId": "80b435cb-2eb8-47ea-a3fe-35cc9fc32bee",
+    "issueNumber": 4867,
+    "status": "PASS",
+    "code": "READONLY_CAS_OBSERVED",
+    "at": "2026-11-30T13:51:29.471Z",
+    "executionAuthorized": false
+  },
+  "receiptSha256": "0fdee967bbaa57922fa409b3826e125179276db9c5d4e04a86c4678086808441",
+  "recoveryPlan": {
+    "schema": "ZGMINI_INDEPENDENT_RECOVERY_PLAN_V1",
+    "executionAuthorized": false,
+    "maxAutomaticDispatches": 0,
+    "maxReadonlyClaims": 1,
+    "automaticRetries": 0,
+    "action": "REUSE_TERMINAL_REPORT_ONLY",
+    "incidentKey": null,
+    "currentManifestDrift": false,
+    "transitionProposal": null,
+    "fallback": {
+      "route": "EXACT_LOCAL_OWNER_REVIEW",
+      "automatic": false,
+      "canExecute": false
+    }
+  },
+  "incident": {
+    "status": "NONE"
+  },
+  "postCompletionState": "EXISTING",
+  "watchdogState": "HEALTHY",
+  "standbyReadyCount": 2,
+  "installLeaseAbsent": true,
+  "testEvidence": {
+    "windowsSourceTests": 246,
+    "windowsSourcePass": 246,
+    "ciRun": 46432068732,
+    "negativeCases": "fixture tests; production failure not induced"
+  },
+  "nativePublisherRoutePr": 4864,
+  "ownerReviewSourcePr": 4865,
+  "ownerReviewState": "NEXT_GENERATION_REVIEW_ONLY",
+  "ownerScopeSha256": "ebfd7e45ebef4d1837c49932c70a35647e12f2a4460c8b110cf08c0e443cb8d3",
+  "ownerRequestId": "f89327a9-9e87-4f8a-ac8e-fca518148e7f",
+  "writerBExecuted": false,
+  "nativePolicyChanged": false,
+  "providerCalls": 0,
+  "dbD1Writes": 0,
+  "taskDefinitionChanged": false,
+  "aclWrites": 0
+}
