@@ -465,11 +465,11 @@ test('read-only observation carries fixed #4938 recovery facts but never install
   startup:{status:'READ',sha256:sha,size:1},
   bundle:Object.fromEntries(independentCasFiles.map(p=>[p,{status:'READ',sha256:sha,size:1}])),
   receiptAcl:{status:'OBSERVED',sha256:sha}};
- const result=summarizeIndependentCasReadOnlyObservation({
+ const result={...summarizeIndependentCasReadOnlyObservation({
   activeMarkers:['CONTROLLER_INSTALL_LEASE'],
   controllerInstallLease:{state:'HELD',ownerProcess:'DEAD',recoveryMarker:'PRESENT'},
   files,checks,controllerRecovery:recovery
- });
+ }),expectedRunnerName:'zgmini-pc-06',preflightRequestId:'12345678-1234-4234-8234-123456789abc',preflightIssueNumber:99};
  assert.equal(result.controllerRecovery.requestId,id);
  assert.equal(result.controllerRecovery.facts.protectedStateUnchanged,true);
  assert.equal(result.controllerRecovery.operationalWrites,0);
@@ -481,7 +481,7 @@ test('read-only observation carries fixed #4938 recovery facts but never install
   owner:{id:327938088},private:false},sender:{login:'ansqhd5774-Choi',id:327938088},
   issue:{user:{login:'ansqhd5774-Choi',id:327938088},title:'pc-independent-cas-refresh-preimage',
    labels:[{name:'pc-maintenance'}],number:99}};
- result.expectedRunnerName='zgmini-pc-06';result.preflightRequestId=request.requestId;result.preflightIssueNumber=99;
+ result.preflightRequestId=request.requestId;
  assert.doesNotThrow(()=>validateRefreshReceipt(result,request,event));
  const unsafe=structuredClone(result);unsafe.controllerRecovery.installationAuthorized=true;
  assert.throws(()=>validateRefreshReceipt(unsafe,request,event),/READ_ONLY_CONTROLLER_RECOVERY_RESULT_INVALID/);
