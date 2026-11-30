@@ -18,7 +18,7 @@ const script=home+'/runner-watchdog.mjs',install=home+'/INSTALL.json';
 const startup=path.join(process.env.APPDATA??'','Microsoft/Windows/Start Menu/Programs/Startup/ZGMINI_PC_CONTROL.vbs');
 const hash=b=>createHash('sha256').update(b).digest('hex');
 const load=p=>JSON.parse(fs.readFileSync(p,'utf8'));
-const fail=c=>{throw Object.assign(Error(c),{code:c});};
+const fail=(c,details)=>{throw Object.assign(Error(c),{code:c,...(details?{details}:{})});};
 const need=(x,c)=>{if(!x)fail(c);};
 const git=(args)=>execFileSync('git',args,{cwd:repo,windowsHide:true,maxBuffer:4*1024*1024});
 const source=(sha,rel)=>git(['show',sha+':'+rel]);
@@ -32,6 +32,18 @@ function witness(mode,pid){
  const out=execFileSync('C:/Windows/System32/cscript.exe',['//Nologo',path.join(repo,'watchdog-b/guardian-rotate.vbs'),mode,String(pid)],{encoding:'utf8',windowsHide:true,timeout:15000});
  need(out.trim()==={PROBE:'WATCHDOG_ROTATION_VERIFIED',ATTEST:'WATCHDOG_RUNTIME_ATTESTED',ACTIVATE:'WATCHDOG_ROTATION_SIGNALLED'}[mode],'INSTALL_GUARDIAN_UNVERIFIED');
 }
+export const independentCasTransitionMarkers=Object.freeze([
+ ['PAUSE',home+'/PAUSE'],
+ ['GUARDIAN_STOP',home+'/GUARDIAN_STOP.txt'],
+ ['DRAIN',control+'/DRAIN'],
+ ['CONTROLLER_INSTALL_LEASE',maint+'/leases/controller-install'],
+ ['RECOVERY_REQUIRED',maint+'/RECOVERY_REQUIRED.json'],
+ ['MAINTENANCE_RECOVERY_REQUIRED',maint+'/MAINTENANCE_RECOVERY_REQUIRED.json'],
+ ['HANDOFF_RECEIVER_PROBE_GUARD',maint+'/HANDOFF_RECEIVER_PROBE_GUARD.json']
+].map(([id,file])=>Object.freeze({id,file})));
+export function findActiveIndependentCasTransitionMarkers(exists=fs.existsSync){
+ return independentCasTransitionMarkers.filter(marker=>exists(marker.file)).map(marker=>marker.id);
+}
 export function summarizeReadyPreimageDigests(manifestBytes,watchdogBytes,manifest){
  need(Buffer.isBuffer(manifestBytes)&&Buffer.isBuffer(watchdogBytes),'INSTALL_PREIMAGE_BYTES_INVALID');
  const sourceSha256=hash(watchdogBytes);
@@ -39,7 +51,8 @@ export function summarizeReadyPreimageDigests(manifestBytes,watchdogBytes,manife
  return {manifestSha256:hash(manifestBytes),sourceSha256};
 }
 function ready(){
- for(const p of [home+'/PAUSE',home+'/GUARDIAN_STOP.txt',control+'/DRAIN',maint+'/leases/controller-install',maint+'/RECOVERY_REQUIRED.json',maint+'/MAINTENANCE_RECOVERY_REQUIRED.json',maint+'/HANDOFF_RECEIVER_PROBE_GUARD.json'])need(!fs.existsSync(p),'INSTALL_TRANSITION_OR_RECOVERY_ACTIVE');
+ const activeMarkers=findActiveIndependentCasTransitionMarkers();
+ if(activeMarkers.length)fail('INSTALL_TRANSITION_OR_RECOVERY_ACTIVE',{activeMarkers});
  for(const p of [home,control,maint])direct(p,true);
  direct(script);direct(install);direct(startup);
  const manifestBytes=fs.readFileSync(install),m=JSON.parse(manifestBytes.toString('utf8'));
@@ -350,5 +363,5 @@ export async function main(args=process.argv.slice(2)){
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
  try{const r=await main();console.log(JSON.stringify(r));if(!['PASS','PREPARED','UPGRADE_PREPARED'].includes(r.status))process.exitCode=1;}
- catch(e){console.log(JSON.stringify({status:'BLOCKED',code:e.code??'INSTALL_ENVIRONMENT_ERROR'}));process.exitCode=1;}
+ catch(e){console.log(JSON.stringify({status:'BLOCKED',code:e.code??'INSTALL_ENVIRONMENT_ERROR',...(Array.isArray(e.details?.activeMarkers)?{activeMarkers:e.details.activeMarkers}:{})}));process.exitCode=1;}
 }
