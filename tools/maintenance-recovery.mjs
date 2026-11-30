@@ -137,6 +137,9 @@ const TARGET4938='0323d47515b6be1687f3b93084461bd095554320';
 export async function observeInstalledControllerRecovery4938(){
  const before=observe(REC4938),state=before.state;
  const {readFixedReadonlyBytes}=await import('../controller/fixed-readonly-bytes.mjs');
+ const {collectAutomationStatus}=await import('./automation-status.mjs');
+ let supervisorStatus=null;
+ try{supervisorStatus=collectAutomationStatus(['--request-id',REC4938]);}catch{}
  const {protectedSnapshot}=await import('./update.mjs');
  const {selectPreservedRecoveryProtection}=await import('./maintenance-contract.mjs');
  const read=(file,verifiedRoot,maxBytes)=>{
@@ -219,6 +222,16 @@ export async function observeInstalledControllerRecovery4938(){
   workflow:{state:state.workflow==='active'?'active':state.workflow==='disabled_manually'||state.workflow==='disabled_inactivity'?'disabled':'unknown'},
   runners:{setVerified:state.runnerSetVerified===true,idle:state.runnersIdle===true,
    otherControllerLeaseCount:Number.isSafeInteger(state.otherLeaseCount)?state.otherLeaseCount:null},
+  supervisor:{
+   evidenceAvailable:supervisorStatus!==null,
+   runtimeState:['HEALTHY','UNVERIFIED'].includes(supervisorStatus?.runtimeState)?supervisorStatus.runtimeState:'UNVERIFIED',
+   ownerProcessAlive:typeof supervisorStatus?.supervisor?.ownerProcessAlive==='boolean'?supervisorStatus.supervisor.ownerProcessAlive:null,
+   identityVerified:typeof supervisorStatus?.supervisor?.identityVerified==='boolean'?supervisorStatus.supervisor.identityVerified:null,
+   heartbeatFresh:typeof supervisorStatus?.supervisor?.heartbeatFresh==='boolean'?supervisorStatus.supervisor.heartbeatFresh:null,
+   childrenVerified:typeof supervisorStatus?.supervisor?.childrenVerified==='boolean'?supervisorStatus.supervisor.childrenVerified:null,
+   childCount:Number.isSafeInteger(supervisorStatus?.supervisor?.childCount)?supervisorStatus.supervisor.childCount:null,
+   mode:supervisorStatus?.supervisor?.mode==='LISTENING'?'LISTENING':'UNKNOWN'
+  },
   facts,
   operationalWrites:0,providerCalls:0,d1Writes:0,
   executionAuthorized:false,installationAuthorized:false
