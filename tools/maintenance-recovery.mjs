@@ -125,6 +125,106 @@ export function inspectOperatingRunners(query){
  return {...verifyOperatingRunners(result.runners),runnerQueryStatus:'VERIFIED'};
 }
 
+
+const REC4938='pc-update-5424f3a8-03c6-49a3-9bf2-6257c0e84ed6';
+const TARGET4938='0323d47515b6be1687f3b93084461bd095554320';
+
+/**
+ * Fixed, read-only evidence projection for the already-installed #4938 update.
+ * It never authorizes, archives, unlocks, rolls back, retries or installs.
+ * All paths are constants derived from the original request ID.
+ */
+export async function observeInstalledControllerRecovery4938(){
+ const before=observe(REC4938),state=before.state;
+ const {readFixedReadonlyBytes}=await import('../controller/fixed-readonly-bytes.mjs');
+ const {protectedSnapshot}=await import('./update.mjs');
+ const {selectPreservedRecoveryProtection}=await import('./maintenance-contract.mjs');
+ const read=(file,verifiedRoot,maxBytes)=>{
+  const value=readFixedReadonlyBytes(file,{verifiedRoot,minBytes:1,maxBytes});
+  return value?.ok===true?{status:'READ',bytes:value.bytes,sha256:digest(value.bytes)}:
+   {status:'UNAVAILABLE',code:'RECOVERY_EVIDENCE_UNREADABLE'};
+ };
+ const decode=(item)=>{
+  if(item.status!=='READ')return null;
+  try{const value=JSON.parse(item.bytes.toString('utf8'));
+   return value&&typeof value==='object'&&!Array.isArray(value)?value:null;
+  }catch{return null;}
+ };
+ const files={
+  ledger:read(path.join(root,'ledger',REC4938+'.json'),root,131072),
+  backlog:read(path.join(root,'backlog',REC4938+'.json'),root,131072),
+  snapshot:read(path.join(control,'backups/controller-update-'+REC4938,'snapshot/host.json'),control,65536),
+  protection:read(path.join(control,'backups/controller-update-'+REC4938,'PROTECTED_BEFORE.json'),control,65536),
+  host:read(path.join(control,'host.json'),control,65536)
+ };
+ const ledger=decode(files.ledger),backlog=decode(files.backlog),
+  snapshot=decode(files.snapshot),host=decode(files.host),baseline=decode(files.protection);
+ let currentProtection=null,protectionDecision={allowed:false,code:'RECOVERY_CURRENT_PROTECTION_UNAVAILABLE'};
+ try{
+  currentProtection=protectedSnapshot();
+  if(baseline)protectionDecision=selectPreservedRecoveryProtection(baseline,currentProtection);
+ }catch{}
+ const openWindows=Array.isArray(backlog?.windows)
+  ?backlog.windows.filter(w=>w&&typeof w==='object'&&(!w.resumedAt||!Number.isFinite(Date.parse(w.resumedAt)))).length:null;
+ const replayCount=backlog?.replays&&typeof backlog.replays==='object'&&!Array.isArray(backlog.replays)
+  ?Object.keys(backlog.replays).length:null;
+ const snapshotControllerSha=typeof snapshot?.controllerSourceSha==='string'
+  ?snapshot.controllerSourceSha:null;
+ const facts={
+  originalIdentity:state.identityVerified===true&&ledger?.requestId===REC4938&&
+   ledger?.issueNumber===4938&&ledger?.targetSha===TARGET4938,
+  originalPostcheckUnknown:ledger?.status==='RECOVERY_REQUIRED'&&
+   ledger?.code==='POSTCHECK_OUTCOME_UNKNOWN'&&ledger?.firstFail==='POSTCHECK_PENDING'&&
+   ledger?.phase==='RECOVERY_REQUIRED',
+  controllerAtTarget:state.actualSha===TARGET4938&&host?.controllerSourceSha===TARGET4938,
+  currentControllerBytesVerified:state.controllerVerified===true,
+  maintenanceBytesVerified:state.maintenanceVerified===true,
+  ownerDead:state.ownerAlive===false,
+  ownerMarkerCorrelated:state.identityVerified===true,
+  recoveryMarkerPresent:state.backupExists===true||state.ledger?.status==='RECOVERY_REQUIRED',
+  backlogReadable:files.backlog.status==='READ'&&backlog?.schema==='ZGMINI_PC_BACKLOG_V1'&&backlog?.requestId===REC4938,
+  snapshotReadable:files.snapshot.status==='READ'&&snapshotControllerSha===ledger?.installedShaBefore,
+  protectedBeforeReadable:files.protection.status==='READ'&&baseline!==null,
+  protectedStateUnchanged:protectionDecision.allowed===true&&
+   protectionDecision.code==='RECOVERY_ORIGINAL_PROTECTION_UNCHANGED',
+  workflowEnabled:state.workflow==='active',
+  sixRunnerSetVerified:state.runnerSetVerified===true,
+  sixRunnersIdle:state.runnersIdle===true,
+  noOtherControllerLeases:state.otherLeaseCount===0
+ };
+ const readComplete=Object.values(files).every(x=>x.status==='READ')&&
+  ledger!==null&&backlog!==null&&snapshot!==null&&baseline!==null&&host!==null&&
+  currentProtection!==null;
+ return Object.freeze({
+  schema:'ZGMINI_INSTALLED_CONTROLLER_RECOVERY_READONLY_V1',
+  requestId:REC4938,issueNumber:4938,status:readComplete?'COMPLETE':'INCOMPLETE',
+  targetControllerSha:TARGET4938,actualControllerSha:state.actualSha??null,
+  originalLedger:{status:ledger?.status??'UNAVAILABLE',code:ledger?.code??null,
+   firstFail:ledger?.firstFail??null,installedShaBefore:ledger?.installedShaBefore??null,
+   targetSha:ledger?.targetSha??null,postIssueNumber:ledger?.postIssueNumber??null},
+  lease:{state:'HELD',ownerProcess:state.ownerAlive===false?'DEAD':state.ownerAlive===true?'ALIVE':'UNKNOWN',
+   ownerMarkerCorrelated:state.identityVerified===true},
+  backlog:{status:files.backlog.status,sha256:files.backlog.sha256??null,
+   windowCount:Array.isArray(backlog?.windows)?backlog.windows.length:null,
+   openWindows,replayCount},
+  snapshot:{status:files.snapshot.status,sha256:files.snapshot.sha256??null,
+   controllerSourceSha:snapshotControllerSha,
+   matchesInstalledBefore:snapshotControllerSha!==null&&snapshotControllerSha===ledger?.installedShaBefore},
+  protectedBefore:{status:files.protection.status,sha256:files.protection.sha256??null,
+   currentComparison:protectionDecision.code,
+   unchanged:protectionDecision.allowed===true&&protectionDecision.code==='RECOVERY_ORIGINAL_PROTECTION_UNCHANGED'},
+  currentHost:{status:files.host.status,sha256:files.host.sha256??null,
+   controllerSourceSha:host?.controllerSourceSha??null,controllerFilesVerified:state.controllerVerified===true},
+  maintenance:{verified:state.maintenanceVerified===true},
+  workflow:{state:state.workflow??'UNKNOWN'},
+  runners:{setVerified:state.runnerSetVerified===true,idle:state.runnersIdle===true,
+   otherControllerLeaseCount:Number.isSafeInteger(state.otherLeaseCount)?state.otherLeaseCount:null},
+  facts,
+  operationalWrites:0,providerCalls:0,d1Writes:0,
+  executionAuthorized:false,installationAuthorized:false
+ });
+}
+
 function observe(requestId){
  const ledgerFile=path.join(root,'ledger',requestId+'.json');
  const {bytes:ledgerBytes,value:ledger}=inspectEvidenceFile(ledgerFile,'RECOVERY_REQUEST_LEDGER');
