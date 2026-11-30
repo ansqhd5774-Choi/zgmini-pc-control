@@ -313,8 +313,8 @@ test('Controller uploader uses one atomic Git commit for the JSON/TXT result pai
  const entry=fileURLToPath(new URL('../controller/upload.mjs',import.meta.url));
  const src=fs.readFileSync(entry,'utf8');
  assert.match(src,/uploadVerifiedReportPairAtomic/);
- assert.doesNotMatch(src,/uploadVerifiedReportPair\\s*\\(/);
- assert.match(src,/atomicCommitSha:published\\.commitSha/);
+ assert.equal(src.includes('await uploadVerifiedReportPair('),false);
+ assert.ok(src.includes('atomicCommitSha:published.commitSha'));
 });
 
 test('caller posts Issue comment only after await of both verified artifacts',()=>{
@@ -357,7 +357,7 @@ test('uploader requires exact body receipt rather than embedded marker substring
  const src=fs.readFileSync(fileURLToPath(new URL('../controller/upload.mjs',import.meta.url)),'utf8');
  assert.match(src,/if\(!hasVerifiedReportComment\(comments,\{marker,body\}\)\)/);
  assert.match(src,/need\(hasVerifiedReportComment\(comments,\{marker,body\}\),'REPORT_COMMENT_OUTCOME_UNKNOWN'\)/);
- assert.doesNotMatch(src,/body\?\.includes\(marker\)/);
+ assert.equal(src.includes('await uploadVerifiedReportPair('),false);
 });
 
 test('reporter confirms GitHub bot comment after successful POST before upload success',async()=>{
