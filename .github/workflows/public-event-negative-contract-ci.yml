@@ -12,6 +12,8 @@ on:
       - 'tools/pc-host-inventory-readonly.mjs'
       - 'tools/pc-volume-identity-readonly.mjs'
       - 'tests/public-source-ci-guard.test.mjs'
+      - 'tests/mixed-public-private-admission.test.mjs'
+      - 'tests/mixed-public-private-admission.test.mjs'
       - 'tests/pc-job-late-label-intake.test.mjs'
       - 'tests/pc-process-inventory-readonly.test.mjs'
       - 'tests/agent-handoff-queue-board.test.mjs'
@@ -82,3 +84,5 @@ jobs:
         run: node --test --test-concurrency=1 tests/agent-handoff-pc-failure-producer.test.mjs tests/agent-handoff-writer-b-failure-producer.test.mjs tests/agent-handoff-writer-b-result-to-incident.test.mjs
       - name: Verify fixed read-only host and volume identity scope
         run: node --test --test-concurrency=1 tests/pc-host-inventory-readonly.test.mjs tests/pc-volume-identity-readonly.test.mjs
+      - name: Verify all 35 Mixed Public/Private Job negative admission contracts
+        run: node --test --test-concurrency=1 tests/mixed-public-private-admission.test.mjs
