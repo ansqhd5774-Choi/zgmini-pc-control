@@ -1,7 +1,7 @@
 # Public Migration / Development Admission Job Inventory
 
 Audit date: 2026-12-01 KST  
-Workflow source digest (SHA256): `6f694e4d39389bd9f92b798a12929ab3e97b1f86f1ca322e9703d60e46d953de`
+Audited Main commit: `0d9d4484027c903895c37e0008c7c23f1fd2a0eb`
 Repository: Public; default branch: `main`
 
 > Counts and generated rows are an advisory source snapshot. New hosted source CI is not blocked by an old count or missing Markdown row. Regenerate with `node tools/development-job-inventory.mjs --write`; operating effects retain their explicit identity and approval contracts.
@@ -21,7 +21,7 @@ This is a **source-level Job inventory**, not permission to execute operational 
 
 ## Current measured baseline
 
-- Recursive Git tree: 80 active `.github/workflows/*.yml` files, verified by the Main-hosted inventory regression.
+- Recursive Git tree: 82 active `.github/workflows/*.yml` files and 102 top-level Jobs, verified by the Main-hosted inventory regression.
 - The canonical Main-hosted inventory test confirms 39 files with `private == true`, 55 occurrences, and 51 affected Jobs: 16 Private-only and 35 mixed Private/Public. Search hits across tests and retired fixtures are not counted as blocked Jobs.
 - Main's earlier P0 ACL contract remains in force: ordinary source/Intake CI does not require a live operating-PC ACL receipt; maintenance handoff, Watchdog receipt-path and Native Writer host-proof checks remain scoped.
 - Existing remediation batches #4875–#4890 are already merged. This inventory audits current Main and must not repeat their changes.
@@ -67,6 +67,8 @@ Rows are appended in batches. Predicates below are extracted from the Job source
 | `development-lifecycle-source-tests.yml` | `development-lifecycle-source-contracts` | `ubuntu-24.04` | none | see validator/dependency | D hosted/source or GitHub metadata | Runtime/identity guards apply only to the effect; ordinary source CI requires no PC receipt |
 | `development-lifecycle.yml` | `maintain-source-and-receipts` | `ubuntu-24.04` | none | see validator/dependency | D hosted/source or GitHub metadata | Runtime/identity guards apply only to the effect; ordinary source CI requires no PC receipt |
 | `group-d-ledger-source-tests.yml` | `source` | `ubuntu-24.04` | none | marker present | D hosted/source or GitHub metadata | Runtime/identity guards apply only to the effect; ordinary source CI requires no PC receipt |
+| `independent-cas-main-candidate.yml` | `publish-candidate` | `ubuntu-24.04` | false-only | marker present | D hosted/source or GitHub metadata | Builds a bounded deduplicated candidate from successful fixed-repository Main source runs; no operating-PC runner |
+| `independent-cas-main-intake-regression.yml` | `regression` | `ubuntu-24.04` | none | see validator/dependency | D hosted/source or GitHub metadata | Runs source/Intake regressions after Main pushes; no operating-PC runner |
 | `independent-cas-source-tests.yml` | `source-only` | `ubuntu-latest` | none | see validator/dependency | D hosted/source or GitHub metadata | Runtime/identity guards apply only to the effect; ordinary source CI requires no PC receipt |
 | `independent-cas-source-tests.yml` | `windows-source` | `windows-latest` | none | see validator/dependency | D hosted/source or GitHub metadata | Runtime/identity guards apply only to the effect; ordinary source CI requires no PC receipt |
 | `independent-pr-review-gate-source-tests.yml` | `review-gate-tests` | `ubuntu-24.04` | false-only | see validator/dependency | D hosted/source or GitHub metadata | Runtime/identity guards apply only to the effect; ordinary source CI requires no PC receipt |
@@ -144,16 +146,16 @@ Rows are appended in batches. Predicates below are extracted from the Job source
 
 ## 1st-pass Job-level results
 
-The matrix contains **99 Job rows across all 80 current workflow files**.
+The matrix contains **102 Job rows across all 82 current workflow files**.
 
 | Initial group | Jobs | Interpretation |
 |---|---:|---|
-| No `repository.private` predicate | 17 | Neither `repository.private == true` nor `repository.private == false` appears in the Job block; trigger/dependency admission still applies. |
+| No `repository.private` predicate | 19 | Neither `repository.private == true` nor `repository.private == false` appears in the Job block; trigger/dependency admission still applies. |
 | Private-only | 16 | Specific host/effect paths; keep restricted unless separately approved. |
 | Mixed Private/Public | 35 | Public path exists in addition to legacy Private route; verify validator parity and effect scope. |
-| Public guard | 31 | Explicit `repository.private == false` guard; not necessarily a self-hosted route. |
+| Public guard | 32 | Explicit `repository.private == false` guard; not necessarily a self-hosted route. |
 
-| **Total** | **99** | Canonical Main inventory snapshot; 99 rows are listed. Hosted-row drift remains advisory. |
+| **Total** | **102** | Canonical Main inventory snapshot; 102 rows are listed. Hosted-row drift remains advisory. |
 
 ### Private-only self-hosted review queue (16 Jobs)
 
@@ -214,7 +216,7 @@ Baseline: `6453c541d1bcd2a85d54b4582f517d6120990f98`.
 - Private-only Jobs: **16**.
 - Mixed Private/Public Jobs: **35**.
 - Public-guard Jobs: **31**.
-- Jobs with no `repository.private == true` predicate: **48** (31 Public-guard plus 17 without either Private predicate).
+- Jobs with no `repository.private == true` predicate: **51** (32 Public-guard plus 19 without either Private predicate).
 
 The canonical assertions live in `tests/public-migration-job-inventory.test.mjs`. The matrix includes one row for every current Main Job, including the Provider Flags source CI, Public Migration audit workflow, Inflation19 Writer Source A Public Owner source CI, and Public Event Negative Contract CI. PR #4921 removed the retired Wide Scout monitoring suite; its removed workflow/Job rows are not part of this baseline.
 
