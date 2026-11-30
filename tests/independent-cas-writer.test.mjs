@@ -1,10 +1,11 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import fs from 'node:fs';import os from 'node:os';import path from 'node:path';
-import {writerScope,observeIndependentWriter,validWriterObservation,projectWriterObservation} from '../tools/independent-cas-writer-observation.mjs';
+import {writerScope,observeIndependentWriter,validWriterObservation,projectWriterObservation,observeIndependentWriterBundleRefresh,validWriterBundleRefreshObservation,formatWriterBundleRefreshReceipt} from '../tools/independent-cas-writer-observation.mjs';
+import {independentCasFiles} from '../tools/independent-cas-bundle-verifier.mjs';
 import {validateRequest} from '../tools/independent-cas-contract.mjs';
 import {makeIndependentCasReceipt} from '../tools/independent-cas-watchdog-adapter.mjs';
 import {processIndependentCasReadOnly} from '../tools/independent-cas-readonly-dispatch.mjs';
-import {observeWriterWithCas,publishIndependentWriterReceipt} from '../tools/independent-cas-watchdog-runtime.mjs';
+import {observeWriterWithCas,observeWriterBundleRefreshWithCas,publishIndependentWriterReceipt} from '../tools/independent-cas-watchdog-runtime.mjs';
 import {validateTenModuleUpgradePreimage,priorWriterCasFiles,validateInstallApproval,installSourceFiles} from '../tools/independent-cas-install.mjs';
 import {createHash} from 'node:crypto';
 const request={schema:'ZGMINI_INDEPENDENT_CAS_REQUEST_V1',operation:'writer-install-preimage-readonly',requestId:'12345678-1234-4234-8234-123456789abc',expectedManifestSha256:'a'.repeat(64)};
@@ -69,4 +70,74 @@ test('11-module upgrade binds every prior hash and rejects collisions',()=>{
  const actual=Object.fromEntries(files.map(f=>[f.path,f.sha256]));assert.equal(priorWriterCasFiles.length,11);assert.equal(validateTenModuleUpgradePreimage(installed,actual,false,true),true);
  assert.equal(validateTenModuleUpgradePreimage(installed,actual,true,true),false);const bad={...actual,[files[0].path]:'c'.repeat(64)};assert.equal(validateTenModuleUpgradePreimage(installed,bad,false,true),false);
  const approval={schema:'ZGMINI_INDEPENDENT_CAS_INSTALL_V1',approved:true,scope:'OPERATOR_WATCHDOG_CAS_READONLY_WITH_ONE_GUARDIAN_ROTATION',mode:'UPGRADE_11_TO_16_WRITER_A',sourceSha:'a'.repeat(40),requestId:request.requestId,preimageManifestSha256:'a'.repeat(64),preimageSourceSha256:'a'.repeat(64),receiptPathAclSha256:'a'.repeat(64),preimageBundleManifestSha256:'a'.repeat(64),preimageBundleFiles:actual,files:Object.fromEntries(installSourceFiles.map(p=>[p,'b'.repeat(64)]))};assert.ok(validateInstallApproval(approval));delete approval.preimageBundleFiles[files[0].path];assert.throws(()=>validateInstallApproval(approval));
+});
+
+function makeRefreshFixture(t){
+ const root=fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()),'writer-refresh-'));
+ t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+ const moduleBytes=independentCasFiles.map((p,i)=>Buffer.from('module-'+i+'-'+p));
+ const files=independentCasFiles.map((p,i)=>({path:p,sha256:createHash('sha256').update(moduleBytes[i]).digest('hex')}));
+ const bundleManifest={schema:'ZGMINI_INDEPENDENT_CAS_BUNDLE_V1',files};
+ const bundleManifestSha256=createHash('sha256').update(JSON.stringify(bundleManifest)).digest('hex');
+ const watchdogBytes=Buffer.from('pinned-runner-watchdog-source');
+ const aclSha='c'.repeat(64);
+ const policy={schema:'ZGMINI_INDEPENDENT_CAS_WATCHDOG_POLICY_V1',scope:'INDEPENDENT_CAS_READONLY_V1',
+  enabled:true,repository:'ansqhd5774-Choi/zgmini-pc-control',repositoryId:1442936296,ownerId:327938088,
+  bundleManifest,bundleManifestSha256,receiptPathAclSha256:aclSha};
+ const installed={schema:'ZGMINI_RUNNER_WATCHDOG_INSTALL_V1',scope:'RUNNER_RECOVERY_AND_MAINTENANCE_HANDOFF_V1',
+  approvedTargetSourceSha:'d'.repeat(40),sha256:createHash('sha256').update(watchdogBytes).digest('hex'),independentCasPolicy:policy};
+ const installBytes=Buffer.from(JSON.stringify(installed));
+ fs.mkdirSync(path.join(root,'watchdog'),{recursive:true});
+ fs.writeFileSync(path.join(root,'watchdog','INSTALL.json'),installBytes);
+ fs.writeFileSync(path.join(root,'watchdog','runner-watchdog.mjs'),watchdogBytes);
+ for(let i=0;i<independentCasFiles.length;i++){
+  const p=path.join(root,independentCasFiles[i]);fs.mkdirSync(path.dirname(p),{recursive:true});fs.writeFileSync(p,moduleBytes[i]);
+ }
+ return {root,policy,aclSha,installed,installBytes,watchdogBytes,moduleBytes,
+  readAcl:()=>({status:'OBSERVED',sha256:aclSha})};
+}
+test('independent bundle refresh observes the exact installed 16-module preimage without writes',t=>{
+ const f=makeRefreshFixture(t),before=fs.readdirSync(f.root,{recursive:true}).sort();
+ const r=observeIndependentWriterBundleRefresh({root:f.root,policy:f.policy,readAcl:f.readAcl});
+ assert.equal(r.status,'PASS');assert.equal(r.executionAuthorized,false);
+ assert.equal(validWriterBundleRefreshObservation(r.observation),true);
+ assert.equal(r.observation.moduleHashes.length,16);
+ assert.equal(r.observation.installManifestSha256,createHash('sha256').update(f.installBytes).digest('hex'));
+ assert.equal(r.observation.watchdogSourceSha256,createHash('sha256').update(f.watchdogBytes).digest('hex'));
+ assert.deepEqual(fs.readdirSync(f.root,{recursive:true}).sort(),before);
+});
+test('bundle refresh fails closed on module drift, install drift, watchdog drift, or ACL mismatch',t=>{
+ const f=makeRefreshFixture(t);
+ const target=path.join(f.root,independentCasFiles[4]);fs.writeFileSync(target,'drifted');
+ assert.equal(observeIndependentWriterBundleRefresh({root:f.root,policy:f.policy,readAcl:f.readAcl}).status,'UNKNOWN');
+ const g=makeRefreshFixture(t);fs.appendFileSync(path.join(g.root,'watchdog','INSTALL.json'),' ');
+ assert.equal(observeIndependentWriterBundleRefresh({root:g.root,policy:g.policy,readAcl:g.readAcl}).status,'UNKNOWN');
+ const h=makeRefreshFixture(t);fs.appendFileSync(path.join(h.root,'watchdog','runner-watchdog.mjs'),' ');
+ assert.equal(observeIndependentWriterBundleRefresh({root:h.root,policy:h.policy,readAcl:h.readAcl}).status,'UNKNOWN');
+ const k=makeRefreshFixture(t);assert.equal(observeIndependentWriterBundleRefresh({root:k.root,policy:k.policy,readAcl:()=>({status:'OBSERVED',sha256:'d'.repeat(64)})}).status,'UNKNOWN');
+});
+test('refresh receipt is strict, sanitized and never carries installation authorization',t=>{
+ const f=makeRefreshFixture(t),observedRefresh=observeIndependentWriterBundleRefresh({root:f.root,policy:f.policy,readAcl:f.readAcl});
+ const refreshRequest={...request,operation:'writer-bundle-refresh-preimage-readonly'};
+ const receipt=makeIndependentCasReceipt({request:refreshRequest,issueNumber:84,status:'PASS',
+  code:'WRITER_BUNDLE_REFRESH_PREIMAGE_OBSERVED',at:new Date().toISOString(),observation:observedRefresh.observation});
+ assert.ok(receipt);const body=formatWriterBundleRefreshReceipt(receipt);assert.ok(body);
+ assert.ok(body.includes('<!-- zgmini-independent-writer-refresh:'));
+ assert.ok(body.includes('WRITER_BUNDLE_REFRESH_PREIMAGE_OBSERVED'));
+ assert.equal(body.includes(f.root),false);assert.equal(body.includes('installationAuthorized\\": true'),false);
+ assert.equal(formatWriterBundleRefreshReceipt({...receipt,command:'evil'}),null);
+ const bad=structuredClone(receipt);bad.observation.moduleHashes[0].path='../escape';assert.equal(formatWriterBundleRefreshReceipt(bad),null);
+});
+test('bundle refresh uses independent pre- and post-CAS and blocks on either drift',async()=>{
+ const f=makeRefreshFixture({after:fn=>fn()});let calls=0;
+ const ok=async()=>({status:'PASS'});
+ const out=await observeWriterBundleRefreshWithCas({request:{...request,operation:'writer-bundle-refresh-preimage-readonly'},
+  policy:f.policy,readAcl:f.readAcl,observeCas:async()=>{calls++;return {status:'PASS'};},
+  observeBundle:()=>observeIndependentWriterBundleRefresh({root:f.root,policy:f.policy,readAcl:f.readAcl})});
+ assert.equal(out.status,'PASS');assert.equal(calls,2);
+ let writes=0,checks=0;
+ const blocked=await observeWriterBundleRefreshWithCas({request,policy:f.policy,readAcl:f.readAcl,
+  observeCas:async()=>++checks===1?{status:'PASS'}:{status:'UNKNOWN'},
+  observeBundle:()=>{writes++;return out;}});
+ assert.equal(blocked.status,'UNKNOWN');assert.equal(writes,1);
 });
