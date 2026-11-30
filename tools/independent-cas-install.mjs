@@ -5,6 +5,7 @@ import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
+import {validateRemoteRefreshBinding} from './independent-cas-remote-refresh-contract.mjs';
 import {independentCasFiles} from './independent-cas-bundle-verifier.mjs';
 import {readTrustedReceiptAclDigest} from './independent-cas-watchdog-runtime.mjs';
 import {acquireMaintenanceLock} from './maintenance-lock.mjs';
@@ -104,7 +105,7 @@ function readInstalledBundlePreimage(manifest,files){
  need(validateInstalledBundlePreimage(manifest,actual,files,newModuleExists),'UPGRADE_PREIMAGE_BUNDLE_MISMATCH');
  return {manifestSha256:manifest.independentCasPolicy.bundleManifestSha256,files:actual};
 }
-export const installSourceFiles=Object.freeze([...independentCasFiles,'tools/runner-watchdog.mjs','tools/independent-cas-install.mjs','watchdog-b/guardian-rotate.vbs',
+export const installSourceFiles=Object.freeze([...independentCasFiles,'tools/runner-watchdog.mjs','tools/independent-cas-install.mjs','tools/independent-cas-remote-refresh-contract.mjs','watchdog-b/guardian-rotate.vbs',
  'tools/maintenance-lock.mjs','tools/install-runner-watchdog.mjs','watchdog-b/upgrade.mjs','watchdog-b/contract.mjs',
  'watchdog-b/standby-r4-contract.mjs','watchdog-b/standby-r5-contract.mjs','watchdog-b/standby-r6-contract.mjs','tools/independent-cas-refresh-preflight-report.mjs','.github/workflows/pc-independent-cas-refresh-preflight.yml']);
 
@@ -152,6 +153,13 @@ export function validateInstallApproval(a){
  const expected=installSourceFiles;
  need(a.files&&Object.keys(a.files).length===expected.length&&expected.every(p=>/^[a-f0-9]{64}$/.test(a.files[p]??'')),'INSTALL_FILE_SET_INVALID');
  return a;
+}
+// Validate both existing installation approval and remote request binding; no execution side effects.
+export function validateRemoteRefreshApproval(context){
+ const approval=validateInstallApproval(context?.approval);
+ const binding=validateRemoteRefreshBinding({...context,approval});
+ need(binding!==null,'INSTALL_REMOTE_REFRESH_BINDING_DENIED');
+ return binding;
 }
 export function activationReady(status,pid,underLease,isAlive=alive,now=Date.now()){
  return status?.pid===pid&&status.state===(underLease?'PAUSED':'HEALTHY')&&
@@ -245,7 +253,7 @@ export async function main(args=process.argv.slice(2)){
   fs.writeFileSync(backup+'/SNAPSHOT.json',JSON.stringify({approval:a,protectedState:before.protectedState,oldOwner:before.owner},null,2)+'\n',{flag:'wx'});
   stage='BACKUP_VERIFIED';
   need(hash(fs.readFileSync(install))===a.preimageManifestSha256&&hash(fs.readFileSync(script))===a.preimageSourceSha256&&readTrustedReceiptAclDigest().sha256===a.receiptPathAclSha256,'INSTALL_PREWRITE_CAS_MISMATCH');
-  if(upgrading){const latest=readTenModuleUpgradePreimage(load(install),writer);need(latest.manifestSha256===a.preimageBundleManifestSha256&&samePinnedFiles(latest.files,a.preimageBundleFiles,prior),'INSTALL_PREWRITE_BUNDLE_CAS_MISMATCH');}
+  if(upgrading){const latest=readInstalledBundlePreimage(load(install),prior);need(latest.manifestSha256===a.preimageBundleManifestSha256&&samePinnedFiles(latest.files,a.preimageBundleFiles,prior),'INSTALL_PREWRITE_BUNDLE_CAS_MISMATCH');}
   for(const d of destinations){
    // The only added directory is the fixed, hash-pinned read-only snapshot.
    if(d.rel.startsWith('tools/independent-writer/')){
