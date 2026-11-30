@@ -24,8 +24,13 @@ need(repository.status===200&&repository.data?.id===1442936296&&
 const {json,txt}=renderBoundedReport(repository.data.private?report:
  publicPcReportProjection(report),policy.maxReportBytes);
 let releaseUpload;for(let n=0;n<120&&!releaseUpload;n++){try{releaseUpload=exclusive(path.join(root,'leases'),'result-upload');}catch(error){if(error.code!=='LEASE_BUSY')throw error;await new Promise(r=>setTimeout(r,500));}}need(releaseUpload,'REPORT_UPLOAD_QUEUE_TIMEOUT');
+let files;
+// The shared Main-branch lease protects only the two-file upload/readback
+// transaction. Issue comment reads/posts are per-Issue idempotent operations
+// and must not serialize unrelated Runner result publication.
 try{
-const files=await uploadVerifiedReportPair({api,repository:policy.controlRepository,runId,attempt,seat,json,txt});
+ files=await uploadVerifiedReportPair({api,repository:policy.controlRepository,runId,attempt,seat,json,txt});
+}finally{releaseUpload();}
 const marker=`<!-- zgmini-pc-result:${runId}:${attempt}:${seat} -->`,runUrl=`https://github.com/${policy.controlRepository}/actions/runs/${runId}`;
 const publishedReport=JSON.parse(json);
 const transfer=publishedReport.reportTransfer;
@@ -44,6 +49,5 @@ console.log(JSON.stringify({status:'REPORT_UPLOADED',issueNumber:pointer.issueNu
 const cleanup=cleanupVerifiedJobTemps({root,runId,attempt,seat,issueNumber:pointer.issueNumber,
  report,remoteFilesVerified:files.length===2,commentVerified:true});
 console.log(JSON.stringify({tempCleanup:cleanup.status,code:cleanup.code??null,removedFiles:cleanup.files??0}));
-}finally{releaseUpload();}
 
 
