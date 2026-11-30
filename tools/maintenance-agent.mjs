@@ -8,7 +8,7 @@ import os from "node:os";
 import path from "node:path";
 import {fileURLToPath,pathToFileURL} from "node:url";
 
-import {validateMaintenanceRequest,validateUpdateRequest,
+import {validateMaintenanceRequest,validateUpdateRequest,manifestFingerprint,
   authenticateControllerBIssue,CI_CONTROLLER_ACTOR,installedControllerBPolicy,controllerBJobLogArgs,
   validateR6HostIssueEnvelope,validateR6HostRegistrationRequest,
   validateR54BIssueEnvelope,validateR54BManifestRequest,
@@ -18,6 +18,7 @@ import {validateMaintenanceRequest,validateUpdateRequest,
   S6_ONCE_ISSUE_TITLE,S6_ONCE_OPERATION,
   validateS6OnceIssueEnvelope,validateS6OnceBManifest} from "./maintenance-contract.mjs";
 import {acquireMaintenanceLock} from "./maintenance-lock.mjs";
+import {classifyAutomaticApproval,diagnoseBAutoApprovalPhases} from "../ci-approval/abc-auto-approval.mjs";
 
 const CONTROL_REPOSITORY="ansqhd5774-Choi/zgmini-pc-control";
 const ISSUE_TITLE="pc-controller-update";
@@ -269,6 +270,66 @@ function atomicReplace(file,contents){
     fs.renameSync(tmp,file);
   }catch{throw coded("MAINTENANCE_STATE_WRITE_FAILED");}
   finally{try{if(fs.existsSync(tmp))fs.unlinkSync(tmp);}catch{/* only our temporary file */}}
+}
+
+
+// Construct B admission evidence only from values already authenticated and
+// validated by this Receiver. This is not an approval issuer: the Owner's
+// bounded B manifest or an authenticated installed Publisher must already
+// have supplied the exact one-effect request.
+export function buildMaintenanceBAdmissionEvidence({
+ request,approved,approvedBytes,issue,repositoryVisibility,ciPolicy,ciAuthorization,
+ preflight,installedSha,effect=null
+}={}){
+ const manifest=approved?.manifest;
+ const files=manifest?.allowFiles;
+ const requestId=typeof request?.requestId==='string'&&REQUEST_ID.test(request.requestId);
+ const expectedEffectKey=manifest&&request?.operation==='controller-update'
+  ?sha256(JSON.stringify({operation:request.operation,installedSha:manifest.installedSha,
+   targetSha:manifest.targetSha,manifest})):null;
+ const rawManifestMatch=Buffer.isBuffer(approvedBytes)&&
+  typeof request?.approvalManifestSha256==='string'&&
+  sha256(approvedBytes)===request.approvalManifestSha256;
+ const controllerFiles=Array.isArray(files)&&files.length>0&&files.length<=32&&
+  files.every(file=>file&&typeof file.path==='string'&&
+   (file.path==='config/operations.json'||/^controller\/[a-z][a-z0-9-]*\.mjs$/.test(file.path))&&
+   typeof file.sha256==='string'&&/^[a-f0-9]{64}$/.test(file.sha256));
+ const boundedPolicyMatch=manifest?.schema==='ZGMINI_PC_UPDATE_V1'&&
+  manifest.purpose==='pc-controller-maintenance'&&manifest.controllerOnlyInstall===true&&
+  manifest.approval?.grade==='B'&&manifest.approval.scope==='PC_CONTROL_CONTROLLER_UPDATE'&&
+  typeof manifest.approval.ref==='string'&&
+  /^https:\/\/github\.com\/ansqhd5774-Choi\/zgmini-pc-control\/pull\/[1-9]\d*$/.test(manifest.approval.ref)&&
+  manifest.selectiveSource?.schema==='ZGMINI_CONTROLLER_SELECTIVE_SOURCE_V1'&&
+  !Object.hasOwn(manifest,'infrastructureEvidence')&&controllerFiles;
+ const exactRequest=request?.operation==='controller-update'&&requestId&&
+  request.targetControllerSha===manifest?.targetSha&&rawManifestMatch;
+ const exactEffect=typeof expectedEffectKey==='string'&&
+  (!effect||effect.record?.key===expectedEffectKey);
+ const exactTarget=isSha(manifest?.installedSha)&&isSha(manifest?.targetSha)&&
+  manifest.targetSha===request?.targetControllerSha&&manifest.installedSha===installedSha;
+ const sourceHashMatch=rawManifestMatch&&manifest?.checks?.status==='PASS'&&
+  manifest.checks.targetSha===manifest.targetSha&&
+  manifest.checks.manifestSha256===manifestFingerprint(files??[]).sha256&&
+  controllerFiles;
+ const ownerRequested=repositoryVisibility==='PRIVATE'&&issue?.author?.login==='ansqhd5774-Choi';
+ const publisherAuthorized=Boolean(ciAuthorization)&&
+  ciPolicy?.enabled===true&&ciPolicy?.targetSha===manifest?.targetSha&&
+  ciPolicy?.installedSha===manifest?.installedSha&&
+  ciPolicy?.manifestSha256===request?.approvalManifestSha256;
+ const policyMatch=ownerRequested||publisherAuthorized;
+ const lockLeasePass=preflight?.installLock?.held===false&&
+  !preflight?.installLock?.recoveryRequired&&!preflight?.installedReadbackCode&&
+  !preflight?.ledgerReadbackCode&&!preflight?.lockReadbackCode&&!preflight?.ledger&&
+  installedShaFromStatus(preflight)===manifest?.installedSha;
+ const backupPlanMatch=manifest?.backup?.strategy==='VERSIONED_SNAPSHOT'&&
+  manifest.backup.rollback?.kind==='RESTORE_INSTALLED_SHA'&&
+  manifest.backup.rollback?.sha===manifest.installedSha;
+ const oneShot=effect?.created===true&&effect.record?.key===expectedEffectKey;
+ const receiptDurable=effect?.record?.schema==='ZGMINI_PC_MAINTENANCE_EFFECT_V1'&&
+  effect.record.key===expectedEffectKey&&effect.record.requestId===request?.requestId&&
+  effect.record.issueNumber===issue?.number&&effect.record.actor===issue?.author?.login;
+ return {class:'B',boundedPolicyMatch,exactRequest,exactEffect,exactTarget,sourceHashMatch,
+  policyMatch,lockLeasePass,backupPlanMatch,oneShot,receiptDurable};
 }
 
 function assertTrustedRoot(root){
