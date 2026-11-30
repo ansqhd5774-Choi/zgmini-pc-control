@@ -288,6 +288,13 @@ const TARGET3409='6b3c9c0ce77354d81babe4c9ea7785663c6c2cb4';
 const proof3409={issueNumber:3438,runId:45457196689,jobId:138669741465,
  runnerName:'zgmini-pc-03',resultPath:'results/45457196689-1-seat-3.json'};
 const REC3516='pc-update-c087fa10-88e2-42e3-bc60-c758ab93f0c1';
+const REC4938='pc-update-5424f3a8-03c6-49a3-9bf2-6257c0e84ed6';
+const TARGET4938='0323d47515b6be1687f3b93084461bd095554320';
+const BEFORE4938='15c109dcc2e64a9d2d443f50efc7fe4ce06ff807';
+const proof4938={issueNumber:4997,runId:46531761749,jobId:142247229981,
+ runnerName:'zgmini-pc-06',
+ resultPath:'results/pc-process-inventory-46531761749-1-operating.json',
+ resultSha256:'dddc18894360624c325609de89ef0e5079a9896aba3867d62f523f9ed4ae51db'};
 const TARGET3516='83679b013ac9a9820331d93311ec97e572b18e13';
 const proof3516={issueNumber:3528,runId:45579963186,jobId:139087219551,
  runnerName:'zgmini-pc-03',
@@ -316,6 +323,15 @@ export function fixedInstalledRecoveryCase(id){
   proofSourceBranch:'main',
   proofSourceSha:'8bd11c9a396e19e7881ce7d21cd52c3cb520f6e2',
   proof:proof3516,proofMode:'EXACT_W04_3516_OPERATING_INVENTORY',
+  allowUnchangedBaseline:true});
+ return null;
+  allowUnchangedBaseline:true});
+ if(id===REC4938)return Object.freeze({issueNumber:4938,postIssueNumber:4942,
+  targetSha:TARGET4938,postSourceBranch:'main',
+  postSourceSha:'728ec29988eb9da58ee232b8d800fc37bf075809',
+  proofSourceBranch:'main',
+  proofSourceSha:'24ca81484d621a8b0be17d91418c9668b4cae977',
+  proof:proof4938,proofMode:'EXACT_W04_4938_OPERATING_INVENTORY',
   allowUnchangedBaseline:true});
  return null;
 }
@@ -502,6 +518,103 @@ export function verify3516IndependentOperatingA({receipt,issue,run,job,cas,ledge
 }
 
 async function reconcileInstalledRecoveryFixed({id,source,g,before}){
+
+// #4938 original #4942 postcheck remains UNKNOWN (its public receipt was
+// SUMMARY_ONLY). The only separate current-state proof admitted here is the
+// exact owner-authenticated operating A observation pinned above. This does
+// not rewrite the historical postcheck or grant authority by itself.
+export function verify4938IndependentOperatingA({receipt,issue,run,job,cas,ledger,
+ targetSha,postIssueNumber,proofSourceSha,proofCase}={}){
+ if(!receipt||!issue||!run||!job||!cas||!ledger||!proofCase)return false;
+ let body;try{body=JSON.parse(issue.body);}catch{return false;}
+ const observed=receipt.w04938MaintenanceStatus;
+ const lineage=observed?.recoveryCas;
+ const expectedCas=['ledgerSha256','ownerSha256','markerSha256','backlogSha256',
+  'snapshotSha256','protectionSha256','writerSha256'];
+ const steps=job.steps?.filter(s=>
+  s.name==='Collect read-only runtime process snapshot on existing operating PC');
+ const runners=observed?.runtime?.runners;
+ const runnerNames=Array.from({length:6},(_,i)=>'zgmini-pc-0'+(i+1));
+ const runnerSet=Array.isArray(runners)&&runners.length===6&&
+  runnerNames.every(name=>runners.filter(x=>x?.name===name&&
+   x.registration==='SINGLE'&&x.status==='online'&&
+   x.routeLabelState==='MATCHED'&&typeof x.busy==='boolean').length===1)&&
+  runners.filter(x=>x.busy===true).length===1&&
+  runners.find(x=>x.name==='zgmini-pc-06')?.busy===true&&
+  runners.filter(x=>x.name!=='zgmini-pc-06').every(x=>x.busy===false);
+ return issue.number===4997&&issue.title==='pc-process-inventory-readonly'&&
+  issue.user?.login==='ansqhd5774-Choi'&&
+  body?.schema==='ZGMINI_PC_PROCESS_INVENTORY_REQUEST_V1'&&
+  body.operation==='process-inventory-readonly'&&body.role==='operating'&&
+  body.probe==='w04-4938-maintenance-status-readonly'&&
+  body.requestId==='5a9e4f83-1c72-4d0e-8b15-6f20d4a7c931'&&
+  receipt.requestId===body.requestId&&receipt.issueNumber===proofCase.issueNumber&&
+  run.id===proofCase.runId&&run.event==='issues'&&
+  run.head_sha===proofSourceSha&&run.status==='completed'&&run.conclusion==='success'&&
+  job.id===proofCase.jobId&&job.run_id===run.id&&
+  job.name==='operating-process-snapshot'&&job.runner_name===proofCase.runnerName&&
+  job.status==='completed'&&job.conclusion==='success'&&
+  Array.isArray(steps)&&steps.length===1&&steps[0].conclusion==='success'&&
+  receipt.schema==='ZGMINI_PC_PROCESS_INVENTORY_RESULT_V1'&&
+  receipt.runId===String(proofCase.runId)&&receipt.attempt==='1'&&
+  receipt.host==='PC'&&receipt.role==='operating'&&
+  receipt.runnerName===proofCase.runnerName&&
+  receipt.runnerLabel==='zgmini-pc-control'&&
+  receipt.status==='PASS'&&receipt.code==='W04_4938_STATUS_OBSERVED'&&
+  receipt.operationalWrites===0&&receipt.providerCalls===0&&
+  receipt.d1Writes===0&&receipt.automaticRetries===0&&
+  observed?.schema==='ZGMINI_W04_4938_MAINTENANCE_READONLY_V1'&&
+  observed.requestId===REC4938&&observed.status==='READ_ONLY_OBSERVED'&&
+  observed.actualControllerSha===targetSha&&observed.workflowState==='active'&&
+  observed.historicalRequest?.status==='RECOVERY_REQUIRED'&&
+  observed.historicalRequest?.code==='POSTCHECK_OUTCOME_UNKNOWN'&&
+  observed.historicalRequest?.phase==='RECOVERY_REQUIRED'&&
+  observed.historicalRequest?.firstFail==='POSTCHECK_PENDING'&&
+  observed.historicalRequest?.postIssueNumber===postIssueNumber&&
+  observed.recoveryEvidence?.leaseHeld===true&&
+  observed.recoveryEvidence?.recoveryRequired===true&&
+  observed.recoveryEvidence?.postIssueNumber===postIssueNumber&&
+  observed.recoveryEvidence?.backlog?.file==='PRESENT'&&
+  observed.recoveryEvidence?.backlog?.windows===1&&
+  observed.recoveryEvidence?.backlog?.openWindows===0&&
+  observed.recoveryEvidence?.backlog?.replayCount===0&&
+  observed.recoveryEvidence?.installLease?.directory==='PRESENT'&&
+  observed.recoveryEvidence?.installLease?.ownerFile==='PRESENT'&&
+  observed.recoveryEvidence?.installLease?.recoveryMarker==='PRESENT'&&
+  observed.recoveryEvidence?.installLease?.ownerMarkerMatch===true&&
+  observed.protectedStateUnchanged===true&&
+  observed.protectedDifferenceClass==='UNCHANGED'&&
+  lineage?.status==='LINEAGE_CORRELATED'&&
+  lineage.leaseLineageCorrelated===true&&lineage.ownerAlive===false&&
+  lineage.originalLedgerMatches===true&&lineage.ownerMarkerMatches===true&&
+  lineage.recoveryTimelineMatches===true&&lineage.recoveryEligible===false&&
+  Object.keys(cas).length===expectedCas.length&&
+  Object.keys(lineage.casDigests??{}).length===expectedCas.length&&
+  expectedCas.every(key=>/^[a-f0-9]{64}$/.test(cas[key]??'')&&
+   lineage.casDigests[key]===cas[key])&&
+  observed.backup?.status==='READ_ONLY_OBSERVED'&&
+  observed.backup?.snapshotHostMatchesLedger===true&&
+  observed.backup?.snapshotFilesVerified===true&&
+  observed.backup?.snapshotFileCount===84&&
+  observed.backup?.previousHostMatchesSnapshot===true&&
+  observed.backup?.snapshotSourceSha===BEFORE4938&&
+  observed.runtime?.state==='HEALTHY'&&
+  observed.runtime?.localControllerState==='HEALTHY'&&
+  observed.runtime?.maintenanceFilesVerified===true&&
+  observed.runtime?.controllerFilesVerified===true&&
+  observed.runtime?.workflowState==='active'&&
+  observed.runtime?.supervisor?.mode==='LISTENING'&&
+  observed.runtime?.supervisor?.identityVerified===true&&
+  observed.runtime?.supervisor?.ownerProcessAlive===true&&
+  observed.runtime?.supervisor?.heartbeatFresh===true&&
+  observed.runtime?.supervisor?.childrenVerified===true&&
+  observed.runtime?.supervisor?.childCount===6&&runnerSet&&
+  observed.backlogReconciled===true&&
+  Number.isFinite(Date.parse(receipt.observedAtUtc))&&
+  Number.isFinite(Date.parse(ledger.updatedAt))&&
+  Date.parse(receipt.observedAtUtc)>Date.parse(ledger.updatedAt);
+}
+
  const fixed=fixedInstalledRecoveryCase(id);
  need(fixed!==null,'INSTALLED_RECOVERY_SCOPE_NOT_ALLOWED');
  const targetSha=fixed.targetSha,proofCase=fixed.proof;
@@ -643,6 +756,7 @@ async function reconcileInstalledRecoveryFixed({id,source,g,before}){
  const evidenceIssue=github('issues/'+proofCase.issueNumber);
  let evidenceBody;try{evidenceBody=JSON.parse(evidenceIssue.body);}catch{}
  const inventory3516=fixed.proofMode==='EXACT_W04_3516_OPERATING_INVENTORY';
+ const inventory4938=fixed.proofMode==='EXACT_W04_4938_OPERATING_INVENTORY';
  const run=github('actions/runs/'+proofCase.runId);
  const job=github('actions/jobs/'+proofCase.jobId);
  const oldStep=job.steps?.filter(s=>s.name==='Execute fixed host allowlist entry');
@@ -679,7 +793,12 @@ async function reconcileInstalledRecoveryFixed({id,source,g,before}){
    receipt,issue:evidenceIssue,run,job,cas,ledger,targetSha,
    postIssueNumber:fixed.postIssueNumber,
    proofSourceSha:fixed.proofSourceSha,proofCase});
- const success=postExact&&(inventory3516?newInventorySuccess:oldCoreSuccess);
+ const new4938InventorySuccess=inventory4938&&
+  verify4938IndependentOperatingA({receipt,issue:evidenceIssue,run,job,cas,ledger,
+   targetSha,postIssueNumber:fixed.postIssueNumber,
+   proofSourceSha:fixed.proofSourceSha,proofCase});
+ const success=postExact&&(inventory3516?newInventorySuccess:
+  inventory4938?new4938InventorySuccess:oldCoreSuccess);
  // Existing maintainer source/issue/Controller path already validated by
  // the original independent inspection; never infer six Runner API states
  // from a 403 or substitute new A success for the missing #2965 result.
