@@ -494,6 +494,6 @@ export async function main(args=process.argv.slice(2)){
  }
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
- try{const r=await main();console.log(JSON.stringify(r));if(!['PASS','PREPARED','UPGRADE_PREPARED'].includes(r.status))process.exitCode=1;}
+ try{const r=await main();console.log(JSON.stringify(r));if(!['PASS','PREPARED','UPGRADE_PREPARED','COMPLETE','INCOMPLETE'].includes(r.status))process.exitCode=1;}
  catch(e){console.log(JSON.stringify({status:'BLOCKED',code:e.code??'INSTALL_ENVIRONMENT_ERROR',...(Array.isArray(e.details?.activeMarkers)?{activeMarkers:e.details.activeMarkers}:{}),...(e.details?.controllerInstallLease?{controllerInstallLease:e.details.controllerInstallLease}:{})}));process.exitCode=1;}
 }
