@@ -36,35 +36,34 @@ function render(pathValue,aces){
  return pathValue+' '+aces[0]+'\r\n'
   +aces.slice(1).map(ace=>' '.repeat(pathValue.length+1)+ace+'\r\n').join('');
 }
-function fakeSpawn({root,startup,boundary,dirs,mutateTree,mutateBoundary,mutateStartup,missingObject,wrongSid,wrongOwner}){
+function fakeSpawn({root,startup,boundary,dirs,mutateTree,mutateBoundary,mutateStartup,missingObject,wrongSid,wrongOwner,ambiguousWhoami,sidCollision,driftTreeDacl}){
+ let treeReads=0;
  return (exe,args,options)=>{
   assert.equal(options.encoding,'utf8');
   assert.equal(options.windowsHide,true);
   if(exe.endsWith('whoami.exe')){
-   return 'USER NAME SID\r\nPC\\c06 '+(wrongSid?'S-1-5-21-1-2-3-4':SID)+'\r\n';
+   const sid=wrongSid?'S-1-5-21-1-2-3-4':sidCollision?SID+'-999':SID;
+   const rows='PC\\c06 '+sid+'\r\n';
+   return 'USER NAME SID\r\n'+rows+(ambiguousWhoami?rows:'');
   }
-  if(exe.endsWith('cmd.exe')){
-   const command=args[2];
-   const match=command.match(/"([^"]+)"\s*$/);
-   assert.ok(match,command);
-   const parent=match[1];
-   const rows=fs.readdirSync(parent).map(name=>{
-    const target=path.join(parent,name);
-    const owner=wrongOwner&&path.resolve(target)===path.resolve(root)?'NT AUTHORITY\\SYSTEM':'PC\\c06';
-    return '11/30/2026  01:00 AM    <DIR>          '+owner+' '+name+'\r\n';
-   }).join('');
-   return ' Directory of '+parent+'\r\n'+rows;
+  if(exe.endsWith('cscript.exe')){
+   const target=args[2];
+   assert.ok(fs.existsSync(target),target);
+   return 'OWNER_SID='+(wrongOwner&&path.resolve(target)===path.resolve(root)?'S-1-5-18':SID)+'\r\n';
   }
   assert.ok(exe.endsWith('icacls.exe'));
   const target=args[0];
   if(args.includes('/T')){
+   treeReads++;
    const rows=walk(root);
    let output='';
    for(const item of rows){
     if(missingObject&&item.path===missingObject)continue;
     const aces=item.directory?MAINTENANCE_ACL_EXPECTED_RULES.maintenanceDirectory.aces:
      MAINTENANCE_ACL_EXPECTED_RULES.maintenanceFile.aces;
-    const selected=mutateTree?mutateTree(item,aces):aces;
+    let selected=mutateTree?mutateTree(item,aces):aces;
+    if(driftTreeDacl&&treeReads>1&&item.path===path.resolve(root,'tools','maintenance-agent.mjs'))
+     selected=[selected[0],'PC\\c06:(I)(M)'];
     output+=render(item.path,selected);
    }
    return output;
@@ -168,6 +167,23 @@ test('maintenance and Startup owners must remain the approved PC c06 account',()
  assert.equal(result.aclVerified,false);
 }));
 
+
+test('whoami output must contain exactly one matching account and SID row',()=>fixture(x=>{
+ const result=inspect({...x,ambiguousWhoami:true});
+ assert.equal(result.status,'ACL_POLICY_MISMATCH');
+ assert.equal(result.reason,'CURRENT_USER_SID_MISMATCH');
+ assert.equal(result.aclVerified,false);
+}));
+test('SID suffix collisions are rejected',()=>fixture(x=>{
+ const result=inspect({...x,sidCollision:true});
+ assert.equal(result.status,'ACL_POLICY_MISMATCH');
+ assert.equal(result.reason,'CURRENT_USER_SID_MISMATCH');
+}));
+test('tree DACL changes during the observation window are rejected',()=>fixture(x=>{
+ const result=inspect({...x,driftTreeDacl:true});
+ assert.equal(result.status,'ACL_POLICY_MISMATCH');
+ assert.equal(result.reason,'ACL_TREE_DACL_CHANGED_DURING_OBSERVATION');
+}));
 test('failed ACL query never returns verified status',()=>fixture(x=>{
  const result=inspectApprovedMaintenanceAcl({rootPath:x.root,startupPath:x.startup,platform:'win32',
   spawn:()=>{throw Error('access denied');},io:fs});
