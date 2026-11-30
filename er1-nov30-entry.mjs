@@ -22,10 +22,16 @@ const err=code=>{throw Error(code)};
 const code=e=>/^NOV30_[A-Z0-9_]+$/.test(String(e?.message))?e.message:'NOV30_ENTRY_UNEXPECTED_STOP';
 
 export function validateRequest(event,env){
+  const privateRepository=event?.repository?.private===true;
+  const publicOwner=event?.repository?.private===false&&
+    event?.repository?.full_name===REPO&&event?.repository?.id===1442936296&&
+    event?.repository?.owner?.id===327938088&&event?.sender?.id===327938088&&
+    event?.issue?.user?.id===327938088&&env?.GITHUB_REF==='refs/heads/main';
   if(env.GITHUB_REPOSITORY!==REPO||env.GITHUB_ACTOR!==OWNER||
     env.GITHUB_EVENT_NAME!=='issues'||env.GITHUB_EVENT_ACTION!=='opened'||
-    event?.action!=='opened'||event?.issue?.user?.login!==OWNER||
-    event?.issue?.title!==ISSUE_TITLE||
+    event?.action!=='opened'||event?.repository?.full_name!==REPO||
+    !(privateRepository||publicOwner)||(publicOwner&&event?.sender?.login!==OWNER)||
+    event?.issue?.user?.login!==OWNER||event?.issue?.title!==ISSUE_TITLE||
     !event.issue.labels?.some(x=>x.name===ISSUE_LABEL))err('NOV30_ISSUE_NOT_APPROVED');
   let r;try{r=JSON.parse(event.issue.body)}catch{err('NOV30_ISSUE_BODY_INVALID')}
   if(Object.keys(r).sort().join('|')!==[
