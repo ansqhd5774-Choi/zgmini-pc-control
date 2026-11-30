@@ -322,8 +322,6 @@ export function fixedInstalledRecoveryCase(id){
   proofSourceSha:'8bd11c9a396e19e7881ce7d21cd52c3cb520f6e2',
   proof:proof3516,proofMode:'EXACT_W04_3516_OPERATING_INVENTORY',
   allowUnchangedBaseline:true});
- return null;
-  allowUnchangedBaseline:true});
  if(id===REC4938)return Object.freeze({issueNumber:4938,postIssueNumber:4942,
   targetSha:TARGET4938,postSourceBranch:'main',
   postSourceSha:'728ec29988eb9da58ee232b8d800fc37bf075809',
