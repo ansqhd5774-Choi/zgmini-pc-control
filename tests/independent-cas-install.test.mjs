@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {validateInstallApproval,validateRemoteRefreshApproval,installSourceFiles,main,summarizeReadyPreimageDigests,findActiveIndependentCasTransitionMarkers,independentCasTransitionMarkers,summarizeControllerInstallLease,summarizeIndependentCasReadOnlyObservation} from '../tools/independent-cas-install.mjs';
-import {classifyPreflightOutcome,postOnceOrReconcile} from '../tools/independent-cas-refresh-preflight-report.mjs';
+import {classifyPreflightOutcome,validateResult,postOnceOrReconcile} from '../tools/independent-cas-refresh-preflight-report.mjs';
 const good=()=>({schema:'ZGMINI_INDEPENDENT_CAS_INSTALL_V1',approved:true,scope:'OPERATOR_WATCHDOG_CAS_READONLY_WITH_ONE_GUARDIAN_ROTATION',sourceSha:'a'.repeat(40),preimageManifestSha256:'b'.repeat(64),preimageSourceSha256:'c'.repeat(64),receiptPathAclSha256:'d'.repeat(64),requestId:'12345678-1234-4234-8234-123456789abc',files:Object.fromEntries(installSourceFiles.map(p=>[p,'e'.repeat(64)]))});
 test('ready preimage digests reuse the exact manifest and Watchdog byte snapshots',()=>{
  const manifestBytes=Buffer.from('{"sha256":"placeholder"}\n');
@@ -165,7 +165,7 @@ const fallbackSource=refreshWorkflowSource.slice(fallbackStart,refreshWorkflowSo
 function preflightEvent(){
  const request={schema:'ZGMINI_INDEPENDENT_CAS_REFRESH_PREFLIGHT_V1',
   operation:'writer-bundle-refresh-preimage-readonly',
-  requestId:'12345678-1234-4234-8234-123456789abc'};
+  operation:'writer-bundle-refresh-preimage-readonly',requestId:'12345678-1234-4234-8234-123456789abc'};
  return {event:{action:'opened',
   repository:{full_name:'ansqhd5774-Choi/zgmini-pc-control',id:1442936296,
    owner:{id:327938088},private:false},
@@ -194,6 +194,48 @@ test('approved read-only refresh preflight admits only the owner issue on one of
  ]){
   const bad=preflightEvent();mutate(bad);assert.equal(validateRefreshPreflightEvent(bad),null);
  }
+});
+
+test('owner-only read-only observation request is admitted with a separate non-install operation',()=>{
+ const x=preflightEvent();
+ const request=JSON.parse(x.event.issue.body);
+ request.operation='independent-cas-read-only-observation';
+ x.event.issue.body=JSON.stringify(request);
+ assert.deepEqual(validateRefreshPreflightEvent(x),{
+  operation:'independent-cas-read-only-observation',
+  requestId:'12345678-1234-4234-8234-123456789abc',
+  issueNumber:99,runnerName:'zgmini-pc-05'
+ });
+ request.operation='unapproved-operation';
+ x.event.issue.body=JSON.stringify(request);
+ assert.equal(validateRefreshPreflightEvent(x),null);
+});
+
+test('read-only operational receipt accepts only bounded diagnostic data and no authority',()=>{
+ const request={schema:'ZGMINI_INDEPENDENT_CAS_REFRESH_PREFLIGHT_V1',
+  operation:'independent-cas-read-only-observation',
+  requestId:'12345678-1234-4234-8234-123456789abc'};
+ const event={issue:{number:99}};
+ const read={status:'READ',sha256:'a'.repeat(64),size:100};
+ const result={
+  schema:'ZGMINI_INDEPENDENT_CAS_READ_ONLY_OBSERVATION_V1',
+  status:'COMPLETE',observationOnly:true,executionAuthorized:false,installationAuthorized:false,
+  activeMarkers:['PAUSE'],
+  controllerInstallLease:{state:'HELD',ownerProcess:'DEAD',recoveryMarker:'PRESENT'},
+  files:{manifest:read,watchdog:read,startup:read,
+   bundle:Object.fromEntries(currentWriterCasFiles.map(path=>[path,read])),
+   receiptAcl:{status:'OBSERVED',sha256:'b'.repeat(64)}},
+  checks:{manifestReadable:true,watchdogReadable:true,startupReadable:true,bundleReadable:true,
+   watchdogMatchesManifest:true,startupMatchesManifest:true,bundleMatchesManifest:true,receiptAclMatchesManifest:true},
+  expectedRunnerName:'zgmini-pc-05',preflightRequestId:request.requestId,preflightIssueNumber:99
+ };
+ assert.equal(validateResult(result,request,event),result);
+ assert.deepEqual(classifyPreflightOutcome({jobResult:'success',payload:result}),
+  {status:'OBSERVED',code:'READ_ONLY_OBSERVATION_COMPLETE'});
+ assert.throws(()=>validateResult({...result,installationAuthorized:true},request,event),
+  /READ_ONLY_OBSERVATION_RESULT_INVALID/);
+ assert.throws(()=>validateResult({...result,activeMarkers:['C:/secret/path']},request,event),
+  /READ_ONLY_OBSERVATION_RESULT_INVALID/);
 });
 
 test('receipt delivery uses event and preflight-result identity without duplicate runner env checks',()=>{
