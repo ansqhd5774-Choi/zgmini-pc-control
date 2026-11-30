@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {validateInstallApproval,validateRemoteRefreshApproval,installSourceFiles,main,summarizeReadyPreimageDigests,findActiveIndependentCasTransitionMarkers,independentCasTransitionMarkers,summarizeControllerInstallLease} from '../tools/independent-cas-install.mjs';
+import {validateInstallApproval,validateRemoteRefreshApproval,installSourceFiles,main,summarizeReadyPreimageDigests,findActiveIndependentCasTransitionMarkers,independentCasTransitionMarkers,summarizeControllerInstallLease,summarizeIndependentCasReadOnlyObservation} from '../tools/independent-cas-install.mjs';
 import {classifyPreflightOutcome,postOnceOrReconcile} from '../tools/independent-cas-refresh-preflight-report.mjs';
 const good=()=>({schema:'ZGMINI_INDEPENDENT_CAS_INSTALL_V1',approved:true,scope:'OPERATOR_WATCHDOG_CAS_READONLY_WITH_ONE_GUARDIAN_ROTATION',sourceSha:'a'.repeat(40),preimageManifestSha256:'b'.repeat(64),preimageSourceSha256:'c'.repeat(64),receiptPathAclSha256:'d'.repeat(64),requestId:'12345678-1234-4234-8234-123456789abc',files:Object.fromEntries(installSourceFiles.map(p=>[p,'e'.repeat(64)]))});
 test('ready preimage digests reuse the exact manifest and Watchdog byte snapshots',()=>{
@@ -346,4 +346,45 @@ test('hosted reporter fallback accepts the exact read-only preflight request sch
 test('16-module refresh approval source contract includes the exact preflight workflow and reporter',()=>{
  assert.ok(installSourceFiles.includes('tools/independent-cas-refresh-preflight-report.mjs'));
  assert.ok(installSourceFiles.includes('.github/workflows/pc-independent-cas-refresh-preflight.yml'));
+});
+
+
+test('read-only observation remains available with active transition markers and DEAD recovery lease',()=>{
+ const result=summarizeIndependentCasReadOnlyObservation({
+  activeMarkers:['PAUSE','CONTROLLER_INSTALL_LEASE','UNKNOWN_PATH'],
+  controllerInstallLease:{state:'HELD',ownerProcess:'DEAD',recoveryMarker:'PRESENT'},
+  files:{manifest:{status:'READ',sha256:'a'.repeat(64)}},
+  checks:{manifestReadable:true,bundleMatchesManifest:false}
+ });
+ assert.equal(result.schema,'ZGMINI_INDEPENDENT_CAS_READ_ONLY_OBSERVATION_V1');
+ assert.equal(result.status,'INCOMPLETE');
+ assert.deepEqual(result.activeMarkers,['PAUSE','CONTROLLER_INSTALL_LEASE']);
+ assert.deepEqual(result.controllerInstallLease,
+  {state:'HELD',ownerProcess:'DEAD',recoveryMarker:'PRESENT'});
+ assert.equal(result.executionAuthorized,false);
+ assert.equal(result.installationAuthorized,false);
+});
+
+test('complete read-only observation never becomes installation readiness or authorization',()=>{
+ const result=summarizeIndependentCasReadOnlyObservation({
+  activeMarkers:['DRAIN'],
+  controllerInstallLease:{state:'HELD',ownerProcess:'ALIVE',recoveryMarker:'ABSENT'},
+  files:{manifest:{status:'READ'},bundle:{module:{status:'READ'}}},
+  checks:{manifestReadable:true,bundleReadable:true,hashesStable:true}
+ });
+ assert.equal(result.status,'COMPLETE');
+ assert.deepEqual(result.activeMarkers,['DRAIN']);
+ assert.equal(result.controllerInstallLease.state,'HELD');
+ assert.equal(result.executionAuthorized,false);
+ assert.equal(result.installationAuthorized,false);
+});
+
+test('unknown lease state is reduced to bounded UNVERIFIED diagnostic data',()=>{
+ const result=summarizeIndependentCasReadOnlyObservation({
+  controllerInstallLease:{state:'RECLAIMED',ownerProcess:'pid-123',recoveryMarker:'REMOVED'},
+  checks:{readable:true}
+ });
+ assert.deepEqual(result.controllerInstallLease,
+  {state:'UNVERIFIED',ownerProcess:'UNKNOWN',recoveryMarker:'UNKNOWN'});
+ assert.equal(result.status,'COMPLETE');
 });
