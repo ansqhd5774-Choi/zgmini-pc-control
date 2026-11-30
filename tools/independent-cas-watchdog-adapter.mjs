@@ -20,6 +20,8 @@ export function classifyIndependentCasReceipt({receipt,request,issueNumber}={}){
     !['RUNNING','PASS','UNKNOWN','BLOCKED'].includes(receipt.status))
   return safe('BLOCKED','RECEIPT_IDENTITY_MISMATCH');
  if(receipt.status==='RUNNING')return safe('UNKNOWN','INTERRUPTED_REQUEST_REQUIRES_RECONCILIATION');
+ if(Object.hasOwn(receipt,'observation')&&!validObservationForRequest(request,receipt.observation))
+  return safe('BLOCKED','RECEIPT_OPERATION_OBSERVATION_MISMATCH');
  return safe('EXISTING','DO_NOT_REEXECUTE');
 }
 export function makeIndependentCasReceipt({request,issueNumber,status,code,at,observation}={}){
