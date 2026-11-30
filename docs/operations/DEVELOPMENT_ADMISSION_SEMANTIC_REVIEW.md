@@ -115,7 +115,7 @@ No mixed Job reviewed here was identified as a global general-development gate. 
 
 ## F. Current Main re-audit — 2026-12-01
 
-Exact current Main baseline: `0e23591e01037a0a6a5e3806c2589ada1b5e717a`.
+Workflow inventory source baseline: `0e23591e01037a0a6a5e3806c2589ada1b5e717a` (the Main tree used for the 80/99 source re-audit; subsequent commits in this documentation pass did not alter the workflow inventory).
 
 - Workflow files / top-level Jobs: **80 / 99**.
 - Jobs with `repository.private == true`: **51**, of which **35 Mixed** and **16 Private-only**.
