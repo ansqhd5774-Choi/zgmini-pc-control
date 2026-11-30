@@ -276,3 +276,30 @@ test('historical checkout without approved config match cannot expose Credit R2 
   git:(cwd,args)=>args[0]==='rev-parse'?'b'.repeat(40):''});
  assert.equal(r.historicalCheckoutCandidate.creditR2Module,undefined);
 });
+
+for(const extension of ['ps1','js']){
+ test(`read-only Core Task trace follows a fixed ${extension} launcher into the approved checkout`,t=>{
+  const f=fixture(t);
+  f.put('start.cmd',extension==='ps1'
+   ? 'powershell.exe -NoProfile -File launch.ps1'
+   : 'wscript.exe launch.js');
+  f.put('launch.'+extension,
+   'var next = "node projects/pilot/scripts/pc-writer/local-cycle.mjs";');
+  const seen=[];
+  const result=inspectPcSource({dataRoot:f.dataRoot,
+   coreTaskXml:`<Task><Actions><Exec><Command>${extension==='ps1'?'powershell.exe':'wscript.exe'}</Command><Arguments>${extension==='ps1'?'-NoProfile -File launch.ps1':'launch.js'}</Arguments></Exec></Actions></Task>`,
+   git:(cwd,args)=>{
+    seen.push(args);
+    assert.equal(cwd.toLowerCase(),fs.realpathSync.native(path.join(f.root,'projects/pilot')).toLowerCase());
+    return args[0]==='rev-parse'?'a'.repeat(40)+'\\n':'';
+   }});
+  assert.equal(result.sourceResolved,true,JSON.stringify({extension,code:result.code,launchers:result.tracedLaunchers}));
+  assert.equal(result.sourceRoot,'projects/pilot');
+  assert.equal(result.sourceHead,'a'.repeat(40));
+  assert.equal(result.tracedLaunchers.some(x=>x.path==='launch.'+extension),true);
+  assert.equal(seen.length,2);
+  assert.equal(result.providerCalls,0);assert.equal(result.d1Writes,0);assert.equal(result.sqliteOpened,false);
+  assert.equal(fs.readFileSync(path.join(f.root,'launch.'+extension),'utf8'),
+   'var next = "node projects/pilot/scripts/pc-writer/local-cycle.mjs";');
+ });
+}
