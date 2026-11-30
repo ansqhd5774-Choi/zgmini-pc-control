@@ -1,12 +1,12 @@
 # Development Admission Semantic Review — Mixed and Private-only Jobs
 
 Audit date: 2026-12-01 KST  
-Workflow source digest (SHA256): `6f694e4d39389bd9f92b798a12929ab3e97b1f86f1ca322e9703d60e46d953de`
+Audited Main commit: `0d9d4484027c903895c37e0008c7c23f1fd2a0eb`
 Repository: `ansqhd5774-Choi/zgmini-pc-control` (Public)
 
 ## Scope and result
 
-This review examines the 35 mixed Private/Public Jobs and the 16 Private-only Jobs in the current 80-workflow / 99-Job inventory. It asks whether each gate blocks ordinary source development, whether its Public branch is protected by equivalent identity/provenance validation, and whether a Private-only restriction protects a specific privileged or sensitive operation.
+This review examines the 35 mixed Private/Public Jobs and the 16 Private-only Jobs in the current 82-workflow / 102-Job inventory. It asks whether each gate blocks ordinary source development, whether its Public branch is protected by equivalent identity/provenance validation, and whether a Private-only restriction protects a specific privileged or sensitive operation.
 
 **Result:** no confirmed mixed Job acts as a global prerequisite for ordinary source development or standard GitHub-hosted source CI. The mixed Public paths are generally scoped Owner diagnostics, failure intake, or fixed/approved one-shot operations. The 16 Private-only Jobs protect host-local observers, sensitive evidence, or privileged B effects. Do not remove those restrictions in bulk.
 
@@ -115,9 +115,12 @@ No mixed Job reviewed here was identified as a global general-development gate. 
 
 ## F. Current Main re-audit — 2026-12-01
 
-Exact current Main baseline: `0e23591e01037a0a6a5e3806c2589ada1b5e717a`.
+Exact current Main baseline: `0d9d4484027c903895c37e0008c7c23f1fd2a0eb`.
 
-- Workflow files / top-level Jobs: **80 / 99**.
+- Workflow files / top-level Jobs: **82 / 102**.
+- Public-only guard Jobs: **32**; Jobs without either Private predicate: **19**.
+- Total Jobs without `repository.private == true`: **51**.
+- Self-hosted Jobs: **54**.
 - Jobs with `repository.private == true`: **51**, of which **35 Mixed** and **16 Private-only**.
 - Private predicate occurrences: **55** across **39** workflow files.
 - Mixed Jobs: **34 self-hosted Windows jobs** and **1 GitHub-hosted Ubuntu job**.
@@ -139,6 +142,15 @@ These two Jobs change the inventory denominator, not the existing Private-only o
 ### Read-only PC work versus repository writes
 
 “Read-only” in these workflows describes the operating-PC/data effect, not zero writes to GitHub. The host inventory, volume identity and process inventory paths use `uploadResultPairAtomic` to create a sanitized JSON/TXT evidence pair in the repository and may post a bounded Issue comment. This explains their explicit `contents: write` / `issues: write` permissions. Their PC effect counters remain `operationalWrites=0`, `providerCalls=0`, `d1Writes=0`; this is not a claim that the GitHub evidence publication is write-free. Preserve the distinction in future reports and permission reviews.
+
+### Current Main hosted Independent CAS workflows
+
+Two additional Main workflows account for the increase to 82 workflows / 102 Jobs:
+
+- `independent-cas-main-candidate.yml / publish-candidate`: GitHub-hosted Ubuntu. It accepts only completed successful Main push runs from the fixed repository and head repository, first attempt; it builds/publishes a bounded deduplicated candidate through `tools/independent-cas-candidate-publish.mjs`. Its `issues: write` permission is a bounded GitHub candidate/receipt effect, not a self-hosted PC route.
+- `independent-cas-main-intake-regression.yml / regression`: GitHub-hosted Ubuntu source/Intake regression on pushes to Main. It runs test suites and is not a PC execution path or a pre-merge admission gate.
+
+These Jobs do not change the existing Private-only or Mixed disposition counts. They add one Public-guard hosted observer and one Job with no Private predicate.
 
 ### P2 negative-contract coverage
 
