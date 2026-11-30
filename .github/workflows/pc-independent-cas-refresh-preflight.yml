@@ -74,12 +74,70 @@ jobs:
       issues: write
     steps:
       - name: Pin the same source revision on a hosted runner
+        id: source
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: ansqhd5774-Choi/zgmini-pc-control
           ref: ${{ github.sha }}
           fetch-depth: 1
           persist-credentials: false
+      - name: Publish a bounded UNKNOWN receipt if trusted reporter checkout fails
+        if: always() && steps.source.outcome != 'success'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const fail = code => { throw new Error(code); };
+          const event = JSON.parse(fs.readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8'));
+          const owner = 'ansqhd5774-Choi';
+          const repo = 'zgmini-pc-control';
+          const requestBody = typeof event.issue?.body === 'string' ? event.issue.body : '';
+          let request;
+          try { request = JSON.parse(requestBody); } catch { fail('UNKNOWN_RECEIPT_EVENT_INVALID'); }
+          const exactKeys = request && typeof request === 'object' && !Array.isArray(request) &&
+            JSON.stringify(Object.keys(request).sort()) === JSON.stringify(['operation','requestId','schema']);
+          if (event.action !== 'opened' || event.repository?.full_name !== owner + '/' + repo ||
+              event.repository?.id !== 1442936296 || event.repository?.owner?.id !== 327938088 ||
+              event.repository?.private !== false || event.sender?.login !== owner ||
+              event.sender?.id !== 327938088 || event.issue?.user?.login !== owner ||
+              event.issue?.user?.id !== 327938088 || event.issue?.title !== 'pc-independent-cas-refresh-preimage' ||
+              event.issue?.pull_request != null ||
+              !event.issue?.labels?.some(x => x?.name === 'pc-maintenance') ||
+              !exactKeys || request.schema !== 'ZGMINI_INDEPENDENT_CAS_REFRESH_V1' ||
+              request.operation !== 'writer-bundle-refresh-preimage-readonly' ||
+              !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(request.requestId ?? '') ||
+              !Number.isSafeInteger(event.issue.number) || event.issue.number < 1) {
+            fail('UNKNOWN_RECEIPT_EVENT_INVALID');
+          }
+          const marker = '<!-- independent-cas-refresh-preflight:' + request.requestId + ' -->';
+          const api = 'https://api.github.com/repos/' + owner + '/' + repo + '/issues/' + event.issue.number + '/comments?per_page=100';
+          const headers = { 'Accept':'application/vnd.github+json', 'Authorization':'Bearer ' + process.env.GITHUB_TOKEN,
+            'X-GitHub-Api-Version':'2022-11-28' };
+          const findExisting = async () => {
+            const response = await fetch(api, { headers });
+            if (!response.ok) throw new Error('UNKNOWN_RECEIPT_LOOKUP_FAILED');
+            const comments = await response.json();
+            return comments.some(x => typeof x.body === 'string' && x.body.includes(marker));
+          };
+          if (await findExisting()) {
+            console.log('UNKNOWN_RECEIPT_ALREADY_EXISTS');
+          } else {
+            const body = [marker, 'Independent operational Runner 16-module refresh preflight — UNKNOWN',
+              'The trusted hosted reporter source could not be checked out. No PASS is asserted; no install or Writer authorization is granted.',
+              '```json',
+              JSON.stringify({ schema:'ZGMINI_INDEPENDENT_CAS_REFRESH_PREFLIGHT_V1', requestId:request.requestId,
+                issueNumber:event.issue.number, status:'UNKNOWN', code:'HOSTED_REPORTER_SOURCE_CHECKOUT_FAILED',
+                retryAuthorized:false, executionAuthorized:false, installationAuthorized:false }, null, 2),
+              '```'].join(String.fromCharCode(10));
+            const response = await fetch(api, { method:'POST', headers:{...headers,'Content-Type':'application/json'},
+              body:JSON.stringify({ body }) });
+            if (!response.ok) {
+              if (await findExisting()) console.log('UNKNOWN_RECEIPT_RECONCILED');
+              else throw new Error('UNKNOWN_RECEIPT_DELIVERY_UNCONFIRMED');
+            } else console.log('UNKNOWN_RECEIPT_POSTED');
+          }
+          NODE
       - name: Use the pinned Node runtime
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
