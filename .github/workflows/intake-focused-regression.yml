@@ -24,6 +24,8 @@ jobs:
         run: node --test --test-concurrency=1 tests/ci-public-owner-submission-scope.test.mjs tests/maintenance-request.test.mjs tests/ci-approval-github-ci-evidence.test.mjs tests/ci-approval-approval-source-integrity.test.mjs tests/ci-approval-pinned-manifest-scope.test.mjs tests/ci-approval-controller-candidate-review.test.mjs
       - name: Run maintenance preflight regression
         run: node --test tests/maintenance-preflight-readonly.test.mjs
+      - name: Run fixed installed recovery contracts
+        run: node --test --test-concurrency=1 tests/maintenance-recovery.test.mjs
       - name: Run independent CAS install, upgrade and Controller B observer regression
         run: node --test tests/independent-cas-install.test.mjs tests/independent-controller-b-observation.test.mjs
       - name: Create regression evidence summary
