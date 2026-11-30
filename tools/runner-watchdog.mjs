@@ -720,7 +720,8 @@ export async function main(){
    write(path.join(home,'INDEPENDENT_CAS_STATUS.json'),{
     at:new Date().toISOString(),status:result.status,code:result.code,
     executionAuthorized:false,issueNumber:result.issueNumber??null,
-    requestId:result.requestId??null,reportTransfer
+    requestId:result.requestId??null,reportTransfer,
+    recoveryPlan:result.recoveryPlan??null,incident:result.incident??null
    });
   }catch{
    write(path.join(home,'INDEPENDENT_CAS_STATUS.json'),{
