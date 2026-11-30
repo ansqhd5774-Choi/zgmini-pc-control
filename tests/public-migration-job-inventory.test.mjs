@@ -96,7 +96,7 @@ test('current Main migration baseline includes every workflow and every top-leve
 
 test('development admission matrix matches every current Main workflow Job', () => {
   const matrix = fs.readFileSync(new URL('../docs/operations/DEVELOPMENT_ADMISSION_JOB_INVENTORY.md', import.meta.url), 'utf8');
-  const lines = matrix.split(/\\r?\\n/).filter(line => line.startsWith('| `') && line.includes('| `'));
+  const lines = matrix.split(/\r?\n/).filter(line => line.startsWith('| `') && line.includes('| `'));
   const entries = new Map();
   const duplicate = [];
   for (const line of lines) {
