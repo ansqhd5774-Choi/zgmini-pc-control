@@ -12,7 +12,7 @@ jobs:
     outputs:
       preflight_json: ${{ steps.export.outputs.preflight_json }}
       checkout_outcome: ${{ steps.checkout.outcome }}
-      preflight_outcome: ${{ steps.preflight.outcome }}
+      preflight_outcome: ${{ (steps.preflight-observe.outcome != 'skipped' && steps.preflight-observe.outcome || steps.preflight-refresh.outcome) }}
     permissions:
       contents: read
     if: >-
@@ -47,8 +47,8 @@ jobs:
           fetch-depth: 1
           persist-credentials: false
       - name: Read exact 16-module, INSTALL, Watchdog and ACL preimage
-        id: preflight
-        if: steps.checkout.outcome == 'success'
+        id: preflight-refresh
+        if: steps.checkout.outcome == 'success' && contains(github.event.issue.body, 'writer-bundle-refresh-preimage-readonly')
         env:
           GITHUB_EVENT_ACTION: ${{ github.event.action }}
         run: >-
@@ -56,14 +56,24 @@ jobs:
           "%GITHUB_WORKSPACE%\refresh-preflight-source\tools\independent-cas-install.mjs"
           --prepare-writer-refresh
           > "%RUNNER_TEMP%\independent-cas-refresh-preflight.json"
+      - name: Observe installed Controller, Writer A, Lease and transition markers without mutation
+        id: preflight-observe
+        if: steps.checkout.outcome == 'success' && contains(github.event.issue.body, 'independent-cas-read-only-observation')
+        env:
+          GITHUB_EVENT_ACTION: ${{ github.event.action }}
+        run: >-
+          "E:\ZGmini\runtime\node.exe"
+          "%GITHUB_WORKSPACE%\refresh-preflight-source\tools\independent-cas-install.mjs"
+          --observe
+          > "%RUNNER_TEMP%\independent-cas-refresh-preflight.json"
       - name: Export bounded success or failure status for hosted receipt delivery
         id: export
         if: always() && steps.checkout.outcome == 'success'
         env:
-          PREFLIGHT_STEP_OUTCOME: ${{ steps.preflight.outcome }}
+          PREFLIGHT_STEP_OUTCOME: ${{ steps.preflight-observe.outcome != 'skipped' && steps.preflight-observe.outcome || steps.preflight-refresh.outcome }}
         run: >-
           "E:\ZGmini\runtime\node.exe" -e
-          "const fs=require('node:fs'),path=require('node:path');const p=path.join(process.env.RUNNER_TEMP,'independent-cas-refresh-preflight.json');let v={status:'BLOCKED',code:'PREFLIGHT_RESULT_MISSING'};try{const x=JSON.parse(fs.readFileSync(p,'utf8'));if(process.env.PREFLIGHT_STEP_OUTCOME==='success'&&x.status==='UPGRADE_PREPARED')v=x;else if(x.status==='BLOCKED'&&/^[A-Z0-9_]{1,80}$/.test(x.code||'')){const allow=['PAUSE','GUARDIAN_STOP','DRAIN','CONTROLLER_INSTALL_LEASE','RECOVERY_REQUIRED','MAINTENANCE_RECOVERY_REQUIRED','HANDOFF_RECEIVER_PROBE_GUARD'];const a=Array.isArray(x.activeMarkers)&&x.activeMarkers.length<=7&&new Set(x.activeMarkers).size===x.activeMarkers.length&&x.activeMarkers.every(k=>allow.includes(k))?x.activeMarkers:undefined;const c=x.controllerInstallLease;const safeLease=c&&['HELD','OWNER_UNVERIFIED','UNVERIFIED'].includes(c.state)&&['ALIVE','DEAD','UNKNOWN'].includes(c.ownerProcess)&&['PRESENT','ABSENT','UNKNOWN'].includes(c.recoveryMarker)?c:undefined;v={status:'BLOCKED',code:x.code,...(a?{activeMarkers:a}:{}),...(safeLease?{controllerInstallLease:safeLease}:{})};}else v={status:'BLOCKED',code:'PREFLIGHT_FAILED'};}catch{}const b=Buffer.from(JSON.stringify(v));if(b.length>65536)process.exit(21);fs.appendFileSync(process.env.GITHUB_OUTPUT,'preflight_json='+b.toString('base64')+String.fromCharCode(10));"
+          "const fs=require('node:fs'),path=require('node:path');const p=path.join(process.env.RUNNER_TEMP,'independent-cas-refresh-preflight.json');let v={status:'BLOCKED',code:'PREFLIGHT_RESULT_MISSING'};try{const x=JSON.parse(fs.readFileSync(p,'utf8'));if(process.env.PREFLIGHT_STEP_OUTCOME==='success'&&x.status==='UPGRADE_PREPARED')v=x;else if(process.env.PREFLIGHT_STEP_OUTCOME==='success'&&x.schema==='ZGMINI_INDEPENDENT_CAS_READ_ONLY_OBSERVATION_V1'&&['COMPLETE','INCOMPLETE'].includes(x.status))v=x;else if(x.status==='BLOCKED'&&/^[A-Z0-9_]{1,80}$/.test(x.code||'')){const allow=['PAUSE','GUARDIAN_STOP','DRAIN','CONTROLLER_INSTALL_LEASE','RECOVERY_REQUIRED','MAINTENANCE_RECOVERY_REQUIRED','HANDOFF_RECEIVER_PROBE_GUARD'];const a=Array.isArray(x.activeMarkers)&&x.activeMarkers.length<=7&&new Set(x.activeMarkers).size===x.activeMarkers.length&&x.activeMarkers.every(k=>allow.includes(k))?x.activeMarkers:undefined;const c=x.controllerInstallLease;const safeLease=c&&['HELD','OWNER_UNVERIFIED','UNVERIFIED'].includes(c.state)&&['ALIVE','DEAD','UNKNOWN'].includes(c.ownerProcess)&&['PRESENT','ABSENT','UNKNOWN'].includes(c.recoveryMarker)?c:undefined;v={status:'BLOCKED',code:x.code,...(a?{activeMarkers:a}:{}),...(safeLease?{controllerInstallLease:safeLease}:{})};}else v={status:'BLOCKED',code:'PREFLIGHT_FAILED'};}catch{}const b=Buffer.from(JSON.stringify(v));if(b.length>65536)process.exit(21);fs.appendFileSync(process.env.GITHUB_OUTPUT,'preflight_json='+b.toString('base64')+String.fromCharCode(10));"
   deliver-readonly-receipt:
     needs: refresh-preimage-readonly
     if: always() && needs.refresh-preimage-readonly.result != 'skipped'
@@ -105,7 +115,7 @@ jobs:
               event.issue?.pull_request != null ||
               !event.issue?.labels?.some(x => x?.name === 'pc-maintenance') ||
               !exactKeys || request.schema !== 'ZGMINI_INDEPENDENT_CAS_REFRESH_PREFLIGHT_V1' ||
-              request.operation !== 'writer-bundle-refresh-preimage-readonly' ||
+              !['writer-bundle-refresh-preimage-readonly','independent-cas-read-only-observation'].includes(request.operation) ||
               !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(request.requestId ?? '') ||
               !Number.isSafeInteger(event.issue.number) || event.issue.number < 1) {
             fail('UNKNOWN_RECEIPT_EVENT_INVALID');
