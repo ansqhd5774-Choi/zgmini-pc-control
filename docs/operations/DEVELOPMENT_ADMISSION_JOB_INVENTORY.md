@@ -1,7 +1,7 @@
 # Public Migration / Development Admission Job Inventory
 
 Audit date: 2026-12-01 KST  
-Baseline Main: `90179b82513d8a9cd580722614bac34afc6f55c4`  
+Baseline Main: `4bf3c75f2b616c1d79e3127d38a75ef9c71dddc9`  
 Repository: Public; default branch: `main`
 
 ## Purpose
@@ -138,20 +138,22 @@ Rows are appended in batches. Predicates below are extracted from the Job source
 | `provider-flags-b-source-ci.yml` | `provider-flags-contract` | `ubuntu-24.04` | none | not required; source-only PR CI | D hosted/source | Dedicated Source contract CI; no operating PC or Provider execution |
 | `public-migration-job-inventory-audit.yml` | `audit` | `ubuntu-24.04` | false-only | fixed repository/owner/PR-head actor IDs | D hosted/source | Owner-authenticated PR-head source audit only; no self-hosted route |
 
+| `public-event-negative-contract-ci.yml` | `hosted-negative-contracts` | `ubuntu-24.04` | none | not required; source-test PR workflow | D hosted/source | Fixed negative-contract source tests; read-only token, no self-hosted PC route |
+
 ## 1st-pass Job-level results
 
-The matrix contains **99 Job rows across all 80 current workflow files**.
+The matrix contains **100 Job rows across all 81 current workflow files**.
 
 | Initial group | Jobs | Interpretation |
 |---|---:|---|
-| No Private predicate | 15 | No `repository.private == true` condition; each Job still follows its own trigger and identity checks. |
+| No Private predicate | 16 | No `repository.private == true` condition; each Job still follows its own trigger and identity checks. |
 | Private-only | 16 | Specific host/effect paths; keep restricted unless separately approved. |
 | Mixed Private/Public | 35 | Public path exists in addition to legacy Private route; verify validator parity and effect scope. |
 | Public guard | 33 | Public-only admission guard; not necessarily a self-hosted route. |
 
-| **Total** | **99** | Canonical Main inventory regression; matrix parity test checks each row. |
+| **Total** | **100** | Canonical Main inventory regression; matrix parity test checks each row. |
 
-### Private-only self-hosted review queue (17 Jobs)
+### Private-only self-hosted review queue (16 Jobs)
 
 These restrictions remain in place pending effect-specific review:
 
@@ -164,7 +166,6 @@ These restrictions remain in place pending effect-specific review:
 - pc-employment-r6-registered-data-once.yml / r6-registered-b
 - pc-er1-nov-forecast-publish.yml / saved-forecast-publish
 - pc-inflation-official-manual-b-once.yml / inflation-official-manual-b
-- pc-inflation19-writer-source-a.yml / read-only-source-identity
 - pc-job.yml / approved-pc-job (a separate Public A route already exists)
 - pc-publication-b.yml / approved-publication-b
 - pc-shared-issue-admission.yml / inspect-known-approval-issue (a separate Public hosted inspection Job exists)
@@ -199,21 +200,21 @@ The Public Owner read-only Source A path for Inflation19 was restored by PR #489
 
 ## Current Main reconciliation — 2026-12-01
 
-Baseline: `90179b82513d8a9cd580722614bac34afc6f55c4`.
+Baseline: `4bf3c75f2b616c1d79e3127d38a75ef9c71dddc9`.
 
 #4890 moved `pc-inflation19-writer-source-a.yml / read-only-source-identity` from Private-only to mixed Public/Private. Its Public Owner branch is mirrored by `infl19-writer-source-a-public-owner-source-ci.yml / source-contract`.
 
-- Active Workflow files: **80**.
-- Top-level Jobs: **99**.
+- Active Workflow files: **81**.
+- Top-level Jobs: **100**.
 - Files containing `github.event.repository.private == true`: **39**.
 - Exact predicate occurrences: **55**.
 - Jobs with a Private predicate: **51**.
 - Private-only Jobs: **16**.
 - Mixed Private/Public Jobs: **35**.
 - Public-guard Jobs: **33**.
-- Jobs with no Private predicate: **15**.
+- Jobs with no Private predicate: **16**.
 
-The canonical assertions live in `tests/public-migration-job-inventory.test.mjs`. The matrix includes one row for every Job, including the Provider Flags source CI, Public Migration audit workflow, and Inflation19 Writer Source A Public Owner source CI.
+The canonical assertions live in `tests/public-migration-job-inventory.test.mjs`. The matrix includes one row for every Job, including the Provider Flags source CI, Public Migration audit workflow, Inflation19 Writer Source A Public Owner source CI, and Public Event Negative Contract CI.
 
 ### Verified scope examples
 

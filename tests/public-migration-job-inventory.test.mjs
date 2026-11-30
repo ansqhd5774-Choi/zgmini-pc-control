@@ -189,8 +189,8 @@ test('current Main migration baseline includes every workflow and every top-leve
       row.privacyClass === 'no-private-predicate').length
   };
   console.log('PUBLIC_MIGRATION_JOB_INVENTORY=' + JSON.stringify({summary, inventory}));
-  assert.equal(names.length, 80, 'PR-head workflow file count changed; review every addition deliberately');
-  assert.equal(inventory.length, 99, 'PR-head top-level Job count changed; review every addition deliberately');
+  assert.equal(names.length, 81, 'PR-head workflow file count changed; review every addition deliberately');
+  assert.equal(inventory.length, 100, 'PR-head top-level Job count changed; review every addition deliberately');
   assert.equal(privateFiles.size, 39, 'affected workflow count changed; review all affected files');
   assert.equal(rawPrivateMatches, 55, 'private predicate count changed; review all affected Jobs');
   assert.equal(parsedPrivateMatches, rawPrivateMatches,
@@ -243,6 +243,16 @@ test('development admission matrix matches every current Main workflow Job', () 
   assert.deepEqual(extra, [], 'matrix must not retain retired or unknown Jobs');
   assert.deepEqual(mismatches, [], 'matrix Private predicate and Runner class must match the source');
 });
+
+test('Public Event Negative Contract CI stays hosted-only and read-only', () => {
+  const workflow = read('public-event-negative-contract-ci.yml');
+  assert.match(workflow, /runs-on:\s*ubuntu-24\.04/);
+  assert.match(workflow, /permissions:\s*\n\s+contents:\s*read/);
+  assert.match(workflow, /persist-credentials:\s*false/);
+  assert.match(workflow, /ref:\s*\$\{\{\s*github\.event\.pull_request\.head\.sha\s*\|\|\s*github\.sha\s*\}\}/);
+  assert.doesNotMatch(workflow, /self-hosted|pull_request_target|secrets\.|contents:\s*write|actions:\s*write/);
+});
+
 test('semantic review disposition covers all mixed and Private-only Jobs', () => {
   const semantic = fs.readFileSync(new URL('../docs/operations/DEVELOPMENT_ADMISSION_SEMANTIC_REVIEW.md', import.meta.url), 'utf8');
   const mixed = semantic.split('## A. 35 Mixed Private/Public Jobs')[1]?.split('## B. 16 Private-only self-hosted Jobs')[0] ?? '';
