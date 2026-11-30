@@ -35,7 +35,7 @@ Rows are appended in batches. Predicates below are extracted from the Job source
 
 | `abc-automatic-approval-policy-ci.yml` | `regression` | `ubuntu-24.04` | false-only | marker present | D hosted/source | Review full folded `if`, internal validator, event provenance |
 | `agent-handoff-candidate-selector.yml` | `verify-and-select-candidates` | `[self-hosted, Windows, X64, zgmini-pc-control, zgmini-seat-06]` | mixed | marker present | M mixed self-hosted | Review full folded `if`, internal validator, event provenance; commands: shell: cmd; node agent-handoff/queue-dispatcher.mjs |
-| `agent-handoff-candidate-selector.yml` | `authenticated-readonly-board-after-selection` | `[self-hosted, Windows, X64, zgmini-pc-control, zgmini-seat-06]` | none | not found by heuristic | U self-hosted identity review | Review full folded `if`, internal validator, event provenance; commands: shell: cmd; node agent-handoff/queue-board-runner.mjs |
+| `agent-handoff-candidate-selector.yml` | `authenticated-readonly-board-after-selection` | `[self-hosted, Windows, X64, zgmini-pc-control, zgmini-seat-06]` | inherited via needs | upstream selector enforces Owner/source admission | A inherited-auth follow-up | Verify upstream selector success is sufficient provenance; board job is read-only |
 | `agent-handoff-deep-diagnostics.yml` | `handoff-evidence-and-conditional-simulation` | `[self-hosted, Windows, X64, zgmini-pc-control, zgmini-seat-06]` | mixed | marker present | M mixed self-hosted | Review full folded `if`, internal validator, event provenance; commands: shell: cmd; node agent-handoff/deep-diagnostics-runner.mjs |
 | `agent-handoff-pc-failure-intake.yml` | `enqueue-confirmed-failures` | `[self-hosted, Windows, X64, zgmini-pc-control, zgmini-seat-06]` | mixed | marker present | M mixed self-hosted | Review full folded `if`, internal validator, event provenance; commands: node agent-handoff/pc-failure-producer.mjs; node agent-handoff/pc-2307-wait-recovery.mjs; node agent-handoff/queue-dispatcher.mjs --verify-noop |
 | `agent-handoff-pc-failure-intake.yml` | `verify-and-select-after-failure-intake` | `[self-hosted, Windows, X64, zgmini-pc-control, zgmini-seat-06]` | mixed | marker present | M mixed self-hosted | Review full folded `if`, internal validator, event provenance; commands: shell: cmd; node agent-handoff/queue-dispatcher.mjs |
@@ -133,3 +133,59 @@ Rows are appended in batches. Predicates below are extracted from the Job source
 | `wide-scout-deep-inventory-source-tests.yml` | `source-only` | `ubuntu-24.04` | false-only | marker present | D hosted/source | Review full folded `if`, internal validator, event provenance; commands: node --check agent-handoff/wide-scout-deep-inventory.mjs; node --test --test-concurrency=1 tests/agent-handoff-wide-scout-deep-inventory.test.mjs |
 | `writer-b-git-environment-diagnostics.yml` | `linux-git-environment` | `ubuntu-latest` | false-only | not found by heuristic | D hosted/source | Review full folded `if`, internal validator, event provenance; commands: node --test tests/writer-b-git-environment.test.mjs; node --test --test-concurrency=1 tests/ci-native-writer-b-execute.test.mjs |
 | `writer-b-git-environment-diagnostics.yml` | `windows-git-environment` | `windows-latest` | false-only | not found by heuristic | D hosted/source | Review full folded `if`, internal validator, event provenance; commands: node --test tests/writer-b-git-environment.test.mjs; node --test --test-concurrency=1 tests/ci-native-writer-b-execute.test.mjs |
+
+## 1st-pass Job-level results
+
+The matrix contains **96 Job rows across all 77 current workflow files**.
+
+| Initial group | Jobs | Interpretation |
+|---|---:|---|
+| D — Hosted source/test/observer | 41 | No self-hosted operating runner; no hosted Job was classified as Private-only by the initial parser. |
+| C — Private-only self-hosted | 17 | Operational runner jobs gated to Private only. Not automatically defects; effect-specific review required. |
+| M — Mixed Public/Private self-hosted | 33 | Private path plus Public branch; review Owner identity and internal validators. |
+| A/B candidate self-hosted | 4 | Public/Owner markers visible in YAML; provenance and internal validator still require review. |
+| Inherited-auth follow-up | 1 | Read-only board Job inherits upstream selector success; verify dependency contract. |
+| **Total** | **96** | Initial source-block extraction; semantic verification remains open. |
+
+### Private-only self-hosted review queue (17 Jobs)
+
+These restrictions remain in place pending effect-specific review:
+
+- ci-approval-event-intake.yml / observe-source-completion
+- ci-approved-a-once.yml / verify-native-receiver
+- cnn-sidecar-b-once.yml / cnn-sidecar-approved-onefile
+- pc-approved-runtime-b-once.yml / approved-runtime-b
+- pc-approved-runtime-b-once.yml / r47-cmd-onefile-b
+- pc-approved-runtime-b-once.yml / w05-r304-service-bls-once
+- pc-employment-r6-registered-data-once.yml / r6-registered-b
+- pc-er1-nov-forecast-publish.yml / saved-forecast-publish
+- pc-inflation-official-manual-b-once.yml / inflation-official-manual-b
+- pc-inflation19-writer-source-a.yml / read-only-source-identity
+- pc-job.yml / approved-pc-job (a separate Public A route already exists)
+- pc-publication-b.yml / approved-publication-b
+- pc-shared-issue-admission.yml / inspect-known-approval-issue (a separate Public hosted inspection Job exists)
+- pc-theme-r54-evidence-once.yml / r54-raw-evidence-once
+- pc-watchdog-b-upgrade-once.yml / watchdog-b-approved-only
+- pc-watchdog-guardian-activate-once.yml / guardian-watchdog-activation-b
+- pc-writer-b-source-once.yml / writer-source-approved-b
+
+### Specific high-priority semantic reviews
+
+1. ci-approval-event-intake.yml / observe-source-completion — Private-only self-hosted source-completion observer. Determine whether the new GitHub-hosted Main observer supersedes it and whether private-only can remain without blocking source CI.
+2. pc-inflation19-writer-source-a.yml / read-only-source-identity — Determine whether this is an actual Writer effect or operator-host source verification. If a Public alternative is needed, split hosted metadata validation from separately authenticated host observation.
+3. pc-theme-r54-evidence-once.yml / r54-raw-evidence-once — Raw evidence may be sensitive; retain Private-only unless a separate explicit Public data-exposure design authorizes otherwise.
+4. 33 mixed self-hosted Jobs — A YAML Public branch is not proof of a safe Public path. Check each invoked validator.
+5. Inherited board Job — Verify upstream selector success cannot be bypassed by workflow_dispatch, schedule or an alternate trigger.
+
+### Current CI/branch policy readback
+
+- Classic main branch-protection read returned HTTP 403; Required Checks, approval count and bypass actors are UNKNOWN.
+- The readable Rulesets endpoint returned an empty array, while historical #4654 records an active ZGMINI-main-safety branch ruleset with deletion and non-fast-forward protections. Resolve this discrepancy with Owner/admin readback; do not claim branch protection is absent.
+- Actions environments and protected environment reviewers were not readable; state is UNKNOWN.
+
+### Limitations
+
+- Counts and initial groups come from YAML source-block extraction. YAML anchors, reusable workflows, inherited permissions, composite actions, workflow-level defaults and called Node/PowerShell validators can change effective behavior.
+- Owner/identity marker is a source-text heuristic, not proof of authentication. It may be login-only or inherited from a predecessor Job.
+- A Private-only self-hosted Job may be a deliberate security boundary, not a development blocker.
+- No Job has been modified, dispatched or run on a self-hosted machine as part of this inventory.
