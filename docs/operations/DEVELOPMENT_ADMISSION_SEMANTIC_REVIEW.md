@@ -115,10 +115,10 @@ No mixed Job reviewed here was identified as a global general-development gate. 
 
 ## F. Current Main re-audit — 2026-12-01
 
-Exact source baseline: `6453c541d1bcd2a85d54b4582f517d6120990f98`.
+Exact current Main baseline: `0e23591e01037a0a6a5e3806c2589ada1b5e717a`.
 
-- Workflow files / top-level Jobs: **78 / 97**.
-- Jobs with Private predicates: **51**, of which **35 Mixed** and **16 Private-only**.
+- Workflow files / top-level Jobs: **80 / 99**.
+- Jobs with `repository.private == true`: **51**, of which **35 Mixed** and **16 Private-only**.
 - Private predicate occurrences: **55** across **39** workflow files.
 - Mixed Jobs: **34 self-hosted Windows jobs** and **1 GitHub-hosted Ubuntu job**.
 - All 35 Mixed Job blocks contain both the Private and Public branches. The 33 Owner-origin Public branches contain the fixed repository/Owner numeric identity and immutable Owner actor identity. The two special Public branches are not Owner-identity omissions:
@@ -126,6 +126,15 @@ Exact source baseline: `6453c541d1bcd2a85d54b4582f517d6120990f98`.
   - `ci-failure-issue-intake.yml / record-verified-failure`: GitHub-hosted Ubuntu; the public route is a metadata-only CI failure observer. `scripts/ci-failure-issue.mjs` restricts source workflow names/paths and verifies the immutable Run/Attempt identity and Bot provenance before creating an incident.
 - No Mixed Job uses `pull_request` or `pull_request_target` as its workflow event. Issue, issue-comment, Owner dispatch, schedule and fixed workflow_run routes remain distinct; the called validator is still part of admission.
 - Existing Handoff validators independently re-check the fixed repository, Owner issue provenance, allowed source workflow, source Run conclusion/actor/branch/attempt and dependent-board workflow reference. PC/Writer failure intake only records verified failure evidence; it does not retry or install the failed effect.
+
+### Current Main hosted lifecycle workflows
+
+The two lifecycle workflows added after the earlier 78/97 snapshot account for the increase to 80/99. Both are GitHub-hosted Ubuntu jobs and have no `repository.private` predicate:
+
+- `development-lifecycle-source-tests.yml / development-lifecycle-source-contracts`: runs the lifecycle source-contract regression tests on `ubuntu-24.04`; it checks source behavior and does not dispatch a self-hosted Runner.
+- `development-lifecycle.yml / maintain-source-and-receipts`: runs on `ubuntu-24.04`, checks fixed repository/Owner provenance, and is explicitly advisory (`continue-on-error: true`). The current Main workflow uses read-only `contents` and `pull-requests` permissions, plus bounded `issues: write` and `actions: read`; it checks out `main` with persisted credentials disabled. It is not a PC execution route or a general development admission gate.
+
+These two Jobs change the inventory denominator, not the existing Private-only or Mixed security dispositions. The earlier 78/97 figures are the pre-lifecycle-workflow snapshot and must not be presented as current.
 
 ### Read-only PC work versus repository writes
 
