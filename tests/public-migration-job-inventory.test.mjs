@@ -265,8 +265,17 @@ test('all 54 self-hosted Jobs retain bounded trigger, runner and dependency entr
           file + '#' + row.job + ': Public branch must pin immutable Owner provenance');
       } else if (row.privacyClass === 'public-guard') {
         assert.equal(publicFalse, true, file + '#' + row.job + ': Public-only guard missing');
-        assert.match(job.block, /github\.(?:actor_id|event\.sender\.id|event\.issue\.user\.id)\s*==\s*327938088/,
-          file + '#' + row.job + ': Public-only host effect must pin immutable Owner provenance');
+        if (file === 'ci-approved-writer-b-once.yml' && row.job === 'verify-native-receiver') {
+          assert.match(job.block, /github\.event\.sender\.id\s*==\s*41898282/,
+            file + '#' + row.job + ': Native receiver must pin GitHub Actions Bot ID');
+          assert.match(job.block, /github\.actor\s*==\s*'github-actions\[bot\]'/,
+            file + '#' + row.job + ': Native receiver must require Bot actor login');
+          assert.match(job.block, /ZGMINI_CI_NATIVE_WRITER_B_PUBLIC_ENABLED\s*==\s*'true'/);
+          assert.match(job.block, /ZGMINI_CI_NATIVE_WRITER_B_EXEC_ENABLED\s*==\s*'true'/);
+        } else {
+          assert.match(job.block, /github\.(?:actor_id|event\.sender\.id|event\.issue\.user\.id)\s*==\s*327938088/,
+            file + '#' + row.job + ': Public-only host effect must pin immutable Owner provenance');
+        }
       } else {
         assert.equal(row.privacyClass, 'no-private-predicate');
         assert.ok(
