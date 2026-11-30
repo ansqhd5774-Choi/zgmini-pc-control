@@ -31,7 +31,7 @@ jobs:
       github.event.issue.pull_request == null &&
       contains(github.event.issue.labels.*.name, 'pc-maintenance') &&
       github.run_attempt == 1
-    runs-on: [self-hosted, Windows, X64, zgmini-pc-control]
+    runs-on: [self-hosted, Windows, X64, zgmini-pc-control, zgmini-seat-06]
     timeout-minutes: 5
     defaults:
       run:
@@ -46,9 +46,17 @@ jobs:
           path: refresh-preflight-source
           fetch-depth: 1
           persist-credentials: false
+      - name: Verify exact single operating PC before any local diagnostic
+        id: operating-seat
+        if: steps.checkout.outcome == 'success'
+        env:
+          ZGMINI_JOB_RUNNER: ${{ runner.name }}
+        run: |
+          if /I not "%COMPUTERNAME%"=="PC" exit /b 41
+          if /I not "%ZGMINI_JOB_RUNNER%"=="zgmini-pc-06" exit /b 42
       - name: Read exact 16-module, INSTALL, Watchdog and ACL preimage
         id: preflight-refresh
-        if: steps.checkout.outcome == 'success' && contains(github.event.issue.body, 'writer-bundle-refresh-preimage-readonly')
+        if: steps.checkout.outcome == 'success' && steps.operating-seat.outcome == 'success' && contains(github.event.issue.body, 'writer-bundle-refresh-preimage-readonly')
         env:
           GITHUB_EVENT_ACTION: ${{ github.event.action }}
         run: >-
@@ -58,7 +66,7 @@ jobs:
           > "%RUNNER_TEMP%\independent-cas-refresh-preflight.json"
       - name: Observe installed Controller, Writer A, Lease and transition markers without mutation
         id: preflight-observe
-        if: steps.checkout.outcome == 'success' && contains(github.event.issue.body, 'independent-cas-read-only-observation')
+        if: steps.checkout.outcome == 'success' && steps.operating-seat.outcome == 'success' && contains(github.event.issue.body, 'independent-cas-read-only-observation')
         env:
           GITHUB_EVENT_ACTION: ${{ github.event.action }}
         run: >-

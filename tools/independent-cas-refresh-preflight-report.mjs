@@ -74,7 +74,7 @@ export function validateResult(result,request,event){
     (files.receiptAcl?.status==='UNAVAILABLE'&&exact(files.receiptAcl,['status'])))||
    !checks||!exact(checks,checkKeys)||!checkKeys.every(k=>typeof checks[k]==='boolean')||
    (result.status==='COMPLETE')!==checkKeys.every(k=>checks[k])||
-   !/^zgmini-pc-0[1-6]$/.test(result.expectedRunnerName??'')||
+   result.expectedRunnerName!=='zgmini-pc-06'||
    result.preflightRequestId!==request.requestId||result.preflightIssueNumber!==event.issue.number)
    fail('READ_ONLY_OBSERVATION_RESULT_INVALID');
   return result;
@@ -83,7 +83,7 @@ export function validateResult(result,request,event){
   'preimageBundleManifestSha256','preimageBundleFiles','installedModuleCount','expectedRunnerName',
   'preflightRequestId','preflightIssueNumber','sourceSha','expectedNewModules','newModulePresent','aclWrites'];
  if(!exact(result,keys)||result.status!=='UPGRADE_PREPARED'||result.mode!=='UPGRADE_16_TO_16_WRITER_A'||
-  result.installedModuleCount!==16||!/^zgmini-pc-0[1-6]$/.test(result.expectedRunnerName??'')||
+  result.installedModuleCount!==16||result.expectedRunnerName!=='zgmini-pc-06'||
   result.preflightRequestId!==request.requestId||result.preflightIssueNumber!==event.issue.number||
   !Array.isArray(result.expectedNewModules)||result.expectedNewModules.length!==0||
   result.newModulePresent!==false||result.aclWrites!==0||

@@ -262,7 +262,7 @@ export function validateRefreshPreflightEvent({event,env}={}){
    env.GITHUB_ACTOR!=='ansqhd5774-Choi'||env.GITHUB_ACTOR_ID!=='327938088'||
    env.GITHUB_WORKFLOW_REF!=='ansqhd5774-Choi/zgmini-pc-control/.github/workflows/pc-independent-cas-refresh-preflight.yml@refs/heads/main'||
    env.RUNNER_OS!=='Windows'||env.RUNNER_ARCH!=='X64'||
-   !/^zgmini-pc-0[1-6]$/.test(env.RUNNER_NAME??''))return null;
+   env.RUNNER_NAME!=='zgmini-pc-06')return null;
   if(event?.action!=='opened'||event?.repository?.full_name!=='ansqhd5774-Choi/zgmini-pc-control'||
    event.repository.id!==1442936296||event.repository.owner?.id!==327938088||
    event.repository.private!==false||event.sender?.login!=='ansqhd5774-Choi'||
