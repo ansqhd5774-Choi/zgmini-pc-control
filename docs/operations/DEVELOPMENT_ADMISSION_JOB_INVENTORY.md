@@ -143,7 +143,7 @@ The matrix contains **97 Job rows across all 78 current workflow files**. Of the
 
 | Initial group | Jobs | Interpretation |
 |---|---:|---|
-| No Private predicate | 46 | No `repository.private == true` condition; each Job still follows its own trigger and identity checks. |
+| No Private predicate | 15 | No `repository.private == true` condition; each Job still follows its own trigger and identity checks. |
 | Private-only | 16 | Specific host/effect paths; keep restricted unless separately approved. |
 | Mixed Private/Public | 35 | Public path exists in addition to legacy Private route; verify validator parity and effect scope. |
 | Public guard | 31 | Public-only admission guard; not necessarily a self-hosted route. |
