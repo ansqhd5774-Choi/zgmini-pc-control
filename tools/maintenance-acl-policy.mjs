@@ -178,19 +178,12 @@ export function inspectApprovedMaintenanceAcl({
   const who=spawn('C:/Windows/System32/whoami.exe',['/user'],{
    encoding:'utf8',windowsHide:true,timeout:10000,maxBuffer:32768
   });
-  if(typeof who!=='string'||!who.includes(baseline.approvedBySid))
-   return result('ACL_POLICY_MISMATCH','CURRENT_USER_SID_MISMATCH');
+  parseWhoamiUser(who);
 
   const firstTree=enumerateTree(rootPath,io);
   if(!firstTree.length)return result('ACL_POLICY_MISMATCH','MAINTENANCE_TREE_EMPTY');
   const objectMap=new Map(firstTree.map(x=>[normalize(x.outputPath),x]));
-  const treeOutput=spawn('C:/Windows/System32/icacls.exe',[path.resolve(rootPath),'/T','/C'],{
-   encoding:'utf8',windowsHide:true,timeout:120000,maxBuffer:16*1024*1024
-  });
-  const parsed=parseAclOutput(treeOutput,objectMap);
-  if(parsed.size!==objectMap.size)return result('ACL_POLICY_MISMATCH','MAINTENANCE_TREE_OBJECT_SET_MISMATCH',{
-   expectedObjects:objectMap.size,observedObjects:parsed.size
-  });
+  const parsed=readTreeAcl(rootPath,firstTree,spawn);
   const treeRows=[];
   let aceCount=0;
   for(const object of firstTree){
@@ -205,29 +198,50 @@ export function inspectApprovedMaintenanceAcl({
    treeRows.push({path:path.relative(path.resolve(rootPath),object.nativePath)||'.',
     kind:object.directory?'directory':'file',aces});
   }
-  const secondTree=enumerateTree(rootPath,io);
-  if(JSON.stringify(firstTree.map(x=>normalize(x.outputPath)))!==JSON.stringify(secondTree.map(x=>normalize(x.outputPath))))
-   return result('ACL_POLICY_MISMATCH','ACL_TREE_CHANGED_DURING_OBSERVATION');
-
   const boundary=path.resolve(rootPath,'..','..');
-  const boundaryCount=querySingle(boundary,baseline.rules.zgminiBoundary.aces,spawn,io);
+  const boundaryAces=querySingle(boundary,baseline.rules.zgminiBoundary.aces,spawn,io);
 
   const startupRows=[];
   const ancestorAces=baseline.rules.startupAncestorDirectory.aces;
   for(const dir of startupDirectories(startupPath)){
-   querySingle(dir,ancestorAces,spawn,io);
-   startupRows.push({path:dir,kind:'directory',aces:ancestorAces});
+   const aces=querySingle(dir,ancestorAces,spawn,io);
+   startupRows.push({path:dir,kind:'directory',aces});
   }
-  querySingle(startupPath,baseline.rules.startupFile.aces,spawn,io);
-  startupRows.push({path:startupPath,kind:'file',aces:baseline.rules.startupFile.aces});
+  const startupFileAces=querySingle(startupPath,baseline.rules.startupFile.aces,spawn,io);
+  startupRows.push({path:startupPath,kind:'file',aces:startupFileAces});
 
   const ownerTargets=baseline.ownerScope.maintenancePaths.map(rel=>rel==='.'?rootPath:path.join(rootPath,rel));
   ownerTargets.push(startupPath);
   const owners=ownerTargets.map(target=>{
    const stat=io.lstatSync(target);
    if(stat.isSymbolicLink()||(!stat.isDirectory()&&!stat.isFile()))throw Error('ACL_OWNER_TARGET_TYPE_INVALID');
-   return verifyOwnerWithCmd(target,spawn);
+   const ownerSid=readOwnerSid(target,spawn,io);
+   if(ownerSid!==baseline.ownerScope.ownerSid)throw Error('ACL_OWNER_POLICY_MISMATCH');
+   return {path:path.resolve(target),ownerSid};
   });
+
+  // CAS-style final observation: object identity, exact DACLs and exact owner SIDs
+  // must remain unchanged across the complete read-only inspection.
+  const secondTree=enumerateTree(rootPath,io);
+  if(!sameTreeIdentity(firstTree,secondTree))throw Error('ACL_TREE_CHANGED_DURING_OBSERVATION');
+  const finalParsed=readTreeAcl(rootPath,secondTree,spawn);
+  for(const object of firstTree){
+   const key=normalize(object.outputPath);
+   if(!assertExactAces(finalParsed.get(key),parsed.get(key)))
+    throw Error('ACL_TREE_DACL_CHANGED_DURING_OBSERVATION');
+  }
+  const finalBoundaryAces=querySingle(boundary,baseline.rules.zgminiBoundary.aces,spawn,io);
+  if(!assertExactAces(finalBoundaryAces,boundaryAces))
+   throw Error('ACL_BOUNDARY_DACL_CHANGED_DURING_OBSERVATION');
+  for(const row of startupRows){
+   const expected=row.kind==='file'?baseline.rules.startupFile.aces:baseline.rules.startupAncestorDirectory.aces;
+   const finalAces=querySingle(row.path,expected,spawn,io);
+   if(!assertExactAces(finalAces,row.aces))
+    throw Error('ACL_STARTUP_DACL_CHANGED_DURING_OBSERVATION');
+  }
+  const finalOwners=ownerTargets.map(target=>readOwnerSid(target,spawn,io));
+  if(finalOwners.some(sid=>sid!==baseline.ownerScope.ownerSid))
+   throw Error('ACL_OWNER_POLICY_MISMATCH');
   const fingerprint=buildFingerprint(treeRows,{
    boundary:baseline.rules.zgminiBoundary.aces,startup:startupRows,owners
   });
@@ -235,7 +249,7 @@ export function inspectApprovedMaintenanceAcl({
    status:'ACL_POLICY_VERIFIED',aclVerified:true,
    baselineId:baseline.baselineId,baselineSha256:PINNED_BASELINE_SHA256,
    operatorSid:baseline.approvedBySid,objectsVerified:treeRows.length,
-   aceEntriesVerified:aceCount+boundaryCount+startupRows.reduce((n,x)=>n+x.aces.length,0),
+   aceEntriesVerified:aceCount+boundaryAces.length+startupRows.reduce((n,x)=>n+x.aces.length,0),
    startupTargetsVerified:startupRows.length,ownerTargetsVerified:owners.length,fingerprint
   };
  }catch(error){
@@ -244,7 +258,9 @@ export function inspectApprovedMaintenanceAcl({
   return result(code==='ACL_TARGET_POLICY_MISMATCH'||code==='ACL_UNRECOGNIZED_ACE'
    ||code==='ACL_UNEXPECTED_OR_DUPLICATE_OBJECT'||code==='ACL_ORPHAN_ACE_LINE'
    ||code==='ACL_TREE_REPARSE_OR_SPECIAL_FILE'||code==='ACL_TREE_DUPLICATE_PATH'
-   ||code==='ACL_TREE_CHANGED_DURING_OBSERVATION'||code==='ACL_OWNER_POLICY_MISMATCH'
+   ||code==='ACL_TREE_CHANGED_DURING_OBSERVATION'||code==='ACL_TREE_DACL_CHANGED_DURING_OBSERVATION'
+   ||code==='ACL_BOUNDARY_DACL_CHANGED_DURING_OBSERVATION'||code==='ACL_STARTUP_DACL_CHANGED_DURING_OBSERVATION'
+   ||code==='ACL_OWNER_POLICY_MISMATCH'||code==='CURRENT_USER_SID_MISMATCH'
    ?'ACL_POLICY_MISMATCH':'ACL_QUERY_UNAVAILABLE',code);
  }
 }
