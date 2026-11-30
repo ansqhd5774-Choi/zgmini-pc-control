@@ -7,35 +7,43 @@ change ACLs, Tasks, Core, Writer, DB or provider state, or remove Private-only g
 Owner recovery authorization is bound to an exact source/preimage/ACL manifest
 under `approvals/independent-cas-activations/<requestId>.json`.
 
-1. For a first-time installation, run `node tools/independent-cas-install.mjs --prepare`.
-   For an existing ten-module installation, run
-   `node tools/independent-cas-install.mjs --prepare-upgrade`.
-   The upgrade preparation is read-only: it requires the exact existing ten-file
-   bundle manifest and every installed file hash to match, and requires the new
-   Controller B observer file to be absent. It returns the current whole-manifest,
-   Watchdog source, bundle-manifest, ten-file and receipt-ACL pins; it does not
-   create directories or write to the host.
+1. Choose the preparation mode by the exact currently installed generation:
+   - First install: `node tools/independent-cas-install.mjs --prepare`.
+   - Existing ten-module bundle: `node tools/independent-cas-install.mjs --prepare-upgrade`.
+   - Existing eleven-module pre-Writer bundle: `node tools/independent-cas-install.mjs --prepare-writer-upgrade`.
+   - Existing sixteen-module Writer A bundle: `node tools/independent-cas-install.mjs --prepare-writer-refresh`.
+   Each prepare mode is read-only and verifies the current Watchdog/Guardian,
+   whole INSTALL manifest, Watchdog source, receipt ACL pin, ordered installed
+   bundle manifest and every installed module hash. The sixteen-module refresh
+   requires all sixteen expected files to exist and match; it does not permit
+   missing, extra, reordered, aliased or drifted modules.
 2. Bind the committed source and fixed source file set, current install/source hashes,
-   and observed receipt ACL digest in a new one-shot approval manifest. For an
-   upgrade, set `mode: "UPGRADE_10_TO_11"` and bind the exact
-   `preimageBundleManifestSha256` and `preimageBundleFiles` returned by
-   `--prepare-upgrade`. Never reuse a consumed installation request.
+   observed receipt ACL digest, exact bundle-manifest digest and every installed
+   module preimage in a new one-shot approval manifest. Select the matching mode:
+   `UPGRADE_10_TO_11`, `UPGRADE_11_TO_16_WRITER_A`, or
+   `UPGRADE_16_TO_16_WRITER_A`. For a 16-to-16 refresh, bind all sixteen
+   entries returned by `--prepare-writer-refresh`. Never reuse a consumed request.
 3. After source checks and Main integration, run
    `node tools/independent-cas-install.mjs --apply <requestId>` exactly once.
 4. The installer acquires the existing controller-install lease and claims a durable
-   journal. On a ten-to-eleven upgrade, it backs up all ten existing module bytes,
-   the Watchdog and INSTALL manifest, then replaces the ten modules and adds the
-   eleventh module under exact preimage CAS. A pre-rotation failure restores each
-   replaced module byte-for-byte and removes only the newly created eleventh file.
-   It then invokes the existing WMI Guardian helper for exactly one Watchdog rotation.
+   journal. On a 10-to-11 or 11-to-16 generation upgrade it backs up every
+   installed module and adds only the specifically expected new modules. On a
+   16-to-16 refresh it backs up all sixteen existing module bytes and replaces
+   only those same sixteen paths under exact preimage CAS; no bundle path is added
+   or removed. Every mode also backs up the Watchdog and INSTALL manifest.
+   A pre-rotation failure restores each replaced file byte-for-byte and removes
+   only files created by that exact transaction. It then invokes the existing
+   WMI Guardian helper for exactly one Watchdog rotation.
    It verifies the new process origin, unchanged protected state and READY2 health.
 5. Prove actual independent intake using one new Owner-authored
    `pc-independent-cas-readonly` Issue with the installed maintenance manifest hash.
    Recover the immutable local terminal receipt and correlate its request and Issue.
 
-The upgrade path refuses an absent, reordered, extra, symlinked, hardlinked or
-hash-drifted legacy module, and refuses to overwrite an already-present eleventh
-module. It does not weaken any receipt ACL, Runner identity, or Guardian proof.
+Every upgrade/refresh path refuses an absent, reordered, extra, symlinked,
+hardlinked or hash-drifted preimage. A 16-to-16 refresh also refuses to create
+or remove bundle paths: every current module must exist and match its approved
+preimage before replacement. It does not weaken any receipt ACL, Runner identity,
+or Guardian proof.
 
 Before rotation, a failed transaction restores only its own byte-matched writes.
 After an uncertain rotation it preserves the journal/backup and relevant recovery

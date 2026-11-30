@@ -45,8 +45,9 @@ function ready(){
 }
 export const legacyIndependentCasFiles=Object.freeze(independentCasFiles.slice(0,10));
 export const priorWriterCasFiles=Object.freeze(independentCasFiles.slice(0,11));
-export function validateTenModuleUpgradePreimage(manifest,actualFiles,newModuleExists=false,writer=false){
- const files=writer?priorWriterCasFiles:legacyIndependentCasFiles;
+export const currentWriterCasFiles=Object.freeze([...independentCasFiles]);
+export function validateInstalledBundlePreimage(manifest,actualFiles,files,newModuleExists=false){
+ if(!Array.isArray(files)||files.length===0)return false;
  const p=manifest?.independentCasPolicy,b=p?.bundleManifest;
  const policyKeys=['schema','scope','enabled','repository','repositoryId','ownerId','bundleManifest','bundleManifestSha256','receiptPathAclSha256'];
  if(newModuleExists!==false||!p||Object.keys(p).length!==policyKeys.length||!policyKeys.every(k=>Object.hasOwn(p,k))||
@@ -68,6 +69,13 @@ export function validateTenModuleUpgradePreimage(manifest,actualFiles,newModuleE
  }
  return true;
 }
+export function validateTenModuleUpgradePreimage(manifest,actualFiles,newModuleExists=false,writer=false){
+ return validateInstalledBundlePreimage(manifest,actualFiles,
+  writer?priorWriterCasFiles:legacyIndependentCasFiles,newModuleExists);
+}
+export function validateSixteenModuleRefreshPreimage(manifest,actualFiles,newModuleExists=false){
+ return validateInstalledBundlePreimage(manifest,actualFiles,currentWriterCasFiles,newModuleExists);
+}
 function samePinnedFiles(actual,expected,files=legacyIndependentCasFiles){
  return !!actual&&!!expected&&typeof actual==='object'&&typeof expected==='object'&&
   !Array.isArray(actual)&&!Array.isArray(expected)&&
@@ -75,8 +83,8 @@ function samePinnedFiles(actual,expected,files=legacyIndependentCasFiles){
   Object.keys(actual).length===files.length&&
   Object.keys(expected).length===files.length;
 }
-function readTenModuleUpgradePreimage(manifest,writer=false){
- const files=writer?priorWriterCasFiles:legacyIndependentCasFiles;
+function readInstalledBundlePreimage(manifest,files){
+ need(Array.isArray(files)&&files.length>0,'UPGRADE_FILE_SET_INVALID');
  const actual={};
  for(const rel of files){
   const file=path.join(control,rel);direct(file);const before=fs.lstatSync(file);
@@ -93,7 +101,7 @@ function readTenModuleUpgradePreimage(manifest,writer=false){
   try{fs.lstatSync(path.join(control,rel));newModuleExists=true;}
   catch(e){if(e?.code!=='ENOENT')fail('UPGRADE_NEW_MODULE_STATE_UNKNOWN');}
  }
- need(validateTenModuleUpgradePreimage(manifest,actual,newModuleExists,writer),'UPGRADE_PREIMAGE_BUNDLE_MISMATCH');
+ need(validateInstalledBundlePreimage(manifest,actual,files,newModuleExists),'UPGRADE_PREIMAGE_BUNDLE_MISMATCH');
  return {manifestSha256:manifest.independentCasPolicy.bundleManifestSha256,files:actual};
 }
 export const installSourceFiles=Object.freeze([...independentCasFiles,'tools/runner-watchdog.mjs','tools/independent-cas-install.mjs','watchdog-b/guardian-rotate.vbs',
@@ -101,8 +109,9 @@ export const installSourceFiles=Object.freeze([...independentCasFiles,'tools/run
  'watchdog-b/standby-r4-contract.mjs','watchdog-b/standby-r5-contract.mjs','watchdog-b/standby-r6-contract.mjs']);
 export function validateInstallApproval(a){
  need(a?.schema==='ZGMINI_INDEPENDENT_CAS_INSTALL_V1'&&a.approved===true&&a.scope==='OPERATOR_WATCHDOG_CAS_READONLY_WITH_ONE_GUARDIAN_ROTATION','INSTALL_APPROVAL_REQUIRED');
- need(a.mode===undefined||['UPGRADE_10_TO_11','UPGRADE_11_TO_16_WRITER_A'].includes(a.mode),'INSTALL_MODE_INVALID');
- const prior=a.mode==='UPGRADE_11_TO_16_WRITER_A'?priorWriterCasFiles:legacyIndependentCasFiles;
+ need(a.mode===undefined||['UPGRADE_10_TO_11','UPGRADE_11_TO_16_WRITER_A','UPGRADE_16_TO_16_WRITER_A'].includes(a.mode),'INSTALL_MODE_INVALID');
+ const prior=a.mode==='UPGRADE_11_TO_16_WRITER_A'?priorWriterCasFiles:
+  a.mode==='UPGRADE_16_TO_16_WRITER_A'?currentWriterCasFiles:legacyIndependentCasFiles;
  need(/^[a-f0-9]{40}$/.test(a.sourceSha??'')&&/^[a-f0-9]{64}$/.test(a.preimageManifestSha256??'')&&/^[a-f0-9]{64}$/.test(a.preimageSourceSha256??'')&&/^[a-f0-9]{64}$/.test(a.receiptPathAclSha256??''),'INSTALL_APPROVAL_INVALID');
  need(/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(a.requestId??''),'INSTALL_REQUEST_INVALID');
  if(a.mode!==undefined){
@@ -132,14 +141,19 @@ export async function main(args=process.argv.slice(2)){
   const acl=readTrustedReceiptAclDigest();need(acl.status==='OBSERVED','INSTALL_ACL_UNAVAILABLE');
   return {status:'PREPARED',receiptPathAclSha256:acl.sha256,preimageManifestSha256:hash(fs.readFileSync(install)),preimageSourceSha256:hash(fs.readFileSync(script)),receiptDirectoryPrepared:true,aclWrites:0};
  }
- if(args.length===1&&['--prepare-upgrade','--prepare-writer-upgrade'].includes(args[0])){
+ if(args.length===1&&['--prepare-upgrade','--prepare-writer-upgrade','--prepare-writer-refresh'].includes(args[0])){
   const writer=args[0]==='--prepare-writer-upgrade';
-  const state=ready(),preimage=readTenModuleUpgradePreimage(state.m,writer);
+  const refresh=args[0]==='--prepare-writer-refresh';
+  const files=refresh?currentWriterCasFiles:writer?priorWriterCasFiles:legacyIndependentCasFiles;
+  const state=ready(),preimage=readInstalledBundlePreimage(state.m,files);
   const acl=readTrustedReceiptAclDigest();need(acl.status==='OBSERVED'&&acl.sha256===state.m.independentCasPolicy.receiptPathAclSha256,'INSTALL_ACL_PIN_MISMATCH');
-  return {status:'UPGRADE_PREPARED',receiptPathAclSha256:acl.sha256,
+  return {status:'UPGRADE_PREPARED',mode:refresh?'UPGRADE_16_TO_16_WRITER_A':writer?'UPGRADE_11_TO_16_WRITER_A':'UPGRADE_10_TO_11',
+   receiptPathAclSha256:acl.sha256,
    preimageManifestSha256:hash(fs.readFileSync(install)),preimageSourceSha256:hash(fs.readFileSync(script)),
    preimageBundleManifestSha256:preimage.manifestSha256,preimageBundleFiles:preimage.files,
-   expectedNewModules:writer?independentCasFiles.slice(11):['tools/independent-controller-b-observation.mjs'],newModulePresent:false,aclWrites:0};
+   installedModuleCount:files.length,
+   expectedNewModules:refresh?[]:writer?independentCasFiles.slice(11):['tools/independent-controller-b-observation.mjs'],
+   newModulePresent:false,aclWrites:0};
  }
  need(args.length===2&&args[0]==='--apply'&&/^[a-f0-9-]{36}$/.test(args[1]),'INSTALL_ARGS_DENIED');
  const a=validateInstallApproval(load(path.join(repo,'approvals/independent-cas-activations',args[1]+'.json')));
@@ -147,10 +161,11 @@ export async function main(args=process.argv.slice(2)){
  git(['merge-base','--is-ancestor',a.sourceSha,'HEAD']);
  for(const [rel,digest] of Object.entries(a.files))need(hash(source(a.sourceSha,rel))===digest&&git(['hash-object','--path='+rel,rel]).toString().trim()===git(['rev-parse',a.sourceSha+':'+rel]).toString().trim(),'INSTALL_SOURCE_HASH_MISMATCH');
  const before=ready();direct(receipts,true);direct(control+'/tools',true);
- const upgrading=a.mode!==undefined,writer=a.mode==='UPGRADE_11_TO_16_WRITER_A';
- need(!upgrading||writer||independentCasFiles.length===11,'INSTALL_RETIRED_UPGRADE_SOURCE');
- const prior=writer?priorWriterCasFiles:legacyIndependentCasFiles;
- const upgradePreimage=upgrading?readTenModuleUpgradePreimage(before.m,writer):null;
+ const upgrading=a.mode!==undefined,writer=a.mode==='UPGRADE_11_TO_16_WRITER_A',
+  writerRefresh=a.mode==='UPGRADE_16_TO_16_WRITER_A';
+ need(!upgrading||writer||writerRefresh||independentCasFiles.length===11,'INSTALL_RETIRED_UPGRADE_SOURCE');
+ const prior=writerRefresh?currentWriterCasFiles:writer?priorWriterCasFiles:legacyIndependentCasFiles;
+ const upgradePreimage=upgrading?readInstalledBundlePreimage(before.m,prior):null;
  if(upgrading)need(upgradePreimage.manifestSha256===a.preimageBundleManifestSha256&&
   samePinnedFiles(upgradePreimage.files,a.preimageBundleFiles,prior),'INSTALL_UPGRADE_PREIMAGE_CAS_MISMATCH');
  need(hash(fs.readFileSync(install))===a.preimageManifestSha256&&before.m.sha256===a.preimageSourceSha256,'INSTALL_CAS_MISMATCH');

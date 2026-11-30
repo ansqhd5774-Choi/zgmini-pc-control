@@ -39,3 +39,20 @@ The existing authenticated Watchdog posts the validated receipt to the original
 Issue with a request marker. Existing Owner-authored markers prevent duplicate
 upload; durable terminal receipts prevent job replay when reporting is retried.
 Other operations and historical seven-field receipts remain compatible.
+
+
+## Refreshing an already installed sixteen-module bundle
+
+The first Writer A integration used `UPGRADE_11_TO_16_WRITER_A`. Once #4844
+installed and verified the sixteen-module generation, later source-only changes
+must not reuse that 11-module preimage contract. Use the separate
+`UPGRADE_16_TO_16_WRITER_A` mode and run
+`node tools/independent-cas-install.mjs --prepare-writer-refresh`.
+
+The refresh preflight pins all sixteen currently installed module hashes plus
+the Watchdog source, whole INSTALL manifest and receipt ACL digest. The approval
+must bind all sixteen file hashes. The apply path backs up all sixteen files,
+replaces those same sixteen paths, and performs one Guardian rotation. It does
+not add/remove modules. A new Writer A observation is separate and is required
+to confirm the new parser is active. Never rerun a consumed upgrade or observer
+request.
