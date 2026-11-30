@@ -4,6 +4,21 @@ import {executeJob,readFixedR6Stage} from '../controller/engine.mjs';import {val
 const policy=JSON.parse(fs.readFileSync(new URL('../config/operations.json',import.meta.url)));
 function fixture(){const root=fs.mkdtempSync(path.join(os.tmpdir(),'zgmini-runner-'));const dataRoot=path.join(root,'data');fs.mkdirSync(path.join(dataRoot,'pc-writer'),{recursive:true});fs.writeFileSync(path.join(dataRoot,'pc-writer/config.json'),JSON.stringify({source:'a'.repeat(40)}));return {root,policy:structuredClone(policy),host:{dataRoot,controllerSourceSha:'b'.repeat(40)},queryTask:()=>Buffer.from('fixed-task'),retiredTaskEvidence:()=> 'APPROVED_RETIRED_ABSENT',runId:'100',seat:1};}
 const req=(operation='runner-smoke',requestId='request-12345678')=>({schema:'ZGMINI_PC_JOB_V1',requestId,chatId:'chat-a',operation,sourceRepository:policy.sourceRepository,sourceBranch:'main',sourceSha:'a'.repeat(40)});
+test('A effect label reports installed policy scope without claiming zero D1/API reads',async()=>{
+ const c=fixture();
+ const result=await executeJob(req('runner-smoke','policy-a-effect-label-20261201'),c);
+ assert.equal(result.report.effectClass,'POLICY_A_MUTATIONS_DISABLED');
+ assert.equal(c.policy.mutationsEnabled,false);
+ assert.equal(c.policy.operations['sector-r3-d1-api-readback-readonly'].grade,'A');
+ assert.equal(result.report.operationalWrites,0);
+ const operations=fs.readFileSync(new URL('../controller/operations.mjs',import.meta.url),'utf8');
+ const sector=fs.readFileSync(new URL('../controller/sector-r3-d1-api-readback-readonly.mjs',import.meta.url),'utf8');
+ assert.match(operations,/inspectSectorR3D1ApiReadback/);
+ assert.match(sector,/readFixedD1/);
+ assert.match(sector,/readFixedApi/);
+ assert.match(sector,/d1Writes:0/);
+});
+
 test('strict data-only request denies shell, unknown tasks, path and repo substitution',()=>{for(const q of [{...req(),cmd:'del all'},{...req(),operation:'arbitrary-cmd'},{...req(),requestId:'../../oops'},{...req(),sourceRepository:'other/repo'}])assert.throws(()=>validateRequest(q,policy));});
 test('one fixed command produces JSON TXT and preserves protected state; duplicate executes nothing',async()=>{const c=fixture(),r=await executeJob(req(),c);assert.equal(r.report.status,'PASS');assert.equal(r.report.protectedStateUnchanged,true);assert.equal(r.report.pcOperationalApprovedSha,'a'.repeat(40));assert.ok(fs.existsSync(path.join(r.workspace,'RESULT.txt')));const again=await executeJob(req(),{...c,runId:'101'});assert.equal(again.report.reuseCode,'DUPLICATE_REUSED_NO_EXECUTION');assert.equal(again.report.code,r.report.code);assert.ok(again.report.prior.finishedAt);assert.equal(again.report.operationalWrites,0);const changed=await executeJob({...req(),operation:'failure-proof'},{...c,runId:'102'});assert.equal(changed.report.code,'DUPLICATE_REQUEST_PAYLOAD_CHANGED');});
 test('duplicate of failure preserves FAIL and original first failure',async()=>{
