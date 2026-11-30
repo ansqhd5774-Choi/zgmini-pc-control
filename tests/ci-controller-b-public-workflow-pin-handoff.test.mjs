@@ -3,6 +3,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
+import {execFileSync} from 'node:child_process';
 import {
  nextRuntimeFiles,requireHandoffApproval,approvedPolicyOnlyHandoff,
  approvedHandoffCiPolicy,handoffFilePlan
@@ -49,11 +50,12 @@ test('policy-only Public V2 handoff is exact and limited to workflow blob pin',(
  assert.notEqual(newWorkflow,oldWorkflow);
 });
 
-test('all nine policy-only handoff source hashes match the exact current checkout',()=>{
+test('historical handoff hashes match their approved immutable revision, not future Main',()=>{
  assert.equal(Object.keys(proposal.files).length,9);
  for(const [rel,expected] of Object.entries(proposal.files)){
   assert.match(expected,/^[a-f0-9]{64}$/);
-  const actual=createHash('sha256').update(readFileSync(new URL('../'+rel,import.meta.url))).digest('hex');
+  const bytes=execFileSync('git',['show',targetSource+':'+rel],{cwd:new URL('../',import.meta.url),maxBuffer:2_000_000});
+  const actual=createHash('sha256').update(bytes).digest('hex');
   assert.equal(actual,expected,rel);
  }
 });
