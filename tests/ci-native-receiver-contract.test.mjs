@@ -203,6 +203,7 @@ test('Public Writer receiver requires independent public B policy and exact publ
  f.policy.installedControllerSha='f'.repeat(40);
  f.event.repository={...repo,private:false};
  f.sourceRun.repository={...repo,private:false};
+  f.sourceRun.head_repository={...repo,private:false};
  const r=inspectNativeReceiver(f);
  assert.equal(r.state,'CONTRACT_MATCH_ONLY');assert.equal(r.canExecute,false);
  const missing=structuredClone(f);delete missing.policy.nativeWriterBExecutionEnabled;
