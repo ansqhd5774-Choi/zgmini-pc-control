@@ -40,6 +40,61 @@ export function requireSevenToSevenContract(installedFiles,approvedFiles){
  need(exact(installedFiles,nextRuntimeFiles),'HANDOFF_INSTALLED_FILE_SET_MISMATCH');
  need(exact(approvedFiles,handoffSourceFiles),'HANDOFF_TARGET_FILE_SET_MISMATCH');
 }
+// One exact B maintenance transition is source-preauthorized for automatic
+// one-shot admission. This is a bounded allowlist, not a caller-controlled grant:
+// every target, installed generation, source file hash and CI policy pin is fixed.
+const automaticBMaintenancePolicy=Object.freeze({
+ schema:'ZGMINI_MAINTENANCE_HANDOFF_V2',
+ transition:sevenToSeven,
+ installedSha:'e588d2f42e49d5cad734ce6137ada510387810d4',
+ targetSha:'21854e1a250f3b4795b20d1fdf00b5da0296da30',
+ scope:'COOPERATIVE_OR_STOPPED_RECEIVER_IN_PLACE',
+ files:Object.freeze({
+  'tools/maintenance-contract.mjs':'527e71e20c8f12d4698a9b8aa04e9748b74bceaf615f24a775f4f904ca03aa74',
+  'tools/maintenance-apply.mjs':'cf0d9c82fa25c343c0d540b6c432c3e6d090c9924474851c22c277867d841096',
+  'tools/maintenance-agent.mjs':'0a80b485ddd9d1d78995a38759233b3c60b9273dc5ab37a0e5bf1e47fc350d34',
+  'tools/maintenance-lock.mjs':'d53be9486c2c86c816969cc80a3f1c97623f2ee10aae6882ae9fc7ed4dc5fecd',
+  'tools/update.mjs':'8b46919994b8b2758be9fd83c35f6155b5625b17d6e3a922200fa5a7375bdc04',
+  'tools/maintenance-ancestry.vbs':'0af210b7003347a6c0ee6dcde20c1e74ecb3a8cbcfc9a9a6667702c7d794c516',
+  'tools/source-bundle-register.mjs':'af31ab1f6a159aa1d8467d2585eb16750e8a1a293f9ecfb90b85c388d8640d70',
+  'tools/bootstrap-maintenance.mjs':'6b8eba1982b74a344138fa856066e9eba2bad9fc8f6dcfedcc3ef56d788ff1ac',
+  'tools/handoff-maintenance.mjs':'af1258f88740183e6a66a99e47e8eb462e9b77ba41265ee6f07dcd4a14455245'
+ }),
+ ciControllerBPolicy:Object.freeze({
+  schema:'ZGMINI_CI_CONTROLLER_B_INSTALLED_POLICY_V2',
+  enabled:true,
+  workflowId:430972394,
+  workflowBlobSha:'d56e7feeeadeb96b5229c324fb6cdb2cbd92e052',
+  workflowPath:'.github/workflows/ci-approval-controller-b.yml',
+  repositoryVisibility:'public',
+  installedSha:'66b8a66c6112441576917e0ac9fbe4d39cbd5eea',
+  targetSha:'15c109dcc2e64a9d2d443f50efc7fe4ce06ff807',
+  manifestSha256:'8891d9482fe20e86bcd9a128059b5140a829072a178975b20b9c22104383872a'
+ }),
+ backup:'BYTE_VERIFIED_EXISTING_SEVEN_RUNTIME_FILES_MANIFEST_AND_STARTUP_BEFORE_FIRST_RUNTIME_WRITE',
+ rollback:'RESTORE_ONLY_WHILE_NEW_RECEIVER_NOT_STARTED_AND_PRIOR_RECEIVER_PROVEN_STOPPED; HOLD_FOR_RECOVERY_IF_RECEIVER_ORIGIN_UNVERIFIED'
+});
+export function isAutomaticBMaintenanceHandoff(approval,target=automaticBMaintenancePolicy.targetSha,
+ installedSha=automaticBMaintenancePolicy.installedSha){
+ const keys=Object.keys(automaticBMaintenancePolicy.files);
+ const sameFiles=approval?.files&&Object.keys(approval.files).length===keys.length
+  &&keys.every(rel=>approval.files[rel]===automaticBMaintenancePolicy.files[rel]);
+ const policy=approval?.ciControllerBPolicy,expected=automaticBMaintenancePolicy.ciControllerBPolicy;
+ const samePolicy=policy&&Object.keys(policy).length===Object.keys(expected).length
+  &&Object.entries(expected).every(([key,value])=>policy[key]===value);
+ return approval?.schema===automaticBMaintenancePolicy.schema
+  &&approval?.transition===automaticBMaintenancePolicy.transition
+  &&approval?.approved===false
+  &&approval?.installedSha===installedSha
+  &&approval?.targetSha===target
+  &&target===automaticBMaintenancePolicy.targetSha
+  &&installedSha===automaticBMaintenancePolicy.installedSha
+  &&approval?.scope===automaticBMaintenancePolicy.scope
+  &&Array.isArray(approval?.runtimeChangedFiles)&&approval.runtimeChangedFiles.length===0
+  &&sameFiles&&samePolicy
+  &&approval?.backup===automaticBMaintenancePolicy.backup
+  &&approval?.rollback===automaticBMaintenancePolicy.rollback;
+}
 export function requireHandoffApproval(approval,target,installedSha){
  const valid=approval?.targetSha===target&&approval?.installedSha===installedSha
   &&approval?.approved===true
