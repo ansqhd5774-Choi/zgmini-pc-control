@@ -1,3 +1,4 @@
+import {legacySourceWorkflowBytes} from './helpers/legacy-source-workflow.mjs';
 import './ci-native-receiver-contract.test.mjs';
 import './ci-native-dispatch.test.mjs';
 import './ci-native-publisher-entry.test.mjs';
@@ -37,7 +38,7 @@ const env=()=>({GITHUB_EVENT_NAME:'workflow_run',GITHUB_REPOSITORY:REPO,
 
 const SOURCE_PATH='.github/workflows/controller-maintenance-source-tests.yml';
 const PIN='b6507d1efbd87b44eb1752f4ec6ec43e87260776';
-const sourceBytes=readFileSync(new URL('./fixtures/retired-controller-maintenance-source-tests.yml',import.meta.url));
+const sourceBytes=legacySourceWorkflowBytes;
 const INTAKE_PATH='.github/workflows/intake-focused-regression.yml';
 const INTAKE_PIN='eeb9699c18ce94993eb1d407ba1444567f49dec2';
 const intakeBytes=readFileSync(new URL('../.github/workflows/intake-focused-regression.yml',import.meta.url));
