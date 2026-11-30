@@ -212,7 +212,7 @@ test('missing prior comment state stops before any outbound result mutation',asy
 });
 
 test('Workflow is fixed issue-gated, self-hosted, and token in uploader only',()=>{
- const yaml=fs.readFileSync(new URL('./pc-inflation19-writer-source-a.yml',import.meta.url),'utf8');
+ const yaml=fs.readFileSync(new URL('../../../.github/workflows/pc-inflation19-writer-source-a.yml',import.meta.url),'utf8');
  assert.match(yaml,/runs-on: \[self-hosted, Windows, X64, zgmini-pc-control\]/);
  assert.match(yaml,/types: \[opened\]/);
  assert.match(yaml,/github\.actor == 'ansqhd5774-Choi'/);
@@ -220,6 +220,14 @@ test('Workflow is fixed issue-gated, self-hosted, and token in uploader only',()
  assert.match(yaml,/contains\(github\.event\.issue\.labels\.\*\.name, 'pc-inflation19-writer-source-inventory-a'\)/);
  assert.equal((yaml.match(/GITHUB_TOKEN:/g)??[]).length,1);
  assert.match(yaml,/github\.run_attempt == 1/);
+ assert.match(yaml,/github\.event\.repository\.id == 1442936296/);
+ assert.match(yaml,/github\.event\.repository\.owner\.id == 327938088/);
+ assert.match(yaml,/github\.actor_id == 327938088/);
+ assert.match(yaml,/github\.event\.sender\.id == 327938088/);
+ assert.match(yaml,/github\.event\.issue\.user\.id == 327938088/);
+ assert.match(yaml,/github\.ref == 'refs\\/heads\\/main'/);
+ assert.match(yaml,/github\.event\.repository\.private == true/);
+ assert.match(yaml,/github\.event\.repository\.private == false/);
  assert.match(yaml,/group: inflation19-writer-source-a-single-lane/);
  assert.equal((yaml.match(/actions\/checkout@/g)??[]).length,1);
  assert.doesNotMatch(yaml,/workflow_dispatch|shell:\s*powershell|ubuntu-latest/);
