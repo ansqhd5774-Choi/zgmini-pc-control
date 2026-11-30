@@ -1,7 +1,7 @@
 # Public Migration / Development Admission Job Inventory
 
 Audit date: 2026-12-01 KST  
-Workflow source digest (SHA256): `422eff4896a031587ac24b09a6a6dd6d01ad149b6f205e11686949184f887876`
+Workflow source digest (SHA256): `c4c4a793dfb2ba57160173cdf77d0911b9be47594731149734322aaf86a2293b`
 Repository: Public; default branch: `main`
 
 > Counts and generated rows are an advisory source snapshot. New hosted source CI is not blocked by an old count or missing Markdown row. Regenerate with `node tools/development-job-inventory.mjs --write`; operating effects retain their explicit identity and approval contracts.
