@@ -414,7 +414,6 @@ test('independent source checks run after actual preparation while retaining har
 // Exercise the existing diagnostic suites, including real injected lost-ACK paths,
 // on the existing Public source-only host without changing its pinned workflow.
 import './agent-handoff-proactive-diagnostics.test.mjs';
-import './agent-handoff-wide-scout.test.mjs';
 import './agent-handoff-deep-diagnostics.test.mjs';
 
 // Exercise the shared PC/Writer B direct-route readback contract on hosted CI.

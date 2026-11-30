@@ -11,10 +11,6 @@ const workflows = [
    job:'handoff-evidence-and-conditional-simulation',
    group:'zgmini-proactive-diagnostics-ledger',
    cron:"11,26,41,56"},
-  {file:'agent-handoff-wide-scout.yml',
-   job:'read-only-extended-monitor',
-   group:'zgmini-wide-scout-ledger',
-   cron:"7,22,37,52"},
   {file:'agent-handoff-queue-board.yml',
    job:'authenticated-readonly-board',
    group:'zgmini-handoff-control-board',
@@ -45,7 +41,7 @@ for(const {file,job,group,cron} of workflows){
 }
 
 test('source pushes cannot start redundant diagnostics while owner and 15-minute paths remain',()=>{
-  for(const {file} of workflows.slice(0,3)){
+  for(const {file} of workflows.slice(0,2)){
     const yaml=read(file);
     assert.doesNotMatch(yaml,/^  push:/m);
     assert.doesNotMatch(yaml,/github\.event_name == 'push'/);
@@ -55,12 +51,12 @@ test('source pushes cannot start redundant diagnostics while owner and 15-minute
   }
 });
 
-test('007 serializes its own shard writes without blocking 005 and deep diagnostics',()=>{
+test('Proactive diagnostics share their ledger group; Queue Board remains independent',()=>{
   const names=workflows.slice(0,3).map(({file})=>
     read(file).match(/^      group: (.+)$/m)?.[1]);
   assert.deepEqual(names,['zgmini-proactive-diagnostics-ledger',
-    'zgmini-proactive-diagnostics-ledger','zgmini-wide-scout-ledger']);
-  assert.equal(workflows[3].group,'zgmini-handoff-control-board');
+    'zgmini-proactive-diagnostics-ledger','zgmini-handoff-control-board']);
+  assert.equal(workflows[2].group,'zgmini-handoff-control-board');
 });
 
 test('single-PC metadata retains existing triggers, permissions and fixed seat',()=>{
@@ -69,14 +65,9 @@ test('single-PC metadata retains existing triggers, permissions and fixed seat',
     assert.match(yaml,/runs-on: \[self-hosted, Windows, X64, zgmini-pc-control, zgmini-seat-06\]/);
     assert.doesNotMatch(yaml,/\bsecrets\.|\bwrangler\b|\bnpm install\b/);
     assert.ok(yaml.includes('github.repository =='));
-    if(file==='agent-handoff-wide-scout.yml'){
-      assert.ok(yaml.includes("github.repository_id == '1442936296'"));
-      assert.ok(yaml.includes("github.repository_owner_id == '327938088'"));
-    }else{
-      assert.ok(yaml.includes('github.event.repository.private == false'));
-      assert.ok(yaml.includes('github.event.repository.id == 1442936296'));
-      assert.ok(yaml.includes('github.event.repository.owner.id == 327938088'));
-    }
+    assert.ok(yaml.includes('github.event.repository.private == false'));
+    assert.ok(yaml.includes('github.event.repository.id == 1442936296'));
+    assert.ok(yaml.includes('github.event.repository.owner.id == 327938088'));
   }
 });
 
@@ -104,8 +95,7 @@ test('independent selector and board have no completion trigger; full board foll
   assert.match(after,/group: zgmini-handoff-control-board\s*\n\s*cancel-in-progress: false\s*\n\s*queue: max/);
   assert.equal(after.slice(after.indexOf('    runs-on:')),board.slice(board.indexOf('    runs-on:')));
   // Keep the schedule, explicit owner dispatch and labeled-event fallback.
-  for(const file of ['agent-handoff-wide-scout.yml',
-    'agent-handoff-deep-diagnostics.yml',
+  for(const file of ['agent-handoff-deep-diagnostics.yml',
     'agent-handoff-proactive-diagnostics.yml']){
     const yaml=read(file);
     assert.doesNotMatch(yaml,/^  workflow_run:/m);

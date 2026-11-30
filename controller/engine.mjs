@@ -4,8 +4,9 @@ import {digest,need,validateRequest,writeJson,exclusive,errorCode,assertSupervis
 import {memoryAdmissionMinimum,waitForMemoryAdmission} from './memory-admission.mjs';
 import {R6_READONLY_STAGES} from './employment-r6-collection-evidence-readonly.mjs';
 const worker=fileURLToPath(new URL('./worker.mjs',import.meta.url));
-// Only reviewed fixed operations with no provider/DB/operational write effect
-// may return useful reads when an unrelated Scheduler observation is missing.
+// Installed policy grade A with mutations disabled identifies the fixed A path.
+// A operations may perform bounded, fixed D1/API reads under their own contracts;
+// this label does not claim zero external/database reads or authorize any writes.
 // The caller cannot select or expand this class in the Issue payload.
 const unavailableProtection=e=>['RETIRED_IRAN_INVENTORY_UNAVAILABLE',
  'PROTECTED_TASK_XML_QUERY_FAILED'].includes(errorCode(e));
@@ -40,11 +41,11 @@ export async function executeJob(raw,{root,policy,host,seat,runId,attempt=1,quer
   const request=validateRequest(raw,policy);report.chatId=request.chatId;preflightOperation='REQUEST_LEDGER';const payloadSha=digest(JSON.stringify(request));
   // This class comes only from installed policy, never from request fields.
   // Unrelated Writer bytes are not an execution gate for fixed A operations.
-  const isolatedRead=policy.mutationsEnabled===false&&
+  const policyAReadOnly=policy.mutationsEnabled===false&&
    policy.operations[request.operation].grade==='A';
-  const includeWriterFiles=!isolatedRead;
+  const includeWriterFiles=!policyAReadOnly;
   report.protectionScope={activeTasks:true,writerFiles:includeWriterFiles,retiredTask:false};
-  report.effectClass=isolatedRead?'FIXED_READONLY_NO_PROVIDER_NO_DB':'REGISTERED_OPERATION';
+  report.effectClass=policyAReadOnly?'POLICY_A_MUTATIONS_DISABLED':'REGISTERED_OPERATION';
   const ledgerRoot=path.join(root,'ledger');fs.mkdirSync(ledgerRoot,{recursive:true});ledger=path.join(ledgerRoot,request.requestId+'.json');
   if(fs.existsSync(ledger)){const prior=JSON.parse(fs.readFileSync(ledger));need(prior.payloadSha===payloadSha,'DUPLICATE_REQUEST_PAYLOAD_CHANGED');need(['PASS','FAIL','BLOCKED','STATE_UNKNOWN'].includes(prior.report?.status),'PRIOR_RESULT_INVALID');Object.assign(report,{status:prior.report.status,code:prior.report.code,lastPass:prior.report.lastPass,firstFail:prior.report.firstFail,actualExecutionSha:prior.report.actualExecutionSha,protectedStateUnchanged:prior.report.protectedStateUnchanged});report.reused=true;report.reuseCode='DUPLICATE_REUSED_NO_EXECUTION';report.prior=prior.report;return finalize();}
   preflightOperation='REQUEST_LEASE';releaseRequest=exclusive(path.join(root,'leases'),'request-'+request.requestId);
@@ -69,7 +70,7 @@ export async function executeJob(raw,{root,policy,host,seat,runId,attempt=1,quer
   preflightOperation='PROTECTED_STATE_SNAPSHOT';try{before=protectedState(host.dataRoot,{includeWriterFiles,queryTask:task=>{
    try{return queryTask(task);}catch{throw Object.assign(new Error('PROTECTED_TASK_XML_QUERY_FAILED'),{code:'PROTECTED_TASK_XML_QUERY_FAILED',safeTaskName:task});}
   }});}
-  catch(error){if(isolatedRead&&unavailableProtection(error)){
+  catch(error){if(policyAReadOnly&&unavailableProtection(error)){
    noteUnavailableProtection(report,error,'PRECHECK');
   }else{const retiredIranFailure=String(error?.code??'').startsWith('RETIRED_IRAN_');
    const protectedProbeReason=['SCHTASKS_INVENTORY_COMMAND_FAILED',
@@ -79,7 +80,7 @@ export async function executeJob(raw,{root,policy,host,seat,runId,attempt=1,quer
     ...(protectedProbeReason?{protectedProbeReason}:{}),
     ...(retiredIranFailure?{failedProtectedTask:'ZGMINI-PC-Iran-Progress-R13'}:typeof error.safeTaskName==='string'?{failedProtectedTask:error.safeTaskName}:{})});throw error;}}
   preflightOperation='CORE_STATE_READ';
-  if(isolatedRead){
+  if(policyAReadOnly){
    // Core source observation is independent from the fixed, local D05 ledger read.
    try{report.pcOperationalApprovedSha=readCore(host.dataRoot).approvedSourceSha??null;}
    catch{report.pcOperationalApprovedSha=null;report.coreSourceObservation='UNVERIFIED';}
@@ -93,7 +94,7 @@ export async function executeJob(raw,{root,policy,host,seat,runId,attempt=1,quer
   preflightOperation='WORKER_INPUT_WRITE';
   const input=path.join(workspace,'input.json'),output=path.join(workspace,'worker-result.json');
   writeJson(input,{request,context:{workspace,workspaceId,dataRoot:host.dataRoot,policy,host,seat,approvedPreimageScope,
-   skipProtectedTaskObservation:isolatedRead&&!before&&request.operation==='core-status',
+   skipProtectedTaskObservation:policyAReadOnly&&!before&&request.operation==='core-status',
    ...(request.operation==='core-status'&&before?{protectedTaskHashes:before.tasks}:{}),
    ...(request.operation==='core-status'?{retiredTaskHash}:{}),
    ...(request.operation==='d05-lineage-readonly'?{d05ApprovedSourceSha:report.pcOperationalApprovedSha}:{})}});
@@ -125,10 +126,10 @@ export async function executeJob(raw,{root,policy,host,seat,runId,attempt=1,quer
   try{after=protectedState(host.dataRoot,{includeWriterFiles,queryTask:task=>{
    try{return queryTask(task);}catch{throw Object.assign(new Error('PROTECTED_TASK_XML_QUERY_FAILED'),{code:'PROTECTED_TASK_XML_QUERY_FAILED',safeTaskName:task});}
   }});}
-  catch(error){if(isolatedRead&&unavailableProtection(error))noteUnavailableProtection(report,error,'POSTCHECK');else throw error;}
+  catch(error){if(policyAReadOnly&&unavailableProtection(error))noteUnavailableProtection(report,error,'POSTCHECK');else throw error;}
   report.protectedBeforeSha256=before?digest(JSON.stringify(before)):null;
   report.protectedAfterSha256=after?digest(JSON.stringify(after)):null;
-  if(isolatedRead&&(!before||!after)){
+  if(policyAReadOnly&&(!before||!after)){
    report.workerOutcome={status:report.status,code:report.code,
     firstFail:report.firstFail,resultPresent:report.result!==undefined};
    report.protectedStateUnchanged=null;

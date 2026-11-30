@@ -151,7 +151,7 @@ Cloudflare 활성 Production Deployment·Version·traffic·`zgmini.kr` 바인딩
 
 관측은 관측한 범위만 보고한다. 불완전 페이지·일부 사건의 접근 오류·원장 포화·무관한 과거 취소를 전체 정상 또는 전체 장애로 바꾸지 않는다. 구현이 지원하는 사건별 오류 격리·조건부 조회·원장 분할을 재사용하고 다른 사건을 막는 실제 결합은 그 코드 범위에서 수정한다. 확인되지 않은 항목은 미확인으로 보존한다.
 
-수정한 소스는 기존 PR/CI 결과 계약, 코드 수정 없는 승인 진단은 기존 진단 결과 계약으로 회신한다. 진단을 반환하려고 PR을 억지로 만들지 않는다. 자동화 영수증의 상태를 실제 성공으로 바꾸거나 원본 실패를 삭제하지 않는다. 상세 계약은 [중앙 인계](AGENT_HANDOFF_CENTRAL_ORCHESTRATOR_V1.md), [능동 진단 R1](HANDOFF_PROACTIVE_GITHUB_DIAGNOSTICS_R1.md), [증거 심화 R2](HANDOFF_DEEP_GITHUB_EVIDENCE_R2.md), [범위 탐색 R3](HANDOFF_WIDE_GITHUB_SCOUT_R3.md)를 현재 구현과 함께 필요한 범위에서 확인한다.
+수정한 소스는 기존 PR/CI 결과 계약, 코드 수정 없는 승인 진단은 기존 진단 결과 계약으로 회신한다. 진단을 반환하려고 PR을 억지로 만들지 않는다. 자동화 영수증의 상태를 실제 성공으로 바꾸거나 원본 실패를 삭제하지 않는다. 상세 계약은 [중앙 인계](AGENT_HANDOFF_CENTRAL_ORCHESTRATOR_V1.md), [능동 진단 R1](HANDOFF_PROACTIVE_GITHUB_DIAGNOSTICS_R1.md), [증거 심화 R2](HANDOFF_DEEP_GITHUB_EVIDENCE_R2.md)를 현재 구현과 함께 필요한 범위에서 확인한다.
 
 ## 3. 연결 장애와 자동 복구
 

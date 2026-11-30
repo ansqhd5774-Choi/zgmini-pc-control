@@ -521,7 +521,7 @@ test('handoff API metrics report actual route/method/page/status/time counts wit
 });
 
 test('all three private handoff runners emit sanitized per-run GitHub API metrics',()=>{
- for(const path of ['wide-scout-runner.mjs','proactive-diagnostics-runner.mjs','deep-diagnostics-runner.mjs']){
+ for(const path of ['proactive-diagnostics-runner.mjs','deep-diagnostics-runner.mjs']){
   const source=readFileSync(new URL('../agent-handoff/'+path,import.meta.url),'utf8');
   assert.match(source,/API_METRICS\.begin\(/,path);
   assert.match(source,/API_METRICS\.finish\(/,path);
