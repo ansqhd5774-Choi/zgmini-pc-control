@@ -216,7 +216,7 @@ export async function observeInstalledControllerRecovery4938(){
   currentHost:{status:files.host.status,sha256:files.host.sha256??null,
    controllerSourceSha:host?.controllerSourceSha??null,controllerFilesVerified:state.controllerVerified===true},
   maintenance:{verified:state.maintenanceVerified===true},
-  workflow:{state:state.workflow??'UNKNOWN'},
+  workflow:{state:state.workflow==='active'?'active':state.workflow==='disabled_manually'||state.workflow==='disabled_inactivity'?'disabled':'unknown'},
   runners:{setVerified:state.runnerSetVerified===true,idle:state.runnersIdle===true,
    otherControllerLeaseCount:Number.isSafeInteger(state.otherLeaseCount)?state.otherLeaseCount:null},
   facts,
