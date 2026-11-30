@@ -24,7 +24,8 @@ const PUBLIC_WORKFLOW_PATHS=Object.freeze({
   "ZGMINI CI Controller B Submission": ".github/workflows/ci-approval-controller-b.yml",
   "ZGMINI CI Native Writer B Receiver Admission": ".github/workflows/ci-approved-writer-b-once.yml"
 });
-const exactPublicRepo=r=>r?.id===PUBLIC_REPO_ID&&r.full_name===REPO&&r.private===false;
+const exactPublicRepo=r=>r?.id===PUBLIC_REPO_ID&&r.full_name===REPO&&
+ r.private===false&&r.owner?.id===327938088;
 function publicRunIdentity(run){
  return exactPublicRepo(run?.repository)&&exactPublicRepo(run?.head_repository)&&
    goodId(run.workflow_id)&&PUBLIC_WORKFLOW_PATHS[run.name]===run.path;
@@ -35,6 +36,18 @@ async function verifyPublicRun(request,run){
  if(!publicRunIdentity(actual)||
     ['id','run_attempt','workflow_id','path','name','head_sha','event','status','conclusion'].some(k=>actual[k]!==run[k]))
    fail('PUBLIC_RUN_IDENTITY_UNVERIFIED');
+ // Native Writer B is a privileged Bot-originated one-shot path. Recheck
+ // its actor and Main branch against the exact API attempt, not only webhook.
+ if(run.name==='ZGMINI CI Native Writer B Receiver Admission'&&
+    (actual.workflow_id!==431989246||
+     actual.path!=='.github/workflows/ci-approved-writer-b-once.yml'||
+     actual.event!=='workflow_dispatch'||
+     actual.actor?.login!=='github-actions[bot]'||
+     actual.actor?.id!==41898282||
+     actual.actor?.login!==run.actor?.login||
+     actual.actor?.id!==run.actor?.id||
+     actual.head_branch!=='main'||actual.head_branch!==run.head_branch))
+   fail('PUBLIC_NATIVE_WRITER_RUN_PROVENANCE_UNVERIFIED');
 }
 
 const fail=code=>{throw Error('CI_INCIDENT_'+code);};

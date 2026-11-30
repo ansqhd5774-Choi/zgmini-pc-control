@@ -412,7 +412,7 @@ test('closed issue read failure does not block original incident submission or a
 
 // Use exact GitHub public attempt metadata; all writes below are in-memory fakes.
 const publicEvent=(patch={})=>{
- const r={full_name:REPO,id:1442936296,private:false};
+ const r={full_name:REPO,id:1442936296,private:false,owner:{id:327938088,login:'ansqhd5774-Choi'}};
  const e=event({repository:r,head_repository:r,workflow_id:415136577,
   path:'.github/workflows/c996-r5-readonly-source-checks.yml',...patch});
  e.repository=r;return e;
@@ -454,6 +454,45 @@ test('Native Writer B Receiver intake rejects wrong workflow, actor or control b
   }});
   assert.deepEqual(result,{state:'IGNORED'});assert.equal(reads,0);
  }
+});
+
+test('Native Writer B exact API attempt rechecks Bot actor and Main branch before incident intake',async()=>{
+ for(const patch of [
+  {actor:{login:'github-actions[bot]',id:1}},
+  {actor:{login:'another-bot[bot]',id:41898282}},
+  {head_branch:'feature'}
+ ]){
+  const e=nativeWriterFailureEvent(),calls=[];
+  await assert.rejects(triage({event:e,request:async(resource)=>{
+   calls.push(resource);
+   assert.equal(resource,'actions/runs/123456/attempts/1');
+   return {...structuredClone(e.workflow_run),...patch};
+  }}),/CI_INCIDENT_PUBLIC_NATIVE_WRITER_RUN_PROVENANCE_UNVERIFIED/);
+  assert.deepEqual(calls,['actions/runs/123456/attempts/1']);
+ }
+});
+
+test('Public exact API attempt pins numeric Owner IDs on base and head repositories',async()=>{
+ for(const patch of [
+  {repository:{...nativeWriterFailureEvent().workflow_run.repository,owner:{id:1,login:'ansqhd5774-Choi'}}},
+  {head_repository:{...nativeWriterFailureEvent().workflow_run.head_repository,owner:{id:1,login:'ansqhd5774-Choi'}}}
+ ]){
+  const e=nativeWriterFailureEvent();
+  let reads=0;
+  await assert.rejects(triage({event:e,request:async()=>{
+   reads++;
+   return {...structuredClone(e.workflow_run),...patch};
+  }}),/CI_INCIDENT_PUBLIC_RUN_IDENTITY_UNVERIFIED/);
+  assert.equal(reads,1);
+ }
+});
+
+test('Public webhook with mismatched repository Owner ID is ignored before API reads',async()=>{
+ const e=publicEvent();
+ e.repository={...e.repository,owner:{id:1,login:'ansqhd5774-Choi'}};
+ let reads=0;
+ assert.deepEqual(await triage({event:e,request:async()=>{reads++;throw Error('unexpected')}}),{state:'IGNORED'});
+ assert.equal(reads,0);
 });
 test('Public CI failure verifies exact attempt before existing metadata-only Issue intake',async()=>{
  const e=publicEvent(),f=fixture();
