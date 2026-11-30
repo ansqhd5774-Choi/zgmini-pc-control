@@ -9,6 +9,11 @@ on:
       - 'controller/entry.mjs'
       - 'controller/employment-r6-candidate-readonly.mjs'
       - 'controller/engine.mjs'
+      - 'controller/sector-r3-d1-api-readback-readonly.mjs'
+      - 'tests/engine.test.mjs'
+      - 'tests/memory-admission.test.mjs'
+      - 'tests/retired-iran-controller.test.mjs'
+      - 'docs/operations/effect-scoped-controller-protection.md'
       - 'controller/operations.mjs'
       - 'tests/abc-operation-dispatch-audit.test.mjs'
       - 'tests/controller-public-a-effect-boundary.test.mjs'
@@ -28,6 +33,11 @@ on:
       - 'controller/entry.mjs'
       - 'controller/employment-r6-candidate-readonly.mjs'
       - 'controller/engine.mjs'
+      - 'controller/sector-r3-d1-api-readback-readonly.mjs'
+      - 'tests/engine.test.mjs'
+      - 'tests/memory-admission.test.mjs'
+      - 'tests/retired-iran-controller.test.mjs'
+      - 'docs/operations/effect-scoped-controller-protection.md'
       - 'controller/operations.mjs'
       - 'tests/abc-operation-dispatch-audit.test.mjs'
       - 'tests/controller-public-a-effect-boundary.test.mjs'
@@ -55,3 +65,5 @@ jobs:
         with:
           node-version: '22'
       - run: node --test tests/abc-auto-approval.test.mjs tests/ci-native-receiver-observe.test.mjs tests/abc-operation-dispatch-audit.test.mjs tests/controller-public-a-effect-boundary.test.mjs tests/controller-a-operation-effects.test.mjs tests/public-pc-job-candidate.test.mjs
+      - name: Verify effect-scoped A policy reporting and protected-state gates
+        run: node --test --test-concurrency=1 tests/engine.test.mjs tests/memory-admission.test.mjs tests/retired-iran-controller.test.mjs
