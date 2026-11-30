@@ -13,7 +13,7 @@ import path from 'node:path';
 import {independentCasFiles as bundleRefreshFiles} from './independent-cas-bundle-verifier.mjs';
 const refreshSha=b=>createHash('sha256').update(b).digest('hex');
 const refreshExact=(o,ks)=>o&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).length===ks.length&&ks.every(k=>Object.hasOwn(o,k));
-const refreshHex=(v,n)=>typeof v==='string'&&new RegExp('^[a-f0-9]{'+n+'}
+const refreshHex=(v,n)=>typeof v==='string'&&v.length===n&&/^[a-f0-9]+$/.test(v);
 const exact=(o,ks)=>o&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).length===ks.length&&ks.every(k=>Object.hasOwn(o,k));
 const sha=(v,n)=>typeof v==='string'&&new RegExp('^[a-f0-9]{'+n+'}$').test(v);
 const optionalSha=(v,n)=>v===null||sha(v,n);
@@ -89,8 +89,7 @@ export function formatWriterBundleRefreshReceipt(r){
   !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(r.requestId??'')||
   !Number.isSafeInteger(r.issueNumber)||r.issueNumber<1||!['PASS','UNKNOWN'].includes(r.status)||
   !['WRITER_BUNDLE_REFRESH_PREIMAGE_OBSERVED','WRITER_BUNDLE_REFRESH_PREIMAGE_UNVERIFIED'].includes(r.code)||
-  typeof r.at!=='string'||!/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$/.test(r.at)||
-  !Number.isFinite(Date.parse(r.at))||!validWriterBundleRefreshObservation(r.observation))return null;
+  typeof r.at!=='string'||r.at.length!==24||!Number.isFinite(Date.parse(r.at))||!validWriterBundleRefreshObservation(r.observation))return null;
  return '<!-- zgmini-independent-writer-refresh:'+r.requestId+' -->'+nl+
   'Independent Watchdog Writer A bundle refresh preimage'+nl+fence+'json'+nl+
   JSON.stringify(r,null,2)+nl+fence;
