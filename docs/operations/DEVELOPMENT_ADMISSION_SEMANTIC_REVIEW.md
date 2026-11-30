@@ -1,7 +1,7 @@
 # Development Admission Semantic Review — Mixed and Private-only Jobs
 
 Audit date: 2026-12-01 KST  
-Audited Main commit: `325b84402f2a61186024eac35c626b725a95837c`
+Audited Main commit: `927598d49d2eaa8f45ed00fc514f3cae05067006`
 Repository: `ansqhd5774-Choi/zgmini-pc-control` (Public)
 
 ## Scope and result
@@ -115,7 +115,7 @@ No mixed Job reviewed here was identified as a global general-development gate. 
 
 ## F. Current Main re-audit — 2026-12-01
 
-Exact current Main baseline: `325b84402f2a61186024eac35c626b725a95837c`.
+Exact current Main baseline: `927598d49d2eaa8f45ed00fc514f3cae05067006`.
 
 - Workflow files / top-level Jobs: **81 / 101**.
 - Public-only guard Jobs: **31**; Jobs without either Private predicate: **19**.
