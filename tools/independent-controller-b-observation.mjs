@@ -30,6 +30,17 @@ export function validControllerBObservation(value){
   value.workflowBlobSha==='d56e7feeeadeb96b5229c324fb6cdb2cbd92e052'&&
   value.workflowReferenceState==='RETIRED_REFERENCE_ONLY'&&value.matchingRuntimeFiles===7&&value.code==='CONTROLLER_B_POLICY_BYTES_OBSERVED';
 }
+// Local manifest bytes can be observed, but the pinned public B workflow is
+// retired in the current single-PC design. Such evidence must never become a
+// PASS for live B readiness or imply an executable receiver.
+export function controllerBObservationResult(observation){
+ if(!validControllerBObservation(observation))
+  return {status:'UNKNOWN',code:'CONTROLLER_B_OBSERVATION_UNVERIFIED',executionAuthorized:false};
+ if(observation.status==='UNKNOWN')
+  return {status:'UNKNOWN',code:observation.code,executionAuthorized:false,observation};
+ return {status:'UNKNOWN',code:'CONTROLLER_B_WORKFLOW_REFERENCE_RETIRED',
+  executionAuthorized:false,observation};
+}
 const FILES=Object.freeze(['maintenance-contract.mjs','maintenance-apply.mjs','maintenance-agent.mjs','maintenance-lock.mjs','update.mjs','maintenance-ancestry.vbs','source-bundle-register.mjs'].map(n=>'tools/'+n));
 function readPinned(io,root,relative,max=1048576){
  const target=path.join(root,relative);
@@ -84,6 +95,6 @@ export function observeIndependentControllerB({root='E:/ZGmini/automation/pc-mai
    code:'CONTROLLER_B_POLICY_BYTES_OBSERVED',manifestSha256:hash(manifestBytes),
    installedSourceSha:manifest.sourceSha,policySchema:policy.schema,
    workflowId:policy.workflowId,workflowBlobSha:policy.workflowBlobSha,
-   matchingRuntimeFiles,executionAuthorized:false,operationalWrites:0};
+   workflowReferenceState:'RETIRED_REFERENCE_ONLY',matchingRuntimeFiles,executionAuthorized:false,operationalWrites:0};
  }catch{return unknown('CONTROLLER_B_OBSERVATION_UNVERIFIED');}
 }
