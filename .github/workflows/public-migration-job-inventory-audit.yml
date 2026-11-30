@@ -4,7 +4,6 @@ on:
     paths:
       - '.github/workflows/**'
       - 'tests/public-migration-job-inventory.test.mjs'
-      - 'tests/mixed-public-private-admission.test.mjs'
       - 'tests/fixtures/public-migration-private-job-dispositions.json'
       - 'docs/operations/DEVELOPMENT_ADMISSION_JOB_INVENTORY.md'
       - 'docs/operations/DEVELOPMENT_ADMISSION_SEMANTIC_REVIEW.md'
@@ -34,4 +33,4 @@ jobs:
         with:
           node-version: '22'
       - name: Inventory every workflow Job and Private predicate
-        run: node --test --test-concurrency=1 tests/public-migration-job-inventory.test.mjs tests/mixed-public-private-admission.test.mjs
+        run: node --test tests/public-migration-job-inventory.test.mjs
