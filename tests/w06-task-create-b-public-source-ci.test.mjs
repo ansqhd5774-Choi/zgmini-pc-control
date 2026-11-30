@@ -1,8 +1,9 @@
+// Historical two-PC workflow assertions use immutable fixtures; current topology is tested in single-operating-pc.test.mjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 const publicWorkflow=fs.readFileSync(new URL('../.github/workflows/w06-task-create-b-public-source-ci.yml',import.meta.url),'utf8').replaceAll(String.fromCharCode(13),'');
-const existingPrivateWorkflow=fs.readFileSync(new URL('../.github/workflows/w06-task-create-b-source-ci.yml',import.meta.url),'utf8').replaceAll(String.fromCharCode(13),'');
+const existingPrivateWorkflow=fs.readFileSync(new URL('./fixtures/retired-two-pc/workflows/w06-task-create-b-source-ci.yml',import.meta.url),'utf8').replaceAll(String.fromCharCode(13),'');
 test('W06 Public source lane is exact-Owner-gated, hosted Windows and read-only',()=>{
  for(const value of [
   "github.repository == 'ansqhd5774-Choi/zgmini-pc-control'",

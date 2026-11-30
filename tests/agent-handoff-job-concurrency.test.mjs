@@ -37,7 +37,7 @@ for(const {file,job,group,cron} of workflows){
     assert.doesNotMatch(yaml,/^concurrency:\s*$/m,
       'workflow-level queue would include events whose jobs are skipped');
     assert.equal((yaml.match(/^      queue: max$/gm)||[]).length,1);
-    assert.match(yaml,/runs-on: \[self-hosted, Windows, X64, zgmini-handoff-ci-isolated\]/);
+    assert.match(yaml,/runs-on: \[self-hosted, Windows, X64, zgmini-pc-control, zgmini-seat-06\]/);
     assert.match(yaml,/ZGMINI_AGENT_HANDOFF_ENABLED/);
     assert.ok(yaml.includes("- cron: '"+cron+" * * * *'"),'existing schedule unchanged');
     assert.doesNotMatch(yaml,/cancel-in-progress: true|runs-on: ubuntu-latest/);
@@ -63,15 +63,20 @@ test('007 serializes its own shard writes without blocking 005 and deep diagnost
   assert.equal(workflows[3].group,'zgmini-handoff-control-board');
 });
 
-test('no new triggers, runner, provider operations or permissions are introduced',()=>{
+test('single-PC metadata retains existing triggers, permissions and fixed seat',()=>{
   for(const {file} of workflows){
     const yaml=read(file);
-    assert.doesNotMatch(yaml,/runs-on: \[.*zgmini-pc-control.*\]/);
+    assert.match(yaml,/runs-on: \[self-hosted, Windows, X64, zgmini-pc-control, zgmini-seat-06\]/);
     assert.doesNotMatch(yaml,/\bsecrets\.|\bwrangler\b|\bnpm install\b/);
     assert.ok(yaml.includes('github.repository =='));
-    assert.ok(yaml.includes('github.event.repository.private == false'));
-    assert.ok(yaml.includes('github.event.repository.id == 1442936296'));
-    assert.ok(yaml.includes('github.event.repository.owner.id == 327938088'));
+    if(file==='agent-handoff-wide-scout.yml'){
+      assert.ok(yaml.includes("github.repository_id == '1442936296'"));
+      assert.ok(yaml.includes("github.repository_owner_id == '327938088'"));
+    }else{
+      assert.ok(yaml.includes('github.event.repository.private == false'));
+      assert.ok(yaml.includes('github.event.repository.id == 1442936296'));
+      assert.ok(yaml.includes('github.event.repository.owner.id == 327938088'));
+    }
   }
 });
 
@@ -242,7 +247,7 @@ test('Public intake, progress and return require exact Owner repository and Issu
    'github.event.issue.user.id == 327938088',
    "vars.ZGMINI_AGENT_HANDOFF_ENABLED == 'true'"
   ]) assert.ok(block.includes(required),name+' missing '+required);
-  assert.match(block,/runs-on: \[self-hosted, Windows, X64, zgmini-handoff-ci-isolated\]/);
+  assert.match(block,/runs-on: \[self-hosted, Windows, X64, zgmini-pc-control, zgmini-seat-06\]/);
   assert.doesNotMatch(block,/contents: write|actions: write|pull-requests: write|secrets\./);
  }
 });

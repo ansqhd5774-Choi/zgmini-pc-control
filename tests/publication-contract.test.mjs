@@ -1,3 +1,4 @@
+// Historical two-PC workflow assertions use immutable fixtures; current topology is tested in single-operating-pc.test.mjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -251,7 +252,7 @@ test('BEA native JSON uses a separately approved effect in the existing one-key 
 
 test('publication B approval manifest edits trigger existing isolated contract CI',()=>{
  const workflow=readFileSync(
-  new URL('../.github/workflows/w05-publication-source-ci.yml',import.meta.url),'utf8');
+  new URL('./fixtures/retired-two-pc/workflows/w05-publication-source-ci.yml',import.meta.url),'utf8');
  const trigger=workflow.slice(0,workflow.indexOf('\npermissions:'));
  assert.match(trigger,/pull_request:/);
  assert.match(trigger,/      - 'approvals\/publications\/\*\*'/);

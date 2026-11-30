@@ -24,7 +24,7 @@ jobs:
        github.event.issue.title == 'pc-writer-source-install' ||
        github.event.issue.title == 'pc-inflation-official-manual-once') &&
       github.run_attempt == 1
-    runs-on: [self-hosted, Windows, X64, zgmini-handoff-ci-isolated]
+    runs-on: [self-hosted, Windows, X64, zgmini-pc-control, zgmini-seat-06]
     timeout-minutes: 3
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262

@@ -1,3 +1,4 @@
+// Historical two-PC workflow assertions use immutable fixtures; current topology is tested in single-operating-pc.test.mjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
@@ -225,13 +226,13 @@ test('existing result TXT reports bounded booleans and sanitized fixed A evidenc
  assert.doesNotMatch(text,/PRIVATE_NATIVE|SECRET_APPROVAL|SECRET_REQUEST/);
 });
 test('handoff probe workflow keeps isolated Runner and both native publisher disabled opt-ins',()=>{
- const workflow=fs.readFileSync(new URL('../.github/workflows/pc-process-inventory-readonly.yml',import.meta.url),'utf8');
+ const workflow=fs.readFileSync(new URL('./fixtures/retired-two-pc/workflows/pc-process-inventory-readonly.yml',import.meta.url),'utf8');
  assert.match(workflow,/zgmini-handoff-ci-isolated/);
  for(const key of ['ZGMINI_CI_NATIVE_SCOPE_ROOT','ZGMINI_CI_NATIVE_RECEIPT_ROOT',
   'ZGMINI_CI_NATIVE_A_ENABLED','ZGMINI_CI_NATIVE_WRITER_B_ENABLED']){
   assert.match(workflow,new RegExp('vars\\.'+key));
  }
- const native=fs.readFileSync(new URL('../.github/workflows/ci-native-auto-publish.yml',import.meta.url),'utf8');
+ const native=fs.readFileSync(new URL('./fixtures/retired-two-pc/workflows/ci-native-auto-publish.yml',import.meta.url),'utf8');
  assert.match(native,/vars.ZGMINI_CI_NATIVE_A_ENABLED == 'true'/);
  assert.match(native,/vars.ZGMINI_CI_NATIVE_WRITER_B_ENABLED == 'true'/);
 });

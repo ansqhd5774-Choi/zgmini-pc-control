@@ -1,7 +1,8 @@
+// Historical two-PC workflow assertions use immutable fixtures; current topology is tested in single-operating-pc.test.mjs.
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';
 import {sourceEventMatches} from '../ci-approval/native-publisher-entry.mjs';
 test('next-generation source review wakes only existing installed-policy publisher',()=>{
- const y=fs.readFileSync(new URL('../.github/workflows/ci-native-auto-publish.yml',import.meta.url),'utf8');
+ const y=fs.readFileSync(new URL('./fixtures/retired-two-pc/workflows/ci-native-auto-publish.yml',import.meta.url),'utf8');
  assert.ok(y.includes("workflows: ['ZGMINI Controller Maintenance Source Tests', 'ZGMINI Native Writer B Source Review']"));
  const a=y.slice(y.indexOf('issue-approved-native-a:'),y.indexOf('issue-approved-native-writer-b:'));
  assert.ok(a.includes("github.event.repository.private == true"));assert.ok(a.includes("github.event.workflow_run.name == 'ZGMINI Controller Maintenance Source Tests'"));

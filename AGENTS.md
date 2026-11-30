@@ -1,3 +1,7 @@
+## 2026-12-01 사용자 확정: 운영 PC 한 대
+
+현재 운용 호스트는 `PC` / `E:\ZGmini` 한 대다. 별도 물리 격리 PC·Runner·두 호스트 설치 증명을 새 작업의 필수 조건으로 요구하지 않는다. 기존 6개 운영 Runner와 독립 Watchdog를 재사용하고 인계 메타데이터는 seat-06으로 처리한다. 폴더·프로세스·lease·승인 범위의 논리적 분리는 유지한다. 과거 두 PC 전용 설치 패킷과 PR #4865는 철회됐다. 두 PC 전용 자동 Publisher와 Private PR 테스트 Workflow는 폐기하며 이미 존재하는 Public 소스 CI는 유지한다. 과거 영수증·원자료·복구 백업은 삭제하거나 새 단일 PC 승인으로 재해석하지 않는다. 상세: [단일 PC 전환](docs/operations/single-operating-pc.md).
+
 ## 저장소·담당 소속 — 2026-11-23 사용자 지정
 
 프로세스 총괄은 **`zgmini` / `codex/controller-ops-lessons-20261105`**, 이슈 담당자는 **`zgmini-pc-control` / `codex/issues-lifecycle-manager-20261118`**, 자동화 담당자는 **`zgmini-pc-control` / `codex/pc-automation-process-improvement-20261119`**에 소속된다. [역할 정본](https://github.com/ansqhd5774-Choi/zgmini/blob/main/docs/REPOSITORY_ROLES.md)을 따른다. 아래 과거 소속·호칭과 충돌하면 이 결정을 우선한다. 업무 소속과 실제 코드 변경 저장소는 구분하며 기존 승인·운영 보호·기능 담당자의 독립 작업은 유지한다. 새 승인 Gate를 추가하지 않는다.

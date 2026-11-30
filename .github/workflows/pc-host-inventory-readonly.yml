@@ -1,46 +1,12 @@
-name: ZGMINI Two-PC Host Inventory Readonly
+name: ZGMINI Operating PC Host Inventory Readonly
 on:
   issues:
     types: [opened]
-  pull_request:
-    types: [opened, synchronize, reopened]
-    paths:
-      - 'tools/pc-host-inventory-readonly.mjs'
-      - 'tests/pc-host-inventory-readonly.test.mjs'
-      - 'tests/pc-volume-identity-readonly.test.mjs'
-      - 'tools/pc-volume-identity-readonly.mjs'
-      - 'tools/pc-volume-identity-win32-readonly.cs'
-      - 'tools/pc-winpe-vm-firmware-readonly.mjs'
-      - 'tests/pc-winpe-vm-firmware-readonly.test.mjs'
-      - '.github/workflows/pc-host-inventory-readonly.yml'
 permissions: {}
 concurrency:
-  # PR events have no Issue number. Preserve the existing Issue lane and key PRs separately.
-  group: pc-host-inventory-${{ github.event.issue.number || format('pr-{0}', github.event.pull_request.number) }}
+  group: pc-host-inventory-readonly-${{ github.event.issue.number }}
   cancel-in-progress: false
 jobs:
-  inventory-source-tests:
-    permissions:
-      contents: read
-    if: >-
-      github.event_name == 'pull_request' &&
-      github.repository == 'ansqhd5774-Choi/zgmini-pc-control' &&
-      github.event.repository.private == true &&
-      github.event.pull_request.head.repo.full_name == 'ansqhd5774-Choi/zgmini-pc-control'
-    runs-on: [self-hosted, Windows, X64, zgmini-handoff-ci-isolated]
-    timeout-minutes: 4
-    defaults:
-      run:
-        shell: cmd
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
-        with:
-          node-version: '22'
-      - name: Verify fixed inventory admission and host isolation
-        run: node --test tests/pc-host-inventory-readonly.test.mjs tests/pc-volume-identity-readonly.test.mjs tests/pc-winpe-vm-firmware-readonly.test.mjs
   operating-pc-inventory:
     permissions:
       contents: write
@@ -66,35 +32,6 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: '"E:\ZGmini\runtime\node.exe" tools/pc-host-inventory-readonly.mjs operating'
-  handoff-pc-inventory:
-    permissions:
-      contents: write
-      issues: write
-    if: >-
-      github.repository == 'ansqhd5774-Choi/zgmini-pc-control' &&
-      github.event.repository.private == true &&
-      github.actor == 'ansqhd5774-Choi' &&
-      github.event.issue.user.login == 'ansqhd5774-Choi' &&
-      github.event.issue.title == 'pc-host-inventory-readonly' &&
-      contains(github.event.issue.body, '"role":"handoff"') &&
-      github.run_attempt == 1
-    runs-on: [self-hosted, Windows, X64, zgmini-handoff-ci-isolated]
-    timeout-minutes: 4
-    defaults:
-      run:
-        shell: cmd
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
-        with:
-          node-version: '22'
-      - name: Collect isolated handoff PC fixed read-only host inventory
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: node tools/pc-host-inventory-readonly.mjs handoff
-
   operating-c996-volume-identity:
     permissions:
       contents: write
@@ -121,33 +58,3 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: '"E:\ZGmini\runtime\node.exe" tools/pc-volume-identity-readonly.mjs'
-
-  handoff-c996-winpe-vm-firmware:
-    permissions:
-      contents: write
-      issues: write
-    if: >-
-      github.event_name == 'issues' &&
-      github.repository == 'ansqhd5774-Choi/zgmini-pc-control' &&
-      github.event.repository.private == true &&
-      github.actor == 'ansqhd5774-Choi' &&
-      github.event.issue.user.login == 'ansqhd5774-Choi' &&
-      github.event.issue.title == 'pc-winpe-vm-firmware-readonly' &&
-      contains(github.event.issue.body, '"scope":"C996_ISOLATED_VM_PREFLIGHT"') &&
-      github.run_attempt == 1
-    runs-on: [self-hosted, Windows, X64, zgmini-handoff-ci-isolated]
-    timeout-minutes: 4
-    defaults:
-      run:
-        shell: cmd
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
-        with:
-          node-version: '22'
-      - name: Collect fixed VM firmware flags on existing isolated PC without install
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: node tools/pc-winpe-vm-firmware-readonly.mjs

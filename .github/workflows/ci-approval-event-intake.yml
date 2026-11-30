@@ -15,15 +15,15 @@ jobs:
       github.event.repository.private == true &&
       github.event_name == 'push' && github.ref == 'refs/heads/main' &&
       github.event.forced == false && github.event.deleted == false
-    runs-on: [self-hosted, Windows, X64, zgmini-handoff-ci-isolated]
+    runs-on: [self-hosted, Windows, X64, zgmini-pc-control, zgmini-seat-06]
     timeout-minutes: 4
     defaults:
       run:
         shell: cmd
     steps:
-      - name: Confirm isolated read-only intake host
+      - name: Confirm operating PC read-only intake host
         run: |
-          if /I NOT "%COMPUTERNAME%"=="DESKTOP-N62L0NG" exit /b 5
+          if /I NOT "%COMPUTERNAME%"=="PC" exit /b 5
       # Use the exact main publication revision; never execute candidate artifacts.
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:

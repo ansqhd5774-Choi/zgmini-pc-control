@@ -288,7 +288,7 @@ test('new workflow uses existing isolated runner with bounded permissions',()=>{
   const s=readFileSync(new URL('../.github/workflows/agent-handoff-proactive-diagnostics.yml',import.meta.url),'utf8');
   assert.match(s,/cron: '9,24,39,54 \* \* \* \*'/);
   assert.match(s,/actions: read/);assert.match(s,/issues: write/);
-  assert.match(s,/runs-on: \[self-hosted, Windows, X64, zgmini-handoff-ci-isolated\]/);
+  assert.match(s,/runs-on: \[self-hosted, Windows, X64, zgmini-pc-control, zgmini-seat-06\]/);
   assert.match(s,/ZGMINI_AGENT_HANDOFF_ENABLED/);
   assert.match(s,/node agent-handoff\/proactive-diagnostics-runner.mjs/);
   assert.doesNotMatch(s,/^  workflow_run:/m);assert.match(s,/issues:/);assert.doesNotMatch(s,/^  push:/m);

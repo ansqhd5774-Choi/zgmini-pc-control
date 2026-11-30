@@ -1,8 +1,9 @@
+// Historical two-PC workflow assertions use immutable fixtures; current topology is tested in single-operating-pc.test.mjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 const publicWorkflow=fs.readFileSync(new URL('../.github/workflows/w04-r6-dol-public-source-ci.yml',import.meta.url),'utf8').replaceAll(String.fromCharCode(13),'');
-const existingPrivateWorkflow=fs.readFileSync(new URL('../.github/workflows/w04-r6-dol-manual-source-tests.yml',import.meta.url),'utf8').replaceAll(String.fromCharCode(13),'');
+const existingPrivateWorkflow=fs.readFileSync(new URL('./fixtures/retired-two-pc/workflows/w04-r6-dol-manual-source-tests.yml',import.meta.url),'utf8').replaceAll(String.fromCharCode(13),'');
 const injectedTests=fs.readFileSync(new URL('../r6-registered-data-b/operation-injected.test.mjs',import.meta.url),'utf8');
 const privateLedgerTests=fs.readFileSync(new URL('./w04-pit0408-private-ledger.test.mjs',import.meta.url),'utf8');
 test('W04 Public source lane is exact-Owner-gated, hosted Windows and least-privilege',()=>{

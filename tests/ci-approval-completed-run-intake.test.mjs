@@ -1,3 +1,4 @@
+// Historical two-PC workflow assertions use immutable fixtures; current topology is tested in single-operating-pc.test.mjs.
 import {test} from 'node:test';
 import {publishExactControllerApprovalPair} from '../ci-approval/approval-pr-publisher.mjs';
 import {readFileSync} from 'node:fs';
@@ -169,7 +170,7 @@ test('late Owner-merged run invokes existing strict B submitter, not direct CI I
  assert.equal(ciPublicationExitCode(x,{publish:true}),1);
 });
 test('late-run source is inert until existing Controller B receiver pin is separately installed',()=>{
- const y=readFileSync(new URL('../.github/workflows/ci-approval-controller-b.yml',import.meta.url),'utf8');
+ const y=readFileSync(new URL('./fixtures/retired-two-pc/workflows/ci-approval-controller-b.yml',import.meta.url),'utf8');
  const publisher=readFileSync(new URL('../ci-approval/completed-run-intake.mjs',import.meta.url),'utf8');
  assert.match(y,/vars\.ZGMINI_CI_CONTROLLER_B_ENABLED == 'true'/);
  assert.doesNotMatch(y,/vars\.ZGMINI_CI_CONTROLLER_B_POLICY != ''/);
@@ -287,7 +288,7 @@ test('non-main publication cannot call publisher even if caller supplies ports',
 });
 
 test('submission workflow is activation-gated, source-event driven and pinned to publisher source',()=>{
- const y=readFileSync(new URL('../.github/workflows/ci-approval-controller-b.yml',import.meta.url),'utf8');
+ const y=readFileSync(new URL('./fixtures/retired-two-pc/workflows/ci-approval-controller-b.yml',import.meta.url),'utf8');
  const trigger=y.slice(0,y.indexOf('\npermissions:'));
  assert.match(trigger,/push:\s+branches: \[main\]/);
  assert.doesNotMatch(trigger,/workflow_run:\s+workflows: \['ZGMINI Controller Maintenance Source Tests'\]\s+types: \[completed\]/);
@@ -316,7 +317,7 @@ test('submission workflow is activation-gated, source-event driven and pinned to
 
 
 test('separate Public B activation flag never authorizes uninstalled effect or bypasses fixed source',()=>{
- const y=readFileSync(new URL('../.github/workflows/ci-approval-controller-b.yml',import.meta.url),'utf8');
+ const y=readFileSync(new URL('./fixtures/retired-two-pc/workflows/ci-approval-controller-b.yml',import.meta.url),'utf8');
  const pub=y.slice(y.indexOf('  submit-controller-b:'),y.indexOf('    permissions:',y.indexOf('  submit-controller-b:')));
  assert.match(pub,/vars\.ZGMINI_CI_CONTROLLER_B_ENABLED == 'true'/);
  assert.match(pub,/github\.event\.repository\.private == true/);
@@ -731,7 +732,7 @@ test('retired source event is absent from read-only approval intake while main p
  assert.match(yml,/contents: read/);
  assert.match(yml,/pull-requests: read/);
  assert.doesNotMatch(yml,/: write\b|--publish-existing/);
- assert.match(yml,/zgmini-handoff-ci-isolated/);
+ assert.match(yml,/zgmini-pc-control, zgmini-seat-06/);
  assert.match(yml,/persist-credentials: false/);
 });
 

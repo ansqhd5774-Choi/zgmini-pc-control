@@ -1,8 +1,9 @@
+// Historical two-PC workflow assertions use immutable fixtures; current topology is tested in single-operating-pc.test.mjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 const publicWorkflow=fs.readFileSync(new URL('../.github/workflows/w05-publication-public-source-ci.yml',import.meta.url),'utf8').replaceAll(String.fromCharCode(13),'');
-const existingPrivateWorkflow=fs.readFileSync(new URL('../.github/workflows/w05-publication-source-ci.yml',import.meta.url),'utf8').replaceAll(String.fromCharCode(13),'');
+const existingPrivateWorkflow=fs.readFileSync(new URL('./fixtures/retired-two-pc/workflows/w05-publication-source-ci.yml',import.meta.url),'utf8').replaceAll(String.fromCharCode(13),'');
 const w05ContractTest=fs.readFileSync(new URL('../w05-r304-service-b/contract.test.mjs',import.meta.url),'utf8');
 test('W05 Public source lane is exact-Owner-gated, hosted Windows and least-privilege',()=>{
  for(const value of [

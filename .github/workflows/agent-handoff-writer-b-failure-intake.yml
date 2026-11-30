@@ -22,7 +22,7 @@ jobs:
       github.event.workflow_run.conclusion != 'skipped' &&
       github.event.workflow_run.actor.login == 'ansqhd5774-Choi' &&
       github.event.workflow_run.run_attempt == 1
-    runs-on: [self-hosted, Windows, X64, zgmini-handoff-ci-isolated]
+    runs-on: [self-hosted, Windows, X64, zgmini-pc-control, zgmini-seat-06]
     timeout-minutes: 5
     outputs:
       selection_reused: ${{ steps.selection-noop.outcome == 'success' && steps.selection-noop.outputs.reusable == 'true' && 'true' || 'false' }}
@@ -70,7 +70,7 @@ jobs:
       group: zgmini-handoff-candidate-selector
       cancel-in-progress: false
       queue: max
-    runs-on: [self-hosted, Windows, X64, zgmini-handoff-ci-isolated]
+    runs-on: [self-hosted, Windows, X64, zgmini-pc-control, zgmini-seat-06]
     timeout-minutes: 5
     defaults:
       run:
@@ -108,7 +108,7 @@ jobs:
       group: zgmini-handoff-control-board
       cancel-in-progress: false
       queue: max
-    runs-on: [self-hosted, Windows, X64, zgmini-handoff-ci-isolated]
+    runs-on: [self-hosted, Windows, X64, zgmini-pc-control, zgmini-seat-06]
     timeout-minutes: 6
     defaults:
       run:

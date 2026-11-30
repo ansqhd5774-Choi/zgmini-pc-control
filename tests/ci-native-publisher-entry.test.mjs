@@ -1,3 +1,4 @@
+// Historical two-PC workflow assertions use immutable fixtures; current topology is tested in single-operating-pc.test.mjs.
 import {test} from 'node:test';
 // Exercise the installer contract without changing pinned workflow bytes.
 import './ci-native-policy-install.test.mjs';
@@ -125,7 +126,7 @@ test('installed proof local path is fixed, never taken from event',()=>{
  }finally{fs.rmSync(root,{recursive:true,force:true})}
 });
 test('native publisher workflow is event-driven, write-scoped, opt-in only',()=>{
- const source=fs.readFileSync(new URL('../.github/workflows/ci-native-auto-publish.yml',import.meta.url),'utf8').replace(/\r\n/g,'\n');
+ const source=fs.readFileSync(new URL('./fixtures/retired-two-pc/workflows/ci-native-auto-publish.yml',import.meta.url),'utf8').replace(/\r\n/g,'\n');
  assert.match(source,/^on:\n  workflow_run:\n/m);
  assert.doesNotMatch(source,/^\s+(?:schedule:|issues:|workflow_dispatch:|pull_request:)/m);
  assert.match(source,/vars\.ZGMINI_CI_NATIVE_A_ENABLED == 'true'/);
@@ -253,7 +254,7 @@ test('native publisher never trusts claim, TEMP, checkout or missing path as ins
  }
 });
 test('both native publisher jobs inject separate installed policy root but never enable themselves',()=>{
- const y=fs.readFileSync(new URL('../.github/workflows/ci-native-auto-publish.yml',import.meta.url),'utf8');
+ const y=fs.readFileSync(new URL('./fixtures/retired-two-pc/workflows/ci-native-auto-publish.yml',import.meta.url),'utf8');
  assert.equal(y.split('ZGMINI_CI_NATIVE_SCOPE_ROOT:').length-1,2);
  assert.match(y,/vars.ZGMINI_CI_NATIVE_A_ENABLED == 'true'/);
  assert.match(y,/vars.ZGMINI_CI_NATIVE_WRITER_B_ENABLED == 'true'/);

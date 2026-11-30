@@ -62,7 +62,7 @@ test('board uses only read permissions for issue comments and linked PR review e
  const yaml=readFileSync(new URL('../.github/workflows/agent-handoff-queue-board.yml',import.meta.url),'utf8');
  assert.match(yaml,/permissions:\s*\n\s*contents: read\s*\n\s*issues: read\s*\n\s*pull-requests: read/);
  assert.doesNotMatch(yaml,/contents: write|issues: write|pull-requests: write/);
- assert.ok(yaml.includes('runs-on: [self-hosted, Windows, X64, zgmini-handoff-ci-isolated]'));
+ assert.ok(yaml.includes('runs-on: [self-hosted, Windows, X64, zgmini-pc-control, zgmini-seat-06]'));
 });
 test('runner references exact readonly central comment and issue GETs',()=>{
  const s=readFileSync(new URL('../agent-handoff/queue-board-runner.mjs',import.meta.url),'utf8');

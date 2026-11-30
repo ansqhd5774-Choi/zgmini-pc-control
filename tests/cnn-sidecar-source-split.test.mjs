@@ -1,9 +1,10 @@
+import {historicalWorkflowUrl} from './helpers/historical-workflow-url.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
 const read = name => fs.readFileSync(
-  new URL('../.github/workflows/' + name, import.meta.url), 'utf8'
+  historicalWorkflowUrl(name), 'utf8'
 ).replaceAll(String.fromCharCode(13), '');
 
 test('Public Sidecar source tests run on hosted Windows with exact Owner identity and no credentials', () => {

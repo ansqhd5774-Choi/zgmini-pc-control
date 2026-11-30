@@ -13,9 +13,9 @@ const independentJobs = [
 for (const [name, jobs, scripts] of independentJobs) {
   test(`${name}: GitHub-only coordination remains available without the production Controller`, () => {
     const source = workflow(name);
-    const isolated = source.match(/runs-on: \[self-hosted, Windows, X64, zgmini-handoff-ci-isolated\]/g) ?? [];
+    const operatingSeat = source.match(/runs-on: \[self-hosted, Windows, X64, zgmini-pc-control, zgmini-seat-06\]/g) ?? [];
     const nodeSetup = source.match(/uses: actions\/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020/g) ?? [];
-    assert.equal(isolated.length, jobs);
+    assert.equal(operatingSeat.length, jobs);
     assert.equal(nodeSetup.length, jobs);
     assert.doesNotMatch(source, /runs-on: \[self-hosted, Windows, X64, zgmini-pc-control\]/);
     assert.doesNotMatch(source, /E:\\ZGmini\\runtime\\node\.exe/);
@@ -61,6 +61,6 @@ test('shared-resource issue admission explicitly passes issue action to the repo
   const source = workflow('pc-shared-issue-admission.yml');
   assert.match(source, /GITHUB_EVENT_ACTION: \$\{\{ github\.event\.action \}\}/);
   assert.match(source, /github\.event\.action == 'opened'/);
-  assert.match(source, /runs-on: \[self-hosted, Windows, X64, zgmini-handoff-ci-isolated\]/);
+  assert.match(source, /runs-on: \[self-hosted, Windows, X64, zgmini-pc-control, zgmini-seat-06\]/);
   assert.doesNotMatch(source, /workflow_dispatch:|schedule:/);
 });

@@ -1,3 +1,4 @@
+// Historical two-PC workflow assertions use immutable fixtures; current topology is tested in single-operating-pc.test.mjs.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -81,7 +82,7 @@ test('existing owner handoff Issue A accepts one exact policy probe and rejects 
  assert.doesNotMatch(toText(out),/NEVER_PRINT|sourceBranch|bodySha256/);
 });
 test('existing Owner-approved push path is independent of generated-approval policy',()=>{
- const workflow=readFileSync(new URL('../.github/workflows/ci-approval-controller-b.yml',import.meta.url),'utf8');
+ const workflow=readFileSync(new URL('./fixtures/retired-two-pc/workflows/ci-approval-controller-b.yml',import.meta.url),'utf8');
  const publisher=readFileSync(new URL('../ci-approval/completed-run-intake.mjs',import.meta.url),'utf8');
  const request=readFileSync(new URL('../tools/maintenance-request.mjs',import.meta.url),'utf8');
  // The trigger requires ENABLED but does not require POLICY on push;
@@ -101,7 +102,7 @@ test('existing Owner-approved push path is independent of generated-approval pol
  assert.equal(observed.controllerBPublished,false);
 });
 test('only existing read-only isolated workflow can receive policy vars',()=>{
- const y=readFileSync(new URL('../.github/workflows/pc-process-inventory-readonly.yml',import.meta.url),'utf8');
+ const y=readFileSync(new URL('./fixtures/retired-two-pc/workflows/pc-process-inventory-readonly.yml',import.meta.url),'utf8');
  assert.match(y,/ZGMINI_CI_CONTROLLER_B_ENABLED: \$\{\{ vars\.ZGMINI_CI_CONTROLLER_B_ENABLED \}\}/);
  assert.match(y,/ZGMINI_CI_CONTROLLER_B_POLICY: \$\{\{ vars\.ZGMINI_CI_CONTROLLER_B_POLICY \}\}/);
  assert.match(y,/name: Collect read-only runtime process snapshot on isolated handoff PC/);
