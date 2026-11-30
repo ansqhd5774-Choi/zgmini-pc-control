@@ -119,13 +119,13 @@ test('independent light work continues while memory-gated heavy job waits',async
  assert.equal(light.report.status,'PASS');assert.equal(blocked.report.status,'BLOCKED');
  assert.equal(blocked.report.code,'RESOURCE_WAIT_MEMORY');assert.equal(fs.existsSync(path.join(c.root,'leases','heavy')),false);
 });
-test('non-isolated operation Task snapshot failure remains prevalidation without leaking shell errors',async()=>{
+test('registered A operation preserves its own failure through unavailable Task observation',async()=>{
  const c=setup(),q=request('failure-proof','memory-request-5000');
  const r=await executeJob(q,{...c,queryTask:()=>{throw new Error('private PC path and stdout must not leak');}});
- assert.equal(r.report.status,'BLOCKED');assert.equal(r.report.code,'PROTECTED_TASK_XML_QUERY_FAILED');
- assert.equal(r.report.phase,'PREVALIDATION');assert.equal(r.report.failureOperation,'PROTECTED_STATE_SNAPSHOT');
- assert.equal(r.report.failedProtectedTask,'ZGMINI-PC-Local-Core');assert.equal(r.report.mutationStarted,false);
- assert.equal(r.report.operationalWrites,0);assert.equal(fs.existsSync(path.join(r.workspace,'input.json')),false);
+ assert.equal(r.report.status,'FAIL');assert.equal(r.report.code,'CONTROLLED_FIXTURE_FAILURE');
+ assert.equal(r.report.protectionPrecheckCode,'PROTECTED_TASK_XML_QUERY_FAILED');
+ assert.equal(r.report.protectedStateUnchanged,null);
+ assert.equal(r.report.operationalWrites,0);assert.equal(fs.existsSync(path.join(r.workspace,'input.json')),true);
  assert.equal(JSON.stringify(r.report).includes('private PC path'),false);
 });
 test('malformed existing request ledger identifies the exact prevalidation operation without a worker',async()=>{
@@ -140,15 +140,15 @@ test('malformed existing request ledger identifies the exact prevalidation opera
  assert.equal(fs.existsSync(path.join(r.workspace,'input.json')),false);
  assert.equal(JSON.stringify(r.report).includes('private PC path'),false);
 });
-test('invalid Core config identifies read failure without exposing config bytes or starting a worker',async()=>{
+test('invalid incidental Core config does not block an independent smoke Worker',async()=>{
  const c=setup(),q=request('runner-smoke','memory-request-6001');
  fs.writeFileSync(path.join(c.host.dataRoot,'pc-writer','config.json'),'{private config');
  const r=await executeJob(q,c);
- assert.equal(r.report.status,'BLOCKED');assert.equal(r.report.code,'CORE_CONFIG_PARSE_FAILED');
- assert.equal(r.report.phase,'PREVALIDATION');assert.equal(r.report.failureOperation,'CORE_STATE_READ');
- assert.equal(r.report.mutationStarted,false);assert.equal(r.report.operationalWrites,0);
+ assert.equal(r.report.status,'PASS');assert.equal(r.report.code,'RUNNER_COMMAND_EXECUTED');
+ assert.equal(r.report.coreSourceObservation,'UNVERIFIED');
+ assert.equal(r.report.pcOperationalApprovedSha,null);assert.equal(r.report.operationalWrites,0);
  assert.equal(fs.existsSync(path.join(c.root,'leases','request-'+q.requestId)),false);
- assert.equal(fs.existsSync(path.join(r.workspace,'input.json')),false);
+ assert.equal(fs.existsSync(path.join(r.workspace,'input.json')),true);
  assert.equal(JSON.stringify(r.report).includes('private config'),false);
 });
 test('active shared heavy lease is retained and reported as a shared prevalidation conflict',async()=>{
