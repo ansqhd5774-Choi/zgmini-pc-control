@@ -95,7 +95,7 @@ Rows are appended in batches. Predicates below are extracted from the Job source
 | `pc-inflation19-public-diff-readonly-once.yml` | `compare` | `[self-hosted, Windows, X64, zgmini-pc-control]` | mixed | marker present | M mixed self-hosted | Review full folded `if`, internal validator, event provenance; commands: shell: cmd; '"E:\ZGmini\runtime\node.exe" "%GITHUB_WORKSPACE%\control\inflation19-public-diff-a-once.mjs"' |
 | `pc-inflation19-public-preview-readonly-once.yml` | `inflation19_preview` | `[self-hosted, Windows, X64, zgmini-pc-control]` | mixed | marker present | M mixed self-hosted | Review full folded `if`, internal validator, event provenance; commands: shell: cmd; '"E:\ZGmini\runtime\node.exe" "%GITHUB_WORKSPACE%\control\inflation19-public-preview-b-once.mjs"' |
 | `pc-inflation19-public-runtime-readonly-once.yml` | `verify` | `[self-hosted, Windows, X64, zgmini-pc-control]` | mixed | marker present | M mixed self-hosted | Review full folded `if`, internal validator, event provenance; commands: shell: cmd; '"E:\\ZGmini\\runtime\\node.exe" --test "%GITHUB_WORKSPACE%\\inflation19-public-runtime-readonly-once.test.mjs"' |
-| `pc-inflation19-writer-source-a.yml` | `read-only-source-identity` | `[self-hosted, Windows, X64, zgmini-pc-control]` | true-only | marker present | C private self-hosted | Review full folded `if`, internal validator, event provenance; commands: shell: cmd; '"E:\ZGmini\runtime\node.exe" "%GITHUB_WORKSPACE%\control\tools\inflation19-writer-source-a\transport\entry.mjs"' |
+| `pc-inflation19-writer-source-a.yml` | `read-only-source-identity` | `[self-hosted, Windows, X64, zgmini-pc-control]` | mixed | marker present | M mixed self-hosted | Public Owner path now verifies repo/owner/sender/author IDs, Main ref, exact Owner login/title/label and read-only request scope |
 | `pc-job.yml` | `approved-pc-job` | `[self-hosted, Windows, X64, zgmini-pc-control]` | true-only | marker present | C private self-hosted | Review full folded `if`, internal validator, event provenance; commands: shell: cmd; '"E:\ZGmini\runtime\node.exe" "E:\ZGmini\automation\pc-control\controller\preimage-manifest-stager.mjs"' |
 | `pc-job.yml` | `public-approved-a` | `[self-hosted, Windows, X64, zgmini-pc-control]` | false-only | marker present | A/B candidate self-hosted | Review full folded `if`, internal validator, event provenance; commands: shell: cmd; >- |
 | `pc-job.yml` | `public-readonly-intake` | `ubuntu-latest` | false-only | marker present | D hosted/source | Review full folded `if`, internal validator, event provenance; commands: / |
@@ -134,6 +134,8 @@ Rows are appended in batches. Predicates below are extracted from the Job source
 | `writer-b-git-environment-diagnostics.yml` | `linux-git-environment` | `ubuntu-latest` | false-only | not found by heuristic | D hosted/source | Review full folded `if`, internal validator, event provenance; commands: node --test tests/writer-b-git-environment.test.mjs; node --test --test-concurrency=1 tests/ci-native-writer-b-execute.test.mjs |
 | `writer-b-git-environment-diagnostics.yml` | `windows-git-environment` | `windows-latest` | false-only | not found by heuristic | D hosted/source | Review full folded `if`, internal validator, event provenance; commands: node --test tests/writer-b-git-environment.test.mjs; node --test --test-concurrency=1 tests/ci-native-writer-b-execute.test.mjs |
 
+| `infl19-writer-source-a-public-owner-source-ci.yml` | `source-contract` | `ubuntu-24.04` | false-only | fixed repository/owner/PR-head actor IDs | D hosted/source | Dedicated source-contract CI for the Public Owner read-only host inventory; no PC execution |
+
 ## 1st-pass Job-level results
 
 The matrix contains **96 Job rows across all 77 current workflow files**.
@@ -147,7 +149,7 @@ The matrix contains **96 Job rows across all 77 current workflow files**.
 | Inherited-auth follow-up | 1 | Read-only board Job inherits upstream selector success; verify dependency contract. |
 | **Total** | **96** | Initial source-block extraction; semantic verification remains open. |
 
-### Private-only self-hosted review queue (17 Jobs)
+### Private-only self-hosted review queue (16 Jobs)
 
 These restrictions remain in place pending effect-specific review:
 
@@ -160,7 +162,6 @@ These restrictions remain in place pending effect-specific review:
 - pc-employment-r6-registered-data-once.yml / r6-registered-b
 - pc-er1-nov-forecast-publish.yml / saved-forecast-publish
 - pc-inflation-official-manual-b-once.yml / inflation-official-manual-b
-- pc-inflation19-writer-source-a.yml / read-only-source-identity
 - pc-job.yml / approved-pc-job (a separate Public A route already exists)
 - pc-publication-b.yml / approved-publication-b
 - pc-shared-issue-admission.yml / inspect-known-approval-issue (a separate Public hosted inspection Job exists)
@@ -172,7 +173,7 @@ These restrictions remain in place pending effect-specific review:
 ### Specific high-priority semantic reviews
 
 1. ci-approval-event-intake.yml / observe-source-completion — Private-only self-hosted source-completion observer. Determine whether the new GitHub-hosted Main observer supersedes it and whether private-only can remain without blocking source CI.
-2. pc-inflation19-writer-source-a.yml / read-only-source-identity — Determine whether this is an actual Writer effect or operator-host source verification. If a Public alternative is needed, split hosted metadata validation from separately authenticated host observation.
+2. pc-inflation19-writer-source-a.yml / read-only-source-identity — Public Owner admission was restored by PR #4890. The same internal validator repeats repository/owner/sender/author IDs, Main ref, exact Owner login, issue title and label. Its dedicated GitHub-hosted Source CI passed 29/29 tests. Keep its read-only host scope fixed; do not expand into Writer install or execution.
 3. pc-theme-r54-evidence-once.yml / r54-raw-evidence-once — Raw evidence may be sensitive; retain Private-only unless a separate explicit Public data-exposure design authorizes otherwise.
 4. 33 mixed self-hosted Jobs — A YAML Public branch is not proof of a safe Public path. Check each invoked validator.
 5. Inherited board Job — Verify upstream selector success cannot be bypassed by workflow_dispatch, schedule or an alternate trigger.
