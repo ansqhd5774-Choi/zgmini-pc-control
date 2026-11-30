@@ -59,7 +59,7 @@ function assertDirectChain(io,target,{directory=false,maxBytes=1048576}={}){
  }
  const actual=path.normalize(realpath(io,absolute));
  const expected=path.normalize(absolute);
- const same=path.sep==='\\\\'?actual.toLowerCase()===expected.toLowerCase():actual===expected;
+ const same=process.platform==='win32'?actual.toLowerCase()===expected.toLowerCase():actual===expected;
  if(!same)throw Error('PATH_REALPATH_MISMATCH');
  return io.lstatSync(absolute);
 }
