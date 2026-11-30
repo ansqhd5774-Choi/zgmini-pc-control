@@ -301,8 +301,20 @@ test('all 54 self-hosted Jobs retain bounded trigger, runner and dependency entr
     for (const row of parsed) {
       const job = raw.find(candidate => candidate.id === row.job);
       assert.ok(job, file + '#' + row.job + ': raw job block must exist');
-      assert.match(row.runner, /^\[self-hosted,\s*Windows,\s*X64,\s*zgmini-pc-control(?:,|\])/,
-        file + '#' + row.job + ': runner must remain on the single approved Windows host label family');
+      const exact4938SeatRoute=file==='pc-process-inventory-readonly.yml'&&
+        row.job==='operating-process-snapshot'&&
+        job.block.includes("w04-4938-maintenance-status-readonly");
+      if(exact4938SeatRoute){
+        assert.match(job.block,/runs-on:\s*\$\{\{/,
+          file + '#' + row.job + ': exact #4938 routing must remain expression-gated');
+        assert.ok(job.block.includes("fromJSON('[\"self-hosted\",\"Windows\",\"X64\",\"zgmini-pc-control\",\"zgmini-seat-06\"]')"),
+          file + '#' + row.job + ': #4938 must route to the single operating seat');
+        assert.ok(job.block.includes("fromJSON('[\"self-hosted\",\"Windows\",\"X64\",\"zgmini-pc-control\"]')"),
+          file + '#' + row.job + ': other probes must retain the standard operating runner family');
+      }else{
+        assert.match(row.runner, /^\[self-hosted,\s*Windows,\s*X64,\s*zgmini-pc-control(?:,|\])/,
+          file + '#' + row.job + ': runner must remain on the single approved Windows host label family');
+      }
 
       const privateTrue = /github\.event\.repository\.private\s*==\s*true/.test(job.block);
       const publicFalse = /github\.event\.repository\.private\s*==\s*false/.test(job.block);

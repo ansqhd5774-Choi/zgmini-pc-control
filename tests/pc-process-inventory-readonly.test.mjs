@@ -19,7 +19,7 @@ import {safeRuntimeSignals} from '../tools/automation-status.mjs';
 import {inspectCiControllerBReceiverReadOnly,inspectCiControllerBPolicyCasReadonly} from '../tools/pc-process-inventory-readonly.mjs';
 import assert from 'node:assert/strict';
 import {classifyInstalledReconciliationProof,main as maintenanceRecoveryMain} from '../tools/maintenance-recovery.mjs';
-import {authenticateProcess,collect,sanitizeProbe,sanitizeMaintenanceStatus,project2960MaintenanceStatus,project3409MaintenanceStatus,compact3409ProcessResult,projectEr1PostcheckLinkReadonly,assess3409OriginalLeaseLineage,project3516MaintenanceStatus,compact3516ProcessResult,assess3516OriginalLeaseLineage,project3409PauseWindows,compare2960ProtectedBaseline,classify2960ProtectionDifference,assess2960OriginalLeaseLineage,compact2960ProcessResult,projectD05WriterCheckpoint,compactD05WriterResult,inspectD05PrivateFinalReceiptReadonly,classify996LeaseCorrelation,inspect996LeaseCorrelation,classify1501LeaseCorrelation,inspect1501LeaseCorrelation,classify1501RecoveryCheckpoint,classify1841RecoveryCheckpoint,summarize2094StageStatus,inspect2094StageReadonly,project2505RecoveryReadonly,inspect2505RecoveryReadonly,inspect2505RecoveryByteProof,project2505WriterSourceOnlyDelta,inspect1841LeaseCorrelation,inspectW052821RecoveryCasReadonly,inspectW052821CheckoutReadonly,classifyW052821OwnerPidChronology,sanitizeW05OperatorTopologyProbe,collectW05OperatorTopology,w05OperatorTopologyText,projectObservedProviderHosts,classify1501BacklogBytes,inspect1501BacklogReadonly,sanitizeRuntimeSignals,sanitizeDedicatedRunnerEvidence,projectTargetEndpointStatus,serializeProcessResult,toText,SCHEMA,TITLE,ROLE_OPERATION}
+import {authenticateProcess,collect,sanitizeProbe,sanitizeMaintenanceStatus,project2960MaintenanceStatus,project3409MaintenanceStatus,compact3409ProcessResult,projectEr1PostcheckLinkReadonly,assess3409OriginalLeaseLineage,project3516MaintenanceStatus,compact3516ProcessResult,assess3516OriginalLeaseLineage,project4938MaintenanceStatus,compact4938ProcessResult,assess4938OriginalLeaseLineage,project3409PauseWindows,compare2960ProtectedBaseline,classify2960ProtectionDifference,assess2960OriginalLeaseLineage,compact2960ProcessResult,projectD05WriterCheckpoint,compactD05WriterResult,inspectD05PrivateFinalReceiptReadonly,classify996LeaseCorrelation,inspect996LeaseCorrelation,classify1501LeaseCorrelation,inspect1501LeaseCorrelation,classify1501RecoveryCheckpoint,classify1841RecoveryCheckpoint,summarize2094StageStatus,inspect2094StageReadonly,project2505RecoveryReadonly,inspect2505RecoveryReadonly,inspect2505RecoveryByteProof,project2505WriterSourceOnlyDelta,inspect1841LeaseCorrelation,inspectW052821RecoveryCasReadonly,inspectW052821CheckoutReadonly,classifyW052821OwnerPidChronology,sanitizeW05OperatorTopologyProbe,collectW05OperatorTopology,w05OperatorTopologyText,projectObservedProviderHosts,classify1501BacklogBytes,inspect1501BacklogReadonly,sanitizeRuntimeSignals,sanitizeDedicatedRunnerEvidence,projectTargetEndpointStatus,serializeProcessResult,toText,SCHEMA,TITLE,ROLE_OPERATION}
  from '../tools/pc-process-inventory-readonly.mjs';
 import {inspect3160RecoveryCasReadonly} from '../tools/pc-process-inventory-readonly.mjs';
 import {inspect3160RollbackPreflightReadonly} from '../tools/pc-process-inventory-readonly.mjs';
@@ -91,6 +91,58 @@ test('#3409 fixed maintenance scope accepts operating only and rejects paths',()
  assert.throws(()=>authenticateProcess({...e,issue:{...e.issue,
   body:JSON.stringify({...p,probe:'w04-3409-maintenance-status-readonly',
    path:'E:/private'})}},env,'operating'));
+});
+test('#4938 maintenance reconciliation is fixed to the original installed Controller request',()=>{
+ const requestId='pc-update-5424f3a8-03c6-49a3-9bf2-6257c0e84ed6';
+ const target='0323d47515b6be1687f3b93084461bd095554320';
+ const e=event(),body=JSON.parse(e.issue.body);
+ const request={...e,issue:{...e.issue,number:4938,body:JSON.stringify({
+  ...body,probe:'w04-4938-maintenance-status-readonly'})}};
+ const scoped=authenticateProcess(request,env,'operating');
+ assert.equal(scoped.w04938MaintenanceStatus,true);
+ assert.throws(()=>authenticateProcess({...request,issue:{...request.issue,number:4939}},env,'operating'));
+ assert.throws(()=>authenticateProcess({...request,issue:{...request.issue,body:JSON.stringify({
+  ...JSON.parse(request.issue.body),path:'E:/private'})}},env,'operating'));
+ assert.throws(()=>authenticateProcess(request,env,'handoff'));
+ const raw={
+  actualControllerSha:target,
+  historicalRequest:{requestId,status:'RECOVERY_REQUIRED',code:'POSTCHECK_OUTCOME_UNKNOWN',
+   phase:'RECOVERY_REQUIRED',firstFail:'POSTCHECK_PENDING',postIssueNumber:4942,
+   secret:'SECRET_LEDGER'},
+  recoveryEvidence:{requestId,leaseHeld:true,recoveryRequired:true,postIssueNumber:4942,
+   artifacts:{backupRoot:'PRESENT',snapshotRoot:'PRESENT',protectedBefore:'PRESENT'},
+   backlog:{file:'PRESENT',windows:1,openWindows:0,replayCount:1},
+   installLease:{directory:'PRESENT',ownerFile:'PRESENT',recoveryMarker:'PRESENT',
+    ownerMarkerMatch:true,secret:'SECRET_OWNER'}},
+  workflowState:'active'
+ };
+ const projected=project4938MaintenanceStatus(raw);
+ assert.equal(projected.status,'READ_ONLY_OBSERVED');
+ assert.equal(projected.actualControllerSha,target);
+ assert.equal(projected.historicalRequest.postIssueNumber,4942);
+ assert.equal(project4938MaintenanceStatus({...raw,actualControllerSha:'f'.repeat(40)}).status,'STATE_UNKNOWN');
+ assert.equal(project4938MaintenanceStatus({...raw,historicalRequest:{...raw.historicalRequest,postIssueNumber:999}}).status,'STATE_UNKNOWN');
+ assert.equal(assess4938OriginalLeaseLineage({
+  requestId,issueNumber:4938,status:'RECOVERY_REQUIRED',firstFail:'POSTCHECK_PENDING',
+  postIssueNumber:4942,targetSha:target,updatedAt:'2026-12-01T00:00:00.000Z'
+ },{pid:123,nonce:'12345678-1234-1234-1234-123456789abc',at:'2026-12-01T00:00:00.000Z'},
+ {requestOwnerPid:123,nonce:'12345678-1234-1234-1234-123456789abc',at:'2026-12-01T00:00:01.000Z'}).correlated,true);
+ const base={schema:'ZGMINI_PC_PROCESS_INVENTORY_RESULT_V1',role:'operating',
+  requestId:'probe',issueNumber:4938,runId:'43110000000',attempt:1,host:'PC',
+  runnerName:'zgmini-pc-06',runnerLabel:'zgmini-pc-control',operationalWrites:0,
+  providerCalls:0,d1Writes:0,automaticRetries:0};
+ const compact=compact4938ProcessResult(base,projected);
+ assert.equal(compact.w04938MaintenanceStatus.status,'READ_ONLY_OBSERVED');
+ assert.equal(compact.status,'PASS');
+ assert.doesNotMatch(JSON.stringify(compact),/SECRET_LEDGER|SECRET_OWNER/);
+ assert.equal(compact.w04938MaintenanceStatus.executionAuthorized,undefined);
+});
+test('#4938 workflow routes only its exact probe to the single operating seat',()=>{
+ const workflow=fs.readFileSync(new URL('../.github/workflows/pc-process-inventory-readonly.yml',import.meta.url),'utf8');
+ assert.ok(workflow.includes("contains(github.event.issue.body, 'w04-4938-maintenance-status-readonly')"));
+ assert.ok(workflow.includes('zgmini-seat-06'));
+ assert.ok(workflow.includes("fromJSON('[\"self-hosted\",\"Windows\",\"X64\",\"zgmini-pc-control\",\"zgmini-seat-06\"]')"));
+ assert.ok(workflow.includes("github.event.issue.title == 'pc-process-inventory-readonly'"));
 });
 test('#3409 original maintenance ledger projection strips secrets and fails closed',()=>{
  const requestId='pc-update-71ea39dc-7048-4e10-9d11-d4be7f6c3ec0';
