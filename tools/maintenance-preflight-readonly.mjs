@@ -61,6 +61,10 @@ export function identifyWindowsReceiver(pid,io=fs,exec=execFileSync){
 export const maintenanceAclPolicyCandidate=Object.freeze({
  schema:'ZGMINI_MAINTENANCE_DACL_POLICY_V1',
  revision:'PC-C06-OBSERVED-20261130',
+ scope:'EXACT_14_NAMED_OBJECTS_ONLY',
+ recursiveDescendantsIncluded:false,
+ ownerMetadataIncluded:false,
+ scopeLimit:'No claim is made about descendants not individually named in targets or their Windows owner metadata.',
  approvalStatus:'PENDING_OWNER_APPROVAL',
  ownerApproved:false,
  approvalBasis:'Observed-state DACL candidate; not yet Owner-approved',
@@ -114,6 +118,9 @@ function completeAclObservation(value){
   ?value?.status==='ACL_POLICY_VERIFIED'&&value.aclVerified===true
   :value?.status==='ACL_POLICY_MATCHED_UNAPPROVED'&&value.aclVerified===false;
  return statusMatchesPolicy
+  &&value.scope==='EXACT_14_NAMED_OBJECTS_ONLY'
+  &&value.recursiveDescendantsIncluded===false
+  &&value.ownerMetadataIncluded===false
   &&value.policySha256===maintenanceAclPolicyCandidateSha256
   &&Array.isArray(value.entries)
   &&value.entries.length===requiredAclObservationPaths.length
@@ -164,11 +171,14 @@ export function inspectAcl(rootPath,platform=process.platform,spawn=execFileSync
   if(entries.length!==requiredAclObservationPaths.length)
    return {status:'ACL_QUERY_UNAVAILABLE',aclVerified:false};
   if(mismatches.length)return {status:'ACL_POLICY_MISMATCH',aclVerified:false,
+   scope:'EXACT_14_NAMED_OBJECTS_ONLY',recursiveDescendantsIncluded:false,ownerMetadataIncluded:false,
    policyId:maintenanceAclPolicyCandidate.revision,policySha256:maintenanceAclPolicyCandidateSha256,
    entries,mismatches};
   if(maintenanceAclPolicyCandidate.ownerApproved!==true)return {status:'ACL_POLICY_MATCHED_UNAPPROVED',aclVerified:false,
+   scope:'EXACT_14_NAMED_OBJECTS_ONLY',recursiveDescendantsIncluded:false,ownerMetadataIncluded:false,
    policyId:maintenanceAclPolicyCandidate.revision,policySha256:maintenanceAclPolicyCandidateSha256,entries};
   return {status:'ACL_POLICY_VERIFIED',aclVerified:true,
+   scope:'EXACT_14_NAMED_OBJECTS_ONLY',recursiveDescendantsIncluded:false,ownerMetadataIncluded:false,
    policyId:maintenanceAclPolicyCandidate.revision,policySha256:maintenanceAclPolicyCandidateSha256,entries};
  }catch{return {status:'ACL_QUERY_UNAVAILABLE',aclVerified:false};}
 }

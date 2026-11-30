@@ -110,6 +110,10 @@ test('observed DACL policy candidate remains unapproved and pinned to captured A
  assert.equal(maintenanceAclPolicyCandidate.operatorSid,'S-1-5-21-1827498423-240436441-3347350340-1001');
  assert.equal(maintenanceAclPolicyCandidate.ownerApproved,false);
  assert.equal(maintenanceAclPolicyCandidate.approvalStatus,'PENDING_OWNER_APPROVAL');
+ assert.equal(maintenanceAclPolicyCandidate.scope,'EXACT_14_NAMED_OBJECTS_ONLY');
+ assert.equal(maintenanceAclPolicyCandidate.recursiveDescendantsIncluded,false);
+ assert.equal(maintenanceAclPolicyCandidate.ownerMetadataIncluded,false);
+ assert.match(maintenanceAclPolicyCandidate.scopeLimit,/descendants not individually named/);
  assert.match(maintenanceAclPolicyCandidate.approvalBasis,/not yet Owner-approved/i);
 });
 test('ACL policy verifies exact principal rights and inheritance on all 14 targets',()=>fixture(root=>{
@@ -139,6 +143,9 @@ test('ACL policy verifies exact principal rights and inheritance on all 14 targe
  assert.equal(x.aclVerified,false);
  assert.equal(x.policySha256,maintenanceAclPolicyCandidateSha256);
  assert.equal(x.entries.length,14);
+ assert.equal(x.scope,'EXACT_14_NAMED_OBJECTS_ONLY');
+ assert.equal(x.recursiveDescendantsIncluded,false);
+ assert.equal(x.ownerMetadataIncluded,false);
  assert.equal(calls.length,14);
  assert.ok(calls.every(c=>c.exe.endsWith('icacls.exe')&&c.opts.windowsHide===true&&c.opts.timeout===10000));
 }));
@@ -366,6 +373,7 @@ function priorFixture(fn){
  }finally{fs.rmSync(root,{recursive:true,force:true});}
 }
 const inertAcl=()=>({status:'ACL_POLICY_MATCHED_UNAPPROVED',aclVerified:false,
+ scope:'EXACT_14_NAMED_OBJECTS_ONLY',recursiveDescendantsIncluded:false,ownerMetadataIncluded:false,
  policySha256:maintenanceAclPolicyCandidateSha256,
  entries:maintenanceAclPolicyCandidate.targets.map(item=>({path:item.label,sha256:'a'.repeat(64),aceCount:item.aces.length}))});
 test('pre-handoff rejects the successor draft until approved=true',()=>priorFixture(x=>{
