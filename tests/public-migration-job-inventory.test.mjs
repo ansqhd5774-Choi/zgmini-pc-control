@@ -117,6 +117,52 @@ test('Public self-hosted admission pins immutable Owner or GitHub Bot actor IDs'
   assert.ok(failureIntake.includes('github.event.workflow_run.actor.id == 41898282'));
 });
 
+test('every remaining Private-only Job has an explicit source-grounded disposition', () => {
+  const fixture = JSON.parse(fs.readFileSync(
+    new URL('./fixtures/public-migration-private-job-dispositions.json', import.meta.url),
+    'utf8'
+  ));
+  const inventory = names.flatMap(name => parseJobBlocks(read(name), name));
+  const privateRows = inventory.filter(row => row.privacyClass === 'private-guard-only');
+  const actual = privateRows.map(row => `${row.file}#${row.job}`).sort();
+  const declared = fixture.dispositions.map(row => `${row.file}#${row.job}`).sort();
+
+  assert.equal(fixture.schema, 'ZGMINI_PUBLIC_MIGRATION_PRIVATE_JOB_DISPOSITION_V1');
+  assert.deepEqual(declared, actual);
+  assert.equal(new Set(declared).size, declared.length);
+  assert.equal(fixture.dispositions.length, 16);
+  assert.ok(fixture.dispositions.every(row =>
+    ['preserve-private', 'preserve-private-and-disabled'].includes(row.action) &&
+    typeof row.class === 'string' && row.class.length > 3 &&
+    typeof row.evidence === 'string' && row.evidence.length >= 40
+  ));
+
+  const publicIntake = read('ci-approval-event-intake.yml');
+  assert.ok(publicIntake.includes('observe-public-publication:'));
+  assert.ok(publicIntake.includes('runs-on: ubuntu-24.04'));
+
+  const publicShared = read('pc-shared-issue-admission.yml');
+  assert.ok(publicShared.includes('public-inspect-known-approval-issue:'));
+  assert.ok(publicShared.includes('runs-on: ubuntu-24.04'));
+
+  const pcJob = read('pc-job.yml');
+  assert.ok(pcJob.includes('public-approved-a:'));
+
+  const manualB = read('pc-inflation-official-manual-b-once.yml');
+  assert.ok(manualB.includes('Do NOT enable until a reviewed B manifest'));
+  assert.ok(manualB.includes('vars.ZGMINI_INFLATION_MANUAL_B_ENABLED == \'true\''));
+
+  const publicationB = read('pc-publication-b.yml');
+  assert.ok(publicationB.includes('PROPOSAL ONLY'));
+  assert.ok(publicationB.includes('vars.ZGMINI_B_PUBLICATION_APPLY_ENABLED == \'true\''));
+
+  for (const row of fixture.dispositions.filter(x => x.class.includes('host-effect') ||
+    x.class.includes('publisher-effect') || x.class.includes('data-effect'))) {
+    assert.ok(read(row.file).includes('github.event.repository.private == true'),
+      `effect path lost its Private guard: ${row.file}#${row.job}`);
+  }
+});
+
 test('current Main migration baseline includes every workflow and every top-level Job', () => {
   const inventory = names.flatMap(name => parseJobBlocks(read(name), name));
   const privateRows = inventory.filter(row => row.privacyClass === 'private-guard-only' ||
