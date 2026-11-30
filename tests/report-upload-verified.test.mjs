@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {createHash} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
-import {renderBoundedReport,projectSourcePreflightReport,uploadVerifiedReportPair,uploadVerifiedReportPairAtomic,resolveUploadPolicy,hasVerifiedReportComment,confirmVerifiedReportComment} from '../controller/report-upload-verified.mjs';
+import {renderBoundedReport,projectSourcePreflightReport,uploadVerifiedReportPair,resolveUploadPolicy,hasVerifiedReportComment,confirmVerifiedReportComment} from '../controller/report-upload-verified.mjs';
 // The upload lease regression suite is run by the existing report CI step.
+import {uploadVerifiedReportPairAtomic} from '../controller/report-upload-atomic.mjs';
 import './controller-exclusive-acquire.test.mjs';
 import './report-recovery-3650-once.test.mjs';
 
@@ -302,11 +303,12 @@ test('global result-upload lease is released after JSON/TXT readback and before 
  const acquire=src.indexOf("exclusive(path.join(root,'leases'),'result-upload')");
  const upload=src.indexOf('await uploadVerifiedReportPairAtomic(');
  const release=src.indexOf('finally{releaseUpload();}',upload);
+ const afterRelease=release+'finally{releaseUpload();}'.length;
  const comments=src.indexOf('const allComments=');
  const post=src.indexOf("'POST'",comments);
- assert.ok(acquire>=0&&upload>acquire&&release>upload&&comments>release&&post>comments);
+ assert.ok(acquire>=0&&upload>acquire&&release>upload&&comments>afterRelease&&post>comments);
  assert.match(src.slice(upload,release),/uploadVerifiedReportPairAtomic/);
- assert.doesNotMatch(src.slice(release,post),/releaseUpload/);
+ assert.doesNotMatch(src.slice(afterRelease,post),/releaseUpload/);
 });
 
 test('Controller uploader uses one atomic Git commit for the JSON/TXT result pair',()=>{
