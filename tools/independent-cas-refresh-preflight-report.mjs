@@ -61,49 +61,99 @@ export function validateResult(result,request,event){
   fail('REFRESH_PREFLIGHT_RESULT_INVALID');
  return result;
 }
+export function classifyPreflightOutcome({jobResult,checkoutOutcome,preflightOutcome,payload}={}){
+ const safeCode=/^[A-Z0-9_]{1,80}$/;
+ if(jobResult==='success'&&payload?.status==='UPGRADE_PREPARED')
+  return Object.freeze({status:'PASS',code:'PREIMAGE_VERIFIED'});
+ if(preflightOutcome==='failure'&&payload?.status==='BLOCKED'&&safeCode.test(payload.code??''))
+  return Object.freeze({status:'FAILED',code:payload.code});
+ if(checkoutOutcome==='failure')
+  return Object.freeze({status:'UNKNOWN',code:'SOURCE_CHECKOUT_FAILED'});
+ if(preflightOutcome==='skipped')
+  return Object.freeze({status:'UNKNOWN',code:'PREFLIGHT_NOT_EXECUTED'});
+ if(jobResult==='cancelled')
+  return Object.freeze({status:'UNKNOWN',code:'PREFLIGHT_INTERRUPTED'});
+ if(!payload)
+  return Object.freeze({status:'UNKNOWN',code:'PREFLIGHT_RESULT_MISSING'});
+ return Object.freeze({status:'UNKNOWN',code:'PREFLIGHT_RESULT_UNCONFIRMED'});
+}
+export async function postOnceOrReconcile({findExisting,post}={}){
+ if(typeof findExisting!=='function'||typeof post!=='function')fail('REFRESH_PREFLIGHT_DELIVERY_CONTRACT_INVALID');
+ if(await findExisting())return 'EXISTING';
+ try{await post();return 'POSTED';}
+ catch(error){
+  if(await findExisting())return 'RECONCILED';
+  throw error;
+ }
+}
 async function main(){
  if(!process.env.GITHUB_TOKEN||!process.env.GITHUB_EVENT_PATH||!process.env.RUNNER_TEMP)
   fail('REFRESH_PREFLIGHT_DELIVERY_ENV_DENIED');
  const event=read(process.env.GITHUB_EVENT_PATH),request=validateEvent(event);
  const file=path.join(process.env.RUNNER_TEMP,'independent-cas-refresh-preflight.json');
- let result;
- try{result=read(file);}catch{fail('REFRESH_PREFLIGHT_RESULT_MISSING');}
- const checked=validateResult(result,request,event);
- const repoRoot=path.dirname(path.dirname(fileURLToPath(import.meta.url)));
- const head=execFileSync('git',['rev-parse','HEAD'],{cwd:repoRoot,encoding:'utf8',
-  windowsHide:true,timeout:15000}).trim();
- if(head!==checked.sourceSha)fail('REFRESH_PREFLIGHT_SOURCE_HEAD_CHANGED');
- const sourceFileHashes={};
- for(const rel of installSourceFiles){
-  const bytes=execFileSync('git',['show',checked.sourceSha+':'+rel],{cwd:repoRoot,
-   windowsHide:true,timeout:30000,maxBuffer:8*1024*1024});
-  sourceFileHashes[rel]=hash(bytes);
- }
- const safe={
-  schema:'ZGMINI_INDEPENDENT_CAS_REFRESH_PREFLIGHT_V1',
-  requestId:request.requestId,issueNumber:event.issue.number,status:'PASS',
-  mode:checked.mode,runnerName:checked.expectedRunnerName,sourceSha:checked.sourceSha,
-  preimageManifestSha256:checked.preimageManifestSha256,
-  preimageSourceSha256:checked.preimageSourceSha256,
-  preimageBundleManifestSha256:checked.preimageBundleManifestSha256,
-  receiptPathAclSha256:checked.receiptPathAclSha256,
-  preimageBundleFiles:checked.preimageBundleFiles,
-  sourceFileHashes,
-  installedModuleCount:16,expectedNewModules:[],newModulePresent:false,aclWrites:0,
-  executionAuthorized:false,installationAuthorized:false
- };
+ let payload=null;try{payload=read(file);}catch{}
+ const outcome=classifyPreflightOutcome({
+  jobResult:process.env.PREFLIGHT_JOB_RESULT,
+  checkoutOutcome:process.env.PREFLIGHT_CHECKOUT_OUTCOME,
+  preflightOutcome:process.env.PREFLIGHT_STEP_OUTCOME,
+  payload
+ });
  const marker='<!-- independent-cas-refresh-preflight:'+request.requestId+' -->';
- const prior=JSON.parse(ghRun(['issue','view',String(event.issue.number),'--repo',REPO,'--json','comments']));
- if(prior.comments?.some(c=>typeof c.body==='string'&&c.body.includes(marker))){
-  console.log(JSON.stringify({status:'EXISTING',requestId:request.requestId}));return;
+ let safe,body;
+ if(outcome.status==='PASS'){
+  const checked=validateResult(payload,request,event);
+  const repoRoot=path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+  const head=execFileSync('git',['rev-parse','HEAD'],{cwd:repoRoot,encoding:'utf8',
+   windowsHide:true,timeout:15000}).trim();
+  if(head!==checked.sourceSha)fail('REFRESH_PREFLIGHT_SOURCE_HEAD_CHANGED');
+  const sourceFileHashes={};
+  for(const rel of installSourceFiles){
+   const bytes=execFileSync('git',['show',checked.sourceSha+':'+rel],{cwd:repoRoot,
+    windowsHide:true,timeout:30000,maxBuffer:8*1024*1024});
+   sourceFileHashes[rel]=hash(bytes);
+  }
+  safe={
+   schema:'ZGMINI_INDEPENDENT_CAS_REFRESH_PREFLIGHT_V1',
+   requestId:request.requestId,issueNumber:event.issue.number,status:'PASS',
+   mode:checked.mode,runnerName:checked.expectedRunnerName,sourceSha:checked.sourceSha,
+   preimageManifestSha256:checked.preimageManifestSha256,
+   preimageSourceSha256:checked.preimageSourceSha256,
+   preimageBundleManifestSha256:checked.preimageBundleManifestSha256,
+   receiptPathAclSha256:checked.receiptPathAclSha256,
+   preimageBundleFiles:checked.preimageBundleFiles,sourceFileHashes,
+   installedModuleCount:16,expectedNewModules:[],newModulePresent:false,aclWrites:0,
+   executionAuthorized:false,installationAuthorized:false
+  };
+  body=[marker,'Independent operational Runner 16-module refresh preflight — READ ONLY',
+   'This receipt grants no install or Writer authorization.','```json',JSON.stringify(safe,null,2),'```'].join(String.fromCharCode(10));
+ }else{
+  safe={schema:'ZGMINI_INDEPENDENT_CAS_REFRESH_PREFLIGHT_V1',
+   requestId:request.requestId,issueNumber:event.issue.number,status:outcome.status,
+   code:outcome.code,preflightJobResult:process.env.PREFLIGHT_JOB_RESULT??'unknown',
+   checkoutOutcome:process.env.PREFLIGHT_CHECKOUT_OUTCOME??'unknown',
+   preflightOutcome:process.env.PREFLIGHT_STEP_OUTCOME??'unknown',
+   retryAuthorized:false,executionAuthorized:false,installationAuthorized:false};
+  body=[marker,'Independent operational Runner 16-module refresh preflight — '+outcome.status,
+   outcome.status==='FAILED'?'The read-only preflight failed. Do not rerun this request. Inspect the code and create a new Owner request only after the cause is corrected.':
+    'The read-only preflight result could not be confirmed. No PASS is asserted. Do not assume the local state was checked.',
+   'This record grants no install or Writer authorization.','```json',JSON.stringify(safe,null,2),'```'].join(String.fromCharCode(10));
  }
- const body=[marker,'Independent operational Runner 16-module refresh preflight — READ ONLY',
-  'This receipt grants no install or Writer authorization.',
-  '```json',JSON.stringify(safe,null,2),'```'].join(String.fromCharCode(10));
- ghRun(['issue','comment',String(event.issue.number),'--repo',REPO,'--body',body]);
+ // One terminal marker per request. If a post response is ambiguous, reread
+ // comments once; never blindly retry a write that may already have succeeded.
+ const delivery=await postOnceOrReconcile({
+  findExisting:()=>{
+   const prior=JSON.parse(ghRun(['issue','view',String(event.issue.number),'--repo',REPO,'--json','comments']));
+   return prior.comments?.some(c=>typeof c.body==='string'&&c.body.includes(marker))===true;
+  },
+  post:()=>ghRun(['issue','comment',String(event.issue.number),'--repo',REPO,'--body',body])
+ });
+ if(delivery==='EXISTING'||delivery==='RECONCILED'){
+  console.log(JSON.stringify({status:delivery,requestId:request.requestId}));return;
+ }
  if(process.env.GITHUB_STEP_SUMMARY)fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,
-  '### Read-only 16-module preimage PASS\n\n'+JSON.stringify(safe,null,2)+'\n');
- console.log(JSON.stringify({status:'RECEIPT_POSTED',requestId:request.requestId}));
+  '### Read-only 16-module preimage '+outcome.status+'\n\n'+JSON.stringify(safe,null,2)+'\n');
+ console.log(JSON.stringify({status:outcome.status==='PASS'?'RECEIPT_POSTED':outcome.status,requestId:request.requestId}));
 }
-if(process.argv[1]&&new URL(import.meta.url).pathname.toLowerCase().endsWith('independent-cas-refresh-preflight-report.mjs'))
+
+if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url))
  main().catch(e=>{console.log(JSON.stringify({status:'BLOCKED',code:/^[A-Z0-9_]+$/.test(e.code??'')?e.code:'REFRESH_PREFLIGHT_REPORT_FAILED'}));process.exitCode=1;});

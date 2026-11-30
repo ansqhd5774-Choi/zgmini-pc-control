@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {validateInstallApproval,validateRemoteRefreshApproval,installSourceFiles,main,summarizeReadyPreimageDigests} from '../tools/independent-cas-install.mjs';
+import {classifyPreflightOutcome,postOnceOrReconcile} from '../tools/independent-cas-refresh-preflight-report.mjs';
 const good=()=>({schema:'ZGMINI_INDEPENDENT_CAS_INSTALL_V1',approved:true,scope:'OPERATOR_WATCHDOG_CAS_READONLY_WITH_ONE_GUARDIAN_ROTATION',sourceSha:'a'.repeat(40),preimageManifestSha256:'b'.repeat(64),preimageSourceSha256:'c'.repeat(64),receiptPathAclSha256:'d'.repeat(64),requestId:'12345678-1234-4234-8234-123456789abc',files:Object.fromEntries(installSourceFiles.map(p=>[p,'e'.repeat(64)]))});
 test('ready preimage digests reuse the exact manifest and Watchdog byte snapshots',()=>{
  const manifestBytes=Buffer.from('{"sha256":"placeholder"}\n');
@@ -224,9 +225,66 @@ test('refresh preflight uses the operating Runner only for local reads and hoste
  assert.match(hostedJob,/timeout-minutes: 3/);
  assert.match(hostedJob,/issues:\s*write/);
  assert.match(hostedJob,/PREFLIGHT_JSON_BASE64/);
+ assert.match(hostedJob,/if: always\(\) && needs\.refresh-preimage-readonly\.result != 'skipped'/);
+ assert.match(hostedJob,/PREFLIGHT_JOB_RESULT/);
+ assert.match(hostedJob,/PREFLIGHT_CHECKOUT_OUTCOME/);
+ assert.match(hostedJob,/PREFLIGHT_STEP_OUTCOME/);
+ assert.match(preflightJob,/if: always\(\) && steps\.checkout\.outcome == 'success'/);
+ assert.match(hostedJob,/steps\.source\.outcome != 'success'/);
+ assert.match(hostedJob,/HOSTED_REPORTER_SOURCE_CHECKOUT_FAILED/);
+ assert.match(hostedJob,/UNKNOWN_RECEIPT_DELIVERY_UNCONFIRMED/);
+ assert.match(refreshWorkflowSource,/checkout_outcome: \$\{\{ steps\.checkout\.outcome \}\}/);
+ assert.match(refreshWorkflowSource,/preflight_outcome: \$\{\{ steps\.preflight\.outcome \}\}/);
+ assert.match(refreshReporterSource,/status:'FAILED'/);
+ assert.match(refreshReporterSource,/status:'UNKNOWN'/);
+ assert.match(refreshReporterSource,/retryAuthorized:false/);
+ assert.match(refreshReporterSource,/postOnceOrReconcile/);
+ assert.match(refreshReporterSource,/path\.resolve\(process\.argv\[1\]\)===fileURLToPath\(import\.meta\.url\)/);
  assert.doesNotMatch(refreshWorkflowSource,/schedule:/);
  assert.ok(refreshReporterSource.includes("path.join(process.env.RUNNER_TEMP,'independent-cas-refresh-preflight.json')"));
  assert.ok(refreshReporterSource.includes("process.platform==='win32'?'C:/Program Files/GitHub CLI/gh.exe':'gh'"));
+});
+
+test('preflight failures produce terminal FAILED or UNKNOWN states without claiming PASS',()=>{
+ assert.deepEqual(classifyPreflightOutcome({jobResult:'success',checkoutOutcome:'success',preflightOutcome:'success',payload:{status:'UPGRADE_PREPARED'}}),
+  {status:'PASS',code:'PREIMAGE_VERIFIED'});
+ assert.deepEqual(classifyPreflightOutcome({jobResult:'failure',checkoutOutcome:'success',preflightOutcome:'failure',payload:{status:'BLOCKED',code:'INSTALL_RUNTIME_UNVERIFIED'}}),
+  {status:'FAILED',code:'INSTALL_RUNTIME_UNVERIFIED'});
+ assert.deepEqual(classifyPreflightOutcome({jobResult:'failure',checkoutOutcome:'failure',preflightOutcome:'skipped',payload:null}),
+  {status:'UNKNOWN',code:'SOURCE_CHECKOUT_FAILED'});
+ assert.deepEqual(classifyPreflightOutcome({jobResult:'failure',checkoutOutcome:'success',preflightOutcome:'skipped',payload:null}),
+  {status:'UNKNOWN',code:'PREFLIGHT_NOT_EXECUTED'});
+ assert.deepEqual(classifyPreflightOutcome({jobResult:'cancelled',checkoutOutcome:'success',preflightOutcome:'in_progress',payload:null}),
+  {status:'UNKNOWN',code:'PREFLIGHT_INTERRUPTED'});
+ assert.deepEqual(classifyPreflightOutcome({jobResult:'failure',checkoutOutcome:'success',preflightOutcome:'failure',payload:{status:'BLOCKED',code:'bad code'}}),
+  {status:'UNKNOWN',code:'PREFLIGHT_RESULT_UNCONFIRMED'});
+ assert.equal(classifyPreflightOutcome({jobResult:'success',checkoutOutcome:'success',preflightOutcome:'success',payload:{status:'BLOCKED',code:'INSTALL_RUNTIME_UNVERIFIED'}}).status,'UNKNOWN');
+});
+
+test('ambiguous Issue comment post is reconciled without a blind duplicate write',async()=>{
+ let posted=false,posts=0,reads=0;
+ const result=await postOnceOrReconcile({
+  findExisting:async()=>{reads++;return posted;},
+  post:async()=>{posts++;posted=true;throw new Error('response lost after server commit');}
+ });
+ assert.equal(result,'RECONCILED');
+ assert.equal(posts,1);
+ assert.equal(reads,2);
+ const existing=await postOnceOrReconcile({
+  findExisting:async()=>true,
+  post:async()=>{throw new Error('must not post');}
+ });
+ assert.equal(existing,'EXISTING');
+});
+
+test('unconfirmed Issue comment write is not blindly repeated',async()=>{
+ let posts=0,reads=0;
+ await assert.rejects(postOnceOrReconcile({
+  findExisting:async()=>{reads++;return false;},
+  post:async()=>{posts++;throw new Error('network unavailable');}
+ }),/network unavailable/);
+ assert.equal(posts,1);
+ assert.equal(reads,2);
 });
 
 test('16-module refresh approval source contract includes the exact preflight workflow and reporter',()=>{
