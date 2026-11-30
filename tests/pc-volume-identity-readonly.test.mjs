@@ -42,6 +42,25 @@ test('fixed owner/role/scope Issue admits one unique A read-only request',()=>{
  }
  assert.throws(()=>authenticateVolumeIssue(x.event,{...x.env,GITHUB_RUN_ATTEMPT:'2'}));
 });
+test('Public Owner C996 volume request requires exact repository, owner, sender, author and Main ref',()=>{
+ const x=validRequest();
+ x.event.repository={full_name:repo,private:false,id:1442936296,owner:{id:327938088}};
+ x.event.sender={login:owner,id:327938088};
+ x.event.issue.user={login:owner,id:327938088};
+ const env={...x.env,GITHUB_REF:'refs/heads/main'};
+ assert.equal(authenticateVolumeIssue(x.event,env).issueNumber,1996);
+ for(const mutate of [
+  e=>e.repository.id=99,
+  e=>e.repository.owner.id=99,
+  e=>e.sender.id=99,
+  e=>e.issue.user.id=99
+ ]){
+  const bad=structuredClone(x.event);mutate(bad);
+  assert.throws(()=>authenticateVolumeIssue(bad,env),/VOLUME_ISSUE_ADMISSION_DENIED/);
+ }
+ assert.throws(()=>authenticateVolumeIssue(x.event,{...env,GITHUB_REF:'refs/heads/feature'}),
+  /VOLUME_ISSUE_ADMISSION_DENIED/);
+});
 test('original PC identity requires correct Windows hostname, Runner, operating Node',()=>{
  assert.equal(originalPcGate({platform:'win32',hostname:'PC',runnerName:'zgmini-pc-03',
   nodePath:'E:\\ZGmini\\runtime\\node.exe'}),null);
