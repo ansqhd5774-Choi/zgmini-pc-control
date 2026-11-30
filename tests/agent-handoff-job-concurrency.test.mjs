@@ -51,12 +51,12 @@ test('source pushes cannot start redundant diagnostics while owner and 15-minute
   }
 });
 
-test('007 serializes its own shard writes without blocking 005 and deep diagnostics',()=>{
+test('Proactive diagnostics share their ledger group; Queue Board remains independent',()=>{
   const names=workflows.slice(0,3).map(({file})=>
     read(file).match(/^      group: (.+)$/m)?.[1]);
   assert.deepEqual(names,['zgmini-proactive-diagnostics-ledger',
-    'zgmini-proactive-diagnostics-ledger']);
-  assert.equal(workflows[3].group,'zgmini-handoff-control-board');
+    'zgmini-proactive-diagnostics-ledger','zgmini-handoff-control-board']);
+  assert.equal(workflows[2].group,'zgmini-handoff-control-board');
 });
 
 test('single-PC metadata retains existing triggers, permissions and fixed seat',()=>{
