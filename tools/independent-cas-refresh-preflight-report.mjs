@@ -10,7 +10,7 @@ import {fileURLToPath} from 'node:url';
 const REPO='ansqhd5774-Choi/zgmini-pc-control';
 const OWNER='ansqhd5774-Choi';
 const OWNER_ID=327938088;
-const gh='C:/Program Files/GitHub CLI/gh.exe';
+const gh=process.platform==='win32'?'C:/Program Files/GitHub CLI/gh.exe':'gh';
 const hash=b=>createHash('sha256').update(b).digest('hex');
 const exact=(o,keys)=>o&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).length===keys.length&&keys.every(k=>Object.hasOwn(o,k));
 const fail=c=>{throw Object.assign(Error(c),{code:c});};
@@ -65,7 +65,7 @@ async function main(){
  if(!process.env.GITHUB_TOKEN||!process.env.GITHUB_EVENT_PATH||!process.env.RUNNER_TEMP)
   fail('REFRESH_PREFLIGHT_DELIVERY_ENV_DENIED');
  const event=read(process.env.GITHUB_EVENT_PATH),request=validateEvent(event);
- const file=process.env.RUNNER_TEMP+'\\independent-cas-refresh-preflight.json';
+ const file=path.join(process.env.RUNNER_TEMP,'independent-cas-refresh-preflight.json');
  let result;
  try{result=read(file);}catch{fail('REFRESH_PREFLIGHT_RESULT_MISSING');}
  const checked=validateResult(result,request,event);
