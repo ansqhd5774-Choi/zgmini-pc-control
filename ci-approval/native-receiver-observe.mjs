@@ -151,7 +151,7 @@ export async function observeNativeReceiver({event,env,effect,ports}={}){
    class:'B',
    existingOwnerApprovedManifest:manifest.status==='APPROVED_B'&&manifest.runCount===1,
    preauthorizedEffectPolicy:installedGrant,
-   exactRequest:sha256(requestBytes)===policy.approvedRequestSha256&&
+   exactRequest:sha256(scope.requestBytes)===policy.approvedRequestSha256&&
     request.approvalManifestSha256===policy.businessApprovalSha256,
    exactEffect:policy.effect===effect&&res.effectKey===sha256(Buffer.from(JSON.stringify([
     effect,policy.businessApprovalSha256,policy.approvedRequestSha256
