@@ -585,6 +585,21 @@ test('Native Writer B semantic review preserves approval/readiness separation', 
   assert.match(semantic, /do not treat.*AUTO_APPROVE.*authorization/i);
 });
 
+test('inventory documentation summary matches the current Main 82/104 admission counts', () => {
+  const inventory = fs.readFileSync(new URL('../docs/operations/DEVELOPMENT_ADMISSION_JOB_INVENTORY.md', import.meta.url), 'utf8');
+  const semantic = fs.readFileSync(new URL('../docs/operations/DEVELOPMENT_ADMISSION_SEMANTIC_REVIEW.md', import.meta.url), 'utf8');
+  assert.match(inventory, /Audited Main commit: \`288347e5246339ec1e42d9a9884b1c475ea483d1\`/);
+  assert.match(inventory, /104 Job rows across all 82 current workflow files/);
+  assert.match(inventory, /\\| No `repository\\.private` predicate \\| 21 \\|/);
+  assert.match(inventory, /\\| Public guard \\| 32 \\|/);
+  assert.match(inventory, /\\| \\*\\*Total\\*\\* \\| \\*\\*104\\*\\* \\|/);
+  assert.match(inventory, /Jobs with no `repository\\.private == true` predicate: \\*\\*53\\*\\*/);
+  assert.match(semantic, /Exact current Main baseline: \`288347e5246339ec1e42d9a9884b1c475ea483d1\`/);
+  assert.match(semantic, /Public-only guard Jobs: \\*\\*32\\*\\*; Jobs without either Private predicate: \\*\\*21\\*\\*/);
+  assert.match(semantic, /Total Jobs without `repository\\.private == true`: \\*\\*53\\*\\*/);
+  assert.match(semantic, /Self-hosted Jobs: \\*\\*55\\*\\*/);
+});
+
 test('semantic review audited Main SHA matches the canonical inventory baseline', () => {
   const semantic = fs.readFileSync(new URL('../docs/operations/DEVELOPMENT_ADMISSION_SEMANTIC_REVIEW.md', import.meta.url), 'utf8');
   const inventory = fs.readFileSync(new URL('../docs/operations/DEVELOPMENT_ADMISSION_JOB_INVENTORY.md', import.meta.url), 'utf8');
