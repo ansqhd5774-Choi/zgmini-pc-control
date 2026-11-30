@@ -26,3 +26,5 @@ test('Controller B operation is admitted only with the existing owner/repository
  assert.equal(validateRequest(b,{...context,ownerVerified:false}),false);
  assert.equal(validateRequest({...b,command:'write'},context),false);
 });
+
+test('Writer bundle refresh operation is admitted only as the exact four-field read-only contract',()=>{const b={...request,operation:'writer-bundle-refresh-preimage-readonly'};assert.equal(validateRequest(b,context),true);assert.equal(validateRequest({...b,command:'powershell'},context),false);});

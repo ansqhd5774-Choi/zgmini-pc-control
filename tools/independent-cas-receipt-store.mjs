@@ -1,7 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {makeIndependentCasReceipt,classifyIndependentCasReceipt} from './independent-cas-watchdog-adapter.mjs';
-import {validWriterObservation} from './independent-cas-writer-observation.mjs';
+import {validWriterObservation,validWriterBundleRefreshObservation} from './independent-cas-writer-observation.mjs';
+const validObservation=o=>validWriterObservation(o)||validWriterBundleRefreshObservation(o);
 const safeCode=v=>typeof v==='string'&&/^[A-Z0-9_]{1,80}$/.test(v);
 const safeRequestId=v=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(v);
 export function ensureTrustedIndependentCasDirectory(dir,trustedRoot=dir,io=fs){
@@ -64,7 +65,7 @@ function validReceiptShape(receipt){
  return receipt!==null&&typeof receipt==='object'&&!Array.isArray(receipt)&&
   keys.every(key=>Object.hasOwn(receipt,key))&&
   (Object.keys(receipt).length===keys.length||
-   (Object.keys(receipt).length===keys.length+1&&receipt.status!=='RUNNING'&&validWriterObservation(receipt.observation)));
+   (Object.keys(receipt).length===keys.length+1&&receipt.status!=='RUNNING'&&validObservation(receipt.observation)));
 }
 function validRunningClaim(receipt,request,issueNumber){
  return validReceiptShape(receipt)&&receipt.schema==='ZGMINI_INDEPENDENT_CAS_RECEIPT_V1'&&
