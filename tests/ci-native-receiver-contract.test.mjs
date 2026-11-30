@@ -56,7 +56,7 @@ function fixture(effect='A_READONLY'){
  const sourceRun={
   id:123,run_attempt:1,workflow_id:416355595,
   path:policy.sourceWorkflowPath,head_sha:policy.sourceHeadSha,
-  status:'completed',conclusion:'success',event:'pull_request',
+  status:'completed',conclusion:'success',event:'pull_request',head_branch:'feature/native-source-tests',
   repository:repo,head_repository:repo
  };
  const sourceWorkflow={type:'file',path:policy.sourceWorkflowPath,
@@ -222,4 +222,23 @@ test('Public repository never inherits native A authority from a Writer B policy
  a.event.repository={...repo,private:false};
  a.sourceRun.repository={...repo,private:false};
  expect(a,'CI_NATIVE_RECEIVER_EVENT_ORIGIN_DENIED','REJECTED');
+});
+
+test('Native receiver rejects a spoofed Owner login even when numeric repository ID matches',()=>{
+ const f=fixture('B_WRITER_SOURCE');
+ f.event.repository={...repo,owner:{id:327938088,login:'attacker'}};
+ expect(f,'CI_NATIVE_RECEIVER_EVENT_ORIGIN_DENIED','REJECTED');
+});
+test('Native receiver requires full Owner identity on base and head source repositories',()=>{
+ for(const mutate of [
+  f=>{f.sourceRun.repository={...repo,owner:{id:327938088,login:'attacker'}};},
+  f=>{f.sourceRun.head_repository={...repo,owner:{id:327938088,login:'attacker'}};},
+  f=>{f.sourceRun.head_repository={...repo,full_name:'attacker/zgmini-pc-control'};},
+  f=>{f.sourceRun.head_repository={...repo,private:false};},
+  f=>{delete f.sourceRun.head_branch;},
+  f=>{f.sourceRun.head_branch='  ';}
+ ]){
+  const f=fixture('B_WRITER_SOURCE');mutate(f);
+  expect(f,'CI_NATIVE_RECEIVER_SOURCE_RUN_UNVERIFIED');
+ }
 });
