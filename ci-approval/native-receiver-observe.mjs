@@ -156,7 +156,8 @@ export async function observeNativeReceiver({event,env,effect,ports}={}){
    ]))&&event.inputs?.effect===effect,
    exactTarget:request.operation==='pc-writer-source-install'&&
     request.approvalManifestPath.startsWith('approvals/writer-updates/')&&
-    manifest.candidateSourceSha===run.head_sha,
+    /^[a-f0-9]{40}$/.test(manifest.candidateSourceSha??'')&&
+    request.approvalManifestSha256===policy.businessApprovalSha256,
    sourceHashMatch:run.head_sha===policy.sourceHeadSha&&
     sourceFile.sha===policy.sourceWorkflowBlobSha&&
     receiverFile.sha===policy.receiverWorkflowBlobSha,
