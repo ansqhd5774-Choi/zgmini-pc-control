@@ -1,5 +1,6 @@
 import {admitIndependentCas} from './independent-cas-intake.mjs';
-import {validWriterObservation} from './independent-cas-writer-observation.mjs';
+import {validWriterObservation,validWriterBundleRefreshObservation} from './independent-cas-writer-observation.mjs';
+const validObservationForRequest=(request,observation)=>request?.operation==='writer-install-preimage-readonly'?validWriterObservation(observation):request?.operation==='writer-bundle-refresh-preimage-readonly'?validWriterBundleRefreshObservation(observation):false;
 const safe=(status,code)=>({status,code,executionAuthorized:false});
 export function selectIndependentCasIntent({repository,issues,readerVerified}={}){
  if(!Array.isArray(issues)||issues.length>1000)return safe('BLOCKED','ISSUE_LIST_INVALID');
@@ -26,7 +27,7 @@ export function makeIndependentCasReceipt({request,issueNumber,status,code,at,ob
     !['RUNNING','PASS','UNKNOWN','BLOCKED'].includes(status)||
     typeof code!=='string'||!/^[A-Z0-9_]{1,80}$/.test(code)||
     typeof at!=='string'||!Number.isFinite(Date.parse(at)))return null;
- if(observation!==undefined&&(request.operation!=='writer-install-preimage-readonly'||status==='RUNNING'||!validWriterObservation(observation)))return null;
+ if(observation!==undefined&&(status==='RUNNING'||!validObservationForRequest(request,observation)))return null;
  return {schema:'ZGMINI_INDEPENDENT_CAS_RECEIPT_V1',requestId:request.requestId,
   issueNumber,status,code,at,executionAuthorized:false,...(observation===undefined?{}:{observation})};
 }
