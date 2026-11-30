@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {validateInstallApproval,installSourceFiles,main} from '../tools/independent-cas-install.mjs';
+import {validateInstallApproval,installSourceFiles,main,validateRefreshApplyEvent} from '../tools/independent-cas-install.mjs';
 const good=()=>({schema:'ZGMINI_INDEPENDENT_CAS_INSTALL_V1',approved:true,scope:'OPERATOR_WATCHDOG_CAS_READONLY_WITH_ONE_GUARDIAN_ROTATION',sourceSha:'a'.repeat(40),preimageManifestSha256:'b'.repeat(64),preimageSourceSha256:'c'.repeat(64),receiptPathAclSha256:'d'.repeat(64),requestId:'12345678-1234-4234-8234-123456789abc',files:Object.fromEntries(installSourceFiles.map(p=>[p,'e'.repeat(64)]))});
 test('operator installation binds all transitive source and exact preimage',()=>assert.equal(validateInstallApproval(good()).approved,true));
 test('unapproved, missing trust pin, alias path and omitted dependency are rejected',()=>{
@@ -156,4 +156,73 @@ test('approved read-only refresh preflight admits only the owner issue on one of
 test('16-module refresh approval source contract includes the exact preflight workflow and reporter',()=>{
  assert.ok(installSourceFiles.includes('tools/independent-cas-refresh-preflight-report.mjs'));
  assert.ok(installSourceFiles.includes('.github/workflows/pc-independent-cas-refresh-preflight.yml'));
+});
+
+function applyRequest(){
+ return {schema:'ZGMINI_INDEPENDENT_CAS_REFRESH_APPLY_V1',
+  operation:'writer-bundle-refresh-apply',
+  requestId:'12345678-1234-4234-8234-123456789abc',
+  approvalManifestSha256:'a'.repeat(64),
+  preflightIssueNumber:4857,
+  preflightRequestId:'9d3c69a7-6f16-40cb-82e7-b7d8a8c5f61c',
+  preflightSourceSha:'dace3cf8ad2181ddf9746f3c1a98bbfcdf58ca3a'};
+}
+function applyEvent(){
+ const request=applyRequest();
+ return {event:{action:'opened',repository:{full_name:'ansqhd5774-Choi/zgmini-pc-control',
+  id:1442936296,owner:{id:327938088},private:false},
+  sender:{login:'ansqhd5774-Choi',id:327938088},
+  issue:{number:5001,title:'pc-independent-cas-refresh-apply-once',
+   user:{login:'ansqhd5774-Choi',id:327938088},labels:[{name:'pc-maintenance'}],
+   body:JSON.stringify(request)}},
+ env:{GITHUB_ACTIONS:'true',GITHUB_EVENT_NAME:'issues',GITHUB_EVENT_ACTION:'opened',
+  GITHUB_RUN_ATTEMPT:'1',GITHUB_REPOSITORY:'ansqhd5774-Choi/zgmini-pc-control',
+  GITHUB_ACTOR:'ansqhd5774-Choi',GITHUB_ACTOR_ID:'327938088',
+  GITHUB_WORKFLOW_REF:'ansqhd5774-Choi/zgmini-pc-control/.github/workflows/pc-independent-cas-refresh-apply-once.yml@refs/heads/main',
+  RUNNER_OS:'Windows',RUNNER_ARCH:'X64',RUNNER_NAME:'zgmini-pc-04'}};
+}
+test('16-module apply admission requires one exact Owner issue, workflow, attempt and operational seat',()=>{
+ const x=applyEvent();
+ assert.deepEqual(validateRefreshApplyEvent(x),{...applyRequest(),issueNumber:5001,runnerName:'zgmini-pc-04'});
+ for(const mutate of [
+  x=>x.env.RUNNER_NAME='isolated-runner',
+  x=>x.env.GITHUB_RUN_ATTEMPT='2',
+  x=>x.env.GITHUB_WORKFLOW_REF='other/workflow',
+  x=>x.event.repository.private=true,
+  x=>x.event.sender.id=1,
+  x=>x.event.issue.title='pc-job',
+  x=>x.event.issue.labels=[],
+  x=>{const b=JSON.parse(x.event.issue.body);b.command='whoami';x.event.issue.body=JSON.stringify(b);},
+  x=>{const b=JSON.parse(x.event.issue.body);b.approvalManifestSha256='0'.repeat(64);x.event.issue.body=JSON.stringify(b);}
+ ]){
+  const bad=applyEvent();mutate(bad);assert.equal(validateRefreshApplyEvent(bad),null);
+ }
+});
+test('16-module apply authorization requires the exact matching preflight in the signed approval',()=>{
+ const {manifest,files}=writerBundle16();
+ const a={...good(),mode:'UPGRADE_16_TO_16_WRITER_A',
+  preimageBundleManifestSha256:manifest.independentCasPolicy.bundleManifestSha256,
+  preimageBundleFiles:files,preflightIssueNumber:4857,
+  preflightRequestId:'9d3c69a7-6f16-40cb-82e7-b7d8a8c5f61c',
+  preflightSourceSha:'a'.repeat(40),
+  approvalBasis:'Owner authorized the exact 16-module independent Watchdog refresh for #4773.'};
+ assert.equal(validateInstallApproval(a).mode,'UPGRADE_16_TO_16_WRITER_A');
+ for(const mutate of [
+  x=>delete x.preflightIssueNumber,
+  x=>x.preflightRequestId='reused',
+  x=>x.preflightSourceSha='b'.repeat(40),
+  x=>delete x.approvalBasis
+ ]){
+  const bad={...a,preimageBundleFiles:{...files}};mutate(bad);
+  assert.throws(()=>validateInstallApproval(bad));
+ }
+});
+test('Actions cannot invoke 16-module apply without the exact approved Owner event',async()=>{
+ const prior=process.env.GITHUB_ACTIONS;
+ try{process.env.GITHUB_ACTIONS='true';await assert.rejects(main(['--apply','12345678-1234-4234-8234-123456789abc']),/INSTALL_OPERATOR_ONLY/);}
+ finally{if(prior===undefined)delete process.env.GITHUB_ACTIONS;else process.env.GITHUB_ACTIONS=prior;}
+});
+test('refresh apply workflow and reporter are both included in the immutable install source set',()=>{
+ assert.ok(installSourceFiles.includes('tools/independent-cas-refresh-apply-report.mjs'));
+ assert.ok(installSourceFiles.includes('.github/workflows/pc-independent-cas-refresh-apply-once.yml'));
 });
