@@ -3,7 +3,7 @@ import {execFileSync} from 'node:child_process';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
-import {nextRuntimeFiles,requireDirectInstalledFiles,requireNoUnfinishedHandoff,requireOriginalStartupBytes,requireReceiverOrigin,requireCurrentReceiverIdentity,isAutomaticBMaintenanceHandoff} from './handoff-maintenance.mjs';
+import {nextRuntimeFiles,requireDirectInstalledFiles,requireNoUnfinishedHandoff,requireOriginalStartupBytes,requireReceiverOrigin,requireCurrentReceiverIdentity} from './handoff-maintenance.mjs';
 
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
 const sha40=v=>typeof v==='string'&&/^[a-f0-9]{40}$/.test(v);
@@ -391,9 +391,8 @@ export function inspectPreHandoff({
   const approvalKeys=Object.keys(approvedHandoffSourceHashes);
   const sameApprovalFiles=approval.files&&Object.keys(approval.files).length===approvalKeys.length
    &&approvalKeys.every(rel=>approval.files[rel]===approvedHandoffSourceHashes[rel]);
-  const automaticB=isAutomaticBMaintenanceHandoff(approval,approvedTargetSourceSha,approvedInstalledSourceSha);
   const approvedScope=approval.schema==='ZGMINI_MAINTENANCE_HANDOFF_V2'
-   &&(approval.approved===true||automaticB)&&approval.transition==='SEVEN_TO_SEVEN'
+   &&approval.approved===true&&approval.transition==='SEVEN_TO_SEVEN'
    &&approval.installedSha===approvedInstalledSourceSha
    &&approval.targetSha===approvedTargetSourceSha
    &&approval.scope==='COOPERATIVE_OR_STOPPED_RECEIVER_IN_PLACE'
