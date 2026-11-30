@@ -45,3 +45,21 @@ export function resolveMergedMainPullRequest({pullRequests,mergeCommitSha}={}) {
  );
  return matches.length===1?matches[0]:null;
 }
+
+/**
+ * The commits/{sha}/pulls endpoint returns a lightweight PR summary where
+ * repository and user references may be numeric IDs instead of objects.
+ * Use this only to select a unique candidate; fetch pulls/{number} for the
+ * full merged_by and identity evidence before accepting it.
+ */
+export function resolveMainCommitPullRequestAssociation({pullRequests,mergeCommitSha}={}) {
+ const id=value=>typeof value==='number'?value:value?.id;
+ if(!sha40.test(mergeCommitSha??'')||!Array.isArray(pullRequests))return null;
+ const matches=pullRequests.filter(pr=>
+  pr?.merge_commit_sha===mergeCommitSha&&
+  pr?.base?.ref==='main'&&
+  id(pr?.base?.repo)===candidateRepositoryId&&
+  id(pr?.head?.repo)===candidateRepositoryId
+ );
+ return matches.length===1&&Number.isSafeInteger(matches[0]?.number)?matches[0]:null;
+}
