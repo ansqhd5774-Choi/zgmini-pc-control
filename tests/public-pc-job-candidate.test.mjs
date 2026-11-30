@@ -6,6 +6,7 @@ import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {spawnSync} from 'node:child_process';
 import {assessPublicPcJobCandidate,runPublicPcJobCandidate} from '../tools/public-pc-job-candidate.mjs';
+import {exactPublicUpdatePostcheckTitle} from '../controller/common.mjs';
 
 const repo='ansqhd5774-Choi/zgmini-pc-control',owner='ansqhd5774-Choi';
 const request=()=>({schema:'ZGMINI_PC_JOB_V1',requestId:'pc-public-readonly-candidate-20261128-01',
@@ -101,6 +102,28 @@ test('exact original Public Controller postcheck is a no-effect hosted candidate
  assert.equal(yes.selfHostedAuthorized,false);
  assert.equal(yes.controllerBAuthorized,false);
  assert.equal(yes.operationalWrites,0);
+
+ // Historical/manual owner postchecks may use the already-valid pc-[a-z0-9-]
+ // request contract. Controller and hosted observer must accept the exact pair.
+ const legacyId='pc-p4-core-status-20261130';
+ const legacyPost={...request(),requestId:legacyId+'-postcheck',operation:'core-status'};
+ const legacy=good();delete legacy.event.number;
+ legacy.event.issue.title='PC Update '+legacyId+' postcheck';
+ legacy.event.issue.body=JSON.stringify(legacyPost);
+ assert.equal(exactPublicUpdatePostcheckTitle(legacy.event.issue.title,legacy.event.issue.body),true);
+ const legacyCandidate=assessPublicPcJobCandidate(legacy);
+ assert.equal(legacyCandidate.status,'CANDIDATE_ONLY');
+ assert.equal(legacyCandidate.executionAuthorized,false);
+ assert.equal(legacyCandidate.selfHostedAuthorized,false);
+ assert.equal(legacyCandidate.controllerBAuthorized,false);
+ assert.equal(legacyCandidate.operationalWrites,0);
+ assert.equal(exactPublicUpdatePostcheckTitle(
+   'PC Update '+legacyId+'-other postcheck',legacy.event.issue.body),false);
+ assert.equal(exactPublicUpdatePostcheckTitle(
+   'PC Update '+legacyId+' postcheck',JSON.stringify({...legacyPost,requestId:'pc-other-core-status-20261130-postcheck'})),false);
+ assert.equal(exactPublicUpdatePostcheckTitle(
+   'PC Update '+legacyId+' postcheck',JSON.stringify({...legacyPost,operation:'controller-update'})),false);
+
  for(const bad of [
   s=>{s.event.issue.title='PC Update pc-update-22222222-1111-4111-8111-111111111111 postcheck';},
   s=>{const p=JSON.parse(s.event.issue.body);p.requestId='pc-update-22222222-1111-4111-8111-111111111111-postcheck';s.event.issue.body=JSON.stringify(p);},
