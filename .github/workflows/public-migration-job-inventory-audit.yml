@@ -4,6 +4,9 @@ on:
     paths:
       - '.github/workflows/**'
       - 'tests/public-migration-job-inventory.test.mjs'
+      - 'tests/fixtures/public-migration-private-job-dispositions.json'
+      - 'docs/operations/DEVELOPMENT_ADMISSION_JOB_INVENTORY.md'
+      - 'docs/operations/DEVELOPMENT_ADMISSION_SEMANTIC_REVIEW.md'
       - '.github/workflows/public-migration-job-inventory-audit.yml'
   workflow_dispatch:
 permissions:
