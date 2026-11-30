@@ -35,7 +35,20 @@ jobs:
     if: >-
       vars.ZGMINI_PC_HANDOFF_INTAKE_ENABLED == 'true' &&
       github.repository == 'ansqhd5774-Choi/zgmini-pc-control' &&
-      github.event.repository.private == true &&
+      (github.event.repository.private == true ||
+      (github.event.repository.private == false &&
+       github.event.repository.id == 1442936296 &&
+       github.event.repository.owner.id == 327938088 &&
+       github.ref == 'refs/heads/main' &&
+       ((github.event_name == 'workflow_run' &&
+         github.event.workflow_run.event == 'issues' &&
+         github.event.workflow_run.workflow_id == 404502862 &&
+         github.event.workflow_run.head_branch == 'main' &&
+         github.event.workflow_run.actor.id == 327938088 &&
+         github.event.workflow_run.head_repository.id == 1442936296 &&
+         github.event.workflow_run.head_repository.owner.id == 327938088) ||
+        (github.event_name == 'workflow_dispatch' &&
+         github.actor_id == 327938088)))) &&
       ((github.event_name == 'workflow_run' &&
         github.event.workflow_run.event == 'issues' &&
         github.event.workflow_run.conclusion != 'skipped' &&
@@ -91,7 +104,20 @@ jobs:
       needs.enqueue-confirmed-failures.result == 'success' &&
       needs.enqueue-confirmed-failures.outputs.selection_reused != 'true' &&
       github.repository == 'ansqhd5774-Choi/zgmini-pc-control' &&
-      github.event.repository.private == true &&
+      (github.event.repository.private == true ||
+      (github.event.repository.private == false &&
+       github.event.repository.id == 1442936296 &&
+       github.event.repository.owner.id == 327938088 &&
+       github.ref == 'refs/heads/main' &&
+       ((github.event_name == 'workflow_run' &&
+         github.event.workflow_run.event == 'issues' &&
+         github.event.workflow_run.workflow_id == 404502862 &&
+         github.event.workflow_run.head_branch == 'main' &&
+         github.event.workflow_run.actor.id == 327938088 &&
+         github.event.workflow_run.head_repository.id == 1442936296 &&
+         github.event.workflow_run.head_repository.owner.id == 327938088) ||
+        (github.event_name == 'workflow_dispatch' &&
+         github.actor_id == 327938088)))) &&
       vars.ZGMINI_AGENT_HANDOFF_ENABLED == 'true' &&
       github.ref == 'refs/heads/main' &&
       github.actor == 'ansqhd5774-Choi'
@@ -128,7 +154,20 @@ jobs:
        (needs.verify-and-select-after-failure-intake.result == 'skipped' &&
         needs.enqueue-confirmed-failures.outputs.selection_reused == 'true')) &&
       github.repository == 'ansqhd5774-Choi/zgmini-pc-control' &&
-      github.event.repository.private == true &&
+      (github.event.repository.private == true ||
+      (github.event.repository.private == false &&
+       github.event.repository.id == 1442936296 &&
+       github.event.repository.owner.id == 327938088 &&
+       github.ref == 'refs/heads/main' &&
+       ((github.event_name == 'workflow_run' &&
+         github.event.workflow_run.event == 'issues' &&
+         github.event.workflow_run.workflow_id == 404502862 &&
+         github.event.workflow_run.head_branch == 'main' &&
+         github.event.workflow_run.actor.id == 327938088 &&
+         github.event.workflow_run.head_repository.id == 1442936296 &&
+         github.event.workflow_run.head_repository.owner.id == 327938088) ||
+        (github.event_name == 'workflow_dispatch' &&
+         github.actor_id == 327938088)))) &&
       vars.ZGMINI_AGENT_HANDOFF_ENABLED == 'true' &&
       github.actor == 'ansqhd5774-Choi' &&
       github.ref == 'refs/heads/main'
