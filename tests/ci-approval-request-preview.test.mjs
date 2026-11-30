@@ -1,3 +1,4 @@
+import {legacySourceWorkflowBytes} from './helpers/legacy-source-workflow.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
@@ -259,7 +260,7 @@ function publicAPreviewFixture(){
  const receiverPath='.github/workflows/ci-approved-a-once.yml',adapterPath='ci-approval/native-a-execute.mjs';
  return {requestBytes,requestState:'NEW',sourceHeadSha,controlHead,installedControllerSha,
   installedPolicySha256:hash('sha256',controllerPolicy.bytes),controllerPolicy,
-  sourceWorkflow:file(sourceHeadSha,sourcePath,readFileSync(new URL('../'+sourcePath,import.meta.url))),
+  sourceWorkflow:file(sourceHeadSha,sourcePath,legacySourceWorkflowBytes),
   receiverWorkflow:file(controlHead,receiverPath,readFileSync(new URL('../'+receiverPath,import.meta.url))),
   adapter:file(controlHead,adapterPath,readFileSync(new URL('../'+adapterPath,import.meta.url)))};
 }

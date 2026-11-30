@@ -4,7 +4,7 @@
 import {createHash} from 'node:crypto';
 import fs from 'node:fs';
 import {pathToFileURL} from 'node:url';
-import {classifyAutomaticApproval} from '../ci-approval/abc-auto-approval.mjs';
+import {classifyAutomaticApproval} from '../ci-approval/a-auto-approval.mjs';
 
 const REPO='ansqhd5774-Choi/zgmini-pc-control', REPO_ID=1442936296;
 const OWNER='ansqhd5774-Choi', OWNER_ID=327938088;

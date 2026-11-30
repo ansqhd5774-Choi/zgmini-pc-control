@@ -9,6 +9,75 @@ import {execFileSync} from "node:child_process";
 import {requireHandoffApproval,handoffFilePlan,nextRuntimeFiles} from "../tools/handoff-maintenance.mjs";
 
 import {createMaintenanceAgent,failedUpdaterResult,normalizedResult,attachApprovedNativeBReceipt,parseS6NonzeroRecoveryReport,authorizePreinstallContinuation,claimPreinstallContinuation} from "../tools/maintenance-agent.mjs";
+import {buildMaintenanceBAdmissionEvidence} from "../tools/maintenance-agent.mjs";
+import {classifyAutomaticApproval,diagnoseBAutoApprovalPhases} from "../ci-approval/abc-auto-approval.mjs";
+
+test('B auto admission uses validated exact-scope manifest and durable one-shot receipt, not a repeated Owner flag',()=>{
+ const files=[{path:'controller/s6-journal-readonly.mjs',sha256:'a'.repeat(64)}];
+ const manifest={schema:'ZGMINI_PC_UPDATE_V1',installedSha:'b'.repeat(40),targetSha:'c'.repeat(40),
+  allowFiles:files,purpose:'pc-controller-maintenance',
+  approval:{grade:'B',scope:'PC_CONTROL_CONTROLLER_UPDATE',
+   ref:'https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/4354'},
+  checks:{targetSha:'c'.repeat(40),status:'PASS',manifestSha256:manifestFingerprint(files).sha256},
+  backup:{strategy:'VERSIONED_SNAPSHOT',rollback:{kind:'RESTORE_INSTALLED_SHA',sha:'b'.repeat(40)}},
+  postOperation:'core-status',postSourceBranch:'main',postSourceSha:'d'.repeat(40),
+  controllerOnlyInstall:true,selectiveSource:{schema:'ZGMINI_CONTROLLER_SELECTIVE_SOURCE_V1',
+   branch:'codex/controller-s6-recovered-candidate-20261128',mainSha:'e'.repeat(40),customPaths:[]}};
+ const approvedBytes=Buffer.from('exact raw manifest bytes');
+ const request={operation:'controller-update',requestId:'pc-11223344-5566-4788-9aab-ccddeeff0011',
+  targetControllerSha:manifest.targetSha,approvalManifestSha256:crypto.createHash('sha256').update(approvedBytes).digest('hex')};
+ const approved={manifest};
+ const issue={number:77,author:{login:'ansqhd5774-Choi'}};
+ const preflight={actualControllerSha:manifest.installedSha,installLock:{held:false,recoveryRequired:false},ledger:null};
+ const common={request,approved,approvedBytes,issue,repositoryVisibility:'PRIVATE',preflight,installedSha:manifest.installedSha};
+ const pre=buildMaintenanceBAdmissionEvidence(common);
+ assert.equal(diagnoseBAutoApprovalPhases(pre).preflight,'READY_FOR_ONE_SHOT_CLAIM');
+ assert.equal(pre.policyMatch,true);
+ assert.equal(pre.boundedPolicyMatch,true);
+ assert.equal(pre.backupPlanMatch,true);
+ assert.equal(pre.oneShot,false);
+ assert.equal(pre.receiptDurable,false);
+ const record={schema:'ZGMINI_PC_MAINTENANCE_EFFECT_V1',key:pre.expectedEffectKey,
+  requestId:request.requestId,issueNumber:issue.number,actor:issue.author.login};
+ const effect={created:true,record};
+ const final=buildMaintenanceBAdmissionEvidence({...common,effect});
+ assert.equal(final.exactEffect,true);
+ assert.equal(final.oneShot,true);
+ assert.equal(final.receiptDurable,true);
+ assert.equal(classifyAutomaticApproval(final).decision,'AUTO_APPROVE');
+ assert.equal(classifyAutomaticApproval({...final,existingOwnerApprovedManifest:false}).decision,'AUTO_APPROVE');
+});
+test('B auto admission denies target, hash, policy, lock, backup and receipt drift',()=>{
+ const files=[{path:'controller/s6-journal-readonly.mjs',sha256:'a'.repeat(64)}];
+ const manifest={schema:'ZGMINI_PC_UPDATE_V1',installedSha:'b'.repeat(40),targetSha:'c'.repeat(40),
+  allowFiles:files,purpose:'pc-controller-maintenance',
+  approval:{grade:'B',scope:'PC_CONTROL_CONTROLLER_UPDATE',
+   ref:'https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/4354'},
+  checks:{targetSha:'c'.repeat(40),status:'PASS',manifestSha256:manifestFingerprint(files).sha256},
+  backup:{strategy:'VERSIONED_SNAPSHOT',rollback:{kind:'RESTORE_INSTALLED_SHA',sha:'b'.repeat(40)}},
+  postOperation:'core-status',postSourceBranch:'main',postSourceSha:'d'.repeat(40),
+  controllerOnlyInstall:true,selectiveSource:{schema:'ZGMINI_CONTROLLER_SELECTIVE_SOURCE_V1',
+   branch:'codex/controller-s6-recovered-candidate-20261128',mainSha:'e'.repeat(40),customPaths:[]}};
+ const approvedBytes=Buffer.from('exact raw manifest bytes');
+ const request={operation:'controller-update',requestId:'pc-11223344-5566-4788-9aab-ccddeeff0011',
+  targetControllerSha:manifest.targetSha,approvalManifestSha256:crypto.createHash('sha256').update(approvedBytes).digest('hex')};
+ const issue={number:77,author:{login:'ansqhd5774-Choi'}};
+ const base={request,approved:{manifest},approvedBytes,issue,repositoryVisibility:'PRIVATE',
+  preflight:{actualControllerSha:manifest.installedSha,installLock:{held:false,recoveryRequired:false},ledger:null},
+  installedSha:manifest.installedSha};
+ const pre=buildMaintenanceBAdmissionEvidence(base);
+ const receipt={schema:'ZGMINI_PC_MAINTENANCE_EFFECT_V1',key:pre.expectedEffectKey,
+  requestId:request.requestId,issueNumber:issue.number,actor:issue.author.login};
+ const good={...base,effect:{created:true,record:receipt}};
+ const reject=e=>assert.equal(classifyAutomaticApproval(buildMaintenanceBAdmissionEvidence(e)).decision,'DENY');
+ reject({...good,request:{...request,targetControllerSha:'f'.repeat(40)}});
+ reject({...good,approvedBytes:Buffer.from('modified bytes')});
+ reject({...good,issue:{...issue,author:{login:'other'}}});
+ reject({...good,preflight:{...base.preflight,installLock:{held:true,recoveryRequired:false}}});
+ reject({...good,approved:{manifest:{...manifest,backup:{strategy:'NONE',rollback:{kind:'RESTORE_INSTALLED_SHA',sha:manifest.installedSha}}}}});
+ reject({...good,effect:{created:true,record:{...receipt,key:'0'.repeat(64)}}});
+ reject({...good,effect:{created:false,record:receipt}});
+});
 
 function continuationCase(priorBytes,installed){
  const prior=JSON.parse(priorBytes),file=`approvals/maintenance-handoffs/${installed.sourceSha}.json`;
@@ -165,7 +234,7 @@ function fixture(t,{privateRepo=true,actor=ACTOR,labels=["pc-maintenance"],
   extraIssueSummaries=[],extraIssueDetails=[],progressError=null,
   s6RawManifest=null,s6Status=null,s6ApplyResult=null,s6ApplyError=null,
   s6ApplyRaw=null,publicMetadataPatch={},requestPatch={},
-  publicCiProof=null,installedCiPolicy=null,continuationProof=null}={}){
+  publicCiProof=null,publicOwnerProof=null,installedCiPolicy=null,continuationProof=null}={}){
   const root=fs.mkdtempSync(path.join(os.tmpdir(),"zgmini-maintainer-agent-test-"));
   t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
   const leaseRoot=path.join(root,"leases");fs.mkdirSync(leaseRoot);
@@ -208,6 +277,10 @@ function fixture(t,{privateRepo=true,actor=ACTOR,labels=["pc-maintenance"],
         if(publicCiProof&&args[1]===`repos/${REPO}/issues/${issue.number}`){
           return {stdout:JSON.stringify({...publicCiProof.actual,number:issue.number,
             body:issue.body})};
+        }
+        if(!publicCiProof&&args[1]===`repos/${REPO}/issues/${issue.number}`){
+          if(!publicOwnerProof)throw Error('Owner REST proof unavailable');
+          return {stdout:JSON.stringify(publicOwnerProof(issue))};
         }
         if(publicCiProof&&args[1].startsWith(`repos/${REPO}/actions/jobs/`)
           &&args[1].endsWith('/logs')){
@@ -1526,9 +1599,9 @@ test('new Public B submission branch is separately opt-in and bound to installed
  assert.match(section,/github\.event\.repository\.private == true/);
  assert.match(section,/github\.event\.repository\.private == false/);
  assert.match(section,/vars\.ZGMINI_CI_CONTROLLER_B_PUBLIC_EFFECT_APPROVED == 'true'/);
- assert.match(section,/github\.event\.workflow_run\.workflow_id == 416355595/);
- assert.match(section,/github\.event\.workflow_run\.conclusion == 'success'/);
- assert.match(section,/github\.event\.workflow_run\.head_repository\.id == 1442936296/);
+ assert.match(section,/github\.event_name == 'push'/);
+ assert.match(section,/github\.ref == 'refs\/heads\/main'/);
+ assert.match(section,/github\.event\.forced == false/);
  assert.match(section,/name: Checkout existing Private B source pin\s+if: github\.event\.repository\.private == true/);
  assert.match(section,/ref: cfe57f3d720219613c87eff21338de0d35edbf6b/);
  assert.match(section,/name: Checkout separately approved Public B candidate source pin\s+if: github\.event\.repository\.private == false/);
@@ -2523,3 +2596,22 @@ const approval=()=>({authorized:true,effect:'S6_4078_BACKLOG_ONLY_REPLAY',
 
 // Reuse hosted CI for exact #4135 source-only policy preparation.
 import './ci-approval-request-preview.test.mjs';
+
+const actualPublicOwner=issue=>({number:issue.number,title:issue.title,state:'open',body:issue.body,user:{id:327938088,login:ACTOR},labels:issue.labels});
+const boundedPublicOwnerManifest={controllerOnlyInstall:true,selectiveSource:{schema:'ZGMINI_CONTROLLER_SELECTIVE_SOURCE_V1',branch:'codex/public-owner-approved-effect',mainSha:'e'.repeat(40),customPaths:[]}};
+test('Public Owner exact approved selective B applies once without a Publisher flag or repeated approval',async t=>{
+ const f=fixture(t,{privateRepo:false,publicOwnerProof:actualPublicOwner,manifestPatch:boundedPublicOwnerManifest});
+ const first=await f.agent.pollOnce();assert.equal(first.find(x=>x.status==='SUCCEEDED')?.code,'UPDATE_COMMITTED',JSON.stringify(first));assert.equal(f.stats.applies,1);
+ await f.agent.pollOnce();assert.equal(f.stats.applies,1);assert.equal(f.agent.loadLedger(REQUEST_ID).status,'SUCCEEDED');
+});
+for(const [name,proof] of [['wrong numeric author',i=>({...actualPublicOwner(i),user:{id:1,login:ACTOR}})],['changed body',i=>({...actualPublicOwner(i),body:'{}'})]])test('Public Owner B denies '+name+' before manifest/claim/updater',async t=>{
+ const f=fixture(t,{privateRepo:false,publicOwnerProof:proof,manifestPatch:boundedPublicOwnerManifest});const out=await f.agent.pollOnce();assert.equal(f.stats.applies,0);assert.equal(f.stats.manifestReads,0);assert.equal(f.agent.loadLedger(REQUEST_ID),null);assert.ok(out.some(x=>x.code==='PUBLIC_B_EFFECT_SEPARATE_AUTH_REQUIRED'));
+});
+
+test('unreadable durable B effect claim is preserved and never automatically retried',async t=>{
+ const f=fixture(t,{privateRepo:false,publicOwnerProof:actualPublicOwner,manifestPatch:boundedPublicOwnerManifest});
+ const original=fs.readFileSync;let damaged=false;
+ const mock=t.mock.method(fs,'readFileSync',function(file,...args){if(!damaged&&typeof file==='string'&&/effect-[a-f0-9]{64}\.json$/.test(file)){damaged=true;return Buffer.from('{}');}return original.call(this,file,...args);});
+ const first=await f.agent.pollOnce();assert.equal(f.stats.applies,0);assert.ok(first.some(x=>x.code==='MAINTENANCE_EFFECT_CLAIM_READBACK_FAILED'),JSON.stringify(first));
+ mock.mock.restore();const next=await f.agent.pollOnce();assert.equal(f.stats.applies,0);assert.ok(next.some(x=>x.code==='DUPLICATE_EFFECT_SUPPRESSED'),JSON.stringify(next));
+});

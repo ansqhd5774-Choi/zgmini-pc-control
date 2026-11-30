@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
-import {observeIndependentControllerB} from '../tools/independent-controller-b-observation.mjs';
+import {observeIndependentControllerB,controllerBObservationResult} from '../tools/independent-controller-b-observation.mjs';
 const hash=x=>createHash('sha256').update(x).digest('hex');
 const files=['maintenance-contract.mjs','maintenance-apply.mjs','maintenance-agent.mjs','maintenance-lock.mjs','update.mjs','maintenance-ancestry.vbs','source-bundle-register.mjs'].map(x=>'tools/'+x);
 function fixture(){
@@ -25,6 +25,10 @@ test('fixed local Controller B observation does not authorize effects',()=>{
   const r=observeIndependentControllerB(f);
   assert.equal(r.status,'OBSERVED');assert.equal(r.matchingRuntimeFiles,7);
   assert.equal(r.executionAuthorized,false);assert.equal(r.operationalWrites,0);
+  assert.equal(r.workflowReferenceState,'RETIRED_REFERENCE_ONLY');
+  const classified=controllerBObservationResult(r);
+  assert.equal(classified.status,'UNKNOWN');assert.equal(classified.code,'CONTROLLER_B_WORKFLOW_REFERENCE_RETIRED');
+  assert.equal(classified.executionAuthorized,false);assert.deepEqual(classified.observation,r);
  }finally{f.cleanup();}
 });
 test('reject manifest mismatch',()=>{
@@ -60,4 +64,15 @@ test('rejects string workflow ID, wrong workflow, stale source pin, and unknown 
    assert.equal(observeIndependentControllerB({...f,expectedManifestSha256:hash(bytes)}).code,'CONTROLLER_B_POLICY_INVALID');
   }finally{f.cleanup();}
  }
+});
+
+test('retired Controller B workflow reference is recorded but never reported as live readiness',()=>{
+ const f=fixture();try{
+  const observed=observeIndependentControllerB(f);
+  const result=controllerBObservationResult(observed);
+  assert.equal(observed.status,'OBSERVED');
+  assert.equal(result.status,'UNKNOWN');
+  assert.equal(result.code,'CONTROLLER_B_WORKFLOW_REFERENCE_RETIRED');
+  assert.equal(result.executionAuthorized,false);
+ }finally{f.cleanup();}
 });

@@ -1,6 +1,7 @@
 import {admitIndependentCas} from './independent-cas-intake.mjs';
 import {validWriterObservation,validWriterBundleRefreshObservation} from './independent-cas-writer-observation.mjs';
-const validObservationForRequest=(request,observation)=>request?.operation==='writer-install-preimage-readonly'?validWriterObservation(observation):request?.operation==='writer-bundle-refresh-preimage-readonly'?validWriterBundleRefreshObservation(observation):false;
+import {validControllerBObservation} from './independent-controller-b-observation.mjs';
+const validObservationForRequest=(request,observation)=>request?.operation==='writer-install-preimage-readonly'?validWriterObservation(observation):request?.operation==='writer-bundle-refresh-preimage-readonly'?validWriterBundleRefreshObservation(observation):request?.operation==='controller-b-policy-readonly'?validControllerBObservation(observation):false;
 const safe=(status,code)=>({status,code,executionAuthorized:false});
 export function selectIndependentCasIntent({repository,issues,readerVerified}={}){
  if(!Array.isArray(issues)||issues.length>1000)return safe('BLOCKED','ISSUE_LIST_INVALID');

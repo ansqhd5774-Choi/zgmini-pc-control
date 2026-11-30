@@ -8,7 +8,7 @@ import os from "node:os";
 import path from "node:path";
 import {fileURLToPath,pathToFileURL} from "node:url";
 
-import {validateMaintenanceRequest,validateUpdateRequest,
+import {validateMaintenanceRequest,validateUpdateRequest,manifestFingerprint,classifyMaintenanceBAutomaticApproval,diagnoseMaintenanceBAutoApprovalPhases,
   authenticateControllerBIssue,CI_CONTROLLER_ACTOR,installedControllerBPolicy,controllerBJobLogArgs,
   validateR6HostIssueEnvelope,validateR6HostRegistrationRequest,
   validateR54BIssueEnvelope,validateR54BManifestRequest,
@@ -269,6 +269,66 @@ function atomicReplace(file,contents){
     fs.renameSync(tmp,file);
   }catch{throw coded("MAINTENANCE_STATE_WRITE_FAILED");}
   finally{try{if(fs.existsSync(tmp))fs.unlinkSync(tmp);}catch{/* only our temporary file */}}
+}
+
+
+// Construct B admission evidence only from values already authenticated and
+// validated by this Receiver. This is not an approval issuer: the Owner's
+// bounded B manifest or an authenticated installed Publisher must already
+// have supplied the exact one-effect request.
+export function buildMaintenanceBAdmissionEvidence({
+ request,approved,approvedBytes,issue,repositoryVisibility,publicOwnerVerified=false,ciPolicy,ciAuthorization,
+ preflight,installedSha,effect=null
+}={}){
+ const manifest=approved?.manifest;
+ const files=manifest?.allowFiles;
+ const requestId=typeof request?.requestId==='string'&&REQUEST_ID.test(request.requestId);
+ const expectedEffectKey=manifest&&request?.operation==='controller-update'
+  ?sha256(JSON.stringify({operation:request.operation,installedSha:manifest.installedSha,
+   targetSha:manifest.targetSha,manifest})):null;
+ const rawManifestMatch=Buffer.isBuffer(approvedBytes)&&
+  typeof request?.approvalManifestSha256==='string'&&
+  sha256(approvedBytes)===request.approvalManifestSha256;
+ const controllerFiles=Array.isArray(files)&&files.length>0&&files.length<=32&&
+  files.every(file=>file&&typeof file.path==='string'&&
+   (file.path==='config/operations.json'||/^controller\/[a-z][a-z0-9-]*\.mjs$/.test(file.path))&&
+   typeof file.sha256==='string'&&/^[a-f0-9]{64}$/.test(file.sha256));
+ const boundedPolicyMatch=manifest?.schema==='ZGMINI_PC_UPDATE_V1'&&
+  manifest.purpose==='pc-controller-maintenance'&&manifest.controllerOnlyInstall===true&&
+  manifest.approval?.grade==='B'&&manifest.approval.scope==='PC_CONTROL_CONTROLLER_UPDATE'&&
+  typeof manifest.approval.ref==='string'&&
+  /^https:\/\/github\.com\/ansqhd5774-Choi\/zgmini-pc-control\/pull\/[1-9]\d*$/.test(manifest.approval.ref)&&
+  manifest.selectiveSource?.schema==='ZGMINI_CONTROLLER_SELECTIVE_SOURCE_V1'&&
+  !Object.hasOwn(manifest,'infrastructureEvidence')&&controllerFiles;
+ const exactRequest=request?.operation==='controller-update'&&requestId&&
+  request.targetControllerSha===manifest?.targetSha&&rawManifestMatch;
+ const exactEffect=typeof expectedEffectKey==='string'&&
+  (!effect||effect.record?.key===expectedEffectKey);
+ const exactTarget=isSha(manifest?.installedSha)&&isSha(manifest?.targetSha)&&
+  manifest.targetSha===request?.targetControllerSha&&manifest.installedSha===installedSha;
+ const sourceHashMatch=rawManifestMatch&&manifest?.checks?.status==='PASS'&&
+  manifest.checks.targetSha===manifest.targetSha&&
+  manifest.checks.manifestSha256===manifestFingerprint(files??[]).sha256&&
+  controllerFiles;
+ const ownerRequested=(repositoryVisibility==='PRIVATE'||publicOwnerVerified===true)&&issue?.author?.login==='ansqhd5774-Choi';
+ const publisherAuthorized=Boolean(ciAuthorization)&&
+  ciPolicy?.repositoryVisibility==='public'&&ciPolicy?.targetSha===manifest?.targetSha&&
+  ciPolicy?.installedSha===manifest?.installedSha&&
+  ciPolicy?.manifestSha256===request?.approvalManifestSha256;
+ const policyMatch=ownerRequested||publisherAuthorized;
+ const lockLeasePass=preflight?.installLock?.held===false&&
+  !preflight?.installLock?.recoveryRequired&&!preflight?.installedReadbackCode&&
+  !preflight?.ledgerReadbackCode&&!preflight?.lockReadbackCode&&!preflight?.ledger&&
+  isSha(installedSha)&&installedSha===manifest?.installedSha;
+ const backupPlanMatch=manifest?.backup?.strategy==='VERSIONED_SNAPSHOT'&&
+  manifest.backup.rollback?.kind==='RESTORE_INSTALLED_SHA'&&
+  manifest.backup.rollback?.sha===manifest.installedSha;
+ const oneShot=effect?.created===true&&effect.record?.key===expectedEffectKey;
+ const receiptDurable=effect?.record?.schema==='ZGMINI_PC_MAINTENANCE_EFFECT_V1'&&
+  effect.record.key===expectedEffectKey&&effect.record.requestId===request?.requestId&&
+  effect.record.issueNumber===issue?.number&&effect.record.actor===issue?.author?.login;
+ return {class:'B',boundedPolicyMatch,exactRequest,exactEffect,exactTarget,sourceHashMatch,
+  policyMatch,lockLeasePass,backupPlanMatch,oneShot,receiptDurable,expectedEffectKey};
 }
 
 function assertTrustedRoot(root){
@@ -746,7 +806,7 @@ export function createMaintenanceAgent({
   // serializes real admission and 'wx' closes the two-receiver race.
   // An uncertain first attempt stays owned by its original Issue until
   // its ledger is reconciled. No automatic retry or stale claim cleanup.
-  function claimControllerEffect(request,issue,approved){
+  function claimControllerEffect(request,issue,approved,{continuationAuthorized=false}={}){
     if(request.operation!=="controller-update")return {created:true};
     const manifest=approved?.manifest;
     if(!isSha(manifest?.installedSha)||!isSha(manifest?.targetSha)||
@@ -759,10 +819,14 @@ export function createMaintenanceAgent({
       requestId:request.requestId,issueNumber:issue.number,
       actor:issue.author.login,createdAt:now()};
     try{
-      fs.writeFileSync(file,JSON.stringify(record,null,2)+"\n",
-        {encoding:"utf8",flag:"wx",mode:0o600});
-      return {created:true,record};
+      const bytes=Buffer.from(JSON.stringify(record,null,2)+"\n");
+      const fd=fs.openSync(file,'wx',0o600);
+      try{fs.writeFileSync(fd,bytes);fs.fsyncSync(fd);}finally{fs.closeSync(fd);}
+      const stored=fs.readFileSync(file);
+      if(!stored.equals(bytes))throw coded('MAINTENANCE_EFFECT_CLAIM_READBACK_FAILED');
+      return {created:true,record:JSON.parse(stored)};
     }catch(error){
+      if(error?.code==='MAINTENANCE_EFFECT_CLAIM_READBACK_FAILED')throw error;
       if(error?.code!=="EEXIST")throw coded("MAINTENANCE_EFFECT_CLAIM_WRITE_FAILED");
     }
     let other;
@@ -773,7 +837,7 @@ export function createMaintenanceAgent({
        !Number.isSafeInteger(other.issueNumber)||other.issueNumber<=0||
        !(allowedActors.includes(other.actor)||other.actor===CI_CONTROLLER_ACTOR))
       throw coded("MAINTENANCE_EFFECT_CLAIM_INVALID");
-    if(other.requestId===request.requestId&&
+    if(continuationAuthorized&&other.requestId===request.requestId&&
        other.issueNumber===issue.number&&other.actor===issue.author.login)
       return {created:true,record:other};
     return {created:false,record:other};
@@ -1174,7 +1238,19 @@ export function createMaintenanceAgent({
       Number.isSafeInteger(issue.number)&&issue.number>0&&
       [CI_CONTROLLER_ACTOR,'app/github-actions'].includes(issue.author?.login)&&
       issue.labels?.some(x=>x.name===label);
-    if(repositoryVisibility==='PUBLIC'&&!publicCandidate){
+    const publicOwnerCandidate=repositoryVisibility==='PUBLIC'&&issue?.title===ISSUE_TITLE&&
+      issueIsTrusted(issue,{allowedActors,title:ISSUE_TITLE,label})&&issue.author.login==='ansqhd5774-Choi';
+    let publicOwnerVerified=false;
+    if(publicOwnerCandidate){
+      try{
+        const actual=await githubJson(['api',`repos/${repo}/issues/${issue.number}`],'GITHUB_OWNER_ISSUE_READ_FAILED');
+        publicOwnerVerified=actual.number===issue.number&&actual.body===issue.body&&
+          actual.title===ISSUE_TITLE&&actual.state==='open'&&!actual.pull_request&&
+          actual.user?.id===327938088&&actual.user.login==='ansqhd5774-Choi'&&
+          actual.labels?.some(x=>x.name===label);
+      }catch{}
+    }
+    if(repositoryVisibility==='PUBLIC'&&!publicCandidate&&!publicOwnerVerified){
       // Keep every existing Public owner/B/legacy entry blocked. A bot alone
       // is never enough: a separate installed V2 policy and exact CI receipt
       // must still pass before any mutation.
@@ -1204,7 +1280,7 @@ export function createMaintenanceAgent({
         return {status:'BLOCKED',code:'CI_INSTALLED_POLICY_UNVERIFIED',issueNumber:issue.number};
       }
     }
-    if(repositoryVisibility==='PUBLIC'&&ciPolicy?.repositoryVisibility!=='public')
+    if(repositoryVisibility==='PUBLIC'&&!publicOwnerVerified&&ciPolicy?.repositoryVisibility!=='public')
       return {status:'BLOCKED',code:'PUBLIC_B_EFFECT_SEPARATE_AUTH_REQUIRED',
         issueNumber:issue.number,operationalWrites:0,effectAuthorized:false};
     const ciCandidate=ciOrigin&&ciPolicy!==null;
@@ -1283,10 +1359,10 @@ export function createMaintenanceAgent({
       }
     }
 
-    let approvedBytes,approved;
+    let approvedBytes,approved,preflight,installedSha;
     try{
       approvedBytes=await manifestBytes(request);
-      if(repositoryVisibility==='PUBLIC'){
+      if(repositoryVisibility==='PUBLIC'&&!publicOwnerVerified){
         // Prevent an otherwise matching request/receipt from using a different
         // installed baseline. The independently protected manifest bytes still
         // undergo the unchanged original B validation below.
@@ -1299,7 +1375,7 @@ export function createMaintenanceAgent({
           request.approvalManifestSha256!==ciPolicy.manifestSha256)
           throw coded('CI_PUBLIC_EFFECT_SCOPE_MISMATCH');
       }
-      const preflight=await updaterStatus(request.requestId,request.operation);
+      preflight=await updaterStatus(request.requestId,request.operation);
       if(preflight?.installedReadbackCode||preflight?.ledgerReadbackCode||
         preflight?.lockReadbackCode)throw coded('UPDATE_STATUS_RECOVERY_REQUIRED');
       if(preflight?.ledger)throw coded('UPDATE_EXISTING_LEDGER_RECONCILE_FIRST');
@@ -1310,7 +1386,7 @@ export function createMaintenanceAgent({
           code:preflight.installLock.recoveryRequired?'MAINTENANCE_RECOVERY_HOLD':'MAINTENANCE_INSTALL_IN_PROGRESS',
           requestId:request.requestId};
       }
-      const installedSha=installedShaFromStatus(preflight);
+      installedSha=installedShaFromStatus(preflight);
       if(!isSha(installedSha))throw coded("INSTALLED_CONTROLLER_SHA_UNVERIFIED");
       const args={actor:issue.author.login,allowedActors,controlRepository:repo,installedSha,ciAuthorization};
       approved=request.operation===R54_B_OPERATION
@@ -1320,6 +1396,9 @@ export function createMaintenanceAgent({
         :request.operation==="employment-r6-host-register"
         ?validateR6HostRegistrationRequest(request,approvedBytes,args)
         :validateUpdateRequest(request,approvedBytes,args);
+      if(publicOwnerVerified&&!buildMaintenanceBAdmissionEvidence({request,approved,approvedBytes,issue,
+        repositoryVisibility,publicOwnerVerified,preflight,installedSha}).boundedPolicyMatch)
+        throw coded('PUBLIC_B_EFFECT_SEPARATE_AUTH_REQUIRED');
     }catch(error){
       const code=safeCode(error?.code??error?.message);
       const blocked=claim(request,issue,fingerprint,bodyDigest);
@@ -1331,14 +1410,59 @@ export function createMaintenanceAgent({
         requestId:request.requestId};
     }
 
+    // B Controller updates must satisfy the same bounded automatic-admission
+    // contract before any one-shot effect claim. The validated manifest is the
+    // previously authorized effect boundary; this is not a new grant.
+    let bAdmission=null;
+    if(request.operation==='controller-update'){
+      const candidate=buildMaintenanceBAdmissionEvidence({request,approved,approvedBytes,issue,
+        repositoryVisibility,publicOwnerVerified,ciPolicy,ciAuthorization,preflight,installedSha});
+      // Only the predeclared Controller-only selective subset is automatic.
+      // Other already-authorized B purposes retain their existing explicit
+      // validation path; they are never silently widened into this allowlist.
+      if(candidate.boundedPolicyMatch){
+        bAdmission=candidate;
+        const phase=diagnoseMaintenanceBAutoApprovalPhases(bAdmission);
+        if(phase.preflight!=='READY_FOR_ONE_SHOT_CLAIM'){
+          const code='B_AUTO_ADMISSION_EVIDENCE_MISMATCH';
+          const blocked=claim(request,issue,fingerprint,bodyDigest);
+          if(!blocked.created)return {status:'BLOCKED',code:'DUPLICATE_REQUEST_SUPPRESSED'};
+          const result=normalizedResult(request,{status:'BLOCKED',firstFail:code},code);
+          const stored=await deliverReports(persistResult(blocked.entry,result),request.operation);
+          await commentOnceAndRecord(stored);
+          return {status:'BLOCKED',code,reportUploadStatus:stored.reportUploadStatus,
+            requestId:request.requestId,operationalWrites:0};
+        }
+      }
+    }
+
     // Distinct request IDs cannot replay an identical approved B effect.
-    // This atomic existing-ledger claim runs after approval/CAS validation and
-    // before the first package or updater action. Never release by timeout.
-    const effect=claimControllerEffect(request,issue,approved);
+    // The exclusive claim must be durable before the automatic decision and
+    // before the first package/updater action. Never release by timeout.
+    const effect=claimControllerEffect(request,issue,approved,{continuationAuthorized:continuation!==null});
     if(!effect.created)return {status:"BLOCKED",code:"DUPLICATE_EFFECT_SUPPRESSED",
       requestId:request.requestId,originalIssueNumber:effect.record.issueNumber,
       originalRequestId:effect.record.requestId,executionStarted:false,
       operationalWrites:0};
+    if(bAdmission){
+      const decision=classifyMaintenanceBAutomaticApproval({...bAdmission,
+        oneShot:effect.created===true,receiptDurable:effect.record?.schema==='ZGMINI_PC_MAINTENANCE_EFFECT_V1'&&
+          effect.record.key===bAdmission.expectedEffectKey&&effect.record.requestId===request.requestId&&
+          effect.record.issueNumber===issue.number&&effect.record.actor===issue.author.login});
+      if(decision.decision!=='AUTO_APPROVE'){
+        // A claim was already persisted; preserve it and report a fixed
+        // non-executing outcome. Never clear it or retry a consumed B effect.
+        const held=claim(request,issue,fingerprint,bodyDigest);
+        if(!held.created)return {status:'STATE_UNKNOWN',code:'B_AUTO_APPROVAL_CLAIM_RECONCILE_REQUIRED',
+          requestId:request.requestId,executionStarted:false,operationalWrites:0};
+        const code='B_AUTO_APPROVAL_EVIDENCE_MISMATCH';
+        const result=normalizedResult(request,{status:'BLOCKED',firstFail:code},code);
+        const stored=await deliverReports(persistResult(held.entry,result),request.operation);
+        await commentOnceAndRecord(stored);
+        return {status:'BLOCKED',code,reportUploadStatus:stored.reportUploadStatus,
+          requestId:request.requestId,executionStarted:false,operationalWrites:0};
+      }
+    }
     // Request values never choose a path or command. Only a pinned manifest is
     // stored under this trusted maintenance root for the separate updater.
     const packageFile=path.join(approvedDir,request.requestId+".json");
@@ -1442,7 +1566,9 @@ export function createMaintenanceAgent({
           issue?.title===ISSUE_TITLE&&issue.state==='OPEN'&&
           [CI_CONTROLLER_ACTOR,'app/github-actions'].includes(issue.author?.login)&&
           issue.labels?.some(x=>x.name===label);
-        const result=visibility==='PUBLIC'&&!publicCiCandidate
+        const publicOwnerCandidate=visibility==='PUBLIC'&&issue?.title===ISSUE_TITLE&&
+          issueIsTrusted(issue,{allowedActors,title:ISSUE_TITLE,label})&&issue.author.login==='ansqhd5774-Choi';
+        const result=visibility==='PUBLIC'&&!publicCiCandidate&&!publicOwnerCandidate
           ?(issueIsTrusted(issue,{allowedActors,title:entry.title,label})
             ?{status:'BLOCKED',code:'PUBLIC_B_EFFECT_SEPARATE_AUTH_REQUIRED',
               issueNumber:issue.number,operationalWrites:0,effectAuthorized:false}
