@@ -55,6 +55,44 @@ function parseJobBlocks(source, file) {
   });
 }
 
+test('self-hosted Jobs without Private predicates retain explicit Owner or dependency admission', () => {
+  const inventory = names.flatMap(name => parseJobBlocks(read(name), name));
+  const unguarded = inventory.filter(row =>
+    row.selfHosted && row.privacyClass === 'no-private-predicate');
+  assert.deepEqual(
+    unguarded.map(row => `${row.file}#${row.job}`).sort(),
+    [
+      'agent-handoff-candidate-selector.yml#authenticated-readonly-board-after-selection',
+      'agent-handoff-wide-scout.yml#read-only-extended-monitor',
+      'single-operating-pc-readonly.yml#verify-operating-seat'
+    ].sort()
+  );
+
+  const selector = read('agent-handoff-candidate-selector.yml');
+  assert.match(selector, /github\\.event\\.repository\\.id == 1442936296/);
+  assert.match(selector, /github\\.event\\.repository\\.owner\\.id == 327938088/);
+  assert.match(selector, /github\\.actor == 'ansqhd5774-Choi'/);
+  assert.match(selector, /needs: verify-and-select-candidates/);
+  assert.match(selector, /needs\\.verify-and-select-candidates\\.result == 'success'/);
+  assert.match(selector, /github\\.ref == 'refs\\/heads\\/main'/);
+
+  const scout = read('agent-handoff-wide-scout.yml');
+  assert.match(scout, /github\\.repository_id == '1442936296'/);
+  assert.match(scout, /github\\.repository_owner_id == '327938088'/);
+  assert.match(scout, /vars\\.ZGMINI_AGENT_HANDOFF_ENABLED == 'true'/);
+  assert.match(scout, /github\\.event\\.issue\\.user\\.id == 327938088/);
+  assert.match(scout, /github\\.event\\.label\\.name == 'handoff-agent-pending'/);
+
+  const singlePc = read('single-operating-pc-readonly.yml');
+  assert.match(singlePc, /^on:\\n  workflow_dispatch:/m);
+  assert.match(singlePc, /github\\.repository_id == '1442936296'/);
+  assert.match(singlePc, /github\\.repository_owner_id == '327938088'/);
+  assert.match(singlePc, /github\\.actor == 'ansqhd5774-Choi'/);
+  assert.match(singlePc, /github\\.ref == 'refs\\/heads\\/main'/);
+  assert.match(singlePc, /github\\.run_attempt == 1/);
+  assert.doesNotMatch(singlePc, /^  (issues|pull_request|push|schedule):/m);
+});
+
 test('current Main migration baseline includes every workflow and every top-level Job', () => {
   const inventory = names.flatMap(name => parseJobBlocks(read(name), name));
   const privateRows = inventory.filter(row => row.privacyClass === 'private-guard-only' ||
