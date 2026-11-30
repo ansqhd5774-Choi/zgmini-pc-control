@@ -224,5 +224,6 @@ test('Actions cannot invoke 16-module apply without the exact approved Owner eve
 });
 test('refresh apply workflow and reporter are both included in the immutable install source set',()=>{
  assert.ok(installSourceFiles.includes('tools/independent-cas-refresh-apply-report.mjs'));
+ assert.ok(installSourceFiles.includes('tools/independent-cas-refresh-apply-runner.mjs'));
  assert.ok(installSourceFiles.includes('.github/workflows/pc-independent-cas-refresh-apply-once.yml'));
 });
