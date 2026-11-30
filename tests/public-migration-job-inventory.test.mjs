@@ -80,16 +80,16 @@ test('current Main migration baseline includes every workflow and every top-leve
       row.privacyClass === 'no-private-predicate').length
   };
   console.log('PUBLIC_MIGRATION_JOB_INVENTORY=' + JSON.stringify({summary, inventory}));
-  assert.equal(names.length, 79, 'PR-head workflow file count changed; review every addition deliberately');
-  assert.equal(inventory.length, 98, 'PR-head top-level Job count changed; review every addition deliberately');
+  assert.equal(names.length, 80, 'PR-head workflow file count changed; review every addition deliberately');
+  assert.equal(inventory.length, 99, 'PR-head top-level Job count changed; review every addition deliberately');
   assert.equal(privateFiles.size, 39, 'affected workflow count changed; review all affected files');
   assert.equal(rawPrivateMatches, 55, 'private predicate count changed; review all affected Jobs');
   assert.equal(parsedPrivateMatches, rawPrivateMatches,
     'a Private predicate exists outside a parsed top-level Job block');
   assert.equal(privateRows.length, 51,
     'affected Job count changed; review per-Job Private predicate duplication');
-  assert.equal(privateRows.filter(row => row.privacyClass === 'private-guard-only').length, 17);
-  assert.equal(privateRows.filter(row => row.privacyClass === 'private-plus-public-branch').length, 34);
+  assert.equal(privateRows.filter(row => row.privacyClass === 'private-guard-only').length, 16);
+  assert.equal(privateRows.filter(row => row.privacyClass === 'private-plus-public-branch').length, 35);
   assert.ok(inventory.every(row => row.runner !== 'UNDECLARED'),
     'every Job must declare a runner');
 });
