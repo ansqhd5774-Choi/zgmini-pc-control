@@ -384,6 +384,7 @@ test('Public scheduled Deep Diagnostics admits only the exact repository Owner a
 test('Public Deep Diagnostics admission requires exact Owner issue provenance',()=>{
  const event={repository:{full_name:repo,id:1442936296,private:false,owner:{id:327938088,login:owner}},
   action:'labeled',label:{name:'handoff-agent-pending'},
+  sender:{login:owner,id:327938088},
   issue:{user:{login:owner,id:327938088},state:'open',labels:[{name:'agent-handoff'}]}};
  const env={GITHUB_REPOSITORY:repo,GITHUB_REF:'refs/heads/main',GITHUB_EVENT_PATH:'event.json',GITHUB_EVENT_NAME:'issues',GITHUB_ACTOR:owner,GITHUB_ACTOR_ID:'327938088'};
  assert.doesNotThrow(()=>validateDeepEvent(event,env));
