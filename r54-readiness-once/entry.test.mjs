@@ -17,6 +17,23 @@ const event={action:'opened',repository:{private:true,full_name:REPO},issue:{num
 test('exact issue and immutable request are accepted',()=>{
  assert.deepEqual(validateRequest(event,env),request);
 });
+test('Public Owner readiness request requires exact repository/owner/sender/author IDs and Main ref',()=>{
+ const publicEvent=structuredClone(event);
+ publicEvent.repository={full_name:REPO,private:false,id:1442936296,owner:{id:327938088}};
+ publicEvent.sender={login:OWNER,id:327938088};
+ publicEvent.issue.user={login:OWNER,id:327938088};
+ const publicEnv={...env,GITHUB_REF:'refs/heads/main'};
+ assert.deepEqual(validateRequest(publicEvent,publicEnv),request);
+ for(const mutate of [
+  e=>e.repository.id=1,e=>e.repository.owner.id=1,
+  e=>e.sender.id=1,e=>e.issue.user.id=1
+ ]){
+  const bad=structuredClone(publicEvent);mutate(bad);
+  assert.throws(()=>validateRequest(bad,publicEnv),/R54_READINESS_AUTH_DENIED/);
+ }
+ assert.throws(()=>validateRequest(publicEvent,{...publicEnv,GITHUB_REF:'refs/heads/feature'}),
+  /R54_READINESS_AUTH_DENIED/);
+});
 test('request cannot choose operation or source',()=>{
  const replaced={...request,operation:'shell'};
  assert.throws(()=>validateRequest({...event,issue:{...event.issue,body:JSON.stringify(replaced)}},env),

@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {verifyIssue,PINNED_SOURCE} from '../er1-nov30-forecast-shadow.mjs';
 import {inspectSavedForecast,PINNED_SOURCE} from
   '../er1-nov30-forecast-shadow.mjs';
 
@@ -22,6 +23,31 @@ const run=all=>inspectSavedForecast({pcHome:'/tmp/fixture',asOf:'2026-11-06',
   coreGet:d=>all.find(x=>x.day===d&&Number(d.slice(8))<=16)??null,
   adapter,score});
 
+test('Public Owner forecast shadow request requires exact repository/owner/sender/author IDs and Main ref',()=>{
+  const id='123e4567-e89b-42d3-a456-426614174000';
+  const event={action:'opened',
+   repository:{full_name:'ansqhd5774-Choi/zgmini-pc-control',private:false,
+    id:1442936296,owner:{id:327938088}},
+   sender:{login:'ansqhd5774-Choi',id:327938088},
+   issue:{number:311,user:{login:'ansqhd5774-Choi',id:327938088},
+    title:'pc-er1-nov-forecast-shadow',labels:[{name:'pc-er1-approved'}],
+    body:JSON.stringify({schema:'ZGMINI_ER1_NOV_FORECAST_SHADOW_A_V1',
+     operation:'read-only',sourceSha:PINNED_SOURCE,
+     requestId:'pc-er1-forecast-'+id,chatId:'chat-'+id})}};
+  const env={GITHUB_REPOSITORY:'ansqhd5774-Choi/zgmini-pc-control',
+   GITHUB_ACTOR:'ansqhd5774-Choi',GITHUB_EVENT_NAME:'issues',
+   GITHUB_EVENT_ACTION:'opened',GITHUB_REF:'refs/heads/main'};
+  assert.equal(verifyIssue(event,env).sourceSha,PINNED_SOURCE);
+  for(const mutate of [
+   e=>e.repository.id=1,e=>e.repository.owner.id=1,
+   e=>e.sender.id=1,e=>e.issue.user.id=1
+  ]){
+   const bad=structuredClone(event);mutate(bad);
+   assert.throws(()=>verifyIssue(bad,env),/ER1_FORECAST_ISSUE_STOP/);
+  }
+  assert.throws(()=>verifyIssue(event,{...env,GITHUB_REF:'refs/heads/feature'}),
+   /ER1_FORECAST_ISSUE_STOP/);
+});
 test('the source checkout must be pinned to an exact commit',()=>{
   assert.match(PINNED_SOURCE,/^[0-9a-f]{40}$/);
 });

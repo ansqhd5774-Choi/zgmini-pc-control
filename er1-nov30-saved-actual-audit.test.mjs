@@ -119,12 +119,30 @@ const original474Request=()=>({
   chatId:'chat-550e8400-e29b-41d4-a716-446655440001'
 });
 const original474Event=(req=original474Request())=>({
-  action:'opened',
+  action:'opened',repository:{full_name:'ansqhd5774-Choi/zgmini-pc-control',private:true},
   issue:{title:'pc-er1-nov30-saved-actual-audit',
     labels:[{name:'pc-er1-approved'}],
     user:{login:'ansqhd5774-Choi'},body:JSON.stringify(req)}
 });
 
+test('#474 Public Owner saved-actual audit requires exact immutable Owner IDs and Main ref',()=>{
+ const e=original474Event();
+ e.repository={full_name:'ansqhd5774-Choi/zgmini-pc-control',private:false,
+  id:1442936296,owner:{id:327938088}};
+ e.sender={login:'ansqhd5774-Choi',id:327938088};
+ e.issue.user={login:'ansqhd5774-Choi',id:327938088};
+ const env={...EVENT_ENV,GITHUB_REF:'refs/heads/main'};
+ assert.equal(validIssue(e,env).pinnedAsOf,'2026-11-06');
+ for(const mutate of [
+  x=>x.repository.id=1,x=>x.repository.owner.id=1,
+  x=>x.sender.id=1,x=>x.issue.user.id=1
+ ]){
+  const bad=structuredClone(e);mutate(bad);
+  assert.throws(()=>validIssue(bad,env),/NOV30_SAVED_AUDIT_ISSUE_STOP/);
+ }
+ assert.throws(()=>validIssue(e,{...env,GITHUB_REF:'refs/heads/feature'}),
+  /NOV30_SAVED_AUDIT_ISSUE_STOP/);
+});
 test('#474 fixed original-asOf is admitted without changing legacy read-only contract',()=>{
   const r=validIssue(original474Event(),EVENT_ENV);
   assert.equal(r.pinnedAsOf,'2026-11-06');
