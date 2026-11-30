@@ -108,7 +108,10 @@ test('sixteen-module refresh approval binds all 16 preimage hashes and fixed sou
  const {manifest,files}=writerBundle16();
  const approval={...good(),mode:'UPGRADE_16_TO_16_WRITER_A',
   preimageBundleManifestSha256:manifest.independentCasPolicy.bundleManifestSha256,
-  preimageBundleFiles:files};
+  preimageBundleFiles:files,preflightIssueNumber:4857,
+  preflightRequestId:'9d3c69a7-6f16-40cb-82e7-b7d8a8c5f61c',
+  preflightSourceSha:'a'.repeat(40),
+  approvalBasis:'Owner approved one exact 16-module refresh for #4773 using the verified read-only preflight.'};
  assert.equal(validateInstallApproval(approval).mode,'UPGRADE_16_TO_16_WRITER_A');
  const missing={...approval,preimageBundleFiles:{...files}};
  delete missing.preimageBundleFiles[currentWriterCasFiles[5]];
