@@ -7,7 +7,7 @@ export function classifyAutomaticApproval(x={}){
   return ['allowlisted','registeredHost','authenticated','policyMatch','readOnly','fixedScope'].every(k=>yes(x[k]))&&!yes(x.callerControlledTarget)?{decision:'AUTO_APPROVE',reason:'EXISTING_A_READ_ONLY_ALLOWLIST',executionCount:1}:deny('A_SCOPE_OR_EVIDENCE_MISMATCH');
  }
  if(x.class==='B'){
-  return ['existingOwnerApprovedManifest','exactRequest','exactEffect','exactTarget','sourceHashMatch','policyMatch','lockLeasePass','backupPass','oneShot','receiptDurable'].every(k=>yes(x[k]))?{decision:'AUTO_APPROVE',reason:'EXISTING_B_APPROVED_ONE_SHOT',executionCount:1}:deny('B_APPROVAL_OR_MANIFEST_MISMATCH');
+  return ['boundedPolicyMatch','exactRequest','exactEffect','exactTarget','sourceHashMatch','policyMatch','lockLeasePass','backupPass','oneShot','receiptDurable'].every(k=>yes(x[k]))?{decision:'AUTO_APPROVE',reason:'EXACT_B_AUTO_POLICY_ONE_SHOT',executionCount:1}:deny('B_SCOPE_OR_EVIDENCE_MISMATCH');
  }
  if(x.class==='C'){
   // Admission is decided only from preflight evidence. Post-execution readback
