@@ -26,7 +26,8 @@ test('physical handoff inventory jobs are gone and operating inventory survives'
 });
 test('single-PC runtime proof is owner/main gated and makes no operational changes',()=>{
  const y=read('single-operating-pc-readonly.yml');
- for(const pin of ["github.repository_id == '1442936296'","github.repository_owner_id == '327938088'","github.actor == 'ansqhd5774-Choi'","github.ref == 'refs/heads/main'",'github.run_attempt == 1',"$env:COMPUTERNAME -ne 'PC'","$env:RUNNER_NAME -ne 'zgmini-pc-06'"])assert.ok(y.includes(pin),pin);
+ for(const pin of ["github.repository_id == '1442936296'","github.repository_owner_id == '327938088'","github.actor == 'ansqhd5774-Choi'","github.ref == 'refs/heads/main'",'github.run_attempt == 1',"[Environment]::MachineName.ToUpperInvariant()","$actualHost -ne 'PC'","ZGMINI_JOB_RUNNER: ${{ runner.name }}","$env:ZGMINI_JOB_RUNNER -ne 'zgmini-pc-06'"])assert.ok(y.includes(pin),pin);
+ assert.doesNotMatch(y,/\$env:(?:COMPUTERNAME|RUNNER_NAME)\b/);
  assert.doesNotMatch(y,/uses:|: write|GITHUB_TOKEN|workflow_dispatch\.inputs|Invoke-WebRequest|Set-Content|Start-Process/);
  assert.match(y,/operationalWrites = 0/);
 });
