@@ -1344,7 +1344,7 @@ export function createMaintenanceAgent({
       }
     }
 
-    let approvedBytes,approved;
+    let approvedBytes,approved,preflight,installedSha;
     try{
       approvedBytes=await manifestBytes(request);
       if(repositoryVisibility==='PUBLIC'){
@@ -1360,7 +1360,7 @@ export function createMaintenanceAgent({
           request.approvalManifestSha256!==ciPolicy.manifestSha256)
           throw coded('CI_PUBLIC_EFFECT_SCOPE_MISMATCH');
       }
-      const preflight=await updaterStatus(request.requestId,request.operation);
+      preflight=await updaterStatus(request.requestId,request.operation);
       if(preflight?.installedReadbackCode||preflight?.ledgerReadbackCode||
         preflight?.lockReadbackCode)throw coded('UPDATE_STATUS_RECOVERY_REQUIRED');
       if(preflight?.ledger)throw coded('UPDATE_EXISTING_LEDGER_RECONCILE_FIRST');
@@ -1371,7 +1371,7 @@ export function createMaintenanceAgent({
           code:preflight.installLock.recoveryRequired?'MAINTENANCE_RECOVERY_HOLD':'MAINTENANCE_INSTALL_IN_PROGRESS',
           requestId:request.requestId};
       }
-      const installedSha=installedShaFromStatus(preflight);
+      installedSha=installedShaFromStatus(preflight);
       if(!isSha(installedSha))throw coded("INSTALLED_CONTROLLER_SHA_UNVERIFIED");
       const args={actor:issue.author.login,allowedActors,controlRepository:repo,installedSha,ciAuthorization};
       approved=request.operation===R54_B_OPERATION
@@ -1392,14 +1392,52 @@ export function createMaintenanceAgent({
         requestId:request.requestId};
     }
 
+    // B Controller updates must satisfy the same bounded automatic-admission
+    // contract before any one-shot effect claim. The validated manifest is the
+    // previously authorized effect boundary; this is not a new grant.
+    let bAdmission=null;
+    if(request.operation==='controller-update'){
+      bAdmission=buildMaintenanceBAdmissionEvidence({request,approved,approvedBytes,issue,
+        repositoryVisibility,ciPolicy,ciAuthorization,preflight,installedSha});
+      const phase=diagnoseBAutoApprovalPhases(bAdmission);
+      if(phase.preflight!=='READY_FOR_ONE_SHOT_CLAIM'){
+        const code='B_AUTO_ADMISSION_EVIDENCE_MISMATCH';
+        const blocked=claim(request,issue,fingerprint,bodyDigest);
+        if(!blocked.created)return {status:'BLOCKED',code:'DUPLICATE_REQUEST_SUPPRESSED'};
+        const result=normalizedResult(request,{status:'BLOCKED',firstFail:code},code);
+        const stored=await deliverReports(persistResult(blocked.entry,result),request.operation);
+        await commentOnceAndRecord(stored);
+        return {status:'BLOCKED',code,reportUploadStatus:stored.reportUploadStatus,
+          requestId:request.requestId,operationalWrites:0};
+      }
+    }
+
     // Distinct request IDs cannot replay an identical approved B effect.
-    // This atomic existing-ledger claim runs after approval/CAS validation and
-    // before the first package or updater action. Never release by timeout.
+    // The exclusive claim must be durable before the automatic decision and
+    // before the first package/updater action. Never release by timeout.
     const effect=claimControllerEffect(request,issue,approved);
     if(!effect.created)return {status:"BLOCKED",code:"DUPLICATE_EFFECT_SUPPRESSED",
       requestId:request.requestId,originalIssueNumber:effect.record.issueNumber,
       originalRequestId:effect.record.requestId,executionStarted:false,
       operationalWrites:0};
+    if(request.operation==='controller-update'){
+      const decision=classifyAutomaticApproval({...bAdmission,
+        oneShot:effect.created===true,receiptDurable:effect.record?.schema==='ZGMINI_PC_MAINTENANCE_EFFECT_V1'&&
+          effect.record.key===bAdmission.expectedEffectKey});
+      if(decision.decision!=='AUTO_APPROVE'){
+        // A claim was already persisted; preserve it and report a fixed
+        // non-executing outcome. Never clear it or retry a consumed B effect.
+        const held=claim(request,issue,fingerprint,bodyDigest);
+        if(!held.created)return {status:'STATE_UNKNOWN',code:'B_AUTO_APPROVAL_CLAIM_RECONCILE_REQUIRED',
+          requestId:request.requestId,executionStarted:false,operationalWrites:0};
+        const code='B_AUTO_APPROVAL_EVIDENCE_MISMATCH';
+        const result=normalizedResult(request,{status:'BLOCKED',firstFail:code},code);
+        const stored=await deliverReports(persistResult(held.entry,result),request.operation);
+        await commentOnceAndRecord(stored);
+        return {status:'BLOCKED',code,reportUploadStatus:stored.reportUploadStatus,
+          requestId:request.requestId,executionStarted:false,operationalWrites:0};
+      }
+    }
     // Request values never choose a path or command. Only a pinned manifest is
     // stored under this trusted maintenance root for the separate updater.
     const packageFile=path.join(approvedDir,request.requestId+".json");
