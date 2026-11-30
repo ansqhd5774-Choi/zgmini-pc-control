@@ -87,18 +87,19 @@ function makeRefreshFixture(t){
  const installed={schema:'ZGMINI_RUNNER_WATCHDOG_INSTALL_V1',scope:'RUNNER_RECOVERY_AND_MAINTENANCE_HANDOFF_V1',
   approvedTargetSourceSha:'d'.repeat(40),sha256:createHash('sha256').update(watchdogBytes).digest('hex'),independentCasPolicy:policy};
  const installBytes=Buffer.from(JSON.stringify(installed));
- fs.mkdirSync(path.join(root,'watchdog'),{recursive:true});
- fs.writeFileSync(path.join(root,'watchdog','INSTALL.json'),installBytes);
- fs.writeFileSync(path.join(root,'watchdog','runner-watchdog.mjs'),watchdogBytes);
+ const watchdogRoot=path.join(root,'pc-watchdog');
+ fs.mkdirSync(watchdogRoot,{recursive:true});
+ fs.writeFileSync(path.join(watchdogRoot,'INSTALL.json'),installBytes);
+ fs.writeFileSync(path.join(watchdogRoot,'runner-watchdog.mjs'),watchdogBytes);
  for(let i=0;i<independentCasFiles.length;i++){
   const p=path.join(root,independentCasFiles[i]);fs.mkdirSync(path.dirname(p),{recursive:true});fs.writeFileSync(p,moduleBytes[i]);
  }
- return {root,policy,aclSha,installed,installBytes,watchdogBytes,moduleBytes,
+ return {root,watchdogRoot,policy,aclSha,installed,installBytes,watchdogBytes,moduleBytes,
   readAcl:()=>({status:'OBSERVED',sha256:aclSha})};
 }
 test('independent bundle refresh observes the exact installed 16-module preimage without writes',t=>{
  const f=makeRefreshFixture(t),before=fs.readdirSync(f.root,{recursive:true}).sort();
- const r=observeIndependentWriterBundleRefresh({root:f.root,policy:f.policy,readAcl:f.readAcl});
+ const r=observeIndependentWriterBundleRefresh({root:f.root,watchdogRoot:f.watchdogRoot,policy:f.policy,readAcl:f.readAcl});
  assert.equal(r.status,'PASS');assert.equal(r.executionAuthorized,false);
  assert.equal(validWriterBundleRefreshObservation(r.observation),true);
  assert.equal(r.observation.moduleHashes.length,16);
@@ -109,15 +110,15 @@ test('independent bundle refresh observes the exact installed 16-module preimage
 test('bundle refresh fails closed on module drift, install drift, watchdog drift, or ACL mismatch',t=>{
  const f=makeRefreshFixture(t);
  const target=path.join(f.root,independentCasFiles[4]);fs.writeFileSync(target,'drifted');
- assert.equal(observeIndependentWriterBundleRefresh({root:f.root,policy:f.policy,readAcl:f.readAcl}).status,'UNKNOWN');
+ assert.equal(observeIndependentWriterBundleRefresh({root:f.root,watchdogRoot:f.watchdogRoot,policy:f.policy,readAcl:f.readAcl}).status,'UNKNOWN');
  const g=makeRefreshFixture(t);fs.appendFileSync(path.join(g.root,'watchdog','INSTALL.json'),'not-json');
- assert.equal(observeIndependentWriterBundleRefresh({root:g.root,policy:g.policy,readAcl:g.readAcl}).status,'UNKNOWN');
+ assert.equal(observeIndependentWriterBundleRefresh({root:g.root,watchdogRoot:g.watchdogRoot,policy:g.policy,readAcl:g.readAcl}).status,'UNKNOWN');
  const h=makeRefreshFixture(t);fs.appendFileSync(path.join(h.root,'watchdog','runner-watchdog.mjs'),' ');
- assert.equal(observeIndependentWriterBundleRefresh({root:h.root,policy:h.policy,readAcl:h.readAcl}).status,'UNKNOWN');
+ assert.equal(observeIndependentWriterBundleRefresh({root:h.root,watchdogRoot:h.watchdogRoot,policy:h.policy,readAcl:h.readAcl}).status,'UNKNOWN');
  const k=makeRefreshFixture(t);assert.equal(observeIndependentWriterBundleRefresh({root:k.root,policy:k.policy,readAcl:()=>({status:'OBSERVED',sha256:'d'.repeat(64)})}).status,'UNKNOWN');
 });
 test('refresh receipt is strict, sanitized and never carries installation authorization',t=>{
- const f=makeRefreshFixture(t),observedRefresh=observeIndependentWriterBundleRefresh({root:f.root,policy:f.policy,readAcl:f.readAcl});
+ const f=makeRefreshFixture(t),observedRefresh=observeIndependentWriterBundleRefresh({root:f.root,watchdogRoot:f.watchdogRoot,policy:f.policy,readAcl:f.readAcl});
  const refreshRequest={...request,operation:'writer-bundle-refresh-preimage-readonly'};
  const receipt=makeIndependentCasReceipt({request:refreshRequest,issueNumber:84,status:'PASS',
   code:'WRITER_BUNDLE_REFRESH_PREIMAGE_OBSERVED',at:new Date().toISOString(),observation:observedRefresh.observation});
@@ -133,7 +134,7 @@ test('bundle refresh uses independent pre- and post-CAS and blocks on either dri
  const ok=async()=>({status:'PASS'});
  const out=await observeWriterBundleRefreshWithCas({request:{...request,operation:'writer-bundle-refresh-preimage-readonly'},
   policy:f.policy,readAcl:f.readAcl,observeCas:async()=>{calls++;return {status:'PASS'};},
-  observeBundle:()=>observeIndependentWriterBundleRefresh({root:f.root,policy:f.policy,readAcl:f.readAcl})});
+  observeBundle:()=>observeIndependentWriterBundleRefresh({root:f.root,watchdogRoot:f.watchdogRoot,policy:f.policy,readAcl:f.readAcl})});
  assert.equal(out.status,'PASS');assert.equal(calls,2);
  let writes=0,checks=0;
  const blocked=await observeWriterBundleRefreshWithCas({request,policy:f.policy,readAcl:f.readAcl,
@@ -143,7 +144,7 @@ test('bundle refresh uses independent pre- and post-CAS and blocks on either dri
 });
 
 test('refresh receipt auto publication uses a separate idempotency marker and never reruns',t=>{
- const f=makeRefreshFixture(t),obs=observeIndependentWriterBundleRefresh({root:f.root,policy:f.policy,readAcl:f.readAcl});
+ const f=makeRefreshFixture(t),obs=observeIndependentWriterBundleRefresh({root:f.root,watchdogRoot:f.watchdogRoot,policy:f.policy,readAcl:f.readAcl});
  const req={...request,operation:'writer-bundle-refresh-preimage-readonly'};
  const receipt=makeIndependentCasReceipt({request:req,issueNumber:91,status:'PASS',
   code:'WRITER_BUNDLE_REFRESH_PREIMAGE_OBSERVED',at:new Date().toISOString(),observation:obs.observation});
@@ -157,7 +158,7 @@ test('refresh receipt auto publication uses a separate idempotency marker and ne
  assert.equal(publishIndependentWriterReceipt({receipt:{...receipt,observation:{...receipt.observation,installationAuthorized:true}}},{run:()=>{throw Error('must not call');}}),'NOT_APPLICABLE');
 });
 test('refresh terminal receipt cannot be replayed under the Writer A operation',t=>{
- const f=makeRefreshFixture(t),obs=observeIndependentWriterBundleRefresh({root:f.root,policy:f.policy,readAcl:f.readAcl});
+ const f=makeRefreshFixture(t),obs=observeIndependentWriterBundleRefresh({root:f.root,watchdogRoot:f.watchdogRoot,policy:f.policy,readAcl:f.readAcl});
  const req={...request,operation:'writer-bundle-refresh-preimage-readonly'};
  const receipt=makeIndependentCasReceipt({request:req,issueNumber:92,status:'PASS',code:'WRITER_BUNDLE_REFRESH_PREIMAGE_OBSERVED',
   at:new Date().toISOString(),observation:obs.observation});
