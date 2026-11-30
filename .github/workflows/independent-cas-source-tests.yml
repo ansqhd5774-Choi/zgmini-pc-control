@@ -10,6 +10,8 @@ on:
       - 'tests/independent-cas-*.test.mjs'
       - 'tests/independent-controller-b-observation.test.mjs'
       - '.github/workflows/independent-cas-source-tests.yml'
+  push:
+    branches: [main]
 permissions:
   contents: read
 jobs:
