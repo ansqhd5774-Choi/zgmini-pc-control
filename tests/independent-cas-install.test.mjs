@@ -424,6 +424,8 @@ test('read-only observation carries fixed #4938 recovery facts but never install
   currentHost:{status:'READ',sha256:sha,controllerSourceSha:'0323d47515b6be1687f3b93084461bd095554320',controllerFilesVerified:true},
   maintenance:{verified:true},workflow:{state:'active'},
   runners:{setVerified:true,idle:true,otherControllerLeaseCount:0},
+  supervisor:{evidenceAvailable:true,runtimeState:'HEALTHY',ownerProcessAlive:true,identityVerified:true,
+   heartbeatFresh:true,childrenVerified:true,childCount:6,mode:'LISTENING'},
   facts:{originalIdentity:true,originalPostcheckUnknown:true,controllerAtTarget:true,
    currentControllerBytesVerified:true,maintenanceBytesVerified:true,ownerDead:true,
    ownerMarkerCorrelated:true,recoveryMarkerPresent:true,backlogReadable:true,
