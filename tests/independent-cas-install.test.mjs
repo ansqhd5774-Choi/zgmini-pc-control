@@ -276,6 +276,9 @@ test('refresh preflight uses the operating Runner only for local reads and hoste
  assert.match(preflightJob,/id: preflight-observe/);
  assert.match(preflightJob,/independent-cas-read-only-observation/);
  assert.match(preflightJob,/--observe/);
+ assert.match(preflightJob,/id: preflight-observe/);
+ assert.match(preflightJob,/independent-cas-read-only-observation/);
+ assert.match(preflightJob,/--observe/);
  assert.match(hostedJob,/steps\.source\.outcome != 'success'/);
  assert.match(hostedJob,/HOSTED_REPORTER_SOURCE_CHECKOUT_FAILED/);
  assert.match(hostedJob,/UNKNOWN_RECEIPT_DELIVERY_UNCONFIRMED/);
