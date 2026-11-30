@@ -11,6 +11,8 @@ jobs:
       cancel-in-progress: false
     outputs:
       preflight_json: ${{ steps.export.outputs.preflight_json }}
+      checkout_outcome: ${{ steps.checkout.outcome }}
+      preflight_outcome: ${{ steps.preflight.outcome }}
     permissions:
       contents: read
     if: >-
@@ -54,15 +56,17 @@ jobs:
           "%GITHUB_WORKSPACE%\refresh-preflight-source\tools\independent-cas-install.mjs"
           --prepare-writer-refresh
           > "%RUNNER_TEMP%\independent-cas-refresh-preflight.json"
-      - name: Export bounded read-only preimage for hosted receipt delivery
+      - name: Export bounded success or failure status for hosted receipt delivery
         id: export
-        if: steps.preflight.outcome == 'success'
+        if: always() && steps.checkout.outcome == 'success'
+        env:
+          PREFLIGHT_STEP_OUTCOME: ${{ steps.preflight.outcome }}
         run: >-
           "E:\ZGmini\runtime\node.exe" -e
-          "const fs=require('node:fs'),path=require('node:path');const p=path.join(process.env.RUNNER_TEMP,'independent-cas-refresh-preflight.json');const b=fs.readFileSync(p);if(b.length>65536)process.exit(21);JSON.parse(b.toString('utf8'));fs.appendFileSync(process.env.GITHUB_OUTPUT,'preflight_json='+b.toString('base64')+String.fromCharCode(10));"
+          "const fs=require('node:fs'),path=require('node:path');const p=path.join(process.env.RUNNER_TEMP,'independent-cas-refresh-preflight.json');let v={status:'BLOCKED',code:'PREFLIGHT_RESULT_MISSING'};try{const x=JSON.parse(fs.readFileSync(p,'utf8'));if(process.env.PREFLIGHT_STEP_OUTCOME==='success'&&x.status==='UPGRADE_PREPARED')v=x;else if(x.status==='BLOCKED'&&/^[A-Z0-9_]{1,80}$/.test(x.code||''))v={status:'BLOCKED',code:x.code};else v={status:'BLOCKED',code:'PREFLIGHT_FAILED'};}catch{}const b=Buffer.from(JSON.stringify(v));if(b.length>65536)process.exit(21);fs.appendFileSync(process.env.GITHUB_OUTPUT,'preflight_json='+b.toString('base64')+String.fromCharCode(10));"
   deliver-readonly-receipt:
     needs: refresh-preimage-readonly
-    if: needs.refresh-preimage-readonly.result == 'success'
+    if: always() && needs.refresh-preimage-readonly.result != 'skipped'
     runs-on: ubuntu-24.04
     timeout-minutes: 3
     permissions:
@@ -80,7 +84,8 @@ jobs:
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22'
-      - name: Restore bounded preflight result from job output
+      - name: Restore bounded preflight result when available
+        if: ${{ needs.refresh-preimage-readonly.outputs.preflight_json != '' }}
         env:
           PREFLIGHT_JSON_BASE64: ${{ needs.refresh-preimage-readonly.outputs.preflight_json }}
         run: |
@@ -99,7 +104,10 @@ jobs:
           const target = path.join(process.env.RUNNER_TEMP, 'independent-cas-refresh-preflight.json');
           fs.writeFileSync(target, bytes, { flag: 'wx' });
           NODE
-      - name: Deliver one deduplicated sanitized read-only receipt
+      - name: Deliver terminal PASS, FAILED or UNKNOWN receipt
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          PREFLIGHT_JOB_RESULT: ${{ needs.refresh-preimage-readonly.result }}
+          PREFLIGHT_CHECKOUT_OUTCOME: ${{ needs.refresh-preimage-readonly.outputs.checkout_outcome }}
+          PREFLIGHT_STEP_OUTCOME: ${{ needs.refresh-preimage-readonly.outputs.preflight_outcome }}
         run: node tools/independent-cas-refresh-preflight-report.mjs
