@@ -110,6 +110,13 @@ export function validateInstallApproval(a){
  need(a.files&&Object.keys(a.files).length===expected.length&&expected.every(p=>/^[a-f0-9]{64}$/.test(a.files[p]??'')),'INSTALL_FILE_SET_INVALID');
  return a;
 }
+export function activationReady(status,pid,underLease,isAlive=alive,now=Date.now()){
+ return status?.pid===pid&&status.state===(underLease?'PAUSED':'HEALTHY')&&
+  status.standbyReadyCount===2&&status.standbyRole==='READY'&&status.secondStandbyRole==='READY'&&
+  status.standbyPid!==status.secondStandbyPid&&status.standbyPid!==pid&&status.secondStandbyPid!==pid&&
+  isAlive(pid)===true&&isAlive(status.standbyPid)===true&&isAlive(status.secondStandbyPid)===true&&
+  Number.isFinite(Date.parse(status.at))&&now>=Date.parse(status.at)&&now-Date.parse(status.at)<30000;
+}
 export async function main(args=process.argv.slice(2)){
  need(process.platform==='win32'&&!process.env.GITHUB_ACTIONS&&!process.env.RUNNER_NAME,'INSTALL_OPERATOR_ONLY');
  need(git(['remote','get-url','origin']).toString().trim().replace(/\.git$/,'')==='https://github.com/ansqhd5774-Choi/zgmini-pc-control','INSTALL_REPO_MISMATCH');
@@ -218,12 +225,23 @@ export async function main(args=process.argv.slice(2)){
    witness('ATTEST',owner.pid);stage='NEW_ORIGIN_VERIFIED';
    for(let j=0;j<35;j++){
     const status=load(home+'/STATUS.json');
-    if(status.pid===owner.pid&&status.state==='HEALTHY'&&status.standbyReadyCount===2){
+    if(activationReady(status,owner.pid,true)){
      need(readTrustedReceiptAclDigest().sha256===a.receiptPathAclSha256&&JSON.stringify(protection())===JSON.stringify(before.protectedState),'INSTALL_POSTCHECK_DRIFT');
      for(const d of destinations){direct(d.file);need(fs.readFileSync(d.file).equals(d.bytes),'INSTALL_POSTCHECK_BYTES_MISMATCH');}
      stage='READY2_AND_POSTCHECK_VERIFIED';
      lock.release();lockReleased=true;
-     return record('PASS','INDEPENDENT_CAS_INSTALLED_AND_GUARDIAN_ATTESTED');
+     for(let k=0;k<35;k++){
+      const live=load(home+'/STATUS.json'),current=load(home+'/receiver/owner.json');
+      need(current.pid===owner.pid&&current.nonce===owner.nonce,'INSTALL_POSTRELEASE_OWNER_CHANGED');
+      if(activationReady(live,owner.pid,false)){
+       witness('ATTEST',owner.pid);
+       need(readTrustedReceiptAclDigest().sha256===a.receiptPathAclSha256&&JSON.stringify(protection())===JSON.stringify(before.protectedState),'INSTALL_POSTRELEASE_DRIFT');
+       for(const d of destinations){direct(d.file);need(fs.readFileSync(d.file).equals(d.bytes),'INSTALL_POSTRELEASE_BYTES_MISMATCH');}
+       stage='HEALTHY_AFTER_RELEASE';return record('PASS','INDEPENDENT_CAS_INSTALLED_AND_GUARDIAN_ATTESTED');
+      }
+      await wait(1000);
+     }
+     fail('INSTALL_POSTRELEASE_HEALTH_UNVERIFIED');
     }
     await wait(1000);
    }
@@ -249,6 +267,6 @@ export async function main(args=process.argv.slice(2)){
  }
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
- try{const r=await main();console.log(JSON.stringify(r));if(!['PASS','PREPARED'].includes(r.status))process.exitCode=1;}
+ try{const r=await main();console.log(JSON.stringify(r));if(!['PASS','PREPARED','UPGRADE_PREPARED'].includes(r.status))process.exitCode=1;}
  catch(e){console.log(JSON.stringify({status:'BLOCKED',code:e.code??'INSTALL_ENVIRONMENT_ERROR'}));process.exitCode=1;}
 }
