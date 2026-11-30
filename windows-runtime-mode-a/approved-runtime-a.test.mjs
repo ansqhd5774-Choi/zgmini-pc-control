@@ -58,12 +58,30 @@ const fixture=fn=>{
 };
 
 test('fixed owner/private/opened one-shot and exact digest-pinned manifest',()=>{
+
  const r=verifyARequest(event,env);
  assert.equal(r.requestId,requestId);
  assert.ok(approvalPath(r).endsWith(sha(registry)+'.json'));
  assert.equal(auth().profiles[0].id,'configuredThemeRuntime');
  const noLabel={...event,issue:{...event.issue,labels:[]}};
  assert.equal(verifyARequest(noLabel,env).requestId,requestId);
+});
+test('Public Owner Issue is accepted only with immutable repository, Owner, sender and author IDs on main',()=>{
+ const publicEvent={...event,repository:{...event.repository,private:false,id:1442936296,
+  owner:{id:327938088}},sender:{login:OWNER,id:327938088},
+  issue:{...event.issue,user:{login:OWNER,id:327938088}}};
+ const publicEnv={...env,GITHUB_REF:'refs/heads/main'};
+ assert.equal(verifyARequest(publicEvent,publicEnv).requestId,requestId);
+ for(const bad of [
+  {...publicEvent,repository:{...publicEvent.repository,id:1}},
+  {...publicEvent,repository:{...publicEvent.repository,owner:{id:1}}},
+  {...publicEvent,sender:{login:OWNER,id:1}},
+  {...publicEvent,issue:{...publicEvent.issue,user:{login:OWNER,id:1}}},
+  publicEvent
+ ]){
+  const badEnv=bad===publicEvent?{...publicEnv,GITHUB_REF:'refs/heads/feature'}:publicEnv;
+  assert.throws(()=>verifyARequest(bad,badEnv),{code:'A_RUNTIME_OWNER_STOP'});
+ }
 });
 test('a post-validation Git or manifest failure retains its requestId and first-fail code',()=>{
  assert.equal(requestIdForFailure(JSON.stringify(event),env),requestId);

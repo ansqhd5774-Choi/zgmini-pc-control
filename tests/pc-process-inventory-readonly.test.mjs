@@ -39,6 +39,16 @@ function event(role='operating'){
 }
 const env={GITHUB_REPOSITORY:REPO,GITHUB_ACTOR:'ansqhd5774-Choi',
  GITHUB_EVENT_NAME:'issues',GITHUB_RUN_ID:'43110000000',GITHUB_RUN_ATTEMPT:'1'};
+test('Public Owner Issue reaches fixed process read-only admission only with owner IDs and main',()=>{
+ const e=event(),ownerEvent={...e,repository:{full_name:REPO,private:false,id:1442936296,
+  owner:{id:327938088}},sender:{login:'ansqhd5774-Choi',id:327938088},
+  issue:{...e.issue,user:{login:'ansqhd5774-Choi',id:327938088}}};
+ const publicEnv={...env,GITHUB_REF:'refs/heads/main'};
+ assert.equal(authenticateProcess(ownerEvent,publicEnv,'operating').role,'operating');
+ const forged=structuredClone(ownerEvent);forged.sender.id=1;
+ assert.throws(()=>authenticateProcess(forged,publicEnv,'operating'));
+ assert.throws(()=>authenticateProcess(ownerEvent,{...publicEnv,GITHUB_REF:'refs/heads/feature'},'operating'));
+});
 test('W06 fixed task cadence scope accepts operating-only request and no arbitrary args',()=>{
  const original=event(),body=JSON.parse(original.issue.body);
  const scoped={...original,issue:{...original.issue,body:JSON.stringify({...body,

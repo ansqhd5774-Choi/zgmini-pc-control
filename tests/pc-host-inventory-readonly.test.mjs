@@ -6,7 +6,7 @@ function fixture(role='operating'){
   requestId:'37f4c567-4f2a-4746-b811-2209af71bfb8',role};
  return {event:{action:'opened',repository:{full_name:REPOSITORY,private:true},
   issue:{number:2000,user:{login:'ansqhd5774-Choi'},title:TITLE,body:JSON.stringify(body)}},
-  env:{GITHUB_REPOSITORY:REPOSITORY,GITHUB_ACTOR:'ansqhd5774-Choi',
+  env:{GITHUB_REPOSITORY:REPOSITORY,GITHUB_ACTOR:'ansqhd5774-Choi',GITHUB_REF:'refs/heads/main',
   GITHUB_EVENT_NAME:'issues',GITHUB_RUN_ID:'43000000001',GITHUB_RUN_ATTEMPT:'1'}};
 }
 test('exact authenticated read-only request accepts each role',()=>{
@@ -15,10 +15,24 @@ test('exact authenticated read-only request accepts each role',()=>{
   assert.equal(authenticate(f.event,f.env,role).role,role);
  }
 });
+test('Public Owner Issue can use fixed read-only host inventory with exact IDs and Main ref',()=>{
+ const f=fixture('operating');
+ f.event.repository={full_name:REPOSITORY,private:false,id:1442936296,owner:{id:327938088}};
+ f.event.sender={login:'ansqhd5774-Choi',id:327938088};
+ f.event.issue.user={login:'ansqhd5774-Choi',id:327938088};
+ assert.equal(authenticate(f.event,f.env,'operating').role,'operating');
+ for(const mutate of [
+  e=>e.sender.id=44,e=>e.issue.user.id=44,
+  e=>e.repository.owner.id=44,e=>e.repository.id=44
+ ]){
+  const e=structuredClone(f.event);mutate(e);assert.throws(()=>authenticate(e,f.env,'operating'));
+ }
+ assert.throws(()=>authenticate(f.event,{...f.env,GITHUB_REF:'refs/heads/feature'},'operating'));
+});
 test('unauthenticated, extra command/path, wrong role, or duplicate input stops',()=>{
  const f=fixture();
  for(const mutate of [
-  e=>e.action='labeled',e=>e.repository.private=false,
+  e=>e.action='labeled',
   e=>e.issue.user.login='other',e=>e.issue.title='run-shell',
   e=>{const b=JSON.parse(e.issue.body);b.cmd='dir';e.issue.body=JSON.stringify(b);},
   e=>{const b=JSON.parse(e.issue.body);b.role='handoff';e.issue.body=JSON.stringify(b);}
