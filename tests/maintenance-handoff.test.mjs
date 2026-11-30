@@ -5,11 +5,11 @@ import {execFileSync}from'node:child_process';
 import {requireHandoffCheckoutScope,requireStopped,requireNoReplacement,requireReceiverOrigin,requireNewReceiverOrigin,requireCurrentReceiverIdentity,reserveReceiverSlot,reservationFailureStatus,rollbackStatus,
   priorRuntimeFiles,nextRuntimeFiles,requireSixToSevenContract,requireSevenToSevenContract,
   requireHandoffApproval,approvedRuntimeChanges,approvedHandoffCiPolicy,approvedPolicyOnlyHandoff,handoffFilePlan,
-  requireDirectInstalledFiles,requireNoUnfinishedHandoff,requireOwnedInstallGuard,requireRollbackWindow,
-  requireOriginalStartupBytes,preserveRollbackReservation}from'../tools/handoff-maintenance.mjs';
+  requireDirectInstalledFiles,verifyHandoffBackupSnapshot,requireNoUnfinishedHandoff,requireOwnedInstallGuard,requireRollbackWindow,
+  requireOriginalStartupBytes,prewriteBackupFailureReceipt,persistPrewriteBackupFailure,preserveRollbackReservation}from'../tools/handoff-maintenance.mjs';
 import {sourceFiles as bootstrapFiles}from'../tools/bootstrap-maintenance.mjs';
 import {maintenanceOriginFiles}from'../tools/update.mjs';
-import {acquireMaintenanceLock}from'../tools/maintenance-lock.mjs';
+import {acquireMaintenanceLock,maintenanceLockStatus}from'../tools/maintenance-lock.mjs';
 test('post-S6 Owner-directed policy-only V2 admits exact CAS and changes no executable byte',()=>{
  const previous=JSON.parse(fs.readFileSync(new URL(
   '../approvals/maintenance-handoffs/20a2939d419675ede3e8ab38a3ea3b70756981ac.json',
@@ -34,9 +34,11 @@ test('post-S6 Owner-directed policy-only V2 admits exact CAS and changes no exec
  requireSevenToSevenContract(existingFiles,candidate.files);
  for(const rel of source){
   assert.equal(candidate.files[rel],previous.files[rel],'no executable SHA drift: '+rel);
-  assert.equal(createHash('sha256').update(
-   fs.readFileSync(new URL('../'+rel,import.meta.url))).digest('hex'),
-   candidate.files[rel],'checkout bytes must match approved target: '+rel);
+  const committed=execFileSync('git',['show',candidate.targetSha+':'+rel],{
+   encoding:null,windowsHide:true,maxBuffer:3000000
+  });
+  assert.equal(createHash('sha256').update(committed).digest('hex'),
+   candidate.files[rel],'immutable target bytes must match approved source: '+rel);
  }
  const syntheticOldPolicy={...candidate.ciControllerBPolicy,
   workflowBlobSha:'b568bbc5de05b2d6fff75419b88322b3e2de020c'};
@@ -281,6 +283,100 @@ test('seven-to-seven rejects symlinks, hardlinks and parent aliases even with ma
  assert.throws(()=>requireDirectInstalledFiles(path.join(linkedParent,'receiver'),
   ['tools/update.mjs']),/HANDOFF_PATH_ALIAS/);
 });
+test('backup failure persists RECOVERY_REQUIRED journal and install lock as one operation',t=>{
+ const root=fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()),'zgmini-backup-failure-'));
+ t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+ const record=path.join(root,'handoff-'+ 'a'.repeat(40)+'.json');
+ const receipt=persistPrewriteBackupFailure({
+  root,record,targetSha:'a'.repeat(40),installedShaBefore:'b'.repeat(40),
+  backup:path.join(root,'backups','handoff-'+ 'a'.repeat(40)),cause:'ENOSPC'
+ });
+ assert.equal(receipt.schema,'ZGMINI_MAINTENANCE_HANDOFF_RESULT_V1');
+ assert.equal(receipt.status,'RECOVERY_REQUIRED');
+ assert.equal(receipt.code,'HANDOFF_BACKUP_NOT_VERIFIED');
+ assert.equal(receipt.recoveryState,'PRIOR_RECEIVER_STOPPED_BACKUP_NOT_PROVEN');
+ assert.equal(receipt.backupFailure,'ENOSPC');
+ assert.equal(receipt.controllerInstallRecovery,'HELD');
+ assert.equal(receipt.journalPersisted,true);
+ assert.equal(fs.existsSync(record),true);
+ const disk=JSON.parse(fs.readFileSync(record,'utf8'));
+ assert.equal(disk.status,'RECOVERY_REQUIRED');
+ assert.equal(disk.code,'HANDOFF_BACKUP_NOT_VERIFIED');
+ const lock=maintenanceLockStatus(root,'controller-install');
+ assert.equal(lock.held,true);
+ assert.equal(lock.recoveryRequired,true);
+ assert.equal(lock.ownerPid,process.pid);
+ assert.throws(()=>acquireMaintenanceLock(root,'controller-install'),
+  /MAINTENANCE_LOCK_BUSY_OR_RECOVERY_REQUIRED/);
+ const sanitized=prewriteBackupFailureReceipt({
+  targetSha:'a'.repeat(40),installedShaBefore:'b'.repeat(40),
+  backup:'safe',cause:'C:/Users/operator/private/path'
+ });
+ assert.equal(sanitized.backupFailure,'BACKUP_VERIFICATION_UNKNOWN');
+});
+test('backup failure recovery lock persists and blocks a second installer',t=>{
+ const root=fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()),'zgmini-handoff-recovery-lock-'));
+ t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+ const guard=acquireMaintenanceLock(root,'controller-install');
+ guard.holdForRecovery();
+ const status=maintenanceLockStatus(root,'controller-install');
+ assert.equal(status.held,true);
+ assert.equal(status.recoveryRequired,true);
+ assert.equal(status.ownerPid,process.pid);
+ assert.throws(()=>acquireMaintenanceLock(root,'controller-install'),
+  /MAINTENANCE_LOCK_BUSY_OR_RECOVERY_REQUIRED/);
+ // Deliberately do not release: recovery requires an explicit operator action.
+});
+function backupFixture(){
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'zgmini-handoff-backup-'));
+ const backup=path.join(root,'backups','handoff-target');
+ fs.mkdirSync(backup,{recursive:true});
+ const paths=[...nextRuntimeFiles,'MAINTENANCE_INSTALL.json','startup.vbs'];
+ const snapshot={};
+ for(const rel of paths){
+  const file=path.join(backup,rel),bytes=Buffer.from('approved preimage '+rel+'\\n');
+  fs.mkdirSync(path.dirname(file),{recursive:true});
+  fs.writeFileSync(file,bytes);
+  snapshot[rel]=createHash('sha256').update(bytes).digest('hex');
+ }
+ fs.writeFileSync(path.join(backup,'SNAPSHOT.json'),JSON.stringify(snapshot,null,2),{flag:'wx'});
+ return {root,backup,snapshot,paths};
+}
+test('handoff backup must be read back byte-identically before runtime writes',t=>{
+ const f=backupFixture();t.after(()=>fs.rmSync(f.root,{recursive:true,force:true}));
+ assert.equal(verifyHandoffBackupSnapshot(f.backup,f.snapshot),true);
+});
+test('handoff backup rejects a missing or modified runtime file',t=>{
+ const f=backupFixture();t.after(()=>fs.rmSync(f.root,{recursive:true,force:true}));
+ const target=path.join(f.backup,nextRuntimeFiles[0]);
+ fs.unlinkSync(target);
+ assert.equal(verifyHandoffBackupSnapshot(f.backup,f.snapshot),false);
+ fs.writeFileSync(target,'replacement');
+ assert.equal(verifyHandoffBackupSnapshot(f.backup,f.snapshot),false);
+});
+test('handoff backup rejects a modified snapshot digest or unexpected entry',t=>{
+ const f=backupFixture();t.after(()=>fs.rmSync(f.root,{recursive:true,force:true}));
+ const p=path.join(f.backup,'SNAPSHOT.json');
+ fs.writeFileSync(p,JSON.stringify({...f.snapshot,[nextRuntimeFiles[0]]:'0'.repeat(64)}));
+ assert.equal(verifyHandoffBackupSnapshot(f.backup,f.snapshot),false);
+ fs.writeFileSync(p,JSON.stringify({...f.snapshot,'../escape':'f'.repeat(64)}));
+ assert.equal(verifyHandoffBackupSnapshot(f.backup,f.snapshot),false);
+});
+test('handoff backup rejects file drift during the verification window',t=>{
+ const f=backupFixture();t.after(()=>fs.rmSync(f.root,{recursive:true,force:true}));
+ const target=path.join(f.backup,nextRuntimeFiles[0]);let reads=0;
+ const io=new Proxy(fs,{get(object,key){
+  if(key==='readFileSync')return (file,...args)=>{
+   const bytes=fs.readFileSync(file,...args);
+   if(path.resolve(String(file))===path.resolve(target)&&++reads===1)
+    fs.appendFileSync(target,'concurrent drift');
+   return bytes;
+  };
+  return object[key];
+ }});
+ assert.equal(verifyHandoffBackupSnapshot(f.backup,f.snapshot,io),false);
+});
+
 test('unfinished prior handoff journal blocks other targets, and completed proof is reusable',t=>{
  const temp=fs.mkdtempSync(path.join(os.tmpdir(),'zgmini-handoff-prior-'));
  t.after(()=>fs.rmSync(temp,{recursive:true,force:true}));
