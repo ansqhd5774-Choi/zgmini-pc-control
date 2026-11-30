@@ -388,6 +388,13 @@ test('Public direct selector follow-up independently pins sender and Issue autho
   assert.throws(()=>validateTrigger({...event,sender:{login:owner,id:1}},env),/PUBLIC_OWNER_SENDER_STOP/);
   assert.throws(()=>validateTrigger({...event,issue:{...issue,user:{login:owner,id:1}}},env),/PUBLIC_OWNER_ISSUE_PROVENANCE_STOP/);
   assert.throws(()=>validateTrigger(event,{...env,GITHUB_ACTOR_ID:'1'}),/PUBLIC_OWNER_ACTOR_STOP/);
+  const botIssue={...issue,user:{login:HANDOFF_BOT,id:41898282},pull_request:undefined};
+  const comment={repository,issue:botIssue,action:'created',
+    sender:{login:owner,id:327938088},comment:{body:'ZGMINI_HANDOFF_WORK_UPDATE_V1'}};
+  const commentEnv={...env,GITHUB_EVENT_NAME:'issue_comment'};
+  assert.doesNotThrow(()=>validateTrigger(comment,commentEnv));
+  assert.throws(()=>validateTrigger({...comment,sender:{login:owner,id:1}},commentEnv),
+    /PUBLIC_OWNER_COMMENT_PROVENANCE_STOP/);
 });
 
 test('failure-intake selector preserves authorized producer and historical manual origins',()=>{
