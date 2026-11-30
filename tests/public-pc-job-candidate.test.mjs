@@ -353,7 +353,7 @@ test('Public A self-hosted admission records a pinned advisory without making it
  const advisory=job.slice(advisoryAt,stageAt);
  assert.match(advisory,/continue-on-error: true/);
  assert.match(advisory,/executionAuthorized:false/);
- assert.match(advisory,/5a84270dcf36c29dfb6952c45f01a491fd77d607/);
+ assert.match(advisory,/4163da686c4845deafd85d1d8b2df353382e328e/);
  assert.match(advisory,/installedHostRegistration|registeredHost:true/);
  assert.doesNotMatch(advisory,/if:.*decision|AUTO_APPROVE.*if|exit 1/);
 });
@@ -365,9 +365,9 @@ test('installed-host advisory Node payload parses and its classifier pin matches
  const advisory=job.slice(start,end);
  const match=advisory.match(/\$script = @'\r?\n([\s\S]*?)\r?\n\s*'@/);
  assert.ok(match,'PowerShell here-string must contain the Node advisory source');
- const source=fs.readFileSync(new URL('../ci-approval/abc-auto-approval.mjs',import.meta.url),'utf8');
+ const source=fs.readFileSync(new URL('../ci-approval/a-auto-approval.mjs',import.meta.url),'utf8');
  const blob=Buffer.concat([Buffer.from('blob '+Buffer.byteLength(source)+String.fromCharCode(0)),Buffer.from(source)]);
- assert.equal(createHash('sha1').update(blob).digest('hex'),'5a84270dcf36c29dfb6952c45f01a491fd77d607');
+ assert.equal(createHash('sha1').update(blob).digest('hex'),'4163da686c4845deafd85d1d8b2df353382e328e');
  const workflowSource=fs.readFileSync(new URL('../.github/workflows/pc-job.yml',import.meta.url),'utf8');
  const advisoryStart=workflowSource.indexOf('Record installed A approval advisory (non-authoritative)');
  const advisoryEnd=workflowSource.indexOf('Stage approved read-only preimage scope',advisoryStart);

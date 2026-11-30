@@ -277,7 +277,7 @@ function atomicReplace(file,contents){
 // bounded B manifest or an authenticated installed Publisher must already
 // have supplied the exact one-effect request.
 export function buildMaintenanceBAdmissionEvidence({
- request,approved,approvedBytes,issue,repositoryVisibility,ciPolicy,ciAuthorization,
+ request,approved,approvedBytes,issue,repositoryVisibility,publicOwnerVerified=false,ciPolicy,ciAuthorization,
  preflight,installedSha,effect=null
 }={}){
  const manifest=approved?.manifest;
@@ -310,9 +310,9 @@ export function buildMaintenanceBAdmissionEvidence({
   manifest.checks.targetSha===manifest.targetSha&&
   manifest.checks.manifestSha256===manifestFingerprint(files??[]).sha256&&
   controllerFiles;
- const ownerRequested=repositoryVisibility==='PRIVATE'&&issue?.author?.login==='ansqhd5774-Choi';
+ const ownerRequested=(repositoryVisibility==='PRIVATE'||publicOwnerVerified===true)&&issue?.author?.login==='ansqhd5774-Choi';
  const publisherAuthorized=Boolean(ciAuthorization)&&
-  ciPolicy?.enabled===true&&ciPolicy?.targetSha===manifest?.targetSha&&
+  ciPolicy?.repositoryVisibility==='public'&&ciPolicy?.targetSha===manifest?.targetSha&&
   ciPolicy?.installedSha===manifest?.installedSha&&
   ciPolicy?.manifestSha256===request?.approvalManifestSha256;
  const policyMatch=ownerRequested||publisherAuthorized;
@@ -806,7 +806,7 @@ export function createMaintenanceAgent({
   // serializes real admission and 'wx' closes the two-receiver race.
   // An uncertain first attempt stays owned by its original Issue until
   // its ledger is reconciled. No automatic retry or stale claim cleanup.
-  function claimControllerEffect(request,issue,approved){
+  function claimControllerEffect(request,issue,approved,{continuationAuthorized=false}={}){
     if(request.operation!=="controller-update")return {created:true};
     const manifest=approved?.manifest;
     if(!isSha(manifest?.installedSha)||!isSha(manifest?.targetSha)||
@@ -819,10 +819,14 @@ export function createMaintenanceAgent({
       requestId:request.requestId,issueNumber:issue.number,
       actor:issue.author.login,createdAt:now()};
     try{
-      fs.writeFileSync(file,JSON.stringify(record,null,2)+"\n",
-        {encoding:"utf8",flag:"wx",mode:0o600});
-      return {created:true,record};
+      const bytes=Buffer.from(JSON.stringify(record,null,2)+"\n");
+      const fd=fs.openSync(file,'wx',0o600);
+      try{fs.writeFileSync(fd,bytes);fs.fsyncSync(fd);}finally{fs.closeSync(fd);}
+      const stored=fs.readFileSync(file);
+      if(!stored.equals(bytes))throw coded('MAINTENANCE_EFFECT_CLAIM_READBACK_FAILED');
+      return {created:true,record:JSON.parse(stored)};
     }catch(error){
+      if(error?.code==='MAINTENANCE_EFFECT_CLAIM_READBACK_FAILED')throw error;
       if(error?.code!=="EEXIST")throw coded("MAINTENANCE_EFFECT_CLAIM_WRITE_FAILED");
     }
     let other;
@@ -833,7 +837,7 @@ export function createMaintenanceAgent({
        !Number.isSafeInteger(other.issueNumber)||other.issueNumber<=0||
        !(allowedActors.includes(other.actor)||other.actor===CI_CONTROLLER_ACTOR))
       throw coded("MAINTENANCE_EFFECT_CLAIM_INVALID");
-    if(other.requestId===request.requestId&&
+    if(continuationAuthorized&&other.requestId===request.requestId&&
        other.issueNumber===issue.number&&other.actor===issue.author.login)
       return {created:true,record:other};
     return {created:false,record:other};
@@ -1234,7 +1238,19 @@ export function createMaintenanceAgent({
       Number.isSafeInteger(issue.number)&&issue.number>0&&
       [CI_CONTROLLER_ACTOR,'app/github-actions'].includes(issue.author?.login)&&
       issue.labels?.some(x=>x.name===label);
-    if(repositoryVisibility==='PUBLIC'&&!publicCandidate){
+    const publicOwnerCandidate=repositoryVisibility==='PUBLIC'&&issue?.title===ISSUE_TITLE&&
+      issueIsTrusted(issue,{allowedActors,title:ISSUE_TITLE,label})&&issue.author.login==='ansqhd5774-Choi';
+    let publicOwnerVerified=false;
+    if(publicOwnerCandidate){
+      try{
+        const actual=await githubJson(['api',`repos/${repo}/issues/${issue.number}`],'GITHUB_OWNER_ISSUE_READ_FAILED');
+        publicOwnerVerified=actual.number===issue.number&&actual.body===issue.body&&
+          actual.title===ISSUE_TITLE&&actual.state==='open'&&!actual.pull_request&&
+          actual.user?.id===327938088&&actual.user.login==='ansqhd5774-Choi'&&
+          actual.labels?.some(x=>x.name===label);
+      }catch{}
+    }
+    if(repositoryVisibility==='PUBLIC'&&!publicCandidate&&!publicOwnerVerified){
       // Keep every existing Public owner/B/legacy entry blocked. A bot alone
       // is never enough: a separate installed V2 policy and exact CI receipt
       // must still pass before any mutation.
@@ -1264,7 +1280,7 @@ export function createMaintenanceAgent({
         return {status:'BLOCKED',code:'CI_INSTALLED_POLICY_UNVERIFIED',issueNumber:issue.number};
       }
     }
-    if(repositoryVisibility==='PUBLIC'&&ciPolicy?.repositoryVisibility!=='public')
+    if(repositoryVisibility==='PUBLIC'&&!publicOwnerVerified&&ciPolicy?.repositoryVisibility!=='public')
       return {status:'BLOCKED',code:'PUBLIC_B_EFFECT_SEPARATE_AUTH_REQUIRED',
         issueNumber:issue.number,operationalWrites:0,effectAuthorized:false};
     const ciCandidate=ciOrigin&&ciPolicy!==null;
@@ -1346,7 +1362,7 @@ export function createMaintenanceAgent({
     let approvedBytes,approved,preflight,installedSha;
     try{
       approvedBytes=await manifestBytes(request);
-      if(repositoryVisibility==='PUBLIC'){
+      if(repositoryVisibility==='PUBLIC'&&!publicOwnerVerified){
         // Prevent an otherwise matching request/receipt from using a different
         // installed baseline. The independently protected manifest bytes still
         // undergo the unchanged original B validation below.
@@ -1380,6 +1396,9 @@ export function createMaintenanceAgent({
         :request.operation==="employment-r6-host-register"
         ?validateR6HostRegistrationRequest(request,approvedBytes,args)
         :validateUpdateRequest(request,approvedBytes,args);
+      if(publicOwnerVerified&&!buildMaintenanceBAdmissionEvidence({request,approved,approvedBytes,issue,
+        repositoryVisibility,publicOwnerVerified,preflight,installedSha}).boundedPolicyMatch)
+        throw coded('PUBLIC_B_EFFECT_SEPARATE_AUTH_REQUIRED');
     }catch(error){
       const code=safeCode(error?.code??error?.message);
       const blocked=claim(request,issue,fingerprint,bodyDigest);
@@ -1397,7 +1416,7 @@ export function createMaintenanceAgent({
     let bAdmission=null;
     if(request.operation==='controller-update'){
       const candidate=buildMaintenanceBAdmissionEvidence({request,approved,approvedBytes,issue,
-        repositoryVisibility,ciPolicy,ciAuthorization,preflight,installedSha});
+        repositoryVisibility,publicOwnerVerified,ciPolicy,ciAuthorization,preflight,installedSha});
       // Only the predeclared Controller-only selective subset is automatic.
       // Other already-authorized B purposes retain their existing explicit
       // validation path; they are never silently widened into this allowlist.
@@ -1420,7 +1439,7 @@ export function createMaintenanceAgent({
     // Distinct request IDs cannot replay an identical approved B effect.
     // The exclusive claim must be durable before the automatic decision and
     // before the first package/updater action. Never release by timeout.
-    const effect=claimControllerEffect(request,issue,approved);
+    const effect=claimControllerEffect(request,issue,approved,{continuationAuthorized:continuation!==null});
     if(!effect.created)return {status:"BLOCKED",code:"DUPLICATE_EFFECT_SUPPRESSED",
       requestId:request.requestId,originalIssueNumber:effect.record.issueNumber,
       originalRequestId:effect.record.requestId,executionStarted:false,
@@ -1547,7 +1566,9 @@ export function createMaintenanceAgent({
           issue?.title===ISSUE_TITLE&&issue.state==='OPEN'&&
           [CI_CONTROLLER_ACTOR,'app/github-actions'].includes(issue.author?.login)&&
           issue.labels?.some(x=>x.name===label);
-        const result=visibility==='PUBLIC'&&!publicCiCandidate
+        const publicOwnerCandidate=visibility==='PUBLIC'&&issue?.title===ISSUE_TITLE&&
+          issueIsTrusted(issue,{allowedActors,title:ISSUE_TITLE,label})&&issue.author.login==='ansqhd5774-Choi';
+        const result=visibility==='PUBLIC'&&!publicCiCandidate&&!publicOwnerCandidate
           ?(issueIsTrusted(issue,{allowedActors,title:entry.title,label})
             ?{status:'BLOCKED',code:'PUBLIC_B_EFFECT_SEPARATE_AUTH_REQUIRED',
               issueNumber:issue.number,operationalWrites:0,effectAuthorized:false}

@@ -115,11 +115,11 @@ jobs:
             const files=Object.entries(host.controllerFiles||{});
             if(!/^[a-f0-9]{40}$/.test(host.controllerSourceSha||'')||!required.every(x=>/^[a-f0-9]{64}$/.test(host.controllerFiles?.[x]||''))||!files.every(([rel,sha])=>/^(controller\/[a-z0-9-]+\.mjs|config\/operations\.json)$/.test(rel)&&/^[a-f0-9]{64}$/.test(sha)))throw Error('HOST_MANIFEST_INVALID');
             for(const [rel,sha] of files){const actual=crypto.createHash('sha256').update(fs.readFileSync(path.join(root,...rel.split('/')))).digest('hex');if(actual!==sha)throw Error('HOST_SOURCE_DRIFT');}
-            const classifierUrl='https://raw.githubusercontent.com/ansqhd5774-Choi/zgmini-pc-control/3de499c227e6e6fa80149b9cf3b67cdca607f6d4/ci-approval/abc-auto-approval.mjs';
+            const classifierUrl='https://raw.githubusercontent.com/ansqhd5774-Choi/zgmini-pc-control/9fdd904510e47f5c7ca21186a0994bceb52b262f/ci-approval/a-auto-approval.mjs';
             const response=await fetch(classifierUrl,{redirect:'error'});if(!response.ok)throw Error('CLASSIFIER_FETCH_FAILED');
             const source=await response.text();
             const blob=Buffer.concat([Buffer.from('blob '+Buffer.byteLength(source)+String.fromCharCode(0)),Buffer.from(source)]);
-            if(crypto.createHash('sha1').update(blob).digest('hex')!=='5a84270dcf36c29dfb6952c45f01a491fd77d607')throw Error('CLASSIFIER_PIN_MISMATCH');
+            if(crypto.createHash('sha1').update(blob).digest('hex')!=='4163da686c4845deafd85d1d8b2df353382e328e')throw Error('CLASSIFIER_PIN_MISMATCH');
             const {classifyAutomaticApproval}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
             const common=await import(require('node:url').pathToFileURL(path.join(root,'controller/common.mjs')).href);
             const event=JSON.parse(fs.readFileSync(process.env.GITHUB_EVENT_PATH,'utf8'));

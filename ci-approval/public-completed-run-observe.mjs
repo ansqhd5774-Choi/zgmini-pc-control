@@ -111,6 +111,9 @@ function exactLegacyWorkflow(file){
  const blob=createHash('sha1').update(Buffer.from('blob '+bytes.length)).update(Buffer.from([0])).update(bytes).digest('hex');
  return blob===LEGACY_SOURCE_BLOB;
 }
+// Compatibility for historical source previews; verifies the retired exact
+// blob only and confers no live approval or dispatch authority.
+export const exactReviewedWorkflowBlob=exactLegacyWorkflow;
 export function inspectPublicSourceRunEvidence({run,jobs,workflow}={}){
  if(!validLegacyRun(run))return result('EVIDENCE_MISSING','PUBLIC_CI_COMPLETION_API_MISMATCH');
  if(!exactLegacyJobs(jobs,run.id))return result('EVIDENCE_MISSING','PUBLIC_CI_COMPLETION_JOB_EVIDENCE_UNVERIFIED');

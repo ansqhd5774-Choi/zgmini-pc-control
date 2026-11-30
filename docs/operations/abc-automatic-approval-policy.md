@@ -3,6 +3,13 @@
 ## Goal
 Remove repeated human approval for already-authorized work while keeping operational authority bounded. Approval automation never expands a request's scope.
 
+## 2026-12-01 Receiver 연결 정정
+- A advisory는 독립 `ci-approval/a-auto-approval.mjs`의 source/blob만 고정한다. B/C 수정으로 A 해시를 재승인하지 않는다.
+- B Receiver는 이미 설치되는 `tools/maintenance-contract.mjs`의 판정을 재사용한다. runtime 모듈 수를 늘리지 않는다. 검증된 manifest를 다시 별도 Owner boolean으로 증명하지 않는다.
+- Public Owner의 직접 요청은 canonical 저장소/Owner ID, REST Issue 작성자 ID·본문·상태·라벨 재조회와 기존 Controller-only selective manifest를 모두 확인한다. 다른 B/C 업무와 봇 경로는 기존 별도 승인 계약을 유지한다.
+- Claim은 exclusive 생성·fsync·실제 바이트 재조회 후에만 실행 판정에 사용한다. Claim 이후 불명/실패는 보존하며 자동 재실행하지 않는다. 별도로 검증된 기존 preinstall continuation만 예외다.
+- 백업 계획의 정적 확인은 실제 백업 완료와 다르다. 기존 updater의 백업 파일 hash 검증이 실제 Runtime 교체 전에 수행되어야 한다.
+
 ## Two independent axes
 - PR change risk (L0/L1/L2) governs code review and merge safeguards.
 - Operational class (A/B/C) governs what a deployed runner may do.

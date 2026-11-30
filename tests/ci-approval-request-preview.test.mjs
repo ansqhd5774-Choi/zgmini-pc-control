@@ -259,7 +259,7 @@ function publicAPreviewFixture(){
  const receiverPath='.github/workflows/ci-approved-a-once.yml',adapterPath='ci-approval/native-a-execute.mjs';
  return {requestBytes,requestState:'NEW',sourceHeadSha,controlHead,installedControllerSha,
   installedPolicySha256:hash('sha256',controllerPolicy.bytes),controllerPolicy,
-  sourceWorkflow:file(sourceHeadSha,sourcePath,readFileSync(new URL('../'+sourcePath,import.meta.url))),
+  sourceWorkflow:file(sourceHeadSha,sourcePath,readFileSync(new URL('./fixtures/retired-controller-maintenance-source-tests.yml',import.meta.url))),
   receiverWorkflow:file(controlHead,receiverPath,readFileSync(new URL('../'+receiverPath,import.meta.url))),
   adapter:file(controlHead,adapterPath,readFileSync(new URL('../'+adapterPath,import.meta.url)))};
 }
