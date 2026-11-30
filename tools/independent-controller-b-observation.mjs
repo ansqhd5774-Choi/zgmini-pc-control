@@ -7,6 +7,29 @@ const SHA40=/^[a-f0-9]{40}$/;
 const SHA64=/^[a-f0-9]{64}$/;
 const hash=b=>createHash('sha256').update(b).digest('hex');
 const unknown=code=>({schema:'ZGMINI_INDEPENDENT_CONTROLLER_B_OBSERVATION_V1',status:'UNKNOWN',code,executionAuthorized:false,operationalWrites:0});
+const OBSERVED_KEYS=['schema','status','code','manifestSha256','installedSourceSha',
+ 'policySchema','workflowId','workflowBlobSha','matchingRuntimeFiles',
+ 'executionAuthorized','operationalWrites'];
+const UNKNOWN_KEYS=['schema','status','code','executionAuthorized','operationalWrites'];
+// B observations may be persisted only in their two bounded, non-authorizing
+// shapes. Do not accept arbitrary fields, paths, tokens, or execution grants.
+export function validControllerBObservation(value){
+ const record=value!==null&&typeof value==='object'&&!Array.isArray(value);
+ if(!record)return false;
+ const keys=Object.keys(value);
+ if(value.schema!=='ZGMINI_INDEPENDENT_CONTROLLER_B_OBSERVATION_V1'||
+    value.executionAuthorized!==false||value.operationalWrites!==0||
+    typeof value.code!=='string'||!/^[A-Z0-9_]{1,80}$/.test(value.code))return false;
+ if(value.status==='UNKNOWN')
+  return keys.length===UNKNOWN_KEYS.length&&UNKNOWN_KEYS.every(k=>Object.hasOwn(value,k));
+ return value.status==='OBSERVED'&&keys.length===OBSERVED_KEYS.length&&
+  OBSERVED_KEYS.every(k=>Object.hasOwn(value,k))&&
+  SHA64.test(value.manifestSha256??'')&&SHA40.test(value.installedSourceSha??'')&&
+  value.policySchema==='ZGMINI_CI_CONTROLLER_B_INSTALLED_POLICY_V2'&&
+  value.workflowId===430972394&&
+  value.workflowBlobSha==='d56e7feeeadeb96b5229c324fb6cdb2cbd92e052'&&
+  value.matchingRuntimeFiles===7&&value.code==='CONTROLLER_B_POLICY_BYTES_OBSERVED';
+}
 const FILES=Object.freeze(['maintenance-contract.mjs','maintenance-apply.mjs','maintenance-agent.mjs','maintenance-lock.mjs','update.mjs','maintenance-ancestry.vbs','source-bundle-register.mjs'].map(n=>'tools/'+n));
 function readPinned(io,root,relative,max=1048576){
  const target=path.join(root,relative);
