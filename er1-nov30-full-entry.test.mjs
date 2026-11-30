@@ -15,9 +15,10 @@ const body=(operation='private-collect')=>({
  schema:'ZGMINI_ER1_NOV30_FULL_B_V1',operation,sourceSha:SOURCE,
  requestId:rid,chatId:chat,from:'2026-11-01',through:'2026-11-30'
 });
-const event=(req=body())=>({action:'opened',issue:{user:{login:'ansqhd5774-Choi'},
- title:'pc-er1-nov30-full',labels:[{name:'pc-er1-approved'}],
- body:JSON.stringify(req),number:123}});
+const event=(req=body())=>({action:'opened',
+ repository:{full_name:'ansqhd5774-Choi/zgmini-pc-control',private:true},
+ issue:{user:{login:'ansqhd5774-Choi'},title:'pc-er1-nov30-full',
+ labels:[{name:'pc-er1-approved'}],body:JSON.stringify(req),number:123}});
 const files=[
  'scripts/pc-writer/market-calendar-nov30-er1-probe-publish.mjs',
  'scripts/pc-writer/market-calendar-nov30-er1-full-private.mjs',
@@ -48,6 +49,26 @@ test('source is exact-pinned; default request must match reviewed commit',()=>{
  assert.equal(PINNED_SOURCE_SHA,'a6dd77d19ccfcb79ddcdd0b4a6f495ec3888e24a');
  assert.throws(()=>validateRequest(event(),env),/REQUEST_CONTRACT_STOP/);
  assert.equal(validateRequest(event({...body(),sourceSha:PINNED_SOURCE_SHA}),env).sourceSha,PINNED_SOURCE_SHA);
+});
+test('Public Owner ER1 full B request requires exact repository, owner, sender, author and Main ref',()=>{
+ const e=event({...body(),sourceSha:PINNED_SOURCE_SHA});
+ e.repository={full_name:'ansqhd5774-Choi/zgmini-pc-control',private:false,
+  id:1442936296,owner:{id:327938088}};
+ e.sender={login:'ansqhd5774-Choi',id:327938088};
+ e.issue.user={login:'ansqhd5774-Choi',id:327938088};
+ const publicEnv={...env,GITHUB_REF:'refs/heads/main'};
+ assert.equal(validateRequest(e,publicEnv,PINNED_SOURCE_SHA).sourceSha,PINNED_SOURCE_SHA);
+ for(const mutate of [
+  x=>x.repository.id=1,x=>x.repository.owner.id=1,
+  x=>x.sender.id=1,x=>x.issue.user.id=1
+ ]){
+  const bad=structuredClone(e);mutate(bad);
+  assert.throws(()=>validateRequest(bad,publicEnv,PINNED_SOURCE_SHA),/NOV30_FULL_B_ISSUE_SCOPE_STOP/);
+ }
+ assert.throws(()=>validateRequest(e,{...publicEnv,GITHUB_REF:'refs/heads/feature'},PINNED_SOURCE_SHA),
+  /NOV30_FULL_B_ISSUE_SCOPE_STOP/);
+ const noLabel=structuredClone(e);noLabel.issue.labels=[];
+ assert.throws(()=>validateRequest(noLabel,publicEnv,PINNED_SOURCE_SHA),/NOV30_FULL_B_ISSUE_SCOPE_STOP/);
 });
 test('accepts only both explicitly approved stages',()=>{
  assert.equal(validateRequest(event(),env,SOURCE).operation,'private-collect');
