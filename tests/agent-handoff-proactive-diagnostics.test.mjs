@@ -490,6 +490,7 @@ test('Public scheduled Proactive Diagnostics admits only the exact repository Ow
 test('Public Proactive Diagnostics admission requires exact Owner issue provenance',()=>{
  const event={repository:{full_name:REPO,id:1442936296,private:false,owner:{id:327938088,login:OWNER}},
   action:'labeled',label:{name:'handoff-agent-pending'},
+  sender:{login:OWNER,id:327938088},
   issue:{user:{login:OWNER,id:327938088},state:'open',labels:[{name:'agent-handoff'}]}};
  const env={GITHUB_REPOSITORY:REPO,GITHUB_REF:'refs/heads/main',GITHUB_EVENT_PATH:'event.json',GITHUB_EVENT_NAME:'issues',GITHUB_ACTOR:OWNER,GITHUB_ACTOR_ID:'327938088'};
  assert.doesNotThrow(()=>validateScoutEvent(event,env));
