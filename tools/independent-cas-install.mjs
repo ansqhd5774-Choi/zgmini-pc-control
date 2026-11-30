@@ -277,7 +277,7 @@ export function validateRefreshPreflightEvent({event,env}={}){
    !['schema','operation','requestId'].every(k=>Object.hasOwn(request,k))||
    request.schema!=='ZGMINI_INDEPENDENT_CAS_REFRESH_PREFLIGHT_V1'||
    !['writer-bundle-refresh-preimage-readonly','independent-cas-read-only-observation'].includes(request.operation)||
-   !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89a-f0-9]{3}-[a-f0-9]{12}$/.test(request.requestId??''))return null;
+   !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89a-f0-9][a-f0-9]{3}-[a-f0-9]{12}$/.test(request.requestId??''))return null;
   return Object.freeze({operation:request.operation,requestId:request.requestId,issueNumber:event.issue.number,runnerName:env.RUNNER_NAME});
  }catch{return null;}
 }
