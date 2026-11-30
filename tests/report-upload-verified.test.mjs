@@ -184,6 +184,19 @@ test('GitHub denied PUT preserves safe 403 status and never reports a verified f
  assert.equal(puts,3);
 });
 
+test('global result-upload lease is released after JSON/TXT readback and before Issue comment I/O',()=>{
+ const entry=fileURLToPath(new URL('../controller/upload.mjs',import.meta.url));
+ const src=fs.readFileSync(entry,'utf8');
+ const acquire=src.indexOf("exclusive(path.join(root,'leases'),'result-upload')");
+ const upload=src.indexOf('await uploadVerifiedReportPair(');
+ const release=src.indexOf('finally{releaseUpload();}',upload);
+ const comments=src.indexOf('const allComments=');
+ const post=src.indexOf("'POST'",comments);
+ assert.ok(acquire>=0&&upload>acquire&&release>upload&&comments>release&&post>comments);
+ assert.match(src.slice(upload,release),/uploadVerifiedReportPair/);
+ assert.doesNotMatch(src.slice(release,post),/releaseUpload/);
+});
+
 test('caller posts Issue comment only after await of both verified artifacts',()=>{
  const entry=fileURLToPath(new URL('../controller/upload.mjs',import.meta.url));
  const src=fs.readFileSync(entry,'utf8');
