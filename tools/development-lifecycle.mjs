@@ -117,14 +117,19 @@ function client(){
 }
 export async function main(){
  const api=client(),args=process.argv.slice(2);let result;
- if(args[0]==='--audit'){
+ if(args[0]==='--sync'){
+  if(process.env.GITHUB_ACTIONS||process.env.GITHUB_TOKEN||!/^\d+$/.test(args[1]??'')||args.length!==2||!Number.isSafeInteger(Number(args[1])))throw Error('OWNER_CLI_SYNC_REQUIRED');
+  const identity=JSON.parse(execFileSync('gh',['api','user'],{encoding:'utf8',windowsHide:true,timeout:30000}));
+  if(identity.id!==OWNER||!fixedRepo(await api('')))throw Error('OWNER_CLI_IDENTITY');
+  result=await maintainPullRequest(Number(args[1]),api);
+ }else if(args[0]==='--audit'){
   const rows=await api('pulls?state=open&per_page=100');result=[];
   for(const p of rows)result.push(await maintainPullRequest(p.number,api,{apply:false}));
  }else{
   const event=JSON.parse(fs.readFileSync(process.env.GITHUB_EVENT_PATH,'utf8'));
   if(!fixedRepo(event.repository))throw Error('REPOSITORY_IDENTITY');
   if(process.env.GITHUB_EVENT_NAME==='workflow_run')result=await runDiagnosticLifecycle(event.workflow_run.id,api);
-  else if(event.sender?.id===OWNER&&event.pull_request)result=await maintainPullRequest(event.pull_request.number,api);
+  else if(event.sender?.id===OWNER&&event.pull_request)result=await maintainPullRequest(event.pull_request.number,api,{apply:false});
   else result={action:'NONE',reason:'OUTSIDE_OWNER_EVENT'};
  }
  console.log(JSON.stringify(result));return result;
