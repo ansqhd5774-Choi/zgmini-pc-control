@@ -314,11 +314,41 @@ test('Public Owner completed PC Job event is accepted only with exact immutable 
     assert.throws(()=>assertCompletedPcJobEvent(bad),/EVENT_NOT_ALLOWED/);
   }
 });
+test('Public PC failure intake Jobs retain numeric Owner and source-run provenance gates',()=>{
+  const yaml=readFileSync(new URL('../.github/workflows/agent-handoff-pc-failure-intake.yml',import.meta.url),'utf8');
+  const lines=yaml.split(/\r?\n/),blocks={};let active=false,current=null;
+  for(const line of lines){
+    if(line==='jobs:'){active=true;continue;}
+    if(active&&/^\S/.test(line)&&line.trim())break;
+    const job=line.match(/^  ([A-Za-z0-9_-]+):\s*$/);
+    if(job){current=job[1];blocks[current]=[line];continue;}
+    if(active&&current)blocks[current].push(line);
+  }
+  const required=[
+    "github.event.repository.id == 1442936296",
+    "github.event.repository.owner.id == 327938088",
+    "github.event.workflow_run.workflow_id == 404502862",
+    "github.event.workflow_run.actor.id == 327938088",
+    "github.event.workflow_run.head_repository.id == 1442936296",
+    "github.event.workflow_run.head_repository.owner.id == 327938088",
+    "github.event.workflow_run.head_branch == 'main'"
+  ];
+  for(const name of ['enqueue-confirmed-failures','verify-and-select-after-failure-intake','authenticated-readonly-board-after-selection']){
+    assert.ok(blocks[name],name);
+    const block=blocks[name].join('\n');
+    for(const gate of required)assert.ok(block.includes(gate),name+': '+gate);
+  }
+  for(const gate of ['run?.workflow_id === 404502862','run?.actor?.id === 327938088',
+    'run?.head_repository?.id === 1442936296','run?.head_repository?.owner?.id === 327938088',
+    "run?.head_branch === 'main'"])
+    assert.ok(source.includes(gate),'internal PC producer must independently require '+gate);
+});
+
 test('event identity and receipt origin spoofing stop', async () => {
   for (const modify of [
     e => { e.workflow_run.actor.login = 'attacker'; },
     e => { e.workflow_run.name = 'other'; },
-    e => { e.repository.private = false; },
+    e => { e.repository.private = false; e.workflow_run.actor.id = 99; },
     e => { e.workflow_run.head_repository.full_name = 'other/repo'; }
   ]) {
     const candidate = event(); modify(candidate);

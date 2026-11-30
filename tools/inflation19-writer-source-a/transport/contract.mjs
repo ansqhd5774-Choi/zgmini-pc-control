@@ -19,7 +19,11 @@ export function validateEvent(event,env){
     env?.GITHUB_ACTOR!=='ansqhd5774-Choi')stop('INFL19_A_EVENT_DENIED');
  const issue=event?.issue;
  if(event?.action!=='opened'||event?.repository?.full_name!==REPO||
-    event?.repository?.private!==true||
+    !((event?.repository?.private===true)||
+      (event?.repository?.private===false&&event?.repository?.id===1442936296&&
+       event?.repository?.owner?.id===327938088&&event?.sender?.id===327938088&&
+       issue?.user?.id===327938088&&env?.GITHUB_REF==='refs/heads/main'))||
+    (event?.repository?.private===false&&event?.sender?.login!=='ansqhd5774-Choi')||
     issue?.user?.login!=='ansqhd5774-Choi'||issue?.title!==ISSUE_TITLE||
     !Array.isArray(issue?.labels)||
     !issue.labels.some(x=>x?.name===ISSUE_LABEL)||

@@ -171,7 +171,7 @@ test('only the authenticated exact bot result marker and run ID can identify ori
 
 test('event repository, workflow, owner, run attempt and control source are pinned', () => {
   for (const modify of [
-    e => { e.repository.private = false; },
+    e => { e.repository.full_name = 'other/repo'; },
     e => { e.workflow_run.name = 'ZGMINI PC Job'; },
     e => { e.workflow_run.actor.login = 'attacker'; },
     e => { e.workflow_run.head_repository.full_name = 'other/repo'; },

@@ -10,7 +10,6 @@ import {requireHandoffApproval,handoffFilePlan,nextRuntimeFiles} from "../tools/
 
 import {createMaintenanceAgent,failedUpdaterResult,normalizedResult,attachApprovedNativeBReceipt,parseS6NonzeroRecoveryReport,authorizePreinstallContinuation,claimPreinstallContinuation} from "../tools/maintenance-agent.mjs";
 import {buildMaintenanceBAdmissionEvidence} from "../tools/maintenance-agent.mjs";
-import {manifestFingerprint} from "../tools/maintenance-contract.mjs";
 import {classifyAutomaticApproval,diagnoseBAutoApprovalPhases} from "../ci-approval/abc-auto-approval.mjs";
 
 test('B auto admission uses validated exact-scope manifest and durable one-shot receipt, not a repeated Owner flag',()=>{

@@ -55,6 +55,115 @@ function parseJobBlocks(source, file) {
   });
 }
 
+test('self-hosted Jobs without Private predicates retain explicit Owner or dependency admission', () => {
+  const inventory = names.flatMap(name => parseJobBlocks(read(name), name));
+  const unguarded = inventory.filter(row =>
+    row.selfHosted && row.privacyClass === 'no-private-predicate');
+  assert.deepEqual(
+    unguarded.map(row => `${row.file}#${row.job}`).sort(),
+    [
+      'agent-handoff-candidate-selector.yml#authenticated-readonly-board-after-selection',
+      'agent-handoff-wide-scout.yml#read-only-extended-monitor',
+      'single-operating-pc-readonly.yml#verify-operating-seat'
+    ].sort()
+  );
+
+  const selector = read('agent-handoff-candidate-selector.yml');
+  assert.ok(selector.includes('github.event.repository.id == 1442936296'));
+  assert.ok(selector.includes('github.event.repository.owner.id == 327938088'));
+  assert.ok(selector.includes("github.actor == 'ansqhd5774-Choi'"));
+  assert.ok(selector.includes('needs: verify-and-select-candidates'));
+  assert.ok(selector.includes("needs.verify-and-select-candidates.result == 'success'"));
+  assert.ok(selector.includes("github.ref == 'refs/heads/main'"));
+
+  const scout = read('agent-handoff-wide-scout.yml');
+  assert.ok(scout.includes("github.repository_id == '1442936296'"));
+  assert.ok(scout.includes("github.repository_owner_id == '327938088'"));
+  assert.ok(scout.includes("vars.ZGMINI_AGENT_HANDOFF_ENABLED == 'true'"));
+  assert.ok(scout.includes('github.event.issue.user.id == 327938088'));
+  assert.ok(scout.includes("github.event.label.name == 'handoff-agent-pending'"));
+
+  const singlePc = read('single-operating-pc-readonly.yml');
+  assert.ok(singlePc.includes('on:\n  workflow_dispatch:'));
+  assert.ok(singlePc.includes("github.repository_id == '1442936296'"));
+  assert.ok(singlePc.includes("github.repository_owner_id == '327938088'"));
+  assert.ok(singlePc.includes("github.actor == 'ansqhd5774-Choi'"));
+  assert.ok(singlePc.includes("github.ref == 'refs/heads/main'"));
+  assert.ok(singlePc.includes('github.run_attempt == 1'));
+  assert.ok(!/^  (issues|pull_request|push|schedule):/m.test(singlePc));
+});
+
+test('Public self-hosted admission pins immutable Owner or GitHub Bot actor IDs', () => {
+  const selector = read('agent-handoff-candidate-selector.yml');
+  assert.equal(selector.split('github.actor_id == 327938088').length - 1, 3);
+
+  const board = read('agent-handoff-queue-board.yml');
+  assert.equal(board.split('github.actor_id == 327938088').length - 1, 2);
+
+  const intake = read('agent-handoff.yml');
+  assert.equal(intake.split('github.actor_id == 327938088').length - 1, 10);
+
+  const scout = read('agent-handoff-wide-scout.yml');
+  assert.equal(scout.split('github.actor_id == 327938088').length - 1, 2);
+  assert.ok(scout.includes("github.event_name == 'schedule'"));
+
+  const nativeWriterB = read('ci-approved-writer-b-once.yml');
+  assert.ok(nativeWriterB.includes('github.event.sender.id == 41898282'));
+  assert.ok(nativeWriterB.includes("github.actor == 'github-actions[bot]'"));
+  assert.ok(nativeWriterB.includes("vars.ZGMINI_CI_NATIVE_WRITER_B_PUBLIC_ENABLED == 'true'"));
+  assert.ok(nativeWriterB.includes("vars.ZGMINI_CI_NATIVE_WRITER_B_EXEC_ENABLED == 'true'"));
+
+  const failureIntake = read('ci-failure-issue-intake.yml');
+  assert.ok(failureIntake.includes('github.event.workflow_run.actor.id == 41898282'));
+});
+
+test('every remaining Private-only Job has an explicit source-grounded disposition', () => {
+  const fixture = JSON.parse(fs.readFileSync(
+    new URL('./fixtures/public-migration-private-job-dispositions.json', import.meta.url),
+    'utf8'
+  ));
+  const inventory = names.flatMap(name => parseJobBlocks(read(name), name));
+  const privateRows = inventory.filter(row => row.privacyClass === 'private-guard-only');
+  const actual = privateRows.map(row => `${row.file}#${row.job}`).sort();
+  const declared = fixture.dispositions.map(row => `${row.file}#${row.job}`).sort();
+
+  assert.equal(fixture.schema, 'ZGMINI_PUBLIC_MIGRATION_PRIVATE_JOB_DISPOSITION_V1');
+  assert.deepEqual(declared, actual);
+  assert.equal(new Set(declared).size, declared.length);
+  assert.equal(fixture.dispositions.length, 16);
+  assert.ok(fixture.dispositions.every(row =>
+    ['preserve-private', 'preserve-private-and-disabled'].includes(row.action) &&
+    typeof row.class === 'string' && row.class.length > 3 &&
+    typeof row.evidence === 'string' && row.evidence.length >= 40
+  ));
+
+  const publicIntake = read('ci-approval-event-intake.yml');
+  assert.ok(publicIntake.includes('observe-public-publication:'));
+  assert.ok(publicIntake.includes('runs-on: ubuntu-24.04'));
+
+  const publicShared = read('pc-shared-issue-admission.yml');
+  assert.ok(publicShared.includes('public-inspect-known-approval-issue:'));
+  assert.ok(publicShared.includes('runs-on: ubuntu-24.04'));
+
+  const pcJob = read('pc-job.yml');
+  assert.ok(pcJob.includes('public-approved-a:'));
+
+  const manualB = read('pc-inflation-official-manual-b-once.yml');
+  assert.ok(manualB.includes('Do NOT enable until a reviewed B manifest'));
+  assert.ok(manualB.includes("vars.ZGMINI_INFLATION_MANUAL_B_ENABLED == 'true'"));
+
+  const publicationB = read('pc-publication-b.yml');
+  assert.ok(publicationB.includes('PROPOSAL ONLY'));
+  assert.ok(publicationB.includes("vars.ZGMINI_B_PUBLICATION_APPLY_ENABLED == 'true'"));
+
+  for (const row of fixture.dispositions.filter(x =>
+    x.class.includes('host-effect') || x.class.includes('publisher-effect') ||
+    x.class.includes('data-effect') || x.class.includes('task-effect'))) {
+    assert.ok(read(row.file).includes('github.event.repository.private == true'),
+      `effect path lost its Private guard: ${row.file}#${row.job}`);
+  }
+});
+
 test('current Main migration baseline includes every workflow and every top-level Job', () => {
   const inventory = names.flatMap(name => parseJobBlocks(read(name), name));
   const privateRows = inventory.filter(row => row.privacyClass === 'private-guard-only' ||
@@ -80,16 +189,67 @@ test('current Main migration baseline includes every workflow and every top-leve
       row.privacyClass === 'no-private-predicate').length
   };
   console.log('PUBLIC_MIGRATION_JOB_INVENTORY=' + JSON.stringify({summary, inventory}));
-  assert.equal(names.length, 79, 'PR-head workflow file count changed; review every addition deliberately');
-  assert.equal(inventory.length, 98, 'PR-head top-level Job count changed; review every addition deliberately');
+  assert.equal(names.length, 80, 'PR-head workflow file count changed; review every addition deliberately');
+  assert.equal(inventory.length, 99, 'PR-head top-level Job count changed; review every addition deliberately');
   assert.equal(privateFiles.size, 39, 'affected workflow count changed; review all affected files');
   assert.equal(rawPrivateMatches, 55, 'private predicate count changed; review all affected Jobs');
   assert.equal(parsedPrivateMatches, rawPrivateMatches,
     'a Private predicate exists outside a parsed top-level Job block');
   assert.equal(privateRows.length, 51,
     'affected Job count changed; review per-Job Private predicate duplication');
-  assert.equal(privateRows.filter(row => row.privacyClass === 'private-guard-only').length, 17);
-  assert.equal(privateRows.filter(row => row.privacyClass === 'private-plus-public-branch').length, 34);
+  assert.equal(privateRows.filter(row => row.privacyClass === 'private-guard-only').length, 16);
+  assert.equal(privateRows.filter(row => row.privacyClass === 'private-plus-public-branch').length, 35);
   assert.ok(inventory.every(row => row.runner !== 'UNDECLARED'),
     'every Job must declare a runner');
+});
+
+test('development admission matrix matches every current Main workflow Job', () => {
+  const matrix = fs.readFileSync(new URL('../docs/operations/DEVELOPMENT_ADMISSION_JOB_INVENTORY.md', import.meta.url), 'utf8');
+  const lines = matrix.split(/\r?\n/).filter(line => line.startsWith('| `') && line.includes('| `'));
+  const entries = new Map();
+  const duplicate = [];
+  for (const line of lines) {
+    const columns = line.split('|');
+    const file = columns[1]?.trim().replaceAll('`', '');
+    const job = columns[2]?.trim().replaceAll('`', '');
+    const runner = columns[3]?.trim().replaceAll('`', '');
+    const privacy = columns[4]?.trim();
+    const key = file + '::' + job;
+    if (!file || !job || entries.has(key)) duplicate.push(key);
+    entries.set(key, { runner, privacy });
+  }
+  const inventory = names.flatMap(name => parseJobBlocks(read(name), name));
+  const source = new Map(inventory.map(row => [path.basename(row.file) + '::' + row.job, row]));
+  const missing = [...source.keys()].filter(key => !entries.has(key));
+  const extra = [...entries.keys()].filter(key => !source.has(key));
+  const mismatches = [];
+  for (const [key, row] of source) {
+    const recorded = entries.get(key);
+    if (!recorded) continue;
+    const expected = row.privacyClass === 'private-guard-only' ? 'true-only'
+      : row.privacyClass === 'private-plus-public-branch' ? 'mixed'
+      : row.privacyClass === 'public-guard' ? 'false-only' : 'none';
+    const inheritedBoard = key === 'agent-handoff-candidate-selector.yml::authenticated-readonly-board-after-selection';
+    if (recorded.privacy !== expected && !(inheritedBoard && recorded.privacy === 'inherited via needs'))
+      mismatches.push({ key, expected, actual: recorded.privacy });
+    if (recorded.runner.startsWith('[self-hosted') !== row.selfHosted)
+      mismatches.push({ key, expectedSelfHosted: row.selfHosted, actualRunner: recorded.runner });
+  }
+  const result = { workflowFiles: names.length, jobs: inventory.length, matrixRows: lines.length, duplicate, missing, extra, mismatches };
+  console.log('DEVELOPMENT_ADMISSION_MATRIX_AUDIT=' + JSON.stringify(result));
+  assert.equal(lines.length, inventory.length, 'matrix row count must equal current Main Job count');
+  assert.deepEqual(duplicate, [], 'matrix Job entries must be unique');
+  assert.deepEqual(missing, [], 'every current workflow Job must have a matrix row');
+  assert.deepEqual(extra, [], 'matrix must not retain retired or unknown Jobs');
+  assert.deepEqual(mismatches, [], 'matrix Private predicate and Runner class must match the source');
+});
+test('semantic review disposition covers all mixed and Private-only Jobs', () => {
+  const semantic = fs.readFileSync(new URL('../docs/operations/DEVELOPMENT_ADMISSION_SEMANTIC_REVIEW.md', import.meta.url), 'utf8');
+  const mixed = semantic.split('## A. 35 Mixed Private/Public Jobs')[1]?.split('## B. 16 Private-only self-hosted Jobs')[0] ?? '';
+  const privateOnly = semantic.split('## B. 16 Private-only self-hosted Jobs')[1]?.split('## C. Cross-cutting decision')[0] ?? '';
+  const mixedRows = mixed.split(/\r?\n/).filter(line => line.startsWith('| `'));
+  const privateRows = privateOnly.split(/\r?\n/).filter(line => line.startsWith('| `'));
+  assert.equal(mixedRows.length, 35, 'every mixed Public/Private Job needs a semantic disposition');
+  assert.equal(privateRows.length, 16, 'every Private-only Job needs an explicit retained-effect reason');
+  assert.match(semantic, /No mixed Job reviewed here was identified as a global general-development gate/);
 });

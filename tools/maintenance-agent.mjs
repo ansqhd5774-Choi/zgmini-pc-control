@@ -8,7 +8,7 @@ import os from "node:os";
 import path from "node:path";
 import {fileURLToPath,pathToFileURL} from "node:url";
 
-import {validateMaintenanceRequest,validateUpdateRequest,manifestFingerprint,
+import {validateMaintenanceRequest,validateUpdateRequest,manifestFingerprint,classifyMaintenanceBAutomaticApproval,diagnoseMaintenanceBAutoApprovalPhases,
   authenticateControllerBIssue,CI_CONTROLLER_ACTOR,installedControllerBPolicy,controllerBJobLogArgs,
   validateR6HostIssueEnvelope,validateR6HostRegistrationRequest,
   validateR54BIssueEnvelope,validateR54BManifestRequest,
@@ -18,7 +18,6 @@ import {validateMaintenanceRequest,validateUpdateRequest,manifestFingerprint,
   S6_ONCE_ISSUE_TITLE,S6_ONCE_OPERATION,
   validateS6OnceIssueEnvelope,validateS6OnceBManifest} from "./maintenance-contract.mjs";
 import {acquireMaintenanceLock} from "./maintenance-lock.mjs";
-import {classifyAutomaticApproval,diagnoseBAutoApprovalPhases} from "../ci-approval/abc-auto-approval.mjs";
 
 const CONTROL_REPOSITORY="ansqhd5774-Choi/zgmini-pc-control";
 const ISSUE_TITLE="pc-controller-update";
@@ -1404,7 +1403,7 @@ export function createMaintenanceAgent({
       // validation path; they are never silently widened into this allowlist.
       if(candidate.boundedPolicyMatch){
         bAdmission=candidate;
-        const phase=diagnoseBAutoApprovalPhases(bAdmission);
+        const phase=diagnoseMaintenanceBAutoApprovalPhases(bAdmission);
         if(phase.preflight!=='READY_FOR_ONE_SHOT_CLAIM'){
           const code='B_AUTO_ADMISSION_EVIDENCE_MISMATCH';
           const blocked=claim(request,issue,fingerprint,bodyDigest);
@@ -1427,7 +1426,7 @@ export function createMaintenanceAgent({
       originalRequestId:effect.record.requestId,executionStarted:false,
       operationalWrites:0};
     if(bAdmission){
-      const decision=classifyAutomaticApproval({...bAdmission,
+      const decision=classifyMaintenanceBAutomaticApproval({...bAdmission,
         oneShot:effect.created===true,receiptDurable:effect.record?.schema==='ZGMINI_PC_MAINTENANCE_EFFECT_V1'&&
           effect.record.key===bAdmission.expectedEffectKey&&effect.record.requestId===request.requestId&&
           effect.record.issueNumber===issue.number&&effect.record.actor===issue.author.login});
