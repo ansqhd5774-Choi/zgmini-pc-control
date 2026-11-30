@@ -28,8 +28,8 @@ const request = {
 const original = {repository: repo, number: originalNumber, user: {login: owner, id: 327938088},
   labels: [{name: 'pc-job'}], body: JSON.stringify(request)};
 const pcEvent = {action: 'completed', repository: {full_name: repo, private: true},
-  workflow_run: {name: 'ZGMINI PC Job', event: 'issues', actor: {login: owner},
-    head_repository: {full_name: repo}, id: runId, run_attempt: attempt,
+  workflow_run: {name: 'ZGMINI PC Job', workflow_id: 404502862, event: 'issues', actor: {login: owner},
+    head_repository: {full_name: repo}, head_branch: 'main', head_sha: sourceSha, id: runId, run_attempt: attempt,
     created_at: '2026-11-09T01:00:00Z'}};
 const pcReport = {schema: 'ZGMINI_PC_RESULT_V1',
   jobId: `run-${runId}-${attempt}-seat-2`, requestId: request.requestId,
@@ -185,7 +185,7 @@ test('verified Writer B STOP reaches the same handoff and result contract withou
     title: 'pc-writer-source-install', labels: [{name: 'pc-writer-b-install'}],
     body: JSON.stringify(writerRequest)};
   const writerEvent = {action: 'completed', repository: {full_name: repo, private: true},
-    workflow_run: {name: 'ZGMINI Approved Writer B Source Overlay Once',
+    workflow_run: {name: 'ZGMINI Approved Writer B Source Overlay Once', workflow_id: 409924452,
       event: 'issues', actor: {login: owner}, head_repository: {full_name: repo},
       head_sha: sourceSha, head_branch: 'main', id: writerRunId, run_attempt: 1,
       created_at: '2026-11-09T01:00:00Z'}};
