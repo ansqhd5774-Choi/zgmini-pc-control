@@ -1044,3 +1044,15 @@ Issue 정정 댓글: https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues
 - PR #4831 remains OPEN/unmerged. Formal reviews: 0; inline review threads: 0. This changes Public run-origin/provenance validation, so it is retained pending independent formal review; no self-approval or fabricated reviewer identity.
 - PR #4832 is merged (Main SHA 3217b31434e5221727ddff89b4af1e69af248e35) and its test workflow change was verified in Main. Issue #4654 P3 remains 4/4 DONE; P4 remains 1/4 and P5 remains pending.
 - No workflow rerun, PC/Writer/Controller effect, Runner/ACL/Actions permission or variable change, Issue intake dispatch, or consumed-request replay was performed.
+
+
+### 2026-11-30 20:12 KST — lifecycle delta
+
+- Typed open search: PC control 11 Issues / 11 PRs; zgmini 0 / 0. New open PR #4847; #4773 remains open.
+- #4843: closed, merged=true, merge SHA 2e90735ca1cdf053da7ade47ff993ec68a94a53e
+- #4845: closed, merged=true, merge SHA cf1f6697eb0e25e96f50ca4c5dfe90760e3c40db
+- #4846: closed, merged=true, merge SHA 638c815bd0d17138cb2f3bf43fd28d1bdda5bc39
+- #4847 HEAD `dd77c07147de329d84d3467523844c924f60bf23`: Draft, mergeable, 5 ahead / 0 behind current Main `638c815bd0d17138cb2f3bf43fd28d1bdda5bc39`. Intake run 46407129758 SUCCESS; Independent CAS run 46407129765 in progress at observation. Formal reviews 0. No promotion or merge while Draft and CI incomplete.
+- #4773 comment 7276373658 records Writer A read-only receipt PASS, but taskLinked=false and Writer B remain unproven. Comment 7276549342 records #4846 parser source tests, not operational deployment. #4847 requires separate fresh 16-to-16 preimage and approval after source merge. Keep #4773 open; no inferred overall completion percentage.
+- #4823/#4830/#4829/#4831 individually still open and mergeable=false. #4830 explicitly preserves pending Owner ACL approval; no approval transfer from closed #4827. No force sync or closure based solely on overlap.
+- Lifecycle branch before this update: 84 ahead / 4615 behind. Preserve history. Next: recheck #4847 exact HEAD CI and draft disposition, then stale PR mergeability against current Main. No operational changes or other branch writes.
