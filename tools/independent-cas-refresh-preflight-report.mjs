@@ -3,6 +3,9 @@ import fs from 'node:fs';
 import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {independentCasFiles} from './independent-cas-bundle-verifier.mjs';
+import {installSourceFiles} from './independent-cas-install.mjs';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
 
 const REPO='ansqhd5774-Choi/zgmini-pc-control';
 const OWNER='ansqhd5774-Choi';
@@ -69,6 +72,16 @@ async function main(){
  let result;
  try{result=read(file);}catch{fail('REFRESH_PREFLIGHT_RESULT_MISSING');}
  const checked=validateResult(result,request,event,process.env);
+ const repoRoot=path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+ const head=execFileSync('git',['rev-parse','HEAD'],{cwd:repoRoot,encoding:'utf8',
+  windowsHide:true,timeout:15000}).trim();
+ if(head!==checked.sourceSha)fail('REFRESH_PREFLIGHT_SOURCE_HEAD_CHANGED');
+ const sourceFileHashes={};
+ for(const rel of installSourceFiles){
+  const bytes=execFileSync('git',['show',checked.sourceSha+':'+rel],{cwd:repoRoot,
+   windowsHide:true,timeout:30000,maxBuffer:8*1024*1024});
+  sourceFileHashes[rel]=hash(bytes);
+ }
  const safe={
   schema:'ZGMINI_INDEPENDENT_CAS_REFRESH_PREFLIGHT_V1',
   requestId:request.requestId,issueNumber:event.issue.number,status:'PASS',
@@ -78,6 +91,7 @@ async function main(){
   preimageBundleManifestSha256:checked.preimageBundleManifestSha256,
   receiptPathAclSha256:checked.receiptPathAclSha256,
   preimageBundleFiles:checked.preimageBundleFiles,
+  sourceFileHashes,
   installedModuleCount:16,expectedNewModules:[],newModulePresent:false,aclWrites:0,
   executionAuthorized:false,installationAuthorized:false
  };
