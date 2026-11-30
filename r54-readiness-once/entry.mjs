@@ -226,10 +226,15 @@ function workspace(env){
 }
 function eventFrom(env){return JSON.parse(fileBytes(env.GITHUB_EVENT_PATH,100000).toString('utf8'));}
 export function validateRequest(event,env){
+ const privateRepository=event?.repository?.private===true;
+ const publicOwner=event?.repository?.private===false&&
+  event?.repository?.id===1442936296&&event?.repository?.owner?.id===327938088&&
+  event?.sender?.id===327938088&&event?.issue?.user?.id===327938088&&
+  env?.GITHUB_REF==='refs/heads/main';
  if(env.GITHUB_REPOSITORY!==REPO||env.GITHUB_ACTOR!==OWNER||
   env.GITHUB_EVENT_NAME!=='issues'||env.GITHUB_EVENT_ACTION!=='opened'||
-  event?.action!=='opened'||event?.repository?.private!==true||
-  event.repository.full_name!==REPO||event?.issue?.user?.login!==OWNER||
+  event?.action!=='opened'||event?.repository?.full_name!==REPO||
+  !(privateRepository||publicOwner)||event?.issue?.user?.login!==OWNER||
   event?.issue?.title!==TITLE||!Number.isSafeInteger(event?.issue?.number)||
   event.issue.number<1||event.issue.number>=1000000000||
   event.issue.labels?.some(x=>['pc-job','pc-maintenance'].includes(x.name)))
