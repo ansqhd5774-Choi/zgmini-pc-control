@@ -49,6 +49,29 @@ test('fixed owner, label, one-shot UUID and immutable source pin are required',(
  assert.throws(()=>validateEvent(invalid,env),/INFL19_A_REQUEST_DENIED/);
 });
 
+test('Public Owner read-only source request requires fixed repository, owner, sender, author IDs and Main ref',()=>{
+ const publicEvent=copy(event);
+ publicEvent.repository={full_name:'ansqhd5774-Choi/zgmini-pc-control',private:false,
+  id:1442936296,owner:{id:327938088}};
+ publicEvent.sender={login:'ansqhd5774-Choi',id:327938088};
+ publicEvent.issue.user={login:'ansqhd5774-Choi',id:327938088};
+ const publicEnv={...env,GITHUB_REF:'refs/heads/main'};
+ assert.equal(validateEvent(publicEvent,publicEnv).requestId,id);
+ for(const mutate of [
+  x=>x.repository.id=1,
+  x=>x.repository.owner.id=1,
+  x=>x.sender.id=1,
+  x=>x.issue.user.id=1
+ ]){
+  const bad=copy(publicEvent);mutate(bad);
+  assert.throws(()=>validateEvent(bad,publicEnv),/INFL19_A_EVENT_DENIED/);
+ }
+ assert.throws(()=>validateEvent(publicEvent,{...publicEnv,GITHUB_REF:'refs/heads/feature'}),
+  /INFL19_A_EVENT_DENIED/);
+ const wrongSender=copy(publicEvent);wrongSender.sender.login='outsider';
+ assert.throws(()=>validateEvent(wrongSender,publicEnv),/INFL19_A_EVENT_DENIED/);
+});
+
 test('sanitizer retains exactly three approved source identities only',()=>{
  const result=safeResult({...raw,secret:'MUST_NOT_APPEAR'},
   {requestId:id,chatId:chat});
