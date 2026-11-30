@@ -1,5 +1,6 @@
 import fs from 'node:fs';import path from 'node:path';import {fileURLToPath} from 'node:url';import {need,exclusive,readAllPages,publicPcReportProjection} from './common.mjs';
-import {renderBoundedReport,uploadVerifiedReportPairAtomic,resolveUploadPolicy,hasVerifiedReportComment,confirmVerifiedReportComment} from './report-upload-verified.mjs';
+import {renderBoundedReport,resolveUploadPolicy,hasVerifiedReportComment,confirmVerifiedReportComment} from './report-upload-verified.mjs';
+import {uploadVerifiedReportPairAtomic} from './report-upload-atomic.mjs';
 import {cleanupVerifiedJobTemps} from './report-temp-retention.mjs';
 const root=path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const token=process.env.GITHUB_TOKEN;need(token,'REPORT_AUTH_MISSING');
