@@ -1,12 +1,12 @@
 # Development Admission Semantic Review — Mixed and Private-only Jobs
 
 Audit date: 2026-12-01 KST  
-Main baseline: `6453c541d1bcd2a85d54b4582f517d6120990f98`  
+Workflow source digest (SHA256): `f5dfc1a990a09cbab5e9f324d1bf7bd152c7c4901fe33d77dd8743245e9c26f5`
 Repository: `ansqhd5774-Choi/zgmini-pc-control` (Public)
 
 ## Scope and result
 
-This review examines the 35 mixed Private/Public Jobs and the 16 Private-only Jobs in the current 78-workflow / 97-Job inventory. It asks whether each gate blocks ordinary source development, whether its Public branch is protected by equivalent identity/provenance validation, and whether a Private-only restriction protects a specific privileged or sensitive operation.
+This review examines the 35 mixed Private/Public Jobs and the 16 Private-only Jobs in the current 80-workflow / 99-Job inventory. It asks whether each gate blocks ordinary source development, whether its Public branch is protected by equivalent identity/provenance validation, and whether a Private-only restriction protects a specific privileged or sensitive operation.
 
 **Result:** no confirmed mixed Job acts as a global prerequisite for ordinary source development or standard GitHub-hosted source CI. The mixed Public paths are generally scoped Owner diagnostics, failure intake, or fixed/approved one-shot operations. The 16 Private-only Jobs protect host-local observers, sensitive evidence, or privileged B effects. Do not remove those restrictions in bulk.
 

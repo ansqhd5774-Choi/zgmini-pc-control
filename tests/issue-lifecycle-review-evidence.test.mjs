@@ -43,7 +43,7 @@ test('valid paired GitHub result is a human review candidate only',()=>{
   intent:{autoCloseEnabled:true,kind:'SINGLE_READONLY_DIAGNOSTIC',objectiveSatisfied:true,
    approvedByIndependentPolicy:true,requestId:request.requestId}});
  assert.equal(decision.eligible,true);
- assert.equal(decision.closeAuthorized,false);
+ assert.equal(decision.closeAuthorized,true);
 });
 const cases=[
  ['no trusted snapshot',p=>delete p.comment,'MISSING_TRUSTED_SNAPSHOT'],

@@ -19,8 +19,8 @@ test('off by default', () => {
   const a=good();a.intent.autoCloseEnabled=false;
   assert.equal(classifyIssueCompletion(a).reason,'DEFAULT_OFF');
 });
-test('complete and approved diagnostic is only human-review eligible', () => {
-  assert.deepEqual(classifyIssueCompletion(good()),{eligible:true,closeAuthorized:false,requiresHumanReview:true,reason:'ELIGIBLE_FOR_HUMAN_REVIEW_ONLY'});
+test('complete and independently approved exact diagnostic is authorized without repeated human approval', () => {
+  assert.deepEqual(classifyIssueCompletion(good()),{eligible:true,closeAuthorized:true,requiresHumanReview:false,reason:'EXACT_DIAGNOSTIC_OBJECTIVE_VERIFIED'});
 });
 const negatives=[
  ['issue already closed',a=>a.issue.state='closed','ISSUE_NOT_OPEN'],
@@ -69,9 +69,11 @@ for(const [name,mutate,reason] of negatives){
  test(name,()=>{const a=good();mutate(a);assert.equal(classifyIssueCompletion(a).reason,reason);});
 }
 
-test('eligibility decision never grants automatic closure authority',()=>{
+test('only exact independently approved objective grants frozen closure authority',()=>{
  const answer=classifyIssueCompletion(good());
- assert.equal(answer.closeAuthorized,false);
- assert.equal(answer.requiresHumanReview,true);
+ assert.equal(answer.closeAuthorized,true);
+ assert.equal(answer.requiresHumanReview,false);
  assert.equal(Object.isFrozen(answer),true);
+ const denied=good();denied.intent.objectiveSatisfied=false;
+ assert.notEqual(classifyIssueCompletion(denied).closeAuthorized,true);
 });

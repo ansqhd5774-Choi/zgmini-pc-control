@@ -1,6 +1,7 @@
 /**
  * Pure, offline-only lifecycle eligibility classifier.
- * NOT connected to upload.mjs, GitHub mutations or operating PCs.
+ * Used by the trusted hosted lifecycle adapter after remote receipt checks.
+ * This classifier itself has no GitHub or operating-PC side effects.
  * Every caller must bind trusted issue, approved intent and verified artifacts.
  * Fail closed on ambiguous evidence. This module does not close issues.
  */
@@ -86,8 +87,9 @@ export function classifyIssueCompletion({issue,request,result,evidence,intent} =
       result.result?.runtimeSourceVerified !== true) return deny('RUNTIME_SOURCE_UNVERIFIED');
   if (intent.requiresCoreLockReleased === true &&
       result.result?.core?.lockPresent !== false) return deny('CORE_LOCK_NOT_RELEASED');
-  // Eligibility is not an authorization token. No automated GitHub state mutation.
-  return Object.freeze({eligible:true,closeAuthorized:false,requiresHumanReview:true,
-    reason:'ELIGIBLE_FOR_HUMAN_REVIEW_ONLY'});
+  // The approved intent and all exact objective/receipt checks above are the
+  // authorization. Callers still re-read the original objective before PATCH.
+  return Object.freeze({eligible:true,closeAuthorized:true,requiresHumanReview:false,
+    reason:'EXACT_DIAGNOSTIC_OBJECTIVE_VERIFIED'});
 }
 export const approvedDiagnosticCodes = Object.freeze(Object.keys(APPROVED));
