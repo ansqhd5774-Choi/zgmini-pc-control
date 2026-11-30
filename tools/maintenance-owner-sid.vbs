@@ -42,9 +42,6 @@ End If
 If IsNull(ownerSid) Or IsEmpty(ownerSid) Then
   WScript.Quit 16
 End If
-If Not IsNumeric(1) Then
-  WScript.Quit 17
-End If
 If Left(CStr(ownerSid), 4) <> "S-1-" Then
   WScript.Quit 18
 End If
