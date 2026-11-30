@@ -24,19 +24,20 @@ const bObservation={
  code:'CONTROLLER_B_POLICY_BYTES_OBSERVED',manifestSha256:'a'.repeat(64),
  installedSourceSha:'b'.repeat(40),policySchema:'ZGMINI_CI_CONTROLLER_B_INSTALLED_POLICY_V2',
  workflowId:430972394,workflowBlobSha:'d56e7feeeadeb96b5229c324fb6cdb2cbd92e052',
- matchingRuntimeFiles:7,executionAuthorized:false,operationalWrites:0
+ workflowReferenceState:'RETIRED_REFERENCE_ONLY',matchingRuntimeFiles:7,executionAuthorized:false,operationalWrites:0
 };
 test('Controller B observation is preserved in a non-authorizing terminal receipt',()=>{
- const receipt=makeIndependentCasReceipt({request:bRequest,issueNumber:7,status:'PASS',
-  code:'CONTROLLER_B_POLICY_BYTES_OBSERVED',at:'2026-12-01T00:00:00.000Z',observation:bObservation});
+ const receipt=makeIndependentCasReceipt({request:bRequest,issueNumber:7,status:'UNKNOWN',
+  code:'CONTROLLER_B_WORKFLOW_REFERENCE_RETIRED',at:'2026-12-01T00:00:00.000Z',observation:bObservation});
  assert.ok(receipt);assert.equal(receipt.executionAuthorized,false);
  assert.deepEqual(receipt.observation,bObservation);
  assert.equal(classifyIndependentCasReceipt({receipt,request:bRequest,issueNumber:7}).status,'EXISTING');
+ assert.equal(receipt.status,'UNKNOWN');assert.equal(receipt.code,'CONTROLLER_B_WORKFLOW_REFERENCE_RETIRED');
 });
 test('Controller B receipt rejects malformed or authorization-bearing observation',()=>{
  const bad={...bObservation,executionAuthorized:true};
- assert.equal(makeIndependentCasReceipt({request:bRequest,issueNumber:7,status:'PASS',
-  code:'CONTROLLER_B_POLICY_BYTES_OBSERVED',at:'2026-12-01T00:00:00.000Z',observation:bad}),null);
+ assert.equal(makeIndependentCasReceipt({request:bRequest,issueNumber:7,status:'UNKNOWN',
+  code:'CONTROLLER_B_WORKFLOW_REFERENCE_RETIRED',at:'2026-12-01T00:00:00.000Z',observation:bad}),null);
 });
 test('Controller B observation cannot be attached to unrelated operations',()=>{
  assert.equal(makeIndependentCasReceipt({request,issueNumber:7,status:'PASS',
