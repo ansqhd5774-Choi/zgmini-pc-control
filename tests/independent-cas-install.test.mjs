@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {validateInstallApproval,validateRemoteRefreshApproval,installSourceFiles,main,summarizeReadyPreimageDigests,findActiveIndependentCasTransitionMarkers,independentCasTransitionMarkers,summarizeControllerInstallLease,summarizeIndependentCasReadOnlyObservation} from '../tools/independent-cas-install.mjs';
+import {validateResult as validateRefreshReceipt} from '../tools/independent-cas-refresh-preflight-report.mjs';
+import {independentCasFiles} from '../tools/independent-cas-bundle-verifier.mjs';
 import {classifyPreflightOutcome,validateResult,postOnceOrReconcile} from '../tools/independent-cas-refresh-preflight-report.mjs';
 const good=()=>({schema:'ZGMINI_INDEPENDENT_CAS_INSTALL_V1',approved:true,scope:'OPERATOR_WATCHDOG_CAS_READONLY_WITH_ONE_GUARDIAN_ROTATION',sourceSha:'a'.repeat(40),preimageManifestSha256:'b'.repeat(64),preimageSourceSha256:'c'.repeat(64),receiptPathAclSha256:'d'.repeat(64),requestId:'12345678-1234-4234-8234-123456789abc',files:Object.fromEntries(installSourceFiles.map(p=>[p,'e'.repeat(64)]))});
 test('ready preimage digests reuse the exact manifest and Watchdog byte snapshots',()=>{
@@ -403,6 +405,73 @@ test('hosted reporter fallback accepts the exact read-only preflight request sch
 test('16-module refresh approval source contract includes the exact preflight workflow and reporter',()=>{
  assert.ok(installSourceFiles.includes('tools/independent-cas-refresh-preflight-report.mjs'));
  assert.ok(installSourceFiles.includes('.github/workflows/pc-independent-cas-refresh-preflight.yml'));
+});
+
+
+test('read-only observation carries fixed #4938 recovery facts but never installation authority',()=>{
+ const id='pc-update-5424f3a8-03c6-49a3-9bf2-6257c0e84ed6';
+ const sha='a'.repeat(64),source='b'.repeat(40);
+ const recovery={
+  schema:'ZGMINI_INSTALLED_CONTROLLER_RECOVERY_READONLY_V1',requestId:id,issueNumber:4938,
+  status:'COMPLETE',targetControllerSha:'0323d47515b6be1687f3b93084461bd095554320',
+  actualControllerSha:'0323d47515b6be1687f3b93084461bd095554320',
+  originalLedger:{sha256:sha,status:'RECOVERY_REQUIRED',code:'POSTCHECK_OUTCOME_UNKNOWN',
+   firstFail:'POSTCHECK_PENDING',installedShaBefore:source,targetSha:'0323d47515b6be1687f3b93084461bd095554320',postIssueNumber:null},
+  lease:{state:'HELD',ownerProcess:'DEAD',ownerSha256:sha,markerSha256:sha,ownerMarkerCorrelated:true},
+  backlog:{status:'READ',sha256:sha,windowCount:1,openWindows:1,replayCount:0},
+  snapshot:{status:'READ',sha256:sha,controllerSourceSha:source,matchesInstalledBefore:true},
+  protectedBefore:{status:'READ',sha256:sha,currentComparison:'RECOVERY_ORIGINAL_PROTECTION_UNCHANGED',unchanged:true},
+  currentHost:{status:'READ',sha256:sha,controllerSourceSha:'0323d47515b6be1687f3b93084461bd095554320',controllerFilesVerified:true},
+  maintenance:{verified:true},workflow:{state:'active'},
+  runners:{setVerified:true,idle:true,otherControllerLeaseCount:0},
+  supervisor:{evidenceAvailable:true,runtimeState:'HEALTHY',ownerProcessAlive:true,identityVerified:true,
+   heartbeatFresh:true,childrenVerified:true,childCount:6,mode:'LISTENING'},
+  facts:{originalIdentity:true,originalPostcheckUnknown:true,controllerAtTarget:true,
+   currentControllerBytesVerified:true,maintenanceBytesVerified:true,ownerDead:true,
+   ownerMarkerCorrelated:true,recoveryMarkerPresent:true,backlogReadable:true,
+   snapshotReadable:true,protectedBeforeReadable:true,protectedStateUnchanged:true,
+   workflowEnabled:true,sixRunnerSetVerified:true,sixRunnersIdle:true,noOtherControllerLeases:true},
+  operationalWrites:0,providerCalls:0,d1Writes:0,executionAuthorized:false,installationAuthorized:false
+ };
+ const checks={manifestReadable:true,watchdogReadable:true,startupReadable:true,bundleReadable:true,
+  watchdogMatchesManifest:true,startupMatchesManifest:true,bundleMatchesManifest:true,receiptAclMatchesManifest:true};
+ const files={manifest:{status:'READ',sha256:sha,size:1},watchdog:{status:'READ',sha256:sha,size:1},
+  startup:{status:'READ',sha256:sha,size:1},
+  bundle:Object.fromEntries(independentCasFiles.map(p=>[p,{status:'READ',sha256:sha,size:1}])),
+  receiptAcl:{status:'OBSERVED',sha256:sha}};
+ const result=summarizeIndependentCasReadOnlyObservation({
+  activeMarkers:['CONTROLLER_INSTALL_LEASE'],
+  controllerInstallLease:{state:'HELD',ownerProcess:'DEAD',recoveryMarker:'PRESENT'},
+  files,checks,controllerRecovery:recovery
+ });
+ assert.equal(result.controllerRecovery.requestId,id);
+ assert.equal(result.controllerRecovery.facts.protectedStateUnchanged,true);
+ assert.equal(result.controllerRecovery.operationalWrites,0);
+ assert.equal(result.executionAuthorized,false);
+ assert.equal(result.installationAuthorized,false);
+ const request={schema:'ZGMINI_INDEPENDENT_CAS_REFRESH_PREFLIGHT_V1',
+  operation:'independent-cas-read-only-observation',requestId:'12345678-1234-4234-8234-123456789abc'};
+ const event={action:'opened',repository:{full_name:'ansqhd5774-Choi/zgmini-pc-control',id:1442936296,
+  owner:{id:327938088},private:false},sender:{login:'ansqhd5774-Choi',id:327938088},
+  issue:{user:{login:'ansqhd5774-Choi',id:327938088},title:'pc-independent-cas-refresh-preimage',
+   labels:[{name:'pc-maintenance'}],number:99}};
+ result.expectedRunnerName='zgmini-pc-06';result.preflightRequestId=request.requestId;result.preflightIssueNumber=99;
+ assert.doesNotThrow(()=>validateRefreshReceipt(result,request,event));
+ const unsafe=structuredClone(result);unsafe.controllerRecovery.installationAuthorized=true;
+ assert.throws(()=>validateRefreshReceipt(unsafe,request,event),/READ_ONLY_CONTROLLER_RECOVERY_RESULT_INVALID/);
+});
+
+test('overall observation remains INCOMPLETE when the #4938 recovery projection is incomplete',()=>{
+ const id='pc-update-5424f3a8-03c6-49a3-9bf2-6257c0e84ed6';
+ const result=summarizeIndependentCasReadOnlyObservation({
+  checks:{manifestReadable:true,watchdogReadable:true,startupReadable:true,bundleReadable:true,
+   watchdogMatchesManifest:true,startupMatchesManifest:true,bundleMatchesManifest:true,receiptAclMatchesManifest:true},
+  controllerRecovery:{schema:'ZGMINI_INSTALLED_CONTROLLER_RECOVERY_READONLY_V1',
+   requestId:id,issueNumber:4938,status:'INCOMPLETE',executionAuthorized:false,installationAuthorized:false}
+ });
+ assert.equal(result.status,'INCOMPLETE');
+ assert.equal(result.executionAuthorized,false);
+ assert.equal(result.installationAuthorized,false);
 });
 
 test('read-only observation is operator-only and cannot be invoked from Actions',async()=>{
