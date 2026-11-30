@@ -11,6 +11,8 @@ import {readTrustedReceiptAclDigest} from './independent-cas-watchdog-runtime.mj
 import {acquireMaintenanceLock} from './maintenance-lock.mjs';
 import {protection} from './install-runner-watchdog.mjs';
 import {requireCurrentProtection} from '../watchdog-b/upgrade.mjs';
+import {standingPolicyDigest,candidateSchema,candidateRepository,candidateRepositoryId,requiredCandidateWorkflows} from './independent-cas-candidate.mjs';
+import {candidatePreflightRequestId,standingPolicyApprovalPrefix} from './independent-cas-candidate-preflight-gate.mjs';
 const repo=path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const home='E:/ZGmini/automation/pc-watchdog',control='E:/ZGmini/automation/pc-control';
 const maint='E:/ZGmini/automation/pc-maintenance',receipts=home+'/independent-cas-receipts';
@@ -18,7 +20,7 @@ const script=home+'/runner-watchdog.mjs',install=home+'/INSTALL.json';
 const startup=path.join(process.env.APPDATA??'','Microsoft/Windows/Start Menu/Programs/Startup/ZGMINI_PC_CONTROL.vbs');
 const hash=b=>createHash('sha256').update(b).digest('hex');
 const load=p=>JSON.parse(fs.readFileSync(p,'utf8'));
-const fail=c=>{throw Object.assign(Error(c),{code:c});};
+const fail=(c,details)=>{throw Object.assign(Error(c),{code:c,...(details?{details}:{})});};
 const need=(x,c)=>{if(!x)fail(c);};
 const git=(args)=>execFileSync('git',args,{cwd:repo,windowsHide:true,maxBuffer:4*1024*1024});
 const source=(sha,rel)=>git(['show',sha+':'+rel]);
@@ -32,6 +34,18 @@ function witness(mode,pid){
  const out=execFileSync('C:/Windows/System32/cscript.exe',['//Nologo',path.join(repo,'watchdog-b/guardian-rotate.vbs'),mode,String(pid)],{encoding:'utf8',windowsHide:true,timeout:15000});
  need(out.trim()==={PROBE:'WATCHDOG_ROTATION_VERIFIED',ATTEST:'WATCHDOG_RUNTIME_ATTESTED',ACTIVATE:'WATCHDOG_ROTATION_SIGNALLED'}[mode],'INSTALL_GUARDIAN_UNVERIFIED');
 }
+export const independentCasTransitionMarkers=Object.freeze([
+ ['PAUSE',home+'/PAUSE'],
+ ['GUARDIAN_STOP',home+'/GUARDIAN_STOP.txt'],
+ ['DRAIN',control+'/DRAIN'],
+ ['CONTROLLER_INSTALL_LEASE',maint+'/leases/controller-install'],
+ ['RECOVERY_REQUIRED',maint+'/RECOVERY_REQUIRED.json'],
+ ['MAINTENANCE_RECOVERY_REQUIRED',maint+'/MAINTENANCE_RECOVERY_REQUIRED.json'],
+ ['HANDOFF_RECEIVER_PROBE_GUARD',maint+'/HANDOFF_RECEIVER_PROBE_GUARD.json']
+].map(([id,file])=>Object.freeze({id,file})));
+export function findActiveIndependentCasTransitionMarkers(exists=fs.existsSync){
+ return independentCasTransitionMarkers.filter(marker=>exists(marker.file)).map(marker=>marker.id);
+}
 export function summarizeReadyPreimageDigests(manifestBytes,watchdogBytes,manifest){
  need(Buffer.isBuffer(manifestBytes)&&Buffer.isBuffer(watchdogBytes),'INSTALL_PREIMAGE_BYTES_INVALID');
  const sourceSha256=hash(watchdogBytes);
@@ -39,7 +53,8 @@ export function summarizeReadyPreimageDigests(manifestBytes,watchdogBytes,manife
  return {manifestSha256:hash(manifestBytes),sourceSha256};
 }
 function ready(){
- for(const p of [home+'/PAUSE',home+'/GUARDIAN_STOP.txt',control+'/DRAIN',maint+'/leases/controller-install',maint+'/RECOVERY_REQUIRED.json',maint+'/MAINTENANCE_RECOVERY_REQUIRED.json',maint+'/HANDOFF_RECEIVER_PROBE_GUARD.json'])need(!fs.existsSync(p),'INSTALL_TRANSITION_OR_RECOVERY_ACTIVE');
+ const activeMarkers=findActiveIndependentCasTransitionMarkers();
+ if(activeMarkers.length)fail('INSTALL_TRANSITION_OR_RECOVERY_ACTIVE',{activeMarkers});
  for(const p of [home,control,maint])direct(p,true);
  direct(script);direct(install);direct(startup);
  const manifestBytes=fs.readFileSync(install),m=JSON.parse(manifestBytes.toString('utf8'));
@@ -115,7 +130,11 @@ function readInstalledBundlePreimage(manifest,files){
 }
 export const installSourceFiles=Object.freeze([...independentCasFiles,'tools/runner-watchdog.mjs','tools/independent-cas-install.mjs','tools/independent-cas-remote-refresh-contract.mjs','watchdog-b/guardian-rotate.vbs',
  'tools/maintenance-lock.mjs','tools/install-runner-watchdog.mjs','watchdog-b/upgrade.mjs','watchdog-b/contract.mjs',
- 'watchdog-b/standby-r4-contract.mjs','watchdog-b/standby-r5-contract.mjs','watchdog-b/standby-r6-contract.mjs','tools/independent-cas-refresh-preflight-report.mjs','.github/workflows/pc-independent-cas-refresh-preflight.yml']);
+ 'watchdog-b/standby-r4-contract.mjs','watchdog-b/standby-r5-contract.mjs','watchdog-b/standby-r6-contract.mjs','tools/independent-cas-refresh-preflight-report.mjs','.github/workflows/pc-independent-cas-refresh-preflight.yml',
+ 'tools/independent-cas-standing-policy.mjs','tools/independent-cas-candidate.mjs',
+ 'tools/independent-cas-candidate-preflight.mjs','tools/independent-cas-candidate-preflight-gate.mjs',
+ 'tools/independent-cas-candidate-preflight-runner.mjs','tools/independent-cas-candidate-preflight-publish.mjs',
+ '.github/workflows/independent-cas-main-candidate-preflight.yml']);
 
 export function validateRefreshPreflightEvent({event,env}={}){
  try{
@@ -144,6 +163,42 @@ export function validateRefreshPreflightEvent({event,env}={}){
   return Object.freeze({requestId:request.requestId,issueNumber:event.issue.number,runnerName:env.RUNNER_NAME});
  }catch{return null;}
 }
+export function validateCandidateRefreshPreflightEvent({event,env,candidate,approvalComment,now=Date.now()}={}){
+ try{
+  const w=event?.workflow_run;
+  if(!env||env.GITHUB_ACTIONS!=='true'||env.GITHUB_EVENT_NAME!=='workflow_run'||
+   env.GITHUB_RUN_ATTEMPT!=='1'||env.GITHUB_REPOSITORY!=='ansqhd5774-Choi/zgmini-pc-control'||
+   env.GITHUB_WORKFLOW_REF!=='ansqhd5774-Choi/zgmini-pc-control/.github/workflows/independent-cas-main-candidate-preflight.yml@refs/heads/main'||
+   env.RUNNER_OS!=='Windows'||env.RUNNER_ARCH!=='X64'||!/^zgmini-pc-0[1-6]$/.test(env.RUNNER_NAME??''))return null;
+  if(event?.action!=='completed'||event.repository?.full_name!=='ansqhd5774-Choi/zgmini-pc-control'||
+   event.repository.id!==1442936296||event.repository.owner?.id!==327938088||event.repository.private!==false||
+   w?.name!=='Independent CAS Main Candidate Publisher'||w?.event!=='workflow_run'||
+   w?.head_branch!=='main'||w?.status!=='completed'||w?.conclusion!=='success'||
+   w?.repository?.id!==1442936296||w?.head_repository?.id!==1442936296||
+   !/^[a-f0-9]{40}$/.test(w?.head_sha??''))return null;
+  if(!candidate||candidate.schema!==candidateSchema||candidate.repository!==candidateRepository||
+   candidate.repositoryId!==candidateRepositoryId||candidate.mainCommitSha!==w.head_sha||
+   candidate.policySchema!=='ZGMINI_INDEPENDENT_CAS_STANDING_POLICY_V1'||candidate.policyVersion!==1||
+   candidate.policyDigest!==standingPolicyDigest()||candidate.classification!=='WITHIN_STANDING_POLICY_SCOPE'||
+   candidate.approvalState!=='NOT_APPROVED'||candidate.executionAuthorized!==false||
+   candidate.installationAuthorized!==false||candidate.candidateOnly!==true||
+   !Array.isArray(candidate.requiredCi)||candidate.requiredCi.length!==requiredCandidateWorkflows.length||
+   !candidate.requiredCi.every((ci,i)=>ci?.name===requiredCandidateWorkflows[i]&&
+    Number.isSafeInteger(ci.runId)&&ci.runId>0&&Number.isSafeInteger(ci.runAttempt)&&ci.runAttempt>0))return null;
+  const expected=createHash('sha256').update(String(candidateRepositoryId)+':'+candidate.mainCommitSha+':'+candidate.policyDigest).digest('hex');
+  if(candidate.candidateId!==expected)return null;
+  if(!approvalComment||approvalComment.issue_url!=='https://api.github.com/repos/ansqhd5774-Choi/zgmini-pc-control/issues/4751'||
+   approvalComment.user?.login!=='ansqhd5774-Choi'||approvalComment.user?.id!==327938088||
+   approvalComment.body!==standingPolicyApprovalPrefix+candidate.policyDigest||
+   !Number.isSafeInteger(approvalComment.id)||!Number.isFinite(Date.parse(approvalComment.created_at))||
+   Date.parse(approvalComment.created_at)>now)return null;
+  const requestId=candidatePreflightRequestId(candidate.candidateId);
+  if(!requestId)return null;
+  return Object.freeze({candidateId:candidate.candidateId,requestId,issueNumber:4751,
+   runnerName:env.RUNNER_NAME,sourceSha:candidate.mainCommitSha,approvalCommentId:approvalComment.id});
+ }catch{return null;}
+}
+
 export function validateInstallApproval(a){
  need(a?.schema==='ZGMINI_INDEPENDENT_CAS_INSTALL_V1'&&a.approved===true&&a.scope==='OPERATOR_WATCHDOG_CAS_READONLY_WITH_ONE_GUARDIAN_ROTATION','INSTALL_APPROVAL_REQUIRED');
  need(a.mode===undefined||['UPGRADE_10_TO_11','UPGRADE_11_TO_16_WRITER_A','UPGRADE_16_TO_16_WRITER_A'].includes(a.mode),'INSTALL_MODE_INVALID');
@@ -176,13 +231,16 @@ export function activationReady(status,pid,underLease,isAlive=alive,now=Date.now
   isAlive(pid)===true&&isAlive(status.standbyPid)===true&&isAlive(status.secondStandbyPid)===true&&
   Number.isFinite(Date.parse(status.at))&&now>=Date.parse(status.at)&&now-Date.parse(status.at)<30000;
 }
-export async function main(args=process.argv.slice(2)){
+export async function main(args=process.argv.slice(2),candidateEvidence={}){
  const operatorSession=process.platform==='win32'&&!process.env.GITHUB_ACTIONS&&!process.env.RUNNER_NAME;
- let preflightContext=null;
+ let preflightContext=null,candidatePreflightContext=null;
  if(process.platform==='win32'&&args.length===1&&args[0]==='--prepare-writer-refresh'&&process.env.GITHUB_ACTIONS==='true'){
   try{preflightContext=validateRefreshPreflightEvent({event:load(process.env.GITHUB_EVENT_PATH),env:process.env});}catch{}
  }
- need(process.platform==='win32'&&(operatorSession||preflightContext!==null),'INSTALL_OPERATOR_ONLY');
+ if(process.platform==='win32'&&args.length===1&&args[0]==='--prepare-writer-refresh-candidate'&&process.env.GITHUB_ACTIONS==='true'){
+  try{candidatePreflightContext=validateCandidateRefreshPreflightEvent({event:load(process.env.GITHUB_EVENT_PATH),env:process.env,candidate:candidateEvidence.candidate,approvalComment:candidateEvidence.approvalComment});}catch{}
+ }
+ need(process.platform==='win32'&&(operatorSession||preflightContext!==null||candidatePreflightContext!==null),'INSTALL_OPERATOR_ONLY');
  need(git(['remote','get-url','origin']).toString().trim().replace(/\.git$/,'')==='https://github.com/ansqhd5774-Choi/zgmini-pc-control','INSTALL_REPO_MISMATCH');
  if(args.length===1&&args[0]==='--prepare'){
   ready();
@@ -190,9 +248,9 @@ export async function main(args=process.argv.slice(2)){
   const acl=readTrustedReceiptAclDigest();need(acl.status==='OBSERVED','INSTALL_ACL_UNAVAILABLE');
   return {status:'PREPARED',receiptPathAclSha256:acl.sha256,preimageManifestSha256:state.manifestSha256,preimageSourceSha256:state.sourceSha256,receiptDirectoryPrepared:true,aclWrites:0};
  }
- if(args.length===1&&['--prepare-upgrade','--prepare-writer-upgrade','--prepare-writer-refresh'].includes(args[0])){
+ if(args.length===1&&['--prepare-upgrade','--prepare-writer-upgrade','--prepare-writer-refresh','--prepare-writer-refresh-candidate'].includes(args[0])){
   const writer=args[0]==='--prepare-writer-upgrade';
-  const refresh=args[0]==='--prepare-writer-refresh';
+  const refresh=args[0]==='--prepare-writer-refresh'||args[0]==='--prepare-writer-refresh-candidate';
   const files=refresh?currentWriterCasFiles:writer?priorWriterCasFiles:legacyIndependentCasFiles;
   const state=ready(),preimage=readInstalledBundlePreimage(state.m,files);
   const acl=readTrustedReceiptAclDigest();need(acl.status==='OBSERVED'&&acl.sha256===state.m.independentCasPolicy.receiptPathAclSha256,'INSTALL_ACL_PIN_MISMATCH');
@@ -201,9 +259,9 @@ export async function main(args=process.argv.slice(2)){
    preimageManifestSha256:hash(fs.readFileSync(install)),preimageSourceSha256:hash(fs.readFileSync(script)),
    preimageBundleManifestSha256:preimage.manifestSha256,preimageBundleFiles:preimage.files,
    installedModuleCount:files.length,
-   expectedRunnerName:preflightContext?.runnerName??null,
-   preflightRequestId:preflightContext?.requestId??null,
-   preflightIssueNumber:preflightContext?.issueNumber??null,
+   expectedRunnerName:preflightContext?.runnerName??candidatePreflightContext?.runnerName??null,
+   preflightRequestId:preflightContext?.requestId??candidatePreflightContext?.requestId??null,
+   preflightIssueNumber:preflightContext?.issueNumber??candidatePreflightContext?.issueNumber??null,
    sourceSha:git(['rev-parse','HEAD']).toString().trim(),
    expectedNewModules:refresh?[]:writer?independentCasFiles.slice(11):['tools/independent-controller-b-observation.mjs'],
    newModulePresent:false,aclWrites:0};
@@ -350,5 +408,5 @@ export async function main(args=process.argv.slice(2)){
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
  try{const r=await main();console.log(JSON.stringify(r));if(!['PASS','PREPARED','UPGRADE_PREPARED'].includes(r.status))process.exitCode=1;}
- catch(e){console.log(JSON.stringify({status:'BLOCKED',code:e.code??'INSTALL_ENVIRONMENT_ERROR'}));process.exitCode=1;}
+ catch(e){console.log(JSON.stringify({status:'BLOCKED',code:e.code??'INSTALL_ENVIRONMENT_ERROR',...(Array.isArray(e.details?.activeMarkers)?{activeMarkers:e.details.activeMarkers}:{})}));process.exitCode=1;}
 }
