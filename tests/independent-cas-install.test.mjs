@@ -152,3 +152,8 @@ test('approved read-only refresh preflight admits only the owner issue on one of
   const bad=preflightEvent();mutate(bad);assert.equal(validateRefreshPreflightEvent(bad),null);
  }
 });
+
+test('16-module refresh approval source contract includes the exact preflight workflow and reporter',()=>{
+ assert.ok(installSourceFiles.includes('tools/independent-cas-refresh-preflight-report.mjs'));
+ assert.ok(installSourceFiles.includes('.github/workflows/pc-independent-cas-refresh-preflight.yml'));
+});
