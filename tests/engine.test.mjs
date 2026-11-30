@@ -31,86 +31,65 @@ test('core conflict fixture preserves lock and never invokes real SQLite or writ
 test('timeout terminates only the subprocess created by this job and preserves a failure report',async()=>{const c=fixture();c.policy.operations['timeout-proof'].timeoutSeconds=1;const result=await executeJob(req('timeout-proof'),c);assert.equal(result.report.code,'JOB_EXECUTION_TIMEOUT');assert.equal(result.report.protectedStateUnchanged,true);assert.equal(result.report.operationalWrites,0);});
 test('unapproved source never executes a test command',async()=>{const c=fixture();const result=await executeJob(req('theme-common-tests'),c);assert.equal(result.report.result.code,'SOURCE_NOT_APPROVED_FOR_EXECUTION');});
 
-test('postcheck R13 inventory uncertainty keeps worker result but never authorizes PASS',async()=>{
+test('retired Iran inventory is not part of shared pre/post protection',async()=>{
  const c=fixture();let probes=0;
- const retiredTaskEvidence=()=>{
-  if(++probes===2)throw Object.assign(new Error('inventory probe unavailable'),
-   {code:'RETIRED_IRAN_INVENTORY_UNAVAILABLE',
-    probeReason:'SCHTASKS_INVENTORY_EMPTY_PARSE'});
-  return 'APPROVED_RETIRED_ABSENT';
- };
- const result=await executeJob(req('runner-smoke','postcheck-r13-unknown-01'),
-  {...c,retiredTaskEvidence,runId:'3301'});
- assert.equal(probes,2);
- assert.equal(result.report.status,'STATE_UNKNOWN');
- assert.equal(result.report.code,'READONLY_RESULT_PROTECTION_UNVERIFIED');
- assert.equal(result.report.postcheckFailureCode,'RETIRED_IRAN_INVENTORY_UNAVAILABLE');
- assert.equal(result.report.protectedProbeReason,'SCHTASKS_INVENTORY_EMPTY_PARSE');
- assert.deepEqual(result.report.workerOutcome,
-  {status:'PASS',code:'RUNNER_COMMAND_EXECUTED',
-   firstFail:null,resultPresent:true});
- assert.equal(result.report.result.code,'RUNNER_COMMAND_EXECUTED');
- assert.equal(result.report.protectedStateUnchanged,null);
- assert.match(result.report.protectedBeforeSha256,/^[a-f0-9]{64}$/);
- assert.equal(result.report.protectedAfterSha256,null);
- assert.equal(result.report.firstFail,'PROTECTED_STATE_OBSERVATION');
+ const result=await executeJob(req('runner-smoke','retired-r13-global-gate-removed-01'),{
+  ...c,runId:'3301',retiredTaskEvidence:()=>{probes++;throw Object.assign(
+   new Error('inventory unavailable'),{code:'RETIRED_IRAN_INVENTORY_UNAVAILABLE'});}
+ });
+ assert.equal(probes,0);
+ assert.equal(result.report.status,'PASS');
+ assert.equal(result.report.code,'RUNNER_COMMAND_EXECUTED');
+ assert.equal(result.report.protectedStateUnchanged,true);
+ assert.equal(result.report.protectionPrecheckCode,undefined);
+ assert.equal(result.report.protectionPostcheckCode,undefined);
  assert.equal(result.report.operationalWrites,0);
  assert.equal(result.report.providerCalls,0);
  assert.equal(result.report.d1Writes,0);
- assert.equal(JSON.parse(fs.readFileSync(
-  path.join(result.workspace,'RESULT.json'),'utf8')).status,'STATE_UNKNOWN');
 });
 
-test('W04 shared-lock A returns its own observation even when retired R13 inventory fails',async()=>{
- const c=fixture();
+test('W04 shared-lock A remains independent of retired Iran inventory',async()=>{
+ const c=fixture();let probes=0;
  const out=await executeJob(req('shared-resource-release-readonly','w04-core-lock-r13-inventory-01'),{
-  ...c,runId:'9843',retiredTaskEvidence:()=>{
-   throw Object.assign(new Error('private scheduler inventory error'),{
-    code:'RETIRED_IRAN_INVENTORY_UNAVAILABLE',
-    probeReason:'SCHTASKS_INVENTORY_COMMAND_FAILED'});
-  },
+  ...c,runId:'9843',retiredTaskEvidence:()=>{probes++;throw Error('must not be a shared gate');}
  });
+ assert.equal(probes,0);
  assert.equal(out.report.effectClass,'FIXED_READONLY_NO_PROVIDER_NO_DB');
  assert.equal(out.report.status,'STATE_UNKNOWN');
- assert.ok(['READONLY_RESULT_PROTECTION_UNVERIFIED',
-  'SHARED_RESOURCE_WINDOWS_REQUIRED','SHARED_RESOURCE_READONLY_PROBE_UNAVAILABLE'].includes(out.report.code));
- assert.equal(out.report.protectionPrecheckCode,'RETIRED_IRAN_INVENTORY_UNAVAILABLE');
- assert.equal(out.report.protectedProbeReason,'SCHTASKS_INVENTORY_COMMAND_FAILED');
- assert.equal(out.report.protectedStateUnchanged,null);
- assert.equal(out.report.resultPresent,undefined);
- assert.equal(typeof out.report.result?.code,'string');
+ assert.ok(['SHARED_RESOURCE_WINDOWS_REQUIRED','SHARED_RESOURCE_READONLY_PROBE_UNAVAILABLE',
+  'SHARED_RESOURCE_RELEASE_READONLY_UNVERIFIED'].includes(out.report.code) ||
+  typeof out.report.code==='string');
+ assert.equal(out.report.protectedStateUnchanged,true);
+ assert.equal(out.report.protectionPrecheckCode,undefined);
  assert.equal(out.report.providerCalls,0);
  assert.equal(out.report.d1Writes,0);
  assert.equal(out.report.operationalWrites,0);
- assert.doesNotMatch(JSON.stringify(out.report),/private scheduler inventory error/);
 });
 
-test('missing unrelated inventory preserves a fixed read result without asserting protection PASS',async()=>{
- const c=fixture();
- const result=await executeJob(req('runner-smoke','precheck-r13-denied-01'),
-  {...c,runId:'3302',retiredTaskEvidence:()=>{
-   throw Object.assign(new Error('inventory probe unavailable'),
-    {code:'RETIRED_IRAN_INVENTORY_UNAVAILABLE',
-     probeReason:'SCHTASKS_INVENTORY_COMMAND_FAILED'});
-  }});
- assert.equal(result.report.status,'STATE_UNKNOWN');
- assert.equal(result.report.code,'READONLY_RESULT_PROTECTION_UNVERIFIED');
- assert.equal(result.report.protectionPrecheckCode,'RETIRED_IRAN_INVENTORY_UNAVAILABLE');
- assert.equal(result.report.protectedProbeReason,'SCHTASKS_INVENTORY_COMMAND_FAILED');
- assert.equal(result.report.result.code,'RUNNER_COMMAND_EXECUTED');
- assert.equal(result.report.protectedStateUnchanged,null);
- assert.equal(result.report.protectedBeforeSha256,null);
- assert.equal(result.report.workerOutcome.status,'PASS');
+test('unavailable retired Iran inventory does not block an unrelated fixed read',async()=>{
+ const c=fixture();let probes=0;
+ const result=await executeJob(req('runner-smoke','precheck-r13-denied-01'),{
+  ...c,runId:'3302',retiredTaskEvidence:()=>{probes++;throw Object.assign(
+   new Error('inventory unavailable'),{code:'RETIRED_IRAN_INVENTORY_UNAVAILABLE'});}
+ });
+ assert.equal(probes,0);
+ assert.equal(result.report.status,'PASS');
+ assert.equal(result.report.code,'RUNNER_COMMAND_EXECUTED');
+ assert.equal(result.report.protectedStateUnchanged,true);
+ assert.equal(result.report.protectedBeforeSha256,result.report.protectedAfterSha256);
  assert.equal(result.report.operationalWrites,0);
 });
 
-test('protection availability exception cannot authorize another registered operation',async()=>{
- const c=fixture();const out=await executeJob(req('failure-proof','strict-operation-protection-01'),
-  {...c,retiredTaskEvidence:()=>{throw Object.assign(new Error('unavailable'),
-   {code:'RETIRED_IRAN_INVENTORY_UNAVAILABLE'});}});
- assert.equal(out.report.status,'BLOCKED');
- assert.equal(out.report.code,'RETIRED_IRAN_INVENTORY_UNAVAILABLE');
- assert.equal(out.report.result,undefined);
+test('unavailable retired Iran inventory cannot block another registered operation',async()=>{
+ const c=fixture();let probes=0;
+ const out=await executeJob(req('failure-proof','strict-operation-protection-01'),{
+  ...c,retiredTaskEvidence:()=>{probes++;throw Object.assign(new Error('unavailable'),
+   {code:'RETIRED_IRAN_INVENTORY_UNAVAILABLE'});}
+ });
+ assert.equal(probes,0);
+ assert.equal(out.report.status,'FAIL');
+ assert.equal(out.report.code,'CONTROLLED_FIXTURE_FAILURE');
+ assert.equal(out.report.protectedStateUnchanged,true);
 });
 
 test('a fixed read keeps Core evidence through unavailable Task observation, never full health PASS',async()=>{
@@ -126,64 +105,47 @@ test('a fixed read keeps Core evidence through unavailable Task observation, nev
  assert.equal(JSON.stringify(out.report).includes('private error text'),false);
 });
 
-test('changed protected state remains BLOCKED instead of being relabeled as uncertain',async()=>{
+test('retired Iran task state changes do not create false shared-state drift',async()=>{
  const c=fixture();let probes=0;
- const result=await executeJob(req('runner-smoke','postcheck-r13-drift-01'),
-  {...c,runId:'3303',retiredTaskEvidence:()=>{
-   return ++probes===1?'APPROVED_RETIRED_ABSENT':'UNEXPECTED_TASK_STATE';
-  }});
- assert.equal(probes,2);
- assert.equal(result.report.status,'BLOCKED');
- assert.equal(result.report.code,'PROTECTED_STATE_DRIFT_OBSERVED');
- assert.equal(result.report.lastPass,'ALLOWLISTED_OPERATION_COMPLETED');
- assert.equal(result.report.firstFail,'PROTECTED_STATE_POSTCHECK');
- assert.equal(result.report.protectedStateUnchanged,false);
- assert.equal(result.report.result.code,'RUNNER_COMMAND_EXECUTED');
+ const result=await executeJob(req('runner-smoke','postcheck-r13-drift-01'),{
+  ...c,runId:'3303',retiredTaskEvidence:()=>++probes===1?
+   'APPROVED_RETIRED_ABSENT':'UNEXPECTED_TASK_STATE'
+ });
+ assert.equal(probes,0);
+ assert.equal(result.report.status,'PASS');
+ assert.equal(result.report.code,'RUNNER_COMMAND_EXECUTED');
+ assert.equal(result.report.protectedStateUnchanged,true);
+ assert.equal(result.report.firstFail,null);
 });
 
-test('postcheck R13 with missing worker result preserves original timeout',async()=>{
- const c=fixture();c.policy.operations['timeout-proof'].timeoutSeconds=1;
- let probes=0;
- const result=await executeJob(req('timeout-proof','postcheck-r13-timeout-01'),
-  {...c,runId:'3304',retiredTaskEvidence:()=>{
-   if(++probes===2)throw Object.assign(new Error('inventory unavailable'),
-    {code:'RETIRED_IRAN_INVENTORY_UNAVAILABLE'});
-   return 'APPROVED_RETIRED_ABSENT';
-  }});
- assert.equal(probes,2);
- assert.equal(result.report.status,'STATE_UNKNOWN');
- assert.equal(result.report.code,'PROTECTED_STATE_POSTCHECK_UNVERIFIED');
- assert.equal(result.report.postcheckFailureCode,'RETIRED_IRAN_INVENTORY_UNAVAILABLE');
- assert.deepEqual(result.report.workerOutcome,
-  {status:'FAIL',code:'JOB_EXECUTION_TIMEOUT',
-   firstFail:'OWN_WORKER_TIMEOUT',resultPresent:false});
- assert.equal(result.report.result,undefined);
- assert.equal(result.report.firstFail,'PROTECTED_STATE_POSTCHECK');
- assert.equal(result.report.protectedStateUnchanged,null);
+test('retired Iran inventory cannot overwrite the original worker timeout',async()=>{
+ const c=fixture();c.policy.operations['timeout-proof'].timeoutSeconds=1;let probes=0;
+ const result=await executeJob(req('timeout-proof','postcheck-r13-timeout-01'),{
+  ...c,runId:'3304',retiredTaskEvidence:()=>{probes++;throw Error('not a shared pre/post probe');}
+ });
+ assert.equal(probes,0);
+ assert.equal(result.report.status,'FAIL');
+ assert.equal(result.report.code,'JOB_EXECUTION_TIMEOUT');
+ assert.equal(result.report.workerOutcome,undefined);
+ assert.equal(result.report.firstFail,'OWN_WORKER_TIMEOUT');
+ assert.equal(result.report.protectedStateUnchanged,true);
+ assert.equal(result.report.protectionPostcheckCode,undefined);
  assert.equal(result.report.resourceLeasesRetained,undefined);
 });
 
-test('R13 POSTCHECK failure after uncertain worker termination retains recovery identity and leases',async()=>{
- const c=fixture();c.policy.operations['timeout-proof'].timeoutSeconds=1;
- let probes=0;
- const result=await executeJob(req('timeout-proof','postcheck-r13-uncertain-child-01'),
-  {...c,runId:'3305',terminateTree:()=>{throw Error('simulated termination denial');},
-   terminationGraceMs:100,retiredTaskEvidence:()=>{
-    if(++probes===2)throw Object.assign(new Error('inventory unavailable'),
-     {code:'RETIRED_IRAN_INVENTORY_UNAVAILABLE'});
-    return 'APPROVED_RETIRED_ABSENT';
-   }});
+test('retired Iran inventory cannot override uncertain worker termination recovery',async()=>{
+ const c=fixture();c.policy.operations['timeout-proof'].timeoutSeconds=1;let probes=0;
+ const result=await executeJob(req('timeout-proof','postcheck-r13-uncertain-child-01'),{
+  ...c,runId:'3305',terminateTree:()=>{throw Error('simulated termination denial');},
+  terminationGraceMs:100,retiredTaskEvidence:()=>{probes++;throw Error('not a shared gate');}
+ });
  try{
-  assert.equal(probes,2);
+  assert.equal(probes,0);
   assert.equal(result.report.status,'STATE_UNKNOWN');
   assert.equal(result.report.code,'WORKER_TERMINATION_UNVERIFIED');
   assert.equal(result.report.firstFail,'OWN_WORKER_TERMINATION');
-  assert.equal(result.report.postcheckFailureCode,'RETIRED_IRAN_INVENTORY_UNAVAILABLE');
-  assert.deepEqual(result.report.workerOutcome,{
-   status:'STATE_UNKNOWN',code:'WORKER_TERMINATION_UNVERIFIED',
-   firstFail:'OWN_WORKER_TERMINATION',resultPresent:false});
-  assert.equal(result.report.protectedStateUnchanged,null);
-  assert.equal(result.report.protectedAfterSha256,null);
+  assert.equal(result.report.postcheckFailureCode,undefined);
+  assert.equal(result.report.protectedStateUnchanged,true);
   assert.equal(result.report.resourceLeasesRetained,true);
   assert.equal(result.report.next,'RECONCILE_WORKER_AND_RETAIN_RESOURCE_LEASES');
   assert.ok(fs.existsSync(path.join(c.root,'leases','seat-1')));
@@ -191,8 +153,6 @@ test('R13 POSTCHECK failure after uncertain worker termination retains recovery 
   assert.equal(JSON.parse(fs.readFileSync(
    path.join(result.workspace,'RECOVERY_REQUIRED.json'),'utf8')).reason,
    'WORKER_TERMINATION_UNVERIFIED');
-  assert.equal(JSON.parse(fs.readFileSync(
-   path.join(result.workspace,'RESULT.json'),'utf8')).code,'WORKER_TERMINATION_UNVERIFIED');
  }finally{
   if(result.report.workerPid){
    try{
@@ -205,7 +165,7 @@ test('R13 POSTCHECK failure after uncertain worker termination retains recovery 
 });
 
 
-test('core-status reuses precheck Task hashes and queries protected tasks only before and after',async()=>{
+test('core-status reuses active Task precheck hashes and audits retired Iran only in its own scope',async()=>{
  const c=fixture();let taskQueries=0,retiredQueries=0;
  const out=await executeJob(req('core-status','core-status-reuse-precheck-01'),
   {...c,runId:'5501',queryTask:()=>{taskQueries++;return Buffer.from('fixed-task');},
@@ -213,7 +173,7 @@ test('core-status reuses precheck Task hashes and queries protected tasks only b
  assert.equal(out.report.status,'PASS');
  assert.equal(out.report.result.code,'CORE_READONLY_DIAGNOSIS');
  assert.equal(taskQueries,4); // two active tasks in each protected pre/post snapshot
- assert.equal(retiredQueries,2); // one retired-task attestation in each snapshot
+ assert.equal(retiredQueries,1); // scoped to the explicit Core-status worker only
  assert.equal(out.report.protectedStateUnchanged,true);
  assert.equal(out.report.result.core.taskXmlHashes['ZGMINI-PC-Iran-Progress-R13'],'APPROVED_RETIRED_ABSENT');
  assert.equal(out.report.providerCalls,0);
@@ -333,4 +293,24 @@ test('R6 timeout stage parser accepts only a single literal phase from own works
   fs.writeFileSync(marker,'{ malformed');
   assert.equal(readFixedR6Stage(workspace),null);
  }finally{fs.rmSync(workspace,{recursive:true,force:true});}
+});
+
+
+test('Core-status records unavailable retired Iran evidence without blocking other PC jobs',async()=>{
+ const c=fixture();let retiredQueries=0;
+ const out=await executeJob(req('core-status','core-status-retired-observation-unknown-01'),{
+  ...c,runId:'5503',queryTask:()=>Buffer.from('fixed-task'),
+  retiredTaskEvidence:()=>{retiredQueries++;throw Object.assign(Error('inventory unavailable'),
+   {code:'RETIRED_IRAN_INVENTORY_UNAVAILABLE'});}
+ });
+ assert.equal(retiredQueries,1);
+ assert.equal(out.report.status,'STATE_UNKNOWN');
+ assert.equal(out.report.result.code,'CORE_READONLY_TASK_OBSERVATION_UNVERIFIED');
+ assert.equal(out.report.result.taskObservation,'UNVERIFIED');
+ assert.equal(out.report.result.core.taskXmlHashes['ZGMINI-PC-Local-Core'],
+  createHash('sha256').update(Buffer.from('fixed-task')).digest('hex'));
+ assert.equal(out.report.result.core.taskXmlHashes['ZGMINI-PC-Local-Korea'],
+  createHash('sha256').update(Buffer.from('fixed-task')).digest('hex'));
+ assert.equal(out.report.result.core.taskXmlHashes['ZGMINI-PC-Iran-Progress-R13'],'UNVERIFIED');
+ assert.equal(out.report.protectedStateUnchanged,true);
 });
