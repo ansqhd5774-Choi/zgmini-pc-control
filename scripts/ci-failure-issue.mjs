@@ -26,18 +26,20 @@ const PUBLIC_WORKFLOW_PATHS=Object.freeze({
 });
 const exactPublicRepo=r=>r?.id===PUBLIC_REPO_ID&&r.full_name===REPO&&
  r.private===false&&r.owner?.id===327938088;
-function publicRunIdentity(run,{requireActorAndBranch=true}={}){
+function publicRunRepositoryIdentity(run){
  return exactPublicRepo(run?.repository)&&exactPublicRepo(run?.head_repository)&&
-   goodId(run.workflow_id)&&PUBLIC_WORKFLOW_PATHS[run.name]===run.path&&
-   (!requireActorAndBranch||
-    (goodId(run.actor?.id)&&typeof run.actor.login==='string'&&run.actor.login.trim().length>0&&
-     typeof run.head_branch==='string'&&run.head_branch.trim().length>0));
+   goodId(run.workflow_id)&&PUBLIC_WORKFLOW_PATHS[run.name]===run.path;
+}
+function publicRunIdentity(run){
+ return publicRunRepositoryIdentity(run)&&
+   goodId(run.actor?.id)&&typeof run.actor.login==='string'&&run.actor.login.trim().length>0&&
+   typeof run.head_branch==='string'&&run.head_branch.trim().length>0;
 }
 async function verifyPublicRun(request,run){
  // Read the exact attempt, not the latest run (a rerun may have started).
  const actual=await request('actions/runs/'+run.id+'/attempts/'+run.run_attempt);
  const nativeWriterB=run.name==='ZGMINI CI Native Writer B Receiver Admission';
- if(!publicRunIdentity(actual,{requireActorAndBranch:!nativeWriterB})||
+ if(!(nativeWriterB?publicRunRepositoryIdentity(actual):publicRunIdentity(actual))||
     (!nativeWriterB&&
      (actual.actor?.id!==run.actor?.id||actual.actor?.login!==run.actor?.login||
       actual.head_branch!==run.head_branch))||
