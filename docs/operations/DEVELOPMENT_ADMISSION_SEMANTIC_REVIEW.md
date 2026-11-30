@@ -140,6 +140,12 @@ These two Jobs change the inventory denominator, not the existing Private-only o
 
 “Read-only” in these workflows describes the operating-PC/data effect, not zero writes to GitHub. The host inventory, volume identity and process inventory paths use `uploadResultPairAtomic` to create a sanitized JSON/TXT evidence pair in the repository and may post a bounded Issue comment. This explains their explicit `contents: write` / `issues: write` permissions. Their PC effect counters remain `operationalWrites=0`, `providerCalls=0`, `d1Writes=0`; this is not a claim that the GitHub evidence publication is write-free. Preserve the distinction in future reports and permission reviews.
 
+### P3 — Intake completion observer only accepts PRs targeting Main
+
+The Public Intake Regression Completion Observer now filters the `workflow_run` source PR before running its read-only verifier: the associated PR base must be `main`, and both base and head repositories must be the fixed control repository. This prevents reverse Main-to-role-branch PRs from invoking a verifier that intentionally accepts only Main-target PRs. The Node verifier still independently requires exactly one PR binding, matching head SHA and the Main base; its fail-closed evidence checks are unchanged.
+
+Negative-contract regression pins these three workflow-level conditions. No approval, publication, execution, self-hosted route or operational-write authority is added.
+
 ### P2 negative-contract coverage
 
 A dedicated Hosted regression now enumerates the current Mixed Job blocks and verifies the per-Job Private/Public split, exact Owner or Bot provenance pins, absence of PR-trigger admission, and the two special source validators. The Public Event Negative Contract CI watches all Workflow YAML changes and the validator/test paths. This is source-level admission parity; it does not simulate self-hosted execution or replace a future exact per-effect acceptance test.
