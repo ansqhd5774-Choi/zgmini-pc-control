@@ -88,6 +88,27 @@ maintenance CAS observer must PASS both before and after the bundle preimage rea
 The receipt never grants installation authority and does not perform Guardian,
 ACL, Task, Writer, Provider, DB or D1 changes.
 
+## Minimizing operating Runner use
+
+The `pc-independent-cas-refresh-preflight.yml` workflow is split by effect:
+- The self-hosted Windows job is limited to checking out the pinned source and
+  reading the installed 16-module/INSTALL/Watchdog/ACL preimage. It has
+  `contents: read` only and a five-minute hard timeout.
+- The job exports only the bounded preflight JSON (maximum 64 KiB) as a
+  base64 job output. The transfer contains the validated read-only preimage,
+  not credentials or an install approval.
+- Source hash expansion, GitHub CLI lookup, deduplication and Issue comment
+  delivery run on an ephemeral `ubuntu-24.04` hosted job with
+  `issues: write` permission and a three-minute timeout.
+- The hosted reporter checks out the exact same event SHA and verifies the
+  reported source SHA before posting. The self-hosted job cannot write Issues.
+
+This keeps the installed-state read on the machine where that state exists,
+while moving all GitHub/network reporting work off the operating PC. There is
+no schedule or retry loop; the workflow remains owner-issue-triggered and the
+preflight concurrency group remains single-flight. The final apply-time CAS
+and separate installation approval are unchanged.
+
 The read-only receipt is evidence only and is not an installation approval.
 The refresh apply path requires a separate Owner-approved
 `ZGMINI_INDEPENDENT_CAS_INSTALL_V1` artifact with
