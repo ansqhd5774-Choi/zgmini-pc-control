@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 const sha=b=>createHash('sha256').update(b).digest('hex');
 export const independentCasFiles=Object.freeze([
+ 'tools/independent-cas-bundle-verifier.mjs',
  'tools/independent-cas-contract.mjs',
  'tools/independent-cas-installed-bytes.mjs',
  'tools/independent-cas-projection.mjs',

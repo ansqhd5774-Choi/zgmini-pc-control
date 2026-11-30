@@ -67,7 +67,7 @@ test('nested install policy is required and top-level scope cannot activate runt
 
 const validInstalled=policy=>({scope:'RUNNER_RECOVERY_AND_MAINTENANCE_HANDOFF_V1',sha256:'a'.repeat(64),startupSha256:'b'.repeat(64),priorStartupSha256:'c'.repeat(64),approvedTargetSourceSha:'d'.repeat(40),standby:{mode:'ACTIVE_1_STANDBY_2',approved:true},independentCasPolicy:policy});
 const validPolicy=()=>{const bundleManifest={schema:'ZGMINI_INDEPENDENT_CAS_BUNDLE_V1',files:independentCasFiles.map(path=>({path,sha256:'b'.repeat(64)}))};return {schema:'ZGMINI_INDEPENDENT_CAS_WATCHDOG_POLICY_V1',scope:'INDEPENDENT_CAS_READONLY_V1',enabled:true,repository:'ansqhd5774-Choi/zgmini-pc-control',repositoryId:1442936296,ownerId:327938088,bundleManifest,bundleManifestSha256:createHash('sha256').update(Buffer.from(JSON.stringify(bundleManifest))).digest('hex'),receiptPathAclSha256:'c'.repeat(64)}};
-test('exact nested policy on the real Watchdog INSTALL shape passes schema validation but remains blocked off host',async()=>{const result=await pollIndependentCasReadOnly({installed:validInstalled(validPolicy())});assert.equal(result.status,'BLOCKED');assert.equal(result.code,'NOT_WATCHDOG_HOST');assert.equal(result.executionAuthorized,false);});
+test('exact nested policy on the real Watchdog INSTALL shape remains blocked in Actions',async()=>{const prior=process.env.GITHUB_ACTIONS;try{process.env.GITHUB_ACTIONS='true';const result=await pollIndependentCasReadOnly({installed:validInstalled(validPolicy())});assert.equal(result.status,'BLOCKED');assert.equal(result.code,'NOT_WATCHDOG_HOST');assert.equal(result.executionAuthorized,false);}finally{if(prior===undefined)delete process.env.GITHUB_ACTIONS;else process.env.GITHUB_ACTIONS=prior;}});
 test('maintenance manifest schema is not accepted as the Watchdog INSTALL file',async()=>{const result=await pollIndependentCasReadOnly({installed:{...validInstalled(validPolicy()),schema:'ZGMINI_PC_MAINTENANCE_INSTALL_V1',scope:'RUNNER_RECOVERY_ONLY'}});assert.equal(result.status,'IDLE');assert.equal(result.code,'INDEPENDENT_CAS_NOT_INSTALLED');});
 test('unknown installed policy fields cannot activate independent CAS',async()=>{const policy={...validPolicy(),allowExecution:true};const result=await pollIndependentCasReadOnly({installed:validInstalled(policy)});assert.equal(result.status,'IDLE');assert.equal(result.code,'INDEPENDENT_CAS_NOT_INSTALLED');});
 test('wrong owner or repository pin cannot activate independent CAS',async()=>{for(const patch of [{ownerId:1},{repositoryId:1},{repository:'other/repo'},{scope:'WRITE'},{enabled:false}]){const result=await pollIndependentCasReadOnly({installed:validInstalled({...validPolicy(),...patch})});assert.equal(result.code,'INDEPENDENT_CAS_NOT_INSTALLED');}});
@@ -89,7 +89,7 @@ test('watchdog verifies the pinned CAS bundle before dynamically loading CAS mod
  assert.equal(source.includes("import {pollIndependentCasReadOnly} from './independent-cas-watchdog-runtime.mjs';"),false);
  const scope=source.indexOf("installed.independentCasPolicy?.scope!=='INDEPENDENT_CAS_READONLY_V1'");
  const gate=source.indexOf('verifyIndependentCasBundleBeforeImport(policy)');
- const load=source.indexOf("await import('./independent-cas-watchdog-runtime.mjs')");
+ const load=source.indexOf("await import(pathToFileURL(path.join(control,'tools/independent-cas-watchdog-runtime.mjs')).href)");
  assert.ok(scope>=0&&gate>scope&&load>gate);
 });
 

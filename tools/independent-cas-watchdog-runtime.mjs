@@ -80,6 +80,7 @@ const RECEIPT_TRUSTED_PATHS=Object.freeze([
 export function readTrustedReceiptAclDigest({run=execFileSync}={}){
  try{
   const script=String.raw`$ErrorActionPreference='Stop'
+Import-Module 'C:/Windows/System32/WindowsPowerShell/v1.0/Modules/Microsoft.PowerShell.Security/Microsoft.PowerShell.Security.psd1' -ErrorAction Stop
 $paths=@('E:/ZGmini','E:/ZGmini/automation','E:/ZGmini/automation/pc-watchdog','E:/ZGmini/automation/pc-watchdog/independent-cas-receipts')
 $rows=@(foreach($p in $paths){
   $item=Get-Item -LiteralPath $p -Force
@@ -90,7 +91,7 @@ $rows=@(foreach($p in $paths){
 ConvertTo-Json -InputObject $rows -Compress`;
   const raw=run('C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe',
    ['-NoProfile','-NonInteractive','-Command',script],
-   {encoding:'utf8',windowsHide:true,timeout:10000,maxBuffer:32768});
+   {encoding:'utf8',windowsHide:true,timeout:10000,maxBuffer:32768,stdio:['ignore','pipe','ignore']});
   if(typeof raw!=='string'||Buffer.byteLength(raw)>32768)return {status:'UNKNOWN',code:'RECEIPT_ACL_READ_INVALID'};
   const rows=JSON.parse(raw);
   if(!Array.isArray(rows)||rows.length!==RECEIPT_TRUSTED_PATHS.length)return {status:'UNKNOWN',code:'RECEIPT_ACL_CHAIN_INCOMPLETE'};

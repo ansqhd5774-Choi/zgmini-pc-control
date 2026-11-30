@@ -32,6 +32,7 @@ const safeCode=x=>/^[A-Z][A-Z0-9_]{2,100}$/.test(String(x??''))?String(x):'HANDO
 
 const sha=b=>createHash('sha256').update(b).digest('hex');
 export const independentCasBundleFiles=Object.freeze([
+ 'tools/independent-cas-bundle-verifier.mjs',
  'tools/independent-cas-contract.mjs',
  'tools/independent-cas-installed-bytes.mjs',
  'tools/independent-cas-projection.mjs',
@@ -707,7 +708,7 @@ export async function main(){
     });
     return;
    }
-   const {pollIndependentCasReadOnly}=await import('./independent-cas-watchdog-runtime.mjs');
+   const {pollIndependentCasReadOnly}=await import(pathToFileURL(path.join(control,'tools/independent-cas-watchdog-runtime.mjs')).href);
    const result=await pollIndependentCasReadOnly({installed,isAlive:alive});
    write(path.join(home,'INDEPENDENT_CAS_STATUS.json'),{
     at:new Date().toISOString(),status:result.status,code:result.code,
