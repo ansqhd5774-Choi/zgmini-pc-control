@@ -265,6 +265,7 @@ test('public Writer dispatch still needs installed exact policy and durable effe
   nativeWriterBControlSha:'d'.repeat(40),
   nativeWriterBAdapterSha256:'e'.repeat(64),installedControllerSha:'f'.repeat(40)});
  x.run.repository={...repo,private:false};
+  x.run.head_repository={...repo,private:false};
  const first=await dispatchApprovedCiEffect({policy:x.policy,requestBytes:x.bytes,ports:x.ports});
  assert.equal(first.state,'DISPATCH_ACCEPTED_NOT_EXECUTED');
  assert.equal(first.executed,false);assert.equal(x.dispatches.length,1);
