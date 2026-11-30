@@ -88,14 +88,14 @@ function startupDirectories(startupPath){
  }
  return rows;
 }
-function verifyOwnerWithCmd(target,isDirectory,spawn){
- const absolute=path.resolve(target);
- const command='dir /a /q /-c "'+absolute.replace(/"/g,'""')+'"';
+function verifyOwnerWithCmd(target,spawn){
+ const absolute=path.resolve(target),parent=path.dirname(absolute);
+ const command='dir /a /q /-c "'+parent.replace(/"/g,'""')+'"';
  const output=spawn('C:/Windows/System32/cmd.exe',['/d','/c',command],{
   encoding:'utf8',windowsHide:true,timeout:10000,maxBuffer:32768
  });
  if(typeof output!=='string')throw Error('ACL_OWNER_OUTPUT_UNAVAILABLE');
- const suffix=baseline.principals.operator+' '+(isDirectory?'.':path.basename(absolute));
+ const suffix=baseline.principals.operator+' '+path.basename(absolute);
  const found=output.split(/\r?\n/).some(line=>line.trimEnd().endsWith(suffix));
  if(!found)throw Error('ACL_OWNER_POLICY_MISMATCH');
  return {path:absolute,ownerSid:baseline.ownerScope.ownerSid};
@@ -183,7 +183,7 @@ export function inspectApprovedMaintenanceAcl({
   const owners=ownerTargets.map(target=>{
    const stat=io.lstatSync(target);
    if(stat.isSymbolicLink()||(!stat.isDirectory()&&!stat.isFile()))throw Error('ACL_OWNER_TARGET_TYPE_INVALID');
-   return verifyOwnerWithCmd(target,stat.isDirectory(),spawn);
+   return verifyOwnerWithCmd(target,spawn);
   });
   const fingerprint=buildFingerprint(treeRows,{
    boundary:baseline.rules.zgminiBoundary.aces,startup:startupRows,owners
