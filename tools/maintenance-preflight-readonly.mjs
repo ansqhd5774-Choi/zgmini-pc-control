@@ -10,7 +10,7 @@ const sha40=v=>typeof v==='string'&&/^[a-f0-9]{40}$/.test(v);
 const sha64=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
 const root='E:/ZGmini/automation/pc-maintenance';
 const approvedInstalledSourceSha='e588d2f42e49d5cad734ce6137ada510387810d4';
-const approvedTargetSourceSha='f54118651c7e404e87261379c28de5294edc2b46';
+const approvedTargetSourceSha='21854e1a250f3b4795b20d1fdf00b5da0296da30';
 const approvedPriorWorkflowBlobSha='096ed86c8ce75bc5a3a71d638ea57606d6b1d820';
 
 
@@ -262,6 +262,17 @@ const approvedHandoffSourceHashes=Object.freeze({
  'tools/maintenance-ancestry.vbs':'0af210b7003347a6c0ee6dcde20c1e74ecb3a8cbcfc9a9a6667702c7d794c516',
  'tools/source-bundle-register.mjs':'af31ab1f6a159aa1d8467d2585eb16750e8a1a293f9ecfb90b85c388d8640d70',
  'tools/bootstrap-maintenance.mjs':'6b8eba1982b74a344138fa856066e9eba2bad9fc8f6dcfedcc3ef56d788ff1ac',
+ 'tools/handoff-maintenance.mjs':'af1258f88740183e6a66a99e47e8eb462e9b77ba41265ee6f07dcd4a14455245'
+});
+const approvedPriorHandoffSourceHashes=Object.freeze({
+ 'tools/maintenance-contract.mjs':'527e71e20c8f12d4698a9b8aa04e9748b74bceaf615f24a775f4f904ca03aa74',
+ 'tools/maintenance-apply.mjs':'cf0d9c82fa25c343c0d540b6c432c3e6d090c9924474851c22c277867d841096',
+ 'tools/maintenance-agent.mjs':'0a80b485ddd9d1d78995a38759233b3c60b9273dc5ab37a0e5bf1e47fc350d34',
+ 'tools/maintenance-lock.mjs':'d53be9486c2c86c816969cc80a3f1c97623f2ee10aae6882ae9fc7ed4dc5fecd',
+ 'tools/update.mjs':'8b46919994b8b2758be9fd83c35f6155b5625b17d6e3a922200fa5a7375bdc04',
+ 'tools/maintenance-ancestry.vbs':'0af210b7003347a6c0ee6dcde20c1e74ecb3a8cbcfc9a9a6667702c7d794c516',
+ 'tools/source-bundle-register.mjs':'af31ab1f6a159aa1d8467d2585eb16750e8a1a293f9ecfb90b85c388d8640d70',
+ 'tools/bootstrap-maintenance.mjs':'6b8eba1982b74a344138fa856066e9eba2bad9fc8f6dcfedcc3ef56d788ff1ac',
  'tools/handoff-maintenance.mjs':'e58528d27aa529d8dfea4f4fe8352a644590617ba9fda66630c21fc3a70244b4'
 });
 const approvedPriorControllerBPolicy=Object.freeze({...approvedControllerBPolicy,workflowBlobSha:approvedPriorWorkflowBlobSha});
@@ -342,8 +353,9 @@ export function inspectPreHandoff({
   const samePriorPolicy=priorPolicy&&Object.keys(approvedPriorControllerBPolicy).length===Object.keys(priorPolicy).length
    &&Object.entries(approvedPriorControllerBPolicy).every(([key,value])=>priorPolicy[key]===value);
   const priorFiles=priorApproval?.files;
-  const samePriorFiles=priorFiles&&Object.keys(priorFiles).length===approvalKeys.length
-   &&approvalKeys.every(rel=>priorFiles[rel]===approvedHandoffSourceHashes[rel]);
+  const priorApprovalKeys=Object.keys(approvedPriorHandoffSourceHashes);
+  const samePriorFiles=priorFiles&&Object.keys(priorFiles).length===priorApprovalKeys.length
+   &&priorApprovalKeys.every(rel=>priorFiles[rel]===approvedPriorHandoffSourceHashes[rel]);
   if(priorApproval?.schema!=='ZGMINI_MAINTENANCE_HANDOFF_V2'||priorApproval.approved!==true
    ||priorApproval.targetSha!==approvedInstalledSourceSha||!samePriorPolicy||!samePriorFiles
    ||!checkoutFileMatchesHeadBlob(git,priorApprovalPath,priorApprovalBytes))

@@ -3,6 +3,7 @@
 import fs from 'node:fs';import path from 'node:path';import {createHash,randomUUID} from 'node:crypto';
 import {installedControllerBPolicy} from './maintenance-contract.mjs';
 import {execFileSync} from 'node:child_process';import {fileURLToPath,pathToFileURL} from 'node:url';
+import {acquireMaintenanceLock} from './maintenance-lock.mjs';
 const root='E:/ZGmini/automation/pc-maintenance';
 const repo=path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 // The initial handoff grows an approved six-file receiver to seven files.
@@ -151,6 +152,85 @@ export function requireDirectInstalledFiles(installRoot,relFiles,io=fs){
   need(file.isFile()&&!file.isSymbolicLink()&&file.nlink===1,'HANDOFF_PATH_ALIAS');
  }
 }
+// The approved handoff must prove that every backup copy actually reached
+// disk and remained byte-identical BEFORE the first installed runtime write.
+// A digest recorded from the source bytes alone is not a verified backup.
+export function verifyHandoffBackupSnapshot(backupPath,expectedSnapshot,io=fs){
+ try{
+  const required=[...nextRuntimeFiles,'MAINTENANCE_INSTALL.json','startup.vbs'];
+  need(expectedSnapshot&&typeof expectedSnapshot==='object'&&!Array.isArray(expectedSnapshot)
+   &&Object.keys(expectedSnapshot).length===required.length
+   &&required.every(rel=>/^[a-f0-9]{64}$/.test(expectedSnapshot[rel]??''))
+   &&Object.keys(expectedSnapshot).every(rel=>required.includes(rel)),
+   'HANDOFF_BACKUP_SNAPSHOT_SCHEMA_INVALID');
+  requireDirectInstalledFiles(backupPath,['SNAPSHOT.json',...required],io);
+  const snapshotPath=path.join(backupPath,'SNAPSHOT.json');
+  const snapshotStat=io.lstatSync(snapshotPath);
+  need(snapshotStat.isFile()&&snapshotStat.size>0&&snapshotStat.size<=131072,
+   'HANDOFF_BACKUP_SNAPSHOT_INVALID');
+  const snapshotBytes=io.readFileSync(snapshotPath);
+  need(snapshotBytes.length===snapshotStat.size,'HANDOFF_BACKUP_SNAPSHOT_DRIFT');
+  const recorded=JSON.parse(snapshotBytes.toString('utf8'));
+  need(recorded&&typeof recorded==='object'&&!Array.isArray(recorded)
+   &&Object.keys(recorded).length===required.length
+   &&required.every(rel=>recorded[rel]===expectedSnapshot[rel])
+   &&Object.keys(recorded).every(rel=>required.includes(rel)),
+   'HANDOFF_BACKUP_SNAPSHOT_MISMATCH');
+  const firstReads=new Map();
+  for(const rel of required){
+   requireDirectInstalledFiles(backupPath,[rel],io);
+   const file=path.join(backupPath,rel),stat=io.lstatSync(file);
+   need(stat.isFile()&&!stat.isSymbolicLink()&&stat.size>0&&stat.size<=16777216,
+    'HANDOFF_BACKUP_FILE_INVALID');
+   const bytes=io.readFileSync(file);
+   need(bytes.length===stat.size&&sha(bytes)===expectedSnapshot[rel],
+    'HANDOFF_BACKUP_FILE_MISMATCH');
+   firstReads.set(rel,bytes);
+  }
+  for(const [rel,priorBytes] of firstReads){
+   requireDirectInstalledFiles(backupPath,[rel],io);
+   const file=path.join(backupPath,rel),stat=io.lstatSync(file),bytes=io.readFileSync(file);
+   need(bytes.length===stat.size&&bytes.equals(priorBytes),
+    'HANDOFF_BACKUP_CHANGED_DURING_VERIFY');
+  }
+  requireDirectInstalledFiles(backupPath,['SNAPSHOT.json'],io);
+  const finalStat=io.lstatSync(snapshotPath);
+  need(finalStat.size===snapshotBytes.length
+   &&io.readFileSync(snapshotPath).equals(snapshotBytes),
+   'HANDOFF_BACKUP_SNAPSHOT_CHANGED_DURING_VERIFY');
+  return true;
+ }catch{return false;}
+}
+// A failed pre-write backup check happens after the prior Receiver is stopped.
+// Persist an explicit recovery receipt and retain the independent install lane;
+// never return a generic exception that loses the fact the old Receiver is down.
+export function prewriteBackupFailureReceipt({targetSha,installedShaBefore,backup,cause}={}){
+ const safeCause=typeof cause==='string'&&/^[A-Z][A-Z0-9_]{1,79}$/.test(cause)
+  ?cause:'BACKUP_VERIFICATION_UNKNOWN';
+ return {
+  schema:'ZGMINI_MAINTENANCE_HANDOFF_RESULT_V1',
+  targetSha,installedShaBefore,status:'RECOVERY_REQUIRED',
+  code:'HANDOFF_BACKUP_NOT_VERIFIED',
+  recoveryState:'PRIOR_RECEIVER_STOPPED_BACKUP_NOT_PROVEN',
+  backup,backupFailure:safeCause
+ };
+}
+export function persistPrewriteBackupFailure({
+ root,record,targetSha,installedShaBefore,backup,cause,io=fs
+}={}){
+ const failure=prewriteBackupFailureReceipt({targetSha,installedShaBefore,backup,cause});
+ try{
+  const recoveryGuard=acquireMaintenanceLock(root,'controller-install');
+  recoveryGuard.holdForRecovery();
+  failure.controllerInstallRecovery='HELD';
+ }catch{failure.controllerInstallRecovery='NOT_CONFIRMED';}
+ try{
+  io.writeFileSync(record,JSON.stringify({...failure,at:new Date().toISOString()},null,2),{flag:'wx'});
+  failure.journalPersisted=true;
+ }catch{failure.journalPersisted=false;}
+ return failure;
+}
+
 // Old handoff journals are immutable operational evidence. A crashed or
 // unverified handoff cannot be silently superseded by a different target SHA.
 export function requireNoUnfinishedHandoff(installRoot,io=fs){
@@ -379,15 +459,22 @@ export async function main(args=process.argv.slice(2)){
  }
  requirePriorStopped(priorOwner);
  // Exact byte snapshots; recovery restores only these approved maintenance files.
- fs.mkdirSync(backup,{recursive:true});
  const snapshot={};
- for(const rel of [...installedRuntimeFiles,'MAINTENANCE_INSTALL.json']){
-  const b=fs.readFileSync(path.join(root,rel)),dest=path.join(backup,rel);
-  fs.mkdirSync(path.dirname(dest),{recursive:true});fs.writeFileSync(dest,b,{flag:'wx'});snapshot[rel]=sha(b);
+ try{
+  fs.mkdirSync(backup,{recursive:true});
+  for(const rel of [...installedRuntimeFiles,'MAINTENANCE_INSTALL.json']){
+   const b=fs.readFileSync(path.join(root,rel)),dest=path.join(backup,rel);
+   fs.mkdirSync(path.dirname(dest),{recursive:true});fs.writeFileSync(dest,b,{flag:'wx'});snapshot[rel]=sha(b);
+  }
+  requireOriginalStartupBytes(before,fs.readFileSync(startup));
+  fs.writeFileSync(backup+'/startup.vbs',oldStartup,{flag:'wx'});snapshot['startup.vbs']=sha(oldStartup);
+  fs.writeFileSync(backup+'/SNAPSHOT.json',JSON.stringify(snapshot,null,2),{flag:'wx'});
+  need(verifyHandoffBackupSnapshot(backup,snapshot),'HANDOFF_BACKUP_NOT_VERIFIED');
+ }catch(error){
+  return persistPrewriteBackupFailure({root,record,targetSha:target,
+   installedShaBefore:before.sourceSha,backup,
+   cause:error?.code??'HANDOFF_BACKUP_NOT_VERIFIED'});
  }
- requireOriginalStartupBytes(before,fs.readFileSync(startup));
- fs.writeFileSync(backup+'/startup.vbs',oldStartup,{flag:'wx'});snapshot['startup.vbs']=sha(oldStartup);
- fs.writeFileSync(backup+'/SNAPSHOT.json',JSON.stringify(snapshot,null,2),{flag:'wx'});
  const result={schema:'ZGMINI_MAINTENANCE_HANDOFF_RESULT_V1',targetSha:target,installedShaBefore:before.sourceSha,status:'RUNNING',backup};
  const persist=()=>fs.writeFileSync(record,JSON.stringify({...result,at:new Date().toISOString()},null,2));persist();
  let reservation=null,sharedGuard=null,startupInvoked=false;
