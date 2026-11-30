@@ -38,8 +38,9 @@ export function validatePublicOwnerProvenance(event,env){
       run?.head_branch!=='main')
       fail('PUBLIC_OWNER_RUN_PROVENANCE_STOP');
   }else if(env.GITHUB_EVENT_NAME==='issues'){
-    if(sender?.login!==HANDOFF_OWNER||sender?.id!==327938088||
-      event.issue?.user?.login!==HANDOFF_OWNER||event.issue?.user?.id!==327938088)
+    if(sender?.login!==HANDOFF_OWNER||sender?.id!==327938088)
+      fail('PUBLIC_OWNER_SENDER_STOP');
+    if(event.issue?.user?.login!==HANDOFF_OWNER||event.issue?.user?.id!==327938088)
       fail('PUBLIC_OWNER_ISSUE_PROVENANCE_STOP');
   }else if(env.GITHUB_EVENT_NAME==='issue_comment'){
     // Owner comments on bot-created handoff Issues are valid; authenticate
@@ -104,7 +105,7 @@ export function validateFailureIntakeFollowup(event,env,job){
     run.head_repository?.owner?.id!==327938088||run.conclusion==='skipped'||
     !Number.isSafeInteger(run.id)||run.id<1||!Number.isSafeInteger(run.run_attempt)||
     run.run_attempt<1||run.run_attempt>999||!Number.isFinite(Date.parse(run.created_at))||
-    (source==='ZGMINI Approved Writer B Source Overlay Once'&&
+    (source?.name==='ZGMINI Approved Writer B Source Overlay Once'&&
       (run.run_attempt!==1||run.head_branch!=='main'||!/^[a-f0-9]{40}$/.test(run.head_sha??''))))
     fail('FAILURE_INTAKE_EVENT_STOP');
 }
