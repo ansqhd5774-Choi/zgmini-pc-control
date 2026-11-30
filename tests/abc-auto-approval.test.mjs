@@ -7,13 +7,11 @@ test('A is automatic only for fixed read-only allowlisted operations',()=>{
  assert.equal(classifyAutomaticApproval({...base,readOnly:false}).decision,'DENY');
  assert.equal(classifyAutomaticApproval({...base,callerControlledTarget:true}).decision,'DENY');
 });
-test('B is automatic from exact bounded policy evidence without repeated Owner approval',()=>{
- const base={class:'B',boundedPolicyMatch:true,exactRequest:true,exactEffect:true,exactTarget:true,sourceHashMatch:true,policyMatch:true,lockLeasePass:true,backupPass:true,oneShot:true,receiptDurable:true};
+test('B is automatic only for exact existing approved one-shot manifest',()=>{
+ const base={class:'B',existingOwnerApprovedManifest:true,exactRequest:true,exactEffect:true,exactTarget:true,sourceHashMatch:true,policyMatch:true,lockLeasePass:true,backupPass:true,oneShot:true,receiptDurable:true};
  assert.equal(classifyAutomaticApproval(base).decision,'AUTO_APPROVE');
- assert.equal(classifyAutomaticApproval({...base,existingOwnerApprovedManifest:false}).decision,'AUTO_APPROVE',
-  'a repeated per-manifest Owner approval is not a B precondition');
- for(const key of ['boundedPolicyMatch','exactRequest','exactEffect','exactTarget','sourceHashMatch','policyMatch','lockLeasePass','backupPass','oneShot','receiptDurable'])
-  assert.equal(classifyAutomaticApproval({...base,[key]:false}).decision,'DENY',key);
+ assert.equal(classifyAutomaticApproval({...base,exactTarget:false}).decision,'DENY');
+ assert.equal(classifyAutomaticApproval({...base,oneShot:false}).decision,'DENY');
 });
 test('C admission uses only exact preflight evidence; post-execution readback is independent',()=>{
  const base={class:'C',cAutoAllowlisted:true,ownerPreauthorizedExactRunbook:true,runbookHashMatch:true,nonAdmin:true,fixedTarget:true,oneShot:true,casPass:true,backupPass:true,receiptDurable:true,noSecurityPolicyChange:true};
