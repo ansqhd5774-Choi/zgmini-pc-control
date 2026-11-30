@@ -1,0 +1,35 @@
+name: Public Intake Regression Completion Observer
+on:
+  workflow_run:
+    workflows: ['Intake focused regression']
+    types: [completed]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  observe:
+    if: >-
+      github.repository == 'ansqhd5774-Choi/zgmini-pc-control' &&
+      github.event.repository.id == 1442936296 &&
+      github.event.repository.private == false &&
+      github.event.repository.owner.id == 327938088 &&
+      github.event.workflow_run.workflow_id == 434245006 &&
+      github.event.workflow_run.path == '.github/workflows/intake-focused-regression.yml' &&
+      github.event.workflow_run.head_repository.id == 1442936296 &&
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Observe exact Intake regression completion without operational writes
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node ci-approval/public-completed-run-observe.mjs
