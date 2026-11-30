@@ -143,16 +143,16 @@ Rows are appended in batches. Predicates below are extracted from the Job source
 
 ## 1st-pass Job-level results
 
-The matrix contains **97 Job rows across all 78 current workflow files**.
+The matrix contains **99 Job rows across all 80 current workflow files**.
 
 | Initial group | Jobs | Interpretation |
 |---|---:|---|
-| No Private predicate | 16 | No `repository.private == true` condition; each Job still follows its own trigger and identity checks. |
+| No `repository.private` predicate | 17 | Neither `repository.private == true` nor `repository.private == false` appears in the Job block; trigger/dependency admission still applies. |
 | Private-only | 16 | Specific host/effect paths; keep restricted unless separately approved. |
 | Mixed Private/Public | 35 | Public path exists in addition to legacy Private route; verify validator parity and effect scope. |
-| Public guard | 33 | Public-only admission guard; not necessarily a self-hosted route. |
+| Public guard | 31 | Explicit `repository.private == false` guard; not necessarily a self-hosted route. |
 
-| **Total** | **100** | Canonical Main inventory regression; matrix parity test checks each row. |
+| **Total** | **99** | Canonical Main inventory snapshot; 99 rows are listed. Hosted-row drift remains advisory. |
 
 ### Private-only self-hosted review queue (16 Jobs)
 
@@ -213,7 +213,7 @@ Baseline: `6453c541d1bcd2a85d54b4582f517d6120990f98`.
 - Private-only Jobs: **16**.
 - Mixed Private/Public Jobs: **35**.
 - Public-guard Jobs: **31**.
-- Jobs with no Private predicate: **15**.
+- Jobs with no `repository.private == true` predicate: **48** (31 Public-guard plus 17 without either Private predicate).
 
 The canonical assertions live in `tests/public-migration-job-inventory.test.mjs`. The matrix includes one row for every current Main Job, including the Provider Flags source CI, Public Migration audit workflow, Inflation19 Writer Source A Public Owner source CI, and Public Event Negative Contract CI. PR #4921 removed the retired Wide Scout monitoring suite; its removed workflow/Job rows are not part of this baseline.
 
