@@ -136,7 +136,9 @@ test('current Main migration baseline includes every workflow and every top-leve
       row.privacyClass === 'no-private-predicate').length
   };
   console.log('PUBLIC_MIGRATION_JOB_INVENTORY=' + JSON.stringify({summary, inventory}));
-  assert.ok(names.length > 0 && names.every(name=>parseJobBlocks(read(name),name).length>0), 'every actual workflow must have parsed Jobs');
+  assert.equal(names.length, 78, 'current Main workflow baseline changed; re-audit the complete inventory');
+  assert.equal(inventory.length, 97, 'current Main top-level Job baseline changed; re-audit the complete inventory');
+  assert.ok(names.every(name=>parseJobBlocks(read(name),name).length>0), 'every actual workflow must have parsed Jobs');
   assert.equal(new Set(inventory.map(row=>row.file+'::'+row.job)).size,inventory.length,'every actual Job must be unique');
   assert.equal(privateFiles.size, 39, 'affected workflow count changed; review all affected files');
   assert.equal(rawPrivateMatches, 55, 'private predicate count changed; review all affected Jobs');
@@ -146,6 +148,8 @@ test('current Main migration baseline includes every workflow and every top-leve
     'affected Job count changed; review per-Job Private predicate duplication');
   assert.equal(privateRows.filter(row => row.privacyClass === 'private-guard-only').length, 16);
   assert.equal(privateRows.filter(row => row.privacyClass === 'private-plus-public-branch').length, 35);
+  assert.equal(inventory.filter(row => row.privacyClass === 'public-guard').length, 31);
+  assert.equal(inventory.filter(row => row.privacyClass === 'no-private-predicate').length, 15);
   assert.ok(inventory.every(row => row.runner !== 'UNDECLARED'),
     'every Job must declare a runner');
 });
@@ -184,13 +188,12 @@ test('development admission matrix matches every current Main workflow Job', () 
   }
   const result = { workflowFiles: names.length, jobs: inventory.length, matrixRows: lines.length, duplicate, missing, extra, mismatches };
   console.log('DEVELOPMENT_ADMISSION_MATRIX_AUDIT=' + JSON.stringify(result));
-  // A generated documentation snapshot is not an admission gate for new hosted source CI.
-  const protectedMissing=missing.filter(key=>source.get(key)?.selfHosted);
-  const protectedMismatches=mismatches.filter(x=>source.get(x.key)?.selfHosted);
+  // Documentation parity only: this does not grant or deny any workflow execution.
+  assert.equal(lines.length, 97, 'the current Main inventory must have one row per Job');
   assert.deepEqual(duplicate, [], 'matrix Job entries must be unique');
-  assert.deepEqual(protectedMissing, [], 'every operating Runner Job must retain its explicit admission disposition');
-  // Retired and new hosted rows remain visible in the advisory drift report above.
-  assert.deepEqual(protectedMismatches, [], 'operating Job protection must match the actual source');
+  assert.deepEqual(missing, [], 'every current Main Job must have a matrix row');
+  assert.deepEqual(extra, [], 'matrix must not retain retired or unknown Job rows');
+  assert.deepEqual(mismatches, [], 'matrix runner and Private classification must match source');
 });
 
 test('Public Event Negative Contract CI stays hosted-only and read-only', () => {
