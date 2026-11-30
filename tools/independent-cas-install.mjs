@@ -46,7 +46,9 @@ function ready(){
 export const legacyIndependentCasFiles=Object.freeze(independentCasFiles.filter(x=>x!=='tools/independent-controller-b-observation.mjs'));
 export function validateTenModuleUpgradePreimage(manifest,actualFiles,newModuleExists=false){
  const p=manifest?.independentCasPolicy,b=p?.bundleManifest;
- if(newModuleExists!==false||p?.schema!=='ZGMINI_INDEPENDENT_CAS_WATCHDOG_POLICY_V1'||
+ const policyKeys=['schema','scope','enabled','repository','repositoryId','ownerId','bundleManifest','bundleManifestSha256','receiptPathAclSha256'];
+ if(newModuleExists!==false||!p||Object.keys(p).length!==policyKeys.length||!policyKeys.every(k=>Object.hasOwn(p,k))||
+  p?.schema!=='ZGMINI_INDEPENDENT_CAS_WATCHDOG_POLICY_V1'||
   p.scope!=='INDEPENDENT_CAS_READONLY_V1'||p.enabled!==true||
   p.repository!=='ansqhd5774-Choi/zgmini-pc-control'||p.repositoryId!==1442936296||p.ownerId!==327938088||
   !b||typeof b!=='object'||Array.isArray(b)||Object.keys(b).length!==2||
@@ -63,6 +65,13 @@ export function validateTenModuleUpgradePreimage(manifest,actualFiles,newModuleE
     entry.path!==rel||!/^[a-f0-9]{64}$/.test(entry.sha256??'')||actualFiles[rel]!==entry.sha256)return false;
  }
  return true;
+}
+function samePinnedFiles(actual,expected){
+ return !!actual&&!!expected&&typeof actual==='object'&&typeof expected==='object'&&
+  !Array.isArray(actual)&&!Array.isArray(expected)&&
+  legacyIndependentCasFiles.every(rel=>actual[rel]===expected[rel])&&
+  Object.keys(actual).length===legacyIndependentCasFiles.length&&
+  Object.keys(expected).length===legacyIndependentCasFiles.length;
 }
 function readTenModuleUpgradePreimage(manifest){
  const actual={};
@@ -122,7 +131,7 @@ export async function main(args=process.argv.slice(2)){
  const upgrading=a.mode==='UPGRADE_10_TO_11';
  const upgradePreimage=upgrading?readTenModuleUpgradePreimage(before.m):null;
  if(upgrading)need(upgradePreimage.manifestSha256===a.preimageBundleManifestSha256&&
-  JSON.stringify(upgradePreimage.files)===JSON.stringify(a.preimageBundleFiles),'INSTALL_UPGRADE_PREIMAGE_CAS_MISMATCH');
+  samePinnedFiles(upgradePreimage.files,a.preimageBundleFiles),'INSTALL_UPGRADE_PREIMAGE_CAS_MISMATCH');
  need(hash(fs.readFileSync(install))===a.preimageManifestSha256&&before.m.sha256===a.preimageSourceSha256,'INSTALL_CAS_MISMATCH');
  need(readTrustedReceiptAclDigest().sha256===a.receiptPathAclSha256,'INSTALL_ACL_PIN_MISMATCH');
  const bundleManifest={schema:'ZGMINI_INDEPENDENT_CAS_BUNDLE_V1',files:independentCasFiles.map(p=>({path:p,sha256:a.files[p]}))};
@@ -154,7 +163,7 @@ export async function main(args=process.argv.slice(2)){
   fs.writeFileSync(backup+'/SNAPSHOT.json',JSON.stringify({approval:a,protectedState:before.protectedState,oldOwner:before.owner},null,2)+'\n',{flag:'wx'});
   stage='BACKUP_VERIFIED';
   need(hash(fs.readFileSync(install))===a.preimageManifestSha256&&hash(fs.readFileSync(script))===a.preimageSourceSha256&&readTrustedReceiptAclDigest().sha256===a.receiptPathAclSha256,'INSTALL_PREWRITE_CAS_MISMATCH');
-  if(upgrading){const latest=readTenModuleUpgradePreimage(load(install));need(latest.manifestSha256===a.preimageBundleManifestSha256&&JSON.stringify(latest.files)===JSON.stringify(a.preimageBundleFiles),'INSTALL_PREWRITE_BUNDLE_CAS_MISMATCH');}
+  if(upgrading){const latest=readTenModuleUpgradePreimage(load(install));need(latest.manifestSha256===a.preimageBundleManifestSha256&&samePinnedFiles(latest.files,a.preimageBundleFiles),'INSTALL_PREWRITE_BUNDLE_CAS_MISMATCH');}
   for(const d of destinations){
    const tmp=d.file+'.'+a.requestId+'.tmp';
    let previousBytes=null;
