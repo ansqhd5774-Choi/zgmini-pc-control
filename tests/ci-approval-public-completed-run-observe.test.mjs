@@ -39,7 +39,7 @@ const SOURCE_PATH='.github/workflows/controller-maintenance-source-tests.yml';
 const PIN='b6507d1efbd87b44eb1752f4ec6ec43e87260776';
 const sourceBytes=readFileSync(new URL('./fixtures/retired-controller-maintenance-source-tests.yml',import.meta.url));
 const INTAKE_PATH='.github/workflows/intake-focused-regression.yml';
-const INTAKE_PIN='1b1174d45727a83e0014f395047200d48f9c23f5';
+const INTAKE_PIN='eeb9699c18ce94993eb1d407ba1444567f49dec2';
 const intakeBytes=readFileSync(new URL('../.github/workflows/intake-focused-regression.yml',import.meta.url));
 const intakeWorkflow=()=>({type:'file',path:INTAKE_PATH,encoding:'base64',sha:INTAKE_PIN,
  content:intakeBytes.toString('base64')});
