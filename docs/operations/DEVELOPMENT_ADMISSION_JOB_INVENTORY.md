@@ -21,7 +21,7 @@ This is a **source-level Job inventory**, not permission to execute operational 
 
 ## Current measured baseline
 
-- Recursive Git tree: 81 active `.github/workflows/*.yml` files and 101 top-level Jobs, verified by the Main-hosted inventory regression.
+- Recursive Git tree: 82 active `.github/workflows/*.yml` files and 104 top-level Jobs, verified by the Main-hosted inventory regression.
 - The canonical Main-hosted inventory test confirms 39 files with `private == true`, 55 occurrences, and 51 affected Jobs: 16 Private-only and 35 mixed Private/Public. Search hits across tests and retired fixtures are not counted as blocked Jobs.
 - Main's earlier P0 ACL contract remains in force: ordinary source/Intake CI does not require a live operating-PC ACL receipt; maintenance handoff, Watchdog receipt-path and Native Writer host-proof checks remain scoped.
 - Existing remediation batches #4875–#4890 are already merged. This inventory audits current Main and must not repeat their changes.
@@ -136,6 +136,9 @@ Rows are appended in batches. Predicates below are extracted from the Job source
 | `w06-task-create-b-public-source-ci.yml` | `hosted-source` | `windows-latest` | false-only | marker present | D hosted/source or GitHub metadata | Runtime/identity guards apply only to the effect; ordinary source CI requires no PC receipt |
 | `writer-b-git-environment-diagnostics.yml` | `linux-git-environment` | `ubuntu-latest` | false-only | see validator/dependency | D hosted/source or GitHub metadata | Runtime/identity guards apply only to the effect; ordinary source CI requires no PC receipt |
 | `writer-b-git-environment-diagnostics.yml` | `windows-git-environment` | `windows-latest` | false-only | see validator/dependency | D hosted/source or GitHub metadata | Runtime/identity guards apply only to the effect; ordinary source CI requires no PC receipt |
+| `independent-cas-main-candidate-preflight.yml` | `gate` | `ubuntu-24.04` | false-only | marker present | D hosted/source or GitHub metadata | Candidate Publisher SHA and Owner policy gate; no PC access |
+| `independent-cas-main-candidate-preflight.yml` | `operator-preflight` | `[self-hosted, Windows, X64, zgmini-pc-control]` | none | see validator/dependency | effect-specific operating scope | Downstream of hosted exact-SHA Owner policy gate; read-only 16-module preimage only |
+| `independent-cas-main-candidate-preflight.yml` | `publish-receipt` | `ubuntu-24.04` | none | see validator/dependency | D hosted/source or GitHub metadata | Publishes one Candidate-correlated PASS/UNKNOWN receipt; no installation authorization |
 
 
 
@@ -215,7 +218,7 @@ Baseline: `353766f7e389f7313329917541a55aceaba14d5c`.
 - Private-only Jobs: **16**.
 - Mixed Private/Public Jobs: **35**.
 - Public-guard Jobs: **31**.
-- Jobs with no `repository.private == true` predicate: **50** (31 Public-guard plus 19 without either Private predicate).
+- Jobs with no `repository.private == true` predicate: **50** (32 Public-guard plus 21 without either Private predicate).
 
 The canonical assertions live in `tests/public-migration-job-inventory.test.mjs`. The matrix includes one row for every current Main Job, including the Provider Flags source CI, Public Migration audit workflow, Inflation19 Writer Source A Public Owner source CI, and Public Event Negative Contract CI. PR #4921 removed the retired Wide Scout monitoring suite; its removed workflow/Job rows are not part of this baseline.
 

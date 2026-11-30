@@ -1,8 +1,8 @@
 {
   "schema": "ZGMINI_PUBLIC_MIGRATION_MIXED_TRACE_V1",
   "baseline": {
-    "workflowFiles": 81,
-    "topLevelJobs": 101,
+    "workflowFiles": 82,
+    "topLevelJobs": 104,
     "mixedJobs": 35
   },
   "traces": [

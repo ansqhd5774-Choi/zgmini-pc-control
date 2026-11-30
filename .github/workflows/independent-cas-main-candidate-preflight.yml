@@ -1,0 +1,105 @@
+name: Independent CAS Main Candidate Preflight
+on:
+  workflow_run:
+    workflows:
+      - Independent CAS Main Candidate Publisher
+    types: [completed]
+    branches: [main]
+permissions:
+  contents: read
+  actions: read
+  issues: read
+concurrency:
+  group: zgmini-independent-cas-refresh-preflight
+  cancel-in-progress: false
+jobs:
+  gate:
+    if: >-
+      github.repository == 'ansqhd5774-Choi/zgmini-pc-control' &&
+      github.event.repository.id == 1442936296 &&
+      github.event.repository.owner.id == 327938088 &&
+      github.event.repository.private == false &&
+      github.event.workflow_run.name == 'Independent CAS Main Candidate Publisher' &&
+      github.event.workflow_run.event == 'workflow_run' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.status == 'completed' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.repository.id == 1442936296 &&
+      github.event.workflow_run.head_repository.id == 1442936296 &&
+      github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      contents: read
+      issues: read
+    outputs:
+      eligible: ${{ steps.gate.outputs.eligible }}
+      candidate_id: ${{ steps.gate.outputs.candidate_id }}
+      main_sha: ${{ steps.gate.outputs.main_sha }}
+    steps:
+      - name: Checkout exact Main Candidate source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Require Runtime-only Candidate and active Owner policy
+        id: gate
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node tools/independent-cas-candidate-preflight-gate.mjs
+  operator-preflight:
+    needs: gate
+    if: needs.gate.outputs.eligible == 'true'
+    runs-on: [self-hosted, Windows, X64, zgmini-pc-control]
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: read
+    outputs:
+      preflight_json: ${{ steps.preflight.outputs.preflight_json }}
+      candidate_id: ${{ steps.preflight.outputs.candidate_id }}
+    defaults:
+      run:
+        shell: cmd
+    steps:
+      - name: Checkout exact Candidate Main SHA
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ needs.gate.outputs.main_sha }}
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Run existing read-only 16-module preimage check
+        id: preflight
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: >-
+          "E:\ZGmini\runtime\node.exe"
+          "%GITHUB_WORKSPACE%\tools\independent-cas-candidate-preflight-runner.mjs"
+  publish-receipt:
+    needs: [gate, operator-preflight]
+    if: always() && needs.gate.outputs.eligible == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Checkout exact Candidate Main SHA
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ needs.gate.outputs.main_sha }}
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Publish one correlated PASS or UNKNOWN receipt
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
+          GITHUB_EVENT_ACTION: ${{ github.event.action }}
+          GITHUB_EVENT_PATH: ${{ github.event_path }}
+          GITHUB_REF: ${{ github.ref }}
+          CANDIDATE_ID: ${{ needs.gate.outputs.candidate_id }}
+          PREFLIGHT_JOB_RESULT: ${{ needs.operator-preflight.result }}
+          PREFLIGHT_JSON_BASE64: ${{ needs.operator-preflight.outputs.preflight_json }}
+        run: node tools/independent-cas-candidate-preflight-publish.mjs

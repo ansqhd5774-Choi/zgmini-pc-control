@@ -17,7 +17,7 @@ test('standing policy runtime scope is exactly the existing ordered 16-module bu
 });
 
 test('installer, Guardian, lease, policy report and refresh workflow are protected outside runtime scope',()=>{
- assert.equal(protectedBootstrapPaths.length,13);
+ assert.equal(protectedBootstrapPaths.length,20);
  assert.deepEqual(classifyStandingPolicyChange(protectedBootstrapPaths).classification,'REVIEW_REQUIRED');
  assert.deepEqual(classifyStandingPolicyChange(protectedBootstrapPaths).reason,'PROTECTED_BOOTSTRAP_CHANGE');
  assert.equal(runtimeBundlePaths.some(p=>protectedBootstrapPaths.includes(p)),false);
