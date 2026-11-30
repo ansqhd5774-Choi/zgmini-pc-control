@@ -501,8 +501,8 @@ test('failure-intake board independently validates original producer scope',()=>
   const writerRef=repo+'/.github/workflows/agent-handoff-writer-b-failure-intake.yml@refs/heads/main';
   const env={GITHUB_REPOSITORY:repo,GITHUB_EVENT_PATH:'event.json',GITHUB_WORKFLOW_REF:pcRef,
     GITHUB_REF:'refs/heads/main',GITHUB_ACTOR:HANDOFF_OWNER,GITHUB_EVENT_NAME:'workflow_run',GITHUB_JOB:'authenticated-readonly-board-after-selection'};
-  const run={name:'ZGMINI PC Job',event:'issues',actor:{login:HANDOFF_OWNER},
-    head_repository:{full_name:repo},id:100,run_attempt:1,created_at:'2026-11-24T00:00:00Z',conclusion:'failure'};
+  const run={name:'ZGMINI PC Job',workflow_id:404502862,event:'issues',actor:{login:HANDOFF_OWNER,id:327938088},
+    head_repository:{full_name:repo,id:1442936296,owner:{id:327938088}},head_branch:'main',id:100,run_attempt:1,created_at:'2026-11-24T00:00:00Z',conclusion:'failure'};
   const event={repository,action:'completed',workflow_run:run};
   assert.doesNotThrow(()=>validateBoardEvent(event,env));
   assert.doesNotThrow(()=>validateBoardEvent({...event,workflow_run:{...run,conclusion:'success'}},env));
@@ -512,7 +512,7 @@ test('failure-intake board independently validates original producer scope',()=>
   assert.throws(()=>validateBoardEvent(event,{...env,GITHUB_REF:'refs/heads/dev'}));
   assert.throws(()=>validateBoardEvent(event,{...env,GITHUB_JOB:'other-job'}));
   assert.throws(()=>validateBoardEvent(event,{...env,GITHUB_WORKFLOW_REF:writerRef}));
-  const writer={...run,name:'ZGMINI Approved Writer B Source Overlay Once',head_sha:'a'.repeat(40),head_branch:'main'};
+  const writer={...run,name:'ZGMINI Approved Writer B Source Overlay Once',workflow_id:409924452,head_sha:'a'.repeat(40),head_branch:'main'};
   const writerEnv={...env,GITHUB_WORKFLOW_REF:writerRef};
   assert.doesNotThrow(()=>validateBoardEvent({...event,workflow_run:writer},writerEnv));
   for(const changed of [{run_attempt:2},{head_branch:'dev'},{head_sha:'bad'}])
@@ -529,9 +529,9 @@ test('failure-intake board independently validates original producer scope',()=>
 
 test('Public control repository Board event is admitted only for exact Owner identity',()=>{
  const repository={full_name:HANDOFF_REPOSITORY,id:1442936296,private:false,owner:{id:327938088,login:HANDOFF_OWNER}};
- const event={repository,sender:{login:HANDOFF_OWNER}};
+ const event={repository,sender:{login:HANDOFF_OWNER,id:327938088}};
  const env={GITHUB_REPOSITORY:HANDOFF_REPOSITORY,GITHUB_EVENT_PATH:'event.json',
-  GITHUB_REF:'refs/heads/main',GITHUB_ACTOR:HANDOFF_OWNER,
+  GITHUB_REF:'refs/heads/main',GITHUB_ACTOR:HANDOFF_OWNER,GITHUB_ACTOR_ID:'327938088',
   GITHUB_EVENT_NAME:'workflow_dispatch',
   GITHUB_WORKFLOW_REF:HANDOFF_REPOSITORY+'/.github/workflows/agent-handoff-queue-board.yml@refs/heads/main'};
  assert.doesNotThrow(()=>validateBoardEvent(event,env));
