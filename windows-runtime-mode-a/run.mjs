@@ -39,7 +39,11 @@ export function verifyARequest(event,env){
  need(env?.GITHUB_REPOSITORY===REPO&&env.GITHUB_EVENT_NAME==='issues'&&
   env.GITHUB_EVENT_ACTION==='opened'&&env.GITHUB_ACTOR===OWNER&&
   env.GITHUB_RUN_ATTEMPT==='1'&&SHA40.test(env.GITHUB_SHA??'')&&
-  event?.repository?.full_name===REPO&&event.repository.private===true&&
+  event?.repository?.full_name===REPO&&
+  (event.repository.private===true||(
+   event.repository.private===false&&event.repository.id===1442936296&&
+   event.repository.owner?.id===327938088&&event.sender?.id===327938088&&
+   event.issue?.user?.id===327938088&&env.GITHUB_REF==='refs/heads/main'))&&
   event?.sender?.login===OWNER&&event?.issue?.user?.login===OWNER&&
   !event.issue.pull_request&&event.issue.title===TITLE&&
   Number.isSafeInteger(event.issue.number)&&event.issue.number>0,
