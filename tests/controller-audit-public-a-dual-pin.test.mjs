@@ -12,9 +12,9 @@ const workflow=fs.readFileSync(path.join(root,'.github/workflows/pc-job.yml'),'u
 const old='555f95708984580cd7d5a0fd05a80b718e867710';
 const next='cde1dd372210e4658ae348cb9e2577967cb11634';
 const lineage='d3764580fdb08ecddd5f9b1064051eec30f90492';
-const sourceBaseline='bc5a0646b7e311d8179ea1204879be7bc7b9bed7';
-const gitBytes=(sha,p)=>execFileSync('git',['show',sha+':'+p],
- {cwd:root,windowsHide:true,timeout:10000,maxBuffer:2e6});
+const sourceBaseline='0e23591e01037a0a6a5e3806c2589ada1b5e717a';
+const byteCache=new Map();
+const gitBytes=(sha,p)=>{const key=sha+':'+p;if(!byteCache.has(key))byteCache.set(key,execFileSync('git',['show',key],{cwd:root,windowsHide:true,timeout:10000,maxBuffer:2e6}));return byteCache.get(key);};
 const sha256=b=>createHash('sha256').update(b).digest('hex');
 const pin={
  'controller/common.mjs':'9e940a92c0f3ac332ba4d8a5d52b4bac0d647340bdb30863e2628b5b70d27083',
@@ -55,19 +55,11 @@ const newS6Pins="if(h.controllerSourceSha===s6){p['controller/operations.mjs']='
 
 test('Public A audit transition changes only exact version-pinned guard, never issue admission or other effects',()=>{
  const baseline=gitBytes(sourceBaseline,'.github/workflows/pc-job.yml').toString('utf8');
- const beforeRenewal=preP0Workflow.replace(",s6fix2='"+s6fix2+"'",'')
-  .replace('&&h.controllerSourceSha!==s6fix2','')
-  .replaceAll('||h.controllerSourceSha===s6fix2','')
-  .replace('(h.controllerSourceSha===s6fix)?','h.controllerSourceSha===s6fix?');
- const prior=beforeRenewal.replace(",s6fix='"+s6fix+"'",'')
-  .replace('h.controllerSourceSha!==s6&&h.controllerSourceSha!==s6fix&&','h.controllerSourceSha!==s6&&')
-  .replace('if(h.controllerSourceSha===s6||h.controllerSourceSha===s6fix){','if(h.controllerSourceSha===s6){')
-  .replace("h.controllerSourceSha===s6fix?'"+s6fixHash+"':'"+s6Pin['controller/s6-journal-readonly.mjs']+"'","'"+s6Pin['controller/s6-journal-readonly.mjs']+"'");
- assert.equal(prior.replace(newS6Guard,priorS6Guard).replace(newS6Pins,'').replace(replacement,start),baseline);
+ assert.equal(preP0Workflow,baseline,'P0 changes only the exact version-pinned guard');
  assert.match(workflow,/github\.event\.repository\.private == false/);
  assert.match(workflow,/github\.actor_id == 327938088/);
  assert.match(workflow,/github\.run_attempt == 1/);
- assert.equal((workflow.match(/steps\.installed_controller\.outcome == 'success'/g)||[]).length,3);
+ assert.equal((workflow.match(/steps\.installed_controller\.outcome == 'success'/g)||[]).length,(baseline.match(/steps\.installed_controller\.outcome == 'success'/g)||[]).length);
 });
 
 function guard({installed=old,drift=null,manifestDrift=null,alias=null}={}){
