@@ -3,6 +3,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
+import {execFileSync} from 'node:child_process';
 import {
  nextRuntimeFiles,requireHandoffApproval,approvedPolicyOnlyHandoff,
  approvedHandoffCiPolicy,handoffFilePlan
@@ -49,11 +50,16 @@ test('policy-only Public V2 handoff is exact and limited to workflow blob pin',(
  assert.notEqual(newWorkflow,oldWorkflow);
 });
 
-test('all nine policy-only handoff source hashes match the exact current checkout',()=>{
+test('all nine policy-only handoff source hashes match the immutable approved target commit when fetched',t=>{
  assert.equal(Object.keys(proposal.files).length,9);
+ try{execFileSync('git',['cat-file','-e',proposal.targetSha+'^{commit}'],{stdio:'ignore'});}
+ catch{t.skip('immutable historical target is not present in the shallow Intake checkout; dedicated Windows source workflow fetches full history');return;}
  for(const [rel,expected] of Object.entries(proposal.files)){
   assert.match(expected,/^[a-f0-9]{64}$/);
-  const actual=createHash('sha256').update(readFileSync(new URL('../'+rel,import.meta.url))).digest('hex');
+  const bytes=execFileSync('git',['show',proposal.targetSha+':'+rel],{
+   encoding:null,windowsHide:true,maxBuffer:3000000
+  });
+  const actual=createHash('sha256').update(bytes).digest('hex');
   assert.equal(actual,expected,rel);
  }
 });
