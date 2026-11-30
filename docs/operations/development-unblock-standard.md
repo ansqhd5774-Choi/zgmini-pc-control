@@ -6,7 +6,7 @@
 - **역할과 checkout:** 담당 소속 브랜치는 조직상 역할이며 실행 Source 정본을 대체하지 않는다. 최신 Main에서 작업 브랜치를 만들어 진행할 수 있다. 거대한 Main→장기 역할 브랜치 동기화 PR은 일반 개발의 필수조건이 아니다.
 - **A 조회:** 무관한 R13/Writer 파일/부가 Core 메타데이터 오류는 해당 읽기를 막지 않는다. Core/Korea 실제 변경은 검출하고, 증명이 없으면 미확인으로 기록한다. 관측 미확인을 정상/쓰기 권한으로 바꾸지 않는다.
 - **B 실행:** 실제 Owner/정확 manifest/대상·source/CAS/Claim/백업·복원 검증을 재사용한다. 이미 검증한 승인을 별도 boolean이나 재승인으로 다시 요구하지 않는다. Public Owner는 검증된 좁은 Controller 명세 경로를 사용하며 다른 고위험 효과로 확대하지 않는다.
-- **PR 동기화:** 뒤처짐과 실제 충돌은 다르다. Owner의 같은 저장소/Main 대상 PR만 예상 HEAD를 지정해 이력 보존 업데이트한다. 충돌·HEAD 변경·결과 불명은 덮어쓰기/force/rebase/자동 재시도 없이 표시한다. 새 HEAD의 CI를 사용한다. Draft 전체를 Ready로 바꾸거나 자동 병합하지 않는다.
+- **PR 동기화:** 뒤처짐과 실제 충돌은 다르다. hosted 자동화는 동기화 계획만 제시한다. GitHub Bot의 branch 갱신이 action_required를 만들 수 있어 쓰기 토큰으로 PR 브랜치를 자동 갱신하지 않는다. 실제 동기화는 기존 Owner 인증 CLI에서 `node tools/development-lifecycle.mjs --sync <PR번호>`로 같은 저장소/Main 대상 PR의 예상 HEAD를 지정해 한 번 수행한다. 별도 사용자 재승인은 요구하지 않는다. 충돌·HEAD 변경·결과 불명은 덮어쓰기/force/rebase/자동 재시도 없이 표시한다. 새 HEAD의 CI를 사용한다. Draft 전체를 Ready로 바꾸거나 자동 병합하지 않는다.
 - **Issue 완료:** 병합만으로 업무를 완료 처리하지 않는다. 기존에 허용된 세 가지 독립 A 진단만 actual Owner PC Job/JSON·TXT·봇 댓글/정확한 요청·source·무변경 증명과 현재 원래 목적을 대조해 자동 종료한다. Parent 업무/B/C·부분 결과·불명 결과는 닫지 않는다.
 - **문서 인벤토리:** 실제 YAML에서 생성하는 source snapshot이다. Workflow/Job 총수 또는 새 hosted source CI의 Markdown 행 누락을 일반 개발 실패로 만들지 않는다. 운영 Runner의 권한·효과별 disposition 검증은 유지한다. 두 문서는 같은 workflow source digest를 사용한다.
 

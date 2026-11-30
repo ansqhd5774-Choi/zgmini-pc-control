@@ -13,8 +13,8 @@ jobs:
       github.repository_id == '1442936296' && github.repository_owner_id == '327938088' &&
       (github.event_name == 'workflow_run' || github.actor_id == '327938088')
     permissions:
-      contents: write
-      pull-requests: write
+      contents: read
+      pull-requests: read
       issues: write
       actions: read
     runs-on: ubuntu-24.04
@@ -31,7 +31,7 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22'
-      - name: Maintain source branch or reconcile one exact standalone A receipt
+      - name: Plan source update or reconcile one exact standalone A receipt
         if: hashFiles('tools/development-lifecycle.mjs') != ''
         continue-on-error: true # Advisory maintenance is never a development admission gate.
         env:
