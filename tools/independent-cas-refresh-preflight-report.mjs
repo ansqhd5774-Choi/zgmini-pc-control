@@ -74,7 +74,7 @@ export function validateResult(result,request,event){
     (files.receiptAcl?.status==='UNAVAILABLE'&&exact(files.receiptAcl,['status'])))||
    !checks||!exact(checks,checkKeys)||!checkKeys.every(k=>typeof checks[k]==='boolean')||
    (result.status==='COMPLETE')!==checkKeys.every(k=>checks[k])||
-   !/^zgmini-pc-0[1-6]$/.test(result.expectedRunnerName??'')||
+   result.expectedRunnerName!=='zgmini-pc-06'||
    result.preflightRequestId!==request.requestId||result.preflightIssueNumber!==event.issue.number)
    fail('READ_ONLY_OBSERVATION_RESULT_INVALID');
   return result;
