@@ -150,6 +150,92 @@ function verifyRemoteFile(response,bytes){
  return true;
 }
 
+
+function gitBlobSha(bytes){
+ return createHash('sha1').update(Buffer.concat([
+  Buffer.from('blob '+String(bytes.length)+'\\0','utf8'),bytes
+ ])).digest('hex');
+}
+function uploadFailure(code){return Object.assign(Error(code),{code});}
+
+/**
+ * Publish a fixed JSON/TXT report pair with one Git commit.
+ * Main is updated using a non-force fast-forward ref update. If Main moves
+ * while the tree is being prepared, rebuild on the new tip; never force-push.
+ */
+export async function uploadVerifiedReportPairAtomic({api,repository,runId,attempt,seat,json,txt,
+ wait=ms=>new Promise(resolve=>setTimeout(resolve,ms)),maxRefRetries=3}){
+ if(!/^[A-Za-z0-9_.-]{1,100}$/.test(repository??'')||
+    !/^\\d{1,20}$/.test(String(runId??''))||
+    !/^\\d{1,3}$/.test(String(attempt??''))||!/^([1-6])$/.test(String(seat??''))||
+    typeof json!=='string'||typeof txt!=='string'||
+    !Number.isInteger(maxRefRetries)||maxRefRetries<1||maxRefRetries>5)
+  throw uploadFailure('REPORT_GIT_ATOMIC_INPUT_INVALID');
+ const base=`results/${runId}-${attempt}-seat-${seat}`;
+ const entries=[['json',base+'.json',json],['txt',base+'.txt',txt]];
+ const bytes=entries.map(([,file,contents])=>({file,bytes:Buffer.from(contents,'utf8')}));
+ const readRef=async()=>{
+  const r=await api('git/ref/heads/main');
+  if(r.status!==200||!/^([a-f0-9]{40})$/.test(r.data?.object?.sha??''))throw uploadFailure('REPORT_GIT_REF_UNAVAILABLE');
+  return r.data.object.sha;
+ };
+ const inspectExisting=async(ref)=>{
+  const state=[];
+  for(const item of bytes){
+   const r=await api('contents/'+item.file+'?ref='+ref);
+   if(r.status===404){state.push(false);continue;}
+   if(r.status!==200||!verifyRemoteFile(r,item.bytes))throw uploadFailure('REPORT_REMOTE_CONTENT_CHANGED');
+   state.push(true);
+  }
+  return state;
+ };
+ for(let retry=0;retry<maxRefRetries;retry++){
+  const parentSha=await readRef();
+  const existing=await inspectExisting(parentSha);
+  if(existing.every(Boolean)){
+   return {links:bytes.map(x=>`https://github.com/${repository}/blob/main/${x.file}`),
+    commitSha:null,alreadyVerified:true,atomicCommitCreated:false,refRetries:retry};
+  }
+  const parent=await api('git/commits/'+parentSha);
+  if(parent.status!==200||!/^([a-f0-9]{40})$/.test(parent.data?.tree?.sha??''))throw uploadFailure('REPORT_GIT_BASE_TREE_UNAVAILABLE');
+  const blobs=[];
+  for(const item of bytes){
+   const created=await api('git/blobs','POST',{content:item.bytes.toString('base64'),encoding:'base64'});
+   const expected=gitBlobSha(item.bytes);
+   if(created.status!==201||created.data?.sha!==expected)throw uploadFailure('REPORT_GIT_BLOB_CREATE_UNVERIFIED');
+   blobs.push({path:item.file,mode:'100644',type:'blob',sha:expected});
+  }
+  const tree=await api('git/trees','POST',{base_tree:parent.data.tree.sha,tree:blobs});
+  if(tree.status!==201||!/^([a-f0-9]{40})$/.test(tree.data?.sha??''))throw uploadFailure('REPORT_GIT_TREE_CREATE_UNVERIFIED');
+  const commit=await api('git/commits','POST',{message:`report: PC job ${runId}-${attempt} seat ${seat} (JSON+TXT)`,
+   tree:tree.data.sha,parents:[{sha:parentSha}]});
+  if(commit.status!==201||!/^([a-f0-9]{40})$/.test(commit.data?.sha??''))throw uploadFailure('REPORT_GIT_COMMIT_CREATE_UNVERIFIED');
+  const commitSha=commit.data.sha;
+  let update;
+  try{update=await api('git/refs/heads/main','PATCH',{sha:commitSha,force:false});}
+  catch{
+   // A timed-out ref update is ambiguous. Read the ref once; never retry a
+   // write until the resulting branch state is known.
+   const current=await readRef().catch(()=>null);
+   if(current===commitSha)update={status:200,data:{object:{sha:commitSha}}};
+   else throw uploadFailure('REPORT_GIT_REF_OUTCOME_UNKNOWN');
+  }
+  if([409,422].includes(update.status)){
+   if(retry+1<maxRefRetries){await wait(100*(retry+1));continue;}
+   throw uploadFailure('REPORT_GIT_REF_CONFLICT');
+  }
+  if(update.status!==200||update.data?.object?.sha!==commitSha)throw uploadFailure('REPORT_GIT_REF_UPDATE_UNVERIFIED');
+  // Verify both immutable paths at the exact commit that advanced Main.
+  for(const item of bytes){
+   const r=await api('contents/'+item.file+'?ref='+commitSha);
+   if(r.status!==200||!verifyRemoteFile(r,item.bytes))throw uploadFailure('REPORT_GIT_ATOMIC_READBACK_FAILED');
+  }
+  return {links:bytes.map(x=>`https://github.com/${repository}/blob/main/${x.file}`),
+   commitSha,alreadyVerified:false,atomicCommitCreated:true,refRetries:retry};
+ }
+ throw uploadFailure('REPORT_GIT_REF_CONFLICT');
+}
+
 export async function uploadVerifiedReportPair({api,repository,runId,attempt,seat,json,txt,
  wait=ms=>new Promise(resolve=>setTimeout(resolve,ms))}){
  const base=`results/${runId}-${attempt}-seat-${seat}`;
