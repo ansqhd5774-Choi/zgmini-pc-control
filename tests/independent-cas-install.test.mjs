@@ -111,7 +111,7 @@ test('read-only preflight receipt is not installation approval; separate exact 1
  delete missingModule.preimageBundleFiles[currentWriterCasFiles[0]];
  assert.throws(()=>validateRemoteRefreshApproval({request,approval:missingModule,runnerName,sourceSha}),
   /INSTALL_UPGRADE_PREIMAGE_INVALID/);
- assert.throws(()=>validateRemoteRefreshApproval({request,approval,runnerName:'zgmini-pc-05',sourceSha}),
+ assert.throws(()=>validateRemoteRefreshApproval({request,approval,runnerName:'zgmini-pc-06',sourceSha}),
   /INSTALL_REMOTE_REFRESH_BINDING_DENIED/);
  assert.throws(()=>validateRemoteRefreshApproval({request:{...request,requestId:'87654321-1234-4234-8234-123456789abc'},approval,runnerName,sourceSha}),
   /INSTALL_REMOTE_REFRESH_BINDING_DENIED/);
@@ -176,14 +176,14 @@ function preflightEvent(){
    GITHUB_RUN_ATTEMPT:'1',GITHUB_REPOSITORY:'ansqhd5774-Choi/zgmini-pc-control',
    GITHUB_ACTOR:'ansqhd5774-Choi',GITHUB_ACTOR_ID:'327938088',
    GITHUB_WORKFLOW_REF:'ansqhd5774-Choi/zgmini-pc-control/.github/workflows/pc-independent-cas-refresh-preflight.yml@refs/heads/main',
-   RUNNER_OS:'Windows',RUNNER_ARCH:'X64',RUNNER_NAME:'zgmini-pc-05'}};
+   RUNNER_OS:'Windows',RUNNER_ARCH:'X64',RUNNER_NAME:'zgmini-pc-06'}};
 }
 test('approved read-only refresh preflight admits only the owner issue on one of six operating seats',()=>{
  const x=preflightEvent();assert.deepEqual(validateRefreshPreflightEvent(x),{
   operation:'writer-bundle-refresh-preimage-readonly',
-  requestId:'12345678-1234-4234-8234-123456789abc',issueNumber:99,runnerName:'zgmini-pc-05'});
+  requestId:'12345678-1234-4234-8234-123456789abc',issueNumber:99,runnerName:'zgmini-pc-06'});
  for(const mutate of [
-  x=>x.env.RUNNER_NAME='isolated-runner',
+  x=>x.env.RUNNER_NAME='zgmini-pc-05',
   x=>x.env.GITHUB_RUN_ATTEMPT='2',
   x=>x.env.GITHUB_WORKFLOW_REF='other/workflow',
   x=>x.event.repository.private=true,
@@ -204,7 +204,7 @@ test('owner-only read-only observation request is admitted with a separate non-i
  assert.deepEqual(validateRefreshPreflightEvent(x),{
   operation:'independent-cas-read-only-observation',
   requestId:'12345678-1234-4234-8234-123456789abc',
-  issueNumber:99,runnerName:'zgmini-pc-05'
+  issueNumber:99,runnerName:'zgmini-pc-06'
  });
  request.operation='unapproved-operation';
  x.event.issue.body=JSON.stringify(request);
@@ -227,7 +227,7 @@ test('read-only operational receipt accepts only bounded diagnostic data and no 
    receiptAcl:{status:'OBSERVED',sha256:'b'.repeat(64)}},
   checks:{manifestReadable:true,watchdogReadable:true,startupReadable:true,bundleReadable:true,
    watchdogMatchesManifest:true,startupMatchesManifest:true,bundleMatchesManifest:true,receiptAclMatchesManifest:true},
-  expectedRunnerName:'zgmini-pc-05',preflightRequestId:request.requestId,preflightIssueNumber:99
+  expectedRunnerName:'zgmini-pc-06',preflightRequestId:request.requestId,preflightIssueNumber:99
  };
  assert.equal(validateResult(result,request,event),result);
  assert.deepEqual(classifyPreflightOutcome({jobResult:'success',payload:result}),
@@ -250,7 +250,7 @@ test('receipt delivery uses event and preflight-result identity without duplicat
  assert.doesNotMatch(eventValidator,/GITHUB_WORKFLOW_REF|RUNNER_NAME|RUNNER_OS/);
  assert.match(resultValidator,/preflightRequestId!==request\.requestId/);
  assert.match(resultValidator,/preflightIssueNumber!==event\.issue\.number/);
- assert.ok(resultValidator.includes('/^zgmini-pc-0[1-6]$/'));
+ assert.ok(resultValidator.includes("result.expectedRunnerName!=='zgmini-pc-06'"));
 });
 
 test('refresh preflight uses the operating Runner only for local reads and hosted reporting for GitHub work',()=>{
@@ -450,7 +450,7 @@ test('preflight UUID validation accepts the full four-character RFC 4122 variant
  const x=preflightEvent();
  assert.deepEqual(validateRefreshPreflightEvent(x),{
   operation:'writer-bundle-refresh-preimage-readonly',
-  requestId:'12345678-1234-4234-8234-123456789abc',issueNumber:99,runnerName:'zgmini-pc-05'
+  requestId:'12345678-1234-4234-8234-123456789abc',issueNumber:99,runnerName:'zgmini-pc-06'
  });
  const request=JSON.parse(x.event.issue.body);
  request.requestId='12345678-1234-4234-8234-123456789ab';
