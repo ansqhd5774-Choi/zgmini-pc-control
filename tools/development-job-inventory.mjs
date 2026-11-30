@@ -58,7 +58,7 @@ export function parseJobBlocks(source, file) {
     const publicFalse = /github\.event\.repository\.private\s*==\s*false/.test(block);
     const fixedRepo = /github\.event\.repository\.id\s*==\s*1442936296/.test(block);
     const fixedOwner = /github\.event\.repository\.owner\.id\s*==\s*327938088/.test(block);
-    const actorId = /github\.(?:actor_id|event\.sender\.id|event\.issue\.user\.id)\s*==\s*327938088/.test(block);
+    const actorId = /github\.(?:actor_id|event\.sender\.id|event\.issue\.user\.id|event\.workflow_run\.actor\.id)\s*==\s*327938088/.test(block);
     const runner = block.match(/^\s{4}runs-on:\s*(.+)$/m)?.[1]?.trim() ?? 'UNDECLARED';
     const steps = job.lines.filter(line => /^      - /.test(line)).length;
     const privacyClass = privateTrue && publicFalse
