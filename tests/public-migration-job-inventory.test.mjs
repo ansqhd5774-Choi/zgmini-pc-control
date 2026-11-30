@@ -135,6 +135,57 @@ test('every remaining Private-only Job has an explicit source-grounded dispositi
 });
 
 
+test('all 35 Mixed Jobs trace to their actual execution entrypoints and focused tests', () => {
+  const fixture = JSON.parse(fs.readFileSync(
+    new URL('./fixtures/public-migration-mixed-job-traces.json', import.meta.url), 'utf8'));
+  const inventory = names.flatMap(name => parseJobBlocks(read(name), name));
+  const mixed = inventory.filter(row => row.privacyClass === 'private-plus-public-branch');
+  assert.deepEqual(fixture.baseline, {workflowFiles:81,topLevelJobs:101,mixedJobs:35});
+  assert.equal(fixture.traces.length, 35);
+  assert.deepEqual(
+    fixture.traces.map(row => row.file + '#' + row.job).sort(),
+    mixed.map(row => row.file + '#' + row.job).sort(),
+    'trace fixture must cover every current Mixed Job exactly once'
+  );
+  const rawJobs = file => {
+    const lines = read(file).split(/\r?\n/);
+    const jobsIndex = lines.findIndex(line => /^jobs:\s*$/.test(line));
+    const rows = [];
+    let current = null;
+    for (const line of lines.slice(jobsIndex + 1)) {
+      const match = line.match(/^  ([A-Za-z0-9_-]+):\s*$/);
+      if (match) {
+        if (current) rows.push(current);
+        current = {id:match[1], lines:[]};
+      } else if (current) {
+        if (/^\S/.test(line) && line.trim()) break;
+        current.lines.push(line);
+      }
+    }
+    if (current) rows.push(current);
+    return rows.map(row => ({id:row.id,block:row.lines.join('\n')}));
+  };
+  for (const item of fixture.traces) {
+    const raw = rawJobs(item.file).find(row => row.id === item.job)?.block ?? '';
+    assert.ok(raw, 'missing raw Mixed Job ' + item.file + '#' + item.job);
+    const command = raw.replaceAll('\\\\','/').replaceAll('\\','/');
+    for (const entry of item.entry) {
+      assert.ok(fs.existsSync(new URL('../' + entry, import.meta.url)),
+        item.file + '#' + item.job + ': entrypoint source missing: ' + entry);
+      const normalized = entry.replaceAll('\\\\','/').replaceAll('\\','/');
+      assert.ok(command.includes(normalized) || command.includes(normalized.split('/').at(-1)),
+        item.file + '#' + item.job + ': Workflow no longer invokes traced entrypoint ' + entry);
+    }
+    assert.ok(item.tests.length > 0, item.file + '#' + item.job + ': focused test mapping is empty');
+    for (const testFile of item.tests) {
+      assert.ok(fs.existsSync(new URL('../' + testFile, import.meta.url)),
+        item.file + '#' + item.job + ': mapped focused test missing: ' + testFile);
+      const source = fs.readFileSync(new URL('../' + testFile, import.meta.url), 'utf8');
+      assert.ok(source.trim().length > 0, item.file + '#' + item.job + ': mapped test is empty');
+    }
+  }
+});
+
 test('all 16 Private-only Jobs trace to their actual host entrypoint and a focused regression test', () => {
   const trace = [
     {file:'ci-approval-event-intake.yml',job:'observe-source-completion',entry:['ci-approval/completed-run-intake.mjs'],tests:['ci-approval-completed-run-intake.test.mjs']},
