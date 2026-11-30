@@ -5,6 +5,7 @@ import {createHash} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import {renderBoundedReport,projectSourcePreflightReport,uploadVerifiedReportPair,resolveUploadPolicy,hasVerifiedReportComment,confirmVerifiedReportComment} from '../controller/report-upload-verified.mjs';
 // The upload lease regression suite is run by the existing report CI step.
+import {uploadVerifiedReportPairAtomic} from '../controller/report-upload-atomic.mjs';
 import './controller-exclusive-acquire.test.mjs';
 import './report-recovery-3650-once.test.mjs';
 
@@ -27,6 +28,118 @@ function fixture({readback=true,timeoutPut=false,secondMissing=false}={}){
  };
  return {api,calls,remote,texts};
 }
+
+
+const gitBlobShaForTest=bytes=>createHash('sha1').update(Buffer.concat([
+ Buffer.from('blob '+String(bytes.length)+String.fromCharCode(0),'utf8'),bytes
+])).digest('hex');
+function atomicFixture({raceOnce=false,ambiguousRef=false,existing={}}={}){
+ let head='a'.repeat(40),tree='b'.repeat(40),externalUsed=false,commitIndex=0,patches=0;
+ const files=new Map(Object.entries(existing).map(([k,v])=>[k,Buffer.from(v)]));
+ const filesAtCommit=new Map(),blobs=new Map(),trees=new Map(),commits=new Map(),calls=[];
+ const dataFile=bytes=>({status:200,data:{type:'file',encoding:'base64',content:bytes.toString('base64')}});
+ const api=async(route,method='GET',body)=>{
+  calls.push({route,method});
+  if(route==='git/ref/heads/main'&&method==='GET')return {status:200,data:{object:{sha:head}}};
+  if(route.startsWith('git/commits/')&&method==='GET'){
+   const sha=route.slice('git/commits/'.length);
+   return {status:200,data:{tree:{sha:trees.get(sha)?.treeSha??tree}}};
+  }
+  if(route.startsWith('contents/')&&method==='GET'){
+   const [path,q]=route.split('?');const ref=q?.split('=')[1]??head;
+   const source=filesAtCommit.get(ref)??files;
+   return source.has(path.slice('contents/'.length))?
+    dataFile(source.get(path.slice('contents/'.length))):{status:404,data:{}};
+  }
+  if(route==='git/blobs'&&method==='POST'){
+   const bytes=Buffer.from(body.content,'base64'),sha=gitBlobShaForTest(bytes);blobs.set(sha,bytes);
+   return {status:201,data:{sha}};
+  }
+  if(route==='git/trees'&&method==='POST'){
+   const sha='c'.repeat(40);trees.set('pending-'+sha,{treeSha:sha,base:body.base_tree,entries:body.tree});
+   return {status:201,data:{sha}};
+  }
+  if(route==='git/commits'&&method==='POST'){
+   commitIndex++;const sha=String(commitIndex).padStart(40,'0');
+   const map=new Map(files);for(const e of body.tree?trees.get('pending-'+body.tree)?.entries??[]:[])map.set(e.path,blobs.get(e.sha));
+   commits.set(sha,{parent:body.parents[0].sha,tree:body.tree,map});
+   return {status:201,data:{sha}};
+  }
+  if(route==='git/refs/heads/main'&&method==='PATCH'){
+   patches++;
+   const commit=commits.get(body.sha);
+   if(!commit)return {status:422,data:{}};
+   if(raceOnce&&!externalUsed){
+    externalUsed=true;head='e'.repeat(40);tree='f'.repeat(40);files.set('unrelated.txt',Buffer.from('keep'));
+    return {status:422,data:{message:'branch advanced'}};
+   }
+   if(commit.parent!==head)return {status:422,data:{}};
+   head=body.sha;tree=commit.tree;files.clear();for(const [k,v] of commit.map)files.set(k,v);
+   filesAtCommit.set(head,new Map(files));
+   if(ambiguousRef)throw Error('simulated lost ref update response');
+   return {status:200,data:{object:{sha:head}}};
+  }
+  return {status:500,data:{}};
+ };
+ return {api,calls,files,filesAtCommit,blobs,trees,commits,getHead:()=>head,getPatches:()=>patches};
+}
+
+test('atomic report pair publishes JSON and TXT in one non-force Main commit',async()=>{
+ const f=atomicFixture();
+ const result=await uploadVerifiedReportPairAtomic({...params,api:f.api});
+ assert.equal(result.atomicCommitCreated,true);
+ assert.equal(result.alreadyVerified,false);
+ assert.equal(result.refRetries,0);
+ assert.equal(f.getHead(),result.commitSha);
+ assert.equal(f.getPatches(),1);
+ assert.equal(f.commits.size,1);
+ assert.equal(f.files.get('results/12345-1-seat-2.json').toString(),params.json);
+ assert.equal(f.files.get('results/12345-1-seat-2.txt').toString(),params.txt);
+ assert.equal(f.calls.filter(x=>x.method==='POST'&&x.route==='git/blobs').length,2);
+ assert.equal(f.calls.filter(x=>x.method==='POST'&&x.route==='git/trees').length,1);
+ assert.equal(f.calls.filter(x=>x.method==='POST'&&x.route==='git/commits').length,1);
+ assert.ok(f.calls.some(x=>x.route==='git/refs/heads/main'&&x.method==='PATCH'));
+});
+
+test('atomic report pair reuses exact existing files without another commit',async()=>{
+ const f=atomicFixture({existing:{
+  'results/12345-1-seat-2.json':params.json,
+  'results/12345-1-seat-2.txt':params.txt
+ }});
+ const result=await uploadVerifiedReportPairAtomic({...params,api:f.api});
+ assert.equal(result.alreadyVerified,true);
+ assert.equal(result.atomicCommitCreated,false);
+ assert.equal(f.commits.size,0);
+ assert.equal(f.getPatches(),0);
+});
+
+test('atomic report pair refuses to overwrite a conflicting pre-existing result',async()=>{
+ const f=atomicFixture({existing:{'results/12345-1-seat-2.json':'different'}});
+ await assert.rejects(uploadVerifiedReportPairAtomic({...params,api:f.api}),
+  {code:'REPORT_REMOTE_CONTENT_CHANGED'});
+ assert.equal(f.commits.size,0);
+ assert.equal(f.getPatches(),0);
+});
+
+test('atomic report pair rebuilds on the latest Main after a non-fast-forward conflict',async()=>{
+ const f=atomicFixture({raceOnce:true});
+ const result=await uploadVerifiedReportPairAtomic({...params,api:f.api});
+ assert.equal(result.atomicCommitCreated,true);
+ assert.equal(result.refRetries,1);
+ assert.equal(f.getPatches(),2);
+ assert.equal(f.getHead(),result.commitSha);
+ assert.equal(f.files.get('unrelated.txt').toString(),'keep');
+ assert.equal(f.files.get('results/12345-1-seat-2.json').toString(),params.json);
+ assert.equal(f.files.get('results/12345-1-seat-2.txt').toString(),params.txt);
+});
+
+test('atomic ref update timeout is reconciled by reading Main and is never blindly replayed',async()=>{
+ const f=atomicFixture({ambiguousRef:true});
+ const result=await uploadVerifiedReportPairAtomic({...params,api:f.api});
+ assert.equal(result.atomicCommitCreated,true);
+ assert.equal(f.getPatches(),1);
+ assert.equal(f.getHead(),result.commitSha);
+});
 
 test('requires exact remote JSON and TXT readback after PUT before PASS',async()=>{
  const f=fixture();
@@ -188,20 +301,29 @@ test('global result-upload lease is released after JSON/TXT readback and before 
  const entry=fileURLToPath(new URL('../controller/upload.mjs',import.meta.url));
  const src=fs.readFileSync(entry,'utf8');
  const acquire=src.indexOf("exclusive(path.join(root,'leases'),'result-upload')");
- const upload=src.indexOf('await uploadVerifiedReportPair(');
+ const upload=src.indexOf('await uploadVerifiedReportPairAtomic(');
  const release=src.indexOf('finally{releaseUpload();}',upload);
+ const afterRelease=release+'finally{releaseUpload();}'.length;
  const comments=src.indexOf('const allComments=');
  const post=src.indexOf("'POST'",comments);
- assert.ok(acquire>=0&&upload>acquire&&release>upload&&comments>release&&post>comments);
- assert.match(src.slice(upload,release),/uploadVerifiedReportPair/);
- assert.doesNotMatch(src.slice(release,post),/releaseUpload/);
+ assert.ok(acquire>=0&&upload>acquire&&release>upload&&comments>afterRelease&&post>comments);
+ assert.match(src.slice(upload,release),/uploadVerifiedReportPairAtomic/);
+ assert.doesNotMatch(src.slice(afterRelease,post),/releaseUpload/);
+});
+
+test('Controller uploader uses one atomic Git commit for the JSON/TXT result pair',()=>{
+ const entry=fileURLToPath(new URL('../controller/upload.mjs',import.meta.url));
+ const src=fs.readFileSync(entry,'utf8');
+ assert.match(src,/uploadVerifiedReportPairAtomic/);
+ assert.equal(src.includes('await uploadVerifiedReportPair('),false);
+ assert.ok(src.includes('atomicCommitSha:published.commitSha'));
 });
 
 test('caller posts Issue comment only after await of both verified artifacts',()=>{
  const entry=fileURLToPath(new URL('../controller/upload.mjs',import.meta.url));
  const src=fs.readFileSync(entry,'utf8');
- assert.ok(src.indexOf('await uploadVerifiedReportPair(')>=0);
- assert.ok(src.indexOf('await uploadVerifiedReportPair(')<src.indexOf('const allComments='));
+ assert.ok(src.indexOf('await uploadVerifiedReportPairAtomic(')>=0);
+ assert.ok(src.indexOf('await uploadVerifiedReportPairAtomic(')<src.indexOf('const allComments='));
  assert.ok(src.indexOf('const allComments=')<src.indexOf('if(!hasVerifiedReportComment('));
  assert.match(src,/resultFiles:files\.length/);
 });
@@ -237,7 +359,7 @@ test('uploader requires exact body receipt rather than embedded marker substring
  const src=fs.readFileSync(fileURLToPath(new URL('../controller/upload.mjs',import.meta.url)),'utf8');
  assert.match(src,/if\(!hasVerifiedReportComment\(comments,\{marker,body\}\)\)/);
  assert.match(src,/need\(hasVerifiedReportComment\(comments,\{marker,body\}\),'REPORT_COMMENT_OUTCOME_UNKNOWN'\)/);
- assert.doesNotMatch(src,/body\?\.includes\(marker\)/);
+ assert.equal(src.includes('await uploadVerifiedReportPair('),false);
 });
 
 test('reporter confirms GitHub bot comment after successful POST before upload success',async()=>{

@@ -1,5 +1,6 @@
 import fs from 'node:fs';import path from 'node:path';import {fileURLToPath} from 'node:url';import {need,exclusive,readAllPages,publicPcReportProjection} from './common.mjs';
-import {renderBoundedReport,uploadVerifiedReportPair,resolveUploadPolicy,hasVerifiedReportComment,confirmVerifiedReportComment} from './report-upload-verified.mjs';
+import {renderBoundedReport,resolveUploadPolicy,hasVerifiedReportComment,confirmVerifiedReportComment} from './report-upload-verified.mjs';
+import {uploadVerifiedReportPairAtomic} from './report-upload-atomic.mjs';
 import {cleanupVerifiedJobTemps} from './report-temp-retention.mjs';
 const root=path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const token=process.env.GITHUB_TOKEN;need(token,'REPORT_AUTH_MISSING');
@@ -24,12 +25,13 @@ need(repository.status===200&&repository.data?.id===1442936296&&
 const {json,txt}=renderBoundedReport(repository.data.private?report:
  publicPcReportProjection(report),policy.maxReportBytes);
 let releaseUpload;for(let n=0;n<120&&!releaseUpload;n++){try{releaseUpload=exclusive(path.join(root,'leases'),'result-upload');}catch(error){if(error.code!=='LEASE_BUSY')throw error;await new Promise(r=>setTimeout(r,500));}}need(releaseUpload,'REPORT_UPLOAD_QUEUE_TIMEOUT');
-let files;
+let files,published;
 // The shared Main-branch lease protects only the two-file upload/readback
 // transaction. Issue comment reads/posts are per-Issue idempotent operations
 // and must not serialize unrelated Runner result publication.
 try{
- files=await uploadVerifiedReportPair({api,repository:policy.controlRepository,runId,attempt,seat,json,txt});
+ published=await uploadVerifiedReportPairAtomic({api,repository:policy.controlRepository,runId,attempt,seat,json,txt});
+ files=published.links;
 }finally{releaseUpload();}
 const marker=`<!-- zgmini-pc-result:${runId}:${attempt}:${seat} -->`,runUrl=`https://github.com/${policy.controlRepository}/actions/runs/${runId}`;
 const publishedReport=JSON.parse(json);
@@ -43,7 +45,7 @@ if(!hasVerifiedReportComment(comments,{marker,body})){try{const post=await api(`
 // A successful POST response is not enough: require exact remote bot receipt.
 // Read-only bounded retries absorb GitHub indexing delay; never repeat POST.
 await confirmVerifiedReportComment({readComments:allComments,marker,body});
-console.log(JSON.stringify({status:'REPORT_UPLOADED',issueNumber:pointer.issueNumber,resultFiles:files.length,artifactBytes:0,runUrl}));
+console.log(JSON.stringify({status:'REPORT_UPLOADED',issueNumber:pointer.issueNumber,resultFiles:files.length,artifactBytes:0,atomicCommitSha:published.commitSha,atomicCommitCreated:published.atomicCommitCreated,runUrl}));
 // Only after the durable JSON/TXT pair and matching comment are confirmed may
 // optional local temporary cleanup begin; its failure remains non-fatal.
 const cleanup=cleanupVerifiedJobTemps({root,runId,attempt,seat,issueNumber:pointer.issueNumber,

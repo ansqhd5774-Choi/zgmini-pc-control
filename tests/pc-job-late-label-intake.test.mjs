@@ -282,7 +282,7 @@ test('public report uploader verifies repo API identity before selecting sanitiz
  assert.match(upload,/repository\.data\.private\?report:\s*publicPcReportProjection\(report\)/);
  assert.match(upload,/REPORT_REPOSITORY_UNVERIFIED/);
  const before=upload.indexOf('const {json,txt}=renderBoundedReport');
- const after=upload.indexOf('uploadVerifiedReportPair(');
+ const after=upload.indexOf('uploadVerifiedReportPairAtomic(');
  assert.ok(before>upload.indexOf('repository=await api')&&after>before);
 });
 
