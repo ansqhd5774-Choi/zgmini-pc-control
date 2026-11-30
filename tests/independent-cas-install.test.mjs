@@ -160,6 +160,8 @@ import {validateRefreshPreflightEvent} from '../tools/independent-cas-install.mj
 import fs from 'node:fs';
 const refreshReporterSource=fs.readFileSync(new URL('../tools/independent-cas-refresh-preflight-report.mjs',import.meta.url),'utf8');
 const refreshWorkflowSource=fs.readFileSync(new URL('../.github/workflows/pc-independent-cas-refresh-preflight.yml',import.meta.url),'utf8');
+const fallbackStart=refreshWorkflowSource.indexOf('Publish a bounded UNKNOWN receipt if trusted reporter checkout fails');
+const fallbackSource=refreshWorkflowSource.slice(fallbackStart,refreshWorkflowSource.indexOf('      - name: Use the pinned Node runtime',fallbackStart));
 function preflightEvent(){
  const request={schema:'ZGMINI_INDEPENDENT_CAS_REFRESH_PREFLIGHT_V1',
   operation:'writer-bundle-refresh-preimage-readonly',
@@ -285,6 +287,14 @@ test('unconfirmed Issue comment write is not blindly repeated',async()=>{
  }),/network unavailable/);
  assert.equal(posts,1);
  assert.equal(reads,2);
+});
+
+test('hosted reporter fallback accepts the exact read-only preflight request schema',()=>{
+ assert.ok(fallbackStart>=0&&fallbackSource.length>0);
+ assert.ok(fallbackSource.includes("request.schema !== 'ZGMINI_INDEPENDENT_CAS_REFRESH_PREFLIGHT_V1'"));
+ assert.ok(!fallbackSource.includes("ZGMINI_INDEPENDENT_CAS_REFRESH_V1"));
+ assert.ok(fallbackSource.includes("status:'UNKNOWN'"));
+ assert.ok(fallbackSource.includes("installationAuthorized:false"));
 });
 
 test('16-module refresh approval source contract includes the exact preflight workflow and reporter',()=>{
