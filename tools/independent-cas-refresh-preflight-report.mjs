@@ -57,7 +57,7 @@ export export function validateResult(result,request,event){
   const recovery=result?.controllerRecovery;
   const recoveryKeys=['schema','requestId','issueNumber','status','targetControllerSha','actualControllerSha',
    'originalLedger','lease','backlog','snapshot','protectedBefore','currentHost','maintenance','workflow',
-   'runners','facts','operationalWrites','providerCalls','d1Writes','executionAuthorized','installationAuthorized'];
+   'runners','supervisor','facts','operationalWrites','providerCalls','d1Writes','executionAuthorized','installationAuthorized'];
   const sha40=value=>value===null||/^[a-f0-9]{40}$/.test(value??'');
   const sha64=value=>value===null||/^[a-f0-9]{64}$/.test(value??'');
   const ledger=recovery?.originalLedger,leaseEvidence=recovery?.lease,backlog=recovery?.backlog,
@@ -98,6 +98,11 @@ export export function validateResult(result,request,event){
    exact(runners,['setVerified','idle','otherControllerLeaseCount'])&&
    typeof runners.setVerified==='boolean'&&typeof runners.idle==='boolean'&&
    (runners.otherControllerLeaseCount===null||Number.isSafeInteger(runners.otherControllerLeaseCount)&&runners.otherControllerLeaseCount>=0)&&
+   exact(recovery.supervisor,['evidenceAvailable','runtimeState','ownerProcessAlive','identityVerified','heartbeatFresh','childrenVerified','childCount','mode'])&&
+   typeof recovery.supervisor.evidenceAvailable==='boolean'&&['HEALTHY','UNVERIFIED'].includes(recovery.supervisor.runtimeState)&&
+   [recovery.supervisor.ownerProcessAlive,recovery.supervisor.identityVerified,recovery.supervisor.heartbeatFresh,recovery.supervisor.childrenVerified].every(x=>x===null||typeof x==='boolean')&&
+   (recovery.supervisor.childCount===null||Number.isSafeInteger(recovery.supervisor.childCount)&&recovery.supervisor.childCount>=0&&recovery.supervisor.childCount<=6)&&
+   ['LISTENING','UNKNOWN'].includes(recovery.supervisor.mode)&&
    exact(facts,recoveryFactKeys)&&recoveryFactKeys.every(k=>typeof facts[k]==='boolean')&&
    recovery.operationalWrites===0&&recovery.providerCalls===0&&recovery.d1Writes===0&&
    recovery.executionAuthorized===false&&recovery.installationAuthorized===false;
