@@ -34,7 +34,8 @@ for (const [name, jobs, scripts] of independentJobs) {
       assert.match(source,/if: github\.event_name == 'workflow_run'/);
       assert.match(source,/if: github\.event_name == 'workflow_dispatch'/);
     } else {
-      assert.doesNotMatch(source,/workflow_dispatch:/);
+      // Writer B failure intake is only a completed-run consumer. It has no manual trigger.
+      assert.doesNotMatch(source,/workflow_dispatch/);
     }
     for (const script of scripts) assert.ok(source.includes(`run: node ${script}`), `${name}: ${script}`);
   });
