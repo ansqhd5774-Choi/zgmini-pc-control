@@ -30,7 +30,7 @@ function fixture({readback=true,timeoutPut=false,secondMissing=false}={}){
 
 
 const gitBlobShaForTest=bytes=>createHash('sha1').update(Buffer.concat([
- Buffer.from('blob '+String(bytes.length)+'\\0','utf8'),bytes
+ Buffer.from('blob '+String(bytes.length)+String.fromCharCode(0),'utf8'),bytes
 ])).digest('hex');
 function atomicFixture({raceOnce=false,ambiguousRef=false,existing={}}={}){
  let head='a'.repeat(40),tree='b'.repeat(40),externalUsed=false,commitIndex=0,patches=0;
