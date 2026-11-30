@@ -188,7 +188,7 @@ for(const [name,mutate] of [
  test(name+' cannot become Public Intake regression proof',async()=>{
   const e=event(),j=jobs(e);mutate(j);
   const r=await observePublicSourceCompletion({event:e,env:env(),
-   getRun:async()=>e.workflow_run,getJobs:async()=>j,getWorkflow:async()=>intakeWorkflow(),getArtifacts:async()=>artifact(e)});
+   getRun:async()=>e.workflow_run,getPullRequests:async()=>pullRequests(e),getJobs:async()=>j,getWorkflow:async()=>intakeWorkflow(),getArtifacts:async()=>artifact(e)});
   assert.equal(r.code,'PUBLIC_INTAKE_REGRESSION_JOB_EVIDENCE_UNVERIFIED');
   assert.equal(r.canPublish,false);assert.equal(r.canExecute,false);
  });
