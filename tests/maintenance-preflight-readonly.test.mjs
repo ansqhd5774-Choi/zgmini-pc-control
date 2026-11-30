@@ -5,6 +5,7 @@ import path from 'node:path';
 import os from 'node:os';
 import {createHash} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
+import {execFileSync} from 'node:child_process';
 import {inspect,inspectPreHandoff,identifyWindowsReceiver,inspectAcl,resolveBackupPath,requireApprovedInstallIdentity} from '../tools/maintenance-preflight-readonly.mjs';
 import {nextRuntimeFiles} from '../tools/handoff-maintenance.mjs';
 const hash=b=>createHash('sha256').update(b).digest('hex');
@@ -14,7 +15,11 @@ function fixture(fn){
  const files={};
  for(const rel of nextRuntimeFiles){
   const p=path.join(root,rel);fs.mkdirSync(path.dirname(p),{recursive:true});
-  const bytes=fs.readFileSync(new URL('../'+rel,import.meta.url));fs.writeFileSync(p,bytes);files[rel]=hash(bytes);
+  // This fixture claims the historical 21854 installation. Materialize that
+  // revision, rather than pretending new Main bytes were installed years ago.
+  const bytes=execFileSync('git',['show','21854e1a250f3b4795b20d1fdf00b5da0296da30:'+rel],
+   {cwd:new URL('../',import.meta.url),windowsHide:true,maxBuffer:2_000_000});
+  fs.writeFileSync(p,bytes);files[rel]=hash(bytes);
  }
  fs.writeFileSync(path.join(root,'startup.vbs'),'startup.vbs');
  const manifest={schema:'ZGMINI_PC_MAINTENANCE_INSTALL_V1',startupSha256:hash('startup.vbs'),sourceSha:'21854e1a250f3b4795b20d1fdf00b5da0296da30',files,ciControllerBPolicy:{schema:'ZGMINI_CI_CONTROLLER_B_INSTALLED_POLICY_V2',repositoryVisibility:'public',workflowId:430972394,workflowPath:'.github/workflows/ci-approval-controller-b.yml',workflowBlobSha:'d56e7feeeadeb96b5229c324fb6cdb2cbd92e052',enabled:true,installedSha:'66b8a66c6112441576917e0ac9fbe4d39cbd5eea',targetSha:'15c109dcc2e64a9d2d443f50efc7fe4ce06ff807',manifestSha256:'8891d9482fe20e86bcd9a128059b5140a829072a178975b20b9c22104383872a'}};
