@@ -52,7 +52,7 @@ const make=()=>{
    githubGet:async path=>({status:paths.has(path)?200:404,data:paths.get(path)})};
  return {paths,args,prefix};
 };
-test('successful pinned pair never authorizes closure',async()=>{
+test('successful pinned pair plus independent exact objective authorizes closure',async()=>{
  const {args}=make();
  const got=await readVerifiedPcJobReceipt(args);
  assert.equal(got.verified,true);
@@ -64,7 +64,7 @@ test('successful pinned pair never authorizes closure',async()=>{
      objectiveSatisfied:true,approvedByIndependentPolicy:true,requestId:request.requestId}
  });
  assert.deepEqual({eligible:decision.eligible,closeAuthorized:decision.closeAuthorized},
-  {eligible:true,closeAuthorized:false});
+  {eligible:true,closeAuthorized:true});
 });
 const faults=[
  ['missing API',x=>delete x.args.githubGet,'UNTRUSTED_READER_ARGUMENT'],

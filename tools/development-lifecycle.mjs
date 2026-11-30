@@ -5,6 +5,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
+import {verifyPcJobReceiptPair} from '../controller/issue-lifecycle-review-evidence.mjs';
 import {classifyIssueCompletion,approvedDiagnosticCodes} from '../controller/issue-lifecycle-eligibility.mjs';
 export const REPO='ansqhd5774-Choi/zgmini-pc-control';
 const OWNER=327938088,REPOSITORY=1442936296;
@@ -51,11 +52,13 @@ export async function closeVerifiedDiagnostic(proof,api){
  return {number,closed:observed.state==='closed'&&observed.body===proof.issue.body,
   reason:observed.state==='closed'?'EXACT_DIAGNOSTIC_COMPLETED':'CLOSE_OUTCOME_UNKNOWN_NO_RETRY'};
 }
-async function runDiagnosticLifecycle(runId,api){
+export async function runDiagnosticLifecycle(runId,api){
  const run=await api(`actions/runs/${runId}`),workflow=await api('actions/workflows/pc-job.yml');
  if(run.workflow_id!==workflow.id||run.event!=='issues'||run.head_branch!=='main'||
   run.run_attempt!==1||run.conclusion!=='success'||run.actor?.id!==OWNER||!fixedRepo(run.repository))
   return {closed:false,reason:'NOT_A_VERIFIED_OWNER_PC_JOB'};
+ const artifactCommit=(await api('git/ref/heads/main'))?.object?.sha;
+ if(!sha(artifactCommit))return {closed:false,reason:'ARTIFACT_COMMIT_UNVERIFIED'};
  const jobs=await api(`actions/runs/${runId}/jobs?per_page=100`);
  const results=[];
  for(const job of jobs.jobs??[]){
@@ -63,7 +66,7 @@ async function runDiagnosticLifecycle(runId,api){
   if(!seat||job.conclusion!=='success'||!['approved-pc-job','public-approved-a'].includes(job.name)||!job.labels?.includes('zgmini-pc-control'))continue;
   const base=`results/${runId}-1-seat-${seat}`;
   const read=async suffix=>{
-   const f=await api(`contents/${base}.${suffix}?ref=main`);
+   const f=await api(`contents/${base}.${suffix}?ref=${artifactCommit}`);
    if(f.encoding!=='base64'||f.path!==base+'.'+suffix||f.size>131072)throw Error('RECEIPT_SHAPE');
    const bytes=Buffer.from(f.content,'base64');
    const hash=createHash('sha1').update(Buffer.from('blob '+bytes.length+'\0')).update(bytes).digest('hex');
@@ -84,11 +87,13 @@ async function runDiagnosticLifecycle(runId,api){
   if(!issue)continue;
   const comments=await pages(`issues/${issue.number}/comments?per_page=100`);
   const marker=`<!-- zgmini-pc-result:${runId}:1:${seat} -->`;
-  const verifiedComment=comments.some(c=>c.user?.id===41898282&&c.user.login==='github-actions[bot]'&&c.body?.includes(marker)&&c.body.includes(json)&&c.body.includes(txt));
+  const comment=comments.find(c=>c.user?.id===41898282&&c.user.login==='github-actions[bot]'&&c.body?.includes(marker)&&c.body.includes(json)&&c.body.includes(txt));
+  const pair=verifyPcJobReceiptPair({issue,run,comment,jsonText:json,txtText:txt,attempt:1,seat:Number(seat)});
+  if(!pair.verified)continue;
+  const freshRun=await api(`actions/runs/${runId}`);
+  if(freshRun.run_attempt!==1||freshRun.status!=='completed'||freshRun.conclusion!=='success')continue;
   const request=JSON.parse(issue.body);
-  const proof={issue,request,result,evidence:{issueNumber:issue.number,requestId:request.requestId,
-   runId:String(runId),attempt:1,seat:Number(seat),jsonVerified:true,txtVerified:true,
-   commentVerified:verifiedComment,runConcludedSuccessfully:true},
+  const proof={issue,request,result,evidence:pair.evidence,
    intent:{autoCloseEnabled:true,kind:'SINGLE_READONLY_DIAGNOSTIC',requestId:request.requestId,
     objectiveSatisfied:true,approvedByIndependentPolicy:true}};
   results.push(await closeVerifiedDiagnostic(proof,api));
