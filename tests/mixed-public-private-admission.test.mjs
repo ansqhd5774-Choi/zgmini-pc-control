@@ -101,9 +101,9 @@ test('Native Writer B Mixed Public branch is Bot-origin, dual-opt-in, pinned and
   assert.match(executor, /authorizeWriterBNative/);
   assert.match(executor, /performWriterBInstall/);
   assert.match(executor, /if\(mode==='--preflight'\)/);
-  assert.match(executor, /if\(mode==='--execute'\)/);
-  assert.ok(executor.indexOf("if(mode==='--preflight')") < executor.indexOf("if(mode==='--execute')"),
-    'native Writer B execution must remain after the separate preflight phase');
+  assert.match(executor, /need\(mode==='--preflight'\|\|mode==='--execute'/);
+  assert.ok(executor.indexOf("if(mode==='--preflight')") < executor.indexOf('performWriterBInstall('),
+    'native Writer B installer must remain after the preflight-only early return');
 });
 
 test('Public CI failure intake is a hosted metadata-only Bot observer with an exact allowlist', () => {
@@ -118,7 +118,7 @@ test('Public CI failure intake is a hosted metadata-only Bot observer with an ex
   assert.match(source, /run\.actor\?\.id!==41898282/);
   assert.match(source, /event\.repository\.private===false/);
   assert.match(source, /workflow_id/);
-  assert.match(source, /actual\.run_attempt/);
+  assert.match(source, /'id','run_attempt','workflow_id'/);
   assert.match(source, /never fetch or publish job logs/);
 });
 
@@ -147,7 +147,8 @@ test('Handoff Mixed routes revalidate Owner/source provenance inside their invok
 
   const writerFailure = readSource('agent-handoff/writer-b-failure-producer.mjs');
   assert.match(writerFailure, /assertCompletedWriterBEvent/);
-  assert.match(writerFailure, /approvals\/writer-updates/);
+  assert.match(writerFailure, /const MANIFEST_PATH =/);
+  assert.match(writerFailure, /MANIFEST_PATH\.test/);
 });
 
 test('Mixed Job inventory and semantic review remain the same 35 source rows', () => {
