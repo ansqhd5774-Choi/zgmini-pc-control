@@ -172,8 +172,9 @@ async function main(){
   backupVerified,postcheckVerified,guardianRotations:status==='PASS'?1:0,
   receiptPathAclVerified:status==='PASS',executionAuthorized:false
  };
- const body=[marker,'Independent 16-module Watchdog refresh — single approved effect',```json`,
-  JSON.stringify(safe,null,2),```].join(String.fromCharCode(10));
+ const fence=String.fromCharCode(96).repeat(3);
+  const body=[marker,'Independent 16-module Watchdog refresh — single approved effect',fence+'json',
+   JSON.stringify(safe,null,2),fence].join(String.fromCharCode(10));
  ghJson(['repos/'+REPO+'/issues/'+context.issueNumber+'/comments','--method','POST','-f','body='+body]);
  if(process.env.GITHUB_STEP_SUMMARY)fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,
   '### Independent 16-module refresh result: '+status+'\n\n'+JSON.stringify(safe,null,2)+'\n');
