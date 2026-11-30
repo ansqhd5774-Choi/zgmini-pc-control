@@ -22,9 +22,16 @@ const safeCode=e=>/^DEC31_BATCH_[A-Z0-9_]+$/.test(String(e?.message))?
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
 
 export function validateRequest(event,env){
+  const privateRepository=event?.repository?.private===true;
+  const publicOwner=event?.repository?.private===false&&
+    event?.repository?.full_name===REPO&&event?.repository?.id===1442936296&&
+    event?.repository?.owner?.id===327938088&&event?.sender?.id===327938088&&
+    event?.issue?.user?.id===327938088&&env?.GITHUB_REF==='refs/heads/main';
   if(env.GITHUB_REPOSITORY!==REPO||env.GITHUB_ACTOR!==OWNER||
     env.GITHUB_EVENT_NAME!=='issues'||env.GITHUB_EVENT_ACTION!=='opened'||
-    event?.action!=='opened'||event?.issue?.user?.login!==OWNER||
+    event?.action!=='opened'||event?.repository?.full_name!==REPO||
+    !(privateRepository||publicOwner)||(publicOwner&&event?.sender?.login!==OWNER)||
+    event?.issue?.user?.login!==OWNER||
     event?.issue?.title!==TITLE||!event.issue.labels?.some(x=>x.name===LABEL))
     stop('DEC31_BATCH_ISSUE_NOT_APPROVED');
   let request;try{request=JSON.parse(event.issue.body)}catch{stop('DEC31_BATCH_BODY_INVALID')}
@@ -155,10 +162,16 @@ const exactPairFields=(v,names)=>!!v&&typeof v==='object'&&!Array.isArray(v)&&
   Object.keys(v).sort().join('|')===names.slice().sort().join('|');
 
 export function validatePairRequest(event,env){
+  const privateRepository=event?.repository?.private===true;
+  const publicOwner=event?.repository?.private===false&&
+    event?.repository?.full_name===REPO&&event?.repository?.id===1442936296&&
+    event?.repository?.owner?.id===327938088&&event?.sender?.id===327938088&&
+    event?.issue?.user?.id===327938088&&env?.GITHUB_REF==='refs/heads/main';
   if(env.GITHUB_REPOSITORY!==REPO||env.GITHUB_ACTOR!==OWNER||
     env.GITHUB_EVENT_NAME!=='issues'||env.GITHUB_EVENT_ACTION!=='opened'||
-    event?.action!=='opened'||event.issue?.user?.login!==OWNER||
-    event.issue?.title!==PAIR_TITLE||
+    event?.action!=='opened'||event?.repository?.full_name!==REPO||
+    !(privateRepository||publicOwner)||(publicOwner&&event?.sender?.login!==OWNER)||
+    event.issue?.user?.login!==OWNER||event.issue?.title!==PAIR_TITLE||
     !event.issue?.labels?.some(x=>x.name===LABEL))
     pairStop('DEC31_PAIR_REQUEST_OWNER_STOP');
   let r;try{r=JSON.parse(event.issue.body)}catch{pairStop('DEC31_PAIR_REQUEST_JSON_STOP')}
