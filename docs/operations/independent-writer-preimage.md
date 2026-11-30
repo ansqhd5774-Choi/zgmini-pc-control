@@ -109,6 +109,22 @@ no schedule or retry loop; the workflow remains owner-issue-triggered and the
 preflight concurrency group remains single-flight. The final apply-time CAS
 and separate installation approval are unchanged.
 
+## Identifying blocked transition markers
+
+A preflight blocked by `INSTALL_TRANSITION_OR_RECOVERY_ACTIVE` now records the
+exact active marker IDs from a fixed allowlist, without exposing absolute paths
+or reading marker contents:
+- `PAUSE`, `GUARDIAN_STOP`: Watchdog/runtime stop or pause state.
+- `DRAIN`: Controller maintenance drain state.
+- `CONTROLLER_INSTALL_LEASE`: an installation/handoff lease is present.
+- `RECOVERY_REQUIRED`, `MAINTENANCE_RECOVERY_REQUIRED`: unresolved recovery state.
+- `HANDOFF_RECEIVER_PROBE_GUARD`: receiver handoff/probe recovery guard.
+
+These markers are diagnostic evidence, not removable blockers. The refresh
+preflight only reports their presence; it does not clear, rename, archive,
+recover, or bypass them. The appropriate owning recovery process must reconcile
+a marker before a later, separately requested read-only preflight is run.
+
 ## Terminal outcomes and delivery recovery
 
 Every admitted request produces at most one terminal marker:

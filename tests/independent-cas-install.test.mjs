@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {validateInstallApproval,validateRemoteRefreshApproval,installSourceFiles,main,summarizeReadyPreimageDigests} from '../tools/independent-cas-install.mjs';
+import {validateInstallApproval,validateRemoteRefreshApproval,installSourceFiles,main,summarizeReadyPreimageDigests,findActiveIndependentCasTransitionMarkers,independentCasTransitionMarkers} from '../tools/independent-cas-install.mjs';
 import {classifyPreflightOutcome,postOnceOrReconcile} from '../tools/independent-cas-refresh-preflight-report.mjs';
 const good=()=>({schema:'ZGMINI_INDEPENDENT_CAS_INSTALL_V1',approved:true,scope:'OPERATOR_WATCHDOG_CAS_READONLY_WITH_ONE_GUARDIAN_ROTATION',sourceSha:'a'.repeat(40),preimageManifestSha256:'b'.repeat(64),preimageSourceSha256:'c'.repeat(64),receiptPathAclSha256:'d'.repeat(64),requestId:'12345678-1234-4234-8234-123456789abc',files:Object.fromEntries(installSourceFiles.map(p=>[p,'e'.repeat(64)]))});
 test('ready preimage digests reuse the exact manifest and Watchdog byte snapshots',()=>{
@@ -245,6 +245,24 @@ test('refresh preflight uses the operating Runner only for local reads and hoste
  assert.doesNotMatch(refreshWorkflowSource,/schedule:/);
  assert.ok(refreshReporterSource.includes("path.join(process.env.RUNNER_TEMP,'independent-cas-refresh-preflight.json')"));
  assert.ok(refreshReporterSource.includes("process.platform==='win32'?'C:/Program Files/GitHub CLI/gh.exe':'gh'"));
+});
+
+test('active CAS transition marker diagnostics return only fixed safe identifiers',()=>{
+ const known=independentCasTransitionMarkers.map(x=>x.id);
+ assert.deepEqual(known,['PAUSE','GUARDIAN_STOP','DRAIN','CONTROLLER_INSTALL_LEASE','RECOVERY_REQUIRED','MAINTENANCE_RECOVERY_REQUIRED','HANDOFF_RECEIVER_PROBE_GUARD']);
+ assert.deepEqual(findActiveIndependentCasTransitionMarkers(file=>file.endsWith('/PAUSE')||file.endsWith('/DRAIN')),
+  ['PAUSE','DRAIN']);
+ assert.deepEqual(findActiveIndependentCasTransitionMarkers(()=>false),[]);
+});
+
+test('FAILED preflight receipt preserves only allowlisted active marker IDs',()=>{
+ const base={jobResult:'failure',checkoutOutcome:'success',preflightOutcome:'failure',
+  payload:{status:'BLOCKED',code:'INSTALL_TRANSITION_OR_RECOVERY_ACTIVE',activeMarkers:['PAUSE','DRAIN']}};
+ assert.deepEqual(classifyPreflightOutcome(base),{
+  status:'FAILED',code:'INSTALL_TRANSITION_OR_RECOVERY_ACTIVE',activeMarkers:['PAUSE','DRAIN']});
+ assert.deepEqual(classifyPreflightOutcome({...base,payload:{...base.payload,activeMarkers:['C:/secret/path']}}),
+  {status:'FAILED',code:'INSTALL_TRANSITION_OR_RECOVERY_ACTIVE'});
+ assert.equal(classifyPreflightOutcome({...base,payload:{...base.payload,activeMarkers:Array(8).fill('PAUSE')}}).activeMarkers,undefined);
 });
 
 test('preflight failures produce terminal FAILED or UNKNOWN states without claiming PASS',()=>{
