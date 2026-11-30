@@ -84,7 +84,7 @@ test('self-hosted Jobs without Private predicates retain explicit Owner or depen
   assert.ok(scout.includes("github.event.label.name == 'handoff-agent-pending'"));
 
   const singlePc = read('single-operating-pc-readonly.yml');
-  assert.ok(singlePc.includes('on:\\n  workflow_dispatch:'));
+  assert.ok(singlePc.includes('on:\n  workflow_dispatch:'));
   assert.ok(singlePc.includes("github.repository_id == '1442936296'"));
   assert.ok(singlePc.includes("github.repository_owner_id == '327938088'"));
   assert.ok(singlePc.includes("github.actor == 'ansqhd5774-Choi'"));
