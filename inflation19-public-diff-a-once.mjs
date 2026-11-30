@@ -49,8 +49,12 @@ export function verifyRequest(event,env,{platform=process.platform}={}){
  if(platform!=='win32'||env.GITHUB_REPOSITORY!==REPO||
   env.GITHUB_ACTOR!=='ansqhd5774-Choi'||env.GITHUB_EVENT_NAME!=='issues'||
   env.GITHUB_EVENT_ACTION!=='opened'||env.GITHUB_RUN_ATTEMPT!=='1'||
-  event?.action!=='opened'||event?.repository?.private!==true||
-  event.repository.full_name!==REPO||event.issue?.user?.login!=='ansqhd5774-Choi'||
+  event?.action!=='opened'||event.repository?.full_name!==REPO||
+  !(event.repository.private===true||(event.repository.private===false&&
+    event.repository.id===1442936296&&event.repository.owner?.id===327938088&&
+    event.sender?.id===327938088&&event.issue?.user?.id===327938088&&
+    env.GITHUB_REF==='refs/heads/main'))||
+  event.issue?.user?.login!=='ansqhd5774-Choi'||
   event.issue.title!==TITLE)stop('INFLDIFF_ISSUE_DENIED');
  reportName(event.issue.number);
  let body;try{body=JSON.parse(event.issue.body)}catch{stop('INFLDIFF_JSON_DENIED')}
