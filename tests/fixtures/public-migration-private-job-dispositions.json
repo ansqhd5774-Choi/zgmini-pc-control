@@ -1,12 +1,15 @@
 {
   "schema": "ZGMINI_PUBLIC_MIGRATION_PRIVATE_JOB_DISPOSITION_V1",
   "baseline": {
-    "workflowFiles": 78,
-    "topLevelJobs": 97,
+    "workflowFiles": 82,
+    "topLevelJobs": 102,
     "privateTrueOccurrences": 55,
     "affectedJobs": 51,
     "privateOnlyJobs": 16,
-    "hybridPrivatePublicJobs": 35
+    "hybridPrivatePublicJobs": 35,
+    "publicGuardJobs": 32,
+    "noPrivatePredicateJobs": 19,
+    "selfHostedJobs": 54
   },
   "dispositions": [
     {
