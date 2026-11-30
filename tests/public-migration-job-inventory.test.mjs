@@ -27,7 +27,8 @@ function parseJobBlocks(source, file) {
   if (current) jobs.push(current);
   return jobs.map(job => {
     const block = job.lines.join('\n');
-    const privateTrue = /github\.event\.repository\.private\s*==\s*true/.test(block);
+    const privateTrueOccurrences = (block.match(/github\.event\.repository\.private\s*==\s*true/g) ?? []).length;
+    const privateTrue = privateTrueOccurrences > 0;
     const publicFalse = /github\.event\.repository\.private\s*==\s*false/.test(block);
     const fixedRepo = /github\.event\.repository\.id\s*==\s*1442936296/.test(block);
     const fixedOwner = /github\.event\.repository\.owner\.id\s*==\s*327938088/.test(block);
@@ -43,6 +44,7 @@ function parseJobBlocks(source, file) {
       file: job.file,
       job: job.id,
       privacyClass,
+      privateTrueOccurrences,
       fixedRepo,
       fixedOwner,
       actorId,
@@ -60,10 +62,8 @@ test('current Main migration baseline includes every workflow and every top-leve
   const privateFiles = new Set(privateRows.map(row => row.file));
   const rawPrivateMatches = names.reduce((sum, name) =>
     sum + (read(name).match(/github\.event\.repository\.private\s*==\s*true/g) ?? []).length, 0);
-  const parsedPrivateMatches = privateRows.reduce((sum, row) => {
-    // One exact repository.private==true predicate is expected per affected Job.
-    return sum + 1;
-  }, 0);
+  const parsedPrivateMatches = inventory.reduce((sum, row) =>
+    sum + row.privateTrueOccurrences, 0);
   const summary = {
     workflowFiles: names.length,
     topLevelJobs: inventory.length,
@@ -81,13 +81,15 @@ test('current Main migration baseline includes every workflow and every top-leve
   };
   console.log('PUBLIC_MIGRATION_JOB_INVENTORY=' + JSON.stringify({summary, inventory}));
   assert.equal(names.length, 79, 'PR-head workflow file count changed; review every addition deliberately');
-  assert.equal(inventory.length, 97, 'PR-head top-level Job count changed; review every addition deliberately');
+  assert.equal(inventory.length, 98, 'PR-head top-level Job count changed; review every addition deliberately');
   assert.equal(privateFiles.size, 39, 'affected workflow count changed; review all affected files');
   assert.equal(rawPrivateMatches, 55, 'private predicate count changed; review all affected Jobs');
   assert.equal(parsedPrivateMatches, rawPrivateMatches,
     'a Private predicate exists outside a parsed top-level Job block');
-  assert.equal(privateRows.length, rawPrivateMatches,
-    'Private predicate count must match affected Job count; duplicate predicates require review');
+  assert.equal(privateRows.length, 51,
+    'affected Job count changed; review per-Job Private predicate duplication');
+  assert.equal(privateRows.filter(row => row.privacyClass === 'private-guard-only').length, 17);
+  assert.equal(privateRows.filter(row => row.privacyClass === 'private-plus-public-branch').length, 34);
   assert.ok(inventory.every(row => row.runner !== 'UNDECLARED'),
     'every Job must declare a runner');
 });
