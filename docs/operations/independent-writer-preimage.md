@@ -56,3 +56,31 @@ replaces those same sixteen paths, and performs one Guardian rotation. It does
 not add/remove modules. A new Writer A observation is separate and is required
 to confirm the new parser is active. Never rerun a consumed upgrade or observer
 request.
+
+
+## Independent preimage for a sixteen-module Watchdog refresh
+
+Use the already installed independent Watchdog issue contract with the fixed operation
+`writer-bundle-refresh-preimage-readonly`. The request envelope remains exactly
+`schema`, `operation`, `requestId`, and `expectedManifestSha256`; it accepts no
+caller-selected path, command, file list, source root or execution flag.
+
+The terminal read-only receipt returns:
+- exact current bundle manifest SHA-256;
+- raw `watchdog/INSTALL.json` SHA-256;
+- `watchdog/runner-watchdog.mjs` SHA-256;
+- current approved source commit SHA;
+- current four-path receipt ACL SHA-256;
+- all sixteen fixed bundle module paths and their observed SHA-256 values.
+
+Each file is read with parent/leaf reparse checks, regular-file and single-link checks,
+size bounds, file identity/mtime/ctime stability before and after the read, and a
+second complete byte read. The ACL pin is observed before and after. The existing
+maintenance CAS observer must PASS both before and after the bundle preimage read.
+The receipt never grants installation authority and does not perform Guardian,
+ACL, Task, Writer, Provider, DB or D1 changes.
+
+This operation must only be requested after the source change is installed in the
+Watchdog bundle. Main merge alone does not update the already running 16-module
+bundle. The operator-authorized 16-to-16 refresh remains a separate one-shot
+installation step; the observer does not attempt to bootstrap or self-install itself.
