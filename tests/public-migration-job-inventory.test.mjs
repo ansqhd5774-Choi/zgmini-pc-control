@@ -207,6 +207,28 @@ test('development admission matrix matches every current Main workflow Job', () 
   assert.deepEqual(mismatches, [], 'matrix runner and Private classification must match the current source');
 });
 
+test('Public Migration inventory audit admits Owner PR and explicit Main-only manual dispatch separately', () => {
+  const workflow = read('public-migration-job-inventory-audit.yml');
+  const gate = workflow.split(/^    if: >-\s*$/m)[1]?.split(/^    runs-on:/m)[0] ?? '';
+  assert.match(workflow, /^  workflow_dispatch:\s*$/m);
+  assert.match(gate, /github\.repository == 'ansqhd5774-Choi\/zgmini-pc-control'/);
+  assert.match(gate, /github\.event\.repository\.private == false/);
+  assert.match(gate, /github\.event\.repository\.id == 1442936296/);
+  assert.match(gate, /github\.event\.repository\.owner\.id == 327938088/);
+  assert.match(gate, /github\.actor_id == 327938088/);
+  assert.match(gate, /github\.event_name == 'pull_request'/);
+  assert.match(gate, /github\.event\.pull_request\.head\.repo\.id == 1442936296/);
+  assert.match(gate, /github\.event\.pull_request\.user\.id == 327938088/);
+  assert.match(gate, /github\.event\.pull_request\.base\.ref == 'main'/);
+  assert.match(gate, /github\.event_name == 'workflow_dispatch'/);
+  assert.match(gate, /github\.repository_id == '1442936296'/);
+  assert.match(gate, /github\.repository_owner_id == '327938088'/);
+  assert.match(gate, /github\.ref == 'refs\/heads\/main'/);
+  assert.match(gate, /github\.run_attempt == 1/);
+  assert.match(workflow, /runs-on:\s*ubuntu-24\.04/);
+  assert.doesNotMatch(gate, /pull_request\.head\.repo\.id[^\n]*\n[^)]*workflow_dispatch/);
+});
+
 test('Public Event Negative Contract CI stays hosted-only and read-only', () => {
   const workflow = read('public-event-negative-contract-ci.yml');
   assert.match(workflow, /runs-on:\s*ubuntu-24\.04/);
