@@ -175,12 +175,14 @@ export function nativeRetiredIranEvidence(){
   inventory:spawnSync(schtasks,['/Query','/FO','CSV','/NH'],opt)
  });
 }
-export function protectedState(dataRoot,{queryTask,retiredTaskEvidence=nativeRetiredIranEvidence}={}){
+export function protectedState(dataRoot,{queryTask}={}){
  const output={files:{},tasks:{}};
  for(const name of ['config.json','quota-runner.cmd','run-local.cmd']){const f=path.join(dataRoot,'pc-writer',name);if(fs.existsSync(f))output.files[name]=digest(fs.readFileSync(f));}
+ // Only active Core/Korea tasks are shared protected state for every PC job.
+ // The retired Iran task is intentionally absent and is audited only by the
+ // explicit Core-status operation, never as a global pre/post execution gate.
  if(queryTask){
   for(const task of activeTasks)output.tasks[task]=digest(queryTask(task));
-  output.tasks[retiredIranTask]=retiredTaskEvidence();
  }
  return output;
 }
@@ -296,11 +298,17 @@ export function readCore(dataRoot,{queryTask,retiredTaskEvidence=nativeRetiredIr
  const config=path.join(root,'config.json');if(fs.existsSync(config)){const c=JSON.parse(fs.readFileSync(config));const x=c.source;out.approvedSourceSha=[x?.sha,x?.commit,x?.commitSha,x,c.sourceSha].find(v=>typeof v==='string'&&/^[a-f0-9]{40}$/.test(v))??null;}
  stage('CORE_TASK_HASHES');
  if(taskXmlHashes){
-  // Reuse the fixed engine's precheck observation; the postcheck still verifies drift.
+  // Reuse the fixed engine's active Core/Korea precheck observation.
   out.taskXmlHashes={...taskXmlHashes};
  }else if(queryTask){
   for(const task of activeTasks)out.taskXmlHashes[task]=digest(queryTask(task));
-  out.taskXmlHashes[retiredIranTask]=retiredTaskEvidence();
+ }
+ // The retired task is an explicit Core-status observation, not shared
+ // protection state. Preserve the rest of the snapshot when this one check
+ // is unavailable, and never convert unavailable evidence into absence.
+ if(queryTask||taskXmlHashes){
+  try{out.taskXmlHashes[retiredIranTask]=retiredTaskEvidence();}
+  catch{out.taskXmlHashes[retiredIranTask]='UNVERIFIED';out.retiredTaskObservation='UNVERIFIED';}
  }
  stage('CORE_STATUS_DONE');
  return out;
@@ -327,8 +335,11 @@ export async function runOperation(request,context){
    {taskXmlHashes:context.protectedTaskHashes,onStage}:{queryTask,retiredTaskEvidence,onStage};
   const core=readCore(dataRoot,options);
    core.usBreadthR2=inspectUsBreadthR2PrivateReadonly(dataRoot);
-   return {status:'PASS',code:'CORE_READONLY_DIAGNOSIS',core,
-   ...(partial?{taskObservation:'UNVERIFIED'}:{}),providerCalls:0,d1Writes:0,sqliteOpened:false};
+   const taskObservationUnverified=partial||core.retiredTaskObservation==='UNVERIFIED';
+   return {status:taskObservationUnverified?'STATE_UNKNOWN':'PASS',
+   code:taskObservationUnverified?'CORE_READONLY_TASK_OBSERVATION_UNVERIFIED':'CORE_READONLY_DIAGNOSIS',core,
+   ...(taskObservationUnverified?{taskObservation:'UNVERIFIED'}:{}),
+   providerCalls:0,d1Writes:0,sqliteOpened:false};
  }
  if(request.operation==='d05-lineage-readonly')return summarizeD05LineageOperation(
   inspectD05LineageReadonly(dataRoot,{approvedSourceSha:
