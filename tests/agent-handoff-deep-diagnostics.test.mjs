@@ -166,14 +166,20 @@ test('workflow stays owner/schedule gated on isolated Windows without write to c
 test('R2 fallback gate refuses untrusted events and accepts authorized source receipts',()=>{
   const e={repository:{private:true,full_name:repo}};
   const base={GITHUB_REPOSITORY:repo,GITHUB_EVENT_PATH:'event.json',GITHUB_REF:'refs/heads/main'};
+  const manual={...e,sender:{login:owner,id:327938088}};
+  assert.doesNotThrow(()=>validateDeepEvent(manual,{...base,GITHUB_EVENT_NAME:'workflow_dispatch',GITHUB_ACTOR:owner,GITHUB_ACTOR_ID:'327938088'}));
+  assert.throws(()=>validateDeepEvent(manual,{...base,GITHUB_EVENT_NAME:'workflow_dispatch',GITHUB_ACTOR:owner}),/ACTOR/);
+  assert.throws(()=>validateDeepEvent(manual,{...base,GITHUB_EVENT_NAME:'workflow_dispatch',GITHUB_ACTOR:owner,GITHUB_ACTOR_ID:'1'}),/ACTOR/);
   const run={...e,action:'completed',workflow_run:{name:'ZGMINI Handoff Queue Candidate Selector',
-    conclusion:'success',actor:{login:owner},head_branch:'main'}};
+    conclusion:'success',actor:{login:owner,id:327938088},head_branch:'main'}};
   assert.doesNotThrow(()=>validateDeepEvent(run,{...base,GITHUB_EVENT_NAME:'workflow_run'}));
   assert.throws(()=>validateDeepEvent({...run,workflow_run:{...run.workflow_run,conclusion:'skipped'}},{...base,GITHUB_EVENT_NAME:'workflow_run'}),/FALLBACK_WORKFLOW/);
   assert.throws(()=>validateDeepEvent({...run,workflow_run:{...run.workflow_run,name:'untrusted'}},{...base,GITHUB_EVENT_NAME:'workflow_run'}),/FALLBACK_WORKFLOW/);
-  const issue={...e,action:'labeled',label:{name:'handoff-agent-pending'},issue:{state:'open',user:{login:owner},labels:[{name:'agent-handoff'}]}};
-  assert.doesNotThrow(()=>validateDeepEvent(issue,{...base,GITHUB_EVENT_NAME:'issues',GITHUB_ACTOR:owner}));
-  assert.throws(()=>validateDeepEvent(issue,{...base,GITHUB_EVENT_NAME:'issues',GITHUB_ACTOR:'attacker'}),/FALLBACK_ISSUE/);
+  const issue={...e,action:'labeled',label:{name:'handoff-agent-pending'},sender:{login:owner,id:327938088},issue:{state:'open',user:{login:owner,id:327938088},labels:[{name:'agent-handoff'}]}};
+  assert.doesNotThrow(()=>validateDeepEvent(issue,{...base,GITHUB_EVENT_NAME:'issues',GITHUB_ACTOR:owner,GITHUB_ACTOR_ID:'327938088'}));
+  assert.throws(()=>validateDeepEvent(issue,{...base,GITHUB_EVENT_NAME:'issues',GITHUB_ACTOR:'attacker',GITHUB_ACTOR_ID:'327938088'}),/FALLBACK_ISSUE/);
+  assert.throws(()=>validateDeepEvent(issue,{...base,GITHUB_EVENT_NAME:'issues',GITHUB_ACTOR:owner}),/FALLBACK_ISSUE/);
+  assert.throws(()=>validateDeepEvent(issue,{...base,GITHUB_EVENT_NAME:'issues',GITHUB_ACTOR:owner,GITHUB_ACTOR_ID:'1'}),/FALLBACK_ISSUE/);
   assert.throws(()=>validateDeepEvent({...e,ref:'refs/heads/main'},
     {...base,GITHUB_EVENT_NAME:'push',GITHUB_ACTOR:owner}),/HANDOFF_DEEP_RUNNER_EVENT/);
 });
@@ -376,13 +382,15 @@ test('Public scheduled Deep Diagnostics admits only the exact repository Owner a
   assert.match(workflow,/github\.event\.repository\.id == 1442936296/);
   assert.match(workflow,/github\.event\.repository\.owner\.id == 327938088/);
   assert.match(workflow,/github\.actor == 'ansqhd5774-Choi'/);
+  assert.match(workflow,/github\.actor_id == 327938088/);
 });
 
 test('Public Deep Diagnostics admission requires exact Owner issue provenance',()=>{
  const event={repository:{full_name:repo,id:1442936296,private:false,owner:{id:327938088,login:owner}},
   action:'labeled',label:{name:'handoff-agent-pending'},
+  sender:{login:owner,id:327938088},
   issue:{user:{login:owner,id:327938088},state:'open',labels:[{name:'agent-handoff'}]}};
- const env={GITHUB_REPOSITORY:repo,GITHUB_REF:'refs/heads/main',GITHUB_EVENT_PATH:'event.json',GITHUB_EVENT_NAME:'issues',GITHUB_ACTOR:owner};
+ const env={GITHUB_REPOSITORY:repo,GITHUB_REF:'refs/heads/main',GITHUB_EVENT_PATH:'event.json',GITHUB_EVENT_NAME:'issues',GITHUB_ACTOR:owner,GITHUB_ACTOR_ID:'327938088'};
  assert.doesNotThrow(()=>validateDeepEvent(event,env));
  assert.throws(()=>validateDeepEvent({...event,repository:{...event.repository,id:1}},env),/SCOPE/);
  assert.throws(()=>validateDeepEvent(event,{...env,GITHUB_ACTOR:'attacker'}),/FALLBACK_ISSUE/);

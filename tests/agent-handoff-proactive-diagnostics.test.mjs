@@ -281,8 +281,13 @@ test('event gate protects repository, branch, schedule and actor',()=>{
   assert.throws(()=>validateScoutEvent({...event,schedule:'* * * * *'},env),/SCHEDULE_STOP/);
   assert.throws(()=>validateScoutEvent(event,{...env,GITHUB_REF:'refs/heads/dev'}),/MAIN_REF_STOP/);
   assert.throws(()=>validateScoutEvent({...event,repository:{full_name:REPO,private:false}},env),/SCOPE_STOP/);
-  assert.doesNotThrow(()=>validateScoutEvent({repository:event.repository,sender:{login:OWNER}},
-    {...env,GITHUB_EVENT_NAME:'workflow_dispatch',GITHUB_ACTOR:OWNER}));
+  const dispatch={repository:event.repository,sender:{login:OWNER,id:327938088}};
+  assert.doesNotThrow(()=>validateScoutEvent(dispatch,
+    {...env,GITHUB_EVENT_NAME:'workflow_dispatch',GITHUB_ACTOR:OWNER,GITHUB_ACTOR_ID:'327938088'}));
+  assert.throws(()=>validateScoutEvent(dispatch,
+    {...env,GITHUB_EVENT_NAME:'workflow_dispatch',GITHUB_ACTOR:OWNER}),/DISPATCH_STOP/);
+  assert.throws(()=>validateScoutEvent(dispatch,
+    {...env,GITHUB_EVENT_NAME:'workflow_dispatch',GITHUB_ACTOR:OWNER,GITHUB_ACTOR_ID:'1'}),/DISPATCH_STOP/);
 });
 test('new workflow uses existing isolated runner with bounded permissions',()=>{
   const s=readFileSync(new URL('../.github/workflows/agent-handoff-proactive-diagnostics.yml',import.meta.url),'utf8');
@@ -299,16 +304,18 @@ test('new workflow uses existing isolated runner with bounded permissions',()=>{
 test('R1 fallback gate allows only verified owner events on main',()=>{
   const e={repository:{full_name:REPO,private:true}};
   const base={GITHUB_REPOSITORY:REPO,GITHUB_REF:'refs/heads/main',GITHUB_EVENT_PATH:'event.json'};
-  const accepted={...e,action:'completed',workflow_run:{name:'ZGMINI Handoff Queue Candidate Selector',head_branch:'main',actor:{login:OWNER},conclusion:'success'}};
+  const accepted={...e,action:'completed',workflow_run:{name:'ZGMINI Handoff Queue Candidate Selector',head_branch:'main',actor:{login:OWNER,id:327938088},conclusion:'success'}};
   assert.doesNotThrow(()=>validateScoutEvent(accepted,{...base,GITHUB_EVENT_NAME:'workflow_run'}));
   assert.throws(()=>validateScoutEvent({...accepted,workflow_run:{...accepted.workflow_run,conclusion:'skipped'}},{...base,GITHUB_EVENT_NAME:'workflow_run'}),/FALLBACK_WORKFLOW_STOP/);
   assert.throws(()=>validateScoutEvent({...accepted,workflow_run:{...accepted.workflow_run,actor:{login:'attacker'}}},{...base,GITHUB_EVENT_NAME:'workflow_run'}),/FALLBACK_WORKFLOW_STOP/);
   assert.throws(()=>validateScoutEvent({...accepted,workflow_run:{...accepted.workflow_run,head_branch:'bad'}},{...base,GITHUB_EVENT_NAME:'workflow_run'}),/FALLBACK_WORKFLOW_STOP/);
   const issue={...e,action:'labeled',label:{name:'handoff-agent-pending'},
-    issue:{state:'open',user:{login:OWNER},labels:[{name:'agent-handoff'},{name:'handoff-agent-pending'}]}};
-  assert.doesNotThrow(()=>validateScoutEvent(issue,{...base,GITHUB_EVENT_NAME:'issues',GITHUB_ACTOR:OWNER}));
-  assert.throws(()=>validateScoutEvent({...issue,label:{name:'other'}},{...base,GITHUB_EVENT_NAME:'issues',GITHUB_ACTOR:OWNER}),/FALLBACK_ISSUE_STOP/);
-  assert.throws(()=>validateScoutEvent(issue,{...base,GITHUB_EVENT_NAME:'issues',GITHUB_ACTOR:'attacker'}),/FALLBACK_ISSUE_STOP/);
+    sender:{login:OWNER,id:327938088},issue:{state:'open',user:{login:OWNER,id:327938088},labels:[{name:'agent-handoff'},{name:'handoff-agent-pending'}]}};
+  assert.doesNotThrow(()=>validateScoutEvent(issue,{...base,GITHUB_EVENT_NAME:'issues',GITHUB_ACTOR:OWNER,GITHUB_ACTOR_ID:'327938088'}));
+  assert.throws(()=>validateScoutEvent({...issue,label:{name:'other'}},{...base,GITHUB_EVENT_NAME:'issues',GITHUB_ACTOR:OWNER,GITHUB_ACTOR_ID:'327938088'}),/FALLBACK_ISSUE_STOP/);
+  assert.throws(()=>validateScoutEvent(issue,{...base,GITHUB_EVENT_NAME:'issues',GITHUB_ACTOR:'attacker',GITHUB_ACTOR_ID:'327938088'}),/FALLBACK_ISSUE_STOP/);
+  assert.throws(()=>validateScoutEvent(issue,{...base,GITHUB_EVENT_NAME:'issues',GITHUB_ACTOR:OWNER}),/FALLBACK_ISSUE_STOP/);
+  assert.throws(()=>validateScoutEvent(issue,{...base,GITHUB_EVENT_NAME:'issues',GITHUB_ACTOR:OWNER,GITHUB_ACTOR_ID:'1'}),/FALLBACK_ISSUE_STOP/);
   assert.throws(()=>validateScoutEvent({...e,ref:'refs/heads/main'},
     {...base,GITHUB_EVENT_NAME:'push',GITHUB_ACTOR:OWNER}),/PROACTIVE_DIAG_RUNNER_EVENT_TYPE_STOP/);
 });
@@ -482,13 +489,15 @@ test('Public scheduled Proactive Diagnostics admits only the exact repository Ow
   assert.match(workflow,/github\.event\.repository\.id == 1442936296/);
   assert.match(workflow,/github\.event\.repository\.owner\.id == 327938088/);
   assert.match(workflow,/github\.actor == 'ansqhd5774-Choi'/);
+  assert.match(workflow,/github\.actor_id == 327938088/);
 });
 
 test('Public Proactive Diagnostics admission requires exact Owner issue provenance',()=>{
  const event={repository:{full_name:REPO,id:1442936296,private:false,owner:{id:327938088,login:OWNER}},
   action:'labeled',label:{name:'handoff-agent-pending'},
+  sender:{login:OWNER,id:327938088},
   issue:{user:{login:OWNER,id:327938088},state:'open',labels:[{name:'agent-handoff'}]}};
- const env={GITHUB_REPOSITORY:REPO,GITHUB_REF:'refs/heads/main',GITHUB_EVENT_PATH:'event.json',GITHUB_EVENT_NAME:'issues',GITHUB_ACTOR:OWNER};
+ const env={GITHUB_REPOSITORY:REPO,GITHUB_REF:'refs/heads/main',GITHUB_EVENT_PATH:'event.json',GITHUB_EVENT_NAME:'issues',GITHUB_ACTOR:OWNER,GITHUB_ACTOR_ID:'327938088'};
  assert.doesNotThrow(()=>validateScoutEvent(event,env));
  assert.throws(()=>validateScoutEvent({...event,repository:{...event.repository,id:1}},env),/SCOPE_STOP/);
  assert.throws(()=>validateScoutEvent(event,{...env,GITHUB_ACTOR:'attacker'}),/FALLBACK_ISSUE_STOP/);
