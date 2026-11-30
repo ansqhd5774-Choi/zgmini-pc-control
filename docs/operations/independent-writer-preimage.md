@@ -1,0 +1,41 @@
+# Independent Watchdog Writer A observation
+
+`pc-independent-cas-readonly` retains the exact four-field
+`ZGMINI_INDEPENDENT_CAS_REQUEST_V1` envelope. The new fixed operation is
+`writer-install-preimage-readonly`. Requests cannot supply paths, commands,
+Writer B approvals, source refs, config changes, or Task actions.
+
+The scope is the already approved four-file
+`approvals/writer-preimage/us-breadth-r2-backfill-20261127.json`, SHA256
+`2091a2efb32ccbf4f9304fc12935bb65196adaa6ac649060c8afa8417fd44d5d`.
+The observer reuses existing read-only Controller modules as a byte-identical
+snapshot of source `9f38d09f` under `tools/independent-writer/`. This avoids
+replacing the existing operating Controller or trusting its different generation.
+The four snapshot files keep their original relative imports. Tests compare their
+bytes against reviewed Controller source and verify the complete transitive bundle.
+
+The 16-module bundle consists of the prior 11, the fixed Writer adapter, and its
+four existing read-only dependencies. Every module is hash-verified before import.
+Operator mode `UPGRADE_11_TO_16_WRITER_A` / `--prepare-writer-upgrade` binds all
+11 prior hashes, verifies backups, rejects added-file collisions and supports
+pre-rotation rollback. Retired 10-to-11 approvals cannot authorize this generation.
+
+The observer checks maintenance CAS/Receiver/leases before and after Writer
+observation; it reads the fixed Core Task XML, fixed checkout/Git identity,
+source Config/checkpoint and the approved four-file preimage through the existing
+bounded reader. It never imports or executes candidate Writer code, opens SQLite,
+calls providers, or changes Tasks/config. The evidence remains
+`FIXED_CHECKOUT_NOT_LIVE_CORE_PROCESS`; a static chain or matching HEAD is not
+proof of an active Core process using that source.
+
+Immutable terminal receipts add only a strictly validated Writer projection:
+four logical file IDs, states/hashes, source SHA identities/flags, Task/config
+hashes and `installationAuthorized=false`. No absolute path, raw Task XML,
+config body, token or source body is published. UNKNOWN, ABSENT and PRESENT
+remain distinct. PASS means the observation completed, not that B installation
+or Writer execution is authorized.
+
+The existing authenticated Watchdog posts the validated receipt to the original
+Issue with a request marker. Existing Owner-authored markers prevent duplicate
+upload; durable terminal receipts prevent job replay when reporting is retried.
+Other operations and historical seven-field receipts remain compatible.

@@ -42,7 +42,12 @@ export const independentCasBundleFiles=Object.freeze([
  'tools/independent-cas-receipt-store.mjs',
  'tools/independent-cas-local-observation.mjs',
  'tools/independent-cas-readonly-dispatch.mjs',
- 'tools/independent-controller-b-observation.mjs'
+ 'tools/independent-controller-b-observation.mjs',
+ 'tools/independent-cas-writer-observation.mjs',
+ 'tools/independent-writer/writer-install-preimage-readonly.mjs',
+ 'tools/independent-writer/pc-source-readonly.mjs',
+ 'tools/independent-writer/fixed-readonly-bytes.mjs',
+ 'tools/independent-writer/preimage-manifest-contract.mjs'
 ]);
 // The watchdog itself is hash-pinned by INSTALL.json. Verify every module
 // before loading any CAS dependency so unverified top-level code cannot run.
@@ -709,12 +714,13 @@ export async function main(){
     });
     return;
    }
-   const {pollIndependentCasReadOnly}=await import(pathToFileURL(path.join(control,'tools/independent-cas-watchdog-runtime.mjs')).href);
+   const {pollIndependentCasReadOnly,publishIndependentWriterReceipt}=await import(pathToFileURL(path.join(control,'tools/independent-cas-watchdog-runtime.mjs')).href);
    const result=await pollIndependentCasReadOnly({installed,isAlive:alive});
+   const reportTransfer=publishIndependentWriterReceipt(result);
    write(path.join(home,'INDEPENDENT_CAS_STATUS.json'),{
     at:new Date().toISOString(),status:result.status,code:result.code,
     executionAuthorized:false,issueNumber:result.issueNumber??null,
-    requestId:result.requestId??null
+    requestId:result.requestId??null,reportTransfer
    });
   }catch{
    write(path.join(home,'INDEPENDENT_CAS_STATUS.json'),{

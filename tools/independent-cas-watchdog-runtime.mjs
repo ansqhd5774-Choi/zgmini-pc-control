@@ -6,6 +6,7 @@ import {pathToFileURL} from 'node:url';
 import {processIndependentCasReadOnly} from './independent-cas-readonly-dispatch.mjs';
 import {observeLocalCas} from './independent-cas-local-observation.mjs';
 import {observeIndependentControllerB} from './independent-controller-b-observation.mjs';
+import {observeIndependentWriter,formatWriterReceipt} from './independent-cas-writer-observation.mjs';
 import {verifyIndependentCasBundle,independentCasFiles} from './independent-cas-bundle-verifier.mjs';
 
 const REPO='ansqhd5774-Choi/zgmini-pc-control',REPO_ID=1442936296;
@@ -119,6 +120,26 @@ export function trustedReceiptDirectory(policy,{run=execFileSync,io=fs,readAcl=r
  }
  return directory;
 }
+export async function observeWriterWithCas({request,identity,observeCas,observeWriter=observeIndependentWriter}={}){
+ const input={request:{...request,operation:'operating-policy-cas-readonly'},identity};
+ if((await observeCas(input))?.status!=='PASS')return safe('UNKNOWN','WRITER_PREIMAGE_PRE_CAS_UNVERIFIED');
+ const result=await observeWriter();
+ if((await observeCas(input))?.status!=='PASS')return safe('UNKNOWN','WRITER_PREIMAGE_POST_CAS_UNVERIFIED');
+ return result;
+}
+export function publishIndependentWriterReceipt(result,{run=execFileSync}={}){
+ const receipt=result?.receipt,body=formatWriterReceipt(receipt);
+ if(!body)return 'NOT_APPLICABLE';
+ try{
+  const endpoint='repos/'+REPO+'/issues/'+receipt.issueNumber+'/comments';
+  const pages=ghJson(['--paginate','--slurp',endpoint+'?per_page=100'],run);
+  if(!Array.isArray(pages)||pages.length>10||!pages.every(Array.isArray))return 'UNVERIFIED';
+  const marker='<!-- zgmini-independent-writer:'+receipt.requestId+' -->';
+  if(pages.flat().some(c=>c?.user?.id===OWNER_ID&&typeof c.body==='string'&&c.body.includes(marker)))return 'EXISTING';
+  const sent=ghJson([endpoint,'--method','POST','-f','body='+body],run);
+  return Number.isSafeInteger(sent?.id)&&sent.id>0?'POSTED':'UNVERIFIED';
+ }catch{return 'UNVERIFIED';}
+}
 export async function pollIndependentCasReadOnly({installed,isAlive,run=execFileSync,observe=observeLocalCas,io=fs,readAcl=readTrustedReceiptAclDigest}={}){
  try{
   const policy=installed?.independentCasPolicy;
@@ -141,7 +162,10 @@ export async function pollIndependentCasReadOnly({installed,isAlive,run=execFile
   if(admission.status!=='ADMITTED')return admission;
   const result=await processIndependentCasReadOnly({
    ...admission,receiptDirectory,trustedRoot:'E:/ZGmini',verifyTrustedPath,at:new Date().toISOString(),
-   observe:({request,identity})=>request.operation==='controller-b-policy-readonly'
+   observe:({request,identity})=>request.operation==='writer-install-preimage-readonly'
+    ? observeWriterWithCas({request,identity,observeCas:({request,identity})=>observe({request,identity,root:maintenance,
+      startup:path.join(process.env.APPDATA??'','Microsoft','Windows','Start Menu','Programs','Startup','ZGMINI_PC_MAINTENANCE.vbs'),isAlive})})
+    : request.operation==='controller-b-policy-readonly'
     ? (()=>{const b=observeIndependentControllerB({root:maintenance,expectedManifestSha256:request.expectedManifestSha256,io});
       return {status:b.status==='OBSERVED'?'PASS':'UNKNOWN',code:b.status==='OBSERVED'?'CONTROLLER_B_POLICY_BYTES_OBSERVED':b.code,executionAuthorized:false};})()
     : observe({request,identity,root:maintenance,

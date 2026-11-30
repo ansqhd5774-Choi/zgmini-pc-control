@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {makeIndependentCasReceipt,classifyIndependentCasReceipt} from './independent-cas-watchdog-adapter.mjs';
+import {validWriterObservation} from './independent-cas-writer-observation.mjs';
 const safeCode=v=>typeof v==='string'&&/^[A-Z0-9_]{1,80}$/.test(v);
 const safeRequestId=v=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(v);
 export function ensureTrustedIndependentCasDirectory(dir,trustedRoot=dir,io=fs){
@@ -61,7 +62,9 @@ function readReceipt(io,file,directory,trustedRoot){
 function validReceiptShape(receipt){
  const keys=['schema','requestId','issueNumber','status','code','at','executionAuthorized'];
  return receipt!==null&&typeof receipt==='object'&&!Array.isArray(receipt)&&
-  Object.keys(receipt).length===keys.length&&keys.every(key=>Object.hasOwn(receipt,key));
+  keys.every(key=>Object.hasOwn(receipt,key))&&
+  (Object.keys(receipt).length===keys.length||
+   (Object.keys(receipt).length===keys.length+1&&receipt.status!=='RUNNING'&&validWriterObservation(receipt.observation)));
 }
 function validRunningClaim(receipt,request,issueNumber){
  return validReceiptShape(receipt)&&receipt.schema==='ZGMINI_INDEPENDENT_CAS_RECEIPT_V1'&&
@@ -120,7 +123,7 @@ export function claimIndependentCasReceipt({directory,trustedRoot=directory,requ
   }
  }catch(e){return e?.code==='RECEIPT_FILE_UNTRUSTED'?{status:'BLOCKED',code:'RECEIPT_FILE_UNTRUSTED',executionAuthorized:false}:{status:'UNKNOWN',code:'RECEIPT_STORAGE_UNAVAILABLE',executionAuthorized:false};}
 }
-export function finalizeIndependentCasReceipt({directory,trustedRoot=directory,request,issueNumber,status,code,at,io=fs}={}){
+export function finalizeIndependentCasReceipt({directory,trustedRoot=directory,request,issueNumber,status,code,at,observation,io=fs}={}){
  try{
   if(!directory||!path.isAbsolute(directory)||!safeRequestId(request?.requestId)||!['PASS','UNKNOWN','BLOCKED'].includes(status)||!safeCode(code))
    return {status:'BLOCKED',code:'RECEIPT_FINALIZE_INPUT_INVALID',executionAuthorized:false};
@@ -130,7 +133,7 @@ export function finalizeIndependentCasReceipt({directory,trustedRoot=directory,r
   const existing=readReceipt(io,running,directory,trustedRoot);
   if(!validRunningClaim(existing,request,issueNumber))
    return {status:'BLOCKED',code:'RECEIPT_FINALIZE_IDENTITY_MISMATCH',executionAuthorized:false};
-  const next=makeIndependentCasReceipt({request,issueNumber,status,code,at});
+  const next=makeIndependentCasReceipt({request,issueNumber,status,code,at,observation});
   if(!next)return {status:'BLOCKED',code:'RECEIPT_FINALIZE_INPUT_INVALID',executionAuthorized:false};
   const terminal=path.join(directory,request.requestId+'.result.json');
   trustedDirectory(io,directory,trustedRoot);

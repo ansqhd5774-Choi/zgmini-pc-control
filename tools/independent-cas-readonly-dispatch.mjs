@@ -25,7 +25,7 @@ export async function processIndependentCasReadOnly({repository,issues,readerVer
  if(!trusted)return {status:'UNKNOWN',code:'RECEIPT_TRUST_CHANGED_AFTER_OBSERVATION',issueNumber,requestId:request.requestId,executionAuthorized:false};
  const code=typeof result.code==='string'&&/^[A-Z0-9_]{1,80}$/.test(result.code)?result.code:'OBSERVER_RESULT_INVALID';
  const final=finalizeIndependentCasReceipt({directory:receiptDirectory,trustedRoot,request,issueNumber,
-  status:result.status,code,at:new Date().toISOString()});
+  status:result.status,code,at:new Date().toISOString(),observation:result.observation});
  if(final.status!=='FINALIZED'&&final.status!=='EXISTING')return {status:'UNKNOWN',code:'RECEIPT_FINALIZE_UNCERTAIN',executionAuthorized:false};
  return {status:result.status,code,issueNumber,requestId:request.requestId,executionAuthorized:false,receipt:final.receipt};
 }
