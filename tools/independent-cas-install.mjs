@@ -159,11 +159,20 @@ export async function main(args=process.argv.slice(2)){
  try{
   fs.writeFileSync(journal,JSON.stringify({requestId:a.requestId,status:'RUNNING',stage})+'\n',{flag:'wx'});
   fs.mkdirSync(backup);
-  for(const p of [script,install]){const b=fs.readFileSync(p),target=path.join(backup,path.basename(p));fs.writeFileSync(target,b,{flag:'wx'});need(fs.readFileSync(target).equals(b),'INSTALL_BACKUP_MISMATCH');}
+  for(const p of [script,install]){
+   const b=fs.readFileSync(p),target=path.join(backup,path.basename(p));
+   const expected=p===script?a.preimageSourceSha256:a.preimageManifestSha256;
+   need(hash(b)===expected,'INSTALL_BACKUP_PREIMAGE_MISMATCH');
+   fs.writeFileSync(target,b,{flag:'wx'});
+   const saved=fs.readFileSync(target);
+   need(saved.equals(b)&&hash(saved)===expected,'INSTALL_BACKUP_MISMATCH');
+  }
   if(upgrading)for(const rel of legacyIndependentCasFiles){
    const b=fs.readFileSync(path.join(control,rel)),target=path.join(backup,'bundle',rel);
+   need(hash(b)===a.preimageBundleFiles[rel],'INSTALL_BUNDLE_BACKUP_PREIMAGE_MISMATCH');
    fs.mkdirSync(path.dirname(target),{recursive:true});fs.writeFileSync(target,b,{flag:'wx'});
-   need(fs.readFileSync(target).equals(b),'INSTALL_BUNDLE_BACKUP_MISMATCH');
+   const saved=fs.readFileSync(target);
+   need(saved.equals(b)&&hash(saved)===a.preimageBundleFiles[rel],'INSTALL_BUNDLE_BACKUP_MISMATCH');
   }
   fs.writeFileSync(backup+'/SNAPSHOT.json',JSON.stringify({approval:a,protectedState:before.protectedState,oldOwner:before.owner},null,2)+'\n',{flag:'wx'});
   stage='BACKUP_VERIFIED';
@@ -171,19 +180,30 @@ export async function main(args=process.argv.slice(2)){
   if(upgrading){const latest=readTenModuleUpgradePreimage(load(install));need(latest.manifestSha256===a.preimageBundleManifestSha256&&samePinnedFiles(latest.files,a.preimageBundleFiles),'INSTALL_PREWRITE_BUNDLE_CAS_MISMATCH');}
   for(const d of destinations){
    const tmp=d.file+'.'+a.requestId+'.tmp';
-   let previousBytes=null;
-   try{
-    const st=fs.lstatSync(d.file);need(st.isFile()&&!st.isSymbolicLink()&&st.nlink===1,'INSTALL_DESTINATION_UNTRUSTED');
+   let previousBytes=null,createdTemp=false,st=null;
+   try{st=fs.lstatSync(d.file);}catch(e){if(e?.code!=='ENOENT')throw e;}
+   if(st){
+    need(st.isFile()&&!st.isSymbolicLink()&&st.nlink===1,'INSTALL_DESTINATION_UNTRUSTED');
     previousBytes=fs.readFileSync(d.file);
     if(d.file===script)need(hash(previousBytes)===a.preimageSourceSha256,'INSTALL_DESTINATION_CAS_MISMATCH');
     else if(d.file===install)need(hash(previousBytes)===a.preimageManifestSha256,'INSTALL_DESTINATION_CAS_MISMATCH');
     else if(upgrading&&legacyIndependentCasFiles.includes(d.rel))
      need(hash(previousBytes)===a.preimageBundleFiles[d.rel],'INSTALL_DESTINATION_CAS_MISMATCH');
     else fail(upgrading?'INSTALL_UPGRADE_NEW_MODULE_ALREADY_EXISTS':'INSTALL_BUNDLE_ALREADY_EXISTS');
-    fs.copyFileSync(d.file,tmp,fs.constants.COPYFILE_EXCL);
-   }catch(e){if(e?.code!=='ENOENT')throw e;need(!upgrading||!legacyIndependentCasFiles.includes(d.rel),'INSTALL_UPGRADE_PREIMAGE_MISSING');fs.writeFileSync(tmp,'',{flag:'wx'});}
-   fs.writeFileSync(tmp,d.bytes);need(hash(fs.readFileSync(tmp))===hash(d.bytes),'INSTALL_STAGED_BYTES_MISMATCH');
-   fs.renameSync(tmp,d.file);written.push({...d,previousBytes});
+   }else need(!upgrading||!legacyIndependentCasFiles.includes(d.rel),'INSTALL_UPGRADE_PREIMAGE_MISSING');
+   try{
+    if(previousBytes!==null){
+     fs.copyFileSync(d.file,tmp,fs.constants.COPYFILE_EXCL);createdTemp=true;
+     need(fs.readFileSync(tmp).equals(previousBytes),'INSTALL_TEMP_PREIMAGE_COPY_MISMATCH');
+    }else{fs.writeFileSync(tmp,'',{flag:'wx'});createdTemp=true;}
+    fs.writeFileSync(tmp,d.bytes);
+    need(hash(fs.readFileSync(tmp))===hash(d.bytes),'INSTALL_STAGED_BYTES_MISMATCH');
+    fs.renameSync(tmp,d.file);createdTemp=false;
+    written.push({...d,previousBytes});
+   }catch(e){
+    if(createdTemp){try{const ts=fs.lstatSync(tmp);if(ts.isFile()&&!ts.isSymbolicLink()&&ts.nlink===1)fs.unlinkSync(tmp);}catch(cleanup){if(cleanup?.code!=='ENOENT')throw cleanup;}}
+    throw e;
+   }
   }
   stage='STAGED';
   need(JSON.stringify(protection())===JSON.stringify(before.protectedState),'INSTALL_PROTECTION_DRIFT');
@@ -212,7 +232,13 @@ export async function main(args=process.argv.slice(2)){
   if(!rotated){
    for(const d of written.reverse()){
     need(fs.readFileSync(d.file).equals(d.bytes),'INSTALL_ROLLBACK_CAS_MISMATCH');
-    if(d.previousBytes)fs.writeFileSync(d.file,d.previousBytes);else fs.unlinkSync(d.file);
+    if(d.previousBytes){
+     const rollbackTmp=d.file+'.'+a.requestId+'.rollback.tmp';
+     fs.writeFileSync(rollbackTmp,d.previousBytes,{flag:'wx'});
+     need(fs.readFileSync(rollbackTmp).equals(d.previousBytes),'INSTALL_ROLLBACK_STAGE_MISMATCH');
+     fs.renameSync(rollbackTmp,d.file);
+     need(fs.readFileSync(d.file).equals(d.previousBytes),'INSTALL_ROLLBACK_VERIFY_MISMATCH');
+    }else fs.unlinkSync(d.file);
    }
    lock.release();return record('ROLLED_BACK',e.code??'INSTALL_PREACTIVATION_FAILED');
   }
