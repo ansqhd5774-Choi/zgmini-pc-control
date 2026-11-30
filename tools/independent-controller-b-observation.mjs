@@ -50,7 +50,7 @@ export function observeIndependentControllerB({root='E:/ZGmini/automation/pc-mai
    'repositoryVisibility','installedSha','targetSha','manifestSha256'];
   if(Object.keys(policy).length!==policyKeys.length||!policyKeys.every(k=>Object.hasOwn(policy,k))||
      policy.schema!=='ZGMINI_CI_CONTROLLER_B_INSTALLED_POLICY_V2'||policy.enabled!==true||
-     policy.workflowId!==430972394||!SHA40.test(policy.workflowBlobSha??'')||
+     policy.workflowId!==430972394||policy.workflowBlobSha!=='d56e7feeeadeb96b5229c324fb6cdb2cbd92e052'||
      policy.workflowPath!=='.github/workflows/ci-approval-controller-b.yml'||
      policy.repositoryVisibility!=='public'||
      policy.installedSha!=='66b8a66c6112441576917e0ac9fbe4d39cbd5eea'||
