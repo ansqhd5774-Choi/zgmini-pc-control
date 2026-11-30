@@ -151,6 +151,228 @@ export async function observeWriterBundleRefreshWithCas({request,identity,policy
  if((await observeCas(input))?.status!=='PASS')return safe('UNKNOWN','WRITER_BUNDLE_REFRESH_POST_CAS_UNVERIFIED');
  return result;
 }
+
+const CANDIDATE_ISSUE_URL='https://api.github.com/repos/ansqhd5774-Choi/zgmini-pc-control/issues/4751';
+const CANDIDATE_REQUIRED_CI=Object.freeze([
+ 'Independent CAS Source Tests','Independent CAS Main Intake Regression'
+]);
+const CANDIDATE_MARKER=/^<!-- independent-cas-candidate:([a-f0-9]{64}) -->$/m;
+const PREFLIGHT_MARKER=/^<!-- independent-cas-candidate-preflight:([a-f0-9]{64}) -->$/m;
+const CANDIDATE_APPROVE_PREFIX='APPROVE_STANDING_POLICY ';
+const CANDIDATE_REVOKE_PREFIX='REVOKE_STANDING_POLICY ';
+const SHA40=/^[a-f0-9]{40}$/;
+const SHA64=/^[a-f0-9]{64}$/;
+const UUID_V4=/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
+const resolvedCandidateEvidence=new WeakSet();
+const verifiedCandidateCiEvidence=new WeakSet();
+const candidateBlock=(status,code,extra={})=>Object.freeze({
+ status,code,executionAuthorized:false,installationAuthorized:false,...extra
+});
+function commentPayload(comment){
+ if(typeof comment?.body!=='string')return null;
+ const start=comment.body.indexOf('{'),end=comment.body.lastIndexOf('}');
+ if(start<0||end<start)return null;
+ try{return JSON.parse(comment.body.slice(start,end+1));}catch{return null;}
+}
+export function candidatePreflightRequestId(candidateId){
+ if(!SHA64.test(candidateId??''))return null;
+ const chars=candidateId.slice(0,32).split('');
+ chars[12]='4';
+ chars[16]=((parseInt(chars[16],16)&3)|8).toString(16);
+ const hex=chars.join('');
+ return hex.slice(0,8)+'-'+hex.slice(8,12)+'-'+hex.slice(12,16)+'-'+hex.slice(16,20)+'-'+hex.slice(20);
+}
+/**
+ * Resolves authoritative bot Candidate/Preflight comments and the latest
+ * Owner approval/revocation for one exact current Main SHA. The admission
+ * evaluator is injected so this resolver remains pure and easy to test.
+ */
+export function resolveStandingPolicyCandidateEvidence({
+ comments,mainSha,now=Date.now(),evaluateAdmission
+}={}){
+ if(!Array.isArray(comments)||comments.length>1000||!SHA40.test(mainSha??'')||
+  !Number.isFinite(now)||typeof evaluateAdmission!=='function')
+  return candidateBlock('BLOCKED','CANDIDATE_EVIDENCE_INPUT_INVALID');
+ const trusted=c=>c?.issue_url===CANDIDATE_ISSUE_URL&&c.user?.login==='github-actions[bot]'&&
+  Number.isSafeInteger(c.id)&&c.id>0&&Number.isFinite(Date.parse(c.created_at));
+ const candidateRows=[];
+ for(const c of comments){
+  if(!trusted(c))continue;
+  const marker=c.body?.match(CANDIDATE_MARKER);
+  if(!marker)continue;
+  const payload=commentPayload(c);
+  if(payload?.schema==='ZGMINI_INDEPENDENT_CAS_RELEASE_CANDIDATE_V1'&&
+   payload.mainCommitSha===mainSha){
+   if(payload.candidateId!==marker[1])return candidateBlock('BLOCKED','CANDIDATE_MARKER_ID_MISMATCH');
+   candidateRows.push({comment:c,candidate:payload});
+  }
+ }
+ if(candidateRows.length===0){
+  const untrusted=comments.some(c=>typeof c?.body==='string'&&c.body.includes(mainSha)&&
+   c.body.includes('independent-cas-candidate:'));
+  return candidateBlock(untrusted?'REVIEW_REQUIRED':'CANDIDATE_NOT_FOUND',
+   untrusted?'CANDIDATE_SOURCE_OR_AUTHOR_UNTRUSTED':'EXACT_MAIN_CANDIDATE_NOT_FOUND');
+ }
+ if(candidateRows.length!==1)return candidateBlock('BLOCKED','CANDIDATE_COMMENT_DUPLICATE');
+ const {comment:candidateComment,candidate}=candidateRows[0];
+ if(!SHA64.test(candidate.candidateId??'')||candidate.repository!=='ansqhd5774-Choi/zgmini-pc-control'||
+  candidate.repositoryId!==1442936296||candidate.mainCommitSha!==mainSha||
+  candidate.executionAuthorized!==false||candidate.installationAuthorized!==false||
+  candidate.approvalState!=='NOT_APPROVED'||candidate.candidateOnly!==true)
+  return candidateBlock('REVIEW_REQUIRED','CANDIDATE_CONTRACT_INVALID');
+ const policyDigest=candidate.policyDigest;
+ if(!SHA64.test(policyDigest??''))return candidateBlock('BLOCKED','CANDIDATE_POLICY_DIGEST_INVALID');
+ const ownerActions=comments.filter(c=>c?.issue_url===CANDIDATE_ISSUE_URL&&
+  c.user?.login==='ansqhd5774-Choi'&&c.user?.id===327938088&&
+  (c.body===CANDIDATE_APPROVE_PREFIX+policyDigest||c.body===CANDIDATE_REVOKE_PREFIX+policyDigest)&&
+  Number.isSafeInteger(c.id)&&c.id>0&&Number.isFinite(Date.parse(c.created_at)))
+  .sort((a,b)=>Date.parse(a.created_at)-Date.parse(b.created_at)||a.id-b.id);
+ const ownerApproval=ownerActions.at(-1);
+ if(ownerApproval?.body!==CANDIDATE_APPROVE_PREFIX+policyDigest)
+  return candidateBlock('STANDING_POLICY_APPROVAL_REQUIRED',
+   ownerApproval?.body===CANDIDATE_REVOKE_PREFIX+policyDigest?'STANDING_POLICY_REVOKED':'EXPLICIT_OWNER_POLICY_APPROVAL_REQUIRED',
+   {candidateId:candidate.candidateId,mainCommitSha:mainSha,candidatePolicyDigest:policyDigest});
+ const marker='<!-- independent-cas-candidate-preflight:'+candidate.candidateId+' -->';
+ const preflightRows=comments.filter(c=>trusted(c)&&typeof c.body==='string'&&c.body.includes(marker));
+ if(preflightRows.length===0)return candidateBlock('PREFLIGHT_REQUIRED','CANDIDATE_PREFLIGHT_RECEIPT_NOT_FOUND',
+  {candidateId:candidate.candidateId});
+ if(preflightRows.length!==1)return candidateBlock('BLOCKED','CANDIDATE_PREFLIGHT_RECEIPT_DUPLICATE',
+  {candidateId:candidate.candidateId});
+ const preflightComment=preflightRows[0],wrapper=commentPayload(preflightComment);
+ if(!wrapper||Object.keys(wrapper).length!==2||wrapper.candidateId!==candidate.candidateId||
+  !wrapper.preflightReceipt||typeof wrapper.preflightReceipt!=='object'||Array.isArray(wrapper.preflightReceipt))
+  return candidateBlock('BLOCKED','CANDIDATE_PREFLIGHT_RECEIPT_WRAPPER_INVALID');
+ const receipt=wrapper.preflightReceipt,expectedRequestId=candidatePreflightRequestId(candidate.candidateId);
+ const receiptAt=Date.parse(receipt.observedAtUtc??''),approvalAt=Date.parse(ownerApproval.created_at);
+ if(receipt.schema!=='ZGMINI_INDEPENDENT_CAS_REFRESH_PREFLIGHT_V1'||receipt.status!=='PASS'||
+  receipt.issueNumber!==4751||!expectedRequestId||receipt.requestId!==expectedRequestId||
+  !Number.isFinite(receiptAt)||!Number.isFinite(approvalAt)||approvalAt>receiptAt||
+  Date.parse(candidateComment.created_at)>receiptAt||receiptAt>Date.parse(preflightComment.created_at)||
+  Date.parse(preflightComment.created_at)>now)
+  return candidateBlock('PREFLIGHT_RECEIPT_INVALID','PREFLIGHT_OR_APPROVAL_CHRONOLOGY_INVALID',
+   {candidateId:candidate.candidateId});
+ let decision;
+ try{
+  decision=evaluateAdmission({candidate,preflightReceipt:receipt,
+   preflightReceiptCreatedAt:receipt.observedAtUtc,approvalComment:ownerApproval,now});
+ }catch{return candidateBlock('BLOCKED','CANDIDATE_PREFLIGHT_EVALUATION_FAILED');}
+ if(decision?.status!=='POLICY_ADMITTED'||decision.admitted!==true||
+  decision.executionAuthorized!==false||decision.installationAuthorized!==false||
+  decision.candidateId!==candidate.candidateId||decision.mainCommitSha!==mainSha||
+  decision.policyDigest!==policyDigest||decision.preflightRequestId!==receipt.requestId||
+  decision.runnerName!==receipt.runnerName)
+  return candidateBlock(decision?.status??'BLOCKED',decision?.reason??'CANDIDATE_POLICY_NOT_ADMITTED',
+   {candidateId:candidate.candidateId,decision});
+ const resolved=Object.freeze({
+  status:'POLICY_ADMITTED',code:'STANDING_POLICY_AND_FRESH_PREFLIGHT_VERIFIED',
+  candidate,preflightReceipt:receipt,decision,ownerApproval,candidateComment:candidateComment,
+  preflightComment,executionAuthorized:false,installationAuthorized:false
+ });
+ resolvedCandidateEvidence.add(resolved);
+ return resolved;
+}
+/** Rechecks that both required CI runs still identify this exact Main SHA. */
+export function validateStandingPolicyCandidateCi({candidate,runs,currentMainSha}={}){
+ if(!candidate||!Array.isArray(runs)||runs.length>20||candidate.mainCommitSha!==currentMainSha||
+  !SHA40.test(currentMainSha??'')||!Array.isArray(candidate.requiredCi)||
+  candidate.requiredCi.length!==CANDIDATE_REQUIRED_CI.length)
+  return candidateBlock('BLOCKED','CANDIDATE_CI_INPUT_INVALID');
+ const verified=[];
+ for(let i=0;i<CANDIDATE_REQUIRED_CI.length;i++){
+  const ci=candidate.requiredCi[i],name=CANDIDATE_REQUIRED_CI[i];
+  if(ci?.name!==name||!Number.isSafeInteger(ci.runId)||ci.runId<1||
+   !Number.isSafeInteger(ci.runAttempt)||ci.runAttempt<1)
+   return candidateBlock('BLOCKED','CANDIDATE_REQUIRED_CI_CONTRACT_INVALID',{workflow:name});
+  const matches=runs.filter(r=>r?.id===ci.runId);
+  if(matches.length!==1)return candidateBlock('BLOCKED','CANDIDATE_REQUIRED_CI_RUN_MISSING',{workflow:name});
+  const r=matches[0];
+  if(r.name!==name||r.run_attempt!==ci.runAttempt||r.head_sha!==currentMainSha||
+   r.head_branch!=='main'||r.event!=='push'||r.status!=='completed'||r.conclusion!=='success'||
+   r.repository?.id!==1442936296||r.head_repository?.id!==1442936296)
+   return candidateBlock('BLOCKED','CANDIDATE_REQUIRED_CI_RUN_MISMATCH',{workflow:name,runId:ci.runId});
+  verified.push(Object.freeze({name,runId:r.id,runAttempt:r.run_attempt,headSha:r.head_sha}));
+ }
+ const ciEvidence=Object.freeze({status:'CI_VERIFIED',code:'EXACT_MAIN_REQUIRED_CI_CONFIRMED',
+  mainCommitSha:currentMainSha,runs:Object.freeze(verified),executionAuthorized:false,installationAuthorized:false});
+ verifiedCandidateCiEvidence.add(ciEvidence);
+ return ciEvidence;
+}
+/**
+ * Builds the existing one-shot Installer approval shape from an already
+ * POLICY_ADMITTED Candidate. This is a local artifact plan, not an apply call.
+ * No artifact is written and no Installer is invoked by this function.
+ */
+export function buildStandingPolicyInstallApproval({evidence,ciEvidence,now=Date.now()}={}){
+ if(!resolvedCandidateEvidence.has(evidence)||!verifiedCandidateCiEvidence.has(ciEvidence)||
+  evidence?.status!=='POLICY_ADMITTED'||ciEvidence?.status!=='CI_VERIFIED'||
+  evidence.executionAuthorized!==false||evidence.installationAuthorized!==false||
+  evidence.decision?.status!=='POLICY_ADMITTED'||evidence.decision.admitted!==true||
+  evidence.decision.executionAuthorized!==false||evidence.decision.installationAuthorized!==false||
+  evidence.decision.candidateId!==evidence.candidate?.candidateId||
+  evidence.decision.mainCommitSha!==evidence.candidate?.mainCommitSha||
+  evidence.decision.policyDigest!==evidence.candidate?.policyDigest||
+  evidence.decision.preflightRequestId!==evidence.preflightReceipt?.requestId||
+  ciEvidence.mainCommitSha!==evidence.candidate?.mainCommitSha||!Number.isFinite(now))
+  return candidateBlock('BLOCKED','STANDING_POLICY_INSTALL_APPROVAL_INPUT_NOT_ADMITTED');
+ const c=evidence.candidate,r=evidence.preflightReceipt,owner=evidence.ownerApproval;
+ const requestId=r?.requestId,sourceSha=c?.mainCommitSha,runnerName=r?.runnerName;
+ if(!UUID_V4.test(requestId??'')||!SHA40.test(sourceSha??'')||
+  !/^zgmini-pc-0[1-6]$/.test(runnerName??'')||
+  r?.mode!=='UPGRADE_16_TO_16_WRITER_A'||r?.installedModuleCount!==16||
+  r?.executionAuthorized!==false||r?.installationAuthorized!==false||
+  !r?.preimageBundleFiles||!r?.sourceFileHashes||
+  !SHA64.test(r?.preimageManifestSha256??'')||!SHA64.test(r?.preimageSourceSha256??'')||
+  !SHA64.test(r?.preimageBundleManifestSha256??'')||!SHA64.test(r?.receiptPathAclSha256??''))
+  return candidateBlock('BLOCKED','STANDING_POLICY_INSTALL_PREIMAGE_INCOMPLETE');
+ const authorizationBasis=Object.freeze({
+  schema:'ZGMINI_INDEPENDENT_CAS_STANDING_POLICY_DERIVED_INSTALL_V1',
+  candidateId:c.candidateId,mainCommitSha:sourceSha,policyDigest:c.policyDigest,
+  ownerApprovalCommentId:owner.id,ownerApprovalCreatedAt:owner.created_at,
+  candidateCommentId:evidence.candidateComment.id,preflightCommentId:evidence.preflightComment.id,
+  preflightIssueNumber:4751,preflightRequestId:r.requestId,
+  preflightReceiptCreatedAt:r.observedAtUtc,derivedAt:new Date(now).toISOString()
+ });
+ const approval=Object.freeze({
+  schema:'ZGMINI_INDEPENDENT_CAS_INSTALL_V1',approved:true,
+  scope:'OPERATOR_WATCHDOG_CAS_READONLY_WITH_ONE_GUARDIAN_ROTATION',
+  mode:'UPGRADE_16_TO_16_WRITER_A',requestId,sourceSha,
+  expectedRunnerName:runnerName,
+  preimageManifestSha256:r.preimageManifestSha256,preimageSourceSha256:r.preimageSourceSha256,
+  preimageBundleManifestSha256:r.preimageBundleManifestSha256,
+  receiptPathAclSha256:r.receiptPathAclSha256,
+  preimageBundleFiles:r.preimageBundleFiles,files:r.sourceFileHashes,
+  standingPolicyAuthorization:authorizationBasis
+ });
+ const request=Object.freeze({schema:'ZGMINI_INDEPENDENT_CAS_REMOTE_REFRESH_V1',
+  operation:'writer-bundle-refresh',requestId,sourceSha,runnerName});
+ return Object.freeze({status:'INSTALL_APPROVAL_READY',code:'ONE_SHOT_STANDING_POLICY_APPROVAL_DERIVED',
+  approval,request,authorizationBasis,executionAuthorized:false,installationAuthorized:false});
+}
+/** Transition/recovery markers always take precedence over a standing policy. */
+export function evaluateStandingPolicyInstallTransition({
+ activeMarkers,controllerInstallLease
+}={}){
+ const allowed=new Set(['PAUSE','GUARDIAN_STOP','DRAIN','CONTROLLER_INSTALL_LEASE',
+  'RECOVERY_REQUIRED','MAINTENANCE_RECOVERY_REQUIRED','HANDOFF_RECEIVER_PROBE_GUARD']);
+ if(!Array.isArray(activeMarkers)||activeMarkers.some(x=>!allowed.has(x))||
+  !controllerInstallLease||typeof controllerInstallLease!=='object')
+  return candidateBlock('BLOCKED','AUTO_REFRESH_TRANSITION_STATE_UNVERIFIED');
+ if(activeMarkers.includes('CONTROLLER_INSTALL_LEASE')||
+  controllerInstallLease.state==='HELD'){
+  if(controllerInstallLease.state==='HELD'&&controllerInstallLease.ownerProcess==='DEAD'&&
+   controllerInstallLease.recoveryMarker==='PRESENT')
+   return candidateBlock('RECOVERY_REQUIRED','CONTROLLER_INSTALL_LEASE_DEAD_OWNER_RECOVERY_MARKER_PRESENT',
+    {controllerInstallLease});
+  return candidateBlock('BLOCKED','CONTROLLER_INSTALL_LEASE_ACTIVE_OR_UNVERIFIED',
+   {controllerInstallLease});
+ }
+ if(activeMarkers.length>0||controllerInstallLease.state!=='ABSENT'||
+  controllerInstallLease.recoveryMarker!=='ABSENT')
+  return candidateBlock('BLOCKED','CONTROLLER_TRANSITION_OR_RECOVERY_ACTIVE',
+   {activeMarkers:[...activeMarkers],controllerInstallLease});
+ return Object.freeze({status:'READY',code:'NO_INSTALL_TRANSITION_OR_RECOVERY_MARKERS',
+  executionAuthorized:false,installationAuthorized:false});
+}
 export async function pollIndependentCasReadOnly({installed,isAlive,run=execFileSync,observe=observeLocalCas,io=fs,readAcl=readTrustedReceiptAclDigest}={}){
  try{
   const policy=installed?.independentCasPolicy;
