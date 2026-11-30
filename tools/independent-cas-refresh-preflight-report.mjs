@@ -66,7 +66,7 @@ export export function validateResult(result,request,event){
   const recoveryFactKeys=['originalIdentity','originalPostcheckUnknown','controllerAtTarget',
    'currentControllerBytesVerified','maintenanceBytesVerified','ownerDead','ownerMarkerCorrelated',
    'recoveryMarkerPresent','backlogReadable','snapshotReadable','protectedBeforeReadable',
-   'protectedStateUnchanged','workflowEnabled','sixRunnerSetVerified','sixRunnersIdle','noOtherControllerLeases'];
+   'protectedStateUnchanged','workflowEnabled','sixRunnerSetVerified','sixRunnersIdle','noOtherControllerLeases','supervisorVerified'];
   const recoveryValid=exact(recovery,recoveryKeys)&&
    recovery.schema==='ZGMINI_INSTALLED_CONTROLLER_RECOVERY_READONLY_V1'&&
    recovery.requestId==='pc-update-5424f3a8-03c6-49a3-9bf2-6257c0e84ed6'&&recovery.issueNumber===4938&&
