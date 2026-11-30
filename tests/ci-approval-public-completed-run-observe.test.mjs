@@ -457,6 +457,9 @@ test('public completion observer subscribes only to the current Intake regressio
  assert.match(y,/Intake focused regression/);
  assert.match(y,/workflow_id == 434245006/);
  assert.match(y,/github\.event\.workflow_run\.event == 'pull_request'/);
+ assert.match(y,/github\.event\.workflow_run\.pull_requests\[0\]\.base\.ref == 'main'/);
+ assert.match(y,/github\.event\.workflow_run\.pull_requests\[0\]\.base\.repo\.id == 1442936296/);
+ assert.match(y,/github\.event\.workflow_run\.pull_requests\[0\]\.head\.repo\.id == 1442936296/);
  assert.match(y,/runs-on: ubuntu-24\.04/);
  assert.match(y,/contents: read/);
  assert.match(y,/actions: read/);
