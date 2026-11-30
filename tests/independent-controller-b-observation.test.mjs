@@ -11,7 +11,7 @@ function fixture(){
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'zgmini-b-'));
  fs.mkdirSync(path.join(root,'tools'));
  const m={sourceSha:'a'.repeat(40),files:{},ciControllerBPolicy:{schema:'ZGMINI_CI_CONTROLLER_B_INSTALLED_POLICY_V2',enabled:true,
-  workflowId:430972394,workflowBlobSha:'b'.repeat(40),
+  workflowId:430972394,workflowBlobSha:'d56e7feeeadeb96b5229c324fb6cdb2cbd92e052',
   workflowPath:'.github/workflows/ci-approval-controller-b.yml',repositoryVisibility:'public',
   installedSha:'66b8a66c6112441576917e0ac9fbe4d39cbd5eea',
   targetSha:'15c109dcc2e64a9d2d443f50efc7fe4ce06ff807',
