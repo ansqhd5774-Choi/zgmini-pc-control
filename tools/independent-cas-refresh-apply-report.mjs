@@ -51,7 +51,7 @@ function verifyPreflight(request,approval){
  const pages=ghJson(['--paginate','--slurp','repos/'+REPO+'/issues/'+request.preflightIssueNumber+'/comments?per_page=100']);
  if(!Array.isArray(pages)||pages.length>10||!pages.every(Array.isArray))fail('REFRESH_APPLY_PREFLIGHT_COMMENTS_INVALID');
  const marker='<!-- independent-cas-refresh-preflight:'+request.preflightRequestId+' -->';
- const matches=pages.flat().filter(c=>c?.user?.id===OWNER_ID&&typeof c.body==='string'&&c.body.includes(marker));
+ const matches=pages.flat().filter(c=>c?.user?.id===41898282&&c?.user?.login==='github-actions[bot]'&&typeof c.body==='string'&&c.body.includes(marker));
  if(matches.length!==1)fail('REFRESH_APPLY_PREFLIGHT_RECEIPT_NOT_UNIQUE');
  const p=parseReceiptComment(matches[0].body,marker);
  if(!p||p.status!=='PASS'||p.mode!=='UPGRADE_16_TO_16_WRITER_A'||
