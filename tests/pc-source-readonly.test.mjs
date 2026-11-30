@@ -291,7 +291,7 @@ for(const extension of ['ps1','js']){
    git:(cwd,args)=>{
     seen.push(args);
     assert.equal(cwd.toLowerCase(),fs.realpathSync.native(path.join(f.root,'projects/pilot')).toLowerCase());
-    return args[0]==='rev-parse'?'a'.repeat(40)+'\\n':'';
+    return args[0]==='rev-parse'?'a'.repeat(40):'';
    }});
   assert.equal(result.sourceResolved,true,JSON.stringify({extension,code:result.code,launchers:result.tracedLaunchers}));
   assert.equal(result.sourceRoot,'projects/pilot');
