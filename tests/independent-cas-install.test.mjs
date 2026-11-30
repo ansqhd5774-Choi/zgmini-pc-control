@@ -484,7 +484,7 @@ test('read-only observation carries fixed #4938 recovery facts but never install
  result.preflightRequestId=request.requestId;
  assert.doesNotThrow(()=>validateRefreshReceipt(result,request,event));
  const unsafe=structuredClone(result);unsafe.controllerRecovery.installationAuthorized=true;
- assert.throws(()=>validateRefreshReceipt(unsafe,request,event),/READ_ONLY_CONTROLLER_RECOVERY_RESULT_INVALID/);
+ assert.throws(()=>validateRefreshReceipt(unsafe,request,event),/READ_ONLY_CONTROLLER_RECOVERY_AUTHORIZATION_INVALID/);
 });
 
 test('overall observation remains INCOMPLETE when the #4938 recovery projection is incomplete',()=>{

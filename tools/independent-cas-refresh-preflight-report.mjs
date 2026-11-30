@@ -67,46 +67,49 @@ export function validateResult(result,request,event){
    'currentControllerBytesVerified','maintenanceBytesVerified','ownerDead','ownerMarkerCorrelated',
    'recoveryMarkerPresent','backlogReadable','snapshotReadable','protectedBeforeReadable',
    'protectedStateUnchanged','workflowEnabled','sixRunnerSetVerified','sixRunnersIdle','noOtherControllerLeases','supervisorVerified'];
-  const recoveryValid=exact(recovery,recoveryKeys)&&
-   recovery.schema==='ZGMINI_INSTALLED_CONTROLLER_RECOVERY_READONLY_V1'&&
-   recovery.requestId==='pc-update-5424f3a8-03c6-49a3-9bf2-6257c0e84ed6'&&recovery.issueNumber===4938&&
-   ['COMPLETE','INCOMPLETE'].includes(recovery.status)&&
-   recovery.targetControllerSha==='0323d47515b6be1687f3b93084461bd095554320'&&sha40(recovery.actualControllerSha)&&
-   exact(ledger,['sha256','status','code','firstFail','installedShaBefore','targetSha','postIssueNumber'])&&
-   sha64(ledger.sha256)&&['RECOVERY_REQUIRED','UNAVAILABLE'].includes(ledger.status)&&
-   (ledger.code===null||/^[A-Z0-9_]{1,80}$/.test(ledger.code))&&
-   (ledger.firstFail===null||/^[A-Z0-9_]{1,80}$/.test(ledger.firstFail))&&
-   sha40(ledger.installedShaBefore)&&sha40(ledger.targetSha)&&
-   (ledger.postIssueNumber===null||Number.isSafeInteger(ledger.postIssueNumber))&&
-   exact(leaseEvidence,['state','ownerProcess','ownerSha256','markerSha256','ownerMarkerCorrelated'])&&
-   ['HELD','UNVERIFIED'].includes(leaseEvidence.state)&&['ALIVE','DEAD','UNKNOWN'].includes(leaseEvidence.ownerProcess)&&
-   sha64(leaseEvidence.ownerSha256)&&sha64(leaseEvidence.markerSha256)&&typeof leaseEvidence.ownerMarkerCorrelated==='boolean'&&
-   exact(backlog,['status','sha256','windowCount','openWindows','replayCount'])&&
-   ['READ','UNAVAILABLE'].includes(backlog.status)&&sha64(backlog.sha256)&&
-   [backlog.windowCount,backlog.openWindows,backlog.replayCount].every(x=>x===null||Number.isSafeInteger(x)&&x>=0)&&
-   exact(snapshot,['status','sha256','controllerSourceSha','matchesInstalledBefore'])&&
-   ['READ','UNAVAILABLE'].includes(snapshot.status)&&sha64(snapshot.sha256)&&sha40(snapshot.controllerSourceSha)&&
-   typeof snapshot.matchesInstalledBefore==='boolean'&&
-   exact(protectedBefore,['status','sha256','currentComparison','unchanged'])&&
-   ['READ','UNAVAILABLE'].includes(protectedBefore.status)&&sha64(protectedBefore.sha256)&&
-   /^[A-Z0-9_]{2,100}$/.test(protectedBefore.currentComparison??'')&&typeof protectedBefore.unchanged==='boolean'&&
-   exact(currentHost,['status','sha256','controllerSourceSha','controllerFilesVerified'])&&
-   ['READ','UNAVAILABLE'].includes(currentHost.status)&&sha64(currentHost.sha256)&&
-   sha40(currentHost.controllerSourceSha)&&typeof currentHost.controllerFilesVerified==='boolean'&&
-   exact(maintenance,['verified'])&&typeof maintenance.verified==='boolean'&&
-   exact(workflow,['state'])&&['active','disabled','unknown'].includes(workflow.state)&&
-   exact(runners,['setVerified','idle','otherControllerLeaseCount'])&&
-   typeof runners.setVerified==='boolean'&&typeof runners.idle==='boolean'&&
-   (runners.otherControllerLeaseCount===null||Number.isSafeInteger(runners.otherControllerLeaseCount)&&runners.otherControllerLeaseCount>=0)&&
-   exact(recovery.supervisor,['evidenceAvailable','runtimeState','ownerProcessAlive','identityVerified','heartbeatFresh','childrenVerified','childCount','mode'])&&
-   typeof recovery.supervisor.evidenceAvailable==='boolean'&&['HEALTHY','UNVERIFIED'].includes(recovery.supervisor.runtimeState)&&
-   [recovery.supervisor.ownerProcessAlive,recovery.supervisor.identityVerified,recovery.supervisor.heartbeatFresh,recovery.supervisor.childrenVerified].every(x=>x===null||typeof x==='boolean')&&
-   (recovery.supervisor.childCount===null||Number.isSafeInteger(recovery.supervisor.childCount)&&recovery.supervisor.childCount>=0&&recovery.supervisor.childCount<=6)&&
-   ['LISTENING','UNKNOWN'].includes(recovery.supervisor.mode)&&
-   exact(facts,recoveryFactKeys)&&recoveryFactKeys.every(k=>typeof facts[k]==='boolean')&&
-   recovery.operationalWrites===0&&recovery.providerCalls===0&&recovery.d1Writes===0&&
-   recovery.executionAuthorized===false&&recovery.installationAuthorized===false;
-  if(!recoveryValid)fail('READ_ONLY_CONTROLLER_RECOVERY_RESULT_INVALID');
+  const recoveryChecks={
+   shape:exact(recovery,recoveryKeys),
+   identity:recovery?.schema==='ZGMINI_INSTALLED_CONTROLLER_RECOVERY_READONLY_V1'&&
+    recovery.requestId==='pc-update-5424f3a8-03c6-49a3-9bf2-6257c0e84ed6'&&recovery.issueNumber===4938&&
+    ['COMPLETE','INCOMPLETE'].includes(recovery.status)&&
+    recovery.targetControllerSha==='0323d47515b6be1687f3b93084461bd095554320'&&sha40(recovery.actualControllerSha),
+   ledger:exact(ledger,['sha256','status','code','firstFail','installedShaBefore','targetSha','postIssueNumber'])&&
+    sha64(ledger?.sha256)&&['RECOVERY_REQUIRED','UNAVAILABLE'].includes(ledger?.status)&&
+    (ledger?.code===null||/^[A-Z0-9_]{1,80}$/.test(ledger?.code??''))&&
+    (ledger?.firstFail===null||/^[A-Z0-9_]{1,80}$/.test(ledger?.firstFail??''))&&
+    sha40(ledger?.installedShaBefore)&&sha40(ledger?.targetSha)&&
+    (ledger?.postIssueNumber===null||Number.isSafeInteger(ledger?.postIssueNumber)),
+   lease:exact(leaseEvidence,['state','ownerProcess','ownerSha256','markerSha256','ownerMarkerCorrelated'])&&
+    ['HELD','UNVERIFIED'].includes(leaseEvidence?.state)&&['ALIVE','DEAD','UNKNOWN'].includes(leaseEvidence?.ownerProcess)&&
+    sha64(leaseEvidence?.ownerSha256)&&sha64(leaseEvidence?.markerSha256)&&typeof leaseEvidence?.ownerMarkerCorrelated==='boolean',
+   backlog:exact(backlog,['status','sha256','windowCount','openWindows','replayCount'])&&
+    ['READ','UNAVAILABLE'].includes(backlog?.status)&&sha64(backlog?.sha256)&&
+    [backlog?.windowCount,backlog?.openWindows,backlog?.replayCount].every(x=>x===null||Number.isSafeInteger(x)&&x>=0),
+   snapshot:exact(snapshot,['status','sha256','controllerSourceSha','matchesInstalledBefore'])&&
+    ['READ','UNAVAILABLE'].includes(snapshot?.status)&&sha64(snapshot?.sha256)&&sha40(snapshot?.controllerSourceSha)&&
+    typeof snapshot?.matchesInstalledBefore==='boolean',
+   protectedBefore:exact(protectedBefore,['status','sha256','currentComparison','unchanged'])&&
+    ['READ','UNAVAILABLE'].includes(protectedBefore?.status)&&sha64(protectedBefore?.sha256)&&
+    /^[A-Z0-9_]{2,100}$/.test(protectedBefore?.currentComparison??'')&&typeof protectedBefore?.unchanged==='boolean',
+   currentHost:exact(currentHost,['status','sha256','controllerSourceSha','controllerFilesVerified'])&&
+    ['READ','UNAVAILABLE'].includes(currentHost?.status)&&sha64(currentHost?.sha256)&&
+    sha40(currentHost?.controllerSourceSha)&&typeof currentHost?.controllerFilesVerified==='boolean',
+   maintenance:exact(maintenance,['verified'])&&typeof maintenance?.verified==='boolean',
+   workflow:exact(workflow,['state'])&&['active','disabled','unknown'].includes(workflow?.state),
+   runners:exact(runners,['setVerified','idle','otherControllerLeaseCount'])&&
+    typeof runners?.setVerified==='boolean'&&typeof runners?.idle==='boolean'&&
+    (runners?.otherControllerLeaseCount===null||Number.isSafeInteger(runners?.otherControllerLeaseCount)&&runners.otherControllerLeaseCount>=0),
+   supervisor:exact(recovery?.supervisor,['evidenceAvailable','runtimeState','ownerProcessAlive','identityVerified','heartbeatFresh','childrenVerified','childCount','mode'])&&
+    typeof recovery?.supervisor?.evidenceAvailable==='boolean'&&['HEALTHY','UNVERIFIED'].includes(recovery?.supervisor?.runtimeState)&&
+    [recovery?.supervisor?.ownerProcessAlive,recovery?.supervisor?.identityVerified,recovery?.supervisor?.heartbeatFresh,recovery?.supervisor?.childrenVerified].every(x=>x===null||typeof x==='boolean')&&
+    (recovery?.supervisor?.childCount===null||Number.isSafeInteger(recovery?.supervisor?.childCount)&&recovery?.supervisor?.childCount>=0&&recovery?.supervisor?.childCount<=6)&&
+    ['LISTENING','UNKNOWN'].includes(recovery?.supervisor?.mode),
+   facts:exact(facts,recoveryFactKeys)&&recoveryFactKeys.every(k=>typeof facts[k]==='boolean'),
+   authorization:recovery?.operationalWrites===0&&recovery?.providerCalls===0&&recovery?.d1Writes===0&&
+    recovery?.executionAuthorized===false&&recovery?.installationAuthorized===false
+  };
+  const failedRecoveryCheck=Object.entries(recoveryChecks).find(([,ok])=>!ok)?.[0];
+  if(failedRecoveryCheck)fail('READ_ONLY_CONTROLLER_RECOVERY_'+failedRecoveryCheck.toUpperCase()+'_INVALID');
   if(!exact(result,keys)||result.schema!=='ZGMINI_INDEPENDENT_CAS_READ_ONLY_OBSERVATION_V1'||
    !['COMPLETE','INCOMPLETE'].includes(result.status)||result.observationOnly!==true||
    result.executionAuthorized!==false||result.installationAuthorized!==false||
