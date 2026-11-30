@@ -19,7 +19,11 @@ export function validate(event,env){
  if(process.platform!=='win32'||env.GITHUB_REPOSITORY!==REPO||
   env.GITHUB_ACTOR!=='ansqhd5774-Choi'||env.GITHUB_EVENT_NAME!=='issues'||
   env.GITHUB_EVENT_ACTION!=='opened'||env.GITHUB_RUN_ATTEMPT!=='1'||
-  event?.repository?.private!==true||event?.repository?.full_name!==REPO||
+  event?.repository?.full_name!==REPO||
+  !(event.repository.private===true||(event.repository.private===false&&
+    event.repository.id===1442936296&&event.repository.owner?.id===327938088&&
+    event.sender?.id===327938088&&event.issue?.user?.id===327938088&&
+    env.GITHUB_REF==='refs/heads/main'))||
   event.action!=='opened'||event.issue?.user?.login!=='ansqhd5774-Choi'||
   event.issue?.title!==TITLE||!Number.isSafeInteger(event.issue.number))
   stop('INFL19_PUBLIC_REQUEST_ORIGIN_DENIED');
