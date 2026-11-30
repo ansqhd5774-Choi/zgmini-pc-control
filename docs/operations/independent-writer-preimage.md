@@ -57,6 +57,14 @@ not add/remove modules. A new Writer A observation is separate and is required
 to confirm the new parser is active. Never rerun a consumed upgrade or observer
 request.
 
+The read-only preparation reuses the exact INSTALL and Watchdog byte snapshots
+already read and validated by the initial readiness check to produce their
+SHA-256 pins; it does not reopen those same two files in the same preparation
+pass. The sixteen bundle modules retain per-file before/after identity checks,
+and the separate apply transaction deliberately rereads and rechecks the
+approved preimage immediately before any write. This removes redundant
+preparation I/O without weakening the write-time compare-and-swap boundary.
+
 
 ## Independent preimage for a sixteen-module Watchdog refresh
 
