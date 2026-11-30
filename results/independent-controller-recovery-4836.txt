@@ -1,0 +1,10 @@
+Independent Controller read-only recovery: PASS
+Source PR #4835 merged: f3dca97d43180e3a46e4d7932afb27986a2a0bc1
+Operator install: INDEPENDENT_CAS_INSTALLED_AND_GUARDIAN_ATTESTED
+Watchdog: HEALTHY, standbyReadyCount=2
+Issue #4836: PASS / READONLY_CAS_OBSERVED
+Request ID: 0db50478-eae9-47db-9f0f-efaaa1612e16
+Original terminal receipt SHA256: 54bd4dff9dfac09e058a9758702f32feb546427be6c541092028ee0e3625ac9d
+Controller: 84 installed file hashes verified, Supervisor healthy, six operating Runners online
+No active controller-install lease
+No ACL change, consumed request replay, provider or DB/D1 write, new Controller B or Writer effect
