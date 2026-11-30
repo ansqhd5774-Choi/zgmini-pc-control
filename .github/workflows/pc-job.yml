@@ -23,8 +23,8 @@ jobs:
        (github.event.action == 'labeled' &&
         github.event.label.name == 'pc-job' &&
         vars.ZGMINI_PC_JOB_LATE_LABEL_ENABLED == 'true'))
-    # Public A may enter on the exact pc-job label event because the first
-    # host step verifies the pinned Controller and stager hashes before any action.
+    # Late-label entry is opt-in only after matching fixed Controller and
+    # preimage stager hashes have been installed and verified on operating PC.
     # Owner-opened pc-job requests retain the existing admission behavior.
     runs-on: [self-hosted, Windows, X64, zgmini-pc-control]
     timeout-minutes: 8
@@ -77,7 +77,8 @@ jobs:
     # authenticated owner-created Issue and fixed main Workflow are required.
     # No PR trigger or checkout. The installed Controller independently checks
     # the identical origin and permits A grade only on Public.
-    # Late-label entry remains opt-in; duplicate claims are not replayed.
+    # Exact pc-job label events enter only after pinned installed Controller
+    # and stager verification; duplicate claims remain blocked by the request ledger.
     runs-on: [self-hosted, Windows, X64, zgmini-pc-control]
     timeout-minutes: 8
     defaults:
