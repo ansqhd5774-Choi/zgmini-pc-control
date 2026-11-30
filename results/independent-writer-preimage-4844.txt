@@ -1,0 +1,11 @@
+Independent Watchdog Writer A integration: PASS
+Source PR #4843 merged: 2e90735ca1cdf053da7ade47ff993ec68a94a53e
+Operating install: PASS / HEALTHY_AFTER_RELEASE
+Runtime bundle 16 hashes and prior 11 backups verified
+Issue #4844: PASS / WRITER_PREIMAGE_READONLY_OBSERVED
+Four approved files PRESENT; all trackedDirty=false
+HEAD, Config and checkpoint source SHA agree
+Core Task direct checkout link: false (static checkout evidence only)
+Watchdog automatic GitHub report posted once; next poll EXISTING / DO_NOT_REEXECUTE
+Receipt SHA256: 584564be048863b0881d013f951b2d573584c26f7abbdc65de27ebe54204e424
+No normal PC Job, Writer B installation/execution, provider, DB/D1, SQLite or ACL effects
