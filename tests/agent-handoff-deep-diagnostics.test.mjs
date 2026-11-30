@@ -166,6 +166,10 @@ test('workflow stays owner/schedule gated on isolated Windows without write to c
 test('R2 fallback gate refuses untrusted events and accepts authorized source receipts',()=>{
   const e={repository:{private:true,full_name:repo}};
   const base={GITHUB_REPOSITORY:repo,GITHUB_EVENT_PATH:'event.json',GITHUB_REF:'refs/heads/main'};
+  const manual={...e,sender:{login:owner,id:327938088}};
+  assert.doesNotThrow(()=>validateDeepEvent(manual,{...base,GITHUB_EVENT_NAME:'workflow_dispatch',GITHUB_ACTOR:owner,GITHUB_ACTOR_ID:'327938088'}));
+  assert.throws(()=>validateDeepEvent(manual,{...base,GITHUB_EVENT_NAME:'workflow_dispatch',GITHUB_ACTOR:owner}),/ACTOR/);
+  assert.throws(()=>validateDeepEvent(manual,{...base,GITHUB_EVENT_NAME:'workflow_dispatch',GITHUB_ACTOR:owner,GITHUB_ACTOR_ID:'1'}),/ACTOR/);
   const run={...e,action:'completed',workflow_run:{name:'ZGMINI Handoff Queue Candidate Selector',
     conclusion:'success',actor:{login:owner,id:327938088},head_branch:'main'}};
   assert.doesNotThrow(()=>validateDeepEvent(run,{...base,GITHUB_EVENT_NAME:'workflow_run'}));
