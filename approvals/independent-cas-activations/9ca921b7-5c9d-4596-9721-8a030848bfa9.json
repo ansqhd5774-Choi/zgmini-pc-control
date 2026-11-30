@@ -1,0 +1,46 @@
+{
+  "schema": "ZGMINI_INDEPENDENT_CAS_INSTALL_V1",
+  "approved": true,
+  "scope": "OPERATOR_WATCHDOG_CAS_READONLY_WITH_ONE_GUARDIAN_ROTATION",
+  "requestId": "9ca921b7-5c9d-4596-9721-8a030848bfa9",
+  "sourceSha": "15a3648c03b49ff1789e8595f6f2605bfb5a9349",
+  "preimageManifestSha256": "eba7ae6fd9928b0aab412d91f4f32691b3ea50667cdc831bb8a15b42b8c218fb",
+  "preimageSourceSha256": "8d98b99b24eef14d0577a93457832e7e7ba3459f00b65dbfa6df349efd958891",
+  "receiptPathAclSha256": "c541341e8f4c3505d125035e654577a06a882b7b07761f6be9e61e3accc8be60",
+  "files": {
+    "tools/independent-cas-bundle-verifier.mjs": "f49bdcc53a4e6e3c3a50a505285e4b4e50ab6e6292cc84d81ac50adec22a60dd",
+    "tools/independent-cas-contract.mjs": "f2439a4626c55a52b2cd7f573463e9c2ec3721551283220bbeaa28db3e1986a3",
+    "tools/independent-cas-installed-bytes.mjs": "f902a67d3bb1ef9dfe4975d330d10a3da7020b93bd622542abaaf45cf5f55857",
+    "tools/independent-cas-projection.mjs": "75b1e94d4658f6ed71c905fb5606eff184577ba1a7dec5681c8046e4b93b6d05",
+    "tools/independent-cas-watchdog-runtime.mjs": "340226b9f804244f50e18a41e918577fc862e20f813c1a1947e5ca8a2aa4e923",
+    "tools/independent-cas-intake.mjs": "5e57c64e43af42fa57635aa70f789960e66f255b1b1751914c3e2f32fefcb62f",
+    "tools/independent-cas-watchdog-adapter.mjs": "2c6b9d99148b45da6ae1ec82d2fab6da505aaf6a657f4c7398d12acbfbe54103",
+    "tools/independent-cas-receipt-store.mjs": "aa36a1af43b072bf80ccde6cdf479863c551d055c08c409aa1ce4dfae8fc7f58",
+    "tools/independent-cas-local-observation.mjs": "427272e56ffc885daa4bfde21475f8a16dea691fdafa40f9885a62abded2d960",
+    "tools/independent-cas-readonly-dispatch.mjs": "b5d0dbe86a3fcb0c9f4825f251b312dc9f684f20144f203eb68d70308f004786",
+    "tools/runner-watchdog.mjs": "1e58a264d1c6794c705af22290e6d039d05ecc92ca2728fbb2ef9680d0993392",
+    "tools/independent-cas-install.mjs": "2a6e0e165c023ed786b5ce473cd42581f3f19ba6a906f509e6be5d9874ea3ac8",
+    "watchdog-b/guardian-rotate.vbs": "ba4890ca8c8dd7ba4d885d88aff000443a58d1a8b1c9d01f386e10b3e0aa3bbe",
+    "tools/maintenance-lock.mjs": "d53be9486c2c86c816969cc80a3f1c97623f2ee10aae6882ae9fc7ed4dc5fecd",
+    "tools/install-runner-watchdog.mjs": "cc61f8ddc02ccfb3f829a756cfa42a60c06607c94640eb809ec40e9b58ff1e52",
+    "watchdog-b/upgrade.mjs": "2f09352f480073c9b9fc7139e9370e11bdc4acf1e3387dfc73260cb2fb1ea3db",
+    "watchdog-b/contract.mjs": "e36dba1655d977f8a96d247766edfa2b766ae2548428873e993733af85859597",
+    "watchdog-b/standby-r4-contract.mjs": "24d5088afad10f02cfd9b4d6a84563d32997a808e318ebb362d5ca11e6f8ca07",
+    "watchdog-b/standby-r5-contract.mjs": "d4b0e38d0513f6da6fe157c7de2455c422a3aa8f1b984eeabdd75d9319d53933",
+    "watchdog-b/standby-r6-contract.mjs": "15ca670ee330d96b2cd5ba5723261ccdffd2603ef9efc7a8d112a528bbe73079"
+  },
+  "approvalBasis": "Owner requested independent Controller recovery in the active operator session, 2026-11-30; existing exact CAS, backup, receiver and Guardian checks retained.",
+  "trackingIssue": 4773,
+  "effects": [
+    "Install fixed ten-module independent read-only CAS bundle",
+    "Update existing Watchdog source and installed policy",
+    "One WMI-attested Guardian-owned Watchdog rotation"
+  ],
+  "excludedEffects": [
+    "ACL or owner changes",
+    "Controller replacement",
+    "Core or Writer execution",
+    "DB or provider writes",
+    "Consumed request replay"
+  ]
+}

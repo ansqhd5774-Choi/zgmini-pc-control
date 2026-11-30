@@ -31,6 +31,77 @@ const code=x=>{throw Object.assign(Error(x),{code:x});};
 const safeCode=x=>/^[A-Z][A-Z0-9_]{2,100}$/.test(String(x??''))?String(x):'HANDOFF_UNCLASSIFIED';
 
 const sha=b=>createHash('sha256').update(b).digest('hex');
+export const independentCasBundleFiles=Object.freeze([
+ 'tools/independent-cas-bundle-verifier.mjs',
+ 'tools/independent-cas-contract.mjs',
+ 'tools/independent-cas-installed-bytes.mjs',
+ 'tools/independent-cas-projection.mjs',
+ 'tools/independent-cas-watchdog-runtime.mjs',
+ 'tools/independent-cas-intake.mjs',
+ 'tools/independent-cas-watchdog-adapter.mjs',
+ 'tools/independent-cas-receipt-store.mjs',
+ 'tools/independent-cas-local-observation.mjs',
+ 'tools/independent-cas-readonly-dispatch.mjs'
+]);
+// The watchdog itself is hash-pinned by INSTALL.json. Verify every module
+// before loading any CAS dependency so unverified top-level code cannot run.
+function directWindowsDirectoryChain(directory,io){
+ const win=path.win32,normalized=win.normalize(directory),volume=win.parse(normalized).root;
+ if(!volume)return false;
+ let cursor=volume;
+ const rootStat=io.lstatSync(cursor);
+ if(!rootStat.isDirectory()||rootStat.isSymbolicLink())return false;
+ const relative=win.relative(volume,normalized);
+ for(const part of relative.split(win.sep).filter(Boolean)){
+  cursor=win.join(cursor,part);
+  const st=io.lstatSync(cursor);
+  if(!st.isDirectory()||st.isSymbolicLink())return false;
+ }
+ return true;
+}
+export function verifyIndependentCasBundleBeforeImport(policy,io=fs){
+ try{
+  if(policy?.schema!=='ZGMINI_INDEPENDENT_CAS_WATCHDOG_POLICY_V1'||
+     policy.scope!=='INDEPENDENT_CAS_READONLY_V1'||policy.enabled!==true||
+     policy.repository!==repo||policy.repositoryId!==1442936296||policy.ownerId!==327938088||
+     Object.keys(policy).length!==9||
+     !['schema','scope','enabled','repository','repositoryId','ownerId','bundleManifest','bundleManifestSha256','receiptPathAclSha256'].every(k=>Object.hasOwn(policy,k))||
+     !policy.bundleManifest||typeof policy.bundleManifest!=='object'||Array.isArray(policy.bundleManifest)||
+     Object.keys(policy.bundleManifest).length!==2||
+     !Object.hasOwn(policy.bundleManifest,'schema')||!Object.hasOwn(policy.bundleManifest,'files')||
+     !Array.isArray(policy.bundleManifest.files)||
+     policy.bundleManifest.schema!=='ZGMINI_INDEPENDENT_CAS_BUNDLE_V1'||
+     policy.bundleManifest.files.length!==independentCasBundleFiles.length||
+     !sha64.test(policy.bundleManifestSha256??'')||!sha64.test(policy.receiptPathAclSha256??''))return false;
+  if(sha(Buffer.from(JSON.stringify(policy.bundleManifest)))!==policy.bundleManifestSha256)return false;
+  const expected=new Map(independentCasBundleFiles.map(x=>[x,null]));
+  for(let index=0;index<independentCasBundleFiles.length;index++){
+   const entry=policy.bundleManifest.files[index];
+   if(!entry||typeof entry!=='object'||Array.isArray(entry)||Object.keys(entry).length!==2||
+      !Object.hasOwn(entry,'path')||!Object.hasOwn(entry,'sha256')||
+      entry.path!==independentCasBundleFiles[index]||!sha64.test(entry.sha256??''))return false;
+   expected.set(entry.path,entry.sha256);
+  }
+  if(!directWindowsDirectoryChain(control,io))return false;
+  for(const [relative,digest] of expected){
+   if(!digest||!directWindowsDirectoryChain(control,io))return false;
+   const target=path.join(control,relative),rel=path.relative(control,target);
+   if(path.isAbsolute(rel)||rel==='..'||rel.startsWith('..'+path.sep))return false;
+   const parts=rel.split(path.sep);let cursor=control;
+   for(let i=0;i<parts.length;i++){
+    cursor=path.join(cursor,parts[i]);
+    const st=io.lstatSync(cursor);
+    if(st.isSymbolicLink()||(i<parts.length-1?!st.isDirectory():!st.isFile()||st.nlink!==1))return false;
+   }
+   const before=io.lstatSync(target),bytes=io.readFileSync(target),after=io.lstatSync(target);
+   if(!directWindowsDirectoryChain(control,io)||!after.isFile()||after.isSymbolicLink()||
+      after.nlink!==1||before.size!==after.size||before.mtimeMs!==after.mtimeMs||
+      before.ctimeMs!==after.ctimeMs||before.ino!==after.ino||before.dev!==after.dev||
+      bytes.length!==before.size||bytes.length!==after.size||sha(bytes)!==digest)return false;
+  }
+  return true;
+ }catch{return false;}
+}
 const read=p=>JSON.parse(fs.readFileSync(p,'utf8'));
 const write=(p,x)=>{const tmp=p+'.'+randomUUID()+'.tmp';fs.writeFileSync(tmp,JSON.stringify(x,null,2)+'\n',{flag:'wx'});fs.renameSync(tmp,p);};
 // Deterministic single choice: an unresolved promotion blocks BOTH candidates.
@@ -624,7 +695,35 @@ export async function main(){
      status:'BLOCKED',code:c,issueNumber});
   }finally{handoffActive=false;}
  }
+ let independentCasPolling=false;
+ async function pollIndependentCas(){
+  if(independentCasPolling||installed.independentCasPolicy?.scope!=='INDEPENDENT_CAS_READONLY_V1')return;
+  independentCasPolling=true;
+  try{
+   const policy=installed.independentCasPolicy;
+   if(!verifyIndependentCasBundleBeforeImport(policy)){
+    write(path.join(home,'INDEPENDENT_CAS_STATUS.json'),{
+     at:new Date().toISOString(),status:'BLOCKED',
+     code:'INDEPENDENT_CAS_BUNDLE_UNVERIFIED',executionAuthorized:false
+    });
+    return;
+   }
+   const {pollIndependentCasReadOnly}=await import(pathToFileURL(path.join(control,'tools/independent-cas-watchdog-runtime.mjs')).href);
+   const result=await pollIndependentCasReadOnly({installed,isAlive:alive});
+   write(path.join(home,'INDEPENDENT_CAS_STATUS.json'),{
+    at:new Date().toISOString(),status:result.status,code:result.code,
+    executionAuthorized:false,issueNumber:result.issueNumber??null,
+    requestId:result.requestId??null
+   });
+  }catch{
+   write(path.join(home,'INDEPENDENT_CAS_STATUS.json'),{
+    at:new Date().toISOString(),status:'UNKNOWN',
+    code:'INDEPENDENT_CAS_POLL_FAILED',executionAuthorized:false
+   });
+  }finally{independentCasPolling=false;}
+ }
  ensureStandby();await tick();setInterval(()=>{ensureStandby();void tick();},15000);
  void pollHandoff();setInterval(()=>{void pollHandoff();},60000);
+ void pollIndependentCas();setInterval(()=>{void pollIndependentCas();},60000);
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href)main().catch(()=>{process.exitCode=1;});

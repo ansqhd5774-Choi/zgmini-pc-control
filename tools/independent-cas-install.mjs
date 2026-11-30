@@ -1,0 +1,138 @@
+// Owner-invoked Windows operator transaction. No Actions, generic commands,
+// task/ACL changes, Controller replacement, or request replay.
+import fs from 'node:fs';
+import path from 'node:path';
+import {createHash} from 'node:crypto';
+import {execFileSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
+import {independentCasFiles} from './independent-cas-bundle-verifier.mjs';
+import {readTrustedReceiptAclDigest} from './independent-cas-watchdog-runtime.mjs';
+import {acquireMaintenanceLock} from './maintenance-lock.mjs';
+import {protection} from './install-runner-watchdog.mjs';
+import {requireCurrentProtection} from '../watchdog-b/upgrade.mjs';
+const repo=path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+const home='E:/ZGmini/automation/pc-watchdog',control='E:/ZGmini/automation/pc-control';
+const maint='E:/ZGmini/automation/pc-maintenance',receipts=home+'/independent-cas-receipts';
+const script=home+'/runner-watchdog.mjs',install=home+'/INSTALL.json';
+const startup=path.join(process.env.APPDATA??'','Microsoft/Windows/Start Menu/Programs/Startup/ZGMINI_PC_CONTROL.vbs');
+const hash=b=>createHash('sha256').update(b).digest('hex');
+const load=p=>JSON.parse(fs.readFileSync(p,'utf8'));
+const fail=c=>{throw Object.assign(Error(c),{code:c});};
+const need=(x,c)=>{if(!x)fail(c);};
+const git=(args)=>execFileSync('git',args,{cwd:repo,windowsHide:true,maxBuffer:4*1024*1024});
+const source=(sha,rel)=>git(['show',sha+':'+rel]);
+const alive=pid=>{try{process.kill(pid,0);return true;}catch(e){return e.code==='ESRCH'?false:null;}};
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+function direct(p,directory=false){
+ const s=fs.lstatSync(p);need(!s.isSymbolicLink()&&(directory?s.isDirectory():s.isFile()&&s.nlink===1),'INSTALL_PATH_ALIAS');
+ for(let q=path.dirname(p);;q=path.dirname(q)){const s=fs.lstatSync(q);need(s.isDirectory()&&!s.isSymbolicLink(),'INSTALL_PARENT_ALIAS');if(path.dirname(q)===q)break;}
+}
+function witness(mode,pid){
+ const out=execFileSync('C:/Windows/System32/cscript.exe',['//Nologo',path.join(repo,'watchdog-b/guardian-rotate.vbs'),mode,String(pid)],{encoding:'utf8',windowsHide:true,timeout:15000});
+ need(out.trim()==={PROBE:'WATCHDOG_ROTATION_VERIFIED',ATTEST:'WATCHDOG_RUNTIME_ATTESTED',ACTIVATE:'WATCHDOG_ROTATION_SIGNALLED'}[mode],'INSTALL_GUARDIAN_UNVERIFIED');
+}
+function ready(){
+ for(const p of [home+'/PAUSE',home+'/GUARDIAN_STOP.txt',control+'/DRAIN',maint+'/leases/controller-install',maint+'/RECOVERY_REQUIRED.json',maint+'/MAINTENANCE_RECOVERY_REQUIRED.json',maint+'/HANDOFF_RECEIVER_PROBE_GUARD.json'])need(!fs.existsSync(p),'INSTALL_TRANSITION_OR_RECOVERY_ACTIVE');
+ for(const p of [home,control,maint])direct(p,true);
+ direct(script);direct(install);direct(startup);
+ const m=load(install),owner=load(home+'/receiver/owner.json'),status=load(home+'/STATUS.json');
+ need(m.scope==='RUNNER_RECOVERY_AND_MAINTENANCE_HANDOFF_V1'&&m.standby?.mode==='ACTIVE_1_STANDBY_2'&&m.standby.approved===true,'INSTALL_SCOPE_MISMATCH');
+ need(hash(fs.readFileSync(script))===m.sha256&&hash(fs.readFileSync(startup))===m.startupSha256,'INSTALL_PREIMAGE_DRIFT');
+ need(status.state==='HEALTHY'&&status.pid===owner.pid&&alive(owner.pid)===true&&Date.now()-Date.parse(status.at)>=0&&Date.now()-Date.parse(status.at)<60000&&status.standbyReadyCount===2,'INSTALL_RUNTIME_UNVERIFIED');
+ witness('PROBE',owner.pid);
+ const protectedState=protection();requireCurrentProtection({historical:load(home+'/PROTECTION_BEFORE.json'),current:protectedState});
+ return {m,owner,protectedState};
+}
+export const installSourceFiles=Object.freeze([...independentCasFiles,'tools/runner-watchdog.mjs','tools/independent-cas-install.mjs','watchdog-b/guardian-rotate.vbs',
+ 'tools/maintenance-lock.mjs','tools/install-runner-watchdog.mjs','watchdog-b/upgrade.mjs','watchdog-b/contract.mjs',
+ 'watchdog-b/standby-r4-contract.mjs','watchdog-b/standby-r5-contract.mjs','watchdog-b/standby-r6-contract.mjs']);
+export function validateInstallApproval(a){
+ need(a?.schema==='ZGMINI_INDEPENDENT_CAS_INSTALL_V1'&&a.approved===true&&a.scope==='OPERATOR_WATCHDOG_CAS_READONLY_WITH_ONE_GUARDIAN_ROTATION','INSTALL_APPROVAL_REQUIRED');
+ need(/^[a-f0-9]{40}$/.test(a.sourceSha??'')&&/^[a-f0-9]{64}$/.test(a.preimageManifestSha256??'')&&/^[a-f0-9]{64}$/.test(a.preimageSourceSha256??'')&&/^[a-f0-9]{64}$/.test(a.receiptPathAclSha256??''),'INSTALL_APPROVAL_INVALID');
+ need(/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(a.requestId??''),'INSTALL_REQUEST_INVALID');
+ const expected=installSourceFiles;
+ need(a.files&&Object.keys(a.files).length===expected.length&&expected.every(p=>/^[a-f0-9]{64}$/.test(a.files[p]??'')),'INSTALL_FILE_SET_INVALID');
+ return a;
+}
+export async function main(args=process.argv.slice(2)){
+ need(process.platform==='win32'&&!process.env.GITHUB_ACTIONS&&!process.env.RUNNER_NAME,'INSTALL_OPERATOR_ONLY');
+ need(git(['remote','get-url','origin']).toString().trim().replace(/\.git$/,'')==='https://github.com/ansqhd5774-Choi/zgmini-pc-control','INSTALL_REPO_MISMATCH');
+ if(args.length===1&&args[0]==='--prepare'){
+  ready();
+  for(const p of [control+'/tools',receipts]){if(!fs.existsSync(p))fs.mkdirSync(p);direct(p,true);}
+  const acl=readTrustedReceiptAclDigest();need(acl.status==='OBSERVED','INSTALL_ACL_UNAVAILABLE');
+  return {status:'PREPARED',receiptPathAclSha256:acl.sha256,preimageManifestSha256:hash(fs.readFileSync(install)),preimageSourceSha256:hash(fs.readFileSync(script)),receiptDirectoryPrepared:true,aclWrites:0};
+ }
+ need(args.length===2&&args[0]==='--apply'&&/^[a-f0-9-]{36}$/.test(args[1]),'INSTALL_ARGS_DENIED');
+ const a=validateInstallApproval(load(path.join(repo,'approvals/independent-cas-activations',args[1]+'.json')));
+ need(a.requestId===args[1],'INSTALL_REQUEST_MISMATCH');
+ git(['merge-base','--is-ancestor',a.sourceSha,'HEAD']);
+ for(const [rel,digest] of Object.entries(a.files))need(hash(source(a.sourceSha,rel))===digest&&git(['hash-object','--path='+rel,rel]).toString().trim()===git(['rev-parse',a.sourceSha+':'+rel]).toString().trim(),'INSTALL_SOURCE_HASH_MISMATCH');
+ const before=ready();direct(receipts,true);direct(control+'/tools',true);
+ need(hash(fs.readFileSync(install))===a.preimageManifestSha256&&before.m.sha256===a.preimageSourceSha256,'INSTALL_CAS_MISMATCH');
+ need(readTrustedReceiptAclDigest().sha256===a.receiptPathAclSha256,'INSTALL_ACL_PIN_MISMATCH');
+ const bundleManifest={schema:'ZGMINI_INDEPENDENT_CAS_BUNDLE_V1',files:independentCasFiles.map(p=>({path:p,sha256:a.files[p]}))};
+ const policy={schema:'ZGMINI_INDEPENDENT_CAS_WATCHDOG_POLICY_V1',scope:'INDEPENDENT_CAS_READONLY_V1',enabled:true,repository:'ansqhd5774-Choi/zgmini-pc-control',repositoryId:1442936296,ownerId:327938088,bundleManifest,bundleManifestSha256:hash(JSON.stringify(bundleManifest)),receiptPathAclSha256:a.receiptPathAclSha256};
+ const next={...before.m,sha256:a.files['tools/runner-watchdog.mjs'],approvedTargetSourceSha:a.sourceSha,upgradedAt:new Date().toISOString(),independentCasPolicy:policy};
+ const destinations=independentCasFiles.map(rel=>({rel,file:path.join(control,rel),bytes:source(a.sourceSha,rel)}));
+ destinations.push({rel:'watchdog/runner-watchdog.mjs',file:script,bytes:source(a.sourceSha,'tools/runner-watchdog.mjs')},{rel:'watchdog/INSTALL.json',file:install,bytes:Buffer.from(JSON.stringify(next,null,2)+'\n')});
+ // Existing bundle files are not silently replaced by a first activation.
+ for(const d of destinations.slice(0,-2))need(!fs.existsSync(d.file),'INSTALL_BUNDLE_ALREADY_EXISTS');
+ const journal=home+'/independent-cas-install-'+a.requestId+'.json',backup=home+'/backups/independent-cas-'+a.requestId;
+ need(!fs.existsSync(journal)&&!fs.existsSync(backup),'INSTALL_REQUEST_CONSUMED');
+ const lock=acquireMaintenanceLock(maint,'controller-install');
+ let stage='CLAIMED',rotated=false;
+ const written=[];
+ const record=(status,code)=>{const result={schema:'ZGMINI_INDEPENDENT_CAS_INSTALL_RESULT_V1',requestId:a.requestId,status,code,stage,sourceSha:a.sourceSha,at:new Date().toISOString()};fs.writeFileSync(journal,JSON.stringify(result,null,2)+'\n');return result;};
+ try{
+  fs.writeFileSync(journal,JSON.stringify({requestId:a.requestId,status:'RUNNING',stage})+'\n',{flag:'wx'});
+  fs.mkdirSync(backup);
+  for(const p of [script,install]){const b=fs.readFileSync(p),target=path.join(backup,path.basename(p));fs.writeFileSync(target,b,{flag:'wx'});need(fs.readFileSync(target).equals(b),'INSTALL_BACKUP_MISMATCH');}
+  fs.writeFileSync(backup+'/SNAPSHOT.json',JSON.stringify({approval:a,protectedState:before.protectedState,oldOwner:before.owner},null,2)+'\n',{flag:'wx'});
+  stage='BACKUP_VERIFIED';
+  need(hash(fs.readFileSync(install))===a.preimageManifestSha256&&hash(fs.readFileSync(script))===a.preimageSourceSha256&&readTrustedReceiptAclDigest().sha256===a.receiptPathAclSha256,'INSTALL_PREWRITE_CAS_MISMATCH');
+  for(const d of destinations){
+   const tmp=d.file+'.'+a.requestId+'.tmp';
+   if(fs.existsSync(d.file))fs.copyFileSync(d.file,tmp,fs.constants.COPYFILE_EXCL);else fs.writeFileSync(tmp,'',{flag:'wx'});
+   fs.writeFileSync(tmp,d.bytes);need(hash(fs.readFileSync(tmp))===hash(d.bytes),'INSTALL_STAGED_BYTES_MISMATCH');
+   fs.renameSync(tmp,d.file);written.push(d);
+  }
+  stage='STAGED';
+  need(JSON.stringify(protection())===JSON.stringify(before.protectedState),'INSTALL_PROTECTION_DRIFT');
+  witness('PROBE',before.owner.pid);
+  // Exactly one bounded, already existing Guardian-owned process rotation.
+  rotated=true;stage='ROTATION_REQUESTED';record('RUNNING','INSTALL_GUARDIAN_ROTATION_REQUESTED');
+  witness('ACTIVATE',before.owner.pid);
+  for(let i=0;i<55;i++){
+   await wait(1000);
+   let owner;try{owner=load(home+'/receiver/owner.json');}catch{continue;}
+   if(owner.pid===before.owner.pid||owner.nonce===before.owner.nonce||alive(owner.pid)!==true)continue;
+   witness('ATTEST',owner.pid);stage='NEW_ORIGIN_VERIFIED';lock.release();
+   for(let j=0;j<35;j++){
+    const status=load(home+'/STATUS.json');
+    if(status.pid===owner.pid&&status.state==='HEALTHY'&&status.standbyReadyCount===2){
+     need(readTrustedReceiptAclDigest().sha256===a.receiptPathAclSha256&&JSON.stringify(protection())===JSON.stringify(before.protectedState),'INSTALL_POSTCHECK_DRIFT');
+     for(const d of destinations){direct(d.file);need(fs.readFileSync(d.file).equals(d.bytes),'INSTALL_POSTCHECK_BYTES_MISMATCH');}
+     return record('PASS','INDEPENDENT_CAS_INSTALLED_AND_GUARDIAN_ATTESTED');
+    }
+    await wait(1000);
+   }
+   fail('INSTALL_NEW_RUNTIME_HEALTH_UNVERIFIED');
+  }
+  fail('INSTALL_NEW_ORIGIN_UNVERIFIED');
+ }catch(e){
+  if(!rotated){
+   for(const d of written.reverse()){
+    need(fs.readFileSync(d.file).equals(d.bytes),'INSTALL_ROLLBACK_CAS_MISMATCH');
+    if(d.file===script||d.file===install)fs.writeFileSync(d.file,fs.readFileSync(path.join(backup,path.basename(d.file))));else fs.unlinkSync(d.file);
+   }
+   lock.release();return record('ROLLED_BACK',e.code??'INSTALL_PREACTIVATION_FAILED');
+  }
+  if(stage!=='NEW_ORIGIN_VERIFIED')lock.holdForRecovery();
+  return record('STATE_UNKNOWN',e.code??'INSTALL_ACTIVATION_UNVERIFIED');
+ }
+}
+if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
+ try{const r=await main();console.log(JSON.stringify(r));if(!['PASS','PREPARED'].includes(r.status))process.exitCode=1;}
+ catch(e){console.log(JSON.stringify({status:'BLOCKED',code:e.code??'INSTALL_ENVIRONMENT_ERROR'}));process.exitCode=1;}
+}

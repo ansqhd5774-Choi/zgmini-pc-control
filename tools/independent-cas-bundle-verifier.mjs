@@ -1,0 +1,71 @@
+import {createHash} from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+const sha=b=>createHash('sha256').update(b).digest('hex');
+export const independentCasFiles=Object.freeze([
+ 'tools/independent-cas-bundle-verifier.mjs',
+ 'tools/independent-cas-contract.mjs',
+ 'tools/independent-cas-installed-bytes.mjs',
+ 'tools/independent-cas-projection.mjs',
+ 'tools/independent-cas-watchdog-runtime.mjs',
+ 'tools/independent-cas-intake.mjs',
+ 'tools/independent-cas-watchdog-adapter.mjs',
+ 'tools/independent-cas-receipt-store.mjs',
+ 'tools/independent-cas-local-observation.mjs',
+ 'tools/independent-cas-readonly-dispatch.mjs'
+]);
+function directDirectoryChain(directory,io){
+ const absolute=path.resolve(directory),volume=path.parse(absolute).root;
+ if(!volume)return false;
+ let cursor=volume;
+ const root=io.lstatSync(cursor);
+ if(!root.isDirectory()||root.isSymbolicLink())return false;
+ for(const part of path.relative(volume,absolute).split(path.sep).filter(Boolean)){
+  cursor=path.join(cursor,part);
+  const st=io.lstatSync(cursor);
+  if(!st.isDirectory()||st.isSymbolicLink())return false;
+ }
+ return true;
+}
+export function verifyIndependentCasBundle({root,manifest,expectedManifestSha256,io=fs}={}){
+ const blocked=(code)=>({status:'BLOCKED',code,executionAuthorized:false});
+ try{
+  if(typeof root!=='string'||!path.isAbsolute(root)||!manifest||
+   manifest.schema!=='ZGMINI_INDEPENDENT_CAS_BUNDLE_V1'||
+   !Array.isArray(manifest.files)||manifest.files.length!==independentCasFiles.length||
+   typeof expectedManifestSha256!=='string'||!/^[a-f0-9]{64}$/.test(expectedManifestSha256))
+   return blocked('BUNDLE_MANIFEST_INVALID');
+  const manifestBytes=Buffer.from(JSON.stringify(manifest));
+  if(sha(manifestBytes)!==expectedManifestSha256)return blocked('BUNDLE_MANIFEST_HASH_MISMATCH');
+  const expected=new Map(independentCasFiles.map(x=>[x,null]));
+  for(const entry of manifest.files){
+   if(!entry||!expected.has(entry.path)||expected.get(entry.path)!==null||
+     typeof entry.sha256!=='string'||!/^[a-f0-9]{64}$/.test(entry.sha256))
+    return blocked('BUNDLE_FILE_SET_INVALID');
+   expected.set(entry.path,entry.sha256);
+  }
+  if(!directDirectoryChain(root,io))return blocked('BUNDLE_ROOT_INVALID');
+  for(const [relative,digest] of expected){
+   if(!digest||!directDirectoryChain(root,io))return blocked('BUNDLE_ROOT_INVALID');
+   const target=path.join(root,relative);
+   const rel=path.relative(root,target);
+   if(path.isAbsolute(rel)||rel==='..'||rel.startsWith('..'+path.sep))return blocked('BUNDLE_PATH_ESCAPE');
+   let cursor=root;
+   const parts=rel.split(path.sep);
+   for(let i=0;i<parts.length;i++){
+    cursor=path.join(cursor,parts[i]);
+    const st=io.lstatSync(cursor);
+    if(st.isSymbolicLink()||(i<parts.length-1?!st.isDirectory():!st.isFile()||st.nlink!==1))
+     return blocked('BUNDLE_FILE_TYPE_INVALID');
+   }
+   const before=io.lstatSync(target),bytes=io.readFileSync(target),after=io.lstatSync(target);
+   if(!directDirectoryChain(root,io)||!after.isFile()||after.isSymbolicLink()||
+      after.nlink!==1||before.size!==after.size||before.mtimeMs!==after.mtimeMs||
+      before.ctimeMs!==after.ctimeMs||before.ino!==after.ino||before.dev!==after.dev||
+      !Buffer.isBuffer(bytes)||bytes.length!==before.size||bytes.length!==after.size)
+    return blocked('BUNDLE_FILE_CHANGED_DURING_READ');
+   if(sha(bytes)!==digest)return blocked('BUNDLE_FILE_HASH_MISMATCH');
+  }
+  return {status:'PASS',code:'INDEPENDENT_CAS_BUNDLE_VERIFIED',executionAuthorized:false};
+ }catch{return blocked('BUNDLE_VERIFICATION_UNAVAILABLE');}
+}
