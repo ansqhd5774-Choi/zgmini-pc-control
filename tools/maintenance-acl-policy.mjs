@@ -5,8 +5,15 @@ import {createHash} from 'node:crypto';
 const baselineBytes=fs.readFileSync(new URL('../approvals/maintenance-acl-baseline/pc-c06-v1.json',import.meta.url));
 const sha256=bytes=>createHash('sha256').update(bytes).digest('hex');
 const PINNED_BASELINE_SHA256='caa76cd50c692148a97bdd1d82a9be3ef16fbb0a51abf2c9596d59d41eaf9cc3';
-if(sha256(baselineBytes)!==PINNED_BASELINE_SHA256)throw Error('ACL_BASELINE_PIN_MISMATCH');
-const baseline=JSON.parse(baselineBytes.toString('utf8'));
+const baselineText=baselineBytes.toString('utf8');
+if(!Buffer.from(baselineText,'utf8').equals(baselineBytes)||/\r(?!\n)/.test(baselineText))
+ throw Error('ACL_BASELINE_EOL_INVALID');
+const baselineHasCrlf=/\r\n/.test(baselineText);
+if(baselineHasCrlf&&baselineText.replace(/\r\n/g,'').includes('\n'))
+ throw Error('ACL_BASELINE_EOL_INVALID');
+const canonicalBaselineBytes=Buffer.from(baselineText.replace(/\r\n/g,'\n'),'utf8');
+if(sha256(canonicalBaselineBytes)!==PINNED_BASELINE_SHA256)throw Error('ACL_BASELINE_PIN_MISMATCH');
+const baseline=JSON.parse(canonicalBaselineBytes.toString('utf8'));
 if(baseline.schema!=='ZGMINI_MAINTENANCE_ACL_BASELINE_V1'||baseline.approved!==true
   ||baseline.ownerScope?.ownerSid!==baseline.approvedBySid||!Array.isArray(baseline.ownerScope?.maintenancePaths))
  throw Error('ACL_BASELINE_SCHEMA_INVALID');
