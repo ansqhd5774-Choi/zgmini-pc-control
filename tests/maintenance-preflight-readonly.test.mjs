@@ -332,7 +332,7 @@ function priorFixture(fn){
   fs.mkdirSync(path.join(root,'backups'),{recursive:true});
   const draftApprovalPath=path.join(repoRoot,approvalPath);
   const draftApproval=JSON.parse(fs.readFileSync(draftApprovalPath,'utf8'));
-  const simulatedApprovedBytes=Buffer.from(JSON.stringify(draftApproval,null,2)+'\n');
+  const simulatedApprovedBytes=Buffer.from(JSON.stringify({...draftApproval,approved:true},null,2)+'\n');
   const gitBlobSha=bytes=>{
    const value=Buffer.isBuffer(bytes)?bytes:Buffer.from(bytes);
    return createHash('sha1').update(Buffer.from('blob '+value.length+'\0')).update(value).digest('hex');
