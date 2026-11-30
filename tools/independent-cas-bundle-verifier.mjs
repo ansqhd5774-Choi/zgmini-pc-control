@@ -12,7 +12,8 @@ export const independentCasFiles=Object.freeze([
  'tools/independent-cas-watchdog-adapter.mjs',
  'tools/independent-cas-receipt-store.mjs',
  'tools/independent-cas-local-observation.mjs',
- 'tools/independent-cas-readonly-dispatch.mjs'
+ 'tools/independent-cas-readonly-dispatch.mjs',
+ 'tools/independent-controller-b-observation.mjs'
 ]);
 function directDirectoryChain(directory,io){
  const absolute=path.resolve(directory),volume=path.parse(absolute).root;
