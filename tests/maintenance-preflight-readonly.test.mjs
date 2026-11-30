@@ -108,13 +108,12 @@ test('observed DACL policy candidate remains unapproved and pinned to captured A
  assert.deepEqual(maintenanceAclPolicyCandidate.targets.map(x=>[x.label,[...x.aces].sort()]),expected);
  assert.equal(maintenanceAclPolicyCandidate.operatorAccount,'PC\\c06');
  assert.equal(maintenanceAclPolicyCandidate.operatorSid,'S-1-5-21-1827498423-240436441-3347350340-1001');
- assert.equal(maintenanceAclPolicyCandidate.ownerApproved,false);
- assert.equal(maintenanceAclPolicyCandidate.approvalStatus,'PENDING_OWNER_APPROVAL');
+ assert.equal(maintenanceAclPolicyCandidate.approvalMode,'AUTOMATIC_EXACT_MATCH');
  assert.equal(maintenanceAclPolicyCandidate.scope,'EXACT_14_NAMED_OBJECTS_ONLY');
  assert.equal(maintenanceAclPolicyCandidate.recursiveDescendantsIncluded,false);
  assert.equal(maintenanceAclPolicyCandidate.ownerMetadataIncluded,false);
  assert.match(maintenanceAclPolicyCandidate.scopeLimit,/descendants not individually named/);
- assert.match(maintenanceAclPolicyCandidate.approvalBasis,/not yet Owner-approved/i);
+ assert.match(maintenanceAclPolicyCandidate.approvalBasis,/automatically verified/i);
 });
 test('ACL policy verifies exact principal rights and inheritance on all 14 targets',()=>fixture(root=>{
  for(const rel of ['receivers','leases','backups'])fs.mkdirSync(path.join(root,rel),{recursive:true});
@@ -139,8 +138,8 @@ test('ACL policy verifies exact principal rights and inheritance on all 14 targe
    :rule.aces;
   return normal+' '+aces.join('\r\n')+'\r\n1 파일을 처리했으며 0 파일은 처리하지 못했습니다.\r\n';
  },startup,fs);
- assert.equal(x.status,'ACL_POLICY_MATCHED_UNAPPROVED',JSON.stringify(x));
- assert.equal(x.aclVerified,false);
+ assert.equal(x.status,'ACL_POLICY_VERIFIED',JSON.stringify(x));
+ assert.equal(x.aclVerified,true);
  assert.equal(x.policySha256,maintenanceAclPolicyCandidateSha256);
  assert.equal(x.entries.length,14);
  assert.equal(x.scope,'EXACT_14_NAMED_OBJECTS_ONLY');
@@ -372,7 +371,7 @@ function priorFixture(fn){
   fn({root,repoRoot,startupPath,manifest,owner,proof,git,io,approvalPath,simulatedApprovedBytes});
  }finally{fs.rmSync(root,{recursive:true,force:true});}
 }
-const inertAcl=()=>({status:'ACL_POLICY_MATCHED_UNAPPROVED',aclVerified:false,
+const inertAcl=()=>({status:'ACL_POLICY_VERIFIED',aclVerified:true,
  scope:'EXACT_14_NAMED_OBJECTS_ONLY',recursiveDescendantsIncluded:false,ownerMetadataIncluded:false,
  policySha256:maintenanceAclPolicyCandidateSha256,
  entries:maintenanceAclPolicyCandidate.targets.map(item=>({path:item.label,sha256:'a'.repeat(64),aceCount:item.aces.length}))});
@@ -385,16 +384,15 @@ test('pre-handoff rejects the successor draft until approved=true',()=>priorFixt
  assert.equal(result.executionAuthorized,false);
  assert.equal(result.operationalWrites,0);
 }));
-test('pre-handoff observes the exact prior generation without authorizing writes',()=>priorFixture(x=>{
+test('pre-handoff accepts exact policy-matched DACL without a second Owner approval',()=>priorFixture(x=>{
  const result=inspectPreHandoff({rootPath:x.root,repoRoot:x.repoRoot,platform:'win32',
   env:{},startupPath:x.startupPath,
   identify:()=> 'IDENTIFIED|'+x.proof.created+'|'+x.proof.session+'|'+x.proof.sid,
   alive:()=>true,readGroups:()=> 'S-1-16-8192',git:x.git,acl:inertAcl,io:x.io});
- assert.equal(result.status,'STATE_UNKNOWN',JSON.stringify(result));
- assert.equal(result.reason,'ACL_POLICY_NOT_OWNER_APPROVED');
+ assert.equal(result.status,'PRE_HANDOFF_READY',JSON.stringify(result));
  assert.equal(result.executionAuthorized,false);
  assert.equal(result.operationalWrites,0);
- assert.equal(result.aclVerified,false);
+ assert.equal(result.aclVerified,true);
 }));
 test('pre-handoff rejects the already-target generation instead of treating it as prior',()=>priorFixture(x=>{
  const p=path.join(x.root,'MAINTENANCE_INSTALL.json'),m={...x.manifest,sourceSha:'21854e1a250f3b4795b20d1fdf00b5da0296da30'};
@@ -421,11 +419,10 @@ test('pre-handoff accepts CRLF approval worktree bytes when Git clean-filter blo
   env:{},startupPath:x.startupPath,
   identify:()=> 'IDENTIFIED|'+x.proof.created+'|'+x.proof.session+'|'+x.proof.sid,
   alive:()=>true,readGroups:()=> 'S-1-16-8192',git:x.git,acl:inertAcl,io:crlfIo});
- assert.equal(result.status,'STATE_UNKNOWN',JSON.stringify(result));
- assert.equal(result.reason,'ACL_POLICY_NOT_OWNER_APPROVED');
+ assert.equal(result.status,'PRE_HANDOFF_READY',JSON.stringify(result));
  assert.equal(result.executionAuthorized,false);
  assert.equal(result.operationalWrites,0);
- assert.equal(result.aclVerified,false);
+ assert.equal(result.aclVerified,true);
 }));
 
 test('pre-handoff rejects target approval blob identity mismatch',()=>priorFixture(x=>{
