@@ -3,6 +3,13 @@
 ## Goal
 Remove repeated human approval for already-authorized work while keeping operational authority bounded. Approval automation never expands a request's scope.
 
+## 2026-12-01 Receiver 연결 정정
+- A advisory는 독립 `ci-approval/a-auto-approval.mjs`의 source/blob만 고정한다. B/C 수정으로 A 해시를 재승인하지 않는다.
+- B Receiver는 이미 설치되는 `tools/maintenance-contract.mjs`의 판정을 재사용한다. runtime 모듈 수를 늘리지 않는다. 검증된 manifest를 다시 별도 Owner boolean으로 증명하지 않는다.
+- Public Owner의 직접 요청은 canonical 저장소/Owner ID, REST Issue 작성자 ID·본문·상태·라벨 재조회와 기존 Controller-only selective manifest를 모두 확인한다. 다른 B/C 업무와 봇 경로는 기존 별도 승인 계약을 유지한다.
+- Claim은 exclusive 생성·fsync·실제 바이트 재조회 후에만 실행 판정에 사용한다. Claim 이후 불명/실패는 보존하며 자동 재실행하지 않는다. 별도로 검증된 기존 preinstall continuation만 예외다.
+- 백업 계획의 정적 확인은 실제 백업 완료와 다르다. 기존 updater의 백업 파일 hash 검증이 실제 Runtime 교체 전에 수행되어야 한다.
+
 ## Two independent axes
 - PR change risk (L0/L1/L2) governs code review and merge safeguards.
 - Operational class (A/B/C) governs what a deployed runner may do.
@@ -17,15 +24,21 @@ Automatically issue/validate the execution manifest and submit once when all are
 - receipt is durably written before dispatch.
 No writes to PC state, provider, database, D1 or SQLite. Unknown result is read-only reconciled; never replay the effect.
 
-## B class — automatic by default within existing approval and manifest
-Automatically process an existing approved B task when all are true:
-- Owner-approved manifest already exists and is current;
-- exact request ID, effect key, repository, host, target files, source SHA256 and policy revision match;
-- operation is within the previously approved file overlay and one-shot scope;
-- lock/lease, backup and rollback preconditions pass;
-- durable consumption receipt is recorded before dispatch;
-- post-install readback and result JSON/TXT are collected.
-No new target, file, permission, command, persistence, administrator privilege or repeat execution may be inferred. A new or expanded effect requires new explicit authorization.
+## B class — automatic inside a bounded, predeclared manifest
+The maintenance Receiver now consumes the B classifier in its live `controller-update` admission path. The automatic subset is deliberately limited to an existing, source-pinned Controller-only selective manifest. It does not require a second generic `existingOwnerApprovedManifest` approval flag after the exact request/manifest and authenticated origin have already been validated.
+
+Before the effect claim, all of these must match:
+- exact request ID and raw manifest SHA256;
+- B grade and `PC_CONTROL_CONTROLLER_UPDATE` scope;
+- fixed `pc-controller-maintenance` purpose, `controllerOnlyInstall=true`, selective-source schema, and only the declared `controller/*.mjs` / `config/operations.json` paths;
+- exact installed SHA, target SHA, file-hash manifest fingerprint and PASS check record;
+- authenticated Owner-originated request in Private mode, or an authenticated installed-Publisher request whose target, installed SHA and manifest SHA match its one-effect policy;
+- no prior request ledger, no existing effect consumption, and a readback-confirmed free install lock;
+- a versioned-snapshot rollback plan pinned to the installed SHA.
+
+After the exact effect key is claimed with an exclusive durable receipt, the classifier returns `AUTO_APPROVE` only when the receipt's key, request ID, Issue number and actor all read back consistently. A different request ID cannot replay the same effect.
+
+The automatic gate covers only that declared selective subset. Other B purposes retain their existing validation/explicit-authorization path and are not silently expanded into the allowlist. The updater independently verifies actual source bytes and creates/readbacks the backup before its first Runtime write. A backup failure remains `RECOVERY_REQUIRED`; a failed or ambiguous execution is never retried or replayed automatically. Post-install readback and result JSON/TXT remain required for completion.
 
 ## C class — only enumerated automatic subset
 C is not globally manual, but it is not generally auto-approved. The following may be placed on a versioned C-AUTO allowlist only after the Owner has approved the exact runbook and effect boundary in advance:
