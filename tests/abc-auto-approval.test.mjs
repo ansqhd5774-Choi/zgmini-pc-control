@@ -1,29 +1,43 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {classifyAutomaticApproval,diagnoseCAutoApprovalPhases} from '../ci-approval/abc-auto-approval.mjs';
+import {classifyAutomaticApproval,diagnoseBAutomaticExecutionReadiness,diagnoseCAutoApprovalPhases} from '../ci-approval/abc-auto-approval.mjs';
 test('A is automatic only for fixed read-only allowlisted operations',()=>{
  const base={class:'A',allowlisted:true,registeredHost:true,authenticated:true,policyMatch:true,readOnly:true,fixedScope:true,callerControlledTarget:false};
  assert.equal(classifyAutomaticApproval(base).decision,'AUTO_APPROVE');
  assert.equal(classifyAutomaticApproval({...base,readOnly:false}).decision,'DENY');
  assert.equal(classifyAutomaticApproval({...base,callerControlledTarget:true}).decision,'DENY');
 });
-test('B auto-approves only an already Owner-approved exact one-shot effect',()=>{
+test('B auto-approves an exact existing manifest without mixing in execution readiness',()=>{
  const base={class:'B',existingOwnerApprovedManifest:true,exactRequest:true,exactEffect:true,
-  exactTarget:true,sourceHashMatch:true,policyMatch:true,lockLeasePass:true,
-  backupPass:true,oneShot:true,receiptDurable:true};
+  exactTarget:true,sourceHashMatch:true,policyMatch:true,oneShot:true};
  assert.deepEqual(classifyAutomaticApproval(base),{
   decision:'AUTO_APPROVE',reason:'EXISTING_B_APPROVED_ONE_SHOT',executionCount:1
  });
- // Every admission fact is independently required. A missing, stale or widened
- // fact must deny before the existing one-shot receiver path can run.
- for(const key of ['existingOwnerApprovedManifest','exactRequest','exactEffect','exactTarget',
-  'sourceHashMatch','policyMatch','lockLeasePass','backupPass','oneShot','receiptDurable']){
-  const result=classifyAutomaticApproval({...base,[key]:false});
-  assert.deepEqual(result,{decision:'DENY',reason:'B_APPROVAL_OR_MANIFEST_MISMATCH',executionCount:0},key);
+ for(const key of ['exactRequest','exactEffect','exactTarget','sourceHashMatch','policyMatch','oneShot']){
+  assert.deepEqual(classifyAutomaticApproval({...base,[key]:false}),
+   {decision:'DENY',reason:'B_APPROVAL_OR_SCOPE_MISMATCH',executionCount:0},key);
  }
- // An unapproved draft is never made executable by a matching CI run or target hash.
- assert.equal(classifyAutomaticApproval({...base,existingOwnerApprovedManifest:false,sourceHashMatch:true}).decision,'DENY');
- assert.equal(classifyAutomaticApproval({...base,oneShot:false,receiptDurable:true}).executionCount,0);
+ // A fixed, independently installed B effect grant replaces per-request Owner
+ // approval. It does not accept an arbitrary manifest or broaden request scope.
+ const preauthorized={...base,existingOwnerApprovedManifest:false,preauthorizedEffectPolicy:true};
+ assert.deepEqual(classifyAutomaticApproval(preauthorized),{
+  decision:'AUTO_APPROVE',reason:'INSTALLED_B_EFFECT_POLICY_ONE_SHOT',executionCount:1
+ });
+ assert.equal(classifyAutomaticApproval({...preauthorized,preauthorizedEffectPolicy:false}).decision,'DENY');
+ assert.equal(classifyAutomaticApproval({...preauthorized,exactTarget:false}).decision,'DENY');
+ assert.equal(classifyAutomaticApproval({...base,oneShot:false}).executionCount,0);
+});
+test('B execution readiness is independent and remains fail-closed before one-shot effect',()=>{
+ const approved={class:'B',existingOwnerApprovedManifest:true,exactRequest:true,exactEffect:true,
+  exactTarget:true,sourceHashMatch:true,policyMatch:true,oneShot:true};
+ assert.equal(classifyAutomaticApproval(approved).decision,'AUTO_APPROVE');
+ assert.deepEqual(diagnoseBAutomaticExecutionReadiness({}),{
+  state:'WAIT_FOR_EXECUTION_PREFLIGHT',missing:['lockLeasePass','backupPass','receiptDurable'],
+  executionAuthorized:false
+ });
+ assert.deepEqual(diagnoseBAutomaticExecutionReadiness({
+  lockLeasePass:true,backupPass:true,receiptDurable:true
+ }),{state:'READY_FOR_ONE_SHOT',missing:[],executionAuthorized:false});
 });
 test('C admission uses only exact preflight evidence; post-execution readback is independent',()=>{
  const base={class:'C',cAutoAllowlisted:true,ownerPreauthorizedExactRunbook:true,runbookHashMatch:true,nonAdmin:true,fixedTarget:true,oneShot:true,casPass:true,backupPass:true,receiptDurable:true,noSecurityPolicyChange:true};
