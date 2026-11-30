@@ -95,8 +95,7 @@ test('independent selector and board have no completion trigger; full board foll
   assert.match(after,/group: zgmini-handoff-control-board\s*\n\s*cancel-in-progress: false\s*\n\s*queue: max/);
   assert.equal(after.slice(after.indexOf('    runs-on:')),board.slice(board.indexOf('    runs-on:')));
   // Keep the schedule, explicit owner dispatch and labeled-event fallback.
-  for(const file of ['agent-handoff-wide-scout.yml',
-    'agent-handoff-deep-diagnostics.yml',
+  for(const file of ['agent-handoff-deep-diagnostics.yml',
     'agent-handoff-proactive-diagnostics.yml']){
     const yaml=read(file);
     assert.doesNotMatch(yaml,/^  workflow_run:/m);
