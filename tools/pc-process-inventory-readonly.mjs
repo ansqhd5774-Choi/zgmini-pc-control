@@ -58,6 +58,7 @@ const ER1_CONTROLLER_SHA='502aac841475fa94b7cc9d56c028fd38b0554831';
 const ER1_POSTCHECK_ISSUE=3590,ER1_POSTCHECK_RUN=45617472368,ER1_POSTCHECK_JOB=139216506442;
 const TARGET3516='pc-update-c087fa10-88e2-42e3-bc60-c758ab93f0c1';
 const PROBE3516='w04-3516-maintenance-status-readonly';
+const MAINTENANCE_RECEIVER_PROBE='maintenance-receiver-readonly';
 const CONTROLLER3516='83679b013ac9a9820331d93311ec97e572b18e13';
 const BEFORE3516='6b3c9c0ce77354d81babe4c9ea7785663c6c2cb4';
 const TARGET4938='pc-update-5424f3a8-03c6-49a3-9bf2-6257c0e84ed6';
@@ -793,6 +794,7 @@ export function authenticateProcess(event,env,role){
    const isEr1Postcheck=withW05&&raw.probe===ER1_PROBE;
   const is3516=withW05&&raw.probe===PROBE3516;
   const is4938=withW05&&raw.probe===PROBE4938;
+  const isMaintenanceReceiver=withW05&&raw.probe===MAINTENANCE_RECEIVER_PROBE;
   const isD05Writer=withW05&&raw.probe===D05_WRITER_PROBE;
   const isD05PrivateReceipt=withW05&&raw.probe===D05_PRIVATE_RECEIPT_PROBE;
   const isD05Theme=withW05&&raw.probe===D05_THEME_PROBE;
@@ -829,7 +831,7 @@ export function authenticateProcess(event,env,role){
  const allowedOperatingProbe=isOperator||is2960||is3409||isEr1Postcheck||is3516||is4938||
   isD05Writer||isD05PrivateReceipt||isD05Theme||isD05Registration||is3160||
   isCnnStaticGuard||isCnnGitPredicates||isCnnBPins||isCnnBResources||
-  isCnnBCore||isW06Task||isR3Watchdog||isR3Wmi||isOrphanSeatMap||isOrphanConsoleCohort||isOrphanOwnerCas||isOrphanSelfNonce||isOrphanSixBirth||isOrphanSixBinary||isR4Runtime||isR5Runtime||isR6Runtime||isS6Preimage||isS6NextPreimage||isS6Predrain||isS6Journal||isS6CurrentJournal||isS6ReceiverLedger||isR4GuardianOrigin||isCiPolicyCas;
+  isCnnBCore||isW06Task||isR3Watchdog||isR3Wmi||isOrphanSeatMap||isOrphanConsoleCohort||isOrphanOwnerCas||isOrphanSelfNonce||isOrphanSixBirth||isOrphanSixBinary||isMaintenanceReceiver||isR4Runtime||isR5Runtime||isR6Runtime||isS6Preimage||isS6NextPreimage||isS6Predrain||isS6Journal||isS6CurrentJournal||isS6ReceiverLedger||isR4GuardianOrigin||isCiPolicyCas;
  const acceptedProbe=(role==='operating'&&allowedOperatingProbe)||
   (role==='handoff'&&(isCiReceiptRoot||isCiActivation||isCiNativeLocal));
  if(!raw||(!basic&&!withJobs&&!withW05)||
@@ -850,6 +852,7 @@ export function authenticateProcess(event,env,role){
     ...(is3409?{w043409MaintenanceStatus:true}:{}),
     ...(isEr1Postcheck?{w043587PostcheckLink:true}:{}),
    ...(is3516?{w043516MaintenanceStatus:true}:{}),
+   ...(isMaintenanceReceiver?{maintenanceReceiverReadonly:true}:{}),
    ...(is4938?{w04938MaintenanceStatus:true}:{}),
    ...(isD05Writer?{d05WriterCheckpoint:true}:{}),
    ...(isD05PrivateReceipt?{d05PrivateFinalReceipt:true}:{}),
@@ -1074,6 +1077,43 @@ export function sanitizeDedicatedRunnerEvidence(raw){
  return {queryState,queryFailureReason,allSixOnline:queryState==='QUERY_RETURNED'?allSixOnline:null,
   returnedRowCount:items&&Number.isSafeInteger(items.length)?items.length:null,
   runners:rows,operationalWrites:0,providerCalls:0,d1Writes:0};
+}
+
+/**
+ * Fixed minimal maintenance-receiver A receipt. It deliberately excludes the
+ * full process snapshot and unrelated Controller diagnostics so the result
+ * stays within the existing atomic 32 KiB JSON/TXT publisher contract.
+ */
+export function projectMaintenanceReceiverReadonly(raw){
+ const observed=sanitizeMaintenanceStatus(raw);
+ const receiverFresh=observed.maintenanceState==='HEALTHY'||
+  observed.maintenanceState==='SOURCE_ONLY_VERIFIED';
+ const complete=observed.status==='PASS'&&
+  observed.maintenanceFilesVerified===true&&
+  observed.maintenanceSourceSha!==null&&
+  observed.installLockReadbackVerified===true&&
+  observed.installLockHeld!==null&&
+  observed.installLockRecoveryRequired!==null;
+ return Object.freeze({
+  schema:'ZGMINI_PC_MAINTENANCE_RECEIVER_READONLY_V1',
+  status:complete?'READ_ONLY_OBSERVED':'STATE_UNKNOWN',
+  code:complete?'MAINTENANCE_RECEIVER_STATE_OBSERVED':'MAINTENANCE_RECEIVER_STATE_UNVERIFIED',
+  observedAtUtc:observed.observedAtUtc,
+  maintenanceSourceSha:observed.maintenanceSourceSha,
+  maintenanceFilesVerified:observed.maintenanceFilesVerified,
+  receiverStatus:observed.receiverStatus,
+  receiverFresh,
+  maintenanceState:observed.maintenanceState,
+  automationState:observed.automationState,
+  runtimeState:observed.runtimeState,
+  actualControllerSha:observed.actualControllerSha,
+  controllerFilesVerified:observed.controllerFilesVerified,
+  workflowState:observed.workflowState,
+  installLockReadbackVerified:observed.installLockReadbackVerified,
+  installLockHeld:observed.installLockHeld,
+  installLockRecoveryRequired:observed.installLockRecoveryRequired,
+  operationalWrites:0,providerCalls:0,d1Writes:0,automaticRetries:0
+ });
 }
 export function sanitizeMaintenanceStatus(raw){
  const diagnostics=Array.isArray(raw?.diagnostics)?raw.diagnostics:[];
@@ -3444,6 +3484,11 @@ export function collect(role,ctx,env=process.env){
   commandLinesCaptured:false,environmentValuesCaptured:false};
  if(identity!=='MATCH'||(role==='operating'&&host!=='PC')){
   return {...base,status:'BLOCKED',code:identity==='MATCH'?'HOST_NOT_CANONICAL':identity};
+ }
+ if(ctx.maintenanceReceiverReadonly===true){
+  const maintenanceReceiver=projectMaintenanceReceiverReadonly(collectMaintenanceStatusReadonly());
+  return {...base,status:maintenanceReceiver.status==='READ_ONLY_OBSERVED'?'PASS':'STATE_UNKNOWN',
+   code:maintenanceReceiver.code,maintenanceReceiver};
  }
  if(ctx.w06TaskCadence===true){
   const observed=inspectW06TaskCadenceReadonly();
