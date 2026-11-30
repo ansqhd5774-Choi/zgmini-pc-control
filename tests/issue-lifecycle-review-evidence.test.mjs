@@ -36,12 +36,11 @@ const build=()=>{
  };
 };
 const refreshComment=p=>{p.comment.body=fenced(p.jsonText,p.txtText);};
-test('valid paired GitHub result is a human review candidate only',()=>{
+test('valid paired GitHub result authorizes automatic closure without repeated approval',()=>{
  const p=build(),a=verifyPcJobReceiptPair(p);
  assert.equal(a.verified,true);
  const decision=classifyIssueCompletion({issue:p.issue,request,result:a.report,evidence:a.evidence,
-  intent:{autoCloseEnabled:true,kind:'SINGLE_READONLY_DIAGNOSTIC',objectiveSatisfied:true,
-   approvedByIndependentPolicy:true,requestId:request.requestId}});
+  intent:{kind:'SINGLE_READONLY_DIAGNOSTIC',requestId:request.requestId}});
  assert.equal(decision.eligible,true);
  assert.equal(decision.closeAuthorized,true);
 });

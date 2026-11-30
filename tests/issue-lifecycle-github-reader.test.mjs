@@ -60,8 +60,7 @@ test('successful pinned pair plus independent exact objective authorizes closure
  const decision=classifyIssueCompletion({
    issue:{number:issueNumber,state:'open',body:JSON.stringify(request)},
    request,result:got.report,evidence:got.evidence,
-   intent:{autoCloseEnabled:true,kind:'SINGLE_READONLY_DIAGNOSTIC',
-     objectiveSatisfied:true,approvedByIndependentPolicy:true,requestId:request.requestId}
+   intent:{kind:'SINGLE_READONLY_DIAGNOSTIC',requestId:request.requestId}
  });
  assert.deepEqual({eligible:decision.eligible,closeAuthorized:decision.closeAuthorized},
   {eligible:true,closeAuthorized:true});

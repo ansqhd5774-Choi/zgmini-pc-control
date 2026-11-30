@@ -12,14 +12,9 @@ const good = () => ({
     operationalWrites:0,providerCalls:0,d1Writes:0},
   evidence: {issueNumber:1299,requestId:'req-1299',runId:'43166235600',attempt:1,seat:3,
     jsonVerified:true,txtVerified:true,commentVerified:true,runConcludedSuccessfully:true},
-  intent: {autoCloseEnabled:true,kind:'SINGLE_READONLY_DIAGNOSTIC',
-    objectiveSatisfied:true,approvedByIndependentPolicy:true,requestId:'req-1299'}
+  intent: {kind:'SINGLE_READONLY_DIAGNOSTIC',requestId:'req-1299'}
 });
-test('off by default', () => {
-  const a=good();a.intent.autoCloseEnabled=false;
-  assert.equal(classifyIssueCompletion(a).reason,'DEFAULT_OFF');
-});
-test('complete and independently approved exact diagnostic is authorized without repeated human approval', () => {
+test('exact allowlisted diagnostic is authorized without redundant approval flags', () => {
   assert.deepEqual(classifyIssueCompletion(good()),{eligible:true,closeAuthorized:true,requiresHumanReview:false,reason:'EXACT_DIAGNOSTIC_OBJECTIVE_VERIFIED'});
 });
 const negatives=[
@@ -42,8 +37,6 @@ const negatives=[
  ['real #1299 nested unknown despite top PASS',a=>a.result.result.earningsApiRequestObservations={status:'STATE_UNKNOWN',coverage:'PARTIAL',tailTruncated:true},'NESTED_OBSERVATION_INCOMPLETE'],
  ['partial nested coverage',a=>a.result.result.earningsApiRequestObservations={status:'PASS',coverage:'PARTIAL'},'NESTED_OBSERVATION_INCOMPLETE'],
  ['truncated log tail',a=>a.result.result.earningsApiRequestObservations={status:'PASS',coverage:'COMPLETE',tailTruncated:true},'NESTED_OBSERVATION_INCOMPLETE'],
- ['unknown objective',a=>a.intent.objectiveSatisfied=false,'OBJECTIVE_UNVERIFIED'],
- ['unapproved intent',a=>a.intent.approvedByIndependentPolicy=false,'OBJECTIVE_UNVERIFIED'],
  ['wrong requestId',a=>a.result.requestId='other','REQUEST_MISMATCH'],
  ['unapproved code',a=>a.result.code='CORE_READONLY_DIAGNOSIS','OPERATION_CODE_NOT_APPROVED'],
  ['blocked',a=>a.result.status='BLOCKED','RESULT_NOT_SAFE_PASS'],
@@ -60,8 +53,8 @@ const negatives=[
  ['cancelled run',a=>a.evidence.runConcludedSuccessfully=false,'RECEIPT_NOT_VERIFIED'],
  ['Core lock remains (#1010)',a=>{a.intent.requiresCoreLockReleased=true;a.result.result={...a.result.result,core:{lockPresent:true}};},'CORE_LOCK_NOT_RELEASED'],
  ['runtime source unknown (#936)',a=>{a.intent.requiresRuntimeSourceVerified=true;a.result.result={...a.result.result,runtimeSourceVerified:false};},'RUNTIME_SOURCE_UNVERIFIED'],
- ['failure flow not proved (#1033)',a=>a.intent.objectiveSatisfied=false,'OBJECTIVE_UNVERIFIED'],
- ['D1 readback unverified (#930)',a=>a.intent.objectiveSatisfied=false,'OBJECTIVE_UNVERIFIED'],
+ ['failure-flow operation is outside the fixed diagnostic allowlist (#1033)',a=>{a.request.operation='failure-flow-readonly';a.result.operation='failure-flow-readonly';a.issue.body=JSON.stringify(a.request);},'OPERATION_CODE_NOT_APPROVED'],
+ ['D1 readback operation is outside the fixed diagnostic allowlist (#930)',a=>{a.request.operation='d1-readback';a.result.operation='d1-readback';a.issue.body=JSON.stringify(a.request);},'OPERATION_CODE_NOT_APPROVED'],
  ['unsupported inventory schema',a=>{a.request.schema='ZGMINI_PC_PROCESS_INVENTORY_REQUEST_V1';a.request.operation='process-inventory-readonly';a.result.operation='process-inventory-readonly';a.result.code='PROCESS_INVENTORY_COLLECTED';a.issue.body=JSON.stringify(a.request);},'SCHEMA_NOT_APPROVED'],
  ['runtime source not verified even with permissive intent',a=>{a.request.operation='core-runtime-source-readonly';a.result.operation='core-runtime-source-readonly';a.result.code='CORE_RUNTIME_SOURCE_VERIFIED';a.result.result={...a.result.result,code:'CORE_RUNTIME_SOURCE_VERIFIED',runtimeSourceVerified:false};a.issue.body=JSON.stringify(a.request);},'RUNTIME_SOURCE_UNVERIFIED']
 ];
@@ -69,11 +62,12 @@ for(const [name,mutate,reason] of negatives){
  test(name,()=>{const a=good();mutate(a);assert.equal(classifyIssueCompletion(a).reason,reason);});
 }
 
-test('only exact independently approved objective grants frozen closure authority',()=>{
+test('only exact allowlisted diagnostic grants frozen automatic closure authority',()=>{
  const answer=classifyIssueCompletion(good());
  assert.equal(answer.closeAuthorized,true);
  assert.equal(answer.requiresHumanReview,false);
  assert.equal(Object.isFrozen(answer),true);
- const denied=good();denied.intent.objectiveSatisfied=false;
- assert.notEqual(classifyIssueCompletion(denied).closeAuthorized,true);
+ const denied=good();denied.request.operation='write-capable';
+ denied.result.operation='write-capable';denied.issue.body=JSON.stringify(denied.request);
+ assert.equal(classifyIssueCompletion(denied).reason,'OPERATION_CODE_NOT_APPROVED');
 });
