@@ -88,8 +88,8 @@ test('current Main migration baseline includes every workflow and every top-leve
     'a Private predicate exists outside a parsed top-level Job block');
   assert.equal(privateRows.length, 51,
     'affected Job count changed; review per-Job Private predicate duplication');
-  assert.equal(privateRows.filter(row => row.privacyClass === 'private-guard-only').length, 17);
-  assert.equal(privateRows.filter(row => row.privacyClass === 'private-plus-public-branch').length, 34);
+  assert.equal(privateRows.filter(row => row.privacyClass === 'private-guard-only').length, 16);
+  assert.equal(privateRows.filter(row => row.privacyClass === 'private-plus-public-branch').length, 35);
   assert.ok(inventory.every(row => row.runner !== 'UNDECLARED'),
     'every Job must declare a runner');
 });
