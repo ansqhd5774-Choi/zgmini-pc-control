@@ -167,7 +167,7 @@ test('receipt delivery uses event and preflight-result identity without duplicat
  assert.doesNotMatch(eventValidator,/GITHUB_WORKFLOW_REF|RUNNER_NAME|RUNNER_OS/);
  assert.match(resultValidator,/preflightRequestId!==request\.requestId/);
  assert.match(resultValidator,/preflightIssueNumber!==event\.issue\.number/);
- assert.match(resultValidator,/\^zgmini-pc-0\[1-6\]\$/);
+ assert.ok(resultValidator.includes('/^zgmini-pc-0[1-6]$/'));
 });
 
 test('16-module refresh approval source contract includes the exact preflight workflow and reporter',()=>{
