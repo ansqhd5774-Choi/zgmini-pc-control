@@ -4,12 +4,15 @@ on:
     types: [opened]
 permissions:
   contents: read
-  issues: write
 jobs:
   refresh-preimage-readonly:
     concurrency:
       group: zgmini-independent-cas-refresh-preflight
       cancel-in-progress: false
+    outputs:
+      preflight_json: ${{ steps.export.outputs.preflight_json }}
+    permissions:
+      contents: read
     if: >-
       github.repository == 'ansqhd5774-Choi/zgmini-pc-control' &&
       github.event.repository.private == false &&
@@ -27,7 +30,7 @@ jobs:
       contains(github.event.issue.labels.*.name, 'pc-maintenance') &&
       github.run_attempt == 1
     runs-on: [self-hosted, Windows, X64, zgmini-pc-control]
-    timeout-minutes: 8
+    timeout-minutes: 5
     defaults:
       run:
         shell: cmd
@@ -47,15 +50,56 @@ jobs:
         env:
           GITHUB_EVENT_ACTION: ${{ github.event.action }}
         run: >-
-          "E:\ZGmini\runtime\node.exe"
-          "%GITHUB_WORKSPACE%\refresh-preflight-source\tools\independent-cas-install.mjs"
+          "E:\\ZGmini\\runtime\\node.exe"
+          "%GITHUB_WORKSPACE%\\refresh-preflight-source\\tools\\independent-cas-install.mjs"
           --prepare-writer-refresh
-          > "%RUNNER_TEMP%\independent-cas-refresh-preflight.json"
+          > "%RUNNER_TEMP%\\independent-cas-refresh-preflight.json"
+      - name: Export bounded read-only preimage for hosted receipt delivery
+        id: export
+        if: steps.preflight.outcome == 'success'
+        run: >-
+          "E:\\ZGmini\\runtime\\node.exe" -e
+          "const fs=require('node:fs'),path=require('node:path');const p=path.join(process.env.RUNNER_TEMP,'independent-cas-refresh-preflight.json');const b=fs.readFileSync(p);if(b.length>65536)process.exit(21);JSON.parse(b.toString('utf8'));fs.appendFileSync(process.env.GITHUB_OUTPUT,'preflight_json='+b.toString('base64')+String.fromCharCode(10));"
+  deliver-readonly-receipt:
+    needs: refresh-preimage-readonly
+    if: needs.refresh-preimage-readonly.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Pin the same source revision on a hosted runner
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: ansqhd5774-Choi/zgmini-pc-control
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Use the pinned Node runtime
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Restore bounded preflight result from job output
+        env:
+          PREFLIGHT_JSON_BASE64: ${{ needs.refresh-preimage-readonly.outputs.preflight_json }}
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          import path from 'node:path';
+          const value = process.env.PREFLIGHT_JSON_BASE64 ?? '';
+          if (!value || value.length > 90000 || !/^[A-Za-z0-9+/]+={0,2}$/.test(value)) {
+            throw new Error('REFRESH_PREFLIGHT_TRANSFER_INVALID');
+          }
+          const bytes = Buffer.from(value, 'base64');
+          if (bytes.length > 65536 || bytes.toString('base64') !== value) {
+            throw new Error('REFRESH_PREFLIGHT_TRANSFER_INVALID');
+          }
+          JSON.parse(bytes.toString('utf8'));
+          const target = path.join(process.env.RUNNER_TEMP, 'independent-cas-refresh-preflight.json');
+          fs.writeFileSync(target, bytes, { flag: 'wx' });
+          NODE
       - name: Deliver one deduplicated sanitized read-only receipt
-        if: always() && steps.checkout.outcome == 'success'
         env:
           GITHUB_TOKEN: ${{ github.token }}
-          GITHUB_EVENT_ACTION: ${{ github.event.action }}
-        run: >-
-          "E:\ZGmini\runtime\node.exe"
-          "%GITHUB_WORKSPACE%\refresh-preflight-source\tools\independent-cas-refresh-preflight-report.mjs"
+        run: node tools/independent-cas-refresh-preflight-report.mjs
