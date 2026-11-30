@@ -1,12 +1,12 @@
 # Development Admission Semantic Review — Mixed and Private-only Jobs
 
 Audit date: 2026-12-01 KST  
-Main baseline: `b0a19fbb521dbc16a8e7f83839272506d5874200`  
+Main baseline: `ca367706eb425e3e90f13f591cb26f7361ea68ce`  
 Repository: `ansqhd5774-Choi/zgmini-pc-control` (Public)
 
 ## Scope and result
 
-This review examines the 35 mixed Private/Public Jobs and the 16 Private-only Jobs in the current 80-workflow / 99-Job inventory. It asks whether each gate blocks ordinary source development, whether its Public branch is protected by equivalent identity/provenance validation, and whether a Private-only restriction protects a specific privileged or sensitive operation.
+This review examines the 35 mixed Private/Public Jobs and the 16 Private-only Jobs in the current 81-workflow / 100-Job inventory. It asks whether each gate blocks ordinary source development, whether its Public branch is protected by equivalent identity/provenance validation, and whether a Private-only restriction protects a specific privileged or sensitive operation.
 
 **Result:** no confirmed mixed Job acts as a global prerequisite for ordinary source development or standard GitHub-hosted source CI. The mixed Public paths are generally scoped Owner diagnostics, failure intake, or fixed/approved one-shot operations. The 16 Private-only Jobs protect host-local observers, sensitive evidence, or privileged B effects. Do not remove those restrictions in bulk.
 
@@ -31,7 +31,7 @@ A Public branch in YAML is not accepted as sufficient proof: the invoked validat
 | `agent-handoff.yml / record-work-progress` | Owner response with exact work-update schema and labels | Same Owner and Issue provenance; validates update before recording immutable receipt | Keep; bounded progress receipt |
 | `agent-handoff.yml / verify-and-select-after-intake` | Downstream from verified handoff intake | Requires previous result and Main ref; queue dispatcher independently verifies allowed source workflow, success and Owner | Keep; dependent path |
 | `agent-handoff.yml / authenticated-readonly-board-after-selection` | Downstream from handoff intake/selection | Requires upstream successful Jobs; board reads authenticated backlog and receipts | Keep; dependent read-only path |
-| `ci-approved-writer-b-once.yml / verify-native-receiver` | Separate Public receiver admission via explicit opt-in and bot-originated dispatch | Requires `ZGMINI_CI_NATIVE_WRITER_B_ENABLED`, Public opt-in, fixed repository, GitHub Actions Bot sender/actor, Main ref, exact effect `B_WRITER_SOURCE`, independent native grant, exact approval manifest/hash, installed policy, CAS lease/backup/rollback/readback | Keep; this is a privileged B install path, not general Writer source CI |
+| `ci-approved-writer-b-once.yml / verify-native-receiver` | Separate Public receiver admission via explicit opt-in and bot-originated dispatch | Exact repository/Owner/Bot origin, Main, first attempt, fixed B effect and exact request/source/manifest are checked. `classifyAutomaticApproval` reports a policy decision separately from execution readiness; the observer remains `CONTRACT_MATCH_ONLY` with execution false. The downstream native preflight independently checks installed grant/host and transaction readiness before any effect. | Keep; privileged B path, not general Writer source CI; approval telemetry is not execution permission |
 | `ci-failure-issue-intake.yml / record-verified-failure` | Public/Private completed workflow failure observer | `scripts/ci-failure-issue.mjs` accepts only fixed repository/workflow allowlist, exact Run/attempt/job/step and Public repository provenance before incident creation; GitHub-hosted Ubuntu, not operating PC | Keep; failure-ledger automation, not source PR gate |
 | `pc-approved-runtime-a-once.yml / read-approved-runtime` | Owner-authenticated fixed A read-only runtime request | `windows-runtime-mode-a/run.mjs::verifyARequest` repeats fixed repo/owner/actor/sender/Issue-author IDs, Main ref, exact issue/attempt; fixed inventory/read-only scope | Keep; Public A read-only route already implemented |
 | `pc-er1-dec31-symbol-batch-a.yml / batch` | Owner-authenticated approved December batch request | `er1-dec31-symbol-batch-a-entry.mjs` revalidates identity, exact issue/schema/date/source SHA/symbol allowlist and one-shot; call caps and prohibited Core/D1/scheduler/public raw effects remain | Keep; separately approved fixed B scope, not generic development |
@@ -51,6 +51,28 @@ A Public branch in YAML is not accepted as sufficient proof: the invoked validat
 | `pc-theme-r54-readiness-once.yml / r54-readiness-once` | Owner-authenticated R54 readiness metadata request | Existing readiness approval manifest and exact script SHA remain required; metadata/readiness only, no raw evidence release | Keep; distinguish from Private-only sensitive raw evidence |
 | `pc-writer-insert-preview-once.yml / exact-writer-insert-preview-a` | Owner-authenticated fixed Writer insert preview | `writer-b/preview-entry.mjs::authorizePreviewRequest` repeats identity; fixed preview spec/SHA, exact source preimage, task XML read-only; PC source/task/DB/D1/provider writes 0 | Keep; preview only, no install/execute |
 | `pc-writer-provider-flags-once.yml / provider-flags-approved-b` | Owner-authenticated existing Provider Flags B one-shot | Fixed repo/owner/actor/sender/author/Main, exact issue/title/label, existing B manifest, exact two `providers.env` keys, runCount 1, shared lock/backup/CAS/readback; public activation remains opt-in | Keep; B effect remains separately approved |
+
+### P1 delta — Native Writer B approval and execution readiness are separate (PR #4909)
+
+PR #4909 (merged at `90179b82513d8a9cd580722614bac34afc6f55c4`) changed the B classifier so that approval is no longer coupled to operational readiness.
+
+**Approval decision**
+- An exact existing Owner-approved manifest OR an exact independently installed B effect preauthorization may satisfy the authorization source.
+- The request, effect, target, source hashes, policy revision and one-shot facts remain required.
+- The installed preauthorization path is not a generic Owner bypass: the observer checks the effect is `B_WRITER_SOURCE`, the installed enablement is true, the policy revision equals the installed control SHA, and the adapter SHA is well-formed. Public visibility additionally requires that installed grant.
+
+**Execution readiness remains independent**
+- `diagnoseBAutomaticExecutionReadiness` separately reports missing `lockLeasePass`, `backupPass` and `receiptDurable`.
+- Missing any of these yields `WAIT_FOR_EXECUTION_PREFLIGHT`; the diagnosis itself always returns `executionAuthorized=false`.
+- `observeNativeReceiver` reports the automatic-approval decision and readiness separately. Even on `AUTO_APPROVE`, the observer returns `canExecute=false`, `canInstall=false`, `executionAuthorized=false`, and `operationalWrites=0`. Its `CONTRACT_MATCH_ONLY` status is not an execution grant.
+- The actual Writer B workflow remains separately guarded by the native receiver enable variable, Public opt-in where applicable, GitHub Actions Bot origin, Main ref, first attempt, and the independent native preflight/transaction path. Approval observation alone cannot run the installer.
+
+**Regression evidence**
+- `tests/abc-auto-approval.test.mjs`: exact manifest and installed-policy approval paths, exact-scope denial, and separate readiness diagnosis.
+- `tests/ci-native-receiver-observe.test.mjs`: policy-backed approval is observable without enabling execution; a missing exact request pin is denied.
+- PR #4909 exact-head Policy CI #46494957042, Intake regression #46494957063, Public Migration Audit #46494957025 and Native Writer review #46494957004 all succeeded.
+
+**Disposition:** This change removes the previous false coupling between approval and readiness, but it does not bypass the installed native grant or execution preflight. Keep the B effect isolated from general source/PR admission and do not treat `AUTO_APPROVE` as authorization to perform the effect.
 
 ## B. 16 Private-only self-hosted Jobs — reason to retain
 
