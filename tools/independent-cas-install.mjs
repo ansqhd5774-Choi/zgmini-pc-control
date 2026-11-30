@@ -106,7 +106,35 @@ function readInstalledBundlePreimage(manifest,files){
 }
 export const installSourceFiles=Object.freeze([...independentCasFiles,'tools/runner-watchdog.mjs','tools/independent-cas-install.mjs','watchdog-b/guardian-rotate.vbs',
  'tools/maintenance-lock.mjs','tools/install-runner-watchdog.mjs','watchdog-b/upgrade.mjs','watchdog-b/contract.mjs',
- 'watchdog-b/standby-r4-contract.mjs','watchdog-b/standby-r5-contract.mjs','watchdog-b/standby-r6-contract.mjs']);
+ 'watchdog-b/standby-r4-contract.mjs','watchdog-b/standby-r5-contract.mjs','watchdog-b/standby-r6-contract.mjs','tools/independent-cas-refresh-preflight-report.mjs','.github/workflows/pc-independent-cas-refresh-preflight.yml']);
+
+export function validateRefreshPreflightEvent({event,env}={}){
+ try{
+  if(!env||env.GITHUB_ACTIONS!=='true'||env.GITHUB_EVENT_NAME!=='issues'||
+   env.GITHUB_EVENT_ACTION!=='opened'||env.GITHUB_RUN_ATTEMPT!=='1'||
+   env.GITHUB_REPOSITORY!=='ansqhd5774-Choi/zgmini-pc-control'||
+   env.GITHUB_ACTOR!=='ansqhd5774-Choi'||env.GITHUB_ACTOR_ID!=='327938088'||
+   env.GITHUB_WORKFLOW_REF!=='ansqhd5774-Choi/zgmini-pc-control/.github/workflows/pc-independent-cas-refresh-preflight.yml@refs/heads/main'||
+   env.RUNNER_OS!=='Windows'||env.RUNNER_ARCH!=='X64'||
+   !/^zgmini-pc-0[1-6]$/.test(env.RUNNER_NAME??''))return null;
+  if(event?.action!=='opened'||event?.repository?.full_name!=='ansqhd5774-Choi/zgmini-pc-control'||
+   event.repository.id!==1442936296||event.repository.owner?.id!==327938088||
+   event.repository.private!==false||event.sender?.login!=='ansqhd5774-Choi'||
+   event.sender?.id!==327938088||event.issue?.user?.login!=='ansqhd5774-Choi'||
+   event.issue?.user?.id!==327938088||event.issue?.title!=='pc-independent-cas-refresh-preimage'||
+   event.issue?.pull_request!=null||!Array.isArray(event.issue?.labels)||
+   !event.issue.labels.some(x=>x?.name==='pc-maintenance'))return null;
+  const raw=event.issue.body;
+  if(typeof raw!=='string'||raw.length>1024)return null;
+  const request=JSON.parse(raw);
+  if(raw!==JSON.stringify(request)||Object.keys(request).length!==3||
+   !['schema','operation','requestId'].every(k=>Object.hasOwn(request,k))||
+   request.schema!=='ZGMINI_INDEPENDENT_CAS_REFRESH_PREFLIGHT_V1'||
+   request.operation!=='writer-bundle-refresh-preimage-readonly'||
+   !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(request.requestId??''))return null;
+  return Object.freeze({requestId:request.requestId,issueNumber:event.issue.number,runnerName:env.RUNNER_NAME});
+ }catch{return null;}
+}
 export function validateInstallApproval(a){
  need(a?.schema==='ZGMINI_INDEPENDENT_CAS_INSTALL_V1'&&a.approved===true&&a.scope==='OPERATOR_WATCHDOG_CAS_READONLY_WITH_ONE_GUARDIAN_ROTATION','INSTALL_APPROVAL_REQUIRED');
  need(a.mode===undefined||['UPGRADE_10_TO_11','UPGRADE_11_TO_16_WRITER_A','UPGRADE_16_TO_16_WRITER_A'].includes(a.mode),'INSTALL_MODE_INVALID');
@@ -133,7 +161,12 @@ export function activationReady(status,pid,underLease,isAlive=alive,now=Date.now
   Number.isFinite(Date.parse(status.at))&&now>=Date.parse(status.at)&&now-Date.parse(status.at)<30000;
 }
 export async function main(args=process.argv.slice(2)){
- need(process.platform==='win32'&&!process.env.GITHUB_ACTIONS&&!process.env.RUNNER_NAME,'INSTALL_OPERATOR_ONLY');
+ const operatorSession=process.platform==='win32'&&!process.env.GITHUB_ACTIONS&&!process.env.RUNNER_NAME;
+ let preflightContext=null;
+ if(process.platform==='win32'&&args.length===1&&args[0]==='--prepare-writer-refresh'&&process.env.GITHUB_ACTIONS==='true'){
+  try{preflightContext=validateRefreshPreflightEvent({event:load(process.env.GITHUB_EVENT_PATH),env:process.env});}catch{}
+ }
+ need(process.platform==='win32'&&(operatorSession||preflightContext!==null),'INSTALL_OPERATOR_ONLY');
  need(git(['remote','get-url','origin']).toString().trim().replace(/\.git$/,'')==='https://github.com/ansqhd5774-Choi/zgmini-pc-control','INSTALL_REPO_MISMATCH');
  if(args.length===1&&args[0]==='--prepare'){
   ready();
@@ -152,6 +185,10 @@ export async function main(args=process.argv.slice(2)){
    preimageManifestSha256:hash(fs.readFileSync(install)),preimageSourceSha256:hash(fs.readFileSync(script)),
    preimageBundleManifestSha256:preimage.manifestSha256,preimageBundleFiles:preimage.files,
    installedModuleCount:files.length,
+   expectedRunnerName:preflightContext?.runnerName??null,
+   preflightRequestId:preflightContext?.requestId??null,
+   preflightIssueNumber:preflightContext?.issueNumber??null,
+   sourceSha:git(['rev-parse','HEAD']).toString().trim(),
    expectedNewModules:refresh?[]:writer?independentCasFiles.slice(11):['tools/independent-controller-b-observation.mjs'],
    newModulePresent:false,aclWrites:0};
  }
