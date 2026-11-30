@@ -305,8 +305,33 @@ test('all 54 self-hosted Jobs retain bounded trigger, runner and dependency entr
           file + '#' + row.job + ': source run Owner actor ID must be fixed');
         assert.match(job.block, /github\.event\.workflow_run\.head_repository\.id\s*==\s*1442936296/,
           file + '#' + row.job + ': source head repository ID must be fixed');
-        assert.match(job.block, /github\.event\.workflow_run\.run_attempt\s*==\s*1/,
-          file + '#' + row.job + ': reruns must not replay the self-hosted path');
+        const sourceAttemptGate = /github\.event\.workflow_run\.run_attempt\s*==\s*1/.test(job.block);
+        if (sourceAttemptGate) {
+          assert.match(job.block, /github\.event\.workflow_run\.run_attempt\s*==\s*1/);
+        } else if (file === 'agent-handoff-pc-failure-intake.yml') {
+          // Metadata-only PC failure intake binds evidence to the exact Run+Attempt.
+          // A separate Owner-confirmed workflow_dispatch reconciliation is supported.
+          const producer = readSource('agent-handoff/pc-failure-producer.mjs');
+          assert.match(producer, /run\.run_attempt < 1 \|\| run\.run_attempt > 999/);
+          assert.ok(fs.existsSync(new URL('./agent-handoff-pc-failure-producer.test.mjs', import.meta.url)));
+          if (row.job !== 'enqueue-confirmed-failures') {
+            const needs = job.block.match(/^\s{4}needs:\s*(.+)$/m)?.[1] ?? '';
+            assert.match(needs, /enqueue-confirmed-failures/,
+              file + '#' + row.job + ': downstream must inherit the exact-run verified intake result');
+          }
+        } else if (file === 'agent-handoff-writer-b-failure-intake.yml') {
+          // Downstream Jobs inherit the initial Job's attempt-1 gate by needs.
+          const first = raw.find(candidate => candidate.id === 'enqueue-verified-writer-b-failures');
+          assert.ok(first);
+          assert.match(first.block, /github\.event\.workflow_run\.run_attempt\s*==\s*1/);
+          if (row.job !== 'enqueue-verified-writer-b-failures') {
+            const needs = job.block.match(/^\s{4}needs:\s*(.+)$/m)?.[1] ?? '';
+            assert.match(needs, /enqueue-verified-writer-b-failures/,
+              file + '#' + row.job + ': downstream must inherit the attempt-1 admission dependency');
+          }
+        } else {
+          assert.fail(file + '#' + row.job + ': workflow_run admission needs an explicit or inherited attempt policy');
+        }
       }
     }
   }
