@@ -8,6 +8,7 @@ import path from 'node:path';
 const root = new URL('../.github/workflows/', import.meta.url);
 const names = fs.readdirSync(root).filter(name => /\.ya?ml$/i.test(name)).sort();
 const read = name => fs.readFileSync(new URL(name, root), 'utf8');
+const readSource = name => fs.readFileSync(new URL('../' + name, import.meta.url), 'utf8');
 
 
 test('A/B/C policy has no contradictory second Owner flag for bounded Controller B admission',()=>{
@@ -206,6 +207,152 @@ test('all 16 Private-only Jobs trace to their actual host entrypoint and a focus
       new RegExp('\\bneeds:\\s*(?:\\[[^\\]]*\\b' + item.job + '\\b[^\\]]*\\]|' + item.job + '\\b)').test(other.block));
     assert.deepEqual(downstream, [],
       item.file + '#' + item.job + ' must not become an upstream prerequisite for another Job');
+  }
+});
+
+
+test('all 54 self-hosted Jobs retain bounded trigger, runner and dependency entry boundaries', () => {
+  const inventory = names.flatMap(name => parseJobBlocks(read(name), name));
+  const selfHosted = inventory.filter(row => row.selfHosted);
+  assert.equal(selfHosted.length, 54, 'self-hosted Job set changed; re-audit all entry paths');
+
+  const parseRawJobs = file => {
+    const lines = read(file).split(/\r?\n/);
+    const jobsIndex = lines.findIndex(line => /^jobs:\s*$/.test(line));
+    const result = [];
+    let current = null;
+    for (const line of lines.slice(jobsIndex + 1)) {
+      const match = line.match(/^  ([A-Za-z0-9_-]+):\s*$/);
+      if (match) {
+        if (current) result.push(current);
+        current = { id: match[1], lines: [] };
+      } else if (current) {
+        if (/^\S/.test(line) && line.trim()) break;
+        current.lines.push(line);
+      }
+    }
+    if (current) result.push(current);
+    return result.map(row => ({ id: row.id, block: row.lines.join('\n') }));
+  };
+
+  const files = [...new Set(selfHosted.map(row => row.file))];
+  for (const file of files) {
+    const workflow = read(file);
+    const events = workflow.split(/^jobs:\s*$/m)[0] ?? '';
+    assert.doesNotMatch(events, /^  pull_request(?:_target)?:/m,
+      file + ': pull requests must not directly dispatch self-hosted work');
+    assert.doesNotMatch(events, /pull_request_target/,
+      file + ': pull_request_target is not permitted for self-hosted workflows');
+
+    const raw = parseRawJobs(file);
+    const rawIds = new Set(raw.map(row => row.id));
+    const parsed = selfHosted.filter(row => row.file === file);
+    for (const row of parsed) {
+      const job = raw.find(candidate => candidate.id === row.job);
+      assert.ok(job, file + '#' + row.job + ': raw job block must exist');
+      assert.match(row.runner, /^\[self-hosted,\s*Windows,\s*X64,\s*zgmini-pc-control(?:,|\])/,
+        file + '#' + row.job + ': runner must remain on the single approved Windows host label family');
+
+      const privateTrue = /github\.event\.repository\.private\s*==\s*true/.test(job.block);
+      const publicFalse = /github\.event\.repository\.private\s*==\s*false/.test(job.block);
+      if (row.privacyClass === 'private-guard-only') {
+        assert.equal(privateTrue, true, file + '#' + row.job + ': Private-only effect guard missing');
+        assert.equal(publicFalse, false, file + '#' + row.job + ': Private-only Job must not silently become Mixed');
+      } else if (row.privacyClass === 'private-plus-public-branch') {
+        assert.equal(privateTrue, true, file + '#' + row.job + ': Mixed Private branch missing');
+        assert.equal(publicFalse, true, file + '#' + row.job + ': Mixed Public branch missing');
+        if (file === 'ci-approved-writer-b-once.yml' && row.job === 'verify-native-receiver') {
+          assert.match(job.block, /github\.event\.sender\.id\s*==\s*41898282/,
+            file + '#' + row.job + ': Native receiver must pin GitHub Actions Bot ID');
+          assert.match(job.block, /github\.actor\s*==\s*'github-actions\[bot\]'/,
+            file + '#' + row.job + ': Native receiver must require Bot actor login');
+          assert.match(job.block, /ZGMINI_CI_NATIVE_WRITER_B_PUBLIC_ENABLED\s*==\s*'true'/);
+          assert.match(job.block, /ZGMINI_CI_NATIVE_WRITER_B_EXEC_ENABLED\s*==\s*'true'/);
+        } else {
+          assert.match(job.block, /github\.(?:actor_id|event\.sender\.id|event\.issue\.user\.id|event\.workflow_run\.actor\.id)\s*==\s*327938088/,
+            file + '#' + row.job + ': Public branch must pin immutable Owner provenance');
+        }
+      } else if (row.privacyClass === 'public-guard') {
+        assert.equal(publicFalse, true, file + '#' + row.job + ': Public-only guard missing');
+        if (file === 'ci-approved-writer-b-once.yml' && row.job === 'verify-native-receiver') {
+          assert.match(job.block, /github\.event\.sender\.id\s*==\s*41898282/,
+            file + '#' + row.job + ': Native receiver must pin GitHub Actions Bot ID');
+          assert.match(job.block, /github\.actor\s*==\s*'github-actions\[bot\]'/,
+            file + '#' + row.job + ': Native receiver must require Bot actor login');
+          assert.match(job.block, /ZGMINI_CI_NATIVE_WRITER_B_PUBLIC_ENABLED\s*==\s*'true'/);
+          assert.match(job.block, /ZGMINI_CI_NATIVE_WRITER_B_EXEC_ENABLED\s*==\s*'true'/);
+        } else {
+          assert.match(job.block, /github\.(?:actor_id|event\.sender\.id|event\.issue\.user\.id)\s*==\s*327938088/,
+            file + '#' + row.job + ': Public-only host effect must pin immutable Owner provenance');
+        }
+      } else {
+        assert.equal(row.privacyClass, 'no-private-predicate');
+        assert.ok(
+          (file === 'agent-handoff-candidate-selector.yml' &&
+            row.job === 'authenticated-readonly-board-after-selection' &&
+            /needs:\s*verify-and-select-candidates/.test(job.block) &&
+            /needs\.verify-and-select-candidates\.result\s*==\s*'success'/.test(job.block)) ||
+          (file === 'single-operating-pc-readonly.yml' &&
+            row.job === 'verify-operating-seat' &&
+            /workflow_dispatch/.test(events) &&
+            /github\.ref\s*==\s*'refs\/heads\/main'/.test(job.block) &&
+            /github\.run_attempt\s*==\s*1/.test(job.block)),
+          file + '#' + row.job + ': unguarded self-hosted job must remain an explicitly reviewed dependency/seat-only exception'
+        );
+      }
+
+      const needsLine = job.block.match(/^\s{4}needs:\s*(.+)$/m)?.[1] ?? '';
+      if (needsLine) {
+        const dependencies = [...needsLine.matchAll(/[A-Za-z][A-Za-z0-9_-]*/g)]
+          .map(match => match[0]).filter(name => name !== 'needs');
+        assert.ok(dependencies.length > 0, file + '#' + row.job + ': needs must declare dependencies');
+        for (const dependency of dependencies) {
+          assert.ok(rawIds.has(dependency),
+            file + '#' + row.job + ': needs references missing Job ' + dependency);
+        }
+      }
+    }
+
+    if (/^  workflow_run:/m.test(events)) {
+      assert.match(events, /types:\s*\[completed\]/,
+        file + ': workflow_run must be completion-only');
+      for (const row of parsed) {
+        const job = raw.find(candidate => candidate.id === row.job);
+        assert.match(job.block, /github\.event\.workflow_run\.workflow_id\s*==\s*\d+/,
+          file + '#' + row.job + ': source workflow ID must be fixed');
+        assert.match(job.block, /github\.event\.workflow_run\.actor\.id\s*==\s*327938088/,
+          file + '#' + row.job + ': source run Owner actor ID must be fixed');
+        assert.match(job.block, /github\.event\.workflow_run\.head_repository\.id\s*==\s*1442936296/,
+          file + '#' + row.job + ': source head repository ID must be fixed');
+        const sourceAttemptGate = /github\.event\.workflow_run\.run_attempt\s*==\s*1/.test(job.block);
+        if (sourceAttemptGate) {
+          assert.match(job.block, /github\.event\.workflow_run\.run_attempt\s*==\s*1/);
+        } else if (file === 'agent-handoff-pc-failure-intake.yml') {
+          // Metadata-only PC failure intake binds evidence to the exact Run+Attempt.
+          // A separate Owner-confirmed workflow_dispatch reconciliation is supported.
+          const producer = readSource('agent-handoff/pc-failure-producer.mjs');
+          assert.match(producer, /run\.run_attempt < 1 \|\| run\.run_attempt > 999/);
+          assert.ok(fs.existsSync(new URL('./agent-handoff-pc-failure-producer.test.mjs', import.meta.url)));
+          if (row.job !== 'enqueue-confirmed-failures') {
+            const needs = job.block.match(/^\s{4}needs:\s*(.+)$/m)?.[1] ?? '';
+            assert.match(needs, /enqueue-confirmed-failures/,
+              file + '#' + row.job + ': downstream must inherit the exact-run verified intake result');
+          }
+        } else if (file === 'agent-handoff-writer-b-failure-intake.yml') {
+          // Downstream Jobs inherit the initial Job's attempt-1 gate by needs.
+          const first = raw.find(candidate => candidate.id === 'enqueue-verified-writer-b-failures');
+          assert.ok(first);
+          assert.match(first.block, /github\.event\.workflow_run\.run_attempt\s*==\s*1/);
+          if (row.job !== 'enqueue-verified-writer-b-failures') {
+            const needs = job.block.match(/^\s{4}needs:\s*(.+)$/m)?.[1] ?? '';
+            assert.match(needs, /enqueue-verified-writer-b-failures/,
+              file + '#' + row.job + ': downstream must inherit the attempt-1 admission dependency');
+          }
+        } else {
+          assert.fail(file + '#' + row.job + ': workflow_run admission needs an explicit or inherited attempt policy');
+        }
+      }
+    }
   }
 });
 
