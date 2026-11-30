@@ -58,6 +58,7 @@ export function inspectNativeReceiver({
     env.GITHUB_REF!=='refs/heads/main'||env.GITHUB_RUN_ATTEMPT!=='1'||
     !sha(env.GITHUB_SHA,40)||env.GITHUB_ACTOR!==BOT||
     event?.repository?.id!==ID||event.repository.full_name!==CONTROL||
+    event.repository.owner?.id!==327938088||
     !nativeVisibilityMatches(policy,effect,event.repository.private)||
     event.sender?.id!==BOT_ID||
     event.sender.login!==BOT||event.sender.type!=='Bot')
@@ -85,9 +86,12 @@ export function inspectNativeReceiver({
     sourceRun.head_sha!==policy.sourceHeadSha||sourceRun.status!=='completed'||
     sourceRun.conclusion!=='success'||sourceRun.event!=='pull_request'||
     sourceRun.repository?.id!==ID||sourceRun.repository.full_name!==CONTROL||
+    sourceRun.repository.owner?.id!==327938088||
     !nativeVisibilityMatches(policy,effect,sourceRun.repository.private)||
     sourceRun.repository.private!==event.repository.private||
-    sourceRun.head_repository?.id!==ID)
+    sourceRun.head_repository?.id!==ID||
+    sourceRun.head_repository?.full_name!==CONTROL||
+    sourceRun.head_repository?.owner?.id!==327938088)
   return result('EVIDENCE_MISSING','CI_NATIVE_RECEIVER_SOURCE_RUN_UNVERIFIED');
  if(!checkFile(sourceWorkflow,policy.sourceHeadSha,
    policy.sourceWorkflowPath,policy.sourceWorkflowBlobSha))
