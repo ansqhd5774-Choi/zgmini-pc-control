@@ -239,6 +239,7 @@ test('refresh preflight uses the operating Runner only for local reads and hoste
  assert.match(refreshReporterSource,/status:'UNKNOWN'/);
  assert.match(refreshReporterSource,/retryAuthorized:false/);
  assert.match(refreshReporterSource,/postOnceOrReconcile/);
+ assert.match(refreshReporterSource,/path\.resolve\(process\.argv\[1\]\)===fileURLToPath\(import\.meta\.url\)/);
  assert.doesNotMatch(refreshWorkflowSource,/schedule:/);
  assert.ok(refreshReporterSource.includes("path.join(process.env.RUNNER_TEMP,'independent-cas-refresh-preflight.json')"));
  assert.ok(refreshReporterSource.includes("process.platform==='win32'?'C:/Program Files/GitHub CLI/gh.exe':'gh'"));
