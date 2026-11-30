@@ -7,7 +7,7 @@ import {randomUUID} from 'node:crypto';
 import {changeProviderFlags} from './patch.mjs';
 import {FLAGS,FILE,APPROVAL_SCHEMA,SCOPE,verifyApproval,
   authorize,REQUEST_SCHEMA,OPERATION,CONTROL_REPO,ACTOR,ISSUE_TITLE,ISSUE_LABEL,
-  sha256} from './contract.mjs';
+  sha256,verifyEvent} from './contract.mjs';
 import {applyApprovedFlags,loadAuthorization,normalizeAclEvidence,
   flushCopiedBackup} from './run.mjs';
 import {sanitizeReport,uploadReport} from './report.mjs';
