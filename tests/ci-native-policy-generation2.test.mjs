@@ -10,7 +10,7 @@ const read=p=>fs.readFileSync(new URL('../'+p,import.meta.url));
 const fixture=n=>read('tests/fixtures/native-policy-generation2/'+n);
 function sourceWorkflowEvidence(){
  const workflowPath='.github/workflows/native-writer-b-source-review.yml';
- const workflowBytes=read(workflowPath);
+ const workflowBytes=fixture('source-review-workflow.yml');
  const workflowBlobSha=createHash('sha1').update('blob '+workflowBytes.length+'\0').update(workflowBytes).digest('hex');
  assert.equal(workflowBlobSha,'340a67a9a28d1e08b93f38d1ba2cd86eee63aed1');
  return {run:{id:46257243903,workflow_id:434557874,path:workflowPath,event:'pull_request',

@@ -197,7 +197,7 @@ export async function verifyNativeInstalledProof(effect,proof,{getJson,requestBy
   fail('CI_NATIVE_PROOF_INSTALLATION_SCOPE_UNVERIFIED');
  return Object.freeze(proof.policy);
 }
-function sourceEventMatches(event,env,policy){
+export function sourceEventMatches(event,env,policy){
  const run=event?.workflow_run;
  // A future CI run ID is unknowable at policy-install time. An explicitly
  // installed EVENT_COMPLETION_V1 scope instead pins the reviewed source SHA,
