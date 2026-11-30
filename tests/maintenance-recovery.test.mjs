@@ -2,7 +2,7 @@ import test from 'node:test';import assert from 'node:assert/strict';
 import fs from 'node:fs';import os from 'node:os';import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {classifyRecovery,archiveUntouched,
- verifyMaintenanceManifest as recoveryInventory,verifyOperatingRunners,inspectOperatingRunners,inspectEvidenceFile,fixedInstalledRecoveryCase,permittedInstalledRecoveryProtection,verify3516IndependentOperatingA} from '../tools/maintenance-recovery.mjs';
+ verifyMaintenanceManifest as recoveryInventory,verifyOperatingRunners,inspectOperatingRunners,inspectEvidenceFile,fixedInstalledRecoveryCase,permittedInstalledRecoveryProtection,verify3516IndependentOperatingA,verify4938IndependentOperatingA} from '../tools/maintenance-recovery.mjs';
 import {verifyMaintenanceManifest as statusInventory} from '../tools/automation-status.mjs';
 test('fixed installed reconciliation admits #2960, #3409 and exact W04 #3516 identities',()=>{
  const a=fixedInstalledRecoveryCase('pc-update-e8767e20-6bad-4418-97c6-561cf79a8213');
@@ -40,6 +40,104 @@ test('fixed installed reconciliation admits #2960, #3409 and exact W04 #3516 ide
   'pc-update-71ea39dc-7048-4e10-9d11-d4be7f6c3ec0-postcheck',
   'pc-update-e8767e20-6bad-4418-97c6-561cf79a8214'])
   assert.equal(fixedInstalledRecoveryCase(id),null);
+});
+test('#4938 fixed installed recovery is bound to exact original request and independent operating A proof',()=>{
+ const id='pc-update-5424f3a8-03c6-49a3-9bf2-6257c0e84ed6';
+ const target='0323d47515b6be1687f3b93084461bd095554320';
+ const fixed=fixedInstalledRecoveryCase(id);
+ assert.equal(fixed.issueNumber,4938);
+ assert.equal(fixed.postIssueNumber,4942);
+ assert.equal(fixed.targetSha,target);
+ assert.equal(fixed.postSourceBranch,'main');
+ assert.equal(fixed.postSourceSha,'728ec29988eb9da58ee232b8d800fc37bf075809');
+ assert.equal(fixed.proofMode,'EXACT_W04_4938_OPERATING_INVENTORY');
+ assert.equal(fixed.proofSourceSha,'24ca81484d621a8b0be17d91418c9668b4cae977');
+ assert.deepEqual(fixed.proof,{
+  issueNumber:4997,runId:46531761749,jobId:142247229981,
+  runnerName:'zgmini-pc-06',
+  resultPath:'results/pc-process-inventory-46531761749-1-operating.json',
+  resultSha256:'dddc18894360624c325609de89ef0e5079a9896aba3867d62f523f9ed4ae51db'
+ });
+ assert.equal(fixed.allowUnchangedBaseline,true);
+ assert.equal(Object.isFrozen(fixed),true);
+ assert.equal(fixedInstalledRecoveryCase(id+'-postcheck'),null);
+
+ const cas={
+  ledgerSha256:'03c9a1084f46fc0edb898b6349c96a789b728733264560af825bf750116661f4',
+  ownerSha256:'01a7cf6532d925e4efdea1aff7af3e60c2cfab9e546fd343f56e6f5fdaec9bf2',
+  markerSha256:'3057a84585236b9459c6573cd8eecbf70d221a3100eb771b3f297316fd1c3da5',
+  backlogSha256:'523e07946bde3558af6eacb12c42dfd18d0b7f1c1beed120ec7cb860a41807f9',
+  snapshotSha256:'eff8221e3e75013a7445a954ad5bc47f832a53d7d6591f0e310edd075170a80f',
+  protectionSha256:'dc6f66796e807cac59891c550b5be2969089e2f01e275470a48ee78768000d1c',
+  writerSha256:'03be0363bb6fff23a249e0c54016c730182c4d970f90cd20adfabd40c809973f'
+ };
+ const runners=Array.from({length:6},(_,i)=>({
+  name:'zgmini-pc-0'+(i+1),registration:'SINGLE',status:'online',busy:i===5,
+  routeLabelState:'MATCHED',assignmentCandidateAtObservation:i!==5
+ }));
+ const observed={
+  schema:'ZGMINI_W04_4938_MAINTENANCE_READONLY_V1',
+  requestId:id,status:'READ_ONLY_OBSERVED',
+  actualControllerSha:target,workflowState:'active',
+  historicalRequest:{status:'RECOVERY_REQUIRED',code:'POSTCHECK_OUTCOME_UNKNOWN',
+   phase:'RECOVERY_REQUIRED',firstFail:'POSTCHECK_PENDING',postIssueNumber:4942},
+  recoveryEvidence:{leaseHeld:true,recoveryRequired:true,postIssueNumber:4942,
+   backlog:{file:'PRESENT',windows:1,openWindows:0,replayCount:0},
+   installLease:{directory:'PRESENT',ownerFile:'PRESENT',recoveryMarker:'PRESENT',
+    ownerMarkerMatch:true}},
+  protectedStateUnchanged:true,protectedDifferenceClass:'UNCHANGED',
+  recoveryCas:{status:'LINEAGE_CORRELATED',leaseLineageCorrelated:true,
+   ownerAlive:false,originalLedgerMatches:true,ownerMarkerMatches:true,
+   recoveryTimelineMatches:true,recoveryEligible:false,casDigests:cas},
+  backup:{status:'READ_ONLY_OBSERVED',snapshotHostMatchesLedger:true,
+   snapshotFilesVerified:true,snapshotFileCount:84,previousHostMatchesSnapshot:true,
+   snapshotSourceSha:'15c109dcc2e64a9d2d443f50efc7fe4ce06ff807'},
+  runtime:{state:'HEALTHY',localControllerState:'HEALTHY',
+   maintenanceFilesVerified:true,controllerFilesVerified:true,workflowState:'active',
+   supervisor:{mode:'LISTENING',identityVerified:true,ownerProcessAlive:true,
+    heartbeatFresh:true,childrenVerified:true,childCount:6},runners},
+  backlogReconciled:true
+ };
+ const receipt={schema:'ZGMINI_PC_PROCESS_INVENTORY_RESULT_V1',
+  requestId:'5a9e4f83-1c72-4d0e-8b15-6f20d4a7c931',issueNumber:4997,
+  runId:'46531761749',attempt:'1',host:'PC',role:'operating',
+  runnerName:'zgmini-pc-06',runnerLabel:'zgmini-pc-control',
+  status:'PASS',code:'W04_4938_STATUS_OBSERVED',observedAtUtc:'2026-11-30T22:56:47.305Z',
+  w04938MaintenanceStatus:observed,operationalWrites:0,providerCalls:0,
+  d1Writes:0,automaticRetries:0};
+ const issue={number:4997,title:'pc-process-inventory-readonly',
+  user:{login:'ansqhd5774-Choi'},body:JSON.stringify({
+   schema:'ZGMINI_PC_PROCESS_INVENTORY_REQUEST_V1',
+   operation:'process-inventory-readonly',role:'operating',
+   requestId:receipt.requestId,probe:'w04-4938-maintenance-status-readonly'})};
+ const run={id:46531761749,event:'issues',head_sha:fixed.proofSourceSha,
+  status:'completed',conclusion:'success'};
+ const step={name:'Collect read-only runtime process snapshot on existing operating PC',conclusion:'success'};
+ const job={id:142247229981,run_id:run.id,name:'operating-process-snapshot',
+  runner_name:'zgmini-pc-06',status:'completed',conclusion:'success',steps:[step]};
+ const ledger={updatedAt:'2026-11-30T20:37:36.267Z'};
+ assert.equal(verify4938IndependentOperatingA({receipt,issue,run,job,cas,ledger,
+  targetSha:target,postIssueNumber:4942,proofSourceSha:fixed.proofSourceSha,
+  proofCase:fixed.proof}),true);
+ const negative=[
+  {...run,head_sha:'f'.repeat(40)},
+  {...job,runner_name:'zgmini-pc-05'},
+  {...receipt,w04938MaintenanceStatus:{...observed,protectedStateUnchanged:false}},
+  {...receipt,w04938MaintenanceStatus:{...observed,recoveryCas:{...observed.recoveryCas,ownerAlive:true}}},
+  {...receipt,w04938MaintenanceStatus:{...observed,runtime:{...observed.runtime,runners:runners.map((r,i)=>i===2?{...r,status:'offline'}:r)}}}
+ ];
+ assert.equal(verify4938IndependentOperatingA({receipt,issue,run:negative[0],job,cas,ledger,
+  targetSha:target,postIssueNumber:4942,proofSourceSha:fixed.proofSourceSha,proofCase:fixed.proof}),false);
+ assert.equal(verify4938IndependentOperatingA({receipt,issue,run,job:negative[1],cas,ledger,
+  targetSha:target,postIssueNumber:4942,proofSourceSha:fixed.proofSourceSha,proofCase:fixed.proof}),false);
+ for(const badReceipt of negative.slice(2)){
+  assert.equal(verify4938IndependentOperatingA({receipt:badReceipt,issue,run,job,cas,ledger,
+   targetSha:target,postIssueNumber:4942,proofSourceSha:fixed.proofSourceSha,proofCase:fixed.proof}),false);
+ }
+ assert.equal(verify4938IndependentOperatingA({receipt,issue,run,job,cas:{...cas,ledgerSha256:'f'.repeat(64)},ledger,
+  targetSha:target,postIssueNumber:4942,proofSourceSha:fixed.proofSourceSha,proofCase:fixed.proof}),false);
+ assert.equal(verify4938IndependentOperatingA({receipt,issue,run,job,cas,ledger,
+  targetSha:'f'.repeat(40),postIssueNumber:4942,proofSourceSha:fixed.proofSourceSha,proofCase:fixed.proof}),false);
 });
 test('W04 exact unchanged protection never accepts Writer drift; legacy remains narrow',()=>{
  const legacy=fixedInstalledRecoveryCase('pc-update-e8767e20-6bad-4418-97c6-561cf79a8213');
