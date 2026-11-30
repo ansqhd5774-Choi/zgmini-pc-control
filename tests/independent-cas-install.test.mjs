@@ -230,6 +230,9 @@ test('refresh preflight uses the operating Runner only for local reads and hoste
  assert.match(hostedJob,/PREFLIGHT_CHECKOUT_OUTCOME/);
  assert.match(hostedJob,/PREFLIGHT_STEP_OUTCOME/);
  assert.match(preflightJob,/if: always\(\) && steps\.checkout\.outcome == 'success'/);
+ assert.match(hostedJob,/steps\.source\.outcome != 'success'/);
+ assert.match(hostedJob,/HOSTED_REPORTER_SOURCE_CHECKOUT_FAILED/);
+ assert.match(hostedJob,/UNKNOWN_RECEIPT_DELIVERY_UNCONFIRMED/);
  assert.match(refreshWorkflowSource,/checkout_outcome: \$\{\{ steps\.checkout\.outcome \}\}/);
  assert.match(refreshWorkflowSource,/preflight_outcome: \$\{\{ steps\.preflight\.outcome \}\}/);
  assert.match(refreshReporterSource,/status:'FAILED'/);
