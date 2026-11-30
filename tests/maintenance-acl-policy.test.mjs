@@ -36,8 +36,8 @@ function render(pathValue,aces){
  return pathValue+' '+aces[0]+'\r\n'
   +aces.slice(1).map(ace=>' '.repeat(pathValue.length+1)+ace+'\r\n').join('');
 }
-function fakeSpawn({root,startup,boundary,dirs,mutateTree,mutateBoundary,mutateStartup,missingObject,wrongSid,wrongOwner,ambiguousWhoami,sidCollision,driftTreeDacl}){
- let treeReads=0;
+function fakeSpawn({root,startup,boundary,dirs,mutateTree,mutateBoundary,mutateStartup,missingObject,wrongSid,wrongOwner,ambiguousWhoami,sidCollision,driftTreeDacl,ownerDrift}){
+ let treeReads=0,ownerReads=0;
  return (exe,args,options)=>{
   assert.equal(options.encoding,'utf8');
   assert.equal(options.windowsHide,true);
@@ -49,7 +49,10 @@ function fakeSpawn({root,startup,boundary,dirs,mutateTree,mutateBoundary,mutateS
   if(exe.endsWith('cscript.exe')){
    const target=args[2];
    assert.ok(fs.existsSync(target),target);
-   return 'OWNER_SID='+(wrongOwner&&path.resolve(target)===path.resolve(root)?'S-1-5-18':SID)+'\r\n';
+   ownerReads++;
+   const wrong=(wrongOwner&&path.resolve(target)===path.resolve(root))
+    ||(ownerDrift&&ownerReads>10);
+   return 'OWNER_SID='+(wrong?'S-1-5-18':SID)+'\r\n';
   }
   assert.ok(exe.endsWith('icacls.exe'));
   const target=args[0];
@@ -86,7 +89,7 @@ function fakeSpawn({root,startup,boundary,dirs,mutateTree,mutateBoundary,mutateS
  };
 }
 const inspect=x=>inspectApprovedMaintenanceAcl({
- rootPath:x.root,startupPath:x.startup,platform:'win32',spawn:fakeSpawn(x),io:fs
+ rootPath:x.root,startupPath:x.startup,platform:'win32',spawn:fakeSpawn(x),io:x.io??fs
 });
 
 test('approved ACL baseline is pinned and matches the observed operator identity',()=>{
@@ -183,6 +186,32 @@ test('tree DACL changes during the observation window are rejected',()=>fixture(
  const result=inspect({...x,driftTreeDacl:true});
  assert.equal(result.status,'ACL_POLICY_MISMATCH');
  assert.equal(result.reason,'ACL_TREE_DACL_CHANGED_DURING_OBSERVATION');
+}));
+test('owner SID drift after the first pass is rejected',()=>fixture(x=>{
+ const result=inspect({...x,ownerDrift:true});
+ assert.equal(result.status,'ACL_POLICY_MISMATCH');
+ assert.equal(result.reason,'ACL_OWNER_POLICY_MISMATCH');
+ assert.equal(result.aclVerified,false);
+}));
+test('tree object identity replacement during the observation window is rejected',()=>fixture(x=>{
+ const target=path.resolve(x.root,'tools','maintenance-agent.mjs');
+ let reads=0;
+ const io=new Proxy(fs,{get(object,key){
+  if(key==='lstatSync')return (file,...args)=>{
+   const stat=fs.lstatSync(file,...args);
+   if(path.resolve(String(file))===target&&++reads>=2){
+    const clone=Object.assign(Object.create(Object.getPrototypeOf(stat)),stat);
+    clone.ino=stat.ino+1;
+    return clone;
+   }
+   return stat;
+  };
+  return object[key];
+ }});
+ const result=inspect({...x,io});
+ assert.equal(result.status,'ACL_POLICY_MISMATCH');
+ assert.equal(result.reason,'ACL_TREE_CHANGED_DURING_OBSERVATION');
+ assert.equal(result.aclVerified,false);
 }));
 test('failed ACL query never returns verified status',()=>fixture(x=>{
  const result=inspectApprovedMaintenanceAcl({rootPath:x.root,startupPath:x.startup,platform:'win32',
