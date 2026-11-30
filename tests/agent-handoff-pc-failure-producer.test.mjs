@@ -16,10 +16,12 @@ const request = () => ({schema: 'ZGMINI_PC_JOB_V1', requestId: 'pc-abcd1234-1234
   sourceRepository: 'ansqhd5774-Choi/zgmini', sourceBranch: 'main', sourceSha: 'a'.repeat(40)});
 const issue = () => ({repository: repo, number: 1009, user: {login: owner},
   labels: [{name: 'pc-job'}], body: JSON.stringify(request())});
-const event = () => ({action: 'completed', repository: {full_name: repo, private: true},
-  workflow_run: {name: 'ZGMINI PC Job', event: 'issues', actor: {login: owner},
-    head_repository: {full_name: repo}, id: runId, run_attempt: attempt,
-    created_at: '2026-11-08T22:00:00Z'}});
+const event = () => ({action: 'completed',
+  repository: {full_name: repo, private: true,id:1442936296,owner:{id:327938088}},
+  workflow_run: {name: 'ZGMINI PC Job',workflow_id:404502862,event: 'issues',
+    actor: {login: owner,id:327938088},head_branch:'main',
+    head_sha:'a'.repeat(40),head_repository: {full_name: repo,id:1442936296,owner:{id:327938088}},
+    id: runId, run_attempt: attempt,created_at: '2026-11-08T22:00:00Z'}});
 const report = (status = 'FAIL') => ({schema: 'ZGMINI_PC_RESULT_V1',
   jobId: `run-${runId}-${attempt}-seat-4`, requestId: request().requestId,
   chatId: request().chatId, seat: 4, controlRepository: repo,
@@ -292,6 +294,26 @@ test('missing bot receipt remains pending without speculative issue creation', a
   assert.equal(f.posts, 0);
 });
 
+test('Public Owner completed PC Job event is accepted only with exact immutable provenance IDs',()=>{
+  const publicEvent=event();
+  publicEvent.repository.private=false;
+  assert.deepEqual(assertCompletedPcJobEvent(publicEvent),
+    {runId,attempt,since:'2026-11-08T22:00:00Z'});
+  const badCases=[
+    e=>e.repository.id=99,
+    e=>e.repository.owner.id=99,
+    e=>e.workflow_run.actor.id=99,
+    e=>e.workflow_run.head_repository.id=99,
+    e=>e.workflow_run.head_repository.owner.id=99,
+    e=>e.workflow_run.workflow_id=99,
+    e=>e.workflow_run.head_branch='feature',
+    e=>e.workflow_run.head_sha='bad'
+  ];
+  for(const mutate of badCases){
+    const bad=structuredClone(publicEvent);mutate(bad);
+    assert.throws(()=>assertCompletedPcJobEvent(bad),/EVENT_NOT_ALLOWED/);
+  }
+});
 test('event identity and receipt origin spoofing stop', async () => {
   for (const modify of [
     e => { e.workflow_run.actor.login = 'attacker'; },

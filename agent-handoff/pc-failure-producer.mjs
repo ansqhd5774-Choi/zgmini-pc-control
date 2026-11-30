@@ -22,10 +22,21 @@ const issueNumber = number => Number.isSafeInteger(number) && number > 0;
 
 export function assertCompletedPcJobEvent(event) {
   const run = event?.workflow_run;
+  const privateRepository = event?.repository?.private === true;
+  const publicOwnerRun = event?.repository?.private === false &&
+      event.repository?.id === 1442936296 &&
+      event.repository?.owner?.id === 327938088 &&
+      run?.workflow_id === 404502862 &&
+      run?.head_branch === 'main' &&
+      run?.actor?.id === 327938088 &&
+      run?.head_repository?.id === 1442936296 &&
+      run?.head_repository?.owner?.id === 327938088;
   if (event?.action !== 'completed' || event.repository?.full_name !== REPO ||
-      event.repository?.private !== true || run?.name !== 'ZGMINI PC Job' ||
+      !(privateRepository || publicOwnerRun) || run?.name !== 'ZGMINI PC Job' ||
       run?.event !== 'issues' || run?.actor?.login !== OWNER ||
       run?.head_repository?.full_name !== REPO ||
+      !/^([a-f0-9]{40})$/.test(run?.head_sha ?? '') ||
+      run?.head_branch !== 'main' || run?.workflow_id !== 404502862 ||
       !issueNumber(run.id) || !Number.isSafeInteger(run.run_attempt) ||
       run.run_attempt < 1 || run.run_attempt > 999 ||
       typeof run.created_at !== 'string' ||
