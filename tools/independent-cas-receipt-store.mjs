@@ -5,6 +5,24 @@ import {validWriterObservation,validWriterBundleRefreshObservation} from './inde
 const validObservation=o=>validWriterObservation(o)||validWriterBundleRefreshObservation(o);
 const safeCode=v=>typeof v==='string'&&/^[A-Z0-9_]{1,80}$/.test(v);
 const safeRequestId=v=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(v);
+export function recordIndependentIncident({plan,directory,trustedRoot=directory,io=fs}={}){
+ if(plan?.incidentKey===null)return {status:'NONE'};
+ if(plan?.schema!=='ZGMINI_INDEPENDENT_RECOVERY_PLAN_V1'||plan.executionAuthorized!==false||
+  plan.maxAutomaticDispatches!==0||plan.automaticRetries!==0||
+  !/^[a-f0-9]{64}$/.test(plan.incidentKey??'')||
+  !['REUSE_TERMINAL_REPORT_ONLY','RECONCILE_RUNNING_NO_REEXECUTE','REVIEW_EXACT_TRANSITION_NO_APPLY','RECONCILE_OUTCOME_NO_NEW_REQUEST'].includes(plan.action))return {status:'UNVERIFIED'};
+ try{
+  const dir=ensureTrustedIndependentCasDirectory(path.join(directory,'incidents'),trustedRoot,io);
+  const file=path.join(dir,plan.incidentKey+'.json');
+  const record={schema:'ZGMINI_INDEPENDENT_INCIDENT_V1',incidentKey:plan.incidentKey,action:plan.action,executionAuthorized:false};
+  let fd;
+  try{fd=io.openSync(file,'wx',0o600);io.writeFileSync(fd,JSON.stringify(record)+'\n');io.fsyncSync(fd);io.closeSync(fd);fd=undefined;return {status:'RECORDED',incidentKey:plan.incidentKey};}
+  catch(e){if(fd!==undefined)try{io.closeSync(fd);}catch{}if(e?.code!=='EEXIST')throw e;
+   const existing=readReceipt(io,file,dir,trustedRoot);
+   if(JSON.stringify(existing)!==JSON.stringify(record))throw Error('INCIDENT_RECORD_MISMATCH');
+   return {status:'EXISTING',incidentKey:plan.incidentKey};}
+ }catch{return {status:'UNVERIFIED'};}
+}
 export function ensureTrustedIndependentCasDirectory(dir,trustedRoot=dir,io=fs){
  if(typeof dir!=='string'||typeof trustedRoot!=='string'||!path.isAbsolute(dir)||!path.isAbsolute(trustedRoot))throw Error('RECEIPT_PATH_INVALID');
  const resolved=path.resolve(dir),root=path.resolve(trustedRoot),relative=path.relative(root,resolved);

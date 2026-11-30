@@ -8,6 +8,9 @@ import {observeLocalCas} from './independent-cas-local-observation.mjs';
 import {observeIndependentControllerB} from './independent-controller-b-observation.mjs';
 import {observeIndependentWriter,formatWriterReceipt,observeIndependentWriterBundleRefresh,formatWriterBundleRefreshReceipt,validWriterBundleRefreshObservation} from './independent-cas-writer-observation.mjs';
 import {verifyIndependentCasBundle,independentCasFiles} from './independent-cas-bundle-verifier.mjs';
+import {inspectInstalledBytes} from './independent-cas-installed-bytes.mjs';
+import {planIndependentRecovery} from './independent-cas-contract.mjs';
+import {recordIndependentIncident} from './independent-cas-receipt-store.mjs';
 
 const REPO='ansqhd5774-Choi/zgmini-pc-control',REPO_ID=1442936296;
 const OWNER='ansqhd5774-Choi',OWNER_ID=327938088;
@@ -183,6 +186,10 @@ export async function pollIndependentCasReadOnly({installed,isAlive,run=execFile
     : observe({request,identity,root:maintenance,
     startup:path.join(process.env.APPDATA??'','Microsoft','Windows','Start Menu','Programs','Startup','ZGMINI_PC_MAINTENANCE.vbs'),isAlive})
   });
-  return {...result,executionAuthorized:false};
+  const issue=admission.issues[0],request=JSON.parse(issue.body);
+  const installedBytes=inspectInstalledBytes({root:maintenance,startup:path.join(process.env.APPDATA??'','Microsoft','Windows','Start Menu','Programs','Startup','ZGMINI_PC_MAINTENANCE.vbs'),io});
+  const recoveryPlan=planIndependentRecovery({request,identity:{ownerVerified:true,repositoryVerified:true},issueNumber:issue.number,result,observedManifestSha256:installedBytes.manifestSha256});
+  const incident=verifyTrustedPath()?recordIndependentIncident({plan:recoveryPlan,directory:receiptDirectory,trustedRoot:'E:/ZGmini',io}):{status:'UNVERIFIED'};
+  return {...result,recoveryPlan,incident,executionAuthorized:false};
  }catch{return safe('UNKNOWN','INDEPENDENT_CAS_RUNTIME_UNAVAILABLE');}
 }
