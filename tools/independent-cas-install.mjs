@@ -105,7 +105,7 @@ function readInstalledBundlePreimage(manifest,files){
  need(validateInstalledBundlePreimage(manifest,actual,files,newModuleExists),'UPGRADE_PREIMAGE_BUNDLE_MISMATCH');
  return {manifestSha256:manifest.independentCasPolicy.bundleManifestSha256,files:actual};
 }
-export const installSourceFiles=Object.freeze([...independentCasFiles,'tools/runner-watchdog.mjs','tools/independent-cas-install.mjs','watchdog-b/guardian-rotate.vbs',
+export const installSourceFiles=Object.freeze([...independentCasFiles,'tools/runner-watchdog.mjs','tools/independent-cas-install.mjs','tools/independent-cas-remote-refresh-contract.mjs','watchdog-b/guardian-rotate.vbs',
  'tools/maintenance-lock.mjs','tools/install-runner-watchdog.mjs','watchdog-b/upgrade.mjs','watchdog-b/contract.mjs',
  'watchdog-b/standby-r4-contract.mjs','watchdog-b/standby-r5-contract.mjs','watchdog-b/standby-r6-contract.mjs','tools/independent-cas-refresh-preflight-report.mjs','.github/workflows/pc-independent-cas-refresh-preflight.yml']);
 
