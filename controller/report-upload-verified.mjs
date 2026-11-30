@@ -153,7 +153,7 @@ function verifyRemoteFile(response,bytes){
 
 function gitBlobSha(bytes){
  return createHash('sha1').update(Buffer.concat([
-  Buffer.from('blob '+String(bytes.length)+'\\0','utf8'),bytes
+  Buffer.from('blob '+String(bytes.length)+String.fromCharCode(0),'utf8'),bytes
  ])).digest('hex');
 }
 function uploadFailure(code){return Object.assign(Error(code),{code});}
