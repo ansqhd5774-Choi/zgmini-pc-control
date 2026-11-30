@@ -329,7 +329,7 @@ export function buildMaintenanceBAdmissionEvidence({
   effect.record.key===expectedEffectKey&&effect.record.requestId===request?.requestId&&
   effect.record.issueNumber===issue?.number&&effect.record.actor===issue?.author?.login;
  return {class:'B',boundedPolicyMatch,exactRequest,exactEffect,exactTarget,sourceHashMatch,
-  policyMatch,lockLeasePass,backupPlanMatch,oneShot,receiptDurable};
+  policyMatch,lockLeasePass,backupPlanMatch,oneShot,receiptDurable,expectedEffectKey};
 }
 
 function assertTrustedRoot(root){
@@ -1423,7 +1423,8 @@ export function createMaintenanceAgent({
     if(request.operation==='controller-update'){
       const decision=classifyAutomaticApproval({...bAdmission,
         oneShot:effect.created===true,receiptDurable:effect.record?.schema==='ZGMINI_PC_MAINTENANCE_EFFECT_V1'&&
-          effect.record.key===bAdmission.expectedEffectKey});
+          effect.record.key===bAdmission.expectedEffectKey&&effect.record.requestId===request.requestId&&
+          effect.record.issueNumber===issue.number&&effect.record.actor===issue.author.login});
       if(decision.decision!=='AUTO_APPROVE'){
         // A claim was already persisted; preserve it and report a fixed
         // non-executing outcome. Never clear it or retry a consumed B effect.
