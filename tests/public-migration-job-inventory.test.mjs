@@ -8,6 +8,7 @@ import path from 'node:path';
 const root = new URL('../.github/workflows/', import.meta.url);
 const names = fs.readdirSync(root).filter(name => /\.ya?ml$/i.test(name)).sort();
 const read = name => fs.readFileSync(new URL(name, root), 'utf8');
+const readSource = name => fs.readFileSync(new URL('../' + name, import.meta.url), 'utf8');
 
 
 test('A/B/C policy has no contradictory second Owner flag for bounded Controller B admission',()=>{
