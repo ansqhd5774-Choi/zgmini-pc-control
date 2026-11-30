@@ -8,7 +8,7 @@ import {fileURLToPath} from 'node:url';
 import {validateRemoteRefreshBinding} from './independent-cas-remote-refresh-contract.mjs';
 import {independentCasFiles} from './independent-cas-bundle-verifier.mjs';
 import {readTrustedReceiptAclDigest} from './independent-cas-watchdog-runtime.mjs';
-import {acquireMaintenanceLock} from './maintenance-lock.mjs';
+import {acquireMaintenanceLock,maintenanceLockStatus} from './maintenance-lock.mjs';
 import {protection} from './install-runner-watchdog.mjs';
 import {requireCurrentProtection} from '../watchdog-b/upgrade.mjs';
 const repo=path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -50,9 +50,30 @@ export function summarizeReadyPreimageDigests(manifestBytes,watchdogBytes,manife
  need(sourceSha256===manifest?.sha256,'INSTALL_PREIMAGE_DRIFT');
  return {manifestSha256:hash(manifestBytes),sourceSha256};
 }
+export function summarizeControllerInstallLease({held,ownerPid,recoveryRequired,ownerAlive}={}){
+ if(held!==true)return Object.freeze({state:'UNVERIFIED',ownerProcess:'UNKNOWN',recoveryMarker:'UNKNOWN'});
+ return Object.freeze({
+  state:Number.isSafeInteger(ownerPid)&&ownerPid>0?'HELD':'OWNER_UNVERIFIED',
+  ownerProcess:ownerAlive===true?'ALIVE':ownerAlive===false?'DEAD':'UNKNOWN',
+  recoveryMarker:recoveryRequired===true?'PRESENT':recoveryRequired===false?'ABSENT':'UNKNOWN'
+ });
+}
+function observeControllerInstallLease(){
+ const dir=maint+'/leases/controller-install';
+ direct(dir,true);direct(dir+'/owner.json');
+ const state=maintenanceLockStatus(maint,'controller-install');
+ return summarizeControllerInstallLease({...state,ownerAlive:Number.isSafeInteger(state.ownerPid)?alive(state.ownerPid):null});
+}
 function ready(){
  const activeMarkers=findActiveIndependentCasTransitionMarkers();
- if(activeMarkers.length)fail('INSTALL_TRANSITION_OR_RECOVERY_ACTIVE',{activeMarkers});
+ if(activeMarkers.length){
+  let controllerInstallLease;
+  if(activeMarkers.includes('CONTROLLER_INSTALL_LEASE')){
+   try{controllerInstallLease=observeControllerInstallLease();}
+   catch{controllerInstallLease={state:'UNVERIFIED',ownerProcess:'UNKNOWN',recoveryMarker:'UNKNOWN'};}
+  }
+  fail('INSTALL_TRANSITION_OR_RECOVERY_ACTIVE',{activeMarkers,...(controllerInstallLease?{controllerInstallLease}:{})});
+ }
  for(const p of [home,control,maint])direct(p,true);
  direct(script);direct(install);direct(startup);
  const manifestBytes=fs.readFileSync(install),m=JSON.parse(manifestBytes.toString('utf8'));
@@ -363,5 +384,5 @@ export async function main(args=process.argv.slice(2)){
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
  try{const r=await main();console.log(JSON.stringify(r));if(!['PASS','PREPARED','UPGRADE_PREPARED'].includes(r.status))process.exitCode=1;}
- catch(e){console.log(JSON.stringify({status:'BLOCKED',code:e.code??'INSTALL_ENVIRONMENT_ERROR',...(Array.isArray(e.details?.activeMarkers)?{activeMarkers:e.details.activeMarkers}:{})}));process.exitCode=1;}
+ catch(e){console.log(JSON.stringify({status:'BLOCKED',code:e.code??'INSTALL_ENVIRONMENT_ERROR',...(Array.isArray(e.details?.activeMarkers)?{activeMarkers:e.details.activeMarkers}:{}),...(e.details?.controllerInstallLease?{controllerInstallLease:e.details.controllerInstallLease}:{})}));process.exitCode=1;}
 }

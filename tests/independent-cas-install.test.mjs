@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {validateInstallApproval,validateRemoteRefreshApproval,installSourceFiles,main,summarizeReadyPreimageDigests,findActiveIndependentCasTransitionMarkers,independentCasTransitionMarkers} from '../tools/independent-cas-install.mjs';
+import {validateInstallApproval,validateRemoteRefreshApproval,installSourceFiles,main,summarizeReadyPreimageDigests,findActiveIndependentCasTransitionMarkers,independentCasTransitionMarkers,summarizeControllerInstallLease} from '../tools/independent-cas-install.mjs';
 import {classifyPreflightOutcome,postOnceOrReconcile} from '../tools/independent-cas-refresh-preflight-report.mjs';
 const good=()=>({schema:'ZGMINI_INDEPENDENT_CAS_INSTALL_V1',approved:true,scope:'OPERATOR_WATCHDOG_CAS_READONLY_WITH_ONE_GUARDIAN_ROTATION',sourceSha:'a'.repeat(40),preimageManifestSha256:'b'.repeat(64),preimageSourceSha256:'c'.repeat(64),receiptPathAclSha256:'d'.repeat(64),requestId:'12345678-1234-4234-8234-123456789abc',files:Object.fromEntries(installSourceFiles.map(p=>[p,'e'.repeat(64)]))});
 test('ready preimage digests reuse the exact manifest and Watchdog byte snapshots',()=>{
@@ -237,6 +237,11 @@ test('refresh preflight uses the operating Runner only for local reads and hoste
  assert.match(hostedJob,/UNKNOWN_RECEIPT_DELIVERY_UNCONFIRMED/);
  assert.match(refreshWorkflowSource,/checkout_outcome: \$\{\{ steps\.checkout\.outcome \}\}/);
  assert.match(refreshWorkflowSource,/preflight_outcome: \$\{\{ steps\.preflight\.outcome \}\}/);
+ assert.match(refreshWorkflowSource,/ownerProcess/);
+ assert.match(refreshWorkflowSource,/recoveryMarker/);
+ assert.match(refreshReporterSource,/ownerProcess/);
+ assert.match(refreshReporterSource,/recoveryMarker/);
+ assert.doesNotMatch(refreshReporterSource,/ownerPid|nonce|absolutePath/);
  assert.match(refreshReporterSource,/status:'FAILED'/);
  assert.match(refreshReporterSource,/status:'UNKNOWN'/);
  assert.match(refreshReporterSource,/retryAuthorized:false/);
@@ -253,6 +258,29 @@ test('active CAS transition marker diagnostics return only fixed safe identifier
  assert.deepEqual(findActiveIndependentCasTransitionMarkers(file=>file.endsWith('/PAUSE')||file.endsWith('/DRAIN')),
   ['PAUSE','DRAIN']);
  assert.deepEqual(findActiveIndependentCasTransitionMarkers(()=>false),[]);
+});
+
+test('Controller install lease observation returns only bounded owner and recovery states',()=>{
+ assert.deepEqual(summarizeControllerInstallLease({held:true,ownerPid:123,ownerAlive:true,recoveryRequired:false}),
+  {state:'HELD',ownerProcess:'ALIVE',recoveryMarker:'ABSENT'});
+ assert.deepEqual(summarizeControllerInstallLease({held:true,ownerPid:123,ownerAlive:false,recoveryRequired:true}),
+  {state:'HELD',ownerProcess:'DEAD',recoveryMarker:'PRESENT'});
+ assert.deepEqual(summarizeControllerInstallLease({held:true,ownerPid:null,ownerAlive:null,recoveryRequired:null}),
+  {state:'OWNER_UNVERIFIED',ownerProcess:'UNKNOWN',recoveryMarker:'UNKNOWN'});
+ assert.deepEqual(summarizeControllerInstallLease({held:false}),
+  {state:'UNVERIFIED',ownerProcess:'UNKNOWN',recoveryMarker:'UNKNOWN'});
+});
+
+test('FAILED receipt preserves sanitized Controller lease state but no owner identity',()=>{
+ const base={jobResult:'failure',checkoutOutcome:'success',preflightOutcome:'failure',
+  payload:{status:'BLOCKED',code:'INSTALL_TRANSITION_OR_RECOVERY_ACTIVE',
+   activeMarkers:['CONTROLLER_INSTALL_LEASE'],
+   controllerInstallLease:{state:'HELD',ownerProcess:'DEAD',recoveryMarker:'PRESENT'}}};
+ assert.deepEqual(classifyPreflightOutcome(base),{
+  status:'FAILED',code:'INSTALL_TRANSITION_OR_RECOVERY_ACTIVE',activeMarkers:['CONTROLLER_INSTALL_LEASE'],
+  controllerInstallLease:{state:'HELD',ownerProcess:'DEAD',recoveryMarker:'PRESENT'}});
+ assert.equal(classifyPreflightOutcome({...base,payload:{...base.payload,
+  controllerInstallLease:{state:'HELD',ownerProcess:'123',recoveryMarker:'PRESENT'}}}).controllerInstallLease,undefined);
 });
 
 test('FAILED preflight receipt preserves only allowlisted active marker IDs',()=>{
