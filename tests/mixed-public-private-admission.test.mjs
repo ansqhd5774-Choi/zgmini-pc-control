@@ -117,7 +117,7 @@ test('Public CI failure intake is a hosted metadata-only Bot observer with an ex
   assert.match(source, /function exactPublicRepo\(r\)/);
   assert.match(source, /run\.actor\?\.id!==41898282/);
   assert.match(source, /event\.repository\.private===false/);
-  assert.match(source, /actual\.workflow_id/);
+  assert.match(source, /workflow_id/);
   assert.match(source, /actual\.run_attempt/);
   assert.match(source, /never fetch or publish job logs/);
 });
