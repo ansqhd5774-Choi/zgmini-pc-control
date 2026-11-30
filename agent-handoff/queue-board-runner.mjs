@@ -37,10 +37,15 @@ export function validatePublicOwnerProvenance(event,env){
       run?.head_repository?.owner?.id!==327938088||
       run?.head_branch!=='main')
       fail('PUBLIC_OWNER_RUN_PROVENANCE_STOP');
-  }else if(env.GITHUB_EVENT_NAME==='issues'||env.GITHUB_EVENT_NAME==='issue_comment'){
+  }else if(env.GITHUB_EVENT_NAME==='issues'){
     if(sender?.login!==HANDOFF_OWNER||sender?.id!==327938088||
       event.issue?.user?.login!==HANDOFF_OWNER||event.issue?.user?.id!==327938088)
       fail('PUBLIC_OWNER_ISSUE_PROVENANCE_STOP');
+  }else if(env.GITHUB_EVENT_NAME==='issue_comment'){
+    // Owner comments on bot-created handoff Issues are valid; authenticate
+    // the comment author, not the original Issue author.
+    if(sender?.login!==HANDOFF_OWNER||sender?.id!==327938088)
+      fail('PUBLIC_OWNER_COMMENT_PROVENANCE_STOP');
   }else if(env.GITHUB_EVENT_NAME!=='schedule'){
     fail('PUBLIC_OWNER_EVENT_TYPE_STOP');
   }
