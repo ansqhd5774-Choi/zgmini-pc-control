@@ -72,9 +72,9 @@ test('every remaining Private-only Job has an explicit source-grounded dispositi
 
   assert.equal(fixture.schema, 'ZGMINI_PUBLIC_MIGRATION_PRIVATE_JOB_DISPOSITION_V1');
   assert.deepEqual(fixture.baseline, {
-    workflowFiles: 82, topLevelJobs: 102, privateTrueOccurrences: 55,
+    workflowFiles: 81, topLevelJobs: 101, privateTrueOccurrences: 55,
     affectedJobs: 51, privateOnlyJobs: 16, hybridPrivatePublicJobs: 35,
-    publicGuardJobs: 32, noPrivatePredicateJobs: 19, selfHostedJobs: 54
+    publicGuardJobs: 31, noPrivatePredicateJobs: 19, selfHostedJobs: 54
   });
   assert.deepEqual(declared, actual);
   assert.equal(new Set(declared).size, declared.length);
@@ -137,9 +137,9 @@ test('current Main migration baseline includes every workflow and every top-leve
       row.privacyClass === 'no-private-predicate').length
   };
   console.log('PUBLIC_MIGRATION_JOB_INVENTORY=' + JSON.stringify({summary, inventory}));
-  assert.equal(names.length, 82, 'current Main workflow file count changed; re-audit all current workflows');
-  assert.equal(inventory.length, 102, 'current Main top-level Job count changed; re-audit all current Jobs');
-  assert.equal(summary.publicGuardJobs, 32, 'Public-only guard count changed; review the full inventory');
+  assert.equal(names.length, 81, 'current Main workflow file count changed; re-audit all current workflows');
+  assert.equal(inventory.length, 101, 'current Main top-level Job count changed; re-audit all current Jobs');
+  assert.equal(summary.publicGuardJobs, 31, 'Public-only guard count changed; review the full inventory');
   assert.equal(summary.noPrivatePredicateJobs, 19, 'no-Private-predicate count changed; review the full inventory');
   assert.equal(summary.selfHostedJobs, 54, 'self-hosted Job count changed; review the full inventory');
   assert.ok(names.length > 0 && names.every(name=>parseJobBlocks(read(name),name).length>0), 'every actual workflow must have parsed Jobs');
@@ -190,7 +190,7 @@ test('development admission matrix matches every current Main workflow Job', () 
   }
   const result = { workflowFiles: names.length, jobs: inventory.length, matrixRows: lines.length, duplicate, missing, extra, mismatches };
   console.log('DEVELOPMENT_ADMISSION_MATRIX_AUDIT=' + JSON.stringify(result));
-  assert.equal(lines.length, 102, 'canonical Main matrix must contain one row per current Job');
+  assert.equal(lines.length, 101, 'canonical Main matrix must contain one row per current Job');
   assert.deepEqual(duplicate, [], 'matrix Job entries must be unique');
   assert.deepEqual(missing, [], 'every current Main Job must have a matrix row');
   assert.deepEqual(extra, [], 'matrix must not contain retired or unknown Job rows');
