@@ -35,7 +35,7 @@ A read-only observation is not a recovery authorization. In particular:
 
 A future installed-state reconciliation requires exact owner/marker/ledger lineage, dead original owner, original backlog reconciliation, byte-verified snapshot and current Controller, unchanged or separately approved protected state, active Workflow, healthy Supervisor and six verified operating Runners, plus the exact historical postcheck evidence. The original #4938 ledger and historical postcheck result remain UNKNOWN even if a later recovery receipt proves the installed runtime is reconciled.
 
-No installed-reconciliation approval manifest or #4938 allowlist entry is created by this diagnostic change. Any recovery write must use a separately committed exact-scope approval and a fixed reviewed recovery implementation.
+The fixed installed-recovery tool now has an exact #4938 case and a separate proof checker for the verified #4997 operating receipt. This only makes the existing `reconcile-installed` path capable of validating the exact #4938 evidence; it does not grant recovery authority. The #4938 `.installed.json` approval manifest has not been created or approved. Any recovery write still requires a separately committed exact-scope approval with the live seven-file CAS and the fixed proof, then the native independent Windows operator check. GitHub Actions/Runner cannot substitute for that operator.
 
 ## Expected receipt
 
