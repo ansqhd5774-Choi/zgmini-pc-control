@@ -36,10 +36,20 @@ const exactKeys = (obj, keys) => obj && typeof obj === 'object' &&
 
 export function assertCompletedWriterBEvent(event) {
   const run = event?.workflow_run;
+  const privateRepository = event?.repository?.private === true;
+  const publicOwnerRun = event?.repository?.private === false &&
+      event.repository?.id === 1442936296 &&
+      event.repository?.owner?.id === 327938088 &&
+      run?.workflow_id === 409924452 &&
+      run?.head_branch === 'main' &&
+      run?.actor?.id === 327938088 &&
+      run?.head_repository?.id === 1442936296 &&
+      run?.head_repository?.owner?.id === 327938088;
   if (event?.action !== 'completed' || event.repository?.full_name !== REPO ||
-      event.repository.private !== true || run?.name !== WORKFLOW ||
+      !(privateRepository || publicOwnerRun) || run?.name !== WORKFLOW ||
       run.event !== 'issues' || run.actor?.login !== OWNER ||
       run.head_repository?.full_name !== REPO ||
+      run.workflow_id !== 409924452 ||
       !isIssue(run.id) || run.run_attempt !== 1 ||
       !SHA40.test(run.head_sha ?? '') ||
       typeof run.head_branch !== 'string' || run.head_branch !== 'main' ||
