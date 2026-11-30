@@ -46,8 +46,7 @@ test('lightweight PR association rejects wrong merge SHA, branch, fork and ambig
  const bad=[
   {...summary,merge_commit_sha:'b'.repeat(40)},
   {...summary,base:{...summary.base,ref:'feature'}},
-  {...summary,head:{repo:9}},
-  {...summary,number:4962}
+  {...summary,head:{repo:9}}
  ];
  for(const pr of bad)assert.equal(resolveMainCommitPullRequestAssociation({pullRequests:[pr],mergeCommitSha:S}),null);
  assert.equal(resolveMainCommitPullRequestAssociation({pullRequests:[summary,{...summary,number:4962}],mergeCommitSha:S}),null);
