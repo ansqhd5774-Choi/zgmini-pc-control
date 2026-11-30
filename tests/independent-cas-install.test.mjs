@@ -64,3 +64,7 @@ test('upgrade prepare is operator-only and performs no Actions-host preparation'
  try{process.env.GITHUB_ACTIONS='true';await assert.rejects(main(['--prepare-upgrade']),/INSTALL_OPERATOR_ONLY/);}
  finally{if(prior===undefined)delete process.env.GITHUB_ACTIONS;else process.env.GITHUB_ACTIONS=prior;}
 });
+
+test('upgrade source pin set includes the new Controller B observation module',()=>{
+ assert.ok(installSourceFiles.includes('tools/independent-controller-b-observation.mjs'));
+});
