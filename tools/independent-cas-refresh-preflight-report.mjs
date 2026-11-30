@@ -35,13 +35,50 @@ export function validateEvent(event){
  let request;try{request=JSON.parse(raw);}catch{fail('REFRESH_PREFLIGHT_REQUEST_INVALID');}
  if(raw!==JSON.stringify(request)||!exact(request,['schema','operation','requestId'])||
   request.schema!=='ZGMINI_INDEPENDENT_CAS_REFRESH_PREFLIGHT_V1'||
-  request.operation!=='writer-bundle-refresh-preimage-readonly'||
+  !['writer-bundle-refresh-preimage-readonly','independent-cas-read-only-observation'].includes(request.operation)||
   !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(request.requestId??'')||
   !Number.isSafeInteger(event.issue.number)||event.issue.number<1)
   fail('REFRESH_PREFLIGHT_REQUEST_INVALID');
  return request;
 }
 export function validateResult(result,request,event){
+ if(request?.operation==='independent-cas-read-only-observation'){
+  const keys=['schema','status','observationOnly','executionAuthorized','installationAuthorized',
+   'activeMarkers','controllerInstallLease','files','checks','expectedRunnerName','preflightRequestId','preflightIssueNumber'];
+  const markerIds=new Set(independentCasTransitionMarkers.map(x=>x.id));
+  const lease=result?.controllerInstallLease;
+  const fileSafe=value=>value&&(
+   (value.status==='READ'&&exact(value,['status','sha256','size'])&&
+    /^[a-f0-9]{64}$/.test(value.sha256??'')&&Number.isSafeInteger(value.size)&&value.size>0&&value.size<=1048576)||
+   (value.status==='UNAVAILABLE'&&exact(value,['status','code'])&&/^[A-Z][A-Z0-9_]{2,100}$/.test(value.code??'')));
+  const files=result?.files,checks=result?.checks;
+  const checkKeys=['manifestReadable','watchdogReadable','startupReadable','bundleReadable',
+   'watchdogMatchesManifest','startupMatchesManifest','bundleMatchesManifest','receiptAclMatchesManifest'];
+  if(!exact(result,keys)||result.schema!=='ZGMINI_INDEPENDENT_CAS_READ_ONLY_OBSERVATION_V1'||
+   !['COMPLETE','INCOMPLETE'].includes(result.status)||result.observationOnly!==true||
+   result.executionAuthorized!==false||result.installationAuthorized!==false||
+   !Array.isArray(result.activeMarkers)||result.activeMarkers.length>7||
+   new Set(result.activeMarkers).size!==result.activeMarkers.length||
+   !result.activeMarkers.every(x=>markerIds.has(x))||
+   !lease||!exact(lease,['state','ownerProcess','recoveryMarker'])||
+   !['ABSENT','HELD','OWNER_UNVERIFIED','UNVERIFIED'].includes(lease.state)||
+   !['ALIVE','DEAD','UNKNOWN'].includes(lease.ownerProcess)||
+   !['PRESENT','ABSENT','UNKNOWN'].includes(lease.recoveryMarker)||
+   !files||!exact(files,['manifest','watchdog','startup','bundle','receiptAcl'])||
+   !fileSafe(files.manifest)||!fileSafe(files.watchdog)||!fileSafe(files.startup)||
+   !files.bundle||typeof files.bundle!=='object'||Array.isArray(files.bundle)||
+   Object.keys(files.bundle).length!==independentCasFiles.length||
+   !independentCasFiles.every(p=>Object.hasOwn(files.bundle,p)&&fileSafe(files.bundle[p]))||
+   !((files.receiptAcl?.status==='OBSERVED'&&exact(files.receiptAcl,['status','sha256'])&&
+    /^[a-f0-9]{64}$/.test(files.receiptAcl.sha256??''))||
+    (files.receiptAcl?.status==='UNAVAILABLE'&&exact(files.receiptAcl,['status'])))||
+   !checks||!exact(checks,checkKeys)||!checkKeys.every(k=>typeof checks[k]==='boolean')||
+   (result.status==='COMPLETE')!==checkKeys.every(k=>checks[k])||
+   !/^zgmini-pc-0[1-6]$/.test(result.expectedRunnerName??'')||
+   result.preflightRequestId!==request.requestId||result.preflightIssueNumber!==event.issue.number)
+   fail('READ_ONLY_OBSERVATION_RESULT_INVALID');
+  return result;
+ }
  const keys=['status','mode','receiptPathAclSha256','preimageManifestSha256','preimageSourceSha256',
   'preimageBundleManifestSha256','preimageBundleFiles','installedModuleCount','expectedRunnerName',
   'preflightRequestId','preflightIssueNumber','sourceSha','expectedNewModules','newModulePresent','aclWrites'];
@@ -65,6 +102,10 @@ export function classifyPreflightOutcome({jobResult,checkoutOutcome,preflightOut
  const safeCode=/^[A-Z0-9_]{1,80}$/;
  if(jobResult==='success'&&payload?.status==='UPGRADE_PREPARED')
   return Object.freeze({status:'PASS',code:'PREIMAGE_VERIFIED'});
+ if(jobResult==='success'&&payload?.schema==='ZGMINI_INDEPENDENT_CAS_READ_ONLY_OBSERVATION_V1'&&
+  ['COMPLETE','INCOMPLETE'].includes(payload.status))
+  return Object.freeze({status:'OBSERVED',code:payload.status==='COMPLETE'
+   ?'READ_ONLY_OBSERVATION_COMPLETE':'READ_ONLY_OBSERVATION_INCOMPLETE'});
  if(preflightOutcome==='failure'&&payload?.status==='BLOCKED'&&safeCode.test(payload.code??'')){
   const allowed=new Set(independentCasTransitionMarkers.map(x=>x.id));
   const a=Array.isArray(payload.activeMarkers)&&payload.activeMarkers.length<=7&&
@@ -110,7 +151,20 @@ async function main(){
  });
  const marker='<!-- independent-cas-refresh-preflight:'+request.requestId+' -->';
  let safe,body;
- if(outcome.status==='PASS'){
+ if(outcome.status==='OBSERVED'){
+  const checked=validateResult(payload,request,event);
+  safe={
+   schema:'ZGMINI_INDEPENDENT_CAS_READ_ONLY_OBSERVATION_V1',
+   requestId:request.requestId,issueNumber:event.issue.number,status:checked.status,
+   runnerName:checked.expectedRunnerName,observationOnly:true,
+   activeMarkers:checked.activeMarkers,controllerInstallLease:checked.controllerInstallLease,
+   files:checked.files,checks:checked.checks,
+   executionAuthorized:false,installationAuthorized:false
+  };
+  body=[marker,'Independent operational Runner read-only observation — '+checked.status,
+   'This receipt contains diagnostic observations only. It grants no installation, execution, or Writer authorization.',
+   JSON.stringify(safe,null,2)].join(String.fromCharCode(10));
+ }else if(outcome.status==='PASS'){
   const checked=validateResult(payload,request,event);
   const repoRoot=path.dirname(path.dirname(fileURLToPath(import.meta.url)));
   const head=execFileSync('git',['rev-parse','HEAD'],{cwd:repoRoot,encoding:'utf8',
