@@ -111,11 +111,11 @@ test('bundle refresh fails closed on module drift, install drift, watchdog drift
  const f=makeRefreshFixture(t);
  const target=path.join(f.root,independentCasFiles[4]);fs.writeFileSync(target,'drifted');
  assert.equal(observeIndependentWriterBundleRefresh({root:f.root,watchdogRoot:f.watchdogRoot,policy:f.policy,readAcl:f.readAcl}).status,'UNKNOWN');
- const g=makeRefreshFixture(t);fs.appendFileSync(path.join(g.root,'watchdog','INSTALL.json'),'not-json');
+ const g=makeRefreshFixture(t);fs.appendFileSync(path.join(g.watchdogRoot,'INSTALL.json'),'not-json');
  assert.equal(observeIndependentWriterBundleRefresh({root:g.root,watchdogRoot:g.watchdogRoot,policy:g.policy,readAcl:g.readAcl}).status,'UNKNOWN');
- const h=makeRefreshFixture(t);fs.appendFileSync(path.join(h.root,'watchdog','runner-watchdog.mjs'),' ');
+ const h=makeRefreshFixture(t);fs.appendFileSync(path.join(h.watchdogRoot,'runner-watchdog.mjs'),' ');
  assert.equal(observeIndependentWriterBundleRefresh({root:h.root,watchdogRoot:h.watchdogRoot,policy:h.policy,readAcl:h.readAcl}).status,'UNKNOWN');
- const k=makeRefreshFixture(t);assert.equal(observeIndependentWriterBundleRefresh({root:k.root,policy:k.policy,readAcl:()=>({status:'OBSERVED',sha256:'d'.repeat(64)})}).status,'UNKNOWN');
+ const k=makeRefreshFixture(t);assert.equal(observeIndependentWriterBundleRefresh({root:k.root,watchdogRoot:k.watchdogRoot,policy:k.policy,readAcl:()=>({status:'OBSERVED',sha256:'d'.repeat(64)})}).status,'UNKNOWN');
 });
 test('refresh receipt is strict, sanitized and never carries installation authorization',t=>{
  const f=makeRefreshFixture(t),observedRefresh=observeIndependentWriterBundleRefresh({root:f.root,watchdogRoot:f.watchdogRoot,policy:f.policy,readAcl:f.readAcl});
