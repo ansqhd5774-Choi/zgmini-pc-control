@@ -3,7 +3,8 @@ export function validateRemoteRefreshBinding({request,approval,runnerName,source
  const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
  const sha=/^[a-f0-9]{40}$/;
  const digest=/^[a-f0-9]{64}$/;
- if(!request||!approval||Object.keys(request).length!==5||
+ if(!request||typeof request!=='object'||Array.isArray(request)||!approval||typeof approval!=='object'||Array.isArray(approval)||Object.keys(request).length!==5||
+ !['schema','operation','requestId','sourceSha','runnerName'].every(k=>Object.hasOwn(request,k))||
  request.schema!=='ZGMINI_INDEPENDENT_CAS_REMOTE_REFRESH_V1'||
  request.operation!=='writer-bundle-refresh'||
  !uuid.test(request.requestId??'')||
