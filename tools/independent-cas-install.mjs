@@ -276,9 +276,9 @@ export function validateRefreshPreflightEvent({event,env}={}){
   if(raw!==JSON.stringify(request)||Object.keys(request).length!==3||
    !['schema','operation','requestId'].every(k=>Object.hasOwn(request,k))||
    request.schema!=='ZGMINI_INDEPENDENT_CAS_REFRESH_PREFLIGHT_V1'||
-   request.operation!=='writer-bundle-refresh-preimage-readonly'||
-   !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(request.requestId??''))return null;
-  return Object.freeze({requestId:request.requestId,issueNumber:event.issue.number,runnerName:env.RUNNER_NAME});
+   !['writer-bundle-refresh-preimage-readonly','independent-cas-read-only-observation'].includes(request.operation)||
+   !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89a-f0-9]{3}-[a-f0-9]{12}$/.test(request.requestId??''))return null;
+  return Object.freeze({operation:request.operation,requestId:request.requestId,issueNumber:event.issue.number,runnerName:env.RUNNER_NAME});
  }catch{return null;}
 }
 export function validateInstallApproval(a){
@@ -316,12 +316,19 @@ export function activationReady(status,pid,underLease,isAlive=alive,now=Date.now
 export async function main(args=process.argv.slice(2)){
  const operatorSession=process.platform==='win32'&&!process.env.GITHUB_ACTIONS&&!process.env.RUNNER_NAME;
  let preflightContext=null;
- if(process.platform==='win32'&&args.length===1&&args[0]==='--prepare-writer-refresh'&&process.env.GITHUB_ACTIONS==='true'){
+ if(process.platform==='win32'&&args.length===1&&['--prepare-writer-refresh','--observe'].includes(args[0])&&process.env.GITHUB_ACTIONS==='true'){
   try{preflightContext=validateRefreshPreflightEvent({event:load(process.env.GITHUB_EVENT_PATH),env:process.env});}catch{}
  }
  need(process.platform==='win32'&&(operatorSession||preflightContext!==null),'INSTALL_OPERATOR_ONLY');
  need(git(['remote','get-url','origin']).toString().trim().replace(/\.git$/,'')==='https://github.com/ansqhd5774-Choi/zgmini-pc-control','INSTALL_REPO_MISMATCH');
- if(args.length===1&&args[0]==='--observe')return observeReadOnly();
+ if(args.length===1&&args[0]==='--observe'){
+  need(operatorSession||preflightContext?.operation==='independent-cas-read-only-observation','INSTALL_OPERATOR_ONLY');
+  const observation=observeReadOnly();
+  return preflightContext?{...observation,expectedRunnerName:preflightContext.runnerName,
+   preflightRequestId:preflightContext.requestId,preflightIssueNumber:preflightContext.issueNumber}:observation;
+ }
+ if(args.length===1&&args[0]==='--prepare-writer-refresh')
+  need(operatorSession||preflightContext?.operation==='writer-bundle-refresh-preimage-readonly','INSTALL_OPERATOR_ONLY');
  if(args.length===1&&args[0]==='--prepare'){
   const state=ready();
   for(const p of [control+'/tools',receipts]){if(!fs.existsSync(p))fs.mkdirSync(p);direct(p,true);}
