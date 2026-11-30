@@ -22,8 +22,8 @@ jobs:
       (github.event.action == 'opened' ||
        (github.event.action == 'labeled' && github.event.label.name == 'agent-handoff')) &&
       github.repository == 'ansqhd5774-Choi/zgmini-pc-control' &&
-      (github.event.repository.private == true || (github.event.repository.private == false && github.event.repository.id == 1442936296 && github.event.repository.owner.id == 327938088 && github.actor == 'ansqhd5774-Choi')) &&
-      github.actor == 'ansqhd5774-Choi' &&
+      (github.event.repository.private == true || (github.event.repository.private == false && github.event.repository.id == 1442936296 && github.event.repository.owner.id == 327938088 && github.actor == 'ansqhd5774-Choi' && github.actor_id == 327938088)) &&
+      github.actor == 'ansqhd5774-Choi' && github.actor_id == 327938088 &&
       (github.event.repository.private == true || github.event.issue.user.id == 327938088) &&
       contains(github.event.issue.labels.*.name, 'agent-handoff') &&
       vars.ZGMINI_AGENT_HANDOFF_ENABLED == 'true'
@@ -65,8 +65,8 @@ jobs:
     if: >-
       github.event_name == 'issue_comment' &&
       github.repository == 'ansqhd5774-Choi/zgmini-pc-control' &&
-      (github.event.repository.private == true || (github.event.repository.private == false && github.event.repository.id == 1442936296 && github.event.repository.owner.id == 327938088 && github.actor == 'ansqhd5774-Choi')) &&
-      github.actor == 'ansqhd5774-Choi' &&
+      (github.event.repository.private == true || (github.event.repository.private == false && github.event.repository.id == 1442936296 && github.event.repository.owner.id == 327938088 && github.actor == 'ansqhd5774-Choi' && github.actor_id == 327938088)) &&
+      github.actor == 'ansqhd5774-Choi' && github.actor_id == 327938088 &&
       github.event.issue.pull_request == null &&
       (github.event.repository.private == true || github.event.issue.user.id == 327938088) &&
       contains(github.event.issue.labels.*.name, 'agent-handoff') &&
@@ -110,8 +110,8 @@ jobs:
     if: >-
       github.event_name == 'issue_comment' &&
       github.repository == 'ansqhd5774-Choi/zgmini-pc-control' &&
-      (github.event.repository.private == true || (github.event.repository.private == false && github.event.repository.id == 1442936296 && github.event.repository.owner.id == 327938088 && github.actor == 'ansqhd5774-Choi')) &&
-      github.actor == 'ansqhd5774-Choi' &&
+      (github.event.repository.private == true || (github.event.repository.private == false && github.event.repository.id == 1442936296 && github.event.repository.owner.id == 327938088 && github.actor == 'ansqhd5774-Choi' && github.actor_id == 327938088)) &&
+      github.actor == 'ansqhd5774-Choi' && github.actor_id == 327938088 &&
       github.event.issue.pull_request == null &&
       (github.event.repository.private == true || github.event.issue.user.id == 327938088) &&
       contains(github.event.issue.labels.*.name, 'agent-handoff') &&
@@ -154,10 +154,10 @@ jobs:
        (needs.record-verified-return.result == 'success' && needs.record-verified-return.outputs.selection_reused != 'true') ||
        (needs.record-work-progress.result == 'success' && needs.record-work-progress.outputs.selection_reused != 'true')) &&
       github.repository == 'ansqhd5774-Choi/zgmini-pc-control' &&
-      (github.event.repository.private == true || (github.event.repository.private == false && github.event.repository.id == 1442936296 && github.event.repository.owner.id == 327938088 && github.actor == 'ansqhd5774-Choi')) &&
+      (github.event.repository.private == true || (github.event.repository.private == false && github.event.repository.id == 1442936296 && github.event.repository.owner.id == 327938088 && github.actor == 'ansqhd5774-Choi' && github.actor_id == 327938088)) &&
       vars.ZGMINI_AGENT_HANDOFF_ENABLED == 'true' &&
       github.ref == 'refs/heads/main' &&
-      github.actor == 'ansqhd5774-Choi'
+      github.actor == 'ansqhd5774-Choi' && github.actor_id == 327938088
     permissions:
       contents: read
       issues: write
@@ -195,9 +195,9 @@ jobs:
          (needs.record-verified-return.result != 'success' || needs.record-verified-return.outputs.selection_reused == 'true') &&
          (needs.record-work-progress.result != 'success' || needs.record-work-progress.outputs.selection_reused == 'true'))) &&
       github.repository == 'ansqhd5774-Choi/zgmini-pc-control' &&
-      (github.event.repository.private == true || (github.event.repository.private == false && github.event.repository.id == 1442936296 && github.event.repository.owner.id == 327938088 && github.actor == 'ansqhd5774-Choi')) &&
+      (github.event.repository.private == true || (github.event.repository.private == false && github.event.repository.id == 1442936296 && github.event.repository.owner.id == 327938088 && github.actor == 'ansqhd5774-Choi' && github.actor_id == 327938088)) &&
       vars.ZGMINI_AGENT_HANDOFF_ENABLED == 'true' &&
-      github.actor == 'ansqhd5774-Choi' &&
+      github.actor == 'ansqhd5774-Choi' && github.actor_id == 327938088 &&
       github.ref == 'refs/heads/main'
     permissions:
       contents: read
