@@ -6,7 +6,7 @@ Repository: `ansqhd5774-Choi/zgmini-pc-control` (Public)
 
 ## Scope and result
 
-This review examines the 35 mixed Private/Public Jobs and the 16 Private-only Jobs in the current 80-workflow / 99-Job inventory. It asks whether each gate blocks ordinary source development, whether its Public branch is protected by equivalent identity/provenance validation, and whether a Private-only restriction protects a specific privileged or sensitive operation.
+This review examines the 35 mixed Private/Public Jobs and the 16 Private-only Jobs in the current 80-workflow / 100-Job inventory. It asks whether each gate blocks ordinary source development, whether its Public branch is protected by equivalent identity/provenance validation, and whether a Private-only restriction protects a specific privileged or sensitive operation.
 
 **Result:** no confirmed mixed Job acts as a global prerequisite for ordinary source development or standard GitHub-hosted source CI. The mixed Public paths are generally scoped Owner diagnostics, failure intake, or fixed/approved one-shot operations. The 16 Private-only Jobs protect host-local observers, sensitive evidence, or privileged B effects. Do not remove those restrictions in bulk.
 
@@ -115,9 +115,11 @@ No mixed Job reviewed here was identified as a global general-development gate. 
 
 ## F. Current Main re-audit — 2026-12-01
 
-Exact current Main baseline: `0e23591e01037a0a6a5e3806c2589ada1b5e717a`.
+Exact current Main baseline: `821d1bd8ba0c323dda67f2346d1f662f01d33772`.
 
-- Workflow files / top-level Jobs: **80 / 99**.
+- Workflow files / top-level Jobs: **80 / 100**.
+- Public-only guard Jobs: **31**; Jobs without either Private predicate: **18**.
+- Total Jobs without `repository.private == true`: **49**.
 - Jobs with `repository.private == true`: **51**, of which **35 Mixed** and **16 Private-only**.
 - Private predicate occurrences: **55** across **39** workflow files.
 - Mixed Jobs: **34 self-hosted Windows jobs** and **1 GitHub-hosted Ubuntu job**.
@@ -139,6 +141,10 @@ These two Jobs change the inventory denominator, not the existing Private-only o
 ### Read-only PC work versus repository writes
 
 “Read-only” in these workflows describes the operating-PC/data effect, not zero writes to GitHub. The host inventory, volume identity and process inventory paths use `uploadResultPairAtomic` to create a sanitized JSON/TXT evidence pair in the repository and may post a bounded Issue comment. This explains their explicit `contents: write` / `issues: write` permissions. Their PC effect counters remain `operationalWrites=0`, `providerCalls=0`, `d1Writes=0`; this is not a claim that the GitHub evidence publication is write-free. Preserve the distinction in future reports and permission reviews.
+
+### P3 — Intake completion observer admission
+
+PR #4949 adds workflow-level filters for `workflow_run.pull_requests[0]`: the associated PR must target `main`, and both base and head repositories must have the fixed control-repository ID. This prevents reverse Main-to-role-branch PRs from invoking a verifier that intentionally accepts only Main-target PRs. The Node observer retains its independent exact PR/head-SHA/base-SHA/workflow-blob/artifact validation and remains read-only/non-authorizing. Exact-head negative-contract, inventory, Intake and lifecycle CI all passed (4/4); PR #4949 merged as `821d1bd8ba0c323dda67f2346d1f662f01d33772`.
 
 ### P2 negative-contract coverage
 
