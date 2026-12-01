@@ -451,18 +451,18 @@ test('generic installed recovery derives original request from immutable V2 mani
  await f.agent.pollOnce();
  assert.equal(f.stats.recoveries,1);
 });
-test('generic recovery refuses fabricated fixed-case manifest or changed identity before effect',async t=>{
+test('generic recovery rejects malformed or untrusted immutable specification at preparation',()=>{
  for(const mutate of [
   x=>({...x,sourceSha:'0'.repeat(39)}),
   x=>({...x,proof:{...x.proof,kind:'COMMAND'}}),
   x=>({...x,postcheck:{...x.postcheck,sourceBranch:'../bad path'}}),
-  x=>({...x,casDigests:{...x.casDigests,ownerSha256:undefined}}),
- ]){
-  await t.test('invalid generic spec',async sub=>{
-   const f=setup(sub,{which:'generic',approvalMutation:mutate});
-   const result=await f.agent.pollOnce();
-   assert.equal(result[0].status,'BLOCKED',JSON.stringify(result));
-   assert.equal(f.stats.recoveries,0);
-  });
- }
+ ])assert.throws(()=>prepareInstalledRecoveryRequest(approved(mutate,'generic')));
+});
+test('generic recovery rejects missing CAS before effect claim',async t=>{
+ const f=setup(t,{which:'generic',
+  approvalMutation:x=>({...x,casDigests:{...x.casDigests,ownerSha256:undefined}})});
+ const result=await f.agent.pollOnce();
+ assert.equal(result[0].status,'BLOCKED',JSON.stringify(result));
+ assert.equal(result[0].code,'INSTALLED_RECOVERY_APPROVAL_SCOPE_INVALID');
+ assert.equal(f.stats.recoveries,0);
 });
