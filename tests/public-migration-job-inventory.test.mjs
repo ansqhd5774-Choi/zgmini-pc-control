@@ -723,3 +723,52 @@ test('five ER1 November single-purpose PC workflows use ten immutable Node24 che
       assert.ok(!yml.includes(forbidden),filename+' unexpected trigger '+forbidden);
   }
 });
+
+test('Inflation19 and Watchdog jobs pin Node24 checkout without broadening effect or admission', () => {
+  const contracts = [
+    ['pc-watchdog-guardian-activate-once.yml','guardian-watchdog-activation-b:','zgmini-watchdog-b-one-at-a-time','pc-watchdog-guardian-activate',true],
+    ['pc-watchdog-b-upgrade-once.yml','watchdog-b-approved-only:','zgmini-watchdog-b-one-at-a-time','pc-watchdog-b-upgrade',true],
+    ['pc-inflation-19-inventory-b-once.yml','inflation19:','zgmini-inflation19-private-inventory','pc-inflation-19-inventory-readonly-once',false],
+    ['pc-inflation19-writer-source-a.yml','read-only-source-identity:','inflation19-writer-source-a-single-lane','pc-inflation19-writer-source-inventory-a',false],
+    ['pc-inflation-official-manual-b-once.yml','inflation-official-manual-b:','zgmini-writer-source-b-one-at-a-time','pc-inflation-official-manual-once',true],
+  ];
+  for (const [file,job,group,title,privateOnly] of contracts) {
+    const yml = read(file);
+    assert.equal(yml.split('actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1').length - 1,1,file);
+    assert.ok(!yml.includes('actions/checkout@11d5960a326750d5838078e36cf38b85af677262'),file);
+    for (const required of [
+      'types: [opened]',job,'group: '+group,'cancel-in-progress: false',
+      'github.event.repository.private == true',
+      "github.actor == 'ansqhd5774-Choi'",
+      "github.event.issue.title == '"+title+"'",
+      'runs-on: [self-hosted, Windows, X64, zgmini-pc-control]',
+      'ref: ${{ github.sha }}',
+      'persist-credentials: false',
+      'issues: write'
+    ]) assert.ok(yml.includes(required),file+' contract missing '+required);
+    if (privateOnly) {
+      assert.ok(!yml.includes('github.event.repository.private == false'),file+' private-only widened');
+      assert.ok(yml.includes('github.run_attempt == 1'),file+' one-shot attempt removed');
+    } else {
+      for (const required of [
+        'github.event.repository.private == false',
+        'github.event.repository.id == 1442936296',
+        'github.event.repository.owner.id == 327938088',
+        "github.ref == 'refs/heads/main'"
+      ]) assert.ok(yml.includes(required),file+' public identity missing '+required);
+    }
+    for (const forbidden of ['workflow_dispatch:','pull_request:','schedule:'])
+      assert.ok(!yml.includes(forbidden),file+' trigger expanded '+forbidden);
+  }
+  const guardian = read(contracts[0][0]);
+  const upgrade = read(contracts[1][0]);
+  assert.ok(guardian.includes('watchdog-b\\guardian-activation.mjs'));
+  assert.ok(upgrade.includes('watchdog-b\\upgrade.mjs'));
+  assert.ok(upgrade.includes('pc-watchdog-protected-drift-readonly'));
+  assert.ok(upgrade.includes('pc-watchdog-activation-first-fail-readonly'));
+  assert.ok(upgrade.includes('pc-watchdog-handoff-status-readonly'));
+  const manual = read(contracts[4][0]);
+  assert.ok(manual.includes("vars.ZGMINI_INFLATION_MANUAL_B_ENABLED == 'true'"));
+  assert.ok(manual.includes('queue: max'));
+  assert.ok(manual.includes('inflation-manual-b\\windows-adapter.mjs'));
+});
