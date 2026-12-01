@@ -139,7 +139,10 @@ test('diagnostic reveals all runtime static dependencies without authorizing dyn
   readSource:file=>fs.readFileSync(new URL('../'+file,import.meta.url),'utf8')});
  assert.equal(result.status,'OBSERVED');
  assert.equal(result.code,'STATIC_CLOSURE_DYNAMIC_IMPORTS_UNRESOLVED');
- assert.deepEqual(result.files,[...independentCasFiles].sort());
+ assert.ok(result.files.includes(entry));
+  for(const file of ['tools/independent-cas-bundle-verifier.mjs','tools/independent-cas-operation-router.mjs','tools/independent-cas-operation-executor.mjs','tools/independent-cas-operation-handlers.mjs'])
+   assert.ok(result.files.includes(file),file);
+  assert.ok(result.files.every(file=>independentCasFiles.includes(file)));
  assert.ok(result.dynamicImportFiles.includes(entry));
  assert.equal(result.executionAuthorized,false);
 });

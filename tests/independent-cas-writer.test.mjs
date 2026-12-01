@@ -43,14 +43,14 @@ test('only Writer terminal receipts can carry the strict projection',()=>{
  assert.ok(makeIndependentCasReceipt(input));assert.equal(makeIndependentCasReceipt({...input,status:'RUNNING'}),null);
  assert.equal(makeIndependentCasReceipt({...input,request:{...request,operation:'controller-b-policy-readonly'}}),null);
 });
-test('automatic GitHub return posts only sanitized terminal data and reconciles upload without execution',()=>{
+test('automatic GitHub return posts only sanitized terminal data and reconciles upload without execution',async()=>{
  const receipt=makeIndependentCasReceipt({request,issueNumber:42,status:'PASS',code:'WRITER_PREIMAGE_READONLY_OBSERVED',at:new Date().toISOString(),observation:observed().observation});let posted;
  const run=(_exe,args)=>{if(args.includes('POST')){posted=args;return JSON.stringify({id:100});}return '[[]]';};
- assert.equal(publishIndependentWriterReceipt({receipt},{run}),'POSTED');assert.ok(posted.find(x=>x.startsWith('body=')).includes('installationAuthorized'));
+ assert.equal(await publishIndependentWriterReceipt({receipt},{run}),'POSTED');assert.ok(posted.find(x=>x.startsWith('body=')).includes('installationAuthorized'));
  const reconcile=(_exe,args)=>{assert.equal(args.includes('POST'),false);return JSON.stringify([[{user:{id:327938088},body:'<!-- zgmini-independent-writer:'+request.requestId+' -->'}]]);};
- assert.equal(publishIndependentWriterReceipt({receipt},{run:reconcile}),'EXISTING');
- assert.equal(publishIndependentWriterReceipt({receipt:{...receipt,token:'secret'}},{run:()=>{throw Error('must not call');}}),'NOT_APPLICABLE');
- assert.equal(publishIndependentWriterReceipt({receipt},{run:()=>{throw Error('network');}}),'UNVERIFIED');
+ assert.equal(await publishIndependentWriterReceipt({receipt},{run:reconcile}),'EXISTING');
+ assert.equal(await publishIndependentWriterReceipt({receipt:{...receipt,token:'secret'}},{run:()=>{throw Error('must not call');}}),'NOT_APPLICABLE');
+ assert.equal(await publishIndependentWriterReceipt({receipt},{run:()=>{throw Error('network');}}),'UNVERIFIED');
 });
 test('Writer dispatch durably preserves projection and never reexecutes consumed request',async t=>{
  const dir=fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()),'writer-cas-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));let calls=0;
@@ -145,19 +145,19 @@ test('bundle refresh uses independent pre- and post-CAS and blocks on either dri
  assert.equal(blocked.status,'UNKNOWN');assert.equal(writes,1);
 });
 
-test('refresh receipt auto publication uses a separate idempotency marker and never reruns',t=>{
+test('refresh receipt auto publication uses a separate idempotency marker and never reruns',async t=>{
  const f=makeRefreshFixture(t),obs=observeIndependentWriterBundleRefresh({root:f.root,watchdogRoot:f.watchdogRoot,policy:f.policy,readAcl:f.readAcl});
  const req={...request,operation:'writer-bundle-refresh-preimage-readonly'};
  const receipt=makeIndependentCasReceipt({request:req,issueNumber:91,status:'PASS',
   code:'WRITER_BUNDLE_REFRESH_PREIMAGE_OBSERVED',at:new Date().toISOString(),observation:obs.observation});
  let posted;
  const run=(_exe,args)=>{if(args.includes('POST')){posted=args;return JSON.stringify({id:901});}return '[[]]';};
- assert.equal(publishIndependentWriterReceipt({receipt},{run}),'POSTED');
+ assert.equal(await publishIndependentWriterReceipt({receipt},{run}),'POSTED');
  const body=posted.find(x=>x.startsWith('body='));
  assert.ok(body.includes('zgmini-independent-writer-refresh:'+req.requestId));
  const existing=(_exe,args)=>JSON.stringify([[{user:{id:327938088},body:'<!-- zgmini-independent-writer-refresh:'+req.requestId+' -->'}]]);
- assert.equal(publishIndependentWriterReceipt({receipt},{run:existing}),'EXISTING');
- assert.equal(publishIndependentWriterReceipt({receipt:{...receipt,observation:{...receipt.observation,installationAuthorized:true}}},{run:()=>{throw Error('must not call');}}),'NOT_APPLICABLE');
+ assert.equal(await publishIndependentWriterReceipt({receipt},{run:existing}),'EXISTING');
+ assert.equal(await publishIndependentWriterReceipt({receipt:{...receipt,observation:{...receipt.observation,installationAuthorized:true}}},{run:()=>{throw Error('must not call');}}),'NOT_APPLICABLE');
 });
 test('refresh terminal receipt cannot be replayed under the Writer A operation',t=>{
  const f=makeRefreshFixture(t),obs=observeIndependentWriterBundleRefresh({root:f.root,watchdogRoot:f.watchdogRoot,policy:f.policy,readAcl:f.readAcl});
