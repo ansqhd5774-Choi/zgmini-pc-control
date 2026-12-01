@@ -12,6 +12,14 @@ import {prepareControllerUpdateRequest,validateMaintenanceRequest,validateUpdate
 
 const TITLE='pc-controller-update',LABEL='pc-maintenance';
 const fail=code=>{throw Error(code)};
+// Visibility is not Owner authority. Verify the immutable account and repository identities.
+function requireOwnerSubmission(identity,repository){
+ if(identity?.login!==CONTROL_ACTOR||identity.id!==327938088||
+    repository?.id!==1442936296||repository.full_name!==CONTROL_REPOSITORY||
+    repository.owner?.id!==327938088||repository.owner.login!==CONTROL_ACTOR)
+  fail('MAINTENANCE_SUBMIT_IDENTITY_DENIED');
+}
+
 export function prepareMaintenanceIssue(bytes,options){
  const request=prepareControllerUpdateRequest(bytes,options);
  return {repository_full_name:CONTROL_REPOSITORY,title:TITLE,
@@ -66,8 +74,7 @@ export async function submitPreparedMaintenanceIssue(expected,{installedSha,read
  if(!expected||Object.keys(expected).length!==4||!['repository_full_name','title','labels','body'].every(k=>Object.hasOwn(expected,k)))fail('MAINTENANCE_PREPARED_ENVELOPE_INVALID');
  const snapshot=structuredClone(expected);
  const request=requestOf(snapshot);
- if((await readIdentity())?.login!==CONTROL_ACTOR||
-    (await readRepository())?.private!==true)fail('MAINTENANCE_SUBMIT_IDENTITY_DENIED');
+ requireOwnerSubmission(await readIdentity(),await readRepository());
  const bytes=await readManifest(request.targetControllerSha);
  if(!Buffer.isBuffer(bytes))fail('MAINTENANCE_REMOTE_MANIFEST_BYTES_MISSING');
  validateUpdateRequest(request,bytes,{actor:CONTROL_ACTOR,installedSha});
@@ -147,9 +154,7 @@ export async function submitCiPreparedMaintenanceIssue(expected,{runId,readRun,l
   fail('MAINTENANCE_CI_RUN_REQUIRED');
  const snapshot=structuredClone(expected);
  const request=requestOf(snapshot);
- if((await ports.readIdentity())?.login!==CONTROL_ACTOR||
-    (await ports.readRepository())?.private!==true)
-  fail('MAINTENANCE_SUBMIT_IDENTITY_DENIED');
+ requireOwnerSubmission(await ports.readIdentity(),await ports.readRepository());
  if(typeof ports.findIssues==='function'){
   const existing=await recoverExistingCiRequest(snapshot,ports);
   if(existing)return existing;
@@ -634,8 +639,7 @@ export async function main(argv=process.argv.slice(2),{githubApi=github}={}){
  if(mode==='prepare')return expected;
  if(!receiptPath)fail('MAINTENANCE_RECEIPT_PATH_REQUIRED');
  if(fs.existsSync(receiptPath))fail('MAINTENANCE_RECEIPT_EXISTS_USE_RECONCILE');
- if(githubApi('user').login!==CONTROL_ACTOR||githubApi(`repos/${CONTROL_REPOSITORY}`).private!==true)
-  fail('MAINTENANCE_SUBMIT_IDENTITY_DENIED');
+ requireOwnerSubmission(githubApi('user'),githubApi(`repos/${CONTROL_REPOSITORY}`));
  const request=JSON.parse(expected.body);
  if(!readRemote(request.targetControllerSha).equals(bytes))
   fail('MAINTENANCE_REMOTE_MANIFEST_BYTES_MISMATCH');
