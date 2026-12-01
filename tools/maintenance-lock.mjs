@@ -46,7 +46,9 @@ export function acquireMaintenanceLock(root,name){
 export function maintenanceLockStatus(root,name){
  need(names.has(name),'MAINTENANCE_LOCK_NAME');
  const dir=path.join(root,'leases',name);
- if(!fs.existsSync(dir))return {held:false};
+ // No lease directory means no lease-scoped recovery marker can exist.
+ // Return the complete state rather than making a safe idle state UNKNOWN.
+ if(!fs.existsSync(dir))return {held:false,recoveryRequired:false};
  let owner=null;try{owner=JSON.parse(fs.readFileSync(path.join(dir,'owner.json')));}catch{}
  return {held:true,ownerPid:Number.isSafeInteger(owner?.pid)?owner.pid:null,
   recoveryRequired:fs.existsSync(path.join(dir,'RECOVERY_REQUIRED.json'))};
