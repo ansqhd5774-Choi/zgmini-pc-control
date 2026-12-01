@@ -222,3 +222,20 @@ export function decodeControllerProofEvidence({bytes,expectedSha256,expectedSour
  if(!encodeControllerProofEvidence(result).bytes.equals(bytes))throw Error('CONTROLLER_EVIDENCE_CANONICAL');
  return result;
 }
+
+/** Prepare evidence after the existing approval PR has merged. Do not change
+ * the two-file approval publication contract or require a second approval.
+ * The caller authenticates Main, PR metadata and Git object access independently.
+ */
+export function prepareApprovedControllerEvidence({sourceSha,mainSha,git,pr}={}){
+ if(![sourceSha,mainSha].every(x=>typeof x==='string'&&sha40.test(x))||typeof git!=='function')
+  throw Error('APPROVED_EVIDENCE_INPUT');
+ const raw=git(['show',mainSha+':approvals/controller-updates/'+sourceSha+'.json']);
+ if(!Buffer.isBuffer(raw)||raw.length<2||raw.length>32768)throw Error('APPROVED_EVIDENCE_MANIFEST');
+ const manifest=JSON.parse(raw.toString('utf8'));
+ if(manifest?.targetSha!==sourceSha)throw Error('APPROVED_EVIDENCE_TARGET');
+ const verify=manifest.selectiveSource?verifySelectiveControllerApproval:verifyStandardControllerApproval;
+ const result=verify({sourceSha,mainSha,git,pr});
+ return {...encodeControllerProofEvidence(result),sourceSha,mainSha,
+  approvalMergeSha:result.approvalMergeSha,executionAuthorized:false,operationalWrites:0};
+}
