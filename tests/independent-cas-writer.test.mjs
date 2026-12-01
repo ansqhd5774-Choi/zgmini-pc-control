@@ -56,7 +56,9 @@ test('Writer dispatch durably preserves projection and never reexecutes consumed
  const dir=fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()),'writer-cas-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));let calls=0;
  const input={repository:{id:1442936296,full_name:'ansqhd5774-Choi/zgmini-pc-control',private:false},issues:[{number:42,title:'pc-independent-cas-readonly',state:'open',user:{id:327938088,login:'ansqhd5774-Choi'},body:JSON.stringify(request)}],readerVerified:true,receiptDirectory:dir,at:new Date().toISOString(),observe:()=>{calls++;return observed();}};
  const first=await processIndependentCasReadOnly(input);assert.equal(first.status,'PASS');assert.equal(validWriterObservation(first.receipt.observation),true);
- assert.equal((await processIndependentCasReadOnly(input)).status,'EXISTING');assert.equal(calls,1);
+ const replay=await processIndependentCasReadOnly(input);
+ assert.equal(replay.status,'PASS');assert.equal(replay.replayed,true);
+ assert.deepEqual(replay.receipt,first.receipt);assert.equal(calls,1);
 });
 test('CAS runs before and after Writer; failed pre-CAS prevents Writer invocation',async()=>{
  let writes=0,checks=0;const good=async()=>({status:'PASS'});const read=()=>{writes++;return observed();};
