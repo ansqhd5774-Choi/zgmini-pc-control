@@ -4260,3 +4260,37 @@ test('WP06 #5259 recovery observation admits only its exact operating probe and 
  assert.equal(assess5259OriginalLeaseLineage({...ledger,issueNumber:4938},owner,marker).correlated,false);
  assert.equal(assess5259OriginalLeaseLineage(ledger,owner,{...marker,nonce:'b'.repeat(36)}).correlated,false);
 });
+
+test('WP06 #5259 backup verifies fixed snapshot bytes and fails closed on drift',async()=>{
+ const {inspect5259SnapshotIntegrityReadonly}=await import('../tools/pc-process-inventory-readonly.mjs');
+ const before='d3cdc35afaf0d741b51ff29e7890b2a2372372a6';
+ const files=Object.fromEntries(['a','b','c','d','e'].map(n=>['controller/'+n+'.mjs',Buffer.from('fixture '+n)]));
+ const manifest=Object.fromEntries(Object.entries(files).map(([k,v])=>[k,createHash('sha256').update(v).digest('hex')]));
+ const host=Buffer.from(JSON.stringify({controllerSourceSha:before,controllerFiles:manifest}));
+ const ledger=Buffer.from(JSON.stringify({installedShaBefore:before}));
+ function reader({badFile=false,badPrevious=false,badLedger=false,badPath=false,missing=false}={}){
+  const snapshot=badPath?Buffer.from(JSON.stringify({controllerSourceSha:before,controllerFiles:{...manifest,'../escape.mjs':'a'.repeat(64)}})):host;
+  return (filename,options)=>{
+   const normalized=filename.replaceAll('\\','/');
+   assert.ok(normalized.includes('pc-update-5b76084e-9363-4a12-98fa-ee2248eb547f'));
+   assert.ok(options.verifiedRoot==='E:/ZGmini/automation/pc-control'||options.verifiedRoot==='E:/ZGmini/automation/pc-maintenance');
+   if(normalized.endsWith('/snapshot/host.json'))return {ok:true,bytes:snapshot};
+   if(normalized.endsWith('/previous-host.json'))return {ok:true,bytes:badPrevious?Buffer.from('drift'):snapshot};
+   if(normalized.includes('/ledger/'))return {ok:true,bytes:badLedger?Buffer.from(JSON.stringify({installedShaBefore:'f'.repeat(40)})):ledger};
+   const rel=normalized.split('/snapshot/')[1];
+   assert.ok(Object.hasOwn(files,rel));
+   if(missing&&rel==='controller/a.mjs')return {ok:false};
+   return {ok:true,bytes:badFile&&rel==='controller/a.mjs'?Buffer.from('drift'):files[rel]};
+  };
+ }
+ const good=inspect5259SnapshotIntegrityReadonly(reader());
+ assert.equal(good.status,'READ_ONLY_OBSERVED');
+ assert.equal(good.snapshotFilesVerified,true);
+ assert.equal(good.snapshotFileCount,5);
+ assert.equal(good.previousHostMatchesSnapshot,true);
+ assert.equal(inspect5259SnapshotIntegrityReadonly(reader({badFile:true})).code,'WP06_5259_SNAPSHOT_FILE_HASH_MISMATCH');
+ assert.equal(inspect5259SnapshotIntegrityReadonly(reader({missing:true})).status,'STATE_UNKNOWN');
+ assert.equal(inspect5259SnapshotIntegrityReadonly(reader({badLedger:true})).code,'WP06_5259_SNAPSHOT_IDENTITY_DRIFT');
+ assert.equal(inspect5259SnapshotIntegrityReadonly(reader({badPath:true})).code,'WP06_5259_SNAPSHOT_MANIFEST_INVALID');
+ assert.equal(inspect5259SnapshotIntegrityReadonly(reader({badPrevious:true})).previousHostMatchesSnapshot,false);
+});
