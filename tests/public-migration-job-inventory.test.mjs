@@ -862,3 +862,34 @@ test('Employment R6 exact private one-shot B retains Owner admission and immutab
  for(const forbidden of ['workflow_dispatch:', 'pull_request:', 'schedule:', 'github.event.repository.private == false'])
    assert.ok(!yml.includes(forbidden),'Employment R6 private-only job trigger widened: '+forbidden);
 });
+
+test('all active GitHub workflows reject reviewed legacy Node20 checkout/setup-node SHA regressions', async () => {
+  const {inventoryWorkflowActions,scanWorkflowActionReferences}=await import('../tools/workflow-action-runtime-inventory.mjs');
+  const summary=inventoryWorkflowActions(root);
+  assert.equal(summary.files,names.length);
+  assert.ok(summary.references>0,'action audit must actually scan workflow uses entries');
+  assert.deepEqual(summary.blocked.map(x=>x.file+':'+x.line+' '+x.reference),[],
+    'obsolete Node20 Action pin reintroduced in active Workflow');
+  const rows=scanWorkflowActionReferences(
+    [
+      'steps:',
+      '  - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262',
+      '  - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020',
+      '  - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # reviewed',
+      '  - uses: vendor/custom@v4',
+      '  - uses: ./local-action',
+      '  # - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262',
+      '  - uses: actions/upload-artifact@1234567890123456789012345678901234567890',
+    ].join('\r\n'),'synthetic.yml');
+  assert.deepEqual(rows.map(x=>x.status),[
+    'BLOCKED_KNOWN_NODE20_PIN',
+    'BLOCKED_KNOWN_NODE20_PIN',
+    'REVIEWED_NODE24_PIN',
+    'MUTABLE_PIN_AND_RUNTIME_UNVERIFIED',
+    'NOT_JAVASCRIPT_ACTION_MANIFEST_VERIFIED',
+    'RUNTIME_METADATA_UNVERIFIED'
+  ]);
+  assert.equal(rows[0].line,2);
+  assert.equal(rows[5].line,8);
+  assert.equal(summary.needsReview.every(x=>x.status!=='REVIEWED_NODE24_PIN'),true);
+});
