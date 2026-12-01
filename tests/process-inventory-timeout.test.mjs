@@ -8,7 +8,7 @@ function fixture(killThrows=false){
  const child=new EventEmitter();
  child.stdout=new PassThrough();
  child.kill=()=>{if(killThrows)throw new Error('kill failed');return false;};
- child.unref=()=>{};
+ child.unref=()=>{throw new Error('must not detach unverified child');};
  let opts;
  return {child,options:{platform:'win32',systemRoot:'C:/Windows',timeoutMs:10,spawnImpl:(_exe,_args,o)=>{opts=o;return child;}},getOptions:()=>opts};
 }
