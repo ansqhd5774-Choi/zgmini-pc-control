@@ -1167,14 +1167,14 @@ export function sanitizeMaintenanceStatus(raw){
   controllerFilesVerified:asBool(raw?.controllerFilesVerified),
   installLockReadbackVerified:lockKnown,
   installLockHeld:held,installLockRecoveryRequired:recoveryRequired,
-  receiverStatus:raw?.receiverStatus==='LISTENING'?'LISTENING':'UNVERIFIED',
+  receiverStatus:['LISTENING','PUBLIC_SOURCE_ONLY'].includes(raw?.receiverStatus)?raw.receiverStatus:'UNVERIFIED',
   workflowState:['active','disabled_manually','disabled_inactivity'].includes(raw?.workflowState)
    ?raw.workflowState:'UNVERIFIED',
   // Existing collectAutomationStatus computes HEALTHY only when the actual
   // Controller file hashes, supervisor heartbeat, six dedicated Runner
   // children and PC Job state are all verified. Do not infer from Issue PASS.
   runtimeState:raw?.runtimeState==='HEALTHY'?'HEALTHY':'UNVERIFIED',
-  maintenanceState:raw?.maintenanceState==='HEALTHY'?'HEALTHY':'UNVERIFIED',
+  maintenanceState:['HEALTHY','SOURCE_ONLY_VERIFIED'].includes(raw?.maintenanceState)?raw.maintenanceState:'UNVERIFIED',
   automationState:raw?.automationState==='HEALTHY'?'HEALTHY':'PARTIAL_OR_UNVERIFIED',
   runtimeSignals:sanitizeRuntimeSignals(raw?.runtimeSignals),
   dedicatedRunnerEvidence:sanitizeDedicatedRunnerEvidence(raw),
