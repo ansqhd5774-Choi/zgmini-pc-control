@@ -44,7 +44,7 @@ export async function executeJob(raw,{root,policy,host,seat,runId,attempt=1,quer
   const policyAReadOnly=policy.mutationsEnabled===false&&
    policy.operations[request.operation].grade==='A';
   const skipCommonProtection=policyAReadOnly&&
-   ['runner-smoke','pc-source-preflight'].includes(request.operation);
+   ['runner-smoke','pc-source-preflight','d05-lineage-readonly'].includes(request.operation);
   const includeWriterFiles=!policyAReadOnly;
   report.protectionScope={activeTasks:!skipCommonProtection,writerFiles:includeWriterFiles,retiredTask:false};
   report.effectClass=policyAReadOnly?'POLICY_A_MUTATIONS_DISABLED':'REGISTERED_OPERATION';
