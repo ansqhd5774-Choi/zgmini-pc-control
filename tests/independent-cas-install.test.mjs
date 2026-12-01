@@ -1,3 +1,4 @@
+import './process-inventory-timeout.test.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {validateInstallApproval,validateRemoteRefreshApproval,installSourceFiles,main,summarizeReadyPreimageDigests,findActiveIndependentCasTransitionMarkers,independentCasTransitionMarkers,summarizeControllerInstallLease,summarizeIndependentCasReadOnlyObservation,summarizeExternalRuntimeManifestPins} from '../tools/independent-cas-install.mjs';
