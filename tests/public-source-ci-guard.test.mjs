@@ -421,3 +421,25 @@ import './agent-handoff-bot-direct-route.test.mjs';
 
 import './agent-handoff-pc-failure-producer.test.mjs';
 import './shared-resource-wait-ledger.test.mjs';
+
+
+test('approved runtime A inventory checkout uses Node24 pin while retaining read-only issue scope',()=>{
+ const yaml=fs.readFileSync(new URL('../.github/workflows/pc-approved-runtime-a-once.yml',import.meta.url),'utf8');
+ assert.equal((yaml.match(/actions\/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1/g)||[]).length,1);
+ assert.doesNotMatch(yaml,/actions\/checkout@11d5960a326750d5838078e36cf38b85af677262/);
+ for(const fixed of [
+  "types: [opened]",
+  "github.event.issue.title == 'pc-approved-runtime-a'",
+  "github.actor == 'ansqhd5774-Choi'",
+  "github.event.repository.owner.id == 327938088",
+  "github.run_attempt == 1",
+  "runs-on: [self-hosted, Windows, X64, zgmini-pc-control]",
+  "ref: ${{ github.sha }}",
+  "repository: ansqhd5774-Choi/zgmini-pc-control",
+  "path: approved-a-control",
+  "persist-credentials: false",
+  "Read fixed approved A profiles without PC writes",
+  "Create-only sanitized JSON and TXT with readback"
+ ])assert.ok(yaml.includes(fixed),'missing unchanged scope: '+fixed);
+ assert.doesNotMatch(yaml,/workflow_dispatch:|pull_request:|schedule:/);
+});
