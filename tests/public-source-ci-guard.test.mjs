@@ -32,6 +32,7 @@ import './report-recovery-3650-once.test.mjs';
 import './retired-one-shots-20261120.test.mjs';
 import '../infl19-d1-publish-candidate/inflation19-delta-b-contract.test.mjs';
 import './ci-failure-issue.test.mjs';
+import './process-inventory-unstarted-receipt.test.mjs';
 // WP06 #5259 exact prior-source backup proof remains an active hosted regression.
 import './installed-recovery-readiness-5259.test.mjs';
 import './public-a-pin-failure-receipt.test.mjs';
