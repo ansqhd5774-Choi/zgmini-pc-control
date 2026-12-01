@@ -2041,6 +2041,24 @@ export function inspect2505RecoveryReadonly(
  }catch{return c2505Unknown('C2505_READBACK_FAILED');}
 }
 
+// Historical deep evidence is opt-in. It is deliberately excluded from the
+// ordinary operating inventory so old maintenance requests cannot add file
+// hashing and repeated readback to unrelated process observations.
+export function collect2505HistoricalRecoveryReadonly({
+ checkpoint=inspect2505RecoveryReadonly,
+ byteProof=inspect2505RecoveryByteProof
+}={}){
+ const recovery=checkpoint();
+ const proof=byteProof();
+ const complete=recovery.status==='READ_ONLY_OBSERVED'&&
+  proof.status==='READ_ONLY_OBSERVED';
+ return {status:complete?'READ_ONLY_OBSERVED':'STATE_UNKNOWN',
+  code:complete?'C2505_HISTORICAL_EVIDENCE_OBSERVED':
+   'C2505_HISTORICAL_EVIDENCE_INCOMPLETE',
+  c2505RecoveryCheckpoint:recovery,c2505ByteProof:proof,
+  operationalWrites:0,providerCalls:0,d1Writes:0};
+}
+
 // Exact #2505 Writer B source-only causal proof, without modifying files.
 // Writer B #2497 source was installed before #2505; #2537 is the last
 // verified later Writer B source. The official B adapter edits only "source".
@@ -3568,6 +3586,10 @@ export function collect(role,ctx,env=process.env){
  if(identity!=='MATCH'||(role==='operating'&&host!=='PC')){
   return {...base,status:'BLOCKED',code:identity==='MATCH'?'HOST_NOT_CANONICAL':identity};
  }
+ if(ctx.c2505HistoricalRecoveryReadonly===true){
+  const historical=collect2505HistoricalRecoveryReadonly();
+  return {...base,...historical};
+ }
  if(ctx.maintenanceReceiverReadonly===true){
   const maintenanceReceiver=projectMaintenanceReceiverReadonly(collectMaintenanceStatusReadonly());
   return {...base,status:maintenanceReceiver.status==='READ_ONLY_OBSERVED'?'PASS':'STATE_UNKNOWN',
@@ -3763,8 +3785,6 @@ export function collect(role,ctx,env=process.env){
   ciControllerBReceiver:inspectCiControllerBReceiverReadOnly(),
   ...(ctx.w052960MaintenanceStatus?{
    w052960MaintenanceStatus:inspect2960MaintenanceStatusReadonly()}:{}),
-  c2505RecoveryCheckpoint:inspect2505RecoveryReadonly(),
-  c2505ByteProof:inspect2505RecoveryByteProof(),
   c2094StageEvidence:inspect2094StageReadonly(),
   c996LeaseCorrelation:inspect996LeaseCorrelation(),
   c1501LeaseCorrelation:inspect1501LeaseCorrelation(),
