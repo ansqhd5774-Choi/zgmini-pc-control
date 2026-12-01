@@ -326,15 +326,15 @@ test('PR handoff evidence uses Node24 pins and keeps hosted read-only boundaries
 test('two recurring handoff diagnostic workflows use Node24 pinned actions without changing owner guards',()=>{
  for(const file of ['agent-handoff-deep-diagnostics.yml','agent-handoff-proactive-diagnostics.yml']){
   const yaml=read(file);
-  assert.equal((yaml.match(/actions\\/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1/g)||[]).length,1);
-  assert.equal((yaml.match(/actions\\/setup-node@a0853c24544627f65ddf259abe73b1d18a591444/g)||[]).length,1);
-  assert.doesNotMatch(yaml,/actions\\/checkout@11d5960a326750d5838078e36cf38b85af677262|actions\\/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020/);
-  assert.match(yaml,/runs-on: \\[self-hosted, Windows, X64, zgmini-pc-control\\]/);
+  assert.equal((yaml.match(/actions\/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1/g)||[]).length,1);
+  assert.equal((yaml.match(/actions\/setup-node@a0853c24544627f65ddf259abe73b1d18a591444/g)||[]).length,1);
+  assert.doesNotMatch(yaml,/actions\/checkout@11d5960a326750d5838078e36cf38b85af677262|actions\/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020/);
+  assert.match(yaml,/runs-on: \[self-hosted, Windows, X64, zgmini-pc-control\]/);
   assert.match(yaml,/ref: main/);
   assert.match(yaml,/persist-credentials: false/);
   assert.match(yaml,/node-version: '22'/);
   assert.match(yaml,/ZGMINI_AGENT_HANDOFF_ENABLED/);
-  assert.match(yaml,/github.ref == 'refs\\/heads\\/main'/);
+  assert.match(yaml,/github.ref == 'refs\/heads\/main'/);
   assert.match(yaml,/issues: write/);
   assert.doesNotMatch(yaml,/contents: write|actions: write|pull-requests: write/);
  }
