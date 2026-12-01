@@ -955,5 +955,8 @@ test('checkout v4 Node20 SHA blocked and v5 pin preserves affected workflow guar
  ]) assert.ok(pub.includes(required),'private B publication guard changed: '+required);
  assert.equal(pub.split('clean: false').length-1,2);
  assert.ok(!pub.includes('github.event.repository.private == false'));
- assert.equal(inventoryWorkflowActions(root).blocked.length,0);
+ const actionInventory=inventoryWorkflowActions(root);
+ assert.equal(actionInventory.blocked.length,0);
+ assert.deepEqual(actionInventory.needsReview.map(x=>x.file+':'+x.line+' '+x.reference),[],
+   'every active remote action must have verified exact upstream runtime metadata');
 });
