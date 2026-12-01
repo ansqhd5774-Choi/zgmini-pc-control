@@ -1,9 +1,18 @@
+import {installedRecoveryProofScopeMatches} from '../tools/maintenance-recovery.mjs';
 import test from 'node:test';import assert from 'node:assert/strict';
 import fs from 'node:fs';import os from 'node:os';import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {classifyRecovery,archiveUntouched,verifyObservedSupervisor,inspectWorkflowState,
  verifyMaintenanceManifest as recoveryInventory,verifyOperatingRunners,inspectOperatingRunners,inspectEvidenceFile,fixedInstalledRecoveryCase,permittedInstalledRecoveryProtection,verify3516IndependentOperatingA,verify4938IndependentOperatingA} from '../tools/maintenance-recovery.mjs';
 import {verifyMaintenanceManifest as statusInventory} from '../tools/automation-status.mjs';
+test('installed recovery proof identity handles an already-pinned result hash without adding a fictitious field',()=>{
+ const base={issueNumber:1,runId:2,jobId:3,runnerName:'zgmini-pc-01',resultPath:'results/2-1-seat-1.json'},h='a'.repeat(64);
+ const approved={...base,resultSha256:h};assert.equal(installedRecoveryProofScopeMatches(base,approved),true);
+ assert.equal(installedRecoveryProofScopeMatches({...base,resultSha256:h},approved),true);
+ for(const changed of [{...approved,resultSha256:'b'.repeat(64)},{...approved,runId:4},{...approved,extra:true},{...base},{...approved,resultSha256:'bad'}])assert.equal(installedRecoveryProofScopeMatches({...base,resultSha256:h},changed),false);
+ const fixed=fixedInstalledRecoveryCase('pc-update-5424f3a8-03c6-49a3-9bf2-6257c0e84ed6');assert.equal(installedRecoveryProofScopeMatches(fixed.proof,{...fixed.proof}),true);
+});
+
 test('fixed installed reconciliation admits #2960, #3409 and exact W04 #3516 identities',()=>{
  const a=fixedInstalledRecoveryCase('pc-update-e8767e20-6bad-4418-97c6-561cf79a8213');
  assert.equal(a.issueNumber,2960);assert.equal(a.postIssueNumber,2965);
@@ -410,6 +419,10 @@ test('W04 #3516 independent A is exact and not the missing original core-status 
   assert.equal(verifyObservedSupervisor({runtimeState:'HEALTHY',supervisor:{...supervisor,[key]:false}}),false);
  assert.equal(verifyObservedSupervisor({supervisor:{...supervisor,mode:null}}),false);
  assert.equal(verifyObservedSupervisor(null),false);
+});
+
+
+test('workflow API failure preserves unknown observation without authorizing recovery',()=>{
 });
 
 test('workflow API failure preserves unknown observation independently of untouched eligibility',()=>{

@@ -624,7 +624,16 @@ export function verify4938IndependentOperatingA({receipt,issue,run,job,cas,ledge
   Date.parse(receipt.observedAtUtc)>Date.parse(ledger.updatedAt);
 }
 
-async function reconcileInstalledRecoveryFixed({id,source,g,before}){
+export function installedRecoveryProofScopeMatches(proofCase,fixedProof){
+ if(!proofCase||!fixedProof)return false;
+ const {resultSha256:pinnedResultSha,...identity}=proofCase;
+ return Object.keys(identity).length+1===Object.keys(fixedProof).length&&
+  Object.keys(identity).every(k=>fixedProof[k]===identity[k])&&
+  /^[a-f0-9]{64}$/.test(fixedProof.resultSha256??'')&&
+  (pinnedResultSha===undefined||fixedProof.resultSha256===pinnedResultSha);
+}
+
+async function reconcileInstalledRecoveryFixed({id,source,g,before,inspectOnly=false}){
  const fixed=fixedInstalledRecoveryCase(id);
  need(fixed!==null,'INSTALLED_RECOVERY_SCOPE_NOT_ALLOWED');
  const targetSha=fixed.targetSha,proofCase=fixed.proof;
@@ -753,9 +762,7 @@ async function reconcileInstalledRecoveryFixed({id,source,g,before}){
   postBody.sourceBranch===fixed.postSourceBranch&&
   postBody.sourceSha===fixed.postSourceSha;
  const fixedProof=approval.proof;
- need(fixedProof&&Object.keys(proofCase).length+1===Object.keys(fixedProof).length&&
-  Object.keys(proofCase).every(k=>fixedProof[k]===proofCase[k])&&
-  /^[a-f0-9]{64}$/.test(fixedProof.resultSha256??''),
+ need(installedRecoveryProofScopeMatches(proofCase,fixedProof),
   'INSTALLED_RECOVERY_A_PROOF_SCOPE_INVALID');
  // resultSha256 is an additional pinned field, not a selectable path.
  const rcpt=g(['show','HEAD:'+proofCase.resultPath],'INSTALLED_RECOVERY_A_RESULT_MISSING');
@@ -830,6 +837,7 @@ async function reconcileInstalledRecoveryFixed({id,source,g,before}){
  };
  const verdict=classifyInstalledReconciliationProof(proof);
  need(verdict.status==='INSTALLED_RECONCILIATION_ELIGIBLE',verdict.code);
+ if(inspectOnly)return {schema:'ZGMINI_PC_INSTALLED_RECOVERY_INSPECT_V1',requestId:id,sourceSha:source,...verdict,changed:false,next:'EXACT_APPROVED_RECONCILIATION_ONLY'};
  const claim=path.join(root,'leases/controller-recovery');
  const leaseDir=path.join(root,'leases/controller-install');
  const leaseStat=fs.lstatSync(leaseDir);
@@ -903,7 +911,7 @@ async function reconcileInstalledRecoveryFixed({id,source,g,before}){
 }
 export function main(args=process.argv.slice(2)){
  need(process.platform==='win32'&&!process.env.GITHUB_ACTIONS&&!process.env.RUNNER_NAME,'RECOVERY_OPERATOR_WINDOWS_REQUIRED');
- need(args.length===5&&['inspect','abort-untouched','reconcile-installed'].includes(args[0])&&args[1]==='--request-id'&&args[3]==='--source-sha', 'RECOVERY_USAGE');
+ need(args.length===5&&['inspect','inspect-installed','abort-untouched','reconcile-installed'].includes(args[0])&&args[1]==='--request-id'&&args[3]==='--source-sha', 'RECOVERY_USAGE');
  const [mode,,id,,source]=args;
  need(/^pc-[a-z0-9-]{8,76}$/.test(id)&&/^[a-f0-9]{40}$/.test(source),'RECOVERY_IDENTITY_FORMAT');
  const g=(args,label)=>inspectStep(label,()=>execFileSync('git',args,{cwd:repo,windowsHide:true,maxBuffer:4e6}));
@@ -919,7 +927,7 @@ export function main(args=process.argv.slice(2)){
   need(false,'RECOVERY_ALREADY_RELEASED_NO_RETRY');
  }
  const before=observe(id);
- if(mode==='reconcile-installed')return reconcileInstalledRecoveryFixed({id,source,g,before});
+ if(['reconcile-installed','inspect-installed'].includes(mode))return reconcileInstalledRecoveryFixed({id,source,g,before,inspectOnly:mode==='inspect-installed'});
  const decision=classifyRecovery(before.state);
  let result={schema:'ZGMINI_PC_RECOVERY_RESULT_V1',requestId:id,sourceSha:source,...decision,
   actualControllerSha:before.state.actualSha,operationalWrites:0};

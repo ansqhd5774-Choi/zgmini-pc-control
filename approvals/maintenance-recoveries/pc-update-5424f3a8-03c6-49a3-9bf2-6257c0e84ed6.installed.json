@@ -4,13 +4,13 @@
   "operation": "RECONCILE_INSTALLED",
   "requestId": "pc-update-5424f3a8-03c6-49a3-9bf2-6257c0e84ed6",
   "issueNumber": 4938,
-  "sourceSha": "42d2143818b9ca0973cdaee895dcecf5249fdc7f",
+  "sourceSha": "f4099d2419fa107cd5de92d2713171275304a463",
   "targetControllerSha": "0323d47515b6be1687f3b93084461bd095554320",
   "approvedCurrentWriterConfigSha256": "03be0363bb6fff23a249e0c54016c730182c4d970f90cd20adfabd40c809973f",
   "files": [
     {
       "path": "tools/maintenance-recovery.mjs",
-      "sha256": "619126d71146bd5dbc85575613dcfd179b99eeec84bf25dda401cc9709dfb9f9"
+      "sha256": "9c685e6afe3a98d637fb73681a2939b98b5a713e433233c73a3f1812a3737b30"
     },
     {
       "path": "tools/update.mjs",
@@ -44,5 +44,5 @@
   },
   "observedAtUtc": "2026-11-30T22:56:47.305Z",
   "observedRunId": 46531761749,
-  "note": "OWNER_APPROVED_EXACT_SCOPE. #4938 installed-state reconciliation only. Preserve historical #4938 and #4942 POSTCHECK_OUTCOME_UNKNOWN/SUMMARY_ONLY records. No rollback, Controller reinstall, original request replay, lease deletion, Writer/DB/D1/Task change. The operator must recheck the exact seven-file CAS and all runtime conditions immediately before archival; any drift blocks without effects. Corrected operator source dependency and exact postcheck Run selection; original business scope, proof and seven CAS unchanged. Initial operator inspect stopped with ReferenceError before recovery Claim or any archival."
+  "note": "OWNER_APPROVED_EXACT_SCOPE. #4938 installed-state reconciliation only. Preserve historical #4938 and #4942 POSTCHECK_OUTCOME_UNKNOWN/SUMMARY_ONLY records. No rollback, Controller reinstall, original request replay, lease deletion, Writer/DB/D1/Task change. The operator must recheck the exact seven-file CAS and all runtime conditions immediately before archival; any drift blocks without effects. Corrected operator source dependency and exact postcheck Run selection; original business scope, proof and seven CAS unchanged. Initial operator inspect stopped with ReferenceError before recovery Claim or any archival. Proof field-count fix preserves the exact pinned result SHA. Existing scope and seven CAS remain unchanged; inspect-installed validates the complete gate without a recovery Claim."
 }
