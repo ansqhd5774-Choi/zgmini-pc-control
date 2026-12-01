@@ -38,10 +38,12 @@ const SOURCE_PATH='.github/workflows/controller-maintenance-source-tests.yml';
 const PIN='b6507d1efbd87b44eb1752f4ec6ec43e87260776';
 const sourceBytes=legacySourceWorkflowBytes;
 const INTAKE_PATH='.github/workflows/intake-focused-regression.yml';
-const INTAKE_PIN='eeb9699c18ce94993eb1d407ba1444567f49dec2';
+const INTAKE_PIN='46e0b03f39892306e68d7ad046f9859ae997acb2';
+const PREVIOUS_INTAKE_PIN='eeb9699c18ce94993eb1d407ba1444567f49dec2';
 const intakeBytes=readFileSync(new URL('../.github/workflows/intake-focused-regression.yml',import.meta.url));
 const intakeWorkflow=()=>({type:'file',path:INTAKE_PATH,encoding:'base64',sha:INTAKE_PIN,
  content:intakeBytes.toString('base64')});
+const previousIntakeWorkflow=()=>({ ...intakeWorkflow(),sha:PREVIOUS_INTAKE_PIN,content:Buffer.from(intakeBytes.toString('utf8').replace('a0853c24544627f65ddf259abe73b1d18a591444','49933ea5288caeca8642d1e84afbd3f7d6820020').replace('\n          package-manager-cache: false','').replace('b7c566a772e6b6bfb58ed0dc250532a479d7789f','ea165f8d65b6e75b540449e92b4886f43607fa02')).toString('base64')});
 const reviewedWorkflow=()=>({type:'file',path:SOURCE_PATH,encoding:'base64',sha:PIN,
  content:sourceBytes.toString('base64')});
 const legacyJobs=e=>({total_count:3,jobs:[
@@ -562,3 +564,12 @@ test('commit-associated REST fallback resolves an empty branch query while retai
  const e=event();let calls=0;const out=await observePublicSourceCompletion({event:e,env:env(),getRun:async()=>e.workflow_run,...proof(e),getPullRequests:async()=>[],getAssociatedPullRequests:async sha=>{calls++;assert.equal(sha,e.workflow_run.head_sha);return pullRequests(e);}});
  assert.equal(out.state,'OBSERVED_ONLY');assert.equal(calls,1);assert.equal(out.canExecute,false);assert.equal(out.canPublish,false);
 });
+
+ test('reviewed Node24 head and previous base are observed without authorization',async()=>{
+ const e=event();
+ const out=await observePublicSourceCompletion({event:e,env:env(),getRun:async()=>structuredClone(e.workflow_run),...proof(e),getWorkflow:async(path,revision)=>revision==='b'.repeat(40)?previousIntakeWorkflow():intakeWorkflow()});
+ assert.equal(out.state,'OBSERVED_ONLY');
+ assert.equal(out.reviewedWorkflowBlobSha,INTAKE_PIN);
+ assert.equal(out.reviewedBaseWorkflowBlobSha,PREVIOUS_INTAKE_PIN);
+ assert.equal(out.canExecute,false);assert.equal(out.canPublish,false);assert.equal(out.approvalVerified,false);
+ });
