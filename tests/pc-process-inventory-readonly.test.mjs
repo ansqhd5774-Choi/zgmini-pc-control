@@ -29,6 +29,7 @@ import {classifyR3RunnerWmiRows,inspectR3RunnerWmiReadonly} from '../tools/pc-pr
 import {assessR4StandbyRuntimeSnapshot,inspectR4StandbyRuntimeReadonly} from '../tools/pc-process-inventory-readonly.mjs';
 import {assessR5StandbyRuntimeSnapshot,inspectR5StandbyRuntimeReadonly} from '../tools/pc-process-inventory-readonly.mjs';
 import {assessR6StandbyRuntimeSnapshot,inspectR6StandbyRuntimeReadonly} from '../tools/pc-process-inventory-readonly.mjs';
+import {inspect4834FirstFailReadonly} from '../tools/pc-process-inventory-readonly.mjs';
 const REPO='ansqhd5774-Choi/zgmini-pc-control';
 function event(role='operating'){
  const request={schema:SCHEMA,operation:ROLE_OPERATION,role,
@@ -3945,3 +3946,79 @@ test('six-birth TXT result returns only age/stability counts, never original WMI
  assert.doesNotMatch(x,/88338|SUPER_SECRET|ORIGINAL_PRIVATE_NONCE/);
 });
 
+
+
+test('#4834 fixed first-fail probe reads one exact local report and exports only allowlisted fields',()=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'p4834-readonly-'));
+ try{
+  fs.mkdirSync(path.join(root,'reports'),{recursive:true});
+  const pointer={
+   issueNumber:4834,
+   report:{schema:'ZGMINI_PC_RESULT_V1',jobId:'run-46367002244-1-seat-1',
+    requestId:null,operation:null,seat:1,status:'BLOCKED',
+    code:'CONTROL_ISSUE_SCOPE_UNTRUSTED',
+    lastPass:'EVENT_RECEIVED',firstFail:'EVENT_OR_REQUEST_VALIDATION',
+    operationalWrites:0,providerCalls:0,d1Writes:0,
+    secret:'NEVER_EXPORT',absolutePath:'E:/PRIVATE'}
+  };
+  fs.writeFileSync(path.join(root,'reports','46367002244-1-1.json'),
+   JSON.stringify(pointer));
+  const result=inspect4834FirstFailReadonly({filesystem:fs,controllerRoot:root});
+  assert.equal(result.status,'READ_ONLY_OBSERVED');
+  assert.equal(result.requestId,'pc-p4-core-status-20261130');
+  assert.equal(result.issueNumber,4834);
+  assert.equal(result.runId,46367002244);
+  assert.equal(result.jobId,'run-46367002244-1-seat-1');
+  assert.equal(result.controllerCode,'CONTROL_ISSUE_SCOPE_UNTRUSTED');
+  assert.equal(result.firstFail,'EVENT_OR_REQUEST_VALIDATION');
+  assert.equal(result.lastPass,'EVENT_RECEIVED');
+  assert.equal(result.operationalWrites,0);
+  assert.equal(result.executionRepeated,false);
+  assert.equal('secret' in result,false);
+  assert.equal('absolutePath' in result,false);
+  assert.ok(Buffer.byteLength(JSON.stringify(result))<4096);
+ }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
+
+test('#4834 fixed first-fail probe fails closed on wrong issue/job/status/firstFail',()=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'p4834-readonly-invalid-'));
+ try{
+  fs.mkdirSync(path.join(root,'reports'),{recursive:true});
+  const file=path.join(root,'reports','46367002244-1-1.json');
+  const base={issueNumber:4834,report:{schema:'ZGMINI_PC_RESULT_V1',
+   jobId:'run-46367002244-1-seat-1',requestId:null,operation:null,
+   status:'BLOCKED',code:'CONTROL_ISSUE_SCOPE_UNTRUSTED',
+   firstFail:'EVENT_OR_REQUEST_VALIDATION',operationalWrites:0}};
+  for(const bad of [
+   {...base,issueNumber:4835},
+   {...base,report:{...base.report,jobId:'run-1-1-seat-1'}},
+   {...base,report:{...base.report,status:'PASS'}},
+   {...base,report:{...base.report,firstFail:'SECRET_FIELD'}},
+   {...base,report:{...base.report,code:'not-safe'}}
+  ]){
+   fs.writeFileSync(file,JSON.stringify(bad));
+   const result=inspect4834FirstFailReadonly({filesystem:fs,controllerRoot:root});
+   assert.equal(result.status,'STATE_UNKNOWN');
+   assert.equal(result.controllerCode,null);
+   assert.equal(result.firstFail,null);
+  }
+ }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
+
+test('#4834 probe is fixed operating-only scope and rejects caller-selected paths or run IDs',()=>{
+ const e=event(),raw=JSON.parse(e.issue.body);
+ const good={...e,issue:{...e.issue,body:JSON.stringify({...raw,
+  probe:'p4-core-status-first-fail-readonly'})}};
+ const admitted=authenticateProcess(good,env,'operating');
+ assert.equal(admitted.p04834FirstFail,true);
+ assert.throws(()=>authenticateProcess(good,env,'handoff'));
+ for(const extra of [
+  {path:'E:/other.json'},
+  {runId:46367002245},
+  {issueNumber:4835},
+  {probe:'p4-core-status-first-fail-readonly;cmd'}
+ ]){
+  assert.throws(()=>authenticateProcess({...e,issue:{...e.issue,
+   body:JSON.stringify({...raw,probe:'p4-core-status-first-fail-readonly',...extra})}},env,'operating'));
+ }
+});

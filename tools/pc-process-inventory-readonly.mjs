@@ -66,6 +66,14 @@ const PROBE4938='w04-4938-maintenance-status-readonly';
 const CONTROLLER4938='0323d47515b6be1687f3b93084461bd095554320';
 const BEFORE4938='15c109dcc2e64a9d2d443f50efc7fe4ce06ff807';
 const POST4938=4942;
+// #4834: one fixed local Controller report pointer. Never accept caller paths,
+// arbitrary run IDs, or a request to execute/retry the original operation.
+const CORE_STATUS_4834_RUN=46367002244;
+const CORE_STATUS_4834_ATTEMPT=1;
+const CORE_STATUS_4834_SEAT=1;
+const CORE_STATUS_4834_JOB='run-46367002244-1-seat-1';
+const CORE_STATUS_4834_REQUEST='pc-p4-core-status-20261130';
+const PROBE4834='p4-core-status-first-fail-readonly';
 const D05_WRITER_PROBE='d05-writer-checkpoint-readonly';
 const D05_PRIVATE_RECEIPT_PROBE='d05-private-final-events-readonly';
 const D05_THEME_PROBE='d05-theme-final-outputs-readonly';
@@ -794,6 +802,7 @@ export function authenticateProcess(event,env,role){
    const isEr1Postcheck=withW05&&raw.probe===ER1_PROBE;
   const is3516=withW05&&raw.probe===PROBE3516;
   const is4938=withW05&&raw.probe===PROBE4938;
+  const is4834=withW05&&raw.probe===PROBE4834;
   const isMaintenanceReceiver=withW05&&raw.probe===MAINTENANCE_RECEIVER_PROBE;
   const isD05Writer=withW05&&raw.probe===D05_WRITER_PROBE;
   const isD05PrivateReceipt=withW05&&raw.probe===D05_PRIVATE_RECEIPT_PROBE;
@@ -828,7 +837,7 @@ export function authenticateProcess(event,env,role){
  const isCiActivation=withW05&&raw.probe===CI_CONTROLLER_B_ACTIVATION_PROBE;
  const isCiNativeLocal=withW05&&raw.probe===CI_NATIVE_PUBLISHER_LOCAL_PROBE;
  const isCiPolicyCas=withW05&&raw.probe===CI_CONTROLLER_B_POLICY_CAS_PROBE;
- const allowedOperatingProbe=isOperator||is2960||is3409||isEr1Postcheck||is3516||is4938||
+ const allowedOperatingProbe=isOperator||is2960||is3409||isEr1Postcheck||is3516||is4938||is4834||
   isD05Writer||isD05PrivateReceipt||isD05Theme||isD05Registration||is3160||
   isCnnStaticGuard||isCnnGitPredicates||isCnnBPins||isCnnBResources||
   isCnnBCore||isW06Task||isR3Watchdog||isR3Wmi||isOrphanSeatMap||isOrphanConsoleCohort||isOrphanOwnerCas||isOrphanSelfNonce||isOrphanSixBirth||isOrphanSixBinary||isMaintenanceReceiver||isR4Runtime||isR5Runtime||isR6Runtime||isS6Preimage||isS6NextPreimage||isS6Predrain||isS6Journal||isS6CurrentJournal||isS6ReceiverLedger||isR4GuardianOrigin||isCiPolicyCas;
@@ -854,6 +863,7 @@ export function authenticateProcess(event,env,role){
    ...(is3516?{w043516MaintenanceStatus:true}:{}),
    ...(isMaintenanceReceiver?{maintenanceReceiverReadonly:true}:{}),
    ...(is4938?{w04938MaintenanceStatus:true}:{}),
+   ...(is4834?{p04834FirstFail:true}:{}),
    ...(isD05Writer?{d05WriterCheckpoint:true}:{}),
    ...(isD05PrivateReceipt?{d05PrivateFinalReceipt:true}:{}),
    ...(isD05Theme?{d05ThemeFinalOutputs:true}:{}),
@@ -1604,6 +1614,66 @@ export function compact4938ProcessResult(base,status){
   code:status?.code??'W04_4938_EVIDENCE_INCOMPLETE',
   w04938MaintenanceStatus:status??project4938MaintenanceStatus(null)};
 }
+
+/**
+ * Reads only the local Controller result pointer for the original #4834 run.
+ * The file is fixed in code; no request field can choose a path or run.
+ * Full report contents, filesystem paths, environment and worker output never
+ * leave the operating PC. This is evidence retrieval only, not a retry.
+ */
+export function inspect4834FirstFailReadonly({
+ filesystem=fs,controllerRoot='E:/ZGmini/automation/pc-control'
+}={}){
+ const unknown=code=>({schema:'ZGMINI_P4834_FIRST_FAIL_READONLY_V1',
+  requestId:CORE_STATUS_4834_REQUEST,issueNumber:4834,
+  status:'STATE_UNKNOWN',code,runId:CORE_STATUS_4834_RUN,
+  jobId:CORE_STATUS_4834_JOB,firstFail:null,controllerCode:null,
+  lastPass:null,failureOperation:null,phase:null,mutationStarted:null,
+  operationalWrites:0,providerCalls:0,d1Writes:0});
+ try{
+  const root=path.resolve(controllerRoot);
+  const file=path.join(root,'reports',
+   `${CORE_STATUS_4834_RUN}-${CORE_STATUS_4834_ATTEMPT}-${CORE_STATUS_4834_SEAT}.json`);
+  const read=readFixedReadonlyBytes(file,{fileSystem:filesystem,
+   verifiedRoot:root,minBytes:2,maxBytes:16384});
+  if(read.ok!==true)return unknown('P4834_LOCAL_REPORT_'+read.reason);
+  const pointer=JSON.parse(read.bytes.toString('utf8'));
+  const report=pointer?.report;
+  if(pointer?.issueNumber!==4834||report?.schema!=='ZGMINI_PC_RESULT_V1'||
+    report?.jobId!==CORE_STATUS_4834_JOB||report?.status!=='BLOCKED'||
+    !['EVENT_OR_REQUEST_VALIDATION','ENGINE_IMPORT','HOST_MANIFEST_READ',
+      'REQUEST_RECEIVED','PROTECTED_STATE_SNAPSHOT','CORE_STATE_READ',
+      'SUPERVISOR_OWNERSHIP','WORKER_EXECUTION','ALLOWLISTED_WORKER_STARTED',
+      'OWN_WORKER_TIMEOUT','OWN_WORKER_TERMINATION','ALLOWLISTED_OPERATION',
+      'WORKER_RESULT_PARSE','RESULT_FILE','PROTECTED_STATE_POSTCHECK'].includes(report?.firstFail)||
+    typeof report.code!=='string'||!/^[A-Z0-9_]{1,100}$/.test(report.code)||
+    !(report.requestId===null||report.requestId===CORE_STATUS_4834_REQUEST)||
+    !(report.operation===null||report.operation==='core-status'))
+   return unknown('P4834_LOCAL_REPORT_IDENTITY_OR_SHAPE_UNVERIFIED');
+  return {
+   schema:'ZGMINI_P4834_FIRST_FAIL_READONLY_V1',
+   requestId:CORE_STATUS_4834_REQUEST,issueNumber:4834,
+   status:'READ_ONLY_OBSERVED',code:'P4834_INTERNAL_FAILURE_READ',
+   runId:CORE_STATUS_4834_RUN,jobId:CORE_STATUS_4834_JOB,
+   reportStatus:report.status,controllerCode:report.code,
+   firstFail:report.firstFail,
+   lastPass:['REQUEST_RECEIVED','EVENT_RECEIVED','PROTECTED_STATE_SNAPSHOT',
+     'CORE_STATE_READ','ALLOWLISTED_WORKER_STARTED',
+     'ALLOWLISTED_OPERATION_COMPLETED'].includes(report.lastPass)?report.lastPass:null,
+   failureOperation:typeof report.failureOperation==='string'&&
+     /^[A-Z_]{1,64}$/.test(report.failureOperation)?report.failureOperation:null,
+   phase:['PREVALIDATION','EXECUTION','POSTCHECK'].includes(report.phase)?report.phase:null,
+   mutationStarted:typeof report.mutationStarted==='boolean'?report.mutationStarted:null,
+   operationalWrites:Number.isSafeInteger(report.operationalWrites)?report.operationalWrites:null,
+   providerCalls:Number.isSafeInteger(report.providerCalls)?report.providerCalls:null,
+   d1Writes:Number.isSafeInteger(report.d1Writes)?report.d1Writes:null,
+   requestIdRecorded:report.requestId===CORE_STATUS_4834_REQUEST,
+   operationRecorded:report.operation==='core-status',
+   readOnly:true,executionRepeated:false
+  };
+ }catch{return unknown('P4834_LOCAL_REPORT_READ_UNVERIFIED');}
+}
+
 function inspect3516MaintenanceStatusReadonly(){
  try{
   const observed=project3516MaintenanceStatus(
@@ -3656,6 +3726,11 @@ export function collect(role,ctx,env=process.env){
   return compact3516ProcessResult(base,inspect3516MaintenanceStatusReadonly());
  if(ctx.w04938MaintenanceStatus===true)
   return compact4938ProcessResult(base,inspect4938MaintenanceStatusReadonly());
+ if(ctx.p04834FirstFail===true){
+  const observed=inspect4834FirstFailReadonly();
+  return {...base,status:observed.status==='READ_ONLY_OBSERVED'?'PASS':'PARTIAL',
+   code:observed.code,p04834FirstFail:observed};
+ }
  if(ctx.d05WriterCheckpoint===true)
   return compactD05WriterResult(base,inspectD05WriterCheckpointReadonly());
  if(ctx.d05PrivateFinalReceipt===true){
@@ -3732,6 +3807,14 @@ export function toText(r){
    's6PredrainQueued='+(r.s6PredrainInputs.workflowCounts.queued??'UNKNOWN'),
    's6PredrainWaiting='+(r.s6PredrainInputs.workflowCounts.waiting??'UNKNOWN'),
    's6PredrainClear='+(r.s6PredrainInputs.inputClearAtObservation??'UNKNOWN')]:[]),
+  ...(r.p04834FirstFail?[
+   'p04834EvidenceStatus='+r.p04834FirstFail.status,
+   'p04834ControllerCode='+(r.p04834FirstFail.controllerCode??'UNKNOWN'),
+   'p04834FirstFail='+(r.p04834FirstFail.firstFail??'UNKNOWN'),
+   'p04834LastPass='+(r.p04834FirstFail.lastPass??'UNKNOWN'),
+   'p04834Phase='+(r.p04834FirstFail.phase??'UNKNOWN'),
+   'p04834MutationStarted='+(r.p04834FirstFail.mutationStarted??'UNKNOWN')
+  ]:[]),
   ...(r.w04938MaintenanceStatus?[
    'w04938Status='+r.w04938MaintenanceStatus.status,
    'w04938HistoricalPhase='+(r.w04938MaintenanceStatus.historicalRequest?.phase??'UNKNOWN'),
