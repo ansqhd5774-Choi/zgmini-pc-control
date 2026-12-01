@@ -457,7 +457,9 @@ test('installed recovery lineage is eligible from original evidence without case
   protectedStateVerified:true,supervisorVerified:true,intakeVerified:true,
   noConflictingLease:true,ownerAlive:false,casVerified:true};
  const ok=classifyInstalledRecoveryLineage(input);
- assert.equal(ok.status,'INSTALLED_RECONCILIATION_ELIGIBLE');
+ assert.equal(ok.status,'ORIGINAL_LINEAGE_VERIFIED_READONLY');
+ assert.equal(ok.recoveryAuthorized,false);
+ assert.equal(ok.operationalWrites,0);
  assert.deepEqual(ok.failed,[]);
  assert.equal(ok.originalPostcheckVerified,false);
  for(const change of [
