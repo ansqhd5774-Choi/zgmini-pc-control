@@ -4221,3 +4221,17 @@ test('historical recovery snapshot is explicit and operating-only',()=>{
  const h=event('handoff');const hr=JSON.parse(h.issue.body);hr.probe=raw.probe;h.issue.body=JSON.stringify(hr);
  assert.throws(()=>authenticateProcess(h,env,'handoff'));
 });
+
+
+test('receiver projection preserves verified public source-only without claiming B readiness',()=>{
+ const raw={maintenanceSourceSha:'a'.repeat(40),maintenanceFilesVerified:true,installLock:{held:false,recoveryRequired:false},receiverStatus:'PUBLIC_SOURCE_ONLY',maintenanceState:'SOURCE_ONLY_VERIFIED',automationState:'PARTIAL_OR_UNVERIFIED'};
+ const observed=projectMaintenanceReceiverReadonly(raw);
+ assert.equal(observed.status,'READ_ONLY_OBSERVED');
+ assert.equal(observed.receiverStatus,'PUBLIC_SOURCE_ONLY');
+ assert.equal(observed.maintenanceState,'SOURCE_ONLY_VERIFIED');
+ assert.equal(observed.receiverFresh,true);
+ assert.equal(observed.automationState,'PARTIAL_OR_UNVERIFIED');
+ const stale=projectMaintenanceReceiverReadonly({...raw,maintenanceState:'UNVERIFIED'});
+ assert.equal(stale.receiverFresh,false);
+ assert.equal(stale.maintenanceState,'UNVERIFIED');
+});
