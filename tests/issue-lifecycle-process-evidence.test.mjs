@@ -141,10 +141,13 @@ test('historical replay/tampered result or incomplete observation is denied',asy
 });
 test('historical backfill rejects forged request, alternate Issue, and ambiguous bot runs',async()=>{
  const original=remote();const reasons=[];
- for(const issueNumber of [0,-1,5184]){
+ for(const issueNumber of [0,-1]){
   const r=await backfillProcessInventoryLifecycle(issueNumber,original.api,{apply:true});
   assert.equal(r.closed,false);reasons.push(r.reason);
  }
+ const otherApi=async(route,method,body)=>route==='issues/5184'?issue():original.api(route,method,body);
+ const wrong=await backfillProcessInventoryLifecycle(5184,otherApi,{apply:true});
+ assert.equal(wrong.closed,false);reasons.push(wrong.reason);
  assert.deepEqual(reasons,['INVALID_ISSUE_NUMBER','INVALID_ISSUE_NUMBER','ISSUE_OUTSIDE_SCOPE']);
  const x=remote();
  const api=async(route,method,body)=>{
