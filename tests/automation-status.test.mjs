@@ -611,3 +611,14 @@ test('local automation observation never calls remote GitHub',async()=>{
  assert.deepEqual(observeRemoteAutomationStatus({github,observe}),{rows:[],workflow:'active'});
  assert.equal(calls.length,2);
 });
+
+test('local controller health is independent of unrequested remote status',()=>{
+ const r=summarizeAutomation({...healthy(),workflowState:null,runnerSetOnline:null});
+ assert.equal(r.localControllerState,'HEALTHY');
+ assert.equal(r.runtimeState,'UNVERIFIED');
+ assert.equal(r.automationState,'PARTIAL_OR_UNVERIFIED');
+ const disabled=summarizeAutomation({...healthy(),workflowState:'disabled_manually'});
+ assert.equal(disabled.localControllerState,'HEALTHY');
+ assert.equal(disabled.runtimeState,'UNVERIFIED');
+ assert.equal(disabled.next,'DIAGNOSE_CURRENT_RUNTIME_WITHOUT_REPLAYING_OLD_UPDATE');
+});
