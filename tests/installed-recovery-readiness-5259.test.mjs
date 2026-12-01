@@ -25,7 +25,7 @@ test('exact #5259 observational source differentiates installed health from reco
  assert.equal(out.recoveryAuthorized,false);
  assert.equal(out.originalPostcheckVerified,false);
  assert.equal(out.operationalWrites,0);
- assert.equal(fixedInstalledRecoveryCase('pc-update-5b76084e-9363-4a12-98fa-ee2248eb547f'),null);
+ assert.equal(fixedInstalledRecoveryCase('pc-update-5b76084e-9363-4a12-98fa-ee2248eb547f').proof.issueNumber,5304);
 });
 test('mutated observational success or unknown original postcheck never grants recovery permission',()=>{
  const edits=[

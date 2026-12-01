@@ -1087,14 +1087,14 @@ export function recoveryOperatorProofStatus({exitCode,stdout,errorCode}={}){
  return {verified:false,code:errorCode==='ETIMEDOUT'?'RECOVERY_OPERATOR_PROOF_TIMEOUT':
   errorCode==='ENOENT'?'RECOVERY_OPERATOR_PROOF_TOOL_UNAVAILABLE':'RECOVERY_OPERATOR_ATTESTATION_UNVERIFIED'};
 }
-export function verifyRecoveryOperator(supervisorPid=0){
+export function verifyRecoveryOperator(supervisorPid=0,{sourceDesktopAncestry=false}={}){
  need(process.platform==='win32'&&!process.env.GITHUB_ACTIONS&&!process.env.RUNNER_NAME,'RECOVERY_OPERATOR_REQUIRED');
  const installed=json(path.join(maintenanceRoot,'MAINTENANCE_INSTALL.json'));
  for(const [rel,expected]of Object.entries(installed.files??{})){
   need(/^tools\/[a-z0-9.-]+$/.test(rel)&&sha256(fs.readFileSync(path.join(maintenanceRoot,rel)))===expected,'MAINTENANCE_SELF_DRIFT');
  }
  let observation;
- try{observation={exitCode:0,stdout:execFileSync('cscript.exe',['//NoLogo',path.join(maintenanceRoot,'tools/maintenance-ancestry.vbs'),'OPERATOR',String(process.pid),String(supervisorPid)],{encoding:'utf8',windowsHide:true,timeout:12000,maxBuffer:4096})};}
+ try{observation={exitCode:0,stdout:execFileSync('cscript.exe',['//NoLogo',sourceDesktopAncestry?fileURLToPath(new URL('./maintenance-ancestry.vbs',import.meta.url)):path.join(maintenanceRoot,'tools/maintenance-ancestry.vbs'),'OPERATOR',String(process.pid),String(supervisorPid)],{encoding:'utf8',windowsHide:true,timeout:12000,maxBuffer:4096})};}
  catch(error){observation={exitCode:error.status,errorCode:error.code};}
  const proof=recoveryOperatorProofStatus(observation);
  need(proof.verified,proof.code);
