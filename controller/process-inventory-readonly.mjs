@@ -87,6 +87,7 @@ export async function runFixedPowerShell(script,{platform=process.platform,syste
   let child,stdout=Buffer.alloc(0),settled=false,timedOut=false,overflow=false;
   const finish=result=>{if(settled)return;settled=true;clearTimeout(timer);resolve(result);};
   const stop=code=>{
+   if(settled)return;
    finish({status:'STATE_UNKNOWN',code});
    try{child?.kill();}catch{}
    child?.stdout?.destroy?.();
