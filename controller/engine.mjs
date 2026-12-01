@@ -69,9 +69,10 @@ export async function executeJob(raw,{root,policy,host,seat,runId,attempt=1,quer
   // Core status uses request-local workspace and read-only operational probes.
   // A stale seat owner must not block this independent diagnostic.
   // Other operations retain their existing seat/termination contracts.
-  const independentCoreStatus=policyAReadOnly&&request.operation==='core-status'&&
+  const independentLightRead=policyAReadOnly&&
+   (request.operation==='core-status'||skipCommonProtection)&&
    policy.operations[request.operation].resource==='light';
-  if(!independentCoreStatus){
+  if(!independentLightRead){
    preflightOperation='SEAT_LEASE';releaseSeat=exclusive(path.join(root,'leases'),'seat-'+seat);
   }
   if(policy.operations[request.operation].resource==='heavy'){preflightOperation='RESOURCE_LEASE';releaseResource=exclusive(path.join(root,'leases'),'heavy');}
