@@ -487,7 +487,7 @@ test('read-only observation carries fixed #4938 recovery facts but never install
  assert.throws(()=>validateRefreshReceipt(unsafe,request,event),/READ_ONLY_CONTROLLER_RECOVERY_AUTHORIZATION_INVALID/);
 });
 
-test('overall observation remains INCOMPLETE when the #4938 recovery projection is incomplete',()=>{
+test('preimage observation status is independent of the #4938 recovery projection',()=>{
  const id='pc-update-5424f3a8-03c6-49a3-9bf2-6257c0e84ed6';
  const result=summarizeIndependentCasReadOnlyObservation({
   checks:{manifestReadable:true,watchdogReadable:true,startupReadable:true,bundleReadable:true,
@@ -495,7 +495,7 @@ test('overall observation remains INCOMPLETE when the #4938 recovery projection 
   controllerRecovery:{schema:'ZGMINI_INSTALLED_CONTROLLER_RECOVERY_READONLY_V1',
    requestId:id,issueNumber:4938,status:'INCOMPLETE',executionAuthorized:false,installationAuthorized:false}
  });
- assert.equal(result.status,'INCOMPLETE');
+ assert.equal(result.status,'COMPLETE');
  assert.equal(result.executionAuthorized,false);
  assert.equal(result.installationAuthorized,false);
 });

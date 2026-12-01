@@ -91,8 +91,7 @@ export function summarizeIndependentCasReadOnlyObservation({
  };
  const safeChecks=checks&&typeof checks==='object'&&!Array.isArray(checks)
   ?Object.fromEntries(Object.entries(checks).filter(([,value])=>typeof value==='boolean')):{};
- const complete=Object.keys(safeChecks).length>0&&Object.values(safeChecks).every(Boolean)&&
-  (!controllerRecovery||controllerRecovery.status==='COMPLETE');
+ const complete=Object.keys(safeChecks).length>0&&Object.values(safeChecks).every(Boolean);
  return Object.freeze({
   schema:'ZGMINI_INDEPENDENT_CAS_READ_ONLY_OBSERVATION_V1',
   status:complete?'COMPLETE':'INCOMPLETE',
@@ -105,6 +104,16 @@ export function summarizeIndependentCasReadOnlyObservation({
   checks:safeChecks,
   ...(controllerRecovery?{controllerRecovery}: {})
  });
+}
+// Refresh preparation is evidence collection, not installation authorization.
+function readRefreshPreimage(){
+ for(const p of [home,control,maint])direct(p,true);
+ const manifest=inspectReadOnlyFile(install),watchdog=inspectReadOnlyFile(script),startupFile=inspectReadOnlyFile(startup);
+ need([manifest,watchdog,startupFile].every(file=>file.status==='READ'),'INSTALL_PREIMAGE_DRIFT');
+ const m=JSON.parse(manifest.bytes.toString('utf8'));
+ need(m.scope==='RUNNER_RECOVERY_AND_MAINTENANCE_HANDOFF_V1'&&m.standby?.mode==='ACTIVE_1_STANDBY_2'&&m.standby.approved===true,'INSTALL_SCOPE_MISMATCH');
+ need(watchdog.sha256===m.sha256&&startupFile.sha256===m.startupSha256,'INSTALL_PREIMAGE_DRIFT');
+ return {m,manifestSha256:manifest.sha256,sourceSha256:watchdog.sha256};
 }
 function ready(){
  const activeMarkers=findActiveIndependentCasTransitionMarkers();
@@ -384,11 +393,15 @@ export async function main(args=process.argv.slice(2),candidateEvidence={}){
   const writer=args[0]==='--prepare-writer-upgrade';
   const refresh=args[0]==='--prepare-writer-refresh';
   const files=refresh?currentWriterCasFiles:writer?priorWriterCasFiles:legacyIndependentCasFiles;
-  const state=ready(),preimage=readInstalledBundlePreimage(state.m,files);
+  const state=refresh?readRefreshPreimage():ready(),preimage=readInstalledBundlePreimage(state.m,files);
   const acl=readTrustedReceiptAclDigest();need(acl.status==='OBSERVED'&&acl.sha256===state.m.independentCasPolicy.receiptPathAclSha256,'INSTALL_ACL_PIN_MISMATCH');
+  if(refresh){
+   const finalState=readRefreshPreimage();
+   need(finalState.manifestSha256===state.manifestSha256&&finalState.sourceSha256===state.sourceSha256,'INSTALL_PREIMAGE_DRIFT');
+  }
   return {status:'UPGRADE_PREPARED',mode:refresh?'UPGRADE_16_TO_16_WRITER_A':writer?'UPGRADE_11_TO_16_WRITER_A':'UPGRADE_10_TO_11',
    receiptPathAclSha256:acl.sha256,
-   preimageManifestSha256:hash(fs.readFileSync(install)),preimageSourceSha256:hash(fs.readFileSync(script)),
+   preimageManifestSha256:state.manifestSha256,preimageSourceSha256:state.sourceSha256,
    preimageBundleManifestSha256:preimage.manifestSha256,preimageBundleFiles:preimage.files,
    installedModuleCount:files.length,
    expectedRunnerName:preflightContext?.runnerName??null,
