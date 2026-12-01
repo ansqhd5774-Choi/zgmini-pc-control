@@ -18,8 +18,8 @@ function directBytes(io,p,limit){
   return b;
 }
 // Internal test seam; production caller must use fixed installed root and trusted startup path.
-export function inspectInstalledBytes({root,startup,io=fs}){
-  const unknown={manifestSha256:null,sourceSha:null,startupSha256:null,maintenanceFilesVerified:false,startupHashVerified:false};
+export function inspectInstalledBytes({root,startup,io=fs,includeRuntimeHashes=false}){
+  const unknown={manifestSha256:null,sourceSha:null,startupSha256:null,maintenanceFilesVerified:false,startupHashVerified:false,...(includeRuntimeHashes?{runtimeSha256:null}:{})};
   try{
     const manifestPath=path.join(root,'MAINTENANCE_INSTALL.json');
     const bytes=directBytes(io,manifestPath,131072);
@@ -27,6 +27,8 @@ export function inspectInstalledBytes({root,startup,io=fs}){
     if(m?.schema!=='ZGMINI_PC_MAINTENANCE_INSTALL_V1'||!m.files||
        Object.keys(m.files).length!==runtime.length||
        !runtime.every(k=>Object.hasOwn(m.files,k)&&hex(m.files[k]))||!hex(m.startupSha256))return unknown;
+    // Exact preimage consumers need a valid generation identity as well as bytes.
+    if(includeRuntimeHashes&&(typeof m.sourceSha!=='string'||!/^[a-f0-9]{40}$/.test(m.sourceSha)))return unknown;
     const runtimeBytes=new Map();
     let maintenanceFilesVerified=true;
     for(const rel of runtime){
@@ -47,6 +49,7 @@ export function inspectInstalledBytes({root,startup,io=fs}){
     }
     if(!directBytes(io,startup,131072).equals(startupBytes))return unknown;
     if(!bytes.equals(directBytes(io,manifestPath,131072)))return unknown;
-    return {manifestSha256:sha(bytes),sourceSha:m.sourceSha,startupSha256:m.startupSha256,maintenanceFilesVerified:true,startupHashVerified:true};
+    return {manifestSha256:sha(bytes),sourceSha:m.sourceSha,startupSha256:m.startupSha256,maintenanceFilesVerified:true,startupHashVerified:true,
+      ...(includeRuntimeHashes?{runtimeSha256:Object.fromEntries(runtime.map(rel=>[rel,sha(runtimeBytes.get(rel))]))}:{})};
   }catch{return unknown;}
 }
