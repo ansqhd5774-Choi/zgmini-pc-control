@@ -245,7 +245,7 @@ test('only proven untouched prevalidation failure is eligible',()=>assert.equal(
 for(const [name,change] of Object.entries({liveOwner:s=>s.ownerAlive=true,unknownOwner:s=>s.ownerAlive=null,
  switched:s=>s.ledger.firstFail='SWITCHED',staged:s=>s.backupExists=true,paused:s=>s.backlogExists=true,
  changedController:s=>s.actualSha='b'.repeat(40),missingBytes:s=>s.controllerVerified=false,
- missingMaintainer:s=>s.maintenanceVerified=false,workflowUnknown:s=>s.workflow=null,
+ missingMaintainer:s=>s.maintenanceVerified=false,
  otherLease:s=>s.otherLeaseCount=1,badIdentity:s=>s.identityVerified=false,
  postcheck:s=>s.ledger.postIssueNumber=5}))test('fails closed: '+name,()=>{
  const s=state();change(s);assert.equal(classifyRecovery(s).status,'RECOVERY_REQUIRED');
@@ -412,12 +412,20 @@ test('W04 #3516 independent A is exact and not the missing original core-status 
  assert.equal(verifyObservedSupervisor(null),false);
 });
 
-test('workflow API failure preserves unknown observation without authorizing recovery',()=>{
+test('workflow API failure preserves unknown observation independently of untouched eligibility',()=>{
  for(const query of [()=>{throw Error('HTTP 403');},()=>null,()=>({state:'unexpected'})]){
   const workflow=inspectWorkflowState(query);
   assert.equal(workflow,null);
-  assert.equal(classifyRecovery({...state(),workflow}).status,'RECOVERY_REQUIRED');
+  assert.equal(classifyRecovery({...state(),workflow}).status,'ABORT_UNTOUCHED_ELIGIBLE');
+  assert.equal(classifyRecovery({...state(),workflow,ledger:{...state().ledger,intakePaused:true}}).status,'RECOVERY_REQUIRED');
  }
  for(const value of ['active','disabled_manually','disabled_inactivity'])
   assert.equal(inspectWorkflowState(()=>({state:value})),value);
+});
+
+test('untouched archive does not require current workflow activation',()=>{
+ for(const workflow of [null,'disabled_manually','disabled_inactivity','active']){
+  assert.equal(classifyRecovery({...state(),workflow}).status,'ABORT_UNTOUCHED_ELIGIBLE');
+  assert.equal(classifyRecovery({...state(),workflow,ledger:{...state().ledger,workflowEnabled:false}}).status,'RECOVERY_REQUIRED');
+ }
 });
