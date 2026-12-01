@@ -71,6 +71,29 @@ const INSTALLED_RECOVERY_CASES=Object.freeze([
 ]);
 const recoveryCaseForTarget=sha=>INSTALLED_RECOVERY_CASES.find(c=>c.controllerSha===sha)??null;
 const recoveryCaseForApproval=a=>{
+ if(a?.schema==='ZGMINI_PC_INSTALLED_RECOVERY_APPROVAL_V2'){
+  const p=a.proof,post=a.postcheck;
+  if(!/^pc-update-[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(a.requestId??'')||
+   !/^[a-f0-9]{40}$/.test(a.sourceSha??'')||
+   !/^[a-f0-9]{40}$/.test(a.targetControllerSha??'')||
+   !Number.isSafeInteger(a.issueNumber)||a.issueNumber<=0||
+   !Number.isSafeInteger(post?.issueNumber)||post.issueNumber<=0||
+   !/^[a-f0-9]{40}$/.test(post?.sourceSha??'')||
+   typeof post?.sourceBranch!=='string'||!/^[a-zA-Z0-9._/-]{1,100}$/.test(post.sourceBranch)||
+   !/^[a-f0-9]{40}$/.test(p?.sourceSha??'')||
+   !Number.isSafeInteger(p?.issueNumber)||p.issueNumber<=0||
+   !Number.isSafeInteger(p?.runId)||p.runId<=0||
+   !Number.isSafeInteger(p?.jobId)||p.jobId<=0||
+   !/^zgmini-pc-0[1-6]$/.test(p?.runnerName??'')||
+   !/^results\/[a-zA-Z0-9._-]+\.json$/.test(p?.resultPath??'')||
+   !/^[a-f0-9]{64}$/.test(p?.resultSha256??'')||
+   p?.kind!=='CORE_STATUS_READONLY')return null;
+  return Object.freeze({originalId:a.requestId,sourceSha:a.sourceSha,
+   controllerSha:a.targetControllerSha,issueNumber:a.issueNumber,
+   postIssueNumber:post.issueNumber,postSourceBranch:post.sourceBranch,
+   postSourceSha:post.sourceSha,proofSourceSha:p.sourceSha,proof:p,generic:true,
+   allowUnchangedBaseline:true});
+ }
  const fixed=recoveryCaseForTarget(a?.targetControllerSha);
  return fixed&&a?.requestId===fixed.originalId&&a?.sourceSha===fixed.sourceSha&&
   a?.issueNumber===fixed.issueNumber?fixed:null;
@@ -99,6 +122,7 @@ export function verifyInstalledRecoveryLocalSource(fixed,approval,{
 }
 const INSTALLED_RECOVERY_FIELDS=['schema','requestId','chatId','operation',
  'controlRepository','targetControllerSha','approvalManifestSha256'];
+const INSTALLED_RECOVERY_GENERIC_FIELDS=[...INSTALLED_RECOVERY_FIELDS,'originalRequestId'];
 const RECOVERY_ID=/^pc-[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
 export function validateInstalledRecoveryIssueEnvelope(request,{
  controlRepository=CONTROL_REPOSITORY,actor=null,allowedActors=ALLOWED_ACTORS,
@@ -107,19 +131,24 @@ export function validateInstalledRecoveryIssueEnvelope(request,{
     actor!==ALLOWED_ACTORS[0]||!Array.isArray(allowedActors)||
     !allowedActors.includes(ALLOWED_ACTORS[0]))
   throw coded('INSTALLED_RECOVERY_ACTOR_DENIED');
+ const generic=request&&Object.hasOwn(request,'originalRequestId');
+ const fields=generic?INSTALLED_RECOVERY_GENERIC_FIELDS:INSTALLED_RECOVERY_FIELDS;
  if(!request||typeof request!=='object'||Array.isArray(request)||
-    Object.keys(request).length!==INSTALLED_RECOVERY_FIELDS.length||
-    INSTALLED_RECOVERY_FIELDS.some(key=>!Object.hasOwn(request,key)))
+    Object.keys(request).length!==fields.length||
+    fields.some(key=>!Object.hasOwn(request,key)))
   throw coded('INSTALLED_RECOVERY_ISSUE_FIELDS_INVALID');
  if(request.schema!=='ZGMINI_PC_MAINTENANCE_REQUEST_V1'||
     request.operation!==INSTALLED_RECOVERY_OPERATION)
   throw coded('INSTALLED_RECOVERY_OPERATION_DENIED');
  if(typeof request.requestId!=='string'||!RECOVERY_ID.test(request.requestId)||
-    INSTALLED_RECOVERY_CASES.some(c=>c.originalId===request.requestId))
+    INSTALLED_RECOVERY_CASES.some(c=>c.originalId===request.requestId)||
+    (generic&&(!/^pc-update-[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(request.originalRequestId)||
+      request.requestId===request.originalRequestId)))
   throw coded('INSTALLED_RECOVERY_REQUEST_ID_INVALID');
  if(typeof request.chatId!=='string'||!/^chat-[a-z0-9-]{1,75}$/.test(request.chatId))
   throw coded('INSTALLED_RECOVERY_CHAT_ID_INVALID');
- if(!recoveryCaseForTarget(request.targetControllerSha))
+ if(generic?!/^[a-f0-9]{40}$/.test(request.targetControllerSha??''):
+    !recoveryCaseForTarget(request.targetControllerSha))
   throw coded('INSTALLED_RECOVERY_TARGET_DENIED');
  if(typeof request.approvalManifestSha256!=='string'||
     !/^[a-f0-9]{64}$/.test(request.approvalManifestSha256))
@@ -129,7 +158,8 @@ export function validateInstalledRecoveryIssueEnvelope(request,{
 export function prepareInstalledRecoveryRequest(approvedRawBytes,{chatId}={}){
  const raw=JSON.parse(Buffer.from(approvedRawBytes).toString('utf8'));
  const fixed=recoveryCaseForApproval(raw);
- if(!fixed||raw?.schema!=='ZGMINI_PC_INSTALLED_RECOVERY_APPROVAL_V1'||
+ if(!fixed||!['ZGMINI_PC_INSTALLED_RECOVERY_APPROVAL_V1',
+   'ZGMINI_PC_INSTALLED_RECOVERY_APPROVAL_V2'].includes(raw?.schema)||
     raw.approved!==true||raw.operation!=='RECONCILE_INSTALLED')
   throw coded('INSTALLED_RECOVERY_APPROVAL_UNVERIFIED');
  return validateInstalledRecoveryIssueEnvelope({
@@ -138,6 +168,7 @@ export function prepareInstalledRecoveryRequest(approvedRawBytes,{chatId}={}){
   operation:INSTALLED_RECOVERY_OPERATION,controlRepository:CONTROL_REPOSITORY,
   targetControllerSha:fixed.controllerSha,
   approvalManifestSha256:crypto.createHash('sha256').update(approvedRawBytes).digest('hex'),
+  ...(fixed.generic?{originalRequestId:fixed.originalId}:{}),
  },{actor:ALLOWED_ACTORS[0]});
 }
 
@@ -230,9 +261,11 @@ function parseIssueBody(body){
   // The seven-key Issue envelope permits no JSON key aliases or duplicates.
   // Require literal canonical names so JSON.parse's last-key-wins behavior
   // cannot conceal a changed or duplicated security-sensitive value.
-  const expected=["schema","requestId","chatId","operation","controlRepository",
-    "targetControllerSha","approvalManifestSha256"];
   const parsed=JSON.parse(body);
+  const expected=["schema","requestId","chatId","operation","controlRepository",
+    "targetControllerSha","approvalManifestSha256",
+    ...(parsed?.operation===INSTALLED_RECOVERY_OPERATION&&
+     Object.hasOwn(parsed,'originalRequestId')?['originalRequestId']:[])];
   if(!parsed||typeof parsed!=="object"||Array.isArray(parsed))
     throw coded("ISSUE_CONTRACT_INVALID");
   const keys=[];
