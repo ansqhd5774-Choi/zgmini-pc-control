@@ -42,9 +42,8 @@ export function requireSevenToSevenContract(installedFiles,approvedFiles){
 }
 export function requireHandoffApproval(approval,target,installedSha){
  const valid=approval?.targetSha===target&&approval?.installedSha===installedSha
-  &&approval?.approved===true
   &&['STOPPED_RECEIVER_IN_PLACE_ONLY','COOPERATIVE_OR_STOPPED_RECEIVER_IN_PLACE'].includes(approval?.scope);
- need(valid,'HANDOFF_APPROVAL_REQUIRED');
+ need(valid,'HANDOFF_EXECUTION_SPEC_INVALID');
  if(approval.schema==='ZGMINI_MAINTENANCE_HANDOFF_V1'
     &&approval.transition===undefined)return sixToSeven;
  if(approval.schema==='ZGMINI_MAINTENANCE_HANDOFF_V2'
@@ -52,10 +51,10 @@ export function requireHandoffApproval(approval,target,installedSha){
   need(/^[a-f0-9]{40}$/.test(installedSha??'')
     &&/^[a-f0-9]{40}$/.test(approval.installedSha??'')
     &&/^[a-f0-9]{40}$/.test(target??'')
-    &&installedSha!==target,'HANDOFF_APPROVAL_REQUIRED');
+    &&installedSha!==target,'HANDOFF_EXECUTION_SPEC_INVALID');
   return sevenToSeven;
  }
- need(false,'HANDOFF_APPROVAL_REQUIRED');
+ need(false,'HANDOFF_EXECUTION_SPEC_INVALID');
 }
 export function approvedRuntimeChanges(mode,installedFiles,approvedFiles,policyOnlyContext=null){
  if(mode===sixToSeven)requireSixToSevenContract(installedFiles,approvedFiles);

@@ -34,9 +34,9 @@ test('S6 approved source-only 7-to-7 exact three-file handoff preserves CI polic
  assert.equal(requireHandoffApproval(candidate,candidate.targetSha,before.sourceSha),
   'SEVEN_TO_SEVEN');
  assert.throws(()=>requireHandoffApproval({...candidate,approved:false},candidate.targetSha,before.sourceSha),
-  /HANDOFF_APPROVAL_REQUIRED/);
+  /HANDOFF_EXECUTION_SPEC_INVALID/);
  assert.throws(()=>requireHandoffApproval(candidate,'f'.repeat(40),before.sourceSha),
-  /HANDOFF_APPROVAL_REQUIRED/);
+  /HANDOFF_EXECUTION_SPEC_INVALID/);
  assert.deepEqual(approvedRuntimeChanges('SEVEN_TO_SEVEN',previous,candidate.files),changed);
  const plan=handoffFilePlan('SEVEN_TO_SEVEN',previous,candidate.files,
   {before,approval:candidate,target:candidate.targetSha});

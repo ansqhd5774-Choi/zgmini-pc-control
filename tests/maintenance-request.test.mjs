@@ -31,7 +31,7 @@ test('one envelope includes fixed title/label and reuses original manifest valid
  assert.throws(()=>prepareMaintenanceIssue(manifest(),{installedSha:OLD,chatId:'chat-../bad'}),/CHAT_ID_INVALID/);
  assert.throws(()=>prepareMaintenanceIssue(manifest(),{installedSha:NEXT}),/INSTALLED_SOURCE_DRIFT/);
  const bad=JSON.parse(manifest());bad.approval.grade='A';
- assert.throws(()=>prepareMaintenanceIssue(Buffer.from(JSON.stringify(bad)),{installedSha:OLD}),/B_APPROVAL_REQUIRED/);
+ assert.throws(()=>prepareMaintenanceIssue(Buffer.from(JSON.stringify(bad)),{installedSha:OLD}),/EXECUTION_SPEC_INVALID/);
 });
 test('persist-before-POST, exactly one creation and independent GET readback',async()=>{
  const f=setup();const create=f.ports.createIssue;
@@ -776,3 +776,5 @@ test('public Owner submission rejects mismatched immutable account or repository
  }
  assert.equal(f.posts,0);
 });
+
+test('commit-bound CI evidence does not require a separate Owner approval PR',async()=>{const {resolveControllerApprovalCI}=await import('../tools/maintenance-request.mjs');const f=setup(),p=ciPorts(f),ref='https://github.com/ansqhd5774-Choi/zgmini-pc-control/commit/'+p.run.head_sha;const out=await resolveControllerApprovalCI(ref,{...p,readApprovalPr:async()=>{throw Error('UNEXPECTED_APPROVAL_LOOKUP');}});assert.equal(out.headSha,p.run.head_sha);assert.equal(out.approvalPr,null);await assert.rejects(()=>resolveControllerApprovalCI(ref,{...p,readRun:async()=>({...p.run,head_sha:'0'.repeat(40)})}),/SOURCE_MISMATCH/);});

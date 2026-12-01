@@ -1,0 +1,400 @@
+{
+  "schema": "ZGMINI_OWNER_APPROVAL_POLICY_SOURCE_INVENTORY_V1",
+  "recordedAtUtc": "2026-12-01T18:02:34.166Z",
+  "baselineSha": "f9edb97dc75a0d8da6276e35915679fba2916d4b",
+  "scannedRoots": [
+    "tools/",
+    "controller/",
+    "ci-approval/",
+    "writer-b/",
+    "sidecar-b/",
+    "agent-handoff/",
+    ".github/workflows/"
+  ],
+  "scannedFiles": 480,
+  "matchedFiles": 42,
+  "matchedLines": 116,
+  "method": "Lexical inventory, not a semantic authorization decision or a new CI gate",
+  "ordinaryChanges": [
+    "B handoff and independent install/refresh no longer require approved boolean",
+    "Controller B accepts immutable Main source reference without approval PR lookup",
+    "Authenticated hosted PR source CI no longer waits for agent-handoff-ci label"
+  ],
+  "retained": [
+    "Authenticated fixed actor/repository and installed receiver/publisher identity",
+    "Exact effect manifest and source/file hashes, CAS, one-shot claim, rollback",
+    "Conditional system/recovery/orphan/S6/permission or trusted-publisher expansion",
+    "Historical approval bytes and read-only observations of installed approved state"
+  ],
+  "files": [
+    {
+      "path": "agent-handoff/owner-resume-review.mjs",
+      "matchCount": 1,
+      "lines": [
+        116
+      ]
+    },
+    {
+      "path": "ci-approval/completed-run-intake.mjs",
+      "matchCount": 13,
+      "lines": [
+        391,
+        392,
+        397,
+        410,
+        411,
+        421,
+        437,
+        444,
+        449,
+        450,
+        453,
+        455,
+        471
+      ]
+    },
+    {
+      "path": "ci-approval/pinned-manifest-scope.mjs",
+      "matchCount": 1,
+      "lines": [
+        78
+      ]
+    },
+    {
+      "path": "ci-approval/pr-review-risk.mjs",
+      "matchCount": 2,
+      "lines": [
+        18,
+        27
+      ]
+    },
+    {
+      "path": "ci-approval/public-owner-submission-scope.mjs",
+      "matchCount": 2,
+      "lines": [
+        37,
+        87
+      ]
+    },
+    {
+      "path": "controller/s6-journal-readonly.mjs",
+      "matchCount": 1,
+      "lines": [
+        194
+      ]
+    },
+    {
+      "path": "sidecar-b/public-v3-independent-owner-b-once.mjs",
+      "matchCount": 6,
+      "lines": [
+        66,
+        67,
+        246,
+        252,
+        271,
+        322
+      ]
+    },
+    {
+      "path": "tools/controller-1979-backlog-recovery.mjs",
+      "matchCount": 1,
+      "lines": [
+        111
+      ]
+    },
+    {
+      "path": "tools/controller-intake-recovery.mjs",
+      "matchCount": 1,
+      "lines": [
+        191
+      ]
+    },
+    {
+      "path": "tools/controller-public-b-recover-4263.mjs",
+      "matchCount": 2,
+      "lines": [
+        67,
+        68
+      ]
+    },
+    {
+      "path": "tools/controller-rollback-recovery.mjs",
+      "matchCount": 3,
+      "lines": [
+        46,
+        64,
+        94
+      ]
+    },
+    {
+      "path": "tools/handoff-maintenance.mjs",
+      "matchCount": 5,
+      "lines": [
+        46,
+        54,
+        57,
+        81,
+        85
+      ]
+    },
+    {
+      "path": "tools/independent-cas-install.mjs",
+      "matchCount": 3,
+      "lines": [
+        114,
+        133,
+        370
+      ]
+    },
+    {
+      "path": "tools/independent-cas-watchdog-runtime.mjs",
+      "matchCount": 1,
+      "lines": [
+        30
+      ]
+    },
+    {
+      "path": "tools/maintenance-agent.mjs",
+      "matchCount": 4,
+      "lines": [
+        133,
+        291,
+        344,
+        950
+      ]
+    },
+    {
+      "path": "tools/maintenance-contract.mjs",
+      "matchCount": 13,
+      "lines": [
+        11,
+        16,
+        17,
+        19,
+        50,
+        714,
+        715,
+        780,
+        781,
+        906,
+        1574,
+        1575,
+        1576
+      ]
+    },
+    {
+      "path": "tools/maintenance-preflight-readonly.mjs",
+      "matchCount": 2,
+      "lines": [
+        327,
+        359
+      ]
+    },
+    {
+      "path": "tools/maintenance-recovery.mjs",
+      "matchCount": 5,
+      "lines": [
+        168,
+        413,
+        419,
+        698,
+        983
+      ]
+    },
+    {
+      "path": "tools/maintenance-request.mjs",
+      "matchCount": 3,
+      "lines": [
+        167,
+        324,
+        338
+      ]
+    },
+    {
+      "path": "tools/maintenance-source-packet.mjs",
+      "matchCount": 1,
+      "lines": [
+        37
+      ]
+    },
+    {
+      "path": "tools/native-writer-b-policy-package.mjs",
+      "matchCount": 1,
+      "lines": [
+        34
+      ]
+    },
+    {
+      "path": "tools/operator-packets/w04-3409-recovery-once.mjs",
+      "matchCount": 1,
+      "lines": [
+        57
+      ]
+    },
+    {
+      "path": "tools/operator-packets/w04-3516-recovery-once.mjs",
+      "matchCount": 2,
+      "lines": [
+        63,
+        108
+      ]
+    },
+    {
+      "path": "tools/operator-packets/w04-4938-recovery-once.mjs",
+      "matchCount": 2,
+      "lines": [
+        63,
+        108
+      ]
+    },
+    {
+      "path": "tools/pc-process-inventory-readonly.mjs",
+      "matchCount": 5,
+      "lines": [
+        318,
+        429,
+        573,
+        2676,
+        2926
+      ]
+    },
+    {
+      "path": "tools/pc-volume-identity-readonly.mjs",
+      "matchCount": 2,
+      "lines": [
+        22,
+        121
+      ]
+    },
+    {
+      "path": "tools/public-controller-tree-proof.mjs",
+      "matchCount": 1,
+      "lines": [
+        79
+      ]
+    },
+    {
+      "path": "tools/runner-watchdog.mjs",
+      "matchCount": 3,
+      "lines": [
+        458,
+        530,
+        531
+      ]
+    },
+    {
+      "path": "tools/s6-4078-windows-local-readonly.mjs",
+      "matchCount": 2,
+      "lines": [
+        67,
+        88
+      ]
+    },
+    {
+      "path": "tools/s6-local-owner-readonly.mjs",
+      "matchCount": 1,
+      "lines": [
+        33
+      ]
+    },
+    {
+      "path": "tools/source-bundle-register.mjs",
+      "matchCount": 1,
+      "lines": [
+        86
+      ]
+    },
+    {
+      "path": "tools/supervisor-orphan-six-b-admission.mjs",
+      "matchCount": 2,
+      "lines": [
+        91,
+        94
+      ]
+    },
+    {
+      "path": "tools/supervisor-orphan-six-b-maintainer-inlet-source.mjs",
+      "matchCount": 1,
+      "lines": [
+        57
+      ]
+    },
+    {
+      "path": "tools/supervisor-orphan-six-b-receiver-source.mjs",
+      "matchCount": 4,
+      "lines": [
+        43,
+        67,
+        140,
+        216
+      ]
+    },
+    {
+      "path": "tools/supervisor-orphan-six-graceful-b-coordinator.mjs",
+      "matchCount": 2,
+      "lines": [
+        155,
+        166
+      ]
+    },
+    {
+      "path": "tools/supervisor-orphan-six-graceful-source.mjs",
+      "matchCount": 1,
+      "lines": [
+        49
+      ]
+    },
+    {
+      "path": "tools/update.mjs",
+      "matchCount": 10,
+      "lines": [
+        1466,
+        2324,
+        2329,
+        2682,
+        2971,
+        3244,
+        3440,
+        3908,
+        3922,
+        4088
+      ]
+    },
+    {
+      "path": "tools/w03-gmh-seven-private-score-once.mjs",
+      "matchCount": 1,
+      "lines": [
+        7
+      ]
+    },
+    {
+      "path": "tools/w04-3409-archive-receipt-readonly.mjs",
+      "matchCount": 1,
+      "lines": [
+        31
+      ]
+    },
+    {
+      "path": "tools/w04-3409-independent-source-prep.mjs",
+      "matchCount": 1,
+      "lines": [
+        37
+      ]
+    },
+    {
+      "path": "tools/w04-3516-archive-receipt-readonly.mjs",
+      "matchCount": 1,
+      "lines": [
+        33
+      ]
+    },
+    {
+      "path": "tools/w05-2821-operator-readonly-receipt.mjs",
+      "matchCount": 1,
+      "lines": [
+        120
+      ]
+    }
+  ],
+  "sourceState": "Working branch after policy changes; baselineSha identifies the parent, not a claim of unchanged Main"
+}

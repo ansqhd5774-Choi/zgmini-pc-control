@@ -1,3 +1,4 @@
+import './owner-approval-exemption.test.mjs';
 import assert from "node:assert/strict";
 import {createHash} from "node:crypto";
 import {test} from "node:test";
@@ -73,7 +74,7 @@ test('safe existing conversation labels are accepted without weakening actor or 
   f.issue.chatId=x;assert.throws(()=>admitted(f),/CHAT_ID_INVALID/);
  }
  f.issue.chatId=original;f.manifest.approval.grade='A';repin(f);
- assert.throws(()=>admitted(f),/B_APPROVAL_REQUIRED/);
+ assert.throws(()=>admitted(f),/EXECUTION_SPEC_INVALID/);
 });
 
 test('previous full-repo infrastructure gate blocks unrelated merged workflows, selective mode admits exact A-only installed diff',()=>{
@@ -270,9 +271,9 @@ test("manifest file digests and exact nested keys are mandatory",()=>{
 test("manifest purpose, B approval reference and scope must all match",()=>{
   const changes=[
     ["purpose","https://evil.example/",/UPDATE_PURPOSE_NOT_ALLOWED/],
-    ["approval.grade","A",/UPDATE_B_APPROVAL_REQUIRED/],
-    ["approval.ref","https://example.com",/UPDATE_B_APPROVAL_REQUIRED/],
-    ["approval.scope","PC_CONTROL_CONTROLLER_UPDATE",/UPDATE_B_APPROVAL_REQUIRED/],
+    ["approval.grade","A",/UPDATE_EXECUTION_SPEC_INVALID/],
+    ["approval.ref","https://example.com",/UPDATE_EXECUTION_SPEC_INVALID/],
+    ["approval.scope","PC_CONTROL_CONTROLLER_UPDATE",/UPDATE_EXECUTION_SPEC_INVALID/],
   ];
   for(const [key,value,regex] of changes){
     const f=fixture();const keys=key.split(".");if(keys.length===1)f.manifest[key]=value;
@@ -462,7 +463,7 @@ test('common heavy purpose requires its exact B scope and raw manifest pin',()=>
  f.manifest.approval.scope='PC_CONTROL_HEAVY_READONLY_UPDATE';repin(f);
  assert.equal(admitted(f).manifest.purpose,'pc-controller-heavy-readonly');
  f.manifest.approval.scope='PC_CONTROL_CONTROLLER_UPDATE';repin(f);
- assert.throws(()=>admitted(f),/UPDATE_B_APPROVAL_REQUIRED/);
+ assert.throws(()=>admitted(f),/UPDATE_EXECUTION_SPEC_INVALID/);
 });
 
 test('moderate readonly is a distinct B approval scope, not a generic resource bypass',()=>{
@@ -471,7 +472,7 @@ test('moderate readonly is a distinct B approval scope, not a generic resource b
  assert.equal(admitted(f).manifest.purpose,'pc-controller-moderate-readonly');
  const wrong=fixture();wrong.manifest.purpose='pc-controller-moderate-readonly';
  wrong.manifest.approval.scope='PC_CONTROL_HEAVY_READONLY_UPDATE';repin(wrong);
- assert.throws(()=>admitted(wrong),/UPDATE_B_APPROVAL_REQUIRED/);
+ assert.throws(()=>admitted(wrong),/UPDATE_EXECUTION_SPEC_INVALID/);
  const post=fixture();post.manifest.postOperation='source-audit';repin(post);
  assert.equal(admitted(post).manifest.postOperation,'source-audit');
 });
@@ -565,10 +566,9 @@ test('#3409 maintainer handoff V2 pins only existing-approved three-file delta',
  assert.deepEqual(approvedRuntimeChanges('SEVEN_TO_SEVEN',installedRuntime,next.files),changed);
  assert.deepEqual(handoffFilePlan('SEVEN_TO_SEVEN',installedRuntime,next.files).writes,changed);
  assert.deepEqual(next.runtimeChangedFiles,changed);
- assert.throws(()=>requireHandoffApproval(next,target,'a'.repeat(40)),/HANDOFF_APPROVAL_REQUIRED/);
- assert.throws(()=>requireHandoffApproval({...next,approved:false},target,before),
-  /HANDOFF_APPROVAL_REQUIRED/);
- assert.throws(()=>requireHandoffApproval(next,before,before),/HANDOFF_APPROVAL_REQUIRED/);
+ assert.throws(()=>requireHandoffApproval(next,target,'a'.repeat(40)),/HANDOFF_EXECUTION_SPEC_INVALID/);
+ assert.equal(requireHandoffApproval({...next,approved:false},target,before),'SEVEN_TO_SEVEN');
+ assert.throws(()=>requireHandoffApproval(next,before,before),/HANDOFF_EXECUTION_SPEC_INVALID/);
 });
 
 test('independent handoff installs fixed CI workload pin only when explicitly approved',async()=>{
@@ -941,3 +941,5 @@ test('CI-native B policy attestation requires an Owner-pinned selective Controll
  const noNative=clone(f);delete noNative.manifest.ciNativeApproval;repin(noNative);
  assert.equal(admitted(noNative).manifest.ciNativeApproval,undefined);
 });
+
+test('ordinary B manifests accept immutable source provenance without a human approval PR',()=>{const f=fixture();f.manifest.approval.ref='https://github.com/ansqhd5774-Choi/zgmini-pc-control/commit/'+NEXT;repin(f);assert.equal(admitted(f).manifest.targetSha,NEXT);const drift={...f.issue,approvalManifestSha256:'0'.repeat(64)};assert.throws(()=>validateUpdateRequest(drift,f.bytes,f.context),/UPDATE_MANIFEST_PIN_MISMATCH/);assert.throws(()=>validateUpdateRequest(f.issue,f.bytes,{...f.context,actor:'foreign-user'}));});

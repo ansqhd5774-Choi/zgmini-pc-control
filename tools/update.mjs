@@ -10,7 +10,7 @@ import {execFileSync,spawn,spawnSync} from 'node:child_process';
 import {TextDecoder} from 'node:util';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {applyApprovedUpdate,maintenanceCliFailureReport,runApprovedS6FailoverOnce} from './maintenance-apply.mjs';
-import {validateUpdateRequest,validateMaintenanceRequest,
+import {verifyControllerExecutionSource,parseExecutionSourceReference,validateUpdateRequest,validateMaintenanceRequest,
  authenticateControllerBIssue,CI_CONTROLLER_ACTOR,installedControllerBPolicy,controllerBJobLogArgs,
 validateControllerConfigTransition,controllerAdmissionForPurpose,
   readAllMaintenancePages,validateInfrastructureDelta,
@@ -1463,7 +1463,7 @@ export function makePorts(packageData,issueNumber,{recoveryOperator=false,public
    need(manifest.installedSha===host.controllerSourceSha,'INSTALLED_SHA_MISMATCH');
    need(manifest.backup?.strategy==='VERSIONED_SNAPSHOT'&&manifest.backup?.rollback?.sha===manifest.installedSha,'BACKUP_CONTRACT');
    need(manifest.checks?.status==='PASS'&&manifest.checks.targetSha===manifest.targetSha,'TARGET_TEST_EVIDENCE');
-   need(manifest.approval?.grade==='B'&&/^https:\/\/github\.com\/ansqhd5774-Choi\/zgmini-pc-control\/pull\/\d+$/.test(manifest.approval.ref),'APPROVAL_REFERENCE_REQUIRED');
+   need(manifest.approval?.grade==='B'&&parseExecutionSourceReference(manifest.approval.ref),'EXECUTION_SOURCE_REFERENCE_REQUIRED');
     need(CONTROLLER_POST_OPERATIONS.includes(manifest.postOperation),'POST_OPERATION_NOT_APPROVED');
    need(validSha(manifest.postSourceSha),'POST_SOURCE_INVALID');
    need(typeof manifest.postSourceBranch==='string'&&/^[a-z0-9][a-z0-9./_-]{1,120}$/i.test(manifest.postSourceBranch),'POST_SOURCE_BRANCH');
@@ -1522,7 +1522,7 @@ export function makePorts(packageData,issueNumber,{recoveryOperator=false,public
      rel=>git(['show',manifest.targetSha+':'+rel],{encoding:null}));
    if(manifest.infrastructureEvidence){
     const infraPr=github('pulls/'+manifest.infrastructureEvidence.approvalRef.split('/').pop());
-    need(infraPr.merged===true&&validSha(infraPr.merge_commit_sha),'INFRA_APPROVAL_PR_NOT_MERGED');
+    need(infraPr.merged===true&&validSha(infraPr.merge_commit_sha),'INFRA_EXECUTION_SOURCE_PR_NOT_MERGED');
     git(['merge-base','--is-ancestor',infraPr.merge_commit_sha,manifest.targetSha]);
    }
    const changed=diff.filter(p=>(p.startsWith('controller/')||p.startsWith('config/'))&&
@@ -1551,21 +1551,11 @@ export function makePorts(packageData,issueNumber,{recoveryOperator=false,public
     need(sha256(git(['show',manifest.targetSha+':'+item.path],{encoding:null}))===item.sha256,'ALLOWFILE_HASH_MISMATCH');
    }
    plannedFiles=deployed;
-   const pr=github('pulls/'+manifest.approval.ref.split('/').pop());
-   need(pr.merged===true&&validSha(pr.merge_commit_sha),'APPROVAL_PR_NOT_MERGED');
-   if(selective){
-    need(git(['merge-base','--is-ancestor',pr.merge_commit_sha,
-     'refs/remotes/origin/main']).trim()==='','SELECTIVE_APPROVAL_NOT_ON_MAIN');
-    const pinPath='approvals/controller-selective-targets/'+manifest.targetSha+'.json';
-    let approvedPin;
-    try{approvedPin=JSON.parse(git(['show',pr.merge_commit_sha+':'+pinPath]));}
-    catch{throw Object.assign(Error('SELECTIVE_PIN_NOT_IN_APPROVAL_PR'),
-     {code:'SELECTIVE_PIN_NOT_IN_APPROVAL_PR'});}
-    validateControllerSelectivePin(manifest,approvedPin);
-   }else{
-    need(git(['merge-base','--is-ancestor',pr.merge_commit_sha,
-     manifest.targetSha]).trim()==='','APPROVAL_PR_TARGET_MISMATCH');
-   }
+   verifyControllerExecutionSource(manifest,{
+    isAncestor:(before,after)=>{try{return git(['merge-base','--is-ancestor',before,after]).trim()==='';}catch{return false;}},
+    readPullRequest:number=>github('pulls/'+number),
+    readPin:(revision,pinPath)=>JSON.parse(git(['show',revision+':'+pinPath])),
+   });
    protectedBefore=protectedSnapshot();
   },
   stage:async()=>{
@@ -2332,7 +2322,7 @@ async function applySourceBundleOnly(requestId,packageFile){
   'BUNDLE_INSTALLED_CONTROLLER_DRIFT');
  // The B approval PR must be merged into the current main; a Draft is not permission.
  const pr=github('pulls/'+manifest.approval.ref.split('/').pop());
- need(pr.merged===true&&validSha(pr.merge_commit_sha),'BUNDLE_APPROVAL_PR_NOT_MERGED');
+ need(pr.merged===true&&validSha(pr.merge_commit_sha),'BUNDLE_EXECUTION_SOURCE_PR_NOT_MERGED');
  const manifestApprovalPath=`approvals/source-bundles/${issue.approvalManifestSha256}.json`;
  let manifestInApprovalPr=false;
  for(let page=1;page<=10;page++){
@@ -2690,7 +2680,7 @@ async function applyR6HostOnly(requestId,packageFile){
    &&r6Op.timeoutSeconds===240&&r6Op.minimumFreeMiB===1536,
    'R6_HOST_CONTROLLER_OPERATION_NOT_INSTALLED');
  const pr=github('pulls/'+manifest.approval.ref.split('/').pop());
- need(pr.merged===true&&validSha(pr.merge_commit_sha),'R6_HOST_APPROVAL_PR_NOT_MERGED');
+ need(pr.merged===true&&validSha(pr.merge_commit_sha),'R6_HOST_EXECUTION_SOURCE_PR_NOT_MERGED');
  git(['fetch','--no-tags','origin','main']);
  need(git(['merge-base','--is-ancestor',pr.merge_commit_sha,'refs/remotes/origin/main']).trim()==='',
   'R6_HOST_APPROVAL_PR_NOT_ON_MAIN');

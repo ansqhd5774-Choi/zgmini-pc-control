@@ -912,9 +912,9 @@ test('historical selective maintainer handoff preserves its two-file immutable a
   targetSha);
  assert.throws(()=>validateHandoffIntent(issue,{...request,
   approvalManifestSha256:'0'.repeat(64)},approved,{sourceSha:installedSha},sha(raw)),
-  /HANDOFF_APPROVAL_BYTES_OR_SOURCE_MISMATCH/);
+  /HANDOFF_SPEC_BYTES_OR_SOURCE_MISMATCH/);
  assert.throws(()=>validateHandoffIntent(issue,request,approved,{sourceSha:targetSha},sha(raw)),
-  /HANDOFF_APPROVAL_BYTES_OR_SOURCE_MISMATCH/);
+  /HANDOFF_SPEC_BYTES_OR_SOURCE_MISMATCH/);
 });
 
 test('verified terminal postcheck failure restores service without waiting for a missing upload',async()=>{

@@ -1,5 +1,7 @@
 # 기존 실행 경로만 사용 — #4751 중복 검증 체계 폐기
 
+**2026-12-02 현행 우선:** [Owner 승인 면제·조건부 승인 정본](owner-approval-policy.md)을 적용한다. 코드·PR·Issue·A/B 작업의 추가 승인 조건은 폐기하며 기술적 인증·정확한 실행 명세·CAS·단회 실행·백업/복구는 유지한다. 아래 과거 승인 보류는 현행 면제 작업의 선행조건이 아니다.
+
 2026-12-01 사용자 지시: 불필요한 검증 체계를 모두 삭제한다.
 
 - Candidate 발행/게시, Standing Policy digest 재승인, 추가 CI 연쇄, 15분 Preflight, activation artifact 및 bootstrap 자동 설치 체계를 폐기했다.

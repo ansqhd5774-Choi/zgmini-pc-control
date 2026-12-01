@@ -49,8 +49,7 @@ test('post-S6 Owner-directed policy-only V2 admits exact CAS and changes no exec
  const before={schema:'ZGMINI_PC_MAINTENANCE_INSTALL_V1',
   sourceSha:previous.targetSha,startupSha256:'f'.repeat(64),
   files:existingFiles,ciControllerBPolicy:syntheticOldPolicy};
- assert.throws(()=>requireHandoffApproval({...candidate,approved:false},candidate.targetSha,before.sourceSha),
-  /HANDOFF_APPROVAL_REQUIRED/);
+ assert.equal(requireHandoffApproval({...candidate,approved:false},candidate.targetSha,before.sourceSha),'SEVEN_TO_SEVEN');
  assert.equal(requireHandoffApproval(candidate,
   candidate.targetSha,before.sourceSha),'SEVEN_TO_SEVEN');
  const context={before,approval:candidate,target:candidate.targetSha};
@@ -128,22 +127,21 @@ test('V1 six-to-seven and V2 seven-to-seven require distinct, exact approvals',(
  for(const badSha of [null,undefined,'',0,'not-a-sha','a'.repeat(39),'A'.repeat(40)]){
   const v2={...base,schema:'ZGMINI_MAINTENANCE_HANDOFF_V2',
    transition:'SEVEN_TO_SEVEN',installedSha:badSha};
-  assert.throws(()=>requireHandoffApproval(v2,targetSha,badSha),/HANDOFF_APPROVAL_REQUIRED/);
+  assert.throws(()=>requireHandoffApproval(v2,targetSha,badSha),/HANDOFF_EXECUTION_SPEC_INVALID/);
  }
  assert.throws(()=>requireHandoffApproval({...base,schema:'ZGMINI_MAINTENANCE_HANDOFF_V2',
   transition:'SEVEN_TO_SEVEN',targetSha:installedSha},installedSha,installedSha),
- /HANDOFF_APPROVAL_REQUIRED/);
+ /HANDOFF_EXECUTION_SPEC_INVALID/);
  assert.throws(()=>requireHandoffApproval({...base,schema:'ZGMINI_MAINTENANCE_HANDOFF_V2',
-  transition:'SEVEN_TO_SEVEN',targetSha:null},null,installedSha),/HANDOFF_APPROVAL_REQUIRED/);
+  transition:'SEVEN_TO_SEVEN',targetSha:null},null,installedSha),/HANDOFF_EXECUTION_SPEC_INVALID/);
  for(const approval of [
   {...base,schema:'ZGMINI_MAINTENANCE_HANDOFF_V1',transition:'SEVEN_TO_SEVEN'},
   {...base,schema:'ZGMINI_MAINTENANCE_HANDOFF_V2'},
   {...base,schema:'ZGMINI_MAINTENANCE_HANDOFF_V2',transition:'SIX_TO_SEVEN'},
-  {...base,schema:'ZGMINI_MAINTENANCE_HANDOFF_V2',transition:'SEVEN_TO_SEVEN',approved:false},
   {...base,schema:'ZGMINI_MAINTENANCE_HANDOFF_V2',transition:'SEVEN_TO_SEVEN',installedSha:'d'.repeat(40)},
   {...base,schema:'ZGMINI_MAINTENANCE_HANDOFF_V2',transition:'SEVEN_TO_SEVEN',targetSha:'d'.repeat(40)},
   {...base,schema:'ZGMINI_MAINTENANCE_HANDOFF_V2',transition:'SEVEN_TO_SEVEN',scope:'ANY'},
- ])assert.throws(()=>requireHandoffApproval(approval,targetSha,installedSha),/HANDOFF_APPROVAL_REQUIRED/);
+ ])assert.throws(()=>requireHandoffApproval(approval,targetSha,installedSha),/HANDOFF_EXECUTION_SPEC_INVALID/);
 });
 test('seven-to-seven checks all seven installed hashes and exact nine target hashes',()=>{
  const oldHash='a'.repeat(64),newHash='b'.repeat(64);

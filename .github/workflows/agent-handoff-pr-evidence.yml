@@ -1,7 +1,7 @@
 name: ZGMINI Agent Handoff PR Evidence CI
 on:
   pull_request:
-    types: [labeled]
+    types: [opened, synchronize, reopened]
 
 # Read-only source/contract evidence runs on an ephemeral GitHub-hosted Windows
 # runner. It does not test or dispatch to a physical PC, local Task Scheduler,
@@ -12,13 +12,13 @@ permissions:
 jobs:
   handoff-source-tests:
     # Scope the queue to actual admitted jobs and the exact approved HEAD.
-    # An additional label event must not cancel an in-flight evidence receipt.
+    # A later PR event must not cancel an in-flight evidence receipt.
     concurrency:
       group: zgmini-handoff-ci-${{ github.event.pull_request.number }}-${{ github.event.pull_request.head.sha }}
       cancel-in-progress: false
       queue: max
-    # A new PR SHA requires another explicit label event after source review.
-    # In particular, later synchronize events must never auto-execute new code.
+    # Authenticated same-repository source CI runs without a human approval label.
+    # This hosted read-only job grants no operational execution authority.
     if: >-
       github.repository == 'ansqhd5774-Choi/zgmini-pc-control' &&
       github.event.repository.id == 1442936296 &&
@@ -28,10 +28,7 @@ jobs:
       github.event.pull_request.user.id == 327938088 &&
       github.event.pull_request.head.repo.full_name == github.repository &&
       github.event.pull_request.head.repo.id == 1442936296 &&
-      github.actor == 'ansqhd5774-Choi' &&
-      contains(github.event.pull_request.labels.*.name, 'agent-handoff-ci') &&
-      github.event.action == 'labeled' &&
-      github.event.label.name == 'agent-handoff-ci'
+      github.actor == 'ansqhd5774-Choi'
     runs-on: windows-latest
     timeout-minutes: 5
     defaults:

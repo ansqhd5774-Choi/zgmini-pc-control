@@ -1,5 +1,7 @@
 # PR approval bottleneck policy
 
+**2026-12-02 현행 우선:** [Owner 승인 면제·조건부 승인 정본](owner-approval-policy.md)을 적용한다. 코드·PR·Issue·A/B 작업의 추가 승인 조건은 폐기하며 기술적 인증·정확한 실행 명세·CAS·단회 실행·백업/복구는 유지한다. 아래 과거 승인 보류는 현행 면제 작업의 선행조건이 아니다.
+
 ## Purpose
 Prevent indefinite review queues without weakening operational authorization, branch protection, or security review for sensitive changes.
 

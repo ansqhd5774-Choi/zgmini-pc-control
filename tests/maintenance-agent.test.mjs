@@ -1277,8 +1277,7 @@ test('public maintainer one-file handoff pins exact immutable source and leaves 
  assert.equal(approved.transition,'SEVEN_TO_SEVEN');
  assert.equal(approved.scope,'COOPERATIVE_OR_STOPPED_RECEIVER_IN_PLACE');
  assert.equal(requireHandoffApproval(approved,target,previous.targetSha),'SEVEN_TO_SEVEN');
- assert.throws(()=>requireHandoffApproval({...approved,approved:false},target,previous.targetSha),
-  /HANDOFF_APPROVAL_REQUIRED/);
+ assert.equal(requireHandoffApproval({...approved,approved:false},target,previous.targetSha),'SEVEN_TO_SEVEN');
  assert.equal(Object.hasOwn(approved,'ciControllerBPolicy'),false);
  const source=[...nextRuntimeFiles,'tools/bootstrap-maintenance.mjs','tools/handoff-maintenance.mjs'];
  assert.deepEqual(Object.keys(approved.files).sort(),source.sort());
@@ -1313,10 +1312,9 @@ test('public postcheck receiver handoff is exactly two source files with origina
  assert.equal(candidate.approved,true);
  assert.equal(candidate.scope,'COOPERATIVE_OR_STOPPED_RECEIVER_IN_PLACE');
  assert.equal(requireHandoffApproval(candidate,target,source),'SEVEN_TO_SEVEN');
- assert.throws(()=>requireHandoffApproval({...candidate,approved:false},target,source),
-  /HANDOFF_APPROVAL_REQUIRED/);
+ assert.equal(requireHandoffApproval({...candidate,approved:false},target,source),'SEVEN_TO_SEVEN');
  assert.throws(()=>requireHandoffApproval(candidate,target,'b'.repeat(40)),
-  /HANDOFF_APPROVAL_REQUIRED/);
+  /HANDOFF_EXECUTION_SPEC_INVALID/);
  assert.equal(Object.hasOwn(candidate,'ciControllerBPolicy'),false);
  const runtime=[...nextRuntimeFiles];
  const full=[...runtime,'tools/bootstrap-maintenance.mjs','tools/handoff-maintenance.mjs'];

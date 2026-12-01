@@ -38,7 +38,7 @@ test('review-only B policy source is not an executable approved handoff',()=>{
  assert.equal(proposal.runtimeChangedFiles.length,0);
  assert.equal(Object.hasOwn(proposal,'ciNativeApproval'),false);
  assert.throws(()=>requireHandoffApproval(proposal,candidateSha,installedSha),
-  /HANDOFF_APPROVAL_REQUIRED/);
+  /HANDOFF_EXECUTION_SPEC_INVALID/);
  assert.equal(approvedPolicyOnlyHandoff(before(),proposal,candidateSha),false);
  assert.throws(()=>handoffFilePlan('SEVEN_TO_SEVEN',runtimeFiles,proposal.files,{
   before:before(),approval:proposal,target:candidateSha,
@@ -125,7 +125,7 @@ test('R6 held policy proposal is non-executable even if a future recovery is cla
  const reviewed={...proposal,approvalHold:{...h,state:'REVIEW_ELIGIBLE'}};
  assert.equal(reviewed.approved,false);
  assert.throws(()=>requireHandoffApproval(reviewed,candidateSha,installedSha),
-  /HANDOFF_APPROVAL_REQUIRED/);
+  /HANDOFF_EXECUTION_SPEC_INVALID/);
 });
 
 test('original post-R6 Windows evidence does not establish Supervisor, HEALTHY and READY2',()=>{
