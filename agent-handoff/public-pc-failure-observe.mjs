@@ -73,3 +73,15 @@ export function classifyPublicPcSummary(report,{runId,attempt,seat}={}){
  return {...base,state:'EVIDENCE_UNVERIFIED'};
  return {...base,state:'PUBLIC_SUMMARY_ONLY',requiresFullEvidence:true};
 }
+
+// Observation only: never substitute this marker for a PC execution receipt.
+export function planGuardObservation(report,comments){
+ const n=report?.sourceIssueCandidate,id=report?.runId;
+ if(report?.state!=='PUBLIC_A_CONTROLLER_GUARD_FAILED'||report.sourceIssueVerified!==true||
+ !Number.isSafeInteger(n)||n<1||!Number.isSafeInteger(id)||id<1||report.attempt!==1||
+ !Array.isArray(comments)||comments.length>=100)return {state:'OBSERVATION_UNVERIFIED'};
+ const marker='<!-- zgmini-pc-guard-observation:'+id+':1 -->';
+ const matches=comments.filter(c=>typeof c?.body==='string'&&c.body.split('\n')[0]===marker);
+ if(matches.length)return {state:matches.length===1&&matches[0].user?.login==='github-actions[bot]'?'OBSERVATION_PRESENT':'OBSERVATION_CONFLICT'};
+ return {state:'OBSERVATION_CANDIDATE',issueNumber:n,marker,writeAuthorized:false};
+}
