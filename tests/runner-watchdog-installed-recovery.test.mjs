@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
- validateInstalledRecoveryIntent,validateInstalledRecoveryManifest,
+ validateInstalledRecoveryIntent,validateInstalledRecoveryManifest,validateInstalledRecoveryCompletion,
  classifyInstalledRecoveryClaim,validateInstalledRecoveryReport
 } from '../tools/runner-watchdog.mjs';
 const title='pc-independent-installed-recovery';
@@ -45,4 +45,21 @@ test('only full archive/readback report is terminal success',()=>{
  assert.equal(validateInstalledRecoveryReport(success).status,'RECOVERED_INSTALLED_STATE');
  assert.equal(validateInstalledRecoveryReport('STATUS=BLOCKED_OR_OUTCOME_UNKNOWN').status,'BLOCKED_OR_OUTCOME_UNKNOWN');
  assert.equal(validateInstalledRecoveryReport('STATUS=RECOVERED_INSTALLED_STATE').status,'UNKNOWN');
+});
+
+test('archive completion requires the exact request, target, immutable history and both original bytes',()=>{
+ const {createHash}=await import('node:crypto');
+ const ownerBytes=Buffer.from('exact owner bytes'),markerBytes=Buffer.from('exact recovery marker bytes');
+ const approval={casDigests:{
+  ownerSha256:createHash('sha256').update(ownerBytes).digest('hex'),
+  markerSha256:createHash('sha256').update(markerBytes).digest('hex')
+ }};
+ const record={status:'RECOVERED_INSTALLED_STATE',code:'INSTALLED_RUNTIME_RECOVERED_HISTORIC_POSTCHECK_UNKNOWN',
+  requestId:request.recoveryRequestId,sourceSha:'e8e11fcc8c3a22d24eb5972e0b5246533c8c733f',
+  installedSha:'0323d47515b6be1687f3b93084461bd095554320',leaseArchived:true,
+  historicalPostcheck:'OUTCOME_UNKNOWN',historicalLedgerPreserved:true,
+  originalRequestRetried:false,controllerChanged:false,writerChanged:false,workflowChanged:false,dbD1Writes:0};
+ assert.equal(validateInstalledRecoveryCompletion({record,ownerBytes,markerBytes,approval,originalLeaseExists:false}),true);
+ assert.equal(validateInstalledRecoveryCompletion({record,ownerBytes,markerBytes:Buffer.from('changed'),approval,originalLeaseExists:false}),false);
+ assert.equal(validateInstalledRecoveryCompletion({record,ownerBytes,markerBytes,approval,originalLeaseExists:true}),false);
 });
