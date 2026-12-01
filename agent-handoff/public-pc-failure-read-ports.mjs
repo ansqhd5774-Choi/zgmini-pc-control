@@ -1,4 +1,4 @@
-import {observePcFailure} from './public-pc-failure-observe.mjs';
+import {observePcFailure,planGuardObservation} from './public-pc-failure-observe.mjs';
 const base='https://api.github.com/repos/ansqhd5774-Choi/zgmini-pc-control/actions/';
 export function createPublicPcReadPorts({token,fetchImpl=fetch}={}){
  if(typeof token!=='string'||!token||typeof fetchImpl!=='function')throw Error('READ_PORT_UNAVAILABLE');
@@ -10,12 +10,20 @@ export function createPublicPcReadPorts({token,fetchImpl=fetch}={}){
  const runPath=(id,attempt)=>{if(!Number.isSafeInteger(id)||id<1||attempt!==1)throw Error('RUN_SCOPE_DENIED');return 'runs/'+id+'/attempts/1';};
  return Object.freeze({
   getIssue:number=>{if(!Number.isSafeInteger(number)||number<1)throw Error('ISSUE_SCOPE_DENIED');return get(String(number),'https://api.github.com/repos/ansqhd5774-Choi/zgmini-pc-control/issues/');},
+  getComments:number=>{if(!Number.isSafeInteger(number)||number<1)throw Error('ISSUE_SCOPE_DENIED');return get(String(number)+'/comments?per_page=100','https://api.github.com/repos/ansqhd5774-Choi/zgmini-pc-control/issues/');},
   getWorkflow:path=>{if(path!=='.github/workflows/pc-job.yml')throw Error('WORKFLOW_SCOPE_DENIED');return get('workflows/pc-job.yml');},
   getRun:(id,attempt)=>get(runPath(id,attempt)),
   getJobs:async(id,attempt)=>{const j=await get(runPath(id,attempt)+'/jobs?per_page=100');if(j.total_count!==3||!Array.isArray(j.jobs)||j.jobs.length!==3)throw Error('JOBS_INCOMPLETE');return j.jobs;}
  });
 }
 export async function observeWithGithub({event,env=process.env,fetchImpl}={}){
- try{return await observePcFailure({event,env,...createPublicPcReadPorts({token:env.GITHUB_TOKEN,fetchImpl})});}
+ try{
+  const ports=createPublicPcReadPorts({token:env.GITHUB_TOKEN,fetchImpl});
+  const result=await observePcFailure({event,env,...ports});
+  if(result.state!=='PUBLIC_A_CONTROLLER_GUARD_FAILED'||result.sourceIssueVerified!==true)return result;
+  let observation={state:'OBSERVATION_UNVERIFIED'};
+  try{observation=planGuardObservation(result,await ports.getComments(result.sourceIssueCandidate));}catch{}
+  return {...result,observation};
+ }
  catch{return {state:'EVIDENCE_UNVERIFIED',pcOperationalWrites:0,automaticPcRetries:0,incidentAuthorized:false};}
 }
