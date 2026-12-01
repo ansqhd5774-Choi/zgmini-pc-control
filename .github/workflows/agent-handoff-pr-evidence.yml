@@ -35,14 +35,15 @@ jobs:
       run:
         shell: cmd
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4 pinned
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # Node 24 pinned
         with:
           # A normal PR merge-ref is not the same SHA as the proposed fix.
           ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # Node 24 pinned
         with:
           node-version: '22'
+          package-manager-cache: false
       - name: Check handoff result and producer contracts
         run: node --test --test-concurrency=1 "tests/agent-handoff*.test.mjs" "tests/shared-resource*.test.mjs" "tests/resource-recheck-readback.test.mjs" "tests/writer-b-recovery-proof.test.mjs" "writer-b/receiver.test.mjs" "writer-b/installer.test.mjs" "writer-b/core-idle-window.test.mjs" "writer-b/report-rejection.test.mjs" "writer-b/windows-guards.test.mjs"
       - name: Verify effect-scoped readonly evidence and unchanged strict mutation guards
