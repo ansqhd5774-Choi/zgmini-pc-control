@@ -316,7 +316,12 @@ export function summarizeRequestProgress(ledger){
   executionAuthorized:false,observationOnly:true};
 }
 
-export function collectAutomationStatus(args=process.argv.slice(2)){
+export function observeRemoteAutomationStatus({localOnly=false,github,observe}){
+ if(localOnly)return {rows:null,workflow:null};
+ return {rows:observe('RUNNERS_QUERY_UNAVAILABLE',()=>github('actions/runners?per_page=100').runners),
+  workflow:observe('WORKFLOW_QUERY_UNAVAILABLE',()=>github('actions/workflows/pc-job.yml').state)};
+}
+export function collectAutomationStatus(args=process.argv.slice(2),{localOnly=false}={}){
  need(process.platform==='win32','STATUS_WINDOWS_REQUIRED');
  need(args.length===0||(args.length===2&&args[0]==='--request-id'&&/^pc-[a-z0-9-]{8,76}$/.test(args[1])),'STATUS_ARGS');
  const codes=[];let runnerQueryError=null;
@@ -342,8 +347,8 @@ export function collectAutomationStatus(args=process.argv.slice(2)){
  const owner=observe('SUPERVISOR_OWNER_UNAVAILABLE',()=>read(control+'/leases/supervisor/owner.json'));
  const lock=observe('INSTALL_LEASE_UNAVAILABLE',()=>maintenanceLockStatus(maintenance,'controller-install'));
  const github=route=>JSON.parse(execFileSync(gh,['api',`repos/${repo}/${route}`],{encoding:'utf8',windowsHide:true,timeout:30000,maxBuffer:2e6,...scopedRunnerRosterCliOptions(route)}));
- const rows=observe('RUNNERS_QUERY_UNAVAILABLE',()=>github('actions/runners?per_page=100').runners);
- const workflow=observe('WORKFLOW_QUERY_UNAVAILABLE',()=>github('actions/workflows/pc-job.yml').state);
+ const {rows,workflow}=observeRemoteAutomationStatus({localOnly,github,observe});
+ if(localOnly)codes.push('REMOTE_STATUS_NOT_REQUESTED');
  const operations=observe('INSTALLED_OPERATIONS_UNAVAILABLE',()=>Object.keys(read(control+'/config/operations.json').operations));
  const watchdog=inspectWatchdogReadOnly();
  const ledger=args.length?observe('REQUEST_LEDGER_UNAVAILABLE',()=>read(maintenance+'/ledger/'+args[1]+'.json')):null;
