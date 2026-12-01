@@ -323,3 +323,24 @@ test('Provider Flags source CI uses Node24 pinned Action and checks its own PR c
   'self-hosted','contents: write','issues: write',
  ])assert.ok(!yaml.includes(old),'forbidden source CI contract: '+old);
 });
+
+test('provider flags B once uses Node24 checkout while retaining exact approved effect and identity',()=>{
+ const yaml=fs.readFileSync(new URL('../.github/workflows/pc-writer-provider-flags-once.yml',import.meta.url),'utf8');
+ assert.equal((yaml.match(/actions\/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1/g)||[]).length,1);
+ assert.doesNotMatch(yaml,/actions\/checkout@11d5960a326750d5838078e36cf38b85af677262/);
+ for(const fixed of [
+  'types: [opened]',
+  "github.event.issue.title == 'pc-writer-provider-flags-once'",
+  "contains(github.event.issue.labels.*.name, 'pc-writer-b-install')",
+  "github.actor == 'ansqhd5774-Choi'",
+  "github.event.repository.owner.id == 327938088",
+  "github.run_attempt == 1",
+  'runs-on: [self-hosted, Windows, X64, zgmini-pc-control]',
+  'ref: ${{ github.sha }}',
+  'path: provider-b-control',
+  'persist-credentials: false',
+  'Apply exact approved flags, protect and verify original',
+  'Create-only result JSON and TXT with readback'
+ ])assert.ok(yaml.includes(fixed),'unchanged B approval condition: '+fixed);
+ assert.doesNotMatch(yaml,/workflow_dispatch:|pull_request:|schedule:/);
+});

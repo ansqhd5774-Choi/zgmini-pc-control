@@ -35,7 +35,7 @@ jobs:
         shell: cmd
     steps:
       - name: Checkout fixed control contract
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: ansqhd5774-Choi/zgmini-pc-control
           ref: ${{ github.sha }}
@@ -43,7 +43,7 @@ jobs:
           persist-credentials: false
           fetch-depth: 1
       - name: Checkout pinned public source
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: ansqhd5774-Choi/zgmini
           ref: 480ff36b9431d563b9836f44f093c3f606b7ddf7

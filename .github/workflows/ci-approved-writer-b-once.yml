@@ -62,7 +62,7 @@ jobs:
         shell: cmd
     steps:
       - name: Pin control source at this main revision
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
@@ -86,7 +86,7 @@ jobs:
       - name: Checkout only independently approved Public control SHA
         id: native-writer-control-checkout
         if: steps.native-writer-control.outcome == 'success'
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ steps.native-writer-control.outputs.controlSha }}
           path: writer-b-control
@@ -106,7 +106,7 @@ jobs:
         run: '"E:\ZGmini\runtime\node.exe" ci-approval\native-writer-b-execute.mjs --preflight'
       - name: Checkout only the independently approved Writer B candidate SHA
         if: steps.native-writer-admission.outcome == 'success' && steps.native-writer-preflight.outcome == 'success'
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: ansqhd5774-Choi/zgmini
           ref: ${{ steps.native-writer-preflight.outputs.candidateSourceSha }}

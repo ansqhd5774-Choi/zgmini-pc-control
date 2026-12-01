@@ -38,7 +38,7 @@ jobs:
     steps:
       - name: Pin reviewed control source
         id: control
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: ansqhd5774-Choi/zgmini-pc-control
           ref: ${{ github.sha }}
@@ -62,7 +62,7 @@ jobs:
       - name: Checkout approved public candidate SHA only
         if: github.event.issue.title == 'pc-writer-source-install' && steps.manifest.outcome == 'success'
         id: candidate
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: ansqhd5774-Choi/zgmini
           ref: ${{ steps.manifest.outputs.candidateSourceSha }}
@@ -80,7 +80,7 @@ jobs:
       - name: Checkout pinned W06 Task pure candidate only
         if: github.event.issue.title == 'pc-writer-task-create-once' && steps.w06taskapprove.outcome == 'success'
         id: w06taskcandidate
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: ansqhd5774-Choi/zgmini
           ref: ${{ steps.w06taskapprove.outputs.candidateSourceSha }}
@@ -213,7 +213,7 @@ jobs:
       - name: Checkout exact approved GMH-only private collector candidate
         if: github.event.issue.title == 'w03-gmh-seven-history-manual-once' && steps.w03gmhmanualpreflight.outcome == 'success'
         id: w03gmhmanualsource
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: ansqhd5774-Choi/zgmini
           ref: ${{ steps.w03gmhmanualpreflight.outputs.candidateSourceSha }}
@@ -236,7 +236,7 @@ jobs:
       - name: Checkout exact approved GMH private scorer source commit
         if: github.event.issue.title == 'w03-gmh-seven-private-score-once' && steps.w03gmhscorepreflight.outcome == 'success'
         id: w03gmhscoresource
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: ansqhd5774-Choi/zgmini
           ref: ${{ steps.w03gmhscorepreflight.outputs.candidateSourceSha }}
@@ -268,7 +268,7 @@ jobs:
       - name: Checkout reviewed D1 read-only module and 7x252 score source
         if: github.event.issue.title == 'w03-gmh-seven-d1-seed-readonly' && steps.w03gmhd1auth.outcome == 'success'
         id: w03gmhd1source
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: ansqhd5774-Choi/zgmini
           ref: ${{ steps.w03gmhd1auth.outputs.candidateSourceSha }}
@@ -291,7 +291,7 @@ jobs:
       - name: Checkout exact pinned GMH time-audit source only
         if: github.event.issue.title == 'w03-gmh-seven-collection-time-readonly' && steps.w03gmhtimepreflight.outcome == 'success'
         id: w03gmhtimesource
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: ansqhd5774-Choi/zgmini
           ref: ${{ steps.w03gmhtimepreflight.outputs.candidateSourceSha }}

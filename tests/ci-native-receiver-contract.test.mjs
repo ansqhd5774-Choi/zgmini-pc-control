@@ -243,3 +243,48 @@ test('Native receiver requires full Owner identity on base and head source repos
   expect(f,'CI_NATIVE_RECEIVER_SOURCE_RUN_UNVERIFIED');
  }
 });
+
+test('Native A CI receiver uses pinned Node24 checkout without widening original scope',()=>{
+ const y=readFileSync(new URL('../.github/workflows/ci-approved-a-once.yml',import.meta.url),'utf8');
+ assert.equal((y.match(/actions\/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1/g)||[]).length,1);
+ assert.doesNotMatch(y,/actions\/checkout@11d5960a326750d5838078e36cf38b85af677262/);
+ for(const fixed of [
+  "vars.ZGMINI_CI_NATIVE_A_ENABLED == 'true'",
+  "github.event.repository.private == true",
+  "github.event.sender.id == 41898282",
+  "github.actor == 'github-actions[bot]'",
+  "github.ref == 'refs/heads/main'",
+  "github.run_attempt == 1",
+  "inputs.effect == 'A_READONLY'",
+  "runs-on: [self-hosted, Windows, X64, zgmini-pc-control]",
+  "ref: ${{ github.sha }}",
+  "persist-credentials: false",
+  "ZGMINI_CI_NATIVE_A_EXEC_ENABLED == 'true'",
+ ])assert.ok(y.includes(fixed),'required receiver contract: '+fixed);
+ assert.match(y,/permissions:\s*\n\s+contents: read\s*\n\s+actions: read/);
+ assert.doesNotMatch(y,/workflow_run:|pull_request:|schedule:/);
+});
+
+test('Native Writer B receiver uses three immutable Node24 checkouts without changing effect gates',()=>{
+ const y=readFileSync(new URL('../.github/workflows/ci-approved-writer-b-once.yml',import.meta.url),'utf8');
+ assert.equal((y.match(/actions\/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1/g)||[]).length,3);
+ assert.doesNotMatch(y,/actions\/checkout@11d5960a326750d5838078e36cf38b85af677262/);
+ for(const fixed of [
+  "vars.ZGMINI_CI_NATIVE_WRITER_B_ENABLED == 'true'",
+  "vars.ZGMINI_CI_NATIVE_WRITER_B_PUBLIC_ENABLED == 'true'",
+  "github.event.sender.id == 41898282",
+  "github.actor == 'github-actions[bot]'",
+  "github.ref == 'refs/heads/main'",
+  "github.run_attempt == 1",
+  "inputs.effect == 'B_WRITER_SOURCE'",
+  "runs-on: [self-hosted, Windows, X64, zgmini-pc-control]",
+  "ref: ${{ github.sha }}",
+  "ref: ${{ steps.native-writer-control.outputs.controlSha }}",
+  "ref: ${{ steps.native-writer-preflight.outputs.candidateSourceSha }}",
+  "repository: ansqhd5774-Choi/zgmini",
+  "persist-credentials: false",
+  "ZGMINI_CI_NATIVE_WRITER_B_EXEC_ENABLED == 'true'"
+ ])assert.ok(y.includes(fixed),'required immutable Writer B gate: '+fixed);
+ assert.match(y,/permissions:\s*\n\s+contents: read\s*\n\s+actions: read/);
+ assert.doesNotMatch(y,/workflow_run:|pull_request:|schedule:/);
+});

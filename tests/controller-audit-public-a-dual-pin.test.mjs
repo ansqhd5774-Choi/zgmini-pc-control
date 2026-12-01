@@ -48,7 +48,20 @@ const independentBlock="if(h.controllerSourceSha===independent){p['controller/co
 const alpacaRetired='92ad4824d84462a07de161301ec118b0ba9bd5ce';
 const alpacaPin={...p0Pin,...independentPin,'controller/operations.mjs':'223442060838441c21d12396a6b079e4546ec33f558560f1c3fd0fab314ec246'};
 const alpacaBlock=independentBlock.replace('===independent){','===independent||h.controllerSourceSha===alpacaRetired){').replace("p['controller/operations.mjs']='"+p0Pin['controller/operations.mjs']+"'","p['controller/operations.mjs']=h.controllerSourceSha===alpacaRetired?'"+alpacaPin['controller/operations.mjs']+"':'"+p0Pin['controller/operations.mjs']+"'");
-const preAlpacaWorkflow=workflow.replace(",alpacaRetired='"+alpacaRetired+"'",'').replace('&&h.controllerSourceSha!==alpacaRetired','').replace(alpacaBlock,independentBlock);
+const wp06='86c4d6a71a10aa719e1c5caac6d0ccef776cfd8d';
+const wp06Pin={...alpacaPin,
+ 'controller/operations.mjs':'9134b68be850daa371bb8815d85d2c36d3e18e8f36d26462752d47fb722f9031',
+ 'config/operations.json':'9112cd3010039f6383a33f933d72be6c3e395ee157a047e326f2d1850bc61af9',
+ 'controller/process-inventory-readonly.mjs':'5d522577a63fd57cfebe0c336e732a6c1ab0cd8ae67d19a2c6dde96883473301'};
+const preWp06Workflow=workflow
+ .replace(",wp06='"+wp06+"'",'')
+ .replace('&&h.controllerSourceSha!==wp06','')
+ .replace('||h.controllerSourceSha===wp06','')
+ .replace("h.controllerSourceSha===wp06?'"+wp06Pin['controller/operations.mjs']+"':",'')
+ .replace("p['config/operations.json']=h.controllerSourceSha===wp06?'"+wp06Pin['config/operations.json']+"':'"+p0Pin['config/operations.json']+"';",
+  "p['config/operations.json']='"+p0Pin['config/operations.json']+"';")
+ .replace("if(h.controllerSourceSha===wp06)p['controller/process-inventory-readonly.mjs']='"+wp06Pin['controller/process-inventory-readonly.mjs']+"';",'');
+const preAlpacaWorkflow=preWp06Workflow.replace(",alpacaRetired='"+alpacaRetired+"'",'').replace('&&h.controllerSourceSha!==alpacaRetired','').replace(alpacaBlock,independentBlock);
 const preP0Workflow=preAlpacaWorkflow.replace(",independent='"+independent+"'",'').replace('&&h.controllerSourceSha!==independent','').replace(independentBlock,'').replace(",p0='"+p0+"'",'').replace('&&h.controllerSourceSha!==p0','').replace(p0Block,'');
 const s6fixHash='79a0480ac66454829bd7cfe6fb93d2a3fd3c57371c1ea2537f58e92624af4a52';
 const s6Pin={
@@ -63,7 +76,8 @@ const newS6Pins="if(h.controllerSourceSha===s6){p['controller/operations.mjs']='
 test('Public A audit transition changes only exact version-pinned guard, never issue admission or other effects',()=>{
  const baseline=gitBytes(sourceBaseline,'.github/workflows/pc-job.yml').toString('utf8');
  const gate=text=>text.split(/\r?\n/).find(line=>line.includes("const f=require('node:fs')"));
- assert.equal(gate(preP0Workflow),gate(baseline),'the exact installed-file guard remains unchanged');
+ const withoutRegisteredFallback=text=>{let t=text.replace('let pending=false;const next=','const next=');const start=t.indexOf("if(h.controllerSourceSha!=='555f95708984580cd7d5a0fd05a80b718e867710'){"),end=t.indexOf('if(!pending){',start);if(start>=0&&end>start)t=t.slice(0,start)+"if(h.controllerSourceSha!=='555f95708984580cd7d5a0fd05a80b718e867710')process.exit(2);}"+t.slice(end+'if(!pending){'.length);return t.replace('}}}catch{process.exitCode=2}','}}catch{process.exitCode=2}');};
+ assert.equal(gate(withoutRegisteredFallback(preP0Workflow)),gate(baseline),'all historical pin checks remain unchanged after isolating the new registered-tree branch');
  assert.match(workflow,/github\.event\.repository\.private == false/);
  assert.match(workflow,/github\.actor_id == 327938088/);
  assert.match(workflow,/github\.run_attempt == 1/);
@@ -72,8 +86,8 @@ test('Public A audit transition changes only exact version-pinned guard, never i
 
 function guard({installed=old,drift=null,manifestDrift=null,alias=null}={}){
  const fixed=[s6fix,s6fix2].includes(installed);
- const source=installed===alpacaRetired?alpacaRetired:installed===independent?independent:installed===p0?p0:fixed?installed:installed===s6?s6:installed===next||installed===lineage?next:old;
- const expected={...pin,...(installed===alpacaRetired?alpacaPin:installed===independent?{...p0Pin,...independentPin}:installed===p0?p0Pin:installed===next?nextPin:installed===lineage?lineagePin:installed===s6?s6Pin:fixed?{...s6Pin,'controller/s6-journal-readonly.mjs':s6fixHash}:{})};
+ const source=installed===wp06?wp06:installed===alpacaRetired?alpacaRetired:installed===independent?independent:installed===p0?p0:fixed?installed:installed===s6?s6:installed===next||installed===lineage?next:old;
+ const expected={...pin,...(installed===wp06?wp06Pin:installed===alpacaRetired?alpacaPin:installed===independent?{...p0Pin,...independentPin}:installed===p0?p0Pin:installed===next?nextPin:installed===lineage?lineagePin:installed===s6?s6Pin:fixed?{...s6Pin,'controller/s6-journal-readonly.mjs':s6fixHash}:{})};
  const data=new Map();
  const rootPath='E:/ZGmini/automation/pc-control';
  for(const p of Object.keys(expected)){
@@ -170,4 +184,22 @@ test('Alpaca retirement successor accepts exact target and preserves all file in
   assert.equal(guard({installed:alpacaRetired,manifestDrift:key}),2,key);
   assert.equal(guard({installed:alpacaRetired,alias:key}),2,key);
  }
+});
+
+test('WP06 installed selective Controller pins admit only exact 3-file new target',()=>{
+ assert.equal(guard({installed:wp06}),0);
+ assert.equal(guard({installed:independent}),0);
+ assert.equal(guard({installed:alpacaRetired}),0);
+ for(const key of Object.keys(wp06Pin)){
+  assert.equal(guard({installed:wp06,drift:key}),2,'drift: '+key);
+  assert.equal(guard({installed:wp06,manifestDrift:key}),2,'manifest: '+key);
+  assert.equal(guard({installed:wp06,alias:key}),2,'symlink: '+key);
+ }
+ assert.equal(guard({installed:'f'.repeat(40)}),2);
+ const manifest=JSON.parse(fs.readFileSync(path.join(root,
+  'approvals/controller-updates/'+wp06+'.json'),'utf8'));
+ assert.deepEqual(Object.fromEntries(manifest.allowFiles.map(f=>[f.path,f.sha256])),
+  Object.fromEntries(manifest.allowFiles.map(f=>[f.path,wp06Pin[f.path]])));
+ assert.equal(manifest.targetSha,wp06);
+ assert.equal(manifest.postOperation,'core-status');
 });

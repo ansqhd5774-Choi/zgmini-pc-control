@@ -559,3 +559,167 @@ test('Public admission negative-test coverage report names verified suites and u
   assert.match(report, /Per-Job negative parity is not yet proven/);
   assert.match(report, /Required Checks, required approval count, bypass actors/);
 });
+test('Approved Runtime B keeps three exact authenticated one-shot jobs and five immutable Node24 checkouts', () => {
+  const yml = read('pc-approved-runtime-b-once.yml');
+  assert.equal((yml.match(/actions\/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1/g) || []).length, 5);
+  assert.ok(!yml.includes('actions/checkout@11d5960a326750d5838078e36cf38b85af677262'));
+  assert.equal((yml.match(/runs-on: \[self-hosted, Windows, X64, zgmini-pc-control\]/g) || []).length, 3);
+  assert.equal((yml.match(/group: zgmini-writer-source-b-one-at-a-time/g) || []).length, 3);
+  assert.equal((yml.match(/queue: max/g) || []).length, 3);
+  assert.equal((yml.match(/cancel-in-progress: false/g) || []).length, 3);
+  for (const required of [
+    'approved-runtime-b:', 'r47-cmd-onefile-b:', 'w05-r304-service-bls-once:',
+    'github.event.repository.private == true',
+    "github.actor == 'ansqhd5774-Choi'",
+    'github.run_attempt == 1',
+    'ref: ${{ github.sha }}',
+    'ref: ${{ steps.configured.outputs.sourceSha }}',
+    'ref: ${{ steps.pin.outputs.sourceSha }}',
+    'candidateCheckoutRequired',
+    "steps.candidate.outcome == 'success'",
+    'persist-credentials: false',
+    'issues: write',
+    'contents: write',
+  ]) assert.ok(yml.includes(required), 'source/authority contract missing: ' + required);
+  for (const forbidden of ['workflow_dispatch:', 'pull_request:', 'schedule:'])
+    assert.ok(!yml.includes(forbidden), 'operation trigger broadened: ' + forbidden);
+});
+
+test('Writer B source once retains private Owner guards and exact candidate pins on Node24 checkout', () => {
+  const yml = read('pc-writer-b-source-once.yml');
+  const expectedCheckout = 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1';
+  assert.equal(yml.split(expectedCheckout).length - 1, 7);
+  assert.ok(!yml.includes('actions/checkout@11d5960a326750d5838078e36cf38b85af677262'));
+  for (const required of [
+    "github.event.repository.private == true",
+    "github.actor == 'ansqhd5774-Choi'",
+    "github.event.issue.user.login == 'ansqhd5774-Choi'",
+    "github.event.action == 'opened'",
+    "github.run_attempt == 1",
+    "contains(github.event.issue.labels.*.name, 'pc-writer-b-install')",
+    'runs-on: [self-hosted, Windows, X64, zgmini-pc-control]',
+    'group: zgmini-writer-source-b-one-at-a-time',
+    'queue: max',
+    'cancel-in-progress: false',
+    'ref: ${{ github.sha }}',
+    'ref: ${{ steps.manifest.outputs.candidateSourceSha }}',
+    'ref: ${{ steps.w06taskapprove.outputs.candidateSourceSha }}',
+    'ref: ${{ steps.w03gmhmanualpreflight.outputs.candidateSourceSha }}',
+    'ref: ${{ steps.w03gmhscorepreflight.outputs.candidateSourceSha }}',
+    'ref: ${{ steps.w03gmhd1auth.outputs.candidateSourceSha }}',
+    'ref: ${{ steps.w03gmhtimepreflight.outputs.candidateSourceSha }}',
+    'persist-credentials: false',
+    'steps.candidate.outcome == \'success\'',
+  ]) assert.ok(yml.includes(required), 'Writer B authority/source contract missing: ' + required);
+  for (const forbidden of ['workflow_dispatch:', 'pull_request:', 'schedule:'])
+    assert.ok(!yml.includes(forbidden), 'Writer B runtime trigger broadened: ' + forbidden);
+});
+
+test('ER1 December 40-call and pair-only recovery preserve exact source SHA and two one-shot lanes on Node24 checkout', () => {
+  const yml=read('pc-er1-dec31-symbol-batch-a.yml');
+  assert.equal(yml.split('actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1').length - 1,4);
+  assert.ok(!yml.includes('actions/checkout@11d5960a326750d5838078e36cf38b85af677262'));
+  assert.equal(yml.split('runs-on: [self-hosted, Windows, X64, zgmini-pc-control]').length - 1,2);
+  assert.equal(yml.split('group: zgmini-er1-dec31-symbol-batch-a-one-shot').length - 1,2);
+  assert.equal(yml.split('cancel-in-progress: false').length - 1,2);
+  assert.equal(yml.split('ref: ${{ github.sha }}').length - 1,2);
+  assert.equal(yml.split('persist-credentials: false').length - 1,4);
+  for (const required of [
+    "github.event.repository.private == true",
+    "github.event.repository.private == false",
+    "github.event.repository.id == 1442936296",
+    "github.event.repository.owner.id == 327938088",
+    "github.ref == 'refs/heads/main'",
+    "github.event.issue.user.id == 327938088",
+    "github.actor == 'ansqhd5774-Choi'",
+    "contains(github.event.issue.labels.*.name, 'pc-er1-approved')",
+    "'pc-er1-dec31-symbol-batch-a-one-shot'",
+    "'pc-er1-dec31-symbol-pair-resume-once'",
+    'ref: 55014d3c76ac1071dbe369c0a7fe72bd94ed0c5a',
+    'ref: e9895abee60bc74e30380372143daf10cb3333ee',
+    'issues: write',
+    '--pair-resume',
+    '--upload-pair'
+  ]) assert.ok(yml.includes(required), 'ER1 source/authority contract missing: ' + required);
+  for(const forbidden of ['workflow_dispatch:', 'pull_request:', 'schedule:'])
+    assert.ok(!yml.includes(forbidden), 'ER1 operational trigger broadened: ' + forbidden);
+});
+
+test('Inflation19 three read-only PC jobs use five Node24 checkouts without broadening Owner triggers', () => {
+  const cases = [
+    ['pc-inflation19-public-diff-readonly-once.yml', 2, 'compare:', 'zgmini-inflation19-pc-public-diff-readonly', 'pc-inflation19-pc-public-diff-readonly-once', 5],
+    ['pc-inflation19-public-preview-readonly-once.yml', 2, 'inflation19_preview:', 'zgmini-inflation19-public-preview-readonly', 'pc-inflation19-public-preview-readonly-once', 4],
+    ['pc-inflation19-public-runtime-readonly-once.yml', 1, 'verify:', 'zgmini-inflation19-public-runtime-readonly', 'pc-inflation19-public-runtime-readonly-once', 3],
+  ];
+  for(const [file, pins, job, group, issue, minutes] of cases) {
+    const yml=read(file);
+    assert.equal(yml.split('actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1').length - 1,pins,file);
+    assert.ok(!yml.includes('actions/checkout@11d5960a326750d5838078e36cf38b85af677262'),file);
+    for(const required of [
+      'types: [opened]', 'contents: read', 'issues: write',
+      job, 'group: '+group, 'cancel-in-progress: false',
+      'github.event.repository.private == true',
+      'github.event.repository.private == false',
+      'github.event.repository.id == 1442936296',
+      'github.event.repository.owner.id == 327938088',
+      "github.ref == 'refs/heads/main'",
+      "github.actor == 'ansqhd5774-Choi'",
+      "github.event.issue.title == '"+issue+"'",
+      'runs-on: [self-hosted, Windows, X64, zgmini-pc-control]',
+      'timeout-minutes: '+minutes,
+      'ref: ${{ github.sha }}',
+      'persist-credentials: false',
+    ]) assert.ok(yml.includes(required), file+' source/event contract missing: '+required);
+    assert.ok(!yml.includes('workflow_dispatch:'),file+' manual dispatch broadened');
+    assert.ok(!yml.includes('pull_request:'),file+' PR operational event broadened');
+    assert.ok(!yml.includes('schedule:'),file+' cron operational event broadened');
+  }
+  for(const n of cases.slice(0,2).map(x=>x[0])) {
+    const yml=read(n);
+    assert.ok(yml.includes('repository: ansqhd5774-Choi/zgmini'));
+    assert.ok(yml.includes('ref: 480ff36b9431d563b9836f44f093c3f606b7ddf7'));
+  }
+  assert.ok(read(cases[2][0]).includes('zero writes'));
+});
+
+test('five ER1 November single-purpose PC workflows use ten immutable Node24 checkouts and retain distinct sources', () => {
+  const contracts=[
+    ['pc-er1-nov30-full.yml','november-full:','pc-er1-nov30-full','zgmini-er1-nov30-full-b','a6dd77d19ccfcb79ddcdd0b4a6f495ec3888e24a',15,true],
+    ['pc-er1-nov30-capture.yml','capture:','pc-er1-nov30-capture-one-shot','zgmini-er1-nov30-one-shot','11a971cb5d3514c2d1e1798def58465fb8a74035',8,true],
+    ['pc-er1-nov-forecast-shadow.yml','saved-forecast-shadow:','pc-er1-nov-forecast-shadow','zgmini-er1-nov-forecast-shadow','457fc8fe146e8a7a212ee0a68475945082ce30fb',5,true],
+    ['pc-er1-nov-forecast-publish.yml','saved-forecast-publish:','pc-er1-nov-forecast-publish','zgmini-er1-nov-forecast-publish-b','b49293460e86901e0a04effca7945dcd5a2c4318',5,false],
+    ['pc-er1-nov30-saved-actual-audit.yml','saved-audit:','pc-er1-nov30-saved-actual-audit','zgmini-er1-nov30-saved-audit','a6dd77d19ccfcb79ddcdd0b4a6f495ec3888e24a',5,true],
+  ];
+  for(const [filename,job,title,group,sourceSha,timeout,publicEnabled] of contracts){
+    const yml=read(filename);
+    assert.equal(yml.split('actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1').length-1,2,filename);
+    assert.ok(!yml.includes('actions/checkout@11d5960a326750d5838078e36cf38b85af677262'),filename);
+    for(const item of [
+      'types: [opened]', 'contents: read','issues: write',job,
+      'group: '+group,'cancel-in-progress: false',
+      'github.event.repository.private == true',
+      "github.actor == 'ansqhd5774-Choi'",
+      "github.event.issue.user.login == 'ansqhd5774-Choi'",
+      "github.event.issue.title == '"+title+"'",
+      "contains(github.event.issue.labels.*.name, 'pc-er1-approved')",
+      'runs-on: [self-hosted, Windows, X64, zgmini-pc-control]',
+      'timeout-minutes: '+timeout,
+      'ref: ${{ github.sha }}',
+      'ref: '+sourceSha,
+      'persist-credentials: false'
+    ]) assert.ok(yml.includes(item),filename+' missing '+item);
+    assert.equal(yml.split('persist-credentials: false').length-1,2);
+    if(publicEnabled){
+      for(const item of [
+        'github.event.repository.private == false',
+        'github.event.repository.id == 1442936296',
+        'github.event.repository.owner.id == 327938088',
+        'github.ref == \'refs/heads/main\''
+      ]) assert.ok(yml.includes(item),filename+' missing public guard '+item);
+    }else{
+      assert.ok(!yml.includes('github.event.repository.private == false'));
+    }
+    for(const forbidden of ['workflow_dispatch:','pull_request:','schedule:'])
+      assert.ok(!yml.includes(forbidden),filename+' unexpected trigger '+forbidden);
+  }
+});
