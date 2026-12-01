@@ -736,16 +736,21 @@ test('nineteen-module refresh preparation remains operator-only, never an Action
 
 test('ordinary pinned B installation does not require a human approval flag',()=>{const a=good();a.approved=false;assert.equal(validateInstallApproval(a).approved,false);delete a.approved;assert.ok(validateInstallApproval(a));});
 
-test('CAS refresh hosted receipt uses immutable Node24 Actions while operational host checkout is untouched',()=>{
+test('CAS refresh uses Node24 in both read-only host checkout and hosted receipt without effect expansion',()=>{
  const split=refreshWorkflowSource.split('  deliver-readonly-receipt:');
  assert.equal(split.length,2,'exact hosted delivery job');
  const selfhost=split[0], hosted=split[1];
  for(const retained of [
    'runs-on: [self-hosted, Windows, X64, zgmini-pc-control]',
-   'actions/checkout@11d5960a326750d5838078e36cf38b85af677262',
+   'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1',
    'ref: ${{ github.sha }}',
    "github.event.issue.title == 'pc-independent-cas-refresh-preimage'"
  ])assert.ok(selfhost.includes(retained),'self-hosted contract changed: '+retained);
+ for(const disallowed of [
+   'actions/checkout@11d5960a326750d5838078e36cf38b85af677262',
+   'actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020',
+   'issues: write'
+ ])assert.ok(!selfhost.includes(disallowed),'self-hosted read-only scope violation: '+disallowed);
  for(const required of [
    'needs: refresh-preimage-readonly',
    'always()',
