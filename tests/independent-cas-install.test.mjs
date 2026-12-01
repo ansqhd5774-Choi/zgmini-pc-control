@@ -725,7 +725,7 @@ test('nineteen-module refresh requires exact pinned 19-file preimage and keeps t
  assert.equal(validateInstalledBundlePreimage(altered,files,independentCasFiles,false),false);
  assert.equal(validateInstalledBundlePreimage(manifest,files,independentCasFiles,true),false);
 });
-test('nineteen-module refresh preparation remains operator-only, never an Actions install',async()=>{
+test('nineteen-module refresh preparation rejects unauthenticated Actions, never permits Actions install',async()=>{
  const previous=process.env.GITHUB_ACTIONS;
  try{process.env.GITHUB_ACTIONS='true';
   await assert.rejects(main(['--prepare-current-refresh']),/INSTALL_OPERATOR_ONLY/);
@@ -773,4 +773,32 @@ test('CAS refresh uses Node24 in both read-only host checkout and hosted receipt
    'actions/checkout@11d5960a326750d5838078e36cf38b85af677262',
    'actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020'
  ])assert.ok(!hosted.includes(forbidden),'hosted receipt forbidden: '+forbidden);
+});
+
+test('authenticated current 19-module preflight binds exact mode, files and provenance',()=>{
+ const x=preflightEvent();const request=JSON.parse(x.event.issue.body);
+ request.operation='current-bundle-refresh-preimage-readonly';x.event.issue.body=JSON.stringify(request);
+ assert.equal(validateRefreshPreflightEvent(x).operation,request.operation);
+ const pins={schema:independentRuntimeManifestPinSchema,
+  controller:{schema:'ZGMINI_PC_HOST_V1',sourceSha:'1'.repeat(40),sha256:'2'.repeat(64)},
+  maintenance:{schema:'ZGMINI_PC_MAINTENANCE_INSTALL_V1',sourceSha:'3'.repeat(40),sha256:'4'.repeat(64)}};
+ const result={status:'UPGRADE_PREPARED',mode:'REFRESH_19_TO_19_CAS',
+  receiptPathAclSha256:'a'.repeat(64),preimageManifestSha256:'b'.repeat(64),
+  preimageSourceSha256:'c'.repeat(64),preimageBundleManifestSha256:'d'.repeat(64),
+  preimageBundleFiles:Object.fromEntries(independentCasFiles.map(p=>[p,'f'.repeat(64)])),
+  installedModuleCount:19,expectedRunnerName:'zgmini-pc-06',
+  preflightRequestId:request.requestId,preflightIssueNumber:x.event.issue.number,
+  sourceSha:'e'.repeat(40),expectedNewModules:[],newModulePresent:false,aclWrites:0,
+  externalRuntimeManifestPins:pins};
+ assert.equal(validateResult(result,request,x.event),result);
+ for(const bad of [{...result,mode:'UPGRADE_16_TO_19_CAS_WITH_WRITER_A'},
+  {...result,installedModuleCount:16},{...result,expectedNewModules:['unexpected']},
+  {...result,preimageBundleFiles:Object.fromEntries(Object.entries(result.preimageBundleFiles).slice(1))},
+  {...result,preflightIssueNumber:100},{...result,aclWrites:1}]){
+  assert.throws(()=>validateResult(bad,request,x.event),/REFRESH_PREFLIGHT_RESULT_INVALID/);
+ }
+ assert.throws(()=>validateResult(result,{...request,operation:'writer-bundle-refresh-preimage-readonly'},x.event),/REFRESH_PREFLIGHT_RESULT_INVALID/);
+ x.env.GITHUB_RUN_ATTEMPT='2';assert.equal(validateRefreshPreflightEvent(x),null);
+ assert.match(refreshWorkflowSource,/--prepare-current-refresh/);
+ assert.doesNotMatch(refreshWorkflowSource,/--apply/);
 });
