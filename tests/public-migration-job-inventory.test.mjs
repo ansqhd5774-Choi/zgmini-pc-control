@@ -644,3 +644,40 @@ test('ER1 December 40-call and pair-only recovery preserve exact source SHA and 
   for(const forbidden of ['workflow_dispatch:', 'pull_request:', 'schedule:'])
     assert.ok(!yml.includes(forbidden), 'ER1 operational trigger broadened: ' + forbidden);
 });
+
+test('Inflation19 three read-only PC jobs use five Node24 checkouts without broadening Owner triggers', () => {
+  const cases = [
+    ['pc-inflation19-public-diff-readonly-once.yml', 2, 'compare:', 'zgmini-inflation19-pc-public-diff-readonly', 'pc-inflation19-pc-public-diff-readonly-once', 5],
+    ['pc-inflation19-public-preview-readonly-once.yml', 2, 'inflation19_preview:', 'zgmini-inflation19-public-preview-readonly', 'pc-inflation19-public-preview-readonly-once', 4],
+    ['pc-inflation19-public-runtime-readonly-once.yml', 1, 'verify:', 'zgmini-inflation19-public-runtime-readonly', 'pc-inflation19-public-runtime-readonly-once', 3],
+  ];
+  for(const [file, pins, job, group, issue, minutes] of cases) {
+    const yml=read(file);
+    assert.equal(yml.split('actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1').length - 1,pins,file);
+    assert.ok(!yml.includes('actions/checkout@11d5960a326750d5838078e36cf38b85af677262'),file);
+    for(const required of [
+      'types: [opened]', 'contents: read', 'issues: write',
+      job, 'group: '+group, 'cancel-in-progress: false',
+      'github.event.repository.private == true',
+      'github.event.repository.private == false',
+      'github.event.repository.id == 1442936296',
+      'github.event.repository.owner.id == 327938088',
+      "github.ref == 'refs/heads/main'",
+      "github.actor == 'ansqhd5774-Choi'",
+      "github.event.issue.title == '"+issue+"'",
+      'runs-on: [self-hosted, Windows, X64, zgmini-pc-control]',
+      'timeout-minutes: '+minutes,
+      'ref: ${{ github.sha }}',
+      'persist-credentials: false',
+    ]) assert.ok(yml.includes(required), file+' source/event contract missing: '+required);
+    assert.ok(!yml.includes('workflow_dispatch:'),file+' manual dispatch broadened');
+    assert.ok(!yml.includes('pull_request:'),file+' PR operational event broadened');
+    assert.ok(!yml.includes('schedule:'),file+' cron operational event broadened');
+  }
+  for(const n of cases.slice(0,2).map(x=>x[0])) {
+    const yml=read(n);
+    assert.ok(yml.includes('repository: ansqhd5774-Choi/zgmini'));
+    assert.ok(yml.includes('ref: 480ff36b9431d563b9836f44f093c3f606b7ddf7'));
+  }
+  assert.ok(read(cases[2][0]).includes('zero writes'));
+});
