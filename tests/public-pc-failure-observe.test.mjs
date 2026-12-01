@@ -40,3 +40,24 @@ test('source run correlation contract requires exact unique top-level expression
 test('source workflow GET is pinned to exact revision',async()=>{const sha='a'.repeat(40),calls=[];const p=createPublicPcReadPorts({token:'fixture',fetchImpl:async(url,opts)=>{calls.push(url);assert.equal(opts.method,'GET');return {ok:true,json:async()=>({type:'file',path:'.github/workflows/pc-job.yml',encoding:'base64',content:Buffer.from('name: test').toString('base64')})}}});assert.equal(await p.getSourceWorkflow(sha),'name: test');await assert.rejects(()=>p.getSourceWorkflow('main'));assert.deepEqual(calls,['https://api.github.com/repos/'+repo.full_name+'/contents/.github/workflows/pc-job.yml?ref='+sha])});
 
 test('report entry point reobserves source and never retries ambiguous POST',async()=>{for(const mode of ['success','unknown','unverified','existing']){const x=fixture(),run=x.event.workflow_run;run.display_title='ZGMINI PC Job issue #123';run.created_at='2026-12-01T12:00:00Z';let posts=0;const result=await reportGuardObservation({...x,env:{...x.env,GITHUB_TOKEN:'fixture'},fetchImpl:async(url,opts)=>{if(opts.method==='POST'){posts++;assert.ok(url.endsWith('/issues/123/comments'));if(mode==='unknown')throw Error('network');return {status:201,json:async()=>({id:1,user:{login:'github-actions[bot]'},body:JSON.parse(opts.body).body})}}return {ok:true,json:async()=>url.endsWith('pc-job.yml')?await x.getWorkflow():url.includes('/jobs?')?{total_count:3,jobs:jobs().map(j=>j.name==='public-approved-a'?{...j,conclusion:'failure',steps:[{name:'Verify pinned installed Public A Controller before all host actions',status:'completed',conclusion:'failure'}]}:j)}:url.endsWith('/issues/123')?{number:123,repository_url:'https://api.github.com/repos/'+repo.full_name,user:repo.owner,title:'pc-job',labels:[{name:'pc-job'}],created_at:'2026-12-01T11:00:00Z'}:url.includes('/comments?')?mode==='existing'?[{id:1,body:'<!-- zgmini-pc-guard-observation:123:1 -->',user:{login:'github-actions[bot]'}}]:[]:url.includes('/contents/')?{type:'file',path:'.github/workflows/pc-job.yml',encoding:'base64',content:Buffer.from(mode==='unverified'?'invalid':"run-name: 'ZGMINI PC Job issue #${{ github.event.issue.number }}'").toString('base64')}:run}}});assert.equal(posts,['success','unknown'].includes(mode)?1:0);assert.equal(result.state,{success:'REPORTED',unknown:'REPORT_OUTCOME_UNKNOWN',unverified:'REPORT_NOT_ELIGIBLE',existing:'ALREADY_REPORTED'}[mode])}});
+
+test('read-only workflow_run observer uses immutable Node24 Actions without new authority',()=>{
+ const yaml=readFileSync(new URL('../.github/workflows/public-pc-failure-run-observation.yml',import.meta.url),'utf8');
+ for(const required of [
+  'workflow_run:',
+  'types: [completed]',
+  'runs-on: ubuntu-24.04',
+  'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1',
+  'actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444',
+  'persist-credentials: false',
+  "node-version: '22'",
+  'package-manager-cache: false',
+  'github.event.workflow_run.run_attempt == 1',
+  'github.event.workflow_run.head_branch == \'main\''
+ ])assert.ok(yaml.includes(required),'required contract: '+required);
+ for(const forbidden of [
+  'actions/checkout@11d5960a326750d5838078e36cf38b85af677262',
+  'actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020',
+  'self-hosted','contents: write','actions: write','issues: write'
+ ])assert.ok(!yaml.includes(forbidden),'forbidden contract: '+forbidden);
+});

@@ -79,3 +79,24 @@ test('artifact download rejects non-streaming responses and oversized chunks',as
  await assert.rejects(port({ok:true,headers:{get:()=>null},arrayBuffer:async()=>{throw Error('MUST_NOT_BUFFER');}}).getArtifactZip(555,8),/ARTIFACT_DOWNLOAD_STREAM_REQUIRED/);
  await assert.rejects(port({ok:true,headers:{get:()=>null},body:(async function*(){yield Buffer.alloc(9);})()}).getArtifactZip(555,8),/ARTIFACT_DOWNLOAD_TOO_LARGE/);
 });
+
+test('read-only workflow_run observer uses immutable Node24 Actions without new authority',()=>{
+ const yaml=readFileSync(new URL('../.github/workflows/public-native-writer-b-run-observation.yml',import.meta.url),'utf8');
+ for(const required of [
+  'workflow_run:',
+  'types: [completed]',
+  'runs-on: ubuntu-24.04',
+  'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1',
+  'actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444',
+  'persist-credentials: false',
+  "node-version: '22'",
+  'package-manager-cache: false',
+  'github.event.workflow_run.run_attempt == 1',
+  'github.event.workflow_run.head_branch == \'main\''
+ ])assert.ok(yaml.includes(required),'required contract: '+required);
+ for(const forbidden of [
+  'actions/checkout@11d5960a326750d5838078e36cf38b85af677262',
+  'actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020',
+  'self-hosted','contents: write','actions: write','issues: write'
+ ])assert.ok(!yaml.includes(forbidden),'forbidden contract: '+forbidden);
+});
