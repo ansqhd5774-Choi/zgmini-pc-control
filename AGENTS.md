@@ -100,3 +100,7 @@
 ## 2026-12-01 사용자 지시 — #4751 중복 검증 체계 폐기
 
 Candidate/Standing Policy 추가 승인·15분 Preflight·중복 classifier·전용 중복 CI를 개발 또는 기존 승인 업무의 선행조건으로 다시 도입하지 않는다. 기존 Owner 인증·정확한 효과 명세·CAS·단회 Claim·백업/복구만 실제 효과 범위에서 유지한다. 과거 #4751 진행률·댓글의 추가 자동 설치 계획은 현행 완료 조건이 아니다.
+
+## 2026-12-01 사용자 지시 — 독립 Controller A·B·C 전체 작업
+
+독립 Controller를 읽기 전용 관측에 한정하지 않는다. A·B·C 읽기·쓰기·시스템 작업을 기존 등록 실행기에 연결하고 등급만으로 차단하지 않는다. `pc-independent` 요청은 독립 Watchdog가 처리한다. 이전 C 자동 허용목록 비활성은 이 독립 Controller의 등록 실행 경로를 차단하는 규칙으로 확대하지 않는다. 실제 Windows 권한·Owner 인증·정확한 효과 명세·공유 잠금·단회 Claim·백업·복구는 유지한다. [실행 계약](docs/operations/independent-controller-abc.md)을 따른다.

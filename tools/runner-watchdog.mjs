@@ -1,4 +1,4 @@
-// Out-of-band recovery of the existing six-seat controller. No Core/DB access.
+// Independent recovery and explicitly installed registered A/B/C execution.
 import fs from 'node:fs';
 import path from 'node:path';
 import {createHash,randomUUID} from 'node:crypto';
@@ -968,8 +968,25 @@ let independentCasPolling=false;
    });
   }finally{independentCasPolling=false;}
  }
+ let independentJobPolling=false;
+ async function pollIndependentJobs(){
+  if(independentJobPolling||installed.independentControllerPolicy?.enabled!==true)return;
+  independentJobPolling=true;
+  try{
+   if(!verifyIndependentCasBundleBeforeImport(installed.independentCasPolicy))return;
+   const {pollIndependentController}=await import(pathToFileURL(path.join(control,'tools/independent-cas-watchdog-runtime.mjs')).href);
+   const result=await pollIndependentController({installed});
+   write(path.join(home,'INDEPENDENT_CONTROLLER_STATUS.json'),{
+    at:new Date().toISOString(),status:result.status,code:result.code,
+    issueNumber:result.issueNumber??null,grade:result.grade??null,
+    executionRoute:'INDEPENDENT_WATCHDOG',supportedGrades:['A','B','C']});
+  }catch{write(path.join(home,'INDEPENDENT_CONTROLLER_STATUS.json'),{
+   at:new Date().toISOString(),status:'UNKNOWN',code:'INDEPENDENT_CONTROLLER_POLL_FAILED'});}
+  finally{independentJobPolling=false;}
+ }
  ensureStandby();await tick();setInterval(()=>{ensureStandby();void tick();},15000);
  void pollHandoff();setInterval(()=>{void pollHandoff();},60000);
+ void pollIndependentJobs();setInterval(()=>{void pollIndependentJobs();},15000);
  void pollIndependentCas();setInterval(()=>{void pollIndependentCas();},60000);
  void pollIndependentInstalledRecovery();setInterval(()=>{void pollIndependentInstalledRecovery();},60000);
 }

@@ -1,0 +1,72 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import fs from 'node:fs';import os from 'node:os';import path from 'node:path';import {createHash} from 'node:crypto';
+import {independentControllerPolicy,independentControllerEnabled,independentExecutionRoute,executeIndependentJob,pollIndependentController} from '../tools/independent-cas-watchdog-runtime.mjs';
+import {independentCasFiles} from '../tools/independent-cas-bundle-verifier.mjs';
+const sha=x=>createHash('sha256').update(x).digest('hex');
+const owner={id:327938088,login:'ansqhd5774-Choi'};
+function fixture(t,{title='pc-independent-job'}={}){
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'independent-abc-'));t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+ const controlRoot=path.join(root,'control'),receipts=path.join(root,'receipts');fs.mkdirSync(receipts);
+ const files=independentCasFiles.map(rel=>{const file=path.join(controlRoot,rel),bytes=Buffer.from('fixture:'+rel);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,bytes);return {path:rel,sha256:sha(bytes)};});
+ const bundleManifest={schema:'ZGMINI_INDEPENDENT_CAS_BUNDLE_V1',files};
+ const installed={scope:'RUNNER_RECOVERY_AND_MAINTENANCE_HANDOFF_V1',sha256:'a'.repeat(64),startupSha256:'b'.repeat(64),priorStartupSha256:'c'.repeat(64),approvedTargetSourceSha:'d'.repeat(40),standby:{mode:'ACTIVE_1_STANDBY_2',approved:true},independentCasPolicy:{schema:'ZGMINI_INDEPENDENT_CAS_WATCHDOG_POLICY_V1',scope:'INDEPENDENT_CAS_READONLY_V1',enabled:true,repository:'ansqhd5774-Choi/zgmini-pc-control',repositoryId:1442936296,ownerId:327938088,bundleManifest,bundleManifestSha256:sha(JSON.stringify(bundleManifest)),receiptPathAclSha256:'f'.repeat(64)},independentControllerPolicy};
+ const issue={number:900,title,state:'open',user:owner,body:'{}',labels:[{name:'pc-independent'},{name:'pc-maintenance'}]};
+ const comments=[];let effects=0,failDelivery=false;
+ const opts={installed,platform:'win32',env:{},controlRoot,getReceiptDirectory:()=>receipts,
+  executeAPort:async()=>{effects++;return {status:'PASS',code:'FIXTURE_READ'};},
+  executeBPort:async()=>{effects++;return {status:'PASS',code:'FIXTURE_WRITE'};},
+  run:(_bin,args)=>{
+   if(args.includes('user'))return JSON.stringify(owner);
+   if(args.includes('repos/ansqhd5774-Choi/zgmini-pc-control'))return JSON.stringify({id:1442936296,full_name:'ansqhd5774-Choi/zgmini-pc-control',owner,private:false});
+   if(args.includes('--method')){if(failDelivery)throw Error('fixture delivery failure');const body=args.find(x=>x.startsWith('body=')).slice(5);const c={user:owner,body};comments.push(c);return JSON.stringify(c);}
+   if(args.some(x=>x.includes('/comments?')))return JSON.stringify([comments]);
+   if(args.some(x=>x.includes('?state=open')))return JSON.stringify([[issue]]);
+   return JSON.stringify(issue);
+  }};
+ return {opts,issue,comments,receipts,get effects(){return effects;},set failDelivery(v){failDelivery=v;}};
+}
+test('capabilities enable A, B and C without widening legacy CAS observation',()=>{
+ assert.equal(independentControllerEnabled({independentControllerPolicy}),true);
+ assert.equal(independentControllerEnabled({}),undefined);
+ for(const grade of ['A','B','C'])assert.ok(independentControllerPolicy.grades.includes(grade));
+ assert.equal(independentControllerPolicy.arbitraryCommands,false);
+ assert.equal(independentControllerEnabled({independentControllerPolicy:{...independentControllerPolicy,arbitraryCommands:true}}),false);
+});
+for(const [title,grade]of [['pc-independent-job','A'],['pc-controller-update','B'],['pc-source-bundle-register','B'],['pc-controller-s6-once','C']]){
+ test(grade+' registered route executes once and reuses its durable outcome: '+title,async t=>{
+  const f=fixture(t,{title});assert.equal(independentExecutionRoute(f.issue),grade);
+  const first=await pollIndependentController(f.opts);assert.equal(first.status,'PASS');assert.equal(first.grade,grade);
+  assert.equal(f.effects,1);assert.equal(f.comments.length,1);assert.match(f.comments[0].body,/INDEPENDENT_WATCHDOG/);
+  await pollIndependentController(f.opts);assert.equal(f.effects,1);assert.equal(f.comments.length,1);
+  f.issue.body='{"changed":true}';assert.equal((await pollIndependentController(f.opts)).code,'REQUEST_CHANGED_AFTER_CLAIM');assert.equal(f.effects,1);
+ });
+}
+test('a non-Owner request is ignored before any claim or effect',async t=>{
+ const f=fixture(t);f.issue.user={id:2,login:'other'};assert.equal((await pollIndependentController(f.opts)).status,'IDLE');assert.equal(f.effects,0);assert.deepEqual(fs.readdirSync(f.receipts),[]);
+});
+test('unattested bundle blocks before loading an executor',async t=>{
+ const f=fixture(t);fs.writeFileSync(path.join(f.opts.controlRoot,independentCasFiles[0]),'drift');assert.equal((await pollIndependentController(f.opts)).code,'INDEPENDENT_CAS_BUNDLE_UNVERIFIED');assert.equal(f.effects,0);
+});
+test('effect error persists UNKNOWN and never grants a replay',async t=>{
+ const f=fixture(t);let calls=0;f.opts.executeAPort=async()=>{calls++;throw Error('SECRET RAW ERROR');};
+ assert.equal((await pollIndependentController(f.opts)).status,'UNKNOWN');await pollIndependentController(f.opts);assert.equal(calls,1);assert.doesNotMatch(f.comments[0].body,/SECRET/);
+});
+test('failed result delivery resumes from receipt without executing again',async t=>{
+ const f=fixture(t);f.failDelivery=true;await pollIndependentController(f.opts);assert.equal(f.effects,1);assert.equal(f.comments.length,0);
+ f.failDelivery=false;await pollIndependentController(f.opts);assert.equal(f.effects,1);assert.equal(f.comments.length,1);
+});
+test('external system handoff retains its existing independent transaction and claim',async()=>{
+ let calls=0;const r=await executeIndependentJob({title:'pc-maintenance-handoff'},{executeB:()=>{calls++;}});assert.equal(r.grade,'C');assert.equal(r.status,'QUEUED');assert.equal(calls,0);
+});
+test('unsupported instructions never become arbitrary commands',async()=>{
+ assert.equal(independentExecutionRoute({title:'powershell command'}),null);
+ assert.equal((await executeIndependentJob({title:'powershell command'})).code,'UNREGISTERED_OPERATION');
+});
+test('Controller engine report envelopes are normalized without losing the actual outcome',async()=>{
+ const r=await executeIndependentJob({title:'pc-independent-job'},{executeA:async()=>({report:{status:'FAIL',code:'ACTUAL_ENGINE_FAILURE'},file:'private local evidence'})});
+ assert.equal(r.status,'FAIL');assert.equal(r.code,'ACTUAL_ENGINE_FAILURE');assert.equal(Object.hasOwn(r,'file'),false);
+});
+test('known pre-effect queue resumes the same request; a terminal effect is not repeated',async t=>{
+ const f=fixture(t);let calls=0;f.opts.executeAPort=async()=>++calls===1?{status:'QUEUED',code:'ALL_EXECUTION_SLOTS_BUSY'}:{status:'PASS',code:'FIXTURE_READ'};
+ assert.equal((await pollIndependentController(f.opts)).status,'QUEUED');assert.equal((await pollIndependentController(f.opts)).status,'PASS');await pollIndependentController(f.opts);assert.equal(calls,2);
+});
