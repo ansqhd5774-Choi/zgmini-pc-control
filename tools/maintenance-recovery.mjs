@@ -1062,6 +1062,37 @@ function archiveInstalledStateTransaction({
  }
 }
 
+// Recheck the original snapshot members as well as snapshot/host.json CAS.
+// The caller supplies the existing fixed-root, symlink-safe read function.
+// Called both at admission and immediately before PREPARED/whole-dir rename.
+export function verifyInstalledRecoveryBackupFiles({snapshotBytes,installedShaBefore,snapshotRoot,readBytes}={}){
+ try{
+  if(!Buffer.isBuffer(snapshotBytes)||typeof readBytes!=='function'||
+     typeof snapshotRoot!=='string'||!path.isAbsolute(snapshotRoot)||
+     !/^[a-f0-9]{40}$/.test(installedShaBefore??''))return false;
+  const snapshot=JSON.parse(snapshotBytes.toString('utf8'));
+  const files=snapshot?.controllerFiles;
+  if(snapshot?.controllerSourceSha!==installedShaBefore||
+     !files||typeof files!=='object'||Array.isArray(files))return false;
+  const entries=Object.entries(files);
+  if(entries.length<5||entries.length>256)return false;
+  return entries.every(([p,h])=>{
+   if(!new RegExp('^(controller/[a-z0-9-]+[.]mjs|config/operations[.]json)
+      !/^[a-f0-9]{64}$/.test(h))return false;
+   const bytes=readBytes(path.join(snapshotRoot,p));
+   return Buffer.isBuffer(bytes)&&digest(bytes)===h;
+  });
+ }catch{return false;}
+}
+
+).test(p)||
+      !/^[a-f0-9]{64}$/.test(h))return false;
+   const bytes=readBytes(path.join(snapshotRoot,p));
+   return Buffer.isBuffer(bytes)&&digest(bytes)===h;
+  });
+ }catch{return false;}
+}
+
 async function reconcileInstalledRecoveryFixed({id,source,g,before,inspectOnly=false}){
  let fixed=fixedInstalledRecoveryCase(id);
  const generic=fixed===null;
@@ -1274,29 +1305,6 @@ async function reconcileInstalledRecoveryFixed({id,source,g,before,inspectOnly=f
   verify5259IndependentOperatingA({receipt,issue:evidenceIssue,run,job,cas,ledger,postcheckRuns:observe5259Postchecks()});
  const success=postExact&&(inventory5259?new5259InventorySuccess:inventory3516?newInventorySuccess:
   inventory4938?new4938InventorySuccess:oldCoreSuccess);
-// Recheck the original snapshot members as well as snapshot/host.json CAS.
-// The caller supplies the existing fixed-root, symlink-safe read function.
-// Called both at admission and immediately before PREPARED/whole-dir rename.
-export function verifyInstalledRecoveryBackupFiles({snapshotBytes,installedShaBefore,snapshotRoot,readBytes}={}){
- try{
-  if(!Buffer.isBuffer(snapshotBytes)||typeof readBytes!=='function'||
-     typeof snapshotRoot!=='string'||!path.isAbsolute(snapshotRoot)||
-     !/^[a-f0-9]{40}$/.test(installedShaBefore??''))return false;
-  const snapshot=JSON.parse(snapshotBytes.toString('utf8'));
-  const files=snapshot?.controllerFiles;
-  if(snapshot?.controllerSourceSha!==installedShaBefore||
-     !files||typeof files!=='object'||Array.isArray(files))return false;
-  const entries=Object.entries(files);
-  if(entries.length<5||entries.length>256)return false;
-  return entries.every(([p,h])=>{
-   if(!/^(controller\\/[a-z0-9-]+\\.mjs|config\\/operations\\.json)$/.test(p)||
-      !/^[a-f0-9]{64}$/.test(h))return false;
-   const bytes=readBytes(path.join(snapshotRoot,p));
-   return Buffer.isBuffer(bytes)&&digest(bytes)===h;
-  });
- }catch{return false;}
-}
-
  const rereadGenericBackup=()=>!generic||verifyInstalledRecoveryBackupFiles({
   snapshotBytes:bytes.snapshot,installedShaBefore:ledger.installedShaBefore,
   snapshotRoot:path.join(control,'backups','controller-update-'+id,'snapshot'),
