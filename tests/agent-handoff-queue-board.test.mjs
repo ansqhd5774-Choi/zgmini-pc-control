@@ -282,7 +282,7 @@ test('open history and current pending are counted separately without false comp
     /INCIDENT_INVENTORY_OUT_OF_SCOPE/);
 });
 
-test('board GitHub workflow is isolated, origin-guarded, read-only, and has a bounded schedule',()=>{
+test('board GitHub workflow is pooled, origin-guarded, read-only, and has a bounded schedule',()=>{
   const p=new URL('../.github/workflows/agent-handoff-queue-board.yml',import.meta.url);
   const flow=readFileSync(p,'utf8');
   assert.match(flow,/runs-on: \[self-hosted, Windows, X64, zgmini-pc-control\]/);
@@ -293,7 +293,7 @@ test('board GitHub workflow is isolated, origin-guarded, read-only, and has a bo
   assert.doesNotMatch(flow,/^  workflow_run:/m);
   assert.doesNotMatch(flow,/github\.event\.workflow_run/);
   assert.doesNotMatch(flow,/ZGMINI Agent Handoff Intake/);
-  assert.doesNotMatch(flow,/contents: write|issues: write|zgmini-pc-control\]/);
+  assert.doesNotMatch(flow,/contents: write|issues: write|zgmini-seat-06/);
   assert.match(flow,/ZGMINI_AGENT_HANDOFF_ENABLED/);
   assert.match(flow,/node agent-handoff\/queue-board-runner.mjs/);
 });
