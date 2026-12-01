@@ -960,7 +960,7 @@ let independentCasPolling=false;
    // Batch polling already publishes each terminal Writer receipt. Do not
    // call the single-receipt publisher on a batch envelope or hide its results.
    const batch=Array.isArray(result.results);
-   const reportTransfer=batch?'BATCH_HANDLED':publishIndependentWriterReceipt(result);
+   const reportTransfer=batch?'BATCH_HANDLED':await publishIndependentWriterReceipt(result);
    write(path.join(home,'INDEPENDENT_CAS_STATUS.json'),{
     at:new Date().toISOString(),status:result.status,code:result.code,
     executionAuthorized:false,issueNumber:result.issueNumber??null,
