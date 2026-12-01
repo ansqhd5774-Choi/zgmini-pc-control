@@ -80,7 +80,8 @@ test('Windows taskkill /T terminates the R6 worker child and grandchild on timeo
     assert.equal(result.report.status,'FAIL');
     assert.equal(result.report.code,'JOB_EXECUTION_TIMEOUT');
     assert.equal(result.report.firstFail,'OWN_WORKER_TIMEOUT');
-    assert.equal(result.report.protectedStateUnchanged,true);
+    assert.equal(result.report.protectedStateUnchanged,null);
+    assert.equal(result.report.protectionObservation,'NOT_APPLICABLE');
     assert.equal(result.report.operationalWrites,0);
     assert.equal(result.report.providerCalls,0);
     assert.equal(result.report.d1Writes,0);
