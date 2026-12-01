@@ -19,7 +19,7 @@ import {safeRuntimeSignals} from '../tools/automation-status.mjs';
 import {inspectCiControllerBReceiverReadOnly,inspectCiControllerBPolicyCasReadonly} from '../tools/pc-process-inventory-readonly.mjs';
 import assert from 'node:assert/strict';
 import {classifyInstalledReconciliationProof,main as maintenanceRecoveryMain} from '../tools/maintenance-recovery.mjs';
-import {authenticateProcess,collect,sanitizeProbe,sanitizeMaintenanceStatus,project2960MaintenanceStatus,project3409MaintenanceStatus,compact3409ProcessResult,projectEr1PostcheckLinkReadonly,assess3409OriginalLeaseLineage,project3516MaintenanceStatus,compact3516ProcessResult,assess3516OriginalLeaseLineage,project4938MaintenanceStatus,compact4938ProcessResult,assess4938OriginalLeaseLineage,project3409PauseWindows,compare2960ProtectedBaseline,classify2960ProtectionDifference,assess2960OriginalLeaseLineage,compact2960ProcessResult,projectD05WriterCheckpoint,compactD05WriterResult,inspectD05PrivateFinalReceiptReadonly,classify996LeaseCorrelation,inspect996LeaseCorrelation,classify1501LeaseCorrelation,inspect1501LeaseCorrelation,classify1501RecoveryCheckpoint,classify1841RecoveryCheckpoint,summarize2094StageStatus,inspect2094StageReadonly,collect2094HistoricalStageReadonly,project2505RecoveryReadonly,inspect2505RecoveryReadonly,inspect2505RecoveryByteProof,collect2505HistoricalRecoveryReadonly,project2505WriterSourceOnlyDelta,inspect1841LeaseCorrelation,inspectW052821RecoveryCasReadonly,inspectW052821CheckoutReadonly,classifyW052821OwnerPidChronology,sanitizeW05OperatorTopologyProbe,collectW05OperatorTopology,w05OperatorTopologyText,projectObservedProviderHosts,classify1501BacklogBytes,inspect1501BacklogReadonly,sanitizeRuntimeSignals,sanitizeDedicatedRunnerEvidence,projectTargetEndpointStatus,serializeProcessResult,toText,projectMaintenanceReceiverReadonly,SCHEMA,TITLE,ROLE_OPERATION}
+import {authenticateProcess,collect,sanitizeProbe,sanitizeMaintenanceStatus,project2960MaintenanceStatus,project3409MaintenanceStatus,compact3409ProcessResult,projectEr1PostcheckLinkReadonly,assess3409OriginalLeaseLineage,project3516MaintenanceStatus,compact3516ProcessResult,assess3516OriginalLeaseLineage,project4938MaintenanceStatus,compact4938ProcessResult,assess4938OriginalLeaseLineage,project3409PauseWindows,compare2960ProtectedBaseline,classify2960ProtectionDifference,assess2960OriginalLeaseLineage,compact2960ProcessResult,projectD05WriterCheckpoint,compactD05WriterResult,inspectD05PrivateFinalReceiptReadonly,classify996LeaseCorrelation,inspect996LeaseCorrelation,classify1501LeaseCorrelation,inspect1501LeaseCorrelation,classify1501RecoveryCheckpoint,classify1841RecoveryCheckpoint,summarize2094StageStatus,inspect2094StageReadonly,collect2094HistoricalStageReadonly,project2505RecoveryReadonly,inspect2505RecoveryReadonly,inspect2505RecoveryByteProof,collect2505HistoricalRecoveryReadonly,project2505WriterSourceOnlyDelta,inspect1841LeaseCorrelation,inspectW052821RecoveryCasReadonly,inspectW052821CheckoutReadonly,collectW052821RecoveryReadonly,classifyW052821OwnerPidChronology,sanitizeW05OperatorTopologyProbe,collectW05OperatorTopology,w05OperatorTopologyText,projectObservedProviderHosts,classify1501BacklogBytes,inspect1501BacklogReadonly,sanitizeRuntimeSignals,sanitizeDedicatedRunnerEvidence,projectTargetEndpointStatus,serializeProcessResult,toText,projectMaintenanceReceiverReadonly,SCHEMA,TITLE,ROLE_OPERATION}
  from '../tools/pc-process-inventory-readonly.mjs';
 import {inspect3160RecoveryCasReadonly} from '../tools/pc-process-inventory-readonly.mjs';
 import {inspect3160RollbackPreflightReadonly} from '../tools/pc-process-inventory-readonly.mjs';
@@ -1516,6 +1516,7 @@ test('W05 #2821 fixed read-only CAS observes stable original bytes without claim
    'snapshotHostSha256','protectionSha256'])
    assert.match(observed.digests[key],/^[a-f0-9]{64}$/);
   assert.equal(observed.recoveryEligible,false);
+  assert.equal(Object.hasOwn(observed,'checkoutCode'),false);
   assert.equal(observed.operationalWrites,0);
   assert.equal(JSON.stringify(observed).includes(owner.nonce),false);
   write(path.join(maintenanceRoot,'ledger',id+'.json'),JSON.stringify({...ledger,issueNumber:999}));
@@ -1529,6 +1530,30 @@ test('W05 #2821 fixed read-only CAS observes stable original bytes without claim
  }finally{fs.rmSync(root,{recursive:true,force:true});}
 });
 
+
+test('W05 #2821 historical recovery and checkout evidence is explicit opt-in',()=>{
+ const e=event('operating'),raw=JSON.parse(e.issue.body);
+ const make=(role,probe,extra={})=>{const x=event(role);return {...x,issue:{...x.issue,
+  body:JSON.stringify({...raw,role,probe,...extra})}};};
+ const request=make('operating','w05-2821-recovery-cas-readonly');
+ assert.equal(authenticateProcess(request,env,'operating').w052821RecoveryCas,true);
+ assert.throws(()=>authenticateProcess(make('handoff','w05-2821-recovery-cas-readonly'),env,'handoff'));
+ for(const extra of [{path:'E:/other'},{command:'cmd.exe'},
+  {probe:'w05-2821-recovery-cas-readonly;taskkill'}])
+  assert.throws(()=>authenticateProcess(make('operating','w05-2821-recovery-cas-readonly',extra),env,'operating'));
+});
+test('W05 #2821 collector invokes historical CAS and checkout once only on opt-in',()=>{
+ let recoveryCalls=0,checkoutCalls=0;
+ const result=collectW052821RecoveryReadonly({
+  recovery:()=>{recoveryCalls++;return {status:'READ_ONLY_OBSERVED',code:'W05_2821_FIXED_RECOVERY_CAS'};},
+  checkout:()=>{checkoutCalls++;return 'W05_CHECKOUT_BYTES_VERIFIED';}
+ });
+ assert.equal(recoveryCalls,1);assert.equal(checkoutCalls,1);
+ assert.equal(result.status,'PASS');assert.equal(result.checkoutStatus,'PASS');
+ assert.equal(result.operationalWrites,0);assert.equal(result.providerCalls,0);assert.equal(result.d1Writes,0);
+ const unknown=collectW052821RecoveryReadonly({recovery:()=>({status:'STATE_UNKNOWN',code:'UNKNOWN'}),checkout:()=> 'W05_APPROVAL_MISSING'});
+ assert.equal(unknown.status,'STATE_UNKNOWN');assert.equal(unknown.checkoutStatus,'STATE_UNKNOWN');
+});
 
 test('W05 #2821 rollback local checkout is read-only and checks pinned 5 files',()=>{
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'w05-checkout-'));
