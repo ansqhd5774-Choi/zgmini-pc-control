@@ -477,3 +477,20 @@ test('ACL scope contract: receipt-path and Native Writer ACL proof remain effect
  assert.match(writer,/report\.aclVerified===true/);
  assert.match(writer,/NATIVE_POLICY_FINAL_HOST_READBACK_STOP/);
 });
+
+test('public controller tree proof binds raw Git blobs and complete host inventory',async()=>{
+ const {buildControllerTreeProof,matchesControllerTreeProof}=await import('../tools/public-controller-tree-proof.mjs');
+ const bytes=Buffer.from('fixture'),sha=createHash('sha1').update('blob '+bytes.length+String.fromCharCode(0)).update(bytes).digest('hex');
+ const {INSTALLABLE_FILES}=await import('../tools/maintenance-contract.mjs');
+ const paths=[...INSTALLABLE_FILES];
+ const tree=paths.map(path=>({path,type:'blob',mode:'100644',sha}));
+ const input={sourceSha:'b'.repeat(40),tree,readBlob:()=>bytes};
+ assert.throws(()=>buildControllerTreeProof({...input,tree:tree.slice(1)}),/TREE_PROOF_REQUIRED_FILE/);
+ const proof=buildControllerTreeProof(input);
+ const host={controllerSourceSha:'b'.repeat(40),controllerFiles:{...proof.files}};
+ assert.equal(matchesControllerTreeProof(proof,host),true);
+ delete host.controllerFiles[paths[0]];assert.equal(matchesControllerTreeProof(proof,host),false);
+ assert.throws(()=>buildControllerTreeProof({...input,readBlob:()=>Buffer.from('tampered')}),/TREE_PROOF_BLOB_MISMATCH/);
+ assert.throws(()=>buildControllerTreeProof({...input,tree:tree.map((x,i)=>i===0?{...x,mode:'120000'}:x)}),/TREE_PROOF_ENTRY/);
+ assert.throws(()=>buildControllerTreeProof({...input,tree:[...tree,tree[0]]}),/TARGET_TREE_PATH/);
+});
