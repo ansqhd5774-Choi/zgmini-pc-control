@@ -197,15 +197,8 @@ export async function observeWriterBundleRefreshWithCas({request,identity,policy
 }
 
 // Single operation dispatch seam. Existing full-bundle verification remains mandatory.
-export function independentCasObservationRoute(operation){
- switch(operation){
-  case 'operating-policy-cas-readonly':return 'CAS';
-  case 'controller-b-policy-readonly':return 'CONTROLLER_B';
-  case 'writer-install-preimage-readonly':return 'WRITER_INSTALL';
-  case 'writer-bundle-refresh-preimage-readonly':return 'WRITER_REFRESH';
-  default:return null;
- }
-}
+export {independentCasObservationRoute} from './independent-cas-operation-router.mjs';
+import {independentCasObservationRoute} from './independent-cas-operation-router.mjs';
 async function dispatchIndependentCasObservation({request,identity,policy,observe,isAlive,io,readAcl,run}){
  const cas=({request,identity})=>observe({request,identity,root:maintenance,
   startup:path.join(process.env.APPDATA??'','Microsoft','Windows','Start Menu','Programs','Startup','ZGMINI_PC_MAINTENANCE.vbs'),isAlive});
