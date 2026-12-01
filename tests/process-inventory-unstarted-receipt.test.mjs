@@ -48,7 +48,7 @@ test('exact interrupted #5298 observation records a BLOCKED receipt, never a bac
  assert.match(calls[0].body.body,/PROCESS_INVENTORY_OBSERVATION_NOT_STARTED/);
  assert.match(calls[0].body.body,/reason is UNKNOWN/);
  assert.match(calls[0].body.body,/backup-byte observation and sanitized result upload are not verified/);
- assert.doesNotMatch(calls[0].body.body,/Bearer|raw bytes|ledgerSha256|authorization/i);
+ assert.doesNotMatch(calls[0].body.body,/Bearer|raw bytes|ledgerSha256|github_pat_/i);
 });
 test('unstarted observation receipt idempotently reuses exact existing bot marker',async()=>{
  const x=fixture({existing:true});const r=await reportUnstartedWP06Inventory({event:x.f.event,api:x.api});
@@ -56,7 +56,7 @@ test('unstarted observation receipt idempotently reuses exact existing bot marke
 });
 test('wrong actor/branch/version, unverified issue, started controller or invalid run fail closed',async()=>{
  const cases=[
- f=>f.event.workflow_run.id=1,
+ f=>f.current.id=1,
  f=>f.event.repository.private=true,
  f=>f.current.workflow_id=1,
  f=>f.current.head_sha='a'.repeat(40),
