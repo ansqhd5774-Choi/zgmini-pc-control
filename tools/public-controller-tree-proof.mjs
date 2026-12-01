@@ -239,3 +239,30 @@ export function prepareApprovedControllerEvidence({sourceSha,mainSha,git,pr}={})
  return {...encodeControllerProofEvidence(result),sourceSha,mainSha,
   approvalMergeSha:result.approvalMergeSha,executionAuthorized:false,operationalWrites:0};
 }
+
+/** Existing authenticated GitHub read port + immutable local Git objects.
+ * No fetch, checkout, publication or host access. Missing objects are a
+ * source acquisition failure, not a Controller failure.
+ */
+export async function readApprovedControllerEvidence({sourceSha,getJson,git}={}){
+ if(typeof sourceSha!=='string'||!sha40.test(sourceSha)||typeof getJson!=='function'||typeof git!=='function')
+  throw Error('APPROVED_SOURCE_INPUT');
+ const base='repos/ansqhd5774-Choi/zgmini-pc-control';
+ const branch=await getJson(base+'/branches/main');
+ const mainSha=branch?.commit?.sha;
+ if(branch?.name!=='main'||typeof mainSha!=='string'||!sha40.test(mainSha))
+  throw Error('APPROVED_SOURCE_MAIN');
+ const local=git(['rev-parse','--verify',mainSha+'^{commit}']);
+ if(!Buffer.isBuffer(local)||local.toString('ascii').trim()!==mainSha)
+  throw Error('APPROVED_SOURCE_LOCAL_MAIN');
+ const bytes=git(['show',mainSha+':approvals/controller-updates/'+sourceSha+'.json']);
+ if(!Buffer.isBuffer(bytes)||bytes.length<2||bytes.length>32768)throw Error('APPROVED_SOURCE_MANIFEST');
+ const manifest=JSON.parse(bytes.toString('utf8'));
+ const match=/^https:\/\/github\.com\/ansqhd5774-Choi\/zgmini-pc-control\/pull\/([1-9][0-9]*)$/.exec(manifest?.approval?.ref??'');
+ if(manifest?.targetSha!==sourceSha||!match||!Number.isSafeInteger(Number(match[1])))
+  throw Error('APPROVED_SOURCE_REFERENCE');
+ const number=Number(match[1]),pr=await getJson(base+'/pulls/'+number);
+ if(pr?.number!==number||pr?.base?.repo?.id!==1442936296||pr?.base?.repo?.owner?.id!==327938088)
+  throw Error('APPROVED_SOURCE_REPOSITORY');
+ return prepareApprovedControllerEvidence({sourceSha,mainSha,git,pr});
+}
