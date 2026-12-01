@@ -435,3 +435,10 @@ test('Controller Worker-tree termination uses asynchronous taskkill spawn',()=>{
  assert.doesNotMatch(source,/execFileSync\(['"]taskkill\.exe/);
  assert.match(source,/Promise\.resolve\(terminateTree\(child\.pid\)\)\.catch/);
 });
+
+test('common source observation does not depend on unrelated Core checkpoints',async()=>{
+ const c=fixture();const writer=path.join(c.host.dataRoot,'pc-writer');
+ fs.mkdirSync(path.join(writer,'local-cycle-last-run.json'));
+ const {report}=await executeJob(req('runner-smoke','source-only-checkpoint-01'),c);
+ assert.equal(report.status,'PASS');assert.equal(report.pcOperationalApprovedSha,'a'.repeat(40));
+});
