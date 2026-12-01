@@ -47,12 +47,13 @@ test('all operation dependency entries are pinned in the installed full bundle',
   const inspected=inspectIndependentCasOperationDependencies(operation);
   assert.equal(inspected.status,'OBSERVED');
   assert.equal(inspected.executionAuthorized,false);
-  assert.deepEqual(inspected.files,files);
+  assert.deepEqual(inspected.operationFiles,files);
+  assert.ok(independentCasSharedDependencies.every(file=>inspected.files.includes(file)));
  }
 });
 test('dependency inventory does not grant an unregistered operation',()=>{
  assert.deepEqual(inspectIndependentCasOperationDependencies('unregistered-write'),{
-  status:'BLOCKED',code:'UNREGISTERED_OPERATION',files:[],executionAuthorized:false
+  status:'BLOCKED',code:'UNREGISTERED_OPERATION',files:[],sharedFiles:[],operationFiles:[],externalRuntimeFiles:[],executionAuthorized:false
  });
 });
 test('dependency inventory does not permit skipping full bundle verification',t=>{
