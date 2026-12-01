@@ -13,9 +13,10 @@ jobs:
         with:
           fetch-depth: 0 # Validate old approvals against their own revision, never mutable Main.
           persist-credentials: false
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
         with:
           node-version: '22'
+          package-manager-cache: false
       - name: Verify single operating PC routing and retired physical-host paths
         run: node --test tests/single-operating-pc.test.mjs
       - name: Run focused source regression
@@ -39,7 +40,7 @@ jobs:
           node -e 'const fs=require("fs");fs.writeFileSync("evidence/regression-summary.json",JSON.stringify({schema:"zgmini.regression-evidence.v1",repository:process.env.GITHUB_REPOSITORY,commit:process.env.PR_HEAD_SHA,runId:Number(process.env.GITHUB_RUN_ID),runAttempt:Number(process.env.GITHUB_RUN_ATTEMPT),workflow:process.env.GITHUB_WORKFLOW,job:"regression",testContractSha256:process.env.CONTRACT_SHA,conclusion:"success"},null,2)+String.fromCharCode(10))'
       - name: Upload regression evidence summary
         if: success()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: regression-evidence-${{ github.run_id }}-${{ github.run_attempt }}
           path: evidence/regression-summary.json
