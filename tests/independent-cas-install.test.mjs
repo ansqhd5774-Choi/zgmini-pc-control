@@ -1,7 +1,7 @@
 import './process-inventory-timeout.test.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {validateInstallApproval,validateRemoteRefreshApproval,installSourceFiles,main,summarizeReadyPreimageDigests,findActiveIndependentCasTransitionMarkers,independentCasTransitionMarkers,summarizeControllerInstallLease,summarizeIndependentCasReadOnlyObservation,summarizeExternalRuntimeManifestPins} from '../tools/independent-cas-install.mjs';
+import {validateInstallApproval,validateRemoteRefreshApproval,validateInstalledBundlePreimage,installSourceFiles,main,summarizeReadyPreimageDigests,findActiveIndependentCasTransitionMarkers,independentCasTransitionMarkers,summarizeControllerInstallLease,summarizeIndependentCasReadOnlyObservation,summarizeExternalRuntimeManifestPins} from '../tools/independent-cas-install.mjs';
 import {validateResult as validateRefreshReceipt} from '../tools/independent-cas-refresh-preflight-report.mjs';
 import {independentCasFiles} from '../tools/independent-cas-bundle-verifier.mjs';
 import {independentControllerPolicy,independentRuntimeManifestPinSchema,validIndependentRuntimeManifestPins} from '../tools/independent-cas-watchdog-runtime.mjs';
@@ -696,3 +696,40 @@ test('external runtime manifest pin preparation records exact bytes and schema i
  assert.deepEqual(deploymentAdditions(currentWriterCasFiles),independentCasFiles.filter(p=>!currentWriterCasFiles.includes(p)));
  assert.deepEqual(deploymentAdditions(priorWriterCasFiles),independentCasFiles.filter(p=>!priorWriterCasFiles.includes(p)));
  });
+
+
+test('nineteen-module refresh requires exact pinned 19-file preimage and keeps the installed scope',()=>{
+ const files=Object.fromEntries(independentCasFiles.map((p,i)=>[p,(i+1).toString(16).padStart(2,'0').repeat(32)]));
+ const bundle={schema:'ZGMINI_INDEPENDENT_CAS_BUNDLE_V1',files:independentCasFiles.map(path=>({path,sha256:files[path]}))};
+ const manifest={independentCasPolicy:{
+  schema:'ZGMINI_INDEPENDENT_CAS_WATCHDOG_POLICY_V1',scope:'INDEPENDENT_CAS_READONLY_V1',
+  enabled:true,repository:'ansqhd5774-Choi/zgmini-pc-control',repositoryId:1442936296,
+  ownerId:327938088,bundleManifest:bundle,bundleManifestSha256:digest(Buffer.from(JSON.stringify(bundle))),
+  receiptPathAclSha256:'f'.repeat(64)
+ }};
+ const approval={...abcApproval(),mode:'REFRESH_19_TO_19_CAS',
+  preimageBundleManifestSha256:manifest.independentCasPolicy.bundleManifestSha256,
+  preimageBundleFiles:files};
+ assert.equal(validateInstallApproval(approval).mode,'REFRESH_19_TO_19_CAS');
+ assert.equal(validateInstalledBundlePreimage(manifest,files,independentCasFiles,false),true);
+ for(const invalid of [
+  {...approval,preimageBundleFiles:{...files,extra:'0'.repeat(64)}},
+  {...approval,preimageBundleFiles:Object.fromEntries(Object.entries(files).slice(1))},
+  {...approval,preimageBundleFiles:{...files,[independentCasFiles[0]]:'z'.repeat(64)}}
+ ])assert.throws(()=>validateInstallApproval(invalid));
+ const drift={...files,[independentCasFiles[0]]:'0'.repeat(64)};
+ assert.equal(validateInstalledBundlePreimage(manifest,drift,independentCasFiles,false),false);
+ const altered={...manifest,independentCasPolicy:{...manifest.independentCasPolicy,
+  bundleManifest:{...bundle,files:[...bundle.files].reverse()}}};
+ altered.independentCasPolicy.bundleManifestSha256=digest(Buffer.from(JSON.stringify(altered.independentCasPolicy.bundleManifest)));
+ assert.equal(validateInstalledBundlePreimage(altered,files,independentCasFiles,false),false);
+ assert.equal(validateInstalledBundlePreimage(manifest,files,independentCasFiles,true),false);
+});
+test('nineteen-module refresh preparation remains operator-only, never an Actions install',async()=>{
+ const previous=process.env.GITHUB_ACTIONS;
+ try{process.env.GITHUB_ACTIONS='true';
+  await assert.rejects(main(['--prepare-current-refresh']),/INSTALL_OPERATOR_ONLY/);
+ }finally{
+  if(previous===undefined)delete process.env.GITHUB_ACTIONS;else process.env.GITHUB_ACTIONS=previous;
+ }
+});
