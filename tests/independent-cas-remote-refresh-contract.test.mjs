@@ -15,3 +15,7 @@ test('reject wrong source',()=>assert.equal(validate({...valid,sourceSha:'c'.rep
 test('reject absent approval',()=>assert.equal(validate({...valid,approval:null}),null));
 
 test('ordinary B remote refresh accepts a spec without a human approval flag',()=>{assert.ok(validate({...valid,approval:{...approval,approved:false}}));const a={...approval};delete a.approved;assert.ok(validate({...valid,approval:a}));});
+
+// #5248: do not mistake a local installer mode for an authenticated remote execution route.
+test('19-to-19 local mode is not admitted by the existing remote contract',()=>assert.equal(validate({...valid,approval:{...approval,mode:'REFRESH_19_TO_19_CAS'}}),null));
+test('ABC runtime scope cannot be substituted into the legacy readonly remote contract',()=>assert.equal(validate({...valid,approval:{...approval,scope:'OPERATOR_WATCHDOG_ABC_WITH_ONE_GUARDIAN_ROTATION'}}),null));
