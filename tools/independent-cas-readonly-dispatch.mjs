@@ -81,8 +81,11 @@ export async function processIndependentCasReadOnlyBatch(options={}){
  // Keep the individual outcomes so mixed batches remain independently useful.
  const passed=results.filter(x=>x.status==='PASS').length;
  const failed=results.filter(x=>x.status==='UNKNOWN'||x.status==='BLOCKED').length;
- const status=!results.length?'BLOCKED':failed?'PARTIAL': 'PROCESSED';
- const code=!results.length?'NO_VALID_REQUESTS':failed?'BATCH_HAS_FAILURES':'BATCH_PROCESSED';
+ // Rejected requests are failed intake, not a successful batch. A valid
+ // request must still run independently when its neighbor is rejected.
+ const hasFailures=failed>0||selection.rejected.length>0;
+ const status=!results.length?'BLOCKED':hasFailures?'PARTIAL':'PROCESSED';
+ const code=!results.length?'NO_VALID_REQUESTS':hasFailures?'BATCH_HAS_FAILURES':'BATCH_PROCESSED';
  return {status,code,results,rejected:selection.rejected,
   counts:{passed,failed,rejected:selection.rejected.length},
   executionAuthorized:false};
