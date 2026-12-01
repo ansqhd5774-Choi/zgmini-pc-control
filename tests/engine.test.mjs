@@ -366,3 +366,14 @@ test('fixed core-status bypasses an occupied seat without touching its owner',as
   }finally{releaseRequest();}
  }finally{release();}
 });
+
+ test('PC source preflight does not query unrelated scheduler state in engine',async()=>{
+  const c=fixture();let calls=0;
+  const {report}=await executeJob(req('pc-source-preflight','pc-source-independent-protection-01'),{
+   ...c,queryTask:()=>{calls++;throw Error('unrelated scheduler probe');}});
+  assert.equal(calls,0);
+  assert.equal(report.protectionScope.activeTasks,false);
+  assert.equal(report.protectionObservation,'NOT_APPLICABLE');
+  assert.equal(report.protectedStateUnchanged,null);
+  assert.equal(report.status,report.result?.status??'FAIL');
+ });
