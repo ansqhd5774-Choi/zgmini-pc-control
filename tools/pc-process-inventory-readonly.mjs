@@ -1536,46 +1536,52 @@ function inspect3409MaintenanceStatusReadonly(){
 
 // Installed-target and lease CAS only. No mutation or generic request path.
 
-function inspect4938SnapshotIntegrityReadonly(){
- const unknown={status:'STATE_UNKNOWN',code:'W04_4938_SNAPSHOT_UNVERIFIED',
+function inspectRecoverySnapshotIntegrityReadonly({requestId,expectedBeforeSha,codePrefix},readBytes=readFixedReadonlyBytes){
+ const unknown={status:'STATE_UNKNOWN',code:codePrefix+'_SNAPSHOT_UNVERIFIED',
   snapshotHostMatchesLedger:null,snapshotFilesVerified:null,snapshotFileCount:null,
   previousHostMatchesSnapshot:null};
  const control='E:/ZGmini/automation/pc-control';
- const backup=path.join(control,'backups','controller-update-'+TARGET4938);
+ const backup=path.join(control,'backups','controller-update-'+requestId);
  try{
-  const snap=readFixedReadonlyBytes(path.join(backup,'snapshot/host.json'),
+  const snap=readBytes(path.join(backup,'snapshot/host.json'),
    {verifiedRoot:control,minBytes:1,maxBytes:65536});
-  const previous=readFixedReadonlyBytes(path.join(backup,'previous-host.json'),
+  const previous=readBytes(path.join(backup,'previous-host.json'),
    {verifiedRoot:control,minBytes:1,maxBytes:65536});
-  const ledger=readFixedReadonlyBytes(
-   'E:/ZGmini/automation/pc-maintenance/ledger/'+TARGET4938+'.json',
+  const ledger=readBytes(
+   'E:/ZGmini/automation/pc-maintenance/ledger/'+requestId+'.json',
    {verifiedRoot:'E:/ZGmini/automation/pc-maintenance',minBytes:1,maxBytes:131072});
   if(!snap.ok||!previous.ok||!ledger.ok)return unknown;
   const host=JSON.parse(snap.bytes.toString('utf8'));
   const journal=JSON.parse(ledger.bytes.toString('utf8'));
   const files=host?.controllerFiles;
-  if(host?.controllerSourceSha!==BEFORE4938||
-    journal?.installedShaBefore!==BEFORE4938||
+  if(host?.controllerSourceSha!==expectedBeforeSha||
+    journal?.installedShaBefore!==expectedBeforeSha||
     !files||typeof files!=='object'||Array.isArray(files)||
     Object.keys(files).length<5||Object.keys(files).length>160)
-   return {...unknown,code:'W04_4938_SNAPSHOT_IDENTITY_DRIFT'};
+   return {...unknown,code:codePrefix+'_SNAPSHOT_IDENTITY_DRIFT'};
   let verified=0;
   for(const [rel,sha] of Object.entries(files)){
    if(!/^(?:controller\/[a-z0-9-]+\.mjs|config\/operations\.json)$/.test(rel)||
       !/^[a-f0-9]{64}$/.test(sha))
-    return {...unknown,code:'W04_4938_SNAPSHOT_MANIFEST_INVALID'};
-   const file=readFixedReadonlyBytes(path.join(backup,'snapshot',rel),
+    return {...unknown,code:codePrefix+'_SNAPSHOT_MANIFEST_INVALID'};
+   const file=readBytes(path.join(backup,'snapshot',rel),
     {verifiedRoot:control,minBytes:1,maxBytes:2097152});
    if(!file.ok||createHash('sha256').update(file.bytes).digest('hex')!==sha)
-    return {...unknown,code:'W04_4938_SNAPSHOT_FILE_HASH_MISMATCH'};
+    return {...unknown,code:codePrefix+'_SNAPSHOT_FILE_HASH_MISMATCH'};
    verified++;
   }
-  return {status:'READ_ONLY_OBSERVED',code:'W04_4938_SNAPSHOT_BYTES_VERIFIED',
+  return {status:'READ_ONLY_OBSERVED',code:codePrefix+'_SNAPSHOT_BYTES_VERIFIED',
    snapshotHostMatchesLedger:true,snapshotFilesVerified:verified===Object.keys(files).length,
    snapshotFileCount:verified,
    previousHostMatchesSnapshot:previous.bytes.equals(snap.bytes),
    snapshotSourceSha:host.controllerSourceSha};
  }catch{return unknown;}
+}
+function inspect4938SnapshotIntegrityReadonly(){
+ return inspectRecoverySnapshotIntegrityReadonly({requestId:TARGET4938,expectedBeforeSha:BEFORE4938,codePrefix:'W04_4938'});
+}
+export function inspect5259SnapshotIntegrityReadonly(readBytes=readFixedReadonlyBytes){
+ return inspectRecoverySnapshotIntegrityReadonly({requestId:TARGET5259,expectedBeforeSha:BEFORE5259,codePrefix:'WP06_5259'},readBytes);
 }
 export function assess5259OriginalLeaseLineage(ledger,owner,marker){
  return assessFixedOriginalLeaseLineage(ledger,owner,marker,{
@@ -1595,7 +1601,8 @@ function inspect5259MaintenanceStatusReadonly(){
   const automation=collectAutomationStatus(['--request-id',TARGET5259]);
   const observed=project5259MaintenanceStatus(automation);
   const recoveryCas=inspectFixedRecoveryCasReadonly(TARGET5259,assess5259OriginalLeaseLineage,BEFORE5259);
-  if(observed.status!=='READ_ONLY_OBSERVED')return {...observed,recoveryCas};
+  const backup=inspect5259SnapshotIntegrityReadonly();
+  if(observed.status!=='READ_ONLY_OBSERVED')return {...observed,recoveryCas,backup};
   const control='E:/ZGmini/automation/pc-control';
   let unchanged=null,differenceClass='UNVERIFIED';
   try{
@@ -1607,7 +1614,7 @@ function inspect5259MaintenanceStatusReadonly(){
    }
   }catch{}
   const supervisor=automation.supervisor??null;
-  return {...observed,recoveryCas,protectedStateUnchanged:unchanged,protectedDifferenceClass:differenceClass,
+  return {...observed,recoveryCas,backup,protectedStateUnchanged:unchanged,protectedDifferenceClass:differenceClass,
    runtime:{state:automation.runtimeState??'UNVERIFIED',
     maintenanceFilesVerified:automation.maintenanceFilesVerified===true,
     controllerFilesVerified:automation.runtimeSignals?.controllerFilesVerified===true,
@@ -3940,7 +3947,7 @@ export function collect(role,ctx,env=process.env){
   return compact3516ProcessResult(base,inspect3516MaintenanceStatusReadonly());
  if(ctx.wp065259MaintenanceStatus===true){
   const status=inspect5259MaintenanceStatusReadonly();
-  return {...base,observedAtUtc:new Date().toISOString(),status:status.status==='READ_ONLY_OBSERVED'&&status.recoveryCas?.status==='LINEAGE_CORRELATED'?'PASS':'PARTIAL',code:status.code,wp065259MaintenanceStatus:status};
+  return {...base,observedAtUtc:new Date().toISOString(),status:status.status==='READ_ONLY_OBSERVED'&&status.recoveryCas?.status==='LINEAGE_CORRELATED'&&status.backup?.snapshotFilesVerified===true&&status.backup?.previousHostMatchesSnapshot===true?'PASS':'PARTIAL',code:status.code,wp065259MaintenanceStatus:status};
  }
  if(ctx.w04938MaintenanceStatus===true)
   return compact4938ProcessResult(base,inspect4938MaintenanceStatusReadonly());
