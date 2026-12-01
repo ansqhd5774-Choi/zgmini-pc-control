@@ -1982,6 +1982,14 @@ function collectMaintenanceStatusReadonly({localOnly=false}={}){
  catch{return sanitizeMaintenanceStatus(null);}
 }
 
+// Use the raw automation observation for the one-time receiver projection.
+// Feeding a previously sanitized report into sanitizeMaintenanceStatus again
+// discards installLock and observedAt, yielding a false STATE_UNKNOWN.
+export function collectMaintenanceReceiverReadonly(collectStatus=collectAutomationStatus){
+ try{return projectMaintenanceReceiverReadonly(collectStatus([],{localOnly:false}));}
+ catch{return projectMaintenanceReceiverReadonly(null);}
+}
+
 
 // Fixed #2505 installed-Controller recovery snapshot, using the existing
 // independent operating-PC process-inventory route. Never reads raw data,
@@ -3705,7 +3713,7 @@ export function collect(role,ctx,env=process.env){
   return {...base,status:w03PaidPrivate.status,code:w03PaidPrivate.code,w03PaidPrivate};
  }
  if(ctx.maintenanceReceiverReadonly===true){
-  const maintenanceReceiver=projectMaintenanceReceiverReadonly(collectMaintenanceStatusReadonly());
+  const maintenanceReceiver=collectMaintenanceReceiverReadonly();
   return {...base,status:maintenanceReceiver.status==='READ_ONLY_OBSERVED'?'PASS':'STATE_UNKNOWN',
    code:maintenanceReceiver.code,maintenanceReceiver};
  }
