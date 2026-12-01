@@ -361,7 +361,7 @@ export function validateRefreshPreflightEvent({event,env}={}){
   if(raw!==JSON.stringify(request)||Object.keys(request).length!==3||
    !['schema','operation','requestId'].every(k=>Object.hasOwn(request,k))||
    request.schema!=='ZGMINI_INDEPENDENT_CAS_REFRESH_PREFLIGHT_V1'||
-   !['writer-bundle-refresh-preimage-readonly','independent-cas-read-only-observation'].includes(request.operation)||
+   !['writer-bundle-refresh-preimage-readonly','current-bundle-refresh-preimage-readonly','independent-cas-read-only-observation'].includes(request.operation)||
    !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89a-f0-9][a-f0-9]{3}-[a-f0-9]{12}$/.test(request.requestId??''))return null;
   return Object.freeze({operation:request.operation,requestId:request.requestId,issueNumber:event.issue.number,runnerName:env.RUNNER_NAME});
  }catch{return null;}
@@ -406,7 +406,7 @@ export function activationReady(status,pid,underLease,isAlive=alive,now=Date.now
 export async function main(args=process.argv.slice(2),candidateEvidence={}){
  const operatorSession=process.platform==='win32'&&!process.env.GITHUB_ACTIONS&&!process.env.RUNNER_NAME;
  let preflightContext=null;
- if(process.platform==='win32'&&args.length===1&&['--prepare-writer-refresh','--observe'].includes(args[0])&&process.env.GITHUB_ACTIONS==='true'){
+ if(process.platform==='win32'&&args.length===1&&['--prepare-writer-refresh','--prepare-current-refresh','--observe'].includes(args[0])&&process.env.GITHUB_ACTIONS==='true'){
   try{preflightContext=validateRefreshPreflightEvent({event:load(process.env.GITHUB_EVENT_PATH),env:process.env});}catch{}
  }
  need(process.platform==='win32'&&(operatorSession||preflightContext!==null),'INSTALL_OPERATOR_ONLY');
@@ -419,6 +419,8 @@ export async function main(args=process.argv.slice(2),candidateEvidence={}){
  }
  if(args.length===1&&args[0]==='--prepare-writer-refresh')
   need(operatorSession||preflightContext?.operation==='writer-bundle-refresh-preimage-readonly','INSTALL_OPERATOR_ONLY');
+ if(args.length===1&&args[0]==='--prepare-current-refresh')
+  need(operatorSession||preflightContext?.operation==='current-bundle-refresh-preimage-readonly','INSTALL_OPERATOR_ONLY');
  if(args.length===1&&args[0]==='--prepare'){
   const state=ready();
   for(const p of [control+'/tools',receipts]){if(!fs.existsSync(p))fs.mkdirSync(p);direct(p,true);}

@@ -37,7 +37,7 @@ export function validateEvent(event){
  let request;try{request=JSON.parse(raw);}catch{fail('REFRESH_PREFLIGHT_REQUEST_INVALID');}
  if(raw!==JSON.stringify(request)||!exact(request,['schema','operation','requestId'])||
   request.schema!=='ZGMINI_INDEPENDENT_CAS_REFRESH_PREFLIGHT_V1'||
-  !['writer-bundle-refresh-preimage-readonly','independent-cas-read-only-observation'].includes(request.operation)||
+  !['writer-bundle-refresh-preimage-readonly','current-bundle-refresh-preimage-readonly','independent-cas-read-only-observation'].includes(request.operation)||
   !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(request.requestId??'')||
   !Number.isSafeInteger(event.issue.number)||event.issue.number<1)
   fail('REFRESH_PREFLIGHT_REQUEST_INVALID');
@@ -150,10 +150,14 @@ export function validateResult(result,request,event){
  const keys=['status','mode','receiptPathAclSha256','preimageManifestSha256','preimageSourceSha256',
   'preimageBundleManifestSha256','preimageBundleFiles','installedModuleCount','expectedRunnerName',
   'preflightRequestId','preflightIssueNumber','sourceSha','expectedNewModules','newModulePresent','aclWrites','externalRuntimeManifestPins'];
- if(!exact(result,keys)||result.status!=='UPGRADE_PREPARED'||result.mode!=='UPGRADE_16_TO_19_CAS_WITH_WRITER_A'||
-  result.installedModuleCount!==16||!allowedOperatingRunner(result.expectedRunnerName)||
+ const current=request?.operation==='current-bundle-refresh-preimage-readonly';
+ const prior=current?independentCasFiles:currentWriterCasFiles;
+ const expectedMode=current?'REFRESH_19_TO_19_CAS':'UPGRADE_16_TO_19_CAS_WITH_WRITER_A';
+ if(!['writer-bundle-refresh-preimage-readonly','current-bundle-refresh-preimage-readonly'].includes(request?.operation)||
+  !exact(result,keys)||result.status!=='UPGRADE_PREPARED'||result.mode!==expectedMode||
+  result.installedModuleCount!==prior.length||!allowedOperatingRunner(result.expectedRunnerName)||
   result.preflightRequestId!==request.requestId||result.preflightIssueNumber!==event.issue.number||
-  !Array.isArray(result.expectedNewModules)||JSON.stringify(result.expectedNewModules)!==JSON.stringify(independentCasFiles.filter(p=>!currentWriterCasFiles.includes(p)))||
+  !Array.isArray(result.expectedNewModules)||JSON.stringify(result.expectedNewModules)!==JSON.stringify(independentCasFiles.filter(p=>!prior.includes(p)))||
   result.newModulePresent!==false||result.aclWrites!==0||
   !/^[a-f0-9]{64}$/.test(result.receiptPathAclSha256??'')||
   !/^[a-f0-9]{64}$/.test(result.preimageManifestSha256??'')||
@@ -161,8 +165,8 @@ export function validateResult(result,request,event){
   !/^[a-f0-9]{64}$/.test(result.preimageBundleManifestSha256??'')||
   !/^[a-f0-9]{40}$/.test(result.sourceSha??'')||
   !result.preimageBundleFiles||typeof result.preimageBundleFiles!=='object'||
-  Array.isArray(result.preimageBundleFiles)||Object.keys(result.preimageBundleFiles).length!==currentWriterCasFiles.length||
-  !currentWriterCasFiles.every(p=>/^[a-f0-9]{64}$/.test(result.preimageBundleFiles[p]??''))||
+  Array.isArray(result.preimageBundleFiles)||Object.keys(result.preimageBundleFiles).length!==prior.length||
+  !prior.every(p=>/^[a-f0-9]{64}$/.test(result.preimageBundleFiles[p]??''))||
   !validIndependentRuntimeManifestPins(result.externalRuntimeManifestPins))
   fail('REFRESH_PREFLIGHT_RESULT_INVALID');
  return result;
@@ -256,11 +260,11 @@ async function main(){
    preimageBundleManifestSha256:checked.preimageBundleManifestSha256,
    receiptPathAclSha256:checked.receiptPathAclSha256,
    preimageBundleFiles:checked.preimageBundleFiles,sourceFileHashes,
-   installedModuleCount:16,expectedNewModules:checked.expectedNewModules,newModulePresent:false,aclWrites:0,
+   installedModuleCount:checked.installedModuleCount,expectedNewModules:checked.expectedNewModules,newModulePresent:false,aclWrites:0,
    externalRuntimeManifestPins:checked.externalRuntimeManifestPins,
    executionAuthorized:false,installationAuthorized:false
   };
-  body=[marker,'Independent operational Runner 16-to-19 CAS preflight — READ ONLY',
+  body=[marker,'Independent operational Runner '+checked.mode+' CAS preflight — READ ONLY',
    'This receipt grants no install or Writer authorization.','```json',JSON.stringify(safe,null,2),'```'].join(String.fromCharCode(10));
  }else{
   safe={schema:'ZGMINI_INDEPENDENT_CAS_REFRESH_PREFLIGHT_V1',
