@@ -797,6 +797,7 @@ export function authenticateProcess(event,env,role){
  const basic=keys==='operation,requestId,role,schema';
  const withJobs=keys==='operation,requestId,role,runnerJobRefs,schema';
  const withW05=keys==='operation,probe,requestId,role,schema';
+  const isHttp32=withW05&&raw.probe==='http32-two-host-checkpoints-readonly';
   const isW03Private=withW05&&raw.probe==='w03-paid-private-readonly';
   const isFullMaintenance=withW05&&raw.probe==='maintenance-full-status-readonly';
   const isOperator=withW05&&raw.probe==='w05-operator-topology-readonly';
@@ -841,7 +842,7 @@ export function authenticateProcess(event,env,role){
  const isCiActivation=withW05&&raw.probe===CI_CONTROLLER_B_ACTIVATION_PROBE;
  const isCiNativeLocal=withW05&&raw.probe===CI_NATIVE_PUBLISHER_LOCAL_PROBE;
  const isCiPolicyCas=withW05&&raw.probe===CI_CONTROLLER_B_POLICY_CAS_PROBE;
- const allowedOperatingProbe=isW03Private||isFullMaintenance||isOperator||is2960||is3409||isEr1Postcheck||is3516||is4938||is4834||
+ const allowedOperatingProbe=isHttp32||isW03Private||isFullMaintenance||isOperator||is2960||is3409||isEr1Postcheck||is3516||is4938||is4834||
   isD05Writer||isD05PrivateReceipt||isD05Theme||isD05Registration||is3160||isW052821Recovery||
   isCnnStaticGuard||isCnnGitPredicates||isCnnBPins||isCnnBResources||
   isCnnBCore||isW06Task||isR3Watchdog||isR3Wmi||isOrphanSeatMap||isOrphanConsoleCohort||isOrphanOwnerCas||isOrphanSelfNonce||isOrphanSixBirth||isOrphanSixBinary||isMaintenanceReceiver||isR4Runtime||isR5Runtime||isR6Runtime||isS6Preimage||isS6NextPreimage||isS6Predrain||isS6Journal||isS6CurrentJournal||isS6ReceiverLedger||isR4GuardianOrigin||isCiPolicyCas;
@@ -862,6 +863,7 @@ export function authenticateProcess(event,env,role){
  return {...verified,...(runnerJobRefs?{runnerJobRefs}:{}),
   ...(isFullMaintenance?{maintenanceFullStatus:true}:{}),
   ...(isW03Private?{w03PaidPrivateReadonly:true}:{}),
+  ...(isHttp32?{http32CheckpointsReadonly:true}:{}),
   ...(isOperator?{w05OperatorTopology:true}:{}),
    ...(is2960?{w052960MaintenanceStatus:true}:{}),
     ...(is3409?{w043409MaintenanceStatus:true}:{}),
@@ -3663,6 +3665,11 @@ export function collect(role,ctx,env=process.env){
  if(ctx.c2094HistoricalStageReadonly===true){
   return {...base,...collect2094HistoricalStageReadonly()};
  }
+ if(ctx.http32CheckpointsReadonly===true){
+  const http32TwoHostCheckpoints=inspectHttp32TwoHostCheckpoints();
+  return {...base,status:http32TwoHostCheckpoints.status==='READ_ONLY_COLLECTED'?'PASS':'STATE_UNKNOWN',
+   code:http32TwoHostCheckpoints.reason??'HTTP32_LOCAL_CHECKPOINTS_COLLECTED',http32TwoHostCheckpoints};
+ }
  if(ctx.w03PaidPrivateReadonly===true){
   const w03PaidPrivate=inspectW03PaidPrivateReadonly();
   return {...base,status:w03PaidPrivate.status,code:w03PaidPrivate.code,w03PaidPrivate};
@@ -3873,7 +3880,6 @@ export function collect(role,ctx,env=process.env){
   
   observedHttpHostRoster:readObservedProviderHosts(),
   marketParquetTaskSource:inspectMarketParquetTask(),
-  http32TwoHostCheckpoints:inspectHttp32TwoHostCheckpoints(),
   c1501Backlog:inspect1501BacklogReadonly({correlationResult:c1501LeaseCorrelation}),
   targetEndpointStatus:readTargetEndpointStatus(),
   ...(Array.isArray(ctx.runnerJobRefs)?
