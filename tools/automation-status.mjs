@@ -190,8 +190,8 @@ export function summarizeSupervisorReadOnly({supervisor=null,owner=null,state}){
 export function summarizeAutomation(s){
  const base=maintenanceNextAction(s);
  const localHealthy=s.controllerFilesVerified===true&&s.supervisorAlive===true&&s.supervisorIdentityVerified===true&&
-  s.supervisorFresh===true&&s.supervisorChildrenVerified===true&&s.workflowState==='active';
- const healthy=localHealthy&&s.runnerSetOnline===true;
+  s.supervisorFresh===true&&s.supervisorChildrenVerified===true;
+ const healthy=localHealthy&&s.workflowState==='active'&&s.runnerSetOnline===true;
  const receiverVerified=s.maintenanceFilesVerified===true&&
   s.receiverIdentityVerified===true&&s.receiverFresh===true;
  // Public repository receiver is deliberately metadata-only. Do not report
@@ -210,7 +210,7 @@ export function summarizeAutomation(s){
   installedOperations:s.installedOperations??[],
   // Roster evidence is separate from local Controller diagnosis.
   // Preserve runtime readiness and lease verdicts; never infer execution permission.
-  next:base.state==='NO_ACTIVE_INSTALL_LEASE'&&!localHealthy?
+  next:base.state==='NO_ACTIVE_INSTALL_LEASE'&&(!localHealthy||s.workflowState==='disabled_manually'||s.workflowState==='disabled_inactivity')?
     'DIAGNOSE_CURRENT_RUNTIME_WITHOUT_REPLAYING_OLD_UPDATE':base.next,
   intakeToolPermission:'NOT_TESTED_BY_PC_STATUS',
   intakeNote:'GitHub read access and Runner health do not prove this chat may submit a maintenance request.'};
@@ -316,7 +316,12 @@ export function summarizeRequestProgress(ledger){
   executionAuthorized:false,observationOnly:true};
 }
 
-export function collectAutomationStatus(args=process.argv.slice(2)){
+export function observeRemoteAutomationStatus({localOnly=false,github,observe}){
+ if(localOnly)return {rows:null,workflow:null};
+ return {rows:observe('RUNNERS_QUERY_UNAVAILABLE',()=>github('actions/runners?per_page=100').runners),
+  workflow:observe('WORKFLOW_QUERY_UNAVAILABLE',()=>github('actions/workflows/pc-job.yml').state)};
+}
+export function collectAutomationStatus(args=process.argv.slice(2),{localOnly=false}={}){
  need(process.platform==='win32','STATUS_WINDOWS_REQUIRED');
  need(args.length===0||(args.length===2&&args[0]==='--request-id'&&/^pc-[a-z0-9-]{8,76}$/.test(args[1])),'STATUS_ARGS');
  const codes=[];let runnerQueryError=null;
@@ -342,8 +347,8 @@ export function collectAutomationStatus(args=process.argv.slice(2)){
  const owner=observe('SUPERVISOR_OWNER_UNAVAILABLE',()=>read(control+'/leases/supervisor/owner.json'));
  const lock=observe('INSTALL_LEASE_UNAVAILABLE',()=>maintenanceLockStatus(maintenance,'controller-install'));
  const github=route=>JSON.parse(execFileSync(gh,['api',`repos/${repo}/${route}`],{encoding:'utf8',windowsHide:true,timeout:30000,maxBuffer:2e6,...scopedRunnerRosterCliOptions(route)}));
- const rows=observe('RUNNERS_QUERY_UNAVAILABLE',()=>github('actions/runners?per_page=100').runners);
- const workflow=observe('WORKFLOW_QUERY_UNAVAILABLE',()=>github('actions/workflows/pc-job.yml').state);
+ const {rows,workflow}=observeRemoteAutomationStatus({localOnly,github,observe});
+ if(localOnly)codes.push('REMOTE_STATUS_NOT_REQUESTED');
  const operations=observe('INSTALLED_OPERATIONS_UNAVAILABLE',()=>Object.keys(read(control+'/config/operations.json').operations));
  const watchdog=inspectWatchdogReadOnly();
  const ledger=args.length?observe('REQUEST_LEDGER_UNAVAILABLE',()=>read(maintenance+'/ledger/'+args[1]+'.json')):null;

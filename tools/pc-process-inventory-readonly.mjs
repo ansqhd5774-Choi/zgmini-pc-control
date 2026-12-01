@@ -797,6 +797,7 @@ export function authenticateProcess(event,env,role){
  const basic=keys==='operation,requestId,role,schema';
  const withJobs=keys==='operation,requestId,role,runnerJobRefs,schema';
  const withW05=keys==='operation,probe,requestId,role,schema';
+  const isFullMaintenance=withW05&&raw.probe==='maintenance-full-status-readonly';
   const isOperator=withW05&&raw.probe==='w05-operator-topology-readonly';
   const is2960=withW05&&raw.probe===PROBE2960;
    const is3409=withW05&&raw.probe===PROBE3409;
@@ -839,7 +840,7 @@ export function authenticateProcess(event,env,role){
  const isCiActivation=withW05&&raw.probe===CI_CONTROLLER_B_ACTIVATION_PROBE;
  const isCiNativeLocal=withW05&&raw.probe===CI_NATIVE_PUBLISHER_LOCAL_PROBE;
  const isCiPolicyCas=withW05&&raw.probe===CI_CONTROLLER_B_POLICY_CAS_PROBE;
- const allowedOperatingProbe=isOperator||is2960||is3409||isEr1Postcheck||is3516||is4938||is4834||
+ const allowedOperatingProbe=isFullMaintenance||isOperator||is2960||is3409||isEr1Postcheck||is3516||is4938||is4834||
   isD05Writer||isD05PrivateReceipt||isD05Theme||isD05Registration||is3160||isW052821Recovery||
   isCnnStaticGuard||isCnnGitPredicates||isCnnBPins||isCnnBResources||
   isCnnBCore||isW06Task||isR3Watchdog||isR3Wmi||isOrphanSeatMap||isOrphanConsoleCohort||isOrphanOwnerCas||isOrphanSelfNonce||isOrphanSixBirth||isOrphanSixBinary||isMaintenanceReceiver||isR4Runtime||isR5Runtime||isR6Runtime||isS6Preimage||isS6NextPreimage||isS6Predrain||isS6Journal||isS6CurrentJournal||isS6ReceiverLedger||isR4GuardianOrigin||isCiPolicyCas;
@@ -858,6 +859,7 @@ export function authenticateProcess(event,env,role){
  if(event.issue.title!==TITLE)fail('ISSUE_TITLE_INVALID');
  const verified=authenticate(normalized,env,role);
  return {...verified,...(runnerJobRefs?{runnerJobRefs}:{}),
+  ...(isFullMaintenance?{maintenanceFullStatus:true}:{}),
   ...(isOperator?{w05OperatorTopology:true}:{}),
    ...(is2960?{w052960MaintenanceStatus:true}:{}),
     ...(is3409?{w043409MaintenanceStatus:true}:{}),
@@ -1959,8 +1961,8 @@ export function inspectCiControllerBReceiverReadOnly(filesystem=fs){
  }catch{return result('UNVERIFIED',false);}
 }
 
-function collectMaintenanceStatusReadonly(){
- try{return sanitizeMaintenanceStatus(collectAutomationStatus([]));}
+function collectMaintenanceStatusReadonly({localOnly=false}={}){
+ try{return sanitizeMaintenanceStatus(collectAutomationStatus([],{localOnly}));}
  catch{return sanitizeMaintenanceStatus(null);}
 }
 
@@ -3855,7 +3857,7 @@ export function collect(role,ctx,env=process.env){
  const recoverySnapshot=role==='operating'?collectSharedRecoverySnapshot():null;
  const c1501LeaseCorrelation=recoverySnapshot?.c1501LeaseCorrelation??null;
  const withMaintenance=role==='operating'?{...base,
-  maintenance:collectMaintenanceStatusReadonly(),
+  maintenance:collectMaintenanceStatusReadonly({localOnly:ctx.maintenanceFullStatus!==true}),
   ciControllerBReceiver:inspectCiControllerBReceiverReadOnly(),
   ...(ctx.w052960MaintenanceStatus?{
    w052960MaintenanceStatus:inspect2960MaintenanceStatusReadonly()}:{}),

@@ -601,3 +601,24 @@ test('operating audit approval checkout preserves the pinned raw bytes',()=>{
  const bytes=readFileSync(new URL('../'+file,import.meta.url));
  assert.equal(createHash('sha256').update(bytes).digest('hex'),'211e833de94751b7577356c3304f30b5ddc81171d5ecb44136ee3e3ff41b8ce9');
 });
+
+test('local automation observation never calls remote GitHub',async()=>{
+ const {observeRemoteAutomationStatus}=await import('../tools/automation-status.mjs');
+ const calls=[];const github=route=>{calls.push(route);return {runners:[],state:'active'};};
+ const observe=(_label,fn)=>fn();
+ assert.deepEqual(observeRemoteAutomationStatus({localOnly:true,github,observe}),{rows:null,workflow:null});
+ assert.equal(calls.length,0);
+ assert.deepEqual(observeRemoteAutomationStatus({github,observe}),{rows:[],workflow:'active'});
+ assert.equal(calls.length,2);
+});
+
+test('local controller health is independent of unrequested remote status',()=>{
+ const r=summarizeAutomation({...healthy(),workflowState:null,runnerSetOnline:null});
+ assert.equal(r.localControllerState,'HEALTHY');
+ assert.equal(r.runtimeState,'UNVERIFIED');
+ assert.equal(r.automationState,'PARTIAL_OR_UNVERIFIED');
+ const disabled=summarizeAutomation({...healthy(),workflowState:'disabled_manually'});
+ assert.equal(disabled.localControllerState,'HEALTHY');
+ assert.equal(disabled.runtimeState,'UNVERIFIED');
+ assert.equal(disabled.next,'DIAGNOSE_CURRENT_RUNTIME_WITHOUT_REPLAYING_OLD_UPDATE');
+});
