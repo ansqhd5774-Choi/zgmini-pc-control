@@ -243,7 +243,7 @@ async function observeReadOnly(){
   snapshot:{status:'UNAVAILABLE',sha256:null,controllerSourceSha:null,matchesInstalledBefore:false},
   protectedBefore:{status:'UNAVAILABLE',sha256:null,currentComparison:'RECOVERY_CURRENT_PROTECTION_UNAVAILABLE',unchanged:false},
   currentHost:{status:'UNAVAILABLE',sha256:null,controllerSourceSha:null,controllerFilesVerified:false},
-  maintenance:{verified:false},workflow:{state:'UNKNOWN'},
+  maintenance:{verified:false},workflow:{state:'unknown'},
   runners:{setVerified:false,idle:false,otherControllerLeaseCount:null},
   supervisor:{evidenceAvailable:false,runtimeState:'UNVERIFIED',ownerProcessAlive:null,
    identityVerified:null,heartbeatFresh:null,childrenVerified:null,childCount:null,mode:'UNKNOWN'},
