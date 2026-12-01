@@ -1,5 +1,12 @@
 const REPO='ansqhd5774-Choi/zgmini-pc-control';
 const repoId=1442936296, ownerId=327938088, ownerLogin='ansqhd5774-Choi';
+const WORKFLOW_NAME='ZGMINI PC Job';
+const exactRunName=r=>{
+ if(r?.name===WORKFLOW_NAME)return true;
+ if(typeof r?.name!=='string'||r.name!==r.display_title)return false;
+ const match=/^ZGMINI PC Job issue #([1-9][0-9]*)$/.exec(r.name);
+ return match!==null&&Number.isSafeInteger(Number(match[1]));
+};
 const JOBS=Object.freeze(['approved-pc-job','public-approved-a','public-readonly-intake']);
 const exactRepo=r=>r?.id===repoId&&r.full_name===REPO&&r.private===false&&r.owner?.id===ownerId&&r.owner?.login===ownerLogin;
 const failureStages=new Set(['EVENT_VALIDATION','WORKFLOW_LOOKUP','WORKFLOW_IDENTITY','RUN_LOOKUP','RUN_IDENTITY','JOB_LOOKUP','JOB_CONTRACT','READ_PORT_SETUP','EVENT_READ']);
@@ -11,7 +18,7 @@ export async function observePcFailure({event,env,getRun,getWorkflow,getJobs,get
  env?.GITHUB_REPOSITORY!==REPO||env.GITHUB_EVENT_NAME!=='workflow_run'||
  env.GITHUB_REF!=='refs/heads/main'||env.ZGMINI_OBSERVER_RUNNER_ENV!=='github-hosted'||
  !Number.isSafeInteger(r?.id)||r.id<=0||!Number.isSafeInteger(r.run_attempt)||r.run_attempt!==1||
- r.name!=='ZGMINI PC Job'||r.path!=='.github/workflows/pc-job.yml'||
+ !exactRunName(r)||r.path!=='.github/workflows/pc-job.yml'||
  r.event!=='issues'||r.status!=='completed'||r.head_branch!=='main'||
  r.actor?.id!==ownerId||r.actor?.login!==ownerLogin||
  !exactRepo(r.head_repository)||r.head_repository?.id!==repoId||!exactRepo(r.repository)||
@@ -22,13 +29,15 @@ export async function observePcFailure({event,env,getRun,getWorkflow,getJobs,get
  try{
   const w=await getWorkflow('.github/workflows/pc-job.yml');
   stage='WORKFLOW_IDENTITY';
-  if(w?.id!==r.workflow_id||w.path!==r.path||w.name!==r.name||w.state!=='active')return denied(stage);
+  if(w?.id!==r.workflow_id||w.path!==r.path||w.name!==WORKFLOW_NAME||w.state!=='active')return denied(stage);
   stage='RUN_LOOKUP';
   const a=await getRun(r.id,1);
   stage='RUN_IDENTITY';
   if(!exactRepo(a?.repository)||!exactRepo(a.head_repository)||
    a.actor?.id!==ownerId||a.actor?.login!==ownerLogin||a.head_branch!=='main'||
-   ['id','run_attempt','workflow_id','name','path','event','status','conclusion','head_sha','head_branch'].some(k=>a[k]!==r[k]))return denied(stage);
+   !exactRunName(a)||(a.name!==r.name&&a.display_title!==r.display_title)||
+   (a.name!==WORKFLOW_NAME||r.name!==WORKFLOW_NAME)&&a.display_title!==r.display_title||
+   ['id','run_attempt','workflow_id','path','event','status','conclusion','head_sha','head_branch'].some(k=>a[k]!==r[k]))return denied(stage);
   stage='JOB_LOOKUP';
   const jobs=await getJobs(r.id,1);
   stage='JOB_CONTRACT';
