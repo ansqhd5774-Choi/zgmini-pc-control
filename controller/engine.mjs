@@ -203,6 +203,12 @@ export async function executeJob(raw,{root,policy,host,seat,runId,attempt=1,quer
     firstFail:'PROTECTED_STATE_POSTCHECK',
     next:'RESOLVE_NAMED_GATE_NO_AUTOMATIC_RETRY',
    });
+  }else if(uncertainChild){
+   // A secondary observation or ledger error cannot erase the recovery outcome.
+   report.recoverySecondaryFailureCode=postcheckCode;
+   report.status='STATE_UNKNOWN';report.code='WORKER_TERMINATION_UNVERIFIED';
+   report.firstFail='OWN_WORKER_TERMINATION';
+   report.next='RECONCILE_WORKER_AND_RETAIN_RESOURCE_LEASES';
   }else{
 report.status='BLOCKED';const baseCode=errorCode(error);report.code=baseCode==='INTERNAL_EXECUTION_ERROR'&&error instanceof SyntaxError
     ?preflightOperation==='REQUEST_LEDGER'?'REQUEST_LEDGER_PARSE_FAILED':preflightOperation==='CORE_STATE_READ'?'CORE_CONFIG_PARSE_FAILED':baseCode:baseCode;
