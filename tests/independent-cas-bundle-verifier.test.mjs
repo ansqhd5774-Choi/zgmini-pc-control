@@ -117,19 +117,18 @@ test('static import audit follows export-star and namespace imports',()=>{
  }
 });
 
-test('installed runtime static closure requires all 16 pinned modules before import',()=>{
+test('installed runtime refuses partial loading until dynamic imports are reviewed',()=>{
  const entry='tools/independent-cas-watchdog-runtime.mjs';
  const readSource=file=>fs.readFileSync(new URL('../'+file,import.meta.url),'utf8');
+ // Runtime dynamically imports the A/B/C engine and maintenance agent.
+ // The audit must never certify this entrypoint as a safe partial bundle.
  const full=auditIndependentCasImportClosure({entry,files:independentCasFiles,readSource});
- assert.equal(full.status,'OBSERVED');
- assert.deepEqual(full.files,[...independentCasFiles].sort());
+ assert.equal(full.code,'IMPORT_AUDIT_DYNAMIC_IMPORT_REVIEW');
  assert.equal(full.executionAuthorized,false);
- // A function inventory alone cannot authorize loading the existing runtime.
  for(const operation of Object.keys(independentCasOperationDependencies)){
   const proposed=[entry,...independentCasOperationDependencies[operation]];
   const result=auditIndependentCasImportClosure({entry,files:proposed,readSource});
-  assert.equal(result.status,'BLOCKED',operation);
-  assert.equal(result.code,'IMPORT_AUDIT_UNPINNED_DEPENDENCY',operation);
+  assert.equal(result.code,'IMPORT_AUDIT_DYNAMIC_IMPORT_REVIEW',operation);
   assert.equal(result.executionAuthorized,false);
  }
 });
