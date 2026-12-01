@@ -101,3 +101,18 @@ test('static import audit follows multiline named imports',()=>{
  assert.equal(result.code,'IMPORT_AUDIT_UNPINNED_DEPENDENCY');
  assert.equal(result.detail,dependency);
 });
+
+test('static import audit follows export-star and namespace imports',()=>{
+ const entry='tools/independent-cas-watchdog-runtime.mjs';
+ const dependency='tools/independent-cas-readonly-dispatch.mjs';
+ for(const declaration of [
+  "export * from './independent-cas-readonly-dispatch.mjs';",
+  "export * as dispatch from './independent-cas-readonly-dispatch.mjs';",
+  "import * as dispatch from './independent-cas-readonly-dispatch.mjs';",
+  "import dispatch, * as namespace from './independent-cas-readonly-dispatch.mjs';"
+ ]){
+  const out=auditIndependentCasImportClosure({entry,files:[entry],readSource:()=>declaration});
+  assert.equal(out.code,'IMPORT_AUDIT_UNPINNED_DEPENDENCY',declaration);
+  assert.equal(out.detail,dependency,declaration);
+ }
+});
