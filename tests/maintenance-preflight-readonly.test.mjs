@@ -689,3 +689,14 @@ test('controller proof transport requires independently pinned digest and revisi
  const altered=Buffer.from(JSON.stringify({...JSON.parse(bytes.toString()),executionAuthorized:true})+'\n');
  assert.throws(()=>decodeControllerProofEvidence({...input,bytes:altered,expectedSha256:hash(altered)}),/CONTROLLER_EVIDENCE_CANONICAL/);
 });
+
+test('authenticated evidence reader rejects wrong repository or missing immutable Main',async()=>{
+ const {readApprovedControllerEvidence}=await import('../tools/public-controller-tree-proof.mjs');
+ const sourceSha='a'.repeat(40),mainSha='b'.repeat(40),base='repos/ansqhd5774-Choi/zgmini-pc-control';
+ const seen=[];
+ const getJson=async route=>{seen.push(route);return route===base+'/branches/main'?{name:'main',commit:{sha:mainSha}}:{number:42,base:{repo:{id:1,owner:{id:327938088}}}};};
+ const git=args=>args[0]==='rev-parse'?Buffer.from(mainSha+'\n'):Buffer.from(JSON.stringify({targetSha:sourceSha,approval:{ref:'https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/42'}}));
+ await assert.rejects(readApprovedControllerEvidence({sourceSha,getJson,git}),/APPROVED_SOURCE_REPOSITORY/);
+ assert.deepEqual(seen,[base+'/branches/main',base+'/pulls/42']);
+ await assert.rejects(readApprovedControllerEvidence({sourceSha,getJson,git:()=>Buffer.from('wrong')}),/APPROVED_SOURCE_LOCAL_MAIN/);
+});
