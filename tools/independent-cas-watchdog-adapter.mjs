@@ -34,3 +34,36 @@ export function makeIndependentCasReceipt({request,issueNumber,status,code,at,ob
  return {schema:'ZGMINI_INDEPENDENT_CAS_RECEIPT_V1',requestId:request.requestId,
   issueNumber,status,code,at,executionAuthorized:false,...(observation===undefined?{}:{observation})};
 }
+
+/**
+ * Independently validate every matching Issue without granting execution rights.
+ * The caller must acquire a durable per-request claim before observing anything.
+ * Ambiguous request IDs are rejected rather than arbitrarily selecting a winner.
+ */
+export function selectIndependentCasIntents({repository,issues,readerVerified}={}){
+ if(!Array.isArray(issues)||issues.length>1000)return {status:'BLOCKED',code:'ISSUE_LIST_INVALID',admitted:[],rejected:[],executionAuthorized:false};
+ const matches=issues.filter(x=>x?.title==='pc-independent-cas-readonly'&&!x.pull_request);
+ if(matches.length===0)return {status:'IDLE',code:'NO_REQUEST',admitted:[],rejected:[],executionAuthorized:false};
+ const candidates=[],rejected=[];
+ for(const issue of matches){
+  const admission=admitIndependentCas({repository,issue,readerVerified});
+  if(!admission.accepted){
+   rejected.push({issueNumber:Number.isSafeInteger(issue?.number)?issue.number:null,code:'REQUEST_REJECTED'});
+   continue;
+  }
+  candidates.push({issueNumber:admission.issueNumber,request:admission.request,executionAuthorized:false});
+ }
+ const idCounts=new Map(),issueCounts=new Map();
+ for(const item of candidates){
+  idCounts.set(item.request.requestId,(idCounts.get(item.request.requestId)??0)+1);
+  issueCounts.set(item.issueNumber,(issueCounts.get(item.issueNumber)??0)+1);
+ }
+ const admitted=[];
+ for(const item of candidates){
+  if(idCounts.get(item.request.requestId)!==1||issueCounts.get(item.issueNumber)!==1)
+   rejected.push({issueNumber:item.issueNumber,code:'DUPLICATE_REQUEST_IDENTITY'});
+  else admitted.push(item);
+ }
+ admitted.sort((a,b)=>a.issueNumber-b.issueNumber);
+ return {status:admitted.length?'ADMITTED':'BLOCKED',code:admitted.length?'REQUESTS_VALIDATED':'NO_VALID_REQUESTS',admitted,rejected,executionAuthorized:false};
+}
