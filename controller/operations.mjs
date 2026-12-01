@@ -178,8 +178,8 @@ export function nativeRetiredIranEvidence(){
 export function protectedState(dataRoot,{queryTask,includeWriterFiles=true,tasks=activeTasks}={}){
  const output={files:{},tasks:{}};
  if(includeWriterFiles)for(const name of ['config.json','quota-runner.cmd','run-local.cmd']){const f=path.join(dataRoot,'pc-writer',name);if(fs.existsSync(f))output.files[name]=digest(fs.readFileSync(f));}
- // Only active Core/Korea tasks are shared protected state for every PC job.
- // The retired Iran task is intentionally absent and is audited only by the
+ // Only allowlisted active Core/Korea tasks may be included in an operation-scoped
+ // shared-state snapshot. The retired Iran task is intentionally absent and audited only by the
  // explicit Core-status operation, never as a global pre/post execution gate.
  if(queryTask){
   const allowed=new Set(activeTasks);
