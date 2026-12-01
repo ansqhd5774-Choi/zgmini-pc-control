@@ -1,0 +1,56 @@
+{
+  "schema": "ZGMINI_CONTROLLER_POSTCHECK_5259_DIAGNOSTIC_V1",
+  "recordedAtUtc": "2026-12-01T19:21:50.131Z",
+  "originalIssueNumber": 5259,
+  "postcheckIssueNumber": 5262,
+  "requestId": "pc-update-5b76084e-9363-4a12-98fa-ee2248eb547f",
+  "diagnostic": {
+    "schema": "ZGMINI_PC_RECOVERY_RESULT_V1",
+    "requestId": "pc-update-5b76084e-9363-4a12-98fa-ee2248eb547f",
+    "sourceSha": "eb45338caf64efbaa80955542e6ec4eb062f99b4",
+    "status": "RECOVERY_REQUIRED",
+    "code": "PREVALIDATION_ONLY",
+    "checks": {
+      "REQUEST_IDENTITY": true,
+      "DEAD_INSTALL_OWNER": true,
+      "PREVALIDATION_ONLY": false,
+      "ORIGINAL_BYTES": false,
+      "NO_UPDATE_ARTIFACTS": false,
+      "NO_PAUSE": false,
+      "NO_OTHER_CONTROL_LEASES": true,
+      "MAINTAINER_BYTES": true
+    },
+    "next": "RECONCILE_FAILED_CHECKS_NO_INSTALL_OR_LOCK_CHANGE",
+    "actualControllerSha": "86c4d6a71a10aa719e1c5caac6d0ccef776cfd8d",
+    "operationalWrites": 0
+  },
+  "originalRun": {
+    "id": 46720104382,
+    "jobId": 142903021388,
+    "status": "completed",
+    "conclusion": "failure",
+    "step": "Verify pinned installed Public A Controller before all host actions",
+    "entryExecuted": false,
+    "uploadExecuted": false
+  },
+  "rootCause": "Installed target 86c4d6a is absent from the legacy Public A source-SHA gate; stale local NO_RUN observation predates the actual rejected Run",
+  "treeVerifierBlobSha": "170fdd5e63ff29da4b8dddb9c31f468789295c66",
+  "treeVerification": {
+    "status": "PASS",
+    "code": "REGISTERED_PUBLIC_A_CONTROLLER_TREE_VERIFIED",
+    "controllerSourceSha": "86c4d6a71a10aa719e1c5caac6d0ccef776cfd8d",
+    "treeSha": "355089d0ca36343be6cf7b5bacd10a6df4ab9c06",
+    "fileCount": 85,
+    "operationalWrites": 0,
+    "executionAuthorized": false
+  },
+  "operationalWrites": 0,
+  "providerCalls": 0,
+  "d1Writes": 0,
+  "originalBRetried": false,
+  "originalPostcheckRetried": false,
+  "leaseChanged": false,
+  "recoveryExecuted": false,
+  "originalOutcomePreserved": true,
+  "limitation": "Read-only diagnosis and common preflight verification do not complete the original B or archive its lease"
+}

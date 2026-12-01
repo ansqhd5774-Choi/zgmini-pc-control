@@ -76,7 +76,8 @@ const newS6Pins="if(h.controllerSourceSha===s6){p['controller/operations.mjs']='
 test('Public A audit transition changes only exact version-pinned guard, never issue admission or other effects',()=>{
  const baseline=gitBytes(sourceBaseline,'.github/workflows/pc-job.yml').toString('utf8');
  const gate=text=>text.split(/\r?\n/).find(line=>line.includes("const f=require('node:fs')"));
- assert.equal(gate(preP0Workflow),gate(baseline),'the exact installed-file guard remains unchanged');
+ const withoutRegisteredFallback=text=>{let t=text.replace('let pending=false;const next=','const next=');const start=t.indexOf("if(h.controllerSourceSha!=='555f95708984580cd7d5a0fd05a80b718e867710'){"),end=t.indexOf('if(!pending){',start);if(start>=0&&end>start)t=t.slice(0,start)+"if(h.controllerSourceSha!=='555f95708984580cd7d5a0fd05a80b718e867710')process.exit(2);}"+t.slice(end+'if(!pending){'.length);return t.replace('}}}catch{process.exitCode=2}','}}catch{process.exitCode=2}');};
+ assert.equal(gate(withoutRegisteredFallback(preP0Workflow)),gate(baseline),'all historical pin checks remain unchanged after isolating the new registered-tree branch');
  assert.match(workflow,/github\.event\.repository\.private == false/);
  assert.match(workflow,/github\.actor_id == 327938088/);
  assert.match(workflow,/github\.run_attempt == 1/);
