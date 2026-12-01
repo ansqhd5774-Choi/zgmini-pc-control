@@ -30,6 +30,9 @@ export const protectedBootstrapPaths=Object.freeze([
  '.github/workflows/independent-cas-main-candidate-preflight.yml'
 ]);
 
+// Canonical source inventory shared by pure preflight and the installer.
+export const installSourceFiles=Object.freeze([...runtimeBundlePaths,...protectedBootstrapPaths]);
+
 const runtimeSet=new Set(runtimeBundlePaths);
 const protectedSet=new Set(protectedBootstrapPaths);
 // Only exact companion tests of changed runtime modules are non-deployed.
