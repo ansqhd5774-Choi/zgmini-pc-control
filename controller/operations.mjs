@@ -712,9 +712,13 @@ export async function nativeTaskXmlAsync(task){
  if(r.error||r.signal||r.status!==0)throw r.error??new Error('SCHTASKS_QUERY_FAILED');
  return r.stdout;
 }
-export async function nativeRetiredIranEvidenceAsync(){
+export async function nativeRetiredIranEvidenceAsync(probe=schedulerProbeAsync){
  const opt={timeout:15000,maxBuffer:4000000};
- return attestRetiredIranAbsence({exact:await schedulerProbeAsync(['/Query','/TN',retiredIranTask,'/XML'],opt),inventory:await schedulerProbeAsync(['/Query','/FO','CSV','/NH'],opt)});
+ const exact=await probe(['/Query','/TN',retiredIranTask,'/XML'],opt);
+ // Inventory cannot change the outcome when exact lookup is active or uncertain.
+ if(!exact||exact.error||exact.signal||exact.status!==1||!taskNotFound(decodeTaskOutput(exact.stderr??Buffer.alloc(0))))
+  return attestRetiredIranAbsence({exact});
+ return attestRetiredIranAbsence({exact,inventory:await probe(['/Query','/FO','CSV','/NH'],opt)});
 }
 export async function protectedStateAsync(dataRoot,{queryTask,includeWriterFiles=true,tasks=activeTasks}={}){
  const output=protectedState(dataRoot,{includeWriterFiles,tasks});
