@@ -688,3 +688,11 @@ test('external runtime manifest pin preparation records exact bytes and schema i
   maintenance:{schema:'ZGMINI_PC_MAINTENANCE_INSTALL_V1',sourceSha:'b'.repeat(40),sha256:digest(maintenanceBytes)}});
  assert.throws(()=>summarizeExternalRuntimeManifestPins({controllerBytes,maintenanceBytes:Buffer.from('{}')}));
 });
+
+ test('deployment additions use inventory membership rather than position',async()=>{
+ const {deploymentAdditions}=await import('../tools/independent-cas-install.mjs');
+ assert.deepEqual(deploymentAdditions(['a','b'],['b','c','a','d']),['c','d']);
+ assert.deepEqual(deploymentAdditions(independentCasFiles),[]);
+ assert.deepEqual(deploymentAdditions(currentWriterCasFiles),independentCasFiles.filter(p=>!currentWriterCasFiles.includes(p)));
+ assert.deepEqual(deploymentAdditions(priorWriterCasFiles),independentCasFiles.filter(p=>!priorWriterCasFiles.includes(p)));
+ });
