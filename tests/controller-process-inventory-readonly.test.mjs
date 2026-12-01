@@ -151,3 +151,46 @@ test('repeated overflow events stop and clean up only once',async()=>{
  assert.equal(kills,1);
  assert.equal(destroys,1);
 });
+
+ 
+// Validate the exact selective deployment tree separately from Main.
+// This hosted source-only test never starts a real PowerShell process.
+test('WP06 exact selective candidate integration and installation contract', {timeout:180000},async()=>{
+ const {execFileSync}=await import('node:child_process');
+ const path=await import('node:path');
+ const os=await import('node:os');
+ const {createHash}=await import('node:crypto');
+ const {fileURLToPath}=await import('node:url');
+ const {validateControllerConfigTransition,validateControllerImportClosure,controllerImportScanRoots,validateControllerOnlyInstallDelta,manifestFingerprint}=await import('../tools/maintenance-contract.mjs');
+ const target='86c4d6a71a10aa719e1c5caac6d0ccef776cfd8d';
+ const baseline='d3cdc35afaf0d741b51ff29e7890b2a2372372a6';
+ const root=fileURLToPath(new URL('..',import.meta.url));
+ const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'zgmini-wp06-source-'));
+ const checkout=path.join(tmp,'candidate');
+ const git=(args,cwd=root)=>execFileSync('git',args,{cwd,encoding:'utf8',maxBuffer:16*1024*1024,timeout:90000});
+ try {
+  git(['fetch','--no-tags','origin',target,baseline]);
+  assert.equal(git(['rev-list','--parents','-n','1',target]).trim(),target+' '+baseline);
+  git(['worktree','add','--detach',checkout,target]);
+  assert.equal(git(['rev-parse','HEAD'],checkout).trim(),target);
+  const changed=git(['diff','--name-only',baseline,target]).trim().split(/\r?\n/).sort();
+  const expected=['config/operations.json','controller/operations.mjs','controller/process-inventory-readonly.mjs'];
+  assert.deepEqual(changed,expected);
+  const files=changed.map(p=>({path:p,sha256:createHash('sha256').update(execFileSync('git',['show',target+':'+p],{cwd:root,maxBuffer:8*1024*1024})).digest('hex')}));
+  validateControllerOnlyInstallDelta(changed,files);
+  validateControllerConfigTransition(JSON.parse(git(['show',baseline+':config/operations.json'])),JSON.parse(git(['show',target+':config/operations.json'])));
+  const tree=git(['ls-tree','-r','--name-only',target]).trim().split(/\r?\n/);
+  const closure=validateControllerImportClosure(tree,controllerImportScanRoots(changed),p=>git(['show',target+':'+p]));
+  assert.equal(closure.status,'VERIFIED');
+  // Copy only the pre-existing nine cases, not this enclosing test.
+  const original=fs.readFileSync(fileURLToPath(import.meta.url),'utf8').split('// Validate the exact selective deployment tree separately from Main.')[0];
+  fs.mkdirSync(path.join(checkout,'tests'),{recursive:true});
+  fs.writeFileSync(path.join(checkout,'tests','wp06-candidate-integration.test.mjs'),original);
+  const result=execFileSync(process.execPath,['--test','tests/wp06-candidate-integration.test.mjs'],{cwd:checkout,encoding:'utf8',timeout:90000,maxBuffer:4*1024*1024});
+  console.log(result);
+  console.log(JSON.stringify({target,baseline,files,fingerprint:manifestFingerprint(files).sha256,closure}));
+ } finally {
+  if(fs.existsSync(checkout))git(['worktree','remove','--force',checkout]);
+  fs.rmSync(tmp,{recursive:true,force:true});
+ }
+});
