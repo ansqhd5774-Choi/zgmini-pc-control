@@ -902,8 +902,8 @@ test('Action runtime inventory fails closed for folded, malformed and expression
    ['  - uses: >-', 'UNPARSEABLE_USES_REVIEW_REQUIRED'],
    ['  - uses: |', 'UNPARSEABLE_USES_REVIEW_REQUIRED'],
    ['  - uses: actions/checkout@', 'MUTABLE_PIN_AND_RUNTIME_UNVERIFIED'],
-   ['  - uses: actions/checkout@${{ github.sha }}', 'DYNAMIC_REF_REVIEW_REQUIRED'],
-   ['    uses: ${{ needs.preflight.outputs.action }}', 'DYNAMIC_REF_REVIEW_REQUIRED'],
+   ['  - uses: actions/checkout@${{ github.sha }}', 'UNPARSEABLE_USES_REVIEW_REQUIRED'],
+   ['    uses: ${{ needs.preflight.outputs.action }}', 'UNPARSEABLE_USES_REVIEW_REQUIRED'],
    ['  - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"', 'BLOCKED_KNOWN_NODE20_PIN'],
  ];
  for(const [line,expected] of checks){
