@@ -899,8 +899,8 @@ test('all active GitHub workflows reject reviewed legacy Node20 checkout/setup-n
 test('Action runtime inventory fails closed for folded, malformed and expression uses references', async()=>{
  const {scanWorkflowActionReferences,classifyActionReference}=await import('../tools/workflow-action-runtime-inventory.mjs');
  const checks=[
-   ['  - uses: >-', 'UNPARSEABLE_USES_REVIEW_REQUIRED'],
-   ['  - uses: |', 'UNPARSEABLE_USES_REVIEW_REQUIRED'],
+   ['  - uses: >-', 'UNRESOLVED_ACTION_REFERENCE'],
+   ['  - uses: |', 'UNRESOLVED_ACTION_REFERENCE'],
    ['  - uses: actions/checkout@', 'MUTABLE_PIN_AND_RUNTIME_UNVERIFIED'],
    ['  - uses: actions/checkout@${{ github.sha }}', 'UNPARSEABLE_USES_REVIEW_REQUIRED'],
    ['    uses: ${{ needs.preflight.outputs.action }}', 'UNPARSEABLE_USES_REVIEW_REQUIRED'],
