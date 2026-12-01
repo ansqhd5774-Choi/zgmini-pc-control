@@ -51,3 +51,5 @@ test('lightweight PR association rejects wrong merge SHA, branch, fork and ambig
  for(const pr of bad)assert.equal(resolveMainCommitPullRequestAssociation({pullRequests:[pr],mergeCommitSha:S}),null);
  assert.equal(resolveMainCommitPullRequestAssociation({pullRequests:[summary,{...summary,number:4962}],mergeCommitSha:S}),null);
 });
+
+test('runtime and exact companion test create a non-authorizing candidate',()=>{const x=evaluateMainCandidate({event:E,workflowRuns:R,changedPaths:[...P,'tests/independent-cas-writer-observation.test.mjs']});assert.equal(x.status,'CANDIDATE_CREATED');assert.equal(x.candidate.executionAuthorized,false);assert.deepEqual(x.candidate.outOfScopePaths,[]);});
