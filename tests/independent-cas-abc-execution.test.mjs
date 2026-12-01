@@ -70,3 +70,20 @@ test('known pre-effect queue resumes the same request; a terminal effect is not 
  const f=fixture(t);let calls=0;f.opts.executeAPort=async()=>++calls===1?{status:'QUEUED',code:'ALL_EXECUTION_SLOTS_BUSY'}:{status:'PASS',code:'FIXTURE_READ'};
  assert.equal((await pollIndependentController(f.opts)).status,'QUEUED');assert.equal((await pollIndependentController(f.opts)).status,'PASS');await pollIndependentController(f.opts);assert.equal(calls,2);
 });
+
+test('legacy published blocked receipt gains diagnostic without replay',async t=>{
+ const f=fixture(t);f.opts.executeAPort=async()=>{throw Error('must not execute');};
+ const file=path.join(f.receipts,'independent-job-900.json');
+ fs.writeFileSync(file,JSON.stringify({schema:'ZGMINI_INDEPENDENT_JOB_RECEIPT_V1',issueNumber:900,grade:'A',bodyDigest:sha(f.issue.body),status:'BLOCKED',code:'CONTROLLER_TRANSITION_ACTIVE',reportPublished:true}));
+ await pollIndependentController(f.opts);
+ assert.equal(f.effects,0);assert.equal(f.comments.length,1);
+ assert.match(f.comments[0].body,/code=CONTROLLER_TRANSITION_ACTIVE/);
+ assert.equal(JSON.parse(fs.readFileSync(file)).diagnosticPublished,true);
+ await pollIndependentController(f.opts);assert.equal(f.comments.length,1);
+});
+test('unknown diagnostic code is redacted even if uppercase',async t=>{
+ const f=fixture(t);f.opts.executeAPort=async()=>({status:'BLOCKED',code:'SECRET_PRIVATE_VALUE'});
+ await pollIndependentController(f.opts);
+ assert.match(f.comments[0].body,/code=RESULT_REDACTED/);
+ assert.doesNotMatch(f.comments[0].body,/SECRET_PRIVATE_VALUE/);
+});
