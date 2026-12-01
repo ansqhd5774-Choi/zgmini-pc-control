@@ -484,6 +484,59 @@ export function permittedInstalledRecoveryProtection(fixed,choice,writerBVerifie
     (writerBVerified===true&&choice.preservedWriterConfig===true):
    fixed?.allowUnchangedBaseline===false&&choice.preservedWriterConfig===true);
 }
+// Event numbers are not recovery authority. The original immutable B package,
+// on-PC ledger and lease evidence must establish one identical operation.
+// This is a fail-closed, side-effect-free classifier for both registered and
+// previously unseen requestIds; it must never infer installation success.
+export function classifyInstalledRecoveryLineage({
+ requestId,originalPackage,ledger,owner,marker,actualControllerSha,
+ controllerBytesVerified=false,backupVerified=false,protectedStateVerified=false,
+ supervisorVerified=false,intakeVerified=false,noConflictingLease=false,
+ ownerAlive=null,casVerified=false
+}={}){
+ const sha=/^[a-f0-9]{40}$/;
+ const validId=typeof requestId==='string'&&/^pc-update-[0-9a-f-]{36}$/.test(requestId);
+ const target=originalPackage?.manifest?.targetSha;
+ const identity=validId&&originalPackage?.issue?.requestId===requestId&&
+  ledger?.requestId===requestId&&
+  originalPackage?.manifest?.targetSha===ledger?.targetSha&&sha.test(target??'')&&
+  Number.isSafeInteger(ledger?.issueNumber)&&ledger.issueNumber>0;
+ const linked=identity&&
+  Number.isSafeInteger(owner?.pid)&&owner.pid>0&&
+  typeof owner?.nonce==='string'&&/^[0-9a-f-]{36}$/.test(owner.nonce)&&
+  marker?.requestOwnerPid===owner.pid&&marker?.nonce===owner.nonce&&
+  (owner.requestId===undefined||owner.requestId===requestId)&&
+  (marker.requestId===undefined||marker.requestId===requestId);
+ const unknownPostcheck=ledger?.status==='RECOVERY_REQUIRED'&&
+  ledger.phase==='RECOVERY_REQUIRED'&&ledger.firstFail==='POSTCHECK_PENDING'&&
+  ledger.code==='POSTCHECK_OUTCOME_UNKNOWN';
+ const checks={
+  ORIGINAL_REQUEST_AND_LEDGER:identity===true,
+  OWNER_MARKER_LINEAGE:linked===true,
+  POSTCHECK_UNKNOWN:unknownPostcheck===true,
+  INSTALL_OWNER_TERMINATED:ownerAlive===false,
+  TARGET_CONTROLLER_BYTES:controllerBytesVerified===true&&
+   sha.test(actualControllerSha??'')&&actualControllerSha===target,
+  BACKUP_VERIFIED:backupVerified===true,
+  PROTECTED_STATE_VERIFIED:protectedStateVerified===true,
+  SUPERVISOR_VERIFIED:supervisorVerified===true,
+  INTAKE_ACTIVE:intakeVerified===true,
+  NO_CONFLICTING_LEASE:noConflictingLease===true,
+  SOURCE_AND_CAS:casVerified===true
+ };
+ const failed=Object.keys(checks).filter(key=>checks[key]!==true);
+ const targetMismatch=identity===true&&controllerBytesVerified===true&&
+  actualControllerSha!==target;
+ return Object.freeze({
+  status:targetMismatch?'ROLLBACK_ASSESSMENT_REQUIRED':
+   failed.length?'RECOVERY_REQUIRED':'INSTALLED_RECONCILIATION_ELIGIBLE',
+  code:targetMismatch?'CONTROLLER_TARGET_MISMATCH':
+   failed[0]??'ORIGINAL_INSTALL_LINEAGE_VERIFIED',
+  checks,failed,targetControllerSha:identity?target:null,
+  originalLedgerPreserved:true,originalPostcheckVerified:false
+ });
+}
+
 export function classifyInstalledReconciliationProof(proof){
  const checks={
   ORIGINAL_LEDGER:proof?.originalLedger===true,
