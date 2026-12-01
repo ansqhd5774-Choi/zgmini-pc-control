@@ -75,3 +75,38 @@ export function verifyIndependentCasBundle({root,manifest,expectedManifestSha256
   return {status:'PASS',code:'INDEPENDENT_CAS_BUNDLE_VERIFIED',executionAuthorized:false};
  }catch{return blocked('BUNDLE_VERIFICATION_UNAVAILABLE');}
 }
+
+/**
+ * Audit-only dependency classification. This does not bypass the installed
+ * bootstrap's full hash verification: the runtime eagerly imports shared
+ * modules, so partial verification is not safe until imports are isolated.
+ */
+export const independentCasOperationDependencies=Object.freeze({
+ 'operating-policy-cas-readonly':Object.freeze([
+  'tools/independent-cas-contract.mjs',
+  'tools/independent-cas-projection.mjs',
+  'tools/independent-cas-local-observation.mjs'
+ ]),
+ 'controller-b-policy-readonly':Object.freeze([
+  'tools/independent-controller-b-observation.mjs'
+ ]),
+ 'writer-install-preimage-readonly':Object.freeze([
+  'tools/independent-cas-writer-observation.mjs',
+  'tools/independent-writer/writer-install-preimage-readonly.mjs',
+  'tools/independent-writer/pc-source-readonly.mjs',
+  'tools/independent-writer/fixed-readonly-bytes.mjs',
+  'tools/independent-writer/preimage-manifest-contract.mjs'
+ ]),
+ 'writer-bundle-refresh-preimage-readonly':Object.freeze([
+  'tools/independent-cas-writer-observation.mjs',
+  'tools/independent-writer/writer-install-preimage-readonly.mjs',
+  'tools/independent-writer/pc-source-readonly.mjs',
+  'tools/independent-writer/fixed-readonly-bytes.mjs',
+  'tools/independent-writer/preimage-manifest-contract.mjs'
+ ])
+});
+export function inspectIndependentCasOperationDependencies(operation){
+ const files=independentCasOperationDependencies[operation];
+ if(!files)return {status:'BLOCKED',code:'UNREGISTERED_OPERATION',files:[],executionAuthorized:false};
+ return {status:'OBSERVED',code:'DEPENDENCY_INVENTORY_ONLY',files:[...files],executionAuthorized:false};
+}
