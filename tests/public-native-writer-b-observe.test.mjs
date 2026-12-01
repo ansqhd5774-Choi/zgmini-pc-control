@@ -56,7 +56,7 @@ test('adapter is GET-only and downloads only exact artifact ID with a strict byt
  const x=fixture(),calls=[];
  const r=await observePublicNativeWriterBWithGithub({event:x.event,env:{...x.env,GITHUB_TOKEN:'fixture'},fetchImpl:async(url,o)=>{
   calls.push({url,method:o.method,redirect:o.redirect});
-  if(url.endsWith('/zip'))return {ok:true,headers:{get:()=>String(archive.length)},arrayBuffer:async()=>archive.buffer.slice(archive.byteOffset,archive.byteOffset+archive.byteLength)};
+  if(url.endsWith('/zip'))return {ok:true,headers:{get:()=>String(archive.length)},body:(async function*(){yield archive;})()};
   return {ok:true,json:async()=>url.endsWith('ci-approved-writer-b-once.yml')?await x.getWorkflow():url.endsWith('/jobs?per_page=100')?{total_count:1,jobs:await x.getJobs()}:url.endsWith('/artifacts?per_page=100')?await x.getArtifacts():await x.getRun()};
  }});
  assert.equal(r.state,'ARTIFACT_CONTENT_VERIFIED_DIAGNOSTIC_ONLY');assert.equal(calls.length,5);
@@ -73,3 +73,9 @@ test('wrong event, actor, repository, branch, attempt, workflow or environment f
 test('independent live run mismatch fails closed',async()=>{for(const change of [r=>{r.head_sha='b'.repeat(40)},r=>{r.head_branch='feature'},r=>{r.actor.login='attacker'},r=>{r.head_repository.private=true},r=>{r.head_repository.full_name='attacker/fork'}]){const x=fixture(),run=await x.getRun();change(run);assert.equal((await observePublicNativeWriterB({...x,getRun:async()=>run})).state,'EVIDENCE_UNVERIFIED')}});
 
 test('Native Writer B workflow_run gate requires exact public repository, bot, branch and first attempt',()=>{const yml=readFileSync(new URL('../.github/workflows/public-native-writer-b-run-observation.yml',import.meta.url),'utf8');for(const required of ['github.event.workflow_run.actor.login == \'github-actions[bot]\'','github.event.workflow_run.repository.id == 1442936296','github.event.workflow_run.repository.full_name == github.repository','github.event.workflow_run.repository.private == false','github.event.workflow_run.head_repository.full_name == github.repository','github.event.workflow_run.head_repository.private == false'])assert.ok(yml.includes(required),required);assert.doesNotMatch(yml,/contents: write|issues: write|self-hosted|workflow_dispatch:/);});
+
+test('artifact download rejects non-streaming responses and oversized chunks',async()=>{
+ const port=response=>createPublicNativeWriterBReadPorts({token:'fixture',fetchImpl:async()=>response});
+ await assert.rejects(port({ok:true,headers:{get:()=>null},arrayBuffer:async()=>{throw Error('MUST_NOT_BUFFER');}}).getArtifactZip(555,8),/ARTIFACT_DOWNLOAD_STREAM_REQUIRED/);
+ await assert.rejects(port({ok:true,headers:{get:()=>null},body:(async function*(){yield Buffer.alloc(9);})()}).getArtifactZip(555,8),/ARTIFACT_DOWNLOAD_TOO_LARGE/);
+});
