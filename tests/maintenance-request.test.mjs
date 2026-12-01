@@ -97,7 +97,7 @@ test('actual TEMP package missing dependency fails before simulated switch; comp
 });
 
 function preparedPorts(f){
- return {...f.ports,installedSha:OLD,readIdentity:async()=>({login:OWNER}),readRepository:async()=>({private:true}),
+ return {...f.ports,installedSha:OLD,readIdentity:async()=>({login:OWNER,id:327938088}),readRepository:async()=>({private:true,id:1442936296,full_name:repo,owner:{id:327938088,login:OWNER}}),
  readManifest:async target=>{assert.equal(target,NEXT);return manifest();}};
 }
 test('prepared owner submission preserves exact request id and existing one-shot receipt',async()=>{
@@ -107,7 +107,7 @@ test('prepared owner submission preserves exact request id and existing one-shot
  assert.equal(f.saved.expected.body,f.expected.body);assert.equal(f.posts,1);
  await assert.rejects(()=>submitPreparedMaintenanceIssue(f.expected,ports),/EEXIST/);assert.equal(f.posts,1);
 });
-test('prepared bridge refuses non-owner and nonprivate repository without POST',async()=>{
+test('prepared bridge refuses non-owner and unverified repository without POST',async()=>{
  const f=setup(),p=preparedPorts(f);
  await assert.rejects(()=>submitPreparedMaintenanceIssue(f.expected,{...p,readIdentity:async()=>({login:'github-actions[bot]'})}),/IDENTITY_DENIED/);
  await assert.rejects(()=>submitPreparedMaintenanceIssue(f.expected,{...p,readRepository:async()=>({private:false})}),/IDENTITY_DENIED/);
@@ -185,8 +185,8 @@ test('CI CLI calls the existing owner submitter using the exact original receipt
  const repo='repos/ansqhd5774-Choi/zgmini-pc-control';
  let posts=0;
  const githubApi=(route,options)=>{
-  if(route==='user')return {login:OWNER};
-  if(route===repo)return {private:true};
+  if(route==='user')return {login:OWNER,id:327938088};
+  if(route===repo)return {private:false,id:1442936296,full_name:repo,owner:{id:327938088,login:OWNER}};
   if(route.startsWith('search/issues?'))return {total_count:0,incomplete_results:false,items:[]};
   if(route===repo+'/pulls/28')return p.pr;
   if(route===repo+'/actions/runs/123')return p.run;
@@ -725,4 +725,19 @@ test('approval CI resolver does not accept artifact evidence from unreviewed wor
  const head='a'.repeat(40);
  const result=await discoverReusableRegressionArtifactEvidence({headSha:head,listRuns:async()=>({workflow_runs:[{id:77,head_sha:head,workflow_id:999,repository:{full_name:'ansqhd5774-Choi/zgmini-pc-control'},status:'completed',conclusion:'success'}]})});
  assert.equal(result,null);
+});
+
+test('authenticated Owner can submit an exact prepared request in the canonical public repository',async()=>{
+ const f=setup(),p=preparedPorts(f),read=p.readRepository;
+ p.readRepository=async()=>({...await read(),private:false});
+ await submitPreparedMaintenanceIssue(f.expected,p);
+ assert.equal(f.posts,1);
+});
+test('public Owner submission rejects mismatched immutable account or repository identity',async()=>{
+ const f=setup(),p=preparedPorts(f),read=p.readRepository;
+ await assert.rejects(()=>submitPreparedMaintenanceIssue(f.expected,{...p,readIdentity:async()=>({login:OWNER,id:1})}),/IDENTITY_DENIED/);
+ for(const patch of [{id:1},{full_name:'other/repo'},{owner:{id:1,login:OWNER}}]){
+  await assert.rejects(()=>submitPreparedMaintenanceIssue(f.expected,{...p,readRepository:async()=>({...await read(),private:false,...patch})}),/IDENTITY_DENIED/);
+ }
+ assert.equal(f.posts,0);
 });
