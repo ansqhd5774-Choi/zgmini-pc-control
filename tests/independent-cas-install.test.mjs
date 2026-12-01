@@ -265,9 +265,14 @@ test('read-only operational receipt accepts only bounded diagnostic data and no 
  assert.deepEqual(classifyPreflightOutcome({jobResult:'success',payload:result}),
   {status:'OBSERVED',code:'READ_ONLY_OBSERVATION_COMPLETE'});
  assert.throws(()=>validateResult({...result,installationAuthorized:true},request,event),
-  /READ_ONLY_OBSERVATION_RESULT_INVALID/);
+  /READ_ONLY_OBSERVATION_AUTHORITY_INVALID/);
  assert.throws(()=>validateResult({...result,activeMarkers:['C:/secret/path']},request,event),
-  /READ_ONLY_OBSERVATION_RESULT_INVALID/);
+  /READ_ONLY_OBSERVATION_MARKERS_INVALID/);
+});
+
+test('read-only observation validator exposes a bounded reason for each contract failure',()=>{
+ for(const code of ['ENVELOPE_SHAPE','IDENTITY','AUTHORITY','MARKERS','LEASE','FILES','BUNDLE','ACL','CHECKS','COMPLETENESS','PROVENANCE'])
+  assert.ok(refreshReporterSource.includes('READ_ONLY_OBSERVATION_'+code+'_INVALID'));
 });
 
 test('receipt delivery uses event and preflight-result identity without duplicate runner env checks',()=>{
