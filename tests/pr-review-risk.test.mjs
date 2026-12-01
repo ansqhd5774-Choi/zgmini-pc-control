@@ -11,11 +11,12 @@ test('routine docs, tests and ordinary source require neither Owner decision nor
   }
 });
 
-test('sensitive authority changes route to the existing Owner decision, not a new reviewer gate',()=>{
+test('sensitive path hints require effect assessment, not automatic Owner decision',()=>{
   for(const files of [['ci-approval/owner-delegation.mjs'],['.github/workflows/pc-job.yml'],['controller/receiver.mjs'],['approvals/policy.json'],['.github/CODEOWNERS']]){
     const r=classifyPullRequestRisk(files);
-    assert.equal(r.risk,'SENSITIVE',files[0]);
-    assert.equal(r.ownerDecisionRequired,true,files[0]);
+    assert.equal(r.risk,'REVIEW_EFFECTS',files[0]);
+    assert.equal(r.requiresEffectReview,true);
+    assert.equal(r.ownerDecisionRequired,false,files[0]);
     assert.equal(r.independentReviewRequired,false,files[0]);
   }
 });
@@ -30,8 +31,8 @@ test('an explicitly named pre-existing policy can require independent review for
 
 test('mixed PR takes highest risk without inventing independent review',()=>{
   const r=classifyPullRequestRisk(['docs/guide.md','ci-approval/owner-delegation.mjs']);
-  assert.equal(r.risk,'SENSITIVE');
-  assert.equal(r.ownerDecisionRequired,true);
+  assert.equal(r.risk,'REVIEW_EFFECTS');
+  assert.equal(r.ownerDecisionRequired,false);
   assert.equal(r.independentReviewRequired,false);
 });
 
@@ -50,8 +51,8 @@ test('invalid or incomplete diff requires evidence rather than Owner assessment'
 
 test('Windows path separators are normalized before sensitivity classification',()=>{
   const r=classifyPullRequestRisk(['ci-approval\\owner-delegation.mjs']);
-  assert.equal(r.risk,'SENSITIVE');
-  assert.equal(r.ownerDecisionRequired,true);
+  assert.equal(r.risk,'REVIEW_EFFECTS');
+  assert.equal(r.ownerDecisionRequired,false);
   assert.equal(r.independentReviewRequired,false);
 });
 
@@ -75,7 +76,7 @@ test('GitHub compare adapter rejects stale, capped and incomplete evidence and c
  const expected={baseSha:'a'.repeat(40),headSha:'b'.repeat(40)};
  const e={base_commit:{sha:expected.baseSha},merge_base_commit:{sha:expected.baseSha},status:'ahead',behind_by:0,total_commits:1,commits:[{sha:expected.headSha}],files:[{filename:'docs/guide.md',status:'modified'}]};
  assert.equal(classifyGitHubComparison(e,expected).risk,'ROUTINE');
- assert.equal(classifyGitHubComparison({...e,files:[{filename:'docs/guide.md',previous_filename:'ci-approval/owner-delegation.mjs',status:'renamed'}]},expected).risk,'SENSITIVE');
+ assert.equal(classifyGitHubComparison({...e,files:[{filename:'docs/guide.md',previous_filename:'ci-approval/owner-delegation.mjs',status:'renamed'}]},expected).risk,'REVIEW_EFFECTS');
  for(const patch of [{status:'diverged'},{total_commits:2},{files:Array(300).fill(e.files[0])},{files:[{filename:'docs/guide.md',status:'renamed'}]}])
   assert.equal(classifyGitHubComparison({...e,...patch},expected).risk,'UNKNOWN');
 });
@@ -122,7 +123,7 @@ test('documentation and test files under sensitive implementation directories do
  }
 });
 
-test('executable authority sources and operational approval manifests remain sensitive',()=>{
+test('executable authority sources and operational approval manifests require effect assessment',()=>{
  for(const p of [
   'controller/receiver.mjs',
   'ci-approval/native-receiver-observe.mjs',
@@ -131,7 +132,8 @@ test('executable authority sources and operational approval manifests remain sen
   '.github/workflows/pc-job.yml'
  ]){
   const r=classifyPullRequestRisk([p]);
-  assert.equal(r.risk,'SENSITIVE',p);
-  assert.equal(r.ownerDecisionRequired,true,p);
+  assert.equal(r.risk,'REVIEW_EFFECTS',p);
+  assert.equal(r.requiresEffectReview,true);
+  assert.equal(r.ownerDecisionRequired,false,p);
  }
 });
