@@ -5,7 +5,7 @@ import {createHash} from 'node:crypto';
 import {standingPolicyTemplate,classifyStandingPolicyChange} from './independent-cas-standing-policy.mjs';
 import {standingPolicyDigest,requiredCandidateWorkflows,candidateSchema,candidateRepository,candidateRepositoryId} from './independent-cas-candidate.mjs';
 import {independentCasFiles} from './independent-cas-bundle-verifier.mjs';
-import {installSourceFiles} from './independent-cas-install.mjs';
+import {installSourceFiles} from './independent-cas-standing-policy.mjs';
 
 export const preflightAdmissionSchema='ZGMINI_INDEPENDENT_CAS_PREFLIGHT_ADMISSION_V1';
 export const standingPolicyApprovalCommand=digest=>'APPROVE_STANDING_POLICY '+digest;
