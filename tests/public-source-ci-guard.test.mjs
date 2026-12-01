@@ -492,3 +492,27 @@ test('employment R6 exact B receiver retains single-use protected scope with Nod
  ])assert.ok(y.includes(fixed),'unchanged approved R6 B contract: '+fixed);
  assert.doesNotMatch(y,/workflow_dispatch:|pull_request:|schedule:/);
 });
+
+test('WP06 installed-recovery and failed Public A receipt source edits cannot bypass hosted CI',()=>{
+ const yaml=fs.readFileSync(new URL('../.github/workflows/public-event-negative-contract-ci.yml',import.meta.url),'utf8');
+ const pull=yaml.split('  pull_request:')[1]?.split('  push:')[0];
+ const push=yaml.split('  push:')[1]?.split('permissions:')[0];
+ assert.ok(pull&&push,'both PR and Main push must be admitted');
+ const watched=[
+  'controller/installed-recovery-readiness-5259.mjs',
+  'tests/installed-recovery-readiness-5259.test.mjs',
+  'tools/pc-process-inventory-readonly.mjs',
+  'scripts/public-a-pin-failure-receipt.mjs',
+  'tests/public-a-pin-failure-receipt.test.mjs',
+ ];
+ for(const path of watched){
+  const entry="      - '"+path+"'";
+  assert.ok(pull.includes(entry),'pull_request missing '+path);
+  assert.ok(push.includes(entry),'push missing '+path);
+  assert.equal(yaml.split(entry).length-1,2,'exact trigger parity for '+path);
+ }
+ assert.ok(yaml.includes('run: node --test --test-concurrency=1 tests/public-source-ci-guard.test.mjs'));
+ assert.ok(yaml.includes("run: node --test --test-concurrency=1 tests/pc-job-late-label-intake.test.mjs"));
+ assert.ok(yaml.includes('persist-credentials: false'));
+ assert.doesNotMatch(yaml,/workflow_dispatch:|schedule:|self-hosted/);
+});
