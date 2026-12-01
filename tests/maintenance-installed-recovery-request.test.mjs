@@ -90,7 +90,7 @@ test('fixed admission disallows original ID reuse, changed effect, target or act
 });
 
 function setup(t,{wrongApproval=false,throwAfterExec=false,approvalMutation=null,encodedMutation=null,
- which='legacy',sourceReady=true}={}){
+ which='legacy',sourceReady=true,genericReady=true}={}){
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'zgmini-installed-recovery-'));
  t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
  const leaseRoot=path.join(root,'leases');fs.mkdirSync(leaseRoot);
@@ -171,7 +171,7 @@ function setup(t,{wrongApproval=false,throwAfterExec=false,approvalMutation=null
  const agent=createMaintenanceAgent({stateDir:root,leaseRoot,execFileImpl:fakeExec,
   verifyInstalledSource:()=>{},verifyRecoverySource:()=>sourceReady,
   inspectOriginalRecovery:async fixed=>({
-   status:'ORIGINAL_LINEAGE_VERIFIED_READONLY',
+   status:genericReady?'ORIGINAL_LINEAGE_VERIFIED_READONLY':'RECOVERY_REQUIRED',
    requestId:fixed.originalId,targetControllerSha:fixed.controllerSha,
    recoveryAuthorized:false,changed:false})});
  return {agent,issue,request,stats,calls,remote,root};
@@ -465,4 +465,16 @@ test('generic recovery rejects missing CAS before effect claim',async t=>{
  assert.equal(result[0].status,'BLOCKED',JSON.stringify(result));
  assert.equal(result[0].code,'INSTALLED_RECOVERY_APPROVAL_SCOPE_INVALID');
  assert.equal(f.stats.recoveries,0);
+});
+
+test('generic original evidence missing blocks before one-shot effect claim and execution',async t=>{
+ const f=setup(t,{which:'generic',genericReady:false});
+ const result=await f.agent.pollOnce();
+ assert.equal(result[0].status,'BLOCKED',JSON.stringify(result));
+ assert.equal(result[0].code,'INSTALLED_RECOVERY_ORIGINAL_PREFLIGHT_NOT_ELIGIBLE');
+ assert.deepEqual(result[0].failedChecks,['INSTALLED_RECOVERY_ORIGINAL_PREFLIGHT_NOT_ELIGIBLE']);
+ assert.equal(result[0].leaseArchived,false);
+ assert.equal(f.stats.recoveries,0);
+ assert.equal(f.agent.loadLedger(f.request.requestId),null);
+ assert.equal(fs.readdirSync(path.join(f.root,'requests')).some(n=>n.startsWith('effect-')),false);
 });
