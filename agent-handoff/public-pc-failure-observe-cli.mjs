@@ -8,4 +8,4 @@ try{
  result=await observeWithGithub({event:JSON.parse(fs.readFileSync(p,'utf8'))});
 }catch{}
 console.log(JSON.stringify({state:result.state,runId:result.runId??null,attempt:result.attempt??null,jobOutcomes:result.jobOutcomes??null,incidentAuthorized:false,pcOperationalWrites:0,automaticPcRetries:0}));
-if(!['SOURCE_JOBS_ALL_SKIPPED','PUBLIC_READONLY_ONLY','PUBLIC_A_JOB_RAN','SOURCE_JOB_MIXED_OUTCOME','SOURCE_JOB_FAILURE_OR_CANCELLED'].includes(result.state))process.exitCode=1;
+if(!['SOURCE_JOBS_ALL_SKIPPED','PUBLIC_READONLY_ONLY','PUBLIC_A_JOB_RAN','SOURCE_JOB_MIXED_OUTCOME','SOURCE_JOB_FAILURE_OR_CANCELLED','PUBLIC_A_CONTROLLER_GUARD_FAILED'].includes(result.state))process.exitCode=1;
