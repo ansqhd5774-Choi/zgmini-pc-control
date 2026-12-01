@@ -14,7 +14,7 @@ for (const [name, jobs, scripts] of independentJobs) {
   test(`${name}: GitHub-only coordination remains available without the production Controller`, () => {
     const source = workflow(name);
     const operatingSeat = source.match(/runs-on: \[self-hosted, Windows, X64, zgmini-pc-control, zgmini-seat-06\]/g) ?? [];
-    const nodeSetup = source.match(/uses: actions\/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020/g) ?? [];
+    const nodeSetup = source.match(/uses: actions\/setup-node@a0853c24544627f65ddf259abe73b1d18a591444/g) ?? [];
     assert.equal(operatingSeat.length, jobs);
     assert.equal(nodeSetup.length, jobs);
     assert.doesNotMatch(source, /runs-on: \[self-hosted, Windows, X64, zgmini-pc-control\]/);
