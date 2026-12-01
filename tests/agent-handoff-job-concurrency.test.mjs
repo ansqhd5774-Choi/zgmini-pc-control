@@ -129,7 +129,7 @@ test('direct intake selection requires a successful original job, not merely a c
  const intake=read('agent-handoff.yml');
  const follow=intake.slice(intake.indexOf('  verify-and-select-after-intake:'));
  const selection=follow.slice(0,follow.indexOf('  authenticated-readonly-board-after-selection:'));
- const board=follow.slice(follow.indexOf('  authenticated-readonly-board-after-selection:')).split('  report-public-controller-guard:\n')[0];
+ const board=follow.slice(follow.indexOf('  authenticated-readonly-board-after-selection:'));
  assert.match(selection,/needs: \[route-sanitized-incident, record-verified-return, record-work-progress\]/);
  assert.match(selection,/!cancelled\(\) && !failure\(\)/);
  for(const job of ['route-sanitized-incident','record-verified-return','record-work-progress'])
@@ -163,7 +163,7 @@ test('PC and Writer B followups require successful independent intake and preser
  for(const [file,job] of [['agent-handoff-pc-failure-intake.yml','enqueue-confirmed-failures'],['agent-handoff-writer-b-failure-intake.yml','enqueue-verified-writer-b-failures']]){
    const yaml=read(file),follow=yaml.slice(yaml.indexOf('  verify-and-select-after-failure-intake:'));
    const selection=follow.slice(0,follow.indexOf('  authenticated-readonly-board-after-selection:'));
-   const board=follow.slice(follow.indexOf('  authenticated-readonly-board-after-selection:'));
+   const board=follow.slice(follow.indexOf('  authenticated-readonly-board-after-selection:')).split('  report-public-controller-guard:\n')[0];
    assert.ok(selection.includes('needs: '+job));
    assert.ok(selection.includes("needs."+job+".result == 'success'"));
    assert.match(selection,/vars\.ZGMINI_AGENT_HANDOFF_ENABLED == 'true'/);
