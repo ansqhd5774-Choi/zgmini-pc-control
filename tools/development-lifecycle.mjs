@@ -125,7 +125,7 @@ export async function runProcessInventoryLifecycle(runId,api){
     throw Error('PROCESS_RESULT_SHAPE');
    const data=Buffer.from(f.content,'base64');
    if(data.length!==f.size)throw Error('PROCESS_RESULT_BYTES');
-   const hash=createHash('sha1').update(Buffer.from('blob '+data.length+'\\0')).update(data).digest('hex');
+   const hash=createHash('sha1').update(Buffer.from('blob '+data.length+'\0')).update(data).digest('hex');
    if(hash!==f.sha)throw Error('PROCESS_RESULT_HASH');
    return data.toString('utf8');
   };
