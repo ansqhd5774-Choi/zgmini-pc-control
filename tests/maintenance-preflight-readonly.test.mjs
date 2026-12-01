@@ -551,3 +551,33 @@ test('selective approval proof binds approved pin, exact delta and immutable blo
  assert.throws(()=>verifySelectiveControllerApproval({...input,git:a=>a[0]==='show'&&a[1].startsWith(mergeSha+':')?Buffer.from(JSON.stringify({...pin,targetSha:installedSha})):git(a)}),/SELECTIVE_PIN_MISMATCH/);
  assert.throws(()=>verifySelectiveControllerApproval({...input,git:a=>a[0]==='merge-base'?(()=>{throw Error('not ancestor')})():git(a)}),/not ancestor/);
 });
+
+test('standard approval proof binds ordinary approved target and rejects wrong delta',async()=>{
+ const {verifyStandardControllerApproval}=await import('../tools/public-controller-tree-proof.mjs');
+ const {INSTALLABLE_FILES,manifestFingerprint}=await import('../tools/maintenance-contract.mjs');
+ const sourceSha='a'.repeat(40),mainSha='b'.repeat(40),mergeSha='c'.repeat(40),installedSha='d'.repeat(40);
+ const bytes=Buffer.from('ordinary fixture'),blob=createHash('sha1').update('blob '+bytes.length+String.fromCharCode(0)).update(bytes).digest('hex');
+ const path=INSTALLABLE_FILES[0],hash=createHash('sha256').update(bytes).digest('hex');
+ const allowFiles=[{path,sha256:hash}];
+ const manifest={schema:'ZGMINI_PC_UPDATE_V1',targetSha:sourceSha,installedSha,purpose:'pc-controller-maintenance',controllerOnlyInstall:true,
+ approval:{grade:'B',scope:'PC_CONTROL_CONTROLLER_UPDATE',ref:'https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/5079'},
+ checks:{status:'PASS',targetSha:sourceSha,manifestSha256:manifestFingerprint(allowFiles).sha256},
+ backup:{strategy:'VERSIONED_SNAPSHOT',rollback:{kind:'RESTORE_INSTALLED_SHA',sha:installedSha}},
+ postOperation:'core-status',postSourceBranch:'main',postSourceSha:sourceSha,allowFiles};
+ const pr={number:5079,merged:true,merge_commit_sha:mergeSha,base:{ref:'main',repo:{full_name:'ansqhd5774-Choi/zgmini-pc-control'}}};
+ const git=args=>{
+  if(args[0]==='merge-base')return Buffer.alloc(0);
+  if(args[0]==='show')return Buffer.from(JSON.stringify(manifest));
+  if(args[0]==='diff')return Buffer.from(path+'\0');
+  if(args[0]==='rev-parse')return Buffer.from(sourceSha+'\n');
+  if(args[0]==='ls-tree')return Buffer.from(INSTALLABLE_FILES.map(p=>'100644 blob '+blob+'\t'+p+'\0').join(''));
+  if(args[0]==='cat-file')return bytes;
+  throw Error('unexpected Git call');
+ };
+ const input={sourceSha,mainSha,pr,git};
+ assert.equal(verifyStandardControllerApproval(input).proof.files[path],hash);
+ assert.equal(verifyStandardControllerApproval(input).executionAuthorized,false);
+ assert.throws(()=>verifyStandardControllerApproval({...input,git:a=>a[0]==='diff'?Buffer.from('.github/workflows/pc-job.yml\0'+path+'\0'):git(a)}),/CONTROLLER_ONLY_LIVE_WORKFLOW_CHANGED/);
+ assert.throws(()=>verifyStandardControllerApproval({...input,pr:{...pr,number:5080}}),/STANDARD_APPROVAL_PROOF/);
+ assert.throws(()=>verifyStandardControllerApproval({...input,git:a=>a[0]==='merge-base'?(()=>{throw Error('not ancestor')})():git(a)}),/not ancestor/);
+});
