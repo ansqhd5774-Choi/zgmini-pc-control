@@ -594,7 +594,6 @@ test('V1 refresh preimage inventory is independent of future deployment expansio
  'tools/independent-writer/preimage-manifest-contract.mjs']);
 });
 
-import {independentControllerPolicy} from '../tools/independent-cas-watchdog-runtime.mjs';
 test('ABC activation requires its actual write/system installation scope; old readonly approvals cannot enable it',()=>{
  const a={...good(),independentControllerPolicy};assert.throws(()=>validateInstallApproval(a),/INSTALL_APPROVAL_REQUIRED/);
  a.scope='OPERATOR_WATCHDOG_ABC_WITH_ONE_GUARDIAN_ROTATION';
