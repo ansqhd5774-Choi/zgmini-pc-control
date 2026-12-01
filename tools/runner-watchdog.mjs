@@ -37,6 +37,9 @@ export const independentCasBundleFiles=Object.freeze([
  'tools/independent-cas-contract.mjs',
  'tools/independent-cas-installed-bytes.mjs',
  'tools/independent-cas-projection.mjs',
+ 'tools/independent-cas-operation-router.mjs',
+ 'tools/independent-cas-operation-executor.mjs',
+ 'tools/independent-cas-operation-handlers.mjs',
  'tools/independent-cas-watchdog-runtime.mjs',
  'tools/independent-cas-intake.mjs',
  'tools/independent-cas-watchdog-adapter.mjs',
@@ -954,12 +957,23 @@ let independentCasPolling=false;
    }
    const {pollIndependentCasReadOnly,publishIndependentWriterReceipt}=await import(pathToFileURL(path.join(control,'tools/independent-cas-watchdog-runtime.mjs')).href);
    const result=await pollIndependentCasReadOnly({installed,isAlive:alive});
-   const reportTransfer=publishIndependentWriterReceipt(result);
+   // Batch polling already publishes each terminal Writer receipt. Do not
+   // call the single-receipt publisher on a batch envelope or hide its results.
+   const batch=Array.isArray(result.results);
+   const reportTransfer=batch?'BATCH_HANDLED':publishIndependentWriterReceipt(result);
    write(path.join(home,'INDEPENDENT_CAS_STATUS.json'),{
     at:new Date().toISOString(),status:result.status,code:result.code,
     executionAuthorized:false,issueNumber:result.issueNumber??null,
     requestId:result.requestId??null,reportTransfer,
-    recoveryPlan:result.recoveryPlan??null,incident:result.incident??null
+    recoveryPlan:result.recoveryPlan??null,incident:result.incident??null,
+    ...(batch?{
+     requestResults:result.results.map(x=>({issueNumber:x.issueNumber??null,
+      status:x.status,code:x.code??null,requestId:x.requestId??null})),
+     rejectedRequests:result.rejected??[],
+     counts:result.counts??null,
+     publications:result.publications??[],
+     incidents:result.incidents??[]
+    }:{})
    });
   }catch{
    write(path.join(home,'INDEPENDENT_CAS_STATUS.json'),{
