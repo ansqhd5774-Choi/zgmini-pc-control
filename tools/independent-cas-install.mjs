@@ -430,7 +430,7 @@ export async function main(args=process.argv.slice(2),candidateEvidence={}){
   const acl=readTrustedReceiptAclDigest();need(acl.status==='OBSERVED'&&acl.sha256===state.m.independentCasPolicy.receiptPathAclSha256,'INSTALL_ACL_PIN_MISMATCH');
   return {status:'UPGRADE_PREPARED',mode:refresh?'UPGRADE_16_TO_16_WRITER_A':writer?'UPGRADE_11_TO_16_WRITER_A':'UPGRADE_10_TO_11',
    receiptPathAclSha256:acl.sha256,
-   preimageManifestSha256:hash(fs.readFileSync(install)),preimageSourceSha256:hash(fs.readFileSync(script)),
+   preimageManifestSha256:state.manifestSha256,preimageSourceSha256:state.sourceSha256,
    preimageBundleManifestSha256:preimage.manifestSha256,preimageBundleFiles:preimage.files,
    installedModuleCount:files.length,
    expectedRunnerName:preflightContext?.runnerName??candidatePreflightContext?.runnerName??null,
