@@ -77,6 +77,13 @@ export async function processIndependentCasReadOnlyBatch(options={}){
    results.push({status:'UNKNOWN',code:'REQUEST_PROCESSING_EXCEPTION',issueNumber:item.issueNumber,executionAuthorized:false});
   }
  }
- return {status:results.length?'PROCESSED':'BLOCKED',code:results.length?'BATCH_PROCESSED':'NO_VALID_REQUESTS',
-  results,rejected:selection.rejected,executionAuthorized:false};
+ // A batch containing only failed observations is not a successful poll.
+ // Keep the individual outcomes so mixed batches remain independently useful.
+ const passed=results.filter(x=>x.status==='PASS').length;
+ const failed=results.filter(x=>x.status==='UNKNOWN'||x.status==='BLOCKED').length;
+ const status=!results.length?'BLOCKED':failed?'PARTIAL': 'PROCESSED';
+ const code=!results.length?'NO_VALID_REQUESTS':failed?'BATCH_HAS_FAILURES':'BATCH_PROCESSED';
+ return {status,code,results,rejected:selection.rejected,
+  counts:{passed,failed,rejected:selection.rejected.length},
+  executionAuthorized:false};
 }
