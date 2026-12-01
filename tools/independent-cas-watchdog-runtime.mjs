@@ -278,6 +278,50 @@ export function independentExecutionRoute(issue){
   'pc-source-bundle-register','pc-controller-installed-recovery','pc-controller-s6-once'].includes(issue?.title))return 'B';
  return null;
 }
+export const independentRuntimeManifestPinSchema='ZGMINI_INDEPENDENT_RUNTIME_MANIFEST_PINS_V1';
+const runtimeManifestKinds=Object.freeze({
+ controller:{file:'host.json',schema:'ZGMINI_PC_HOST_V1',sourceField:'controllerSourceSha'},
+ maintenance:{file:'MAINTENANCE_INSTALL.json',schema:'ZGMINI_PC_MAINTENANCE_INSTALL_V1',sourceField:'sourceSha'}
+});
+export function validIndependentRuntimeManifestPins(pins){
+ if(!pins||typeof pins!=='object'||Array.isArray(pins)||
+  Object.keys(pins).length!==3||!['schema','controller','maintenance'].every(k=>Object.hasOwn(pins,k))||
+  pins.schema!==independentRuntimeManifestPinSchema)return false;
+ for(const kind of Object.keys(runtimeManifestKinds)){
+  const pin=pins[kind];
+  if(!pin||typeof pin!=='object'||Array.isArray(pin)||Object.keys(pin).length!==3||
+   !['schema','sourceSha','sha256'].every(k=>Object.hasOwn(pin,k))||
+   pin.schema!==runtimeManifestKinds[kind].schema||
+   !/^[a-f0-9]{40}$/.test(pin.sourceSha??'')||
+   !/^[a-f0-9]{64}$/.test(pin.sha256??''))return false;
+ }
+ return true;
+}
+export function verifyIndependentRuntimeManifest({installed,kind,root,io=fs}={}){
+ const spec=runtimeManifestKinds[kind],pins=installed?.externalRuntimeManifestPins;
+ if(!spec||!validIndependentRuntimeManifestPins(pins))throw Error('INDEPENDENT_RUNTIME_MANIFEST_PINS_INVALID');
+ const pin=pins[kind],directory=path.resolve(root),manifestPath=path.join(directory,spec.file);
+ const read=()=>{
+  const rootStat=io.lstatSync(directory),real=io.realpathSync(directory);
+  if(!rootStat.isDirectory()||rootStat.isSymbolicLink()||path.resolve(real)!==directory)
+   throw Error('INDEPENDENT_RUNTIME_ROOT_UNTRUSTED');
+  const before=io.lstatSync(manifestPath);
+  if(!before.isFile()||before.isSymbolicLink()||before.nlink!==1||before.size<2||before.size>131072)
+   throw Error('INDEPENDENT_RUNTIME_MANIFEST_UNTRUSTED');
+  const bytes=io.readFileSync(manifestPath),after=io.lstatSync(manifestPath);
+  if(!Buffer.isBuffer(bytes)||bytes.length!==before.size||after.size!==before.size||
+   after.mtimeMs!==before.mtimeMs||after.ctimeMs!==before.ctimeMs||
+   after.ino!==before.ino||after.dev!==before.dev||after.nlink!==1||after.isSymbolicLink())
+   throw Error('INDEPENDENT_RUNTIME_MANIFEST_CHANGED');
+  if(createHash('sha256').update(bytes).digest('hex')!==pin.sha256)
+   throw Error('INDEPENDENT_RUNTIME_MANIFEST_DIGEST_MISMATCH');
+  let manifest;try{manifest=JSON.parse(bytes.toString('utf8'));}catch{throw Error('INDEPENDENT_RUNTIME_MANIFEST_INVALID');}
+  if(manifest?.schema!==spec.schema||manifest?.[spec.sourceField]!==pin.sourceSha)
+   throw Error('INDEPENDENT_RUNTIME_MANIFEST_IDENTITY_MISMATCH');
+  return {bytes,manifest};
+ };
+ return read();
+}
 function verifyInstalledExecutionFiles(root,files,required=[]){
  let cursor=path.resolve(root);
  for(;;){const st=fs.lstatSync(cursor);if(!st.isDirectory()||st.isSymbolicLink())throw Error('INDEPENDENT_EXECUTOR_PATH_ALIAS');const parent=path.dirname(cursor);if(parent===cursor)break;cursor=parent;}
@@ -330,6 +374,8 @@ export async function pollIndependentController({installed,run=execFileSync,plat
    manifest:installed.independentCasPolicy.bundleManifest,
    expectedManifestSha256:installed.independentCasPolicy.bundleManifestSha256}).status!=='PASS')
    return {status:'BLOCKED',code:'INDEPENDENT_CAS_BUNDLE_UNVERIFIED'};
+  if(!validIndependentRuntimeManifestPins(installed.externalRuntimeManifestPins))
+   return {status:'BLOCKED',code:'INDEPENDENT_RUNTIME_MANIFEST_PINS_INVALID'};
   const viewer=ghJson(['user'],run),repository=ghJson(['repos/'+REPO],run);
   if(viewer?.id!==OWNER_ID||viewer?.login!==OWNER||repository?.id!==REPO_ID
    ||repository.owner?.id!==OWNER_ID||repository.full_name!==REPO)
@@ -375,8 +421,11 @@ export async function pollIndependentController({installed,run=execFileSync,plat
      if(fs.existsSync(path.join(home,'PAUSE'))||fs.existsSync(path.join(control,'DRAIN'))
       ||fs.existsSync(path.join(maintenance,'leases/controller-install')))
       return {status:'BLOCKED',code:'CONTROLLER_TRANSITION_ACTIVE'};
-     const host=JSON.parse(fs.readFileSync(path.join(control,'host.json')));
+     const hostPin=verifyIndependentRuntimeManifest({installed,kind:'controller',root:control});
+     const host=hostPin.manifest;
      verifyInstalledExecutionFiles(control,host.controllerFiles,['controller/engine.mjs','controller/common.mjs','controller/operations.mjs','controller/worker.mjs','config/operations.json']);
+     if(!hostPin.bytes.equals(verifyIndependentRuntimeManifest({installed,kind:'controller',root:control}).bytes))
+      throw Error('INDEPENDENT_RUNTIME_MANIFEST_CHANGED');
      const policy=JSON.parse(fs.readFileSync(path.join(control,'config/operations.json')));
      const request=JSON.parse(issue.body);
      if(policy.operations?.[request.operation]?.grade!=='A')return {status:'BLOCKED',code:'REGISTERED_A_OPERATION_REQUIRED'};
@@ -390,8 +439,11 @@ export async function pollIndependentController({installed,run=execFileSync,plat
      return executeJob(request,{root:control,host,policy,seat,runId:'90'+issue.number,attempt:1});
     }),
     executeB:executeBPort??(async issue=>{
-     const manifest=JSON.parse(fs.readFileSync(path.join(maintenance,'MAINTENANCE_INSTALL.json')));
+     const maintenancePin=verifyIndependentRuntimeManifest({installed,kind:'maintenance',root:maintenance});
+     const manifest=maintenancePin.manifest;
      verifyInstalledExecutionFiles(maintenance,manifest.files,['tools/maintenance-agent.mjs','tools/maintenance-contract.mjs','tools/update.mjs','tools/maintenance-lock.mjs','tools/source-bundle-register.mjs','tools/maintenance-apply.mjs','tools/maintenance-ancestry.vbs']);
+     if(!maintenancePin.bytes.equals(verifyIndependentRuntimeManifest({installed,kind:'maintenance',root:maintenance}).bytes))
+      throw Error('INDEPENDENT_RUNTIME_MANIFEST_CHANGED');
      const {createMaintenanceAgent}=await import(pathToFileURL(path.join(maintenance,'tools/maintenance-agent.mjs')).href);
      const agent=createMaintenanceAgent({stateDir:maintenance,independentExecution:true,
       verifyInstalledSource:()=>verifyInstalledExecutionFiles(maintenance,manifest.files)});
