@@ -37,7 +37,12 @@ export async function observePcFailure({event,env,getRun,getWorkflow,getJobs}={}
   const guardSteps=Array.isArray(publicJob.steps)?publicJob.steps.filter(s=>s?.name==='Verify pinned installed Public A Controller before all host actions'):[];
   const guardBlocked=publicJob.conclusion==='failure'&&guardSteps.length===1&&guardSteps[0].status==='completed'&&guardSteps[0].conclusion==='failure';
   if(guardBlocked)state='PUBLIC_A_CONTROLLER_GUARD_FAILED';
-  return {state,runId:r.id,attempt:1,jobOutcomes:outcomes,incidentAuthorized:false,pcOperationalWrites:0,automaticPcRetries:0};
+  // GitHub-generated run title is a correlation hint, not write authorization.
+  const titleMatch=typeof r.display_title==='string'&&r.display_title===a.display_title
+    ? /^ZGMINI PC Job issue #([1-9][0-9]*)$/.exec(r.display_title):null;
+  const candidate=titleMatch?Number(titleMatch[1]):null;
+  const sourceIssueCandidate=Number.isSafeInteger(candidate)&&candidate>0?candidate:null;
+  return {state,sourceIssueCandidate,runId:r.id,attempt:1,jobOutcomes:outcomes,incidentAuthorized:false,pcOperationalWrites:0,automaticPcRetries:0};
  }catch{return denied();}
 }
 

@@ -1,4 +1,5 @@
 name: ZGMINI PC Job
+run-name: 'ZGMINI PC Job issue #${{ github.event.issue.number }}'
 # Reconcile GitHub's issues-trigger registration after W04 #3516
 # paused/resumed intake on 2026-11-25; prior #3433 ran successfully afterward.
 # Comment-only reindex probe. Existing admission and execution stay unchanged.
