@@ -176,29 +176,29 @@ test('batch runtime reader preserves authenticated repository fail-closed',()=>{
  assert.equal(result.code,'GITHUB_READER_IDENTITY_MISMATCH');
 });
 
-test('Writer terminal UNKNOWN without observation emits a bounded diagnostic',()=>{
+test('Writer terminal UNKNOWN without observation emits a bounded diagnostic',async()=>{
  const receipt={schema:'ZGMINI_INDEPENDENT_CAS_RECEIPT_V1',requestId:'12345678-1234-4234-8234-123456789abc',issueNumber:5091,
   status:'UNKNOWN',code:'OBSERVER_EXCEPTION',at:'2026-12-01T00:00:00.000Z',executionAuthorized:false};
  const calls=[];
  const run=(_bin,args)=>{calls.push(args);if(args.includes('--method'))return JSON.stringify({id:101});return JSON.stringify([[]]);};
- assert.equal(publishIndependentWriterReceipt({receipt},{run}),'POSTED');
+ assert.equal(await publishIndependentWriterReceipt({receipt},{run}),'POSTED');
  assert.match(calls[1].find(x=>x.startsWith('body=')),/zgmini-independent-writer-diagnostic/);
  assert.match(calls[1].find(x=>x.startsWith('body=')),/OBSERVER_EXCEPTION/);
 });
-test('Writer terminal diagnostic reuses existing comment and never posts twice',()=>{
+test('Writer terminal diagnostic reuses existing comment and never posts twice',async()=>{
  const receipt={schema:'ZGMINI_INDEPENDENT_CAS_RECEIPT_V1',requestId:'12345678-1234-4234-8234-123456789abc',issueNumber:5091,
   status:'BLOCKED',code:'RECEIPT_STORAGE_UNAVAILABLE',at:'2026-12-01T00:00:00.000Z',executionAuthorized:false};
  let posts=0;
  const run=(_bin,args)=>{if(args.includes('--method')){posts++;return JSON.stringify({id:102});}
   return JSON.stringify([[{user:{id:327938088},body:'<!-- zgmini-independent-writer-diagnostic:'+receipt.requestId+' -->'}]]);};
- assert.equal(publishIndependentWriterReceipt({receipt},{run}),'EXISTING');
+ assert.equal(await publishIndependentWriterReceipt({receipt},{run}),'EXISTING');
  assert.equal(posts,0);
 });
-test('GitHub publication outage returns UNVERIFIED without altering terminal receipt',()=>{
+test('GitHub publication outage returns UNVERIFIED without altering terminal receipt',async()=>{
  const receipt={schema:'ZGMINI_INDEPENDENT_CAS_RECEIPT_V1',requestId:'12345678-1234-4234-8234-123456789abc',issueNumber:5091,
   status:'UNKNOWN',code:'OBSERVER_EXCEPTION',at:'2026-12-01T00:00:00.000Z',executionAuthorized:false};
  const before=JSON.stringify(receipt);
- assert.equal(publishIndependentWriterReceipt({receipt},{run:()=>{throw Error('offline');}}),'UNVERIFIED');
+ assert.equal(await publishIndependentWriterReceipt({receipt},{run:()=>{throw Error('offline');}}),'UNVERIFIED');
  assert.equal(JSON.stringify(receipt),before);
 });
 
@@ -208,7 +208,7 @@ test('Watchdog batch status persistence retains per-request outcomes',()=>{
  assert.match(source,/requestResults:result\.results\.map/);
  assert.match(source,/rejectedRequests:result\.rejected/);
  assert.match(source,/publications:result\.publications/);
- assert.match(source,/reportTransfer=batch\?'BATCH_HANDLED':publishIndependentWriterReceipt\(result\)/);
+ assert.match(source,/reportTransfer=batch\?'BATCH_HANDLED':await publishIndependentWriterReceipt\(result\)/);
 });
 
 test('Writer publication gate binds exact Issue number and request identity',()=>{
