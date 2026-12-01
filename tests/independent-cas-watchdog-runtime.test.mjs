@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
-import {readAuthenticatedIndependentCasRequest,readAuthenticatedIndependentCasRequests,publishIndependentWriterReceipt,readTrustedReceiptAclDigest, trustedReceiptDirectory,pollIndependentCasReadOnly} from '../tools/independent-cas-watchdog-runtime.mjs';
+import {readAuthenticatedIndependentCasRequest,readAuthenticatedIndependentCasRequests,publishIndependentWriterReceipt,matchingWriterReceiptIssue,readTrustedReceiptAclDigest, trustedReceiptDirectory,pollIndependentCasReadOnly} from '../tools/independent-cas-watchdog-runtime.mjs';
 import {independentCasFiles} from '../tools/independent-cas-bundle-verifier.mjs';
 const viewer={id:327938088,login:'ansqhd5774-Choi'};
 const repo={id:1442936296,full_name:'ansqhd5774-Choi/zgmini-pc-control',private:false,owner:{id:327938088}};
@@ -209,4 +209,16 @@ test('Watchdog batch status persistence retains per-request outcomes',()=>{
  assert.match(source,/rejectedRequests:result\.rejected/);
  assert.match(source,/publications:result\.publications/);
  assert.match(source,/reportTransfer=batch\?'BATCH_HANDLED':publishIndependentWriterReceipt\(result\)/);
+});
+
+test('Writer publication gate binds exact Issue number and request identity',()=>{
+ const requestId='12345678-1234-4234-8234-123456789abc';
+ const issue={number:5091,body:JSON.stringify({operation:'writer-install-preimage-readonly',requestId})};
+ const entry={issueNumber:5091,receipt:{issueNumber:5091,requestId}};
+ assert.equal(matchingWriterReceiptIssue([issue],entry),issue);
+ assert.equal(matchingWriterReceiptIssue([issue,{...issue}],entry),null);
+ assert.equal(matchingWriterReceiptIssue([issue],{...entry,receipt:{...entry.receipt,requestId:'other'}}),null);
+ assert.equal(matchingWriterReceiptIssue([issue],{...entry,receipt:{...entry.receipt,issueNumber:5092}}),null);
+ assert.equal(matchingWriterReceiptIssue([{...issue,body:'{invalid'}],entry),null);
+ assert.equal(matchingWriterReceiptIssue([{...issue,body:JSON.stringify({operation:'controller-b-policy-readonly',requestId})}],entry),null);
 });
