@@ -2308,6 +2308,16 @@ export function inspect2094StageReadonly(read=()=>readMaintenanceRecoveryStatus(
  }catch{return c2094Unknown('C2094_STAGE_READ_FAILED');}
 }
 
+// Historical #2094 stage evidence is opt-in. The default inventory already
+// observes current maintenance/lease health and must not repeat the full
+// installed-manifest, ledger, lock and artifact readback for this old ID.
+export function collect2094HistoricalStageReadonly(inspect=inspect2094StageReadonly){
+ const stage=inspect();
+ return {status:stage.status==='READ_ONLY_OBSERVED'?'PASS':'STATE_UNKNOWN',
+  code:stage.code,c2094StageEvidence:stage,
+  operationalWrites:0,providerCalls:0,d1Writes:0};
+}
+
 const C996_ID='pc-update-0010b2cf-9bca-40cf-89c5-b750fa42b404';
 const C996_TARGET='9db6fff689c488a59fe8771f013b7c5d3bafc0a8';
 const C1501_ID='pc-update-95a0c24a-e0eb-4ad5-a250-559750f8450b';
@@ -3010,9 +3020,10 @@ export function classify1501BacklogBytes(first,second){
   mutationAllowed:false,operationalWrites:0,providerCalls:0,d1Writes:0};
 }
 export function inspect1501BacklogReadonly({
- correlation=inspect1501LeaseCorrelation,
+ correlation=inspect1501LeaseCorrelation,correlationResult=null,
  stat=fs.lstatSync,read=fs.readFileSync}={}){
- if(correlation()?.status!=='CORRELATED')
+ const owner=correlationResult??correlation();
+ if(owner?.status!=='CORRELATED')
   return backlogUnknown('C1501_BACKLOG_OWNER_UNVERIFIED');
  try{
   const dir=stat(path.dirname(C1501_BACKLOG_FILE));
@@ -3590,6 +3601,9 @@ export function collect(role,ctx,env=process.env){
   const historical=collect2505HistoricalRecoveryReadonly();
   return {...base,...historical};
  }
+ if(ctx.c2094HistoricalStageReadonly===true){
+  return {...base,...collect2094HistoricalStageReadonly()};
+ }
  if(ctx.maintenanceReceiverReadonly===true){
   const maintenanceReceiver=projectMaintenanceReceiverReadonly(collectMaintenanceStatusReadonly());
   return {...base,status:maintenanceReceiver.status==='READ_ONLY_OBSERVED'?'PASS':'STATE_UNKNOWN',
@@ -3780,21 +3794,21 @@ export function collect(role,ctx,env=process.env){
   return {...base,status:result.status,code:result.code,
    d05ConfiguredRegistrations:result};
  }
+ const c1501LeaseCorrelation=role==='operating'?inspect1501LeaseCorrelation():null;
  const withMaintenance=role==='operating'?{...base,
   maintenance:collectMaintenanceStatusReadonly(),
   ciControllerBReceiver:inspectCiControllerBReceiverReadOnly(),
   ...(ctx.w052960MaintenanceStatus?{
    w052960MaintenanceStatus:inspect2960MaintenanceStatusReadonly()}:{}),
-  c2094StageEvidence:inspect2094StageReadonly(),
   c996LeaseCorrelation:inspect996LeaseCorrelation(),
-  c1501LeaseCorrelation:inspect1501LeaseCorrelation(),
+  c1501LeaseCorrelation,
    c1841RecoveryCheckpoint:inspect1841LeaseCorrelation(),
   w052821RecoveryCas:inspectW052821RecoveryCasReadonly(),
   observedHttpHostRoster:readObservedProviderHosts(),
   marketParquetTaskSource:inspectMarketParquetTask(),
   w03PaidPrivate:inspectW03PaidPrivateReadonly(),
   http32TwoHostCheckpoints:inspectHttp32TwoHostCheckpoints(),
-  c1501Backlog:inspect1501BacklogReadonly(),
+  c1501Backlog:inspect1501BacklogReadonly({correlationResult:c1501LeaseCorrelation}),
   targetEndpointStatus:readTargetEndpointStatus(),
   ...(Array.isArray(ctx.runnerJobRefs)?
    {runnerJobHistory:inspectRunnerJobHistory(ctx.runnerJobRefs)}:{})}:base;
