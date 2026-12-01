@@ -6,7 +6,7 @@ import {independentCasFiles} from '../tools/independent-cas-bundle-verifier.mjs'
 import {classifyPreflightOutcome,validateResult,postOnceOrReconcile} from '../tools/independent-cas-refresh-preflight-report.mjs';
 const good=()=>({schema:'ZGMINI_INDEPENDENT_CAS_INSTALL_V1',approved:true,scope:'OPERATOR_WATCHDOG_CAS_READONLY_WITH_ONE_GUARDIAN_ROTATION',sourceSha:'a'.repeat(40),preimageManifestSha256:'b'.repeat(64),preimageSourceSha256:'c'.repeat(64),receiptPathAclSha256:'d'.repeat(64),requestId:'12345678-1234-4234-8234-123456789abc',files:Object.fromEntries(installSourceFiles.map(p=>[p,'e'.repeat(64)]))});
 test('ready preimage digests reuse the exact manifest and Watchdog byte snapshots',()=>{
- const manifestBytes=Buffer.from('{"sha256":"placeholder"}\\n');
+ const manifestBytes=Buffer.from('{"sha256":"placeholder"}\n');
  const watchdogBytes=Buffer.from('watchdog-source');
  const manifest={sha256:digest(watchdogBytes)};
  const result=summarizeReadyPreimageDigests(manifestBytes,watchdogBytes,manifest);
