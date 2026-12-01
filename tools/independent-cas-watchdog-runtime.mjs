@@ -444,8 +444,6 @@ export async function pollIndependentController({installed,run=execFileSync,plat
      const maintenancePin=verifyIndependentRuntimeManifest({installed,kind:'maintenance',root:maintenance});
      const manifest=maintenancePin.manifest;
      verifyInstalledExecutionFiles(maintenance,manifest.files,['tools/maintenance-agent.mjs','tools/maintenance-contract.mjs','tools/update.mjs','tools/maintenance-lock.mjs','tools/source-bundle-register.mjs','tools/maintenance-apply.mjs','tools/maintenance-ancestry.vbs']);
-     if(!maintenancePin.bytes.equals(verifyIndependentRuntimeManifest({installed,kind:'maintenance',root:maintenance}).bytes))
-      throw Error('INDEPENDENT_RUNTIME_MANIFEST_CHANGED');
      verifyInstalledExecutionFiles(maintenance,manifest.files,['tools/maintenance-agent.mjs','tools/maintenance-contract.mjs','tools/update.mjs','tools/maintenance-lock.mjs','tools/source-bundle-register.mjs','tools/maintenance-apply.mjs','tools/maintenance-ancestry.vbs']);
      if(!maintenancePin.bytes.equals(verifyIndependentRuntimeManifest({installed,kind:'maintenance',root:maintenance}).bytes))
       throw Error('INDEPENDENT_RUNTIME_MANIFEST_CHANGED');
