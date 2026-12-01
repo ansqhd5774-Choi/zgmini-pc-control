@@ -139,7 +139,7 @@ export function auditIndependentCasImportClosure({entry,files,readSource}={}){
     return deny('IMPORT_AUDIT_DYNAMIC_IMPORT_REVIEW',file);
    // Multiline import/export declarations are common. A line-only matcher
    // silently omits them, incorrectly claiming a complete dependency graph.
-   const specifiers=[...source.matchAll(/\b(?:import|export)\s+(?:(?:\{[^}]*\}|\*\s+as\s+\w+|[\w$]+(?:\s*,\s*\{[^}]*\})?)\s+from\s*)?['"]([^'"]+)['"]/g)].map(m=>m[1]);
+   const specifiers=[...source.matchAll(/\b(?:import|export)\s+(?:(?:\{[^}]*\}|\*(?:\s+as\s+\w+)?|[\w$]+(?:\s*,\s*(?:\{[^}]*\}|\*\s+as\s+\w+))?)\s+from\s*)?['"]([^'"]+)['"]/g)].map(m=>m[1]);
    for(const specifier of specifiers){
     if(!specifier.startsWith('.'))continue;
     const dependency=path.posix.normalize(path.posix.join(path.posix.dirname(file),specifier));
