@@ -4179,3 +4179,11 @@ test('historical backlog probe is explicit and operating-only',()=>{
  const h=event('handoff');const hr=JSON.parse(h.issue.body);hr.probe=raw.probe;h.issue.body=JSON.stringify(hr);
  assert.throws(()=>authenticateProcess(h,env,'handoff'),/REQUEST_SCOPE_INVALID/);
 });
+
+test('Controller B receiver readback is explicit and operating-only',()=>{
+ const e=event('operating');const raw=JSON.parse(e.issue.body);raw.probe='ci-controller-b-receiver-readonly';e.issue.body=JSON.stringify(raw);
+ assert.equal(authenticateProcess(e,env,'operating').ciControllerBReceiverReadonly,true);
+ assert.equal(authenticateProcess(event('operating'),env,'operating').ciControllerBReceiverReadonly,undefined);
+ const h=event('handoff');const hr=JSON.parse(h.issue.body);hr.probe=raw.probe;h.issue.body=JSON.stringify(hr);
+ assert.throws(()=>authenticateProcess(h,env,'handoff'),/REQUEST_SCOPE_INVALID/);
+});
