@@ -615,7 +615,7 @@ test('controller approval proof reads real Git commit tree and blob objects',asy
 });
 
 test('historical public A approvals retain exact approved Git bytes',async t=>{
- const {verifySelectiveControllerApproval,prepareApprovedControllerEvidence,decodeControllerProofEvidence}=await import('../tools/public-controller-tree-proof.mjs');
+ const {verifySelectiveControllerApproval,prepareApprovedControllerEvidence,decodeControllerProofEvidence,approvedEvidenceFromCli}=await import('../tools/public-controller-tree-proof.mjs');
  // Frozen historical compatibility evidence, not an execution allowlist.
  const mainSha='b127da6102806ceaed2e5aa7d3490f6323b80420';
  const rows=[
@@ -628,7 +628,7 @@ test('historical public A approvals retain exact approved Git bytes',async t=>{
  [4936,'0323d47515b6be1687f3b93084461bd095554320','440ee1917883a4d46e372714fc2f9753ca40eca9'],
  [5079,'d3cdc35afaf0d741b51ff29e7890b2a2372372a6','3487002c904f6cb86287b36f0baf5b955f0b40db']];
  const git=args=>execFileSync('git',['--no-replace-objects',...args],{cwd:new URL('../',import.meta.url),windowsHide:true,maxBuffer:8*1024*1024,timeout:15000});
- for(const [number,sourceSha,merge_commit_sha] of rows)await t.test('approval '+number+' '+sourceSha.slice(0,8),()=>{
+ for(const [number,sourceSha,merge_commit_sha] of rows)await t.test('approval '+number+' '+sourceSha.slice(0,8),async()=>{
   // Selective branch objects need not be reachable from Main. Absence is
   // reported explicitly; never count absent objects as verified.
   const pr={number,merged:true,merge_commit_sha,base:{ref:'main',repo:{full_name:'ansqhd5774-Choi/zgmini-pc-control'}}};
@@ -643,6 +643,21 @@ test('historical public A approvals retain exact approved Git bytes',async t=>{
   const prepared=prepareApprovedControllerEvidence({sourceSha,mainSha,git,pr});
   assert.equal(prepared.executionAuthorized,false);
   assert.equal(prepared.operationalWrites,0);
+  if(number===4260){
+   const repo='repos/ansqhd5774-Choi/zgmini-pc-control',calls=[];
+   const run=(command,args,options)=>{
+    calls.push(command);
+    if(command==='git')return execFileSync('git',args,{...options,cwd:new URL('../',import.meta.url)});
+    const route=args.at(-1);
+    if(route===repo+'/branches/main')return Buffer.from(JSON.stringify({name:'main',commit:{sha:mainSha}}));
+    if(route===repo+'/pulls/'+number)return Buffer.from(JSON.stringify({...pr,base:{...pr.base,repo:{...pr.base.repo,id:1442936296,owner:{id:327938088}}}}));
+    throw Error('UNEXPECTED_GH_ROUTE');
+   };
+   const observed=await approvedEvidenceFromCli(['--source-sha',sourceSha],{run});
+   assert.equal(observed.sha256,prepared.sha256);
+   assert.deepEqual(calls.filter(x=>x==='gh'),['gh','gh']);
+   assert.equal(observed.executionAuthorized,false);
+  }
   assert.deepEqual(decodeControllerProofEvidence({bytes:prepared.bytes,expectedSha256:prepared.sha256,expectedSourceSha:sourceSha}),{...result,proof:{...result.proof,files:{...result.proof.files}}});
   assert.throws(()=>prepareApprovedControllerEvidence({sourceSha,mainSha,git,pr:{...pr,merged:false}}),/SELECTIVE_APPROVAL_PROOF/);
   t.diagnostic('verified '+sourceSha+' tree files='+Object.keys(result.proof.files).length+' approved changes='+manifest.allowFiles.length);
@@ -699,4 +714,19 @@ test('authenticated evidence reader rejects wrong repository or missing immutabl
  await assert.rejects(readApprovedControllerEvidence({sourceSha,getJson,git}),/APPROVED_SOURCE_REPOSITORY/);
  assert.deepEqual(seen,[base+'/branches/main',base+'/pulls/42']);
  await assert.rejects(readApprovedControllerEvidence({sourceSha,getJson,git:()=>Buffer.from('wrong')}),/APPROVED_SOURCE_LOCAL_MAIN/);
+});
+
+test('approved proof CLI uses only fixed GET and immutable Git reads',async()=>{
+ const {approvedEvidenceFromCli}=await import('../tools/public-controller-tree-proof.mjs');
+ const sourceSha='a'.repeat(40),mainSha='b'.repeat(40),calls=[];
+ const run=(exe,args,options)=>{
+  calls.push([exe,args]);assert.equal(options.env.GIT_NO_REPLACE_OBJECTS,'1');
+  assert.equal(options.env.GH_PROMPT_DISABLED,'1');assert.equal(options.timeout,15000);
+  if(exe==='gh')return Buffer.from(JSON.stringify({name:'main',commit:{sha:mainSha}}));
+  return Buffer.from('wrong');
+ };
+ await assert.rejects(approvedEvidenceFromCli(['--source-sha',sourceSha],{run}),/APPROVED_SOURCE_LOCAL_MAIN/);
+ assert.deepEqual(calls,[['gh',['api','--hostname','github.com','--method','GET','repos/ansqhd5774-Choi/zgmini-pc-control/branches/main']],['git',['--no-replace-objects','rev-parse','--verify',mainSha+'^{commit}']]]);
+ await assert.rejects(approvedEvidenceFromCli(['--source-sha','--help'],{run}),/APPROVED_SOURCE_USAGE/);
+ assert.equal(calls.length,2);
 });

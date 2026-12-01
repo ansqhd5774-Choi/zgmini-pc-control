@@ -3,6 +3,8 @@
 // Never use host.json as the source of expected hashes or authorize execution here.
 import {createHash} from 'node:crypto';
 import fs from 'node:fs';
+import {execFileSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
 import path from 'node:path';
 import {INSTALLABLE_FILES,deployableControllerTreePaths,manifestFingerprint,validateControllerSelectivePin,prepareControllerUpdateRequest,validateUpdateRequest,validateControllerOnlyInstallDelta,CONTROL_ACTOR} from './maintenance-contract.mjs';
 const sha40=/^[a-f0-9]{40}$/;
@@ -265,4 +267,26 @@ export async function readApprovedControllerEvidence({sourceSha,getJson,git}={})
  if(pr?.number!==number||pr?.base?.repo?.id!==1442936296||pr?.base?.repo?.owner?.id!==327938088)
   throw Error('APPROVED_SOURCE_REPOSITORY');
  return prepareApprovedControllerEvidence({sourceSha,mainSha,git,pr});
+}
+
+// Read-only executable adapter. Run only from a trusted source checkout,
+// with the existing authenticated gh session. No candidate code is imported.
+export async function approvedEvidenceFromCli(args,{cwd=process.cwd(),run=execFileSync}={}){
+ if(!Array.isArray(args)||args.length!==2||args[0]!=='--source-sha'||!sha40.test(args[1]??''))
+  throw Error('APPROVED_SOURCE_USAGE');
+ const env={...process.env,GIT_NO_REPLACE_OBJECTS:'1',GIT_TERMINAL_PROMPT:'0',GH_PROMPT_DISABLED:'1'};
+ const options={cwd,env,windowsHide:true,timeout:15000,maxBuffer:8*1024*1024};
+ const git=args=>run('git',['--no-replace-objects',...args],options);
+ const getJson=async route=>JSON.parse(run('gh',['api','--hostname','github.com','--method','GET',route],options).toString('utf8'));
+ return readApprovedControllerEvidence({sourceSha:args[1],git,getJson});
+}
+
+if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
+ try{
+  const result=await approvedEvidenceFromCli(process.argv.slice(2));
+  process.stdout.write(result.bytes);
+ }catch(error){
+  process.stderr.write(JSON.stringify({status:'BLOCKED',code:/^[A-Z0-9_]{1,100}$/.test(error?.message??'')?error.message:'APPROVED_SOURCE_READ_FAILED'})+'\n');
+  process.exitCode=1;
+ }
 }
