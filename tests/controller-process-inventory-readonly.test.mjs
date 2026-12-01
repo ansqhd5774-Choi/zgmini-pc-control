@@ -128,3 +128,26 @@ test('independent Controller A dispatcher routes process and service probes sepa
  assert.equal(processResult.code,'PROCESS_INVENTORY_COLLECTED');
  assert.equal(serviceResult.code,'SERVICE_TASK_INVENTORY_COLLECTED');
 });
+
+
+test('repeated overflow events stop and clean up only once',async()=>{
+ let kills=0,destroys=0;
+ const result=await runFixedPowerShell('fixed',{
+  platform:'win32',systemRoot:'C:\\Windows',maxOutputBytes:1024,
+  spawnImpl:()=>{
+   const child=new EventEmitter();
+   child.stdout=new EventEmitter();
+   child.stdout.destroy=()=>{destroys++;};
+   child.kill=()=>{kills++;return false;};
+   queueMicrotask(()=>{
+    child.stdout.emit('data',Buffer.alloc(1025));
+    child.stdout.emit('data',Buffer.alloc(1025));
+    child.emit('close',1,null);
+   });
+   return child;
+  }
+ });
+ assert.deepEqual(result,{status:'STATE_UNKNOWN',code:'POWERSHELL_OUTPUT_LIMIT'});
+ assert.equal(kills,1);
+ assert.equal(destroys,1);
+});
