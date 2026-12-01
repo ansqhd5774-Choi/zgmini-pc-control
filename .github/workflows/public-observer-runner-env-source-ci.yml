@@ -8,6 +8,7 @@ on:
       - 'tests/public-pc-failure-observe.test.mjs'
       - '.github/workflows/public-writer-b-run-observation.yml'
       - '.github/workflows/public-pc-failure-run-observation.yml'
+      - '.github/workflows/public-observer-runner-env-source-ci.yml'
 permissions:
   contents: read
 jobs:
