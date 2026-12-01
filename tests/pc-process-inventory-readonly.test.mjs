@@ -4311,3 +4311,32 @@ test('HTTP readback accepts complete roster PASS, preserves provider errors and 
   assert.equal(incomplete.code,'HTTP_PROVIDER_STATUS_PARTIAL');
  }
 });
+
+// #5186: original receipt proof is fixed and returns only non-sensitive status.
+import {project5186IndependentReceipt} from '../tools/pc-process-inventory-readonly.mjs';
+test('5186 receipt proof admits only the fixed operating probe',()=>{
+ const e=event(),raw=JSON.parse(e.issue.body);
+ const scoped={...e,issue:{...e.issue,body:JSON.stringify({...raw,probe:'independent-5186-receipt-readonly'})}};
+ assert.equal(authenticateProcess(scoped,env,'operating').independent5186ReceiptReadonly,true);
+ const handoff=event('handoff');
+ handoff.issue.body=JSON.stringify({...JSON.parse(handoff.issue.body),probe:'independent-5186-receipt-readonly'});
+ assert.throws(()=>authenticateProcess(handoff,env,'handoff'));
+ assert.throws(()=>authenticateProcess({...scoped,issue:{...scoped.issue,body:JSON.stringify({...JSON.parse(scoped.issue.body),receiptPath:'arbitrary'})}},env,'operating'));
+});
+test('5186 receipt proof binds original bytes and terminal PASS without raw disclosure',()=>{
+ const original='{"schema":"ZGMINI_PC_JOB_V1","requestId":"pc-health-a2e51f90-6c34-4a82-9b17-3d05f82c614e","chatId":"provider-health-audit-20261202","operation":"source-inventory-runtime-readonly","sourceRepository":"ansqhd5774-Choi/zgmini","sourceBranch":"main","sourceSha":"d08933c466732867ebd81ac1929969366beb9133"}';
+ const receipt={schema:'ZGMINI_INDEPENDENT_JOB_RECEIPT_V1',issueNumber:5186,grade:'A',
+  bodyDigest:createHash('sha256').update(original).digest('hex'),status:'PASS',
+  code:'SOURCE_INVENTORY_STORED_READONLY',executionRoute:'INDEPENDENT_WATCHDOG',resumeAllowed:false,
+  reportPublished:true,at:'2026-12-01T16:04:35Z',secret:'MUST_NOT_APPEAR'};
+ const result=project5186IndependentReceipt(receipt);
+ assert.equal(result.status,'PASS');
+ assert.equal(result.requestIdentityVerified,true);
+ assert.equal(result.executionAuthorized,false);
+ assert.equal(result.operationalWrites,0);
+ assert.doesNotMatch(JSON.stringify(result),/MUST_NOT_APPEAR|bodyDigest|SOURCE_INVENTORY_STORED_READONLY/);
+ for(const change of [{issueNumber:5187},{bodyDigest:'0'.repeat(64)},{grade:'B'},{status:'RUNNING'},
+  {status:'UNKNOWN'},{code:'OTHER'},{reportPublished:false},{resumeAllowed:true},{executionRoute:'OTHER'}]){
+  assert.equal(project5186IndependentReceipt({...receipt,...change}).status,'STATE_UNKNOWN');
+ }
+});
