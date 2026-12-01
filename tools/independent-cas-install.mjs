@@ -12,6 +12,7 @@ import {acquireMaintenanceLock,maintenanceLockStatus} from './maintenance-lock.m
 import {protection} from './install-runner-watchdog.mjs';
 import {requireCurrentProtection} from '../watchdog-b/upgrade.mjs';
 import {observeInstalledControllerRecovery4938} from './maintenance-recovery.mjs';
+import {inspectInstalledBytes} from './independent-cas-installed-bytes.mjs';
 const repo=path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const home='E:/ZGmini/automation/pc-watchdog',control='E:/ZGmini/automation/pc-control';
 const maint='E:/ZGmini/automation/pc-maintenance',receipts=home+'/independent-cas-receipts';
@@ -179,6 +180,31 @@ function readExternalRuntimeManifestPins(){
  const maintenanceManifest=inspectReadOnlyFile(maint+'/MAINTENANCE_INSTALL.json');
  need(controller.status==='READ'&&maintenanceManifest.status==='READ','INSTALL_EXTERNAL_RUNTIME_MANIFEST_UNAVAILABLE');
  return summarizeExternalRuntimeManifestPins({controllerBytes:controller.bytes,maintenanceBytes:maintenanceManifest.bytes});
+}
+// Current refresh preflight executes from the event-pinned checkout, not the
+// installed Watchdog. This is evidence only and never a claim inventory or
+// an installation grant. A failed observation does not invalidate unrelated
+// Watchdog bundle preimage evidence.
+function observeMaintenanceTransitionMarkers(){
+ return independentCasTransitionMarkers.filter(({file})=>{
+  try{fs.lstatSync(file);return true;}catch(error){if(error?.code==='ENOENT')return false;throw error;}
+ }).map(({id})=>id);
+}
+export function collectMaintenancePreimage({pins,
+ inspect=()=>inspectInstalledBytes({root:maint,startup:path.join(process.env.APPDATA??'',
+  'Microsoft/Windows/Start Menu/Programs/Startup/ZGMINI_PC_MAINTENANCE.vbs'),includeRuntimeHashes:true}),
+ readPins=readExternalRuntimeManifestPins,readMarkers=observeMaintenanceTransitionMarkers}={}){
+ const unavailable=()=>({status:'UNVERIFIED'});
+ try{
+  const before=readMarkers(),first=inspect(),second=inspect(),after=readMarkers(),latest=readPins();
+  if(first.maintenanceFilesVerified!==true||first.startupHashVerified!==true||
+     !first.runtimeSha256||JSON.stringify(first)!==JSON.stringify(second)||
+     JSON.stringify(before)!==JSON.stringify(after)||
+     first.sourceSha!==pins?.maintenance?.sourceSha||first.manifestSha256!==pins?.maintenance?.sha256||
+     JSON.stringify(pins)!==JSON.stringify(latest))return unavailable();
+  return {status:'VERIFIED',sourceSha:first.sourceSha,manifestSha256:first.manifestSha256,
+   startupSha256:first.startupSha256,runtimeSha256:first.runtimeSha256,activeMarkers:before};
+ }catch{return unavailable();}
 }
 function inspectReadOnlyFile(file){
  try{
@@ -437,11 +463,14 @@ export async function main(args=process.argv.slice(2),candidateEvidence={}){
    const finalState=readRefreshPreimage();
    need(finalState.manifestSha256===state.manifestSha256&&finalState.sourceSha256===state.sourceSha256,'INSTALL_PREIMAGE_DRIFT');
   }
+  const externalRuntimeManifestPins=readExternalRuntimeManifestPins();
+  const maintenancePreimage=current?collectMaintenancePreimage({pins:externalRuntimeManifestPins}):undefined;
   return {status:'UPGRADE_PREPARED',mode:current?'REFRESH_19_TO_19_CAS':refresh?'UPGRADE_16_TO_19_CAS_WITH_WRITER_A':writer?'UPGRADE_11_TO_16_WRITER_A':'UPGRADE_10_TO_11',
    receiptPathAclSha256:acl.sha256,
    preimageManifestSha256:state.manifestSha256,preimageSourceSha256:state.sourceSha256,
    preimageBundleManifestSha256:preimage.manifestSha256,preimageBundleFiles:preimage.files,
-   externalRuntimeManifestPins:readExternalRuntimeManifestPins(),
+   externalRuntimeManifestPins,
+   ...(current?{maintenancePreimage}:{}),
    installedModuleCount:files.length,
    expectedRunnerName:preflightContext?.runnerName??null,
    preflightRequestId:preflightContext?.requestId??null,
