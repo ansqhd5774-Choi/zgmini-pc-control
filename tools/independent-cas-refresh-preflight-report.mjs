@@ -3,7 +3,8 @@ import fs from 'node:fs';
 import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {independentCasFiles} from './independent-cas-bundle-verifier.mjs';
-import {installSourceFiles,independentCasTransitionMarkers} from './independent-cas-install.mjs';
+import {installSourceFiles,independentCasTransitionMarkers,currentWriterCasFiles} from './independent-cas-install.mjs';
+import {validIndependentRuntimeManifestPins} from './independent-cas-watchdog-runtime.mjs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
@@ -139,11 +140,11 @@ export function validateResult(result,request,event){
  }
  const keys=['status','mode','receiptPathAclSha256','preimageManifestSha256','preimageSourceSha256',
   'preimageBundleManifestSha256','preimageBundleFiles','installedModuleCount','expectedRunnerName',
-  'preflightRequestId','preflightIssueNumber','sourceSha','expectedNewModules','newModulePresent','aclWrites'];
- if(!exact(result,keys)||result.status!=='UPGRADE_PREPARED'||result.mode!=='UPGRADE_16_TO_16_WRITER_A'||
+  'preflightRequestId','preflightIssueNumber','sourceSha','expectedNewModules','newModulePresent','aclWrites','externalRuntimeManifestPins'];
+ if(!exact(result,keys)||result.status!=='UPGRADE_PREPARED'||result.mode!=='UPGRADE_16_TO_19_CAS_WITH_WRITER_A'||
   result.installedModuleCount!==16||!allowedOperatingRunner(result.expectedRunnerName)||
   result.preflightRequestId!==request.requestId||result.preflightIssueNumber!==event.issue.number||
-  !Array.isArray(result.expectedNewModules)||result.expectedNewModules.length!==0||
+  !Array.isArray(result.expectedNewModules)||JSON.stringify(result.expectedNewModules)!==JSON.stringify(independentCasFiles.filter(p=>!currentWriterCasFiles.includes(p)))||
   result.newModulePresent!==false||result.aclWrites!==0||
   !/^[a-f0-9]{64}$/.test(result.receiptPathAclSha256??'')||
   !/^[a-f0-9]{64}$/.test(result.preimageManifestSha256??'')||
@@ -151,8 +152,9 @@ export function validateResult(result,request,event){
   !/^[a-f0-9]{64}$/.test(result.preimageBundleManifestSha256??'')||
   !/^[a-f0-9]{40}$/.test(result.sourceSha??'')||
   !result.preimageBundleFiles||typeof result.preimageBundleFiles!=='object'||
-  Array.isArray(result.preimageBundleFiles)||Object.keys(result.preimageBundleFiles).length!==16||
-  !independentCasFiles.every(p=>/^[a-f0-9]{64}$/.test(result.preimageBundleFiles[p]??'')))
+  Array.isArray(result.preimageBundleFiles)||Object.keys(result.preimageBundleFiles).length!==currentWriterCasFiles.length||
+  !currentWriterCasFiles.every(p=>/^[a-f0-9]{64}$/.test(result.preimageBundleFiles[p]??''))||
+  !validIndependentRuntimeManifestPins(result.externalRuntimeManifestPins))
   fail('REFRESH_PREFLIGHT_RESULT_INVALID');
  return result;
 }
@@ -245,10 +247,11 @@ async function main(){
    preimageBundleManifestSha256:checked.preimageBundleManifestSha256,
    receiptPathAclSha256:checked.receiptPathAclSha256,
    preimageBundleFiles:checked.preimageBundleFiles,sourceFileHashes,
-   installedModuleCount:16,expectedNewModules:[],newModulePresent:false,aclWrites:0,
+   installedModuleCount:16,expectedNewModules:checked.expectedNewModules,newModulePresent:false,aclWrites:0,
+   externalRuntimeManifestPins:checked.externalRuntimeManifestPins,
    executionAuthorized:false,installationAuthorized:false
   };
-  body=[marker,'Independent operational Runner 16-module refresh preflight — READ ONLY',
+  body=[marker,'Independent operational Runner 16-to-19 CAS preflight — READ ONLY',
    'This receipt grants no install or Writer authorization.','```json',JSON.stringify(safe,null,2),'```'].join(String.fromCharCode(10));
  }else{
   safe={schema:'ZGMINI_INDEPENDENT_CAS_REFRESH_PREFLIGHT_V1',
