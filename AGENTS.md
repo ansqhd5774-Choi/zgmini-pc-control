@@ -112,3 +112,7 @@ Candidate/Standing Policy 추가 승인·15분 Preflight·중복 classifier·전
 ## Controller 작업의 재사용 진입점
 
 Controller 설치·갱신·새 operation 작업은 [운영·갱신 재사용 절차](docs/operations/controller-operation-runbook.md)에서 시작한다. 기존 Manifest/요청 도구·완료된 실PC 증거를 재사용하고 실제 변경분만 검사한다. 매번 과거 이슈에서 생성 구조를 재조사하거나 완료된 공통 설치를 새 미완료 단계로 만들지 않는다. 이 문서 연결은 새 승인·전역 Gate가 아니다.
+
+## 2026-12-01 GitHub DNS 제한 환경의 회귀 검증 (#5064)
+
+GitHub 직접 접속이 DNS 제한으로 실패한 동일 실행 환경에서는 기존 인증 GitHub 연결 API를 첫 소스 확보 경로로 사용한다. 환경 변경 또는 직접 접속이 실제로 필요한 새 증거가 없는 한 git clone/fetch 및 직접 HTTPS 실패를 반복하지 않는다. 정확한 commit SHA의 소스·테스트·필요 의존성을 확보하여 로컬 Node.js로 검증하고, 불가능한 범위만 기존 Runner/CI로 분리한다. 상세는 [무료 대체 실행 절차](docs/FREE_TOOL_FALLBACK_RUNBOOK.md)를 따른다. 새 승인·Runner·Workflow·사전검사 Gate를 만들지 않는다.
