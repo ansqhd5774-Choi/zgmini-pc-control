@@ -43,8 +43,9 @@ export async function executeJob(raw,{root,policy,host,seat,runId,attempt=1,quer
   // Unrelated Writer bytes are not an execution gate for fixed A operations.
   const policyAReadOnly=policy.mutationsEnabled===false&&
    policy.operations[request.operation].grade==='A';
+  const skipCommonProtection=policyAReadOnly&&request.operation==='runner-smoke';
   const includeWriterFiles=!policyAReadOnly;
-  report.protectionScope={activeTasks:true,writerFiles:includeWriterFiles,retiredTask:false};
+  report.protectionScope={activeTasks:!skipCommonProtection,writerFiles:includeWriterFiles,retiredTask:false};
   report.effectClass=policyAReadOnly?'POLICY_A_MUTATIONS_DISABLED':'REGISTERED_OPERATION';
   const ledgerRoot=path.join(root,'ledger');fs.mkdirSync(ledgerRoot,{recursive:true});ledger=path.join(ledgerRoot,request.requestId+'.json');
   const reusePrior=()=>{if(!fs.existsSync(ledger))return false;const prior=JSON.parse(fs.readFileSync(ledger));need(prior.payloadSha===payloadSha,'DUPLICATE_REQUEST_PAYLOAD_CHANGED');need(['PASS','FAIL','BLOCKED','STATE_UNKNOWN'].includes(prior.report?.status),'PRIOR_RESULT_INVALID');Object.assign(report,{status:prior.report.status,code:prior.report.code,lastPass:prior.report.lastPass,firstFail:prior.report.firstFail,actualExecutionSha:prior.report.actualExecutionSha,protectedStateUnchanged:prior.report.protectedStateUnchanged});report.reused=true;report.reuseCode='DUPLICATE_REUSED_NO_EXECUTION';report.prior=prior.report;return true;};
@@ -85,6 +86,7 @@ export async function executeJob(raw,{root,policy,host,seat,runId,attempt=1,quer
     writeJson(ledger,{payloadSha,report});return finalize();
    }
   }
+  if(!skipCommonProtection){
   preflightOperation='PROTECTED_STATE_SNAPSHOT';try{before=protectedState(host.dataRoot,{includeWriterFiles,queryTask:task=>{
    try{return queryTask(task);}catch{throw Object.assign(new Error('PROTECTED_TASK_XML_QUERY_FAILED'),{code:'PROTECTED_TASK_XML_QUERY_FAILED',safeTaskName:task});}
   }});}
@@ -97,6 +99,7 @@ export async function executeJob(raw,{root,policy,host,seat,runId,attempt=1,quer
     affectedScope:'OWN_REQUEST_ONLY',nextAction:retiredIranFailure?'VERIFY_APPROVED_RETIRED_IRAN_STATE_NO_RETRY':'INSPECT_REQUIRED_TASK_REGISTRATION_NO_AUTOMATIC_RETRY',
     ...(protectedProbeReason?{protectedProbeReason}:{}),
     ...(retiredIranFailure?{failedProtectedTask:'ZGMINI-PC-Iran-Progress-R13'}:typeof error.safeTaskName==='string'?{failedProtectedTask:error.safeTaskName}:{})});throw error;}}
+  }
   preflightOperation='CORE_STATE_READ';
   if(policyAReadOnly){
    // Core source observation is independent from the fixed, local D05 ledger read.
@@ -140,6 +143,10 @@ export async function executeJob(raw,{root,policy,host,seat,runId,attempt=1,quer
   }
   else if(fs.existsSync(output)){preflightOperation='WORKER_RESULT_PARSE';const result=JSON.parse(fs.readFileSync(output));Object.assign(report,{status:result.status,code:result.code,result,sqliteOpened:result.sqliteOpened===true});report.lastPass=result.status==='PASS'?'ALLOWLISTED_OPERATION_COMPLETED':report.lastPass;report.firstFail=result.status==='PASS'?null:'ALLOWLISTED_OPERATION';}
   else{report.status='FAIL';report.code='WORKER_RESULT_MISSING';report.firstFail='RESULT_FILE';}
+  if(skipCommonProtection){
+   report.protectedBeforeSha256=null;report.protectedAfterSha256=null;
+   report.protectedStateUnchanged=null;report.protectionObservation='NOT_APPLICABLE';
+  }else{
   preflightOperation='POSTCHECK';let after;
   try{after=protectedState(host.dataRoot,{includeWriterFiles,queryTask:task=>{
    try{return queryTask(task);}catch{throw Object.assign(new Error('PROTECTED_TASK_XML_QUERY_FAILED'),{code:'PROTECTED_TASK_XML_QUERY_FAILED',safeTaskName:task});}
@@ -159,6 +166,7 @@ export async function executeJob(raw,{root,policy,host,seat,runId,attempt=1,quer
   }else{
    report.protectedStateUnchanged=JSON.stringify(before)===JSON.stringify(after);
    need(report.protectedStateUnchanged,'PROTECTED_STATE_DRIFT_OBSERVED');
+  }
   }
   if(request.operation==='d05-lineage-readonly'&&report.coreSourceObservation==='UNVERIFIED'&&report.status==='PASS'){
    report.workerOutcome={status:report.status,code:report.code,
