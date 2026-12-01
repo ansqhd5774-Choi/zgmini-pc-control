@@ -241,6 +241,29 @@ export function classifyIndependentReceiptReview(issue,comments){
   reviewReason:['UNKNOWN','STATE_UNKNOWN'].includes(status)?'RECONCILE_ORIGINAL_LEDGER_NO_REPLAY':
    status==='BLOCKED'?'VERIFY_ORIGINAL_BLOCKER':status==='PASS'?'VERIFY_FULL_OBJECTIVE_EVIDENCE':'REVIEW_ORIGINAL_REQUEST'};
 }
+// Advisory publication state only; artifact and runtime verification are separate.
+const PC_REVIEW_TITLES=new Set(['pc-job','pc-process-inventory-readonly','pc-host-inventory-readonly']);
+export function classifyPcReceiptReview(issue,comments){
+ const base={completion:'NOT_ASSESSED',executionAuthorized:false,closeAuthorized:false};
+ if(!PC_REVIEW_TITLES.has(issue?.title)||issue?.user?.id!==OWNER||issue.user.login!=='ansqhd5774-Choi')
+  return {...base,receiptState:'OUTSIDE_SCOPE'};
+ if(!Array.isArray(comments))return {...base,receiptState:'COMMENT_INVENTORY_UNVERIFIED'};
+ const marker=issue.title==='pc-job'?/^<!-- zgmini-pc-result:([0-9]{1,20}):([1-9][0-9]{0,2}):([1-6]) -->$/:
+  issue.title==='pc-process-inventory-readonly'?/^<!-- zgmini-pc-process:([0-9]{1,20}):operating -->$/:
+  /^<!-- zgmini-pc-inventory:([0-9]{1,20}):operating -->$/;
+ const matches=comments.filter(c=>c.user?.id===41898282&&c.user.login==='github-actions[bot]'&&
+  typeof c.body==='string'&&marker.test(c.body.split('\n')[0]));
+ if(matches.length!==1)return {...base,receiptState:matches.length?'MULTIPLE_RECEIPTS_REVIEW':'NO_MATCHING_PUBLIC_RECEIPT'};
+ const lines=matches[0].body.split('\n'),run=lines[0].match(marker)[1];
+ const status=(issue.title==='pc-job'?lines[1]?.match(/^\*\*(PASS|FAIL|BLOCKED|UNKNOWN|STATE_UNKNOWN|PARTIAL) — [A-Z0-9_]+\*\*$/):
+  lines[1]?.match(/^(?:Process inventory operating|READONLY HOST INVENTORY operating): (PASS|FAIL|BLOCKED|UNKNOWN|STATE_UNKNOWN|PARTIAL) \/ [A-Z0-9_]+;/))?.[1];
+ if(!status)return {...base,receiptState:'PUBLIC_RECEIPT_UNVERIFIED'};
+ const summary=issue.title==='pc-job'&&lines.slice(2,5).some(l=>l.startsWith('**전송 범위: SUMMARY_ONLY'));
+ return {...base,receiptState:summary?'PUBLIC_SUMMARY_ONLY':'PUBLIC_'+status,
+  runId:run,reviewReason:summary?'VERIFY_FULL_OBJECTIVE_EVIDENCE':
+   ['UNKNOWN','STATE_UNKNOWN'].includes(status)?'RECONCILE_ORIGINAL_LEDGER_NO_REPLAY':
+   status==='PASS'?'VERIFY_FULL_OBJECTIVE_EVIDENCE':'REVIEW_ORIGINAL_REQUEST'};
+}
 // Read-only inventory; never infer completion from an open Issue or its title.
 export async function auditOpenLifecycle(api){
  const readPages=async resource=>{
@@ -268,14 +291,14 @@ export async function auditOpenLifecycle(api){
   const machine=typeof request?.schema==='string'&&request.schema.startsWith('ZGMINI_')&&
    typeof request.requestId==='string'&&request.requestId.length>0&&typeof request.operation==='string';
   const row={number:i.number,kind:machine?'MACHINE_REQUEST_CANDIDATE':'GENERAL_ISSUE',completion:'NOT_ASSESSED'};
-  if(machine&&i.title==='pc-independent-job'){
+  if(machine&&(i.title==='pc-independent-job'||PC_REVIEW_TITLES.has(i.title))){
    let comments=[];let complete=false;
    try{for(let page=1;page<=20;page++){
     const batch=await api('issues/'+i.number+'/comments?per_page=100&page='+page);
     if(!Array.isArray(batch)||batch.length>100)break;
     comments.push(...batch);if(batch.length<100){complete=true;break;}
    }}catch{}
-   Object.assign(row,classifyIndependentReceiptReview(i,complete?comments:null));
+   Object.assign(row,(i.title==='pc-independent-job'?classifyIndependentReceiptReview:classifyPcReceiptReview)(i,complete?comments:null));
   }
   issues.push(row);
  }
