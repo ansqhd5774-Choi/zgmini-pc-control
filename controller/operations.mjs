@@ -416,7 +416,7 @@ export async function runOperation(request,context){
   // Admission already passed; a momentary RAM dip before the R6 worker
   // must use the same bounded policy recheck, not an immediate one-shot denial.
   const minimumFreeMiB=policy.operations[request.operation].minimumFreeMiB??policy.minimumFreeMiBForHeavy;
-  const memoryRecheck=await waitForMemoryAdmission({minimumFreeMiB,timeoutMs:9000,intervalMs:1500});
+  const memoryRecheck=await waitForMemoryAdmission({minimumFreeMiB,timeoutMs:0,intervalMs:1500});
   if(!memoryRecheck.admitted)return {status:'BLOCKED',code:'RESOURCE_WAIT_MEMORY',
     candidateExecuted:false,sqliteOpened:false,providerCalls:0,d1Writes:0,memoryRecheck};
   return inspectEmploymentR6Candidate(request,{host,workspace});
@@ -445,7 +445,7 @@ export async function runOperation(request,context){
   // Recheck after the engine's admission without reducing the RAM minimum.
   // A brief dip uses the same bounded common admission instead of one-shot rejection.
   const minimumFreeMiB=policy.operations[request.operation].minimumFreeMiB;
-  const memoryRecheck=await waitForMemoryAdmission({minimumFreeMiB,timeoutMs:9000,intervalMs:1500});
+  const memoryRecheck=await waitForMemoryAdmission({minimumFreeMiB,timeoutMs:0,intervalMs:1500});
   if(!memoryRecheck.admitted)return {status:'BLOCKED',code:'RESOURCE_WAIT_MEMORY',candidateExecuted:false,
    memoryRecheck,providerCalls:0,sqliteOpened:false,operationalWrites:0,d1Writes:0};
   const audit=inspectNineR32RawCoverage(dataRoot);
