@@ -213,6 +213,27 @@ export async function backfillProcessInventoryLifecycle(issueNumber,api,{apply=f
  const outcome=await runProcessInventoryLifecycle(runId,api,{expectedIssueNumber:issueNumber,apply});
  return {...outcome,issueNumber,runId,mode:apply?'EXACT_BACKFILL_APPLY':'DRY_RUN'};
 }
+// Public comment is advisory only: never authorizes closure or execution.
+export function classifyIndependentReceiptReview(issue,comments){
+ const base={completion:'NOT_ASSESSED',executionAuthorized:false,closeAuthorized:false};
+ if(issue?.title!=='pc-independent-job'||issue?.user?.id!==OWNER||
+   issue.user.login!=='ansqhd5774-Choi'||!issue.labels?.some(l=>l.name==='pc-independent'))
+  return {...base,receiptState:'OUTSIDE_SCOPE'};
+ if(!Array.isArray(comments))return {...base,receiptState:'COMMENT_INVENTORY_UNVERIFIED'};
+ const marker='<!-- zgmini-independent-job:'+issue.number+' -->';
+ const matches=comments.filter(c=>c.user?.id===OWNER&&c.user.login==='ansqhd5774-Choi'&&
+  typeof c.body==='string'&&c.body.startsWith(marker+'\n'));
+ if(matches.length!==1)return {...base,receiptState:matches.length?'MULTIPLE_RECEIPTS_REVIEW':'NO_MATCHING_PUBLIC_RECEIPT'};
+ const lines=matches[0].body.split('\n');
+ const status=lines[1]?.match(/^Independent Controller A — (PASS|FAIL|BLOCKED|UNKNOWN|STATE_UNKNOWN|QUEUED)$/)?.[1];
+ const prefix='executionRoute=INDEPENDENT_WATCHDOG; issue='+issue.number+'; code=';
+ const code=lines[3]?.startsWith(prefix)?lines[3].slice(prefix.length).split(';')[0]:null;
+ if(lines.length!==4||lines[2]!==''||!status||!code||!/^[A-Z0-9_]{1,100}$/.test(code))
+  return {...base,receiptState:'PUBLIC_RECEIPT_UNVERIFIED'};
+ return {...base,receiptState:'PUBLIC_'+status,
+  reviewReason:['UNKNOWN','STATE_UNKNOWN'].includes(status)?'RECONCILE_ORIGINAL_LEDGER_NO_REPLAY':
+   status==='BLOCKED'?'VERIFY_ORIGINAL_BLOCKER':status==='PASS'?'VERIFY_FULL_OBJECTIVE_EVIDENCE':'REVIEW_ORIGINAL_REQUEST'};
+}
 // Read-only inventory; never infer completion from an open Issue or its title.
 export async function auditOpenLifecycle(api){
  const readPages=async resource=>{
@@ -234,13 +255,23 @@ export async function auditOpenLifecycle(api){
  const prNumbers=new Set(pulls.map(p=>p.number));
  if(issuePrs.length!==pulls.length||issuePrs.some(n=>!prNumbers.has(n)))
   throw Error('AUDIT_INVENTORY_DRIFT');
- const issues=issueRows.filter(i=>!i.pull_request).map(i=>{
+ const issues=[];
+ for(const i of issueRows.filter(i=>!i.pull_request)){
   let request=null;try{request=JSON.parse(i.body);}catch{}
   const machine=typeof request?.schema==='string'&&request.schema.startsWith('ZGMINI_')&&
    typeof request.requestId==='string'&&request.requestId.length>0&&typeof request.operation==='string';
-  return {number:i.number,kind:machine?'MACHINE_REQUEST_CANDIDATE':'GENERAL_ISSUE',
-   completion:'NOT_ASSESSED'};
- });
+  const row={number:i.number,kind:machine?'MACHINE_REQUEST_CANDIDATE':'GENERAL_ISSUE',completion:'NOT_ASSESSED'};
+  if(machine&&i.title==='pc-independent-job'){
+   let comments=[];let complete=false;
+   try{for(let page=1;page<=20;page++){
+    const batch=await api('issues/'+i.number+'/comments?per_page=100&page='+page);
+    if(!Array.isArray(batch)||batch.length>100)break;
+    comments.push(...batch);if(batch.length<100){complete=true;break;}
+   }}catch{}
+   Object.assign(row,classifyIndependentReceiptReview(i,complete?comments:null));
+  }
+  issues.push(row);
+ }
  const prs=[];
  for(const p of pulls)prs.push(await maintainPullRequest(p.number,api,{apply:false}));
  return {repository:REPO,inventoryComplete:true,operationalCompletionVerified:false,

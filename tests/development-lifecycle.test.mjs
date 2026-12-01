@@ -2,7 +2,7 @@ import {createHash} from 'node:crypto';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {auditOpenLifecycle,classifyPullRequest,maintainPullRequest,closeVerifiedDiagnostic,runDiagnosticLifecycle,REPO} from '../tools/development-lifecycle.mjs';
+import {classifyIndependentReceiptReview,auditOpenLifecycle,classifyPullRequest,maintainPullRequest,closeVerifiedDiagnostic,runDiagnosticLifecycle,REPO} from '../tools/development-lifecycle.mjs';
 const repo={id:1442936296,full_name:REPO,owner:{id:327938088}};
 const pr=()=>({state:'open',user:{id:327938088},draft:false,mergeable:true,
  base:{ref:'main',sha:'a'.repeat(40),repo},head:{ref:'codex/work',sha:'b'.repeat(40),repo}});
@@ -182,4 +182,43 @@ test('lifecycle audit refuses duplicate, inconsistent, or incomplete page invent
   };
   await assert.rejects(auditOpenLifecycle(api),/AUDIT_(INVENTORY_DRIFT|PAGE_SHAPE|COVERAGE_UNVERIFIED)/);
  }
+});
+
+test('independent public receipt review distinguishes unknown, blocked and pass without authority',()=>{
+ const issue={number:5323,title:'pc-independent-job',user:{id:327938088,login:'ansqhd5774-Choi'},labels:[{name:'pc-independent'}]};
+ const comment=(status,code)=>({user:issue.user,body:'<!-- zgmini-independent-job:5323 -->\nIndependent Controller A — '+status+'\n\nexecutionRoute=INDEPENDENT_WATCHDOG; issue=5323; code='+code});
+ for(const [status,code,reason] of [
+  ['UNKNOWN','INDEPENDENT_EXECUTION_OUTCOME_UNKNOWN','RECONCILE_ORIGINAL_LEDGER_NO_REPLAY'],
+  ['BLOCKED','CONTROLLER_TRANSITION_ACTIVE','VERIFY_ORIGINAL_BLOCKER'],
+  ['PASS','RESULT_REDACTED','VERIFY_FULL_OBJECTIVE_EVIDENCE']
+ ]){
+  const result=classifyIndependentReceiptReview(issue,[comment(status,code)]);
+  assert.equal(result.receiptState,'PUBLIC_'+status);
+  assert.equal(result.reviewReason,reason);
+  assert.equal(result.closeAuthorized,false);
+  assert.equal(result.executionAuthorized,false);
+  assert.equal(result.completion,'NOT_ASSESSED');
+ }
+ const good=comment('UNKNOWN','INDEPENDENT_EXECUTION_OUTCOME_UNKNOWN');
+ assert.equal(classifyIndependentReceiptReview(issue,[good,good]).receiptState,'MULTIPLE_RECEIPTS_REVIEW');
+ assert.equal(classifyIndependentReceiptReview(issue,[{...good,user:{id:1,login:'foreign'}}]).receiptState,'NO_MATCHING_PUBLIC_RECEIPT');
+ assert.equal(classifyIndependentReceiptReview(issue,null).receiptState,'COMMENT_INVENTORY_UNVERIFIED');
+ assert.equal(classifyIndependentReceiptReview(issue,[{...good,body:good.body.replace('issue=5323','issue=5324')}]).receiptState,'PUBLIC_RECEIPT_UNVERIFIED');
+});
+test('read-only audit distinguishes independent request with public unknown from no receipt',async()=>{
+ const makeIssue=number=>({number,title:'pc-independent-job',body:JSON.stringify({schema:'ZGMINI_PC_JOB_V1',requestId:'fixture-'+number,operation:'runner-smoke'}),user:{id:327938088,login:'ansqhd5774-Choi'},labels:[{name:'pc-independent'}]});
+ const issue=makeIssue(5323),empty=makeIssue(5324);
+ const api=async(route,method='GET')=>{
+  assert.equal(method,'GET');
+  if(route.startsWith('issues?'))return [issue,empty];
+  if(route.startsWith('pulls?'))return [];
+  if(route.startsWith('issues/5323/comments?'))return [{user:issue.user,body:'<!-- zgmini-independent-job:5323 -->\nIndependent Controller A — UNKNOWN\n\nexecutionRoute=INDEPENDENT_WATCHDOG; issue=5323; code=INDEPENDENT_EXECUTION_OUTCOME_UNKNOWN'}];
+  if(route.startsWith('issues/5324/comments?'))return [];
+  throw Error('unexpected route '+route);
+ };
+ const out=await auditOpenLifecycle(api);
+ assert.equal(out.issues[0].receiptState,'PUBLIC_UNKNOWN');
+ assert.equal(out.issues[1].receiptState,'NO_MATCHING_PUBLIC_RECEIPT');
+ assert.equal(out.operationalCompletionVerified,false);
+ assert.ok(out.issues.every(x=>x.closeAuthorized===false&&x.executionAuthorized===false));
 });
