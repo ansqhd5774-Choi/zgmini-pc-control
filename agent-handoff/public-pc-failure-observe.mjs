@@ -3,7 +3,7 @@ const repoId=1442936296, ownerId=327938088, ownerLogin='ansqhd5774-Choi';
 const JOBS=Object.freeze(['approved-pc-job','public-approved-a','public-readonly-intake']);
 const exactRepo=r=>r?.id===repoId&&r.full_name===REPO&&r.private===false&&r.owner?.id===ownerId&&r.owner?.login===ownerLogin;
 const denied=()=>({state:'EVIDENCE_UNVERIFIED',pcOperationalWrites:0,automaticPcRetries:0,incidentAuthorized:false});
-export async function observePcFailure({event,env,getRun,getWorkflow,getJobs}={}){
+export async function observePcFailure({event,env,getRun,getWorkflow,getJobs,getIssue}={}){
  const r=event?.workflow_run;
  if(event?.action!=='completed'||!exactRepo(event.repository)||
  env?.GITHUB_REPOSITORY!==REPO||env.GITHUB_EVENT_NAME!=='workflow_run'||
@@ -42,7 +42,21 @@ export async function observePcFailure({event,env,getRun,getWorkflow,getJobs}={}
     ? /^ZGMINI PC Job issue #([1-9][0-9]*)$/.exec(r.display_title):null;
   const candidate=titleMatch?Number(titleMatch[1]):null;
   const sourceIssueCandidate=Number.isSafeInteger(candidate)&&candidate>0?candidate:null;
-  return {state,sourceIssueCandidate,runId:r.id,attempt:1,jobOutcomes:outcomes,incidentAuthorized:false,pcOperationalWrites:0,automaticPcRetries:0};
+  let sourceIssueVerified=false;
+  if(guardBlocked&&sourceIssueCandidate!==null&&typeof getIssue==='function'){
+   try{
+    const issue=await getIssue(sourceIssueCandidate);
+    sourceIssueVerified=issue?.number===sourceIssueCandidate&&
+      issue.repository_url==='https://api.github.com/repos/'+REPO&&
+      issue.user?.id===ownerId&&issue.user?.login===ownerLogin&&
+      !issue.pull_request&&
+      (issue.title==='pc-job'||(typeof issue.title==='string'&&issue.title.startsWith('PC Update pc-')&&issue.title.endsWith(' postcheck')))&&
+      Array.isArray(issue.labels)&&issue.labels.some(l=>l?.name==='pc-job')&&
+      Number.isFinite(Date.parse(issue.created_at))&&Number.isFinite(Date.parse(a.created_at))&&
+      Date.parse(issue.created_at)<=Date.parse(a.created_at);
+   }catch{}
+  }
+  return {state,sourceIssueCandidate,sourceIssueVerified,runId:r.id,attempt:1,jobOutcomes:outcomes,incidentAuthorized:false,pcOperationalWrites:0,automaticPcRetries:0};
  }catch{return denied();}
 }
 
