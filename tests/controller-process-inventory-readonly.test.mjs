@@ -194,3 +194,37 @@ test('WP06 exact selective candidate integration and installation contract', {ti
   fs.rmSync(tmp,{recursive:true,force:true});
  }
 });
+
+ 
+// Prepare the already published exact WP06 specification; no submission or PC effect.
+test('WP06 published manifest prepares a valid independent maintenance envelope',{timeout:120000},async()=>{
+ const {execFileSync}=await import('node:child_process');
+ const path=await import('node:path');
+ const os=await import('node:os');
+ const {fileURLToPath,pathToFileURL}=await import('node:url');
+ const {createHash}=await import('node:crypto');
+ const target='86c4d6a71a10aa719e1c5caac6d0ccef776cfd8d';
+ const installedSha='d3cdc35afaf0d741b51ff29e7890b2a2372372a6';
+ const maintenance='ea292662a3d39e9b94e1340b525c5466c8729c72';
+ const published='7d7f3025be564088fae295128822cdf3f5dd9700';
+ const root=fileURLToPath(new URL('..',import.meta.url));
+ const git=(args)=>execFileSync('git',args,{cwd:root,maxBuffer:8*1024*1024,timeout:60000});
+ const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'zgmini-wp06-contract-'));
+ try{
+  git(['fetch','--no-tags','origin',published,maintenance]);
+  const bytes=git(['show',published+':approvals/controller-updates/'+target+'.json']);
+  const pin=JSON.parse(git(['show',published+':approvals/controller-selective-targets/'+target+'.json']));
+  assert.equal(createHash('sha1').update('blob '+bytes.length+'\\0'.replace('\\0','\0')).update(bytes).digest('hex'),'1f306a5177f36ac930246295bd9703db10ecc5e4');
+  for(const name of ['maintenance-contract.mjs','source-bundle-register.mjs'])
+   fs.writeFileSync(path.join(tmp,name),git(['show',maintenance+':tools/'+name]));
+  const old=await import(pathToFileURL(path.join(tmp,'maintenance-contract.mjs')).href);
+  const request=old.prepareControllerUpdateRequest(bytes,{installedSha,chatId:'chat-wp06-5241'});
+  const checked=old.validateUpdateRequest(request,bytes,{actor:'ansqhd5774-Choi',installedSha});
+  old.validateControllerSelectivePin(checked.manifest,pin);
+  const current=await import('../tools/maintenance-contract.mjs');
+  const currentChecked=current.validateUpdateRequest(request,bytes,{actor:'ansqhd5774-Choi',installedSha});
+  current.validateControllerSelectivePin(currentChecked.manifest,pin);
+  console.log('WP06_PREPARED_ENVELOPE '+JSON.stringify({repository_full_name:'ansqhd5774-Choi/zgmini-pc-control',title:'pc-controller-update',labels:['pc-maintenance','pc-independent'],body:JSON.stringify(request)}));
+  assert.equal(request.approvalManifestSha256,createHash('sha256').update(bytes).digest('hex'));
+ }finally{fs.rmSync(tmp,{recursive:true,force:true});}
+});
