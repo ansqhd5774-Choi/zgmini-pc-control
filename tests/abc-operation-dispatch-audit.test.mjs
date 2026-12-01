@@ -58,7 +58,8 @@ test('Public admission remains A-only, mutation-disabled and non-retrying', () =
 test('request validation rejects operation IDs outside the installed registry', () => {
   const common = read('controller/common.mjs');
   assert.match(common, /Object\.hasOwn\(policy\.operations,request\.operation\)/);
-  assert.match(engineSource, /if\(fs\.existsSync\(ledger\)\)[\s\S]*?DUPLICATE_REUSED_NO_EXECUTION/);
+  assert.match(engineSource, /DUPLICATE_REUSED_NO_EXECUTION/);
+  assert.match(engineSource, /if\(reusePrior\(\)\)return finalize\(\);[\s\S]*?releaseRequest=exclusive\([\s\S]*?if\(reusePrior\(\)\)return finalize\(\);/);
   assert.match(common, /OPERATION_NOT_ALLOWED/);
 });
 
