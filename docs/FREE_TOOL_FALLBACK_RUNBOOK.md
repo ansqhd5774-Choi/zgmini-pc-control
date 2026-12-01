@@ -76,3 +76,12 @@
 - 검증 대상 commit SHA를 고정하고 해당 SHA의 원본 소스·테스트·전이 의존성 및 필요한 설정을 확보한다. 일부 파일만 확보한 경우 전체 checkout이나 전체 회귀 PASS로 표현하지 않는다.
 - 로컬 Node.js에서 가능한 관련 회귀 검증을 실행한다. Git 메타데이터, 미확보 의존성 또는 실제 Windows 환경이 필요한 검사만 기존 승인 Runner/CI 경로로 분리한다. 인증·운영 보호 및 정확한 HEAD 검증은 유지한다.
 - DNS 제한은 해당 접근 경로의 환경 제약으로 기록하며 기능 장애나 전체 작업 BLOCKED로 확대하지 않는다. 이미 확인한 제한을 매 작업마다 새 장애로 보고하지 않는다. 새 승인·Runner·Workflow·사전검사 Gate 또는 유료 도구를 추가하지 않는다.
+
+## Contents API 실패 시 Git Tree/Blob 대체 조회 (2026-12-02)
+
+- Contents API 404/400 또는 조회 제한만으로 권한 차단·Controller 장애를 확정하지 않는다. 병렬 조회는 파일별 결과를 보존한다. 같은 실패 명령을 반복하지 말고 기존 인증 경로로 대상 commit SHA를 고정하여 `GET /repos/{owner}/{repo}/git/trees/{commitSha}?recursive=1`을 즉시 조회한다.
+- `truncated=true`이면 필요한 하위 tree SHA를 `GET /repos/{owner}/{repo}/git/trees/{treeSha}`로 좁혀 조회한다. 완전한 해당 경로 tree에서만 파일 부재를 확정한다. tree 접근 실패는 파일 부재와 구분한다.
+- 존재하는 파일의 정확한 blob SHA를 확보하고 기존 인증 `GET /repos/{owner}/{repo}/git/blobs/{blobSha}` 또는 고정 commit의 Contents API로 원본을 읽는다. base64는 원본 바이트로 복원한다. 확보한 파일과 기존 증거로 변경분 분석을 같은 작업에서 계속하고 실행 검증이 필요하면 공통 정본의 소스 materialization 기준을 적용한다.
+- 대체 경로까지 실패한 경우에만 해당 단계의 응답 코드·대상 SHA/경로·영향 범위·다음 실행 명령을 기록하고 독립 작업을 계속한다. 새 인증·권한·Runner·Workflow·Gate를 만들지 않는다.
+
+실제 #5064 사례: 기존 운영 기준 `d3cdc35afaf0d741b51ff29e7890b2a2372372a6`와 Main 당시 `613a2623aff2f8305bd4ed367e8567a16194addb`의 recursive tree 조회가 모두 성공했고 truncated=false였다. 기존 tree에는 `controller/process-inventory-readonly.mjs`가 없었고 Main에는 blob `25c105aadd5d86c8e5f05cf38cfd19ac57badc44`가 존재했다. 기존 config/dispatcher와 Main의 원본 조회를 계속해 신규 operation 2개 및 최소 변경 후보를 식별했다. 이는 Git 소스 관측이며 현재 PC preimage 또는 설치 성공 증거가 아니다. 최초 병렬 404의 개별 실패 응답은 보존되지 않았으므로 그 요청의 정확한 원인을 단정하지 않는다.
