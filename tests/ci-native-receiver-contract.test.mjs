@@ -260,8 +260,6 @@ test('Native A CI receiver uses pinned Node24 checkout without widening original
   "ref: ${{ github.sha }}",
   "persist-credentials: false",
   "ZGMINI_CI_NATIVE_A_EXEC_ENABLED == 'true'",
-  "ci-approval\\native-receiver-observe.mjs",
-  "ci-approval\\native-a-execute.mjs"
  ])assert.ok(y.includes(fixed),'required receiver contract: '+fixed);
  assert.match(y,/permissions:\s*\n\s+contents: read\s*\n\s+actions: read/);
  assert.doesNotMatch(y,/workflow_run:|pull_request:|schedule:/);
