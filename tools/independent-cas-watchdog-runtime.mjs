@@ -158,8 +158,8 @@ export function publishIndependentWriterReceipt(result,{run=execFileSync}={}){
     receipt.executionAuthorized===false&&Number.isSafeInteger(receipt.issueNumber)&&receipt.issueNumber>0&&
     /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(receipt.requestId??'')&&
     ['UNKNOWN','BLOCKED'].includes(receipt.status)&&/^[A-Z0-9_]{1,80}$/.test(receipt.code??''))
-  body='<!-- zgmini-independent-writer-diagnostic:'+receipt.requestId+' -->\\n'+
-   'Independent Watchdog Writer A — '+receipt.status+'\\n'+
+  body='<!-- zgmini-independent-writer-diagnostic:'+receipt.requestId+' -->\n'+
+   'Independent Watchdog Writer A — '+receipt.status+'\n'+
    'Issue: '+receipt.issueNumber+'; code: '+receipt.code+'; executionAuthorized=false';
  if(!body)return 'NOT_APPLICABLE';
  try{
