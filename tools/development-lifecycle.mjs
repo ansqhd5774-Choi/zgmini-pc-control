@@ -151,6 +151,11 @@ export async function runProcessInventoryLifecycle(runId,api){
   if(!proof.closeAuthorized){
    results.push({issueNumber:issue.number,closed:false,reason:proof.reason});continue;
   }
+  const freshRun=await api('actions/runs/'+runId);
+  if(freshRun.workflow_id!==workflow.id||freshRun.run_attempt!==1||
+     freshRun.status!=='completed'||freshRun.conclusion!=='success'){
+   results.push({issueNumber:issue.number,closed:false,reason:'RUN_STATE_CHANGED'});continue;
+  }
   const current=await api('issues/'+issue.number);
   if(current.state!=='open'||current.title!==issue.title||
      current.body!==issue.body||current.user?.id!==OWNER||current.pull_request){
