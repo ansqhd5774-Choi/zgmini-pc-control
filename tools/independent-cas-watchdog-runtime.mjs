@@ -208,6 +208,18 @@ export async function pollIndependentCasReadOnly({installed,isAlive,run=execFile
   });
   // Each completed observation is journaled independently. One malformed
   // request or recovery-plan failure must not suppress the other receipts.
+  const publications=[];
+  for(const entry of result.results??[]){
+   // Terminal receipts are the durable delivery source: an existing receipt
+   // can be published again without executing the observer again.
+   if(!entry.receipt||entry.receipt.status==='RUNNING')continue;
+   if(!['writer-install-preimage-readonly','writer-bundle-refresh-preimage-readonly'].includes(
+     admission.issues.find(x=>x.number===entry.issueNumber)?.body
+       ? (()=>{try{return JSON.parse(admission.issues.find(x=>x.number===entry.issueNumber).body).operation;}catch{return null;}})()
+       : null))continue;
+   const publication=publishIndependentWriterReceipt(entry,{run});
+   publications.push({issueNumber:entry.issueNumber,status:publication});
+  }
   const incidents=[];
   for(const entry of result.results??[]){
    const issue=admission.issues.find(x=>x.number===entry.issueNumber);
@@ -220,7 +232,7 @@ export async function pollIndependentCasReadOnly({installed,isAlive,run=execFile
     incidents.push({issueNumber:issue.number,incident});
    }catch{incidents.push({issueNumber:issue.number,status:'UNKNOWN',code:'INCIDENT_RECORD_FAILED'});}
   }
-  return {...result,incidents,executionAuthorized:false};
+  return {...result,incidents,publications,executionAuthorized:false};
  }catch{return safe('UNKNOWN','INDEPENDENT_CAS_RUNTIME_UNAVAILABLE');}
 }
 
