@@ -93,7 +93,8 @@ test('Native Writer B Mixed Public branch is Bot-origin, dual-opt-in, pinned and
   assert.match(observer, /event\.sender\?\.id!==41898282/);
   assert.match(observer, /event\.sender\.type!=='Bot'/);
   assert.match(observer, /publicWriterEventOptIn\(effect,env,event\.repository\.private\)/);
-  assert.match(observer, /oneShot:manifest\.runCount===1&&policy\.sourceAttempt===1/);
+  assert.match(readSource('writer-b/contract.mjs'), /manifest\.runCount===1/);
+  assert.match(readSource('ci-approval/native-receiver-contract.mjs'), /sourceRun\.run_attempt!==policy\.sourceAttempt/);
   assert.match(observer, /canExecute:false,canInstall:false,canPublish:false/);
   assert.match(observer, /executionAuthorized:false/);
 

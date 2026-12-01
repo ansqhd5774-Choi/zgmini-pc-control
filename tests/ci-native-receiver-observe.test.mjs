@@ -69,14 +69,12 @@ for(const effect of ['A_READONLY','B_WRITER_SOURCE'])test(effect+' actual receiv
  assert.equal(r.canInstall,false);assert.equal(r.canPublish,false);assert.equal(r.operationalWrites,0);
  assert.equal(x.reads.length,3);
 });
-test('B native receiver reports policy-backed automatic approval separately from operational readiness',async()=>{
+test('B observer reports only authenticated contract evidence without a second approval layer',async()=>{
  const x=make('B_WRITER_SOURCE');
  const result=await observeNativeReceiver(x);
  assert.equal(result.state,'CONTRACT_MATCH_ONLY');
- assert.equal(result.automaticApprovalDecision,'AUTO_APPROVE');
- assert.equal(result.automaticApprovalReason,'EXISTING_B_APPROVED_ONE_SHOT');
- assert.equal(result.executionReadiness,'WAIT_FOR_EXECUTION_PREFLIGHT');
- assert.deepEqual(result.executionReadinessMissing,['lockLeasePass','backupPass','receiptDurable']);
+ assert.equal(Object.hasOwn(result,'automaticApprovalDecision'),false);
+ assert.equal(Object.hasOwn(result,'executionReadiness'),false);
  assert.equal(result.executionAuthorized,false);
  assert.equal(result.canExecute,false);
  assert.equal(result.canInstall,false);

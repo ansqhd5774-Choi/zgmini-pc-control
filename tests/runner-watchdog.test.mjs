@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import fs from 'node:fs';import path from 'node:path';import os from 'node:os';
 import {createHash} from 'node:crypto';
-import {observeStandingPolicyPoll,decide,archiveDeadLease,validateHandoffIntent,verifyHandoffPass,validateHandoffStaging,validateExistingHandoffReceipt,verifyHandoffIsolatedSource,verifyIndependentCasBundleBeforeImport,independentCasBundleFiles} from '../tools/runner-watchdog.mjs';
+import {decide,archiveDeadLease,validateHandoffIntent,verifyHandoffPass,validateHandoffStaging,validateExistingHandoffReceipt,verifyHandoffIsolatedSource,verifyIndependentCasBundleBeforeImport,independentCasBundleFiles} from '../tools/runner-watchdog.mjs';
 test('fresh heartbeat is required for healthy status',()=>{
  const now=Date.now(),owner={pid:123};
  assert.equal(decide({owner,live:true,heartbeat:new Date(now).toISOString(),now}),'HEALTHY');
@@ -248,12 +248,4 @@ test('pre-import CAS verifier accepts only exact ordered nine-file policy and by
  const drift=new Map(files);drift.set(path.join(root,independentCasBundleFiles[0]),Buffer.from('tampered'));
  const changedIo={...io,readFileSync(p){return drift.get(p)??io.readFileSync(p);},lstatSync(p){const bytes=drift.get(p);if(bytes)return {isDirectory:()=>false,isFile:()=>true,isSymbolicLink:()=>false,nlink:1,size:bytes.length,mtimeMs:1,ino:1};return io.lstatSync(p);}};
  assert.equal(verifyIndependentCasBundleBeforeImport(policy,changedIo),false);
-});
-
-test('standing policy poll projects status without granting authority or leaking evidence',async()=>{
- const r=await observeStandingPolicyPoll(async()=>({status:'FRESH_ACTIVATION_EVIDENCE',code:'READY',candidateId:'candidate',executionAuthorized:true,installationAuthorized:true,evidence:{secret:'x'}}));
- assert.equal(r.status,'FRESH_ACTIVATION_EVIDENCE');assert.equal(r.executionAuthorized,false);assert.equal(r.installationAuthorized,false);assert.equal(Object.hasOwn(r,'evidence'),false);
-});
-test('standing policy lookup failure is isolated',async()=>{
- const r=await observeStandingPolicyPoll(async()=>{throw Error('offline');});assert.equal(r.code,'STANDING_POLICY_POLL_FAILED');assert.equal(r.executionAuthorized,false);
 });

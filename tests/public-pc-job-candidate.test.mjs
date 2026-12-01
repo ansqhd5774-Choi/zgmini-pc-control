@@ -43,7 +43,7 @@ test('owner public issue becomes a read-only candidate and never a PC authorizat
   assert.equal(r.selfHostedAuthorized,false);
   assert.equal(r.controllerBAuthorized,false);
   assert.equal(r.approvalVerified,false);
-  assert.deepEqual(r.approvalAdvisory,{decision:'DENY',reason:'A_SCOPE_OR_EVIDENCE_MISMATCH',executionCount:0,missingEvidence:['installedHostRegistration','installedPolicyHashMatch']});
+  assert.equal(Object.hasOwn(r,'approvalAdvisory'),false);
   assert.equal(r.operationalWrites,0);
   assert.equal(JSON.stringify(r).includes(s.event.issue.body),false);
 });
@@ -373,52 +373,4 @@ test('hosted contract denial identifies the exact rejected condition without cha
   assert.doesNotMatch(JSON.stringify(out),/fixture-redacted-value|preimageManifestPath|requestDigest/);
  }
  assert.equal(Object.hasOwn(assessPublicPcJobCandidate(good()),'contractReason'),false);
-});
-
-test('Public A self-hosted admission records a pinned advisory without making it authoritative',()=>{
- const job=fs.readFileSync(new URL('../.github/workflows/pc-job.yml',import.meta.url),'utf8');
- const publicAt=job.indexOf('public-approved-a:');
- const advisoryAt=job.indexOf('Record installed A approval advisory (non-authoritative)');
- const stageAt=job.indexOf('Stage approved read-only preimage scope',publicAt);
- assert.ok(publicAt>=0&&advisoryAt>publicAt&&advisoryAt<stageAt);
- const advisory=job.slice(advisoryAt,stageAt);
- assert.match(advisory,/continue-on-error: true/);
- assert.match(advisory,/executionAuthorized:false/);
- assert.match(advisory,/4163da686c4845deafd85d1d8b2df353382e328e/);
- assert.match(advisory,/installedHostRegistration|registeredHost:true/);
- assert.doesNotMatch(advisory,/if:.*decision|AUTO_APPROVE.*if|exit 1/);
-});
-
-test('installed-host advisory Node payload parses and its classifier pin matches the canonical module',()=>{
- const job=fs.readFileSync(new URL('../.github/workflows/pc-job.yml',import.meta.url),'utf8');
- const start=job.indexOf('Record installed A approval advisory (non-authoritative)');
- const end=job.indexOf('Stage approved read-only preimage scope',start);
- const advisory=job.slice(start,end);
- const match=advisory.match(/\$script = @'\r?\n([\s\S]*?)\r?\n\s*'@/);
- assert.ok(match,'PowerShell here-string must contain the Node advisory source');
- const source=fs.readFileSync(new URL('../ci-approval/a-auto-approval.mjs',import.meta.url),'utf8');
- const blob=Buffer.concat([Buffer.from('blob '+Buffer.byteLength(source)+String.fromCharCode(0)),Buffer.from(source)]);
- assert.equal(createHash('sha1').update(blob).digest('hex'),'4163da686c4845deafd85d1d8b2df353382e328e');
- const workflowSource=fs.readFileSync(new URL('../.github/workflows/pc-job.yml',import.meta.url),'utf8');
- const advisoryStart=workflowSource.indexOf('Record installed A approval advisory (non-authoritative)');
- const advisoryEnd=workflowSource.indexOf('Stage approved read-only preimage scope',advisoryStart);
- const advisoryBlock=workflowSource.slice(advisoryStart,advisoryEnd);
- for(const token of ['GITHUB_STEP_SUMMARY','hostManifestVerified:true','ownerEventVerified','supervisorOwnerVerified:true','installedPolicyHashMatch:policyMatch','A_ADVISORY_EVIDENCE_UNAVAILABLE'])assert.ok(advisoryBlock.includes(token),token);
-
- const root=fs.mkdtempSync(path.join(os.tmpdir(),'zgmini-a-advisory-'));
- try{
-  const file=path.join(root,'advisory.mjs');
-  fs.writeFileSync(file,match[1]);
-  const checked=spawnSync(process.execPath,['--check',file],{encoding:'utf8'});
-  assert.equal(checked.status,0,checked.stderr||checked.stdout);
- }finally{fs.rmSync(root,{recursive:true,force:true});}
-});
-
-test('A/B/C policy regression also runs on matching Main pushes',()=>{
- const workflow=fs.readFileSync(new URL('../.github/workflows/abc-automatic-approval-policy-ci.yml',import.meta.url),'utf8');
- const nl=String.fromCharCode(10);
- assert.ok(workflow.includes('  push:'+nl+'    branches: [main]'));
- assert.ok(workflow.includes("github.event_name == 'push'"));
- assert.ok(workflow.includes('github.event.pull_request.head.sha || github.sha'));
- assert.ok(workflow.includes('  pull_request:'+nl));
 });

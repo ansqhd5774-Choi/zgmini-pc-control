@@ -110,7 +110,7 @@ test('documentation and test files under sensitive implementation directories do
   'controller/README.md',
   'controller/docs/recovery-design.md',
   'controller/tests/receiver.test.mjs',
-  'ci-approval/tests/abc-auto-approval.test.mjs',
+  'ci-approval/tests/native-receiver.test.mjs',
   'approvals/docs/manifest-format.md',
   'sidecar-b/__tests__/contract.spec.mjs'
  ]){
@@ -123,7 +123,7 @@ test('documentation and test files under sensitive implementation directories do
 test('executable authority sources and operational approval manifests remain sensitive',()=>{
  for(const p of [
   'controller/receiver.mjs',
-  'ci-approval/abc-auto-approval.mjs',
+  'ci-approval/native-receiver-observe.mjs',
   'approvals/writer-updates/current.json',
   'sidecar-b/dispatch.mjs',
   '.github/workflows/pc-job.yml'
