@@ -1,7 +1,7 @@
 # Development Admission Semantic Review — Mixed and Private-only Jobs
 
 Audit date: 2026-12-01 KST  
-Audited Main commit: `288347e5246339ec1e42d9a9884b1c475ea483d1`
+Audited Main commit: `f92d61fc6cb04b95218cd20d8636eef10237316e`
 Repository: `ansqhd5774-Choi/zgmini-pc-control` (Public)
 
 ## Scope and result
@@ -115,7 +115,7 @@ No mixed Job reviewed here was identified as a global general-development gate. 
 
 ## F. Current Main re-audit — 2026-12-01
 
-Exact current Main baseline: `288347e5246339ec1e42d9a9884b1c475ea483d1`.
+Exact current Main baseline: `f92d61fc6cb04b95218cd20d8636eef10237316e`.
 
 - Workflow files / top-level Jobs: **82 / 104**.
 - Public-only guard Jobs: **32**; Jobs without either Private predicate: **21**.
@@ -168,3 +168,16 @@ The Writer B Failure Intake workflow has only a `workflow_run` trigger. Three Jo
 
 A dedicated Hosted regression now enumerates the current Mixed Job blocks and verifies the per-Job Private/Public split, exact Owner or Bot provenance pins, absence of PR-trigger admission, and the two special source validators. The Public Event Negative Contract CI watches all Workflow YAML changes and the validator/test paths. This is source-level admission parity; it does not simulate self-hosted execution or replace a future exact per-effect acceptance test.
 
+
+
+## WP-02 evidence refresh — latest Main `f92d61fc6cb04b95218cd20d8636eef10237316e`
+
+This refresh advances the semantic-audit pointer from `1739ed98a08e678be0d643a3c6ce7483fc0e611c` to current Main after four additional commits. Those intervening commits added operating-process inventory source/evidence only; the Mixed workflow/Job membership is unchanged. The 35-row Mixed disposition table, 35-entry workflow-to-entrypoint/test trace fixture, and 82-workflow / 104-Job source inventory remain the acceptance set; the source test requires exact row parity and one trace per current Mixed Job.
+
+The post-baseline provenance changes affecting the Mixed admission/effect paths were separately cross-reviewed and recorded in issue #4654:
+- PR #5022: Public PC Failure, Native Writer B and Writer B failure observers gained stronger exact-run/base/head repository and actor/branch/attempt readback.
+- PR #5029: Native A / Writer B Receiver and dispatch transport now pin Owner login, full base/head repository identity, visibility parity and non-empty source PR branch before any durable effect claim or dispatch POST.
+
+The semantic rows remain effect-scoped: diagnostic/read-only paths do not become execution grants; B paths retain their existing approval, one-shot and host-preflight contracts; Private-only paths remain restricted. No Private guard was removed or broadly enabled by this evidence refresh.
+
+The latest Main SHA pointer is checked against the inventory document by `tests/public-migration-job-inventory.test.mjs`. The hosted inventory audit must pass on this PR's exact head before this refresh is accepted. This remains source/document/test evidence only; no self-hosted dispatch or operating-PC effect was performed.
