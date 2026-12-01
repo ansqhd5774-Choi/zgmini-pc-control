@@ -629,9 +629,9 @@ function fixtureR7(){
   recoveryCasDigests:{...R7_CAS},recoveryProof:{...R7_PROOF},
   priorApprovedSourceSha:'6f6cf623e9026639d07aaaab5b3f9668a583eb7b',
   standby:{mode:'ACTIVE_1_STANDBY_2',approved:true}};
- const event={action:'opened',repository:{full_name:'ansqhd5774-Choi/zgmini-pc-control',private:false},
-  sender:{login:'ansqhd5774-Choi'},
-  issue:{number:5045,title:'pc-watchdog-b-upgrade',user:{login:'ansqhd5774-Choi'},
+ const event={action:'opened',repository:{id:1442936296,full_name:'ansqhd5774-Choi/zgmini-pc-control',private:false,owner:{id:327938088}},
+  sender:{id:327938088,login:'ansqhd5774-Choi'},
+  issue:{number:5045,title:'pc-watchdog-b-upgrade',user:{id:327938088,login:'ansqhd5774-Choi'},
    labels:[{name:'pc-maintenance'}]}};
  const installed={scope:FINAL_SCOPE,sha256:R7_PREIMAGE_SHA256,
   approvedTargetSourceSha:'6f6cf623e9026639d07aaaab5b3f9668a583eb7b',
@@ -652,6 +652,10 @@ test('R7 rejects non-owner, Private, wrong issue, wrong target, unapproved or st
  const mutations=[
   x=>x.event.repository.private=true,
   x=>x.event.sender.login='outsider',
+  x=>x.event.sender.id=1,
+  x=>x.event.repository.id=1,
+  x=>x.event.repository.owner.id=1,
+  x=>x.event.issue.user.id=1,
   x=>x.event.issue.user.login='outsider',
   x=>x.event.issue.labels=[],
   x=>x.event.issue.title='pc-job',
