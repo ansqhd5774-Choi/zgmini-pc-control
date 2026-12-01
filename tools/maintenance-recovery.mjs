@@ -61,7 +61,9 @@ export function classifyRecovery(s){
     &&s.ledger?.phase==='RECOVERY_REQUIRED'&&!s.ledger?.postIssueNumber,
   ORIGINAL_BYTES:s.controllerVerified===true&&s.actualSha===s.ledger?.installedShaBefore,
   NO_UPDATE_ARTIFACTS:s.backupExists===false&&s.backlogExists===false,
-  NO_PAUSE:s.ledger?.intakePaused===false&&s.ledger?.workflowEnabled===true&&s.workflow==='active',
+  // Historical prevalidation must not have paused intake; current workflow
+  // activation is independently checked by Watchdog before any restart.
+  NO_PAUSE:s.ledger?.intakePaused===false&&s.ledger?.workflowEnabled===true,
   // The untouched archive does not stop or replace Runner processes.
   // Keep local lease exclusion because releasing the install lease can resume Watchdog.
   NO_OTHER_CONTROL_LEASES:s.otherLeaseCount===0,
