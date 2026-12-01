@@ -1,5 +1,5 @@
 import fs from 'node:fs';import path from 'node:path';import {spawn,execFileSync} from 'node:child_process';import {fileURLToPath} from 'node:url';
-import {digest,need,validateRequest,writeJson,exclusive,errorCode,assertSupervisorOwner} from './common.mjs';import {protectedState,readCore,nativeTaskXml,nativeRetiredIranEvidence,
+import {digest,need,validateRequest,writeJson,exclusive,errorCode,assertSupervisorOwner,skipsCommonProtection} from './common.mjs';import {protectedState,readCore,nativeTaskXml,nativeRetiredIranEvidence,
  CORE_STATUS_STAGES} from './operations.mjs';
 import {memoryAdmissionMinimum,waitForMemoryAdmission} from './memory-admission.mjs';
 import {R6_READONLY_STAGES} from './employment-r6-collection-evidence-readonly.mjs';
@@ -43,8 +43,7 @@ export async function executeJob(raw,{root,policy,host,seat,runId,attempt=1,quer
   // Unrelated Writer bytes are not an execution gate for fixed A operations.
   const policyAReadOnly=policy.mutationsEnabled===false&&
    policy.operations[request.operation].grade==='A';
-  const skipCommonProtection=policyAReadOnly&&
-   ['runner-smoke','pc-source-preflight','d05-lineage-readonly'].includes(request.operation);
+  const skipCommonProtection=skipsCommonProtection(policy,request.operation);
   const includeWriterFiles=!policyAReadOnly;
   report.protectionScope={activeTasks:!skipCommonProtection,writerFiles:includeWriterFiles,retiredTask:false};
   report.effectClass=policyAReadOnly?'POLICY_A_MUTATIONS_DISABLED':'REGISTERED_OPERATION';
