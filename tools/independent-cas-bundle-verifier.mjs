@@ -110,3 +110,42 @@ export function inspectIndependentCasOperationDependencies(operation){
  if(!files)return {status:'BLOCKED',code:'UNREGISTERED_OPERATION',files:[],executionAuthorized:false};
  return {status:'OBSERVED',code:'DEPENDENCY_INVENTORY_ONLY',files:[...files],executionAuthorized:false};
 }
+
+/**
+ * Verify a proposed per-operation loading boundary against actual static
+ * imports before it can be used to authorize partial bundle verification.
+ * All transitive local imports must remain inside the pinned file set.
+ */
+export function auditIndependentCasImportClosure({entry,files,readSource}={}){
+ const deny=(code,detail=null)=>({status:'BLOCKED',code,detail,executionAuthorized:false});
+ if(typeof entry!=='string'||!independentCasFiles.includes(entry)||
+    !Array.isArray(files)||files.length<1||typeof readSource!=='function')
+  return deny('IMPORT_AUDIT_INPUT_INVALID');
+ const allowed=new Set(files);
+ if(allowed.size!==files.length||!files.every(x=>independentCasFiles.includes(x))||!allowed.has(entry))
+  return deny('IMPORT_AUDIT_FILE_SET_INVALID');
+ const visited=new Set(),queue=[entry];
+ try{
+  while(queue.length){
+   const file=queue.shift();
+   if(visited.has(file))continue;
+   if(!allowed.has(file))return deny('IMPORT_AUDIT_UNPINNED_DEPENDENCY',file);
+   visited.add(file);
+   const source=readSource(file);
+   if(typeof source!=='string')return deny('IMPORT_AUDIT_SOURCE_UNAVAILABLE',file);
+   // This is a conservative audit, not a JavaScript parser. Dynamic imports
+   // require explicit review; no regex-derived list grants execution rights.
+   if(/\\bimport\\s*\\(/.test(source)||/\\brequire\\s*\\(/.test(source))
+    return deny('IMPORT_AUDIT_DYNAMIC_IMPORT_REVIEW',file);
+   const specifiers=[...source.matchAll(/\\b(?:import|export)\\s+(?:[^;\\n]*?\\s+from\\s*)?['"]([^'"]+)['"]/g)].map(m=>m[1]);
+   for(const specifier of specifiers){
+    if(!specifier.startsWith('.'))continue;
+    const dependency=path.posix.normalize(path.posix.join(path.posix.dirname(file),specifier));
+    if(!independentCasFiles.includes(dependency))return deny('IMPORT_AUDIT_UNREGISTERED_DEPENDENCY',dependency);
+    if(!allowed.has(dependency))return deny('IMPORT_AUDIT_UNPINNED_DEPENDENCY',dependency);
+    queue.push(dependency);
+   }
+  }
+  return {status:'OBSERVED',code:'IMPORT_CLOSURE_AUDITED',files:[...visited].sort(),executionAuthorized:false};
+ }catch{return deny('IMPORT_AUDIT_SOURCE_UNAVAILABLE');}
+}
