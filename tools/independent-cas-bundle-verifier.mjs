@@ -80,13 +80,33 @@ export function verifyIndependentCasBundle({root,manifest,expectedManifestSha256
 }
 
 /**
- * Audit-only dependency classification. This does not bypass the installed
- * bootstrap's full hash verification: the runtime eagerly imports shared
- * modules, so partial verification is not safe until imports are isolated.
+ * Audit-only dependency inventory. Shared files are required by intake,
+ * authentication, claim, routing, execution, receipt and runtime bootstrap.
+ * Operation files are additional observer-specific dependencies.
+ *
+ * This inventory never authorizes partial verification. The installed
+ * watchdog still imports shared runtime modules and has external dynamic
+ * imports that require their own trusted installation manifests.
  */
+export const independentCasSharedDependencies=Object.freeze([
+ 'tools/independent-cas-bundle-verifier.mjs',
+ 'tools/independent-cas-contract.mjs',
+ 'tools/independent-cas-installed-bytes.mjs',
+ 'tools/independent-cas-operation-router.mjs',
+ 'tools/independent-cas-operation-executor.mjs',
+ 'tools/independent-cas-operation-handlers.mjs',
+ 'tools/independent-cas-watchdog-runtime.mjs',
+ 'tools/independent-cas-intake.mjs',
+ 'tools/independent-cas-watchdog-adapter.mjs',
+ 'tools/independent-cas-receipt-store.mjs',
+ 'tools/independent-cas-readonly-dispatch.mjs'
+]);
+export const independentCasExternalRuntimeDependencies=Object.freeze([
+ 'E:/ZGmini/automation/pc-control/controller/engine.mjs',
+ 'E:/ZGmini/automation/pc-maintenance/tools/maintenance-agent.mjs'
+]);
 export const independentCasOperationDependencies=Object.freeze({
  'operating-policy-cas-readonly':Object.freeze([
-  'tools/independent-cas-contract.mjs',
   'tools/independent-cas-projection.mjs',
   'tools/independent-cas-local-observation.mjs'
  ]),
@@ -109,9 +129,12 @@ export const independentCasOperationDependencies=Object.freeze({
  ])
 });
 export function inspectIndependentCasOperationDependencies(operation){
- const files=independentCasOperationDependencies[operation];
- if(!files)return {status:'BLOCKED',code:'UNREGISTERED_OPERATION',files:[],executionAuthorized:false};
- return {status:'OBSERVED',code:'DEPENDENCY_INVENTORY_ONLY',files:[...files],executionAuthorized:false};
+ const operationFiles=independentCasOperationDependencies[operation];
+ if(!operationFiles)return {status:'BLOCKED',code:'UNREGISTERED_OPERATION',files:[],sharedFiles:[],operationFiles:[],externalRuntimeFiles:[],executionAuthorized:false};
+ const files=[...new Set([...independentCasSharedDependencies,...operationFiles])];
+ return {status:'OBSERVED',code:'DEPENDENCY_INVENTORY_ONLY',files,sharedFiles:[...independentCasSharedDependencies],
+  operationFiles:[...operationFiles],externalRuntimeFiles:[...independentCasExternalRuntimeDependencies],
+  fullBundleRequired:true,executionAuthorized:false};
 }
 
 /**
