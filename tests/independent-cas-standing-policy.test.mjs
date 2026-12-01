@@ -87,3 +87,12 @@ test('standing policy template is an unapproved scope definition, not an activat
  assert.equal(standingPolicyTemplate.executionAuthorized,false);
  assert.equal(standingPolicyTemplate.installationAuthorized,false);
 });
+
+test('exact companion test does not block runtime candidate; unrelated and protected paths still do',()=>{
+ const runtime='tools/independent-cas-watchdog-runtime.mjs';
+ const companion='tests/independent-cas-watchdog-runtime.test.mjs';
+ assert.equal(classifyStandingPolicyChange([runtime,companion]).classification,'WITHIN_STANDING_POLICY_SCOPE');
+ assert.equal(classifyStandingPolicyChange([companion]).classification,'REVIEW_REQUIRED');
+ assert.equal(classifyStandingPolicyChange([runtime,'tests/unrelated.test.mjs']).classification,'REVIEW_REQUIRED');
+ assert.equal(classifyStandingPolicyChange([runtime,companion,'tools/runner-watchdog.mjs']).classification,'REVIEW_REQUIRED');
+});

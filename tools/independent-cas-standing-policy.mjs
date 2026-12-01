@@ -32,6 +32,8 @@ export const protectedBootstrapPaths=Object.freeze([
 
 const runtimeSet=new Set(runtimeBundlePaths);
 const protectedSet=new Set(protectedBootstrapPaths);
+// Only exact companion tests of changed runtime modules are non-deployed.
+const companionTest=p=>'tests/'+p.split('/').at(-1).replace(/\.mjs$/,'.test.mjs');
 const safePath=value=>typeof value==='string'&&value.length>0&&
  !value.startsWith('/')&&!value.includes('\\')&&
  !value.split('/').some(part=>part===''||part==='.'||part==='..');
@@ -79,7 +81,8 @@ export function classifyStandingPolicyChange(changedPaths){
  };
  const runtimePaths=changedPaths.filter(p=>runtimeSet.has(p)).sort();
  const protectedPaths=changedPaths.filter(p=>protectedSet.has(p)).sort();
- const outOfScopePaths=changedPaths.filter(p=>!runtimeSet.has(p)&&!protectedSet.has(p)).sort();
+ const companionTests=new Set(runtimePaths.map(companionTest));
+ const outOfScopePaths=changedPaths.filter(p=>!runtimeSet.has(p)&&!protectedSet.has(p)&&!companionTests.has(p)).sort();
  if(protectedPaths.length||outOfScopePaths.length){
   const reason=protectedPaths.length&&outOfScopePaths.length?'MIXED_PROTECTED_AND_OUT_OF_SCOPE':
    protectedPaths.length?'PROTECTED_BOOTSTRAP_CHANGE':'OUT_OF_SCOPE_PATH_CHANGE';
