@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {verifyProcessInventoryCompletion} from '../controller/issue-lifecycle-process-evidence.mjs';
-import {runProcessInventoryLifecycle,REPO} from '../tools/development-lifecycle.mjs';
+import {runProcessInventoryLifecycle,backfillProcessInventoryLifecycle,REPO} from '../tools/development-lifecycle.mjs';
 
 const owner=327938088,bot=41898282,runId='46710538596';
 const request={schema:'ZGMINI_PC_PROCESS_INVENTORY_REQUEST_V1',
@@ -116,4 +116,52 @@ test('existing lifecycle workflow listens to process completion, never executes 
  assert.ok(y.includes("'ZGMINI Operating PC Process Inventory Readonly'"));
  assert.ok(y.includes('ref: main'));
  assert.doesNotMatch(y,/pull_request_target:|self-hosted|checkout@\$\{/);
+});
+
+
+test('historical W06 one-off receipt defaults to nonmutating dry-run',async()=>{
+ const x=remote();const result=await backfillProcessInventoryLifecycle(5183,x.api);
+ assert.equal(result.mode,'DRY_RUN');
+ assert.equal(result.results[0].eligible,true);
+ assert.equal(result.results[0].reason,'EXACT_HISTORICAL_RECEIPT_ELIGIBLE_DRY_RUN');
+ assert.equal(x.writes(),0);
+});
+test('historical W06 exact proof may be closed once only with apply=true',async()=>{
+ const x=remote();const result=await backfillProcessInventoryLifecycle(5183,x.api,{apply:true});
+ assert.equal(result.mode,'EXACT_BACKFILL_APPLY');
+ assert.equal(result.results[0].closed,true);
+ assert.equal(x.writes(),1);
+});
+test('historical replay/tampered result or incomplete observation is denied',async()=>{
+ for(const opts of [{tamper:true},{rerun:true},{unknown:true}]){
+  const x=remote(opts),result=await backfillProcessInventoryLifecycle(5183,x.api,{apply:true});
+  assert.equal(x.writes(),0);
+  assert.notEqual(result.results?.[0]?.closed,true);
+ }
+});
+test('historical backfill rejects forged request, alternate Issue, and ambiguous bot runs',async()=>{
+ const original=remote();const reasons=[];
+ for(const issueNumber of [0,-1,5184]){
+  const r=await backfillProcessInventoryLifecycle(issueNumber,original.api,{apply:true});
+  assert.equal(r.closed,false);reasons.push(r.reason);
+ }
+ assert.deepEqual(reasons,['INVALID_ISSUE_NUMBER','INVALID_ISSUE_NUMBER','ISSUE_OUTSIDE_SCOPE']);
+ const x=remote();
+ const api=async(route,method,body)=>{
+  if(route==='issues/5183/comments?per_page=100&page=1'){
+   const base=await x.api(route,method,body);
+   return [...base,{...base[0],body:base[0].body.replace('46685069631','9876543210')}];
+  }
+  return x.api(route,method,body);
+ };
+ assert.equal((await backfillProcessInventoryLifecycle(5183,api,{apply:true})).reason,'AMBIGUOUS_HISTORICAL_RUN');
+ assert.equal(x.writes(),0);
+});
+test('historical source workflow is main-only and Owner-authenticated with dry-run default',()=>{
+ const y=readFileSync(new URL('../.github/workflows/development-lifecycle.yml',import.meta.url),'utf8');
+ assert.match(y,/workflow_dispatch:\s*\n\s+inputs:/);
+ assert.match(y,/apply:[\s\S]*?default: false/);
+ assert.ok(y.includes("github.actor_id == '327938088'"));
+ assert.ok(y.includes("github.ref == 'refs/heads/main'"));
+ assert.doesNotMatch(y,/pull_request_target:|self-hosted|issues:\s*write\s*#/);
 });
