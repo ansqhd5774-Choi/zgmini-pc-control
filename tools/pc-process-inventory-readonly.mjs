@@ -1160,6 +1160,8 @@ export function sanitizeMaintenanceStatus(raw){
    recoveryRequired!==null?'PASS':'STATE_UNKNOWN',
   code:sourceSha?'MAINTENANCE_SOURCE_READONLY':'MAINTENANCE_SOURCE_UNVERIFIED',
   observedAtUtc:observedAt,maintenanceSourceSha:sourceSha,
+  localRuntimeObservation:raw?.localRuntimeObservation==='OBSERVED'?'OBSERVED':'UNVERIFIED',
+  integrityState:['NOT_CHECKED','VERIFIED','UNVERIFIED'].includes(raw?.integrityState)?raw.integrityState:'UNVERIFIED',
   maintenanceFilesVerified:sourceVerified,
   actualControllerSha:asSha(raw?.actualControllerSha),
   controllerFilesVerified:asBool(raw?.controllerFilesVerified),
