@@ -92,6 +92,44 @@ test('workflow-run adapter closes only the exact pinned JSON/TXT objective',asyn
 test('pair mismatch and a run rerun during reads prevent lifecycle writes',async()=>{
  for(const options of [{badTxt:true},{rerun:true}]){
   const fixture=lifecycleApiFixture(options);const out=await runDiagnosticLifecycle(42,fixture.api);
-  assert.deepEqual(out.results,[]);assert.equal(fixture.writes(),0);
+  assert.deepEqual(out.results,[{number:123,closed:false,reason:options.badTxt?'PAIR_FIELD_MISMATCH':'RUN_STATE_CHANGED'}]);assert.equal(fixture.writes(),0);
+ }
+});
+test('duplicate request identity never selects an arbitrary issue',async()=>{
+ const fixture=lifecycleApiFixture();
+ const api=async(route,method,body)=>{
+  const value=await fixture.api(route,method,body);
+  if(route.startsWith('issues?'))return [...value,{...value[0],number:124}];
+  return value;
+ };
+ const out=await runDiagnosticLifecycle(42,api);
+ assert.deepEqual(out.results,[{closed:false,seat:3,reason:'AMBIGUOUS_REQUEST_ID'}]);
+ assert.equal(fixture.writes(),0);
+});
+test('multiple authenticated diagnostic receipts block closure, including conflicting content',async()=>{
+ const fixture=lifecycleApiFixture();
+ const api=async(route,method,body)=>{
+  const value=await fixture.api(route,method,body);
+  if(route.startsWith('issues/123/comments?'))return [...value,{...value[0],body:value[0].body+' conflicting'}];
+  return value;
+ };
+ const out=await runDiagnosticLifecycle(42,api);
+ assert.deepEqual(out.results,[{number:123,closed:false,reason:'AMBIGUOUS_BOT_RECEIPT'}]);
+ assert.equal(fixture.writes(),0);
+});
+test('foreign diagnostic marker is ignored but a missing authenticated receipt is reported',async()=>{
+ for(const missing of [false,true]){
+  const fixture=lifecycleApiFixture();
+  const api=async(route,method,body)=>{
+   const value=await fixture.api(route,method,body);
+   if(route.startsWith('issues/123/comments?')){
+    const foreign={...value[0],user:{id:123,login:'foreign-user'}};
+    return missing?[foreign]:[foreign,...value];
+   }
+   return value;
+  };
+  const out=await runDiagnosticLifecycle(42,api);
+  if(missing){assert.equal(out.results[0].reason,'BOT_RECEIPT_NOT_VERIFIED');assert.equal(fixture.writes(),0);}
+  else{assert.equal(out.results[0].closed,true);assert.equal(fixture.writes(),1);}
  }
 });
