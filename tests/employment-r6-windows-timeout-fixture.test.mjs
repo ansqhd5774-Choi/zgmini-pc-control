@@ -56,7 +56,7 @@ function setup(t){
     seats:6,mutationsEnabled:false,maxAutomaticRetries:0,maxHeavyJobs:1,
     minimumFreeMiBForHeavy:0,
     operations:{'employment-r6-candidate-stage-readonly':{
-      grade:'A',resource:'heavy',timeoutSeconds:5,minimumFreeMiB:0}}};
+      grade:'A',resource:'heavy',timeoutSeconds:5,minimumFreeMiB:1}}};
   const request={schema:'ZGMINI_PC_JOB_V1',
     requestId:'pc-00000000-0000-4000-8000-000000000091',
     chatId:'chat-00000000-0000-4000-8000-000000000091',
@@ -80,7 +80,8 @@ test('Windows taskkill /T terminates the R6 worker child and grandchild on timeo
     assert.equal(result.report.status,'FAIL');
     assert.equal(result.report.code,'JOB_EXECUTION_TIMEOUT');
     assert.equal(result.report.firstFail,'OWN_WORKER_TIMEOUT');
-    assert.equal(result.report.protectedStateUnchanged,true);
+    assert.equal(result.report.protectedStateUnchanged,null);
+    assert.equal(result.report.protectionObservation,'NOT_APPLICABLE');
     assert.equal(result.report.operationalWrites,0);
     assert.equal(result.report.providerCalls,0);
     assert.equal(result.report.d1Writes,0);
