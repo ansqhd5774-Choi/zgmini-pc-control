@@ -289,15 +289,10 @@ test('refresh preflight uses the operating Runner only for local reads and hoste
  const preflightJob=refreshWorkflowSource.slice(preflightStart,hostedStart);
  const hostedJob=refreshWorkflowSource.slice(hostedStart);
  assert.ok(preflightJob.includes('runs-on: [self-hosted, Windows, X64, zgmini-pc-control]'));
- assert.match(preflightJob,/shell: powershell/);
- assert.ok(preflightJob.includes('$actualHost = [Environment]::MachineName.ToUpperInvariant()'));
- assert.ok(preflightJob.includes("$actualHost -ne 'PC'"));
- assert.ok(preflightJob.includes("throw 'OPERATING_PC_IDENTITY_STOP'"));
- assert.doesNotMatch(preflightJob,/shell: pwsh/);
- assert.doesNotMatch(preflightJob,/%COMPUTERNAME%/);
+ assert.doesNotMatch(preflightJob,/operating-seat|MachineName|OPERATING_PC_IDENTITY_STOP|COMPUTERNAME/);
  assert.doesNotMatch(preflightJob,/ZGMINI_JOB_RUNNER|zgmini-seat-06|zgmini-pc-06/);
- assert.match(preflightJob,/id: operating-seat/);
- assert.ok(preflightJob.includes("steps.operating-seat.outcome == 'success'"));
+ assert.doesNotMatch(preflightJob,/shell: powershell|shell: pwsh/);
+ assert.match(preflightJob,/steps\.checkout\.outcome == 'success' && contains\(github\.event\.issue\.body/);
  assert.match(preflightJob,/timeout-minutes: 5/);
  assert.match(preflightJob,/permissions:[\s\S]*?contents:\s*read/);
  assert.doesNotMatch(preflightJob,/issues:\s*write/);
