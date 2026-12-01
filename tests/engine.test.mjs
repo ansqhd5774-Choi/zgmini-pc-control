@@ -411,7 +411,7 @@ test('task-dependent reads attest only their declared fixed task scope',async()=
  const {report}=await executeJob(req('fear-greed-archive-status','scoped-core-read-20261201'),{
   ...c,queryTask:name=>{seen.push(name);return Buffer.from('fixed-task');}
  });
- assert.deepEqual(seen,['ZGMINI-PC-Local-Core','ZGMINI-PC-Local-Core']);
+ assert.deepEqual(seen,['ZGMINI-PC-Local-Core','ZGMINI-PC-Local-Core','ZGMINI-PC-Local-Core']);
  assert.deepEqual(report.protectionScope.protectedTasks,['ZGMINI-PC-Local-Core']);
  assert.equal(report.protectedStateUnchanged,true);
 });
