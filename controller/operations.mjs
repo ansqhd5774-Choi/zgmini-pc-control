@@ -698,13 +698,13 @@ async function runApprovedShadowReadOnly({request,host,dataRoot,
 function schedulerProbeAsync(args,{timeout,maxBuffer}){
  return new Promise(resolve=>{
   const child=spawn(path.join(process.env.SystemRoot||'C:/Windows','System32','schtasks.exe'),args,{windowsHide:true,stdio:['ignore','pipe','pipe']});
-  const chunks=[];let size=0,stderrSize=0,error;
+  const chunks=[],stderrChunks=[];let size=0,stderrSize=0,error;
   const stop=reason=>{error??=new Error(reason);try{child.kill();}catch{}};
   const timer=setTimeout(()=>stop('SCHTASKS_TIMEOUT'),timeout);
   child.stdout.on('data',chunk=>{size+=chunk.length;if(size>maxBuffer)stop('SCHTASKS_MAX_BUFFER');else chunks.push(chunk);});
-  child.stderr.on('data',chunk=>{stderrSize+=chunk.length;if(stderrSize>maxBuffer)stop('SCHTASKS_MAX_BUFFER');});
+  child.stderr.on('data',chunk=>{stderrSize+=chunk.length;if(stderrSize>maxBuffer)stop('SCHTASKS_MAX_BUFFER');else stderrChunks.push(chunk);});
   child.on('error',e=>{error=e;});
-  child.once('close',(status,signal)=>{clearTimeout(timer);resolve({status,signal,error,stdout:Buffer.concat(chunks)});});
+  child.once('close',(status,signal)=>{clearTimeout(timer);resolve({status,signal,error,stdout:Buffer.concat(chunks),stderr:Buffer.concat(stderrChunks)});});
  });
 }
 export async function nativeTaskXmlAsync(task){
