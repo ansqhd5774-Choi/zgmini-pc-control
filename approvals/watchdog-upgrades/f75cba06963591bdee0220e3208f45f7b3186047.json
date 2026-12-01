@@ -1,0 +1,46 @@
+{
+  "schema": "ZGMINI_PC_WATCHDOG_B_RECOVERY_BOOTSTRAP_V1",
+  "approved": false,
+  "scope": "SAME_HOST_ACTIVE_1_STANDBY_2_WATCHDOG_B",
+  "installedSha256": "2fe4af998924670812432263eb4ab8e501e5fdc02cd0da21a5c8b53a7301756c",
+  "installedManifestSha256": "ea1bbd3949f5eb5803955863f2b2a82828db11c0b4ed15d837090b4062079c71",
+  "targetSha": "f75cba06963591bdee0220e3208f45f7b3186047",
+  "targetSha256": "2e471a15e7210c126754359be02571c9bd5325a08563fb5414503b6494ab1430",
+  "fromScope": "RUNNER_RECOVERY_AND_MAINTENANCE_HANDOFF_V1",
+  "toScope": "RUNNER_RECOVERY_AND_MAINTENANCE_HANDOFF_V1",
+  "allowedFiles": [
+    "pc-watchdog/runner-watchdog.mjs",
+    "pc-watchdog/INSTALL.json"
+  ],
+  "operation": "watchdog-b-upgrade",
+  "approvalBasis": "2026-12-01_OWNER_APPROVED_4938_RECOVERY_BOOTSTRAP",
+  "revision": 7,
+  "expectedControllerSha": "0323d47515b6be1687f3b93084461bd095554320",
+  "protectionPolicy": "CURRENT_CAS_WITH_HISTORICAL_KEY_PRESENCE",
+  "requestId": "pc-watchdog-b-6f2c3b90-5e41-4c7b-9d22-1a3e8a4fbc16",
+  "recoveryIssueNumber": 4938,
+  "recoveryRequestId": "pc-update-5424f3a8-03c6-49a3-9bf2-6257c0e84ed6",
+  "recoveryTargetControllerSha": "0323d47515b6be1687f3b93084461bd095554320",
+  "recoveryApprovalManifestSha256": "7cb6fbfec29f80c805cbe1b617820e0a0324f6ed60f94cc1f92f091263dfc9fd",
+  "recoveryCasDigests": {
+    "ledgerSha256": "03c9a1084f46fc0edb898b6349c96a789b728733264560af825bf750116661f4",
+    "ownerSha256": "01a7cf6532d925e4efdea1aff7af3e60c2cfab9e546fd343f56e6f5fdaec9bf2",
+    "markerSha256": "3057a84585236b9459c6573cd8eecbf70d221a3100eb771b3f297316fd1c3da5",
+    "backlogSha256": "523e07946bde3558af6eacb12c42dfd18d0b7f1c1beed120ec7cb860a41807f9",
+    "snapshotSha256": "eff8221e3e75013a7445a954ad5bc47f832a53d7d6591f0e310edd075170a80f",
+    "protectionSha256": "dc6f66796e807cac59891c550b5be2969089e2f01e275470a48ee78768000d1c",
+    "writerSha256": "03be0363bb6fff23a249e0c54016c730182c4d970f90cd20adfabd40c809973f"
+  },
+  "recoveryProof": {
+    "issueNumber": 4997,
+    "runId": 46531761749,
+    "jobId": 142247229981,
+    "runnerName": "zgmini-pc-06",
+    "resultSha256": "dddc18894360624c325609de89ef0e5079a9896aba3867d62f523f9ed4ae51db"
+  },
+  "priorApprovedSourceSha": "6f6cf623e9026639d07aaaab5b3f9668a583eb7b",
+  "standby": {
+    "mode": "ACTIVE_1_STANDBY_2",
+    "approved": true
+  }
+}
