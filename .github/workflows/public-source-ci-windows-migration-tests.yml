@@ -2,6 +2,10 @@ name: Public Source CI Windows Migration Tests
 on:
   pull_request:
     paths:
+      - '.github/workflows/pc-host-inventory-public-source-ci.yml'
+      - '.github/workflows/pc-process-inventory-public-source-ci.yml'
+      - 'tests/pc-host-inventory-public-source-ci.test.mjs'
+      - 'tests/pc-process-inventory-public-source-ci.test.mjs'
       - '.github/workflows/automation-status-readonly-source-tests.yml'
       - '.github/workflows/controller-d05-source-readonly-tests.yml'
       - '.github/workflows/core092-writer-b-source-ci.yml'
@@ -36,4 +40,4 @@ jobs:
         with:
           node-version: '22'
       - name: Verify Windows source CI uses GitHub-hosted Windows runners
-        run: node --test tests/public-source-ci-windows-migration.test.mjs
+        run: node --test tests/public-source-ci-windows-migration.test.mjs tests/pc-host-inventory-public-source-ci.test.mjs tests/pc-process-inventory-public-source-ci.test.mjs
