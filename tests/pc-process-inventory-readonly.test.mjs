@@ -4376,3 +4376,36 @@ test('5187 terminal proof is case-bound and preserves 5186 separation',()=>{
   assert.equal(project5187IndependentReceipt({...receipt,...change}).status,'STATE_UNKNOWN');
  }
 });
+
+import {project5188IndependentReceipt} from '../tools/pc-process-inventory-readonly.mjs';
+test('5188 fixed policy receipt probe is operating-only and rejects arbitrary selection',()=>{
+ const e=event(),raw=JSON.parse(e.issue.body);
+ const scoped={...e,issue:{...e.issue,body:JSON.stringify({...raw,probe:'independent-5188-receipt-readonly'})}};
+ assert.equal(authenticateProcess(scoped,env,'operating').independent5188ReceiptReadonly,true);
+ const handoff=event('handoff');
+ handoff.issue.body=JSON.stringify({...JSON.parse(handoff.issue.body),probe:'independent-5188-receipt-readonly'});
+ assert.throws(()=>authenticateProcess(handoff,env,'handoff'));
+ for(const extra of [{receiptPath:'arbitrary'},{originalIssueNumber:5187}]){
+  assert.throws(()=>authenticateProcess({...scoped,issue:{...scoped.issue,body:JSON.stringify({...JSON.parse(scoped.issue.body),...extra})}},env,'operating'));
+ }
+});
+test('5188 verifies exact policy denial, not original operation success',()=>{
+ const original='{"schema":"ZGMINI_PC_JOB_V1","requestId":"pc-health-c4073b12-8e56-4ca4-9d39-5f27b04e836a","chatId":"provider-health-audit-20261202","operation":"alpaca-quota-readonly","sourceRepository":"ansqhd5774-Choi/zgmini","sourceBranch":"main","sourceSha":"d08933c466732867ebd81ac1929969366beb9133"}';
+ const receipt={schema:'ZGMINI_INDEPENDENT_JOB_RECEIPT_V1',issueNumber:5188,grade:'A',
+ bodyDigest:createHash('sha256').update(original).digest('hex'),status:'BLOCKED',code:'PROVIDER_REMOVED_ALPACA_REQUEST_DENIED',
+ executionRoute:'INDEPENDENT_WATCHDOG',resumeAllowed:false,reportPublished:true,at:'2026-12-01T16:05:15Z',secret:'DO_NOT_RETURN'};
+ const result=project5188IndependentReceipt(receipt);
+ assert.equal(result.status,'PASS');
+ assert.equal(result.code,'INDEPENDENT_5188_POLICY_DENIAL_VERIFIED');
+ assert.equal(result.originalStatus,'BLOCKED');
+ assert.equal(result.policyDenialVerified,true);
+ assert.equal(result.terminalPassVerified,undefined);
+ assert.equal(result.executionAuthorized,false);
+ assert.equal(result.operationalWrites,0);
+ assert.doesNotMatch(JSON.stringify(result),/DO_NOT_RETURN|bodyDigest|PROVIDER_REMOVED_ALPACA_REQUEST_DENIED/);
+ assert.equal(project5187IndependentReceipt(receipt).status,'STATE_UNKNOWN');
+ for(const change of [{issueNumber:5187},{bodyDigest:'0'.repeat(64)},{grade:'B'},{status:'PASS'},{status:'UNKNOWN'},
+ {code:'CONTROLLER_TRANSITION_ACTIVE'},{reportPublished:false},{resumeAllowed:true},{executionRoute:'OTHER'}]){
+  assert.equal(project5188IndependentReceipt({...receipt,...change}).status,'STATE_UNKNOWN');
+ }
+});
