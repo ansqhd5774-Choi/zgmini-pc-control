@@ -355,7 +355,10 @@ test('fixed core-status bypasses an occupied seat without touching its owner',as
   assert.ok(results.every(r=>r.report.status==='PASS'&&r.report.operationalWrites===0));
   assert.notEqual(results[0].workspace,results[1].workspace);
   assert.deepEqual(fs.readFileSync(owner),before);
-  const other=await executeJob(req('runner-smoke','seat-still-required-01'),{...c,runId:'8813'});
+  const smoke=await executeJob(req('runner-smoke','seat-independent-smoke-01'),{...c,runId:'8815'});
+   assert.equal(smoke.report.status,'PASS');
+   assert.deepEqual(fs.readFileSync(owner),before);
+   const other=await executeJob(req('failure-proof','seat-still-required-01'),{...c,runId:'8813'});
   assert.equal(other.report.code,'LEASE_BUSY');
   assert.equal(other.report.failureOperation,'SEAT_LEASE');
   const q=req('core-status','core-status-request-lock-01');
