@@ -86,13 +86,22 @@ export async function runFixedPowerShell(script,{platform=process.platform,syste
  return await new Promise(resolve=>{
   let child,stdout=Buffer.alloc(0),settled=false,timedOut=false,overflow=false;
   const finish=result=>{if(settled)return;settled=true;clearTimeout(timer);resolve(result);};
-  const timer=setTimeout(()=>{timedOut=true;try{child?.kill();}catch{};},timeoutMs);
+  const stop=code=>{
+   finish({status:'STATE_UNKNOWN',code});
+   try{child?.kill();}catch{}
+   child?.stdout?.destroy?.();
+   child?.stderr?.destroy?.();
+   // Keep the child handle referenced until exit. If kill fails, the Worker
+   // remains alive for the engine's bounded process-tree termination.
+   // Do not detach an unverified child.
+  };
+  const timer=setTimeout(()=>{timedOut=true;stop('POWERSHELL_TIMEOUT');},timeoutMs);
   try{
    child=spawnImpl(executable,['-NoLogo','-NoProfile','-NonInteractive','-EncodedCommand',encoded],
-    {windowsHide:true,shell:false,stdio:['ignore','pipe','pipe'],env:{...env}});
+    {windowsHide:true,shell:false,stdio:['ignore','pipe','ignore'],env:{...env}});
    child.stdout?.on('data',chunk=>{
     const b=Buffer.from(chunk);
-    if(stdout.length+b.length>maxOutputBytes){overflow=true;try{child.kill();}catch{};return;}
+    if(stdout.length+b.length>maxOutputBytes){overflow=true;stop('POWERSHELL_OUTPUT_LIMIT');return;}
     stdout=Buffer.concat([stdout,b]);
    });
    child.once('error',error=>finish({status:'STATE_UNKNOWN',
