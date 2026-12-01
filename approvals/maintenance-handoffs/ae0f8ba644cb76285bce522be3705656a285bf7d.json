@@ -1,0 +1,30 @@
+{
+  "schema": "ZGMINI_MAINTENANCE_HANDOFF_V2",
+  "transition": "SEVEN_TO_SEVEN",
+  "installedSha": "5df0f3eb3468ce81677977d09382073277b549ef",
+  "targetSha": "ae0f8ba644cb76285bce522be3705656a285bf7d",
+  "approved": true,
+  "scope": "COOPERATIVE_OR_STOPPED_RECEIVER_IN_PLACE",
+  "approvalBasis": "2026-12-01 Owner instruction: enable independent Controller read/write A/B/C. Apply the existing seven-file maintainer adapter before enabling the independent Watchdog. Only maintenance-agent changes; preserve exact manifest, CAS, shared locks, durable one-shot claim, backup, recovery, installed CI policy and existing receipts.",
+  "publisherApprovalRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/5072",
+  "files": {
+    "tools/maintenance-contract.mjs": "71d4bf82c22b9ead6c0a5f66166dd52f9b1d969fa0b649c06804ce1e1e0d4329",
+    "tools/maintenance-apply.mjs": "cf0d9c82fa25c343c0d540b6c432c3e6d090c9924474851c22c277867d841096",
+    "tools/maintenance-agent.mjs": "3289c00ee11270664dd90e8b3271dd1dee94e9ca8ecddb147bee6101b29ff0d3",
+    "tools/maintenance-lock.mjs": "d53be9486c2c86c816969cc80a3f1c97623f2ee10aae6882ae9fc7ed4dc5fecd",
+    "tools/update.mjs": "c104286f0030640928df4db7d7945721b386f3bc6373958984eec8d254bf4d7b",
+    "tools/maintenance-ancestry.vbs": "0af210b7003347a6c0ee6dcde20c1e74ecb3a8cbcfc9a9a6667702c7d794c516",
+    "tools/source-bundle-register.mjs": "af31ab1f6a159aa1d8467d2585eb16750e8a1a293f9ecfb90b85c388d8640d70",
+    "tools/bootstrap-maintenance.mjs": "6b8eba1982b74a344138fa856066e9eba2bad9fc8f6dcfedcc3ef56d788ff1ac",
+    "tools/handoff-maintenance.mjs": "af1258f88740183e6a66a99e47e8eb462e9b77ba41265ee6f07dcd4a14455245"
+  },
+  "runtimeChangedFiles": [
+    "tools/maintenance-agent.mjs"
+  ],
+  "checks": {
+    "source": "Final reviewed PR #5072 CI required before merge and handoff",
+    "operatingHandoff": "NOT_YET_RUN"
+  },
+  "backup": "BYTE_VERIFIED_MAINTENANCE_FILES_MANIFEST_AND_STARTUP",
+  "rollback": "RESTORE_ONLY_AFTER_RECEIVER_PROVEN_STOPPED"
+}
