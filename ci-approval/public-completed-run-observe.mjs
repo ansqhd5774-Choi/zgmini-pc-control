@@ -10,7 +10,8 @@ const REPO='ansqhd5774-Choi/zgmini-pc-control',REPO_ID=1442936296;
 const OWNER='ansqhd5774-Choi',OWNER_ID=327938088;
 const INTAKE_WORKFLOW_ID=434245006;
 const INTAKE_PATH='.github/workflows/intake-focused-regression.yml';
-const INTAKE_WORKFLOW_BLOB='eeb9699c18ce94993eb1d407ba1444567f49dec2';
+const INTAKE_WORKFLOW_BLOB='46e0b03f39892306e68d7ad046f9859ae997acb2';
+const REVIEWED_INTAKE_BLOBS=Object.freeze([INTAKE_WORKFLOW_BLOB,'eeb9699c18ce94993eb1d407ba1444567f49dec2']);
 export const PUBLIC_INTAKE_REGRESSION=Object.freeze({
  id:INTAKE_WORKFLOW_ID,path:INTAKE_PATH,blobSha:INTAKE_WORKFLOW_BLOB
 });
@@ -58,14 +59,14 @@ function exactIntakeJobProof(data,runId){
 }
 export function exactReviewedIntakeWorkflow(file){
  if(file?.type!=='file'||file.path!==INTAKE_PATH||file.encoding!=='base64'||
-    file.sha!==INTAKE_WORKFLOW_BLOB||typeof file.content!=='string'||
+    !REVIEWED_INTAKE_BLOBS.includes(file.sha)||typeof file.content!=='string'||
     file.content.length>200000)return false;
  const bytes=Buffer.from(file.content,'base64');
  if(bytes.length<1||bytes.length>120000)return false;
  const gitBlob=createHash('sha1')
   .update(Buffer.from('blob '+bytes.length)).update(Buffer.from([0]))
   .update(bytes).digest('hex');
- return gitBlob===INTAKE_WORKFLOW_BLOB;
+ return gitBlob===file.sha;
 }
 // Historical Source-CI proof contract retained for installed Native A/Writer
 // candidate evaluators. It is not a live event subscription and cannot authorize
@@ -178,7 +179,7 @@ export function inspectPublicIntakeRegressionEvidence({run,pullRequests,jobs,wor
  return result('OBSERVED_ONLY','PUBLIC_INTAKE_REGRESSION_OBSERVED',{
   runId:run.id,attempt:run.run_attempt,headSha:run.head_sha,baseSha:binding.baseSha,
   pullRequestNumber:binding.number,workflowId:INTAKE_WORKFLOW_ID,regressionJobId:job.id,
-  reviewedWorkflowBlobSha:INTAKE_WORKFLOW_BLOB,artifactId:artifact.id,artifactName:artifact.name
+  reviewedWorkflowBlobSha:workflows.head.sha,reviewedBaseWorkflowBlobSha:workflows.base.sha,artifactId:artifact.id,artifactName:artifact.name
  });
 }
 export async function observePublicSourceCompletion({event,env,getRun,getPullRequests,getAssociatedPullRequests,getJobs,getWorkflow,getArtifacts}={}){
