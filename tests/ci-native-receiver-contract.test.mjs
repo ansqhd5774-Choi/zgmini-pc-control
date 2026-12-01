@@ -5,7 +5,7 @@ import {readFileSync} from 'node:fs';
 import {inspectNativeReceiver} from '../ci-approval/native-receiver-contract.mjs';
 
 const REPO='ansqhd5774-Choi/zgmini-pc-control', REPO_ID=1442936296;
-const repo={id:REPO_ID,full_name:REPO,private:true};
+const repo={id:REPO_ID,full_name:REPO,private:true,owner:{id:327938088,login:'ansqhd5774-Choi'}};
 const hash=b=>createHash('sha256').update(b).digest('hex');
 const blob=b=>createHash('sha1').update(Buffer.from('blob '+b.length+'\0')).update(b).digest('hex');
 const baseFile=p=>readFileSync(new URL('../'+p,import.meta.url));
@@ -56,7 +56,7 @@ function fixture(effect='A_READONLY'){
  const sourceRun={
   id:123,run_attempt:1,workflow_id:416355595,
   path:policy.sourceWorkflowPath,head_sha:policy.sourceHeadSha,
-  status:'completed',conclusion:'success',event:'pull_request',
+  status:'completed',conclusion:'success',event:'pull_request',head_branch:'feature/native-source-tests',
   repository:repo,head_repository:repo
  };
  const sourceWorkflow={type:'file',path:policy.sourceWorkflowPath,
@@ -89,6 +89,25 @@ test('owner manual dispatch cannot impersonate a CI emitter',()=>{
  const f=fixture();f.event.sender={id:327938088,login:'ansqhd5774-Choi',type:'User'};
  expect(f,'CI_NATIVE_RECEIVER_EVENT_ORIGIN_DENIED','REJECTED');
 });
+
+test('Native receiver rejects a wrong numeric repository Owner before source inspection',()=>{
+ const f=fixture('B_WRITER_SOURCE');
+ f.event.repository={...f.event.repository,owner:{id:1,login:'ansqhd5774-Choi'}};
+ expect(f,'CI_NATIVE_RECEIVER_EVENT_ORIGIN_DENIED','REJECTED');
+});
+
+test('Native receiver pins source Run repository and head repository Owner IDs',()=>{
+ const f=fixture('B_WRITER_SOURCE');
+ f.sourceRun.repository={...f.sourceRun.repository,owner:{id:1,login:'ansqhd5774-Choi'}};
+ expect(f,'CI_NATIVE_RECEIVER_SOURCE_RUN_UNVERIFIED');
+ const h=fixture('B_WRITER_SOURCE');
+ h.sourceRun.head_repository={...h.sourceRun.head_repository,owner:{id:1,login:'ansqhd5774-Choi'}};
+ expect(h,'CI_NATIVE_RECEIVER_SOURCE_RUN_UNVERIFIED');
+ const n=fixture('B_WRITER_SOURCE');
+ n.sourceRun.head_repository={id:REPO_ID,full_name:REPO};
+ expect(n,'CI_NATIVE_RECEIVER_SOURCE_RUN_UNVERIFIED');
+});
+
 test('source sender login without authenticated Bot ID is rejected',()=>{
  const f=fixture();f.event.sender.id=999;
  expect(f,'CI_NATIVE_RECEIVER_EVENT_ORIGIN_DENIED','REJECTED');
@@ -184,6 +203,7 @@ test('Public Writer receiver requires independent public B policy and exact publ
  f.policy.installedControllerSha='f'.repeat(40);
  f.event.repository={...repo,private:false};
  f.sourceRun.repository={...repo,private:false};
+  f.sourceRun.head_repository={...repo,private:false};
  const r=inspectNativeReceiver(f);
  assert.equal(r.state,'CONTRACT_MATCH_ONLY');assert.equal(r.canExecute,false);
  const missing=structuredClone(f);delete missing.policy.nativeWriterBExecutionEnabled;
@@ -203,4 +223,23 @@ test('Public repository never inherits native A authority from a Writer B policy
  a.event.repository={...repo,private:false};
  a.sourceRun.repository={...repo,private:false};
  expect(a,'CI_NATIVE_RECEIVER_EVENT_ORIGIN_DENIED','REJECTED');
+});
+
+test('Native receiver rejects a spoofed Owner login even when numeric repository ID matches',()=>{
+ const f=fixture('B_WRITER_SOURCE');
+ f.event.repository={...repo,owner:{id:327938088,login:'attacker'}};
+ expect(f,'CI_NATIVE_RECEIVER_EVENT_ORIGIN_DENIED','REJECTED');
+});
+test('Native receiver requires full Owner identity on base and head source repositories',()=>{
+ for(const mutate of [
+  f=>{f.sourceRun.repository={...repo,owner:{id:327938088,login:'attacker'}};},
+  f=>{f.sourceRun.head_repository={...repo,owner:{id:327938088,login:'attacker'}};},
+  f=>{f.sourceRun.head_repository={...repo,full_name:'attacker/zgmini-pc-control'};},
+  f=>{f.sourceRun.head_repository={...repo,private:false};},
+  f=>{delete f.sourceRun.head_branch;},
+  f=>{f.sourceRun.head_branch='  ';}
+ ]){
+  const f=fixture('B_WRITER_SOURCE');mutate(f);
+  expect(f,'CI_NATIVE_RECEIVER_SOURCE_RUN_UNVERIFIED');
+ }
 });

@@ -100,6 +100,7 @@ test('Public Controller B workflow_run failures are authenticated and recorded',
   name:'ZGMINI CI Controller B Submission',
   path:'.github/workflows/ci-approval-controller-b.yml',
   head_sha:'d'.repeat(40),event:'workflow_run',status:'completed',conclusion:'failure',
+  actor:{login:'ansqhd5774-Choi',id:327938088},head_branch:'main',
   repository:publicRepository,head_repository:publicRepository};
  const calls=[];
  const request=async(resource,{method='GET',body}={})=>{
@@ -412,8 +413,9 @@ test('closed issue read failure does not block original incident submission or a
 
 // Use exact GitHub public attempt metadata; all writes below are in-memory fakes.
 const publicEvent=(patch={})=>{
- const r={full_name:REPO,id:1442936296,private:false};
+ const r={full_name:REPO,id:1442936296,private:false,owner:{id:327938088,login:'ansqhd5774-Choi'}};
  const e=event({repository:r,head_repository:r,workflow_id:415136577,
+  actor:{login:'ansqhd5774-Choi',id:327938088},head_branch:'feature/public-source-tests',
   path:'.github/workflows/c996-r5-readonly-source-checks.yml',...patch});
  e.repository=r;return e;
 };
@@ -455,6 +457,45 @@ test('Native Writer B Receiver intake rejects wrong workflow, actor or control b
   assert.deepEqual(result,{state:'IGNORED'});assert.equal(reads,0);
  }
 });
+
+test('Native Writer B exact API attempt rechecks Bot actor and Main branch before incident intake',async()=>{
+ for(const patch of [
+  {actor:{login:'github-actions[bot]',id:1}},
+  {actor:{login:'another-bot[bot]',id:41898282}},
+  {head_branch:'feature'}
+ ]){
+  const e=nativeWriterFailureEvent(),calls=[];
+  await assert.rejects(triage({event:e,request:async(resource)=>{
+   calls.push(resource);
+   assert.equal(resource,'actions/runs/123456/attempts/1');
+   return {...structuredClone(e.workflow_run),...patch};
+  }}),/CI_INCIDENT_PUBLIC_NATIVE_WRITER_RUN_PROVENANCE_UNVERIFIED/);
+  assert.deepEqual(calls,['actions/runs/123456/attempts/1']);
+ }
+});
+
+test('Public exact API attempt pins numeric Owner IDs on base and head repositories',async()=>{
+ for(const patch of [
+  {repository:{...nativeWriterFailureEvent().workflow_run.repository,owner:{id:1,login:'ansqhd5774-Choi'}}},
+  {head_repository:{...nativeWriterFailureEvent().workflow_run.head_repository,owner:{id:1,login:'ansqhd5774-Choi'}}}
+ ]){
+  const e=nativeWriterFailureEvent();
+  let reads=0;
+  await assert.rejects(triage({event:e,request:async()=>{
+   reads++;
+   return {...structuredClone(e.workflow_run),...patch};
+  }}),/CI_INCIDENT_PUBLIC_RUN_IDENTITY_UNVERIFIED/);
+  assert.equal(reads,1);
+ }
+});
+
+test('Public webhook with mismatched repository Owner ID is ignored before API reads',async()=>{
+ const e=publicEvent();
+ e.repository={...e.repository,owner:{id:1,login:'ansqhd5774-Choi'}};
+ let reads=0;
+ assert.deepEqual(await triage({event:e,request:async()=>{reads++;throw Error('unexpected')}}),{state:'IGNORED'});
+ assert.equal(reads,0);
+});
 test('Public CI failure verifies exact attempt before existing metadata-only Issue intake',async()=>{
  const e=publicEvent(),f=fixture();
  const calls=[];
@@ -491,6 +532,32 @@ test('Public stale or mismatched exact run attempt cannot write an Issue',async(
    return {...e.workflow_run,...patch};
   }}),/CI_INCIDENT_PUBLIC_RUN_IDENTITY_UNVERIFIED/);
   assert.deepEqual(calls,[{resource:'actions/runs/123456/attempts/1',method:'GET'}]);
+ }
+});
+test('Public exact-attempt readback rejects actor and head-branch drift before any Issue write',async()=>{
+ for(const patch of [
+  {actor:{login:'attacker',id:9}},
+  {actor:{login:'github-actions[bot]',id:41898282}},
+  {actor:undefined},
+  {actor:{login:'',id:0}},
+  {head_branch:'main'},
+  {head_branch:undefined},
+  {head_branch:''},
+  {head_repository:{full_name:'outsider/fork',id:9,private:false}}
+ ]){
+  const e=publicEvent(),calls=[];
+  await assert.rejects(triage({event:e,request:async(resource,options={})=>{
+   calls.push({resource,method:options.method??'GET'});
+   return {...e.workflow_run,...patch};
+  }}),/CI_INCIDENT_PUBLIC_RUN_IDENTITY_UNVERIFIED/);
+  assert.deepEqual(calls,[{resource:'actions/runs/123456/attempts/1',method:'GET'}]);
+ }
+});
+test('Public workflow event requires actor ID/login and head branch before API read',async()=>{
+ for(const patch of [{actor:undefined},{actor:{login:'',id:0}},{actor:{login:'ansqhd5774-Choi',id:0}},{head_branch:undefined},{head_branch:''}]){
+  const e=publicEvent(patch);let reads=0;
+  assert.deepEqual(await triage({event:e,request:async()=>{reads++;throw Error('incomplete event identity must be rejected before read');}}),{state:'IGNORED'});
+  assert.equal(reads,0);
  }
 });
 test('Public intake timeout and repeated exact receipt preserve idempotency',async()=>{

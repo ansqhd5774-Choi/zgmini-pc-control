@@ -1,7 +1,7 @@
 # Public Migration / Development Admission Job Inventory
 
 Audit date: 2026-12-01 KST  
-Workflow source digest (SHA256): `47f7a118409dae7471cffdc9c7c5e87637bfc610f5a4e8fe0a92c140c2c66cad`
+Audited Main commit: `f92d61fc6cb04b95218cd20d8636eef10237316e`
 Repository: Public; default branch: `main`
 
 > Counts and generated rows are an advisory source snapshot. New hosted source CI is not blocked by an old count or missing Markdown row. Regenerate with `node tools/development-job-inventory.mjs --write`; operating effects retain their explicit identity and approval contracts.
@@ -21,7 +21,7 @@ This is a **source-level Job inventory**, not permission to execute operational 
 
 ## Current measured baseline
 
-- Recursive Git tree: 80 active `.github/workflows/*.yml` files, verified by the Main-hosted inventory regression.
+- Recursive Git tree: 82 active `.github/workflows/*.yml` files and 104 top-level Jobs, verified by the Main-hosted inventory regression.
 - The canonical Main-hosted inventory test confirms 39 files with `private == true`, 55 occurrences, and 51 affected Jobs: 16 Private-only and 35 mixed Private/Public. Search hits across tests and retired fixtures are not counted as blocked Jobs.
 - Main's earlier P0 ACL contract remains in force: ordinary source/Intake CI does not require a live operating-PC ACL receipt; maintenance handoff, Watchdog receipt-path and Native Writer host-proof checks remain scoped.
 - Existing remediation batches #4875–#4890 are already merged. This inventory audits current Main and must not repeat their changes.
@@ -67,9 +67,13 @@ Rows are appended in batches. Predicates below are extracted from the Job source
 | `development-lifecycle-source-tests.yml` | `development-lifecycle-source-contracts` | `ubuntu-24.04` | none | see validator/dependency | D hosted/source or GitHub metadata | Runtime/identity guards apply only to the effect; ordinary source CI requires no PC receipt |
 | `development-lifecycle.yml` | `maintain-source-and-receipts` | `ubuntu-24.04` | none | see validator/dependency | D hosted/source or GitHub metadata | Runtime/identity guards apply only to the effect; ordinary source CI requires no PC receipt |
 | `group-d-ledger-source-tests.yml` | `source` | `ubuntu-24.04` | none | marker present | D hosted/source or GitHub metadata | Runtime/identity guards apply only to the effect; ordinary source CI requires no PC receipt |
+| `independent-cas-main-candidate-preflight.yml` | `gate` | `ubuntu-24.04` | false-only | marker present | D hosted/source or GitHub metadata | Runtime/identity guards apply only to the effect; ordinary source CI requires no PC receipt |
+| `independent-cas-main-candidate-preflight.yml` | `operator-preflight` | `[self-hosted, Windows, X64, zgmini-pc-control]` | none | see validator/dependency | effect-specific operating scope | Runtime/identity guards apply only to the effect; ordinary source CI requires no PC receipt |
+| `independent-cas-main-candidate-preflight.yml` | `publish-receipt` | `ubuntu-24.04` | none | see validator/dependency | D hosted/source or GitHub metadata | Runtime/identity guards apply only to the effect; ordinary source CI requires no PC receipt |
+| `independent-cas-main-candidate.yml` | `publish-candidate` | `ubuntu-24.04` | false-only | marker present | D hosted/source or GitHub metadata | Runtime/identity guards apply only to the effect; ordinary source CI requires no PC receipt |
+| `independent-cas-main-intake-regression.yml` | `regression` | `ubuntu-24.04` | none | see validator/dependency | D hosted/source or GitHub metadata | Runtime/identity guards apply only to the effect; ordinary source CI requires no PC receipt |
 | `independent-cas-source-tests.yml` | `source-only` | `ubuntu-latest` | none | see validator/dependency | D hosted/source or GitHub metadata | Runtime/identity guards apply only to the effect; ordinary source CI requires no PC receipt |
 | `independent-cas-source-tests.yml` | `windows-source` | `windows-latest` | none | see validator/dependency | D hosted/source or GitHub metadata | Runtime/identity guards apply only to the effect; ordinary source CI requires no PC receipt |
-| `independent-pr-review-gate-source-tests.yml` | `review-gate-tests` | `ubuntu-24.04` | false-only | see validator/dependency | D hosted/source or GitHub metadata | Runtime/identity guards apply only to the effect; ordinary source CI requires no PC receipt |
 | `infl19-writer-source-a-public-owner-source-ci.yml` | `source-contract` | `ubuntu-24.04` | false-only | marker present | D hosted/source or GitHub metadata | Runtime/identity guards apply only to the effect; ordinary source CI requires no PC receipt |
 | `intake-focused-regression.yml` | `regression` | `ubuntu-24.04` | none | see validator/dependency | D hosted/source or GitHub metadata | Runtime/identity guards apply only to the effect; ordinary source CI requires no PC receipt |
 | `issue-lifecycle-eligibility-ci.yml` | `lifecycle-fixtures` | `ubuntu-latest` | none | see validator/dependency | D hosted/source or GitHub metadata | Runtime/identity guards apply only to the effect; ordinary source CI requires no PC receipt |
@@ -90,7 +94,7 @@ Rows are appended in batches. Predicates below are extracted from the Job source
 | `pc-er1-nov30-saved-actual-audit.yml` | `saved-audit` | `[self-hosted, Windows, X64, zgmini-pc-control]` | mixed | marker present | effect-specific operating scope | Runtime/identity guards apply only to the effect; ordinary source CI requires no PC receipt |
 | `pc-host-inventory-readonly.yml` | `operating-pc-inventory` | `[self-hosted, Windows, X64, zgmini-pc-control]` | mixed | marker present | effect-specific operating scope | Runtime/identity guards apply only to the effect; ordinary source CI requires no PC receipt |
 | `pc-host-inventory-readonly.yml` | `operating-c996-volume-identity` | `[self-hosted, Windows, X64, zgmini-pc-control]` | mixed | marker present | effect-specific operating scope | Runtime/identity guards apply only to the effect; ordinary source CI requires no PC receipt |
-| `pc-independent-cas-refresh-preflight.yml` | `refresh-preimage-readonly` | `[self-hosted, Windows, X64, zgmini-pc-control]` | false-only | marker present | effect-specific operating scope | Runtime/identity guards apply only to the effect; ordinary source CI requires no PC receipt |
+| `pc-independent-cas-refresh-preflight.yml` | `refresh-preimage-readonly` | `[self-hosted, Windows, X64, zgmini-pc-control, zgmini-seat-06]` | false-only | marker present | effect-specific operating scope | Runtime/identity guards apply only to the effect; ordinary source CI requires no PC receipt |
 | `pc-independent-cas-refresh-preflight.yml` | `deliver-readonly-receipt` | `ubuntu-24.04` | none | see validator/dependency | D hosted/source or GitHub metadata | Runtime/identity guards apply only to the effect; ordinary source CI requires no PC receipt |
 | `pc-inflation-19-inventory-b-once.yml` | `inflation19` | `[self-hosted, Windows, X64, zgmini-pc-control]` | mixed | marker present | effect-specific operating scope | Runtime/identity guards apply only to the effect; ordinary source CI requires no PC receipt |
 | `pc-inflation-official-manual-b-once.yml` | `inflation-official-manual-b` | `[self-hosted, Windows, X64, zgmini-pc-control]` | true-only | see validator/dependency | effect-specific operating scope | Runtime/identity guards apply only to the effect; ordinary source CI requires no PC receipt |
@@ -101,7 +105,7 @@ Rows are appended in batches. Predicates below are extracted from the Job source
 | `pc-job.yml` | `approved-pc-job` | `[self-hosted, Windows, X64, zgmini-pc-control]` | true-only | see validator/dependency | effect-specific operating scope | Runtime/identity guards apply only to the effect; ordinary source CI requires no PC receipt |
 | `pc-job.yml` | `public-approved-a` | `[self-hosted, Windows, X64, zgmini-pc-control]` | false-only | marker present | effect-specific operating scope | Runtime/identity guards apply only to the effect; ordinary source CI requires no PC receipt |
 | `pc-job.yml` | `public-readonly-intake` | `ubuntu-latest` | false-only | see validator/dependency | D hosted/source or GitHub metadata | Runtime/identity guards apply only to the effect; ordinary source CI requires no PC receipt |
-| `pc-process-inventory-readonly.yml` | `operating-process-snapshot` | `[self-hosted, Windows, X64, zgmini-pc-control]` | mixed | marker present | effect-specific operating scope | Runtime/identity guards apply only to the effect; ordinary source CI requires no PC receipt |
+| `pc-process-inventory-readonly.yml` | `operating-process-snapshot` | `${{ contains(github.event.issue.body, 'w04-4938-maintenance-status-readonly') && fromJSON('["self-hosted","Windows","X64","zgmini-pc-control","zgmini-seat-06"]') || fromJSON('["self-hosted","Windows","X64","zgmini-pc-control"]') }}` | mixed | marker present | effect-specific operating scope | Runtime/identity guards apply only to the effect; ordinary source CI requires no PC receipt |
 | `pc-publication-b.yml` | `approved-publication-b` | `[self-hosted, Windows, X64, zgmini-pc-control]` | true-only | see validator/dependency | effect-specific operating scope | Runtime/identity guards apply only to the effect; ordinary source CI requires no PC receipt |
 | `pc-shared-issue-admission.yml` | `inspect-known-approval-issue` | `[self-hosted, Windows, X64, zgmini-pc-control, zgmini-seat-06]` | true-only | see validator/dependency | effect-specific operating scope | Runtime/identity guards apply only to the effect; ordinary source CI requires no PC receipt |
 | `pc-shared-issue-admission.yml` | `public-inspect-known-approval-issue` | `ubuntu-24.04` | false-only | marker present | D hosted/source or GitHub metadata | Runtime/identity guards apply only to the effect; ordinary source CI requires no PC receipt |
@@ -144,16 +148,16 @@ Rows are appended in batches. Predicates below are extracted from the Job source
 
 ## 1st-pass Job-level results
 
-The matrix contains **99 Job rows across all 80 current workflow files**.
+The matrix contains **104 Job rows across all 82 current workflow files**.
 
 | Initial group | Jobs | Interpretation |
 |---|---:|---|
-| No `repository.private` predicate | 17 | Neither `repository.private == true` nor `repository.private == false` appears in the Job block; trigger/dependency admission still applies. |
+| No `repository.private` predicate | 21 | Neither `repository.private == true` nor `repository.private == false` appears in the Job block; trigger/dependency admission still applies. |
 | Private-only | 16 | Specific host/effect paths; keep restricted unless separately approved. |
 | Mixed Private/Public | 35 | Public path exists in addition to legacy Private route; verify validator parity and effect scope. |
-| Public guard | 31 | Explicit `repository.private == false` guard; not necessarily a self-hosted route. |
+| Public guard | 32 | Explicit `repository.private == false` guard; not necessarily a self-hosted route. |
 
-| **Total** | **99** | Canonical Main inventory snapshot; 99 rows are listed. Hosted-row drift remains advisory. |
+| **Total** | **104** | Canonical Main inventory snapshot; 104 rows are listed. Hosted-row drift remains advisory. |
 
 ### Private-only self-hosted review queue (16 Jobs)
 
@@ -202,19 +206,19 @@ The Public Owner read-only Source A path for Inflation19 was restored by PR #489
 
 ## Current Main reconciliation — 2026-12-01
 
-Baseline: `6453c541d1bcd2a85d54b4582f517d6120990f98`.
+Baseline: `f92d61fc6cb04b95218cd20d8636eef10237316e`.
 
 #4890 moved `pc-inflation19-writer-source-a.yml / read-only-source-identity` from Private-only to mixed Public/Private. Its Public Owner branch is mirrored by `infl19-writer-source-a-public-owner-source-ci.yml / source-contract`.
 
-- Active Workflow files: **78**.
-- Top-level Jobs: **97**.
+- Active Workflow files: **82**.
+- Top-level Jobs: **104**.
 - Files containing `github.event.repository.private == true`: **39**.
 - Exact predicate occurrences: **55**.
 - Jobs with a Private predicate: **51**.
 - Private-only Jobs: **16**.
 - Mixed Private/Public Jobs: **35**.
-- Public-guard Jobs: **31**.
-- Jobs with no `repository.private == true` predicate: **48** (31 Public-guard plus 17 without either Private predicate).
+- Public-guard Jobs: **32**.
+- Jobs with no `repository.private == true` predicate: **53** (32 Public-guard plus 21 without either Private predicate).
 
 The canonical assertions live in `tests/public-migration-job-inventory.test.mjs`. The matrix includes one row for every current Main Job, including the Provider Flags source CI, Public Migration audit workflow, Inflation19 Writer Source A Public Owner source CI, and Public Event Negative Contract CI. PR #4921 removed the retired Wide Scout monitoring suite; its removed workflow/Job rows are not part of this baseline.
 

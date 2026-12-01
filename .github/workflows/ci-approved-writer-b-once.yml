@@ -37,6 +37,8 @@ jobs:
       vars.ZGMINI_CI_NATIVE_WRITER_B_ENABLED == 'true' &&
       github.repository == 'ansqhd5774-Choi/zgmini-pc-control' &&
       github.event.repository.id == 1442936296 &&
+      github.event.repository.owner.id == 327938088 &&
+      github.event.repository.owner.login == 'ansqhd5774-Choi' &&
       (github.event.repository.private == true ||
        (github.event.repository.private == false &&
         vars.ZGMINI_CI_NATIVE_WRITER_B_PUBLIC_ENABLED == 'true')) &&

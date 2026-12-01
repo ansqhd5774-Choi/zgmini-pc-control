@@ -129,11 +129,12 @@ test('403 roster permission remains scoped without introducing a new next-step g
  assert.equal(r.next,'VERIFY_TARGET_MANIFEST_AND_CURRENT_RUNTIME');
  assert.equal(r.blockScope,'NONE_FROM_INSTALL_LEASE');
 });
-test('missing, offline and unrelated runner errors retain scoped diagnosis',()=>{
+test('roster failures do not trigger local Controller diagnosis',()=>{
  for(const runnerSetOnline of [false,null]){
   const r=summarizeAutomation({...healthy(),runnerSetOnline,
    runnerQueryError:'REQUEST_TIMEOUT'});
-  assert.equal(r.next,'DIAGNOSE_CURRENT_RUNTIME_WITHOUT_REPLAYING_OLD_UPDATE');
+  assert.equal(r.next,'VERIFY_TARGET_MANIFEST_AND_CURRENT_RUNTIME');
+  assert.equal(r.localControllerState,'HEALTHY');
   assert.equal(r.runtimeState,'UNVERIFIED');
  }
  const a=summarizeAutomation({...healthy(),runnerSetOnline:null,

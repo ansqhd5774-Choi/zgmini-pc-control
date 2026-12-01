@@ -94,8 +94,7 @@ export async function runDiagnosticLifecycle(runId,api){
   if(freshRun.run_attempt!==1||freshRun.status!=='completed'||freshRun.conclusion!=='success')continue;
   const request=JSON.parse(issue.body);
   const proof={issue,request,result,evidence:pair.evidence,
-   intent:{autoCloseEnabled:true,kind:'SINGLE_READONLY_DIAGNOSTIC',requestId:request.requestId,
-    objectiveSatisfied:true,approvedByIndependentPolicy:true}};
+   intent:{kind:'SINGLE_READONLY_DIAGNOSTIC',requestId:request.requestId}};
   results.push(await closeVerifiedDiagnostic(proof,api));
  }
  return {results};
@@ -104,12 +103,12 @@ function client(){
  const token=process.env.GITHUB_TOKEN;
  return async(route,method='GET',body)=>{
   if(!token){
-   const args=['api',`repos/${REPO}/${route}`];
+   const args=['api',`repos/${REPO}${route?'/'+route:''}`];
    if(method!=='GET')args.push('--method',method,'--input','-');
    return JSON.parse(execFileSync('gh',args,{encoding:'utf8',windowsHide:true,timeout:30000,
     ...(body?{input:JSON.stringify(body)}:{})}));
   }
-  const r=await fetch(`https://api.github.com/repos/${REPO}/${route}`,{method,
+  const r=await fetch(`https://api.github.com/repos/${REPO}${route?'/'+route:''}`,{method,
    headers:{authorization:`Bearer ${token}`,accept:'application/vnd.github+json','content-type':'application/json'},
    ...(body?{body:JSON.stringify(body)}:{}),signal:AbortSignal.timeout(30000)});
   if(!r.ok)throw Error('GITHUB_LIFECYCLE_API_'+r.status);return r.status===204?{}:r.json();

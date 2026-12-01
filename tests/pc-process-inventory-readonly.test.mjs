@@ -19,7 +19,7 @@ import {safeRuntimeSignals} from '../tools/automation-status.mjs';
 import {inspectCiControllerBReceiverReadOnly,inspectCiControllerBPolicyCasReadonly} from '../tools/pc-process-inventory-readonly.mjs';
 import assert from 'node:assert/strict';
 import {classifyInstalledReconciliationProof,main as maintenanceRecoveryMain} from '../tools/maintenance-recovery.mjs';
-import {authenticateProcess,collect,sanitizeProbe,sanitizeMaintenanceStatus,project2960MaintenanceStatus,project3409MaintenanceStatus,compact3409ProcessResult,projectEr1PostcheckLinkReadonly,assess3409OriginalLeaseLineage,project3516MaintenanceStatus,compact3516ProcessResult,assess3516OriginalLeaseLineage,project3409PauseWindows,compare2960ProtectedBaseline,classify2960ProtectionDifference,assess2960OriginalLeaseLineage,compact2960ProcessResult,projectD05WriterCheckpoint,compactD05WriterResult,inspectD05PrivateFinalReceiptReadonly,classify996LeaseCorrelation,inspect996LeaseCorrelation,classify1501LeaseCorrelation,inspect1501LeaseCorrelation,classify1501RecoveryCheckpoint,classify1841RecoveryCheckpoint,summarize2094StageStatus,inspect2094StageReadonly,project2505RecoveryReadonly,inspect2505RecoveryReadonly,inspect2505RecoveryByteProof,project2505WriterSourceOnlyDelta,inspect1841LeaseCorrelation,inspectW052821RecoveryCasReadonly,inspectW052821CheckoutReadonly,classifyW052821OwnerPidChronology,sanitizeW05OperatorTopologyProbe,collectW05OperatorTopology,w05OperatorTopologyText,projectObservedProviderHosts,classify1501BacklogBytes,inspect1501BacklogReadonly,sanitizeRuntimeSignals,sanitizeDedicatedRunnerEvidence,projectTargetEndpointStatus,serializeProcessResult,toText,SCHEMA,TITLE,ROLE_OPERATION}
+import {authenticateProcess,collect,sanitizeProbe,sanitizeMaintenanceStatus,project2960MaintenanceStatus,project3409MaintenanceStatus,compact3409ProcessResult,projectEr1PostcheckLinkReadonly,assess3409OriginalLeaseLineage,project3516MaintenanceStatus,compact3516ProcessResult,assess3516OriginalLeaseLineage,project4938MaintenanceStatus,compact4938ProcessResult,assess4938OriginalLeaseLineage,project3409PauseWindows,compare2960ProtectedBaseline,classify2960ProtectionDifference,assess2960OriginalLeaseLineage,compact2960ProcessResult,projectD05WriterCheckpoint,compactD05WriterResult,inspectD05PrivateFinalReceiptReadonly,classify996LeaseCorrelation,inspect996LeaseCorrelation,classify1501LeaseCorrelation,inspect1501LeaseCorrelation,classify1501RecoveryCheckpoint,classify1841RecoveryCheckpoint,summarize2094StageStatus,inspect2094StageReadonly,project2505RecoveryReadonly,inspect2505RecoveryReadonly,inspect2505RecoveryByteProof,project2505WriterSourceOnlyDelta,inspect1841LeaseCorrelation,inspectW052821RecoveryCasReadonly,inspectW052821CheckoutReadonly,classifyW052821OwnerPidChronology,sanitizeW05OperatorTopologyProbe,collectW05OperatorTopology,w05OperatorTopologyText,projectObservedProviderHosts,classify1501BacklogBytes,inspect1501BacklogReadonly,sanitizeRuntimeSignals,sanitizeDedicatedRunnerEvidence,projectTargetEndpointStatus,serializeProcessResult,toText,projectMaintenanceReceiverReadonly,SCHEMA,TITLE,ROLE_OPERATION}
  from '../tools/pc-process-inventory-readonly.mjs';
 import {inspect3160RecoveryCasReadonly} from '../tools/pc-process-inventory-readonly.mjs';
 import {inspect3160RollbackPreflightReadonly} from '../tools/pc-process-inventory-readonly.mjs';
@@ -29,6 +29,7 @@ import {classifyR3RunnerWmiRows,inspectR3RunnerWmiReadonly} from '../tools/pc-pr
 import {assessR4StandbyRuntimeSnapshot,inspectR4StandbyRuntimeReadonly} from '../tools/pc-process-inventory-readonly.mjs';
 import {assessR5StandbyRuntimeSnapshot,inspectR5StandbyRuntimeReadonly} from '../tools/pc-process-inventory-readonly.mjs';
 import {assessR6StandbyRuntimeSnapshot,inspectR6StandbyRuntimeReadonly} from '../tools/pc-process-inventory-readonly.mjs';
+import {inspect4834FirstFailReadonly} from '../tools/pc-process-inventory-readonly.mjs';
 const REPO='ansqhd5774-Choi/zgmini-pc-control';
 function event(role='operating'){
  const request={schema:SCHEMA,operation:ROLE_OPERATION,role,
@@ -39,6 +40,50 @@ function event(role='operating'){
 }
 const env={GITHUB_REPOSITORY:REPO,GITHUB_ACTOR:'ansqhd5774-Choi',
  GITHUB_EVENT_NAME:'issues',GITHUB_RUN_ID:'43110000000',GITHUB_RUN_ATTEMPT:'1'};
+
+test('maintenance receiver probe admits only a fixed operating read-only request',()=>{
+ const e=event(),raw=JSON.parse(e.issue.body);
+ const scoped={...e,issue:{...e.issue,body:JSON.stringify({...raw,
+  probe:'maintenance-receiver-readonly'})}};
+ const admitted=authenticateProcess(scoped,env,'operating');
+ assert.equal(admitted.maintenanceReceiverReadonly,true);
+ assert.throws(()=>authenticateProcess(scoped,env,'handoff'));
+ for(const probe of ['maintenance-receiver-readonly;cmd','maintenance-receiver-readonly-other']){
+  assert.throws(()=>authenticateProcess({...e,issue:{...e.issue,
+   body:JSON.stringify({...raw,probe})}},env,'operating'));
+ }
+ assert.throws(()=>authenticateProcess({...scoped,issue:{...scoped.issue,
+  body:JSON.stringify({...JSON.parse(scoped.issue.body),path:'E:/private'})}},env,'operating'));
+});
+
+test('maintenance receiver projection is fixed, minimal and under atomic result budget',()=>{
+ const projected=projectMaintenanceReceiverReadonly({
+  observedAt:'2026-12-01T00:00:00.000Z',
+  maintenanceSourceSha:'a'.repeat(40),maintenanceFilesVerified:true,
+  installLock:{held:true,recoveryRequired:true},receiverStatus:'LISTENING',
+  maintenanceState:'HEALTHY',automationState:'PARTIAL_OR_UNVERIFIED',
+  runtimeState:'HEALTHY',actualControllerSha:'b'.repeat(40),
+  controllerFilesVerified:true,workflowState:'active',
+  commandLine:'MUST_NOT_APPEAR',secret:'MUST_NOT_APPEAR'
+ });
+ assert.equal(projected.status,'READ_ONLY_OBSERVED');
+ assert.equal(projected.maintenanceSourceSha,'a'.repeat(40));
+ assert.equal(projected.receiverStatus,'LISTENING');
+ assert.equal(projected.receiverFresh,true);
+ assert.equal(projected.installLockHeld,true);
+ assert.equal(projected.installLockRecoveryRequired,true);
+ assert.equal(projected.operationalWrites,0);
+ assert.equal(projected.d1Writes,0);
+ assert.equal('secret' in projected,false);
+ assert.equal('commandLine' in projected,false);
+ assert.ok(Buffer.byteLength(JSON.stringify(projected))<32768);
+ const unknown=projectMaintenanceReceiverReadonly({
+  maintenanceSourceSha:null,maintenanceFilesVerified:false,
+  installLock:{held:null,recoveryRequired:null}
+ });
+ assert.equal(unknown.status,'STATE_UNKNOWN');
+});
+
 test('Public Owner Issue reaches fixed process read-only admission only with owner IDs and main',()=>{
  const e=event(),ownerEvent={...e,repository:{full_name:REPO,private:false,id:1442936296,
   owner:{id:327938088}},sender:{login:'ansqhd5774-Choi',id:327938088},
@@ -91,6 +136,58 @@ test('#3409 fixed maintenance scope accepts operating only and rejects paths',()
  assert.throws(()=>authenticateProcess({...e,issue:{...e.issue,
   body:JSON.stringify({...p,probe:'w04-3409-maintenance-status-readonly',
    path:'E:/private'})}},env,'operating'));
+});
+test('#4938 maintenance reconciliation is fixed to the original installed Controller request',()=>{
+ const requestId='pc-update-5424f3a8-03c6-49a3-9bf2-6257c0e84ed6';
+ const target='0323d47515b6be1687f3b93084461bd095554320';
+ const e=event(),body=JSON.parse(e.issue.body);
+ const request={...e,issue:{...e.issue,body:JSON.stringify({
+  ...body,probe:'w04-4938-maintenance-status-readonly'})}};
+ const scoped=authenticateProcess(request,env,'operating');
+ assert.equal(scoped.w04938MaintenanceStatus,true);
+ assert.equal(request.issue.number,2001);
+ assert.throws(()=>authenticateProcess({...request,issue:{...request.issue,body:JSON.stringify({
+  ...JSON.parse(request.issue.body),path:'E:/private'})}},env,'operating'));
+ assert.throws(()=>authenticateProcess(request,env,'handoff'));
+ const raw={
+  actualControllerSha:target,
+  historicalRequest:{requestId,status:'RECOVERY_REQUIRED',code:'POSTCHECK_OUTCOME_UNKNOWN',
+   phase:'RECOVERY_REQUIRED',firstFail:'POSTCHECK_PENDING',postIssueNumber:4942,
+   secret:'SECRET_LEDGER'},
+  recoveryEvidence:{requestId,leaseHeld:true,recoveryRequired:true,postIssueNumber:4942,
+   artifacts:{backupRoot:'PRESENT',snapshotRoot:'PRESENT',protectedBefore:'PRESENT'},
+   backlog:{file:'PRESENT',windows:1,openWindows:0,replayCount:1},
+   installLease:{directory:'PRESENT',ownerFile:'PRESENT',recoveryMarker:'PRESENT',
+    ownerMarkerMatch:true,secret:'SECRET_OWNER'}},
+  workflowState:'active'
+ };
+ const projected=project4938MaintenanceStatus(raw);
+ assert.equal(projected.status,'READ_ONLY_OBSERVED');
+ assert.equal(projected.actualControllerSha,target);
+ assert.equal(projected.historicalRequest.postIssueNumber,4942);
+ assert.equal(project4938MaintenanceStatus({...raw,actualControllerSha:'f'.repeat(40)}).status,'STATE_UNKNOWN');
+ assert.equal(project4938MaintenanceStatus({...raw,historicalRequest:{...raw.historicalRequest,postIssueNumber:999}}).status,'STATE_UNKNOWN');
+ assert.equal(assess4938OriginalLeaseLineage({
+  requestId,issueNumber:4938,status:'RECOVERY_REQUIRED',firstFail:'POSTCHECK_PENDING',
+  postIssueNumber:4942,targetSha:target,updatedAt:'2026-12-01T00:00:00.000Z'
+ },{pid:123,nonce:'12345678-1234-1234-1234-123456789abc',at:'2026-12-01T00:00:00.000Z'},
+ {requestOwnerPid:123,nonce:'12345678-1234-1234-1234-123456789abc',at:'2026-12-01T00:00:01.000Z'}).correlated,true);
+ const base={schema:'ZGMINI_PC_PROCESS_INVENTORY_RESULT_V1',role:'operating',
+  requestId:'probe',issueNumber:4938,runId:'43110000000',attempt:1,host:'PC',
+  runnerName:'zgmini-pc-06',runnerLabel:'zgmini-pc-control',operationalWrites:0,
+  providerCalls:0,d1Writes:0,automaticRetries:0};
+ const compact=compact4938ProcessResult(base,projected);
+ assert.equal(compact.w04938MaintenanceStatus.status,'READ_ONLY_OBSERVED');
+ assert.equal(compact.status,'PASS');
+ assert.doesNotMatch(JSON.stringify(compact),/SECRET_LEDGER|SECRET_OWNER/);
+ assert.equal(compact.w04938MaintenanceStatus.executionAuthorized,undefined);
+});
+test('#4938 workflow routes only its exact probe to the single operating seat',()=>{
+ const workflow=fs.readFileSync(new URL('../.github/workflows/pc-process-inventory-readonly.yml',import.meta.url),'utf8');
+ assert.ok(workflow.includes("contains(github.event.issue.body, 'w04-4938-maintenance-status-readonly')"));
+ assert.ok(workflow.includes('zgmini-seat-06'));
+ assert.ok(workflow.includes("fromJSON('[\"self-hosted\",\"Windows\",\"X64\",\"zgmini-pc-control\",\"zgmini-seat-06\"]')"));
+ assert.ok(workflow.includes("github.event.issue.title == 'pc-process-inventory-readonly'"));
 });
 test('#3409 original maintenance ledger projection strips secrets and fails closed',()=>{
  const requestId='pc-update-71ea39dc-7048-4e10-9d11-d4be7f6c3ec0';
@@ -3849,3 +3946,86 @@ test('six-birth TXT result returns only age/stability counts, never original WMI
  assert.doesNotMatch(x,/88338|SUPER_SECRET|ORIGINAL_PRIVATE_NONCE/);
 });
 
+
+
+test('#4834 fixed first-fail probe reads one exact local report and exports only allowlisted fields',()=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'p4834-readonly-'));
+ try{
+  fs.mkdirSync(path.join(root,'reports'),{recursive:true});
+  const pointer={
+   issueNumber:4834,
+   report:{schema:'ZGMINI_PC_RESULT_V1',jobId:'run-46367002244-1-seat-1',
+    requestId:null,operation:null,seat:1,status:'BLOCKED',
+    code:'CONTROL_ISSUE_SCOPE_UNTRUSTED',
+    lastPass:'EVENT_RECEIVED',firstFail:'EVENT_OR_REQUEST_VALIDATION',
+    operationalWrites:0,providerCalls:0,d1Writes:0,
+    secret:'NEVER_EXPORT',absolutePath:'E:/PRIVATE'}
+  };
+  fs.writeFileSync(path.join(root,'reports','46367002244-1-1.json'),
+   JSON.stringify(pointer));
+  const result=inspect4834FirstFailReadonly({filesystem:fs,controllerRoot:root});
+  assert.equal(result.status,'READ_ONLY_OBSERVED');
+  assert.equal(result.requestId,'pc-p4-core-status-20261130');
+  assert.equal(result.issueNumber,4834);
+  assert.equal(result.runId,46367002244);
+  assert.equal(result.jobId,'run-46367002244-1-seat-1');
+  assert.equal(result.controllerCode,'CONTROL_ISSUE_SCOPE_UNTRUSTED');
+  assert.equal(result.firstFail,'EVENT_OR_REQUEST_VALIDATION');
+  assert.equal(result.lastPass,'EVENT_RECEIVED');
+  assert.equal(result.operationalWrites,0);
+  assert.equal(result.executionRepeated,false);
+  assert.equal('secret' in result,false);
+  assert.equal('absolutePath' in result,false);
+  assert.ok(Buffer.byteLength(JSON.stringify(result))<4096);
+ }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
+
+test('#4834 fixed first-fail probe fails closed on wrong issue/job/status/firstFail',()=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'p4834-readonly-invalid-'));
+ try{
+  fs.mkdirSync(path.join(root,'reports'),{recursive:true});
+  const file=path.join(root,'reports','46367002244-1-1.json');
+  const base={issueNumber:4834,report:{schema:'ZGMINI_PC_RESULT_V1',
+   jobId:'run-46367002244-1-seat-1',requestId:null,operation:null,
+   status:'BLOCKED',code:'CONTROL_ISSUE_SCOPE_UNTRUSTED',
+   firstFail:'EVENT_OR_REQUEST_VALIDATION',operationalWrites:0}};
+  for(const bad of [
+   {...base,issueNumber:4835},
+   {...base,report:{...base.report,jobId:'run-1-1-seat-1'}},
+   {...base,report:{...base.report,status:'PASS'}},
+   {...base,report:{...base.report,firstFail:'SECRET_FIELD'}},
+   {...base,report:{...base.report,code:'not-safe'}}
+  ]){
+   fs.writeFileSync(file,JSON.stringify(bad));
+   const result=inspect4834FirstFailReadonly({filesystem:fs,controllerRoot:root});
+   assert.equal(result.status,'STATE_UNKNOWN');
+   assert.equal(result.controllerCode,null);
+   assert.equal(result.firstFail,null);
+   assert.ok(result.shapeChecks);
+  }
+  const mismatch={...base,report:{...base.report,status:'FAIL'}};
+  fs.writeFileSync(file,JSON.stringify(mismatch));
+  const statusMismatch=inspect4834FirstFailReadonly({filesystem:fs,controllerRoot:root});
+  assert.equal(statusMismatch.shapeChecks.reportStatusBlocked,false);
+  assert.equal(statusMismatch.shapeChecks.pointerIssueMatch,true);
+  assert.equal(statusMismatch.shapeChecks.reportJobMatch,true);
+ }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
+
+test('#4834 probe is fixed operating-only scope and rejects caller-selected paths or run IDs',()=>{
+ const e=event(),raw=JSON.parse(e.issue.body);
+ const good={...e,issue:{...e.issue,body:JSON.stringify({...raw,
+  probe:'p4-core-status-first-fail-readonly'})}};
+ const admitted=authenticateProcess(good,env,'operating');
+ assert.equal(admitted.p04834FirstFail,true);
+ assert.throws(()=>authenticateProcess(good,env,'handoff'));
+ for(const extra of [
+  {path:'E:/other.json'},
+  {runId:46367002245},
+  {issueNumber:4835},
+  {probe:'p4-core-status-first-fail-readonly;cmd'}
+ ]){
+  assert.throws(()=>authenticateProcess({...e,issue:{...e.issue,
+   body:JSON.stringify({...raw,probe:'p4-core-status-first-fail-readonly',...extra})}},env,'operating'));
+ }
+});

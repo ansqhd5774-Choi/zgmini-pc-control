@@ -26,20 +26,22 @@ export function validateDeepEvent(event,env){
   if(env.GITHUB_EVENT_NAME==='schedule'){
     if(event.schedule!==DEEP_POLICY.schedule)stop('CRON');
   }else if(env.GITHUB_EVENT_NAME==='workflow_dispatch'){
-    if(event.sender?.login!==owner||env.GITHUB_ACTOR!==owner)stop('ACTOR');
+    if(event.sender?.login!==owner||event.sender?.id!==327938088||
+      env.GITHUB_ACTOR!==owner||env.GITHUB_ACTOR_ID!=='327938088')stop('ACTOR');
   }else if(env.GITHUB_EVENT_NAME==='workflow_run'){
     const run=event.workflow_run;
     if(event.action!=='completed'||run?.conclusion!=='success'||
       !['ZGMINI Handoff Queue Candidate Selector',
         'ZGMINI Agent Handoff PR Evidence CI'].includes(run.name)||
-      run.actor?.login!==owner||
+      run.actor?.login!==owner||run.actor?.id!==327938088||
       (run.name==='ZGMINI Handoff Queue Candidate Selector'&&
        run.head_branch!=='main'))stop('FALLBACK_WORKFLOW');
   }else if(env.GITHUB_EVENT_NAME==='issues'){
     if(event.action!=='labeled'||event.label?.name!=='handoff-agent-pending'||
       event.issue?.state!=='open'||event.issue?.user?.login!==owner||(event.repository.private===false&&!isPublicOwnerIssue(event.issue))||
       !event.issue?.labels?.some?.(x=>x.name==='agent-handoff')||
-      env.GITHUB_ACTOR!==owner)stop('FALLBACK_ISSUE');
+      event.sender?.login!==owner||event.sender?.id!==327938088||
+      env.GITHUB_ACTOR!==owner||env.GITHUB_ACTOR_ID!=='327938088')stop('FALLBACK_ISSUE');
   }else stop('EVENT');
 }
 function checkLedger(x){

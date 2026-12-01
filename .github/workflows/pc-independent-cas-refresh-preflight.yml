@@ -11,6 +11,8 @@ jobs:
       cancel-in-progress: false
     outputs:
       preflight_json: ${{ steps.export.outputs.preflight_json }}
+      checkout_outcome: ${{ steps.checkout.outcome }}
+      preflight_outcome: ${{ (steps.preflight-observe.outcome != 'skipped' && steps.preflight-observe.outcome || steps.preflight-refresh.outcome) }}
     permissions:
       contents: read
     if: >-
@@ -29,7 +31,7 @@ jobs:
       github.event.issue.pull_request == null &&
       contains(github.event.issue.labels.*.name, 'pc-maintenance') &&
       github.run_attempt == 1
-    runs-on: [self-hosted, Windows, X64, zgmini-pc-control]
+    runs-on: [self-hosted, Windows, X64, zgmini-pc-control, zgmini-seat-06]
     timeout-minutes: 5
     defaults:
       run:
@@ -44,9 +46,20 @@ jobs:
           path: refresh-preflight-source
           fetch-depth: 1
           persist-credentials: false
-      - name: Read exact 16-module, INSTALL, Watchdog and ACL preimage
-        id: preflight
+      - name: Verify exact single operating PC before any local diagnostic
+        id: operating-seat
         if: steps.checkout.outcome == 'success'
+        env:
+          ZGMINI_JOB_RUNNER: ${{ runner.name }}
+        shell: powershell
+        run: |
+          $actualHost = [Environment]::MachineName.ToUpperInvariant()
+          if ($actualHost -ne 'PC' -or $env:ZGMINI_JOB_RUNNER -ne 'zgmini-pc-06') {
+            throw 'SINGLE_PC_IDENTITY_STOP'
+          }
+      - name: Read exact 16-module, INSTALL, Watchdog and ACL preimage
+        id: preflight-refresh
+        if: steps.checkout.outcome == 'success' && steps.operating-seat.outcome == 'success' && contains(github.event.issue.body, 'writer-bundle-refresh-preimage-readonly')
         env:
           GITHUB_EVENT_ACTION: ${{ github.event.action }}
         run: >-
@@ -54,15 +67,27 @@ jobs:
           "%GITHUB_WORKSPACE%\refresh-preflight-source\tools\independent-cas-install.mjs"
           --prepare-writer-refresh
           > "%RUNNER_TEMP%\independent-cas-refresh-preflight.json"
-      - name: Export bounded read-only preimage for hosted receipt delivery
+      - name: Observe installed Controller, Writer A, Lease and transition markers without mutation
+        id: preflight-observe
+        if: steps.checkout.outcome == 'success' && steps.operating-seat.outcome == 'success' && contains(github.event.issue.body, 'independent-cas-read-only-observation')
+        env:
+          GITHUB_EVENT_ACTION: ${{ github.event.action }}
+        run: >-
+          "E:\ZGmini\runtime\node.exe"
+          "%GITHUB_WORKSPACE%\refresh-preflight-source\tools\independent-cas-install.mjs"
+          --observe
+          > "%RUNNER_TEMP%\independent-cas-refresh-preflight.json"
+      - name: Export bounded success or failure status for hosted receipt delivery
         id: export
-        if: steps.preflight.outcome == 'success'
+        if: always() && steps.checkout.outcome == 'success'
+        env:
+          PREFLIGHT_STEP_OUTCOME: ${{ steps.preflight-observe.outcome != 'skipped' && steps.preflight-observe.outcome || steps.preflight-refresh.outcome }}
         run: >-
           "E:\ZGmini\runtime\node.exe" -e
-          "const fs=require('node:fs'),path=require('node:path');const p=path.join(process.env.RUNNER_TEMP,'independent-cas-refresh-preflight.json');const b=fs.readFileSync(p);if(b.length>65536)process.exit(21);JSON.parse(b.toString('utf8'));fs.appendFileSync(process.env.GITHUB_OUTPUT,'preflight_json='+b.toString('base64')+String.fromCharCode(10));"
+          "const fs=require('node:fs'),path=require('node:path');const p=path.join(process.env.RUNNER_TEMP,'independent-cas-refresh-preflight.json');let v={status:'BLOCKED',code:'PREFLIGHT_RESULT_MISSING'};try{const x=JSON.parse(fs.readFileSync(p,'utf8'));if(process.env.PREFLIGHT_STEP_OUTCOME==='success'&&x.status==='UPGRADE_PREPARED')v=x;else if(process.env.PREFLIGHT_STEP_OUTCOME==='success'&&x.schema==='ZGMINI_INDEPENDENT_CAS_READ_ONLY_OBSERVATION_V1'&&['COMPLETE','INCOMPLETE'].includes(x.status))v=x;else if(x.status==='BLOCKED'&&/^[A-Z0-9_]{1,80}$/.test(x.code||'')){const allow=['PAUSE','GUARDIAN_STOP','DRAIN','CONTROLLER_INSTALL_LEASE','RECOVERY_REQUIRED','MAINTENANCE_RECOVERY_REQUIRED','HANDOFF_RECEIVER_PROBE_GUARD'];const a=Array.isArray(x.activeMarkers)&&x.activeMarkers.length<=7&&new Set(x.activeMarkers).size===x.activeMarkers.length&&x.activeMarkers.every(k=>allow.includes(k))?x.activeMarkers:undefined;const c=x.controllerInstallLease;const safeLease=c&&['HELD','OWNER_UNVERIFIED','UNVERIFIED'].includes(c.state)&&['ALIVE','DEAD','UNKNOWN'].includes(c.ownerProcess)&&['PRESENT','ABSENT','UNKNOWN'].includes(c.recoveryMarker)?c:undefined;v={status:'BLOCKED',code:x.code,...(a?{activeMarkers:a}:{}),...(safeLease?{controllerInstallLease:safeLease}:{})};}else v={status:'BLOCKED',code:'PREFLIGHT_FAILED'};}catch{}const b=Buffer.from(JSON.stringify(v));if(b.length>65536)process.exit(21);fs.appendFileSync(process.env.GITHUB_OUTPUT,'preflight_json='+b.toString('base64')+String.fromCharCode(10));"
   deliver-readonly-receipt:
     needs: refresh-preimage-readonly
-    if: needs.refresh-preimage-readonly.result == 'success'
+    if: always() && needs.refresh-preimage-readonly.result != 'skipped'
     runs-on: ubuntu-24.04
     timeout-minutes: 3
     permissions:
@@ -70,17 +95,76 @@ jobs:
       issues: write
     steps:
       - name: Pin the same source revision on a hosted runner
+        id: source
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: ansqhd5774-Choi/zgmini-pc-control
           ref: ${{ github.sha }}
           fetch-depth: 1
           persist-credentials: false
+      - name: Publish a bounded UNKNOWN receipt if trusted reporter checkout fails
+        if: always() && steps.source.outcome != 'success'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const fail = code => { throw new Error(code); };
+          const event = JSON.parse(fs.readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8'));
+          const owner = 'ansqhd5774-Choi';
+          const repo = 'zgmini-pc-control';
+          const requestBody = typeof event.issue?.body === 'string' ? event.issue.body : '';
+          let request;
+          try { request = JSON.parse(requestBody); } catch { fail('UNKNOWN_RECEIPT_EVENT_INVALID'); }
+          const exactKeys = request && typeof request === 'object' && !Array.isArray(request) &&
+            JSON.stringify(Object.keys(request).sort()) === JSON.stringify(['operation','requestId','schema']);
+          if (event.action !== 'opened' || event.repository?.full_name !== owner + '/' + repo ||
+              event.repository?.id !== 1442936296 || event.repository?.owner?.id !== 327938088 ||
+              event.repository?.private !== false || event.sender?.login !== owner ||
+              event.sender?.id !== 327938088 || event.issue?.user?.login !== owner ||
+              event.issue?.user?.id !== 327938088 || event.issue?.title !== 'pc-independent-cas-refresh-preimage' ||
+              event.issue?.pull_request != null ||
+              !event.issue?.labels?.some(x => x?.name === 'pc-maintenance') ||
+              !exactKeys || request.schema !== 'ZGMINI_INDEPENDENT_CAS_REFRESH_PREFLIGHT_V1' ||
+              !['writer-bundle-refresh-preimage-readonly','independent-cas-read-only-observation'].includes(request.operation) ||
+              !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(request.requestId ?? '') ||
+              !Number.isSafeInteger(event.issue.number) || event.issue.number < 1) {
+            fail('UNKNOWN_RECEIPT_EVENT_INVALID');
+          }
+          const marker = '<!-- independent-cas-refresh-preflight:' + request.requestId + ' -->';
+          const api = 'https://api.github.com/repos/' + owner + '/' + repo + '/issues/' + event.issue.number + '/comments?per_page=100';
+          const headers = { 'Accept':'application/vnd.github+json', 'Authorization':'Bearer ' + process.env.GITHUB_TOKEN,
+            'X-GitHub-Api-Version':'2022-11-28' };
+          const findExisting = async () => {
+            const response = await fetch(api, { headers });
+            if (!response.ok) throw new Error('UNKNOWN_RECEIPT_LOOKUP_FAILED');
+            const comments = await response.json();
+            return comments.some(x => typeof x.body === 'string' && x.body.includes(marker));
+          };
+          if (await findExisting()) {
+            console.log('UNKNOWN_RECEIPT_ALREADY_EXISTS');
+          } else {
+            const body = [marker, 'Independent operational Runner 16-module refresh preflight — UNKNOWN',
+              'The trusted hosted reporter source could not be checked out. No PASS is asserted; no install or Writer authorization is granted.',
+              '```json',
+              JSON.stringify({ schema:'ZGMINI_INDEPENDENT_CAS_REFRESH_PREFLIGHT_V1', requestId:request.requestId,
+                issueNumber:event.issue.number, status:'UNKNOWN', code:'HOSTED_REPORTER_SOURCE_CHECKOUT_FAILED',
+                retryAuthorized:false, executionAuthorized:false, installationAuthorized:false }, null, 2),
+              '```'].join(String.fromCharCode(10));
+            const response = await fetch(api, { method:'POST', headers:{...headers,'Content-Type':'application/json'},
+              body:JSON.stringify({ body }) });
+            if (!response.ok) {
+              if (await findExisting()) console.log('UNKNOWN_RECEIPT_RECONCILED');
+              else throw new Error('UNKNOWN_RECEIPT_DELIVERY_UNCONFIRMED');
+            } else console.log('UNKNOWN_RECEIPT_POSTED');
+          }
+          NODE
       - name: Use the pinned Node runtime
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22'
-      - name: Restore bounded preflight result from job output
+      - name: Restore bounded preflight result when available
+        if: ${{ needs.refresh-preimage-readonly.outputs.preflight_json != '' }}
         env:
           PREFLIGHT_JSON_BASE64: ${{ needs.refresh-preimage-readonly.outputs.preflight_json }}
         run: |
@@ -99,7 +183,10 @@ jobs:
           const target = path.join(process.env.RUNNER_TEMP, 'independent-cas-refresh-preflight.json');
           fs.writeFileSync(target, bytes, { flag: 'wx' });
           NODE
-      - name: Deliver one deduplicated sanitized read-only receipt
+      - name: Deliver terminal PASS, FAILED or UNKNOWN receipt
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          PREFLIGHT_JOB_RESULT: ${{ needs.refresh-preimage-readonly.result }}
+          PREFLIGHT_CHECKOUT_OUTCOME: ${{ needs.refresh-preimage-readonly.outputs.checkout_outcome }}
+          PREFLIGHT_STEP_OUTCOME: ${{ needs.refresh-preimage-readonly.outputs.preflight_outcome }}
         run: node tools/independent-cas-refresh-preflight-report.mjs

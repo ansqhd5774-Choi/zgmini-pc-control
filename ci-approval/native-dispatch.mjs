@@ -65,8 +65,15 @@ export async function dispatchApprovedCiEffect({policy,requestBytes,ports}={}){
    run.head_sha!==policy.sourceHeadSha||run.status!=='completed'||run.conclusion!=='success'||
    run.event!=='pull_request'||run.repository?.id!==REPO_ID||
    run.repository.full_name!==REPO||
+   run.repository.owner?.id!==327938088||
+   run.repository.owner?.login!=='ansqhd5774-Choi'||
    !nativeVisibilityMatches(policy,effect,run.repository.private)||
-   run.head_repository?.id!==REPO_ID)
+   run.head_repository?.id!==REPO_ID||
+   run.head_repository?.full_name!==REPO||
+   run.head_repository?.private!==run.repository.private||
+   run.head_repository?.owner?.id!==327938088||
+   run.head_repository?.owner?.login!=='ansqhd5774-Choi'||
+   typeof run.head_branch!=='string'||run.head_branch.trim().length===0)
   return denied('EVIDENCE_MISSING','CI_NATIVE_DISPATCH_RUN_UNVERIFIED',{effectKey:key});
  // A successful run ID alone does not prove that it executed the pinned
  // review policy. Verify the exact Git blob at that historical revision.

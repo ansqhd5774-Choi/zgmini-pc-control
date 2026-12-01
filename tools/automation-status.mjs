@@ -192,8 +192,6 @@ export function summarizeAutomation(s){
  const localHealthy=s.controllerFilesVerified===true&&s.supervisorAlive===true&&s.supervisorIdentityVerified===true&&
   s.supervisorFresh===true&&s.supervisorChildrenVerified===true&&s.workflowState==='active';
  const healthy=localHealthy&&s.runnerSetOnline===true;
- const permissionOnly=localHealthy&&s.runnerSetOnline===null&&
-  s.runnerQueryError==='HTTP_403_FORBIDDEN';
  const receiverVerified=s.maintenanceFilesVerified===true&&
   s.receiverIdentityVerified===true&&s.receiverFresh===true;
  // Public repository receiver is deliberately metadata-only. Do not report
@@ -210,9 +208,9 @@ export function summarizeAutomation(s){
   // SOURCE_ONLY never supplies B effects or whole-automation readiness.
   automationState:healthy&&fullReceiver?'HEALTHY':'PARTIAL_OR_UNVERIFIED',
   installedOperations:s.installedOperations??[],
-  // A roster-only permission failure never becomes a required next action.
-  // Keep the existing normal path; do not diagnose local Controller again.
-  next:base.state==='NO_ACTIVE_INSTALL_LEASE'&&!healthy&&!permissionOnly?
+  // Roster evidence is separate from local Controller diagnosis.
+  // Preserve runtime readiness and lease verdicts; never infer execution permission.
+  next:base.state==='NO_ACTIVE_INSTALL_LEASE'&&!localHealthy?
     'DIAGNOSE_CURRENT_RUNTIME_WITHOUT_REPLAYING_OLD_UPDATE':base.next,
   intakeToolPermission:'NOT_TESTED_BY_PC_STATUS',
   intakeNote:'GitHub read access and Runner health do not prove this chat may submit a maintenance request.'};

@@ -1,39 +1,28 @@
 {
-  "schema": "ZGMINI_PC_INSTALLED_RECOVERY_APPROVAL_V3",
+  "schema": "ZGMINI_PC_INSTALLED_RECOVERY_APPROVAL_V1",
   "approved": true,
   "operation": "RECONCILE_INSTALLED",
   "requestId": "pc-update-5424f3a8-03c6-49a3-9bf2-6257c0e84ed6",
   "issueNumber": 4938,
-  "postIssueNumber": 4942,
-  "sourceSha": "9747413854f93fe10fb20a812152b25c562cf264",
+  "sourceSha": "e8e11fcc8c3a22d24eb5972e0b5246533c8c733f",
   "targetControllerSha": "0323d47515b6be1687f3b93084461bd095554320",
-  "postSourceBranch": "main",
-  "postSourceSha": "728ec29988eb9da58ee232b8d800fc37bf075809",
   "approvedCurrentWriterConfigSha256": "03be0363bb6fff23a249e0c54016c730182c4d970f90cd20adfabd40c809973f",
   "files": [
     {
       "path": "tools/maintenance-recovery.mjs",
-      "sha256": "d1dce43e084940128cd1bc19fae85aa9a7e5ce1df56ebca29460ffb8b10e7e6f"
+      "sha256": "fb7145d5a72521904a151146a9bf468eed75dff337a0ee5a6e7ff4559a067b29"
     },
     {
       "path": "tools/update.mjs",
-      "sha256": "c104286f0030640928df4db7d7945721b386f3bc6373958984eec8d254bf4d7b"
+      "sha256": "8b46919994b8b2758be9fd83c35f6155b5625b17d6e3a922200fa5a7375bdc04"
     },
     {
       "path": "tools/maintenance-contract.mjs",
-      "sha256": "737a253f9cf45d3c1156994492affeff9d95664c4a56e05326d0bc1e598d471c"
+      "sha256": "4f7ef1caf6b8359c205c21a2c9d605c1ef0f2454ffa0380c07ae94c094f35d9b"
     },
     {
       "path": "controller/fixed-readonly-bytes.mjs",
       "sha256": "ef545e7621da26f790ac15089aba3c82956fb40e287c3a1ec9ad13cddfe3bdf8"
-    },
-    {
-      "path": "controller/report-upload-verified.mjs",
-      "sha256": "65639a1281c1a39bf35bed773c1814aa973c38cd88bdb45a87f0081730887585"
-    },
-    {
-      "path": "controller/common.mjs",
-      "sha256": "e17cd6c009c37d21ef10efe83878bd57f7f5610191fae5dda4fc7a58149a918c"
     }
   ],
   "casDigests": {
@@ -43,19 +32,17 @@
     "backlogSha256": "523e07946bde3558af6eacb12c42dfd18d0b7f1c1beed120ec7cb860a41807f9",
     "snapshotSha256": "eff8221e3e75013a7445a954ad5bc47f832a53d7d6591f0e310edd075170a80f",
     "protectionSha256": "dc6f66796e807cac59891c550b5be2969089e2f01e275470a48ee78768000d1c",
-    "writerSha256": "03be0363bb6fff23a249e0c54016c730182c4d970f90cd20adfabd40c809973f",
-    "postcheckLedgerSha256": "d763afdc7a31b8b2b6394099fbd940b5a8a2e9fc3318d923a379777a65c3e080"
+    "writerSha256": "03be0363bb6fff23a249e0c54016c730182c4d970f90cd20adfabd40c809973f"
   },
   "proof": {
-    "issueNumber": 4942,
-    "runId": 46507894876,
-    "jobId": 142162962183,
-    "commentId": 7291194149,
-    "runnerName": "zgmini-pc-01",
-    "attempt": 1,
-    "resultPath": "results/46507894876-1-seat-1.json",
-    "resultSha256": "bd9182d1ac3098e5525c9fce7af923ec475dede29ee967f82a2d2c3da670ec20"
+    "issueNumber": 4997,
+    "runId": 46531761749,
+    "jobId": 142247229981,
+    "runnerName": "zgmini-pc-06",
+    "resultPath": "results/pc-process-inventory-46531761749-1-operating.json",
+    "resultSha256": "dddc18894360624c325609de89ef0e5079a9896aba3867d62f523f9ed4ae51db"
   },
-  "scope": "ARCHIVE_EXACT_DEAD_INSTALL_LEASE_AFTER_ORIGINAL_POSTCHECK_SUCCESS_NO_REINSTALL",
-  "approvalBasis": "2026-12-01 Owner instruction to resolve structural development blockers and continue. Reuses already approved exact B install and actual original A PASS. Preserve original UNKNOWN journal; only independent reconciliation claim, audit record and whole lease archival."
+  "observedAtUtc": "2026-11-30T22:56:47.305Z",
+  "observedRunId": 46531761749,
+  "note": "OWNER_APPROVED_EXACT_SCOPE. #4938 installed-state reconciliation only. Preserve historical #4938 and #4942 POSTCHECK_OUTCOME_UNKNOWN/SUMMARY_ONLY records. No rollback, Controller reinstall, original request replay, lease deletion, Writer/DB/D1/Task change. The operator must recheck the exact seven-file CAS and all runtime conditions immediately before archival; any drift blocks without effects."
 }

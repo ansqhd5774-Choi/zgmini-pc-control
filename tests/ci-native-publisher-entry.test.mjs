@@ -23,9 +23,10 @@ const fixture=(effect='A_READONLY')=>{
   sourceWorkflowBlobSha:blob(sourceBytes),receiverWorkflowPath:pathValue,receiverWorkflowBlobSha:blob(receiverBytes),
   businessApprovalSha256:hash(approvalBytes),approvedRequestSha256:hash(requestBytes),policyRevision:'c'.repeat(40)};
  const run={id:222,run_attempt:1,workflow_id:1234,path:policy.sourceWorkflowPath,
-  head_sha:policy.sourceHeadSha,status:'completed',conclusion:'success',event:'pull_request',
-  repository:{id:1442936296,full_name:REPO,private:true},head_repository:{id:1442936296}};
- const event={action:'completed',repository:{id:1442936296,full_name:REPO,private:true},workflow_run:run};
+  head_sha:policy.sourceHeadSha,status:'completed',conclusion:'success',event:'pull_request',head_branch:'feature/native-publisher-tests',
+  repository:{id:1442936296,full_name:REPO,private:true,owner:{id:327938088,login:'ansqhd5774-Choi'}},
+  head_repository:{id:1442936296,full_name:REPO,private:true,owner:{id:327938088,login:'ansqhd5774-Choi'}}};
+ const event={action:'completed',repository:{id:1442936296,full_name:REPO,private:true,owner:{id:327938088,login:'ansqhd5774-Choi'}},workflow_run:run};
  const env={GITHUB_EVENT_NAME:'workflow_run',GITHUB_REPOSITORY:REPO,GITHUB_REF:'refs/heads/main'};
  let created=0,claim=null;
  const ports={
@@ -304,7 +305,7 @@ test('public Writer publisher requires explicit independent effect policy and op
  Object.assign(x.policy,{repositoryVisibility:'public',nativeWriterBExecutionEnabled:true,
   nativeWriterBControlSha:'d'.repeat(40),
   nativeWriterBAdapterSha256:'e'.repeat(64),installedControllerSha:'f'.repeat(40)});
- x.event.repository.private=false;x.event.workflow_run.repository.private=false;
+ x.event.repository.private=false;x.event.workflow_run.repository.private=false;x.event.workflow_run.head_repository.private=false;
  const before=await publishNativeCompletion({...x,effect:'B_WRITER_SOURCE'});
  assert.equal(before.state,'IGNORED');assert.equal(x.readCount(),0);
  x.env.ZGMINI_CI_NATIVE_WRITER_B_PUBLIC_ENABLED='true';

@@ -1,19 +1,19 @@
 const REPO='ansqhd5774-Choi/zgmini-pc-control', RID=1442936296, OWNER=327938088;
 const PATH='.github/workflows/pc-writer-b-source-once.yml', NAME='ZGMINI Approved Writer B Source Overlay Once';
-const repo=r=>r?.id===RID&&r.full_name===REPO&&r.private===false&&r.owner?.id===OWNER;
+const repo=r=>r?.id===RID&&r.full_name===REPO&&r.private===false&&r.owner?.id===OWNER&&r.owner?.login==='ansqhd5774-Choi';
 const outcome=state=>({state,incidentAuthorized:false,pcOperationalWrites:0,automaticPcRetries:0});
 export async function observePublicWriterB({event,env,getWorkflow,getRun,getJobs}={}){
  const r=event?.workflow_run;
  if(event?.action!=='completed'||!repo(event.repository)||!repo(r?.repository)||
  env?.GITHUB_REPOSITORY!==REPO||env.GITHUB_EVENT_NAME!=='workflow_run'||env.GITHUB_REF!=='refs/heads/main'||env.ZGMINI_OBSERVER_RUNNER_ENV!=='github-hosted'||
  r.name!==NAME||r.path!==PATH||r.event!=='issues'||r.status!=='completed'||r.run_attempt!==1||
- r.actor?.id!==OWNER||r.head_repository?.id!==RID||r.head_branch!=='main'||!(/^[a-f0-9]{40}$/).test(r.head_sha??'')||
+ r.actor?.id!==OWNER||r.actor?.login!=='ansqhd5774-Choi'||!repo(r.head_repository)||r.head_branch!=='main'||!(/^[a-f0-9]{40}$/).test(r.head_sha??'')||
  !Number.isSafeInteger(r.id)||r.id<1||!Number.isSafeInteger(r.workflow_id)||r.workflow_id<1)return outcome('EVIDENCE_UNVERIFIED');
  try{
  const w=await getWorkflow(PATH);
  if(w?.id!==r.workflow_id||w.path!==PATH||w.name!==NAME||w.state!=='active')return outcome('EVIDENCE_UNVERIFIED');
  const a=await getRun(r.id,1);
- if(!repo(a?.repository)||a.actor?.id!==OWNER||a.head_repository?.id!==RID||
+ if(!repo(a?.repository)||!repo(a.head_repository)||a.actor?.id!==OWNER||a.actor?.login!=='ansqhd5774-Choi'||a.head_branch!=='main'||
  ['id','workflow_id','path','name','event','status','conclusion','run_attempt','head_sha','head_branch'].some(k=>a[k]!==r[k]))return outcome('EVIDENCE_UNVERIFIED');
  const jobs=await getJobs(r.id,1);
  if(!Array.isArray(jobs)||jobs.length!==1||jobs[0]?.name!=='writer-source-approved-b')return outcome('EVIDENCE_UNVERIFIED');

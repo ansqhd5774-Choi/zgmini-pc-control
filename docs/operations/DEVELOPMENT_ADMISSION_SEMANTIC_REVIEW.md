@@ -1,12 +1,12 @@
 # Development Admission Semantic Review — Mixed and Private-only Jobs
 
 Audit date: 2026-12-01 KST  
-Workflow source digest (SHA256): `47f7a118409dae7471cffdc9c7c5e87637bfc610f5a4e8fe0a92c140c2c66cad`
+Audited Main commit: `f92d61fc6cb04b95218cd20d8636eef10237316e`
 Repository: `ansqhd5774-Choi/zgmini-pc-control` (Public)
 
 ## Scope and result
 
-This review examines the 35 mixed Private/Public Jobs and the 16 Private-only Jobs in the current 80-workflow / 100-Job inventory. It asks whether each gate blocks ordinary source development, whether its Public branch is protected by equivalent identity/provenance validation, and whether a Private-only restriction protects a specific privileged or sensitive operation.
+This review examines the 35 mixed Private/Public Jobs and the 16 Private-only Jobs in the current 82-workflow / 104-Job inventory. It asks whether each gate blocks ordinary source development, whether its Public branch is protected by equivalent identity/provenance validation, and whether a Private-only restriction protects a specific privileged or sensitive operation.
 
 **Result:** no confirmed mixed Job acts as a global prerequisite for ordinary source development or standard GitHub-hosted source CI. The mixed Public paths are generally scoped Owner diagnostics, failure intake, or fixed/approved one-shot operations. The 16 Private-only Jobs protect host-local observers, sensitive evidence, or privileged B effects. Do not remove those restrictions in bulk.
 
@@ -115,15 +115,18 @@ No mixed Job reviewed here was identified as a global general-development gate. 
 
 ## F. Current Main re-audit — 2026-12-01
 
-Exact current Main baseline: `0e23591e01037a0a6a5e3806c2589ada1b5e717a`.
+Exact current Workflow source digest (SHA256): `a2cfcad67858a894d28650ef985626ef34212c7fb2024d396f41021deb951e82`.
 
-- Workflow files / top-level Jobs: **80 / 99**.
+- Workflow files / top-level Jobs: **82 / 104**.
+- Public-only guard Jobs: **32**; Jobs without either Private predicate: **21**.
+- Total Jobs without `repository.private == true`: **53**.
+- Self-hosted Jobs: **55**.
 - Jobs with `repository.private == true`: **51**, of which **35 Mixed** and **16 Private-only**.
 - Private predicate occurrences: **55** across **39** workflow files.
 - Mixed Jobs: **34 self-hosted Windows jobs** and **1 GitHub-hosted Ubuntu job**.
 - All 35 Mixed Job blocks contain both the Private and Public branches. The 33 Owner-origin Public branches contain the fixed repository/Owner numeric identity and immutable Owner actor identity. The two special Public branches are not Owner-identity omissions:
   - `ci-approved-writer-b-once.yml / verify-native-receiver`: GitHub Actions Bot sender ID 41898282, Bot type/login, explicit Public and execution opt-ins, fixed B effect, exact source/request/manifest and one-shot checks. `native-receiver-observe.mjs` itself remains non-authorizing; the native executor separately runs preflight before execute.
-  - `ci-failure-issue-intake.yml / record-verified-failure`: GitHub-hosted Ubuntu; the public route is a metadata-only CI failure observer. `scripts/ci-failure-issue.mjs` restricts source workflow names/paths and verifies the immutable Run/Attempt identity and Bot provenance before creating an incident.
+  - `ci-failure-issue-intake.yml / record-verified-failure`: GitHub-hosted Ubuntu; the public route is a metadata-only CI failure observer. `scripts/ci-failure-issue.mjs` restricts source workflow names/paths and verifies the immutable Run/Attempt identity and Bot provenance before creating an incident. Its Public path now checks numeric Owner IDs on both base and head repository objects in the exact-attempt API readback; the Native Writer B Bot path also rechecks Bot ID/login and `main` against that readback (PR #5008).
 - No Mixed Job uses `pull_request` or `pull_request_target` as its workflow event. Issue, issue-comment, Owner dispatch, schedule and fixed workflow_run routes remain distinct; the called validator is still part of admission.
 - Existing Handoff validators independently re-check the fixed repository, Owner issue provenance, allowed source workflow, source Run conclusion/actor/branch/attempt and dependent-board workflow reference. PC/Writer failure intake only records verified failure evidence; it does not retry or install the failed effect.
 
@@ -140,7 +143,41 @@ These two Jobs change the inventory denominator, not the existing Private-only o
 
 “Read-only” in these workflows describes the operating-PC/data effect, not zero writes to GitHub. The host inventory, volume identity and process inventory paths use `uploadResultPairAtomic` to create a sanitized JSON/TXT evidence pair in the repository and may post a bounded Issue comment. This explains their explicit `contents: write` / `issues: write` permissions. Their PC effect counters remain `operationalWrites=0`, `providerCalls=0`, `d1Writes=0`; this is not a claim that the GitHub evidence publication is write-free. Preserve the distinction in future reports and permission reviews.
 
+### Current Main hosted Independent CAS workflows
+
+The current Main inventory includes two hosted Independent CAS workflows:
+
+- `independent-cas-main-candidate.yml / publish-candidate`: GitHub-hosted Ubuntu. It accepts only completed successful Main push runs from the fixed repository and head repository, first attempt; it builds/publishes a bounded deduplicated candidate through `tools/independent-cas-candidate-publish.mjs`. Its `issues: write` permission is a bounded GitHub candidate/receipt effect, not a self-hosted PC route.
+- `independent-cas-main-intake-regression.yml / regression`: GitHub-hosted Ubuntu source/Intake regression on pushes to Main. It runs test suites and is not a PC execution path or a pre-merge admission gate.
+
+These Jobs do not change the existing Private-only or Mixed disposition counts. They add one Public-guard hosted observer and one Job with no Private predicate.
+
+### P2 — Main Candidate publisher accepts verified squash-merged PRs
+
+The Candidate Publisher previously required at least two commit parents (`MERGE_COMMIT_REQUIRED`). The repository's PR path uses squash merge, which produces a one-parent commit; the publisher therefore failed twice for legitimate Main merge `a01bf0b4` even though exact merged PR #4961 existed. The check now uses a two-step GitHub read: the lightweight commit-associated PR list selects a unique exact `merge_commit_sha` / `main` / same-repository association; then `pulls/{number}` is fetched and must prove closed/merged state, fixed base/head Owner IDs, and Owner as merger. Only then is the first-parent diff used. This rejects an open reverse PR whose head happens to equal the Main SHA.
+
+The publisher token gains only `pull-requests: read` for that association lookup. It retains `contents:read`, `actions:read`, bounded `issues:write`, exact SHA checkout, required CI, path-scope review, deterministic candidate ID, and deduplication. Candidate remains NOT_APPROVED; execution/install stay false.
+
+### P2 — Writer B failure intake event-only gate
+
+The Writer B Failure Intake workflow has only a `workflow_run` trigger. Three Job-level conditions nevertheless contained an unused `workflow_dispatch` alternative, despite the producer requiring `GITHUB_EVENT_NAME=workflow_run` and reading the source `workflow_run` payload. Removed those unreachable alternatives. The actual completed-run admission remains unchanged: fixed Writer B source workflow ID `409924452`, `issues` event, Main branch, fixed Owner actor/repository IDs, attempt 1, opt-in variable, and independent producer receipt/manifest validation. The three Jobs remain self-hosted and opt-in; no new dispatch or operational effect is enabled.
+
+`tests/shared-resource-controller-independent.test.mjs` now asserts that the Writer B intake workflow contains no `workflow_dispatch` reference, while preserving the separately supported one-case manual recovery path in the PC Failure Intake workflow.
+
 ### P2 negative-contract coverage
 
 A dedicated Hosted regression now enumerates the current Mixed Job blocks and verifies the per-Job Private/Public split, exact Owner or Bot provenance pins, absence of PR-trigger admission, and the two special source validators. The Public Event Negative Contract CI watches all Workflow YAML changes and the validator/test paths. This is source-level admission parity; it does not simulate self-hosted execution or replace a future exact per-effect acceptance test.
 
+
+
+## WP-02 evidence refresh — latest Main `f92d61fc6cb04b95218cd20d8636eef10237316e`
+
+This refresh advances the semantic-audit pointer from `1739ed98a08e678be0d643a3c6ce7483fc0e611c` to current Main after four additional commits. Those intervening commits added operating-process inventory source/evidence only; the Mixed workflow/Job membership is unchanged. The 35-row Mixed disposition table, 35-entry workflow-to-entrypoint/test trace fixture, and 82-workflow / 104-Job source inventory remain the acceptance set; the source test requires exact row parity and one trace per current Mixed Job.
+
+The post-baseline provenance changes affecting the Mixed admission/effect paths were separately cross-reviewed and recorded in issue #4654:
+- PR #5022: Public PC Failure, Native Writer B and Writer B failure observers gained stronger exact-run/base/head repository and actor/branch/attempt readback.
+- PR #5029: Native A / Writer B Receiver and dispatch transport now pin Owner login, full base/head repository identity, visibility parity and non-empty source PR branch before any durable effect claim or dispatch POST.
+
+The semantic rows remain effect-scoped: diagnostic/read-only paths do not become execution grants; B paths retain their existing approval, one-shot and host-preflight contracts; Private-only paths remain restricted. No Private guard was removed or broadly enabled by this evidence refresh.
+
+The latest Main SHA pointer is checked against the inventory document by `tests/public-migration-job-inventory.test.mjs`. The hosted inventory audit must pass on this PR's exact head before this refresh is accepted. This remains source/document/test evidence only; no self-hosted dispatch or operating-PC effect was performed.

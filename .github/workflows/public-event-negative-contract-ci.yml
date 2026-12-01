@@ -15,6 +15,8 @@ on:
       - 'tests/pc-job-late-label-intake.test.mjs'
       - 'tests/pc-process-inventory-readonly.test.mjs'
       - 'tests/agent-handoff-queue-board.test.mjs'
+      - 'tests/agent-handoff-deep-diagnostics.test.mjs'
+      - 'tests/agent-handoff-proactive-diagnostics.test.mjs'
       - 'tests/ci-public-owner-submission-scope.test.mjs'
       - 'tests/ci-approval-public-completed-run-observe.test.mjs'
       - 'tests/ci-approval-completed-run-intake.test.mjs'
@@ -40,6 +42,8 @@ on:
       - 'tests/pc-job-late-label-intake.test.mjs'
       - 'tests/pc-process-inventory-readonly.test.mjs'
       - 'tests/agent-handoff-queue-board.test.mjs'
+      - 'tests/agent-handoff-deep-diagnostics.test.mjs'
+      - 'tests/agent-handoff-proactive-diagnostics.test.mjs'
       - 'tests/ci-public-owner-submission-scope.test.mjs'
       - 'tests/ci-approval-public-completed-run-observe.test.mjs'
       - 'tests/ci-approval-completed-run-intake.test.mjs'
@@ -71,9 +75,11 @@ jobs:
       - name: Verify public fork and source admission contracts
         run: node --test --test-concurrency=1 tests/public-source-ci-guard.test.mjs
       - name: Verify Owner identity and fixed PC A admission
-        run: node --test --test-concurrency=1 tests/pc-job-late-label-intake.test.mjs tests/controller-audit-public-a-dual-pin.test.mjs tests/pc-process-inventory-readonly.test.mjs
+        run: node --test --test-concurrency=1 tests/pc-job-late-label-intake.test.mjs tests/controller-audit-public-a-dual-pin.test.mjs tests/pc-process-inventory-readonly.test.mjs tests/report-upload-verified.test.mjs
       - name: Verify handoff queue source/run provenance and dependent board admission
         run: node --test --test-concurrency=1 tests/agent-handoff-queue-board.test.mjs
+      - name: Verify diagnostic Owner actor-ID admission
+        run: node --test --test-concurrency=1 tests/agent-handoff-deep-diagnostics.test.mjs tests/agent-handoff-proactive-diagnostics.test.mjs
       - name: Verify immutable Owner approval and completed-run observer
         run: node --test --test-concurrency=1 tests/ci-public-owner-submission-scope.test.mjs tests/ci-approval-public-completed-run-observe.test.mjs tests/ci-approval-completed-run-intake.test.mjs
       - name: Verify external fork, bot origin, wrong workflow and stale-attempt rejection

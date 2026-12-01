@@ -2,8 +2,6 @@
 // First supported write: archive a dead pre-validation install lease whose
 // original Controller is byte-verified and whose update never staged or paused.
 import fs from 'node:fs';
-import {summarizeMaintenancePublicPostcheckLedger} from './maintenance-contract.mjs';
-import {renderBoundedReport} from '../controller/report-upload-verified.mjs';
 import path from 'node:path';
 import {createHash,randomUUID} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
@@ -127,6 +125,124 @@ export function inspectOperatingRunners(query){
  return {...verifyOperatingRunners(result.runners),runnerQueryStatus:'VERIFIED'};
 }
 
+
+const REC4938='pc-update-5424f3a8-03c6-49a3-9bf2-6257c0e84ed6';
+const TARGET4938='0323d47515b6be1687f3b93084461bd095554320';
+
+/**
+ * Fixed, read-only evidence projection for the already-installed #4938 update.
+ * It never authorizes, archives, unlocks, rolls back, retries or installs.
+ * All paths are constants derived from the original request ID.
+ */
+export async function observeInstalledControllerRecovery4938(){
+ const before=observe(REC4938),state=before.state;
+ const {readFixedReadonlyBytes}=await import('../controller/fixed-readonly-bytes.mjs');
+ const {collectAutomationStatus}=await import('./automation-status.mjs');
+ let supervisorStatus=null;
+ try{supervisorStatus=collectAutomationStatus(['--request-id',REC4938]);}catch{}
+ const {protectedSnapshot}=await import('./update.mjs');
+ const {selectPreservedRecoveryProtection}=await import('./maintenance-contract.mjs');
+ const read=(file,verifiedRoot,maxBytes)=>{
+  const value=readFixedReadonlyBytes(file,{verifiedRoot,minBytes:1,maxBytes});
+  return value?.ok===true?{status:'READ',bytes:value.bytes,sha256:digest(value.bytes)}:
+   {status:'UNAVAILABLE',code:'RECOVERY_EVIDENCE_UNREADABLE'};
+ };
+ const decode=(item)=>{
+  if(item.status!=='READ')return null;
+  try{const value=JSON.parse(item.bytes.toString('utf8'));
+   return value&&typeof value==='object'&&!Array.isArray(value)?value:null;
+  }catch{return null;}
+ };
+ const files={
+  ledger:read(path.join(root,'ledger',REC4938+'.json'),root,131072),
+  backlog:read(path.join(root,'backlog',REC4938+'.json'),root,131072),
+  snapshot:read(path.join(control,'backups/controller-update-'+REC4938,'snapshot/host.json'),control,65536),
+  protection:read(path.join(control,'backups/controller-update-'+REC4938,'PROTECTED_BEFORE.json'),control,65536),
+  host:read(path.join(control,'host.json'),control,65536)
+ };
+ const ledger=decode(files.ledger),backlog=decode(files.backlog),
+  snapshot=decode(files.snapshot),host=decode(files.host),baseline=decode(files.protection);
+ let currentProtection=null,protectionDecision={allowed:false,code:'RECOVERY_CURRENT_PROTECTION_UNAVAILABLE'};
+ try{
+  currentProtection=protectedSnapshot();
+  if(baseline)protectionDecision=selectPreservedRecoveryProtection(baseline,currentProtection);
+ }catch{}
+ const openWindows=Array.isArray(backlog?.windows)
+  ?backlog.windows.filter(w=>w&&typeof w==='object'&&(!w.resumedAt||!Number.isFinite(Date.parse(w.resumedAt)))).length:null;
+ const replayCount=backlog?.replays&&typeof backlog.replays==='object'&&!Array.isArray(backlog.replays)
+  ?Object.keys(backlog.replays).length:null;
+ const snapshotControllerSha=typeof snapshot?.controllerSourceSha==='string'
+  ?snapshot.controllerSourceSha:null;
+ const facts={
+  originalIdentity:state.identityVerified===true&&ledger?.requestId===REC4938&&
+   ledger?.issueNumber===4938&&ledger?.targetSha===TARGET4938,
+  originalPostcheckUnknown:ledger?.status==='RECOVERY_REQUIRED'&&
+   ledger?.code==='POSTCHECK_OUTCOME_UNKNOWN'&&ledger?.firstFail==='POSTCHECK_PENDING'&&
+   ledger?.phase==='RECOVERY_REQUIRED',
+  controllerAtTarget:state.actualSha===TARGET4938&&host?.controllerSourceSha===TARGET4938,
+  currentControllerBytesVerified:state.controllerVerified===true,
+  maintenanceBytesVerified:state.maintenanceVerified===true,
+  ownerDead:state.ownerAlive===false,
+  ownerMarkerCorrelated:state.identityVerified===true,
+  recoveryMarkerPresent:Buffer.isBuffer(before.markerBytes),
+  backlogReadable:files.backlog.status==='READ'&&backlog?.schema==='ZGMINI_PC_BACKLOG_V1'&&backlog?.requestId===REC4938,
+  snapshotReadable:files.snapshot.status==='READ'&&snapshotControllerSha===ledger?.installedShaBefore,
+  protectedBeforeReadable:files.protection.status==='READ'&&baseline!==null,
+  protectedStateUnchanged:protectionDecision.allowed===true&&
+   protectionDecision.code==='RECOVERY_ORIGINAL_PROTECTION_UNCHANGED',
+  workflowEnabled:state.workflow==='active',
+  sixRunnerSetVerified:state.runnerSetVerified===true,
+  sixRunnersIdle:state.runnersIdle===true,
+  noOtherControllerLeases:state.otherLeaseCount===0,
+  supervisorVerified:supervisorStatus?.runtimeState==='HEALTHY'&&
+   supervisorStatus?.supervisor?.ownerProcessAlive===true&&
+   supervisorStatus?.supervisor?.identityVerified===true&&
+   supervisorStatus?.supervisor?.heartbeatFresh===true&&
+   supervisorStatus?.supervisor?.childrenVerified===true
+ };
+ const readComplete=Object.values(files).every(x=>x.status==='READ')&&
+  ledger!==null&&backlog!==null&&snapshot!==null&&baseline!==null&&host!==null&&
+  currentProtection!==null&&supervisorStatus!==null;
+ return Object.freeze({
+  schema:'ZGMINI_INSTALLED_CONTROLLER_RECOVERY_READONLY_V1',
+  requestId:REC4938,issueNumber:4938,status:readComplete?'COMPLETE':'INCOMPLETE',
+  targetControllerSha:TARGET4938,actualControllerSha:state.actualSha??null,
+  originalLedger:{status:ledger?.status??'UNAVAILABLE',code:ledger?.code??null,
+   firstFail:ledger?.firstFail??null,installedShaBefore:ledger?.installedShaBefore??null,
+   targetSha:ledger?.targetSha??null,postIssueNumber:ledger?.postIssueNumber??null},
+  lease:{state:'HELD',ownerProcess:state.ownerAlive===false?'DEAD':state.ownerAlive===true?'ALIVE':'UNKNOWN',
+   ownerMarkerCorrelated:state.identityVerified===true},
+  backlog:{status:files.backlog.status,sha256:files.backlog.sha256??null,
+   windowCount:Array.isArray(backlog?.windows)?backlog.windows.length:null,
+   openWindows,replayCount},
+  snapshot:{status:files.snapshot.status,sha256:files.snapshot.sha256??null,
+   controllerSourceSha:snapshotControllerSha,
+   matchesInstalledBefore:snapshotControllerSha!==null&&snapshotControllerSha===ledger?.installedShaBefore},
+  protectedBefore:{status:files.protection.status,sha256:files.protection.sha256??null,
+   currentComparison:protectionDecision.code,
+   unchanged:protectionDecision.allowed===true&&protectionDecision.code==='RECOVERY_ORIGINAL_PROTECTION_UNCHANGED'},
+  currentHost:{status:files.host.status,sha256:files.host.sha256??null,
+   controllerSourceSha:host?.controllerSourceSha??null,controllerFilesVerified:state.controllerVerified===true},
+  maintenance:{verified:state.maintenanceVerified===true},
+  workflow:{state:state.workflow==='active'?'active':state.workflow==='disabled_manually'||state.workflow==='disabled_inactivity'?'disabled':'unknown'},
+  runners:{setVerified:state.runnerSetVerified===true,idle:state.runnersIdle===true,
+   otherControllerLeaseCount:Number.isSafeInteger(state.otherLeaseCount)?state.otherLeaseCount:null},
+  supervisor:{
+   evidenceAvailable:supervisorStatus!==null,
+   runtimeState:['HEALTHY','UNVERIFIED'].includes(supervisorStatus?.runtimeState)?supervisorStatus.runtimeState:'UNVERIFIED',
+   ownerProcessAlive:typeof supervisorStatus?.supervisor?.ownerProcessAlive==='boolean'?supervisorStatus.supervisor.ownerProcessAlive:null,
+   identityVerified:typeof supervisorStatus?.supervisor?.identityVerified==='boolean'?supervisorStatus.supervisor.identityVerified:null,
+   heartbeatFresh:typeof supervisorStatus?.supervisor?.heartbeatFresh==='boolean'?supervisorStatus.supervisor.heartbeatFresh:null,
+   childrenVerified:typeof supervisorStatus?.supervisor?.childrenVerified==='boolean'?supervisorStatus.supervisor.childrenVerified:null,
+   childCount:Number.isSafeInteger(supervisorStatus?.supervisor?.childCount)?supervisorStatus.supervisor.childCount:null,
+   mode:supervisorStatus?.supervisor?.mode==='LISTENING'?'LISTENING':'UNKNOWN'
+  },
+  facts,
+  operationalWrites:0,providerCalls:0,d1Writes:0,
+  executionAuthorized:false,installationAuthorized:false
+ });
+}
+
 function observe(requestId){
  const ledgerFile=path.join(root,'ledger',requestId+'.json');
  const {bytes:ledgerBytes,value:ledger}=inspectEvidenceFile(ledgerFile,'RECOVERY_REQUEST_LEDGER');
@@ -148,7 +264,8 @@ function observe(requestId){
   issue.user?.login==='ansqhd5774-Choi'&&issue.title==='pc-controller-update'&&
   body?.requestId===requestId&&body?.targetControllerSha===ledger.targetSha;
  const operatingRunners=inspectOperatingRunners(()=>github('actions/runners?per_page=100'));
- const state={ledger,identityVerified,ownerAlive:alive(owner.pid),actualSha:host.controllerSourceSha,controllerVerified,
+ const installLock=maintenanceLockStatus(root,'controller-install');
+ const state={ledger,identityVerified,ownerAlive:alive(owner.pid),installLockHeld:installLock.held===true,actualSha:host.controllerSourceSha,controllerVerified,
   maintenanceVerified,backupExists:fs.existsSync(path.join(control,'backups','controller-update-'+requestId)),
   backlogExists:fs.existsSync(path.join(root,'backlog',requestId+'.json')),
   workflow:github('actions/workflows/pc-job.yml').state,
@@ -171,6 +288,11 @@ const TARGET3409='6b3c9c0ce77354d81babe4c9ea7785663c6c2cb4';
 const proof3409={issueNumber:3438,runId:45457196689,jobId:138669741465,
  runnerName:'zgmini-pc-03',resultPath:'results/45457196689-1-seat-3.json'};
 const REC3516='pc-update-c087fa10-88e2-42e3-bc60-c758ab93f0c1';
+const BEFORE4938='15c109dcc2e64a9d2d443f50efc7fe4ce06ff807';
+const proof4938={issueNumber:4997,runId:46531761749,jobId:142247229981,
+ runnerName:'zgmini-pc-06',
+ resultPath:'results/pc-process-inventory-46531761749-1-operating.json',
+ resultSha256:'dddc18894360624c325609de89ef0e5079a9896aba3867d62f523f9ed4ae51db'};
 const TARGET3516='83679b013ac9a9820331d93311ec97e572b18e13';
 const proof3516={issueNumber:3528,runId:45579963186,jobId:139087219551,
  runnerName:'zgmini-pc-03',
@@ -199,6 +321,13 @@ export function fixedInstalledRecoveryCase(id){
   proofSourceBranch:'main',
   proofSourceSha:'8bd11c9a396e19e7881ce7d21cd52c3cb520f6e2',
   proof:proof3516,proofMode:'EXACT_W04_3516_OPERATING_INVENTORY',
+  allowUnchangedBaseline:true});
+ if(id===REC4938)return Object.freeze({issueNumber:4938,postIssueNumber:4942,
+  targetSha:TARGET4938,postSourceBranch:'main',
+  postSourceSha:'728ec29988eb9da58ee232b8d800fc37bf075809',
+  proofSourceBranch:'main',
+  proofSourceSha:'24ca81484d621a8b0be17d91418c9668b4cae977',
+  proof:proof4938,proofMode:'EXACT_W04_4938_OPERATING_INVENTORY',
   allowUnchangedBaseline:true});
  return null;
 }
@@ -236,7 +365,7 @@ export function validateW043409PostWriterBridge({
   JSON.stringify(approval.proof)===JSON.stringify(old.proof),
   'W04_POSTWRITER_ORIGINAL_APPROVAL_DRIFT');
  need(approval.casDigests&&old.casDigests&&
-  Object.keys(approval.casDigests).length===Object.keys(cas).length&&
+  Object.keys(approval.casDigests).length===7&&
   expectedKeys.every(k=>/^[a-f0-9]{64}$/.test(approval.casDigests[k]??''))&&
   expectedKeys.filter(k=>k!=='writerSha256').every(k=>
    approval.casDigests[k]===old.casDigests[k])&&
@@ -384,49 +513,104 @@ export function verify3516IndependentOperatingA({receipt,issue,run,job,cas,ledge
   Date.parse(receipt.observedAtUtc)>Date.parse(ledger.updatedAt);
 }
 
-
-// An exact Main-approved original postcheck can reconcile observer timeout.
-// This grants no installation or rollback and never rewrites the old journal.
-export function completedPostcheckRecoveryCase(a,id){
- const int=x=>Number.isSafeInteger(x)&&x>0,sha=x=>typeof x==='string'&&/^[a-f0-9]{40}$/.test(x);
- const q=a?.proof,seat=q?.runnerName?.match(/^zgmini-pc-0([1-6])$/)?.[1];
- if(a?.schema!=='ZGMINI_PC_INSTALLED_RECOVERY_APPROVAL_V3'||a.approved!==true||
-  a.operation!=='RECONCILE_INSTALLED'||a.requestId!==id||!/^pc-update-[a-f0-9-]{36}$/.test(id??'')||
-  !int(a.issueNumber)||!int(a.postIssueNumber)||!sha(a.targetControllerSha)||
-  a.postSourceBranch!=='main'||!sha(a.postSourceSha)||!q||q.issueNumber!==a.postIssueNumber||
-  !int(q.runId)||!int(q.jobId)||!int(q.commentId)||!seat||q.attempt!==1||
-  q.resultPath!=='results/'+q.runId+'-1-seat-'+seat+'.json'||
-  !/^[a-f0-9]{64}$/.test(q.resultSha256??''))return null;
- const {resultSha256,...proof}=q;
- return Object.freeze({issueNumber:a.issueNumber,postIssueNumber:a.postIssueNumber,
-  targetSha:a.targetControllerSha,postSourceBranch:a.postSourceBranch,postSourceSha:a.postSourceSha,
-  proofSourceBranch:a.postSourceBranch,proofSourceSha:a.postSourceSha,
-  proof:Object.freeze(proof),proofMode:'ORIGINAL_PUBLIC_POSTCHECK',allowUnchangedBaseline:true});
-}
-export function verifyCompletedOriginalPostcheck({publicReport,localLedger,issue,run,job,comment,
- jsonText,txtText,requestId,fixed}={}){
- const q=fixed?.proof,seat=Number(q?.runnerName?.slice(-1));
- if(!q||!issue||issue.user?.id!==327938088||run?.id!==q.runId||run.event!=='issues'||
-  run.status!=='completed'||run.conclusion!=='success'||run.run_attempt!==1||
-  run.repository?.id!==1442936296||run.repository?.owner?.id!==327938088||
-  run.actor?.id!==327938088||job?.id!==q.jobId||job.run_id!==run.id||
-  job.runner_name!==q.runnerName||job.name!=='public-approved-a'||job.conclusion!=='success'||
-  !['Execute fixed host allowlist entry','Upload sanitized TXT JSON and issue result'].every(name=>
-   job.steps?.filter(t=>t.name===name&&t.conclusion==='success').length===1)||
-  comment?.id!==q.commentId||comment.user?.id!==41898282||comment.user.login!=='github-actions[bot]')return false;
- const full=localLedger?.report;if(full?.result?.status!=='PASS'||full.result.code!=='CORE_READONLY_DIAGNOSIS'||full.providerCalls!==0||full.d1Writes!==0||full.sqliteOpened!==false||full.protectedBeforeSha256!==full.protectedAfterSha256||!/^[a-f0-9]{64}$/.test(full.protectedBeforeSha256??''))return false;
- let rendered;try{rendered=renderBoundedReport(publicReport,131072);}catch{return false;}const fence=String.fromCharCode(96).repeat(3);
- if(rendered.json!==jsonText||rendered.txt!==txtText||
-  !comment.body?.startsWith('<!-- zgmini-pc-result:'+run.id+':1:'+seat+' -->\n')||
-  !comment.body.includes(fence+'json\n'+jsonText+fence)||!comment.body.includes(fence+'text\n'+txtText+fence))return false;
- return summarizeMaintenancePublicPostcheckLedger({publicReport,ledger:localLedger,issueBody:issue.body,
-  requestId,issueNumber:fixed.postIssueNumber,runId:run.id,attempt:1,seat,operation:'core-status',
-  sourceBranch:fixed.postSourceBranch,sourceSha:fixed.postSourceSha,controllerSha:fixed.targetSha}).status==='LOCAL_RESULT_MATCHED';
+// #4938 original #4942 postcheck remains UNKNOWN (its public receipt was
+// SUMMARY_ONLY). The only separate current-state proof admitted here is the
+// exact owner-authenticated operating A observation pinned above. This does
+// not rewrite the historical postcheck or grant authority by itself.
+export function verify4938IndependentOperatingA({receipt,issue,run,job,cas,ledger,
+ targetSha,postIssueNumber,proofSourceSha,proofCase}={}){
+ if(!receipt||!issue||!run||!job||!cas||!ledger||!proofCase)return false;
+ let body;try{body=JSON.parse(issue.body);}catch{return false;}
+ const observed=receipt.w04938MaintenanceStatus;
+ const lineage=observed?.recoveryCas;
+ const expectedCas=['ledgerSha256','ownerSha256','markerSha256','backlogSha256',
+  'snapshotSha256','protectionSha256','writerSha256'];
+ const steps=job.steps?.filter(s=>
+  s.name==='Collect read-only runtime process snapshot on existing operating PC');
+ const runners=observed?.runtime?.runners;
+ const runnerNames=Array.from({length:6},(_,i)=>'zgmini-pc-0'+(i+1));
+ const runnerSet=Array.isArray(runners)&&runners.length===6&&
+  runnerNames.every(name=>runners.filter(x=>x?.name===name&&
+   x.registration==='SINGLE'&&x.status==='online'&&
+   x.routeLabelState==='MATCHED'&&typeof x.busy==='boolean').length===1)&&
+  runners.filter(x=>x.busy===true).length===1&&
+  runners.find(x=>x.name==='zgmini-pc-06')?.busy===true&&
+  runners.filter(x=>x.name!=='zgmini-pc-06').every(x=>x.busy===false);
+ return issue.number===4997&&issue.title==='pc-process-inventory-readonly'&&
+  issue.user?.login==='ansqhd5774-Choi'&&
+  body?.schema==='ZGMINI_PC_PROCESS_INVENTORY_REQUEST_V1'&&
+  body.operation==='process-inventory-readonly'&&body.role==='operating'&&
+  body.probe==='w04-4938-maintenance-status-readonly'&&
+  body.requestId==='5a9e4f83-1c72-4d0e-8b15-6f20d4a7c931'&&
+  receipt.requestId===body.requestId&&receipt.issueNumber===proofCase.issueNumber&&
+  run.id===proofCase.runId&&run.event==='issues'&&
+  run.head_sha===proofSourceSha&&run.status==='completed'&&run.conclusion==='success'&&
+  job.id===proofCase.jobId&&job.run_id===run.id&&
+  job.name==='operating-process-snapshot'&&job.runner_name===proofCase.runnerName&&
+  job.status==='completed'&&job.conclusion==='success'&&
+  Array.isArray(steps)&&steps.length===1&&steps[0].conclusion==='success'&&
+  receipt.schema==='ZGMINI_PC_PROCESS_INVENTORY_RESULT_V1'&&
+  receipt.runId===String(proofCase.runId)&&receipt.attempt==='1'&&
+  receipt.host==='PC'&&receipt.role==='operating'&&
+  receipt.runnerName===proofCase.runnerName&&
+  receipt.runnerLabel==='zgmini-pc-control'&&
+  receipt.status==='PASS'&&receipt.code==='W04_4938_STATUS_OBSERVED'&&
+  receipt.operationalWrites===0&&receipt.providerCalls===0&&
+  receipt.d1Writes===0&&receipt.automaticRetries===0&&
+  observed?.schema==='ZGMINI_W04_4938_MAINTENANCE_READONLY_V1'&&
+  observed.requestId===REC4938&&observed.status==='READ_ONLY_OBSERVED'&&
+  observed.actualControllerSha===targetSha&&observed.workflowState==='active'&&
+  observed.historicalRequest?.status==='RECOVERY_REQUIRED'&&
+  observed.historicalRequest?.code==='POSTCHECK_OUTCOME_UNKNOWN'&&
+  observed.historicalRequest?.phase==='RECOVERY_REQUIRED'&&
+  observed.historicalRequest?.firstFail==='POSTCHECK_PENDING'&&
+  observed.historicalRequest?.postIssueNumber===postIssueNumber&&
+  observed.recoveryEvidence?.leaseHeld===true&&
+  observed.recoveryEvidence?.recoveryRequired===true&&
+  observed.recoveryEvidence?.postIssueNumber===postIssueNumber&&
+  observed.recoveryEvidence?.backlog?.file==='PRESENT'&&
+  observed.recoveryEvidence?.backlog?.windows===1&&
+  observed.recoveryEvidence?.backlog?.openWindows===0&&
+  observed.recoveryEvidence?.backlog?.replayCount===0&&
+  observed.recoveryEvidence?.installLease?.directory==='PRESENT'&&
+  observed.recoveryEvidence?.installLease?.ownerFile==='PRESENT'&&
+  observed.recoveryEvidence?.installLease?.recoveryMarker==='PRESENT'&&
+  observed.recoveryEvidence?.installLease?.ownerMarkerMatch===true&&
+  observed.protectedStateUnchanged===true&&
+  observed.protectedDifferenceClass==='UNCHANGED'&&
+  lineage?.status==='LINEAGE_CORRELATED'&&
+  lineage.leaseLineageCorrelated===true&&lineage.ownerAlive===false&&
+  lineage.originalLedgerMatches===true&&lineage.ownerMarkerMatches===true&&
+  lineage.recoveryTimelineMatches===true&&lineage.recoveryEligible===false&&
+  Object.keys(cas).length===expectedCas.length&&
+  Object.keys(lineage.casDigests??{}).length===expectedCas.length&&
+  expectedCas.every(key=>/^[a-f0-9]{64}$/.test(cas[key]??'')&&
+   lineage.casDigests[key]===cas[key])&&
+  observed.backup?.status==='READ_ONLY_OBSERVED'&&
+  observed.backup?.snapshotHostMatchesLedger===true&&
+  observed.backup?.snapshotFilesVerified===true&&
+  observed.backup?.snapshotFileCount===84&&
+  observed.backup?.previousHostMatchesSnapshot===true&&
+  observed.backup?.snapshotSourceSha===BEFORE4938&&
+  observed.runtime?.state==='HEALTHY'&&
+  observed.runtime?.localControllerState==='HEALTHY'&&
+  observed.runtime?.maintenanceFilesVerified===true&&
+  observed.runtime?.controllerFilesVerified===true&&
+  observed.runtime?.workflowState==='active'&&
+  observed.runtime?.supervisor?.mode==='LISTENING'&&
+  observed.runtime?.supervisor?.identityVerified===true&&
+  observed.runtime?.supervisor?.ownerProcessAlive===true&&
+  observed.runtime?.supervisor?.heartbeatFresh===true&&
+  observed.runtime?.supervisor?.childrenVerified===true&&
+  observed.runtime?.supervisor?.childCount===6&&runnerSet&&
+  observed.backlogReconciled===true&&
+  Number.isFinite(Date.parse(receipt.observedAtUtc))&&
+  Number.isFinite(Date.parse(ledger.updatedAt))&&
+  Date.parse(receipt.observedAtUtc)>Date.parse(ledger.updatedAt);
 }
 
 async function reconcileInstalledRecoveryFixed({id,source,g,before}){
- const preliminary=inspectEvidenceFile(path.join(repo,'approvals/maintenance-recoveries/'+id+'.installed.json'),'INSTALLED_RECOVERY_APPROVAL').value;
- const fixed=fixedInstalledRecoveryCase(id)??completedPostcheckRecoveryCase(preliminary,id);
+ const fixed=fixedInstalledRecoveryCase(id);
  need(fixed!==null,'INSTALLED_RECOVERY_SCOPE_NOT_ALLOWED');
  const targetSha=fixed.targetSha,proofCase=fixed.proof;
  const {verifyRecoveryOperator,protectedSnapshot,loadApprovedPackage}=await import('./update.mjs');
@@ -439,13 +623,11 @@ async function reconcileInstalledRecoveryFixed({id,source,g,before}){
  need(digest(raw)===digest(g(['show','HEAD:'+rel],'INSTALLED_RECOVERY_APPROVAL_NOT_COMMITTED')),
   'INSTALLED_RECOVERY_APPROVAL_DRIFT');
  let approval;try{approval=JSON.parse(raw);}catch{need(false,'INSTALLED_RECOVERY_APPROVAL_INVALID');}
- const originalCompleted=fixed.proofMode==='ORIGINAL_PUBLIC_POSTCHECK';
  const exactPaths=['tools/maintenance-recovery.mjs','tools/update.mjs',
-  'tools/maintenance-contract.mjs','controller/fixed-readonly-bytes.mjs',
-  ...(originalCompleted?['controller/report-upload-verified.mjs','controller/common.mjs']:[])];
+  'tools/maintenance-contract.mjs','controller/fixed-readonly-bytes.mjs'];
  need(approval?.schema===(postWriterRequested?
   'ZGMINI_PC_INSTALLED_RECOVERY_APPROVAL_V2':
-  originalCompleted?'ZGMINI_PC_INSTALLED_RECOVERY_APPROVAL_V3':'ZGMINI_PC_INSTALLED_RECOVERY_APPROVAL_V1')&&
+  'ZGMINI_PC_INSTALLED_RECOVERY_APPROVAL_V1')&&
   approval.approved===true&&approval.operation==='RECONCILE_INSTALLED'&&
   approval.requestId===id&&approval.issueNumber===fixed.issueNumber&&
   approval.sourceSha===source&&approval.targetControllerSha===targetSha&&
@@ -467,7 +649,6 @@ async function reconcileInstalledRecoveryFixed({id,source,g,before}){
   snapshot:[path.join(control,'backups/controller-update-'+id,'snapshot/host.json'),control,65536],
   protection:[path.join(control,'backups/controller-update-'+id,'PROTECTED_BEFORE.json'),control,65536],
   writer:['E:/ZGmini/data/pc-writer/config.json','E:/ZGmini/data',131072],
-  ...(originalCompleted?{postcheckLedger:[path.join(control,'ledger',id+'-postcheck.json'),control,131072]}:{}),
  };
  const bytes={};
  const take=()=>{
@@ -565,20 +746,12 @@ async function reconcileInstalledRecoveryFixed({id,source,g,before}){
  const rcpt=g(['show','HEAD:'+proofCase.resultPath],'INSTALLED_RECOVERY_A_RESULT_MISSING');
  need(digest(rcpt)===fixedProof.resultSha256,'INSTALLED_RECOVERY_A_RESULT_DRIFT');
  const receipt=JSON.parse(rcpt);
- let success=false;
- if(originalCompleted){
-  const local={bytes:bytes.postcheckLedger};
-  const txtPath=proofCase.resultPath.replace(/\.json$/,'.txt');
-  const txt=g(['show','HEAD:'+txtPath],'INSTALLED_RECOVERY_TXT_MISSING').toString('utf8');
-  success=postExact&&verifyCompletedOriginalPostcheck({publicReport:receipt,localLedger:JSON.parse(local.bytes),
-   issue:post,run:github('actions/runs/'+proofCase.runId),job:github('actions/jobs/'+proofCase.jobId),
-   comment:github('issues/comments/'+proofCase.commentId),jsonText:rcpt.toString('utf8'),txtText:txt,requestId:id,fixed});
- }else{
  // Original postcheck (#3410/#2965) and the later successful independent A
  // are different requests. Pin and verify both; never equate their source SHAs.
  const evidenceIssue=github('issues/'+proofCase.issueNumber);
  let evidenceBody;try{evidenceBody=JSON.parse(evidenceIssue.body);}catch{}
  const inventory3516=fixed.proofMode==='EXACT_W04_3516_OPERATING_INVENTORY';
+ const inventory4938=fixed.proofMode==='EXACT_W04_4938_OPERATING_INVENTORY';
  const run=github('actions/runs/'+proofCase.runId);
  const job=github('actions/jobs/'+proofCase.jobId);
  const oldStep=job.steps?.filter(s=>s.name==='Execute fixed host allowlist entry');
@@ -615,14 +788,18 @@ async function reconcileInstalledRecoveryFixed({id,source,g,before}){
    receipt,issue:evidenceIssue,run,job,cas,ledger,targetSha,
    postIssueNumber:fixed.postIssueNumber,
    proofSourceSha:fixed.proofSourceSha,proofCase});
- success=postExact&&(inventory3516?newInventorySuccess:oldCoreSuccess);
- }
+ const new4938InventorySuccess=inventory4938&&
+  verify4938IndependentOperatingA({receipt,issue:evidenceIssue,run,job,cas,ledger,
+   targetSha,postIssueNumber:fixed.postIssueNumber,
+   proofSourceSha:fixed.proofSourceSha,proofCase});
+ const success=postExact&&(inventory3516?newInventorySuccess:
+  inventory4938?new4938InventorySuccess:oldCoreSuccess);
  // Existing maintainer source/issue/Controller path already validated by
  // the original independent inspection; never infer six Runner API states
  // from a 403 or substitute new A success for the missing #2965 result.
  verifyRecoveryOperator();
  const proof={
-  originalLedger:original&&before.state.identityVerified===true&&(!originalCompleted||before.state.runnerSetVerified===true&&before.state.runnersIdle===true),
+  originalLedger:original&&before.state.identityVerified===true,
   ownerAndMarker:ownerMatch&&before.state.identityVerified===true&&
    before.ownerBytes.equals(bytes.owner)&&before.markerBytes.equals(bytes.marker),
   ownerDead:before.state.ownerAlive===false&&alive(owner.pid)===false,
@@ -658,9 +835,9 @@ async function reconcileInstalledRecoveryFixed({id,source,g,before}){
  const archive=path.join(recoveryDir,stem+'.lease');
  const prepared={schema:'ZGMINI_PC_INSTALLED_RECOVERY_RESULT_V1',
   requestId:id,status:'PREPARED',code:'INSTALLED_RECOVERY_ARCHIVE_PREPARED',
-  historicalPostcheck:originalCompleted?'ORIGINAL_POSTCHECK_VERIFIED_AFTER_OBSERVER_TIMEOUT':'OUTCOME_UNKNOWN',historicalLedgerPreserved:true,
+  historicalPostcheck:'OUTCOME_UNKNOWN',historicalLedgerPreserved:true,
   installedSha:targetSha,sourceSha:source,originalRequestRetried:false,
-  runnerApiSetVerified:before.state.runnerSetVerified===true,controllerChanged:false,workflowChanged:false,
+  runnerApiSetVerified:false,controllerChanged:false,workflowChanged:false,
   writerChanged:false,dbD1Writes:0,casDigests:cas};
  try{
   const now=take();
@@ -696,7 +873,7 @@ async function reconcileInstalledRecoveryFixed({id,source,g,before}){
    !fs.existsSync(path.join(root,'leases/controller-install')),
    'INSTALLED_RECOVERY_ARCHIVE_READBACK_FAILED');
   const result={...prepared,status:'RECOVERED_INSTALLED_STATE',
-   code:originalCompleted?'INSTALLED_RUNTIME_RECOVERED_ORIGINAL_POSTCHECK_VERIFIED':'INSTALLED_RUNTIME_RECOVERED_HISTORIC_POSTCHECK_UNKNOWN',
+   code:'INSTALLED_RUNTIME_RECOVERED_HISTORIC_POSTCHECK_UNKNOWN',
    leaseArchived:true,archivedAt:new Date().toISOString()};
   fs.writeFileSync(path.join(recoveryDir,stem+'.complete.json'),
    JSON.stringify(result,null,2)+'\n',{flag:'wx',mode:0o600});

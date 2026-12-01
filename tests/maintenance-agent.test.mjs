@@ -12,6 +12,15 @@ import {createMaintenanceAgent,failedUpdaterResult,normalizedResult,attachApprov
 import {buildMaintenanceBAdmissionEvidence} from "../tools/maintenance-agent.mjs";
 import {classifyAutomaticApproval,diagnoseBAutoApprovalPhases} from "../ci-approval/abc-auto-approval.mjs";
 
+
+test('Public Owner B admission evidence is constructed once and reused for the automatic phase',()=>{
+ const source=fs.readFileSync(new URL('../tools/maintenance-agent.mjs',import.meta.url),'utf8');
+ const gate=source.slice(source.indexOf('async function processIssue('),source.indexOf('async function processIssue(')+18000);
+ assert.match(gate,/prevalidatedBAdmission=buildMaintenanceBAdmissionEvidence/);
+ assert.match(gate,/const candidate=prevalidatedBAdmission\?\?buildMaintenanceBAdmissionEvidence/);
+ assert.match(gate,/if\(request\.operation==='controller-update'\)/);
+});
+
 test('B auto admission uses validated exact-scope manifest and durable one-shot receipt, not a repeated Owner flag',()=>{
  const files=[{path:'controller/s6-journal-readonly.mjs',sha256:'a'.repeat(64)}];
  const manifest={schema:'ZGMINI_PC_UPDATE_V1',installedSha:'b'.repeat(40),targetSha:'c'.repeat(40),

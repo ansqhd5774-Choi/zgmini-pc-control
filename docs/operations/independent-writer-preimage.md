@@ -109,6 +109,63 @@ no schedule or retry loop; the workflow remains owner-issue-triggered and the
 preflight concurrency group remains single-flight. The final apply-time CAS
 and separate installation approval are unchanged.
 
+## Identifying blocked transition markers
+
+A preflight blocked by `INSTALL_TRANSITION_OR_RECOVERY_ACTIVE` now records the
+exact active marker IDs from a fixed allowlist, without exposing absolute paths
+or reading marker contents:
+- `PAUSE`, `GUARDIAN_STOP`: Watchdog/runtime stop or pause state.
+- `DRAIN`: Controller maintenance drain state.
+- `CONTROLLER_INSTALL_LEASE`: an installation/handoff lease is present.
+- `RECOVERY_REQUIRED`, `MAINTENANCE_RECOVERY_REQUIRED`: unresolved recovery state.
+- `HANDOFF_RECEIVER_PROBE_GUARD`: receiver handoff/probe recovery guard.
+
+These markers are diagnostic evidence, not removable blockers. The refresh
+preflight only reports their presence; it does not clear, rename, archive,
+recover, or bypass them. The appropriate owning recovery process must reconcile
+a marker before a later, separately requested read-only preflight is run.
+
+When `CONTROLLER_INSTALL_LEASE` is active, the sanitized diagnostic also
+reports:
+- `state`: `HELD`, `OWNER_UNVERIFIED`, or `UNVERIFIED`;
+- `ownerProcess`: `ALIVE`, `DEAD`, or `UNKNOWN`;
+- `recoveryMarker`: `PRESENT`, `ABSENT`, or `UNKNOWN`.
+
+No PID, nonce, owner file contents, ledger contents, or absolute path is
+published. A DEAD owner with a PRESENT marker is still a recovery case; it
+must be handled through the original request ledger and the approved
+maintenance-recovery inspection/approval path. A DEAD owner without a marker
+is not automatically reclaimed either. Only the existing evidence-based
+recovery process may decide whether archival is eligible.
+
+
+
+## Terminal outcomes and delivery recovery
+
+Every admitted request produces at most one terminal marker:
+- `PASS`: the exact sixteen-module preimage was read and validated.
+- `FAILED`: the operating preflight step ran and returned a validated bounded
+  failure code. This is not a PASS and grants no installation authority.
+- `UNKNOWN`: checkout, execution, cancellation, or result transfer prevented
+  confirmation. UNKNOWN never means the local state is safe or unchanged.
+
+The hosted delivery Job runs after a failed or cancelled preflight Job when the
+workflow admission Job itself was admitted. It uses the recorded checkout and
+preflight step outcomes plus a bounded status payload; it does not rerun the
+operating PC check. If the trusted reporter checkout itself fails, a small
+inline hosted fallback independently validates the Owner Issue envelope and
+writes only an UNKNOWN receipt.
+
+Each request ID has one terminal comment marker shared by PASS/FAILED/UNKNOWN.
+An ambiguous comment-post response is reconciled by reading the Issue once.
+The same request is never blindly posted again. There is no automatic retry or
+PC replay. After diagnosing the cause, a new Owner Issue with a new request ID
+is required for a fresh one-shot observation. If the Issue API remains
+unavailable, Actions logs remain the execution record and the delivery state
+is explicitly unconfirmed; no duplicate write is attempted.
+
+
+
 The read-only receipt is evidence only and is not an installation approval.
 The refresh apply path requires a separate Owner-approved
 `ZGMINI_INDEPENDENT_CAS_INSTALL_V1` artifact with

@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {validateInstallApproval,validateRemoteRefreshApproval,installSourceFiles,main,summarizeReadyPreimageDigests} from '../tools/independent-cas-install.mjs';
+import {validateInstallApproval,validateRemoteRefreshApproval,installSourceFiles,main,summarizeReadyPreimageDigests,findActiveIndependentCasTransitionMarkers,independentCasTransitionMarkers,summarizeControllerInstallLease,summarizeIndependentCasReadOnlyObservation,validateCandidateRefreshPreflightEvent} from '../tools/independent-cas-install.mjs';
+import {validateResult as validateRefreshReceipt} from '../tools/independent-cas-refresh-preflight-report.mjs';
+import {independentCasFiles} from '../tools/independent-cas-bundle-verifier.mjs';
+import {classifyPreflightOutcome,validateResult,postOnceOrReconcile} from '../tools/independent-cas-refresh-preflight-report.mjs';
 const good=()=>({schema:'ZGMINI_INDEPENDENT_CAS_INSTALL_V1',approved:true,scope:'OPERATOR_WATCHDOG_CAS_READONLY_WITH_ONE_GUARDIAN_ROTATION',sourceSha:'a'.repeat(40),preimageManifestSha256:'b'.repeat(64),preimageSourceSha256:'c'.repeat(64),receiptPathAclSha256:'d'.repeat(64),requestId:'12345678-1234-4234-8234-123456789abc',files:Object.fromEntries(installSourceFiles.map(p=>[p,'e'.repeat(64)]))});
 test('ready preimage digests reuse the exact manifest and Watchdog byte snapshots',()=>{
  const manifestBytes=Buffer.from('{"sha256":"placeholder"}\n');
@@ -110,7 +113,7 @@ test('read-only preflight receipt is not installation approval; separate exact 1
  delete missingModule.preimageBundleFiles[currentWriterCasFiles[0]];
  assert.throws(()=>validateRemoteRefreshApproval({request,approval:missingModule,runnerName,sourceSha}),
   /INSTALL_UPGRADE_PREIMAGE_INVALID/);
- assert.throws(()=>validateRemoteRefreshApproval({request,approval,runnerName:'zgmini-pc-05',sourceSha}),
+ assert.throws(()=>validateRemoteRefreshApproval({request,approval,runnerName:'zgmini-pc-06',sourceSha}),
   /INSTALL_REMOTE_REFRESH_BINDING_DENIED/);
  assert.throws(()=>validateRemoteRefreshApproval({request:{...request,requestId:'87654321-1234-4234-8234-123456789abc'},approval,runnerName,sourceSha}),
   /INSTALL_REMOTE_REFRESH_BINDING_DENIED/);
@@ -159,10 +162,11 @@ import {validateRefreshPreflightEvent} from '../tools/independent-cas-install.mj
 import fs from 'node:fs';
 const refreshReporterSource=fs.readFileSync(new URL('../tools/independent-cas-refresh-preflight-report.mjs',import.meta.url),'utf8');
 const refreshWorkflowSource=fs.readFileSync(new URL('../.github/workflows/pc-independent-cas-refresh-preflight.yml',import.meta.url),'utf8');
+const fallbackStart=refreshWorkflowSource.indexOf('Publish a bounded UNKNOWN receipt if trusted reporter checkout fails');
+const fallbackSource=refreshWorkflowSource.slice(fallbackStart,refreshWorkflowSource.indexOf('      - name: Use the pinned Node runtime',fallbackStart));
 function preflightEvent(){
  const request={schema:'ZGMINI_INDEPENDENT_CAS_REFRESH_PREFLIGHT_V1',
-  operation:'writer-bundle-refresh-preimage-readonly',
-  requestId:'12345678-1234-4234-8234-123456789abc'};
+  operation:'writer-bundle-refresh-preimage-readonly',requestId:'12345678-1234-4234-8234-123456789abc'};
  return {event:{action:'opened',
   repository:{full_name:'ansqhd5774-Choi/zgmini-pc-control',id:1442936296,
    owner:{id:327938088},private:false},
@@ -174,13 +178,14 @@ function preflightEvent(){
    GITHUB_RUN_ATTEMPT:'1',GITHUB_REPOSITORY:'ansqhd5774-Choi/zgmini-pc-control',
    GITHUB_ACTOR:'ansqhd5774-Choi',GITHUB_ACTOR_ID:'327938088',
    GITHUB_WORKFLOW_REF:'ansqhd5774-Choi/zgmini-pc-control/.github/workflows/pc-independent-cas-refresh-preflight.yml@refs/heads/main',
-   RUNNER_OS:'Windows',RUNNER_ARCH:'X64',RUNNER_NAME:'zgmini-pc-05'}};
+   RUNNER_OS:'Windows',RUNNER_ARCH:'X64',RUNNER_NAME:'zgmini-pc-06'}};
 }
-test('approved read-only refresh preflight admits only the owner issue on one of six operating seats',()=>{
+test('approved read-only refresh preflight admits only the owner issue on the single operating seat',()=>{
  const x=preflightEvent();assert.deepEqual(validateRefreshPreflightEvent(x),{
-  requestId:'12345678-1234-4234-8234-123456789abc',issueNumber:99,runnerName:'zgmini-pc-05'});
+  operation:'writer-bundle-refresh-preimage-readonly',
+  requestId:'12345678-1234-4234-8234-123456789abc',issueNumber:99,runnerName:'zgmini-pc-06'});
  for(const mutate of [
-  x=>x.env.RUNNER_NAME='isolated-runner',
+  x=>x.env.RUNNER_NAME='zgmini-pc-05',
   x=>x.env.GITHUB_RUN_ATTEMPT='2',
   x=>x.env.GITHUB_WORKFLOW_REF='other/workflow',
   x=>x.event.repository.private=true,
@@ -191,6 +196,74 @@ test('approved read-only refresh preflight admits only the owner issue on one of
  ]){
   const bad=preflightEvent();mutate(bad);assert.equal(validateRefreshPreflightEvent(bad),null);
  }
+});
+
+test('owner-only read-only observation request is admitted with a separate non-install operation',()=>{
+ const x=preflightEvent();
+ const request=JSON.parse(x.event.issue.body);
+ request.operation='independent-cas-read-only-observation';
+ x.event.issue.body=JSON.stringify(request);
+ assert.deepEqual(validateRefreshPreflightEvent(x),{
+  operation:'independent-cas-read-only-observation',
+  requestId:'12345678-1234-4234-8234-123456789abc',
+  issueNumber:99,runnerName:'zgmini-pc-06'
+ });
+ request.operation='unapproved-operation';
+ x.event.issue.body=JSON.stringify(request);
+ assert.equal(validateRefreshPreflightEvent(x),null);
+});
+
+test('read-only operational receipt accepts only bounded diagnostic data and no authority',()=>{
+ const request={schema:'ZGMINI_INDEPENDENT_CAS_REFRESH_PREFLIGHT_V1',
+  operation:'independent-cas-read-only-observation',
+  requestId:'12345678-1234-4234-8234-123456789abc'};
+ const event={issue:{number:99}};
+ const read={status:'READ',sha256:'a'.repeat(64),size:100};
+ const controllerRecovery={
+  schema:'ZGMINI_INSTALLED_CONTROLLER_RECOVERY_READONLY_V1',
+  requestId:'pc-update-5424f3a8-03c6-49a3-9bf2-6257c0e84ed6',issueNumber:4938,
+  status:'COMPLETE',targetControllerSha:'0323d47515b6be1687f3b93084461bd095554320',
+  actualControllerSha:'0323d47515b6be1687f3b93084461bd095554320',
+  originalLedger:{sha256:'a'.repeat(64),status:'RECOVERY_REQUIRED',code:'POSTCHECK_OUTCOME_UNKNOWN',
+   firstFail:'POSTCHECK_PENDING',installedShaBefore:'b'.repeat(40),
+   targetSha:'0323d47515b6be1687f3b93084461bd095554320',postIssueNumber:null},
+  lease:{state:'HELD',ownerProcess:'DEAD',ownerSha256:'a'.repeat(64),markerSha256:'a'.repeat(64),ownerMarkerCorrelated:true},
+  backlog:{status:'READ',sha256:'a'.repeat(64),windowCount:1,openWindows:1,replayCount:0},
+  snapshot:{status:'READ',sha256:'a'.repeat(64),controllerSourceSha:'b'.repeat(40),matchesInstalledBefore:true},
+  protectedBefore:{status:'READ',sha256:'a'.repeat(64),currentComparison:'RECOVERY_ORIGINAL_PROTECTION_UNCHANGED',unchanged:true},
+  currentHost:{status:'READ',sha256:'a'.repeat(64),controllerSourceSha:'0323d47515b6be1687f3b93084461bd095554320',controllerFilesVerified:true},
+  maintenance:{verified:true},workflow:{state:'active'},
+  runners:{setVerified:true,idle:true,otherControllerLeaseCount:0},
+  supervisor:{evidenceAvailable:true,runtimeState:'HEALTHY',ownerProcessAlive:true,identityVerified:true,
+   heartbeatFresh:true,childrenVerified:true,childCount:6,mode:'LISTENING'},
+  facts:{originalIdentity:true,originalPostcheckUnknown:true,controllerAtTarget:true,
+   currentControllerBytesVerified:true,maintenanceBytesVerified:true,ownerDead:true,
+   ownerMarkerCorrelated:true,recoveryMarkerPresent:true,backlogReadable:true,
+   snapshotReadable:true,protectedBeforeReadable:true,protectedStateUnchanged:true,
+   workflowEnabled:true,sixRunnerSetVerified:true,sixRunnersIdle:true,noOtherControllerLeases:true,
+   supervisorVerified:true},
+  operationalWrites:0,providerCalls:0,d1Writes:0,executionAuthorized:false,installationAuthorized:false
+ };
+ const result={
+  schema:'ZGMINI_INDEPENDENT_CAS_READ_ONLY_OBSERVATION_V1',
+  status:'COMPLETE',observationOnly:true,executionAuthorized:false,installationAuthorized:false,
+  activeMarkers:['PAUSE'],
+  controllerInstallLease:{state:'HELD',ownerProcess:'DEAD',recoveryMarker:'PRESENT'},
+  controllerRecovery,
+  files:{manifest:read,watchdog:read,startup:read,
+   bundle:Object.fromEntries(currentWriterCasFiles.map(path=>[path,read])),
+   receiptAcl:{status:'OBSERVED',sha256:'b'.repeat(64)}},
+  checks:{manifestReadable:true,watchdogReadable:true,startupReadable:true,bundleReadable:true,
+   watchdogMatchesManifest:true,startupMatchesManifest:true,bundleMatchesManifest:true,receiptAclMatchesManifest:true},
+  expectedRunnerName:'zgmini-pc-06',preflightRequestId:request.requestId,preflightIssueNumber:99
+ };
+ assert.equal(validateResult(result,request,event),result);
+ assert.deepEqual(classifyPreflightOutcome({jobResult:'success',payload:result}),
+  {status:'OBSERVED',code:'READ_ONLY_OBSERVATION_COMPLETE'});
+ assert.throws(()=>validateResult({...result,installationAuthorized:true},request,event),
+  /READ_ONLY_OBSERVATION_RESULT_INVALID/);
+ assert.throws(()=>validateResult({...result,activeMarkers:['C:/secret/path']},request,event),
+  /READ_ONLY_OBSERVATION_RESULT_INVALID/);
 });
 
 test('receipt delivery uses event and preflight-result identity without duplicate runner env checks',()=>{
@@ -205,7 +278,7 @@ test('receipt delivery uses event and preflight-result identity without duplicat
  assert.doesNotMatch(eventValidator,/GITHUB_WORKFLOW_REF|RUNNER_NAME|RUNNER_OS/);
  assert.match(resultValidator,/preflightRequestId!==request\.requestId/);
  assert.match(resultValidator,/preflightIssueNumber!==event\.issue\.number/);
- assert.ok(resultValidator.includes('/^zgmini-pc-0[1-6]$/'));
+ assert.ok(resultValidator.includes("result.expectedRunnerName!=='zgmini-pc-06'"));
 });
 
 test('refresh preflight uses the operating Runner only for local reads and hosted reporting for GitHub work',()=>{
@@ -214,7 +287,16 @@ test('refresh preflight uses the operating Runner only for local reads and hoste
  assert.ok(preflightStart>=0&&hostedStart>preflightStart);
  const preflightJob=refreshWorkflowSource.slice(preflightStart,hostedStart);
  const hostedJob=refreshWorkflowSource.slice(hostedStart);
- assert.match(preflightJob,/runs-on: \[self-hosted, Windows, X64, zgmini-pc-control\]/);
+ assert.ok(preflightJob.includes('runs-on: [self-hosted, Windows, X64, zgmini-pc-control, zgmini-seat-06]'));
+ assert.match(preflightJob,/shell: powershell/);
+ assert.ok(preflightJob.includes('$actualHost = [Environment]::MachineName.ToUpperInvariant()'));
+ assert.ok(preflightJob.includes("$actualHost -ne 'PC'"));
+ assert.ok(preflightJob.includes("throw 'SINGLE_PC_IDENTITY_STOP'"));
+ assert.doesNotMatch(preflightJob,/shell: pwsh/);
+ assert.doesNotMatch(preflightJob,/%COMPUTERNAME%/);
+ assert.match(preflightJob,/ZGMINI_JOB_RUNNER.*zgmini-pc-06/);
+ assert.match(preflightJob,/id: operating-seat/);
+ assert.ok(preflightJob.includes("steps.operating-seat.outcome == 'success'"));
  assert.match(preflightJob,/timeout-minutes: 5/);
  assert.match(preflightJob,/permissions:\s*\n\s+contents:\s*read/);
  assert.doesNotMatch(preflightJob,/issues:\s*write/);
@@ -224,12 +306,304 @@ test('refresh preflight uses the operating Runner only for local reads and hoste
  assert.match(hostedJob,/timeout-minutes: 3/);
  assert.match(hostedJob,/issues:\s*write/);
  assert.match(hostedJob,/PREFLIGHT_JSON_BASE64/);
+ assert.match(hostedJob,/if: always\(\) && needs\.refresh-preimage-readonly\.result != 'skipped'/);
+ assert.match(hostedJob,/PREFLIGHT_JOB_RESULT/);
+ assert.match(hostedJob,/PREFLIGHT_CHECKOUT_OUTCOME/);
+ assert.match(hostedJob,/PREFLIGHT_STEP_OUTCOME/);
+ assert.match(preflightJob,/if: always\(\) && steps\.checkout\.outcome == 'success'/);
+ assert.match(preflightJob,/id: preflight-observe/);
+ assert.match(preflightJob,/independent-cas-read-only-observation/);
+ assert.match(preflightJob,/--observe/);
+ assert.match(preflightJob,/id: preflight-observe/);
+ assert.match(preflightJob,/independent-cas-read-only-observation/);
+ assert.match(preflightJob,/--observe/);
+ assert.match(hostedJob,/steps\.source\.outcome != 'success'/);
+ assert.match(hostedJob,/HOSTED_REPORTER_SOURCE_CHECKOUT_FAILED/);
+ assert.match(hostedJob,/UNKNOWN_RECEIPT_DELIVERY_UNCONFIRMED/);
+ assert.match(refreshWorkflowSource,/checkout_outcome: \$\{\{ steps\.checkout\.outcome \}\}/);
+ assert.match(refreshWorkflowSource,/preflight_outcome:.*preflight-observe/);
+ assert.match(refreshWorkflowSource,/ownerProcess/);
+ assert.match(refreshWorkflowSource,/recoveryMarker/);
+ assert.match(refreshReporterSource,/ownerProcess/);
+ assert.match(refreshReporterSource,/recoveryMarker/);
+ assert.doesNotMatch(refreshReporterSource,/ownerPid|nonce|absolutePath/);
+ assert.match(refreshReporterSource,/status:'FAILED'/);
+ assert.match(refreshReporterSource,/status:'UNKNOWN'/);
+ assert.match(refreshReporterSource,/retryAuthorized:false/);
+ assert.match(refreshReporterSource,/postOnceOrReconcile/);
+ assert.match(refreshReporterSource,/path\.resolve\(process\.argv\[1\]\)===fileURLToPath\(import\.meta\.url\)/);
  assert.doesNotMatch(refreshWorkflowSource,/schedule:/);
  assert.ok(refreshReporterSource.includes("path.join(process.env.RUNNER_TEMP,'independent-cas-refresh-preflight.json')"));
  assert.ok(refreshReporterSource.includes("process.platform==='win32'?'C:/Program Files/GitHub CLI/gh.exe':'gh'"));
 });
 
+test('active CAS transition marker diagnostics return only fixed safe identifiers',()=>{
+ const known=independentCasTransitionMarkers.map(x=>x.id);
+ assert.deepEqual(known,['PAUSE','GUARDIAN_STOP','DRAIN','CONTROLLER_INSTALL_LEASE','RECOVERY_REQUIRED','MAINTENANCE_RECOVERY_REQUIRED','HANDOFF_RECEIVER_PROBE_GUARD']);
+ assert.deepEqual(findActiveIndependentCasTransitionMarkers(file=>file.endsWith('/PAUSE')||file.endsWith('/DRAIN')),
+  ['PAUSE','DRAIN']);
+ assert.deepEqual(findActiveIndependentCasTransitionMarkers(()=>false),[]);
+});
+
+test('Controller install lease observation returns only bounded owner and recovery states',()=>{
+ assert.deepEqual(summarizeControllerInstallLease({held:true,ownerPid:123,ownerAlive:true,recoveryRequired:false}),
+  {state:'HELD',ownerProcess:'ALIVE',recoveryMarker:'ABSENT'});
+ assert.deepEqual(summarizeControllerInstallLease({held:true,ownerPid:123,ownerAlive:false,recoveryRequired:true}),
+  {state:'HELD',ownerProcess:'DEAD',recoveryMarker:'PRESENT'});
+ assert.deepEqual(summarizeControllerInstallLease({held:true,ownerPid:null,ownerAlive:null,recoveryRequired:null}),
+  {state:'OWNER_UNVERIFIED',ownerProcess:'UNKNOWN',recoveryMarker:'UNKNOWN'});
+ assert.deepEqual(summarizeControllerInstallLease({held:false}),
+  {state:'UNVERIFIED',ownerProcess:'UNKNOWN',recoveryMarker:'UNKNOWN'});
+});
+
+test('FAILED receipt preserves sanitized Controller lease state but no owner identity',()=>{
+ const base={jobResult:'failure',checkoutOutcome:'success',preflightOutcome:'failure',
+  payload:{status:'BLOCKED',code:'INSTALL_TRANSITION_OR_RECOVERY_ACTIVE',
+   activeMarkers:['CONTROLLER_INSTALL_LEASE'],
+   controllerInstallLease:{state:'HELD',ownerProcess:'DEAD',recoveryMarker:'PRESENT'}}};
+ assert.deepEqual(classifyPreflightOutcome(base),{
+  status:'FAILED',code:'INSTALL_TRANSITION_OR_RECOVERY_ACTIVE',activeMarkers:['CONTROLLER_INSTALL_LEASE'],
+  controllerInstallLease:{state:'HELD',ownerProcess:'DEAD',recoveryMarker:'PRESENT'}});
+ assert.equal(classifyPreflightOutcome({...base,payload:{...base.payload,
+  controllerInstallLease:{state:'HELD',ownerProcess:'123',recoveryMarker:'PRESENT'}}}).controllerInstallLease,undefined);
+});
+
+test('FAILED preflight receipt preserves only allowlisted active marker IDs',()=>{
+ const base={jobResult:'failure',checkoutOutcome:'success',preflightOutcome:'failure',
+  payload:{status:'BLOCKED',code:'INSTALL_TRANSITION_OR_RECOVERY_ACTIVE',activeMarkers:['PAUSE','DRAIN']}};
+ assert.deepEqual(classifyPreflightOutcome(base),{
+  status:'FAILED',code:'INSTALL_TRANSITION_OR_RECOVERY_ACTIVE',activeMarkers:['PAUSE','DRAIN']});
+ assert.deepEqual(classifyPreflightOutcome({...base,payload:{...base.payload,activeMarkers:['C:/secret/path']}}),
+  {status:'FAILED',code:'INSTALL_TRANSITION_OR_RECOVERY_ACTIVE'});
+ assert.equal(classifyPreflightOutcome({...base,payload:{...base.payload,activeMarkers:Array(8).fill('PAUSE')}}).activeMarkers,undefined);
+});
+
+test('preflight failures produce terminal FAILED or UNKNOWN states without claiming PASS',()=>{
+ assert.deepEqual(classifyPreflightOutcome({jobResult:'success',checkoutOutcome:'success',preflightOutcome:'success',payload:{status:'UPGRADE_PREPARED'}}),
+  {status:'PASS',code:'PREIMAGE_VERIFIED'});
+ assert.deepEqual(classifyPreflightOutcome({jobResult:'failure',checkoutOutcome:'success',preflightOutcome:'failure',payload:{status:'BLOCKED',code:'INSTALL_RUNTIME_UNVERIFIED'}}),
+  {status:'FAILED',code:'INSTALL_RUNTIME_UNVERIFIED'});
+ assert.deepEqual(classifyPreflightOutcome({jobResult:'failure',checkoutOutcome:'failure',preflightOutcome:'skipped',payload:null}),
+  {status:'UNKNOWN',code:'SOURCE_CHECKOUT_FAILED'});
+ assert.deepEqual(classifyPreflightOutcome({jobResult:'failure',checkoutOutcome:'success',preflightOutcome:'skipped',payload:null}),
+  {status:'UNKNOWN',code:'PREFLIGHT_NOT_EXECUTED'});
+ assert.deepEqual(classifyPreflightOutcome({jobResult:'cancelled',checkoutOutcome:'success',preflightOutcome:'in_progress',payload:null}),
+  {status:'UNKNOWN',code:'PREFLIGHT_INTERRUPTED'});
+ assert.deepEqual(classifyPreflightOutcome({jobResult:'failure',checkoutOutcome:'success',preflightOutcome:'failure',payload:{status:'BLOCKED',code:'bad code'}}),
+  {status:'UNKNOWN',code:'PREFLIGHT_RESULT_UNCONFIRMED'});
+ assert.equal(classifyPreflightOutcome({jobResult:'success',checkoutOutcome:'success',preflightOutcome:'success',payload:{status:'BLOCKED',code:'INSTALL_RUNTIME_UNVERIFIED'}}).status,'UNKNOWN');
+});
+
+test('ambiguous Issue comment post is reconciled without a blind duplicate write',async()=>{
+ let posted=false,posts=0,reads=0;
+ const result=await postOnceOrReconcile({
+  findExisting:async()=>{reads++;return posted;},
+  post:async()=>{posts++;posted=true;throw new Error('response lost after server commit');}
+ });
+ assert.equal(result,'RECONCILED');
+ assert.equal(posts,1);
+ assert.equal(reads,2);
+ const existing=await postOnceOrReconcile({
+  findExisting:async()=>true,
+  post:async()=>{throw new Error('must not post');}
+ });
+ assert.equal(existing,'EXISTING');
+});
+
+test('unconfirmed Issue comment write is not blindly repeated',async()=>{
+ let posts=0,reads=0;
+ await assert.rejects(postOnceOrReconcile({
+  findExisting:async()=>{reads++;return false;},
+  post:async()=>{posts++;throw new Error('network unavailable');}
+ }),/network unavailable/);
+ assert.equal(posts,1);
+ assert.equal(reads,2);
+});
+
+test('hosted reporter fallback accepts the exact read-only preflight request schema',()=>{
+ assert.ok(fallbackStart>=0&&fallbackSource.length>0);
+ assert.ok(fallbackSource.includes("request.schema !== 'ZGMINI_INDEPENDENT_CAS_REFRESH_PREFLIGHT_V1'"));
+ assert.ok(!fallbackSource.includes("ZGMINI_INDEPENDENT_CAS_REFRESH_V1"));
+ assert.ok(fallbackSource.includes("status:'UNKNOWN'"));
+ assert.ok(fallbackSource.includes("installationAuthorized:false"));
+});
+
 test('16-module refresh approval source contract includes the exact preflight workflow and reporter',()=>{
  assert.ok(installSourceFiles.includes('tools/independent-cas-refresh-preflight-report.mjs'));
  assert.ok(installSourceFiles.includes('.github/workflows/pc-independent-cas-refresh-preflight.yml'));
+});
+
+
+test('read-only observation carries fixed #4938 recovery facts but never installation authority',()=>{
+ const id='pc-update-5424f3a8-03c6-49a3-9bf2-6257c0e84ed6';
+ const sha='a'.repeat(64),source='b'.repeat(40);
+ const recovery={
+  schema:'ZGMINI_INSTALLED_CONTROLLER_RECOVERY_READONLY_V1',requestId:id,issueNumber:4938,
+  status:'COMPLETE',targetControllerSha:'0323d47515b6be1687f3b93084461bd095554320',
+  actualControllerSha:'0323d47515b6be1687f3b93084461bd095554320',
+  originalLedger:{sha256:sha,status:'RECOVERY_REQUIRED',code:'POSTCHECK_OUTCOME_UNKNOWN',
+   firstFail:'POSTCHECK_PENDING',installedShaBefore:source,targetSha:'0323d47515b6be1687f3b93084461bd095554320',postIssueNumber:null},
+  lease:{state:'HELD',ownerProcess:'DEAD',ownerSha256:sha,markerSha256:sha,ownerMarkerCorrelated:true},
+  backlog:{status:'READ',sha256:sha,windowCount:1,openWindows:1,replayCount:0},
+  snapshot:{status:'READ',sha256:sha,controllerSourceSha:source,matchesInstalledBefore:true},
+  protectedBefore:{status:'READ',sha256:sha,currentComparison:'RECOVERY_ORIGINAL_PROTECTION_UNCHANGED',unchanged:true},
+  currentHost:{status:'READ',sha256:sha,controllerSourceSha:'0323d47515b6be1687f3b93084461bd095554320',controllerFilesVerified:true},
+  maintenance:{verified:true},workflow:{state:'active'},
+  runners:{setVerified:true,idle:true,otherControllerLeaseCount:0},
+  supervisor:{evidenceAvailable:true,runtimeState:'HEALTHY',ownerProcessAlive:true,identityVerified:true,
+   heartbeatFresh:true,childrenVerified:true,childCount:6,mode:'LISTENING'},
+  facts:{originalIdentity:true,originalPostcheckUnknown:true,controllerAtTarget:true,
+   currentControllerBytesVerified:true,maintenanceBytesVerified:true,ownerDead:true,
+   ownerMarkerCorrelated:true,recoveryMarkerPresent:true,backlogReadable:true,
+   snapshotReadable:true,protectedBeforeReadable:true,protectedStateUnchanged:true,
+   workflowEnabled:true,sixRunnerSetVerified:true,sixRunnersIdle:true,noOtherControllerLeases:true,supervisorVerified:true},
+  operationalWrites:0,providerCalls:0,d1Writes:0,executionAuthorized:false,installationAuthorized:false
+ };
+ const checks={manifestReadable:true,watchdogReadable:true,startupReadable:true,bundleReadable:true,
+  watchdogMatchesManifest:true,startupMatchesManifest:true,bundleMatchesManifest:true,receiptAclMatchesManifest:true};
+ const files={manifest:{status:'READ',sha256:sha,size:1},watchdog:{status:'READ',sha256:sha,size:1},
+  startup:{status:'READ',sha256:sha,size:1},
+  bundle:Object.fromEntries(independentCasFiles.map(p=>[p,{status:'READ',sha256:sha,size:1}])),
+  receiptAcl:{status:'OBSERVED',sha256:sha}};
+ const result={...summarizeIndependentCasReadOnlyObservation({
+  activeMarkers:['CONTROLLER_INSTALL_LEASE'],
+  controllerInstallLease:{state:'HELD',ownerProcess:'DEAD',recoveryMarker:'PRESENT'},
+  files,checks,controllerRecovery:recovery
+ }),expectedRunnerName:'zgmini-pc-06',preflightRequestId:'12345678-1234-4234-8234-123456789abc',preflightIssueNumber:99};
+ assert.equal(result.controllerRecovery.requestId,id);
+ assert.equal(result.controllerRecovery.facts.protectedStateUnchanged,true);
+ assert.equal(result.controllerRecovery.operationalWrites,0);
+ assert.equal(result.executionAuthorized,false);
+ assert.equal(result.installationAuthorized,false);
+ const request={schema:'ZGMINI_INDEPENDENT_CAS_REFRESH_PREFLIGHT_V1',
+  operation:'independent-cas-read-only-observation',requestId:'12345678-1234-4234-8234-123456789abc'};
+ const event={action:'opened',repository:{full_name:'ansqhd5774-Choi/zgmini-pc-control',id:1442936296,
+  owner:{id:327938088},private:false},sender:{login:'ansqhd5774-Choi',id:327938088},
+  issue:{user:{login:'ansqhd5774-Choi',id:327938088},title:'pc-independent-cas-refresh-preimage',
+   labels:[{name:'pc-maintenance'}],number:99}};
+ result.preflightRequestId=request.requestId;
+ assert.doesNotThrow(()=>validateRefreshReceipt(result,request,event));
+ const unsafe=structuredClone(result);unsafe.controllerRecovery.installationAuthorized=true;
+ assert.throws(()=>validateRefreshReceipt(unsafe,request,event),/READ_ONLY_CONTROLLER_RECOVERY_AUTHORIZATION_INVALID/);
+});
+
+test('overall observation remains INCOMPLETE when the #4938 recovery projection is incomplete',()=>{
+ const id='pc-update-5424f3a8-03c6-49a3-9bf2-6257c0e84ed6';
+ const result=summarizeIndependentCasReadOnlyObservation({
+  checks:{manifestReadable:true,watchdogReadable:true,startupReadable:true,bundleReadable:true,
+   watchdogMatchesManifest:true,startupMatchesManifest:true,bundleMatchesManifest:true,receiptAclMatchesManifest:true},
+  controllerRecovery:{schema:'ZGMINI_INSTALLED_CONTROLLER_RECOVERY_READONLY_V1',
+   requestId:id,issueNumber:4938,status:'INCOMPLETE',executionAuthorized:false,installationAuthorized:false}
+ });
+ assert.equal(result.status,'INCOMPLETE');
+ assert.equal(result.executionAuthorized,false);
+ assert.equal(result.installationAuthorized,false);
+});
+
+test('read-only observation is operator-only and cannot be invoked from Actions',async()=>{
+ const prior=process.env.GITHUB_ACTIONS;
+ try{
+  process.env.GITHUB_ACTIONS='true';
+  await assert.rejects(main(['--observe']),/INSTALL_OPERATOR_ONLY/);
+ }finally{
+  if(prior===undefined)delete process.env.GITHUB_ACTIONS;else process.env.GITHUB_ACTIONS=prior;
+ }
+});
+
+test('read-only observation remains available with active transition markers and DEAD recovery lease',()=>{
+ const result=summarizeIndependentCasReadOnlyObservation({
+  activeMarkers:['PAUSE','CONTROLLER_INSTALL_LEASE','UNKNOWN_PATH'],
+  controllerInstallLease:{state:'HELD',ownerProcess:'DEAD',recoveryMarker:'PRESENT'},
+  files:{manifest:{status:'READ',sha256:'a'.repeat(64)}},
+  checks:{manifestReadable:true,bundleMatchesManifest:false}
+ });
+ assert.equal(result.schema,'ZGMINI_INDEPENDENT_CAS_READ_ONLY_OBSERVATION_V1');
+ assert.equal(result.status,'INCOMPLETE');
+ assert.deepEqual(result.activeMarkers,['PAUSE','CONTROLLER_INSTALL_LEASE']);
+ assert.deepEqual(result.controllerInstallLease,
+  {state:'HELD',ownerProcess:'DEAD',recoveryMarker:'PRESENT'});
+ assert.equal(result.executionAuthorized,false);
+ assert.equal(result.installationAuthorized,false);
+});
+
+test('complete read-only observation never becomes installation readiness or authorization',()=>{
+ const result=summarizeIndependentCasReadOnlyObservation({
+  activeMarkers:['DRAIN'],
+  controllerInstallLease:{state:'HELD',ownerProcess:'ALIVE',recoveryMarker:'ABSENT'},
+  files:{manifest:{status:'READ'},bundle:{module:{status:'READ'}}},
+  checks:{manifestReadable:true,bundleReadable:true,hashesStable:true}
+ });
+ assert.equal(result.status,'COMPLETE');
+ assert.deepEqual(result.activeMarkers,['DRAIN']);
+ assert.equal(result.controllerInstallLease.state,'HELD');
+ assert.equal(result.executionAuthorized,false);
+ assert.equal(result.installationAuthorized,false);
+});
+
+test('unknown lease state is reduced to bounded UNVERIFIED diagnostic data',()=>{
+ const result=summarizeIndependentCasReadOnlyObservation({
+  controllerInstallLease:{state:'RECLAIMED',ownerProcess:'pid-123',recoveryMarker:'REMOVED'},
+  checks:{readable:true}
+ });
+ assert.deepEqual(result.controllerInstallLease,
+  {state:'UNVERIFIED',ownerProcess:'UNKNOWN',recoveryMarker:'UNKNOWN'});
+ assert.equal(result.status,'COMPLETE');
+});
+
+test('preflight UUID validation accepts the full four-character RFC 4122 variant group',()=>{
+ const x=preflightEvent();
+ assert.deepEqual(validateRefreshPreflightEvent(x),{
+  operation:'writer-bundle-refresh-preimage-readonly',
+  requestId:'12345678-1234-4234-8234-123456789abc',issueNumber:99,runnerName:'zgmini-pc-06'
+ });
+ const request=JSON.parse(x.event.issue.body);
+ request.requestId='12345678-1234-4234-8234-123456789ab';
+ x.event.issue.body=JSON.stringify(request);
+ assert.equal(validateRefreshPreflightEvent(x),null);
+});
+
+import {standingPolicyDigest,requiredCandidateWorkflows,candidateSchema,candidateRepository,candidateRepositoryId} from '../tools/independent-cas-candidate.mjs';
+import {standingPolicyTemplate} from '../tools/independent-cas-standing-policy.mjs';
+import {standingPolicyApprovalPrefix} from '../tools/independent-cas-candidate-preflight-gate.mjs';
+const candidateSourceSha='a'.repeat(40),candidatePolicyDigest=standingPolicyDigest();
+const candidateSourceId=createHash('sha256').update(String(candidateRepositoryId)+':'+candidateSourceSha+':'+candidatePolicyDigest).digest('hex');
+const candidateChangedPaths=['tools/independent-cas-writer-observation.mjs'];
+const candidateForPreflight={schema:candidateSchema,candidateId:candidateSourceId,repository:candidateRepository,repositoryId:candidateRepositoryId,
+ mainCommitSha:candidateSourceSha,policySchema:standingPolicyTemplate.schema,policyVersion:standingPolicyTemplate.version,
+ policyDigest:candidatePolicyDigest,requiredCi:requiredCandidateWorkflows.map((name,i)=>({name,runId:50+i,runAttempt:1})),
+ changedPaths:candidateChangedPaths,classification:'WITHIN_STANDING_POLICY_SCOPE',classificationReason:'FIXED_RUNTIME_BUNDLE_PATHS_ONLY',
+ runtimePaths:candidateChangedPaths,protectedPaths:[],outOfScopePaths:[],approvalState:'NOT_APPROVED',
+ executionAuthorized:false,installationAuthorized:false,candidateOnly:true};
+const candidatePublisherEvent={action:'completed',repository:{full_name:candidateRepository,id:candidateRepositoryId,owner:{id:327938088},private:false},
+ workflow_run:{name:'Independent CAS Main Candidate Publisher',event:'workflow_run',head_branch:'main',head_sha:candidateSourceSha,
+ status:'completed',conclusion:'success',repository:{id:candidateRepositoryId},head_repository:{id:candidateRepositoryId}}};
+const candidateApprovalComment={id:551,issue_url:'https://api.github.com/repos/ansqhd5774-Choi/zgmini-pc-control/issues/4751',
+ user:{login:'ansqhd5774-Choi',id:327938088},body:standingPolicyApprovalPrefix+candidatePolicyDigest,created_at:new Date().toISOString()};
+const candidateRunnerEnv={GITHUB_ACTIONS:'true',GITHUB_EVENT_NAME:'workflow_run',GITHUB_RUN_ATTEMPT:'1',
+ GITHUB_REPOSITORY:'ansqhd5774-Choi/zgmini-pc-control',GITHUB_REF:'refs/heads/main',
+ GITHUB_WORKFLOW_REF:'ansqhd5774-Choi/zgmini-pc-control/.github/workflows/independent-cas-main-candidate-preflight.yml@refs/heads/main',
+ RUNNER_OS:'Windows',RUNNER_ARCH:'X64',RUNNER_NAME:'zgmini-pc-06'};
+test('candidate preflight Runner accepts exact Main Candidate Publisher, Runtime scope and Owner approval',()=>{
+ const r=validateCandidateRefreshPreflightEvent({event:candidatePublisherEvent,env:candidateRunnerEnv,candidate:candidateForPreflight,approvalComment:candidateApprovalComment});
+ assert.ok(r);assert.equal(r.candidateId,candidateSourceId);assert.equal(r.sourceSha,candidateSourceSha);
+ assert.equal(r.issueNumber,4751);assert.equal(r.runnerName,'zgmini-pc-06');assert.equal(r.approvalCommentId,551);
+ assert.match(r.requestId,/^[a-f0-9-]{36}$/);
+});
+test('candidate preflight rejects altered SHA, scope, policy, event, Runner or Owner identity',()=>{
+ for(const c of [{...candidateForPreflight,classification:'REVIEW_REQUIRED'},{...candidateForPreflight,policyDigest:'b'.repeat(64)},
+  {...candidateForPreflight,executionAuthorized:true},{...candidateForPreflight,mainCommitSha:'c'.repeat(40)}])
+  assert.equal(validateCandidateRefreshPreflightEvent({event:candidatePublisherEvent,env:candidateRunnerEnv,candidate:c,approvalComment:candidateApprovalComment}),null);
+ for(const e of [{...candidatePublisherEvent,workflow_run:{...candidatePublisherEvent.workflow_run,head_branch:'feature'}},
+  {...candidatePublisherEvent,workflow_run:{...candidatePublisherEvent.workflow_run,name:'Other'}},
+  {...candidatePublisherEvent,workflow_run:{...candidatePublisherEvent.workflow_run,conclusion:'failure'}}])
+  assert.equal(validateCandidateRefreshPreflightEvent({event:e,env:candidateRunnerEnv,candidate:candidateForPreflight,approvalComment:candidateApprovalComment}),null);
+ assert.equal(validateCandidateRefreshPreflightEvent({event:candidatePublisherEvent,env:{...candidateRunnerEnv,RUNNER_NAME:'isolated-runner'},
+  candidate:candidateForPreflight,approvalComment:candidateApprovalComment}),null);
+});
+test('existing Installer command rejects unverified Actions candidate evidence',async()=>{
+ const old={actions:process.env.GITHUB_ACTIONS,runner:process.env.RUNNER_NAME};
+ try{process.env.GITHUB_ACTIONS='true';process.env.RUNNER_NAME='zgmini-pc-06';
+  await assert.rejects(main(['--prepare-writer-refresh']),/INSTALL_OPERATOR_ONLY/);
+ }finally{if(old.actions===undefined)delete process.env.GITHUB_ACTIONS;else process.env.GITHUB_ACTIONS=old.actions;
+  if(old.runner===undefined)delete process.env.RUNNER_NAME;else process.env.RUNNER_NAME=old.runner;}
 });
