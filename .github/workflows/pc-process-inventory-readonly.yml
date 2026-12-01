@@ -1,4 +1,5 @@
 name: ZGMINI Operating PC Process Inventory Readonly
+run-name: 'ZGMINI Operating Process Inventory issue #${{ github.event.issue.number }}'
 on:
   issues:
     types: [opened]
