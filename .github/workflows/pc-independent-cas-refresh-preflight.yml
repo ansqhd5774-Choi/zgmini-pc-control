@@ -65,7 +65,7 @@ jobs:
             throw Error('ACK_LOOKUP_LIMIT');
           };
           if(!(await existing())){
-            const body=marker+'\\nGitHub request received. Watchdog execution and admission are not yet verified. executionAuthorized=false. This is not a terminal receipt.';
+            const body=marker+'\nGitHub request received. Watchdog execution and admission are not yet verified. executionAuthorized=false. This is not a terminal receipt.';
             try{
               const r=await fetch(url,{method:'POST',headers,body:JSON.stringify({body}),signal:AbortSignal.timeout(10000)});
               if(!r.ok)throw Error('ACK_POST_FAILED');
