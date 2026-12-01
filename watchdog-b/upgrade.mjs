@@ -143,6 +143,26 @@ export function verifyWatchdogUpgradeSnapshot({sourceBytes,installBytes,
 }
 
 function readR7RecoveryLeasePreimage(approval){
+ const recoveryApprovalPath=path.join(repoRoot,'approvals/maintenance-recoveries/'+R7_RECOVERY_ID+'.installed.json');
+ const recoveryApprovalStat=fs.lstatSync(recoveryApprovalPath);
+ if(!recoveryApprovalStat.isFile()||recoveryApprovalStat.isSymbolicLink()||
+    recoveryApprovalStat.nlink!==1||recoveryApprovalStat.size<1||recoveryApprovalStat.size>32768)
+  throw error('WATCHDOG_R7_RECOVERY_APPROVAL_FILE_UNTRUSTED');
+ const recoveryApprovalBytes=fs.readFileSync(recoveryApprovalPath);
+ if(digest(recoveryApprovalBytes)!==R7_RECOVERY_MANIFEST_SHA256)
+  throw error('WATCHDOG_R7_RECOVERY_APPROVAL_RAW_SHA_MISMATCH');
+ let recoveryApproval;
+ try{recoveryApproval=JSON.parse(recoveryApprovalBytes.toString('utf8'));}
+ catch{throw error('WATCHDOG_R7_RECOVERY_APPROVAL_INVALID');}
+ if(recoveryApproval?.approved!==true||
+    recoveryApproval?.schema!=='ZGMINI_PC_INSTALLED_RECOVERY_APPROVAL_V1'||
+    recoveryApproval?.operation!=='RECONCILE_INSTALLED'||
+    recoveryApproval?.requestId!==R7_RECOVERY_ID||
+    recoveryApproval?.issueNumber!==4938||
+    recoveryApproval?.sourceSha!=='e8e11fcc8c3a22d24eb5972e0b5246533c8c733f'||
+    recoveryApproval?.targetControllerSha!==R7_CONTROLLER_SHA||
+    JSON.stringify(recoveryApproval?.casDigests)!==JSON.stringify(approval?.recoveryCasDigests))
+  throw error('WATCHDOG_R7_RECOVERY_APPROVAL_BINDING_MISMATCH');
  const lease=path.join(maintenance,'leases/controller-install');
  const specs={
   ledger:[path.join(maintenance,'ledger',R7_RECOVERY_ID+'.json'),maintenance,131072],
