@@ -20,7 +20,7 @@ test('A effect label reports installed policy scope without claiming zero D1/API
 });
 
 test('strict data-only request denies shell, unknown tasks, path and repo substitution',()=>{for(const q of [{...req(),cmd:'del all'},{...req(),operation:'arbitrary-cmd'},{...req(),requestId:'../../oops'},{...req(),sourceRepository:'other/repo'}])assert.throws(()=>validateRequest(q,policy));});
-test('one fixed command produces JSON TXT and preserves protected state; duplicate executes nothing',async()=>{const c=fixture(),r=await executeJob(req(),c);assert.equal(r.report.status,'PASS');assert.equal(r.report.protectedStateUnchanged,true);assert.equal(r.report.pcOperationalApprovedSha,'a'.repeat(40));assert.ok(fs.existsSync(path.join(r.workspace,'RESULT.txt')));const again=await executeJob(req(),{...c,runId:'101'});assert.equal(again.report.reuseCode,'DUPLICATE_REUSED_NO_EXECUTION');assert.equal(again.report.code,r.report.code);assert.ok(again.report.prior.finishedAt);assert.equal(again.report.operationalWrites,0);const changed=await executeJob({...req(),operation:'failure-proof'},{...c,runId:'102'});assert.equal(changed.report.code,'DUPLICATE_REQUEST_PAYLOAD_CHANGED');});
+test('one fixed command produces JSON TXT and preserves protected state; duplicate executes nothing',async()=>{const c=fixture(),r=await executeJob(req(),c);assert.equal(r.report.status,'PASS');assert.equal(r.report.protectedStateUnchanged,null);assert.equal(r.report.pcOperationalApprovedSha,'a'.repeat(40));assert.ok(fs.existsSync(path.join(r.workspace,'RESULT.txt')));const again=await executeJob(req(),{...c,runId:'101'});assert.equal(again.report.reuseCode,'DUPLICATE_REUSED_NO_EXECUTION');assert.equal(again.report.code,r.report.code);assert.ok(again.report.prior.finishedAt);assert.equal(again.report.operationalWrites,0);const changed=await executeJob({...req(),operation:'failure-proof'},{...c,runId:'102'});assert.equal(changed.report.code,'DUPLICATE_REQUEST_PAYLOAD_CHANGED');});
 test('duplicate of failure preserves FAIL and original first failure',async()=>{
  const c=fixture(),q=req('failure-proof');const first=await executeJob(q,c);
  const again=await executeJob(q,{...c,runId:'103'});
@@ -55,7 +55,7 @@ test('retired Iran inventory is not part of shared pre/post protection',async()=
  assert.equal(probes,0);
  assert.equal(result.report.status,'PASS');
  assert.equal(result.report.code,'RUNNER_COMMAND_EXECUTED');
- assert.equal(result.report.protectedStateUnchanged,true);
+ assert.equal(result.report.protectedStateUnchanged,null);
  assert.equal(result.report.protectionPrecheckCode,undefined);
  assert.equal(result.report.protectionPostcheckCode,undefined);
  assert.equal(result.report.operationalWrites,0);
@@ -90,7 +90,7 @@ test('unavailable retired Iran inventory does not block an unrelated fixed read'
  assert.equal(probes,0);
  assert.equal(result.report.status,'PASS');
  assert.equal(result.report.code,'RUNNER_COMMAND_EXECUTED');
- assert.equal(result.report.protectedStateUnchanged,true);
+ assert.equal(result.report.protectedStateUnchanged,null);
  assert.equal(result.report.protectedBeforeSha256,result.report.protectedAfterSha256);
  assert.equal(result.report.operationalWrites,0);
 });
@@ -129,7 +129,7 @@ test('retired Iran task state changes do not create false shared-state drift',as
  assert.equal(probes,0);
  assert.equal(result.report.status,'PASS');
  assert.equal(result.report.code,'RUNNER_COMMAND_EXECUTED');
- assert.equal(result.report.protectedStateUnchanged,true);
+ assert.equal(result.report.protectedStateUnchanged,null);
  assert.equal(result.report.firstFail,null);
 });
 
@@ -334,13 +334,13 @@ test('all six A seats remain independent from unreadable Writer metadata',async(
  const c=fixture();fs.unlinkSync(path.join(c.host.dataRoot,'pc-writer/config.json'));
  fs.mkdirSync(path.join(c.host.dataRoot,'pc-writer/config.json'));
  const results=await Promise.all(Array.from({length:6},(_,i)=>executeJob(req('runner-smoke','writer-independent-seat-'+(i+1)),{...c,seat:i+1,runId:String(8800+i),retiredTaskEvidence:()=>{throw Error('must not query retired inventory');}})));
- for(const {report} of results){assert.equal(report.status,'PASS');assert.equal(report.coreSourceObservation,'UNVERIFIED');assert.equal(report.protectionScope.writerFiles,false);assert.equal(report.protectedStateUnchanged,true);assert.equal(report.operationalWrites,0);}
+ for(const {report} of results){assert.equal(report.status,'PASS');assert.equal(report.coreSourceObservation,'UNVERIFIED');assert.equal(report.protectionScope.writerFiles,false);assert.equal(report.protectedStateUnchanged,null);assert.equal(report.operationalWrites,0);}
 });
 
-test('Core and Korea observation failures retain independent A result without claiming protection',async()=>{
+test('runner smoke never queries unrelated Core or Korea scheduler',async()=>{
  for(const failed of ['ZGMINI-PC-Local-Core','ZGMINI-PC-Local-Korea']){
-  const c=fixture();const {report}=await executeJob(req('runner-smoke','missing-active-'+failed.toLowerCase()),{...c,queryTask:name=>{if(name===failed)throw Error('unavailable');return Buffer.from('fixed-task');}});
-  assert.equal(report.status,'STATE_UNKNOWN');assert.equal(report.result.code,'RUNNER_COMMAND_EXECUTED');assert.equal(report.protectedStateUnchanged,null);
+  const c=fixture();let calls=0;const {report}=await executeJob(req('runner-smoke','missing-active-'+failed.toLowerCase()),{...c,queryTask:name=>{calls++;if(name===failed)throw Error('unavailable');return Buffer.from('fixed-task');}});
+  assert.equal(calls,0);assert.equal(report.status,'PASS');assert.equal(report.protectionObservation,'NOT_APPLICABLE');assert.equal(report.result.code,'RUNNER_COMMAND_EXECUTED');assert.equal(report.protectedStateUnchanged,null);
  }
 });
 
