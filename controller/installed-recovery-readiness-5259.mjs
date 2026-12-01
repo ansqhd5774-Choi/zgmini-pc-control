@@ -77,13 +77,13 @@ export function classify5259InstalledRecoveryReadiness({receipt,postcheckRuns=[]
     x?.firstGuard==='failure'&&x?.execute==='skipped'&&
     x?.upload==='skipped'&&x?.conclusion==='failure').length===1);
  check(c,'EXACT_FAILED_POSTCHECK_RUNS',exactPost);
- check(c,'IMMUTABLE_RECOVERY_CASE_REGISTERED',
+ check(c,'EXACT_RECOVERY_CASE_MATCHES',
   registeredCase?.issueNumber===EXACT.issue&&
   registeredCase?.postIssueNumber===EXACT.postIssue&&
   registeredCase?.targetSha===EXACT.target&&
   registeredCase?.proof?.issueNumber===EXACT.observationIssue&&
   String(registeredCase?.proof?.runId)===EXACT.observationRun);
- check(c,'SIGNED_IMMUTABLE_SOURCE_AND_CAS_APPROVAL',
+ check(c,'APPROVAL_CONTENT_MATCHES_UNATTESTED',
   approvedManifest?.approved===true&&
   approvedManifest?.requestId===EXACT.requestId&&
   approvedManifest?.issueNumber===EXACT.issue&&
