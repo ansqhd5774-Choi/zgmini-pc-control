@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import fs from 'node:fs';import os from 'node:os';import path from 'node:path';
 import {createHash} from 'node:crypto';
-import {classifyRecovery,archiveUntouched,verifyObservedSupervisor,
+import {classifyRecovery,archiveUntouched,verifyObservedSupervisor,inspectWorkflowState,
  verifyMaintenanceManifest as recoveryInventory,verifyOperatingRunners,inspectOperatingRunners,inspectEvidenceFile,fixedInstalledRecoveryCase,permittedInstalledRecoveryProtection,verify3516IndependentOperatingA,verify4938IndependentOperatingA} from '../tools/maintenance-recovery.mjs';
 import {verifyMaintenanceManifest as statusInventory} from '../tools/automation-status.mjs';
 test('fixed installed reconciliation admits #2960, #3409 and exact W04 #3516 identities',()=>{
@@ -410,4 +410,14 @@ test('W04 #3516 independent A is exact and not the missing original core-status 
   assert.equal(verifyObservedSupervisor({runtimeState:'HEALTHY',supervisor:{...supervisor,[key]:false}}),false);
  assert.equal(verifyObservedSupervisor({supervisor:{...supervisor,mode:null}}),false);
  assert.equal(verifyObservedSupervisor(null),false);
+});
+
+test('workflow API failure preserves unknown observation without authorizing recovery',()=>{
+ for(const query of [()=>{throw Error('HTTP 403');},()=>null,()=>({state:'unexpected'})]){
+  const workflow=inspectWorkflowState(query);
+  assert.equal(workflow,null);
+  assert.equal(classifyRecovery({...state(),workflow}).status,'RECOVERY_REQUIRED');
+ }
+ for(const value of ['active','disabled_manually','disabled_inactivity'])
+  assert.equal(inspectWorkflowState(()=>({state:value})),value);
 });
