@@ -860,6 +860,72 @@ export function installedRecoveryProofScopeMatches(proofCase,fixedProof){
   (pinnedResultSha===undefined||fixedProof.resultSha256===pinnedResultSha);
 }
 
+// Existing installed-state evidence reader for as-yet-unregistered requests.
+// Reuses the original authenticated B package, local fixed roots and existing
+// protection/supervisor validators. No archive or execution authority.
+export async function inspectOriginalInstalledRecovery({id,source,before,dependencies=null}){
+ const {loadApprovedPackage,protectedSnapshot}=dependencies??await import('./update.mjs');
+ const {selectPreservedRecoveryProtection}=await import('./maintenance-contract.mjs');
+ const {readFixedReadonlyBytes}=await import('../controller/fixed-readonly-bytes.mjs');
+ const original=inspectStep('INSTALLED_RECOVERY_ORIGINAL_PACKAGE_UNVERIFIED',()=>
+  loadApprovedPackage(id,path.join(root,'approved',id+'.json'),{recovery:true}));
+ const fetch=(file,verifiedRoot,cap)=>{
+  const r=readFixedReadonlyBytes(file,{verifiedRoot,minBytes:1,maxBytes:cap});
+  need(r?.ok===true,'INSTALLED_RECOVERY_ORIGINAL_EVIDENCE_UNVERIFIED');
+  return r.bytes;
+ };
+ const readObject=(file,verifiedRoot,cap)=>JSON.parse(fetch(file,verifiedRoot,cap));
+ const ledger=before.state.ledger;
+ const owner=JSON.parse(before.ownerBytes),marker=JSON.parse(before.markerBytes);
+ const backupDir=path.join(control,'backups','controller-update-'+id);
+ const snapshot=readObject(path.join(backupDir,'snapshot/host.json'),control,65536);
+ const baseline=readObject(path.join(backupDir,'PROTECTED_BEFORE.json'),control,65536);
+ const backlog=readObject(path.join(root,'backlog',id+'.json'),root,131072);
+ const snapshotFiles=Object.entries(snapshot.controllerFiles??{});
+ const validPath=p=>/^(controller\/[a-z0-9-]+\.mjs|config\/operations\.json)$/.test(p);
+ const backupVerified=typeof ledger?.installedShaBefore==='string'&&
+  snapshot.controllerSourceSha===ledger.installedShaBefore&&
+  snapshotFiles.length>=5&&snapshotFiles.every(([p,h])=>
+   validPath(p)&&/^[a-f0-9]{64}$/.test(h)&&
+   digest(fetch(path.join(backupDir,'snapshot',p),control,131072))===h);
+ const backlogValid=backlog.schema==='ZGMINI_PC_BACKLOG_V1'&&
+  backlog.requestId===id&&Array.isArray(backlog.windows)&&
+  backlog.windows.every(w=>Number.isFinite(Date.parse(w?.pausedAt))&&
+   Number.isFinite(Date.parse(w?.resumedAt))&&
+   Date.parse(w.resumedAt)>=Date.parse(w.pausedAt))&&
+  backlog.replays!==null&&typeof backlog.replays==='object'&&
+  !Array.isArray(backlog.replays)&&Object.values(backlog.replays).every(w=>
+   ['DONE','SKIPPED_RESULT_PRESENT'].includes(w?.status));
+ const protectedStateVerified=selectPreservedRecoveryProtection(baseline,
+  protectedSnapshot()).code==='RECOVERY_ORIGINAL_PROTECTION_UNCHANGED';
+ const chronology=Number.isFinite(Date.parse(owner.at))&&
+  Number.isFinite(Date.parse(marker.at))&&
+  Number.isFinite(Date.parse(ledger.updatedAt))&&
+  Date.parse(owner.at)<=Date.parse(marker.at)&&
+  Math.abs(Date.parse(marker.at)-Date.parse(ledger.updatedAt))<5000;
+ const state=before.state;
+ const verdict=classifyInstalledRecoveryLineage({
+  requestId:id,originalPackage:original,ledger,owner,marker,
+  actualControllerSha:state.actualSha,
+  controllerBytesVerified:state.controllerVerified===true,
+  backupVerified,protectedStateVerified,
+  supervisorVerified:inspectStep('INSTALLED_RECOVERY_SUPERVISOR_UNVERIFIED',()=>
+   verifyInstalledRecoverySupervisor(original.manifest.targetSha))===true,
+  intakeVerified:state.workflow==='active'&&backlogValid,
+  noConflictingLease:state.otherLeaseCount===0&&state.installLockHeld===true,
+  ownerAlive:state.ownerAlive,
+  casVerified:state.identityVerified===true&&state.maintenanceVerified===true&&chronology&&
+   Buffer.isBuffer(before.ownerBytes)&&Buffer.isBuffer(before.markerBytes)&&
+   /^[a-f0-9]{40}$/.test(source)
+ });
+ return {schema:'ZGMINI_PC_INSTALLED_RECOVERY_INSPECT_V1',
+  requestId:id,sourceSha:source,...verdict,changed:false,
+  leaseArchived:false,intakeResumed:null,executionAuthorized:false,
+  next:verdict.status==='ORIGINAL_LINEAGE_VERIFIED_READONLY'?
+   'REQUIRES_EXACT_IMMUTABLE_EXECUTION_SPEC_AND_FINAL_CAS':
+   'NO_RECOVERY_EFFECT_RECONCILE_FAILED_CHECKS'};
+}
+
 async function reconcileInstalledRecoveryFixed({id,source,g,before,inspectOnly=false}){
  const fixed=fixedInstalledRecoveryCase(id);
  need(fixed!==null,'INSTALLED_RECOVERY_SCOPE_NOT_ALLOWED');
@@ -1159,7 +1225,9 @@ export function main(args=process.argv.slice(2)){
   need(false,'RECOVERY_ALREADY_RELEASED_NO_RETRY');
  }
  const before=observe(id);
- if(['reconcile-installed','inspect-installed'].includes(mode))return reconcileInstalledRecoveryFixed({id,source,g,before,inspectOnly:mode==='inspect-installed'});
+ if(mode==='inspect-installed'&&fixedInstalledRecoveryCase(id)===null)
+   return inspectOriginalInstalledRecovery({id,source,before});
+  if(['reconcile-installed','inspect-installed'].includes(mode))return reconcileInstalledRecoveryFixed({id,source,g,before,inspectOnly:mode==='inspect-installed'});
  const decision=classifyRecovery(before.state);
  let result={schema:'ZGMINI_PC_RECOVERY_RESULT_V1',requestId:id,sourceSha:source,...decision,
   actualControllerSha:before.state.actualSha,operationalWrites:0};
