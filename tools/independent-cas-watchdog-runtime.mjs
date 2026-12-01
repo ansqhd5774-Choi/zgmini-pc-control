@@ -424,23 +424,28 @@ export async function pollIndependentController({installed,run=execFileSync,plat
      const hostPin=verifyIndependentRuntimeManifest({installed,kind:'controller',root:control});
      const host=hostPin.manifest;
      verifyInstalledExecutionFiles(control,host.controllerFiles,['controller/engine.mjs','controller/common.mjs','controller/operations.mjs','controller/worker.mjs','config/operations.json']);
-     if(!hostPin.bytes.equals(verifyIndependentRuntimeManifest({installed,kind:'controller',root:control}).bytes))
-      throw Error('INDEPENDENT_RUNTIME_MANIFEST_CHANGED');
      const policy=JSON.parse(fs.readFileSync(path.join(control,'config/operations.json')));
      const request=JSON.parse(issue.body);
      if(policy.operations?.[request.operation]?.grade!=='A')return {status:'BLOCKED',code:'REGISTERED_A_OPERATION_REQUIRED'};
      if(request.operation==='employment-r6-candidate-stage-readonly'&&(request.pit0605Raw||request.pit0408Private))
       return {status:'BLOCKED',code:'A_READONLY_EFFECT_NOT_ALLOWED'};
-     const {executeJob}=await import(pathToFileURL(path.join(control,'controller/engine.mjs')).href);
+
      // A logical slot shares the existing leases; no Runner or Actions job is
      // started or impersonated. Request ledger still prevents cross-route replay.
      const seat=Array.from({length:policy.seats},(_,i)=>i+1).find(n=>!fs.existsSync(path.join(control,'leases','seat-'+n)));
      if(!seat)return {status:'QUEUED',code:'ALL_EXECUTION_SLOTS_BUSY'};
+     verifyInstalledExecutionFiles(control,host.controllerFiles,['controller/engine.mjs','controller/common.mjs','controller/operations.mjs','controller/worker.mjs','config/operations.json']);
+     if(!hostPin.bytes.equals(verifyIndependentRuntimeManifest({installed,kind:'controller',root:control}).bytes))
+      throw Error('INDEPENDENT_RUNTIME_MANIFEST_CHANGED');
+     const {executeJob}=await import(pathToFileURL(path.join(control,'controller/engine.mjs')).href);
      return executeJob(request,{root:control,host,policy,seat,runId:'90'+issue.number,attempt:1});
     }),
     executeB:executeBPort??(async issue=>{
      const maintenancePin=verifyIndependentRuntimeManifest({installed,kind:'maintenance',root:maintenance});
      const manifest=maintenancePin.manifest;
+     verifyInstalledExecutionFiles(maintenance,manifest.files,['tools/maintenance-agent.mjs','tools/maintenance-contract.mjs','tools/update.mjs','tools/maintenance-lock.mjs','tools/source-bundle-register.mjs','tools/maintenance-apply.mjs','tools/maintenance-ancestry.vbs']);
+     if(!maintenancePin.bytes.equals(verifyIndependentRuntimeManifest({installed,kind:'maintenance',root:maintenance}).bytes))
+      throw Error('INDEPENDENT_RUNTIME_MANIFEST_CHANGED');
      verifyInstalledExecutionFiles(maintenance,manifest.files,['tools/maintenance-agent.mjs','tools/maintenance-contract.mjs','tools/update.mjs','tools/maintenance-lock.mjs','tools/source-bundle-register.mjs','tools/maintenance-apply.mjs','tools/maintenance-ancestry.vbs']);
      if(!maintenancePin.bytes.equals(verifyIndependentRuntimeManifest({installed,kind:'maintenance',root:maintenance}).bytes))
       throw Error('INDEPENDENT_RUNTIME_MANIFEST_CHANGED');
