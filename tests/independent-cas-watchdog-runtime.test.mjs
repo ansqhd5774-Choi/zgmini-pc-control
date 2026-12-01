@@ -405,7 +405,7 @@ async function persistBridgeApproval(x,overrides={}){
   x,overrides.verifiedAt??bridgeNow-1_000,overrides.liveOptions??{}
  );
  return persistStandingPolicyInstallApproval({
-  repoRoot:x.root,refreshAuthorization:overrides.refreshAuthorization??(()=>snapshot),
+  repoRoot:x.root,refreshAuthorization:overrides.refreshAuthorization??(async()=>snapshot),
   verifyTrustedApprovalDirectory:overrides.verifyTrustedApprovalDirectory??(()=>true),
   validateApproval:overrides.validateApproval??validateInstallApproval,
   validateRemoteBinding:overrides.validateRemoteBinding??validateRemoteRefreshBinding,
@@ -496,7 +496,7 @@ test('activation artifact writer stops when install journal or backup already ex
 test('activation artifact writer rechecks Owner policy and Candidate immediately before create',async t=>{
  const x=setupActivationRepo(t),snapshot=await makeBridgeActivationSnapshot(x);
  let calls=0;
- const result=await persistBridgeApproval(x,{refreshAuthorization:()=>{
+ const result=await persistBridgeApproval(x,{refreshAuthorization:async()=>{
   calls++;
   return calls===1?snapshot:{status:'STANDING_POLICY_REVOKED',code:'STANDING_POLICY_REVOKED'};
  }});
@@ -659,4 +659,11 @@ test('activation writer refuses public pure snapshots and accepts only the authe
  assert.equal(accepted.status,'ARTIFACT_CREATED');
  assert.equal(accepted.executionAuthorized,false);
  assert.equal(accepted.installationAuthorized,false);
+});
+
+test('activation writer handles rejected asynchronous evidence without creating an artifact',async t=>{
+ const x=setupActivationRepo(t);
+ const result=await persistBridgeApproval(x,{refreshAuthorization:async()=>{throw Error('offline');}});
+ assert.notEqual(result.status,'ARTIFACT_CREATED');
+ assert.equal(fs.readdirSync(x.approvalDir).length,0);
 });
