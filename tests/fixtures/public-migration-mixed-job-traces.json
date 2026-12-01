@@ -3,7 +3,7 @@
   "baseline": {
     "workflowFiles": 82,
     "topLevelJobs": 104,
-    "mixedJobs": 35
+    "mixedJobs": 36
   },
   "traces": [
     {
@@ -360,6 +360,18 @@
       ],
       "tests": [
         "provider-flags-b/provider-flags-b.test.mjs"
+      ]
+    },
+    {
+      "file": "pc-watchdog-b-upgrade-once.yml",
+      "job": "watchdog-b-approved-only",
+      "entry": [
+        "watchdog-b\\\\upgrade.mjs",
+        "watchdog-b\\\\report.mjs"
+      ],
+      "tests": [
+        "watchdog-b-upgrade.test.mjs",
+        "watchdog-protected-drift.test.mjs"
       ]
     }
   ]
