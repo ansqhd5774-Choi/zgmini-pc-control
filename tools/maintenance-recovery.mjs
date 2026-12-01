@@ -953,6 +953,76 @@ export async function inspectOriginalInstalledRecovery({id,source,before,depende
    'NO_RECOVERY_EFFECT_RECONCILE_FAILED_CHECKS'};
 }
 
+// Same installed-state archival transaction for registered and source-attested
+// original requests. Callers must independently prove the live state again
+// through prearchive() after the atomic claim and before the irreversible move.
+export function archiveInstalledStateTransaction({
+ base=root,requestId,sourceSha,targetSha,casDigests,
+ ownerBytes,markerBytes,ledgerBytes,prearchive,io=fs,nonceFactory=randomUUID
+}={}){
+ const sha64=/^[a-f0-9]{64}$/;
+ need(/^pc-update-[a-f0-9-]{36}$/.test(requestId??'')&&
+  /^[a-f0-9]{40}$/.test(sourceSha??'')&&
+  /^[a-f0-9]{40}$/.test(targetSha??'')&&
+  typeof prearchive==='function'&&
+  Buffer.isBuffer(ownerBytes)&&Buffer.isBuffer(markerBytes)&&Buffer.isBuffer(ledgerBytes)&&
+  Object.keys(casDigests??{}).length===7&&
+  Object.values(casDigests).every(h=>sha64.test(h))&&
+  digest(ownerBytes)===casDigests.ownerSha256&&
+  digest(markerBytes)===casDigests.markerSha256&&
+  digest(ledgerBytes)===casDigests.ledgerSha256,
+  'INSTALLED_RECOVERY_TRANSACTION_INPUT_UNVERIFIED');
+ const claim=path.join(base,'leases/controller-recovery');
+ const leaseDir=path.join(base,'leases/controller-install');
+ const leaseStat=io.lstatSync(leaseDir);
+ need(leaseStat.isDirectory()&&!leaseStat.isSymbolicLink(),
+  'INSTALLED_RECOVERY_LEASE_DIRECTORY_UNSAFE');
+ need(!io.existsSync(claim),'INSTALLED_RECOVERY_OTHER_CLAIM_ACTIVE');
+ io.mkdirSync(claim); // Atomic single-recovery reservation.
+ const nonce=nonceFactory(),claimFile=path.join(claim,'owner.json');
+ need(/^[0-9a-f-]{36}$/.test(nonce),'INSTALLED_RECOVERY_CLAIM_NONCE_INVALID');
+ let retain=true;
+ io.writeFileSync(claimFile,JSON.stringify({pid:process.pid,nonce,requestId})+'\n',
+  {flag:'wx',mode:0o600});
+ const recoveryDir=path.join(base,'recovery');
+ io.mkdirSync(recoveryDir,{recursive:true});
+ const recoveryStat=io.lstatSync(recoveryDir);
+ need(recoveryStat.isDirectory()&&!recoveryStat.isSymbolicLink(),
+  'INSTALLED_RECOVERY_ARCHIVE_DIRECTORY_UNSAFE');
+ const stem=requestId+'-installed-'+nonce,record=path.join(recoveryDir,stem+'.json');
+ const archive=path.join(recoveryDir,stem+'.lease');
+ const prepared={schema:'ZGMINI_PC_INSTALLED_RECOVERY_RESULT_V1',
+  requestId,status:'PREPARED',code:'INSTALLED_RECOVERY_ARCHIVE_PREPARED',
+  historicalPostcheck:'OUTCOME_UNKNOWN',historicalLedgerPreserved:true,
+  installedSha:targetSha,sourceSha,originalRequestRetried:false,
+  runnerApiSetVerified:false,controllerChanged:false,workflowChanged:false,
+  writerChanged:false,dbD1Writes:0,casDigests};
+ try{
+  need(prearchive()===true,'INSTALLED_RECOVERY_PREARCHIVE_UNVERIFIED');
+  // PREPARED is durable before the whole lease moves; no delete/unlink.
+  io.writeFileSync(record,JSON.stringify(prepared,null,2)+'\n',
+   {flag:'wx',mode:0o600});
+  io.renameSync(leaseDir,archive);
+  need(io.readFileSync(path.join(archive,'owner.json')).equals(ownerBytes)&&
+   io.readFileSync(path.join(archive,'RECOVERY_REQUIRED.json')).equals(markerBytes)&&
+   !io.existsSync(leaseDir),'INSTALLED_RECOVERY_ARCHIVE_READBACK_FAILED');
+  const result={...prepared,status:'RECOVERED_INSTALLED_STATE',
+   code:'INSTALLED_RUNTIME_RECOVERED_HISTORIC_POSTCHECK_UNKNOWN',
+   leaseArchived:true,archivedAt:new Date().toISOString(),
+   failedChecks:[],intakeResumed:false,intakeStateAtArchive:'ACTIVE',
+   originalPostcheckVerified:false};
+  io.writeFileSync(path.join(recoveryDir,stem+'.complete.json'),
+   JSON.stringify(result,null,2)+'\n',{flag:'wx',mode:0o600});
+  retain=false;return result;
+ }finally{
+  if(!retain){
+   need(JSON.parse(io.readFileSync(claimFile,'utf8')).nonce===nonce,
+    'INSTALLED_RECOVERY_CLAIM_CHANGED');
+   io.unlinkSync(claimFile);io.rmdirSync(claim);
+  }
+ }
+}
+
 async function reconcileInstalledRecoveryFixed({id,source,g,before,inspectOnly=false}){
  let fixed=fixedInstalledRecoveryCase(id);
  const generic=fixed===null;
@@ -1205,80 +1275,39 @@ async function reconcileInstalledRecoveryFixed({id,source,g,before,inspectOnly=f
  const verdict=classifyInstalledReconciliationProof(proof);
  need(verdict.status==='INSTALLED_RECONCILIATION_ELIGIBLE',verdict.code);
  if(inspectOnly)return {schema:'ZGMINI_PC_INSTALLED_RECOVERY_INSPECT_V1',requestId:id,sourceSha:source,...verdict,changed:false,next:'EXACT_APPROVED_RECONCILIATION_ONLY'};
- const claim=path.join(root,'leases/controller-recovery');
- const leaseDir=path.join(root,'leases/controller-install');
- const leaseStat=fs.lstatSync(leaseDir);
- need(leaseStat.isDirectory()&&!leaseStat.isSymbolicLink(),
-  'INSTALLED_RECOVERY_LEASE_DIRECTORY_UNSAFE');
- need(!fs.existsSync(claim),'INSTALLED_RECOVERY_OTHER_CLAIM_ACTIVE');
- fs.mkdirSync(claim);
- const nonce=randomUUID(),claimFile=path.join(claim,'owner.json');
- let retain=true;
- fs.writeFileSync(claimFile,JSON.stringify({pid:process.pid,nonce,requestId:id})+'\n',
-  {flag:'wx',mode:0o600});
- const recoveryDir=path.join(root,'recovery');
- fs.mkdirSync(recoveryDir,{recursive:true});
- const recoveryStat=fs.lstatSync(recoveryDir);
- need(recoveryStat.isDirectory()&&!recoveryStat.isSymbolicLink(),
-  'INSTALLED_RECOVERY_ARCHIVE_DIRECTORY_UNSAFE');
- const stem=id+'-installed-'+nonce,record=path.join(recoveryDir,stem+'.json');
- const archive=path.join(recoveryDir,stem+'.lease');
- const prepared={schema:'ZGMINI_PC_INSTALLED_RECOVERY_RESULT_V1',
-  requestId:id,status:'PREPARED',code:'INSTALLED_RECOVERY_ARCHIVE_PREPARED',
-  historicalPostcheck:'OUTCOME_UNKNOWN',historicalLedgerPreserved:true,
-  installedSha:targetSha,sourceSha:source,originalRequestRetried:false,
-  runnerApiSetVerified:false,controllerChanged:false,workflowChanged:false,
-  writerChanged:false,dbD1Writes:0,casDigests:cas};
- try{
-  const now=take();
-  need(Object.keys(now).every(k=>bytes[k].equals(now[k]))&&
-   before.state.ownerAlive===false&&alive(owner.pid)===false&&
-   verifyInstalledRecoverySupervisor(targetSha)&&
-   (id!==REC5259||verify5259Backup())&&
-   permittedInstalledRecoveryProtection(fixed,
-    selectPreservedRecoveryProtection(baseline,protectedSnapshot(),
-     {approvedCurrentWriterConfigSha256:approval.approvedCurrentWriterConfigSha256}),
-    postWriterVerified),
-   'INSTALLED_RECOVERY_PREARCHIVE_CAS_DRIFT');
-  // A fresh independent runtime+workflow readback is required at the exact
-  // archive boundary. The seven-file CAS alone cannot prove live Controller
-  // files or the GitHub intake did not change since initial inspection.
-  const live=observe(id);
-  need(live.state.identityVerified===true&&
-   live.state.controllerVerified===true&&
-   live.state.actualSha===targetSha&&
-   live.state.maintenanceVerified===true&&
-   live.state.ownerAlive===false&&
-   live.state.workflow==='active'&&
-   (!generic||(live.state.otherLeaseCount===0&&live.state.installLockHeld===true))&&
-   live.ledgerBytes.equals(bytes.ledger)&&
-   live.ownerBytes.equals(bytes.owner)&&
-   live.markerBytes.equals(bytes.marker),
-   'INSTALLED_RECOVERY_FINAL_RUNTIME_DRIFT');
-  // Commit the audit record first: a crash here leaves an inspectable claim,
-  // not a synthetic success. The original ledger is never changed.
-  fs.writeFileSync(record,JSON.stringify(prepared,null,2)+'\n',
-   {flag:'wx',mode:0o600});
-  fs.renameSync(leaseDir,archive);
-  need(fs.readFileSync(path.join(archive,'owner.json')).equals(bytes.owner)&&
-   fs.readFileSync(path.join(archive,'RECOVERY_REQUIRED.json')).equals(bytes.marker)&&
-   !fs.existsSync(path.join(root,'leases/controller-install')),
-   'INSTALLED_RECOVERY_ARCHIVE_READBACK_FAILED');
-  const result={...prepared,status:'RECOVERED_INSTALLED_STATE',
-   code:'INSTALLED_RUNTIME_RECOVERED_HISTORIC_POSTCHECK_UNKNOWN',
-   leaseArchived:true,archivedAt:new Date().toISOString(),
-   failedChecks:[],intakeResumed:false,intakeStateAtArchive:'ACTIVE',
-   originalPostcheckVerified:false};
-  fs.writeFileSync(path.join(recoveryDir,stem+'.complete.json'),
-   JSON.stringify(result,null,2)+'\n',{flag:'wx',mode:0o600});
-  retain=false;
-  return result;
- }finally{
-  if(!retain){
-   need(json(claimFile).nonce===nonce,'INSTALLED_RECOVERY_CLAIM_CHANGED');
-   fs.unlinkSync(claimFile);fs.rmdirSync(claim);
+ return archiveInstalledStateTransaction({
+  base:root,requestId:id,sourceSha:source,targetSha,
+  casDigests:cas,ownerBytes:bytes.owner,markerBytes:bytes.marker,
+  ledgerBytes:bytes.ledger,
+  prearchive:()=>{
+   const now=take();
+   need(Object.keys(now).every(k=>bytes[k].equals(now[k]))&&
+    before.state.ownerAlive===false&&alive(owner.pid)===false&&
+    verifyInstalledRecoverySupervisor(targetSha)&&
+    (id!==REC5259||verify5259Backup())&&
+    permittedInstalledRecoveryProtection(fixed,
+     selectPreservedRecoveryProtection(baseline,protectedSnapshot(),
+      {approvedCurrentWriterConfigSha256:approval.approvedCurrentWriterConfigSha256}),
+     postWriterVerified),
+    'INSTALLED_RECOVERY_PREARCHIVE_CAS_DRIFT');
+   // Live owner/Controller/source/maintenance/intake observed again
+   // immediately before PREPARED and the whole-directory archive.
+   const live=observe(id);
+   need(live.state.identityVerified===true&&
+    live.state.controllerVerified===true&&
+    live.state.actualSha===targetSha&&
+    live.state.maintenanceVerified===true&&
+    live.state.ownerAlive===false&&
+    live.state.workflow==='active'&&
+    (!generic||(live.state.otherLeaseCount===0&&live.state.installLockHeld===true))&&
+    live.ledgerBytes.equals(bytes.ledger)&&
+    live.ownerBytes.equals(bytes.owner)&&
+    live.markerBytes.equals(bytes.marker),
+    'INSTALLED_RECOVERY_FINAL_RUNTIME_DRIFT');
+   return true;
   }
- }
+ });
+
 }
 export function main(args=process.argv.slice(2)){
  need(process.platform==='win32'&&!process.env.GITHUB_ACTIONS&&!process.env.RUNNER_NAME,'RECOVERY_OPERATOR_WINDOWS_REQUIRED');
