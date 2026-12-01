@@ -97,7 +97,7 @@ test('read-only preflight receipt is not installation approval; separate exact 1
  const {manifest,files}=writerBundle16();
  const requestId='12345678-1234-4234-8234-123456789abc';
  const sourceSha='a'.repeat(40),runnerName='zgmini-pc-04';
- const approval={...good(),mode:'UPGRADE_16_TO_16_WRITER_A',sourceSha,requestId,
+ const approval={...good(),mode:'UPGRADE_16_TO_19_CAS_WITH_WRITER_A',sourceSha,requestId,
   expectedRunnerName:runnerName,
   preimageBundleManifestSha256:manifest.independentCasPolicy.bundleManifestSha256,
   preimageBundleFiles:files};
@@ -144,10 +144,10 @@ test('sixteen-module refresh rejects missing, reordered, extra or drifted instal
 });
 test('sixteen-module refresh approval binds all 16 preimage hashes and fixed source set',()=>{
  const {manifest,files}=writerBundle16();
- const approval={...good(),mode:'UPGRADE_16_TO_16_WRITER_A',
+ const approval={...good(),mode:'UPGRADE_16_TO_19_CAS_WITH_WRITER_A',
   preimageBundleManifestSha256:manifest.independentCasPolicy.bundleManifestSha256,
   preimageBundleFiles:files};
- assert.equal(validateInstallApproval(approval).mode,'UPGRADE_16_TO_16_WRITER_A');
+ assert.equal(validateInstallApproval(approval).mode,'UPGRADE_16_TO_19_CAS_WITH_WRITER_A');
  const missing={...approval,preimageBundleFiles:{...files}};
  delete missing.preimageBundleFiles[currentWriterCasFiles[5]];
  assert.throws(()=>validateInstallApproval(missing));
