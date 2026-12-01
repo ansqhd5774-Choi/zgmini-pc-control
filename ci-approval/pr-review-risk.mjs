@@ -24,7 +24,7 @@ export function classifyPullRequestRisk(files, options={}) {
       f.startsWith('controller/')||f.startsWith('sidecar-b/')||
       (f.startsWith('.github/workflows/')&&/(approval|deploy|release|writer|pc-job|controller)/i.test(f));
   });
-  return {valid:true,risk:sensitive?'SENSITIVE':'ROUTINE',ownerDecisionRequired:sensitive,independentReviewRequired,reason:sensitive?'OWNER_DECISION_OR_TRUST_BOUNDARY_CHANGE':'NO_AUTHORITY_EXPANSION_DETECTED'};
+  return {valid:true,risk:sensitive?'REVIEW_EFFECTS':'ROUTINE',ownerDecisionRequired:false,requiresEffectReview:sensitive,advisoryOnly:true,independentReviewRequired,reason:sensitive?'PATH_HINT_REQUIRES_EFFECT_ASSESSMENT':'NO_SENSITIVE_PATH_HINT'};
 }
 
 // Compare evidence must be complete and bound to the exact expected base and head.
