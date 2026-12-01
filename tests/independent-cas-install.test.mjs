@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {validateInstallApproval,validateRemoteRefreshApproval,installSourceFiles,main,summarizeReadyPreimageDigests,findActiveIndependentCasTransitionMarkers,independentCasTransitionMarkers,summarizeControllerInstallLease,summarizeIndependentCasReadOnlyObservation,summarizeExternalRuntimeManifestPins} from '../tools/independent-cas-install.mjs';
+import {validateInstallApproval,validateRemoteRefreshApproval,installSourceFiles,main,summarizeReadyPreimageDigests,findActiveIndependentCasTransitionMarkers,independentCasTransitionMarkers,currentWriterCasFiles,summarizeControllerInstallLease,summarizeIndependentCasReadOnlyObservation,summarizeExternalRuntimeManifestPins} from '../tools/independent-cas-install.mjs';
 import {validateResult as validateRefreshReceipt} from '../tools/independent-cas-refresh-preflight-report.mjs';
 import {independentCasFiles} from '../tools/independent-cas-bundle-verifier.mjs';
 import {independentControllerPolicy,independentRuntimeManifestPinSchema} from '../tools/independent-cas-watchdog-runtime.mjs';
@@ -270,6 +270,12 @@ test('read-only operational receipt accepts only bounded diagnostic data and no 
   /READ_ONLY_OBSERVATION_MARKERS_INVALID/);
 });
 
+test('read-only observation bundle validation uses the exact installed 16-module inventory',()=>{
+ assert.match(refreshReporterSource,/currentWriterCasFiles\.length/);
+ assert.match(refreshReporterSource,/currentWriterCasFiles\.every\(p=>Object\.hasOwn\(files\.bundle,p\)/);
+ assert.doesNotMatch(refreshReporterSource,/independentCasFiles\.length/);
+});
+
 test('read-only observation validator exposes a bounded reason for each contract failure',()=>{
  for(const code of ['ENVELOPE_SHAPE','IDENTITY','AUTHORITY','MARKERS','LEASE','FILES','BUNDLE','ACL','CHECKS','COMPLETENESS','PROVENANCE'])
   assert.ok(refreshReporterSource.includes('READ_ONLY_OBSERVATION_'+code+'_INVALID'));
@@ -484,7 +490,7 @@ test('read-only observation carries fixed #4938 recovery facts but never install
   watchdogMatchesManifest:true,startupMatchesManifest:true,bundleMatchesManifest:true,receiptAclMatchesManifest:true};
  const files={manifest:{status:'READ',sha256:sha,size:1},watchdog:{status:'READ',sha256:sha,size:1},
   startup:{status:'READ',sha256:sha,size:1},
-  bundle:Object.fromEntries(independentCasFiles.map(p=>[p,{status:'READ',sha256:sha,size:1}])),
+  bundle:Object.fromEntries(currentWriterCasFiles.map(p=>[p,{status:'READ',sha256:sha,size:1}])),
   receiptAcl:{status:'OBSERVED',sha256:sha}};
  const result={...summarizeIndependentCasReadOnlyObservation({
   activeMarkers:['CONTROLLER_INSTALL_LEASE'],
