@@ -1082,7 +1082,9 @@ async function reconcileInstalledRecoveryFixed({id,source,g,before,inspectOnly=f
   Math.abs(Date.parse(marker.at)-Date.parse(ledger.updatedAt))<5000;
  const ownerMatch=Number.isSafeInteger(owner.pid)&&owner.pid>0&&
   /^[0-9a-f-]{36}$/.test(owner.nonce??'')&&
-  owner.pid===marker.requestOwnerPid&&owner.nonce===marker.nonce&&chronology;
+  owner.pid===marker.requestOwnerPid&&owner.nonce===marker.nonce&&chronology&&
+  (!generic||(owner.requestId===undefined||owner.requestId===id)&&
+   (marker.requestId===undefined||marker.requestId===id));
  const pending=Array.isArray(backlog.windows)&&backlog.windows.length>=1&&
   backlog.windows.every(w=>typeof w.pausedAt==='string'&&
    typeof w.resumedAt==='string'&&Number.isFinite(Date.parse(w.resumedAt))&&
@@ -1132,6 +1134,7 @@ async function reconcileInstalledRecoveryFixed({id,source,g,before,inspectOnly=f
   evidenceBody.sourceSha===fixed.proofSourceSha&&
   evidenceBody.requestId===receipt.requestId;
  const oldCoreSuccess=!inventory3516&&coreIssueExact&&
+  (!generic||run?.head_sha===fixed.proofSourceSha)&&
   run?.id===proofCase.runId&&run.event==='issues'&&
   run.status==='completed'&&run.conclusion==='success'&&
   job?.id===proofCase.jobId&&job.run_id===run.id&&
@@ -1162,6 +1165,22 @@ async function reconcileInstalledRecoveryFixed({id,source,g,before,inspectOnly=f
   verify5259IndependentOperatingA({receipt,issue:evidenceIssue,run,job,cas,ledger,postcheckRuns:observe5259Postchecks()});
  const success=postExact&&(inventory5259?new5259InventorySuccess:inventory3516?newInventorySuccess:
   inventory4938?new4938InventorySuccess:oldCoreSuccess);
+ // Generic recovery must verify original backup bytes, not just the snapshot file.
+ let genericBackupVerified=true;
+ if(generic){
+  const snapshot=JSON.parse(bytes.snapshot),files=Object.entries(snapshot.controllerFiles??{});
+  const previous=ledger.installedShaBefore;
+  const snapshotRoot=path.join(control,'backups','controller-update-'+id,'snapshot');
+  genericBackupVerified=/^[a-f0-9]{40}$/.test(previous??'')&&
+   snapshot.controllerSourceSha===previous&&files.length>=5&&
+   files.every(([p,h])=>{
+    if(!/^(controller\/[a-z0-9-]+\.mjs|config\/operations\.json)$/.test(p)||
+      !/^[a-f0-9]{64}$/.test(h))return false;
+    const got=readFixedReadonlyBytes(path.join(snapshotRoot,p),{
+      verifiedRoot:control,minBytes:1,maxBytes:131072});
+    return got?.ok===true&&digest(got.bytes)===h;
+   });
+ }
  // Existing maintainer source/issue/Controller path already validated by
  // the original independent inspection; never infer six Runner API states
  // from a 403 or substitute new A success for the missing #2965 result.
@@ -1178,7 +1197,7 @@ async function reconcileInstalledRecoveryFixed({id,source,g,before,inspectOnly=f
   backlogReconciled:pending,
   supervisorVerified:verifyInstalledRecoverySupervisor(targetSha),
   protectedWriterPreserved:permittedInstalledRecoveryProtection(fixed,protectedChoice,postWriterVerified),
-  sourceAndCasVerified:true,currentAReceiptVerified:success,
+  sourceAndCasVerified:genericBackupVerified,currentAReceiptVerified:success,
   operatorVerified:true
  };
  const verdict=classifyInstalledReconciliationProof(proof);
