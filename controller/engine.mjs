@@ -65,7 +65,14 @@ export async function executeJob(raw,{root,policy,host,seat,runId,attempt=1,quer
     writeJson(ledger,{payloadSha,report});return finalize();
    }
   }
-  preflightOperation='SEAT_LEASE';releaseSeat=exclusive(path.join(root,'leases'),'seat-'+seat);
+  // Core status uses request-local workspace and read-only operational probes.
+  // A stale seat owner must not block this independent diagnostic.
+  // Other operations retain their existing seat/termination contracts.
+  const independentCoreStatus=policyAReadOnly&&request.operation==='core-status'&&
+   policy.operations[request.operation].resource==='light';
+  if(!independentCoreStatus){
+   preflightOperation='SEAT_LEASE';releaseSeat=exclusive(path.join(root,'leases'),'seat-'+seat);
+  }
   if(policy.operations[request.operation].resource==='heavy'){preflightOperation='RESOURCE_LEASE';releaseResource=exclusive(path.join(root,'leases'),'heavy');}
   preflightOperation='PROTECTED_STATE_SNAPSHOT';try{before=protectedState(host.dataRoot,{includeWriterFiles,queryTask:task=>{
    try{return queryTask(task);}catch{throw Object.assign(new Error('PROTECTED_TASK_XML_QUERY_FAILED'),{code:'PROTECTED_TASK_XML_QUERY_FAILED',safeTaskName:task});}
