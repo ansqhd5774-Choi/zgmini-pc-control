@@ -28,10 +28,6 @@ jobs:
     concurrency:
       group: public-pc-guard-observation-${{ github.event.workflow_run.id }}-${{ github.event.workflow_run.run_attempt }}
       cancel-in-progress: false
-    permissions:
-      contents: read
-      actions: read
-      issues: write
     runs-on: ubuntu-24.04
     timeout-minutes: 3
     steps:
@@ -46,6 +42,5 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
           ZGMINI_OBSERVER_RUNNER_ENV: github-hosted
-          ZGMINI_GUARD_REPORT_ENABLED: 'true'
         run: node agent-handoff/public-pc-failure-observe-cli.mjs
 
