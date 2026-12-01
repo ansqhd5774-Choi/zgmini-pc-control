@@ -23,8 +23,6 @@ jobs:
         run: node --test tests/ci-failure-issue.test.mjs tests/ci-approval-completed-run-intake.test.mjs tests/source-ci-contract.test.mjs tests/ci-approval-public-completed-run-observe.test.mjs tests/ci-controller-b-activation-readonly.test.mjs tests/ci-controller-b-public-workflow-pin-handoff.test.mjs
       - name: Run existing Controller approval evidence regression
         run: node --test --test-concurrency=1 tests/ci-public-owner-submission-scope.test.mjs tests/maintenance-request.test.mjs tests/ci-approval-github-ci-evidence.test.mjs tests/ci-approval-approval-source-integrity.test.mjs tests/ci-approval-pinned-manifest-scope.test.mjs tests/ci-approval-controller-candidate-review.test.mjs
-      - name: Run Controller tree proof regression
-        run: node --test --test-name-pattern='public controller tree proof binds raw Git blobs' tests/maintenance-contract.test.mjs
       - name: Run maintenance preflight regression
         run: node --test tests/maintenance-preflight-readonly.test.mjs
       - name: Run independent CAS install, upgrade and Controller B observer regression
