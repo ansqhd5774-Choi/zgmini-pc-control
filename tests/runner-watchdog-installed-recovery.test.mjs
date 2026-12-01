@@ -41,7 +41,7 @@ test('one-shot claim never re-executes a running or terminal request',()=>{
  assert.equal(classifyInstalledRecoveryClaim({...running,issueNumber:1},request.requestId,5024).action,'BLOCKED');
 });
 test('only full archive/readback report is terminal success',()=>{
- const success=['STATUS=RECOVERED_INSTALLED_STATE','CODE=INSTALLED_RUNTIME_RECOVERED_HISTORIC_POSTCHECK_UNKNOWN','ORIGINAL_LEASE_ARCHIVED=true','ARCHIVE_BYTES_READBACK=PASS','RECOVERY_RESULT_RECORD_VERIFIED=true','DB_D1_WRITES=0'].join('\\n');
+ const success=['STATUS=RECOVERED_INSTALLED_STATE','CODE=INSTALLED_RUNTIME_RECOVERED_HISTORIC_POSTCHECK_UNKNOWN','ORIGINAL_LEASE_ARCHIVED=true','ARCHIVE_BYTES_READBACK=PASS','RECOVERY_RESULT_RECORD_VERIFIED=true','DB_D1_WRITES=0'].join('\n');
  assert.equal(validateInstalledRecoveryReport(success).status,'RECOVERED_INSTALLED_STATE');
  assert.equal(validateInstalledRecoveryReport('STATUS=BLOCKED_OR_OUTCOME_UNKNOWN').status,'BLOCKED_OR_OUTCOME_UNKNOWN');
  assert.equal(validateInstalledRecoveryReport('STATUS=RECOVERED_INSTALLED_STATE').status,'UNKNOWN');
