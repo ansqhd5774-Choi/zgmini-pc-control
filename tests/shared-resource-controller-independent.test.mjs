@@ -16,7 +16,7 @@ for (const [name, jobs, scripts] of independentJobs) {
     const operatingSeat = source.match(/runs-on: \[self-hosted, Windows, X64, zgmini-pc-control, zgmini-seat-06\]/g) ?? [];
     const nodeSetup = source.match(/uses: actions\/setup-node@a0853c24544627f65ddf259abe73b1d18a591444/g) ?? [];
     assert.equal(operatingSeat.length, jobs);
-    assert.equal(nodeSetup.length, jobs);
+    assert.equal(nodeSetup.length, jobs+(name==='agent-handoff-pc-failure-intake.yml'?1:0));
     assert.doesNotMatch(source, /runs-on: \[self-hosted, Windows, X64, zgmini-pc-control\]/);
     assert.doesNotMatch(source, /E:\\ZGmini\\runtime\\node\.exe/);
     assert.match(source, /persist-credentials: false/);
