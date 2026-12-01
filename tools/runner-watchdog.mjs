@@ -939,16 +939,56 @@ async function pollIndependentInstalledRecovery(){
  }finally{installedRecoveryPolling=false;}
 }
 
+// Diagnostic-only transport: never import the execution bundle or claim a job.
+export function publishIndependentCasDiagnostic(status,reason,read=ghJson,send=ghRead){
+ if(!['BLOCKED','UNKNOWN'].includes(status)||safeCode(reason)!==reason)return 'NOT_APPLICABLE';
+ const viewer=read(['user']),repository=read(['repos/'+repo]);
+ if(viewer?.id!==OWNER_ID||viewer?.login!==OWNER||repository?.id!==REPO_ID||
+  repository?.full_name!==repo||repository?.owner?.id!==OWNER_ID||repository?.private!==false)return 'IDENTITY_UNVERIFIED';
+ const pages=read(['--paginate','--slurp','repos/'+repo+'/issues?state=open&per_page=100']);
+ if(!Array.isArray(pages)||pages.length>10||!pages.every(Array.isArray))return 'INVENTORY_UNVERIFIED';
+ let delivered=0;
+ for(const issue of pages.flat()){
+  if(issue?.title!=='pc-independent-cas-readonly'||issue.state!=='open'||issue.pull_request||
+   issue.user?.id!==OWNER_ID||issue.user?.login!==OWNER||!Number.isSafeInteger(issue.number)||issue.number<1||
+   typeof issue.body!=='string'||issue.body.length>2048)continue;
+  let q;try{q=JSON.parse(issue.body);}catch{continue;}
+  if(!strictKeys(q,['schema','operation','requestId','expectedManifestSha256'])||
+   q.schema!=='ZGMINI_INDEPENDENT_CAS_REQUEST_V1'||
+   !['operating-policy-cas-readonly','controller-b-policy-readonly','writer-install-preimage-readonly','writer-bundle-refresh-preimage-readonly'].includes(q.operation)||
+   typeof q.requestId!=='string'||!installedRecoveryRequestId.test(q.requestId)||
+   typeof q.expectedManifestSha256!=='string'||!sha64.test(q.expectedManifestSha256))continue;
+  const marker='<!-- independent-cas-diagnostic:'+q.requestId+':'+status+':'+reason+' -->';
+  try{
+   const comments=read(['--paginate','--slurp','repos/'+repo+'/issues/'+issue.number+'/comments?per_page=100']);
+   if(!Array.isArray(comments)||comments.length>10||!comments.every(Array.isArray))continue;
+   if(comments.flat().some(c=>c.user?.id===OWNER_ID&&c.user?.login===OWNER&&String(c.body??'').includes(marker)))continue;
+   send(['issue','comment',String(issue.number),'--repo',repo,'--body',
+    [marker,'Independent Watchdog diagnostic (not a terminal receipt)','status='+status,'code='+reason,'executionAuthorized=false'].join('\n')]);
+   delivered++;
+  }catch{/* next poll reconciles comments before delivery; never reruns a job */}
+ }
+ return delivered?'POSTED':'NO_NEW_DIAGNOSTIC';
+}
+function reportIndependentCasDiagnostic(status,reason){
+ try{return publishIndependentCasDiagnostic(status,reason);}catch{return 'UNVERIFIED';}
+}
+
 let independentCasPolling=false;
  async function pollIndependentCas(){
-  if(independentCasPolling||installed.independentCasPolicy?.scope!=='INDEPENDENT_CAS_READONLY_V1')return;
+  if(independentCasPolling)return;
+  if(installed.independentCasPolicy?.scope!=='INDEPENDENT_CAS_READONLY_V1'){
+   if(installed.independentCasPolicy)reportIndependentCasDiagnostic('BLOCKED','POLICY_SCOPE_MISMATCH');
+   return;
+  }
   independentCasPolling=true;
   try{
    const policy=installed.independentCasPolicy;
    if(!verifyIndependentCasBundleBeforeImport(policy)){
     write(path.join(home,'INDEPENDENT_CAS_STATUS.json'),{
      at:new Date().toISOString(),status:'BLOCKED',
-     code:'INDEPENDENT_CAS_BUNDLE_UNVERIFIED',executionAuthorized:false
+     code:'INDEPENDENT_CAS_BUNDLE_UNVERIFIED',executionAuthorized:false,
+     reportTransfer:reportIndependentCasDiagnostic('BLOCKED','INDEPENDENT_CAS_BUNDLE_UNVERIFIED')
     });
     return;
    }
@@ -964,7 +1004,8 @@ let independentCasPolling=false;
   }catch{
    write(path.join(home,'INDEPENDENT_CAS_STATUS.json'),{
     at:new Date().toISOString(),status:'UNKNOWN',
-    code:'INDEPENDENT_CAS_POLL_FAILED',executionAuthorized:false
+    code:'INDEPENDENT_CAS_POLL_FAILED',executionAuthorized:false,
+    reportTransfer:reportIndependentCasDiagnostic('UNKNOWN','INDEPENDENT_CAS_POLL_FAILED')
    });
   }finally{independentCasPolling=false;}
  }
