@@ -13,7 +13,7 @@ import {protection} from './install-runner-watchdog.mjs';
 import {requireCurrentProtection} from '../watchdog-b/upgrade.mjs';
 import {observeInstalledControllerRecovery4938} from './maintenance-recovery.mjs';
 import {standingPolicyDigest,candidateSchema,candidateRepository,candidateRepositoryId,requiredCandidateWorkflows} from './independent-cas-candidate.mjs';
-import {classifyStandingPolicyChange} from './independent-cas-standing-policy.mjs';
+import {classifyStandingPolicyChange,installSourceFiles} from './independent-cas-standing-policy.mjs';
 import {candidatePreflightRequestId,standingPolicyApprovalPrefix} from './independent-cas-candidate-preflight-gate.mjs';
 const repo=path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const home='E:/ZGmini/automation/pc-watchdog',control='E:/ZGmini/automation/pc-control';
@@ -276,13 +276,7 @@ function readInstalledBundlePreimage(manifest,files){
  need(validateInstalledBundlePreimage(manifest,actual,files,newModuleExists),'UPGRADE_PREIMAGE_BUNDLE_MISMATCH');
  return {manifestSha256:manifest.independentCasPolicy.bundleManifestSha256,files:actual};
 }
-export const installSourceFiles=Object.freeze([...independentCasFiles,'tools/runner-watchdog.mjs','tools/independent-cas-install.mjs','tools/independent-cas-remote-refresh-contract.mjs','watchdog-b/guardian-rotate.vbs',
- 'tools/maintenance-lock.mjs','tools/install-runner-watchdog.mjs','watchdog-b/upgrade.mjs','watchdog-b/contract.mjs',
- 'watchdog-b/standby-r4-contract.mjs','watchdog-b/standby-r5-contract.mjs','watchdog-b/standby-r6-contract.mjs','tools/independent-cas-refresh-preflight-report.mjs','.github/workflows/pc-independent-cas-refresh-preflight.yml',
- 'tools/independent-cas-standing-policy.mjs','tools/independent-cas-candidate.mjs',
- 'tools/independent-cas-candidate-preflight.mjs','tools/independent-cas-candidate-preflight-gate.mjs',
- 'tools/independent-cas-candidate-preflight-runner.mjs','tools/independent-cas-candidate-preflight-publish.mjs',
- '.github/workflows/independent-cas-main-candidate-preflight.yml']);
+export {installSourceFiles};
 
 export function validateRefreshPreflightEvent({event,env}={}){
  try{
