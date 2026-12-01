@@ -18,7 +18,7 @@ export async function observePublicNativeWriterB({event,env,getWorkflow,getRun,g
   const w=await getWorkflow(PATH);
   if(w?.id!==r.workflow_id||w.path!==PATH||w.name!==NAME||w.state!=='active')return denied();
   const a=await getRun(r.id,1);
-  if(!exactRepo(a?.repository)||a.actor?.id!==BOT||a.actor?.login!=='github-actions[bot]'||
+  if(!exactRepo(a?.repository)||!exactRepo(a.head_repository)||a.actor?.id!==BOT||a.actor?.login!=='github-actions[bot]'||a.head_branch!=='main'||
    ['id','workflow_id','path','name','event','status','conclusion','run_attempt','head_sha','head_branch'].some(k=>a[k]!==r[k]))return denied();
   const jobs=await getJobs(r.id,1);
   if(!Array.isArray(jobs)||jobs.length!==1||jobs[0]?.name!=='verify-native-receiver')return denied();
