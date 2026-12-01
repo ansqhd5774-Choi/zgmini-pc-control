@@ -63,6 +63,10 @@ const CONTROLLER3516='83679b013ac9a9820331d93311ec97e572b18e13';
 const BEFORE3516='6b3c9c0ce77354d81babe4c9ea7785663c6c2cb4';
 const TARGET4938='pc-update-5424f3a8-03c6-49a3-9bf2-6257c0e84ed6';
 const PROBE4938='w04-4938-maintenance-status-readonly';
+const PROBE5259='wp06-5259-maintenance-status-readonly';
+const TARGET5259='pc-update-5b76084e-9363-4a12-98fa-ee2248eb547f';
+const CONTROLLER5259='86c4d6a71a10aa719e1c5caac6d0ccef776cfd8d';
+const BEFORE5259='d3cdc35afaf0d741b51ff29e7890b2a2372372a6';
 const CONTROLLER4938='0323d47515b6be1687f3b93084461bd095554320';
 const BEFORE4938='15c109dcc2e64a9d2d443f50efc7fe4ce06ff807';
 const POST4938=4942;
@@ -811,6 +815,7 @@ export function authenticateProcess(event,env,role){
    const isEr1Postcheck=withW05&&raw.probe===ER1_PROBE;
   const is3516=withW05&&raw.probe===PROBE3516;
   const is4938=withW05&&raw.probe===PROBE4938;
+  const is5259=withW05&&raw.probe===PROBE5259;
   const is4834=withW05&&raw.probe===PROBE4834;
   const isMaintenanceReceiver=withW05&&raw.probe===MAINTENANCE_RECEIVER_PROBE;
   const isD05Writer=withW05&&raw.probe===D05_WRITER_PROBE;
@@ -847,7 +852,7 @@ export function authenticateProcess(event,env,role){
  const isCiActivation=withW05&&raw.probe===CI_CONTROLLER_B_ACTIVATION_PROBE;
  const isCiNativeLocal=withW05&&raw.probe===CI_NATIVE_PUBLISHER_LOCAL_PROBE;
  const isCiPolicyCas=withW05&&raw.probe===CI_CONTROLLER_B_POLICY_CAS_PROBE;
- const allowedOperatingProbe=isRecoverySnapshot||isCiReceiver||isBacklog||isHttpProvider||isMarketTask||isHttp32||isW03Private||isFullMaintenance||isOperator||is2960||is3409||isEr1Postcheck||is3516||is4938||is4834||
+ const allowedOperatingProbe=isRecoverySnapshot||isCiReceiver||isBacklog||isHttpProvider||isMarketTask||isHttp32||isW03Private||isFullMaintenance||isOperator||is2960||is3409||isEr1Postcheck||is3516||is4938||is5259||is4834||
   isD05Writer||isD05PrivateReceipt||isD05Theme||isD05Registration||is3160||isW052821Recovery||
   isCnnStaticGuard||isCnnGitPredicates||isCnnBPins||isCnnBResources||
   isCnnBCore||isW06Task||isR3Watchdog||isR3Wmi||isOrphanSeatMap||isOrphanConsoleCohort||isOrphanOwnerCas||isOrphanSelfNonce||isOrphanSixBirth||isOrphanSixBinary||isMaintenanceReceiver||isR4Runtime||isR5Runtime||isR6Runtime||isS6Preimage||isS6NextPreimage||isS6Predrain||isS6Journal||isS6CurrentJournal||isS6ReceiverLedger||isR4GuardianOrigin||isCiPolicyCas;
@@ -881,6 +886,7 @@ export function authenticateProcess(event,env,role){
    ...(is3516?{w043516MaintenanceStatus:true}:{}),
    ...(isMaintenanceReceiver?{maintenanceReceiverReadonly:true}:{}),
    ...(is4938?{w04938MaintenanceStatus:true}:{}),
+   ...(is5259?{wp065259MaintenanceStatus:true}:{}),
    ...(is4834?{p04834FirstFail:true}:{}),
    ...(isD05Writer?{d05WriterCheckpoint:true}:{}),
    ...(isD05PrivateReceipt?{d05PrivateFinalReceipt:true}:{}),
@@ -1570,6 +1576,50 @@ function inspect4938SnapshotIntegrityReadonly(){
    previousHostMatchesSnapshot:previous.bytes.equals(snap.bytes),
    snapshotSourceSha:host.controllerSourceSha};
  }catch{return unknown;}
+}
+export function assess5259OriginalLeaseLineage(ledger,owner,marker){
+ return assessFixedOriginalLeaseLineage(ledger,owner,marker,{
+  requestId:TARGET5259,issueNumber:5259,postIssueNumber:5262,targetSha:CONTROLLER5259});
+}
+export function project5259MaintenanceStatus(raw){
+ const out=projectFixedMaintenanceStatus(raw,{requestId:TARGET5259,
+  schema:'ZGMINI_WP06_5259_MAINTENANCE_READONLY_V1',codePrefix:'WP06_5259'});
+ if(out.status==='READ_ONLY_OBSERVED'&&
+  (out.actualControllerSha!==CONTROLLER5259||out.historicalRequest?.postIssueNumber!==5262||
+   out.recoveryEvidence?.postIssueNumber!==5262))
+  return {...out,status:'STATE_UNKNOWN',code:'WP06_5259_IDENTITY_UNVERIFIED'};
+ return out;
+}
+function inspect5259MaintenanceStatusReadonly(){
+ try{
+  const automation=collectAutomationStatus(['--request-id',TARGET5259]);
+  const observed=project5259MaintenanceStatus(automation);
+  const recoveryCas=inspectFixedRecoveryCasReadonly(TARGET5259,assess5259OriginalLeaseLineage,BEFORE5259);
+  if(observed.status!=='READ_ONLY_OBSERVED')return {...observed,recoveryCas};
+  const control='E:/ZGmini/automation/pc-control';
+  let unchanged=null,differenceClass='UNVERIFIED';
+  try{
+   const saved=readFixedReadonlyBytes(path.join(control,'backups','controller-update-'+TARGET5259,'PROTECTED_BEFORE.json'),{verifiedRoot:control,minBytes:1,maxBytes:65536});
+   if(saved.ok===true){
+    const baseline=JSON.parse(saved.bytes.toString('utf8')),current=protectedSnapshot();
+    unchanged=compare2960ProtectedBaseline(baseline,current);
+    differenceClass=classify2960ProtectionDifference(baseline,current);
+   }
+  }catch{}
+  const supervisor=automation.supervisor??null;
+  return {...observed,recoveryCas,protectedStateUnchanged:unchanged,protectedDifferenceClass:differenceClass,
+   runtime:{state:automation.runtimeState??'UNVERIFIED',
+    maintenanceFilesVerified:automation.maintenanceFilesVerified===true,
+    controllerFilesVerified:automation.runtimeSignals?.controllerFilesVerified===true,
+    workflowState:automation.workflowState??'UNVERIFIED',
+    supervisor:supervisor?{mode:supervisor.mode??null,identityVerified:supervisor.identityVerified===true,
+     ownerProcessAlive:supervisor.ownerProcessAlive===true,heartbeatFresh:supervisor.heartbeatFresh===true,
+     childrenVerified:supervisor.childrenVerified===true,childCount:supervisor.childCount??null}:null,
+    runners:Array.isArray(automation.runners)?automation.runners.map(x=>({name:x.name,registration:x.registration,status:x.status,busy:x.busy})):null},
+   backlogReconciled:observed.recoveryEvidence?.backlog?.file==='PRESENT'&&
+    Number.isSafeInteger(observed.recoveryEvidence.backlog.windows)&&observed.recoveryEvidence.backlog.windows>0&&
+    observed.recoveryEvidence.backlog.openWindows===0};
+ }catch{return project5259MaintenanceStatus(null);}
 }
 function inspect4938MaintenanceStatusReadonly(){
  try{
@@ -3888,6 +3938,10 @@ export function collect(role,ctx,env=process.env){
  }
  if(ctx.w043516MaintenanceStatus===true)
   return compact3516ProcessResult(base,inspect3516MaintenanceStatusReadonly());
+ if(ctx.wp065259MaintenanceStatus===true){
+  const status=inspect5259MaintenanceStatusReadonly();
+  return {...base,observedAtUtc:new Date().toISOString(),status:status.status==='READ_ONLY_OBSERVED'&&status.recoveryCas?.status==='LINEAGE_CORRELATED'?'PASS':'PARTIAL',code:status.code,wp065259MaintenanceStatus:status};
+ }
  if(ctx.w04938MaintenanceStatus===true)
   return compact4938ProcessResult(base,inspect4938MaintenanceStatusReadonly());
  if(ctx.p04834FirstFail===true){

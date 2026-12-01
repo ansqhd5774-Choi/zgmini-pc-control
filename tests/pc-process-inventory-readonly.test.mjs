@@ -4235,3 +4235,28 @@ test('receiver projection preserves verified public source-only without claiming
  assert.equal(stale.receiverFresh,false);
  assert.equal(stale.maintenanceState,'UNVERIFIED');
 });
+
+test('WP06 #5259 recovery observation admits only its exact operating probe and identity',async()=>{
+ const {project5259MaintenanceStatus,assess5259OriginalLeaseLineage}=await import('../tools/pc-process-inventory-readonly.mjs');
+ const e=event(),raw=JSON.parse(e.issue.body),probe='wp06-5259-maintenance-status-readonly';
+ const request={...e,issue:{...e.issue,body:JSON.stringify({...raw,probe})}};
+ assert.equal(authenticateProcess(request,env,'operating').wp065259MaintenanceStatus,true);
+ assert.throws(()=>authenticateProcess(request,env,'handoff'));
+ for(const altered of [{...raw,probe:probe+'-other'},{...raw,probe,path:'E:/private'},{...raw,probe,requestId:'not-a-uuid'}])
+  assert.throws(()=>authenticateProcess({...e,issue:{...e.issue,body:JSON.stringify(altered)}},env,'operating'));
+ const requestId='pc-update-5b76084e-9363-4a12-98fa-ee2248eb547f',target='86c4d6a71a10aa719e1c5caac6d0ccef776cfd8d';
+ const input={actualControllerSha:target,historicalRequest:{requestId,postIssueNumber:5262},recoveryEvidence:{requestId,postIssueNumber:5262},secret:'DO_NOT_PUBLISH'};
+ const projected=project5259MaintenanceStatus(input);
+ assert.equal(projected.status,'READ_ONLY_OBSERVED');
+ assert.equal(projected.operationalWrites,0);
+ assert.equal(projected.recoveryEligible,false);
+ assert.ok(!JSON.stringify(projected).includes('DO_NOT_PUBLISH'));
+ assert.equal(project5259MaintenanceStatus({...input,actualControllerSha:'f'.repeat(40)}).status,'STATE_UNKNOWN');
+ assert.equal(project5259MaintenanceStatus({...input,historicalRequest:{requestId,postIssueNumber:4942}}).status,'STATE_UNKNOWN');
+ const owner={pid:123,nonce:'a'.repeat(36),at:'2026-12-01T18:48:00Z'};
+ const marker={requestOwnerPid:123,nonce:owner.nonce,at:'2026-12-01T19:00:01Z'};
+ const ledger={requestId,issueNumber:5259,postIssueNumber:5262,targetSha:target,status:'RECOVERY_REQUIRED',firstFail:'POSTCHECK_PENDING',updatedAt:'2026-12-01T19:00:00Z'};
+ assert.equal(assess5259OriginalLeaseLineage(ledger,owner,marker).correlated,true);
+ assert.equal(assess5259OriginalLeaseLineage({...ledger,issueNumber:4938},owner,marker).correlated,false);
+ assert.equal(assess5259OriginalLeaseLineage(ledger,owner,{...marker,nonce:'b'.repeat(36)}).correlated,false);
+});
