@@ -34,7 +34,15 @@ export async function processIndependentCasReadOnly({repository,issues,readerVer
  const final=finalizeIndependentCasReceipt({directory:receiptDirectory,trustedRoot,request,issueNumber,
   status:result.status,code,at:new Date().toISOString(),observation:result.observation});
  if(final.status!=='FINALIZED'&&final.status!=='EXISTING')return {status:'UNKNOWN',code:'RECEIPT_FINALIZE_UNCERTAIN',executionAuthorized:false};
- return {status:result.status,code,issueNumber,requestId:request.requestId,executionAuthorized:false,receipt:final.receipt};
+ // The persisted terminal receipt is authoritative even if another poll
+ // completed the same claim first. Never report a speculative observer result.
+ const persisted=final.receipt;
+ if(!persisted||!['PASS','UNKNOWN','BLOCKED'].includes(persisted.status)||
+    persisted.issueNumber!==issueNumber||persisted.requestId!==request.requestId)
+  return {status:'UNKNOWN',code:'RECEIPT_FINALIZE_UNCERTAIN',executionAuthorized:false};
+ return {status:persisted.status,code:persisted.code,issueNumber,
+  requestId:request.requestId,executionAuthorized:false,receipt:persisted,
+  ...(final.status==='EXISTING'?{replayed:true}:{})};
 }
 
 /**
