@@ -153,7 +153,7 @@ test('historical backfill rejects forged request, alternate Issue, and ambiguous
  const api=async(route,method,body)=>{
   if(route==='issues/5183/comments?per_page=100&page=1'){
    const base=await x.api(route,method,body);
-   return [...base,{...base[0],body:base[0].body.replace('46685069631','9876543210')}];
+   return [...base,{...base[0],body:base[0].body.replace(runId,'9876543210')}];
   }
   return x.api(route,method,body);
  };
