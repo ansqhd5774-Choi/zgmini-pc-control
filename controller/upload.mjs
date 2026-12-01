@@ -1,4 +1,4 @@
-import fs from 'node:fs';import path from 'node:path';import {fileURLToPath} from 'node:url';import {need,exclusive,readAllPages,publicPcReportProjection} from './common.mjs';
+import fs from 'node:fs';import path from 'node:path';import {fileURLToPath} from 'node:url';import {need,readAllPages,publicPcReportProjection} from './common.mjs';
 import {renderBoundedReport,resolveUploadPolicy,hasVerifiedReportComment,confirmVerifiedReportComment} from './report-upload-verified.mjs';
 import {uploadVerifiedReportPairAtomic} from './report-upload-atomic.mjs';
 import {cleanupVerifiedJobTemps} from './report-temp-retention.mjs';
@@ -24,15 +24,8 @@ need(repository.status===200&&repository.data?.id===1442936296&&
  typeof repository.data.private==='boolean','REPORT_REPOSITORY_UNVERIFIED');
 const {json,txt}=renderBoundedReport(repository.data.private?report:
  publicPcReportProjection(report),policy.maxReportBytes);
-let releaseUpload;for(let n=0;n<120&&!releaseUpload;n++){try{releaseUpload=exclusive(path.join(root,'leases'),'result-upload');}catch(error){if(error.code!=='LEASE_BUSY')throw error;await new Promise(r=>setTimeout(r,500));}}need(releaseUpload,'REPORT_UPLOAD_QUEUE_TIMEOUT');
-let files,published;
-// The shared Main-branch lease protects only the two-file upload/readback
-// transaction. Issue comment reads/posts are per-Issue idempotent operations
-// and must not serialize unrelated Runner result publication.
-try{
- published=await uploadVerifiedReportPairAtomic({api,repository:policy.controlRepository,runId,attempt,seat,json,txt});
- files=published.links;
-}finally{releaseUpload();}
+const published=await uploadVerifiedReportPairAtomic({api,repository:policy.controlRepository,runId,attempt,seat,json,txt});
+const files=published.links;
 const marker=`<!-- zgmini-pc-result:${runId}:${attempt}:${seat} -->`,runUrl=`https://github.com/${policy.controlRepository}/actions/runs/${runId}`;
 const publishedReport=JSON.parse(json);
 const transfer=publishedReport.reportTransfer;
