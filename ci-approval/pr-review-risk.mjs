@@ -79,3 +79,25 @@ export async function observePullRequestRisk({repository,number,fetchImpl=global
     return classifyGitHubComparison(compare,expected);
   }catch{return unknown();}
 }
+
+// Advisory comparison of the actual operations configuration, not execution authority.
+// Inputs must be retrieved from the exact compared revisions by the caller.
+export function compareOperationsEffects(before, after) {
+  const valid=x=>x && typeof x==='object' && !Array.isArray(x) &&
+    x.schema==='ZGMINI_PC_OPERATIONS_V1' &&
+    Array.isArray(x.allowedActors) && x.allowedActors.every(a=>typeof a==='string') &&
+    typeof x.mutationsEnabled==='boolean' &&
+    x.operations && typeof x.operations==='object' && !Array.isArray(x.operations) &&
+    Object.values(x.operations).every(o=>o && ['A','B','C'].includes(o.grade));
+  if(!valid(before)||!valid(after)) return {state:'UNKNOWN',advisoryOnly:true,changes:[]};
+  const changes=[];
+  for(const actor of after.allowedActors) if(!before.allowedActors.includes(actor)) changes.push('ACTOR_ADDED:'+actor);
+  if(!before.mutationsEnabled && after.mutationsEnabled) changes.push('MUTATIONS_ENABLED');
+  for(const key of ['controlRepository','sourceRepository']) if(before[key]!==after[key]) changes.push('REPOSITORY_CHANGED:'+key);
+  for(const [name,op] of Object.entries(after.operations)){
+    const previous=Object.hasOwn(before.operations,name)?before.operations[name]:null;
+    if(!previous) changes.push('OPERATION_ADDED:'+name);
+    else if(previous.grade!==op.grade) changes.push('OPERATION_GRADE_CHANGED:'+name);
+  }
+  return {state:changes.length?'AUTHORITY_CHANGE_DETECTED':'NO_LISTED_AUTHORITY_CHANGE',advisoryOnly:true,changes};
+}
