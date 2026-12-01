@@ -342,8 +342,17 @@ test('installed Public A Controller must pass immutable host gate before old PC 
  assert.equal(privateHead.replace(correlationLine,''),original.slice(0,original.indexOf('  public-approved-a:')),
   'legacy Private job and owner admission must remain byte-identical');
  const publicTail=wf.slice(wf.indexOf('  # Public issue observation'));
- assert.equal(publicTail,original.slice(original.indexOf('  # Public issue observation')),
-  'GitHub-hosted Public source observation must remain byte-identical');
+ const originalPublicTail=original.slice(original.indexOf('  # Public issue observation'));
+ const expectedPublicTail=originalPublicTail
+  .replace('actions/checkout@11d5960a326750d5838078e36cf38b85af677262',
+   'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1')
+  .replace('actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020',
+   'actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444')
+  .replace("          node-version: '22'\n      - name: Verify public Issue",
+   "          node-version: '22'\n          package-manager-cache: false\n      - name: Verify public Issue");
+ assert.notEqual(expectedPublicTail,originalPublicTail,'Node 24 replacement must not be a no-op');
+ assert.equal(publicTail,expectedPublicTail,
+  'Public source observation must differ only by reviewed Node 24 Action pins and no-cache setting');
  const exactPaths=[
   'controller/common.mjs','controller/entry.mjs',
   'controller/preimage-manifest-stager.mjs','controller/upload.mjs'];
@@ -432,4 +441,20 @@ test('Windows CMD interprets immutable Public A gate with fail-closed missing-ho
   assert.equal(result.stdout,'','Windows CMD guard must not reveal private data');
   assert.equal(result.stderr,'','Windows CMD guard failure must not echo local file paths');
  }finally{fs.rmSync(temp,{force:true,recursive:true});}
+});
+
+// #5137: Public read-only intake must not reintroduce Node 20 Actions or implicit cache.
+test('Public read-only intake pins Node 24 Actions without changing the PC execution boundary',()=>{
+ const intake=wf.split('  public-readonly-intake:\n')[1];
+ assert.ok(intake,'existing Public intake job must remain present');
+ assert.match(intake,/runs-on: ubuntu-latest/);
+ assert.match(intake,/permissions:\n\s+contents: read/);
+ assert.match(intake,/uses: actions\/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1/);
+ assert.match(intake,/ref: \$\{\{ github\.sha \}\}/);
+ assert.match(intake,/persist-credentials: false/);
+ assert.match(intake,/uses: actions\/setup-node@a0853c24544627f65ddf259abe73b1d18a591444/);
+ assert.match(intake,/node-version: '22'/);
+ assert.match(intake,/package-manager-cache: false/);
+ assert.doesNotMatch(intake,/11d5960a326750d5838078e36cf38b85af677262|49933ea5288caeca8642d1e84afbd3f7d6820020/);
+ assert.doesNotMatch(intake,/self-hosted|controller\\entry\.mjs|maintenance-agent\.mjs/);
 });
