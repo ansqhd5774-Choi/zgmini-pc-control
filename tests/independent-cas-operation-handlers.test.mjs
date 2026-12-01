@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import path from 'node:path';
 import {createIndependentCasOperationHandlers} from '../tools/independent-cas-operation-handlers.mjs';
 
 test('handler factory exposes only the four registered operation handlers',()=>{
@@ -14,5 +15,5 @@ test('CAS handler receives injected request identity and paths',()=>{
  assert.equal(result.status,'PASS');
  assert.equal(args.identity.owner,7);
  assert.equal(args.root,'C:/maintenance');
- assert.equal(args.startup,'C:/Users/test/AppData/Roaming/Microsoft/Windows/Start Menu/Programs/Startup/ZGMINI_PC_MAINTENANCE.vbs');
+ assert.equal(args.startup,path.join('C:/Users/test/AppData/Roaming','Microsoft','Windows','Start Menu','Programs','Startup','ZGMINI_PC_MAINTENANCE.vbs'));
 });
