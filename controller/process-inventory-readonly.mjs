@@ -46,7 +46,7 @@ function sanitizeProcessSnapshot(raw){
    pid:x.pid,ppid:x.ppid,session:x.session,workingSetMiB:x.workingSetMiB,privateCommitMiB:x.privateCommitMiB};
  });
  if(processes.some(x=>x===null))return null;
- return {observedAtUtc:typeof raw.observedAtUtc==='string'&&/^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d(?:\\.\\d+)?Z$/.test(raw.observedAtUtc)?raw.observedAtUtc:null,totalProcessCount:raw.totalProcessCount,
+ return {observedAtUtc:typeof raw.observedAtUtc==='string'&&/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z$/.test(raw.observedAtUtc)?raw.observedAtUtc:null,totalProcessCount:raw.totalProcessCount,
   selectedProcessCount:raw.selectedProcessCount,processCounts,processes,
   processListTruncated:raw.selectedProcessCount>processes.length};
 }
