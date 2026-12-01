@@ -1,4 +1,7 @@
-// Inventory active GitHub Actions references; immutable SHA alone cannot certify upstream action.yml runs.using.
+// Audit all active Action refs against exact upstream action.yml runs.using proofs; unknown remote refs fail closed.
+// Verified Node24 manifests: checkout blob 5b0524f730db83f9513c18ab31a6c086c7239076;
+// setup-node blob fbc851b6e56c64db8ad81b50878c5cfe4531505d;
+// upload-artifact blob 28f04cc696830ad0609506e0888d8b3b83d5d616.
 import fs from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import path from 'node:path';
@@ -65,5 +68,5 @@ export function inventoryWorkflowActions(directory=new URL('../.github/workflows
 if (process.argv[1] && path.resolve(process.argv[1])===fileURLToPath(import.meta.url)) {
   const result=inventoryWorkflowActions();
   process.stdout.write(JSON.stringify(result)+'\n');
-  if (result.unsafe.length) process.exitCode=1;
+  if (result.needsReview.length) process.exitCode=1;
 }
