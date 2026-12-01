@@ -1,5 +1,6 @@
 import './controller-approved-installed-readonly.test.mjs';
 import './maintenance-recovery.test.mjs';
+import './wp06-recovery-evidence-precheck.test.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
