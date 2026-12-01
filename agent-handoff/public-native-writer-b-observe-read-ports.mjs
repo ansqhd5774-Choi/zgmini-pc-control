@@ -19,7 +19,7 @@ export function createPublicNativeWriterBReadPorts({token,fetchImpl=fetch}={}){
    const declared=Number(response.headers?.get?.('content-length')??0);if(declared>maxBytes)throw Error('ARTIFACT_DOWNLOAD_TOO_LARGE');
    const chunks=[];let size=0;
    if(response.body?.[Symbol.asyncIterator]){for await(const chunk of response.body){const b=Buffer.from(chunk);size+=b.length;if(size>maxBytes)throw Error('ARTIFACT_DOWNLOAD_TOO_LARGE');chunks.push(b);}}
-   else {const b=Buffer.from(await response.arrayBuffer());size=b.length;if(size>maxBytes)throw Error('ARTIFACT_DOWNLOAD_TOO_LARGE');chunks.push(b);}
+   else throw Error('ARTIFACT_DOWNLOAD_STREAM_REQUIRED');
    if(size!==maxBytes)throw Error('ARTIFACT_DOWNLOAD_SIZE_MISMATCH');
    return new Uint8Array(Buffer.concat(chunks));
   },
