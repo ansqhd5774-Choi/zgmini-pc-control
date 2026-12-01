@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
-import {readAuthenticatedIndependentCasRequest,readAuthenticatedIndependentCasRequests,publishIndependentWriterReceipt,matchingWriterReceiptIssue,readTrustedReceiptAclDigest, trustedReceiptDirectory,pollIndependentCasReadOnly} from '../tools/independent-cas-watchdog-runtime.mjs';
+import {independentCasObservationRoute,readAuthenticatedIndependentCasRequest,readAuthenticatedIndependentCasRequests,publishIndependentWriterReceipt,matchingWriterReceiptIssue,readTrustedReceiptAclDigest, trustedReceiptDirectory,pollIndependentCasReadOnly} from '../tools/independent-cas-watchdog-runtime.mjs';
 import {independentCasFiles} from '../tools/independent-cas-bundle-verifier.mjs';
 const viewer={id:327938088,login:'ansqhd5774-Choi'};
 const repo={id:1442936296,full_name:'ansqhd5774-Choi/zgmini-pc-control',private:false,owner:{id:327938088}};
@@ -221,4 +221,13 @@ test('Writer publication gate binds exact Issue number and request identity',()=
  assert.equal(matchingWriterReceiptIssue([issue],{...entry,receipt:{...entry.receipt,issueNumber:5092}}),null);
  assert.equal(matchingWriterReceiptIssue([{...issue,body:'{invalid'}],entry),null);
  assert.equal(matchingWriterReceiptIssue([{...issue,body:JSON.stringify({operation:'controller-b-policy-readonly',requestId})}],entry),null);
+});
+
+test('operation router isolates registered A readonly effects and denies unknown operations',()=>{
+ assert.equal(independentCasObservationRoute('operating-policy-cas-readonly'),'CAS');
+ assert.equal(independentCasObservationRoute('controller-b-policy-readonly'),'CONTROLLER_B');
+ assert.equal(independentCasObservationRoute('writer-install-preimage-readonly'),'WRITER_INSTALL');
+ assert.equal(independentCasObservationRoute('writer-bundle-refresh-preimage-readonly'),'WRITER_REFRESH');
+ assert.equal(independentCasObservationRoute('unknown-operation'),null);
+ assert.equal(independentCasObservationRoute(null),null);
 });
