@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
-import {readAuthenticatedIndependentCasRequest,readTrustedReceiptAclDigest, trustedReceiptDirectory,pollIndependentCasReadOnly} from '../tools/independent-cas-watchdog-runtime.mjs';
+import {readAuthenticatedIndependentCasRequest,readAuthenticatedIndependentCasRequests,readTrustedReceiptAclDigest, trustedReceiptDirectory,pollIndependentCasReadOnly} from '../tools/independent-cas-watchdog-runtime.mjs';
 import {independentCasFiles} from '../tools/independent-cas-bundle-verifier.mjs';
 const viewer={id:327938088,login:'ansqhd5774-Choi'};
 const repo={id:1442936296,full_name:'ansqhd5774-Choi/zgmini-pc-control',private:false,owner:{id:327938088}};
@@ -156,4 +156,22 @@ test('receipt directory is not implicitly created by the Watchdog runtime',()=>{
  const source=fs.readFileSync(new URL('../tools/independent-cas-watchdog-runtime.mjs',import.meta.url),'utf8');
  assert.doesNotMatch(source,/ensureTrustedIndependentCasDirectory|mkdirSync/);
  assert.match(source,/RECEIPT_ACL_PIN_MISMATCH/);
+});
+
+test('batch runtime reader retains multiple owner requests for per-Issue admission',()=>{
+ const issue={number:4,title:'pc-independent-cas-readonly',state:'open',user:viewer,body:'{}'};
+ const result=readAuthenticatedIndependentCasRequests({run:fake([viewer,repo,[[issue,{...issue,number:5}]]])});
+ assert.equal(result.status,'ADMITTED');
+ assert.deepEqual(result.issues.map(x=>x.number),[4,5]);
+ assert.equal(result.executionAuthorized,false);
+});
+test('batch runtime reader does not treat an invalid Issue as a global identity failure',()=>{
+ const issue={number:4,title:'pc-independent-cas-readonly',state:'open',user:viewer,body:'{}'};
+ const result=readAuthenticatedIndependentCasRequests({run:fake([viewer,repo,[[issue,{...issue,number:5,user:{id:2,login:'other'}}]]])});
+ assert.equal(result.status,'ADMITTED');
+ assert.equal(result.issues.length,2);
+});
+test('batch runtime reader preserves authenticated repository fail-closed',()=>{
+ const result=readAuthenticatedIndependentCasRequests({run:fake([{id:2,login:'other'},repo,[[]]])});
+ assert.equal(result.code,'GITHUB_READER_IDENTITY_MISMATCH');
 });
