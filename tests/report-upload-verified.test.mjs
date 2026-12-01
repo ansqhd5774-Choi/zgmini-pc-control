@@ -304,7 +304,7 @@ test('atomic result publication does not wait for a global lease and precedes Is
  const comments=src.indexOf('const allComments=');
  const post=src.indexOf("'POST'",comments);
  assert.ok(upload>=0&&comments>upload&&post>comments);
- assert.doesNotMatch(src,/exclusive\\s*\\(\\s*path\\.join\\(root,\\s*['"]leases['"]\\)\\s*,\\s*['"]result-upload['"]\\)/);
+ assert.equal(src.includes("exclusive(path.join(root,'leases'),'result-upload')"),false);
  assert.doesNotMatch(src,/REPORT_UPLOAD_QUEUE_TIMEOUT|releaseUpload/);
  assert.match(src.slice(upload,comments),/uploadVerifiedReportPairAtomic/);
 });
