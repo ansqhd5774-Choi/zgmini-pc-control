@@ -40,7 +40,7 @@ jobs:
         shell: cmd
     steps:
       - name: Checkout immutable owner approval
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: ansqhd5774-Choi/zgmini-pc-control
           ref: ${{ github.sha }}
@@ -48,7 +48,7 @@ jobs:
           persist-credentials: false
           fetch-depth: 1
       - name: Checkout pinned reviewed 40-symbol collector
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: ansqhd5774-Choi/zgmini
           ref: 55014d3c76ac1071dbe369c0a7fe72bd94ed0c5a
@@ -102,7 +102,7 @@ jobs:
         shell: cmd
     steps:
       - name: Checkout exact approved control revision
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: ansqhd5774-Choi/zgmini-pc-control
           ref: ${{ github.sha }}
@@ -110,7 +110,7 @@ jobs:
           persist-credentials: false
           fetch-depth: 1
       - name: Checkout exact approved pair-resume source
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: ansqhd5774-Choi/zgmini
           ref: e9895abee60bc74e30380372143daf10cb3333ee

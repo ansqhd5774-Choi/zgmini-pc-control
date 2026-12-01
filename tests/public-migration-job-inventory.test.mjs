@@ -614,3 +614,33 @@ test('Writer B source once retains private Owner guards and exact candidate pins
   for (const forbidden of ['workflow_dispatch:', 'pull_request:', 'schedule:'])
     assert.ok(!yml.includes(forbidden), 'Writer B runtime trigger broadened: ' + forbidden);
 });
+
+test('ER1 December 40-call and pair-only recovery preserve exact source SHA and two one-shot lanes on Node24 checkout', () => {
+  const yml=read('pc-er1-dec31-symbol-batch-a.yml');
+  assert.equal(yml.split('actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1').length - 1,4);
+  assert.ok(!yml.includes('actions/checkout@11d5960a326750d5838078e36cf38b85af677262'));
+  assert.equal(yml.split('runs-on: [self-hosted, Windows, X64, zgmini-pc-control]').length - 1,2);
+  assert.equal(yml.split('group: zgmini-er1-dec31-symbol-batch-a-one-shot').length - 1,2);
+  assert.equal(yml.split('cancel-in-progress: false').length - 1,2);
+  assert.equal(yml.split('ref: ${{ github.sha }}').length - 1,2);
+  assert.equal(yml.split('persist-credentials: false').length - 1,4);
+  for (const required of [
+    "github.event.repository.private == true",
+    "github.event.repository.private == false",
+    "github.event.repository.id == 1442936296",
+    "github.event.repository.owner.id == 327938088",
+    "github.ref == 'refs/heads/main'",
+    "github.event.issue.user.id == 327938088",
+    "github.actor == 'ansqhd5774-Choi'",
+    "contains(github.event.issue.labels.*.name, 'pc-er1-approved')",
+    "'pc-er1-dec31-symbol-batch-a-one-shot'",
+    "'pc-er1-dec31-symbol-pair-resume-once'",
+    'ref: 55014d3c76ac1071dbe369c0a7fe72bd94ed0c5a',
+    'ref: e9895abee60bc74e30380372143daf10cb3333ee',
+    'issues: write',
+    '--pair-resume',
+    '--upload-pair'
+  ]) assert.ok(yml.includes(required), 'ER1 source/authority contract missing: ' + required);
+  for(const forbidden of ['workflow_dispatch:', 'pull_request:', 'schedule:'])
+    assert.ok(!yml.includes(forbidden), 'ER1 operational trigger broadened: ' + forbidden);
+});
