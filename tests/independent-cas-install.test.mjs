@@ -6,7 +6,8 @@ import {independentCasFiles} from '../tools/independent-cas-bundle-verifier.mjs'
 import {classifyPreflightOutcome,validateResult,postOnceOrReconcile} from '../tools/independent-cas-refresh-preflight-report.mjs';
 const good=()=>({schema:'ZGMINI_INDEPENDENT_CAS_INSTALL_V1',approved:true,scope:'OPERATOR_WATCHDOG_CAS_READONLY_WITH_ONE_GUARDIAN_ROTATION',sourceSha:'a'.repeat(40),preimageManifestSha256:'b'.repeat(64),preimageSourceSha256:'c'.repeat(64),receiptPathAclSha256:'d'.repeat(64),requestId:'12345678-1234-4234-8234-123456789abc',files:Object.fromEntries(installSourceFiles.map(p=>[p,'e'.repeat(64)]))});
 test('ready preimage digests reuse the exact manifest and Watchdog byte snapshots',()=>{
- const manifestBytes=Buffer.from('{"sha256":"placeholder"}\n');
+ const manifestBytes=Buffer.from('{"sha256":"placeholder"}
+');
  const watchdogBytes=Buffer.from('watchdog-source');
  const manifest={sha256:digest(watchdogBytes)};
  const result=summarizeReadyPreimageDigests(manifestBytes,watchdogBytes,manifest);
@@ -298,7 +299,8 @@ test('refresh preflight uses the operating Runner only for local reads and hoste
  assert.match(preflightJob,/id: operating-seat/);
  assert.ok(preflightJob.includes("steps.operating-seat.outcome == 'success'"));
  assert.match(preflightJob,/timeout-minutes: 5/);
- assert.match(preflightJob,/permissions:\s*\n\s+contents:\s*read/);
+ assert.match(preflightJob,/permissions:\s*
+\s+contents:\s*read/);
  assert.doesNotMatch(preflightJob,/issues:\s*write/);
  assert.match(preflightJob,/b\.length>65536/);
  assert.match(preflightJob,/preflight_json:/);
@@ -306,7 +308,10 @@ test('refresh preflight uses the operating Runner only for local reads and hoste
  assert.match(hostedJob,/timeout-minutes: 3/);
  assert.match(hostedJob,/issues:\s*write/);
  assert.match(hostedJob,/PREFLIGHT_JSON_BASE64/);
- assert.match(hostedJob,/if: >-/);\n assert.match(hostedJob,/always\(\)/);\n assert.match(hostedJob,/github\.event\.issue\.title == 'pc-independent-cas-refresh-preimage'/);\n assert.match(preflightJob,/group: zgmini-independent-cas-refresh-preflight-\$\{\{ github\.event\.issue\.number \}\}/);
+ assert.match(hostedJob,/if: >-/);
+ assert.match(hostedJob,/always\(\)/);
+ assert.match(hostedJob,/github\.event\.issue\.title == 'pc-independent-cas-refresh-preimage'/);
+ assert.match(preflightJob,/group: zgmini-independent-cas-refresh-preflight-\$\{\{ github\.event\.issue\.number \}\}/);
  assert.match(hostedJob,/PREFLIGHT_JOB_RESULT/);
  assert.match(hostedJob,/PREFLIGHT_CHECKOUT_OUTCOME/);
  assert.match(hostedJob,/PREFLIGHT_STEP_OUTCOME/);
@@ -378,7 +383,12 @@ test('FAILED preflight receipt preserves only allowlisted active marker IDs',()=
  assert.equal(classifyPreflightOutcome({...base,payload:{...base.payload,activeMarkers:Array(8).fill('PAUSE')}}).activeMarkers,undefined);
 });
 
-test('a skipped preflight job still produces a bounded UNKNOWN receipt',()=>{\n assert.deepEqual(classifyPreflightOutcome({jobResult:'skipped',checkoutOutcome:'skipped',preflightOutcome:'skipped',payload:null}),\n  {status:'UNKNOWN',code:'PREFLIGHT_JOB_SKIPPED'});\n});\n\ntest('preflight failures produce terminal FAILED or UNKNOWN states without claiming PASS',()=>{
+test('a skipped preflight job still produces a bounded UNKNOWN receipt',()=>{
+ assert.deepEqual(classifyPreflightOutcome({jobResult:'skipped',checkoutOutcome:'skipped',preflightOutcome:'skipped',payload:null}),
+  {status:'UNKNOWN',code:'PREFLIGHT_JOB_SKIPPED'});
+});
+
+test('preflight failures produce terminal FAILED or UNKNOWN states without claiming PASS',()=>{
  assert.deepEqual(classifyPreflightOutcome({jobResult:'success',checkoutOutcome:'success',preflightOutcome:'success',payload:{status:'UPGRADE_PREPARED'}}),
   {status:'PASS',code:'PREIMAGE_VERIFIED'});
  assert.deepEqual(classifyPreflightOutcome({jobResult:'failure',checkoutOutcome:'success',preflightOutcome:'failure',payload:{status:'BLOCKED',code:'INSTALL_RUNTIME_UNVERIFIED'}}),
