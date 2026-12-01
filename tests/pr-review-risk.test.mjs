@@ -147,3 +147,29 @@ test('operations comparison distinguishes listed authority changes from tuning',
  assert.equal(compare({operations:{read:{grade:'X'}}}).state,'UNKNOWN');
  assert.equal(compare({}).advisoryOnly,true);
 });
+
+test('live observer compares immutable operations config and reports missing evidence',async()=>{
+ const repository='ansqhd5774-Choi/zgmini-pc-control',base='a'.repeat(40),head='b'.repeat(40);
+ const config={schema:'ZGMINI_PC_OPERATIONS_V1',allowedActors:['owner'],mutationsEnabled:false,operations:{read:{grade:'A'}}};
+ for(const missing of [false,true]){
+  const reads=[];
+  const fetchImpl=async url=>{
+   let data;
+   if(url.endsWith('/pulls/5154'))data={state:'open',base:{ref:'main',repo:{full_name:repository}},head:{sha:head,repo:{full_name:repository}}};
+   else if(url.endsWith('/branches/main'))data={commit:{sha:base}};
+   else if(url.includes('/contents/')){
+    reads.push(url);
+    return {ok:!missing,text:async()=>JSON.stringify({...config,mutationsEnabled:url.endsWith(head)})};
+   }else data={base_commit:{sha:base},merge_base_commit:{sha:base},status:'ahead',behind_by:0,total_commits:1,commits:[{sha:head}],files:[{filename:'config/operations.json',status:'modified'}]};
+   return {ok:true,json:async()=>data};
+  };
+  const result=await observePullRequestRisk({repository,number:5154,fetchImpl});
+  assert.equal(result.risk,'REVIEW_EFFECTS');
+  assert.equal(result.operationsEffects.state,missing?'UNKNOWN':'AUTHORITY_CHANGE_DETECTED');
+  assert.equal(result.ownerDecisionRequired,false);
+  assert.equal(result.advisoryOnly,true);
+  assert.equal(reads.length,2);
+  assert.ok(reads.some(u=>u.endsWith('?ref='+base)));
+  assert.ok(reads.some(u=>u.endsWith('?ref='+head)));
+ }
+});
