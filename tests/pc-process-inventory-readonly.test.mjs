@@ -4016,7 +4016,7 @@ test('six-birth TXT result returns only age/stability counts, never original WMI
 
 
 test('#4834 fixed first-fail probe reads one exact local report and exports only allowlisted fields',()=>{
- const root=fs.mkdtempSync(path.join(os.tmpdir(),'p4834-readonly-'));
+ const root=fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(),'p4834-readonly-')));
  try{
   fs.mkdirSync(path.join(root,'reports'),{recursive:true});
   const pointer={
@@ -4048,7 +4048,7 @@ test('#4834 fixed first-fail probe reads one exact local report and exports only
 });
 
 test('#4834 fixed first-fail probe fails closed on wrong issue/job/status/firstFail',()=>{
- const root=fs.mkdtempSync(path.join(os.tmpdir(),'p4834-readonly-invalid-'));
+ const root=fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(),'p4834-readonly-invalid-')));
  try{
   fs.mkdirSync(path.join(root,'reports'),{recursive:true});
   const file=path.join(root,'reports','46367002244-1-1.json');
