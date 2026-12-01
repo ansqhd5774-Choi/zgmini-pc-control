@@ -913,3 +913,19 @@ test('Action runtime inventory fails closed for folded, malformed and expression
  }
  assert.equal(classifyActionReference('actions/checkout@v4').status,'MUTABLE_PIN_AND_RUNTIME_UNVERIFIED');
 });
+
+test('upload-artifact pinned action.yml Node20 ref is blocked and node24 pin retains existing report paths', async()=>{
+ const {classifyActionReference,inventoryWorkflowActions}=await import('../tools/workflow-action-runtime-inventory.mjs');
+ assert.equal(classifyActionReference('actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02').status,'BLOCKED_KNOWN_NODE20_PIN');
+ assert.equal(classifyActionReference('actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f').status,'REVIEWED_NODE24_PIN');
+ for(const file of ['ci-approved-a-once.yml','ci-approved-writer-b-once.yml']){
+   const yml=read(file);
+   assert.equal(yml.split('actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f').length-1,1,file);
+   assert.ok(!yml.includes('actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02'),file);
+   assert.ok(yml.includes('if: always()')||yml.includes('if: success()'),file+' original evidence conditional missing');
+   assert.ok(yml.includes('name: zgmini-ci-native-'),file+' artifact naming boundary missing');
+   assert.ok(yml.includes('persist-credentials: false'),file);
+ }
+ const all=inventoryWorkflowActions(root);
+ assert.equal(all.blocked.length,0,'known pinned upstream node20 Javascript actions remain');
+});
