@@ -1,5 +1,5 @@
 import fs from 'node:fs';import path from 'node:path';import {spawn,execFileSync} from 'node:child_process';import {fileURLToPath} from 'node:url';
-import {digest,need,validateRequest,writeJson,exclusive,errorCode,assertSupervisorOwner,skipsCommonProtection,commonProtectionTasks} from './common.mjs';import {protectedState,readCore,nativeTaskXml,nativeRetiredIranEvidence,
+import {digest,need,validateRequest,writeJson,exclusive,errorCode,assertSupervisorOwner,commonProtectionTasks} from './common.mjs';import {protectedState,readCore,nativeTaskXml,nativeRetiredIranEvidence,
  CORE_STATUS_STAGES} from './operations.mjs';
 import {memoryAdmissionMinimum,waitForMemoryAdmission} from './memory-admission.mjs';
 import {R6_READONLY_STAGES} from './employment-r6-collection-evidence-readonly.mjs';
@@ -44,7 +44,6 @@ export async function executeJob(raw,{root,policy,host,seat,runId,attempt=1,quer
   const policyAReadOnly=policy.mutationsEnabled===false&&
    policy.operations[request.operation].grade==='A';
   const protectedTasks=commonProtectionTasks(policy,request.operation);
-  const skipCommonProtection=skipsCommonProtection(policy,request.operation);
   const includeWriterFiles=!policyAReadOnly;
   const commonProtectionRequired=includeWriterFiles||protectedTasks.length>0;
   report.protectionScope={activeTasks:protectedTasks.length>0,protectedTasks,writerFiles:includeWriterFiles,retiredTask:false};
