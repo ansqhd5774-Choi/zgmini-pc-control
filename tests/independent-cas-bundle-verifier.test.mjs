@@ -92,3 +92,12 @@ test('static import audit rejects a missing source and duplicate file entries',(
  assert.equal(auditIndependentCasImportClosure({entry,files:[entry],readSource:()=>null}).code,'IMPORT_AUDIT_SOURCE_UNAVAILABLE');
  assert.equal(auditIndependentCasImportClosure({entry,files:[entry,entry],readSource:()=>''}).code,'IMPORT_AUDIT_FILE_SET_INVALID');
 });
+
+test('static import audit follows multiline named imports',()=>{
+ const entry='tools/independent-cas-watchdog-runtime.mjs';
+ const dependency='tools/independent-cas-readonly-dispatch.mjs';
+ const source="import {\\n  processIndependentCasReadOnlyBatch,\\n  processIndependentCasReadOnly\\n} from './independent-cas-readonly-dispatch.mjs';";
+ const result=auditIndependentCasImportClosure({entry,files:[entry],readSource:()=>source});
+ assert.equal(result.code,'IMPORT_AUDIT_UNPINNED_DEPENDENCY');
+ assert.equal(result.detail,dependency);
+});
