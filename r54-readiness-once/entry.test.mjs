@@ -186,3 +186,23 @@ test('installed R54, R47 report and raw manifests are observed only by hash and 
   assert.equal(JSON.stringify(result).includes('SECRET_MUST_NOT_LEAK'),false);
  }finally{fs.rmSync(root,{recursive:true,force:true});}
 });
+
+test('R54 readiness one-shot keeps Owner read-only scope with Node24 checkout pin',()=>{
+ const y=fs.readFileSync(new URL('../.github/workflows/pc-theme-r54-readiness-once.yml',import.meta.url),'utf8');
+ assert.equal((y.match(/actions\/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1/g)||[]).length,1);
+ assert.doesNotMatch(y,/actions\/checkout@11d5960a326750d5838078e36cf38b85af677262/);
+ for(const fixed of [
+  'types: [opened]',
+  "github.event.issue.title == 'pc-theme-r54-readiness-readonly-once'",
+  "github.actor == 'ansqhd5774-Choi'",
+  "github.event.repository.owner.id == 327938088",
+  "!contains(github.event.issue.labels.*.name, 'pc-job')",
+  "!contains(github.event.issue.labels.*.name, 'pc-maintenance')",
+  'runs-on: [self-hosted, Windows, X64, zgmini-pc-control]',
+  'ref: ${{ github.sha }}',
+  'persist-credentials: false',
+  'Observe fixed Windows task, memory and candidate-date metadata',
+  'Return sanitized issue-bound result'
+ ])assert.ok(y.includes(fixed),'original R54 read-only guard: '+fixed);
+ assert.doesNotMatch(y,/workflow_dispatch:|pull_request:|schedule:/);
+});
