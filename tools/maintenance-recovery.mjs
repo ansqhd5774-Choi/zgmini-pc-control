@@ -2,6 +2,7 @@
 // First supported write: archive a dead pre-validation install lease whose
 // original Controller is byte-verified and whose update never staged or paused.
 import fs from 'node:fs';
+import {classify5259InstalledRecoveryReadiness} from '../controller/installed-recovery-readiness-5259.mjs';
 import {maintenanceLockStatus} from './maintenance-lock.mjs';
 import path from 'node:path';
 import {createHash,randomUUID} from 'node:crypto';
@@ -358,7 +359,15 @@ const proof3516={issueNumber:3528,runId:45579963186,jobId:139087219551,
 // Exact, fixed historical contracts only. This table grants no execution
 // right: the independent Windows operator, committed approved manifest, live
 // seven-file CAS, protected baseline and A receipt checks remain mandatory.
+const REC5259='pc-update-5b76084e-9363-4a12-98fa-ee2248eb547f';
+const proof5259=Object.freeze({issueNumber:5304,runId:46742643757,jobId:142983674824,
+ runnerName:'zgmini-pc-06',resultPath:'results/pc-process-inventory-46742643757-1-operating.json'});
 export function fixedInstalledRecoveryCase(id){
+ if(id===REC5259)return Object.freeze({issueNumber:5259,postIssueNumber:5262,
+  targetSha:'86c4d6a71a10aa719e1c5caac6d0ccef776cfd8d',postSourceBranch:'main',
+  postSourceSha:'728ec29988eb9da58ee232b8d800fc37bf075809',proofSourceBranch:'main',
+  proofSourceSha:'3239385baa93f8e9e35d367c55d1bf913e2b2e48',proof:proof5259,
+  proofMode:'EXACT_WP06_5259_OPERATING_INVENTORY',allowUnchangedBaseline:true});
  if(id===REC2960)return Object.freeze({issueNumber:2960,postIssueNumber:2965,
   targetSha:TARGET2960,postSourceBranch:'main',
   postSourceSha:'2b69dcbc7ade75815e0c152fd0e2112ddaa5b333',
@@ -667,6 +676,56 @@ export function verify4938IndependentOperatingA({receipt,issue,run,job,cas,ledge
   Date.parse(receipt.observedAtUtc)>Date.parse(ledger.updatedAt);
 }
 
+// Exact current-state proof is separate from the failed original postcheck.
+// The classifier remains diagnostic; live operator, source CAS and archive
+// transaction below are still required before any lease effect.
+export function verify5259IndependentOperatingA({receipt,issue,run,job,cas,ledger,postcheckRuns}={}){
+ const fixed=fixedInstalledRecoveryCase(REC5259);
+ let body;try{body=JSON.parse(issue?.body);}catch{return false;}
+ const steps=job?.steps?.filter(s=>s.name==='Collect read-only runtime process snapshot on existing operating PC');
+ if(issue?.number!==5304||issue?.user?.login!=='ansqhd5774-Choi'||issue?.user?.id!==327938088||
+  issue?.title!=='pc-process-inventory-readonly'||
+  body?.schema!=='ZGMINI_PC_PROCESS_INVENTORY_REQUEST_V1'||
+  body.operation!=='process-inventory-readonly'||body.role!=='operating'||
+  body.probe!=='wp06-5259-maintenance-status-readonly'||body.requestId!==receipt?.requestId||
+  run?.id!==fixed.proof.runId||run.event!=='issues'||run.head_sha!==fixed.proofSourceSha||
+  run.status!=='completed'||run.conclusion!=='success'||
+  job?.id!==fixed.proof.jobId||job.run_id!==run.id||job.name!=='operating-process-snapshot'||
+  job.runner_name!==fixed.proof.runnerName||job.status!=='completed'||job.conclusion!=='success'||
+  steps?.length!==1||steps[0].conclusion!=='success'||
+  receipt.runnerName!==fixed.proof.runnerName||receipt.attempt!=='1'||
+  !Number.isFinite(Date.parse(receipt.observedAtUtc))||
+  !(Date.parse(receipt.observedAtUtc)>Date.parse(ledger?.updatedAt)))return false;
+ const observed=receipt.wp065259MaintenanceStatus?.recoveryCas?.casDigests;
+ const keys=['ledgerSha256','ownerSha256','markerSha256','backlogSha256','snapshotSha256','protectionSha256','writerSha256'];
+ if(Object.keys(cas??{}).length!==7||!keys.every(k=>/^[a-f0-9]{64}$/.test(cas[k]??'')&&cas[k]===observed?.[k]))return false;
+ const readiness=classify5259InstalledRecoveryReadiness({receipt,postcheckRuns,registeredCase:fixed,
+  approvedManifest:{approved:true,requestId:REC5259,issueNumber:5259,targetControllerSha:fixed.targetSha,
+   originalPostcheckVerified:false,sevenFileCasVerified:true},
+  independentOperator:{verified:true,requestId:REC5259,source:'independent-operating-controller'}});
+ return readiness.missing.length===0;
+}
+function verify5259Backup(){
+ const base=path.join(control,'backups/controller-update-'+REC5259),snapshot=path.join(base,'snapshot');
+ const host=json(path.join(snapshot,'host.json'));
+ if(host.controllerSourceSha!=='d3cdc35afaf0d741b51ff29e7890b2a2372372a6'||
+  Object.keys(host.controllerFiles??{}).length!==84)return false;
+ return Object.entries(host.controllerFiles).every(([p,h])=>
+  /^(controller\/[a-z0-9-]+\.mjs|config\/operations\.json)$/.test(p)&&
+  digest(fs.readFileSync(path.join(snapshot,p)))===h);
+}
+function observe5259Postchecks(){
+ return [46720103119,46720104382].map(id=>{
+  const run=github('actions/runs/'+id),jobs=github('actions/runs/'+id+'/jobs');
+  const job=jobs.jobs?.find(j=>j.name==='public-approved-a');
+  const steps=job?.steps??[];
+  return {id:run.id,conclusion:run.conclusion,
+   firstGuard:steps.find(s=>/Verify pinned installed Public A Controller before all host actions/.test(s.name))?.conclusion,
+   execute:steps.find(s=>s.name==='Execute fixed host allowlist entry')?.conclusion,
+   upload:steps.find(s=>/Upload sanitized TXT JSON and issue result/.test(s.name))?.conclusion};
+ });
+}
+
 export function installedRecoveryProofScopeMatches(proofCase,fixedProof){
  if(!proofCase||!fixedProof)return false;
  const {resultSha256:pinnedResultSha,...identity}=proofCase;
@@ -691,7 +750,8 @@ async function reconcileInstalledRecoveryFixed({id,source,g,before,inspectOnly=f
   'INSTALLED_RECOVERY_APPROVAL_DRIFT');
  let approval;try{approval=JSON.parse(raw);}catch{need(false,'INSTALLED_RECOVERY_APPROVAL_INVALID');}
  const exactPaths=['tools/maintenance-recovery.mjs','tools/update.mjs',
-  'tools/maintenance-contract.mjs','controller/fixed-readonly-bytes.mjs'];
+  'tools/maintenance-contract.mjs','controller/fixed-readonly-bytes.mjs',
+  ...(id===REC5259?['controller/installed-recovery-readiness-5259.mjs','tools/maintenance-ancestry.vbs']:[])];
  need(approval?.schema===(postWriterRequested?
   'ZGMINI_PC_INSTALLED_RECOVERY_APPROVAL_V2':
   'ZGMINI_PC_INSTALLED_RECOVERY_APPROVAL_V1')&&
@@ -817,6 +877,7 @@ async function reconcileInstalledRecoveryFixed({id,source,g,before,inspectOnly=f
  let evidenceBody;try{evidenceBody=JSON.parse(evidenceIssue.body);}catch{}
  const inventory3516=fixed.proofMode==='EXACT_W04_3516_OPERATING_INVENTORY';
  const inventory4938=fixed.proofMode==='EXACT_W04_4938_OPERATING_INVENTORY';
+ const inventory5259=fixed.proofMode==='EXACT_WP06_5259_OPERATING_INVENTORY';
  const run=github('actions/runs/'+proofCase.runId);
  const job=github('actions/jobs/'+proofCase.jobId);
  const oldStep=job.steps?.filter(s=>s.name==='Execute fixed host allowlist entry');
@@ -857,12 +918,14 @@ async function reconcileInstalledRecoveryFixed({id,source,g,before,inspectOnly=f
   verify4938IndependentOperatingA({receipt,issue:evidenceIssue,run,job,cas,ledger,
    targetSha,postIssueNumber:fixed.postIssueNumber,
    proofSourceSha:fixed.proofSourceSha,proofCase});
- const success=postExact&&(inventory3516?newInventorySuccess:
+ const new5259InventorySuccess=inventory5259&&verify5259Backup()&&
+  verify5259IndependentOperatingA({receipt,issue:evidenceIssue,run,job,cas,ledger,postcheckRuns:observe5259Postchecks()});
+ const success=postExact&&(inventory5259?new5259InventorySuccess:inventory3516?newInventorySuccess:
   inventory4938?new4938InventorySuccess:oldCoreSuccess);
  // Existing maintainer source/issue/Controller path already validated by
  // the original independent inspection; never infer six Runner API states
  // from a 403 or substitute new A success for the missing #2965 result.
- verifyRecoveryOperator();
+ verifyRecoveryOperator(0,{sourceDesktopAncestry:id===REC5259});
  const proof={
   originalLedger:original&&before.state.identityVerified===true,
   ownerAndMarker:ownerMatch&&before.state.identityVerified===true&&
@@ -910,6 +973,7 @@ async function reconcileInstalledRecoveryFixed({id,source,g,before,inspectOnly=f
   need(Object.keys(now).every(k=>bytes[k].equals(now[k]))&&
    before.state.ownerAlive===false&&alive(owner.pid)===false&&
    verifyInstalledRecoverySupervisor(targetSha)&&
+   (id!==REC5259||verify5259Backup())&&
    permittedInstalledRecoveryProtection(fixed,
     selectPreservedRecoveryProtection(baseline,protectedSnapshot(),
      {approvedCurrentWriterConfigSha256:approval.approvedCurrentWriterConfigSha256}),
