@@ -772,3 +772,30 @@ test('Inflation19 and Watchdog jobs pin Node24 checkout without broadening effec
   assert.ok(manual.includes('queue: max'));
   assert.ok(manual.includes('inflation-manual-b\\windows-adapter.mjs'));
 });
+
+test('R54 raw evidence preserves two exact Node24 checkout refs and private read-only authentication', () => {
+  const yml = read('pc-theme-r54-evidence-once.yml');
+  assert.equal(yml.split('actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1').length-1,2);
+  assert.ok(!yml.includes('actions/checkout@11d5960a326750d5838078e36cf38b85af677262'));
+  for(const required of [
+    'types: [opened]', 'contents: read', 'issues: write',
+    'group: zgmini-theme-r54-evidence-${{ github.event.issue.number }}',
+    'cancel-in-progress: false',
+    'github.event.repository.private == true',
+    "github.actor == 'ansqhd5774-Choi'",
+    "github.event.issue.title == 'pc-theme-r54-evidence-readonly-once'",
+    "!contains(github.event.issue.labels.*.name, 'pc-job')",
+    "!contains(github.event.issue.labels.*.name, 'pc-maintenance')",
+    'runs-on: [self-hosted, Windows, X64, zgmini-pc-control]',
+    'timeout-minutes: 4',
+    'ref: ${{ github.sha }}',
+    'ref: 77c6cc43a2450f34a7cfe81f39040807e727f1cf',
+    'persist-credentials: false',
+    'clean: true',
+    'fetch-depth: 1',
+    'r54-evidence-once'
+  ]) assert.ok(yml.includes(required), 'R54 evidence contract missing: '+required);
+  assert.equal(yml.split('persist-credentials: false').length-1,2);
+  for(const forbidden of ['workflow_dispatch:', 'pull_request:', 'schedule:', 'github.event.repository.private == false'])
+    assert.ok(!yml.includes(forbidden), 'R54 evidence private-only or issue-only restriction changed: '+forbidden);
+});
