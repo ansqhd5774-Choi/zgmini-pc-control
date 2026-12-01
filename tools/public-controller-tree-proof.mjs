@@ -29,3 +29,20 @@ export function matchesControllerTreeProof(proof,host){
  const keys=Object.keys(a);
  return INSTALLABLE_FILES.every(k=>Object.hasOwn(a,k))&&keys.length===Object.keys(b).length&&keys.every(k=>typeof a[k]==='string'&&sha256.test(a[k])&&Object.hasOwn(b,k)&&b[k]===a[k]);
 }
+
+/** Read immutable objects from an existing trusted Git checkout.
+ * This proves object contents, not approval lineage. No fetch or candidate execution.
+ */
+export function readControllerGitTreeProof({sourceSha,git}={}){
+ if(typeof sourceSha!=='string'||!sha40.test(sourceSha)||typeof git!=='function')throw Error('GIT_PROOF_INPUT');
+ const commit=git(['rev-parse','--verify',sourceSha+'^{commit}']);
+ if(!Buffer.isBuffer(commit)||commit.toString('ascii').trim()!==sourceSha)throw Error('GIT_PROOF_COMMIT');
+ const listing=git(['ls-tree','-r','-z','--full-tree',sourceSha,'--','controller','config']);
+ if(!Buffer.isBuffer(listing)||listing.length>1024*1024||listing.at(-1)!==0)throw Error('GIT_PROOF_LISTING');
+ const tree=listing.toString('utf8').slice(0,-1).split('\0').map(line=>{
+  const m=/^([0-7]{6}) (blob|commit|tree) ([a-f0-9]{40})\t([^\r\n\t]+)$/.exec(line);
+  if(!m)throw Error('GIT_PROOF_ENTRY');
+  return {mode:m[1],type:m[2],sha:m[3],path:m[4]};
+ });
+ return buildControllerTreeProof({sourceSha,tree,readBlob:sha=>git(['cat-file','blob',sha])});
+}
