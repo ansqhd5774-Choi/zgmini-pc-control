@@ -168,3 +168,30 @@ test('historical source workflow is main-only and Owner-authenticated with dry-r
  assert.ok(y.includes("github.ref == 'refs/heads/main'"));
  assert.doesNotMatch(y,/pull_request_target:|self-hosted|issues:\s*write\s*#/);
 });
+
+test('foreign marker before genuine bot receipt cannot block valid lifecycle completion',async()=>{
+ const x=remote();
+ const api=async(route,method,body)=>{
+  const value=await x.api(route,method,body);
+  if(route==='issues/5183/comments?per_page=100&page=1')
+   return [{...value[0],user:{id:123,login:'foreign-user'}},...value];
+  return value;
+ };
+ const out=await runProcessInventoryLifecycle(runId,api);
+ assert.equal(out.results[0].closed,true);
+ assert.equal(x.writes(),1);
+});
+test('multiple authenticated bot markers are ambiguous and never close',async()=>{
+ for(const backfill of [false,true]){
+  const x=remote();
+  const api=async(route,method,body)=>{
+   const value=await x.api(route,method,body);
+   if(route==='issues/5183/comments?per_page=100&page=1')
+    return [...value,{...value[0]}];
+   return value;
+  };
+  const out=backfill?await backfillProcessInventoryLifecycle(5183,api,{apply:true}):await runProcessInventoryLifecycle(runId,api);
+  assert.equal(out.results[0].reason,'AMBIGUOUS_BOT_RECEIPT');
+  assert.equal(x.writes(),0);
+ }
+});
