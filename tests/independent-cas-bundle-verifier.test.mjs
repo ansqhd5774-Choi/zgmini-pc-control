@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
-import {independentCasFiles,independentCasOperationDependencies,inspectIndependentCasOperationDependencies,auditIndependentCasImportClosure,verifyIndependentCasBundle} from '../tools/independent-cas-bundle-verifier.mjs';
+import {independentCasFiles,independentCasOperationDependencies,inspectIndependentCasOperationDependencies,auditIndependentCasImportClosure,inspectIndependentCasStaticClosure,verifyIndependentCasBundle} from '../tools/independent-cas-bundle-verifier.mjs';
 const hash=b=>createHash('sha256').update(b).digest('hex');
 function fixture(t){const root=fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()),'cas-bundle-'));t.after(()=>fs.rmSync(root,{recursive:true,force:true}));const files=[];for(const p of independentCasFiles){const target=path.join(root,p);fs.mkdirSync(path.dirname(target),{recursive:true});fs.writeFileSync(target,p);files.push({path:p,sha256:hash(p)});}const manifest={schema:'ZGMINI_INDEPENDENT_CAS_BUNDLE_V1',files};return {root,manifest,expectedManifestSha256:hash(JSON.stringify(manifest))};}
 test('exact bundle verifies',t=>assert.equal(verifyIndependentCasBundle(fixture(t)).status,'PASS'));
@@ -131,4 +131,22 @@ test('installed runtime refuses partial loading until dynamic imports are review
   assert.equal(result.code,'IMPORT_AUDIT_DYNAMIC_IMPORT_REVIEW',operation);
   assert.equal(result.executionAuthorized,false);
  }
+});
+
+test('diagnostic reveals all runtime static dependencies without authorizing dynamic imports',()=>{
+ const entry='tools/independent-cas-watchdog-runtime.mjs';
+ const result=inspectIndependentCasStaticClosure({entry,
+  readSource:file=>fs.readFileSync(new URL('../'+file,import.meta.url),'utf8')});
+ assert.equal(result.status,'OBSERVED');
+ assert.equal(result.code,'STATIC_CLOSURE_DYNAMIC_IMPORTS_UNRESOLVED');
+ assert.deepEqual(result.files,[...independentCasFiles].sort());
+ assert.ok(result.dynamicImportFiles.includes(entry));
+ assert.equal(result.executionAuthorized,false);
+});
+test('static closure diagnostic rejects an unregistered local import',()=>{
+ const entry='tools/independent-cas-watchdog-runtime.mjs';
+ const result=inspectIndependentCasStaticClosure({entry,
+  readSource:()=> "import './unregistered.mjs';"});
+ assert.equal(result.code,'STATIC_CLOSURE_UNREGISTERED_DEPENDENCY');
+ assert.equal(result.executionAuthorized,false);
 });
