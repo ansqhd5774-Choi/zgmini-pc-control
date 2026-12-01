@@ -1,5 +1,5 @@
 import './maintenance-completed-recovery-observation.test.mjs';
-import {installedRecoveryProofScopeMatches,inspectInstalledRecoveryArchive,verifyInstalledRecoveryCasSnapshot} from '../tools/maintenance-recovery.mjs';
+import {installedRecoveryProofScopeMatches,inspectInstalledRecoveryArchive,verifyInstalledRecoveryCasSnapshot,archiveInstalledStateTransaction} from '../tools/maintenance-recovery.mjs';
 import {classifyInstalledRecoveryLineage} from '../tools/maintenance-recovery.mjs';
 import test from 'node:test';import assert from 'node:assert/strict';
 import fs from 'node:fs';import os from 'node:os';import path from 'node:path';
@@ -552,4 +552,98 @@ test('seven fixed recovery CAS files must remain identical and match original le
  assert.equal(verifyInstalledRecoveryCasSnapshot(original,next,{
   ledger:Buffer.from('wrong'),owner:original.owner,marker:original.marker}),false);
  assert.equal(verifyInstalledRecoveryCasSnapshot(original,null),false);
+});
+
+test('shared installed archival moves complete lease atomically and preserves original UNKNOWN journal',()=>{
+ const id='pc-update-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
+ const nonce='11111111-2222-3333-4444-555555555555';
+ const b=fs.mkdtempSync(path.join(os.tmpdir(),'zgmini-installed-archive-effect-'));
+ const digest=b=>createHash('sha256').update(b).digest('hex');
+ const setup=()=>{
+  const lease=path.join(b,'leases/controller-install');
+  fs.mkdirSync(lease,{recursive:true});
+  const ledger=Buffer.from('{"status":"RECOVERY_REQUIRED","code":"POSTCHECK_OUTCOME_UNKNOWN"}');
+  const owner=Buffer.from('{"pid":927,"nonce":"test"}');
+  const marker=Buffer.from('{"requestOwnerPid":927,"nonce":"test"}');
+  fs.mkdirSync(path.join(b,'ledger'),{recursive:true});
+  fs.writeFileSync(path.join(b,'ledger',id+'.json'),ledger);
+  fs.writeFileSync(path.join(lease,'owner.json'),owner);
+  fs.writeFileSync(path.join(lease,'RECOVERY_REQUIRED.json'),marker);
+  const cas={ledgerSha256:digest(ledger),ownerSha256:digest(owner),
+   markerSha256:digest(marker),backlogSha256:'1'.repeat(64),
+   snapshotSha256:'2'.repeat(64),protectionSha256:'3'.repeat(64),
+   writerSha256:'4'.repeat(64)};
+  return {lease,ledger,owner,marker,cas};
+ };
+ const run=(e,options={})=>archiveInstalledStateTransaction({
+  base:b,requestId:id,sourceSha:'a'.repeat(40),targetSha:'b'.repeat(40),
+  casDigests:e.cas,ownerBytes:e.owner,markerBytes:e.marker,
+  ledgerBytes:e.ledger,nonceFactory:()=>options.nonce??nonce,
+  prearchive:options.prearchive??(()=>true),io:options.io??fs
+ });
+ try{
+  const e=setup();
+  let inspections=0;
+  const out=run(e,{prearchive:()=>{
+   inspections++;
+   assert.equal(fs.existsSync(e.lease),true);
+   assert.equal(fs.readFileSync(path.join(b,'ledger',id+'.json')).equals(e.ledger),true);
+   return true;
+  }});
+  assert.equal(inspections,1);
+  assert.equal(out.status,'RECOVERED_INSTALLED_STATE');
+  assert.equal(out.leaseArchived,true);
+  assert.equal(out.originalPostcheckVerified,false);
+  assert.equal(out.intakeResumed,false);
+  assert.equal(fs.existsSync(e.lease),false);
+  const archived=path.join(b,'recovery',id+'-installed-'+nonce+'.lease');
+  assert.equal(fs.readFileSync(path.join(archived,'owner.json')).equals(e.owner),true);
+  assert.equal(fs.readFileSync(path.join(archived,'RECOVERY_REQUIRED.json')).equals(e.marker),true);
+  assert.equal(fs.readFileSync(path.join(b,'ledger',id+'.json')).equals(e.ledger),true);
+  assert.equal(fs.existsSync(path.join(b,'recovery',id+'-installed-'+nonce+'.json')),true);
+  assert.equal(fs.existsSync(path.join(b,'recovery',id+'-installed-'+nonce+'.complete.json')),true);
+  assert.equal(fs.existsSync(path.join(b,'leases/controller-recovery')),false);
+  assert.equal(inspectInstalledRecoveryArchive(id,{base:b}).status,'RECOVERED_INSTALLED_STATE');
+  assert.throws(()=>run(e),/ENOENT/);
+ }finally{fs.rmSync(b,{recursive:true,force:true});}
+});
+test('shared archive rejects CAS drift and alive owners, crash after rename is PREPARED not replay',()=>{
+ const id='pc-update-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
+ const nonce='88888888-2222-3333-4444-555555555555';
+ const base=fs.mkdtempSync(path.join(os.tmpdir(),'zgmini-installed-archive-crash-'));
+ try{
+  const lease=path.join(base,'leases/controller-install');
+  fs.mkdirSync(lease,{recursive:true});
+  const owner=Buffer.from('owner'),marker=Buffer.from('marker'),ledger=Buffer.from('ledger');
+  fs.mkdirSync(path.join(base,'ledger'),{recursive:true});
+  fs.writeFileSync(path.join(base,'ledger',id+'.json'),ledger);
+  fs.writeFileSync(path.join(lease,'owner.json'),owner);
+  fs.writeFileSync(path.join(lease,'RECOVERY_REQUIRED.json'),marker);
+  const hash=b=>createHash('sha256').update(b).digest('hex');
+  const cas={ledgerSha256:hash(ledger),ownerSha256:hash(owner),
+   markerSha256:hash(marker),backlogSha256:'a'.repeat(64),
+   snapshotSha256:'b'.repeat(64),protectionSha256:'c'.repeat(64),
+   writerSha256:'d'.repeat(64)};
+  const params={base,requestId:id,sourceSha:'e'.repeat(40),targetSha:'f'.repeat(40),
+   casDigests:cas,ledgerBytes:ledger,ownerBytes:owner,markerBytes:marker,
+   nonceFactory:()=>nonce};
+  assert.throws(()=>archiveInstalledStateTransaction({...params,casDigests:{
+   ...cas,ownerSha256:'0'.repeat(64)},prearchive:()=>true}),/INSTALLED_RECOVERY_TRANSACTION_INPUT_UNVERIFIED/);
+  assert.equal(fs.existsSync(path.join(base,'leases/controller-recovery')),false);
+  assert.throws(()=>archiveInstalledStateTransaction({...params,prearchive:()=>false}),
+   /INSTALLED_RECOVERY_PREARCHIVE_UNVERIFIED/);
+  assert.equal(fs.existsSync(lease),true);
+  assert.equal(fs.existsSync(path.join(base,'leases/controller-recovery')),true);
+  fs.rmSync(path.join(base,'leases/controller-recovery'),{recursive:true,force:true});
+  const injected={...fs,renameSync:(src,dst)=>{fs.renameSync(src,dst);throw Error('TEST_CRASH_AFTER_RENAME');}};
+  assert.throws(()=>archiveInstalledStateTransaction({...params,
+   io:injected,prearchive:()=>true}),/TEST_CRASH_AFTER_RENAME/);
+  assert.equal(fs.existsSync(lease),false);
+  assert.equal(fs.existsSync(path.join(base,'leases/controller-recovery')),true);
+  const result=inspectInstalledRecoveryArchive(id,{base});
+  assert.equal(result.status,'ARCHIVE_PREPARED_COMPLETION_UNVERIFIED');
+  assert.equal(result.leaseArchived,true);
+  assert.equal(result.changed,false);
+  assert.equal(fs.existsSync(path.join(base,'recovery',id+'-installed-'+nonce+'.complete.json')),false);
+ }finally{fs.rmSync(base,{recursive:true,force:true});}
 });
