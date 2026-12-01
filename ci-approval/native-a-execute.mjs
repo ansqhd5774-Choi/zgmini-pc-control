@@ -6,7 +6,7 @@ import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {pathToFileURL,fileURLToPath} from 'node:url';
 import {readNativeScope,observeNativeReceiver} from './native-receiver-observe.mjs';
-import {validateRequest} from '../controller/common.mjs';
+import {validateRequest,skipsCommonProtection} from '../controller/common.mjs';
 
 const REPO='ansqhd5774-Choi/zgmini-pc-control';
 const ROOT='E:\\ZGmini\\automation\\pc-control';
@@ -133,7 +133,7 @@ export async function runNativeAReadOnly({observation,scope,host,controllerPolic
  if(report.status==='PASS'&&
     (report.actualExecutionSha!==host.controllerSourceSha||
      (report.protectedStateUnchanged!==true&&!(
-      ['runner-smoke','pc-source-preflight','d05-lineage-readonly'].includes(admission.operation)&&
+      skipsCommonProtection(admission.policy,admission.operation)&&
       report.protectedStateUnchanged===null&&report.protectionObservation==='NOT_APPLICABLE'&&
       report.protectionScope?.activeTasks===false&&report.protectionScope?.writerFiles===false))||
      report.jobId!=='run-'+admission.runId+'-'+admission.attempt+'-seat-'+admission.seat))
