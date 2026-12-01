@@ -1,6 +1,6 @@
 # 승인된 PC Controller 자동 갱신 — 독립 유지보수기
 
-**현행 진입점:** [Controller 운영·갱신 재사용 절차](operations/controller-operation-runbook.md). 단일 PC·독립 A/B/C 경로와 기존 Manifest/요청 도구를 재사용한다. 아래 날짜별 기록의 이전 설치 세대·Private-only·추가 승인 조건은 현재 실행 계약과 충돌하면 역사 기록으로 해석한다.
+**현행 진입점:** [Controller 운영·갱신 재사용 절차](operations/controller-operation-runbook.md) 및 [Owner 승인 면제 정책](operations/owner-approval-policy.md). 단일 PC·독립 A/B/C 경로와 기존 Manifest/요청 도구를 재사용한다. 아래 날짜별 기록의 이전 설치 세대·Private-only·추가 승인 조건은 현재 실행 계약과 충돌하면 역사 기록으로 해석한다. **일반 B급 작업에 별도 Owner 승인·승인 PR을 요구하지 않는다.** 아래의 과거 `승인 manifest`·`승인 PR` 표기는 현행에는 정확한 설치 실행 명세·소스 출처·해시·CAS·복구 검증을 뜻하며 인간 승인 추가 의무를 뜻하지 않는다. [PR #5234 적용 사례](operations/owner-approval-pr5234-case.md)를 확인한다.
 
 ## 2026-11-23 정상 실행 보존과 준비 실패 격리
 
