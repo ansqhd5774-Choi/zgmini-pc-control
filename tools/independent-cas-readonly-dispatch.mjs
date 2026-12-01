@@ -41,8 +41,17 @@ export async function processIndependentCasReadOnlyBatch(options={}){
  if(selection.status==='IDLE'||selection.code==='ISSUE_LIST_INVALID')return selection;
  const results=[];
  for(const item of selection.admitted){
-  const issue=issues.find(x=>x?.number===item.issueNumber);
-  if(!issue){
+  // Bind the selected request to the exact original body. A duplicate Issue
+  // number or a mutated body must not silently dispatch a different request.
+  const matching=issues.filter(x=>x?.number===item.issueNumber);
+  const issue=matching.length===1?matching[0]:null;
+  let bound=false;
+  try{
+   const parsed=JSON.parse(issue?.body??'');
+   bound=parsed?.requestId===item.request.requestId&&
+    JSON.stringify(parsed)===JSON.stringify(item.request);
+  }catch{}
+  if(!issue||!bound){
    results.push({status:'BLOCKED',code:'REQUEST_CHANGED_AFTER_SELECTION',issueNumber:item.issueNumber,executionAuthorized:false});
    continue;
   }
