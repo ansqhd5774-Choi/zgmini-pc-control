@@ -255,7 +255,7 @@ test('read-only operational receipt accepts only bounded diagnostic data and no 
   controllerInstallLease:{state:'HELD',ownerProcess:'DEAD',recoveryMarker:'PRESENT'},
   controllerRecovery,
   files:{manifest:read,watchdog:read,startup:read,
-   bundle:Object.fromEntries(independentCasFiles.map(path=>[path,read])),
+   bundle:Object.fromEntries(currentWriterCasFiles.map(path=>[path,read])),
    receiptAcl:{status:'OBSERVED',sha256:'b'.repeat(64)}},
   checks:{manifestReadable:true,watchdogReadable:true,startupReadable:true,bundleReadable:true,
    watchdogMatchesManifest:true,startupMatchesManifest:true,bundleMatchesManifest:true,receiptAclMatchesManifest:true},
