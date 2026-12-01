@@ -1,0 +1,14 @@
+{
+  "schema": "ZGMINI_PC_RESULT_V1",
+  "jobId": "run-46712858298-1-seat-1",
+  "requestId": "pc-5137-node24-public-intake-20261202-01",
+  "operation": "runner-smoke",
+  "seat": 1,
+  "status": "PASS",
+  "code": "PUBLIC_RESULT_CODE_REDACTED",
+  "actualExecutionSha": "d3cdc35afaf0d741b51ff29e7890b2a2372372a6",
+  "reportTransfer": {
+    "status": "SUMMARY_ONLY",
+    "code": "PUBLIC_REPOSITORY_REDACTED"
+  }
+}
