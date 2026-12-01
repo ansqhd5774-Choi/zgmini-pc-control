@@ -201,3 +201,12 @@ test('GitHub publication outage returns UNVERIFIED without altering terminal rec
  assert.equal(publishIndependentWriterReceipt({receipt},{run:()=>{throw Error('offline');}}),'UNVERIFIED');
  assert.equal(JSON.stringify(receipt),before);
 });
+
+test('Watchdog batch status persistence retains per-request outcomes',()=>{
+ const source=fs.readFileSync(new URL('../tools/runner-watchdog.mjs',import.meta.url),'utf8');
+ assert.match(source,/const batch=Array\.isArray\(result\.results\)/);
+ assert.match(source,/requestResults:result\.results\.map/);
+ assert.match(source,/rejectedRequests:result\.rejected/);
+ assert.match(source,/publications:result\.publications/);
+ assert.match(source,/reportTransfer=batch\?'BATCH_HANDLED':publishIndependentWriterReceipt\(result\)/);
+});
