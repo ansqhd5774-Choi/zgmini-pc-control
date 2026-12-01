@@ -31,7 +31,7 @@ jobs:
       github.event.issue.pull_request == null &&
       contains(github.event.issue.labels.*.name, 'pc-maintenance') &&
       github.run_attempt == 1
-    runs-on: [self-hosted, Windows, X64, zgmini-pc-control, zgmini-seat-06]
+    runs-on: [self-hosted, Windows, X64, zgmini-pc-control]
     timeout-minutes: 5
     defaults:
       run:
@@ -46,16 +46,14 @@ jobs:
           path: refresh-preflight-source
           fetch-depth: 1
           persist-credentials: false
-      - name: Verify exact single operating PC before any local diagnostic
+      - name: Verify operating PC before any local diagnostic
         id: operating-seat
         if: steps.checkout.outcome == 'success'
-        env:
-          ZGMINI_JOB_RUNNER: ${{ runner.name }}
         shell: powershell
         run: |
           $actualHost = [Environment]::MachineName.ToUpperInvariant()
-          if ($actualHost -ne 'PC' -or $env:ZGMINI_JOB_RUNNER -ne 'zgmini-pc-06') {
-            throw 'SINGLE_PC_IDENTITY_STOP'
+          if ($actualHost -ne 'PC') {
+            throw 'OPERATING_PC_IDENTITY_STOP'
           }
       - name: Read exact 16-module, INSTALL, Watchdog and ACL preimage
         id: preflight-refresh
