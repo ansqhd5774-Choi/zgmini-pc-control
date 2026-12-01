@@ -188,6 +188,15 @@ export async function pollIndependentCasReadOnly({installed,isAlive,run=execFile
     : observe({request,identity,root:maintenance,
     startup:path.join(process.env.APPDATA??'','Microsoft','Windows','Start Menu','Programs','Startup','ZGMINI_PC_MAINTENANCE.vbs'),isAlive})
   });
+  // A durable terminal receipt needs delivery, not another recovery observation.
+  if(result.status==='EXISTING'&&result.receipt){
+   results.push({...result,issueNumber:issue.number,requestId:result.receipt.requestId,executionAuthorized:false});
+   continue;
+  }
+  if(result.code==='REQUEST_REJECTED'){
+   results.push({...result,issueNumber:issue.number,executionAuthorized:false});
+   continue;
+  }
   const request=JSON.parse(issue.body);
   const installedBytes=inspectInstalledBytes({root:maintenance,startup:path.join(process.env.APPDATA??'','Microsoft','Windows','Start Menu','Programs','Startup','ZGMINI_PC_MAINTENANCE.vbs'),io});
   const recoveryPlan=planIndependentRecovery({request,identity:{ownerVerified:true,repositoryVerified:true},issueNumber:issue.number,result,observedManifestSha256:installedBytes.manifestSha256});
