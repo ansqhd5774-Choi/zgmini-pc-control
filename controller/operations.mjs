@@ -1,3 +1,5 @@
+import {inspectProcessInventoryReadonly,inspectServiceTaskInventoryReadonly} from './process-inventory-readonly.mjs';
+import {inspectPolicyCas} from './policy-cas-readonly.mjs';
 import {inspectS64069ReconciliationReadonly} from './s6-journal-readonly.mjs';
 import fs from 'node:fs';import path from 'node:path';import os from 'node:os';import {execFileSync,spawn,spawnSync} from 'node:child_process';import {TextDecoder} from 'node:util';import {need,digest,writeJson} from './common.mjs';
 import {waitForMemoryAdmission} from './memory-admission.mjs';
@@ -12,8 +14,8 @@ import {inspectR54PublicReadback} from './market-r54-d1-api-readback-readonly.mj
 import {inspectW05FiveKeyD1ApiReadback} from './w05-five-key-d1-api-readback-readonly.mjs';
 import {inspectW05CloudflareActive} from './w05-cloudflare-deployment-readonly.mjs';
 import {inspectW05CloudflareRum} from './w05-cloudflare-rum-readonly.mjs';
-import {inspectInflationCensusM3ArchivedHeaders} from './inflation-census-m3-archived-headers-readonly.mjs';
 import {inspectInflation7D1Readback} from './inflation7-d1-readback-readonly.mjs';
+import {inspectInflation19D1Readback} from './inflation19-d1-readback-readonly.mjs';
 import {inspectCoreRuntimeSource} from './core-runtime-source-readonly.mjs';
 import {observeInflationCoreLock} from './inflation-core-lock-observation-readonly.mjs';
 import {inspectInflationEvent129Once} from './inflation-event129-evidence-readonly.mjs';
@@ -48,6 +50,7 @@ import {inspectA407IntegrityReadonly} from './inflation-a407-integrity-readonly.
 import {inspectInflation19RuntimeReadonly} from './inflation19-runtime-readonly.mjs';
 import {inspectInflationR2LocalReadonly} from './inflation-r2-local-readonly.mjs';
 import {inspectInflationR2D1Readback} from './inflation-r2-d1-readback-readonly.mjs';
+import {inspectInflationCensusM3ArchivedHeaders} from './inflation-census-m3-archived-headers-readonly.mjs';
 import {inspectInflationCandidatesRuntimeReadonly} from './inflation-candidates-runtime-readonly.mjs';
 import {inspectEmploymentR6Candidate} from './employment-r6-candidate-readonly.mjs';
 import {inspectEmploymentR6HostCas} from './employment-r6-host-cas-readonly.mjs';
@@ -58,13 +61,6 @@ import {inspectBeaMfgArchiveReadonly} from './earnings-bea-mfg-archive-readonly.
 import {inspectBeaUnitArchiveReadonly} from './earnings-bea-unit-archive-readonly.mjs';
 import {inspectBeaNipaCaptureReadonly} from './earnings-bea-nipa-capture-readonly.mjs';
 import {runW05ServiceStoredReadonly} from './w05-wpsfd42-service-readonly.mjs';
-import {inspectInflation19D1Readback} from './inflation19-d1-readback-readonly.mjs';
-// R3 engine optional Worker timeout stage names; preserve installed operation behavior.
-export const CORE_STATUS_STAGES=Object.freeze([
- 'CORE_STATUS_ENTERED','CORE_LOCK_READ','CORE_CHECKPOINT_CYCLE',
- 'CORE_CHECKPOINT_COLLECTION','CORE_CHECKPOINT_WRITER','CORE_CONFIG',
- 'CORE_TASK_HASHES','CORE_STATUS_DONE'
-]);
 // Fixed Public A candidate: read-only, bounded, no dynamic paths or private output.
 // A source PR or Workflow success does NOT install or authorize this operation.
 export function inspectControllerOperatingAuditReadonly({
@@ -142,6 +138,13 @@ export function inspectControllerOperatingAuditReadonly({
   operationalWrites:0,providerCalls:0,d1Writes:0,sqliteOpened:false};
 }
 const activeTasks=['ZGMINI-PC-Local-Core','ZGMINI-PC-Local-Korea'];
+// Fixed, non-sensitive stage values for diagnosing a confirmed core-status Worker timeout.
+// No raw checkpoint contents, machine paths, PIDs, or task XML leave the job workspace.
+export const CORE_STATUS_STAGES=Object.freeze([
+ 'CORE_STATUS_ENTERED','CORE_LOCK_READ','CORE_CHECKPOINT_CYCLE',
+ 'CORE_CHECKPOINT_COLLECTION','CORE_CHECKPOINT_WRITER','CORE_CONFIG',
+ 'CORE_TASK_HASHES','CORE_STATUS_DONE'
+]);
 const retiredIranTask='ZGMINI-PC-Iran-Progress-R13';
 const taskNotFound=text=>/cannot find the file|cannot find the specified|does not exist|지정.*(?:파일|작업|경로).*찾을 수 없|찾을 수 없.*(?:파일|작업|경로)/i.test(text);
 const decodeTaskOutput=bytes=>new TextDecoder('euc-kr').decode(bytes);
@@ -173,14 +176,18 @@ export function nativeRetiredIranEvidence(){
   inventory:spawnSync(schtasks,['/Query','/FO','CSV','/NH'],opt)
  });
 }
-export function protectedState(dataRoot,{queryTask,includeWriterFiles=true}={}){
+export function protectedState(dataRoot,{queryTask,includeWriterFiles=true,tasks=activeTasks}={}){
  const output={files:{},tasks:{}};
  if(includeWriterFiles)for(const name of ['config.json','quota-runner.cmd','run-local.cmd']){const f=path.join(dataRoot,'pc-writer',name);if(fs.existsSync(f))output.files[name]=digest(fs.readFileSync(f));}
- // Only active Core/Korea tasks are shared protected state for every PC job.
- // The retired Iran task is intentionally absent and is audited only by the
+ // Only allowlisted active Core/Korea tasks may be included in an operation-scoped
+ // shared-state snapshot. The retired Iran task is intentionally absent and audited only by the
  // explicit Core-status operation, never as a global pre/post execution gate.
  if(queryTask){
-  for(const task of activeTasks)output.tasks[task]=digest(queryTask(task));
+  const allowed=new Set(activeTasks);
+  for(const task of tasks){
+   need(allowed.has(task),'PROTECTED_TASK_SCOPE_NOT_ALLOWED');
+   output.tasks[task]=digest(queryTask(task));
+  }
  }
  return output;
 }
@@ -191,6 +198,11 @@ const r6GroupNames=new Set([
 ]);
 const r6Code=value=>typeof value==='string'&&/^[A-Z][A-Z0-9_]{0,99}$/.test(value)?value:null;
 const r6Count=value=>Number.isSafeInteger(value)&&value>=0&&value<=100000?value:null;
+const r6RowCount=value=>Number.isSafeInteger(value)&&value>=0&&value<=1_000_000?value:null;
+const R6_ROW_CHANGE_KEYS=Object.freeze([
+ 'collectedRows','inserted','revised','noop','rejected','historyRowsAdded',
+ 'rawSnapshots','rawSnapshotNoops'
+]);
 const r6Time=value=>typeof value==='string'
  &&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(value)
  &&Number.isFinite(Date.parse(value))
@@ -204,14 +216,24 @@ function r6CollectionProjection(raw){
   return [{groupName:item.groupName,status,
    ...(r6Code(item.failureCode)?{failureCode:r6Code(item.failureCode)}:{}),
    ...(!planned&&r6Count(item.providerRequests)!==null?{providerRequests:item.providerRequests}:{}),
+   ...(!planned?Object.fromEntries(R6_ROW_CHANGE_KEYS
+    .filter(key=>r6RowCount(item[key])!==null).map(key=>[key,item[key]])):{}),
    ...(planned?{due:item.due===true,
     ...Object.fromEntries(['retryAt','releaseAt','collectAt']
      .map(key=>[key,r6Time(item[key])]).filter(([,value])=>value!==null))
    }: {})}];
  }).slice(0,6):[];
+ const stored=raw.lastStoredDolRelease;
+ const storedRelease=stored&&typeof stored==='object'&&!Array.isArray(stored)
+  &&['SUCCESS','PARTIAL','FAIL'].includes(stored.status)
+  &&r6Time(stored.completedAt)!==null
+  ?{status:stored.status,completedAt:stored.completedAt,
+    ...Object.fromEntries(R6_ROW_CHANGE_KEYS.filter(key=>r6RowCount(stored[key])!==null)
+      .map(key=>[key,stored[key]]))}:null;
  return {status:r6Code(raw.status),code:r6Code(raw.code),
   providerRequests:r6Count(raw.providerRequests),
-  groups:rows(raw.groups,false),plannedGroups:rows(raw.plannedGroups,true)};
+  groups:rows(raw.groups,false),plannedGroups:rows(raw.plannedGroups,true),
+  ...(storedRelease?{lastStoredDolRelease:storedRelease}:{})};
 }
 function r6LocalResultReadback(root,checksum,asOfDate,sourceStoredAt){
  if(!/^[a-f0-9]{64}$/.test(checksum??''))return 'NO_HASH';
@@ -300,7 +322,10 @@ export function readCore(dataRoot,{queryTask,retiredTaskEvidence=nativeRetiredIr
 export function nativeTaskXml(task){return execFileSync(path.join(process.env.SystemRoot||'C:/Windows','System32','schtasks.exe'),['/Query','/TN',task,'/XML'],{windowsHide:true,timeout:12000,maxBuffer:262144});}
 export async function runOperation(request,context){
  const {workspace,dataRoot,policy,host,queryTask=nativeTaskXml,retiredTaskEvidence=nativeRetiredIranEvidence}=context;
+ if(request.operation==='process-inventory-readonly')return inspectProcessInventoryReadonly(context.processInventoryOptions??{});
+ if(request.operation==='process-service-task-inventory-readonly')return inspectServiceTaskInventoryReadonly(context.processInventoryOptions??{});
  if(request.operation==='controller-operating-audit-readonly')return inspectControllerOperatingAuditReadonly();
+ if(request.operation==='ci-controller-b-policy-cas-readonly')return inspectPolicyCas();
  if(request.operation==='controller-s6-4069-journal-readonly')return inspectS64069ReconciliationReadonly();
  if(request.operation==='runner-smoke')return {status:'PASS',code:'RUNNER_COMMAND_EXECUTED',seat:context.seat,resource:{totalMiB:Math.floor(os.totalmem()/1048576),freeMiB:Math.floor(os.freemem()/1048576)},execution: 'CMD_TO_PINNED_NODE',providerCalls:0,d1Writes:0};
  if(request.operation==='core-status'){
@@ -326,10 +351,10 @@ export async function runOperation(request,context){
    code:taskObservationUnverified?'CORE_READONLY_TASK_OBSERVATION_UNVERIFIED':'CORE_READONLY_DIAGNOSIS',core,
    ...(taskObservationUnverified?{taskObservation:'UNVERIFIED'}:{}),
    providerCalls:0,d1Writes:0,sqliteOpened:false};
-
  }
  if(request.operation==='d05-lineage-readonly')return summarizeD05LineageOperation(
-  inspectD05LineageReadonly(dataRoot,{approvedSourceSha:Object.hasOwn(context,'d05ApprovedSourceSha')?context.d05ApprovedSourceSha:readCore(dataRoot).approvedSourceSha}));
+  inspectD05LineageReadonly(dataRoot,{approvedSourceSha:
+   Object.hasOwn(context,'d05ApprovedSourceSha')?context.d05ApprovedSourceSha:readCore(dataRoot).approvedSourceSha}));
  if(request.operation==='sector-r3-dated-ledger-readonly')return inspectSectorR3DatedLedger(dataRoot);
  if(request.operation==='sector-r3-d1-api-readback-readonly')return inspectSectorR3D1ApiReadback(dataRoot);
  if(request.operation==='core-runtime-source-readonly')return inspectCoreRuntimeSource();
@@ -350,14 +375,14 @@ export async function runOperation(request,context){
  if(request.operation==='w05-five-key-d1-api-readback-readonly')return await inspectW05FiveKeyD1ApiReadback(dataRoot);
  if(request.operation==='w05-cloudflare-deployment-readonly')return await inspectW05CloudflareActive(dataRoot);
  if(request.operation==='w05-cloudflare-rum-readonly')return await inspectW05CloudflareRum(dataRoot);
- if(request.operation==='inflation-census-m3-archive-headers-readonly')return inspectInflationCensusM3ArchivedHeaders(dataRoot);
  if(request.operation==='inflation7-d1-readback-readonly')return inspectInflation7D1Readback(dataRoot);
+ if(request.operation==='inflation19-d1-readback-readonly')return inspectInflation19D1Readback(dataRoot);
  if(request.operation==='r17-268-postcancel-readonly'){
   if(request.requestId!==ONE_SHOT_DIAGNOSTIC_ID)return {status:'BLOCKED',code:'R17_268_ONE_SHOT_REQUEST_ID_STOP',providerCalls:0,d1Writes:0,operationalWrites:0};
   let coreTaskXml=null,sourceTrace=null,protectedStateSha256=null;
   try{coreTaskXml=queryTask('ZGMINI-PC-Local-Core');}catch{}
   if(coreTaskXml)try{sourceTrace=inspectPcSource({dataRoot,coreTaskXml});}catch{}
-  try{protectedStateSha256=digest(JSON.stringify(protectedState(dataRoot,{queryTask,retiredTaskEvidence})));}catch{}
+  try{protectedStateSha256=digest(JSON.stringify(protectedState(dataRoot,{queryTask:task=>task==='ZGMINI-PC-Local-Core'&&coreTaskXml!==null?coreTaskXml:queryTask(task)})));}catch{}
   return inspectR17PostCancel(dataRoot,{coreTaskXml,sourceTrace,patchText:R17_PATCH_TEXT,protectedStateSha256});
  }
  if(request.operation==='us-breadth-r17-preflight')return inspectR17Windows();
@@ -394,12 +419,11 @@ export async function runOperation(request,context){
  if(request.operation==='earnings-bea-unit-archive-readonly')return inspectBeaUnitArchiveReadonly(dataRoot);
  if(request.operation==='earnings-bea-nipa-capture-readonly')return inspectBeaNipaCaptureReadonly(dataRoot);
  if(request.operation==='w05-wpsfd42-service-readonly')return await runW05ServiceStoredReadonly({request,host,dataRoot,workspace});
- if(request.operation==='inflation19-d1-readback-readonly')return inspectInflation19D1Readback(dataRoot);
  if(request.operation==='employment-r6-candidate-stage-readonly'){
   // Admission already passed; a momentary RAM dip before the R6 worker
   // must use the same bounded policy recheck, not an immediate one-shot denial.
   const minimumFreeMiB=policy.operations[request.operation].minimumFreeMiB??policy.minimumFreeMiBForHeavy;
-  const memoryRecheck=await waitForMemoryAdmission({minimumFreeMiB,timeoutMs:9000,intervalMs:1500});
+  const memoryRecheck=await waitForMemoryAdmission({minimumFreeMiB,timeoutMs:0,intervalMs:1500});
   if(!memoryRecheck.admitted)return {status:'BLOCKED',code:'RESOURCE_WAIT_MEMORY',
     candidateExecuted:false,sqliteOpened:false,providerCalls:0,d1Writes:0,memoryRecheck};
   return inspectEmploymentR6Candidate(request,{host,workspace});
@@ -428,7 +452,7 @@ export async function runOperation(request,context){
   // Recheck after the engine's admission without reducing the RAM minimum.
   // A brief dip uses the same bounded common admission instead of one-shot rejection.
   const minimumFreeMiB=policy.operations[request.operation].minimumFreeMiB;
-  const memoryRecheck=await waitForMemoryAdmission({minimumFreeMiB,timeoutMs:9000,intervalMs:1500});
+  const memoryRecheck=await waitForMemoryAdmission({minimumFreeMiB,timeoutMs:0,intervalMs:1500});
   if(!memoryRecheck.admitted)return {status:'BLOCKED',code:'RESOURCE_WAIT_MEMORY',candidateExecuted:false,
    memoryRecheck,providerCalls:0,sqliteOpened:false,operationalWrites:0,d1Writes:0};
   const audit=inspectNineR32RawCoverage(dataRoot);
@@ -439,6 +463,7 @@ export async function runOperation(request,context){
  if(request.operation==='inflation19-runtime-readonly')return inspectInflation19RuntimeReadonly(dataRoot);
  if(request.operation==='inflation-r2-local-readonly')return inspectInflationR2LocalReadonly(dataRoot);
  if(request.operation==='inflation-r2-d1-readback-readonly')return inspectInflationR2D1Readback(dataRoot);
+ if(request.operation==='inflation-census-m3-archive-headers-readonly')return inspectInflationCensusM3ArchivedHeaders(dataRoot);
  if(request.operation==='inflation-candidates-runtime-readonly')return inspectInflationCandidatesRuntimeReadonly(dataRoot);
  if(request.operation==='theme-platform-shadow-readonly'){
   try{return await runApprovedShadowReadOnly({request,host,dataRoot});}
@@ -670,4 +695,39 @@ async function runApprovedShadowReadOnly({request,host,dataRoot,
  return {...outcome,actualExecutionSha:bundle.sourceSha,
   requestedSourceSha:request.sourceSha,candidateExecuted:true,
   approvedFileCount:bundle.verifiedFileCount};
+}
+
+// Controller-only asynchronous probes; retain synchronous installer APIs.
+function schedulerProbeAsync(args,{timeout,maxBuffer}){
+ return new Promise(resolve=>{
+  const child=spawn(path.join(process.env.SystemRoot||'C:/Windows','System32','schtasks.exe'),args,{windowsHide:true,stdio:['ignore','pipe','pipe']});
+  const chunks=[],stderrChunks=[];let size=0,stderrSize=0,error;
+  const stop=reason=>{error??=new Error(reason);try{child.kill();}catch{}};
+  const timer=setTimeout(()=>stop('SCHTASKS_TIMEOUT'),timeout);
+  child.stdout.on('data',chunk=>{size+=chunk.length;if(size>maxBuffer)stop('SCHTASKS_MAX_BUFFER');else chunks.push(chunk);});
+  child.stderr.on('data',chunk=>{stderrSize+=chunk.length;if(stderrSize>maxBuffer)stop('SCHTASKS_MAX_BUFFER');else stderrChunks.push(chunk);});
+  child.on('error',e=>{error=e;});
+  child.once('close',(status,signal)=>{clearTimeout(timer);resolve({status,signal,error,stdout:Buffer.concat(chunks),stderr:Buffer.concat(stderrChunks)});});
+ });
+}
+export async function nativeTaskXmlAsync(task){
+ const r=await schedulerProbeAsync(['/Query','/TN',task,'/XML'],{timeout:12000,maxBuffer:262144});
+ if(r.error||r.signal||r.status!==0)throw r.error??new Error('SCHTASKS_QUERY_FAILED');
+ return r.stdout;
+}
+export async function nativeRetiredIranEvidenceAsync(probe=schedulerProbeAsync){
+ const opt={timeout:15000,maxBuffer:4000000};
+ const exact=await probe(['/Query','/TN',retiredIranTask,'/XML'],opt);
+ // Inventory cannot change the outcome when exact lookup is active or uncertain.
+ if(!exact||exact.error||exact.signal||exact.status!==1||!taskNotFound(decodeTaskOutput(exact.stderr??Buffer.alloc(0))))
+  return attestRetiredIranAbsence({exact});
+ return attestRetiredIranAbsence({exact,inventory:await probe(['/Query','/FO','CSV','/NH'],opt)});
+}
+export async function protectedStateAsync(dataRoot,{queryTask,includeWriterFiles=true,tasks=activeTasks}={}){
+ const output=protectedState(dataRoot,{includeWriterFiles,tasks});
+ if(queryTask)for(const task of tasks){
+  need(activeTasks.includes(task),'PROTECTED_TASK_SCOPE_NOT_ALLOWED');
+  output.tasks[task]=digest(await queryTask(task));
+ }
+ return output;
 }
