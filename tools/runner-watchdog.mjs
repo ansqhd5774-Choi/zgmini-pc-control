@@ -428,7 +428,7 @@ function postHandoffReceipt(issueNumber,receipt){
    'code='+safeCode(receipt.code)].join('\n');
  ghRead(['issue','comment',String(issueNumber),'--repo',repo,'--body',body]);
 }
-export async const installedRecoveryTitle='pc-independent-installed-recovery';
+const installedRecoveryTitle='pc-independent-installed-recovery';
 const installedRecoverySchema='ZGMINI_INDEPENDENT_INSTALLED_RECOVERY_REQUEST_V1';
 const installedRecoveryRequestId=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const installedRecoveryId='pc-update-5424f3a8-03c6-49a3-9bf2-6257c0e84ed6';
@@ -504,7 +504,7 @@ export function validateInstalledRecoveryCompletion({record,ownerBytes,markerByt
  return createHash('sha256').update(ownerBytes).digest('hex')===approval.casDigests.ownerSha256&&
   createHash('sha256').update(markerBytes).digest('hex')===approval.casDigests.markerSha256;
 }
-function main(){
+export async function main(){
  const installed=read(path.join(home,'INSTALL.json'));
  if(sha(fs.readFileSync(new URL(import.meta.url)))!==installed.sha256)throw Error('WATCHDOG_SOURCE_DRIFT');
  fs.mkdirSync(home,{recursive:true});
