@@ -16,7 +16,8 @@ jobs:
     if: >-
       github.repository == 'ansqhd5774-Choi/zgmini-pc-control' &&
       github.event.action == 'opened' &&
-      github.event.repository.private == true &&
+      (github.event.repository.private == true ||
+       github.event.issue.title == 'pc-watchdog-b-upgrade') &&
       github.actor == 'ansqhd5774-Choi' &&
       github.event.sender.login == 'ansqhd5774-Choi' &&
       github.event.issue.user.login == 'ansqhd5774-Choi' &&
