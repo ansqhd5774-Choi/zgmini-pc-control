@@ -352,7 +352,15 @@ export async function executeIndependentJob(issue,{executeA,executeB}={}){
   ...(executionSha?{actualExecutionSha:executionSha}:{})};
 }
 const PUBLIC_OPERATING_AUDIT_CODES=new Set(['OPERATING_AUDIT_READONLY_VERIFIED','OPERATING_AUDIT_EVIDENCE_INCOMPLETE','RUNNER_COMMAND_EXECUTED']);
-const PUBLIC_RESULT_CODES=new Set([...PUBLIC_OPERATING_AUDIT_CODES,'CONTROLLER_TRANSITION_ACTIVE','REGISTERED_A_OPERATION_REQUIRED','A_READONLY_EFFECT_NOT_ALLOWED','ALL_EXECUTION_SLOTS_BUSY','RESOURCE_WAIT_MEMORY','LEASE_BUSY','PROTECTED_TASK_XML_QUERY_FAILED','PROTECTED_STATE_POSTCHECK_UNVERIFIED','MAINTENANCE_EXECUTION_ADAPTER_NOT_INSTALLED','INDEPENDENT_EXECUTION_OUTCOME_UNKNOWN','PREFLIGHT_NOT_COMPLETED','RESULT_UNVERIFIED','JOB_EXECUTION_TIMEOUT','WORKER_RESULT_MISSING','WORKER_TERMINATION_UNVERIFIED']);
+const INDEPENDENT_PREFLIGHT_CODES=new Set(["INDEPENDENT_RUNTIME_MANIFEST_PINS_INVALID","INDEPENDENT_RUNTIME_ROOT_UNTRUSTED","INDEPENDENT_RUNTIME_MANIFEST_UNTRUSTED","INDEPENDENT_RUNTIME_MANIFEST_CHANGED","INDEPENDENT_RUNTIME_MANIFEST_DIGEST_MISMATCH","INDEPENDENT_RUNTIME_MANIFEST_INVALID","INDEPENDENT_RUNTIME_MANIFEST_IDENTITY_MISMATCH","INDEPENDENT_EXECUTOR_PATH_ALIAS","INDEPENDENT_EXECUTOR_MANIFEST_INVALID","INDEPENDENT_EXECUTOR_PATH_INVALID","INDEPENDENT_EXECUTOR_BYTES_UNVERIFIED","INDEPENDENT_PREFLIGHT_EXCEPTION"]);
+// Only wrap read-only verification, never engine execution or Receiver ledger effects.
+export function verifyIndependentPreflight(check){
+ try{return {ok:true,value:check()};}catch(error){
+  const code=error instanceof Error&&INDEPENDENT_PREFLIGHT_CODES.has(error.message)?error.message:'INDEPENDENT_PREFLIGHT_EXCEPTION';
+  return {ok:false,result:{status:'BLOCKED',code}};
+ }
+}
+const PUBLIC_RESULT_CODES=new Set([...PUBLIC_OPERATING_AUDIT_CODES,...INDEPENDENT_PREFLIGHT_CODES,'CONTROLLER_TRANSITION_ACTIVE','REGISTERED_A_OPERATION_REQUIRED','A_READONLY_EFFECT_NOT_ALLOWED','ALL_EXECUTION_SLOTS_BUSY','RESOURCE_WAIT_MEMORY','LEASE_BUSY','PROTECTED_TASK_XML_QUERY_FAILED','PROTECTED_STATE_POSTCHECK_UNVERIFIED','MAINTENANCE_EXECUTION_ADAPTER_NOT_INSTALLED','INDEPENDENT_EXECUTION_OUTCOME_UNKNOWN','PREFLIGHT_NOT_COMPLETED','RESULT_UNVERIFIED','JOB_EXECUTION_TIMEOUT','WORKER_RESULT_MISSING','WORKER_TERMINATION_UNVERIFIED']);
 function independentPublicReceipt(receipt){
  const status=['PASS','FAIL','BLOCKED','UNKNOWN','STATE_UNKNOWN','QUEUED','SUCCEEDED','POSTCHECK_PENDING'].includes(receipt.status)?receipt.status:'UNKNOWN';
  return '<!-- zgmini-independent-job:'+receipt.issueNumber+' -->\nIndependent Controller '+receipt.grade+' — '+status+'\n\nexecutionRoute=INDEPENDENT_WATCHDOG; issue='+receipt.issueNumber+'; code='+(PUBLIC_RESULT_CODES.has(receipt.code)?receipt.code:'RESULT_REDACTED')+
@@ -427,9 +435,13 @@ export async function pollIndependentController({installed,run=execFileSync,plat
      if(fs.existsSync(path.join(home,'PAUSE'))||fs.existsSync(path.join(control,'DRAIN'))
       ||fs.existsSync(path.join(maintenance,'leases/controller-install')))
       return {status:'BLOCKED',code:'CONTROLLER_TRANSITION_ACTIVE'};
-     const hostPin=verifyIndependentRuntimeManifest({installed,kind:'controller',root:control});
-     const host=hostPin.manifest;
-     verifyInstalledExecutionFiles(control,host.controllerFiles,['controller/engine.mjs','controller/common.mjs','controller/operations.mjs','controller/worker.mjs','config/operations.json']);
+     const preflight=verifyIndependentPreflight(()=>{
+      const pin=verifyIndependentRuntimeManifest({installed,kind:'controller',root:control});
+      verifyInstalledExecutionFiles(control,pin.manifest.controllerFiles,['controller/engine.mjs','controller/common.mjs','controller/operations.mjs','controller/worker.mjs','config/operations.json']);
+      return pin;
+     });
+     if(!preflight.ok)return preflight.result;
+     const hostPin=preflight.value,host=hostPin.manifest;
      const policy=JSON.parse(fs.readFileSync(path.join(control,'config/operations.json')));
      const request=JSON.parse(issue.body);
      if(policy.operations?.[request.operation]?.grade!=='A')return {status:'BLOCKED',code:'REGISTERED_A_OPERATION_REQUIRED'};
@@ -440,9 +452,11 @@ export async function pollIndependentController({installed,run=execFileSync,plat
      // started or impersonated. Request ledger still prevents cross-route replay.
      const seat=Array.from({length:policy.seats},(_,i)=>i+1).find(n=>!fs.existsSync(path.join(control,'leases','seat-'+n)));
      if(!seat)return {status:'QUEUED',code:'ALL_EXECUTION_SLOTS_BUSY'};
-     verifyInstalledExecutionFiles(control,host.controllerFiles,['controller/engine.mjs','controller/common.mjs','controller/operations.mjs','controller/worker.mjs','config/operations.json']);
-     if(!hostPin.bytes.equals(verifyIndependentRuntimeManifest({installed,kind:'controller',root:control}).bytes))
-      throw Error('INDEPENDENT_RUNTIME_MANIFEST_CHANGED');
+     const recheck=verifyIndependentPreflight(()=>{
+      verifyInstalledExecutionFiles(control,host.controllerFiles,['controller/engine.mjs','controller/common.mjs','controller/operations.mjs','controller/worker.mjs','config/operations.json']);
+      if(!hostPin.bytes.equals(verifyIndependentRuntimeManifest({installed,kind:'controller',root:control}).bytes))throw Error('INDEPENDENT_RUNTIME_MANIFEST_CHANGED');
+     });
+     if(!recheck.ok)return recheck.result;
      const engine=await import(pathToFileURL(path.join(control,'controller/engine.mjs')).href);
      if(engine.independentExecutionVersion!==1)return {status:'BLOCKED',code:'INDEPENDENT_ENGINE_ADAPTER_NOT_INSTALLED'};
      const {executeJob}=engine;
