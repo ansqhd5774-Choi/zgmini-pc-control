@@ -1,5 +1,5 @@
 import './maintenance-completed-recovery-observation.test.mjs';
-import {installedRecoveryProofScopeMatches,inspectInstalledRecoveryArchive} from '../tools/maintenance-recovery.mjs';
+import {installedRecoveryProofScopeMatches,inspectInstalledRecoveryArchive,verifyInstalledRecoveryCasSnapshot} from '../tools/maintenance-recovery.mjs';
 import {classifyInstalledRecoveryLineage} from '../tools/maintenance-recovery.mjs';
 import test from 'node:test';import assert from 'node:assert/strict';
 import fs from 'node:fs';import os from 'node:os';import path from 'node:path';
@@ -535,4 +535,21 @@ test('installed archive records are verified and interrupted completion is never
   assert.equal(inspectInstalledRecoveryArchive('../../bad',{base}).code,
    'RECOVERY_REQUEST_ID_INVALID');
  }finally{fs.rmSync(base,{recursive:true,force:true});}
+});
+
+test('seven fixed recovery CAS files must remain identical and match original ledger owner marker',()=>{
+ const names=['ledger','owner','marker','backlog','snapshot','protection','writer'];
+ const original=Object.fromEntries(names.map((k,i)=>[k,Buffer.from(k+'-'+i)]));
+ const next=Object.fromEntries(names.map(k=>[k,Buffer.from(original[k])]));
+ assert.equal(verifyInstalledRecoveryCasSnapshot(original,next,{
+  ledger:original.ledger,owner:original.owner,marker:original.marker}),true);
+ for(const name of names){
+  const changed={...next,[name]:Buffer.from('tampered')};
+  assert.equal(verifyInstalledRecoveryCasSnapshot(original,changed),false,name);
+  const absent={...next};delete absent[name];
+  assert.equal(verifyInstalledRecoveryCasSnapshot(original,absent),false,name+' missing');
+ }
+ assert.equal(verifyInstalledRecoveryCasSnapshot(original,next,{
+  ledger:Buffer.from('wrong'),owner:original.owner,marker:original.marker}),false);
+ assert.equal(verifyInstalledRecoveryCasSnapshot(original,null),false);
 });
