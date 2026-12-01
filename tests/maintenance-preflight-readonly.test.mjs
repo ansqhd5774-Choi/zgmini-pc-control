@@ -643,7 +643,7 @@ test('historical public A approvals retain exact approved Git bytes',async t=>{
   const prepared=prepareApprovedControllerEvidence({sourceSha,mainSha,git,pr});
   assert.equal(prepared.executionAuthorized,false);
   assert.equal(prepared.operationalWrites,0);
-  assert.deepEqual(decodeControllerProofEvidence({bytes:prepared.bytes,expectedSha256:prepared.sha256,expectedSourceSha:sourceSha}),result);
+  assert.deepEqual(decodeControllerProofEvidence({bytes:prepared.bytes,expectedSha256:prepared.sha256,expectedSourceSha:sourceSha}),{...result,proof:{...result.proof,files:{...result.proof.files}}});
   assert.throws(()=>prepareApprovedControllerEvidence({sourceSha,mainSha,git,pr:{...pr,merged:false}}),/SELECTIVE_APPROVAL_PROOF/);
   t.diagnostic('verified '+sourceSha+' tree files='+Object.keys(result.proof.files).length+' approved changes='+manifest.allowFiles.length);
  });
