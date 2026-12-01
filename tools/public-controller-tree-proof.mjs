@@ -186,3 +186,39 @@ export function verifyInstalledControllerProof({root,proof}={}){
  if(!hostBytes.equals(read('host.json',131072)))throw Error('INSTALLED_PROOF_HOST_CHANGED');
  return {sourceSha:proof.sourceSha,filesVerified:keys.length,executionAuthorized:false,operationalWrites:0};
 }
+
+/** Serialize verified source evidence for the existing maintenance transaction.
+ * The digest must be retained by an independently trusted publisher; a digest
+ * supplied alongside the envelope by the installed Controller is not trust.
+ */
+export function encodeControllerProofEvidence(result){
+ const {proof,mainSha,approvalMergeSha}=result??{};
+ if(![proof?.sourceSha,mainSha,approvalMergeSha].every(x=>typeof x==='string'&&sha40.test(x))||
+    result.executionAuthorized!==false||!proof.files||typeof proof.files!=='object'||Array.isArray(proof.files))
+  throw Error('CONTROLLER_EVIDENCE_INPUT');
+ const keys=Object.keys(proof.files).sort();
+ if(keys.length>256||deployableControllerTreePaths(keys).length!==keys.length||
+    !INSTALLABLE_FILES.every(k=>Object.hasOwn(proof.files,k))||
+    !keys.every(k=>typeof proof.files[k]==='string'&&sha256.test(proof.files[k])))
+  throw Error('CONTROLLER_EVIDENCE_INVENTORY');
+ const bytes=Buffer.from(JSON.stringify({schema:'ZGMINI_PUBLIC_CONTROLLER_SOURCE_PROOF_V1',
+  sourceSha:proof.sourceSha,mainSha,approvalMergeSha,files:Object.fromEntries(keys.map(k=>[k,proof.files[k]]))})+'\n');
+ return {bytes,sha256:digest(bytes)};
+}
+
+/** Decode only against a digest and identity already authenticated outside the
+ * installed Controller. This is transport validation, not a trust publisher.
+ */
+export function decodeControllerProofEvidence({bytes,expectedSha256,expectedSourceSha}={}){
+ if(!Buffer.isBuffer(bytes)||bytes.length<2||bytes.length>131072||
+    typeof expectedSha256!=='string'||!sha256.test(expectedSha256)||
+    typeof expectedSourceSha!=='string'||!sha40.test(expectedSourceSha)||
+    digest(bytes)!==expectedSha256)throw Error('CONTROLLER_EVIDENCE_DIGEST');
+ const e=JSON.parse(bytes.toString('utf8'));
+ if(e?.schema!=='ZGMINI_PUBLIC_CONTROLLER_SOURCE_PROOF_V1'||e.sourceSha!==expectedSourceSha)
+  throw Error('CONTROLLER_EVIDENCE_IDENTITY');
+ const result={proof:{sourceSha:e.sourceSha,files:e.files},mainSha:e.mainSha,
+  approvalMergeSha:e.approvalMergeSha,executionAuthorized:false};
+ if(!encodeControllerProofEvidence(result).bytes.equals(bytes))throw Error('CONTROLLER_EVIDENCE_CANONICAL');
+ return result;
+}
