@@ -73,3 +73,5 @@
 - #5087 CI 3/3 PASS (46562741461, 46562741466, 46562741477), Main squash 30f570478f24d62f68249411832f4de2012c66c6. SOURCE_MERGED_NOT_INSTALLED. 운영 preimage와 정확한 갱신 경로 확인 필요; #5075 재실행 없음.
 
 - 설치 경로 정정: #5072 승인 b70a400a-0d50-4fb9-9ec1-f01b6e00406a.json은 16개 운영 모듈 및 29개 소스 검증 파일이며 UPGRADE_16_TO_16_WRITER_A 사용. 기존 설치기 재사용 가능. 현재 운영 preimage 미회수, 기존 소비된 승인 재사용 금지. 운영 적용 미완료.
+
+- 독립 A급 writer-bundle-refresh-preimage-readonly 조회 요청 https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5091 생성. 기존 관측 manifest pin 04b9657c... 사용(현재 일치 여부 미확인). remote refresh binding은 순수 검증이며 실제 apply 연결 미확인. 운영 변경 없음; 응답 확인 후 갱신 경로 결정.
