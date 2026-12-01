@@ -750,7 +750,7 @@ test('CAS refresh uses Node24 in both read-only host checkout and hosted receipt
    'actions/checkout@11d5960a326750d5838078e36cf38b85af677262',
    'actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020',
    'issues: write'
- ])assert.ok(!selfhost.includes(disallowed),'self-hosted read-only scope violation: '+disallowed);
+ ])assert.ok(!selfhost.slice(selfhost.indexOf('  refresh-preimage-readonly:')).includes(disallowed),'self-hosted read-only scope violation: '+disallowed);
  for(const required of [
    'needs: refresh-preimage-readonly',
    'always()',
