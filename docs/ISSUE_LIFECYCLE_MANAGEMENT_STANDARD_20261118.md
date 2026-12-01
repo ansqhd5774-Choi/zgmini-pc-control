@@ -24,6 +24,12 @@
 
 보고는 **담당자 작업 상태**와 **지원자의 장애 개선 상태**를 분리한다. 담당자의 PR/Issue 해결 실적을 지원자 성과로 합산하지 않는다. 지원자에게 허용된 독립 공통 개선이 완료되더라도 담당자의 개별 실제 기능·설치·종결까지 자동 완료로 주장하지 않는다.
 
+### 1-2. 오래된 전용 브랜치와 최신 Main의 실제 소스 구분 — 2026-12-02
+
+업무 시작 시 최신 `main`의 공통 운영 정책(단일 PC·독립 Controller/Watchdog·위험도 기반 Owner 승인)을 우선 적용한다. 전용 브랜치의 역사적 두 물리 PC·추가 승인 관련 내용은 현행 운영 조건을 되돌리는 근거가 아니다. 인증·정확 승인 효과·CAS·Claim·백업·복구는 계속 유지한다.
+
+**사례:** 이번 파일 실측에서 `controller/pc-source-origin-readonly.mjs`, `shared-resource/lifecycle.mjs`, `tests/pc-source-origin-readonly.test.mjs`는 Main과 동일 blob SHA이므로 재이식 불필요. 반면 `agent-handoff/pc-result-to-incident.mjs`, `tests/agent-handoff-pc-resource-wait.test.mjs`는 Main에 더 최신 보완이 존재한다. 오래된 브랜치를 통째로 병합하면 500건 인벤토리 제한, `core-status` timeout 공통 Controller 분류 누락, Employment R6 안전대기 및 #2307 원본 회귀 근거 누락을 되살릴 수 있다. Main의 650-Issue 인벤토리·core-status 분류·R6 memory guard·원본 검증 테스트를 보호하면서 **업무 담당자가** 필요한 미반영 변경만 별도 최소 PR로 이관한다. 브랜치 뒤처짐 수치만으로 실제 장애를 선언하지 않으며 전체 동기화를 작업 시작 Gate로 요구하지 않는다.
+
 ## 2. 최종 목표
 
 **실제 요청 문제의 해결**이 우선이다. 이슈 수 축소·PR 닫기·접수·분류·댓글·계획·테스트 통과만으로 완료하지 않는다. 운영 복구 요청은 실제 복구까지, 설치 요청은 실제 설치 및 사후 검사까지 진행한다. 이미 검증된 성공은 이력을 재사용하고 재실행하지 않는다.
