@@ -12,7 +12,7 @@ export function validateRemoteRefreshBinding({request,approval,runnerName,source
  !/^zgmini-pc-0[1-6]$/.test(runnerName??'')||request.runnerName!==runnerName||
  approval.schema!=='ZGMINI_INDEPENDENT_CAS_INSTALL_V1'||approval.approved!==true||
  approval.scope!=='OPERATOR_WATCHDOG_CAS_READONLY_WITH_ONE_GUARDIAN_ROTATION'||
- approval.mode!=='UPGRADE_16_TO_16_WRITER_A'||
+ approval.mode!=='UPGRADE_16_TO_19_CAS_WITH_WRITER_A'||
  approval.requestId!==request.requestId||approval.sourceSha!==sourceSha||
  approval.expectedRunnerName!==runnerName||
  !digest.test(approval.preimageManifestSha256??'')||
