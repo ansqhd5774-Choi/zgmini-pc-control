@@ -2,7 +2,7 @@ import {createHash} from 'node:crypto';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {verifiedCompletedReadback,classifyIndependentReceiptReview,auditOpenLifecycle,classifyPullRequest,maintainPullRequest,closeVerifiedDiagnostic,runDiagnosticLifecycle,REPO} from '../tools/development-lifecycle.mjs';
+import {classifyPcReceiptReview,verifiedCompletedReadback,classifyIndependentReceiptReview,auditOpenLifecycle,classifyPullRequest,maintainPullRequest,closeVerifiedDiagnostic,runDiagnosticLifecycle,REPO} from '../tools/development-lifecycle.mjs';
 const repo={id:1442936296,full_name:REPO,owner:{id:327938088}};
 const pr=()=>({state:'open',user:{id:327938088},draft:false,mergeable:true,
  base:{ref:'main',sha:'a'.repeat(40),repo},head:{ref:'codex/work',sha:'b'.repeat(40),repo}});
@@ -240,4 +240,35 @@ test('diagnostic closure does not report completion or repeat PATCH after change
   });
   assert.equal(out.closed,false);assert.equal(out.reason,'CLOSE_OUTCOME_UNKNOWN_NO_RETRY');assert.equal(writes,1);
  }
+});
+
+test('PC advisory receipt review distinguishes observations, unknown, summary and duplicates',()=>{
+ const issue=title=>({number:5329,title,user:{id:327938088,login:'ansqhd5774-Choi'}});
+ const bot=body=>({user:{id:41898282,login:'github-actions[bot]'},body});
+ const process=bot('<!-- zgmini-pc-process:46757267356:operating -->\nProcess inventory operating: STATE_UNKNOWN / INDEPENDENT_5188_POLICY_DENIAL_UNVERIFIED; exact result pair results/pc-process-inventory-46757267356-1-operating.json and results/pc-process-inventory-46757267356-1-operating.txt verified; operationalWrites=0; retries=0.');
+ const host=bot('<!-- zgmini-pc-inventory:46744654698:operating -->\nREADONLY HOST INVENTORY operating: PASS / READONLY_HOST_INVENTORY_COLLECTED; verified results/pc-host-inventory-46744654698-1-operating.json and results/pc-host-inventory-46744654698-1-operating.txt; operationalWrites=0; retries=0.');
+ const job=bot('<!-- zgmini-pc-result:46712858152:1:3 -->\n**PASS — PUBLIC_RESULT_CODE_REDACTED**\n\n**전송 범위: SUMMARY_ONLY — 파일별 목록은 PC 원장에만 보존.**');
+ for(const [title,c,state] of [['pc-process-inventory-readonly',process,'PUBLIC_STATE_UNKNOWN'],['pc-host-inventory-readonly',host,'PUBLIC_PASS'],['pc-job',job,'PUBLIC_SUMMARY_ONLY']]){
+  const out=classifyPcReceiptReview(issue(title),[c]);
+  assert.equal(out.receiptState,state);
+  assert.equal(out.completion,'NOT_ASSESSED');assert.equal(out.executionAuthorized,false);assert.equal(out.closeAuthorized,false);
+  assert.equal(classifyPcReceiptReview(issue(title),[c,c]).receiptState,'MULTIPLE_RECEIPTS_REVIEW');
+  assert.equal(classifyPcReceiptReview(issue(title),[{...c,user:{id:1,login:'foreign'}}]).receiptState,'NO_MATCHING_PUBLIC_RECEIPT');
+  assert.equal(classifyPcReceiptReview(issue(title),null).receiptState,'COMMENT_INVENTORY_UNVERIFIED');
+ }
+});
+test('audit integrates PC public review without writing',async()=>{
+ const issue={number:5329,title:'pc-process-inventory-readonly',user:{id:327938088,login:'ansqhd5774-Choi'},body:JSON.stringify({schema:'ZGMINI_PC_PROCESS_INVENTORY_REQUEST_V1',requestId:'fixture',operation:'process-inventory-readonly'})};
+ const api=async(route,method='GET')=>{
+  assert.equal(method,'GET');
+  if(route.startsWith('issues?'))return [issue];
+  if(route.startsWith('pulls?'))return [];
+  if(route.startsWith('issues/5329/comments?'))return [{user:{id:41898282,login:'github-actions[bot]'},body:'<!-- zgmini-pc-process:46757267356:operating -->\nProcess inventory operating: STATE_UNKNOWN / INDEPENDENT_5188_POLICY_DENIAL_UNVERIFIED; exact result pair unavailable in this fixture.'}];
+  throw Error('unexpected route '+route);
+ };
+ const out=await auditOpenLifecycle(api);
+ assert.equal(out.issues[0].receiptState,'PUBLIC_STATE_UNKNOWN');
+ assert.equal(out.issues[0].reviewReason,'RECONCILE_ORIGINAL_LEDGER_NO_REPLAY');
+ assert.equal(out.operationalCompletionVerified,false);
+ assert.equal(out.issues[0].closeAuthorized,false);
 });
