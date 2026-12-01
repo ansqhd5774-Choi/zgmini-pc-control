@@ -29,3 +29,17 @@ PASS/PROCESS_INVENTORY_COLLECTED는 **한 시점에 프로세스 정보를 수�
 운영 PC의 기존 `pc-process-inventory-readonly` Issue 계약에 `"probe":"w06-cnn-task-cadence-readonly"` 하나만 추가한 별도 단회 A를 사용한다. `role=operating`만 허용하고 Task 이름·경로·명령어를 요청에서 입력받지 않는다. 기존 Workflow와 Runner만 사용하며 Windows Task/주기/액션을 변경하지 않는다.
 
 `Get-ScheduledTask`와 `Get-ScheduledTaskInfo`로 이름이 ZGMINI로 시작하는 최대 48개 Task의 Enabled/State, trigger 개수와 반복 초, 실행 파일의 범주, 액션 인수에 `local-cycle.mjs --cnn-minute` 두 리터럴이 존재하는지, 최근/다음 실행시각 및 종료 코드를 조회한다. 전체 인수·경로·XML·환경변수·계정·공급자 정보는 출력하지 않는다. 간접 VBS/CMD 호출의 내부 실행 경로는 이 조회로 확정되지 않는다. 간격 60초와 인수 리터럴 확인은 **실제 60초 자연 실행, 성공적인 HTTP·SQLite·D1 게시 증거가 아니다**. 불명확한 trigger/Task 정보는 PARTIAL/STATE_UNKNOWN으로 유지한다. 승인 없는 신규 Task·기존 Task 변경·공급자 호출·DB/D1 쓰기는 0건.
+
+## W05 #2821 과거 복구 CAS 및 Checkout 해시 — 별도 선택형 probe
+
+일반 프로세스 인벤토리에서는 과거 #2821의 고정 Ledger/Owner/Recovery marker/Host/백업 스냅샷과 로컬 Checkout 5개 소스 해시를 읽지 않는다. 일반 인벤토리는 현재 maintenance 및 Lease 상태를 계속 관찰한다. 과거 #2821의 상세 증거가 실제로 필요할 때만 운영 PC에서 다음 고정 probe를 별도 요청한다.
+
+```json
+{"schema":"ZGMINI_PC_PROCESS_INVENTORY_REQUEST_V1","operation":"process-inventory-readonly","requestId":"<FRESH_UUID>","role":"operating","probe":"w05-2821-recovery-cas-readonly"}
+```
+
+이 probe는 고정된 #2821 CAS와 승인 파일 및 5개 Checkout 소스의 SHA-256을 읽기 전용으로 확인한다. 활성 `controller-install` 복구 Lease가 확인되지 않으면 CAS는 `STATE_UNKNOWN`으로 종료한다. 일반 인벤토리에서는 이 과거 증거를 자동 재수집하지 않는다. 복구 실행·Lease 해제·파일 변경 권한은 없다.
+
+## C3160 Snapshot 이중 읽기 — 유지 사유
+
+`c3160-rollback-cas-readonly`는 별도 명시 요청에서만 실행되며 일반 인벤토리 경로에 포함되지 않는다. Snapshot 및 현재 파일의 두 번 읽기는 각 읽기 바이트가 같은지 확인하는 변경 감지(CAS)다. 이를 제거하면 읽기 도중 파일 변경을 탐지하지 못하므로 현재 유지한다. 이 코드는 파일을 두 번 읽지만 SHA-256은 검증된 첫 번째 바이트에 대해 한 번만 계산한다. 따라서 이중 해시가 아니라 안정성 확인을 위한 이중 읽기다.
