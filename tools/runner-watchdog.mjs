@@ -967,6 +967,7 @@ let independentCasPolling=false;
      requestResults:result.results.map(x=>({issueNumber:x.issueNumber??null,
       status:x.status,code:x.code??null,requestId:x.requestId??null})),
      rejectedRequests:result.rejected??[],
+     counts:result.counts??null,
      publications:result.publications??[],
      incidents:result.incidents??[]
     }:{})
