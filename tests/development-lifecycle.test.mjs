@@ -133,3 +133,19 @@ test('foreign diagnostic marker is ignored but a missing authenticated receipt i
   else{assert.equal(out.results[0].closed,true);assert.equal(fixture.writes(),1);}
  }
 });
+
+test('unknown merge metadata and confirmed conflict are never reported green',()=>{
+ const green=[{status:'completed',conclusion:'success'}];
+ for(const behind of [0,2]){
+  assert.equal(classifyPullRequest({...pr(),mergeable:null},{behind_by:behind},green).reason,'MERGE_METADATA_PENDING_RECONCILE');
+  assert.equal(classifyPullRequest({...pr(),mergeable:false},{behind_by:behind},green).reason,'CONFLICT_FILES_NEED_RESOLUTION');
+ }
+});
+test('skipped or neutral checks alone are not successful CI evidence',()=>{
+ for(const conclusion of ['neutral','skipped']){
+  const checks=[{status:'completed',conclusion}];
+  assert.equal(classifyPullRequest(pr(),{behind_by:0},checks).reason,'CHECKS_REQUIRE_ATTENTION');
+  assert.equal(classifyPullRequest({...pr(),draft:true},{behind_by:0},checks).reason,'DRAFT_KEEP');
+  assert.equal(classifyPullRequest(pr(),{behind_by:0},[...checks,{status:'completed',conclusion:'success'}]).reason,'CHECKS_PASS');
+ }
+});
