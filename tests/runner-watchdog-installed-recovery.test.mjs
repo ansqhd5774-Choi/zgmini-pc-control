@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -48,7 +49,6 @@ test('only full archive/readback report is terminal success',()=>{
 });
 
 test('archive completion requires the exact request, target, immutable history and both original bytes',()=>{
- const {createHash}=await import('node:crypto');
  const ownerBytes=Buffer.from('exact owner bytes'),markerBytes=Buffer.from('exact recovery marker bytes');
  const approval={casDigests:{
   ownerSha256:createHash('sha256').update(ownerBytes).digest('hex'),
