@@ -799,3 +799,34 @@ test('R54 raw evidence preserves two exact Node24 checkout refs and private read
   for(const forbidden of ['workflow_dispatch:', 'pull_request:', 'schedule:', 'github.event.repository.private == false'])
     assert.ok(!yml.includes(forbidden), 'R54 evidence private-only or issue-only restriction changed: '+forbidden);
 });
+
+test('CNN Sidecar B keeps private exact-source preflight and one-file CAS on two Node24 checkouts',()=>{
+ const yml=read('cnn-sidecar-b-once.yml');
+ assert.equal(yml.split('actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1').length-1,2);
+ assert.ok(!yml.includes('actions/checkout@11d5960a326750d5838078e36cf38b85af677262'));
+ for(const required of [
+   'types: [opened]',
+   "github.event.repository.private == true",
+   "github.event.action == 'opened'",
+   "github.actor == 'ansqhd5774-Choi'",
+   "github.event.sender.login == 'ansqhd5774-Choi'",
+   "github.event.issue.user.login == 'ansqhd5774-Choi'",
+   "github.event.issue.title == 'cnn-sidecar-onefile-b-install'",
+   "contains(github.event.issue.labels.*.name, 'pc-writer-b-install')",
+   'github.run_attempt == 1',
+   'group: zgmini-writer-source-b-one-at-a-time',
+   'cancel-in-progress: false',
+   'runs-on: [self-hosted, Windows, X64, zgmini-pc-control]',
+   'ref: ${{ github.sha }}',
+   'fetch-depth: 0',
+   'ref: ${{ steps.approval.outputs.candidateSourceSha }}',
+   "if: steps.approval.outcome == 'success'",
+   "if: steps.candidate.outcome == 'success'",
+   'sidecar-b\\preflight.mjs',
+   'sidecar-b\\entry.mjs',
+   'sidecar-b\\report.mjs',
+ ]) assert.ok(yml.includes(required),'CNN Sidecar source/effect guard missing: '+required);
+ assert.equal(yml.split('persist-credentials: false').length-1,2);
+ for(const forbidden of ['workflow_dispatch:','pull_request:','schedule:','github.event.repository.private == false'])
+   assert.ok(!yml.includes(forbidden),'Private one-shot trigger widened: '+forbidden);
+});
