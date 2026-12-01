@@ -1,3 +1,4 @@
+import './public-controller-tree-readonly.test.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -328,7 +329,14 @@ test('installed Public A Controller must pass immutable host gate before old PC 
  const gate=publicA.match(/- name: Verify pinned installed Public A Controller before all host actions\n\s+id: installed_controller\n\s+run: >-\n\s+"E:\\ZGmini\\runtime\\node\.exe" -e "([^"\n]+)"/);
  assert.ok(gate,'one fixed installed-file preflight must precede every host action');
  const script=gate[1];
- assert.doesNotMatch(script,/fetch\(|https?:|process\.env|spawn|execFile|writeFile|unlink|rename/);
+ assert.doesNotMatch(script,/spawn|execFile|writeFile|unlink|rename/);
+ assert.match(script,/method:'GET',redirect:'error'/);
+ assert.match(script,/https:\/\/api\.github\.com\/repos\/ansqhd5774-Choi\/zgmini-pc-control\//);
+ assert.match(script,/git\/blobs\/[a-f0-9]{40}/);
+ assert.match(script,/PUBLIC_TREE_VERIFIER_INVALID/);
+ assert.ok(script.indexOf('PUBLIC_TREE_VERIFIER_INVALID')<script.indexOf("await import('data:"),'downloaded verifier is hash checked before import');
+ assert.ok(script.length<7800,'fixed command fits Windows cmd limit');
+ assert.doesNotMatch(script,/Object\.(?:entries|values)\(process\.env|console\.log\(token/);
  assert.match(script,/h\.controllerSourceSha!==/);
  assert.match(script,/lstatSync/);
  assert.match(script,/createHash\('sha256'\)/);

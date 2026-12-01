@@ -1,5 +1,7 @@
 # 승인된 PC Controller 자동 갱신 — 독립 유지보수기
 
+**운영 해결 요청의 종료 조건:** 복구·실행기 결함 개선이 목표라면 실제 독립 진단, 필요한 최소 구현, 기존 B 경로의 운영 반영, 실패 경로의 결과 확인까지 수행한다. 소스 전용 사례의 미설치 기록을 현재 운영 작업의 중단 규칙으로 적용하지 않는다. 현재 기능 결함을 고치는 갱신과 무관한 정상본 재설치를 구분한다. [공통 실행 기준](operations/controller-operation-runbook.md#복구장애-개선은-실제-실행-결과까지-이어간다).
+
 **현행 진입점:** [Controller 운영·갱신 재사용 절차](operations/controller-operation-runbook.md) 및 [Owner 승인 면제 정책](operations/owner-approval-policy.md). 단일 PC·독립 A/B/C 경로와 기존 Manifest/요청 도구를 재사용한다. 아래 날짜별 기록의 이전 설치 세대·Private-only·추가 승인 조건은 현재 실행 계약과 충돌하면 역사 기록으로 해석한다. **일반 B급 작업에 별도 Owner 승인·승인 PR을 요구하지 않는다.** 아래의 과거 `승인 manifest`·`승인 PR` 표기는 현행에는 정확한 설치 실행 명세·소스 출처·해시·CAS·복구 검증을 뜻하며 인간 승인 추가 의무를 뜻하지 않는다. [PR #5234 적용 사례](operations/owner-approval-pr5234-case.md)를 확인한다.
 
 ## 2026-11-23 정상 실행 보존과 준비 실패 격리
