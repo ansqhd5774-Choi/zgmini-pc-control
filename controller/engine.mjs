@@ -59,7 +59,7 @@ export async function executeJob(raw,{root,policy,host,seat,runId,attempt=1,quer
     ...(fixture&&typeof fixtureFreeMiB==='function'?{readFreeMiB:fixtureFreeMiB}:{})});
    if(!report.memoryAdmission.admitted){
     Object.assign(report,{status:'BLOCKED',code:'RESOURCE_WAIT_MEMORY',phase:'PREVALIDATION',failureOperation:'MEMORY_ADMISSION',
-     lastPass:'MEMORY_ADMISSION_SAMPLED',firstFail:'MEMORY_ADMISSION',next:'MEMORY_WAIT_EXPIRED_NEW_REQUEST_ONLY',
+     lastPass:'MEMORY_ADMISSION_SAMPLED',firstFail:'MEMORY_ADMISSION',next:'MEMORY_ADMISSION_REEVALUATE_SAME_REQUEST',
      nextAction:'RETRY_SAME_REQUEST_AFTER_RESOURCE_CHANGE',mutationStarted:false,operationalWrites:0,providerCalls:0,d1Writes:0,affectedScope:'OWN_REQUEST_ONLY'});
     report.finishedAt=new Date().toISOString();report.durationMs=Date.now()-start;
     writeJson(ledger,{payloadSha,report});return finalize();
@@ -81,7 +81,7 @@ export async function executeJob(raw,{root,policy,host,seat,runId,attempt=1,quer
     ...(fixture&&typeof fixtureFreeMiB==='function'?{readFreeMiB:fixtureFreeMiB}:{})});
    report.memoryAdmissionRecheck=recheck;
    if(!recheck.admitted){
-    Object.assign(report,{status:'BLOCKED',code:'RESOURCE_WAIT_MEMORY',phase:'PREVALIDATION',failureOperation:'MEMORY_ADMISSION',lastPass:'MEMORY_ADMISSION_SAMPLED',firstFail:'MEMORY_ADMISSION',next:'MEMORY_WAIT_EXPIRED_NEW_REQUEST_ONLY',nextAction:'RETRY_SAME_REQUEST_AFTER_RESOURCE_CHANGE',mutationStarted:false,operationalWrites:0,providerCalls:0,d1Writes:0,affectedScope:'OWN_REQUEST_ONLY'});
+    Object.assign(report,{status:'BLOCKED',code:'RESOURCE_WAIT_MEMORY',phase:'PREVALIDATION',failureOperation:'MEMORY_ADMISSION',lastPass:'MEMORY_ADMISSION_SAMPLED',firstFail:'MEMORY_ADMISSION',next:'MEMORY_ADMISSION_REEVALUATE_SAME_REQUEST',nextAction:'RETRY_SAME_REQUEST_AFTER_RESOURCE_CHANGE',mutationStarted:false,operationalWrites:0,providerCalls:0,d1Writes:0,affectedScope:'OWN_REQUEST_ONLY'});
     report.finishedAt=new Date().toISOString();report.durationMs=Date.now()-start;
     writeJson(ledger,{payloadSha,report});return finalize();
    }
