@@ -49,5 +49,5 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          node --test --test-concurrency=1 tests/pc-host-inventory-readonly.test.mjs tests/pc-volume-identity-readonly.test.mjs tests/pc-winpe-vm-firmware-readonly.test.mjs
+          node --test --test-concurrency=1 tests/pc-host-inventory-readonly.test.mjs tests/pc-volume-identity-readonly.test.mjs tests/pc-winpe-vm-firmware-readonly.test.mjs tests/pc-host-inventory-public-source-ci.test.mjs
           if ($LASTEXITCODE -ne 0) { throw 'PC Host Inventory source tests failed' }
