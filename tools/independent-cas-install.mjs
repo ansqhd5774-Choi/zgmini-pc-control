@@ -358,9 +358,9 @@ export function validateRefreshPreflightEvent({event,env}={}){
 }
 export function validateInstallApproval(a){
  need(a?.schema==='ZGMINI_INDEPENDENT_CAS_INSTALL_V1'&&a.approved===true&&a.scope===(independentControllerEnabled(a)?'OPERATOR_WATCHDOG_ABC_WITH_ONE_GUARDIAN_ROTATION':'OPERATOR_WATCHDOG_CAS_READONLY_WITH_ONE_GUARDIAN_ROTATION'),'INSTALL_APPROVAL_REQUIRED');
- need(a.mode===undefined||['UPGRADE_10_TO_11','UPGRADE_11_TO_16_WRITER_A','UPGRADE_16_TO_19_CAS_WITH_WRITER_A'].includes(a.mode),'INSTALL_MODE_INVALID');
+ need(a.mode===undefined||['UPGRADE_10_TO_11','UPGRADE_11_TO_16_WRITER_A','UPGRADE_16_TO_16_WRITER_A','UPGRADE_16_TO_19_CAS_WITH_WRITER_A'].includes(a.mode),'INSTALL_MODE_INVALID');
  const prior=a.mode==='UPGRADE_11_TO_16_WRITER_A'?priorWriterCasFiles:
-  a.mode==='UPGRADE_16_TO_19_CAS_WITH_WRITER_A'?currentWriterCasFiles:legacyIndependentCasFiles;
+  ['UPGRADE_16_TO_16_WRITER_A','UPGRADE_16_TO_19_CAS_WITH_WRITER_A'].includes(a.mode)?currentWriterCasFiles:legacyIndependentCasFiles;
  need(/^[a-f0-9]{40}$/.test(a.sourceSha??'')&&/^[a-f0-9]{64}$/.test(a.preimageManifestSha256??'')&&/^[a-f0-9]{64}$/.test(a.preimageSourceSha256??'')&&/^[a-f0-9]{64}$/.test(a.receiptPathAclSha256??''),'INSTALL_APPROVAL_INVALID');
  need(/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(a.requestId??''),'INSTALL_REQUEST_INVALID');
  if(a.mode!==undefined){
@@ -446,7 +446,7 @@ export async function main(args=process.argv.slice(2),candidateEvidence={}){
  const liveExternalRuntimePins=readExternalRuntimeManifestPins();
  if(Object.hasOwn(a,'independentControllerPolicy'))need(JSON.stringify(liveExternalRuntimePins)===JSON.stringify(a.externalRuntimeManifestPins),'INSTALL_EXTERNAL_RUNTIME_PREIMAGE_MISMATCH');
  const upgrading=a.mode!==undefined,writer=a.mode==='UPGRADE_11_TO_16_WRITER_A',
-  writerRefresh=a.mode==='UPGRADE_16_TO_19_CAS_WITH_WRITER_A';
+  writerRefresh=['UPGRADE_16_TO_16_WRITER_A','UPGRADE_16_TO_19_CAS_WITH_WRITER_A'].includes(a.mode);
  need(!upgrading||writer||writerRefresh||independentCasFiles.length===11,'INSTALL_RETIRED_UPGRADE_SOURCE');
  const prior=writerRefresh?currentWriterCasFiles:writer?priorWriterCasFiles:legacyIndependentCasFiles;
  const upgradePreimage=upgrading?readInstalledBundlePreimage(before.m,prior):null;
