@@ -36,11 +36,14 @@ export async function reportUnstartedWP06Inventory({event,api}){
   return ignored('OBSERVATION_MAY_HAVE_EXECUTED');
  // A workflow_run payload has no issue number: recover exactly from the
  // verified run's original issues event, not from guessed recent issue IDs.
- const eventFile=await api('actions/runs/'+r.id+'/attempts/1');
- const observedIssueNumber=eventFile.display_title?.match(/^pc-process-inventory-readonly #([1-9]\d+)$/)?.[1]??null;
- // GitHub's workflow display title is often just the issue title, so the
- // explicit fixed WP06 request ID remains the stronger attribution.
- const issue=await api('issues/5298');
+ const issueMatch=String(current.display_title||'').match(/^ZGMINI Operating Process Inventory issue #([1-9]\d{0,8})$/);
+ // Legacy #5298 predates the run-name addition. Its original ID and source
+ // commit are pinned; never infer legacy attribution by nearby timestamps.
+ const legacy=current.id===46734900640&&
+  current.head_sha==='9bad7cf147ff47dc7e188c9daeee6507c55f2e99';
+ const issueNumber=issueMatch?Number(issueMatch[1]):legacy?5298:null;
+ if(issueNumber!==5298)return ignored('RUN_ISSUE_NUMBER_UNVERIFIED');
+ const issue=await api('issues/'+issueNumber);
  if(issue?.number!==5298||issue?.state!=='open'||issue?.title!=='pc-process-inventory-readonly'||
     issue?.user?.id!==OWNER||issue.pull_request)return ignored('ISSUE_IDENTITY_UNVERIFIED');
  let request;
@@ -52,28 +55,28 @@ export async function reportUnstartedWP06Inventory({event,api}){
  if(!r.created_at||!issue.created_at||
     Math.abs(Date.parse(r.created_at)-Date.parse(issue.created_at))>180000)
   return ignored('ORIGINAL_EVENT_TIME_UNVERIFIED');
- const mark='<!-- '+MARKER+':'+r.id+':1:5298 -->';
+ const mark='<!-- '+MARKER+':'+r.id+':1:'+issueNumber+' -->';
  let found=false,end=false;
  for(let page=1;page<=20;page++){
-  const history=await api('issues/5298/comments?per_page=100&page='+page);
+  const history=await api('issues/'+issueNumber+'/comments?per_page=100&page='+page);
   if(!Array.isArray(history))return ignored('COMMENT_HISTORY_UNVERIFIED');
   if(history.some(c=>c.user?.id===BOT&&c.body?.startsWith(mark)))found=true;
   if(history.length<100){end=true;break;}
  }
  if(!end)return ignored('COMMENT_HISTORY_INCOMPLETE');
- if(found)return {state:'REUSED',issueNumber:5298};
+ if(found)return {state:'REUSED',issueNumber};
  const message=mark+'\n'+
   '**BLOCKED — PROCESS_INVENTORY_OBSERVATION_NOT_STARTED**\n\n'+
-  'Exact Owner issue #5298 read-only WP06 inventory run '+r.id+
+  'Exact Owner issue #'+issueNumber+' read-only WP06 inventory run '+r.id+
   ' (attempt 1) failed before the Controller observation step started. '+
   'The original backup-byte observation and sanitized result upload are not verified. '+
   'Runner/checkout interruption reason is UNKNOWN because the job logs are unavailable. '+
   'Do not treat this as backup PASS, recovery authorization, or a completed postcheck. '+
   'No Controller/B execution or lease changes were requested.';
- const posted=await api('issues/5298/comments',{method:'POST',body:{body:message}});
- if(!Number.isSafeInteger(posted?.id))return {state:'UNKNOWN_NO_RETRY',issueNumber:5298};
+ const posted=await api('issues/'+issueNumber+'/comments',{method:'POST',body:{body:message}});
+ if(!Number.isSafeInteger(posted?.id))return {state:'UNKNOWN_NO_RETRY',issueNumber};
  const readback=await api('issues/comments/'+posted.id);
- return {state:readback?.user?.id===BOT&&readback?.body===message?'RECORDED':'UNKNOWN_NO_RETRY',issueNumber:5298};
+ return {state:readback?.user?.id===BOT&&readback?.body===message?'RECORDED':'UNKNOWN_NO_RETRY',issueNumber};
 }
 async function github(route,{method='GET',body}={}){
  const token=process.env.GITHUB_TOKEN;
