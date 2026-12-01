@@ -4133,3 +4133,9 @@ test('shared recovery preserves legacy inactive and missing-file responses',asyn
   assert.deepEqual(actual.c1841RecoveryCheckpoint,m.inspect1841LeaseCorrelation(deps));
  }
 });
+
+test('full maintenance remote status is explicit and operating-only',()=>{
+ const e=event();const raw=JSON.parse(e.issue.body);raw.probe='maintenance-full-status-readonly';e.issue.body=JSON.stringify(raw);
+ assert.equal(authenticateProcess(e,env,'operating').maintenanceFullStatus,true);
+ assert.equal(authenticateProcess(event(),env,'operating').maintenanceFullStatus,undefined);
+});
