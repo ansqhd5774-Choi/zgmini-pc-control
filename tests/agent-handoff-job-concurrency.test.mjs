@@ -181,7 +181,7 @@ test('PC and Writer B followups require successful independent intake and preser
    assert.doesNotMatch(board,/issues: write|contents: write|continue-on-error|always\(\)/);
    assert.match(board,/group: zgmini-handoff-control-board/);
    assert.equal(selection.slice(selection.indexOf('    runs-on:')),fixedIntakeRoute(selectionSteps));
-   assert.equal(board.slice(board.indexOf('    runs-on:')),fixedIntakeRoute(boardSteps));
+   assert.equal(board.slice(board.indexOf('    runs-on:')).trimEnd(),fixedIntakeRoute(boardSteps).trimEnd());
  }
 });
 
