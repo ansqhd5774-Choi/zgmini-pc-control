@@ -343,7 +343,7 @@ test('read-only recovery fallback preserves the exact reporter schema and bounde
  assert.match(independentCasInstallSource,/supervisor:\{evidenceAvailable:false,runtimeState:'UNVERIFIED'/);
  assert.match(independentCasInstallSource,/supervisorVerified:false/);
  assert.match(maintenanceRecoverySource,/actualControllerSha:state\.actualSha\?\?null,observationCode:null/);
- assert.match(refreshReporterSource,/recovery\?\.observationCode===null/);
+ assert.match(refreshReporterSource,/recovery\.observationCode===null/);
 });
 
 test('active CAS transition marker diagnostics return only fixed safe identifiers',()=>{
@@ -454,7 +454,7 @@ test('read-only observation carries fixed #4938 recovery facts but never install
  const recovery={
   schema:'ZGMINI_INSTALLED_CONTROLLER_RECOVERY_READONLY_V1',requestId:id,issueNumber:4938,
   status:'COMPLETE',targetControllerSha:'0323d47515b6be1687f3b93084461bd095554320',
-  actualControllerSha:'0323d47515b6be1687f3b93084461bd095554320',
+  actualControllerSha:'0323d47515b6be1687f3b93084461bd095554320',observationCode:null,
   originalLedger:{sha256:sha,status:'RECOVERY_REQUIRED',code:'POSTCHECK_OUTCOME_UNKNOWN',
    firstFail:'POSTCHECK_PENDING',installedShaBefore:source,targetSha:'0323d47515b6be1687f3b93084461bd095554320',postIssueNumber:null},
   lease:{state:'HELD',ownerProcess:'DEAD',ownerSha256:sha,markerSha256:sha,ownerMarkerCorrelated:true},
