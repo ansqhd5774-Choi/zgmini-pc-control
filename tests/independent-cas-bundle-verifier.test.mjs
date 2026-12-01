@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
-import {independentCasFiles,independentCasOperationDependencies,inspectIndependentCasOperationDependencies,auditIndependentCasImportClosure,inspectIndependentCasStaticClosure,verifyIndependentCasBundle} from '../tools/independent-cas-bundle-verifier.mjs';
+import {independentCasFiles,independentCasOperationDependencies,independentCasSharedDependencies,independentCasExternalRuntimeDependencies,inspectIndependentCasOperationDependencies,auditIndependentCasImportClosure,inspectIndependentCasStaticClosure,verifyIndependentCasBundle} from '../tools/independent-cas-bundle-verifier.mjs';
 const hash=b=>createHash('sha256').update(b).digest('hex');
 function fixture(t){const root=fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()),'cas-bundle-'));t.after(()=>fs.rmSync(root,{recursive:true,force:true}));const files=[];for(const p of independentCasFiles){const target=path.join(root,p);fs.mkdirSync(path.dirname(target),{recursive:true});fs.writeFileSync(target,p);files.push({path:p,sha256:hash(p)});}const manifest={schema:'ZGMINI_INDEPENDENT_CAS_BUNDLE_V1',files};return {root,manifest,expectedManifestSha256:hash(JSON.stringify(manifest))};}
 test('exact bundle verifies',t=>assert.equal(verifyIndependentCasBundle(fixture(t)).status,'PASS'));
@@ -152,4 +152,29 @@ test('static closure diagnostic rejects an unregistered local import',()=>{
   readSource:()=> "import './unregistered.mjs';"});
  assert.equal(result.code,'STATIC_CLOSURE_UNREGISTERED_DEPENDENCY');
  assert.equal(result.executionAuthorized,false);
+});
+
+test('operation dependency inventory includes shared runtime and operation-specific files without authorizing partial verification',()=>{
+ for(const operation of Object.keys(independentCasOperationDependencies)){
+  const result=inspectIndependentCasOperationDependencies(operation);
+  assert.equal(result.status,'OBSERVED',operation);
+  assert.equal(result.code,'DEPENDENCY_INVENTORY_ONLY',operation);
+  assert.equal(result.executionAuthorized,false,operation);
+  assert.equal(result.fullBundleRequired,true,operation);
+  assert.deepEqual(result.sharedFiles,[...independentCasSharedDependencies],operation);
+  assert.deepEqual(result.operationFiles,[...independentCasOperationDependencies[operation]],operation);
+  assert.ok(result.files.every(file=>independentCasFiles.includes(file)),operation);
+  assert.ok(independentCasSharedDependencies.every(file=>result.files.includes(file)),operation);
+  assert.ok(independentCasOperationDependencies[operation].every(file=>result.files.includes(file)),operation);
+  assert.deepEqual(result.externalRuntimeFiles,[...independentCasExternalRuntimeDependencies],operation);
+ }
+});
+test('shared and operation-specific dependency inventory contains no duplicates or unpinned paths',()=>{
+ assert.equal(new Set(independentCasSharedDependencies).size,independentCasSharedDependencies.length);
+ assert.ok(independentCasSharedDependencies.every(file=>independentCasFiles.includes(file)));
+ for(const files of Object.values(independentCasOperationDependencies)){
+  assert.equal(new Set(files).size,files.length);
+  assert.ok(files.every(file=>independentCasFiles.includes(file)));
+ }
+ assert.equal(inspectIndependentCasOperationDependencies('unknown').executionAuthorized,false);
 });
