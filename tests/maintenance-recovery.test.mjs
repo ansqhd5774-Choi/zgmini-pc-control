@@ -1,5 +1,6 @@
 import './maintenance-completed-recovery-observation.test.mjs';
 import {installedRecoveryProofScopeMatches} from '../tools/maintenance-recovery.mjs';
+import {classifyInstalledRecoveryLineage} from '../tools/maintenance-recovery.mjs';
 import test from 'node:test';import assert from 'node:assert/strict';
 import fs from 'node:fs';import os from 'node:os';import path from 'node:path';
 import {createHash} from 'node:crypto';
@@ -442,4 +443,37 @@ test('untouched archive does not require current workflow activation',()=>{
   assert.equal(classifyRecovery({...state(),workflow}).status,'ABORT_UNTOUCHED_ELIGIBLE');
   assert.equal(classifyRecovery({...state(),workflow,ledger:{...state().ledger,workflowEnabled:false}}).status,'RECOVERY_REQUIRED');
  }
+});
+
+test('installed recovery lineage is eligible from original evidence without case-number registration',()=>{
+ const id='pc-update-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee',target='a'.repeat(40);
+ assert.equal(fixedInstalledRecoveryCase(id),null);
+ const input={requestId:id,originalPackage:{issue:{requestId:id},manifest:{targetSha:target}},
+  ledger:{requestId:id,issueNumber:99712,targetSha:target,status:'RECOVERY_REQUIRED',
+   phase:'RECOVERY_REQUIRED',firstFail:'POSTCHECK_PENDING',code:'POSTCHECK_OUTCOME_UNKNOWN'},
+  owner:{pid:12345,nonce:'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee',requestId:id},
+  marker:{requestOwnerPid:12345,nonce:'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee',requestId:id},
+  actualControllerSha:target,controllerBytesVerified:true,backupVerified:true,
+  protectedStateVerified:true,supervisorVerified:true,intakeVerified:true,
+  noConflictingLease:true,ownerAlive:false,casVerified:true};
+ const ok=classifyInstalledRecoveryLineage(input);
+ assert.equal(ok.status,'INSTALLED_RECONCILIATION_ELIGIBLE');
+ assert.deepEqual(ok.failed,[]);
+ assert.equal(ok.originalPostcheckVerified,false);
+ for(const change of [
+  {ownerAlive:true},{ownerAlive:null},{casVerified:false},
+  {requestId:'pc-update-ffffffff-bbbb-cccc-dddd-eeeeeeeeeeee'},
+  {marker:{...input.marker,nonce:'00000000-bbbb-cccc-dddd-eeeeeeeeeeee'}},
+  {backupVerified:false},{protectedStateVerified:false},
+  {supervisorVerified:false},{intakeVerified:false},{noConflictingLease:false},
+  {ledger:{...input.ledger,code:'POSTCHECK_PASS'}}
+ ]) {
+  const report=classifyInstalledRecoveryLineage({...input,...change});
+  assert.equal(report.status,'RECOVERY_REQUIRED');
+  assert.ok(report.failed.length>0);
+ }
+ const incomplete=classifyInstalledRecoveryLineage({...input,actualControllerSha:'b'.repeat(40)});
+ assert.equal(incomplete.status,'ROLLBACK_ASSESSMENT_REQUIRED');
+ assert.equal(incomplete.code,'CONTROLLER_TARGET_MISMATCH');
+ assert.equal(classifyInstalledRecoveryLineage({requestId:id}).status,'RECOVERY_REQUIRED');
 });
