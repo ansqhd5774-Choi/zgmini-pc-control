@@ -4155,3 +4155,11 @@ test('HTTP32 checkpoint evidence is explicit and operating-only',()=>{
  const h=event('handoff');const hr=JSON.parse(h.issue.body);hr.probe=raw.probe;h.issue.body=JSON.stringify(hr);
  assert.throws(()=>authenticateProcess(h,env,'handoff'),/REQUEST_SCOPE_INVALID/);
 });
+
+test('MarketParquet task inspection is explicit and operating-only',()=>{
+ const e=event('operating');const raw=JSON.parse(e.issue.body);raw.probe='marketparquet-task-source-readonly';e.issue.body=JSON.stringify(raw);
+ assert.equal(authenticateProcess(e,env,'operating').marketTaskReadonly,true);
+ assert.equal(authenticateProcess(event('operating'),env,'operating').marketTaskReadonly,undefined);
+ const h=event('handoff');const hr=JSON.parse(h.issue.body);hr.probe=raw.probe;h.issue.body=JSON.stringify(hr);
+ assert.throws(()=>authenticateProcess(h,env,'handoff'),/REQUEST_SCOPE_INVALID/);
+});
