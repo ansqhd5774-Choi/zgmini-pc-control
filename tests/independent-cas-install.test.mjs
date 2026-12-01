@@ -6,8 +6,7 @@ import {independentCasFiles} from '../tools/independent-cas-bundle-verifier.mjs'
 import {classifyPreflightOutcome,validateResult,postOnceOrReconcile} from '../tools/independent-cas-refresh-preflight-report.mjs';
 const good=()=>({schema:'ZGMINI_INDEPENDENT_CAS_INSTALL_V1',approved:true,scope:'OPERATOR_WATCHDOG_CAS_READONLY_WITH_ONE_GUARDIAN_ROTATION',sourceSha:'a'.repeat(40),preimageManifestSha256:'b'.repeat(64),preimageSourceSha256:'c'.repeat(64),receiptPathAclSha256:'d'.repeat(64),requestId:'12345678-1234-4234-8234-123456789abc',files:Object.fromEntries(installSourceFiles.map(p=>[p,'e'.repeat(64)]))});
 test('ready preimage digests reuse the exact manifest and Watchdog byte snapshots',()=>{
- const manifestBytes=Buffer.from('{"sha256":"placeholder"}
-');
+ const manifestBytes=Buffer.from('{"sha256":"placeholder"}\\n');
  const watchdogBytes=Buffer.from('watchdog-source');
  const manifest={sha256:digest(watchdogBytes)};
  const result=summarizeReadyPreimageDigests(manifestBytes,watchdogBytes,manifest);
@@ -279,7 +278,7 @@ test('receipt delivery uses event and preflight-result identity without duplicat
  assert.doesNotMatch(eventValidator,/GITHUB_WORKFLOW_REF|RUNNER_NAME|RUNNER_OS/);
  assert.match(resultValidator,/preflightRequestId!==request\.requestId/);
  assert.match(resultValidator,/preflightIssueNumber!==event\.issue\.number/);
- assert.ok(resultValidator.includes("result.expectedRunnerName!=='zgmini-pc-06'"));
+ assert.ok(resultValidator.includes("!/^zgmini-pc-0[1-6]$/.test(result.expectedRunnerName??'')"));
 });
 
 test('refresh preflight uses the operating Runner only for local reads and hosted reporting for GitHub work',()=>{
@@ -288,14 +287,14 @@ test('refresh preflight uses the operating Runner only for local reads and hoste
  assert.ok(preflightStart>=0&&hostedStart>preflightStart);
  const preflightJob=refreshWorkflowSource.slice(preflightStart,hostedStart);
  const hostedJob=refreshWorkflowSource.slice(hostedStart);
- assert.ok(preflightJob.includes('runs-on: [self-hosted, Windows, X64, zgmini-pc-control, zgmini-seat-06]'));
+ assert.ok(preflightJob.includes('runs-on: [self-hosted, Windows, X64, zgmini-pc-control]'));
  assert.match(preflightJob,/shell: powershell/);
  assert.ok(preflightJob.includes('$actualHost = [Environment]::MachineName.ToUpperInvariant()'));
  assert.ok(preflightJob.includes("$actualHost -ne 'PC'"));
- assert.ok(preflightJob.includes("throw 'SINGLE_PC_IDENTITY_STOP'"));
+ assert.ok(preflightJob.includes("throw 'OPERATING_PC_IDENTITY_STOP'"));
  assert.doesNotMatch(preflightJob,/shell: pwsh/);
  assert.doesNotMatch(preflightJob,/%COMPUTERNAME%/);
- assert.match(preflightJob,/ZGMINI_JOB_RUNNER.*zgmini-pc-06/);
+ assert.doesNotMatch(preflightJob,/ZGMINI_JOB_RUNNER|zgmini-seat-06|zgmini-pc-06/);
  assert.match(preflightJob,/id: operating-seat/);
  assert.ok(preflightJob.includes("steps.operating-seat.outcome == 'success'"));
  assert.match(preflightJob,/timeout-minutes: 5/);
