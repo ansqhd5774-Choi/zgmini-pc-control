@@ -1,3 +1,4 @@
+import {inspectW06FixedReceiptsReadonly} from './w06-fixed-receipt-readonly.mjs';
 import {inspectProcessInventoryReadonly,inspectServiceTaskInventoryReadonly} from './process-inventory-readonly.mjs';
 import {inspectPolicyCas} from './policy-cas-readonly.mjs';
 import {inspectS64069ReconciliationReadonly} from './s6-journal-readonly.mjs';
@@ -324,6 +325,7 @@ export async function runOperation(request,context){
  if(request.operation==='process-inventory-readonly')return inspectProcessInventoryReadonly(context.processInventoryOptions??{});
  if(request.operation==='process-service-task-inventory-readonly')return inspectServiceTaskInventoryReadonly(context.processInventoryOptions??{});
  if(request.operation==='controller-operating-audit-readonly')return inspectControllerOperatingAuditReadonly();
+ if(request.operation==='w06-fixed-receipt-readonly')return inspectW06FixedReceiptsReadonly();
  if(request.operation==='ci-controller-b-policy-cas-readonly')return inspectPolicyCas();
  if(request.operation==='controller-s6-4069-journal-readonly')return inspectS64069ReconciliationReadonly();
  if(request.operation==='runner-smoke')return {status:'PASS',code:'RUNNER_COMMAND_EXECUTED',seat:context.seat,resource:{totalMiB:Math.floor(os.totalmem()/1048576),freeMiB:Math.floor(os.freemem()/1048576)},execution: 'CMD_TO_PINNED_NODE',providerCalls:0,d1Writes:0};
