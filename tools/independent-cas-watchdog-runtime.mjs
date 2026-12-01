@@ -69,13 +69,11 @@ export function readAuthenticatedIndependentCasRequest({run=execFileSync}={}){
   if(issues.length>1000)return {status:'BLOCKED',code:'GITHUB_ISSUE_INVENTORY_INCOMPLETE',executionAuthorized:false};
   const matches=issues.filter(x=>x?.title===TITLE&&!x.pull_request);
   if(matches.length===0)return {status:'IDLE',code:'NO_REQUEST',executionAuthorized:false};
-  if(matches.length!==1)return {status:'BLOCKED',code:'MULTIPLE_REQUESTS',executionAuthorized:false};
-  const issue=matches[0];
-  if(issue?.user?.id!==OWNER_ID||issue?.user?.login!==OWNER||issue?.state!=='open'||
-     !Number.isSafeInteger(issue.number)||typeof issue.body!=='string')
-   return {status:'BLOCKED',code:'GITHUB_ISSUE_IDENTITY_MISMATCH',executionAuthorized:false};
+  const admitted=matches.filter(issue=>issue?.user?.id===OWNER_ID&&issue?.user?.login===OWNER&&issue?.state==='open'&&
+     Number.isSafeInteger(issue.number)&&issue.number>0&&typeof issue.body==='string');
+  if(!admitted.length)return safe('BLOCKED','GITHUB_ISSUE_IDENTITY_MISMATCH');
   return {status:'ADMITTED',repository:{id:repo.id,full_name:repo.full_name,private:repo.private},
-   issues:[issue],readerVerified:true,executionAuthorized:false};
+   issues:admitted.sort((a,b)=>a.number-b.number),readerVerified:true,executionAuthorized:false};
  }catch{return {status:'UNKNOWN',code:'GITHUB_READER_UNAVAILABLE',executionAuthorized:false};}
 }
 const RECEIPT_TRUSTED_PATHS=Object.freeze([
@@ -172,8 +170,11 @@ export async function pollIndependentCasReadOnly({installed,isAlive,run=execFile
   };
   const admission=readAuthenticatedIndependentCasRequest({run});
   if(admission.status!=='ADMITTED')return admission;
+  const results=[];
+  for(const issue of admission.issues){
+   try{
   const result=await processIndependentCasReadOnly({
-   ...admission,receiptDirectory,trustedRoot:'E:/ZGmini',verifyTrustedPath,at:new Date().toISOString(),
+   ...admission,issues:[issue],receiptDirectory,trustedRoot:'E:/ZGmini',verifyTrustedPath,at:new Date().toISOString(),
    observe:({request,identity})=>request.operation==='writer-install-preimage-readonly'
     ? observeWriterWithCas({request,identity,observeCas:({request,identity})=>observe({request,identity,root:maintenance,
       startup:path.join(process.env.APPDATA??'','Microsoft','Windows','Start Menu','Programs','Startup','ZGMINI_PC_MAINTENANCE.vbs'),isAlive})})
@@ -187,11 +188,14 @@ export async function pollIndependentCasReadOnly({installed,isAlive,run=execFile
     : observe({request,identity,root:maintenance,
     startup:path.join(process.env.APPDATA??'','Microsoft','Windows','Start Menu','Programs','Startup','ZGMINI_PC_MAINTENANCE.vbs'),isAlive})
   });
-  const issue=admission.issues[0],request=JSON.parse(issue.body);
+  const request=JSON.parse(issue.body);
   const installedBytes=inspectInstalledBytes({root:maintenance,startup:path.join(process.env.APPDATA??'','Microsoft','Windows','Start Menu','Programs','Startup','ZGMINI_PC_MAINTENANCE.vbs'),io});
   const recoveryPlan=planIndependentRecovery({request,identity:{ownerVerified:true,repositoryVerified:true},issueNumber:issue.number,result,observedManifestSha256:installedBytes.manifestSha256});
   const incident=verifyTrustedPath()?recordIndependentIncident({plan:recoveryPlan,directory:receiptDirectory,trustedRoot:'E:/ZGmini',io}):{status:'UNVERIFIED'};
-  return {...result,recoveryPlan,incident,executionAuthorized:false};
+  results.push({...result,recoveryPlan,incident,executionAuthorized:false});
+   }catch{results.push({...safe('UNKNOWN','INDEPENDENT_CAS_REQUEST_UNAVAILABLE'),issueNumber:issue.number});}
+  }
+  return results.length===1?results[0]:{...safe('BATCH','REQUESTS_PROCESSED'),results};
  }catch{return safe('UNKNOWN','INDEPENDENT_CAS_RUNTIME_UNAVAILABLE');}
 }
 
