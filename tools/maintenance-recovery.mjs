@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import {classify5259InstalledRecoveryReadiness} from '../controller/installed-recovery-readiness-5259.mjs';
 import {maintenanceLockStatus} from './maintenance-lock.mjs';
 import path from 'node:path';
+import os from 'node:os';
 import {createHash,randomUUID} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
@@ -953,13 +954,36 @@ export async function inspectOriginalInstalledRecovery({id,source,before,depende
    'NO_RECOVERY_EFFECT_RECONCILE_FAILED_CHECKS'};
 }
 
+// Test-only, temp-root bounded facade. It cannot target the fixed operating
+// maintenance root or a symlink resolving outside the system temp directory.
+export function exerciseInstalledStateArchiveFixture(options={}){
+ const base=options?.base;
+ need(typeof base==='string','RECOVERY_FIXTURE_ROOT_INVALID');
+ const resolved=fs.realpathSync(base),temporary=fs.realpathSync(os.tmpdir());
+ need(path.dirname(resolved)===temporary&&
+  path.basename(resolved).startsWith('zgmini-installed-archive-')&&
+  path.resolve(resolved)!==path.resolve(root),
+  'RECOVERY_FIXTURE_ROOT_UNSAFE');
+ for(const rel of ['leases','leases/controller-install','ledger','recovery']){
+  const file=path.join(resolved,rel);
+  if(!fs.existsSync(file))continue;
+  const stat=fs.lstatSync(file);
+  need(stat.isDirectory()&&!stat.isSymbolicLink(),
+   'RECOVERY_FIXTURE_DIRECTORY_UNSAFE');
+ }
+ return archiveInstalledStateTransaction({...options,base:resolved},
+  INSTALLED_ARCHIVE_AUTH);
+}
+
 // Same installed-state archival transaction for registered and source-attested
 // original requests. Callers must independently prove the live state again
 // through prearchive() after the atomic claim and before the irreversible move.
-export function archiveInstalledStateTransaction({
+const INSTALLED_ARCHIVE_AUTH=Symbol('verified-installed-operator');
+function archiveInstalledStateTransaction({
  base=root,requestId,sourceSha,targetSha,casDigests,
  ownerBytes,markerBytes,ledgerBytes,prearchive,io=fs,nonceFactory=randomUUID
-}={}){
+}={},authority){
+ need(authority===INSTALLED_ARCHIVE_AUTH,'INSTALLED_RECOVERY_OPERATOR_AUTH_REQUIRED');
  const sha64=/^[a-f0-9]{64}$/;
  need(/^pc-update-[a-f0-9-]{36}$/.test(requestId??'')&&
   /^[a-f0-9]{40}$/.test(sourceSha??'')&&
@@ -1306,7 +1330,7 @@ async function reconcileInstalledRecoveryFixed({id,source,g,before,inspectOnly=f
     'INSTALLED_RECOVERY_FINAL_RUNTIME_DRIFT');
    return true;
   }
- });
+ },INSTALLED_ARCHIVE_AUTH);
 
 }
 export function main(args=process.argv.slice(2)){
