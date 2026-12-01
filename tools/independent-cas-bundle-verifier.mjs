@@ -135,9 +135,9 @@ export function auditIndependentCasImportClosure({entry,files,readSource}={}){
    if(typeof source!=='string')return deny('IMPORT_AUDIT_SOURCE_UNAVAILABLE',file);
    // This is a conservative audit, not a JavaScript parser. Dynamic imports
    // require explicit review; no regex-derived list grants execution rights.
-   if(/\\bimport\\s*\\(/.test(source)||/\\brequire\\s*\\(/.test(source))
+   if(/\bimport\s*\(/.test(source)||/\brequire\s*\(/.test(source))
     return deny('IMPORT_AUDIT_DYNAMIC_IMPORT_REVIEW',file);
-   const specifiers=[...source.matchAll(/\\b(?:import|export)\\s+(?:[^;\\n]*?\\s+from\\s*)?['"]([^'"]+)['"]/g)].map(m=>m[1]);
+   const specifiers=[...source.matchAll(/\b(?:import|export)\s+(?:[^;\n]*?\s+from\s*)?['"]([^'"]+)['"]/g)].map(m=>m[1]);
    for(const specifier of specifiers){
     if(!specifier.startsWith('.'))continue;
     const dependency=path.posix.normalize(path.posix.join(path.posix.dirname(file),specifier));
