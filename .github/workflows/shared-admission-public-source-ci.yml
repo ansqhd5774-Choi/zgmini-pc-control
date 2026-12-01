@@ -25,4 +25,4 @@ jobs:
         with:
           node-version: '22'
           package-manager-cache: false
-      - run: node --test shared-resource/issue-admission-inflation.test.mjs
+      - run: node --test shared-resource/issue-admission-inflation.test.mjs tests/shared-resource-issue-admission.test.mjs
