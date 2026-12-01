@@ -494,3 +494,20 @@ test('public controller tree proof binds raw Git blobs and complete host invento
  assert.throws(()=>buildControllerTreeProof({...input,tree:tree.map((x,i)=>i===0?{...x,mode:'120000'}:x)}),/TREE_PROOF_ENTRY/);
  assert.throws(()=>buildControllerTreeProof({...input,tree:[...tree,tree[0]]}),/TARGET_TREE_PATH/);
 });
+
+test('controller Git object proof uses immutable commit and NUL-delimited tree',async()=>{
+ const {readControllerGitTreeProof}=await import('../tools/public-controller-tree-proof.mjs');
+ const {INSTALLABLE_FILES}=await import('../tools/maintenance-contract.mjs');
+ const sourceSha='c'.repeat(40),bytes=Buffer.from('fixture');
+ const sha=createHash('sha1').update('blob '+bytes.length+String.fromCharCode(0)).update(bytes).digest('hex');
+ const listing=Buffer.from(INSTALLABLE_FILES.map(p=>'100644 blob '+sha+'\t'+p+'\0').join(''));
+ const git=args=>{
+  if(args[0]==='rev-parse'){assert.deepEqual(args,['rev-parse','--verify',sourceSha+'^{commit}']);return Buffer.from(sourceSha+'\n');}
+  if(args[0]==='ls-tree'){assert.deepEqual(args,['ls-tree','-r','-z','--full-tree',sourceSha,'--','controller','config']);return listing;}
+  assert.deepEqual(args,['cat-file','blob',sha]);return bytes;
+ };
+ assert.equal(Object.keys(readControllerGitTreeProof({sourceSha,git}).files).length,INSTALLABLE_FILES.length);
+ assert.throws(()=>readControllerGitTreeProof({sourceSha:'main',git}),/GIT_PROOF_INPUT/);
+ assert.throws(()=>readControllerGitTreeProof({sourceSha,git:a=>a[0]==='rev-parse'?Buffer.from('d'.repeat(40)):git(a)}),/GIT_PROOF_COMMIT/);
+ assert.throws(()=>readControllerGitTreeProof({sourceSha,git:a=>a[0]==='ls-tree'?listing.subarray(0,-1):git(a)}),/GIT_PROOF_LISTING/);
+});
