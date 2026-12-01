@@ -334,6 +334,77 @@ function observe(requestId){
 }
 
 
+// Inspect an existing installed archive before attempting another effect.
+// Prepared but incomplete records are not replay authorization.
+export function inspectInstalledRecoveryArchive(requestId,{base=root,io=fs}={}){
+ const fail=code=>Object.freeze({status:'RECOVERY_REQUIRED',code,
+  requestId,leaseArchived:null,intakeResumed:null,changed:false});
+ if(typeof requestId!=='string'||
+   !/^pc-update-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(requestId))
+  return fail('RECOVERY_REQUEST_ID_INVALID');
+ const safe=(file,directory=false)=>{
+  const st=io.lstatSync(file);
+  need(!st.isSymbolicLink()&&(directory?st.isDirectory():st.isFile()&&st.nlink===1),
+   'RECOVERY_ARCHIVE_FILE_UNSAFE');
+ };
+ const read=file=>{
+  safe(file);
+  const stat=io.lstatSync(file);
+  need(stat.size>0&&stat.size<=131072,'RECOVERY_ARCHIVE_FILE_SIZE');
+  return io.readFileSync(file);
+ };
+ try{
+  const recovery=path.join(base,'recovery');
+  if(io.existsSync(path.join(base,'leases/controller-install')))
+   return fail('RECOVERY_INSTALL_LEASE_STILL_PRESENT');
+  if(!io.existsSync(recovery))return fail('RECOVERY_ARCHIVE_NOT_FOUND');
+  safe(recovery,true);
+  const names=io.readdirSync(recovery).filter(n=>n.startsWith(requestId+'-installed-')&&
+   /\.(?:json|complete\.json|lease)$/.test(n));
+  const candidates=[...new Set(names.map(n=>n.replace(/(?:\.complete)?\.json$|\.lease$/,'')))];
+  if(candidates.length!==1)return fail(candidates.length?'RECOVERY_ARCHIVE_AMBIGUOUS':'RECOVERY_ARCHIVE_NOT_FOUND');
+  const stem=candidates[0];
+  if(!new RegExp('^'+requestId+'-installed-[0-9a-f-]{36}$').test(stem))
+   return fail('RECOVERY_ARCHIVE_NAME_UNVERIFIED');
+  const prepared=JSON.parse(read(path.join(recovery,stem+'.json')));
+  const archive=path.join(recovery,stem+'.lease');
+  safe(archive,true);
+  const owner=read(path.join(archive,'owner.json'));
+  const marker=read(path.join(archive,'RECOVERY_REQUIRED.json'));
+  const ledger=read(path.join(base,'ledger',requestId+'.json'));
+  const cas=prepared.casDigests;
+  if(prepared.schema!=='ZGMINI_PC_INSTALLED_RECOVERY_RESULT_V1'||
+   prepared.status!=='PREPARED'||prepared.requestId!==requestId||
+   prepared.historicalPostcheck!=='OUTCOME_UNKNOWN'||
+   prepared.originalRequestRetried!==false||
+   prepared.historicalLedgerPreserved!==true||
+   !/^[a-f0-9]{40}$/.test(prepared.installedSha??'')||
+   Object.keys(cas??{}).length!==7||
+   cas.ownerSha256!==digest(owner)||cas.markerSha256!==digest(marker)||
+   cas.ledgerSha256!==digest(ledger))
+    return fail('RECOVERY_ARCHIVE_EVIDENCE_MISMATCH');
+  const completeFile=path.join(recovery,stem+'.complete.json');
+  if(!io.existsSync(completeFile))
+   return Object.freeze({status:'ARCHIVE_PREPARED_COMPLETION_UNVERIFIED',
+    code:'RECOVERY_COMPLETE_RECORD_MISSING',requestId,leaseArchived:true,
+    intakeResumed:null,changed:false,originalLedgerPreserved:true,
+    next:'RECONCILE_ORIGINAL_PREPARED_TRANSACTION_NO_REEXECUTION'});
+  const completed=JSON.parse(read(completeFile));
+  if(completed.schema!==prepared.schema||
+   completed.status!=='RECOVERED_INSTALLED_STATE'||
+   completed.requestId!==requestId||completed.installedSha!==prepared.installedSha||
+   completed.leaseArchived!==true||completed.originalRequestRetried!==false||
+   completed.historicalLedgerPreserved!==true||
+   JSON.stringify(completed.casDigests)!==JSON.stringify(cas))
+    return fail('RECOVERY_COMPLETION_EVIDENCE_MISMATCH');
+  return Object.freeze({status:'RECOVERED_INSTALLED_STATE',
+   code:'ALREADY_ARCHIVED_COMPLETION_VERIFIED',requestId,
+   leaseArchived:true,intakeResumed:null,changed:false,
+   originalLedgerPreserved:true,originalPostcheckVerified:false,
+   next:'NO_REPLAY_CHECK_CURRENT_INTAKE_INDEPENDENTLY'});
+ }catch{return fail('RECOVERY_ARCHIVE_UNVERIFIED');}
+}
+
 // Separate approved installed-state reconciliation, for a historical
 // POSTCHECK_OUTCOME_UNKNOWN after a new Controller is serving verified A jobs.
 // Preserve the original update journal as UNKNOWN: never report a postcheck
@@ -484,6 +555,60 @@ export function permittedInstalledRecoveryProtection(fixed,choice,writerBVerifie
     (writerBVerified===true&&choice.preservedWriterConfig===true):
    fixed?.allowUnchangedBaseline===false&&choice.preservedWriterConfig===true);
 }
+// Event numbers are not recovery authority. The original immutable B package,
+// on-PC ledger and lease evidence must establish one identical operation.
+// This is a fail-closed, side-effect-free classifier for both registered and
+// previously unseen requestIds; it must never infer installation success.
+export function classifyInstalledRecoveryLineage({
+ requestId,originalPackage,ledger,owner,marker,actualControllerSha,
+ controllerBytesVerified=false,backupVerified=false,protectedStateVerified=false,
+ supervisorVerified=false,intakeVerified=false,noConflictingLease=false,
+ ownerAlive=null,casVerified=false
+}={}){
+ const sha=/^[a-f0-9]{40}$/;
+ const validId=typeof requestId==='string'&&/^pc-update-[0-9a-f-]{36}$/.test(requestId);
+ const target=originalPackage?.manifest?.targetSha;
+ const identity=validId&&originalPackage?.issue?.requestId===requestId&&
+  ledger?.requestId===requestId&&
+  originalPackage?.manifest?.targetSha===ledger?.targetSha&&sha.test(target??'')&&
+  Number.isSafeInteger(ledger?.issueNumber)&&ledger.issueNumber>0;
+ const linked=identity&&
+  Number.isSafeInteger(owner?.pid)&&owner.pid>0&&
+  typeof owner?.nonce==='string'&&/^[0-9a-f-]{36}$/.test(owner.nonce)&&
+  marker?.requestOwnerPid===owner.pid&&marker?.nonce===owner.nonce&&
+  (owner.requestId===undefined||owner.requestId===requestId)&&
+  (marker.requestId===undefined||marker.requestId===requestId);
+ const unknownPostcheck=ledger?.status==='RECOVERY_REQUIRED'&&
+  ledger.phase==='RECOVERY_REQUIRED'&&ledger.firstFail==='POSTCHECK_PENDING'&&
+  ledger.code==='POSTCHECK_OUTCOME_UNKNOWN';
+ const checks={
+  ORIGINAL_REQUEST_AND_LEDGER:identity===true,
+  OWNER_MARKER_LINEAGE:linked===true,
+  POSTCHECK_UNKNOWN:unknownPostcheck===true,
+  INSTALL_OWNER_TERMINATED:ownerAlive===false,
+  TARGET_CONTROLLER_BYTES:controllerBytesVerified===true&&
+   sha.test(actualControllerSha??'')&&actualControllerSha===target,
+  BACKUP_VERIFIED:backupVerified===true,
+  PROTECTED_STATE_VERIFIED:protectedStateVerified===true,
+  SUPERVISOR_VERIFIED:supervisorVerified===true,
+  INTAKE_ACTIVE:intakeVerified===true,
+  NO_CONFLICTING_LEASE:noConflictingLease===true,
+  SOURCE_AND_CAS:casVerified===true
+ };
+ const failed=Object.keys(checks).filter(key=>checks[key]!==true);
+ const targetMismatch=identity===true&&controllerBytesVerified===true&&
+  actualControllerSha!==target;
+ return Object.freeze({
+  status:targetMismatch?'ROLLBACK_ASSESSMENT_REQUIRED':
+   failed.length?'RECOVERY_REQUIRED':'ORIGINAL_LINEAGE_VERIFIED_READONLY',
+  code:targetMismatch?'CONTROLLER_TARGET_MISMATCH':
+   failed[0]??'ORIGINAL_INSTALL_LINEAGE_VERIFIED',
+  checks,failed,targetControllerSha:identity?target:null,
+  originalLedgerPreserved:true,originalPostcheckVerified:false,
+  recoveryAuthorized:false,operationalWrites:0
+ });
+}
+
 export function classifyInstalledReconciliationProof(proof){
  const checks={
   ORIGINAL_LEDGER:proof?.originalLedger===true,
@@ -733,6 +858,99 @@ export function installedRecoveryProofScopeMatches(proofCase,fixedProof){
   Object.keys(identity).every(k=>fixedProof[k]===identity[k])&&
   /^[a-f0-9]{64}$/.test(fixedProof.resultSha256??'')&&
   (pinnedResultSha===undefined||fixedProof.resultSha256===pinnedResultSha);
+}
+
+// Read-only seven-file CAS consistency. Final effect path must recapture and
+// recheck again immediately before rename; these observations alone authorize nothing.
+export function verifyInstalledRecoveryCasSnapshot(before,after,observed={}){
+ const fields=['ledger','owner','marker','backlog','snapshot','protection','writer'];
+ if(!before||!after||Object.keys(before).length!==7||
+  Object.keys(after).length!==7||
+  !fields.every(k=>Buffer.isBuffer(before[k])&&Buffer.isBuffer(after[k])&&
+   before[k].length>0&&before[k].equals(after[k])))return false;
+ return (!observed.ledger||before.ledger.equals(observed.ledger))&&
+  (!observed.owner||before.owner.equals(observed.owner))&&
+  (!observed.marker||before.marker.equals(observed.marker));
+}
+
+// Existing installed-state evidence reader for as-yet-unregistered requests.
+// Reuses the original authenticated B package, local fixed roots and existing
+// protection/supervisor validators. No archive or execution authority.
+export async function inspectOriginalInstalledRecovery({id,source,before,dependencies=null}){
+ const {loadApprovedPackage,protectedSnapshot}=dependencies??await import('./update.mjs');
+ const {selectPreservedRecoveryProtection}=await import('./maintenance-contract.mjs');
+ const {readFixedReadonlyBytes}=await import('../controller/fixed-readonly-bytes.mjs');
+ const original=inspectStep('INSTALLED_RECOVERY_ORIGINAL_PACKAGE_UNVERIFIED',()=>
+  loadApprovedPackage(id,path.join(root,'approved',id+'.json'),{recovery:true}));
+ const fetch=(file,verifiedRoot,cap)=>{
+  const r=readFixedReadonlyBytes(file,{verifiedRoot,minBytes:1,maxBytes:cap});
+  need(r?.ok===true,'INSTALLED_RECOVERY_ORIGINAL_EVIDENCE_UNVERIFIED');
+  return r.bytes;
+ };
+ const readObject=(file,verifiedRoot,cap)=>JSON.parse(fetch(file,verifiedRoot,cap));
+ const ledger=before.state.ledger;
+ const owner=JSON.parse(before.ownerBytes),marker=JSON.parse(before.markerBytes);
+ const backupDir=path.join(control,'backups','controller-update-'+id);
+ const snapshot=readObject(path.join(backupDir,'snapshot/host.json'),control,65536);
+ const baseline=readObject(path.join(backupDir,'PROTECTED_BEFORE.json'),control,65536);
+ const backlog=readObject(path.join(root,'backlog',id+'.json'),root,131072);
+ const snapshotFiles=Object.entries(snapshot.controllerFiles??{});
+ const validPath=p=>/^(controller\/[a-z0-9-]+\.mjs|config\/operations\.json)$/.test(p);
+ const backupVerified=typeof ledger?.installedShaBefore==='string'&&
+  snapshot.controllerSourceSha===ledger.installedShaBefore&&
+  snapshotFiles.length>=5&&snapshotFiles.every(([p,h])=>
+   validPath(p)&&/^[a-f0-9]{64}$/.test(h)&&
+   digest(fetch(path.join(backupDir,'snapshot',p),control,131072))===h);
+ const backlogValid=backlog.schema==='ZGMINI_PC_BACKLOG_V1'&&
+  backlog.requestId===id&&Array.isArray(backlog.windows)&&
+  backlog.windows.every(w=>Number.isFinite(Date.parse(w?.pausedAt))&&
+   Number.isFinite(Date.parse(w?.resumedAt))&&
+   Date.parse(w.resumedAt)>=Date.parse(w.pausedAt))&&
+  backlog.replays!==null&&typeof backlog.replays==='object'&&
+  !Array.isArray(backlog.replays)&&Object.values(backlog.replays).every(w=>
+   ['DONE','SKIPPED_RESULT_PRESENT'].includes(w?.status));
+ const protectedStateVerified=selectPreservedRecoveryProtection(baseline,
+  protectedSnapshot()).code==='RECOVERY_ORIGINAL_PROTECTION_UNCHANGED';
+ const chronology=Number.isFinite(Date.parse(owner.at))&&
+  Number.isFinite(Date.parse(marker.at))&&
+  Number.isFinite(Date.parse(ledger.updatedAt))&&
+  Date.parse(owner.at)<=Date.parse(marker.at)&&
+  Math.abs(Date.parse(marker.at)-Date.parse(ledger.updatedAt))<5000;
+ const state=before.state;
+ const casFiles={
+  ledger:[path.join(root,'ledger',id+'.json'),root,131072],
+  owner:[path.join(root,'leases/controller-install/owner.json'),root,4096],
+  marker:[path.join(root,'leases/controller-install/RECOVERY_REQUIRED.json'),root,4096],
+  backlog:[path.join(root,'backlog',id+'.json'),root,131072],
+  snapshot:[path.join(backupDir,'snapshot/host.json'),control,65536],
+  protection:[path.join(backupDir,'PROTECTED_BEFORE.json'),control,65536],
+  writer:['E:/ZGmini/data/pc-writer/config.json','E:/ZGmini/data',131072]
+ };
+ const snapshotCas=()=>Object.fromEntries(Object.entries(casFiles).map(
+  ([key,[file,verifiedRoot,maxBytes]])=>[key,fetch(file,verifiedRoot,maxBytes)]));
+ const casVerified=verifyInstalledRecoveryCasSnapshot(snapshotCas(),snapshotCas(),{
+  ledger:before.ledgerBytes,owner:before.ownerBytes,marker:before.markerBytes
+ });
+ const verdict=classifyInstalledRecoveryLineage({
+  requestId:id,originalPackage:original,ledger,owner,marker,
+  actualControllerSha:state.actualSha,
+  controllerBytesVerified:state.controllerVerified===true,
+  backupVerified,protectedStateVerified,
+  supervisorVerified:inspectStep('INSTALLED_RECOVERY_SUPERVISOR_UNVERIFIED',()=>
+   verifyInstalledRecoverySupervisor(original.manifest.targetSha))===true,
+  intakeVerified:state.workflow==='active'&&backlogValid,
+  noConflictingLease:state.otherLeaseCount===0&&state.installLockHeld===true,
+  ownerAlive:state.ownerAlive,
+  casVerified:casVerified&&state.identityVerified===true&&
+   state.maintenanceVerified===true&&chronology&&
+   /^[a-f0-9]{40}$/.test(source)
+ });
+ return {schema:'ZGMINI_PC_INSTALLED_RECOVERY_INSPECT_V1',
+  requestId:id,sourceSha:source,...verdict,changed:false,
+  leaseArchived:false,intakeResumed:null,executionAuthorized:false,
+  next:verdict.status==='ORIGINAL_LINEAGE_VERIFIED_READONLY'?
+   'REQUIRES_EXACT_IMMUTABLE_EXECUTION_SPEC_AND_FINAL_CAS':
+   'NO_RECOVERY_EFFECT_RECONCILE_FAILED_CHECKS'};
 }
 
 async function reconcileInstalledRecoveryFixed({id,source,g,before,inspectOnly=false}){
@@ -1034,7 +1252,9 @@ export function main(args=process.argv.slice(2)){
   need(false,'RECOVERY_ALREADY_RELEASED_NO_RETRY');
  }
  const before=observe(id);
- if(['reconcile-installed','inspect-installed'].includes(mode))return reconcileInstalledRecoveryFixed({id,source,g,before,inspectOnly:mode==='inspect-installed'});
+ if(mode==='inspect-installed'&&fixedInstalledRecoveryCase(id)===null)
+   return inspectOriginalInstalledRecovery({id,source,before});
+  if(['reconcile-installed','inspect-installed'].includes(mode))return reconcileInstalledRecoveryFixed({id,source,g,before,inspectOnly:mode==='inspect-installed'});
  const decision=classifyRecovery(before.state);
  let result={schema:'ZGMINI_PC_RECOVERY_RESULT_V1',requestId:id,sourceSha:source,...decision,
   actualControllerSha:before.state.actualSha,operationalWrites:0};

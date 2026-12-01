@@ -1,5 +1,6 @@
 import './maintenance-completed-recovery-observation.test.mjs';
-import {installedRecoveryProofScopeMatches} from '../tools/maintenance-recovery.mjs';
+import {installedRecoveryProofScopeMatches,inspectInstalledRecoveryArchive,verifyInstalledRecoveryCasSnapshot} from '../tools/maintenance-recovery.mjs';
+import {classifyInstalledRecoveryLineage} from '../tools/maintenance-recovery.mjs';
 import test from 'node:test';import assert from 'node:assert/strict';
 import fs from 'node:fs';import os from 'node:os';import path from 'node:path';
 import {createHash} from 'node:crypto';
@@ -442,4 +443,113 @@ test('untouched archive does not require current workflow activation',()=>{
   assert.equal(classifyRecovery({...state(),workflow}).status,'ABORT_UNTOUCHED_ELIGIBLE');
   assert.equal(classifyRecovery({...state(),workflow,ledger:{...state().ledger,workflowEnabled:false}}).status,'RECOVERY_REQUIRED');
  }
+});
+
+test('installed recovery lineage is eligible from original evidence without case-number registration',()=>{
+ const id='pc-update-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee',target='a'.repeat(40);
+ assert.equal(fixedInstalledRecoveryCase(id),null);
+ const input={requestId:id,originalPackage:{issue:{requestId:id},manifest:{targetSha:target}},
+  ledger:{requestId:id,issueNumber:99712,targetSha:target,status:'RECOVERY_REQUIRED',
+   phase:'RECOVERY_REQUIRED',firstFail:'POSTCHECK_PENDING',code:'POSTCHECK_OUTCOME_UNKNOWN'},
+  owner:{pid:12345,nonce:'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee',requestId:id},
+  marker:{requestOwnerPid:12345,nonce:'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee',requestId:id},
+  actualControllerSha:target,controllerBytesVerified:true,backupVerified:true,
+  protectedStateVerified:true,supervisorVerified:true,intakeVerified:true,
+  noConflictingLease:true,ownerAlive:false,casVerified:true};
+ const ok=classifyInstalledRecoveryLineage(input);
+ assert.equal(ok.status,'ORIGINAL_LINEAGE_VERIFIED_READONLY');
+ assert.equal(ok.recoveryAuthorized,false);
+ assert.equal(ok.operationalWrites,0);
+ assert.deepEqual(ok.failed,[]);
+ assert.equal(ok.originalPostcheckVerified,false);
+ for(const change of [
+  {ownerAlive:true},{ownerAlive:null},{casVerified:false},
+  {requestId:'pc-update-ffffffff-bbbb-cccc-dddd-eeeeeeeeeeee'},
+  {marker:{...input.marker,nonce:'00000000-bbbb-cccc-dddd-eeeeeeeeeeee'}},
+  {backupVerified:false},{protectedStateVerified:false},
+  {supervisorVerified:false},{intakeVerified:false},{noConflictingLease:false},
+  {ledger:{...input.ledger,code:'POSTCHECK_PASS'}}
+ ]) {
+  const report=classifyInstalledRecoveryLineage({...input,...change});
+  assert.equal(report.status,'RECOVERY_REQUIRED');
+  assert.ok(report.failed.length>0);
+ }
+ const incomplete=classifyInstalledRecoveryLineage({...input,actualControllerSha:'b'.repeat(40)});
+ assert.equal(incomplete.status,'ROLLBACK_ASSESSMENT_REQUIRED');
+ assert.equal(incomplete.code,'CONTROLLER_TARGET_MISMATCH');
+ assert.equal(classifyInstalledRecoveryLineage({requestId:id}).status,'RECOVERY_REQUIRED');
+});
+
+test('installed archive records are verified and interrupted completion is never replayed',()=>{
+ const base=fs.mkdtempSync(path.join(os.tmpdir(),'zgmini-recovery-resume-'));
+ try{
+  const requestId='pc-update-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
+  const nonce='11111111-2222-3333-4444-555555555555';
+  const stem=requestId+'-installed-'+nonce;
+  const recovery=path.join(base,'recovery');
+  const archive=path.join(recovery,stem+'.lease');
+  fs.mkdirSync(archive,{recursive:true});
+  fs.mkdirSync(path.join(base,'ledger'),{recursive:true});
+  const owner=Buffer.from('{"pid":123,"nonce":"test"}');
+  const marker=Buffer.from('{"requestOwnerPid":123,"nonce":"test"}');
+  const ledger=Buffer.from('{"status":"RECOVERY_REQUIRED","code":"POSTCHECK_OUTCOME_UNKNOWN"}');
+  const hash=b=>createHash('sha256').update(b).digest('hex');
+  fs.writeFileSync(path.join(archive,'owner.json'),owner);
+  fs.writeFileSync(path.join(archive,'RECOVERY_REQUIRED.json'),marker);
+  fs.writeFileSync(path.join(base,'ledger',requestId+'.json'),ledger);
+  const cas={ledgerSha256:hash(ledger),ownerSha256:hash(owner),
+   markerSha256:hash(marker),backlogSha256:'a'.repeat(64),
+   snapshotSha256:'b'.repeat(64),protectionSha256:'c'.repeat(64),
+   writerSha256:'d'.repeat(64)};
+  const prepared={schema:'ZGMINI_PC_INSTALLED_RECOVERY_RESULT_V1',
+   requestId,status:'PREPARED',historicalPostcheck:'OUTCOME_UNKNOWN',
+   originalRequestRetried:false,historicalLedgerPreserved:true,
+   installedSha:'f'.repeat(40),casDigests:cas};
+  fs.writeFileSync(path.join(recovery,stem+'.json'),JSON.stringify(prepared));
+  const before=inspectInstalledRecoveryArchive(requestId,{base});
+  assert.equal(before.status,'ARCHIVE_PREPARED_COMPLETION_UNVERIFIED');
+  assert.equal(before.leaseArchived,true);
+  assert.equal(before.changed,false);
+  const completed={...prepared,status:'RECOVERED_INSTALLED_STATE',leaseArchived:true};
+  const complete=path.join(recovery,stem+'.complete.json');
+  fs.writeFileSync(complete,JSON.stringify(completed));
+  const done=inspectInstalledRecoveryArchive(requestId,{base});
+  assert.equal(done.status,'RECOVERED_INSTALLED_STATE');
+  assert.equal(done.changed,false);
+  assert.equal(done.originalPostcheckVerified,false);
+  fs.mkdirSync(path.join(base,'leases/controller-install'),{recursive:true});
+  assert.equal(inspectInstalledRecoveryArchive(requestId,{base}).code,
+   'RECOVERY_INSTALL_LEASE_STILL_PRESENT');
+  fs.rmdirSync(path.join(base,'leases/controller-install'));
+  fs.writeFileSync(path.join(base,'ledger',requestId+'.json'),'{"tampered":true}');
+  assert.equal(inspectInstalledRecoveryArchive(requestId,{base}).code,
+   'RECOVERY_ARCHIVE_EVIDENCE_MISMATCH');
+  fs.writeFileSync(path.join(base,'ledger',requestId+'.json'),ledger);
+  fs.writeFileSync(complete,JSON.stringify({...completed,casDigests:{...cas,ownerSha256:'0'.repeat(64)}}));
+  assert.equal(inspectInstalledRecoveryArchive(requestId,{base}).code,
+   'RECOVERY_COMPLETION_EVIDENCE_MISMATCH');
+  fs.writeFileSync(complete,JSON.stringify(completed));
+  fs.mkdirSync(path.join(recovery,requestId+'-installed-'+'9'.repeat(36)+'.lease'));
+  assert.equal(inspectInstalledRecoveryArchive(requestId,{base}).code,
+   'RECOVERY_ARCHIVE_AMBIGUOUS');
+  assert.equal(inspectInstalledRecoveryArchive('../../bad',{base}).code,
+   'RECOVERY_REQUEST_ID_INVALID');
+ }finally{fs.rmSync(base,{recursive:true,force:true});}
+});
+
+test('seven fixed recovery CAS files must remain identical and match original ledger owner marker',()=>{
+ const names=['ledger','owner','marker','backlog','snapshot','protection','writer'];
+ const original=Object.fromEntries(names.map((k,i)=>[k,Buffer.from(k+'-'+i)]));
+ const next=Object.fromEntries(names.map(k=>[k,Buffer.from(original[k])]));
+ assert.equal(verifyInstalledRecoveryCasSnapshot(original,next,{
+  ledger:original.ledger,owner:original.owner,marker:original.marker}),true);
+ for(const name of names){
+  const changed={...next,[name]:Buffer.from('tampered')};
+  assert.equal(verifyInstalledRecoveryCasSnapshot(original,changed),false,name);
+  const absent={...next};delete absent[name];
+  assert.equal(verifyInstalledRecoveryCasSnapshot(original,absent),false,name+' missing');
+ }
+ assert.equal(verifyInstalledRecoveryCasSnapshot(original,next,{
+  ledger:Buffer.from('wrong'),owner:original.owner,marker:original.marker}),false);
+ assert.equal(verifyInstalledRecoveryCasSnapshot(original,null),false);
 });
