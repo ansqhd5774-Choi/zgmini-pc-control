@@ -616,3 +616,13 @@ test('historical installation inventories remain explicit and immutable',async()
  'tools/independent-cas-bundle-verifier.mjs','tools/independent-cas-contract.mjs','tools/independent-cas-installed-bytes.mjs','tools/independent-cas-projection.mjs','tools/independent-cas-watchdog-runtime.mjs','tools/independent-cas-intake.mjs','tools/independent-cas-watchdog-adapter.mjs','tools/independent-cas-receipt-store.mjs','tools/independent-cas-local-observation.mjs','tools/independent-cas-readonly-dispatch.mjs']);
  assert.deepEqual(priorWriterCasFiles,[...legacyIndependentCasFiles,'tools/independent-controller-b-observation.mjs']);
 });
+
+test('V1 refresh preimage inventory is independent of future deployment expansion',()=>{
+ assert.equal(Object.isFrozen(currentWriterCasFiles),true);
+ assert.deepEqual(currentWriterCasFiles,[...priorWriterCasFiles,
+ 'tools/independent-cas-writer-observation.mjs',
+ 'tools/independent-writer/writer-install-preimage-readonly.mjs',
+ 'tools/independent-writer/pc-source-readonly.mjs',
+ 'tools/independent-writer/fixed-readonly-bytes.mjs',
+ 'tools/independent-writer/preimage-manifest-contract.mjs']);
+});

@@ -129,3 +129,5 @@ Controller 실제 목표 5492726bb5b0505b7ff7db73a3c673dabdf724ce, Workflow acti
 원본 pause window는 이미 닫혔다. 전체 구간 검색이 #1981 한 건이고 현행 검사기로 부적합이 확인될 때 REJECTED_INVALID_ORIGINAL/PREIMAGE_MANIFEST_PATH를 backlog에 기록한다. 원본 Issue/본문은 수정하지 않고 재생하지 않는다. 기존 공통 transaction의 원본 backlog 백업·현재 보호 재검증·install lease 전체 보관·독립 결과 재조회 및 정확한 커밋 승인 manifest를 그대로 적용한다. 이는 원본 #1979 설치 성공 판정이 아닌 접수 정합 복구다. inspect/apply --source-sha <고정 source>로 구별하며 apply는 현재 사용자 공통 제어 lease 복구 승인 범위에서만 수행한다.
 
 재발 방지 source: update.mjs의 classifyBacklogOriginal은 관측 가능한 잘못된 JSON/계약을 실행 금지의 명시적 terminal rejection으로 분리한다. 검증을 완화하지 않고 body SHA와 실패 코드를 원장에 남긴 뒤 다른 정상 요청의 처리를 계속한다. 내용이 바뀌었거나 관측 불명확한 경우는 중단한다. 이 source 수정은 유지보수기 자체의 정규 정책 인계 전까지 운영 적용된 것으로 간주하지 않는다.
+
+ABORT_UNTOUCHED는 현재 GitHub workflow 활성 여부와 독립적으로 원본 lease를 보관할 수 있다. 원본 ledger의 intakePaused=false 및 workflowEnabled=true 조건은 유지한다. Watchdog 재시작은 기존 workflow 활성 검사를 그대로 적용하며, 설치 완료 상태 reconciliation의 활성 조건도 변경하지 않는다.

@@ -5,6 +5,14 @@ import {createHash} from 'node:crypto';
 import {classifyRecovery,archiveUntouched,verifyObservedSupervisor,inspectWorkflowState,
  verifyMaintenanceManifest as recoveryInventory,verifyOperatingRunners,inspectOperatingRunners,inspectEvidenceFile,fixedInstalledRecoveryCase,permittedInstalledRecoveryProtection,verify3516IndependentOperatingA,verify4938IndependentOperatingA} from '../tools/maintenance-recovery.mjs';
 import {verifyMaintenanceManifest as statusInventory} from '../tools/automation-status.mjs';
+test('installed recovery proof identity handles an already-pinned result hash without adding a fictitious field',()=>{
+ const base={issueNumber:1,runId:2,jobId:3,runnerName:'zgmini-pc-01',resultPath:'results/2-1-seat-1.json'},h='a'.repeat(64);
+ const approved={...base,resultSha256:h};assert.equal(installedRecoveryProofScopeMatches(base,approved),true);
+ assert.equal(installedRecoveryProofScopeMatches({...base,resultSha256:h},approved),true);
+ for(const changed of [{...approved,resultSha256:'b'.repeat(64)},{...approved,runId:4},{...approved,extra:true},{...base},{...approved,resultSha256:'bad'}])assert.equal(installedRecoveryProofScopeMatches({...base,resultSha256:h},changed),false);
+ const fixed=fixedInstalledRecoveryCase('pc-update-5424f3a8-03c6-49a3-9bf2-6257c0e84ed6');assert.equal(installedRecoveryProofScopeMatches(fixed.proof,{...fixed.proof}),true);
+});
+
 test('fixed installed reconciliation admits #2960, #3409 and exact W04 #3516 identities',()=>{
  const a=fixedInstalledRecoveryCase('pc-update-e8767e20-6bad-4418-97c6-561cf79a8213');
  assert.equal(a.issueNumber,2960);assert.equal(a.postIssueNumber,2965);
@@ -246,7 +254,7 @@ test('only proven untouched prevalidation failure is eligible',()=>assert.equal(
 for(const [name,change] of Object.entries({liveOwner:s=>s.ownerAlive=true,unknownOwner:s=>s.ownerAlive=null,
  switched:s=>s.ledger.firstFail='SWITCHED',staged:s=>s.backupExists=true,paused:s=>s.backlogExists=true,
  changedController:s=>s.actualSha='b'.repeat(40),missingBytes:s=>s.controllerVerified=false,
- missingMaintainer:s=>s.maintenanceVerified=false,workflowUnknown:s=>s.workflow=null,
+ missingMaintainer:s=>s.maintenanceVerified=false,
  otherLease:s=>s.otherLeaseCount=1,badIdentity:s=>s.identityVerified=false,
  postcheck:s=>s.ledger.postIssueNumber=5}))test('fails closed: '+name,()=>{
  const s=state();change(s);assert.equal(classifyRecovery(s).status,'RECOVERY_REQUIRED');
@@ -413,20 +421,24 @@ test('W04 #3516 independent A is exact and not the missing original core-status 
  assert.equal(verifyObservedSupervisor(null),false);
 });
 
-test('installed recovery proof identity handles an already-pinned result hash without adding a fictitious field',()=>{
- const base={issueNumber:1,runId:2,jobId:3,runnerName:'zgmini-pc-01',resultPath:'results/2-1-seat-1.json'},h='a'.repeat(64);
- const approved={...base,resultSha256:h};assert.equal(installedRecoveryProofScopeMatches(base,approved),true);
- assert.equal(installedRecoveryProofScopeMatches({...base,resultSha256:h},approved),true);
- for(const changed of [{...approved,resultSha256:'b'.repeat(64)},{...approved,runId:4},{...approved,extra:true},{...base},{...approved,resultSha256:'bad'}])assert.equal(installedRecoveryProofScopeMatches({...base,resultSha256:h},changed),false);
- const fixed=fixedInstalledRecoveryCase('pc-update-5424f3a8-03c6-49a3-9bf2-6257c0e84ed6');assert.equal(installedRecoveryProofScopeMatches(fixed.proof,{...fixed.proof}),true);
-});
 
 test('workflow API failure preserves unknown observation without authorizing recovery',()=>{
+});
+
+test('workflow API failure preserves unknown observation independently of untouched eligibility',()=>{
  for(const query of [()=>{throw Error('HTTP 403');},()=>null,()=>({state:'unexpected'})]){
   const workflow=inspectWorkflowState(query);
   assert.equal(workflow,null);
-  assert.equal(classifyRecovery({...state(),workflow}).status,'RECOVERY_REQUIRED');
+  assert.equal(classifyRecovery({...state(),workflow}).status,'ABORT_UNTOUCHED_ELIGIBLE');
+  assert.equal(classifyRecovery({...state(),workflow,ledger:{...state().ledger,intakePaused:true}}).status,'RECOVERY_REQUIRED');
  }
  for(const value of ['active','disabled_manually','disabled_inactivity'])
   assert.equal(inspectWorkflowState(()=>({state:value})),value);
+});
+
+test('untouched archive does not require current workflow activation',()=>{
+ for(const workflow of [null,'disabled_manually','disabled_inactivity','active']){
+  assert.equal(classifyRecovery({...state(),workflow}).status,'ABORT_UNTOUCHED_ELIGIBLE');
+  assert.equal(classifyRecovery({...state(),workflow,ledger:{...state().ledger,workflowEnabled:false}}).status,'RECOVERY_REQUIRED');
+ }
 });

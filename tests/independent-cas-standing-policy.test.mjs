@@ -3,13 +3,15 @@ import assert from 'node:assert/strict';
 import {independentCasFiles} from '../tools/independent-cas-bundle-verifier.mjs';
 import {installSourceFiles} from '../tools/independent-cas-install.mjs';
 import {
- standingPolicySchema,standingPolicyTemplate,runtimeBundlePaths,
+ standingPolicySchema,standingPolicyTemplate,runtimeBundlePaths,deploymentPaths,
  protectedBootstrapPaths,classifyStandingPolicyChange,installSourceFiles as pureInstallSourceFiles
 } from '../tools/independent-cas-standing-policy.mjs';
 
 test('standing policy runtime scope is exactly the existing ordered 16-module bundle',()=>{
  assert.equal(runtimeBundlePaths.length,16);
  assert.deepEqual(runtimeBundlePaths,independentCasFiles);
+ assert.notEqual(runtimeBundlePaths,deploymentPaths);
+ assert.equal(deploymentPaths,independentCasFiles);
  assert.equal(new Set(runtimeBundlePaths).size,16);
  const classified=[...runtimeBundlePaths,...protectedBootstrapPaths];
  assert.equal(classified.length,installSourceFiles.length);
@@ -101,4 +103,12 @@ test('pure policy and installer expose the same canonical ordered source invento
  assert.equal(pureInstallSourceFiles,installSourceFiles);
  assert.deepEqual(pureInstallSourceFiles,[...runtimeBundlePaths,...protectedBootstrapPaths]);
  assert.equal(Object.isFrozen(pureInstallSourceFiles),true);
+});
+
+test('deployment inventory does not grant approval to protected activation dependencies',()=>{
+ for(const p of ['tools/independent-cas-standing-policy.mjs','tools/independent-cas-candidate.mjs','tools/independent-cas-candidate-preflight.mjs']){
+  assert.ok(installSourceFiles.includes(p));
+  assert.ok(!runtimeBundlePaths.includes(p));
+  assert.equal(classifyStandingPolicyChange([p]).reason,'PROTECTED_BOOTSTRAP_CHANGE');
+ }
 });

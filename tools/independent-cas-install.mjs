@@ -147,7 +147,15 @@ export const legacyIndependentCasFiles=Object.freeze([
 export const priorWriterCasFiles=Object.freeze([
  ...legacyIndependentCasFiles,'tools/independent-controller-b-observation.mjs'
 ]);
-export const currentWriterCasFiles=Object.freeze([...independentCasFiles]);
+// V1 refresh receipts describe the historical 16-file installed generation.
+export const currentWriterCasFiles=Object.freeze([
+ ...priorWriterCasFiles,
+ 'tools/independent-cas-writer-observation.mjs',
+ 'tools/independent-writer/writer-install-preimage-readonly.mjs',
+ 'tools/independent-writer/pc-source-readonly.mjs',
+ 'tools/independent-writer/fixed-readonly-bytes.mjs',
+ 'tools/independent-writer/preimage-manifest-contract.mjs'
+]);
 
 function inspectReadOnlyFile(file){
  try{
