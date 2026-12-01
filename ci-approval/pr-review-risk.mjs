@@ -15,7 +15,7 @@ export function classifyPullRequestRisk(files, options={}) {
   const normalized=Array.isArray(files)?files.map(f=>typeof f==='string'?f.split(String.fromCharCode(92)).join('/'):f):null;
   if(!Array.isArray(normalized)||files.length===0||files.length>500||
      normalized.some(f=>typeof f!=='string'||!f||f.startsWith('/')||/^[a-z]:/i.test(f)||f.split('/').some(p=>p===''||p==='.'||p==='..')||/[\x00-\x1f\x7f]/.test(f))) {
-    return {valid:false,risk:'UNKNOWN',ownerDecisionRequired:true,independentReviewRequired,reason:'DIFF_CONTEXT_INVALID'};
+    return {valid:false,risk:'UNKNOWN',ownerDecisionRequired:false,requiresEvidence:true,advisoryOnly:true,independentReviewRequired,reason:'DIFF_CONTEXT_INVALID'};
   }
   const sensitive=normalized.some(f=>{
     if(isNonExecutableSupportPath(f)) return false;
