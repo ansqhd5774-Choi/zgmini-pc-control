@@ -11,6 +11,11 @@ const EXACT={
  code:'WP06_5259_STATUS_OBSERVED',
  schema:'ZGMINI_WP06_5259_MAINTENANCE_READONLY_V1'
 };
+// Exact observed Issue/Run pairs; no arbitrary receipt substitution.
+const OBSERVATIONS=Object.freeze([
+ Object.freeze({issueNumber:EXACT.observationIssue,runId:EXACT.observationRun}),
+ Object.freeze({issueNumber:5304,runId:'46742643757',requestId:'52590000-4cba-4f29-9da1-202612020003'})
+]);
 const CAS_KEYS=['ledgerSha256','ownerSha256','markerSha256','backlogSha256',
  'snapshotSha256','protectionSha256','writerSha256'];
 const SHA=/^[a-f0-9]{64}$/;
@@ -18,13 +23,13 @@ const check=(c,k,b)=>{c[k]=b===true;};
 export function classify5259InstalledRecoveryReadiness({receipt,postcheckRuns=[],registeredCase=null,
  approvedManifest=null,independentOperator=null}={}){
  const c={};
+ const observation=OBSERVATIONS.find(o=>receipt?.issueNumber===o.issueNumber&&String(receipt?.runId)===o.runId&&(!o.requestId||receipt?.requestId===o.requestId));
  const r=receipt?.wp065259MaintenanceStatus;
  const h=r?.historicalRequest,e=r?.recoveryEvidence,cas=r?.recoveryCas,
  runtime=r?.runtime;
  check(c,'FIXED_WP06_OBSERVATION',
   receipt?.schema==='ZGMINI_PC_PROCESS_INVENTORY_RESULT_V1'&&
-  receipt?.issueNumber===EXACT.observationIssue&&
-  String(receipt?.runId)===EXACT.observationRun&&
+  observation!==undefined&&
   receipt?.role==='operating'&&receipt?.status==='PASS'&&
   receipt?.code===EXACT.code&&
   receipt?.operationalWrites===0&&receipt?.providerCalls===0&&
@@ -85,8 +90,8 @@ export function classify5259InstalledRecoveryReadiness({receipt,postcheckRuns=[]
   registeredCase?.issueNumber===EXACT.issue&&
   registeredCase?.postIssueNumber===EXACT.postIssue&&
   registeredCase?.targetSha===EXACT.target&&
-  registeredCase?.proof?.issueNumber===EXACT.observationIssue&&
-  String(registeredCase?.proof?.runId)===EXACT.observationRun);
+  observation!==undefined&&registeredCase?.proof?.issueNumber===observation.issueNumber&&
+  String(registeredCase?.proof?.runId)===observation.runId);
  check(c,'APPROVAL_CONTENT_MATCHES_UNATTESTED',
   approvedManifest?.approved===true&&
   approvedManifest?.requestId===EXACT.requestId&&
