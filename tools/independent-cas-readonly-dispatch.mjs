@@ -1,4 +1,4 @@
-import {selectIndependentCasIntent} from './independent-cas-watchdog-adapter.mjs';
+import {selectIndependentCasIntent,selectIndependentCasIntents} from './independent-cas-watchdog-adapter.mjs';
 import {claimIndependentCasReceipt,finalizeIndependentCasReceipt} from './independent-cas-receipt-store.mjs';
 const blocked=(code)=>({status:'BLOCKED',code,executionAuthorized:false});
 export async function processIndependentCasReadOnly({repository,issues,readerVerified,receiptDirectory,trustedRoot=receiptDirectory,at,observe,verifyTrustedPath=()=>true}={}){
@@ -28,4 +28,31 @@ export async function processIndependentCasReadOnly({repository,issues,readerVer
   status:result.status,code,at:new Date().toISOString(),observation:result.observation});
  if(final.status!=='FINALIZED'&&final.status!=='EXISTING')return {status:'UNKNOWN',code:'RECEIPT_FINALIZE_UNCERTAIN',executionAuthorized:false};
  return {status:result.status,code,issueNumber,requestId:request.requestId,executionAuthorized:false,receipt:final.receipt};
+}
+
+/**
+ * Process independently authenticated requests using the existing durable
+ * per-request claim/receipt path. Invalid and ambiguous identities never
+ * reach the observer. Each failure is scoped to its own Issue.
+ */
+export async function processIndependentCasReadOnlyBatch(options={}){
+ const {repository,issues,readerVerified}=options;
+ const selection=selectIndependentCasIntents({repository,issues,readerVerified});
+ if(selection.status==='IDLE'||selection.code==='ISSUE_LIST_INVALID')return selection;
+ const results=[];
+ for(const item of selection.admitted){
+  const issue=issues.find(x=>x?.number===item.issueNumber&&x?.body===JSON.stringify(item.request));
+  if(!issue){
+   results.push({status:'BLOCKED',code:'REQUEST_CHANGED_AFTER_SELECTION',issueNumber:item.issueNumber,executionAuthorized:false});
+   continue;
+  }
+  try{
+   const result=await processIndependentCasReadOnly({...options,issues:[issue]});
+   results.push({...result,issueNumber:item.issueNumber,executionAuthorized:false});
+  }catch{
+   results.push({status:'UNKNOWN',code:'REQUEST_PROCESSING_EXCEPTION',issueNumber:item.issueNumber,executionAuthorized:false});
+  }
+ }
+ return {status:results.length?'PROCESSED':'BLOCKED',code:results.length?'BATCH_PROCESSED':'NO_VALID_REQUESTS',
+  results,rejected:selection.rejected,executionAuthorized:false};
 }
