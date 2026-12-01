@@ -34,7 +34,8 @@ function directDirectoryChain(directory,io){
  return true;
 }
 export function verifyIndependentCasBundle({root,manifest,expectedManifestSha256,io=fs}={}){
- const blocked=(code)=>({status:'BLOCKED',code,executionAuthorized:false});
+ let checkingFile;
+ const blocked=(code)=>({status:'BLOCKED',code,executionAuthorized:false,...(checkingFile?{failedFile:checkingFile}:{})});
  try{
   if(typeof root!=='string'||!path.isAbsolute(root)||!manifest||
    manifest.schema!=='ZGMINI_INDEPENDENT_CAS_BUNDLE_V1'||
@@ -52,6 +53,7 @@ export function verifyIndependentCasBundle({root,manifest,expectedManifestSha256
   }
   if(!directDirectoryChain(root,io))return blocked('BUNDLE_ROOT_INVALID');
   for(const [relative,digest] of expected){
+   checkingFile=relative;
    if(!digest||!directDirectoryChain(root,io))return blocked('BUNDLE_ROOT_INVALID');
    const target=path.join(root,relative);
    const rel=path.relative(root,target);
