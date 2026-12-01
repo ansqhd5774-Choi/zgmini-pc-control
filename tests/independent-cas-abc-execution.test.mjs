@@ -122,3 +122,15 @@ test('missing external runtime pins block independent execution before an issue 
  assert.equal(result.code,'INDEPENDENT_RUNTIME_MANIFEST_PINS_INVALID');
  assert.equal(f.effects,0);assert.deepEqual(fs.readdirSync(f.receipts),[]);
 });
+
+test('both external execution routes recheck pinned manifests and runtime bytes immediately before dynamic import',()=>{
+ const source=fs.readFileSync(new URL('../tools/independent-cas-watchdog-runtime.mjs',import.meta.url),'utf8');
+ const aImport=source.indexOf("const {executeJob}=await import(pathToFileURL(path.join(control,'controller/engine.mjs')).href)");
+ const bImport=source.indexOf("const {createMaintenanceAgent}=await import(pathToFileURL(path.join(maintenance,'tools/maintenance-agent.mjs')).href)");
+ assert.ok(aImport>0&&bImport>0);
+ assert.ok(source.lastIndexOf("verifyInstalledExecutionFiles(control,host.controllerFiles",aImport)<aImport);
+ assert.ok(source.lastIndexOf("verifyIndependentRuntimeManifest({installed,kind:'controller',root:control})",aImport)<aImport);
+ assert.ok(source.lastIndexOf("verifyInstalledExecutionFiles(maintenance,manifest.files",bImport)<bImport);
+ assert.ok(source.lastIndexOf("verifyIndependentRuntimeManifest({installed,kind:'maintenance',root:maintenance})",bImport)<bImport);
+ assert.ok(source.indexOf("if(!seat)return {status:'QUEUED',code:'ALL_EXECUTION_SLOTS_BUSY'};")<aImport);
+});
