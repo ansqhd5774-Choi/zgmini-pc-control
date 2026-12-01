@@ -91,7 +91,7 @@ PR #4909 (merged at `90179b82513d8a9cd580722614bac34afc6f55c4`) changed the B cl
 | `pc-publication-b.yml / approved-publication-b` | Publication B effect. | Keep; publication approval boundary. |
 | `pc-shared-issue-admission.yml / inspect-known-approval-issue` | Host-local issue admission inspection; separate GitHub-hosted Public inspection Job exists. | Keep legacy host path; use hosted read-only inspection where scoped. |
 | `pc-theme-r54-evidence-once.yml / r54-raw-evidence-once` | Raw R54 evidence. | Keep Private-only due data exposure/sensitivity; require separate explicit data-release approval. |
-| `pc-watchdog-b-upgrade-once.yml / watchdog-b-approved-only` | Watchdog B upgrade. | Keep; privileged host change/upgrade effect. |
+| `pc-watchdog-b-upgrade-once.yml / watchdog-b-approved-only` | Watchdog B upgrade. | Mixed: existing read-only intents remain Private-only; only exact Owner-authenticated Public R7 recovery bootstrap is admitted with its approved two-file manifest and live seven-file #4938 CAS. |
 | `pc-watchdog-guardian-activate-once.yml / guardian-watchdog-activation-b` | Guardian Watchdog B activation. | Keep; privileged activation effect. |
 | `pc-writer-b-source-once.yml / writer-source-approved-b` | Native Writer B source installation. | Keep; manifest, host ACL proof, CAS, backup, rollback and readback required. |
 
