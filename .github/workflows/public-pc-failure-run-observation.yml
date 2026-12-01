@@ -25,6 +25,9 @@ jobs:
       github.event.workflow_run.run_attempt == 1 &&
       github.event.workflow_run.event == 'issues' &&
       github.ref == 'refs/heads/main'
+    concurrency:
+      group: public-pc-guard-observation-${{ github.event.workflow_run.id }}-${{ github.event.workflow_run.run_attempt }}
+      cancel-in-progress: false
     runs-on: ubuntu-24.04
     timeout-minutes: 3
     steps:
