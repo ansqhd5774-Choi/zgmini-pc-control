@@ -2,12 +2,12 @@
 // immutable Git revision and provide its complete tree and raw blob bytes.
 // Never use host.json as the source of expected hashes or authorize execution here.
 import {createHash} from 'node:crypto';
-import {deployableControllerTreePaths} from './maintenance-contract.mjs';
+import {INSTALLABLE_FILES,deployableControllerTreePaths} from './maintenance-contract.mjs';
 const sha40=/^[a-f0-9]{40}$/;
 const sha256=/^[a-f0-9]{64}$/;
 const digest=bytes=>createHash('sha256').update(bytes).digest('hex');
 export function buildControllerTreeProof({sourceSha,tree,readBlob}={}){
- if(!sha40.test(sourceSha??'')||!Array.isArray(tree)||tree.length>256||typeof readBlob!=='function')throw Error('TREE_PROOF_INPUT');
+ if(typeof sourceSha!=='string'||!sha40.test(sourceSha)||!Array.isArray(tree)||tree.length>256||typeof readBlob!=='function')throw Error('TREE_PROOF_INPUT');
  const paths=deployableControllerTreePaths(tree.map(x=>x?.path));
  const files=Object.create(null);
  for(const rel of paths){
@@ -19,7 +19,7 @@ export function buildControllerTreeProof({sourceSha,tree,readBlob}={}){
   if(gitHash!==entry.sha)throw Error('TREE_PROOF_BLOB_MISMATCH');
   files[rel]=digest(bytes);
  }
- for(const rel of ['controller/common.mjs','controller/entry.mjs','controller/engine.mjs','controller/upload.mjs','config/operations.json'])if(!Object.hasOwn(files,rel))throw Error('TREE_PROOF_REQUIRED_FILE');
+ for(const rel of INSTALLABLE_FILES)if(!Object.hasOwn(files,rel))throw Error('TREE_PROOF_REQUIRED_FILE');
  return {sourceSha,files};
 }
 export function matchesControllerTreeProof(proof,host){
@@ -27,5 +27,5 @@ export function matchesControllerTreeProof(proof,host){
  const a=proof.files,b=host.controllerFiles;
  if(!a||!b||typeof a!=='object'||typeof b!=='object'||Array.isArray(a)||Array.isArray(b))return false;
  const keys=Object.keys(a);
- return keys.length>=5&&keys.length===Object.keys(b).length&&keys.every(k=>sha256.test(a[k])&&Object.hasOwn(b,k)&&b[k]===a[k]);
+ return INSTALLABLE_FILES.every(k=>Object.hasOwn(a,k))&&keys.length===Object.keys(b).length&&keys.every(k=>typeof a[k]==='string'&&sha256.test(a[k])&&Object.hasOwn(b,k)&&b[k]===a[k]);
 }
