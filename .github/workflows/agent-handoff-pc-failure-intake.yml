@@ -199,7 +199,6 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: node agent-handoff/queue-board-runner.mjs
-
   report-public-controller-guard:
     if: >-
       github.event_name == 'workflow_run' &&
