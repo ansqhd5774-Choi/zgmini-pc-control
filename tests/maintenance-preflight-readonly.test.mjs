@@ -581,3 +581,35 @@ test('standard approval proof binds ordinary approved target and rejects wrong d
  assert.throws(()=>verifyStandardControllerApproval({...input,pr:{...pr,number:5080}}),/STANDARD_APPROVAL_PROOF/);
  assert.throws(()=>verifyStandardControllerApproval({...input,git:a=>a[0]==='merge-base'?(()=>{throw Error('not ancestor')})():git(a)}),/not ancestor/);
 });
+
+test('controller approval proof reads real Git commit tree and blob objects',async()=>{
+ const {verifyStandardControllerApproval}=await import('../tools/public-controller-tree-proof.mjs');
+ const {INSTALLABLE_FILES,manifestFingerprint}=await import('../tools/maintenance-contract.mjs');
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'controller-git-proof-'));
+ const git=args=>execFileSync('git',['--no-replace-objects',...args],{cwd:root,windowsHide:true,maxBuffer:4*1024*1024});
+ const commit=message=>{git(['add','--all']);git(['commit','-m',message]);return git(['rev-parse','HEAD']).toString().trim();};
+ try{
+  git(['init','-b','main']);git(['config','user.name','Proof Fixture']);git(['config','user.email','proof@example.invalid']);git(['config','core.autocrlf','false']);git(['config','commit.gpgsign','false']);
+  for(const rel of INSTALLABLE_FILES){const file=path.join(root,rel);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,'baseline\n');}
+  const installedSha=commit('baseline');
+  const rel=INSTALLABLE_FILES[0],bytes=Buffer.from('approved change\n');
+  fs.writeFileSync(path.join(root,rel),bytes);
+  const sourceSha=commit('approved controller change');
+  const allowFiles=[{path:rel,sha256:hash(bytes)}];
+  const manifest={schema:'ZGMINI_PC_UPDATE_V1',targetSha:sourceSha,installedSha,purpose:'pc-controller-maintenance',controllerOnlyInstall:true,
+   approval:{grade:'B',scope:'PC_CONTROL_CONTROLLER_UPDATE',ref:'https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/5079'},
+   checks:{status:'PASS',targetSha:sourceSha,manifestSha256:manifestFingerprint(allowFiles).sha256},
+   backup:{strategy:'VERSIONED_SNAPSHOT',rollback:{kind:'RESTORE_INSTALLED_SHA',sha:installedSha}},
+   postOperation:'core-status',postSourceBranch:'main',postSourceSha:sourceSha,allowFiles};
+  const dir=path.join(root,'approvals','controller-updates');fs.mkdirSync(dir,{recursive:true});
+  fs.writeFileSync(path.join(dir,sourceSha+'.json'),JSON.stringify(manifest));
+  const mainSha=commit('record approval');
+  const pr={number:5079,merged:true,merge_commit_sha:sourceSha,base:{ref:'main',repo:{full_name:'ansqhd5774-Choi/zgmini-pc-control'}}};
+  const result=verifyStandardControllerApproval({sourceSha,mainSha,git,pr});
+  assert.equal(result.proof.files[rel],hash(bytes));assert.equal(Object.keys(result.proof.files).length,INSTALLABLE_FILES.length);
+  assert.equal(result.executionAuthorized,false);
+  fs.writeFileSync(path.join(root,rel),'uncommitted tampering');
+  assert.equal(verifyStandardControllerApproval({sourceSha,mainSha,git,pr}).proof.files[rel],hash(bytes));
+  assert.throws(()=>verifyStandardControllerApproval({sourceSha,mainSha,git,pr:{...pr,merge_commit_sha:mainSha}}));
+ }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
