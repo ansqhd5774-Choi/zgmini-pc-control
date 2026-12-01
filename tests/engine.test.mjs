@@ -425,3 +425,11 @@ test('Heavy Lease remains global and unchanged after protected-state scoping',as
   assert.equal(report.failureOperation,'RESOURCE_LEASE');
  }finally{release();}
 });
+
+
+test('Controller Worker-tree termination uses asynchronous taskkill spawn',()=>{
+ const source=fs.readFileSync(new URL('../controller/engine.mjs',import.meta.url),'utf8');
+ assert.match(source,/spawn\('taskkill\.exe'/);
+ assert.doesNotMatch(source,/execFileSync\(['"]taskkill\.exe/);
+ assert.match(source,/Promise\.resolve\(terminateTree\(child\.pid\)\)\.catch/);
+});
