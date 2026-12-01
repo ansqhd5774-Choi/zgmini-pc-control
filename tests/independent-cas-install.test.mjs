@@ -513,7 +513,7 @@ test('read-only observation carries fixed #4938 recovery facts but never install
   watchdogMatchesManifest:true,startupMatchesManifest:true,bundleMatchesManifest:true,receiptAclMatchesManifest:true};
  const files={manifest:{status:'READ',sha256:sha,size:1},watchdog:{status:'READ',sha256:sha,size:1},
   startup:{status:'READ',sha256:sha,size:1},
-  bundle:Object.fromEntries(independentCasFiles.map(p=>[p,{status:'READ',sha256:sha,size:1}])),
+  bundle:Object.fromEntries(currentWriterCasFiles.map(p=>[p,{status:'READ',sha256:sha,size:1}])),
   receiptAcl:{status:'OBSERVED',sha256:sha}};
  const result={...summarizeIndependentCasReadOnlyObservation({
   activeMarkers:['CONTROLLER_INSTALL_LEASE'],
@@ -533,6 +533,10 @@ test('read-only observation carries fixed #4938 recovery facts but never install
    labels:[{name:'pc-maintenance'}],number:99}};
  result.preflightRequestId=request.requestId;
  assert.doesNotThrow(()=>validateRefreshReceipt(result,request,event));
+ assert.equal(Object.keys(result.files.bundle).length,16);
+ const wrongGeneration=structuredClone(result);
+ wrongGeneration.files.bundle=Object.fromEntries(independentCasFiles.map(p=>[p,{status:'READ',sha256:sha,size:1}]));
+ assert.throws(()=>validateRefreshReceipt(wrongGeneration,request,event),/READ_ONLY_OBSERVATION_BUNDLE_INVALID/);
  const unsafe=structuredClone(result);unsafe.controllerRecovery.installationAuthorized=true;
  assert.throws(()=>validateRefreshReceipt(unsafe,request,event),/READ_ONLY_CONTROLLER_RECOVERY_AUTHORIZATION_INVALID/);
 });
