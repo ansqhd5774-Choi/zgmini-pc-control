@@ -297,18 +297,16 @@ test('GitHub denied PUT preserves safe 403 status and never reports a verified f
  assert.equal(puts,3);
 });
 
-test('global result-upload lease is released after JSON/TXT readback and before Issue comment I/O',()=>{
+test('atomic result publication does not wait for a global lease and precedes Issue comment I/O',()=>{
  const entry=fileURLToPath(new URL('../controller/upload.mjs',import.meta.url));
  const src=fs.readFileSync(entry,'utf8');
- const acquire=src.indexOf("exclusive(path.join(root,'leases'),'result-upload')");
  const upload=src.indexOf('await uploadVerifiedReportPairAtomic(');
- const release=src.indexOf('finally{releaseUpload();}',upload);
- const afterRelease=release+'finally{releaseUpload();}'.length;
  const comments=src.indexOf('const allComments=');
  const post=src.indexOf("'POST'",comments);
- assert.ok(acquire>=0&&upload>acquire&&release>upload&&comments>afterRelease&&post>comments);
- assert.match(src.slice(upload,release),/uploadVerifiedReportPairAtomic/);
- assert.doesNotMatch(src.slice(afterRelease,post),/releaseUpload/);
+ assert.ok(upload>=0&&comments>upload&&post>comments);
+ assert.doesNotMatch(src,/exclusive\\s*\\(\\s*path\\.join\\(root,\\s*['"]leases['"]\\)\\s*,\\s*['"]result-upload['"]\\)/);
+ assert.doesNotMatch(src,/REPORT_UPLOAD_QUEUE_TIMEOUT|releaseUpload/);
+ assert.match(src.slice(upload,comments),/uploadVerifiedReportPairAtomic/);
 });
 
 test('Controller uploader uses one atomic Git commit for the JSON/TXT result pair',()=>{
