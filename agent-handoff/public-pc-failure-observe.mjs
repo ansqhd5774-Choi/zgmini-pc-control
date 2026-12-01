@@ -33,6 +33,10 @@ export async function observePcFailure({event,env,getRun,getWorkflow,getJobs}={}
   else if(outcomes['public-readonly-intake']==='success'&&outcomes['public-approved-a']==='skipped'&&outcomes['approved-pc-job']==='skipped')state='PUBLIC_READONLY_ONLY';
   else if(outcomes['public-approved-a']==='success')state='PUBLIC_A_JOB_RAN';
   else if(JOBS.some(name=>['failure','cancelled'].includes(outcomes[name])))state='SOURCE_JOB_FAILURE_OR_CANCELLED';
+  const publicJob=jobs.find(j=>j.name==='public-approved-a');
+  const guardSteps=Array.isArray(publicJob.steps)?publicJob.steps.filter(s=>s?.name==='Verify pinned installed Public A Controller before all host actions'):[];
+  const guardBlocked=publicJob.conclusion==='failure'&&guardSteps.length===1&&guardSteps[0].status==='completed'&&guardSteps[0].conclusion==='failure';
+  if(guardBlocked)state='PUBLIC_A_CONTROLLER_GUARD_FAILED';
   return {state,runId:r.id,attempt:1,jobOutcomes:outcomes,incidentAuthorized:false,pcOperationalWrites:0,automaticPcRetries:0};
  }catch{return denied();}
 }
