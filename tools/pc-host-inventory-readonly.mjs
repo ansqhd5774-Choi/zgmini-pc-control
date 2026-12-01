@@ -29,14 +29,19 @@ export function authenticate(event,env,role){
     event.issue.number<1) stop('ADMISSION_DENIED');
  let body;
  try{body=JSON.parse(event.issue.body);}catch{stop('REQUEST_JSON_INVALID');}
- if(!body || Object.keys(body).sort().join(',')!=='operation,requestId,role,schema' ||
+ const keys=body&&Object.keys(body).sort().join(',');
+ const historicalRequested=body?.c2505HistoricalRecoveryReadonly===true;
+ if(!body || (keys!=='operation,requestId,role,schema'&&
+    keys!=='c2505HistoricalRecoveryReadonly,operation,requestId,role,schema') ||
+    (Object.hasOwn(body,'c2505HistoricalRecoveryReadonly')&&!historicalRequested) ||
     body.schema!==SCHEMA || body.operation!=='host-inventory-readonly' ||
     body.role!==role || typeof body.requestId!=='string' ||
     !REQUEST_ID.test(body.requestId)) stop('REQUEST_SCOPE_INVALID');
  if(!/^[1-9][0-9]{0,17}$/.test(env.GITHUB_RUN_ID||'') ||
     !/^[1-9][0-9]{0,4}$/.test(env.GITHUB_RUN_ATTEMPT||'')) stop('RUN_ID_INVALID');
  return {role,requestId:body.requestId,issueNumber:event.issue.number,
-  runId:env.GITHUB_RUN_ID,attempt:env.GITHUB_RUN_ATTEMPT};
+  runId:env.GITHUB_RUN_ID,attempt:env.GITHUB_RUN_ATTEMPT,
+  ...(historicalRequested?{c2505HistoricalRecoveryReadonly:true}:{})};
 }
 export function validateSeat(role,hostname,runnerName,computername){
  const host=clean(hostname,64).toUpperCase();
