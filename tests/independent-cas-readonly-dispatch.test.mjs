@@ -130,3 +130,23 @@ test('mixed batch preserves successful observations and reports failed count',as
  assert.deepEqual(out.counts,{passed:1,failed:1,rejected:0});
  assert.deepEqual(out.results.map(x=>x.status),['PASS','UNKNOWN']);
 });
+
+test('valid request plus rejected non-owner reports PARTIAL while processing valid request',async t=>{
+ const x=fixture(t),invalid={...issue,number:53,user:{id:2,login:'other'}};
+ let calls=0;
+ const out=await processIndependentCasReadOnlyBatch({...x,issues:[issue,invalid],
+  observe:async()=>{calls++;return {status:'PASS',code:'READONLY_CAS_OBSERVED',executionAuthorized:false};}});
+ assert.equal(calls,1);
+ assert.equal(out.status,'PARTIAL');
+ assert.equal(out.code,'BATCH_HAS_FAILURES');
+ assert.deepEqual(out.counts,{passed:1,failed:0,rejected:1});
+});
+test('batch of only rejected requests never invokes observer',async t=>{
+ const x=fixture(t),invalid={...issue,user:{id:2,login:'other'}};
+ let calls=0;
+ const out=await processIndependentCasReadOnlyBatch({...x,issues:[invalid],
+  observe:async()=>{calls++;return {status:'PASS',code:'READONLY_CAS_OBSERVED',executionAuthorized:false};}});
+ assert.equal(calls,0);
+ assert.equal(out.status,'BLOCKED');
+ assert.equal(out.rejected.length,1);
+});
