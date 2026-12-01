@@ -669,3 +669,18 @@ test('installed controller proof verifies actual files independently of host has
   assert.throws(()=>verifyInstalledControllerProof({root,proof}),/INSTALLED_PROOF_HOST_MISMATCH/);
  }finally{fs.rmSync(root,{recursive:true,force:true});}
 });
+
+test('controller proof transport requires independently pinned digest and revision',async()=>{
+ const {encodeControllerProofEvidence,decodeControllerProofEvidence}=await import('../tools/public-controller-tree-proof.mjs');
+ const {INSTALLABLE_FILES}=await import('../tools/maintenance-contract.mjs');
+ const sourceSha='a'.repeat(40),files=Object.fromEntries(INSTALLABLE_FILES.map(p=>[p,hash('source')]));
+ const result={proof:{sourceSha,files},mainSha:'b'.repeat(40),approvalMergeSha:'c'.repeat(40),executionAuthorized:false};
+ const {bytes,sha256}=encodeControllerProofEvidence(result);
+ const input={bytes,expectedSha256:sha256,expectedSourceSha:sourceSha};
+ assert.deepEqual(decodeControllerProofEvidence(input),result);
+ assert.throws(()=>decodeControllerProofEvidence({...input,expectedSourceSha:'d'.repeat(40)}),/CONTROLLER_EVIDENCE_IDENTITY/);
+ assert.throws(()=>decodeControllerProofEvidence({...input,bytes:Buffer.concat([bytes,Buffer.from(' ')])}),/CONTROLLER_EVIDENCE_DIGEST/);
+ assert.throws(()=>decodeControllerProofEvidence({bytes,expectedSourceSha:sourceSha}),/CONTROLLER_EVIDENCE_DIGEST/);
+ const altered=Buffer.from(JSON.stringify({...JSON.parse(bytes.toString()),executionAuthorized:true})+'\n');
+ assert.throws(()=>decodeControllerProofEvidence({...input,bytes:altered,expectedSha256:hash(altered)}),/CONTROLLER_EVIDENCE_CANONICAL/);
+});
