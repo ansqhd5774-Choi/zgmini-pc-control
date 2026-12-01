@@ -810,6 +810,7 @@ export function authenticateProcess(event,env,role){
   const isD05Theme=withW05&&raw.probe===D05_THEME_PROBE;
   const isD05Registration=withW05&&raw.probe===D05_REGISTERED_PROBE;
   const is3160=withW05&&raw.probe===C3160_PROBE;
+   const isW052821Recovery=withW05&&raw.probe===W05_2821_RECOVERY_PROBE;
    const isCnnStaticGuard=withW05&&raw.probe===CNN_STATIC_GUARD_PROBE;
   const isCnnGitPredicates=withW05&&raw.probe===CNN_GIT_PREDICATES_PROBE;
   const isCnnBPins=withW05&&raw.probe===CNN_B_PINS_PROBE;
@@ -839,7 +840,7 @@ export function authenticateProcess(event,env,role){
  const isCiNativeLocal=withW05&&raw.probe===CI_NATIVE_PUBLISHER_LOCAL_PROBE;
  const isCiPolicyCas=withW05&&raw.probe===CI_CONTROLLER_B_POLICY_CAS_PROBE;
  const allowedOperatingProbe=isOperator||is2960||is3409||isEr1Postcheck||is3516||is4938||is4834||
-  isD05Writer||isD05PrivateReceipt||isD05Theme||isD05Registration||is3160||
+  isD05Writer||isD05PrivateReceipt||isD05Theme||isD05Registration||is3160||isW052821Recovery||
   isCnnStaticGuard||isCnnGitPredicates||isCnnBPins||isCnnBResources||
   isCnnBCore||isW06Task||isR3Watchdog||isR3Wmi||isOrphanSeatMap||isOrphanConsoleCohort||isOrphanOwnerCas||isOrphanSelfNonce||isOrphanSixBirth||isOrphanSixBinary||isMaintenanceReceiver||isR4Runtime||isR5Runtime||isR6Runtime||isS6Preimage||isS6NextPreimage||isS6Predrain||isS6Journal||isS6CurrentJournal||isS6ReceiverLedger||isR4GuardianOrigin||isCiPolicyCas;
  const acceptedProbe=(role==='operating'&&allowedOperatingProbe)||
@@ -870,6 +871,7 @@ export function authenticateProcess(event,env,role){
    ...(isD05Theme?{d05ThemeFinalOutputs:true}:{}),
    ...(isD05Registration?{d05ConfiguredRegistrations:true}:{}),
    ...(is3160?{c3160RecoveryCas:true}:{}),
+    ...(isW052821Recovery?{w052821RecoveryCas:true}:{}),
    ...(isCnnStaticGuard?{cnnSidecarStaticGuard:true}:{}),
    ...(isCnnGitPredicates?{cnnSidecarGitPredicates:true}:{}),
    ...(isCnnBPins?{cnnSidecarBPreimagePins:true}:{}),
