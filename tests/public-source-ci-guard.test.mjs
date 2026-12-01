@@ -467,3 +467,25 @@ test('R54 raw evidence readonly pair uses Node24 checkouts and immutable adapter
  ])assert.ok(y.includes(fixed),'original private readback boundary: '+fixed);
  assert.doesNotMatch(y,/workflow_dispatch:|pull_request:|schedule:/);
 });
+
+test('employment R6 exact B receiver retains single-use protected scope with Node24 checkout',()=>{
+ const y=fs.readFileSync(new URL('../.github/workflows/pc-employment-r6-registered-data-once.yml',import.meta.url),'utf8');
+ assert.equal((y.match(/actions\/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1/g)||[]).length,1);
+ assert.doesNotMatch(y,/actions\/checkout@11d5960a326750d5838078e36cf38b85af677262/);
+ for(const fixed of [
+  'types: [opened]',
+  "github.event.repository.private == true",
+  "github.event.issue.title == 'pc-employment-r6-registered-data-once'",
+  "contains(github.event.issue.labels.*.name, 'pc-writer-b-install')",
+  "github.actor == 'ansqhd5774-Choi'",
+  "github.run_attempt == 1",
+  'group: zgmini-writer-source-b-one-at-a-time',
+  'runs-on: [self-hosted, Windows, X64, zgmini-pc-control]',
+  'ref: ${{ github.sha }}',
+  'path: r6-registered-control',
+  'persist-credentials: false',
+  'Run owner-approved exact R6 collection and existing publisher',
+  'Return create-only sanitized evidence pair and origin comment'
+ ])assert.ok(y.includes(fixed),'unchanged approved R6 B contract: '+fixed);
+ assert.doesNotMatch(y,/workflow_dispatch:|pull_request:|schedule:/);
+});
