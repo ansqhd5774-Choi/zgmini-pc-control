@@ -223,9 +223,14 @@ export async function pollIndependentCasReadOnly({installed,isAlive,run=execFile
    // Terminal receipts are the durable delivery source: an existing receipt
    // can be published again without executing the observer again.
    if(!entry.receipt||entry.receipt.status==='RUNNING')continue;
-   const issue=admission.issues.find(x=>x.number===entry.issueNumber);
-   let operation;
-   try{operation=JSON.parse(issue?.body??'').operation;}catch{continue;}
+   const matching=admission.issues.filter(x=>x.number===entry.issueNumber);
+   if(matching.length!==1)continue;
+   const issue=matching[0];
+   let operation,requestId;
+   try{({operation,requestId}=JSON.parse(issue.body));}catch{continue;}
+   // Never publish a durable receipt to an Issue whose current request
+   // identity does not match the receipt. Avoid cross-request diagnostics.
+   if(requestId!==entry.receipt.requestId||entry.receipt.issueNumber!==issue.number)continue;
    if(!['writer-install-preimage-readonly','writer-bundle-refresh-preimage-readonly'].includes(operation))continue;
    // A GitHub API outage for one Issue must not suppress the other Issue's
    // publication or the incident journal. Preserve per-Issue delivery status.
