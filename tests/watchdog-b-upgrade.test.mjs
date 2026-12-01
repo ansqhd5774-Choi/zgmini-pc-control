@@ -602,3 +602,113 @@ test('R6 only stages existing two-file Watchdog upgrade and preserves active dua
   .map(x=>x[1].replace(/\s+/g,''));
  assert.deepEqual(killArgs,['pid,0']);
 });
+
+import {
+ R7_TARGET,R7_SOURCE_SHA256,R7_PREIMAGE_SHA256,R7_INSTALL_PREIMAGE_SHA256,
+ R7_CAS,R7_PROOF,R7_RECOVERY_ID,R7_RECOVERY_MANIFEST_SHA256,R7_CONTROLLER_SHA,
+ validateR7RecoveryBootstrapRequest,verifyR7RecoveryLeasePreimage
+} from '../watchdog-b/recovery-bootstrap-contract.mjs';
+
+const R7_REQUEST_ID='pc-watchdog-b-6f2c3b90-5e41-4c7b-9d22-1a3e8a4fbc16';
+function fixtureR7(){
+ const body={schema:'ZGMINI_PC_WATCHDOG_B_REQUEST_V1',requestId:R7_REQUEST_ID,
+  operation:'watchdog-b-upgrade',targetSha:R7_TARGET,approvalManifestSha256:'a'.repeat(64)};
+ const approval={schema:'ZGMINI_PC_WATCHDOG_B_RECOVERY_BOOTSTRAP_V1',approved:true,
+  scope:'SAME_HOST_ACTIVE_1_STANDBY_2_WATCHDOG_B',
+  installedSha256:R7_PREIMAGE_SHA256,installedManifestSha256:R7_INSTALL_PREIMAGE_SHA256,
+  targetSha:R7_TARGET,targetSha256:R7_SOURCE_SHA256,
+  fromScope:FINAL_SCOPE,toScope:FINAL_SCOPE,
+  allowedFiles:['pc-watchdog/runner-watchdog.mjs','pc-watchdog/INSTALL.json'],
+  operation:'watchdog-b-upgrade',
+  approvalBasis:'2026-12-01_OWNER_APPROVED_4938_RECOVERY_BOOTSTRAP',revision:7,
+  expectedControllerSha:R7_CONTROLLER_SHA,
+  protectionPolicy:'CURRENT_CAS_WITH_HISTORICAL_KEY_PRESENCE',
+  requestId:R7_REQUEST_ID,recoveryIssueNumber:4938,recoveryRequestId:R7_RECOVERY_ID,
+  recoveryTargetControllerSha:R7_CONTROLLER_SHA,
+  recoveryApprovalManifestSha256:R7_RECOVERY_MANIFEST_SHA256,
+  recoveryCasDigests:{...R7_CAS},recoveryProof:{...R7_PROOF},
+  priorApprovedSourceSha:'6f6cf623e9026639d07aaaab5b3f9668a583eb7b',
+  standby:{mode:'ACTIVE_1_STANDBY_2',approved:true}};
+ const event={action:'opened',repository:{full_name:'ansqhd5774-Choi/zgmini-pc-control',private:false},
+  sender:{login:'ansqhd5774-Choi'},
+  issue:{number:5045,title:'pc-watchdog-b-upgrade',user:{login:'ansqhd5774-Choi'},
+   labels:[{name:'pc-maintenance'}]}};
+ const installed={scope:FINAL_SCOPE,sha256:R7_PREIMAGE_SHA256,
+  approvedTargetSourceSha:'6f6cf623e9026639d07aaaab5b3f9668a583eb7b',
+  standby:{mode:'ACTIVE_1_STANDBY_2',approved:true},
+  startupSha256:'b'.repeat(64),priorStartupSha256:'c'.repeat(64)};
+ return {event,body,approval,installed,sourceDigest:R7_SOURCE_SHA256,
+  approvalDigest:'a'.repeat(64),installedManifestDigest:R7_INSTALL_PREIMAGE_SHA256};
+}
+test('R7 admits only the exact Public Owner recovery bootstrap and current installed preimage',()=>{
+ const x=fixtureR7();
+ const plan=validateR7RecoveryBootstrapRequest(x.event,x.body,x.approval,x.installed,
+  x.sourceDigest,x.approvalDigest,x.installedManifestDigest);
+ assert.deepEqual(plan,{requestId:R7_REQUEST_ID,issueNumber:5045,targetSha:R7_TARGET,
+  oldSha:R7_PREIMAGE_SHA256,newSha:R7_SOURCE_SHA256,
+  oldManifestSha:R7_INSTALL_PREIMAGE_SHA256,expectedControllerSha:R7_CONTROLLER_SHA});
+});
+test('R7 rejects non-owner, Private, wrong issue, wrong target, unapproved or stale preimage',()=>{
+ const mutations=[
+  x=>x.event.repository.private=true,
+  x=>x.event.sender.login='outsider',
+  x=>x.event.issue.user.login='outsider',
+  x=>x.event.issue.labels=[],
+  x=>x.event.issue.title='pc-job',
+  x=>x.body.requestId='pc-watchdog-b-12345678-abcd-4123-8234-abcdef012345',
+  x=>x.body.targetSha='0'.repeat(40),
+  x=>x.approval.approved=false,
+  x=>x.approval.recoveryApprovalManifestSha256='0'.repeat(64),
+  x=>x.approval.recoveryCasDigests.ownerSha256='0'.repeat(64),
+  x=>x.sourceDigest='0'.repeat(64),
+  x=>x.approvalDigest='0'.repeat(64),
+  x=>x.installedManifestDigest='0'.repeat(64),
+  x=>x.installed.sha256='0'.repeat(64),
+  x=>x.installed.approvedTargetSourceSha=R7_TARGET
+ ];
+ for(const change of mutations){
+  const x=fixtureR7();change(x);
+  assert.throws(()=>validateR7RecoveryBootstrapRequest(x.event,x.body,x.approval,x.installed,
+   x.sourceDigest,x.approvalDigest,x.installedManifestDigest),/WATCHDOG_R7_/);
+ }
+});
+function recoveryLeaseFixture(){
+ const nonce='01234567-89ab-4cde-8123-123456789abc';
+ const ledger=Buffer.from(JSON.stringify({requestId:R7_RECOVERY_ID,issueNumber:4938,
+  status:'RECOVERY_REQUIRED',phase:'RECOVERY_REQUIRED',firstFail:'POSTCHECK_PENDING',
+  code:'POSTCHECK_OUTCOME_UNKNOWN',postIssueNumber:4942,targetSha:R7_CONTROLLER_SHA,
+  updatedAt:'2026-11-30T20:37:36.267Z'}));
+ const owner=Buffer.from(JSON.stringify({pid:7654,nonce,at:'2026-11-30T20:37:35.000Z'}));
+ const marker=Buffer.from(JSON.stringify({requestOwnerPid:7654,nonce,at:'2026-11-30T20:37:36.267Z'}));
+ const backlog=Buffer.from(JSON.stringify({schema:'ZGMINI_PC_BACKLOG_V1',requestId:R7_RECOVERY_ID,
+  windows:[{pausedAt:'2026-11-30T20:00:00.000Z',resumedAt:'2026-11-30T20:30:00.000Z'}],replays:{}}));
+ const host=Buffer.from(JSON.stringify({controllerSourceSha:R7_CONTROLLER_SHA,
+  controllerFiles:{'controller/common.mjs':'a'.repeat(64),'controller/engine.mjs':'b'.repeat(64),
+   'controller/entry.mjs':'c'.repeat(64),'controller/operations.mjs':'d'.repeat(64),
+   'controller/supervisor.mjs':'e'.repeat(64)}}));
+ const protection=Buffer.from(JSON.stringify({protected:true}));
+ const writer=Buffer.from(JSON.stringify({source:'approved'}));
+ const files={ledger,owner,marker,backlog,snapshot:host,protection,writer,controllerHost:Buffer.from(host)};
+ const hasher=(bytes)=>{
+  for(const [k,v] of Object.entries(files)){
+   if(['ledger','owner','marker','backlog','snapshot','protection','writer'].includes(k)&&v.equals(bytes))
+    return R7_CAS[k+'Sha256'];
+  }
+  return '0'.repeat(64);
+ };
+ return {files,hasher};
+}
+test('R7 recovery bootstrap permits only the exact #4938 dead-owner seven-file CAS preimage',()=>{
+ const {files,hasher}=recoveryLeaseFixture();
+ assert.equal(verifyR7RecoveryLeasePreimage({approval:fixtureR7().approval,files,ownerAlive:false,hashBytes:hasher}),true);
+});
+test('R7 recovery bootstrap denies live owner, changed owner/marker, changed Controller, or missing lease bytes',()=>{
+ const base=recoveryLeaseFixture(),approval=fixtureR7().approval;
+ assert.equal(verifyR7RecoveryLeasePreimage({approval,files:base.files,ownerAlive:true,hashBytes:base.hasher}),false);
+ const changed={...base.files,marker:Buffer.from('changed')};
+ assert.equal(verifyR7RecoveryLeasePreimage({approval,files:changed,ownerAlive:false,hashBytes:base.hasher}),false);
+ const wrongHost={...base.files,controllerHost:Buffer.from('different host')};
+ assert.equal(verifyR7RecoveryLeasePreimage({approval,files:wrongHost,ownerAlive:false,hashBytes:base.hasher}),false);
+ const missing={...base.files,backlog:null};
+ assert.equal(verifyR7RecoveryLeasePreimage({approval,files:missing,ownerAlive:false,hashBytes:base.hasher}),false);
+});
