@@ -1,5 +1,5 @@
 import fs from 'node:fs';import path from 'node:path';import {spawn} from 'node:child_process';import {fileURLToPath} from 'node:url';
-import {digest,need,validateRequest,writeJson,exclusive,errorCode,assertSupervisorOwner,commonProtectionTasks} from './common.mjs';import {protectedState,readCore,nativeTaskXml,nativeRetiredIranEvidence,
+import {digest,need,validateRequest,writeJson,exclusive,errorCode,assertSupervisorOwner,commonProtectionTasks} from './common.mjs';import {protectedState,nativeTaskXml,nativeRetiredIranEvidence,
  CORE_STATUS_STAGES} from './operations.mjs';
 import {memoryAdmissionMinimum,waitForMemoryAdmission} from './memory-admission.mjs';
 import {R6_READONLY_STAGES} from './employment-r6-collection-evidence-readonly.mjs';
@@ -31,6 +31,12 @@ function noteUnavailableProtection(report,error,phase){
  if(phase==='POSTCHECK')report.postcheckFailureCode=errorCode(error);
  if(['SCHTASKS_INVENTORY_COMMAND_FAILED','SCHTASKS_INVENTORY_EMPTY_PARSE'].includes(error?.probeReason))
   report.protectedProbeReason=error.probeReason;
+}
+async function readApprovedSourceSha(dataRoot){
+ const file=path.join(dataRoot,'pc-writer','config.json');
+ let bytes;try{bytes=await fs.promises.readFile(file);}catch(error){if(error.code==='ENOENT')return null;throw error;}
+ const c=JSON.parse(bytes),x=c.source;
+ return [x?.sha,x?.commit,x?.commitSha,x,c.sourceSha].find(v=>typeof v==='string'&&/^[a-f0-9]{40}$/.test(v))??null;
 }
 export async function executeJob(raw,{root,policy,host,seat,runId,attempt=1,queryTask=nativeTaskXml,retiredTaskEvidence=nativeRetiredIranEvidence,fixture=false,terminateTree=null,terminationGraceMs=5000,fixtureFreeMiB=null,fixtureMemoryWaitMs=20,fixtureMemoryPollMs=2,approvedPreimageScope=null}={}){
  need(Number.isInteger(seat)&&seat>=1&&seat<=policy.seats,'SEAT_NOT_ALLOWED');need(/^\d{1,20}$/.test(String(runId)),'RUN_ID');
@@ -104,9 +110,9 @@ export async function executeJob(raw,{root,policy,host,seat,runId,attempt=1,quer
   preflightOperation='CORE_STATE_READ';
   if(policyAReadOnly){
    // Core source observation is independent from the fixed, local D05 ledger read.
-   try{report.pcOperationalApprovedSha=readCore(host.dataRoot).approvedSourceSha??null;}
+   try{report.pcOperationalApprovedSha=await readApprovedSourceSha(host.dataRoot);}
    catch{report.pcOperationalApprovedSha=null;report.coreSourceObservation='UNVERIFIED';}
-  }else report.pcOperationalApprovedSha=readCore(host.dataRoot).approvedSourceSha??null;
+  }else report.pcOperationalApprovedSha=await readApprovedSourceSha(host.dataRoot);
   report.lastPass=before?'PROTECTED_STATE_SNAPSHOT':'CORE_STATE_READ';
   let retiredTaskHash;
   if(request.operation==='core-status'){
