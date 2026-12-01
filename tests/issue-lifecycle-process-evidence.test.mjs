@@ -95,7 +95,7 @@ function remote({tamper=false,rerun=false,unknown=false}={}){
     size:bytes.length,sha:tamper&&ext==='txt'?'0'.repeat(40):blob(bytes),
     content:bytes.toString('base64')};
   }
-  if(route==='issues/5183')return {...x.issue,state:closed?'closed':'open'};
+  if(route==='issues/5183')return {...x.issue,state:closed?'closed':'open',state_reason:closed?'completed':null};
   if(route==='issues/5183/comments?per_page=100&page=1')return [x.comment];
   throw Error('unexpected API route: '+route);
  };

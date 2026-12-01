@@ -2,7 +2,7 @@ import {createHash} from 'node:crypto';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {classifyIndependentReceiptReview,auditOpenLifecycle,classifyPullRequest,maintainPullRequest,closeVerifiedDiagnostic,runDiagnosticLifecycle,REPO} from '../tools/development-lifecycle.mjs';
+import {verifiedCompletedReadback,classifyIndependentReceiptReview,auditOpenLifecycle,classifyPullRequest,maintainPullRequest,closeVerifiedDiagnostic,runDiagnosticLifecycle,REPO} from '../tools/development-lifecycle.mjs';
 const repo={id:1442936296,full_name:REPO,owner:{id:327938088}};
 const pr=()=>({state:'open',user:{id:327938088},draft:false,mergeable:true,
  base:{ref:'main',sha:'a'.repeat(40),repo},head:{ref:'codex/work',sha:'b'.repeat(40),repo}});
@@ -51,7 +51,7 @@ const completeProof=()=>{
  evidence:{issueNumber:123,requestId:request.requestId,runId:'42',attempt:1,seat:3,jsonVerified:true,txtVerified:true,commentVerified:true,runConcludedSuccessfully:true},intent:{kind:'SINGLE_READONLY_DIAGNOSTIC',requestId:request.requestId}};
 };
 test('exact verified diagnostic auto-closes after fresh objective read, without second approval',async()=>{
- const proof=completeProof();let writes=0,closed=false;const outcome=await closeVerifiedDiagnostic(proof,async(route,m='GET')=>{if(m==='PATCH'){writes++;closed=true;throw Error('response lost');}return {...proof.issue,state:closed?'closed':'open'};});
+ const proof=completeProof();let writes=0,closed=false;const outcome=await closeVerifiedDiagnostic(proof,async(route,m='GET')=>{if(m==='PATCH'){writes++;closed=true;throw Error('response lost');}return {...proof.issue,state:closed?'closed':'open',state_reason:closed?'completed':null};});
  assert.equal(outcome.closed,true);assert.equal(writes,1);
 });
 test('changed objective and incomplete TXT receipt cannot close a business issue',async()=>{
@@ -80,7 +80,7 @@ function lifecycleApiFixture({badTxt=false,rerun=false}={}){
   }
   if(route.startsWith('issues?'))return [proof.issue];
   if(route.startsWith('issues/123/comments?'))return [comment];
-  if(route==='issues/123')return {...proof.issue,state:closed?'closed':'open'};
+  if(route==='issues/123')return {...proof.issue,state:closed?'closed':'open',state_reason:closed?'completed':null};
   throw Error('UNEXPECTED_TEST_ROUTE_'+route);
  };
  return {api,writes:()=>writes};
@@ -221,4 +221,23 @@ test('read-only audit distinguishes independent request with public unknown from
  assert.equal(out.issues[1].receiptState,'NO_MATCHING_PUBLIC_RECEIPT');
  assert.equal(out.operationalCompletionVerified,false);
  assert.ok(out.issues.every(x=>x.closeAuthorized===false&&x.executionAuthorized===false));
+});
+
+test('completion readback refuses closed issues with mismatched identity or reason',()=>{
+ const original=completeProof().issue;
+ const observed={...original,state:'closed',state_reason:'completed'};
+ assert.equal(verifiedCompletedReadback(original,observed),true);
+ for(const changed of [{number:999},{title:'other'},{body:'changed'},{user:{id:1}},{pull_request:{}},{state:'open'},{state_reason:'not_planned'},{state_reason:null}]){
+  assert.equal(verifiedCompletedReadback(original,{...observed,...changed}),false);
+ }
+});
+test('diagnostic closure does not report completion or repeat PATCH after changed readback',async()=>{
+ for(const changed of [{body:'changed'},{state_reason:'not_planned'},{number:999}]){
+  const proof=completeProof();let writes=0;
+  const out=await closeVerifiedDiagnostic(proof,async(route,method='GET')=>{
+   if(method==='PATCH'){writes++;throw Error('response lost');}
+   return writes?{...proof.issue,state:'closed',state_reason:'completed',...changed}:proof.issue;
+  });
+  assert.equal(out.closed,false);assert.equal(out.reason,'CLOSE_OUTCOME_UNKNOWN_NO_RETRY');assert.equal(writes,1);
+ }
 });

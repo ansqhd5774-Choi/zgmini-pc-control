@@ -40,18 +40,24 @@ export async function maintainPullRequest(number,api,{apply=true}={}){
   return {number,...plan,submitted:true,ciForNewHead:'PENDING'};
  }catch{return {number,action:'NONE',reason:'UPDATE_NOT_CONFIRMED_RECONCILE_HEAD',behind:plan.behind};}
 }
+// An uncertain PATCH is reconciled by exact objective readback, never replayed.
+export function verifiedCompletedReadback(original,observed){
+ return observed?.number===original.number&&observed.title===original.title&&
+  observed.body===original.body&&observed.user?.id===OWNER&&!observed.pull_request&&
+  observed.state==='closed'&&observed.state_reason==='completed';
+}
 export async function closeVerifiedDiagnostic(proof,api){
  const decision=classifyIssueCompletion(proof);
  if(!decision.closeAuthorized)return {closed:false,reason:decision.reason};
  const number=proof.issue.number,fresh=await api(`issues/${number}`);
- if(fresh.title!=='pc-job'||fresh.state!=='open'||fresh.body!==proof.issue.body||
+ if(fresh.number!==number||fresh.title!=='pc-job'||fresh.state!=='open'||fresh.body!==proof.issue.body||
   fresh.user?.id!==OWNER||fresh.pull_request||!fresh.labels?.some(l=>l.name==='pc-job'))
   return {closed:false,reason:'LIVE_OBJECTIVE_CHANGED'};
  try{await api(`issues/${number}`,'PATCH',{state:'closed',state_reason:'completed'});}
  catch{ /* A possibly completed PATCH is reconciled, never repeated. */ }
  const observed=await api(`issues/${number}`);
- return {number,closed:observed.state==='closed'&&observed.body===proof.issue.body,
-  reason:observed.state==='closed'?'EXACT_DIAGNOSTIC_COMPLETED':'CLOSE_OUTCOME_UNKNOWN_NO_RETRY'};
+ const closed=verifiedCompletedReadback(proof.issue,observed);
+ return {number,closed,reason:closed?'EXACT_DIAGNOSTIC_COMPLETED':'CLOSE_OUTCOME_UNKNOWN_NO_RETRY'};
 }
 export async function runDiagnosticLifecycle(runId,api){
  const run=await api(`actions/runs/${runId}`),workflow=await api('actions/workflows/pc-job.yml');
@@ -165,7 +171,7 @@ export async function runProcessInventoryLifecycle(runId,api,{expectedIssueNumbe
    results.push({issueNumber:issue.number,closed:false,reason:'RUN_STATE_CHANGED'});continue;
   }
   const current=await api('issues/'+issue.number);
-  if(current.state!=='open'||current.title!==issue.title||
+  if(current.number!==issue.number||current.state!=='open'||current.title!==issue.title||
      current.body!==issue.body||current.user?.id!==OWNER||current.pull_request){
    results.push({issueNumber:issue.number,closed:false,reason:'OBJECTIVE_CHANGED'});continue;
   }
@@ -176,8 +182,9 @@ export async function runProcessInventoryLifecycle(runId,api,{expectedIssueNumbe
   try{await api('issues/'+issue.number,'PATCH',{state:'closed',state_reason:'completed'});}
   catch{ /* uncertain mutation: reconcile one read, never repeat */ }
   const after=await api('issues/'+issue.number);
-  results.push({issueNumber:issue.number,closed:after.state==='closed'&&after.body===issue.body,
-   reason:after.state==='closed'?'EXACT_READONLY_CADENCE_COMPLETED':'CLOSE_RESULT_UNKNOWN_NO_RETRY'});
+  const closed=verifiedCompletedReadback(issue,after);
+  results.push({issueNumber:issue.number,closed,
+   reason:closed?'EXACT_READONLY_CADENCE_COMPLETED':'CLOSE_RESULT_UNKNOWN_NO_RETRY'});
  }
  return {results};
 }
