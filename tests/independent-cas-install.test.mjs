@@ -278,7 +278,7 @@ test('receipt delivery uses event and preflight-result identity without duplicat
  assert.doesNotMatch(eventValidator,/GITHUB_WORKFLOW_REF|RUNNER_NAME|RUNNER_OS/);
  assert.match(resultValidator,/preflightRequestId!==request\.requestId/);
  assert.match(resultValidator,/preflightIssueNumber!==event\.issue\.number/);
- assert.ok(resultValidator.includes("!/^zgmini-pc-0[1-6]$/.test(result.expectedRunnerName??'')"));
+ assert.ok(resultValidator.includes('allowedOperatingRunner(result.expectedRunnerName)'));
 });
 
 test('refresh preflight uses the operating Runner only for local reads and hosted reporting for GitHub work',()=>{
