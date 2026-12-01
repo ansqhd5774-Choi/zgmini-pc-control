@@ -56,7 +56,7 @@ function setup(t){
     seats:6,mutationsEnabled:false,maxAutomaticRetries:0,maxHeavyJobs:1,
     minimumFreeMiBForHeavy:0,
     operations:{'employment-r6-candidate-stage-readonly':{
-      grade:'A',resource:'heavy',timeoutSeconds:5,minimumFreeMiB:0}}};
+      grade:'A',resource:'heavy',timeoutSeconds:5,minimumFreeMiB:1}}};
   const request={schema:'ZGMINI_PC_JOB_V1',
     requestId:'pc-00000000-0000-4000-8000-000000000091',
     chatId:'chat-00000000-0000-4000-8000-000000000091',
