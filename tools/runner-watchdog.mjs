@@ -995,10 +995,15 @@ let independentCasPolling=false;
    const {pollIndependentCasReadOnly,publishIndependentWriterReceipt}=await import(pathToFileURL(path.join(control,'tools/independent-cas-watchdog-runtime.mjs')).href);
    const result=await pollIndependentCasReadOnly({installed,isAlive:alive});
    const reportTransfer=publishIndependentWriterReceipt(result);
+   // Only host-wide pre-admission failures may be broadcast to pending requests.
+   // Request-specific results must stay bound to their original receipt.
+   const diagnosticTransfer=result.status==='BLOCKED'&&
+    ['CONTROLLER_TRANSITION_ACTIVE','MULTIPLE_REQUESTS'].includes(result.code)
+    ?reportIndependentCasDiagnostic(result.status,result.code):'NOT_APPLICABLE';
    write(path.join(home,'INDEPENDENT_CAS_STATUS.json'),{
     at:new Date().toISOString(),status:result.status,code:result.code,
     executionAuthorized:false,issueNumber:result.issueNumber??null,
-    requestId:result.requestId??null,reportTransfer,
+    requestId:result.requestId??null,reportTransfer,diagnosticTransfer,
     recoveryPlan:result.recoveryPlan??null,incident:result.incident??null
    });
   }catch{
