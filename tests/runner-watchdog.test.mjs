@@ -249,3 +249,23 @@ test('pre-import CAS verifier accepts only exact ordered nine-file policy and by
  const changedIo={...io,readFileSync(p){return drift.get(p)??io.readFileSync(p);},lstatSync(p){const bytes=drift.get(p);if(bytes)return {isDirectory:()=>false,isFile:()=>true,isSymbolicLink:()=>false,nlink:1,size:bytes.length,mtimeMs:1,ino:1};return io.lstatSync(p);}};
  assert.equal(verifyIndependentCasBundleBeforeImport(policy,changedIo),false);
 });
+
+import {publishIndependentCasDiagnostic} from '../tools/runner-watchdog.mjs';
+test('CAS diagnostic reports only authenticated requests and deduplicates without executing',()=>{
+ const owner={id:327938088,login:'ansqhd5774-Choi'};
+ const repo={id:1442936296,full_name:'ansqhd5774-Choi/zgmini-pc-control',owner,private:false};
+ const request={schema:'ZGMINI_INDEPENDENT_CAS_REQUEST_V1',operation:'writer-bundle-refresh-preimage-readonly',requestId:'a62d8c19-3b74-4e91-8f25-6c10d9a2e437',expectedManifestSha256:'a'.repeat(64)};
+ const issue={number:5091,title:'pc-independent-cas-readonly',state:'open',user:owner,body:JSON.stringify(request)};
+ const comments=[],sent=[];
+ const read=args=>args[0]==='user'?owner:args[0].startsWith('repos/')?repo:args.join(' ').includes('/comments?')?[comments]:[[issue,{...issue,number:5092,user:{id:1,login:'other'}},{...issue,number:5093,body:'{}'}]];
+ const send=args=>{sent.push(args);comments.push({user:owner,body:args.at(-1)});};
+ assert.equal(publishIndependentCasDiagnostic('BLOCKED','INDEPENDENT_CAS_BUNDLE_UNVERIFIED',read,send),'POSTED');
+ assert.equal(sent.length,1);
+ assert.equal(sent[0][2],'5091');
+ assert.match(sent[0].at(-1),/executionAuthorized=false/);
+ assert.equal(publishIndependentCasDiagnostic('BLOCKED','INDEPENDENT_CAS_BUNDLE_UNVERIFIED',read,send),'NO_NEW_DIAGNOSTIC');
+ assert.equal(sent.length,1);
+ assert.equal(publishIndependentCasDiagnostic('PASS','READONLY_CAS_OBSERVED',read,send),'NOT_APPLICABLE');
+ assert.equal(publishIndependentCasDiagnostic('BLOCKED','POLICY_SCOPE_MISMATCH',()=>({id:1}),send),'IDENTITY_UNVERIFIED');
+ assert.equal(sent.length,1);
+});
