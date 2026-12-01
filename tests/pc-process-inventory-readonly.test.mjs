@@ -4340,3 +4340,39 @@ test('5186 receipt proof binds original bytes and terminal PASS without raw disc
   assert.equal(project5186IndependentReceipt({...receipt,...change}).status,'STATE_UNKNOWN');
  }
 });
+
+// #5187 reuses the ACL-pinned reader, with a separate immutable request binding.
+import {project5187IndependentReceipt} from '../tools/pc-process-inventory-readonly.mjs';
+test('5187 fixed probe admits operating only and rejects arbitrary issue or path',()=>{
+ const e=event(),raw=JSON.parse(e.issue.body);
+ const scoped={...e,issue:{...e.issue,body:JSON.stringify({...raw,probe:'independent-5187-receipt-readonly'})}};
+ const admitted=authenticateProcess(scoped,env,'operating');
+ assert.equal(admitted.independent5187ReceiptReadonly,true);
+ assert.equal(admitted.independent5186ReceiptReadonly,undefined);
+ const handoff=event('handoff');
+ handoff.issue.body=JSON.stringify({...JSON.parse(handoff.issue.body),probe:'independent-5187-receipt-readonly'});
+ assert.throws(()=>authenticateProcess(handoff,env,'handoff'));
+ for(const extra of [{receiptPath:'arbitrary'},{originalIssueNumber:5186}]){
+  assert.throws(()=>authenticateProcess({...scoped,issue:{...scoped.issue,body:JSON.stringify({...JSON.parse(scoped.issue.body),...extra})}},env,'operating'));
+ }
+});
+test('5187 terminal proof is case-bound and preserves 5186 separation',()=>{
+ const original='{"schema":"ZGMINI_PC_JOB_V1","requestId":"pc-health-b3f62a01-7d45-4b93-8c28-4e16a93d725f","chatId":"provider-health-audit-20261202","operation":"release-calendar-runtime-readonly","sourceRepository":"ansqhd5774-Choi/zgmini","sourceBranch":"main","sourceSha":"d08933c466732867ebd81ac1929969366beb9133"}';
+ const receipt={schema:'ZGMINI_INDEPENDENT_JOB_RECEIPT_V1',issueNumber:5187,grade:'A',
+ bodyDigest:createHash('sha256').update(original).digest('hex'),status:'PASS',code:'RELEASE_CALENDAR_SOURCE_INVENTORY_READONLY',
+ executionRoute:'INDEPENDENT_WATCHDOG',resumeAllowed:false,reportPublished:true,at:'2026-12-01T16:05:07Z',secret:'DO_NOT_RETURN'};
+ const result=project5187IndependentReceipt(receipt);
+ assert.equal(result.status,'PASS');
+ assert.equal(result.code,'INDEPENDENT_5187_RECEIPT_VERIFIED');
+ assert.equal(result.originalIssueNumber,5187);
+ assert.equal(result.requestIdentityVerified,true);
+ assert.equal(result.terminalPassVerified,true);
+ assert.equal(result.publicationVerified,true);
+ assert.equal(result.executionAuthorized,false);
+ assert.doesNotMatch(JSON.stringify(result),/DO_NOT_RETURN|bodyDigest|RELEASE_CALENDAR_SOURCE_INVENTORY_READONLY/);
+ assert.equal(project5186IndependentReceipt(receipt).status,'STATE_UNKNOWN');
+ for(const change of [{issueNumber:5186},{bodyDigest:'0'.repeat(64)},{grade:'B'},{status:'RUNNING'},{status:'UNKNOWN'},
+ {code:'SOURCE_INVENTORY_STORED_READONLY'},{reportPublished:false},{resumeAllowed:true},{executionRoute:'OTHER'}]){
+  assert.equal(project5187IndependentReceipt({...receipt,...change}).status,'STATE_UNKNOWN');
+ }
+});
