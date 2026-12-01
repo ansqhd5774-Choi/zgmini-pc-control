@@ -73,7 +73,7 @@ export function validateResult(result,request,event){
    shape:exact(recovery,recoveryKeys),
    identity:recovery?.schema==='ZGMINI_INSTALLED_CONTROLLER_RECOVERY_READONLY_V1'&&
     recovery.requestId==='pc-update-5424f3a8-03c6-49a3-9bf2-6257c0e84ed6'&&recovery.issueNumber===4938&&
-    ['COMPLETE','INCOMPLETE'].includes(recovery.status)&&
+    ['COMPLETE','INCOMPLETE','RECOVERED_INSTALLED_STATE'].includes(recovery.status)&&
     recovery.targetControllerSha==='0323d47515b6be1687f3b93084461bd095554320'&&sha40(recovery.actualControllerSha)&&
     (recovery.observationCode===null||/^RECOVERY_[A-Z0-9_]{1,80}$/.test(recovery.observationCode??'')),
    ledger:exact(ledger,['sha256','status','code','firstFail','installedShaBefore','targetSha','postIssueNumber'])&&
@@ -83,7 +83,7 @@ export function validateResult(result,request,event){
     sha40(ledger?.installedShaBefore)&&sha40(ledger?.targetSha)&&
     (ledger?.postIssueNumber===null||Number.isSafeInteger(ledger?.postIssueNumber)),
    lease:exact(leaseEvidence,['state','ownerProcess','ownerSha256','markerSha256','ownerMarkerCorrelated'])&&
-    ['HELD','UNVERIFIED'].includes(leaseEvidence?.state)&&['ALIVE','DEAD','UNKNOWN'].includes(leaseEvidence?.ownerProcess)&&
+    ['HELD','UNVERIFIED','ABSENT'].includes(leaseEvidence?.state)&&['ALIVE','DEAD','UNKNOWN'].includes(leaseEvidence?.ownerProcess)&&
     sha64(leaseEvidence?.ownerSha256)&&sha64(leaseEvidence?.markerSha256)&&typeof leaseEvidence?.ownerMarkerCorrelated==='boolean',
    backlog:exact(backlog,['status','sha256','windowCount','openWindows','replayCount'])&&
     ['READ','UNAVAILABLE'].includes(backlog?.status)&&sha64(backlog?.sha256)&&
@@ -132,8 +132,7 @@ export function validateResult(result,request,event){
    !fileSafe(files.manifest)||!fileSafe(files.watchdog)||!fileSafe(files.startup))
    fail('READ_ONLY_OBSERVATION_FILES_INVALID');
   if(!files.bundle||typeof files.bundle!=='object'||Array.isArray(files.bundle)||
-   Object.keys(files.bundle).length!==currentWriterCasFiles.length||
-   !currentWriterCasFiles.every(p=>Object.hasOwn(files.bundle,p)&&fileSafe(files.bundle[p])))
+   ![currentWriterCasFiles,independentCasFiles].some(known=>Object.keys(files.bundle).length===known.length&&known.every(p=>Object.hasOwn(files.bundle,p)&&fileSafe(files.bundle[p]))))
    fail('READ_ONLY_OBSERVATION_BUNDLE_INVALID');
   if(!((files.receiptAcl?.status==='OBSERVED'&&exact(files.receiptAcl,['status','sha256'])&&
     /^[a-f0-9]{64}$/.test(files.receiptAcl.sha256??''))||

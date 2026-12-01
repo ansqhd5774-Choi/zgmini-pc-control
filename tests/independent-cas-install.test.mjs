@@ -293,16 +293,25 @@ test('read-only operational receipt accepts only bounded diagnostic data and no 
  assert.equal(validateResult(result,request,event),result);
  assert.deepEqual(classifyPreflightOutcome({jobResult:'success',payload:result}),
   {status:'OBSERVED',code:'READ_ONLY_OBSERVATION_COMPLETE'});
+ const nineteen={...result,files:{...result.files,bundle:Object.fromEntries(independentCasFiles.map(p=>[p,read]))}};
+ assert.equal(validateResult(nineteen,request,event),nineteen);
+ const recovered={...nineteen,controllerRecovery:{...controllerRecovery,status:'RECOVERED_INSTALLED_STATE',observationCode:'RECOVERY_COMPLETION_ARCHIVE_VERIFIED',lease:{...controllerRecovery.lease,state:'ABSENT'}}};
+ assert.equal(validateResult(recovered,request,event),recovered);
+ assert.equal(recovered.executionAuthorized,false);
+ assert.throws(()=>validateResult({...nineteen,files:{...nineteen.files,bundle:{...nineteen.files.bundle,'tools/foreign.mjs':read}}},request,event),/BUNDLE_INVALID/);
+
  assert.throws(()=>validateResult({...result,installationAuthorized:true},request,event),
   /READ_ONLY_OBSERVATION_AUTHORITY_INVALID/);
  assert.throws(()=>validateResult({...result,activeMarkers:['C:/secret/path']},request,event),
   /READ_ONLY_OBSERVATION_MARKERS_INVALID/);
 });
 
-test('read-only observation bundle validator uses the exact installed 16-module inventory',()=>{
+test('read-only observation validator accepts only the exact historical or current bundle inventory',()=>{
  assert.equal(currentWriterCasFiles.length,16);
  assert.match(refreshReporterSource,/currentWriterCasFiles\.length/);
- assert.match(refreshReporterSource,/currentWriterCasFiles\.every\(p=>Object\.hasOwn\(files\.bundle,p\)/);
+ assert.match(refreshReporterSource,/\[currentWriterCasFiles,independentCasFiles\]\.some/);
+ assert.match(refreshReporterSource,/Object\.keys\(files\.bundle\)\.length===known\.length/);
+ assert.match(refreshReporterSource,/known\.every\(p=>Object\.hasOwn\(files\.bundle,p\)/);
 });
 
 test('read-only observation validator exposes a bounded reason for each contract failure',()=>{

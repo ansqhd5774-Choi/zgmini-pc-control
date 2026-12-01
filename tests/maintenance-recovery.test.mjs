@@ -1,3 +1,4 @@
+import './maintenance-completed-recovery-observation.test.mjs';
 import {installedRecoveryProofScopeMatches} from '../tools/maintenance-recovery.mjs';
 import test from 'node:test';import assert from 'node:assert/strict';
 import fs from 'node:fs';import os from 'node:os';import path from 'node:path';

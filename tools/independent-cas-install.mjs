@@ -203,18 +203,24 @@ function publicReadOnlyFile(file){
  return file?.status==='READ'?{status:'READ',sha256:file.sha256,size:file.size}:
   {status:'UNAVAILABLE',code:file?.code??'OBSERVATION_READ_FAILED'};
 }
+export function installedObservationFiles(manifest){
+ const paths=manifest?.independentCasPolicy?.bundleManifest?.files?.map(x=>x?.path);
+ for(const known of [currentWriterCasFiles,independentCasFiles])
+  if(Array.isArray(paths)&&JSON.stringify(paths)===JSON.stringify(known))return known;
+ return currentWriterCasFiles;
+}
 async function observeReadOnly(){
  const activeMarkers=findActiveIndependentCasTransitionMarkers();
  const controllerInstallLease=observeControllerInstallLeaseReadOnly();
  const manifestFile=inspectReadOnlyFile(install);
  const watchdogFile=inspectReadOnlyFile(script);
  const startupFile=inspectReadOnlyFile(startup);
- const bundleFiles=Object.fromEntries(currentWriterCasFiles.map(rel=>
-  [rel,inspectReadOnlyFile(path.join(control,rel))]));
  let manifest=null;
  if(manifestFile.status==='READ'){
   try{manifest=JSON.parse(manifestFile.bytes.toString('utf8'));}catch{}
  }
+ const observedFiles=installedObservationFiles(manifest);
+ const bundleFiles=Object.fromEntries(observedFiles.map(rel=>[rel,inspectReadOnlyFile(path.join(control,rel))]));
  const bundleReadable=Object.values(bundleFiles).every(x=>x.status==='READ');
  const bundleHashes=bundleReadable?Object.fromEntries(Object.entries(bundleFiles).map(([rel,x])=>[rel,x.sha256])):null;
  let acl={status:'UNAVAILABLE'};
@@ -226,7 +232,7 @@ async function observeReadOnly(){
   bundleReadable,
   watchdogMatchesManifest:!!manifest&&watchdogFile.status==='READ'&&manifest.sha256===watchdogFile.sha256,
   startupMatchesManifest:!!manifest&&startupFile.status==='READ'&&manifest.startupSha256===startupFile.sha256,
-  bundleMatchesManifest:!!manifest&&!!bundleHashes&&validateSixteenModuleRefreshPreimage(manifest,bundleHashes,false),
+  bundleMatchesManifest:!!manifest&&!!bundleHashes&&validateInstalledBundlePreimage(manifest,bundleHashes,observedFiles,false),
   receiptAclMatchesManifest:acl?.status==='OBSERVED'&&!!manifest&&
    acl.sha256===manifest.independentCasPolicy?.receiptPathAclSha256
  };
