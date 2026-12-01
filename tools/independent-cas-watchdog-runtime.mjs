@@ -151,13 +151,23 @@ export async function observeWriterWithCas({request,identity,observeCas,observeW
 }
 export function publishIndependentWriterReceipt(result,{run=execFileSync}={}){
  const receipt=result?.receipt;
- const body=validWriterBundleRefreshObservation(receipt?.observation)?formatWriterBundleRefreshReceipt(receipt):formatWriterReceipt(receipt);
+ let body=validWriterBundleRefreshObservation(receipt?.observation)?formatWriterBundleRefreshReceipt(receipt):formatWriterReceipt(receipt);
+ // A terminal failure may have no observation. Still acknowledge the request
+ // with a bounded, non-sensitive diagnostic; never replay the read-only effect.
+ if(!body&&receipt?.schema==='ZGMINI_INDEPENDENT_CAS_RECEIPT_V1'&&
+    receipt.executionAuthorized===false&&Number.isSafeInteger(receipt.issueNumber)&&receipt.issueNumber>0&&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(receipt.requestId??'')&&
+    ['UNKNOWN','BLOCKED'].includes(receipt.status)&&/^[A-Z0-9_]{1,80}$/.test(receipt.code??''))
+  body='<!-- zgmini-independent-writer-diagnostic:'+receipt.requestId+' -->\\n'+
+   'Independent Watchdog Writer A — '+receipt.status+'\\n'+
+   'Issue: '+receipt.issueNumber+'; code: '+receipt.code+'; executionAuthorized=false';
  if(!body)return 'NOT_APPLICABLE';
  try{
   const endpoint='repos/'+REPO+'/issues/'+receipt.issueNumber+'/comments';
   const pages=ghJson(['--paginate','--slurp',endpoint+'?per_page=100'],run);
   if(!Array.isArray(pages)||pages.length>10||!pages.every(Array.isArray))return 'UNVERIFIED';
-  const marker=validWriterBundleRefreshObservation(receipt.observation)?'<!-- zgmini-independent-writer-refresh:'+receipt.requestId+' -->':'<!-- zgmini-independent-writer:'+receipt.requestId+' -->';
+  const marker=body.match(/^<!-- zgmini-independent-writer(?:-refresh|-diagnostic)?:[0-9a-f-]+ -->/)?.[0];
+  if(!marker)return 'UNVERIFIED';
   if(pages.flat().some(c=>c?.user?.id===OWNER_ID&&typeof c.body==='string'&&c.body.includes(marker)))return 'EXISTING';
   const sent=ghJson([endpoint,'--method','POST','-f','body='+body],run);
   return Number.isSafeInteger(sent?.id)&&sent.id>0?'POSTED':'UNVERIFIED';
