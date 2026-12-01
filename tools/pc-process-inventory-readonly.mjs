@@ -809,6 +809,7 @@ export function authenticateProcess(event,env,role){
   const is5186Receipt=withW05&&raw.probe==='independent-5186-receipt-readonly';
   const is5187Receipt=withW05&&raw.probe==='independent-5187-receipt-readonly';
   const is5188Receipt=withW05&&raw.probe==='independent-5188-receipt-readonly';
+  const is5189Receipt=withW05&&raw.probe==='independent-5189-receipt-readonly';
   const isMarketTask=withW05&&raw.probe==='marketparquet-task-source-readonly';
   const isHttp32=withW05&&raw.probe==='http32-two-host-checkpoints-readonly';
   const isW03Private=withW05&&raw.probe==='w03-paid-private-readonly';
@@ -856,7 +857,7 @@ export function authenticateProcess(event,env,role){
  const isCiActivation=withW05&&raw.probe===CI_CONTROLLER_B_ACTIVATION_PROBE;
  const isCiNativeLocal=withW05&&raw.probe===CI_NATIVE_PUBLISHER_LOCAL_PROBE;
  const isCiPolicyCas=withW05&&raw.probe===CI_CONTROLLER_B_POLICY_CAS_PROBE;
- const allowedOperatingProbe=isRecoverySnapshot||isCiReceiver||isBacklog||isHttpProvider||is5186Receipt||is5187Receipt||is5188Receipt||isMarketTask||isHttp32||isW03Private||isFullMaintenance||isOperator||is2960||is3409||isEr1Postcheck||is3516||is4938||is5259||is4834||
+ const allowedOperatingProbe=isRecoverySnapshot||isCiReceiver||isBacklog||isHttpProvider||is5186Receipt||is5187Receipt||is5188Receipt||is5189Receipt||isMarketTask||isHttp32||isW03Private||isFullMaintenance||isOperator||is2960||is3409||isEr1Postcheck||is3516||is4938||is5259||is4834||
   isD05Writer||isD05PrivateReceipt||isD05Theme||isD05Registration||is3160||isW052821Recovery||
   isCnnStaticGuard||isCnnGitPredicates||isCnnBPins||isCnnBResources||
   isCnnBCore||isW06Task||isR3Watchdog||isR3Wmi||isOrphanSeatMap||isOrphanConsoleCohort||isOrphanOwnerCas||isOrphanSelfNonce||isOrphanSixBirth||isOrphanSixBinary||isMaintenanceReceiver||isR4Runtime||isR5Runtime||isR6Runtime||isS6Preimage||isS6NextPreimage||isS6Predrain||isS6Journal||isS6CurrentJournal||isS6ReceiverLedger||isR4GuardianOrigin||isCiPolicyCas;
@@ -885,6 +886,7 @@ export function authenticateProcess(event,env,role){
   ...(is5186Receipt?{independent5186ReceiptReadonly:true}:{}),
   ...(is5187Receipt?{independent5187ReceiptReadonly:true}:{}),
   ...(is5188Receipt?{independent5188ReceiptReadonly:true}:{}),
+  ...(is5189Receipt?{independent5189ReceiptReadonly:true}:{}),
   ...(isMarketTask?{marketTaskReadonly:true}:{}),
   ...(isOperator?{w05OperatorTopology:true}:{}),
    ...(is2960?{w052960MaintenanceStatus:true}:{}),
@@ -3116,6 +3118,8 @@ const CASE5186=Object.freeze({issue:5186,request:REQUEST5186,code:'SOURCE_INVENT
 const CASE5187=Object.freeze({issue:5187,request:REQUEST5187,code:'RELEASE_CALENDAR_SOURCE_INVENTORY_READONLY'});
 const REQUEST5188='{"schema":"ZGMINI_PC_JOB_V1","requestId":"pc-health-c4073b12-8e56-4ca4-9d39-5f27b04e836a","chatId":"provider-health-audit-20261202","operation":"alpaca-quota-readonly","sourceRepository":"ansqhd5774-Choi/zgmini","sourceBranch":"main","sourceSha":"d08933c466732867ebd81ac1929969366beb9133"}';
 const CASE5188=Object.freeze({issue:5188,request:REQUEST5188,expectedStatus:'BLOCKED',code:'PROVIDER_REMOVED_ALPACA_REQUEST_DENIED'});
+const REQUEST5189='{"schema":"ZGMINI_PC_JOB_V1","requestId":"pc-health-d5184c23-9f67-4db5-8e40-6a38c15f947b","chatId":"provider-health-audit-20261202","operation":"employment-r6-collection-evidence-readonly","sourceRepository":"ansqhd5774-Choi/zgmini","sourceBranch":"main","sourceSha":"d08933c466732867ebd81ac1929969366beb9133"}';
+const CASE5189=Object.freeze({issue:5189,request:REQUEST5189,code:'R6_DOL_BED_STORED_EVIDENCE_READONLY'});
 const receiptResult=(spec,status,suffix)=>({status,code:'INDEPENDENT_'+spec.issue+'_'+suffix,
  originalIssueNumber:spec.issue,executionAuthorized:false,operationalWrites:0,providerCalls:0,d1Writes:0});
 function projectFixedIndependentReceipt(raw,spec){
@@ -3134,6 +3138,7 @@ function projectFixedIndependentReceipt(raw,spec){
 }
 export function project5186IndependentReceipt(raw){return projectFixedIndependentReceipt(raw,CASE5186);}
 export function project5187IndependentReceipt(raw){return projectFixedIndependentReceipt(raw,CASE5187);}
+export function project5189IndependentReceipt(raw){return projectFixedIndependentReceipt(raw,CASE5189);}
 // Historical classifications are fixed to the original read-only implementation.
 const HISTORICAL5188_CLASSES=Object.freeze({
  ALPACA_BASE_UNAVAILABLE:'LOCAL_BASE_UNAVAILABLE',
@@ -3175,6 +3180,7 @@ export function project5188IndependentReceipt(raw,ledger=null){
 export function inspect5186IndependentReceiptReadonly(){return inspectFixedIndependentReceiptReadonly(CASE5186);}
 export function inspect5187IndependentReceiptReadonly(){return inspectFixedIndependentReceiptReadonly(CASE5187);}
 export function inspect5188IndependentReceiptReadonly(){return inspectFixedIndependentReceiptReadonly(CASE5188);}
+export function inspect5189IndependentReceiptReadonly(){return inspectFixedIndependentReceiptReadonly(CASE5189);}
 function inspectFixedIndependentReceiptReadonly(spec){
  const unknown=receiptResult(spec,'STATE_UNKNOWN','RECEIPT_UNVERIFIED');
  if(process.platform!=='win32')return unknown;
@@ -3888,6 +3894,10 @@ export function collect(role,ctx,env=process.env){
  if(ctx.c1501BacklogReadonly===true){
   const c1501Backlog=inspect1501BacklogReadonly();
   return {...base,status:c1501Backlog.status==='STATE_UNKNOWN'?'PARTIAL':'PASS',code:c1501Backlog.code,c1501Backlog};
+ }
+ if(ctx.independent5189ReceiptReadonly===true){
+  const observed=inspect5189IndependentReceiptReadonly();
+  return {...base,status:observed.status,code:observed.code,independent5189Receipt:observed};
  }
  if(ctx.independent5188ReceiptReadonly===true){
   const observed=inspect5188IndependentReceiptReadonly();
