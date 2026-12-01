@@ -134,3 +134,21 @@ test('both external execution routes recheck pinned manifests and runtime bytes 
  assert.ok(source.lastIndexOf("verifyIndependentRuntimeManifest({installed,kind:'maintenance',root:maintenance})",bImport)>=0&&source.lastIndexOf("verifyIndependentRuntimeManifest({installed,kind:'maintenance',root:maintenance})",bImport)<bImport);
  assert.ok(source.indexOf("if(!seat)return {status:'QUEUED',code:'ALL_EXECUTION_SLOTS_BUSY'};")<aImport);
 });
+
+test('validated successful A engine identity is retained in receipt without publishing raw result',async t=>{
+ const f=fixture(t);const source='a'.repeat(40);
+ f.opts.executeAPort=async()=>({report:{schema:'ZGMINI_PC_RESULT_V1',status:'PASS',code:'FIXTURE_READ',actualExecutionSha:source,privateDetail:'PRIVATE_FIXTURE'}});
+ const result=await pollIndependentController(f.opts);
+ assert.equal(result.actualExecutionSha,source);
+ const receipt=JSON.parse(fs.readFileSync(path.join(f.receipts,'independent-job-900.json'),'utf8'));
+ assert.equal(receipt.actualExecutionSha,source);
+ assert.ok(!JSON.stringify(receipt).includes('PRIVATE_FIXTURE'));
+ assert.ok(!f.comments[0].body.includes('PRIVATE_FIXTURE'));
+ assert.ok(!f.comments[0].body.includes(source));
+});
+test('invalid or unsuccessful execution identities are omitted',async()=>{
+ for(const [status,actualExecutionSha] of [['PASS','invalid'],['FAIL','a'.repeat(40)]]){
+  const result=await executeIndependentJob({title:'pc-independent-job'},{executeA:async()=>({report:{schema:'ZGMINI_PC_RESULT_V1',status,actualExecutionSha}})});
+  assert.equal(Object.hasOwn(result,'actualExecutionSha'),false);
+ }
+});
