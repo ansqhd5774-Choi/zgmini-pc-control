@@ -5,11 +5,14 @@ on:
       - 'agent-handoff/public-pc-failure-observe.mjs'
       - 'agent-handoff/public-pc-failure-read-ports.mjs'
       - 'agent-handoff/public-pc-failure-observe-cli.mjs'
+      - 'agent-handoff/public-pc-failure-historical-check.mjs'
       - '.github/workflows/public-pc-failure-run-observation.yml'
       - 'tests/public-pc-failure-observe.test.mjs'
       - '.github/workflows/public-pc-failure-observe-source-ci.yml'
 permissions:
   contents: read
+  actions: read
+  issues: read
 jobs:
   regression:
     if: >-
@@ -30,3 +33,7 @@ jobs:
           package-manager-cache: false
       - run: node --check agent-handoff/public-pc-failure-observe-cli.mjs
       - run: node --test tests/public-pc-failure-observe.test.mjs
+      - name: Revalidate original run metadata without replaying PC work
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node agent-handoff/public-pc-failure-historical-check.mjs
