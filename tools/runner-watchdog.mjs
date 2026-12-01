@@ -12,6 +12,7 @@ const home='E:/ZGmini/automation/pc-watchdog';
 const gh='C:/Program Files/GitHub CLI/gh.exe';
 const node='E:/ZGmini/runtime/node.exe';
 const repo='ansqhd5774-Choi/zgmini-pc-control';
+const OWNER='ansqhd5774-Choi',OWNER_ID=327938088,REPO_ID=1442936296;
 const isolatedSourceRoot=path.join(os.tmpdir(),'zgmini-watchdog-handoff-checkouts');
 const handoffApprovedFiles=Object.freeze([
  'tools/maintenance-contract.mjs','tools/maintenance-apply.mjs',
@@ -428,6 +429,82 @@ function postHandoffReceipt(issueNumber,receipt){
    'code='+safeCode(receipt.code)].join('\n');
  ghRead(['issue','comment',String(issueNumber),'--repo',repo,'--body',body]);
 }
+const installedRecoveryTitle='pc-independent-installed-recovery';
+const installedRecoverySchema='ZGMINI_INDEPENDENT_INSTALLED_RECOVERY_REQUEST_V1';
+const installedRecoveryRequestId=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+const installedRecoveryId='pc-update-5424f3a8-03c6-49a3-9bf2-6257c0e84ed6';
+const installedRecoveryApprovalSha='7cb6fbfec29f80c805cbe1b617820e0a0324f6ed60f94cc1f92f091263dfc9fd';
+const installedRecoveryPacketBlob='49c3f9f08a52bcd1330dad732ba99a8d9ba672d3';
+const installedRecoveryTarget='0323d47515b6be1687f3b93084461bd095554320';
+const installedRecoverySource='e8e11fcc8c3a22d24eb5972e0b5246533c8c733f';
+const installedRecoveryPacket='E:/ZGmini/projects/zgmini-pc-control/tools/operator-packets/w04-4938-recovery-once.mjs';
+export function validateInstalledRecoveryIntent(issue,body,approvalSha=installedRecoveryApprovalSha){
+ if(issue?.title!==installedRecoveryTitle||issue?.state!=='open'||
+  issue?.user?.id!==OWNER_ID||issue?.user?.login!==OWNER||
+  !Array.isArray(issue.labels)||!issue.labels.some(x=>x?.name==='pc-maintenance')||
+  !strictKeys(body,['schema','operation','requestId','recoveryRequestId','approvalManifestSha256'])||
+  body.schema!==installedRecoverySchema||body.operation!=='controller-installed-recovery'||
+  !installedRecoveryRequestId.test(body.requestId??'')||
+  body.recoveryRequestId!==installedRecoveryId||
+  body.approvalManifestSha256!==approvalSha)return null;
+ return Object.freeze({requestId:body.requestId,recoveryRequestId:body.recoveryRequestId,
+  approvalManifestSha256:body.approvalManifestSha256});
+}
+export function validateInstalledRecoveryManifest(a,rawSha){
+ if(rawSha!==installedRecoveryApprovalSha||a?.schema!=='ZGMINI_PC_INSTALLED_RECOVERY_APPROVAL_V1'||
+  a.approved!==true||a.operation!=='RECONCILE_INSTALLED'||
+  a.requestId!==installedRecoveryId||a.issueNumber!==4938||
+  a.sourceSha!==installedRecoverySource||a.targetControllerSha!==installedRecoveryTarget||
+  a.approvedCurrentWriterConfigSha256!==a.casDigests?.writerSha256||
+  !Array.isArray(a.files)||a.files.length!==4||
+  !['tools/maintenance-recovery.mjs','tools/update.mjs','tools/maintenance-contract.mjs',
+   'controller/fixed-readonly-bytes.mjs'].every(p=>a.files.filter(x=>x?.path===p&&sha64.test(x?.sha256??'')).length===1)||
+  !a.casDigests||Object.keys(a.casDigests).length!==7||
+  !['ledgerSha256','ownerSha256','markerSha256','backlogSha256','snapshotSha256',
+   'protectionSha256','writerSha256'].every(k=>sha64.test(a.casDigests[k]??''))||
+  a.proof?.issueNumber!==4997||a.proof?.runId!==46531761749||
+  a.proof?.jobId!==142247229981||a.proof?.runnerName!=='zgmini-pc-06'||
+  a.proof?.resultSha256!=='dddc18894360624c325609de89ef0e5079a9896aba3867d62f523f9ed4ae51db')
+  return false;
+ return true;
+}
+export function classifyInstalledRecoveryClaim(existing,requestId,issueNumber){
+ if(!existing)return {action:'CLAIM_NEW',executionAllowed:true};
+ if(existing?.schema!=='ZGMINI_WATCHDOG_INSTALLED_RECOVERY_V1'||
+  existing.requestId!==requestId||existing.issueNumber!==issueNumber||
+  existing.recoveryRequestId!==installedRecoveryId||
+  !['RUNNING','UNKNOWN','RECOVERED_INSTALLED_STATE','BLOCKED_OR_OUTCOME_UNKNOWN'].includes(existing.status))
+  return {action:'BLOCKED',executionAllowed:false,code:'INSTALLED_RECOVERY_CLAIM_IDENTITY_MISMATCH'};
+ if(existing.status==='RECOVERED_INSTALLED_STATE')
+  return {action:'REUSE_TERMINAL',executionAllowed:false,code:'INSTALLED_RECOVERY_ALREADY_COMPLETE'};
+ return {action:'RECONCILE_ONLY',executionAllowed:false,code:'INSTALLED_RECOVERY_PRIOR_ATTEMPT_NO_REEXECUTE'};
+}
+export function validateInstalledRecoveryReport(text){
+ if(typeof text!=='string'||text.length>16384)return {status:'UNKNOWN',code:'RECOVERY_REPORT_INVALID'};
+ const lines=new Set(text.split(/\r?\n/));
+ if(lines.has('STATUS=RECOVERED_INSTALLED_STATE')&&
+  lines.has('CODE=INSTALLED_RUNTIME_RECOVERED_HISTORIC_POSTCHECK_UNKNOWN')&&
+  lines.has('ORIGINAL_LEASE_ARCHIVED=true')&&lines.has('ARCHIVE_BYTES_READBACK=PASS')&&
+  lines.has('RECOVERY_RESULT_RECORD_VERIFIED=true')&&lines.has('DB_D1_WRITES=0'))
+  return {status:'RECOVERED_INSTALLED_STATE',code:'INSTALLED_RUNTIME_RECOVERED_HISTORIC_POSTCHECK_UNKNOWN'};
+ if(lines.has('STATUS=BLOCKED_OR_OUTCOME_UNKNOWN'))
+  return {status:'BLOCKED_OR_OUTCOME_UNKNOWN',code:'OPERATOR_PACKET_NO_AUTOMATIC_RETRY'};
+ return {status:'UNKNOWN',code:'RECOVERY_REPORT_NOT_TERMINAL'};
+}
+
+export function validateInstalledRecoveryCompletion({record,ownerBytes,markerBytes,approval,originalLeaseExists}={}){
+ if(!record||record.status!=='RECOVERED_INSTALLED_STATE'||
+  record.code!=='INSTALLED_RUNTIME_RECOVERED_HISTORIC_POSTCHECK_UNKNOWN'||
+  record.requestId!==installedRecoveryId||record.sourceSha!==installedRecoverySource||
+  record.installedSha!==installedRecoveryTarget||record.leaseArchived!==true||
+  record.historicalPostcheck!=='OUTCOME_UNKNOWN'||record.historicalLedgerPreserved!==true||
+  record.originalRequestRetried!==false||record.controllerChanged!==false||
+  record.writerChanged!==false||record.workflowChanged!==false||record.dbD1Writes!==0||
+  originalLeaseExists!==false||!approval?.casDigests||!Buffer.isBuffer(ownerBytes)||
+  !Buffer.isBuffer(markerBytes))return false;
+ return createHash('sha256').update(ownerBytes).digest('hex')===approval.casDigests.ownerSha256&&
+  createHash('sha256').update(markerBytes).digest('hex')===approval.casDigests.markerSha256;
+}
 export async function main(){
  const installed=read(path.join(home,'INSTALL.json'));
  if(sha(fs.readFileSync(new URL(import.meta.url)))!==installed.sha256)throw Error('WATCHDOG_SOURCE_DRIFT');
@@ -701,7 +778,167 @@ export async function main(){
      status:'BLOCKED',code:c,issueNumber});
   }finally{handoffActive=false;}
  }
- let independentCasPolling=false;
+ let installedRecoveryPolling=false;
+function inspectInstalledRecoveryCompletion(approval){
+ const root=path.join(maintenance,'recovery');
+ try{
+  const rootStat=fs.lstatSync(root);
+  if(!rootStat.isDirectory()||rootStat.isSymbolicLink())return null;
+  const matches=fs.readdirSync(root).filter(name=>name.startsWith(installedRecoveryId+'-installed-')&&name.endsWith('.complete.json'));
+  if(matches.length!==1)return null;
+  const recordPath=path.join(root,matches[0]),recordStat=fs.lstatSync(recordPath);
+  if(!recordStat.isFile()||recordStat.isSymbolicLink()||recordStat.nlink!==1||recordStat.size<1||recordStat.size>32768)return null;
+  const record=JSON.parse(fs.readFileSync(recordPath,'utf8'));
+  const stem=matches[0].slice(0,-'.complete.json'.length),archive=path.join(root,stem+'.lease');
+  const archiveStat=fs.lstatSync(archive);
+  if(!archiveStat.isDirectory()||archiveStat.isSymbolicLink())return null;
+  const ownerPath=path.join(archive,'owner.json'),markerPath=path.join(archive,'RECOVERY_REQUIRED.json');
+  const ownerStat=fs.lstatSync(ownerPath),markerStat=fs.lstatSync(markerPath);
+  if(!ownerStat.isFile()||ownerStat.isSymbolicLink()||ownerStat.nlink!==1||ownerStat.size>4096||
+   !markerStat.isFile()||markerStat.isSymbolicLink()||markerStat.nlink!==1||markerStat.size>4096)return null;
+  const ownerBytes=fs.readFileSync(ownerPath),markerBytes=fs.readFileSync(markerPath);
+  const originalLeaseExists=fs.existsSync(path.join(maintenance,'leases/controller-install'));
+  return validateInstalledRecoveryCompletion({record,ownerBytes,markerBytes,approval,originalLeaseExists})?record:null;
+ }catch{return null;}
+}
+function readInstalledRecoveryIssues(){
+ const viewer=ghJson(['user']),repository=ghJson(['repos/'+repo]);
+ if(viewer?.id!==OWNER_ID||viewer?.login!==OWNER||repository?.id!==REPO_ID||
+  repository?.full_name!==repo||repository?.owner?.id!==OWNER_ID||repository?.private!==false)
+  code('INSTALLED_RECOVERY_GITHUB_IDENTITY_MISMATCH');
+ const pages=ghJson(['--paginate','--slurp','repos/'+repo+'/issues?state=open&per_page=100']);
+ if(!Array.isArray(pages)||!pages.every(Array.isArray)||pages.length>10)
+  code('INSTALLED_RECOVERY_ISSUE_INVENTORY_INVALID');
+ const rows=pages.flat().filter(x=>x?.title===installedRecoveryTitle&&!x.pull_request);
+ if(rows.length>1)code('INSTALLED_RECOVERY_MULTIPLE_REQUESTS');
+ return rows;
+}
+function safeInstalledRecoveryDirectory(directory){
+ const root=path.resolve(home),target=path.resolve(directory),relative=path.relative(root,target);
+ if(path.isAbsolute(relative)||relative==='..'||relative.startsWith('..'+path.sep))return false;
+ let current=root;
+ try{
+  const r=fs.lstatSync(current);if(!r.isDirectory()||r.isSymbolicLink())return false;
+  for(const part of relative.split(path.sep).filter(Boolean)){
+   current=path.join(current,part);
+   const st=fs.lstatSync(current);
+   if(!st.isDirectory()||st.isSymbolicLink())return false;
+  }
+  return true;
+ }catch{return false;}
+}
+function postInstalledRecoveryReceipt(issueNumber,requestId,result){
+ const marker='zgmini-independent-installed-recovery:'+requestId;
+ const prior=JSON.parse(ghRead(['issue','view',String(issueNumber),'--repo',repo,'--json','comments']));
+ if(prior.comments?.some(c=>String(c.body??'').includes(marker)))return 'EXISTING';
+ const body=['<!-- '+marker+' -->','Independent Watchdog installed recovery result',
+  'requestId='+requestId,'status='+result.status,'code='+safeCode(result.code),
+  'originalRequestId='+installedRecoveryId,'historicalPostcheck=OUTCOME_UNKNOWN',
+  'automaticRetry=false'].join('\n');
+ ghRead(['issue','comment',String(issueNumber),'--repo',repo,'--body',body]);
+ return 'POSTED';
+}
+async function pollIndependentInstalledRecovery(){
+ if(installedRecoveryPolling||installed.scope!==handoffScope||
+  installed.independentCasPolicy?.scope!=='INDEPENDENT_CAS_READONLY_V1')return;
+ installedRecoveryPolling=true;
+ const claimDir=path.join(home,'independent-cas-receipts');
+ let issueNumber=null,claimFile=null;
+ try{
+  if(process.platform!=='win32'||process.env.GITHUB_ACTIONS||process.env.RUNNER_NAME)return;
+  if(fs.existsSync(path.join(home,'PAUSE'))||fs.existsSync(path.join(control,'DRAIN')))return;
+  const policy=installed.independentCasPolicy;
+  if(!verifyIndependentCasBundleBeforeImport(policy))code('INSTALLED_RECOVERY_WATCHDOG_BUNDLE_UNVERIFIED');
+  if(!safeInstalledRecoveryDirectory(claimDir))code('INSTALLED_RECOVERY_RECEIPT_DIRECTORY_UNTRUSTED');
+  const {trustedReceiptDirectory}=await import(pathToFileURL(path.join(control,
+   'tools/independent-cas-watchdog-runtime.mjs')).href);
+  if(path.resolve(trustedReceiptDirectory(policy))!==path.resolve(claimDir))
+   code('INSTALLED_RECOVERY_RECEIPT_ACL_UNVERIFIED');
+  const rows=readInstalledRecoveryIssues();
+  if(!rows.length)return;
+  const issue=rows[0];issueNumber=issue.number;
+  if(issue.user?.id!==OWNER_ID||issue.user?.login!==OWNER||issue.state!=='open'||
+   !Array.isArray(issue.labels)||!issue.labels.some(x=>x?.name==='pc-maintenance'))
+   code('INSTALLED_RECOVERY_ISSUE_IDENTITY_INVALID');
+  let body;try{body=JSON.parse(issue.body??'');}catch{code('INSTALLED_RECOVERY_REQUEST_INVALID');}
+  const request=validateInstalledRecoveryIntent(issue,body);
+  if(!request)code('INSTALLED_RECOVERY_REQUEST_REJECTED');
+  const manifestPath='approvals/maintenance-recoveries/'+installedRecoveryId+'.installed.json';
+  const manifestResponse=ghJson(['repos/'+repo+'/contents/'+manifestPath+'?ref=main']);
+  if(manifestResponse?.type!=='file'||manifestResponse.encoding!=='base64'||
+    typeof manifestResponse.content!=='string')code('INSTALLED_RECOVERY_MANIFEST_REMOTE_UNAVAILABLE');
+  const raw=Buffer.from(manifestResponse.content.replace(/\s/g,''),'base64');
+  const rawSha=createHash('sha256').update(raw).digest('hex');
+  let approval;try{approval=JSON.parse(raw.toString('utf8'));}catch{code('INSTALLED_RECOVERY_MANIFEST_INVALID');}
+  if(!validateInstalledRecoveryManifest(approval,rawSha))code('INSTALLED_RECOVERY_MANIFEST_NOT_APPROVED');
+  claimFile=path.join(claimDir,request.requestId+'.installed-recovery.json');
+  if(fs.existsSync(claimFile)){
+   const claimStat=fs.lstatSync(claimFile);
+   if(!claimStat.isFile()||claimStat.isSymbolicLink()||claimStat.nlink!==1||claimStat.size<1||claimStat.size>16384)
+    code('INSTALLED_RECOVERY_CLAIM_FILE_UNTRUSTED');
+   const existing=read(claimFile),decision=classifyInstalledRecoveryClaim(existing,request.requestId,issueNumber);
+   if(decision.action==='BLOCKED')code(decision.code);
+   if(decision.action==='REUSE_TERMINAL'){
+    postInstalledRecoveryReceipt(issueNumber,request.requestId,existing);return;
+   }
+   const report=path.join(process.env.TEMP??'','ZGMINI_W04_4938_RECOVERY_ONCE_V1.txt');
+   let reportText='';
+   if(fs.existsSync(report)){const rs=fs.lstatSync(report);if(!rs.isFile()||rs.isSymbolicLink()||rs.nlink!==1||rs.size>16384)code('INSTALLED_RECOVERY_REPORT_FILE_UNTRUSTED');reportText=fs.readFileSync(report,'utf8');}
+   const archiveResult=inspectInstalledRecoveryCompletion(approval);
+   const observed=archiveResult?{status:'RECOVERED_INSTALLED_STATE',code:'INSTALLED_RUNTIME_RECOVERED_HISTORIC_POSTCHECK_UNKNOWN'}:validateInstalledRecoveryReport(reportText);
+   if(observed.status==='RECOVERED_INSTALLED_STATE'||observed.status==='BLOCKED_OR_OUTCOME_UNKNOWN'){
+    const terminal={...existing,status:observed.status,code:observed.code,
+     reportVerified:observed.status==='RECOVERED_INSTALLED_STATE',at:new Date().toISOString()};
+    const temp=claimFile+'.tmp';fs.writeFileSync(temp,JSON.stringify(terminal)+'\\n',{flag:'wx',mode:0o600});fs.renameSync(temp,claimFile);
+    postInstalledRecoveryReceipt(issueNumber,request.requestId,terminal);
+   }
+   return;
+  }
+  const packetStat=fs.lstatSync(installedRecoveryPacket);
+  if(!packetStat.isFile()||packetStat.isSymbolicLink()||packetStat.nlink!==1||
+   packetStat.size<1||packetStat.size>262144)code('INSTALLED_RECOVERY_PACKET_UNSAFE');
+  const packetBytes=fs.readFileSync(installedRecoveryPacket);
+  const gitBlob=createHash('sha1').update(Buffer.from('blob '+packetBytes.length+'\0')).update(packetBytes).digest('hex');
+  if(gitBlob!==installedRecoveryPacketBlob)code('INSTALLED_RECOVERY_PACKET_SOURCE_DRIFT');
+  const before={schema:'ZGMINI_WATCHDOG_INSTALLED_RECOVERY_V1',requestId:request.requestId,
+   issueNumber,recoveryRequestId:installedRecoveryId,approvalManifestSha256:rawSha,
+   status:'RUNNING',phase:'OPERATOR_PACKET_STARTED',at:new Date().toISOString()};
+  fs.writeFileSync(claimFile,JSON.stringify(before)+'\\n',{flag:'wx',mode:0o600});
+  const childResult=await new Promise(resolve=>{
+   const child=spawn(node,[installedRecoveryPacket,'--once'],{cwd:'E:/ZGmini/projects/zgmini-pc-control',
+    windowsHide:true,stdio:['ignore','pipe','ignore']});
+   let output='',overflow=false;
+   child.stdout.on('data',chunk=>{if(output.length+chunk.length>16384)overflow=true;else output+=chunk.toString('utf8');});
+   child.once('error',()=>resolve({status:'UNKNOWN',code:'INSTALLED_RECOVERY_CHILD_START_UNKNOWN'}));
+   child.once('close',exitCode=>{
+    if(overflow||exitCode!==0)return resolve({status:'UNKNOWN',code:'INSTALLED_RECOVERY_CHILD_OUTCOME_UNKNOWN'});
+    try{const value=JSON.parse(output.trim().split(/\r?\n/).at(-1));
+     if(value.status!=='RECOVERED_INSTALLED_STATE'||value.code!=='OPERATOR_ARCHIVE_READBACK_VERIFIED')
+      return resolve({status:'UNKNOWN',code:'INSTALLED_RECOVERY_CHILD_RESULT_INVALID'});
+     const reportFile=path.join(process.env.TEMP??'','ZGMINI_W04_4938_RECOVERY_ONCE_V1.txt');
+     const reportStat=fs.lstatSync(reportFile);
+     if(!reportStat.isFile()||reportStat.isSymbolicLink()||reportStat.nlink!==1||reportStat.size>16384)
+      return resolve({status:'UNKNOWN',code:'INSTALLED_RECOVERY_REPORT_FILE_UNTRUSTED'});
+     const report=validateInstalledRecoveryReport(fs.readFileSync(reportFile,'utf8'));
+     const archiveResult=inspectInstalledRecoveryCompletion(approval);
+     if(report.status!=='RECOVERED_INSTALLED_STATE'||!archiveResult)return resolve({status:'UNKNOWN',code:'INSTALLED_RECOVERY_ARCHIVE_READBACK_MISSING'});
+     resolve({status:'RECOVERED_INSTALLED_STATE',code:'INSTALLED_RUNTIME_RECOVERED_HISTORIC_POSTCHECK_UNKNOWN'});
+    }catch{resolve({status:'UNKNOWN',code:'INSTALLED_RECOVERY_RESULT_UNVERIFIED'});}
+   });
+  });
+  const terminal={...before,status:childResult.status,code:childResult.code,
+   reportVerified:childResult.status==='RECOVERED_INSTALLED_STATE',at:new Date().toISOString()};
+  const temp=claimFile+'.tmp';fs.writeFileSync(temp,JSON.stringify(terminal)+'\\n',{flag:'wx',mode:0o600});fs.renameSync(temp,claimFile);
+  if(childResult.status!=='UNKNOWN')postInstalledRecoveryReceipt(issueNumber,request.requestId,terminal);
+ }catch(error){
+  try{write(path.join(home,'INSTALLED_RECOVERY_STATUS.json'),{
+   at:new Date().toISOString(),status:'BLOCKED',code:safeCode(error?.code??error?.message),
+   issueNumber,executionRetried:false
+  });}catch{}
+ }finally{installedRecoveryPolling=false;}
+}
+
+let independentCasPolling=false;
  async function pollIndependentCas(){
   if(independentCasPolling||installed.independentCasPolicy?.scope!=='INDEPENDENT_CAS_READONLY_V1')return;
   independentCasPolling=true;
@@ -733,5 +970,6 @@ export async function main(){
  ensureStandby();await tick();setInterval(()=>{ensureStandby();void tick();},15000);
  void pollHandoff();setInterval(()=>{void pollHandoff();},60000);
  void pollIndependentCas();setInterval(()=>{void pollIndependentCas();},60000);
+ void pollIndependentInstalledRecovery();setInterval(()=>{void pollIndependentInstalledRecovery();},60000);
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href)main().catch(()=>{process.exitCode=1;});
