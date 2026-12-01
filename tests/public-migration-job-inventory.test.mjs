@@ -96,7 +96,7 @@ test('every remaining Private-only Job has an explicit source-grounded dispositi
   assert.equal(fixture.schema, 'ZGMINI_PUBLIC_MIGRATION_PRIVATE_JOB_DISPOSITION_V1');
   assert.deepEqual(fixture.baseline, {
     workflowFiles: 82, topLevelJobs: 104, privateTrueOccurrences: 55,
-    affectedJobs: 51, privateOnlyJobs: 16, hybridPrivatePublicJobs: 35,
+    affectedJobs: 51, privateOnlyJobs: 15, hybridPrivatePublicJobs: 36,
     publicGuardJobs: 32, noPrivatePredicateJobs: 21, selfHostedJobs: 55
   });
   assert.deepEqual(declared, actual);
@@ -136,13 +136,13 @@ test('every remaining Private-only Job has an explicit source-grounded dispositi
 });
 
 
-test('all 35 Mixed Jobs trace to their actual execution entrypoints and focused tests', () => {
+test('all 36 Mixed Jobs trace to their actual execution entrypoints and focused tests', () => {
   const fixture = JSON.parse(fs.readFileSync(
     new URL('./fixtures/public-migration-mixed-job-traces.json', import.meta.url), 'utf8'));
   const inventory = names.flatMap(name => parseJobBlocks(read(name), name));
   const mixed = inventory.filter(row => row.privacyClass === 'private-plus-public-branch');
-  assert.deepEqual(fixture.baseline, {workflowFiles:82,topLevelJobs:104,mixedJobs:35});
-  assert.equal(fixture.traces.length, 35);
+  assert.deepEqual(fixture.baseline, {workflowFiles:82,topLevelJobs:104,mixedJobs:36});
+  assert.equal(fixture.traces.length, 36);
   assert.deepEqual(
     fixture.traces.map(row => row.file + '#' + row.job).sort(),
     mixed.map(row => row.file + '#' + row.job).sort(),
@@ -187,7 +187,7 @@ test('all 35 Mixed Jobs trace to their actual execution entrypoints and focused 
   }
 });
 
-test('all 16 Private-only Jobs trace to their actual host entrypoint and a focused regression test', () => {
+test('all 15 Private-only Jobs trace to their actual host entrypoint and a focused regression test', () => {
   const trace = [
     {file:'ci-approval-event-intake.yml',job:'observe-source-completion',entry:['ci-approval/completed-run-intake.mjs'],tests:['ci-approval-completed-run-intake.test.mjs']},
     {file:'ci-approved-a-once.yml',job:'verify-native-receiver',entry:['ci-approval\\native-receiver-observe.mjs','ci-approval\\native-a-execute.mjs'],tests:['ci-native-receiver-contract.test.mjs','ci-native-receiver-observe.test.mjs','ci-native-a-execute.test.mjs']},
@@ -202,7 +202,6 @@ test('all 16 Private-only Jobs trace to their actual host entrypoint and a focus
     {file:'pc-publication-b.yml',job:'approved-publication-b',entry:['tools\\publication-preflight.mjs','tools\\publication-executor.mjs'],tests:['publication-preflight.test.mjs','publication-executor.test.mjs','publication-contract.test.mjs'],disabledOnly:true},
     {file:'pc-shared-issue-admission.yml',job:'inspect-known-approval-issue',entry:['shared-resource\\issue-admission-report.mjs'],tests:['shared-resource-issue-admission.test.mjs','shared-resource-lifecycle.test.mjs']},
     {file:'pc-theme-r54-evidence-once.yml',job:'r54-raw-evidence-once',entry:['r54-evidence-once\\entry.mjs'],tests:['theme-r54-evidence-once.test.mjs','r54-b-one-shot-command.test.mjs']},
-    {file:'pc-watchdog-b-upgrade-once.yml',job:'watchdog-b-approved-only',entry:['watchdog-b\\upgrade.mjs','watchdog-b\\report.mjs'],tests:['watchdog-b-upgrade.test.mjs','watchdog-protected-drift.test.mjs']},
     {file:'pc-watchdog-guardian-activate-once.yml',job:'guardian-watchdog-activation-b',entry:['watchdog-b\\guardian-activation.mjs'],tests:['watchdog-guardian-activation.test.mjs','watchdog-guardian-r6-activation.test.mjs']},
     {file:'pc-writer-b-source-once.yml',job:'writer-source-approved-b',entry:['writer-b\\preflight.mjs','writer-b\\windows-adapter.mjs'],tests:['writer-b-shared-25-regression.test.mjs','w03-r179-stored-handoff.test.mjs','w05-r304-report-recovery.test.mjs']}
   ];
@@ -226,7 +225,7 @@ test('all 16 Private-only Jobs trace to their actual host entrypoint and a focus
     return rows.map(row => ({ id: row.id, block: row.lines.join('\n') }));
   };
   const actualPrivate = inventory.filter(row => row.privacyClass === 'private-guard-only');
-  assert.equal(trace.length, 16);
+  assert.equal(trace.length, 15);
   assert.deepEqual(
     trace.map(x => x.file + '#' + x.job).sort(),
     actualPrivate.map(x => x.file + '#' + x.job).sort(),
