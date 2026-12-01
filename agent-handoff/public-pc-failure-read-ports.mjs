@@ -1,4 +1,4 @@
-import {observePcFailure,planGuardObservation} from './public-pc-failure-observe.mjs';
+import {observePcFailure,planGuardObservation,denied} from './public-pc-failure-observe.mjs';
 const base='https://api.github.com/repos/ansqhd5774-Choi/zgmini-pc-control/actions/';
 export function createPublicPcReadPorts({token,fetchImpl=fetch,now=()=>performance.now()}={}){
  if(typeof token!=='string'||!token||typeof fetchImpl!=='function')throw Error('READ_PORT_UNAVAILABLE');
@@ -7,7 +7,7 @@ export function createPublicPcReadPorts({token,fetchImpl=fetch,now=()=>performan
   const remaining=Math.floor(deadline-now());
   if(remaining<=0)throw Error('READ_DEADLINE_EXCEEDED');
   const response=await fetchImpl(root+route,{method:'GET',redirect:'error',signal:AbortSignal.timeout(Math.min(15000,remaining)),headers:{Authorization:'Bearer '+token,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'}});
-  if(!response.ok)throw Error('READ_UNAVAILABLE');
+  if(!response.ok)throw Error(({401:'API_AUTHENTICATION_FAILED',403:'API_ACCESS_DENIED',404:'API_RESOURCE_NOT_FOUND',429:'API_RATE_LIMITED'})[response.status]??'API_READ_UNAVAILABLE');
   const value=await response.json();
   if(now()>=deadline)throw Error('READ_DEADLINE_EXCEEDED');
   return value;
@@ -54,7 +54,7 @@ export async function observeWithGithub({event,env=process.env,fetchImpl}={}){
   }
   return {...result,observation,sourceRunContractVerified};
  }
- catch{return {state:'EVIDENCE_UNVERIFIED',pcOperationalWrites:0,automaticPcRetries:0,incidentAuthorized:false};}
+ catch(error){return denied('READ_PORT_SETUP',error);}
 }
 
 // Verify the correlation expression in the immutable source revision, not the current workflow.

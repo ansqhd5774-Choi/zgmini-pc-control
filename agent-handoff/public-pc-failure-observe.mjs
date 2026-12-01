@@ -2,7 +2,9 @@ const REPO='ansqhd5774-Choi/zgmini-pc-control';
 const repoId=1442936296, ownerId=327938088, ownerLogin='ansqhd5774-Choi';
 const JOBS=Object.freeze(['approved-pc-job','public-approved-a','public-readonly-intake']);
 const exactRepo=r=>r?.id===repoId&&r.full_name===REPO&&r.private===false&&r.owner?.id===ownerId&&r.owner?.login===ownerLogin;
-const denied=()=>({state:'EVIDENCE_UNVERIFIED',pcOperationalWrites:0,automaticPcRetries:0,incidentAuthorized:false});
+const failureStages=new Set(['EVENT_VALIDATION','WORKFLOW_LOOKUP','WORKFLOW_IDENTITY','RUN_LOOKUP','RUN_IDENTITY','JOB_LOOKUP','JOB_CONTRACT','READ_PORT_SETUP','EVENT_READ']);
+const failureCodes=new Set(['API_AUTHENTICATION_FAILED','API_ACCESS_DENIED','API_RESOURCE_NOT_FOUND','API_RATE_LIMITED','API_READ_UNAVAILABLE','READ_DEADLINE_EXCEEDED','READ_PORT_UNAVAILABLE','JOBS_INCOMPLETE']);
+export const denied=(stage,error)=>({state:'EVIDENCE_UNVERIFIED',failureStage:failureStages.has(stage)?stage:'UNKNOWN',failureCode:failureCodes.has(error?.message)?error.message:'EVIDENCE_UNVERIFIED',pcOperationalWrites:0,automaticPcRetries:0,incidentAuthorized:false});
 export async function observePcFailure({event,env,getRun,getWorkflow,getJobs,getIssue}={}){
  const r=event?.workflow_run;
  if(event?.action!=='completed'||!exactRepo(event.repository)||
@@ -15,18 +17,24 @@ export async function observePcFailure({event,env,getRun,getWorkflow,getJobs,get
  !exactRepo(r.head_repository)||r.head_repository?.id!==repoId||!exactRepo(r.repository)||
  !/^[a-f0-9]{40}$/.test(r.head_sha??'')||typeof getRun!=='function'||
  typeof getWorkflow!=='function'||typeof getJobs!=='function'||
- !Number.isSafeInteger(r.workflow_id)||r.workflow_id<1)return denied();
+ !Number.isSafeInteger(r.workflow_id)||r.workflow_id<1)return denied('EVENT_VALIDATION');
+ let stage='WORKFLOW_LOOKUP';
  try{
   const w=await getWorkflow('.github/workflows/pc-job.yml');
-  if(w?.id!==r.workflow_id||w.path!==r.path||w.name!==r.name||w.state!=='active')return denied();
+  stage='WORKFLOW_IDENTITY';
+  if(w?.id!==r.workflow_id||w.path!==r.path||w.name!==r.name||w.state!=='active')return denied(stage);
+  stage='RUN_LOOKUP';
   const a=await getRun(r.id,1);
+  stage='RUN_IDENTITY';
   if(!exactRepo(a?.repository)||!exactRepo(a.head_repository)||
    a.actor?.id!==ownerId||a.actor?.login!==ownerLogin||a.head_branch!=='main'||
-   ['id','run_attempt','workflow_id','name','path','event','status','conclusion','head_sha','head_branch'].some(k=>a[k]!==r[k]))return denied();
+   ['id','run_attempt','workflow_id','name','path','event','status','conclusion','head_sha','head_branch'].some(k=>a[k]!==r[k]))return denied(stage);
+  stage='JOB_LOOKUP';
   const jobs=await getJobs(r.id,1);
+  stage='JOB_CONTRACT';
   if(!Array.isArray(jobs)||jobs.length!==JOBS.length||
    new Set(jobs.map(j=>j?.name)).size!==JOBS.length||
-   JOBS.some(name=>!jobs.some(j=>j?.name===name&&j.status==='completed'&&['success','failure','cancelled','skipped'].includes(j.conclusion))))return denied();
+   JOBS.some(name=>!jobs.some(j=>j?.name===name&&j.status==='completed'&&['success','failure','cancelled','skipped'].includes(j.conclusion))))return denied(stage);
   const outcomes=Object.fromEntries(JOBS.map(name=>[name,jobs.find(j=>j.name===name).conclusion]));
   let state='SOURCE_JOB_MIXED_OUTCOME';
   if(JOBS.every(name=>outcomes[name]==='skipped'))state='SOURCE_JOBS_ALL_SKIPPED';
@@ -57,7 +65,7 @@ export async function observePcFailure({event,env,getRun,getWorkflow,getJobs,get
    }catch{}
   }
   return {state,sourceIssueCandidate,sourceIssueVerified,runId:r.id,attempt:1,jobOutcomes:outcomes,incidentAuthorized:false,pcOperationalWrites:0,automaticPcRetries:0};
- }catch{return denied();}
+ }catch(error){return denied(stage,error);}
 }
 
 // Public summaries are observations, never sufficient incident evidence.
