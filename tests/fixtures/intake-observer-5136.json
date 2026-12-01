@@ -1,0 +1,100 @@
+{
+  "failedObserverRun": {
+    "id": 46578572296,
+    "code": "PUBLIC_INTAKE_REGRESSION_PR_BINDING_UNVERIFIED",
+    "originalEventPayloadAvailable": false
+  },
+  "relatedSourceRun": {
+    "id": 46578521345,
+    "run_attempt": 1,
+    "workflow_id": 434245006,
+    "path": ".github/workflows/intake-focused-regression.yml",
+    "event": "pull_request",
+    "head_sha": "e173f7c4992eaaa728f5f3c6f83a03e1580fb605",
+    "head_branch": "codex/4834-external-runtime-attestation-inventory-20261201",
+    "status": "completed",
+    "conclusion": "success",
+    "repository": {
+      "id": 1442936296,
+      "full_name": "ansqhd5774-Choi/zgmini-pc-control",
+      "private": false,
+      "owner": {
+        "id": 327938088,
+        "login": "ansqhd5774-Choi"
+      }
+    },
+    "head_repository": {
+      "id": 1442936296,
+      "full_name": "ansqhd5774-Choi/zgmini-pc-control",
+      "private": false,
+      "owner": {
+        "id": 327938088,
+        "login": "ansqhd5774-Choi"
+      }
+    },
+    "pull_requests": []
+  },
+  "currentPullRequests": [
+    {
+      "number": 5129,
+      "state": "closed",
+      "head": {
+        "ref": "codex/4834-external-runtime-attestation-inventory-20261201",
+        "sha": "727f0e4cb082b7d91a6a751f82a63d427225abf7",
+        "repo": {
+          "id": 1442936296,
+          "full_name": "ansqhd5774-Choi/zgmini-pc-control",
+          "private": false,
+          "owner": {
+            "id": 327938088,
+            "login": "ansqhd5774-Choi"
+          }
+        }
+      },
+      "base": {
+        "ref": "main",
+        "sha": "70cbe265180214688c76f4cd24138782dc8eb11f",
+        "repo": {
+          "id": 1442936296,
+          "full_name": "ansqhd5774-Choi/zgmini-pc-control",
+          "private": false,
+          "owner": {
+            "id": 327938088,
+            "login": "ansqhd5774-Choi"
+          }
+        }
+      }
+    },
+    {
+      "number": 5125,
+      "state": "closed",
+      "head": {
+        "ref": "codex/4834-external-runtime-attestation-inventory-20261201",
+        "sha": "e173f7c4992eaaa728f5f3c6f83a03e1580fb605",
+        "repo": {
+          "id": 1442936296,
+          "full_name": "ansqhd5774-Choi/zgmini-pc-control",
+          "private": false,
+          "owner": {
+            "id": 327938088,
+            "login": "ansqhd5774-Choi"
+          }
+        }
+      },
+      "base": {
+        "ref": "main",
+        "sha": "70cbe265180214688c76f4cd24138782dc8eb11f",
+        "repo": {
+          "id": 1442936296,
+          "full_name": "ansqhd5774-Choi/zgmini-pc-control",
+          "private": false,
+          "owner": {
+            "id": 327938088,
+            "login": "ansqhd5774-Choi"
+          }
+        }
+      }
+    }
+  ],
+  "note": "Time-correlated completed source run, not a recovered original observer event. Current REST PR read is captured; head-advance failure tests are explicitly simulated."
+}

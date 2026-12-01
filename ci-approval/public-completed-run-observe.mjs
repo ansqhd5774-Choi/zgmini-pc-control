@@ -130,21 +130,30 @@ export function inspectPublicSourceRunEvidence({run,jobs,workflow}={}){
   reviewedWorkflowBlobSha:LEGACY_SOURCE_BLOB
  });
 }
-function exactPullRequestBinding(run,pullRequests){
- if(!isBranch(run?.head_branch)||!Array.isArray(pullRequests)||
-    pullRequests.length<1||pullRequests.length>=100)return null;
- const matches=pullRequests.filter(pr=>{
+export function diagnosePullRequestBinding(run,pullRequests){
+ const diagnostic={reason:'NO_MATCH',candidateCount:Array.isArray(pullRequests)?pullRequests.length:0,candidates:[]};
+ if(!isBranch(run?.head_branch)||!Array.isArray(pullRequests)||!pullRequests.length)return {binding:null,diagnostic};
+ if(pullRequests.length>=100){diagnostic.reason='QUERY_LIMIT';return {binding:null,diagnostic};}
+ const rows=pullRequests.map(pr=>{
   const head=pr?.head,base=pr?.base;
-  return isId(pr?.number)&&['open','closed'].includes(pr.state)&&
-   head?.ref===run.head_branch&&head?.sha===run.head_sha&&
-   head?.repo?.id===REPO_ID&&head.repo.full_name===REPO&&
-   base?.ref==='main'&&isSha(base.sha)&&
-   base?.repo?.id===REPO_ID&&base.repo.full_name===REPO;
+  const snapshots=Array.isArray(run.pull_requests)?run.pull_requests.filter(x=>x?.number===pr?.number):[];
+  const snap=snapshots.length===1?snapshots[0]:null;
+  const snapshotMatch=Boolean(snap&&snap.head?.sha===run.head_sha&&snap.head?.ref===run.head_branch&&
+   snap.head?.repo?.id===REPO_ID&&snap.base?.ref==='main'&&isSha(snap.base.sha)&&snap.base?.repo?.id===REPO_ID);
+  return {pr,snap,snapshotMatch,fields:{number:isId(pr?.number)?pr.number:null,
+   stateValid:['open','closed'].includes(pr?.state),headRefMatch:head?.ref===run.head_branch,
+   headShaMatch:head?.sha===run.head_sha,headRepositoryMatch:head?.repo?.id===REPO_ID&&head.repo.full_name===REPO,
+   baseRefMatch:base?.ref==='main',baseShaValid:isSha(base?.sha),baseRepositoryMatch:base?.repo?.id===REPO_ID&&base.repo.full_name===REPO,
+   runSnapshotMatch:snapshotMatch}};
  });
- if(matches.length!==1)return null;
- const pr=matches[0];
- return {number:pr.number,headSha:pr.head.sha,baseSha:pr.base.sha,headRef:pr.head.ref};
+ diagnostic.candidates=rows.slice(0,20).map(x=>x.fields);
+ const headMatches=rows.filter(({fields:f,snapshotMatch})=>f.number!==null&&f.stateValid&&f.headRefMatch&&f.headRepositoryMatch&&(f.headShaMatch||snapshotMatch));
+ const matches=headMatches.filter(({fields:f})=>f.baseRefMatch&&f.baseShaValid&&f.baseRepositoryMatch);
+ if(matches.length!==1){diagnostic.reason=matches.length>1?'MULTIPLE_MATCHES':headMatches.length?'BASE_MISMATCH':'HEAD_MISMATCH';return {binding:null,diagnostic};}
+ const {pr,snap,snapshotMatch}=matches[0];diagnostic.reason='MATCH';
+ return {binding:{number:pr.number,headSha:run.head_sha,baseSha:snapshotMatch?snap.base.sha:pr.base.sha,headRef:pr.head.ref},diagnostic};
 }
+function exactPullRequestBinding(run,pullRequests){return diagnosePullRequestBinding(run,pullRequests).binding;}
 function exactArtifactProof(data,run){
  if(!data||!Array.isArray(data.artifacts)||data.total_count!==data.artifacts.length)return null;
  const name='regression-evidence-'+run.id+'-'+run.run_attempt;
@@ -157,8 +166,8 @@ function exactArtifactProof(data,run){
 }
 export function inspectPublicIntakeRegressionEvidence({run,pullRequests,jobs,workflows,artifacts}={}){
  if(!validRun(run))return result('EVIDENCE_MISSING','PUBLIC_INTAKE_REGRESSION_API_MISMATCH');
- const binding=exactPullRequestBinding(run,pullRequests);
- if(!binding)return result('EVIDENCE_MISSING','PUBLIC_INTAKE_REGRESSION_PR_BINDING_UNVERIFIED');
+ const {binding,diagnostic}=diagnosePullRequestBinding(run,pullRequests);
+ if(!binding)return result('EVIDENCE_MISSING','PUBLIC_INTAKE_REGRESSION_PR_BINDING_UNVERIFIED',{prBinding:diagnostic});
  if(!exactIntakeJobProof(jobs,run.id))return result('EVIDENCE_MISSING','PUBLIC_INTAKE_REGRESSION_JOB_EVIDENCE_UNVERIFIED');
  if(!workflows||!exactReviewedIntakeWorkflow(workflows.head)||
     !exactReviewedIntakeWorkflow(workflows.base))
@@ -172,7 +181,7 @@ export function inspectPublicIntakeRegressionEvidence({run,pullRequests,jobs,wor
   reviewedWorkflowBlobSha:INTAKE_WORKFLOW_BLOB,artifactId:artifact.id,artifactName:artifact.name
  });
 }
-export async function observePublicSourceCompletion({event,env,getRun,getPullRequests,getJobs,getWorkflow,getArtifacts}={}){
+export async function observePublicSourceCompletion({event,env,getRun,getPullRequests,getAssociatedPullRequests,getJobs,getWorkflow,getArtifacts}={}){
  if(env?.GITHUB_EVENT_NAME!=='workflow_run'||
     env.GITHUB_REPOSITORY!==REPO||env.GITHUB_REF!=='refs/heads/main'||
     env.RUNNER_ENVIRONMENT!=='github-hosted'||!isSha(env.GITHUB_SHA)||
@@ -188,9 +197,16 @@ export async function observePublicSourceCompletion({event,env,getRun,getPullReq
      run.run_attempt!==expected.run_attempt||run.head_sha!==expected.head_sha||
      run.head_branch!==expected.head_branch)
    return result('EVIDENCE_MISSING','PUBLIC_INTAKE_REGRESSION_API_MISMATCH');
-  const pullRequests=await getPullRequests(run.head_branch);
-  const binding=exactPullRequestBinding(run,pullRequests);
-  if(!binding)return result('EVIDENCE_MISSING','PUBLIC_INTAKE_REGRESSION_PR_BINDING_UNVERIFIED');
+  let pullRequests=await getPullRequests(run.head_branch);
+  let inspected=diagnosePullRequestBinding(run,pullRequests);
+  if(!inspected.binding&&['NO_MATCH','HEAD_MISMATCH'].includes(inspected.diagnostic.reason)&&typeof getAssociatedPullRequests==='function'){
+   const associated=await getAssociatedPullRequests(run.head_sha);
+   const extra=diagnosePullRequestBinding(run,associated);
+   if(extra.binding){pullRequests=associated;inspected=extra;}
+   else inspected.diagnostic.commitAssociation={reason:extra.diagnostic.reason,candidateCount:extra.diagnostic.candidateCount};
+  }
+  const binding=inspected.binding;
+  if(!binding)return result('EVIDENCE_MISSING','PUBLIC_INTAKE_REGRESSION_PR_BINDING_UNVERIFIED',{prBinding:inspected.diagnostic});
   const [jobs,headWorkflow,baseWorkflow,artifacts]=await Promise.all([
    getJobs(run.id,run.run_attempt),getWorkflow(INTAKE_PATH,binding.headSha),
    getWorkflow(INTAKE_PATH,binding.baseSha),getArtifacts(run.id)
@@ -238,6 +254,10 @@ export async function runPublicSourceCompletion(env=process.env){
   getWorkflow:async(path,revision)=>{
    if(path!==INTAKE_PATH||!isSha(revision))throw Error('WORKFLOW_LOOKUP_DENIED');
    return fetchJson('contents/'+path+'?ref='+revision);
+  },
+  getAssociatedPullRequests:async revision=>{
+   if(!isSha(revision))throw Error('COMMIT_LOOKUP_DENIED');
+   return fetchJson('commits/'+revision+'/pulls?per_page=100');
   },
   getArtifacts:async id=>{
    if(!isId(id))throw Error('ARTIFACT_LOOKUP_ID_DENIED');

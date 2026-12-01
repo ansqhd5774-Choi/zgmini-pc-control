@@ -542,3 +542,23 @@ test('Public Intake observer requires both PR head and base workflow pins',async
  assert.equal(out.state,'EVIDENCE_MISSING');
  assert.equal(out.code,'PUBLIC_INTAKE_REGRESSION_WORKFLOW_BLOB_UNVERIFIED');
 });
+
+import {diagnosePullRequestBinding} from '../ci-approval/public-completed-run-observe.mjs';
+const incident5136=JSON.parse(readFileSync(new URL('./fixtures/intake-observer-5136.json',import.meta.url)));
+test('historical incident keeps missing event evidence explicit and binds the actual completed source run with current REST evidence',()=>{
+ assert.equal(incident5136.failedObserverRun.originalEventPayloadAvailable,false);
+ const r=diagnosePullRequestBinding(incident5136.relatedSourceRun,incident5136.currentPullRequests);
+ assert.equal(r.binding.number,5125);assert.equal(r.binding.headSha,incident5136.relatedSourceRun.head_sha);
+});
+for(const [reason,change]of [['NO_MATCH',prs=>prs.splice(0)],['MULTIPLE_MATCHES',prs=>prs.push(structuredClone(prs.find(p=>p.number===5125)))],['HEAD_MISMATCH',prs=>prs.forEach(p=>p.head.sha='f'.repeat(40))],['BASE_MISMATCH',prs=>prs.forEach(p=>p.base.ref='other')],['QUERY_LIMIT',prs=>{while(prs.length<100)prs.push(structuredClone(prs[0]));}]])test('PR binding reports bounded '+reason+' without authorizing an effect',()=>{
+ const run=structuredClone(incident5136.relatedSourceRun),prs=structuredClone(incident5136.currentPullRequests);change(prs);const r=diagnosePullRequestBinding(run,prs);assert.equal(r.binding,null);assert.equal(r.diagnostic.reason,reason);assert.ok(r.diagnostic.candidates.length<=20);assert.doesNotMatch(JSON.stringify(r.diagnostic),/api\.github|token|authorization/i);
+});
+test('trusted Run PR snapshot retains the exact historical SHA after the REST PR head advances',()=>{
+ const e=event(),prs=pullRequests(e),run=structuredClone(e.workflow_run);run.pull_requests=[structuredClone(prs[0])];prs[0].head.sha='c'.repeat(40);
+ const r=diagnosePullRequestBinding(run,prs);assert.equal(r.binding.headSha,e.workflow_run.head_sha);assert.equal(r.binding.baseSha,'b'.repeat(40));
+ prs[0].head.repo.id=1;assert.equal(diagnosePullRequestBinding(run,prs).binding,null);
+});
+test('commit-associated REST fallback resolves an empty branch query while retaining exact run and repository binding',async()=>{
+ const e=event();let calls=0;const out=await observePublicSourceCompletion({event:e,env:env(),getRun:async()=>e.workflow_run,...proof(e),getPullRequests:async()=>[],getAssociatedPullRequests:async sha=>{calls++;assert.equal(sha,e.workflow_run.head_sha);return pullRequests(e);}});
+ assert.equal(out.state,'OBSERVED_ONLY');assert.equal(calls,1);assert.equal(out.canExecute,false);assert.equal(out.canPublish,false);
+});

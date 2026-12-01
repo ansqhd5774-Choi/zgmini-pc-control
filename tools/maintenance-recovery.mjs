@@ -153,7 +153,50 @@ export function verifyObservedSupervisor(status){
   s.heartbeatFresh===true&&s.childrenVerified===true&&s.mode==='LISTENING';
 }
 
+export function readCompletedRecovery4938({base=root,controlRoot=control,approval=null,io=fs}={}){
+ try{
+  const direct=(file,directory=false)=>{let x=path.resolve(file);for(;;){const st=io.lstatSync(x);if(st.isSymbolicLink()||(x===path.resolve(file)?directory?!st.isDirectory():!st.isFile()||st.nlink!==1:!st.isDirectory()))throw Error('UNTRUSTED_ARCHIVE');const parent=path.dirname(x);if(parent===x)break;x=parent;}};
+  const bytes=file=>{direct(file);const st=io.lstatSync(file);if(st.size<1||st.size>131072)throw Error('ARCHIVE_SIZE');return io.readFileSync(file);};
+  const recovery=path.join(base,'recovery');direct(recovery,true);
+  const matches=io.readdirSync(recovery).filter(n=>n.startsWith(REC4938+'-installed-')&&n.endsWith('.complete.json'));
+  if(matches.length!==1||io.existsSync(path.join(base,'leases/controller-install')))return null;
+  const complete=JSON.parse(bytes(path.join(recovery,matches[0]))),stem=matches[0].slice(0,-'.complete.json'.length);
+  const archive=path.join(recovery,stem+'.lease');direct(archive,true);
+  const ownerBytes=bytes(path.join(archive,'owner.json')),markerBytes=bytes(path.join(archive,'RECOVERY_REQUIRED.json'));
+  const approved=approval??JSON.parse(bytes(path.join(repo,'approvals/maintenance-recoveries',REC4938+'.installed.json')));
+  const casKeys=['ledgerSha256','ownerSha256','markerSha256','backlogSha256','snapshotSha256','protectionSha256','writerSha256'];
+  if(Object.keys(approved.casDigests??{}).length!==casKeys.length||!casKeys.every(k=>/^[a-f0-9]{64}$/.test(approved.casDigests[k]??''))||approved.approved!==true||complete.schema!=='ZGMINI_PC_INSTALLED_RECOVERY_RESULT_V1'||
+   JSON.stringify(Object.entries(complete.casDigests??{}).sort())!==JSON.stringify(Object.entries(approved.casDigests??{}).sort())||
+   !(approved.operation==='RECONCILE_INSTALLED'&&approved.requestId===REC4938&&approved.issueNumber===4938&&
+    complete.requestId===REC4938&&complete.installedSha===TARGET4938&&approved.targetControllerSha===TARGET4938&&
+    /^[a-f0-9]{40}$/.test(approved.sourceSha??'')&&complete.sourceSha===approved.sourceSha&&
+    complete.status==='RECOVERED_INSTALLED_STATE'&&complete.code==='INSTALLED_RUNTIME_RECOVERED_HISTORIC_POSTCHECK_UNKNOWN'&&
+    complete.leaseArchived===true&&complete.historicalPostcheck==='OUTCOME_UNKNOWN'&&complete.historicalLedgerPreserved===true&&
+    complete.originalRequestRetried===false&&complete.controllerChanged===false&&complete.writerChanged===false&&complete.workflowChanged===false&&complete.dbD1Writes===0&&
+    digest(ownerBytes)===approved.casDigests.ownerSha256&&digest(markerBytes)===approved.casDigests.markerSha256))return null;
+  const historical={ledger:path.join(base,'ledger',REC4938+'.json'),backlog:path.join(base,'backlog',REC4938+'.json'),snapshot:path.join(controlRoot,'backups/controller-update-'+REC4938,'snapshot/host.json'),protection:path.join(controlRoot,'backups/controller-update-'+REC4938,'PROTECTED_BEFORE.json')};
+  const files=Object.fromEntries(Object.entries(historical).map(([name,p])=>[name,bytes(p)]));
+  if(Object.entries(files).some(([name,b])=>digest(b)!==approved.casDigests[name==='protection'?'protectionSha256':name+'Sha256']))return null;
+  return {complete,files,ownerSha256:digest(ownerBytes),markerSha256:digest(markerBytes)};
+ }catch{return null;}
+}
+export function recovered4938Projection(evidence,{host=null,hostSha256=null}={}){
+ const {files}=evidence,ledger=JSON.parse(files.ledger),backlog=JSON.parse(files.backlog),snapshot=JSON.parse(files.snapshot);
+ const factNames=['originalIdentity','originalPostcheckUnknown','controllerAtTarget','currentControllerBytesVerified','maintenanceBytesVerified','ownerDead','ownerMarkerCorrelated','recoveryMarkerPresent','backlogReadable','snapshotReadable','protectedBeforeReadable','protectedStateUnchanged','workflowEnabled','sixRunnerSetVerified','sixRunnersIdle','noOtherControllerLeases','supervisorVerified'];
+ const facts=Object.fromEntries(factNames.map(k=>[k,false]));Object.assign(facts,{originalIdentity:true,originalPostcheckUnknown:true,ownerDead:true,ownerMarkerCorrelated:true,backlogReadable:true,snapshotReadable:true,protectedBeforeReadable:true,noOtherControllerLeases:true});
+ return {schema:'ZGMINI_INSTALLED_CONTROLLER_RECOVERY_READONLY_V1',requestId:REC4938,issueNumber:4938,status:'RECOVERED_INSTALLED_STATE',targetControllerSha:TARGET4938,actualControllerSha:host?.controllerSourceSha??null,observationCode:'RECOVERY_COMPLETION_ARCHIVE_VERIFIED',
+ originalLedger:{sha256:digest(files.ledger),status:ledger.status,code:ledger.code,firstFail:ledger.firstFail,installedShaBefore:ledger.installedShaBefore,targetSha:ledger.targetSha,postIssueNumber:ledger.postIssueNumber??null},
+ lease:{state:'ABSENT',ownerProcess:'DEAD',ownerSha256:evidence.ownerSha256,markerSha256:evidence.markerSha256,ownerMarkerCorrelated:true},
+ backlog:{status:'READ',sha256:digest(files.backlog),windowCount:backlog.windows?.length??null,openWindows:backlog.windows?.filter(x=>!x.resumedAt).length??null,replayCount:backlog.replays?Object.keys(backlog.replays).length:null},
+ snapshot:{status:'READ',sha256:digest(files.snapshot),controllerSourceSha:snapshot.controllerSourceSha??null,matchesInstalledBefore:snapshot.controllerSourceSha===ledger.installedShaBefore},
+ protectedBefore:{status:'READ',sha256:digest(files.protection),currentComparison:'RECOVERY_HISTORICAL_COMPLETION_VERIFIED',unchanged:false},
+ currentHost:{status:host?'READ':'UNAVAILABLE',sha256:hostSha256,controllerSourceSha:host?.controllerSourceSha??null,controllerFilesVerified:false},maintenance:{verified:false},workflow:{state:'unknown'},runners:{setVerified:false,idle:false,otherControllerLeaseCount:0},
+ supervisor:{evidenceAvailable:false,runtimeState:'UNVERIFIED',ownerProcessAlive:null,identityVerified:null,heartbeatFresh:null,childrenVerified:null,childCount:null,mode:'UNKNOWN'},facts,operationalWrites:0,providerCalls:0,d1Writes:0,executionAuthorized:false,installationAuthorized:false};
+}
 export async function observeInstalledControllerRecovery4938(){
+ const completed=readCompletedRecovery4938();
+ if(completed){let host=null,hostSha256=null;try{const b=fs.readFileSync(path.join(control,'host.json'));host=JSON.parse(b);hostSha256=digest(b);}catch{}return recovered4938Projection(completed,{host,hostSha256});}
+
  const before=observe(REC4938),state=before.state;
  const {readFixedReadonlyBytes}=await import('../controller/fixed-readonly-bytes.mjs');
  const {collectAutomationStatus}=await import('./automation-status.mjs');
