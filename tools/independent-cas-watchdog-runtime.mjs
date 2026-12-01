@@ -149,6 +149,21 @@ export async function observeWriterWithCas({request,identity,observeCas,observeW
  if((await observeCas(input))?.status!=='PASS')return safe('UNKNOWN','WRITER_PREIMAGE_POST_CAS_UNVERIFIED');
  return result;
 }
+export function matchingWriterReceiptIssue(issues,entry){
+ const receipt=entry?.receipt;
+ if(!Array.isArray(issues)||!Number.isSafeInteger(entry?.issueNumber)||
+    !receipt||receipt.issueNumber!==entry.issueNumber)return null;
+ const matches=issues.filter(x=>x?.number===entry.issueNumber);
+ if(matches.length!==1)return null;
+ const issue=matches[0];
+ try{
+  const request=JSON.parse(issue.body);
+  if(request?.requestId!==receipt.requestId||
+     !['writer-install-preimage-readonly','writer-bundle-refresh-preimage-readonly'].includes(request.operation))
+   return null;
+  return issue;
+ }catch{return null;}
+}
 export function publishIndependentWriterReceipt(result,{run=execFileSync}={}){
  const receipt=result?.receipt;
  let body=validWriterBundleRefreshObservation(receipt?.observation)?formatWriterBundleRefreshReceipt(receipt):formatWriterReceipt(receipt);
@@ -223,15 +238,8 @@ export async function pollIndependentCasReadOnly({installed,isAlive,run=execFile
    // Terminal receipts are the durable delivery source: an existing receipt
    // can be published again without executing the observer again.
    if(!entry.receipt||entry.receipt.status==='RUNNING')continue;
-   const matching=admission.issues.filter(x=>x.number===entry.issueNumber);
-   if(matching.length!==1)continue;
-   const issue=matching[0];
-   let operation,requestId;
-   try{({operation,requestId}=JSON.parse(issue.body));}catch{continue;}
-   // Never publish a durable receipt to an Issue whose current request
-   // identity does not match the receipt. Avoid cross-request diagnostics.
-   if(requestId!==entry.receipt.requestId||entry.receipt.issueNumber!==issue.number)continue;
-   if(!['writer-install-preimage-readonly','writer-bundle-refresh-preimage-readonly'].includes(operation))continue;
+   // Publication is tied to the same authenticated Issue and request ID.
+   if(!matchingWriterReceiptIssue(admission.issues,entry))continue;
    // A GitHub API outage for one Issue must not suppress the other Issue's
    // publication or the incident journal. Preserve per-Issue delivery status.
    let publication='UNVERIFIED';
