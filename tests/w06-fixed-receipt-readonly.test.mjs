@@ -41,3 +41,26 @@ test('invalid identity is not reported as verified',()=>{
   assert.equal(inspectW06FixedReceiptsReadonly(base).cases[0].jobs[0].identityVerified,false);
  }finally{fs.rmSync(base,{recursive:true,force:true});}
 });
+
+test('existing A registry and dispatcher include only the fixed W06 operation',()=>{
+ const operations=JSON.parse(fs.readFileSync(new URL('../config/operations.json',import.meta.url),'utf8'));
+ const fixed=operations.operations['w06-fixed-receipt-readonly'];
+ assert.equal(fixed.grade,'A');
+ assert.equal(fixed.resource,'light');
+ const dispatch=fs.readFileSync(new URL('../controller/operations.mjs',import.meta.url),'utf8');
+ assert.match(dispatch,/request\.operation==='w06-fixed-receipt-readonly'/);
+ assert.match(dispatch,/inspectW06FixedReceiptsReadonly\(\)/);
+});
+test('unknown diagnostic code cannot appear in result projection',()=>{
+ const base=root();try{
+  const item=W06_CASES[0];
+  write(base,'ledger/'+item.requestId+'.json',{report:{requestId:item.requestId}});
+  write(base,'jobs/'+item.jobs[0]+'/RESULT.json',{
+   jobId:item.jobs[0],requestId:item.requestId,status:'STATE_UNKNOWN',
+   code:'PRIVATE_SECRET_FROM_UNTRUSTED_RESULT',workerOutcome:{status:'FAIL',code:'SECRET'}
+  });
+  const result=inspectW06FixedReceiptsReadonly(base);
+  assert.equal(result.cases[0].jobs[0].outerClass,'UNCLASSIFIED');
+  assert.equal(JSON.stringify(result).includes('SECRET'),false);
+ }finally{fs.rmSync(base,{recursive:true,force:true});}
+});
