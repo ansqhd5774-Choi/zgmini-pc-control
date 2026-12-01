@@ -4436,3 +4436,33 @@ test('5188 historical local block requires original ledger correlation and never
  assert.equal(project5188IndependentReceipt({...receipt,at:'2026-12-01T16:46:00Z'},ledger).status,'STATE_UNKNOWN');
  assert.equal(project5188IndependentReceipt({...receipt,code:'UNRELATED_SECRET'},ledger).historicalClass,undefined);
 });
+
+import {project5189IndependentReceipt} from '../tools/pc-process-inventory-readonly.mjs';
+test('5189 fixed receipt probe is operating only and rejects arbitrary selection',()=>{
+ const e=event(),raw=JSON.parse(e.issue.body);
+ const scoped={...e,issue:{...e.issue,body:JSON.stringify({...raw,probe:'independent-5189-receipt-readonly'})}};
+ assert.equal(authenticateProcess(scoped,env,'operating').independent5189ReceiptReadonly,true);
+ const handoff=event('handoff');
+ handoff.issue.body=JSON.stringify({...JSON.parse(handoff.issue.body),probe:'independent-5189-receipt-readonly'});
+ assert.throws(()=>authenticateProcess(handoff,env,'handoff'));
+ for(const extra of [{receiptPath:'arbitrary'},{originalIssueNumber:5188}]){
+  assert.throws(()=>authenticateProcess({...scoped,issue:{...scoped.issue,body:JSON.stringify({...JSON.parse(scoped.issue.body),...extra})}},env,'operating'));
+ }
+});
+test('5189 exact original R6 receipt verifies terminal status only, not data completeness',()=>{
+ const original='{"schema":"ZGMINI_PC_JOB_V1","requestId":"pc-health-d5184c23-9f67-4db5-8e40-6a38c15f947b","chatId":"provider-health-audit-20261202","operation":"employment-r6-collection-evidence-readonly","sourceRepository":"ansqhd5774-Choi/zgmini","sourceBranch":"main","sourceSha":"d08933c466732867ebd81ac1929969366beb9133"}';
+ const receipt={schema:'ZGMINI_INDEPENDENT_JOB_RECEIPT_V1',issueNumber:5189,grade:'A',
+ bodyDigest:createHash('sha256').update(original).digest('hex'),status:'PASS',code:'R6_DOL_BED_STORED_EVIDENCE_READONLY',
+ executionRoute:'INDEPENDENT_WATCHDOG',resumeAllowed:false,reportPublished:true,at:'2026-12-01T16:05:44Z',secret:'DO_NOT_RETURN'};
+ const result=project5189IndependentReceipt(receipt);
+ assert.equal(result.status,'PASS');assert.equal(result.code,'INDEPENDENT_5189_RECEIPT_VERIFIED');
+ assert.equal(result.originalIssueNumber,5189);assert.equal(result.requestIdentityVerified,true);
+ assert.equal(result.terminalPassVerified,true);assert.equal(result.publicationVerified,true);
+ assert.equal(result.executionAuthorized,false);assert.equal(result.operationalWrites,0);
+ assert.doesNotMatch(JSON.stringify(result),/DO_NOT_RETURN|bodyDigest|R6_DOL_BED_STORED_EVIDENCE_READONLY/);
+ assert.equal(project5187IndependentReceipt(receipt).status,'STATE_UNKNOWN');
+ for(const change of [{issueNumber:5187},{bodyDigest:'0'.repeat(64)},{grade:'B'},{status:'BLOCKED'},{status:'UNKNOWN'},
+ {code:'R6_EVIDENCE_QUERY_FAILED'},{reportPublished:false},{resumeAllowed:true},{executionRoute:'OTHER'}]){
+  assert.equal(project5189IndependentReceipt({...receipt,...change}).status,'STATE_UNKNOWN');
+ }
+});
