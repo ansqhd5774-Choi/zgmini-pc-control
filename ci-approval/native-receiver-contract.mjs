@@ -59,6 +59,7 @@ export function inspectNativeReceiver({
     !sha(env.GITHUB_SHA,40)||env.GITHUB_ACTOR!==BOT||
     event?.repository?.id!==ID||event.repository.full_name!==CONTROL||
     event.repository.owner?.id!==327938088||
+    event.repository.owner?.login!=='ansqhd5774-Choi'||
     !nativeVisibilityMatches(policy,effect,event.repository.private)||
     event.sender?.id!==BOT_ID||
     event.sender.login!==BOT||event.sender.type!=='Bot')
@@ -87,11 +88,15 @@ export function inspectNativeReceiver({
     sourceRun.conclusion!=='success'||sourceRun.event!=='pull_request'||
     sourceRun.repository?.id!==ID||sourceRun.repository.full_name!==CONTROL||
     sourceRun.repository.owner?.id!==327938088||
+    sourceRun.repository.owner?.login!=='ansqhd5774-Choi'||
     !nativeVisibilityMatches(policy,effect,sourceRun.repository.private)||
     sourceRun.repository.private!==event.repository.private||
     sourceRun.head_repository?.id!==ID||
     sourceRun.head_repository?.full_name!==CONTROL||
-    sourceRun.head_repository?.owner?.id!==327938088)
+    sourceRun.head_repository?.private!==event.repository.private||
+    sourceRun.head_repository?.owner?.id!==327938088||
+    sourceRun.head_repository?.owner?.login!=='ansqhd5774-Choi'||
+    typeof sourceRun.head_branch!=='string'||sourceRun.head_branch.trim().length===0)
   return result('EVIDENCE_MISSING','CI_NATIVE_RECEIVER_SOURCE_RUN_UNVERIFIED');
  if(!checkFile(sourceWorkflow,policy.sourceHeadSha,
    policy.sourceWorkflowPath,policy.sourceWorkflowBlobSha))
