@@ -69,3 +69,5 @@
 - 기존 회신에서 code 누락 확인. 고정 공개 허용 코드만 출력하고 기타 값은 RESULT_REDACTED 처리.
 - 기존 terminal receipt의 진단 회신을 효과 재실행 없이 보완하는 소스 및 테스트 커밋: 27dadd1d537211cd7e1d19ef77d1807a481f3ea8, ec6f551a77bc9091134e34831b29c92ca6125155.
 - PR #5087 OPEN. CI, 병합, 운영 설치, #5075 실제 원인 회수 미확인. 기존 open issue에 대한 poll 경로만 적용.
+
+- #5087 CI 3/3 PASS (46562741461, 46562741466, 46562741477), Main squash 30f570478f24d62f68249411832f4de2012c66c6. SOURCE_MERGED_NOT_INSTALLED. 운영 preimage와 정확한 갱신 경로 확인 필요; #5075 재실행 없음.
