@@ -65,9 +65,10 @@ jobs:
         with:
           ref: main
           persist-credentials: false
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0 pinned
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # Node24 pinned
         with:
           node-version: '22'
+          package-manager-cache: false
       - name: Verify GitHub CI failure and upsert one incident Issue
         env:
           GITHUB_TOKEN: ${{ github.token }}

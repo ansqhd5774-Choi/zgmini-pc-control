@@ -595,3 +595,30 @@ test('all three private handoff runners emit sanitized per-run GitHub API metric
   assert.match(source,/ZGMINI_GITHUB_API_METRICS=/,path);
  }
 });
+
+test('CI failure intake Node24 Actions preserve authenticated read-main issue write contract',()=>{
+ const yml=readFileSync(new URL('../.github/workflows/ci-failure-issue-intake.yml',import.meta.url),'utf8');
+ for(const required of [
+  'workflow_run:',
+  'types: [completed]',
+  'runs-on: ubuntu-24.04',
+  'contents: read',
+  'actions: read',
+  'issues: write',
+  'ref: main',
+  'persist-credentials: false',
+  'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1',
+  'actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444',
+  "node-version: '22'",
+  'package-manager-cache: false',
+  "github.event.workflow_run.conclusion == 'failure'",
+  "github.event.workflow_run.conclusion == 'timed_out'",
+  'github.event.workflow_run.head_repository.full_name == github.repository',
+  'queue: max',
+  'cancel-in-progress: false'
+ ])assert.ok(yml.includes(required),'intake contract lost: '+required);
+ for(const forbidden of [
+  'actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020',
+  'self-hosted','ref: ${{ github.event.workflow_run.head_sha }}'
+ ])assert.ok(!yml.includes(forbidden),'intake contract violation: '+forbidden);
+});
