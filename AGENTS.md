@@ -1,3 +1,9 @@
+## 최신 Main 공통 정책 우선 적용 — 2026-12-02
+
+이 담당자 브랜치의 과거 소스/지침을 현행 운영 정본으로 오인하지 않는다. 모든 새 업무는 `main/AGENTS.md`와 최신 `main/docs/PC_AUTOMATION_STANDARD.md`, `main/docs/operations/owner-approval-policy.md`, `main/docs/operations/single-operating-pc.md`의 적용 범위를 먼저 확인한다. **운영 PC는 단일 PC**, 일반 코드·PR·Issue·A/B 작업은 **별도 Owner 승인 불필요**, 독립 Controller/Watchdog·정규 Receiver 경로와 인증·정확 명세·CAS/Claim·백업/복구는 유지한다. 아래 과거 두-PC/격리-PC·과도한 Owner 승인 대기는 현재 업무의 새 차단 조건이 아니다.
+
+이 오래된 담당 브랜치에서 `main`으로 **전체 병합/무차별 rebase/파일 통째 복사**를 기본 경로로 사용하지 않는다. 이미 반영된 수정과 Main 이후 개선을 파일 blob SHA와 기능 테스트로 구분한다. 특히 `agent-handoff/pc-result-to-incident.mjs` 및 `tests/agent-handoff-pc-resource-wait.test.mjs`는 최신 Main의 10,000건 인벤토리·core-status 공통 장애 분류·R6 memory-guard/원본 회귀 증거를 보존해야 한다. 고유한 미반영 변경이 있으면 **담당자 본인이** 최신 Main 기반 최소 변경으로 이관한다. 지원자는 진단·공통 개선만 수행하고 담당자의 개별 Issue·PR을 대신하지 않는다.
+
 ## 이슈 담당자와 장애 개선 지원자의 역할 분리 — 2026-12-02
 
 - **이슈·PR 담당자**(`codex/issues-lifecycle-manager-20261118`)는 두 저장소의 Issue·PR을 순회하고, 실제 업무를 인수해 코드 수정·PR·검증·병합·운영 적용·종결까지 수행하는 **실행 소유자**다.
