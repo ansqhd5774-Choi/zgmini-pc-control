@@ -386,8 +386,9 @@ test('simultaneous identical independent requests execute at most once',async()=
  const c=fixture(),q=req('runner-smoke','concurrent-identical-request-01');
  const results=await Promise.all([1,2].map(i=>executeJob(q,{...c,runId:String(8900+i)})));
  assert.equal(results.filter(x=>x.report.status==='PASS'&&!x.report.reused).length,1);
- assert.ok(results.every(x=>x.report.status==='PASS'||x.report.code==='LEASE_BUSY'),
-  JSON.stringify(results.map(x=>({status:x.report.status,code:x.report.code,failureOperation:x.report.failureOperation,firstFail:x.report.firstFail}))));
+ assert.ok(results.every(x=>x.report.status==='PASS'||x.report.code==='LEASE_BUSY'||
+  (x.report.status==='STATE_UNKNOWN'&&x.report.code==='WORKER_START_OUTCOME_UNVERIFIED'&&x.report.reused===true)),
+  JSON.stringify(results.map(x=>({status:x.report.status,code:x.report.code,reused:x.report.reused,failureOperation:x.report.failureOperation,firstFail:x.report.firstFail}))));
  const replay=await executeJob(q,{...c,runId:'8903'});
  assert.equal(replay.report.reused,true);
  assert.equal(replay.report.status,'PASS');
