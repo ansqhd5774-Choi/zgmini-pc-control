@@ -622,3 +622,18 @@ test('local controller health is independent of unrequested remote status',()=>{
  assert.equal(disabled.runtimeState,'UNVERIFIED');
  assert.equal(disabled.next,'DIAGNOSE_CURRENT_RUNTIME_WITHOUT_REPLAYING_OLD_UPDATE');
 });
+
+test('routine observation skips integrity without claiming verified health or triggering false diagnosis',()=>{
+ const state={...healthy(),integritySkipped:true,controllerFilesVerified:null,maintenanceFilesVerified:null,runnerSetOnline:null,workflowState:null};
+ const r=summarizeAutomation(state);
+ assert.equal(r.localRuntimeObservation,'OBSERVED');
+ assert.equal(r.integrityState,'NOT_CHECKED');
+ assert.equal(r.runtimeState,'UNVERIFIED');
+ assert.equal(r.automationState,'PARTIAL_OR_UNVERIFIED');
+ assert.equal(r.blockScope,'NONE_FROM_INSTALL_LEASE');
+ assert.notEqual(r.next,'DIAGNOSE_CURRENT_RUNTIME_WITHOUT_REPLAYING_OLD_UPDATE');
+ assert.equal(summarizeAutomation({...state,supervisorAlive:false}).next,'DIAGNOSE_CURRENT_RUNTIME_WITHOUT_REPLAYING_OLD_UPDATE');
+ assert.equal(summarizeAutomation({...healthy(),maintenanceFilesVerified:true}).integrityState,'VERIFIED');
+ assert.equal(summarizeAutomation({...healthy(),controllerFilesVerified:false}).integrityState,'UNVERIFIED');
+ assert.equal(summarizeAutomation({...state,installLock:{held:true,recoveryRequired:true}}).blockScope,'SHARED_INSTALL_ONLY');
+});
