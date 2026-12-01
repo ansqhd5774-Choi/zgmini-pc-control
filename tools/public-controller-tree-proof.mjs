@@ -2,6 +2,8 @@
 // immutable Git revision and provide its complete tree and raw blob bytes.
 // Never use host.json as the source of expected hashes or authorize execution here.
 import {createHash} from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
 import {INSTALLABLE_FILES,deployableControllerTreePaths,manifestFingerprint,validateControllerSelectivePin,prepareControllerUpdateRequest,validateUpdateRequest,validateControllerOnlyInstallDelta,CONTROL_ACTOR} from './maintenance-contract.mjs';
 const sha40=/^[a-f0-9]{40}$/;
 const sha256=/^[a-f0-9]{64}$/;
@@ -130,4 +132,57 @@ export function verifyStandardControllerApproval({sourceSha,mainSha,git,pr}={}){
  const proof=readControllerGitTreeProof({sourceSha,git});
  for(const item of manifest.allowFiles)if(proof.files[item.path]!==item.sha256)fail();
  return {proof,approvalMergeSha:pr.merge_commit_sha,mainSha,executionAuthorized:false};
+}
+
+/** Compare installed bytes with an independently authenticated source proof.
+ * The caller must establish proof provenance before calling. No execution,
+ * installation, new trust pin, or operational authorization is performed here.
+ */
+export function verifyInstalledControllerProof({root,proof}={}){
+ if(typeof root!=='string'||!path.isAbsolute(root)||!proof?.files||
+    typeof proof.files!=='object'||Array.isArray(proof.files))throw Error('INSTALLED_PROOF_INPUT');
+ const directory=path.resolve(root),keys=Object.keys(proof.files);
+ if(keys.length>256||deployableControllerTreePaths(keys).length!==keys.length||
+    !keys.every(k=>typeof proof.files[k]==='string'&&sha256.test(proof.files[k])))throw Error('INSTALLED_PROOF_INVENTORY');
+ const safeDirectory=dir=>{
+  for(let cursor=dir;;cursor=path.dirname(cursor)){
+   const st=fs.lstatSync(cursor);
+   if(!st.isDirectory()||st.isSymbolicLink())throw Error('INSTALLED_PROOF_PATH_ALIAS');
+   if(path.dirname(cursor)===cursor)break;
+  }
+  if(path.resolve(fs.realpathSync(dir))!==dir)throw Error('INSTALLED_PROOF_PATH_ALIAS');
+ };
+ const stable=(a,b)=>a.isFile()&&b.isFile()&&!a.isSymbolicLink()&&!b.isSymbolicLink()&&
+  a.nlink===1&&b.nlink===1&&['dev','ino','size','mtimeMs','ctimeMs'].every(k=>a[k]===b[k]);
+ const read=(rel,limit)=>{
+  const file=path.join(directory,rel);
+  safeDirectory(path.dirname(file));
+  const before=fs.lstatSync(file);
+  if(!before.isFile()||before.isSymbolicLink()||before.nlink!==1||
+     before.size<1||before.size>limit)throw Error('INSTALLED_PROOF_FILE_UNTRUSTED');
+  const fd=fs.openSync(file,fs.constants.O_RDONLY|(fs.constants.O_NOFOLLOW??0));
+  try{
+   const opened=fs.fstatSync(fd);
+   if(!stable(before,opened))throw Error('INSTALLED_PROOF_FILE_CHANGED');
+   const bytes=Buffer.alloc(opened.size);
+   let offset=0;
+   while(offset<bytes.length){
+    const n=fs.readSync(fd,bytes,offset,bytes.length-offset,null);
+    if(!n)throw Error('INSTALLED_PROOF_FILE_CHANGED');
+    offset+=n;
+   }
+   if(!stable(opened,fs.fstatSync(fd))||!stable(opened,fs.lstatSync(file)))
+    throw Error('INSTALLED_PROOF_FILE_CHANGED');
+   safeDirectory(path.dirname(file));
+   return bytes;
+  }finally{fs.closeSync(fd);}
+ };
+ const hostBytes=read('host.json',131072);
+ const host=JSON.parse(hostBytes.toString('utf8'));
+ if(host?.schema!=='ZGMINI_PC_HOST_V1'||!matchesControllerTreeProof(proof,host))
+  throw Error('INSTALLED_PROOF_HOST_MISMATCH');
+ for(const rel of keys)if(digest(read(rel,4*1024*1024))!==proof.files[rel])
+  throw Error('INSTALLED_PROOF_BYTES_MISMATCH');
+ if(!hostBytes.equals(read('host.json',131072)))throw Error('INSTALLED_PROOF_HOST_CHANGED');
+ return {sourceSha:proof.sourceSha,filesVerified:keys.length,executionAuthorized:false,operationalWrites:0};
 }

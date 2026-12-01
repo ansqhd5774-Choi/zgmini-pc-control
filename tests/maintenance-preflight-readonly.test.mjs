@@ -643,3 +643,29 @@ test('historical public A approvals retain exact approved Git bytes',async t=>{
   t.diagnostic('verified '+sourceSha+' tree files='+Object.keys(result.proof.files).length+' approved changes='+manifest.allowFiles.length);
  });
 });
+
+test('installed controller proof verifies actual files independently of host hashes',async()=>{
+ const {verifyInstalledControllerProof}=await import('../tools/public-controller-tree-proof.mjs');
+ const {INSTALLABLE_FILES}=await import('../tools/maintenance-contract.mjs');
+ const root=fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()),'installed-controller-proof-'));
+ const bytes=Buffer.from('approved file'),sourceSha='a'.repeat(40),files=Object.fromEntries(INSTALLABLE_FILES.map(p=>[p,hash(bytes)]));
+ const proof={sourceSha,files};
+ const host={schema:'ZGMINI_PC_HOST_V1',controllerSourceSha:sourceSha,controllerFiles:{...files}};
+ const save=()=>fs.writeFileSync(path.join(root,'host.json'),JSON.stringify(host));
+ try{
+  for(const rel of INSTALLABLE_FILES){const file=path.join(root,rel);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,bytes);}
+  save();
+  assert.deepEqual(verifyInstalledControllerProof({root,proof}),{sourceSha,filesVerified:INSTALLABLE_FILES.length,executionAuthorized:false,operationalWrites:0});
+  const rel=INSTALLABLE_FILES[0],file=path.join(root,rel);
+  fs.writeFileSync(file,'tampered');
+  assert.throws(()=>verifyInstalledControllerProof({root,proof}),/INSTALLED_PROOF_BYTES_MISMATCH/);
+  host.controllerFiles[rel]=hash('tampered');save();
+  assert.throws(()=>verifyInstalledControllerProof({root,proof}),/INSTALLED_PROOF_HOST_MISMATCH/);
+  host.controllerFiles[rel]=files[rel];save();fs.writeFileSync(file,bytes);
+  const alias=path.join(root,'hardlink');fs.linkSync(file,alias);
+  assert.throws(()=>verifyInstalledControllerProof({root,proof}),/INSTALLED_PROOF_FILE_UNTRUSTED/);
+  fs.unlinkSync(alias);
+  delete host.controllerFiles[rel];save();
+  assert.throws(()=>verifyInstalledControllerProof({root,proof}),/INSTALLED_PROOF_HOST_MISMATCH/);
+ }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
