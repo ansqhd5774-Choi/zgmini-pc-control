@@ -211,3 +211,16 @@ for(const priorStatus of ['PASS','FAIL','BLOCKED','STATE_UNKNOWN'])
   assert.equal(r.sanitized.prior,undefined);
   assert.equal(r.canExecute,false);
  });
+
+for(const [operation,expected] of [['runner-smoke','PASS'],['core-status','BLOCKED']])
+ test('native A scoped non-applicable protection: '+operation,async()=>{
+  const x=make(operation);
+  const r=await runNativeAReadOnly({...x,executeJob:async raw=>({report:{
+   schema:'ZGMINI_PC_RESULT_V1',requestId:raw.requestId,operation:raw.operation,
+   status:'PASS',code:'FIXED_READ_COMPLETE',jobId:'run-110004-1-seat-1',
+   actualExecutionSha:x.host.controllerSourceSha,protectedStateUnchanged:null,
+   protectionObservation:'NOT_APPLICABLE',protectionScope:{activeTasks:false,writerFiles:false},
+   providerCalls:0,d1Writes:0,operationalWrites:0
+  }})});
+  assert.equal(r.state,expected);
+ });

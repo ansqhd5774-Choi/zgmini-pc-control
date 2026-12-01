@@ -233,3 +233,9 @@ export function publicJobLogEnvelope(report,repositoryPrivate){
    ?report.status:'BLOCKED';
  return Object.freeze({status,code:'PUBLIC_LOCAL_RESULT_REDACTED'});
 }
+
+// Fixed reads whose result does not attest shared scheduled-task integrity.
+export function skipsCommonProtection(policy,operation){
+ return policy?.mutationsEnabled===false&&policy?.operations?.[operation]?.grade==='A'&&
+  ['runner-smoke','pc-source-preflight','d05-lineage-readonly'].includes(operation);
+}

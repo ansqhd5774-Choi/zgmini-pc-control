@@ -20,7 +20,7 @@ test('A effect label reports installed policy scope without claiming zero D1/API
 });
 
 test('strict data-only request denies shell, unknown tasks, path and repo substitution',()=>{for(const q of [{...req(),cmd:'del all'},{...req(),operation:'arbitrary-cmd'},{...req(),requestId:'../../oops'},{...req(),sourceRepository:'other/repo'}])assert.throws(()=>validateRequest(q,policy));});
-test('one fixed command produces JSON TXT and preserves protected state; duplicate executes nothing',async()=>{const c=fixture(),r=await executeJob(req(),c);assert.equal(r.report.status,'PASS');assert.equal(r.report.protectedStateUnchanged,true);assert.equal(r.report.pcOperationalApprovedSha,'a'.repeat(40));assert.ok(fs.existsSync(path.join(r.workspace,'RESULT.txt')));const again=await executeJob(req(),{...c,runId:'101'});assert.equal(again.report.reuseCode,'DUPLICATE_REUSED_NO_EXECUTION');assert.equal(again.report.code,r.report.code);assert.ok(again.report.prior.finishedAt);assert.equal(again.report.operationalWrites,0);const changed=await executeJob({...req(),operation:'failure-proof'},{...c,runId:'102'});assert.equal(changed.report.code,'DUPLICATE_REQUEST_PAYLOAD_CHANGED');});
+test('one fixed command produces JSON TXT and preserves protected state; duplicate executes nothing',async()=>{const c=fixture(),r=await executeJob(req(),c);assert.equal(r.report.status,'PASS');assert.equal(r.report.protectedStateUnchanged,null);assert.equal(r.report.pcOperationalApprovedSha,'a'.repeat(40));assert.ok(fs.existsSync(path.join(r.workspace,'RESULT.txt')));const again=await executeJob(req(),{...c,runId:'101'});assert.equal(again.report.reuseCode,'DUPLICATE_REUSED_NO_EXECUTION');assert.equal(again.report.code,r.report.code);assert.ok(again.report.prior.finishedAt);assert.equal(again.report.operationalWrites,0);const changed=await executeJob({...req(),operation:'failure-proof'},{...c,runId:'102'});assert.equal(changed.report.code,'DUPLICATE_REQUEST_PAYLOAD_CHANGED');});
 test('duplicate of failure preserves FAIL and original first failure',async()=>{
  const c=fixture(),q=req('failure-proof');const first=await executeJob(q,c);
  const again=await executeJob(q,{...c,runId:'103'});
@@ -55,7 +55,7 @@ test('retired Iran inventory is not part of shared pre/post protection',async()=
  assert.equal(probes,0);
  assert.equal(result.report.status,'PASS');
  assert.equal(result.report.code,'RUNNER_COMMAND_EXECUTED');
- assert.equal(result.report.protectedStateUnchanged,true);
+ assert.equal(result.report.protectedStateUnchanged,null);
  assert.equal(result.report.protectionPrecheckCode,undefined);
  assert.equal(result.report.protectionPostcheckCode,undefined);
  assert.equal(result.report.operationalWrites,0);
@@ -90,7 +90,7 @@ test('unavailable retired Iran inventory does not block an unrelated fixed read'
  assert.equal(probes,0);
  assert.equal(result.report.status,'PASS');
  assert.equal(result.report.code,'RUNNER_COMMAND_EXECUTED');
- assert.equal(result.report.protectedStateUnchanged,true);
+ assert.equal(result.report.protectedStateUnchanged,null);
  assert.equal(result.report.protectedBeforeSha256,result.report.protectedAfterSha256);
  assert.equal(result.report.operationalWrites,0);
 });
@@ -129,7 +129,7 @@ test('retired Iran task state changes do not create false shared-state drift',as
  assert.equal(probes,0);
  assert.equal(result.report.status,'PASS');
  assert.equal(result.report.code,'RUNNER_COMMAND_EXECUTED');
- assert.equal(result.report.protectedStateUnchanged,true);
+ assert.equal(result.report.protectedStateUnchanged,null);
  assert.equal(result.report.firstFail,null);
 });
 
@@ -251,9 +251,9 @@ test('D05 fixed read preserves ledger when unrelated scheduler query is unavaila
  const c=fixture();fixtureD05Ledger(c);let schedulerCalls=0;
  const out=await executeJob(req('d05-lineage-readonly','d05-scheduler-unavailable-01'),
   {...c,runId:'5601',queryTask:()=>{schedulerCalls++;throw Error('private scheduler error');}});
- assert.ok(schedulerCalls>=1);
- assert.equal(out.report.status,'STATE_UNKNOWN');
- assert.equal(out.report.code,'READONLY_RESULT_PROTECTION_UNVERIFIED');
+ assert.equal(schedulerCalls,0);
+ assert.equal(out.report.status,'PASS');
+ assert.equal(out.report.code,'D05_READONLY_DIAGNOSIS');
  assert.equal(out.report.result.code,'D05_READONLY_DIAGNOSIS');
  assert.equal(out.report.result.lineage.eventCount,1);
  assert.equal(out.report.result.lineage.currentApprovedSourceEventCount,1);
@@ -271,25 +271,26 @@ test('D05 fixed read keeps ledger proof when Core config JSON is unavailable',as
  assert.equal(out.report.result.code,'D05_READONLY_DIAGNOSIS');
  assert.equal(out.report.result.lineage.eventCount,1);
  assert.equal(out.report.result.lineage.currentApprovedSourceEventCount,null);
- assert.equal(out.report.protectedStateUnchanged,true);
+ assert.equal(out.report.protectedStateUnchanged,null);
  assert.equal(out.report.coreSourceObservation,'UNVERIFIED');
 });
 
-test('D05 read succeeds without extra source lookup and detects real protected drift',async()=>{
+test('D05 read succeeds without extra source lookup and ignores unrelated scheduler drift',async()=>{
  const c=fixture();fixtureD05Ledger(c);let queries=0;
  const ok=await executeJob(req('d05-lineage-readonly','d05-source-reuse-01'),
   {...c,runId:'5603',queryTask:()=>{queries++;return Buffer.from('fixed-task');}});
  assert.equal(ok.report.status,'PASS');
  assert.equal(ok.report.result.lineage.currentApprovedSourceEventCount,1);
- assert.equal(queries,4);
+ assert.equal(queries,0);
  let n=0;
  const drift=await executeJob(req('d05-lineage-readonly','d05-protected-drift-01'),
   {...c,runId:'5604',queryTask:()=>Buffer.from(++n<=2?'before':'after')});
- assert.equal(drift.report.status,'BLOCKED');
- assert.equal(drift.report.code,'PROTECTED_STATE_DRIFT_OBSERVED');
+ assert.equal(n,0);
+ assert.equal(drift.report.status,'PASS');
+ assert.equal(drift.report.code,'D05_READONLY_DIAGNOSIS');
  assert.equal(drift.report.lastPass,'ALLOWLISTED_OPERATION_COMPLETED');
- assert.equal(drift.report.firstFail,'PROTECTED_STATE_POSTCHECK');
- assert.equal(drift.report.protectedStateUnchanged,false);
+ assert.equal(drift.report.firstFail,null);
+ assert.equal(drift.report.protectedStateUnchanged,null);
 });
 
 test('R6 timeout stage parser accepts only a single literal phase from own workspace',()=>{
@@ -334,12 +335,61 @@ test('all six A seats remain independent from unreadable Writer metadata',async(
  const c=fixture();fs.unlinkSync(path.join(c.host.dataRoot,'pc-writer/config.json'));
  fs.mkdirSync(path.join(c.host.dataRoot,'pc-writer/config.json'));
  const results=await Promise.all(Array.from({length:6},(_,i)=>executeJob(req('runner-smoke','writer-independent-seat-'+(i+1)),{...c,seat:i+1,runId:String(8800+i),retiredTaskEvidence:()=>{throw Error('must not query retired inventory');}})));
- for(const {report} of results){assert.equal(report.status,'PASS');assert.equal(report.coreSourceObservation,'UNVERIFIED');assert.equal(report.protectionScope.writerFiles,false);assert.equal(report.protectedStateUnchanged,true);assert.equal(report.operationalWrites,0);}
+ for(const {report} of results){assert.equal(report.status,'PASS');assert.equal(report.coreSourceObservation,'UNVERIFIED');assert.equal(report.protectionScope.writerFiles,false);assert.equal(report.protectedStateUnchanged,null);assert.equal(report.operationalWrites,0);}
 });
 
-test('Core and Korea observation failures retain independent A result without claiming protection',async()=>{
+test('runner smoke never queries unrelated Core or Korea scheduler',async()=>{
  for(const failed of ['ZGMINI-PC-Local-Core','ZGMINI-PC-Local-Korea']){
-  const c=fixture();const {report}=await executeJob(req('runner-smoke','missing-active-'+failed.toLowerCase()),{...c,queryTask:name=>{if(name===failed)throw Error('unavailable');return Buffer.from('fixed-task');}});
-  assert.equal(report.status,'STATE_UNKNOWN');assert.equal(report.result.code,'RUNNER_COMMAND_EXECUTED');assert.equal(report.protectedStateUnchanged,null);
+  const c=fixture();let calls=0;const {report}=await executeJob(req('runner-smoke','missing-active-'+failed.toLowerCase()),{...c,queryTask:name=>{calls++;if(name===failed)throw Error('unavailable');return Buffer.from('fixed-task');}});
+  assert.equal(calls,0);assert.equal(report.status,'PASS');assert.equal(report.protectionObservation,'NOT_APPLICABLE');assert.equal(report.result.code,'RUNNER_COMMAND_EXECUTED');assert.equal(report.protectedStateUnchanged,null);
  }
+});
+
+test('fixed core-status bypasses an occupied seat without touching its owner',async()=>{
+ const c=fixture(),release=exclusive(path.join(c.root,'leases'),'seat-1');
+ const owner=path.join(c.root,'leases','seat-1','owner.json');
+ const before=fs.readFileSync(owner);
+ try{
+  const results=await Promise.all([1,2].map(i=>executeJob(
+   req('core-status','independent-core-status-'+i),{...c,runId:String(8810+i)})));
+  assert.ok(results.every(r=>r.report.status==='PASS'&&r.report.operationalWrites===0));
+  assert.notEqual(results[0].workspace,results[1].workspace);
+  assert.deepEqual(fs.readFileSync(owner),before);
+  const smoke=await executeJob(req('runner-smoke','seat-independent-smoke-01'),{...c,runId:'8815'});
+   assert.equal(smoke.report.status,'PASS');
+   assert.deepEqual(fs.readFileSync(owner),before);
+   const other=await executeJob(req('failure-proof','seat-still-required-01'),{...c,runId:'8813'});
+  assert.equal(other.report.code,'LEASE_BUSY');
+  assert.equal(other.report.failureOperation,'SEAT_LEASE');
+  const q=req('core-status','core-status-request-lock-01');
+  const releaseRequest=exclusive(path.join(c.root,'leases'),'request-'+q.requestId);
+  try{
+   const duplicate=await executeJob(q,{...c,runId:'8814'});
+   assert.equal(duplicate.report.code,'LEASE_BUSY');
+   assert.equal(duplicate.report.failureOperation,'REQUEST_LEASE');
+  }finally{releaseRequest();}
+ }finally{release();}
+});
+
+ test('PC source preflight does not query unrelated scheduler state in engine',async()=>{
+  const c=fixture();let calls=0;
+  const {report}=await executeJob(req('pc-source-preflight','pc-source-independent-protection-01'),{
+   ...c,queryTask:()=>{calls++;throw Error('unrelated scheduler probe');}});
+  assert.equal(calls,0);
+  assert.equal(report.protectionScope.activeTasks,false);
+  assert.equal(report.protectionObservation,'NOT_APPLICABLE');
+  assert.equal(report.protectedStateUnchanged,null);
+  assert.equal(report.status,report.result?.status??'FAIL');
+ });
+
+test('simultaneous identical independent requests execute at most once',async()=>{
+ const c=fixture(),q=req('runner-smoke','concurrent-identical-request-01');
+ const results=await Promise.all([1,2].map(i=>executeJob(q,{...c,runId:String(8900+i)})));
+ assert.equal(results.filter(x=>x.report.status==='PASS'&&!x.report.reused).length,1);
+ assert.ok(results.every(x=>x.report.status==='PASS'||x.report.code==='LEASE_BUSY'));
+ const replay=await executeJob(q,{...c,runId:'8903'});
+ assert.equal(replay.report.reused,true);
+ assert.equal(replay.report.status,'PASS');
+ assert.equal(fs.existsSync(path.join(replay.workspace,'input.json')),false);
+ assert.equal(fs.existsSync(path.join(c.root,'leases','request-'+q.requestId)),false);
 });

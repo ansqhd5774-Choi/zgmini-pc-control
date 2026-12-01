@@ -84,7 +84,9 @@ test('unrelated retired-Iran observation never gates the smoke operation',async(
  });
  assert.equal(result.report.status,'PASS');
  assert.equal(result.report.code,'RUNNER_COMMAND_EXECUTED');
- assert.equal(result.report.protectedStateUnchanged,true);
+ assert.equal(result.report.protectedStateUnchanged,null);
+ assert.equal(result.report.protectionObservation,'NOT_APPLICABLE');
+ assert.equal(result.report.protectionScope.activeTasks,false);
  assert.equal(result.report.operationalWrites,0);
  assert.equal(result.report.d1Writes,0);
 });

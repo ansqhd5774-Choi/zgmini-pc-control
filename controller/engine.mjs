@@ -1,5 +1,5 @@
 import fs from 'node:fs';import path from 'node:path';import {spawn,execFileSync} from 'node:child_process';import {fileURLToPath} from 'node:url';
-import {digest,need,validateRequest,writeJson,exclusive,errorCode,assertSupervisorOwner} from './common.mjs';import {protectedState,readCore,nativeTaskXml,nativeRetiredIranEvidence,
+import {digest,need,validateRequest,writeJson,exclusive,errorCode,assertSupervisorOwner,skipsCommonProtection} from './common.mjs';import {protectedState,readCore,nativeTaskXml,nativeRetiredIranEvidence,
  CORE_STATUS_STAGES} from './operations.mjs';
 import {memoryAdmissionMinimum,waitForMemoryAdmission} from './memory-admission.mjs';
 import {R6_READONLY_STAGES} from './employment-r6-collection-evidence-readonly.mjs';
@@ -36,27 +36,27 @@ export async function executeJob(raw,{root,policy,host,seat,runId,attempt=1,quer
  need(Number.isInteger(seat)&&seat>=1&&seat<=policy.seats,'SEAT_NOT_ALLOWED');need(/^\d{1,20}$/.test(String(runId)),'RUN_ID');
  const workspaceId=`run-${runId}-${attempt}-seat-${seat}`,workspace=path.join(root,'jobs',workspaceId);fs.mkdirSync(workspace,{recursive:true});
  const start=Date.now(),report={schema:'ZGMINI_PC_RESULT_V1',jobId:workspaceId,requestId:typeof raw?.requestId==='string'&&/^[a-z0-9-]{8,80}$/.test(raw.requestId)?raw.requestId:null,startedAt:new Date(start).toISOString(),controlRepository:policy.controlRepository,controlSourceSha:host.controllerSourceSha,sourceRepository:policy.sourceRepository,requestedSourceSha:/^[a-f0-9]{40}$/.test(raw?.sourceSha??'')?raw.sourceSha:null,sourceBranch:typeof raw?.sourceBranch==='string'&&/^[a-zA-Z0-9_./-]{1,160}$/.test(raw.sourceBranch)?raw.sourceBranch:null,operation:Object.hasOwn(policy.operations,raw?.operation)?raw.operation:'NOT_ALLOWED',seat,status:'BLOCKED',code:'PREFLIGHT_NOT_COMPLETED',lastPass:'REQUEST_RECEIVED',firstFail:null,operationalWrites:0,providerCalls:0,d1Writes:0,sqliteOpened:false,controlWorkspaceWrites:true};
- let releaseSeat,releaseRequest,releaseResource,releaseMemoryWait,ledger,before,uncertainChild=false,preflightOperation='REQUEST_VALIDATION';
+ let releaseSeat,releaseRequest,releaseResource,ledger,before,uncertainChild=false,preflightOperation='REQUEST_VALIDATION';
  try{
   const request=validateRequest(raw,policy);report.chatId=request.chatId;preflightOperation='REQUEST_LEDGER';const payloadSha=digest(JSON.stringify(request));
   // This class comes only from installed policy, never from request fields.
   // Unrelated Writer bytes are not an execution gate for fixed A operations.
   const policyAReadOnly=policy.mutationsEnabled===false&&
    policy.operations[request.operation].grade==='A';
+  const skipCommonProtection=skipsCommonProtection(policy,request.operation);
   const includeWriterFiles=!policyAReadOnly;
-  report.protectionScope={activeTasks:true,writerFiles:includeWriterFiles,retiredTask:false};
+  report.protectionScope={activeTasks:!skipCommonProtection,writerFiles:includeWriterFiles,retiredTask:false};
   report.effectClass=policyAReadOnly?'POLICY_A_MUTATIONS_DISABLED':'REGISTERED_OPERATION';
   const ledgerRoot=path.join(root,'ledger');fs.mkdirSync(ledgerRoot,{recursive:true});ledger=path.join(ledgerRoot,request.requestId+'.json');
-  if(fs.existsSync(ledger)){const prior=JSON.parse(fs.readFileSync(ledger));need(prior.payloadSha===payloadSha,'DUPLICATE_REQUEST_PAYLOAD_CHANGED');need(['PASS','FAIL','BLOCKED','STATE_UNKNOWN'].includes(prior.report?.status),'PRIOR_RESULT_INVALID');Object.assign(report,{status:prior.report.status,code:prior.report.code,lastPass:prior.report.lastPass,firstFail:prior.report.firstFail,actualExecutionSha:prior.report.actualExecutionSha,protectedStateUnchanged:prior.report.protectedStateUnchanged});report.reused=true;report.reuseCode='DUPLICATE_REUSED_NO_EXECUTION';report.prior=prior.report;return finalize();}
+  const reusePrior=()=>{if(!fs.existsSync(ledger))return false;const prior=JSON.parse(fs.readFileSync(ledger));need(prior.payloadSha===payloadSha,'DUPLICATE_REQUEST_PAYLOAD_CHANGED');need(['PASS','FAIL','BLOCKED','STATE_UNKNOWN'].includes(prior.report?.status),'PRIOR_RESULT_INVALID');Object.assign(report,{status:prior.report.status,code:prior.report.code,lastPass:prior.report.lastPass,firstFail:prior.report.firstFail,actualExecutionSha:prior.report.actualExecutionSha,protectedStateUnchanged:prior.report.protectedStateUnchanged});report.reused=true;report.reuseCode='DUPLICATE_REUSED_NO_EXECUTION';report.prior=prior.report;return true;};
+  if(reusePrior())return finalize();
   preflightOperation='REQUEST_LEASE';releaseRequest=exclusive(path.join(root,'leases'),'request-'+request.requestId);
+  preflightOperation='REQUEST_LEDGER';
+  if(reusePrior())return finalize();
   preflightOperation='MEMORY_ADMISSION';const minimumFreeMiB=memoryAdmissionMinimum(policy,request.operation);
   if(minimumFreeMiB!==null){
-   report.memoryAdmission=await waitForMemoryAdmission({minimumFreeMiB,
-    onWaitBegin:()=>{try{releaseMemoryWait=exclusive(path.join(root,'leases'),'heavy-memory-wait');}
-     catch(error){if(error.code==='LEASE_BUSY')throw Object.assign(new Error('MEMORY_WAIT_ALREADY_ACTIVE'),{code:'MEMORY_WAIT_ALREADY_ACTIVE'});throw error;}},
-    ...(fixture?{timeoutMs:fixtureMemoryWaitMs,intervalMs:fixtureMemoryPollMs,
-     ...(typeof fixtureFreeMiB==='function'?{readFreeMiB:fixtureFreeMiB}:{})}:{})});
-   releaseMemoryWait?.();releaseMemoryWait=undefined;
+   report.memoryAdmission=await waitForMemoryAdmission({minimumFreeMiB,timeoutMs:0,
+    ...(fixture&&typeof fixtureFreeMiB==='function'?{readFreeMiB:fixtureFreeMiB}:{})});
    if(!report.memoryAdmission.admitted){
     Object.assign(report,{status:'BLOCKED',code:'RESOURCE_WAIT_MEMORY',phase:'PREVALIDATION',failureOperation:'MEMORY_ADMISSION',
      lastPass:'MEMORY_ADMISSION_SAMPLED',firstFail:'MEMORY_ADMISSION',next:'MEMORY_WAIT_EXPIRED_NEW_REQUEST_ONLY',
@@ -65,8 +65,28 @@ export async function executeJob(raw,{root,policy,host,seat,runId,attempt=1,quer
     writeJson(ledger,{payloadSha,report});return finalize();
    }
   }
-  preflightOperation='SEAT_LEASE';releaseSeat=exclusive(path.join(root,'leases'),'seat-'+seat);
+  // Core status uses request-local workspace and read-only operational probes.
+  // A stale seat owner must not block this independent diagnostic.
+  // Other operations retain their existing seat/termination contracts.
+  const independentLightRead=policyAReadOnly&&
+   (request.operation==='core-status'||skipCommonProtection)&&
+   policy.operations[request.operation].resource==='light';
+  if(!independentLightRead){
+   preflightOperation='SEAT_LEASE';releaseSeat=exclusive(path.join(root,'leases'),'seat-'+seat);
+  }
   if(policy.operations[request.operation].resource==='heavy'){preflightOperation='RESOURCE_LEASE';releaseResource=exclusive(path.join(root,'leases'),'heavy');}
+  if(minimumFreeMiB!==null){
+   preflightOperation='MEMORY_ADMISSION';
+   const recheck=await waitForMemoryAdmission({minimumFreeMiB,timeoutMs:0,
+    ...(fixture&&typeof fixtureFreeMiB==='function'?{readFreeMiB:fixtureFreeMiB}:{})});
+   report.memoryAdmissionRecheck=recheck;
+   if(!recheck.admitted){
+    Object.assign(report,{status:'BLOCKED',code:'RESOURCE_WAIT_MEMORY',phase:'PREVALIDATION',failureOperation:'MEMORY_ADMISSION',lastPass:'MEMORY_ADMISSION_SAMPLED',firstFail:'MEMORY_ADMISSION',next:'MEMORY_WAIT_EXPIRED_NEW_REQUEST_ONLY',nextAction:'WAIT_FOR_MEMORY_THEN_NEW_REQUEST',mutationStarted:false,affectedScope:'OWN_REQUEST_ONLY'});
+    report.finishedAt=new Date().toISOString();report.durationMs=Date.now()-start;
+    writeJson(ledger,{payloadSha,report});return finalize();
+   }
+  }
+  if(!skipCommonProtection){
   preflightOperation='PROTECTED_STATE_SNAPSHOT';try{before=protectedState(host.dataRoot,{includeWriterFiles,queryTask:task=>{
    try{return queryTask(task);}catch{throw Object.assign(new Error('PROTECTED_TASK_XML_QUERY_FAILED'),{code:'PROTECTED_TASK_XML_QUERY_FAILED',safeTaskName:task});}
   }});}
@@ -79,6 +99,7 @@ export async function executeJob(raw,{root,policy,host,seat,runId,attempt=1,quer
     affectedScope:'OWN_REQUEST_ONLY',nextAction:retiredIranFailure?'VERIFY_APPROVED_RETIRED_IRAN_STATE_NO_RETRY':'INSPECT_REQUIRED_TASK_REGISTRATION_NO_AUTOMATIC_RETRY',
     ...(protectedProbeReason?{protectedProbeReason}:{}),
     ...(retiredIranFailure?{failedProtectedTask:'ZGMINI-PC-Iran-Progress-R13'}:typeof error.safeTaskName==='string'?{failedProtectedTask:error.safeTaskName}:{})});throw error;}}
+  }
   preflightOperation='CORE_STATE_READ';
   if(policyAReadOnly){
    // Core source observation is independent from the fixed, local D05 ledger read.
@@ -122,6 +143,10 @@ export async function executeJob(raw,{root,policy,host,seat,runId,attempt=1,quer
   }
   else if(fs.existsSync(output)){preflightOperation='WORKER_RESULT_PARSE';const result=JSON.parse(fs.readFileSync(output));Object.assign(report,{status:result.status,code:result.code,result,sqliteOpened:result.sqliteOpened===true});report.lastPass=result.status==='PASS'?'ALLOWLISTED_OPERATION_COMPLETED':report.lastPass;report.firstFail=result.status==='PASS'?null:'ALLOWLISTED_OPERATION';}
   else{report.status='FAIL';report.code='WORKER_RESULT_MISSING';report.firstFail='RESULT_FILE';}
+  if(skipCommonProtection){
+   report.protectedBeforeSha256=null;report.protectedAfterSha256=null;
+   report.protectedStateUnchanged=null;report.protectionObservation='NOT_APPLICABLE';
+  }else{
   preflightOperation='POSTCHECK';let after;
   try{after=protectedState(host.dataRoot,{includeWriterFiles,queryTask:task=>{
    try{return queryTask(task);}catch{throw Object.assign(new Error('PROTECTED_TASK_XML_QUERY_FAILED'),{code:'PROTECTED_TASK_XML_QUERY_FAILED',safeTaskName:task});}
@@ -141,6 +166,7 @@ export async function executeJob(raw,{root,policy,host,seat,runId,attempt=1,quer
   }else{
    report.protectedStateUnchanged=JSON.stringify(before)===JSON.stringify(after);
    need(report.protectedStateUnchanged,'PROTECTED_STATE_DRIFT_OBSERVED');
+  }
   }
   if(request.operation==='d05-lineage-readonly'&&report.coreSourceObservation==='UNVERIFIED'&&report.status==='PASS'){
    report.workerOutcome={status:report.status,code:report.code,
@@ -177,6 +203,12 @@ export async function executeJob(raw,{root,policy,host,seat,runId,attempt=1,quer
     firstFail:'PROTECTED_STATE_POSTCHECK',
     next:'RESOLVE_NAMED_GATE_NO_AUTOMATIC_RETRY',
    });
+  }else if(uncertainChild){
+   // A secondary observation or ledger error cannot erase the recovery outcome.
+   report.recoverySecondaryFailureCode=postcheckCode;
+   report.status='STATE_UNKNOWN';report.code='WORKER_TERMINATION_UNVERIFIED';
+   report.firstFail='OWN_WORKER_TERMINATION';
+   report.next='RECONCILE_WORKER_AND_RETAIN_RESOURCE_LEASES';
   }else{
 report.status='BLOCKED';const baseCode=errorCode(error);report.code=baseCode==='INTERNAL_EXECUTION_ERROR'&&error instanceof SyntaxError
     ?preflightOperation==='REQUEST_LEDGER'?'REQUEST_LEDGER_PARSE_FAILED':preflightOperation==='CORE_STATE_READ'?'CORE_CONFIG_PARSE_FAILED':baseCode:baseCode;
@@ -190,10 +222,9 @@ report.status='BLOCKED';const baseCode=errorCode(error);report.code=baseCode==='
      affectedScope:leaseFailure?'SHARED_LEASE_POSSIBLE':'OWN_REQUEST_ONLY',
      nextAction:leaseFailure?'INSPECT_LEASE_OWNER_NO_LOCK_DELETION':'INSPECT_NAMED_PREFLIGHT_OPERATION_NO_AUTOMATIC_RETRY'});
    }
-  if(report.code==='MEMORY_WAIT_ALREADY_ACTIVE')Object.assign(report,{phase:'PREVALIDATION',failureOperation:'MEMORY_WAIT_LEASE_ACQUIRE',mutationStarted:false,affectedScope:'OWN_REQUEST_ONLY',nextAction:'WAIT_FOR_EXISTING_MEMORY_WAITER_NO_LOCK_DELETION',firstFail:'MEMORY_ADMISSION'});
   }
  }
- finally{if(uncertainChild){report.resourceLeasesRetained=true;const marker=path.join(workspace,'RECOVERY_REQUIRED.json');writeJson(marker,{requestId:report.requestId,workerPid:report.workerPid,reason:'WORKER_TERMINATION_UNVERIFIED'});}else{releaseMemoryWait?.();releaseResource?.();releaseSeat?.();releaseRequest?.();}}
+ finally{if(uncertainChild){report.resourceLeasesRetained=true;const marker=path.join(workspace,'RECOVERY_REQUIRED.json');writeJson(marker,{requestId:report.requestId,workerPid:report.workerPid,reason:'WORKER_TERMINATION_UNVERIFIED'});}else{releaseResource?.();releaseSeat?.();releaseRequest?.();}}
  return finalize();
  function finalize(){report.finishedAt=new Date().toISOString();report.durationMs=Date.now()-start;const file=path.join(workspace,'RESULT.json');writeJson(file,report);fs.writeFileSync(path.join(workspace,'RESULT.txt'),Object.entries(report).filter(([k])=>k!=='result'&&k!=='prior').map(([k,v])=>`${k}=${typeof v==='object'?JSON.stringify(v):v}`).join('\r\n')+'\r\n');return {report,file,workspace};}
 }
