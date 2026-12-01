@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
-import {readAuthenticatedIndependentCasRequest,readTrustedReceiptAclDigest, trustedReceiptDirectory,pollIndependentCasReadOnly,resolveStandingPolicyCandidateEvidence,validateStandingPolicyCandidateCi,buildStandingPolicyInstallApproval,evaluateStandingPolicyInstallTransition,candidatePreflightRequestId,createStandingPolicyActivationSnapshot,persistStandingPolicyInstallApproval} from '../tools/independent-cas-watchdog-runtime.mjs';
+import {readAuthenticatedIndependentCasRequest,readTrustedReceiptAclDigest, trustedReceiptDirectory,pollIndependentCasReadOnly,resolveStandingPolicyCandidateEvidence,validateStandingPolicyCandidateCi,buildStandingPolicyInstallApproval,evaluateStandingPolicyInstallTransition,candidatePreflightRequestId,createStandingPolicyActivationSnapshot,persistStandingPolicyInstallApproval,readAuthenticatedStandingPolicyActivationEvidence,observeStandingPolicyInstallTransition} from '../tools/independent-cas-watchdog-runtime.mjs';
 import {independentCasFiles} from '../tools/independent-cas-bundle-verifier.mjs';
 const viewer={id:327938088,login:'ansqhd5774-Choi'};
 const repo={id:1442936296,full_name:'ansqhd5774-Choi/zgmini-pc-control',private:false,owner:{id:327938088}};
@@ -334,16 +334,19 @@ test('local activation manifest cannot be built from caller-forged admission or 
 const bridgeReadyTransition=evaluateStandingPolicyInstallTransition({
  activeMarkers:[],controllerInstallLease:{state:'ABSENT',ownerProcess:'UNKNOWN',recoveryMarker:'ABSENT'}
 });
-function makeBridgeActivationSnapshot(verifiedAt=bridgeNow-1_000){
- return createStandingPolicyActivationSnapshot({
-  evidence:bridgeEvidence,ciEvidence:bridgeCiEvidence,transition:bridgeReadyTransition,verifiedAt
- });
-}
 function setupActivationRepo(t){
  const root=fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()),'zgmini-activation-'));
  t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
  const approvalDir=path.join(root,'approvals','independent-cas-activations');
  fs.mkdirSync(approvalDir,{recursive:true});
+ const localRoot=path.join(root,'local-root');
+ const localPaths={
+  root:localRoot,control:path.join(localRoot,'automation','pc-control'),
+  maintenance:path.join(localRoot,'automation','pc-maintenance'),
+  home:path.join(localRoot,'automation','pc-watchdog')
+ };
+ for(const dir of [localPaths.control,localPaths.maintenance,localPaths.home])
+  fs.mkdirSync(dir,{recursive:true});
  const runGit=(cwd,args)=>{
   assert.equal(path.resolve(cwd),path.resolve(root));
   const key=args.join(' ');
@@ -354,10 +357,53 @@ function setupActivationRepo(t){
   if(key==='status --porcelain --untracked-files=all')return '';
   throw Error('UNEXPECTED_GIT_COMMAND '+key);
  };
- return {root,approvalDir,runGit};
+ return {root,approvalDir,localPaths,runGit};
 }
-function persistBridgeApproval(x,overrides={}){
- const snapshot=overrides.snapshot??makeBridgeActivationSnapshot();
+function standingPolicyGhRun({comments=bridgeComments,mainShas=[bridgeSha,bridgeSha],
+ viewerRecord=viewer,repositoryRecord=repo,issueRecord=null,ciRuns=bridgeCiRuns}={}){
+ let commentReads=0,mainReads=0;
+ const issue=issueRecord??{
+  number:4751,state:'open',
+  url:'https://api.github.com/repos/ansqhd5774-Choi/zgmini-pc-control/issues/4751',
+  repository_url:'https://api.github.com/repos/ansqhd5774-Choi/zgmini-pc-control',
+  user:viewer
+ };
+ return (_bin,args)=>{
+  const key=args.slice(1).join(' ');
+  if(key==='user')return JSON.stringify(viewerRecord);
+  if(key==='repos/ansqhd5774-Choi/zgmini-pc-control')
+   return JSON.stringify(repositoryRecord);
+  if(key==='repos/ansqhd5774-Choi/zgmini-pc-control/issues/4751')
+   return JSON.stringify(issue);
+  if(key==='repos/ansqhd5774-Choi/zgmini-pc-control/commits/main'){
+   const value=mainShas[Math.min(mainReads,mainShas.length-1)];mainReads++;
+   return JSON.stringify({sha:value});
+  }
+  if(key.startsWith('--paginate --slurp repos/ansqhd5774-Choi/zgmini-pc-control/issues/4751/comments?')){
+   const value=typeof comments==='function'?comments(commentReads):comments;commentReads++;
+   return JSON.stringify([value]);
+  }
+  const match=key.match(/^repos\/ansqhd5774-Choi\/zgmini-pc-control\/actions\/runs\/(\d+)$/);
+  if(match){
+   const run=ciRuns.find(x=>x.id===Number(match[1]));
+   if(!run)throw Error('CI_RUN_NOT_FOUND');
+   return JSON.stringify(run);
+  }
+  throw Error('UNEXPECTED_GH_API '+key);
+ };
+}
+async function makeBridgeActivationSnapshot(x,verifiedAt=bridgeNow-1_000,options={}){
+ return readAuthenticatedStandingPolicyActivationEvidence({
+  run:options.run??standingPolicyGhRun(options.github??{}),
+  io:options.io??fs,isAlive:options.isAlive,
+  platform:'win32',env:{},paths:options.paths??x.localPaths,
+  clock:()=>verifiedAt
+ });
+}
+async function persistBridgeApproval(x,overrides={}){
+ const snapshot=overrides.snapshot??await makeBridgeActivationSnapshot(
+  x,overrides.verifiedAt??bridgeNow-1_000,overrides.liveOptions??{}
+ );
  return persistStandingPolicyInstallApproval({
   repoRoot:x.root,refreshAuthorization:overrides.refreshAuthorization??(()=>snapshot),
   verifyTrustedApprovalDirectory:overrides.verifyTrustedApprovalDirectory??(()=>true),
@@ -368,9 +414,9 @@ function persistBridgeApproval(x,overrides={}){
   clock:overrides.clock??(()=>bridgeNow),now:overrides.now??bridgeNow
  });
 }
-test('activation artifact writer persists exactly one existing Installer approval only after fresh evidence and trusted local checks',t=>{
+test('activation artifact writer persists exactly one existing Installer approval only after fresh evidence and trusted local checks',async t=>{
  const x=setupActivationRepo(t);
- const result=persistBridgeApproval(x);
+ const result=await persistBridgeApproval(x);
  assert.equal(result.status,'ARTIFACT_CREATED',JSON.stringify(result));
  assert.equal(result.candidateId,bridgeCandidateId);
  assert.equal(result.mainCommitSha,bridgeSha);
@@ -394,16 +440,16 @@ test('activation artifact writer persists exactly one existing Installer approva
   approval,runnerName:approval.expectedRunnerName,sourceSha:approval.sourceSha
  }),{requestId:approval.requestId,sourceSha:approval.sourceSha,runnerName:approval.expectedRunnerName});
 });
-test('activation artifact writer refuses replay and never overwrites an existing one-shot approval',t=>{
- const x=setupActivationRepo(t),first=persistBridgeApproval(x);
+test('activation artifact writer refuses replay and never overwrites an existing one-shot approval',async t=>{
+ const x=setupActivationRepo(t),first=await persistBridgeApproval(x);
  assert.equal(first.status,'ARTIFACT_CREATED');
  const before=fs.readFileSync(first.approvalPath);
- const second=persistBridgeApproval(x);
+ const second=await persistBridgeApproval(x);
  assert.equal(second.status,'BLOCKED');
  assert.equal(second.code,'STANDING_POLICY_APPROVAL_ARTIFACT_ALREADY_EXISTS');
  assert.deepEqual(fs.readFileSync(first.approvalPath),before);
 });
-test('activation artifact writer blocks dead-owner lease recovery and never creates an approval file',t=>{
+test('activation artifact writer blocks dead-owner lease recovery and never creates an approval file',async t=>{
  const x=setupActivationRepo(t);
  const recovery=evaluateStandingPolicyInstallTransition({
   activeMarkers:['CONTROLLER_INSTALL_LEASE','RECOVERY_REQUIRED'],
@@ -413,43 +459,44 @@ test('activation artifact writer blocks dead-owner lease recovery and never crea
   evidence:bridgeEvidence,ciEvidence:bridgeCiEvidence,transition:recovery,verifiedAt:bridgeNow-1000
  });
  assert.equal(snapshot.status,'BLOCKED');
- const result=persistBridgeApproval(x,{snapshot});
+ const result=await persistBridgeApproval(x,{snapshot});
  assert.equal(result.status,'BLOCKED');
  assert.equal(result.code,'STANDING_POLICY_EVIDENCE_NOT_FRESH');
  assert.equal(fs.readdirSync(x.approvalDir).length,0);
 });
-test('activation artifact writer requires immediate fresh evidence and current Main checkout',t=>{
+test('activation artifact writer requires immediate fresh evidence and current Main checkout',async t=>{
  const x=setupActivationRepo(t);
- const stale=persistBridgeApproval(x,{snapshot:makeBridgeActivationSnapshot(bridgeNow-31_000)});
+ const staleSnapshot=await makeBridgeActivationSnapshot(x,bridgeNow-31_000);
+ const stale=await persistBridgeApproval(x,{snapshot:staleSnapshot});
  assert.equal(stale.code,'STANDING_POLICY_EVIDENCE_NOT_FRESH');
- const wrongHead=persistBridgeApproval(x,{runGit:(cwd,args)=>{
+ const wrongHead=await persistBridgeApproval(x,{runGit:(cwd,args)=>{
   if(args.join(' ')==='rev-parse HEAD')return 'c'.repeat(40);
   return x.runGit(cwd,args);
  }});
  assert.equal(wrongHead.code,'STANDING_POLICY_SOURCE_CHECKOUT_NOT_EXACT_MAIN');
  assert.equal(fs.readdirSync(x.approvalDir).length,0);
 });
-test('activation artifact writer requires trusted approval ACL and successful existing Installer validation',t=>{
+test('activation artifact writer requires trusted approval ACL and successful existing Installer validation',async t=>{
  const x=setupActivationRepo(t);
- const untrusted=persistBridgeApproval(x,{verifyTrustedApprovalDirectory:()=>false});
+ const untrusted=await persistBridgeApproval(x,{verifyTrustedApprovalDirectory:()=>false});
  assert.equal(untrusted.code,'STANDING_POLICY_APPROVAL_ACL_UNTRUSTED');
- const invalid=persistBridgeApproval(x,{validateApproval:()=>{throw Error('invalid');}});
+ const invalid=await persistBridgeApproval(x,{validateApproval:()=>{throw Error('invalid');}});
  assert.equal(invalid.code,'STANDING_POLICY_INSTALL_APPROVAL_INVALID');
  assert.equal(fs.readdirSync(x.approvalDir).length,0);
 });
-test('activation artifact writer stops when install journal or backup already exists',t=>{
+test('activation artifact writer stops when install journal or backup already exists',async t=>{
  const x=setupActivationRepo(t),journal=path.join(x.root,'already-running.json');
  fs.writeFileSync(journal,'{}');
- const result=persistBridgeApproval(x,{installJournalPath:journal});
+ const result=await persistBridgeApproval(x,{installJournalPath:journal});
  assert.equal(result.code,'STANDING_POLICY_INSTALL_JOURNAL_ALREADY_EXISTS');
  assert.equal(fs.readdirSync(x.approvalDir).length,0);
 });
 
 
-test('activation artifact writer rechecks Owner policy and Candidate immediately before create',t=>{
- const x=setupActivationRepo(t),snapshot=makeBridgeActivationSnapshot();
+test('activation artifact writer rechecks Owner policy and Candidate immediately before create',async t=>{
+ const x=setupActivationRepo(t),snapshot=await makeBridgeActivationSnapshot(x);
  let calls=0;
- const result=persistBridgeApproval(x,{refreshAuthorization:()=>{
+ const result=await persistBridgeApproval(x,{refreshAuthorization:()=>{
   calls++;
   return calls===1?snapshot:{status:'STANDING_POLICY_REVOKED',code:'STANDING_POLICY_REVOKED'};
  }});
@@ -459,7 +506,7 @@ test('activation artifact writer rechecks Owner policy and Candidate immediately
 });
 
 
-test('activation artifact writer rechecks exact Main checkout immediately before the exclusive create',t=>{
+test('activation artifact writer rechecks exact Main checkout immediately before the exclusive create',async t=>{
  const x=setupActivationRepo(t);let headReads=0;
  const runGit=(cwd,args)=>{
   if(args.join(' ')==='rev-parse HEAD'){
@@ -468,18 +515,19 @@ test('activation artifact writer rechecks exact Main checkout immediately before
   }
   return x.runGit(cwd,args);
  };
- const result=persistBridgeApproval(x,{runGit});
+ const result=await persistBridgeApproval(x,{runGit});
  assert.equal(result.code,'STANDING_POLICY_SOURCE_CHECKOUT_CHANGED_BEFORE_WRITE');
  assert.equal(headReads,2);
  assert.equal(fs.readdirSync(x.approvalDir).length,0);
 });
-test('activation artifact writer rechecks journal and backup immediately before the exclusive create',t=>{
+test('activation artifact writer rechecks journal and backup immediately before the exclusive create',async t=>{
  for(const target of ['journal','backup']){
   const x=setupActivationRepo(t),late=path.join(x.root,'late-'+target+'.json');let refreshCount=0;
-  const result=persistBridgeApproval(x,{refreshAuthorization:()=>{
+  const snapshot=await makeBridgeActivationSnapshot(x);
+  const result=await persistBridgeApproval(x,{refreshAuthorization:()=>{
    refreshCount++;
    if(refreshCount===2)fs.writeFileSync(late,'{}');
-   return makeBridgeActivationSnapshot();
+   return snapshot;
   },installJournalPath:target==='journal'?late:undefined,
     installBackupPath:target==='backup'?late:undefined});
   assert.equal(result.code,target==='journal'
@@ -487,4 +535,128 @@ test('activation artifact writer rechecks journal and backup immediately before 
    :'STANDING_POLICY_INSTALL_BACKUP_APPEARED_BEFORE_WRITE');
   assert.equal(fs.readdirSync(x.approvalDir).length,0);
  }
+});
+
+
+test('authenticated local Standing Policy reader mints a live snapshot only after exact Main, Owner, Preflight and CI rereads',async t=>{
+ const x=setupActivationRepo(t);
+ const result=await makeBridgeActivationSnapshot(x);
+ assert.equal(result.status,'FRESH_ACTIVATION_EVIDENCE',JSON.stringify(result));
+ assert.equal(result.candidateId,bridgeCandidateId);
+ assert.equal(result.mainCommitSha,bridgeSha);
+ assert.equal(result.policyDigest,bridgePolicyDigest);
+ assert.equal(result.requestId,bridgeRequestId);
+ assert.equal(result.evidence.ownerApproval.id,7701);
+ assert.equal(result.ciEvidence.status,'CI_VERIFIED');
+ assert.equal(result.executionAuthorized,false);
+ assert.equal(result.installationAuthorized,false);
+});
+test('authenticated local Standing Policy reader rejects missing Owner approval and later revoke',async t=>{
+ const x=setupActivationRepo(t);
+ const missing=await makeBridgeActivationSnapshot(x,bridgeNow-1_000,{
+  github:{comments:bridgeComments.filter(c=>c.id!==bridgeApproval.id)}
+ });
+ assert.equal(missing.status,'STANDING_POLICY_APPROVAL_REQUIRED');
+ assert.equal(missing.code,'EXPLICIT_OWNER_POLICY_APPROVAL_REQUIRED');
+ const revoked={...bridgeApproval,id:7710,body:'REVOKE_STANDING_POLICY '+bridgePolicyDigest,
+  created_at:new Date(bridgeNow-10_000).toISOString()};
+ const withRevoke=[...bridgeComments,revoked];
+ const result=await makeBridgeActivationSnapshot(x,bridgeNow-1_000,{
+  github:{comments:read=>read===0?bridgeComments:withRevoke}
+ });
+ assert.equal(result.status,'STANDING_POLICY_APPROVAL_REQUIRED');
+ assert.equal(result.code,'STANDING_POLICY_REVOKED');
+});
+test('authenticated local Standing Policy reader rejects out-of-scope Candidate before any activation snapshot',async t=>{
+ const x=setupActivationRepo(t);
+ const candidate={
+  ...bridgeCandidate,changedPaths:[...bridgeCandidatePaths,'tests/unrelated.test.mjs'],
+  classification:'REVIEW_REQUIRED',classificationReason:'OUT_OF_SCOPE_PATH_CHANGE',
+  runtimePaths:[...bridgeCandidatePaths].sort(),protectedPaths:[],
+  outOfScopePaths:['tests/unrelated.test.mjs']
+ };
+ const comment={...bridgeCandidateComment,body:'<!-- independent-cas-candidate:'+bridgeCandidateId+' -->\n'+
+  'Independent CAS Main Release Candidate\n'+JSON.stringify(candidate,null,2)};
+ const result=await makeBridgeActivationSnapshot(x,bridgeNow-1_000,{
+  github:{comments:[bridgeApproval,comment,bridgePreflightComment]}
+ });
+ assert.equal(result.status,'REVIEW_REQUIRED');
+ assert.equal(result.code,'CANDIDATE_OUT_OF_SCOPE_PATH_CHANGE');
+ assert.equal(result.installationAuthorized,false);
+});
+test('authenticated local Standing Policy reader rejects wrong GitHub identity, repository, issue and CI run',async t=>{
+ const x=setupActivationRepo(t);
+ const wrongViewer=await makeBridgeActivationSnapshot(x,bridgeNow-1_000,{
+  github:{viewerRecord:{id:77,login:'other'}}
+ });
+ assert.equal(wrongViewer.code,'STANDING_POLICY_GITHUB_IDENTITY_MISMATCH');
+ const wrongRepo=await makeBridgeActivationSnapshot(x,bridgeNow-1_000,{
+  github:{repositoryRecord:{...repo,id:88}}
+ });
+ assert.equal(wrongRepo.code,'STANDING_POLICY_GITHUB_IDENTITY_MISMATCH');
+ const wrongIssue=await makeBridgeActivationSnapshot(x,bridgeNow-1_000,{
+  github:{issueRecord:{number:4751,state:'open',url:'https://api.github.com/repos/other/repo/issues/4751',
+   repository_url:'https://api.github.com/repos/other/repo',user:viewer}}
+ });
+ assert.equal(wrongIssue.code,'STANDING_POLICY_GITHUB_IDENTITY_MISMATCH');
+ const failedRuns=bridgeCiRuns.map((run,i)=>i===1?{...run,conclusion:'failure'}:run);
+ const failedCi=await makeBridgeActivationSnapshot(x,bridgeNow-1_000,{
+  github:{ciRuns:failedRuns}
+ });
+ assert.equal(failedCi.code,'CANDIDATE_REQUIRED_CI_RUN_MISMATCH');
+});
+test('authenticated local Standing Policy reader fails closed on Main drift and GitHub Actions/Runner contexts',async t=>{
+ const x=setupActivationRepo(t);
+ const drift=await makeBridgeActivationSnapshot(x,bridgeNow-1_000,{
+  github:{mainShas:[bridgeSha,'c'.repeat(40)]}
+ });
+ assert.equal(drift.code,'STANDING_POLICY_MAIN_CHANGED_DURING_READ');
+ const actions=await readAuthenticatedStandingPolicyActivationEvidence({
+  platform:'win32',env:{GITHUB_ACTIONS:'true'},paths:x.localPaths,
+  run:standingPolicyGhRun(),clock:()=>bridgeNow
+ });
+ assert.equal(actions.code,'STANDING_POLICY_NOT_LOCAL_WATCHDOG_HOST');
+ const runner=await readAuthenticatedStandingPolicyActivationEvidence({
+  platform:'win32',env:{RUNNER_NAME:'zgmini-pc-06'},paths:x.localPaths,
+  run:standingPolicyGhRun(),clock:()=>bridgeNow
+ });
+ assert.equal(runner.code,'STANDING_POLICY_NOT_LOCAL_WATCHDOG_HOST');
+});
+test('local transition observer detects DRAIN, symlink marker and dead-owner recovery lease without writes',t=>{
+ const x=setupActivationRepo(t);
+ fs.writeFileSync(path.join(x.localPaths.control,'DRAIN'),'active');
+ const drain=observeStandingPolicyInstallTransition({paths:x.localPaths});
+ assert.equal(drain.status,'BLOCKED');
+ assert.equal(drain.code,'CONTROLLER_TRANSITION_OR_RECOVERY_ACTIVE');
+ fs.unlinkSync(path.join(x.localPaths.control,'DRAIN'));
+ const link=path.join(x.localPaths.home,'PAUSE');
+ fs.symlinkSync(path.join(x.root,'missing-target'),link);
+ const alias=observeStandingPolicyInstallTransition({paths:x.localPaths});
+ assert.equal(alias.status,'BLOCKED');
+ assert.equal(alias.code,'STANDING_POLICY_TRANSITION_STATE_UNVERIFIED');
+ fs.unlinkSync(link);
+ const lease=path.join(x.localPaths.maintenance,'leases','controller-install');
+ fs.mkdirSync(lease,{recursive:true});
+ fs.writeFileSync(path.join(lease,'owner.json'),JSON.stringify({
+  pid:99999999,nonce:'12345678-1234-4234-8234-123456789abc',at:new Date(bridgeNow).toISOString()
+ }));
+ fs.writeFileSync(path.join(lease,'RECOVERY_REQUIRED.json'),'{}');
+ const recovery=observeStandingPolicyInstallTransition({paths:x.localPaths,isAlive:()=>false});
+ assert.equal(recovery.status,'RECOVERY_REQUIRED');
+ assert.equal(recovery.code,'CONTROLLER_INSTALL_LEASE_DEAD_OWNER_RECOVERY_MARKER_PRESENT');
+});
+test('activation writer refuses public pure snapshots and accepts only the authenticated live reader snapshot',async t=>{
+ const x=setupActivationRepo(t);
+ const pure=createStandingPolicyActivationSnapshot({
+  evidence:bridgeEvidence,ciEvidence:bridgeCiEvidence,transition:bridgeReadyTransition,
+  verifiedAt:bridgeNow-1_000
+ });
+ const denied=await persistBridgeApproval(x,{snapshot:pure});
+ assert.equal(denied.code,'STANDING_POLICY_EVIDENCE_NOT_FRESH');
+ assert.equal(fs.readdirSync(x.approvalDir).length,0);
+ const live=await makeBridgeActivationSnapshot(x);
+ const accepted=await persistBridgeApproval(x,{snapshot:live});
+ assert.equal(accepted.status,'ARTIFACT_CREATED');
+ assert.equal(accepted.executionAuthorized,false);
+ assert.equal(accepted.installationAuthorized,false);
 });
