@@ -342,6 +342,7 @@ test('read-only recovery fallback preserves the exact reporter schema and bounde
  assert.match(independentCasInstallSource,/observationCode:\/\^RECOVERY_\[A-Z0-9_\]\{1,80\}\$\//);
  assert.match(independentCasInstallSource,/supervisor:\{evidenceAvailable:false,runtimeState:'UNVERIFIED'/);
  assert.match(independentCasInstallSource,/supervisorVerified:false/);
+ assert.match(independentCasInstallSource,/workflow:\{state:'unknown'\}/);
  assert.match(maintenanceRecoverySource,/actualControllerSha:state\.actualSha\?\?null,observationCode:null/);
  assert.match(refreshReporterSource,/recovery\.observationCode===null/);
 });
