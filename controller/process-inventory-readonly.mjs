@@ -8,22 +8,22 @@ const PROCESS_NAMES=Object.freeze([
  'python.exe','pythonw.exe','dism.exe','dismhost.exe','oscdimg.exe','wrangler.exe'
 ]);
 
-const PROCESS_SCRIPT=String.raw\`$ErrorActionPreference='Stop'
+const PROCESS_SCRIPT=String.raw`$ErrorActionPreference='Stop'
 $names=@('Runner.Listener.exe','Runner.Worker.exe','node.exe','wscript.exe','cscript.exe','powershell.exe','pwsh.exe','cmd.exe','conhost.exe','git.exe','gh.exe','python.exe','pythonw.exe','dism.exe','dismhost.exe','oscdimg.exe','wrangler.exe')
 $all=@(Get-CimInstance -ClassName Win32_Process -ErrorAction Stop)
 $selected=@($all | Where-Object { $names -contains $_.Name })
 $counts=@($selected | Group-Object Name | Sort-Object Name | ForEach-Object { [pscustomobject]@{name=[string]$_.Name;count=[int]$_.Count} })
 $details=@($selected | Sort-Object Name,ProcessId | Select-Object -First 60 | ForEach-Object { [pscustomobject]@{name=[string]$_.Name;pid=[int]$_.ProcessId;ppid=[int]$_.ParentProcessId;session=[int]$_.SessionId;workingSetMiB=[int][math]::Floor(([double]$_.WorkingSetSize)/1048576);privateCommitMiB=[int][math]::Floor(([double]$_.PageFileUsage)/1024)} })
-[ordered]@{schema='ZGMINI_INDEPENDENT_PROCESS_INVENTORY_V1';observedAtUtc=(Get-Date).ToUniversalTime().ToString('o');totalProcessCount=$all.Count;selectedProcessCount=$selected.Count;processCounts=$counts;processes=$details} | ConvertTo-Json -Compress -Depth 5\`;
+[ordered]@{schema='ZGMINI_INDEPENDENT_PROCESS_INVENTORY_V1';observedAtUtc=(Get-Date).ToUniversalTime().ToString('o');totalProcessCount=$all.Count;selectedProcessCount=$selected.Count;processCounts=$counts;processes=$details} | ConvertTo-Json -Compress -Depth 5`;
 
-const SERVICE_TASK_SCRIPT=String.raw\`$ErrorActionPreference='Stop'
+const SERVICE_TASK_SCRIPT=String.raw`$ErrorActionPreference='Stop'
 $services=@();$serviceStatus='OK'
 try{$services=@(Get-CimInstance -ClassName Win32_Service -ErrorAction Stop | Where-Object {$_.Name -match '(?i)^(actions\.runner\.|zgmini)'} | Sort-Object Name | Select-Object -First 24 | ForEach-Object {[pscustomobject]@{name=[string]$_.Name;state=[string]$_.State;startMode=[string]$_.StartMode}})}catch{$serviceStatus='UNAVAILABLE'}
 $tasks=@();$taskStatus='OK'
 try{$tasks=@(Get-ScheduledTask -ErrorAction Stop | Where-Object {$_.TaskName -match '(?i)^ZGMINI[-_ ]'} | Sort-Object TaskName | Select-Object -First 48 | ForEach-Object {[pscustomobject]@{name=[string]$_.TaskName;state=[string]$_.State}})}catch{$taskStatus='UNAVAILABLE'}
 $startup=@();$startupStatus='OK'
 try{$folder=Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\Startup';if(Test-Path -LiteralPath $folder -PathType Container){$startup=@(Get-ChildItem -LiteralPath $folder -File -ErrorAction Stop | Where-Object {$_.Name -match '(?i)^ZGMINI[-_. ]'} | Select-Object -First 24 | ForEach-Object {[string]$_.Name})}}catch{$startupStatus='UNAVAILABLE'}
-[ordered]@{schema='ZGMINI_INDEPENDENT_SERVICE_TASK_INVENTORY_V1';observedAtUtc=(Get-Date).ToUniversalTime().ToString('o');services=$services;serviceStatus=$serviceStatus;tasks=$tasks;taskStatus=$taskStatus;startup=$startup;startupStatus=$startupStatus} | ConvertTo-Json -Compress -Depth 4\`;
+[ordered]@{schema='ZGMINI_INDEPENDENT_SERVICE_TASK_INVENTORY_V1';observedAtUtc=(Get-Date).ToUniversalTime().ToString('o');services=$services;serviceStatus=$serviceStatus;tasks=$tasks;taskStatus=$taskStatus;startup=$startup;startupStatus=$startupStatus} | ConvertTo-Json -Compress -Depth 4`;
 
 const unknown=code=>({status:'STATE_UNKNOWN',code,operationalWrites:0,providerCalls:0,d1Writes:0});
 const validArray=(value,max)=>Array.isArray(value)?value.slice(0,max):[];
