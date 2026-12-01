@@ -10,8 +10,12 @@ console.log(JSON.stringify({
  state:result.state,runId:result.runId??null,attempt:result.attempt??null,
  jobConclusion:result.jobConclusion??null,artifactState:result.artifactState??'UNVERIFIED',
  artifactId:result.artifactId??null,artifactName:result.artifactName??null,
- artifactSizeBytes:result.artifactSizeBytes??null,
- artifactContentVerified:false,installationVerified:false,
- incidentAuthorized:false,pcOperationalWrites:0,automaticPcRetries:0
+ artifactSizeBytes:result.artifactSizeBytes??null,artifactDigest:result.artifactDigest??null,
+ archiveDigestVerified:result.archiveDigestVerified===true,
+ artifactContentVerified:result.artifactContentVerified===true,
+ receiptState:result.receiptState??'UNVERIFIED',receiptReason:result.receiptReason??null,
+ missingFields:result.missingFields??[],
+ installationVerified:false,incidentAuthorized:false,pcOperationalWrites:0,automaticPcRetries:0
 }));
-if(!['RUN_OBSERVED_ARTIFACT_PRESENT','RUN_OBSERVED_ARTIFACT_MISSING','RECEIVER_JOB_SKIPPED','RECEIVER_JOB_SKIPPED_ARTIFACT_PRESENT'].includes(result.state))process.exitCode=1;
+if(!['ARTIFACT_CONTENT_VERIFIED_DIAGNOSTIC_ONLY','RUN_OBSERVED_ARTIFACT_MISSING',
+ 'RECEIVER_JOB_SKIPPED'].includes(result.state))process.exitCode=1;
