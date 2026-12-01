@@ -3134,7 +3134,44 @@ function projectFixedIndependentReceipt(raw,spec){
 }
 export function project5186IndependentReceipt(raw){return projectFixedIndependentReceipt(raw,CASE5186);}
 export function project5187IndependentReceipt(raw){return projectFixedIndependentReceipt(raw,CASE5187);}
-export function project5188IndependentReceipt(raw){return projectFixedIndependentReceipt(raw,CASE5188);}
+// Historical classifications are fixed to the original read-only implementation.
+const HISTORICAL5188_CLASSES=Object.freeze({
+ ALPACA_BASE_UNAVAILABLE:'LOCAL_BASE_UNAVAILABLE',
+ ALPACA_BASE_UNVERIFIED:'LOCAL_BASE_UNVERIFIED',
+ ALPACA_LEDGER_ABSENT:'LOCAL_LEDGER_ABSENT',
+ ALPACA_LEDGER_UNREADABLE:'LOCAL_LEDGER_UNREADABLE',
+ ALPACA_LEDGER_UNSAFE_FILE:'LOCAL_LEDGER_UNSAFE',
+ ALPACA_LEDGER_SIZE_INVALID:'LOCAL_LEDGER_INVALID',
+ ALPACA_LEDGER_CHANGED_DURING_READ:'LOCAL_LEDGER_UNSTABLE',
+ ALPACA_LEDGER_SHORT_READ:'LOCAL_LEDGER_UNSTABLE',
+ ALPACA_LEDGER_INVALID:'LOCAL_LEDGER_INVALID',
+ ALPACA_CLOCK_INVALID:'LOCAL_CLOCK_INVALID',
+ ALPACA_CLOCK_DRIFT:'LOCAL_CLOCK_DRIFT'
+});
+export function project5188IndependentReceipt(raw,ledger=null){
+ const proof=projectFixedIndependentReceipt(raw,CASE5188);
+ if(proof.code!=='INDEPENDENT_5188_POLICY_DENIAL_UNVERIFIED')return proof;
+ if(raw.status!=='BLOCKED'||Date.parse(raw.at)>=Date.parse('2026-12-01T16:45:52Z'))return proof;
+ if(!Object.hasOwn(HISTORICAL5188_CLASSES,raw.code))return proof;
+ const request=JSON.parse(REQUEST5188),report=ledger?.report;
+ const bound=ledger?.payloadSha===createHash('sha256').update(REQUEST5188).digest('hex')&&
+  report?.schema==='ZGMINI_PC_RESULT_V1'&&report.requestId===request.requestId&&report.chatId===request.chatId&&
+  report.operation===request.operation&&report.sourceRepository===request.sourceRepository&&
+  report.requestedSourceSha===request.sourceSha&&report.sourceBranch===request.sourceBranch&&
+  report.controlRepository==='ansqhd5774-Choi/zgmini-pc-control'&&
+  /^[a-f0-9]{40}$/.test(report.controlSourceSha??'')&&
+  /^run-905188-1-seat-[1-6]$/.test(report.jobId??'')&&
+  report.status===raw.status&&report.code===raw.code&&report.operationalWrites===0&&
+  report.providerCalls===0&&report.d1Writes===0&&
+  safeIso(report.startedAt)&&safeIso(report.finishedAt)&&
+  Date.parse(report.startedAt)<=Date.parse(report.finishedAt)&&Date.parse(report.finishedAt)<=Date.parse(raw.at);
+ if(!bound)return {...proof,requestIdentityVerified:true,originalStatus:'BLOCKED',publicationVerified:true,
+  historicalClass:HISTORICAL5188_CLASSES[raw.code],historicalLedgerVerified:false};
+ return {...receiptResult(CASE5188,'PASS','HISTORICAL_BLOCK_VERIFIED'),
+  requestIdentityVerified:true,originalStatus:'BLOCKED',publicationVerified:true,
+  historicalClass:HISTORICAL5188_CLASSES[raw.code],historicalLedgerVerified:true,
+  historicalControlSourceSha:report.controlSourceSha,policyDenialVerified:false};
+}
 export function inspect5186IndependentReceiptReadonly(){return inspectFixedIndependentReceiptReadonly(CASE5186);}
 export function inspect5187IndependentReceiptReadonly(){return inspectFixedIndependentReceiptReadonly(CASE5187);}
 export function inspect5188IndependentReceiptReadonly(){return inspectFixedIndependentReceiptReadonly(CASE5188);}
@@ -3175,7 +3212,25 @@ function inspectFixedIndependentReceiptReadonly(spec){
   const finalInstall=read(install,home,131072);
   if(!first||!second||!first.equals(second)||!finalInstall||!installed.equals(finalInstall)||
    path.resolve(trustedReceiptDirectory(policy))!==root)return unknown;
-  return projectFixedIndependentReceipt(JSON.parse(first.toString('utf8')),spec);
+  const raw=JSON.parse(first.toString('utf8'));
+  if(spec!==CASE5188)return projectFixedIndependentReceipt(raw,spec);
+  const preliminary=project5188IndependentReceipt(raw);
+  if(preliminary.historicalLedgerVerified!==false)return preliminary;
+  // Read only the fixed original ledger through the same bounded reader.
+  // Never follow aliases, and never publish ledger content.
+  try{
+   const control=path.resolve('E:/ZGmini/automation/pc-control'),ledgerRoot=path.join(control,'ledger');
+   for(const dir of [control,ledgerRoot]){
+    const st=fs.lstatSync(dir);
+    if(!st.isDirectory()||st.isSymbolicLink()||canonical(fs.realpathSync(dir))!==canonical(dir))return preliminary;
+   }
+   const ledgerFile=path.join(ledgerRoot,JSON.parse(REQUEST5188).requestId+'.json');
+   const a=read(ledgerFile,ledgerRoot,1048576),b=read(ledgerFile,ledgerRoot,1048576);
+   const last=read(file,root,16384),lastInstall=read(install,home,131072);
+   if(!a||!b||!a.equals(b)||!last||!last.equals(first)||!lastInstall||!lastInstall.equals(installed)||
+    path.resolve(trustedReceiptDirectory(policy))!==root)return preliminary;
+   return project5188IndependentReceipt(raw,JSON.parse(a.toString('utf8')));
+  }catch{return preliminary;}
  }catch{return unknown;}
 }
 
