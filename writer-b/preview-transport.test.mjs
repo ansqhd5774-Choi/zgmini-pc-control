@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {authorizePreviewRequest,REQUEST_SCHEMA} from './preview-entry.mjs';
@@ -94,4 +95,27 @@ test('R54 report accepts the exact two shared modules and rejects nearby paths',
    anchorEvidence:[{index:0,exactCount:0,trimmedCount:1}]};
   assert.equal(Object.hasOwn(sanitizePreview(failed,req,645),'anchorEvidence'),false,filePath);
  }
+});
+
+
+test('generic Writer insert preview A checkout is Node24 with unchanged read-only Owner scope',()=>{
+ const workflow=fs.readFileSync(new URL('../.github/workflows/pc-writer-insert-preview-once.yml',import.meta.url),'utf8');
+ assert.equal((workflow.match(/actions\/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1/g)||[]).length,1);
+ assert.doesNotMatch(workflow,/actions\/checkout@11d5960a326750d5838078e36cf38b85af677262/);
+ for(const fixed of [
+  'types: [opened]',
+  "github.event.issue.title == 'pc-writer-insert-preview'",
+  "contains(github.event.issue.labels.*.name, 'pc-writer-insert-preview')",
+  "github.event.action == 'opened'",
+  "github.actor == 'ansqhd5774-Choi'",
+  "github.event.repository.owner.id == 327938088",
+  "github.run_attempt == 1",
+  'runs-on: [self-hosted, Windows, X64, zgmini-pc-control]',
+  'ref: ${{ github.sha }}',
+  'path: writer-preview-control',
+  'persist-credentials: false',
+  'Inspect exact PC source without mutation',
+  'Recover sanitized read-only JSON TXT'
+ ])assert.ok(workflow.includes(fixed),'original Owner/read-only contract: '+fixed);
+ assert.doesNotMatch(workflow,/workflow_dispatch:|pull_request:|schedule:/);
 });

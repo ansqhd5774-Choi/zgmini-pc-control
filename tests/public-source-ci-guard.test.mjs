@@ -9,6 +9,7 @@ import path from 'node:path';
 import {assessPublicSourceCi,runPublicSourceCiGuard} from '../tools/public-source-ci-guard.mjs';
 // Reuse immutable Public source CI; no workflow byte change or Windows B dispatch.
 // Retain the old V1/V2 source guards alongside the new V2-to-V3 successor.
+import '../writer-b/preview-transport.test.mjs';
 import '../sidecar-b/contract.test.mjs';
 import '../sidecar-b/w06-r3-operating-approval.test.mjs';
 import '../sidecar-b/w06-r3-sevenmin-approval.test.mjs';
