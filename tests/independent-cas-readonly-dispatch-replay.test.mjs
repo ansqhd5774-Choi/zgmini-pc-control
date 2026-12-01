@@ -13,7 +13,7 @@ test('completed request is never observed or executed again',async t=>{
  const first=await processIndependentCasReadOnly({...x,observe});
  assert.equal(first.status,'PASS');
  const second=await processIndependentCasReadOnly({...x,observe});
- assert.notEqual(second.status,'PASS');assert.equal(calls,1);
+ assert.equal(second.status,'PASS');assert.equal(second.replayed,true);assert.equal(second.code,first.code);assert.equal(calls,1);
 });
 test('changed ACL/path pin blocks before creating a running claim',async t=>{
  const x=fixture(t);let observed=0;
