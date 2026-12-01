@@ -23,7 +23,8 @@ under `approvals/independent-cas-activations/<requestId>.json`.
    `UPGRADE_10_TO_11`, `UPGRADE_11_TO_16_WRITER_A`, or
    `UPGRADE_16_TO_19_CAS_WITH_WRITER_A`. This verifies the historical 16-file
    preimage and installs the exact current 19-file CAS target; bind all sixteen
-   preimage entries and all three reported new target modules. The old
+   preimage entries; the three new target modules are derived from the fixed 19-file
+   source inventory and must be absent before the transaction. The old
    `UPGRADE_16_TO_16_WRITER_A` name remains accepted only for existing approvals. Never reuse a consumed request.
 3. After source checks and Main integration, run
    `node tools/independent-cas-install.mjs --apply <requestId>` exactly once.
