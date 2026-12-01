@@ -4,6 +4,7 @@ import {EventEmitter} from 'node:events';
 import fs from 'node:fs';
 import {runFixedPowerShell,inspectProcessInventoryReadonly,
  inspectServiceTaskInventoryReadonly} from '../controller/process-inventory-readonly.mjs';
+import {runOperation} from '../controller/operations.mjs';
 
 function childFixture(stdout,{code=0,signal=null}={}){
  const child=new EventEmitter();
@@ -112,4 +113,18 @@ test('operation registry exposes both probes as light A operations',()=>{
  assert.deepEqual(config.operations['process-service-task-inventory-readonly'],
   {grade:'A',timeoutSeconds:60,resource:'light'});
  assert.equal(config.mutationsEnabled,false);
+});
+
+
+test('independent Controller A dispatcher routes process and service probes separately',async()=>{
+ const processResult=await runOperation({operation:'process-inventory-readonly'},{
+  processInventoryOptions:{platform:'win32',systemRoot:'C:\\Windows',
+   spawnImpl:()=>childFixture(processJson)}
+ });
+ const serviceResult=await runOperation({operation:'process-service-task-inventory-readonly'},{
+  processInventoryOptions:{platform:'win32',systemRoot:'C:\\Windows',
+   spawnImpl:()=>childFixture(serviceJson)}
+ });
+ assert.equal(processResult.code,'PROCESS_INVENTORY_COLLECTED');
+ assert.equal(serviceResult.code,'SERVICE_TASK_INVENTORY_COLLECTED');
 });
