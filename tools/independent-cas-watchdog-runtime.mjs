@@ -194,3 +194,158 @@ export async function pollIndependentCasReadOnly({installed,isAlive,run=execFile
   return {...result,recoveryPlan,incident,executionAuthorized:false};
  }catch{return safe('UNKNOWN','INDEPENDENT_CAS_RUNTIME_UNAVAILABLE');}
 }
+
+// One independent transport for registered A jobs and exact B/C runbooks.
+// Existing CAS observation remains read-only; this capability is separately
+// installed by the Owner's current A/B/C enablement instruction.
+export const independentControllerPolicy=Object.freeze({
+ schema:'ZGMINI_INDEPENDENT_CONTROLLER_POLICY_V1',enabled:true,
+ grades:Object.freeze(['A','B','C']),label:'pc-independent',
+ read:true,write:true,system:true,arbitraryCommands:false
+});
+export function independentControllerEnabled(installed){
+ const p=installed?.independentControllerPolicy;
+ return p&&Object.keys(p).length===Object.keys(independentControllerPolicy).length&&
+  Object.entries(independentControllerPolicy).every(([k,v])=>Array.isArray(v)?JSON.stringify(p[k])===JSON.stringify(v):p[k]===v);
+}
+export function independentExecutionRoute(issue){
+ if(issue?.title==='pc-independent-job')return 'A';
+ if(['pc-maintenance-handoff','pc-independent-installed-recovery','pc-controller-installed-recovery','pc-controller-s6-once'].includes(issue?.title))return 'C';
+ if(['pc-controller-update','pc-r6-host-register','pc-theme-nine-r54-sixfile-install',
+  'pc-source-bundle-register','pc-controller-installed-recovery','pc-controller-s6-once'].includes(issue?.title))return 'B';
+ return null;
+}
+function verifyInstalledExecutionFiles(root,files,required=[]){
+ let cursor=path.resolve(root);
+ for(;;){const st=fs.lstatSync(cursor);if(!st.isDirectory()||st.isSymbolicLink())throw Error('INDEPENDENT_EXECUTOR_PATH_ALIAS');const parent=path.dirname(cursor);if(parent===cursor)break;cursor=parent;}
+ if(!files||typeof files!=='object'||Array.isArray(files)||Object.keys(files).length<1||!required.every(p=>Object.hasOwn(files,p)))
+  throw Error('INDEPENDENT_EXECUTOR_MANIFEST_INVALID');
+ for(const [rel,pin] of Object.entries(files)){
+  if(!/^(controller\/[a-z0-9-]+\.mjs|config\/operations\.json|tools\/[a-z0-9-]+\.(mjs|vbs))$/.test(rel)
+   ||!/^[a-f0-9]{64}$/.test(pin))throw Error('INDEPENDENT_EXECUTOR_PATH_INVALID');
+  const file=path.join(root,rel),st=fs.lstatSync(file);
+  if(!st.isFile()||st.isSymbolicLink()||st.nlink!==1
+   ||createHash('sha256').update(fs.readFileSync(file)).digest('hex')!==pin)
+   throw Error('INDEPENDENT_EXECUTOR_BYTES_UNVERIFIED');
+ }
+}
+export async function executeIndependentJob(issue,{executeA,executeB}={}){
+ const grade=independentExecutionRoute(issue);
+ if(!grade)return {status:'BLOCKED',code:'UNREGISTERED_OPERATION'};
+ // C already has independently installed handoff/recovery transactions. Do
+ // not create a second claim or execute the same system transition twice.
+ if(['pc-maintenance-handoff','pc-independent-installed-recovery'].includes(issue?.title))return {status:'QUEUED',code:'EXISTING_INDEPENDENT_SYSTEM_ROUTE',grade};
+ const port=grade==='A'?executeA:executeB;
+ if(typeof port!=='function')return {status:'BLOCKED',code:'EXECUTOR_NOT_INSTALLED',grade};
+ const raw=await port(issue),result=raw?.report??raw;
+ return {status:result?.status??'UNKNOWN',code:result?.code??'RESULT_UNVERIFIED',grade};
+}
+function independentPublicReceipt(receipt){
+ const status=['PASS','FAIL','BLOCKED','UNKNOWN','STATE_UNKNOWN','QUEUED','SUCCEEDED','POSTCHECK_PENDING'].includes(receipt.status)?receipt.status:'UNKNOWN';
+ return '<!-- zgmini-independent-job:'+receipt.issueNumber+' -->\nIndependent Controller '+receipt.grade+' — '+status+'\n\nexecutionRoute=INDEPENDENT_WATCHDOG; issue='+receipt.issueNumber;
+}
+function publishIndependentJobReceipt(receipt,run){
+ if(receipt.status==='RUNNING')return false;
+ const body=independentPublicReceipt(receipt);
+ try{
+  const pages=ghJson(['--paginate','--slurp','repos/'+REPO+'/issues/'+receipt.issueNumber+'/comments?per_page=100'],run);
+  if(!Array.isArray(pages)||pages.length>10||!pages.every(Array.isArray))return false;
+  if(pages.flat().some(x=>x.user?.id===OWNER_ID&&x.body===body))return true;
+  const created=ghJson(['--method','POST','repos/'+REPO+'/issues/'+receipt.issueNumber+'/comments','-f','body='+body],run);
+  return created?.user?.id===OWNER_ID&&created.body===body;
+ }catch{return false;}
+}
+export async function pollIndependentController({installed,run=execFileSync,platform=process.platform,env=process.env,
+ controlRoot=control,maintenanceRoot=maintenance,watchdogRoot=home,getReceiptDirectory,executeAPort,executeBPort}={}){
+ const control=controlRoot,maintenance=maintenanceRoot,home=watchdogRoot;
+ if(!independentControllerEnabled(installed))return {status:'IDLE',code:'INDEPENDENT_CONTROLLER_NOT_ENABLED'};
+ if(platform!=='win32'||env.GITHUB_ACTIONS||env.RUNNER_NAME)
+  return {status:'BLOCKED',code:'NOT_WATCHDOG_HOST'};
+ try{
+  if(!validInstalledPolicy(installed)||verifyIndependentCasBundle({root:control,
+   manifest:installed.independentCasPolicy.bundleManifest,
+   expectedManifestSha256:installed.independentCasPolicy.bundleManifestSha256}).status!=='PASS')
+   return {status:'BLOCKED',code:'INDEPENDENT_CAS_BUNDLE_UNVERIFIED'};
+  const viewer=ghJson(['user'],run),repository=ghJson(['repos/'+REPO],run);
+  if(viewer?.id!==OWNER_ID||viewer?.login!==OWNER||repository?.id!==REPO_ID
+   ||repository.owner?.id!==OWNER_ID||repository.full_name!==REPO)
+   return {status:'BLOCKED',code:'GITHUB_READER_IDENTITY_MISMATCH'};
+  const pages=ghJson(['--paginate','--slurp','repos/'+REPO+'/issues?state=open&labels=pc-independent&per_page=100'],run);
+  if(!Array.isArray(pages)||pages.length>10||!pages.every(Array.isArray))
+   return {status:'BLOCKED',code:'GITHUB_ISSUE_INVENTORY_INCOMPLETE'};
+  const receipts=getReceiptDirectory?getReceiptDirectory():trustedReceiptDirectory(installed.independentCasPolicy,{run});
+  for(const summary of pages.flat().sort((a,b)=>a.number-b.number)){
+   if(summary.pull_request||!Number.isSafeInteger(summary.number))continue;
+   const issue=ghJson(['repos/'+REPO+'/issues/'+summary.number],run);
+   if(issue?.state!=='open'||issue.pull_request||issue.number!==summary.number
+    ||issue.user?.id!==OWNER_ID||issue.user.login!==OWNER
+    ||!issue.labels?.some(x=>x.name==='pc-independent'))continue;
+   const grade=independentExecutionRoute(issue);
+   if(!grade)continue;
+   if(['pc-maintenance-handoff','pc-independent-installed-recovery'].includes(issue?.title))continue; // Existing Watchdog system intake owns its journal.
+   const file=path.join(receipts,'independent-job-'+issue.number+'.json');
+   const bodyDigest=createHash('sha256').update(issue.body??'').digest('hex');
+   let resume=false;
+   if(fs.existsSync(file)){
+    const st=fs.lstatSync(file);
+    if(!st.isFile()||st.isSymbolicLink()||st.nlink!==1||st.size>16384)throw Error('RECEIPT_PATH_UNTRUSTED');
+    const old=JSON.parse(fs.readFileSync(file));
+    if(old.schema!=='ZGMINI_INDEPENDENT_JOB_RECEIPT_V1'||old.issueNumber!==issue.number||old.grade!==grade)throw Error('RECEIPT_BINDING_UNVERIFIED');
+    if(old.bodyDigest!==bodyDigest)return {status:'BLOCKED',code:'REQUEST_CHANGED_AFTER_CLAIM',issueNumber:issue.number};
+    resume=old.status==='QUEUED'&&old.resumeAllowed===true;
+    if(!resume&&!old.reportPublished&&publishIndependentJobReceipt(old,run)){
+     const tmp=file+'.publish.tmp';fs.writeFileSync(tmp,JSON.stringify({...old,reportPublished:true})+'\n',{flag:'wx',mode:0o600});fs.renameSync(tmp,file);
+    }
+    if(!resume)continue; // RUNNING/UNKNOWN never grant a replay, either.
+   }
+   const start={schema:'ZGMINI_INDEPENDENT_JOB_RECEIPT_V1',issueNumber:issue.number,
+    bodyDigest,grade,status:'RUNNING',at:new Date().toISOString()};
+   const claimBytes=JSON.stringify(start)+'\n';
+   const claimFile=resume?file+'.resume.tmp':file;
+   const fd=fs.openSync(claimFile,'wx',0o600);try{fs.writeFileSync(fd,claimBytes);fs.fsyncSync(fd);}finally{fs.closeSync(fd);}
+   if(resume)fs.renameSync(claimFile,file);
+   if(fs.readFileSync(file,'utf8')!==claimBytes)throw Error('INDEPENDENT_CLAIM_READBACK_FAILED');
+   let result;
+   try{result=await executeIndependentJob(issue,{
+    executeA:executeAPort??(async issue=>{
+     if(fs.existsSync(path.join(home,'PAUSE'))||fs.existsSync(path.join(control,'DRAIN'))
+      ||fs.existsSync(path.join(maintenance,'leases/controller-install')))
+      return {status:'BLOCKED',code:'CONTROLLER_TRANSITION_ACTIVE'};
+     const host=JSON.parse(fs.readFileSync(path.join(control,'host.json')));
+     verifyInstalledExecutionFiles(control,host.controllerFiles,['controller/engine.mjs','controller/common.mjs','controller/operations.mjs','controller/worker.mjs','config/operations.json']);
+     const policy=JSON.parse(fs.readFileSync(path.join(control,'config/operations.json')));
+     const request=JSON.parse(issue.body);
+     if(policy.operations?.[request.operation]?.grade!=='A')return {status:'BLOCKED',code:'REGISTERED_A_OPERATION_REQUIRED'};
+     if(request.operation==='employment-r6-candidate-stage-readonly'&&(request.pit0605Raw||request.pit0408Private))
+      return {status:'BLOCKED',code:'A_READONLY_EFFECT_NOT_ALLOWED'};
+     const {executeJob}=await import(pathToFileURL(path.join(control,'controller/engine.mjs')).href);
+     // A logical slot shares the existing leases; no Runner or Actions job is
+     // started or impersonated. Request ledger still prevents cross-route replay.
+     const seat=Array.from({length:policy.seats},(_,i)=>i+1).find(n=>!fs.existsSync(path.join(control,'leases','seat-'+n)));
+     if(!seat)return {status:'QUEUED',code:'ALL_EXECUTION_SLOTS_BUSY'};
+     return executeJob(request,{root:control,host,policy,seat,runId:'90'+issue.number,attempt:1});
+    }),
+    executeB:executeBPort??(async issue=>{
+     const manifest=JSON.parse(fs.readFileSync(path.join(maintenance,'MAINTENANCE_INSTALL.json')));
+     verifyInstalledExecutionFiles(maintenance,manifest.files,['tools/maintenance-agent.mjs','tools/maintenance-contract.mjs','tools/update.mjs','tools/maintenance-lock.mjs','tools/source-bundle-register.mjs','tools/maintenance-apply.mjs','tools/maintenance-ancestry.vbs']);
+     const {createMaintenanceAgent}=await import(pathToFileURL(path.join(maintenance,'tools/maintenance-agent.mjs')).href);
+     const agent=createMaintenanceAgent({stateDir:maintenance,independentExecution:true,
+      verifyInstalledSource:()=>verifyInstalledExecutionFiles(maintenance,manifest.files)});
+     if(agent.independentExecutionSupported!==true)return {status:'BLOCKED',code:'MAINTENANCE_EXECUTION_ADAPTER_NOT_INSTALLED'};
+     return agent.processIssue({...issue,state:'OPEN',author:{login:issue.user.login}});
+    })
+   });}catch{result={status:'UNKNOWN',code:'INDEPENDENT_EXECUTION_OUTCOME_UNKNOWN'};}
+   const terminal={...start,status:result.status,code:/^[A-Z0-9_]{1,100}$/.test(result.code??'')?result.code:'RESULT_REDACTED',
+    at:new Date().toISOString(),executionRoute:'INDEPENDENT_WATCHDOG',
+    resumeAllowed:result.status==='QUEUED'&&['MAINTENANCE_INSTALL_IN_PROGRESS','ALL_EXECUTION_SLOTS_BUSY'].includes(result.code)};
+   const tmp=file+'.tmp';fs.writeFileSync(tmp,JSON.stringify(terminal)+'\n',{flag:'wx',mode:0o600});fs.renameSync(tmp,file);
+   // Retry delivery from the durable terminal receipt, never the effect.
+   if(publishIndependentJobReceipt(terminal,run)){
+    const published={...terminal,reportPublished:true},tmp=file+'.published.tmp';
+    fs.writeFileSync(tmp,JSON.stringify(published)+'\n',{flag:'wx',mode:0o600});fs.renameSync(tmp,file);
+   }
+   return {...terminal};
+  }
+  return {status:'IDLE',code:'NO_NEW_INDEPENDENT_REQUEST'};
+ }catch{return {status:'UNKNOWN',code:'INDEPENDENT_CONTROLLER_POLL_FAILED'};}
+}

@@ -514,6 +514,7 @@ function resultComment(result,uploadStatus=null,revision=0){
  */
 export function createMaintenanceAgent({
   stateDir,repo=CONTROL_REPOSITORY,title=ISSUE_TITLE,label=ISSUE_LABEL,
+  independentExecution=false,
   allowedActors=ALLOWED_ACTORS,execFileImpl=defaultExecFile,
   ghBinary="C:/Program Files/GitHub CLI/gh.exe",nodeBinary=process.execPath,
   leaseRoot=FIXED_LEASE_ROOT,leaseAttempts=120,leaseWaitMs=500,
@@ -524,7 +525,7 @@ export function createMaintenanceAgent({
   now=()=>new Date().toISOString(),
 }={}){
   const root=assertTrustedRoot(stateDir);
-  if(repo!==CONTROL_REPOSITORY||!Array.isArray(allowedActors)||!allowedActors.length
+  if(typeof independentExecution!=='boolean'||repo!==CONTROL_REPOSITORY||!Array.isArray(allowedActors)||!allowedActors.length
     ||typeof updateScript!=="string"||!path.isAbsolute(updateScript)
     ||typeof leaseRoot!=="string"||!path.isAbsolute(leaseRoot)
     ||!Number.isInteger(leaseAttempts)||leaseAttempts<1||leaseAttempts>120
@@ -1203,14 +1204,14 @@ export function createMaintenanceAgent({
       Number.isSafeInteger(issue.number)&&issue.number>0&&
       [CI_CONTROLLER_ACTOR,'app/github-actions'].includes(issue.author?.login)&&
       issue.labels?.some(x=>x.name===label);
-    const publicOwnerCandidate=repositoryVisibility==='PUBLIC'&&issue?.title===ISSUE_TITLE&&
-      issueIsTrusted(issue,{allowedActors,title:ISSUE_TITLE,label})&&issue.author.login==='ansqhd5774-Choi';
+    const publicOwnerCandidate=repositoryVisibility==='PUBLIC'&&(independentExecution||issue?.title===ISSUE_TITLE)&&
+      issueIsTrusted(issue,{allowedActors,title:independentExecution?issue?.title:ISSUE_TITLE,label})&&issue.author.login==='ansqhd5774-Choi';
     let publicOwnerVerified=false;
     if(publicOwnerCandidate){
       try{
         const actual=await githubJson(['api',`repos/${repo}/issues/${issue.number}`],'GITHUB_OWNER_ISSUE_READ_FAILED');
         publicOwnerVerified=actual.number===issue.number&&actual.body===issue.body&&
-          actual.title===ISSUE_TITLE&&actual.state==='open'&&!actual.pull_request&&
+          actual.title===issue.title&&actual.state==='open'&&!actual.pull_request&&
           actual.user?.id===327938088&&actual.user.login==='ansqhd5774-Choi'&&
           actual.labels?.some(x=>x.name===label);
       }catch{}
@@ -1361,7 +1362,7 @@ export function createMaintenanceAgent({
         :request.operation==="employment-r6-host-register"
         ?validateR6HostRegistrationRequest(request,approvedBytes,args)
         :validateUpdateRequest(request,approvedBytes,args);
-      if(publicOwnerVerified&&request.operation==='controller-update'&&!isPublicOwnerControllerManifest(approved.manifest))
+      if(publicOwnerVerified&&!independentExecution&&request.operation==='controller-update'&&!isPublicOwnerControllerManifest(approved.manifest))
         throw coded('PUBLIC_B_EFFECT_SEPARATE_AUTH_REQUIRED');
     }catch(error){
       const code=safeCode(error?.code??error?.message);
@@ -1477,6 +1478,7 @@ export function createMaintenanceAgent({
       settledIssueCache.delete(number);
       try{
         const issue=await issueDetails(number);
+        if(!independentExecution&&issue.labels?.some(x=>x.name==='pc-independent'))continue;
         // Public owner requests remain non-executable. Only an exact fixed
         // CI Bot candidate reaches processIssue, where independent installed
         // V2 policy, original GitHub Run/job/receipt and B-effect CAS decide.
@@ -1511,7 +1513,7 @@ export function createMaintenanceAgent({
       results.shift();
     return results;
   }
-  return {pollOnce,processIssue,loadLedger,updaterStatus};
+  return {pollOnce,processIssue,loadLedger,updaterStatus,independentExecutionSupported:true};
 }
 
 function verifyInstalledTools(root){

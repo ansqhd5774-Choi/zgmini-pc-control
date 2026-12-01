@@ -7,7 +7,7 @@ import {execFileSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {validateRemoteRefreshBinding} from './independent-cas-remote-refresh-contract.mjs';
 import {independentCasFiles} from './independent-cas-bundle-verifier.mjs';
-import {readTrustedReceiptAclDigest} from './independent-cas-watchdog-runtime.mjs';
+import {independentControllerPolicy,independentControllerEnabled,readTrustedReceiptAclDigest} from './independent-cas-watchdog-runtime.mjs';
 import {acquireMaintenanceLock,maintenanceLockStatus} from './maintenance-lock.mjs';
 import {protection} from './install-runner-watchdog.mjs';
 import {requireCurrentProtection} from '../watchdog-b/upgrade.mjs';
@@ -336,7 +336,7 @@ export function validateRefreshPreflightEvent({event,env}={}){
  }catch{return null;}
 }
 export function validateInstallApproval(a){
- need(a?.schema==='ZGMINI_INDEPENDENT_CAS_INSTALL_V1'&&a.approved===true&&a.scope==='OPERATOR_WATCHDOG_CAS_READONLY_WITH_ONE_GUARDIAN_ROTATION','INSTALL_APPROVAL_REQUIRED');
+ need(a?.schema==='ZGMINI_INDEPENDENT_CAS_INSTALL_V1'&&a.approved===true&&a.scope===(independentControllerEnabled(a)?'OPERATOR_WATCHDOG_ABC_WITH_ONE_GUARDIAN_ROTATION':'OPERATOR_WATCHDOG_CAS_READONLY_WITH_ONE_GUARDIAN_ROTATION'),'INSTALL_APPROVAL_REQUIRED');
  need(a.mode===undefined||['UPGRADE_10_TO_11','UPGRADE_11_TO_16_WRITER_A','UPGRADE_16_TO_16_WRITER_A'].includes(a.mode),'INSTALL_MODE_INVALID');
  const prior=a.mode==='UPGRADE_11_TO_16_WRITER_A'?priorWriterCasFiles:
   a.mode==='UPGRADE_16_TO_16_WRITER_A'?currentWriterCasFiles:legacyIndependentCasFiles;
@@ -351,6 +351,7 @@ export function validateInstallApproval(a){
  }else need(a.preimageBundleManifestSha256===undefined&&a.preimageBundleFiles===undefined,'INSTALL_INITIAL_PREIMAGE_UNEXPECTED');
  const expected=installSourceFiles;
  need(a.files&&Object.keys(a.files).length===expected.length&&expected.every(p=>/^[a-f0-9]{64}$/.test(a.files[p]??'')),'INSTALL_FILE_SET_INVALID');
+ if(Object.hasOwn(a,'independentControllerPolicy'))need(independentControllerEnabled(a),'INSTALL_EXECUTION_POLICY_INVALID');
  return a;
 }
 // Validate both existing installation approval and remote request binding; no execution side effects.
@@ -428,7 +429,8 @@ export async function main(args=process.argv.slice(2),candidateEvidence={}){
  need(readTrustedReceiptAclDigest().sha256===a.receiptPathAclSha256,'INSTALL_ACL_PIN_MISMATCH');
  const bundleManifest={schema:'ZGMINI_INDEPENDENT_CAS_BUNDLE_V1',files:independentCasFiles.map(p=>({path:p,sha256:a.files[p]}))};
  const policy={schema:'ZGMINI_INDEPENDENT_CAS_WATCHDOG_POLICY_V1',scope:'INDEPENDENT_CAS_READONLY_V1',enabled:true,repository:'ansqhd5774-Choi/zgmini-pc-control',repositoryId:1442936296,ownerId:327938088,bundleManifest,bundleManifestSha256:hash(JSON.stringify(bundleManifest)),receiptPathAclSha256:a.receiptPathAclSha256};
- const next={...before.m,sha256:a.files['tools/runner-watchdog.mjs'],approvedTargetSourceSha:a.sourceSha,upgradedAt:new Date().toISOString(),independentCasPolicy:policy};
+ if(Object.hasOwn(a,'independentControllerPolicy'))need(independentControllerEnabled(a),'INSTALL_EXECUTION_POLICY_INVALID');
+ const next={...before.m,...(a.independentControllerPolicy?{independentControllerPolicy}:{}),sha256:a.files['tools/runner-watchdog.mjs'],approvedTargetSourceSha:a.sourceSha,upgradedAt:new Date().toISOString(),independentCasPolicy:policy};
  const destinations=independentCasFiles.map(rel=>({rel,file:path.join(control,rel),bytes:source(a.sourceSha,rel)}));
  destinations.push({rel:'watchdog/runner-watchdog.mjs',file:script,bytes:source(a.sourceSha,'tools/runner-watchdog.mjs')},{rel:'watchdog/INSTALL.json',file:install,bytes:Buffer.from(JSON.stringify(next,null,2)+'\n')});
  // Existing ten-module files may be replaced only after exact preimage CAS.

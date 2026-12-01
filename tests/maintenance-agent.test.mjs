@@ -164,7 +164,7 @@ function fixture(t,{privateRepo=true,actor=ACTOR,labels=["pc-maintenance"],
   extraIssueSummaries=[],extraIssueDetails=[],progressError=null,
   s6RawManifest=null,s6Status=null,s6ApplyResult=null,s6ApplyError=null,
   s6ApplyRaw=null,publicMetadataPatch={},requestPatch={},
-  publicCiProof=null,publicOwnerProof=null,installedCiPolicy=null,continuationProof=null}={}){
+  publicCiProof=null,publicOwnerProof=null,installedCiPolicy=null,continuationProof=null,independentExecution=false}={}){
   const root=fs.mkdtempSync(path.join(os.tmpdir(),"zgmini-maintainer-agent-test-"));
   t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
   const leaseRoot=path.join(root,"leases");fs.mkdirSync(leaseRoot);
@@ -332,7 +332,7 @@ function fixture(t,{privateRepo=true,actor=ACTOR,labels=["pc-maintenance"],
     }
     throw Error("unexpected updater command");
   };
-  const agent=createMaintenanceAgent({stateDir:root,leaseRoot,
+  const agent=createMaintenanceAgent({stateDir:root,leaseRoot,independentExecution,
     leaseAttempts:1,leaseWaitMs:0,execFileImpl:fakeExec,verifyInstalledSource});
   return {root,leaseRoot,agent,stats,remote,calls,issue,request,manifest,rawManifest,fakeExec};
 }
@@ -2544,4 +2544,18 @@ test('unreadable durable B effect claim is preserved and never automatically ret
  const mock=t.mock.method(fs,'readFileSync',function(file,...args){if(!damaged&&typeof file==='string'&&/effect-[a-f0-9]{64}\.json$/.test(file)){damaged=true;return Buffer.from('{}');}return original.call(this,file,...args);});
  const first=await f.agent.pollOnce();assert.equal(f.stats.applies,0);assert.ok(first.some(x=>x.code==='MAINTENANCE_EFFECT_CLAIM_READBACK_FAILED'),JSON.stringify(first));
  mock.mock.restore();const next=await f.agent.pollOnce();assert.equal(f.stats.applies,0);assert.ok(next.some(x=>x.code==='DUPLICATE_EFFECT_SUPPRESSED'),JSON.stringify(next));
+});
+
+
+test('independent Owner B accepts an existing exact manifest without the Controller-only selective classifier',async t=>{
+ const f=fixture(t,{privateRepo:false,publicOwnerProof:actualPublicOwner,independentExecution:true});
+ const r=await f.agent.processIssue(f.issue);assert.equal(r.status,'SUCCEEDED');assert.equal(f.stats.applies,1);
+ await f.agent.processIssue(f.issue);assert.equal(f.stats.applies,1);
+});
+test('ordinary Receiver leaves explicitly independent requests to the Watchdog',async t=>{
+ const f=fixture(t,{labels:['pc-maintenance','pc-independent']});await f.agent.pollOnce();assert.equal(f.stats.applies,0);assert.equal(f.agent.loadLedger(REQUEST_ID),null);
+});
+test('independent B still rejects an unverified Owner before manifest or writes',async t=>{
+ const f=fixture(t,{privateRepo:false,independentExecution:true,publicOwnerProof:i=>({...actualPublicOwner(i),user:{id:99,login:ACTOR}})});
+ const r=await f.agent.processIssue(f.issue);assert.equal(r.status,'BLOCKED');assert.equal(f.stats.applies,0);assert.equal(f.stats.manifestReads,0);
 });
