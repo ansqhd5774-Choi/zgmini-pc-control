@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {processIndependentCasReadOnly} from '../tools/independent-cas-readonly-dispatch.mjs';
+import {processIndependentCasReadOnly,processIndependentCasReadOnlyBatch} from '../tools/independent-cas-readonly-dispatch.mjs';
 const repository={id:1442936296,full_name:'ansqhd5774-Choi/zgmini-pc-control'};
 const request={schema:'ZGMINI_INDEPENDENT_CAS_REQUEST_V1',operation:'operating-policy-cas-readonly',requestId:'12345678-1234-4234-8234-123456789abc',expectedManifestSha256:'a'.repeat(64)};
 const issue={number:51,user:{id:327938088,login:'ansqhd5774-Choi'},state:'open',title:'pc-independent-cas-readonly',body:JSON.stringify(request)};
@@ -24,4 +24,28 @@ test('invalid observer result cannot be accepted',async t=>{
 test('missing observer fails closed before claim',async t=>{
  const x=fixture(t);const out=await processIndependentCasReadOnly(x);assert.equal(out.code,'OBSERVER_UNAVAILABLE');
  assert.deepEqual(fs.readdirSync(x.receiptDirectory),[]);
+});
+
+test('batch dispatch independently persists two requests and does not replay',async t=>{
+ const x=fixture(t),secondRequest={...request,requestId:'12345678-1234-4234-8234-123456789abd'};
+ const second={...issue,number:52,body:JSON.stringify(secondRequest,null,2)};
+ let calls=0;
+ const options={...x,issues:[second,issue],observe:async()=>{calls++;return {status:'PASS',code:'READONLY_CAS_OBSERVED',executionAuthorized:false};}};
+ const first=await processIndependentCasReadOnlyBatch(options);
+ assert.equal(first.status,'PROCESSED');assert.equal(first.results.length,2);assert.equal(calls,2);
+ assert.deepEqual(first.results.map(x=>x.issueNumber),[51,52]);
+ assert.equal(fs.existsSync(path.join(x.receiptDirectory,secondRequest.requestId+'.result.json')),true);
+ const again=await processIndependentCasReadOnlyBatch(options);
+ assert.equal(calls,2,'terminal receipts must prevent re-execution');
+ assert.equal(again.results.length,2);
+});
+test('batch dispatch isolates invalid Owner and observer failure',async t=>{
+ const x=fixture(t),secondRequest={...request,requestId:'12345678-1234-4234-8234-123456789abd'};
+ const second={...issue,number:52,body:JSON.stringify(secondRequest)};
+ const invalid={...issue,number:53,user:{id:2,login:'untrusted'}};
+ let calls=0;
+ const result=await processIndependentCasReadOnlyBatch({...x,issues:[invalid,issue,second],
+  observe:async({request:r})=>{calls++;if(r.requestId===request.requestId)throw Error('fault');return {status:'PASS',code:'READONLY_CAS_OBSERVED',executionAuthorized:false};}});
+ assert.equal(result.results.length,2);assert.equal(result.rejected.length,1);assert.equal(calls,2);
+ assert.equal(result.results[0].status,'UNKNOWN');assert.equal(result.results[1].status,'PASS');
 });
