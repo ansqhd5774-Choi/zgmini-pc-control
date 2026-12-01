@@ -954,9 +954,8 @@ export async function inspectOriginalInstalledRecovery({id,source,before,depende
 }
 
 async function reconcileInstalledRecoveryFixed({id,source,g,before,inspectOnly=false}){
- const fixed=fixedInstalledRecoveryCase(id);
- need(fixed!==null,'INSTALLED_RECOVERY_SCOPE_NOT_ALLOWED');
- const targetSha=fixed.targetSha,proofCase=fixed.proof;
+ let fixed=fixedInstalledRecoveryCase(id);
+ const generic=fixed===null;
  const {verifyRecoveryOperator,protectedSnapshot,loadApprovedPackage}=await import('./update.mjs');
  const {selectPreservedRecoveryProtection}=await import('./maintenance-contract.mjs');
  const {readFixedReadonlyBytes}=await import('../controller/fixed-readonly-bytes.mjs');
@@ -967,10 +966,33 @@ async function reconcileInstalledRecoveryFixed({id,source,g,before,inspectOnly=f
  need(digest(raw)===digest(g(['show','HEAD:'+rel],'INSTALLED_RECOVERY_APPROVAL_NOT_COMMITTED')),
   'INSTALLED_RECOVERY_APPROVAL_DRIFT');
  let approval;try{approval=JSON.parse(raw);}catch{need(false,'INSTALLED_RECOVERY_APPROVAL_INVALID');}
+ if(generic){
+  const p=approval?.proof,post=approval?.postcheck;
+  need(approval?.schema==='ZGMINI_PC_INSTALLED_RECOVERY_APPROVAL_V2'&&
+   approval?.requestId===id&&
+   /^[a-f0-9]{40}$/.test(approval?.targetControllerSha??'')&&
+   Number.isSafeInteger(approval?.issueNumber)&&approval.issueNumber>0&&
+   Number.isSafeInteger(post?.issueNumber)&&post.issueNumber>0&&
+   post?.sourceBranch==='main'&&/^[a-f0-9]{40}$/.test(post.sourceSha??'')&&
+   p?.kind==='CORE_STATUS_READONLY'&&
+   /^[a-f0-9]{40}$/.test(p.sourceSha??'')&&
+   Number.isSafeInteger(p.issueNumber)&&p.issueNumber>0&&
+   Number.isSafeInteger(p.runId)&&p.runId>0&&
+   Number.isSafeInteger(p.jobId)&&p.jobId>0&&
+   /^zgmini-pc-0[1-6]$/.test(p.runnerName??'')&&
+   /^results\/[a-zA-Z0-9._-]+\.json$/.test(p.resultPath??'')&&
+   /^[a-f0-9]{64}$/.test(p.resultSha256??''),
+   'INSTALLED_RECOVERY_GENERIC_SPEC_INVALID');
+  fixed={issueNumber:approval.issueNumber,postIssueNumber:post.issueNumber,
+   targetSha:approval.targetControllerSha,postSourceBranch:post.sourceBranch,
+   postSourceSha:post.sourceSha,proofSourceBranch:'main',
+   proofSourceSha:p.sourceSha,proof:p,allowUnchangedBaseline:true};
+ }
+ const targetSha=fixed.targetSha,proofCase=fixed.proof;
  const exactPaths=['tools/maintenance-recovery.mjs','tools/update.mjs',
   'tools/maintenance-contract.mjs','controller/fixed-readonly-bytes.mjs',
   ...(id===REC5259?['controller/installed-recovery-readiness-5259.mjs','tools/maintenance-ancestry.vbs']:[])];
- need(approval?.schema===(postWriterRequested?
+ need(approval?.schema===(generic||postWriterRequested?
   'ZGMINI_PC_INSTALLED_RECOVERY_APPROVAL_V2':
   'ZGMINI_PC_INSTALLED_RECOVERY_APPROVAL_V1')&&
   approval.approved===true&&approval.operation==='RECONCILE_INSTALLED'&&
