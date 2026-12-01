@@ -1,13 +1,13 @@
 # 운영 PC 한 대 사용 — 2026-12-01
 
-Owner 결정에 따라 현재 호스트는 `PC` / `E:\ZGmini` 한 대다. 물리 격리 PC의 GitHub Runner 등록을 폐기한다. 운영 Runner 6개는 같은 PC의 기존 병렬 좌석이며 PC 여섯 대를 뜻하지 않는다. 인계 메타데이터 작업은 `zgmini-pc-06` / `zgmini-seat-06`으로 처리한다. 업무별 폴더·프로세스·lease와 기존 메모리 보호는 유지한다.
+Owner 결정에 따라 현재 호스트는 `PC` / `E:\ZGmini` 한 대다. 물리 격리 PC의 GitHub Runner 등록을 폐기한다. 운영 Runner 6개는 같은 PC의 기존 병렬 좌석이며 PC 여섯 대를 뜻하지 않는다. 인계 진단·후보 선정·Queue Board는 동일 운영 PC의 기존 Runner 풀에 자동 배정한다. 그 외 기존 인계 접수 경로는 seat-06을 유지한다. 업무별 폴더·프로세스·lease와 기존 메모리 보호는 유지한다.
 
 ## 현재 실행 경로
 
 - 일반 A 조회: 기존 `pc-job`과 운영 Controller.
 - 지원되는 독립 A 조회 및 승인된 Controller 유지보수: 같은 PC의 독립 Watchdog / 유지보수기. 독립 Controller는 별도 물리 PC를 뜻하지 않는다.
 - Writer B: 기존 운영 PC 승인 manifest / 정확한 preimage / 단회 실행 계약을 사용한다. 자동 CI Publisher의 과거 두 호스트 승인·소비된 요청을 재사용하지 않는다.
-- 인계·진단·접수: 기존 Owner·저장소·이벤트·권한·중복 방지 조건을 유지하고 운영 seat-06을 사용한다.
+- 인계·진단·접수: 기존 Owner·저장소·이벤트·권한·중복 방지 조건을 유지하고 진단·후보 선정·Queue Board는 운영 Runner 풀을 사용하며 그 외 접수 경로는 기존 seat-06을 유지한다.
 - PR 후보 소스 검사: 기존 Public source CI를 유지한다. 격리 PC 전용 Private PR CI 네 개는 폐기한다. 후보 PR 코드를 운영 PC에서 실행하도록 옮기지 않는다. 기존 Public CI 이외의 새 유료 서비스를 활성화하지 않는다.
 
 ## 폐기 범위

@@ -3,7 +3,7 @@ import test from 'node:test';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {attestRetiredIranAbsence,protectedState,readCore,runOperation} from '../controller/operations.mjs';
+import {nativeRetiredIranEvidenceAsync,attestRetiredIranAbsence,protectedState,readCore,runOperation} from '../controller/operations.mjs';
 import {executeJob} from '../controller/engine.mjs';
 
 const missing=()=>({status:1,signal:null,stderr:Buffer.from('ERROR: The system cannot find the file specified.')});
@@ -89,4 +89,11 @@ test('unrelated retired-Iran observation never gates the smoke operation',async(
  assert.equal(result.report.protectionScope.activeTasks,false);
  assert.equal(result.report.operationalWrites,0);
  assert.equal(result.report.d1Writes,0);
+});
+
+test('async retired-task probe skips inventory when exact result is decisive',async()=>{
+ for(const [exact,code] of [[present(),'RETIRED_IRAN_UNEXPECTEDLY_ACTIVE'],[{status:1,stderr:Buffer.from('Access is denied')},'RETIRED_IRAN_QUERY_UNCERTAIN']]){
+  let calls=0;await assert.rejects(nativeRetiredIranEvidenceAsync(async()=>{calls++;return exact;}),{code});assert.equal(calls,1);
+ }
+ let calls=0;assert.equal(await nativeRetiredIranEvidenceAsync(async()=>++calls===1?missing():inventory()),'APPROVED_RETIRED_ABSENT');assert.equal(calls,2);
 });

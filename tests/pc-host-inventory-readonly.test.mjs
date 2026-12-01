@@ -15,6 +15,33 @@ test('exact authenticated read-only request accepts each role',()=>{
   assert.equal(authenticate(f.event,f.env,role).role,role);
  }
 });
+test('C2505 historical deep evidence requires an explicit authenticated opt-in',()=>{
+ const f=fixture();
+ const body=JSON.parse(f.event.issue.body);
+ body.c2505HistoricalRecoveryReadonly=true;
+ f.event.issue.body=JSON.stringify(body);
+ assert.equal(authenticate(f.event,f.env,'operating').c2505HistoricalRecoveryReadonly,true);
+ for(const value of [false,'true',1,null]){
+  const e=structuredClone(f.event),b=JSON.parse(e.issue.body);
+  b.c2505HistoricalRecoveryReadonly=value;e.issue.body=JSON.stringify(b);
+  assert.throws(()=>authenticate(e,f.env,'operating'));
+ }
+ const e=structuredClone(f.event),b=JSON.parse(e.issue.body);
+ b.unrelated=true;e.issue.body=JSON.stringify(b);
+ assert.throws(()=>authenticate(e,f.env,'operating'));
+});
+test('C2094 historical stage inspection requires exact authenticated opt-in',()=>{
+ const f=fixture();
+ const body=JSON.parse(f.event.issue.body);
+ body.c2094HistoricalStageReadonly=true;
+ f.event.issue.body=JSON.stringify(body);
+ assert.equal(authenticate(f.event,f.env,'operating').c2094HistoricalStageReadonly,true);
+ for(const value of [false,'true',1,null]){
+  const e=structuredClone(f.event),b=JSON.parse(e.issue.body);
+  b.c2094HistoricalStageReadonly=value;e.issue.body=JSON.stringify(b);
+  assert.throws(()=>authenticate(e,f.env,'operating'));
+ }
+});
 test('Public Owner Issue can use fixed read-only host inventory with exact IDs and Main ref',()=>{
  const f=fixture('operating');
  f.event.repository={full_name:REPOSITORY,private:false,id:1442936296,owner:{id:327938088}};

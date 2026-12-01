@@ -189,9 +189,10 @@ export function summarizeSupervisorReadOnly({supervisor=null,owner=null,state}){
 
 export function summarizeAutomation(s){
  const base=maintenanceNextAction(s);
- const localHealthy=s.controllerFilesVerified===true&&s.supervisorAlive===true&&s.supervisorIdentityVerified===true&&
-  s.supervisorFresh===true&&s.supervisorChildrenVerified===true&&s.workflowState==='active';
- const healthy=localHealthy&&s.runnerSetOnline===true;
+ const runtimeObserved=s.supervisorAlive===true&&s.supervisorIdentityVerified===true&&
+  s.supervisorFresh===true&&s.supervisorChildrenVerified===true;
+ const localHealthy=s.controllerFilesVerified===true&&runtimeObserved;
+ const healthy=localHealthy&&s.workflowState==='active'&&s.runnerSetOnline===true;
  const receiverVerified=s.maintenanceFilesVerified===true&&
   s.receiverIdentityVerified===true&&s.receiverFresh===true;
  // Public repository receiver is deliberately metadata-only. Do not report
@@ -200,7 +201,8 @@ export function summarizeAutomation(s){
   s.receiverSourceOnly!==true;
  const sourceOnlyReceiver=receiverVerified&&s.receiverSourceOnly===true&&
   s.receiverListening!==true;
- return {...base,localControllerState:localHealthy?'HEALTHY':'UNVERIFIED',
+ return {...base,localRuntimeObservation:runtimeObserved?'OBSERVED':'UNVERIFIED',
+  integrityState:s.integritySkipped===true?'NOT_CHECKED':s.controllerFilesVerified===true&&s.maintenanceFilesVerified===true?'VERIFIED':'UNVERIFIED',localControllerState:localHealthy?'HEALTHY':'UNVERIFIED',
   runnerRegistryState:s.runnerSetOnline===true?'ALL_SIX_ONLINE':s.runnerSetOnline===false?'NOT_ALL_ONLINE':'UNVERIFIED',
   runtimeState:healthy?'HEALTHY':'UNVERIFIED',
   controllerState:healthy?'HEALTHY':'UNVERIFIED',
@@ -210,7 +212,7 @@ export function summarizeAutomation(s){
   installedOperations:s.installedOperations??[],
   // Roster evidence is separate from local Controller diagnosis.
   // Preserve runtime readiness and lease verdicts; never infer execution permission.
-  next:base.state==='NO_ACTIVE_INSTALL_LEASE'&&!localHealthy?
+  next:base.state==='NO_ACTIVE_INSTALL_LEASE'&&(!(s.integritySkipped===true?runtimeObserved:localHealthy)||s.workflowState==='disabled_manually'||s.workflowState==='disabled_inactivity')?
     'DIAGNOSE_CURRENT_RUNTIME_WITHOUT_REPLAYING_OLD_UPDATE':base.next,
   intakeToolPermission:'NOT_TESTED_BY_PC_STATUS',
   intakeNote:'GitHub read access and Runner health do not prove this chat may submit a maintenance request.'};
@@ -316,7 +318,12 @@ export function summarizeRequestProgress(ledger){
   executionAuthorized:false,observationOnly:true};
 }
 
-export function collectAutomationStatus(args=process.argv.slice(2)){
+export function observeRemoteAutomationStatus({localOnly=false,github,observe}){
+ if(localOnly)return {rows:null,workflow:null};
+ return {rows:observe('RUNNERS_QUERY_UNAVAILABLE',()=>github('actions/runners?per_page=100').runners),
+  workflow:observe('WORKFLOW_QUERY_UNAVAILABLE',()=>github('actions/workflows/pc-job.yml').state)};
+}
+export function collectAutomationStatus(args=process.argv.slice(2),{localOnly=false}={}){
  need(process.platform==='win32','STATUS_WINDOWS_REQUIRED');
  need(args.length===0||(args.length===2&&args[0]==='--request-id'&&/^pc-[a-z0-9-]{8,76}$/.test(args[1])),'STATUS_ARGS');
  const codes=[];let runnerQueryError=null;
@@ -326,12 +333,12 @@ export function collectAutomationStatus(args=process.argv.slice(2)){
   return null;}};
  const host=observe('CONTROLLER_MANIFEST_UNAVAILABLE',()=>read(control+'/host.json'));
  const installed=observe('MAINTENANCE_MANIFEST_UNAVAILABLE',()=>read(maintenance+'/MAINTENANCE_INSTALL.json'));
- const maintenanceVerified=observe('MAINTENANCE_FILES_UNVERIFIED',()=>{
+ const maintenanceVerified=localOnly?null:observe('MAINTENANCE_FILES_UNVERIFIED',()=>{
   return verifyMaintenanceManifest(installed,maintenance);
  });
  const receiver=observe('RECEIVER_STATUS_UNAVAILABLE',()=>read(maintenance+'/RECEIVER_STATUS.json'));
  const receiverOwner=observe('RECEIVER_OWNER_UNAVAILABLE',()=>read(maintenance+'/leases/receiver/owner.json'));
- const verified=observe('CONTROLLER_FILES_UNVERIFIED',()=>{
+ const verified=localOnly?null:observe('CONTROLLER_FILES_UNVERIFIED',()=>{
   need(Object.keys(host?.controllerFiles??{}).length>=5,'FILES_MISSING');
   return Object.entries(host.controllerFiles).every(([p,h])=>{
    need(/^(controller\/[a-z0-9-]+\.mjs|config\/operations\.json)$/.test(p),'FILE_PATH');
@@ -342,8 +349,8 @@ export function collectAutomationStatus(args=process.argv.slice(2)){
  const owner=observe('SUPERVISOR_OWNER_UNAVAILABLE',()=>read(control+'/leases/supervisor/owner.json'));
  const lock=observe('INSTALL_LEASE_UNAVAILABLE',()=>maintenanceLockStatus(maintenance,'controller-install'));
  const github=route=>JSON.parse(execFileSync(gh,['api',`repos/${repo}/${route}`],{encoding:'utf8',windowsHide:true,timeout:30000,maxBuffer:2e6,...scopedRunnerRosterCliOptions(route)}));
- const rows=observe('RUNNERS_QUERY_UNAVAILABLE',()=>github('actions/runners?per_page=100').runners);
- const workflow=observe('WORKFLOW_QUERY_UNAVAILABLE',()=>github('actions/workflows/pc-job.yml').state);
+ const {rows,workflow}=observeRemoteAutomationStatus({localOnly,github,observe});
+ if(localOnly)codes.push('REMOTE_STATUS_NOT_REQUESTED','FILE_INTEGRITY_NOT_REQUESTED');
  const operations=observe('INSTALLED_OPERATIONS_UNAVAILABLE',()=>Object.keys(read(control+'/config/operations.json').operations));
  const watchdog=inspectWatchdogReadOnly();
  const ledger=args.length?observe('REQUEST_LEDGER_UNAVAILABLE',()=>read(maintenance+'/ledger/'+args[1]+'.json')):null;
@@ -352,17 +359,17 @@ export function collectAutomationStatus(args=process.argv.slice(2)){
  const recovery=args.length?observe('RECOVERY_EVIDENCE_UNAVAILABLE',
   ()=>readMaintenanceRecoveryStatus(args[1])):null;
  const state={actualControllerSha:host?.controllerSourceSha??null,
-  installedReadbackCode:verified===true?null:'CONTROLLER_FILES_UNVERIFIED',
+  installedReadbackCode:localOnly?(host?null:'CONTROLLER_MANIFEST_UNAVAILABLE'):verified===true?null:'CONTROLLER_FILES_UNVERIFIED',
   lockReadbackCode:lock?null:'INSTALL_LEASE_UNAVAILABLE',
   ledgerReadbackCode:args.length&&!ledger?'REQUEST_LEDGER_UNAVAILABLE':null,
   installLock:lock??{held:true,recoveryRequired:true},ledger,
-  controllerFilesVerified:verified===true,supervisorAlive:live(owner?.pid),
+  integritySkipped:localOnly,controllerFilesVerified:localOnly?null:verified===true,supervisorAlive:live(owner?.pid),
   supervisorIdentityVerified:Boolean(owner?.nonce&&owner.pid===supervisor?.pid&&supervisor.sourceSha===host?.controllerSourceSha),
   supervisorFresh:Date.now()-Date.parse(supervisor?.at??'')>=0&&Date.now()-Date.parse(supervisor?.at??'')<45000,
   supervisorChildrenVerified:supervisor?.mode==='LISTENING'&&supervisor?.children?.length===6&&Array.from({length:6},(_,i)=>i+1).every(seat=>supervisor.children.filter(c=>c.seat===seat&&c.alive===true&&live(c.pid)===true).length===1),
   runnerSetOnline:Array.isArray(rows)?dedicatedPcRunnersOnline(rows):null,
   runnerQueryError,workflowState:workflow,installedOperations:operations};
- Object.assign(state,{maintenanceFilesVerified:maintenanceVerified===true,
+ Object.assign(state,{maintenanceFilesVerified:localOnly?null:maintenanceVerified===true,
   receiverIdentityVerified:Boolean(receiverOwner?.nonce&&receiver?.pid===receiverOwner.pid&&live(receiverOwner.pid)===true),
   receiverFresh:Date.now()-Date.parse(receiver?.at??'')>=0&&Date.now()-Date.parse(receiver?.at??'')<180000,
   receiverListening:receiver?.status==='LISTENING',

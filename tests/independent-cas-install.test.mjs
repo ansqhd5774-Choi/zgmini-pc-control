@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {validateInstallApproval,validateRemoteRefreshApproval,installSourceFiles,main,summarizeReadyPreimageDigests,findActiveIndependentCasTransitionMarkers,independentCasTransitionMarkers,summarizeControllerInstallLease,summarizeIndependentCasReadOnlyObservation} from '../tools/independent-cas-install.mjs';
+import {validateInstallApproval,validateRemoteRefreshApproval,installSourceFiles,main,summarizeReadyPreimageDigests,findActiveIndependentCasTransitionMarkers,independentCasTransitionMarkers,summarizeControllerInstallLease,summarizeIndependentCasReadOnlyObservation,summarizeExternalRuntimeManifestPins} from '../tools/independent-cas-install.mjs';
 import {validateResult as validateRefreshReceipt} from '../tools/independent-cas-refresh-preflight-report.mjs';
 import {independentCasFiles} from '../tools/independent-cas-bundle-verifier.mjs';
+import {independentControllerPolicy,independentRuntimeManifestPinSchema,validIndependentRuntimeManifestPins} from '../tools/independent-cas-watchdog-runtime.mjs';
 import {classifyPreflightOutcome,validateResult,postOnceOrReconcile} from '../tools/independent-cas-refresh-preflight-report.mjs';
 const good=()=>({schema:'ZGMINI_INDEPENDENT_CAS_INSTALL_V1',approved:true,scope:'OPERATOR_WATCHDOG_CAS_READONLY_WITH_ONE_GUARDIAN_ROTATION',sourceSha:'a'.repeat(40),preimageManifestSha256:'b'.repeat(64),preimageSourceSha256:'c'.repeat(64),receiptPathAclSha256:'d'.repeat(64),requestId:'12345678-1234-4234-8234-123456789abc',files:Object.fromEntries(installSourceFiles.map(p=>[p,'e'.repeat(64)]))});
 test('ready preimage digests reuse the exact manifest and Watchdog byte snapshots',()=>{
@@ -96,7 +97,7 @@ test('read-only preflight receipt is not installation approval; separate exact 1
  const {manifest,files}=writerBundle16();
  const requestId='12345678-1234-4234-8234-123456789abc';
  const sourceSha='a'.repeat(40),runnerName='zgmini-pc-04';
- const approval={...good(),mode:'UPGRADE_16_TO_16_WRITER_A',sourceSha,requestId,
+ const approval={...good(),mode:'UPGRADE_16_TO_19_CAS_WITH_WRITER_A',sourceSha,requestId,
   expectedRunnerName:runnerName,
   preimageBundleManifestSha256:manifest.independentCasPolicy.bundleManifestSha256,
   preimageBundleFiles:files};
@@ -143,10 +144,10 @@ test('sixteen-module refresh rejects missing, reordered, extra or drifted instal
 });
 test('sixteen-module refresh approval binds all 16 preimage hashes and fixed source set',()=>{
  const {manifest,files}=writerBundle16();
- const approval={...good(),mode:'UPGRADE_16_TO_16_WRITER_A',
+ const approval={...good(),mode:'UPGRADE_16_TO_19_CAS_WITH_WRITER_A',
   preimageBundleManifestSha256:manifest.independentCasPolicy.bundleManifestSha256,
   preimageBundleFiles:files};
- assert.equal(validateInstallApproval(approval).mode,'UPGRADE_16_TO_16_WRITER_A');
+ assert.equal(validateInstallApproval(approval).mode,'UPGRADE_16_TO_19_CAS_WITH_WRITER_A');
  const missing={...approval,preimageBundleFiles:{...files}};
  delete missing.preimageBundleFiles[currentWriterCasFiles[5]];
  assert.throws(()=>validateInstallApproval(missing));
@@ -161,6 +162,8 @@ test('Actions cannot invoke sixteen-module refresh preparation',async()=>{
 import {validateRefreshPreflightEvent} from '../tools/independent-cas-install.mjs';
 import fs from 'node:fs';
 const refreshReporterSource=fs.readFileSync(new URL('../tools/independent-cas-refresh-preflight-report.mjs',import.meta.url),'utf8');
+const independentCasInstallSource=fs.readFileSync(new URL('../tools/independent-cas-install.mjs',import.meta.url),'utf8');
+const maintenanceRecoverySource=fs.readFileSync(new URL('../tools/maintenance-recovery.mjs',import.meta.url),'utf8');
 const refreshWorkflowSource=fs.readFileSync(new URL('../.github/workflows/pc-independent-cas-refresh-preflight.yml',import.meta.url),'utf8');
 const fallbackStart=refreshWorkflowSource.indexOf('Publish a bounded UNKNOWN receipt if trusted reporter checkout fails');
 const fallbackSource=refreshWorkflowSource.slice(fallbackStart,refreshWorkflowSource.indexOf('      - name: Use the pinned Node runtime',fallbackStart));
@@ -180,12 +183,13 @@ function preflightEvent(){
    GITHUB_WORKFLOW_REF:'ansqhd5774-Choi/zgmini-pc-control/.github/workflows/pc-independent-cas-refresh-preflight.yml@refs/heads/main',
    RUNNER_OS:'Windows',RUNNER_ARCH:'X64',RUNNER_NAME:'zgmini-pc-06'}};
 }
-test('approved read-only refresh preflight admits only the owner issue on the single operating seat',()=>{
+test('approved read-only refresh preflight admits the owner issue on any registered operating Runner',()=>{
+ for(let seat=1;seat<=6;seat++){const candidate=preflightEvent();candidate.env.RUNNER_NAME=`zgmini-pc-0${seat}`;assert.ok(validateRefreshPreflightEvent(candidate));}
  const x=preflightEvent();assert.deepEqual(validateRefreshPreflightEvent(x),{
   operation:'writer-bundle-refresh-preimage-readonly',
   requestId:'12345678-1234-4234-8234-123456789abc',issueNumber:99,runnerName:'zgmini-pc-06'});
  for(const mutate of [
-  x=>x.env.RUNNER_NAME='zgmini-pc-05',
+  x=>x.env.RUNNER_NAME='unregistered-runner',
   x=>x.env.GITHUB_RUN_ATTEMPT='2',
   x=>x.env.GITHUB_WORKFLOW_REF='other/workflow',
   x=>x.event.repository.private=true,
@@ -198,6 +202,35 @@ test('approved read-only refresh preflight admits only the owner issue on the si
  }
 });
 
+test('16-to-19 CAS preflight receipt validates the exact 16-file preimage, three new modules and both live manifest pins',()=>{
+ const {event}=preflightEvent();
+ const request=JSON.parse(event.issue.body);
+ const pins={schema:independentRuntimeManifestPinSchema,
+  controller:{schema:'ZGMINI_PC_HOST_V1',sourceSha:'1'.repeat(40),sha256:'2'.repeat(64)},
+  maintenance:{schema:'ZGMINI_PC_MAINTENANCE_INSTALL_V1',sourceSha:'3'.repeat(40),sha256:'4'.repeat(64)}};
+ const expectedNewModules=independentCasFiles.filter(p=>!currentWriterCasFiles.includes(p));
+ assert.equal(currentWriterCasFiles.length,16);
+ assert.equal(independentCasFiles.length,19);
+ assert.equal(expectedNewModules.length,3);
+ const result={status:'UPGRADE_PREPARED',mode:'UPGRADE_16_TO_19_CAS_WITH_WRITER_A',
+  receiptPathAclSha256:'a'.repeat(64),preimageManifestSha256:'b'.repeat(64),
+  preimageSourceSha256:'c'.repeat(64),preimageBundleManifestSha256:'d'.repeat(64),
+  preimageBundleFiles:Object.fromEntries(currentWriterCasFiles.map((p,i)=>[p,(i+1).toString(16).padStart(2,'0').repeat(32)])),
+  installedModuleCount:16,expectedRunnerName:'zgmini-pc-05',
+  preflightRequestId:request.requestId,preflightIssueNumber:event.issue.number,
+  sourceSha:'e'.repeat(40),expectedNewModules,newModulePresent:false,aclWrites:0,
+  externalRuntimeManifestPins:pins};
+ assert.equal(validIndependentRuntimeManifestPins(pins),true);
+ assert.equal(validateResult(result,request,event),result);
+ assert.deepEqual(classifyPreflightOutcome({jobResult:'success',checkoutOutcome:'success',
+  preflightOutcome:'success',payload:result}),{status:'PASS',code:'PREIMAGE_VERIFIED'});
+ assert.throws(()=>validateResult({...result,externalRuntimeManifestPins:undefined},request,event),
+  /REFRESH_PREFLIGHT_RESULT_INVALID/);
+ assert.throws(()=>validateResult({...result,expectedNewModules:[]},request,event),
+  /REFRESH_PREFLIGHT_RESULT_INVALID/);
+ assert.throws(()=>validateResult({...result,preimageBundleFiles:{...result.preimageBundleFiles,
+  [independentCasFiles[4]]:'f'.repeat(64)}},request,event),/REFRESH_PREFLIGHT_RESULT_INVALID/);
+});
 test('owner-only read-only observation request is admitted with a separate non-install operation',()=>{
  const x=preflightEvent();
  const request=JSON.parse(x.event.issue.body);
@@ -222,7 +255,7 @@ test('read-only operational receipt accepts only bounded diagnostic data and no 
  const controllerRecovery={
   schema:'ZGMINI_INSTALLED_CONTROLLER_RECOVERY_READONLY_V1',
   requestId:'pc-update-5424f3a8-03c6-49a3-9bf2-6257c0e84ed6',issueNumber:4938,
-  status:'COMPLETE',targetControllerSha:'0323d47515b6be1687f3b93084461bd095554320',
+  status:'COMPLETE',targetControllerSha:'0323d47515b6be1687f3b93084461bd095554320',observationCode:null,
   actualControllerSha:'0323d47515b6be1687f3b93084461bd095554320',
   originalLedger:{sha256:'a'.repeat(64),status:'RECOVERY_REQUIRED',code:'POSTCHECK_OUTCOME_UNKNOWN',
    firstFail:'POSTCHECK_PENDING',installedShaBefore:'b'.repeat(40),
@@ -261,9 +294,20 @@ test('read-only operational receipt accepts only bounded diagnostic data and no 
  assert.deepEqual(classifyPreflightOutcome({jobResult:'success',payload:result}),
   {status:'OBSERVED',code:'READ_ONLY_OBSERVATION_COMPLETE'});
  assert.throws(()=>validateResult({...result,installationAuthorized:true},request,event),
-  /READ_ONLY_OBSERVATION_RESULT_INVALID/);
+  /READ_ONLY_OBSERVATION_AUTHORITY_INVALID/);
  assert.throws(()=>validateResult({...result,activeMarkers:['C:/secret/path']},request,event),
-  /READ_ONLY_OBSERVATION_RESULT_INVALID/);
+  /READ_ONLY_OBSERVATION_MARKERS_INVALID/);
+});
+
+test('read-only observation bundle validator uses the exact installed 16-module inventory',()=>{
+ assert.equal(currentWriterCasFiles.length,16);
+ assert.match(refreshReporterSource,/currentWriterCasFiles\.length/);
+ assert.match(refreshReporterSource,/currentWriterCasFiles\.every\(p=>Object\.hasOwn\(files\.bundle,p\)/);
+});
+
+test('read-only observation validator exposes a bounded reason for each contract failure',()=>{
+ for(const code of ['ENVELOPE_SHAPE','IDENTITY','AUTHORITY','MARKERS','LEASE','FILES','BUNDLE','ACL','CHECKS','COMPLETENESS','PROVENANCE'])
+  assert.ok(refreshReporterSource.includes('READ_ONLY_OBSERVATION_'+code+'_INVALID'));
 });
 
 test('receipt delivery uses event and preflight-result identity without duplicate runner env checks',()=>{
@@ -278,7 +322,7 @@ test('receipt delivery uses event and preflight-result identity without duplicat
  assert.doesNotMatch(eventValidator,/GITHUB_WORKFLOW_REF|RUNNER_NAME|RUNNER_OS/);
  assert.match(resultValidator,/preflightRequestId!==request\.requestId/);
  assert.match(resultValidator,/preflightIssueNumber!==event\.issue\.number/);
- assert.ok(resultValidator.includes("result.expectedRunnerName!=='zgmini-pc-06'"));
+ assert.ok(resultValidator.includes('allowedOperatingRunner(result.expectedRunnerName)'));
 });
 
 test('refresh preflight uses the operating Runner only for local reads and hosted reporting for GitHub work',()=>{
@@ -287,18 +331,13 @@ test('refresh preflight uses the operating Runner only for local reads and hoste
  assert.ok(preflightStart>=0&&hostedStart>preflightStart);
  const preflightJob=refreshWorkflowSource.slice(preflightStart,hostedStart);
  const hostedJob=refreshWorkflowSource.slice(hostedStart);
- assert.ok(preflightJob.includes('runs-on: [self-hosted, Windows, X64, zgmini-pc-control, zgmini-seat-06]'));
- assert.match(preflightJob,/shell: powershell/);
- assert.ok(preflightJob.includes('$actualHost = [Environment]::MachineName.ToUpperInvariant()'));
- assert.ok(preflightJob.includes("$actualHost -ne 'PC'"));
- assert.ok(preflightJob.includes("throw 'SINGLE_PC_IDENTITY_STOP'"));
- assert.doesNotMatch(preflightJob,/shell: pwsh/);
- assert.doesNotMatch(preflightJob,/%COMPUTERNAME%/);
- assert.match(preflightJob,/ZGMINI_JOB_RUNNER.*zgmini-pc-06/);
- assert.match(preflightJob,/id: operating-seat/);
- assert.ok(preflightJob.includes("steps.operating-seat.outcome == 'success'"));
+ assert.ok(preflightJob.includes('runs-on: [self-hosted, Windows, X64, zgmini-pc-control]'));
+ assert.doesNotMatch(preflightJob,/operating-seat|MachineName|OPERATING_PC_IDENTITY_STOP|COMPUTERNAME/);
+ assert.doesNotMatch(preflightJob,/ZGMINI_JOB_RUNNER|zgmini-seat-06|zgmini-pc-06/);
+ assert.doesNotMatch(preflightJob,/shell: powershell|shell: pwsh/);
+ assert.match(preflightJob,/steps\.checkout\.outcome == 'success' && contains\(github\.event\.issue\.body/);
  assert.match(preflightJob,/timeout-minutes: 5/);
- assert.match(preflightJob,/permissions:\s*\n\s+contents:\s*read/);
+ assert.match(preflightJob,/permissions:[\s\S]*?contents:\s*read/);
  assert.doesNotMatch(preflightJob,/issues:\s*write/);
  assert.match(preflightJob,/b\.length>65536/);
  assert.match(preflightJob,/preflight_json:/);
@@ -306,7 +345,10 @@ test('refresh preflight uses the operating Runner only for local reads and hoste
  assert.match(hostedJob,/timeout-minutes: 3/);
  assert.match(hostedJob,/issues:\s*write/);
  assert.match(hostedJob,/PREFLIGHT_JSON_BASE64/);
- assert.match(hostedJob,/if: always\(\) && needs\.refresh-preimage-readonly\.result != 'skipped'/);
+ assert.match(hostedJob,/if: >-/);
+ assert.match(hostedJob,/always\(\)/);
+ assert.match(hostedJob,/github\.event\.issue\.title == 'pc-independent-cas-refresh-preimage'/);
+ assert.match(preflightJob,/group: zgmini-independent-cas-refresh-preflight-\$\{\{ github\.event\.issue\.number \}\}/);
  assert.match(hostedJob,/PREFLIGHT_JOB_RESULT/);
  assert.match(hostedJob,/PREFLIGHT_CHECKOUT_OUTCOME/);
  assert.match(hostedJob,/PREFLIGHT_STEP_OUTCOME/);
@@ -335,6 +377,15 @@ test('refresh preflight uses the operating Runner only for local reads and hoste
  assert.doesNotMatch(refreshWorkflowSource,/schedule:/);
  assert.ok(refreshReporterSource.includes("path.join(process.env.RUNNER_TEMP,'independent-cas-refresh-preflight.json')"));
  assert.ok(refreshReporterSource.includes("process.platform==='win32'?'C:/Program Files/GitHub CLI/gh.exe':'gh'"));
+});
+
+test('read-only recovery fallback preserves the exact reporter schema and bounded failure code',()=>{
+ assert.match(independentCasInstallSource,/observationCode:\/\^RECOVERY_\[A-Z0-9_\]\{1,80\}\$\//);
+ assert.match(independentCasInstallSource,/supervisor:\{evidenceAvailable:false,runtimeState:'UNVERIFIED'/);
+ assert.match(independentCasInstallSource,/supervisorVerified:false/);
+ assert.match(independentCasInstallSource,/workflow:\{state:'unknown'\}/);
+ assert.match(maintenanceRecoverySource,/actualControllerSha:state\.actualSha\?\?null,observationCode:null/);
+ assert.match(refreshReporterSource,/recovery\.observationCode===null/);
 });
 
 test('active CAS transition marker diagnostics return only fixed safe identifiers',()=>{
@@ -376,6 +427,11 @@ test('FAILED preflight receipt preserves only allowlisted active marker IDs',()=
  assert.deepEqual(classifyPreflightOutcome({...base,payload:{...base.payload,activeMarkers:['C:/secret/path']}}),
   {status:'FAILED',code:'INSTALL_TRANSITION_OR_RECOVERY_ACTIVE'});
  assert.equal(classifyPreflightOutcome({...base,payload:{...base.payload,activeMarkers:Array(8).fill('PAUSE')}}).activeMarkers,undefined);
+});
+
+test('a skipped preflight job still produces a bounded UNKNOWN receipt',()=>{
+ assert.deepEqual(classifyPreflightOutcome({jobResult:'skipped',checkoutOutcome:'skipped',preflightOutcome:'skipped',payload:null}),
+  {status:'UNKNOWN',code:'PREFLIGHT_JOB_SKIPPED'});
 });
 
 test('preflight failures produce terminal FAILED or UNKNOWN states without claiming PASS',()=>{
@@ -440,7 +496,7 @@ test('read-only observation carries fixed #4938 recovery facts but never install
  const recovery={
   schema:'ZGMINI_INSTALLED_CONTROLLER_RECOVERY_READONLY_V1',requestId:id,issueNumber:4938,
   status:'COMPLETE',targetControllerSha:'0323d47515b6be1687f3b93084461bd095554320',
-  actualControllerSha:'0323d47515b6be1687f3b93084461bd095554320',
+  actualControllerSha:'0323d47515b6be1687f3b93084461bd095554320',observationCode:null,
   originalLedger:{sha256:sha,status:'RECOVERY_REQUIRED',code:'POSTCHECK_OUTCOME_UNKNOWN',
    firstFail:'POSTCHECK_PENDING',installedShaBefore:source,targetSha:'0323d47515b6be1687f3b93084461bd095554320',postIssueNumber:null},
   lease:{state:'HELD',ownerProcess:'DEAD',ownerSha256:sha,markerSha256:sha,ownerMarkerCorrelated:true},
@@ -463,7 +519,7 @@ test('read-only observation carries fixed #4938 recovery facts but never install
   watchdogMatchesManifest:true,startupMatchesManifest:true,bundleMatchesManifest:true,receiptAclMatchesManifest:true};
  const files={manifest:{status:'READ',sha256:sha,size:1},watchdog:{status:'READ',sha256:sha,size:1},
   startup:{status:'READ',sha256:sha,size:1},
-  bundle:Object.fromEntries(independentCasFiles.map(p=>[p,{status:'READ',sha256:sha,size:1}])),
+  bundle:Object.fromEntries(currentWriterCasFiles.map(p=>[p,{status:'READ',sha256:sha,size:1}])),
   receiptAcl:{status:'OBSERVED',sha256:sha}};
  const result={...summarizeIndependentCasReadOnlyObservation({
   activeMarkers:['CONTROLLER_INSTALL_LEASE'],
@@ -589,9 +645,36 @@ test('V1 refresh preimage inventory is independent of future deployment expansio
  'tools/independent-writer/preimage-manifest-contract.mjs']);
 });
 
-import {independentControllerPolicy} from '../tools/independent-cas-watchdog-runtime.mjs';
 test('ABC activation requires its actual write/system installation scope; old readonly approvals cannot enable it',()=>{
  const a={...good(),independentControllerPolicy};assert.throws(()=>validateInstallApproval(a),/INSTALL_APPROVAL_REQUIRED/);
- a.scope='OPERATOR_WATCHDOG_ABC_WITH_ONE_GUARDIAN_ROTATION';assert.equal(validateInstallApproval(a).independentControllerPolicy.write,true);
+ a.scope='OPERATOR_WATCHDOG_ABC_WITH_ONE_GUARDIAN_ROTATION';
+ assert.throws(()=>validateInstallApproval(a),/INSTALL_EXTERNAL_RUNTIME_PINS_INVALID/);
+ a.externalRuntimeManifestPins={schema:independentRuntimeManifestPinSchema,
+  controller:{schema:'ZGMINI_PC_HOST_V1',sourceSha:'1'.repeat(40),sha256:'2'.repeat(64)},
+  maintenance:{schema:'ZGMINI_PC_MAINTENANCE_INSTALL_V1',sourceSha:'3'.repeat(40),sha256:'4'.repeat(64)}};
+ assert.equal(validateInstallApproval(a).independentControllerPolicy.write,true);
  assert.throws(()=>validateInstallApproval({...a,independentControllerPolicy:{...independentControllerPolicy,arbitraryCommands:true}}));
+});
+
+const abcApproval=()=>({...good(),scope:'OPERATOR_WATCHDOG_ABC_WITH_ONE_GUARDIAN_ROTATION',
+ independentControllerPolicy,externalRuntimeManifestPins:{schema:independentRuntimeManifestPinSchema,
+  controller:{schema:'ZGMINI_PC_HOST_V1',sourceSha:'1'.repeat(40),sha256:'2'.repeat(64)},
+  maintenance:{schema:'ZGMINI_PC_MAINTENANCE_INSTALL_V1',sourceSha:'3'.repeat(40),sha256:'4'.repeat(64)}}});
+test('A/B/C installation approval requires exact Owner-pinned external runtime manifests',()=>{
+ const approval=abcApproval();assert.equal(validateInstallApproval(approval).approved,true);
+ for(const mutate of [x=>delete x.externalRuntimeManifestPins,
+  x=>x.externalRuntimeManifestPins.controller.sha256='z'.repeat(64),
+  x=>x.externalRuntimeManifestPins.maintenance.schema='OTHER',
+  x=>x.externalRuntimeManifestPins.extra=true]){
+  const bad=structuredClone(approval);mutate(bad);assert.throws(()=>validateInstallApproval(bad));
+ }
+});
+test('external runtime manifest pin preparation records exact bytes and schema identities',()=>{
+ const controllerBytes=Buffer.from(JSON.stringify({schema:'ZGMINI_PC_HOST_V1',controllerSourceSha:'a'.repeat(40)}));
+ const maintenanceBytes=Buffer.from(JSON.stringify({schema:'ZGMINI_PC_MAINTENANCE_INSTALL_V1',sourceSha:'b'.repeat(40)}));
+ assert.deepEqual(summarizeExternalRuntimeManifestPins({controllerBytes,maintenanceBytes}),{
+  schema:independentRuntimeManifestPinSchema,
+  controller:{schema:'ZGMINI_PC_HOST_V1',sourceSha:'a'.repeat(40),sha256:digest(controllerBytes)},
+  maintenance:{schema:'ZGMINI_PC_MAINTENANCE_INSTALL_V1',sourceSha:'b'.repeat(40),sha256:digest(maintenanceBytes)}});
+ assert.throws(()=>summarizeExternalRuntimeManifestPins({controllerBytes,maintenanceBytes:Buffer.from('{}')}));
 });

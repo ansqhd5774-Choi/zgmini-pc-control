@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
-import {readAuthenticatedIndependentCasRequest,readTrustedReceiptAclDigest, trustedReceiptDirectory,pollIndependentCasReadOnly} from '../tools/independent-cas-watchdog-runtime.mjs';
+import {independentCasObservationRoute,readAuthenticatedIndependentCasRequest,readAuthenticatedIndependentCasRequests,publishIndependentWriterReceipt,matchingWriterReceiptIssue,readTrustedReceiptAclDigest, trustedReceiptDirectory,pollIndependentCasReadOnly} from '../tools/independent-cas-watchdog-runtime.mjs';
 import {independentCasFiles} from '../tools/independent-cas-bundle-verifier.mjs';
 const viewer={id:327938088,login:'ansqhd5774-Choi'};
 const repo={id:1442936296,full_name:'ansqhd5774-Choi/zgmini-pc-control',private:false,owner:{id:327938088}};
@@ -156,4 +156,78 @@ test('receipt directory is not implicitly created by the Watchdog runtime',()=>{
  const source=fs.readFileSync(new URL('../tools/independent-cas-watchdog-runtime.mjs',import.meta.url),'utf8');
  assert.doesNotMatch(source,/ensureTrustedIndependentCasDirectory|mkdirSync/);
  assert.match(source,/RECEIPT_ACL_PIN_MISMATCH/);
+});
+
+test('batch runtime reader retains multiple owner requests for per-Issue admission',()=>{
+ const issue={number:4,title:'pc-independent-cas-readonly',state:'open',user:viewer,body:'{}'};
+ const result=readAuthenticatedIndependentCasRequests({run:fake([viewer,repo,[[issue,{...issue,number:5}]]])});
+ assert.equal(result.status,'ADMITTED');
+ assert.deepEqual(result.issues.map(x=>x.number),[4,5]);
+ assert.equal(result.executionAuthorized,false);
+});
+test('batch runtime reader does not treat an invalid Issue as a global identity failure',()=>{
+ const issue={number:4,title:'pc-independent-cas-readonly',state:'open',user:viewer,body:'{}'};
+ const result=readAuthenticatedIndependentCasRequests({run:fake([viewer,repo,[[issue,{...issue,number:5,user:{id:2,login:'other'}}]]])});
+ assert.equal(result.status,'ADMITTED');
+ assert.equal(result.issues.length,2);
+});
+test('batch runtime reader preserves authenticated repository fail-closed',()=>{
+ const result=readAuthenticatedIndependentCasRequests({run:fake([{id:2,login:'other'},repo,[[]]])});
+ assert.equal(result.code,'GITHUB_READER_IDENTITY_MISMATCH');
+});
+
+test('Writer terminal UNKNOWN without observation emits a bounded diagnostic',async()=>{
+ const receipt={schema:'ZGMINI_INDEPENDENT_CAS_RECEIPT_V1',requestId:'12345678-1234-4234-8234-123456789abc',issueNumber:5091,
+  status:'UNKNOWN',code:'OBSERVER_EXCEPTION',at:'2026-12-01T00:00:00.000Z',executionAuthorized:false};
+ const calls=[];
+ const run=(_bin,args)=>{calls.push(args);if(args.includes('--method'))return JSON.stringify({id:101});return JSON.stringify([[]]);};
+ assert.equal(await publishIndependentWriterReceipt({receipt},{run}),'POSTED');
+ assert.match(calls[1].find(x=>x.startsWith('body=')),/zgmini-independent-writer-diagnostic/);
+ assert.match(calls[1].find(x=>x.startsWith('body=')),/OBSERVER_EXCEPTION/);
+});
+test('Writer terminal diagnostic reuses existing comment and never posts twice',async()=>{
+ const receipt={schema:'ZGMINI_INDEPENDENT_CAS_RECEIPT_V1',requestId:'12345678-1234-4234-8234-123456789abc',issueNumber:5091,
+  status:'BLOCKED',code:'RECEIPT_STORAGE_UNAVAILABLE',at:'2026-12-01T00:00:00.000Z',executionAuthorized:false};
+ let posts=0;
+ const run=(_bin,args)=>{if(args.includes('--method')){posts++;return JSON.stringify({id:102});}
+  return JSON.stringify([[{user:{id:327938088},body:'<!-- zgmini-independent-writer-diagnostic:'+receipt.requestId+' -->'}]]);};
+ assert.equal(await publishIndependentWriterReceipt({receipt},{run}),'EXISTING');
+ assert.equal(posts,0);
+});
+test('GitHub publication outage returns UNVERIFIED without altering terminal receipt',async()=>{
+ const receipt={schema:'ZGMINI_INDEPENDENT_CAS_RECEIPT_V1',requestId:'12345678-1234-4234-8234-123456789abc',issueNumber:5091,
+  status:'UNKNOWN',code:'OBSERVER_EXCEPTION',at:'2026-12-01T00:00:00.000Z',executionAuthorized:false};
+ const before=JSON.stringify(receipt);
+ assert.equal(await publishIndependentWriterReceipt({receipt},{run:()=>{throw Error('offline');}}),'UNVERIFIED');
+ assert.equal(JSON.stringify(receipt),before);
+});
+
+test('Watchdog batch status persistence retains per-request outcomes',()=>{
+ const source=fs.readFileSync(new URL('../tools/runner-watchdog.mjs',import.meta.url),'utf8');
+ assert.match(source,/const batch=Array\.isArray\(result\.results\)/);
+ assert.match(source,/requestResults:result\.results\.map/);
+ assert.match(source,/rejectedRequests:result\.rejected/);
+ assert.match(source,/publications:result\.publications/);
+ assert.match(source,/reportTransfer=batch\?'BATCH_HANDLED':await publishIndependentWriterReceipt\(result\)/);
+});
+
+test('Writer publication gate binds exact Issue number and request identity',()=>{
+ const requestId='12345678-1234-4234-8234-123456789abc';
+ const issue={number:5091,body:JSON.stringify({operation:'writer-install-preimage-readonly',requestId})};
+ const entry={issueNumber:5091,receipt:{issueNumber:5091,requestId}};
+ assert.equal(matchingWriterReceiptIssue([issue],entry),issue);
+ assert.equal(matchingWriterReceiptIssue([issue,{...issue}],entry),null);
+ assert.equal(matchingWriterReceiptIssue([issue],{...entry,receipt:{...entry.receipt,requestId:'other'}}),null);
+ assert.equal(matchingWriterReceiptIssue([issue],{...entry,receipt:{...entry.receipt,issueNumber:5092}}),null);
+ assert.equal(matchingWriterReceiptIssue([{...issue,body:'{invalid'}],entry),null);
+ assert.equal(matchingWriterReceiptIssue([{...issue,body:JSON.stringify({operation:'controller-b-policy-readonly',requestId})}],entry),null);
+});
+
+test('operation router isolates registered A readonly effects and denies unknown operations',()=>{
+ assert.equal(independentCasObservationRoute('operating-policy-cas-readonly'),'CAS');
+ assert.equal(independentCasObservationRoute('controller-b-policy-readonly'),'CONTROLLER_B');
+ assert.equal(independentCasObservationRoute('writer-install-preimage-readonly'),'WRITER_INSTALL');
+ assert.equal(independentCasObservationRoute('writer-bundle-refresh-preimage-readonly'),'WRITER_REFRESH');
+ assert.equal(independentCasObservationRoute('unknown-operation'),null);
+ assert.equal(independentCasObservationRoute(null),null);
 });

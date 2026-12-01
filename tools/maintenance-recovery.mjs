@@ -221,7 +221,7 @@ export async function observeInstalledControllerRecovery4938(){
  return Object.freeze({
   schema:'ZGMINI_INSTALLED_CONTROLLER_RECOVERY_READONLY_V1',
   requestId:REC4938,issueNumber:4938,status:readComplete?'COMPLETE':'INCOMPLETE',
-  targetControllerSha:TARGET4938,actualControllerSha:state.actualSha??null,
+  targetControllerSha:TARGET4938,actualControllerSha:state.actualSha??null,observationCode:null,
   originalLedger:{status:ledger?.status??'UNAVAILABLE',code:ledger?.code??null,
    firstFail:ledger?.firstFail??null,installedShaBefore:ledger?.installedShaBefore??null,
    targetSha:ledger?.targetSha??null,postIssueNumber:ledger?.postIssueNumber??null},

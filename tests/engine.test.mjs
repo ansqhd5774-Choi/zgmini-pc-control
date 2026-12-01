@@ -440,3 +440,20 @@ test('Controller Worker-tree termination uses asynchronous taskkill spawn',()=>{
  assert.doesNotMatch(source,/execFileSync\(['"]taskkill\.exe/);
  assert.match(source,/Promise\.resolve\(terminateTree\(child\.pid\)\)\.catch/);
 });
+
+test('common source observation does not depend on unrelated Core checkpoints',async()=>{
+ const c=fixture();const writer=path.join(c.host.dataRoot,'pc-writer');
+ fs.mkdirSync(path.join(writer,'local-cycle-last-run.json'));
+ const {report}=await executeJob(req('runner-smoke','source-only-checkpoint-01'),c);
+ assert.equal(report.status,'PASS');assert.equal(report.pcOperationalApprovedSha,'a'.repeat(40));
+});
+
+test('async Scheduler probes preserve ordered pre/post snapshots and allow timers',async()=>{
+ const c=fixture(),seen=[];let ticks=0;
+ const timer=setInterval(()=>ticks++,2);
+ try{
+ const {report}=await executeJob(req('core-status','async-scheduler-probe-01'),{...c,queryTask:async task=>{seen.push(task);await new Promise(resolve=>setTimeout(resolve,15));return Buffer.from(task);}});
+ assert.equal(report.status,'PASS');assert.equal(report.protectedStateUnchanged,true);
+ assert.deepEqual(seen,['ZGMINI-PC-Local-Core','ZGMINI-PC-Local-Korea','ZGMINI-PC-Local-Core','ZGMINI-PC-Local-Korea']);assert.ok(ticks>0);
+ }finally{clearInterval(timer);}
+});

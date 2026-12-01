@@ -27,7 +27,7 @@ jobs:
       contents: read
       issues: write
 
-    runs-on: [self-hosted, Windows, X64, zgmini-pc-control, zgmini-seat-06]
+    runs-on: [self-hosted, Windows, X64, zgmini-pc-control]
     timeout-minutes: 5
     defaults:
       run:
@@ -58,7 +58,7 @@ jobs:
       group: zgmini-handoff-control-board
       cancel-in-progress: false
       queue: max
-    runs-on: [self-hosted, Windows, X64, zgmini-pc-control, zgmini-seat-06]
+    runs-on: [self-hosted, Windows, X64, zgmini-pc-control]
     timeout-minutes: 6
     defaults:
       run:

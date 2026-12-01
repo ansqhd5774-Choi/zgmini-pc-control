@@ -7,7 +7,7 @@ import {execFileSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {validateRemoteRefreshBinding} from './independent-cas-remote-refresh-contract.mjs';
 import {independentCasFiles} from './independent-cas-bundle-verifier.mjs';
-import {independentControllerPolicy,independentControllerEnabled,readTrustedReceiptAclDigest} from './independent-cas-watchdog-runtime.mjs';
+import {independentControllerPolicy,independentControllerEnabled,independentRuntimeManifestPinSchema,validIndependentRuntimeManifestPins,readTrustedReceiptAclDigest} from './independent-cas-watchdog-runtime.mjs';
 import {acquireMaintenanceLock,maintenanceLockStatus} from './maintenance-lock.mjs';
 import {protection} from './install-runner-watchdog.mjs';
 import {requireCurrentProtection} from '../watchdog-b/upgrade.mjs';
@@ -163,6 +163,23 @@ export const currentWriterCasFiles=Object.freeze([
  'tools/independent-writer/preimage-manifest-contract.mjs'
 ]);
 
+export function summarizeExternalRuntimeManifestPins({controllerBytes,maintenanceBytes}={}){
+ need(Buffer.isBuffer(controllerBytes)&&Buffer.isBuffer(maintenanceBytes),'INSTALL_EXTERNAL_RUNTIME_BYTES_INVALID');
+ let controller,maintenanceManifest;
+ try{controller=JSON.parse(controllerBytes.toString('utf8'));maintenanceManifest=JSON.parse(maintenanceBytes.toString('utf8'));}
+ catch{fail('INSTALL_EXTERNAL_RUNTIME_MANIFEST_INVALID');}
+ need(controller?.schema==='ZGMINI_PC_HOST_V1'&&/^[a-f0-9]{40}$/.test(controller.controllerSourceSha??''),'INSTALL_CONTROLLER_MANIFEST_IDENTITY_INVALID');
+ need(maintenanceManifest?.schema==='ZGMINI_PC_MAINTENANCE_INSTALL_V1'&&/^[a-f0-9]{40}$/.test(maintenanceManifest.sourceSha??''),'INSTALL_MAINTENANCE_MANIFEST_IDENTITY_INVALID');
+ return {schema:independentRuntimeManifestPinSchema,
+  controller:{schema:controller.schema,sourceSha:controller.controllerSourceSha,sha256:hash(controllerBytes)},
+  maintenance:{schema:maintenanceManifest.schema,sourceSha:maintenanceManifest.sourceSha,sha256:hash(maintenanceBytes)}};
+}
+function readExternalRuntimeManifestPins(){
+ const controller=inspectReadOnlyFile(control+'/host.json');
+ const maintenanceManifest=inspectReadOnlyFile(maint+'/MAINTENANCE_INSTALL.json');
+ need(controller.status==='READ'&&maintenanceManifest.status==='READ','INSTALL_EXTERNAL_RUNTIME_MANIFEST_UNAVAILABLE');
+ return summarizeExternalRuntimeManifestPins({controllerBytes:controller.bytes,maintenanceBytes:maintenanceManifest.bytes});
+}
 function inspectReadOnlyFile(file){
  try{
   direct(file);
@@ -215,23 +232,27 @@ async function observeReadOnly(){
  };
  let controllerRecovery;
  try{controllerRecovery=await observeInstalledControllerRecovery4938();}
- catch{controllerRecovery={schema:'ZGMINI_INSTALLED_CONTROLLER_RECOVERY_READONLY_V1',
+ catch(error){controllerRecovery={schema:'ZGMINI_INSTALLED_CONTROLLER_RECOVERY_READONLY_V1',
   requestId:'pc-update-5424f3a8-03c6-49a3-9bf2-6257c0e84ed6',issueNumber:4938,
   status:'INCOMPLETE',targetControllerSha:'0323d47515b6be1687f3b93084461bd095554320',
-  actualControllerSha:null,
-  originalLedger:{status:'UNAVAILABLE',code:null,firstFail:null,installedShaBefore:null,targetSha:null,postIssueNumber:null},
-  lease:{state:'HELD',ownerProcess:'UNKNOWN',ownerMarkerCorrelated:false},
+  actualControllerSha:null,observationCode:/^RECOVERY_[A-Z0-9_]{1,80}$/.test(error?.code??'')
+   ?error.code:'RECOVERY_OBSERVATION_FAILED',
+  originalLedger:{sha256:null,status:'UNAVAILABLE',code:null,firstFail:null,installedShaBefore:null,targetSha:null,postIssueNumber:null},
+  lease:{state:'HELD',ownerProcess:'UNKNOWN',ownerSha256:null,markerSha256:null,ownerMarkerCorrelated:false},
   backlog:{status:'UNAVAILABLE',sha256:null,windowCount:null,openWindows:null,replayCount:null},
   snapshot:{status:'UNAVAILABLE',sha256:null,controllerSourceSha:null,matchesInstalledBefore:false},
   protectedBefore:{status:'UNAVAILABLE',sha256:null,currentComparison:'RECOVERY_CURRENT_PROTECTION_UNAVAILABLE',unchanged:false},
   currentHost:{status:'UNAVAILABLE',sha256:null,controllerSourceSha:null,controllerFilesVerified:false},
-  maintenance:{verified:false},workflow:{state:'UNKNOWN'},
+  maintenance:{verified:false},workflow:{state:'unknown'},
   runners:{setVerified:false,idle:false,otherControllerLeaseCount:null},
+  supervisor:{evidenceAvailable:false,runtimeState:'UNVERIFIED',ownerProcessAlive:null,
+   identityVerified:null,heartbeatFresh:null,childrenVerified:null,childCount:null,mode:'UNKNOWN'},
   facts:{originalIdentity:false,originalPostcheckUnknown:false,controllerAtTarget:false,
    currentControllerBytesVerified:false,maintenanceBytesVerified:false,ownerDead:false,
    ownerMarkerCorrelated:false,recoveryMarkerPresent:false,backlogReadable:false,
    snapshotReadable:false,protectedBeforeReadable:false,protectedStateUnchanged:false,
-   workflowEnabled:false,sixRunnerSetVerified:false,sixRunnersIdle:false,noOtherControllerLeases:false},
+   workflowEnabled:false,sixRunnerSetVerified:false,sixRunnersIdle:false,
+   noOtherControllerLeases:false,supervisorVerified:false},
   operationalWrites:0,providerCalls:0,d1Writes:0,executionAuthorized:false,installationAuthorized:false};}
  return summarizeIndependentCasReadOnlyObservation({
   activeMarkers,controllerInstallLease,controllerRecovery,
@@ -316,7 +337,7 @@ export function validateRefreshPreflightEvent({event,env}={}){
    env.GITHUB_ACTOR!=='ansqhd5774-Choi'||env.GITHUB_ACTOR_ID!=='327938088'||
    env.GITHUB_WORKFLOW_REF!=='ansqhd5774-Choi/zgmini-pc-control/.github/workflows/pc-independent-cas-refresh-preflight.yml@refs/heads/main'||
    env.RUNNER_OS!=='Windows'||env.RUNNER_ARCH!=='X64'||
-   env.RUNNER_NAME!=='zgmini-pc-06')return null;
+   !/^zgmini-pc-0[1-6]$/.test(env.RUNNER_NAME??''))return null;
   if(event?.action!=='opened'||event?.repository?.full_name!=='ansqhd5774-Choi/zgmini-pc-control'||
    event.repository.id!==1442936296||event.repository.owner?.id!==327938088||
    event.repository.private!==false||event.sender?.login!=='ansqhd5774-Choi'||
@@ -337,9 +358,9 @@ export function validateRefreshPreflightEvent({event,env}={}){
 }
 export function validateInstallApproval(a){
  need(a?.schema==='ZGMINI_INDEPENDENT_CAS_INSTALL_V1'&&a.approved===true&&a.scope===(independentControllerEnabled(a)?'OPERATOR_WATCHDOG_ABC_WITH_ONE_GUARDIAN_ROTATION':'OPERATOR_WATCHDOG_CAS_READONLY_WITH_ONE_GUARDIAN_ROTATION'),'INSTALL_APPROVAL_REQUIRED');
- need(a.mode===undefined||['UPGRADE_10_TO_11','UPGRADE_11_TO_16_WRITER_A','UPGRADE_16_TO_16_WRITER_A'].includes(a.mode),'INSTALL_MODE_INVALID');
+ need(a.mode===undefined||['UPGRADE_10_TO_11','UPGRADE_11_TO_16_WRITER_A','UPGRADE_16_TO_16_WRITER_A','UPGRADE_16_TO_19_CAS_WITH_WRITER_A'].includes(a.mode),'INSTALL_MODE_INVALID');
  const prior=a.mode==='UPGRADE_11_TO_16_WRITER_A'?priorWriterCasFiles:
-  a.mode==='UPGRADE_16_TO_16_WRITER_A'?currentWriterCasFiles:legacyIndependentCasFiles;
+  ['UPGRADE_16_TO_16_WRITER_A','UPGRADE_16_TO_19_CAS_WITH_WRITER_A'].includes(a.mode)?currentWriterCasFiles:legacyIndependentCasFiles;
  need(/^[a-f0-9]{40}$/.test(a.sourceSha??'')&&/^[a-f0-9]{64}$/.test(a.preimageManifestSha256??'')&&/^[a-f0-9]{64}$/.test(a.preimageSourceSha256??'')&&/^[a-f0-9]{64}$/.test(a.receiptPathAclSha256??''),'INSTALL_APPROVAL_INVALID');
  need(/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(a.requestId??''),'INSTALL_REQUEST_INVALID');
  if(a.mode!==undefined){
@@ -351,7 +372,10 @@ export function validateInstallApproval(a){
  }else need(a.preimageBundleManifestSha256===undefined&&a.preimageBundleFiles===undefined,'INSTALL_INITIAL_PREIMAGE_UNEXPECTED');
  const expected=installSourceFiles;
  need(a.files&&Object.keys(a.files).length===expected.length&&expected.every(p=>/^[a-f0-9]{64}$/.test(a.files[p]??'')),'INSTALL_FILE_SET_INVALID');
- if(Object.hasOwn(a,'independentControllerPolicy'))need(independentControllerEnabled(a),'INSTALL_EXECUTION_POLICY_INVALID');
+ if(Object.hasOwn(a,'independentControllerPolicy')){
+  need(independentControllerEnabled(a),'INSTALL_EXECUTION_POLICY_INVALID');
+  need(validIndependentRuntimeManifestPins(a.externalRuntimeManifestPins),'INSTALL_EXTERNAL_RUNTIME_PINS_INVALID');
+ }else need(a.externalRuntimeManifestPins===undefined,'INSTALL_EXTERNAL_RUNTIME_PINS_UNEXPECTED');
  return a;
 }
 // Validate both existing installation approval and remote request binding; no execution side effects.
@@ -388,7 +412,7 @@ export async function main(args=process.argv.slice(2),candidateEvidence={}){
   const state=ready();
   for(const p of [control+'/tools',receipts]){if(!fs.existsSync(p))fs.mkdirSync(p);direct(p,true);}
   const acl=readTrustedReceiptAclDigest();need(acl.status==='OBSERVED','INSTALL_ACL_UNAVAILABLE');
-  return {status:'PREPARED',receiptPathAclSha256:acl.sha256,preimageManifestSha256:state.manifestSha256,preimageSourceSha256:state.sourceSha256,receiptDirectoryPrepared:true,aclWrites:0};
+  return {status:'PREPARED',receiptPathAclSha256:acl.sha256,preimageManifestSha256:state.manifestSha256,preimageSourceSha256:state.sourceSha256,externalRuntimeManifestPins:readExternalRuntimeManifestPins(),receiptDirectoryPrepared:true,aclWrites:0};
  }
  if(args.length===1&&['--prepare-upgrade','--prepare-writer-upgrade','--prepare-writer-refresh'].includes(args[0])){
   const writer=args[0]==='--prepare-writer-upgrade';
@@ -400,16 +424,17 @@ export async function main(args=process.argv.slice(2),candidateEvidence={}){
    const finalState=readRefreshPreimage();
    need(finalState.manifestSha256===state.manifestSha256&&finalState.sourceSha256===state.sourceSha256,'INSTALL_PREIMAGE_DRIFT');
   }
-  return {status:'UPGRADE_PREPARED',mode:refresh?'UPGRADE_16_TO_16_WRITER_A':writer?'UPGRADE_11_TO_16_WRITER_A':'UPGRADE_10_TO_11',
+  return {status:'UPGRADE_PREPARED',mode:refresh?'UPGRADE_16_TO_19_CAS_WITH_WRITER_A':writer?'UPGRADE_11_TO_16_WRITER_A':'UPGRADE_10_TO_11',
    receiptPathAclSha256:acl.sha256,
    preimageManifestSha256:state.manifestSha256,preimageSourceSha256:state.sourceSha256,
    preimageBundleManifestSha256:preimage.manifestSha256,preimageBundleFiles:preimage.files,
+   externalRuntimeManifestPins:readExternalRuntimeManifestPins(),
    installedModuleCount:files.length,
    expectedRunnerName:preflightContext?.runnerName??null,
    preflightRequestId:preflightContext?.requestId??null,
    preflightIssueNumber:preflightContext?.issueNumber??null,
    sourceSha:git(['rev-parse','HEAD']).toString().trim(),
-   expectedNewModules:refresh?[]:writer?independentCasFiles.slice(11):['tools/independent-controller-b-observation.mjs'],
+   expectedNewModules:refresh?independentCasFiles.filter(rel=>!currentWriterCasFiles.includes(rel)):writer?independentCasFiles.slice(11):['tools/independent-controller-b-observation.mjs'],
    newModulePresent:false,aclWrites:0};
  }
  need(args.length===2&&args[0]==='--apply'&&/^[a-f0-9-]{36}$/.test(args[1]),'INSTALL_ARGS_DENIED');
@@ -418,8 +443,10 @@ export async function main(args=process.argv.slice(2),candidateEvidence={}){
  git(['merge-base','--is-ancestor',a.sourceSha,'HEAD']);
  for(const [rel,digest] of Object.entries(a.files))need(hash(source(a.sourceSha,rel))===digest&&git(['hash-object','--path='+rel,rel]).toString().trim()===git(['rev-parse',a.sourceSha+':'+rel]).toString().trim(),'INSTALL_SOURCE_HASH_MISMATCH');
  const before=ready();direct(receipts,true);direct(control+'/tools',true);
+ const liveExternalRuntimePins=readExternalRuntimeManifestPins();
+ if(Object.hasOwn(a,'independentControllerPolicy'))need(JSON.stringify(liveExternalRuntimePins)===JSON.stringify(a.externalRuntimeManifestPins),'INSTALL_EXTERNAL_RUNTIME_PREIMAGE_MISMATCH');
  const upgrading=a.mode!==undefined,writer=a.mode==='UPGRADE_11_TO_16_WRITER_A',
-  writerRefresh=a.mode==='UPGRADE_16_TO_16_WRITER_A';
+  writerRefresh=['UPGRADE_16_TO_16_WRITER_A','UPGRADE_16_TO_19_CAS_WITH_WRITER_A'].includes(a.mode);
  need(!upgrading||writer||writerRefresh||independentCasFiles.length===11,'INSTALL_RETIRED_UPGRADE_SOURCE');
  const prior=writerRefresh?currentWriterCasFiles:writer?priorWriterCasFiles:legacyIndependentCasFiles;
  const upgradePreimage=upgrading?readInstalledBundlePreimage(before.m,prior):null;
@@ -430,7 +457,7 @@ export async function main(args=process.argv.slice(2),candidateEvidence={}){
  const bundleManifest={schema:'ZGMINI_INDEPENDENT_CAS_BUNDLE_V1',files:independentCasFiles.map(p=>({path:p,sha256:a.files[p]}))};
  const policy={schema:'ZGMINI_INDEPENDENT_CAS_WATCHDOG_POLICY_V1',scope:'INDEPENDENT_CAS_READONLY_V1',enabled:true,repository:'ansqhd5774-Choi/zgmini-pc-control',repositoryId:1442936296,ownerId:327938088,bundleManifest,bundleManifestSha256:hash(JSON.stringify(bundleManifest)),receiptPathAclSha256:a.receiptPathAclSha256};
  if(Object.hasOwn(a,'independentControllerPolicy'))need(independentControllerEnabled(a),'INSTALL_EXECUTION_POLICY_INVALID');
- const next={...before.m,...(a.independentControllerPolicy?{independentControllerPolicy}:{}),sha256:a.files['tools/runner-watchdog.mjs'],approvedTargetSourceSha:a.sourceSha,upgradedAt:new Date().toISOString(),independentCasPolicy:policy};
+ const next={...before.m,...(a.independentControllerPolicy?{independentControllerPolicy,externalRuntimeManifestPins:a.externalRuntimeManifestPins}:{}),sha256:a.files['tools/runner-watchdog.mjs'],approvedTargetSourceSha:a.sourceSha,upgradedAt:new Date().toISOString(),independentCasPolicy:policy};
  const destinations=independentCasFiles.map(rel=>({rel,file:path.join(control,rel),bytes:source(a.sourceSha,rel)}));
  destinations.push({rel:'watchdog/runner-watchdog.mjs',file:script,bytes:source(a.sourceSha,'tools/runner-watchdog.mjs')},{rel:'watchdog/INSTALL.json',file:install,bytes:Buffer.from(JSON.stringify(next,null,2)+'\n')});
  // Existing ten-module files may be replaced only after exact preimage CAS.

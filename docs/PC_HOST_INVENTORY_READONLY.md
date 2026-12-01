@@ -18,6 +18,30 @@ Title: pc-host-inventory-readonly
 {"schema":"ZGMINI_PC_HOST_INVENTORY_REQUEST_V1","operation":"host-inventory-readonly","requestId":"<OTHER_NEW_UUID>","role":"handoff"}
 실제 요청에서는 placeholder 대신 각기 다른 유효한 UUID를 사용한다. 본문에 명령·임의 파일 경로·비밀정보를 넣지 않는다.
 
+C2505 과거 복구 증거를 별도로 확인해야 할 때만 운영 PC 요청 JSON에 다음 boolean을 추가한다. 기본 인벤토리는 이 필드를 생략하며, 과거 복구 원장 이중 조회와 Snapshot 심층 해시 검사를 실행하지 않는다.
+```json
+{
+  "schema": "ZGMINI_PC_HOST_INVENTORY_REQUEST_V1",
+  "operation": "host-inventory-readonly",
+  "requestId": "<NEW_UUID>",
+  "role": "operating",
+  "c2505HistoricalRecoveryReadonly": true
+}
+```
+이 옵션은 고정된 C2505 요청의 읽기 전용 증거 조회만 활성화한다. `true` 이외의 값이나 임의 필드는 거부한다. 복구 승인·Lease 해제·설치·롤백을 허용하지 않는다.
+
+#2094의 과거 Controller B 단계 증거가 별도로 필요할 때만 다음 boolean을 추가한다.
+```json
+{
+  "schema": "ZGMINI_PC_HOST_INVENTORY_REQUEST_V1",
+  "operation": "host-inventory-readonly",
+  "requestId": "<NEW_UUID>",
+  "role": "operating",
+  "c2094HistoricalStageReadonly": true
+}
+```
+일반 인벤토리는 현재 maintenance/Lease 상태를 별도로 관찰하므로, 이 옵션은 #2094 원본 ledger/artifact의 이중 readback만 추가 실행한다. `true` 이외의 값은 거부하며 운영 변경 권한은 없다.
+
 ## 안전 및 구분
 - 기존 PC 전용 label zgmini-pc-control, Runner 01~06 이름을 고정 확인. 공통 대기열 호스트와 같으면 BLOCKED. 기존 고정 Node 경로 이용.
 - 공통 대기열 PC 전용 label zgmini-handoff-ci-isolated, 격리 Runner 이름과 호스트 DESKTOP-N62L0NG를 함께 확인. 기존 pinned setup-node 22 재사용.

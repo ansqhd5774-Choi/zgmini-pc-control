@@ -21,8 +21,11 @@ under `approvals/independent-cas-activations/<requestId>.json`.
    observed receipt ACL digest, exact bundle-manifest digest and every installed
    module preimage in a new one-shot approval manifest. Select the matching mode:
    `UPGRADE_10_TO_11`, `UPGRADE_11_TO_16_WRITER_A`, or
-   `UPGRADE_16_TO_16_WRITER_A`. For a 16-to-16 refresh, bind all sixteen
-   entries returned by `--prepare-writer-refresh`. Never reuse a consumed request.
+   `UPGRADE_16_TO_19_CAS_WITH_WRITER_A`. This verifies the historical 16-file
+   preimage and installs the exact current 19-file CAS target; bind all sixteen
+   preimage entries; the three new target modules are derived from the fixed 19-file
+   source inventory and must be absent before the transaction. The old
+   `UPGRADE_16_TO_16_WRITER_A` name remains accepted only for existing approvals. Never reuse a consumed request.
 3. After source checks and Main integration, run
    `node tools/independent-cas-install.mjs --apply <requestId>` exactly once.
 4. The installer acquires the existing controller-install lease and claims a durable

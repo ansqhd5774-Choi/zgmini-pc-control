@@ -3,7 +3,8 @@ import fs from 'node:fs';
 import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {independentCasFiles} from './independent-cas-bundle-verifier.mjs';
-import {installSourceFiles,independentCasTransitionMarkers} from './independent-cas-install.mjs';
+import {installSourceFiles,independentCasTransitionMarkers,currentWriterCasFiles} from './independent-cas-install.mjs';
+import {validIndependentRuntimeManifestPins} from './independent-cas-watchdog-runtime.mjs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
@@ -13,6 +14,7 @@ const OWNER_ID=327938088;
 const gh=process.platform==='win32'?'C:/Program Files/GitHub CLI/gh.exe':'gh';
 const hash=b=>createHash('sha256').update(b).digest('hex');
 const exact=(o,keys)=>o&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).length===keys.length&&keys.every(k=>Object.hasOwn(o,k));
+const allowedOperatingRunner=name=>typeof name==='string'&&/^zgmini-pc-0[1-6]$/.test(name);
 const fail=c=>{throw Object.assign(Error(c),{code:c});};
 const read=p=>JSON.parse(fs.readFileSync(p,'utf8'));
 function ghRun(args){
@@ -55,7 +57,7 @@ export function validateResult(result,request,event){
   const checkKeys=['manifestReadable','watchdogReadable','startupReadable','bundleReadable',
    'watchdogMatchesManifest','startupMatchesManifest','bundleMatchesManifest','receiptAclMatchesManifest'];
   const recovery=result?.controllerRecovery;
-  const recoveryKeys=['schema','requestId','issueNumber','status','targetControllerSha','actualControllerSha',
+  const recoveryKeys=['schema','requestId','issueNumber','status','targetControllerSha','actualControllerSha','observationCode',
    'originalLedger','lease','backlog','snapshot','protectedBefore','currentHost','maintenance','workflow',
    'runners','supervisor','facts','operationalWrites','providerCalls','d1Writes','executionAuthorized','installationAuthorized'];
   const sha40=value=>value===null||/^[a-f0-9]{40}$/.test(value??'');
@@ -72,7 +74,8 @@ export function validateResult(result,request,event){
    identity:recovery?.schema==='ZGMINI_INSTALLED_CONTROLLER_RECOVERY_READONLY_V1'&&
     recovery.requestId==='pc-update-5424f3a8-03c6-49a3-9bf2-6257c0e84ed6'&&recovery.issueNumber===4938&&
     ['COMPLETE','INCOMPLETE'].includes(recovery.status)&&
-    recovery.targetControllerSha==='0323d47515b6be1687f3b93084461bd095554320'&&sha40(recovery.actualControllerSha),
+    recovery.targetControllerSha==='0323d47515b6be1687f3b93084461bd095554320'&&sha40(recovery.actualControllerSha)&&
+    (recovery.observationCode===null||/^RECOVERY_[A-Z0-9_]{1,80}$/.test(recovery.observationCode??'')),
    ledger:exact(ledger,['sha256','status','code','firstFail','installedShaBefore','targetSha','postIssueNumber'])&&
     sha64(ledger?.sha256)&&['RECOVERY_REQUIRED','UNAVAILABLE'].includes(ledger?.status)&&
     (ledger?.code===null||/^[A-Z0-9_]{1,80}$/.test(ledger?.code??''))&&
@@ -110,38 +113,48 @@ export function validateResult(result,request,event){
   };
   const failedRecoveryCheck=Object.entries(recoveryChecks).find(([,ok])=>!ok)?.[0];
   if(failedRecoveryCheck)fail('READ_ONLY_CONTROLLER_RECOVERY_'+failedRecoveryCheck.toUpperCase()+'_INVALID');
-  if(!exact(result,keys)||result.schema!=='ZGMINI_INDEPENDENT_CAS_READ_ONLY_OBSERVATION_V1'||
-   !['COMPLETE','INCOMPLETE'].includes(result.status)||result.observationOnly!==true||
-   result.executionAuthorized!==false||result.installationAuthorized!==false||
-   !Array.isArray(result.activeMarkers)||result.activeMarkers.length>7||
+  if(!exact(result,keys))fail('READ_ONLY_OBSERVATION_ENVELOPE_SHAPE_INVALID');
+  if(result.schema!=='ZGMINI_INDEPENDENT_CAS_READ_ONLY_OBSERVATION_V1'||
+   !['COMPLETE','INCOMPLETE'].includes(result.status))
+   fail('READ_ONLY_OBSERVATION_IDENTITY_INVALID');
+  if(result.observationOnly!==true||result.executionAuthorized!==false||result.installationAuthorized!==false)
+   fail('READ_ONLY_OBSERVATION_AUTHORITY_INVALID');
+  if(!Array.isArray(result.activeMarkers)||result.activeMarkers.length>7||
    new Set(result.activeMarkers).size!==result.activeMarkers.length||
-   !result.activeMarkers.every(x=>markerIds.has(x))||
-   !lease||!exact(lease,['state','ownerProcess','recoveryMarker'])||
+   !result.activeMarkers.every(x=>markerIds.has(x)))
+   fail('READ_ONLY_OBSERVATION_MARKERS_INVALID');
+  if(!lease||!exact(lease,['state','ownerProcess','recoveryMarker'])||
    !['ABSENT','HELD','OWNER_UNVERIFIED','UNVERIFIED'].includes(lease.state)||
    !['ALIVE','DEAD','UNKNOWN'].includes(lease.ownerProcess)||
-   !['PRESENT','ABSENT','UNKNOWN'].includes(lease.recoveryMarker)||
-   !files||!exact(files,['manifest','watchdog','startup','bundle','receiptAcl'])||
-   !fileSafe(files.manifest)||!fileSafe(files.watchdog)||!fileSafe(files.startup)||
-   !files.bundle||typeof files.bundle!=='object'||Array.isArray(files.bundle)||
-   Object.keys(files.bundle).length!==independentCasFiles.length||
-   !independentCasFiles.every(p=>Object.hasOwn(files.bundle,p)&&fileSafe(files.bundle[p]))||
-   !((files.receiptAcl?.status==='OBSERVED'&&exact(files.receiptAcl,['status','sha256'])&&
+   !['PRESENT','ABSENT','UNKNOWN'].includes(lease.recoveryMarker))
+   fail('READ_ONLY_OBSERVATION_LEASE_INVALID');
+  if(!files||!exact(files,['manifest','watchdog','startup','bundle','receiptAcl'])||
+   !fileSafe(files.manifest)||!fileSafe(files.watchdog)||!fileSafe(files.startup))
+   fail('READ_ONLY_OBSERVATION_FILES_INVALID');
+  if(!files.bundle||typeof files.bundle!=='object'||Array.isArray(files.bundle)||
+   Object.keys(files.bundle).length!==currentWriterCasFiles.length||
+   !currentWriterCasFiles.every(p=>Object.hasOwn(files.bundle,p)&&fileSafe(files.bundle[p])))
+   fail('READ_ONLY_OBSERVATION_BUNDLE_INVALID');
+  if(!((files.receiptAcl?.status==='OBSERVED'&&exact(files.receiptAcl,['status','sha256'])&&
     /^[a-f0-9]{64}$/.test(files.receiptAcl.sha256??''))||
-    (files.receiptAcl?.status==='UNAVAILABLE'&&exact(files.receiptAcl,['status'])))||
-   !checks||!exact(checks,checkKeys)||!checkKeys.every(k=>typeof checks[k]==='boolean')||
-   (result.status==='COMPLETE')!==checkKeys.every(k=>checks[k])||
-   result.expectedRunnerName!=='zgmini-pc-06'||
+    (files.receiptAcl?.status==='UNAVAILABLE'&&exact(files.receiptAcl,['status']))))
+   fail('READ_ONLY_OBSERVATION_ACL_INVALID');
+  if(!checks||!exact(checks,checkKeys)||!checkKeys.every(k=>typeof checks[k]==='boolean'))
+   fail('READ_ONLY_OBSERVATION_CHECKS_INVALID');
+  if((result.status==='COMPLETE')!==checkKeys.every(k=>checks[k]))
+   fail('READ_ONLY_OBSERVATION_COMPLETENESS_INVALID');
+  if(!allowedOperatingRunner(result.expectedRunnerName)||
    result.preflightRequestId!==request.requestId||result.preflightIssueNumber!==event.issue.number)
-   fail('READ_ONLY_OBSERVATION_RESULT_INVALID');
+   fail('READ_ONLY_OBSERVATION_PROVENANCE_INVALID');
   return result;
  }
  const keys=['status','mode','receiptPathAclSha256','preimageManifestSha256','preimageSourceSha256',
   'preimageBundleManifestSha256','preimageBundleFiles','installedModuleCount','expectedRunnerName',
-  'preflightRequestId','preflightIssueNumber','sourceSha','expectedNewModules','newModulePresent','aclWrites'];
- if(!exact(result,keys)||result.status!=='UPGRADE_PREPARED'||result.mode!=='UPGRADE_16_TO_16_WRITER_A'||
-  result.installedModuleCount!==16||result.expectedRunnerName!=='zgmini-pc-06'||
+  'preflightRequestId','preflightIssueNumber','sourceSha','expectedNewModules','newModulePresent','aclWrites','externalRuntimeManifestPins'];
+ if(!exact(result,keys)||result.status!=='UPGRADE_PREPARED'||result.mode!=='UPGRADE_16_TO_19_CAS_WITH_WRITER_A'||
+  result.installedModuleCount!==16||!allowedOperatingRunner(result.expectedRunnerName)||
   result.preflightRequestId!==request.requestId||result.preflightIssueNumber!==event.issue.number||
-  !Array.isArray(result.expectedNewModules)||result.expectedNewModules.length!==0||
+  !Array.isArray(result.expectedNewModules)||JSON.stringify(result.expectedNewModules)!==JSON.stringify(independentCasFiles.filter(p=>!currentWriterCasFiles.includes(p)))||
   result.newModulePresent!==false||result.aclWrites!==0||
   !/^[a-f0-9]{64}$/.test(result.receiptPathAclSha256??'')||
   !/^[a-f0-9]{64}$/.test(result.preimageManifestSha256??'')||
@@ -149,8 +162,9 @@ export function validateResult(result,request,event){
   !/^[a-f0-9]{64}$/.test(result.preimageBundleManifestSha256??'')||
   !/^[a-f0-9]{40}$/.test(result.sourceSha??'')||
   !result.preimageBundleFiles||typeof result.preimageBundleFiles!=='object'||
-  Array.isArray(result.preimageBundleFiles)||Object.keys(result.preimageBundleFiles).length!==16||
-  !independentCasFiles.every(p=>/^[a-f0-9]{64}$/.test(result.preimageBundleFiles[p]??'')))
+  Array.isArray(result.preimageBundleFiles)||Object.keys(result.preimageBundleFiles).length!==currentWriterCasFiles.length||
+  !currentWriterCasFiles.every(p=>/^[a-f0-9]{64}$/.test(result.preimageBundleFiles[p]??''))||
+  !validIndependentRuntimeManifestPins(result.externalRuntimeManifestPins))
   fail('REFRESH_PREFLIGHT_RESULT_INVALID');
  return result;
 }
@@ -174,6 +188,8 @@ export function classifyPreflightOutcome({jobResult,checkoutOutcome,preflightOut
    lease=Object.freeze({state:c.state,ownerProcess:c.ownerProcess,recoveryMarker:c.recoveryMarker});
   return Object.freeze({status:'FAILED',code:payload.code,...(a?{activeMarkers:a}:{}),...(lease?{controllerInstallLease:lease}:{})});
  }
+ if(jobResult==='skipped')
+  return Object.freeze({status:'UNKNOWN',code:'PREFLIGHT_JOB_SKIPPED'});
  if(checkoutOutcome==='failure')
   return Object.freeze({status:'UNKNOWN',code:'SOURCE_CHECKOUT_FAILED'});
  if(preflightOutcome==='skipped')
@@ -241,10 +257,11 @@ async function main(){
    preimageBundleManifestSha256:checked.preimageBundleManifestSha256,
    receiptPathAclSha256:checked.receiptPathAclSha256,
    preimageBundleFiles:checked.preimageBundleFiles,sourceFileHashes,
-   installedModuleCount:16,expectedNewModules:[],newModulePresent:false,aclWrites:0,
+   installedModuleCount:16,expectedNewModules:checked.expectedNewModules,newModulePresent:false,aclWrites:0,
+   externalRuntimeManifestPins:checked.externalRuntimeManifestPins,
    executionAuthorized:false,installationAuthorized:false
   };
-  body=[marker,'Independent operational Runner 16-module refresh preflight — READ ONLY',
+  body=[marker,'Independent operational Runner 16-to-19 CAS preflight — READ ONLY',
    'This receipt grants no install or Writer authorization.','```json',JSON.stringify(safe,null,2),'```'].join(String.fromCharCode(10));
  }else{
   safe={schema:'ZGMINI_INDEPENDENT_CAS_REFRESH_PREFLIGHT_V1',

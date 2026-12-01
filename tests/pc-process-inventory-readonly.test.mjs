@@ -19,7 +19,7 @@ import {safeRuntimeSignals} from '../tools/automation-status.mjs';
 import {inspectCiControllerBReceiverReadOnly,inspectCiControllerBPolicyCasReadonly} from '../tools/pc-process-inventory-readonly.mjs';
 import assert from 'node:assert/strict';
 import {classifyInstalledReconciliationProof,main as maintenanceRecoveryMain} from '../tools/maintenance-recovery.mjs';
-import {authenticateProcess,collect,sanitizeProbe,sanitizeMaintenanceStatus,project2960MaintenanceStatus,project3409MaintenanceStatus,compact3409ProcessResult,projectEr1PostcheckLinkReadonly,assess3409OriginalLeaseLineage,project3516MaintenanceStatus,compact3516ProcessResult,assess3516OriginalLeaseLineage,project4938MaintenanceStatus,compact4938ProcessResult,assess4938OriginalLeaseLineage,project3409PauseWindows,compare2960ProtectedBaseline,classify2960ProtectionDifference,assess2960OriginalLeaseLineage,compact2960ProcessResult,projectD05WriterCheckpoint,compactD05WriterResult,inspectD05PrivateFinalReceiptReadonly,classify996LeaseCorrelation,inspect996LeaseCorrelation,classify1501LeaseCorrelation,inspect1501LeaseCorrelation,classify1501RecoveryCheckpoint,classify1841RecoveryCheckpoint,summarize2094StageStatus,inspect2094StageReadonly,project2505RecoveryReadonly,inspect2505RecoveryReadonly,inspect2505RecoveryByteProof,project2505WriterSourceOnlyDelta,inspect1841LeaseCorrelation,inspectW052821RecoveryCasReadonly,inspectW052821CheckoutReadonly,classifyW052821OwnerPidChronology,sanitizeW05OperatorTopologyProbe,collectW05OperatorTopology,w05OperatorTopologyText,projectObservedProviderHosts,classify1501BacklogBytes,inspect1501BacklogReadonly,sanitizeRuntimeSignals,sanitizeDedicatedRunnerEvidence,projectTargetEndpointStatus,serializeProcessResult,toText,projectMaintenanceReceiverReadonly,SCHEMA,TITLE,ROLE_OPERATION}
+import {authenticateProcess,collect,sanitizeProbe,sanitizeMaintenanceStatus,project2960MaintenanceStatus,project3409MaintenanceStatus,compact3409ProcessResult,projectEr1PostcheckLinkReadonly,assess3409OriginalLeaseLineage,project3516MaintenanceStatus,compact3516ProcessResult,assess3516OriginalLeaseLineage,project4938MaintenanceStatus,compact4938ProcessResult,assess4938OriginalLeaseLineage,project3409PauseWindows,compare2960ProtectedBaseline,classify2960ProtectionDifference,assess2960OriginalLeaseLineage,compact2960ProcessResult,projectD05WriterCheckpoint,compactD05WriterResult,inspectD05PrivateFinalReceiptReadonly,classify996LeaseCorrelation,inspect996LeaseCorrelation,classify1501LeaseCorrelation,inspect1501LeaseCorrelation,classify1501RecoveryCheckpoint,classify1841RecoveryCheckpoint,summarize2094StageStatus,inspect2094StageReadonly,collect2094HistoricalStageReadonly,project2505RecoveryReadonly,inspect2505RecoveryReadonly,inspect2505RecoveryByteProof,collect2505HistoricalRecoveryReadonly,project2505WriterSourceOnlyDelta,inspect1841LeaseCorrelation,inspectW052821RecoveryCasReadonly,inspectW052821CheckoutReadonly,collectW052821RecoveryReadonly,classifyW052821OwnerPidChronology,sanitizeW05OperatorTopologyProbe,collectW05OperatorTopology,w05OperatorTopologyText,projectObservedProviderHosts,classify1501BacklogBytes,inspect1501BacklogReadonly,sanitizeRuntimeSignals,sanitizeDedicatedRunnerEvidence,projectTargetEndpointStatus,serializeProcessResult,toText,projectMaintenanceReceiverReadonly,SCHEMA,TITLE,ROLE_OPERATION}
  from '../tools/pc-process-inventory-readonly.mjs';
 import {inspect3160RecoveryCasReadonly} from '../tools/pc-process-inventory-readonly.mjs';
 import {inspect3160RollbackPreflightReadonly} from '../tools/pc-process-inventory-readonly.mjs';
@@ -707,6 +707,17 @@ test('fixed 1501 operation never follows user-controlled path or mutates files',
  assert.equal(q.operationalWrites,0);
  assert.equal(Object.hasOwn(q,'ledger996Matched'),false);
 });
+test('1501 backlog reuses already-observed lease correlation instead of rereading it',()=>{
+ let correlationCalls=0,reads=0;
+ const result=inspect1501BacklogReadonly({
+  correlation:()=>{correlationCalls++;return {status:'STATE_UNKNOWN'};},
+  correlationResult:{status:'STATE_UNKNOWN'},
+  stat:()=>{reads++;throw Error('should not stat without a correlated owner');},
+  read:()=>{reads++;throw Error('should not read without a correlated owner');}
+ });
+ assert.equal(result.code,'C1501_BACKLOG_OWNER_UNVERIFIED');
+ assert.equal(correlationCalls,0);assert.equal(reads,0);
+});
 test('1501 recovery checkpoint preserves phase and PID existence without claiming safe release',()=>{
  const x=pinned996();
  x.first.ledger=Buffer.from(JSON.stringify({
@@ -1148,6 +1159,16 @@ function stage2094Fixture(){
    lease:{directory:'ABSENT',ownerFile:'ABSENT',recoveryMarker:'ABSENT',
     ownerMarkerMatch:null,privateOwner:'NO_EXPORT'}}};
 }
+test('C2094 historical stage evidence is collected only through explicit collector',()=>{
+ let calls=0;
+ const observed={status:'READ_ONLY_OBSERVED',code:'C2094_PINNED_ARTIFACTS_OBSERVED'};
+ const result=collect2094HistoricalStageReadonly(()=>{calls++;return observed;});
+ assert.equal(calls,1);assert.equal(result.status,'PASS');
+ assert.equal(result.c2094StageEvidence,observed);
+ assert.equal(result.operationalWrites,0);assert.equal(result.providerCalls,0);assert.equal(result.d1Writes,0);
+ const unknown=collect2094HistoricalStageReadonly(()=>({status:'STATE_UNKNOWN',code:'UNKNOWN'}));
+ assert.equal(unknown.status,'STATE_UNKNOWN');
+});
 test('C2094 fixed A scope reports actual stage metadata but NEVER approves recovery',()=>{
  const j=stage2094Fixture(),r=summarize2094StageStatus(j);
  assert.equal(r.status,'READ_ONLY_OBSERVED');
@@ -1280,6 +1301,27 @@ function c2505Fixture(){
     recoveryMarker:'PRESENT',ownerMarkerMatch:true,
     nonce:'secret-do-not-publish'}}};
 }
+test('C2505 deep historical evidence runs only through its explicit collector',()=>{
+ let checkpointCalls=0,proofCalls=0;
+ const result=collect2505HistoricalRecoveryReadonly({
+  checkpoint:()=>{checkpointCalls++;return {status:'READ_ONLY_OBSERVED'};},
+  byteProof:()=>{proofCalls++;return {status:'READ_ONLY_OBSERVED'};}
+ });
+ assert.equal(checkpointCalls,1);
+ assert.equal(proofCalls,1);
+ assert.equal(result.status,'READ_ONLY_OBSERVED');
+ assert.equal(result.code,'C2505_HISTORICAL_EVIDENCE_OBSERVED');
+ assert.equal(result.operationalWrites,0);
+ assert.equal(result.providerCalls,0);
+ assert.equal(result.d1Writes,0);
+ const incomplete=collect2505HistoricalRecoveryReadonly({
+  checkpoint:()=>({status:'READ_ONLY_OBSERVED'}),
+  byteProof:()=>({status:'STATE_UNKNOWN'})
+ });
+ assert.equal(incomplete.status,'STATE_UNKNOWN');
+ assert.equal(incomplete.code,'C2505_HISTORICAL_EVIDENCE_INCOMPLETE');
+});
+
 test('C2505 exact fixed recovery read is bounded and cannot authorize lease release',()=>{
  const result=inspect2505RecoveryReadonly(()=>c2505Fixture());
  assert.equal(result.status,'READ_ONLY_OBSERVED');
@@ -1474,6 +1516,7 @@ test('W05 #2821 fixed read-only CAS observes stable original bytes without claim
    'snapshotHostSha256','protectionSha256'])
    assert.match(observed.digests[key],/^[a-f0-9]{64}$/);
   assert.equal(observed.recoveryEligible,false);
+  assert.equal(Object.hasOwn(observed,'checkoutCode'),false);
   assert.equal(observed.operationalWrites,0);
   assert.equal(JSON.stringify(observed).includes(owner.nonce),false);
   write(path.join(maintenanceRoot,'ledger',id+'.json'),JSON.stringify({...ledger,issueNumber:999}));
@@ -1487,6 +1530,30 @@ test('W05 #2821 fixed read-only CAS observes stable original bytes without claim
  }finally{fs.rmSync(root,{recursive:true,force:true});}
 });
 
+
+test('W05 #2821 historical recovery and checkout evidence is explicit opt-in',()=>{
+ const e=event('operating'),raw=JSON.parse(e.issue.body);
+ const make=(role,probe,extra={})=>{const x=event(role);return {...x,issue:{...x.issue,
+  body:JSON.stringify({...raw,role,probe,...extra})}};};
+ const request=make('operating','w05-2821-recovery-cas-readonly');
+ assert.equal(authenticateProcess(request,env,'operating').w052821RecoveryCas,true);
+ assert.throws(()=>authenticateProcess(make('handoff','w05-2821-recovery-cas-readonly'),env,'handoff'));
+ for(const extra of [{path:'E:/other'},{command:'cmd.exe'},
+  {probe:'w05-2821-recovery-cas-readonly;taskkill'}])
+  assert.throws(()=>authenticateProcess(make('operating','w05-2821-recovery-cas-readonly',extra),env,'operating'));
+});
+test('W05 #2821 collector invokes historical CAS and checkout once only on opt-in',()=>{
+ let recoveryCalls=0,checkoutCalls=0;
+ const result=collectW052821RecoveryReadonly({
+  recovery:()=>{recoveryCalls++;return {status:'READ_ONLY_OBSERVED',code:'W05_2821_FIXED_RECOVERY_CAS'};},
+  checkout:()=>{checkoutCalls++;return 'W05_CHECKOUT_BYTES_VERIFIED';}
+ });
+ assert.equal(recoveryCalls,1);assert.equal(checkoutCalls,1);
+ assert.equal(result.status,'PASS');assert.equal(result.checkoutStatus,'PASS');
+ assert.equal(result.operationalWrites,0);assert.equal(result.providerCalls,0);assert.equal(result.d1Writes,0);
+ const unknown=collectW052821RecoveryReadonly({recovery:()=>({status:'STATE_UNKNOWN',code:'UNKNOWN'}),checkout:()=> 'W05_APPROVAL_MISSING'});
+ assert.equal(unknown.status,'STATE_UNKNOWN');assert.equal(unknown.checkoutStatus,'STATE_UNKNOWN');
+});
 
 test('W05 #2821 rollback local checkout is read-only and checks pinned 5 files',()=>{
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'w05-checkout-'));
@@ -4028,4 +4095,103 @@ test('#4834 probe is fixed operating-only scope and rejects caller-selected path
   assert.throws(()=>authenticateProcess({...e,issue:{...e.issue,
    body:JSON.stringify({...raw,probe:'p4-core-status-first-fail-readonly',...extra})}},env,'operating'));
  }
+});
+
+test('shared recovery snapshot reads common evidence twice and skips inactive lease',async()=>{
+ const {collectSharedRecoverySnapshot}=await import('../tools/pc-process-inventory-readonly.mjs');
+ let reads=0,locks=0;
+ const inactive=collectSharedRecoverySnapshot({lock:()=>{locks++;return {held:false};},read:()=>{reads++;throw Error('unexpected');}});
+ assert.equal(reads,0);assert.equal(locks,1);
+ assert.equal(inactive.c996LeaseCorrelation.status,'STATE_UNKNOWN');
+ const bytes=Buffer.from('{}');
+ const result=collectSharedRecoverySnapshot({
+  lock:()=>{locks++;return {held:true,recoveryRequired:true,ownerPid:1};},
+  stat:()=>({isFile:()=>true,isSymbolicLink:()=>false,size:bytes.length}),
+  read:()=>{reads++;return Buffer.from(bytes);}
+ });
+ assert.equal(reads,10);assert.equal(locks,3);
+ for(const row of Object.values(result))assert.equal(row.status,'STATE_UNKNOWN');
+});
+test('shared recovery snapshot rejects changed common bytes',async()=>{
+ const {collectSharedRecoverySnapshot}=await import('../tools/pc-process-inventory-readonly.mjs');
+ let n=0;
+ const result=collectSharedRecoverySnapshot({
+  lock:()=>({held:true,recoveryRequired:true,ownerPid:1}),
+  stat:()=>({isFile:()=>true,isSymbolicLink:()=>false,size:1}),
+  read:()=>Buffer.from(String(Math.floor(n++/5)))
+ });
+ for(const row of Object.values(result))assert.equal(row.unchangedAcrossReads,false);
+});
+
+test('shared recovery preserves legacy inactive and missing-file responses',async()=>{
+ const m=await import('../tools/pc-process-inventory-readonly.mjs');
+ for(const active of [false,true]){
+  const deps={lock:()=>({held:active,recoveryRequired:active,ownerPid:1}),stat:()=>{throw Object.assign(Error('missing'),{code:'ENOENT'});}};
+  const actual=m.collectSharedRecoverySnapshot(deps);
+  assert.deepEqual(actual.c996LeaseCorrelation,m.inspect996LeaseCorrelation(deps));
+  assert.deepEqual(actual.c1501LeaseCorrelation,m.inspect1501LeaseCorrelation(deps));
+  assert.deepEqual(actual.c1841RecoveryCheckpoint,m.inspect1841LeaseCorrelation(deps));
+ }
+});
+
+test('full maintenance remote status is explicit and operating-only',()=>{
+ const e=event();const raw=JSON.parse(e.issue.body);raw.probe='maintenance-full-status-readonly';e.issue.body=JSON.stringify(raw);
+ assert.equal(authenticateProcess(e,env,'operating').maintenanceFullStatus,true);
+ assert.equal(authenticateProcess(event(),env,'operating').maintenanceFullStatus,undefined);
+});
+
+test('W03 financial evidence requires an explicit operating inventory probe',()=>{
+ const e=event('operating');const raw=JSON.parse(e.issue.body);raw.probe='w03-paid-private-readonly';e.issue.body=JSON.stringify(raw);
+ assert.equal(authenticateProcess(e,env,'operating').w03PaidPrivateReadonly,true);
+ assert.equal(authenticateProcess(event('operating'),env,'operating').w03PaidPrivateReadonly,undefined);
+ const h=event('handoff');const hr=JSON.parse(h.issue.body);hr.probe=raw.probe;h.issue.body=JSON.stringify(hr);
+ assert.throws(()=>authenticateProcess(h,env,'handoff'),/REQUEST_SCOPE_INVALID/);
+});
+
+test('HTTP32 checkpoint evidence is explicit and operating-only',()=>{
+ const e=event('operating');const raw=JSON.parse(e.issue.body);raw.probe='http32-two-host-checkpoints-readonly';e.issue.body=JSON.stringify(raw);
+ assert.equal(authenticateProcess(e,env,'operating').http32CheckpointsReadonly,true);
+ assert.equal(authenticateProcess(event('operating'),env,'operating').http32CheckpointsReadonly,undefined);
+ const h=event('handoff');const hr=JSON.parse(h.issue.body);hr.probe=raw.probe;h.issue.body=JSON.stringify(hr);
+ assert.throws(()=>authenticateProcess(h,env,'handoff'),/REQUEST_SCOPE_INVALID/);
+});
+
+test('MarketParquet task inspection is explicit and operating-only',()=>{
+ const e=event('operating');const raw=JSON.parse(e.issue.body);raw.probe='marketparquet-task-source-readonly';e.issue.body=JSON.stringify(raw);
+ assert.equal(authenticateProcess(e,env,'operating').marketTaskReadonly,true);
+ assert.equal(authenticateProcess(event('operating'),env,'operating').marketTaskReadonly,undefined);
+ const h=event('handoff');const hr=JSON.parse(h.issue.body);hr.probe=raw.probe;h.issue.body=JSON.stringify(hr);
+ assert.throws(()=>authenticateProcess(h,env,'handoff'),/REQUEST_SCOPE_INVALID/);
+});
+
+ test('HTTP provider status is explicit and operating-only',()=>{
+ const e=event('operating');const raw=JSON.parse(e.issue.body);raw.probe='http-provider-status-readonly';e.issue.body=JSON.stringify(raw);
+ assert.equal(authenticateProcess(e,env,'operating').httpProviderStatusReadonly,true);
+ assert.equal(authenticateProcess(event('operating'),env,'operating').httpProviderStatusReadonly,undefined);
+ const h=event('handoff');const hr=JSON.parse(h.issue.body);hr.probe=raw.probe;h.issue.body=JSON.stringify(hr);
+ assert.throws(()=>authenticateProcess(h,env,'handoff'),/REQUEST_SCOPE_INVALID/);
+ });
+
+test('historical backlog probe is explicit and operating-only',()=>{
+ const e=event('operating');const raw=JSON.parse(e.issue.body);raw.probe='c1501-backlog-readonly';e.issue.body=JSON.stringify(raw);
+ assert.equal(authenticateProcess(e,env,'operating').c1501BacklogReadonly,true);
+ assert.equal(authenticateProcess(event('operating'),env,'operating').c1501BacklogReadonly,undefined);
+ const h=event('handoff');const hr=JSON.parse(h.issue.body);hr.probe=raw.probe;h.issue.body=JSON.stringify(hr);
+ assert.throws(()=>authenticateProcess(h,env,'handoff'),/REQUEST_SCOPE_INVALID/);
+});
+
+test('Controller B receiver readback is explicit and operating-only',()=>{
+ const e=event('operating');const raw=JSON.parse(e.issue.body);raw.probe='ci-controller-b-receiver-readonly';e.issue.body=JSON.stringify(raw);
+ assert.equal(authenticateProcess(e,env,'operating').ciControllerBReceiverReadonly,true);
+ assert.equal(authenticateProcess(event('operating'),env,'operating').ciControllerBReceiverReadonly,undefined);
+ const h=event('handoff');const hr=JSON.parse(h.issue.body);hr.probe=raw.probe;h.issue.body=JSON.stringify(hr);
+ assert.throws(()=>authenticateProcess(h,env,'handoff'),/REQUEST_SCOPE_INVALID/);
+});
+
+test('historical recovery snapshot is explicit and operating-only',()=>{
+ const e=event('operating');const raw=JSON.parse(e.issue.body);raw.probe='historical-recovery-snapshot-readonly';e.issue.body=JSON.stringify(raw);
+ assert.equal(authenticateProcess(e,env,'operating').historicalRecoverySnapshotReadonly,true);
+ assert.equal(authenticateProcess(event('operating'),env,'operating').historicalRecoverySnapshotReadonly,undefined);
+ const h=event('handoff');const hr=JSON.parse(h.issue.body);hr.probe=raw.probe;h.issue.body=JSON.stringify(hr);
+ assert.throws(()=>authenticateProcess(h,env,'handoff'));
 });

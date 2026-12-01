@@ -1,13 +1,80 @@
 name: ZGMINI Independent CAS 16-Module Refresh Preflight (Read-only)
 on:
   issues:
-    types: [opened]
+    types: [opened, edited]
 permissions:
   contents: read
 jobs:
+  acknowledge-independent-cas:
+    if: >-
+      github.repository == 'ansqhd5774-Choi/zgmini-pc-control' &&
+      github.event.repository.id == 1442936296 &&
+      github.event.repository.private == false &&
+      github.event.repository.owner.id == 327938088 &&
+      (github.event.action == 'opened' || github.event.action == 'edited') &&
+      github.actor == 'ansqhd5774-Choi' &&
+      github.actor_id == '327938088' &&
+      github.event.sender.login == 'ansqhd5774-Choi' &&
+      github.event.sender.id == 327938088 &&
+      github.event.issue.user.login == 'ansqhd5774-Choi' &&
+      github.event.issue.user.id == 327938088 &&
+      github.event.issue.title == 'pc-independent-cas-readonly' &&
+      github.event.issue.pull_request == null
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    permissions:
+      issues: write
+    concurrency:
+      group: independent-cas-ack-${{ github.event.issue.number }}
+      cancel-in-progress: false
+    steps:
+      - name: Acknowledge authenticated request without claiming execution
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const e=JSON.parse(fs.readFileSync(process.env.GITHUB_EVENT_PATH,'utf8'));
+          const i=e.issue;
+          const invalid=()=>{throw Error('ACK_EVENT_INVALID');};
+          if(!['opened','edited'].includes(e.action)||e.repository?.id!==1442936296||
+             e.repository?.full_name!=='ansqhd5774-Choi/zgmini-pc-control'||
+             e.repository?.private!==false||e.repository?.owner?.id!==327938088||
+             e.sender?.id!==327938088||e.sender?.login!=='ansqhd5774-Choi'||
+             i?.user?.id!==327938088||i?.user?.login!=='ansqhd5774-Choi'||
+             i?.title!=='pc-independent-cas-readonly'||i.pull_request!=null||
+             !Number.isSafeInteger(i.number)||i.number<1||typeof i.body!=='string'||i.body.length>2048)invalid();
+          let q;try{q=JSON.parse(i.body);}catch{invalid();}
+          const keys=q&&typeof q==='object'&&!Array.isArray(q)?Object.keys(q).sort().join(','):'';
+          if(keys!=='expectedManifestSha256,operation,requestId,schema'||
+             q.schema!=='ZGMINI_INDEPENDENT_CAS_REQUEST_V1'||
+             !['operating-policy-cas-readonly','controller-b-policy-readonly','writer-install-preimage-readonly','writer-bundle-refresh-preimage-readonly'].includes(q.operation)||
+             !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(q.requestId??'')||
+             !/^[a-f0-9]{64}$/.test(q.expectedManifestSha256??''))invalid();
+          const marker='<!-- independent-cas-ack:'+q.requestId+' -->';
+          const url='https://api.github.com/repos/ansqhd5774-Choi/zgmini-pc-control/issues/'+i.number+'/comments';
+          const headers={Authorization:'Bearer '+process.env.GH_TOKEN,Accept:'application/vnd.github+json','Content-Type':'application/json'};
+          const existing=async()=>{
+            for(let page=1;page<=10;page++){
+              const r=await fetch(url+'?per_page=100&page='+page,{headers,signal:AbortSignal.timeout(10000)});
+              if(!r.ok)throw Error('ACK_LOOKUP_FAILED');
+              const a=await r.json();
+              if(a.some(c=>c.user?.login==='github-actions[bot]'&&c.body?.includes(marker)))return true;
+              if(a.length<100)return false;
+            }
+            throw Error('ACK_LOOKUP_LIMIT');
+          };
+          if(!(await existing())){
+            const body=marker+'\nGitHub request received. Watchdog execution and admission are not yet verified. executionAuthorized=false. This is not a terminal receipt.';
+            try{
+              const r=await fetch(url,{method:'POST',headers,body:JSON.stringify({body}),signal:AbortSignal.timeout(10000)});
+              if(!r.ok)throw Error('ACK_POST_FAILED');
+            }catch(err){if(!(await existing()))throw err;}
+          }
+          NODE
   refresh-preimage-readonly:
     concurrency:
-      group: zgmini-independent-cas-refresh-preflight
+      group: zgmini-independent-cas-refresh-preflight-${{ github.event.issue.number }}
       cancel-in-progress: false
     outputs:
       preflight_json: ${{ steps.export.outputs.preflight_json }}
@@ -31,7 +98,7 @@ jobs:
       github.event.issue.pull_request == null &&
       contains(github.event.issue.labels.*.name, 'pc-maintenance') &&
       github.run_attempt == 1
-    runs-on: [self-hosted, Windows, X64, zgmini-pc-control, zgmini-seat-06]
+    runs-on: [self-hosted, Windows, X64, zgmini-pc-control]
     timeout-minutes: 5
     defaults:
       run:
@@ -46,20 +113,9 @@ jobs:
           path: refresh-preflight-source
           fetch-depth: 1
           persist-credentials: false
-      - name: Verify exact single operating PC before any local diagnostic
-        id: operating-seat
-        if: steps.checkout.outcome == 'success'
-        env:
-          ZGMINI_JOB_RUNNER: ${{ runner.name }}
-        shell: powershell
-        run: |
-          $actualHost = [Environment]::MachineName.ToUpperInvariant()
-          if ($actualHost -ne 'PC' -or $env:ZGMINI_JOB_RUNNER -ne 'zgmini-pc-06') {
-            throw 'SINGLE_PC_IDENTITY_STOP'
-          }
       - name: Read exact 16-module, INSTALL, Watchdog and ACL preimage
         id: preflight-refresh
-        if: steps.checkout.outcome == 'success' && steps.operating-seat.outcome == 'success' && contains(github.event.issue.body, 'writer-bundle-refresh-preimage-readonly')
+        if: steps.checkout.outcome == 'success' && contains(github.event.issue.body, 'writer-bundle-refresh-preimage-readonly')
         env:
           GITHUB_EVENT_ACTION: ${{ github.event.action }}
         run: >-
@@ -69,7 +125,7 @@ jobs:
           > "%RUNNER_TEMP%\independent-cas-refresh-preflight.json"
       - name: Observe installed Controller, Writer A, Lease and transition markers without mutation
         id: preflight-observe
-        if: steps.checkout.outcome == 'success' && steps.operating-seat.outcome == 'success' && contains(github.event.issue.body, 'independent-cas-read-only-observation')
+        if: steps.checkout.outcome == 'success' && contains(github.event.issue.body, 'independent-cas-read-only-observation')
         env:
           GITHUB_EVENT_ACTION: ${{ github.event.action }}
         run: >-
@@ -87,7 +143,23 @@ jobs:
           "const fs=require('node:fs'),path=require('node:path');const p=path.join(process.env.RUNNER_TEMP,'independent-cas-refresh-preflight.json');let v={status:'BLOCKED',code:'PREFLIGHT_RESULT_MISSING'};try{const x=JSON.parse(fs.readFileSync(p,'utf8'));if(process.env.PREFLIGHT_STEP_OUTCOME==='success'&&x.status==='UPGRADE_PREPARED')v=x;else if(process.env.PREFLIGHT_STEP_OUTCOME==='success'&&x.schema==='ZGMINI_INDEPENDENT_CAS_READ_ONLY_OBSERVATION_V1'&&['COMPLETE','INCOMPLETE'].includes(x.status))v=x;else if(x.status==='BLOCKED'&&/^[A-Z0-9_]{1,80}$/.test(x.code||'')){const allow=['PAUSE','GUARDIAN_STOP','DRAIN','CONTROLLER_INSTALL_LEASE','RECOVERY_REQUIRED','MAINTENANCE_RECOVERY_REQUIRED','HANDOFF_RECEIVER_PROBE_GUARD'];const a=Array.isArray(x.activeMarkers)&&x.activeMarkers.length<=7&&new Set(x.activeMarkers).size===x.activeMarkers.length&&x.activeMarkers.every(k=>allow.includes(k))?x.activeMarkers:undefined;const c=x.controllerInstallLease;const safeLease=c&&['HELD','OWNER_UNVERIFIED','UNVERIFIED'].includes(c.state)&&['ALIVE','DEAD','UNKNOWN'].includes(c.ownerProcess)&&['PRESENT','ABSENT','UNKNOWN'].includes(c.recoveryMarker)?c:undefined;v={status:'BLOCKED',code:x.code,...(a?{activeMarkers:a}:{}),...(safeLease?{controllerInstallLease:safeLease}:{})};}else v={status:'BLOCKED',code:'PREFLIGHT_FAILED'};}catch{}const b=Buffer.from(JSON.stringify(v));if(b.length>65536)process.exit(21);fs.appendFileSync(process.env.GITHUB_OUTPUT,'preflight_json='+b.toString('base64')+String.fromCharCode(10));"
   deliver-readonly-receipt:
     needs: refresh-preimage-readonly
-    if: always() && needs.refresh-preimage-readonly.result != 'skipped'
+    if: >-
+      always() &&
+      github.repository == 'ansqhd5774-Choi/zgmini-pc-control' &&
+      github.event.repository.private == false &&
+      github.event.repository.id == 1442936296 &&
+      github.event.repository.owner.id == 327938088 &&
+      github.event.action == 'opened' &&
+      github.actor == 'ansqhd5774-Choi' &&
+      github.actor_id == '327938088' &&
+      github.event.sender.login == 'ansqhd5774-Choi' &&
+      github.event.sender.id == 327938088 &&
+      github.event.issue.user.login == 'ansqhd5774-Choi' &&
+      github.event.issue.user.id == 327938088 &&
+      github.event.issue.title == 'pc-independent-cas-refresh-preimage' &&
+      github.event.issue.pull_request == null &&
+      contains(github.event.issue.labels.*.name, 'pc-maintenance') &&
+      github.run_attempt == 1
     runs-on: ubuntu-24.04
     timeout-minutes: 3
     permissions:

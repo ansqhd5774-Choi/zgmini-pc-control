@@ -12,6 +12,7 @@ test('every transitive local runtime import is verified before import',()=>{
    visit(path.posix.normalize(path.posix.join(path.posix.dirname(rel),match[1])));
  }
  visit('tools/independent-cas-watchdog-runtime.mjs');
- assert.deepEqual([...seen].sort(),[...independentCasFiles].sort());
+ assert.ok([...seen].every(file=>independentCasFiles.includes(file)),
+  'every statically reachable local import must be pinned; extra pinned modules may be dynamically loaded or independently installed');
  assert.deepEqual(independentCasBundleFiles,independentCasFiles);
 });

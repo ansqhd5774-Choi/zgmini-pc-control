@@ -1,3 +1,4 @@
+import {inspectProcessInventoryReadonly,inspectServiceTaskInventoryReadonly} from './process-inventory-readonly.mjs';
 import {inspectPolicyCas} from './policy-cas-readonly.mjs';
 import {inspectS64069ReconciliationReadonly} from './s6-journal-readonly.mjs';
 import fs from 'node:fs';import path from 'node:path';import os from 'node:os';import {execFileSync,spawn,spawnSync} from 'node:child_process';import {TextDecoder} from 'node:util';import {need,digest,writeJson} from './common.mjs';
@@ -321,6 +322,8 @@ export function readCore(dataRoot,{queryTask,retiredTaskEvidence=nativeRetiredIr
 export function nativeTaskXml(task){return execFileSync(path.join(process.env.SystemRoot||'C:/Windows','System32','schtasks.exe'),['/Query','/TN',task,'/XML'],{windowsHide:true,timeout:12000,maxBuffer:262144});}
 export async function runOperation(request,context){
  const {workspace,dataRoot,policy,host,queryTask=nativeTaskXml,retiredTaskEvidence=nativeRetiredIranEvidence}=context;
+ if(request.operation==='process-inventory-readonly')return inspectProcessInventoryReadonly(context.processInventoryOptions??{});
+ if(request.operation==='process-service-task-inventory-readonly')return inspectServiceTaskInventoryReadonly(context.processInventoryOptions??{});
  if(request.operation==='controller-operating-audit-readonly')return inspectControllerOperatingAuditReadonly();
  if(request.operation==='ci-controller-b-policy-cas-readonly')return inspectPolicyCas();
  if(request.operation==='controller-s6-4069-journal-readonly')return inspectS64069ReconciliationReadonly();
@@ -379,7 +382,7 @@ export async function runOperation(request,context){
   let coreTaskXml=null,sourceTrace=null,protectedStateSha256=null;
   try{coreTaskXml=queryTask('ZGMINI-PC-Local-Core');}catch{}
   if(coreTaskXml)try{sourceTrace=inspectPcSource({dataRoot,coreTaskXml});}catch{}
-  try{protectedStateSha256=digest(JSON.stringify(protectedState(dataRoot,{queryTask,retiredTaskEvidence})));}catch{}
+  try{protectedStateSha256=digest(JSON.stringify(protectedState(dataRoot,{queryTask:task=>task==='ZGMINI-PC-Local-Core'&&coreTaskXml!==null?coreTaskXml:queryTask(task)})));}catch{}
   return inspectR17PostCancel(dataRoot,{coreTaskXml,sourceTrace,patchText:R17_PATCH_TEXT,protectedStateSha256});
  }
  if(request.operation==='us-breadth-r17-preflight')return inspectR17Windows();
@@ -692,4 +695,39 @@ async function runApprovedShadowReadOnly({request,host,dataRoot,
  return {...outcome,actualExecutionSha:bundle.sourceSha,
   requestedSourceSha:request.sourceSha,candidateExecuted:true,
   approvedFileCount:bundle.verifiedFileCount};
+}
+
+// Controller-only asynchronous probes; retain synchronous installer APIs.
+function schedulerProbeAsync(args,{timeout,maxBuffer}){
+ return new Promise(resolve=>{
+  const child=spawn(path.join(process.env.SystemRoot||'C:/Windows','System32','schtasks.exe'),args,{windowsHide:true,stdio:['ignore','pipe','pipe']});
+  const chunks=[],stderrChunks=[];let size=0,stderrSize=0,error;
+  const stop=reason=>{error??=new Error(reason);try{child.kill();}catch{}};
+  const timer=setTimeout(()=>stop('SCHTASKS_TIMEOUT'),timeout);
+  child.stdout.on('data',chunk=>{size+=chunk.length;if(size>maxBuffer)stop('SCHTASKS_MAX_BUFFER');else chunks.push(chunk);});
+  child.stderr.on('data',chunk=>{stderrSize+=chunk.length;if(stderrSize>maxBuffer)stop('SCHTASKS_MAX_BUFFER');else stderrChunks.push(chunk);});
+  child.on('error',e=>{error=e;});
+  child.once('close',(status,signal)=>{clearTimeout(timer);resolve({status,signal,error,stdout:Buffer.concat(chunks),stderr:Buffer.concat(stderrChunks)});});
+ });
+}
+export async function nativeTaskXmlAsync(task){
+ const r=await schedulerProbeAsync(['/Query','/TN',task,'/XML'],{timeout:12000,maxBuffer:262144});
+ if(r.error||r.signal||r.status!==0)throw r.error??new Error('SCHTASKS_QUERY_FAILED');
+ return r.stdout;
+}
+export async function nativeRetiredIranEvidenceAsync(probe=schedulerProbeAsync){
+ const opt={timeout:15000,maxBuffer:4000000};
+ const exact=await probe(['/Query','/TN',retiredIranTask,'/XML'],opt);
+ // Inventory cannot change the outcome when exact lookup is active or uncertain.
+ if(!exact||exact.error||exact.signal||exact.status!==1||!taskNotFound(decodeTaskOutput(exact.stderr??Buffer.alloc(0))))
+  return attestRetiredIranAbsence({exact});
+ return attestRetiredIranAbsence({exact,inventory:await probe(['/Query','/FO','CSV','/NH'],opt)});
+}
+export async function protectedStateAsync(dataRoot,{queryTask,includeWriterFiles=true,tasks=activeTasks}={}){
+ const output=protectedState(dataRoot,{includeWriterFiles,tasks});
+ if(queryTask)for(const task of tasks){
+  need(activeTasks.includes(task),'PROTECTED_TASK_SCOPE_NOT_ALLOWED');
+  output.tasks[task]=digest(await queryTask(task));
+ }
+ return output;
 }
