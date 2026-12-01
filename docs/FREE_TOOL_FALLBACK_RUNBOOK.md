@@ -1,0 +1,71 @@
+# 유료 도구 미사용 시 무료 대체 실행 절차 — 2026-12-01
+
+## 목적과 원칙
+
+유료 플러그인·유료 브라우저·구독형/크레딧 과금 도구 없이 ZGMINI 개발·진단·운영을 계속하기 위한 절차다.
+
+- 무료 체험·기존 구독·보유 크레딧도 유료 기능 사용 예외가 아니다.
+- 새 유료 서비스, 외부 계정, hosted Runner, Workflow, 예약/폴링, 중계기, 서비스 계정을 대체 수단으로 신설하지 않는다.
+- 기존 연결·설치·검증된 무료 경로와 유효한 성공 증거를 우선 재사용한다.
+- 대체 경로가 없으면 해당 단계만 `AUTOMATION_BLOCKED` 또는 `BLOCKED`로 기록한다. 독립적인 분석·코드 수정·로컬 테스트·문서 작업은 계속한다.
+- 기존 승인 효과, A/B/C 범위, 고정 allowlist, Owner 인증, CAS, 단회 Claim, 백업·복구, 비밀정보 보호를 우회하지 않는다. 이 문서는 새 실행 권한을 부여하지 않는다.
+
+## 업무별 무료 대체 경로
+
+| 업무 | 1차 무료 경로 | 실패 시 대체 | 완료 증거 / 한계 |
+|---|---|---|---|
+| 저장소 코드·문서 읽기 | 기존 GitHub 연결 | 이미 인증된 로컬 checkout에서 정확 branch/SHA 확인. 공개 저장소는 GitHub 공식 API 또는 raw 파일 HTTPS GET으로 읽기 전용 조회 | 저장소·branch·SHA·경로. 비공개 저장소는 공개 HTTPS로 우회할 수 없음 |
+| Issue·PR 조회 | 기존 GitHub 연결 | 공개 자료만 공식 GitHub 웹/API 읽기 전용 | Issue/PR 번호, 댓글, HEAD/merge SHA |
+| Issue·PR 쓰기 | 기존 인증 GitHub 연결 | 이미 인증된 로컬 git/API 경로가 있을 때만 사용 | 원본 Issue/PR readback. 인증 쓰기 경로가 없으면 쓰기만 BLOCKED; 수정·댓글·병합을 주장하지 않음 |
+| 코드 구현·단위시험 | 기존 checkout, 고정 런타임/패키지, 저장소 테스트 | 기존 Node test/lint/검증 스크립트와 로컬 도구. 의존성 설치는 lockfile·기존 CI 절차만 사용 | 명령·테스트·종료 코드·branch/SHA. 새 유료 IDE·테스트 SaaS 금지 |
+| 소스 PR CI | 기존 GitHub Actions와 필수 검사 | 동일 SHA의 유효한 성공 결과 재사용, 영향받는 누락 검사만 기존 Workflow에서 실행 | 정확 PR HEAD Run/Job과 merge SHA. 전체 CI를 새 Gate로 만들지 않음 |
+| 운영 PC A급 읽기 | 기존 `pc-job` Issue → Actions → 고정 Controller → 운영 Runner 6개 → JSON/TXT 회수 | 기존 allowlist의 동일 효과 읽기 probe 또는 동일 범위의 유효 JSON/TXT 재사용 | 원본 Issue/Run/attempt, 실제 Runner/host, status/code, JSON/TXT. queued/CI PASS는 기능 PASS가 아님 |
+| 독립 Controller | 기존 `pc-independent` 요청과 독립 Watchdog | 기존 요청·receipt reconcile 후 신규 고유 요청만 기존 계약으로 제출 | requestId, 원본 Issue, watchdog receipt, 실제 결과. 불명확 요청을 일반 `pc-job`으로 중복 제출 금지 |
+| 승인 B급 설치/갱신 | 기존 승인 manifest와 설치된 독립 유지보수 Receiver | 승인 범위 안에서 manifest/source SHA/CAS/백업·복구와 Receiver 지원 operation 재사용 | manifest SHA, source SHA, Claim/lease, pre/postimage, 설치·사후검사. A 경로로 B 권한 우회 금지 |
+| C급 관리자·보안·시스템 효과 | 현행 C급 승인·실행 계약 | 계약이 사용자 직접 인증/실행을 요구하는 단계만 사용자 직접 처리. 독립 코드·문서·격리 테스트는 계속 | 효과별 승인과 실제 결과. 무료 대체를 이유로 C급 자동 실행/A·B 위장 금지 |
+| Cloudflare 읽기 | 운영 PC `w05-cloudflare-deployment-readonly`와 기존 Wrangler OAuth의 고정 공식 REST API GET | 유효한 JSON/TXT 재사용. 새 조회가 꼭 필요할 때만 기존 등록 경로로 고유 요청 1회 | Deployment/Version/traffic/domain 결과. 읽기를 배포/DNS/D1 쓰기로 확대 금지 |
+| 공개 기술 조사 | 공식 공급자 문서·공개 API·기본 제공 무료 웹 검색 | 공식 URL 직접 HTTPS GET 또는 저장소에 보존된 원본 자료 | 출처 URL·조회 시각·버전. 로그인/유료 자료는 확인된 공개 범위와 미확인 범위 분리 |
+| 결과 회수 | 원본 GitHub Issue 댓글 및 기존 JSON/TXT 경로 | 기존 Run/artifact/receipt 조회·재사용. 댓글 실패 시 원본 상태를 재조회한 뒤 기존 계약으로 기록 | 원본 Issue/Run/requestId와 결과 식별자/SHA. 댓글 ACK는 실행/타 대화 수신 증거가 아님 |
+
+## 표준 실행 순서
+
+1. **효과 분류:** 코드/문서, GitHub 조회·쓰기, PC A 읽기, 독립 Controller, B 설치, C급 효과, 공개 조사 중 하나로 분류한다.
+2. **기존 증거 확인:** 동일 대상·효과·SHA·시점의 Issue/Run/receipt/JSON/TXT가 있으면 재사용한다.
+3. **1차 무료 경로:** 실제 연결·권한·대상 호스트·지원 operation을 확인하고 표의 1차 경로를 사용한다.
+4. **무료 대체 경로:** 도구 가시성/연결 문제에 한해 표의 대체 경로를 선택한다. 동일 권한·대상·효과를 제공하는지 확인한다.
+5. **실패 범위 격리:** 대체 경로가 없거나 권한이 없으면 정확한 실패 단계와 코드를 기록한다. 비공개 데이터 접근을 공개 API로 우회하거나 새 인증을 만들지 않는다.
+6. **독립 작업 계속:** 막힌 운영 실행/비공개 쓰기와 무관한 분석·패치·로컬 테스트·공개 문서 조사·Issue 정리는 진행한다.
+7. **실제 결과 확인:** 코드, CI, 병합, 설치, Runtime, 저장, 게시, API/UI 완료를 서로 구분해 원본 증거로 검증한다.
+
+## 실패 상태별 조치
+
+| 상태 | 판정 | 다음 행동 |
+|---|---|---|
+| GitHub 연결 도구 일시 오류 | `AUTOMATION_BLOCKED` (연결 단계) | 공개 자료만 공식 HTTPS 읽기로 대체. 비공개 쓰기는 기존 인증 경로 복구 전까지 해당 단계만 보류 |
+| GitHub API 401/403 | `ACCESS_DENIED` 또는 `AUTOMATION_BLOCKED` | API·권한·저장소 공개 여부 구분. 토큰/권한 신규 발급이나 보호 우회 금지 |
+| Runner offline/queued | 실행 미확정 | 기존 Run/attempt·Runner/host·receipt 확인. PC 기능 실패로 단정하지 않고 독립 소스 작업 계속 |
+| 미지원 Controller operation | 실제 반환 코드(예: `OPERATION_NOT_ALLOWED`) | 설치 allowlist/지원 operation 확인. 승인된 등록·소스 개선은 진행하되 임의 shell/다른 operation 우회 금지 |
+| timeout/응답 불명 | `STATE_UNKNOWN` | 같은 requestId 재제출 금지. 기존 receipt·Issue·Run·결과를 reconcile |
+| 무료 공개 근거 부족 | `UNVERIFIED` | 입증된 범위만 보고하고 미확인 사실 추정 금지 |
+| 대체 경로 없음 | 단계별 `BLOCKED` | 차단 대상·필요 연결/권한·영향만 기록하고 독립 작업 계속 |
+
+## 금지되는 대체 방식
+
+- 다른 유료 브라우저/플러그인/크레딧 서비스로 전환
+- 인증 실패를 이유로 새 토큰·계정·외부 중계 서비스 임의 생성
+- Runner 대기를 이유로 새 hosted Runner·예약·Workflow·폴링·원격 제어 신설
+- A 읽기 경로로 B/C 쓰기, 다른 효과에 B manifest 재사용
+- 불명확한 요청을 같은 ID로 재실행하거나 일반 `pc-job`으로 중복 제출
+- 도구 연결 실패를 PC 기능 장애로 보고하거나 queued/CI/댓글만으로 운영 성공 선언
+- 대체 수단 탐색 중 운영 데이터·승인 범위·보안 설정·정상 상태 변경
+
+## 결과 보고 형식
+
+- **원래 작업:** 수행하려던 기능/효과
+- **무료 경로:** 실제 기존 도구·실행기·공식 API와 대상
+- **대체 이유:** 1차 경로의 실패 단계와 실제 코드
+- **결과:** 성공/부분 성공/BLOCKED/STATE_UNKNOWN
+- **증거:** branch/SHA, Issue/Run/requestId, JSON/TXT 또는 공식 URL
+- **남은 작업:** 막힌 단계와 계속 진행하는 독립 작업
+
+**완료 기준:** 기존 무료 경로로 실제 결과를 확인했거나, 대체 경로 부재를 정확한 단계에 한정해 기록하고 독립 작업을 계속하는 상태다. 문서 추가만으로 모든 경로가 실PC에서 성공한다고 주장하지 않는다.
