@@ -4409,3 +4409,30 @@ test('5188 verifies exact policy denial, not original operation success',()=>{
   assert.equal(project5188IndependentReceipt({...receipt,...change}).status,'STATE_UNKNOWN');
  }
 });
+
+test('5188 historical local block requires original ledger correlation and never claims policy denial',()=>{
+ const original='{"schema":"ZGMINI_PC_JOB_V1","requestId":"pc-health-c4073b12-8e56-4ca4-9d39-5f27b04e836a","chatId":"provider-health-audit-20261202","operation":"alpaca-quota-readonly","sourceRepository":"ansqhd5774-Choi/zgmini","sourceBranch":"main","sourceSha":"d08933c466732867ebd81ac1929969366beb9133"}';
+ const request=JSON.parse(original),payloadSha=createHash('sha256').update(original).digest('hex');
+ const receipt={schema:'ZGMINI_INDEPENDENT_JOB_RECEIPT_V1',issueNumber:5188,grade:'A',bodyDigest:payloadSha,
+ status:'BLOCKED',code:'ALPACA_LEDGER_ABSENT',executionRoute:'INDEPENDENT_WATCHDOG',resumeAllowed:false,
+ reportPublished:true,at:'2026-12-01T16:05:15Z'};
+ const report={schema:'ZGMINI_PC_RESULT_V1',requestId:request.requestId,chatId:request.chatId,operation:request.operation,
+ sourceRepository:request.sourceRepository,requestedSourceSha:request.sourceSha,sourceBranch:request.sourceBranch,
+ controlRepository:'ansqhd5774-Choi/zgmini-pc-control',controlSourceSha:'a'.repeat(40),
+ jobId:'run-905188-1-seat-3',status:'BLOCKED',code:receipt.code,operationalWrites:0,providerCalls:0,d1Writes:0,
+ startedAt:'2026-12-01T16:04:08Z',finishedAt:'2026-12-01T16:05:14Z',secret:'DO_NOT_RETURN'};
+ const ledger={payloadSha,report};
+ assert.equal(project5188IndependentReceipt(receipt).status,'STATE_UNKNOWN');
+ const result=project5188IndependentReceipt(receipt,ledger);
+ assert.equal(result.status,'PASS');assert.equal(result.code,'INDEPENDENT_5188_HISTORICAL_BLOCK_VERIFIED');
+ assert.equal(result.historicalClass,'LOCAL_LEDGER_ABSENT');assert.equal(result.historicalLedgerVerified,true);
+ assert.equal(result.originalStatus,'BLOCKED');assert.equal(result.policyDenialVerified,false);
+ assert.doesNotMatch(JSON.stringify(result),/DO_NOT_RETURN|ALPACA_LEDGER_ABSENT|payloadSha/);
+ for(const change of [{requestId:'other'},{jobId:'run-905187-1-seat-3'},{code:'ALPACA_CLOCK_DRIFT'},
+ {providerCalls:1},{controlSourceSha:null},{finishedAt:'2026-12-01T16:06:00Z'}]){
+  assert.equal(project5188IndependentReceipt(receipt,{payloadSha,report:{...report,...change}}).status,'STATE_UNKNOWN');
+ }
+ assert.equal(project5188IndependentReceipt(receipt,{...ledger,payloadSha:'0'.repeat(64)}).status,'STATE_UNKNOWN');
+ assert.equal(project5188IndependentReceipt({...receipt,at:'2026-12-01T16:46:00Z'},ledger).status,'STATE_UNKNOWN');
+ assert.equal(project5188IndependentReceipt({...receipt,code:'UNRELATED_SECRET'},ledger).historicalClass,undefined);
+});
