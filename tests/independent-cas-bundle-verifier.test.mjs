@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
-import {independentCasFiles,independentCasOperationDependencies,inspectIndependentCasOperationDependencies,verifyIndependentCasBundle} from '../tools/independent-cas-bundle-verifier.mjs';
+import {independentCasFiles,independentCasOperationDependencies,inspectIndependentCasOperationDependencies,auditIndependentCasImportClosure,verifyIndependentCasBundle} from '../tools/independent-cas-bundle-verifier.mjs';
 const hash=b=>createHash('sha256').update(b).digest('hex');
 function fixture(t){const root=fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()),'cas-bundle-'));t.after(()=>fs.rmSync(root,{recursive:true,force:true}));const files=[];for(const p of independentCasFiles){const target=path.join(root,p);fs.mkdirSync(path.dirname(target),{recursive:true});fs.writeFileSync(target,p);files.push({path:p,sha256:hash(p)});}const manifest={schema:'ZGMINI_INDEPENDENT_CAS_BUNDLE_V1',files};return {root,manifest,expectedManifestSha256:hash(JSON.stringify(manifest))};}
 test('exact bundle verifies',t=>assert.equal(verifyIndependentCasBundle(fixture(t)).status,'PASS'));
@@ -60,4 +60,35 @@ test('dependency inventory does not permit skipping full bundle verification',t=
  const unrelated=independentCasFiles.find(p=>!files.includes(p));
  fs.writeFileSync(path.join(x.root,unrelated),'modified');
  assert.equal(verifyIndependentCasBundle(x).status,'BLOCKED');
+});
+
+test('static import audit detects unpinned transitive module',()=>{
+ const entry='tools/independent-cas-watchdog-runtime.mjs';
+ const dependency='tools/independent-cas-readonly-dispatch.mjs';
+ const readSource=file=>file===entry?"import './independent-cas-readonly-dispatch.mjs';":'';
+ const result=auditIndependentCasImportClosure({entry,files:[entry],readSource});
+ assert.equal(result.code,'IMPORT_AUDIT_UNPINNED_DEPENDENCY');
+ assert.equal(result.detail,dependency);
+});
+test('static import audit accepts a fully pinned acyclic closure',()=>{
+ const entry='tools/independent-cas-watchdog-runtime.mjs';
+ const dependency='tools/independent-cas-readonly-dispatch.mjs';
+ const readSource=file=>file===entry?"import {x} from './independent-cas-readonly-dispatch.mjs';":'export const x=1;';
+ const result=auditIndependentCasImportClosure({entry,files:[entry,dependency],readSource});
+ assert.equal(result.status,'OBSERVED');
+ assert.deepEqual(result.files,[dependency,entry].sort());
+ assert.equal(result.executionAuthorized,false);
+});
+test('static import audit refuses unregistered local modules and dynamic imports',()=>{
+ const entry='tools/independent-cas-watchdog-runtime.mjs';
+ const base={entry,files:[entry]};
+ assert.equal(auditIndependentCasImportClosure({...base,readSource:()=> "import './unregistered.mjs';"}).code,
+  'IMPORT_AUDIT_UNREGISTERED_DEPENDENCY');
+ assert.equal(auditIndependentCasImportClosure({...base,readSource:()=> "await import('./independent-cas-readonly-dispatch.mjs')"}).code,
+  'IMPORT_AUDIT_DYNAMIC_IMPORT_REVIEW');
+});
+test('static import audit rejects a missing source and duplicate file entries',()=>{
+ const entry='tools/independent-cas-watchdog-runtime.mjs';
+ assert.equal(auditIndependentCasImportClosure({entry,files:[entry],readSource:()=>null}).code,'IMPORT_AUDIT_SOURCE_UNAVAILABLE');
+ assert.equal(auditIndependentCasImportClosure({entry,files:[entry,entry],readSource:()=>''}).code,'IMPORT_AUDIT_FILE_SET_INVALID');
 });
