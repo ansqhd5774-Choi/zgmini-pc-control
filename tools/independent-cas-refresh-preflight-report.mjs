@@ -56,7 +56,7 @@ export function validateResult(result,request,event){
   const checkKeys=['manifestReadable','watchdogReadable','startupReadable','bundleReadable',
    'watchdogMatchesManifest','startupMatchesManifest','bundleMatchesManifest','receiptAclMatchesManifest'];
   const recovery=result?.controllerRecovery;
-  const recoveryKeys=['schema','requestId','issueNumber','status','targetControllerSha','actualControllerSha',
+  const recoveryKeys=['schema','requestId','issueNumber','status','targetControllerSha','actualControllerSha','observationCode',
    'originalLedger','lease','backlog','snapshot','protectedBefore','currentHost','maintenance','workflow',
    'runners','supervisor','facts','operationalWrites','providerCalls','d1Writes','executionAuthorized','installationAuthorized'];
   const sha40=value=>value===null||/^[a-f0-9]{40}$/.test(value??'');
@@ -73,7 +73,8 @@ export function validateResult(result,request,event){
    identity:recovery?.schema==='ZGMINI_INSTALLED_CONTROLLER_RECOVERY_READONLY_V1'&&
     recovery.requestId==='pc-update-5424f3a8-03c6-49a3-9bf2-6257c0e84ed6'&&recovery.issueNumber===4938&&
     ['COMPLETE','INCOMPLETE'].includes(recovery.status)&&
-    recovery.targetControllerSha==='0323d47515b6be1687f3b93084461bd095554320'&&sha40(recovery.actualControllerSha),
+    recovery.targetControllerSha==='0323d47515b6be1687f3b93084461bd095554320'&&sha40(recovery.actualControllerSha)&&
+    (recovery.observationCode===null||/^RECOVERY_[A-Z0-9_]{1,80}$/.test(recovery.observationCode??'')),
    ledger:exact(ledger,['sha256','status','code','firstFail','installedShaBefore','targetSha','postIssueNumber'])&&
     sha64(ledger?.sha256)&&['RECOVERY_REQUIRED','UNAVAILABLE'].includes(ledger?.status)&&
     (ledger?.code===null||/^[A-Z0-9_]{1,80}$/.test(ledger?.code??''))&&
