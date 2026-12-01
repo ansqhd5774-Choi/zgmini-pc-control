@@ -252,7 +252,8 @@ export async function readApprovedControllerEvidence({sourceSha,getJson,git}={})
  const mainSha=branch?.commit?.sha;
  if(branch?.name!=='main'||typeof mainSha!=='string'||!sha40.test(mainSha))
   throw Error('APPROVED_SOURCE_MAIN');
- const local=git(['rev-parse','--verify',mainSha+'^{commit}']);
+ let local;try{local=git(['rev-parse','--verify',mainSha+'^{commit}']);}
+ catch{throw Error('APPROVED_SOURCE_LOCAL_MAIN');}
  if(!Buffer.isBuffer(local)||local.toString('ascii').trim()!==mainSha)
   throw Error('APPROVED_SOURCE_LOCAL_MAIN');
  const bytes=git(['show',mainSha+':approvals/controller-updates/'+sourceSha+'.json']);
