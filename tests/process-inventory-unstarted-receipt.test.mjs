@@ -27,14 +27,15 @@ function fixture({alter=()=>{},existing=false}={}){
  const f={event:{action:'completed',repository:repo(),workflow_run:run()},
   current:run(),issue:issue(),jobs:jobs()};
  alter(f);let posted=null;const calls=[];
+ const runId=f.event.workflow_run.id,issueNumber=f.issue.number;
  const api=async(route,{method='GET',body}={})=>{
   calls.push({route,method,body});
-  if(route==='actions/runs/46734900640/attempts/1')return f.current;
-  if(route==='actions/runs/46734900640/attempts/1/jobs?per_page=100')return f.jobs;
-  if(route==='issues/5298')return f.issue;
-  if(route==='issues/5298/comments?per_page=100&page=1')
-   return existing?[{user:{id:41898282},body:'<!-- zgmini-process-inventory-unstarted:46734900640:1:5298 -->\nprior'}]:[];
-  if(route==='issues/5298/comments'&&method==='POST'){posted=body.body;return {id:771};}
+  if(route==='actions/runs/'+runId+'/attempts/1')return f.current;
+  if(route==='actions/runs/'+runId+'/attempts/1/jobs?per_page=100')return f.jobs;
+  if(/^issues\/[0-9]+$/.test(route))return f.issue;
+  if(route==='issues/'+issueNumber+'/comments?per_page=100&page=1')
+   return existing?[{user:{id:41898282},body:'<!-- zgmini-process-inventory-unstarted:'+runId+':1:'+issueNumber+' -->\nprior'}]:[];
+  if(route==='issues/'+issueNumber+'/comments'&&method==='POST'){posted=body.body;return {id:771};}
   if(route==='issues/comments/771')return {body:posted,user:{id:41898282}};
   throw Error('Unexpected: '+route);
  };
@@ -46,7 +47,7 @@ test('exact interrupted #5298 observation records a BLOCKED receipt, never a bac
  const calls=x.calls.filter(y=>y.method==='POST');
  assert.equal(calls.length,1);
  assert.match(calls[0].body.body,/PROCESS_INVENTORY_OBSERVATION_NOT_STARTED/);
- assert.match(calls[0].body.body,/reason is UNKNOWN/);
+ assert.match(calls[0].body.body,/cause is UNKNOWN/);
  assert.match(calls[0].body.body,/backup-byte observation and sanitized result upload are not verified/);
  assert.doesNotMatch(calls[0].body.body,/Bearer|raw bytes|ledgerSha256|github_pat_/i);
 });
@@ -77,14 +78,44 @@ test('wrong actor/branch/version, unverified issue, started controller or invali
   assert.equal(x.calls.filter(v=>v.method==='POST').length,0);
  }
 });
-test('future run-name binds original issue identity rather than guessed issue chronology',async()=>{
+test('future run-name binds new original WP06 Issue #5400, not only historical #5298',async()=>{
  const x=fixture({alter:f=>{
-  f.current.id=46734900640;f.current.head_sha='a'.repeat(40);
-  f.event.workflow_run.head_sha='a'.repeat(40);
-  f.current.display_title='ZGMINI Operating Process Inventory issue #5298';
+  const id=46750000001;
+  f.event.workflow_run.id=id;f.current.id=id;
+  f.current.head_sha='a'.repeat(40);f.event.workflow_run.head_sha='a'.repeat(40);
+  f.current.display_title='ZGMINI Operating Process Inventory issue #5400';
+  f.event.workflow_run.display_title=f.current.display_title;
+  f.issue.number=5400;
+  f.issue.body=JSON.stringify({...JSON.parse(f.issue.body),
+   requestId:'52590001-4cba-4f29-9da1-202612020003'});
  }});
  const r=await reportUnstartedWP06Inventory({event:x.f.event,api:x.api});
- assert.equal(r.state,'RECORDED');
+ assert.deepEqual(r,{state:'RECORDED',issueNumber:5400});
+ assert.equal(x.calls.filter(v=>v.method==='POST'&&v.route==='issues/5400/comments').length,1);
+});
+test('future report refuses mismatched issue id, wrong probe or invalid/ambiguous request',async()=>{
+ const make=f=>{
+  const id=46750000001;
+  f.event.workflow_run.id=id;f.current.id=id;
+  f.current.head_sha='a'.repeat(40);f.event.workflow_run.head_sha='a'.repeat(40);
+  f.current.display_title='ZGMINI Operating Process Inventory issue #5400';
+  f.issue.number=5400;
+  f.issue.body=JSON.stringify({...JSON.parse(f.issue.body),
+   requestId:'52590001-4cba-4f29-9da1-202612020003'});
+ };
+ for(const mutate of [
+  f=>f.issue.number=5298,
+  f=>{const b=JSON.parse(f.issue.body);b.probe='unrelated';f.issue.body=JSON.stringify(b);},
+  f=>{const b=JSON.parse(f.issue.body);b.requestId='bad';f.issue.body=JSON.stringify(b);},
+  f=>{const b=JSON.parse(f.issue.body);b.extra='unexpected';f.issue.body=JSON.stringify(b);},
+  f=>f.issue.title='pc-job',
+  f=>f.current.display_title='ZGMINI Operating Process Inventory issue #9999',
+ ]){
+  const x=fixture({alter:f=>{make(f);mutate(f);}});
+  const r=await reportUnstartedWP06Inventory({event:x.f.event,api:x.api});
+  assert.equal(r.state,'IGNORED',JSON.stringify(r));
+  assert.equal(x.calls.filter(v=>v.method==='POST').length,0);
+ }
 });
 test('hosted failure receipt and inventory run-name have no new PC action entry',()=>{
  const y=readFileSync(new URL('../.github/workflows/process-inventory-unstarted-receipt.yml',import.meta.url),'utf8');
