@@ -48,7 +48,7 @@ export async function executeJob(raw,{root,policy,host,seat,runId,attempt=1,quer
   report.protectionScope={activeTasks:!skipCommonProtection,writerFiles:includeWriterFiles,retiredTask:false};
   report.effectClass=policyAReadOnly?'POLICY_A_MUTATIONS_DISABLED':'REGISTERED_OPERATION';
   const ledgerRoot=path.join(root,'ledger');fs.mkdirSync(ledgerRoot,{recursive:true});ledger=path.join(ledgerRoot,request.requestId+'.json');
-  const reusePrior=()=>{if(!fs.existsSync(ledger))return false;const prior=JSON.parse(fs.readFileSync(ledger));need(prior.payloadSha===payloadSha,'DUPLICATE_REQUEST_PAYLOAD_CHANGED');need(['PASS','FAIL','BLOCKED','STATE_UNKNOWN'].includes(prior.report?.status),'PRIOR_RESULT_INVALID');Object.assign(report,{status:prior.report.status,code:prior.report.code,lastPass:prior.report.lastPass,firstFail:prior.report.firstFail,actualExecutionSha:prior.report.actualExecutionSha,protectedStateUnchanged:prior.report.protectedStateUnchanged});report.reused=true;report.reuseCode='DUPLICATE_REUSED_NO_EXECUTION';report.prior=prior.report;return true;};
+  const reusePrior=()=>{if(!fs.existsSync(ledger))return false;const prior=JSON.parse(fs.readFileSync(ledger));need(prior.payloadSha===payloadSha,'DUPLICATE_REQUEST_PAYLOAD_CHANGED');need(['PASS','FAIL','BLOCKED','STATE_UNKNOWN'].includes(prior.report?.status),'PRIOR_RESULT_INVALID');const retryableMemoryPreflight=prior.report?.status==='BLOCKED'&&prior.report?.code==='RESOURCE_WAIT_MEMORY'&&prior.report?.phase==='PREVALIDATION'&&prior.report?.failureOperation==='MEMORY_ADMISSION'&&prior.report?.mutationStarted===false&&prior.report?.lastPass==='MEMORY_ADMISSION_SAMPLED'&&prior.report?.operationalWrites===0&&prior.report?.providerCalls===0&&prior.report?.d1Writes===0;if(retryableMemoryPreflight){report.retryDisposition='MANUAL_SAME_REQUEST_REEVALUATION';report.automaticRetry=false;return false;}Object.assign(report,{status:prior.report.status,code:prior.report.code,lastPass:prior.report.lastPass,firstFail:prior.report.firstFail,actualExecutionSha:prior.report.actualExecutionSha,protectedStateUnchanged:prior.report.protectedStateUnchanged});report.reused=true;report.reuseCode='DUPLICATE_REUSED_NO_EXECUTION';report.prior=prior.report;return true;};
   if(reusePrior())return finalize();
   preflightOperation='REQUEST_LEASE';releaseRequest=exclusive(path.join(root,'leases'),'request-'+request.requestId);
   preflightOperation='REQUEST_LEDGER';
@@ -60,7 +60,7 @@ export async function executeJob(raw,{root,policy,host,seat,runId,attempt=1,quer
    if(!report.memoryAdmission.admitted){
     Object.assign(report,{status:'BLOCKED',code:'RESOURCE_WAIT_MEMORY',phase:'PREVALIDATION',failureOperation:'MEMORY_ADMISSION',
      lastPass:'MEMORY_ADMISSION_SAMPLED',firstFail:'MEMORY_ADMISSION',next:'MEMORY_WAIT_EXPIRED_NEW_REQUEST_ONLY',
-     nextAction:'WAIT_FOR_MEMORY_THEN_NEW_REQUEST',mutationStarted:false,affectedScope:'OWN_REQUEST_ONLY'});
+     nextAction:'RETRY_SAME_REQUEST_AFTER_RESOURCE_CHANGE',mutationStarted:false,operationalWrites:0,providerCalls:0,d1Writes:0,affectedScope:'OWN_REQUEST_ONLY'});
     report.finishedAt=new Date().toISOString();report.durationMs=Date.now()-start;
     writeJson(ledger,{payloadSha,report});return finalize();
    }
@@ -81,7 +81,7 @@ export async function executeJob(raw,{root,policy,host,seat,runId,attempt=1,quer
     ...(fixture&&typeof fixtureFreeMiB==='function'?{readFreeMiB:fixtureFreeMiB}:{})});
    report.memoryAdmissionRecheck=recheck;
    if(!recheck.admitted){
-    Object.assign(report,{status:'BLOCKED',code:'RESOURCE_WAIT_MEMORY',phase:'PREVALIDATION',failureOperation:'MEMORY_ADMISSION',lastPass:'MEMORY_ADMISSION_SAMPLED',firstFail:'MEMORY_ADMISSION',next:'MEMORY_WAIT_EXPIRED_NEW_REQUEST_ONLY',nextAction:'WAIT_FOR_MEMORY_THEN_NEW_REQUEST',mutationStarted:false,affectedScope:'OWN_REQUEST_ONLY'});
+    Object.assign(report,{status:'BLOCKED',code:'RESOURCE_WAIT_MEMORY',phase:'PREVALIDATION',failureOperation:'MEMORY_ADMISSION',lastPass:'MEMORY_ADMISSION_SAMPLED',firstFail:'MEMORY_ADMISSION',next:'MEMORY_WAIT_EXPIRED_NEW_REQUEST_ONLY',nextAction:'RETRY_SAME_REQUEST_AFTER_RESOURCE_CHANGE',mutationStarted:false,operationalWrites:0,providerCalls:0,d1Writes:0,affectedScope:'OWN_REQUEST_ONLY'});
     report.finishedAt=new Date().toISOString();report.durationMs=Date.now()-start;
     writeJson(ledger,{payloadSha,report});return finalize();
    }
@@ -122,6 +122,9 @@ export async function executeJob(raw,{root,policy,host,seat,runId,attempt=1,quer
   const ms=policy.operations[request.operation].timeoutSeconds*1000;
   // Revalidate owner after memory admission, immediately before Worker spawn.
    preflightOperation='SUPERVISOR_OWNERSHIP';assertSupervisorOwner(root,host);
+   // Persist a conservative one-shot claim before spawn. If the Controller dies
+   // between this point and the Worker receipt, the same request is not replayed.
+   preflightOperation='WORKER_START_CLAIM';writeJson(ledger,{payloadSha,report:{...report,status:'STATE_UNKNOWN',code:'WORKER_START_OUTCOME_UNVERIFIED',phase:'WORKER_START',failureOperation:'WORKER_START',nextAction:'RECONCILE_WORKER_START_BEFORE_RETRY'}});
    preflightOperation='WORKER_EXECUTION';const childResult=await new Promise(resolve=>{
    const env={SystemRoot:process.env.SystemRoot,ComSpec:process.env.ComSpec,PATH:path.dirname(process.execPath),TEMP:workspace,TMP:workspace};
    const child=spawn(process.execPath,[worker,input,output],{env,cwd:workspace,windowsHide:true,stdio:'ignore'});let timedOut=false,settled=false,grace;
