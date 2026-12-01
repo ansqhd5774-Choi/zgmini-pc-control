@@ -18,7 +18,7 @@ test('missing original is UNKNOWN, never fabricated',()=>{
 test('fixed original receipts yield only finite classifications, never raw codes',()=>{
  const base=root();try{
   for(const item of W06_CASES){
-   write(base,'ledger/'+item.requestId+'.json',{report:{requestId:item.requestId,status:'STATE_UNKNOWN',code:'PRIVATE_TOKEN'}});
+   write(base,'ledger/'+item.requestId+'.json',{payloadSha:'a'.repeat(64),report:{requestId:item.requestId,status:'STATE_UNKNOWN',code:'PRIVATE_TOKEN'}});
    for(const jobId of item.jobs)write(base,'jobs/'+jobId+'/RESULT.json',{
     jobId,requestId:item.requestId,status:'STATE_UNKNOWN',
     code:'READONLY_RESULT_PROTECTION_UNVERIFIED',
