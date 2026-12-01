@@ -615,7 +615,7 @@ test('controller approval proof reads real Git commit tree and blob objects',asy
 });
 
 test('historical public A approvals retain exact approved Git bytes',async t=>{
- const {verifySelectiveControllerApproval}=await import('../tools/public-controller-tree-proof.mjs');
+ const {verifySelectiveControllerApproval,prepareApprovedControllerEvidence,decodeControllerProofEvidence}=await import('../tools/public-controller-tree-proof.mjs');
  // Frozen historical compatibility evidence, not an execution allowlist.
  const mainSha='b127da6102806ceaed2e5aa7d3490f6323b80420';
  const rows=[
@@ -640,7 +640,6 @@ test('historical public A approvals retain exact approved Git bytes',async t=>{
   }
   const result=verifySelectiveControllerApproval({sourceSha,mainSha,git,pr});
   assert.equal(result.executionAuthorized,false);
-  const {prepareApprovedControllerEvidence,decodeControllerProofEvidence}=await import('../tools/public-controller-tree-proof.mjs');
   const prepared=prepareApprovedControllerEvidence({sourceSha,mainSha,git,pr});
   assert.equal(prepared.executionAuthorized,false);
   assert.equal(prepared.operationalWrites,0);
