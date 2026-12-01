@@ -19,12 +19,17 @@ import {R5_TARGET,R5_PREIMAGE_SHA256,R5_SOURCE_SHA256,
 import {R6_TARGET,R6_PREIMAGE_SHA256,R6_SOURCE_SHA256,
  validateR6Request,verifyR6ControllerHost,verifyR6TwoStandbysReady,
  projectR6InstalledManifest} from './standby-r6-contract.mjs';
+import {R7_TARGET,R7_SOURCE_SHA256,R7_PREIMAGE_SHA256,R7_INSTALL_PREIMAGE_SHA256,
+ R7_RECOVERY_ID,R7_RECOVERY_MANIFEST_SHA256,R7_CONTROLLER_SHA,
+ validateR7RecoveryBootstrapRequest,verifyR7RecoveryLeasePreimage}
+ from './recovery-bootstrap-contract.mjs';
 
 const repoRoot=path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const home='E:/ZGmini/automation/pc-watchdog';
 const maintenance='E:/ZGmini/automation/pc-maintenance';
 const controller='E:/ZGmini/automation/pc-control';
 const manifestFor=body=>path.join(repoRoot,'approvals/watchdog-upgrades',
+ body.targetSha===R7_TARGET?R7_TARGET+'.json':
  body.targetSha===R6_TARGET?R6_TARGET+'.json':
  body.targetSha===R5_TARGET?R5_TARGET+'.json':
  body.targetSha===R4_TARGET?R4_TARGET+'.json':
@@ -136,6 +141,56 @@ export function verifyWatchdogUpgradeSnapshot({sourceBytes,installBytes,
   throw error('WATCHDOG_B_PREIMAGE_MANIFEST_INVALID');
  return true;
 }
+
+function readR7RecoveryLeasePreimage(approval){
+ const lease=path.join(maintenance,'leases/controller-install');
+ const specs={
+  ledger:[path.join(maintenance,'ledger',R7_RECOVERY_ID+'.json'),maintenance,131072],
+  owner:[path.join(lease,'owner.json'),maintenance,4096],
+  marker:[path.join(lease,'RECOVERY_REQUIRED.json'),maintenance,4096],
+  backlog:[path.join(maintenance,'backlog',R7_RECOVERY_ID+'.json'),maintenance,131072],
+  snapshot:[path.join(controller,'backups/controller-update-'+R7_RECOVERY_ID,'snapshot/host.json'),controller,65536],
+  protection:[path.join(controller,'backups/controller-update-'+R7_RECOVERY_ID,'PROTECTED_BEFORE.json'),controller,65536],
+  writer:['E:/ZGmini/data/pc-writer/config.json','E:/ZGmini/data',131072],
+  controllerHost:[path.join(controller,'host.json'),controller,65536]
+ };
+ const read=(file,root,max)=>{
+  const base=path.resolve(root),target=path.resolve(file),relative=path.relative(base,target);
+  if(path.isAbsolute(relative)||relative==='..'||relative.startsWith('..'+path.sep))
+   throw error('WATCHDOG_R7_RECOVERY_PATH_ESCAPE');
+  let cursor=base;
+  const rootStat=fs.lstatSync(cursor);
+  if(!rootStat.isDirectory()||rootStat.isSymbolicLink())
+   throw error('WATCHDOG_R7_RECOVERY_ROOT_UNTRUSTED');
+  const parts=relative.split(path.sep);
+  for(let i=0;i<parts.length;i++){
+   cursor=path.join(cursor,parts[i]);
+   const st=fs.lstatSync(cursor);
+   if(i<parts.length-1){
+    if(!st.isDirectory()||st.isSymbolicLink())throw error('WATCHDOG_R7_RECOVERY_PARENT_UNTRUSTED');
+   }else if(!st.isFile()||st.isSymbolicLink()||st.nlink!==1||
+      st.size<1||st.size>max)throw error('WATCHDOG_R7_RECOVERY_FILE_UNTRUSTED');
+  }
+  const before=fs.lstatSync(target),bytes=fs.readFileSync(target),after=fs.lstatSync(target);
+  if(bytes.length!==before.size||after.size!==before.size||
+    before.mtimeMs!==after.mtimeMs||before.ctimeMs!==after.ctimeMs||
+    before.ino!==after.ino||before.dev!==after.dev||after.nlink!==1)
+   throw error('WATCHDOG_R7_RECOVERY_FILE_CHANGED_DURING_READ');
+  return bytes;
+ };
+ const files=Object.fromEntries(Object.entries(specs).map(([name,[file,root,max]])=>
+  [name,read(file,root,max)]));
+ const owner=JSON.parse(files.owner.toString('utf8'));
+ const ownerAlive=alive(owner.pid);
+ if(!verifyR7RecoveryLeasePreimage({approval,files,ownerAlive}))
+  throw error('WATCHDOG_R7_RECOVERY_LEASE_CAS_OR_LINEAGE_MISMATCH');
+ return {files,ownerAlive};
+}
+function sameR7RecoveryPreimage(a,b){
+ return Object.keys(a.files).length===Object.keys(b.files).length&&
+  Object.keys(a.files).every(k=>a.files[k].equals(b.files[k]))&&
+  a.ownerAlive===false&&b.ownerAlive===false;
+}
 export async function execute(){
  if(process.platform!=='win32'||process.env.GITHUB_ACTIONS!=='true'
    ||!process.env.RUNNER_NAME||process.env.GITHUB_RUN_ATTEMPT!=='1'
@@ -152,15 +207,19 @@ export async function execute(){
  const oldBytes=fs.readFileSync(installedFile);
  const oldManifestBytes=fs.readFileSync(installedManifest);
  const installed=JSON.parse(oldManifestBytes);
+ const r7=body.targetSha===R7_TARGET;
  const r6=body.targetSha===R6_TARGET;
  const r5=body.targetSha===R5_TARGET;
  const r4=body.targetSha===R4_TARGET;
  const r3=body.targetSha===NEXT_TARGET;
- const oldSha=r6?R6_PREIMAGE_SHA256:r5?R5_PREIMAGE_SHA256:r4?R4_PREIMAGE_SHA256:r3?REPLACEMENT:ORIGINAL;
- const nextSha=r6?R6_SOURCE_SHA256:r5?R5_SOURCE_SHA256:r4?R4_SOURCE_SHA256:r3?NEXT_SOURCE_SHA:REPLACEMENT;
- const targetSha=r6?R6_TARGET:r5?R5_TARGET:r4?R4_TARGET:r3?NEXT_TARGET:TARGET;
+ const oldSha=r7?R7_PREIMAGE_SHA256:r6?R6_PREIMAGE_SHA256:r5?R5_PREIMAGE_SHA256:r4?R4_PREIMAGE_SHA256:r3?REPLACEMENT:ORIGINAL;
+ const nextSha=r7?R7_SOURCE_SHA256:r6?R6_SOURCE_SHA256:r5?R5_SOURCE_SHA256:r4?R4_SOURCE_SHA256:r3?NEXT_SOURCE_SHA:REPLACEMENT;
+ const targetSha=r7?R7_TARGET:r6?R6_TARGET:r5?R5_TARGET:r4?R4_TARGET:r3?NEXT_TARGET:TARGET;
  const oldScope=r3||r4||r5||r6?FINAL_SCOPE:INITIAL_SCOPE;
- const request=r6
+ const request=r7
+  ?validateR7RecoveryBootstrapRequest(event,body,approval,installed,digest(newBytes),
+    digest(approvalBytes),digest(oldManifestBytes))
+  :r6
   ?validateR6Request(event,body,approval,installed,digest(newBytes),
     digest(approvalBytes),digest(oldManifestBytes))
   :r5?validateR5Request(event,body,approval,installed,digest(newBytes),
@@ -172,9 +231,12 @@ export async function execute(){
   :validateRequest(event,body,approval,installed,digest(newBytes),digest(approvalBytes));
  if(!Number.isSafeInteger(request.issueNumber)||request.issueNumber<1)
   throw error('WATCHDOG_B_ISSUE_NUMBER_INVALID');
- if(fs.existsSync(path.join(maintenance,'leases/controller-install'))
-   ||fs.existsSync(path.join(controller,'DRAIN'))
-   ||fs.existsSync(path.join(home,'PAUSE')))
+ let r7RecoveryPreimage=null;
+ if(fs.existsSync(path.join(maintenance,'leases/controller-install'))){
+  if(!r7)throw error('WATCHDOG_B_SHARED_TRANSITION_ACTIVE');
+  r7RecoveryPreimage=readR7RecoveryLeasePreimage(approval);
+ }else if(r7)throw error('WATCHDOG_R7_RECOVERY_LEASE_MISSING');
+ if(fs.existsSync(path.join(controller,'DRAIN'))||fs.existsSync(path.join(home,'PAUSE')))
   throw error('WATCHDOG_B_SHARED_TRANSITION_ACTIVE');
  const startup=path.join(process.env.APPDATA??'',
   'Microsoft/Windows/Start Menu/Programs/Startup/ZGMINI_PC_CONTROL.vbs');
@@ -186,10 +248,12 @@ export async function execute(){
  requireCurrentProtection({historical:historicalProtection,current:protectionBefore});
  const controllerHost=readJSON(path.join(controller,'host.json'));
  verifyApprovedControllerHost(controllerHost,
-  (r4||r5||r6)?request.expectedControllerSha:APPROVED_CONTROLLER_SHA);
+  (r4||r5||r6||r7)?request.expectedControllerSha:APPROVED_CONTROLLER_SHA);
  if(r4)verifyR4ControllerHost(controllerHost,request.expectedControllerSha);
  if(r5)verifyR5ControllerHost(controllerHost);
  if(r6)verifyR6ControllerHost(controllerHost);
+ if(r7&&controllerHost.controllerSourceSha!==R7_CONTROLLER_SHA)
+  throw error('WATCHDOG_R7_CONTROLLER_TARGET_MISMATCH');
  const owner=readJSON(path.join(home,'receiver/owner.json'));
  const status=readJSON(path.join(home,'STATUS.json'));
  // Before any B claim, backup or installation write, prove the R4
@@ -255,7 +319,9 @@ export async function execute(){
   // At-time-of-use safeguards: do not update during someone else's change.
   if(digest(fs.readFileSync(installedFile))!==oldSha
     ||!fs.readFileSync(installedManifest).equals(oldManifestBytes)
-    ||fs.existsSync(path.join(maintenance,'leases/controller-install'))
+    ||(!r7&&fs.existsSync(path.join(maintenance,'leases/controller-install')))
+    ||(r7&&(!fs.existsSync(path.join(maintenance,'leases/controller-install'))||
+       !sameR7RecoveryPreimage(r7RecoveryPreimage,readR7RecoveryLeasePreimage(approval))))
     ||fs.existsSync(path.join(home,'PAUSE'))
     ||JSON.stringify(protectionBefore)!==JSON.stringify(protection()))
     throw error('WATCHDOG_B_PREWRITE_CAS_OR_PROTECTION_STOP');
