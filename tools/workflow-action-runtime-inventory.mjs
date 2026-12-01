@@ -38,8 +38,8 @@ export function scanWorkflowActionReferences(source,file) {
     if (/^\s*#/.test(line)) return [];
     const match = line.match(USES)||line.match(JOB_USES);
     if (!match) {
-      if (/^\s*(?:-\s*)?uses:\s*[>|]/.test(line))
-        return [{file,line:i+1,reference:null,status:'MULTILINE_USES_REVIEW_REQUIRED',kind:'unresolved'}];
+      if (/^\s*(?:-\s*)?uses:/.test(line))
+        return [{file,line:i+1,reference:null,status:'UNPARSEABLE_USES_REVIEW_REQUIRED',kind:'unresolved'}];
       return [];
     }
     return [{file,line:i+1,reference:match[2],...classifyActionReference(match[2])}];
