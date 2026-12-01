@@ -1,6 +1,6 @@
 {
   "schema": "ZGMINI_INDEPENDENT_CAS_INSTALL_V1",
-  "approved": true,
+  "approved": false,
   "scope": "OPERATOR_WATCHDOG_ABC_WITH_ONE_GUARDIAN_ROTATION",
   "mode": "UPGRADE_16_TO_16_WRITER_A",
   "requestId": "5e4fdf1d-bd5e-4f13-bda7-83ac989d750e",
@@ -73,5 +73,6 @@
     ".github/workflows/pc-independent-cas-refresh-preflight.yml": "135e081be6bd7e1cfb5c5db7429abd36e7dbba01506c11ccff3fda7da0bc1682"
   },
   "approvalBasis": "2026-12-01 Owner instruction to enable independent A/B/C execution. Correct the actual #5075 Supervisor ownership stop by authenticating the existing Watchdog process; do not replay #5075 or fabricate Supervisor environment. Same sixteen-module refresh; preserve all other installed boundaries.",
-  "approvalRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/5079"
+  "approvalRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/5079",
+  "supersededReason": "Not executed. Main now binds external Controller and maintenance manifests and includes transitive CAS observer modules. Prepare a new exact activation after the reviewed Controller overlay is installed; do not deploy an older unbound runtime."
 }
