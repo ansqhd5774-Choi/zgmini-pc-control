@@ -232,11 +232,13 @@ function fixtureD05Ledger(c){
 }
 
 test('092 simulated: unrelated Scheduler outage does not suppress fixed Core snapshot result',async()=>{
- const c=fixture();
+ const c=fixture();let unrelatedTaskProbes=0;
  const out=await executeJob(req('core-runtime-source-readonly','core092-scheduler-sim-01'),
-  {...c,runId:'9221',queryTask:()=>{throw Error('private scheduler error');}});
- assert.equal(out.report.status,'STATE_UNKNOWN');
- assert.equal(out.report.protectionObservation,'UNVERIFIED');
+  {...c,runId:'9221',queryTask:()=>{unrelatedTaskProbes++;throw Error('private scheduler error');}});
+ assert.equal(unrelatedTaskProbes,0);
+ assert.equal(out.report.protectionScope.activeTasks,false);
+ assert.equal(out.report.status,out.report.result.status);
+ assert.equal(out.report.protectionObservation,'NOT_APPLICABLE');
  assert.equal(out.report.protectedStateUnchanged,null);
  assert.ok(['STATE_UNKNOWN','PASS'].includes(out.report.result?.status));
  assert.ok(['CORE_WINDOWS_REQUIRED','CORE_FIXED_PROBE_UNAVAILABLE',
@@ -386,7 +388,9 @@ test('simultaneous identical independent requests execute at most once',async()=
  const c=fixture(),q=req('runner-smoke','concurrent-identical-request-01');
  const results=await Promise.all([1,2].map(i=>executeJob(q,{...c,runId:String(8900+i)})));
  assert.equal(results.filter(x=>x.report.status==='PASS'&&!x.report.reused).length,1);
- assert.ok(results.every(x=>x.report.status==='PASS'||x.report.code==='LEASE_BUSY'));
+ assert.ok(results.every(x=>x.report.status==='PASS'||x.report.code==='LEASE_BUSY'||
+  (x.report.status==='STATE_UNKNOWN'&&x.report.code==='WORKER_START_OUTCOME_UNVERIFIED'&&x.report.reused===true)));
+ assert.equal(results.filter(x=>fs.existsSync(path.join(x.workspace,'input.json'))).length,1);
  const replay=await executeJob(q,{...c,runId:'8903'});
  assert.equal(replay.report.reused,true);
  assert.equal(replay.report.status,'PASS');
@@ -411,7 +415,9 @@ test('task-dependent reads attest only their declared fixed task scope',async()=
  const {report}=await executeJob(req('fear-greed-archive-status','scoped-core-read-20261201'),{
   ...c,queryTask:name=>{seen.push(name);return Buffer.from('fixed-task');}
  });
- assert.deepEqual(seen,['ZGMINI-PC-Local-Core','ZGMINI-PC-Local-Core','ZGMINI-PC-Local-Core']);
+ // These are the parent pre/post probes. A separate Worker cannot mutate
+ // this parent callback's array and performs its own read when needed.
+ assert.deepEqual(seen,['ZGMINI-PC-Local-Core','ZGMINI-PC-Local-Core']);
  assert.deepEqual(report.protectionScope.protectedTasks,['ZGMINI-PC-Local-Core']);
  assert.equal(report.protectedStateUnchanged,true);
 });

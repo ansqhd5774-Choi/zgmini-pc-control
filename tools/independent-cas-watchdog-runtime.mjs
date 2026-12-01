@@ -318,12 +318,16 @@ export async function pollIndependentController({installed,run=execFileSync,plat
      if(policy.operations?.[request.operation]?.grade!=='A')return {status:'BLOCKED',code:'REGISTERED_A_OPERATION_REQUIRED'};
      if(request.operation==='employment-r6-candidate-stage-readonly'&&(request.pit0605Raw||request.pit0408Private))
       return {status:'BLOCKED',code:'A_READONLY_EFFECT_NOT_ALLOWED'};
-     const {executeJob}=await import(pathToFileURL(path.join(control,'controller/engine.mjs')).href);
+     const engine=await import(pathToFileURL(path.join(control,'controller/engine.mjs')).href);
+     if(engine.independentExecutionVersion!==1)return {status:'BLOCKED',code:'INDEPENDENT_ENGINE_ADAPTER_NOT_INSTALLED'};
+     const {executeJob}=engine;
+     const owner=JSON.parse(fs.readFileSync(path.join(home,'receiver/owner.json')));
+     const independentAuthority={pid:process.pid,nonce:owner.nonce};
      // A logical slot shares the existing leases; no Runner or Actions job is
      // started or impersonated. Request ledger still prevents cross-route replay.
      const seat=Array.from({length:policy.seats},(_,i)=>i+1).find(n=>!fs.existsSync(path.join(control,'leases','seat-'+n)));
      if(!seat)return {status:'QUEUED',code:'ALL_EXECUTION_SLOTS_BUSY'};
-     return executeJob(request,{root:control,host,policy,seat,runId:'90'+issue.number,attempt:1});
+     return executeJob(request,{root:control,host,policy,seat,runId:'90'+issue.number,attempt:1,independentAuthority});
     }),
     executeB:executeBPort??(async issue=>{
      const manifest=JSON.parse(fs.readFileSync(path.join(maintenance,'MAINTENANCE_INSTALL.json')));

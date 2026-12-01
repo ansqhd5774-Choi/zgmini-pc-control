@@ -18,3 +18,7 @@
 상태: `INDEPENDENT_CONTROLLER_STATUS.json`. 개별 durable 영수증: 기존 보호 영수증 디렉터리의 `independent-job-<Issue 번호>.json`. 완전한 A 결과·B 실행 원장은 PC에 보존하고 GitHub에는 고정 상태만 게시한다. 전송 실패는 영수증부터 전송을 재개하며 실제 효과를 반복하지 않는다. RUNNING/UNKNOWN 결과는 자동 재실행하지 않는다. 실행 전 슬롯·설치 대기만 같은 요청으로 이어서 처리한다.
 
 소스/fixture 검사와 실제 운영 설치·실행 확인은 구분한다. 이 문서만으로 운영 활성화를 완료했다고 판정하지 않는다.
+
+## 독립 실행 신원
+
+첫 실제 요청 #5075는 기존 Engine의 Supervisor nonce 검사에서 `SUPERVISOR_OWNERSHIP_UNVERIFIED`로 중단됐다. 원본은 재실행하지 않는다. 독립 Engine 연결은 Supervisor 환경변수를 위조하지 않고, 현재 Watchdog PID·nonce·설치 정책·실행 소스 해시를 직접 검증한다. 일반 PC Job의 Supervisor 검사와 공유 요청·자원 잠금은 그대로 유지한다.
