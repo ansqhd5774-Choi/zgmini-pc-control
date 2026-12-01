@@ -945,9 +945,11 @@ test('CI-native B policy attestation requires an Owner-pinned selective Controll
 test('public controller tree proof binds raw Git blobs and complete host inventory',async()=>{
  const {buildControllerTreeProof,matchesControllerTreeProof}=await import('../tools/public-controller-tree-proof.mjs');
  const bytes=Buffer.from('fixture'),sha=createHash('sha1').update('blob '+bytes.length+String.fromCharCode(0)).update(bytes).digest('hex');
- const paths=['controller/common.mjs','controller/entry.mjs','controller/engine.mjs','controller/upload.mjs','config/operations.json'];
+ const {INSTALLABLE_FILES}=await import('../tools/maintenance-contract.mjs');
+ const paths=[...INSTALLABLE_FILES];
  const tree=paths.map(path=>({path,type:'blob',mode:'100644',sha}));
  const input={sourceSha:NEXT,tree,readBlob:()=>bytes};
+ assert.throws(()=>buildControllerTreeProof({...input,tree:tree.slice(1)}),/TREE_PROOF_REQUIRED_FILE/);
  const proof=buildControllerTreeProof(input);
  const host={controllerSourceSha:NEXT,controllerFiles:{...proof.files}};
  assert.equal(matchesControllerTreeProof(proof,host),true);
