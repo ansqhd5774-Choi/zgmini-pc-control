@@ -8,10 +8,10 @@ test('handler factory exposes only the four registered operation handlers',()=>{
  assert.deepEqual(Object.keys(handlers).sort(),['CAS','CONTROLLER_B','WRITER_INSTALL','WRITER_REFRESH']);
  assert.equal(Object.isFrozen(handlers),true);
 });
-test('CAS handler receives injected request identity and paths',()=>{
+test('CAS handler receives injected request identity and paths',async()=>{
  let args;
  const handlers=createIndependentCasOperationHandlers({maintenance:'C:/maintenance',env:{APPDATA:'C:/Users/test/AppData/Roaming'},observe:x=>(args=x,{status:'PASS'}),isAlive:()=>true});
- const result=handlers.CAS({request:{operation:'operating-policy-cas-readonly'},identity:{owner:7}});
+ const result=await handlers.CAS({request:{operation:'operating-policy-cas-readonly'},identity:{owner:7}});
  assert.equal(result.status,'PASS');
  assert.equal(args.identity.owner,7);
  assert.equal(args.root,'C:/maintenance');
