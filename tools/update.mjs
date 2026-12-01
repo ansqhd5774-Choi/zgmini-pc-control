@@ -1698,7 +1698,7 @@ export function makePorts(packageData,issueNumber,{recoveryOperator=false,public
    }
    // The bot receipt can arrive between the periodic Run/Job probes.
    // Reuse one bounded read-only lookup to bind its exact completed execution.
-   const lookupPostcheckRunAndJobs=()=>{
+   const lookupPostcheckRunAndJobs=(observedReport=null)=>{
     const liveIssue=github('issues/'+postIssueNumber);
     const openedAt=Date.parse(liveIssue.created_at??'');
     need(Number.isFinite(openedAt),'POSTCHECK_ISSUE_TIME_UNVERIFIED');
@@ -1711,7 +1711,8 @@ export function makePorts(packageData,issueNumber,{recoveryOperator=false,public
     const linkedRuns=runs.filter(r=>r.event==='issues'&&r.display_title===expectedTitle&&
      Number.isFinite(Date.parse(r.created_at))&&
      Date.parse(r.created_at)>=openedAt&&Date.parse(r.created_at)<=untilAt);
-    const selected=selectMaintenancePostcheckRun(linkedRuns);
+    const binding=observedReport?.schema==='ZGMINI_PC_RESULT_V1'&&observedReport.requestId===issue.requestId+'-postcheck'?/^run-([0-9]{1,20})-([0-9]{1,3})-seat-([1-6])$/.exec(observedReport.jobId??''):null;
+    const selected=selectMaintenancePostcheckRun(linkedRuns,{verifiedRunId:binding?Number(binding[1]):null});
     const jobs=selected?readAllMaintenancePages(page=>github(
      `actions/runs/${selected.id}/jobs?per_page=100&page=${page}`).jobs,
      {maxPages:3}):null;
@@ -1747,11 +1748,11 @@ export function makePorts(packageData,issueNumber,{recoveryOperator=false,public
      // GET failures never invalidate an otherwise verified postcheck.
      let reportedRunJobLinked=false,reportedRunId=null,reportedJobId=null;
      try{
-      const {liveIssue,runs,selected,jobs}=lookupPostcheckRunAndJobs();
+      const {liveIssue,runs,selected,jobs}=lookupPostcheckRunAndJobs(result);
       const linked=classifyMaintenancePostcheckLink({
        requestId:issue.requestId,issueNumber:postIssueNumber,
        operation:manifest.postOperation,sourceBranch:manifest.postSourceBranch,
-       sourceSha:manifest.postSourceSha,issue:liveIssue,runs,jobs});
+       sourceSha:manifest.postSourceSha,issue:liveIssue,runs:selected?[selected]:runs,jobs});
       if(['UPLOAD_MISSING','RUNNING'].includes(linked.state)&&selected&&Array.isArray(jobs)){
        const matched=jobs.filter(j=>j.id===linked.jobId&&j.run_id===selected.id);
        const seat=Number(matched.length===1?

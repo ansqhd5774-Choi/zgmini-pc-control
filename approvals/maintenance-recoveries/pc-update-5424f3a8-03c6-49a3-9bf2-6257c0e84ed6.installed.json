@@ -4,21 +4,21 @@
   "operation": "RECONCILE_INSTALLED",
   "requestId": "pc-update-5424f3a8-03c6-49a3-9bf2-6257c0e84ed6",
   "issueNumber": 4938,
-  "sourceSha": "e8e11fcc8c3a22d24eb5972e0b5246533c8c733f",
+  "sourceSha": "42d2143818b9ca0973cdaee895dcecf5249fdc7f",
   "targetControllerSha": "0323d47515b6be1687f3b93084461bd095554320",
   "approvedCurrentWriterConfigSha256": "03be0363bb6fff23a249e0c54016c730182c4d970f90cd20adfabd40c809973f",
   "files": [
     {
       "path": "tools/maintenance-recovery.mjs",
-      "sha256": "fb7145d5a72521904a151146a9bf468eed75dff337a0ee5a6e7ff4559a067b29"
+      "sha256": "619126d71146bd5dbc85575613dcfd179b99eeec84bf25dda401cc9709dfb9f9"
     },
     {
       "path": "tools/update.mjs",
-      "sha256": "8b46919994b8b2758be9fd83c35f6155b5625b17d6e3a922200fa5a7375bdc04"
+      "sha256": "c104286f0030640928df4db7d7945721b386f3bc6373958984eec8d254bf4d7b"
     },
     {
       "path": "tools/maintenance-contract.mjs",
-      "sha256": "4f7ef1caf6b8359c205c21a2c9d605c1ef0f2454ffa0380c07ae94c094f35d9b"
+      "sha256": "737a253f9cf45d3c1156994492affeff9d95664c4a56e05326d0bc1e598d471c"
     },
     {
       "path": "controller/fixed-readonly-bytes.mjs",
@@ -44,5 +44,5 @@
   },
   "observedAtUtc": "2026-11-30T22:56:47.305Z",
   "observedRunId": 46531761749,
-  "note": "OWNER_APPROVED_EXACT_SCOPE. #4938 installed-state reconciliation only. Preserve historical #4938 and #4942 POSTCHECK_OUTCOME_UNKNOWN/SUMMARY_ONLY records. No rollback, Controller reinstall, original request replay, lease deletion, Writer/DB/D1/Task change. The operator must recheck the exact seven-file CAS and all runtime conditions immediately before archival; any drift blocks without effects."
+  "note": "OWNER_APPROVED_EXACT_SCOPE. #4938 installed-state reconciliation only. Preserve historical #4938 and #4942 POSTCHECK_OUTCOME_UNKNOWN/SUMMARY_ONLY records. No rollback, Controller reinstall, original request replay, lease deletion, Writer/DB/D1/Task change. The operator must recheck the exact seven-file CAS and all runtime conditions immediately before archival; any drift blocks without effects. Corrected operator source dependency and exact postcheck Run selection; original business scope, proof and seven CAS unchanged. Initial operator inspect stopped with ReferenceError before recovery Claim or any archival."
 }

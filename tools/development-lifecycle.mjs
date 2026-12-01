@@ -103,12 +103,12 @@ function client(){
  const token=process.env.GITHUB_TOKEN;
  return async(route,method='GET',body)=>{
   if(!token){
-   const args=['api',`repos/${REPO}/${route}`];
+   const args=['api',`repos/${REPO}${route?'/'+route:''}`];
    if(method!=='GET')args.push('--method',method,'--input','-');
    return JSON.parse(execFileSync('gh',args,{encoding:'utf8',windowsHide:true,timeout:30000,
     ...(body?{input:JSON.stringify(body)}:{})}));
   }
-  const r=await fetch(`https://api.github.com/repos/${REPO}/${route}`,{method,
+  const r=await fetch(`https://api.github.com/repos/${REPO}${route?'/'+route:''}`,{method,
    headers:{authorization:`Bearer ${token}`,accept:'application/vnd.github+json','content-type':'application/json'},
    ...(body?{body:JSON.stringify(body)}:{}),signal:AbortSignal.timeout(30000)});
   if(!r.ok)throw Error('GITHUB_LIFECYCLE_API_'+r.status);return r.status===204?{}:r.json();

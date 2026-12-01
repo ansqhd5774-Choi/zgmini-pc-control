@@ -2,6 +2,7 @@
 // First supported write: archive a dead pre-validation install lease whose
 // original Controller is byte-verified and whose update never staged or paused.
 import fs from 'node:fs';
+import {maintenanceLockStatus} from './maintenance-lock.mjs';
 import path from 'node:path';
 import {createHash,randomUUID} from 'node:crypto';
 import {execFileSync} from 'node:child_process';

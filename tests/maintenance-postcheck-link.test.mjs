@@ -72,7 +72,7 @@ test('paired executable or unverifiable Runs remain ambiguous and never authoriz
  assert.equal(select([run({id:0})]),null);
  assert.equal(result({runs:[],jobs:null}).state,'NO_RUN');
  const src=fs.readFileSync(fileURLToPath(new URL('../tools/update.mjs',import.meta.url)),'utf8');
- assert.match(src,/const selected=selectMaintenancePostcheckRun\(linkedRuns\)/);
+ assert.match(src,/const selected=selectMaintenancePostcheckRun\(linkedRuns,\{verifiedRunId:binding\?Number\(binding\[1\]\):null\}\)/);
 });
 
 test('run at exactly existing 15-minute provenance boundary remains eligible',()=>{
@@ -235,12 +235,12 @@ test('early bot receipt links only its exact completed Run/Job identity',()=>{
 
 test('postcheck result publication makes one bounded read-only Run/Job receipt correlation',()=>{
  const src=fs.readFileSync(fileURLToPath(new URL('../tools/update.mjs',import.meta.url)),'utf8');
- const helper=src.indexOf('const lookupPostcheckRunAndJobs=()=>{');
+ const helper=src.indexOf('const lookupPostcheckRunAndJobs=(observedReport=null)=>{');
  const comment=src.indexOf('let reportedRunJobLinked=false,reportedRunId=null,reportedJobId=null');
  const periodic=src.indexOf('if(n%5===0){',comment);
  assert.ok(helper>0&&comment>helper&&periodic>comment);
  const block=src.slice(comment,src.indexOf('const current=json(ledgerFile);',comment));
- assert.match(block,/lookupPostcheckRunAndJobs\(\)/);
+ assert.match(block,/lookupPostcheckRunAndJobs\(result\)/);
  assert.match(block,/\['UPLOAD_MISSING','RUNNING'\]\.includes\(linked\.state\)/);
  assert.match(block,/runner_name\?\.match\(\/\^zgmini-pc-0/);
  assert.match(block,/pointer:\{issueNumber:postIssueNumber,report:result\}/);
@@ -361,4 +361,13 @@ test('exact failed Public A postcheck is an evidenced failure, never a replay or
  }
  assert.equal(confirmedFailure({...parts,job:{...failingJob,name:'approved-pc-job'}}),true,
   'Existing Private-only postcheck failure remains recognized');
+});
+
+test('an exact receipt-bound run resolves multiple deliveries without selecting the newest run',()=>{
+ const runs=[{id:1,status:'completed',conclusion:'failure'},{id:2,status:'completed',conclusion:'failure'},{id:3,status:'completed',conclusion:'success'}];
+ assert.equal(select(runs),null);assert.equal(select(runs,{verifiedRunId:3}).id,3);
+ assert.equal(select(runs,{verifiedRunId:2}).id,2);
+ assert.equal(select(runs,{verifiedRunId:4}),null);
+ assert.equal(select([...runs,{id:3}],{verifiedRunId:3}),null);
+ assert.equal(select(runs,{verifiedRunId:'3'}),null);
 });
