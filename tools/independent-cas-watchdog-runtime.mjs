@@ -452,7 +452,7 @@ function localDirectoryChain(io,root,target){
  * consumed at most once; EEXIST, partial writes and uncertain readback never
  * trigger overwrite, cleanup or retry.
  */
-export function persistStandingPolicyInstallApproval({
+export async function persistStandingPolicyInstallApproval({
  repoRoot,refreshAuthorization,verifyTrustedApprovalDirectory,validateApproval,
  validateRemoteBinding,runGit,io=fs,installJournalPath,installBackupPath,
  clock=()=>Date.now(),now=clock()
@@ -467,7 +467,7 @@ export function persistStandingPolicyInstallApproval({
  let openedFd;
  let approvalPath=null;
  try{
-  const first=refreshAuthorization();
+  const first=await refreshAuthorization();
   const firstNow=clock();
   if(!liveStandingPolicyActivationSnapshots.has(first)||!standingPolicyActivationSnapshots.has(first)||
    first.status!=='FRESH_ACTIVATION_EVIDENCE'||
@@ -522,7 +522,7 @@ export function persistStandingPolicyInstallApproval({
   catch(e){if(e?.code!=='ENOENT')return blocked('STANDING_POLICY_APPROVAL_ARTIFACT_STATE_UNKNOWN');}
   // The final evidence fetch is deliberately after local path/ACL checks and
   // immediately before the exclusive file creation.
-  const fresh=refreshAuthorization(),finalNow=clock();
+  const fresh=await refreshAuthorization(),finalNow=clock();
   if(!liveStandingPolicyActivationSnapshots.has(fresh)||!standingPolicyActivationSnapshots.has(fresh)||
    fresh.status!=='FRESH_ACTIVATION_EVIDENCE'||
    finalNow<fresh.verifiedAt||finalNow-fresh.verifiedAt>30_000||
