@@ -1084,9 +1084,14 @@ export function createMaintenanceAgent({
            checked?.recoveryAuthorized!==false||checked?.changed!==false)
           throw coded('INSTALLED_RECOVERY_ORIGINAL_PREFLIGHT_NOT_ELIGIBLE');
       }
-    }catch{
-      return {status:'BLOCKED',code:'INSTALLED_RECOVERY_LOCAL_SOURCE_UNAVAILABLE',
-       requestId:request.requestId,executionStarted:false,operationalWrites:0};
+    }catch(error){
+      const code=fixed?.generic&&
+       error?.code==='INSTALLED_RECOVERY_ORIGINAL_PREFLIGHT_NOT_ELIGIBLE'
+        ?'INSTALLED_RECOVERY_ORIGINAL_PREFLIGHT_NOT_ELIGIBLE':
+         'INSTALLED_RECOVERY_LOCAL_SOURCE_UNAVAILABLE';
+      return {status:'BLOCKED',code,failedChecks:[code],
+       requestId:request.requestId,executionStarted:false,operationalWrites:0,
+       leaseArchived:false,intakeResumed:null};
     }
     const held=claim(request,issue,fingerprint,bodyDigest);
     if(!held.created)return {status:'UNKNOWN',code:'INSTALLED_RECOVERY_CLAIM_UNCERTAIN',
