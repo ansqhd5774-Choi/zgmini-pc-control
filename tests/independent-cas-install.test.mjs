@@ -597,7 +597,12 @@ test('V1 refresh preimage inventory is independent of future deployment expansio
 import {independentControllerPolicy} from '../tools/independent-cas-watchdog-runtime.mjs';
 test('ABC activation requires its actual write/system installation scope; old readonly approvals cannot enable it',()=>{
  const a={...good(),independentControllerPolicy};assert.throws(()=>validateInstallApproval(a),/INSTALL_APPROVAL_REQUIRED/);
- a.scope='OPERATOR_WATCHDOG_ABC_WITH_ONE_GUARDIAN_ROTATION';assert.equal(validateInstallApproval(a).independentControllerPolicy.write,true);
+ a.scope='OPERATOR_WATCHDOG_ABC_WITH_ONE_GUARDIAN_ROTATION';
+ assert.throws(()=>validateInstallApproval(a),/INSTALL_EXTERNAL_RUNTIME_PINS_INVALID/);
+ a.externalRuntimeManifestPins={schema:independentRuntimeManifestPinSchema,
+  controller:{schema:'ZGMINI_PC_HOST_V1',sourceSha:'1'.repeat(40),sha256:'2'.repeat(64)},
+  maintenance:{schema:'ZGMINI_PC_MAINTENANCE_INSTALL_V1',sourceSha:'3'.repeat(40),sha256:'4'.repeat(64)}};
+ assert.equal(validateInstallApproval(a).independentControllerPolicy.write,true);
  assert.throws(()=>validateInstallApproval({...a,independentControllerPolicy:{...independentControllerPolicy,arbitraryCommands:true}}));
 });
 
