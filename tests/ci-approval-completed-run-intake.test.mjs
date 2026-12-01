@@ -754,7 +754,7 @@ test('retired workflow_run publication is disabled by the real CLI',async()=>{
  }finally{rmSync(dir,{recursive:true,force:true});}
 });
 
-test('public hosted ingress uses Node24 Actions without changing private host routing',()=>{
+test('private and public intake use Node24 while preserving separate routing',()=>{
  const yaml=readFileSync(new URL('../.github/workflows/ci-approval-event-intake.yml',import.meta.url),'utf8');
  const parts=yaml.split('  observe-public-publication:');
  assert.equal(parts.length,2,'exact public branch');
@@ -762,9 +762,11 @@ test('public hosted ingress uses Node24 Actions without changing private host ro
  for(const required of [
   'github.event.repository.private == true',
   'self-hosted',
-  'actions/checkout@11d5960a326750d5838078e36cf38b85af677262',
-  'actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020'
+  'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1',
+  'actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444',
+  'package-manager-cache: false'
  ])assert.ok(privatePart.includes(required),'private preservation: '+required);
+ for(const old of ['actions/checkout@11d5960a326750d5838078e36cf38b85af677262','actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020']) assert.ok(!privatePart.includes(old),'obsolete private pin: '+old);
  for(const required of [
   'github.event.repository.private == false',
   'runs-on: ubuntu-24.04',
