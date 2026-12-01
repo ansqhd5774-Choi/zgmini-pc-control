@@ -420,7 +420,7 @@ test('Heavy Lease remains global and unchanged after protected-state scoping',as
  const c=fixture();
  const release=exclusive(path.join(c.root,'leases'),'heavy');
  try{
-  const {report}=await executeJob(req('theme-common-tests','heavy-lease-retained-20261201'),c);
+  const {report}=await executeJob(req('theme-common-tests','heavy-lease-retained-20261201'),{...c,fixture:true,fixtureFreeMiB:()=>8192});
   assert.equal(report.status,'BLOCKED');
   assert.equal(report.failureOperation,'RESOURCE_LEASE');
  }finally{release();}
