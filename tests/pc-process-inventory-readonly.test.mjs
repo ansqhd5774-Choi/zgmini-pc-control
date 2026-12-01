@@ -4294,3 +4294,20 @@ test('WP06 #5259 backup verifies fixed snapshot bytes and fails closed on drift'
  assert.equal(inspect5259SnapshotIntegrityReadonly(reader({badPath:true})).code,'WP06_5259_SNAPSHOT_MANIFEST_INVALID');
  assert.equal(inspect5259SnapshotIntegrityReadonly(reader({badPrevious:true})).previousHostMatchesSnapshot,false);
 });
+
+// #5181: successful observation is not a claim that every provider is healthy.
+import {classifyHttpProviderReadback} from '../tools/pc-process-inventory-readonly.mjs';
+test('HTTP readback accepts complete roster PASS, preserves provider errors and rejects incomplete evidence',()=>{
+ const roster={status:'PASS',http:{normal:28,failed:1,unknown:3,total:32}};
+ const endpoints={status:'OBSERVED',endpointCoverageVerified:false};
+ const result=classifyHttpProviderReadback(roster,endpoints);
+ assert.equal(result.status,'PASS');
+ assert.equal(result.code,'HTTP_PROVIDER_STATUS_OBSERVED');
+ assert.deepEqual(result.observedHttpHostRoster,roster);
+ assert.deepEqual(result.targetEndpointStatus,endpoints);
+ for(const [hostState,endpointState] of [['STATE_UNKNOWN','OBSERVED'],['OBSERVED','OBSERVED'],['PASS','STATE_UNKNOWN']]){
+  const incomplete=classifyHttpProviderReadback({...roster,status:hostState},{...endpoints,status:endpointState});
+  assert.equal(incomplete.status,'PARTIAL');
+  assert.equal(incomplete.code,'HTTP_PROVIDER_STATUS_PARTIAL');
+ }
+});

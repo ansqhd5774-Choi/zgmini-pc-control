@@ -3095,6 +3095,10 @@ export function projectObservedProviderHosts(raw){
   sourceCoverage:raw.status==='PASS'?'PASS':'PARTIAL_OR_UNKNOWN',
   providerCalls:0,operationalWrites:0,d1Writes:0};
 }
+export function classifyHttpProviderReadback(observedHttpHostRoster,targetEndpointStatus){
+ const observed=observedHttpHostRoster.status==='PASS'&&targetEndpointStatus.status==='OBSERVED';
+ return {status:observed?'PASS':'PARTIAL',code:observed?'HTTP_PROVIDER_STATUS_OBSERVED':'HTTP_PROVIDER_STATUS_PARTIAL',observedHttpHostRoster,targetEndpointStatus};
+}
 function readObservedProviderHosts(){
  try{return projectObservedProviderHosts(inspectProviderActivity(HTTP_OBSERVATION_ROOT));}
  catch{return unknownHostEvidence('HTTP_DIAGNOSTIC_READ_FAILED');}
@@ -3753,8 +3757,7 @@ export function collect(role,ctx,env=process.env){
  if(ctx.httpProviderStatusReadonly===true){
   const observedHttpHostRoster=readObservedProviderHosts();
   const targetEndpointStatus=readTargetEndpointStatus();
-  const observed=observedHttpHostRoster.status==='OBSERVED'&&targetEndpointStatus.status==='OBSERVED';
-  return {...base,status:observed?'PASS':'PARTIAL',code:observed?'HTTP_PROVIDER_STATUS_OBSERVED':'HTTP_PROVIDER_STATUS_PARTIAL',observedHttpHostRoster,targetEndpointStatus};
+  return {...base,...classifyHttpProviderReadback(observedHttpHostRoster,targetEndpointStatus)};
  }
  if(ctx.marketTaskReadonly===true){
   const marketParquetTaskSource=inspectMarketParquetTask();
