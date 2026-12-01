@@ -43,7 +43,8 @@ export async function executeJob(raw,{root,policy,host,seat,runId,attempt=1,quer
   // Unrelated Writer bytes are not an execution gate for fixed A operations.
   const policyAReadOnly=policy.mutationsEnabled===false&&
    policy.operations[request.operation].grade==='A';
-  const skipCommonProtection=policyAReadOnly&&request.operation==='runner-smoke';
+  const skipCommonProtection=policyAReadOnly&&
+   ['runner-smoke','pc-source-preflight'].includes(request.operation);
   const includeWriterFiles=!policyAReadOnly;
   report.protectionScope={activeTasks:!skipCommonProtection,writerFiles:includeWriterFiles,retiredTask:false};
   report.effectClass=policyAReadOnly?'POLICY_A_MUTATIONS_DISABLED':'REGISTERED_OPERATION';
