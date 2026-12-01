@@ -275,5 +275,5 @@ test('Public admission negative-test coverage report names verified suites and u
     'inflation19-public-preview-b-once.test.mjs'
   ]) assert.ok(report.includes(required), 'negative-test coverage report missing ' + required);
   assert.match(report, /Per-Job negative parity is not yet proven/);
-  assert.match(report, /Required Checks, approval count, bypass actors/);
+  assert.match(report, /Required Checks, required approval count, bypass actors/);
 });
