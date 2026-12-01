@@ -1197,7 +1197,9 @@ async function reconcileInstalledRecoveryFixed({id,source,g,before,inspectOnly=f
   backlogReconciled:pending,
   supervisorVerified:verifyInstalledRecoverySupervisor(targetSha),
   protectedWriterPreserved:permittedInstalledRecoveryProtection(fixed,protectedChoice,postWriterVerified),
-  sourceAndCasVerified:genericBackupVerified,currentAReceiptVerified:success,
+  sourceAndCasVerified:genericBackupVerified&&(!generic||
+    before.state.otherLeaseCount===0&&before.state.installLockHeld===true),
+  currentAReceiptVerified:success,
   operatorVerified:true
  };
  const verdict=classifyInstalledReconciliationProof(proof);
@@ -1248,6 +1250,7 @@ async function reconcileInstalledRecoveryFixed({id,source,g,before,inspectOnly=f
    live.state.maintenanceVerified===true&&
    live.state.ownerAlive===false&&
    live.state.workflow==='active'&&
+   (!generic||(live.state.otherLeaseCount===0&&live.state.installLockHeld===true))&&
    live.ledgerBytes.equals(bytes.ledger)&&
    live.ownerBytes.equals(bytes.owner)&&
    live.markerBytes.equals(bytes.marker),
@@ -1263,7 +1266,9 @@ async function reconcileInstalledRecoveryFixed({id,source,g,before,inspectOnly=f
    'INSTALLED_RECOVERY_ARCHIVE_READBACK_FAILED');
   const result={...prepared,status:'RECOVERED_INSTALLED_STATE',
    code:'INSTALLED_RUNTIME_RECOVERED_HISTORIC_POSTCHECK_UNKNOWN',
-   leaseArchived:true,archivedAt:new Date().toISOString()};
+   leaseArchived:true,archivedAt:new Date().toISOString(),
+   failedChecks:[],intakeResumed:false,intakeStateAtArchive:'ACTIVE',
+   originalPostcheckVerified:false};
   fs.writeFileSync(path.join(recoveryDir,stem+'.complete.json'),
    JSON.stringify(result,null,2)+'\n',{flag:'wx',mode:0o600});
   retain=false;
