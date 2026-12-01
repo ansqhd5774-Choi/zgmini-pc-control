@@ -132,8 +132,8 @@ export function validateResult(result,request,event){
    !fileSafe(files.manifest)||!fileSafe(files.watchdog)||!fileSafe(files.startup))
    fail('READ_ONLY_OBSERVATION_FILES_INVALID');
   if(!files.bundle||typeof files.bundle!=='object'||Array.isArray(files.bundle)||
-   Object.keys(files.bundle).length!==independentCasFiles.length||
-   !independentCasFiles.every(p=>Object.hasOwn(files.bundle,p)&&fileSafe(files.bundle[p])))
+   Object.keys(files.bundle).length!==currentWriterCasFiles.length||
+   !currentWriterCasFiles.every(p=>Object.hasOwn(files.bundle,p)&&fileSafe(files.bundle[p])))
    fail('READ_ONLY_OBSERVATION_BUNDLE_INVALID');
   if(!((files.receiptAcl?.status==='OBSERVED'&&exact(files.receiptAcl,['status','sha256'])&&
     /^[a-f0-9]{64}$/.test(files.receiptAcl.sha256??''))||

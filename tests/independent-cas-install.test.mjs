@@ -284,7 +284,7 @@ test('read-only operational receipt accepts only bounded diagnostic data and no 
   controllerInstallLease:{state:'HELD',ownerProcess:'DEAD',recoveryMarker:'PRESENT'},
   controllerRecovery,
   files:{manifest:read,watchdog:read,startup:read,
-   bundle:Object.fromEntries(independentCasFiles.map(path=>[path,read])),
+   bundle:Object.fromEntries(currentWriterCasFiles.map(path=>[path,read])),
    receiptAcl:{status:'OBSERVED',sha256:'b'.repeat(64)}},
   checks:{manifestReadable:true,watchdogReadable:true,startupReadable:true,bundleReadable:true,
    watchdogMatchesManifest:true,startupMatchesManifest:true,bundleMatchesManifest:true,receiptAclMatchesManifest:true},
@@ -297,6 +297,12 @@ test('read-only operational receipt accepts only bounded diagnostic data and no 
   /READ_ONLY_OBSERVATION_AUTHORITY_INVALID/);
  assert.throws(()=>validateResult({...result,activeMarkers:['C:/secret/path']},request,event),
   /READ_ONLY_OBSERVATION_MARKERS_INVALID/);
+});
+
+test('read-only observation bundle validator uses the exact installed 16-module inventory',()=>{
+ assert.equal(currentWriterCasFiles.length,16);
+ assert.match(refreshReporterSource,/currentWriterCasFiles\.length/);
+ assert.match(refreshReporterSource,/currentWriterCasFiles\.every\(p=>Object\.hasOwn\(files\.bundle,p\)/);
 });
 
 test('read-only observation validator exposes a bounded reason for each contract failure',()=>{
@@ -513,7 +519,7 @@ test('read-only observation carries fixed #4938 recovery facts but never install
   watchdogMatchesManifest:true,startupMatchesManifest:true,bundleMatchesManifest:true,receiptAclMatchesManifest:true};
  const files={manifest:{status:'READ',sha256:sha,size:1},watchdog:{status:'READ',sha256:sha,size:1},
   startup:{status:'READ',sha256:sha,size:1},
-  bundle:Object.fromEntries(independentCasFiles.map(p=>[p,{status:'READ',sha256:sha,size:1}])),
+  bundle:Object.fromEntries(currentWriterCasFiles.map(p=>[p,{status:'READ',sha256:sha,size:1}])),
   receiptAcl:{status:'OBSERVED',sha256:sha}};
  const result={...summarizeIndependentCasReadOnlyObservation({
   activeMarkers:['CONTROLLER_INSTALL_LEASE'],
