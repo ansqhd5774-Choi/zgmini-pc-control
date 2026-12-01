@@ -18,10 +18,10 @@ export function classifyPullRequest(pr,comparison,checks=[]){
  if(!allowed)return {action:'NONE',reason:'OUTSIDE_SOURCE_PR_SCOPE'};
  const behind=comparison?.behind_by;
  if(!Number.isSafeInteger(behind)||behind<0)return {action:'NONE',reason:'COMPARISON_UNVERIFIED'};
- if(pr.mergeable===false)return {action:'NONE',reason:behind===0?
-  'MERGE_METADATA_PENDING_RECONCILE':'CONFLICT_FILES_NEED_RESOLUTION',behind};
+ if(pr.mergeable!==true&&pr.mergeable!==false)return {action:'NONE',reason:'MERGE_METADATA_PENDING_RECONCILE',behind};
+ if(pr.mergeable===false)return {action:'NONE',reason:'CONFLICT_FILES_NEED_RESOLUTION',behind};
  if(behind>0&&pr.mergeable===true)return {action:'UPDATE_BRANCH',reason:'PRESERVE_HISTORY_MERGE_MAIN',behind,expectedHead:pr.head.sha};
- const green=checks.length>0&&checks.every(c=>c.status==='completed'&&['success','neutral','skipped'].includes(c.conclusion));
+ const green=checks.some(c=>c.status==='completed'&&c.conclusion==='success')&&checks.every(c=>c.status==='completed'&&['success','neutral','skipped'].includes(c.conclusion));
  return {action:'NONE',behind,reason:pr.draft?(green?'READY_CANDIDATE_IMPLEMENTATION_REVIEW':'DRAFT_KEEP'):
   green?'CHECKS_PASS':checks.some(c=>c.status!=='completed')?'CHECKS_RUNNING':'CHECKS_REQUIRE_ATTENTION'};
 }
