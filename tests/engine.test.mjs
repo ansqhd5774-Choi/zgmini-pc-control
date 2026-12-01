@@ -343,3 +343,26 @@ test('Core and Korea observation failures retain independent A result without cl
   assert.equal(report.status,'STATE_UNKNOWN');assert.equal(report.result.code,'RUNNER_COMMAND_EXECUTED');assert.equal(report.protectedStateUnchanged,null);
  }
 });
+
+test('fixed core-status bypasses an occupied seat without touching its owner',async()=>{
+ const c=fixture(),release=exclusive(path.join(c.root,'leases'),'seat-1');
+ const owner=path.join(c.root,'leases','seat-1','owner.json');
+ const before=fs.readFileSync(owner);
+ try{
+  const results=await Promise.all([1,2].map(i=>executeJob(
+   req('core-status','independent-core-status-'+i),{...c,runId:String(8810+i)})));
+  assert.ok(results.every(r=>r.report.status==='PASS'&&r.report.operationalWrites===0));
+  assert.notEqual(results[0].workspace,results[1].workspace);
+  assert.deepEqual(fs.readFileSync(owner),before);
+  const other=await executeJob(req('runner-smoke','seat-still-required-01'),{...c,runId:'8813'});
+  assert.equal(other.report.code,'LEASE_BUSY');
+  assert.equal(other.report.failureOperation,'SEAT_LEASE');
+  const q=req('core-status','core-status-request-lock-01');
+  const releaseRequest=exclusive(path.join(c.root,'leases'),'request-'+q.requestId);
+  try{
+   const duplicate=await executeJob(q,{...c,runId:'8814'});
+   assert.equal(duplicate.report.code,'LEASE_BUSY');
+   assert.equal(duplicate.report.failureOperation,'REQUEST_LEASE');
+  }finally{releaseRequest();}
+ }finally{release();}
+});
