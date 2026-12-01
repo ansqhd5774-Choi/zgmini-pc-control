@@ -144,11 +144,21 @@ test('validated successful A engine identity is retained in receipt without publ
  assert.equal(receipt.actualExecutionSha,source);
  assert.ok(!JSON.stringify(receipt).includes('PRIVATE_FIXTURE'));
  assert.ok(!f.comments[0].body.includes('PRIVATE_FIXTURE'));
- assert.ok(!f.comments[0].body.includes(source));
+ assert.ok(f.comments[0].body.includes('; actualExecutionSha='+source));
 });
 test('invalid or unsuccessful execution identities are omitted',async()=>{
  for(const [status,actualExecutionSha] of [['PASS','invalid'],['FAIL','a'.repeat(40)]]){
   const result=await executeIndependentJob({title:'pc-independent-job'},{executeA:async()=>({report:{schema:'ZGMINI_PC_RESULT_V1',status,actualExecutionSha}})});
   assert.equal(Object.hasOwn(result,'actualExecutionSha'),false);
+ }
+});
+
+test('public receipt omits invalid identities and non-A results',async t=>{
+ for(const [title,status,actualExecutionSha] of [['pc-independent-job','PASS','invalid'],['pc-independent-job','FAIL','a'.repeat(40)],['pc-controller-update','PASS','a'.repeat(40)]]){
+  const f=fixture(t,{title});const port=async()=>({report:{schema:'ZGMINI_PC_RESULT_V1',status,code:'FIXTURE_READ',actualExecutionSha}});
+  f.opts.executeAPort=port;f.opts.executeBPort=port;
+  await pollIndependentController(f.opts);
+  assert.equal(f.comments.length,1);
+  assert.ok(!f.comments[0].body.includes('actualExecutionSha='));
  }
 });
