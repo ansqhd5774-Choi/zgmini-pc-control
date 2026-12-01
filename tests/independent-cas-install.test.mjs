@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {validateInstallApproval,validateRemoteRefreshApproval,installSourceFiles,main,summarizeReadyPreimageDigests,findActiveIndependentCasTransitionMarkers,independentCasTransitionMarkers,summarizeControllerInstallLease,summarizeIndependentCasReadOnlyObservation,summarizeExternalRuntimeManifestPins} from '../tools/independent-cas-install.mjs';
 import {validateResult as validateRefreshReceipt} from '../tools/independent-cas-refresh-preflight-report.mjs';
 import {independentCasFiles} from '../tools/independent-cas-bundle-verifier.mjs';
-import {independentControllerPolicy,independentRuntimeManifestPinSchema} from '../tools/independent-cas-watchdog-runtime.mjs';
+import {independentControllerPolicy,independentRuntimeManifestPinSchema,validIndependentRuntimeManifestPins} from '../tools/independent-cas-watchdog-runtime.mjs';
 import {classifyPreflightOutcome,validateResult,postOnceOrReconcile} from '../tools/independent-cas-refresh-preflight-report.mjs';
 const good=()=>({schema:'ZGMINI_INDEPENDENT_CAS_INSTALL_V1',approved:true,scope:'OPERATOR_WATCHDOG_CAS_READONLY_WITH_ONE_GUARDIAN_ROTATION',sourceSha:'a'.repeat(40),preimageManifestSha256:'b'.repeat(64),preimageSourceSha256:'c'.repeat(64),receiptPathAclSha256:'d'.repeat(64),requestId:'12345678-1234-4234-8234-123456789abc',files:Object.fromEntries(installSourceFiles.map(p=>[p,'e'.repeat(64)]))});
 test('ready preimage digests reuse the exact manifest and Watchdog byte snapshots',()=>{
@@ -97,7 +97,7 @@ test('read-only preflight receipt is not installation approval; separate exact 1
  const {manifest,files}=writerBundle16();
  const requestId='12345678-1234-4234-8234-123456789abc';
  const sourceSha='a'.repeat(40),runnerName='zgmini-pc-04';
- const approval={...good(),mode:'UPGRADE_16_TO_16_WRITER_A',sourceSha,requestId,
+ const approval={...good(),mode:'UPGRADE_16_TO_19_CAS_WITH_WRITER_A',sourceSha,requestId,
   expectedRunnerName:runnerName,
   preimageBundleManifestSha256:manifest.independentCasPolicy.bundleManifestSha256,
   preimageBundleFiles:files};
@@ -144,10 +144,10 @@ test('sixteen-module refresh rejects missing, reordered, extra or drifted instal
 });
 test('sixteen-module refresh approval binds all 16 preimage hashes and fixed source set',()=>{
  const {manifest,files}=writerBundle16();
- const approval={...good(),mode:'UPGRADE_16_TO_16_WRITER_A',
+ const approval={...good(),mode:'UPGRADE_16_TO_19_CAS_WITH_WRITER_A',
   preimageBundleManifestSha256:manifest.independentCasPolicy.bundleManifestSha256,
   preimageBundleFiles:files};
- assert.equal(validateInstallApproval(approval).mode,'UPGRADE_16_TO_16_WRITER_A');
+ assert.equal(validateInstallApproval(approval).mode,'UPGRADE_16_TO_19_CAS_WITH_WRITER_A');
  const missing={...approval,preimageBundleFiles:{...files}};
  delete missing.preimageBundleFiles[currentWriterCasFiles[5]];
  assert.throws(()=>validateInstallApproval(missing));
@@ -202,6 +202,35 @@ test('approved read-only refresh preflight admits the owner issue on any registe
  }
 });
 
+test('16-to-19 CAS preflight receipt validates the exact 16-file preimage, three new modules and both live manifest pins',()=>{
+ const {event}=preflightEvent();
+ const request=JSON.parse(event.issue.body);
+ const pins={schema:independentRuntimeManifestPinSchema,
+  controller:{schema:'ZGMINI_PC_HOST_V1',sourceSha:'1'.repeat(40),sha256:'2'.repeat(64)},
+  maintenance:{schema:'ZGMINI_PC_MAINTENANCE_INSTALL_V1',sourceSha:'3'.repeat(40),sha256:'4'.repeat(64)}};
+ const expectedNewModules=independentCasFiles.filter(p=>!currentWriterCasFiles.includes(p));
+ assert.equal(currentWriterCasFiles.length,16);
+ assert.equal(independentCasFiles.length,19);
+ assert.equal(expectedNewModules.length,3);
+ const result={status:'UPGRADE_PREPARED',mode:'UPGRADE_16_TO_19_CAS_WITH_WRITER_A',
+  receiptPathAclSha256:'a'.repeat(64),preimageManifestSha256:'b'.repeat(64),
+  preimageSourceSha256:'c'.repeat(64),preimageBundleManifestSha256:'d'.repeat(64),
+  preimageBundleFiles:Object.fromEntries(currentWriterCasFiles.map((p,i)=>[p,(i+1).toString(16).padStart(2,'0').repeat(32)])),
+  installedModuleCount:16,expectedRunnerName:'zgmini-pc-05',
+  preflightRequestId:request.requestId,preflightIssueNumber:event.issue.number,
+  sourceSha:'e'.repeat(40),expectedNewModules,newModulePresent:false,aclWrites:0,
+  externalRuntimeManifestPins:pins};
+ assert.equal(validIndependentRuntimeManifestPins(pins),true);
+ assert.equal(validateResult(result,request,event),result);
+ assert.deepEqual(classifyPreflightOutcome({jobResult:'success',checkoutOutcome:'success',
+  preflightOutcome:'success',payload:result}),{status:'PASS',code:'PREIMAGE_VERIFIED'});
+ assert.throws(()=>validateResult({...result,externalRuntimeManifestPins:undefined},request,event),
+  /REFRESH_PREFLIGHT_RESULT_INVALID/);
+ assert.throws(()=>validateResult({...result,expectedNewModules:[]},request,event),
+  /REFRESH_PREFLIGHT_RESULT_INVALID/);
+ assert.throws(()=>validateResult({...result,preimageBundleFiles:{...result.preimageBundleFiles,
+  [independentCasFiles[4]]:'f'.repeat(64)}},request,event),/REFRESH_PREFLIGHT_RESULT_INVALID/);
+});
 test('owner-only read-only observation request is admitted with a separate non-install operation',()=>{
  const x=preflightEvent();
  const request=JSON.parse(x.event.issue.body);
