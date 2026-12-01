@@ -215,23 +215,27 @@ async function observeReadOnly(){
  };
  let controllerRecovery;
  try{controllerRecovery=await observeInstalledControllerRecovery4938();}
- catch{controllerRecovery={schema:'ZGMINI_INSTALLED_CONTROLLER_RECOVERY_READONLY_V1',
+ catch(error){controllerRecovery={schema:'ZGMINI_INSTALLED_CONTROLLER_RECOVERY_READONLY_V1',
   requestId:'pc-update-5424f3a8-03c6-49a3-9bf2-6257c0e84ed6',issueNumber:4938,
   status:'INCOMPLETE',targetControllerSha:'0323d47515b6be1687f3b93084461bd095554320',
-  actualControllerSha:null,
-  originalLedger:{status:'UNAVAILABLE',code:null,firstFail:null,installedShaBefore:null,targetSha:null,postIssueNumber:null},
-  lease:{state:'HELD',ownerProcess:'UNKNOWN',ownerMarkerCorrelated:false},
+  actualControllerSha:null,observationCode:/^RECOVERY_[A-Z0-9_]{1,80}$/.test(error?.code??'')
+   ?error.code:'RECOVERY_OBSERVATION_FAILED',
+  originalLedger:{sha256:null,status:'UNAVAILABLE',code:null,firstFail:null,installedShaBefore:null,targetSha:null,postIssueNumber:null},
+  lease:{state:'HELD',ownerProcess:'UNKNOWN',ownerSha256:null,markerSha256:null,ownerMarkerCorrelated:false},
   backlog:{status:'UNAVAILABLE',sha256:null,windowCount:null,openWindows:null,replayCount:null},
   snapshot:{status:'UNAVAILABLE',sha256:null,controllerSourceSha:null,matchesInstalledBefore:false},
   protectedBefore:{status:'UNAVAILABLE',sha256:null,currentComparison:'RECOVERY_CURRENT_PROTECTION_UNAVAILABLE',unchanged:false},
   currentHost:{status:'UNAVAILABLE',sha256:null,controllerSourceSha:null,controllerFilesVerified:false},
   maintenance:{verified:false},workflow:{state:'UNKNOWN'},
   runners:{setVerified:false,idle:false,otherControllerLeaseCount:null},
+  supervisor:{evidenceAvailable:false,runtimeState:'UNVERIFIED',ownerProcessAlive:null,
+   identityVerified:null,heartbeatFresh:null,childrenVerified:null,childCount:null,mode:'UNKNOWN'},
   facts:{originalIdentity:false,originalPostcheckUnknown:false,controllerAtTarget:false,
    currentControllerBytesVerified:false,maintenanceBytesVerified:false,ownerDead:false,
    ownerMarkerCorrelated:false,recoveryMarkerPresent:false,backlogReadable:false,
    snapshotReadable:false,protectedBeforeReadable:false,protectedStateUnchanged:false,
-   workflowEnabled:false,sixRunnerSetVerified:false,sixRunnersIdle:false,noOtherControllerLeases:false},
+   workflowEnabled:false,sixRunnerSetVerified:false,sixRunnersIdle:false,
+   noOtherControllerLeases:false,supervisorVerified:false},
   operationalWrites:0,providerCalls:0,d1Writes:0,executionAuthorized:false,installationAuthorized:false};}
  return summarizeIndependentCasReadOnlyObservation({
   activeMarkers,controllerInstallLease,controllerRecovery,
