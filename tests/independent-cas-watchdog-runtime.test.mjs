@@ -208,7 +208,7 @@ test('Watchdog batch status persistence retains per-request outcomes',()=>{
  assert.match(source,/requestResults:result\.results\.map/);
  assert.match(source,/rejectedRequests:result\.rejected/);
  assert.match(source,/publications:result\.publications/);
- assert.match(source,/reportTransfer=batch\?'BATCH_HANDLED':publishIndependentWriterReceipt\(result\)/);
+ assert.match(source,/reportTransfer=batch\?'BATCH_HANDLED':await publishIndependentWriterReceipt\(result\)/);
 });
 
 test('Writer publication gate binds exact Issue number and request identity',()=>{
