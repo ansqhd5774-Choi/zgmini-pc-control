@@ -310,6 +310,10 @@ function samePinnedFiles(actual,expected,files=legacyIndependentCasFiles){
   Object.keys(actual).length===files.length&&
   Object.keys(expected).length===files.length;
 }
+export function deploymentAdditions(installedPaths,targetPaths=independentCasFiles){
+ const installed=new Set(installedPaths);
+ return targetPaths.filter(p=>!installed.has(p));
+}
 function readInstalledBundlePreimage(manifest,files){
  need(Array.isArray(files)&&files.length>0,'UPGRADE_FILE_SET_INVALID');
  const actual={};
@@ -324,7 +328,7 @@ function readInstalledBundlePreimage(manifest,files){
   actual[rel]=hash(bytes);
  }
  let newModuleExists=false;
- for(const rel of independentCasFiles.filter(p=>!files.includes(p))){
+ for(const rel of deploymentAdditions(files)){
   try{fs.lstatSync(path.join(control,rel));newModuleExists=true;}
   catch(e){if(e?.code!=='ENOENT')fail('UPGRADE_NEW_MODULE_STATE_UNKNOWN');}
  }
@@ -440,7 +444,7 @@ export async function main(args=process.argv.slice(2),candidateEvidence={}){
    preflightRequestId:preflightContext?.requestId??null,
    preflightIssueNumber:preflightContext?.issueNumber??null,
    sourceSha:git(['rev-parse','HEAD']).toString().trim(),
-   expectedNewModules:refresh?independentCasFiles.filter(rel=>!currentWriterCasFiles.includes(rel)):writer?independentCasFiles.slice(11):['tools/independent-controller-b-observation.mjs'],
+   expectedNewModules:refresh||writer?deploymentAdditions(files):['tools/independent-controller-b-observation.mjs'],
    newModulePresent:false,aclWrites:0};
  }
  need(args.length===2&&args[0]==='--apply'&&/^[a-f0-9-]{36}$/.test(args[1]),'INSTALL_ARGS_DENIED');
