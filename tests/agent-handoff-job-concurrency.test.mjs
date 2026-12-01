@@ -9,7 +9,7 @@ const workflows = [
    cron:"9,24,39,54"},
   {file:'agent-handoff-deep-diagnostics.yml',
    job:'handoff-evidence-and-conditional-simulation',
-   group:'zgmini-proactive-diagnostics-ledger',
+   group:'zgmini-deep-diagnostics-incidents',
    cron:"11,26,41,56"},
   {file:'agent-handoff-queue-board.yml',
    job:'authenticated-readonly-board',
@@ -33,7 +33,7 @@ for(const {file,job,group,cron} of workflows){
     assert.doesNotMatch(yaml,/^concurrency:\s*$/m,
       'workflow-level queue would include events whose jobs are skipped');
     assert.equal((yaml.match(/^      queue: max$/gm)||[]).length,1);
-    assert.match(yaml,/runs-on: \[self-hosted, Windows, X64, zgmini-pc-control, zgmini-seat-06\]/);
+    assert.match(yaml,/runs-on: \[self-hosted, Windows, X64, zgmini-pc-control\]/);
     assert.match(yaml,/ZGMINI_AGENT_HANDOFF_ENABLED/);
     assert.ok(yaml.includes("- cron: '"+cron+" * * * *'"),'existing schedule unchanged');
     assert.doesNotMatch(yaml,/cancel-in-progress: true|runs-on: ubuntu-latest/);
@@ -51,18 +51,18 @@ test('source pushes cannot start redundant diagnostics while owner and 15-minute
   }
 });
 
-test('Proactive diagnostics share their ledger group; Queue Board remains independent',()=>{
+test('Proactive, Deep Diagnostics and Queue Board use independent groups',()=>{
   const names=workflows.slice(0,3).map(({file})=>
     read(file).match(/^      group: (.+)$/m)?.[1]);
   assert.deepEqual(names,['zgmini-proactive-diagnostics-ledger',
-    'zgmini-proactive-diagnostics-ledger','zgmini-handoff-control-board']);
+    'zgmini-deep-diagnostics-incidents','zgmini-handoff-control-board']);
   assert.equal(workflows[2].group,'zgmini-handoff-control-board');
 });
 
 test('single-PC metadata retains existing triggers, permissions and fixed seat',()=>{
   for(const {file} of workflows){
     const yaml=read(file);
-    assert.match(yaml,/runs-on: \[self-hosted, Windows, X64, zgmini-pc-control, zgmini-seat-06\]/);
+    assert.match(yaml,/runs-on: \[self-hosted, Windows, X64, zgmini-pc-control\]/);
     assert.doesNotMatch(yaml,/\bsecrets\.|\bwrangler\b|\bnpm install\b/);
     assert.ok(yaml.includes('github.repository =='));
     assert.ok(yaml.includes('github.event.repository.private == false'));
@@ -237,7 +237,7 @@ test('Public intake, progress and return require exact Owner repository and Issu
    'github.event.issue.user.id == 327938088',
    "vars.ZGMINI_AGENT_HANDOFF_ENABLED == 'true'"
   ]) assert.ok(block.includes(required),name+' missing '+required);
-  assert.match(block,/runs-on: \[self-hosted, Windows, X64, zgmini-pc-control, zgmini-seat-06\]/);
+  assert.match(block,/runs-on: \[self-hosted, Windows, X64, zgmini-pc-control\]/);
   assert.doesNotMatch(block,/contents: write|actions: write|pull-requests: write|secrets\./);
  }
 });
