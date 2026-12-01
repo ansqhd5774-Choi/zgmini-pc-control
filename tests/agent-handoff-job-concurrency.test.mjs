@@ -302,16 +302,22 @@ test('guard reporter is independent and restricted to failed public owner source
  assert.doesNotMatch(job,/needs:|self-hosted|contents: write|actions: write|pull-requests: write|workflow_dispatch|continue-on-error/);
 });
 
-test('PR handoff evidence runs pinned Node 24 Actions on hosted Windows without changing its authority',()=>{
+
+test('PR handoff evidence uses Node24 pins and keeps hosted read-only boundaries',()=>{
  const yaml=read('agent-handoff-pr-evidence.yml');
- assert.match(yaml,/runs-on: windows-latest/);
- assert.match(yaml,/^permissions:\n  contents: read$/m);
- assert.match(yaml,/ref: \$\\{\\{ github\\.event\\.pull_request\\.head\\.sha \\}\\}/);
- assert.match(yaml,/persist-credentials: false/);
- assert.match(yaml,/actions\\/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1/);
- assert.match(yaml,/actions\\/setup-node@a0853c24544627f65ddf259abe73b1d18a591444/);
- assert.match(yaml,/node-version: '22'/);
- assert.match(yaml,/package-manager-cache: false/);
- assert.doesNotMatch(yaml,/actions\\/(?:checkout@11d5960a326750d5838078e36cf38b85af677262|setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020)/);
- assert.doesNotMatch(yaml,/self-hosted|contents: write|issues: write/);
+ for(const fixed of [
+  'runs-on: windows-latest',
+  'permissions:\\n  contents: read',
+  'ref: ${{ github.event.pull_request.head.sha }}',
+  'persist-credentials: false',
+  'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1',
+  'actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444',
+  "node-version: '22'",
+  'package-manager-cache: false'
+ ])assert.ok(yaml.includes(fixed.replace('\\n','\\n')),'required: '+fixed);
+ for(const forbidden of [
+  'actions/checkout@11d5960a326750d5838078e36cf38b85af677262',
+  'actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020',
+  'self-hosted','contents: write','issues: write'
+ ])assert.ok(!yaml.includes(forbidden),'forbidden: '+forbidden);
 });
