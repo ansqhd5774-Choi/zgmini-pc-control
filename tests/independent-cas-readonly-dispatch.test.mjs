@@ -69,3 +69,27 @@ test('batch dispatch rejects duplicate request identity across different Issue n
  assert.equal(result.rejected.length,2);
  assert.equal(calls,0);
 });
+
+test('reconciled terminal PASS reports original outcome without observing again',async t=>{
+ const x=fixture(t);let calls=0;
+ const options={...x,observe:async()=>{calls++;return {status:'PASS',code:'READONLY_CAS_OBSERVED',executionAuthorized:false};}};
+ const first=await processIndependentCasReadOnly(options);
+ const second=await processIndependentCasReadOnly(options);
+ assert.equal(first.status,'PASS');
+ assert.equal(second.status,'PASS');
+ assert.equal(second.code,'READONLY_CAS_OBSERVED');
+ assert.equal(second.replayed,true);
+ assert.equal(second.receipt.status,'PASS');
+ assert.equal(calls,1);
+});
+test('reconciled terminal UNKNOWN remains UNKNOWN with original diagnostic',async t=>{
+ const x=fixture(t);let calls=0;
+ const options={...x,observe:async()=>{calls++;throw Error('offline');}};
+ const first=await processIndependentCasReadOnly(options);
+ const second=await processIndependentCasReadOnly(options);
+ assert.equal(first.status,'UNKNOWN');
+ assert.equal(second.status,'UNKNOWN');
+ assert.equal(second.code,'OBSERVER_EXCEPTION');
+ assert.equal(second.replayed,true);
+ assert.equal(calls,1);
+});
