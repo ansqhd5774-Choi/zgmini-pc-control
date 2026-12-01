@@ -626,3 +626,10 @@ test('V1 refresh preimage inventory is independent of future deployment expansio
  'tools/independent-writer/fixed-readonly-bytes.mjs',
  'tools/independent-writer/preimage-manifest-contract.mjs']);
 });
+
+test('deployment additions are independent of inventory order and module count',async()=>{
+ const {deploymentAdditions}=await import('../tools/independent-cas-install.mjs');
+ assert.deepEqual(deploymentAdditions(['a','b'],['b','c','a','d']),['c','d']);
+ assert.deepEqual(deploymentAdditions(currentWriterCasFiles),[]);
+ assert.deepEqual(deploymentAdditions(currentWriterCasFiles,[...currentWriterCasFiles,'tools/new.mjs']),['tools/new.mjs']);
+});
