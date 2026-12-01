@@ -2,7 +2,7 @@ import {createHash} from 'node:crypto';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {classifyPullRequest,maintainPullRequest,closeVerifiedDiagnostic,runDiagnosticLifecycle,REPO} from '../tools/development-lifecycle.mjs';
+import {auditOpenLifecycle,classifyPullRequest,maintainPullRequest,closeVerifiedDiagnostic,runDiagnosticLifecycle,REPO} from '../tools/development-lifecycle.mjs';
 const repo={id:1442936296,full_name:REPO,owner:{id:327938088}};
 const pr=()=>({state:'open',user:{id:327938088},draft:false,mergeable:true,
  base:{ref:'main',sha:'a'.repeat(40),repo},head:{ref:'codex/work',sha:'b'.repeat(40),repo}});
@@ -147,5 +147,39 @@ test('skipped or neutral checks alone are not successful CI evidence',()=>{
   assert.equal(classifyPullRequest(pr(),{behind_by:0},checks).reason,'CHECKS_REQUIRE_ATTENTION');
   assert.equal(classifyPullRequest({...pr(),draft:true},{behind_by:0},checks).reason,'DRAFT_KEEP');
   assert.equal(classifyPullRequest(pr(),{behind_by:0},[...checks,{status:'completed',conclusion:'success'}]).reason,'CHECKS_PASS');
+ }
+});
+
+test('lifecycle audit covers multiple pages and separates requests from general issues',async()=>{
+ const calls=[];
+ const api=async(route,method='GET')=>{
+  assert.equal(method,'GET');calls.push(route);
+  if(route==='issues?state=open&per_page=100&page=1')return Array.from({length:100},(_,i)=>({number:i+1,body:''}));
+  if(route==='issues?state=open&per_page=100&page=2')return [{number:101,body:JSON.stringify({schema:'ZGMINI_PC_JOB_V1',requestId:'fixture',operation:'runner-smoke'})},{number:102,pull_request:{}}];
+  if(route==='pulls?state=open&per_page=100&page=1')return [{number:102}];
+  if(route==='pulls/102')return pr();
+  if(route.startsWith('compare/'))return {behind_by:0};
+  if(route.endsWith('/check-runs?per_page=100'))return {check_runs:[{status:'completed',conclusion:'success'}]};
+  throw Error('unexpected route '+route);
+ };
+ const out=await auditOpenLifecycle(api);
+ assert.equal(out.issueCount,101);assert.equal(out.pullRequestCount,1);
+ assert.equal(out.inventoryComplete,true);assert.equal(out.operationalCompletionVerified,false);
+ assert.deepEqual(out.issues.at(-1),{number:101,kind:'MACHINE_REQUEST_CANDIDATE',completion:'NOT_ASSESSED'});
+ assert.equal(out.issues[0].kind,'GENERAL_ISSUE');
+ assert.equal(out.pullRequests[0].reason,'CHECKS_PASS');
+});
+test('lifecycle audit refuses duplicate, inconsistent, or incomplete page inventory',async()=>{
+ for(const kind of ['duplicate','drift','malformed','limit']){
+  const api=async(route,method='GET')=>{
+   assert.equal(method,'GET');
+   if(route.startsWith('pulls?'))return kind==='drift'?[{number:999}]:[];
+   const page=Number(route.split('page=').at(-1));
+   if(kind==='duplicate')return [{number:1},{number:1}];
+   if(kind==='malformed')return {};
+   if(kind==='limit')return Array.from({length:100},(_,i)=>({number:(page-1)*100+i+1}));
+   return [{number:1}];
+  };
+  await assert.rejects(auditOpenLifecycle(api),/AUDIT_(INVENTORY_DRIFT|PAGE_SHAPE|COVERAGE_UNVERIFIED)/);
  }
 });

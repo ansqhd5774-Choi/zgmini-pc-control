@@ -213,6 +213,39 @@ export async function backfillProcessInventoryLifecycle(issueNumber,api,{apply=f
  const outcome=await runProcessInventoryLifecycle(runId,api,{expectedIssueNumber:issueNumber,apply});
  return {...outcome,issueNumber,runId,mode:apply?'EXACT_BACKFILL_APPLY':'DRY_RUN'};
 }
+// Read-only inventory; never infer completion from an open Issue or its title.
+export async function auditOpenLifecycle(api){
+ const readPages=async resource=>{
+  const rows=[],seen=new Set();
+  for(let page=1;page<=20;page++){
+   const batch=await api(resource+'?state=open&per_page=100&page='+page);
+   if(!Array.isArray(batch)||batch.length>100)throw Error('AUDIT_PAGE_SHAPE');
+   for(const row of batch){
+    if(!Number.isSafeInteger(row?.number)||row.number<1||seen.has(row.number))
+     throw Error('AUDIT_INVENTORY_DRIFT');
+    seen.add(row.number);rows.push(row);
+   }
+   if(batch.length<100)return rows;
+  }
+  throw Error('AUDIT_COVERAGE_UNVERIFIED');
+ };
+ const [issueRows,pulls]=await Promise.all([readPages('issues'),readPages('pulls')]);
+ const issuePrs=issueRows.filter(i=>i.pull_request).map(i=>i.number);
+ const prNumbers=new Set(pulls.map(p=>p.number));
+ if(issuePrs.length!==pulls.length||issuePrs.some(n=>!prNumbers.has(n)))
+  throw Error('AUDIT_INVENTORY_DRIFT');
+ const issues=issueRows.filter(i=>!i.pull_request).map(i=>{
+  let request=null;try{request=JSON.parse(i.body);}catch{}
+  const machine=typeof request?.schema==='string'&&request.schema.startsWith('ZGMINI_')&&
+   typeof request.requestId==='string'&&request.requestId.length>0&&typeof request.operation==='string';
+  return {number:i.number,kind:machine?'MACHINE_REQUEST_CANDIDATE':'GENERAL_ISSUE',
+   completion:'NOT_ASSESSED'};
+ });
+ const prs=[];
+ for(const p of pulls)prs.push(await maintainPullRequest(p.number,api,{apply:false}));
+ return {repository:REPO,inventoryComplete:true,operationalCompletionVerified:false,
+  issueCount:issues.length,pullRequestCount:prs.length,issues,pullRequests:prs};
+}
 function client(){
  const token=process.env.GITHUB_TOKEN;
  return async(route,method='GET',body)=>{
@@ -236,8 +269,7 @@ export async function main(){
   if(identity.id!==OWNER||!fixedRepo(await api('')))throw Error('OWNER_CLI_IDENTITY');
   result=await maintainPullRequest(Number(args[1]),api);
  }else if(args[0]==='--audit'){
-  const rows=await api('pulls?state=open&per_page=100');result=[];
-  for(const p of rows)result.push(await maintainPullRequest(p.number,api,{apply:false}));
+  result=await auditOpenLifecycle(api);
  }else{
   const event=JSON.parse(fs.readFileSync(process.env.GITHUB_EVENT_PATH,'utf8'));
   if(!fixedRepo(event.repository))throw Error('REPOSITORY_IDENTITY');
