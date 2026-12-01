@@ -131,8 +131,22 @@ function ready(){
  const protectedState=protection();requireCurrentProtection({historical:load(home+'/PROTECTION_BEFORE.json'),current:protectedState});
  return {m,owner,protectedState,...preimageDigests};
 }
-export const legacyIndependentCasFiles=Object.freeze(independentCasFiles.slice(0,10));
-export const priorWriterCasFiles=Object.freeze(independentCasFiles.slice(0,11));
+// Historical preimages are immutable inventories, not slices of the next release.
+export const legacyIndependentCasFiles=Object.freeze([
+ 'tools/independent-cas-bundle-verifier.mjs',
+ 'tools/independent-cas-contract.mjs',
+ 'tools/independent-cas-installed-bytes.mjs',
+ 'tools/independent-cas-projection.mjs',
+ 'tools/independent-cas-watchdog-runtime.mjs',
+ 'tools/independent-cas-intake.mjs',
+ 'tools/independent-cas-watchdog-adapter.mjs',
+ 'tools/independent-cas-receipt-store.mjs',
+ 'tools/independent-cas-local-observation.mjs',
+ 'tools/independent-cas-readonly-dispatch.mjs'
+]);
+export const priorWriterCasFiles=Object.freeze([
+ ...legacyIndependentCasFiles,'tools/independent-controller-b-observation.mjs'
+]);
 export const currentWriterCasFiles=Object.freeze([...independentCasFiles]);
 
 function inspectReadOnlyFile(file){
