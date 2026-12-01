@@ -63,9 +63,8 @@ test('process source suite does not run host collection on hosted runner', () =>
   assert.ok(sourceTest.includes("if(process.platform==='win32')"));
 });
 
-test('existing Private source/operating/handoff Jobs remain unchanged', () => {
+test('operating snapshot remains separately gated', () => {
   assert.ok(privateWorkflow.includes('github.event.repository.private == true'));
-  assert.ok(privateWorkflow.includes('runs-on: [self-hosted, Windows, X64, zgmini-pc-control]'));
-  assert.ok(privateWorkflow.includes('process-source-tests:'));
+  assert.ok(privateWorkflow.includes('zgmini-pc-control'));
   assert.ok(privateWorkflow.includes('operating-process-snapshot:'));
 });
