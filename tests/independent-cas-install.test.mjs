@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {validateInstallApproval,validateRemoteRefreshApproval,installSourceFiles,main,summarizeReadyPreimageDigests,findActiveIndependentCasTransitionMarkers,independentCasTransitionMarkers,summarizeControllerInstallLease,summarizeIndependentCasReadOnlyObservation} from '../tools/independent-cas-install.mjs';
+import {validateInstallApproval,validateRemoteRefreshApproval,installSourceFiles,main,summarizeReadyPreimageDigests,findActiveIndependentCasTransitionMarkers,independentCasTransitionMarkers,summarizeControllerInstallLease,summarizeIndependentCasReadOnlyObservation,summarizeExternalRuntimeManifestPins} from '../tools/independent-cas-install.mjs';
 import {validateResult as validateRefreshReceipt} from '../tools/independent-cas-refresh-preflight-report.mjs';
 import {independentCasFiles} from '../tools/independent-cas-bundle-verifier.mjs';
+import {independentControllerPolicy,independentRuntimeManifestPinSchema} from '../tools/independent-cas-watchdog-runtime.mjs';
 import {classifyPreflightOutcome,validateResult,postOnceOrReconcile} from '../tools/independent-cas-refresh-preflight-report.mjs';
 const good=()=>({schema:'ZGMINI_INDEPENDENT_CAS_INSTALL_V1',approved:true,scope:'OPERATOR_WATCHDOG_CAS_READONLY_WITH_ONE_GUARDIAN_ROTATION',sourceSha:'a'.repeat(40),preimageManifestSha256:'b'.repeat(64),preimageSourceSha256:'c'.repeat(64),receiptPathAclSha256:'d'.repeat(64),requestId:'12345678-1234-4234-8234-123456789abc',files:Object.fromEntries(installSourceFiles.map(p=>[p,'e'.repeat(64)]))});
 test('ready preimage digests reuse the exact manifest and Watchdog byte snapshots',()=>{
@@ -603,9 +604,36 @@ test('V1 refresh preimage inventory is independent of future deployment expansio
  'tools/independent-writer/preimage-manifest-contract.mjs']);
 });
 
-import {independentControllerPolicy} from '../tools/independent-cas-watchdog-runtime.mjs';
 test('ABC activation requires its actual write/system installation scope; old readonly approvals cannot enable it',()=>{
  const a={...good(),independentControllerPolicy};assert.throws(()=>validateInstallApproval(a),/INSTALL_APPROVAL_REQUIRED/);
- a.scope='OPERATOR_WATCHDOG_ABC_WITH_ONE_GUARDIAN_ROTATION';assert.equal(validateInstallApproval(a).independentControllerPolicy.write,true);
+ a.scope='OPERATOR_WATCHDOG_ABC_WITH_ONE_GUARDIAN_ROTATION';
+ assert.throws(()=>validateInstallApproval(a),/INSTALL_EXTERNAL_RUNTIME_PINS_INVALID/);
+ a.externalRuntimeManifestPins={schema:independentRuntimeManifestPinSchema,
+  controller:{schema:'ZGMINI_PC_HOST_V1',sourceSha:'1'.repeat(40),sha256:'2'.repeat(64)},
+  maintenance:{schema:'ZGMINI_PC_MAINTENANCE_INSTALL_V1',sourceSha:'3'.repeat(40),sha256:'4'.repeat(64)}};
+ assert.equal(validateInstallApproval(a).independentControllerPolicy.write,true);
  assert.throws(()=>validateInstallApproval({...a,independentControllerPolicy:{...independentControllerPolicy,arbitraryCommands:true}}));
+});
+
+const abcApproval=()=>({...good(),scope:'OPERATOR_WATCHDOG_ABC_WITH_ONE_GUARDIAN_ROTATION',
+ independentControllerPolicy,externalRuntimeManifestPins:{schema:independentRuntimeManifestPinSchema,
+  controller:{schema:'ZGMINI_PC_HOST_V1',sourceSha:'1'.repeat(40),sha256:'2'.repeat(64)},
+  maintenance:{schema:'ZGMINI_PC_MAINTENANCE_INSTALL_V1',sourceSha:'3'.repeat(40),sha256:'4'.repeat(64)}}});
+test('A/B/C installation approval requires exact Owner-pinned external runtime manifests',()=>{
+ const approval=abcApproval();assert.equal(validateInstallApproval(approval).approved,true);
+ for(const mutate of [x=>delete x.externalRuntimeManifestPins,
+  x=>x.externalRuntimeManifestPins.controller.sha256='z'.repeat(64),
+  x=>x.externalRuntimeManifestPins.maintenance.schema='OTHER',
+  x=>x.externalRuntimeManifestPins.extra=true]){
+  const bad=structuredClone(approval);mutate(bad);assert.throws(()=>validateInstallApproval(bad));
+ }
+});
+test('external runtime manifest pin preparation records exact bytes and schema identities',()=>{
+ const controllerBytes=Buffer.from(JSON.stringify({schema:'ZGMINI_PC_HOST_V1',controllerSourceSha:'a'.repeat(40)}));
+ const maintenanceBytes=Buffer.from(JSON.stringify({schema:'ZGMINI_PC_MAINTENANCE_INSTALL_V1',sourceSha:'b'.repeat(40)}));
+ assert.deepEqual(summarizeExternalRuntimeManifestPins({controllerBytes,maintenanceBytes}),{
+  schema:independentRuntimeManifestPinSchema,
+  controller:{schema:'ZGMINI_PC_HOST_V1',sourceSha:'a'.repeat(40),sha256:digest(controllerBytes)},
+  maintenance:{schema:'ZGMINI_PC_MAINTENANCE_INSTALL_V1',sourceSha:'b'.repeat(40),sha256:digest(maintenanceBytes)}});
+ assert.throws(()=>summarizeExternalRuntimeManifestPins({controllerBytes,maintenanceBytes:Buffer.from('{}')}));
 });

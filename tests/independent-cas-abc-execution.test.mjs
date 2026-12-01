@@ -1,15 +1,18 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import fs from 'node:fs';import os from 'node:os';import path from 'node:path';import {createHash} from 'node:crypto';
-import {independentControllerPolicy,independentControllerEnabled,independentExecutionRoute,executeIndependentJob,pollIndependentController} from '../tools/independent-cas-watchdog-runtime.mjs';
+import {independentControllerPolicy,independentControllerEnabled,independentExecutionRoute,executeIndependentJob,pollIndependentController,independentRuntimeManifestPinSchema,validIndependentRuntimeManifestPins,verifyIndependentRuntimeManifest} from '../tools/independent-cas-watchdog-runtime.mjs';
 import {independentCasFiles} from '../tools/independent-cas-bundle-verifier.mjs';
 const sha=x=>createHash('sha256').update(x).digest('hex');
 const owner={id:327938088,login:'ansqhd5774-Choi'};
+const externalPins=()=>({schema:independentRuntimeManifestPinSchema,
+ controller:{schema:'ZGMINI_PC_HOST_V1',sourceSha:'1'.repeat(40),sha256:'2'.repeat(64)},
+ maintenance:{schema:'ZGMINI_PC_MAINTENANCE_INSTALL_V1',sourceSha:'3'.repeat(40),sha256:'4'.repeat(64)}});
 function fixture(t,{title='pc-independent-job'}={}){
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'independent-abc-'));t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
  const controlRoot=path.join(root,'control'),receipts=path.join(root,'receipts');fs.mkdirSync(receipts);
  const files=independentCasFiles.map(rel=>{const file=path.join(controlRoot,rel),bytes=Buffer.from('fixture:'+rel);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,bytes);return {path:rel,sha256:sha(bytes)};});
  const bundleManifest={schema:'ZGMINI_INDEPENDENT_CAS_BUNDLE_V1',files};
- const installed={scope:'RUNNER_RECOVERY_AND_MAINTENANCE_HANDOFF_V1',sha256:'a'.repeat(64),startupSha256:'b'.repeat(64),priorStartupSha256:'c'.repeat(64),approvedTargetSourceSha:'d'.repeat(40),standby:{mode:'ACTIVE_1_STANDBY_2',approved:true},independentCasPolicy:{schema:'ZGMINI_INDEPENDENT_CAS_WATCHDOG_POLICY_V1',scope:'INDEPENDENT_CAS_READONLY_V1',enabled:true,repository:'ansqhd5774-Choi/zgmini-pc-control',repositoryId:1442936296,ownerId:327938088,bundleManifest,bundleManifestSha256:sha(JSON.stringify(bundleManifest)),receiptPathAclSha256:'f'.repeat(64)},independentControllerPolicy};
+ const installed={scope:'RUNNER_RECOVERY_AND_MAINTENANCE_HANDOFF_V1',sha256:'a'.repeat(64),startupSha256:'b'.repeat(64),priorStartupSha256:'c'.repeat(64),approvedTargetSourceSha:'d'.repeat(40),standby:{mode:'ACTIVE_1_STANDBY_2',approved:true},independentCasPolicy:{schema:'ZGMINI_INDEPENDENT_CAS_WATCHDOG_POLICY_V1',scope:'INDEPENDENT_CAS_READONLY_V1',enabled:true,repository:'ansqhd5774-Choi/zgmini-pc-control',repositoryId:1442936296,ownerId:327938088,bundleManifest,bundleManifestSha256:sha(JSON.stringify(bundleManifest)),receiptPathAclSha256:'f'.repeat(64)},independentControllerPolicy,externalRuntimeManifestPins:externalPins()};
  const issue={number:900,title,state:'open',user:owner,body:'{}',labels:[{name:'pc-independent'},{name:'pc-maintenance'}]};
  const comments=[];let effects=0,failDelivery=false;
  const opts={installed,platform:'win32',env:{},controlRoot,getReceiptDirectory:()=>receipts,
@@ -86,4 +89,48 @@ test('unknown diagnostic code is redacted even if uppercase',async t=>{
  await pollIndependentController(f.opts);
  assert.match(f.comments[0].body,/code=RESULT_REDACTED/);
  assert.doesNotMatch(f.comments[0].body,/SECRET_PRIVATE_VALUE/);
+});
+
+test('external runtime manifest pins require exact schema, identities and both independent digests',()=>{
+ const pins=externalPins();assert.equal(validIndependentRuntimeManifestPins(pins),true);
+ for(const mutate of [x=>delete x.controller,x=>x.maintenance.sha256='z'.repeat(64),
+  x=>x.controller.schema='OTHER',x=>x.extra=true,x=>x.controller.sourceSha='short']){
+  const bad=structuredClone(pins);mutate(bad);assert.equal(validIndependentRuntimeManifestPins(bad),false);
+ }
+});
+test('external runtime roots are admitted only when exact manifest bytes and source identities match pins',t=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'external-runtime-pins-'));t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+ const controllerRoot=path.join(root,'controller'),maintenanceRoot=path.join(root,'maintenance');
+ fs.mkdirSync(controllerRoot);fs.mkdirSync(maintenanceRoot);
+ const controllerBytes=Buffer.from(JSON.stringify({schema:'ZGMINI_PC_HOST_V1',controllerSourceSha:'1'.repeat(40),controllerFiles:{}}));
+ const maintenanceBytes=Buffer.from(JSON.stringify({schema:'ZGMINI_PC_MAINTENANCE_INSTALL_V1',sourceSha:'3'.repeat(40),files:{}}));
+ fs.writeFileSync(path.join(controllerRoot,'host.json'),controllerBytes);
+ fs.writeFileSync(path.join(maintenanceRoot,'MAINTENANCE_INSTALL.json'),maintenanceBytes);
+ const installed={externalRuntimeManifestPins:{schema:independentRuntimeManifestPinSchema,
+  controller:{schema:'ZGMINI_PC_HOST_V1',sourceSha:'1'.repeat(40),sha256:sha(controllerBytes)},
+  maintenance:{schema:'ZGMINI_PC_MAINTENANCE_INSTALL_V1',sourceSha:'3'.repeat(40),sha256:sha(maintenanceBytes)}}};
+ assert.deepEqual(verifyIndependentRuntimeManifest({installed,kind:'controller',root:controllerRoot}).bytes,controllerBytes);
+ assert.deepEqual(verifyIndependentRuntimeManifest({installed,kind:'maintenance',root:maintenanceRoot}).bytes,maintenanceBytes);
+ fs.appendFileSync(path.join(controllerRoot,'host.json'),' ');
+ assert.throws(()=>verifyIndependentRuntimeManifest({installed,kind:'controller',root:controllerRoot}),/INDEPENDENT_RUNTIME_MANIFEST_DIGEST_MISMATCH/);
+ fs.unlinkSync(path.join(maintenanceRoot,'MAINTENANCE_INSTALL.json'));
+ assert.throws(()=>verifyIndependentRuntimeManifest({installed,kind:'maintenance',root:maintenanceRoot}));
+});
+test('missing external runtime pins block independent execution before an issue claim',async t=>{
+ const f=fixture(t);delete f.opts.installed.externalRuntimeManifestPins;
+ const result=await pollIndependentController(f.opts);
+ assert.equal(result.code,'INDEPENDENT_RUNTIME_MANIFEST_PINS_INVALID');
+ assert.equal(f.effects,0);assert.deepEqual(fs.readdirSync(f.receipts),[]);
+});
+
+test('both external execution routes recheck pinned manifests and runtime bytes immediately before dynamic import',()=>{
+ const source=fs.readFileSync(new URL('../tools/independent-cas-watchdog-runtime.mjs',import.meta.url),'utf8');
+ const aImport=source.indexOf("const {executeJob}=await import(pathToFileURL(path.join(control,'controller/engine.mjs')).href)");
+ const bImport=source.indexOf("const {createMaintenanceAgent}=await import(pathToFileURL(path.join(maintenance,'tools/maintenance-agent.mjs')).href)");
+ assert.ok(aImport>0&&bImport>0);
+ assert.ok(source.lastIndexOf("verifyInstalledExecutionFiles(control,host.controllerFiles",aImport)<aImport);
+ assert.ok(source.lastIndexOf("verifyIndependentRuntimeManifest({installed,kind:'controller',root:control})",aImport)<aImport);
+ assert.ok(source.lastIndexOf("verifyInstalledExecutionFiles(maintenance,manifest.files",bImport)<bImport);
+ assert.ok(source.lastIndexOf("verifyIndependentRuntimeManifest({installed,kind:'maintenance',root:maintenance})",bImport)<bImport);
+ assert.ok(source.indexOf("if(!seat)return {status:'QUEUED',code:'ALL_EXECUTION_SLOTS_BUSY'};")<aImport);
 });
