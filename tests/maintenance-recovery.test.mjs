@@ -1,5 +1,5 @@
 import './maintenance-completed-recovery-observation.test.mjs';
-import {installedRecoveryProofScopeMatches,inspectInstalledRecoveryArchive,verifyInstalledRecoveryCasSnapshot,archiveInstalledStateTransaction} from '../tools/maintenance-recovery.mjs';
+import {installedRecoveryProofScopeMatches,inspectInstalledRecoveryArchive,verifyInstalledRecoveryCasSnapshot,exerciseInstalledStateArchiveFixture} from '../tools/maintenance-recovery.mjs';
 import {classifyInstalledRecoveryLineage} from '../tools/maintenance-recovery.mjs';
 import test from 'node:test';import assert from 'node:assert/strict';
 import fs from 'node:fs';import os from 'node:os';import path from 'node:path';
@@ -575,7 +575,7 @@ test('shared installed archival moves complete lease atomically and preserves or
    writerSha256:'4'.repeat(64)};
   return {lease,ledger,owner,marker,cas};
  };
- const run=(e,options={})=>archiveInstalledStateTransaction({
+ const run=(e,options={})=>exerciseInstalledStateArchiveFixture({
   base:b,requestId:id,sourceSha:'a'.repeat(40),targetSha:'b'.repeat(40),
   casDigests:e.cas,ownerBytes:e.owner,markerBytes:e.marker,
   ledgerBytes:e.ledger,nonceFactory:()=>options.nonce??nonce,
@@ -627,16 +627,16 @@ test('shared archive rejects CAS drift and alive owners, crash after rename is P
   const params={base,requestId:id,sourceSha:'e'.repeat(40),targetSha:'f'.repeat(40),
    casDigests:cas,ledgerBytes:ledger,ownerBytes:owner,markerBytes:marker,
    nonceFactory:()=>nonce};
-  assert.throws(()=>archiveInstalledStateTransaction({...params,casDigests:{
+  assert.throws(()=>exerciseInstalledStateArchiveFixture({...params,casDigests:{
    ...cas,ownerSha256:'0'.repeat(64)},prearchive:()=>true}),/INSTALLED_RECOVERY_TRANSACTION_INPUT_UNVERIFIED/);
   assert.equal(fs.existsSync(path.join(base,'leases/controller-recovery')),false);
-  assert.throws(()=>archiveInstalledStateTransaction({...params,prearchive:()=>false}),
+  assert.throws(()=>exerciseInstalledStateArchiveFixture({...params,prearchive:()=>false}),
    /INSTALLED_RECOVERY_PREARCHIVE_UNVERIFIED/);
   assert.equal(fs.existsSync(lease),true);
   assert.equal(fs.existsSync(path.join(base,'leases/controller-recovery')),true);
   fs.rmSync(path.join(base,'leases/controller-recovery'),{recursive:true,force:true});
   const injected={...fs,renameSync:(src,dst)=>{fs.renameSync(src,dst);throw Error('TEST_CRASH_AFTER_RENAME');}};
-  assert.throws(()=>archiveInstalledStateTransaction({...params,
+  assert.throws(()=>exerciseInstalledStateArchiveFixture({...params,
    io:injected,prearchive:()=>true}),/TEST_CRASH_AFTER_RENAME/);
   assert.equal(fs.existsSync(lease),false);
   assert.equal(fs.existsSync(path.join(base,'leases/controller-recovery')),true);
