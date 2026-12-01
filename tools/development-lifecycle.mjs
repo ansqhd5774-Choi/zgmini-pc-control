@@ -7,6 +7,7 @@ import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {verifyPcJobReceiptPair} from '../controller/issue-lifecycle-review-evidence.mjs';
 import {classifyIssueCompletion,approvedDiagnosticCodes} from '../controller/issue-lifecycle-eligibility.mjs';
+import {verifyProcessInventoryCompletion} from '../controller/issue-lifecycle-process-evidence.mjs';
 export const REPO='ansqhd5774-Choi/zgmini-pc-control';
 const OWNER=327938088,REPOSITORY=1442936296;
 const fixedRepo=r=>r?.id===REPOSITORY&&r.full_name===REPO&&r.owner?.id===OWNER;
@@ -99,6 +100,70 @@ export async function runDiagnosticLifecycle(runId,api){
  }
  return {results};
 }
+// Exact, one-shot process inventory receipt reconciliation. No issue is closed
+// for maintenance health or partial/unknown state, even when a parent says PASS.
+export async function runProcessInventoryLifecycle(runId,api){
+ const run=await api('actions/runs/'+runId);
+ const workflow=await api('actions/workflows/pc-process-inventory-readonly.yml');
+ if(run.workflow_id!==workflow.id||run.event!=='issues'||run.head_branch!=='main'||
+   run.run_attempt!==1||run.status!=='completed'||run.conclusion!=='success'||
+   run.actor?.id!==OWNER||!fixedRepo(run.repository))
+  return {closed:false,reason:'NOT_VERIFIED_PROCESS_RUN'};
+ const ref=(await api('git/ref/heads/main'))?.object?.sha;
+ if(!sha(ref))return {closed:false,reason:'PINNED_RESULT_COMMIT_MISSING'};
+ const list=await api('actions/runs/'+runId+'/jobs?per_page=100');
+ const results=[];
+ for(const job of list.jobs??[]){
+  if(job.name!=='operating-process-snapshot'||job.conclusion!=='success'||
+     !/^zgmini-pc-0[1-6]$/.test(job.runner_name||'')||
+     !job.labels?.includes('zgmini-pc-control'))continue;
+  const base='results/pc-process-inventory-'+runId+'-1-operating';
+  const read=async ext=>{
+   const f=await api('contents/'+base+'.'+ext+'?ref='+ref);
+   if(f.encoding!=='base64'||f.path!==base+'.'+ext||
+      !Number.isSafeInteger(f.size)||f.size<1||f.size>131072)
+    throw Error('PROCESS_RESULT_SHAPE');
+   const data=Buffer.from(f.content,'base64');
+   if(data.length!==f.size)throw Error('PROCESS_RESULT_BYTES');
+   const hash=createHash('sha1').update(Buffer.from('blob '+data.length+'\\0')).update(data).digest('hex');
+   if(hash!==f.sha)throw Error('PROCESS_RESULT_HASH');
+   return data.toString('utf8');
+  };
+  let jsonText,txtText,result;
+  try{jsonText=await read('json');txtText=await read('txt');result=JSON.parse(jsonText);}
+  catch{results.push({closed:false,reason:'VERIFIED_RESULT_PAIR_NOT_AVAILABLE'});continue;}
+  if(!Number.isSafeInteger(result.issueNumber)||result.issueNumber<1)continue;
+  const issue=await api('issues/'+result.issueNumber);
+  const comments=[];
+  let complete=false;
+  for(let page=1;page<=20;page++){
+   const batch=await api('issues/'+issue.number+'/comments?per_page=100&page='+page);
+   if(!Array.isArray(batch))break;
+   comments.push(...batch);
+   if(batch.length<100){complete=true;break;}
+  }
+  if(!complete){results.push({closed:false,reason:'COMMENT_HISTORY_INCOMPLETE'});continue;}
+  const marker='<!-- zgmini-pc-process:'+runId+':operating -->';
+  const comment=comments.find(c=>c.body?.startsWith(marker));
+  const proof=verifyProcessInventoryCompletion({
+   issue,run,job,comment,jsonText,txtText,artifactVerified:true
+  });
+  if(!proof.closeAuthorized){
+   results.push({issueNumber:issue.number,closed:false,reason:proof.reason});continue;
+  }
+  const current=await api('issues/'+issue.number);
+  if(current.state!=='open'||current.title!==issue.title||
+     current.body!==issue.body||current.user?.id!==OWNER||current.pull_request){
+   results.push({issueNumber:issue.number,closed:false,reason:'OBJECTIVE_CHANGED'});continue;
+  }
+  try{await api('issues/'+issue.number,'PATCH',{state:'closed',state_reason:'completed'});}
+  catch{ /* uncertain mutation: reconcile one read, never repeat */ }
+  const after=await api('issues/'+issue.number);
+  results.push({issueNumber:issue.number,closed:after.state==='closed'&&after.body===issue.body,
+   reason:after.state==='closed'?'EXACT_READONLY_CADENCE_COMPLETED':'CLOSE_RESULT_UNKNOWN_NO_RETRY'});
+ }
+ return {results};
+}
 function client(){
  const token=process.env.GITHUB_TOKEN;
  return async(route,method='GET',body)=>{
@@ -127,7 +192,7 @@ export async function main(){
  }else{
   const event=JSON.parse(fs.readFileSync(process.env.GITHUB_EVENT_PATH,'utf8'));
   if(!fixedRepo(event.repository))throw Error('REPOSITORY_IDENTITY');
-  if(process.env.GITHUB_EVENT_NAME==='workflow_run')result=await runDiagnosticLifecycle(event.workflow_run.id,api);
+  if(process.env.GITHUB_EVENT_NAME==='workflow_run')result=event.workflow_run?.name==='ZGMINI Operating PC Process Inventory Readonly'?await runProcessInventoryLifecycle(event.workflow_run.id,api):await runDiagnosticLifecycle(event.workflow_run.id,api);
   else if(event.sender?.id===OWNER&&event.pull_request)result=await maintainPullRequest(event.pull_request.number,api,{apply:false});
   else result={action:'NONE',reason:'OUTSIDE_OWNER_EVENT'};
  }
