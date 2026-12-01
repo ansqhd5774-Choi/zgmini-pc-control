@@ -1,0 +1,9 @@
+schema=ZGMINI_PC_RESULT_V1
+jobId=run-46697853670-1-seat-1
+requestId=pc-alpaca-retirement-preimage-20261202-01
+operation=writer-install-preimage-readonly
+seat=1
+status=PASS
+code=PUBLIC_RESULT_CODE_REDACTED
+actualExecutionSha=d3cdc35afaf0d741b51ff29e7890b2a2372372a6
+reportTransfer={"status":"SUMMARY_ONLY","code":"PUBLIC_REPOSITORY_REDACTED"}
