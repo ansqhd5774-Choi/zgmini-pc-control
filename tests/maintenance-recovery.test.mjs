@@ -1,5 +1,5 @@
 import './maintenance-completed-recovery-observation.test.mjs';
-import {installedRecoveryProofScopeMatches,inspectInstalledRecoveryArchive,verifyInstalledRecoveryCasSnapshot,exerciseInstalledStateArchiveFixture} from '../tools/maintenance-recovery.mjs';
+import {installedRecoveryProofScopeMatches,inspectInstalledRecoveryArchive,classifyInactiveInstalledRecovery,verifyInstalledRecoveryCasSnapshot,exerciseInstalledStateArchiveFixture} from '../tools/maintenance-recovery.mjs';
 import {classifyInstalledRecoveryLineage} from '../tools/maintenance-recovery.mjs';
 import test from 'node:test';import assert from 'node:assert/strict';
 import fs from 'node:fs';import os from 'node:os';import path from 'node:path';
@@ -507,6 +507,10 @@ test('installed archive records are verified and interrupted completion is never
    installedSha:'f'.repeat(40),casDigests:cas};
   fs.writeFileSync(path.join(recovery,stem+'.json'),JSON.stringify(prepared));
   const before=inspectInstalledRecoveryArchive(requestId,{base});
+  const pending=classifyInactiveInstalledRecovery(requestId,'reconcile-installed',{base});
+  assert.equal(pending.status,'ARCHIVE_PREPARED_COMPLETION_UNVERIFIED');
+  assert.equal(pending.executionAuthorized,false);
+  assert.equal(pending.next,'ARCHIVE_UNVERIFIED_NO_REPLAY_OR_NEW_EFFECT');
   assert.equal(before.status,'ARCHIVE_PREPARED_COMPLETION_UNVERIFIED');
   assert.equal(before.leaseArchived,true);
   assert.equal(before.changed,false);
@@ -515,6 +519,15 @@ test('installed archive records are verified and interrupted completion is never
   fs.writeFileSync(complete,JSON.stringify(completed));
   const done=inspectInstalledRecoveryArchive(requestId,{base});
   assert.equal(done.status,'RECOVERED_INSTALLED_STATE');
+  for(const mode of ['reconcile-installed','inspect-installed']){
+   const replay=classifyInactiveInstalledRecovery(requestId,mode,{base});
+   assert.equal(replay.status,'RECOVERED_INSTALLED_STATE');
+   assert.equal(replay.executionAuthorized,false);
+   assert.equal(replay.originalRequestRetried,false);
+   assert.equal(replay.changed,false);
+   assert.equal(replay.next,'EXISTING_ARCHIVE_CONFIRMED_NO_REPLAY');
+  }
+  assert.equal(classifyInactiveInstalledRecovery(requestId,'inspect',{base}).status,'NO_ACTIVE_INSTALL_LEASE');
   assert.equal(done.changed,false);
   assert.equal(done.originalPostcheckVerified,false);
   fs.mkdirSync(path.join(base,'leases/controller-install'),{recursive:true});
