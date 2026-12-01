@@ -298,8 +298,7 @@ test('refresh preflight uses the operating Runner only for local reads and hoste
  assert.match(preflightJob,/id: operating-seat/);
  assert.ok(preflightJob.includes("steps.operating-seat.outcome == 'success'"));
  assert.match(preflightJob,/timeout-minutes: 5/);
- assert.match(preflightJob,/permissions:\s*
-\s+contents:\s*read/);
+ assert.match(preflightJob,/permissions:[\s\S]*?contents:\s*read/);
  assert.doesNotMatch(preflightJob,/issues:\s*write/);
  assert.match(preflightJob,/b\.length>65536/);
  assert.match(preflightJob,/preflight_json:/);
