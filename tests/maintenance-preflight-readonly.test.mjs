@@ -511,3 +511,12 @@ test('controller Git object proof uses immutable commit and NUL-delimited tree',
  assert.throws(()=>readControllerGitTreeProof({sourceSha,git:a=>a[0]==='rev-parse'?Buffer.from('d'.repeat(40)):git(a)}),/GIT_PROOF_COMMIT/);
  assert.throws(()=>readControllerGitTreeProof({sourceSha,git:a=>a[0]==='ls-tree'?listing.subarray(0,-1):git(a)}),/GIT_PROOF_LISTING/);
 });
+
+test('selective approval proof rejects unmerged or foreign repository metadata before Git access',async()=>{
+ const {verifySelectiveControllerApproval}=await import('../tools/public-controller-tree-proof.mjs');
+ const sourceSha='a'.repeat(40),mainSha='b'.repeat(40);
+ const pr={number:5079,merged:true,merge_commit_sha:'c'.repeat(40),base:{ref:'main',repo:{full_name:'ansqhd5774-Choi/zgmini-pc-control'}}};
+ const git=()=>{throw Error('unexpected Git access');};
+ for(const x of [{...pr,merged:false},{...pr,base:{ref:'main',repo:{full_name:'other/repo'}}},{...pr,merge_commit_sha:'main'}])
+  assert.throws(()=>verifySelectiveControllerApproval({sourceSha,mainSha,pr:x,git}),/SELECTIVE_APPROVAL_PROOF/);
+});
