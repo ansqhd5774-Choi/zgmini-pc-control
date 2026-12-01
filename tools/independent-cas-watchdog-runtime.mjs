@@ -162,7 +162,7 @@ export async function pollIndependentCasReadOnly({installed,isAlive,run=execFile
    return safe('BLOCKED','CONTROLLER_TRANSITION_ACTIVE');
   const bundle=verifyIndependentCasBundle({root:control,manifest:policy.bundleManifest,
    expectedManifestSha256:policy.bundleManifestSha256});
-  if(bundle.status!=='PASS')return safe('BLOCKED',bundle.code);
+  if(bundle.status!=='PASS')return {...safe('BLOCKED',bundle.code),...(bundle.failedFile?{failedFile:bundle.failedFile}:{})};
   const receiptDirectory=trustedReceiptDirectory(policy,{run,io,readAcl});
   const verifyTrustedPath=()=>{
    try{return trustedReceiptDirectory(policy,{run,io,readAcl})===receiptDirectory;}
