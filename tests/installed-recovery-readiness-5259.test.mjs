@@ -49,9 +49,10 @@ test('mutated observational success or unknown original postcheck never grants r
 test('claimed proof, fake backup and duplicate postcheck cannot be mistaken for authorization',()=>{
  const source=structuredClone(base);
  source.wp065259MaintenanceStatus.backup={
-  status:'READ_ONLY_OBSERVED',snapshotHostMatchesLedger:true,
-  snapshotFilesVerified:true,previousHostMatchesSnapshot:true,
-  snapshotSourceSha:'a'.repeat(40)
+  status:'READ_ONLY_OBSERVED',code:'WP06_5259_SNAPSHOT_BYTES_VERIFIED',
+  snapshotHostMatchesLedger:true,snapshotFilesVerified:true,
+  snapshotFileCount:84,previousHostMatchesSnapshot:true,
+  snapshotSourceSha:'d3cdc35afaf0d741b51ff29e7890b2a2372372a6'
  };
  const request='pc-update-5b76084e-9363-4a12-98fa-ee2248eb547f';
  const reg={issueNumber:5259,postIssueNumber:5262,
@@ -78,4 +79,36 @@ test('readiness report retains original source and does not write or expose loca
  assert.doesNotMatch(output,/E:\\|C:\\|Bearer |github_pat_|authorization|token/i);
  assert.ok(!Object.keys(report).includes('permit'));
  assert.equal(report.status,'RECOVERY_BLOCKED');
+});
+
+test('WP06 backup evidence rejects wrong source, code, byte count and stale previous host',()=>{
+ const source=structuredClone(base);
+ const backup={
+  status:'READ_ONLY_OBSERVED',code:'WP06_5259_SNAPSHOT_BYTES_VERIFIED',
+  snapshotHostMatchesLedger:true,snapshotFilesVerified:true,
+  snapshotFileCount:84,previousHostMatchesSnapshot:true,
+  snapshotSourceSha:'d3cdc35afaf0d741b51ff29e7890b2a2372372a6'
+ };
+ source.wp065259MaintenanceStatus.backup=backup;
+ assert.equal(inspect(source).checks.EXACT_BACKUP_BYTES_VERIFIED,true);
+ const edits=[
+  b=>b.snapshotSourceSha='a'.repeat(40),
+  b=>b.code='W04_4938_SNAPSHOT_BYTES_VERIFIED',
+  b=>b.status='STATE_UNKNOWN',
+  b=>b.snapshotHostMatchesLedger=false,
+  b=>b.snapshotFilesVerified=false,
+  b=>b.previousHostMatchesSnapshot=false,
+  b=>b.snapshotFileCount=0,
+  b=>b.snapshotFileCount=161,
+  b=>b.snapshotFileCount='84',
+  b=>delete b.snapshotFileCount,
+ ];
+ for(const mutate of edits){
+  const changed=structuredClone(source);
+  mutate(changed.wp065259MaintenanceStatus.backup);
+  const result=inspect(changed);
+  assert.equal(result.checks.EXACT_BACKUP_BYTES_VERIFIED,false);
+  assert.equal(result.recoveryAuthorized,false);
+  assert.equal(result.originalPostcheckVerified,false);
+ }
 });

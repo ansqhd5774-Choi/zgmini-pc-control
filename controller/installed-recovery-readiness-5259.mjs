@@ -5,6 +5,7 @@ const EXACT={
  issue:5259,postIssue:5262,
  requestId:'pc-update-5b76084e-9363-4a12-98fa-ee2248eb547f',
  target:'86c4d6a71a10aa719e1c5caac6d0ccef776cfd8d',
+ before:'d3cdc35afaf0d741b51ff29e7890b2a2372372a6',
  observationIssue:5291,
  observationRun:'46730588053',
  code:'WP06_5259_STATUS_OBSERVED',
@@ -65,10 +66,13 @@ export function classify5259InstalledRecoveryReadiness({receipt,postcheckRuns=[]
  // status or hashes. #5294 owns the independent, live read-only observation.
  check(c,'EXACT_BACKUP_BYTES_VERIFIED',
   r?.backup?.status==='READ_ONLY_OBSERVED'&&
+  r.backup.code==='WP06_5259_SNAPSHOT_BYTES_VERIFIED'&&
   r.backup.snapshotHostMatchesLedger===true&&
   r.backup.snapshotFilesVerified===true&&
   r.backup.previousHostMatchesSnapshot===true&&
-  /^[a-f0-9]{40}$/.test(r.backup.snapshotSourceSha));
+  Number.isSafeInteger(r.backup.snapshotFileCount)&&
+  r.backup.snapshotFileCount>=5&&r.backup.snapshotFileCount<=160&&
+  r.backup.snapshotSourceSha===EXACT.before);
  // Existing postcheck was never run past the installed pin guard: do not
  // accidentally turn a GitHub workflow-level failure into B success.
  const exactPost=Array.isArray(postcheckRuns)&&postcheckRuns.length===2&&
