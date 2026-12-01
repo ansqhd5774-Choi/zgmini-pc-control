@@ -31,7 +31,7 @@ test('one envelope includes fixed title/label and reuses original manifest valid
  assert.throws(()=>prepareMaintenanceIssue(manifest(),{installedSha:OLD,chatId:'chat-../bad'}),/CHAT_ID_INVALID/);
  assert.throws(()=>prepareMaintenanceIssue(manifest(),{installedSha:NEXT}),/INSTALLED_SOURCE_DRIFT/);
  const bad=JSON.parse(manifest());bad.approval.grade='A';
- assert.throws(()=>prepareMaintenanceIssue(Buffer.from(JSON.stringify(bad)),{installedSha:OLD}),/B_APPROVAL_REQUIRED/);
+ assert.throws(()=>prepareMaintenanceIssue(Buffer.from(JSON.stringify(bad)),{installedSha:OLD}),/EXECUTION_SPEC_INVALID/);
 });
 test('persist-before-POST, exactly one creation and independent GET readback',async()=>{
  const f=setup();const create=f.ports.createIssue;
