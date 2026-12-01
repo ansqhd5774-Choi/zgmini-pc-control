@@ -1,3 +1,4 @@
+import {inspectProcessInventoryReadonly,inspectServiceTaskInventoryReadonly} from './process-inventory-readonly.mjs';
 import {inspectS64069ReconciliationReadonly} from './s6-journal-readonly.mjs';
 import fs from 'node:fs';import path from 'node:path';import os from 'node:os';import {execFileSync,spawn,spawnSync} from 'node:child_process';import {TextDecoder} from 'node:util';import {need,digest,writeJson} from './common.mjs';
 import {waitForMemoryAdmission} from './memory-admission.mjs';
@@ -299,6 +300,8 @@ export function readCore(dataRoot,{queryTask,retiredTaskEvidence=nativeRetiredIr
 }
 export function nativeTaskXml(task){return execFileSync(path.join(process.env.SystemRoot||'C:/Windows','System32','schtasks.exe'),['/Query','/TN',task,'/XML'],{windowsHide:true,timeout:12000,maxBuffer:262144});}
 export async function runOperation(request,context){
+ if(request.operation==='process-inventory-readonly')return inspectProcessInventoryReadonly(context.processInventoryOptions??{});
+ if(request.operation==='process-service-task-inventory-readonly')return inspectServiceTaskInventoryReadonly(context.processInventoryOptions??{});
  const {workspace,dataRoot,policy,host,queryTask=nativeTaskXml,retiredTaskEvidence=nativeRetiredIranEvidence}=context;
  if(request.operation==='controller-operating-audit-readonly')return inspectControllerOperatingAuditReadonly();
  if(request.operation==='controller-s6-4069-journal-readonly')return inspectS64069ReconciliationReadonly();
