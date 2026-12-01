@@ -5,7 +5,26 @@ import {independentCasFiles} from './independent-cas-bundle-verifier.mjs';
 export const standingPolicySchema='ZGMINI_INDEPENDENT_CAS_STANDING_POLICY_V1';
 export const standingPolicyRepository='ansqhd5774-Choi/zgmini-pc-control';
 
-export const runtimeBundlePaths=Object.freeze([...independentCasFiles]);
+// Approval scope is intentionally independent of the deployment inventory.
+export const runtimeBundlePaths=Object.freeze([
+ 'tools/independent-cas-bundle-verifier.mjs',
+ 'tools/independent-cas-contract.mjs',
+ 'tools/independent-cas-installed-bytes.mjs',
+ 'tools/independent-cas-projection.mjs',
+ 'tools/independent-cas-watchdog-runtime.mjs',
+ 'tools/independent-cas-intake.mjs',
+ 'tools/independent-cas-watchdog-adapter.mjs',
+ 'tools/independent-cas-receipt-store.mjs',
+ 'tools/independent-cas-local-observation.mjs',
+ 'tools/independent-cas-readonly-dispatch.mjs',
+ 'tools/independent-controller-b-observation.mjs',
+ 'tools/independent-cas-writer-observation.mjs',
+ 'tools/independent-writer/writer-install-preimage-readonly.mjs',
+ 'tools/independent-writer/pc-source-readonly.mjs',
+ 'tools/independent-writer/fixed-readonly-bytes.mjs',
+ 'tools/independent-writer/preimage-manifest-contract.mjs'
+]);
+export const deploymentPaths=independentCasFiles;
 
 // These paths are part of the installer source approval set, but are not runtime
 // payload paths. Changing any of them changes the mechanism that establishes,
@@ -31,7 +50,7 @@ export const protectedBootstrapPaths=Object.freeze([
 ]);
 
 // Canonical source inventory shared by pure preflight and the installer.
-export const installSourceFiles=Object.freeze([...runtimeBundlePaths,...protectedBootstrapPaths]);
+export const installSourceFiles=Object.freeze([...new Set([...deploymentPaths,...protectedBootstrapPaths])]);
 
 const runtimeSet=new Set(runtimeBundlePaths);
 const protectedSet=new Set(protectedBootstrapPaths);
