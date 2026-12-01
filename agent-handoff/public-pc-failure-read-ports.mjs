@@ -10,7 +10,21 @@ export function createPublicPcReadPorts({token,fetchImpl=fetch}={}){
  const runPath=(id,attempt)=>{if(!Number.isSafeInteger(id)||id<1||attempt!==1)throw Error('RUN_SCOPE_DENIED');return 'runs/'+id+'/attempts/1';};
  return Object.freeze({
   getIssue:number=>{if(!Number.isSafeInteger(number)||number<1)throw Error('ISSUE_SCOPE_DENIED');return get(String(number),'https://api.github.com/repos/ansqhd5774-Choi/zgmini-pc-control/issues/');},
-  getComments:number=>{if(!Number.isSafeInteger(number)||number<1)throw Error('ISSUE_SCOPE_DENIED');return get(String(number)+'/comments?per_page=100','https://api.github.com/repos/ansqhd5774-Choi/zgmini-pc-control/issues/');},
+  getComments:async number=>{
+   if(!Number.isSafeInteger(number)||number<1)throw Error('ISSUE_SCOPE_DENIED');
+   const root='https://api.github.com/repos/ansqhd5774-Choi/zgmini-pc-control/issues/';
+   const all=[],seen=new Set();
+   for(let page=1;page<=8;page++){
+    const rows=await get(String(number)+'/comments?per_page=100'+(page===1?'':'&page='+page),root);
+    if(!Array.isArray(rows)||rows.length>100)throw Error('COMMENTS_INCOMPLETE');
+    for(const row of rows){
+     if(!Number.isSafeInteger(row?.id)||row.id<1||seen.has(row.id))throw Error('COMMENTS_INCOMPLETE');
+     seen.add(row.id);all.push(row);
+    }
+    if(rows.length<100)return all;
+   }
+   throw Error('COMMENTS_INCOMPLETE');
+  },
   getWorkflow:path=>{if(path!=='.github/workflows/pc-job.yml')throw Error('WORKFLOW_SCOPE_DENIED');return get('workflows/pc-job.yml');},
   getRun:(id,attempt)=>get(runPath(id,attempt)),
   getJobs:async(id,attempt)=>{const j=await get(runPath(id,attempt)+'/jobs?per_page=100');if(j.total_count!==3||!Array.isArray(j.jobs)||j.jobs.length!==3)throw Error('JOBS_INCOMPLETE');return j.jobs;}
