@@ -161,6 +161,8 @@ test('Actions cannot invoke sixteen-module refresh preparation',async()=>{
 import {validateRefreshPreflightEvent} from '../tools/independent-cas-install.mjs';
 import fs from 'node:fs';
 const refreshReporterSource=fs.readFileSync(new URL('../tools/independent-cas-refresh-preflight-report.mjs',import.meta.url),'utf8');
+const independentCasInstallSource=fs.readFileSync(new URL('../tools/independent-cas-install.mjs',import.meta.url),'utf8');
+const maintenanceRecoverySource=fs.readFileSync(new URL('../tools/maintenance-recovery.mjs',import.meta.url),'utf8');
 const refreshWorkflowSource=fs.readFileSync(new URL('../.github/workflows/pc-independent-cas-refresh-preflight.yml',import.meta.url),'utf8');
 const fallbackStart=refreshWorkflowSource.indexOf('Publish a bounded UNKNOWN receipt if trusted reporter checkout fails');
 const fallbackSource=refreshWorkflowSource.slice(fallbackStart,refreshWorkflowSource.indexOf('      - name: Use the pinned Node runtime',fallbackStart));
@@ -223,7 +225,7 @@ test('read-only operational receipt accepts only bounded diagnostic data and no 
  const controllerRecovery={
   schema:'ZGMINI_INSTALLED_CONTROLLER_RECOVERY_READONLY_V1',
   requestId:'pc-update-5424f3a8-03c6-49a3-9bf2-6257c0e84ed6',issueNumber:4938,
-  status:'COMPLETE',targetControllerSha:'0323d47515b6be1687f3b93084461bd095554320',
+  status:'COMPLETE',targetControllerSha:'0323d47515b6be1687f3b93084461bd095554320',observationCode:null,
   actualControllerSha:'0323d47515b6be1687f3b93084461bd095554320',
   originalLedger:{sha256:'a'.repeat(64),status:'RECOVERY_REQUIRED',code:'POSTCHECK_OUTCOME_UNKNOWN',
    firstFail:'POSTCHECK_PENDING',installedShaBefore:'b'.repeat(40),
@@ -334,6 +336,14 @@ test('refresh preflight uses the operating Runner only for local reads and hoste
  assert.doesNotMatch(refreshWorkflowSource,/schedule:/);
  assert.ok(refreshReporterSource.includes("path.join(process.env.RUNNER_TEMP,'independent-cas-refresh-preflight.json')"));
  assert.ok(refreshReporterSource.includes("process.platform==='win32'?'C:/Program Files/GitHub CLI/gh.exe':'gh'"));
+});
+
+test('read-only recovery fallback preserves the exact reporter schema and bounded failure code',()=>{
+ assert.match(independentCasInstallSource,/observationCode:\/\^RECOVERY_\[A-Z0-9_\]\{1,80\}\$\//);
+ assert.match(independentCasInstallSource,/supervisor:\{evidenceAvailable:false,runtimeState:'UNVERIFIED'/);
+ assert.match(independentCasInstallSource,/supervisorVerified:false/);
+ assert.match(maintenanceRecoverySource,/actualControllerSha:state\.actualSha\?\?null,observationCode:null/);
+ assert.match(refreshReporterSource,/recovery\?\.observationCode===null/);
 });
 
 test('active CAS transition marker diagnostics return only fixed safe identifiers',()=>{
