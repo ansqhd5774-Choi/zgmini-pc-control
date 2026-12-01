@@ -553,6 +553,8 @@ export function createMaintenanceAgent({
   leaseRoot=FIXED_LEASE_ROOT,leaseAttempts=120,leaseWaitMs=500,
   updateScript=path.join(path.dirname(fileURLToPath(import.meta.url)),"update.mjs"),
   verifyInstalledSource=()=>{},verifyRecoverySource=verifyInstalledRecoveryLocalSource,
+  inspectOriginalRecovery=async fixed=>(await import('./maintenance-recovery.mjs')).main([
+   'inspect-installed','--request-id',fixed.originalId,'--source-sha',fixed.sourceSha]),
   installedShaFromStatus=result=>result?.actualControllerSha,
   ghTimeoutMs=20_000,updateTimeoutMs=0,
   now=()=>new Date().toISOString(),
@@ -979,7 +981,8 @@ export function createMaintenanceAgent({
       'snapshotSha256','protectionSha256','writerSha256'];
     const files=approval?.files,cas=approval?.casDigests;
     const proof=approval?.proof;
-    return approval?.schema==='ZGMINI_PC_INSTALLED_RECOVERY_APPROVAL_V1'&&
+    return ['ZGMINI_PC_INSTALLED_RECOVERY_APPROVAL_V1',
+      'ZGMINI_PC_INSTALLED_RECOVERY_APPROVAL_V2'].includes(approval?.schema)&&
       approval.approved===true&&approval.operation==='RECONCILE_INSTALLED'&&
       fixed!==null&&approval.requestId===fixed.originalId&&
       approval.issueNumber===fixed.issueNumber&&
@@ -999,7 +1002,12 @@ export function createMaintenanceAgent({
       proof?.resultPath===fixed.proof.resultPath&&
       digestPattern.test(proof?.resultSha256??'')&&
       (fixed.proof.resultSha256===undefined||
-       proof.resultSha256===fixed.proof.resultSha256);
+       proof.resultSha256===fixed.proof.resultSha256)&&
+      (!fixed.generic||(proof.kind==='CORE_STATUS_READONLY'&&
+       proof.sourceSha===fixed.proofSourceSha&&
+       approval.postcheck?.issueNumber===fixed.postIssueNumber&&
+       approval.postcheck?.sourceBranch===fixed.postSourceBranch&&
+       approval.postcheck?.sourceSha===fixed.postSourceSha));
   }
   async function processInstalledRecoveryIssue(issue){
     if(!issueIsTrusted(issue,{allowedActors,title:INSTALLED_RECOVERY_ISSUE_TITLE,label}))
@@ -1011,9 +1019,10 @@ export function createMaintenanceAgent({
       request=validateInstalledRecoveryIssueEnvelope(parseIssueBody(issue.body),
         {actor:issue.author.login,allowedActors,controlRepository:repo});
     }catch(error){return rejectAdmission(issue,error?.message);}
-    const fixed=recoveryCaseForTarget(request.targetControllerSha);
-    if(!fixed)return {status:'BLOCKED',code:'INSTALLED_RECOVERY_TARGET_DENIED',
-      requestId:request.requestId,executionStarted:false};
+    let fixed=request.originalRequestId?null:recoveryCaseForTarget(request.targetControllerSha);
+    if(!fixed&&!request.originalRequestId)return {status:'BLOCKED',
+      code:'INSTALLED_RECOVERY_TARGET_DENIED',requestId:request.requestId,
+      executionStarted:false};
     const bodyDigest=sha256(issue.body),fingerprint=sha256(JSON.stringify(request));
     const prior=loadLedger(request.requestId);
     if(prior){
@@ -1035,7 +1044,7 @@ export function createMaintenanceAgent({
     let approval;
     try{
       const response=await githubJson(['api',
-        `repos/${repo}/contents/approvals/maintenance-recoveries/${fixed.originalId}.installed.json?ref=main`],
+        `repos/${repo}/contents/approvals/maintenance-recoveries/${request.originalRequestId??fixed.originalId}.installed.json?ref=main`],
         'INSTALLED_RECOVERY_APPROVAL_READ_FAILED');
       if(response?.type!=='file'||response.encoding!=='base64'||
         typeof response.content!=='string')throw coded('INSTALLED_RECOVERY_APPROVAL_INVALID');
@@ -1049,9 +1058,14 @@ export function createMaintenanceAgent({
          sha256(raw)!==request.approvalManifestSha256)
         throw coded('INSTALLED_RECOVERY_APPROVAL_HASH_MISMATCH');
       approval=JSON.parse(raw.toString('utf8'));
+      const verified=recoveryCaseForApproval(approval);
       if(!completeInstalledRecoveryApproval(approval)||
-         approval.targetControllerSha!==request.targetControllerSha)
+         approval.targetControllerSha!==request.targetControllerSha||
+         (request.originalRequestId&&verified?.originalId!==request.originalRequestId)||
+         (request.originalRequestId&&verified?.generic!==true)||
+         (!request.originalRequestId&&verified?.generic===true))
         throw coded('INSTALLED_RECOVERY_APPROVAL_SCOPE_INVALID');
+      fixed=verified;
     }catch(error){
       return {status:'BLOCKED',code:safeCode(error?.code??error?.message),
         requestId:request.requestId,executionStarted:false};
@@ -1062,6 +1076,14 @@ export function createMaintenanceAgent({
       verifyInstalledSource();
       if(verifyRecoverySource(fixed,approval)!==true)
         throw coded('INSTALLED_RECOVERY_LOCAL_SOURCE_UNAVAILABLE');
+      if(fixed.generic){
+        const checked=await inspectOriginalRecovery(fixed);
+        if(checked?.status!=='ORIGINAL_LINEAGE_VERIFIED_READONLY'||
+           checked?.requestId!==fixed.originalId||
+           checked?.targetControllerSha!==fixed.controllerSha||
+           checked?.recoveryAuthorized!==false||checked?.changed!==false)
+          throw coded('INSTALLED_RECOVERY_ORIGINAL_PREFLIGHT_NOT_ELIGIBLE');
+      }
     }catch{
       return {status:'BLOCKED',code:'INSTALLED_RECOVERY_LOCAL_SOURCE_UNAVAILABLE',
        requestId:request.requestId,executionStarted:false,operationalWrites:0};
