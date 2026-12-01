@@ -71,7 +71,7 @@ export async function executeJob(raw,{root,policy,host,seat,runId,attempt=1,quer
   // A stale seat owner must not block this independent diagnostic.
   // Other operations retain their existing seat/termination contracts.
   const independentLightRead=policyAReadOnly&&
-   (request.operation==='core-status'||skipCommonProtection)&&
+   ['core-status','runner-smoke','pc-source-preflight','d05-lineage-readonly'].includes(request.operation)&&
    policy.operations[request.operation].resource==='light';
   if(!independentLightRead){
    preflightOperation='SEAT_LEASE';releaseSeat=exclusive(path.join(root,'leases'),'seat-'+seat);
