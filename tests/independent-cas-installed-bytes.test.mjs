@@ -54,3 +54,37 @@ test('Startup drift during final runtime reread is rejected',t=>{
  assert.equal(inspectInstalledBytes({...f,io}).manifestSha256,null);
 });
 test('manifest changes during observation rejected',t=>{const f=fixture(t);let reads=0;const io={lstatSync:fs.lstatSync,readFileSync(p){const b=fs.readFileSync(p);if(p===f.manifestPath&&++reads===2)return Buffer.from(b.toString().replace('INSTALL_V1','INSTALL_V2'));return b;}};assert.equal(inspectInstalledBytes({...f,io}).manifestSha256,null);});
+
+test('opt-in exact preimage returns seven observed hashes with verified generation',t=>{
+ const f=fixture(t);
+ f.manifest.sourceSha='a'.repeat(40);
+ fs.writeFileSync(f.manifestPath,JSON.stringify(f.manifest));
+ const r=inspectInstalledBytes({...f,includeRuntimeHashes:true});
+ assert.equal(r.sourceSha,f.manifest.sourceSha);
+ assert.deepEqual(r.runtimeSha256,f.manifest.files);
+ assert.equal(r.manifestSha256,hash(fs.readFileSync(f.manifestPath)));
+ assert.equal(r.startupSha256,hash(fs.readFileSync(f.startup)));
+ assert.equal(Object.hasOwn(inspectInstalledBytes(f),'runtimeSha256'),false);
+});
+test('opt-in preimage does not return hashes for unverified generation',t=>{
+ const f=fixture(t);
+ assert.equal(inspectInstalledBytes({...f,includeRuntimeHashes:true}).runtimeSha256,null);
+ f.manifest.sourceSha='a'.repeat(40);
+ fs.writeFileSync(f.manifestPath,JSON.stringify(f.manifest));
+ fs.appendFileSync(path.join(f.root,files[0]),'drift');
+ const r=inspectInstalledBytes({...f,includeRuntimeHashes:true});
+ assert.equal(r.runtimeSha256,null);
+ assert.equal(r.manifestSha256,null);
+});
+test('opt-in exact preimage refuses late runtime drift',t=>{
+ const f=fixture(t);
+ f.manifest.sourceSha='a'.repeat(40);
+ fs.writeFileSync(f.manifestPath,JSON.stringify(f.manifest));
+ let changed=false;
+ const io={lstatSync:fs.lstatSync,readFileSync(p,...args){
+  const bytes=fs.readFileSync(p,...args);
+  if(p===f.startup&&!changed){changed=true;fs.appendFileSync(path.join(f.root,files[0]),'late-drift');}
+  return bytes;
+ }};
+ assert.equal(inspectInstalledBytes({...f,io,includeRuntimeHashes:true}).runtimeSha256,null);
+});
