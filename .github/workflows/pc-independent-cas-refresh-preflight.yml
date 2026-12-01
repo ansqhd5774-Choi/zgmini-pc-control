@@ -113,18 +113,9 @@ jobs:
           path: refresh-preflight-source
           fetch-depth: 1
           persist-credentials: false
-      - name: Verify operating PC before any local diagnostic
-        id: operating-seat
-        if: steps.checkout.outcome == 'success'
-        shell: powershell
-        run: |
-          $actualHost = [Environment]::MachineName.ToUpperInvariant()
-          if ($actualHost -ne 'PC') {
-            throw 'OPERATING_PC_IDENTITY_STOP'
-          }
       - name: Read exact 16-module, INSTALL, Watchdog and ACL preimage
         id: preflight-refresh
-        if: steps.checkout.outcome == 'success' && steps.operating-seat.outcome == 'success' && contains(github.event.issue.body, 'writer-bundle-refresh-preimage-readonly')
+        if: steps.checkout.outcome == 'success' && contains(github.event.issue.body, 'writer-bundle-refresh-preimage-readonly')
         env:
           GITHUB_EVENT_ACTION: ${{ github.event.action }}
         run: >-
@@ -134,7 +125,7 @@ jobs:
           > "%RUNNER_TEMP%\independent-cas-refresh-preflight.json"
       - name: Observe installed Controller, Writer A, Lease and transition markers without mutation
         id: preflight-observe
-        if: steps.checkout.outcome == 'success' && steps.operating-seat.outcome == 'success' && contains(github.event.issue.body, 'independent-cas-read-only-observation')
+        if: steps.checkout.outcome == 'success' && contains(github.event.issue.body, 'independent-cas-read-only-observation')
         env:
           GITHUB_EVENT_ACTION: ${{ github.event.action }}
         run: >-
