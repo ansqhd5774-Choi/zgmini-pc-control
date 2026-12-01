@@ -778,8 +778,6 @@ export async function main(){
   }finally{handoffActive=false;}
  }
  let installedRecoveryPolling=false;
-
-let installedRecoveryPolling=false;
 function inspectInstalledRecoveryCompletion(approval){
  const root=path.join(maintenance,'recovery');
  try{
