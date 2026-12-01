@@ -239,7 +239,7 @@ export async function pollIndependentCasReadOnly({installed,isAlive,run=execFile
    // A GitHub API outage for one Issue must not suppress the other Issue's
    // publication or the incident journal. Preserve per-Issue delivery status.
    let publication='UNVERIFIED';
-   try{publication=publishIndependentWriterReceipt(entry,{run});}catch{}
+   try{publication=await publishIndependentWriterReceipt(entry,{run});}catch{}
    publications.push({issueNumber:entry.issueNumber,status:publication});
   }
   const incidents=[];
