@@ -929,3 +929,31 @@ test('upload-artifact pinned action.yml Node20 ref is blocked and node24 pin ret
  const all=inventoryWorkflowActions(root);
  assert.equal(all.blocked.length,0,'known pinned upstream node20 Javascript actions remain');
 });
+
+test('checkout v4 Node20 SHA blocked and v5 pin preserves affected workflow guards',async()=>{
+ const {classifyActionReference,inventoryWorkflowActions}=await import('../tools/workflow-action-runtime-inventory.mjs');
+ assert.equal(classifyActionReference('actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683').status,'BLOCKED_KNOWN_NODE20_PIN');
+ assert.equal(classifyActionReference('actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1').status,'REVIEWED_NODE24_PIN');
+ for (const [file,count] of [['group-d-ledger-source-tests.yml',1],['independent-cas-source-tests.yml',2],['pc-publication-b.yml',2]]) {
+   const yml=read(file);
+   assert.equal(yml.split('actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1').length-1,count,file);
+   assert.ok(!yml.includes('actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683'),file);
+   assert.equal(yml.split('persist-credentials: false').length-1,count,file+' credential suppression changed');
+ }
+ const pub=read('pc-publication-b.yml');
+ for (const required of [
+   'github.event.repository.private == true',
+   "github.actor == 'ansqhd5774-Choi'",
+   'group: zgmini-pc-publication-b-single-lane',
+   'cancel-in-progress: false',
+   "vars.ZGMINI_B_PUBLICATION_APPLY_ENABLED == 'true'",
+   'ref: $'+'{{ steps.publication.outputs.publisherSha }}',
+   'fetch-depth: 0',
+   'clean: false',
+   'publication-preflight.mjs',
+   'publication-executor.mjs'
+ ]) assert.ok(pub.includes(required),'private B publication guard changed: '+required);
+ assert.equal(pub.split('clean: false').length-1,2);
+ assert.ok(!pub.includes('github.event.repository.private == false'));
+ assert.equal(inventoryWorkflowActions(root).blocked.length,0);
+});
