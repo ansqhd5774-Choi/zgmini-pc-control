@@ -511,3 +511,43 @@ test('controller Git object proof uses immutable commit and NUL-delimited tree',
  assert.throws(()=>readControllerGitTreeProof({sourceSha,git:a=>a[0]==='rev-parse'?Buffer.from('d'.repeat(40)):git(a)}),/GIT_PROOF_COMMIT/);
  assert.throws(()=>readControllerGitTreeProof({sourceSha,git:a=>a[0]==='ls-tree'?listing.subarray(0,-1):git(a)}),/GIT_PROOF_LISTING/);
 });
+
+test('selective approval proof rejects unmerged or foreign repository metadata before Git access',async()=>{
+ const {verifySelectiveControllerApproval}=await import('../tools/public-controller-tree-proof.mjs');
+ const sourceSha='a'.repeat(40),mainSha='b'.repeat(40);
+ const pr={number:5079,merged:true,merge_commit_sha:'c'.repeat(40),base:{ref:'main',repo:{full_name:'ansqhd5774-Choi/zgmini-pc-control'}}};
+ const git=()=>{throw Error('unexpected Git access');};
+ for(const x of [{...pr,merged:false},{...pr,base:{ref:'main',repo:{full_name:'other/repo'}}},{...pr,merge_commit_sha:'main'}])
+  assert.throws(()=>verifySelectiveControllerApproval({sourceSha,mainSha,pr:x,git}),/SELECTIVE_APPROVAL_PROOF/);
+});
+
+test('selective approval proof binds approved pin, exact delta and immutable blobs',async()=>{
+ const {verifySelectiveControllerApproval}=await import('../tools/public-controller-tree-proof.mjs');
+ const {INSTALLABLE_FILES,manifestFingerprint}=await import('../tools/maintenance-contract.mjs');
+ const sourceSha='a'.repeat(40),mainSha='b'.repeat(40),mergeSha='c'.repeat(40),installedSha='d'.repeat(40);
+ const bytes=Buffer.from('approved fixture'),blob=createHash('sha1').update('blob '+bytes.length+String.fromCharCode(0)).update(bytes).digest('hex');
+ const path=INSTALLABLE_FILES[0],hash=createHash('sha256').update(bytes).digest('hex');
+ const allowFiles=[{path,sha256:hash}],approvalRef='https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/5079';
+ const manifest={schema:'ZGMINI_PC_UPDATE_V1',targetSha:sourceSha,installedSha,purpose:'pc-controller-maintenance',controllerOnlyInstall:true,
+ approval:{grade:'B',scope:'PC_CONTROL_CONTROLLER_UPDATE',ref:approvalRef},
+ checks:{status:'PASS',targetSha:sourceSha,manifestSha256:manifestFingerprint(allowFiles).sha256},
+ selectiveSource:{schema:'ZGMINI_CONTROLLER_SELECTIVE_SOURCE_V1',branch:'codex/test-overlay',mainSha,customPaths:[path]},allowFiles};
+ const pin={schema:'ZGMINI_CONTROLLER_SELECTIVE_PIN_V1',installedSha,targetSha:sourceSha,sourceMainSha:mainSha,targetBranch:'codex/test-overlay',customPaths:[path],allowFiles,approvalRef};
+ const pr={number:5079,merged:true,merge_commit_sha:mergeSha,base:{ref:'main',repo:{full_name:'ansqhd5774-Choi/zgmini-pc-control'}}};
+ const git=args=>{
+  if(args[0]==='merge-base')return Buffer.alloc(0);
+  if(args[0]==='show')return Buffer.from(JSON.stringify(args[1].includes('/controller-updates/')?manifest:pin));
+  if(args[0]==='diff')return Buffer.from(path+'\0');
+  if(args[0]==='rev-parse')return Buffer.from(sourceSha+'\n');
+  if(args[0]==='ls-tree')return Buffer.from(INSTALLABLE_FILES.map(p=>'100644 blob '+blob+'\t'+p+'\0').join(''));
+  if(args[0]==='cat-file')return bytes;
+  throw Error('unexpected Git call');
+ };
+ const input={sourceSha,mainSha,pr,git};
+ const result=verifySelectiveControllerApproval(input);
+ assert.equal(result.executionAuthorized,false);
+ assert.equal(result.proof.files[path],hash);
+ assert.throws(()=>verifySelectiveControllerApproval({...input,git:a=>a[0]==='diff'?Buffer.from(path+'\0extra\0'):git(a)}),/SELECTIVE_APPROVAL_PROOF/);
+ assert.throws(()=>verifySelectiveControllerApproval({...input,git:a=>a[0]==='show'&&a[1].startsWith(mergeSha+':')?Buffer.from(JSON.stringify({...pin,targetSha:installedSha})):git(a)}),/SELECTIVE_PIN_MISMATCH/);
+ assert.throws(()=>verifySelectiveControllerApproval({...input,git:a=>a[0]==='merge-base'?(()=>{throw Error('not ancestor')})():git(a)}),/not ancestor/);
+});
