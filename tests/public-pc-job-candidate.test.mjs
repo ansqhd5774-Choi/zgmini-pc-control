@@ -106,7 +106,7 @@ test('exact original Public Controller postcheck is a no-effect hosted candidate
  // Historical/manual owner postchecks may use the already-valid pc-[a-z0-9-]
  // request contract. Controller and hosted observer must accept the exact pair.
  const legacyId='pc-p4-core-status-20261130';
- const legacyPost={...request(),requestId:legacyId+'-postcheck',operation:'core-status'};
+ const legacyPost={...request(),requestId:legacyId,operation:'core-status'};
  const legacy=good();delete legacy.event.number;
  legacy.event.issue.title='PC Update '+legacyId+' postcheck';
  legacy.event.issue.body=JSON.stringify(legacyPost);
@@ -117,6 +117,14 @@ test('exact original Public Controller postcheck is a no-effect hosted candidate
  assert.equal(legacyCandidate.selfHostedAuthorized,false);
  assert.equal(legacyCandidate.controllerBAuthorized,false);
  assert.equal(legacyCandidate.operationalWrites,0);
+
+ // The updater-generated variant with an explicit suffix remains supported.
+ const generated=structuredClone(legacy);
+ const generatedBody={...legacyPost,requestId:legacyId+'-postcheck'};
+ generated.event.issue.body=JSON.stringify(generatedBody);
+ assert.equal(exactPublicUpdatePostcheckTitle(generated.event.issue.title,generated.event.issue.body),true);
+ assert.equal(assessPublicPcJobCandidate(generated).status,'CANDIDATE_ONLY');
+ assert.equal(assessPublicPcJobCandidate(generated).executionAuthorized,false);
  assert.equal(exactPublicUpdatePostcheckTitle(
    'PC Update '+legacyId+'-other postcheck',legacy.event.issue.body),false);
  assert.equal(exactPublicUpdatePostcheckTitle(

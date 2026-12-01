@@ -94,8 +94,9 @@ export function exactPublicUpdatePostcheckTitle(title,body){
  try{request=JSON.parse(body);}catch{return false;}
  if(!request||typeof request!=='object'||Array.isArray(request))return false;
  const id=request.requestId;
- if(typeof id!=='string'||!/^pc-[a-z0-9][a-z0-9-]{7,75}-postcheck$/.test(id))return false;
- const base=id.slice(0,-'-postcheck'.length);
+ if(typeof id!=='string')return false;
+ const base=id.endsWith('-postcheck')?id.slice(0,-'-postcheck'.length):id;
+ if(!/^pc-[a-z0-9][a-z0-9-]{7,75}$/.test(base))return false;
  return title==='PC Update '+base+' postcheck'&&
   ['core-status','source-audit','fear-greed-archive-status'].includes(request.operation)&&
   request.schema==='ZGMINI_PC_JOB_V1'&&
