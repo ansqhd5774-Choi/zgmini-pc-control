@@ -18,10 +18,19 @@ test('wrong authenticated viewer is blocked',()=>{
 test('wrong repository identity is blocked',()=>{
  const run=fake([viewer,{...repo,id:99},[]]);assert.equal(readAuthenticatedIndependentCasRequest({run}).code,'GITHUB_READER_IDENTITY_MISMATCH');
 });
-test('multiple open requests are blocked',()=>{
+test('multiple owner requests are independently admitted in issue order',()=>{
  const issue={number:4,title:'pc-independent-cas-readonly',state:'open',user:viewer,body:'{}'};
- const run=fake([viewer,repo,[[issue,{...issue,number:5}]]]);
- assert.equal(readAuthenticatedIndependentCasRequest({run}).code,'MULTIPLE_REQUESTS');
+ const run=fake([viewer,repo,[[{...issue,number:5},issue,{...issue,number:6,user:{id:2,login:'other'}},{...issue,number:7,pull_request:{}}]]]);
+ const result=readAuthenticatedIndependentCasRequest({run});
+ assert.equal(result.status,'ADMITTED');
+ assert.deepEqual(result.issues.map(i=>i.number),[4,5]);
+ assert.equal(result.executionAuthorized,false);
+});
+test('six independent owner requests do not trigger global rejection',()=>{
+ const issues=Array.from({length:6},(_,i)=>({number:100+i,title:'pc-independent-cas-readonly',state:'open',user:viewer,body:'{}'}));
+ const result=readAuthenticatedIndependentCasRequest({run:fake([viewer,repo,[issues]])});
+ assert.equal(result.status,'ADMITTED');
+ assert.equal(result.issues.length,6);
 });
 test('issue by a non-owner is blocked',()=>{
  const issue={number:4,title:'pc-independent-cas-readonly',state:'open',user:{id:2,login:'other'},body:'{}'};
