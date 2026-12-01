@@ -584,3 +584,33 @@ test('Approved Runtime B keeps three exact authenticated one-shot jobs and five 
   for (const forbidden of ['workflow_dispatch:', 'pull_request:', 'schedule:'])
     assert.ok(!yml.includes(forbidden), 'operation trigger broadened: ' + forbidden);
 });
+
+test('Writer B source once retains private Owner guards and exact candidate pins on Node24 checkout', () => {
+  const yml = read('pc-writer-b-source-once.yml');
+  const expectedCheckout = 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1';
+  assert.equal(yml.split(expectedCheckout).length - 1, 7);
+  assert.ok(!yml.includes('actions/checkout@11d5960a326750d5838078e36cf38b85af677262'));
+  for (const required of [
+    "github.event.repository.private == true",
+    "github.actor == 'ansqhd5774-Choi'",
+    "github.event.issue.user.login == 'ansqhd5774-Choi'",
+    "github.event.action == 'opened'",
+    "github.run_attempt == 1",
+    "contains(github.event.issue.labels.*.name, 'pc-writer-b-install')",
+    'runs-on: [self-hosted, Windows, X64, zgmini-pc-control]',
+    'group: zgmini-writer-source-b-one-at-a-time',
+    'queue: max',
+    'cancel-in-progress: false',
+    'ref: ${{ github.sha }}',
+    'ref: ${{ steps.manifest.outputs.candidateSourceSha }}',
+    'ref: ${{ steps.w06taskapprove.outputs.candidateSourceSha }}',
+    'ref: ${{ steps.w03gmhmanualpreflight.outputs.candidateSourceSha }}',
+    'ref: ${{ steps.w03gmhscorepreflight.outputs.candidateSourceSha }}',
+    'ref: ${{ steps.w03gmhd1auth.outputs.candidateSourceSha }}',
+    'ref: ${{ steps.w03gmhtimepreflight.outputs.candidateSourceSha }}',
+    'persist-credentials: false',
+    'steps.candidate.outcome == \'success\'',
+  ]) assert.ok(yml.includes(required), 'Writer B authority/source contract missing: ' + required);
+  for (const forbidden of ['workflow_dispatch:', 'pull_request:', 'schedule:'])
+    assert.ok(!yml.includes(forbidden), 'Writer B runtime trigger broadened: ' + forbidden);
+});
