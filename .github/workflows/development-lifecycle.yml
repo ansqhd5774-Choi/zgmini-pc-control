@@ -3,7 +3,7 @@ on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
   workflow_run:
-    workflows: ['ZGMINI PC Job']
+    workflows: ['ZGMINI PC Job', 'ZGMINI Operating PC Process Inventory Readonly']
     types: [completed]
 permissions: {}
 jobs:
