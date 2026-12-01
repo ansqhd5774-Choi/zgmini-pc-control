@@ -393,3 +393,35 @@ test('simultaneous identical independent requests execute at most once',async()=
  assert.equal(fs.existsSync(path.join(replay.workspace,'input.json')),false);
  assert.equal(fs.existsSync(path.join(c.root,'leases','request-'+q.requestId)),false);
 });
+
+
+test('independent A reads skip unrelated Core and Korea task attestation',async()=>{
+ const c=fixture();let calls=0;
+ const {report}=await executeJob(req('sector-r3-dated-ledger-readonly','scoped-independent-read-20261201'),{
+  ...c,queryTask:()=>{calls++;throw Error('unrelated scheduler must not be queried');}
+ });
+ assert.equal(calls,0);
+ assert.deepEqual(report.protectionScope.protectedTasks,[]);
+ assert.equal(report.protectionObservation,'NOT_APPLICABLE');
+ assert.equal(report.protectedStateUnchanged,null);
+});
+
+test('task-dependent reads attest only their declared fixed task scope',async()=>{
+ const c=fixture();const seen=[];
+ const {report}=await executeJob(req('fear-greed-archive-status','scoped-core-read-20261201'),{
+  ...c,queryTask:name=>{seen.push(name);return Buffer.from('fixed-task');}
+ });
+ assert.deepEqual(seen,['ZGMINI-PC-Local-Core','ZGMINI-PC-Local-Core','ZGMINI-PC-Local-Core']);
+ assert.deepEqual(report.protectionScope.protectedTasks,['ZGMINI-PC-Local-Core']);
+ assert.equal(report.protectedStateUnchanged,true);
+});
+
+test('Heavy Lease remains global and unchanged after protected-state scoping',async()=>{
+ const c=fixture();
+ const release=exclusive(path.join(c.root,'leases'),'heavy');
+ try{
+  const {report}=await executeJob(req('theme-common-tests','heavy-lease-retained-20261201'),{...c,fixture:true,fixtureFreeMiB:()=>8192});
+  assert.equal(report.status,'BLOCKED');
+  assert.equal(report.failureOperation,'RESOURCE_LEASE');
+ }finally{release();}
+});
