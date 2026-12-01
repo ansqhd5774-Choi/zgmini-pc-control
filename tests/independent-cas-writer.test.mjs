@@ -152,7 +152,7 @@ test('refresh receipt auto publication uses a separate idempotency marker and ne
   code:'WRITER_BUNDLE_REFRESH_PREIMAGE_OBSERVED',at:new Date().toISOString(),observation:obs.observation});
  let posted;
  const run=(_exe,args)=>{if(args.includes('POST')){posted=args;return JSON.stringify({id:901});}return '[[]]';};
- assert.equal(publishIndependentWriterReceipt({receipt},{run}),'POSTED');
+ assert.equal(await publishIndependentWriterReceipt({receipt},{run}),'POSTED');
  const body=posted.find(x=>x.startsWith('body='));
  assert.ok(body.includes('zgmini-independent-writer-refresh:'+req.requestId));
  const existing=(_exe,args)=>JSON.stringify([[{user:{id:327938088},body:'<!-- zgmini-independent-writer-refresh:'+req.requestId+' -->'}]]);
