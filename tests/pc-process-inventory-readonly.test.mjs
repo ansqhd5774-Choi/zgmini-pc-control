@@ -4096,3 +4096,40 @@ test('#4834 probe is fixed operating-only scope and rejects caller-selected path
    body:JSON.stringify({...raw,probe:'p4-core-status-first-fail-readonly',...extra})}},env,'operating'));
  }
 });
+
+test('shared recovery snapshot reads common evidence twice and skips inactive lease',async()=>{
+ const {collectSharedRecoverySnapshot}=await import('../tools/pc-process-inventory-readonly.mjs');
+ let reads=0,locks=0;
+ const inactive=collectSharedRecoverySnapshot({lock:()=>{locks++;return {held:false};},read:()=>{reads++;throw Error('unexpected');}});
+ assert.equal(reads,0);assert.equal(locks,1);
+ assert.equal(inactive.c996LeaseCorrelation.status,'STATE_UNKNOWN');
+ const bytes=Buffer.from('{}');
+ const result=collectSharedRecoverySnapshot({
+  lock:()=>{locks++;return {held:true,recoveryRequired:true,ownerPid:1};},
+  stat:()=>({isFile:()=>true,isSymbolicLink:()=>false,size:bytes.length}),
+  read:()=>{reads++;return Buffer.from(bytes);}
+ });
+ assert.equal(reads,10);assert.equal(locks,3);
+ for(const row of Object.values(result))assert.equal(row.status,'STATE_UNKNOWN');
+});
+test('shared recovery snapshot rejects changed common bytes',async()=>{
+ const {collectSharedRecoverySnapshot}=await import('../tools/pc-process-inventory-readonly.mjs');
+ let n=0;
+ const result=collectSharedRecoverySnapshot({
+  lock:()=>({held:true,recoveryRequired:true,ownerPid:1}),
+  stat:()=>({isFile:()=>true,isSymbolicLink:()=>false,size:1}),
+  read:()=>Buffer.from(String(Math.floor(n++/5)))
+ });
+ for(const row of Object.values(result))assert.equal(row.unchangedAcrossReads,false);
+});
+
+test('shared recovery preserves legacy inactive and missing-file responses',async()=>{
+ const m=await import('../tools/pc-process-inventory-readonly.mjs');
+ for(const active of [false,true]){
+  const deps={lock:()=>({held:active,recoveryRequired:active,ownerPid:1}),stat:()=>{throw Object.assign(Error('missing'),{code:'ENOENT'});}};
+  const actual=m.collectSharedRecoverySnapshot(deps);
+  assert.deepEqual(actual.c996LeaseCorrelation,m.inspect996LeaseCorrelation(deps));
+  assert.deepEqual(actual.c1501LeaseCorrelation,m.inspect1501LeaseCorrelation(deps));
+  assert.deepEqual(actual.c1841RecoveryCheckpoint,m.inspect1841LeaseCorrelation(deps));
+ }
+});

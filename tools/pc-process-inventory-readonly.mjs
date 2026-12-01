@@ -2541,6 +2541,47 @@ export function inspect1841LeaseCorrelation({
     path.join(MAINTENANCE_ROOT,'backlog',C1841_ID+'.json'),stat)});
  }catch{return as1841(c996Unknown('C996_ORIGINAL_FILES_UNAVAILABLE'));}
 }
+// Share only immutable byte samples within this observation, never across requests.
+export function collectSharedRecoverySnapshot({
+ read=fs.readFileSync,stat=fs.lstatSync,
+ lock=()=>maintenanceLockStatus(MAINTENANCE_ROOT,'controller-install'),
+ signal=process.kill}={}){
+ const ids=[C996_ID,C1501_ID,C1841_ID];
+ const dir=path.join(MAINTENANCE_ROOT,'leases/controller-install');
+ const sample=()=>{
+  const safeRead=file=>{
+   try{
+    const st=stat(file);
+    if(!st.isFile()||st.isSymbolicLink()||st.size<1||st.size>32768)return null;
+    const bytes=read(file);
+    return Buffer.isBuffer(bytes)&&bytes.length===st.size?bytes:null;
+   }catch{return null;}
+  };
+  const owner=safeRead(path.join(dir,'owner.json'));
+  const marker=safeRead(path.join(dir,'RECOVERY_REQUIRED.json'));
+  return ids.map(id=>({owner,marker,ledger:safeRead(path.join(MAINTENANCE_ROOT,'ledger',id+'.json'))}));
+ };
+ let before=null,after=null,first=[],second=[];
+ try{
+  before=lock();
+  if(before?.held===true&&before?.recoveryRequired===true){
+   first=sample();second=sample();after=lock();
+  }else after=before;
+ }catch{after=null;}
+ const snap=i=>({lockBefore:before,lockAfter:after,first:first[i],second:second[i]});
+ const extras=id=>({signal,backupPresent:fixedPathExists(path.join('E:/ZGmini/automation/pc-control/backups','controller-update-'+id),stat),
+  backlogPresent:fixedPathExists(path.join(MAINTENANCE_ROOT,'backlog',id+'.json'),stat)});
+ const active=before?.held===true&&before?.recoveryRequired===true;
+ const unavailable=i=>active&&(!first[i]||!second[i]||
+  ['owner','marker','ledger'].some(k=>!first[i][k]||!second[i][k]));
+ const missing=()=>c996Unknown('C996_ORIGINAL_FILES_UNAVAILABLE');
+ const c996LeaseCorrelation=unavailable(0)?missing():classify996LeaseCorrelation(snap(0));
+ const c1501LeaseCorrelation=!active?as1501(classify996LeaseCorrelation(snap(1))):
+  unavailable(1)?as1501(missing()):classify1501RecoveryCheckpoint(snap(1),extras(C1501_ID));
+ const c1841RecoveryCheckpoint=unavailable(2)?as1841(missing()):
+  classify1841RecoveryCheckpoint(snap(2),active?extras(C1841_ID):{signal});
+ return {c996LeaseCorrelation,c1501LeaseCorrelation,c1841RecoveryCheckpoint};
+}
 // Fixed W05 #2821 BACKED_UP incident: capture only exact recovery CAS
 // digests and bounded booleans using the already-approved operating-PC A read.
 // This is not approval, not an install, and never releases the install lease.
@@ -3811,15 +3852,16 @@ export function collect(role,ctx,env=process.env){
   return {...base,status:result.status,code:result.code,
    d05ConfiguredRegistrations:result};
  }
- const c1501LeaseCorrelation=role==='operating'?inspect1501LeaseCorrelation():null;
+ const recoverySnapshot=role==='operating'?collectSharedRecoverySnapshot():null;
+ const c1501LeaseCorrelation=recoverySnapshot?.c1501LeaseCorrelation??null;
  const withMaintenance=role==='operating'?{...base,
   maintenance:collectMaintenanceStatusReadonly(),
   ciControllerBReceiver:inspectCiControllerBReceiverReadOnly(),
   ...(ctx.w052960MaintenanceStatus?{
    w052960MaintenanceStatus:inspect2960MaintenanceStatusReadonly()}:{}),
-  c996LeaseCorrelation:inspect996LeaseCorrelation(),
+  c996LeaseCorrelation:recoverySnapshot.c996LeaseCorrelation,
   c1501LeaseCorrelation,
-   c1841RecoveryCheckpoint:inspect1841LeaseCorrelation(),
+   c1841RecoveryCheckpoint:recoverySnapshot.c1841RecoveryCheckpoint,
   
   observedHttpHostRoster:readObservedProviderHosts(),
   marketParquetTaskSource:inspectMarketParquetTask(),
