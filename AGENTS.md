@@ -8,7 +8,7 @@
 
 # ZGMINI PC 자동 실행 공통 기준
 
-**유료 플러그인 사용 금지:** 유료 플러그인·유료 브라우저·유료 자동화 도구는 호출하거나 연결하지 않는다. 상세 적용은 아래 2026-12-01 사용자 결정을 따른다.
+**유료 플러그인 사용 금지:** 유료 플러그인·유료 브라우저·유료 자동화 도구는 호출하거나 연결하지 않는다. 상세 적용은 아래 2026-12-01 사용자 결정을 따른다. 무료 대체 실행 순서·업무별 경로·실패 처리·완료 증거는 [무료 대체 실행 절차](docs/FREE_TOOL_FALLBACK_RUNBOOK.md)를 따른다.
 
 **2026-11-30 독립 Writer A 경로:** 승인된 `us-breadth-r2-backfill-20261127` 4파일의 `writer-install-preimage-readonly`는 [독립 Watchdog 계약](docs/operations/independent-writer-preimage.md)을 우선 사용한다. `pc-independent-cas-readonly` / `ZGMINI_INDEPENDENT_CAS_REQUEST_V1`이며 #4844에서 독립 수신·조회·안전한 영수증·GitHub 자동 회신까지 실PC PASS했다. 진행 중 요청/기존 영수증을 확인하고 새 고유 요청만 제출하며, 불확실한 실행을 일반 pc-job으로 중복 제출하지 않는다. 이 지원 범위를 다른 manifest/Writer B 설치·실행으로 확대하지 않는다. 기존 Core Task 직접 연결 여부와 A 조회 완료를 구분한다.
 
