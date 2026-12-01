@@ -1,3 +1,4 @@
+import './maintenance-agent.test.mjs';
 import './maintenance-recovery.test.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';

@@ -97,7 +97,7 @@ No mixed Job reviewed here was identified as a global general-development gate. 
 
 ## F. Current Main re-audit — 2026-12-01
 
-Exact current Workflow source digest (SHA256): `e87d27fc3b1de55cc7f3768438def9812799b570d9328b4a5299f5fab5ffcd19`.
+Exact current Workflow source digest (SHA256): `3cbd6a0d9ccc39942d7bd5a6e64d9dddc6036de233efd4896993ae0a6656067d`.
 
 - Workflow files / top-level Jobs: **78 / 98**.
 - Public-only guard Jobs: **29**; Jobs without either Private predicate: **18**.
