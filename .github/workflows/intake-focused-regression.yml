@@ -18,6 +18,8 @@ jobs:
           node-version: '22'
       - name: Verify single operating PC routing and retired physical-host paths
         run: node --test tests/single-operating-pc.test.mjs
+      - name: Run operating PC inventory and historical recovery read-only regression
+        run: node --test tests/pc-host-inventory-readonly.test.mjs tests/pc-process-inventory-readonly.test.mjs
       - name: Run focused source regression
         run: node --test tests/ci-failure-issue.test.mjs tests/ci-approval-completed-run-intake.test.mjs tests/source-ci-contract.test.mjs tests/ci-approval-public-completed-run-observe.test.mjs tests/ci-controller-b-activation-readonly.test.mjs tests/ci-controller-b-public-workflow-pin-handoff.test.mjs
       - name: Run existing Controller approval evidence regression
