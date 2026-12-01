@@ -681,3 +681,45 @@ test('Inflation19 three read-only PC jobs use five Node24 checkouts without broa
   }
   assert.ok(read(cases[2][0]).includes('zero writes'));
 });
+
+test('five ER1 November single-purpose PC workflows use ten immutable Node24 checkouts and retain distinct sources', () => {
+  const contracts=[
+    ['pc-er1-nov30-full.yml','november-full:','pc-er1-nov30-full','zgmini-er1-nov30-full-b','a6dd77d19ccfcb79ddcdd0b4a6f495ec3888e24a',15,true],
+    ['pc-er1-nov30-capture.yml','capture:','pc-er1-nov30-capture-one-shot','zgmini-er1-nov30-one-shot','11a971cb5d3514c2d1e1798def58465fb8a74035',8,true],
+    ['pc-er1-nov-forecast-shadow.yml','saved-forecast-shadow:','pc-er1-nov-forecast-shadow','zgmini-er1-nov-forecast-shadow','457fc8fe146e8a7a212ee0a68475945082ce30fb',5,true],
+    ['pc-er1-nov-forecast-publish.yml','saved-forecast-publish:','pc-er1-nov-forecast-publish','zgmini-er1-nov-forecast-publish-b','b49293460e86901e0a04effca7945dcd5a2c4318',5,false],
+    ['pc-er1-nov30-saved-actual-audit.yml','saved-audit:','pc-er1-nov30-saved-actual-audit','zgmini-er1-nov30-saved-audit','a6dd77d19ccfcb79ddcdd0b4a6f495ec3888e24a',5,true],
+  ];
+  for(const [filename,job,title,group,sourceSha,timeout,publicEnabled] of contracts){
+    const yml=read(filename);
+    assert.equal(yml.split('actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1').length-1,2,filename);
+    assert.ok(!yml.includes('actions/checkout@11d5960a326750d5838078e36cf38b85af677262'),filename);
+    for(const item of [
+      'types: [opened]', 'contents: read','issues: write',job,
+      'group: '+group,'cancel-in-progress: false',
+      'github.event.repository.private == true',
+      "github.actor == 'ansqhd5774-Choi'",
+      "github.event.issue.user.login == 'ansqhd5774-Choi'",
+      "github.event.issue.title == '"+title+"'",
+      "contains(github.event.issue.labels.*.name, 'pc-er1-approved')",
+      'runs-on: [self-hosted, Windows, X64, zgmini-pc-control]',
+      'timeout-minutes: '+timeout,
+      'ref: ${{ github.sha }}',
+      'ref: '+sourceSha,
+      'persist-credentials: false'
+    ]) assert.ok(yml.includes(item),filename+' missing '+item);
+    assert.equal(yml.split('persist-credentials: false').length-1,2);
+    if(publicEnabled){
+      for(const item of [
+        'github.event.repository.private == false',
+        'github.event.repository.id == 1442936296',
+        'github.event.repository.owner.id == 327938088',
+        'github.ref == \'refs/heads/main\''
+      ]) assert.ok(yml.includes(item),filename+' missing public guard '+item);
+    }else{
+      assert.ok(!yml.includes('github.event.repository.private == false'));
+    }
+    for(const forbidden of ['workflow_dispatch:','pull_request:','schedule:'])
+      assert.ok(!yml.includes(forbidden),filename+' unexpected trigger '+forbidden);
+  }
+});

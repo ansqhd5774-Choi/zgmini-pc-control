@@ -34,7 +34,7 @@ jobs:
         shell: cmd
     steps:
       - name: Checkout fixed control source
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: ansqhd5774-Choi/zgmini-pc-control
           ref: ${{ github.sha }}
@@ -42,7 +42,7 @@ jobs:
           persist-credentials: false
           fetch-depth: 1
       - name: Checkout fixed ER1 forecast candidate
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: ansqhd5774-Choi/zgmini
           ref: 457fc8fe146e8a7a212ee0a68475945082ce30fb
