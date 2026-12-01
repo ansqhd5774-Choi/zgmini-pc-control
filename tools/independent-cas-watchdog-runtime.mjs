@@ -4,9 +4,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {processIndependentCasReadOnly,processIndependentCasReadOnlyBatch} from './independent-cas-readonly-dispatch.mjs';
-import {observeLocalCas} from './independent-cas-local-observation.mjs';
-import {observeIndependentControllerB,controllerBObservationResult} from './independent-controller-b-observation.mjs';
-import {observeIndependentWriter,formatWriterReceipt,observeIndependentWriterBundleRefresh,formatWriterBundleRefreshReceipt,validWriterBundleRefreshObservation} from './independent-cas-writer-observation.mjs';
 import {verifyIndependentCasBundle,independentCasFiles} from './independent-cas-bundle-verifier.mjs';
 import {inspectInstalledBytes} from './independent-cas-installed-bytes.mjs';
 import {planIndependentRecovery} from './independent-cas-contract.mjs';
@@ -200,16 +197,10 @@ export async function observeWriterBundleRefreshWithCas({request,identity,policy
 export {independentCasObservationRoute} from './independent-cas-operation-router.mjs';
 import {independentCasObservationRoute} from './independent-cas-operation-router.mjs';
 import {executeIndependentCasObservation} from './independent-cas-operation-executor.mjs';
+import {createIndependentCasOperationHandlers} from './independent-cas-operation-handlers.mjs';
 async function dispatchIndependentCasObservation({request,identity,policy,observe,isAlive,io,readAcl,run}){
- const cas=({request,identity})=>observe({request,identity,root:maintenance,
-  startup:path.join(process.env.APPDATA??'','Microsoft','Windows','Start Menu','Programs','Startup','ZGMINI_PC_MAINTENANCE.vbs'),isAlive});
- return executeIndependentCasObservation({request,identity,handlers:{
-  WRITER_INSTALL:()=>observeWriterWithCas({request,identity,observeCas:cas}),
-  WRITER_REFRESH:()=>observeWriterBundleRefreshWithCas({request,identity,policy,readAcl:()=>readAcl({run}),observeCas:cas}),
-  CONTROLLER_B:()=>controllerBObservationResult(observeIndependentControllerB({root:maintenance,
-   expectedManifestSha256:request.expectedManifestSha256,io})),
-  CAS:cas
- }});
+ const handlers=createIndependentCasOperationHandlers({maintenance,controlRoot:control,observe,isAlive,policy,io,readAcl,run});
+ return executeIndependentCasObservation({request,identity,handlers});
 }
 export async function pollIndependentCasReadOnly({installed,isAlive,run=execFileSync,observe=observeLocalCas,io=fs,readAcl=readTrustedReceiptAclDigest}={}){
  try{
