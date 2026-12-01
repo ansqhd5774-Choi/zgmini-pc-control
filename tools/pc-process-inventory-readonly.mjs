@@ -2571,11 +2571,15 @@ export function collectSharedRecoverySnapshot({
  const snap=i=>({lockBefore:before,lockAfter:after,first:first[i],second:second[i]});
  const extras=id=>({signal,backupPresent:fixedPathExists(path.join('E:/ZGmini/automation/pc-control/backups','controller-update-'+id),stat),
   backlogPresent:fixedPathExists(path.join(MAINTENANCE_ROOT,'backlog',id+'.json'),stat)});
- const c996LeaseCorrelation=classify996LeaseCorrelation(snap(0));
- const c1501LeaseCorrelation=classify1501RecoveryCheckpoint(snap(1),
-  first[1]?.ledger&&second[1]?.ledger?extras(C1501_ID):{signal});
- const c1841RecoveryCheckpoint=classify1841RecoveryCheckpoint(snap(2),
-  first[2]?.ledger&&second[2]?.ledger?extras(C1841_ID):{signal});
+ const active=before?.held===true&&before?.recoveryRequired===true;
+ const unavailable=i=>active&&(!first[i]||!second[i]||
+  ['owner','marker','ledger'].some(k=>!first[i][k]||!second[i][k]));
+ const missing=()=>c996Unknown('C996_ORIGINAL_FILES_UNAVAILABLE');
+ const c996LeaseCorrelation=unavailable(0)?missing():classify996LeaseCorrelation(snap(0));
+ const c1501LeaseCorrelation=!active?as1501(classify996LeaseCorrelation(snap(1))):
+  unavailable(1)?as1501(missing()):classify1501RecoveryCheckpoint(snap(1),extras(C1501_ID));
+ const c1841RecoveryCheckpoint=unavailable(2)?as1841(missing()):
+  classify1841RecoveryCheckpoint(snap(2),active?extras(C1841_ID):{signal});
  return {c996LeaseCorrelation,c1501LeaseCorrelation,c1841RecoveryCheckpoint};
 }
 // Fixed W05 #2821 BACKED_UP incident: capture only exact recovery CAS
