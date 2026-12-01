@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {processIndependentCasReadOnly,processIndependentCasReadOnlyBatch} from '../tools/independent-cas-readonly-dispatch.mjs';
+import {finalizeIndependentCasReceipt} from '../tools/independent-cas-receipt-store.mjs';
 const repository={id:1442936296,full_name:'ansqhd5774-Choi/zgmini-pc-control'};
 const request={schema:'ZGMINI_INDEPENDENT_CAS_REQUEST_V1',operation:'operating-policy-cas-readonly',requestId:'12345678-1234-4234-8234-123456789abc',expectedManifestSha256:'a'.repeat(64)};
 const issue={number:51,user:{id:327938088,login:'ansqhd5774-Choi'},state:'open',title:'pc-independent-cas-readonly',body:JSON.stringify(request)};
@@ -92,4 +93,18 @@ test('reconciled terminal UNKNOWN remains UNKNOWN with original diagnostic',asyn
  assert.equal(second.code,'OBSERVER_EXCEPTION');
  assert.equal(second.replayed,true);
  assert.equal(calls,1);
+});
+
+test('concurrent terminal finalize reports durable result rather than speculative observer status',async t=>{
+ const x=fixture(t);
+ const out=await processIndependentCasReadOnly({...x,observe:async()=>{
+  const competing=finalizeIndependentCasReceipt({directory:x.receiptDirectory,request,issueNumber:issue.number,
+   status:'UNKNOWN',code:'CONCURRENT_OBSERVATION_UNVERIFIED',at:'2026-12-01T00:00:00.000Z'});
+  assert.equal(competing.status,'FINALIZED');
+  return {status:'PASS',code:'READONLY_CAS_OBSERVED',executionAuthorized:false};
+ }});
+ assert.equal(out.status,'UNKNOWN');
+ assert.equal(out.code,'CONCURRENT_OBSERVATION_UNVERIFIED');
+ assert.equal(out.receipt.status,'UNKNOWN');
+ assert.equal(out.replayed,true);
 });
