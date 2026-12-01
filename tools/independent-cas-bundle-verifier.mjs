@@ -116,6 +116,37 @@ export function inspectIndependentCasOperationDependencies(operation){
  * imports before it can be used to authorize partial bundle verification.
  * All transitive local imports must remain inside the pinned file set.
  */
+/**
+ * Read-only diagnostic of static imports. Unlike the authorization audit,
+ * this intentionally reports dynamic imports as unresolved instead of
+ * pretending they are part of a verified closure.
+ */
+export function inspectIndependentCasStaticClosure({entry,readSource}={}){
+ const deny=(code,detail=null)=>({status:'UNKNOWN',code,detail,executionAuthorized:false});
+ if(!independentCasFiles.includes(entry)||typeof readSource!=='function')
+  return deny('STATIC_CLOSURE_INPUT_INVALID');
+ const visited=new Set(),queue=[entry],dynamic=[];
+ try{
+  while(queue.length){
+   const file=queue.shift();
+   if(visited.has(file))continue;
+   if(!independentCasFiles.includes(file))return deny('STATIC_CLOSURE_UNREGISTERED_DEPENDENCY',file);
+   const source=readSource(file);
+   if(typeof source!=='string')return deny('STATIC_CLOSURE_SOURCE_UNAVAILABLE',file);
+   visited.add(file);
+   if(/\\bimport\\s*\\(/.test(source)||/\\brequire\\s*\\(/.test(source))dynamic.push(file);
+   const specifiers=[...source.matchAll(/\\b(?:import|export)\\s+(?:(?:\\{[^}]*\\}|\\*(?:\\s+as\\s+\\w+)?|[\\w$]+(?:\\s*,\\s*(?:\\{[^}]*\\}|\\*\\s+as\\s+\\w+))?)\\s+from\\s*)?['"]([^'"]+)['"]/g)].map(m=>m[1]);
+   for(const specifier of specifiers){
+    if(!specifier.startsWith('.'))continue;
+    const dependency=path.posix.normalize(path.posix.join(path.posix.dirname(file),specifier));
+    if(!independentCasFiles.includes(dependency))return deny('STATIC_CLOSURE_UNREGISTERED_DEPENDENCY',dependency);
+    queue.push(dependency);
+   }
+  }
+  return {status:'OBSERVED',code:dynamic.length?'STATIC_CLOSURE_DYNAMIC_IMPORTS_UNRESOLVED':'STATIC_CLOSURE_OBSERVED',
+   files:[...visited].sort(),dynamicImportFiles:dynamic.sort(),executionAuthorized:false};
+ }catch{return deny('STATIC_CLOSURE_SOURCE_UNAVAILABLE');}
+}
 export function auditIndependentCasImportClosure({entry,files,readSource}={}){
  const deny=(code,detail=null)=>({status:'BLOCKED',code,detail,executionAuthorized:false});
  if(typeof entry!=='string'||!independentCasFiles.includes(entry)||
