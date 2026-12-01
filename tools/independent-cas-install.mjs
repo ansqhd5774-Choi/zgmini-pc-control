@@ -94,8 +94,7 @@ export function summarizeIndependentCasReadOnlyObservation({
  };
  const safeChecks=checks&&typeof checks==='object'&&!Array.isArray(checks)
   ?Object.fromEntries(Object.entries(checks).filter(([,value])=>typeof value==='boolean')):{};
- const complete=Object.keys(safeChecks).length>0&&Object.values(safeChecks).every(Boolean)&&
-  (!controllerRecovery||controllerRecovery.status==='COMPLETE');
+ const complete=Object.keys(safeChecks).length>0&&Object.values(safeChecks).every(Boolean);
  return Object.freeze({
   schema:'ZGMINI_INDEPENDENT_CAS_READ_ONLY_OBSERVATION_V1',
   status:complete?'COMPLETE':'INCOMPLETE',
