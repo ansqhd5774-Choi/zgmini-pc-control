@@ -480,7 +480,7 @@ export function classifyInstalledRecoveryClaim(existing,requestId,issueNumber){
 }
 export function validateInstalledRecoveryReport(text){
  if(typeof text!=='string'||text.length>16384)return {status:'UNKNOWN',code:'RECOVERY_REPORT_INVALID'};
- const lines=new Set(text.split(/\\r?\\n/));
+ const lines=new Set(text.split(/\r?\n/));
  if(lines.has('STATUS=RECOVERED_INSTALLED_STATE')&&
   lines.has('CODE=INSTALLED_RUNTIME_RECOVERED_HISTORIC_POSTCHECK_UNKNOWN')&&
   lines.has('ORIGINAL_LEASE_ARCHIVED=true')&&lines.has('ARCHIVE_BYTES_READBACK=PASS')&&
@@ -800,7 +800,7 @@ function postInstalledRecoveryReceipt(issueNumber,requestId,result){
  const body=['<!-- '+marker+' -->','Independent Watchdog installed recovery result',
   'requestId='+requestId,'status='+result.status,'code='+safeCode(result.code),
   'originalRequestId='+installedRecoveryId,'historicalPostcheck=OUTCOME_UNKNOWN',
-  'automaticRetry=false'].join('\\n');
+  'automaticRetry=false'].join('\n');
  ghRead(['issue','comment',String(issueNumber),'--repo',repo,'--body',body]);
  return 'POSTED';
 }
@@ -833,7 +833,7 @@ async function pollIndependentInstalledRecovery(){
   const manifestResponse=ghJson(['repos/'+repo+'/contents/'+manifestPath+'?ref=main']);
   if(manifestResponse?.type!=='file'||manifestResponse.encoding!=='base64'||
     typeof manifestResponse.content!=='string')code('INSTALLED_RECOVERY_MANIFEST_REMOTE_UNAVAILABLE');
-  const raw=Buffer.from(manifestResponse.content.replace(/\\s/g,''),'base64');
+  const raw=Buffer.from(manifestResponse.content.replace(/\s/g,''),'base64');
   const rawSha=createHash('sha256').update(raw).digest('hex');
   let approval;try{approval=JSON.parse(raw.toString('utf8'));}catch{code('INSTALLED_RECOVERY_MANIFEST_INVALID');}
   if(!validateInstalledRecoveryManifest(approval,rawSha))code('INSTALLED_RECOVERY_MANIFEST_NOT_APPROVED');
@@ -863,7 +863,7 @@ async function pollIndependentInstalledRecovery(){
   if(!packetStat.isFile()||packetStat.isSymbolicLink()||packetStat.nlink!==1||
    packetStat.size<1||packetStat.size>262144)code('INSTALLED_RECOVERY_PACKET_UNSAFE');
   const packetBytes=fs.readFileSync(installedRecoveryPacket);
-  const gitBlob=createHash('sha1').update(Buffer.from('blob '+packetBytes.length+'\\0')).update(packetBytes).digest('hex');
+  const gitBlob=createHash('sha1').update(Buffer.from('blob '+packetBytes.length+'\0')).update(packetBytes).digest('hex');
   if(gitBlob!==installedRecoveryPacketBlob)code('INSTALLED_RECOVERY_PACKET_SOURCE_DRIFT');
   const before={schema:'ZGMINI_WATCHDOG_INSTALLED_RECOVERY_V1',requestId:request.requestId,
    issueNumber,recoveryRequestId:installedRecoveryId,approvalManifestSha256:rawSha,
@@ -877,7 +877,7 @@ async function pollIndependentInstalledRecovery(){
    child.once('error',()=>resolve({status:'UNKNOWN',code:'INSTALLED_RECOVERY_CHILD_START_UNKNOWN'}));
    child.once('close',exitCode=>{
     if(overflow||exitCode!==0)return resolve({status:'UNKNOWN',code:'INSTALLED_RECOVERY_CHILD_OUTCOME_UNKNOWN'});
-    try{const value=JSON.parse(output.trim().split(/\\r?\\n/).at(-1));
+    try{const value=JSON.parse(output.trim().split(/\r?\n/).at(-1));
      if(value.status!=='RECOVERED_INSTALLED_STATE'||value.code!=='OPERATOR_ARCHIVE_READBACK_VERIFIED')
       return resolve({status:'UNKNOWN',code:'INSTALLED_RECOVERY_CHILD_RESULT_INVALID'});
      const reportFile=path.join(process.env.TEMP??'','ZGMINI_W04_4938_RECOVERY_ONCE_V1.txt');
