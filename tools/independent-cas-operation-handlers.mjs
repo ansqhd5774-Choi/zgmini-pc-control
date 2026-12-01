@@ -7,7 +7,7 @@ import {observeIndependentWriter,observeIndependentWriterBundleRefresh} from './
  * Creates per-operation handlers. Platform dependencies are injected so the
  * common runtime does not import implementation-specific observers.
  */
-export function createIndependentCasOperationHandlers({maintenance,env=process.env,observe=observeLocalCas,isAlive,policy,io,readAcl,run}={}){
+export function createIndependentCasOperationHandlers({maintenance,controlRoot='E:/ZGmini/automation/pc-control',env=process.env,observe=observeLocalCas,isAlive,policy,io,readAcl,run}={}){
  const cas=({request,identity})=>observe({request,identity,root:maintenance,
   startup:path.join(env.APPDATA??'','Microsoft','Windows','Start Menu','Programs','Startup','ZGMINI_PC_MAINTENANCE.vbs'),isAlive});
  return Object.freeze({
@@ -24,7 +24,7 @@ export function createIndependentCasOperationHandlers({maintenance,env=process.e
   WRITER_REFRESH:async({request,identity})=>{
    const input={request:{...request,operation:'operating-policy-cas-readonly'},identity};
    if((await cas(input))?.status!=='PASS')return {status:'UNKNOWN',code:'WRITER_BUNDLE_REFRESH_PRE_CAS_UNVERIFIED',executionAuthorized:false};
-   const result=await observeIndependentWriterBundleRefresh({root:'E:/ZGmini/automation/pc-control',policy,readAcl:()=>readAcl({run})});
+   const result=await observeIndependentWriterBundleRefresh({root:controlRoot,policy,readAcl:()=>readAcl({run})});
    if((await cas(input))?.status!=='PASS')return {status:'UNKNOWN',code:'WRITER_BUNDLE_REFRESH_POST_CAS_UNVERIFIED',executionAuthorized:false};
    return result;
   }
