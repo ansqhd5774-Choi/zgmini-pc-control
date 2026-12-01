@@ -112,29 +112,39 @@ export function validateResult(result,request,event){
   };
   const failedRecoveryCheck=Object.entries(recoveryChecks).find(([,ok])=>!ok)?.[0];
   if(failedRecoveryCheck)fail('READ_ONLY_CONTROLLER_RECOVERY_'+failedRecoveryCheck.toUpperCase()+'_INVALID');
-  if(!exact(result,keys)||result.schema!=='ZGMINI_INDEPENDENT_CAS_READ_ONLY_OBSERVATION_V1'||
-   !['COMPLETE','INCOMPLETE'].includes(result.status)||result.observationOnly!==true||
-   result.executionAuthorized!==false||result.installationAuthorized!==false||
-   !Array.isArray(result.activeMarkers)||result.activeMarkers.length>7||
+  if(!exact(result,keys))fail('READ_ONLY_OBSERVATION_ENVELOPE_SHAPE_INVALID');
+  if(result.schema!=='ZGMINI_INDEPENDENT_CAS_READ_ONLY_OBSERVATION_V1'||
+   !['COMPLETE','INCOMPLETE'].includes(result.status))
+   fail('READ_ONLY_OBSERVATION_IDENTITY_INVALID');
+  if(result.observationOnly!==true||result.executionAuthorized!==false||result.installationAuthorized!==false)
+   fail('READ_ONLY_OBSERVATION_AUTHORITY_INVALID');
+  if(!Array.isArray(result.activeMarkers)||result.activeMarkers.length>7||
    new Set(result.activeMarkers).size!==result.activeMarkers.length||
-   !result.activeMarkers.every(x=>markerIds.has(x))||
-   !lease||!exact(lease,['state','ownerProcess','recoveryMarker'])||
+   !result.activeMarkers.every(x=>markerIds.has(x)))
+   fail('READ_ONLY_OBSERVATION_MARKERS_INVALID');
+  if(!lease||!exact(lease,['state','ownerProcess','recoveryMarker'])||
    !['ABSENT','HELD','OWNER_UNVERIFIED','UNVERIFIED'].includes(lease.state)||
    !['ALIVE','DEAD','UNKNOWN'].includes(lease.ownerProcess)||
-   !['PRESENT','ABSENT','UNKNOWN'].includes(lease.recoveryMarker)||
-   !files||!exact(files,['manifest','watchdog','startup','bundle','receiptAcl'])||
-   !fileSafe(files.manifest)||!fileSafe(files.watchdog)||!fileSafe(files.startup)||
-   !files.bundle||typeof files.bundle!=='object'||Array.isArray(files.bundle)||
+   !['PRESENT','ABSENT','UNKNOWN'].includes(lease.recoveryMarker))
+   fail('READ_ONLY_OBSERVATION_LEASE_INVALID');
+  if(!files||!exact(files,['manifest','watchdog','startup','bundle','receiptAcl'])||
+   !fileSafe(files.manifest)||!fileSafe(files.watchdog)||!fileSafe(files.startup))
+   fail('READ_ONLY_OBSERVATION_FILES_INVALID');
+  if(!files.bundle||typeof files.bundle!=='object'||Array.isArray(files.bundle)||
    Object.keys(files.bundle).length!==independentCasFiles.length||
-   !independentCasFiles.every(p=>Object.hasOwn(files.bundle,p)&&fileSafe(files.bundle[p]))||
-   !((files.receiptAcl?.status==='OBSERVED'&&exact(files.receiptAcl,['status','sha256'])&&
+   !independentCasFiles.every(p=>Object.hasOwn(files.bundle,p)&&fileSafe(files.bundle[p])))
+   fail('READ_ONLY_OBSERVATION_BUNDLE_INVALID');
+  if(!((files.receiptAcl?.status==='OBSERVED'&&exact(files.receiptAcl,['status','sha256'])&&
     /^[a-f0-9]{64}$/.test(files.receiptAcl.sha256??''))||
-    (files.receiptAcl?.status==='UNAVAILABLE'&&exact(files.receiptAcl,['status'])))||
-   !checks||!exact(checks,checkKeys)||!checkKeys.every(k=>typeof checks[k]==='boolean')||
-   (result.status==='COMPLETE')!==checkKeys.every(k=>checks[k])||
-   !allowedOperatingRunner(result.expectedRunnerName)||
+    (files.receiptAcl?.status==='UNAVAILABLE'&&exact(files.receiptAcl,['status']))))
+   fail('READ_ONLY_OBSERVATION_ACL_INVALID');
+  if(!checks||!exact(checks,checkKeys)||!checkKeys.every(k=>typeof checks[k]==='boolean'))
+   fail('READ_ONLY_OBSERVATION_CHECKS_INVALID');
+  if((result.status==='COMPLETE')!==checkKeys.every(k=>checks[k]))
+   fail('READ_ONLY_OBSERVATION_COMPLETENESS_INVALID');
+  if(!allowedOperatingRunner(result.expectedRunnerName)||
    result.preflightRequestId!==request.requestId||result.preflightIssueNumber!==event.issue.number)
-   fail('READ_ONLY_OBSERVATION_RESULT_INVALID');
+   fail('READ_ONLY_OBSERVATION_PROVENANCE_INVALID');
   return result;
  }
  const keys=['status','mode','receiptPathAclSha256','preimageManifestSha256','preimageSourceSha256',
