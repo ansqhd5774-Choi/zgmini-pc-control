@@ -7,6 +7,7 @@ export const independentCasFiles=Object.freeze([
  'tools/independent-cas-contract.mjs',
  'tools/independent-cas-installed-bytes.mjs',
  'tools/independent-cas-projection.mjs',
+ 'tools/independent-cas-operation-router.mjs',
  'tools/independent-cas-watchdog-runtime.mjs',
  'tools/independent-cas-intake.mjs',
  'tools/independent-cas-watchdog-adapter.mjs',
