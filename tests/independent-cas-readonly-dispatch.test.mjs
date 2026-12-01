@@ -25,3 +25,20 @@ test('missing observer fails closed before claim',async t=>{
  const x=fixture(t);const out=await processIndependentCasReadOnly(x);assert.equal(out.code,'OBSERVER_UNAVAILABLE');
  assert.deepEqual(fs.readdirSync(x.receiptDirectory),[]);
 });
+
+test('distinct requests continue after a duplicate UUID and reuse terminal receipts',async t=>{
+ const x=fixture(t);let calls=0;
+ const observe=async()=>{calls++;return {status:'PASS',code:'READONLY_CAS_OBSERVED',executionAuthorized:false};};
+ const dispatch=i=>processIndependentCasReadOnly({...x,issues:[i],observe});
+ const first=await dispatch(issue);
+ assert.equal(first.status,'PASS');
+ const duplicate=await dispatch({...issue,number:52});
+ assert.notEqual(duplicate.status,'PASS');
+ assert.equal(calls,1);
+ const next={...issue,number:53,body:JSON.stringify({...request,requestId:'22345678-1234-4234-8234-123456789abc'})};
+ assert.equal((await dispatch(next)).status,'PASS');
+ const replay=await dispatch(issue);
+ assert.equal(replay.status,'EXISTING');
+ assert.equal(replay.receipt.issueNumber,51);
+ assert.equal(calls,2);
+});
