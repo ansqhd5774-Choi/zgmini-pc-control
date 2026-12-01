@@ -30,10 +30,16 @@ export function authenticate(event,env,role){
  let body;
  try{body=JSON.parse(event.issue.body);}catch{stop('REQUEST_JSON_INVALID');}
  const keys=body&&Object.keys(body).sort().join(',');
- const historicalRequested=body?.c2505HistoricalRecoveryReadonly===true;
- if(!body || (keys!=='operation,requestId,role,schema'&&
-    keys!=='c2505HistoricalRecoveryReadonly,operation,requestId,role,schema') ||
-    (Object.hasOwn(body,'c2505HistoricalRecoveryReadonly')&&!historicalRequested) ||
+ const historical2505=body?.c2505HistoricalRecoveryReadonly===true;
+ const historical2094=body?.c2094HistoricalStageReadonly===true;
+ const optionalKeys=[
+  ...(historical2505?['c2505HistoricalRecoveryReadonly']:[]),
+  ...(historical2094?['c2094HistoricalStageReadonly']:[])
+ ].sort();
+ const expectedKeys=['operation','requestId','role','schema',...optionalKeys].sort();
+ if(!body || keys!==expectedKeys.join(',') ||
+    (Object.hasOwn(body,'c2505HistoricalRecoveryReadonly')&&!historical2505) ||
+    (Object.hasOwn(body,'c2094HistoricalStageReadonly')&&!historical2094) ||
     body.schema!==SCHEMA || body.operation!=='host-inventory-readonly' ||
     body.role!==role || typeof body.requestId!=='string' ||
     !REQUEST_ID.test(body.requestId)) stop('REQUEST_SCOPE_INVALID');
@@ -41,7 +47,8 @@ export function authenticate(event,env,role){
     !/^[1-9][0-9]{0,4}$/.test(env.GITHUB_RUN_ATTEMPT||'')) stop('RUN_ID_INVALID');
  return {role,requestId:body.requestId,issueNumber:event.issue.number,
   runId:env.GITHUB_RUN_ID,attempt:env.GITHUB_RUN_ATTEMPT,
-  ...(historicalRequested?{c2505HistoricalRecoveryReadonly:true}:{})};
+  ...(historical2505?{c2505HistoricalRecoveryReadonly:true}:{}),
+  ...(historical2094?{c2094HistoricalStageReadonly:true}:{})};
 }
 export function validateSeat(role,hostname,runnerName,computername){
  const host=clean(hostname,64).toUpperCase();
