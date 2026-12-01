@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {classifyPullRequestRisk,classifyComparedPullRequestRisk,classifyGitHubComparison,observePullRequestRisk} from '../ci-approval/pr-review-risk.mjs';
+import {compareOperationsEffects,classifyPullRequestRisk,classifyComparedPullRequestRisk,classifyGitHubComparison,observePullRequestRisk} from '../ci-approval/pr-review-risk.mjs';
 
 test('routine docs, tests and ordinary source require neither Owner decision nor independent review',()=>{
   for(const files of [['docs/guide.md'],['tests/widget.test.mjs'],['agent-handoff/read-only-observer.mjs']]){
@@ -136,4 +136,14 @@ test('executable authority sources and operational approval manifests require ef
   assert.equal(r.requiresEffectReview,true);
   assert.equal(r.ownerDecisionRequired,false,p);
  }
+});
+
+test('operations comparison distinguishes listed authority changes from tuning',()=>{
+ const base={schema:'ZGMINI_PC_OPERATIONS_V1',allowedActors:['owner'],mutationsEnabled:false,controlRepository:'a/b',sourceRepository:'a/c',operations:{read:{grade:'A',timeoutSeconds:60}}};
+ const compare=patch=>compareOperationsEffects(base,{...base,...patch});
+ assert.equal(compare({operations:{read:{grade:'A',timeoutSeconds:90}}}).state,'NO_LISTED_AUTHORITY_CHANGE');
+ for(const patch of [{allowedActors:['owner','other']},{mutationsEnabled:true},{sourceRepository:'a/d'},{operations:{read:{grade:'B'}}},{operations:{...base.operations,extra:{grade:'A'}}}])
+  assert.equal(compare(patch).state,'AUTHORITY_CHANGE_DETECTED');
+ assert.equal(compare({operations:{read:{grade:'X'}}}).state,'UNKNOWN');
+ assert.equal(compare({}).advisoryOnly,true);
 });
