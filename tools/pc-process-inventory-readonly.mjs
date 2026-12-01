@@ -1624,12 +1624,21 @@ export function compact4938ProcessResult(base,status){
 export function inspect4834FirstFailReadonly({
  filesystem=fs,controllerRoot='E:/ZGmini/automation/pc-control'
 }={}){
- const unknown=code=>({schema:'ZGMINI_P4834_FIRST_FAIL_READONLY_V1',
+ const unknown=(code,checks=null)=>({
+  schema:'ZGMINI_P4834_FIRST_FAIL_READONLY_V1',
   requestId:CORE_STATUS_4834_REQUEST,issueNumber:4834,
   status:'STATE_UNKNOWN',code,runId:CORE_STATUS_4834_RUN,
   jobId:CORE_STATUS_4834_JOB,firstFail:null,controllerCode:null,
   lastPass:null,failureOperation:null,phase:null,mutationStarted:null,
-  operationalWrites:0,providerCalls:0,d1Writes:0});
+  ...(checks?{shapeChecks:checks}:{}),
+  operationalWrites:0,providerCalls:0,d1Writes:0
+ });
+ const allowedFirstFails=['EVENT_OR_REQUEST_VALIDATION','ENGINE_IMPORT',
+  'HOST_MANIFEST_READ','REQUEST_RECEIVED','PROTECTED_STATE_SNAPSHOT',
+  'CORE_STATE_READ','SUPERVISOR_OWNERSHIP','WORKER_EXECUTION',
+  'ALLOWLISTED_WORKER_STARTED','OWN_WORKER_TIMEOUT','OWN_WORKER_TERMINATION',
+  'ALLOWLISTED_OPERATION','WORKER_RESULT_PARSE','RESULT_FILE',
+  'PROTECTED_STATE_POSTCHECK'];
  try{
   const root=path.resolve(controllerRoot);
   const file=path.join(root,'reports',
@@ -1639,17 +1648,21 @@ export function inspect4834FirstFailReadonly({
   if(read.ok!==true)return unknown('P4834_LOCAL_REPORT_'+read.reason);
   const pointer=JSON.parse(read.bytes.toString('utf8'));
   const report=pointer?.report;
-  if(pointer?.issueNumber!==4834||report?.schema!=='ZGMINI_PC_RESULT_V1'||
-    report?.jobId!==CORE_STATUS_4834_JOB||report?.status!=='BLOCKED'||
-    !['EVENT_OR_REQUEST_VALIDATION','ENGINE_IMPORT','HOST_MANIFEST_READ',
-      'REQUEST_RECEIVED','PROTECTED_STATE_SNAPSHOT','CORE_STATE_READ',
-      'SUPERVISOR_OWNERSHIP','WORKER_EXECUTION','ALLOWLISTED_WORKER_STARTED',
-      'OWN_WORKER_TIMEOUT','OWN_WORKER_TERMINATION','ALLOWLISTED_OPERATION',
-      'WORKER_RESULT_PARSE','RESULT_FILE','PROTECTED_STATE_POSTCHECK'].includes(report?.firstFail)||
-    typeof report.code!=='string'||!/^[A-Z0-9_]{1,100}$/.test(report.code)||
-    !(report.requestId===null||report.requestId===CORE_STATUS_4834_REQUEST)||
-    !(report.operation===null||report.operation==='core-status'))
-   return unknown('P4834_LOCAL_REPORT_IDENTITY_OR_SHAPE_UNVERIFIED');
+  const checks={
+   pointerIssueMatch:pointer?.issueNumber===4834,
+   reportWrapperPresent:!!report&&typeof report==='object'&&!Array.isArray(report),
+   reportSchemaMatch:report?.schema==='ZGMINI_PC_RESULT_V1',
+   reportJobMatch:report?.jobId===CORE_STATUS_4834_JOB,
+   reportStatusBlocked:report?.status==='BLOCKED',
+   reportFirstFailAllowed:allowedFirstFails.includes(report?.firstFail),
+   reportCodeSafe:typeof report?.code==='string'&&/^[A-Z0-9_]{1,100}$/.test(report.code),
+   requestIdCompatible:report?.requestId===null||report?.requestId===undefined||
+    report?.requestId===CORE_STATUS_4834_REQUEST,
+   operationCompatible:report?.operation===null||report?.operation===undefined||
+    report?.operation==='core-status'
+  };
+  if(Object.values(checks).some(v=>!v))
+   return unknown('P4834_LOCAL_REPORT_IDENTITY_OR_SHAPE_UNVERIFIED',checks);
   return {
    schema:'ZGMINI_P4834_FIRST_FAIL_READONLY_V1',
    requestId:CORE_STATUS_4834_REQUEST,issueNumber:4834,
