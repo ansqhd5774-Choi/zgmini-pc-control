@@ -128,3 +128,13 @@ test('hosted failure receipt and inventory run-name have no new PC action entry'
   assert.ok(y.includes(text),text);
  assert.doesNotMatch(y,/self-hosted|workflow_dispatch:|schedule:|pull_request_target:|controller\/entry/);
 });
+
+test('both PR and Main hosted CI listen to the exact WP06 receipt source and tests',()=>{
+ const yaml=readFileSync(new URL('../.github/workflows/public-event-negative-contract-ci.yml',import.meta.url),'utf8');
+ const pull=yaml.split('  pull_request:')[1]?.split('  push:')[0]??'';
+ const push=yaml.split('  push:')[1]?.split('permissions:')[0]??'';
+ for(const section of [pull,push])
+  for(const file of ["scripts/process-inventory-unstarted-receipt.mjs",
+   "tests/process-inventory-unstarted-receipt.test.mjs"])
+   assert.ok(section.includes("      - '"+file+"'"),file);
+});
