@@ -49,3 +49,23 @@ test('batch dispatch isolates invalid Owner and observer failure',async t=>{
  assert.equal(result.results.length,2);assert.equal(result.rejected.length,1);assert.equal(calls,2);
  assert.equal(result.results[0].status,'UNKNOWN');assert.equal(result.results[1].status,'PASS');
 });
+
+test('batch dispatch never observes ambiguous duplicate Issue numbers',async t=>{
+ const x=fixture(t);
+ const other={...issue,body:JSON.stringify({...request,requestId:'12345678-1234-4234-8234-123456789abd'})};
+ let calls=0;
+ const result=await processIndependentCasReadOnlyBatch({...x,issues:[issue,other],
+  observe:async()=>{calls++;return {status:'PASS',code:'READONLY_CAS_OBSERVED',executionAuthorized:false};}});
+ assert.equal(result.status,'BLOCKED');
+ assert.equal(result.rejected.length,2);
+ assert.equal(result.results.length,0);
+ assert.equal(calls,0);
+});
+test('batch dispatch rejects duplicate request identity across different Issue numbers',async t=>{
+ const x=fixture(t);let calls=0;
+ const result=await processIndependentCasReadOnlyBatch({...x,issues:[issue,{...issue,number:52}],
+  observe:async()=>{calls++;return {status:'PASS',code:'READONLY_CAS_OBSERVED',executionAuthorized:false};}});
+ assert.equal(result.status,'BLOCKED');
+ assert.equal(result.rejected.length,2);
+ assert.equal(calls,0);
+});
