@@ -64,3 +64,8 @@
 - 상태: AUTOMATION_BLOCKED (운영 receipt 회수 단계). 차단 원인 미확정. 원본 Claim 및 결과 보존, 재실행 금지.
 - 다음: 기존 승인된 읽기 경로로 해당 receipt의 status/code만 회수하고 실제 차단 조건에 한해 수정 여부 판단.
 - 유료 플러그인·격리 PC·신규 Runner·신규 승인 Gate 사용 없음. 이번 차수 운영 변경 및 CI 실행 없음.
+
+### #5087 진단 회신 개선
+- 기존 회신에서 code 누락 확인. 고정 공개 허용 코드만 출력하고 기타 값은 RESULT_REDACTED 처리.
+- 기존 terminal receipt의 진단 회신을 효과 재실행 없이 보완하는 소스 및 테스트 커밋: 27dadd1d537211cd7e1d19ef77d1807a481f3ea8, ec6f551a77bc9091134e34831b29c92ca6125155.
+- PR #5087 OPEN. CI, 병합, 운영 설치, #5075 실제 원인 회수 미확인. 기존 open issue에 대한 poll 경로만 적용.
