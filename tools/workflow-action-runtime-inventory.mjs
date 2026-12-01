@@ -8,6 +8,10 @@ export const OBSOLETE_NODE20_ACTION_REFS = Object.freeze({
   'actions/setup-node': '49933ea5288caeca8642d1e84afbd3f7d6820020',
   'actions/upload-artifact': 'ea165f8d65b6e75b540449e92b4886f43607fa02',
 });
+// The upstream checkout action.yml at this immutable commit declares runs.using: node20.
+export const ADDITIONAL_NODE20_ACTION_REFS = Object.freeze({
+  'actions/checkout': '11bd71901bbe5b1630ceea73d27597364c9af683',
+});
 export const REVIEWED_NODE24_ACTION_REFS = Object.freeze({
   'actions/checkout': '3d3c42e5aac5ba805825da76410c181273ba90b1',
   'actions/setup-node': 'a0853c24544627f65ddf259abe73b1d18a591444',
@@ -27,7 +31,7 @@ export function classifyActionReference(reference) {
   const name = reference.slice(0,at);
   const pin = reference.slice(at+1);
   const immutable = SHA40.test(pin);
-  if (OBSOLETE_NODE20_ACTION_REFS[name] === pin)
+  if (OBSOLETE_NODE20_ACTION_REFS[name] === pin || ADDITIONAL_NODE20_ACTION_REFS[name] === pin)
     return {kind:'remote',name,pin,immutable,status:'BLOCKED_KNOWN_NODE20_PIN'};
   if (REVIEWED_NODE24_ACTION_REFS[name] === pin)
     return {kind:'remote',name,pin,immutable,status:'REVIEWED_NODE24_PIN'};
