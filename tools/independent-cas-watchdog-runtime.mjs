@@ -345,7 +345,11 @@ export async function executeIndependentJob(issue,{executeA,executeB}={}){
  const port=grade==='A'?executeA:executeB;
  if(typeof port!=='function')return {status:'BLOCKED',code:'EXECUTOR_NOT_INSTALLED',grade};
  const raw=await port(issue),result=raw?.report??raw;
- return {status:result?.status??'UNKNOWN',code:result?.code??'RESULT_UNVERIFIED',grade};
+ // Preserve only the already public, format-checked Engine execution identity.
+ const executionSha=grade==='A'&&raw?.report?.schema==='ZGMINI_PC_RESULT_V1'&&
+  result.status==='PASS'&&/^[a-f0-9]{40}$/.test(result.actualExecutionSha??'')?result.actualExecutionSha:null;
+ return {status:result?.status??'UNKNOWN',code:result?.code??'RESULT_UNVERIFIED',grade,
+  ...(executionSha?{actualExecutionSha:executionSha}:{})};
 }
 const PUBLIC_RESULT_CODES=new Set(['CONTROLLER_TRANSITION_ACTIVE','REGISTERED_A_OPERATION_REQUIRED','A_READONLY_EFFECT_NOT_ALLOWED','ALL_EXECUTION_SLOTS_BUSY','RESOURCE_WAIT_MEMORY','LEASE_BUSY','PROTECTED_TASK_XML_QUERY_FAILED','PROTECTED_STATE_POSTCHECK_UNVERIFIED','MAINTENANCE_EXECUTION_ADAPTER_NOT_INSTALLED','INDEPENDENT_EXECUTION_OUTCOME_UNKNOWN','PREFLIGHT_NOT_COMPLETED','RESULT_UNVERIFIED','JOB_EXECUTION_TIMEOUT','WORKER_RESULT_MISSING','WORKER_TERMINATION_UNVERIFIED']);
 function independentPublicReceipt(receipt){
@@ -465,6 +469,7 @@ export async function pollIndependentController({installed,run=execFileSync,plat
    });}catch{result={status:'UNKNOWN',code:'INDEPENDENT_EXECUTION_OUTCOME_UNKNOWN'};}
    const terminal={...start,status:result.status,code:/^[A-Z0-9_]{1,100}$/.test(result.code??'')?result.code:'RESULT_REDACTED',
     at:new Date().toISOString(),executionRoute:'INDEPENDENT_WATCHDOG',
+    ...(result.actualExecutionSha?{actualExecutionSha:result.actualExecutionSha}:{}),
     resumeAllowed:result.status==='QUEUED'&&['MAINTENANCE_INSTALL_IN_PROGRESS','ALL_EXECUTION_SLOTS_BUSY','INDEPENDENT_MAINTENANCE_PENDING'].includes(result.code)};
    const tmp=file+'.tmp';fs.writeFileSync(tmp,JSON.stringify(terminal)+'\n',{flag:'wx',mode:0o600});fs.renameSync(tmp,file);
    // Retry delivery from the durable terminal receipt, never the effect.
