@@ -445,3 +445,25 @@ test('approved runtime A inventory checkout uses Node24 pin while retaining read
  ])assert.ok(yaml.includes(fixed),'missing unchanged scope: '+fixed);
  assert.doesNotMatch(yaml,/workflow_dispatch:|pull_request:|schedule:/);
 });
+
+test('R54 raw evidence readonly pair uses Node24 checkouts and immutable adapter ref',()=>{
+ const y=fs.readFileSync(new URL('../.github/workflows/pc-theme-r54-evidence-once.yml',import.meta.url),'utf8');
+ assert.equal((y.match(/actions\/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1/g)||[]).length,2);
+ assert.doesNotMatch(y,/actions\/checkout@11d5960a326750d5838078e36cf38b85af677262/);
+ for(const fixed of [
+  'types: [opened]',
+  "github.event.repository.private == true",
+  "github.actor == 'ansqhd5774-Choi'",
+  "github.event.issue.title == 'pc-theme-r54-evidence-readonly-once'",
+  "!contains(github.event.issue.labels.*.name, 'pc-job')",
+  "!contains(github.event.issue.labels.*.name, 'pc-maintenance')",
+  'runs-on: [self-hosted, Windows, X64, zgmini-pc-control]',
+  'ref: ${{ github.sha }}',
+  'ref: 77c6cc43a2450f34a7cfe81f39040807e727f1cf',
+  'path: r54-adapter',
+  'persist-credentials: false',
+  'Inspect fixed bounded raw manifests and R54 logs without writes',
+  'Return issue-bound sanitized TXT and JSON metadata'
+ ])assert.ok(y.includes(fixed),'original private readback boundary: '+fixed);
+ assert.doesNotMatch(y,/workflow_dispatch:|pull_request:|schedule:/);
+});
