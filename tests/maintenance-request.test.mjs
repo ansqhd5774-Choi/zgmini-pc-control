@@ -97,7 +97,7 @@ test('actual TEMP package missing dependency fails before simulated switch; comp
 });
 
 function preparedPorts(f){
- return {...f.ports,installedSha:OLD,readIdentity:async()=>({login:OWNER,id:327938088}),readRepository:async()=>({private:true,id:1442936296,full_name:repo,owner:{id:327938088,login:OWNER}}),
+ return {...f.ports,installedSha:OLD,readIdentity:async()=>({login:OWNER,id:327938088}),readRepository:async()=>({private:true,id:1442936296,full_name:'ansqhd5774-Choi/zgmini-pc-control',owner:{id:327938088,login:OWNER}}),
  readManifest:async target=>{assert.equal(target,NEXT);return manifest();}};
 }
 test('prepared owner submission preserves exact request id and existing one-shot receipt',async()=>{
@@ -186,7 +186,7 @@ test('CI CLI calls the existing owner submitter using the exact original receipt
  let posts=0;
  const githubApi=(route,options)=>{
   if(route==='user')return {login:OWNER,id:327938088};
-  if(route===repo)return {private:false,id:1442936296,full_name:repo,owner:{id:327938088,login:OWNER}};
+  if(route===repo)return {private:false,id:1442936296,full_name:'ansqhd5774-Choi/zgmini-pc-control',owner:{id:327938088,login:OWNER}};
   if(route.startsWith('search/issues?'))return {total_count:0,incomplete_results:false,items:[]};
   if(route===repo+'/pulls/28')return p.pr;
   if(route===repo+'/actions/runs/123')return p.run;
