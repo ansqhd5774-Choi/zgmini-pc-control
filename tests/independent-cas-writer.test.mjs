@@ -99,12 +99,12 @@ function makeRefreshFixture(t){
  return {root,watchdogRoot,policy,aclSha,installed,installBytes,watchdogBytes,moduleBytes,
   readAcl:()=>({status:'OBSERVED',sha256:aclSha})};
 }
-test('independent bundle refresh observes the exact installed 16-module preimage without writes',t=>{
+test('independent bundle refresh observes the exact installed module preimage without writes',t=>{
  const f=makeRefreshFixture(t),before=fs.readdirSync(f.root,{recursive:true}).sort();
  const r=observeIndependentWriterBundleRefresh({root:f.root,watchdogRoot:f.watchdogRoot,policy:f.policy,readAcl:f.readAcl});
  assert.equal(r.status,'PASS');assert.equal(r.executionAuthorized,false);
  assert.equal(validWriterBundleRefreshObservation(r.observation),true);
- assert.equal(r.observation.moduleHashes.length,16);
+ assert.equal(r.observation.moduleHashes.length,independentCasFiles.length);
  assert.equal(r.observation.installManifestSha256,createHash('sha256').update(f.installBytes).digest('hex'));
  assert.equal(r.observation.watchdogSourceSha256,createHash('sha256').update(f.watchdogBytes).digest('hex'));
  assert.deepEqual(fs.readdirSync(f.root,{recursive:true}).sort(),before);
