@@ -1133,8 +1133,12 @@ export function verifiedRunningPostcheckFailure({ledger,manifest,issue,run,job}=
 // A labeled PC Job Issue can create both an opened Run and a labeled Run.
 // Only a completed/skipped companion may be excluded, never two executable
 // Runs. This is evidence selection, not permission to execute or retry.
-export function selectMaintenancePostcheckRun(runs){
+export function selectMaintenancePostcheckRun(runs,{verifiedRunId=null}={}){
  if(!Array.isArray(runs)||!runs.every(r=>Number.isSafeInteger(r?.id)&&r.id>0))return null;
+ if(verifiedRunId!==null){
+  if(!Number.isSafeInteger(verifiedRunId)||verifiedRunId<=0)return null;
+  const exact=runs.filter(r=>r.id===verifiedRunId);return exact.length===1?exact[0]:null;
+ }
  if(runs.length===1)return runs[0];
  if(runs.length!==2)return null;
  const skipped=runs.filter(r=>r.status==='completed'&&r.conclusion==='skipped');

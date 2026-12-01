@@ -1,7 +1,7 @@
 # Public Migration / Development Admission Job Inventory
 
 Audit date: 2026-12-01 KST  
-Workflow source digest (SHA256): `6f694e4d39389bd9f92b798a12929ab3e97b1f86f1ca322e9703d60e46d953de`
+Workflow source digest (SHA256): `47f7a118409dae7471cffdc9c7c5e87637bfc610f5a4e8fe0a92c140c2c66cad`
 Repository: Public; default branch: `main`
 
 > Counts and generated rows are an advisory source snapshot. New hosted source CI is not blocked by an old count or missing Markdown row. Regenerate with `node tools/development-job-inventory.mjs --write`; operating effects retain their explicit identity and approval contracts.
@@ -91,7 +91,7 @@ Rows are appended in batches. Predicates below are extracted from the Job source
 | `pc-host-inventory-readonly.yml` | `operating-pc-inventory` | `[self-hosted, Windows, X64, zgmini-pc-control]` | mixed | marker present | effect-specific operating scope | Runtime/identity guards apply only to the effect; ordinary source CI requires no PC receipt |
 | `pc-host-inventory-readonly.yml` | `operating-c996-volume-identity` | `[self-hosted, Windows, X64, zgmini-pc-control]` | mixed | marker present | effect-specific operating scope | Runtime/identity guards apply only to the effect; ordinary source CI requires no PC receipt |
 | `pc-independent-cas-refresh-preflight.yml` | `refresh-preimage-readonly` | `[self-hosted, Windows, X64, zgmini-pc-control]` | false-only | marker present | effect-specific operating scope | Runtime/identity guards apply only to the effect; ordinary source CI requires no PC receipt |
-| `pc-independent-cas-refresh-preflight.yml` | `deliver-readonly-receipt` | `ubuntu-24.04` | none | fixed upstream Job dependency | D hosted/source or GitHub metadata | Consumes only bounded preflight output from the successful local-read Job; posts sanitized receipt |
+| `pc-independent-cas-refresh-preflight.yml` | `deliver-readonly-receipt` | `ubuntu-24.04` | none | see validator/dependency | D hosted/source or GitHub metadata | Runtime/identity guards apply only to the effect; ordinary source CI requires no PC receipt |
 | `pc-inflation-19-inventory-b-once.yml` | `inflation19` | `[self-hosted, Windows, X64, zgmini-pc-control]` | mixed | marker present | effect-specific operating scope | Runtime/identity guards apply only to the effect; ordinary source CI requires no PC receipt |
 | `pc-inflation-official-manual-b-once.yml` | `inflation-official-manual-b` | `[self-hosted, Windows, X64, zgmini-pc-control]` | true-only | see validator/dependency | effect-specific operating scope | Runtime/identity guards apply only to the effect; ordinary source CI requires no PC receipt |
 | `pc-inflation19-public-diff-readonly-once.yml` | `compare` | `[self-hosted, Windows, X64, zgmini-pc-control]` | mixed | marker present | effect-specific operating scope | Runtime/identity guards apply only to the effect; ordinary source CI requires no PC receipt |

@@ -129,3 +129,9 @@ Controller 실제 목표 5492726bb5b0505b7ff7db73a3c673dabdf724ce, Workflow acti
 원본 pause window는 이미 닫혔다. 전체 구간 검색이 #1981 한 건이고 현행 검사기로 부적합이 확인될 때 REJECTED_INVALID_ORIGINAL/PREIMAGE_MANIFEST_PATH를 backlog에 기록한다. 원본 Issue/본문은 수정하지 않고 재생하지 않는다. 기존 공통 transaction의 원본 backlog 백업·현재 보호 재검증·install lease 전체 보관·독립 결과 재조회 및 정확한 커밋 승인 manifest를 그대로 적용한다. 이는 원본 #1979 설치 성공 판정이 아닌 접수 정합 복구다. inspect/apply --source-sha <고정 source>로 구별하며 apply는 현재 사용자 공통 제어 lease 복구 승인 범위에서만 수행한다.
 
 재발 방지 source: update.mjs의 classifyBacklogOriginal은 관측 가능한 잘못된 JSON/계약을 실행 금지의 명시적 terminal rejection으로 분리한다. 검증을 완화하지 않고 body SHA와 실패 코드를 원장에 남긴 뒤 다른 정상 요청의 처리를 계속한다. 내용이 바뀌었거나 관측 불명확한 경우는 중단한다. 이 source 수정은 유지보수기 자체의 정규 정책 인계 전까지 운영 적용된 것으로 간주하지 않는다.
+
+### 원본 Public 후검사 성공과 관찰 timeout의 정합화
+
+원본 A 후검사가 실제로 성공했으나 이전 거절 Run 때문에 관찰기가 식별하지 못한 경우, 최신 Run을 임의로 선택하지 않는다. Bot 영수증의 정확한 jobId로 원본 Issue·15분 범위의 Run·Job·시도·PC 좌석을 결속하고 로컬 전체 원장과 공개 JSON/TXT·Bot 댓글을 대조한다. 모호한 관측은 계속 UNKNOWN이다.
+
+기존 operator의 `reconcile-installed`는 Main의 `ZGMINI_PC_INSTALLED_RECOVERY_APPROVAL_V3` 명세에 원본 요청·후검사 Issue/Run/Job/Comment, 소스 6파일, 보호/백업/원장/owner/marker/후검사 원장 CAS 8개를 고정한 경우 원본 성공 증거를 재사용할 수 있다. 실제 독립 Windows operator·정확한 설치 바이트·Core/Korea 및 Writer 보호·6좌석·접수 활성·백로그·소유자 종료를 다시 검증하고 별도 복구 Claim을 확보한다. 원본 설치 원장과 Claim은 보존하고 종료된 설치 lease 전체를 보관한다. 새 설치, Task/ACL/DB 변경, 원본 A/B 재실행은 하지 않는다. 별도 완료 기록에만 `INSTALLED_RUNTIME_RECOVERED_ORIGINAL_POSTCHECK_VERIFIED`를 남긴다.

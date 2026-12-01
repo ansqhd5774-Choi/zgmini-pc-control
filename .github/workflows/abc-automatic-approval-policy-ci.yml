@@ -8,6 +8,11 @@ on:
       - 'ci-approval/a-auto-approval.mjs'
       - 'tools/maintenance-agent.mjs'
       - 'tools/maintenance-contract.mjs'
+      - 'tools/update.mjs'
+      - 'tools/maintenance-recovery.mjs'
+      - 'tests/maintenance-postcheck-link.test.mjs'
+      - 'tests/maintenance-recovery.test.mjs'
+      - 'tests/maintenance-apply.test.mjs'
       - 'tests/maintenance-agent.test.mjs'
       - 'config/operations.json'
       - 'controller/common.mjs'
@@ -36,6 +41,11 @@ on:
       - 'ci-approval/a-auto-approval.mjs'
       - 'tools/maintenance-agent.mjs'
       - 'tools/maintenance-contract.mjs'
+      - 'tools/update.mjs'
+      - 'tools/maintenance-recovery.mjs'
+      - 'tests/maintenance-postcheck-link.test.mjs'
+      - 'tests/maintenance-recovery.test.mjs'
+      - 'tests/maintenance-apply.test.mjs'
       - 'tests/maintenance-agent.test.mjs'
       - 'config/operations.json'
       - 'controller/common.mjs'
@@ -78,3 +88,5 @@ jobs:
       - name: Verify effect-scoped A policy reporting and protected-state gates
         run: node --test --test-concurrency=1 tests/engine.test.mjs tests/memory-admission.test.mjs tests/retired-iran-controller.test.mjs
 
+      - name: Verify maintenance postcheck evidence and approved reconciliation
+        run: node --test tests/maintenance-postcheck-link.test.mjs tests/maintenance-recovery.test.mjs tests/maintenance-contract.test.mjs tests/maintenance-apply.test.mjs tests/maintenance-recovery-plan.test.mjs

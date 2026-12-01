@@ -1,3 +1,6 @@
+import {completedPostcheckRecoveryCase,verifyCompletedOriginalPostcheck} from '../tools/maintenance-recovery.mjs';
+import {publicPcReportProjection} from '../controller/common.mjs';
+import {renderBoundedReport} from '../controller/report-upload-verified.mjs';
 import test from 'node:test';import assert from 'node:assert/strict';
 import fs from 'node:fs';import os from 'node:os';import path from 'node:path';
 import {createHash} from 'node:crypto';
@@ -269,4 +272,26 @@ test('W04 #3516 independent A is exact and not the missing original core-status 
   ['postIssueMismatch',v=>v.postIssueNumber=3410],
   ['errorCodeFake',v=>v.receipt.status='RECOVERED_INSTALLED_STATE'],
  ])mutate(label,change);
+});
+
+function originalPostcheckFixture(){
+ const id='pc-update-'+ 'a'.repeat(8)+'-aaaa-aaaa-aaaa-'+'a'.repeat(12);
+ const approval={schema:'ZGMINI_PC_INSTALLED_RECOVERY_APPROVAL_V3',approved:true,operation:'RECONCILE_INSTALLED',requestId:id,issueNumber:39,postIssueNumber:40,targetControllerSha:'a'.repeat(40),postSourceBranch:'main',postSourceSha:'b'.repeat(40),proof:{issueNumber:40,runId:42,jobId:43,commentId:44,runnerName:'zgmini-pc-03',attempt:1,resultPath:'results/42-1-seat-3.json',resultSha256:'c'.repeat(64)}};
+ const fixed=completedPostcheckRecoveryCase(approval,id);
+ const request={schema:'ZGMINI_PC_JOB_V1',requestId:id+'-postcheck',chatId:'chat-test',operation:'core-status',sourceRepository:'ansqhd5774-Choi/zgmini',sourceBranch:'main',sourceSha:'b'.repeat(40)};
+ const report={schema:'ZGMINI_PC_RESULT_V1',jobId:'run-42-1-seat-3',requestId:request.requestId,operation:'core-status',seat:3,status:'PASS',firstFail:null,sourceRepository:request.sourceRepository,sourceBranch:'main',requestedSourceSha:request.sourceSha,controlSourceSha:'a'.repeat(40),actualExecutionSha:'a'.repeat(40),protectedStateUnchanged:true,protectedBeforeSha256:'e'.repeat(64),protectedAfterSha256:'e'.repeat(64),providerCalls:0,d1Writes:0,sqliteOpened:false,result:{status:'PASS',code:'CORE_READONLY_DIAGNOSIS'}};
+ const publicReport=publicPcReportProjection(report),rendered=renderBoundedReport(publicReport,131072),fence=String.fromCharCode(96).repeat(3);
+ const args={fixed,requestId:id,publicReport,localLedger:{payloadSha:createHash('sha256').update(JSON.stringify(request)).digest('hex'),report},issue:{user:{id:327938088},body:JSON.stringify(request)},run:{id:42,event:'issues',status:'completed',conclusion:'success',run_attempt:1,repository:{id:1442936296,owner:{id:327938088}},actor:{id:327938088}},job:{id:43,run_id:42,runner_name:'zgmini-pc-03',name:'public-approved-a',conclusion:'success',steps:['Execute fixed host allowlist entry','Upload sanitized TXT JSON and issue result'].map(name=>({name,conclusion:'success'}))},comment:{id:44,user:{id:41898282,login:'github-actions[bot]'},body:'<!-- zgmini-pc-result:42:1:3 -->\n'+fence+'json\n'+rendered.json+fence+'\n'+fence+'text\n'+rendered.txt+fence},jsonText:rendered.json,txtText:rendered.txt};
+ return {args,approval,id};
+}
+test('exact Main-approved original Public postcheck reuses the completed receipt without another execution',()=>{
+ const f=originalPostcheckFixture();assert.equal(f.args.fixed.proofMode,'ORIGINAL_PUBLIC_POSTCHECK');
+ assert.equal(verifyCompletedOriginalPostcheck(f.args),true);
+ for(const patch of [{approved:false},{postIssueNumber:41},{postSourceBranch:'other'},{targetControllerSha:'bad'}])assert.equal(completedPostcheckRecoveryCase({...f.approval,...patch},f.id),null);
+});
+test('original Public reconciliation rejects wrong actor, run, job, bot, raw pair, source and local proof',()=>{
+ const changes=[a=>a.run.actor.id=1,a=>a.run.run_attempt=2,a=>a.job.runner_name='other',a=>a.job.steps[0].conclusion='failure',a=>a.comment.user.id=1,a=>a.comment.body+='changed',a=>a.txtText+='changed',a=>a.localLedger.payloadSha='f'.repeat(64),a=>a.localLedger.report.protectedStateUnchanged=false,a=>a.localLedger.report.result.status='FAIL',a=>a.localLedger.report.controlSourceSha='f'.repeat(40),a=>a.localLedger.report.protectedAfterSha256='f'.repeat(64)];
+ // Extra comment prose is harmless; the immutable pair itself must match.
+ changes.splice(5,1,a=>a.comment.body=a.comment.body.replace('42:1:3','43:1:3'));
+ for(const change of changes){const f=originalPostcheckFixture();change(f.args);assert.equal(verifyCompletedOriginalPostcheck(f.args),false);}
 });

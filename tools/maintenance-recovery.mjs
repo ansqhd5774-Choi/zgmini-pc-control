@@ -2,6 +2,8 @@
 // First supported write: archive a dead pre-validation install lease whose
 // original Controller is byte-verified and whose update never staged or paused.
 import fs from 'node:fs';
+import {summarizeMaintenancePublicPostcheckLedger} from './maintenance-contract.mjs';
+import {renderBoundedReport} from '../controller/report-upload-verified.mjs';
 import path from 'node:path';
 import {createHash,randomUUID} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
@@ -234,7 +236,7 @@ export function validateW043409PostWriterBridge({
   JSON.stringify(approval.proof)===JSON.stringify(old.proof),
   'W04_POSTWRITER_ORIGINAL_APPROVAL_DRIFT');
  need(approval.casDigests&&old.casDigests&&
-  Object.keys(approval.casDigests).length===7&&
+  Object.keys(approval.casDigests).length===Object.keys(cas).length&&
   expectedKeys.every(k=>/^[a-f0-9]{64}$/.test(approval.casDigests[k]??''))&&
   expectedKeys.filter(k=>k!=='writerSha256').every(k=>
    approval.casDigests[k]===old.casDigests[k])&&
@@ -382,8 +384,49 @@ export function verify3516IndependentOperatingA({receipt,issue,run,job,cas,ledge
   Date.parse(receipt.observedAtUtc)>Date.parse(ledger.updatedAt);
 }
 
+
+// An exact Main-approved original postcheck can reconcile observer timeout.
+// This grants no installation or rollback and never rewrites the old journal.
+export function completedPostcheckRecoveryCase(a,id){
+ const int=x=>Number.isSafeInteger(x)&&x>0,sha=x=>typeof x==='string'&&/^[a-f0-9]{40}$/.test(x);
+ const q=a?.proof,seat=q?.runnerName?.match(/^zgmini-pc-0([1-6])$/)?.[1];
+ if(a?.schema!=='ZGMINI_PC_INSTALLED_RECOVERY_APPROVAL_V3'||a.approved!==true||
+  a.operation!=='RECONCILE_INSTALLED'||a.requestId!==id||!/^pc-update-[a-f0-9-]{36}$/.test(id??'')||
+  !int(a.issueNumber)||!int(a.postIssueNumber)||!sha(a.targetControllerSha)||
+  a.postSourceBranch!=='main'||!sha(a.postSourceSha)||!q||q.issueNumber!==a.postIssueNumber||
+  !int(q.runId)||!int(q.jobId)||!int(q.commentId)||!seat||q.attempt!==1||
+  q.resultPath!=='results/'+q.runId+'-1-seat-'+seat+'.json'||
+  !/^[a-f0-9]{64}$/.test(q.resultSha256??''))return null;
+ const {resultSha256,...proof}=q;
+ return Object.freeze({issueNumber:a.issueNumber,postIssueNumber:a.postIssueNumber,
+  targetSha:a.targetControllerSha,postSourceBranch:a.postSourceBranch,postSourceSha:a.postSourceSha,
+  proofSourceBranch:a.postSourceBranch,proofSourceSha:a.postSourceSha,
+  proof:Object.freeze(proof),proofMode:'ORIGINAL_PUBLIC_POSTCHECK',allowUnchangedBaseline:true});
+}
+export function verifyCompletedOriginalPostcheck({publicReport,localLedger,issue,run,job,comment,
+ jsonText,txtText,requestId,fixed}={}){
+ const q=fixed?.proof,seat=Number(q?.runnerName?.slice(-1));
+ if(!q||!issue||issue.user?.id!==327938088||run?.id!==q.runId||run.event!=='issues'||
+  run.status!=='completed'||run.conclusion!=='success'||run.run_attempt!==1||
+  run.repository?.id!==1442936296||run.repository?.owner?.id!==327938088||
+  run.actor?.id!==327938088||job?.id!==q.jobId||job.run_id!==run.id||
+  job.runner_name!==q.runnerName||job.name!=='public-approved-a'||job.conclusion!=='success'||
+  !['Execute fixed host allowlist entry','Upload sanitized TXT JSON and issue result'].every(name=>
+   job.steps?.filter(t=>t.name===name&&t.conclusion==='success').length===1)||
+  comment?.id!==q.commentId||comment.user?.id!==41898282||comment.user.login!=='github-actions[bot]')return false;
+ const full=localLedger?.report;if(full?.result?.status!=='PASS'||full.result.code!=='CORE_READONLY_DIAGNOSIS'||full.providerCalls!==0||full.d1Writes!==0||full.sqliteOpened!==false||full.protectedBeforeSha256!==full.protectedAfterSha256||!/^[a-f0-9]{64}$/.test(full.protectedBeforeSha256??''))return false;
+ let rendered;try{rendered=renderBoundedReport(publicReport,131072);}catch{return false;}const fence=String.fromCharCode(96).repeat(3);
+ if(rendered.json!==jsonText||rendered.txt!==txtText||
+  !comment.body?.startsWith('<!-- zgmini-pc-result:'+run.id+':1:'+seat+' -->\n')||
+  !comment.body.includes(fence+'json\n'+jsonText+fence)||!comment.body.includes(fence+'text\n'+txtText+fence))return false;
+ return summarizeMaintenancePublicPostcheckLedger({publicReport,ledger:localLedger,issueBody:issue.body,
+  requestId,issueNumber:fixed.postIssueNumber,runId:run.id,attempt:1,seat,operation:'core-status',
+  sourceBranch:fixed.postSourceBranch,sourceSha:fixed.postSourceSha,controllerSha:fixed.targetSha}).status==='LOCAL_RESULT_MATCHED';
+}
+
 async function reconcileInstalledRecoveryFixed({id,source,g,before}){
- const fixed=fixedInstalledRecoveryCase(id);
+ const preliminary=inspectEvidenceFile(path.join(repo,'approvals/maintenance-recoveries/'+id+'.installed.json'),'INSTALLED_RECOVERY_APPROVAL').value;
+ const fixed=fixedInstalledRecoveryCase(id)??completedPostcheckRecoveryCase(preliminary,id);
  need(fixed!==null,'INSTALLED_RECOVERY_SCOPE_NOT_ALLOWED');
  const targetSha=fixed.targetSha,proofCase=fixed.proof;
  const {verifyRecoveryOperator,protectedSnapshot,loadApprovedPackage}=await import('./update.mjs');
@@ -396,11 +439,13 @@ async function reconcileInstalledRecoveryFixed({id,source,g,before}){
  need(digest(raw)===digest(g(['show','HEAD:'+rel],'INSTALLED_RECOVERY_APPROVAL_NOT_COMMITTED')),
   'INSTALLED_RECOVERY_APPROVAL_DRIFT');
  let approval;try{approval=JSON.parse(raw);}catch{need(false,'INSTALLED_RECOVERY_APPROVAL_INVALID');}
+ const originalCompleted=fixed.proofMode==='ORIGINAL_PUBLIC_POSTCHECK';
  const exactPaths=['tools/maintenance-recovery.mjs','tools/update.mjs',
-  'tools/maintenance-contract.mjs','controller/fixed-readonly-bytes.mjs'];
+  'tools/maintenance-contract.mjs','controller/fixed-readonly-bytes.mjs',
+  ...(originalCompleted?['controller/report-upload-verified.mjs','controller/common.mjs']:[])];
  need(approval?.schema===(postWriterRequested?
   'ZGMINI_PC_INSTALLED_RECOVERY_APPROVAL_V2':
-  'ZGMINI_PC_INSTALLED_RECOVERY_APPROVAL_V1')&&
+  originalCompleted?'ZGMINI_PC_INSTALLED_RECOVERY_APPROVAL_V3':'ZGMINI_PC_INSTALLED_RECOVERY_APPROVAL_V1')&&
   approval.approved===true&&approval.operation==='RECONCILE_INSTALLED'&&
   approval.requestId===id&&approval.issueNumber===fixed.issueNumber&&
   approval.sourceSha===source&&approval.targetControllerSha===targetSha&&
@@ -422,6 +467,7 @@ async function reconcileInstalledRecoveryFixed({id,source,g,before}){
   snapshot:[path.join(control,'backups/controller-update-'+id,'snapshot/host.json'),control,65536],
   protection:[path.join(control,'backups/controller-update-'+id,'PROTECTED_BEFORE.json'),control,65536],
   writer:['E:/ZGmini/data/pc-writer/config.json','E:/ZGmini/data',131072],
+  ...(originalCompleted?{postcheckLedger:[path.join(control,'ledger',id+'-postcheck.json'),control,131072]}:{}),
  };
  const bytes={};
  const take=()=>{
@@ -519,6 +565,15 @@ async function reconcileInstalledRecoveryFixed({id,source,g,before}){
  const rcpt=g(['show','HEAD:'+proofCase.resultPath],'INSTALLED_RECOVERY_A_RESULT_MISSING');
  need(digest(rcpt)===fixedProof.resultSha256,'INSTALLED_RECOVERY_A_RESULT_DRIFT');
  const receipt=JSON.parse(rcpt);
+ let success=false;
+ if(originalCompleted){
+  const local={bytes:bytes.postcheckLedger};
+  const txtPath=proofCase.resultPath.replace(/\.json$/,'.txt');
+  const txt=g(['show','HEAD:'+txtPath],'INSTALLED_RECOVERY_TXT_MISSING').toString('utf8');
+  success=postExact&&verifyCompletedOriginalPostcheck({publicReport:receipt,localLedger:JSON.parse(local.bytes),
+   issue:post,run:github('actions/runs/'+proofCase.runId),job:github('actions/jobs/'+proofCase.jobId),
+   comment:github('issues/comments/'+proofCase.commentId),jsonText:rcpt.toString('utf8'),txtText:txt,requestId:id,fixed});
+ }else{
  // Original postcheck (#3410/#2965) and the later successful independent A
  // are different requests. Pin and verify both; never equate their source SHAs.
  const evidenceIssue=github('issues/'+proofCase.issueNumber);
@@ -560,13 +615,14 @@ async function reconcileInstalledRecoveryFixed({id,source,g,before}){
    receipt,issue:evidenceIssue,run,job,cas,ledger,targetSha,
    postIssueNumber:fixed.postIssueNumber,
    proofSourceSha:fixed.proofSourceSha,proofCase});
- const success=postExact&&(inventory3516?newInventorySuccess:oldCoreSuccess);
+ success=postExact&&(inventory3516?newInventorySuccess:oldCoreSuccess);
+ }
  // Existing maintainer source/issue/Controller path already validated by
  // the original independent inspection; never infer six Runner API states
  // from a 403 or substitute new A success for the missing #2965 result.
  verifyRecoveryOperator();
  const proof={
-  originalLedger:original&&before.state.identityVerified===true,
+  originalLedger:original&&before.state.identityVerified===true&&(!originalCompleted||before.state.runnerSetVerified===true&&before.state.runnersIdle===true),
   ownerAndMarker:ownerMatch&&before.state.identityVerified===true&&
    before.ownerBytes.equals(bytes.owner)&&before.markerBytes.equals(bytes.marker),
   ownerDead:before.state.ownerAlive===false&&alive(owner.pid)===false,
@@ -602,9 +658,9 @@ async function reconcileInstalledRecoveryFixed({id,source,g,before}){
  const archive=path.join(recoveryDir,stem+'.lease');
  const prepared={schema:'ZGMINI_PC_INSTALLED_RECOVERY_RESULT_V1',
   requestId:id,status:'PREPARED',code:'INSTALLED_RECOVERY_ARCHIVE_PREPARED',
-  historicalPostcheck:'OUTCOME_UNKNOWN',historicalLedgerPreserved:true,
+  historicalPostcheck:originalCompleted?'ORIGINAL_POSTCHECK_VERIFIED_AFTER_OBSERVER_TIMEOUT':'OUTCOME_UNKNOWN',historicalLedgerPreserved:true,
   installedSha:targetSha,sourceSha:source,originalRequestRetried:false,
-  runnerApiSetVerified:false,controllerChanged:false,workflowChanged:false,
+  runnerApiSetVerified:before.state.runnerSetVerified===true,controllerChanged:false,workflowChanged:false,
   writerChanged:false,dbD1Writes:0,casDigests:cas};
  try{
   const now=take();
@@ -640,7 +696,7 @@ async function reconcileInstalledRecoveryFixed({id,source,g,before}){
    !fs.existsSync(path.join(root,'leases/controller-install')),
    'INSTALLED_RECOVERY_ARCHIVE_READBACK_FAILED');
   const result={...prepared,status:'RECOVERED_INSTALLED_STATE',
-   code:'INSTALLED_RUNTIME_RECOVERED_HISTORIC_POSTCHECK_UNKNOWN',
+   code:originalCompleted?'INSTALLED_RUNTIME_RECOVERED_ORIGINAL_POSTCHECK_VERIFIED':'INSTALLED_RUNTIME_RECOVERED_HISTORIC_POSTCHECK_UNKNOWN',
    leaseArchived:true,archivedAt:new Date().toISOString()};
   fs.writeFileSync(path.join(recoveryDir,stem+'.complete.json'),
    JSON.stringify(result,null,2)+'\n',{flag:'wx',mode:0o600});

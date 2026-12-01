@@ -1544,9 +1544,12 @@ test('S6 live operating-port remains blocked in CI and only exact pinned CLI can
  assert.match(cli,/validateS6OnceBManifest/);
  assert.match(cli,/makeS6OnceOwnedOperatingPort/);
  assert.match(cli,/runApprovedS6FailoverOnce/);
+ const priorActions=process.env.GITHUB_ACTIONS;
+ try{process.env.GITHUB_ACTIONS='true';
  await assert.rejects(command(['s6-once-apply','--request-id',
   'pc-s6-12345678-abcd-4def-8123-123456789abc','--manifest-file',
   '/tmp/untrusted-s6.json']),/S6_PORT_INDEPENDENT_WINDOWS_ONLY/);
+ }finally{if(priorActions===undefined)delete process.env.GITHUB_ACTIONS;else process.env.GITHUB_ACTIONS=priorActions;}
 });
 
 
