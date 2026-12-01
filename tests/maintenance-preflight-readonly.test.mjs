@@ -700,3 +700,18 @@ test('authenticated evidence reader rejects wrong repository or missing immutabl
  assert.deepEqual(seen,[base+'/branches/main',base+'/pulls/42']);
  await assert.rejects(readApprovedControllerEvidence({sourceSha,getJson,git:()=>Buffer.from('wrong')}),/APPROVED_SOURCE_LOCAL_MAIN/);
 });
+
+test('approved proof CLI uses only fixed GET and immutable Git reads',async()=>{
+ const {approvedEvidenceFromCli}=await import('../tools/public-controller-tree-proof.mjs');
+ const sourceSha='a'.repeat(40),mainSha='b'.repeat(40),calls=[];
+ const run=(exe,args,options)=>{
+  calls.push([exe,args]);assert.equal(options.env.GIT_NO_REPLACE_OBJECTS,'1');
+  assert.equal(options.env.GH_PROMPT_DISABLED,'1');assert.equal(options.timeout,15000);
+  if(exe==='gh')return Buffer.from(JSON.stringify({name:'main',commit:{sha:mainSha}}));
+  return Buffer.from('wrong');
+ };
+ await assert.rejects(approvedEvidenceFromCli(['--source-sha',sourceSha],{run}),/APPROVED_SOURCE_LOCAL_MAIN/);
+ assert.deepEqual(calls,[['gh',['api','--hostname','github.com','--method','GET','repos/ansqhd5774-Choi/zgmini-pc-control/branches/main']],['git',['--no-replace-objects','rev-parse','--verify',mainSha+'^{commit}']]]);
+ await assert.rejects(approvedEvidenceFromCli(['--source-sha','--help'],{run}),/APPROVED_SOURCE_USAGE/);
+ assert.equal(calls.length,2);
+});
