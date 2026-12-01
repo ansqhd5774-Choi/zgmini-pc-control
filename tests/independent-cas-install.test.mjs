@@ -180,12 +180,13 @@ function preflightEvent(){
    GITHUB_WORKFLOW_REF:'ansqhd5774-Choi/zgmini-pc-control/.github/workflows/pc-independent-cas-refresh-preflight.yml@refs/heads/main',
    RUNNER_OS:'Windows',RUNNER_ARCH:'X64',RUNNER_NAME:'zgmini-pc-06'}};
 }
-test('approved read-only refresh preflight admits only the owner issue on the single operating seat',()=>{
+test('approved read-only refresh preflight admits the owner issue on any registered operating Runner',()=>{
+ for(let seat=1;seat<=6;seat++){const candidate=preflightEvent();candidate.env.RUNNER_NAME=`zgmini-pc-0${seat}`;assert.ok(validateRefreshPreflightEvent(candidate));}
  const x=preflightEvent();assert.deepEqual(validateRefreshPreflightEvent(x),{
   operation:'writer-bundle-refresh-preimage-readonly',
   requestId:'12345678-1234-4234-8234-123456789abc',issueNumber:99,runnerName:'zgmini-pc-06'});
  for(const mutate of [
-  x=>x.env.RUNNER_NAME='zgmini-pc-05',
+  x=>x.env.RUNNER_NAME='unregistered-runner',
   x=>x.env.GITHUB_RUN_ATTEMPT='2',
   x=>x.env.GITHUB_WORKFLOW_REF='other/workflow',
   x=>x.event.repository.private=true,
@@ -278,7 +279,7 @@ test('receipt delivery uses event and preflight-result identity without duplicat
  assert.doesNotMatch(eventValidator,/GITHUB_WORKFLOW_REF|RUNNER_NAME|RUNNER_OS/);
  assert.match(resultValidator,/preflightRequestId!==request\.requestId/);
  assert.match(resultValidator,/preflightIssueNumber!==event\.issue\.number/);
- assert.ok(resultValidator.includes("result.expectedRunnerName!=='zgmini-pc-06'"));
+ assert.ok(resultValidator.includes('allowedOperatingRunner(result.expectedRunnerName)'));
 });
 
 test('refresh preflight uses the operating Runner only for local reads and hosted reporting for GitHub work',()=>{
@@ -287,18 +288,18 @@ test('refresh preflight uses the operating Runner only for local reads and hoste
  assert.ok(preflightStart>=0&&hostedStart>preflightStart);
  const preflightJob=refreshWorkflowSource.slice(preflightStart,hostedStart);
  const hostedJob=refreshWorkflowSource.slice(hostedStart);
- assert.ok(preflightJob.includes('runs-on: [self-hosted, Windows, X64, zgmini-pc-control, zgmini-seat-06]'));
+ assert.ok(preflightJob.includes('runs-on: [self-hosted, Windows, X64, zgmini-pc-control]'));
  assert.match(preflightJob,/shell: powershell/);
  assert.ok(preflightJob.includes('$actualHost = [Environment]::MachineName.ToUpperInvariant()'));
  assert.ok(preflightJob.includes("$actualHost -ne 'PC'"));
- assert.ok(preflightJob.includes("throw 'SINGLE_PC_IDENTITY_STOP'"));
+ assert.ok(preflightJob.includes("throw 'OPERATING_PC_IDENTITY_STOP'"));
  assert.doesNotMatch(preflightJob,/shell: pwsh/);
  assert.doesNotMatch(preflightJob,/%COMPUTERNAME%/);
- assert.match(preflightJob,/ZGMINI_JOB_RUNNER.*zgmini-pc-06/);
+ assert.doesNotMatch(preflightJob,/ZGMINI_JOB_RUNNER|zgmini-seat-06|zgmini-pc-06/);
  assert.match(preflightJob,/id: operating-seat/);
  assert.ok(preflightJob.includes("steps.operating-seat.outcome == 'success'"));
  assert.match(preflightJob,/timeout-minutes: 5/);
- assert.match(preflightJob,/permissions:\s*\n\s+contents:\s*read/);
+ assert.match(preflightJob,/permissions:[\s\S]*?contents:\s*read/);
  assert.doesNotMatch(preflightJob,/issues:\s*write/);
  assert.match(preflightJob,/b\.length>65536/);
  assert.match(preflightJob,/preflight_json:/);
@@ -306,7 +307,10 @@ test('refresh preflight uses the operating Runner only for local reads and hoste
  assert.match(hostedJob,/timeout-minutes: 3/);
  assert.match(hostedJob,/issues:\s*write/);
  assert.match(hostedJob,/PREFLIGHT_JSON_BASE64/);
- assert.match(hostedJob,/if: always\(\) && needs\.refresh-preimage-readonly\.result != 'skipped'/);
+ assert.match(hostedJob,/if: >-/);
+ assert.match(hostedJob,/always\(\)/);
+ assert.match(hostedJob,/github\.event\.issue\.title == 'pc-independent-cas-refresh-preimage'/);
+ assert.match(preflightJob,/group: zgmini-independent-cas-refresh-preflight-\$\{\{ github\.event\.issue\.number \}\}/);
  assert.match(hostedJob,/PREFLIGHT_JOB_RESULT/);
  assert.match(hostedJob,/PREFLIGHT_CHECKOUT_OUTCOME/);
  assert.match(hostedJob,/PREFLIGHT_STEP_OUTCOME/);
@@ -376,6 +380,11 @@ test('FAILED preflight receipt preserves only allowlisted active marker IDs',()=
  assert.deepEqual(classifyPreflightOutcome({...base,payload:{...base.payload,activeMarkers:['C:/secret/path']}}),
   {status:'FAILED',code:'INSTALL_TRANSITION_OR_RECOVERY_ACTIVE'});
  assert.equal(classifyPreflightOutcome({...base,payload:{...base.payload,activeMarkers:Array(8).fill('PAUSE')}}).activeMarkers,undefined);
+});
+
+test('a skipped preflight job still produces a bounded UNKNOWN receipt',()=>{
+ assert.deepEqual(classifyPreflightOutcome({jobResult:'skipped',checkoutOutcome:'skipped',preflightOutcome:'skipped',payload:null}),
+  {status:'UNKNOWN',code:'PREFLIGHT_JOB_SKIPPED'});
 });
 
 test('preflight failures produce terminal FAILED or UNKNOWN states without claiming PASS',()=>{
