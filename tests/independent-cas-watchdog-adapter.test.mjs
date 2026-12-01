@@ -69,3 +69,5 @@ test('batch intake does not bypass reader identity verification',()=>{
  assert.equal(result.admitted.length,0);
  assert.equal(result.rejected[0].code,'REQUEST_REJECTED');
 });
+
+test('batch selection accepts whitespace-preserving JSON bodies',()=>{const second={...issue,number:8,body:JSON.stringify({...request,requestId:'12345678-1234-4234-8234-123456789abd'},null,2)};const result=selectIndependentCasIntents({repository,issues:[issue,second],readerVerified:true});assert.equal(result.admitted.length,2);});
