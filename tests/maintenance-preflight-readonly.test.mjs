@@ -613,3 +613,33 @@ test('controller approval proof reads real Git commit tree and blob objects',asy
   assert.throws(()=>verifyStandardControllerApproval({sourceSha,mainSha,git,pr:{...pr,merge_commit_sha:mainSha}}));
  }finally{fs.rmSync(root,{recursive:true,force:true});}
 });
+
+test('historical public A approvals retain exact approved Git bytes',async t=>{
+ const {verifySelectiveControllerApproval}=await import('../tools/public-controller-tree-proof.mjs');
+ // Frozen historical compatibility evidence, not an execution allowlist.
+ const mainSha='b127da6102806ceaed2e5aa7d3490f6323b80420';
+ const rows=[
+ [4260,'555f95708984580cd7d5a0fd05a80b718e867710','ac0e806a929bcab05b72115edd5d673b172839f3'],
+ [4283,'cde1dd372210e4658ae348cb9e2577967cb11634','f96187723c25d2059a53e587d9b31717deaab277'],
+ [4302,'d3764580fdb08ecddd5f9b1064051eec30f90492','b7b7eb92802d0e974ee3ad9a2d2689e37ae41bb4'],
+ [4321,'66b8a66c6112441576917e0ac9fbe4d39cbd5eea','c36c51428d9d4ff78528187783a5b88d6c45f5f9'],
+ [4341,'ee8d8ea8fc7f29a64fb3636f4280e5c6ba51a5c9','6c4a947b13f56a1e86f00f2d6dfd38917a95e431'],
+ [4354,'15c109dcc2e64a9d2d443f50efc7fe4ce06ff807','945226c433386d1e9ba042d9c32b6941bdee239a'],
+ [4936,'0323d47515b6be1687f3b93084461bd095554320','440ee1917883a4d46e372714fc2f9753ca40eca9'],
+ [5079,'d3cdc35afaf0d741b51ff29e7890b2a2372372a6','3487002c904f6cb86287b36f0baf5b955f0b40db']];
+ const git=args=>execFileSync('git',['--no-replace-objects',...args],{cwd:new URL('../',import.meta.url),windowsHide:true,maxBuffer:8*1024*1024,timeout:15000});
+ for(const [number,sourceSha,merge_commit_sha] of rows)await t.test('approval '+number+' '+sourceSha.slice(0,8),()=>{
+  // Selective branch objects need not be reachable from Main. Absence is
+  // reported explicitly; never count absent objects as verified.
+  const pr={number,merged:true,merge_commit_sha,base:{ref:'main',repo:{full_name:'ansqhd5774-Choi/zgmini-pc-control'}}};
+  const manifest=JSON.parse(git(['show',mainSha+':approvals/controller-updates/'+sourceSha+'.json']).toString('utf8'));
+  for(const item of manifest.allowFiles){
+   assert.equal(hash(git(['show',sourceSha+':'+item.path])),item.sha256,item.path);
+   if(!manifest.selectiveSource.customPaths.includes(item.path))
+    assert.equal(hash(git(['show',manifest.selectiveSource.mainSha+':'+item.path])),item.sha256,item.path);
+  }
+  const result=verifySelectiveControllerApproval({sourceSha,mainSha,git,pr});
+  assert.equal(result.executionAuthorized,false);
+  t.diagnostic('verified '+sourceSha+' tree files='+Object.keys(result.proof.files).length+' approved changes='+manifest.allowFiles.length);
+ });
+});
