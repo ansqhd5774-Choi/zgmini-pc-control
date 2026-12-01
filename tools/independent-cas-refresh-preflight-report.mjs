@@ -13,6 +13,7 @@ const OWNER_ID=327938088;
 const gh=process.platform==='win32'?'C:/Program Files/GitHub CLI/gh.exe':'gh';
 const hash=b=>createHash('sha256').update(b).digest('hex');
 const exact=(o,keys)=>o&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).length===keys.length&&keys.every(k=>Object.hasOwn(o,k));
+const allowedOperatingRunner=name=>typeof name==='string'&&/^zgmini-pc-0[1-6]$/.test(name);
 const fail=c=>{throw Object.assign(Error(c),{code:c});};
 const read=p=>JSON.parse(fs.readFileSync(p,'utf8'));
 function ghRun(args){
@@ -130,7 +131,7 @@ export function validateResult(result,request,event){
     (files.receiptAcl?.status==='UNAVAILABLE'&&exact(files.receiptAcl,['status'])))||
    !checks||!exact(checks,checkKeys)||!checkKeys.every(k=>typeof checks[k]==='boolean')||
    (result.status==='COMPLETE')!==checkKeys.every(k=>checks[k])||
-   result.expectedRunnerName!=='zgmini-pc-06'||
+   !allowedOperatingRunner(result.expectedRunnerName)||
    result.preflightRequestId!==request.requestId||result.preflightIssueNumber!==event.issue.number)
    fail('READ_ONLY_OBSERVATION_RESULT_INVALID');
   return result;
@@ -139,7 +140,7 @@ export function validateResult(result,request,event){
   'preimageBundleManifestSha256','preimageBundleFiles','installedModuleCount','expectedRunnerName',
   'preflightRequestId','preflightIssueNumber','sourceSha','expectedNewModules','newModulePresent','aclWrites'];
  if(!exact(result,keys)||result.status!=='UPGRADE_PREPARED'||result.mode!=='UPGRADE_16_TO_16_WRITER_A'||
-  result.installedModuleCount!==16||result.expectedRunnerName!=='zgmini-pc-06'||
+  result.installedModuleCount!==16||!allowedOperatingRunner(result.expectedRunnerName)||
   result.preflightRequestId!==request.requestId||result.preflightIssueNumber!==event.issue.number||
   !Array.isArray(result.expectedNewModules)||result.expectedNewModules.length!==0||
   result.newModulePresent!==false||result.aclWrites!==0||
