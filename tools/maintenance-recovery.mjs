@@ -1274,22 +1274,38 @@ async function reconcileInstalledRecoveryFixed({id,source,g,before,inspectOnly=f
   verify5259IndependentOperatingA({receipt,issue:evidenceIssue,run,job,cas,ledger,postcheckRuns:observe5259Postchecks()});
  const success=postExact&&(inventory5259?new5259InventorySuccess:inventory3516?newInventorySuccess:
   inventory4938?new4938InventorySuccess:oldCoreSuccess);
- // Generic recovery must verify original backup bytes, not just the snapshot file.
- let genericBackupVerified=true;
- if(generic){
-  const snapshot=JSON.parse(bytes.snapshot),files=Object.entries(snapshot.controllerFiles??{});
-  const previous=ledger.installedShaBefore;
-  const snapshotRoot=path.join(control,'backups','controller-update-'+id,'snapshot');
-  genericBackupVerified=/^[a-f0-9]{40}$/.test(previous??'')&&
-   snapshot.controllerSourceSha===previous&&files.length>=5&&
-   files.every(([p,h])=>{
-    if(!/^(controller\/[a-z0-9-]+\.mjs|config\/operations\.json)$/.test(p)||
+// Recheck the original snapshot members as well as snapshot/host.json CAS.
+// The caller supplies the existing fixed-root, symlink-safe read function.
+// Called both at admission and immediately before PREPARED/whole-dir rename.
+export function verifyInstalledRecoveryBackupFiles({snapshotBytes,installedShaBefore,snapshotRoot,readBytes}={}){
+ try{
+  if(!Buffer.isBuffer(snapshotBytes)||typeof readBytes!=='function'||
+     typeof snapshotRoot!=='string'||!path.isAbsolute(snapshotRoot)||
+     !/^[a-f0-9]{40}$/.test(installedShaBefore??''))return false;
+  const snapshot=JSON.parse(snapshotBytes.toString('utf8'));
+  const files=snapshot?.controllerFiles;
+  if(snapshot?.controllerSourceSha!==installedShaBefore||
+     !files||typeof files!=='object'||Array.isArray(files))return false;
+  const entries=Object.entries(files);
+  if(entries.length<5||entries.length>256)return false;
+  return entries.every(([p,h])=>{
+   if(!/^(controller\\/[a-z0-9-]+\\.mjs|config\\/operations\\.json)$/.test(p)||
       !/^[a-f0-9]{64}$/.test(h))return false;
-    const got=readFixedReadonlyBytes(path.join(snapshotRoot,p),{
-      verifiedRoot:control,minBytes:1,maxBytes:131072});
-    return got?.ok===true&&digest(got.bytes)===h;
-   });
- }
+   const bytes=readBytes(path.join(snapshotRoot,p));
+   return Buffer.isBuffer(bytes)&&digest(bytes)===h;
+  });
+ }catch{return false;}
+}
+
+ const rereadGenericBackup=()=>!generic||verifyInstalledRecoveryBackupFiles({
+  snapshotBytes:bytes.snapshot,installedShaBefore:ledger.installedShaBefore,
+  snapshotRoot:path.join(control,'backups','controller-update-'+id,'snapshot'),
+  readBytes:file=>{
+   const got=readFixedReadonlyBytes(file,{verifiedRoot:control,minBytes:1,maxBytes:131072});
+   return got?.ok===true?got.bytes:null;
+  }
+ });
+ const genericBackupVerified=rereadGenericBackup();
  // Existing maintainer source/issue/Controller path already validated by
  // the original independent inspection; never infer six Runner API states
  // from a 403 or substitute new A success for the missing #2965 result.
@@ -1322,6 +1338,7 @@ async function reconcileInstalledRecoveryFixed({id,source,g,before,inspectOnly=f
    const now=take();
    need(Object.keys(now).every(k=>bytes[k].equals(now[k]))&&
     before.state.ownerAlive===false&&alive(owner.pid)===false&&
+    rereadGenericBackup()&&
     verifyInstalledRecoverySupervisor(targetSha)&&
     (id!==REC5259||verify5259Backup())&&
     permittedInstalledRecoveryProtection(fixed,
