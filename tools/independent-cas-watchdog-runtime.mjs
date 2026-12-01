@@ -196,6 +196,31 @@ export async function observeWriterBundleRefreshWithCas({request,identity,policy
  return result;
 }
 
+// Single operation dispatch seam. Existing full-bundle verification remains mandatory.
+export function independentCasObservationRoute(operation){
+ switch(operation){
+  case 'operating-policy-cas-readonly':return 'CAS';
+  case 'controller-b-policy-readonly':return 'CONTROLLER_B';
+  case 'writer-install-preimage-readonly':return 'WRITER_INSTALL';
+  case 'writer-bundle-refresh-preimage-readonly':return 'WRITER_REFRESH';
+  default:return null;
+ }
+}
+async function dispatchIndependentCasObservation({request,identity,policy,observe,isAlive,io,readAcl,run}){
+ const cas=({request,identity})=>observe({request,identity,root:maintenance,
+  startup:path.join(process.env.APPDATA??'','Microsoft','Windows','Start Menu','Programs','Startup','ZGMINI_PC_MAINTENANCE.vbs'),isAlive});
+ switch(independentCasObservationRoute(request?.operation)){
+  case 'WRITER_INSTALL':
+   return observeWriterWithCas({request,identity,observeCas:cas});
+  case 'WRITER_REFRESH':
+   return observeWriterBundleRefreshWithCas({request,identity,policy,readAcl:()=>readAcl({run}),observeCas:cas});
+  case 'CONTROLLER_B':
+   return controllerBObservationResult(observeIndependentControllerB({root:maintenance,
+    expectedManifestSha256:request.expectedManifestSha256,io}));
+  case 'CAS':return cas({request,identity});
+  default:return safe('BLOCKED','UNREGISTERED_OPERATION');
+ }
+}
 export async function pollIndependentCasReadOnly({installed,isAlive,run=execFileSync,observe=observeLocalCas,io=fs,readAcl=readTrustedReceiptAclDigest}={}){
  try{
   const policy=installed?.independentCasPolicy;
@@ -218,18 +243,7 @@ export async function pollIndependentCasReadOnly({installed,isAlive,run=execFile
   if(admission.status!=='ADMITTED')return admission;
   const result=await processIndependentCasReadOnlyBatch({
    ...admission,receiptDirectory,trustedRoot:'E:/ZGmini',verifyTrustedPath,at:new Date().toISOString(),
-   observe:({request,identity})=>request.operation==='writer-install-preimage-readonly'
-    ? observeWriterWithCas({request,identity,observeCas:({request,identity})=>observe({request,identity,root:maintenance,
-      startup:path.join(process.env.APPDATA??'','Microsoft','Windows','Start Menu','Programs','Startup','ZGMINI_PC_MAINTENANCE.vbs'),isAlive})})
-    : request.operation==='writer-bundle-refresh-preimage-readonly'
-    ? observeWriterBundleRefreshWithCas({request,identity,policy,readAcl:()=>readAcl({run}),
-      observeCas:({request,identity})=>observe({request,identity,root:maintenance,
-       startup:path.join(process.env.APPDATA??'','Microsoft','Windows','Start Menu','Programs','Startup','ZGMINI_PC_MAINTENANCE.vbs'),isAlive})})
-    : request.operation==='controller-b-policy-readonly'
-    ? (()=>{const b=observeIndependentControllerB({root:maintenance,expectedManifestSha256:request.expectedManifestSha256,io});
-      return controllerBObservationResult(b);})()
-    : observe({request,identity,root:maintenance,
-    startup:path.join(process.env.APPDATA??'','Microsoft','Windows','Start Menu','Programs','Startup','ZGMINI_PC_MAINTENANCE.vbs'),isAlive})
+   observe:({request,identity})=>dispatchIndependentCasObservation({request,identity,policy,observe,isAlive,io,readAcl,run})
   });
   // Each completed observation is journaled independently. One malformed
   // request or recovery-plan failure must not suppress the other receipts.
