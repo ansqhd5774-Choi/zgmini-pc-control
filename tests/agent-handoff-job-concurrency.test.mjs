@@ -9,7 +9,7 @@ const workflows = [
    cron:"9,24,39,54"},
   {file:'agent-handoff-deep-diagnostics.yml',
    job:'handoff-evidence-and-conditional-simulation',
-   group:'zgmini-proactive-diagnostics-ledger',
+   group:'zgmini-deep-diagnostics-incidents',
    cron:"11,26,41,56"},
   {file:'agent-handoff-queue-board.yml',
    job:'authenticated-readonly-board',
@@ -33,7 +33,7 @@ for(const {file,job,group,cron} of workflows){
     assert.doesNotMatch(yaml,/^concurrency:\s*$/m,
       'workflow-level queue would include events whose jobs are skipped');
     assert.equal((yaml.match(/^      queue: max$/gm)||[]).length,1);
-    assert.match(yaml,/runs-on: \[self-hosted, Windows, X64, zgmini-pc-control, zgmini-seat-06\]/);
+    assert.match(yaml,/runs-on: \[self-hosted, Windows, X64, zgmini-pc-control\]/);
     assert.match(yaml,/ZGMINI_AGENT_HANDOFF_ENABLED/);
     assert.ok(yaml.includes("- cron: '"+cron+" * * * *'"),'existing schedule unchanged');
     assert.doesNotMatch(yaml,/cancel-in-progress: true|runs-on: ubuntu-latest/);
@@ -51,18 +51,18 @@ test('source pushes cannot start redundant diagnostics while owner and 15-minute
   }
 });
 
-test('Proactive diagnostics share their ledger group; Queue Board remains independent',()=>{
+test('Proactive, Deep Diagnostics and Queue Board use independent groups',()=>{
   const names=workflows.slice(0,3).map(({file})=>
     read(file).match(/^      group: (.+)$/m)?.[1]);
   assert.deepEqual(names,['zgmini-proactive-diagnostics-ledger',
-    'zgmini-proactive-diagnostics-ledger','zgmini-handoff-control-board']);
+    'zgmini-deep-diagnostics-incidents','zgmini-handoff-control-board']);
   assert.equal(workflows[2].group,'zgmini-handoff-control-board');
 });
 
-test('single-PC metadata retains existing triggers, permissions and fixed seat',()=>{
+test('single-PC pooled metadata retains existing triggers and permissions',()=>{
   for(const {file} of workflows){
     const yaml=read(file);
-    assert.match(yaml,/runs-on: \[self-hosted, Windows, X64, zgmini-pc-control, zgmini-seat-06\]/);
+    assert.match(yaml,/runs-on: \[self-hosted, Windows, X64, zgmini-pc-control\]/);
     assert.doesNotMatch(yaml,/\bsecrets\.|\bwrangler\b|\bnpm install\b/);
     assert.ok(yaml.includes('github.repository =='));
     assert.ok(yaml.includes('github.event.repository.private == false'));
@@ -123,6 +123,8 @@ test('009 admits only relevant events and serializes actual issue writers withou
 });
 
 
+const fixedIntakeRoute = steps => steps.replace('runs-on: [self-hosted, Windows, X64, zgmini-pc-control]', 'runs-on: [self-hosted, Windows, X64, zgmini-pc-control, zgmini-seat-06]');
+
 test('direct intake selection requires a successful original job, not merely a completed event',()=>{
  const intake=read('agent-handoff.yml');
  const follow=intake.slice(intake.indexOf('  verify-and-select-after-intake:'));
@@ -149,8 +151,8 @@ test('direct intake selection requires a successful original job, not merely a c
  assert.match(board,/group: zgmini-handoff-control-board/);
  const source=read('agent-handoff-candidate-selector.yml');
  const sourceSelection=source.slice(source.indexOf('    runs-on:'),source.indexOf('  # Preserve full board readback'));
- assert.equal(selection.slice(selection.indexOf('    runs-on:')),sourceSelection);
- assert.equal(board.slice(board.indexOf('    runs-on:')),read('agent-handoff-queue-board.yml').slice(read('agent-handoff-queue-board.yml').indexOf('    runs-on:')));
+ assert.equal(selection.slice(selection.indexOf('    runs-on:')),fixedIntakeRoute(sourceSelection));
+ assert.equal(board.slice(board.indexOf('    runs-on:')),fixedIntakeRoute(read('agent-handoff-queue-board.yml').slice(read('agent-handoff-queue-board.yml').indexOf('    runs-on:'))));
 });
 
 
@@ -178,8 +180,8 @@ test('PC and Writer B followups require successful independent intake and preser
    assert.match(board,/permissions:\s*\n\s*contents: read\s*\n\s*issues: read\s*\n\s*pull-requests: read/);
    assert.doesNotMatch(board,/issues: write|contents: write|continue-on-error|always\(\)/);
    assert.match(board,/group: zgmini-handoff-control-board/);
-   assert.equal(selection.slice(selection.indexOf('    runs-on:')),selectionSteps);
-   assert.equal(board.slice(board.indexOf('    runs-on:')),boardSteps);
+   assert.equal(selection.slice(selection.indexOf('    runs-on:')),fixedIntakeRoute(selectionSteps));
+   assert.equal(board.slice(board.indexOf('    runs-on:')),fixedIntakeRoute(boardSteps));
  }
 });
 

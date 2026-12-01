@@ -23,7 +23,7 @@ jobs:
       issues: read
       pull-requests: read
 
-    runs-on: [self-hosted, Windows, X64, zgmini-pc-control, zgmini-seat-06]
+    runs-on: [self-hosted, Windows, X64, zgmini-pc-control]
     timeout-minutes: 6
     defaults:
       run:
