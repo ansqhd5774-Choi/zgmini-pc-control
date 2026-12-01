@@ -35,12 +35,14 @@ test('mixed PR takes highest risk without inventing independent review',()=>{
   assert.equal(r.independentReviewRequired,false);
 });
 
-test('invalid or incomplete diff holds for Owner assessment without inventing reviewer assignment',()=>{
+test('invalid or incomplete diff requires evidence rather than Owner assessment',()=>{
   for(const files of [null,[],['../escape'],['/root/file'],new Array(501).fill('a')]){
     const r=classifyPullRequestRisk(files);
     assert.equal(r.valid,false);
     assert.equal(r.risk,'UNKNOWN');
-    assert.equal(r.ownerDecisionRequired,true);
+    assert.equal(r.ownerDecisionRequired,false);
+    assert.equal(r.requiresEvidence,true);
+    assert.equal(r.advisoryOnly,true);
     assert.equal(r.independentReviewRequired,false);
   }
   assert.equal(classifyPullRequestRisk(null,{existingIndependentReviewRequired:true}).independentReviewRequired,true);
