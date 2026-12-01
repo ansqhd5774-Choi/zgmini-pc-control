@@ -91,7 +91,9 @@ export async function runFixedPowerShell(script,{platform=process.platform,syste
    try{child?.kill();}catch{}
    child?.stdout?.destroy?.();
    child?.stderr?.destroy?.();
-   child?.unref?.();
+   // Keep the child handle referenced until exit. If kill fails, the Worker
+   // remains alive for the engine's bounded process-tree termination.
+   // Do not detach an unverified child.
   };
   const timer=setTimeout(()=>{timedOut=true;stop('POWERSHELL_TIMEOUT');},timeoutMs);
   try{
