@@ -215,7 +215,7 @@ export async function execute(){
  const oldSha=r7?R7_PREIMAGE_SHA256:r6?R6_PREIMAGE_SHA256:r5?R5_PREIMAGE_SHA256:r4?R4_PREIMAGE_SHA256:r3?REPLACEMENT:ORIGINAL;
  const nextSha=r7?R7_SOURCE_SHA256:r6?R6_SOURCE_SHA256:r5?R5_SOURCE_SHA256:r4?R4_SOURCE_SHA256:r3?NEXT_SOURCE_SHA:REPLACEMENT;
  const targetSha=r7?R7_TARGET:r6?R6_TARGET:r5?R5_TARGET:r4?R4_TARGET:r3?NEXT_TARGET:TARGET;
- const oldScope=r3||r4||r5||r6?FINAL_SCOPE:INITIAL_SCOPE;
+ const oldScope=r3||r4||r5||r6||r7?FINAL_SCOPE:INITIAL_SCOPE;
  const request=r7
   ?validateR7RecoveryBootstrapRequest(event,body,approval,installed,digest(newBytes),
     digest(approvalBytes),digest(oldManifestBytes))
@@ -344,7 +344,9 @@ export async function execute(){
     ||localAcl(installedFile)!==originalSourceAcl
     ||localAcl(installedManifest)!==originalManifestAcl
     ||digest(fs.readFileSync(startup))!==installed.startupSha256
-    ||JSON.stringify(protectionBefore)!==JSON.stringify(protection()))
+    ||JSON.stringify(protectionBefore)!==JSON.stringify(protection())
+    ||(r7&&(!fs.existsSync(path.join(maintenance,'leases/controller-install'))||
+       !sameR7RecoveryPreimage(r7RecoveryPreimage,readR7RecoveryLeasePreimage(approval)))))
     throw error('WATCHDOG_B_POSTWRITE_MISMATCH');
   // Do NOT kill the existing Watchdog, restart Guardian, or launch a maintainer
   // handoff from the Runner. The new bridge activates on natural Watchdog restart.
