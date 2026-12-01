@@ -72,7 +72,7 @@ test('memory-blocked heavy job never acquires seat/heavy leases or starts worker
  },fixtureMemoryWaitMs:8,fixtureMemoryPollMs:1});
  assert.equal(first.report.status,'BLOCKED');assert.equal(first.report.code,'RESOURCE_WAIT_MEMORY');
  assert.equal(first.report.memoryAdmission.minimumFreeMiB,1536);
- assert.ok(snapshots>=2);assert.equal(first.report.mutationStarted,false);
+ assert.equal(snapshots,1);assert.equal(first.report.mutationStarted,false);
  assert.equal(first.report.operationalWrites,0);assert.equal(first.report.providerCalls,0);assert.equal(first.report.d1Writes,0);
  assert.equal(fs.existsSync(path.join(c.root,'leases','request-memory-request-1000')),false);
  assert.equal(fs.existsSync(path.join(c.root,'leases','heavy')),false);
@@ -81,11 +81,12 @@ test('memory-blocked heavy job never acquires seat/heavy leases or starts worker
  assert.equal(again.report.reused,true);assert.equal(again.report.code,'RESOURCE_WAIT_MEMORY');
  assert.ok(again.report.prior.finishedAt);assert.equal(again.report.prior.memoryAdmission.admitted,false);
 });
-test('heavy job recovers from low RAM and starts exactly one allowlisted worker',async()=>{
+test('heavy job with sufficient RAM starts exactly one allowlisted worker',async()=>{
  const c=setup(),q=request('theme-common-tests','memory-request-3000');let reads=0;
- const first=await executeJob(q,{...c,runId:'4245',fixtureFreeMiB:()=>++reads===1?200:500,fixtureMemoryWaitMs:60,fixtureMemoryPollMs:2});
+ const first=await executeJob(q,{...c,runId:'4245',fixtureFreeMiB:()=>{reads++;return 500;},fixtureMemoryWaitMs:60,fixtureMemoryPollMs:2});
  assert.equal(first.report.memoryAdmission.admitted,true);
- assert.ok(first.report.memoryAdmission.samples>=2);
+ assert.equal(first.report.memoryAdmission.samples,1);
+ assert.equal(reads,2);
  assert.equal(first.report.result?.code,'SOURCE_NOT_APPROVED_FOR_EXECUTION');
  assert.equal(first.report.lastPass,'ALLOWLISTED_WORKER_STARTED');
  assert.equal(first.report.operationalWrites,0);
@@ -117,12 +118,13 @@ test('RAM dip after heavy lease acquisition prevents worker execution',async()=>
  assert.equal(fs.existsSync(path.join(r.workspace,'input.json')),false);
  assert.equal(fs.existsSync(path.join(c.root,'leases','heavy')),false);
 });
-test('independent light work continues while memory-gated heavy job waits',async()=>{
+test('independent light work continues when heavy job has insufficient RAM',async()=>{
  const c=setup(),heavy=executeJob(request('employment-r6-candidate-stage-readonly','memory-request-2000'),{
   ...c,fixtureFreeMiB:()=>300,fixtureMemoryWaitMs:120,fixtureMemoryPollMs:5});
  const light=await executeJob(request('runner-smoke','memory-request-2001'),{...c,seat:2,runId:'4244'});
  const blocked=await heavy;
  assert.equal(light.report.status,'PASS');assert.equal(blocked.report.status,'BLOCKED');
+ assert.equal(blocked.report.memoryAdmission.samples,1);
  assert.equal(blocked.report.code,'RESOURCE_WAIT_MEMORY');assert.equal(fs.existsSync(path.join(c.root,'leases','heavy')),false);
 });
 test('registered A operation preserves its own failure through unavailable Task observation',async()=>{
