@@ -303,3 +303,23 @@ test('one JSON upload failure cannot be called 2/2 verified',async()=>{
   assert.equal(result.verified,1);
   assert.equal(result.status,'PROVIDER_B_STATE_UNKNOWN');
 });
+
+test('Provider Flags source CI uses Node24 pinned Action and checks its own PR changes',()=>{
+ const yaml=fs.readFileSync(new URL('../.github/workflows/provider-flags-b-source-ci.yml',import.meta.url),'utf8');
+ for(const required of [
+  "'.github/workflows/provider-flags-b-source-ci.yml'",
+  'pull_request:',
+  'runs-on: ubuntu-24.04',
+  'permissions:',
+  'contents: read',
+  'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1',
+  'actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444',
+  'persist-credentials: false',
+  "node-version: '22'",
+  'package-manager-cache: false',
+ ])assert.ok(yaml.includes(required),'missing source CI contract: '+required);
+ for(const old of [
+  'actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020',
+  'self-hosted','contents: write','issues: write',
+ ])assert.ok(!yaml.includes(old),'forbidden source CI contract: '+old);
+});
