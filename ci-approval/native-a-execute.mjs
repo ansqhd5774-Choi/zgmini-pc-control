@@ -132,7 +132,10 @@ export async function runNativeAReadOnly({observation,scope,host,controllerPolic
  // run. A fabricated, stale or partial engine result cannot certify runtime.
  if(report.status==='PASS'&&
     (report.actualExecutionSha!==host.controllerSourceSha||
-     report.protectedStateUnchanged!==true||
+     (report.protectedStateUnchanged!==true&&!(
+      ['runner-smoke','pc-source-preflight','d05-lineage-readonly'].includes(admission.operation)&&
+      report.protectedStateUnchanged===null&&report.protectionObservation==='NOT_APPLICABLE'&&
+      report.protectionScope?.activeTasks===false&&report.protectionScope?.writerFiles===false))||
      report.jobId!=='run-'+admission.runId+'-'+admission.attempt+'-seat-'+admission.seat))
   return failed('CI_NATIVE_A_PASS_PROVENANCE_UNVERIFIED');
  // The installed engine's duplicate ledger path creates a NEW report/jobId
