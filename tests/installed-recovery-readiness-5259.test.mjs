@@ -112,3 +112,21 @@ test('WP06 backup evidence rejects wrong source, code, byte count and stale prev
   assert.equal(result.originalPostcheckVerified,false);
  }
 });
+
+test('actual #5304 receipt satisfies observation and backup checks without recovery authority',()=>{
+ const fresh=JSON.parse(readFileSync(new URL('../results/pc-process-inventory-46742643757-1-operating.json',import.meta.url),'utf8'));
+ const result=inspect(fresh);
+ for(const k of ['FIXED_WP06_OBSERVATION','INSTALLED_CONTROLLER_IDENTITY','ORIGINAL_POSTCHECK_STILL_UNKNOWN','EXACT_ORIGINAL_LEASE_LINEAGE','PROTECTED_BYTES_PRESERVED','LIVE_RUNTIME_OBSERVED','EXACT_BACKUP_BYTES_VERIFIED','EXACT_FAILED_POSTCHECK_RUNS'])assert.equal(result.checks[k],true,k);
+ assert.deepEqual(result.missing,['EXACT_RECOVERY_CASE_MATCHES','APPROVAL_CONTENT_MATCHES_UNATTESTED','INDEPENDENT_OPERATOR_VERIFIED']);
+ assert.equal(result.recoveryAuthorized,false);
+ assert.equal(result.originalPostcheckVerified,false);
+ const reg={issueNumber:5259,postIssueNumber:5262,targetSha:fresh.wp065259MaintenanceStatus.actualControllerSha,proof:{issueNumber:5304,runId:46742643757}};
+ assert.equal(inspect(fresh,{registeredCase:reg}).checks.EXACT_RECOVERY_CASE_MATCHES,true);
+ assert.equal(inspect(fresh,{registeredCase:{...reg,proof:{issueNumber:5291,runId:46730588053}}}).checks.EXACT_RECOVERY_CASE_MATCHES,false);
+ for(const patch of [{issueNumber:5291},{runId:'46730588053'},{requestId:'wrong'},{issueNumber:5305}]){
+  const out=inspect({...fresh,...patch},{registeredCase:reg});
+  assert.equal(out.checks.FIXED_WP06_OBSERVATION,false);
+  assert.equal(out.checks.EXACT_RECOVERY_CASE_MATCHES,false);
+  assert.equal(out.recoveryAuthorized,false);
+ }
+});
