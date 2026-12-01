@@ -164,7 +164,7 @@ function fixture(t,{privateRepo=true,actor=ACTOR,labels=["pc-maintenance"],
   extraIssueSummaries=[],extraIssueDetails=[],progressError=null,
   s6RawManifest=null,s6Status=null,s6ApplyResult=null,s6ApplyError=null,
   s6ApplyRaw=null,publicMetadataPatch={},requestPatch={},
-  publicCiProof=null,publicOwnerProof=null,installedCiPolicy=null,continuationProof=null,independentExecution=false}={}){
+  publicCiProof=null,publicOwnerProof=null,installedCiPolicy=null,continuationProof=null,independentExecution=false,independentReceiverDispatch=()=>false}={}){
   const root=fs.mkdtempSync(path.join(os.tmpdir(),"zgmini-maintainer-agent-test-"));
   t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
   const leaseRoot=path.join(root,"leases");fs.mkdirSync(leaseRoot);
@@ -332,7 +332,7 @@ function fixture(t,{privateRepo=true,actor=ACTOR,labels=["pc-maintenance"],
     }
     throw Error("unexpected updater command");
   };
-  const agent=createMaintenanceAgent({stateDir:root,leaseRoot,independentExecution,
+  const agent=createMaintenanceAgent({stateDir:root,leaseRoot,independentExecution,independentReceiverDispatch,
     leaseAttempts:1,leaseWaitMs:0,execFileImpl:fakeExec,verifyInstalledSource});
   return {root,leaseRoot,agent,stats,remote,calls,issue,request,manifest,rawManifest,fakeExec};
 }
@@ -2558,4 +2558,11 @@ test('ordinary Receiver leaves explicitly independent requests to the Watchdog',
 test('independent B still rejects an unverified Owner before manifest or writes',async t=>{
  const f=fixture(t,{privateRepo:false,independentExecution:true,publicOwnerProof:i=>({...actualPublicOwner(i),user:{id:99,login:ACTOR}})});
  const r=await f.agent.processIssue(f.issue);assert.equal(r.status,'BLOCKED');assert.equal(f.stats.applies,0);assert.equal(f.stats.manifestReads,0);
+});
+
+
+test('enabled independent B dispatch runs inside the existing Receiver and preserves one-shot claims',async t=>{
+ const f=fixture(t,{privateRepo:false,labels:['pc-maintenance','pc-independent'],publicOwnerProof:actualPublicOwner,independentReceiverDispatch:()=>true});
+ const out=await f.agent.pollOnce();assert.ok(out.some(x=>x.status==='SUCCEEDED'&&x.executionRoute==='INDEPENDENT_MAINTENANCE_RECEIVER'));assert.equal(f.stats.applies,1);
+ await f.agent.pollOnce();assert.equal(f.stats.applies,1);
 });

@@ -514,7 +514,7 @@ function resultComment(result,uploadStatus=null,revision=0){
  */
 export function createMaintenanceAgent({
   stateDir,repo=CONTROL_REPOSITORY,title=ISSUE_TITLE,label=ISSUE_LABEL,
-  independentExecution=false,
+  independentExecution=false,independentReceiverDispatch=()=>false,
   allowedActors=ALLOWED_ACTORS,execFileImpl=defaultExecFile,
   ghBinary="C:/Program Files/GitHub CLI/gh.exe",nodeBinary=process.execPath,
   leaseRoot=FIXED_LEASE_ROOT,leaseAttempts=120,leaseWaitMs=500,
@@ -525,7 +525,7 @@ export function createMaintenanceAgent({
   now=()=>new Date().toISOString(),
 }={}){
   const root=assertTrustedRoot(stateDir);
-  if(typeof independentExecution!=='boolean'||repo!==CONTROL_REPOSITORY||!Array.isArray(allowedActors)||!allowedActors.length
+  if(typeof independentExecution!=='boolean'||typeof independentReceiverDispatch!=='function'||repo!==CONTROL_REPOSITORY||!Array.isArray(allowedActors)||!allowedActors.length
     ||typeof updateScript!=="string"||!path.isAbsolute(updateScript)
     ||typeof leaseRoot!=="string"||!path.isAbsolute(leaseRoot)
     ||!Number.isInteger(leaseAttempts)||leaseAttempts<1||leaseAttempts>120
@@ -1426,6 +1426,7 @@ export function createMaintenanceAgent({
   // Memory-only optimization. A restart or an edited Issue always takes the
   // complete authenticated path; no local file can authorize a new B operation.
   const settledIssueCache=new Map();
+  let independentWorker=null;
   const CACHE_TERMINAL=new Set(["SUCCEEDED","FAILED","BLOCKED"]);
   function safelyDeliveredLedger(issue,requestId){
     if(!REQUEST_ID.test(requestId)||!issueIsTrusted(issue,
@@ -1478,7 +1479,16 @@ export function createMaintenanceAgent({
       settledIssueCache.delete(number);
       try{
         const issue=await issueDetails(number);
-        if(!independentExecution&&issue.labels?.some(x=>x.name==='pc-independent'))continue;
+        if(!independentExecution&&issue.labels?.some(x=>x.name==='pc-independent')){
+          if(independentReceiverDispatch()!==true)continue;
+          independentWorker??=createMaintenanceAgent({stateDir:root,repo,title,label,allowedActors,
+            independentExecution:true,execFileImpl,ghBinary,nodeBinary,leaseRoot,leaseAttempts,leaseWaitMs,
+            updateScript,verifyInstalledSource,verifyRecoverySource,installedShaFromStatus,
+            ghTimeoutMs,updateTimeoutMs,now});
+          const independentResult=await independentWorker.processIssue(issue);
+          results.push({...independentResult,executionRoute:'INDEPENDENT_MAINTENANCE_RECEIVER'});
+          continue;
+        }
         // Public owner requests remain non-executable. Only an exact fixed
         // CI Bot candidate reaches processIssue, where independent installed
         // V2 policy, original GitHub Run/job/receipt and B-effect CAS decide.
@@ -1565,6 +1575,18 @@ export function cooperativeStopRequested(root,owner){
  fs.renameSync(file,path.join(root,'STOP_HANDLED-'+owner.nonce+'.json'));return true;
 }
 
+export function independentReceiverDispatchEnabled({root='E:/ZGmini/automation/pc-watchdog',io=fs}={}){
+ try{
+  const manifestFile=path.join(root,'INSTALL.json'),script=path.join(root,'runner-watchdog.mjs');
+  for(const f of [manifestFile,script]){const st=io.lstatSync(f);if(!st.isFile()||st.isSymbolicLink()||st.nlink!==1)return false;}
+  const manifest=JSON.parse(io.readFileSync(manifestFile,'utf8')),p=manifest.independentControllerPolicy;
+  return manifest.scope==='RUNNER_RECOVERY_AND_MAINTENANCE_HANDOFF_V1'&&
+   p?.schema==='ZGMINI_INDEPENDENT_CONTROLLER_POLICY_V1'&&p.enabled===true&&p.write===true&&p.system===true&&
+   Array.isArray(p.grades)&&p.grades.includes('B')&&p.grades.includes('C')&&
+   /^[a-f0-9]{64}$/.test(manifest.sha256??'')&&sha256(io.readFileSync(script))===manifest.sha256;
+ }catch{return false;}
+}
+
 export async function main(args=process.argv.slice(2)){
   const mode=args.length===1&&["--once","--poll"].includes(args[0])?args[0]:null;
   if(!mode)throw coded("MAINTENANCE_USAGE_INVALID");
@@ -1575,7 +1597,7 @@ export async function main(args=process.argv.slice(2)){
   catch(error){if(error?.code==='MAINTENANCE_LOCK_BUSY_OR_RECOVERY_REQUIRED')return;throw error;}
   try{
     attestReceiverOrigin(root,lease.owner);
-    const agent=createMaintenanceAgent({stateDir:root,verifyInstalledSource:()=>verifyInstalledTools(root)});
+    const agent=createMaintenanceAgent({stateDir:root,verifyInstalledSource:()=>verifyInstalledTools(root),independentReceiverDispatch:()=>independentReceiverDispatchEnabled()});
     do{
       if(cooperativeStopRequested(root,lease.owner))break;
       try{const results=await agent.pollOnce();atomicReplace(path.join(root,'RECEIVER_STATUS.json'),JSON.stringify({at:new Date().toISOString(),pid:process.pid,status:results[0]?.code==='PUBLIC_B_EFFECT_HELD'?'PUBLIC_SOURCE_ONLY':'LISTENING',results})+'\n');}

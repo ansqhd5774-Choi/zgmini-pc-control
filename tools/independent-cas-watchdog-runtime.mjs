@@ -454,12 +454,18 @@ export async function pollIndependentController({installed,run=execFileSync,plat
      const agent=createMaintenanceAgent({stateDir:maintenance,independentExecution:true,
       verifyInstalledSource:()=>verifyInstalledExecutionFiles(maintenance,manifest.files)});
      if(agent.independentExecutionSupported!==true)return {status:'BLOCKED',code:'MAINTENANCE_EXECUTION_ADAPTER_NOT_INSTALLED'};
-     return agent.processIssue({...issue,state:'OPEN',author:{login:issue.user.login}});
+     // The existing Receiver owns the Windows Startup-origin proof. Observe its
+     // shared ledger instead of spawning the updater under a different parent.
+     const request=JSON.parse(issue.body),ledger=agent.loadLedger(request.requestId);
+     if(!ledger||ledger.status==='RUNNING')return {status:'QUEUED',code:'INDEPENDENT_MAINTENANCE_PENDING'};
+     if(ledger.issueNumber!==issue.number||ledger.actor!==OWNER||ledger.bodyDigest!==createHash('sha256').update(issue.body).digest('hex'))
+      return {status:'BLOCKED',code:'INDEPENDENT_MAINTENANCE_RECEIPT_MISMATCH'};
+     return {status:ledger.result?.status??ledger.status,code:ledger.result?.code??ledger.code??'INDEPENDENT_MAINTENANCE_RECEIPT'};
     })
    });}catch{result={status:'UNKNOWN',code:'INDEPENDENT_EXECUTION_OUTCOME_UNKNOWN'};}
    const terminal={...start,status:result.status,code:/^[A-Z0-9_]{1,100}$/.test(result.code??'')?result.code:'RESULT_REDACTED',
     at:new Date().toISOString(),executionRoute:'INDEPENDENT_WATCHDOG',
-    resumeAllowed:result.status==='QUEUED'&&['MAINTENANCE_INSTALL_IN_PROGRESS','ALL_EXECUTION_SLOTS_BUSY'].includes(result.code)};
+    resumeAllowed:result.status==='QUEUED'&&['MAINTENANCE_INSTALL_IN_PROGRESS','ALL_EXECUTION_SLOTS_BUSY','INDEPENDENT_MAINTENANCE_PENDING'].includes(result.code)};
    const tmp=file+'.tmp';fs.writeFileSync(tmp,JSON.stringify(terminal)+'\n',{flag:'wx',mode:0o600});fs.renameSync(tmp,file);
    // Retry delivery from the durable terminal receipt, never the effect.
    if(publishIndependentJobReceipt(terminal,run)){
