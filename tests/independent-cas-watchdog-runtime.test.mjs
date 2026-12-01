@@ -231,3 +231,11 @@ test('operation router isolates registered A readonly effects and denies unknown
  assert.equal(independentCasObservationRoute('unknown-operation'),null);
  assert.equal(independentCasObservationRoute(null),null);
 });
+
+// #5248: read-only verification failures must not be mistaken for effects with unknown outcome.
+test('independent preflight retains fixed verification codes and redacts unexpected exceptions',async()=>{
+ const {verifyIndependentPreflight}=await import('../tools/independent-cas-watchdog-runtime.mjs');
+ for(const code of ["INDEPENDENT_RUNTIME_MANIFEST_PINS_INVALID","INDEPENDENT_RUNTIME_ROOT_UNTRUSTED","INDEPENDENT_RUNTIME_MANIFEST_UNTRUSTED","INDEPENDENT_RUNTIME_MANIFEST_CHANGED","INDEPENDENT_RUNTIME_MANIFEST_DIGEST_MISMATCH","INDEPENDENT_RUNTIME_MANIFEST_INVALID","INDEPENDENT_RUNTIME_MANIFEST_IDENTITY_MISMATCH","INDEPENDENT_EXECUTOR_PATH_ALIAS","INDEPENDENT_EXECUTOR_MANIFEST_INVALID","INDEPENDENT_EXECUTOR_PATH_INVALID","INDEPENDENT_EXECUTOR_BYTES_UNVERIFIED"])assert.deepEqual(verifyIndependentPreflight(()=>{throw Error(code)}),{ok:false,result:{status:'BLOCKED',code}});
+ assert.deepEqual(verifyIndependentPreflight(()=>{throw Error('private path or token')}),{ok:false,result:{status:'BLOCKED',code:'INDEPENDENT_PREFLIGHT_EXCEPTION'}});
+ assert.deepEqual(verifyIndependentPreflight(()=>42),{ok:true,value:42});
+});
