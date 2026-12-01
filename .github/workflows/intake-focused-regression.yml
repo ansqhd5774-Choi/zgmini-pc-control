@@ -27,6 +27,25 @@ jobs:
         run: node --test tests/maintenance-preflight-readonly.test.mjs
       - name: Run independent CAS install, upgrade and Controller B observer regression
         run: node --test tests/independent-cas-install.test.mjs tests/independent-controller-b-observation.test.mjs
+      - name: Verify exact Alpaca retirement selective candidate (source only)
+        shell: bash
+        run: |
+          set -euo pipefail
+          target=92ad4824d84462a07de161301ec118b0ba9bd5ce
+          base=d3cdc35afaf0d741b51ff29e7890b2a2372372a6
+          git fetch --no-tags origin refs/heads/codex/alpaca-controller-selective-5197
+          test "$(git rev-parse FETCH_HEAD)" = "$target"
+          test "$(git show -s --format=%P "$target")" = "$base"
+          test "$(git diff --name-only "$base" "$target")" = controller/operations.mjs
+          dir=$(mktemp -d)
+          trap 'git worktree remove --force "$dir/candidate"; rm -rf "$dir"' EXIT
+          git worktree add --detach "$dir/candidate" "$target"
+          cp tests/alpaca-retirement-dispatch.test.mjs "$dir/candidate/tests/"
+          cd "$dir/candidate"
+          echo '223442060838441c21d12396a6b079e4546ec33f558560f1c3fd0fab314ec246  controller/operations.mjs' | sha256sum -c -
+          node --check controller/operations.mjs
+          node --test tests/alpaca-retirement-dispatch.test.mjs
+          cd "$GITHUB_WORKSPACE"
       - name: Create regression evidence summary
         if: success()
         env:
