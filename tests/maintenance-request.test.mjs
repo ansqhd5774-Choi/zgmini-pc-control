@@ -207,6 +207,41 @@ test('CI CLI calls the existing owner submitter using the exact original receipt
  await assert.rejects(()=>main(argv,{githubApi}),/RECEIPT_EXISTS_USE_RECONCILE/);
  assert.equal(posts,1);
 });
+test('public Owner submit-prepared CLI preserves one POST and rejects immutable identity drift',async t=>{
+ const f=setup(),dir=fs.mkdtempSync(path.join(os.tmpdir(),'zgmini-public-owner-cli-'));
+ t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+ const prepared=path.join(dir,'prepared.json'),receipt=path.join(dir,'receipt.json');
+ fs.writeFileSync(prepared,JSON.stringify(f.expected));
+ const route='repos/ansqhd5774-Choi/zgmini-pc-control';
+ const identity={login:OWNER,id:327938088};
+ const repository={id:1442936296,full_name:'ansqhd5774-Choi/zgmini-pc-control',
+  private:false,owner:{login:OWNER,id:327938088}};
+ let posts=0;
+ const api=(user=identity,repoData=repository)=>(endpoint,options)=>{
+  if(endpoint==='user')return user;
+  if(endpoint===route)return repoData;
+  if(endpoint.startsWith(route+'/contents/approvals/controller-updates/'))
+   return {encoding:'base64',content:manifest().toString('base64')};
+  if(endpoint===route+'/issues'&&options?.body){
+   posts++;assert.equal(JSON.parse(fs.readFileSync(receipt,'utf8')).phase,'CREATING');
+   assert.deepEqual(options.body,{title:f.expected.title,labels:f.expected.labels,body:f.expected.body});
+   return {number:42};
+  }
+  if(endpoint===route+'/issues/42')return f.actual;
+  throw Error('unexpected API route');
+ };
+ const argv=['submit-prepared','--prepared-file',prepared,'--installed-sha',OLD,'--receipt-file',receipt];
+ for(const mockedApi of [api({...identity,id:1}),api(identity,{...repository,id:1}),
+  api(identity,{...repository,owner:{...repository.owner,id:1}})]){
+  await assert.rejects(()=>main(argv,{githubApi:mockedApi}),/IDENTITY_DENIED/);
+  assert.equal(posts,0);assert.equal(fs.existsSync(receipt),false);
+ }
+ const result=await main(argv,{githubApi:api()});
+ assert.equal(result.status,'REQUEST_READBACK_VERIFIED');assert.equal(posts,1);
+ assert.equal(JSON.parse(fs.readFileSync(receipt,'utf8')).expected.body,f.expected.body);
+ await assert.rejects(()=>main(argv,{githubApi:api()}),/RECEIPT_EXISTS_USE_RECONCILE/);
+ assert.equal(posts,1);
+});
 test('CI CLI rejects malformed and oversized explicit run id before IO',async()=>{
  const args=['submit-ci-prepared','--prepared-file','missing','--installed-sha',OLD,'--receipt-file','missing'];
  const githubApi=()=>{throw Error('unexpected API call')};
