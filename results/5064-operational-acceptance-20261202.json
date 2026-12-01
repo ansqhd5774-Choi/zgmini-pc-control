@@ -1,0 +1,159 @@
+{
+  "schema": "ZGMINI_5064_SCOPED_ACCEPTANCE_V1",
+  "recordedAtUtc": "2026-12-01T16:03:43.283Z",
+  "sourceMain": "8b6ff5225e67699add8d58fbffe638ab6390f95b",
+  "issueNumber": 5064,
+  "overallStatus": "SCOPED_EVIDENCE_VERIFIED_CONDITIONAL_COVERAGE_REMAINS",
+  "developmentBlocked": false,
+  "newOperationalExecution": false,
+  "providerCalls": 0,
+  "dbWrites": 0,
+  "checks": {
+    "P2": {
+      "status": "PARTIAL",
+      "verified": [
+        "Public operating request #5183 executed successfully on self-hosted zgmini-pc-03 and returned matching JSON/TXT and original Issue receipt",
+        "Independent A #5150 and approved B #5147 completed using existing operational evidence"
+      ],
+      "evidence": {
+        "issue": 5183,
+        "run": 46685069631,
+        "job": 142776682792,
+        "sourceSha": "6eaabc655d8faff05ff1c935d84ab040b93c2939",
+        "resultJson": "results/pc-process-inventory-46685069631-1-operating.json",
+        "resultTxt": "results/pc-process-inventory-46685069631-1-operating.txt",
+        "code": "W06_TASK_CADENCE_COLLECTED"
+      },
+      "remaining": "All other affected Public execution/effect paths require real eligible work; no synthetic mutation or failure is authorized by this record"
+    },
+    "P5": {
+      "status": "PARTIAL",
+      "verified": [
+        "Existing Controller development/PR #5079 -> approved B #5147 -> postcheck #5148 -> independent A #5150 -> original Issue results",
+        "Public #5183 -> actual operating Job -> committed JSON/TXT -> original Issue receipt"
+      ],
+      "remaining": "Full development-unblocked acceptance across all requested paths and new WP-06 installed operation is not established by source CI or an existing generic inventory probe"
+    },
+    "P4-2": {
+      "status": "PARTIAL",
+      "api": "GET /repos/ansqhd5774-Choi/zgmini-pc-control/actions/runners?per_page=100",
+      "totalCount": 6,
+      "runners": [
+        {
+          "id": 2,
+          "name": "zgmini-pc-01",
+          "os": "Windows",
+          "status": "online",
+          "busy": false,
+          "seatLabel": "zgmini-seat-01"
+        },
+        {
+          "id": 3,
+          "name": "zgmini-pc-02",
+          "os": "Windows",
+          "status": "online",
+          "busy": false,
+          "seatLabel": "zgmini-seat-02"
+        },
+        {
+          "id": 4,
+          "name": "zgmini-pc-03",
+          "os": "Windows",
+          "status": "online",
+          "busy": false,
+          "seatLabel": "zgmini-seat-03"
+        },
+        {
+          "id": 5,
+          "name": "zgmini-pc-04",
+          "os": "Windows",
+          "status": "online",
+          "busy": false,
+          "seatLabel": "zgmini-seat-04"
+        },
+        {
+          "id": 6,
+          "name": "zgmini-pc-05",
+          "os": "Windows",
+          "status": "online",
+          "busy": false,
+          "seatLabel": "zgmini-seat-05"
+        },
+        {
+          "id": 7,
+          "name": "zgmini-pc-06",
+          "os": "Windows",
+          "status": "online",
+          "busy": false,
+          "seatLabel": "zgmini-seat-06"
+        }
+      ],
+      "groupEvidence": [
+        {
+          "run": 46685069631,
+          "job": 142776682792,
+          "runnerId": 4,
+          "runnerName": "zgmini-pc-03",
+          "groupId": 1,
+          "groupName": "Default"
+        },
+        {
+          "run": 46587357066,
+          "job": 142436372534,
+          "runnerId": 2,
+          "runnerName": "zgmini-pc-01",
+          "groupId": 1,
+          "groupName": "Default"
+        }
+      ],
+      "sourceRouting": "Existing pc-job and process snapshot jobs select self-hosted Windows X64 zgmini-pc-control labels; runs-on has no runner-group selector",
+      "remaining": "Repository runner-list API does not return full current group membership; actual Job group observations are not a complete current administrative group roster"
+    },
+    "P4-5": {
+      "status": "VERIFIED",
+      "repositoryVisibility": "public",
+      "repositoryOwnerType": "User",
+      "mainProtected": false,
+      "protectionEnabled": false,
+      "requiredStatusChecks": {
+        "enforcementLevel": "off",
+        "contexts": [],
+        "checks": []
+      },
+      "rulesets": [],
+      "environmentsTotalCount": 0,
+      "protectionDetailResponse": {
+        "httpStatus": 404,
+        "message": "Branch not protected"
+      },
+      "interpretation": "No configured main protection, repository rulesets or Environments were observed. HTTP404 is absent protection, not an access-denial finding. No configuration was changed."
+    },
+    "Recovery": {
+      "status": "VERIFIED_HISTORICAL_OPERATION",
+      "requestId": "pc-update-5424f3a8-03c6-49a3-9bf2-6257c0e84ed6",
+      "issueNumber": 4938,
+      "sourceSha": "f4099d2419fa107cd5de92d2713171275304a463",
+      "sourceMatchesApprovedManifest": true,
+      "resultStatus": "RECOVERED_INSTALLED_STATE",
+      "code": "INSTALLED_RUNTIME_RECOVERED_HISTORIC_POSTCHECK_UNKNOWN",
+      "approvedSevenDigestsMatchCompleteRecord": true,
+      "localArchivedBytesMatch": {
+        "ledger": true,
+        "owner": true,
+        "marker": true,
+        "backlog": true,
+        "snapshot": true,
+        "protection": true
+      },
+      "installLeaseAbsent": true,
+      "historicalLedgerPreserved": true,
+      "historicalPostcheck": "OUTCOME_UNKNOWN",
+      "originalRequestRetried": false,
+      "controllerChanged": false,
+      "writerChanged": false,
+      "workflowChanged": false,
+      "dbD1Writes": 0,
+      "limitation": "Reuses the actual approved recovery completed on 2026-12-01; no new recovery or all future tool versions are claimed tested"
+    }
+  }
+}

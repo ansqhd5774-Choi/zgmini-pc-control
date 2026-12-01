@@ -64,3 +64,9 @@ Manifest는 최소한 installedSha/targetSha, allowFiles의 정확한 경로·SH
 | WP-06 새 인벤토리 | [#5064](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5064)에 설치·실행의 미검증 범위를 유지한다. 기존 #5069 일반 Runner 결과가 새 독립 operation의 실실행을 대신하지 않는다. |
 
 WP-06의 과거 3524743d… 3파일 overlay는 이전 Controller 0323d475… 기반이다. 새 설치에 그대로 적용하지 않고 실제 설치 정상본과의 필요한 차이만 구성한다. 새 기능의 설치·실행 미완료와 이미 검증된 독립 Controller 경로 전체의 장애를 구분한다. Manifest 구조 조사·Watchdog 재설치·전체 과거 이슈 검색을 반복 선행조건으로 만들지 않는다.
+
+## #5064 운영 수용 증거 갱신 — 2026-12-02
+
+[범위별 실제 확인 결과](../../results/5064-operational-acceptance-20261202.json)를 재사용한다. 기존 실제 작업 #5183·독립 A/B와 #4938 완료 archive를 대조했고 Runner6개 online/idle, Main 보호 비활성·Ruleset 없음·Environment0개를 공식 API로 확인했다. 별도 운영 작업·복구·설정 변경은 수행하지 않았다.
+
+P2/P5 전체 경로는 실제 정상 업무가 생기는 범위에서 이어 확인하며 새 WP-06 operation 설치 성공으로 확대하지 않는다. Runner group은 실제 Job의 Default 관측과 현재 API roster를 구분하며 전체 현재 그룹 구성원은 미검증이다. 이 잔여 항목은 개발 Gate가 아니며 해당 라우팅 변경·장애/설정 변경 때 필요한 범위만 조회한다. Recovery는 실제 승인 source f4099d24…의 완료 증거이며 모든 이후 버전의 실실행을 의미하지 않는다.
