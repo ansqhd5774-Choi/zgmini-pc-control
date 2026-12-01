@@ -46,7 +46,7 @@ Other operations and historical seven-field receipts remain compatible.
 The first Writer A integration used `UPGRADE_11_TO_16_WRITER_A`. Once #4844
 installed and verified the sixteen-module generation, later source-only changes
 must not reuse that 11-module preimage contract. Use the separate
-`UPGRADE_16_TO_16_WRITER_A` mode and run
+`UPGRADE_16_TO_19_CAS_WITH_WRITER_A` mode and run
 `node tools/independent-cas-install.mjs --prepare-writer-refresh`.
 
 The refresh preflight pins all sixteen currently installed module hashes plus
@@ -169,7 +169,7 @@ is explicitly unconfirmed; no duplicate write is attempted.
 The read-only receipt is evidence only and is not an installation approval.
 The refresh apply path requires a separate Owner-approved
 `ZGMINI_INDEPENDENT_CAS_INSTALL_V1` artifact with
-`approved: true`, the exact `UPGRADE_16_TO_16_WRITER_A` mode, matching
+`approved: true`, the exact `UPGRADE_16_TO_19_CAS_WITH_WRITER_A` mode, matching
 request/source/Runner identities, all sixteen preimage file hashes, and the
 complete transitive source hash set. The apply validator checks that artifact
 and the remote request binding independently; a terminal read-only receipt
@@ -177,5 +177,5 @@ and the remote request binding independently; a terminal read-only receipt
 
 This operation must only be requested after the source change is installed in the
 Watchdog bundle. Main merge alone does not update the already running 16-module
-bundle. The operator-authorized 16-to-16 refresh remains a separate one-shot
+bundle. The operator-authorized 16-to-19 refresh remains a separate one-shot
 installation step; the observer does not attempt to bootstrap or self-install itself.
