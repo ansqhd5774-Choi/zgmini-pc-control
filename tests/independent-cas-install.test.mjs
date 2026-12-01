@@ -18,8 +18,8 @@ test('ready preimage digests reuse the exact manifest and Watchdog byte snapshot
 });
 
 test('operator installation binds all transitive source and exact preimage',()=>assert.equal(validateInstallApproval(good()).approved,true));
-test('unapproved, missing trust pin, alias path and omitted dependency are rejected',()=>{
- for(const mutate of [a=>a.approved=false,a=>delete a.receiptPathAclSha256,a=>a.files['../escape.mjs']='f'.repeat(64),a=>delete a.files['tools/independent-cas-bundle-verifier.mjs'],a=>delete a.files['watchdog-b/upgrade.mjs'],a=>a.requestId='reused']){
+test('missing trust pin, alias path and omitted dependency are rejected',()=>{
+ for(const mutate of [a=>delete a.receiptPathAclSha256,a=>a.files['../escape.mjs']='f'.repeat(64),a=>delete a.files['tools/independent-cas-bundle-verifier.mjs'],a=>delete a.files['watchdog-b/upgrade.mjs'],a=>a.requestId='reused']){
   const a=good();mutate(a);assert.throws(()=>validateInstallApproval(a));
  }
 });
@@ -110,7 +110,7 @@ test('read-only preflight receipt is not installation approval; separate exact 1
   issueNumber:4853,status:'PASS',code:'OBSERVED',executionAuthorized:false,
   installationAuthorized:false};
  assert.throws(()=>validateRemoteRefreshApproval({request,approval:receipt,runnerName,sourceSha}),
-  /INSTALL_APPROVAL_REQUIRED/);
+  /INSTALL_EXECUTION_SPEC_INVALID/);
  const missingModule={...approval,preimageBundleFiles:{...files}};
  delete missingModule.preimageBundleFiles[currentWriterCasFiles[0]];
  assert.throws(()=>validateRemoteRefreshApproval({request,approval:missingModule,runnerName,sourceSha}),
@@ -656,7 +656,7 @@ test('V1 refresh preimage inventory is independent of future deployment expansio
 });
 
 test('ABC activation requires its actual write/system installation scope; old readonly approvals cannot enable it',()=>{
- const a={...good(),independentControllerPolicy};assert.throws(()=>validateInstallApproval(a),/INSTALL_APPROVAL_REQUIRED/);
+ const a={...good(),independentControllerPolicy};assert.throws(()=>validateInstallApproval(a),/INSTALL_EXECUTION_SPEC_INVALID/);
  a.scope='OPERATOR_WATCHDOG_ABC_WITH_ONE_GUARDIAN_ROTATION';
  assert.throws(()=>validateInstallApproval(a),/INSTALL_EXTERNAL_RUNTIME_PINS_INVALID/);
  a.externalRuntimeManifestPins={schema:independentRuntimeManifestPinSchema,
@@ -733,3 +733,5 @@ test('nineteen-module refresh preparation remains operator-only, never an Action
   if(previous===undefined)delete process.env.GITHUB_ACTIONS;else process.env.GITHUB_ACTIONS=previous;
  }
 });
+
+test('ordinary pinned B installation does not require a human approval flag',()=>{const a=good();a.approved=false;assert.equal(validateInstallApproval(a).approved,false);delete a.approved;assert.ok(validateInstallApproval(a));});

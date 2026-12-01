@@ -267,7 +267,7 @@ test('raw JSON schema envelopes alone can wake result and work-progress parsers'
  assert.equal(json.startsWith('{'),true);
 });
 
-test('Public PR Evidence stays on hosted Windows with exact Owner label-event admission',()=>{
+test('Public PR Evidence runs on authenticated PR updates without a human approval label',()=>{
  const yaml=read('agent-handoff-pr-evidence.yml');
  for(const required of [
   "github.repository == 'ansqhd5774-Choi/zgmini-pc-control'",
@@ -279,13 +279,13 @@ test('Public PR Evidence stays on hosted Windows with exact Owner label-event ad
   'github.event.pull_request.head.repo.full_name == github.repository',
   'github.event.pull_request.head.repo.id == 1442936296',
   "github.actor == 'ansqhd5774-Choi'",
-  "github.event.label.name == 'agent-handoff-ci'",
   'runs-on: windows-latest',
   'contents: read',
   'ref: ${{ github.event.pull_request.head.sha }}',
   'persist-credentials: false'
  ])assert.ok(yaml.includes(required),required);
- assert.match(yaml,/^  pull_request:\s*\n\s*types: \[labeled\]/m);
+ assert.match(yaml,/^  pull_request:\s*\n\s*types: \[opened, synchronize, reopened\]/m);
+ assert.doesNotMatch(yaml,/github\.event\.label|contains\(github\.event\.pull_request\.labels/);
  assert.match(yaml,/cancel-in-progress: false\s*\n\s*queue: max/);
  assert.doesNotMatch(yaml,/self-hosted|zgmini-handoff-ci-isolated|pull_request_target|issues: write|actions: write|secrets\./);
 });

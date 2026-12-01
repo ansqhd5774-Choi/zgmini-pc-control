@@ -367,7 +367,7 @@ export function validateRefreshPreflightEvent({event,env}={}){
  }catch{return null;}
 }
 export function validateInstallApproval(a){
- need(a?.schema==='ZGMINI_INDEPENDENT_CAS_INSTALL_V1'&&a.approved===true&&a.scope===(independentControllerEnabled(a)?'OPERATOR_WATCHDOG_ABC_WITH_ONE_GUARDIAN_ROTATION':'OPERATOR_WATCHDOG_CAS_READONLY_WITH_ONE_GUARDIAN_ROTATION'),'INSTALL_APPROVAL_REQUIRED');
+ need(a?.schema==='ZGMINI_INDEPENDENT_CAS_INSTALL_V1'&&a.scope===(independentControllerEnabled(a)?'OPERATOR_WATCHDOG_ABC_WITH_ONE_GUARDIAN_ROTATION':'OPERATOR_WATCHDOG_CAS_READONLY_WITH_ONE_GUARDIAN_ROTATION'),'INSTALL_EXECUTION_SPEC_INVALID');
  need(a.mode===undefined||['UPGRADE_10_TO_11','UPGRADE_11_TO_16_WRITER_A','UPGRADE_16_TO_16_WRITER_A','UPGRADE_16_TO_19_CAS_WITH_WRITER_A','REFRESH_19_TO_19_CAS'].includes(a.mode),'INSTALL_MODE_INVALID');
  const prior=a.mode==='REFRESH_19_TO_19_CAS'?independentCasFiles:
   a.mode==='UPGRADE_11_TO_16_WRITER_A'?priorWriterCasFiles:

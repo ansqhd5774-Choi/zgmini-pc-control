@@ -8,7 +8,7 @@ import os from "node:os";
 import path from "node:path";
 import {fileURLToPath,pathToFileURL} from "node:url";
 
-import {validateMaintenanceRequest,validateUpdateRequest,manifestFingerprint,
+import {parseExecutionSourceReference,validateMaintenanceRequest,validateUpdateRequest,manifestFingerprint,
   authenticateControllerBIssue,CI_CONTROLLER_ACTOR,installedControllerBPolicy,controllerBJobLogArgs,
   validateR6HostIssueEnvelope,validateR6HostRegistrationRequest,
   validateR54BIssueEnvelope,validateR54BManifestRequest,
@@ -288,7 +288,7 @@ export function isPublicOwnerControllerManifest(manifest){
  return manifest?.schema==='ZGMINI_PC_UPDATE_V1'&&manifest.purpose==='pc-controller-maintenance'&&
   manifest.controllerOnlyInstall===true&&manifest.approval?.grade==='B'&&
   manifest.approval.scope==='PC_CONTROL_CONTROLLER_UPDATE'&&
-  /^https:\/\/github\.com\/ansqhd5774-Choi\/zgmini-pc-control\/pull\/[1-9]\d*$/.test(manifest.approval.ref??'')&&
+  parseExecutionSourceReference(manifest.approval.ref)!==null&&
   manifest.selectiveSource?.schema==='ZGMINI_CONTROLLER_SELECTIVE_SOURCE_V1'&&
   !Object.hasOwn(manifest,'infrastructureEvidence')&&Array.isArray(files)&&files.length>0&&files.length<=32&&
   files.every(file=>file&&(file.path==='config/operations.json'||/^controller\/[a-z][a-z0-9-]*\.mjs$/.test(file.path))&&/^[a-f0-9]{64}$/.test(file.sha256??''));

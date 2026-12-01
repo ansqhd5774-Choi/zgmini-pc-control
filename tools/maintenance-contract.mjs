@@ -7,6 +7,49 @@ export {SOURCE_BUNDLE_OPERATION,SOURCE_BUNDLE_ISSUE_TITLE,
   validateSourceBundleIssueEnvelope,validateSourceBundleBApproval}
   from './source-bundle-register.mjs';
 
+// Governance decision only; caller authentication and exact effect validation remain separate.
+export function ownerApprovalRequirement({workType,effects=[]}={}){
+ const ordinary=['code','pull-request','issue','read','diagnostic','write','install','update'];
+ const conditional=['administrator-privileges','security-settings','new-high-risk-effect','privilege-expansion','public-exposure-expansion','sensitive-data-exposure','core-protection-change'];
+ const known=[...ordinary,'system'];
+ if(!known.includes(workType)||!Array.isArray(effects)||effects.some(e=>!conditional.includes(e)))
+  return Object.freeze({ownerApprovalRequired:false,effectEvidenceRequired:true,reasons:[],executionAuthorized:false});
+ return Object.freeze({ownerApprovalRequired:effects.length>0,effectEvidenceRequired:false,reasons:[...new Set(effects)],executionAuthorized:false});
+}
+// Legacy approval.ref is source provenance, not a request for a human approval.
+export function parseExecutionSourceReference(ref){
+ if(typeof ref!=='string')return null;
+ const pr=ref.match(/^https:\/\/github\.com\/ansqhd5774-Choi\/zgmini-pc-control\/pull\/([1-9]\d*)$/);
+ if(pr&&Number.isSafeInteger(Number(pr[1])))return Object.freeze({kind:'pull_request',number:Number(pr[1])});
+ const commit=ref.match(/^https:\/\/github\.com\/ansqhd5774-Choi\/zgmini-pc-control\/commit\/([a-f0-9]{40})$/);
+ return commit?Object.freeze({kind:'commit',sha:commit[1]}):null;
+}
+
+// I/O ports verify immutable source provenance; never consult PR review approvals.
+export function verifyControllerExecutionSource(manifest,{isAncestor,readPullRequest,readPin}={}){
+ const deny=code=>{throw Object.assign(Error(code),{code});};
+ const ref=parseExecutionSourceReference(manifest?.approval?.ref),selective=manifest?.selectiveSource;
+ if(!ref||typeof isAncestor!=='function')deny('EXECUTION_SOURCE_REFERENCE_INVALID');
+ let pinRevision;
+ if(ref.kind==='commit'){
+  if(ref.sha!==(selective?.mainSha??manifest.targetSha))deny('EXECUTION_SOURCE_REFERENCE_MISMATCH');
+  if(isAncestor(ref.sha,'refs/remotes/origin/main')!==true)deny('EXECUTION_SOURCE_NOT_ON_MAIN');
+  pinRevision='refs/remotes/origin/main';
+ }else{
+  if(typeof readPullRequest!=='function')deny('EXECUTION_SOURCE_READ_PORT_MISSING');
+  const pr=readPullRequest(ref.number);
+  if(pr?.merged!==true||!/^[a-f0-9]{40}$/.test(pr.merge_commit_sha??''))deny('EXECUTION_SOURCE_PR_NOT_MERGED');
+  if(isAncestor(pr.merge_commit_sha,selective?'refs/remotes/origin/main':manifest.targetSha)!==true)
+   deny(selective?'SELECTIVE_APPROVAL_NOT_ON_MAIN':'APPROVAL_PR_TARGET_MISMATCH');
+  pinRevision=pr.merge_commit_sha;
+ }
+ if(selective){
+  if(typeof readPin!=='function')deny('EXECUTION_SOURCE_READ_PORT_MISSING');
+  validateControllerSelectivePin(manifest,readPin(pinRevision,'approvals/controller-selective-targets/'+manifest.targetSha+'.json'));
+ }
+ return Object.freeze({sourceVerified:true,ownerApprovalRequired:false,kind:ref.kind});
+}
+
 // A recovery may drain jobs before the first Controller-byte mutation. Recheck
 // the exact preapproved live protected state both before intake pause and just
 // before a previous Controller is restored. No mutation or baseline rewriting.
@@ -669,7 +712,7 @@ export function validateR6HostRegistrationRequest(request,manifestBytes,{
   requireKeys(manifest.approval,APPROVAL_KEYS,"R6_HOST_APPROVAL_FIELDS_INVALID");
   if(manifest.approval.grade!=="B"||manifest.approval.scope!==R6_HOST_SCOPE
     ||!/^https:\/\/github\.com\/ansqhd5774-Choi\/zgmini-pc-control\/pull\/[1-9]\d*$/.test(manifest.approval.ref))
-    throw Error("R6_HOST_B_APPROVAL_REQUIRED");
+    throw Error("R6_HOST_EXECUTION_SPEC_INVALID");
   requireKeys(manifest.checks,R6_HOST_CHECK_KEYS,"R6_HOST_CHECKS_FIELDS_INVALID");
   if(manifest.checks.status!=="PASS"||manifest.checks.fileCount!==16
     ||manifest.checks.sourceManifestSha256!==R6_HOST_SOURCE_MANIFEST_SHA256)
@@ -734,8 +777,8 @@ export function validateUpdateRequest(issue,manifestBytes,{
   requireKeys(raw.approval,APPROVAL_KEYS,"UPDATE_APPROVAL_FIELDS_INVALID");
   if(raw.approval.grade!=="B"
     ||raw.approval.scope!==PURPOSE_SCOPE[raw.purpose]
-    ||!/^https:\/\/github\.com\/ansqhd5774-Choi\/zgmini-pc-control\/pull\/[1-9]\d*$/.test(raw.approval.ref)){
-    throw Error("UPDATE_B_APPROVAL_REQUIRED");
+    ||!parseExecutionSourceReference(raw.approval.ref)){
+    throw Error("UPDATE_EXECUTION_SPEC_INVALID");
   }
   requireKeys(raw.checks,CHECK_KEYS,"UPDATE_CHECKS_FIELDS_INVALID");
   if(raw.checks.status!=="PASS"||raw.checks.targetSha!==raw.targetSha

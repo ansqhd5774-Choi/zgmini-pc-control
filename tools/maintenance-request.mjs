@@ -6,7 +6,7 @@ import {createHash} from 'node:crypto';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {execFileSync} from 'node:child_process';
-import {prepareControllerUpdateRequest,validateMaintenanceRequest,validateUpdateRequest,
+import {parseExecutionSourceReference,prepareControllerUpdateRequest,validateMaintenanceRequest,validateUpdateRequest,
  CONTROL_ACTOR,CONTROL_REPOSITORY,CI_CONTROLLER_ACTOR,controllerBReceiptMarker,
  installedControllerBPolicy} from './maintenance-contract.mjs';
 
@@ -89,18 +89,20 @@ export async function resolveControllerApprovalCI(approvalRef,{runId,readRun,lis
  // The relevant CI run must be tied to the exact approved source PR.
  // Selective install target is not itself a PR HEAD. Its existing manifest
  // and pin checks stay with the independent maintenance receiver.
- const match=typeof approvalRef==='string'&&approvalRef.match(/^https:\/\/github\.com\/ansqhd5774-Choi\/zgmini-pc-control\/pull\/([1-9]\d*)$/);
- const number=match?Number(match[1]):0;
- if(!Number.isSafeInteger(number)||number<=0||typeof readApprovalPr!=='function')
-  fail('MAINTENANCE_CI_APPROVAL_PR_REQUIRED');
- const pr=await readApprovalPr(number);
- const stateMatches=approvalState==='MERGED'?pr?.merged===true:
-  approvalState==='OPEN'?pr?.state==='open'&&pr.merged===false&&pr.draft===false:false;
- if(pr?.number!==number||!stateMatches||pr.base?.ref!=='main'||
-    pr.base?.repo?.full_name!==CONTROL_REPOSITORY||
-    pr.head?.repo?.full_name!==CONTROL_REPOSITORY||
-    !/^[a-f0-9]{40}$/.test(pr.head?.sha??''))
-  fail('MAINTENANCE_CI_APPROVAL_SOURCE_MISMATCH');
+ const source=parseExecutionSourceReference(approvalRef);
+ if(!source)fail('MAINTENANCE_CI_SOURCE_REFERENCE_REQUIRED');
+ const number=source.kind==='pull_request'?source.number:null;
+ let pr;
+ if(source.kind==='commit')pr={head:{sha:source.sha}};
+ else{
+  if(typeof readApprovalPr!=='function')fail('MAINTENANCE_CI_SOURCE_REFERENCE_REQUIRED');
+  pr=await readApprovalPr(number);
+  const stateMatches=approvalState==='MERGED'?pr?.merged===true:
+   approvalState==='OPEN'?pr?.state==='open'&&pr.merged===false&&pr.draft===false:false;
+  if(pr?.number!==number||!stateMatches||pr.base?.ref!=='main'||
+   pr.base?.repo?.full_name!==CONTROL_REPOSITORY||pr.head?.repo?.full_name!==CONTROL_REPOSITORY||
+   !/^[a-f0-9]{40}$/.test(pr.head?.sha??''))fail('MAINTENANCE_CI_APPROVAL_SOURCE_MISMATCH');
+ }
  const matches=run=>matchesLegacySourceCI(run,pr.head.sha);
 
  // A main approval publication may not carry a source CI run ID. Find

@@ -281,13 +281,13 @@ export function validateHandoffIntent(issue,body,approval,installed,rawDigest){
    ||!Array.isArray(labels)||!labels.some(label=>label?.name==='pc-maintenance'))
    code('HANDOFF_REQUEST_ACTOR_OR_LABEL_DENIED');
  if(!approval||approval.schema!=='ZGMINI_MAINTENANCE_HANDOFF_V2'
-   ||approval.transition!=='SEVEN_TO_SEVEN'||approval.approved!==true
+   ||approval.transition!=='SEVEN_TO_SEVEN'
    ||approval.scope!=='COOPERATIVE_OR_STOPPED_RECEIVER_IN_PLACE'
    ||approval.targetSha!==body.targetSha
    ||approval.installedSha!==installed?.sourceSha
    ||!sha64.test(rawDigest??'')
    ||body.approvalManifestSha256!==rawDigest)
-   code('HANDOFF_APPROVAL_BYTES_OR_SOURCE_MISMATCH');
+   code('HANDOFF_SPEC_BYTES_OR_SOURCE_MISMATCH');
  return Object.freeze({requestId:body.requestId,targetSha:body.targetSha});
 }
 function ghRead(args){

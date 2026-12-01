@@ -68,10 +68,9 @@ test('strict operation/schema/request ID/fields reject arbitrary remote commands
   assert.throws(()=>admit(value),/HANDOFF_REQUEST_CONTRACT_INVALID/);
  }
 });
-test('a merged source without exact B approval, scope or raw file bytes does not authorize handoff',()=>{
+test('a merged source without exact B scope or raw file bytes does not authorize handoff',()=>{
  for(const mutation of [
-  a=>{a.approval.approved=false;},
-  a=>{a.approval.schema='ZGMINI_MAINTENANCE_HANDOFF_V1';},
+    a=>{a.approval.schema='ZGMINI_MAINTENANCE_HANDOFF_V1';},
   a=>{a.approval.transition='SIX_TO_SEVEN';},
   a=>{a.approval.scope='STOPPED_RECEIVER_IN_PLACE_ONLY';},
   a=>{a.approval.targetSha='a'.repeat(40);},
@@ -80,7 +79,7 @@ test('a merged source without exact B approval, scope or raw file bytes does not
   a=>{a.body.approvalManifestSha256='d'.repeat(64);},
  ]){
   const value=validIntent();mutation(value);
-  assert.throws(()=>admit(value),/HANDOFF_APPROVAL_BYTES_OR_SOURCE_MISMATCH/);
+  assert.throws(()=>admit(value),/HANDOFF_SPEC_BYTES_OR_SOURCE_MISMATCH/);
  }
 });
 
@@ -128,7 +127,7 @@ test('replay survives advanced installed SHA and rejects forged receipt identiti
  const p=make();
  assert.deepEqual(validateExistingHandoffReceipt(p.issue,p.body,p.receipt,1378),
   {requestId,targetSha:fixedSha});
- assert.throws(()=>admit(p),/HANDOFF_APPROVAL_BYTES_OR_SOURCE_MISMATCH/);
+ assert.throws(()=>admit(p),/HANDOFF_SPEC_BYTES_OR_SOURCE_MISMATCH/);
  for(const mutate of [
   x=>{x.issue.author.login='untrusted';},
   x=>{x.issue.labels=[];},
@@ -249,3 +248,5 @@ test('pre-import CAS verifier accepts only exact ordered nine-file policy and by
  const changedIo={...io,readFileSync(p){return drift.get(p)??io.readFileSync(p);},lstatSync(p){const bytes=drift.get(p);if(bytes)return {isDirectory:()=>false,isFile:()=>true,isSymbolicLink:()=>false,nlink:1,size:bytes.length,mtimeMs:1,ino:1};return io.lstatSync(p);}};
  assert.equal(verifyIndependentCasBundleBeforeImport(policy,changedIo),false);
 });
+
+test('B handoff intake accepts exact technical spec without an Owner approval flag',()=>{const v=validIntent();v.approval.approved=false;assert.equal(admit(v).targetSha,fixedSha);delete v.approval.approved;assert.equal(admit(v).requestId,requestId);});
