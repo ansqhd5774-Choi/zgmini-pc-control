@@ -607,3 +607,12 @@ test('existing Installer command rejects unverified Actions candidate evidence',
  }finally{if(old.actions===undefined)delete process.env.GITHUB_ACTIONS;else process.env.GITHUB_ACTIONS=old.actions;
   if(old.runner===undefined)delete process.env.RUNNER_NAME;else process.env.RUNNER_NAME=old.runner;}
 });
+
+test('historical installation inventories remain explicit and immutable',async()=>{
+ const {legacyIndependentCasFiles,priorWriterCasFiles}=await import('../tools/independent-cas-install.mjs');
+ assert.equal(Object.isFrozen(legacyIndependentCasFiles),true);
+ assert.equal(Object.isFrozen(priorWriterCasFiles),true);
+ assert.deepEqual(legacyIndependentCasFiles,[
+ 'tools/independent-cas-bundle-verifier.mjs','tools/independent-cas-contract.mjs','tools/independent-cas-installed-bytes.mjs','tools/independent-cas-projection.mjs','tools/independent-cas-watchdog-runtime.mjs','tools/independent-cas-intake.mjs','tools/independent-cas-watchdog-adapter.mjs','tools/independent-cas-receipt-store.mjs','tools/independent-cas-local-observation.mjs','tools/independent-cas-readonly-dispatch.mjs']);
+ assert.deepEqual(priorWriterCasFiles,[...legacyIndependentCasFiles,'tools/independent-controller-b-observation.mjs']);
+});

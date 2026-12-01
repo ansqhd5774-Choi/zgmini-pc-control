@@ -137,6 +137,14 @@ const TARGET4938='0323d47515b6be1687f3b93084461bd095554320';
  * It never authorizes, archives, unlocks, rolls back, retries or installs.
  * All paths are constants derived from the original request ID.
  */
+// Remote workflow observation must not discard local recovery evidence.
+export function inspectWorkflowState(query){
+ try{
+  const state=query()?.state;
+  return ['active','disabled_manually','disabled_inactivity'].includes(state)?state:null;
+ }catch{return null;}
+}
+
 export function verifyObservedSupervisor(status){
  const s=status?.supervisor;
  return s?.ownerProcessAlive===true&&s.identityVerified===true&&
@@ -273,7 +281,7 @@ function observe(requestId){
  const state={ledger,identityVerified,ownerAlive:alive(owner.pid),installLockHeld:installLock.held===true,actualSha:host.controllerSourceSha,controllerVerified,
   maintenanceVerified,backupExists:fs.existsSync(path.join(control,'backups','controller-update-'+requestId)),
   backlogExists:fs.existsSync(path.join(root,'backlog',requestId+'.json')),
-  workflow:github('actions/workflows/pc-job.yml').state,
+  workflow:inspectWorkflowState(()=>github('actions/workflows/pc-job.yml')),
   ...operatingRunners,
   otherLeaseCount:inspectStep('RECOVERY_CONTROL_LEASES_UNREADABLE',()=>fs.readdirSync(path.join(control,'leases')).filter(x=>x!=='supervisor'&&!x.startsWith('supervisor.dead-')).length)};
  return {state,ownerBytes,markerBytes,ledgerBytes};
