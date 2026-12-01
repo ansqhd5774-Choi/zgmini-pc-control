@@ -19,13 +19,15 @@
 | Issue·PR 쓰기 | 기존 인증 GitHub 연결 | 이미 인증된 로컬 git/API 경로가 있을 때만 사용 | 원본 Issue/PR readback. 인증 쓰기 경로가 없으면 쓰기만 BLOCKED; 수정·댓글·병합을 주장하지 않음 |
 | 코드 구현·단위시험 | 기존 checkout, 고정 런타임/패키지, 저장소 테스트 | 기존 Node test/lint/검증 스크립트와 로컬 도구. 의존성 설치는 lockfile·기존 CI 절차만 사용 | 명령·테스트·종료 코드·branch/SHA. 새 유료 IDE·테스트 SaaS 금지 |
 | 소스 PR CI | 기존 GitHub Actions와 필수 검사 | 동일 SHA의 유효한 성공 결과 재사용, 영향받는 누락 검사만 기존 Workflow에서 실행 | 정확 PR HEAD Run/Job과 merge SHA. 전체 CI를 새 Gate로 만들지 않음 |
-| 운영 PC A급 읽기 | 기존 `pc-job` Issue → Actions → 고정 Controller → 운영 Runner 6개 → JSON/TXT 회수 | 기존 allowlist의 동일 효과 읽기 probe 또는 동일 범위의 유효 JSON/TXT 재사용 | 원본 Issue/Run/attempt, 실제 Runner/host, status/code, JSON/TXT. queued/CI PASS는 기능 PASS가 아님 |
-| 독립 Controller | 기존 `pc-independent` 요청과 독립 Watchdog | 기존 요청·receipt reconcile 후 신규 고유 요청만 기존 계약으로 제출 | requestId, 원본 Issue, watchdog receipt, 실제 결과. 불명확 요청을 일반 `pc-job`으로 중복 제출 금지 |
+| 독립 Controller A·B·C (운영 PC 기본) | 기존 `pc-independent` 요청 → 독립 Watchdog → 등록된 A operation/기존 B Maintenance Receiver/등록된 C 실행기 | 기존 receipt/Claim reconcile → 동일 등록 범위 내 필요한 신규 고유 요청만 제출. 추가 권한·임의 명령 금지 | 기존 영수증·requestId·executionRoute 및 A 결과 또는 B/C 설치·실제 효과 증거. 독립 Controller 활성화가 모든 operation의 PASS는 아님 |
+| 일반 운영 PC A급 읽기 (기존 허용 경로 유지) | 기존 `pc-job` Issue → Actions → 고정 Controller → 운영 Runner 6개 → JSON/TXT 회수 | 독립 경로에서 해당 operation이 등록되지 않았고 일반 경로의 정확한 허용 계약이 확인된 경우에만 기존 경로 이용 | 원본 Issue/Run/attempt, 실제 Runner/host, status/code, JSON/TXT. queued/CI PASS는 기능 PASS가 아님 |
 | 승인 B급 설치/갱신 | 기존 승인 manifest와 설치된 독립 유지보수 Receiver | 승인 범위 안에서 manifest/source SHA/CAS/백업·복구와 Receiver 지원 operation 재사용 | manifest SHA, source SHA, Claim/lease, pre/postimage, 설치·사후검사. A 경로로 B 권한 우회 금지 |
 | C급 관리자·보안·시스템 효과 | 현행 C급 승인·실행 계약 | 계약이 사용자 직접 인증/실행을 요구하는 단계만 사용자 직접 처리. 독립 코드·문서·격리 테스트는 계속 | 효과별 승인과 실제 결과. 무료 대체를 이유로 C급 자동 실행/A·B 위장 금지 |
 | Cloudflare 읽기 | 운영 PC `w05-cloudflare-deployment-readonly`와 기존 Wrangler OAuth의 고정 공식 REST API GET | 유효한 JSON/TXT 재사용. 새 조회가 꼭 필요할 때만 기존 등록 경로로 고유 요청 1회 | Deployment/Version/traffic/domain 결과. 읽기를 배포/DNS/D1 쓰기로 확대 금지 |
 | 공개 기술 조사 | 공식 공급자 문서·공개 API·기본 제공 무료 웹 검색 | 공식 URL 직접 HTTPS GET 또는 저장소에 보존된 원본 자료 | 출처 URL·조회 시각·버전. 로그인/유료 자료는 확인된 공개 범위와 미확인 범위 분리 |
 | 결과 회수 | 원본 GitHub Issue 댓글 및 기존 JSON/TXT 경로 | 기존 Run/artifact/receipt 조회·재사용. 댓글 실패 시 원본 상태를 재조회한 뒤 기존 계약으로 기록 | 원본 Issue/Run/requestId와 결과 식별자/SHA. 댓글 ACK는 실행/타 대화 수신 증거가 아님 |
+
+**운영 PC 자동화 우선순위:** 이미 실제 A·B·C 수신 경로가 실증된 독립 Controller를 먼저 확인한다. 해당 작업이 미등록이면 일반 Runner의 기존 허용 operation 또는 기존 유지보수 Receiver 계약을 조사한다. 어느 인증된 경로도 해당 효과를 지원하지 않으면 해당 단계만 `AUTOMATION_BLOCKED`로 남기고 최소 소스/계약 개선을 진행한다. 사용자 CMD·ZIP 실행은 일반 자동화 대체 경로가 아니며, 실제 사용자 Windows 인증이 필요한 C급 단계 또는 사용자가 별도 요청한 수동 작업만 예외다. [공통 표준 §4](PC_AUTOMATION_STANDARD.md#4-pc-직접-접근이-없는-경우--독립-controller-상용-운영-우선-2026-12-02)를 따른다.
 
 ## 표준 실행 순서
 

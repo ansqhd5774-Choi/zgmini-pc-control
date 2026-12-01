@@ -250,11 +250,15 @@ Runner Online, Job 배정, 단계 시작, Controller 실행, 실제 기능 PASS,
 Offline이면 Issue를 반복하지 않고 기존 Supervisor/watchdog/guardian·heartbeat·실제 생존과 원장을 확인한다. PID나 오래된 파일만으로 정상 판정하지 않는다.
 사용자 로그인 기반 시작의 한계를 유지한다. PC 전원 꺼짐·로그인 전은 코드 장애가 아니다. 기존 복구 계약 [RUNNER_RECOVERY](RUNNER_RECOVERY.md), [CONTROLLER_RECOVERY](CONTROLLER_RECOVERY.md)를 적용하며 Core lock 삭제·전체 node 종료·무조건 재설치는 하지 않는다.
 
-## 4. PC 직접 접근이 없는 경우
+## 4. PC 직접 접근이 없는 경우 — 독립 Controller 상용 운영 우선 (2026-12-02)
 
-기존 Runner·독립 유지보수기·승인된 PC 도구를 우선한다. 설치된 환경을 다시 설치하지 않는다. 도구 미연결을 PC 장애로 판단하지 않는다.
-사용자 실행이 꼭 필요하면 기존 검증 도구를 호출하는 실제 CMD/ZIP을 제공한다. 명령 복사·파일 작성·경로/SHA 편집을 사용자에게 요구하지 않는다.
-목적·준비 상태·실행 위치·일반 권한·정확히 한 번·정상값·STOP·금지 행동·보낼 결과를 안내한다. 비민감 TXT와 자동 회수를 우선한다. Windows 미검증 도구를 검증된 운영 도구로 표현하지 않는다. 파일 제공이 불가능하면 정확한 도구 한계를 밝힌다.
+운영 PC는 단일 `PC / E:\ZGmini`이며, **이미 설치되어 A·B·C 수신·실행 경로가 실증된 독립 Controller/Watchdog·Maintenance Receiver를 PC 작업의 1차 경로**로 사용한다. 기존 등록 작업·허용 범위만 실행하고, 일반 `pc-job` Actions/운영 Runner 6개는 해당 등록 기능의 기존 운영 경로이거나 독립 경로가 지원하지 않는 기존 허용 작업일 때만 사용한다. [실제 독립 A/B/C 계약](operations/independent-controller-abc.md)과 [운영 증거](operations/controller-operation-runbook.md)를 따른다. 정책의 A·B·C 허용은 모든 개별 operation의 설치·실증 완료나 임의 명령 실행 권한을 뜻하지 않는다.
+
+PC 파일을 이 대화에서 직접 읽을 수 없더라도 먼저 **기존 원본 Issue·requestId·durable ledger/영수증·Watchdog readback 및 등록된 조회 operation**을 확인한다. 기존 Owner 인증 운영 경로로 계속할 수 있는 일은 담당자가 처리하며, 미연결을 PC 자체 장애나 사용자 작업 필요로 단정하지 않는다. 새 Runner/Workflow/상시 감시·원격 제어·유료 도구·새 승인 Gate를 임시 우회용으로 만들지 않는다. 확인되지 않은 요청 또는 UNKNOWN은 기존 Claim/receipt를 조회하기 전 재제출하지 않는다.
+
+**사용자 CMD/ZIP 수동 실행을 자동화 작업의 기본 대체·선행 조건으로 지정하지 않는다.** 독립 Controller·기존 등록 Runner·유지보수 Receiver가 해당 효과를 지원하지 않으면 필요한 범위만 `AUTOMATION_BLOCKED`로 기록하고, 실제 부족한 등록 operation·원본 접근·인증/권한을 구분하여 소스·기존 설치 계약 내 복구를 추진한다. 해당 차단으로 독립적으로 가능한 코드·CI·문서·검증 작업까지 중단하거나 반복 문서/ZIP을 제작하지 않는다.
+
+실제 C급 보안·시스템 변경처럼 운영 계약에 따라 **사용자 본인의 Windows 승인·대화형 인증이 반드시 필요한 단계**에만 구체적으로 제한된 사용자 행위를 요청할 수 있다. 그 외에는 사용자가 별도로 수동 실행을 요청한 경우에 한해, 이미 검증된 단회 도구·정확한 범위·정상값·STOP·비민감 결과를 안내한다. 사용자가 요청하지 않은 CMD/ZIP 실행을 완료 전제조건으로 떠넘기지 않는다. 미검증 Windows 파일을 운영 검증 도구로 주장하지 않는다.
 
 ## 5. 상시 승인과 안전한 업데이트
 
