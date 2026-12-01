@@ -4187,3 +4187,11 @@ test('Controller B receiver readback is explicit and operating-only',()=>{
  const h=event('handoff');const hr=JSON.parse(h.issue.body);hr.probe=raw.probe;h.issue.body=JSON.stringify(hr);
  assert.throws(()=>authenticateProcess(h,env,'handoff'),/REQUEST_SCOPE_INVALID/);
 });
+
+test('historical recovery snapshot is explicit and operating-only',()=>{
+ const e=event('operating');const raw=JSON.parse(e.issue.body);raw.probe='historical-recovery-snapshot-readonly';e.issue.body=JSON.stringify(raw);
+ assert.equal(authenticateProcess(e,env,'operating').historicalRecoverySnapshotReadonly,true);
+ assert.equal(authenticateProcess(event('operating'),env,'operating').historicalRecoverySnapshotReadonly,undefined);
+ const h=event('handoff');const hr=JSON.parse(h.issue.body);hr.probe=raw.probe;h.issue.body=JSON.stringify(hr);
+ assert.throws(()=>authenticateProcess(h,env,'handoff'));
+});
