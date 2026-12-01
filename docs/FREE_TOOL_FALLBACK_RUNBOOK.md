@@ -49,6 +49,20 @@
 | 무료 공개 근거 부족 | `UNVERIFIED` | 입증된 범위만 보고하고 미확인 사실 추정 금지 |
 | 대체 경로 없음 | 단계별 `BLOCKED` | 차단 대상·필요 연결/권한·영향만 기록하고 독립 작업 계속 |
 
+## 불변 Git Tree·Blob 조회 대체 절차
+
+기존 인증과 이미 확보한 원본을 재사용한다. 다음은 조회 방법 선택 기준이며 새 승인이나 필수 실행 Gate가 아니다.
+
+1. 기존 checkout·Git 객체·저장 원본에서 대상 commit SHA와 필요한 경로를 확인한다. 전체 목록이 필요하면 기존 Git 객체에서 `git ls-tree -r --full-tree <commit> -- <scope>`, 원본은 `git cat-file blob <blob-sha>`를 사용한다. Git 객체가 없는 환경에서 같은 DNS 실패를 반복하지 않는다.
+2. 기존 인증 GitHub 연결에서 commit의 root tree SHA와 Tree API 조회 기능을 확인한다. recursive 응답의 truncated=true이면 하위 tree SHA별 비재귀 조회로 필요한 범위를 완성한다. 도구가 Tree 읽기를 지원하지 않으면 생성 API로 대체하지 않는다.
+3. Tree 조회가 불가능하면 불변 commit SHA 기준 Contents API로 필요한 파일을 확보하고 반환된 Blob SHA로 기존 Blob API를 이용한다. 디렉터리 목록이 지원되면 필요한 하위 디렉터리까지 조회한다. 개별 파일 성공을 전체 Tree 완전성으로 간주하지 않는다.
+4. 확보한 원본 바이트를 실행 환경에 저장하고 Git blob 해시와 파일 SHA-256을 구분하여 검증한다. 출력 잘림·요약·오류 응답은 원본으로 사용하지 않는다. 이미 확보한 증거를 재사용하여 변경분 분석과 독립 작업을 계속한다.
+5. 전체 Tree가 필요한데 증거가 불완전하면 해당 검증만 미완료로 기록한다. 기존 인증 경로와 기존 checkout/Runner의 적합한 조회 경로가 모두 불가능할 때만 해당 단계의 AUTOMATION_BLOCKED를 기록한다. HTTP 400만으로 권한 차단을 확정하지 않는다.
+
+기존 작업 원장에 저장소, commit SHA, 조회 범위, root/subtree SHA(확보 시), 경로별 Blob SHA, 원본 SHA-256 및 로컬 경로(확보 시), 조회 방법, 실제 응답/오류, 누락 범위와 다음 실행을 기록한다. 결과는 전체 범위 검증 완료 / 개별 파일 확보 / 부분 조회 / 조회 불가로 구분한다. 파일 존재 확인은 승인 계보 또는 운영 설치 검증을 대신하지 않는다.
+
+실제 사례: #5137의 d3cdc35afaf0d741b51ff29e7890b2a2372372a6 조회에서 기존 인증 API로 필수 파일 9개와 Blob SHA를 확보했으나 연결 도구에 Tree 읽기 기능이 없고 commit 응답에 root tree SHA가 없었다. 결과는 개별 파일 확보 9/9이며 전체 Tree 미검증이다. 기존 Git 객체 조회는 후속 경로이며 성공으로 기록하지 않는다. [작업 증거](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5137#issuecomment-7317270019).
+
 ## 금지되는 대체 방식
 
 - 다른 유료 브라우저/플러그인/크레딧 서비스로 전환
