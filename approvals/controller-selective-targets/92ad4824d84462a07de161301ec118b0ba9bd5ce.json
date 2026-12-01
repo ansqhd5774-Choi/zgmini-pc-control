@@ -1,0 +1,17 @@
+{
+  "schema": "ZGMINI_CONTROLLER_SELECTIVE_PIN_V1",
+  "installedSha": "d3cdc35afaf0d741b51ff29e7890b2a2372372a6",
+  "targetSha": "92ad4824d84462a07de161301ec118b0ba9bd5ce",
+  "sourceMainSha": "d9f8bd073f8e0dc26dd92b90d0adbb9b9d53a3f8",
+  "targetBranch": "codex/alpaca-controller-selective-5197",
+  "customPaths": [
+    "controller/operations.mjs"
+  ],
+  "allowFiles": [
+    {
+      "path": "controller/operations.mjs",
+      "sha256": "223442060838441c21d12396a6b079e4546ec33f558560f1c3fd0fab314ec246"
+    }
+  ],
+  "approvalRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/5208"
+}
