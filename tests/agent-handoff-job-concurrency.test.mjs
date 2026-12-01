@@ -59,7 +59,7 @@ test('Proactive, Deep Diagnostics and Queue Board use independent groups',()=>{
   assert.equal(workflows[2].group,'zgmini-handoff-control-board');
 });
 
-test('single-PC metadata retains existing triggers, permissions and fixed seat',()=>{
+test('single-PC pooled metadata retains existing triggers and permissions',()=>{
   for(const {file} of workflows){
     const yaml=read(file);
     assert.match(yaml,/runs-on: \[self-hosted, Windows, X64, zgmini-pc-control\]/);
@@ -237,7 +237,7 @@ test('Public intake, progress and return require exact Owner repository and Issu
    'github.event.issue.user.id == 327938088',
    "vars.ZGMINI_AGENT_HANDOFF_ENABLED == 'true'"
   ]) assert.ok(block.includes(required),name+' missing '+required);
-  assert.match(block,/runs-on: \[self-hosted, Windows, X64, zgmini-pc-control\]/);
+  assert.match(block,/runs-on: \[self-hosted, Windows, X64, zgmini-pc-control, zgmini-seat-06\]/);
   assert.doesNotMatch(block,/contents: write|actions: write|pull-requests: write|secrets\./);
  }
 });
