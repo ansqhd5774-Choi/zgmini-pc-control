@@ -12,6 +12,14 @@ test('two update requests cannot acquire the global Controller-install lease',()
  assert.throws(()=>acquireMaintenanceLock(root,'controller-install'),{code:'MAINTENANCE_LOCK_BUSY_OR_RECOVERY_REQUIRED'});
  first.release();const second=acquireMaintenanceLock(root,'controller-install');second.release();
 });
+test('absent install lease reports verified clear lease-scoped recovery marker',()=>{
+ const root=fixture();
+ assert.deepEqual(maintenanceLockStatus(root,'controller-install'),{held:false,recoveryRequired:false});
+ const lock=acquireMaintenanceLock(root,'controller-install');
+ assert.equal(maintenanceLockStatus(root,'controller-install').recoveryRequired,false);
+ lock.release();
+ assert.deepEqual(maintenanceLockStatus(root,'controller-install'),{held:false,recoveryRequired:false});
+});
 test('a second Startup receiver cannot poll in parallel with the first',()=>{
  const root=fixture(),one=acquireMaintenanceLock(root,'receiver');
  assert.throws(()=>acquireMaintenanceLock(root,'receiver'),{code:'MAINTENANCE_LOCK_BUSY_OR_RECOVERY_REQUIRED'});
