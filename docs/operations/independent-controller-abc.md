@@ -1,5 +1,7 @@
 # 독립 Controller A·B·C 실행
 
+**운영 진입점:** [Controller 운영·갱신 재사용 절차](controller-operation-runbook.md). 기존 도구·Manifest 구조·여섯 단계의 재사용 기준·실PC 증거·미완료 범위를 한곳에서 확인한다. 아래 설치 설명은 구축 이력이며 현재 완료 여부는 해당 증거 절과 실제 원장을 기준으로 판정한다.
+
 2026-12-01 사용자는 독립 Controller에서 읽기·쓰기와 A/B/C 작업을 모두 처리하도록 지시했다. 등급을 이유로 접수를 차단하지 않고 기존 등록 실행기를 연결한다. 이전 #4751의 Candidate·Standing Policy·15분 Preflight 연쇄를 다시 만들지 않는다.
 
 ## 현재 실행 계약

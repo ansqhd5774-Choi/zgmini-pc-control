@@ -108,3 +108,7 @@ Candidate/Standing Policy 추가 승인·15분 Preflight·중복 classifier·전
 ## 2026-12-01 사용자 지시 — 독립 Controller A·B·C 전체 작업
 
 독립 Controller를 읽기 전용 관측에 한정하지 않는다. A·B·C 읽기·쓰기·시스템 작업을 기존 등록 실행기에 연결하고 등급만으로 차단하지 않는다. `pc-independent` 요청은 독립 Watchdog가 처리한다. 이전 C 자동 허용목록 비활성은 이 독립 Controller의 등록 실행 경로를 차단하는 규칙으로 확대하지 않는다. 실제 Windows 권한·Owner 인증·정확한 효과 명세·공유 잠금·단회 Claim·백업·복구는 유지한다. [실행 계약](docs/operations/independent-controller-abc.md)을 따른다.
+
+## Controller 작업의 재사용 진입점
+
+Controller 설치·갱신·새 operation 작업은 [운영·갱신 재사용 절차](docs/operations/controller-operation-runbook.md)에서 시작한다. 기존 Manifest/요청 도구·완료된 실PC 증거를 재사용하고 실제 변경분만 검사한다. 매번 과거 이슈에서 생성 구조를 재조사하거나 완료된 공통 설치를 새 미완료 단계로 만들지 않는다. 이 문서 연결은 새 승인·전역 Gate가 아니다.
