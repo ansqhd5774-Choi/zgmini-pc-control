@@ -19,7 +19,7 @@ export function classifyPullRequestRisk(files, options={}) {
   }
   const sensitive=normalized.some(f=>{
     if(isNonExecutableSupportPath(f)) return false;
-    return SENSITIVE.test(f)||AUTH_FILES.has(f)||
+    return f==='config/operations.json'||SENSITIVE.test(f)||AUTH_FILES.has(f)||
       f.startsWith('ci-approval/')||f.startsWith('approvals/')||
       f.startsWith('controller/')||f.startsWith('sidecar-b/')||
       (f.startsWith('.github/workflows/')&&/(approval|deploy|release|writer|pc-job|controller)/i.test(f));
@@ -74,9 +74,22 @@ export async function observePullRequestRisk({repository,number,fetchImpl=global
     const expected=await snapshot();
     if(!Object.values(expected).every(s=>typeof s==='string'&&/^[0-9a-f]{40}$/.test(s)))return unknown();
     const compare=await get('/compare/'+expected.baseSha+'...'+expected.headSha);
+    const risk=classifyGitHubComparison(compare,expected);
+    let operationsEffects;
+    if(risk.valid && compare.files.some(f=>f.filename==='config/operations.json'||f.previous_filename==='config/operations.json')){
+      try {
+        const readConfig=async sha=>{
+          const r=await fetchImpl(root+'/contents/config/operations.json?ref='+sha,{headers:{Accept:'application/vnd.github.raw+json'},redirect:'error',signal:AbortSignal.timeout(10000)});
+          if(!r.ok)throw new Error('CONFIG_READ_FAILED');
+          return JSON.parse(await r.text());
+        };
+        const [beforeConfig,afterConfig]=await Promise.all([readConfig(compare.merge_base_commit.sha),readConfig(expected.headSha)]);
+        operationsEffects=compareOperationsEffects(beforeConfig,afterConfig);
+      } catch {operationsEffects={state:'UNKNOWN',advisoryOnly:true,changes:[]};}
+    }
     const after=await snapshot();
     if(after.baseSha!==expected.baseSha||after.headSha!==expected.headSha)return unknown();
-    return classifyGitHubComparison(compare,expected);
+    return operationsEffects?{...risk,risk:'REVIEW_EFFECTS',requiresEffectReview:true,operationsEffects}:risk;
   }catch{return unknown();}
 }
 
