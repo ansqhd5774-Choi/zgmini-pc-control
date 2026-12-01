@@ -4139,3 +4139,11 @@ test('full maintenance remote status is explicit and operating-only',()=>{
  assert.equal(authenticateProcess(e,env,'operating').maintenanceFullStatus,true);
  assert.equal(authenticateProcess(event(),env,'operating').maintenanceFullStatus,undefined);
 });
+
+test('W03 financial evidence requires an explicit operating inventory probe',()=>{
+ const e=event('operating');const raw=JSON.parse(e.issue.body);raw.probe='w03-paid-private-readonly';e.issue.body=JSON.stringify(raw);
+ assert.equal(authenticateProcess(e,env,'operating').w03PaidPrivateReadonly,true);
+ assert.equal(authenticateProcess(event('operating'),env,'operating').w03PaidPrivateReadonly,undefined);
+ const h=event('handoff');const hr=JSON.parse(h.issue.body);hr.probe=raw.probe;h.issue.body=JSON.stringify(hr);
+ assert.throws(()=>authenticateProcess(h,env,'handoff'),/REQUEST_SCOPE_INVALID/);
+});
