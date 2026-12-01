@@ -54,3 +54,13 @@
 - C 테스트가 승인 누락·범위 불일치·재실행·복구 실패를 검증한다.
 - 기존 A 및 B 동작의 회귀가 없다.
 - 실제 운영 Controller 적용 전까지 상태는 SOURCE_READY 또는 MERGED_NOT_INSTALLED로 구분한다.
+
+
+## 2026-12-01 후속 작업 기록 — #5075
+
+- #5072 A/B/C 소스 구현과 Main 반영 확인. 기존 설계와 실제 구현을 구분한다.
+- #5075 원본 댓글 재조회: `Independent Controller A — BLOCKED`, `executionRoute=INDEPENDENT_WATCHDOG; issue=5075`만 존재. 구체적 code 미공개.
+- 저장소에서 `independent-job-5075` 검색 결과 없음. 운영 로컬 receipt의 실제 내용은 미확보.
+- 상태: AUTOMATION_BLOCKED (운영 receipt 회수 단계). 차단 원인 미확정. 원본 Claim 및 결과 보존, 재실행 금지.
+- 다음: 기존 승인된 읽기 경로로 해당 receipt의 status/code만 회수하고 실제 차단 조건에 한해 수정 여부 판단.
+- 유료 플러그인·격리 PC·신규 Runner·신규 승인 Gate 사용 없음. 이번 차수 운영 변경 및 CI 실행 없음.
