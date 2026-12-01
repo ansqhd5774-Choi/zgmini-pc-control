@@ -65,3 +65,25 @@ test('existing Private source and operational host jobs remain unchanged', () =>
   assert.ok(privateWorkflow.includes('operating-pc-inventory:'));
   assert.ok(privateWorkflow.includes('operating-c996-volume-identity:'));
 });
+
+test('operating PC host inventory keeps two issue-only Windows jobs on immutable Node24 checkout', () => {
+  assert.equal((privateWorkflow.match(/actions\/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1/g) || []).length, 2);
+  assert.ok(!privateWorkflow.includes('actions/checkout@11d5960a326750d5838078e36cf38b85af677262'));
+  for (const contract of [
+    'issues:',
+    'types: [opened]',
+    'permissions: {}',
+    'cancel-in-progress: false',
+    'operating-pc-inventory:',
+    'operating-c996-volume-identity:',
+    'github.run_attempt == 1',
+    'github.event.issue.user.id == 327938088',
+    'github.event.repository.owner.id == 327938088',
+    'runs-on: [self-hosted, Windows, X64, zgmini-pc-control]',
+    'persist-credentials: false',
+    '"E:\\ZGmini\\runtime\\node.exe"'
+  ]) assert.ok(privateWorkflow.includes(contract), 'host contract changed: ' + contract);
+  assert.equal((privateWorkflow.match(/runs-on: \[self-hosted, Windows, X64, zgmini-pc-control\]/g) || []).length, 2);
+  assert.ok(!privateWorkflow.includes('workflow_dispatch:'));
+  assert.ok(!privateWorkflow.includes('pull_request:'));
+});
