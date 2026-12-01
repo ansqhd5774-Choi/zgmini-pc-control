@@ -309,7 +309,7 @@ test('read-only operational receipt accepts only bounded diagnostic data and no 
 
 test('read-only observation validator accepts only the exact historical or current bundle inventory',()=>{
  assert.equal(currentWriterCasFiles.length,16);
- assert.match(refreshReporterSource,/currentWriterCasFiles\.length/);
+ assert.equal(independentCasFiles.length,19);
  assert.match(refreshReporterSource,/\[currentWriterCasFiles,independentCasFiles\]\.some/);
  assert.match(refreshReporterSource,/Object\.keys\(files\.bundle\)\.length===known\.length/);
  assert.match(refreshReporterSource,/known\.every\(p=>Object\.hasOwn\(files\.bundle,p\)/);
