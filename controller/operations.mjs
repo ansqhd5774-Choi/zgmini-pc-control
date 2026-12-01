@@ -379,7 +379,7 @@ export async function runOperation(request,context){
   let coreTaskXml=null,sourceTrace=null,protectedStateSha256=null;
   try{coreTaskXml=queryTask('ZGMINI-PC-Local-Core');}catch{}
   if(coreTaskXml)try{sourceTrace=inspectPcSource({dataRoot,coreTaskXml});}catch{}
-  try{protectedStateSha256=digest(JSON.stringify(protectedState(dataRoot,{queryTask,retiredTaskEvidence})));}catch{}
+  try{protectedStateSha256=digest(JSON.stringify(protectedState(dataRoot,{queryTask:task=>task==='ZGMINI-PC-Local-Core'&&coreTaskXml!==null?coreTaskXml:queryTask(task)})));}catch{}
   return inspectR17PostCancel(dataRoot,{coreTaskXml,sourceTrace,patchText:R17_PATCH_TEXT,protectedStateSha256});
  }
  if(request.operation==='us-breadth-r17-preflight')return inspectR17Windows();
