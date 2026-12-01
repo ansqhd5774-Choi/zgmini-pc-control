@@ -6,7 +6,7 @@ Repository: `ansqhd5774-Choi/zgmini-pc-control` (Public)
 
 ## Scope and result
 
-This review examines the 35 mixed Private/Public Jobs and the 16 Private-only Jobs in the current 78-workflow / 98-Job inventory. It asks whether each gate blocks ordinary source development, whether its Public branch is protected by equivalent identity/provenance validation, and whether a Private-only restriction protects a specific privileged or sensitive operation.
+This review examines the 35 mixed Private/Public Jobs and the 16 Private-only Jobs in the current 78-workflow / 99-Job inventory. It asks whether each gate blocks ordinary source development, whether its Public branch is protected by equivalent identity/provenance validation, and whether a Private-only restriction protects a specific privileged or sensitive operation.
 
 **Result:** no confirmed mixed Job acts as a global prerequisite for ordinary source development or standard GitHub-hosted source CI. The mixed Public paths are generally scoped Owner diagnostics, failure intake, or fixed/approved one-shot operations. The 16 Private-only Jobs protect host-local observers, sensitive evidence, or privileged B effects. Do not remove those restrictions in bulk.
 
@@ -97,11 +97,11 @@ No mixed Job reviewed here was identified as a global general-development gate. 
 
 ## F. Current Main re-audit — 2026-12-01
 
-Exact current Workflow source digest (SHA256): `3cbd6a0d9ccc39942d7bd5a6e64d9dddc6036de233efd4896993ae0a6656067d`.
+Exact current Workflow source digest (SHA256): `d11a35112e0572d5d874c3bbc1bd11dafedcf222363031e0637aba76e22a4b49`.
 
-- Workflow files / top-level Jobs: **78 / 98**.
-- Public-only guard Jobs: **29**; Jobs without either Private predicate: **18**.
-- Total Jobs without `repository.private == true`: **47**.
+- Workflow files / top-level Jobs: **78 / 99**.
+- Public-only guard Jobs: **31**; Jobs without either Private predicate: **17**.
+- Total Jobs without `repository.private == true`: **48**.
 - Self-hosted Jobs: **54**.
 - Jobs with `repository.private == true`: **51**, of which **35 Mixed** and **16 Private-only**.
 - Private predicate occurrences: **55** across **39** workflow files.

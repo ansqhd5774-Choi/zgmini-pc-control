@@ -49,6 +49,29 @@ export function assertSupervisorOwner(root,host,environment=process.env,io=fs){
  return 'SUPERVISOR_OWNERSHIP_VERIFIED';
 }
 
+// Independent execution authenticates the actual Watchdog process instead of
+// borrowing a Supervisor nonce. This is an internal execution option, never
+// an Issue field or a generic bypass of the original Supervisor contract.
+export function assertIndependentWatchdogOwner(root,authority,io=fs,processId=process.pid){
+ const home=path.join(path.dirname(path.resolve(root)),'pc-watchdog');
+ const install=path.join(home,'INSTALL.json'),ownerFile=path.join(home,'receiver/owner.json'),script=path.join(home,'runner-watchdog.mjs');
+ try{
+  for(const file of [install,ownerFile,script]){
+   const st=io.lstatSync(file);need(st.isFile()&&!st.isSymbolicLink()&&st.nlink===1,'INDEPENDENT_OWNERSHIP_UNVERIFIED');
+  }
+  const installed=JSON.parse(io.readFileSync(install,'utf8')),owner=JSON.parse(io.readFileSync(ownerFile,'utf8'));
+  need(authority?.pid===processId&&owner?.pid===processId&&
+   typeof authority?.nonce==='string'&&/^[0-9a-f-]{36}$/.test(authority.nonce)&&owner.nonce===authority.nonce&&
+   installed.scope==='RUNNER_RECOVERY_AND_MAINTENANCE_HANDOFF_V1'&&
+   installed.independentControllerPolicy?.schema==='ZGMINI_INDEPENDENT_CONTROLLER_POLICY_V1'&&
+   installed.independentControllerPolicy.enabled===true&&installed.independentControllerPolicy.read===true&&
+   installed.independentControllerPolicy.grades?.includes('A')&&
+   /^[a-f0-9]{64}$/.test(installed.sha256??'')&&digest(io.readFileSync(script))===installed.sha256,
+   'INDEPENDENT_OWNERSHIP_UNVERIFIED');
+  return 'INDEPENDENT_WATCHDOG_OWNERSHIP_VERIFIED';
+ }catch{need(false,'INDEPENDENT_OWNERSHIP_UNVERIFIED');}
+}
+
 // Public repository trust boundary for the *existing* fixed pc-job Issues path.
 // Repository visibility is not actor authentication. The immutable GitHub
 // repository/owner IDs, trusted owner event and default-branch workflow must

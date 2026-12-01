@@ -42,7 +42,10 @@ const s6fix2='15c109dcc2e64a9d2d443f50efc7fe4ce06ff807';
 const p0='0323d47515b6be1687f3b93084461bd095554320';
 const p0Pin={"controller/engine.mjs":"290dfdb8d3cf67825084b4c31025ce102bf74bb303dbedc7e47086759f5cdf57","controller/operations.mjs":"5c0027a15ac70daa51a16432929d38965a36d73cbbdd29c0b45bfc2a6698f9a7","config/operations.json":"95873e17a8e0d44be78b7353f99c99288500a2566cf7b1708ff51c463abaf32c","controller/s6-journal-readonly.mjs":"79a0480ac66454829bd7cfe6fb93d2a3fd3c57371c1ea2537f58e92624af4a52"};
 const p0Block="if(h.controllerSourceSha===p0){p['controller/engine.mjs']='290dfdb8d3cf67825084b4c31025ce102bf74bb303dbedc7e47086759f5cdf57';p['controller/operations.mjs']='5c0027a15ac70daa51a16432929d38965a36d73cbbdd29c0b45bfc2a6698f9a7';p['config/operations.json']='95873e17a8e0d44be78b7353f99c99288500a2566cf7b1708ff51c463abaf32c';p['controller/s6-journal-readonly.mjs']='79a0480ac66454829bd7cfe6fb93d2a3fd3c57371c1ea2537f58e92624af4a52';}";
-const preP0Workflow=workflow.replace(",p0='"+p0+"'",'').replace('&&h.controllerSourceSha!==p0','').replace(p0Block,'');
+const independent='d3cdc35afaf0d741b51ff29e7890b2a2372372a6';
+const independentPin={"controller/common.mjs":"aecb1466c244fb76fa4b591561afa2331b499ec81735391d1c040bf077c53585","controller/engine.mjs":"237a18f032d31966cd48496680c53904ce9926539d8ea1db0a28727cb0df05fd"};
+const independentBlock="if(h.controllerSourceSha===independent){p['controller/common.mjs']='aecb1466c244fb76fa4b591561afa2331b499ec81735391d1c040bf077c53585';p['controller/engine.mjs']='237a18f032d31966cd48496680c53904ce9926539d8ea1db0a28727cb0df05fd';p['controller/operations.mjs']='5c0027a15ac70daa51a16432929d38965a36d73cbbdd29c0b45bfc2a6698f9a7';p['config/operations.json']='95873e17a8e0d44be78b7353f99c99288500a2566cf7b1708ff51c463abaf32c';p['controller/s6-journal-readonly.mjs']='79a0480ac66454829bd7cfe6fb93d2a3fd3c57371c1ea2537f58e92624af4a52';}";
+const preP0Workflow=workflow.replace(",independent='"+independent+"'",'').replace('&&h.controllerSourceSha!==independent','').replace(independentBlock,'').replace(",p0='"+p0+"'",'').replace('&&h.controllerSourceSha!==p0','').replace(p0Block,'');
 const s6fixHash='79a0480ac66454829bd7cfe6fb93d2a3fd3c57371c1ea2537f58e92624af4a52';
 const s6Pin={
  'controller/operations.mjs':'d8d26f2ff7e0740676a2be3d25a35bd3799ab8d08b4f82d4d7426b9a89942631',
@@ -65,8 +68,8 @@ test('Public A audit transition changes only exact version-pinned guard, never i
 
 function guard({installed=old,drift=null,manifestDrift=null,alias=null}={}){
  const fixed=[s6fix,s6fix2].includes(installed);
- const source=installed===p0?p0:fixed?installed:installed===s6?s6:installed===next||installed===lineage?next:old;
- const expected={...pin,...(installed===p0?p0Pin:installed===next?nextPin:installed===lineage?lineagePin:installed===s6?s6Pin:fixed?{...s6Pin,'controller/s6-journal-readonly.mjs':s6fixHash}:{})};
+ const source=installed===independent?independent:installed===p0?p0:fixed?installed:installed===s6?s6:installed===next||installed===lineage?next:old;
+ const expected={...pin,...(installed===independent?{...p0Pin,...independentPin}:installed===p0?p0Pin:installed===next?nextPin:installed===lineage?lineagePin:installed===s6?s6Pin:fixed?{...s6Pin,'controller/s6-journal-readonly.mjs':s6fixHash}:{})};
  const data=new Map();
  const rootPath='E:/ZGmini/automation/pc-control';
  for(const p of Object.keys(expected)){
@@ -143,5 +146,15 @@ test('S6 nullish successors require exact new files and preserve all prior guard
   assert.equal(guard({installed:p0,drift:key}),2,key);
   assert.equal(guard({installed:p0,manifestDrift:key}),2,key);
   assert.equal(guard({installed:p0,alias:key}),2,key);
+ }
+});
+
+
+test('independent Engine overlay preserves prior pins and requires exact common/engine bytes',()=>{
+ assert.equal(guard({installed:independent}),0);
+ for(const key of Object.keys({...pin,...p0Pin,...independentPin})){
+  assert.equal(guard({installed:independent,drift:key}),2,key);
+  assert.equal(guard({installed:independent,manifestDrift:key}),2,key);
+  assert.equal(guard({installed:independent,alias:key}),2,key);
  }
 });
