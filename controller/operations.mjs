@@ -693,3 +693,34 @@ async function runApprovedShadowReadOnly({request,host,dataRoot,
   requestedSourceSha:request.sourceSha,candidateExecuted:true,
   approvedFileCount:bundle.verifiedFileCount};
 }
+
+// Controller-only asynchronous probes; retain synchronous installer APIs.
+function schedulerProbeAsync(args,{timeout,maxBuffer}){
+ return new Promise(resolve=>{
+  const child=spawn(path.join(process.env.SystemRoot||'C:/Windows','System32','schtasks.exe'),args,{windowsHide:true,stdio:['ignore','pipe','pipe']});
+  const chunks=[],stderrChunks=[];let size=0,stderrSize=0,error;
+  const stop=reason=>{error??=new Error(reason);try{child.kill();}catch{}};
+  const timer=setTimeout(()=>stop('SCHTASKS_TIMEOUT'),timeout);
+  child.stdout.on('data',chunk=>{size+=chunk.length;if(size>maxBuffer)stop('SCHTASKS_MAX_BUFFER');else chunks.push(chunk);});
+  child.stderr.on('data',chunk=>{stderrSize+=chunk.length;if(stderrSize>maxBuffer)stop('SCHTASKS_MAX_BUFFER');else stderrChunks.push(chunk);});
+  child.on('error',e=>{error=e;});
+  child.once('close',(status,signal)=>{clearTimeout(timer);resolve({status,signal,error,stdout:Buffer.concat(chunks),stderr:Buffer.concat(stderrChunks)});});
+ });
+}
+export async function nativeTaskXmlAsync(task){
+ const r=await schedulerProbeAsync(['/Query','/TN',task,'/XML'],{timeout:12000,maxBuffer:262144});
+ if(r.error||r.signal||r.status!==0)throw r.error??new Error('SCHTASKS_QUERY_FAILED');
+ return r.stdout;
+}
+export async function nativeRetiredIranEvidenceAsync(){
+ const opt={timeout:15000,maxBuffer:4000000};
+ return attestRetiredIranAbsence({exact:await schedulerProbeAsync(['/Query','/TN',retiredIranTask,'/XML'],opt),inventory:await schedulerProbeAsync(['/Query','/FO','CSV','/NH'],opt)});
+}
+export async function protectedStateAsync(dataRoot,{queryTask,includeWriterFiles=true,tasks=activeTasks}={}){
+ const output=protectedState(dataRoot,{includeWriterFiles,tasks});
+ if(queryTask)for(const task of tasks){
+  need(activeTasks.includes(task),'PROTECTED_TASK_SCOPE_NOT_ALLOWED');
+  output.tasks[task]=digest(await queryTask(task));
+ }
+ return output;
+}

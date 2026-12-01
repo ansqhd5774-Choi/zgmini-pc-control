@@ -1,5 +1,5 @@
 import fs from 'node:fs';import path from 'node:path';import {spawn} from 'node:child_process';import {fileURLToPath} from 'node:url';
-import {digest,need,validateRequest,writeJson,exclusive,errorCode,assertSupervisorOwner,commonProtectionTasks} from './common.mjs';import {protectedState,nativeTaskXml,nativeRetiredIranEvidence,
+import {digest,need,validateRequest,writeJson,exclusive,errorCode,assertSupervisorOwner,commonProtectionTasks} from './common.mjs';import {protectedStateAsync,nativeTaskXmlAsync,nativeRetiredIranEvidenceAsync,
  CORE_STATUS_STAGES} from './operations.mjs';
 import {memoryAdmissionMinimum,waitForMemoryAdmission} from './memory-admission.mjs';
 import {R6_READONLY_STAGES} from './employment-r6-collection-evidence-readonly.mjs';
@@ -38,7 +38,7 @@ async function readApprovedSourceSha(dataRoot){
  const c=JSON.parse(bytes),x=c.source;
  return [x?.sha,x?.commit,x?.commitSha,x,c.sourceSha].find(v=>typeof v==='string'&&/^[a-f0-9]{40}$/.test(v))??null;
 }
-export async function executeJob(raw,{root,policy,host,seat,runId,attempt=1,queryTask=nativeTaskXml,retiredTaskEvidence=nativeRetiredIranEvidence,fixture=false,terminateTree=null,terminationGraceMs=5000,fixtureFreeMiB=null,fixtureMemoryWaitMs=20,fixtureMemoryPollMs=2,approvedPreimageScope=null}={}){
+export async function executeJob(raw,{root,policy,host,seat,runId,attempt=1,queryTask=nativeTaskXmlAsync,retiredTaskEvidence=nativeRetiredIranEvidenceAsync,fixture=false,terminateTree=null,terminationGraceMs=5000,fixtureFreeMiB=null,fixtureMemoryWaitMs=20,fixtureMemoryPollMs=2,approvedPreimageScope=null}={}){
  need(Number.isInteger(seat)&&seat>=1&&seat<=policy.seats,'SEAT_NOT_ALLOWED');need(/^\d{1,20}$/.test(String(runId)),'RUN_ID');
  const workspaceId=`run-${runId}-${attempt}-seat-${seat}`,workspace=path.join(root,'jobs',workspaceId);fs.mkdirSync(workspace,{recursive:true});
  const start=Date.now(),report={schema:'ZGMINI_PC_RESULT_V1',jobId:workspaceId,requestId:typeof raw?.requestId==='string'&&/^[a-z0-9-]{8,80}$/.test(raw.requestId)?raw.requestId:null,startedAt:new Date(start).toISOString(),controlRepository:policy.controlRepository,controlSourceSha:host.controllerSourceSha,sourceRepository:policy.sourceRepository,requestedSourceSha:/^[a-f0-9]{40}$/.test(raw?.sourceSha??'')?raw.sourceSha:null,sourceBranch:typeof raw?.sourceBranch==='string'&&/^[a-zA-Z0-9_./-]{1,160}$/.test(raw.sourceBranch)?raw.sourceBranch:null,operation:Object.hasOwn(policy.operations,raw?.operation)?raw.operation:'NOT_ALLOWED',seat,status:'BLOCKED',code:'PREFLIGHT_NOT_COMPLETED',lastPass:'REQUEST_RECEIVED',firstFail:null,operationalWrites:0,providerCalls:0,d1Writes:0,sqliteOpened:false,controlWorkspaceWrites:true};
@@ -94,8 +94,8 @@ export async function executeJob(raw,{root,policy,host,seat,runId,attempt=1,quer
    }
   }
   if(commonProtectionRequired){
-  preflightOperation='PROTECTED_STATE_SNAPSHOT';try{before=protectedState(host.dataRoot,{includeWriterFiles,tasks:protectedTasks,queryTask:task=>{
-   try{return queryTask(task);}catch{throw Object.assign(new Error('PROTECTED_TASK_XML_QUERY_FAILED'),{code:'PROTECTED_TASK_XML_QUERY_FAILED',safeTaskName:task});}
+  preflightOperation='PROTECTED_STATE_SNAPSHOT';try{before=await protectedStateAsync(host.dataRoot,{includeWriterFiles,tasks:protectedTasks,queryTask:async task=>{
+   try{return await queryTask(task);}catch{throw Object.assign(new Error('PROTECTED_TASK_XML_QUERY_FAILED'),{code:'PROTECTED_TASK_XML_QUERY_FAILED',safeTaskName:task});}
   }});}
   catch(error){if(policyAReadOnly&&unavailableProtection(error)){
    noteUnavailableProtection(report,error,'PRECHECK');
@@ -116,7 +116,7 @@ export async function executeJob(raw,{root,policy,host,seat,runId,attempt=1,quer
   report.lastPass=before?'PROTECTED_STATE_SNAPSHOT':'CORE_STATE_READ';
   let retiredTaskHash;
   if(request.operation==='core-status'){
-   try{retiredTaskHash=retiredTaskEvidence();}
+   try{retiredTaskHash=await retiredTaskEvidence();}
    catch(error){retiredTaskHash='UNVERIFIED';report.retiredTaskObservationCode=errorCode(error);}
   }
   preflightOperation='WORKER_INPUT_WRITE';
@@ -181,8 +181,8 @@ export async function executeJob(raw,{root,policy,host,seat,runId,attempt=1,quer
    report.protectedStateUnchanged=null;report.protectionObservation='NOT_APPLICABLE';
   }else{
   preflightOperation='POSTCHECK';let after;
-  try{after=protectedState(host.dataRoot,{includeWriterFiles,tasks:protectedTasks,queryTask:task=>{
-   try{return queryTask(task);}catch{throw Object.assign(new Error('PROTECTED_TASK_XML_QUERY_FAILED'),{code:'PROTECTED_TASK_XML_QUERY_FAILED',safeTaskName:task});}
+  try{after=await protectedStateAsync(host.dataRoot,{includeWriterFiles,tasks:protectedTasks,queryTask:async task=>{
+   try{return await queryTask(task);}catch{throw Object.assign(new Error('PROTECTED_TASK_XML_QUERY_FAILED'),{code:'PROTECTED_TASK_XML_QUERY_FAILED',safeTaskName:task});}
   }});}
   catch(error){if(policyAReadOnly&&unavailableProtection(error))noteUnavailableProtection(report,error,'POSTCHECK');else throw error;}
   report.protectedBeforeSha256=before?digest(JSON.stringify(before)):null;

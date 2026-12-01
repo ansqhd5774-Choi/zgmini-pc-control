@@ -442,3 +442,13 @@ test('common source observation does not depend on unrelated Core checkpoints',a
  const {report}=await executeJob(req('runner-smoke','source-only-checkpoint-01'),c);
  assert.equal(report.status,'PASS');assert.equal(report.pcOperationalApprovedSha,'a'.repeat(40));
 });
+
+test('async Scheduler probes preserve ordered pre/post snapshots and allow timers',async()=>{
+ const c=fixture(),seen=[];let ticks=0;
+ const timer=setInterval(()=>ticks++,2);
+ try{
+ const {report}=await executeJob(req('core-status','async-scheduler-probe-01'),{...c,queryTask:async task=>{seen.push(task);await new Promise(resolve=>setTimeout(resolve,15));return Buffer.from(task);}});
+ assert.equal(report.status,'PASS');assert.equal(report.protectedStateUnchanged,true);
+ assert.deepEqual(seen,['ZGMINI-PC-Local-Core','ZGMINI-PC-Local-Korea','ZGMINI-PC-Local-Core','ZGMINI-PC-Local-Korea']);assert.ok(ticks>0);
+ }finally{clearInterval(timer);}
+});
