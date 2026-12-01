@@ -36,3 +36,5 @@ jobs:
         run: node --test tests/maintenance-handoff.test.mjs
       - name: Run maintenance preflight source regression on Windows
         run: node --test tests/maintenance-preflight-readonly.test.mjs
+      - name: Verify approved Controller source against installed bytes
+        run: node --test tests/controller-approved-installed-readonly.test.mjs
