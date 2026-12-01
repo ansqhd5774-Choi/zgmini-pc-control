@@ -337,7 +337,9 @@ test('installed Public A Controller must pass immutable host gate before old PC 
  const privateHead=wf.slice(0,wf.indexOf('  public-approved-a:'));
  const original=execFileSync('git',['show',base+':.github/workflows/pc-job.yml'],
   {cwd:root,encoding:'utf8',maxBuffer:1_000_000}).replace(/\r\n/g,'\n');
- assert.equal(privateHead,original.slice(0,original.indexOf('  public-approved-a:')),
+ const correlationLine="run-name: 'ZGMINI PC Job issue #${{ github.event.issue.number }}'\n";
+ assert.equal(privateHead.split(correlationLine).length,2,'exactly one fixed numeric issue correlation line');
+ assert.equal(privateHead.replace(correlationLine,''),original.slice(0,original.indexOf('  public-approved-a:')),
   'legacy Private job and owner admission must remain byte-identical');
  const publicTail=wf.slice(wf.indexOf('  # Public issue observation'));
  assert.equal(publicTail,original.slice(original.indexOf('  # Public issue observation')),
