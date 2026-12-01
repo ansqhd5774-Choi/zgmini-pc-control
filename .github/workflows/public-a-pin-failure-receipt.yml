@@ -1,0 +1,41 @@
+# Source-only exact public A pin-failure receipt. Never schedules or retries PC work.
+name: ZGMINI Public A Pin Failure Receipt
+on:
+  workflow_run:
+    workflows: ['ZGMINI PC Job']
+    types: [completed]
+permissions: {}
+jobs:
+  record-public-a-verifier-failure:
+    if: >-
+      github.repository == 'ansqhd5774-Choi/zgmini-pc-control' &&
+      github.event.repository.private == false &&
+      github.event.repository.id == 1442936296 &&
+      github.event.repository.owner.id == 327938088 &&
+      github.event.workflow_run.workflow_id == 404502862 &&
+      github.event.workflow_run.path == '.github/workflows/pc-job.yml' &&
+      github.event.workflow_run.event == 'issues' &&
+      github.event.workflow_run.run_attempt == 1 &&
+      github.event.workflow_run.actor.id == 327938088 &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.status == 'completed' &&
+      github.event.workflow_run.conclusion == 'failure'
+    permissions:
+      contents: read
+      actions: read
+      issues: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - name: Reconcile pinned Public A verifier failure to original Issue
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/public-a-pin-failure-receipt.mjs
