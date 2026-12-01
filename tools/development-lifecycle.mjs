@@ -147,7 +147,9 @@ export async function runProcessInventoryLifecycle(runId,api,{expectedIssueNumbe
   }
   if(!complete){results.push({closed:false,reason:'COMMENT_HISTORY_INCOMPLETE'});continue;}
   const marker='<!-- zgmini-pc-process:'+runId+':operating -->';
-  const comment=comments.find(c=>c.body?.startsWith(marker));
+  const matches=comments.filter(c=>c.user?.id===41898282&&c.user?.login==='github-actions[bot]'&&typeof c.body==='string'&&c.body.startsWith(marker));
+  if(matches.length!==1){results.push({issueNumber:issue.number,closed:false,reason:matches.length?'AMBIGUOUS_BOT_RECEIPT':'BOT_RECEIPT_NOT_VERIFIED'});continue;}
+  const comment=matches[0];
   const proof=verifyProcessInventoryCompletion({
    issue,run,job,comment,jsonText,txtText,artifactVerified:true
   });
