@@ -4,6 +4,8 @@ on:
     paths:
       - 'tools/maintenance-preflight-readonly.mjs'
       - 'tests/maintenance-preflight-readonly.test.mjs'
+      - 'tools/controller-approved-installed-check.mjs'
+      - 'tests/controller-approved-installed-readonly.test.mjs'
       - 'tests/maintenance-handoff.test.mjs'
       - 'tests/ci-controller-b-public-workflow-pin-handoff.test.mjs'
       - 'approvals/maintenance-handoffs/21854e1a250f3b4795b20d1fdf00b5da0296da30.json'
