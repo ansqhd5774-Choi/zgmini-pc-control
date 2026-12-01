@@ -98,3 +98,57 @@ P2/P5 전체 경로는 실제 정상 업무가 생기는 범위에서 이어 확
 공통 결함은 Public A preflight의 과거 고정 SHA 목록에 정상 신규 설치가 없다는 점이었다. 기존 핀 경로는 유지하고, 새 설치는 Main의 정확한 실행 명세·selective pin·불변 Git commit/tree/blob과 설치된 모든 파일의 SHA-256/Git blob을 대조한다. 검증기는 Workflow에 고정한 불변 Blob SHA를 검증한 뒤 로드하며 API는 기존 토큰의 고정 저장소 GET만 사용한다. 인증·파일 무결성·원본 lease/Claim·사건별 복구 보호를 해제하지 않는다.
 
 이 진단과 preflight 검증 성공은 원본 B의 성공 또는 lease 복구 완료가 아니다. 원래 UNKNOWN/실패 Run/원장은 보존하고 원담당자의 실제 복구·재개 결과와 구분한다. #5259/#5262를 재제출하거나 당시 실패한 Workflow를 무작정 재실행하지 않는다.
+
+## 복구 실행 경로 카드 — 2026-12-02
+
+이 절은 실제 성공 사례와 현재 지원 범위를 연결한다. 새 승인 또는 필수 전역 검사가 아니다. 원본 사건이 다른 경우 과거 requestId·SHA·CAS·proof를 복사하지 않는다.
+
+| 상태 | 기존 실행 경로 | 실제 근거 / 경계 |
+| --- | --- | --- |
+| 사후검사 결과 불명 | 원본 B 영수증과 기존 postcheck Issue, Run/Job, 운영 원장 대조 | [#5259 진단](../../results/controller-postcheck-5259-diagnostic-20261202.json), Run 46720104382 / Job 142903021388. NO_RUN 관측시각과 실제 Run 생성시각 구분. |
+| 전환 여부 불명 | 기존 독립 Windows의 generic inspect | #5259 실제 읽기 전용 실행, RECOVERY_REQUIRED, operationalWrites=0. |
+| 설치 목표 일치 + 사후검사 UNKNOWN | 설치 상태 재조정 후보; 기존 사건 지원 여부 및 정확한 proof 확인 | [#4938 실제 완료](../../results/development-unblock-20261201.json): RECOVERED_INSTALLED_STATE, 원본 역사 보존, lease archive, 15항목 확인. |
+| 사전검증 전 무변경 실패 | 기존 abort-untouched 계약 | CONTROLLER_AUTO_UPDATE.md의 #319 실제 성공 사례. 전환된 #5259에는 적용 불가. |
+| 알려진 실제 진단 FAIL | 기존 백업 및 rollback 계약 | UNKNOWN만으로 rollback 하지 않는다. |
+
+### 실행 명령과 환경
+
+기존 인증된 독립 Windows 운영 환경의 실제 checkout에서 수행한다. 아래는 일반챗 Linux나 Actions runner에서 실행하는 명령이 아니다. 직접 접근 불가이면 [독립 A/B/C 계약](independent-controller-abc.md)의 등록된 요청 경로 및 [무료 대체 실행 절차](../FREE_TOOL_FALLBACK_RUNBOOK.md)를 사용한다. 실제 등록 operation이 없으면 정확한 범위의 어댑터 개선 대상으로 처리하며 임의 원격 명령 또는 사용자 수동 실행을 기본값으로 만들지 않는다.
+
+PowerShell 문법 예시(기존 운영 세션에서만; 새 설치나 권한 상승 없음):
+
+```powershell
+Set-Location 'E:\ZGmini\projects\zgmini-pc-control'
+$source = (git rev-parse HEAD).Trim()
+# $requestId: 원본 B 영수증의 정확한 requestId를 먼저 설정한다.
+& 'E:\ZGmini\runtime\node.exe' 'tools/maintenance-recovery.mjs' inspect --request-id $requestId --source-sha $source
+```
+
+[maintenance-recovery.mjs](../../tools/maintenance-recovery.mjs)의 main은 Windows 독립 환경, source ancestry, 실행기 원본 바이트를 검사한다. inspect는 읽기 전용이다. 출력이 NO_ACTIVE_INSTALL_LEASE이면 기존 완료 archive와 영수증을 확인하고 새 복구를 실행하지 않는다. inspect-installed 및 reconcile-installed는 fixedInstalledRecoveryCase(id)와 정확한 실행 명세/증거를 요구한다. generic inspect의 성공을 신규 사건의 installed reconciliation 지원으로 간주하지 않는다.
+
+### CAS 및 운영 증거 지도
+
+아래는 기존 reconcileInstalledRecoveryFixed의 일곱 입력이다. 운영 PC의 보호된 읽기 전용 관측으로 원본 바이트를 해시하고 공개 기록에는 비밀 원문 대신 허용된 digest/상태만 남긴다. 경로는 현재 코드의 고정 root 기준이며 현재 사건의 id로 해석한다.
+
+| CAS | 상대 경로 / 기준 root |
+| --- | --- |
+| ledger | pc-maintenance/ledger/<id>.json |
+| owner | pc-maintenance/leases/controller-install/owner.json |
+| marker | pc-maintenance/leases/controller-install/RECOVERY_REQUIRED.json |
+| backlog | pc-maintenance/backlog/<id>.json |
+| snapshot | pc-control/backups/controller-update-<id>/snapshot/host.json |
+| protection | pc-control/backups/controller-update-<id>/PROTECTED_BEFORE.json |
+| writer | E:/ZGmini/data/pc-writer/config.json |
+
+root는 E:/ZGmini/automation이다. 기존 #4938 관측 함수와 classifyInstalledReconciliationProof를 참고한다. CAS 외에도 dead owner 및 marker 연결, 실제 전체 Controller/maintenance 바이트, active Workflow, backlog reconciliation, Supervisor/Runner, protected Writer, 실제 A receipt를 검증한다. 오래된 관측치를 실행 직전 CAS로 사용하지 않는다.
+
+### 등록 실행기와 재개
+
+- 독립 A: 제목 pc-independent-job, 라벨 pc-independent, ZGMINI_PC_JOB_V1 본문(등록 operation 및 정확한 source). [#5150 실제 PASS](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5150). 독립 B: pc-controller-update, pc-maintenance + pc-independent, 공식 prepare/submit/reconcile/verify. [#5147 실제 PASS](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5147).
+- 설치 상태 복구의 기존 등록 제목은 pc-controller-installed-recovery 및 pc-independent-installed-recovery이다. [독립 실행 계약](independent-controller-abc.md)을 참조하되 실제 설치된 handler의 schema·필수 라벨·case 지원을 확인하기 전에는 추정 JSON을 제출하지 않는다. #4938 전용 [운영자 패킷](../../tools/operator-packets/w04-4938-recovery-once.mjs)은 해당 사건에만 고정되어 있으며 현재 #5259 명령으로 재사용할 수 없다. 과거 패킷 준비 기록과 최종 완료 증거의 source SHA를 혼동하지 않는다.
+- 신규 사건 미등록이면 maintenance-recovery.mjs의 fixedInstalledRecoveryCase/reconcileInstalledRecoveryFixed 및 maintenance-agent.mjs의 INSTALLED_RECOVERY_CASES, 해당 독립 Watchdog handler의 scope와 proof binding을 검토한다. 필요한 최소 변경과 관련 회귀를 수행하고, 활성 lease를 임의 해제하지 않는다. 기존 설치/인계 경로가 lease에 의해 거부되는 경우 현재 설치된 독립 복구 실행기의 실제 지원 여부를 확인하고 그 경로가 없으면 어댑터 개선 및 운영 반영을 계속한다. 검증되지 않은 대체 경로를 운영 가능으로 기록하지 않는다.
+- 정확한 복구 명세는 approvals/maintenance-recoveries/<id>.installed.json의 현재 계약을 따른다. 과거 #4938 명세의 승인 값을 현재 사건에 복사하지 않는다. 사람의 추가 승인은 현행 정책의 조건부 효과에만 적용한다.
+- 결과 회수: 원본 B/사후검사 댓글과 results/maintenance-<id>.json/.txt, 독립 durable receipt independent-job-<Issue 번호>.json, PC 복구 완료 기록을 대조한다. RECOVERED_INSTALLED_STATE 및 archive owner/marker readback, 원본 ledger 보존, 현재 잠금/Claim 상태와 실제 runtime을 확인한다. 역사적 UNKNOWN을 PASS로 덮어쓰지 않는다.
+- 재개 기록에는 원본 Issue/requestId, 마지막 유효 증거, 실제 환경/cwd, 다음 정확한 명령 또는 검증된 요청 본문, CAS drift/동시 Claim/UNKNOWN 중단 기준을 남긴다. 기존 요청을 반복 제출하지 않는다.
+
+**현재 #5259 경계:** generic inspect와 85파일 Tree/Blob 진단은 실제 확인됐다. 현재 사건 전용 복구 명세, fresh seven-value CAS, 설치된 복구 handler 지원, 실제 archive 완료는 아직 입증되지 않았다. 위 절은 문서화된 실행 경로이며 #5259의 복구 성공이나 원본 B PASS를 선언하지 않는다.
