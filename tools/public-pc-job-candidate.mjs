@@ -37,8 +37,10 @@ function isPublicAReviewScope(issue,request){
  if(issue?.title==='pc-job')return typeof request?.requestId==='string'&&
   !request.requestId.endsWith('-postcheck')&&
   fixedGradeACandidate(request.operation);
- if(typeof request?.requestId!=='string'||!/^pc-[a-z0-9][a-z0-9-]{7,75}-postcheck$/.test(request.requestId))return false;
- const base=request.requestId.slice(0,-'-postcheck'.length);
+ if(typeof request?.requestId!=='string')return false;
+ const base=request.requestId.endsWith('-postcheck')
+  ?request.requestId.slice(0,-'-postcheck'.length):request.requestId;
+ if(!/^pc-[a-z0-9][a-z0-9-]{7,75}$/.test(base))return false;
  return issue?.title==='PC Update '+base+' postcheck'&&
    ['core-status','source-audit','fear-greed-archive-status'].includes(request.operation);
 }
