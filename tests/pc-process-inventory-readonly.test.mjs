@@ -4122,3 +4122,14 @@ test('shared recovery snapshot rejects changed common bytes',async()=>{
  });
  for(const row of Object.values(result))assert.equal(row.unchangedAcrossReads,false);
 });
+
+test('shared recovery preserves legacy inactive and missing-file responses',async()=>{
+ const m=await import('../tools/pc-process-inventory-readonly.mjs');
+ for(const active of [false,true]){
+  const deps={lock:()=>({held:active,recoveryRequired:active,ownerPid:1}),stat:()=>{throw Object.assign(Error('missing'),{code:'ENOENT'});}};
+  const actual=m.collectSharedRecoverySnapshot(deps);
+  assert.deepEqual(actual.c996LeaseCorrelation,m.inspect996LeaseCorrelation(deps));
+  assert.deepEqual(actual.c1501LeaseCorrelation,m.inspect1501LeaseCorrelation(deps));
+  assert.deepEqual(actual.c1841RecoveryCheckpoint,m.inspect1841LeaseCorrelation(deps));
+ }
+});
