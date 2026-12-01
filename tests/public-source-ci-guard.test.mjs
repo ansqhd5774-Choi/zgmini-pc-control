@@ -32,6 +32,7 @@ import './report-recovery-3650-once.test.mjs';
 import './retired-one-shots-20261120.test.mjs';
 import '../infl19-d1-publish-candidate/inflation19-delta-b-contract.test.mjs';
 import './ci-failure-issue.test.mjs';
+import './public-a-pin-failure-receipt.test.mjs';
 import '../inflation19-gas-refresh-b/gas-refresh.test.mjs';
 import '../inflation19-gas-refresh-b/receiver.test.mjs';
 import './er1-nov30-batch20-one-shot-entry.test.mjs';
