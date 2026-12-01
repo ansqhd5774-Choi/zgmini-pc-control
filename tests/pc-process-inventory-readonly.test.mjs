@@ -4001,7 +4001,14 @@ test('#4834 fixed first-fail probe fails closed on wrong issue/job/status/firstF
    assert.equal(result.status,'STATE_UNKNOWN');
    assert.equal(result.controllerCode,null);
    assert.equal(result.firstFail,null);
+   assert.ok(result.shapeChecks);
   }
+  const mismatch={...base,report:{...base.report,status:'FAIL'}};
+  fs.writeFileSync(file,JSON.stringify(mismatch));
+  const statusMismatch=inspect4834FirstFailReadonly({filesystem:fs,controllerRoot:root});
+  assert.equal(statusMismatch.shapeChecks.reportStatusBlocked,false);
+  assert.equal(statusMismatch.shapeChecks.pointerIssueMatch,true);
+  assert.equal(statusMismatch.shapeChecks.reportJobMatch,true);
  }finally{fs.rmSync(root,{recursive:true,force:true});}
 });
 
