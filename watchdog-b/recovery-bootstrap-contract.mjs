@@ -89,13 +89,13 @@ export function validateR7RecoveryBootstrapRequest(event,body,approval,installed
 }
 
 const parse=bytes=>{try{return JSON.parse(bytes.toString('utf8'));}catch{return null;}};
-export function verifyR7RecoveryLeasePreimage({approval,files,ownerAlive}={}){
+export function verifyR7RecoveryLeasePreimage({approval,files,ownerAlive,hashBytes=sha256}={}){
  if(approval?.approved!==true||approval?.recoveryApprovalManifestSha256!==R7_RECOVERY_MANIFEST_SHA256||
     !files||!['ledger','owner','marker','backlog','snapshot','protection','writer','controllerHost']
       .every(k=>Buffer.isBuffer(files[k]))||ownerAlive!==false)return false;
  for(const [name,digest] of Object.entries(R7_CAS)){
   const key=name.replace('Sha256','');
-  if(sha256(files[key])!==digest)return false;
+  if(hashBytes(files[key])!==digest)return false;
  }
  if(!files.controllerHost.equals(files.snapshot))return false;
  const ledger=parse(files.ledger),owner=parse(files.owner),marker=parse(files.marker),
