@@ -472,7 +472,7 @@ export function classifyInstalledRecoveryClaim(existing,requestId,issueNumber){
  if(existing?.schema!=='ZGMINI_WATCHDOG_INSTALLED_RECOVERY_V1'||
   existing.requestId!==requestId||existing.issueNumber!==issueNumber||
   existing.recoveryRequestId!==installedRecoveryId||
-  !['RUNNING','RECOVERED_INSTALLED_STATE','BLOCKED_OR_OUTCOME_UNKNOWN'].includes(existing.status))
+  !['RUNNING','UNKNOWN','RECOVERED_INSTALLED_STATE','BLOCKED_OR_OUTCOME_UNKNOWN'].includes(existing.status))
   return {action:'BLOCKED',executionAllowed:false,code:'INSTALLED_RECOVERY_CLAIM_IDENTITY_MISMATCH'};
  if(existing.status==='RECOVERED_INSTALLED_STATE')
   return {action:'REUSE_TERMINAL',executionAllowed:false,code:'INSTALLED_RECOVERY_ALREADY_COMPLETE'};
@@ -768,6 +768,10 @@ function main(){
 
 let installedRecoveryPolling=false;
 function readInstalledRecoveryIssues(){
+ const viewer=ghJson(['user']),repository=ghJson(['repos/'+repo]);
+ if(viewer?.id!==OWNER_ID||viewer?.login!==OWNER||repository?.id!==REPO_ID||
+  repository?.full_name!==repo||repository?.owner?.id!==OWNER_ID||repository?.private!==false)
+  code('INSTALLED_RECOVERY_GITHUB_IDENTITY_MISMATCH');
  const pages=ghJson(['--paginate','--slurp','repos/'+repo+'/issues?state=open&per_page=100']);
  if(!Array.isArray(pages)||!pages.every(Array.isArray)||pages.length>10)
   code('INSTALLED_RECOVERY_ISSUE_INVENTORY_INVALID');
@@ -835,13 +839,18 @@ async function pollIndependentInstalledRecovery(){
   if(!validateInstalledRecoveryManifest(approval,rawSha))code('INSTALLED_RECOVERY_MANIFEST_NOT_APPROVED');
   claimFile=path.join(claimDir,request.requestId+'.installed-recovery.json');
   if(fs.existsSync(claimFile)){
+   const claimStat=fs.lstatSync(claimFile);
+   if(!claimStat.isFile()||claimStat.isSymbolicLink()||claimStat.nlink!==1||claimStat.size<1||claimStat.size>16384)
+    code('INSTALLED_RECOVERY_CLAIM_FILE_UNTRUSTED');
    const existing=read(claimFile),decision=classifyInstalledRecoveryClaim(existing,request.requestId,issueNumber);
    if(decision.action==='BLOCKED')code(decision.code);
    if(decision.action==='REUSE_TERMINAL'){
     postInstalledRecoveryReceipt(issueNumber,request.requestId,existing);return;
    }
    const report=path.join(process.env.TEMP??'','ZGMINI_W04_4938_RECOVERY_ONCE_V1.txt');
-   const observed=validateInstalledRecoveryReport(fs.existsSync(report)?fs.readFileSync(report,'utf8'):'');
+   let reportText='';
+   if(fs.existsSync(report)){const rs=fs.lstatSync(report);if(!rs.isFile()||rs.isSymbolicLink()||rs.nlink!==1||rs.size>16384)code('INSTALLED_RECOVERY_REPORT_FILE_UNTRUSTED');reportText=fs.readFileSync(report,'utf8');}
+   const observed=validateInstalledRecoveryReport(reportText);
    if(observed.status==='RECOVERED_INSTALLED_STATE'||observed.status==='BLOCKED_OR_OUTCOME_UNKNOWN'){
     const terminal={...existing,status:observed.status,code:observed.code,
      reportVerified:observed.status==='RECOVERED_INSTALLED_STATE',at:new Date().toISOString()};
@@ -871,8 +880,11 @@ async function pollIndependentInstalledRecovery(){
     try{const value=JSON.parse(output.trim().split(/\\r?\\n/).at(-1));
      if(value.status!=='RECOVERED_INSTALLED_STATE'||value.code!=='OPERATOR_ARCHIVE_READBACK_VERIFIED')
       return resolve({status:'UNKNOWN',code:'INSTALLED_RECOVERY_CHILD_RESULT_INVALID'});
-     const report=validateInstalledRecoveryReport(fs.readFileSync(path.join(process.env.TEMP,
-      'ZGMINI_W04_4938_RECOVERY_ONCE_V1.txt'),'utf8'));
+     const reportFile=path.join(process.env.TEMP??'','ZGMINI_W04_4938_RECOVERY_ONCE_V1.txt');
+     const reportStat=fs.lstatSync(reportFile);
+     if(!reportStat.isFile()||reportStat.isSymbolicLink()||reportStat.nlink!==1||reportStat.size>16384)
+      return resolve({status:'UNKNOWN',code:'INSTALLED_RECOVERY_REPORT_FILE_UNTRUSTED'});
+     const report=validateInstalledRecoveryReport(fs.readFileSync(reportFile,'utf8'));
      if(report.status!=='RECOVERED_INSTALLED_STATE')return resolve({status:'UNKNOWN',code:'INSTALLED_RECOVERY_ARCHIVE_READBACK_MISSING'});
      resolve(report);
     }catch{resolve({status:'UNKNOWN',code:'INSTALLED_RECOVERY_RESULT_UNVERIFIED'});}
