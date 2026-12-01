@@ -137,6 +137,12 @@ const TARGET4938='0323d47515b6be1687f3b93084461bd095554320';
  * It never authorizes, archives, unlocks, rolls back, retries or installs.
  * All paths are constants derived from the original request ID.
  */
+export function verifyObservedSupervisor(status){
+ const s=status?.supervisor;
+ return s?.ownerProcessAlive===true&&s.identityVerified===true&&
+  s.heartbeatFresh===true&&s.childrenVerified===true&&s.mode==='LISTENING';
+}
+
 export async function observeInstalledControllerRecovery4938(){
  const before=observe(REC4938),state=before.state;
  const {readFixedReadonlyBytes}=await import('../controller/fixed-readonly-bytes.mjs');
@@ -197,11 +203,7 @@ export async function observeInstalledControllerRecovery4938(){
   sixRunnerSetVerified:state.runnerSetVerified===true,
   sixRunnersIdle:state.runnersIdle===true,
   noOtherControllerLeases:state.otherLeaseCount===0,
-  supervisorVerified:supervisorStatus?.runtimeState==='HEALTHY'&&
-   supervisorStatus?.supervisor?.ownerProcessAlive===true&&
-   supervisorStatus?.supervisor?.identityVerified===true&&
-   supervisorStatus?.supervisor?.heartbeatFresh===true&&
-   supervisorStatus?.supervisor?.childrenVerified===true
+  supervisorVerified:verifyObservedSupervisor(supervisorStatus)
  };
  const readComplete=Object.values(files).every(x=>x.status==='READ')&&
   ledger!==null&&backlog!==null&&snapshot!==null&&baseline!==null&&host!==null&&
