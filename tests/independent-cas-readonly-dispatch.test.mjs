@@ -108,3 +108,25 @@ test('concurrent terminal finalize reports durable result rather than speculativ
  assert.equal(out.receipt.status,'UNKNOWN');
  assert.equal(out.replayed,true);
 });
+
+test('batch summary exposes observer failures rather than reporting success',async t=>{
+ const x=fixture(t);
+ const out=await processIndependentCasReadOnlyBatch({...x,
+  observe:async()=>{throw Error('offline');}});
+ assert.equal(out.status,'PARTIAL');
+ assert.equal(out.code,'BATCH_HAS_FAILURES');
+ assert.deepEqual(out.counts,{passed:0,failed:1,rejected:0});
+ assert.equal(out.results[0].code,'OBSERVER_EXCEPTION');
+});
+test('mixed batch preserves successful observations and reports failed count',async t=>{
+ const x=fixture(t);
+ const secondRequest={...request,requestId:'12345678-1234-4234-8234-123456789abd'};
+ const second={...issue,number:52,body:JSON.stringify(secondRequest)};
+ const out=await processIndependentCasReadOnlyBatch({...x,issues:[issue,second],
+  observe:async({request:r})=>r.requestId===request.requestId
+   ?{status:'PASS',code:'READONLY_CAS_OBSERVED',executionAuthorized:false}
+   :{status:'UNKNOWN',code:'REMOTE_READ_FAILED',executionAuthorized:false}});
+ assert.equal(out.status,'PARTIAL');
+ assert.deepEqual(out.counts,{passed:1,failed:1,rejected:0});
+ assert.deepEqual(out.results.map(x=>x.status),['PASS','UNKNOWN']);
+});
