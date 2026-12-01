@@ -1643,8 +1643,9 @@ export function inspect4834FirstFailReadonly({
     report?.jobId!==CORE_STATUS_4834_JOB||report?.status!=='BLOCKED'||
     !['EVENT_OR_REQUEST_VALIDATION','ENGINE_IMPORT','HOST_MANIFEST_READ',
       'REQUEST_RECEIVED','PROTECTED_STATE_SNAPSHOT','CORE_STATE_READ',
-      'SUPERVISOR_OWNERSHIP','WORKER_EXECUTION','ALLOWLISTED_OPERATION',
-      'PROTECTED_STATE_POSTCHECK'].includes(report?.firstFail)||
+      'SUPERVISOR_OWNERSHIP','WORKER_EXECUTION','ALLOWLISTED_WORKER_STARTED',
+      'OWN_WORKER_TIMEOUT','OWN_WORKER_TERMINATION','ALLOWLISTED_OPERATION',
+      'WORKER_RESULT_PARSE','RESULT_FILE','PROTECTED_STATE_POSTCHECK'].includes(report?.firstFail)||
     typeof report.code!=='string'||!/^[A-Z0-9_]{1,100}$/.test(report.code)||
     !(report.requestId===null||report.requestId===CORE_STATUS_4834_REQUEST)||
     !(report.operation===null||report.operation==='core-status'))
