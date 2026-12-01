@@ -529,11 +529,12 @@ export function classifyInstalledRecoveryLineage({
   actualControllerSha!==target;
  return Object.freeze({
   status:targetMismatch?'ROLLBACK_ASSESSMENT_REQUIRED':
-   failed.length?'RECOVERY_REQUIRED':'INSTALLED_RECONCILIATION_ELIGIBLE',
+   failed.length?'RECOVERY_REQUIRED':'ORIGINAL_LINEAGE_VERIFIED_READONLY',
   code:targetMismatch?'CONTROLLER_TARGET_MISMATCH':
    failed[0]??'ORIGINAL_INSTALL_LINEAGE_VERIFIED',
   checks,failed,targetControllerSha:identity?target:null,
-  originalLedgerPreserved:true,originalPostcheckVerified:false
+  originalLedgerPreserved:true,originalPostcheckVerified:false,
+  recoveryAuthorized:false,operationalWrites:0
  });
 }
 
