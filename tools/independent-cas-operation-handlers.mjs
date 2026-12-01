@@ -2,7 +2,6 @@ import path from 'node:path';
 import {observeLocalCas} from './independent-cas-local-observation.mjs';
 import {observeIndependentControllerB,controllerBObservationResult} from './independent-controller-b-observation.mjs';
 import {observeIndependentWriter,observeIndependentWriterBundleRefresh} from './independent-cas-writer-observation.mjs';
-import {observeWriterWithCas,observeWriterBundleRefreshWithCas} from './independent-cas-writer-observation-bridge.mjs';
 
 /**
  * Creates per-operation handlers. Platform dependencies are injected so the
@@ -15,8 +14,19 @@ export function createIndependentCasOperationHandlers({maintenance,env=process.e
   CAS:cas,
   CONTROLLER_B:({request})=>controllerBObservationResult(observeIndependentControllerB({
    root:maintenance,expectedManifestSha256:request.expectedManifestSha256,io})),
-  WRITER_INSTALL:({request,identity})=>observeWriterWithCas({request,identity,observeCas:cas,observeWriter:observeIndependentWriter}),
-  WRITER_REFRESH:({request,identity})=>observeWriterBundleRefreshWithCas({request,identity,policy,
-   readAcl:()=>readAcl({run}),observeCas:cas,observeBundle:observeIndependentWriterBundleRefresh})
+  WRITER_INSTALL:async({request,identity})=>{
+   const input={request:{...request,operation:'operating-policy-cas-readonly'},identity};
+   if((await cas(input))?.status!=='PASS')return {status:'UNKNOWN',code:'WRITER_PREIMAGE_PRE_CAS_UNVERIFIED',executionAuthorized:false};
+   const result=await observeIndependentWriter();
+   if((await cas(input))?.status!=='PASS')return {status:'UNKNOWN',code:'WRITER_PREIMAGE_POST_CAS_UNVERIFIED',executionAuthorized:false};
+   return result;
+  },
+  WRITER_REFRESH:async({request,identity})=>{
+   const input={request:{...request,operation:'operating-policy-cas-readonly'},identity};
+   if((await cas(input))?.status!=='PASS')return {status:'UNKNOWN',code:'WRITER_BUNDLE_REFRESH_PRE_CAS_UNVERIFIED',executionAuthorized:false};
+   const result=await observeIndependentWriterBundleRefresh({root:'E:/ZGmini/automation/pc-control',policy,readAcl:()=>readAcl({run})});
+   if((await cas(input))?.status!=='PASS')return {status:'UNKNOWN',code:'WRITER_BUNDLE_REFRESH_POST_CAS_UNVERIFIED',executionAuthorized:false};
+   return result;
+  }
  });
 }
