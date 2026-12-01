@@ -79,6 +79,7 @@ const D05_PRIVATE_RECEIPT_PROBE='d05-private-final-events-readonly';
 const D05_THEME_PROBE='d05-theme-final-outputs-readonly';
 const D05_REGISTERED_PROBE='d05-configured-registration-readonly';
 const C3160_PROBE='c3160-rollback-cas-readonly';
+const W05_2821_RECOVERY_PROBE='w05-2821-recovery-cas-readonly';
 const CNN_STATIC_GUARD_PROBE='cnn-sidecar-static-guard-readonly';
 const CNN_GIT_PREDICATES_PROBE='cnn-sidecar-git-predicates-readonly';
 const CNN_B_PINS_PROBE='cnn-sidecar-b-preimage-pins-readonly';
@@ -775,10 +776,10 @@ const PS_SCRIPT=[
  "$startup=@()",
  "$startupStatus='OK'",
  "try { $folder=Join-Path $env:APPDATA 'Microsoft\\Windows\\Start Menu\\Programs\\Startup'; if (Test-Path -LiteralPath $folder -PathType Container) { $startup=@(Get-ChildItem -LiteralPath $folder -File -ErrorAction Stop | Where-Object { $_.Name -match '(?i)^ZGMINI[-_. ]' } | Select-Object -First 24 | ForEach-Object { [string]$_.Name }) } } catch { $startupStatus='UNAVAILABLE' }",
- "$w05PidRows=@($processes | Where-Object { [int]$_.ProcessId -eq 14356 })",
- "$w05PidEvidence=[ordered]@{pid=14356;state='UNKNOWN';startedAtUtc=$null}",
- "if($w05PidRows.Count -eq 0){$w05PidEvidence.state='NOT_PRESENT'} elseif($w05PidRows.Count -eq 1){try{if($null -ne $w05PidRows[0].CreationDate){$w05PidEvidence.startedAtUtc=$w05PidRows[0].CreationDate.ToUniversalTime().ToString('o');$w05PidEvidence.state='OBSERVED'}}catch{$w05PidEvidence.state='UNKNOWN'}}",
- "$result=[ordered]@{schema='ZGMINI_PC_PROCESS_PROBE_V1';observedAtUtc=(Get-Date).ToUniversalTime().ToString('o');totalProcessCount=$processes.Count;selectedProcessCount=$filtered.Count;processCounts=@($counts);processes=@($selected);memoryGroups=@($memoryGroups);otherSubgroups=@($otherSubgroups);browserAttribution=@($browserAttribution);unclassifiedAttribution=@($unclassifiedAttribution);otherTopMemory=@($otherTopMemory);services=@($services);serviceStatus=$serviceStatus;tasks=@($tasks);taskStatus=$taskStatus;startup=@($startup);startupStatus=$startupStatus;w05PidEvidence=$w05PidEvidence}",
+ 
+ 
+ 
+ "$result=[ordered]@{schema='ZGMINI_PC_PROCESS_PROBE_V1';observedAtUtc=(Get-Date).ToUniversalTime().ToString('o');totalProcessCount=$processes.Count;selectedProcessCount=$filtered.Count;processCounts=@($counts);processes=@($selected);memoryGroups=@($memoryGroups);otherSubgroups=@($otherSubgroups);browserAttribution=@($browserAttribution);unclassifiedAttribution=@($unclassifiedAttribution);otherTopMemory=@($otherTopMemory);services=@($services);serviceStatus=$serviceStatus;tasks=@($tasks);taskStatus=$taskStatus;startup=@($startup);startupStatus=$startupStatus}",
  "$result | ConvertTo-Json -Compress -Depth 8"
 ].join('; ');
 
@@ -2711,11 +2712,22 @@ export function inspectW052821RecoveryCasReadonly({
     new Date(owner.at).toISOString():null,
    hostSame:first.currentHost.equals(first.snapshotHost),
    backupFilesVerified,protectionSame,digests,
-   checkoutCode:inspectW052821CheckoutReadonly(),
+   
    // A matching owner nonce is not independent proof of install-request lineage.
    leaseBoundToRequest:null,recoveryEligible:false,
    operationalWrites:0,providerCalls:0,d1Writes:0};
  }catch{return unknown('W05_2821_RECOVERY_FILES_UNAVAILABLE');}
+}
+
+export function collectW052821RecoveryReadonly({
+ recovery=inspectW052821RecoveryCasReadonly,
+ checkout=inspectW052821CheckoutReadonly
+}={}){
+ const cas=recovery(),checkoutCode=checkout();
+ return {status:cas.status==='READ_ONLY_OBSERVED'?'PASS':'STATE_UNKNOWN',
+  code:cas.code,w052821RecoveryCas:cas,
+  checkoutStatus:checkoutCode==='W05_CHECKOUT_BYTES_VERIFIED'?'PASS':'STATE_UNKNOWN',
+  checkoutCode,operationalWrites:0,providerCalls:0,d1Writes:0};
 }
 
 // One fixed read-only capture for #3160 BACKED_UP. Never asserts rollback authority.
@@ -3756,6 +3768,9 @@ export function collect(role,ctx,env=process.env){
    return {...base,status:observed.status,code:observed.code,
     cnnSidecarStaticGuard:observed};
   }
+  if(ctx.w052821RecoveryCas===true){
+   return {...base,...collectW052821RecoveryReadonly()};
+  }
   if(ctx.c3160RecoveryCas===true){
   const result=inspect3160RecoveryCasReadonly();
   const preflight=inspect3160RollbackPreflightReadonly();
@@ -3803,7 +3818,7 @@ export function collect(role,ctx,env=process.env){
   c996LeaseCorrelation:inspect996LeaseCorrelation(),
   c1501LeaseCorrelation,
    c1841RecoveryCheckpoint:inspect1841LeaseCorrelation(),
-  w052821RecoveryCas:inspectW052821RecoveryCasReadonly(),
+  
   observedHttpHostRoster:readObservedProviderHosts(),
   marketParquetTaskSource:inspectMarketParquetTask(),
   w03PaidPrivate:inspectW03PaidPrivateReadonly(),
@@ -3826,12 +3841,7 @@ export function collect(role,ctx,env=process.env){
  try{
   const parsed=JSON.parse(proc.stdout.replace(/^\uFEFF/,'').trim());
   const snapshot=sanitizeProbe(parsed);
-  const w05OwnerPidChronology=role==='operating'?
-   classifyW052821OwnerPidChronology(withMaintenance.w052821RecoveryCas,
-    parsed.w05PidEvidence):null;
-  return {...withMaintenance,
-   ...(role==='operating'?{w05OwnerPidChronology}:{}),
-   status:'PASS',code:'PROCESS_INVENTORY_COLLECTED',snapshot};
+  return {...withMaintenance,status:'PASS',code:'PROCESS_INVENTORY_COLLECTED',snapshot};
  }catch{return {...withMaintenance,status:'PARTIAL',code:'PROCESS_REPORT_INVALID'};}
 }
 // Preserve the complete approved evidence schema while staying inside the
