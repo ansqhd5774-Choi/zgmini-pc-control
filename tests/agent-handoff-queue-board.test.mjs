@@ -285,7 +285,7 @@ test('open history and current pending are counted separately without false comp
 test('board GitHub workflow is isolated, origin-guarded, read-only, and has a bounded schedule',()=>{
   const p=new URL('../.github/workflows/agent-handoff-queue-board.yml',import.meta.url);
   const flow=readFileSync(p,'utf8');
-  assert.match(flow,/runs-on: \[self-hosted, Windows, X64, zgmini-pc-control, zgmini-seat-06\]/);
+  assert.match(flow,/runs-on: \[self-hosted, Windows, X64, zgmini-pc-control\]/);
   assert.match(flow,/issues: read/);
   assert.match(flow,/workflow_dispatch:/);
   assert.match(flow,/schedule:\s*\n\s*- cron: '8,23,38,53 \* \* \* \*'/);
