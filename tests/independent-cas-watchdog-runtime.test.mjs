@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
-import {readAuthenticatedIndependentCasRequest,readAuthenticatedIndependentCasRequests,readTrustedReceiptAclDigest, trustedReceiptDirectory,pollIndependentCasReadOnly} from '../tools/independent-cas-watchdog-runtime.mjs';
+import {readAuthenticatedIndependentCasRequest,readAuthenticatedIndependentCasRequests,publishIndependentWriterReceipt,readTrustedReceiptAclDigest, trustedReceiptDirectory,pollIndependentCasReadOnly} from '../tools/independent-cas-watchdog-runtime.mjs';
 import {independentCasFiles} from '../tools/independent-cas-bundle-verifier.mjs';
 const viewer={id:327938088,login:'ansqhd5774-Choi'};
 const repo={id:1442936296,full_name:'ansqhd5774-Choi/zgmini-pc-control',private:false,owner:{id:327938088}};
@@ -174,4 +174,30 @@ test('batch runtime reader does not treat an invalid Issue as a global identity 
 test('batch runtime reader preserves authenticated repository fail-closed',()=>{
  const result=readAuthenticatedIndependentCasRequests({run:fake([{id:2,login:'other'},repo,[[]]])});
  assert.equal(result.code,'GITHUB_READER_IDENTITY_MISMATCH');
+});
+
+test('Writer terminal UNKNOWN without observation emits a bounded diagnostic',()=>{
+ const receipt={schema:'ZGMINI_INDEPENDENT_CAS_RECEIPT_V1',requestId:'12345678-1234-4234-8234-123456789abc',issueNumber:5091,
+  status:'UNKNOWN',code:'OBSERVER_EXCEPTION',at:'2026-12-01T00:00:00.000Z',executionAuthorized:false};
+ const calls=[];
+ const run=(_bin,args)=>{calls.push(args);if(args.includes('--method'))return JSON.stringify({id:101});return JSON.stringify([[]]);};
+ assert.equal(publishIndependentWriterReceipt({receipt},{run}),'POSTED');
+ assert.match(calls[1].find(x=>x.startsWith('body=')),/zgmini-independent-writer-diagnostic/);
+ assert.match(calls[1].find(x=>x.startsWith('body=')),/OBSERVER_EXCEPTION/);
+});
+test('Writer terminal diagnostic reuses existing comment and never posts twice',()=>{
+ const receipt={schema:'ZGMINI_INDEPENDENT_CAS_RECEIPT_V1',requestId:'12345678-1234-4234-8234-123456789abc',issueNumber:5091,
+  status:'BLOCKED',code:'RECEIPT_STORAGE_UNAVAILABLE',at:'2026-12-01T00:00:00.000Z',executionAuthorized:false};
+ let posts=0;
+ const run=(_bin,args)=>{if(args.includes('--method')){posts++;return JSON.stringify({id:102});}
+  return JSON.stringify([[{user:{id:327938088},body:'<!-- zgmini-independent-writer-diagnostic:'+receipt.requestId+' -->'}]]);};
+ assert.equal(publishIndependentWriterReceipt({receipt},{run}),'EXISTING');
+ assert.equal(posts,0);
+});
+test('GitHub publication outage returns UNVERIFIED without altering terminal receipt',()=>{
+ const receipt={schema:'ZGMINI_INDEPENDENT_CAS_RECEIPT_V1',requestId:'12345678-1234-4234-8234-123456789abc',issueNumber:5091,
+  status:'UNKNOWN',code:'OBSERVER_EXCEPTION',at:'2026-12-01T00:00:00.000Z',executionAuthorized:false};
+ const before=JSON.stringify(receipt);
+ assert.equal(publishIndependentWriterReceipt({receipt},{run:()=>{throw Error('offline');}}),'UNVERIFIED');
+ assert.equal(JSON.stringify(receipt),before);
 });
