@@ -50,7 +50,7 @@ E:\ZGmini\runtime\node.exe E:\ZGmini\projects\zgmini-pc-control\tools\maintenanc
 
 담당자는 실제 값을 채워 실행한다. 이 예시는 사용자가 SHA를 편집하라는 안내가 아니다. 현재 설치된 일반 pc-job에 이 도구가 있다고 가정하지 않는다. 승인된 직접 PC 수단으로 실행하고, 접근이 없으면 검증된 고정 CMD 패키지를 제공한다. 일반 작업에 임의 shell로 넣지 않는다.
 
-복구 쓰기에는 `approvals/maintenance-recoveries/<기존요청ID>.json`의 커밋된 정확한 명세가 필요하다. schema=`ZGMINI_PC_RECOVERY_APPROVAL_V1`, approved=true, operation=`ABORT_UNTOUCHED`, requestId, issueNumber, sourceSha, installedSha, toolSha256, ledgerSha256, ownerSha256, markerSha256을 고정한다. 승인·source 바이트·Issue 요청·실제 해시·PID 종료·6좌석/lease 상태를 검증한다. 원래 요청은 재시도하지 않는다.
+복구 쓰기에는 `approvals/maintenance-recoveries/<기존요청ID>.json`의 커밋된 정확한 명세가 필요하다. schema=`ZGMINI_PC_RECOVERY_APPROVAL_V1`, approved=true, operation=`ABORT_UNTOUCHED`, requestId, issueNumber, sourceSha, installedSha, toolSha256, ledgerSha256, ownerSha256, markerSha256을 고정한다. 승인·source 바이트·Issue 요청·실제 해시·PID 종료·충돌 방지를 위한 로컬 lease 상태를 검증한다. 6좌석 온라인/유휴 상태는 참고 관측이며 ABORT_UNTOUCHED 필수 조건이 아니다. 원래 요청은 재시도하지 않는다.
 
 도구는 별도 원자적 복구 예약을 확보하고 증거/소유자 종료를 다시 확인한 다음 controller-install 디렉터리를 recovery 아래로 통째로 보관한다. Core 잠금이나 다른 lease는 이동하지 않는다. PREPARED/complete 기록과 원본 원장을 남기며 결과는 기존 실패 Issue에 자동 회수한다. 업로드만 실패하면 로컬 결과를 회수하며 복구를 반복하지 않는다. 예약이 남았거나 결과가 불명확하면 원본과 보관 위치부터 확인한다.
 

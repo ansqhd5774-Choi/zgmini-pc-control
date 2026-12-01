@@ -245,7 +245,7 @@ test('only proven untouched prevalidation failure is eligible',()=>assert.equal(
 for(const [name,change] of Object.entries({liveOwner:s=>s.ownerAlive=true,unknownOwner:s=>s.ownerAlive=null,
  switched:s=>s.ledger.firstFail='SWITCHED',staged:s=>s.backupExists=true,paused:s=>s.backlogExists=true,
  changedController:s=>s.actualSha='b'.repeat(40),missingBytes:s=>s.controllerVerified=false,
- missingMaintainer:s=>s.maintenanceVerified=false,workflowUnknown:s=>s.workflow=null,busy:s=>s.runnersIdle=false,
+ missingMaintainer:s=>s.maintenanceVerified=false,workflowUnknown:s=>s.workflow=null,
  otherLease:s=>s.otherLeaseCount=1,badIdentity:s=>s.identityVerified=false,
  postcheck:s=>s.ledger.postIssueNumber=5}))test('fails closed: '+name,()=>{
  const s=state();change(s);assert.equal(classifyRecovery(s).status,'RECOVERY_REQUIRED');
@@ -297,24 +297,26 @@ test('operating runner duplicates, missing, offline and busy fail closed',()=>{
  assert.equal(verifyOperatingRunners(null).runnerSetVerified,false);
 });
 
-test('W01 shared recovery inspect preserves read-only diagnostics on runner API HTTP 403, never approves',()=>{
+test('W01 runner API HTTP 403 does not block untouched archive eligibility',()=>{
  const denied=inspectOperatingRunners(()=>{throw Object.assign(Error('forbidden'),{code:'RECOVERY_GITHUB_QUERY_UNAVAILABLE'});});
  assert.deepEqual(denied,{runnerSetVerified:false,runnersIdle:false,runnerQueryStatus:'UNAVAILABLE'});
  const recovery=state();Object.assign(recovery,denied);
  const judged=classifyRecovery(recovery);
- assert.equal(judged.status,'RECOVERY_REQUIRED');
- assert.equal(judged.checks.RUNNERS_IDLE,false);
- assert.notEqual(judged.code,'PREVALIDATION_ABORT_VERIFIED');
+ assert.equal(judged.status,'ABORT_UNTOUCHED_ELIGIBLE');
+ assert.equal(judged.checks.NO_OTHER_CONTROL_LEASES,true);
+ assert.equal(classifyRecovery({...recovery,otherLeaseCount:1}).status,'RECOVERY_REQUIRED');
 });
 test('W01 runner inventory malformed/missing remains unknown; valid six verified unchanged',()=>{
  const missing=inspectOperatingRunners(()=>({status:'HTTP_403_FORBIDDEN'}));
  assert.deepEqual(missing,{runnerSetVerified:false,runnersIdle:false,runnerQueryStatus:'UNVERIFIED'});
- assert.equal(classifyRecovery({...state(),...missing}).status,'RECOVERY_REQUIRED');
+ assert.equal(classifyRecovery({...state(),...missing}).status,'ABORT_UNTOUCHED_ELIGIBLE');
  const ok=inspectOperatingRunners(()=>({runners:operating()}));
  assert.deepEqual(ok,{runnerSetVerified:true,runnersIdle:true,runnerQueryStatus:'VERIFIED'});
  const busy=inspectOperatingRunners(()=>({runners:operating().map((x,i)=>i===1?{...x,busy:true}:x)}));
  assert.equal(busy.runnerSetVerified,true);
  assert.equal(busy.runnersIdle,false);
+ assert.equal(classifyRecovery({...state(),...busy}).status,'ABORT_UNTOUCHED_ELIGIBLE');
+ assert.equal(classifyRecovery({...state(),...busy,otherLeaseCount:1}).status,'RECOVERY_REQUIRED');
 });
 
 function w043516IndependentFixture(){

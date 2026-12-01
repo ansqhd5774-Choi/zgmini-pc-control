@@ -61,7 +61,9 @@ export function classifyRecovery(s){
   ORIGINAL_BYTES:s.controllerVerified===true&&s.actualSha===s.ledger?.installedShaBefore,
   NO_UPDATE_ARTIFACTS:s.backupExists===false&&s.backlogExists===false,
   NO_PAUSE:s.ledger?.intakePaused===false&&s.ledger?.workflowEnabled===true&&s.workflow==='active',
-  RUNNERS_IDLE:s.runnerSetVerified===true&&s.runnersIdle===true&&s.otherLeaseCount===0,
+  // The untouched archive does not stop or replace Runner processes.
+  // Keep local lease exclusion because releasing the install lease can resume Watchdog.
+  NO_OTHER_CONTROL_LEASES:s.otherLeaseCount===0,
   MAINTAINER_BYTES:s.maintenanceVerified===true,
  };
  const failed=Object.keys(checks).filter(k=>!checks[k]);
@@ -115,7 +117,7 @@ export function verifyOperatingRunners(rows){
 }
 
 // A GitHub runner-list 403 is an unknown observation, not proof of offline
-// runners. Preserve read-only ledger diagnostics but fail closed for recovery.
+// runners. Preserve read-only ledger diagnostics; roster availability is not local lease exclusion.
 export function inspectOperatingRunners(query){
  let result;
  try{result=query();}catch{return {

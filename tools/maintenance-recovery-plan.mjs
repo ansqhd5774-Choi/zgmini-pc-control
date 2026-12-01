@@ -15,7 +15,7 @@ const requireTrue=(test,code)=>{if(!test)throw fail(code);};
 // Eight arbitrary true values cannot establish an untouched installation.
 const REQUIRED_CHECKS=Object.freeze([
   'REQUEST_IDENTITY','DEAD_INSTALL_OWNER','PREVALIDATION_ONLY','ORIGINAL_BYTES',
-  'NO_UPDATE_ARTIFACTS','NO_PAUSE','RUNNERS_IDLE','MAINTAINER_BYTES',
+  'NO_UPDATE_ARTIFACTS','NO_PAUSE','NO_OTHER_CONTROL_LEASES','MAINTAINER_BYTES',
 ]);
 
 // The approved manifest must be reviewed and committed separately. Do not
