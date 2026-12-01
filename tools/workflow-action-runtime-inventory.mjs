@@ -6,10 +6,12 @@ import path from 'node:path';
 export const OBSOLETE_NODE20_ACTION_REFS = Object.freeze({
   'actions/checkout': '11d5960a326750d5838078e36cf38b85af677262',
   'actions/setup-node': '49933ea5288caeca8642d1e84afbd3f7d6820020',
+  'actions/upload-artifact': 'ea165f8d65b6e75b540449e92b4886f43607fa02',
 });
 export const REVIEWED_NODE24_ACTION_REFS = Object.freeze({
   'actions/checkout': '3d3c42e5aac5ba805825da76410c181273ba90b1',
   'actions/setup-node': 'a0853c24544627f65ddf259abe73b1d18a591444',
+  'actions/upload-artifact': 'b7c566a772e6b6bfb58ed0dc250532a479d7789f',
 });
 const SHA40 = /^[0-9a-f]{40}$/i;
 const USES = /^\s*-\s*uses:\s*(['"]?)([^\s#'"]+)\1(?:\s+#.*)?\s*$/;
