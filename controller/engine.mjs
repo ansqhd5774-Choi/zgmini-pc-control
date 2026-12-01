@@ -55,9 +55,8 @@ export async function executeJob(raw,{root,policy,host,seat,runId,attempt=1,quer
   if(reusePrior())return finalize();
   preflightOperation='MEMORY_ADMISSION';const minimumFreeMiB=memoryAdmissionMinimum(policy,request.operation);
   if(minimumFreeMiB!==null){
-   report.memoryAdmission=await waitForMemoryAdmission({minimumFreeMiB,
-    ...(fixture?{timeoutMs:fixtureMemoryWaitMs,intervalMs:fixtureMemoryPollMs,
-     ...(typeof fixtureFreeMiB==='function'?{readFreeMiB:fixtureFreeMiB}:{})}:{})});
+   report.memoryAdmission=await waitForMemoryAdmission({minimumFreeMiB,timeoutMs:0,
+    ...(fixture&&typeof fixtureFreeMiB==='function'?{readFreeMiB:fixtureFreeMiB}:{})});
    if(!report.memoryAdmission.admitted){
     Object.assign(report,{status:'BLOCKED',code:'RESOURCE_WAIT_MEMORY',phase:'PREVALIDATION',failureOperation:'MEMORY_ADMISSION',
      lastPass:'MEMORY_ADMISSION_SAMPLED',firstFail:'MEMORY_ADMISSION',next:'MEMORY_WAIT_EXPIRED_NEW_REQUEST_ONLY',
