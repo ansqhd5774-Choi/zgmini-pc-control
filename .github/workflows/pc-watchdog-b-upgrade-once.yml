@@ -16,14 +16,16 @@ jobs:
     if: >-
       github.repository == 'ansqhd5774-Choi/zgmini-pc-control' &&
       github.event.action == 'opened' &&
-      github.event.repository.private == true &&
       github.actor == 'ansqhd5774-Choi' &&
       github.event.sender.login == 'ansqhd5774-Choi' &&
       github.event.issue.user.login == 'ansqhd5774-Choi' &&
-      (github.event.issue.title == 'pc-watchdog-b-upgrade' ||
-       github.event.issue.title == 'pc-watchdog-protected-drift-readonly' ||
-       github.event.issue.title == 'pc-watchdog-activation-first-fail-readonly' ||
-       github.event.issue.title == 'pc-watchdog-handoff-status-readonly') &&
+      ((github.event.repository.private == true &&
+        (github.event.issue.title == 'pc-watchdog-b-upgrade' ||
+         github.event.issue.title == 'pc-watchdog-protected-drift-readonly' ||
+         github.event.issue.title == 'pc-watchdog-activation-first-fail-readonly' ||
+         github.event.issue.title == 'pc-watchdog-handoff-status-readonly')) ||
+       (github.event.repository.private == false &&
+        github.event.issue.title == 'pc-watchdog-b-upgrade')) &&
       contains(github.event.issue.labels.*.name, 'pc-maintenance') &&
       github.run_attempt == 1
     runs-on: [self-hosted, Windows, X64, zgmini-pc-control]
