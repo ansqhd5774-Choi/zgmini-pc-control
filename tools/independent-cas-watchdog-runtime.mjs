@@ -3,9 +3,8 @@ import {createHash} from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import {pathToFileURL} from 'node:url';
-import {processIndependentCasReadOnly} from './independent-cas-readonly-dispatch.mjs';
+import {processIndependentCasReadOnly,processIndependentCasReadOnlyBatch} from './independent-cas-readonly-dispatch.mjs';
 import {observeLocalCas} from './independent-cas-local-observation.mjs';
-import {observeIndependentControllerB,controllerBObservationResult} from './independent-controller-b-observation.mjs';
 import {observeIndependentWriter,formatWriterReceipt,observeIndependentWriterBundleRefresh,formatWriterBundleRefreshReceipt,validWriterBundleRefreshObservation} from './independent-cas-writer-observation.mjs';
 import {verifyIndependentCasBundle,independentCasFiles} from './independent-cas-bundle-verifier.mjs';
 import {inspectInstalledBytes} from './independent-cas-installed-bytes.mjs';
@@ -78,6 +77,25 @@ export function readAuthenticatedIndependentCasRequest({run=execFileSync}={}){
    issues:[issue],readerVerified:true,executionAuthorized:false};
  }catch{return {status:'UNKNOWN',code:'GITHUB_READER_UNAVAILABLE',executionAuthorized:false};}
 }
+
+/** Authenticated complete issue inventory for isolated per-request admission. */
+export function readAuthenticatedIndependentCasRequests({run=execFileSync}={}){
+ try{
+  const viewer=ghJson(['user'],run),repo=ghJson(['repos/'+REPO],run);
+  if(viewer?.id!==OWNER_ID||viewer.login!==OWNER||
+     repo?.id!==REPO_ID||repo.full_name!==REPO||repo.owner?.id!==OWNER_ID||repo.private!==false)
+   return safe('BLOCKED','GITHUB_READER_IDENTITY_MISMATCH');
+  const pages=ghJson(['--paginate','--slurp','repos/'+REPO+'/issues?state=open&per_page=100'],run);
+  if(!Array.isArray(pages)||pages.length>10||!pages.every(Array.isArray))
+   return safe('BLOCKED','GITHUB_ISSUE_INVENTORY_INCOMPLETE');
+  const issues=pages.flat();
+  if(issues.length>1000)return safe('BLOCKED','GITHUB_ISSUE_INVENTORY_INCOMPLETE');
+  const matches=issues.filter(x=>x?.title===TITLE&&!x.pull_request);
+  if(!matches.length)return safe('IDLE','NO_REQUEST');
+  return {status:'ADMITTED',repository:{id:repo.id,full_name:repo.full_name,private:repo.private},
+   issues:matches,readerVerified:true,executionAuthorized:false};
+ }catch{return safe('UNKNOWN','GITHUB_READER_UNAVAILABLE');}
+}
 const RECEIPT_TRUSTED_PATHS=Object.freeze([
  'E:/ZGmini','E:/ZGmini/automation','E:/ZGmini/automation/pc-watchdog',
  'E:/ZGmini/automation/pc-watchdog/independent-cas-receipts'
@@ -130,15 +148,40 @@ export async function observeWriterWithCas({request,identity,observeCas,observeW
  if((await observeCas(input))?.status!=='PASS')return safe('UNKNOWN','WRITER_PREIMAGE_POST_CAS_UNVERIFIED');
  return result;
 }
+export function matchingWriterReceiptIssue(issues,entry){
+ const receipt=entry?.receipt;
+ if(!Array.isArray(issues)||!Number.isSafeInteger(entry?.issueNumber)||
+    !receipt||receipt.issueNumber!==entry.issueNumber)return null;
+ const matches=issues.filter(x=>x?.number===entry.issueNumber);
+ if(matches.length!==1)return null;
+ const issue=matches[0];
+ try{
+  const request=JSON.parse(issue.body);
+  if(request?.requestId!==receipt.requestId||
+     !['writer-install-preimage-readonly','writer-bundle-refresh-preimage-readonly'].includes(request.operation))
+   return null;
+  return issue;
+ }catch{return null;}
+}
 export function publishIndependentWriterReceipt(result,{run=execFileSync}={}){
  const receipt=result?.receipt;
- const body=validWriterBundleRefreshObservation(receipt?.observation)?formatWriterBundleRefreshReceipt(receipt):formatWriterReceipt(receipt);
+ let body=validWriterBundleRefreshObservation(receipt?.observation)?formatWriterBundleRefreshReceipt(receipt):formatWriterReceipt(receipt);
+ // A terminal failure may have no observation. Still acknowledge the request
+ // with a bounded, non-sensitive diagnostic; never replay the read-only effect.
+ if(!body&&receipt?.schema==='ZGMINI_INDEPENDENT_CAS_RECEIPT_V1'&&
+    receipt.executionAuthorized===false&&Number.isSafeInteger(receipt.issueNumber)&&receipt.issueNumber>0&&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(receipt.requestId??'')&&
+    ['UNKNOWN','BLOCKED'].includes(receipt.status)&&/^[A-Z0-9_]{1,80}$/.test(receipt.code??''))
+  body='<!-- zgmini-independent-writer-diagnostic:'+receipt.requestId+' -->\n'+
+   'Independent Watchdog Writer A — '+receipt.status+'\n'+
+   'Issue: '+receipt.issueNumber+'; code: '+receipt.code+'; executionAuthorized=false';
  if(!body)return 'NOT_APPLICABLE';
  try{
   const endpoint='repos/'+REPO+'/issues/'+receipt.issueNumber+'/comments';
   const pages=ghJson(['--paginate','--slurp',endpoint+'?per_page=100'],run);
   if(!Array.isArray(pages)||pages.length>10||!pages.every(Array.isArray))return 'UNVERIFIED';
-  const marker=validWriterBundleRefreshObservation(receipt.observation)?'<!-- zgmini-independent-writer-refresh:'+receipt.requestId+' -->':'<!-- zgmini-independent-writer:'+receipt.requestId+' -->';
+  const marker=body.match(/^<!-- zgmini-independent-writer(?:-refresh|-diagnostic)?:[0-9a-f-]+ -->/)?.[0];
+  if(!marker)return 'UNVERIFIED';
   if(pages.flat().some(c=>c?.user?.id===OWNER_ID&&typeof c.body==='string'&&c.body.includes(marker)))return 'EXISTING';
   const sent=ghJson([endpoint,'--method','POST','-f','body='+body],run);
   return Number.isSafeInteger(sent?.id)&&sent.id>0?'POSTED':'UNVERIFIED';
@@ -152,6 +195,15 @@ export async function observeWriterBundleRefreshWithCas({request,identity,policy
  return result;
 }
 
+// Single operation dispatch seam. Existing full-bundle verification remains mandatory.
+export {independentCasObservationRoute} from './independent-cas-operation-router.mjs';
+import {independentCasObservationRoute} from './independent-cas-operation-router.mjs';
+import {executeIndependentCasObservation} from './independent-cas-operation-executor.mjs';
+import {createIndependentCasOperationHandlers} from './independent-cas-operation-handlers.mjs';
+async function dispatchIndependentCasObservation({request,identity,policy,observe,isAlive,io,readAcl,run}){
+ const handlers=createIndependentCasOperationHandlers({maintenance,controlRoot:control,observe,isAlive,policy,io,readAcl,run});
+ return executeIndependentCasObservation({request,identity,handlers});
+}
 export async function pollIndependentCasReadOnly({installed,isAlive,run=execFileSync,observe=observeLocalCas,io=fs,readAcl=readTrustedReceiptAclDigest}={}){
  try{
   const policy=installed?.independentCasPolicy;
@@ -170,28 +222,40 @@ export async function pollIndependentCasReadOnly({installed,isAlive,run=execFile
    try{return trustedReceiptDirectory(policy,{run,io,readAcl})===receiptDirectory;}
    catch{return false;}
   };
-  const admission=readAuthenticatedIndependentCasRequest({run});
+  const admission=readAuthenticatedIndependentCasRequests({run});
   if(admission.status!=='ADMITTED')return admission;
-  const result=await processIndependentCasReadOnly({
+  const result=await processIndependentCasReadOnlyBatch({
    ...admission,receiptDirectory,trustedRoot:'E:/ZGmini',verifyTrustedPath,at:new Date().toISOString(),
-   observe:({request,identity})=>request.operation==='writer-install-preimage-readonly'
-    ? observeWriterWithCas({request,identity,observeCas:({request,identity})=>observe({request,identity,root:maintenance,
-      startup:path.join(process.env.APPDATA??'','Microsoft','Windows','Start Menu','Programs','Startup','ZGMINI_PC_MAINTENANCE.vbs'),isAlive})})
-    : request.operation==='writer-bundle-refresh-preimage-readonly'
-    ? observeWriterBundleRefreshWithCas({request,identity,policy,readAcl:()=>readAcl({run}),
-      observeCas:({request,identity})=>observe({request,identity,root:maintenance,
-       startup:path.join(process.env.APPDATA??'','Microsoft','Windows','Start Menu','Programs','Startup','ZGMINI_PC_MAINTENANCE.vbs'),isAlive})})
-    : request.operation==='controller-b-policy-readonly'
-    ? (()=>{const b=observeIndependentControllerB({root:maintenance,expectedManifestSha256:request.expectedManifestSha256,io});
-      return controllerBObservationResult(b);})()
-    : observe({request,identity,root:maintenance,
-    startup:path.join(process.env.APPDATA??'','Microsoft','Windows','Start Menu','Programs','Startup','ZGMINI_PC_MAINTENANCE.vbs'),isAlive})
+   observe:({request,identity})=>dispatchIndependentCasObservation({request,identity,policy,observe,isAlive,io,readAcl,run})
   });
-  const issue=admission.issues[0],request=JSON.parse(issue.body);
-  const installedBytes=inspectInstalledBytes({root:maintenance,startup:path.join(process.env.APPDATA??'','Microsoft','Windows','Start Menu','Programs','Startup','ZGMINI_PC_MAINTENANCE.vbs'),io});
-  const recoveryPlan=planIndependentRecovery({request,identity:{ownerVerified:true,repositoryVerified:true},issueNumber:issue.number,result,observedManifestSha256:installedBytes.manifestSha256});
-  const incident=verifyTrustedPath()?recordIndependentIncident({plan:recoveryPlan,directory:receiptDirectory,trustedRoot:'E:/ZGmini',io}):{status:'UNVERIFIED'};
-  return {...result,recoveryPlan,incident,executionAuthorized:false};
+  // Each completed observation is journaled independently. One malformed
+  // request or recovery-plan failure must not suppress the other receipts.
+  const publications=[];
+  for(const entry of result.results??[]){
+   // Terminal receipts are the durable delivery source: an existing receipt
+   // can be published again without executing the observer again.
+   if(!entry.receipt||entry.receipt.status==='RUNNING')continue;
+   // Publication is tied to the same authenticated Issue and request ID.
+   if(!matchingWriterReceiptIssue(admission.issues,entry))continue;
+   // A GitHub API outage for one Issue must not suppress the other Issue's
+   // publication or the incident journal. Preserve per-Issue delivery status.
+   let publication='UNVERIFIED';
+   try{publication=publishIndependentWriterReceipt(entry,{run});}catch{}
+   publications.push({issueNumber:entry.issueNumber,status:publication});
+  }
+  const incidents=[];
+  for(const entry of result.results??[]){
+   const issue=admission.issues.find(x=>x.number===entry.issueNumber);
+   if(!issue||!entry.receipt){incidents.push({issueNumber:entry.issueNumber,status:'SKIPPED'});continue;}
+   try{
+    const request=JSON.parse(issue.body);
+    const installedBytes=inspectInstalledBytes({root:maintenance,startup:path.join(process.env.APPDATA??'','Microsoft','Windows','Start Menu','Programs','Startup','ZGMINI_PC_MAINTENANCE.vbs'),io});
+    const recoveryPlan=planIndependentRecovery({request,identity:{ownerVerified:true,repositoryVerified:true},issueNumber:issue.number,result:entry,observedManifestSha256:installedBytes.manifestSha256});
+    const incident=verifyTrustedPath()?recordIndependentIncident({plan:recoveryPlan,directory:receiptDirectory,trustedRoot:'E:/ZGmini',io}):{status:'UNVERIFIED'};
+    incidents.push({issueNumber:issue.number,incident});
+   }catch{incidents.push({issueNumber:issue.number,status:'UNKNOWN',code:'INCIDENT_RECORD_FAILED'});}
+  }
+  return {...result,incidents,publications,executionAuthorized:false};
  }catch{return safe('UNKNOWN','INDEPENDENT_CAS_RUNTIME_UNAVAILABLE');}
 }
 
