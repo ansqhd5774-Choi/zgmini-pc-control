@@ -1,0 +1,55 @@
+{
+  "schema": "ZGMINI_PC_INSTALLED_RECOVERY_APPROVAL_V1",
+  "approved": true,
+  "operation": "RECONCILE_INSTALLED",
+  "requestId": "pc-update-5b76084e-9363-4a12-98fa-ee2248eb547f",
+  "issueNumber": 5259,
+  "sourceSha": "a29dc01a2f9f389a7dd2712b9a2d68e880f90607",
+  "targetControllerSha": "86c4d6a71a10aa719e1c5caac6d0ccef776cfd8d",
+  "approvedCurrentWriterConfigSha256": "03be0363bb6fff23a249e0c54016c730182c4d970f90cd20adfabd40c809973f",
+  "files": [
+    {
+      "path": "tools/maintenance-recovery.mjs",
+      "sha256": "e9ba6baeb8d8ed07c59ad329aae3a20c48fc8f9f12d721f80e8ea750fbcf4262"
+    },
+    {
+      "path": "tools/update.mjs",
+      "sha256": "be9537a4b45a21c37e2b62876179f8fbe0f909fb285afc800f2d428b7546ee50"
+    },
+    {
+      "path": "tools/maintenance-contract.mjs",
+      "sha256": "46daf7881251c4f1d6a6df962c14d07400675c3a1a6743fe68e78e3826f42ac0"
+    },
+    {
+      "path": "controller/fixed-readonly-bytes.mjs",
+      "sha256": "ef545e7621da26f790ac15089aba3c82956fb40e287c3a1ec9ad13cddfe3bdf8"
+    },
+    {
+      "path": "controller/installed-recovery-readiness-5259.mjs",
+      "sha256": "3f71d796fc57852a656fe9e3fbcd789b5b8cd99e45a2edc3f5ac97bfad4a36d9"
+    },
+    {
+      "path": "tools/maintenance-ancestry.vbs",
+      "sha256": "c560d72c2657b5206ae3bfbaa9b0d381141ef7c4d435b2e4a56b5d8238306cb3"
+    }
+  ],
+  "casDigests": {
+    "ledgerSha256": "6e1815432a4ad459dd4daa15814a6d6b1931e65b38c446363cf712d16afc5039",
+    "ownerSha256": "72e723daa294654b35b16c92dbcc2511da5ef48f3013bc205134861debe75635",
+    "markerSha256": "3d96383d32be3b98bfb79bab624c48b1ba4d3943233c220155bfa7528020843a",
+    "backlogSha256": "0dc67f8abda4673050defe32fa03b855e599e92fb385e562b040b854c558575d",
+    "snapshotSha256": "9dfe21fd55bb9c050c1e42622f1fe0d8ad7d32c998389ccc976320a3049c4169",
+    "protectionSha256": "dc6f66796e807cac59891c550b5be2969089e2f01e275470a48ee78768000d1c",
+    "writerSha256": "03be0363bb6fff23a249e0c54016c730182c4d970f90cd20adfabd40c809973f"
+  },
+  "proof": {
+    "issueNumber": 5304,
+    "runId": 46742643757,
+    "jobId": 142983674824,
+    "runnerName": "zgmini-pc-06",
+    "resultPath": "results/pc-process-inventory-46742643757-1-operating.json",
+    "resultSha256": "6a56c67f6525647b33ec2b29d5f375fdeda81cb88ab562829a34b508149650ce"
+  },
+  "originalPostcheckVerified": false,
+  "sevenFileCasVerified": true
+}
