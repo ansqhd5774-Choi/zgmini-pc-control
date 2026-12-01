@@ -162,3 +162,28 @@ test('public receipt omits invalid identities and non-A results',async t=>{
   assert.ok(!f.comments[0].body.includes('actualExecutionSha='));
  }
 });
+
+
+test('fixed operating audit result codes are public while raw details stay private',async t=>{
+ for(const [status,code] of [['PASS','OPERATING_AUDIT_READONLY_VERIFIED'],['STATE_UNKNOWN','OPERATING_AUDIT_EVIDENCE_INCOMPLETE'],['PASS','RUNNER_COMMAND_EXECUTED']]){
+  const f=fixture(t);
+  f.opts.executeAPort=async()=>({status,code,privateDetail:'PRIVATE_AUDIT_FIXTURE'});
+  await pollIndependentController(f.opts);
+  assert.ok(f.comments[0].body.includes('code='+code));
+  assert.ok(!f.comments[0].body.includes('PRIVATE_AUDIT_FIXTURE'));
+  const file=path.join(f.receipts,'independent-job-900.json');
+  assert.equal(JSON.parse(fs.readFileSync(file)).publishedAuditCode,code);
+  await pollIndependentController(f.opts);assert.equal(f.comments.length,1);
+ }
+});
+test('previously redacted operating audit receipt republishes once without reexecution',async t=>{
+ const f=fixture(t);const code='OPERATING_AUDIT_READONLY_VERIFIED';
+ f.opts.executeAPort=async()=>{throw Error('must not execute');};
+ const file=path.join(f.receipts,'independent-job-900.json');
+ fs.writeFileSync(file,JSON.stringify({schema:'ZGMINI_INDEPENDENT_JOB_RECEIPT_V1',issueNumber:900,grade:'A',bodyDigest:sha(f.issue.body),status:'PASS',code,reportPublished:true,diagnosticPublished:true}));
+ f.comments.push({user:owner,body:'<!-- zgmini-independent-job:900 -->\nIndependent Controller A — PASS\n\nexecutionRoute=INDEPENDENT_WATCHDOG; issue=900; code=RESULT_REDACTED'});
+ await pollIndependentController(f.opts);
+ assert.equal(f.comments.length,2);assert.ok(f.comments[1].body.includes('code='+code));
+ assert.equal(JSON.parse(fs.readFileSync(file)).publishedAuditCode,code);
+ await pollIndependentController(f.opts);assert.equal(f.comments.length,2);assert.equal(f.effects,0);
+});
