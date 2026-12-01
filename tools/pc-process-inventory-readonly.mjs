@@ -797,6 +797,7 @@ export function authenticateProcess(event,env,role){
  const basic=keys==='operation,requestId,role,schema';
  const withJobs=keys==='operation,requestId,role,runnerJobRefs,schema';
  const withW05=keys==='operation,probe,requestId,role,schema';
+  const isHttpProvider=withW05&&raw.probe==='http-provider-status-readonly';
   const isMarketTask=withW05&&raw.probe==='marketparquet-task-source-readonly';
   const isHttp32=withW05&&raw.probe==='http32-two-host-checkpoints-readonly';
   const isW03Private=withW05&&raw.probe==='w03-paid-private-readonly';
@@ -843,7 +844,7 @@ export function authenticateProcess(event,env,role){
  const isCiActivation=withW05&&raw.probe===CI_CONTROLLER_B_ACTIVATION_PROBE;
  const isCiNativeLocal=withW05&&raw.probe===CI_NATIVE_PUBLISHER_LOCAL_PROBE;
  const isCiPolicyCas=withW05&&raw.probe===CI_CONTROLLER_B_POLICY_CAS_PROBE;
- const allowedOperatingProbe=isMarketTask||isHttp32||isW03Private||isFullMaintenance||isOperator||is2960||is3409||isEr1Postcheck||is3516||is4938||is4834||
+ const allowedOperatingProbe=isHttpProvider||isMarketTask||isHttp32||isW03Private||isFullMaintenance||isOperator||is2960||is3409||isEr1Postcheck||is3516||is4938||is4834||
   isD05Writer||isD05PrivateReceipt||isD05Theme||isD05Registration||is3160||isW052821Recovery||
   isCnnStaticGuard||isCnnGitPredicates||isCnnBPins||isCnnBResources||
   isCnnBCore||isW06Task||isR3Watchdog||isR3Wmi||isOrphanSeatMap||isOrphanConsoleCohort||isOrphanOwnerCas||isOrphanSelfNonce||isOrphanSixBirth||isOrphanSixBinary||isMaintenanceReceiver||isR4Runtime||isR5Runtime||isR6Runtime||isS6Preimage||isS6NextPreimage||isS6Predrain||isS6Journal||isS6CurrentJournal||isS6ReceiverLedger||isR4GuardianOrigin||isCiPolicyCas;
@@ -865,6 +866,7 @@ export function authenticateProcess(event,env,role){
   ...(isFullMaintenance?{maintenanceFullStatus:true}:{}),
   ...(isW03Private?{w03PaidPrivateReadonly:true}:{}),
   ...(isHttp32?{http32CheckpointsReadonly:true}:{}),
+  ...(isHttpProvider?{httpProviderStatusReadonly:true}:{}),
   ...(isMarketTask?{marketTaskReadonly:true}:{}),
   ...(isOperator?{w05OperatorTopology:true}:{}),
    ...(is2960?{w052960MaintenanceStatus:true}:{}),
@@ -3667,6 +3669,12 @@ export function collect(role,ctx,env=process.env){
  if(ctx.c2094HistoricalStageReadonly===true){
   return {...base,...collect2094HistoricalStageReadonly()};
  }
+ if(ctx.httpProviderStatusReadonly===true){
+  const observedHttpHostRoster=readObservedProviderHosts();
+  const targetEndpointStatus=readTargetEndpointStatus();
+  const observed=observedHttpHostRoster.status==='OBSERVED'&&targetEndpointStatus.status==='OBSERVED';
+  return {...base,status:observed?'PASS':'PARTIAL',code:observed?'HTTP_PROVIDER_STATUS_OBSERVED':'HTTP_PROVIDER_STATUS_PARTIAL',observedHttpHostRoster,targetEndpointStatus};
+ }
  if(ctx.marketTaskReadonly===true){
   const marketParquetTaskSource=inspectMarketParquetTask();
   return {...base,status:marketParquetTaskSource.status,code:marketParquetTaskSource.code??'MARKETPARQUET_TASK_SOURCE_OBSERVED',marketParquetTaskSource};
@@ -3884,9 +3892,7 @@ export function collect(role,ctx,env=process.env){
   c1501LeaseCorrelation,
    c1841RecoveryCheckpoint:recoverySnapshot.c1841RecoveryCheckpoint,
   
-  observedHttpHostRoster:readObservedProviderHosts(),
   c1501Backlog:inspect1501BacklogReadonly({correlationResult:c1501LeaseCorrelation}),
-  targetEndpointStatus:readTargetEndpointStatus(),
   ...(Array.isArray(ctx.runnerJobRefs)?
    {runnerJobHistory:inspectRunnerJobHistory(ctx.runnerJobRefs)}:{})}:base;
  const ps=path.win32.join(env.SystemRoot||'C:\\Windows',
