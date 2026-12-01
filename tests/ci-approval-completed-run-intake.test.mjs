@@ -1,3 +1,5 @@
+// Exercise the existing B receiver in the hosted intake suite without another approval workflow.
+import './maintenance-agent.test.mjs';
 // Historical two-PC workflow assertions use immutable fixtures; current topology is tested in single-operating-pc.test.mjs.
 import {test} from 'node:test';
 import {publishExactControllerApprovalPair} from '../ci-approval/approval-pr-publisher.mjs';

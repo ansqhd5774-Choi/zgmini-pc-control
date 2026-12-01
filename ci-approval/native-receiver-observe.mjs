@@ -7,7 +7,6 @@ import {createHash} from 'node:crypto';
 import path from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {inspectNativeReceiver} from './native-receiver-contract.mjs';
-import {classifyAutomaticApproval,diagnoseBAutomaticExecutionReadiness} from './abc-auto-approval.mjs';
 import {publicWriterEventOptIn} from './native-visibility.mjs';
 
 const REPO='ansqhd5774-Choi/zgmini-pc-control';
@@ -140,44 +139,8 @@ export async function observeNativeReceiver({event,env,effect,ports}={}){
  const res=inspectNativeReceiver({event,env,policy,
    approvalBytes:scope.approvalBytes,requestBytes:scope.requestBytes,
    sourceRun:run,sourceWorkflow:sourceFile,receiverWorkflow:receiverFile});
- let automaticApproval=null,executionReadiness=null;
- if(effect==='B_WRITER_SOURCE'&&res.state==='CONTRACT_MATCH_ONLY'){
-  const manifest=JSON.parse(scope.approvalBytes.toString('utf8'));
-  const request=JSON.parse(scope.requestBytes.toString('utf8'));
-  const installedGrant=policy.nativeWriterBExecutionEnabled===true&&
-   policy.enabled===true&&policy.effect==='B_WRITER_SOURCE'&&
-   policy.policyRevision===policy.nativeWriterBControlSha&&
-   /^[a-f0-9]{40}$/.test(policy.nativeWriterBControlSha??'')&&
-   /^[a-f0-9]{64}$/.test(policy.nativeWriterBAdapterSha256??'');
-  automaticApproval=classifyAutomaticApproval({
-   class:'B',
-   existingOwnerApprovedManifest:manifest.status==='APPROVED_B'&&manifest.runCount===1,
-   preauthorizedEffectPolicy:installedGrant,
-   exactRequest:sha256(scope.requestBytes)===policy.approvedRequestSha256&&
-    request.approvalManifestSha256===policy.businessApprovalSha256,
-   exactEffect:policy.effect===effect&&res.effectKey===sha256(Buffer.from(JSON.stringify([
-    effect,policy.businessApprovalSha256,policy.approvedRequestSha256
-   ])))&&event.inputs?.effect===effect,
-   exactTarget:request.operation==='pc-writer-source-install'&&
-    request.approvalManifestPath.startsWith('approvals/writer-updates/')&&
-    /^[a-f0-9]{40}$/.test(manifest.candidateSourceSha??'')&&
-    request.approvalManifestSha256===policy.businessApprovalSha256,
-   sourceHashMatch:run.head_sha===policy.sourceHeadSha&&
-    sourceFile.sha===policy.sourceWorkflowBlobSha&&
-    receiverFile.sha===policy.receiverWorkflowBlobSha,
-   policyMatch:policy.schema==='ZGMINI_CI_NATIVE_DISPATCH_V1'&&
-    typeof policy.policyRevision==='string'&&policy.policyRevision.length===40&&
-    (policy.repositoryVisibility!=='public'||installedGrant),
-   oneShot:manifest.runCount===1&&policy.sourceAttempt===1&&env.GITHUB_RUN_ATTEMPT==='1'
-  });
-  executionReadiness=diagnoseBAutomaticExecutionReadiness({});
- }
  return Object.freeze({state:res.state,code:res.code,
   effectKey:res.effectKey??null,
-  ...(automaticApproval?{automaticApprovalDecision:automaticApproval.decision,
-    automaticApprovalReason:automaticApproval.reason,
-    executionReadiness:executionReadiness.state,
-    executionReadinessMissing:executionReadiness.missing}:{}),
   canExecute:false,canInstall:false,canPublish:false,executionAuthorized:false,
   operationalWrites:0});
 }

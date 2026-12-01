@@ -11,15 +11,6 @@ const read = name => fs.readFileSync(new URL(name, root), 'utf8');
 const readSource = name => fs.readFileSync(new URL('../' + name, import.meta.url), 'utf8');
 
 
-test('A/B/C policy has no contradictory second Owner flag for bounded Controller B admission',()=>{
-  const policy=fs.readFileSync(new URL('../docs/operations/abc-automatic-approval-policy.md',import.meta.url),'utf8');
-  assert.match(policy,/generic `existingOwnerApprovedManifest` Boolean is not a required second approval/i);
-  assert.match(policy,/bounded Controller B Receiver independently denies each required fact/i);
-  assert.doesNotMatch(policy,/The B classifier's `existingOwnerApprovedManifest` is intentionally mandatory/i);
-  assert.match(policy,/authenticated installed-Publisher one-effect grant/i);
-  assert.match(policy,/durable one-shot effect claim/i);
-});
-
 test('self-hosted Jobs without Private predicates retain explicit Owner or dependency admission', () => {
   const inventory = names.flatMap(name => parseJobBlocks(read(name), name));
   const unguarded = inventory.filter(row =>
@@ -28,8 +19,7 @@ test('self-hosted Jobs without Private predicates retain explicit Owner or depen
     unguarded.map(row => `${row.file}#${row.job}`).sort(),
     [
       'agent-handoff-candidate-selector.yml#authenticated-readonly-board-after-selection',
-      'single-operating-pc-readonly.yml#verify-operating-seat',
-      'independent-cas-main-candidate-preflight.yml#operator-preflight'
+      'single-operating-pc-readonly.yml#verify-operating-seat'
     ].sort()
   );
 
@@ -350,11 +340,7 @@ test('all 55 self-hosted Jobs retain bounded trigger, runner and dependency entr
             row.job === 'verify-operating-seat' &&
             /workflow_dispatch/.test(events) &&
             /github\.ref\s*==\s*'refs\/heads\/main'/.test(job.block) &&
-            /github\.run_attempt\s*==\s*1/.test(job.block)) ||
-          (file === 'independent-cas-main-candidate-preflight.yml' &&
-            row.job === 'operator-preflight' &&
-            /needs:\s*gate/.test(job.block) &&
-            /needs\.gate\.outputs\.eligible\s*==\s*'true'/.test(job.block)),
+            /github\.run_attempt\s*==\s*1/.test(job.block)),
           file + '#' + row.job + ': unguarded self-hosted job must remain an explicitly reviewed dependency/seat-only exception'
         );
       }
@@ -374,34 +360,8 @@ test('all 55 self-hosted Jobs retain bounded trigger, runner and dependency entr
     if (/^  workflow_run:/m.test(events)) {
       assert.match(events, /types:\s*\[completed\]/,
         file + ': workflow_run must be completion-only');
-      if (file === 'independent-cas-main-candidate-preflight.yml') {
-        const gate = raw.find(candidate => candidate.id === 'gate');
-        const operator = raw.find(candidate => candidate.id === 'operator-preflight');
-        assert.ok(gate && operator, 'Candidate Preflight must have gate and operating jobs');
-        for (const fact of [
-          "github.event.repository.id == 1442936296",
-          "github.event.repository.owner.id == 327938088",
-          "github.event.repository.private == false",
-          "github.event.workflow_run.name == 'Independent CAS Main Candidate Publisher'",
-          "github.event.workflow_run.event == 'workflow_run'",
-          "github.event.workflow_run.head_branch == 'main'",
-          "github.event.workflow_run.status == 'completed'",
-          "github.event.workflow_run.conclusion == 'success'",
-          "github.event.workflow_run.repository.id == 1442936296",
-          "github.event.workflow_run.head_repository.id == 1442936296",
-          "github.run_attempt == 1"
-        ]) assert.ok(gate.block.includes(fact), 'Candidate gate missing fixed provenance: ' + fact);
-        assert.match(operator.block, /needs:\s*gate/);
-        assert.match(operator.block, /needs\.gate\.outputs\.eligible\s*==\s*'true'/);
-        assert.match(operator.block, /runs-on:\s*\[self-hosted,\s*Windows,\s*X64,\s*zgmini-pc-control\]/);
-      }
       for (const row of parsed) {
         const job = raw.find(candidate => candidate.id === row.job);
-        if (file === 'independent-cas-main-candidate-preflight.yml' && row.job === 'operator-preflight') {
-          // The hosted gate verifies the exact Publisher completion and Owner policy.
-          // The only self-hosted Job is downstream of that gate and has no separate event identity.
-          continue;
-        }
         assert.match(job.block, /github\.event\.workflow_run\.workflow_id\s*==\s*\d+/,
           file + '#' + row.job + ': source workflow ID must be fixed');
         assert.match(job.block, /github\.event\.workflow_run\.actor\.id\s*==\s*327938088/,
@@ -544,23 +504,11 @@ test('Public Event Negative Contract CI stays hosted-only and read-only', () => 
   assert.doesNotMatch(workflow, /self-hosted|pull_request_target|secrets\.|contents:\s*write|actions:\s*write/);
 });
 
-test('Native Writer B semantic review preserves approval/readiness separation', () => {
-  const semantic = fs.readFileSync(new URL('../docs/operations/DEVELOPMENT_ADMISSION_SEMANTIC_REVIEW.md', import.meta.url), 'utf8');
-  const classifier = fs.readFileSync(new URL('../ci-approval/abc-auto-approval.mjs', import.meta.url), 'utf8');
-  const observer = fs.readFileSync(new URL('../ci-approval/native-receiver-observe.mjs', import.meta.url), 'utf8');
-  const approvalTests = fs.readFileSync(new URL('./abc-auto-approval.test.mjs', import.meta.url), 'utf8');
-  const observerTests = fs.readFileSync(new URL('./ci-native-receiver-observe.test.mjs', import.meta.url), 'utf8');
-
-  assert.match(classifier, /const authorization=yes\(x\.existingOwnerApprovedManifest\)\|\|yes\(x\.preauthorizedEffectPolicy\)/);
-  assert.match(classifier, /exactRequest','exactEffect','exactTarget','sourceHashMatch','policyMatch','oneShot/);
-  assert.match(classifier, /B_READINESS=Object\.freeze\(\['lockLeasePass','backupPass','receiptDurable'\]\)/);
-  assert.match(observer, /canExecute:false,canInstall:false,canPublish:false,executionAuthorized:false/);
-  assert.match(observer, /operationalWrites:0/);
-  assert.match(approvalTests, /B execution readiness is independent and remains fail-closed/);
-  assert.match(observerTests, /policy-backed automatic approval separately from operational readiness/);
-  assert.match(semantic, /Native Writer B approval and execution readiness are separate/);
-  assert.match(semantic, /CONTRACT_MATCH_ONLY/);
-  assert.match(semantic, /do not treat.*AUTO_APPROVE.*authorization/i);
+test('Native Writer B observer keeps authority with the existing executor',()=>{
+ const observer=readSource('ci-approval/native-receiver-observe.mjs');
+ assert.match(observer,/canExecute:false,canInstall:false,canPublish:false,executionAuthorized:false/);
+ assert.match(observer,/operationalWrites:0/);
+ assert.doesNotMatch(observer,/abc-auto-approval|automaticApprovalDecision|diagnoseBAutomaticExecutionReadiness/);
 });
 
 test('inventory documentation identifies its advisory source snapshot', () => {

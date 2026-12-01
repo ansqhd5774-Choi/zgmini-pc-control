@@ -506,17 +506,6 @@ export function validateInstalledRecoveryCompletion({record,ownerBytes,markerByt
   createHash('sha256').update(markerBytes).digest('hex')===approval.casDigests.markerSha256;
 }
 // Read-only status projection: never expose approval material or grant authority.
-export async function observeStandingPolicyPoll(readEvidence){
- try{
-  const result=await readEvidence();
-  return {status:typeof result?.status==='string'?result.status:'UNKNOWN',
-   code:typeof result?.code==='string'?result.code:'STANDING_POLICY_POLL_INVALID',
-   candidateId:result?.candidateId??null,mainCommitSha:result?.mainCommitSha??null,
-   executionAuthorized:false,installationAuthorized:false};
- }catch{return {status:'UNKNOWN',code:'STANDING_POLICY_POLL_FAILED',
-  candidateId:null,mainCommitSha:null,executionAuthorized:false,installationAuthorized:false};}
-}
-
 export async function main(){
  const installed=read(path.join(home,'INSTALL.json'));
  if(sha(fs.readFileSync(new URL(import.meta.url)))!==installed.sha256)throw Error('WATCHDOG_SOURCE_DRIFT');
@@ -963,7 +952,7 @@ let independentCasPolling=false;
     });
     return;
    }
-   const {pollIndependentCasReadOnly,publishIndependentWriterReceipt,readAuthenticatedStandingPolicyActivationEvidence}=await import(pathToFileURL(path.join(control,'tools/independent-cas-watchdog-runtime.mjs')).href);
+   const {pollIndependentCasReadOnly,publishIndependentWriterReceipt}=await import(pathToFileURL(path.join(control,'tools/independent-cas-watchdog-runtime.mjs')).href);
    const result=await pollIndependentCasReadOnly({installed,isAlive:alive});
    const reportTransfer=publishIndependentWriterReceipt(result);
    write(path.join(home,'INDEPENDENT_CAS_STATUS.json'),{
@@ -972,11 +961,6 @@ let independentCasPolling=false;
     requestId:result.requestId??null,reportTransfer,
     recoveryPlan:result.recoveryPlan??null,incident:result.incident??null
    });
-   // Keep the existing read-only receipt independent of policy lookup failures.
-   const standing=await observeStandingPolicyPoll(()=>readAuthenticatedStandingPolicyActivationEvidence({isAlive:alive}));
-   try{write(path.join(home,'STANDING_POLICY_STATUS.json'),{
-    at:new Date().toISOString(),...standing
-   });}catch{}
   }catch{
    write(path.join(home,'INDEPENDENT_CAS_STATUS.json'),{
     at:new Date().toISOString(),status:'UNKNOWN',

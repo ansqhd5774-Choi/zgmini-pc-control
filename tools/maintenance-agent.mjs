@@ -8,7 +8,7 @@ import os from "node:os";
 import path from "node:path";
 import {fileURLToPath,pathToFileURL} from "node:url";
 
-import {validateMaintenanceRequest,validateUpdateRequest,manifestFingerprint,classifyMaintenanceBAutomaticApproval,diagnoseMaintenanceBAutoApprovalPhases,
+import {validateMaintenanceRequest,validateUpdateRequest,manifestFingerprint,
   authenticateControllerBIssue,CI_CONTROLLER_ACTOR,installedControllerBPolicy,controllerBJobLogArgs,
   validateR6HostIssueEnvelope,validateR6HostRegistrationRequest,
   validateR54BIssueEnvelope,validateR54BManifestRequest,
@@ -282,63 +282,16 @@ function atomicReplace(file,contents){
 }
 
 
-// Construct B admission evidence only from values already authenticated and
-// validated by this Receiver. This is not an approval issuer: the Owner's
-// bounded B manifest or an authenticated installed Publisher must already
-// have supplied the exact one-effect request.
-export function buildMaintenanceBAdmissionEvidence({
- request,approved,approvedBytes,issue,repositoryVisibility,publicOwnerVerified=false,ciPolicy,ciAuthorization,
- preflight,installedSha,effect=null
-}={}){
- const manifest=approved?.manifest;
+// The authenticated Public Owner path stays limited to its existing exact Controller effect.
+export function isPublicOwnerControllerManifest(manifest){
  const files=manifest?.allowFiles;
- const requestId=typeof request?.requestId==='string'&&REQUEST_ID.test(request.requestId);
- const expectedEffectKey=manifest&&request?.operation==='controller-update'
-  ?sha256(JSON.stringify({operation:request.operation,installedSha:manifest.installedSha,
-   targetSha:manifest.targetSha,manifest})):null;
- const rawManifestMatch=Buffer.isBuffer(approvedBytes)&&
-  typeof request?.approvalManifestSha256==='string'&&
-  sha256(approvedBytes)===request.approvalManifestSha256;
- const controllerFiles=Array.isArray(files)&&files.length>0&&files.length<=32&&
-  files.every(file=>file&&typeof file.path==='string'&&
-   (file.path==='config/operations.json'||/^controller\/[a-z][a-z0-9-]*\.mjs$/.test(file.path))&&
-   typeof file.sha256==='string'&&/^[a-f0-9]{64}$/.test(file.sha256));
- const boundedPolicyMatch=manifest?.schema==='ZGMINI_PC_UPDATE_V1'&&
-  manifest.purpose==='pc-controller-maintenance'&&manifest.controllerOnlyInstall===true&&
-  manifest.approval?.grade==='B'&&manifest.approval.scope==='PC_CONTROL_CONTROLLER_UPDATE'&&
-  typeof manifest.approval.ref==='string'&&
-  /^https:\/\/github\.com\/ansqhd5774-Choi\/zgmini-pc-control\/pull\/[1-9]\d*$/.test(manifest.approval.ref)&&
+ return manifest?.schema==='ZGMINI_PC_UPDATE_V1'&&manifest.purpose==='pc-controller-maintenance'&&
+  manifest.controllerOnlyInstall===true&&manifest.approval?.grade==='B'&&
+  manifest.approval.scope==='PC_CONTROL_CONTROLLER_UPDATE'&&
+  /^https:\/\/github\.com\/ansqhd5774-Choi\/zgmini-pc-control\/pull\/[1-9]\d*$/.test(manifest.approval.ref??'')&&
   manifest.selectiveSource?.schema==='ZGMINI_CONTROLLER_SELECTIVE_SOURCE_V1'&&
-  !Object.hasOwn(manifest,'infrastructureEvidence')&&controllerFiles;
- const exactRequest=request?.operation==='controller-update'&&requestId&&
-  request.targetControllerSha===manifest?.targetSha&&rawManifestMatch;
- const exactEffect=typeof expectedEffectKey==='string'&&
-  (!effect||effect.record?.key===expectedEffectKey);
- const exactTarget=isSha(manifest?.installedSha)&&isSha(manifest?.targetSha)&&
-  manifest.targetSha===request?.targetControllerSha&&manifest.installedSha===installedSha;
- const sourceHashMatch=rawManifestMatch&&manifest?.checks?.status==='PASS'&&
-  manifest.checks.targetSha===manifest.targetSha&&
-  manifest.checks.manifestSha256===manifestFingerprint(files??[]).sha256&&
-  controllerFiles;
- const ownerRequested=(repositoryVisibility==='PRIVATE'||publicOwnerVerified===true)&&issue?.author?.login==='ansqhd5774-Choi';
- const publisherAuthorized=Boolean(ciAuthorization)&&
-  ciPolicy?.repositoryVisibility==='public'&&ciPolicy?.targetSha===manifest?.targetSha&&
-  ciPolicy?.installedSha===manifest?.installedSha&&
-  ciPolicy?.manifestSha256===request?.approvalManifestSha256;
- const policyMatch=ownerRequested||publisherAuthorized;
- const lockLeasePass=preflight?.installLock?.held===false&&
-  !preflight?.installLock?.recoveryRequired&&!preflight?.installedReadbackCode&&
-  !preflight?.ledgerReadbackCode&&!preflight?.lockReadbackCode&&!preflight?.ledger&&
-  isSha(installedSha)&&installedSha===manifest?.installedSha;
- const backupPlanMatch=manifest?.backup?.strategy==='VERSIONED_SNAPSHOT'&&
-  manifest.backup.rollback?.kind==='RESTORE_INSTALLED_SHA'&&
-  manifest.backup.rollback?.sha===manifest.installedSha;
- const oneShot=effect?.created===true&&effect.record?.key===expectedEffectKey;
- const receiptDurable=effect?.record?.schema==='ZGMINI_PC_MAINTENANCE_EFFECT_V1'&&
-  effect.record.key===expectedEffectKey&&effect.record.requestId===request?.requestId&&
-  effect.record.issueNumber===issue?.number&&effect.record.actor===issue?.author?.login;
- return {class:'B',boundedPolicyMatch,exactRequest,exactEffect,exactTarget,sourceHashMatch,
-  policyMatch,lockLeasePass,backupPlanMatch,oneShot,receiptDurable,expectedEffectKey};
+  !Object.hasOwn(manifest,'infrastructureEvidence')&&Array.isArray(files)&&files.length>0&&files.length<=32&&
+  files.every(file=>file&&(file.path==='config/operations.json'||/^controller\/[a-z][a-z0-9-]*\.mjs$/.test(file.path))&&/^[a-f0-9]{64}$/.test(file.sha256??''));
 }
 
 function assertTrustedRoot(root){
@@ -1371,7 +1324,7 @@ export function createMaintenanceAgent({
       }
     }
 
-    let approvedBytes,approved,preflight,installedSha,prevalidatedBAdmission=null;
+    let approvedBytes,approved,preflight,installedSha;
     try{
       approvedBytes=await manifestBytes(request);
       if(repositoryVisibility==='PUBLIC'&&!publicOwnerVerified){
@@ -1408,15 +1361,8 @@ export function createMaintenanceAgent({
         :request.operation==="employment-r6-host-register"
         ?validateR6HostRegistrationRequest(request,approvedBytes,args)
         :validateUpdateRequest(request,approvedBytes,args);
-      if(publicOwnerVerified&&request.operation==='controller-update'){
-        // Reuse this receiver-validated evidence in the following B admission
-        // phase. Rebuilding it would re-hash the same manifest and re-evaluate
-        // the same exact request/effect/target checks without a new observation.
-        prevalidatedBAdmission=buildMaintenanceBAdmissionEvidence({request,approved,approvedBytes,issue,
-          repositoryVisibility,publicOwnerVerified,preflight,installedSha});
-        if(!prevalidatedBAdmission.boundedPolicyMatch)
-          throw coded('PUBLIC_B_EFFECT_SEPARATE_AUTH_REQUIRED');
-      }
+      if(publicOwnerVerified&&request.operation==='controller-update'&&!isPublicOwnerControllerManifest(approved.manifest))
+        throw coded('PUBLIC_B_EFFECT_SEPARATE_AUTH_REQUIRED');
     }catch(error){
       const code=safeCode(error?.code??error?.message);
       const blocked=claim(request,issue,fingerprint,bodyDigest);
@@ -1428,59 +1374,14 @@ export function createMaintenanceAgent({
         requestId:request.requestId};
     }
 
-    // B Controller updates must satisfy the same bounded automatic-admission
-    // contract before any one-shot effect claim. The validated manifest is the
-    // previously authorized effect boundary; this is not a new grant.
-    let bAdmission=null;
-    if(request.operation==='controller-update'){
-      const candidate=prevalidatedBAdmission??buildMaintenanceBAdmissionEvidence({request,approved,approvedBytes,issue,
-        repositoryVisibility,publicOwnerVerified,ciPolicy,ciAuthorization,preflight,installedSha});
-      // Only the predeclared Controller-only selective subset is automatic.
-      // Other already-authorized B purposes retain their existing explicit
-      // validation path; they are never silently widened into this allowlist.
-      if(candidate.boundedPolicyMatch){
-        bAdmission=candidate;
-        const phase=diagnoseMaintenanceBAutoApprovalPhases(bAdmission);
-        if(phase.preflight!=='READY_FOR_ONE_SHOT_CLAIM'){
-          const code='B_AUTO_ADMISSION_EVIDENCE_MISMATCH';
-          const blocked=claim(request,issue,fingerprint,bodyDigest);
-          if(!blocked.created)return {status:'BLOCKED',code:'DUPLICATE_REQUEST_SUPPRESSED'};
-          const result=normalizedResult(request,{status:'BLOCKED',firstFail:code},code);
-          const stored=await deliverReports(persistResult(blocked.entry,result),request.operation);
-          await commentOnceAndRecord(stored);
-          return {status:'BLOCKED',code,reportUploadStatus:stored.reportUploadStatus,
-            requestId:request.requestId,operationalWrites:0};
-        }
-      }
-    }
-
     // Distinct request IDs cannot replay an identical approved B effect.
-    // The exclusive claim must be durable before the automatic decision and
+    // The exclusive claim must be durable
     // before the first package/updater action. Never release by timeout.
     const effect=claimControllerEffect(request,issue,approved,{continuationAuthorized:continuation!==null});
     if(!effect.created)return {status:"BLOCKED",code:"DUPLICATE_EFFECT_SUPPRESSED",
       requestId:request.requestId,originalIssueNumber:effect.record.issueNumber,
       originalRequestId:effect.record.requestId,executionStarted:false,
       operationalWrites:0};
-    if(bAdmission){
-      const decision=classifyMaintenanceBAutomaticApproval({...bAdmission,
-        oneShot:effect.created===true,receiptDurable:effect.record?.schema==='ZGMINI_PC_MAINTENANCE_EFFECT_V1'&&
-          effect.record.key===bAdmission.expectedEffectKey&&effect.record.requestId===request.requestId&&
-          effect.record.issueNumber===issue.number&&effect.record.actor===issue.author.login});
-      if(decision.decision!=='AUTO_APPROVE'){
-        // A claim was already persisted; preserve it and report a fixed
-        // non-executing outcome. Never clear it or retry a consumed B effect.
-        const held=claim(request,issue,fingerprint,bodyDigest);
-        if(!held.created)return {status:'STATE_UNKNOWN',code:'B_AUTO_APPROVAL_CLAIM_RECONCILE_REQUIRED',
-          requestId:request.requestId,executionStarted:false,operationalWrites:0};
-        const code='B_AUTO_APPROVAL_EVIDENCE_MISMATCH';
-        const result=normalizedResult(request,{status:'BLOCKED',firstFail:code},code);
-        const stored=await deliverReports(persistResult(held.entry,result),request.operation);
-        await commentOnceAndRecord(stored);
-        return {status:'BLOCKED',code,reportUploadStatus:stored.reportUploadStatus,
-          requestId:request.requestId,executionStarted:false,operationalWrites:0};
-      }
-    }
     // Request values never choose a path or command. Only a pinned manifest is
     // stored under this trusted maintenance root for the separate updater.
     const packageFile=path.join(approvedDir,request.requestId+".json");
@@ -1695,5 +1596,3 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
     process.exitCode=2;
   });
 }
-
-

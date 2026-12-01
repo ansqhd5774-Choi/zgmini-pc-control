@@ -1549,14 +1549,3 @@ export function validateS6OnceBManifest(request,bytes,{
  return Object.freeze({request:issue,manifest:Object.freeze(approved),
   authorization:false,operationalEffectExecuted:false});
 }
-
-// B policy decision reuses Receiver-validated facts. No repeated Owner flag.
-const MAINTENANCE_B_PREFLIGHT=Object.freeze(['boundedPolicyMatch','exactRequest','exactEffect','exactTarget','sourceHashMatch','policyMatch','lockLeasePass','backupPlanMatch']);
-export function diagnoseMaintenanceBAutoApprovalPhases(x={}){
- const missing=MAINTENANCE_B_PREFLIGHT.filter(k=>x[k]!==true);
- return {preflight:missing.length?'BLOCKED':'READY_FOR_ONE_SHOT_CLAIM',missing,executionAuthorized:false};
-}
-export function classifyMaintenanceBAutomaticApproval(x={}){
- const ready=x.class==='B'&&[...MAINTENANCE_B_PREFLIGHT,'oneShot','receiptDurable'].every(k=>x[k]===true);
- return ready?{decision:'AUTO_APPROVE',reason:'BOUNDED_B_POLICY_ONE_SHOT',executionCount:1}:{decision:'DENY',reason:'B_SCOPE_OR_EVIDENCE_MISMATCH',executionCount:0};
-}

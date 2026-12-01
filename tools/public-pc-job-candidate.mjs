@@ -4,7 +4,6 @@
 import {createHash} from 'node:crypto';
 import fs from 'node:fs';
 import {pathToFileURL} from 'node:url';
-import {classifyAutomaticApproval} from '../ci-approval/a-auto-approval.mjs';
 
 const REPO='ansqhd5774-Choi/zgmini-pc-control', REPO_ID=1442936296;
 const OWNER='ansqhd5774-Choi', OWNER_ID=327938088;
@@ -116,24 +115,7 @@ export function assessPublicPcJobCandidate({event,env}={}) {
   if(request.sourceRepository!==SOURCE_REPO)return deniedContract('SOURCE_REPOSITORY');
   if(request.sourceBranch!=='main')return deniedContract('SOURCE_BRANCH');
   if(!SHA40.test(request.sourceSha??''))return deniedContract('SOURCE_SHA');
-  // A candidate proves only shape and webhook origin, NOT installed source,
-  // current PC state, a unique request claim, or the permission to execute.
-  const policy=readPolicy();
-  const operation=policy?.operations?.[request.operation];
-  // This hosted observer cannot inspect the operating PC's installed host
-  // manifest. Record an advisory denial for missing host/hash evidence; never
-  // infer installed registration from repository source alone.
-  const approvalAdvisory=classifyAutomaticApproval({class:'A',
-    allowlisted:Boolean(operation&&operation.grade==='A'),
-    registeredHost:false,
-    authenticated:true,
-    policyMatch:false,
-    readOnly:Boolean(policy?.mutationsEnabled===false&&policy?.maxAutomaticRetries===0&&operation?.grade==='A'),
-    fixedScope:true,
-    callerControlledTarget:false
-  });
   return {...noAuthority,status:'CANDIDATE_ONLY',code:'PUBLIC_PC_JOB_READONLY_CANDIDATE',
-    approvalAdvisory:{...approvalAdvisory,missingEvidence:['installedHostRegistration','installedPolicyHashMatch']},
     issueNumber:issue.number,requestDigest:createHash('sha256').update(body).digest('hex')};
 }
 

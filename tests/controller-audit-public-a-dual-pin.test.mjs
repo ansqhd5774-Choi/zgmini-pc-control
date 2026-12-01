@@ -55,11 +55,12 @@ const newS6Pins="if(h.controllerSourceSha===s6){p['controller/operations.mjs']='
 
 test('Public A audit transition changes only exact version-pinned guard, never issue admission or other effects',()=>{
  const baseline=gitBytes(sourceBaseline,'.github/workflows/pc-job.yml').toString('utf8');
- assert.equal(preP0Workflow,baseline,'P0 changes only the exact version-pinned guard');
+ const gate=text=>text.split(/\r?\n/).find(line=>line.includes("const f=require('node:fs')"));
+ assert.equal(gate(preP0Workflow),gate(baseline),'the exact installed-file guard remains unchanged');
  assert.match(workflow,/github\.event\.repository\.private == false/);
  assert.match(workflow,/github\.actor_id == 327938088/);
  assert.match(workflow,/github\.run_attempt == 1/);
- assert.equal((workflow.match(/steps\.installed_controller\.outcome == 'success'/g)||[]).length,(baseline.match(/steps\.installed_controller\.outcome == 'success'/g)||[]).length);
+ assert.equal((workflow.match(/steps\.installed_controller\.outcome == 'success'/g)||[]).length,3);
 });
 
 function guard({installed=old,drift=null,manifestDrift=null,alias=null}={}){

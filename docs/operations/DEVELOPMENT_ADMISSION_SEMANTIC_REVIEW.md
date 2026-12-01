@@ -6,7 +6,7 @@ Repository: `ansqhd5774-Choi/zgmini-pc-control` (Public)
 
 ## Scope and result
 
-This review examines the 35 mixed Private/Public Jobs and the 16 Private-only Jobs in the current 82-workflow / 104-Job inventory. It asks whether each gate blocks ordinary source development, whether its Public branch is protected by equivalent identity/provenance validation, and whether a Private-only restriction protects a specific privileged or sensitive operation.
+This review examines the 35 mixed Private/Public Jobs and the 16 Private-only Jobs in the current 78-workflow / 98-Job inventory. It asks whether each gate blocks ordinary source development, whether its Public branch is protected by equivalent identity/provenance validation, and whether a Private-only restriction protects a specific privileged or sensitive operation.
 
 **Result:** no confirmed mixed Job acts as a global prerequisite for ordinary source development or standard GitHub-hosted source CI. The mixed Public paths are generally scoped Owner diagnostics, failure intake, or fixed/approved one-shot operations. The 16 Private-only Jobs protect host-local observers, sensitive evidence, or privileged B effects. Do not remove those restrictions in bulk.
 
@@ -52,27 +52,9 @@ A Public branch in YAML is not accepted as sufficient proof: the invoked validat
 | `pc-writer-insert-preview-once.yml / exact-writer-insert-preview-a` | Owner-authenticated fixed Writer insert preview | `writer-b/preview-entry.mjs::authorizePreviewRequest` repeats identity; fixed preview spec/SHA, exact source preimage, task XML read-only; PC source/task/DB/D1/provider writes 0 | Keep; preview only, no install/execute |
 | `pc-writer-provider-flags-once.yml / provider-flags-approved-b` | Owner-authenticated existing Provider Flags B one-shot | Fixed repo/owner/actor/sender/author/Main, exact issue/title/label, existing B manifest, exact two `providers.env` keys, runCount 1, shared lock/backup/CAS/readback; public activation remains opt-in | Keep; B effect remains separately approved |
 
-### P1 delta — Native Writer B approval and execution readiness are separate (PR #4909)
+### #4751 duplicate approval framework removed — 2026-12-01
 
-PR #4909 (merged at `90179b82513d8a9cd580722614bac34afc6f55c4`) changed the B classifier so that approval is no longer coupled to operational readiness.
-
-**Approval decision**
-- An exact existing Owner-approved manifest OR an exact independently installed B effect preauthorization may satisfy the authorization source.
-- The request, effect, target, source hashes, policy revision and one-shot facts remain required.
-- The installed preauthorization path is not a generic Owner bypass: the observer checks the effect is `B_WRITER_SOURCE`, the installed enablement is true, the policy revision equals the installed control SHA, and the adapter SHA is well-formed. Public visibility additionally requires that installed grant.
-
-**Execution readiness remains independent**
-- `diagnoseBAutomaticExecutionReadiness` separately reports missing `lockLeasePass`, `backupPass` and `receiptDurable`.
-- Missing any of these yields `WAIT_FOR_EXECUTION_PREFLIGHT`; the diagnosis itself always returns `executionAuthorized=false`.
-- `observeNativeReceiver` reports the automatic-approval decision and readiness separately. Even on `AUTO_APPROVE`, the observer returns `canExecute=false`, `canInstall=false`, `executionAuthorized=false`, and `operationalWrites=0`. Its `CONTRACT_MATCH_ONLY` status is not an execution grant.
-- The actual Writer B workflow remains separately guarded by the native receiver enable variable, Public opt-in where applicable, GitHub Actions Bot origin, Main ref, first attempt, and the independent native preflight/transaction path. Approval observation alone cannot run the installer.
-
-**Regression evidence**
-- `tests/abc-auto-approval.test.mjs`: exact manifest and installed-policy approval paths, exact-scope denial, and separate readiness diagnosis.
-- `tests/ci-native-receiver-observe.test.mjs`: policy-backed approval is observable without enabling execution; a missing exact request pin is denied.
-- PR #4909 exact-head Policy CI #46494957042, Intake regression #46494957063, Public Migration Audit #46494957025 and Native Writer review #46494957004 all succeeded.
-
-**Disposition:** This change removes the previous false coupling between approval and readiness, but it does not bypass the installed native grant or execution preflight. Keep the B effect isolated from general source/PR admission and do not treat `AUTO_APPROVE` as authorization to perform the effect.
+The extra automatic-approval/readiness classifier and its dedicated CI have been removed by Owner instruction. Native observation remains CONTRACT_MATCH_ONLY and non-authorizing. Actual Writer B execution retains its existing authenticated manifest, source, one-shot, CAS, backup and transaction checks. Candidate/Standing Policy publishing and its additional preflight/activation chain are retired.
 
 ## B. 16 Private-only self-hosted Jobs — reason to retain
 
@@ -115,12 +97,12 @@ No mixed Job reviewed here was identified as a global general-development gate. 
 
 ## F. Current Main re-audit — 2026-12-01
 
-Exact current Workflow source digest (SHA256): `a2cfcad67858a894d28650ef985626ef34212c7fb2024d396f41021deb951e82`.
+Exact current Workflow source digest (SHA256): `3cbd6a0d9ccc39942d7bd5a6e64d9dddc6036de233efd4896993ae0a6656067d`.
 
-- Workflow files / top-level Jobs: **82 / 104**.
-- Public-only guard Jobs: **32**; Jobs without either Private predicate: **21**.
-- Total Jobs without `repository.private == true`: **53**.
-- Self-hosted Jobs: **55**.
+- Workflow files / top-level Jobs: **78 / 98**.
+- Public-only guard Jobs: **29**; Jobs without either Private predicate: **18**.
+- Total Jobs without `repository.private == true`: **47**.
+- Self-hosted Jobs: **54**.
 - Jobs with `repository.private == true`: **51**, of which **35 Mixed** and **16 Private-only**.
 - Private predicate occurrences: **55** across **39** workflow files.
 - Mixed Jobs: **34 self-hosted Windows jobs** and **1 GitHub-hosted Ubuntu job**.
@@ -147,8 +129,6 @@ These two Jobs change the inventory denominator, not the existing Private-only o
 
 The current Main inventory includes two hosted Independent CAS workflows:
 
-- `independent-cas-main-candidate.yml / publish-candidate`: GitHub-hosted Ubuntu. It accepts only completed successful Main push runs from the fixed repository and head repository, first attempt; it builds/publishes a bounded deduplicated candidate through `tools/independent-cas-candidate-publish.mjs`. Its `issues: write` permission is a bounded GitHub candidate/receipt effect, not a self-hosted PC route.
-- `independent-cas-main-intake-regression.yml / regression`: GitHub-hosted Ubuntu source/Intake regression on pushes to Main. It runs test suites and is not a PC execution path or a pre-merge admission gate.
 
 These Jobs do not change the existing Private-only or Mixed disposition counts. They add one Public-guard hosted observer and one Job with no Private predicate.
 
