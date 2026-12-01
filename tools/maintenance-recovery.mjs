@@ -405,6 +405,22 @@ export function inspectInstalledRecoveryArchive(requestId,{base=root,io=fs}={}){
  }catch{return fail('RECOVERY_ARCHIVE_UNVERIFIED');}
 }
 
+// Do not infer release or run a second installed-state recovery when the lease
+// is absent. Bind the response to the original archived transaction instead.
+export function classifyInactiveInstalledRecovery(requestId,mode,{base=root,io=fs}={}){
+ if(!['inspect-installed','reconcile-installed'].includes(mode))
+  return Object.freeze({schema:'ZGMINI_PC_RECOVERY_RESULT_V1',requestId,
+   status:'NO_ACTIVE_INSTALL_LEASE',code:'REUSE_EXISTING_RECOVERY_EVIDENCE',
+   changed:false,leaseArchived:null,intakeResumed:null,
+   next:'CHECK_ORIGINAL_ISSUE_AND_ARCHIVE_RESULT_NOT_A_NEW_RECOVERY_OR_UPDATE_PASS'});
+ const archived=inspectInstalledRecoveryArchive(requestId,{base,io});
+ return Object.freeze({...archived,schema:'ZGMINI_PC_INSTALLED_RECOVERY_INSPECT_V1',
+  executionAuthorized:false,originalRequestRetried:false,
+  next:archived.status==='RECOVERED_INSTALLED_STATE'?
+   'EXISTING_ARCHIVE_CONFIRMED_NO_REPLAY':
+   'ARCHIVE_UNVERIFIED_NO_REPLAY_OR_NEW_EFFECT'});
+}
+
 // Separate approved installed-state reconciliation, for a historical
 // POSTCHECK_OUTCOME_UNKNOWN after a new Controller is serving verified A jobs.
 // Preserve the original update journal as UNKNOWN: never report a postcheck
@@ -1245,10 +1261,9 @@ export function main(args=process.argv.slice(2)){
  const toolBytes=inspectStep('RECOVERY_EXECUTABLE_UNREADABLE',()=>fs.readFileSync(fileURLToPath(import.meta.url)));
  need(digest(pinned)===digest(toolBytes),'RECOVERY_SOURCE_DRIFT');
  if(!fs.existsSync(path.join(root,'leases/controller-install'))){
-  const result={schema:'ZGMINI_PC_RECOVERY_RESULT_V1',requestId:id,sourceSha:source,
-   status:'NO_ACTIVE_INSTALL_LEASE',code:'REUSE_EXISTING_RECOVERY_EVIDENCE',changed:false,
-   next:'CHECK_ORIGINAL_ISSUE_AND_ARCHIVE_RESULT_NOT_A_NEW_RECOVERY_OR_UPDATE_PASS'};
-  if(mode==='inspect')return result;
+  const result=classifyInactiveInstalledRecovery(id,mode);
+  if(mode==='inspect'||mode==='inspect-installed'||mode==='reconcile-installed')
+   return {...result,sourceSha:source};
   need(false,'RECOVERY_ALREADY_RELEASED_NO_RETRY');
  }
  const before=observe(id);
