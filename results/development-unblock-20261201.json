@@ -1,0 +1,139 @@
+{
+  "schema": "ZGMINI_DEVELOPMENT_UNBLOCK_RESULT_V1",
+  "observedAtUtc": "2026-12-01T01:12:14.359Z",
+  "status": "RECOVERED_AND_IMPROVEMENTS_APPLIED",
+  "checks": {
+    "controllerSource": true,
+    "controllerBytes": true,
+    "maintenanceSource": true,
+    "maintenanceBytes": true,
+    "maintenanceFileCount": true,
+    "handoff": true,
+    "recovery": true,
+    "originalLedgerPreserved": true,
+    "activeInstallLeaseAbsent": true,
+    "activeRecoveryClaimAbsent": true,
+    "sixOperatingRunners": true,
+    "supervisor": true,
+    "guardian": true,
+    "intake": true,
+    "actualCoreStatus": true
+  },
+  "controller": {
+    "sourceSha": "0323d47515b6be1687f3b93084461bd095554320",
+    "changedFiles": [
+      "controller/engine.mjs",
+      "controller/operations.mjs"
+    ]
+  },
+  "maintenance": {
+    "sourceSha": "42d2143818b9ca0973cdaee895dcecf5249fdc7f",
+    "runtimeFileCount": 7,
+    "handoffCode": "STOPPED_RECEIVER_HANDOFF_AND_WINDOWS_ORIGIN_VERIFIED"
+  },
+  "actualReadonly": {
+    "issueNumber": 4942,
+    "runId": 46507894876,
+    "operation": "core-status",
+    "status": "PASS",
+    "code": "CORE_READONLY_DIAGNOSIS",
+    "protectedStateUnchanged": true,
+    "operationalWrites": 0,
+    "providerCalls": 0,
+    "d1Writes": 0,
+    "publicReceipt": "SUMMARY_ONLY_PRESERVED",
+    "fullEvidence": "VERIFIED_ON_OPERATING_PC_NOT_PUBLISHED"
+  },
+  "reconciliation": {
+    "requestId": "pc-update-5424f3a8-03c6-49a3-9bf2-6257c0e84ed6",
+    "issueNumber": 4938,
+    "status": "RECOVERED_INSTALLED_STATE",
+    "code": "INSTALLED_RUNTIME_RECOVERED_HISTORIC_POSTCHECK_UNKNOWN",
+    "sourceSha": "f4099d2419fa107cd5de92d2713171275304a463",
+    "leaseArchived": true,
+    "historicalLedgerPreserved": true,
+    "historicalStatus": "RECOVERY_REQUIRED",
+    "historicalCode": "POSTCHECK_OUTCOME_UNKNOWN",
+    "originalRequestRetried": false,
+    "controllerReinstalled": false
+  },
+  "runners": [
+    {
+      "name": "zgmini-pc-01",
+      "status": "online",
+      "busy": false
+    },
+    {
+      "name": "zgmini-pc-02",
+      "status": "online",
+      "busy": false
+    },
+    {
+      "name": "zgmini-pc-03",
+      "status": "online",
+      "busy": false
+    },
+    {
+      "name": "zgmini-pc-04",
+      "status": "online",
+      "busy": false
+    },
+    {
+      "name": "zgmini-pc-05",
+      "status": "online",
+      "busy": false
+    },
+    {
+      "name": "zgmini-pc-06",
+      "status": "online",
+      "busy": false
+    }
+  ],
+  "sourcePrs": [
+    4913,
+    4895,
+    4928,
+    4940,
+    4945,
+    5053,
+    5058
+  ],
+  "sourceTests": {
+    "controllerInstalledCandidate": {
+      "passed": 54,
+      "failed": 0
+    },
+    "lifecycleAndReceipts": {
+      "passed": 113,
+      "failed": 0
+    },
+    "publicInstalledGuard": {
+      "passed": 35,
+      "failed": 0
+    },
+    "maintenanceAndLifecycle": {
+      "passed": 249,
+      "failed": 0
+    },
+    "latestRecoveryAndPostcheck": {
+      "passed": 57,
+      "failed": 0
+    }
+  },
+  "preserved": [
+    "Core/Korea Task protection",
+    "Writer B CAS",
+    "one-shot Claim",
+    "versioned backups and recovery",
+    "six operating Runners",
+    "independent Watchdog",
+    "Public Owner identity"
+  ],
+  "effects": {
+    "providerCollection": false,
+    "sqliteOrD1Write": false,
+    "taskOrAclChange": false,
+    "isolatedPcUsed": false
+  },
+  "next": "NORMAL_SOURCE_DEVELOPMENT_WITH_EFFECT_SCOPED_RUNTIME_GUARDS"
+}
