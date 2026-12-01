@@ -2,7 +2,7 @@
 // immutable Git revision and provide its complete tree and raw blob bytes.
 // Never use host.json as the source of expected hashes or authorize execution here.
 import {createHash} from 'node:crypto';
-import {INSTALLABLE_FILES,deployableControllerTreePaths,manifestFingerprint,validateControllerSelectivePin} from './maintenance-contract.mjs';
+import {INSTALLABLE_FILES,deployableControllerTreePaths,manifestFingerprint,validateControllerSelectivePin,prepareControllerUpdateRequest,validateUpdateRequest,validateControllerOnlyInstallDelta,CONTROL_ACTOR} from './maintenance-contract.mjs';
 const sha40=/^[a-f0-9]{40}$/;
 const sha256=/^[a-f0-9]{64}$/;
 const digest=bytes=>createHash('sha256').update(bytes).digest('hex');
@@ -96,5 +96,38 @@ export function verifySelectiveControllerApproval({sourceSha,mainSha,git,pr}={})
    if(!Buffer.isBuffer(bytes)||digest(bytes)!==item.sha256)fail();
   }
  }
+ return {proof,approvalMergeSha:pr.merge_commit_sha,mainSha,executionAuthorized:false};
+}
+
+/** Ordinary controller-only maintenance proof, using the existing approved
+ * manifest schema and independently authenticated Main/PR/Git inputs.
+ * Historical infrastructure-bearing updates remain outside this narrow reader.
+ */
+export function verifyStandardControllerApproval({sourceSha,mainSha,git,pr}={}){
+ const fail=()=>{throw Error('STANDARD_APPROVAL_PROOF');};
+ if(![sourceSha,mainSha,pr?.merge_commit_sha].every(x=>typeof x==='string'&&sha40.test(x))||
+    typeof git!=='function'||pr?.merged!==true||pr.base?.ref!=='main'||
+    pr.base?.repo?.full_name!=='ansqhd5774-Choi/zgmini-pc-control'||
+    !Number.isSafeInteger(pr.number)||pr.number<1)fail();
+ const ancestor=(a,b)=>{
+  const out=git(['merge-base','--is-ancestor',a,b]);
+  if(!Buffer.isBuffer(out)||out.length!==0)fail();
+ };
+ ancestor(sourceSha,mainSha);
+ ancestor(pr.merge_commit_sha,sourceSha);
+ const bytes=git(['show',mainSha+':approvals/controller-updates/'+sourceSha+'.json']);
+ if(!Buffer.isBuffer(bytes)||bytes.length===0||bytes.length>32768)fail();
+ const raw=JSON.parse(bytes.toString('utf8'));
+ if(raw.targetSha!==sourceSha||raw.controllerOnlyInstall!==true||raw.selectiveSource||
+    raw.infrastructureEvidence||raw.approval?.ref!=='https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/'+pr.number)fail();
+ // Build an in-memory schema-validation envelope only; never publish or run it.
+ const request=prepareControllerUpdateRequest(bytes,{installedSha:raw.installedSha});
+ const {manifest}=validateUpdateRequest(request,bytes,{actor:CONTROL_ACTOR,installedSha:raw.installedSha});
+ ancestor(manifest.installedSha,sourceSha);
+ const delta=git(['diff','--name-only','-z',manifest.installedSha,sourceSha,'--']);
+ if(!Buffer.isBuffer(delta)||delta.at(-1)!==0)fail();
+ validateControllerOnlyInstallDelta(delta.toString('utf8').slice(0,-1).split('\0'),manifest.allowFiles);
+ const proof=readControllerGitTreeProof({sourceSha,git});
+ for(const item of manifest.allowFiles)if(proof.files[item.path]!==item.sha256)fail();
  return {proof,approvalMergeSha:pr.merge_commit_sha,mainSha,executionAuthorized:false};
 }
