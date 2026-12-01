@@ -3,6 +3,11 @@ on:
   pull_request:
     types: [opened, synchronize, reopened]
     paths:
+      - 'tools/publication-*.mjs'
+      - 'tests/publication-*.test.mjs'
+      - 'approvals/publications/**'
+      - 'approvals/w05-r304-service-b/**'
+      - '.github/workflows/pc-publication-b.yml'
       - 'tools/publication-preflight.mjs'
       - 'tools/publication-executor.mjs'
       - 'tools/publication-bea-mfg-result.mjs'
