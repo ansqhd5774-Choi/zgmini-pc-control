@@ -123,6 +123,8 @@ test('009 admits only relevant events and serializes actual issue writers withou
 });
 
 
+const fixedIntakeRoute = steps => steps.replace('runs-on: [self-hosted, Windows, X64, zgmini-pc-control]', 'runs-on: [self-hosted, Windows, X64, zgmini-pc-control, zgmini-seat-06]');
+
 test('direct intake selection requires a successful original job, not merely a completed event',()=>{
  const intake=read('agent-handoff.yml');
  const follow=intake.slice(intake.indexOf('  verify-and-select-after-intake:'));
@@ -149,8 +151,8 @@ test('direct intake selection requires a successful original job, not merely a c
  assert.match(board,/group: zgmini-handoff-control-board/);
  const source=read('agent-handoff-candidate-selector.yml');
  const sourceSelection=source.slice(source.indexOf('    runs-on:'),source.indexOf('  # Preserve full board readback'));
- assert.equal(selection.slice(selection.indexOf('    runs-on:')),sourceSelection);
- assert.equal(board.slice(board.indexOf('    runs-on:')),read('agent-handoff-queue-board.yml').slice(read('agent-handoff-queue-board.yml').indexOf('    runs-on:')));
+ assert.equal(selection.slice(selection.indexOf('    runs-on:')),fixedIntakeRoute(sourceSelection));
+ assert.equal(board.slice(board.indexOf('    runs-on:')),fixedIntakeRoute(read('agent-handoff-queue-board.yml').slice(read('agent-handoff-queue-board.yml').indexOf('    runs-on:'))));
 });
 
 
@@ -178,8 +180,8 @@ test('PC and Writer B followups require successful independent intake and preser
    assert.match(board,/permissions:\s*\n\s*contents: read\s*\n\s*issues: read\s*\n\s*pull-requests: read/);
    assert.doesNotMatch(board,/issues: write|contents: write|continue-on-error|always\(\)/);
    assert.match(board,/group: zgmini-handoff-control-board/);
-   assert.equal(selection.slice(selection.indexOf('    runs-on:')),selectionSteps);
-   assert.equal(board.slice(board.indexOf('    runs-on:')),boardSteps);
+   assert.equal(selection.slice(selection.indexOf('    runs-on:')),fixedIntakeRoute(selectionSteps));
+   assert.equal(board.slice(board.indexOf('    runs-on:')),fixedIntakeRoute(boardSteps));
  }
 });
 
