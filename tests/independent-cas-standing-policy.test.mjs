@@ -4,7 +4,7 @@ import {independentCasFiles} from '../tools/independent-cas-bundle-verifier.mjs'
 import {installSourceFiles} from '../tools/independent-cas-install.mjs';
 import {
  standingPolicySchema,standingPolicyTemplate,runtimeBundlePaths,
- protectedBootstrapPaths,classifyStandingPolicyChange
+ protectedBootstrapPaths,classifyStandingPolicyChange,installSourceFiles as pureInstallSourceFiles
 } from '../tools/independent-cas-standing-policy.mjs';
 
 test('standing policy runtime scope is exactly the existing ordered 16-module bundle',()=>{
@@ -95,4 +95,10 @@ test('exact companion test does not block runtime candidate; unrelated and prote
  assert.equal(classifyStandingPolicyChange([companion]).classification,'REVIEW_REQUIRED');
  assert.equal(classifyStandingPolicyChange([runtime,'tests/unrelated.test.mjs']).classification,'REVIEW_REQUIRED');
  assert.equal(classifyStandingPolicyChange([runtime,companion,'tools/runner-watchdog.mjs']).classification,'REVIEW_REQUIRED');
+});
+
+test('pure policy and installer expose the same canonical ordered source inventory',()=>{
+ assert.equal(pureInstallSourceFiles,installSourceFiles);
+ assert.deepEqual(pureInstallSourceFiles,[...runtimeBundlePaths,...protectedBootstrapPaths]);
+ assert.equal(Object.isFrozen(pureInstallSourceFiles),true);
 });
