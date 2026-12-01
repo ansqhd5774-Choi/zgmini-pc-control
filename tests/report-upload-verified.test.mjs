@@ -297,18 +297,15 @@ test('GitHub denied PUT preserves safe 403 status and never reports a verified f
  assert.equal(puts,3);
 });
 
-test('global result-upload lease is released after JSON/TXT readback and before Issue comment I/O',()=>{
+test('atomic result pair verification precedes Issue comment I/O without a global upload lease',()=>{
  const entry=fileURLToPath(new URL('../controller/upload.mjs',import.meta.url));
  const src=fs.readFileSync(entry,'utf8');
- const acquire=src.indexOf("exclusive(path.join(root,'leases'),'result-upload')");
  const upload=src.indexOf('await uploadVerifiedReportPairAtomic(');
- const release=src.indexOf('finally{releaseUpload();}',upload);
- const afterRelease=release+'finally{releaseUpload();}'.length;
  const comments=src.indexOf('const allComments=');
  const post=src.indexOf("'POST'",comments);
- assert.ok(acquire>=0&&upload>acquire&&release>upload&&comments>afterRelease&&post>comments);
- assert.match(src.slice(upload,release),/uploadVerifiedReportPairAtomic/);
- assert.doesNotMatch(src.slice(afterRelease,post),/releaseUpload/);
+ assert.ok(upload>=0&&comments>upload&&post>comments);
+ assert.doesNotMatch(src,/result-upload|releaseUpload/);
+ assert.match(src,/await confirmVerifiedReportComment/);
 });
 
 test('Controller uploader uses one atomic Git commit for the JSON/TXT result pair',()=>{
