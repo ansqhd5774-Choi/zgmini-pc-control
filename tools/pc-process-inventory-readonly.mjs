@@ -3807,6 +3807,14 @@ export function toText(r){
    's6PredrainQueued='+(r.s6PredrainInputs.workflowCounts.queued??'UNKNOWN'),
    's6PredrainWaiting='+(r.s6PredrainInputs.workflowCounts.waiting??'UNKNOWN'),
    's6PredrainClear='+(r.s6PredrainInputs.inputClearAtObservation??'UNKNOWN')]:[]),
+  ...(r.p04834FirstFail?[
+   'p04834EvidenceStatus='+r.p04834FirstFail.status,
+   'p04834ControllerCode='+(r.p04834FirstFail.controllerCode??'UNKNOWN'),
+   'p04834FirstFail='+(r.p04834FirstFail.firstFail??'UNKNOWN'),
+   'p04834LastPass='+(r.p04834FirstFail.lastPass??'UNKNOWN'),
+   'p04834Phase='+(r.p04834FirstFail.phase??'UNKNOWN'),
+   'p04834MutationStarted='+(r.p04834FirstFail.mutationStarted??'UNKNOWN')
+  ]:[]),
   ...(r.w04938MaintenanceStatus?[
    'w04938Status='+r.w04938MaintenanceStatus.status,
    'w04938HistoricalPhase='+(r.w04938MaintenanceStatus.historicalRequest?.phase??'UNKNOWN'),
