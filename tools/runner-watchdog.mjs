@@ -12,6 +12,7 @@ const home='E:/ZGmini/automation/pc-watchdog';
 const gh='C:/Program Files/GitHub CLI/gh.exe';
 const node='E:/ZGmini/runtime/node.exe';
 const repo='ansqhd5774-Choi/zgmini-pc-control';
+const OWNER='ansqhd5774-Choi',OWNER_ID=327938088,REPO_ID=1442936296;
 const isolatedSourceRoot=path.join(os.tmpdir(),'zgmini-watchdog-handoff-checkouts');
 const handoffApprovedFiles=Object.freeze([
  'tools/maintenance-contract.mjs','tools/maintenance-apply.mjs',
