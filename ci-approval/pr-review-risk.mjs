@@ -15,16 +15,16 @@ export function classifyPullRequestRisk(files, options={}) {
   const normalized=Array.isArray(files)?files.map(f=>typeof f==='string'?f.split(String.fromCharCode(92)).join('/'):f):null;
   if(!Array.isArray(normalized)||files.length===0||files.length>500||
      normalized.some(f=>typeof f!=='string'||!f||f.startsWith('/')||/^[a-z]:/i.test(f)||f.split('/').some(p=>p===''||p==='.'||p==='..')||/[\x00-\x1f\x7f]/.test(f))) {
-    return {valid:false,risk:'UNKNOWN',ownerDecisionRequired:true,independentReviewRequired,reason:'DIFF_CONTEXT_INVALID'};
+    return {valid:false,risk:'UNKNOWN',ownerDecisionRequired:false,requiresEvidence:true,advisoryOnly:true,independentReviewRequired,reason:'DIFF_CONTEXT_INVALID'};
   }
   const sensitive=normalized.some(f=>{
     if(isNonExecutableSupportPath(f)) return false;
-    return SENSITIVE.test(f)||AUTH_FILES.has(f)||
+    return f==='config/operations.json'||SENSITIVE.test(f)||AUTH_FILES.has(f)||
       f.startsWith('ci-approval/')||f.startsWith('approvals/')||
       f.startsWith('controller/')||f.startsWith('sidecar-b/')||
       (f.startsWith('.github/workflows/')&&/(approval|deploy|release|writer|pc-job|controller)/i.test(f));
   });
-  return {valid:true,risk:sensitive?'SENSITIVE':'ROUTINE',ownerDecisionRequired:sensitive,independentReviewRequired,reason:sensitive?'OWNER_DECISION_OR_TRUST_BOUNDARY_CHANGE':'NO_AUTHORITY_EXPANSION_DETECTED'};
+  return {valid:true,risk:sensitive?'REVIEW_EFFECTS':'ROUTINE',ownerDecisionRequired:false,requiresEffectReview:sensitive,advisoryOnly:true,independentReviewRequired,reason:sensitive?'PATH_HINT_REQUIRES_EFFECT_ASSESSMENT':'NO_SENSITIVE_PATH_HINT'};
 }
 
 // Compare evidence must be complete and bound to the exact expected base and head.
@@ -74,8 +74,43 @@ export async function observePullRequestRisk({repository,number,fetchImpl=global
     const expected=await snapshot();
     if(!Object.values(expected).every(s=>typeof s==='string'&&/^[0-9a-f]{40}$/.test(s)))return unknown();
     const compare=await get('/compare/'+expected.baseSha+'...'+expected.headSha);
+    const risk=classifyGitHubComparison(compare,expected);
+    let operationsEffects;
+    if(risk.valid && compare.files.some(f=>f.filename==='config/operations.json'||f.previous_filename==='config/operations.json')){
+      try {
+        const readConfig=async sha=>{
+          const r=await fetchImpl(root+'/contents/config/operations.json?ref='+sha,{headers:{Accept:'application/vnd.github.raw+json'},redirect:'error',signal:AbortSignal.timeout(10000)});
+          if(!r.ok)throw new Error('CONFIG_READ_FAILED');
+          return JSON.parse(await r.text());
+        };
+        const [beforeConfig,afterConfig]=await Promise.all([readConfig(compare.merge_base_commit.sha),readConfig(expected.headSha)]);
+        operationsEffects=compareOperationsEffects(beforeConfig,afterConfig);
+      } catch {operationsEffects={state:'UNKNOWN',advisoryOnly:true,changes:[]};}
+    }
     const after=await snapshot();
     if(after.baseSha!==expected.baseSha||after.headSha!==expected.headSha)return unknown();
-    return classifyGitHubComparison(compare,expected);
+    return operationsEffects?{...risk,risk:'REVIEW_EFFECTS',requiresEffectReview:true,operationsEffects}:risk;
   }catch{return unknown();}
+}
+
+// Advisory comparison of the actual operations configuration, not execution authority.
+// Inputs must be retrieved from the exact compared revisions by the caller.
+export function compareOperationsEffects(before, after) {
+  const valid=x=>x && typeof x==='object' && !Array.isArray(x) &&
+    x.schema==='ZGMINI_PC_OPERATIONS_V1' &&
+    Array.isArray(x.allowedActors) && x.allowedActors.every(a=>typeof a==='string') &&
+    typeof x.mutationsEnabled==='boolean' &&
+    x.operations && typeof x.operations==='object' && !Array.isArray(x.operations) &&
+    Object.values(x.operations).every(o=>o && ['A','B','C'].includes(o.grade));
+  if(!valid(before)||!valid(after)) return {state:'UNKNOWN',advisoryOnly:true,changes:[]};
+  const changes=[];
+  for(const actor of after.allowedActors) if(!before.allowedActors.includes(actor)) changes.push('ACTOR_ADDED:'+actor);
+  if(!before.mutationsEnabled && after.mutationsEnabled) changes.push('MUTATIONS_ENABLED');
+  for(const key of ['controlRepository','sourceRepository']) if(before[key]!==after[key]) changes.push('REPOSITORY_CHANGED:'+key);
+  for(const [name,op] of Object.entries(after.operations)){
+    const previous=Object.hasOwn(before.operations,name)?before.operations[name]:null;
+    if(!previous) changes.push('OPERATION_ADDED:'+name);
+    else if(previous.grade!==op.grade) changes.push('OPERATION_GRADE_CHANGED:'+name);
+  }
+  return {state:changes.length?'AUTHORITY_CHANGE_DETECTED':'NO_LISTED_AUTHORITY_CHANGE',advisoryOnly:true,changes};
 }

@@ -6,7 +6,7 @@ Prevent indefinite review queues without weakening operational authorization, br
 ## Two separate decisions
 - **Owner decision** determines whether a sensitive change is authorized to merge.
 - **Independent review** is required only when an active repository rule or a named, pre-existing policy explicitly requires it for that exact PR.
-- Sensitivity alone does not create an independent-review requirement. It routes the PR to the existing Owner decision.
+- Path sensitivity alone creates neither an independent-review requirement nor an Owner decision. Actual authority changes require the existing Owner decision. Missing evidence is a technical assessment task, not an approval request.
 - The optional verifier in `docs/operations/independent-review-gate.md` is evidence tooling, not a global merge gate and not a source of new review obligations.
 
 ## Decision table
@@ -16,7 +16,7 @@ Prevent indefinite review queues without weakening operational authorization, br
 | Docs, comments, formatting, isolated tests | Not required by this policy | Not required unless an existing rule explicitly says so | Existing repository rules + required CI |
 | Ordinary source-only behavior with no authority expansion | Not required by this policy | Not required unless an existing rule explicitly says so | Existing repository rules + required CI |
 | CI/workflow changes limited to read-only diagnostics | Not required unless permissions, triggers, trust boundaries or required checks change | Not required unless an existing rule explicitly says so | Existing repository rules + required CI |
-| Authentication, authorization, approval policy, secrets, permissions, branch protection, trusted identities, PC/Writer execution, install/rollback, signing, artifact provenance | Required | Only if an existing repository rule or named pre-existing policy explicitly requires it | Existing Owner decision + required CI |
+| Actual changes to authorization scope, trusted identities, security boundaries, or execution privileges | Required | Only if an existing repository rule or named pre-existing policy explicitly requires it | Existing Owner decision + required CI |
 | Mixed changes | Highest-risk class in the diff | Apply only an already-existing scoped requirement | Sensitive review applies to whole PR or split PR |
 
 ## Anti-bottleneck rules
@@ -46,8 +46,8 @@ PR #4744 changes only the hosted-runner provenance input for read-only observers
 
 Directory membership alone is not an approval obligation for explicit documentation-only paths. Executable approval and evidence trust-boundary changes retain the existing authorization requirement; an explicit Owner instruction authorizing a specific PR satisfies that decision without a second confirmation.
 
-## Path-risk precision correction — 2026-11-29
+## Effect-based review routing — #5153
 
-Directory names are not sufficient evidence of an authority change. The advisory classifier now treats documentation and test-only paths as routine even when nested under `controller/`, `ci-approval/`, `approvals/`, or `sidecar-b/`. Executable source in those authority directories and operational approval manifests remain sensitive. Workflow files retain their existing targeted classification.
+The advisory path classifier reports REVIEW_EFFECTS for sensitive path hints, not an Owner approval obligation. UNKNOWN means comparison evidence is missing or invalid. Neither result grants merge or operational authorization.
 
-This is a PR review-routing classification only. It does not change branch protection, required checks, operational A/B/C admission, or Owner authorization requirements for executable authority changes.
+Assess the actual diff against existing authority: ordinary bug fixes, performance changes, refactors and CI maintenance within existing authority follow ordinary repository rules. Actual authority expansion or weakened security boundaries require the existing Owner decision. Record the exact changed capability and evidence, not just a directory name. Do not create a new mandatory reviewer or global check. The path observer cannot prove semantic equivalence or absence of authority expansion; use existing scoped review and tests. Existing operational approval manifests and execution checks remain authoritative.

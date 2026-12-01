@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {classifyPullRequestRisk,classifyComparedPullRequestRisk,classifyGitHubComparison,observePullRequestRisk} from '../ci-approval/pr-review-risk.mjs';
+import {compareOperationsEffects,classifyPullRequestRisk,classifyComparedPullRequestRisk,classifyGitHubComparison,observePullRequestRisk} from '../ci-approval/pr-review-risk.mjs';
 
 test('routine docs, tests and ordinary source require neither Owner decision nor independent review',()=>{
   for(const files of [['docs/guide.md'],['tests/widget.test.mjs'],['agent-handoff/read-only-observer.mjs']]){
@@ -11,11 +11,12 @@ test('routine docs, tests and ordinary source require neither Owner decision nor
   }
 });
 
-test('sensitive authority changes route to the existing Owner decision, not a new reviewer gate',()=>{
+test('sensitive path hints require effect assessment, not automatic Owner decision',()=>{
   for(const files of [['ci-approval/owner-delegation.mjs'],['.github/workflows/pc-job.yml'],['controller/receiver.mjs'],['approvals/policy.json'],['.github/CODEOWNERS']]){
     const r=classifyPullRequestRisk(files);
-    assert.equal(r.risk,'SENSITIVE',files[0]);
-    assert.equal(r.ownerDecisionRequired,true,files[0]);
+    assert.equal(r.risk,'REVIEW_EFFECTS',files[0]);
+    assert.equal(r.requiresEffectReview,true);
+    assert.equal(r.ownerDecisionRequired,false,files[0]);
     assert.equal(r.independentReviewRequired,false,files[0]);
   }
 });
@@ -30,17 +31,19 @@ test('an explicitly named pre-existing policy can require independent review for
 
 test('mixed PR takes highest risk without inventing independent review',()=>{
   const r=classifyPullRequestRisk(['docs/guide.md','ci-approval/owner-delegation.mjs']);
-  assert.equal(r.risk,'SENSITIVE');
-  assert.equal(r.ownerDecisionRequired,true);
+  assert.equal(r.risk,'REVIEW_EFFECTS');
+  assert.equal(r.ownerDecisionRequired,false);
   assert.equal(r.independentReviewRequired,false);
 });
 
-test('invalid or incomplete diff holds for Owner assessment without inventing reviewer assignment',()=>{
+test('invalid or incomplete diff requires evidence rather than Owner assessment',()=>{
   for(const files of [null,[],['../escape'],['/root/file'],new Array(501).fill('a')]){
     const r=classifyPullRequestRisk(files);
     assert.equal(r.valid,false);
     assert.equal(r.risk,'UNKNOWN');
-    assert.equal(r.ownerDecisionRequired,true);
+    assert.equal(r.ownerDecisionRequired,false);
+    assert.equal(r.requiresEvidence,true);
+    assert.equal(r.advisoryOnly,true);
     assert.equal(r.independentReviewRequired,false);
   }
   assert.equal(classifyPullRequestRisk(null,{existingIndependentReviewRequired:true}).independentReviewRequired,true);
@@ -48,8 +51,8 @@ test('invalid or incomplete diff holds for Owner assessment without inventing re
 
 test('Windows path separators are normalized before sensitivity classification',()=>{
   const r=classifyPullRequestRisk(['ci-approval\\owner-delegation.mjs']);
-  assert.equal(r.risk,'SENSITIVE');
-  assert.equal(r.ownerDecisionRequired,true);
+  assert.equal(r.risk,'REVIEW_EFFECTS');
+  assert.equal(r.ownerDecisionRequired,false);
   assert.equal(r.independentReviewRequired,false);
 });
 
@@ -73,7 +76,7 @@ test('GitHub compare adapter rejects stale, capped and incomplete evidence and c
  const expected={baseSha:'a'.repeat(40),headSha:'b'.repeat(40)};
  const e={base_commit:{sha:expected.baseSha},merge_base_commit:{sha:expected.baseSha},status:'ahead',behind_by:0,total_commits:1,commits:[{sha:expected.headSha}],files:[{filename:'docs/guide.md',status:'modified'}]};
  assert.equal(classifyGitHubComparison(e,expected).risk,'ROUTINE');
- assert.equal(classifyGitHubComparison({...e,files:[{filename:'docs/guide.md',previous_filename:'ci-approval/owner-delegation.mjs',status:'renamed'}]},expected).risk,'SENSITIVE');
+ assert.equal(classifyGitHubComparison({...e,files:[{filename:'docs/guide.md',previous_filename:'ci-approval/owner-delegation.mjs',status:'renamed'}]},expected).risk,'REVIEW_EFFECTS');
  for(const patch of [{status:'diverged'},{total_commits:2},{files:Array(300).fill(e.files[0])},{files:[{filename:'docs/guide.md',status:'renamed'}]}])
   assert.equal(classifyGitHubComparison({...e,...patch},expected).risk,'UNKNOWN');
 });
@@ -120,7 +123,7 @@ test('documentation and test files under sensitive implementation directories do
  }
 });
 
-test('executable authority sources and operational approval manifests remain sensitive',()=>{
+test('executable authority sources and operational approval manifests require effect assessment',()=>{
  for(const p of [
   'controller/receiver.mjs',
   'ci-approval/native-receiver-observe.mjs',
@@ -129,7 +132,44 @@ test('executable authority sources and operational approval manifests remain sen
   '.github/workflows/pc-job.yml'
  ]){
   const r=classifyPullRequestRisk([p]);
-  assert.equal(r.risk,'SENSITIVE',p);
-  assert.equal(r.ownerDecisionRequired,true,p);
+  assert.equal(r.risk,'REVIEW_EFFECTS',p);
+  assert.equal(r.requiresEffectReview,true);
+  assert.equal(r.ownerDecisionRequired,false,p);
+ }
+});
+
+test('operations comparison distinguishes listed authority changes from tuning',()=>{
+ const base={schema:'ZGMINI_PC_OPERATIONS_V1',allowedActors:['owner'],mutationsEnabled:false,controlRepository:'a/b',sourceRepository:'a/c',operations:{read:{grade:'A',timeoutSeconds:60}}};
+ const compare=patch=>compareOperationsEffects(base,{...base,...patch});
+ assert.equal(compare({operations:{read:{grade:'A',timeoutSeconds:90}}}).state,'NO_LISTED_AUTHORITY_CHANGE');
+ for(const patch of [{allowedActors:['owner','other']},{mutationsEnabled:true},{sourceRepository:'a/d'},{operations:{read:{grade:'B'}}},{operations:{...base.operations,extra:{grade:'A'}}}])
+  assert.equal(compare(patch).state,'AUTHORITY_CHANGE_DETECTED');
+ assert.equal(compare({operations:{read:{grade:'X'}}}).state,'UNKNOWN');
+ assert.equal(compare({}).advisoryOnly,true);
+});
+
+test('live observer compares immutable operations config and reports missing evidence',async()=>{
+ const repository='ansqhd5774-Choi/zgmini-pc-control',base='a'.repeat(40),head='b'.repeat(40);
+ const config={schema:'ZGMINI_PC_OPERATIONS_V1',allowedActors:['owner'],mutationsEnabled:false,operations:{read:{grade:'A'}}};
+ for(const missing of [false,true]){
+  const reads=[];
+  const fetchImpl=async url=>{
+   let data;
+   if(url.endsWith('/pulls/5154'))data={state:'open',base:{ref:'main',repo:{full_name:repository}},head:{sha:head,repo:{full_name:repository}}};
+   else if(url.endsWith('/branches/main'))data={commit:{sha:base}};
+   else if(url.includes('/contents/')){
+    reads.push(url);
+    return {ok:!missing,text:async()=>JSON.stringify({...config,mutationsEnabled:url.endsWith(head)})};
+   }else data={base_commit:{sha:base},merge_base_commit:{sha:base},status:'ahead',behind_by:0,total_commits:1,commits:[{sha:head}],files:[{filename:'config/operations.json',status:'modified'}]};
+   return {ok:true,json:async()=>data};
+  };
+  const result=await observePullRequestRisk({repository,number:5154,fetchImpl});
+  assert.equal(result.risk,'REVIEW_EFFECTS');
+  assert.equal(result.operationsEffects.state,missing?'UNKNOWN':'AUTHORITY_CHANGE_DETECTED');
+  assert.equal(result.ownerDecisionRequired,false);
+  assert.equal(result.advisoryOnly,true);
+  assert.equal(reads.length,2);
+  assert.ok(reads.some(u=>u.endsWith('?ref='+base)));
+  assert.ok(reads.some(u=>u.endsWith('?ref='+head)));
  }
 });
