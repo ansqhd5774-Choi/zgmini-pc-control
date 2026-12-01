@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {execFileSync} from 'node:child_process';
-import {verifyApprovedInstalledController} from '../tools/controller-approved-installed-check.mjs';
+import {verifyApprovedInstalledController,verifyApprovedInstalledFromCli} from '../tools/controller-approved-installed-check.mjs';
 
 test('read-only source-to-installed check authenticates real Git history and rejects post-install drift',async()=>{
  const sourceSha='555f95708984580cd7d5a0fd05a80b718e867710';
@@ -34,6 +34,25 @@ test('read-only source-to-installed check authenticates real Git history and rej
   assert.equal(passed.status,'VERIFIED_READONLY');
   assert.equal(passed.filesVerified,Object.keys(proof.files).length);
   assert.equal(passed.executionAuthorized,false);
+  const cli=await verifyApprovedInstalledFromCli(
+   ['--source-sha',sourceSha,'--root',root],
+   {cwd,run:(command,args)=>{
+    if(command==='git')return git(args[0]==='--no-replace-objects'?args.slice(1):args);
+    if(command==='gh')return Buffer.from(JSON.stringify(
+     args.at(-1)===base+'/branches/main'
+      ? {name:'main',commit:{sha:mainSha}}
+      : {number:4260,merged:true,merge_commit_sha:approvalMergeSha,
+         base:{ref:'main',repo:{full_name:'ansqhd5774-Choi/zgmini-pc-control',
+          id:1442936296,owner:{id:327938088}}}}
+    ));
+    throw Error('UNEXPECTED_COMMAND');
+   }});
+  assert.equal(cli.status,'VERIFIED_READONLY');
+  assert.equal(cli.filesVerified,Object.keys(proof.files).length);
+  assert.equal(cli.executionAuthorized,false);
+  await assert.rejects(
+   verifyApprovedInstalledFromCli(['--source-sha',sourceSha,'--root','relative']),
+   /APPROVED_INSTALLED_USAGE/);
   const changed=Object.keys(proof.files)[0];
   fs.writeFileSync(path.join(root,changed),'modified after installation');
   await assert.rejects(verifyApprovedInstalledController({root,sourceSha,getJson,git}),/INSTALLED_PROOF_BYTES_MISMATCH/);
