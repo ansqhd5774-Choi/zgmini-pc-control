@@ -21,12 +21,12 @@ test('gate is operation-specific and preserves the R6 1536 MiB threshold',()=>{
  assert.equal(memoryAdmissionMinimum(policy,'theme-common-tests'),384);
  assert.equal(memoryAdmissionMinimum(policy,'employment-r6-candidate-stage-readonly'),1536);
 });
-test('R6 post-admission check tolerates transient RAM dips but keeps the 1536 MiB guard',async()=>{
+test('R6 post-admission check performs a zero-wait RAM recheck and keeps the 1536 MiB guard',async()=>{
  const source=fs.readFileSync(new URL('../controller/operations.mjs',import.meta.url),'utf8');
  const branch=source.split("if(request.operation==='employment-r6-candidate-stage-readonly')")[1]
   ?.split("if(request.operation==='core-conflict-proof')")[0];
  assert.ok(branch,'R6 operation branch present');
- assert.ok(branch.includes("await waitForMemoryAdmission({minimumFreeMiB,timeoutMs:9000,intervalMs:1500})"));
+ assert.ok(branch.includes("await waitForMemoryAdmission({minimumFreeMiB,timeoutMs:0,intervalMs:1500})"));
  assert.ok(branch.includes("minimumFreeMiB=policy.operations[request.operation].minimumFreeMiB??policy.minimumFreeMiBForHeavy"));
  assert.ok(branch.includes("if(!memoryRecheck.admitted)return {status:'BLOCKED',code:'RESOURCE_WAIT_MEMORY'"));
  assert.equal(branch.includes("if(os.freemem()/1048576<minimum"),false);
@@ -61,7 +61,7 @@ test('memory wait has strict duration and refuses invalid samples',async()=>{
  await assert.rejects(waitForMemoryAdmission({minimumFreeMiB:1536,timeoutMs:61000}),/MEMORY_WAIT_INVALID/);
  await assert.rejects(waitForMemoryAdmission({minimumFreeMiB:1536,readFreeMiB:()=>NaN}),/MEMORY_SAMPLE_INVALID/);
 });
-test('memory-blocked heavy job never acquires seat/heavy leases or starts worker, and duplicate cannot execute',async()=>{
+test('memory-blocked heavy job acquires no execution leases and same-request reevaluation is manual',async()=>{
  const c=setup(),q=request('employment-r6-candidate-stage-readonly','memory-request-1000');
  let snapshots=0;
  const first=await executeJob(q,{...c,fixtureFreeMiB:()=>{
@@ -78,8 +78,9 @@ test('memory-blocked heavy job never acquires seat/heavy leases or starts worker
  assert.equal(fs.existsSync(path.join(c.root,'leases','heavy')),false);
  assert.equal(fs.existsSync(path.join(c.root,'jobs',first.report.jobId,'input.json')),false);
  const again=await executeJob(q,{...c,runId:'4243',fixtureFreeMiB:()=>20000});
- assert.equal(again.report.reused,true);assert.equal(again.report.code,'RESOURCE_WAIT_MEMORY');
- assert.ok(again.report.prior.finishedAt);assert.equal(again.report.prior.memoryAdmission.admitted,false);
+ assert.equal(again.report.retryDisposition,'MANUAL_SAME_REQUEST_REEVALUATION');
+ assert.equal(again.report.automaticRetry,false);
+ assert.notEqual(again.report.reused,true);
 });
 test('heavy job with sufficient RAM starts exactly one allowlisted worker',async()=>{
  const c=setup(),q=request('theme-common-tests','memory-request-3000');let reads=0;

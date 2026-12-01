@@ -1,4 +1,4 @@
-import fs from 'node:fs';import path from 'node:path';import {spawn,execFileSync} from 'node:child_process';import {fileURLToPath} from 'node:url';
+import fs from 'node:fs';import path from 'node:path';import {spawn} from 'node:child_process';import {fileURLToPath} from 'node:url';
 import {digest,need,validateRequest,writeJson,exclusive,errorCode,assertSupervisorOwner,assertIndependentWatchdogOwner,commonProtectionTasks} from './common.mjs';import {protectedState,readCore,nativeTaskXml,nativeRetiredIranEvidence,
  CORE_STATUS_STAGES} from './operations.mjs';
 import {memoryAdmissionMinimum,waitForMemoryAdmission} from './memory-admission.mjs';
@@ -133,7 +133,30 @@ export async function executeJob(raw,{root,policy,host,seat,runId,attempt=1,quer
    preflightOperation='WORKER_EXECUTION';const childResult=await new Promise(resolve=>{
    const env={SystemRoot:process.env.SystemRoot,ComSpec:process.env.ComSpec,PATH:path.dirname(process.execPath),TEMP:workspace,TMP:workspace};
    const child=spawn(process.execPath,[worker,input,output],{env,cwd:workspace,windowsHide:true,stdio:'ignore'});let timedOut=false,settled=false,grace;
-   const timer=setTimeout(()=>{timedOut=true;grace=setTimeout(()=>{if(!settled){settled=true;child.unref();resolve({code:null,timedOut:true,terminationUnknown:true,pid:child.pid});}},terminationGraceMs);if(child.pid){if(terminateTree)try{terminateTree(child.pid);}catch{}else if(process.platform==='win32')try{execFileSync('taskkill.exe',['/PID',String(child.pid),'/T','/F'],{windowsHide:true,stdio:'ignore',timeout:10000});}catch{}else child.kill('SIGKILL');}},ms);
+   const timer=setTimeout(()=>{
+    timedOut=true;
+    grace=setTimeout(()=>{
+     if(!settled){settled=true;child.unref();
+      resolve({code:null,timedOut:true,terminationUnknown:true,pid:child.pid});}
+    },terminationGraceMs);
+    if(child.pid){
+     // Never block the Controller event loop while terminating a Worker tree.
+     if(terminateTree){
+      try{Promise.resolve(terminateTree(child.pid)).catch(()=>{});}catch{}
+     }else if(process.platform==='win32'){
+      try{
+       const killer=spawn('taskkill.exe',['/PID',String(child.pid),'/T','/F'],
+        {windowsHide:true,stdio:'ignore'});
+       const killTimer=setTimeout(()=>killer.kill(),10000);
+       killTimer.unref();
+       killer.once('error',()=>clearTimeout(killTimer));
+       killer.once('close',()=>clearTimeout(killTimer));
+      }catch{}
+     }else{
+      try{child.kill('SIGKILL');}catch{}
+     }
+    }
+   },ms);
    child.on('error',()=>{if(settled)return;settled=true;clearTimeout(timer);clearTimeout(grace);resolve({code:-1,timedOut});});child.on('exit',code=>{if(settled)return;settled=true;clearTimeout(timer);clearTimeout(grace);resolve({code,timedOut});});
   });
   report.lastPass='ALLOWLISTED_WORKER_STARTED';report.exitCode=childResult.code;

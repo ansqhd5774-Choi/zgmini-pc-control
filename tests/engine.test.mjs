@@ -231,7 +231,7 @@ function fixtureD05Ledger(c){
    recordedAt:'2026-11-19T12:00:01.000Z',stableEvidenceDigestSha256})+'\n');
 }
 
-test('092 simulated: unrelated Scheduler outage does not suppress fixed Core snapshot result',async()=>{
+test('Core runtime source read is independent of unrelated Scheduler outage',async()=>{
  const c=fixture();let unrelatedTaskProbes=0;
  const out=await executeJob(req('core-runtime-source-readonly','core092-scheduler-sim-01'),
   {...c,runId:'9221',queryTask:()=>{unrelatedTaskProbes++;throw Error('private scheduler error');}});
@@ -389,7 +389,8 @@ test('simultaneous identical independent requests execute at most once',async()=
  const results=await Promise.all([1,2].map(i=>executeJob(q,{...c,runId:String(8900+i)})));
  assert.equal(results.filter(x=>x.report.status==='PASS'&&!x.report.reused).length,1);
  assert.ok(results.every(x=>x.report.status==='PASS'||x.report.code==='LEASE_BUSY'||
-  (x.report.status==='STATE_UNKNOWN'&&x.report.code==='WORKER_START_OUTCOME_UNVERIFIED'&&x.report.reused===true)));
+  (x.report.status==='STATE_UNKNOWN'&&x.report.code==='WORKER_START_OUTCOME_UNVERIFIED'&&x.report.reused===true)),
+  JSON.stringify(results.map(x=>({status:x.report.status,code:x.report.code,reused:x.report.reused,failureOperation:x.report.failureOperation,firstFail:x.report.firstFail}))));
  assert.equal(results.filter(x=>fs.existsSync(path.join(x.workspace,'input.json'))).length,1);
  const replay=await executeJob(q,{...c,runId:'8903'});
  assert.equal(replay.report.reused,true);
@@ -430,4 +431,12 @@ test('Heavy Lease remains global and unchanged after protected-state scoping',as
   assert.equal(report.status,'BLOCKED');
   assert.equal(report.failureOperation,'RESOURCE_LEASE');
  }finally{release();}
+});
+
+
+test('Controller Worker-tree termination uses asynchronous taskkill spawn',()=>{
+ const source=fs.readFileSync(new URL('../controller/engine.mjs',import.meta.url),'utf8');
+ assert.match(source,/spawn\('taskkill\.exe'/);
+ assert.doesNotMatch(source,/execFileSync\(['"]taskkill\.exe/);
+ assert.match(source,/Promise\.resolve\(terminateTree\(child\.pid\)\)\.catch/);
 });
