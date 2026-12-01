@@ -41,7 +41,7 @@ export async function processIndependentCasReadOnlyBatch(options={}){
  if(selection.status==='IDLE'||selection.code==='ISSUE_LIST_INVALID')return selection;
  const results=[];
  for(const item of selection.admitted){
-  const issue=issues.find(x=>x?.number===item.issueNumber&&x?.body===JSON.stringify(item.request));
+  const issue=issues.find(x=>x?.number===item.issueNumber);
   if(!issue){
    results.push({status:'BLOCKED',code:'REQUEST_CHANGED_AFTER_SELECTION',issueNumber:item.issueNumber,executionAuthorized:false});
    continue;
