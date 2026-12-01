@@ -64,3 +64,17 @@ export function verifySourceRunContract(source){
  const lines=source.split(/\r?\n/).filter(line=>/^run-name\s*:/.test(line));
  return lines.length===1&&lines[0]==="run-name: 'ZGMINI PC Job issue #${{ github.event.issue.number }}'";
 }
+
+// Separate reporting entry point. Re-observe directly; never accept a caller-supplied plan.
+export async function reportGuardObservation({event,env=process.env,fetchImpl=fetch}={}){
+ const result=await observeWithGithub({event,env,fetchImpl});
+ const p=result.observation;
+ if(p?.state!=='OBSERVATION_CANDIDATE'||result.sourceRunContractVerified!==true)return {state:p?.state==='OBSERVATION_PRESENT'?'ALREADY_REPORTED':'REPORT_NOT_ELIGIBLE'};
+ const body=p.marker+'\nController guard failed before host actions. This is a GitHub workflow observation, not a PC execution receipt. No automatic retry or incident authorization.\nSource run: https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/'+result.runId;
+ try{
+  const response=await fetchImpl('https://api.github.com/repos/ansqhd5774-Choi/zgmini-pc-control/issues/'+p.issueNumber+'/comments',{method:'POST',redirect:'error',signal:AbortSignal.timeout(15000),headers:{Authorization:'Bearer '+env.GITHUB_TOKEN,Accept:'application/vnd.github+json','Content-Type':'application/json','X-GitHub-Api-Version':'2022-11-28'},body:JSON.stringify({body})});
+  if(response.status!==201)return {state:'REPORT_OUTCOME_UNKNOWN'};
+  const comment=await response.json();
+  return {state:comment?.body===body&&comment.user?.login==='github-actions[bot]'&&Number.isSafeInteger(comment.id)&&comment.id>0?'REPORTED':'REPORT_OUTCOME_UNKNOWN'};
+ }catch{return {state:'REPORT_OUTCOME_UNKNOWN'};}
+}
