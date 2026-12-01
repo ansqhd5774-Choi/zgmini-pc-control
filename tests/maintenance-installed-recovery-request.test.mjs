@@ -54,6 +54,18 @@ const approved=(mutate=x=>x,which='legacy')=>{
    resultSha256:w04938?'dddc18894360624c325609de89ef0e5079a9896aba3867d62f523f9ed4ae51db':'c'.repeat(64),
   },
  };
+ if(which==='generic'){
+  payload.schema='ZGMINI_PC_INSTALLED_RECOVERY_APPROVAL_V2';
+  payload.requestId='pc-update-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
+  payload.issueNumber=98123;
+  payload.sourceSha='e'.repeat(40);
+  payload.targetControllerSha='f'.repeat(40);
+  payload.postcheck={issueNumber:98124,sourceBranch:'main',sourceSha:'1'.repeat(40)};
+  payload.proof={...payload.proof,kind:'CORE_STATUS_READONLY',
+   sourceSha:'2'.repeat(40),issueNumber:98125,runId:98126,jobId:98127,
+   runnerName:'zgmini-pc-01',resultPath:'results/98126-1-seat-1.json',
+   resultSha256:'3'.repeat(64)};
+ }
  return Buffer.from(JSON.stringify(mutate(payload))+'\n');
 };
 
@@ -83,7 +95,11 @@ function setup(t,{wrongApproval=false,throwAfterExec=false,approvalMutation=null
  t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
  const leaseRoot=path.join(root,'leases');fs.mkdirSync(leaseRoot);
  const manifest=approved(approvalMutation??(x=>x),which),request=prepareInstalledRecoveryRequest(manifest);
- const fixed=which==='w04-4938'?{
+ const fixed=which==='generic'?{
+  originalId:'pc-update-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee',
+  sourceSha:'e'.repeat(40),controllerSha:'f'.repeat(40),
+  path:'approvals/maintenance-recoveries/pc-update-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee.installed.json',
+ }:which==='w04-4938'?{
   originalId:W04_4938_INSTALLED_RECOVERY_ORIGINAL_ID,
   sourceSha:W04_4938_INSTALLED_RECOVERY_SOURCE_SHA,
   controllerSha:W04_4938_INSTALLED_RECOVERY_CONTROLLER_SHA,
@@ -153,7 +169,11 @@ function setup(t,{wrongApproval=false,throwAfterExec=false,approvalMutation=null
   })};
  };
  const agent=createMaintenanceAgent({stateDir:root,leaseRoot,execFileImpl:fakeExec,
-  verifyInstalledSource:()=>{},verifyRecoverySource:()=>sourceReady});
+  verifyInstalledSource:()=>{},verifyRecoverySource:()=>sourceReady,
+  inspectOriginalRecovery:async fixed=>({
+   status:'ORIGINAL_LINEAGE_VERIFIED_READONLY',
+   requestId:fixed.originalId,targetControllerSha:fixed.controllerSha,
+   recoveryAuthorized:false,changed:false})});
  return {agent,issue,request,stats,calls,remote,root};
 }
 
@@ -409,4 +429,40 @@ test('W04 #3516 committed approval matches immutable candidate except authorizat
  assert.equal(approval.casDigests.writerSha256,approval.approvedCurrentWriterConfigSha256);
  assert.equal(Object.keys(approval.casDigests).length,7);
  assert.equal(approval.files.length,4);
+});
+
+test('generic installed recovery derives original request from immutable V2 manifest, not case number',async t=>{
+ const raw=approved(x=>x,'generic');
+ const request=prepareInstalledRecoveryRequest(raw);
+ assert.equal(request.originalRequestId,'pc-update-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee');
+ assert.equal(request.targetControllerSha,'f'.repeat(40));
+ assert.notEqual(request.requestId,request.originalRequestId);
+ const checked=validateInstalledRecoveryIssueEnvelope(request,{actor:ACTOR});
+ assert.equal(checked.originalRequestId,request.originalRequestId);
+ for(const changed of [{originalRequestId:'../../bad'},
+  {originalRequestId:request.requestId},{targetControllerSha:'bad'},
+  {unexpected:'cmd.exe'}])
+  assert.throws(()=>validateInstalledRecoveryIssueEnvelope({...request,...changed},{actor:ACTOR}));
+ const f=setup(t,{which:'generic'});
+ const first=await f.agent.pollOnce();
+ assert.equal(first[0].status,'SUCCEEDED',JSON.stringify(first));
+ assert.equal(first[0].originalRequestId,request.originalRequestId);
+ assert.equal(f.stats.recoveries,1);
+ await f.agent.pollOnce();
+ assert.equal(f.stats.recoveries,1);
+});
+test('generic recovery refuses fabricated fixed-case manifest or changed identity before effect',async t=>{
+ for(const mutate of [
+  x=>({...x,sourceSha:'0'.repeat(39)}),
+  x=>({...x,proof:{...x.proof,kind:'COMMAND'}}),
+  x=>({...x,postcheck:{...x.postcheck,sourceBranch:'../bad path'}}),
+  x=>({...x,casDigests:{...x.casDigests,ownerSha256:undefined}}),
+ ]){
+  await t.test('invalid generic spec',async sub=>{
+   const f=setup(sub,{which:'generic',approvalMutation:mutate});
+   const result=await f.agent.pollOnce();
+   assert.equal(result[0].status,'BLOCKED',JSON.stringify(result));
+   assert.equal(f.stats.recoveries,0);
+  });
+ }
 });
