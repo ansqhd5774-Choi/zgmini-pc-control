@@ -174,6 +174,8 @@ export function classifyPreflightOutcome({jobResult,checkoutOutcome,preflightOut
    lease=Object.freeze({state:c.state,ownerProcess:c.ownerProcess,recoveryMarker:c.recoveryMarker});
   return Object.freeze({status:'FAILED',code:payload.code,...(a?{activeMarkers:a}:{}),...(lease?{controllerInstallLease:lease}:{})});
  }
+ if(jobResult==='skipped')
+  return Object.freeze({status:'UNKNOWN',code:'PREFLIGHT_JOB_SKIPPED'});
  if(checkoutOutcome==='failure')
   return Object.freeze({status:'UNKNOWN',code:'SOURCE_CHECKOUT_FAILED'});
  if(preflightOutcome==='skipped')
