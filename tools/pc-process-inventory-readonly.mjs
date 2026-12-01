@@ -27,6 +27,7 @@ import {inspectSidecarBManifestPreimageReadonly,inspectSidecarBResourceFlagsRead
 import {maintenanceLockStatus} from './maintenance-lock.mjs';
 import {readMaintenanceRecoveryStatus,protectedSnapshot,backlogPauseWindows} from './update.mjs';
 import {readFixedReadonlyBytes} from '../controller/fixed-readonly-bytes.mjs';
+import {trustedReceiptDirectory} from './independent-cas-watchdog-runtime.mjs';
 import {createHash} from 'node:crypto';
 import {R6_TARGET,R6_SOURCE_SHA256,R6_CONTROLLER_SHA,R6_CONTROLLER_FILES} from '../watchdog-b/standby-r6-contract.mjs';
 import {inspectTask as inspectMarketParquetTask} from './marketparquet-task-source-readonly.mjs';
@@ -805,6 +806,7 @@ export function authenticateProcess(event,env,role){
   const isCiReceiver=withW05&&raw.probe==='ci-controller-b-receiver-readonly';
   const isBacklog=withW05&&raw.probe==='c1501-backlog-readonly';
   const isHttpProvider=withW05&&raw.probe==='http-provider-status-readonly';
+  const is5186Receipt=withW05&&raw.probe==='independent-5186-receipt-readonly';
   const isMarketTask=withW05&&raw.probe==='marketparquet-task-source-readonly';
   const isHttp32=withW05&&raw.probe==='http32-two-host-checkpoints-readonly';
   const isW03Private=withW05&&raw.probe==='w03-paid-private-readonly';
@@ -852,7 +854,7 @@ export function authenticateProcess(event,env,role){
  const isCiActivation=withW05&&raw.probe===CI_CONTROLLER_B_ACTIVATION_PROBE;
  const isCiNativeLocal=withW05&&raw.probe===CI_NATIVE_PUBLISHER_LOCAL_PROBE;
  const isCiPolicyCas=withW05&&raw.probe===CI_CONTROLLER_B_POLICY_CAS_PROBE;
- const allowedOperatingProbe=isRecoverySnapshot||isCiReceiver||isBacklog||isHttpProvider||isMarketTask||isHttp32||isW03Private||isFullMaintenance||isOperator||is2960||is3409||isEr1Postcheck||is3516||is4938||is5259||is4834||
+ const allowedOperatingProbe=isRecoverySnapshot||isCiReceiver||isBacklog||isHttpProvider||is5186Receipt||isMarketTask||isHttp32||isW03Private||isFullMaintenance||isOperator||is2960||is3409||isEr1Postcheck||is3516||is4938||is5259||is4834||
   isD05Writer||isD05PrivateReceipt||isD05Theme||isD05Registration||is3160||isW052821Recovery||
   isCnnStaticGuard||isCnnGitPredicates||isCnnBPins||isCnnBResources||
   isCnnBCore||isW06Task||isR3Watchdog||isR3Wmi||isOrphanSeatMap||isOrphanConsoleCohort||isOrphanOwnerCas||isOrphanSelfNonce||isOrphanSixBirth||isOrphanSixBinary||isMaintenanceReceiver||isR4Runtime||isR5Runtime||isR6Runtime||isS6Preimage||isS6NextPreimage||isS6Predrain||isS6Journal||isS6CurrentJournal||isS6ReceiverLedger||isR4GuardianOrigin||isCiPolicyCas;
@@ -878,6 +880,7 @@ export function authenticateProcess(event,env,role){
   ...(isCiReceiver?{ciControllerBReceiverReadonly:true}:{}),
   ...(isBacklog?{c1501BacklogReadonly:true}:{}),
   ...(isHttpProvider?{httpProviderStatusReadonly:true}:{}),
+  ...(is5186Receipt?{independent5186ReceiptReadonly:true}:{}),
   ...(isMarketTask?{marketTaskReadonly:true}:{}),
   ...(isOperator?{w05OperatorTopology:true}:{}),
    ...(is2960?{w052960MaintenanceStatus:true}:{}),
@@ -3099,6 +3102,64 @@ export function classifyHttpProviderReadback(observedHttpHostRoster,targetEndpoi
  const observed=observedHttpHostRoster.status==='PASS'&&targetEndpointStatus.status==='OBSERVED';
  return {status:observed?'PASS':'PARTIAL',code:observed?'HTTP_PROVIDER_STATUS_OBSERVED':'HTTP_PROVIDER_STATUS_PARTIAL',observedHttpHostRoster,targetEndpointStatus};
 }
+// #5186: fixed, status-only verification of the original durable A receipt.
+// Do not disclose receipt bytes, digests, paths, arbitrary codes or inventory data.
+// Existing Windows ACL pin and filesystem access are mandatory; never change them.
+const REQUEST5186='{"schema":"ZGMINI_PC_JOB_V1","requestId":"pc-health-a2e51f90-6c34-4a82-9b17-3d05f82c614e","chatId":"provider-health-audit-20261202","operation":"source-inventory-runtime-readonly","sourceRepository":"ansqhd5774-Choi/zgmini","sourceBranch":"main","sourceSha":"d08933c466732867ebd81ac1929969366beb9133"}';
+const receipt5186Result=(status,code)=>({status,code,originalIssueNumber:5186,
+ executionAuthorized:false,operationalWrites:0,providerCalls:0,d1Writes:0});
+export function project5186IndependentReceipt(raw){
+ const unknown=receipt5186Result('STATE_UNKNOWN','INDEPENDENT_5186_RECEIPT_UNVERIFIED');
+ if(!raw||raw.schema!=='ZGMINI_INDEPENDENT_JOB_RECEIPT_V1'||raw.issueNumber!==5186||
+  raw.grade!=='A'||raw.bodyDigest!==createHash('sha256').update(REQUEST5186).digest('hex')||
+  raw.executionRoute!=='INDEPENDENT_WATCHDOG'||raw.resumeAllowed!==false||
+  raw.reportPublished!==true||!safeIso(raw.at))return unknown;
+ if(raw.status!=='PASS'||raw.code!=='SOURCE_INVENTORY_STORED_READONLY')
+  return receipt5186Result('STATE_UNKNOWN','INDEPENDENT_5186_TERMINAL_PASS_UNVERIFIED');
+ return {...receipt5186Result('PASS','INDEPENDENT_5186_RECEIPT_VERIFIED'),
+  requestIdentityVerified:true,terminalPassVerified:true,publicationVerified:true};
+}
+export function inspect5186IndependentReceiptReadonly(){
+ const unknown=receipt5186Result('STATE_UNKNOWN','INDEPENDENT_5186_RECEIPT_UNVERIFIED');
+ if(process.platform!=='win32')return unknown;
+ try{
+  const home=path.resolve('E:/ZGmini/automation/pc-watchdog');
+  const canonical=p=>path.normalize(p).toLowerCase();
+  for(let p=home;;){
+   const st=fs.lstatSync(p);
+   if(!st.isDirectory()||st.isSymbolicLink()||canonical(fs.realpathSync(p))!==canonical(p))return unknown;
+   const parent=path.dirname(p);if(parent===p)break;p=parent;
+  }
+  const read=(file,root,maxBytes)=>{
+   const before=fs.lstatSync(file);
+   if(!before.isFile()||before.isSymbolicLink()||before.nlink!==1)return null;
+   const observed=readFixedReadonlyBytes(file,{verifiedRoot:root,minBytes:1,maxBytes});
+   const after=fs.lstatSync(file);
+   if(!observed.ok||!after.isFile()||after.isSymbolicLink()||after.nlink!==1||
+    before.ino!==after.ino||before.dev!==after.dev||before.size!==after.size||
+    before.mtimeMs!==after.mtimeMs||before.ctimeMs!==after.ctimeMs)return null;
+   return observed.bytes;
+  };
+  const install=path.join(home,'INSTALL.json');
+  const installed=read(install,home,131072);
+  if(!installed)return unknown;
+  const policy=JSON.parse(installed.toString('utf8')).independentCasPolicy;
+  if(policy?.schema!=='ZGMINI_INDEPENDENT_CAS_WATCHDOG_POLICY_V1'||
+   policy.scope!=='INDEPENDENT_CAS_READONLY_V1'||policy.enabled!==true||
+   policy.repository!=='ansqhd5774-Choi/zgmini-pc-control'||policy.repositoryId!==1442936296||
+   policy.ownerId!==327938088||!/^[a-f0-9]{64}$/.test(policy.receiptPathAclSha256??''))return unknown;
+  const root=path.resolve(trustedReceiptDirectory(policy));
+  if(canonical(root)!==canonical(path.join(home,'independent-cas-receipts'))||
+   canonical(fs.realpathSync(root))!==canonical(root))return unknown;
+  const file=path.join(root,'independent-job-5186.json');
+  const first=read(file,root,16384),second=read(file,root,16384);
+  const finalInstall=read(install,home,131072);
+  if(!first||!second||!first.equals(second)||!finalInstall||!installed.equals(finalInstall)||
+   path.resolve(trustedReceiptDirectory(policy))!==root)return unknown;
+  return project5186IndependentReceipt(JSON.parse(first.toString('utf8')));
+ }catch{return unknown;}
+}
+
 function readObservedProviderHosts(){
  try{return projectObservedProviderHosts(inspectProviderActivity(HTTP_OBSERVATION_ROOT));}
  catch{return unknownHostEvidence('HTTP_DIAGNOSTIC_READ_FAILED');}
@@ -3753,6 +3814,10 @@ export function collect(role,ctx,env=process.env){
  if(ctx.c1501BacklogReadonly===true){
   const c1501Backlog=inspect1501BacklogReadonly();
   return {...base,status:c1501Backlog.status==='STATE_UNKNOWN'?'PARTIAL':'PASS',code:c1501Backlog.code,c1501Backlog};
+ }
+ if(ctx.independent5186ReceiptReadonly===true){
+  const observed=inspect5186IndependentReceiptReadonly();
+  return {...base,status:observed.status,code:observed.code,independent5186Receipt:observed};
  }
  if(ctx.httpProviderStatusReadonly===true){
   const observedHttpHostRoster=readObservedProviderHosts();
