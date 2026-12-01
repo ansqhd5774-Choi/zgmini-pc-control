@@ -1,5 +1,5 @@
 import fs from 'node:fs';import path from 'node:path';import {spawn,execFileSync} from 'node:child_process';import {fileURLToPath} from 'node:url';
-import {digest,need,validateRequest,writeJson,exclusive,errorCode,assertSupervisorOwner,skipsCommonProtection} from './common.mjs';import {protectedState,readCore,nativeTaskXml,nativeRetiredIranEvidence,
+import {digest,need,validateRequest,writeJson,exclusive,errorCode,assertSupervisorOwner,skipsCommonProtection,commonProtectionTasks} from './common.mjs';import {protectedState,readCore,nativeTaskXml,nativeRetiredIranEvidence,
  CORE_STATUS_STAGES} from './operations.mjs';
 import {memoryAdmissionMinimum,waitForMemoryAdmission} from './memory-admission.mjs';
 import {R6_READONLY_STAGES} from './employment-r6-collection-evidence-readonly.mjs';
@@ -43,9 +43,11 @@ export async function executeJob(raw,{root,policy,host,seat,runId,attempt=1,quer
   // Unrelated Writer bytes are not an execution gate for fixed A operations.
   const policyAReadOnly=policy.mutationsEnabled===false&&
    policy.operations[request.operation].grade==='A';
+  const protectedTasks=commonProtectionTasks(policy,request.operation);
   const skipCommonProtection=skipsCommonProtection(policy,request.operation);
   const includeWriterFiles=!policyAReadOnly;
-  report.protectionScope={activeTasks:!skipCommonProtection,writerFiles:includeWriterFiles,retiredTask:false};
+  const commonProtectionRequired=includeWriterFiles||protectedTasks.length>0;
+  report.protectionScope={activeTasks:protectedTasks.length>0,protectedTasks,writerFiles:includeWriterFiles,retiredTask:false};
   report.effectClass=policyAReadOnly?'POLICY_A_MUTATIONS_DISABLED':'REGISTERED_OPERATION';
   const ledgerRoot=path.join(root,'ledger');fs.mkdirSync(ledgerRoot,{recursive:true});ledger=path.join(ledgerRoot,request.requestId+'.json');
   const reusePrior=()=>{if(!fs.existsSync(ledger))return false;const prior=JSON.parse(fs.readFileSync(ledger));need(prior.payloadSha===payloadSha,'DUPLICATE_REQUEST_PAYLOAD_CHANGED');need(['PASS','FAIL','BLOCKED','STATE_UNKNOWN'].includes(prior.report?.status),'PRIOR_RESULT_INVALID');const retryableMemoryPreflight=prior.report?.status==='BLOCKED'&&prior.report?.code==='RESOURCE_WAIT_MEMORY'&&prior.report?.phase==='PREVALIDATION'&&prior.report?.failureOperation==='MEMORY_ADMISSION'&&prior.report?.mutationStarted===false&&prior.report?.lastPass==='MEMORY_ADMISSION_SAMPLED'&&prior.report?.operationalWrites===0&&prior.report?.providerCalls===0&&prior.report?.d1Writes===0;if(retryableMemoryPreflight){report.retryDisposition='MANUAL_SAME_REQUEST_REEVALUATION';report.automaticRetry=false;return false;}Object.assign(report,{status:prior.report.status,code:prior.report.code,lastPass:prior.report.lastPass,firstFail:prior.report.firstFail,actualExecutionSha:prior.report.actualExecutionSha,protectedStateUnchanged:prior.report.protectedStateUnchanged});report.reused=true;report.reuseCode='DUPLICATE_REUSED_NO_EXECUTION';report.prior=prior.report;return true;};
@@ -86,8 +88,8 @@ export async function executeJob(raw,{root,policy,host,seat,runId,attempt=1,quer
     writeJson(ledger,{payloadSha,report});return finalize();
    }
   }
-  if(!skipCommonProtection){
-  preflightOperation='PROTECTED_STATE_SNAPSHOT';try{before=protectedState(host.dataRoot,{includeWriterFiles,queryTask:task=>{
+  if(commonProtectionRequired){
+  preflightOperation='PROTECTED_STATE_SNAPSHOT';try{before=protectedState(host.dataRoot,{includeWriterFiles,tasks:protectedTasks,queryTask:task=>{
    try{return queryTask(task);}catch{throw Object.assign(new Error('PROTECTED_TASK_XML_QUERY_FAILED'),{code:'PROTECTED_TASK_XML_QUERY_FAILED',safeTaskName:task});}
   }});}
   catch(error){if(policyAReadOnly&&unavailableProtection(error)){
@@ -146,12 +148,12 @@ export async function executeJob(raw,{root,policy,host,seat,runId,attempt=1,quer
   }
   else if(fs.existsSync(output)){preflightOperation='WORKER_RESULT_PARSE';const result=JSON.parse(fs.readFileSync(output));Object.assign(report,{status:result.status,code:result.code,result,sqliteOpened:result.sqliteOpened===true});report.lastPass=result.status==='PASS'?'ALLOWLISTED_OPERATION_COMPLETED':report.lastPass;report.firstFail=result.status==='PASS'?null:'ALLOWLISTED_OPERATION';}
   else{report.status='FAIL';report.code='WORKER_RESULT_MISSING';report.firstFail='RESULT_FILE';}
-  if(skipCommonProtection){
+  if(!commonProtectionRequired){
    report.protectedBeforeSha256=null;report.protectedAfterSha256=null;
    report.protectedStateUnchanged=null;report.protectionObservation='NOT_APPLICABLE';
   }else{
   preflightOperation='POSTCHECK';let after;
-  try{after=protectedState(host.dataRoot,{includeWriterFiles,queryTask:task=>{
+  try{after=protectedState(host.dataRoot,{includeWriterFiles,tasks:protectedTasks,queryTask:task=>{
    try{return queryTask(task);}catch{throw Object.assign(new Error('PROTECTED_TASK_XML_QUERY_FAILED'),{code:'PROTECTED_TASK_XML_QUERY_FAILED',safeTaskName:task});}
   }});}
   catch(error){if(policyAReadOnly&&unavailableProtection(error))noteUnavailableProtection(report,error,'POSTCHECK');else throw error;}
