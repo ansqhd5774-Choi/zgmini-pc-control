@@ -19,7 +19,7 @@ import {safeRuntimeSignals} from '../tools/automation-status.mjs';
 import {inspectCiControllerBReceiverReadOnly,inspectCiControllerBPolicyCasReadonly} from '../tools/pc-process-inventory-readonly.mjs';
 import assert from 'node:assert/strict';
 import {classifyInstalledReconciliationProof,main as maintenanceRecoveryMain} from '../tools/maintenance-recovery.mjs';
-import {authenticateProcess,collect,sanitizeProbe,sanitizeMaintenanceStatus,project2960MaintenanceStatus,project3409MaintenanceStatus,compact3409ProcessResult,projectEr1PostcheckLinkReadonly,assess3409OriginalLeaseLineage,project3516MaintenanceStatus,compact3516ProcessResult,assess3516OriginalLeaseLineage,project4938MaintenanceStatus,compact4938ProcessResult,assess4938OriginalLeaseLineage,project3409PauseWindows,compare2960ProtectedBaseline,classify2960ProtectionDifference,assess2960OriginalLeaseLineage,compact2960ProcessResult,projectD05WriterCheckpoint,compactD05WriterResult,inspectD05PrivateFinalReceiptReadonly,classify996LeaseCorrelation,inspect996LeaseCorrelation,classify1501LeaseCorrelation,inspect1501LeaseCorrelation,classify1501RecoveryCheckpoint,classify1841RecoveryCheckpoint,summarize2094StageStatus,inspect2094StageReadonly,collect2094HistoricalStageReadonly,project2505RecoveryReadonly,inspect2505RecoveryReadonly,inspect2505RecoveryByteProof,collect2505HistoricalRecoveryReadonly,project2505WriterSourceOnlyDelta,inspect1841LeaseCorrelation,inspectW052821RecoveryCasReadonly,inspectW052821CheckoutReadonly,collectW052821RecoveryReadonly,classifyW052821OwnerPidChronology,sanitizeW05OperatorTopologyProbe,collectW05OperatorTopology,w05OperatorTopologyText,projectObservedProviderHosts,classify1501BacklogBytes,inspect1501BacklogReadonly,sanitizeRuntimeSignals,sanitizeDedicatedRunnerEvidence,projectTargetEndpointStatus,serializeProcessResult,toText,projectMaintenanceReceiverReadonly,SCHEMA,TITLE,ROLE_OPERATION}
+import {authenticateProcess,collect,sanitizeProbe,sanitizeMaintenanceStatus,project2960MaintenanceStatus,project3409MaintenanceStatus,compact3409ProcessResult,projectEr1PostcheckLinkReadonly,assess3409OriginalLeaseLineage,project3516MaintenanceStatus,compact3516ProcessResult,assess3516OriginalLeaseLineage,project4938MaintenanceStatus,compact4938ProcessResult,assess4938OriginalLeaseLineage,project3409PauseWindows,compare2960ProtectedBaseline,classify2960ProtectionDifference,assess2960OriginalLeaseLineage,compact2960ProcessResult,projectD05WriterCheckpoint,compactD05WriterResult,inspectD05PrivateFinalReceiptReadonly,classify996LeaseCorrelation,inspect996LeaseCorrelation,classify1501LeaseCorrelation,inspect1501LeaseCorrelation,classify1501RecoveryCheckpoint,classify1841RecoveryCheckpoint,summarize2094StageStatus,inspect2094StageReadonly,collect2094HistoricalStageReadonly,project2505RecoveryReadonly,inspect2505RecoveryReadonly,inspect2505RecoveryByteProof,collect2505HistoricalRecoveryReadonly,project2505WriterSourceOnlyDelta,inspect1841LeaseCorrelation,inspectW052821RecoveryCasReadonly,inspectW052821CheckoutReadonly,collectW052821RecoveryReadonly,classifyW052821OwnerPidChronology,sanitizeW05OperatorTopologyProbe,collectW05OperatorTopology,w05OperatorTopologyText,projectObservedProviderHosts,classify1501BacklogBytes,inspect1501BacklogReadonly,sanitizeRuntimeSignals,sanitizeDedicatedRunnerEvidence,projectTargetEndpointStatus,serializeProcessResult,toText,projectMaintenanceReceiverReadonly,collectMaintenanceReceiverReadonly,SCHEMA,TITLE,ROLE_OPERATION}
  from '../tools/pc-process-inventory-readonly.mjs';
 import {inspect3160RecoveryCasReadonly} from '../tools/pc-process-inventory-readonly.mjs';
 import {inspect3160RollbackPreflightReadonly} from '../tools/pc-process-inventory-readonly.mjs';
@@ -82,6 +82,32 @@ test('maintenance receiver projection is fixed, minimal and under atomic result 
   installLock:{held:null,recoveryRequired:null}
  });
  assert.equal(unknown.status,'STATE_UNKNOWN');
+});
+
+test('receiver collector projects raw maintenance state exactly once, preserving lock readback',()=>{
+ const raw={observedAt:'2026-12-02T00:05:00.000Z',
+  maintenanceSourceSha:'a'.repeat(40),maintenanceFilesVerified:true,
+  installLock:{held:false,recoveryRequired:false},receiverStatus:'LISTENING',
+  maintenanceState:'HEALTHY',runtimeState:'HEALTHY',
+  actualControllerSha:'b'.repeat(40),controllerFilesVerified:true,
+  workflowState:'active'};
+ const observed=collectMaintenanceReceiverReadonly((args,options)=>{
+  assert.deepEqual(args,[]);assert.deepEqual(options,{localOnly:false});return raw;
+ });
+ assert.equal(observed.status,'READ_ONLY_OBSERVED');
+ assert.equal(observed.installLockReadbackVerified,true);
+ assert.equal(observed.installLockHeld,false);
+ assert.equal(observed.installLockRecoveryRequired,false);
+ assert.equal(observed.receiverStatus,'LISTENING');
+ assert.equal(observed.receiverFresh,true);
+ assert.equal(observed.observedAtUtc,'2026-12-02T00:05:00.000Z');
+ const formerlyDoubleSanitized=projectMaintenanceReceiverReadonly(sanitizeMaintenanceStatus(raw));
+ assert.equal(formerlyDoubleSanitized.status,'STATE_UNKNOWN');
+ assert.equal(formerlyDoubleSanitized.installLockReadbackVerified,false);
+ const failed=collectMaintenanceReceiverReadonly(()=>{throw Error('unavailable');});
+ assert.equal(failed.status,'STATE_UNKNOWN');
+ assert.equal(failed.installLockReadbackVerified,false);
+ assert.equal(failed.operationalWrites,0);
 });
 
 test('Public Owner Issue reaches fixed process read-only admission only with owner IDs and main',()=>{
