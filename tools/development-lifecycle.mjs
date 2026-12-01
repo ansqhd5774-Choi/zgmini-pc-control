@@ -190,7 +190,7 @@ export async function backfillProcessInventoryLifecycle(issueNumber,api,{apply=f
     request.role!=='operating'||request.probe!=='w06-cnn-task-cadence-readonly'||
     typeof request.requestId!=='string'||!request.requestId)
   return {closed:false,reason:'OBJECTIVE_NOT_APPROVED'};
- const ids=new Set(),marker=/^<!-- zgmini-pc-process:([0-9]{1,20}):operating -->\\n/;
+ const ids=new Set(),marker=/^<!-- zgmini-pc-process:([0-9]{1,20}):operating -->/;
  let exhausted=false;
  for(let page=1;page<=20;page++){
   const batch=await api('issues/'+issueNumber+'/comments?per_page=100&page='+page);
