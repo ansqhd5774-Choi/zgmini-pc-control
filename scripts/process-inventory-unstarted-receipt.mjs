@@ -4,7 +4,8 @@ import {readFileSync} from 'node:fs';
 const REPO='ansqhd5774-Choi/zgmini-pc-control';
 const OWNER=327938088,REPO_ID=1442936296,BOT=41898282;
 const WF_ID=415184550,WF_PATH='.github/workflows/pc-process-inventory-readonly.yml';
-const REQUEST='52590000-4cba-4f29-9da1-202612020002';
+const LEGACY_REQUEST='52590000-4cba-4f29-9da1-202612020002';
+const REQUEST_UUID=/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
 const OBSERVE='Collect read-only runtime process snapshot on existing operating PC';
 const MARKER='zgmini-process-inventory-unstarted';
 const checkRepo=r=>r?.id===REPO_ID&&r?.full_name===REPO&&r?.owner?.id===OWNER&&r?.private===false;
@@ -42,16 +43,21 @@ export async function reportUnstartedWP06Inventory({event,api}){
  const legacy=current.id===46734900640&&
   current.head_sha==='9bad7cf147ff47dc7e188c9daeee6507c55f2e99';
  const issueNumber=issueMatch?Number(issueMatch[1]):legacy?5298:null;
- if(issueNumber!==5298)return ignored('RUN_ISSUE_NUMBER_UNVERIFIED');
+ if(!Number.isSafeInteger(issueNumber)||issueNumber<1||
+    (legacy&&issueMatch&&issueNumber!==5298))
+  return ignored('RUN_ISSUE_NUMBER_UNVERIFIED');
  const issue=await api('issues/'+issueNumber);
- if(issue?.number!==5298||issue?.state!=='open'||issue?.title!=='pc-process-inventory-readonly'||
+ if(issue?.number!==issueNumber||issue?.state!=='open'||issue?.title!=='pc-process-inventory-readonly'||
     issue?.user?.id!==OWNER||issue.pull_request)return ignored('ISSUE_IDENTITY_UNVERIFIED');
  let request;
  try{request=JSON.parse(issue.body)}catch{return ignored('REQUEST_INVALID')}
  if(request?.schema!=='ZGMINI_PC_PROCESS_INVENTORY_REQUEST_V1'||
     request?.operation!=='process-inventory-readonly'||request?.role!=='operating'||
     request?.probe!=='wp06-5259-maintenance-status-readonly'||
-    request?.requestId!==REQUEST)return ignored('REQUEST_NOT_EXACT_WP06');
+    !REQUEST_UUID.test(request?.requestId??'')||
+    (legacy&&request.requestId!==LEGACY_REQUEST)||
+    Object.keys(request).sort().join(',')!=='operation,probe,requestId,role,schema')
+  return ignored('REQUEST_NOT_EXACT_WP06');
  if(!r.created_at||!issue.created_at||
     Math.abs(Date.parse(r.created_at)-Date.parse(issue.created_at))>180000)
   return ignored('ORIGINAL_EVENT_TIME_UNVERIFIED');
@@ -70,7 +76,7 @@ export async function reportUnstartedWP06Inventory({event,api}){
   'Exact Owner issue #'+issueNumber+' read-only WP06 inventory run '+r.id+
   ' (attempt 1) failed before the Controller observation step started. '+
   'The original backup-byte observation and sanitized result upload are not verified. '+
-  'Runner/checkout interruption reason is UNKNOWN because the job logs are unavailable. '+
+  'The interruption cause is UNKNOWN from Run/Job metadata; inspect original job logs when available. '+
   'Do not treat this as backup PASS, recovery authorization, or a completed postcheck. '+
   'No Controller/B execution or lease changes were requested.';
  const posted=await api('issues/'+issueNumber+'/comments',{method:'POST',body:{body:message}});
