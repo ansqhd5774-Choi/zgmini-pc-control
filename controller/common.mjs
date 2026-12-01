@@ -235,7 +235,28 @@ export function publicJobLogEnvelope(report,repositoryPrivate){
 }
 
 // Fixed reads whose result does not attest shared scheduled-task integrity.
+const COMMON_PROTECTED_TASKS=Object.freeze({
+ 'core-status':['ZGMINI-PC-Local-Core','ZGMINI-PC-Local-Korea'],
+ 'inflation-core-lock-observation-readonly':['ZGMINI-PC-Local-Core','ZGMINI-PC-Local-Korea'],
+ 'shared-resource-release-readonly':['ZGMINI-PC-Local-Core'],
+ 'fear-greed-archive-status':['ZGMINI-PC-Local-Core'],
+ 'writer-install-preimage-readonly':['ZGMINI-PC-Local-Core'],
+ 'r17-268-postcancel-readonly':['ZGMINI-PC-Local-Core','ZGMINI-PC-Local-Korea'],
+ 'release-calendar-runtime-readonly':['ZGMINI-PC-Local-Core'],
+ 'asset-r10-source-readonly':['ZGMINI-PC-Local-Core'],
+ 'failure-proof':['ZGMINI-PC-Local-Core','ZGMINI-PC-Local-Korea'],
+ 'timeout-proof':['ZGMINI-PC-Local-Core','ZGMINI-PC-Local-Korea'],
+ 'core-conflict-proof':['ZGMINI-PC-Local-Core','ZGMINI-PC-Local-Korea'],
+});
+
+// A read-only operation attests only the fixed scheduler tasks it actually
+// consumes. Unrelated Core/Korea task changes must not fail independent reads.
+export function commonProtectionTasks(policy,operation){
+ if(policy?.mutationsEnabled!==false||policy?.operations?.[operation]?.grade!=='A')
+  return Object.freeze(['ZGMINI-PC-Local-Core','ZGMINI-PC-Local-Korea']);
+ return COMMON_PROTECTED_TASKS[operation]??Object.freeze([]);
+}
 export function skipsCommonProtection(policy,operation){
  return policy?.mutationsEnabled===false&&policy?.operations?.[operation]?.grade==='A'&&
-  ['runner-smoke','pc-source-preflight','d05-lineage-readonly'].includes(operation);
+  commonProtectionTasks(policy,operation).length===0;
 }
