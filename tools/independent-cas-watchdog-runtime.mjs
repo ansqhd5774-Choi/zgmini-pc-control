@@ -199,20 +199,17 @@ export async function observeWriterBundleRefreshWithCas({request,identity,policy
 // Single operation dispatch seam. Existing full-bundle verification remains mandatory.
 export {independentCasObservationRoute} from './independent-cas-operation-router.mjs';
 import {independentCasObservationRoute} from './independent-cas-operation-router.mjs';
+import {executeIndependentCasObservation} from './independent-cas-operation-executor.mjs';
 async function dispatchIndependentCasObservation({request,identity,policy,observe,isAlive,io,readAcl,run}){
  const cas=({request,identity})=>observe({request,identity,root:maintenance,
   startup:path.join(process.env.APPDATA??'','Microsoft','Windows','Start Menu','Programs','Startup','ZGMINI_PC_MAINTENANCE.vbs'),isAlive});
- switch(independentCasObservationRoute(request?.operation)){
-  case 'WRITER_INSTALL':
-   return observeWriterWithCas({request,identity,observeCas:cas});
-  case 'WRITER_REFRESH':
-   return observeWriterBundleRefreshWithCas({request,identity,policy,readAcl:()=>readAcl({run}),observeCas:cas});
-  case 'CONTROLLER_B':
-   return controllerBObservationResult(observeIndependentControllerB({root:maintenance,
-    expectedManifestSha256:request.expectedManifestSha256,io}));
-  case 'CAS':return cas({request,identity});
-  default:return safe('BLOCKED','UNREGISTERED_OPERATION');
- }
+ return executeIndependentCasObservation({request,identity,handlers:{
+  WRITER_INSTALL:()=>observeWriterWithCas({request,identity,observeCas:cas}),
+  WRITER_REFRESH:()=>observeWriterBundleRefreshWithCas({request,identity,policy,readAcl:()=>readAcl({run}),observeCas:cas}),
+  CONTROLLER_B:()=>controllerBObservationResult(observeIndependentControllerB({root:maintenance,
+   expectedManifestSha256:request.expectedManifestSha256,io})),
+  CAS:cas
+ }});
 }
 export async function pollIndependentCasReadOnly({installed,isAlive,run=execFileSync,observe=observeLocalCas,io=fs,readAcl=readTrustedReceiptAclDigest}={}){
  try{
