@@ -4,8 +4,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {processIndependentCasReadOnly,processIndependentCasReadOnlyBatch} from './independent-cas-readonly-dispatch.mjs';
-import {observeLocalCas} from './independent-cas-local-observation.mjs';
-import {observeIndependentWriter,formatWriterReceipt,observeIndependentWriterBundleRefresh,formatWriterBundleRefreshReceipt,validWriterBundleRefreshObservation} from './independent-cas-writer-observation.mjs';
 import {verifyIndependentCasBundle,independentCasFiles} from './independent-cas-bundle-verifier.mjs';
 import {inspectInstalledBytes} from './independent-cas-installed-bytes.mjs';
 import {planIndependentRecovery} from './independent-cas-contract.mjs';
@@ -141,7 +139,7 @@ export function trustedReceiptDirectory(policy,{run=execFileSync,io=fs,readAcl=r
  }
  return directory;
 }
-export async function observeWriterWithCas({request,identity,observeCas,observeWriter=observeIndependentWriter}={}){
+export async function observeWriterWithCas({request,identity,observeCas,observeWriter}={}){
  const input={request:{...request,operation:'operating-policy-cas-readonly'},identity};
  if((await observeCas(input))?.status!=='PASS')return safe('UNKNOWN','WRITER_PREIMAGE_PRE_CAS_UNVERIFIED');
  const result=await observeWriter();
@@ -163,8 +161,9 @@ export function matchingWriterReceiptIssue(issues,entry){
   return issue;
  }catch{return null;}
 }
-export function publishIndependentWriterReceipt(result,{run=execFileSync}={}){
+export async function publishIndependentWriterReceipt(result,{run=execFileSync}={}){
  const receipt=result?.receipt;
+ const {validWriterBundleRefreshObservation,formatWriterBundleRefreshReceipt,formatWriterReceipt}=await import('./independent-cas-writer-observation.mjs');
  let body=validWriterBundleRefreshObservation(receipt?.observation)?formatWriterBundleRefreshReceipt(receipt):formatWriterReceipt(receipt);
  // A terminal failure may have no observation. Still acknowledge the request
  // with a bounded, non-sensitive diagnostic; never replay the read-only effect.
@@ -187,7 +186,7 @@ export function publishIndependentWriterReceipt(result,{run=execFileSync}={}){
   return Number.isSafeInteger(sent?.id)&&sent.id>0?'POSTED':'UNVERIFIED';
  }catch{return 'UNVERIFIED';}
 }
-export async function observeWriterBundleRefreshWithCas({request,identity,policy,readAcl,observeCas,observeBundle=observeIndependentWriterBundleRefresh}={}){
+export async function observeWriterBundleRefreshWithCas({request,identity,policy,readAcl,observeCas,observeBundle}={}){
  const input={request:{...request,operation:'operating-policy-cas-readonly'},identity};
  if((await observeCas(input))?.status!=='PASS')return safe('UNKNOWN','WRITER_BUNDLE_REFRESH_PRE_CAS_UNVERIFIED');
  const result=await observeBundle({root:control,policy,readAcl});
@@ -204,7 +203,7 @@ async function dispatchIndependentCasObservation({request,identity,policy,observ
  const handlers=createIndependentCasOperationHandlers({maintenance,controlRoot:control,observe,isAlive,policy,io,readAcl,run});
  return executeIndependentCasObservation({request,identity,handlers});
 }
-export async function pollIndependentCasReadOnly({installed,isAlive,run=execFileSync,observe=observeLocalCas,io=fs,readAcl=readTrustedReceiptAclDigest}={}){
+export async function pollIndependentCasReadOnly({installed,isAlive,run=execFileSync,observe,io=fs,readAcl=readTrustedReceiptAclDigest}={}){
  try{
   const policy=installed?.independentCasPolicy;
   if(!validInstalledPolicy(installed))
