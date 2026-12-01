@@ -5,6 +5,58 @@ on:
 permissions:
   contents: read
 jobs:
+  acknowledge-independent-cas:
+    if: >-
+      github.repository == 'ansqhd5774-Choi/zgmini-pc-control' &&
+      github.event.repository.id == 1442936296 &&
+      github.event.repository.private == false &&
+      github.event.repository.owner.id == 327938088 &&
+      github.event.sender.id == 327938088 &&
+      github.event.issue.user.id == 327938088 &&
+      github.event.issue.title == 'pc-independent-cas-readonly' &&
+      github.event.issue.pull_request == null
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    permissions:
+      issues: write
+    concurrency:
+      group: independent-cas-ack-${{ github.event.issue.number }}
+      cancel-in-progress: false
+    steps:
+      - name: Acknowledge authenticated request without claiming execution
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const e=JSON.parse(fs.readFileSync(process.env.GITHUB_EVENT_PATH,'utf8'));
+          const i=e.issue;
+          if(e.action!=='opened'||e.sender.login!=='ansqhd5774-Choi'||i.user.login!=='ansqhd5774-Choi'||!Number.isSafeInteger(i.number)||i.number<1)returnInvalid();
+          function returnInvalid(){throw Error('ACK_EVENT_INVALID');}
+          if(typeof i.body!=='string'||i.body.length>2048)returnInvalid();
+          let q;try{q=JSON.parse(i.body);}catch{returnInvalid();}
+          if(!q||typeof q!=='object'||Array.isArray(q)||Object.keys(q).sort().join(',')!=='expectedManifestSha256,operation,requestId,schema'||q.schema!=='ZGMINI_INDEPENDENT_CAS_REQUEST_V1'||typeof q.operation!=='string'||!/^[a-z0-9-]{1,100}$/.test(q.operation)||!/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(q.requestId)||!/^[a-f0-9]{64}$/.test(q.expectedManifestSha256))returnInvalid();
+          const marker='<!-- independent-cas-ack:'+q.requestId+' -->';
+          const url='https://api.github.com/repos/ansqhd5774-Choi/zgmini-pc-control/issues/'+i.number+'/comments';
+          const headers={Authorization:'Bearer '+process.env.GH_TOKEN,Accept:'application/vnd.github+json','Content-Type':'application/json'};
+          const existing=async()=>{
+            for(let page=1;page<=10;page++){
+              const r=await fetch(url+'?per_page=100&page='+page,{headers,signal:AbortSignal.timeout(10000)});
+              if(!r.ok)throw Error('ACK_LOOKUP_FAILED');
+              const a=await r.json();
+              if(a.some(c=>c.user?.login==='github-actions[bot]'&&c.body?.includes(marker)))return true;
+              if(a.length<100)return false;
+            }
+            throw Error('ACK_LOOKUP_LIMIT');
+          };
+          if(!(await existing())){
+            const body=marker+'\nGitHub request received. Watchdog execution and admission are not yet verified. executionAuthorized=false. This is not a terminal receipt.';
+            try{
+              const r=await fetch(url,{method:'POST',headers,body:JSON.stringify({body}),signal:AbortSignal.timeout(10000)});
+              if(!r.ok)throw Error('ACK_POST_FAILED');
+            }catch(err){if(!(await existing()))throw err;}
+          }
+          NODE
   refresh-preimage-readonly:
     concurrency:
       group: zgmini-independent-cas-refresh-preflight
