@@ -559,3 +559,28 @@ test('Public admission negative-test coverage report names verified suites and u
   assert.match(report, /Per-Job negative parity is not yet proven/);
   assert.match(report, /Required Checks, required approval count, bypass actors/);
 });
+test('Approved Runtime B keeps three exact authenticated one-shot jobs and five immutable Node24 checkouts', () => {
+  const yml = read('pc-approved-runtime-b-once.yml');
+  assert.equal((yml.match(/actions\/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1/g) || []).length, 5);
+  assert.ok(!yml.includes('actions/checkout@11d5960a326750d5838078e36cf38b85af677262'));
+  assert.equal((yml.match(/runs-on: \[self-hosted, Windows, X64, zgmini-pc-control\]/g) || []).length, 3);
+  assert.equal((yml.match(/group: zgmini-writer-source-b-one-at-a-time/g) || []).length, 3);
+  assert.equal((yml.match(/queue: max/g) || []).length, 3);
+  assert.equal((yml.match(/cancel-in-progress: false/g) || []).length, 3);
+  for (const required of [
+    'approved-runtime-b:', 'r47-cmd-onefile-b:', 'w05-r304-service-bls-once:',
+    'github.event.repository.private == true',
+    "github.actor == 'ansqhd5774-Choi'",
+    'github.run_attempt == 1',
+    'ref: ${{ github.sha }}',
+    'ref: ${{ steps.configured.outputs.sourceSha }}',
+    'ref: ${{ steps.pin.outputs.sourceSha }}',
+    'candidateCheckoutRequired',
+    "steps.candidate.outcome == 'success'",
+    'persist-credentials: false',
+    'issues: write',
+    'contents: write',
+  ]) assert.ok(yml.includes(required), 'source/authority contract missing: ' + required);
+  for (const forbidden of ['workflow_dispatch:', 'pull_request:', 'schedule:'])
+    assert.ok(!yml.includes(forbidden), 'operation trigger broadened: ' + forbidden);
+});

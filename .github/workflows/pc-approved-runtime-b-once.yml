@@ -36,7 +36,7 @@ jobs:
     steps:
       - name: Pin reviewed control source
         id: control
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: ansqhd5774-Choi/zgmini-pc-control
           ref: ${{ github.sha }}
@@ -49,7 +49,7 @@ jobs:
       - name: Checkout exact approved configured source
         id: candidate
         if: steps.configured.outputs.candidateCheckoutRequired == 'true'
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: ansqhd5774-Choi/zgmini
           ref: ${{ steps.configured.outputs.sourceSha }}
@@ -100,7 +100,7 @@ jobs:
     steps:
       - name: Checkout exact control event SHA
         id: control
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: ansqhd5774-Choi/zgmini-pc-control
           ref: ${{ github.sha }}
@@ -113,7 +113,7 @@ jobs:
       - name: Checkout exact approved R47 CMD source
         id: candidate
         if: success() && steps.pin.outputs.sourceSha != ''
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: ansqhd5774-Choi/zgmini
           ref: ${{ steps.pin.outputs.sourceSha }}
@@ -157,7 +157,7 @@ jobs:
     steps:
       - name: Pin reviewed control SHA without persisting Git credentials
         id: control
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: ansqhd5774-Choi/zgmini-pc-control
           ref: ${{ github.sha }}
