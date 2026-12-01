@@ -74,7 +74,7 @@ export async function runDiagnosticLifecycle(runId,api){
    if(hash!==f.sha)throw Error('RECEIPT_BLOB');return bytes.toString('utf8');
   };
   let json,txt,result;
-  try{json=await read('json');txt=await read('txt');result=JSON.parse(json);}catch{continue;}
+  try{json=await read('json');txt=await read('txt');result=JSON.parse(json);}catch{results.push({closed:false,seat:Number(seat),reason:'VERIFIED_RESULT_PAIR_NOT_AVAILABLE'});continue;}
   if(!approvedDiagnosticCodes.includes(result.operation))continue;
   // Match only the original machine request linked to this exact result.
   const pages=async route=>{
@@ -84,15 +84,18 @@ export async function runDiagnosticLifecycle(runId,api){
    }throw Error('LIFECYCLE_PAGE_COVERAGE_UNVERIFIED');
   };
   const candidates=await pages(`issues?state=open&labels=pc-job&creator=ansqhd5774-Choi&per_page=100`);
-  const issue=candidates.find(i=>{try{return JSON.parse(i.body).requestId===result.requestId;}catch{return false;}});
-  if(!issue)continue;
+  const matching=candidates.filter(i=>{try{return JSON.parse(i.body).requestId===result.requestId;}catch{return false;}});
+  if(matching.length!==1){results.push({closed:false,seat:Number(seat),reason:matching.length?'AMBIGUOUS_REQUEST_ID':'ORIGINAL_REQUEST_NOT_OPEN'});continue;}
+  const issue=matching[0];
   const comments=await pages(`issues/${issue.number}/comments?per_page=100`);
   const marker=`<!-- zgmini-pc-result:${runId}:1:${seat} -->`;
-  const comment=comments.find(c=>c.user?.id===41898282&&c.user.login==='github-actions[bot]'&&c.body?.includes(marker)&&c.body.includes(json)&&c.body.includes(txt));
+  const matchingComments=comments.filter(c=>c.user?.id===41898282&&c.user?.login==='github-actions[bot]'&&typeof c.body==='string'&&c.body.startsWith(marker));
+  if(matchingComments.length!==1){results.push({number:issue.number,closed:false,reason:matchingComments.length?'AMBIGUOUS_BOT_RECEIPT':'BOT_RECEIPT_NOT_VERIFIED'});continue;}
+  const comment=matchingComments[0];
   const pair=verifyPcJobReceiptPair({issue,run,comment,jsonText:json,txtText:txt,attempt:1,seat:Number(seat)});
-  if(!pair.verified)continue;
+  if(!pair.verified){results.push({number:issue.number,closed:false,reason:pair.reason});continue;}
   const freshRun=await api(`actions/runs/${runId}`);
-  if(freshRun.run_attempt!==1||freshRun.status!=='completed'||freshRun.conclusion!=='success')continue;
+  if(freshRun.id!==run.id||freshRun.workflow_id!==workflow.id||freshRun.run_attempt!==1||freshRun.status!=='completed'||freshRun.conclusion!=='success'){results.push({number:issue.number,closed:false,reason:'RUN_STATE_CHANGED'});continue;}
   const request=JSON.parse(issue.body);
   const proof={issue,request,result,evidence:pair.evidence,
    intent:{kind:'SINGLE_READONLY_DIAGNOSTIC',requestId:request.requestId}};
