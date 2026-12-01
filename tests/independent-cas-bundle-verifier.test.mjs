@@ -116,3 +116,20 @@ test('static import audit follows export-star and namespace imports',()=>{
   assert.equal(out.detail,dependency,declaration);
  }
 });
+
+test('installed runtime static closure requires all 16 pinned modules before import',()=>{
+ const entry='tools/independent-cas-watchdog-runtime.mjs';
+ const readSource=file=>fs.readFileSync(new URL('../'+file,import.meta.url),'utf8');
+ const full=auditIndependentCasImportClosure({entry,files:independentCasFiles,readSource});
+ assert.equal(full.status,'OBSERVED');
+ assert.deepEqual(full.files,[...independentCasFiles].sort());
+ assert.equal(full.executionAuthorized,false);
+ // A function inventory alone cannot authorize loading the existing runtime.
+ for(const operation of Object.keys(independentCasOperationDependencies)){
+  const proposed=[entry,...independentCasOperationDependencies[operation]];
+  const result=auditIndependentCasImportClosure({entry,files:proposed,readSource});
+  assert.equal(result.status,'BLOCKED',operation);
+  assert.equal(result.code,'IMPORT_AUDIT_UNPINNED_DEPENDENCY',operation);
+  assert.equal(result.executionAuthorized,false);
+ }
+});
