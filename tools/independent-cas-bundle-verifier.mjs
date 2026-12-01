@@ -134,8 +134,8 @@ export function inspectIndependentCasStaticClosure({entry,readSource}={}){
    const source=readSource(file);
    if(typeof source!=='string')return deny('STATIC_CLOSURE_SOURCE_UNAVAILABLE',file);
    visited.add(file);
-   if(/\\bimport\\s*\\(/.test(source)||/\\brequire\\s*\\(/.test(source))dynamic.push(file);
-   const specifiers=[...source.matchAll(/\\b(?:import|export)\\s+(?:(?:\\{[^}]*\\}|\\*(?:\\s+as\\s+\\w+)?|[\\w$]+(?:\\s*,\\s*(?:\\{[^}]*\\}|\\*\\s+as\\s+\\w+))?)\\s+from\\s*)?['"]([^'"]+)['"]/g)].map(m=>m[1]);
+   if(/\bimport\s*\(/.test(source)||/\brequire\s*\(/.test(source))dynamic.push(file);
+   const specifiers=[...source.matchAll(/\b(?:import|export)\s+(?:(?:\{[^}]*\}|\*(?:\s+as\s+\w+)?|[\w$]+(?:\s*,\s*(?:\{[^}]*\}|\*\s+as\s+\w+))?)\s+from\s*)?['"]([^'"]+)['"]/g)].map(m=>m[1]);
    for(const specifier of specifiers){
     if(!specifier.startsWith('.'))continue;
     const dependency=path.posix.normalize(path.posix.join(path.posix.dirname(file),specifier));
