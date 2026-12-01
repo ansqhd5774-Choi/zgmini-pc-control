@@ -129,7 +129,7 @@ test('direct intake selection requires a successful original job, not merely a c
  const intake=read('agent-handoff.yml');
  const follow=intake.slice(intake.indexOf('  verify-and-select-after-intake:'));
  const selection=follow.slice(0,follow.indexOf('  authenticated-readonly-board-after-selection:'));
- const board=follow.slice(follow.indexOf('  authenticated-readonly-board-after-selection:'));
+ const board=follow.slice(follow.indexOf('  authenticated-readonly-board-after-selection:')).split('  report-public-controller-guard:\n')[0];
  assert.match(selection,/needs: \[route-sanitized-incident, record-verified-return, record-work-progress\]/);
  assert.match(selection,/!cancelled\(\) && !failure\(\)/);
  for(const job of ['route-sanitized-incident','record-verified-return','record-work-progress'])
@@ -288,4 +288,16 @@ test('Public PR Evidence stays on hosted Windows with exact Owner label-event ad
  assert.match(yaml,/^  pull_request:\s*\n\s*types: \[labeled\]/m);
  assert.match(yaml,/cancel-in-progress: false\s*\n\s*queue: max/);
  assert.doesNotMatch(yaml,/self-hosted|zgmini-handoff-ci-isolated|pull_request_target|issues: write|actions: write|secrets\./);
+});
+
+test('guard reporter is independent and restricted to failed public owner source runs',()=>{
+ const yaml=read('agent-handoff-pc-failure-intake.yml');
+ const parts=yaml.split('  report-public-controller-guard:\n');assert.equal(parts.length,2);
+ const job=parts[1];
+ for(const gate of ["github.event_name == 'workflow_run'","github.event.repository.private == false","github.event.repository.id == 1442936296","github.event.repository.owner.id == 327938088","github.event.workflow_run.workflow_id == 404502862","github.event.workflow_run.actor.id == 327938088","github.event.workflow_run.actor.login == 'ansqhd5774-Choi'","github.event.workflow_run.head_repository.id == 1442936296","github.event.workflow_run.head_branch == 'main'","github.event.workflow_run.run_attempt == 1","github.event.workflow_run.event == 'issues'","github.event.workflow_run.conclusion == 'failure'","github.ref == 'refs/heads/main'"])assert.ok(job.includes(gate),gate);
+ assert.match(job,/permissions:\s*\n\s*contents: read\s*\n\s*actions: read\s*\n\s*issues: write/);
+ assert.match(job,/runs-on: ubuntu-24.04/);assert.match(job,/cancel-in-progress: false/);
+ assert.ok(job.includes('group: public-pc-guard-report-${{ github.event.workflow_run.id }}-${{ github.event.workflow_run.run_attempt }}'));
+ assert.match(job,/run: node agent-handoff\/public-pc-guard-report-cli.mjs/);
+ assert.doesNotMatch(job,/needs:|self-hosted|contents: write|actions: write|pull-requests: write|workflow_dispatch|continue-on-error/);
 });
