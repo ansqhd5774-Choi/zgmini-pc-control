@@ -5,8 +5,8 @@
     "topLevelJobs": 104,
     "privateTrueOccurrences": 55,
     "affectedJobs": 51,
-    "privateOnlyJobs": 16,
-    "hybridPrivatePublicJobs": 35,
+    "privateOnlyJobs": 15,
+    "hybridPrivatePublicJobs": 36,
     "publicGuardJobs": 32,
     "noPrivatePredicateJobs": 21,
     "selfHostedJobs": 55
@@ -102,13 +102,6 @@
       "class": "sensitive-raw-evidence",
       "action": "preserve-private",
       "evidence": "Reads fixed R54 raw evidence from the existing PC without provider or write effects; raw evidence remains inside the Private host boundary."
-    },
-    {
-      "file": "pc-watchdog-b-upgrade-once.yml",
-      "job": "watchdog-b-approved-only",
-      "class": "watchdog-b-host-effect",
-      "action": "preserve-private",
-      "evidence": "Runs the approved Windows watchdog B upgrade path; no Public Owner branch or separately proven public installed-scope policy is present."
     },
     {
       "file": "pc-watchdog-guardian-activate-once.yml",
