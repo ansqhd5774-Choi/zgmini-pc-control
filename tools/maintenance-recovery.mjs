@@ -860,6 +860,19 @@ export function installedRecoveryProofScopeMatches(proofCase,fixedProof){
   (pinnedResultSha===undefined||fixedProof.resultSha256===pinnedResultSha);
 }
 
+// Read-only seven-file CAS consistency. Final effect path must recapture and
+// recheck again immediately before rename; these observations alone authorize nothing.
+export function verifyInstalledRecoveryCasSnapshot(before,after,observed={}){
+ const fields=['ledger','owner','marker','backlog','snapshot','protection','writer'];
+ if(!before||!after||Object.keys(before).length!==7||
+  Object.keys(after).length!==7||
+  !fields.every(k=>Buffer.isBuffer(before[k])&&Buffer.isBuffer(after[k])&&
+   before[k].length>0&&before[k].equals(after[k])))return false;
+ return (!observed.ledger||before.ledger.equals(observed.ledger))&&
+  (!observed.owner||before.owner.equals(observed.owner))&&
+  (!observed.marker||before.marker.equals(observed.marker));
+}
+
 // Existing installed-state evidence reader for as-yet-unregistered requests.
 // Reuses the original authenticated B package, local fixed roots and existing
 // protection/supervisor validators. No archive or execution authority.
@@ -904,6 +917,20 @@ export async function inspectOriginalInstalledRecovery({id,source,before,depende
   Date.parse(owner.at)<=Date.parse(marker.at)&&
   Math.abs(Date.parse(marker.at)-Date.parse(ledger.updatedAt))<5000;
  const state=before.state;
+ const casFiles={
+  ledger:[path.join(root,'ledger',id+'.json'),root,131072],
+  owner:[path.join(root,'leases/controller-install/owner.json'),root,4096],
+  marker:[path.join(root,'leases/controller-install/RECOVERY_REQUIRED.json'),root,4096],
+  backlog:[path.join(root,'backlog',id+'.json'),root,131072],
+  snapshot:[path.join(backupDir,'snapshot/host.json'),control,65536],
+  protection:[path.join(backupDir,'PROTECTED_BEFORE.json'),control,65536],
+  writer:['E:/ZGmini/data/pc-writer/config.json','E:/ZGmini/data',131072]
+ };
+ const snapshotCas=()=>Object.fromEntries(Object.entries(casFiles).map(
+  ([key,[file,verifiedRoot,maxBytes]])=>[key,fetch(file,verifiedRoot,maxBytes)]));
+ const casVerified=verifyInstalledRecoveryCasSnapshot(snapshotCas(),snapshotCas(),{
+  ledger:before.ledgerBytes,owner:before.ownerBytes,marker:before.markerBytes
+ });
  const verdict=classifyInstalledRecoveryLineage({
   requestId:id,originalPackage:original,ledger,owner,marker,
   actualControllerSha:state.actualSha,
@@ -914,8 +941,8 @@ export async function inspectOriginalInstalledRecovery({id,source,before,depende
   intakeVerified:state.workflow==='active'&&backlogValid,
   noConflictingLease:state.otherLeaseCount===0&&state.installLockHeld===true,
   ownerAlive:state.ownerAlive,
-  casVerified:state.identityVerified===true&&state.maintenanceVerified===true&&chronology&&
-   Buffer.isBuffer(before.ownerBytes)&&Buffer.isBuffer(before.markerBytes)&&
+  casVerified:casVerified&&state.identityVerified===true&&
+   state.maintenanceVerified===true&&chronology&&
    /^[a-f0-9]{40}$/.test(source)
  });
  return {schema:'ZGMINI_PC_INSTALLED_RECOVERY_INSPECT_V1',
