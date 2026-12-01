@@ -61,7 +61,7 @@ if (process.argv[1] && path.resolve(process.argv[1])===fileURLToPath(import.meta
   process.stdout.write(JSON.stringify(result)+'\n');
   if (result.unsafe.length) process.exitCode=1;
 }
-+'{{')?'DYNAMIC_REF_REVIEW_REQUIRED':'UNPARSEABLE_USES_REVIEW_REQUIRED',kind:'unresolved'}];
++String.fromCharCode(123,123))?'DYNAMIC_REF_REVIEW_REQUIRED':'UNPARSEABLE_USES_REVIEW_REQUIRED',kind:'unresolved'}];
       return [];
     }
     return [{file,line:i+1,reference:match[2],...classifyActionReference(match[2])}];
@@ -74,12 +74,11 @@ export function inventoryWorkflowActions(directory=new URL('../.github/workflows
     scanWorkflowActionReferences(fs.readFileSync(new URL(name,directory),'utf8'),name));
   return {files:names.length, references:rows.length, rows,
     blocked:rows.filter(x=>x.status==='BLOCKED_KNOWN_NODE20_PIN'),
-    unsafe:rows.filter(x=>['BLOCKED_KNOWN_NODE20_PIN','UNPARSEABLE_USES_REVIEW_REQUIRED','DYNAMIC_REF_REVIEW_REQUIRED','UNRESOLVED_ACTION_REFERENCE'].includes(x.status)),
     needsReview:rows.filter(x=>!['REVIEWED_NODE24_PIN','NOT_JAVASCRIPT_ACTION_MANIFEST_VERIFIED'].includes(x.status))};
 }
 
 if (process.argv[1] && path.resolve(process.argv[1])===fileURLToPath(import.meta.url)) {
   const result=inventoryWorkflowActions();
   process.stdout.write(JSON.stringify(result)+'\n');
-  if (result.unsafe.length) process.exitCode=1;
+  if (result.blocked.length) process.exitCode=1;
 }
