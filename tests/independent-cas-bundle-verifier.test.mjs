@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
-import {independentCasFiles,verifyIndependentCasBundle} from '../tools/independent-cas-bundle-verifier.mjs';
+import {independentCasFiles,independentCasOperationDependencies,inspectIndependentCasOperationDependencies,verifyIndependentCasBundle} from '../tools/independent-cas-bundle-verifier.mjs';
 const hash=b=>createHash('sha256').update(b).digest('hex');
 function fixture(t){const root=fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()),'cas-bundle-'));t.after(()=>fs.rmSync(root,{recursive:true,force:true}));const files=[];for(const p of independentCasFiles){const target=path.join(root,p);fs.mkdirSync(path.dirname(target),{recursive:true});fs.writeFileSync(target,p);files.push({path:p,sha256:hash(p)});}const manifest={schema:'ZGMINI_INDEPENDENT_CAS_BUNDLE_V1',files};return {root,manifest,expectedManifestSha256:hash(JSON.stringify(manifest))};}
 test('exact bundle verifies',t=>assert.equal(verifyIndependentCasBundle(fixture(t)).status,'PASS'));
@@ -38,3 +38,26 @@ test('bundle file replaced during read is rejected',t=>{
 });
 test('duplicate file entry rejected',t=>{const x=fixture(t);x.manifest.files[1]=x.manifest.files[0];x.expectedManifestSha256=hash(JSON.stringify(x.manifest));assert.equal(verifyIndependentCasBundle(x).code,'BUNDLE_FILE_SET_INVALID');});
 test('unlisted extra manifest entry rejected',t=>{const x=fixture(t);x.manifest.files.push({path:'tools/untrusted.mjs',sha256:'a'.repeat(64)});x.expectedManifestSha256=hash(JSON.stringify(x.manifest));assert.equal(verifyIndependentCasBundle(x).status,'BLOCKED');});
+
+test('all operation dependency entries are pinned in the installed full bundle',()=>{
+ for(const [operation,files] of Object.entries(independentCasOperationDependencies)){
+  assert.ok(files.length>0,operation);
+  assert.equal(new Set(files).size,files.length,operation);
+  for(const file of files)assert.ok(independentCasFiles.includes(file),operation+': '+file);
+  const inspected=inspectIndependentCasOperationDependencies(operation);
+  assert.equal(inspected.status,'OBSERVED');
+  assert.equal(inspected.executionAuthorized,false);
+  assert.deepEqual(inspected.files,files);
+ }
+});
+test('dependency inventory does not grant an unregistered operation',()=>{
+ assert.deepEqual(inspectIndependentCasOperationDependencies('unregistered-write'),{
+  status:'BLOCKED',code:'UNREGISTERED_OPERATION',files:[],executionAuthorized:false
+ });
+});
+test('dependency inventory does not permit skipping full bundle verification',t=>{
+ const x=fixture(t),files=inspectIndependentCasOperationDependencies('controller-b-policy-readonly').files;
+ const unrelated=independentCasFiles.find(p=>!files.includes(p));
+ fs.writeFileSync(path.join(x.root,unrelated),'modified');
+ assert.equal(verifyIndependentCasBundle(x).status,'BLOCKED');
+});
