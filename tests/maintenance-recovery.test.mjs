@@ -1,5 +1,5 @@
 import './maintenance-completed-recovery-observation.test.mjs';
-import {installedRecoveryProofScopeMatches,inspectInstalledRecoveryArchive,classifyInactiveInstalledRecovery,verifyInstalledRecoveryCasSnapshot,exerciseInstalledStateArchiveFixture} from '../tools/maintenance-recovery.mjs';
+import {installedRecoveryProofScopeMatches,inspectInstalledRecoveryArchive,classifyInactiveInstalledRecovery,verifyInstalledRecoveryCasSnapshot,exerciseInstalledStateArchiveFixture,verifyInstalledRecoveryBackupFiles} from '../tools/maintenance-recovery.mjs';
 import {classifyInstalledRecoveryLineage} from '../tools/maintenance-recovery.mjs';
 import test from 'node:test';import assert from 'node:assert/strict';
 import fs from 'node:fs';import os from 'node:os';import path from 'node:path';
@@ -658,5 +658,57 @@ test('shared archive rejects CAS drift and alive owners, crash after rename is P
   assert.equal(result.leaseArchived,true);
   assert.equal(result.changed,false);
   assert.equal(fs.existsSync(path.join(base,'recovery',id+'-installed-'+nonce+'.complete.json')),false);
+ }finally{fs.rmSync(base,{recursive:true,force:true});}
+});
+
+test('generic installed backup member changes after initial CAS leave original lease untouched',()=>{
+ const base=fs.mkdtempSync(path.join(os.tmpdir(),'zgmini-installed-archive-backup-'));
+ const id='pc-update-aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
+ const sum=b=>createHash('sha256').update(b).digest('hex');
+ try{
+  const install=path.join(base,'leases/controller-install');
+  const snapshotRoot=path.join(base,'snapshot');
+  fs.mkdirSync(install,{recursive:true});
+  fs.mkdirSync(snapshotRoot,{recursive:true});
+  fs.mkdirSync(path.join(base,'ledger'),{recursive:true});
+  const owner=Buffer.from('owner-proof'),marker=Buffer.from('marker-proof');
+  const ledger=Buffer.from('original POSTCHECK_OUTCOME_UNKNOWN');
+  fs.writeFileSync(path.join(install,'owner.json'),owner);
+  fs.writeFileSync(path.join(install,'RECOVERY_REQUIRED.json'),marker);
+  fs.writeFileSync(path.join(base,'ledger',id+'.json'),ledger);
+  const names=['controller/a.mjs','controller/b.mjs','controller/c.mjs',
+   'controller/d.mjs','config/operations.json'];
+  const files={};
+  for(const name of names){
+   const bytes=Buffer.from('original-'+name),dest=path.join(snapshotRoot,name);
+   fs.mkdirSync(path.dirname(dest),{recursive:true});
+   fs.writeFileSync(dest,bytes);files[name]=sum(bytes);
+  }
+  const original='f'.repeat(40);
+  const snapshotBytes=Buffer.from(JSON.stringify({
+   controllerSourceSha:original,controllerFiles:files}));
+  const check=()=>verifyInstalledRecoveryBackupFiles({
+   snapshotBytes,installedShaBefore:original,snapshotRoot,readBytes:p=>fs.readFileSync(p)});
+  assert.equal(check(),true);
+  const stableManifest=sum(snapshotBytes);
+  fs.writeFileSync(path.join(snapshotRoot,names[2]),'tampered-controller-backup');
+  assert.equal(sum(snapshotBytes),stableManifest);
+  assert.equal(check(),false);
+  const cas={ledgerSha256:sum(ledger),ownerSha256:sum(owner),markerSha256:sum(marker),
+   backlogSha256:'a'.repeat(64),snapshotSha256:stableManifest,
+   protectionSha256:'b'.repeat(64),writerSha256:'c'.repeat(64)};
+  assert.throws(()=>exerciseInstalledStateArchiveFixture({
+   base,requestId:id,sourceSha:'e'.repeat(40),targetSha:'d'.repeat(40),
+   casDigests:cas,ownerBytes:owner,markerBytes:marker,ledgerBytes:ledger,
+   prearchive:check}),/INSTALLED_RECOVERY_PREARCHIVE_UNVERIFIED/);
+  assert.equal(fs.existsSync(install),true);
+  assert.equal(fs.existsSync(path.join(base,'recovery',id+'-installed')),false);
+  assert.equal(fs.readFileSync(path.join(base,'ledger',id+'.json')).equals(ledger),true);
+  assert.equal(verifyInstalledRecoveryBackupFiles({
+   snapshotBytes,installedShaBefore:'0'.repeat(40),snapshotRoot,
+   readBytes:p=>fs.readFileSync(p)}),false);
+  assert.equal(verifyInstalledRecoveryBackupFiles({
+   snapshotBytes,installedShaBefore:original,snapshotRoot,
+   readBytes:()=>Buffer.from('forged')}),false);
  }finally{fs.rmSync(base,{recursive:true,force:true});}
 });
