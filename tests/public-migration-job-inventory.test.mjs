@@ -870,6 +870,8 @@ test('all active GitHub workflows reject reviewed legacy Node20 checkout/setup-n
   assert.ok(summary.references>0,'action audit must actually scan workflow uses entries');
   assert.deepEqual(summary.blocked.map(x=>x.file+':'+x.line+' '+x.reference),[],
     'obsolete Node20 Action pin reintroduced in active Workflow');
+  assert.deepEqual(summary.unsafe.map(x=>x.file+':'+x.line+' '+x.status),[],
+    'unparsed or dynamically selected Action bypasses audited runtime pin');
   const rows=scanWorkflowActionReferences(
     [
       'steps:',
@@ -892,4 +894,22 @@ test('all active GitHub workflows reject reviewed legacy Node20 checkout/setup-n
   assert.equal(rows[0].line,2);
   assert.equal(rows[5].line,8);
   assert.equal(summary.needsReview.every(x=>x.status!=='REVIEWED_NODE24_PIN'),true);
+});
+
+test('Action runtime inventory fails closed for folded, malformed and expression uses references', async()=>{
+ const {scanWorkflowActionReferences,classifyActionReference}=await import('../tools/workflow-action-runtime-inventory.mjs');
+ const checks=[
+   ['  - uses: >-', 'UNPARSEABLE_USES_REVIEW_REQUIRED'],
+   ['  - uses: |', 'UNPARSEABLE_USES_REVIEW_REQUIRED'],
+   ['  - uses: actions/checkout@', 'MUTABLE_PIN_AND_RUNTIME_UNVERIFIED'],
+   ['  - uses: actions/checkout@${{ github.sha }}', 'DYNAMIC_REF_REVIEW_REQUIRED'],
+   ['    uses: ${{ needs.preflight.outputs.action }}', 'DYNAMIC_REF_REVIEW_REQUIRED'],
+   ['  - uses: "actions/checkout@11d5960a326750d5838078e36cf38b85af677262"', 'BLOCKED_KNOWN_NODE20_PIN'],
+ ];
+ for(const [line,expected] of checks){
+   const rows=scanWorkflowActionReferences('jobs:\n'+line,'fixture.yml');
+   assert.equal(rows.length,1,'uses reference must not disappear: '+line);
+   assert.equal(rows[0].status,expected,'unexpected classification for '+line);
+ }
+ assert.equal(classifyActionReference('actions/checkout@v4').status,'MUTABLE_PIN_AND_RUNTIME_UNVERIFIED');
 });
