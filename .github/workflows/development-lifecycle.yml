@@ -2,6 +2,17 @@ name: Development lifecycle advisory
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
+  workflow_dispatch:
+    inputs:
+      issue_number:
+        description: 'Existing W06 cadence one-shot Issue number (no PC execution)'
+        required: true
+        type: string
+      apply:
+        description: 'Close only after exact immutable receipt verification'
+        required: true
+        default: false
+        type: boolean
   workflow_run:
     workflows: ['ZGMINI PC Job', 'ZGMINI Operating PC Process Inventory Readonly']
     types: [completed]
@@ -11,7 +22,8 @@ jobs:
     continue-on-error: true
     if: >-
       github.repository_id == '1442936296' && github.repository_owner_id == '327938088' &&
-      (github.event_name == 'workflow_run' || github.actor_id == '327938088')
+      (github.event_name == 'workflow_run' || github.actor_id == '327938088') &&
+      (github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main')
     permissions:
       contents: read
       pull-requests: read
