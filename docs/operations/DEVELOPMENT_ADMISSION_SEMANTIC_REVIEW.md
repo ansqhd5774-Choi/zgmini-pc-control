@@ -6,13 +6,13 @@ Repository: `ansqhd5774-Choi/zgmini-pc-control` (Public)
 
 ## Scope and result
 
-This review examines the 35 mixed Private/Public Jobs and the 16 Private-only Jobs in the current 82-workflow / 104-Job inventory. It asks whether each gate blocks ordinary source development, whether its Public branch is protected by equivalent identity/provenance validation, and whether a Private-only restriction protects a specific privileged or sensitive operation.
+This review examines the 36 mixed Private/Public Jobs and the 15 Private-only Jobs in the current 82-workflow / 104-Job inventory. It asks whether each gate blocks ordinary source development, whether its Public branch is protected by equivalent identity/provenance validation, and whether a Private-only restriction protects a specific privileged or sensitive operation.
 
-**Result:** no confirmed mixed Job acts as a global prerequisite for ordinary source development or standard GitHub-hosted source CI. The mixed Public paths are generally scoped Owner diagnostics, failure intake, or fixed/approved one-shot operations. The 16 Private-only Jobs protect host-local observers, sensitive evidence, or privileged B effects. Do not remove those restrictions in bulk.
+**Result:** no confirmed mixed Job acts as a global prerequisite for ordinary source development or standard GitHub-hosted source CI. The mixed Public paths are generally scoped Owner diagnostics, failure intake, or fixed/approved one-shot operations. The 15 Private-only Jobs protect host-local observers, sensitive evidence, or privileged B effects. Do not remove those restrictions in bulk.
 
 A Public branch in YAML is not accepted as sufficient proof: the invoked validator, source/manifest pin, and effect contract also need to match.
 
-## A. 35 Mixed Private/Public Jobs — semantic disposition
+## A. 36 Mixed Private/Public Jobs — semantic disposition
 
 | Workflow / Job | Public branch purpose | Internal / effect contract | Disposition |
 |---|---|---|---|
@@ -74,7 +74,7 @@ PR #4909 (merged at `90179b82513d8a9cd580722614bac34afc6f55c4`) changed the B cl
 
 **Disposition:** This change removes the previous false coupling between approval and readiness, but it does not bypass the installed native grant or execution preflight. Keep the B effect isolated from general source/PR admission and do not treat `AUTO_APPROVE` as authorization to perform the effect.
 
-## B. 16 Private-only self-hosted Jobs — reason to retain
+## B. 15 Private-only self-hosted Jobs — reason to retain
 
 | Workflow / Job | Protected effect or data | Disposition |
 |---|---|---|
@@ -97,7 +97,7 @@ PR #4909 (merged at `90179b82513d8a9cd580722614bac34afc6f55c4`) changed the B cl
 
 ## C. Cross-cutting decision
 
-1. Do not remove Private guards from the 16 Private-only jobs as a batch.
+1. Do not remove Private guards from the 15 Private-only jobs as a batch.
 2. Do not treat a Public branch in YAML as sufficient: its Node validator and exact effect manifest must independently validate the same repository/Owner/source/event scope.
 3. Do not require these host/Writer/Controller/ACL receipts for ordinary source PRs or GitHub-hosted source CI.
 4. For mixed jobs that contain a permitted B effect, preserve separate effect enable variables, exact manifest/source pins, one-shot claim, lock/lease, backup/CAS, rollback and terminal receipt.
@@ -111,7 +111,7 @@ PR #4909 (merged at `90179b82513d8a9cd580722614bac34afc6f55c4`) changed the B cl
 
 ## E. Final disposition
 
-No mixed Job reviewed here was identified as a global general-development gate. The mixed routes are scoped to Owner-authenticated diagnostics/failure intake, fixed approved read-only workflows, or separately approved one-shot effects. The 16 Private-only Jobs protect host-local or privileged/sensitive operations and are intentionally retained.
+No mixed Job reviewed here was identified as a global general-development gate. The mixed routes are scoped to Owner-authenticated diagnostics/failure intake, fixed approved read-only workflows, or separately approved one-shot effects. The 15 Private-only Jobs protect host-local or privileged/sensitive operations and are intentionally retained.
 
 ## F. Current Main re-audit — 2026-12-01
 
@@ -121,10 +121,10 @@ Exact current Main baseline: `f92d61fc6cb04b95218cd20d8636eef10237316e`.
 - Public-only guard Jobs: **32**; Jobs without either Private predicate: **21**.
 - Total Jobs without `repository.private == true`: **53**.
 - Self-hosted Jobs: **55**.
-- Jobs with `repository.private == true`: **51**, of which **35 Mixed** and **16 Private-only**.
+- Jobs with `repository.private == true`: **51**, of which **36 Mixed** and **15 Private-only**.
 - Private predicate occurrences: **55** across **39** workflow files.
 - Mixed Jobs: **34 self-hosted Windows jobs** and **1 GitHub-hosted Ubuntu job**.
-- All 35 Mixed Job blocks contain both the Private and Public branches. The 33 Owner-origin Public branches contain the fixed repository/Owner numeric identity and immutable Owner actor identity. The two special Public branches are not Owner-identity omissions:
+- All 36 Mixed Job blocks contain both the Private and Public branches. The 33 Owner-origin Public branches contain the fixed repository/Owner numeric identity and immutable Owner actor identity. The two special Public branches are not Owner-identity omissions:
   - `ci-approved-writer-b-once.yml / verify-native-receiver`: GitHub Actions Bot sender ID 41898282, Bot type/login, explicit Public and execution opt-ins, fixed B effect, exact source/request/manifest and one-shot checks. `native-receiver-observe.mjs` itself remains non-authorizing; the native executor separately runs preflight before execute.
   - `ci-failure-issue-intake.yml / record-verified-failure`: GitHub-hosted Ubuntu; the public route is a metadata-only CI failure observer. `scripts/ci-failure-issue.mjs` restricts source workflow names/paths and verifies the immutable Run/Attempt identity and Bot provenance before creating an incident. Its Public path now checks numeric Owner IDs on both base and head repository objects in the exact-attempt API readback; the Native Writer B Bot path also rechecks Bot ID/login and `main` against that readback (PR #5008).
 - No Mixed Job uses `pull_request` or `pull_request_target` as its workflow event. Issue, issue-comment, Owner dispatch, schedule and fixed workflow_run routes remain distinct; the called validator is still part of admission.
@@ -172,7 +172,7 @@ A dedicated Hosted regression now enumerates the current Mixed Job blocks and ve
 
 ## WP-02 evidence refresh — latest Main `f92d61fc6cb04b95218cd20d8636eef10237316e`
 
-This refresh advances the semantic-audit pointer from `1739ed98a08e678be0d643a3c6ce7483fc0e611c` to current Main after four additional commits. Those intervening commits added operating-process inventory source/evidence only; the Mixed workflow/Job membership is unchanged. The 35-row Mixed disposition table, 35-entry workflow-to-entrypoint/test trace fixture, and 82-workflow / 104-Job source inventory remain the acceptance set; the source test requires exact row parity and one trace per current Mixed Job.
+This refresh advances the semantic-audit pointer from `1739ed98a08e678be0d643a3c6ce7483fc0e611c` to current Main after four additional commits. Those intervening commits added operating-process inventory source/evidence only; the Mixed workflow/Job membership is unchanged. The 36-row Mixed disposition table, 36-entry workflow-to-entrypoint/test trace fixture, and 82-workflow / 104-Job source inventory remain the acceptance set; the source test requires exact row parity and one trace per current Mixed Job.
 
 The post-baseline provenance changes affecting the Mixed admission/effect paths were separately cross-reviewed and recorded in issue #4654:
 - PR #5022: Public PC Failure, Native Writer B and Writer B failure observers gained stronger exact-run/base/head repository and actor/branch/attempt readback.
