@@ -11,6 +11,13 @@ export async function processIndependentCasReadOnly({repository,issues,readerVer
  try{trusted=verifyTrustedPath()===true;}catch{}
  if(!trusted)return {status:'BLOCKED',code:'RECEIPT_TRUST_CHANGED_BEFORE_CLAIM',executionAuthorized:false};
  const claim=claimIndependentCasReceipt({directory:receiptDirectory,trustedRoot,request,issueNumber,at});
+ // Reconciled terminal receipts are not new observations. Surface their
+ // original outcome to batch status and publisher without re-executing.
+ if(claim.status==='EXISTING'&&claim.receipt&&
+    ['PASS','UNKNOWN','BLOCKED'].includes(claim.receipt.status))
+  return {status:claim.receipt.status,code:claim.receipt.code,
+   issueNumber,requestId:request.requestId,receipt:claim.receipt,
+   replayed:true,executionAuthorized:false};
  if(claim.status!=='CLAIMED')return claim;
  let result;
  try{
