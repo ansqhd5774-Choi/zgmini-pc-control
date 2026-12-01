@@ -102,7 +102,7 @@ export async function runDiagnosticLifecycle(runId,api){
 }
 // Exact, one-shot process inventory receipt reconciliation. No issue is closed
 // for maintenance health or partial/unknown state, even when a parent says PASS.
-export async function runProcessInventoryLifecycle(runId,api){
+export async function runProcessInventoryLifecycle(runId,api,{expectedIssueNumber=null,apply=true}={}){
  const run=await api('actions/runs/'+runId);
  const workflow=await api('actions/workflows/pc-process-inventory-readonly.yml');
  if(run.workflow_id!==workflow.id||run.event!=='issues'||run.head_branch!=='main'||
@@ -133,6 +133,9 @@ export async function runProcessInventoryLifecycle(runId,api){
   try{jsonText=await read('json');txtText=await read('txt');result=JSON.parse(jsonText);}
   catch{results.push({closed:false,reason:'VERIFIED_RESULT_PAIR_NOT_AVAILABLE'});continue;}
   if(!Number.isSafeInteger(result.issueNumber)||result.issueNumber<1)continue;
+  if(expectedIssueNumber!==null&&result.issueNumber!==expectedIssueNumber){
+   results.push({closed:false,reason:'HISTORICAL_ISSUE_MISMATCH'});continue;
+  }
   const issue=await api('issues/'+result.issueNumber);
   const comments=[];
   let complete=false;
@@ -161,6 +164,10 @@ export async function runProcessInventoryLifecycle(runId,api){
      current.body!==issue.body||current.user?.id!==OWNER||current.pull_request){
    results.push({issueNumber:issue.number,closed:false,reason:'OBJECTIVE_CHANGED'});continue;
   }
+  if(!apply){
+   results.push({issueNumber:issue.number,closed:false,eligible:true,
+    reason:'EXACT_HISTORICAL_RECEIPT_ELIGIBLE_DRY_RUN'});continue;
+  }
   try{await api('issues/'+issue.number,'PATCH',{state:'closed',state_reason:'completed'});}
   catch{ /* uncertain mutation: reconcile one read, never repeat */ }
   const after=await api('issues/'+issue.number);
@@ -168,6 +175,38 @@ export async function runProcessInventoryLifecycle(runId,api){
    reason:after.state==='closed'?'EXACT_READONLY_CADENCE_COMPLETED':'CLOSE_RESULT_UNKNOWN_NO_RETRY'});
  }
  return {results};
+}
+// Reconcile exactly one historical, Owner-origin A receipt. The sole input is a
+// preexisting Issue number. Never resend the original PC request or replay a run.
+export async function backfillProcessInventoryLifecycle(issueNumber,api,{apply=false}={}){
+ if(!Number.isSafeInteger(issueNumber)||issueNumber<1)return {closed:false,reason:'INVALID_ISSUE_NUMBER'};
+ const issue=await api('issues/'+issueNumber);
+ if(issue.number!==issueNumber||issue.state!=='open'||
+    issue.title!=='pc-process-inventory-readonly'||issue.user?.id!==OWNER||
+    issue.pull_request)return {closed:false,reason:'ISSUE_OUTSIDE_SCOPE'};
+ let request;try{request=JSON.parse(issue.body);}catch{return {closed:false,reason:'REQUEST_INVALID'};}
+ if(request?.schema!=='ZGMINI_PC_PROCESS_INVENTORY_REQUEST_V1'||
+    request.operation!=='process-inventory-readonly'||
+    request.role!=='operating'||request.probe!=='w06-cnn-task-cadence-readonly'||
+    typeof request.requestId!=='string'||!request.requestId)
+  return {closed:false,reason:'OBJECTIVE_NOT_APPROVED'};
+ const ids=new Set(),marker=/^<!-- zgmini-pc-process:([0-9]{1,20}):operating -->\\n/;
+ let exhausted=false;
+ for(let page=1;page<=20;page++){
+  const batch=await api('issues/'+issueNumber+'/comments?per_page=100&page='+page);
+  if(!Array.isArray(batch))return {closed:false,reason:'COMMENT_PAGE_UNVERIFIED'};
+  for(const comment of batch){
+   const hit=comment.user?.id===41898282&&comment.user.login==='github-actions[bot]'&&
+      typeof comment.body==='string'?comment.body.match(marker):null;
+   if(hit)ids.add(hit[1]);
+  }
+  if(batch.length<100){exhausted=true;break;}
+ }
+ if(!exhausted)return {closed:false,reason:'COMMENT_HISTORY_INCOMPLETE'};
+ if(ids.size!==1)return {closed:false,reason:ids.size?'AMBIGUOUS_HISTORICAL_RUN':'HISTORICAL_BOT_RECEIPT_MISSING'};
+ const [runId]=ids;
+ const outcome=await runProcessInventoryLifecycle(runId,api,{expectedIssueNumber:issueNumber,apply});
+ return {...outcome,issueNumber,runId,mode:apply?'EXACT_BACKFILL_APPLY':'DRY_RUN'};
 }
 function client(){
  const token=process.env.GITHUB_TOKEN;
@@ -197,7 +236,15 @@ export async function main(){
  }else{
   const event=JSON.parse(fs.readFileSync(process.env.GITHUB_EVENT_PATH,'utf8'));
   if(!fixedRepo(event.repository))throw Error('REPOSITORY_IDENTITY');
-  if(process.env.GITHUB_EVENT_NAME==='workflow_run')result=event.workflow_run?.name==='ZGMINI Operating PC Process Inventory Readonly'?await runProcessInventoryLifecycle(event.workflow_run.id,api):await runDiagnosticLifecycle(event.workflow_run.id,api);
+  if(process.env.GITHUB_EVENT_NAME==='workflow_dispatch'){
+   const raw=event.inputs?.issue_number;
+   if(event.sender?.id!==OWNER||process.env.GITHUB_REF!=='refs/heads/main'||
+      typeof raw!=='string'||!/^[1-9][0-9]{0,7}$/.test(raw))
+    throw Error('BACKFILL_DISPATCH_IDENTITY_INVALID');
+   result=await backfillProcessInventoryLifecycle(Number(raw),api,{
+    apply:event.inputs?.apply==='true'
+   });
+  }else if(process.env.GITHUB_EVENT_NAME==='workflow_run')result=event.workflow_run?.name==='ZGMINI Operating PC Process Inventory Readonly'?await runProcessInventoryLifecycle(event.workflow_run.id,api):await runDiagnosticLifecycle(event.workflow_run.id,api);
   else if(event.sender?.id===OWNER&&event.pull_request)result=await maintainPullRequest(event.pull_request.number,api,{apply:false});
   else result={action:'NONE',reason:'OUTSIDE_OWNER_EVENT'};
  }
