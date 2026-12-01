@@ -19,7 +19,7 @@ import {safeRuntimeSignals} from '../tools/automation-status.mjs';
 import {inspectCiControllerBReceiverReadOnly,inspectCiControllerBPolicyCasReadonly} from '../tools/pc-process-inventory-readonly.mjs';
 import assert from 'node:assert/strict';
 import {classifyInstalledReconciliationProof,main as maintenanceRecoveryMain} from '../tools/maintenance-recovery.mjs';
-import {authenticateProcess,collect,sanitizeProbe,sanitizeMaintenanceStatus,project2960MaintenanceStatus,project3409MaintenanceStatus,compact3409ProcessResult,projectEr1PostcheckLinkReadonly,assess3409OriginalLeaseLineage,project3516MaintenanceStatus,compact3516ProcessResult,assess3516OriginalLeaseLineage,project4938MaintenanceStatus,compact4938ProcessResult,assess4938OriginalLeaseLineage,project3409PauseWindows,compare2960ProtectedBaseline,classify2960ProtectionDifference,assess2960OriginalLeaseLineage,compact2960ProcessResult,projectD05WriterCheckpoint,compactD05WriterResult,inspectD05PrivateFinalReceiptReadonly,classify996LeaseCorrelation,inspect996LeaseCorrelation,classify1501LeaseCorrelation,inspect1501LeaseCorrelation,classify1501RecoveryCheckpoint,classify1841RecoveryCheckpoint,summarize2094StageStatus,inspect2094StageReadonly,project2505RecoveryReadonly,inspect2505RecoveryReadonly,inspect2505RecoveryByteProof,collect2505HistoricalRecoveryReadonly,project2505WriterSourceOnlyDelta,inspect1841LeaseCorrelation,inspectW052821RecoveryCasReadonly,inspectW052821CheckoutReadonly,classifyW052821OwnerPidChronology,sanitizeW05OperatorTopologyProbe,collectW05OperatorTopology,w05OperatorTopologyText,projectObservedProviderHosts,classify1501BacklogBytes,inspect1501BacklogReadonly,sanitizeRuntimeSignals,sanitizeDedicatedRunnerEvidence,projectTargetEndpointStatus,serializeProcessResult,toText,projectMaintenanceReceiverReadonly,SCHEMA,TITLE,ROLE_OPERATION}
+import {authenticateProcess,collect,sanitizeProbe,sanitizeMaintenanceStatus,project2960MaintenanceStatus,project3409MaintenanceStatus,compact3409ProcessResult,projectEr1PostcheckLinkReadonly,assess3409OriginalLeaseLineage,project3516MaintenanceStatus,compact3516ProcessResult,assess3516OriginalLeaseLineage,project4938MaintenanceStatus,compact4938ProcessResult,assess4938OriginalLeaseLineage,project3409PauseWindows,compare2960ProtectedBaseline,classify2960ProtectionDifference,assess2960OriginalLeaseLineage,compact2960ProcessResult,projectD05WriterCheckpoint,compactD05WriterResult,inspectD05PrivateFinalReceiptReadonly,classify996LeaseCorrelation,inspect996LeaseCorrelation,classify1501LeaseCorrelation,inspect1501LeaseCorrelation,classify1501RecoveryCheckpoint,classify1841RecoveryCheckpoint,summarize2094StageStatus,inspect2094StageReadonly,collect2094HistoricalStageReadonly,project2505RecoveryReadonly,inspect2505RecoveryReadonly,inspect2505RecoveryByteProof,collect2505HistoricalRecoveryReadonly,project2505WriterSourceOnlyDelta,inspect1841LeaseCorrelation,inspectW052821RecoveryCasReadonly,inspectW052821CheckoutReadonly,classifyW052821OwnerPidChronology,sanitizeW05OperatorTopologyProbe,collectW05OperatorTopology,w05OperatorTopologyText,projectObservedProviderHosts,classify1501BacklogBytes,inspect1501BacklogReadonly,sanitizeRuntimeSignals,sanitizeDedicatedRunnerEvidence,projectTargetEndpointStatus,serializeProcessResult,toText,projectMaintenanceReceiverReadonly,SCHEMA,TITLE,ROLE_OPERATION}
  from '../tools/pc-process-inventory-readonly.mjs';
 import {inspect3160RecoveryCasReadonly} from '../tools/pc-process-inventory-readonly.mjs';
 import {inspect3160RollbackPreflightReadonly} from '../tools/pc-process-inventory-readonly.mjs';
@@ -707,6 +707,17 @@ test('fixed 1501 operation never follows user-controlled path or mutates files',
  assert.equal(q.operationalWrites,0);
  assert.equal(Object.hasOwn(q,'ledger996Matched'),false);
 });
+test('1501 backlog reuses already-observed lease correlation instead of rereading it',()=>{
+ let correlationCalls=0,reads=0;
+ const result=inspect1501BacklogReadonly({
+  correlation:()=>{correlationCalls++;return {status:'STATE_UNKNOWN'};},
+  correlationResult:{status:'STATE_UNKNOWN'},
+  stat:()=>{reads++;throw Error('should not stat without a correlated owner');},
+  read:()=>{reads++;throw Error('should not read without a correlated owner');}
+ });
+ assert.equal(result.code,'C1501_BACKLOG_OWNER_UNVERIFIED');
+ assert.equal(correlationCalls,0);assert.equal(reads,0);
+});
 test('1501 recovery checkpoint preserves phase and PID existence without claiming safe release',()=>{
  const x=pinned996();
  x.first.ledger=Buffer.from(JSON.stringify({
@@ -1148,6 +1159,16 @@ function stage2094Fixture(){
    lease:{directory:'ABSENT',ownerFile:'ABSENT',recoveryMarker:'ABSENT',
     ownerMarkerMatch:null,privateOwner:'NO_EXPORT'}}};
 }
+test('C2094 historical stage evidence is collected only through explicit collector',()=>{
+ let calls=0;
+ const observed={status:'READ_ONLY_OBSERVED',code:'C2094_PINNED_ARTIFACTS_OBSERVED'};
+ const result=collect2094HistoricalStageReadonly(()=>{calls++;return observed;});
+ assert.equal(calls,1);assert.equal(result.status,'PASS');
+ assert.equal(result.c2094StageEvidence,observed);
+ assert.equal(result.operationalWrites,0);assert.equal(result.providerCalls,0);assert.equal(result.d1Writes,0);
+ const unknown=collect2094HistoricalStageReadonly(()=>({status:'STATE_UNKNOWN',code:'UNKNOWN'}));
+ assert.equal(unknown.status,'STATE_UNKNOWN');
+});
 test('C2094 fixed A scope reports actual stage metadata but NEVER approves recovery',()=>{
  const j=stage2094Fixture(),r=summarize2094StageStatus(j);
  assert.equal(r.status,'READ_ONLY_OBSERVED');
