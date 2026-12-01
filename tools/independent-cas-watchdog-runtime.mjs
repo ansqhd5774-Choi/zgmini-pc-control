@@ -213,10 +213,10 @@ export async function pollIndependentCasReadOnly({installed,isAlive,run=execFile
    // Terminal receipts are the durable delivery source: an existing receipt
    // can be published again without executing the observer again.
    if(!entry.receipt||entry.receipt.status==='RUNNING')continue;
-   if(!['writer-install-preimage-readonly','writer-bundle-refresh-preimage-readonly'].includes(
-     admission.issues.find(x=>x.number===entry.issueNumber)?.body
-       ? (()=>{try{return JSON.parse(admission.issues.find(x=>x.number===entry.issueNumber).body).operation;}catch{return null;}})()
-       : null))continue;
+   const issue=admission.issues.find(x=>x.number===entry.issueNumber);
+   let operation;
+   try{operation=JSON.parse(issue?.body??'').operation;}catch{continue;}
+   if(!['writer-install-preimage-readonly','writer-bundle-refresh-preimage-readonly'].includes(operation))continue;
    const publication=publishIndependentWriterReceipt(entry,{run});
    publications.push({issueNumber:entry.issueNumber,status:publication});
   }
