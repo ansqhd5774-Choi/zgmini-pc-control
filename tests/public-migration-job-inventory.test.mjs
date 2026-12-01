@@ -830,3 +830,35 @@ test('CNN Sidecar B keeps private exact-source preflight and one-file CAS on two
  for(const forbidden of ['workflow_dispatch:','pull_request:','schedule:','github.event.repository.private == false'])
    assert.ok(!yml.includes(forbidden),'Private one-shot trigger widened: '+forbidden);
 });
+
+test('Employment R6 exact private one-shot B retains Owner admission and immutable Node24 control checkout',()=>{
+ const yml=read('pc-employment-r6-registered-data-once.yml');
+ assert.equal(yml.split('actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1').length-1,1);
+ assert.ok(!yml.includes('actions/checkout@11d5960a326750d5838078e36cf38b85af677262'));
+ for(const required of [
+   'types: [opened]',
+   'contents: write',
+   'issues: write',
+   "github.repository == 'ansqhd5774-Choi/zgmini-pc-control'",
+   "github.event.action == 'opened'",
+   "github.event.repository.private == true",
+   "github.actor == 'ansqhd5774-Choi'",
+   "github.event.sender.login == 'ansqhd5774-Choi'",
+   "github.event.issue.user.login == 'ansqhd5774-Choi'",
+   "github.event.issue.title == 'pc-employment-r6-registered-data-once'",
+   "contains(github.event.issue.labels.*.name, 'pc-writer-b-install')",
+   'github.run_attempt == 1',
+   'group: zgmini-writer-source-b-one-at-a-time',
+   'queue: max',
+   'cancel-in-progress: false',
+   'runs-on: [self-hosted, Windows, X64, zgmini-pc-control]',
+   'ref: ${{ github.sha }}',
+   'persist-credentials: false',
+   "if: steps.control.outcome == 'success'",
+   'r6-registered-data-b\\operation.mjs',
+   'r6-registered-data-b\\report.mjs',
+   'R6_B_EFFECT_OUTCOME: ${{ steps.effect.outcome }}'
+ ]) assert.ok(yml.includes(required),'Employment R6 one-shot/receipt contract missing: '+required);
+ for(const forbidden of ['workflow_dispatch:', 'pull_request:', 'schedule:', 'github.event.repository.private == false'])
+   assert.ok(!yml.includes(forbidden),'Employment R6 private-only job trigger widened: '+forbidden);
+});
