@@ -588,14 +588,14 @@ test('Native Writer B semantic review preserves approval/readiness separation', 
 test('inventory documentation summary matches the current Main 82/104 admission counts', () => {
   const inventory = fs.readFileSync(new URL('../docs/operations/DEVELOPMENT_ADMISSION_JOB_INVENTORY.md', import.meta.url), 'utf8');
   const semantic = fs.readFileSync(new URL('../docs/operations/DEVELOPMENT_ADMISSION_SEMANTIC_REVIEW.md', import.meta.url), 'utf8');
-  assert.ok(inventory.includes('Audited Main commit: `288347e5246339ec1e42d9a9884b1c475ea483d1`'));
+  assert.ok(inventory.includes('Audited Main commit: `f92d61fc6cb04b95218cd20d8636eef10237316e`'));
   assert.ok(inventory.includes('104 Job rows across all 82 current workflow files'));
   assert.ok(inventory.includes('| No `repository.private` predicate | 21 |'));
   assert.ok(inventory.includes('| Public guard | 32 |'));
   assert.ok(inventory.includes('| **Total** | **104** |'));
   assert.ok(inventory.includes('104 rows are listed.'));
   assert.ok(inventory.includes('Jobs with no `repository.private == true` predicate: **53**'));
-  assert.ok(semantic.includes('Exact current Main baseline: `288347e5246339ec1e42d9a9884b1c475ea483d1`'));
+  assert.ok(semantic.includes('Exact current Main baseline: `f92d61fc6cb04b95218cd20d8636eef10237316e`'));
   assert.ok(semantic.includes('Public-only guard Jobs: **32**; Jobs without either Private predicate: **21**'));
   assert.ok(semantic.includes('Total Jobs without `repository.private == true`: **53**'));
   assert.ok(semantic.includes('Self-hosted Jobs: **55**'));

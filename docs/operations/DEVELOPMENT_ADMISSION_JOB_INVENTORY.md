@@ -1,7 +1,7 @@
 # Public Migration / Development Admission Job Inventory
 
 Audit date: 2026-12-01 KST  
-Audited Main commit: `288347e5246339ec1e42d9a9884b1c475ea483d1`
+Audited Main commit: `f92d61fc6cb04b95218cd20d8636eef10237316e`
 Repository: Public; default branch: `main`
 
 > Counts and generated rows are an advisory source snapshot. New hosted source CI is not blocked by an old count or missing Markdown row. Regenerate with `node tools/development-job-inventory.mjs --write`; operating effects retain their explicit identity and approval contracts.
@@ -206,7 +206,7 @@ The Public Owner read-only Source A path for Inflation19 was restored by PR #489
 
 ## Current Main reconciliation — 2026-12-01
 
-Baseline: `288347e5246339ec1e42d9a9884b1c475ea483d1`.
+Baseline: `f92d61fc6cb04b95218cd20d8636eef10237316e`.
 
 #4890 moved `pc-inflation19-writer-source-a.yml / read-only-source-identity` from Private-only to mixed Public/Private. Its Public Owner branch is mirrored by `infl19-writer-source-a-public-owner-source-ci.yml / source-contract`.
 
