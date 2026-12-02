@@ -21,17 +21,90 @@ const read = file => readFileSync(
   new URL('../.github/workflows/'+file,import.meta.url),'utf8'
 ).replace(/\r\n/g,'\n');
 
+// Read only direct keys of the existing block-style YAML; do not infer policy from declaration order.
+function directFields(source, indent) {
+  const fields = new Map();
+  let key;
+  for (const line of source.split('\n')) {
+    if (!line.trim() || /^\s*#/.test(line)) continue;
+    const depth = line.match(/^ */)[0].length;
+    if (depth < indent) continue;
+    if (depth === indent) {
+      const entry = line.trimStart().match(/^([A-Za-z0-9_-]+):(?:[ \t]*(.*))$/);
+      assert.ok(entry, 'expected block mapping at depth '+indent);
+      key = entry[1];
+      assert.ok(!fields.has(key), 'duplicate mapping key '+key);
+      fields.set(key, entry[2]);
+    } else if (key !== undefined) {
+      fields.set(key, fields.get(key)+'\n'+line);
+    }
+  }
+  return fields;
+}
+
+function jobFields(yaml, job) {
+  const root = directFields(yaml, 0);
+  assert.ok(!root.has('concurrency'),
+    'workflow-level queue would include events whose jobs are skipped');
+  const jobs = directFields(root.get('jobs') ?? '', 2);
+  assert.ok(jobs.has(job), 'missing job '+job);
+  return directFields(jobs.get(job), 4);
+}
+
+function assertJobQueue(yaml, job, group) {
+  const fields = jobFields(yaml, job);
+  const queue = directFields(fields.get('concurrency') ?? '', 6);
+  assert.equal(queue.get('group'), group);
+  assert.equal(queue.get('cancel-in-progress'), 'false');
+  assert.equal(queue.get('queue'), 'max');
+  const condition = fields.get('if') ?? '';
+  for (const marker of [
+    "github.repository ==",
+    "github.event.repository.private == false",
+    "github.event.repository.id == 1442936296",
+    "github.event.repository.owner.id == 327938088",
+    "ZGMINI_AGENT_HANDOFF_ENABLED"
+  ]) assert.ok(condition.includes(marker), 'job condition missing '+marker);
+  assert.equal(fields.get('runs-on'), '[self-hosted, Windows, X64, zgmini-pc-control]');
+  const permissions = directFields(fields.get('permissions') ?? '', 6);
+  const expected = job === 'authenticated-readonly-board'
+    ? [['contents','read'],['issues','read'],['pull-requests','read']]
+    : [['actions','read'],['contents','read'],['issues','write']];
+  assert.deepEqual([...permissions].sort(), expected);
+}
+
+function reorderedJobQueue(yaml) {
+  const blocks = yaml.match(/(^    concurrency:\n(?:^      .*\n)+)(^    if:[^\n]*\n(?:^      .*\n)+)/m);
+  assert.ok(blocks, 'fixture requires original adjacent blocks');
+  const lines = blocks[1].trimEnd().split('\n');
+  const reversed = [lines[0], ...lines.slice(1).reverse()].join('\n')+'\n';
+  return yaml.replace(blocks[0], blocks[2]+reversed);
+}
+
+function checkQueueRegression(yaml, job, group) {
+  assertJobQueue(yaml, job, group);
+  assertJobQueue(reorderedJobQueue(yaml), job, group);
+  const bad = [
+    yaml.replace('  '+job+':', '  wrong-job:'),
+    yaml.replace('group: '+group, 'group: wrong-group'),
+    yaml.replace('cancel-in-progress: false', 'cancel-in-progress: true'),
+    yaml.replace('queue: max', 'queue: single'),
+    yaml.replace('queue: max', 'queue: max\n      queue: single'),
+    yaml.replace('    concurrency:\n', '    env:\n'),
+    yaml.replace(/^    if:[^\n]*\n(?:^      .*\n)+/m, '    if: false\n'),
+    yaml.replace('      contents: read', '      contents: write'),
+    yaml.replace(/^jobs:/m, 'concurrency: global-queue\njobs:')
+  ];
+  for (const invalid of bad) {
+    assert.ok(invalid !== yaml, 'negative fixture must change source');
+    assert.throws(()=>assertJobQueue(invalid, job, group));
+  }
+}
+
 for(const {file,job,group,cron} of workflows){
   test(file+' gates and queues only its actual job',()=>{
     const yaml=read(file);
-    const section='jobs:\n  '+job+':\n    concurrency:\n'+
-      '      group: '+group+'\n'+
-      '      cancel-in-progress: false\n'+
-      '      queue: max\n'+
-      '    if:';
-    assert.ok(yaml.includes(section),'job-level queue must precede validated if');
-    assert.doesNotMatch(yaml,/^concurrency:\s*$/m,
-      'workflow-level queue would include events whose jobs are skipped');
+    checkQueueRegression(yaml, job, group);
     assert.equal((yaml.match(/^      queue: max$/gm)||[]).length,1);
     assert.match(yaml,/runs-on: \[self-hosted, Windows, X64, zgmini-pc-control\]/);
     assert.match(yaml,/ZGMINI_AGENT_HANDOFF_ENABLED/);
@@ -52,8 +125,8 @@ test('source pushes cannot start redundant diagnostics while owner and 15-minute
 });
 
 test('Proactive, Deep Diagnostics and Queue Board use independent groups',()=>{
-  const names=workflows.slice(0,3).map(({file})=>
-    read(file).match(/^      group: (.+)$/m)?.[1]);
+  const names=workflows.map(({file,job})=>
+    directFields(jobFields(read(file),job).get('concurrency') ?? '',6).get('group'));
   assert.deepEqual(names,['zgmini-proactive-diagnostics-ledger',
     'zgmini-deep-diagnostics-incidents','zgmini-handoff-control-board']);
   assert.equal(workflows[2].group,'zgmini-handoff-control-board');
