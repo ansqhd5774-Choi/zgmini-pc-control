@@ -6,7 +6,7 @@ import {assessPriority,sortAdvisoryQueue,hoursSince} from '../agent-handoff/queu
 import {selectionReceipt,orderedPendingIssues,HANDOFF_REPOSITORY,HANDOFF_BOT,HANDOFF_OWNER} from '../agent-handoff/queue-selector.mjs';
 import {WORK_SCHEMA,workReceipt} from '../agent-handoff/work-progress-contract.mjs';
 import {evaluateQueueItem,compileQueueBoard,renderBoardMarkdown,ownerExecutionPlan} from '../agent-handoff/queue-board.mjs';
-import {validateBoardEvent,collectBoard,BOARD_CRON,pages,mapBounded} from '../agent-handoff/queue-board-runner.mjs';
+import {validateBoardEvent,validateFailureIntakeFollowup,collectBoard,BOARD_CRON,pages,mapBounded} from '../agent-handoff/queue-board-runner.mjs';
 
 const now=Date.parse('2026-11-16T12:30:00Z');
 const url=n=>'https://api.github.com/repos/'+HANDOFF_REPOSITORY+'/issues/'+n;
@@ -563,6 +563,14 @@ test('Public failure-intake Board follow-up pins exact source workflow, actor an
   {head_repository:{...run.head_repository,owner:{id:1,login:HANDOFF_OWNER}}},
   {head_branch:'feature'}
  ]) assert.throws(()=>validateBoardEvent({...event,workflow_run:{...run,...change}},env));
+ // The same predicate is called by both selector and board follow-ups.
+ for(const job of ['verify-and-select-after-failure-intake','authenticated-readonly-board-after-selection']){
+  const e={...env,GITHUB_JOB:job};
+  for(const name of ['ZGMINI PC Job','ZGMINI PC Job issue #5450','ZGMINI PC Job issue #9007199254740991'])
+   assert.doesNotThrow(()=>validateFailureIntakeFollowup({...event,workflow_run:{...run,name}},e,job));
+  for(const change of [{name:'ZGMINI PC Job issue #0'},{name:'ZGMINI PC Job issue #01'},{name:'ZGMINI PC Job issue #9007199254740992'},{name:'ZGMINI PC Job issue #1\n'},{name:'other'},{name:'ZGMINI PC Job issue #5450',workflow_id:1},{name:'ZGMINI PC Job issue #5450',actor:{login:HANDOFF_OWNER,id:1}},{name:'ZGMINI PC Job issue #5450',run_attempt:0},{name:'ZGMINI PC Job issue #5450',head_repository:{...run.head_repository,id:1}}])
+   assert.throws(()=>validateFailureIntakeFollowup({...event,workflow_run:{...run,...change}},e,job));
+ }
  assert.throws(()=>validateBoardEvent(event,{...env,GITHUB_ACTOR_ID:'1'}),/PUBLIC_OWNER_ACTOR_STOP/);
 });
 

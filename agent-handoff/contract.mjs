@@ -9,6 +9,16 @@ export function isAllowedHandoffRepository(repository){
   return repository.private===false&&repository.id===1442936296&&
     repository.owner?.id===327938088&&repository.owner?.login==='ansqhd5774-Choi';
 }
+// GitHub may expose the configured per-issue run-name rather than the
+// workflow's static name. This display value is never an Issue selector;
+// authenticated Run/attempt/seat receipts below remain the origin proof.
+export function isPcJobRunName(name) {
+  if (name === 'ZGMINI PC Job') return true;
+  if (typeof name !== 'string') return false;
+  const match = /^ZGMINI PC Job issue #([1-9][0-9]{0,15})$/.exec(name);
+  return Boolean(match && match[0] === name && Number.isSafeInteger(Number(match[1])) && Number(match[1]) > 0);
+}
+
 export function isPublicOwnerIssue(issue){
   return issue?.user?.login==='ansqhd5774-Choi'&&issue.user.id===327938088;
 }
