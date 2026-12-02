@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {SINGLE_PC_WRITER as F,authorizeSinglePcWriterOwner,assertAuthenticatedWriterBIssue,authorizeWriterBIssue} from './contract.mjs';
-import {validateLocalSinglePcContext} from './single-pc-owner-once.mjs';
+import {validateLocalSinglePcContext,validateScopedPreparationIssue} from './single-pc-owner-once.mjs';
 const repo='ansqhd5774-Choi/zgmini-pc-control',owner='ansqhd5774-Choi';
 function fixture(){
  return {repository:{id:F.repositoryId,full_name:repo,private:false,owner:{id:F.ownerId}},
@@ -41,4 +41,18 @@ test('local route rejects Runner execution, different host and non-Windows befor
   {platform:'win32',hostname:'PC',env:{RUNNER_NAME:'zgmini-pc-06'}},{platform:'win32',hostname:'PC',env:{GITHUB_ACTIONS:'true'}}]){
   assert.throws(()=>validateLocalSinglePcContext(x),/WRITER_B_SINGLE_PC_LOCAL_OPERATOR_STOP/);
  }
+});
+
+test('read-only preparation accepts only exact closed Owner A request, never a B issue',()=>{
+ const x=fixture(),body={schema:'ZGMINI_PC_JOB_V1',requestId:'pc-fixture-preimage-20261203',
+  chatId:'chat-fixture',operation:'writer-install-preimage-readonly',sourceRepository:'ansqhd5774-Choi/zgmini',
+  sourceBranch:'main',sourceSha:'a'.repeat(40),preimageManifestPath:'approvals/writer-preimage/fixture-writer.json',
+  preimageManifestSha256:'b'.repeat(64)};
+ const issue={...x.issue,number:5437,title:'pc-job',state:'closed',labels:[{name:'pc-job'}],body:JSON.stringify(body)};
+ const a={repository:x.repository,identity:x.identity,issue,number:5437};
+ assert.deepEqual(validateScopedPreparationIssue(a),body);
+ for(const change of [{title:F.title},{state:'open'},{user:{id:1,login:owner}},
+  {body:JSON.stringify({...body,preimageManifestPath:'../../ledger.json'})},
+  {body:JSON.stringify({...body,command:'anything'})}])
+  assert.throws(()=>validateScopedPreparationIssue({...a,issue:{...issue,...change}}),/^Error: WRITER_B_PREPARATION_/);
 });

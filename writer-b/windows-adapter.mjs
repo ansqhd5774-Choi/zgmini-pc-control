@@ -10,11 +10,11 @@ import {spawnSync} from 'node:child_process';
 import {isolatedGitEnvironment} from './git-environment.mjs';
 import {fileURLToPath} from 'node:url';
 import {setTimeout as delay} from 'node:timers/promises';
-import {sha256,approvedCoreDrainWindowMs} from './contract.mjs';
+import {sha256,approvedCoreDrainWindowMs,bindWriterBPreimage,validateWriterBPreparedEffect,validateWriterBPreparationEffect,APPROVAL_SCHEMA,SCOPE,SOURCE_REPO} from './contract.mjs';
 import {materializeApprovedWriterFile} from './insert-only-patch.mjs';
 import {verifyWriterBImportAvailability} from './import-availability.mjs';
 import {approvalPathFromIssue,verifyReadOnlyPreflight} from './preflight.mjs';
-import {performWriterBInstall} from './installer.mjs';
+import {performWriterBInstall,verifyWriterBPreimage,verifyWriterBCandidate} from './installer.mjs';
 import {commitApprovedWriterBOverlay} from './git-stage.mjs';
 import {buildLocalOverlayProvenance,
  writeImmutableLocalProvenance} from './provenance.mjs';
@@ -146,6 +146,109 @@ function approvedRuntimeConsumerHash(file){
  return sha256(fs.readFileSync(file));
 }
 
+function readCandidateSnapshot(m,candidateRoot){
+ const source=m.sourceRoot;
+ const sourceRaw=file=>rawSafe(scoped(source,file),source);
+   const candidateHead=git(candidateRoot,'rev-parse','HEAD');
+   need(candidateHead===m.candidateSourceSha,
+    'WRITER_B_CANDIDATE_HEAD_DRIFT_STOP');
+   const candidateStatus=git(candidateRoot,'status','--porcelain=v1','--untracked-files=all');
+   need(candidateStatus==='',
+    'WRITER_B_CANDIDATE_WORKTREE_DIRTY_STOP');
+   const inputs=new Map(m.files.map(file=>[file.path,
+    rawSafe(scoped(candidateRoot,file.path),candidateRoot)]));
+   const hashes=Object.fromEntries([...inputs].map(([name,bytes])=>
+    [name,sha256(bytes)]));
+   // Probe only literal relative imports in exact approved AFTER bytes, not
+   // arbitrary candidate files. Missing dependencies fail before request
+   // claim, backup, Task disable or operational source modifications.
+   const beforeFiles=new Map(m.files.filter(file=>file.change==='M')
+    .map(file=>[file.path,sourceRaw(file.path)]));
+   const after=new Map(m.files.map(file=>[file.path,
+    materializeApprovedWriterFile(file,inputs.get(file.path),
+     Object.hasOwn(file,'insertions')?beforeFiles.get(file.path):null)]));
+   const sourceReal=fs.realpathSync.native(source).toLowerCase()+path.sep;
+   verifyWriterBImportAvailability({afterFiles:after,beforeFiles,existing:relative=>{
+    const file=scoped(source,relative);
+    let stat;
+    try{stat=fs.lstatSync(file);}
+    catch(error){return {available:false,reason:
+     error?.code==='ENOENT'?'NOT_FOUND':'READ_ERROR'};}
+    if(stat.isSymbolicLink())return {available:false,reason:'SYMLINK'};
+    if(!stat.isFile())return {available:false,reason:'NOT_FILE'};
+    if(stat.size<=0||stat.size>2_000_000)
+     return {available:false,reason:'SIZE'};
+    let real;
+    try{real=fs.realpathSync.native(file).toLowerCase();}
+    catch{return {available:false,reason:'READ_ERROR'};}
+    if(!real.startsWith(sourceReal))
+     return {available:false,reason:'OUTSIDE_ROOT'};
+    return true;
+   }});
+   return {sourceSha:m.candidateSourceSha,clean:true,sha256:hashes};
+}
+
+// Read-only preparation in the existing authenticated local Owner environment.
+// No installation authorization is manufactured here; the existing Installer
+// remains the only mutation transaction and requires its own genuine seal.
+export function prepareScopedWriterBManifest({request,ledger,effect,scope,issueNumber,candidateRoot}){
+ validateWriterBPreparationEffect(effect,{request,scope,issueNumber});
+ need(process.platform==='win32'&&os.hostname().toUpperCase()==='PC',
+  'WRITER_B_PREPARATION_HOST_STOP');
+ const source=String.raw`E:\ZGmini\projects\zgmini-earnings-history-pc-release`;
+ const configPath=path.join(WRITER_DATA_ROOT,'config.json'),coreTask='ZGMINI-PC-Local-Core';
+ need(fs.lstatSync(source).isDirectory()&&!fs.lstatSync(source).isSymbolicLink()&&
+  fs.realpathSync.native(source).toLowerCase()===source.toLowerCase(),
+  'WRITER_B_SOURCE_ROOT_REPARSE_STOP');
+ const config=readConfig(configPath),xml=fixedTaskXml(coreTask);
+ const beforeSha256=Object.fromEntries(effect.files.map(f=>{
+  const target=scoped(source,f.path);
+  if(f.change==='M')return [f.path,sha256(rawSafe(target,source))];
+  try{fs.lstatSync(target);}catch(e){if(e.code==='ENOENT')return [f.path,null];throw e;}
+  return [f.path,'EXISTS'];
+ }));
+ const shape={files:effect.files,protectedFiles:effect.protectedPaths.map(p=>({path:p}))};
+ statusSnapshot(source,shape);
+ const observed={sourceRoot:source,head:git(source,'rev-parse','HEAD'),
+  configSource:config.json.source,originalConfigSha256:sha256(config.raw),
+  targetPathsClean:true,beforeSha256};
+ const binding=bindWriterBPreimage({request,ledger,effect,observed});
+ const entrypoints=effect.files.filter(f=>['scripts/pc-writer/run-local.mjs',
+  'scripts/pc-writer/local-cycle.mjs'].includes(f.path.toLowerCase())).map(f=>f.path);
+ const consumers=[];
+ if(entrypoints.length){
+  const result=ledger.report.result;
+  need(result.coreTaskSourceLinked===true&&Array.isArray(result.taskLaunchers)&&
+   result.taskLaunchers.length>0,'WRITER_B_PREPARATION_TASK_TRACE_STOP');
+  for(const item of result.taskLaunchers){
+   if(!/^data\/pc-writer\/(?:[a-z0-9][a-z0-9._-]*\/){0,5}[a-z0-9][a-z0-9._-]*\.(vbs|cmd|mjs|json)$/i.test(item.path))continue;
+   const file=path.join('E:\\ZGmini',...item.path.split('/'));
+   const hash=approvedRuntimeConsumerHash(file);
+   need(hash===item.sha256,'WRITER_B_PREPARATION_LAUNCHER_DRIFT_STOP');
+   consumers.push({id:'observed-launcher-'+consumers.length,
+    kind:/\.(vbs|cmd)$/i.test(file)?'LAUNCHER':'SIDECAR_SOURCE',
+    path:file,sha256:hash,dependsOn:entrypoints});
+  }
+ }
+ const manifest={schema:APPROVAL_SCHEMA,status:'APPROVED_B',scope:SCOPE,
+  sourceRepository:SOURCE_REPO,sourceBranch:effect.sourceBranch,candidateSourceSha:effect.candidateSourceSha,
+  baseHead:binding.baseHead,baseConfigSourceSha:binding.baseConfigSourceSha,sourceRoot:source,
+  configPath,coreTask,files:binding.files.map(f=>({...f})),
+  protectedFiles:effect.protectedPaths.map(p=>({path:p,sha256:sha256(rawSafe(scoped(source,p),source))})),
+  runtimeDependencies:{taskXmlSha256:sha256(xml.raw),consumers},
+  runCount:1,allowProviderCalls:false,allowDbChanges:false,allowD1Writes:false,
+  allowTaskDefinitionChanges:false,allowOtherSourceChanges:false};
+ validateWriterBPreparedEffect(manifest,effect,binding);
+ attestTaskFirstHopLauncher({taskXml:xml.xml,manifest,realpath:fs.realpathSync.native});
+ verifyWriterBPreimage(manifest,{...observed,configPath,coreTask,
+  originalTaskDefinitionSha256:sha256(xml.raw),originalBranch:git(source,'branch','--show-current'),
+  coreTaskEnabled:taskProbe().enabled,
+  protectedSha256:Object.fromEntries(manifest.protectedFiles.map(f=>[f.path,f.sha256])),
+  runtimeConsumerSha256:Object.fromEntries(consumers.map(f=>[f.path,f.sha256]))});
+ verifyWriterBCandidate(manifest,readCandidateSnapshot(manifest,candidateRoot));
+ return manifest;
+}
+
 export function makeWindowsBAdapter(auth,{candidateRoot,controlRoot}){
  const m=auth.manifest;
  const source=m.sourceRoot;
@@ -216,45 +319,7 @@ export function makeWindowsBAdapter(auth,{candidateRoot,controlRoot}){
    };
    return before;
   },
-  async readCandidate(){
-   const candidateHead=git(candidateRoot,'rev-parse','HEAD');
-   need(candidateHead===m.candidateSourceSha,
-    'WRITER_B_CANDIDATE_HEAD_DRIFT_STOP');
-   const candidateStatus=git(candidateRoot,'status','--porcelain=v1','--untracked-files=all');
-   need(candidateStatus==='',
-    'WRITER_B_CANDIDATE_WORKTREE_DIRTY_STOP');
-   const inputs=new Map(m.files.map(file=>[file.path,
-    rawSafe(scoped(candidateRoot,file.path),candidateRoot)]));
-   const hashes=Object.fromEntries([...inputs].map(([name,bytes])=>
-    [name,sha256(bytes)]));
-   // Probe only literal relative imports in exact approved AFTER bytes, not
-   // arbitrary candidate files. Missing dependencies fail before request
-   // claim, backup, Task disable or operational source modifications.
-   const beforeFiles=new Map(m.files.filter(file=>file.change==='M')
-    .map(file=>[file.path,sourceRaw(file.path)]));
-   const after=new Map(m.files.map(file=>[file.path,
-    materializeApprovedWriterFile(file,inputs.get(file.path),
-     Object.hasOwn(file,'insertions')?beforeFiles.get(file.path):null)]));
-   const sourceReal=fs.realpathSync.native(source).toLowerCase()+path.sep;
-   verifyWriterBImportAvailability({afterFiles:after,beforeFiles,existing:relative=>{
-    const file=scoped(source,relative);
-    let stat;
-    try{stat=fs.lstatSync(file);}
-    catch(error){return {available:false,reason:
-     error?.code==='ENOENT'?'NOT_FOUND':'READ_ERROR'};}
-    if(stat.isSymbolicLink())return {available:false,reason:'SYMLINK'};
-    if(!stat.isFile())return {available:false,reason:'NOT_FILE'};
-    if(stat.size<=0||stat.size>2_000_000)
-     return {available:false,reason:'SIZE'};
-    let real;
-    try{real=fs.realpathSync.native(file).toLowerCase();}
-    catch{return {available:false,reason:'READ_ERROR'};}
-    if(!real.startsWith(sourceReal))
-     return {available:false,reason:'OUTSIDE_ROOT'};
-    return true;
-   }});
-   return {sourceSha:m.candidateSourceSha,clean:true,sha256:hashes};
-  },
+  async readCandidate(){return readCandidateSnapshot(m,candidateRoot);},
   async claimRequest(requestId){
    need(requestId===auth.requestId&&fd!==null,'WRITER_B_CLAIM_LOCK_STOP');
    const claim=createInstallJournal({journalRoot:JOURNALS,
