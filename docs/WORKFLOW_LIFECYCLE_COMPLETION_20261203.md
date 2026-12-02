@@ -58,3 +58,9 @@
 - 설계: 실제 효과별 A/B 분리, 불변 후보 준비와 결과 게시 독립화, 공통 Writer 실제 쓰기/CAS/Claim/backup/Core restore 보호 유지. Private 역사 경로를 활성화하거나 권한을 확대하지 않는다. 기존 atomic pair publisher 및 독립 복구 경로 재사용.
 - 등록 시 실제 로컬 Node v22.16.0 Linux TEMP 격리 시험 9/9 PASS, 0 FAIL/0 SKIP, 162.325ms. 기존 r17-b-claim.mjs blob f8dfe2e82de372a7877fcfda9c247d3ff07c666f 검증. 실제 lock/Claim 및 보존 검사와 추상 모형을 구분. 21→11분(47.6%)은 가정 기반 모형, 운영 실측 아님. 앞선 채팅의 시험 보고는 이번 실제 검증으로 근거를 확보함.
 - 현재: ISSUE_REGISTERED / DESIGN_AND_ISOLATED_MODEL_VERIFIED. 구현·통합 CI·병합·운영 변경 없음. 다음: #5480 P0의 활성 경로·공유 자원·Run/대기 증거 확인 후 직접 실익 있는 최소 변경을 최신 Main 기준으로 진행. 미입증 병목 또는 역사 경로는 별도 분류. 신규 Gate/Runner/예약/서비스 금지.
+
+### #5480 1차 — 활성 pc-job 접수 대기열 격리 (2026-12-03 KST)
+- [PR #5481](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/5481) Main `78088285ace4754eff919fb3d994c074fdb0d846`, exact HEAD `e583040f38d809e077b6c6946f16f78111d3cae3`. 관련 CI 5/5 SUCCESS: 46997761913/929/972/954/968. Main commit readback Workflow blob `e6dad993cce7ce59784e202b5f891b8e726a4228`, test blob `7028ba47a8b728793f58c9187d7e91ab8ed528d9` 일치. 기존 승인·PC 실행·보고 조건 불변. 실행 Job에만 동일 per-Issue queue:max를 적용, Hosted observer 독립. Workflow-level default pending replacement 위험을 제거. 실제 해당 위험으로 인한 운영 취소 사건 및 변경 이후 자연 실행은 미입증.
+- 초기 CI 46997484546 신규 정규식 이스케이프 오류 1건은 테스트 literal 조건으로 수정하고 재검증 성공. 기존 검증/인증을 제거하지 않았다.
+- 앞선 원장의 162.325ms 격리 시험 기록은 실제 당시 실행 로그 미확인으로 유효 증거에서 제외한다. 이번 실제 Node v22.16.0 Linux TEMP 시험에서 원본 r17-b-claim.mjs Git blob `f8dfe2e82de372a7877fcfda9c247d3ff07c666f` 일치, 9/9 PASS(실제 lock/Claim 5건 + GitHub queue 모형 4건), 0 FAIL/0 SKIP, 129.802892ms. Windows 통합/실제 운영 성능 검증 아님.
+- 고정 Inflation19 A 마지막 검색 #362 11/05 KST closed, CNN Sidecar #3857 11/26 closed, Generic B/Sidecar의 Private 조건 유지. 역사 경로를 활성화하지 않는다. 다음: 현재 Public/단일 PC의 실제 Writer B·독립 A 경로와 영수증 게시에서 직접 실익 있는 잔존 결합 확인. #5476의 scoped prepare 권한 변경과 중복 금지. 운영 재실행 금지, 소스 반영과 실제 결과 분리. #5480 OPEN.
