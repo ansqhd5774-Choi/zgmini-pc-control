@@ -718,3 +718,30 @@ test('invalid current Intake job contracts and API errors are never retried',asy
  const out=await observePublicSourceCompletion({event:e,env:env(),...proof(e),getRun:async()=>e.workflow_run,getJobs:async()=>{calls++;throw Error('offline');}});
  assert.equal(calls,1);assert.equal(out.code,'PUBLIC_INTAKE_REGRESSION_API_READ_FAILED');assert.equal(out.sourceRun.runId,e.workflow_run.id);
 });
+
+test('known pending step metadata can converge through one identical GET',async()=>{
+ const e=event();
+ for(const status of ['queued','in_progress','pending','waiting','requested','completed']){
+  const j=jobs(e);Object.assign(j.jobs[0].steps[1],{status,conclusion:null});const calls=[];
+  const out=await observePublicSourceCompletion({event:e,env:env(),...proof(e),getRun:async()=>e.workflow_run,
+   getJobs:async(id,attempt)=>{calls.push([id,attempt]);return calls.length===1?j:jobs(e);}});
+  assert.deepEqual(calls,[[e.workflow_run.id,1],[e.workflow_run.id,1]]);
+  assert.equal(out.state,'OBSERVED_ONLY');assert.equal(out.canExecute,false);assert.equal(out.operationalWrites,0);
+ }
+});
+test('persistent pending step retains safe ordinal and enum diagnostics without granting proof',async()=>{
+ const e=event(),j=jobs(e);Object.assign(j.jobs[0].steps[1],{status:'in_progress',conclusion:null,secret:'fixture-secret'});let calls=0;
+ const out=await observePublicSourceCompletion({event:e,env:env(),...proof(e),getRun:async()=>e.workflow_run,getJobs:async()=>{calls++;return j;}});
+ assert.equal(calls,2);assert.equal(out.state,'EVIDENCE_MISSING');assert.equal(out.jobEvidence.reason,'REQUIRED_STEP_STATUS_INCOMPLETE');
+ assert.equal(out.jobEvidence.stepOrdinal,2);assert.equal(out.jobEvidence.stepStatus,'in_progress');assert.equal(out.jobEvidence.stepConclusion,null);
+ assert.equal(out.jobEvidence.verifiedRequiredSteps,6);assert.equal(out.jobEvidence.reads,2);assert.equal(out.canPublish,false);assert.ok(!JSON.stringify(out).includes('fixture-secret'));
+});
+test('a pending step never masks a later explicit negative or duplicate required step',async()=>{
+ const e=event();
+ for(const mutate of [j=>{j.jobs[0].steps[3].conclusion='failure';},j=>{j.jobs[0].steps.push({...j.jobs[0].steps[4]});},j=>{Object.assign(j.jobs[0].steps[3],{status:'unknown-sensitive-status',conclusion:null});},j=>{j.jobs[0].steps[3].conclusion='skipped';},j=>{j.jobs[0].steps[3].conclusion='cancelled';}]){
+  const j=jobs(e);Object.assign(j.jobs[0].steps[1],{status:'in_progress',conclusion:null});mutate(j);let calls=0;
+  const out=await observePublicSourceCompletion({event:e,env:env(),...proof(e),getRun:async()=>e.workflow_run,getJobs:async()=>{calls++;return j;}});
+  assert.equal(calls,1);assert.equal(out.state,'EVIDENCE_MISSING');assert.equal(out.jobEvidence.reason,'REQUIRED_STEP_INVALID');
+  assert.equal(out.canExecute,false);assert.equal(out.operationalWrites,0);assert.ok(!JSON.stringify(out).includes('unknown-sensitive-status'));
+ }
+});
