@@ -1,0 +1,14 @@
+{
+  "schema": "ZGMINI_PC_RESULT_V1",
+  "jobId": "run-46971154184-1-seat-3",
+  "requestId": "pc-95e2331f-7108-4d91-8239-901df70518a4",
+  "operation": "inflation-candidates-runtime-readonly",
+  "seat": 3,
+  "status": "PASS",
+  "code": "PUBLIC_RESULT_CODE_REDACTED",
+  "actualExecutionSha": "2c667d7a4ea2770b481dc99e4e712f49f90f0fa0",
+  "reportTransfer": {
+    "status": "SUMMARY_ONLY",
+    "code": "PUBLIC_REPOSITORY_REDACTED"
+  }
+}
