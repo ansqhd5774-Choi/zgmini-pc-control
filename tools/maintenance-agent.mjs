@@ -381,6 +381,86 @@ export async function prepareWatchdogRefreshRequest(issue,{getJson}={}){
   manifestBlobSha:file.sha,issueNumber:actual.number,executionAuthorized:false});
 }
 
+// Existing isolated handoff method, scoped to the fixed refresh operation.
+// The exact target checkout also pins imports outside the 32-file spec.
+export async function verifyWatchdogRefreshCheckout(prepared,checkout,{
+ gitRun=args=>execFileSync('git',['-c','core.autocrlf=false',...args],{cwd:checkout,
+  windowsHide:true,timeout:20000,maxBuffer:4*1024*1024,env:safeUpdaterEnv()}),
+ loadInstaller=script=>import(pathToFileURL(script).href)
+}={}){
+ const deny=()=>{throw coded('WATCHDOG_REFRESH_ISOLATED_SOURCE_INVALID');};
+ const a=prepared?.admitted,source=a?.sourceSha,main=prepared?.mainSha,id=a?.requestId,bytes=prepared?.manifestBytes;
+ if(!isSha(source)||!isSha(main)||
+  !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(id??'')||
+  !Buffer.isBuffer(bytes)||sha256(bytes)!==a.manifestSha256||
+  a.manifestPath!=='approvals/independent-cas-activations/'+id+'.json'||
+  typeof checkout!=='string'||!path.isAbsolute(checkout))deny();
+ const directory=dir=>{
+  for(let p=dir;;p=path.dirname(p)){
+   const st=fs.lstatSync(p);if(!st.isDirectory()||st.isSymbolicLink())deny();
+   if(path.dirname(p)===p)break;
+  }
+ };
+ const directBytes=rel=>{
+  const file=path.join(checkout,rel);directory(path.dirname(file));
+  const st=fs.lstatSync(file);
+  if(!st.isFile()||st.isSymbolicLink()||st.nlink!==1||st.size<1||st.size>4*1024*1024)deny();
+  return fs.readFileSync(file);
+ };
+ directory(checkout);directory(path.join(checkout,'.git'));
+ const origin=String(gitRun(['remote','get-url','origin'])).trim();
+ if(!['https://github.com/'+CONTROL_REPOSITORY,'https://github.com/'+CONTROL_REPOSITORY+'.git'].includes(origin)||
+  String(gitRun(['rev-parse','HEAD'])).trim()!==source)deny();
+ gitRun(['merge-base','--is-ancestor',main,'refs/heads/main']);
+ gitRun(['merge-base','--is-ancestor',source,main]);
+ if(String(gitRun(['status','--porcelain=v1','--untracked-files=all','--ignored'])).trim()!=='')deny();
+ const pinned=gitRun(['show',main+':'+a.manifestPath]);
+ if(!Buffer.isBuffer(pinned)||!pinned.equals(bytes))deny();
+ const approval=JSON.parse(bytes.toString('utf8')),files=approval?.files;
+ if(!files||typeof files!=='object'||Array.isArray(files)||Object.keys(files).length!==32)deny();
+ for(const [rel,digest] of Object.entries(files)){
+  if(!/^(?:tools|watchdog-b|\.github\/workflows)\/[a-zA-Z0-9_-]+(?:\/[a-zA-Z0-9_-]+)*\.[a-zA-Z0-9]+$/.test(rel)||
+    !/^[a-f0-9]{64}$/.test(digest))deny();
+  if(sha256(directBytes(rel))!==digest||sha256(gitRun(['show',source+':'+rel]))!==digest)deny();
+ }
+ const scriptRel='tools/independent-cas-install.mjs';
+ if(!Object.hasOwn(files,scriptRel))deny();
+ const script=path.join(checkout,scriptRel),installer=await loadInstaller(script);
+ if(!Array.isArray(installer.installSourceFiles)||installer.installSourceFiles.length!==32||
+   !installer.installSourceFiles.every(rel=>Object.hasOwn(files,rel))||
+   typeof installer.validateRemoteRefreshApproval!=='function')deny();
+ const binding=installer.validateRemoteRefreshApproval({request:a.installerRequest,
+  approval,runnerName:a.runnerName,sourceSha:source});
+ if(binding?.requestId!==id||binding.sourceSha!==source||binding.runnerName!==a.runnerName)deny();
+ // Bound preflight seat is not a live Receiver origin attestation.
+ return Object.freeze({checkout,script,binding,manifestPath:a.manifestPath,
+  sourceSha:source,mainSha:main,executionAuthorized:false});
+}
+
+export async function createWatchdogRefreshSourceCheckout(prepared,{
+ execFileImpl=defaultExecFile,ghBinary='C:/Program Files/GitHub CLI/gh.exe',
+ tempRoot=path.join(os.tmpdir(),'zgmini-watchdog-refresh-checkouts')
+}={}){
+ const id=prepared?.admitted?.requestId,source=prepared?.admitted?.sourceSha;
+ if(!/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(id??'')||
+  !isSha(source)||!path.isAbsolute(tempRoot))throw coded('WATCHDOG_REFRESH_ISOLATED_SOURCE_INVALID');
+ fs.mkdirSync(tempRoot,{recursive:true});
+ for(let p=tempRoot;;p=path.dirname(p)){
+  const st=fs.lstatSync(p);
+  if(!st.isDirectory()||st.isSymbolicLink())throw coded('WATCHDOG_REFRESH_ISOLATED_SOURCE_INVALID');
+  if(path.dirname(p)===p)break;
+ }
+ const checkout=path.join(tempRoot,id);
+ if(fs.existsSync(checkout))throw coded('WATCHDOG_REFRESH_ISOLATED_SOURCE_REUSED');
+ const env={...process.env,GIT_TERMINAL_PROMPT:'0',GIT_CONFIG_COUNT:'1',
+  GIT_CONFIG_KEY_0:'core.autocrlf',GIT_CONFIG_VALUE_0:'false'};
+ const options={shell:false,windowsHide:true,timeout:120000,maxBuffer:250000,env};
+ await execFileImpl(ghBinary,['repo','clone',CONTROL_REPOSITORY,checkout,
+  '--','--single-branch','--branch','main'],{...options,cwd:tempRoot});
+ await execFileImpl('git',['checkout','--detach',source],{...options,cwd:checkout});
+ return verifyWatchdogRefreshCheckout(prepared,checkout);
+}
+
 function commentMarker(id,revision=0){return `<!-- zgmini-pc-maintenance-result:${id}${revision?':continuation-1':''} -->`;}
 const receiptSuffix=entry=>entry?.continuation?.revision===1?'-continuation-1':'';
 // An exact Owner-approved continuation of a proven PRE_INSTALL rejection.

@@ -2608,3 +2608,55 @@ test('dedicated Watchdog refresh preparation binds REST identity and immutable M
  await assert.rejects(()=>prepare({...issue,labels:[labels[0]]},{getJson}),/WATCHDOG_REFRESH_REST_BINDING_INVALID/);
  assert.deepEqual(calls,[]);
 });
+
+test('Watchdog refresh verifies exact isolated checkout and full installer contract',async t=>{
+ const {verifyWatchdogRefreshCheckout:verify}=await import('../tools/maintenance-agent.mjs');
+ const {installSourceFiles,validateRemoteRefreshApproval}=await import('../tools/independent-cas-install.mjs');
+ const {independentCasFiles}=await import('../tools/independent-cas-bundle-verifier.mjs');
+ const {independentControllerPolicy,independentRuntimeManifestPinSchema}=await import('../tools/independent-cas-watchdog-runtime.mjs');
+ const checkout=fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()),'zgmini-refresh-source-'));
+ t.after(()=>fs.rmSync(checkout,{recursive:true,force:true}));fs.mkdirSync(path.join(checkout,'.git'));
+ const requestId='12345678-1234-4123-8123-123456789abc',sourceSha='a'.repeat(40),mainSha='b'.repeat(40),
+  runnerName='zgmini-pc-04',h='c'.repeat(64);
+ const request={schema:'ZGMINI_INDEPENDENT_CAS_REMOTE_REFRESH_V1',operation:'current-bundle-refresh',requestId,sourceSha,runnerName};
+ const files={},sourceFiles={};
+ for(const rel of installSourceFiles){
+  const file=path.join(checkout,rel),bytes=Buffer.from('fixture '+rel);
+  fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,bytes);
+  sourceFiles[rel]=bytes;files[rel]=digest(bytes);
+ }
+ const approval={schema:'ZGMINI_INDEPENDENT_CAS_INSTALL_V1',mode:'REFRESH_19_TO_19_CAS',
+  scope:'OPERATOR_WATCHDOG_ABC_WITH_ONE_GUARDIAN_ROTATION',requestId,sourceSha,expectedRunnerName:runnerName,
+  preimageManifestSha256:h,preimageSourceSha256:h,preimageBundleManifestSha256:h,receiptPathAclSha256:h,
+  preimageBundleFiles:Object.fromEntries(independentCasFiles.map(rel=>[rel,h])),
+  independentControllerPolicy,externalRuntimeManifestPins:{schema:independentRuntimeManifestPinSchema,
+   controller:{schema:'ZGMINI_PC_HOST_V1',sourceSha,sha256:h},
+   maintenance:{schema:'ZGMINI_PC_MAINTENANCE_INSTALL_V1',sourceSha,sha256:h}},files};
+ const manifestPath='approvals/independent-cas-activations/'+requestId+'.json';
+ const bytes=Buffer.from(JSON.stringify(approval)),prepared={mainSha,manifestBytes:bytes,
+  admitted:{requestId,sourceSha,runnerName,manifestPath,manifestSha256:digest(bytes),installerRequest:request}};
+ let dirty=false,head=sourceSha,origin='https://github.com/'+REPO,imports=0,validation=0;
+ const gitRun=args=>{
+  if(args[0]==='remote')return origin;
+  if(args[0]==='rev-parse')return head;
+  if(args[0]==='merge-base'){assert.deepEqual(args.slice(1),args[2]===mainSha?
+    ['--is-ancestor',mainSha,'refs/heads/main']:['--is-ancestor',sourceSha,mainSha]);return '';}
+  if(args[0]==='status')return dirty?'?? unexpected.mjs':'';
+  if(args[0]==='show')return args[1]===mainSha+':'+manifestPath?bytes:sourceFiles[args[1].slice(41)];
+  assert.fail('unexpected git call '+args);
+ };
+ const loadInstaller=async script=>{
+  imports++;assert.equal(script,path.join(checkout,'tools/independent-cas-install.mjs'));
+  return {installSourceFiles,validateRemoteRefreshApproval:context=>{validation++;
+   return validateRemoteRefreshApproval(context);}};
+ };
+ const plan=await verify(prepared,checkout,{gitRun,loadInstaller});
+ assert.equal(plan.executionAuthorized,false);assert.equal(validation,1);assert.equal(imports,1);
+ for(const mutate of [()=>{dirty=true;},()=>{head='e'.repeat(40);},()=>{origin='https://example.invalid/x';}]){
+  mutate();await assert.rejects(()=>verify(prepared,checkout,{gitRun,loadInstaller}),/ISOLATED_SOURCE_INVALID/);
+  dirty=false;head=sourceSha;origin='https://github.com/'+REPO;
+ }
+ fs.writeFileSync(path.join(checkout,installSourceFiles[0]),'drift');
+ await assert.rejects(()=>verify(prepared,checkout,{gitRun,loadInstaller}),/ISOLATED_SOURCE_INVALID/);
+ assert.equal(imports,1);
+});
