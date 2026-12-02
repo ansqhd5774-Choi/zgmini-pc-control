@@ -546,6 +546,7 @@ export async function main(){
  fs.mkdirSync(lease);
  const nonce=randomUUID();
  write(path.join(lease,'owner.json'),{pid:process.pid,nonce,at:new Date().toISOString()});
+ const rotationRequested=()=>installed.recoveryLane?.cooperativeRotation===true&&fs.existsSync(path.join(home,'RECOVERY_LANE_ROTATE.json'));
  let history=fs.existsSync(path.join(home,'RESTART_HISTORY.json'))?read(path.join(home,'RESTART_HISTORY.json')):[];
  let healthySince=null;
  // The second passive candidate is opt-in via a distinct, future approved
@@ -570,7 +571,7 @@ export async function main(){
   }:{}),
   ...extra});
  function ensureStandby(){
-  if(!standbyMode||promotionPending)return;
+  if(!standbyMode||promotionPending||rotationRequested())return;
   // One Watchdog owns BOTH children. Every slot has its own 3/hour restart
   // budget; the existing single-Standby slot retains its old ceiling.
   for(const slot of (standby2Mode?[1,2]:[1])){
@@ -714,7 +715,7 @@ export async function main(){
  // stay unchanged even if a checkout file is updated.
  let handoffActive=false;
  async function pollHandoff(){
-  if(handoffActive||installed.scope!==handoffScope)return;
+  if(handoffActive||rotationRequested()||installed.scope!==handoffScope)return;
   if(process.platform!=='win32'||process.env.GITHUB_ACTIONS||process.env.RUNNER_NAME)return;
   handoffActive=true;
   let issueNumber=null,receiptFile=null;
@@ -885,7 +886,7 @@ function postInstalledRecoveryReceipt(issueNumber,requestId,result){
  return 'POSTED';
 }
 async function pollIndependentInstalledRecovery(){
- if(installedRecoveryPolling||installed.scope!==handoffScope||
+ if(installedRecoveryPolling||rotationRequested()||installed.scope!==handoffScope||
   installed.independentCasPolicy?.scope!=='INDEPENDENT_CAS_READONLY_V1')return;
  installedRecoveryPolling=true;
  const claimDir=path.join(home,'independent-cas-receipts');
@@ -986,7 +987,7 @@ async function pollIndependentInstalledRecovery(){
 
 let independentCasPolling=false;
  async function pollIndependentCas(){
-  if(independentCasPolling||installed.independentCasPolicy?.scope!=='INDEPENDENT_CAS_READONLY_V1')return;
+  if(independentCasPolling||rotationRequested()||installed.independentCasPolicy?.scope!=='INDEPENDENT_CAS_READONLY_V1')return;
   independentCasPolling=true;
   try{
    const policy=installed.independentCasPolicy;
@@ -1026,12 +1027,23 @@ let independentCasPolling=false;
  }
  let independentJobPolling=false;
  async function pollIndependentJobs(){
-  if(independentJobPolling||installed.independentControllerPolicy?.enabled!==true)return;
+  if(independentJobPolling||rotationRequested()||installed.independentControllerPolicy?.enabled!==true)return;
   independentJobPolling=true;
   try{
    if(!verifyIndependentCasBundleBeforeImport(installed.independentCasPolicy))return;
    const {pollIndependentController}=await import(pathToFileURL(path.join(control,'tools/independent-cas-watchdog-runtime.mjs')).href);
-   const result=await pollIndependentController({installed});
+   let runtimePolicy=installed;
+   if(installed.recoveryLane){
+    try{
+     const file=path.join(home,'independent-recovery-lane.mjs');
+     const s=fs.lstatSync(file);
+     if(!s.isFile()||s.isSymbolicLink()||s.nlink!==1||sha(fs.readFileSync(file))!==installed.recoveryLane.sha256)
+      throw Error('RECOVERY_LANE_SOURCE_DRIFT');
+     const {resolveRecoveryRuntimePolicy}=await import(pathToFileURL(file).href);
+     runtimePolicy=await resolveRecoveryRuntimePolicy(installed);
+    }catch{/* Keep exact prior pins; do not suppress unrelated Watchdog lanes. */}
+   }
+   const result=await pollIndependentController({installed:runtimePolicy});
    write(path.join(home,'INDEPENDENT_CONTROLLER_STATUS.json'),{
     at:new Date().toISOString(),status:result.status,code:result.code,
     issueNumber:result.issueNumber??null,grade:result.grade??null,
@@ -1040,6 +1052,50 @@ let independentCasPolling=false;
    at:new Date().toISOString(),status:'UNKNOWN',code:'INDEPENDENT_CONTROLLER_POLL_FAILED'});}
   finally{independentJobPolling=false;}
  }
+ // This lane is rooted in the Watchdog installation, not Controller bundles,
+ // maintenance admission versions or the controller-install exclusion lease.
+ let recoveryChild=null,recoveryFailures=0,nextRecoveryStart=0;
+ function ensureRecoveryLane(){
+  if(recoveryChild||!installed.recoveryLane||rotationRequested()||Date.now()<nextRecoveryStart)return;
+  try{
+   const p=installed.recoveryLane,file=path.join(home,'independent-recovery-lane.mjs');
+   if(p.schema!=='ZGMINI_INDEPENDENT_RECOVERY_LANE_V1'||
+    !/^[a-f0-9]{40}$/.test(p.sourceSha??'')||!/^[a-f0-9]{64}$/.test(p.sha256??''))
+    throw Error('RECOVERY_LANE_POLICY_UNVERIFIED');
+   const stat=fs.lstatSync(file);
+   if(!stat.isFile()||stat.isSymbolicLink()||stat.nlink!==1||sha(fs.readFileSync(file))!==p.sha256)
+    throw Error('RECOVERY_LANE_SOURCE_DRIFT');
+   const child=spawn(node,[file,'--poll'],{cwd:home,windowsHide:true,stdio:['ignore','ignore','ignore','ipc']});
+   recoveryChild=child;
+   child.on('message',message=>{
+    if(message?.type==='RECOVERY_LANE_READY'&&message.pid===child.pid&&message.sourceSha===p.sourceSha)recoveryFailures=0;
+   });
+   child.on('exit',()=>{
+    if(recoveryChild===child)recoveryChild=null;
+    nextRecoveryStart=Date.now()+Math.min(60000,1000*2**Math.min(++recoveryFailures,6));
+   });
+   child.on('error',()=>{if(recoveryChild===child)recoveryChild=null;nextRecoveryStart=Date.now()+30000;});
+   child.send({type:'START_RECOVERY_LANE',watchdogPid:process.pid,nonce,sourceSha:p.sourceSha});
+  }catch(error){
+   write(path.join(home,'INDEPENDENT_RECOVERY_STATUS.json'),{
+    at:new Date().toISOString(),status:'UNKNOWN',code:/^[A-Z0-9_]+$/.test(error?.message??'')?error.message:'INDEPENDENT_RECOVERY_LANE_START_FAILED'});
+   nextRecoveryStart=Date.now()+30000;
+  }
+ }
+ function rotateRecoveryWatchdog(){
+  if(!rotationRequested()||handoffActive||independentJobPolling||independentCasPolling||installedRecoveryPolling)return;
+  try{
+   const file=path.join(home,'RECOVERY_LANE_ROTATE.json'),request=read(file),current=read(path.join(home,'INSTALL.json'));
+   if(request.pid!==process.pid||request.nonce!==nonce||!Number.isSafeInteger(request.installerPid)||alive(request.installerPid)!==true||
+    current.recoveryLane?.sourceSha!==request.sourceSha||sha(fs.readFileSync(path.join(home,'runner-watchdog.mjs')))!==current.sha256||
+    sha(fs.readFileSync(path.join(home,'independent-recovery-lane.mjs')))!==current.recoveryLane.sha256)return;
+   const activeRecovery=path.join(maintenance,'leases/controller-recovery/owner.json');
+   if(fs.existsSync(activeRecovery)&&alive(read(activeRecovery).pid)!==false)return;
+   fs.renameSync(file,path.join(home,'archives','recovery-rotation-'+Date.now()+'-'+randomUUID()+'.json'));
+   process.exit(10); // Existing Guardian treats cooperative rotation as non-failure.
+  }catch{/* Unknown marker never grants a stop or permission change. */}
+ }
+ ensureRecoveryLane();setInterval(ensureRecoveryLane,5000);setInterval(rotateRecoveryWatchdog,1000);
  ensureStandby();await tick();setInterval(()=>{ensureStandby();void tick();},15000);
  void pollHandoff();setInterval(()=>{void pollHandoff();},60000);
  void pollIndependentJobs();setInterval(()=>{void pollIndependentJobs();},15000);

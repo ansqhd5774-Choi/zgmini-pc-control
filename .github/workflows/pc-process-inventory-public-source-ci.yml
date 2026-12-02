@@ -34,6 +34,9 @@ on:
       - '.github/workflows/pc-process-inventory-readonly.yml'
       - 'controller/s6-journal-readonly.mjs'
       - 'tools/runner-watchdog.mjs'
+      - 'tools/independent-recovery-lane.mjs'
+      - 'tools/install-recovery-lane.mjs'
+      - 'tests/independent-recovery-lane.test.mjs'
       - 'watchdog-b/activation-first-fail-readonly.mjs'
       - 'tools/pc-host-inventory-readonly.mjs'
       - 'tools/automation-status.mjs'
@@ -104,7 +107,7 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          node --test --test-concurrency=1 tests/pc-process-inventory-readonly.test.mjs tests/controller-process-inventory-readonly.test.mjs tests/w06-cnn-task-cadence-readonly.test.mjs tests/runner-job-history-readonly.test.mjs tests/w03-paid-private-readonly.test.mjs tests/w03-paid-source-coverage-readonly.test.mjs tests/cnn-r10-guard-replay-readonly.test.mjs writer-config-b/result-pair-atomic.test.mjs tests/maintenance-recovery-5259.test.mjs tests/maintenance-recovery.test.mjs
+          node --test --test-concurrency=1 tests/pc-process-inventory-readonly.test.mjs tests/controller-process-inventory-readonly.test.mjs tests/w06-cnn-task-cadence-readonly.test.mjs tests/runner-job-history-readonly.test.mjs tests/w03-paid-private-readonly.test.mjs tests/w03-paid-source-coverage-readonly.test.mjs tests/cnn-r10-guard-replay-readonly.test.mjs writer-config-b/result-pair-atomic.test.mjs tests/maintenance-recovery-5259.test.mjs tests/maintenance-recovery.test.mjs tests/independent-recovery-lane.test.mjs
           if ($LASTEXITCODE -ne 0) { throw 'PC Process Inventory source tests failed' }
       - name: Verify configured Controller B policy is read-only and redacted
         shell: pwsh
