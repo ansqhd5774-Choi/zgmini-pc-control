@@ -192,12 +192,16 @@ export async function observePublicSourceCompletion({event,env,getRun,getPullReq
  if(typeof getRun!=='function'||typeof getPullRequests!=='function'||typeof getJobs!=='function'||typeof getWorkflow!=='function'||typeof getArtifacts!=='function')
   return result('EVIDENCE_MISSING','PUBLIC_INTAKE_REGRESSION_READ_PORT_MISSING');
  const expected=event.workflow_run;
+ // Only expose source identifiers after independent authenticated API readback.
+ // They locate evidence; they never constitute successful observation or authority.
+ let sourceIdentity={};
  try{
   const run=await getRun(expected.id);
   if(!validRun(run)||run.id!==expected.id||
      run.run_attempt!==expected.run_attempt||run.head_sha!==expected.head_sha||
      run.head_branch!==expected.head_branch)
    return result('EVIDENCE_MISSING','PUBLIC_INTAKE_REGRESSION_API_MISMATCH');
+  sourceIdentity={sourceRun:{runId:run.id,attempt:run.run_attempt,headSha:run.head_sha,workflowId:run.workflow_id}};
   let pullRequests=await getPullRequests(run.head_branch);
   let inspected=diagnosePullRequestBinding(run,pullRequests);
   if(!inspected.binding&&['NO_MATCH','HEAD_MISMATCH'].includes(inspected.diagnostic.reason)&&typeof getAssociatedPullRequests==='function'){
@@ -207,14 +211,16 @@ export async function observePublicSourceCompletion({event,env,getRun,getPullReq
    else inspected.diagnostic.commitAssociation={reason:extra.diagnostic.reason,candidateCount:extra.diagnostic.candidateCount};
   }
   const binding=inspected.binding;
-  if(!binding)return result('EVIDENCE_MISSING','PUBLIC_INTAKE_REGRESSION_PR_BINDING_UNVERIFIED',{prBinding:inspected.diagnostic});
+  if(!binding)return result('EVIDENCE_MISSING','PUBLIC_INTAKE_REGRESSION_PR_BINDING_UNVERIFIED',{...sourceIdentity,prBinding:inspected.diagnostic});
   const [jobs,headWorkflow,baseWorkflow,artifacts]=await Promise.all([
    getJobs(run.id,run.run_attempt),getWorkflow(INTAKE_PATH,binding.headSha),
    getWorkflow(INTAKE_PATH,binding.baseSha),getArtifacts(run.id)
   ]);
-  return inspectPublicIntakeRegressionEvidence({run,pullRequests,jobs,
+  const observation=inspectPublicIntakeRegressionEvidence({run,pullRequests,jobs,
    workflows:{head:headWorkflow,base:baseWorkflow},artifacts});
- }catch{return result('EVIDENCE_MISSING','PUBLIC_INTAKE_REGRESSION_API_READ_FAILED');}
+  return observation.state==='EVIDENCE_MISSING'
+   ?Object.freeze({...observation,...sourceIdentity}):observation;
+ }catch{return result('EVIDENCE_MISSING','PUBLIC_INTAKE_REGRESSION_API_READ_FAILED',sourceIdentity);}
 }
 export async function runPublicSourceCompletion(env=process.env){
  let event;
