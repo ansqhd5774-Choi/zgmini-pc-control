@@ -182,6 +182,36 @@ export function validateWriterBRequestManifest({body,labels,manifestBytes}){
  return {request,manifest};
 }
 
+// Preparation plans contain public candidate hashes only. They are never B grants.
+export function validateWriterBPreparationEffect(effect,{request,issueNumber,scope}={}){
+ need(exact(effect,['schema','status','sourceRepository','sourceBranch',
+  'candidateSourceSha','preimageIssueNumber','preimageRequestId',
+  'preimageManifestPath','preimageManifestSha256','preimageExecutionSha','files','protectedPaths'])&&
+  effect.schema==='ZGMINI_WRITER_B_PREPARATION_EFFECT_V1'&&effect.status==='PREPARATION_ONLY'&&
+  effect.sourceRepository===SOURCE_REPO&&effect.sourceRepository===request?.sourceRepository&&
+  effect.sourceBranch===request.sourceBranch&&effect.candidateSourceSha===request.sourceSha&&
+  effect.preimageIssueNumber===issueNumber&&Number.isSafeInteger(issueNumber)&&issueNumber>0&&
+  effect.preimageRequestId===request.requestId&&effect.preimageManifestPath===request.preimageManifestPath&&
+  effect.preimageManifestSha256===request.preimageManifestSha256&&SHA40.test(effect.preimageExecutionSha)&&
+  scope?.manifestPath===request.preimageManifestPath&&scope.manifestSha256===request.preimageManifestSha256&&
+  Array.isArray(effect.files)&&effect.files.length>=1&&effect.files.length<=32&&
+  Array.isArray(scope.files)&&effect.files.length===scope.files.length&&
+  Array.isArray(effect.protectedPaths)&&effect.protectedPaths.length<=128,
+  'WRITER_B_PREPARATION_EFFECT_STOP');
+ const target=new Map(scope.files.map(f=>[f.path,f.change])),seen=new Set();
+ for(const f of effect.files){
+  need(exact(f,['path','change','afterSha256'])&&isScopedWriterPath(f.path)&&
+   ['M','A'].includes(f.change)&&target.get(f.path)===f.change&&SHA64.test(f.afterSha256)&&
+   !seen.has(f.path.toLowerCase()),'WRITER_B_PREPARATION_SCOPE_STOP');
+  seen.add(f.path.toLowerCase());
+ }
+ for(const p of effect.protectedPaths){
+  need(isScopedWriterPath(p)&&!seen.has(p.toLowerCase()),'WRITER_B_PREPARATION_SCOPE_STOP');
+  seen.add(p.toLowerCase());
+ }
+ return effect;
+}
+
 // Pure preparation only: verify the exact saved scoped A evidence against the
 // same candidate effect and fresh, trusted local observations. This does NOT
 // authenticate an Issue, read a ledger path, or issue an installation grant.
@@ -201,7 +231,8 @@ export function bindWriterBPreimage({request,ledger,effect,observed}={}){
   report.chatId===request.chatId&&report.controlRepository===CONTROL_REPO&&
   report.sourceRepository===SOURCE_REPO&&report.sourceBranch===request.sourceBranch&&
   report.requestedSourceSha===request.sourceSha&&report.operation===request.operation&&
-  SHA40.test(report.actualExecutionSha??'')&&report.status==='PASS'&&
+  SHA40.test(report.actualExecutionSha??'')&&
+  (effect?.preimageExecutionSha===undefined||effect.preimageExecutionSha===report.actualExecutionSha)&&report.status==='PASS'&&
   report.code==='WRITER_APPROVED_PREIMAGE_READONLY'&&report.protectedStateUnchanged===true&&
   report.operationalWrites===0&&report.providerCalls===0&&report.d1Writes===0&&
   result?.status==='PASS'&&result.code==='WRITER_APPROVED_PREIMAGE_READONLY'&&

@@ -1,10 +1,13 @@
 // Fixed local Owner B transaction. No Native-policy/ACL/admin transition.
 import path from 'node:path';
+import fs from 'node:fs';
 import os from 'node:os';
 import {fileURLToPath} from 'node:url';
 import {spawnSync} from 'node:child_process';
 import {SINGLE_PC_WRITER as FIXED,authorizeSinglePcWriterOwner,sha256} from './contract.mjs';
-import {makeWindowsBAdapter} from './windows-adapter.mjs';
+import {makeWindowsBAdapter,prepareScopedWriterBManifest} from './windows-adapter.mjs';
+import {validatePreimageApproval} from '../controller/preimage-manifest-contract.mjs';
+import {readFixedReadonlyBytes} from '../controller/fixed-readonly-bytes.mjs';
 import {performWriterBInstall,verifyWriterBPreimage,verifyWriterBCandidate} from './installer.mjs';
 import {isolatedGitEnvironment} from './git-environment.mjs';
 
@@ -24,9 +27,61 @@ function run(binary,args,{git=false}={}){
  return r.stdout.trim();
 }
 const api=route=>JSON.parse(run('gh',['api',route]));
+
+// Closed A requests may be read by the same authenticated local Owner.
+// This does not accept any B request, arbitrary path or execution command.
+export function validateScopedPreparationIssue({repository,identity,issue,number}){
+ need(repository?.id===FIXED.repositoryId&&repository.full_name===REPO&&
+  repository.private===false&&repository.owner?.id===FIXED.ownerId&&
+  identity?.id===FIXED.ownerId&&identity.login==='ansqhd5774-Choi'&&
+  issue?.user?.id===FIXED.ownerId&&issue.user.login===identity.login&&
+  issue.number===number&&issue.state==='closed'&&!issue.pull_request&&
+  issue.title==='pc-job'&&issue.labels?.some(x=>x.name==='pc-job'),
+  'WRITER_B_PREPARATION_OWNER_STOP');
+ let request;
+ try{request=JSON.parse(issue.body);}catch{need(false,'WRITER_B_PREPARATION_REQUEST_STOP');}
+ const keys=['schema','requestId','chatId','operation','sourceRepository','sourceBranch',
+  'sourceSha','preimageManifestPath','preimageManifestSha256'];
+ need(request&&Object.keys(request).length===keys.length&&keys.every(k=>Object.hasOwn(request,k))&&
+  request.schema==='ZGMINI_PC_JOB_V1'&&request.operation==='writer-install-preimage-readonly'&&
+  request.sourceRepository==='ansqhd5774-Choi/zgmini'&&/^[a-z0-9][a-z0-9-]{7,79}$/.test(request.requestId)&&
+  /^[a-f0-9]{40}$/.test(request.sourceSha)&&/^[a-f0-9]{64}$/.test(request.preimageManifestSha256)&&
+  /^approvals\/writer-preimage\/[a-z0-9][a-z0-9-]{3,79}\.json$/.test(request.preimageManifestPath),
+  'WRITER_B_PREPARATION_REQUEST_STOP');
+ return request;
+}
+function gitBlob(pathName){
+ const r=spawnSync('git',['cat-file','blob','HEAD:'+pathName],{cwd:root,windowsHide:true,
+  shell:false,encoding:null,timeout:30000,maxBuffer:131072,env:isolatedGitEnvironment(process.env)});
+ need(r.status===0&&!r.error&&Buffer.isBuffer(r.stdout),'WRITER_B_PREPARATION_BLOB_STOP');
+ return r.stdout;
+}
+function prepareLocal({number,candidateRoot,head}){
+ const repository=api('repos/'+REPO),identity=api('user'),issue=api('repos/'+REPO+'/issues/'+number);
+ const request=validateScopedPreparationIssue({repository,identity,issue,number:Number(number)});
+ const scope=validatePreimageApproval(gitBlob(request.preimageManifestPath),{
+  expectedSha256:request.preimageManifestSha256,manifestPath:request.preimageManifestPath});
+ const effectPath=request.preimageManifestPath.replace('/writer-preimage/','/writer-effects/');
+ const effect=JSON.parse(gitBlob(effectPath).toString('utf8'));
+ const installed=String.raw`E:\ZGmini\automation\pc-control`;
+ const localRoot=fs.realpathSync.native(installed);
+ need(localRoot.toLowerCase()===installed.toLowerCase(),'WRITER_B_PREPARATION_LEDGER_ROOT_STOP');
+ const bytes=readFixedReadonlyBytes(path.join(localRoot,'ledger',request.requestId+'.json'),
+  {verifiedRoot:localRoot,maxBytes:2000000});
+ need(bytes.ok,'WRITER_B_PREPARATION_LEDGER_STOP');
+ const ledger=JSON.parse(bytes.bytes.toString('utf8'));
+ const manifest=prepareScopedWriterBManifest({request,ledger,effect,scope,issueNumber:Number(number),candidateRoot});
+ const summary={schema:'ZGMINI_SINGLE_PC_WRITER_PREPARATION_RESULT_V1',
+  status:'PREPARED_NOT_AUTHORIZED',issueNumber:Number(number),requestId:request.requestId,
+  controlSha:head,fileCount:manifest.files.length,manifestSha256:sha256(Buffer.from(JSON.stringify(manifest))),
+  operationalWrites:0,executionAuthorized:false};
+ // The raw local manifest stays in this process; no PC hashes are printed.
+ console.log(JSON.stringify(summary));
+ return {summary,manifest};
+}
 export async function main(args=process.argv.slice(2)){
  validateLocalSinglePcContext({platform:process.platform,hostname:os.hostname(),env:process.env});
- need(args.length===3&&['--preflight','--execute'].includes(args[0])&&
+ need(args.length===3&&['--prepare','--preflight','--execute'].includes(args[0])&&
   /^[1-9][0-9]{0,8}$/.test(args[1])&&path.isAbsolute(args[2]),
   'WRITER_B_SINGLE_PC_ARGUMENT_STOP');
  const [mode,number,candidateRoot]=args;
@@ -35,6 +90,7 @@ export async function main(args=process.argv.slice(2)){
  need(head===main,'WRITER_B_SINGLE_PC_MAIN_SOURCE_STOP');
  need(run('git',['status','--porcelain=v1','--untracked-files=all'],{git:true})==='',
   'WRITER_B_SINGLE_PC_CONTROL_DIRTY_STOP');
+ if(mode==='--prepare')return prepareLocal({number,candidateRoot,head});
  // Read canonical reviewed approval bytes, never a caller-supplied JSON file.
  const bytes=Buffer.from(run('git',['cat-file','blob',`HEAD:${FIXED.manifestPath}`],{git:true})+'\n');
  need(sha256(bytes)===FIXED.manifestSha256,'WRITER_B_SINGLE_PC_APPROVAL_BYTES_STOP');

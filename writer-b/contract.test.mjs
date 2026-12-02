@@ -4,7 +4,7 @@ import {sha256,authorizeWriterBIssue,validateWriterBManifest,
   isScopedWriterPath,REQUEST_SCHEMA,APPROVAL_SCHEMA,OPERATION,SCOPE,
   CONTROL_REPO,SOURCE_REPO,ISSUE_TITLE,ISSUE_LABEL,
   approvedCoreDrainWindowMs,EXTENDED_DRAIN_LABEL,DRAIN_1200_LABEL,
-  bindWriterBPreimage,validateWriterBPreparedEffect,assertAuthenticatedWriterBIssue} from './contract.mjs';
+  bindWriterBPreimage,validateWriterBPreparedEffect,validateWriterBPreparationEffect,assertAuthenticatedWriterBIssue} from './contract.mjs';
 
 const H=value=>sha256(Buffer.from(value));
 const A='a'.repeat(40),B='b'.repeat(40);
@@ -255,4 +255,25 @@ test('prepared manifest rejects unrelated effect or replaced original hash',()=>
  const altered=structuredClone(x.m);altered.files[0].afterSha256=H('unapproved');
  assert.throws(()=>validateWriterBPreparedEffect(altered,x.effect,bound),
   {code:'WRITER_B_PREPARED_EFFECT_STOP'});
+});
+
+test('real W01 preparation effect binds the immutable 10-file A scope without granting B',async()=>{
+ const fs=await import('node:fs');
+ const e=JSON.parse(fs.readFileSync(new URL('../approvals/writer-effects/w01-inflation30-1832.json',import.meta.url)));
+ const {validatePreimageApproval}=await import('../controller/preimage-manifest-contract.mjs');
+ const scope=validatePreimageApproval(fs.readFileSync(new URL('../'+e.preimageManifestPath,import.meta.url)),{
+  expectedSha256:e.preimageManifestSha256,manifestPath:e.preimageManifestPath});
+ const request={sourceRepository:e.sourceRepository,sourceBranch:e.sourceBranch,sourceSha:e.candidateSourceSha,
+  requestId:e.preimageRequestId,preimageManifestPath:e.preimageManifestPath,preimageManifestSha256:e.preimageManifestSha256};
+ assert.equal(e.files.length,10);assert.equal(e.files.filter(f=>f.change==='A').length,3);
+ assert.equal(validateWriterBPreparationEffect(e,{request,issueNumber:5437,scope}),e);
+ assert.throws(()=>assertAuthenticatedWriterBIssue(e),{code:'WRITER_B_UNVERIFIED_ISSUE_STOP'});
+ const extra=structuredClone(e);extra.files[0].path='lib/unapproved.mjs';
+ assert.throws(()=>validateWriterBPreparationEffect(extra,{request,issueNumber:5437,scope}),{code:'WRITER_B_PREPARATION_SCOPE_STOP'});
+ assert.throws(()=>validateWriterBPreparationEffect(e,{request,issueNumber:5438,scope}),{code:'WRITER_B_PREPARATION_EFFECT_STOP'});
+});
+test('preparation rejects a different actual Controller execution identity',()=>{
+ const x=scopedPreparation();
+ x.effect.preimageExecutionSha='c'.repeat(40);
+ assert.throws(()=>bindWriterBPreimage(x),{code:'WRITER_B_PREIMAGE_RECEIPT_STOP'});
 });
