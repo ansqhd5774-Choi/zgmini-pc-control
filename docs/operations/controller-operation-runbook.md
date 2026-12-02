@@ -1,5 +1,7 @@
 ## 개발·운영·복구 경로 분리
 
+**Writer B 경로 선택:** [Writer B 실행 경로 정본](writer-b-execution-routes.md)에 독립 경로의 미구현 범위, 기존 Workflow 접수 조건, 일반 ChatGPT의 기능별 판단 기준을 명시한다. 독립 B 전체 허용과 개별 설치 어댑터 구현을 혼동하지 않는다. 기존 경로가 사용 가능하면 새 어댑터 구현을 해당 업무의 추가 선행조건으로 만들지 않는다.
+
 **운영 적용 확인:** [실제 성공 사례](independent-recovery-lanes.md#실제-운영-적용성공-사례--2026-12-03)와 [증거](../../results/independent-recovery-lanes-20261203.json)를 재사용한다. Controller/Receiver 설치본을 바꾸지 않고 #5363 잠금 복구를 독립 실행했다. 일반 ChatGPT는 등록된 Issue 요청을 사용하고 사용자 수동 Windows 실행을 먼저 요구하지 않는다.
 
 [독립 복구 계약](independent-recovery-lanes.md)을 따른다. 일반 Watchdog 상태 PAUSED를 모든 작업의 중단으로 확대하지 않는다. 독립 복구 수신은 별도 프로세스의 INDEPENDENT_RECOVERY_STATUS.json에서 source·PID·heartbeat·요청별 결과를 확인한다. Controller 설치 잠금이 있어도 인증된 복구 조회/재조정 경로는 유지하며 기존 CAS와 실제 Windows 운영자 출처 검증을 실행기 안에서 수행한다. 구버전 Receiver의 사건별 지원 여부를 새 전역 승인/수동 실행 조건으로 복원하지 않는다.

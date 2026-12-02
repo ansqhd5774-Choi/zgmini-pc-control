@@ -1,5 +1,7 @@
 # 독립 Controller A·B·C 실행
 
+**Writer B 지원 범위:** [실행 경로 정본](writer-b-execution-routes.md)을 따른다. 정책의 `grades=[A,B,C]`는 모든 operation의 구현 완료를 뜻하지 않는다. 일반 Writer B의 `pc-writer-source-install`은 현재 독립 B 라우터에 연결되지 않았으며 기존 전용 Workflow 경로와 구분한다. Writer A preimage 어댑터나 독립 복구 성공을 Writer B 설치 지원 증거로 사용하지 않는다.
+
 **운영 진입점:** [Controller 운영·갱신 재사용 절차](controller-operation-runbook.md). 기존 도구·Manifest 구조·여섯 단계의 재사용 기준·실PC 증거·미완료 범위를 한곳에서 확인한다. 아래 설치 설명은 구축 이력이며 현재 완료 여부는 해당 증거 절과 실제 원장을 기준으로 판정한다.
 
 2026-12-01 사용자는 독립 Controller에서 읽기·쓰기와 A/B/C 작업을 모두 처리하도록 지시했다. 등급을 이유로 접수를 차단하지 않고 기존 등록 실행기를 연결한다. 이전 #4751의 Candidate·Standing Policy·15분 Preflight 연쇄를 다시 만들지 않는다.
