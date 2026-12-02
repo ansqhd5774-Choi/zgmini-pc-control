@@ -131,7 +131,18 @@ export async function applyApprovedUpdate(request, port) {
     failureOperation='reconcileBacklog';if(port.reconcileBacklog)await port.reconcileBacklog(request);
     await record('BACKLOG_RECONCILED');
     await record('POSTCHECK_PENDING');
-    failureOperation='postcheck';const post=await port.postcheck(request);
+    failureOperation='postcheck';
+    let post;
+    try{post=await port.postcheck(request);}
+    catch(error){
+      // An observation exception is not a negative diagnostic result.
+      // Preserve the existing verified terminal failure and reconnect codes.
+      const observationCode=maintenanceFailureCode(error,'postcheck');
+      if(['POSTCHECK_EXECUTION_FAILED_VERIFIED','RUNNER_RECONNECT_OUTCOME_UNKNOWN',
+          'POSTCHECK_OUTCOME_UNKNOWN'].includes(observationCode))throw error;
+      throw Object.assign(fail('POSTCHECK_OUTCOME_UNKNOWN'),{
+        postcheckObservationFailureCode:observationCode});
+    }
     if(post?.status!=='PASS'||post?.actualExecutionSha!==request.targetSha||
       post?.protectedStateUnchanged!==true||post?.runnerSetVerified!==true||
       post?.postSourceVerified!==true) throw fail('POSTCHECK_NOT_VERIFIED');
@@ -168,7 +179,16 @@ export async function applyApprovedUpdate(request, port) {
         ?'RECONCILE_WORKFLOW_BACKLOG_AND_INSTALLED_SHA_NO_AUTOMATIC_ROLLBACK'
         :'RECONCILE_POSTCHECK_AND_ACTUAL_INSTALL_BEFORE_ANY_RETRY';
       await record('RECOVERY_REQUIRED',{status:'RECOVERY_REQUIRED',code:reason,firstFail,
-        actualInstalledSha:null,intakePaused:paused,next:nextAction,...details('RECOVERY_REQUIRED',nextAction)});
+        actualInstalledSha:null,intakePaused:paused,next:nextAction,
+        ...(ledger.phase==='POSTCHECK_PENDING'?{
+          installationState:'UNVERIFIED',postcheckState:'OUTCOME_UNKNOWN',
+          reportDeliveryState:'UNVERIFIED',installationRetryAllowed:false,
+          reconciliationScope:'EXISTING_REQUEST_READ_ONLY',
+          ...(error?.postcheckObservationFailureCode?{
+            postcheckObservationFailureCode:error.postcheckObservationFailureCode
+          }:{})
+        }:{}),
+        ...details('RECOVERY_REQUIRED',nextAction)});
       return {...ledger};
     }
     // If code was only staged, the installed controller is untouched.

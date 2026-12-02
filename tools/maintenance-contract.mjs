@@ -1362,6 +1362,51 @@ export function summarizeMaintenancePublicPostcheckLedger({
   postSourceVerified:true,actualExecutionSha:controllerSha});
 }
 
+// A missing Issue comment is not proof of an installation failure. Select
+// only the existing completed Public A execution and its fixed result path.
+// No request is submitted, no host state changes, and no PASS is granted here.
+export function readExistingPublicPostcheckReport(input,{readContent}={}){
+ try{
+  if(typeof readContent!=='function'||input?.issue?.user?.id!==327938088||
+     input.issue.pull_request!=null)return null;
+  const link=classifyMaintenancePostcheckLink(input);
+  if(link.state!=='UPLOAD_MISSING')return null;
+  const runs=input.runs.filter(r=>r.id===link.runId);
+  const jobs=input.jobs.filter(j=>j.id===link.jobId&&j.run_id===link.runId);
+  if(runs.length!==1||jobs.length!==1)return null;
+  const run=runs[0],job=jobs[0];
+  if(run.status!=='completed'||run.run_attempt!==1||
+     run.path!=='.github/workflows/pc-job.yml'||run.head_branch!=='main'||
+     run.repository?.id!==1442936296||run.head_repository?.id!==1442936296||
+     run.actor?.id!==327938088||run.actor?.login!=='ansqhd5774-Choi'||
+     job.status!=='completed'||job.name!=='public-approved-a'||
+     !Number.isSafeInteger(job.id)||job.id<1)return null;
+  const seat=Number(job.runner_name?.match(/^zgmini-pc-0([1-6])$/)?.[1]);
+  if(!Number.isSafeInteger(seat)||seat<1||seat>6)return null;
+  for(const name of ['Verify pinned installed Public A Controller before all host actions','Execute fixed host allowlist entry']){
+   const steps=job.steps?.filter(s=>s.name===name);
+   if(steps?.length!==1||steps[0].status!=='completed'||steps[0].conclusion!=='success')return null;
+  }
+  const rel='results/'+run.id+'-'+run.run_attempt+'-seat-'+seat+'.json';
+  const file=readContent(rel);
+  if(file?.type!=='file'||file.path!==rel||file.encoding!=='base64'||
+     !Number.isSafeInteger(file.size)||file.size<1||file.size>16384||
+     typeof file.content!=='string'||file.content.length>25000||
+     !/^[a-f0-9]{40}$/.test(file.sha??''))return null;
+  const encoded=file.content.replace(/\s/g,''),bytes=Buffer.from(encoded,'base64');
+  if(bytes.length!==file.size||bytes.toString('base64')!==encoded||
+     createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex')!==file.sha)return null;
+  const report=JSON.parse(bytes.toString('utf8'));
+  if(report?.schema!=='ZGMINI_PC_RESULT_V1'||report.requestId!==input.requestId+'-postcheck'||
+     report.jobId!=='run-'+run.id+'-'+run.run_attempt+'-seat-'+seat||
+     report.operation!==input.operation||report.seat!==seat||report.status!=='PASS'||
+     report.code!=='PUBLIC_RESULT_CODE_REDACTED')return null;
+  // Still requires the existing local full-ledger verifier and live B
+  // protection/Runner checks. Do not treat the Contents result as a bot comment.
+  return {report,runId:run.id,jobId:job.id};
+ }catch{return null;}
+}
+
 // Read-only GitHub workflow registration evidence for NO_RUN: a workflow may
 // be enabled yet its issues event has not registered an actual run. Do not
 // convert the registration state into postcheck PASS or a recovery claim.

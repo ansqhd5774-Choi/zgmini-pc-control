@@ -120,7 +120,7 @@ function setup(t,{wrongApproval=false,throwAfterExec=false,approvalMutation=null
  const issue={number:4001,title:INSTALLED_RECOVERY_ISSUE_TITLE,state:'OPEN',
   body:JSON.stringify(request),author:{login:ACTOR},
   labels:[{name:'pc-maintenance'}],comments:[]};
- const remote=new Map(),calls=[],stats={recoveries:0,uploads:0};
+ const remote=new Map(),calls=[],stats={recoveries:0,uploads:0,inspections:0};
  const fakeExec=async(file,args,opts)=>{
   calls.push({file,args,opts});
   assert.equal(opts.shell,false);
@@ -155,6 +155,18 @@ function setup(t,{wrongApproval=false,throwAfterExec=false,approvalMutation=null
   }
   assert.equal(file,process.execPath);
   assert.equal(args[0],'E:/ZGmini/projects/zgmini-pc-control/tools/maintenance-recovery.mjs');
+  if(args[1]==='inspect-installed'){
+   assert.equal(which,'generic');
+   assert.deepEqual(args.slice(1),['inspect-installed','--request-id',fixed.originalId,'--source-sha',fixed.sourceSha]);
+   assert.equal(opts.env.GITHUB_ACTIONS,undefined);
+   assert.equal(opts.env.RUNNER_NAME,undefined);
+   assert.equal(fs.readdirSync(path.join(root,'requests')).some(n=>n.startsWith('effect-')),false);
+   stats.inspections++;
+   return {stdout:JSON.stringify({
+    status:genericReady?'ORIGINAL_LINEAGE_VERIFIED_READONLY':'RECOVERY_REQUIRED',
+    requestId:fixed.originalId,targetControllerSha:fixed.controllerSha,
+    recoveryAuthorized:false,changed:false})};
+  }
   assert.deepEqual(args.slice(1),['reconcile-installed','--request-id',
    fixed.originalId,'--source-sha',fixed.sourceSha]);
   assert.equal(opts.env.GITHUB_ACTIONS,undefined);
@@ -169,11 +181,7 @@ function setup(t,{wrongApproval=false,throwAfterExec=false,approvalMutation=null
   })};
  };
  const agent=createMaintenanceAgent({stateDir:root,leaseRoot,execFileImpl:fakeExec,
-  verifyInstalledSource:()=>{},verifyRecoverySource:()=>sourceReady,
-  inspectOriginalRecovery:async fixed=>({
-   status:genericReady?'ORIGINAL_LINEAGE_VERIFIED_READONLY':'RECOVERY_REQUIRED',
-   requestId:fixed.originalId,targetControllerSha:fixed.controllerSha,
-   recoveryAuthorized:false,changed:false})});
+  verifyInstalledSource:()=>{},verifyRecoverySource:()=>sourceReady});
  return {agent,issue,request,stats,calls,remote,root};
 }
 
@@ -447,8 +455,11 @@ test('generic installed recovery derives original request from immutable V2 mani
  const first=await f.agent.pollOnce();
  assert.equal(first[0].status,'SUCCEEDED',JSON.stringify(first));
  assert.equal(first[0].originalRequestId,request.originalRequestId);
+ assert.equal(f.stats.inspections,1);
  assert.equal(f.stats.recoveries,1);
+ assert.deepEqual(f.calls.filter(c=>c.file===process.execPath).map(c=>c.args[1]),['inspect-installed','reconcile-installed']);
  await f.agent.pollOnce();
+ assert.equal(f.stats.inspections,1);
  assert.equal(f.stats.recoveries,1);
 });
 test('generic recovery rejects malformed or untrusted immutable specification at preparation',()=>{
@@ -474,6 +485,7 @@ test('generic original evidence missing blocks before one-shot effect claim and 
  assert.equal(result[0].code,'INSTALLED_RECOVERY_ORIGINAL_PREFLIGHT_NOT_ELIGIBLE');
  assert.deepEqual(result[0].failedChecks,['INSTALLED_RECOVERY_ORIGINAL_PREFLIGHT_NOT_ELIGIBLE']);
  assert.equal(result[0].leaseArchived,false);
+ assert.equal(f.stats.inspections,1);
  assert.equal(f.stats.recoveries,0);
  assert.equal(f.agent.loadLedger(f.request.requestId),null);
  assert.equal(fs.readdirSync(path.join(f.root,'requests')).some(n=>n.startsWith('effect-')),false);

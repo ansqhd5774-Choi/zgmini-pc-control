@@ -1,6 +1,7 @@
 import './controller-approved-installed-readonly.test.mjs';
 import './maintenance-recovery.test.mjs';
 import './maintenance-installed-recovery-request.test.mjs';
+import './maintenance-postcheck-reconciliation.test.mjs';
 import './wp06-recovery-evidence-precheck.test.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
