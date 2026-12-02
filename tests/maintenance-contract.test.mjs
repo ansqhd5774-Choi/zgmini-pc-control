@@ -967,3 +967,19 @@ test('retirement transition permits only the exact historical Alpaca removal and
  const protectedChange=clone(next);protectedChange.mutationsEnabled=true;
  assert.throws(()=>validateControllerConfigTransition(previous,protectedChange),/CONTROLLER_CONFIG_WRITE_OR_SEATS_CHANGED/);
 });
+
+test('Watchdog refresh envelope pins exact manifest bytes and authenticated issue identity',async()=>{
+ const {validateWatchdogRefreshRequest:validate,WATCHDOG_REFRESH_ISSUE_TITLE:title}=await import('../tools/maintenance-contract.mjs');
+ const {createHash}=await import('node:crypto');
+ const requestId='12345678-1234-4123-8123-123456789abc',sourceSha='a'.repeat(40),runnerName='zgmini-pc-04';
+ const manifest={schema:'ZGMINI_INDEPENDENT_CAS_INSTALL_V1',mode:'REFRESH_19_TO_19_CAS',scope:'OPERATOR_WATCHDOG_ABC_WITH_ONE_GUARDIAN_ROTATION',requestId,sourceSha,expectedRunnerName:runnerName};
+ const bytes=Buffer.from(JSON.stringify(manifest));
+ const request={schema:'ZGMINI_INDEPENDENT_CAS_REMOTE_REFRESH_V1',operation:'current-bundle-refresh',requestId,sourceSha,runnerName,manifestSha256:createHash('sha256').update(bytes).digest('hex')};
+ const issue={number:42,title,state:'open',user:{id:327938088,login:'ansqhd5774-Choi'},labels:[{name:'pc-maintenance'},{name:'pc-independent'}],body:JSON.stringify(request)};
+ assert.equal(validate(issue,bytes).executionAuthorized,false);
+ assert.equal(validate(issue,bytes).requestId,requestId);
+ for(const bad of [{...issue,user:{...issue.user,id:1}},{...issue,state:'closed'},{...issue,title:'pc-controller-update'},{...issue,labels:[{name:'pc-maintenance'}]},{...issue,body:JSON.stringify({...request,command:'anything'})},{...issue,body:JSON.stringify({...request,sourceSha:'b'.repeat(40)})}]){
+  assert.throws(()=>validate(bad,bytes),/WATCHDOG_REFRESH_REQUEST_BINDING_INVALID/);
+ }
+ assert.throws(()=>validate(issue,Buffer.concat([bytes,Buffer.from(' ')])),/WATCHDOG_REFRESH_REQUEST_BINDING_INVALID/);
+});
