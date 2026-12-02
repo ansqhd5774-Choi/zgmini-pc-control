@@ -333,7 +333,7 @@ export const SINGLE_PC_WRITER=Object.freeze({
  manifestSha256:'c4f58408f4360f7d03b9c359cda78ce4602c447d86ff15ad538cdb57d820acda',
  ownerId:327938088,repositoryId:1442936296,
 });
-export function authorizeSinglePcWriterOwner({repository,issue,identity,controlSha,manifestBytes}={}){
+function attestSinglePcWriterOwner({repository,issue,identity,controlSha}){
  const f=SINGLE_PC_WRITER;
  need(repository?.id===f.repositoryId&&repository.full_name===CONTROL_REPO&&
   repository.private===false&&repository.owner?.id===f.ownerId&&
@@ -342,15 +342,73 @@ export function authorizeSinglePcWriterOwner({repository,issue,identity,controlS
   issue.state==='open'&&!issue.pull_request&&issue.title===f.title&&
   Number.isSafeInteger(issue.number)&&issue.number>0&&SHA40.test(controlSha??'')&&
   issue.labels?.some(x=>x.name===f.label),'WRITER_B_SINGLE_PC_OWNER_STOP');
+}
+function isRetiredSinglePcRequest(id){
+ return ['d1e33802-9e86-4b4b-ae20-6cfdb0c2c2b8',
+  '310c8035-7cbb-4158-afde-f759a95c852b',
+  'f89327a9-9e87-4f8a-ac8e-fca518148e7f'].includes(id);
+}
+export function authorizeSinglePcWriterOwner({repository,issue,identity,controlSha,manifestBytes}={}){
+ const f=SINGLE_PC_WRITER;
+ attestSinglePcWriterOwner({repository,issue,identity,controlSha});
  const {request,manifest}=validateWriterBRequestManifest({body:issue.body,
   labels:[...issue.labels,{name:ISSUE_LABEL}],manifestBytes});
  need(request.approvalManifestPath===f.manifestPath&&
   request.approvalManifestSha256===f.manifestSha256&&
-  !['d1e33802-9e86-4b4b-ae20-6cfdb0c2c2b8',
-    '310c8035-7cbb-4158-afde-f759a95c852b',
-    'f89327a9-9e87-4f8a-ac8e-fca518148e7f'].includes(request.requestId),
+  !isRetiredSinglePcRequest(request.requestId),
   'WRITER_B_SINGLE_PC_EFFECT_STOP');
  return sealWriterBIssue(request,manifest,controlSha,issue.number);
+}
+
+// This request is admitted ONLY by the existing authenticated local Owner CLI.
+// The B Issue pins BOTH the reviewed public target effect and the complete
+// private prepared manifest. A preparation receipt by itself is not a B grant.
+// No new trust principal, Actions admission, remote receiver or policy grant.
+export const SCOPED_LOCAL_WRITER_REQUEST_SCHEMA='ZGMINI_PC_WRITER_SCOPED_LOCAL_B_REQUEST_V1';
+export function readScopedLocalWriterRequest({repository,issue,identity,controlSha}={}){
+ attestSinglePcWriterOwner({repository,issue,identity,controlSha});
+ let request;
+ try{request=JSON.parse(issue.body);}catch{fail('WRITER_B_SCOPED_REQUEST_STOP');}
+ need(exact(request,['schema','requestId','chatId','operation','controlRepository',
+  'preimageIssueNumber','effectSha256','approvalManifestSha256'])&&
+  request.schema===SCOPED_LOCAL_WRITER_REQUEST_SCHEMA&&UUID.test(request.requestId)&&
+  UUID.test(request.chatId)&&request.operation===OPERATION&&request.controlRepository===CONTROL_REPO&&
+  Number.isSafeInteger(request.preimageIssueNumber)&&request.preimageIssueNumber>0&&
+  request.preimageIssueNumber!==issue.number&&
+  SHA64.test(request.effectSha256)&&SHA64.test(request.approvalManifestSha256)&&
+  !isRetiredSinglePcRequest(request.requestId)&&
+  !issue.labels.some(x=>x.name===EXTENDED_DRAIN_LABEL||x.name===DRAIN_1200_LABEL),
+  'WRITER_B_SCOPED_REQUEST_STOP');
+ return request;
+}
+export function authorizeScopedLocalWriter({repository,issue,identity,controlSha,
+ effectBytes,manifestBytes,aRequest,aScope}={}){
+ const request=readScopedLocalWriterRequest({repository,issue,identity,controlSha});
+ need(Buffer.isBuffer(effectBytes)&&effectBytes.length>0&&effectBytes.length<=65536&&
+  sha256(effectBytes)===request.effectSha256&&
+  Buffer.isBuffer(manifestBytes)&&manifestBytes.length>200&&manifestBytes.length<=65536&&
+  sha256(manifestBytes)===request.approvalManifestSha256,
+  'WRITER_B_SCOPED_BYTES_STOP');
+ let effect,manifest;
+ try{effect=JSON.parse(effectBytes.toString('utf8'));manifest=JSON.parse(manifestBytes.toString('utf8'));}
+ catch{fail('WRITER_B_SCOPED_JSON_STOP');}
+ validateWriterBPreparationEffect(effect,{request:aRequest,scope:aScope,issueNumber:request.preimageIssueNumber});
+ validateWriterBManifest(manifest);
+ const target=new Map(effect.files.map(f=>[f.path,f]));
+ const protectedPaths=new Set(effect.protectedPaths);
+ need(manifest.sourceRoot==='E:\\ZGmini\\projects\\zgmini-earnings-history-pc-release'&&
+  manifest.sourceBranch===effect.sourceBranch&&manifest.candidateSourceSha===effect.candidateSourceSha&&
+  !Object.hasOwn(manifest,'coreMaintenance')&&manifest.files.length===target.size&&
+  manifest.files.every(f=>exact(f,FILE_KEYS)&&target.get(f.path)?.change===f.change&&
+   target.get(f.path)?.afterSha256===f.afterSha256)&&
+  manifest.protectedFiles.length===protectedPaths.size&&
+  manifest.protectedFiles.every(f=>protectedPaths.has(f.path))&&
+  SHA64.test(manifest.runtimeDependencies.taskXmlSha256??''),
+  'WRITER_B_SCOPED_EFFECT_STOP');
+ // The manifest bytes are reconstructed from the protected A ledger and fresh
+ // local observation by prepareScopedWriterBManifest, not read from an Issue.
+ // Installer retains all existing live CAS/claim/backup/rollback checks.
+ return sealWriterBIssue({...request,approvalManifestPath:null},manifest,controlSha,issue.number);
 }
 
 function sealWriterBIssue(request,manifest,controlSha,issueNumber){

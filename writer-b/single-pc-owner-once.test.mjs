@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {SINGLE_PC_WRITER as F,authorizeSinglePcWriterOwner,assertAuthenticatedWriterBIssue,authorizeWriterBIssue} from './contract.mjs';
+import {SINGLE_PC_WRITER as F,authorizeSinglePcWriterOwner,assertAuthenticatedWriterBIssue,authorizeWriterBIssue,authorizeScopedLocalWriter,readScopedLocalWriterRequest,
+ SCOPED_LOCAL_WRITER_REQUEST_SCHEMA,sha256} from './contract.mjs';
 import {validateLocalSinglePcContext,validateScopedPreparationIssue} from './single-pc-owner-once.mjs';
 const repo='ansqhd5774-Choi/zgmini-pc-control',owner='ansqhd5774-Choi';
 function fixture(){
@@ -55,4 +56,58 @@ test('read-only preparation accepts only exact closed Owner A request, never a B
   {body:JSON.stringify({...body,preimageManifestPath:'../../ledger.json'})},
   {body:JSON.stringify({...body,command:'anything'})}])
   assert.throws(()=>validateScopedPreparationIssue({...a,issue:{...issue,...change}}),/^Error: WRITER_B_PREPARATION_/);
+});
+
+function scopedBFixture(){
+ const x=fixture(),e=JSON.parse(fs.readFileSync(new URL('../approvals/writer-effects/w01-inflation30-1832.json',import.meta.url)));
+ const aRequest={sourceRepository:e.sourceRepository,sourceBranch:e.sourceBranch,
+  sourceSha:e.candidateSourceSha,requestId:e.preimageRequestId,
+  preimageManifestPath:e.preimageManifestPath,preimageManifestSha256:e.preimageManifestSha256};
+ const aScope={manifestPath:e.preimageManifestPath,manifestSha256:e.preimageManifestSha256,
+  files:e.files.map(({path,change})=>({path,change}))};
+ const m=JSON.parse(x.manifestBytes);
+ m.sourceBranch=e.sourceBranch;m.candidateSourceSha=e.candidateSourceSha;
+ delete m.coreMaintenance;
+ m.files=e.files.map(f=>({...f,beforeSha256:f.change==='A'?null:sha256(Buffer.from('before:'+f.path))}));
+ m.protectedFiles=[];
+ m.runtimeDependencies={taskXmlSha256:'b'.repeat(64),consumers:[{
+  id:'core-launcher',kind:'LAUNCHER',path:'E:\\ZGmini\\data\\pc-writer\\archive-sidecar-r7\\run-original-then-archive.vbs',
+  sha256:'c'.repeat(64),dependsOn:['scripts/pc-writer/run-local.mjs']}]};
+ const effectBytes=Buffer.from(JSON.stringify(e)),manifestBytes=Buffer.from(JSON.stringify(m));
+ const body={schema:SCOPED_LOCAL_WRITER_REQUEST_SCHEMA,
+  requestId:'2ddf2c65-423d-4e71-8259-d490366ec714',chatId:'a67cd0f6-508a-4a73-87e3-88174bd8e52e',
+  operation:'pc-writer-source-install',controlRepository:repo,
+  preimageIssueNumber:e.preimageIssueNumber,effectSha256:sha256(effectBytes),
+  approvalManifestSha256:sha256(manifestBytes)};
+ return {...x,issue:{...x.issue,body:JSON.stringify(body)},effectBytes,manifestBytes,aRequest,aScope};
+}
+test('scoped local B binds exact W01 effect and complete manifest, retaining the old Owner identity',()=>{
+ const x=scopedBFixture(),a=authorizeScopedLocalWriter(x);
+ assert.doesNotThrow(()=>assertAuthenticatedWriterBIssue(a));
+ assert.equal(a.manifest.files.length,10);
+ assert.equal(a.manifestSha256,sha256(x.manifestBytes));
+ assert.equal(a.manifestPath,null);
+ assert.throws(()=>authorizeSinglePcWriterOwner(x),/^Error: WRITER_B_/);
+});
+for(const [name,edit] of [
+ ['wrong owner',x=>x.identity.id++],
+ ['wrong repo',x=>x.repository.id++],
+ ['closed B',x=>x.issue.state='closed'],
+ ['wrong label',x=>x.issue.labels=[{name:'pc-job'}]],
+ ['wrong title',x=>x.issue.title='pc-job'],
+ ['wrong A scope',x=>x.aScope.files.pop()],
+ ['effect bytes changed',x=>x.effectBytes=Buffer.from('{}')],
+ ['prepared manifest changed',x=>x.manifestBytes=Buffer.from('{}')],
+ ['old consumed request',x=>{const b=JSON.parse(x.issue.body);b.requestId='310c8035-7cbb-4158-afde-f759a95c852b';x.issue.body=JSON.stringify(b);}],
+ ['arbitrary command',x=>{const b=JSON.parse(x.issue.body);b.command='anything';x.issue.body=JSON.stringify(b);}],
+ ['unapproved file despite matching prepared digest',x=>{const m=JSON.parse(x.manifestBytes);m.files[0].path='lib/unapproved.mjs';x.manifestBytes=Buffer.from(JSON.stringify(m));const b=JSON.parse(x.issue.body);b.approvalManifestSha256=sha256(x.manifestBytes);x.issue.body=JSON.stringify(b);}],
+ ['unapproved extended pause',x=>x.issue.labels.push({name:'pc-writer-b-extended-drain-2400'})],
+])test('scoped local B rejects '+name,()=>{
+ const x=scopedBFixture();edit(x);
+ assert.throws(()=>authorizeScopedLocalWriter(x),/^Error: WRITER_B_/);
+});
+test('A preparation result alone is never a scoped local B request',()=>{
+ const x=scopedBFixture();
+ x.issue.body=JSON.stringify({schema:'ZGMINI_SINGLE_PC_WRITER_PREPARATION_RESULT_V1',status:'PREPARED_NOT_AUTHORIZED'});
+ assert.throws(()=>readScopedLocalWriterRequest(x),{code:'WRITER_B_SCOPED_REQUEST_STOP'});
 });
