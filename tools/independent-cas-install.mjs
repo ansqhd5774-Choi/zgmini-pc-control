@@ -422,6 +422,20 @@ export function validateRemoteRefreshApproval(context){
  need(binding!==null,'INSTALL_REMOTE_REFRESH_BINDING_DENIED');
  return binding;
 }
+// Bind an optional receiver candidate to the existing activation file. This
+// is not receiver authentication and never substitutes for the operator guard.
+export function bindInstallInvocation(approval,requestId,candidateEvidence=null){
+ const a=validateInstallApproval(approval);
+ need(a.requestId===requestId,'INSTALL_REQUEST_MISMATCH');
+ if(candidateEvidence===null)return a;
+ need(candidateEvidence&&typeof candidateEvidence==='object'&&!Array.isArray(candidateEvidence)&&
+  Object.keys(candidateEvidence).length===3&&
+  ['request','runnerName','sourceSha'].every(k=>Object.hasOwn(candidateEvidence,k))&&
+  candidateEvidence.request?.operation==='current-bundle-refresh',
+  'INSTALL_REMOTE_REFRESH_BINDING_DENIED');
+ validateRemoteRefreshApproval({...candidateEvidence,approval:a});
+ return a;
+}
 export function activationReady(status,pid,underLease,isAlive=alive,now=Date.now()){
  return status?.pid===pid&&status.state===(underLease?'PAUSED':'HEALTHY')&&
   status.standbyReadyCount===2&&status.standbyRole==='READY'&&status.secondStandbyRole==='READY'&&
@@ -429,13 +443,14 @@ export function activationReady(status,pid,underLease,isAlive=alive,now=Date.now
   isAlive(pid)===true&&isAlive(status.standbyPid)===true&&isAlive(status.secondStandbyPid)===true&&
   Number.isFinite(Date.parse(status.at))&&now>=Date.parse(status.at)&&now-Date.parse(status.at)<30000;
 }
-export async function main(args=process.argv.slice(2),candidateEvidence={}){
+export async function main(args=process.argv.slice(2),candidateEvidence=null){
  const operatorSession=process.platform==='win32'&&!process.env.GITHUB_ACTIONS&&!process.env.RUNNER_NAME;
  let preflightContext=null;
  if(process.platform==='win32'&&args.length===1&&['--prepare-writer-refresh','--prepare-current-refresh','--observe'].includes(args[0])&&process.env.GITHUB_ACTIONS==='true'){
   try{preflightContext=validateRefreshPreflightEvent({event:load(process.env.GITHUB_EVENT_PATH),env:process.env});}catch{}
  }
  need(process.platform==='win32'&&(operatorSession||preflightContext!==null),'INSTALL_OPERATOR_ONLY');
+ if(candidateEvidence!==null)need(operatorSession&&args.length===2&&args[0]==='--apply','INSTALL_OPERATOR_ONLY');
  need(git(['remote','get-url','origin']).toString().trim().replace(/\.git$/,'')==='https://github.com/ansqhd5774-Choi/zgmini-pc-control','INSTALL_REPO_MISMATCH');
  if(args.length===1&&args[0]==='--observe'){
   need(operatorSession||preflightContext?.operation==='independent-cas-read-only-observation','INSTALL_OPERATOR_ONLY');
@@ -480,8 +495,7 @@ export async function main(args=process.argv.slice(2),candidateEvidence={}){
    newModulePresent:false,aclWrites:0};
  }
  need(args.length===2&&args[0]==='--apply'&&/^[a-f0-9-]{36}$/.test(args[1]),'INSTALL_ARGS_DENIED');
- const a=validateInstallApproval(load(path.join(repo,'approvals/independent-cas-activations',args[1]+'.json')));
- need(a.requestId===args[1],'INSTALL_REQUEST_MISMATCH');
+ const a=bindInstallInvocation(load(path.join(repo,'approvals/independent-cas-activations',args[1]+'.json')),args[1],candidateEvidence);
  git(['merge-base','--is-ancestor',a.sourceSha,'HEAD']);
  for(const [rel,digest] of Object.entries(a.files))need(hash(source(a.sourceSha,rel))===digest&&git(['hash-object','--path='+rel,rel]).toString().trim()===git(['rev-parse',a.sourceSha+':'+rel]).toString().trim(),'INSTALL_SOURCE_HASH_MISMATCH');
  const before=ready();direct(receipts,true);direct(control+'/tools',true);

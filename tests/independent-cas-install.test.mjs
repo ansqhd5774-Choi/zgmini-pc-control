@@ -1,7 +1,7 @@
 import './process-inventory-timeout.test.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {validateInstallApproval,validateRemoteRefreshApproval,validateInstalledBundlePreimage,installSourceFiles,main,summarizeReadyPreimageDigests,findActiveIndependentCasTransitionMarkers,independentCasTransitionMarkers,summarizeControllerInstallLease,summarizeIndependentCasReadOnlyObservation,summarizeExternalRuntimeManifestPins} from '../tools/independent-cas-install.mjs';
+import {validateInstallApproval,validateRemoteRefreshApproval,bindInstallInvocation,validateInstalledBundlePreimage,installSourceFiles,main,summarizeReadyPreimageDigests,findActiveIndependentCasTransitionMarkers,independentCasTransitionMarkers,summarizeControllerInstallLease,summarizeIndependentCasReadOnlyObservation,summarizeExternalRuntimeManifestPins} from '../tools/independent-cas-install.mjs';
 import {validateResult as validateRefreshReceipt} from '../tools/independent-cas-refresh-preflight-report.mjs';
 import {independentCasFiles} from '../tools/independent-cas-bundle-verifier.mjs';
 import {independentControllerPolicy,independentRuntimeManifestPinSchema,validIndependentRuntimeManifestPins} from '../tools/independent-cas-watchdog-runtime.mjs';
@@ -724,6 +724,30 @@ test('nineteen-module refresh requires exact pinned 19-file preimage and keeps t
  altered.independentCasPolicy.bundleManifestSha256=digest(Buffer.from(JSON.stringify(altered.independentCasPolicy.bundleManifest)));
  assert.equal(validateInstalledBundlePreimage(altered,files,independentCasFiles,false),false);
  assert.equal(validateInstalledBundlePreimage(manifest,files,independentCasFiles,true),false);
+});
+test('current refresh invocation binds the loaded activation file without changing local installation',()=>{
+ const approval={...abcApproval(),mode:'REFRESH_19_TO_19_CAS',
+  expectedRunnerName:'zgmini-pc-03',preimageBundleManifestSha256:'f'.repeat(64),
+  preimageBundleFiles:Object.fromEntries(independentCasFiles.map(p=>[p,'e'.repeat(64)]))};
+ const request={schema:'ZGMINI_INDEPENDENT_CAS_REMOTE_REFRESH_V1',
+  operation:'current-bundle-refresh',requestId:approval.requestId,
+  sourceSha:approval.sourceSha,runnerName:approval.expectedRunnerName};
+ const evidence={request,sourceSha:approval.sourceSha,runnerName:approval.expectedRunnerName};
+ assert.equal(bindInstallInvocation(approval,approval.requestId,evidence),approval);
+ const local=good();assert.equal(bindInstallInvocation(local,local.requestId),local);
+ for(const bad of [{}, {...evidence,runnerName:'zgmini-pc-04'},
+  {...evidence,sourceSha:'0'.repeat(40)}, {...evidence,approval},
+  {...evidence,request:{...request,operation:'writer-bundle-refresh'}},
+  {...evidence,request:{...request,requestId:'87654321-1234-4234-8234-123456789abc'}}]){
+  assert.throws(()=>bindInstallInvocation(approval,approval.requestId,bad),/INSTALL_REMOTE_REFRESH_BINDING_DENIED/);
+ }
+ assert.throws(()=>bindInstallInvocation(approval,'87654321-1234-4234-8234-123456789abc',evidence),/INSTALL_REQUEST_MISMATCH/);
+ assert.throws(()=>bindInstallInvocation({...approval,preimageBundleFiles:{}},approval.requestId,evidence),/INSTALL_UPGRADE_PREIMAGE_INVALID/);
+});
+test('receiver candidate does not grant an Actions apply session',async()=>{
+ const prior=process.env.GITHUB_ACTIONS;
+ try{process.env.GITHUB_ACTIONS='true';await assert.rejects(main(['--apply',good().requestId],{request:{},runnerName:'zgmini-pc-03',sourceSha:'a'.repeat(40)}),/INSTALL_OPERATOR_ONLY/);}
+ finally{if(prior===undefined)delete process.env.GITHUB_ACTIONS;else process.env.GITHUB_ACTIONS=prior;}
 });
 test('nineteen-module refresh preparation rejects unauthenticated Actions, never permits Actions install',async()=>{
  const previous=process.env.GITHUB_ACTIONS;
