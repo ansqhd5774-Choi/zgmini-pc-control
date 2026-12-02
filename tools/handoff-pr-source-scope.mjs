@@ -30,14 +30,16 @@ export function handoffScope(comparison,base,head,independentCoverage=false){
      !Array.isArray(c.commits)||c.commits.length!==c.total_commits||
      c.commits.at(-1)?.sha!==head||
      !Array.isArray(c.files)||c.files.length<1||
-     c.files.length>REPORTS.size)return FULL;
+     c.files.length>REPORTS.size+1)return FULL;
   const names=new Set();
   for(const f of c.files){
     if(!(REPORTS.has(f?.filename)||f?.filename===INDEPENDENT_TEST)||f.status!=='modified'||
        f.previous_filename!==undefined||names.has(f.filename))return FULL;
     names.add(f.filename);
   }
-  if(names.has(INDEPENDENT_TEST))return names.size===1&&independentCoverage===true?INDEPENDENT:FULL;
+  // Compose only the already reviewed report and independently covered fixture scopes.
+  // Unknown paths and missing companion coverage still execute both existing suites.
+  if(names.has(INDEPENDENT_TEST))return independentCoverage===true?INDEPENDENT:FULL;
   return NA;
 }
 

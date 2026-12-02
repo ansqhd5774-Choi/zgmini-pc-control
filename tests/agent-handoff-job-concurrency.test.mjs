@@ -458,9 +458,14 @@ test('PR evidence scope only skips proven report or independent fixture edits',a
  assert.equal(hasIndependentCoverage(intakeBlob,null),false);
  assert.equal(handoffScope({...proof,files:[independent]},base,head),'FULL_EXISTING');
  assert.equal(handoffScope({...proof,files:[independent]},base,head,true),'INDEPENDENT_TEST_ONLY');
+ for(const files of [[independent,report],[otherReport,independent,report]]){
+  assert.equal(handoffScope({...proof,files},base,head,true),'INDEPENDENT_TEST_ONLY');
+  assert.equal(handoffScope({...proof,files},base,head,false),'FULL_EXISTING');
+ }
+ assert.equal(handoffScope({...proof,files:[independent,report,otherReport,{filename:'tests/engine.test.mjs',status:'modified'}]},base,head,true),'FULL_EXISTING');
+ assert.equal(handoffScope({...proof,files:[independent,independent,report]},base,head,true),'FULL_EXISTING');
  assert.equal(await resolveHandoffScope({event,checkoutHead:head,compare:async()=>({...proof,files:[independent]}),independentCoverage:true}),'INDEPENDENT_TEST_ONLY');
  for(const files of [
-  [independent,report],
   [independent,{filename:'tools/maintenance-preflight-readonly.mjs',status:'modified'}],
   [{...independent,status:'added'}],
   [{...independent,status:'removed'}],
@@ -490,6 +495,9 @@ test('PR evidence scope only skips proven report or independent fixture edits',a
  assert.equal(reads,0);
  assert.equal(await resolveHandoffScope({event,checkoutHead:head,compare:async()=>({...proof,files:[independent]}),independentCoverage:coverage}),'INDEPENDENT_TEST_ONLY');
  assert.equal(reads,1);
+ assert.equal(await resolveHandoffScope({event,checkoutHead:head,compare:async()=>({...proof,files:[report,otherReport,independent]}),independentCoverage:coverage}),'INDEPENDENT_TEST_ONLY');
+ assert.equal(reads,2);
+ assert.equal(await resolveHandoffScope({event,checkoutHead:head,compare:async()=>({...proof,files:[report,independent]}),independentCoverage:false}),'FULL_EXISTING');
  assert.equal(await resolveHandoffScope({event,checkoutHead:head,compare:async()=>({...proof,files:[independent]}),independentCoverage:async()=>{throw Error('offline');}}),'FULL_EXISTING');
  assert.equal(await resolveHandoffScope({event,checkoutHead:base,compare:async()=>proof}),'FULL_EXISTING');
  assert.equal(await resolveHandoffScope({event,checkoutHead:head,compare:async()=>{throw Error('offline');}}),'FULL_EXISTING');
