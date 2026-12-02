@@ -1,5 +1,6 @@
 // Historical two-PC workflow assertions use immutable fixtures; current topology is tested in single-operating-pc.test.mjs.
 import './w04-3409-source-preflight-readonly.test.mjs';
+import './w06-fixed-receipt-readonly.test.mjs';
 import './w04-3516-archive-receipt-readonly.test.mjs';
 import test from 'node:test';
 // Source-only fixed orphan Owner CAS hashes, no operational effect.
@@ -134,6 +135,19 @@ test('W06 fixed task cadence scope accepts operating-only request and no arbitra
  assert.throws(()=>authenticateProcess({...scoped,issue:{...scoped.issue,
   body:JSON.stringify({...body,probe:'w06-cnn-task-cadence-readonly',
    taskName:'SECRET'})}},env,'operating'));
+});
+test('W06 fixed historical receipt inventory admits only exact operating probe',()=>{
+ const e=event(),raw=JSON.parse(e.issue.body),probe='w06-fixed-receipt-readonly';
+ const request=(extra={})=>({...e,issue:{...e.issue,body:JSON.stringify({...raw,probe,...extra})}});
+ assert.equal(authenticateProcess(request(),env,'operating').w06FixedReceiptReadonly,true);
+ assert.equal(authenticateProcess(e,env,'operating').w06FixedReceiptReadonly,undefined);
+ assert.throws(()=>authenticateProcess(request(),env,'handoff'));
+ for(const extra of [{probe:probe+';cmd'},{probe:'w06-any-receipt-readonly'},{path:'E:/private'},{jobId:'arbitrary'},{originalRequestId:'arbitrary'}])
+  assert.throws(()=>authenticateProcess(request(extra),env,'operating'));
+ const fixed={status:'STATE_UNKNOWN',code:'W06_FIXED_RECEIPTS_UNVERIFIED',cases:[],operationalWrites:0};
+ const result={schema:'ZGMINI_PC_PROCESS_INVENTORY_RESULT_V1',w06FixedReceipt:fixed};
+ assert.deepEqual(JSON.parse(serializeProcessResult(result)).w06FixedReceipt,fixed);
+ assert.ok(toText(result).includes('w06FixedReceipt='+JSON.stringify(fixed)));
 });
 test('exact read-only schema, owner, roles and run provenance',()=>{
  assert.equal(authenticateProcess(event(),env,'operating').role,'operating');
@@ -4467,12 +4481,17 @@ test('5189 exact original R6 receipt verifies terminal status only, not data com
  }
 });
 
-test('5375 receipt probe uses existing authenticated operating scope only',()=>{
- const e=event(),body=JSON.parse(e.issue.body);
- const scoped={...e,issue:{...e.issue,body:JSON.stringify({...body,probe:'w06-5375-receipt-readonly'})}};
- assert.equal(authenticateProcess(scoped,env,'operating').w06Receipt5375,true);
- assert.throws(()=>authenticateProcess(scoped,env,'handoff'));
- for(const extra of [{path:'arbitrary'},{probe:'w06-5375-receipt-readonly;cmd'},{jobId:'other'}])
-  assert.throws(()=>authenticateProcess({...e,issue:{...e.issue,
-   body:JSON.stringify({...body,probe:'w06-5375-receipt-readonly',...extra})}},env,'operating'));
+test('5375 receipt probe preserves historical scope and returns the same safe classification in both formats',()=>{
+ const e=event(),raw=JSON.parse(e.issue.body),probe='w06-5375-receipt-readonly';
+ const request=(extra={})=>({...e,issue:{...e.issue,body:JSON.stringify({...raw,probe,...extra})}});
+ const ctx=authenticateProcess(request(),env,'operating');
+ assert.equal(ctx.w06Receipt5375,true);
+ assert.equal(ctx.w06FixedReceiptReadonly,undefined);
+ assert.throws(()=>authenticateProcess(request(),env,'handoff'));
+ for(const extra of [{path:'arbitrary'},{probe:probe+';cmd'},{jobId:'other'}])
+  assert.throws(()=>authenticateProcess(request(extra),env,'operating'));
+ const fixed={status:'STATE_UNKNOWN',code:'W06_5375_RECEIPTS_UNVERIFIED',jobs:[],operationalWrites:0};
+ const result={schema:'ZGMINI_PC_PROCESS_INVENTORY_RESULT_V1',w06Receipt5375:fixed};
+ assert.deepEqual(JSON.parse(serializeProcessResult(result)).w06Receipt5375,fixed);
+ assert.ok(toText(result).includes('w06Receipt5375='+JSON.stringify(fixed)));
 });
