@@ -1,0 +1,14 @@
+{
+  "schema": "ZGMINI_PC_RESULT_V1",
+  "jobId": "run-46983318225-1-seat-3",
+  "requestId": "pc-5197-5442-recovery-proof-20261203",
+  "operation": "core-status",
+  "seat": 3,
+  "status": "PASS",
+  "code": "PUBLIC_RESULT_CODE_REDACTED",
+  "actualExecutionSha": "17208f2eaf8a5c4b623e47860ab4210325f266d9",
+  "reportTransfer": {
+    "status": "SUMMARY_ONLY",
+    "code": "PUBLIC_REPOSITORY_REDACTED"
+  }
+}
