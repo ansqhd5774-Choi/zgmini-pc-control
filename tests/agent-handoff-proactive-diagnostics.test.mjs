@@ -565,3 +565,24 @@ test('#5479 rolling ranges partition exact window and older rotation is determin
  const slots=Array.from({length:4},(_,i)=>now+i*900000);
  assert.ok(slots.some(t=>diagnosticWindows(t)[0].hi<Math.floor(t/1000)));
 });
+
+test('#5479 empty rolling week finishes inside the production inventory budget',async()=>{
+ const inv=createRunInventory(windowPort([]),now);
+ for(let batch;batch=await inv.next();)inv.ack();
+ assert.equal(inv.progress().state,'COMPLETE');assert.ok(inv.progress().requests<=32);
+});
+test('#5479 pre-effect budget exhaustion returns partial without a write',async()=>{
+ const rows=[run(1234)],io=ioFor(rows);
+ io.openInventory=at=>createRunInventory(windowPort(rows),at,{windows:[inventoryBounds]});
+ io.findShards=async()=>{throw Error('PROACTIVE_DIAG_RUNNER_SCAN_BUDGET_STOP');};
+ const out=await scanLatest(io,now);
+ assert.equal(out.diagnosticState,'PARTIAL');assert.equal(out.stopReason,'WORK_BUDGET');
+ assert.equal(out.inventoryProgress.pending.length,1);assert.equal(io.posted.length,0);
+});
+test('#5479 post-effect readback budget exhaustion is not reported as partial success',async()=>{
+ const io=ioFor([run(1235)]),post=io.postComment,find=io.findShards;let wrote=false;
+ io.postComment=async(...args)=>{await post(...args);wrote=true;};
+ io.findShards=async month=>{if(wrote)throw Error('PROACTIVE_DIAG_RUNNER_SCAN_BUDGET_STOP');return find(month);};
+ await assert.rejects(()=>scanLatest(io,now),/WRITE_READBACK_BUDGET_UNKNOWN/);
+ assert.equal(io.posted.length,1);
+});

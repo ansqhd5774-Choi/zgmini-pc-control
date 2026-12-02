@@ -166,7 +166,8 @@ export function lookbackQuery(nowMs){
 }
 
 const RUN_STATUSES=['failure','timed_out'];
-const RUN_WINDOW_SECONDS=6*60*60;
+// At most 15 empty twelve-hour windows (30 status reads) in seven days.
+const RUN_WINDOW_SECONDS=12*60*60;
 const RUN_INVENTORY_REQUEST_LIMIT=32;
 const sharedReadFailure=error=>/GITHUB_HTTP_(?:401|403|429)(?:_|$)|TOKEN_MISSING|SCAN_BUDGET_STOP/.test(error?.message??'');
 const budgetStop=error=>error?.message==='PROACTIVE_DIAG_RUNNER_SCAN_BUDGET_STOP';
@@ -279,10 +280,6 @@ export async function scanLatest(io,nowMs){
   if(!io||(typeof io.openInventory!=='function'&&typeof io.listRuns!=='function')||['getRun','getJobs','getLog','readLedger','readLegacyComments',
     'findShards','readShard','readShardComments','createShard','postComment']
     .some(k=>typeof io[k]!=='function'))stop('IO_REQUIRED');
-  assertLegacyLedger(await io.readLedger());
-  const legacy=await io.readLegacyComments();
-  if(!Array.isArray(legacy)||!legacy.some(x=>x.id===SCOUT_POLICY.legacyAnchorCommentId))
-    stop('ARCHIVE_NOT_VERIFIED');
   const canContinue=()=>typeof io.canContinue!=='function'||io.canContinue();
   // Legacy injected listRuns remains for callers/tests; production uses windows.
   let legacyInventoryRead=false;
@@ -296,6 +293,12 @@ export async function scanLatest(io,nowMs){
   // Reuse authenticated month evidence for early dedup checks only.
   // A missing marker still requires a fresh pre-write readback below.
   const checkedMonths=new Map();
+  let effectPending=false,stopReason=null;
+  try{
+  assertLegacyLedger(await io.readLedger());
+  const legacy=await io.readLegacyComments();
+  if(!Array.isArray(legacy)||!legacy.some(x=>x.id===SCOUT_POLICY.legacyAnchorCommentId))
+    stop('ARCHIVE_NOT_VERIFIED');
   scan: while(posted<SCOUT_POLICY.maxNewComments&&canContinue()){
     const batch=await inventory.next();if(!batch)break;
     const selected=selectRecentFailures(batch.runs,nowMs);
@@ -349,7 +352,11 @@ export async function scanLatest(io,nowMs){
     shards=await loadShardEvidence(io,month);
     if(recordedInEntries(shards,run)){existing++;continue;}
     if(!canContinue())break scan;
+    // A create can have an effect before its readback. Never convert an
+    // exhausted readback budget into a successful partial disposition.
+    effectPending=true;
     let target=await ensureShard(io,month,shards);
+    effectPending=false;
     // The immediately preceding pre-write readback already authenticated
     // a reused shard. Only a new shard requires another full index read.
     if(!shards.some(x=>x.issue.number===target.number))
@@ -360,6 +367,7 @@ export async function scanLatest(io,nowMs){
       SCOUT_POLICY.maxShardComments)stop('SHARD_WRITE_SCOPE_DRIFT');
     if(!canContinue())break scan;
     let after;
+    effectPending=true;
     try{await io.postComment(target.number,report);}
     catch(error){
       after=await loadShardEvidence(io,month);
@@ -372,6 +380,7 @@ export async function scanLatest(io,nowMs){
     // A reconciled lost ACK already supplied the exact authenticated readback.
     after??=await loadShardEvidence(io,month);
     if(!recordedInEntries(after,run))stop('WRITE_READBACK_STOP');
+    effectPending=false;
     // A verified write must update the early-dedup snapshot for later runs.
     checkedMonths.set(month,after);
     posted++;
@@ -380,8 +389,16 @@ export async function scanLatest(io,nowMs){
     }
     inventory.ack();
   }
+  }catch(error){
+    if(!budgetStop(error))throw error;
+    if(effectPending)stop('WRITE_READBACK_BUDGET_UNKNOWN');
+    stopReason='WORK_BUDGET';
+  }
   const inventoryProgress=inventory.progress();
-  return Object.freeze({schema:SCOUT_POLICY.version,
+  stopReason??=posted>=SCOUT_POLICY.maxNewComments?'REPORT_LIMIT':!canContinue()?'WORK_BUDGET':
+    inventoryProgress.state==='PARTIAL'?'INVENTORY_PARTIAL':null;
+  const diagnosticState=unverified||inventoryProgress.state==='PARTIAL'||stopReason==='WORK_BUDGET'?'PARTIAL':'COMPLETE';
+  return Object.freeze({schema:SCOUT_POLICY.version,diagnosticState,stopReason,
     cutoff:new Date(nowMs-SCOUT_POLICY.lookbackDays*86400000).toISOString(),scanned,
     recentFailures,excludedOld,
     unverified,unverifiedRuns,inventoryProgress,alreadyRecorded:existing,newReports:posted,
@@ -502,7 +519,10 @@ export async function main(env=process.env){
   // Existing workflow timeout is six minutes. Keep reserve for a write's
   // authenticated readback; an uncertain write still stops, never retries.
   const deadline=performance.now()+330000,workDeadline=deadline-60000;
-  const request=(resource,options)=>requestGithub(resource,options,deadline);
+  const request=async(resource,options)=>{
+    try{return await requestGithub(resource,options,deadline);}
+    catch(error){if((options?.method??'GET')==='GET'&&performance.now()>=deadline)stop('SCAN_BUDGET_STOP');throw error;}
+  };
   const canContinue=()=>performance.now()<workDeadline;
   const readPage=(status,lo,hi,page)=>request('actions/runs?status='+status+'&created='+
     encodeURIComponent(new Date(lo*1000).toISOString()+'..'+new Date(hi*1000).toISOString())+
@@ -547,6 +567,7 @@ export async function main(env=process.env){
   const message='# ZGMINI 능동 GitHub 진단\n\n'+
     '- 조회된 최근 7일 후보: '+result.recentFailures+'\n'+
     '- 목록 관측 상태: '+result.inventoryProgress.state+' / 미처리 구간 '+result.inventoryProgress.pending.length+' / 미확인 구간 '+result.inventoryProgress.gaps.length+'\n'+
+    '- 진단 상태: '+result.diagnosticState+' / 미검증 Run '+result.unverified+' / 중단 범위 '+(result.stopReason??'없음')+'\n'+
     '- 새 진단 댓글: '+result.newReports+'\n'+
     '- 이미 기록된 실행: '+result.alreadyRecorded+'\n'+
     '- 역사 보관 원장(읽기 전용): #'+issue+'\n'+
