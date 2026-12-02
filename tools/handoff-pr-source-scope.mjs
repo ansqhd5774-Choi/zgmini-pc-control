@@ -3,6 +3,7 @@
 import {readFileSync,appendFileSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
 import {pathToFileURL} from 'node:url';
+import {PUBLIC_INTAKE_REGRESSION} from '../ci-approval/public-completed-run-observe.mjs';
 
 const REPO='ansqhd5774-Choi/zgmini-pc-control';
 const REPO_ID=1442936296;
@@ -48,14 +49,18 @@ export async function resolveHandoffScope({event,checkoutHead,compare,independen
        p?.base?.repo?.id!==REPO_ID||p?.head?.repo?.id!==REPO_ID||
        p.base.ref!=='main'||!SHA.test(base??'')||!SHA.test(head??'')||
        checkoutHead!==head||typeof compare!=='function')return FULL;
-    return handoffScope(await compare(base,head),base,head,independentCoverage);
+    const comparison=await compare(base,head);
+    const candidate=handoffScope(comparison,base,head,true);
+    if(candidate!==INDEPENDENT)return candidate;
+    const coverage=typeof independentCoverage==='function'?await independentCoverage():independentCoverage;
+    return coverage===true?INDEPENDENT:FULL;
   }catch{return FULL;}
 }
 
 // Reviewed companion revisions are optional optimization evidence only.
 // A changed/missing workflow disables the skip; it cannot reject a PR.
 export function hasIndependentCoverage(intakeBlob,windowsBlob){
-  return ['46e0b03f39892306e68d7ad046f9859ae997acb2','551fb71716c985489b9d2e78c6e3680ba8b4dd70'].includes(intakeBlob)&&
+  return intakeBlob===PUBLIC_INTAKE_REGRESSION.blobSha&&
     windowsBlob==='db0c2955376eb1e9710c93d9dde1b0a319a48b51';
 }
 function readIndependentCoverage(){
@@ -77,7 +82,7 @@ async function main(){
     const checkoutHead=execFileSync('git',['rev-parse','HEAD'],{
       encoding:'utf8',timeout:3000,windowsHide:true
     }).trim();
-    mode=await resolveHandoffScope({event,checkoutHead,independentCoverage:readIndependentCoverage(),compare:async(base,head)=>{
+    mode=await resolveHandoffScope({event,checkoutHead,independentCoverage:readIndependentCoverage,compare:async(base,head)=>{
       const response=await fetch('https://api.github.com/repos/'+REPO+
         '/compare/'+base+'...'+head+'?per_page=100',{
         headers:{Accept:'application/vnd.github+json',
