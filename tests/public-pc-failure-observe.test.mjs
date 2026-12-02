@@ -67,3 +67,52 @@ test('read-only workflow_run observer uses immutable Node24 Actions without new 
 
 test('actual #5340 dynamic run name preserves static workflow identity and all-skipped result',async()=>{for(const names of [['dynamic','dynamic'],['static','dynamic'],['dynamic','static']]){const x=fixture(),title='ZGMINI PC Job issue #5340';const run={...x.event.workflow_run,id:46762306322,workflow_id:404502862,conclusion:'skipped',head_sha:'86607b461e17f55554e474d5ab4e8405826f5ef3',display_title:title};x.event.workflow_run={...run,name:names[0]==='dynamic'?title:'ZGMINI PC Job'};const result=await observePcFailure({...x,getWorkflow:async()=>({...await x.getWorkflow(),id:404502862}),getRun:async()=>({...run,name:names[1]==='dynamic'?title:'ZGMINI PC Job'}),getJobs:async()=>jobs().map(j=>({...j,conclusion:'skipped'}))});assert.equal(result.state,'SOURCE_JOBS_ALL_SKIPPED');assert.equal(result.sourceIssueCandidate,5340);assert.equal(result.incidentAuthorized,false);assert.equal(result.pcOperationalWrites,0);}});
 test('dynamic names reject mismatched titles, unsafe integers, arbitrary names and wrong workflow registration',async()=>{const title='ZGMINI PC Job issue #5340';for(const [eventName,eventTitle,liveName,liveTitle,workflowName] of [[title,title,title,'ZGMINI PC Job issue #5341','ZGMINI PC Job'],[title,title,'ZGMINI PC Job issue #5341','ZGMINI PC Job issue #5341','ZGMINI PC Job'],['ZGMINI PC Job issue #9007199254740992','ZGMINI PC Job issue #9007199254740992',title,title,'ZGMINI PC Job'],['other',title,title,title,'ZGMINI PC Job'],[title,title,title,title,title]]){const x=fixture();Object.assign(x.event.workflow_run,{name:eventName,display_title:eventTitle});const result=await observePcFailure({...x,getWorkflow:async()=>({...await x.getWorkflow(),name:workflowName}),getRun:async()=>({...x.event.workflow_run,name:liveName,display_title:liveTitle})});assert.equal(result.state,'EVIDENCE_UNVERIFIED');assert.equal(result.incidentAuthorized,false);}});
+
+test('bounded identical GET recovers only a well-formed partial job inventory',async()=>{
+ for(const total of [0,1,2,3])for(let n=0;n<=Math.min(total,2);n++){
+  const x=fixture(),calls=[];
+  const result=await observeWithGithub({...x,env:{...x.env,GITHUB_TOKEN:'fixture'},fetchImpl:async(url,opts)=>{
+   assert.equal(opts.method,'GET');assert.equal(opts.redirect,'error');
+   if(url.endsWith('/jobs?per_page=100')){
+    calls.push(url);return {ok:true,json:async()=>calls.length===1?{total_count:total,jobs:jobs().slice(0,n)}:{total_count:3,jobs:jobs()}};
+   }
+   return {ok:true,json:async()=>url.endsWith('pc-job.yml')?await x.getWorkflow():x.event.workflow_run};
+  }});
+  assert.equal(result.state,'PUBLIC_READONLY_ONLY');assert.equal(calls.length,2);assert.equal(calls[0],calls[1]);
+  assert.equal(result.incidentAuthorized,false);assert.equal(result.pcOperationalWrites,0);assert.equal(result.automaticPcRetries,0);
+ }
+});
+test('persistent partial inventory fails closed with verified run identity and safe counts',async()=>{
+ const x=fixture();let reads=0;
+ const result=await observeWithGithub({...x,env:{...x.env,GITHUB_TOKEN:'fixture'},fetchImpl:async(url,opts)=>{
+  assert.equal(opts.method,'GET');
+  if(url.endsWith('/jobs?per_page=100')){reads++;return {ok:true,json:async()=>({total_count:3,jobs:jobs().slice(0,1),secret:'fixture-secret'})};}
+  return {ok:true,json:async()=>url.endsWith('pc-job.yml')?await x.getWorkflow():x.event.workflow_run};
+ }});
+ assert.equal(reads,2);assert.equal(result.state,'EVIDENCE_UNVERIFIED');assert.equal(result.failureCode,'JOBS_INCOMPLETE');
+ assert.equal(result.runId,123);assert.equal(result.attempt,1);assert.equal(result.totalJobCount,3);assert.equal(result.returnedJobCount,1);assert.equal(result.jobLookupReads,2);
+ assert.equal(result.incidentAuthorized,false);assert.equal(result.pcOperationalWrites,0);assert.equal(result.automaticPcRetries,0);assert.ok(!JSON.stringify(result).includes('fixture-secret'));
+});
+test('malformed or expanded job responses never trigger a second GET',async()=>{
+ const malformed=[null,{total_count:4,jobs:jobs()},{total_count:1,jobs:jobs().slice(0,2)},{total_count:'3',jobs:[]},{total_count:3,jobs:null},{total_count:3,jobs:[jobs()[0],jobs()[0]]},{total_count:3,jobs:[{...jobs()[0],name:'foreign'}]},{total_count:3,jobs:[{...jobs()[0],status:'queued'}]}];
+ for(const value of malformed){
+  let reads=0;const p=createPublicPcReadPorts({token:'fixture',fetchImpl:async()=>{reads++;return {ok:true,json:async()=>value}}});
+  await assert.rejects(()=>p.getJobs(123,1),/JOBS_INCOMPLETE/);assert.equal(reads,1);
+ }
+});
+test('partial job retry uses existing deadline and never retries HTTP errors',async()=>{
+ let clock=0,reads=0;
+ const p=createPublicPcReadPorts({token:'fixture',now:()=>clock,fetchImpl:async()=>{reads++;return {ok:true,json:async()=>{clock=90000;return {total_count:2,jobs:[]}}}}});
+ await assert.rejects(()=>p.getJobs(123,1),/READ_DEADLINE_EXCEEDED/);assert.equal(reads,1);
+ for(const status of [401,403,404,429,500]){
+  let calls=0;const port=createPublicPcReadPorts({token:'fixture',fetchImpl:async()=>{calls++;return {ok:false,status}}});
+  await assert.rejects(()=>port.getJobs(123,1));assert.equal(calls,1);
+ }
+});
+test('unverified run identity remains redacted; complete wrong job names remain rejected',async()=>{
+ const x=fixture();let reads=0;
+ const bad=await observePcFailure({...x,getRun:async()=>({...x.event.workflow_run,id:999}),getJobs:async()=>{reads++;return jobs()}});
+ assert.equal(bad.state,'EVIDENCE_UNVERIFIED');assert.equal(bad.runId,undefined);assert.equal(bad.attempt,undefined);assert.equal(reads,0);
+ const invalid=await observePcFailure({...x,getRun:async()=>x.event.workflow_run,getJobs:async()=>jobs().map((j,i)=>i===0?{...j,name:'foreign'}:j)});
+ assert.equal(invalid.state,'EVIDENCE_UNVERIFIED');assert.equal(invalid.failureStage,'JOB_CONTRACT');assert.equal(invalid.runId,123);assert.equal(invalid.incidentAuthorized,false);
+});

@@ -7,7 +7,7 @@ const exactRunName=r=>{
  const match=/^ZGMINI PC Job issue #([1-9][0-9]*)$/.exec(r.name);
  return match!==null&&Number.isSafeInteger(Number(match[1]));
 };
-const JOBS=Object.freeze(['approved-pc-job','public-approved-a','public-readonly-intake']);
+export const JOBS=Object.freeze(['approved-pc-job','public-approved-a','public-readonly-intake']);
 const exactRepo=r=>r?.id===repoId&&r.full_name===REPO&&r.private===false&&r.owner?.id===ownerId&&r.owner?.login===ownerLogin;
 const failureStages=new Set(['EVENT_VALIDATION','WORKFLOW_LOOKUP','WORKFLOW_IDENTITY','RUN_LOOKUP','RUN_IDENTITY','JOB_LOOKUP','JOB_CONTRACT','READ_PORT_SETUP','EVENT_READ']);
 const failureCodes=new Set(['API_AUTHENTICATION_FAILED','API_ACCESS_DENIED','API_RESOURCE_NOT_FOUND','API_RATE_LIMITED','API_READ_UNAVAILABLE','READ_DEADLINE_EXCEEDED','READ_PORT_UNAVAILABLE','JOBS_INCOMPLETE']);
@@ -25,7 +25,7 @@ export async function observePcFailure({event,env,getRun,getWorkflow,getJobs,get
  !/^[a-f0-9]{40}$/.test(r.head_sha??'')||typeof getRun!=='function'||
  typeof getWorkflow!=='function'||typeof getJobs!=='function'||
  !Number.isSafeInteger(r.workflow_id)||r.workflow_id<1)return denied('EVENT_VALIDATION');
- let stage='WORKFLOW_LOOKUP';
+ let stage='WORKFLOW_LOOKUP',runIdentityVerified=false;
  try{
   const w=await getWorkflow('.github/workflows/pc-job.yml');
   stage='WORKFLOW_IDENTITY';
@@ -38,12 +38,13 @@ export async function observePcFailure({event,env,getRun,getWorkflow,getJobs,get
    !exactRunName(a)||(a.name!==r.name&&a.display_title!==r.display_title)||
    (a.name!==WORKFLOW_NAME||r.name!==WORKFLOW_NAME)&&a.display_title!==r.display_title||
    ['id','run_attempt','workflow_id','path','event','status','conclusion','head_sha','head_branch'].some(k=>a[k]!==r[k]))return denied(stage);
+  runIdentityVerified=true;
   stage='JOB_LOOKUP';
   const jobs=await getJobs(r.id,1);
   stage='JOB_CONTRACT';
   if(!Array.isArray(jobs)||jobs.length!==JOBS.length||
    new Set(jobs.map(j=>j?.name)).size!==JOBS.length||
-   JOBS.some(name=>!jobs.some(j=>j?.name===name&&j.status==='completed'&&['success','failure','cancelled','skipped'].includes(j.conclusion))))return denied(stage);
+   JOBS.some(name=>!jobs.some(j=>j?.name===name&&j.status==='completed'&&['success','failure','cancelled','skipped'].includes(j.conclusion))))return {...denied(stage),runId:r.id,attempt:1};
   const outcomes=Object.fromEntries(JOBS.map(name=>[name,jobs.find(j=>j.name===name).conclusion]));
   let state='SOURCE_JOB_MIXED_OUTCOME';
   if(JOBS.every(name=>outcomes[name]==='skipped'))state='SOURCE_JOBS_ALL_SKIPPED';
@@ -74,7 +75,14 @@ export async function observePcFailure({event,env,getRun,getWorkflow,getJobs,get
    }catch{}
   }
   return {state,sourceIssueCandidate,sourceIssueVerified,runId:r.id,attempt:1,jobOutcomes:outcomes,incidentAuthorized:false,pcOperationalWrites:0,automaticPcRetries:0};
- }catch(error){return denied(stage,error);}
+ }catch(error){
+  const result=denied(stage,error);
+  if(!runIdentityVerified)return result;
+  const identity={runId:r.id,attempt:1};
+  if(stage!=='JOB_LOOKUP'||result.failureCode!=='JOBS_INCOMPLETE')return {...result,...identity};
+  const count=value=>Number.isSafeInteger(value)&&value>=0?value:null;
+  return {...result,...identity,totalJobCount:count(error.totalJobCount),returnedJobCount:count(error.returnedJobCount),jobLookupReads:[1,2].includes(error.jobLookupReads)?error.jobLookupReads:null};
+ }
 }
 
 // Public summaries are observations, never sufficient incident evidence.
