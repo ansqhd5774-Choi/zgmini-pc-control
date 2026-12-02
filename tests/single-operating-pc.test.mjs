@@ -22,7 +22,12 @@ test('metadata uses existing operating seat without PR candidate execution or ne
 });
 test('physical handoff inventory jobs are gone and operating inventory survives',()=>{
  for(const n of ['pc-host-inventory-readonly.yml','pc-process-inventory-readonly.yml']){
-  const y=read(n);assert.match(y,/^jobs:\n  operating-/m);
+  const y=read(n);
+  // Status-only hosted jobs may precede the operating job. Its existence,
+  // not its YAML declaration order, is the single-PC routing invariant.
+  assert.match(y,/^jobs:$/m,n);
+  const operatingJob=n==='pc-host-inventory-readonly.yml'?'operating-pc-inventory':'operating-process-snapshot';
+  assert.ok(y.split('\n').includes('  '+operatingJob+':'),n);
   assert.doesNotMatch(y,/^  (?:handoff-|public-controller-b|ci-receipt|.*source-tests)|pull_request:/m);
   assert.match(y,/github\.actor == 'ansqhd5774-Choi'/);assert.match(y,/github\.run_attempt == 1/);
  }

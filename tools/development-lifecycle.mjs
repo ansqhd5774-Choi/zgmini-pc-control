@@ -21,6 +21,8 @@ export function classifyPullRequest(pr,comparison,checks=[]){
  if(pr.mergeable!==true&&pr.mergeable!==false)return {action:'NONE',reason:'MERGE_METADATA_PENDING_RECONCILE',behind};
  if(pr.mergeable===false)return {action:'NONE',reason:'CONFLICT_FILES_NEED_RESOLUTION',behind};
  if(behind>0&&pr.mergeable===true)return {action:'UPDATE_BRANCH',reason:'PRESERVE_HISTORY_MERGE_MAIN',behind,expectedHead:pr.head.sha};
+ if(!Array.isArray(checks))return {action:'NONE',behind,reason:'CI_CHECKS_UNVERIFIED'};
+ if(checks.length===0)return {action:'NONE',behind,reason:'CI_CHECKS_NOT_OBSERVED'};
  const green=checks.some(c=>c.status==='completed'&&c.conclusion==='success')&&checks.every(c=>c.status==='completed'&&['success','neutral','skipped'].includes(c.conclusion));
  return {action:'NONE',behind,reason:pr.draft?(green?'READY_CANDIDATE_IMPLEMENTATION_REVIEW':'DRAFT_KEEP'):
   green?'CHECKS_PASS':checks.some(c=>c.status!=='completed')?'CHECKS_RUNNING':'CHECKS_REQUIRE_ATTENTION'};
@@ -30,14 +32,24 @@ export async function maintainPullRequest(number,api,{apply=true}={}){
  if(classifyPullRequest(pr,{behind_by:0}).reason==='OUTSIDE_SOURCE_PR_SCOPE')
   return {number,action:'NONE',reason:'OUTSIDE_SOURCE_PR_SCOPE'};
  const comparison=await api(`compare/${pr.base?.sha}...${pr.head?.sha}`);
- const checks=await api(`commits/${pr.head?.sha}/check-runs?per_page=100`);
- const plan=classifyPullRequest(pr,comparison,checks.check_runs??[]);
+ let checks=null;
+ try{
+  const response=await api(`commits/${pr.head?.sha}/check-runs?per_page=100`);
+  if(Array.isArray(response?.check_runs)&&
+    (response.total_count===undefined||response.total_count===response.check_runs.length))checks=response.check_runs;
+ }catch{ /* advisory observation failure must not prevent independent PR review */ }
+ const plan=classifyPullRequest(pr,comparison,checks);
  if(!apply||plan.action!=='UPDATE_BRANCH')return {number,...plan};
+ // CI observation is advisory; explicit Owner sync relies on repository/HEAD checks.
+ const ciObservation=checks===null?'CI_CHECKS_UNVERIFIED':checks.length===0?'CI_CHECKS_NOT_OBSERVED':'CI_CHECKS_OBSERVED';
  const fresh=await api(`pulls/${number}`);
  if(fresh.head?.sha!==plan.expectedHead||fresh.state!=='open')return {number,action:'NONE',reason:'HEAD_CHANGED_REUSE_NEW_EVENT'};
+ if(fresh.base?.sha!==pr.base?.sha)return {number,action:'NONE',reason:'BASE_CHANGED_REUSE_NEW_EVENT'};
+ const revalidated=classifyPullRequest(fresh,comparison,checks);
+ if(revalidated.action!=='UPDATE_BRANCH')return {number,...revalidated,ciObservation};
  try{
   await api(`pulls/${number}/update-branch`,'PUT',{expected_head_sha:plan.expectedHead});
-  return {number,...plan,submitted:true,ciForNewHead:'PENDING'};
+  return {number,...plan,submitted:true,ciObservation,ciForNewHead:'PENDING'};
  }catch{return {number,action:'NONE',reason:'UPDATE_NOT_CONFIRMED_RECONCILE_HEAD',behind:plan.behind};}
 }
 // An uncertain PATCH is reconciled by exact objective readback, never replayed.

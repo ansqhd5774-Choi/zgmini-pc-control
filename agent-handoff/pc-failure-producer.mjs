@@ -20,6 +20,16 @@ const MAX_BYTES = 65536;
 function stop(code) { throw new Error(`PC_HANDOFF_PRODUCER_${code}`); }
 const issueNumber = number => Number.isSafeInteger(number) && number > 0;
 
+// GitHub may expose the configured per-issue run-name rather than the
+// workflow's static name. This display value is never an Issue selector;
+// authenticated Run/attempt/seat receipts below remain the origin proof.
+function isPcJobRunName(name) {
+  if (name === 'ZGMINI PC Job') return true;
+  if (typeof name !== 'string') return false;
+  const match = /^ZGMINI PC Job issue #([1-9][0-9]{0,15})$/.exec(name);
+  return Boolean(match && match[0] === name && issueNumber(Number(match[1])));
+}
+
 export function assertCompletedPcJobEvent(event) {
   const run = event?.workflow_run;
   const privateRepository = event?.repository?.private === true;
@@ -32,7 +42,7 @@ export function assertCompletedPcJobEvent(event) {
       run?.head_repository?.id === 1442936296 &&
       run?.head_repository?.owner?.id === 327938088;
   if (event?.action !== 'completed' || event.repository?.full_name !== REPO ||
-      !(privateRepository || publicOwnerRun) || run?.name !== 'ZGMINI PC Job' ||
+      !(privateRepository || publicOwnerRun) || !isPcJobRunName(run?.name) ||
       run?.event !== 'issues' || run?.actor?.login !== OWNER ||
       run?.head_repository?.full_name !== REPO ||
       !/^([a-f0-9]{40})$/.test(run?.head_sha ?? '') ||

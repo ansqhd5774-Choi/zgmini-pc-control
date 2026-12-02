@@ -272,3 +272,46 @@ test('audit integrates PC public review without writing',async()=>{
  assert.equal(out.operationalCompletionVerified,false);
  assert.equal(out.issues[0].closeAuthorized,false);
 });
+
+test('absent exact-head checks are not a failed or green CI result',()=>{
+ for(const draft of [false,true]){
+  assert.deepEqual(classifyPullRequest({...pr(),draft},{behind_by:0},[]),{action:'NONE',behind:0,reason:'CI_CHECKS_NOT_OBSERVED'});
+  assert.equal(classifyPullRequest({...pr(),draft},{behind_by:0},null).reason,'CI_CHECKS_UNVERIFIED');
+ }
+ assert.equal(classifyPullRequest(pr(),{behind_by:0},[{status:'completed',conclusion:'failure'}]).reason,'CHECKS_REQUIRE_ATTENTION');
+ assert.equal(classifyPullRequest(pr(),{behind_by:0},[{status:'in_progress'}]).reason,'CHECKS_RUNNING');
+});
+test('CI observation never gates an independently authorized explicit sync',async()=>{
+ for(const kind of ['empty','error','malformed','truncated']){
+  for(const behind of [0,2]){
+   for(const apply of [false,true]){
+    const writes=[];const api=async(route,method='GET',body)=>{
+     if(method!=='GET'){writes.push({route,method,body});return {};}
+     if(route==='pulls/12')return pr();
+     if(route.startsWith('compare/'))return {behind_by:behind};
+     if(kind==='error')throw Error('network');
+     if(kind==='malformed')return {};
+     if(kind==='truncated')return {total_count:101,check_runs:[]};
+     return {total_count:0,check_runs:[]};
+    };
+    const out=await maintainPullRequest(12,api,{apply});
+    const observation=kind==='empty'?'CI_CHECKS_NOT_OBSERVED':'CI_CHECKS_UNVERIFIED';
+    if(behind===0){assert.equal(out.reason,observation);assert.equal(out.action,'NONE');}
+    else{assert.equal(out.action,'UPDATE_BRANCH');if(apply){assert.equal(out.ciObservation,observation);assert.equal(out.ciForNewHead,'PENDING');}}
+    assert.deepEqual(writes,behind>0&&apply?[{route:'pulls/12/update-branch',method:'PUT',body:{expected_head_sha:'b'.repeat(40)}}]:[]);
+   }
+  }
+ }
+});
+test('explicit sync refuses changed base, conflict or repository identity despite unavailable CI',async()=>{
+ for(const fresh of [{...pr(),base:{...pr().base,sha:'d'.repeat(40)}},{...pr(),mergeable:false},{...pr(),user:{id:1}}]){
+  let reads=0,writes=0;
+  const out=await maintainPullRequest(12,async(route,method='GET')=>{
+   if(method!=='GET'){writes++;return {};}
+   if(route==='pulls/12')return reads++===0?pr():fresh;
+   if(route.startsWith('compare/'))return {behind_by:2};
+   throw Error('CI unavailable');
+  });
+  assert.equal(out.action,'NONE');assert.equal(writes,0);
+ }
+});

@@ -24,9 +24,15 @@ export async function reportUnstartedWP06Inventory({event,api}){
  if(!validRun(current)||current.id!==r.id||current.head_sha!==r.head_sha)
   return ignored('RUN_READBACK_MISMATCH');
  const jobs=await api('actions/runs/'+r.id+'/attempts/1/jobs?per_page=100');
- if(!Array.isArray(jobs?.jobs)||jobs.total_count!==jobs.jobs.length||
-    jobs.total_count!==1)return ignored('JOB_INVENTORY_INCOMPLETE');
- const job=jobs.jobs[0];
+ if(!Array.isArray(jobs?.jobs)||jobs.total_count!==jobs.jobs.length)
+  return ignored('JOB_INVENTORY_INCOMPLETE');
+ // Preserve the historical one-job contract and the exact new hosted status jobs.
+ // Unknown or duplicate jobs must not be interpreted as an unstarted PC observation.
+ const names=jobs.jobs.map(j=>j?.name).sort().join(',');
+ if(names!=='operating-process-snapshot'&&
+    names!=='acknowledge-request,operating-process-snapshot,report-execution-status')
+  return ignored('JOB_INVENTORY_INCOMPLETE');
+ const job=jobs.jobs.find(j=>j.name==='operating-process-snapshot');
  const steps=job?.steps;
  const observe=steps?.filter(s=>s.name===OBSERVE);
  if(job.name!=='operating-process-snapshot'||job.conclusion!=='failure'||

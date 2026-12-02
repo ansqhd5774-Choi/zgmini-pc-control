@@ -138,3 +138,43 @@ test('both PR and Main hosted CI listen to the exact WP06 receipt source and tes
    "tests/process-inventory-unstarted-receipt.test.mjs"])
    assert.ok(section.includes("      - '"+file+"'"),file);
 });
+
+test('exact hosted status jobs preserve independent original unstarted receipt',async()=>{
+ const x=fixture({alter:f=>{
+  f.jobs.jobs.push({name:'acknowledge-request',status:'completed',conclusion:'success'},
+   {name:'report-execution-status',status:'completed',conclusion:'success'});
+  f.jobs.total_count=3;
+ }});
+ const r=await reportUnstartedWP06Inventory({event:x.f.event,api:x.api});
+ assert.equal(r.state,'RECORDED');
+ assert.equal(x.calls.filter(v=>v.method==='POST').length,1);
+});
+test('unexpected or duplicate workflow jobs are not treated as a verified interruption',async()=>{
+ for(const names of [['unexpected','report-execution-status'],['operating-process-snapshot','report-execution-status']]){
+  const x=fixture({alter:f=>{
+   f.jobs.jobs.push(...names.map(name=>({name,status:'completed',conclusion:'success'})));
+   f.jobs.total_count=3;
+  }});
+  assert.equal((await reportUnstartedWP06Inventory({event:x.f.event,api:x.api})).state,'IGNORED');
+  assert.equal(x.calls.filter(v=>v.method==='POST').length,0);
+ }
+});
+test('hosted acknowledgement and failure reporting do not gate or expand PC execution',()=>{
+ const source=readFileSync(new URL('../.github/workflows/pc-process-inventory-readonly.yml',import.meta.url),'utf8');
+ const ack=source.split('  acknowledge-request:\n')[1].split('  operating-process-snapshot:\n')[0];
+ const pc=source.split('  operating-process-snapshot:\n')[1].split('  report-execution-status:\n')[0];
+ const report=source.split('  report-execution-status:\n')[1];
+ for(const job of [ack,report]){
+  assert.match(job,/runs-on: ubuntu-24\.04/);
+  assert.match(job,/permissions:\n      issues: write/);
+  assert.doesNotMatch(job,/self-hosted|contents: write|actions\/checkout|github\.actor|github\.event\.issue\.body|github\.event\.issue\.user|secrets\./);
+  assert.match(job,/\.user\.id == 41898282/);
+  assert.match(job,/zgmini-pc-process-status:/);
+ }
+ assert.doesNotMatch(pc,/needs:/);
+ assert.match(pc,/github\.actor_id == 327938088/);
+ assert.match(pc,/github\.run_attempt == 1/);
+ assert.match(report,/always\(\)/);
+ assert.match(report,/--method PATCH/);
+ assert.match(report,/skipped\|failure\|cancelled/);
+});
