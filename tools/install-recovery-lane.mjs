@@ -21,7 +21,10 @@ function direct(p,isDir=false){
   if(path.dirname(q)===q)break;
  }
 }
-const acl=p=>cmd('powershell.exe',['-NoLogo','-NoProfile','-NonInteractive','-Command',"(Get-Acl -LiteralPath '"+p+"').Sddl"]).trim();
+// PowerShell 7 callers export a PSModulePath incompatible with Windows PowerShell 5.
+// Scope the builtin-module path to this read-only child, never change machine policy.
+const acl=p=>cmd('powershell.exe',['-NoLogo','-NoProfile','-NonInteractive','-Command',"$ErrorActionPreference='Stop'; (Get-Acl -LiteralPath '"+p+"').Sddl"],
+ {env:{...process.env,PSModulePath:path.join(process.env.SystemRoot??'C:/Windows','System32/WindowsPowerShell/v1.0/Modules')}}).trim();
 export function verifyBootstrapLease({lease,marker,ledger,ownerAlive,expected,digests}){
  return ownerAlive===false&&lease?.pid===marker?.requestOwnerPid&&lease?.nonce===marker?.nonce&&
   ledger?.requestId===expected?.requestId&&ledger?.status==='RECOVERY_REQUIRED'&&
