@@ -1,0 +1,89 @@
+# 자동화 프로세스 개선 — 완료 원장 (2026-12-03 KST)
+
+- 담당: 자동화 프로세스 전문가
+- 저장소: ansqhd5774-Choi/zgmini-pc-control
+- 전용 브랜치: `codex/pc-automation-process-improvement-20261119`
+- 기록 기준: 2026-12-03 05:37:18 KST까지 확인된 운영 증거
+- 확인한 Main: `bd06115ac7bc44a00ea6e9c4bfdece6a618759ee`
+- 원장 반영 전 전용 브랜치: `980ff9bd780b8fcb960f1f453f3a05d3d467f192`
+- 적용 범위: 이번 담당 업무 5건 및 #5420 교차 검증. 전체 프로젝트나 모든 과거 자동화 과제의 종료 선언이 아니다.
+- 상태: **개발 개선 완료 (5/5), 담당 PR 병합 9/9, 이슈 종료 4/5, 예외 운영 실증 DEFERRED 1건 (#5396).**
+- 과거 보고의 98.4%는 진행 관리용 추정치였다. 본 원장은 구현·검증·이슈 종료·운영 실증을 분리해 실제 건수로 관리한다.
+
+## 1. 최종 완료표
+
+| 이슈 | 실제 개선 | 병합 PR | 검증 및 상태 |
+| --- | --- | --- | --- |
+| [#5374](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5374) | Handoff 과잉 실행 및 Intake 증거 결합 개선 | #5384, #5386 | CLOSED / completed |
+| [#5399](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5399) | 운영 Job 선언 순서에 결합된 테스트 수정 | #5400 | CLOSED / completed |
+| [#5391](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5391) | 과거 완료 이벤트 분리, exact evidence 검증, bounded metadata 재조회 | #5393, #5410, #5412, #5414 | CLOSED / completed |
+| [#5406](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5406) | PC Failure Observer 부분 Job 응답 진단·제한 재조회 | #5407 | CLOSED / completed |
+| [#5396](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5396) | 동적 PC Job 이름 인증 호환 | #5397 | SOURCE DONE / OPERATIONAL ACCEPTANCE DEFERRED, Issue OPEN |
+
+이슈 상태와 PR 병합 상태는 이번 원장 작성에서 GitHub API로 직접 재조회했다. 과거 이슈 번호만으로 현재 상태를 추정하지 않는다.
+
+## 2. 병합 증거 (담당 PR 9건)
+
+| PR | Main 병합 SHA |
+| --- | --- |
+| [#5384](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/5384) | `12aea62ffe46fd569018b5fa411268c737a5f457` |
+| [#5386](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/5386) | `5dfc5e9ede39393225e5cb723ed1ac2f5ecd7229` |
+| [#5400](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/5400) | `c2b555e680c67ca98b297ce87f5a52b13fef9f69` |
+| [#5393](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/5393) | `a25756f8af7bf6f10715cd71288f84e2d360f05d` |
+| [#5410](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/5410) | `ae62f7524b37652bb6dcc6d339d48b65207cb809` |
+| [#5412](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/5412) | `d32814632bdb396ae8cd9ad0701d5433a095db34` |
+| [#5414](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/5414) | `f8231fedda7c60ff43e00963c9289fc7082555a3` |
+| [#5407](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/5407) | `bcd6f0f709350e421758ca4522ef079614d38e0e` |
+| [#5397](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/5397) | `32b54190a874d02e83cc932851ae9b685d85f899` |
+
+## 3. 완료 증거 및 제한
+
+### #5374 — CI 성능 개선
+- #5384 정확 HEAD CI 4/4, Linux/Windows 관련 검사 188/188. Git 조회 감소율 92.97%, Linux preflight 9.281s → 5.307s (42.8% 감소; 전체 CI 소요시간으로 확대 해석하지 않는다).
+- #5386 CI 6/6, Handoff 700/700.
+- 자연 fixture-only 선택 사례는 미관측. [최종 증거](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5374#issuecomment-7353437744).
+
+### #5399 — 공통 CI 장애
+- `tests/single-operating-pc.test.mjs`의 첫 Job 선언 순서 강제를 제거하고 실제 운영 Job 존재 여부 검사로 수정. 보호 조건 자체는 유지.
+- #5400 CI 3/3. 영향 받은 기존 #5392의 새로운 정확 HEAD CI 7/7; [Intake 46946059066](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/46946059066) 1296/1301 PASS, 5 skip, fail=0.
+- [종료 증거](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5399#issuecomment-7355544349).
+
+### #5391 — Intake Observer
+- #5393: 인증된 동일 merged PR, ancestry 및 successor 전체 증거를 요구하는 SUPERSEDED_UNOBSERVED 분리, 실패 source identity 및 진단.
+- #5410: 일치하는 부분 응답의 pending/null metadata만 재조회, 명시적 실패와 중복/외부 증거는 그대로 거부.
+- #5412: 실제 즉시 재조회 실패를 근거로 30초 간격 적용.
+- #5414: 실제 30초 재조회 후 실패를 근거로 두 번째 응답도 pending인 경우에만 최종 1회 추가. 최대 GET 3회, 누적 sleep 60초, 재조회 예산 120초, 기존 Workflow 3분 제한. 정상 경로 1회 GET; 명시적 오류 추가 대기 없음.
+- [최종 CI 46957084853](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/46957084853): 4/4 checks, 1332/1337 PASS, 5 skip, fail=0, 신규 3/3 PASS.
+- 최종 개선본의 자연 운영: [46958416137](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/46958416137), [46959369643](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/46959369643) OBSERVED_ONLY 2/2, exact observer blob `17ba546c7c96c9821137038562911a7a0d142d93`, source/PR/Job/artifact 연결 정상, 운영 쓰기 및 실행 권한 0/false.
+- [종료 증거](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5391#issuecomment-7357244718).
+- 미실증: 자연 SUPERSEDED_UNOBSERVED, 실제 세 번째 GET 사용/복구, API 내부 불일치 원인 및 수렴 SLA. 성공 출력에 읽기 횟수가 없어 해당 예외의 운영 실증이라고 주장하지 않는다.
+- 개별 Job 단계 조회 경로는 사후 동일 Job 13/13 단계 일치를 확인했으나 장애 당시 더 빠른 수렴 또는 독립 full identity 증거는 미확인. 향후 재발 시 동일 대상 인증 full response 비교를 우선하고 시간/횟수의 반복 증량은 금지.
+
+### #5406 — Public PC Failure Observer
+- #5407 정확 HEAD CI 7/7, [Source CI 46947458763](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/46947458763) 33/33 PASS(신규 5/5).
+- [실제 Observer 46949306094](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/46949306094) SOURCE_JOBS_ALL_SKIPPED, 원본 3/3 skipped, incident authority/운영 쓰기/자동 재실행 없음.
+- [종료 증거](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5406#issuecomment-7356209619). 이전 JOBS_INCOMPLETE 원본 응답 및 자연 부분 조회 회복은 미실증.
+
+### #5396 — 개발 완료, 예외 운영 실증 분리
+- PC Job 고정 이름 또는 정확한 동적 이름 형식의 호환을 구현. 이름에 포함된 Issue 번호를 원본 선택·운영 권한에 사용하지 않는다. 기존 owner/repo/workflow/run/attempt 및 receipt 검증 유지.
+- #5397 병합 및 [Handoff 46954884100](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/46954884100) 702/702 PASS, 동적 이름 회귀 PASS, fail=0, skip=0.
+- 자연 비대상 완료 이벤트: 원본 46947104292 / 46957893114 / 46960335282 모두 skipped; 대응 Observer 46949306094 / 46957943203 / 46960358785 모두 SOURCE_JOBS_ALL_SKIPPED. 실제 장애 접수 Workflow도 skipped, PC 실행/쓰기 없음.
+- [기존 운영 증거](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5396#issuecomment-7357167307).
+- **남은 조건:** 자연 발생한 eligible PC failure를 기존 Producer가 검증하고 정확한 원본과 접수 결과를 연결하는 실제 증거. 현재 미관측. 비대상 제외 성공은 실제 Producer failure 접수 성공과 구분한다. 활성화 변수의 현재 값은 연결 도구에서 직접 조회할 수 없었으며 임의 변경하지 않는다.
+- 기존 Issue #5396은 OPEN / DEFERRED로 유지한다. 실제 eligible failure가 관측될 때만 해당 Issue에서 실행 증거를 회수한다. #2307 전용 수동 dispatch를 범용 검증으로 사용하거나 인위적으로 장애/PC 실행을 발생시키지 않는다.
+- 이 잔여 조건은 다른 완료 업무·신규 업무의 전역 차단 조건이 아니다.
+
+## 4. 다른 담당 업무 #5420 교차 검증 (별도 집계)
+
+- [#5420](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/5420)은 workflow lifecycle 담당 #5389의 변경. 담당 PR 9건에 포함하지 않는다.
+- [이전 Observer 46963844775](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/46963844775)는 신규 Workflow hash 미허용으로 정확히 fail-closed. 단계 metadata 재발이 아니다.
+- #5420 정확 HEAD CI 6/6, 새 Workflow와 pin 함께 병합, 이전 2개 reviewed blob 유지. Main `bd06115ac7bc44a00ea6e9c4bfdece6a618759ee`, 새 blob `551fb71716c985489b9d2e78c6e3680ba8b4dd70`.
+- **새 운영 실증:** [Observer 46965286257](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/46965286257), Job 143764369304, 05:37:18 KST, 정확 Main bd06115a, OBSERVED_ONLY, 원본 46965183192 attempt1, PR5421, Job143763988124, artifact15651102413, head/base workflow 신규 blob 일치, 운영 쓰기·provider·D1 0, 승인/실행 권한 false.
+- 별도 패치·실패 Run 재실행·타 담당 PR 병합 없음. #5420 관련 교차 검증 완료. [교차 검증 기록](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/5420#issuecomment-7357863381).
+
+## 5. 인계 및 종료 기준
+
+- 이번 범위의 개발 업무는 DONE. 기존 정상 완료 및 증거를 보존하고 동일 조건의 반복 조회/진단/수정 작업을 종료한다.
+- #5396의 실제 운영 실증만 DEFERRED. 기존 Issue와 Runner/Workflow 계약을 재사용한다. 새로운 예약, Gate, 승인, Runner, 인위적 실패, 일괄 재실행을 추가하지 않는다.
+- 새 실제 장애가 발생하면 원인 가설과 동일 대상 증거를 근거로 독립 처리한다. 다른 담당자의 업무를 대신하지 않는다.
+- 이 원장은 전용 브랜치에 기록하는 문서 변경이며, 이전 브랜치의 소스나 Main을 덮어쓰거나 운영 PC 설치/배포/데이터 변경을 의미하지 않는다. Main과 전용 브랜치의 SHA를 구분한다.
