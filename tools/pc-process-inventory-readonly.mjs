@@ -22,7 +22,7 @@ import {inspectReceiptCOperatorServiceReadonly,inspectReceiptCFixedPathsReadonly
 import {inspectProviderActivity} from '../controller/provider-activity-runtime-readonly.mjs';
 import {inspectHttp32TwoHostCheckpoints} from '../controller/http32-two-host-checkpoints-readonly.mjs';
 import {inspectSidecarSourceGate} from '../controller/fear-greed-archive-readonly.mjs';
-import {inspectCnnCurrentPointReadback} from '../controller/cnn-public-d1-api-readback-readonly.mjs';
+import {inspectCnnCurrentPointReadback,inspectCnnReferencePointReadback,validCnnReferencePoint} from '../controller/cnn-public-d1-api-readback-readonly.mjs';
 import {inspectCnnGitPredicatesReadonly} from '../controller/cnn-sidecar-git-predicates-readonly.mjs';
 import {inspectSidecarBManifestPreimageReadonly,inspectSidecarBResourceFlagsReadonly,inspectSidecarBCoreReadinessReadonly} from '../sidecar-b/operating-probe.mjs';
 import {maintenanceLockStatus} from './maintenance-lock.mjs';
@@ -804,6 +804,8 @@ export function authenticateProcess(event,env,role){
  const basic=keys==='operation,requestId,role,schema';
  const withJobs=keys==='operation,requestId,role,runnerJobRefs,schema';
  const withW05=keys==='operation,probe,requestId,role,schema';
+ const withW06Reference=keys==='operation,probe,referencePoint,requestId,role,schema'&&
+  raw.probe==='w06-current-point-readonly'&&validCnnReferencePoint(raw.referencePoint);
   const isRecoverySnapshot=withW05&&raw.probe==='historical-recovery-snapshot-readonly';
   const isCiReceiver=withW05&&raw.probe==='ci-controller-b-receiver-readonly';
   const isBacklog=withW05&&raw.probe==='c1501-backlog-readonly';
@@ -812,7 +814,7 @@ export function authenticateProcess(event,env,role){
   const is5187Receipt=withW05&&raw.probe==='independent-5187-receipt-readonly';
   const is5188Receipt=withW05&&raw.probe==='independent-5188-receipt-readonly';
    const isW06FixedReceipt=withW05&&raw.probe==='w06-fixed-receipt-readonly';
-   const isW06CurrentPoint=withW05&&raw.probe==='w06-current-point-readonly';
+   const isW06CurrentPoint=(withW05||withW06Reference)&&raw.probe==='w06-current-point-readonly';
   const is5189Receipt=withW05&&raw.probe==='independent-5189-receipt-readonly';
   const isMarketTask=withW05&&raw.probe==='marketparquet-task-source-readonly';
   const isHttp32=withW05&&raw.probe==='http32-two-host-checkpoints-readonly';
@@ -867,10 +869,10 @@ export function authenticateProcess(event,env,role){
   isCnnBCore||isW06Task||isR3Watchdog||isR3Wmi||isOrphanSeatMap||isOrphanConsoleCohort||isOrphanOwnerCas||isOrphanSelfNonce||isOrphanSixBirth||isOrphanSixBinary||isMaintenanceReceiver||isR4Runtime||isR5Runtime||isR6Runtime||isS6Preimage||isS6NextPreimage||isS6Predrain||isS6Journal||isS6CurrentJournal||isS6ReceiverLedger||isR4GuardianOrigin||isCiPolicyCas;
  const acceptedProbe=(role==='operating'&&allowedOperatingProbe)||
   (role==='handoff'&&(isCiReceiptRoot||isCiActivation||isCiNativeLocal));
- if(!raw||(!basic&&!withJobs&&!withW05)||
+ if(!raw||(!basic&&!withJobs&&!withW05&&!withW06Reference)||
    raw.schema!==SCHEMA||raw.operation!==ROLE_OPERATION||raw.role!==role||
    (withJobs&&role!=='operating')||
-   (withW05&&!acceptedProbe))
+   ((withW05||withW06Reference)&&!acceptedProbe))
   fail('REQUEST_SCOPE_INVALID');
  const runnerJobRefs=withJobs?validateRunnerJobRefs(raw.runnerJobRefs):null;
  const normalized=structuredClone(event);
@@ -891,7 +893,7 @@ export function authenticateProcess(event,env,role){
   ...(is5187Receipt?{independent5187ReceiptReadonly:true}:{}),
   ...(is5188Receipt?{independent5188ReceiptReadonly:true}:{}),
    ...(isW06FixedReceipt?{w06FixedReceiptReadonly:true}:{}),
-   ...(isW06CurrentPoint?{w06CurrentPointReadonly:true}:{}),
+   ...(isW06CurrentPoint?{w06CurrentPointReadonly:true,...(withW06Reference?{w06ReferencePoint:raw.referencePoint}:{})}:{}),
   ...(is5189Receipt?{independent5189ReceiptReadonly:true}:{}),
   ...(isMarketTask?{marketTaskReadonly:true}:{}),
   ...(isOperator?{w05OperatorTopology:true}:{}),
@@ -3902,7 +3904,8 @@ export function collect(role,ctx,env=process.env){
   return {...base,status:c1501Backlog.status==='STATE_UNKNOWN'?'PARTIAL':'PASS',code:c1501Backlog.code,c1501Backlog};
  }
  if(ctx.w06CurrentPointReadonly===true){
-  return inspectCnnCurrentPointReadback(CNN_SIDECAR_DATA_ROOT).then(observed=>
+  return (ctx.w06ReferencePoint?inspectCnnReferencePointReadback(CNN_SIDECAR_DATA_ROOT,ctx.w06ReferencePoint):
+   inspectCnnCurrentPointReadback(CNN_SIDECAR_DATA_ROOT)).then(observed=>
    ({...base,status:observed.status,code:observed.code,w06CurrentPoint:observed}));
  }
  if(ctx.w06FixedReceiptReadonly===true){

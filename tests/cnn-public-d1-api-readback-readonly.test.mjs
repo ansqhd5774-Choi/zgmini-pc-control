@@ -8,7 +8,8 @@ import {DatabaseSync} from 'node:sqlite';
 import {inspectFearGreedArchive} from '../controller/fear-greed-archive-readonly.mjs';
 import {
  compareCnnPublicReadback,inspectCnnPublicReadback,CNN_PUBLIC_OPERATION,
- classifyCnnD1ReadFailure,compareCnnCurrentPoint,inspectCnnCurrentPointReadback
+ classifyCnnD1ReadFailure,compareCnnCurrentPoint,inspectCnnCurrentPointReadback,
+ inspectCnnReferencePointReadback,validCnnReferencePoint
 } from '../controller/cnn-public-d1-api-readback-readonly.mjs';
 
 const DAY='2026-11-24', AT1=DAY+'T09:42:01.000Z', AT2=DAY+'T10:02:16.000Z';
@@ -241,4 +242,32 @@ test('direct current point verifies all stores without checks or unrelated data;
  assert.equal(missing.status,'STATE_UNKNOWN');
  replies['1D'].body={...replies['1D'].body,points:[O[1]],totalObservedPoints:1};
  assert.equal(compareCnnCurrentPoint(rows,rows,replies).stages.oneDay,false);
+});
+
+test('UI reference archived point joins both stores and public periods even after current advances',async()=>{
+ const f=fixture();const ref=O[0],seen=[];
+ const replies=Object.fromEntries(['1D','1W'].map(period=>[period,{httpStatus:200,body:{
+  ...f.replies[period].body,version:'CNN_OBSERVED_ARCHIVE_R1',sampled:false,totalObservedPoints:2}}]));
+ const result=await inspectCnnReferencePointReadback(root,ref,{
+  localRead:(r,d)=>{assert.equal(d,DAY);seen.push('local');return f.rows;},
+  queryFixed:async d=>{assert.equal(d,DAY);seen.push('D1');return f.rows;},
+  fetchFixed:async p=>replies[p]});
+ assert.equal(result.code,'CNN_REFERENCE_ARCHIVES_MATCHED');
+ assert.deepEqual(result.publicPoint,ref);
+ assert.deepEqual(Object.values(result.stages),[true,true,true,true]);
+ assert.deepEqual(seen,['local','D1']);
+ assert.equal(result.operationalWrites+result.providerCalls+result.d1Writes,0);
+ assert.equal(Object.hasOwn(result.stages,'localCurrent'),false);
+ const changed={...f.rows,observed:row('observed',[{...ref,score:ref.score+0.00000001},O[1]],Date.parse(CT2))};
+ const mismatch=await inspectCnnReferencePointReadback(root,ref,{
+  localRead:()=>changed,queryFixed:async()=>f.rows,fetchFixed:async p=>replies[p]});
+ assert.equal(mismatch.status,'STATE_UNKNOWN');assert.equal(mismatch.stages.localArchive,false);
+ replies['1D'].body={...replies['1D'].body,points:[O[1]],totalObservedPoints:1};
+ let privateReads=0;
+ const missing=await inspectCnnReferencePointReadback(root,ref,{
+  localRead:()=>{privateReads++;},queryFixed:async()=>{privateReads++;},fetchFixed:async p=>replies[p]});
+ assert.equal(missing.code,'CNN_REFERENCE_PUBLIC_UNVERIFIED');assert.equal(missing.publicPoint,null);
+ assert.equal(missing.stages.localArchive,null);assert.equal(privateReads,0);
+ for(const invalid of [{...ref,score:'1'},{...ref,path:'x'},{...ref,observedAt:'2026-11-24'},null])
+  assert.equal(validCnnReferencePoint(invalid),false);
 });

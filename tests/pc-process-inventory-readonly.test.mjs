@@ -4495,3 +4495,13 @@ test('direct W06 current point uses exact owner operating probe and JSON/TXT onl
  assert.deepEqual(JSON.parse(serializeProcessResult(result)).w06CurrentPoint,value);
  assert.ok(toText(result).includes('w06CurrentPoint='+JSON.stringify(value)));
 });
+
+test('W06 exact public reference is optional and exclusively scoped to the operating current-point probe',()=>{
+ const e=event(),raw=JSON.parse(e.issue.body),referencePoint={observedAt:'2026-12-02T17:56:30.000Z',score:32.7142857142857};
+ const request=(extra={})=>({...e,issue:{...e.issue,body:JSON.stringify({...raw,probe:'w06-current-point-readonly',referencePoint,...extra})}});
+ const ctx=authenticateProcess(request(),env,'operating');
+ assert.deepEqual(ctx.w06ReferencePoint,referencePoint);
+ assert.throws(()=>authenticateProcess(request(),env,'handoff'));
+ for(const extra of [{probe:'w06-fixed-receipt-readonly'},{path:'x'},{referencePoint:{...referencePoint,sql:'x'}},{referencePoint:{...referencePoint,score:'32.7'}}])
+  assert.throws(()=>authenticateProcess(request(extra),env,'operating'));
+});
