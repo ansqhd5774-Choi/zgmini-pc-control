@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {createHash} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
-import {classifyMaintenancePostcheckLink as classify,summarizeMaintenancePublicPostcheckLedger as publicLedger,readExistingPublicPostcheckReport as existingReport} from '../tools/maintenance-contract.mjs';
+import {classifyMaintenancePostcheckLink as classify,summarizeMaintenancePublicPostcheckLedger as publicLedger,readExistingPublicPostcheckReport as existingReport,verifyMaintenanceOriginalPostcheck as originalProof,selectMaintenancePostcheckRun as selectRun} from '../tools/maintenance-contract.mjs';
 import {applyApprovedUpdate} from '../tools/maintenance-apply.mjs';
 import {createPostcheckReadBudget} from '../tools/update.mjs';
 const id='pc-update-11111111-1111-4111-8111-111111111111';
@@ -128,6 +128,46 @@ test('Receiver lookup and classifier use the same numbered Run name binding',()=
  const src=fs.readFileSync(fileURLToPath(new URL('../tools/update.mjs',import.meta.url)),'utf8');
  assert.match(src,/matchesMaintenancePostcheckRunTitle\(r,liveIssue\)/);
 });
+test('original durable ledger identifies actual successful Public A despite two deliveries and no public result',()=>{
+ const liveIssue=issue();liveIssue.user.id=327938088;
+ const rr=run({display_title:'ZGMINI PC Job issue #42',run_attempt:1,
+  path:'.github/workflows/pc-job.yml',head_branch:'main',
+  repository:{id:1442936296},head_repository:{id:1442936296},
+  actor:{id:327938088,login:'ansqhd5774-Choi'}});
+ const jj=job({name:'public-approved-a',runner_name:'zgmini-pc-03',steps:[
+  {name:'Verify pinned installed Public A Controller before all host actions',status:'completed',conclusion:'success'},
+  {name:'Execute fixed host allowlist entry',status:'completed',conclusion:'success'},
+  {name:'Upload sanitized TXT JSON and issue result',status:'completed',conclusion:'failure'}]});
+ const controllerSha='b'.repeat(40);
+ const ledger={payloadSha:createHash('sha256').update(JSON.stringify(JSON.parse(liveIssue.body))).digest('hex'),
+  report:{schema:'ZGMINI_PC_RESULT_V1',jobId:'run-777-1-seat-3',
+   requestId:id+'-postcheck',operation:'core-status',seat:3,
+   sourceRepository:'ansqhd5774-Choi/zgmini',sourceBranch:'main',
+   requestedSourceSha:source,controlSourceSha:controllerSha,actualExecutionSha:controllerSha,
+   status:'PASS',code:'CORE_READONLY_DIAGNOSIS',firstFail:null,
+   protectedStateUnchanged:true,result:{private:'not exported'}}};
+ const runs=[{...rr,id:999},rr];
+ assert.equal(selectRun(runs),null);
+ const selected=selectRun(runs,{verifiedRunId:777});
+ const input={ledger,issue:liveIssue,run:selected,jobs:[jj],requestId:id,
+  issueNumber:42,operation:'core-status',sourceBranch:'main',sourceSha:source,controllerSha};
+ const verified=originalProof(input);
+ assert.equal(verified.status,'LOCAL_RESULT_MATCHED');
+ assert.equal(verified.runId,777);assert.equal(verified.jobId,888);
+ assert.equal(JSON.stringify(verified).includes('private'),false);
+ for(const mutate of [
+  x=>x.ledger.report.reused=true,x=>x.ledger.report.protectedStateUnchanged=false,
+  x=>x.ledger.payloadSha='0'.repeat(64),x=>x.ledger.report.actualExecutionSha='c'.repeat(40),
+  x=>x.run.id=999,x=>x.run.run_attempt=2,x=>x.run.actor.id=123,
+  x=>x.run.path='.github/workflows/unrelated.yml',
+  x=>x.issue.number=43,x=>x.jobs[0].runner_name='zgmini-pc-05',
+  x=>x.jobs[0].steps[0].conclusion='failure',x=>x.jobs[0].steps[1].conclusion='failure',
+  x=>x.jobs[0].status='in_progress',x=>x.ledger.report.status='FAIL'
+ ]){
+  const altered=structuredClone(input);mutate(altered);
+  assert.equal(originalProof(altered).status,'LOCAL_RESULT_UNVERIFIED');
+ }
+});
 test('bounded existing postcheck reads do not fail immediately on a comment outage or issue a second request',()=>{
  const src=fs.readFileSync(fileURLToPath(new URL('../tools/update.mjs',import.meta.url)),'utf8');
  const start=src.indexOf('for(let n=0;n<100;n++){',src.indexOf('postcheck:async()=>{'));
@@ -200,7 +240,7 @@ test('confirmed negative diagnostic and terminal execution failure still use rol
 });
 test('public receipt is locally attested before reconnect and protection reads',()=>{
  const src=fs.readFileSync(fileURLToPath(new URL('../tools/update.mjs',import.meta.url)),'utf8');
- const start=src.indexOf('for(const {result,source:receiptSource} of reports){');
+ const start=src.indexOf('for(const {result,source:receiptSource,localProof} of reports){');
  const block=src.slice(start,src.indexOf('// Existing request only:',start));
  const admission=block.indexOf('if(publicSafeReceipt&&!publicLocalAttested)continue;');
  assert.ok(start>0&&admission>0);
