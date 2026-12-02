@@ -11,7 +11,7 @@
 1. 필요한 기능을 먼저 정한다: 파일 읽기, Issue 작성, 신규 Workflow 실행, 결과 조회는 별개다.
 2. 현재 도구 목록에서 해당 기능을 확인한다. 연결 도구가 지원하면 그 도구를 우선한다.
 3. 기능이 없으면 기존 인증된 gh CLI의 동일 기능을 사용한다. 연결 도구 부재만으로 중단하지 않는다.
-4. CLI가 없는 일반 ChatGPT에서 아래 등록된 W06 작업은 기존 Issue 생성 도구로 요청한다.
+4. CLI가 없으면 아래 고정 Issue 경로의 실제 운영 검증 상태를 확인한다. 요청 저장만으로 실행 가능하다고 보고하지 않는다. 현재 자동 이벤트 실행은 미검증이다.
 5. 전송 성공과 실행 성공을 구분하고 원본 Issue의 Run 링크·최종 결과·artifact를 회수한다.
 6. 전송 timeout/결과 불명에는 원본 요청과 Run을 먼저 조회한다. 다른 경로로 같은 효과를 중복 제출하지 않는다.
 
@@ -20,7 +20,23 @@
 도구가 노출되지 않은 이유를 저장소 코드에서 확정하거나 OpenAI 연결 도구의 기능을
 수정했다고 주장하지 않는다. 외부 도구 제공 자체의 영구 가용성은 보장할 수 없다.
 
-## W06 고정 Workflow Issue 실행
+## 실제 검증 상태 — 2026-12-03
+
+- 연결 도구 Owner 조회, Issue 생성 및 기존 gh CLI 인증 확인.
+- 정확 source 4a95a5bef0c73b8fc9b5ce6babd6e7d2c922b974의 CLI Workflow 실행 Run
+  [46935286721](https://github.com/ansqhd5774-Choi/zgmini/actions/runs/46935286721) SUCCESS.
+  Hosted 계약 검사·browser tools 검사·실제 390/1440 화면 검사와 artifact 업로드 성공.
+- 본체 [PR #1811](https://github.com/ansqhd5774-Choi/zgmini/pull/1811) Main 711a66f6536aa08e544212d0c7d67454bacff174 반영.
+- Issue 자동 실행은 요청 [#1813](https://github.com/ansqhd5774-Choi/zgmini/issues/1813) 저장까지만 확인.
+  실행 Run·claim·최종 댓글이 관측되지 않아 운영 성공으로 간주하지 않는다.
+  원본 #1812는 미실행 상태에서 취소했으며 지연 이벤트도 closed 상태 검사로 거부된다.
+- PR 이벤트 검사도 미관측이다. 실제 동일 SHA의 dispatch 성공 증거를 재사용하되 PR CI PASS라고 표기하지 않는다.
+- 이벤트 미수신 원인은 아직 확정되지 않았다. 연결 도구 부재나 Controller 고장으로 확대하지 않는다.
+
+CLI가 있는 현재 Codex는 검증된 실행 경로로 계속 작업한다. CLI가 없는 일반 ChatGPT의
+완전 무인 실행까지 해결됐다고 말하지 않는다. 미검증 경로를 새 필수 절차로 강제하지 않는다.
+
+## W06 고정 Workflow Issue 계약 (자동 이벤트 운영 미검증)
 
 저장소: `ansqhd5774-Choi/zgmini`
 제목: `fixed-workflow-run`
