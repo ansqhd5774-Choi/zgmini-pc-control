@@ -218,7 +218,7 @@ function scopedPreparation(count=10){
 test('scoped local preparation supports 1, 4, 10 and 32 exact files without granting execution',()=>{
  for(const count of [1,4,10,32]){
   const x=scopedPreparation(count),bound=bindWriterBPreimage(x);
-  assert.deepEqual(bound,x.m.files);
+  assert.deepEqual(bound.files,x.m.files);
   assert.equal(validateWriterBPreparedEffect(x.m,x.effect,bound),x.m);
   assert.throws(()=>assertAuthenticatedWriterBIssue(x.m),{code:'WRITER_B_UNVERIFIED_ISSUE_STOP'});
  }
@@ -249,6 +249,9 @@ test('prepared manifest rejects unrelated effect or replaced original hash',()=>
  const changed=structuredClone(x.m);changed.files[0].beforeSha256=H('unapproved');
  assert.throws(()=>validateWriterBPreparedEffect(changed,x.effect,bound),
   {code:'WRITER_B_PREPARED_EFFECT_STOP'});
+ const wrongBase={...x.m,baseHead:B,baseConfigSourceSha:B};
+ assert.throws(()=>validateWriterBPreparedEffect(wrongBase,x.effect,bound),
+  {code:'WRITER_B_PREPARED_BASE_STOP'});
  const altered=structuredClone(x.m);altered.files[0].afterSha256=H('unapproved');
  assert.throws(()=>validateWriterBPreparedEffect(altered,x.effect,bound),
   {code:'WRITER_B_PREPARED_EFFECT_STOP'});

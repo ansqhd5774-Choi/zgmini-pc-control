@@ -232,7 +232,7 @@ export function bindWriterBPreimage({request,ledger,effect,observed}={}){
   result.r6Config.configSha256===observed.originalConfigSha256&&
   observed.targetPathsClean===true,'WRITER_B_PREIMAGE_BASE_STOP');
  seen.clear();
- return effect.files.map(f=>{
+ const files=effect.files.map(f=>{
   need(exact(f,['path','change','afterSha256'])&&isScopedWriterPath(f.path)&&
    ['M','A'].includes(f.change)&&SHA64.test(f.afterSha256)&&
    !seen.has(f.path.toLowerCase())&&Object.hasOwn(observed.beforeSha256,f.path),
@@ -249,15 +249,20 @@ export function bindWriterBPreimage({request,ledger,effect,observed}={}){
    'WRITER_B_PREIMAGE_FILE_STATE_STOP');
   need(observed.beforeSha256[f.path]===before&&before!==f.afterSha256,
    'WRITER_B_PREIMAGE_FILE_DRIFT_STOP');
-  return {path:f.path,change:f.change,beforeSha256:before,afterSha256:f.afterSha256};
+  return Object.freeze({path:f.path,change:f.change,beforeSha256:before,afterSha256:f.afterSha256});
  });
+ return Object.freeze({sourceRoot:observed.sourceRoot,baseHead:observed.head,
+  baseConfigSourceSha:observed.configSource,files:Object.freeze(files)});
 }
 
 // Validate a complete, independently prepared manifest against a previously
 // bound effect. Local Task/dependency and protected-file hashes must already
 // be present and are still verified by the existing Windows installer.
-export function validateWriterBPreparedEffect(manifest,effect,boundFiles){
+export function validateWriterBPreparedEffect(manifest,effect,binding){
  validateWriterBManifest(manifest);
+ const boundFiles=binding?.files;
+ need(manifest.sourceRoot===binding?.sourceRoot&&manifest.baseHead===binding.baseHead&&
+  manifest.baseConfigSourceSha===binding.baseConfigSourceSha,'WRITER_B_PREPARED_BASE_STOP');
  need(effect?.candidateSourceSha===manifest.candidateSourceSha&&
   effect.sourceBranch===manifest.sourceBranch&&
   Array.isArray(effect.files)&&Array.isArray(boundFiles)&&
