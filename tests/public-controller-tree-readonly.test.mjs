@@ -25,3 +25,22 @@ for(const [name,change,code]of [
 ])test('tree verifier rejects '+name,async()=>{const f=fixture();change(f);await assert.rejects(()=>verify(f.ports),new RegExp(code));});
 test('Contents raw bytes must match the authenticated Git blob identity',async()=>{const f=fixture(),get=f.ports.readJson;await assert.rejects(()=>verify({...f.ports,readJson:async p=>{const r=await get(p);return p.startsWith('contents/')?{...r,sha:'9'.repeat(40)}:r;}}),/PUBLIC_TREE_SPEC_BLOB_INVALID/);});
 test('Workflow downloads only the immutable verifier blob before using it; legacy fallback fails closed without auth',()=>{const bytes=readFileSync(new URL('../tools/public-controller-tree-readonly.mjs',import.meta.url)),y=readFileSync(new URL('../.github/workflows/pc-job.yml',import.meta.url),'utf8');assert.ok(y.includes("git/blobs/"+blob(bytes)));assert.ok(y.includes("!== '"+blob(bytes)+"'")||y.includes("!=='"+blob(bytes)+"'"));assert.match(y,/PUBLIC_TREE_VERIFIER_INVALID/);assert.match(y,/if\(!token\)process\.exit\(2\)/);assert.match(y,/GITHUB_TOKEN: \$\{\{ github\.token \}\}/);assert.match(y,/t\.nlink!==1/);});
+
+test('Main-only selective overlay accepts empty customPaths without additional remote reads',async()=>{
+ const f=fixture();f.spec.selectiveSource.customPaths=[];f.pin.customPaths=[];
+ const baseline=fixture();await verify(baseline.ports);
+ assert.equal((await verify(f.ports)).status,'PASS');
+ assert.deepEqual(f.routes,baseline.routes);
+ assert.equal(f.reads(),baseline.reads());
+});
+test('mixed selective overlay accepts a strict customPaths subset',async()=>{
+ const f=fixture();f.spec.allowFiles.push({path:'controller/engine.mjs',sha256:f.host.controllerFiles['controller/engine.mjs']});
+ f.spec.checks.manifestSha256=hash(Buffer.from(JSON.stringify(f.spec.allowFiles)));
+ assert.equal((await verify(f.ports)).status,'PASS');
+});
+for(const custom of [['controller/upload.mjs'],['controller/common.mjs','controller/common.mjs'],['../private']]){
+ test('selective custom path outside contract or duplicate is rejected: '+custom.join(','),async()=>{
+  const f=fixture();f.spec.selectiveSource.customPaths=custom;f.pin.customPaths=custom;
+  await assert.rejects(()=>verify(f.ports),/PUBLIC_TREE_SELECTIVE_SOURCE_INVALID/);
+ });
+}
