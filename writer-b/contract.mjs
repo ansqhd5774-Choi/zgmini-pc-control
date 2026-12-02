@@ -182,6 +182,99 @@ export function validateWriterBRequestManifest({body,labels,manifestBytes}){
  return {request,manifest};
 }
 
+// Pure preparation only: verify the exact saved scoped A evidence against the
+// same candidate effect and fresh, trusted local observations. This does NOT
+// authenticate an Issue, read a ledger path, or issue an installation grant.
+// The caller must obtain request/effect from authenticated immutable sources
+// and ledger/observed from the existing protected local execution environment.
+export function bindWriterBPreimage({request,ledger,effect,observed}={}){
+ const report=ledger?.report,result=report?.result,scope=result?.scopedPreimage;
+ need(exact(request,['schema','requestId','chatId','operation','sourceRepository',
+  'sourceBranch','sourceSha','preimageManifestPath','preimageManifestSha256'])&&
+  request.schema==='ZGMINI_PC_JOB_V1'&&/^[a-z0-9][a-z0-9-]{7,79}$/.test(request.requestId)&&
+  request.operation==='writer-install-preimage-readonly'&&request.sourceRepository===SOURCE_REPO&&
+  SHA40.test(request.sourceSha)&&
+  /^approvals\\/writer-preimage\\/[a-z0-9][a-z0-9-]{3,79}\\.json$/.test(request.preimageManifestPath)&&
+  SHA64.test(request.preimageManifestSha256),'WRITER_B_PREIMAGE_REQUEST_STOP');
+ need(ledger?.payloadSha===sha256(Buffer.from(JSON.stringify(request)))&&
+  report?.schema==='ZGMINI_PC_RESULT_V1'&&report.requestId===request.requestId&&
+  report.chatId===request.chatId&&report.controlRepository===CONTROL_REPO&&
+  report.sourceRepository===SOURCE_REPO&&report.sourceBranch===request.sourceBranch&&
+  report.requestedSourceSha===request.sourceSha&&report.operation===request.operation&&
+  SHA40.test(report.actualExecutionSha??'')&&report.status==='PASS'&&
+  report.code==='WRITER_APPROVED_PREIMAGE_READONLY'&&report.protectedStateUnchanged===true&&
+  report.operationalWrites===0&&report.providerCalls===0&&report.d1Writes===0&&
+  result?.status==='PASS'&&result.code==='WRITER_APPROVED_PREIMAGE_READONLY'&&
+  result.operationalWrites===0&&result.providerCalls===0&&result.d1Writes===0&&
+  result.sqliteOpened===false&&scope?.manifestPath===request.preimageManifestPath&&
+  scope.manifestSha256===request.preimageManifestSha256,
+  'WRITER_B_PREIMAGE_RECEIPT_STOP');
+ need(effect?.candidateSourceSha===request.sourceSha&&
+  effect.sourceBranch===request.sourceBranch&&
+  effect.preimageRequestId===request.requestId&&Array.isArray(effect.files)&&
+  effect.files.length>=1&&effect.files.length<=32&&
+  Array.isArray(scope.files)&&scope.files.length===effect.files.length,
+  'WRITER_B_PREIMAGE_EFFECT_STOP');
+ const previous=new Map(),seen=new Set();
+ for(const f of scope.files){
+  need(object(f)&&isScopedWriterPath(f.path)&&
+   !seen.has(f.path.toLowerCase()),'WRITER_B_PREIMAGE_FILESET_STOP');
+  seen.add(f.path.toLowerCase());previous.set(f.path,f);
+ }
+ need(object(observed)&&object(observed.beforeSha256)&&
+  Object.keys(observed.beforeSha256).length===effect.files.length&&
+  result.sourceRoot==='projects/zgmini-earnings-history-pc-release'&&
+  result.sourceRootAbsolute==='E:\\ZGmini\\projects\\zgmini-earnings-history-pc-release'&&
+  observed.sourceRoot===result.sourceRootAbsolute&&
+  SHA40.test(result.sourceHead??'')&&result.sourceHead===result.approvedConfigSource&&
+  result.sourceHead===observed.head&&result.approvedConfigSource===observed.configSource&&
+  result.r6Config?.status==='PASS'&&SHA64.test(result.r6Config.configSha256??'')&&
+  result.r6Config.configSha256===observed.originalConfigSha256&&
+  observed.targetPathsClean===true,'WRITER_B_PREIMAGE_BASE_STOP');
+ seen.clear();
+ return effect.files.map(f=>{
+  need(exact(f,['path','change','afterSha256'])&&isScopedWriterPath(f.path)&&
+   ['M','A'].includes(f.change)&&SHA64.test(f.afterSha256)&&
+   !seen.has(f.path.toLowerCase())&&Object.hasOwn(observed.beforeSha256,f.path),
+   'WRITER_B_PREIMAGE_FILESET_STOP');
+  seen.add(f.path.toLowerCase());
+  const p=previous.get(f.path);
+  need(p?.expectedEffect===f.change,'WRITER_B_PREIMAGE_FILESET_STOP');
+  const before=f.change==='M'?p.sha256:null;
+  need(f.change==='M'?
+   p.exists===true&&p.state==='PRESENT'&&p.trackedDirty===false&&
+    SHA64.test(before??''):
+   p.exists===false&&p.state==='ABSENT'&&p.sha256===null&&
+    p.existingAdditionCollision!==true,
+   'WRITER_B_PREIMAGE_FILE_STATE_STOP');
+  need(observed.beforeSha256[f.path]===before&&before!==f.afterSha256,
+   'WRITER_B_PREIMAGE_FILE_DRIFT_STOP');
+  return {path:f.path,change:f.change,beforeSha256:before,afterSha256:f.afterSha256};
+ });
+}
+
+// Validate a complete, independently prepared manifest against a previously
+// bound effect. Local Task/dependency and protected-file hashes must already
+// be present and are still verified by the existing Windows installer.
+export function validateWriterBPreparedEffect(manifest,effect,boundFiles){
+ validateWriterBManifest(manifest);
+ need(effect?.candidateSourceSha===manifest.candidateSourceSha&&
+  effect.sourceBranch===manifest.sourceBranch&&
+  Array.isArray(effect.files)&&Array.isArray(boundFiles)&&
+  effect.files.length===manifest.files.length&&boundFiles.length===manifest.files.length,
+  'WRITER_B_PREPARED_EFFECT_STOP');
+ const expected=new Map(effect.files.map(f=>[f.path,f]));
+ const bound=new Map(boundFiles.map(f=>[f.path,f]));
+ need(expected.size===manifest.files.length&&bound.size===manifest.files.length&&
+  manifest.files.every(f=>{
+   const e=expected.get(f.path),b=bound.get(f.path);
+   return exact(e,['path','change','afterSha256'])&&exact(b,FILE_KEYS)&&
+    exact(f,FILE_KEYS)&&e.change===f.change&&e.afterSha256===f.afterSha256&&
+    b.change===f.change&&b.beforeSha256===f.beforeSha256&&b.afterSha256===f.afterSha256;
+  }),'WRITER_B_PREPARED_EFFECT_STOP');
+ return manifest;
+}
+
 export function authorizeWriterBIssue({event,env,manifestBytes}){
  need(env?.GITHUB_REPOSITORY===CONTROL_REPO&&env?.GITHUB_EVENT_NAME==='issues'&&
    env.GITHUB_EVENT_ACTION==='opened'&&env.GITHUB_ACTOR===ACTOR&&
