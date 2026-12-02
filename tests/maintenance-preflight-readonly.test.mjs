@@ -630,7 +630,30 @@ test('historical public A approvals retain exact approved Git bytes',async t=>{
  [4354,'15c109dcc2e64a9d2d443f50efc7fe4ce06ff807','945226c433386d1e9ba042d9c32b6941bdee239a'],
  [4936,'0323d47515b6be1687f3b93084461bd095554320','440ee1917883a4d46e372714fc2f9753ca40eca9'],
  [5079,'d3cdc35afaf0d741b51ff29e7890b2a2372372a6','3487002c904f6cb86287b36f0baf5b955f0b40db']];
- const git=args=>execFileSync('git',['--no-replace-objects',...args],{cwd:new URL('../',import.meta.url),windowsHide:true,maxBuffer:8*1024*1024,timeout:15000});
+ const rawGit=args=>execFileSync('git',['--no-replace-objects',...args],{cwd:new URL('../',import.meta.url),windowsHide:true,maxBuffer:8*1024*1024,timeout:15000});
+ // Frozen test-local object bytes only: no refs, ancestry, manifests, tree
+ // listings, failed reads or operational proof results are cached.
+ // Each proof still rehashes every blob and checks its approval independently.
+ const blobBytes=new Map();
+ // A performance optimization must not introduce a hosted Runner memory
+ // bottleneck. Once the budget is full, use the original Git read path.
+ const maxCachedBytes=16*1024*1024,maxCachedObjects=1024;
+ let blobReads=0,blobReuses=0,cachedBytes=0;
+ const git=args=>{
+  if(args.length!==3||args[0]!=='cat-file'||args[1]!=='blob'||! /^[a-f0-9]{40}$/.test(args[2]))return rawGit(args);
+  const sha=args[2];
+  if(blobBytes.has(sha)){
+   blobReuses++;
+   return Buffer.from(blobBytes.get(sha));
+  }
+  const bytes=rawGit(args);
+  blobReads++;
+  if(blobBytes.size<maxCachedObjects&&bytes.length<=maxCachedBytes-cachedBytes){
+   blobBytes.set(sha,Buffer.from(bytes));
+   cachedBytes+=bytes.length;
+  }
+  return bytes;
+ };
  for(const [number,sourceSha,merge_commit_sha] of rows)await t.test('approval '+number+' '+sourceSha.slice(0,8),async()=>{
   // Selective branch objects need not be reachable from Main. Absence is
   // reported explicitly; never count absent objects as verified.
@@ -665,6 +688,7 @@ test('historical public A approvals retain exact approved Git bytes',async t=>{
   assert.throws(()=>prepareApprovedControllerEvidence({sourceSha,mainSha,git,pr:{...pr,merged:false}}),/SELECTIVE_APPROVAL_PROOF/);
   t.diagnostic('verified '+sourceSha+' tree files='+Object.keys(result.proof.files).length+' approved changes='+manifest.allowFiles.length);
  });
+ t.diagnostic('historical immutable Git blob reads='+blobReads+' reused='+blobReuses+' cachedBytes='+cachedBytes+' cachedObjects='+blobBytes.size);
 });
 
 test('installed controller proof verifies actual files independently of host hashes',async()=>{
