@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {directFields,jobFields,assertMapping,assertJobQueueMapping} from './helpers/workflow-job-fields.mjs';
+import {assertJobQueueMapping} from './helpers/workflow-job-fields.mjs';
 import {readFileSync} from 'node:fs';
 
 const workflow = readFileSync(new URL('../.github/workflows/agent-handoff-writer-b-failure-intake.yml', import.meta.url), 'utf8');

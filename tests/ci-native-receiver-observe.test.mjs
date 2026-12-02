@@ -1,5 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
+import {jobFields,assertMapping} from './helpers/workflow-job-fields.mjs';
 import {createHash} from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -174,7 +175,7 @@ test('both workflow registrations remain gated and read-only',()=>{
   assert.match(y,/github\.actor == 'github-actions\[bot\]'/);
   assert.match(y,/github\.event\.sender\.id == 41898282/);
   assert.match(y,new RegExp("inputs\\.effect == '"+effect+"'"));
-  assert.match(y,/permissions:\n      contents: read\n      actions: read/);
+  assertMapping(jobFields(y,'verify-native-receiver'),'permissions',{contents:'read',actions:'read'});
   assert.doesNotMatch(y,/^\s+(?:issues|contents|actions): write/m);
   assert.match(y,/native-receiver-observe\.mjs/);
   assert.doesNotMatch(y,/controller\\entry\.mjs|writer-b\\windows-adapter\.mjs/);

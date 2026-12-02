@@ -3,7 +3,7 @@ import {historicalWorkflowUrl} from './helpers/historical-workflow-url.mjs';
 import './ci-controller-b-host-state-readonly.test.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {directFields,jobFields,assertMapping,assertJobQueueMapping} from './helpers/workflow-job-fields.mjs';
+import {assertJobQueueMapping} from './helpers/workflow-job-fields.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';

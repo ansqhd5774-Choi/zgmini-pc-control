@@ -103,6 +103,41 @@ for(const {file,job,group,cron} of workflows){
   });
 }
 
+function reverseJobMapping(yaml,job,key) {
+  const lines=yaml.split('\n');
+  const start=lines.findIndex(line=>line.trimEnd()==='  '+job+':');
+  assert.ok(start>=0,'fixture job missing');
+  let stop=start+1;
+  while(stop<lines.length&&!/^ {0,2}[^ #\t]/.test(lines[stop]))stop++;
+  const at=lines.findIndex((line,i)=>i>start&&i<stop&&line.trimEnd()==='    '+key+':');
+  assert.ok(at>start,'fixture mapping missing');
+  let end=at+1;
+  while(end<stop&&/^ {6}\S/.test(lines[end]))end++;
+  assert.ok(end-at>2,'fixture has fewer than two keys');
+  lines.splice(at+1,end-at-1,...lines.slice(at+1,end).reverse());
+  return lines.join('\n');
+}
+test('active intake queue and permission mappings are order independent but remain exact',()=>{
+  const queues=[
+    ['agent-handoff-pc-failure-intake.yml','enqueue-confirmed-failures','agent-handoff-pc-failure-intake'],
+    ['agent-handoff-writer-b-failure-intake.yml','enqueue-verified-writer-b-failures','agent-handoff-writer-b-failure-intake'],
+    ['ci-failure-issue-intake.yml','record-verified-failure','ci-failure-issue-intake']
+  ];
+  for(const [file,job,group] of queues){
+    const yaml=read(file),reordered=reverseJobMapping(yaml,job,'concurrency');
+    assertJobQueueMapping(yaml,job,group);
+    assertJobQueueMapping(reordered,job,group);
+    assert.throws(()=>assertJobQueueMapping(reordered.replace('group: '+group,'group: wrong-group'),job,group));
+    assert.throws(()=>assertJobQueueMapping(reordered.replace('cancel-in-progress: false','cancel-in-progress: true'),job,group));
+  }
+  for(const file of ['ci-approved-a-once.yml','ci-approved-writer-b-once.yml']){
+    const yaml=read(file),job='verify-native-receiver',reordered=reverseJobMapping(yaml,job,'permissions');
+    const check=source=>assertMapping(jobFields(source,job),'permissions',{contents:'read',actions:'read'});
+    check(yaml);check(reordered);
+    assert.throws(()=>check(reordered.replace('      contents: read','      contents: write')));
+  }
+});
+
 test('source pushes cannot start redundant diagnostics while owner and 15-minute paths remain',()=>{
   for(const {file} of workflows.slice(0,2)){
     const yaml=read(file);
