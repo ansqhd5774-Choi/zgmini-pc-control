@@ -867,6 +867,44 @@ function observe5259Postchecks(){
  });
 }
 
+// Public receipts intentionally omit private inventory fields. This branch
+// verifies only the independent A execution; existing local protection, CAS,
+// backup, owner, and archive checks remain mandatory for recovery.
+export function verifyPublicCoreStatusRecoveryProof({proof,issue,run,job,receipt,ledger,targetSha}={}){
+ if(proof?.kind!=='PUBLIC_CORE_STATUS'||!issue||!run||!job||!receipt||!ledger)return false;
+ let body;try{body=JSON.parse(issue.body);}catch{return false;}
+ const seat=Number(proof.runnerName?.slice(-2));
+ const step=name=>{const rows=job.steps?.filter(s=>s.name===name);return rows?.length===1&&rows[0].conclusion==='success';};
+ const finished=Date.parse(job.completed_at),started=Date.parse(job.started_at),terminal=Date.parse(ledger.updatedAt);
+ return /^[a-f0-9]{40}$/.test(proof.sourceSha??'')&&
+  /^[a-f0-9]{40}$/.test(proof.workflowSourceSha??'')&&
+  /^zgmini-pc-0[1-6]$/.test(proof.runnerName??'')&&
+  issue.number===proof.issueNumber&&issue.title==='pc-job'&&
+  issue.user?.login==='ansqhd5774-Choi'&&issue.user?.id===327938088&&
+  issue.labels?.some(l=>l.name==='pc-job')&&
+  body.schema==='ZGMINI_PC_JOB_V1'&&body.operation==='core-status'&&
+  body.sourceRepository==='ansqhd5774-Choi/zgmini'&&body.sourceBranch==='main'&&
+  body.sourceSha===proof.sourceSha&&typeof body.requestId==='string'&&
+  body.requestId===receipt.requestId&&
+  run.id===proof.runId&&run.event==='issues'&&run.run_attempt===1&&
+  run.head_sha===proof.workflowSourceSha&&run.path==='.github/workflows/pc-job.yml'&&
+  run.repository?.full_name===repository&&run.head_repository?.full_name===repository&&
+  run.actor?.id===327938088&&run.display_title==='ZGMINI PC Job issue #'+issue.number&&
+  run.status==='completed'&&run.conclusion==='success'&&
+  job.id===proof.jobId&&job.run_id===run.id&&job.runner_name===proof.runnerName&&
+  job.name==='public-approved-a'&&job.status==='completed'&&job.conclusion==='success'&&
+  Number.isFinite(terminal)&&Number.isFinite(started)&&Number.isFinite(finished)&&
+  started>terminal&&finished>=started&&
+  step('Verify pinned installed Public A Controller before all host actions')&&
+  step('Execute fixed host allowlist entry')&&step('Upload sanitized TXT JSON and issue result')&&
+  proof.resultPath==='results/'+run.id+'-1-seat-'+seat+'.json'&&
+  receipt.schema==='ZGMINI_PC_RESULT_V1'&&receipt.jobId==='run-'+run.id+'-1-seat-'+seat&&
+  receipt.seat===seat&&receipt.operation==='core-status'&&receipt.status==='PASS'&&
+  receipt.code==='PUBLIC_RESULT_CODE_REDACTED'&&receipt.actualExecutionSha===targetSha&&
+  receipt.reportTransfer?.status==='SUMMARY_ONLY'&&
+  receipt.reportTransfer?.code==='PUBLIC_REPOSITORY_REDACTED';
+}
+
 export function installedRecoveryProofScopeMatches(proofCase,fixedProof){
  if(!proofCase||!fixedProof)return false;
  const {resultSha256:pinnedResultSha,...identity}=proofCase;
@@ -1105,7 +1143,7 @@ async function reconcileInstalledRecoveryFixed({id,source,g,before,inspectOnly=f
    Number.isSafeInteger(approval?.issueNumber)&&approval.issueNumber>0&&
    Number.isSafeInteger(post?.issueNumber)&&post.issueNumber>0&&
    post?.sourceBranch==='main'&&/^[a-f0-9]{40}$/.test(post.sourceSha??'')&&
-   p?.kind==='CORE_STATUS_READONLY'&&
+   (p?.kind==='CORE_STATUS_READONLY'||(p?.kind==='PUBLIC_CORE_STATUS'&&/^[a-f0-9]{40}$/.test(p.workflowSourceSha??'')))&&
    /^[a-f0-9]{40}$/.test(p.sourceSha??'')&&
    Number.isSafeInteger(p.issueNumber)&&p.issueNumber>0&&
    Number.isSafeInteger(p.runId)&&p.runId>0&&
@@ -1294,8 +1332,10 @@ async function reconcileInstalledRecoveryFixed({id,source,g,before,inspectOnly=f
    proofSourceSha:fixed.proofSourceSha,proofCase});
  const new5259InventorySuccess=inventory5259&&verify5259Backup()&&
   verify5259IndependentOperatingA({receipt,issue:evidenceIssue,run,job,cas,ledger,postcheckRuns:observe5259Postchecks()});
+ const publicCoreSuccess=generic&&proofCase.kind==='PUBLIC_CORE_STATUS'&&
+  verifyPublicCoreStatusRecoveryProof({proof:proofCase,issue:evidenceIssue,run,job,receipt,ledger,targetSha});
  const success=postExact&&(inventory5259?new5259InventorySuccess:inventory3516?newInventorySuccess:
-  inventory4938?new4938InventorySuccess:oldCoreSuccess);
+  inventory4938?new4938InventorySuccess:generic&&proofCase.kind==='PUBLIC_CORE_STATUS'?publicCoreSuccess:oldCoreSuccess);
  const rereadGenericBackup=()=>!generic||verifyInstalledRecoveryBackupFiles({
   snapshotBytes:bytes.snapshot,installedShaBefore:ledger.installedShaBefore,
   snapshotRoot:path.join(control,'backups','controller-update-'+id,'snapshot'),

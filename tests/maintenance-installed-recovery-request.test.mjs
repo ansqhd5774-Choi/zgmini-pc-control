@@ -478,3 +478,10 @@ test('generic original evidence missing blocks before one-shot effect claim and 
  assert.equal(f.agent.loadLedger(f.request.requestId),null);
  assert.equal(fs.readdirSync(path.join(f.root,'requests')).some(n=>n.startsWith('effect-')),false);
 });
+
+test('generic recovery admission accepts distinct public workflow source pin only for public proof',()=>{
+ const raw=approved(x=>{x.proof.kind='PUBLIC_CORE_STATUS';x.proof.workflowSourceSha='4'.repeat(40);return x},'generic');
+ const req=prepareInstalledRecoveryRequest(raw);assert.ok(req.originalRequestId);
+ const broken=JSON.parse(raw);delete broken.proof.workflowSourceSha;
+ assert.throws(()=>prepareInstalledRecoveryRequest(Buffer.from(JSON.stringify(broken))));
+});
