@@ -2704,3 +2704,66 @@ test('Watchdog result requires exact terminal installer journal and never permit
  assert.equal(observe().status,'UNKNOWN');
  fs.writeFileSync(file,'{"partial":');assert.equal(observe().status,'RUNNING');
 });
+
+test('Watchdog refresh claims before nonblocking apply and uses exact journal result',async t=>{
+ const root=fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()),'zgmini-refresh-worker-'));
+ t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+ const leaseRoot=path.join(root,'leases');fs.mkdirSync(leaseRoot);
+ const checkout=path.join(root,'checkout');fs.mkdirSync(checkout);
+ const requestId='12345678-1234-4123-8123-123456789abc',sourceSha='a'.repeat(40),
+  mainSha='b'.repeat(40),runnerName='zgmini-pc-04',title='pc-watchdog-current-refresh';
+ const bytes=Buffer.from(JSON.stringify({schema:'ZGMINI_INDEPENDENT_CAS_INSTALL_V1',
+  mode:'REFRESH_19_TO_19_CAS',scope:'OPERATOR_WATCHDOG_ABC_WITH_ONE_GUARDIAN_ROTATION',
+  requestId,sourceSha,expectedRunnerName:runnerName}));
+ const manifestSha256=digest(bytes),manifestPath='approvals/independent-cas-activations/'+requestId+'.json';
+ const body=JSON.stringify({schema:'ZGMINI_INDEPENDENT_CAS_REMOTE_REFRESH_V1',operation:'current-bundle-refresh',
+  requestId,sourceSha,runnerName,manifestSha256});
+ const labels=[{name:'pc-maintenance'},{name:'pc-independent'}];
+ const issue={number:87,title,state:'OPEN',body,author:{login:ACTOR},labels};
+ const actual={number:87,title,state:'open',body,user:{id:327938088,login:ACTOR},labels};
+ const file={type:'file',path:manifestPath,encoding:'base64',content:bytes.toString('base64'),
+  sha:crypto.createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex')};
+ let release,entered,applies=0,origin=false;
+ const started=new Promise(resolve=>{entered=resolve;});
+ let terminal=false;
+ const execFileImpl=async(binary,args,options)=>{
+  if(binary==='node'){
+   applies++;assert.equal(options.shell,false);assert.deepEqual(args,[path.join(checkout,'tools/independent-cas-install.mjs'),'--apply',requestId]);
+   assert.equal(options.env.ZGMINI_WATCHDOG_REFRESH_MANIFEST_SHA256,manifestSha256);
+   assert.equal(agent.loadLedger(requestId).status,'RUNNING');
+   entered();await new Promise(resolve=>{release=resolve;});terminal=true;return {stdout:'not trusted'};
+  }
+  let v;
+  if(args[0]==='repo')v={isPrivate:true,nameWithOwner:REPO};
+  else if(args[0]==='issue'&&args[1]==='comment')return {stdout:''};
+  else if(args[0]==='issue'&&args[1]==='list')v=[{number:87,title,updatedAt:'now'}];
+  else if(args[0]==='issue'&&args[1]==='view')v=issue;
+  else if(args[1]==='user')v={id:327938088,login:ACTOR};
+  else if(args[1]==='repos/'+REPO)v={id:1442936296,full_name:REPO,owner:{id:327938088}};
+  else if(args[1]==='repos/'+REPO+'/issues/87')v=actual;
+  else if(args[1]==='repos/'+REPO+'/branches/main')v={name:'main',commit:{sha:mainSha}};
+  else if(args[1]==='repos/'+REPO+'/contents/'+manifestPath+'?ref='+mainSha)v=file;
+  else assert.fail('unexpected '+args);
+  return {stdout:JSON.stringify(v)};
+ };
+ const agent=createMaintenanceAgent({stateDir:root,leaseRoot,nodeBinary:'node',execFileImpl,
+  independentReceiverDispatch:()=>true,watchdogRefreshOrigin:()=>origin,
+  watchdogRefreshCheckout:async()=>({checkout,sourceSha,mainSha,manifestPath,
+    script:path.join(checkout,'tools/independent-cas-install.mjs'),binding:{requestId,sourceSha,runnerName}}),
+  watchdogRefreshReadResult:()=>terminal?
+    {status:'SUCCEEDED',code:'INDEPENDENT_CAS_INSTALLED_AND_GUARDIAN_ATTESTED',stage:'HEALTHY_AFTER_RELEASE'}:
+    {status:'RUNNING',code:'WATCHDOG_REFRESH_JOURNAL_NOT_OBSERVED'}});
+ assert.equal((await agent.processIssue(issue)).status,'BLOCKED');assert.equal(agent.loadLedger(requestId),null);
+ origin=true;
+ const first=await agent.pollOnce();assert.equal(first[0].status,'RUNNING');
+ await started;
+ assert.equal(agent.hasActiveWatchdogRefresh(),true);
+ const repeated=await agent.pollOnce();assert.equal(repeated[0].code,'DUPLICATE_REQUEST_SUPPRESSED');
+ assert.equal(applies,1);
+ release();await agent.waitForWatchdogRefresh();
+ const settled=agent.loadLedger(requestId);assert.equal(settled.status,'SUCCEEDED');
+ assert.equal(settled.result.targetWatchdogSourceSha,sourceSha);
+ assert.equal(settled.result.watchdogStage,'HEALTHY_AFTER_RELEASE');
+ assert.equal(settled.result.automaticRetryAllowed,false);assert.equal(settled.result.targetControllerSha,null);
+ assert.equal(agent.hasActiveWatchdogRefresh(),false);
+});

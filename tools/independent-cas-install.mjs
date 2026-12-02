@@ -480,7 +480,13 @@ export async function main(args=process.argv.slice(2),candidateEvidence={}){
    newModulePresent:false,aclWrites:0};
  }
  need(args.length===2&&args[0]==='--apply'&&/^[a-f0-9-]{36}$/.test(args[1]),'INSTALL_ARGS_DENIED');
- const a=validateInstallApproval(load(path.join(repo,'approvals/independent-cas-activations',args[1]+'.json')));
+ const manifestFile=path.join(repo,'approvals/independent-cas-activations',args[1]+'.json');
+ const remotePin=process.env.ZGMINI_WATCHDOG_REFRESH_MANIFEST_SHA256;
+ if(remotePin!==undefined)direct(manifestFile);
+ const manifestBytes=fs.readFileSync(manifestFile);
+ if(remotePin!==undefined)need(/^[a-f0-9]{64}$/.test(remotePin)&&hash(manifestBytes)===remotePin,
+  'INSTALL_REMOTE_MANIFEST_HASH_MISMATCH');
+ const a=validateInstallApproval(JSON.parse(manifestBytes.toString('utf8')));
  need(a.requestId===args[1],'INSTALL_REQUEST_MISMATCH');
  git(['merge-base','--is-ancestor',a.sourceSha,'HEAD']);
  for(const [rel,digest] of Object.entries(a.files))need(hash(source(a.sourceSha,rel))===digest&&git(['hash-object','--path='+rel,rel]).toString().trim()===git(['rev-parse',a.sourceSha+':'+rel]).toString().trim(),'INSTALL_SOURCE_HASH_MISMATCH');
