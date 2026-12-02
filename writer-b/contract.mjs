@@ -411,6 +411,59 @@ export function authorizeScopedLocalWriter({repository,issue,identity,controlSha
  return sealWriterBIssue({...request,approvalManifestPath:null},manifest,controlSha,issue.number);
 }
 
+// Independent Receiver admission: an authenticated Owner B Issue pins the exact
+// reviewed effect and original A request. The complete private manifest is
+// constructed and validated against the actual local A ledger and live state.
+// The installed Receiver must independently attest its origin before invoking
+// this port. A PREPARATION_ONLY effect or A receipt alone is never authority.
+export const INDEPENDENT_WRITER_REQUEST_SCHEMA='ZGMINI_PC_WRITER_INDEPENDENT_B_REQUEST_V1';
+export function readIndependentWriterRequest({repository,issue,identity,controlSha}={}){
+ const f=SINGLE_PC_WRITER;
+ need(repository?.id===f.repositoryId&&repository.full_name===CONTROL_REPO&&
+  repository.private===false&&repository.owner?.id===f.ownerId&&
+  identity?.id===f.ownerId&&identity.login===ACTOR&&
+  issue?.user?.id===f.ownerId&&issue.user.login===ACTOR&&
+  issue.state==='open'&&!issue.pull_request&&issue.title===ISSUE_TITLE&&
+  Number.isSafeInteger(issue.number)&&issue.number>0&&SHA40.test(controlSha??'')&&
+  Array.isArray(issue.labels)&&['pc-maintenance','pc-independent',ISSUE_LABEL]
+    .every(label=>issue.labels.some(x=>x?.name===label)),
+  'WRITER_B_INDEPENDENT_OWNER_STOP');
+ let request;
+ try{request=JSON.parse(issue.body);}catch{fail('WRITER_B_INDEPENDENT_REQUEST_STOP');}
+ need(exact(request,['schema','requestId','chatId','operation','controlRepository',
+  'preimageIssueNumber','effectSha256'])&&request.schema===INDEPENDENT_WRITER_REQUEST_SCHEMA&&
+  UUID.test(request.requestId)&&UUID.test(request.chatId)&&
+  request.operation===OPERATION&&request.controlRepository===CONTROL_REPO&&
+  Number.isSafeInteger(request.preimageIssueNumber)&&request.preimageIssueNumber>0&&
+  request.preimageIssueNumber!==issue.number&&SHA64.test(request.effectSha256)&&
+  !isRetiredSinglePcRequest(request.requestId)&&
+  !issue.labels.some(x=>x.name===EXTENDED_DRAIN_LABEL||x.name===DRAIN_1200_LABEL),
+  'WRITER_B_INDEPENDENT_REQUEST_STOP');
+ return Object.freeze({...request});
+}
+export function authorizeIndependentScopedWriter({repository,issue,identity,controlSha,
+ effectBytes,aRequest,aScope,ledger,observed,manifest}={}){
+ const request=readIndependentWriterRequest({repository,issue,identity,controlSha});
+ need(Buffer.isBuffer(effectBytes)&&effectBytes.length>0&&effectBytes.length<=65536&&
+  sha256(effectBytes)===request.effectSha256,'WRITER_B_SCOPED_BYTES_STOP');
+ let effect;
+ try{effect=JSON.parse(effectBytes.toString('utf8'));}catch{fail('WRITER_B_SCOPED_JSON_STOP');}
+ validateWriterBPreparationEffect(effect,{request:aRequest,scope:aScope,
+  issueNumber:request.preimageIssueNumber});
+ const binding=bindWriterBPreimage({request:aRequest,ledger,effect,observed});
+ validateWriterBPreparedEffect(manifest,effect,binding);
+ const protectedPaths=new Set(effect.protectedPaths);
+ need(!Object.hasOwn(manifest,'coreMaintenance')&&
+  manifest.protectedFiles.length===protectedPaths.size&&
+  manifest.protectedFiles.every(f=>protectedPaths.has(f.path))&&
+  SHA64.test(manifest.runtimeDependencies.taskXmlSha256??''),
+  'WRITER_B_SCOPED_EFFECT_STOP');
+ const manifestBytes=Buffer.from(JSON.stringify(manifest));
+ need(manifestBytes.length<=65536,'WRITER_B_SCOPED_BYTES_STOP');
+ return sealWriterBIssue({...request,approvalManifestPath:null,
+  approvalManifestSha256:sha256(manifestBytes)},manifest,controlSha,issue.number);
+}
+
 function sealWriterBIssue(request,manifest,controlSha,issueNumber){
  for(const entry of manifest.files){
   if(Object.hasOwn(entry,'insertions')){
@@ -429,7 +482,8 @@ function sealWriterBIssue(request,manifest,controlSha,issueNumber){
  Object.freeze(manifest);
  const authorization=Object.freeze({requestId:request.requestId,chatId:request.chatId,
    manifest,manifestSha256:request.approvalManifestSha256,
-   manifestPath:request.approvalManifestPath,controlSha,issueNumber});
+   manifestPath:request.approvalManifestPath,controlSha,issueNumber,
+   ...(request.effectSha256?{effectSha256:request.effectSha256}:{})});
  VERIFIED_ISSUES.add(authorization);
  return authorization;
 }

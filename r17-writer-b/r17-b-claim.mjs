@@ -27,6 +27,24 @@ export function acquireInstallLock({journalRoot,requestId,sharedLock}){
   }
 }
 
+// The same scoped effect cannot be consumed under a different request ID or
+// local/independent route. This is part of the existing Writer mutex, not a
+// second lease. A partial durable claim is retained; never auto-replay.
+export function claimScopedWriterEffect({journalRoot,requestId,sharedLock,fd,effectSha256}){
+ if(!/^[a-f0-9]{64}$/.test(effectSha256??'')||
+  !/^[a-z0-9][a-z0-9-]{7,79}$/i.test(requestId??'')||
+  !Number.isInteger(fd)||fd<0||fs.readFileSync(sharedLock,'utf8')!==requestId)
+  stop('WRITER_B_EFFECT_CLAIM_SCOPE_STOP');
+ const leaf=path.join(journalRoot,'effect-'+effectSha256.toLowerCase()+'.json');
+ const bytes=Buffer.from(JSON.stringify({schema:'ZGMINI_WRITER_SCOPED_EFFECT_CLAIM_V1',
+  effectSha256,requestId})+'\n');
+ let out;
+ try{out=fs.openSync(leaf,'wx',0o600);}
+ catch(error){stop(error?.code==='EEXIST'?'WRITER_B_DUPLICATE_EFFECT_STOP':'WRITER_B_EFFECT_CLAIM_WRITE_STOP');}
+ try{fs.writeFileSync(out,bytes);fs.fsyncSync(out);}
+ finally{fs.closeSync(out);}
+ if(!fs.readFileSync(leaf).equals(bytes))stop('WRITER_B_EFFECT_CLAIM_READBACK_STOP');
+}
 export function createInstallJournal({journalRoot,requestId,sharedLock,fd}){
   // Only the request holding the OS mutex may consume its one-shot journal.
   if(!Number.isInteger(fd)||fd<0||fs.readFileSync(sharedLock,'utf8')!==requestId)
