@@ -4480,3 +4480,18 @@ test('5189 exact original R6 receipt verifies terminal status only, not data com
   assert.equal(project5189IndependentReceipt({...receipt,...change}).status,'STATE_UNKNOWN');
  }
 });
+
+test('direct W06 current point uses exact owner operating probe and JSON/TXT only',()=>{
+ const e=event(),raw=JSON.parse(e.issue.body),probe='w06-current-point-readonly';
+ const request=(extra={})=>({...e,issue:{...e.issue,body:JSON.stringify({...raw,probe,...extra})}});
+ const ctx=authenticateProcess(request(),env,'operating');
+ assert.equal(ctx.w06CurrentPointReadonly,true);
+ assert.equal(ctx.w06FixedReceiptReadonly,undefined);
+ assert.throws(()=>authenticateProcess(request(),env,'handoff'));
+ for(const extra of [{path:'arbitrary'},{probe:probe+';cmd'},{sql:'SELECT *'}])
+  assert.throws(()=>authenticateProcess(request(extra),env,'operating'));
+ const value={status:'STATE_UNKNOWN',code:'CNN_CURRENT_POINT_NOT_MATCHED',publicPoint:null};
+ const result={schema:'ZGMINI_PC_PROCESS_INVENTORY_RESULT_V1',w06CurrentPoint:value};
+ assert.deepEqual(JSON.parse(serializeProcessResult(result)).w06CurrentPoint,value);
+ assert.ok(toText(result).includes('w06CurrentPoint='+JSON.stringify(value)));
+});

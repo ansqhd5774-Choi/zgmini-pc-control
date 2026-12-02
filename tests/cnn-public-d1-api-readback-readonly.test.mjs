@@ -8,7 +8,7 @@ import {DatabaseSync} from 'node:sqlite';
 import {inspectFearGreedArchive} from '../controller/fear-greed-archive-readonly.mjs';
 import {
  compareCnnPublicReadback,inspectCnnPublicReadback,CNN_PUBLIC_OPERATION,
- classifyCnnD1ReadFailure
+ classifyCnnD1ReadFailure,compareCnnCurrentPoint,inspectCnnCurrentPointReadback
 } from '../controller/cnn-public-d1-api-readback-readonly.mjs';
 
 const DAY='2026-11-24', AT1=DAY+'T09:42:01.000Z', AT2=DAY+'T10:02:16.000Z';
@@ -214,4 +214,31 @@ test('actual SQLite read-only snapshot supplies exact digest without returning r
   assert.equal(Object.hasOwn(local.local.exactCnnDay.rows.observed,'body'),false);
   assert.equal(Object.hasOwn(inspectFearGreedArchive(root).local,'exactCnnDay'),false);
  }finally{db?.close();fs.rmSync(root,{recursive:true,force:true});}
+});
+
+test('direct current point verifies all stores without checks or unrelated data; no private values returned',async()=>{
+ const f=fixture(),current={status:'verified',...O[1]};
+ const rows={current:{body:JSON.stringify({...current,private:'PRIVATE_VALUE'})},
+  observed:f.rows.observed};
+ const replies={current:{httpStatus:200,body:current}};
+ for(const period of ['1D','1W'])replies[period]={httpStatus:200,body:{
+  ...f.replies[period].body,version:'CNN_OBSERVED_ARCHIVE_R1',sampled:false,totalObservedPoints:2}};
+ const result=await inspectCnnCurrentPointReadback(root,{
+  localRead:(r,d)=>{assert.equal(d,DAY);return rows},
+  queryFixed:async d=>{assert.equal(d,DAY);return rows},
+  fetchFixed:async p=>replies[p]});
+ assert.equal(result.status,'PASS');
+ assert.deepEqual(result.publicPoint,O[1]);
+ assert.ok(Object.values(result.stages).every(x=>x===true));
+ assert.equal(result.providerCalls+result.d1Writes+result.operationalWrites,0);
+ assert.doesNotMatch(JSON.stringify(result),/PRIVATE_VALUE/);
+ const bad={...rows,current:{body:JSON.stringify({...current,score:20})}};
+ assert.equal(compareCnnCurrentPoint(bad,rows,replies).stages.localCurrent,false);
+ assert.equal(compareCnnCurrentPoint(bad,rows,replies).status,'STATE_UNKNOWN');
+ const missing=compareCnnCurrentPoint(rows,null,replies);
+ assert.equal(missing.stages.d1Current,null);
+ assert.equal(missing.stages.oneDay,true);
+ assert.equal(missing.status,'STATE_UNKNOWN');
+ replies['1D'].body={...replies['1D'].body,points:[O[1]],totalObservedPoints:1};
+ assert.equal(compareCnnCurrentPoint(rows,rows,replies).stages.oneDay,false);
 });

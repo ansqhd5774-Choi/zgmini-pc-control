@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
+import {DatabaseSync} from 'node:sqlite';
 import {pathToFileURL} from 'node:url';
 import {readFixedReadonlyBytes} from './fixed-readonly-bytes.mjs';
 import {inspectFearGreedArchive} from './fear-greed-archive-readonly.mjs';
@@ -17,6 +18,7 @@ const FEEDS=Object.freeze([
 ]);
 const PERIODS=Object.freeze(['1D','1W']);
 const URLS=Object.freeze({
+ current:'https://zgmini.kr/api/fear-greed',
  '1D':'https://zgmini.kr/api/fear-greed/observations?period=1D',
  '1W':'https://zgmini.kr/api/fear-greed/observations?period=1W'
 });
@@ -137,7 +139,7 @@ export function classifyCnnD1ReadFailure(error){
  const safeError=CNN_D1_SAFE_ERRORS.has(code)?code:null;
  return {failurePhase,...(safeError?{safeError}:{})};
 }
-async function readD1(dataRoot,fileSystem,day){
+async function readD1(dataRoot,fileSystem,day,{pointOnly=false}={}){
  let phase='CONFIG_READ';
  try{
  const cfg=readFixedReadonlyBytes(path.join(dataRoot,'pc-writer','config.json'),
@@ -173,8 +175,8 @@ async function readD1(dataRoot,fileSystem,day){
  phase='CLIENT_INIT';
  const remote=client(c,()=>credential(root)),result={};
  phase='D1_SELECT';
- for(const [kind,feed] of FEEDS){
-  const rows=(await remote.query(c.core,SQL,[feed,day])).results;
+ for(const [kind,feed] of pointOnly?[FEEDS[0],['current','fear-greed']]:FEEDS){
+  const rows=(await remote.query(c.core,SQL,[feed,kind==='current'?'current':day])).results;
   if(!Array.isArray(rows)||rows.length>1)throw Error('CNN_D1_READ_SHAPE');
   result[kind]=rows[0]??null;
  }
@@ -228,4 +230,86 @@ export async function inspectCnnPublicReadback(dataRoot,{
   catch{replies[period]={httpStatus:null,body:null};}
  }
  return compareCnnPublicReadback(local,rows,replies,{day});
+}
+
+/** Direct W06 acceptance read: one real public current point across stores.
+ * The old full-day reader is unchanged. No checks/composite/tasks dependency,
+ * provider call, write, private payload or caller-supplied path/query.
+ */
+function currentPoint(body){
+ return body?.status==='verified'&&iso(body.observedAt)&&score(body.score)?
+  {observedAt:body.observedAt,score:body.score}:null;
+}
+function storedCurrent(row){
+ try{return typeof row?.body==='string'&&Buffer.byteLength(row.body,'utf8')<=MAX?
+  currentPoint(JSON.parse(row.body)):null;}catch{return null}
+}
+function readLocalPoint(dataRoot,day){
+ let db;
+ try{
+  db=new DatabaseSync(path.join(dataRoot,'pc-writer','storage','core.sqlite'),
+   {readOnly:true,timeout:1000});
+  db.exec('PRAGMA query_only=ON; BEGIN');
+  const stmt=db.prepare(SQL);
+  const single=(feed,key)=>{const rows=stmt.all(feed,key);return rows.length===1?rows[0]:null;};
+  return {current:single('fear-greed','current'),
+   observed:single('fear-greed-observed',day)};
+ }finally{db?.close()}
+}
+const exactPoint=(a,b)=>Boolean(a&&b&&a.observedAt===b.observedAt&&Object.is(a.score,b.score));
+function periodPoint(reply,period,point){
+ const v=reply?.body;
+ if(reply?.httpStatus!==200||v?.status!=='READY'||v.period!==period||
+  v.version!=='CNN_OBSERVED_ARCHIVE_R1'||v.sampled!==false||
+  !Array.isArray(v.points)||v.totalObservedPoints!==v.points.length||
+  v.points.length>13500)return null;
+ if(v.points.some((p,i)=>!iso(p?.observedAt)||!score(p?.score)||
+  (i>0&&v.points[i-1].observedAt>=p.observedAt)))return null;
+ const day=point.observedAt.slice(0,10);
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(v.range?.start??'')||
+  !/^\d{4}-\d{2}-\d{2}$/.test(v.range?.end??'')||
+  day<v.range.start||day>v.range.end)return false;
+ return exactPoint(v.points.at(-1),point)&&(period!=='1D'||v.points.length>=2);
+}
+export function compareCnnCurrentPoint(local,remote,replies){
+ const publicPoint=replies?.current?.httpStatus===200?currentPoint(replies.current.body):null;
+ const stages={localCurrent:null,localArchive:null,d1Current:null,d1Archive:null,oneDay:null,oneWeek:null};
+ const out={status:'STATE_UNKNOWN',code:'CNN_PUBLIC_CURRENT_UNVERIFIED',
+  evidenceScope:'SINGLE_PUBLIC_CURRENT_POINT_NOT_WHOLE_ARCHIVE',
+  publicPoint,stages,providerCalls:0,d1Writes:0,operationalWrites:0};
+ if(!publicPoint)return out;
+ const day=publicPoint.observedAt.slice(0,10);
+ const localCurrent=storedCurrent(local?.current),remoteCurrent=storedCurrent(remote?.current);
+ const archivePoint=rows=>{const v=summarizeFeed(rows?.observed,'observed',day);
+  return v.status==='READ'?v.points.at(-1):null;};
+ const localArchive=archivePoint(local),remoteArchive=archivePoint(remote);
+ for(const [k,p] of Object.entries({localCurrent,localArchive,d1Current:remoteCurrent,d1Archive:remoteArchive}))
+  stages[k]=p?exactPoint(p,publicPoint):null;
+ stages.oneDay=periodPoint(replies?.['1D'],'1D',publicPoint);
+ stages.oneWeek=periodPoint(replies?.['1W'],'1W',publicPoint);
+ const pass=Object.values(stages).every(v=>v===true);
+ const advanced=[localCurrent,localArchive,remoteCurrent,remoteArchive]
+  .some(p=>p&&p.observedAt>publicPoint.observedAt);
+ return {...out,status:pass?'PASS':'STATE_UNKNOWN',
+  code:pass?'CNN_CURRENT_POINT_MATCHED':advanced?'CNN_SOURCE_ADVANCED_DURING_READ':
+  'CNN_CURRENT_POINT_NOT_MATCHED'};
+}
+export async function inspectCnnCurrentPointReadback(dataRoot,{
+ localRead=readLocalPoint,queryFixed=null,fetchFixed=null,fileSystem=fs
+}={}){
+ const replies={};
+ await Promise.all(['current','1D','1W'].map(async period=>{
+  try{replies[period]=fetchFixed?await fetchFixed(period):await readApi(period);}
+  catch{replies[period]={httpStatus:null,body:null};}
+ }));
+ const target=replies.current?.httpStatus===200?currentPoint(replies.current.body):null;
+ if(!target)return compareCnnCurrentPoint(null,null,replies);
+ const day=target.observedAt.slice(0,10);
+ let local=null,remote=null,failure=null;
+ try{local=localRead(dataRoot,day)}catch{/* read failure stays unknown */}
+ try{remote=queryFixed?await queryFixed(day):await readD1(dataRoot,fileSystem,day,{pointOnly:true});}
+ catch(error){failure=classifyCnnD1ReadFailure(error)}
+ return {...compareCnnCurrentPoint(local,remote,replies),
+  localReadCompleted:local!==null,d1ReadCompleted:remote!==null,
+  ...(failure?{d1Failure:failure}:{})};
 }
