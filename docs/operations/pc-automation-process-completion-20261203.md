@@ -87,3 +87,13 @@
 - #5396의 실제 운영 실증만 DEFERRED. 기존 Issue와 Runner/Workflow 계약을 재사용한다. 새로운 예약, Gate, 승인, Runner, 인위적 실패, 일괄 재실행을 추가하지 않는다.
 - 새 실제 장애가 발생하면 원인 가설과 동일 대상 증거를 근거로 독립 처리한다. 다른 담당자의 업무를 대신하지 않는다.
 - 이 원장은 전용 브랜치에 기록하는 문서 변경이며, 이전 브랜치의 소스나 Main을 덮어쓰거나 운영 PC 설치/배포/데이터 변경을 의미하지 않는다. Main과 전용 브랜치의 SHA를 구분한다.
+
+## 6. 후속 상태 갱신 및 신규 작업 등록 — 2026-12-03 KST
+
+- 앞선 절은 작성 당시 이력으로 보존한다. #5396은 이후 구현 범위 CLOSED (7358452287); 실제 eligible failure의 성공 접수는 미입증. #5450/#5461은 별도 후속 Selector 계약 공통화, source/CI/Main 완료, 자연 eligible 이벤트 미입증. 중복 수정하지 않는다.
+- #5423 완료: [최종 원장](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5423#issuecomment-7359213916), #5428 exact HEAD 5012a1dc8419ca31d89e29e6ee77b64926fa6fb1, Main 028e1a97aa4c1214fe846be1ca90afa161dacf60, 8/8 check runs, Handoff 703/703, Main 8/8 blobs. CLOSED, 기존 운영 변경 없음.
+- **신규 담당 이슈 [#5479](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5479) — OPEN / DESIGN_VERIFIED / IMPLEMENTATION_PENDING.** Main 조사 기준 03cb1a0b2d37881187566e2cbee52d9380704a34. 별도 최신 main 기반 지원 브랜치에서 A/B 독립 코드 통합.
+  - A: Proactive Diagnostics 46814627336의 10페이지 포화 전체 중단. UTC 시간 구간 분할, 구간별 부분 진행, 기존 exact Run/attempt 및 인증 원장 재사용, 총 시간/호출 예산, pending+gap 재개 및 공정성. 기존 보고 cap 3, schedule, shared auth/unknown write 보호 유지.
+  - B: Observer 46971739921의 HEAD_MISMATCH, source 46971662920 attempt1 / PR5428. OPEN PR에서 완전히 검증된 후속 실행만 SUPERSEDED_UNOBSERVED로 연결, 과거 증거 미검증 보존. 기존 repo/PR/ancestry/Job/artifact/hash 보호 유지. #5391 종료 이후 신규 사건; 기존 완료 재개 아님.
+  - 독립 설계 모델 Node v22.16.0 42/42 PASS, 현재 턴 재실행 동일. 1570 fixture: 기존 0, 개선 3, 목록 read 11, pending 2. 설계 원본 SHA256 ff99f7b7f059372cc20652f13fa9592d58714427f5da3c1dc6421ef8dd1e8e6d, 결과 SHA256 2068a42389e4647f1c33c0f47e7e9b62be763698dbdb4d529de425fec64155b9. 가상 대역 시험, 운영 통합 미완료. 실제 원장 지속 재개·gap·공정성·시간 예산·기존 실제 테스트 결합 필요.
+  - 다음 필수 행동: 최신 main 기준 해당 함수와 기존 테스트를 수정하고 관련 CI exact HEAD, Main readback 및 실제 자연 실행 증거를 회수. 새 Runner/예약/Gate/승인/유료 도구 없음. 원래 장애를 인위적으로 재발시키거나 PC 실행을 재요청하지 않는다. 독립 작업을 차단하지 않는다.
