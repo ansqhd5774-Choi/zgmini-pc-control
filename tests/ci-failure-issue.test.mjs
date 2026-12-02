@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {directFields,jobFields,assertMapping,assertJobQueueMapping} from './helpers/workflow-job-fields.mjs';
 import {readFileSync} from 'node:fs';
 import {REPO,WORKFLOWS,triage,markerFor,caseKeyFor,recurrenceCandidates} from '../scripts/ci-failure-issue.mjs';
 import {createGithubApiMetrics,githubApiRoute} from '../agent-handoff/github-api-metrics.mjs';
@@ -210,7 +211,7 @@ test('failure intake queues overlapping events instead of replacing earlier pend
  assert.doesNotMatch(yml,/^concurrency:/m);
  const job=yml.split('  record-verified-failure:\n')[1];
  assert.ok(job);
- assert.match(job,/^    concurrency:\n      group: ci-failure-issue-intake\n      queue: max\n      cancel-in-progress: false/m);
+ assertJobQueueMapping(yml,'record-verified-failure','ci-failure-issue-intake');
  assert.match(job,/github\.event\.workflow_run\.conclusion == 'failure' \|\|\n       github\.event\.workflow_run\.conclusion == 'timed_out'/);
  assert.match(yml,/workflow_run:/);
 });

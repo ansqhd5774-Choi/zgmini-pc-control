@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {directFields,jobFields,assertMapping,assertJobQueueMapping} from './helpers/workflow-job-fields.mjs';
 import {readFileSync} from 'node:fs';
 
 const workflows = [
@@ -22,35 +23,6 @@ const read = file => readFileSync(
 ).replace(/\r\n/g,'\n');
 
 // Read only direct keys of the existing block-style YAML; do not infer policy from declaration order.
-function directFields(source, indent) {
-  const fields = new Map();
-  let key;
-  for (const line of source.split('\n')) {
-    if (!line.trim() || /^\s*#/.test(line)) continue;
-    const depth = line.match(/^ */)[0].length;
-    if (depth < indent) continue;
-    if (depth === indent) {
-      const entry = line.trimStart().match(/^([A-Za-z0-9_-]+):(?:[ \t]*(.*))$/);
-      assert.ok(entry, 'expected block mapping at depth '+indent);
-      key = entry[1];
-      assert.ok(!fields.has(key), 'duplicate mapping key '+key);
-      fields.set(key, entry[2]);
-    } else if (key !== undefined) {
-      fields.set(key, fields.get(key)+'\n'+line);
-    }
-  }
-  return fields;
-}
-
-function jobFields(yaml, job) {
-  const root = directFields(yaml, 0);
-  assert.ok(!root.has('concurrency'),
-    'workflow-level queue would include events whose jobs are skipped');
-  const jobs = directFields(root.get('jobs') ?? '', 2);
-  assert.ok(jobs.has(job), 'missing job '+job);
-  return directFields(jobs.get(job), 4);
-}
-
 function assertJobQueue(yaml, job, group) {
   const fields = jobFields(yaml, job);
   const queue = directFields(fields.get('concurrency') ?? '', 6);
@@ -181,9 +153,9 @@ test('independent selector and board have no completion trigger; full board foll
   assert.match(after,/needs: verify-and-select-candidates/);
   assert.match(after,/needs\.verify-and-select-candidates\.result == 'success'/);
   assert.match(after,/github\.ref == 'refs\/heads\/main'/);
-  assert.match(after,/permissions:\s*\n\s*contents: read\s*\n\s*issues: read\s*\n\s*pull-requests: read/);
+  assertMapping(jobFields(selector,'authenticated-readonly-board-after-selection'),'permissions',{contents:'read',issues:'read','pull-requests':'read'});
   assert.doesNotMatch(after,/issues: write|contents: write|continue-on-error|always\(\)/);
-  assert.match(after,/group: zgmini-handoff-control-board\s*\n\s*cancel-in-progress: false\s*\n\s*queue: max/);
+  assertJobQueueMapping(selector,'authenticated-readonly-board-after-selection','zgmini-handoff-control-board');
   assert.equal(after.slice(after.indexOf('    runs-on:')),board.slice(board.indexOf('    runs-on:')));
   // Keep the schedule, explicit owner dispatch and labeled-event fallback.
   for(const file of ['agent-handoff-deep-diagnostics.yml',
@@ -204,8 +176,7 @@ test('009 admits only relevant events and serializes actual issue writers withou
  const yaml=read('agent-handoff.yml');
  assert.doesNotMatch(yaml,/^concurrency:/m);
  for(const job of ['route-sanitized-incident','record-verified-return','record-work-progress']){
-   const section=yaml.slice(yaml.indexOf('  '+job+':'),yaml.indexOf('  '+job+':')+750);
-   assert.match(section,/concurrency:\s*\n\s*group: agent-handoff-\$\{\{ github.event.issue.number \}\}\s*\n\s*cancel-in-progress: false\s*\n\s*queue: max/);
+   assertJobQueueMapping(yaml,job,'agent-handoff-${{ github.event.issue.number }}');
  }
  assert.equal((yaml.match(/^      queue: max$/gm)||[]).length,5);
  assert.match(yaml,/github\.event\.action == 'opened'/);
@@ -228,7 +199,7 @@ test('direct intake selection requires a successful original job, not merely a c
  assert.match(selection,/github\.ref == 'refs\/heads\/main'/);
  assert.match(selection,/github\.actor == 'ansqhd5774-Choi'/);
  assert.match(selection,/vars\.ZGMINI_AGENT_HANDOFF_ENABLED == 'true'/);
- assert.match(selection,/group: zgmini-handoff-candidate-selector\s*\n\s*cancel-in-progress: false\s*\n\s*queue: max/);
+ assertJobQueueMapping(intake,'verify-and-select-after-intake','zgmini-handoff-candidate-selector');
  assert.match(board,/needs: \[route-sanitized-incident, record-verified-return, record-work-progress, verify-and-select-after-intake\]/);
  assert.match(board,/!cancelled\(\) && !failure\(\)/);
  assert.match(board,/needs\.verify-and-select-after-intake\.result == 'skipped'/);
@@ -237,9 +208,9 @@ test('direct intake selection requires a successful original job, not merely a c
    assert.ok(board.includes("needs."+job+".outputs.selection_reused == 'true'"));
  }
  assert.match(board,/needs\.verify-and-select-after-intake\.result == 'success'/);
- assert.match(board,/permissions:\s*\n\s*contents: read\s*\n\s*issues: read\s*\n\s*pull-requests: read/);
+   assertMapping(jobFields(intake,'authenticated-readonly-board-after-selection'),'permissions',{contents:'read',issues:'read','pull-requests':'read'});
  assert.doesNotMatch(board,/issues: write|contents: write|always\(\)|continue-on-error/);
- assert.match(board,/group: zgmini-handoff-control-board/);
+   assertJobQueueMapping(intake,'authenticated-readonly-board-after-selection','zgmini-handoff-control-board');
  const source=read('agent-handoff-candidate-selector.yml');
  const sourceSelection=source.slice(source.indexOf('    runs-on:'),source.indexOf('  # Preserve full board readback'));
  assert.equal(selection.slice(selection.indexOf('    runs-on:')),fixedIntakeRoute(sourceSelection));
@@ -260,17 +231,17 @@ test('PC and Writer B followups require successful independent intake and preser
    assert.match(selection,/vars\.ZGMINI_AGENT_HANDOFF_ENABLED == 'true'/);
    assert.match(selection,/github\.actor == 'ansqhd5774-Choi'/);
    assert.match(selection,/github\.ref == 'refs\/heads\/main'/);
-   assert.match(selection,/group: zgmini-handoff-candidate-selector/);
-   assert.match(selection,/permissions:\s*\n\s*contents: read\s*\n\s*issues: write/);
+   assertJobQueueMapping(yaml,'verify-and-select-after-failure-intake','zgmini-handoff-candidate-selector');
+   assertMapping(jobFields(yaml,'verify-and-select-after-failure-intake'),'permissions',{contents:'read',issues:'write'});
    assert.ok(board.includes('needs: ['+job+', verify-and-select-after-failure-intake]'));
    assert.match(board,/!cancelled\(\) && !failure\(\)/);
    assert.ok(selection.includes("needs."+job+".outputs.selection_reused != 'true'"));
    assert.ok(board.includes("needs."+job+".outputs.selection_reused == 'true'"));
    assert.match(board,/needs\.verify-and-select-after-failure-intake\.result == 'skipped'/);
    assert.match(board,/needs\.verify-and-select-after-failure-intake\.result == 'success'/);
-   assert.match(board,/permissions:\s*\n\s*contents: read\s*\n\s*issues: read\s*\n\s*pull-requests: read/);
+   assertMapping(jobFields(yaml,'authenticated-readonly-board-after-selection'),'permissions',{contents:'read',issues:'read','pull-requests':'read'});
    assert.doesNotMatch(board,/issues: write|contents: write|continue-on-error|always\(\)/);
-   assert.match(board,/group: zgmini-handoff-control-board/);
+   assertJobQueueMapping(yaml,'authenticated-readonly-board-after-selection','zgmini-handoff-control-board');
    assert.equal(selection.slice(selection.indexOf('    runs-on:')),fixedIntakeRoute(selectionSteps));
    assert.equal(board.slice(board.indexOf('    runs-on:')).trimEnd(),fixedIntakeRoute(boardSteps).trimEnd());
  }
@@ -310,7 +281,7 @@ test('direct handoff workflow grants only the original permissions to each admit
  const yaml=read('agent-handoff.yml');
  assert.match(yaml,/^permissions: \{\}$/m);
  const route=yaml.slice(yaml.indexOf('  route-sanitized-incident:'),yaml.indexOf('  record-verified-return:'));
- assert.match(route,/permissions:\s*\n\s*contents: read\s*\n\s*issues: write/);
+ assertMapping(jobFields(yaml,'route-sanitized-incident'),'permissions',{contents:'read',issues:'write'});
  assert.doesNotMatch(route,/actions: write|contents: write|pull-requests: write/);
 });
 
@@ -377,7 +348,7 @@ test('Public PR Evidence runs on authenticated PR updates without a human approv
  ])assert.ok(yaml.includes(required),required);
  assert.match(yaml,/^  pull_request:\s*\n\s*types: \[opened, synchronize, reopened\]/m);
  assert.doesNotMatch(yaml,/github\.event\.label|contains\(github\.event\.pull_request\.labels/);
- assert.match(yaml,/cancel-in-progress: false\s*\n\s*queue: max/);
+ assertJobQueueMapping(yaml,'handoff-source-tests','zgmini-handoff-ci-${{ github.event.pull_request.number }}-${{ github.event.pull_request.head.sha }}');
  assert.doesNotMatch(yaml,/self-hosted|zgmini-handoff-ci-isolated|pull_request_target|issues: write|actions: write|secrets\./);
 });
 
@@ -386,7 +357,7 @@ test('guard reporter is independent and restricted to failed public owner source
  const parts=yaml.split('  report-public-controller-guard:\n');assert.equal(parts.length,2);
  const job=parts[1];
  for(const gate of ["github.event_name == 'workflow_run'","github.event.repository.private == false","github.event.repository.id == 1442936296","github.event.repository.owner.id == 327938088","github.event.workflow_run.workflow_id == 404502862","github.event.workflow_run.actor.id == 327938088","github.event.workflow_run.actor.login == 'ansqhd5774-Choi'","github.event.workflow_run.head_repository.id == 1442936296","github.event.workflow_run.head_branch == 'main'","github.event.workflow_run.run_attempt == 1","github.event.workflow_run.event == 'issues'","github.event.workflow_run.conclusion == 'failure'","github.ref == 'refs/heads/main'"])assert.ok(job.includes(gate),gate);
- assert.match(job,/permissions:\s*\n\s*contents: read\s*\n\s*actions: read\s*\n\s*issues: write/);
+ assertMapping(jobFields(yaml,'report-public-controller-guard'),'permissions',{contents:'read',actions:'read',issues:'write'});
  assert.match(job,/runs-on: ubuntu-24.04/);assert.match(job,/cancel-in-progress: false/);
  assert.ok(job.includes('group: public-pc-guard-report-${{ github.event.workflow_run.id }}-${{ github.event.workflow_run.run_attempt }}'));
  assert.match(job,/run: node agent-handoff\/public-pc-guard-report-cli.mjs/);

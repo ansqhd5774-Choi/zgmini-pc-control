@@ -3,6 +3,7 @@ import {historicalWorkflowUrl} from './helpers/historical-workflow-url.mjs';
 import './ci-controller-b-host-state-readonly.test.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
+import {directFields,jobFields,assertMapping,assertJobQueueMapping} from './helpers/workflow-job-fields.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -156,7 +157,7 @@ test('all archived workflow fixtures remain outside the live workflow directory'
 test('CI failure intake keeps its writer queue inside the admitted job',()=>{
  const yml=fs.readFileSync(new URL('../.github/workflows/ci-failure-issue-intake.yml',import.meta.url),'utf8');
  assert.equal(yml.split('\n').filter(line=>line==='concurrency:').length,0);
- assert.ok(yml.includes('    concurrency:\n      group: ci-failure-issue-intake\n      queue: max\n      cancel-in-progress: false'));
+ assertJobQueueMapping(yml,'record-verified-failure','ci-failure-issue-intake');
 });
 
 // Keep existing private read-only admission and resource groups intact; unrelated
@@ -378,7 +379,7 @@ test('failure intake excludes ineligible events and public repository mismatches
  for(const event of ['pull_request','push','workflow_dispatch'])assert.ok(guard.includes("github.event.workflow_run.event == '"+event+"'"));
  for(const condition of ["github.event.workflow_run.status == 'completed'","github.event.workflow_run.repository.id == 1442936296","github.event.workflow_run.repository.full_name == github.repository","github.event.workflow_run.repository.private == false","github.event.workflow_run.head_repository.id == 1442936296","github.event.workflow_run.head_repository.private == false","github.event.repository.private == true ||"])
   assert.ok(guard.includes(condition),condition);
- assert.match(yml,/    concurrency:\n      group: ci-failure-issue-intake\n      queue: max\n      cancel-in-progress: false/);
+ assertJobQueueMapping(yml,'record-verified-failure','ci-failure-issue-intake');
 });
 
 
