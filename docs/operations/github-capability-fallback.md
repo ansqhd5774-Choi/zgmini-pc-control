@@ -11,7 +11,7 @@
 1. 필요한 기능을 먼저 정한다: 파일 읽기, Issue 작성, 신규 Workflow 실행, 결과 조회는 별개다.
 2. 현재 도구 목록에서 해당 기능을 확인한다. 연결 도구가 지원하면 그 도구를 우선한다.
 3. 기능이 없으면 기존 인증된 gh CLI의 동일 기능을 사용한다. 연결 도구 부재만으로 중단하지 않는다.
-4. CLI가 없으면 아래 고정 Issue 경로의 실제 운영 검증 상태를 확인한다. 요청 저장만으로 실행 가능하다고 보고하지 않는다. 현재 자동 이벤트 실행은 미검증이다.
+4. CLI가 없으면 아래 고정 Issue 경로의 실제 운영 검증 상태를 확인한다. 요청 저장만으로 실행 가능하다고 보고하지 않는다. W06 고정 Issue 경로는 아래 실제 실행 증거로 검증됐다.
 5. 전송 성공과 실행 성공을 구분하고 원본 Issue의 Run 링크·최종 결과·artifact를 회수한다.
 6. 전송 timeout/결과 불명에는 원본 요청과 Run을 먼저 조회한다. 다른 경로로 같은 효과를 중복 제출하지 않는다.
 
@@ -27,16 +27,14 @@
   [46935286721](https://github.com/ansqhd5774-Choi/zgmini/actions/runs/46935286721) SUCCESS.
   Hosted 계약 검사·browser tools 검사·실제 390/1440 화면 검사와 artifact 업로드 성공.
 - 본체 [PR #1811](https://github.com/ansqhd5774-Choi/zgmini/pull/1811) Main 711a66f6536aa08e544212d0c7d67454bacff174 반영.
-- Issue 자동 실행은 요청 [#1813](https://github.com/ansqhd5774-Choi/zgmini/issues/1813) 저장까지만 확인.
-  실행 Run·claim·최종 댓글이 관측되지 않아 운영 성공으로 간주하지 않는다.
+- Issue 자동 실행 [#1813](https://github.com/ansqhd5774-Choi/zgmini/issues/1813) → [Run 46938073095](https://github.com/ansqhd5774-Choi/zgmini/actions/runs/46938073095) SUCCESS (source 221156954363d834f91d80ec4652ccbdc1c08e7e). 2026-12-03 03:02:55 KST 접수, 03:17:39 Run 생성, 03:19:27 완료. admit-issue/cnn-live-ui/report-issue 3/3 SUCCESS, 동일 requestId claim 및 최종 댓글, artifact 15637209989. PC1440/모바일390 1D/1W 4/4 MATCHED. 초기 미관측은 이벤트 지연이었으며 자동 실행은 실제 성공했다. #1813 종료, 재실행 금지.
   원본 #1812는 미실행 상태에서 취소했으며 지연 이벤트도 closed 상태 검사로 거부된다.
-- PR 이벤트 검사도 미관측이다. 실제 동일 SHA의 dispatch 성공 증거를 재사용하되 PR CI PASS라고 표기하지 않는다.
-- 이벤트 미수신 원인은 아직 확정되지 않았다. 연결 도구 부재나 Controller 고장으로 확대하지 않는다.
+- 초기 PR 이벤트 미관측 이후 #1810 Run 46936153846, #1811 Run 46936200951의 생성 확인. 이 관측만으로 PR CI PASS를 주장하지 않는다.
+- 지연의 GitHub 내부 원인은 확정되지 않았다. 연결 도구 부재나 Controller 고장으로 확대하지 않는다.
 
-CLI가 있는 현재 Codex는 검증된 실행 경로로 계속 작업한다. CLI가 없는 일반 ChatGPT의
-완전 무인 실행까지 해결됐다고 말하지 않는다. 미검증 경로를 새 필수 절차로 강제하지 않는다.
+CLI가 있는 Codex는 기존 인증 CLI를 사용하고, CLI가 없는 일반 ChatGPT는 등록된 W06 고정 Issue 경로를 사용할 수 있다. #1813 성공 범위를 다른 Workflow 또는 영구 가용성으로 확대하지 않는다. 같은 효과의 중복 제출 금지, 새 필수 절차 없음.
 
-## W06 고정 Workflow Issue 계약 (자동 이벤트 운영 미검증)
+## W06 고정 Workflow Issue 계약 (실제 #1813 성공)
 
 저장소: `ansqhd5774-Choi/zgmini`
 제목: `fixed-workflow-run`
