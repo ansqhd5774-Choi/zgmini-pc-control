@@ -481,8 +481,8 @@ test('PC concurrency is admitted-job scoped and preserves valid pending requests
  const group='pc-request-${{ github.event.issue.number }}';
  for(const name of ['approved-pc-job','public-approved-a']){
   const fields=assertJobQueueMapping(wf,name,group);
-  assert.match(fields.get('if'),/github\\.event\\.action == 'opened' \\|\\|/);
-  assert.match(fields.get('if'),/github\\.event\\.label\\.name == 'pc-job'/);
+  assert.ok(fields.get('if').includes("github.event.action == 'opened' ||"));
+  assert.ok(fields.get('if').includes("github.event.label.name == 'pc-job'"));
   assert.equal(fields.has('needs'),false);
  }
  const observer=jobFields(wf,'public-readonly-intake');
