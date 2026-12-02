@@ -14,7 +14,7 @@ function fixture(t,{title='pc-independent-job'}={}){
  const bundleManifest={schema:'ZGMINI_INDEPENDENT_CAS_BUNDLE_V1',files};
  const installed={scope:'RUNNER_RECOVERY_AND_MAINTENANCE_HANDOFF_V1',sha256:'a'.repeat(64),startupSha256:'b'.repeat(64),priorStartupSha256:'c'.repeat(64),approvedTargetSourceSha:'d'.repeat(40),standby:{mode:'ACTIVE_1_STANDBY_2',approved:true},independentCasPolicy:{schema:'ZGMINI_INDEPENDENT_CAS_WATCHDOG_POLICY_V1',scope:'INDEPENDENT_CAS_READONLY_V1',enabled:true,repository:'ansqhd5774-Choi/zgmini-pc-control',repositoryId:1442936296,ownerId:327938088,bundleManifest,bundleManifestSha256:sha(JSON.stringify(bundleManifest)),receiptPathAclSha256:'f'.repeat(64)},independentControllerPolicy,externalRuntimeManifestPins:externalPins()};
  const issue={number:900,title,state:'open',user:owner,body:'{}',labels:[{name:'pc-independent'},{name:'pc-maintenance'}]};
- const comments=[];let effects=0,failDelivery=false;
+ const issues=[issue],comments=[];let effects=0,failDelivery=false;
  const opts={installed,platform:'win32',env:{},controlRoot,getReceiptDirectory:()=>receipts,
   executeAPort:async()=>{effects++;return {status:'PASS',code:'FIXTURE_READ'};},
   executeBPort:async()=>{effects++;return {status:'PASS',code:'FIXTURE_WRITE'};},
@@ -23,10 +23,11 @@ function fixture(t,{title='pc-independent-job'}={}){
    if(args.includes('repos/ansqhd5774-Choi/zgmini-pc-control'))return JSON.stringify({id:1442936296,full_name:'ansqhd5774-Choi/zgmini-pc-control',owner,private:false});
    if(args.includes('--method')){if(failDelivery)throw Error('fixture delivery failure');const body=args.find(x=>x.startsWith('body=')).slice(5);const c={user:owner,body};comments.push(c);return JSON.stringify(c);}
    if(args.some(x=>x.includes('/comments?')))return JSON.stringify([comments]);
-   if(args.some(x=>x.includes('?state=open')))return JSON.stringify([[issue]]);
-   return JSON.stringify(issue);
+   if(args.some(x=>x.includes('?state=open')))return JSON.stringify([issues]);
+   const number=Number(args.at(-1)?.split('/').at(-1));
+   return JSON.stringify(issues.find(x=>x.number===number)??issue);
   }};
- return {opts,issue,comments,receipts,get effects(){return effects;},set failDelivery(v){failDelivery=v;}};
+ return {opts,issue,issues,comments,receipts,get effects(){return effects;},set failDelivery(v){failDelivery=v;}};
 }
 test('capabilities enable A, B and C without widening legacy CAS observation',()=>{
  assert.equal(independentControllerEnabled({independentControllerPolicy}),true);
@@ -186,4 +187,45 @@ test('previously redacted operating audit receipt republishes once without reexe
  assert.equal(f.comments.length,2);assert.ok(f.comments[1].body.includes('code='+code));
  assert.equal(JSON.parse(fs.readFileSync(file)).publishedAuditCode,code);
  await pollIndependentController(f.opts);assert.equal(f.comments.length,2);assert.equal(f.effects,0);
+});
+
+for(const [kind,code] of [
+ ['changed','REQUEST_CHANGED_AFTER_CLAIM'],
+ ['json','RECEIPT_JSON_INVALID'],
+ ['null','RECEIPT_BINDING_UNVERIFIED'],
+ ['binding','RECEIPT_BINDING_UNVERIFIED'],
+ ['directory','RECEIPT_PATH_UNTRUSTED'],
+ ['hardlink','RECEIPT_PATH_UNTRUSTED']
+]){
+ test('isolates '+kind+' receipt without replay or losing the next request',async t=>{
+  const f=fixture(t),file=path.join(f.receipts,'independent-job-900.json');
+  const old={schema:'ZGMINI_INDEPENDENT_JOB_RECEIPT_V1',issueNumber:900,grade:'A',bodyDigest:sha(f.issue.body),status:'PASS',reportPublished:true};
+  if(kind==='directory')fs.mkdirSync(file);
+  else if(kind==='hardlink'){const target=path.join(f.receipts,'original.json');fs.writeFileSync(target,JSON.stringify(old));fs.linkSync(target,file);}
+  else fs.writeFileSync(file,kind==='json'?'invalid':kind==='null'?'null':JSON.stringify({...old,...(kind==='binding'?{issueNumber:999}:{})}));
+  if(kind==='changed')f.issue.body='{"changed":true}';
+  const prior=kind==='directory'?null:fs.readFileSync(file);
+  const calls=[];
+  f.opts.executeAPort=async i=>{calls.push(i.number);return {status:'PASS',code:'FIXTURE_READ'};};
+  const single=await pollIndependentController(f.opts);
+  assert.equal(single.code,code);assert.equal(single.issueNumber,900);assert.deepEqual(calls,[]);
+  f.issues.push({...f.issue,number:901,body:'{"next":true}'});
+  const next=await pollIndependentController(f.opts);
+  assert.equal(next.status,'PASS');assert.equal(next.issueNumber,901);
+  assert.deepEqual(next.isolatedIssues,[{status:kind==='changed'?'BLOCKED':'UNKNOWN',code,issueNumber:900}]);
+  assert.deepEqual(calls,[901]);
+  await pollIndependentController(f.opts);assert.deepEqual(calls,[901]);
+  if(prior)assert.deepEqual(fs.readFileSync(file),prior);else assert.ok(fs.statSync(file).isDirectory());
+ });
+}
+test('shared missing receipt directory does not execute another request',async t=>{
+ const f=fixture(t);f.issues.push({...f.issue,number:901});
+ fs.rmSync(f.receipts,{recursive:true});
+ const r=await pollIndependentController(f.opts);assert.equal(r.code,'INDEPENDENT_CONTROLLER_POLL_FAILED');assert.equal(f.effects,0);
+});
+test('terminal receipt write failure does not replay or continue in the same poll',async t=>{
+ const f=fixture(t);f.issues.push({...f.issue,number:901});const calls=[];
+ f.opts.executeAPort=async i=>{calls.push(i.number);fs.writeFileSync(path.join(f.receipts,'independent-job-'+i.number+'.json.tmp'),'occupied');return {status:'PASS',code:'FIXTURE_READ'};};
+ assert.equal((await pollIndependentController(f.opts)).code,'INDEPENDENT_CONTROLLER_POLL_FAILED');
+ assert.deepEqual(calls,[900]);assert.equal(JSON.parse(fs.readFileSync(path.join(f.receipts,'independent-job-900.json'))).status,'RUNNING');
 });
