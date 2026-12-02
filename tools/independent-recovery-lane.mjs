@@ -149,6 +149,14 @@ export async function processRecoveryLaneIssue(issue,p){
  const spec=validateRecoveryLaneSpec(await p.spec(r),r);
  const staged=await p.stage(r,spec);
  const inspected=await p.execute(staged,spec,'inspect-installed');
+ if(inspected?.status==='RECOVERED_INSTALLED_STATE'&&inspected.requestId===r.originalRequestId&&inspected.leaseArchived===true){
+  const prior=await p.reconcile?.(null,r);
+  need(prior?.status==='PASS','RECOVERY_LANE_EXISTING_ARCHIVE_UNVERIFIED');
+  record={schema:'ZGMINI_INDEPENDENT_RECOVERY_RECEIPT_V1',requestId:r.requestId,issueNumber:r.issueNumber,
+   originalRequestId:r.originalRequestId,bodyDigest:r.bodyDigest,...prior,changed:false,at:new Date().toISOString()};
+  await p.save(r,record,true);try{await p.publish(r,record);}catch{}
+  return record;
+ }
  need(sameRecoveryCas(inspected,spec),'RECOVERY_LANE_PREFLIGHT_OR_CAS_MISMATCH');
  if(r.inspect){
   record={schema:'ZGMINI_INDEPENDENT_RECOVERY_RECEIPT_V1',requestId:r.requestId,issueNumber:r.issueNumber,
@@ -372,6 +380,7 @@ export async function pollIndependentRecoveryLane(){
      const spec=validateRecoveryLaneSpec(Buffer.from((await api('contents/approvals/maintenance-recoveries/'+r.originalRequestId+'.installed.json?ref=main')).content,'base64'),r);
      const archived=path.join(maintenance,'recovery',files[0].replace('.complete.json','.lease'));
      if(done.status!=='RECOVERED_INSTALLED_STATE'||done.requestId!==r.originalRequestId||done.installedSha!==r.targetControllerSha||
+      done.sourceSha!==spec.sourceSha||done.historicalLedgerPreserved!==true||done.historicalPostcheck!=='OUTCOME_UNKNOWN'||done.originalRequestRetried!==false||
       !casKeys.every(k=>done.casDigests?.[k]===spec.casDigests[k])||
       sha(direct(archived+'/owner.json'))!==spec.casDigests.ownerSha256||
       sha(direct(archived+'/RECOVERY_REQUIRED.json'))!==spec.casDigests.markerSha256||

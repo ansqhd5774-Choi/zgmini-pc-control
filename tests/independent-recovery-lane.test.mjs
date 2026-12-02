@@ -86,6 +86,12 @@ test('GitHub delivery outage preserves result and later transfers it without rep
  assert.equal((await processRecoveryLaneIssue(issue(),x.ports)).reused,true);
  assert.equal(posts,2);assert.equal(x.calls.filter(v=>v==='reconcile-installed').length,1);
 });
+test('post-recovery inspection reuses the verified archive rather than claiming another effect',async()=>{
+ const x=fixture();x.ports.execute=()=>({status:'RECOVERED_INSTALLED_STATE',requestId:spec.requestId,leaseArchived:true});
+ x.ports.reconcile=()=>({status:'PASS',code:'RECOVERY_LANE_EXISTING_ARCHIVE_RECONCILED',leaseArchived:true});
+ const result=await processRecoveryLaneIssue(issue(),x.ports);assert.equal(result.status,'PASS');assert.equal(result.changed,false);
+ assert.equal(x.effects.size,0);assert.equal(x.calls.includes('reconnect'),false);
+});
 test('bootstrap uses its own lane and accepts only exact dead interrupted installation',()=>{
  const expected={requestId:spec.requestId,ownerSha256:'o',markerSha256:'m',ledgerSha256:'l'};
  const state={lease:{pid:5,nonce:'same'},marker:{requestOwnerPid:5,nonce:'same'},ledger:{requestId:spec.requestId,status:'RECOVERY_REQUIRED'},ownerAlive:false,expected,digests:{ownerSha256:'o',markerSha256:'m',ledgerSha256:'l'}};
