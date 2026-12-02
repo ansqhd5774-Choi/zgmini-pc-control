@@ -1,0 +1,151 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {createHash} from 'node:crypto';
+import os from 'node:os';
+import path from 'node:path';
+import {parseRecoveryLaneIssue,parseRecoveryLaneUpdate,validateRecoveryLaneSpec,verifyRecoveryMaintenanceSpec,sameRecoveryCas,decideSupervisorReconnect,processRecoveryLaneIssue,runRecoveryLoop} from '../tools/independent-recovery-lane.mjs';
+import {verifyBootstrapLease,acquireRecoveryLaneUpdate} from '../tools/install-recovery-lane.mjs';
+const hash=b=>createHash('sha256').update(b).digest('hex');
+const spec=JSON.parse(fs.readFileSync(new URL('../approvals/maintenance-recoveries/pc-update-53610000-9e6c-4d9f-a0cf-202612020001.installed.json',import.meta.url)));
+const raw=Buffer.from(JSON.stringify(spec));
+const body={schema:'ZGMINI_PC_MAINTENANCE_REQUEST_V1',requestId:'pc-11111111-2222-4333-8444-555555555555',
+ chatId:'chat-recovery-lane-test',operation:'controller-installed-recovery',controlRepository:'ansqhd5774-Choi/zgmini-pc-control',
+ targetControllerSha:spec.targetControllerSha,approvalManifestSha256:hash(raw),originalRequestId:spec.requestId};
+const issue=()=>({number:8000,state:'open',title:'pc-independent-controller-recovery',user:{id:327938088,login:'ansqhd5774-Choi'},labels:[{name:'pc-maintenance'}],body:JSON.stringify(body)});
+const checked=()=>({status:'ORIGINAL_LINEAGE_VERIFIED_READONLY',requestId:spec.requestId,targetControllerSha:spec.targetControllerSha,
+ changed:false,recoveryAuthorized:false,casDigests:{...spec.casDigests}});
+function fixture(){
+ const records=new Map(),calls=[],effects=new Set();
+ return {records,calls,effects,ports:{
+  load:r=>records.get(r.requestId)??null,save:(r,v,exclusive)=>{if(exclusive&&records.has(r.requestId))throw Object.assign(Error(),{code:'EEXIST'});records.set(r.requestId,{...v});},
+  spec:()=>raw,stage:()=>{calls.push('stage');return '/trusted-source';},
+  execute:(_d,_s,mode)=>{calls.push(mode);return mode==='inspect-installed'?checked():{status:'RECOVERED_INSTALLED_STATE',requestId:spec.requestId,installedSha:spec.targetControllerSha,leaseArchived:true,originalRequestRetried:false,code:'INSTALLED_RUNTIME_RECOVERED_HISTORIC_POSTCHECK_UNKNOWN'};},
+  claim:r=>{calls.push('claim');if(effects.has(r.originalRequestId))throw Object.assign(Error(),{code:'EEXIST'});effects.add(r.originalRequestId);},
+  reconnect:()=>calls.push('reconnect'),publish:()=>calls.push('publish'),reconcile:()=>null
+ }};
+}
+test('independent transport accepts generic V2 without adding original issue to a code table',()=>{
+ const r=parseRecoveryLaneIssue(issue());assert.equal(r.originalRequestId,spec.requestId);
+ assert.equal(validateRecoveryLaneSpec(raw,r).sourceSha,spec.sourceSha);assert.equal(sameRecoveryCas(checked(),spec),true);
+ const another=structuredClone(spec);another.requestId='pc-update-aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
+ const bytes=Buffer.from(JSON.stringify(another));assert.equal(validateRecoveryLaneSpec(bytes,{...r,originalRequestId:another.requestId,approvalManifestSha256:hash(bytes)}).requestId,another.requestId);
+});
+for(const [name,mutate] of Object.entries({actor:x=>x.user.id++,label:x=>x.labels=[],closed:x=>x.state='closed',arbitraryCommand:x=>{const b=JSON.parse(x.body);b.command='whoami';x.body=JSON.stringify(b);},path:x=>{const b=JSON.parse(x.body);b.originalRequestId='../owner';x.body=JSON.stringify(b);}}))
+ test('denies '+name,()=>{const x=issue();mutate(x);assert.equal(parseRecoveryLaneIssue(x),null);});
+test('manifest hash, paths and live seven-file CAS are binding',()=>{
+ const r=parseRecoveryLaneIssue(issue());assert.throws(()=>validateRecoveryLaneSpec(Buffer.from('{}'),r));
+ const bad=structuredClone(spec);bad.files[0].path='../other';const bytes=Buffer.from(JSON.stringify(bad));
+ assert.throws(()=>validateRecoveryLaneSpec(bytes,{...r,approvalManifestSha256:hash(bytes)}));
+ const c=checked();c.casDigests.ownerSha256='a'.repeat(64);assert.equal(sameRecoveryCas(c,spec),false);
+});
+test('read-only request works with held install lease and never claims or restarts anything',async()=>{
+ const x=fixture(),i=issue(),b=JSON.parse(i.body);i.title='pc-controller-recovery-inspect';b.operation='controller-recovery-inspect';i.body=JSON.stringify(b);
+ const result=await processRecoveryLaneIssue(i,x.ports);assert.equal(result.status,'PASS');
+ assert.deepEqual(x.calls,['stage','inspect-installed','publish']);assert.equal(x.effects.size,0);
+});
+test('Receiver stopped or older admission code is not a dependency of recovery',async()=>{
+ const x=fixture();const result=await processRecoveryLaneIssue(issue(),x.ports);
+ assert.equal(result.status,'PASS');assert.deepEqual(x.calls,['stage','inspect-installed','claim','reconnect','reconcile-installed','publish']);
+ const source=fs.readFileSync(new URL('../tools/independent-recovery-lane.mjs',import.meta.url),'utf8');
+ assert.doesNotMatch(source,/from ['"].*(maintenance-agent|independent-cas|controller\/)/);
+});
+test('Controller stopped can reconnect only byte-verified target after owner and all children are dead',()=>{
+ const state={host:{controllerSourceSha:'a'.repeat(40)},status:{pid:4,sourceSha:'a'.repeat(40)},owner:{pid:4},ownerAlive:false,childrenAlive:false,sourceVerified:true,targetSha:'a'.repeat(40)};
+ assert.equal(decideSupervisorReconnect(state),'RECONNECT_VERIFIED_INSTALLED');
+ assert.equal(decideSupervisorReconnect({...state,childrenAlive:true}),'OWNER_UNVERIFIED');
+ assert.equal(decideSupervisorReconnect({...state,ownerAlive:true}),'ALREADY_RUNNING');
+ assert.equal(decideSupervisorReconnect({...state,sourceVerified:false}),'SOURCE_UNVERIFIED');
+ assert.equal(decideSupervisorReconnect({...state,ownerAlive:null}),'OWNER_UNVERIFIED');
+});
+test('CAS drift cannot claim or execute recovery',async()=>{
+ const x=fixture();x.ports.execute=()=>({...checked(),casDigests:{}});
+ await assert.rejects(processRecoveryLaneIssue(issue(),x.ports),/PREFLIGHT_OR_CAS/);assert.equal(x.effects.size,0);
+});
+test('same request never executes twice and a second UUID cannot duplicate original effect',async()=>{
+ const x=fixture();await processRecoveryLaneIssue(issue(),x.ports);await processRecoveryLaneIssue(issue(),x.ports);
+ assert.equal(x.calls.filter(v=>v==='reconcile-installed').length,1);
+ const other=issue(),b=JSON.parse(other.body);b.requestId='pc-aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';other.number++;other.body=JSON.stringify(b);
+ assert.equal((await processRecoveryLaneIssue(other,x.ports)).status,'BLOCKED');
+ assert.equal(x.calls.filter(v=>v==='reconcile-installed').length,1);
+});
+test('changed request body cannot reuse a durable claim',async()=>{
+ const x=fixture();await processRecoveryLaneIssue(issue(),x.ports);const other=issue();other.body+=' ';
+ await assert.rejects(processRecoveryLaneIssue(other,x.ports),/REQUEST_CHANGED/);
+});
+test('interrupted archive reconciles existing receipt without running the effect again',async()=>{
+ const x=fixture();x.ports.execute=(_d,_s,mode)=>{x.calls.push(mode);if(mode==='inspect-installed')return checked();throw Error('timeout');};
+ assert.equal((await processRecoveryLaneIssue(issue(),x.ports)).status,'UNKNOWN');
+ x.ports.reconcile=()=>({status:'PASS',code:'RECOVERY_LANE_EXISTING_ARCHIVE_RECONCILED',leaseArchived:true});
+ assert.equal((await processRecoveryLaneIssue(issue(),x.ports)).status,'PASS');
+ assert.equal(x.calls.filter(v=>v==='reconcile-installed').length,1);
+});
+test('GitHub delivery outage preserves result and later transfers it without replay',async()=>{
+ const x=fixture();let posts=0;x.ports.publish=()=>{posts++;if(posts===1)throw Error('offline');};
+ assert.equal((await processRecoveryLaneIssue(issue(),x.ports)).status,'PASS');
+ assert.equal((await processRecoveryLaneIssue(issue(),x.ports)).reused,true);
+ assert.equal(posts,2);assert.equal(x.calls.filter(v=>v==='reconcile-installed').length,1);
+});
+test('bootstrap uses its own lane and accepts only exact dead interrupted installation',()=>{
+ const expected={requestId:spec.requestId,ownerSha256:'o',markerSha256:'m',ledgerSha256:'l'};
+ const state={lease:{pid:5,nonce:'same'},marker:{requestOwnerPid:5,nonce:'same'},ledger:{requestId:spec.requestId,status:'RECOVERY_REQUIRED'},ownerAlive:false,expected,digests:{ownerSha256:'o',markerSha256:'m',ledgerSha256:'l'}};
+ assert.equal(verifyBootstrapLease(state),true);assert.equal(verifyBootstrapLease({...state,ownerAlive:true}),false);
+ assert.equal(verifyBootstrapLease({...state,marker:{requestOwnerPid:5,nonce:'other'}}),false);
+ assert.equal(verifyBootstrapLease({...state,digests:{...state.digests,ownerSha256:'changed'}}),false);
+ const watchdog=fs.readFileSync(new URL('../tools/runner-watchdog.mjs',import.meta.url),'utf8');
+ const lane=watchdog.split('function ensureRecoveryLane(){')[1].split('function rotateRecoveryWatchdog(){')[0];
+ assert.doesNotMatch(lane,/controller-install|verifyController|independent-cas/);
+ assert.match(lane,/path.join\(home,'independent-recovery-lane.mjs'\)/);
+ assert.match(lane,/spawn\(node,\[file,'--poll'\]/);
+ assert.match(lane,/'ipc'/);
+});
+test('different source revisions cannot concurrently update the recovery runtime',()=>{
+ const area=fs.mkdtempSync(path.join(os.tmpdir(),'zgmini-recovery-update-'));
+ const release=acquireRecoveryLaneUpdate(area,'a'.repeat(40));
+ assert.throws(()=>acquireRecoveryLaneUpdate(area,'b'.repeat(40)),{code:'EEXIST'});
+ release();const next=acquireRecoveryLaneUpdate(area,'b'.repeat(40));next();
+ fs.rmdirSync(area);
+});
+test('a changed update owner cannot be released by another transaction',()=>{
+ const area=fs.mkdtempSync(path.join(os.tmpdir(),'zgmini-recovery-update-'));
+ const release=acquireRecoveryLaneUpdate(area,'a'.repeat(40)),owner=path.join(area,'active','owner.json');
+ const previous=fs.readFileSync(owner);fs.writeFileSync(owner,JSON.stringify({nonce:'other'}));
+ assert.throws(release,/CLAIM_CHANGED/);assert.equal(fs.existsSync(owner),true);
+ fs.writeFileSync(owner,previous);release();fs.rmdirSync(area);
+});
+test('fixed recovery self-update authenticates source/spec without arbitrary commands or refs',()=>{
+ const i=issue();i.title='pc-recovery-lane-update';i.body=JSON.stringify({schema:'ZGMINI_RECOVERY_LANE_UPDATE_REQUEST_V1',operation:'recovery-lane-update',
+  requestId:body.requestId,controlRepository:body.controlRepository,sourceSha:'a'.repeat(40),manifestSha256:'b'.repeat(64)});
+ assert.equal(parseRecoveryLaneUpdate(i).sourceSha,'a'.repeat(40));
+ const bad=JSON.parse(i.body);bad.command='node evil';i.body=JSON.stringify(bad);assert.equal(parseRecoveryLaneUpdate(i),null);
+ const source=fs.readFileSync(new URL('../tools/independent-recovery-lane.mjs',import.meta.url),'utf8');
+ assert.match(source,/tools\/install-recovery-lane.mjs/);assert.match(source,/RECOVERY_LANE_UPDATE_ARCHIVE_VERIFIED/);
+});
+test('request revoked before effect claim does not start runtime or archive',async()=>{
+ const x=fixture();x.ports.claim=()=>{throw Object.assign(Error(),{code:'RECOVERY_LANE_REQUEST_REVOKED'});};
+ assert.equal((await processRecoveryLaneIssue(issue(),x.ports)).status,'BLOCKED');
+ assert.equal(x.calls.includes('reconnect'),false);assert.equal(x.calls.includes('reconcile-installed'),false);
+});
+test('a new Receiver version is authorized by its own Main handoff spec instead of stale peer pins',()=>{
+ const approval=JSON.parse(fs.readFileSync(new URL('../approvals/maintenance-handoffs/5bffa8a43cd1cf94fce506521ca3288119f518a8.json',import.meta.url)));
+ const keys=['tools/maintenance-contract.mjs','tools/maintenance-apply.mjs','tools/maintenance-agent.mjs','tools/maintenance-lock.mjs','tools/update.mjs','tools/maintenance-ancestry.vbs','tools/source-bundle-register.mjs'];
+ const manifest={schema:'ZGMINI_PC_MAINTENANCE_INSTALL_V1',sourceSha:approval.targetSha,files:Object.fromEntries(keys.map(p=>[p,approval.files[p]]))};
+ assert.equal(verifyRecoveryMaintenanceSpec(manifest,approval),true);
+ assert.equal(verifyRecoveryMaintenanceSpec({...manifest,sourceSha:'a'.repeat(40)},approval),false);
+ assert.equal(verifyRecoveryMaintenanceSpec({...manifest,files:{...manifest.files,'tools/evil.mjs':'a'.repeat(64)}},approval),false);
+ const changed=structuredClone(manifest);changed.files[keys[0]]='b'.repeat(64);assert.equal(verifyRecoveryMaintenanceSpec(changed,approval),false);
+});
+test('independent heartbeat continues while a long recovery operation awaits completion',async()=>{
+ let finish;const pending=new Promise(resolve=>{finish=resolve;}),beats=[];
+ const stop=runRecoveryLoop({poll:()=>pending,assertBound:()=>{},report:s=>beats.push(s),intervalMs:500,heartbeatMs:10});
+ await new Promise(resolve=>setTimeout(resolve,55));
+ assert.ok(beats.length>=3);assert.ok(beats.some(s=>s.phase==='POLLING'));
+ finish({status:'LISTENING',results:[]});await new Promise(resolve=>setTimeout(resolve,15));stop();
+ assert.ok(beats.some(s=>s.status==='LISTENING'));
+});
+test('invalid parent identity stops only recovery heartbeat and does not dispatch a new effect',async()=>{
+ let checks=0,fatals=0,polls=0;
+ const stop=runRecoveryLoop({poll:async()=>{polls++;return {status:'LISTENING'};},assertBound:()=>{if(++checks>1)throw Error('lost');},
+  onFatal:()=>fatals++,report:()=>{},intervalMs:20,heartbeatMs:10});
+ await new Promise(resolve=>setTimeout(resolve,55));stop();assert.equal(fatals,1);assert.equal(polls,1);
+});

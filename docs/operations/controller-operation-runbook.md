@@ -1,3 +1,7 @@
+## 개발·운영·복구 경로 분리
+
+[독립 복구 계약](independent-recovery-lanes.md)을 따른다. 일반 Watchdog 상태 PAUSED를 모든 작업의 중단으로 확대하지 않는다. 독립 복구 수신은 별도 프로세스의 INDEPENDENT_RECOVERY_STATUS.json에서 source·PID·heartbeat·요청별 결과를 확인한다. Controller 설치 잠금이 있어도 인증된 복구 조회/재조정 경로는 유지하며 기존 CAS와 실제 Windows 운영자 출처 검증을 실행기 안에서 수행한다. 구버전 Receiver의 사건별 지원 여부를 새 전역 승인/수동 실행 조건으로 복원하지 않는다.
+
 ## GitHub 연결 도구의 일부 기능 미지원
 
 현재 기능별 지원 여부를 판정하고 [GitHub 대체 실행 절차](github-capability-fallback.md)를 따른다. 신규 Workflow 실행 미지원은 연결 부재나 Controller 장애가 아니다. W06은 기존 CLI 실행 및 고정 Issue #1813 Run 46938073095의 실제 실행·결과 회수가 검증됐다. PC Controller 갱신을 선행조건으로 요구하지 않고 미검증 경로를 실행 가능으로 보고하지 않는다. 전송 결과가 불명확하면 원본 상태를 확인하고 경로를 바꿔 중복 실행하지 않는다.
