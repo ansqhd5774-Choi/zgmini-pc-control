@@ -61,3 +61,59 @@ export function inspectW06FixedReceiptsReadonly(root='E:/ZGmini/automation/pc-co
   evidenceScope:'FIXED_RECEIPT_CLASS_ONLY',
   cases:Object.freeze(cases),providerCalls:0,d1Writes:0,operationalWrites:0,sqliteOpened:false});
 }
+
+/** Fixed public-safe classification of the two already completed #5375 jobs.
+ * Historical CASES and Controller operation remain unchanged.
+ * No request-derived path, replay, raw code, local payload or score returned.
+ */
+const LATEST=Object.freeze({requestId:'pc-w06-exact-readback-5373-20261203',
+ operation:'cnn-public-d1-api-readback-readonly',
+ sha:'2c667d7a4ea2770b481dc99e4e712f49f90f0fa0',
+ jobs:Object.freeze(['run-46919948043-1-seat-5','run-46919949236-1-seat-2'])});
+const latestClasses=Object.freeze({
+ CNN_SQLITE_D1_API_1D_1W_MATCHED:'DATA_MATCHED',
+ CNN_LOCAL_SQLITE_UNVERIFIED:'LOCAL_READ',
+ CNN_LOCAL_READ_UNVERIFIED:'LOCAL_READ',
+ CNN_CURRENT_SOURCE_UNVERIFIED:'LOCAL_READ',
+ CNN_LOCAL_DAY_INCOMPLETE:'LOCAL_DAY',
+ CNN_CURRENT_STALE_FOR_1D:'LOCAL_STALE',
+ CNN_APPROVED_D1_READ_UNVERIFIED:'D1_READ',
+ CNN_D1_LOCAL_NOT_MATCHED:'D1_LOCAL_MISMATCH',
+ CNN_PUBLIC_API_NOT_MATCHED:'PUBLIC_API_MISMATCH',
+ READONLY_RESULT_PROTECTION_UNVERIFIED:'PROTECTION_OBSERVATION',
+ PROTECTED_STATE_POSTCHECK_UNVERIFIED:'PROTECTION_OBSERVATION',
+ WORKER_TERMINATION_UNVERIFIED:'WORKER_TERMINATION',
+ JOB_EXECUTION_TIMEOUT:'WORKER_TIMEOUT',
+ WORKER_RESULT_MISSING:'WORKER_RESULT_MISSING',
+ PROTECTED_STATE_DRIFT_OBSERVED:'PROTECTION_DRIFT'
+});
+const latestClass=code=>Object.hasOwn(latestClasses,code)?latestClasses[code]:'UNCLASSIFIED';
+const latestPhases=new Set(['CONFIG_READ','CONFIG_PARSE','CONFIG_VALIDATE','CHECKOUT_RESOLVE',
+ 'GIT_BINARY','GIT_HEAD','GIT_FILE_INTEGRITY','CLIENT_IMPORT','CLIENT_INIT','D1_SELECT']);
+export function inspectW065375ReceiptsReadonly(root='E:/ZGmini/automation/pc-control'){
+ if(typeof root!=='string'||!path.isAbsolute(root))throw Error('ABSOLUTE_CONTROLLER_ROOT_REQUIRED');
+ const ledger=readBounded(root,['ledger',LATEST.requestId+'.json']);
+ const identity=report=>report?.schema==='ZGMINI_PC_RESULT_V1'&&
+  report.requestId===LATEST.requestId&&report.operation===LATEST.operation&&
+  report.actualExecutionSha===LATEST.sha&&LATEST.jobs.includes(report.jobId);
+ const ledgerVerified=ledger.state==='READ'&&identity(ledger.value?.report)&&
+  /^[a-f0-9]{64}$/.test(ledger.value.payloadSha??'');
+ const jobs=LATEST.jobs.map(jobId=>{
+  const file=readBounded(root,['jobs',jobId,'RESULT.json']);
+  const report=file.state==='READ'?file.value:null;
+  const ok=Boolean(identity(report)&&report.jobId===jobId);
+  const result=ok?report.result:null;
+  const worker=ok?(report.workerOutcome??result):null;
+  const workerClass=worker?latestClass(worker.code):'UNAVAILABLE';
+  return Object.freeze({receiptPresent:file.state==='READ',identityVerified:ok,
+   outerClass:ok?latestClass(report.code):'UNAVAILABLE',workerClass,
+   workerPass:worker?worker.status==='PASS':null,
+   d1Phase:workerClass==='D1_READ'&&latestPhases.has(result?.failurePhase)?result.failurePhase:null,
+   reused:ok?report.reused===true:null});
+ });
+ const verified=ledgerVerified&&jobs.every(j=>j.identityVerified);
+ return Object.freeze({status:verified?'PASS':'STATE_UNKNOWN',
+  code:verified?'W06_5375_RECEIPTS_IDENTIFIED':'W06_5375_RECEIPTS_UNVERIFIED',
+  evidenceScope:'FIXED_RECEIPT_CLASS_ONLY',issue:5375,ledgerVerified,jobs:Object.freeze(jobs),
+  providerCalls:0,d1Writes:0,operationalWrites:0,sqliteOpened:false});
+}

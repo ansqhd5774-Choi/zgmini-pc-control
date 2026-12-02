@@ -34,6 +34,7 @@ import {inspectTask as inspectMarketParquetTask} from './marketparquet-task-sour
 import {inspectW03PaidPrivateReadonly,inspectD05PaidThemeFinalOutputsReadonly,inspectD05ConfiguredRegistrationReadonly} from './w03-paid-private-readonly.mjs';
 import {validateRunnerJobRefs,inspectRunnerJobHistory} from './runner-job-history-readonly.mjs';
 import {inspectW06TaskCadenceReadonly,PROBE as W06_TASK_CADENCE_PROBE} from '../controller/w06-cnn-task-cadence-readonly.mjs';
+import {inspectW065375ReceiptsReadonly} from '../controller/w06-fixed-receipt-readonly.mjs';
 import {inspectW043409SourcePreflightReadonly} from './w04-3409-source-preflight-readonly.mjs';
 import {inspectOrphanSeatMapReadonly} from './supervisor-orphan-seat-readonly.mjs';
 import {inspectOrphanConsoleCohortReadonly} from './supervisor-orphan-console-readonly.mjs';
@@ -91,6 +92,7 @@ const CNN_B_PINS_PROBE='cnn-sidecar-b-preimage-pins-readonly';
 const CNN_B_RESOURCE_PROBE='cnn-sidecar-b-resource-readonly';
 const CNN_B_CORE_PROBE='cnn-sidecar-b-core-readonly';
 const W06_FIXED_TASK_PROBE=W06_TASK_CADENCE_PROBE;
+const W06_5375_RECEIPT_PROBE='w06-5375-receipt-readonly';
 const MAX_BYTES=32768;
 const R3_WATCHDOG_PREIMAGE_PROBE='controller-standby-watchdog-preimage-readonly';
 const R3_WMI_PROBE='controller-standby-runner-wmi-readonly';
@@ -835,6 +837,7 @@ export function authenticateProcess(event,env,role){
   const isCnnBResources=withW05&&raw.probe===CNN_B_RESOURCE_PROBE;
   const isCnnBCore=withW05&&raw.probe===CNN_B_CORE_PROBE;
    const isW06Task=withW05&&raw.probe===W06_FIXED_TASK_PROBE;
+   const isW065375=withW05&&raw.probe===W06_5375_RECEIPT_PROBE;
   const isR3Watchdog=withW05&&raw.probe===R3_WATCHDOG_PREIMAGE_PROBE;
  const isR3Wmi=withW05&&raw.probe===R3_WMI_PROBE;
  const isOrphanSeatMap=withW05&&raw.probe===ORPHAN_SEAT_MAP_PROBE;
@@ -860,7 +863,7 @@ export function authenticateProcess(event,env,role){
  const allowedOperatingProbe=isRecoverySnapshot||isCiReceiver||isBacklog||isHttpProvider||is5186Receipt||is5187Receipt||is5188Receipt||is5189Receipt||isMarketTask||isHttp32||isW03Private||isFullMaintenance||isOperator||is2960||is3409||isEr1Postcheck||is3516||is4938||is5259||is4834||
   isD05Writer||isD05PrivateReceipt||isD05Theme||isD05Registration||is3160||isW052821Recovery||
   isCnnStaticGuard||isCnnGitPredicates||isCnnBPins||isCnnBResources||
-  isCnnBCore||isW06Task||isR3Watchdog||isR3Wmi||isOrphanSeatMap||isOrphanConsoleCohort||isOrphanOwnerCas||isOrphanSelfNonce||isOrphanSixBirth||isOrphanSixBinary||isMaintenanceReceiver||isR4Runtime||isR5Runtime||isR6Runtime||isS6Preimage||isS6NextPreimage||isS6Predrain||isS6Journal||isS6CurrentJournal||isS6ReceiverLedger||isR4GuardianOrigin||isCiPolicyCas;
+  isCnnBCore||isW06Task||isW065375||isR3Watchdog||isR3Wmi||isOrphanSeatMap||isOrphanConsoleCohort||isOrphanOwnerCas||isOrphanSelfNonce||isOrphanSixBirth||isOrphanSixBinary||isMaintenanceReceiver||isR4Runtime||isR5Runtime||isR6Runtime||isS6Preimage||isS6NextPreimage||isS6Predrain||isS6Journal||isS6CurrentJournal||isS6ReceiverLedger||isR4GuardianOrigin||isCiPolicyCas;
  const acceptedProbe=(role==='operating'&&allowedOperatingProbe)||
   (role==='handoff'&&(isCiReceiptRoot||isCiActivation||isCiNativeLocal));
  if(!raw||(!basic&&!withJobs&&!withW05)||
@@ -909,6 +912,7 @@ export function authenticateProcess(event,env,role){
    ...(isCnnBResources?{cnnSidecarBResources:true}:{}),
    ...(isCnnBCore?{cnnSidecarBCore:true}:{}),
     ...(isW06Task?{w06TaskCadence:true}:{}),
+    ...(isW065375?{w06Receipt5375:true}:{}),
    ...(isR3Watchdog?{watchdogR3Preimage:true}:{}),
   ...(isR3Wmi?{standbyRunnerWmi:true}:{}),
    ...(isOrphanSeatMap?{orphanSeatMap:true}:{}),
@@ -3933,6 +3937,10 @@ export function collect(role,ctx,env=process.env){
   const maintenanceReceiver=collectMaintenanceReceiverReadonly();
   return {...base,status:maintenanceReceiver.status==='READ_ONLY_OBSERVED'?'PASS':'STATE_UNKNOWN',
    code:maintenanceReceiver.code,maintenanceReceiver};
+ }
+ if(ctx.w06Receipt5375===true){
+  const observed=inspectW065375ReceiptsReadonly();
+  return {...base,status:observed.status,code:observed.code,w06Receipt5375:observed};
  }
  if(ctx.w06TaskCadence===true){
   const observed=inspectW06TaskCadenceReadonly();

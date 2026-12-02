@@ -4466,3 +4466,13 @@ test('5189 exact original R6 receipt verifies terminal status only, not data com
   assert.equal(project5189IndependentReceipt({...receipt,...change}).status,'STATE_UNKNOWN');
  }
 });
+
+test('5375 receipt probe uses existing authenticated operating scope only',()=>{
+ const e=event(),body=JSON.parse(e.issue.body);
+ const scoped={...e,issue:{...e.issue,body:JSON.stringify({...body,probe:'w06-5375-receipt-readonly'})}};
+ assert.equal(authenticateProcess(scoped,env,'operating').w06Receipt5375,true);
+ assert.throws(()=>authenticateProcess(scoped,env,'handoff'));
+ for(const extra of [{path:'arbitrary'},{probe:'w06-5375-receipt-readonly;cmd'},{jobId:'other'}])
+  assert.throws(()=>authenticateProcess({...e,issue:{...e.issue,
+   body:JSON.stringify({...body,probe:'w06-5375-receipt-readonly',...extra})}},env,'operating'));
+});

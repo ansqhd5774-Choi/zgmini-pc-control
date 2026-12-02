@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {inspectW06FixedReceiptsReadonly} from '../controller/w06-fixed-receipt-readonly.mjs';
+import {inspectW06FixedReceiptsReadonly,inspectW065375ReceiptsReadonly} from '../controller/w06-fixed-receipt-readonly.mjs';
 import {W06_CASES} from '../tools/w06-local-a-receipt-readonly.mjs';
 const root=()=>fs.mkdtempSync(path.join(os.tmpdir(),'w06-fixed-'));
 const write=(base,file,value)=>{const dest=path.join(base,file);fs.mkdirSync(path.dirname(dest),{recursive:true});fs.writeFileSync(dest,JSON.stringify(value));};
@@ -62,5 +62,41 @@ test('unknown diagnostic code cannot appear in result projection',()=>{
   const result=inspectW06FixedReceiptsReadonly(base);
   assert.equal(result.cases[0].jobs[0].outerClass,'UNCLASSIFIED');
   assert.equal(JSON.stringify(result).includes('SECRET'),false);
+ }finally{fs.rmSync(base,{recursive:true,force:true});}
+});
+
+test('5375 fixed receipt readback separates worker failure and protection without exposing private data',()=>{
+ const base=root();try{
+  const requestId='pc-w06-exact-readback-5373-20261203';
+  const ids=['run-46919948043-1-seat-5','run-46919949236-1-seat-2'];
+  const report=(jobId,patch)=>({schema:'ZGMINI_PC_RESULT_V1',jobId,requestId,
+   operation:'cnn-public-d1-api-readback-readonly',
+   actualExecutionSha:'2c667d7a4ea2770b481dc99e4e712f49f90f0fa0',
+   status:'STATE_UNKNOWN',...patch});
+  const first=report(ids[0],{code:'CNN_APPROVED_D1_READ_UNVERIFIED',
+   result:{status:'STATE_UNKNOWN',code:'CNN_APPROVED_D1_READ_UNVERIFIED',
+    failurePhase:'GIT_HEAD',private:'DO_NOT_EXPOSE'}});
+  const second=report(ids[1],{code:'READONLY_RESULT_PROTECTION_UNVERIFIED',
+   workerOutcome:{status:'PASS',code:'CNN_SQLITE_D1_API_1D_1W_MATCHED'},
+   result:{private:'DO_NOT_EXPOSE'}});
+  write(base,'ledger/'+requestId+'.json',{payloadSha:'a'.repeat(64),report:first});
+  write(base,'jobs/'+ids[0]+'/RESULT.json',first);
+  assert.equal(inspectW065375ReceiptsReadonly(base).status,'STATE_UNKNOWN');
+  write(base,'jobs/'+ids[1]+'/RESULT.json',second);
+  const out=inspectW065375ReceiptsReadonly(base);
+  assert.equal(out.status,'PASS');
+  assert.equal(out.jobs[0].workerClass,'D1_READ');
+  assert.equal(out.jobs[0].d1Phase,'GIT_HEAD');
+  assert.equal(out.jobs[1].outerClass,'PROTECTION_OBSERVATION');
+  assert.equal(out.jobs[1].workerPass,true);
+  assert.doesNotMatch(JSON.stringify(out),/DO_NOT_EXPOSE|actualExecutionSha|requestId/);
+  write(base,'jobs/'+ids[0]+'/RESULT.json',{...first,actualExecutionSha:'f'.repeat(40)});
+  assert.equal(inspectW065375ReceiptsReadonly(base).status,'STATE_UNKNOWN');
+  write(base,'jobs/'+ids[0]+'/RESULT.json',{...first,code:'PRIVATE_SECRET',
+   result:{status:'STATE_UNKNOWN',code:'PRIVATE_SECRET',failurePhase:'PRIVATE_SECRET'}});
+  const safe=inspectW065375ReceiptsReadonly(base);
+  assert.equal(safe.jobs[0].outerClass,'UNCLASSIFIED');
+  assert.equal(safe.jobs[0].d1Phase,null);
+  assert.doesNotMatch(JSON.stringify(safe),/PRIVATE_SECRET/);
  }finally{fs.rmSync(base,{recursive:true,force:true});}
 });

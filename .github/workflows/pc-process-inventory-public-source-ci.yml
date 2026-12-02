@@ -7,6 +7,8 @@ on:
       - 'tools/supervisor-orphan-six-birth-bound-readonly.mjs'
       - 'tests/supervisor-orphan-six-birth-bound-readonly.test.mjs'
       - 'controller/w06-cnn-task-cadence-readonly.mjs'
+      - 'controller/w06-fixed-receipt-readonly.mjs'
+      - 'tests/w06-fixed-receipt-readonly.test.mjs'
       - 'tests/w06-cnn-task-cadence-readonly.test.mjs'
       - 'tools/ci-controller-b-receipt-root-readonly.mjs'
       - 'tools/ci-controller-b-c-operator-readonly.mjs'
@@ -129,5 +131,5 @@ jobs:
       - name: Verify CNN exact readback and native SQLite regression
         shell: pwsh
         run: |
-          node --test tests/cnn-public-d1-api-readback-readonly.test.mjs
+          node --test tests/cnn-public-d1-api-readback-readonly.test.mjs tests/w06-fixed-receipt-readonly.test.mjs
           if ($LASTEXITCODE -ne 0) { throw 'CNN exact readback source tests failed' }
