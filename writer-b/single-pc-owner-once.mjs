@@ -4,7 +4,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import {fileURLToPath} from 'node:url';
 import {spawnSync} from 'node:child_process';
-import {SINGLE_PC_WRITER as FIXED,authorizeSinglePcWriterOwner,sha256} from './contract.mjs';
+import {SINGLE_PC_WRITER as FIXED,authorizeSinglePcWriterOwner,SCOPED_LOCAL_WRITER_REQUEST_SCHEMA,
+ readScopedLocalWriterRequest,authorizeScopedLocalWriter,sha256} from './contract.mjs';
 import {makeWindowsBAdapter,prepareScopedWriterBManifest} from './windows-adapter.mjs';
 import {validatePreimageApproval} from '../controller/preimage-manifest-contract.mjs';
 import {readFixedReadonlyBytes} from '../controller/fixed-readonly-bytes.mjs';
@@ -56,13 +57,15 @@ function gitBlob(pathName){
  need(r.status===0&&!r.error&&Buffer.isBuffer(r.stdout),'WRITER_B_PREPARATION_BLOB_STOP');
  return r.stdout;
 }
-function prepareLocal({number,candidateRoot,head}){
+function prepareLocal({number,candidateRoot,head,report=true,expectedEffectSha256=null}){
  const repository=api('repos/'+REPO),identity=api('user'),issue=api('repos/'+REPO+'/issues/'+number);
  const request=validateScopedPreparationIssue({repository,identity,issue,number:Number(number)});
  const scope=validatePreimageApproval(gitBlob(request.preimageManifestPath),{
   expectedSha256:request.preimageManifestSha256,manifestPath:request.preimageManifestPath});
  const effectPath=request.preimageManifestPath.replace('/writer-preimage/','/writer-effects/');
- const effect=JSON.parse(gitBlob(effectPath).toString('utf8'));
+ const effectBytes=gitBlob(effectPath),effectSha256=sha256(effectBytes);
+ need(expectedEffectSha256===null||effectSha256===expectedEffectSha256,'WRITER_B_SCOPED_BYTES_STOP');
+ const effect=JSON.parse(effectBytes.toString('utf8'));
  const installed=String.raw`E:\ZGmini\automation\pc-control`;
  const localRoot=fs.realpathSync.native(installed);
  need(localRoot.toLowerCase()===installed.toLowerCase(),'WRITER_B_PREPARATION_LEDGER_ROOT_STOP');
@@ -71,13 +74,14 @@ function prepareLocal({number,candidateRoot,head}){
  need(bytes.ok,'WRITER_B_PREPARATION_LEDGER_STOP');
  const ledger=JSON.parse(bytes.bytes.toString('utf8'));
  const manifest=prepareScopedWriterBManifest({request,ledger,effect,scope,issueNumber:Number(number),candidateRoot});
+ const manifestBytes=Buffer.from(JSON.stringify(manifest));
  const summary={schema:'ZGMINI_SINGLE_PC_WRITER_PREPARATION_RESULT_V1',
   status:'PREPARED_NOT_AUTHORIZED',issueNumber:Number(number),requestId:request.requestId,
-  controlSha:head,fileCount:manifest.files.length,manifestSha256:sha256(Buffer.from(JSON.stringify(manifest))),
+  controlSha:head,fileCount:manifest.files.length,effectSha256,manifestSha256:sha256(manifestBytes),
   operationalWrites:0,executionAuthorized:false};
  // The raw local manifest stays in this process; no PC hashes are printed.
- console.log(JSON.stringify(summary));
- return {summary,manifest};
+ if(report)console.log(JSON.stringify(summary));
+ return {summary,manifest,effectBytes,manifestBytes,aRequest:request,aScope:scope};
 }
 export async function main(args=process.argv.slice(2)){
  validateLocalSinglePcContext({platform:process.platform,hostname:os.hostname(),env:process.env});
@@ -91,11 +95,28 @@ export async function main(args=process.argv.slice(2)){
  need(run('git',['status','--porcelain=v1','--untracked-files=all'],{git:true})==='',
   'WRITER_B_SINGLE_PC_CONTROL_DIRTY_STOP');
  if(mode==='--prepare')return prepareLocal({number,candidateRoot,head});
- // Read canonical reviewed approval bytes, never a caller-supplied JSON file.
- const bytes=Buffer.from(run('git',['cat-file','blob',`HEAD:${FIXED.manifestPath}`],{git:true})+'\n');
- need(sha256(bytes)===FIXED.manifestSha256,'WRITER_B_SINGLE_PC_APPROVAL_BYTES_STOP');
- const repository=api(`repos/${REPO}`),identity=api('user'),issue=api(`repos/${REPO}/issues/${number}`);
- const auth=authorizeSinglePcWriterOwner({repository,identity,issue,controlSha:head,manifestBytes:bytes});
+ const repository=api('repos/'+REPO),identity=api('user'),issue=api('repos/'+REPO+'/issues/'+number);
+ const context={repository,identity,issue,controlSha:head};
+ let schema;
+ try{schema=JSON.parse(issue.body)?.schema;}catch{}
+ let auth;
+ if(schema===SCOPED_LOCAL_WRITER_REQUEST_SCHEMA){
+  const request=readScopedLocalWriterRequest(context);
+  const prepared=prepareLocal({number:request.preimageIssueNumber,candidateRoot,head,
+   report:false,expectedEffectSha256:request.effectSha256});
+  // Re-read the original B Issue before admission. A changed body or closed
+  // request is not authorized by the earlier preparation.
+  const fresh=api('repos/'+REPO+'/issues/'+number);
+  need(fresh.body===issue.body,'WRITER_B_SCOPED_REQUEST_DRIFT_STOP');
+  auth=authorizeScopedLocalWriter({...context,issue:fresh,
+   effectBytes:prepared.effectBytes,manifestBytes:prepared.manifestBytes,
+   aRequest:prepared.aRequest,aScope:prepared.aScope});
+ }else{
+  // Preserve the historical exact four-file local Owner transaction.
+  const bytes=Buffer.from(run('git',['cat-file','blob','HEAD:'+FIXED.manifestPath],{git:true})+'\n');
+  need(sha256(bytes)===FIXED.manifestSha256,'WRITER_B_SINGLE_PC_APPROVAL_BYTES_STOP');
+  auth=authorizeSinglePcWriterOwner({...context,manifestBytes:bytes});
+ }
  const io=makeWindowsBAdapter(auth,{candidateRoot,controlRoot:root});
  if(mode==='--preflight'){
   verifyWriterBPreimage(auth.manifest,await io.readPcPreimage());
