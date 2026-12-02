@@ -52,3 +52,9 @@
 - 기존 실제 코드 fixture 대조: `tests/agent-handoff-job-concurrency.test.mjs` L440–510 (추가/삭제/rename, 빈 diff, 불완전 비교, API 오류, companion 변경, HEAD 불일치, fallback), `tests/public-migration-job-inventory.test.mjs` L906–1003 (literal/dynamic Action ref, 독립 오류 분리, 신규 workflow, 공통 계약, 재사용 workflow 전이 및 순환, merge-ref), `tests/source-ci-contract.test.mjs` (정확한 HEAD/attempt/검사/해시, 변조 및 재사용), `tests/ci-approval-public-completed-run-observe.test.mjs` (후보 권한 분리, supersession, API/필수 증거, 독립 suite와 성공 artifact), `tests/ci-failure-issue.test.mjs` (정확 실패, 중복 방지, 취소, 원본 증거 보존). 기존 CI 결과 재사용, 별도 반복 실행 없음.
 - 한계: 22개 설계 시나리오 각각의 별도 신규 실증과 전체 동적/전이 시험 의존성 완전성은 미입증. 범용 자동 시험 제외는 도입하지 않고 확인되지 않은 의존성은 기존 관련 전체 suite 유지. 공유 자원 실제 충돌 및 신규 자연 실패 전달은 본 소스 개선에서 별도 운영 실증하지 않음. 이를 PASS로 표시하지 않는다. 승인된 최소 개선 범위 종료로 판단하며 전체 자동 범위화 완료를 주장하지 않는다. 새 Gate/Runner/예약/PC 변경 없음.
 - 최종 근거: #5435 댓글 7361237200 및 위 원장. 종료 이후 동일 증거 반복 확인 금지; 새로운 직접 관련 장애만 별도 처리.
+
+## 신규 후속 작업 #5480 — 2026-12-03 KST
+- 사용자 지시로 [#5480](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5480) 등록. 기존 #5435 종료 판정은 변경하지 않는다. #5389/#5435 완료 증거 계승, #5390 재개 금지, #5450/#5461 및 #5476 독립 범위 중복 금지.
+- 설계: 실제 효과별 A/B 분리, 불변 후보 준비와 결과 게시 독립화, 공통 Writer 실제 쓰기/CAS/Claim/backup/Core restore 보호 유지. Private 역사 경로를 활성화하거나 권한을 확대하지 않는다. 기존 atomic pair publisher 및 독립 복구 경로 재사용.
+- 등록 시 실제 로컬 Node v22.16.0 Linux TEMP 격리 시험 9/9 PASS, 0 FAIL/0 SKIP, 162.325ms. 기존 r17-b-claim.mjs blob f8dfe2e82de372a7877fcfda9c247d3ff07c666f 검증. 실제 lock/Claim 및 보존 검사와 추상 모형을 구분. 21→11분(47.6%)은 가정 기반 모형, 운영 실측 아님. 앞선 채팅의 시험 보고는 이번 실제 검증으로 근거를 확보함.
+- 현재: ISSUE_REGISTERED / DESIGN_AND_ISOLATED_MODEL_VERIFIED. 구현·통합 CI·병합·운영 변경 없음. 다음: #5480 P0의 활성 경로·공유 자원·Run/대기 증거 확인 후 직접 실익 있는 최소 변경을 최신 Main 기준으로 진행. 미입증 병목 또는 역사 경로는 별도 분류. 신규 Gate/Runner/예약/서비스 금지.
