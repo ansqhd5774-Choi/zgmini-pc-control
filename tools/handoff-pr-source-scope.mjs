@@ -11,11 +11,15 @@ const REPORTS=new Set([
   'docs/CI_FAILURE_LEDGER_20261129.md',
   'docs/CI_R1_R2_FINAL_LIST_20261126.md'
 ]);
-const FULL='FULL_EXISTING', NA='NOT_APPLICABLE';
+// This standalone fixture is exercised by both existing Intake and Windows
+// Maintenance Preflight source CI. Neither Handoff test group executes it.
+// Do not generalize to tests/**, shared fixtures or any production file.
+const INDEPENDENT_TEST='tests/maintenance-preflight-readonly.test.mjs';
+const FULL='FULL_EXISTING', NA='NOT_APPLICABLE', INDEPENDENT='INDEPENDENT_TEST_ONLY';
 
 // Exact, bounded immutable comparison. Do not infer safety from extensions,
 // missing files, divergent history, truncated listings, additions or renames.
-export function handoffScope(comparison,base,head){
+export function handoffScope(comparison,base,head,independentCoverage=false){
   if(!SHA.test(base??'')||!SHA.test(head??'')||base===head)return FULL;
   const c=comparison;
   if(c?.status!=='ahead'||c.base_commit?.sha!==base||
@@ -28,14 +32,15 @@ export function handoffScope(comparison,base,head){
      c.files.length>REPORTS.size)return FULL;
   const names=new Set();
   for(const f of c.files){
-    if(!REPORTS.has(f?.filename)||f.status!=='modified'||
+    if(!(REPORTS.has(f?.filename)||f?.filename===INDEPENDENT_TEST)||f.status!=='modified'||
        f.previous_filename!==undefined||names.has(f.filename))return FULL;
     names.add(f.filename);
   }
+  if(names.has(INDEPENDENT_TEST))return names.size===1&&independentCoverage===true?INDEPENDENT:FULL;
   return NA;
 }
 
-export async function resolveHandoffScope({event,checkoutHead,compare}={}){
+export async function resolveHandoffScope({event,checkoutHead,compare,independentCoverage=false}={}){
   try{
     const p=event?.pull_request;
     const base=p?.base?.sha,head=p?.head?.sha;
@@ -43,8 +48,26 @@ export async function resolveHandoffScope({event,checkoutHead,compare}={}){
        p?.base?.repo?.id!==REPO_ID||p?.head?.repo?.id!==REPO_ID||
        p.base.ref!=='main'||!SHA.test(base??'')||!SHA.test(head??'')||
        checkoutHead!==head||typeof compare!=='function')return FULL;
-    return handoffScope(await compare(base,head),base,head);
+    return handoffScope(await compare(base,head),base,head,independentCoverage);
   }catch{return FULL;}
+}
+
+// Reviewed companion revisions are optional optimization evidence only.
+// A changed/missing workflow disables the skip; it cannot reject a PR.
+export function hasIndependentCoverage(intakeBlob,windowsBlob){
+  return intakeBlob==='46e0b03f39892306e68d7ad046f9859ae997acb2'&&
+    windowsBlob==='db0c2955376eb1e9710c93d9dde1b0a319a48b51';
+}
+function readIndependentCoverage(){
+  try{
+    const blob=path=>execFileSync('git',['rev-parse','HEAD:'+path],{
+      encoding:'utf8',timeout:1000,windowsHide:true
+    }).trim();
+    return hasIndependentCoverage(
+      blob('.github/workflows/intake-focused-regression.yml'),
+      blob('.github/workflows/maintenance-preflight-windows-source.yml')
+    );
+  }catch{return false;}
 }
 
 async function main(){
@@ -54,7 +77,7 @@ async function main(){
     const checkoutHead=execFileSync('git',['rev-parse','HEAD'],{
       encoding:'utf8',timeout:3000,windowsHide:true
     }).trim();
-    mode=await resolveHandoffScope({event,checkoutHead,compare:async(base,head)=>{
+    mode=await resolveHandoffScope({event,checkoutHead,independentCoverage:readIndependentCoverage(),compare:async(base,head)=>{
       const response=await fetch('https://api.github.com/repos/'+REPO+
         '/compare/'+base+'...'+head+'?per_page=100',{
         headers:{Accept:'application/vnd.github+json',
