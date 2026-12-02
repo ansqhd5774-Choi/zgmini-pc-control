@@ -11,7 +11,11 @@ const REPORTS=new Set([
   'docs/CI_FAILURE_LEDGER_20261129.md',
   'docs/CI_R1_R2_FINAL_LIST_20261126.md'
 ]);
-const FULL='FULL_EXISTING', NA='NOT_APPLICABLE';
+// This standalone fixture is exercised by both existing Intake and Windows
+// Maintenance Preflight source CI. Neither Handoff test group executes it.
+// Do not generalize to tests/**, shared fixtures or any production file.
+const INDEPENDENT_TEST='tests/maintenance-preflight-readonly.test.mjs';
+const FULL='FULL_EXISTING', NA='NOT_APPLICABLE', INDEPENDENT='INDEPENDENT_TEST_ONLY';
 
 // Exact, bounded immutable comparison. Do not infer safety from extensions,
 // missing files, divergent history, truncated listings, additions or renames.
@@ -28,10 +32,11 @@ export function handoffScope(comparison,base,head){
      c.files.length>REPORTS.size)return FULL;
   const names=new Set();
   for(const f of c.files){
-    if(!REPORTS.has(f?.filename)||f.status!=='modified'||
+    if(!(REPORTS.has(f?.filename)||f?.filename===INDEPENDENT_TEST)||f.status!=='modified'||
        f.previous_filename!==undefined||names.has(f.filename))return FULL;
     names.add(f.filename);
   }
+  if(names.has(INDEPENDENT_TEST))return names.size===1?INDEPENDENT:FULL;
   return NA;
 }
 
