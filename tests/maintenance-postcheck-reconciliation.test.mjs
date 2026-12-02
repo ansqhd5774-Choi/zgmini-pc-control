@@ -103,6 +103,31 @@ test('missing comment can read only the existing authenticated Public A result J
  }
  assert.equal(existingReport(input,{readContent:()=>{throw Error('missing');}}),null);
 });
+test('numbered workflow run-name binds to exact postcheck Issue and authenticated workflow',()=>{
+ const rr=run({display_title:'ZGMINI PC Job issue #42',path:'.github/workflows/pc-job.yml',
+  head_branch:'main',repository:{id:1442936296},head_repository:{id:1442936296},
+  actor:{id:327938088,login:'ansqhd5774-Choi'}});
+ const jj=job({name:'public-approved-a',runner_name:'zgmini-pc-03'});
+ assert.equal(result({runs:[rr],jobs:[jj]}).state,'UPLOAD_MISSING');
+ for(const change of [
+  {display_title:'ZGMINI PC Job issue #420'},
+  {path:'.github/workflows/unrelated.yml'},
+  {head_branch:'other'},
+  {repository:{id:1}},
+  {head_repository:{id:1}},
+  {actor:{id:1,login:'ansqhd5774-Choi'}},
+  {actor:{id:327938088,login:'other'}},
+  {event:'push'}
+ ]){
+  assert.equal(result({runs:[{...rr,...change}],jobs:[jj]}).state,'NO_RUN');
+ }
+ assert.equal(result({runs:[rr,{...rr,id:999}],jobs:[jj]}).code,
+  'POSTCHECK_RUN_IDENTITY_AMBIGUOUS');
+});
+test('Receiver lookup and classifier use the same numbered Run name binding',()=>{
+ const src=fs.readFileSync(fileURLToPath(new URL('../tools/update.mjs',import.meta.url)),'utf8');
+ assert.match(src,/matchesMaintenancePostcheckRunTitle\(r,liveIssue\)/);
+});
 test('bounded existing postcheck reads do not fail immediately on a comment outage or issue a second request',()=>{
  const src=fs.readFileSync(fileURLToPath(new URL('../tools/update.mjs',import.meta.url)),'utf8');
  const start=src.indexOf('for(let n=0;n<100;n++){',src.indexOf('postcheck:async()=>{'));

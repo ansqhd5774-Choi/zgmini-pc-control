@@ -24,7 +24,7 @@ validateControllerConfigTransition,controllerAdmissionForPurpose,
  R6_HOST_SOURCE_SHA,R6_HOST_SOURCE_MANIFEST_SHA256,
  selectPreservedRecoveryProtection,recoveryProtectedSnapshotStillPinned,
  verifiedRunningPostcheckFailure,classifyMaintenancePostcheckLink,
- selectMaintenancePostcheckRun,classifyMaintenancePostcheckWorkflowRegistration,
+ selectMaintenancePostcheckRun,matchesMaintenancePostcheckRunTitle,classifyMaintenancePostcheckWorkflowRegistration,
  summarizeMaintenancePostcheckLocalPointer,
  summarizeMaintenancePublicPostcheckLedger,readExistingPublicPostcheckReport,
  R6_HOST_CANDIDATE_SHA256,validateR54BIssueEnvelope,
@@ -1718,8 +1718,7 @@ export function makePorts(packageData,issueNumber,{recoveryOperator=false,public
     const runs=readAllMaintenancePages(page=>readPostcheck(
      `actions/workflows/pc-job.yml/runs?event=issues&created=${encodeURIComponent(window)}&per_page=100&page=${page}`).workflow_runs,
      {maxPages:3});
-    const expectedTitle=`PC Update ${issue.requestId} postcheck`;
-    const linkedRuns=runs.filter(r=>r.event==='issues'&&r.display_title===expectedTitle&&
+    const linkedRuns=runs.filter(r=>r.event==='issues'&&matchesMaintenancePostcheckRunTitle(r,liveIssue)&&
      Number.isFinite(Date.parse(r.created_at))&&
      Date.parse(r.created_at)>=openedAt&&Date.parse(r.created_at)<=untilAt);
     const binding=observedReport?.schema==='ZGMINI_PC_RESULT_V1'&&observedReport.requestId===issue.requestId+'-postcheck'?/^run-([0-9]{1,20})-([0-9]{1,3})-seat-([1-6])$/.exec(observedReport.jobId??''):null;

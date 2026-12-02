@@ -1188,6 +1188,19 @@ export function verifiedRunningPostcheckFailure({ledger,manifest,issue,run,job}=
 // A labeled PC Job Issue can create both an opened Run and a labeled Run.
 // Only a completed/skipped companion may be excluded, never two executable
 // Runs. This is evidence selection, not permission to execute or retry.
+// The Issue title and Actions run-name are distinct. Keep legacy title
+// compatibility; the numbered run-name is accepted only for the fixed,
+// authenticated workflow and the exact Issue number.
+export function matchesMaintenancePostcheckRunTitle(run,issue){
+ if(!run||!Number.isSafeInteger(issue?.number)||issue.number<1||
+    typeof issue.title!=='string')return false;
+ if(run.display_title===issue.title)return true;
+ return run.display_title===`ZGMINI PC Job issue #${issue.number}`&&
+    run.path==='.github/workflows/pc-job.yml'&&run.head_branch==='main'&&
+    run.repository?.id===1442936296&&run.head_repository?.id===1442936296&&
+    run.actor?.id===327938088&&run.actor?.login==='ansqhd5774-Choi';
+}
+
 export function selectMaintenancePostcheckRun(runs,{verifiedRunId=null}={}){
  if(!Array.isArray(runs)||!runs.every(r=>Number.isSafeInteger(r?.id)&&r.id>0))return null;
  if(verifiedRunId!==null){
@@ -1235,7 +1248,7 @@ export function classifyMaintenancePostcheckLink({requestId,issueNumber,operatio
   return out('STATE_UNKNOWN','POSTCHECK_ISSUE_CONTRACT_UNVERIFIED');
  if(!Array.isArray(runs))return out('STATE_UNKNOWN','POSTCHECK_RUN_LOOKUP_UNVERIFIED');
  const matches=runs.filter(run=>Number.isSafeInteger(run?.id)&&run.id>0&&
-  run.event==='issues'&&run.display_title===title&&
+  run.event==='issues'&&matchesMaintenancePostcheckRunTitle(run,issue)&&
   Number.isFinite(Date.parse(run.created_at??''))&&
   Date.parse(run.created_at)>=origin&&Date.parse(run.created_at)-origin<=900000);
  if(matches.length===0)return out('NO_RUN','POSTCHECK_RUN_NOT_OBSERVED');
