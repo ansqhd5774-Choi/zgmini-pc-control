@@ -1604,3 +1604,39 @@ export function validateS6OnceBManifest(request,bytes,{
  return Object.freeze({request:issue,manifest:Object.freeze(approved),
   authorization:false,operationalEffectExecuted:false});
 }
+
+// Dedicated Watchdog refresh envelope. This validates data only; the existing
+// Receiver must authenticate the actual REST Issue and the installer separately
+// verifies installed bytes, source provenance and the exact effect.
+export const WATCHDOG_REFRESH_ISSUE_TITLE='pc-watchdog-current-refresh';
+export function validateWatchdogRefreshRequest(issue,manifestBytes){
+ const deny=()=>{throw Error('WATCHDOG_REFRESH_REQUEST_BINDING_INVALID');};
+ if(issue?.title!==WATCHDOG_REFRESH_ISSUE_TITLE||issue.state!=='open'||
+    !Number.isSafeInteger(issue.number)||issue.number<1||issue.pull_request!=null||
+    issue.user?.id!==327938088||issue.user?.login!=='ansqhd5774-Choi'||
+    !Array.isArray(issue.labels)||!['pc-maintenance','pc-independent'].every(
+      name=>issue.labels.some(x=>x?.name===name))||
+    typeof issue.body!=='string'||Buffer.byteLength(issue.body)>2048||
+    !Buffer.isBuffer(manifestBytes)||manifestBytes.length<1||manifestBytes.length>131072)deny();
+ let request,manifest;
+ try{request=JSON.parse(issue.body);manifest=JSON.parse(manifestBytes.toString('utf8'));}catch{deny();}
+ const keys=['schema','operation','requestId','sourceSha','runnerName','manifestSha256'];
+ if(!request||Array.isArray(request)||typeof request!=='object'||
+    Object.keys(request).length!==keys.length||!keys.every(k=>Object.hasOwn(request,k))||
+    request.schema!=='ZGMINI_INDEPENDENT_CAS_REMOTE_REFRESH_V1'||
+    request.operation!=='current-bundle-refresh'||
+    !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(request.requestId??'')||
+    !/^[a-f0-9]{40}$/.test(request.sourceSha??'')||
+    !/^zgmini-pc-0[1-6]$/.test(request.runnerName??'')||
+    !/^[a-f0-9]{64}$/.test(request.manifestSha256??'')||
+    createHash('sha256').update(manifestBytes).digest('hex')!==request.manifestSha256||
+    manifest?.schema!=='ZGMINI_INDEPENDENT_CAS_INSTALL_V1'||
+    manifest.mode!=='REFRESH_19_TO_19_CAS'||
+    manifest.scope!=='OPERATOR_WATCHDOG_ABC_WITH_ONE_GUARDIAN_ROTATION'||
+    manifest.requestId!==request.requestId||manifest.sourceSha!==request.sourceSha||
+    manifest.expectedRunnerName!==request.runnerName)deny();
+ return Object.freeze({requestId:request.requestId,sourceSha:request.sourceSha,
+    runnerName:request.runnerName,manifestSha256:request.manifestSha256,
+    manifestPath:'approvals/independent-cas-activations/'+request.requestId+'.json',
+    executionAuthorized:false});
+}
