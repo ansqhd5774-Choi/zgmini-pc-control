@@ -1,5 +1,5 @@
 import './maintenance-completed-recovery-observation.test.mjs';
-import {installedRecoveryProofScopeMatches,inspectInstalledRecoveryArchive,classifyInactiveInstalledRecovery,verifyInstalledRecoveryCasSnapshot,exerciseInstalledStateArchiveFixture,verifyInstalledRecoveryBackupFiles} from '../tools/maintenance-recovery.mjs';
+import {installedRecoveryProofScopeMatches,inspectInstalledRecoveryArchive,classifyInactiveInstalledRecovery,verifyInstalledRecoveryCasSnapshot,verifiedInstalledRecoveryCasDigests,exerciseInstalledStateArchiveFixture,verifyInstalledRecoveryBackupFiles} from '../tools/maintenance-recovery.mjs';
 import {classifyInstalledRecoveryLineage} from '../tools/maintenance-recovery.mjs';
 import test from 'node:test';import assert from 'node:assert/strict';
 import fs from 'node:fs';import os from 'node:os';import path from 'node:path';
@@ -565,6 +565,27 @@ test('seven fixed recovery CAS files must remain identical and match original le
  assert.equal(verifyInstalledRecoveryCasSnapshot(original,next,{
   ledger:Buffer.from('wrong'),owner:original.owner,marker:original.marker}),false);
  assert.equal(verifyInstalledRecoveryCasSnapshot(original,null),false);
+});
+
+test('generic recovery CAS digest projection is exact, fixed-scope and rejects missing or drifting evidence',()=>{
+ const names=['ledger','owner','marker','backlog','snapshot','protection','writer'];
+ const first=Object.fromEntries(names.map(k=>[k,Buffer.from(k+' fixture')]));
+ const second=Object.fromEntries(names.map(k=>[k,Buffer.from(first[k])]));
+ const observed={ledger:first.ledger,owner:first.owner,marker:first.marker};
+ const expected=Object.fromEntries(names.map(k=>[k+'Sha256',createHash('sha256').update(first[k]).digest('hex')]));
+ assert.deepEqual(verifiedInstalledRecoveryCasDigests(first,second,observed),expected);
+ assert.equal(verifiedInstalledRecoveryCasDigests(first,second,{}),null);
+ for(const k of ['ledger','owner','marker']){
+  const missing={...observed};delete missing[k];
+  assert.equal(verifiedInstalledRecoveryCasDigests(first,second,missing),null);
+  assert.equal(verifiedInstalledRecoveryCasDigests(first,second,{...observed,[k]:Buffer.from('wrong')}),null);
+ }
+ for(const k of names){
+  assert.equal(verifiedInstalledRecoveryCasDigests(first,{...second,[k]:Buffer.from('changed')},observed),null);
+  const missing={...second};delete missing[k];
+  assert.equal(verifiedInstalledRecoveryCasDigests(first,missing,observed),null);
+ }
+ assert.equal(verifiedInstalledRecoveryCasDigests(first,{...second,extra:Buffer.from('extra')},observed),null);
 });
 
 test('shared installed archival moves complete lease atomically and preserves original UNKNOWN journal',()=>{
