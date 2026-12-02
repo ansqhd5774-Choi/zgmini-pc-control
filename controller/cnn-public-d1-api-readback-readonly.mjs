@@ -10,7 +10,7 @@ import {inspectFearGreedArchive} from './fear-greed-archive-readonly.mjs';
 import {selectR6GitBinary} from './employment-r6-d1-readback-readonly.mjs';
 
 export const CNN_PUBLIC_OPERATION='cnn-public-d1-api-readback-readonly';
-const SQL="SELECT body,stored_at FROM public_feed_snapshots_v1 WHERE kind='output' AND feed_key=? AND snapshot_key=? LIMIT 1";
+const SQL="SELECT body,stored_at FROM public_feed_snapshots_v1 WHERE kind='output' AND feed_key=? AND snapshot_key=? LIMIT 2";
 const FEEDS=Object.freeze([
  ['observed','fear-greed-observed','CNN_OBSERVED_ARCHIVE_R1','observations','observedAt'],
  ['checks','fear-greed-verified-checks','CNN_VERIFIED_CHECKS_R1','checks','checkedAt']
@@ -67,14 +67,20 @@ export function compareCnnPublicReadback(local,rows,replies,{day}={}){
   local:{status:'DAY_INCOMPLETE',date:day},sqliteOpened:true};
  const d1observed=summarizeFeed(rows?.observed,'observed',day);
  const d1checks=summarizeFeed(rows?.checks,'checks',day);
- const sourceSame=d1observed.status==='READ'&&d1observed.count===observed.count&&
+ const exact=localRows.exactCnnDay;
+ const exactMatch=(kind,remote)=>exact?.date===day&&
+  typeof exact.rows?.[kind]?.bodySha256==='string'&&
+  /^[a-f0-9]{64}$/.test(exact.rows[kind].bodySha256)&&
+  exact.rows[kind].bodySha256===remote.hash&&
+  Number.isSafeInteger(exact.rows[kind].storedAt)&&exact.rows[kind].storedAt>0;
+ const sourceSame=d1observed.status==='READ'&&exactMatch('observed',d1observed)&&d1observed.count===observed.count&&
   d1observed.lastAt===observed.lastAt;
- const checkSame=d1checks.status==='READ'&&d1checks.count===checked.count&&
+ const checkSame=d1checks.status==='READ'&&exactMatch('checks',d1checks)&&d1checks.count===checked.count&&
   d1checks.lastAt===checked.lastAt;
  // Current source score must agree if the latest local original has that observedAt.
  const cur=localRows.currentPublic;
- const scoreSame=cur?.observedAt!==observed.lastAt||
-  (d1observed.points.at(-1)?.score===cur?.score);
+ const scoreSame=cur?.observedAt===observed.lastAt&&score(cur.score)&&
+  d1observed.points.at(-1)?.score===cur.score;
  const localMatched=sourceSame&&checkSame&&scoreSame;
  const d1={status:localMatched?'MATCHED':
     d1observed.status==='MISSING'||d1checks.status==='MISSING'?'MISSING_OR_LAG':
@@ -167,8 +173,11 @@ async function readD1(dataRoot,fileSystem,day){
  phase='CLIENT_INIT';
  const remote=client(c,()=>credential(root)),result={};
  phase='D1_SELECT';
- for(const [kind,feed] of FEEDS)
-  result[kind]=(await remote.query(c.core,SQL,[feed,day])).results?.[0]??null;
+ for(const [kind,feed] of FEEDS){
+  const rows=(await remote.query(c.core,SQL,[feed,day])).results;
+  if(!Array.isArray(rows)||rows.length>1)throw Error('CNN_D1_READ_SHAPE');
+  result[kind]=rows[0]??null;
+ }
  return result;
  }catch(error){
   const failure=new Error('CNN_APPROVED_D1_READ_UNVERIFIED');
@@ -198,7 +207,7 @@ export async function inspectCnnPublicReadback(dataRoot,{
  if(typeof dataRoot!=='string'||!path.isAbsolute(dataRoot))
   return {...out,code:'CNN_DATA_ROOT_INVALID'};
  let local;
- try{local=localProbe(dataRoot)}catch{return {...out,code:'CNN_LOCAL_READ_UNVERIFIED'};}
+ try{local=localProbe(dataRoot,{exactCnnDay:true})}catch{return {...out,code:'CNN_LOCAL_READ_UNVERIFIED'};}
  const current=local?.local?.currentPublic;
  if(!iso(current?.observedAt))return {...out,code:'CNN_CURRENT_SOURCE_UNVERIFIED'};
  const day=current.observedAt.slice(0,10);

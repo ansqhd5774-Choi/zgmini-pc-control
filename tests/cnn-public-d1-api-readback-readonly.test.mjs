@@ -2,6 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import fs from 'node:fs';
+import os from 'node:os';
+import {createHash} from 'node:crypto';
+import {DatabaseSync} from 'node:sqlite';
+import {inspectFearGreedArchive} from '../controller/fear-greed-archive-readonly.mjs';
 import {
  compareCnnPublicReadback,inspectCnnPublicReadback,CNN_PUBLIC_OPERATION,
  classifyCnnD1ReadFailure
@@ -24,6 +28,7 @@ function fixture(){
   checks:{recentDates:[{date:DAY,count:2,lastAt:CT2}]}
  }};
  const rows={observed:row('observed',O,Date.parse(CT2)),checks:row('checks',C,Date.parse(CT2))};
+ local.local.exactCnnDay={date:DAY,rows:Object.fromEntries(Object.entries(rows).map(([k,v])=>[k,{bodySha256:createHash('sha256').update(v.body).digest('hex'),storedAt:v.stored_at}]))};
  const replies=Object.fromEntries(['1D','1W'].map(period=>[period,{httpStatus:200,body:{
   status:'READY',period,range:{start:'2026-11-16',end:DAY},points:O,
   checkedPoints:C.map(({checkedAt,sourceObservedAt,score})=>({checkedAt,sourceObservedAt,score}))
@@ -175,4 +180,38 @@ test('fixed D1 read failure retains safe stage in final result but no raw messag
  assert.equal(result.sqliteOpened,true);
  assert.equal(result.providerCalls,0);
  assert.equal(result.d1Writes,0);
+});
+
+test('earlier precise observed score mismatch fails even if D1 and API agree',()=>{
+ const f=fixture(),bad=O.map(x=>({...x}));bad[0].score+=0.00000001;
+ f.rows.observed=row('observed',bad,Date.parse(CT2));
+ for(const p of ['1D','1W'])f.replies[p].body.points=bad;
+ const r=compareCnnPublicReadback(f.local,f.rows,f.replies,{day:DAY});
+ assert.equal(r.status,'STATE_UNKNOWN');assert.equal(r.sameDayMatched,false);assert.equal(r.publicPeriodsMatched,true);
+});
+test('earlier verified-check score mismatch cannot pass through matching remote API',()=>{
+ const f=fixture(),bad=C.map(x=>({...x}));bad[0].score+=0.00000001;
+ f.rows.checks=row('checks',bad,Date.parse(CT2));
+ for(const p of ['1D','1W'])f.replies[p].body.checkedPoints=bad;
+ const r=compareCnnPublicReadback(f.local,f.rows,f.replies,{day:DAY});assert.equal(r.sameDayMatched,false);
+});
+test('missing exact local day evidence and mismatched current source never pass',()=>{
+ for(const change of [f=>delete f.local.local.exactCnnDay,f=>{f.local.local.currentPublic.observedAt=AT1;}]){
+  const f=fixture();change(f);assert.equal(compareCnnPublicReadback(f.local,f.rows,f.replies,{day:DAY}).status,'STATE_UNKNOWN');
+ }
+});
+test('actual SQLite read-only snapshot supplies exact digest without returning raw body',()=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'w06-exact-'));let db;
+ try{
+  const dir=path.join(root,'pc-writer','storage');fs.mkdirSync(dir,{recursive:true});db=new DatabaseSync(path.join(dir,'core.sqlite'));
+  db.exec('CREATE TABLE public_feed_snapshots_v1(kind TEXT,feed_key TEXT,snapshot_key TEXT,stored_at INTEGER,body TEXT); CREATE TABLE market_public_snapshots_v1(snapshot_key TEXT,stored_at INTEGER,body TEXT)');
+  const ins=db.prepare('INSERT INTO public_feed_snapshots_v1 VALUES(?,?,?,?,?)');const f=fixture();
+  ins.run('output','fear-greed','current',Date.parse(CT2),JSON.stringify(f.local.local.currentPublic));
+  ins.run('output','fear-greed-observed',DAY,f.rows.observed.stored_at,f.rows.observed.body);
+  ins.run('output','fear-greed-verified-checks',DAY,f.rows.checks.stored_at,f.rows.checks.body);db.close();db=null;
+  const local=inspectFearGreedArchive(root,{exactCnnDay:true});assert.deepEqual(local.local.exactCnnDay,f.local.local.exactCnnDay);
+  assert.equal(compareCnnPublicReadback(local,f.rows,f.replies,{day:DAY}).status,'PASS');
+  assert.equal(Object.hasOwn(local.local.exactCnnDay.rows.observed,'body'),false);
+  assert.equal(Object.hasOwn(inspectFearGreedArchive(root).local,'exactCnnDay'),false);
+ }finally{db?.close();fs.rmSync(root,{recursive:true,force:true});}
 });

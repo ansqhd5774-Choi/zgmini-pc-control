@@ -457,13 +457,14 @@ export function inspectCompositeWriterCheckpoint(dataRoot){
   failedStages:[...new Set(failures)],d1PerKeyReadback:'NOT_VERIFIED'};
 }
 
-function readDb(dataRoot) {
+function readDb(dataRoot,{exactCnnDay=false}={}) {
   const dbFile=path.join(dataRoot,'pc-writer','storage','core.sqlite');
   if (!fs.existsSync(dbFile)) return {sqliteOpened:false,status:'DB_NOT_FOUND'};
   let db;
   try {
     db = new DatabaseSync(dbFile, {readOnly:true,timeout:1000});
     db.exec('PRAGMA query_only=ON');
+    if(exactCnnDay)db.exec('BEGIN');
     const current = db.prepare("SELECT stored_at,body FROM public_feed_snapshots_v1 WHERE kind='output' AND feed_key='fear-greed' AND snapshot_key='current'").get();
     let currentPublic = null;
     if (current) {
@@ -483,17 +484,24 @@ function readDb(dataRoot) {
     const localCompositeKeys={current:project(currentComposite),
       latestArchiveKey:lastComposite&&/^composite-observed:\d{4}-\d\d-\d\d$/.test(lastComposite.snapshot_key)?lastComposite.snapshot_key:null,
       latestArchive:project(lastComposite)};
-    return {sqliteOpened:true,status:'READ',currentPublic,original,checks,composite,localCompositeKeys};
+    const exactDay=currentPublic?.observedAt?.slice(0,10);
+    const exactRows=exactCnnDay&&exactDay?Object.fromEntries(
+      [['observed','fear-greed-observed'],['checks','fear-greed-verified-checks']].map(([kind,feed])=>{
+        const rows=db.prepare("SELECT body,stored_at FROM public_feed_snapshots_v1 WHERE kind='output' AND feed_key=? AND snapshot_key=? LIMIT 2").all(feed,exactDay);
+        return [kind,rows.length===1?project(rows[0]):null];
+      })):null;
+    return {sqliteOpened:true,status:'READ',currentPublic,original,checks,composite,localCompositeKeys,
+      ...(exactCnnDay?{exactCnnDay:{date:exactDay??null,rows:exactRows}}:{})};
   } catch(error) {
     return {sqliteOpened:!!db,status:'READ_FAILED',errorCode: typeof error?.code==='string'&&/^ERR_[A-Z_]+$|^SQLITE_[A-Z_]+$/.test(error.code)?error.code:'SQLITE_READ_ERROR'};
   } finally {try{db?.close()}catch{}}
 }
 
-export function inspectFearGreedArchive(dataRoot,{queryTask}={}) {
+export function inspectFearGreedArchive(dataRoot,{queryTask,exactCnnDay=false}={}) {
   let task;
   try { task = inspectLaunchers(xmlString(queryTask(CORE_TASK))); }
   catch { task = {status:'TASK_READ_FAILED'}; }
-  const local=readDb(dataRoot);
+  const local=readDb(dataRoot,{exactCnnDay});
   const complete=local.status==='READ';
   const sidecar=sidecarTrace(dataRoot);
   return {status:complete?'PASS':'BLOCKED',code:complete?'FEAR_GREED_ARCHIVE_READONLY_DIAGNOSIS':`FEAR_GREED_${local.status}`,
