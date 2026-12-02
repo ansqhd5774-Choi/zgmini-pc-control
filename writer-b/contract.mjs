@@ -194,7 +194,7 @@ export function bindWriterBPreimage({request,ledger,effect,observed}={}){
   request.schema==='ZGMINI_PC_JOB_V1'&&/^[a-z0-9][a-z0-9-]{7,79}$/.test(request.requestId)&&
   request.operation==='writer-install-preimage-readonly'&&request.sourceRepository===SOURCE_REPO&&
   SHA40.test(request.sourceSha)&&
-  /^approvals\\/writer-preimage\\/[a-z0-9][a-z0-9-]{3,79}\\.json$/.test(request.preimageManifestPath)&&
+  /^approvals\/writer-preimage\/[a-z0-9][a-z0-9-]{3,79}\.json$/.test(request.preimageManifestPath)&&
   SHA64.test(request.preimageManifestSha256),'WRITER_B_PREIMAGE_REQUEST_STOP');
  need(ledger?.payloadSha===sha256(Buffer.from(JSON.stringify(request)))&&
   report?.schema==='ZGMINI_PC_RESULT_V1'&&report.requestId===request.requestId&&
