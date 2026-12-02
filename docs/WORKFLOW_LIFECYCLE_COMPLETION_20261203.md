@@ -37,3 +37,11 @@
 - #5389의 [종료 판정](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5389#issuecomment-7358575090)과 [최종 #5425 병합 증거](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5389#issuecomment-7358799581)를 함께 계승한다.
 - 승인된 필수 소스 개선 완료. 제외/미실증 항목은 별도 운영 장애 발생 시 해당 범위만 처리. 기존 성공 CI 재실행, #5390 재개, 구형 분기 임의 폐기 금지.
 - 이 문서 커밋은 담당 브랜치 원장 기록이며 Main 코드 병합이나 운영 PC 설치를 의미하지 않는다.
+
+## #5435 — 변경 영향 CI 개선 결과 (2026-12-03 KST)
+- #5438 Main ac7eee4979ea88d15eb7ac89e1ad85533c934c56, exact HEAD 4dc3f53e50b04754cac6648294739f903e6f7e61, 4/4 CI success. 검토된 보고서와 독립 fixture 조합에 한해 Handoff 중복 검사 제거. 미확인 범위 FULL 유지.
+- #5441 Main 69ea98a913869882d64baf3113efd909cef7df70, exact HEAD 7d9ffa4e56cc0c206e6bb5cca26df3bb59584dbb, 4/4 CI success. Main blob 2d0c6972817bfc970da5d5f9ea01356bbae815ea readback. Maintenance 196/196 PASS, 5503.606→3500.386ms (36.4% 단일 비교, 평균 보장 아님), Intake 1334 PASS/5 기존 SKIP/0 FAIL. Handoff INDEPENDENT_TEST_ONLY 실제 판정, 두 무관 suite 미실행. Windows CI 성공. 승인 artifact 유지.
+- B: 실제 Observer 46979577190/46979978760/46981273781 모두 OBSERVED_ONLY, source/attempt/head/workflow/artifact 연결, 운영 쓰기 및 권한 0. #5391/#5423 기존 증거 계승, 신규 수정 불필요.
+- C: #5417/#5420 기존 독립 suite 실패 격리 및 성공 artifact 조건 유지. 새 자연 실패 전달 실증은 미확인. 별도 PC Failure Intake 후속 selector 실패 Run 46980225501은 #5450으로 분리; 원본 이벤트 payload 미확보, 고정/동적 run-name 코드 불일치 확인. 전역 차단 아님.
+- 전체 전이 의존성 완전성 및 22개 설계 시나리오 전부의 신규 실증은 미완료. 입증되지 않은 신규 scope 제외 금지; 기존 FULL 보수 경로 유지. 일반화 전체 완료로 주장하지 않는다. 신규 Runner/예약/승인/운영 PC 변경 없음.
+- 기존 #5389 원장과 장기 브랜치 변경 보존. 이번 커밋은 원장 기록만 의미한다.
