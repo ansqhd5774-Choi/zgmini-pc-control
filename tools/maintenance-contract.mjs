@@ -1316,8 +1316,8 @@ export function summarizeMaintenancePostcheckLocalPointer({pointer,requestId,iss
 // Compare only the public summary against a fixed, durable operating-PC
 // request ledger, never against a payload from the public Issue. The private
 // full result must never be returned to a Public repository or log.
-export function summarizeMaintenancePublicPostcheckLedger({
-  publicReport,ledger,issueBody,requestId,issueNumber,runId,attempt,seat,
+export function summarizeMaintenanceOriginalPostcheckLedger({
+  ledger,issueBody,requestId,issueNumber,runId,attempt,seat,
   operation,sourceBranch,sourceSha,controllerSha
 }={}){
  const unknown=()=>Object.freeze({status:'LOCAL_RESULT_UNVERIFIED',
@@ -1353,6 +1353,19 @@ export function summarizeMaintenancePublicPostcheckLedger({
   report.seat!==seat||report.status!=='PASS'||report.firstFail!==null||
   report.reused===true||report.protectedStateUnchanged!==true)
   return unknown();
+ return Object.freeze({status:'LOCAL_RESULT_MATCHED',
+  code:'POSTCHECK_ORIGINAL_LEDGER_VERIFIED',postSourceVerified:true,
+  actualExecutionSha:controllerSha});
+}
+
+export function summarizeMaintenancePublicPostcheckLedger(input={}){
+ const local=summarizeMaintenanceOriginalPostcheckLedger(input);
+ if(local.status!=='LOCAL_RESULT_MATCHED')return local;
+ const {publicReport,ledger,runId,attempt,seat,operation,controllerSha}=input;
+ const request=JSON.parse(input.issueBody),report=ledger.report;
+ const jobId=`run-${runId}-${attempt}-seat-${seat}`;
+ const unknown=()=>Object.freeze({status:'LOCAL_RESULT_UNVERIFIED',
+  code:'POSTCHECK_PUBLIC_LOCAL_PROVENANCE_UNVERIFIED',postSourceVerified:false});
  // The published view is intentionally only status/source SHA + Job ID. Any
  // extra/source/inventory field is not a valid public projected receipt.
  const keys=['schema','jobId','requestId','operation','seat','status','code',
@@ -1373,6 +1386,40 @@ export function summarizeMaintenancePublicPostcheckLedger({
  return Object.freeze({status:'LOCAL_RESULT_MATCHED',
   code:'POSTCHECK_PUBLIC_LEDGER_AND_SAFE_RECEIPT_VERIFIED',
   postSourceVerified:true,actualExecutionSha:controllerSha});
+}
+
+// A durable original ledger may identify one completed authenticated Public A
+// execution even when its report transport is delayed or another delivery ran.
+// This is postcheck evidence only; the caller must still verify live B protection.
+export function verifyMaintenanceOriginalPostcheck({ledger,issue,run,jobs,
+ requestId,issueNumber,operation,sourceBranch,sourceSha,controllerSha}={}){
+ const reject=code=>Object.freeze({status:'LOCAL_RESULT_UNVERIFIED',code,postSourceVerified:false});
+ const id=/^run-([0-9]{1,20})-([0-9]{1,3})-seat-([1-6])$/.exec(ledger?.report?.jobId??'');
+ if(!id)return reject('POSTCHECK_ORIGINAL_JOB_ID_UNVERIFIED');
+ const runId=Number(id[1]),attempt=Number(id[2]),seat=Number(id[3]);
+ const proof=summarizeMaintenanceOriginalPostcheckLedger({ledger,issueBody:issue?.body,
+  requestId,issueNumber,runId,attempt,seat,operation,sourceBranch,sourceSha,controllerSha});
+ if(proof.status!=='LOCAL_RESULT_MATCHED')return proof;
+ if(issue?.user?.id!==327938088||issue.pull_request!=null||
+  run?.id!==runId||run.run_attempt!==attempt||attempt!==1||
+  run.path!=='.github/workflows/pc-job.yml'||run.head_branch!=='main'||
+  run.repository?.id!==1442936296||run.head_repository?.id!==1442936296||
+  run.actor?.id!==327938088||run.actor?.login!=='ansqhd5774-Choi')
+  return reject('POSTCHECK_ORIGINAL_RUN_UNVERIFIED');
+ const link=classifyMaintenancePostcheckLink({requestId,issueNumber,operation,
+  sourceBranch,sourceSha,issue,runs:[run],jobs});
+ if(link.state!=='UPLOAD_MISSING')return reject(link.code);
+ const matched=jobs.filter(j=>j.id===link.jobId&&j.run_id===runId);
+ const job=matched.length===1?matched[0]:null;
+ if(!job||job.name!=='public-approved-a'||job.runner_name!==`zgmini-pc-0${seat}`||
+  job.status!=='completed'||!Number.isSafeInteger(job.id)||job.id<1)
+  return reject('POSTCHECK_ORIGINAL_JOB_UNVERIFIED');
+ for(const name of ['Verify pinned installed Public A Controller before all host actions','Execute fixed host allowlist entry']){
+  const steps=job.steps?.filter(s=>s.name===name);
+  if(steps?.length!==1||steps[0].status!=='completed'||steps[0].conclusion!=='success')
+   return reject('POSTCHECK_ORIGINAL_ENTRY_UNVERIFIED');
+ }
+ return Object.freeze({...proof,runId,jobId:job.id,seat,attempt});
 }
 
 // A missing Issue comment is not proof of an installation failure. Select
