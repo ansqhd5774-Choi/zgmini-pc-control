@@ -22,6 +22,7 @@ import {inspectReceiptCOperatorServiceReadonly,inspectReceiptCFixedPathsReadonly
 import {inspectProviderActivity} from '../controller/provider-activity-runtime-readonly.mjs';
 import {inspectHttp32TwoHostCheckpoints} from '../controller/http32-two-host-checkpoints-readonly.mjs';
 import {inspectSidecarSourceGate} from '../controller/fear-greed-archive-readonly.mjs';
+import {inspectCnnCurrentPointReadback} from '../controller/cnn-public-d1-api-readback-readonly.mjs';
 import {inspectCnnGitPredicatesReadonly} from '../controller/cnn-sidecar-git-predicates-readonly.mjs';
 import {inspectSidecarBManifestPreimageReadonly,inspectSidecarBResourceFlagsReadonly,inspectSidecarBCoreReadinessReadonly} from '../sidecar-b/operating-probe.mjs';
 import {maintenanceLockStatus} from './maintenance-lock.mjs';
@@ -811,6 +812,7 @@ export function authenticateProcess(event,env,role){
   const is5187Receipt=withW05&&raw.probe==='independent-5187-receipt-readonly';
   const is5188Receipt=withW05&&raw.probe==='independent-5188-receipt-readonly';
    const isW06FixedReceipt=withW05&&raw.probe==='w06-fixed-receipt-readonly';
+   const isW06CurrentPoint=withW05&&raw.probe==='w06-current-point-readonly';
   const is5189Receipt=withW05&&raw.probe==='independent-5189-receipt-readonly';
   const isMarketTask=withW05&&raw.probe==='marketparquet-task-source-readonly';
   const isHttp32=withW05&&raw.probe==='http32-two-host-checkpoints-readonly';
@@ -859,7 +861,7 @@ export function authenticateProcess(event,env,role){
  const isCiActivation=withW05&&raw.probe===CI_CONTROLLER_B_ACTIVATION_PROBE;
  const isCiNativeLocal=withW05&&raw.probe===CI_NATIVE_PUBLISHER_LOCAL_PROBE;
  const isCiPolicyCas=withW05&&raw.probe===CI_CONTROLLER_B_POLICY_CAS_PROBE;
- const allowedOperatingProbe=isRecoverySnapshot||isCiReceiver||isBacklog||isHttpProvider||is5186Receipt||is5187Receipt||is5188Receipt||is5189Receipt||isW06FixedReceipt||isMarketTask||isHttp32||isW03Private||isFullMaintenance||isOperator||is2960||is3409||isEr1Postcheck||is3516||is4938||is5259||is4834||
+ const allowedOperatingProbe=isRecoverySnapshot||isCiReceiver||isBacklog||isHttpProvider||is5186Receipt||is5187Receipt||is5188Receipt||is5189Receipt||isW06FixedReceipt||isW06CurrentPoint||isMarketTask||isHttp32||isW03Private||isFullMaintenance||isOperator||is2960||is3409||isEr1Postcheck||is3516||is4938||is5259||is4834||
   isD05Writer||isD05PrivateReceipt||isD05Theme||isD05Registration||is3160||isW052821Recovery||
   isCnnStaticGuard||isCnnGitPredicates||isCnnBPins||isCnnBResources||
   isCnnBCore||isW06Task||isR3Watchdog||isR3Wmi||isOrphanSeatMap||isOrphanConsoleCohort||isOrphanOwnerCas||isOrphanSelfNonce||isOrphanSixBirth||isOrphanSixBinary||isMaintenanceReceiver||isR4Runtime||isR5Runtime||isR6Runtime||isS6Preimage||isS6NextPreimage||isS6Predrain||isS6Journal||isS6CurrentJournal||isS6ReceiverLedger||isR4GuardianOrigin||isCiPolicyCas;
@@ -889,6 +891,7 @@ export function authenticateProcess(event,env,role){
   ...(is5187Receipt?{independent5187ReceiptReadonly:true}:{}),
   ...(is5188Receipt?{independent5188ReceiptReadonly:true}:{}),
    ...(isW06FixedReceipt?{w06FixedReceiptReadonly:true}:{}),
+   ...(isW06CurrentPoint?{w06CurrentPointReadonly:true}:{}),
   ...(is5189Receipt?{independent5189ReceiptReadonly:true}:{}),
   ...(isMarketTask?{marketTaskReadonly:true}:{}),
   ...(isOperator?{w05OperatorTopology:true}:{}),
@@ -3898,6 +3901,10 @@ export function collect(role,ctx,env=process.env){
   const c1501Backlog=inspect1501BacklogReadonly();
   return {...base,status:c1501Backlog.status==='STATE_UNKNOWN'?'PARTIAL':'PASS',code:c1501Backlog.code,c1501Backlog};
  }
+ if(ctx.w06CurrentPointReadonly===true){
+  return inspectCnnCurrentPointReadback(CNN_SIDECAR_DATA_ROOT).then(observed=>
+   ({...base,status:observed.status,code:observed.code,w06CurrentPoint:observed}));
+ }
  if(ctx.w06FixedReceiptReadonly===true){
   const observed=inspectW06FixedReceiptsReadonly();
   return {...base,status:observed.status,code:observed.code,w06FixedReceipt:observed};
@@ -4175,6 +4182,7 @@ export function toText(r){
   'otherSubgroupCoverage='+(r.snapshot?.otherSubgroupCoverage??'UNAVAILABLE'),
   'maintenanceStatus='+(r.maintenance?.status??'NOT_APPLICABLE'),
   ...(r.w06FixedReceipt?['w06FixedReceipt='+JSON.stringify(r.w06FixedReceipt)]:[]),
+  ...(r.w06CurrentPoint?['w06CurrentPoint='+JSON.stringify(r.w06CurrentPoint)]:[]),
   ...(r.s6PredrainInputs?[
    's6PredrainLeaseCount='+(r.s6PredrainInputs.relatedLeaseCount??'UNKNOWN'),
    's6PredrainPendingWorkCount='+(r.s6PredrainInputs.pendingWorkCount??'UNKNOWN'),
