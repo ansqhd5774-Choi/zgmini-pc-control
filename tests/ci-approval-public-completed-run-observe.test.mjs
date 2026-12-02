@@ -619,3 +619,72 @@ test('verified source identity survives later missing evidence and read failures
  assert.equal(success.state,'OBSERVED_ONLY');assert.equal(success.sourceRun,undefined);
  assert.equal(success.runId,run.id);assert.equal(success.canExecute,false);
 });
+
+// #5391: use the real ordering/identity shape seen in #5361 (the failed
+// observer's original webhook is unavailable). All API ports here are fixtures.
+function supersededFixture(){
+ const e=event(),run=structuredClone(e.workflow_run);
+ run.id=46908806928;run.head_sha='a5b581cd4fd965352becb4c870b36bf3e4739060';
+ run.head_branch='codex/w06-reader-install-manifest-20261202';
+ run.created_at='2026-12-02T14:57:58Z';e.workflow_run=structuredClone(run);
+ const pr=pullRequests(e)[0];pr.number=5361;pr.state='closed';
+ pr.merged_at='2026-12-02T15:03:26Z';pr.merge_commit_sha='1571812bcd22eea560421dc396671466ed8e089f';
+ pr.head.sha='96ebc09fbc49af170e7641c75dd8aa1a341ba04a';pr.base.sha='f7ecfc76521d806fb462ca9e72e5295081f8fefb';
+ const replacement={...run,id:46908998812,head_sha:pr.head.sha,created_at:'2026-12-02T14:58:56Z'};
+ const successorEvent={workflow_run:replacement};
+ const association=structuredClone(pr);
+ const ancestry={status:'ahead',base_commit:{sha:run.head_sha},merge_base_commit:{sha:run.head_sha},behind_by:0,ahead_by:1,total_commits:1,commits:[{sha:replacement.head_sha}]};
+ const listing={total_count:1,workflow_runs:[structuredClone(replacement)]};
+ const j=jobs(successorEvent),a=artifact(successorEvent);j.jobs[0].id=143558964781;a.artifacts[0].id=15619355447;
+ const calls=[];
+ const ports={event:e,env:env(),getRun:async id=>{calls.push('run:'+id);return id===run.id?run:replacement;},
+  getPullRequests:async()=>[pr],getAssociatedPullRequests:async()=>[association],
+  getCompare:async(old,head)=>{calls.push('compare');assert.equal(old,run.head_sha);assert.equal(head,pr.head.sha);return ancestry;},
+  getSuccessorRuns:async head=>{calls.push('successors');assert.equal(head,pr.head.sha);return listing;},
+  getJobs:async(id,attempt)=>{calls.push('jobs:'+id);assert.equal(id,replacement.id);assert.equal(attempt,replacement.run_attempt);return j;},
+  getWorkflow:async(path,sha)=>{assert.equal(path,INTAKE_PATH);assert.ok([pr.head.sha,pr.base.sha].includes(sha));return intakeWorkflow();},
+  getArtifacts:async id=>{assert.equal(id,replacement.id);return a;}};
+ return {ports,run,pr,association,ancestry,listing,replacement,j,a,calls};
+}
+test('merged PR supersession is a distinct non-authoritative disposition, not historical PASS',async()=>{
+ const x=supersededFixture(),out=await observePublicSourceCompletion(x.ports);
+ assert.equal(out.state,'SUPERSEDED_UNOBSERVED');
+ assert.equal(out.code,'PUBLIC_INTAKE_REGRESSION_SUPERSEDED_UNOBSERVED');
+ assert.equal(out.historicalEvidenceVerified,false);assert.equal(out.sourceRun.runId,x.run.id);
+ assert.equal(out.sourceRun.headSha,x.run.head_sha);
+ assert.deepEqual(out.replacementRun,{runId:x.replacement.id,attempt:1,headSha:x.replacement.head_sha,regressionJobId:143558964781,artifactId:15619355447});
+ assert.equal(out.artifactId,undefined);assert.equal(out.baseSha,undefined);assert.equal(out.runId,undefined);
+ assert.deepEqual(x.calls,['run:'+x.run.id,'compare','successors','run:'+x.replacement.id,'jobs:'+x.replacement.id]);
+ for(const k of ['canExecute','canPublish','approvalVerified','selfHostedAuthorized','controllerBAuthorized'])assert.equal(out[k],false);
+ for(const k of ['operationalWrites','providerCalls','d1Writes'])assert.equal(out[k],0);
+});
+for(const [name,mutate] of [
+ ['open PR',x=>{x.pr.state='open';x.association.state='open';}],
+ ['unmerged PR',x=>{x.pr.merged_at=null;x.association.merged_at=null;}],
+ ['wrong association',x=>{x.association.number++;}],
+ ['foreign repository',x=>{x.association.head.repo.id++;}],
+ ['diverged ancestry',x=>{x.ancestry.status='diverged';x.ancestry.behind_by=1;}],
+ ['truncated ancestry',x=>{x.ancestry.commits=[];}],
+ ['missing successor',x=>{x.listing.total_count=0;x.listing.workflow_runs=[];}],
+ ['incomplete successor listing',x=>{x.listing.total_count=2;}],
+ ['old successor creation',x=>{x.listing.workflow_runs[0].created_at=x.run.created_at;}],
+ ['successor attempt drift',x=>{x.replacement.run_attempt++;}],
+ ['successor HEAD drift',x=>{x.replacement.head_sha='f'.repeat(40);}],
+ ['successor job failure',x=>{x.j.jobs[0].conclusion='failure';}],
+ ['successor required step skipped',x=>{x.j.jobs[0].steps[3].conclusion='skipped';}],
+ ['successor artifact expired',x=>{x.a.artifacts[0].expired=true;}],
+ ['successor workflow drift',x=>{x.ports.getWorkflow=async()=>({...intakeWorkflow(),sha:'f'.repeat(40)});}],
+ ['optional read fails',x=>{x.ports.getCompare=async()=>{throw Error('offline');};}],
+ ['optional port absent',x=>{delete x.ports.getSuccessorRuns;}]
+])test('supersession keeps missing historical evidence on '+name,async()=>{
+ const x=supersededFixture();mutate(x);const out=await observePublicSourceCompletion(x.ports);
+ assert.equal(out.state,'EVIDENCE_MISSING');assert.equal(out.code,'PUBLIC_INTAKE_REGRESSION_PR_BINDING_UNVERIFIED');
+ assert.equal(out.sourceRun.runId,x.run.id);assert.equal(out.replacementRun,undefined);
+ assert.equal(out.canExecute,false);assert.equal(out.canPublish,false);assert.equal(out.operationalWrites,0);
+});
+test('ordinary exact HEAD observation does not perform supersession reads',async()=>{
+ const e=event();let reads=0;
+ const out=await observePublicSourceCompletion({event:e,env:env(),...proof(e),getRun:async()=>e.workflow_run,
+  getCompare:async()=>{reads++;throw Error('unnecessary');},getSuccessorRuns:async()=>{reads++;throw Error('unnecessary');}});
+ assert.equal(out.state,'OBSERVED_ONLY');assert.equal(reads,0);
+});
