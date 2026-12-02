@@ -68,18 +68,35 @@ function diagnoseIntakeJobRead(data,runId){
  const job=rows[0];
  if(total!==1||job?.name!=='regression'||!isId(job.id)||job.run_id!==runId||job.status!=='completed'||job.conclusion!=='success'||!Array.isArray(job.steps))
   return {...diagnostic,reason:'JOB_CONTRACT_INVALID'};
- for(const name of REQUIRED_STEPS){
+ // A completed successful run can be returned before every step's
+ // status/conclusion has converged. Only an exact, nonterminal step
+ // with no conclusion is eligible for another read. Explicit negative
+ // conclusions, duplicate steps and unknown status values stay invalid.
+ let pending=null;
+ const statusValues=['queued','in_progress','pending','waiting','requested','completed'];
+ const conclusionValues=['success','failure','cancelled','skipped','neutral','timed_out','action_required','stale','startup_failure'];
+ for(const [index,name] of REQUIRED_STEPS.entries()){
   const matching=job.steps.filter(step=>step?.name===name);
-  if(matching.length>1||(matching.length===1&&(matching[0].status!=='completed'||matching[0].conclusion!=='success')))
-   return {...diagnostic,reason:'REQUIRED_STEP_INVALID'};
-  diagnostic.verifiedRequiredSteps+=matching.length;
+  if(matching.length>1)return {...diagnostic,reason:'REQUIRED_STEP_INVALID',stepOrdinal:index+1,stepProblem:'DUPLICATE'};
+  if(matching.length===0)continue;
+  const step=matching[0];
+  if(step.status==='completed'&&step.conclusion==='success'){
+   diagnostic.verifiedRequiredSteps++;continue;
+  }
+  const detail={stepOrdinal:index+1,stepStatus:statusValues.includes(step.status)?step.status:null,
+   stepConclusion:conclusionValues.includes(step.conclusion)?step.conclusion:null};
+  if(statusValues.includes(step.status)&&(step.conclusion===null||step.conclusion===undefined)){
+   pending??=detail;continue;
+  }
+  return {...diagnostic,reason:'REQUIRED_STEP_INVALID',...detail};
  }
+ if(pending)return {...diagnostic,reason:'REQUIRED_STEP_STATUS_INCOMPLETE',...pending};
  return {...diagnostic,reason:diagnostic.verifiedRequiredSteps===REQUIRED_STEPS.length?'MATCH':'REQUIRED_STEPS_INCOMPLETE'};
 }
 async function readIntakeJobs(getJobs,id,attempt){
  let jobs=await getJobs(id,attempt),reads=1;
  const first=diagnoseIntakeJobRead(jobs,id);
- if(['INVENTORY_INCOMPLETE','REQUIRED_STEPS_INCOMPLETE'].includes(first.reason)){
+ if(['INVENTORY_INCOMPLETE','REQUIRED_STEPS_INCOMPLETE','REQUIRED_STEP_STATUS_INCOMPLETE'].includes(first.reason)){
   jobs=await getJobs(id,attempt);reads=2;
  }
  return {jobs,diagnostic:{...diagnoseIntakeJobRead(jobs,id),reads}};
