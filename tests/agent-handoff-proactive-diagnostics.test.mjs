@@ -6,7 +6,7 @@ import {
   assertSameRun,buildDiagnosis
 } from '../agent-handoff/proactive-diagnostics.mjs';
 import {
-  scanLatest,validateScoutEvent,lookbackQuery,readLegacyProactiveArchive,githubRequestPhase,github403Signal,readBoundedLogEvidence,REPO,OWNER
+  scanLatest,createRunInventory,diagnosticWindows,validateScoutEvent,lookbackQuery,readLegacyProactiveArchive,githubRequestPhase,github403Signal,readBoundedLogEvidence,REPO,OWNER
 } from '../agent-handoff/proactive-diagnostics-runner.mjs';
 const now=Date.parse('2026-11-16T13:00:00Z');
 const recent='2026-11-16T12:00:00Z',old='2026-08-16T12:00:00Z';
@@ -501,4 +501,67 @@ test('Public Proactive Diagnostics admission requires exact Owner issue provenan
  assert.doesNotThrow(()=>validateScoutEvent(event,env));
  assert.throws(()=>validateScoutEvent({...event,repository:{...event.repository,id:1}},env),/SCOPE_STOP/);
  assert.throws(()=>validateScoutEvent(event,{...env,GITHUB_ACTOR:'attacker'}),/FALLBACK_ISSUE_STOP/);
+});
+
+function windowRows(count,{start=Date.parse(recent)/1000-count,conclusion='failure'}={}){
+ return Array.from({length:count},(_,i)=>run(80000+i,new Date((start+i)*1000).toISOString(),{conclusion}));
+}
+function windowPort(rows,onRead){
+ return async(status,lo,hi,page)=>{
+  const matches=rows.filter(r=>r.conclusion===status&&Date.parse(r.created_at)/1000>=lo&&Date.parse(r.created_at)/1000<=hi)
+   .sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at)||b.id-a.id);
+  const data={total_count:matches.length,workflow_runs:structuredClone(matches.slice((page-1)*100,page*100))};
+  return onRead?onRead(data,status,lo,hi,page):data;
+ };
+}
+const inventoryBounds={lo:Date.parse(recent)/1000-20000,hi:Date.parse(recent)/1000};
+for(const n of [0,400,999,1000,1460,1570,2500,10000])test('#5479 complete bounded windows '+n,async()=>{
+ const rows=windowRows(n),inventory=createRunInventory(windowPort(rows),now,{maxRequests:1000,windows:[inventoryBounds]});
+ const ids=[];for(let batch;batch=await inventory.next();){ids.push(...batch.runs.map(r=>r.id));inventory.ack();}
+ assert.equal(ids.length,n);assert.equal(new Set(ids).size,n);assert.equal(inventory.progress().state,'COMPLETE');
+});
+test('#5479 existing report cap processes 1570 inventory and leaves explicit pending work',async()=>{
+ const rows=windowRows(1570),io=ioFor(rows);
+ io.openInventory=at=>createRunInventory(windowPort(rows),at,{windows:[inventoryBounds]});
+ const a=await scanLatest(io,now);assert.equal(a.newReports,3);assert.equal(a.inventoryProgress.state,'PARTIAL');
+ assert.ok(a.inventoryProgress.pending.length>0);assert.equal(io.posted.length,3);
+ const b=await scanLatest(io,now);assert.equal(b.newReports,3);assert.equal(io.posted.length,6);
+ assert.equal(new Set([...a.observed,...b.observed].map(x=>x.runId)).size,6);
+});
+test('#5479 saturated single second does not suppress other status or older window',async()=>{
+ const second=Date.parse(recent)/1000-1;
+ const rows=windowRows(1200).map(r=>({...r,created_at:new Date(second*1000).toISOString()}));
+ rows.push(run(90001,new Date(second*1000).toISOString(),{conclusion:'timed_out'}),run(90002,new Date((second-1)*1000).toISOString()));
+ const inventory=createRunInventory(windowPort(rows),now,{windows:[{lo:second-1,hi:second}]});
+ const out=[];for(let batch;batch=await inventory.next();){out.push(...batch.runs.map(r=>r.id));inventory.ack();}
+ assert.deepEqual(out,[90001,90002]);assert.equal(inventory.progress().state,'PARTIAL');
+ assert.ok(inventory.progress().gaps.some(g=>g.status==='failure'&&g.code==='RUN_WINDOW_MINIMUM_SATURATED'));
+});
+test('#5479 unstable page isolated, independent status remains eligible',async()=>{
+ const rows=windowRows(101);rows.push(run(91000,recent,{conclusion:'timed_out'}));
+ const inv=createRunInventory(windowPort(rows,(data,status,lo,hi,page)=>status==='failure'&&page===2?{...data,total_count:102}:data),now,{windows:[inventoryBounds]});
+ const batch=await inv.next();assert.deepEqual(batch.runs.map(r=>r.id),[91000]);inv.ack();
+ assert.equal(inv.progress().gaps[0].code,'RUN_WINDOW_PAGE_DRIFT');
+});
+test('#5479 inventory read budget preserves unacknowledged ranges',async()=>{
+ const rows=windowRows(1570),inv=createRunInventory(windowPort(rows),now,{maxRequests:1,windows:[inventoryBounds]});
+ assert.equal(await inv.next(),null);assert.equal(inv.progress().state,'PARTIAL');assert.equal(inv.progress().requests,1);
+ assert.equal(inv.progress().pending.length,2);
+});
+test('#5479 shared authorization failure is not a partial-success disposition',async()=>{
+ const inv=createRunInventory(async()=>{throw Error('PROACTIVE_DIAG_RUNNER_GITHUB_HTTP_403_RUN_INVENTORY_CAUSE_UNVERIFIED');},now,{windows:[inventoryBounds]});
+ await assert.rejects(()=>inv.next(),/GITHUB_HTTP_403/);
+});
+test('#5479 prewrite identity drift only isolates the affected run',async()=>{
+ const rows=[run(210),run(211)],io=ioFor(rows),read=io.getRun;let n=0;
+ io.getRun=async id=>id===211&&++n===2?run(211,recent,{head_sha:'f'.repeat(40)}):read(id);
+ const result=await scanLatest(io,now);assert.deepEqual(result.observed.map(x=>x.runId),[210]);
+ assert.equal(result.unverified,1);assert.equal(result.unverifiedRuns[0].runId,211);
+});
+test('#5479 rolling ranges partition exact window and older rotation is deterministic',()=>{
+ const windows=diagnosticWindows(now),sorted=[...windows].sort((a,b)=>a.lo-b.lo);
+ assert.equal(sorted[0].lo,Math.ceil((now-7*86400000)/1000));assert.equal(sorted.at(-1).hi,Math.floor(now/1000));
+ for(let i=1;i<sorted.length;i++)assert.equal(sorted[i-1].hi+1,sorted[i].lo);
+ const slots=Array.from({length:4},(_,i)=>now+i*900000);
+ assert.ok(slots.some(t=>diagnosticWindows(t)[0].hi<Math.floor(t/1000)));
 });
