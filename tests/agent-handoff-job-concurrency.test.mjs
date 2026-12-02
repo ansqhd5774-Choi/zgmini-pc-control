@@ -388,7 +388,8 @@ test('PR evidence scope only skips proven report or independent fixture edits',a
  assert.equal(await resolveHandoffScope({event,checkoutHead:head,compare:async()=>{throw Error('offline');}}),'FULL_EXISTING');
  const yaml=read('agent-handoff-pr-evidence.yml');
  assert.match(yaml,/id: handoff-scope\s*\n\s*continue-on-error: true/);
- assert.equal((yaml.match(/if: steps\.handoff-scope\.outcome != 'success' \|\| \(steps\.handoff-scope\.outputs\.mode != 'NOT_APPLICABLE' && steps\.handoff-scope\.outputs\.mode != 'INDEPENDENT_TEST_ONLY'\)/g)||[]).length,2);
+ assert.equal((yaml.match(/if: steps\.handoff-scope\.outcome != 'success' \|\| \(steps\.handoff-scope\.outputs\.mode != 'NOT_APPLICABLE' && steps\.handoff-scope\.outputs\.mode != 'INDEPENDENT_TEST_ONLY'\)/g)||[]).length,1);
+ assert.ok(yaml.includes("if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.node.outcome == 'success' && (steps.handoff-scope.outcome != 'success' || (steps.handoff-scope.outputs.mode != 'NOT_APPLICABLE' && steps.handoff-scope.outputs.mode != 'INDEPENDENT_TEST_ONLY')) }}"));
  assert.match(yaml,/NOT_APPLICABLE - only reviewed historical report files changed; no handoff tests executed/);
  assert.match(yaml,/INDEPENDENT_TEST_ONLY - maintenance preflight fixture is covered by its existing source CI; no handoff tests executed/);
  assert.doesNotMatch(yaml,/paths-ignore:|^\s+paths:/m);

@@ -83,7 +83,7 @@ test('tracked workflows and intake permission are fixed, without schedule or PC 
  const retired=['C996 R5 Readonly Source Checks','ZGMINI PC Secret Scan','ZGMINI Controller Maintenance Source Tests'];
  const active=WORKFLOWS.filter(name=>!retired.includes(name));
  const subscriptions=[...yml.matchAll(/^      - '([^']+)'\s*$/gm)].map(match=>match[1]);
- assert.equal(active.length,12);
+ assert.equal(active.length,13);
  assert.deepEqual(subscriptions,active);
  for(const name of retired){assert.ok(WORKFLOWS.includes(name));assert.ok(!subscriptions.includes(name));}
  assert.match(yml,/workflow_run:/);
@@ -621,4 +621,12 @@ test('CI failure intake Node24 Actions preserve authenticated read-main issue wr
   'actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020',
   'self-hosted','ref: ${{ github.event.workflow_run.head_sha }}'
  ])assert.ok(!yml.includes(forbidden),'intake contract violation: '+forbidden);
+});
+
+test('Intake focused regression failure reaches existing authenticated issue intake',async()=>{
+ const e=publicEvent({name:'Intake focused regression',workflow_id:434245006,path:'.github/workflows/intake-focused-regression.yml'});
+ const f=fixture({workflowName:e.workflow_run.name});
+ assert.deepEqual(await triage({event:e,request:async(resource,options)=>resource==='actions/runs/123456/attempts/1'?structuredClone(e.workflow_run):f.request(resource,options)}),{state:'CREATED',issue:6200});
+ const posted=f.calls.find(x=>x.resource==='issues'&&x.method==='POST');
+ assert.match(posted.body.body,/Intake focused regression/);
 });
