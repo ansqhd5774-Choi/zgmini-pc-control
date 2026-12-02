@@ -14,6 +14,16 @@ import {execFileSync} from 'node:child_process';
 import {inspect,inspectPreHandoff,identifyWindowsReceiver,inspectAcl,resolveBackupPath,requireApprovedInstallIdentity} from '../tools/maintenance-preflight-readonly.mjs';
 import {nextRuntimeFiles} from '../tools/handoff-maintenance.mjs';
 const hash=b=>createHash('sha256').update(b).digest('hex');
+// Reuse only immutable historical source bytes within this test process.
+// Every fixture still writes independent files and hashes its own byte copy.
+const historicalFixtureBytes=new Map();
+function readHistoricalFixtureBytes(rel){
+ if(!historicalFixtureBytes.has(rel)){
+  historicalFixtureBytes.set(rel,execFileSync('git',['show','f54118651c7e404e87261379c28de5294edc2b46:'+rel],
+   {cwd:new URL('../',import.meta.url),windowsHide:true,maxBuffer:2_000_000}));
+ }
+ return Buffer.from(historicalFixtureBytes.get(rel));
+}
 function fixture(fn){
  const root=fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()),'maintenance-preflight-'));
  try{
@@ -22,8 +32,7 @@ function fixture(fn){
   const p=path.join(root,rel);fs.mkdirSync(path.dirname(p),{recursive:true});
   // This policy-only fixture preserves the approved f541 runtime bytes.
   // Its synthetic generation is not evidence that future Main was installed.
-  const bytes=execFileSync('git',['show','f54118651c7e404e87261379c28de5294edc2b46:'+rel],
-   {cwd:new URL('../',import.meta.url),windowsHide:true,maxBuffer:2_000_000});
+  const bytes=readHistoricalFixtureBytes(rel);
   fs.writeFileSync(p,bytes);files[rel]=hash(bytes);
  }
  fs.writeFileSync(path.join(root,'startup.vbs'),'startup.vbs');
