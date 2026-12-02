@@ -45,3 +45,10 @@
 - C: #5417/#5420 기존 독립 suite 실패 격리 및 성공 artifact 조건 유지. 새 자연 실패 전달 실증은 미확인. 별도 PC Failure Intake 후속 selector 실패 Run 46980225501은 #5450으로 분리; 원본 이벤트 payload 미확보, 고정/동적 run-name 코드 불일치 확인. 전역 차단 아님.
 - 전체 전이 의존성 완전성 및 22개 설계 시나리오 전부의 신규 실증은 미완료. 입증되지 않은 신규 scope 제외 금지; 기존 FULL 보수 경로 유지. 일반화 전체 완료로 주장하지 않는다. 신규 Runner/예약/승인/운영 PC 변경 없음.
 - 기존 #5389 원장과 장기 브랜치 변경 보존. 이번 커밋은 원장 기록만 의미한다.
+
+### #5435 최종 종료 판정 — 2026-12-03 KST
+- #5471 Main `61a5815be5ee39775f8fdfa6ff6e4050b36a3c4b`, exact HEAD `66a2e3687fc574ab2ff699b7df09f350f07424d1`, Main blob `a50732023e7e6719c5db32e77cd0d8cee8129b83` 일치. 관련 CI 4/4 SUCCESS (46988691507, 46988691579, 46988691522, 46988691500). 실제 집중 시험 826→817, 중복 9건 제거, 독립 승인 증거 214/214 PASS. Intake 전체 1333개 중 1328 PASS/5 기존 SKIP/0 FAIL. 독립 Maintenance 시험 증가 3건은 이 개선의 효과로 계산하지 않는다. Workflow YAML/승인 계약 변경 없음.
+- 최종 판정: 승인된 실익 있는 소스 개선 3/3 병합 및 readback 완료. A: 기존 안전 범위 확대 및 실제 중복/성능 개선 완료. B: 실제 OBSERVED_ONLY 3건, 기존 증거 계약 계승. C: 기존 독립 후속 suite와 실패 접수 계약 확인, 원래 실패 Run 46971663019에서 후속 suite 시작 확인. 별도 #5450은 범위 제외.
+- 기존 실제 코드 fixture 대조: `tests/agent-handoff-job-concurrency.test.mjs` L440–510 (추가/삭제/rename, 빈 diff, 불완전 비교, API 오류, companion 변경, HEAD 불일치, fallback), `tests/public-migration-job-inventory.test.mjs` L906–1003 (literal/dynamic Action ref, 독립 오류 분리, 신규 workflow, 공통 계약, 재사용 workflow 전이 및 순환, merge-ref), `tests/source-ci-contract.test.mjs` (정확한 HEAD/attempt/검사/해시, 변조 및 재사용), `tests/ci-approval-public-completed-run-observe.test.mjs` (후보 권한 분리, supersession, API/필수 증거, 독립 suite와 성공 artifact), `tests/ci-failure-issue.test.mjs` (정확 실패, 중복 방지, 취소, 원본 증거 보존). 기존 CI 결과 재사용, 별도 반복 실행 없음.
+- 한계: 22개 설계 시나리오 각각의 별도 신규 실증과 전체 동적/전이 시험 의존성 완전성은 미입증. 범용 자동 시험 제외는 도입하지 않고 확인되지 않은 의존성은 기존 관련 전체 suite 유지. 공유 자원 실제 충돌 및 신규 자연 실패 전달은 본 소스 개선에서 별도 운영 실증하지 않음. 이를 PASS로 표시하지 않는다. 승인된 최소 개선 범위 종료로 판단하며 전체 자동 범위화 완료를 주장하지 않는다. 새 Gate/Runner/예약/PC 변경 없음.
+- 최종 근거: #5435 댓글 7361237200 및 위 원장. 종료 이후 동일 증거 반복 확인 금지; 새로운 직접 관련 장애만 별도 처리.
