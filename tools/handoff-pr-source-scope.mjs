@@ -19,7 +19,7 @@ const FULL='FULL_EXISTING', NA='NOT_APPLICABLE', INDEPENDENT='INDEPENDENT_TEST_O
 
 // Exact, bounded immutable comparison. Do not infer safety from extensions,
 // missing files, divergent history, truncated listings, additions or renames.
-export function handoffScope(comparison,base,head){
+export function handoffScope(comparison,base,head,independentCoverage=false){
   if(!SHA.test(base??'')||!SHA.test(head??'')||base===head)return FULL;
   const c=comparison;
   if(c?.status!=='ahead'||c.base_commit?.sha!==base||
@@ -36,11 +36,11 @@ export function handoffScope(comparison,base,head){
        f.previous_filename!==undefined||names.has(f.filename))return FULL;
     names.add(f.filename);
   }
-  if(names.has(INDEPENDENT_TEST))return names.size===1?INDEPENDENT:FULL;
+  if(names.has(INDEPENDENT_TEST))return names.size===1&&independentCoverage===true?INDEPENDENT:FULL;
   return NA;
 }
 
-export async function resolveHandoffScope({event,checkoutHead,compare}={}){
+export async function resolveHandoffScope({event,checkoutHead,compare,independentCoverage=false}={}){
   try{
     const p=event?.pull_request;
     const base=p?.base?.sha,head=p?.head?.sha;
@@ -48,8 +48,26 @@ export async function resolveHandoffScope({event,checkoutHead,compare}={}){
        p?.base?.repo?.id!==REPO_ID||p?.head?.repo?.id!==REPO_ID||
        p.base.ref!=='main'||!SHA.test(base??'')||!SHA.test(head??'')||
        checkoutHead!==head||typeof compare!=='function')return FULL;
-    return handoffScope(await compare(base,head),base,head);
+    return handoffScope(await compare(base,head),base,head,independentCoverage);
   }catch{return FULL;}
+}
+
+// Coverage drift disables the optional optimization; it never fails a PR.
+export function hasIndependentCoverage(intake,windows){
+  return typeof intake==='string'&&typeof windows==='string'&&
+    /^  pull_request:\s*$/m.test(intake)&&
+    /name: Run maintenance preflight regression\s*\n\s*run: node --test tests\/maintenance-preflight-readonly\.test\.mjs\s*$/m.test(intake)&&
+    /^  pull_request:\s*\n\s*paths:\s*$/m.test(windows)&&
+    /- 'tests\/maintenance-preflight-readonly\.test\.mjs'/.test(windows)&&
+    /name: Run maintenance preflight source regression on Windows\s*\n\s*run: node --test tests\/maintenance-preflight-readonly\.test\.mjs\s*$/m.test(windows);
+}
+function readIndependentCoverage(){
+  try{
+    return hasIndependentCoverage(
+      readFileSync(new URL('../.github/workflows/intake-focused-regression.yml',import.meta.url),'utf8'),
+      readFileSync(new URL('../.github/workflows/maintenance-preflight-windows-source.yml',import.meta.url),'utf8')
+    );
+  }catch{return false;}
 }
 
 async function main(){
@@ -59,7 +77,7 @@ async function main(){
     const checkoutHead=execFileSync('git',['rev-parse','HEAD'],{
       encoding:'utf8',timeout:3000,windowsHide:true
     }).trim();
-    mode=await resolveHandoffScope({event,checkoutHead,compare:async(base,head)=>{
+    mode=await resolveHandoffScope({event,checkoutHead,independentCoverage:readIndependentCoverage(),compare:async(base,head)=>{
       const response=await fetch('https://api.github.com/repos/'+REPO+
         '/compare/'+base+'...'+head+'?per_page=100',{
         headers:{Accept:'application/vnd.github+json',
