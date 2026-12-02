@@ -461,6 +461,98 @@ export async function createWatchdogRefreshSourceCheckout(prepared,{
  return verifyWatchdogRefreshCheckout(prepared,checkout);
 }
 
+// Stage only the exact manifest already authenticated at immutable Main.
+// The existing installer reads this fixed path. Never overwrite different
+// bytes or follow aliases, and never change the operating source checkout.
+export function stageWatchdogRefreshManifest(prepared,plan){
+ const deny=()=>{throw coded('WATCHDOG_REFRESH_MANIFEST_STAGE_INVALID');};
+ const a=prepared?.admitted,bytes=prepared?.manifestBytes,checkout=plan?.checkout,id=a?.requestId;
+ if(!/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(id??'')||
+    typeof checkout!=='string'||!path.isAbsolute(checkout)||
+    a.manifestPath!=='approvals/independent-cas-activations/'+id+'.json'||
+    plan.manifestPath!==a.manifestPath||plan.sourceSha!==a.sourceSha||
+    plan.mainSha!==prepared.mainSha||plan.binding?.requestId!==id||
+    plan.binding.sourceSha!==a.sourceSha||plan.binding.runnerName!==a.runnerName||
+    plan.script!==path.join(checkout,'tools/independent-cas-install.mjs')||
+    !Buffer.isBuffer(bytes)||bytes.length<1||bytes.length>131072||
+    sha256(bytes)!==a.manifestSha256)deny();
+ const checkDirectory=p=>{
+  const st=fs.lstatSync(p);if(!st.isDirectory()||st.isSymbolicLink())deny();
+ };
+ for(let p=checkout;;p=path.dirname(p)){
+  checkDirectory(p);if(path.dirname(p)===p)break;
+ }
+ let dir=checkout;
+ for(const part of ['approvals','independent-cas-activations']){
+  dir=path.join(dir,part);
+  try{fs.mkdirSync(dir);}catch(e){if(e.code!=='EEXIST')throw e;}
+  checkDirectory(dir);
+ }
+ const file=path.join(dir,id+'.json');
+ try{
+  const fd=fs.openSync(file,'wx',0o600);
+  try{fs.writeFileSync(fd,bytes);fs.fsyncSync(fd);}finally{fs.closeSync(fd);}
+ }catch(e){if(e.code!=='EEXIST')throw e;}
+ const before=fs.lstatSync(file);
+ if(!before.isFile()||before.isSymbolicLink()||before.nlink!==1||before.size!==bytes.length)deny();
+ if(!fs.readFileSync(file).equals(bytes))deny();
+ const after=fs.lstatSync(file);
+ if(after.isSymbolicLink()||after.nlink!==1||before.ino!==after.ino||
+    before.dev!==after.dev||before.mtimeMs!==after.mtimeMs||before.ctimeMs!==after.ctimeMs)deny();
+ return Object.freeze({file,manifestSha256:a.manifestSha256,executionAuthorized:false});
+}
+
+// The installer's own durable journal is the sole execution receipt. A
+// child exit code or stdout alone cannot establish success or permit replay.
+export function readWatchdogRefreshInstallResult(request,{
+ watchdogRoot='E:/ZGmini/automation/pc-watchdog',io=fs
+}={}){
+ const id=request?.requestId,source=request?.sourceSha;
+ if(!/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(id??'')||
+    !isSha(source)||!path.isAbsolute(watchdogRoot))throw coded('WATCHDOG_REFRESH_JOURNAL_INVALID');
+ const file=path.join(watchdogRoot,'independent-cas-install-'+id+'.json');
+ const result=(status,code,stage=null)=>Object.freeze({requestId:id,sourceSha:source,
+  status,code,stage,automaticRetryAllowed:false});
+ try{
+  for(let p=watchdogRoot;;p=path.dirname(p)){
+   const st=io.lstatSync(p);
+   if(!st.isDirectory()||st.isSymbolicLink())return result('UNKNOWN','WATCHDOG_REFRESH_JOURNAL_INVALID');
+   if(path.dirname(p)===p)break;
+  }
+ }catch{return result('UNKNOWN','WATCHDOG_REFRESH_JOURNAL_UNREADABLE');}
+ let st;
+ try{st=io.lstatSync(file);}catch(e){
+  return e.code==='ENOENT'?result('RUNNING','WATCHDOG_REFRESH_JOURNAL_NOT_OBSERVED'):
+   result('UNKNOWN','WATCHDOG_REFRESH_JOURNAL_UNREADABLE');
+ }
+ if(!st.isFile()||st.isSymbolicLink()||st.nlink!==1||st.size<1||st.size>16384)
+  return result('UNKNOWN','WATCHDOG_REFRESH_JOURNAL_INVALID');
+ let raw;
+ try{
+  const bytes=io.readFileSync(file),after=io.lstatSync(file);
+  if(!after.isFile()||after.isSymbolicLink()||after.nlink!==1||
+   st.ino!==after.ino||st.dev!==after.dev||st.size!==after.size||
+   st.mtimeMs!==after.mtimeMs||st.ctimeMs!==after.ctimeMs||bytes.length!==st.size)
+   return result('RUNNING','WATCHDOG_REFRESH_JOURNAL_READ_PENDING');
+  raw=JSON.parse(bytes.toString('utf8'));
+ }catch{return result('RUNNING','WATCHDOG_REFRESH_JOURNAL_READ_PENDING');}
+ if(raw?.requestId!==id)return result('UNKNOWN','WATCHDOG_REFRESH_JOURNAL_IDENTITY_MISMATCH');
+ if(raw.status==='RUNNING'){
+  if(raw.sourceSha!==undefined&&raw.sourceSha!==source)
+   return result('UNKNOWN','WATCHDOG_REFRESH_JOURNAL_IDENTITY_MISMATCH');
+  return result('RUNNING','WATCHDOG_REFRESH_INSTALL_RUNNING');
+ }
+ if(raw.schema!=='ZGMINI_INDEPENDENT_CAS_INSTALL_RESULT_V1'||raw.sourceSha!==source||
+    !Number.isFinite(Date.parse(raw.at))||typeof raw.stage!=='string'||
+    !/^[A-Z][A-Z0-9_]{0,79}$/.test(raw.stage)||safeCode(raw.code)!==raw.code)
+  return result('UNKNOWN','WATCHDOG_REFRESH_JOURNAL_IDENTITY_MISMATCH');
+ if(raw.status==='PASS'&&raw.code==='INDEPENDENT_CAS_INSTALLED_AND_GUARDIAN_ATTESTED'&&
+    raw.stage==='HEALTHY_AFTER_RELEASE')return result('SUCCEEDED',raw.code,raw.stage);
+ if(raw.status==='ROLLED_BACK')return result('FAILED',raw.code,raw.stage);
+ if(raw.status==='STATE_UNKNOWN')return result('UNKNOWN',raw.code,raw.stage);
+ return result('UNKNOWN','WATCHDOG_REFRESH_JOURNAL_TERMINAL_UNVERIFIED');
+}
+
 function commentMarker(id,revision=0){return `<!-- zgmini-pc-maintenance-result:${id}${revision?':continuation-1':''} -->`;}
 const receiptSuffix=entry=>entry?.continuation?.revision===1?'-continuation-1':'';
 // An exact Owner-approved continuation of a proven PRE_INSTALL rejection.

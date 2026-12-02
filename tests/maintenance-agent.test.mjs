@@ -2660,3 +2660,47 @@ test('Watchdog refresh verifies exact isolated checkout and full installer contr
  await assert.rejects(()=>verify(prepared,checkout,{gitRun,loadInstaller}),/ISOLATED_SOURCE_INVALID/);
  assert.equal(imports,1);
 });
+
+test('Watchdog refresh stages exact manifest without overwriting different bytes',async t=>{
+ const {stageWatchdogRefreshManifest:stage}=await import('../tools/maintenance-agent.mjs');
+ const checkout=fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()),'zgmini-refresh-manifest-'));
+ t.after(()=>fs.rmSync(checkout,{recursive:true,force:true}));
+ const requestId='12345678-1234-4123-8123-123456789abc',sourceSha='a'.repeat(40),
+  mainSha='b'.repeat(40),runnerName='zgmini-pc-04';
+ const manifestPath='approvals/independent-cas-activations/'+requestId+'.json';
+ const bytes=Buffer.from('{"fixture":true}\n'),manifestSha256=digest(bytes);
+ const prepared={mainSha,manifestBytes:bytes,admitted:{requestId,sourceSha,runnerName,manifestPath,manifestSha256}};
+ const plan={checkout,sourceSha,mainSha,manifestPath,script:path.join(checkout,'tools/independent-cas-install.mjs'),
+  binding:{requestId,sourceSha,runnerName}};
+ const staged=stage(prepared,plan);
+ assert.equal(staged.executionAuthorized,false);assert.deepEqual(fs.readFileSync(staged.file),bytes);
+ assert.deepEqual(stage(prepared,plan),staged);
+ assert.throws(()=>stage(prepared,{...plan,sourceSha:'c'.repeat(40)}),/MANIFEST_STAGE_INVALID/);
+ assert.throws(()=>stage({...prepared,manifestBytes:Buffer.from('changed')},plan),/MANIFEST_STAGE_INVALID/);
+ fs.writeFileSync(staged.file,'different');
+ assert.throws(()=>stage(prepared,plan),/MANIFEST_STAGE_INVALID/);
+ assert.equal(fs.readFileSync(staged.file,'utf8'),'different');
+});
+test('Watchdog result requires exact terminal installer journal and never permits automatic retry',async t=>{
+ const {readWatchdogRefreshInstallResult:read}=await import('../tools/maintenance-agent.mjs');
+ const watchdogRoot=fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()),'zgmini-refresh-journal-'));
+ t.after(()=>fs.rmSync(watchdogRoot,{recursive:true,force:true}));
+ const requestId='12345678-1234-4123-8123-123456789abc',sourceSha='a'.repeat(40),req={requestId,sourceSha};
+ const file=path.join(watchdogRoot,'independent-cas-install-'+requestId+'.json');
+ const observe=()=>read(req,{watchdogRoot});
+ assert.equal(observe().status,'RUNNING');assert.equal(observe().automaticRetryAllowed,false);
+ fs.writeFileSync(file,JSON.stringify({requestId,status:'RUNNING',stage:'CLAIMED'}));
+ assert.equal(observe().status,'RUNNING');
+ const pass={schema:'ZGMINI_INDEPENDENT_CAS_INSTALL_RESULT_V1',requestId,sourceSha,status:'PASS',
+  code:'INDEPENDENT_CAS_INSTALLED_AND_GUARDIAN_ATTESTED',stage:'HEALTHY_AFTER_RELEASE',at:'2026-12-03T00:00:00Z'};
+ const write=value=>fs.writeFileSync(file,JSON.stringify(value));
+ write(pass);assert.equal(observe().status,'SUCCEEDED');
+ for(const patch of [{sourceSha:'b'.repeat(40)},{requestId:'other'},{stage:'STAGED'},{code:'FAKE_SUCCESS'}]){
+  write({...pass,...patch});assert.equal(observe().status,'UNKNOWN');assert.equal(observe().automaticRetryAllowed,false);
+ }
+ write({...pass,status:'ROLLED_BACK',code:'INSTALL_PREACTIVATION_FAILED',stage:'BACKUP_VERIFIED'});
+ assert.equal(observe().status,'FAILED');
+ write({...pass,status:'STATE_UNKNOWN',code:'INSTALL_ACTIVATION_UNVERIFIED',stage:'ROTATION_REQUESTED'});
+ assert.equal(observe().status,'UNKNOWN');
+ fs.writeFileSync(file,'{"partial":');assert.equal(observe().status,'RUNNING');
+});
