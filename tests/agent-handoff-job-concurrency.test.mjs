@@ -83,7 +83,7 @@ function reorderedJobQueue(yaml, job) {
     const start = lines.findIndex((line,i) => i > jobStart && i < jobEnd && line.startsWith('    '+key+':'));
     assert.ok(start >= 0, 'fixture field missing '+key);
     let end = start+1;
-    while (end < jobEnd && /^ {6}\S/.test(lines[end])) end++;
+    while (end < jobEnd && /^ {6,}\S/.test(lines[end])) end++;
     return {start,end};
   };
   const queue = range('concurrency'), condition = range('if');
