@@ -1047,6 +1047,7 @@ let independentCasPolling=false;
    write(path.join(home,'INDEPENDENT_CONTROLLER_STATUS.json'),{
     at:new Date().toISOString(),status:result.status,code:result.code,
     issueNumber:result.issueNumber??null,grade:result.grade??null,
+    ...(result.isolatedIssues?.length?{isolatedIssues:result.isolatedIssues}:{}),
     executionRoute:'INDEPENDENT_WATCHDOG',supportedGrades:['A','B','C']});
   }catch{write(path.join(home,'INDEPENDENT_CONTROLLER_STATUS.json'),{
    at:new Date().toISOString(),status:'UNKNOWN',code:'INDEPENDENT_CONTROLLER_POLL_FAILED'});}
