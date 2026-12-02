@@ -2564,3 +2564,206 @@ test('enabled independent B dispatch runs inside the existing Receiver and prese
  const out=await f.agent.pollOnce();assert.ok(out.some(x=>x.status==='SUCCEEDED'&&x.executionRoute==='INDEPENDENT_MAINTENANCE_RECEIVER'));assert.equal(f.stats.applies,1);
  await f.agent.pollOnce();assert.equal(f.stats.applies,1);
 });
+
+test('dedicated Watchdog refresh preparation binds REST identity and immutable Main blob without execution',async()=>{
+ const {prepareWatchdogRefreshRequest:prepare}=await import('../tools/maintenance-agent.mjs');
+ const requestId='12345678-1234-4123-8123-123456789abc',sourceSha='a'.repeat(40),
+  mainSha='b'.repeat(40),runnerName='zgmini-pc-04',title='pc-watchdog-current-refresh';
+ const bytes=Buffer.from(JSON.stringify({schema:'ZGMINI_INDEPENDENT_CAS_INSTALL_V1',
+  mode:'REFRESH_19_TO_19_CAS',scope:'OPERATOR_WATCHDOG_ABC_WITH_ONE_GUARDIAN_ROTATION',
+  requestId,sourceSha,expectedRunnerName:runnerName}));
+ const body=JSON.stringify({schema:'ZGMINI_INDEPENDENT_CAS_REMOTE_REFRESH_V1',
+  operation:'current-bundle-refresh',requestId,sourceSha,runnerName,manifestSha256:digest(bytes)});
+ const labels=[{name:'pc-maintenance'},{name:'pc-independent'}];
+ const issue={number:87,title,state:'OPEN',body,author:{login:ACTOR},labels};
+ const actual={number:87,title,state:'open',body,user:{id:327938088,login:ACTOR},labels};
+ const manifestPath='approvals/independent-cas-activations/'+requestId+'.json';
+ const file={type:'file',path:manifestPath,encoding:'base64',content:bytes.toString('base64'),
+  sha:crypto.createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex')};
+ const main={name:'main',commit:{sha:mainSha}};
+ const calls=[];
+ const getJson=async route=>{
+  calls.push(route);
+  if(route==='issues/87')return actual;
+  if(route==='branches/main')return main;
+  assert.equal(route,'contents/'+manifestPath+'?ref='+mainSha);
+  return file;
+ };
+ const prepared=await prepare(issue,{getJson});
+ assert.deepEqual(calls,['issues/87','branches/main','contents/'+manifestPath+'?ref='+mainSha]);
+ assert.equal(prepared.mainSha,mainSha);
+ assert.deepEqual(prepared.manifestBytes,bytes);
+ assert.equal(prepared.admitted.installerRequest.requestId,requestId);
+ assert.equal(prepared.executionAuthorized,false);
+ for(const [object,key,value] of [
+  [actual,'user',{id:1,login:ACTOR}],[actual,'body',body+' '],[actual,'state','closed'],
+  [actual,'labels',[labels[0]]],[main,'name','other'],[file,'path','unexpected'],
+  [file,'sha','0'.repeat(40)],[file,'content',Buffer.from('changed').toString('base64')]
+ ]){
+  const before=object[key];object[key]=value;
+  await assert.rejects(()=>prepare(issue,{getJson}),/WATCHDOG_REFRESH_REST_BINDING_INVALID/);
+  object[key]=before;
+ }
+ calls.length=0;
+ await assert.rejects(()=>prepare({...issue,labels:[labels[0]]},{getJson}),/WATCHDOG_REFRESH_REST_BINDING_INVALID/);
+ assert.deepEqual(calls,[]);
+});
+
+test('Watchdog refresh verifies exact isolated checkout and full installer contract',async t=>{
+ const {verifyWatchdogRefreshCheckout:verify}=await import('../tools/maintenance-agent.mjs');
+ const {installSourceFiles,validateRemoteRefreshApproval}=await import('../tools/independent-cas-install.mjs');
+ const {independentCasFiles}=await import('../tools/independent-cas-bundle-verifier.mjs');
+ const {independentControllerPolicy,independentRuntimeManifestPinSchema}=await import('../tools/independent-cas-watchdog-runtime.mjs');
+ const checkout=fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()),'zgmini-refresh-source-'));
+ t.after(()=>fs.rmSync(checkout,{recursive:true,force:true}));fs.mkdirSync(path.join(checkout,'.git'));
+ const requestId='12345678-1234-4123-8123-123456789abc',sourceSha='a'.repeat(40),mainSha='b'.repeat(40),
+  runnerName='zgmini-pc-04',h='c'.repeat(64);
+ const request={schema:'ZGMINI_INDEPENDENT_CAS_REMOTE_REFRESH_V1',operation:'current-bundle-refresh',requestId,sourceSha,runnerName};
+ const files={},sourceFiles={};
+ for(const rel of installSourceFiles){
+  const file=path.join(checkout,rel),bytes=Buffer.from('fixture '+rel);
+  fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,bytes);
+  sourceFiles[rel]=bytes;files[rel]=digest(bytes);
+ }
+ const approval={schema:'ZGMINI_INDEPENDENT_CAS_INSTALL_V1',mode:'REFRESH_19_TO_19_CAS',
+  scope:'OPERATOR_WATCHDOG_ABC_WITH_ONE_GUARDIAN_ROTATION',requestId,sourceSha,expectedRunnerName:runnerName,
+  preimageManifestSha256:h,preimageSourceSha256:h,preimageBundleManifestSha256:h,receiptPathAclSha256:h,
+  preimageBundleFiles:Object.fromEntries(independentCasFiles.map(rel=>[rel,h])),
+  independentControllerPolicy,externalRuntimeManifestPins:{schema:independentRuntimeManifestPinSchema,
+   controller:{schema:'ZGMINI_PC_HOST_V1',sourceSha,sha256:h},
+   maintenance:{schema:'ZGMINI_PC_MAINTENANCE_INSTALL_V1',sourceSha,sha256:h}},files};
+ const manifestPath='approvals/independent-cas-activations/'+requestId+'.json';
+ const bytes=Buffer.from(JSON.stringify(approval)),prepared={mainSha,manifestBytes:bytes,
+  admitted:{requestId,sourceSha,runnerName,manifestPath,manifestSha256:digest(bytes),installerRequest:request}};
+ let dirty=false,head=sourceSha,origin='https://github.com/'+REPO,imports=0,validation=0;
+ const gitRun=args=>{
+  if(args[0]==='remote')return origin;
+  if(args[0]==='rev-parse')return head;
+  if(args[0]==='merge-base'){assert.deepEqual(args.slice(1),args[2]===mainSha?
+    ['--is-ancestor',mainSha,'refs/heads/main']:['--is-ancestor',sourceSha,mainSha]);return '';}
+  if(args[0]==='status')return dirty?'?? unexpected.mjs':'';
+  if(args[0]==='show')return args[1]===mainSha+':'+manifestPath?bytes:sourceFiles[args[1].slice(41)];
+  assert.fail('unexpected git call '+args);
+ };
+ const loadInstaller=async script=>{
+  imports++;assert.equal(script,path.join(checkout,'tools/independent-cas-install.mjs'));
+  return {installSourceFiles,validateRemoteRefreshApproval:context=>{validation++;
+   return validateRemoteRefreshApproval(context);}};
+ };
+ const plan=await verify(prepared,checkout,{gitRun,loadInstaller});
+ assert.equal(plan.executionAuthorized,false);assert.equal(validation,1);assert.equal(imports,1);
+ for(const mutate of [()=>{dirty=true;},()=>{head='e'.repeat(40);},()=>{origin='https://example.invalid/x';}]){
+  mutate();await assert.rejects(()=>verify(prepared,checkout,{gitRun,loadInstaller}),/ISOLATED_SOURCE_INVALID/);
+  dirty=false;head=sourceSha;origin='https://github.com/'+REPO;
+ }
+ fs.writeFileSync(path.join(checkout,installSourceFiles[0]),'drift');
+ await assert.rejects(()=>verify(prepared,checkout,{gitRun,loadInstaller}),/ISOLATED_SOURCE_INVALID/);
+ assert.equal(imports,1);
+});
+
+test('Watchdog refresh stages exact manifest without overwriting different bytes',async t=>{
+ const {stageWatchdogRefreshManifest:stage}=await import('../tools/maintenance-agent.mjs');
+ const checkout=fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()),'zgmini-refresh-manifest-'));
+ t.after(()=>fs.rmSync(checkout,{recursive:true,force:true}));
+ const requestId='12345678-1234-4123-8123-123456789abc',sourceSha='a'.repeat(40),
+  mainSha='b'.repeat(40),runnerName='zgmini-pc-04';
+ const manifestPath='approvals/independent-cas-activations/'+requestId+'.json';
+ const bytes=Buffer.from('{"fixture":true}\n'),manifestSha256=digest(bytes);
+ const prepared={mainSha,manifestBytes:bytes,admitted:{requestId,sourceSha,runnerName,manifestPath,manifestSha256}};
+ const plan={checkout,sourceSha,mainSha,manifestPath,script:path.join(checkout,'tools/independent-cas-install.mjs'),
+  binding:{requestId,sourceSha,runnerName}};
+ const staged=stage(prepared,plan);
+ assert.equal(staged.executionAuthorized,false);assert.deepEqual(fs.readFileSync(staged.file),bytes);
+ assert.deepEqual(stage(prepared,plan),staged);
+ assert.throws(()=>stage(prepared,{...plan,sourceSha:'c'.repeat(40)}),/MANIFEST_STAGE_INVALID/);
+ assert.throws(()=>stage({...prepared,manifestBytes:Buffer.from('changed')},plan),/MANIFEST_STAGE_INVALID/);
+ fs.writeFileSync(staged.file,'different');
+ assert.throws(()=>stage(prepared,plan),/MANIFEST_STAGE_INVALID/);
+ assert.equal(fs.readFileSync(staged.file,'utf8'),'different');
+});
+test('Watchdog result requires exact terminal installer journal and never permits automatic retry',async t=>{
+ const {readWatchdogRefreshInstallResult:read}=await import('../tools/maintenance-agent.mjs');
+ const watchdogRoot=fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()),'zgmini-refresh-journal-'));
+ t.after(()=>fs.rmSync(watchdogRoot,{recursive:true,force:true}));
+ const requestId='12345678-1234-4123-8123-123456789abc',sourceSha='a'.repeat(40),req={requestId,sourceSha};
+ const file=path.join(watchdogRoot,'independent-cas-install-'+requestId+'.json');
+ const observe=()=>read(req,{watchdogRoot});
+ assert.equal(observe().status,'RUNNING');assert.equal(observe().automaticRetryAllowed,false);
+ fs.writeFileSync(file,JSON.stringify({requestId,status:'RUNNING',stage:'CLAIMED'}));
+ assert.equal(observe().status,'RUNNING');
+ const pass={schema:'ZGMINI_INDEPENDENT_CAS_INSTALL_RESULT_V1',requestId,sourceSha,status:'PASS',
+  code:'INDEPENDENT_CAS_INSTALLED_AND_GUARDIAN_ATTESTED',stage:'HEALTHY_AFTER_RELEASE',at:'2026-12-03T00:00:00Z'};
+ const write=value=>fs.writeFileSync(file,JSON.stringify(value));
+ write(pass);assert.equal(observe().status,'SUCCEEDED');
+ for(const patch of [{sourceSha:'b'.repeat(40)},{requestId:'other'},{stage:'STAGED'},{code:'FAKE_SUCCESS'}]){
+  write({...pass,...patch});assert.equal(observe().status,'UNKNOWN');assert.equal(observe().automaticRetryAllowed,false);
+ }
+ write({...pass,status:'ROLLED_BACK',code:'INSTALL_PREACTIVATION_FAILED',stage:'BACKUP_VERIFIED'});
+ assert.equal(observe().status,'FAILED');
+ write({...pass,status:'STATE_UNKNOWN',code:'INSTALL_ACTIVATION_UNVERIFIED',stage:'ROTATION_REQUESTED'});
+ assert.equal(observe().status,'UNKNOWN');
+ fs.writeFileSync(file,'{"partial":');assert.equal(observe().status,'RUNNING');
+});
+
+test('Watchdog refresh claims before nonblocking apply and uses exact journal result',async t=>{
+ const root=fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()),'zgmini-refresh-worker-'));
+ t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+ const leaseRoot=path.join(root,'leases');fs.mkdirSync(leaseRoot);
+ const checkout=path.join(root,'checkout');fs.mkdirSync(checkout);
+ const requestId='12345678-1234-4123-8123-123456789abc',sourceSha='a'.repeat(40),
+  mainSha='b'.repeat(40),runnerName='zgmini-pc-04',title='pc-watchdog-current-refresh';
+ const bytes=Buffer.from(JSON.stringify({schema:'ZGMINI_INDEPENDENT_CAS_INSTALL_V1',
+  mode:'REFRESH_19_TO_19_CAS',scope:'OPERATOR_WATCHDOG_ABC_WITH_ONE_GUARDIAN_ROTATION',
+  requestId,sourceSha,expectedRunnerName:runnerName}));
+ const manifestSha256=digest(bytes),manifestPath='approvals/independent-cas-activations/'+requestId+'.json';
+ const body=JSON.stringify({schema:'ZGMINI_INDEPENDENT_CAS_REMOTE_REFRESH_V1',operation:'current-bundle-refresh',
+  requestId,sourceSha,runnerName,manifestSha256});
+ const labels=[{name:'pc-maintenance'},{name:'pc-independent'}];
+ const issue={number:87,title,state:'OPEN',body,author:{login:ACTOR},labels};
+ const actual={number:87,title,state:'open',body,user:{id:327938088,login:ACTOR},labels};
+ const file={type:'file',path:manifestPath,encoding:'base64',content:bytes.toString('base64'),
+  sha:crypto.createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex')};
+ let release,entered,applies=0,origin=false;
+ const started=new Promise(resolve=>{entered=resolve;});
+ let terminal=false;
+ const execFileImpl=async(binary,args,options)=>{
+  if(binary==='node'){
+   applies++;assert.equal(options.shell,false);assert.deepEqual(args,[path.join(checkout,'tools/independent-cas-install.mjs'),'--apply',requestId]);
+   assert.equal(options.env.ZGMINI_WATCHDOG_REFRESH_MANIFEST_SHA256,manifestSha256);
+   assert.equal(agent.loadLedger(requestId).status,'RUNNING');
+   entered();await new Promise(resolve=>{release=resolve;});terminal=true;return {stdout:'not trusted'};
+  }
+  let v;
+  if(args[0]==='repo')v={isPrivate:true,nameWithOwner:REPO};
+  else if(args[0]==='issue'&&args[1]==='comment')return {stdout:''};
+  else if(args[0]==='issue'&&args[1]==='list')v=[{number:87,title,updatedAt:'now'}];
+  else if(args[0]==='issue'&&args[1]==='view')v=issue;
+  else if(args[1]==='user')v={id:327938088,login:ACTOR};
+  else if(args[1]==='repos/'+REPO)v={id:1442936296,full_name:REPO,owner:{id:327938088}};
+  else if(args[1]==='repos/'+REPO+'/issues/87')v=actual;
+  else if(args[1]==='repos/'+REPO+'/branches/main')v={name:'main',commit:{sha:mainSha}};
+  else if(args[1]==='repos/'+REPO+'/contents/'+manifestPath+'?ref='+mainSha)v=file;
+  else assert.fail('unexpected '+args);
+  return {stdout:JSON.stringify(v)};
+ };
+ const agent=createMaintenanceAgent({stateDir:root,leaseRoot,nodeBinary:'node',execFileImpl,
+  independentReceiverDispatch:()=>true,watchdogRefreshOrigin:()=>origin,
+  watchdogRefreshCheckout:async()=>({checkout,sourceSha,mainSha,manifestPath,
+    script:path.join(checkout,'tools/independent-cas-install.mjs'),binding:{requestId,sourceSha,runnerName}}),
+  watchdogRefreshReadResult:()=>terminal?
+    {status:'SUCCEEDED',code:'INDEPENDENT_CAS_INSTALLED_AND_GUARDIAN_ATTESTED',stage:'HEALTHY_AFTER_RELEASE'}:
+    {status:'RUNNING',code:'WATCHDOG_REFRESH_JOURNAL_NOT_OBSERVED'}});
+ assert.equal((await agent.processIssue(issue)).status,'BLOCKED');assert.equal(agent.loadLedger(requestId),null);
+ origin=true;
+ const first=await agent.pollOnce();assert.equal(first[0].status,'RUNNING');
+ await started;
+ assert.equal(agent.hasActiveWatchdogRefresh(),true);
+ const repeated=await agent.pollOnce();assert.equal(repeated[0].code,'DUPLICATE_REQUEST_SUPPRESSED');
+ assert.equal(applies,1);
+ release();await agent.waitForWatchdogRefresh();
+ const settled=agent.loadLedger(requestId);assert.equal(settled.status,'SUCCEEDED');
+ assert.equal(settled.result.targetWatchdogSourceSha,sourceSha);
+ assert.equal(settled.result.watchdogStage,'HEALTHY_AFTER_RELEASE');
+ assert.equal(settled.result.automaticRetryAllowed,false);assert.equal(settled.result.targetControllerSha,null);
+ assert.equal(agent.hasActiveWatchdogRefresh(),false);
+});

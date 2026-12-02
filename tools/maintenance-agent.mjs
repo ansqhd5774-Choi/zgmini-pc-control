@@ -16,7 +16,8 @@ import {parseExecutionSourceReference,validateMaintenanceRequest,validateUpdateR
   SOURCE_BUNDLE_OPERATION,SOURCE_BUNDLE_ISSUE_TITLE,
   validateSourceBundleIssueEnvelope,validateSourceBundleBApproval,
   S6_ONCE_ISSUE_TITLE,S6_ONCE_OPERATION,
-  validateS6OnceIssueEnvelope,validateS6OnceBManifest} from "./maintenance-contract.mjs";
+  validateS6OnceIssueEnvelope,validateS6OnceBManifest,
+  WATCHDOG_REFRESH_ISSUE_TITLE,validateWatchdogRefreshRequest} from "./maintenance-contract.mjs";
 import {acquireMaintenanceLock} from "./maintenance-lock.mjs";
 
 const CONTROL_REPOSITORY="ansqhd5774-Choi/zgmini-pc-control";
@@ -346,6 +347,212 @@ function issueIsTrusted(issue,{allowedActors,title,label}){
     &&Array.isArray(labels)&&labels.some(item=>item?.name===label);
 }
 
+// Source-only preparation for the dedicated independent refresh route.
+ // The caller must still verify installed Receiver origin, source checkout and
+ // the full installer contract before the existing one-shot execution.
+export async function prepareWatchdogRefreshRequest(issue,{getJson}={}){
+ const deny=()=>{throw coded('WATCHDOG_REFRESH_REST_BINDING_INVALID');};
+ if(typeof getJson!=='function'||issue?.title!==WATCHDOG_REFRESH_ISSUE_TITLE||
+    issue.state!=='OPEN'||!Number.isSafeInteger(issue.number)||issue.number<1||
+    issue.author?.login!=='ansqhd5774-Choi'||typeof issue.body!=='string'||
+    Buffer.byteLength(issue.body)>2048||!Array.isArray(issue.labels)||
+    !['pc-maintenance','pc-independent'].every(n=>issue.labels.some(x=>x?.name===n)))deny();
+ const actual=await getJson('issues/'+issue.number);
+ if(actual?.number!==issue.number||actual.title!==issue.title||actual.body!==issue.body||
+    actual.state!=='open'||actual.pull_request!=null||actual.user?.id!==327938088||
+    actual.user.login!=='ansqhd5774-Choi'||!Array.isArray(actual.labels)||
+    !['pc-maintenance','pc-independent'].every(n=>actual.labels.some(x=>x?.name===n)))deny();
+ let request;try{request=JSON.parse(actual.body);}catch{deny();}
+ if(!/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(request?.requestId??''))deny();
+ // Pin main once; never accept an Issue-supplied path or a moving ref for bytes.
+ const main=await getJson('branches/main'),mainSha=main?.commit?.sha;
+ if(main?.name!=='main'||!isSha(mainSha))deny();
+ const manifestPath='approvals/independent-cas-activations/'+request.requestId+'.json';
+ const file=await getJson('contents/'+manifestPath+'?ref='+mainSha);
+ if(file?.type!=='file'||file.path!==manifestPath||file.encoding!=='base64'||
+    typeof file.content!=='string'||file.content.length>262144||!isSha(file.sha))deny();
+ const encoded=file.content.replace(/\s/g,'');
+ if(!/^[A-Za-z0-9+/]*={0,2}$/.test(encoded))deny();
+ const bytes=Buffer.from(encoded,'base64');
+ if(bytes.length<1||bytes.length>131072||bytes.toString('base64')!==encoded||
+    crypto.createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex')!==file.sha)deny();
+ const admitted=validateWatchdogRefreshRequest(actual,bytes);
+ return Object.freeze({admitted,mainSha,manifestBytes:bytes,
+  manifestBlobSha:file.sha,issueNumber:actual.number,executionAuthorized:false});
+}
+
+// Existing isolated handoff method, scoped to the fixed refresh operation.
+// The exact target checkout also pins imports outside the 32-file spec.
+export async function verifyWatchdogRefreshCheckout(prepared,checkout,{
+ gitRun=args=>execFileSync('git',['-c','core.autocrlf=false',...args],{cwd:checkout,
+  windowsHide:true,timeout:20000,maxBuffer:4*1024*1024,env:safeUpdaterEnv()}),
+ loadInstaller=script=>import(pathToFileURL(script).href)
+}={}){
+ const deny=()=>{throw coded('WATCHDOG_REFRESH_ISOLATED_SOURCE_INVALID');};
+ const a=prepared?.admitted,source=a?.sourceSha,main=prepared?.mainSha,id=a?.requestId,bytes=prepared?.manifestBytes;
+ if(!isSha(source)||!isSha(main)||
+  !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(id??'')||
+  !Buffer.isBuffer(bytes)||sha256(bytes)!==a.manifestSha256||
+  a.manifestPath!=='approvals/independent-cas-activations/'+id+'.json'||
+  typeof checkout!=='string'||!path.isAbsolute(checkout))deny();
+ const directory=dir=>{
+  for(let p=dir;;p=path.dirname(p)){
+   const st=fs.lstatSync(p);if(!st.isDirectory()||st.isSymbolicLink())deny();
+   if(path.dirname(p)===p)break;
+  }
+ };
+ const directBytes=rel=>{
+  const file=path.join(checkout,rel);directory(path.dirname(file));
+  const st=fs.lstatSync(file);
+  if(!st.isFile()||st.isSymbolicLink()||st.nlink!==1||st.size<1||st.size>4*1024*1024)deny();
+  return fs.readFileSync(file);
+ };
+ directory(checkout);directory(path.join(checkout,'.git'));
+ const origin=String(gitRun(['remote','get-url','origin'])).trim();
+ if(!['https://github.com/'+CONTROL_REPOSITORY,'https://github.com/'+CONTROL_REPOSITORY+'.git'].includes(origin)||
+  String(gitRun(['rev-parse','HEAD'])).trim()!==source)deny();
+ gitRun(['merge-base','--is-ancestor',main,'refs/heads/main']);
+ gitRun(['merge-base','--is-ancestor',source,main]);
+ if(String(gitRun(['status','--porcelain=v1','--untracked-files=all','--ignored'])).trim()!=='')deny();
+ const pinned=gitRun(['show',main+':'+a.manifestPath]);
+ if(!Buffer.isBuffer(pinned)||!pinned.equals(bytes))deny();
+ const approval=JSON.parse(bytes.toString('utf8')),files=approval?.files;
+ if(!files||typeof files!=='object'||Array.isArray(files)||Object.keys(files).length!==32)deny();
+ for(const [rel,digest] of Object.entries(files)){
+  if(!/^(?:tools|watchdog-b|\.github\/workflows)\/[a-zA-Z0-9_-]+(?:\/[a-zA-Z0-9_-]+)*\.[a-zA-Z0-9]+$/.test(rel)||
+    !/^[a-f0-9]{64}$/.test(digest))deny();
+  if(sha256(directBytes(rel))!==digest||sha256(gitRun(['show',source+':'+rel]))!==digest)deny();
+ }
+ const scriptRel='tools/independent-cas-install.mjs';
+ if(!Object.hasOwn(files,scriptRel))deny();
+ const script=path.join(checkout,scriptRel),installer=await loadInstaller(script);
+ if(!Array.isArray(installer.installSourceFiles)||installer.installSourceFiles.length!==32||
+   !installer.installSourceFiles.every(rel=>Object.hasOwn(files,rel))||
+   typeof installer.validateRemoteRefreshApproval!=='function')deny();
+ const binding=installer.validateRemoteRefreshApproval({request:a.installerRequest,
+  approval,runnerName:a.runnerName,sourceSha:source});
+ if(binding?.requestId!==id||binding.sourceSha!==source||binding.runnerName!==a.runnerName)deny();
+ // Bound preflight seat is not a live Receiver origin attestation.
+ return Object.freeze({checkout,script,binding,manifestPath:a.manifestPath,
+  sourceSha:source,mainSha:main,executionAuthorized:false});
+}
+
+export async function createWatchdogRefreshSourceCheckout(prepared,{
+ execFileImpl=defaultExecFile,ghBinary='C:/Program Files/GitHub CLI/gh.exe',
+ tempRoot=path.join(os.tmpdir(),'zgmini-watchdog-refresh-checkouts')
+}={}){
+ const id=prepared?.admitted?.requestId,source=prepared?.admitted?.sourceSha;
+ if(!/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(id??'')||
+  !isSha(source)||!path.isAbsolute(tempRoot))throw coded('WATCHDOG_REFRESH_ISOLATED_SOURCE_INVALID');
+ fs.mkdirSync(tempRoot,{recursive:true});
+ for(let p=tempRoot;;p=path.dirname(p)){
+  const st=fs.lstatSync(p);
+  if(!st.isDirectory()||st.isSymbolicLink())throw coded('WATCHDOG_REFRESH_ISOLATED_SOURCE_INVALID');
+  if(path.dirname(p)===p)break;
+ }
+ const checkout=path.join(tempRoot,id);
+ if(fs.existsSync(checkout))throw coded('WATCHDOG_REFRESH_ISOLATED_SOURCE_REUSED');
+ const env={...process.env,GIT_TERMINAL_PROMPT:'0',GIT_CONFIG_COUNT:'1',
+  GIT_CONFIG_KEY_0:'core.autocrlf',GIT_CONFIG_VALUE_0:'false'};
+ const options={shell:false,windowsHide:true,timeout:120000,maxBuffer:250000,env};
+ await execFileImpl(ghBinary,['repo','clone',CONTROL_REPOSITORY,checkout,
+  '--','--single-branch','--branch','main'],{...options,cwd:tempRoot});
+ await execFileImpl('git',['checkout','--detach',source],{...options,cwd:checkout});
+ return verifyWatchdogRefreshCheckout(prepared,checkout);
+}
+
+// Stage only the exact manifest already authenticated at immutable Main.
+// The existing installer reads this fixed path. Never overwrite different
+// bytes or follow aliases, and never change the operating source checkout.
+export function stageWatchdogRefreshManifest(prepared,plan){
+ const deny=()=>{throw coded('WATCHDOG_REFRESH_MANIFEST_STAGE_INVALID');};
+ const a=prepared?.admitted,bytes=prepared?.manifestBytes,checkout=plan?.checkout,id=a?.requestId;
+ if(!/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(id??'')||
+    typeof checkout!=='string'||!path.isAbsolute(checkout)||
+    a.manifestPath!=='approvals/independent-cas-activations/'+id+'.json'||
+    plan.manifestPath!==a.manifestPath||plan.sourceSha!==a.sourceSha||
+    plan.mainSha!==prepared.mainSha||plan.binding?.requestId!==id||
+    plan.binding.sourceSha!==a.sourceSha||plan.binding.runnerName!==a.runnerName||
+    plan.script!==path.join(checkout,'tools/independent-cas-install.mjs')||
+    !Buffer.isBuffer(bytes)||bytes.length<1||bytes.length>131072||
+    sha256(bytes)!==a.manifestSha256)deny();
+ const checkDirectory=p=>{
+  const st=fs.lstatSync(p);if(!st.isDirectory()||st.isSymbolicLink())deny();
+ };
+ for(let p=checkout;;p=path.dirname(p)){
+  checkDirectory(p);if(path.dirname(p)===p)break;
+ }
+ let dir=checkout;
+ for(const part of ['approvals','independent-cas-activations']){
+  dir=path.join(dir,part);
+  try{fs.mkdirSync(dir);}catch(e){if(e.code!=='EEXIST')throw e;}
+  checkDirectory(dir);
+ }
+ const file=path.join(dir,id+'.json');
+ try{
+  const fd=fs.openSync(file,'wx',0o600);
+  try{fs.writeFileSync(fd,bytes);fs.fsyncSync(fd);}finally{fs.closeSync(fd);}
+ }catch(e){if(e.code!=='EEXIST')throw e;}
+ const before=fs.lstatSync(file);
+ if(!before.isFile()||before.isSymbolicLink()||before.nlink!==1||before.size!==bytes.length)deny();
+ if(!fs.readFileSync(file).equals(bytes))deny();
+ const after=fs.lstatSync(file);
+ if(after.isSymbolicLink()||after.nlink!==1||before.ino!==after.ino||
+    before.dev!==after.dev||before.mtimeMs!==after.mtimeMs||before.ctimeMs!==after.ctimeMs)deny();
+ return Object.freeze({file,manifestSha256:a.manifestSha256,executionAuthorized:false});
+}
+
+// The installer's own durable journal is the sole execution receipt. A
+// child exit code or stdout alone cannot establish success or permit replay.
+export function readWatchdogRefreshInstallResult(request,{
+ watchdogRoot='E:/ZGmini/automation/pc-watchdog',io=fs
+}={}){
+ const id=request?.requestId,source=request?.sourceSha;
+ if(!/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(id??'')||
+    !isSha(source)||!path.isAbsolute(watchdogRoot))throw coded('WATCHDOG_REFRESH_JOURNAL_INVALID');
+ const file=path.join(watchdogRoot,'independent-cas-install-'+id+'.json');
+ const result=(status,code,stage=null)=>Object.freeze({requestId:id,sourceSha:source,
+  status,code,stage,automaticRetryAllowed:false});
+ try{
+  for(let p=watchdogRoot;;p=path.dirname(p)){
+   const st=io.lstatSync(p);
+   if(!st.isDirectory()||st.isSymbolicLink())return result('UNKNOWN','WATCHDOG_REFRESH_JOURNAL_INVALID');
+   if(path.dirname(p)===p)break;
+  }
+ }catch{return result('UNKNOWN','WATCHDOG_REFRESH_JOURNAL_UNREADABLE');}
+ let st;
+ try{st=io.lstatSync(file);}catch(e){
+  return e.code==='ENOENT'?result('RUNNING','WATCHDOG_REFRESH_JOURNAL_NOT_OBSERVED'):
+   result('UNKNOWN','WATCHDOG_REFRESH_JOURNAL_UNREADABLE');
+ }
+ if(!st.isFile()||st.isSymbolicLink()||st.nlink!==1||st.size<1||st.size>16384)
+  return result('UNKNOWN','WATCHDOG_REFRESH_JOURNAL_INVALID');
+ let raw;
+ try{
+  const bytes=io.readFileSync(file),after=io.lstatSync(file);
+  if(!after.isFile()||after.isSymbolicLink()||after.nlink!==1||
+   st.ino!==after.ino||st.dev!==after.dev||st.size!==after.size||
+   st.mtimeMs!==after.mtimeMs||st.ctimeMs!==after.ctimeMs||bytes.length!==st.size)
+   return result('RUNNING','WATCHDOG_REFRESH_JOURNAL_READ_PENDING');
+  raw=JSON.parse(bytes.toString('utf8'));
+ }catch{return result('RUNNING','WATCHDOG_REFRESH_JOURNAL_READ_PENDING');}
+ if(raw?.requestId!==id)return result('UNKNOWN','WATCHDOG_REFRESH_JOURNAL_IDENTITY_MISMATCH');
+ if(raw.status==='RUNNING'){
+  if(raw.sourceSha!==undefined&&raw.sourceSha!==source)
+   return result('UNKNOWN','WATCHDOG_REFRESH_JOURNAL_IDENTITY_MISMATCH');
+  return result('RUNNING','WATCHDOG_REFRESH_INSTALL_RUNNING');
+ }
+ if(raw.schema!=='ZGMINI_INDEPENDENT_CAS_INSTALL_RESULT_V1'||raw.sourceSha!==source||
+    !Number.isFinite(Date.parse(raw.at))||typeof raw.stage!=='string'||
+    !/^[A-Z][A-Z0-9_]{0,79}$/.test(raw.stage)||safeCode(raw.code)!==raw.code)
+  return result('UNKNOWN','WATCHDOG_REFRESH_JOURNAL_IDENTITY_MISMATCH');
+ if(raw.status==='PASS'&&raw.code==='INDEPENDENT_CAS_INSTALLED_AND_GUARDIAN_ATTESTED'&&
+    raw.stage==='HEALTHY_AFTER_RELEASE')return result('SUCCEEDED',raw.code,raw.stage);
+ if(raw.status==='ROLLED_BACK')return result('FAILED',raw.code,raw.stage);
+ if(raw.status==='STATE_UNKNOWN')return result('UNKNOWN',raw.code,raw.stage);
+ return result('UNKNOWN','WATCHDOG_REFRESH_JOURNAL_TERMINAL_UNVERIFIED');
+}
+
 function commentMarker(id,revision=0){return `<!-- zgmini-pc-maintenance-result:${id}${revision?':continuation-1':''} -->`;}
 const receiptSuffix=entry=>entry?.continuation?.revision===1?'-continuation-1':'';
 // An exact Owner-approved continuation of a proven PRE_INSTALL rejection.
@@ -452,6 +659,11 @@ export function normalizedResult(request,result,code){
   return {
     schema:"ZGMINI_PC_MAINTENANCE_RESULT_V1",
     requestId:request.requestId,targetControllerSha:request.targetControllerSha,
+    ...(request.operation==='current-bundle-refresh'?{
+      targetWatchdogSourceSha:isSha(request.targetWatchdogSourceSha)?request.targetWatchdogSourceSha:null,
+      watchdogManifestSha256:SHA256.test(request.watchdogManifestSha256??'')?request.watchdogManifestSha256:null,
+      watchdogStage:typeof from.watchdogStage==='string'&&/^[A-Z][A-Z0-9_]{0,79}$/.test(from.watchdogStage)?from.watchdogStage:null,
+      automaticRetryAllowed:false}:{}),
     status,code:safeCode(code??from.code??"UNKNOWN_OUTCOME"),
     lastPass:safeCode(from.lastPass??"NONE"),
     firstFail:safeCode(from.firstFail??(request.operation===R54_B_OPERATION
@@ -523,8 +735,13 @@ function resultComment(result,uploadStatus=null,revision=0){
     `CODE: ${result.code}`,
     `LAST_PASS: ${result.lastPass}`,
     `FIRST_FAIL: ${result.firstFail}`,
-    `TARGET_CONTROLLER_SHA: ${result.targetControllerSha}`,
-    `ACTUAL_CONTROLLER_SHA: ${result.actualControllerSha??"UNVERIFIED"}`,
+    ...(result.targetWatchdogSourceSha?[
+      `TARGET_WATCHDOG_SOURCE_SHA: ${result.targetWatchdogSourceSha}`,
+      `MANIFEST_SHA256: ${result.watchdogManifestSha256}`,
+      `WATCHDOG_STAGE: ${result.watchdogStage??'UNVERIFIED'}`,
+      'AUTOMATIC_RETRY_ALLOWED: false'
+    ]:[`TARGET_CONTROLLER_SHA: ${result.targetControllerSha}`,
+      `ACTUAL_CONTROLLER_SHA: ${result.actualControllerSha??"UNVERIFIED"}`]),
     `RECOVERY_SHA: ${result.recoverySha??"NONE"}`,
     ...(result.operationalRecovery?[`OPERATIONAL_RECOVERY: ${result.operationalRecovery}`]:[]),
     ...(result.s6ExecutionStatus?[`S6_EXECUTION_STATUS: ${result.s6ExecutionStatus}`,`S6_LEASE_RELEASE_ACKNOWLEDGED: ${result.s6LeaseReleaseAcknowledged}`,`S6_LAST_PHASE: ${result.s6LastPhase??'UNVERIFIED'}`]:[]),
@@ -548,6 +765,8 @@ function resultComment(result,uploadStatus=null,revision=0){
 export function createMaintenanceAgent({
   stateDir,repo=CONTROL_REPOSITORY,title=ISSUE_TITLE,label=ISSUE_LABEL,
   independentExecution=false,independentReceiverDispatch=()=>false,
+  watchdogRefreshOrigin=()=>false,watchdogRefreshCheckout=createWatchdogRefreshSourceCheckout,
+  watchdogRefreshReadResult=readWatchdogRefreshInstallResult,
   allowedActors=ALLOWED_ACTORS,execFileImpl=defaultExecFile,
   ghBinary="C:/Program Files/GitHub CLI/gh.exe",nodeBinary=process.execPath,
   leaseRoot=FIXED_LEASE_ROOT,leaseAttempts=120,leaseWaitMs=500,
@@ -568,6 +787,7 @@ export function createMaintenanceAgent({
     throw coded("MAINTENANCE_AGENT_CONFIG_INVALID");
   }
   const requestsDir=path.join(root,"requests"),approvedDir=path.join(root,"approved");
+  let watchdogRefreshWorker=null;
   // Reports are reconstructed from the durable request ledger when needed.
   // Do not create per-request TXT/JSON in E:; existing historical reports
   // remain untouched until an independently approved retention cleanup.
@@ -748,7 +968,9 @@ export function createMaintenanceAgent({
       // Operation comes from the newly authenticated Issue envelope, not an
       // unpinned ledger field. Older ledgers intentionally lack operation.
       let safeResult=normalizedResult({requestId:entry.requestId,
-        targetControllerSha:entry.targetControllerSha,operation},entry.result,entry.result.code);
+        targetControllerSha:entry.targetControllerSha,operation,
+        targetWatchdogSourceSha:entry.targetWatchdogSourceSha,
+        watchdogManifestSha256:entry.watchdogManifestSha256},entry.result,entry.result.code);
       if(safeResult.status!==entry.result.status)
         throw coded("MAINTENANCE_RESULT_LEDGER_INVALID");
       // A successful Owner-B attestation has already been bound to its
@@ -847,9 +1069,15 @@ export function createMaintenanceAgent({
     const entry={schema:"ZGMINI_PC_MAINTENANCE_LEDGER_V1",requestId:request.requestId,
       issueNumber:issue.number,actor:issue.author.login,fingerprint,bodyDigest,
       targetControllerSha:request.targetControllerSha,
+      ...(request.operation==='current-bundle-refresh'?{
+        targetWatchdogSourceSha:request.targetWatchdogSourceSha,
+        watchdogManifestSha256:request.watchdogManifestSha256}:{}),
       status:"RUNNING",createdAt:now(),result:null};
     try{
-      fs.writeFileSync(file,JSON.stringify(entry,null,2)+"\n",{encoding:"utf8",flag:"wx",mode:0o600});
+      if(request.operation==='current-bundle-refresh'){
+        const fd=fs.openSync(file,'wx',0o600);
+        try{fs.writeFileSync(fd,JSON.stringify(entry,null,2)+'\n');fs.fsyncSync(fd);}finally{fs.closeSync(fd);}
+      }else fs.writeFileSync(file,JSON.stringify(entry,null,2)+"\n",{encoding:"utf8",flag:"wx",mode:0o600});
       return {entry,created:true};
     }catch(error){
       if(error?.code!=="EEXIST")throw coded("MAINTENANCE_STATE_WRITE_FAILED");
@@ -866,7 +1094,8 @@ export function createMaintenanceAgent({
       `유지보수 요청 접수·실행 준비 확인 (설치 완료 아님)\n`+
       `REQUEST_ID: ${entry.requestId}\nOBSERVED_AT: ${now()}\n`+
       `LAST_PASS: REQUEST_MANIFEST_AND_UNIQUE_CLAIM_VALIDATED\n`+
-      `TARGET_CONTROLLER_SHA: ${entry.targetControllerSha}\n`+
+      (entry.targetWatchdogSourceSha?`TARGET_WATCHDOG_SOURCE_SHA: ${entry.targetWatchdogSourceSha}\n`:
+      `TARGET_CONTROLLER_SHA: ${entry.targetControllerSha}\n`)+
       `NEXT: 기존 요청의 실행·사후검사·결과 JSON/TXT를 확인합니다. 새 요청을 중복 제출하지 마세요.`;
     let progressReceiptStatus='UNCONFIRMED';
     try{
@@ -1258,8 +1487,116 @@ export function createMaintenanceAgent({
       s6ExecutionStatus:result.s6ExecutionStatus??null,
       reportUploadStatus:stored.reportUploadStatus};
   }
+  // Dedicated independent B operation. Reuse the existing durable request
+  // claim, result ledger, upload mutex and original Issue delivery.
+  async function processWatchdogRefreshIssue(issue,repositoryVisibility){
+    const blocked=code=>({status:'BLOCKED',code,issueNumber:issue?.number,executionStarted:false});
+    if(watchdogRefreshOrigin()!==true||independentReceiverDispatch()!==true)
+      return blocked('WATCHDOG_REFRESH_RECEIVER_ORIGIN_UNVERIFIED');
+    if(!issueIsTrusted(issue,{allowedActors,title:WATCHDOG_REFRESH_ISSUE_TITLE,label})||
+       !issue.labels?.some(x=>x.name==='pc-independent'))return blocked('WATCHDOG_REFRESH_REST_BINDING_INVALID');
+    verifyInstalledSource();
+    const getJson=route=>githubJson(['api','repos/'+repo+'/'+route],'WATCHDOG_REFRESH_REST_READ_FAILED');
+    const viewer=await githubJson(['api','user'],'WATCHDOG_REFRESH_REST_READ_FAILED');
+    if(viewer?.id!==327938088||viewer.login!=='ansqhd5774-Choi')
+      return blocked('WATCHDOG_REFRESH_REST_BINDING_INVALID');
+    if(repositoryVisibility!=='PUBLIC'){
+      const canonical=await githubJson(['api','repos/'+repo],'WATCHDOG_REFRESH_REST_READ_FAILED');
+      if(canonical?.id!==1442936296||canonical.full_name!==repo||canonical.owner?.id!==327938088)
+        return blocked('WATCHDOG_REFRESH_REST_BINDING_INVALID');
+    }
+    const actual=await getJson('issues/'+issue.number);
+    if(actual?.number!==issue.number||actual.title!==issue.title||actual.body!==issue.body||
+       actual.state!=='open'||actual.pull_request!=null||actual.user?.id!==327938088||
+       actual.user.login!=='ansqhd5774-Choi'||!Array.isArray(actual.labels)||
+       !['pc-maintenance','pc-independent'].every(n=>actual.labels.some(x=>x?.name===n))||
+       typeof actual.body!=='string'||Buffer.byteLength(actual.body)>2048)
+      return blocked('WATCHDOG_REFRESH_REST_BINDING_INVALID');
+    let raw;try{raw=JSON.parse(actual.body);}catch{return blocked('WATCHDOG_REFRESH_REST_BINDING_INVALID');}
+    if(!/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(raw?.requestId??'')||
+       !isSha(raw.sourceSha)||!SHA256.test(raw.manifestSha256??''))
+      return blocked('WATCHDOG_REFRESH_REST_BINDING_INVALID');
+    const request={requestId:raw.requestId,operation:'current-bundle-refresh',targetControllerSha:null,
+      targetWatchdogSourceSha:raw.sourceSha,watchdogManifestSha256:raw.manifestSha256};
+    const journalRequest={requestId:raw.requestId,sourceSha:raw.sourceSha};
+    const bodyDigest=sha256(actual.body),fingerprint=sha256(JSON.stringify(request));
+    const toResult=observed=>normalizedResult(request,{
+      status:observed.status,watchdogStage:observed.stage,
+      lastPass:observed.status==='SUCCEEDED'?'HEALTHY_AFTER_RELEASE':'NONE',
+      firstFail:observed.status==='SUCCEEDED'?'NONE':observed.code,
+      protectedStateUnchanged:observed.status==='SUCCEEDED'?true:null
+    },observed.code);
+    const prior=loadLedger(request.requestId);
+    if(prior){
+      if(prior.issueNumber!==issue.number||prior.actor!==issue.author.login||
+         prior.fingerprint!==fingerprint||prior.bodyDigest!==bodyDigest||
+         prior.targetWatchdogSourceSha!==raw.sourceSha||prior.watchdogManifestSha256!==raw.manifestSha256)
+        return blocked('REQUEST_ID_REUSE_CONFLICT');
+      let settled=prior;
+      if(prior.status==='RUNNING'&&watchdogRefreshWorker?.requestId!==raw.requestId){
+        const observed=watchdogRefreshReadResult(journalRequest);
+        if(observed.status!=='RUNNING')settled=persistResult(prior,toResult(observed));
+        else if(observed.code==='WATCHDOG_REFRESH_JOURNAL_NOT_OBSERVED'&&
+          Date.now()-Date.parse(prior.createdAt)>120000)
+          settled=persistResult(prior,toResult({status:'UNKNOWN',code:'WATCHDOG_REFRESH_INSTALL_OUTCOME_UNKNOWN'}));
+      }
+      if(TERMINAL.has(settled.status)&&settled.result){
+        const delivered=await deliverReports(settled,request.operation);
+        await commentOnceAndRecord(delivered);
+        await uploadCompletionCommentOnce(loadLedger(request.requestId));
+      }
+      return {status:settled.status,code:'DUPLICATE_REQUEST_SUPPRESSED',requestId:raw.requestId};
+    }
+    if(watchdogRefreshWorker||fs.existsSync(path.join(root,'leases/controller-install')))
+      return {status:'QUEUED',code:'MAINTENANCE_INSTALL_IN_PROGRESS',requestId:raw.requestId};
+    const observed=watchdogRefreshReadResult(journalRequest);
+    if(observed.code!=='WATCHDOG_REFRESH_JOURNAL_NOT_OBSERVED')
+      return blocked('WATCHDOG_REFRESH_EXISTING_INSTALL_JOURNAL');
+    const prepared=await prepareWatchdogRefreshRequest(issue,{
+      getJson:route=>route==='issues/'+issue.number?actual:getJson(route)});
+    // Preparation yields: another request or shared install may start.
+    if(watchdogRefreshWorker||fs.existsSync(path.join(root,'leases/controller-install')))
+      return {status:'QUEUED',code:'MAINTENANCE_INSTALL_IN_PROGRESS',requestId:raw.requestId};
+    const held=claim(request,issue,fingerprint,bodyDigest);
+    if(!held.created)return {status:'RUNNING',code:'DUPLICATE_REQUEST_SUPPRESSED',requestId:raw.requestId};
+    const worker={requestId:raw.requestId,promise:null};
+    watchdogRefreshWorker=worker;
+    worker.promise=Promise.resolve().then(async()=>{
+      let invoked=false,entry=held.entry;
+      try{
+        entry=await acknowledgeAcceptedRequest(entry);
+        const plan=await watchdogRefreshCheckout(prepared,{execFileImpl,ghBinary});
+        stageWatchdogRefreshManifest(prepared,plan);
+        verifyInstalledSource();
+        if(watchdogRefreshOrigin()!==true||independentReceiverDispatch()!==true)
+          throw coded('WATCHDOG_REFRESH_RECEIVER_ORIGIN_UNVERIFIED');
+        const current=await getJson('issues/'+issue.number);
+        // Recheck the authenticated envelope after staging, not a new approval.
+        if(current?.number!==issue.number||current.body!==actual.body)
+          throw coded('WATCHDOG_REFRESH_REST_BINDING_INVALID');
+        validateWatchdogRefreshRequest(current,prepared.manifestBytes);
+        invoked=true;
+        // Exact existing --apply command; no shell or Issue-provided command.
+        try{
+          await execFileImpl(nodeBinary,[plan.script,'--apply',raw.requestId],{
+            cwd:plan.checkout,shell:false,windowsHide:true,timeout:0,maxBuffer:2_000_000,
+            env:{...safeUpdaterEnv(),ZGMINI_WATCHDOG_REFRESH_MANIFEST_SHA256:raw.manifestSha256}});
+        }catch{/* The existing installer journal, not exit/console output, decides. */}
+        const result=watchdogRefreshReadResult(journalRequest);
+        if(result.status!=='RUNNING')persistResult(entry,toResult(result));
+        else if(result.code==='WATCHDOG_REFRESH_JOURNAL_NOT_OBSERVED')
+          persistResult(entry,toResult({status:'UNKNOWN',code:'WATCHDOG_REFRESH_INSTALL_OUTCOME_UNKNOWN'}));
+      }catch(error){
+        persistResult(entry,toResult({status:invoked?'UNKNOWN':'BLOCKED',
+          code:safeCode(error?.code??error?.message)}));
+      }
+    }).catch(()=>{/* Preserve claim for journal reconciliation. */})
+      .finally(()=>{if(watchdogRefreshWorker===worker)watchdogRefreshWorker=null;});
+    return {status:'RUNNING',code:'WATCHDOG_REFRESH_CLAIMED',requestId:raw.requestId};
+  }
   async function processIssue(issue){
     const repositoryVisibility=await repositoryAllowed();
+    if(issue?.title===WATCHDOG_REFRESH_ISSUE_TITLE)return processWatchdogRefreshIssue(issue,repositoryVisibility);
     const publicCandidate=issue?.title===ISSUE_TITLE&&issue.state==='OPEN'&&
       Number.isSafeInteger(issue.number)&&issue.number>0&&
       [CI_CONTROLLER_ACTOR,'app/github-actions'].includes(issue.author?.login)&&
@@ -1527,7 +1864,7 @@ export function createMaintenanceAgent({
       // Summary filtering avoids unnecessary reads; processIssue still verifies
       // the full Issue actor, label, request body and approval before applying.
       if(![ISSUE_TITLE,R6_HOST_ISSUE_TITLE,R54_B_ISSUE_TITLE,SOURCE_BUNDLE_ISSUE_TITLE,
-        INSTALLED_RECOVERY_ISSUE_TITLE,S6_ONCE_ISSUE_TITLE].includes(entry?.title))continue;
+        INSTALLED_RECOVERY_ISSUE_TITLE,S6_ONCE_ISSUE_TITLE,WATCHDOG_REFRESH_ISSUE_TITLE].includes(entry?.title))continue;
       seen.add(number);
       const cached=settledIssueCache.get(number);
       const updatedAt=entry?.updatedAt;
@@ -1539,6 +1876,11 @@ export function createMaintenanceAgent({
       settledIssueCache.delete(number);
       try{
         const issue=await issueDetails(number);
+        if(issue?.title===WATCHDOG_REFRESH_ISSUE_TITLE){
+          const result=await processWatchdogRefreshIssue(issue,visibility);
+          results.push({...result,executionRoute:'INDEPENDENT_MAINTENANCE_RECEIVER'});
+          continue;
+        }
         if(!independentExecution&&issue.labels?.some(x=>x.name==='pc-independent')){
           if(independentReceiverDispatch()!==true)continue;
           independentWorker??=createMaintenanceAgent({stateDir:root,repo,title,label,allowedActors,
@@ -1583,7 +1925,9 @@ export function createMaintenanceAgent({
       results.shift();
     return results;
   }
-  return {pollOnce,processIssue,loadLedger,updaterStatus,independentExecutionSupported:true};
+  return {pollOnce,processIssue,loadLedger,updaterStatus,independentExecutionSupported:true,
+    hasActiveWatchdogRefresh:()=>watchdogRefreshWorker!==null,
+    waitForWatchdogRefresh:()=>watchdogRefreshWorker?.promise??Promise.resolve()};
 }
 
 function verifyInstalledTools(root){
@@ -1655,11 +1999,23 @@ export async function main(args=process.argv.slice(2)){
   let lease;
   try{lease=acquireMaintenanceLock(root,'receiver');}
   catch(error){if(error?.code==='MAINTENANCE_LOCK_BUSY_OR_RECOVERY_REQUIRED')return;throw error;}
+  let agent=null;
   try{
-    attestReceiverOrigin(root,lease.owner);
-    const agent=createMaintenanceAgent({stateDir:root,verifyInstalledSource:()=>verifyInstalledTools(root),independentReceiverDispatch:()=>independentReceiverDispatchEnabled()});
+    const origin=attestReceiverOrigin(root,lease.owner);
+    const refreshOrigin=()=>{
+      try{
+        const owner=JSON.parse(fs.readFileSync(path.join(root,'leases','receiver','owner.json'),'utf8'));
+        const installed=JSON.parse(fs.readFileSync(path.join(root,'MAINTENANCE_INSTALL.json'),'utf8'));
+        return process.platform==='win32'&&!process.env.GITHUB_ACTIONS&&!process.env.RUNNER_NAME&&
+          path.resolve(root).toLowerCase()===path.resolve('E:/ZGmini/automation/pc-maintenance').toLowerCase()&&
+          origin.pid===process.pid&&owner.pid===origin.pid&&owner.nonce===origin.nonce&&
+          installed.sourceSha===origin.sourceSha&&installed.startupSha256===origin.startupSha256;
+      }catch{return false;}
+    };
+    agent=createMaintenanceAgent({stateDir:root,verifyInstalledSource:()=>verifyInstalledTools(root),
+      independentReceiverDispatch:()=>independentReceiverDispatchEnabled(),watchdogRefreshOrigin:refreshOrigin});
     do{
-      if(cooperativeStopRequested(root,lease.owner))break;
+      if(!agent.hasActiveWatchdogRefresh()&&cooperativeStopRequested(root,lease.owner))break;
       try{const results=await agent.pollOnce();atomicReplace(path.join(root,'RECEIVER_STATUS.json'),JSON.stringify({at:new Date().toISOString(),pid:process.pid,status:results[0]?.code==='PUBLIC_B_EFFECT_HELD'?'PUBLIC_SOURCE_ONLY':'LISTENING',results})+'\n');}
       catch(error){
         if(mode==='--once')throw error;
@@ -1668,10 +2024,10 @@ export async function main(args=process.argv.slice(2)){
         process.stderr.write('MAINTENANCE_POLL_WAIT: '+safeCode(error?.code??error?.message)+'\n');
         atomicReplace(path.join(root,'RECEIVER_STATUS.json'),JSON.stringify({at:new Date().toISOString(),pid:process.pid,status:'POLL_WAIT',code:safeCode(error?.code??error?.message)})+'\n');
       }
-      if(mode==='--once'||cooperativeStopRequested(root,lease.owner))break;
+      if(mode==='--once'||(!agent.hasActiveWatchdogRefresh()&&cooperativeStopRequested(root,lease.owner)))break;
       await new Promise(resolve=>setTimeout(resolve,60_000));
     }while(true);
-  }finally{lease.release();}
+  }finally{try{await agent?.waitForWatchdogRefresh();}finally{lease.release();}}
 }
 
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){

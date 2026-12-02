@@ -185,6 +185,12 @@ function readExternalRuntimeManifestPins(){
 // installed Watchdog. This is evidence only and never a claim inventory or
 // an installation grant. A failed observation does not invalidate unrelated
 // Watchdog bundle preimage evidence.
+export function assertCurrentRefreshExternalPins(approval,readPins=readExternalRuntimeManifestPins){
+ // Restrict the in-lease comparison to the current ABC refresh.
+ if(approval?.mode!=='REFRESH_19_TO_19_CAS'||!Object.hasOwn(approval,'independentControllerPolicy'))return;
+ need(JSON.stringify(readPins())===JSON.stringify(approval.externalRuntimeManifestPins),
+  'INSTALL_EXTERNAL_RUNTIME_PREWRITE_MISMATCH');
+}
 function observeMaintenanceTransitionMarkers(){
  return independentCasTransitionMarkers.filter(({file})=>{
   try{fs.lstatSync(file);return true;}catch(error){if(error?.code==='ENOENT')return false;throw error;}
@@ -480,7 +486,13 @@ export async function main(args=process.argv.slice(2),candidateEvidence={}){
    newModulePresent:false,aclWrites:0};
  }
  need(args.length===2&&args[0]==='--apply'&&/^[a-f0-9-]{36}$/.test(args[1]),'INSTALL_ARGS_DENIED');
- const a=validateInstallApproval(load(path.join(repo,'approvals/independent-cas-activations',args[1]+'.json')));
+ const manifestFile=path.join(repo,'approvals/independent-cas-activations',args[1]+'.json');
+ const remotePin=process.env.ZGMINI_WATCHDOG_REFRESH_MANIFEST_SHA256;
+ if(remotePin!==undefined)direct(manifestFile);
+ const manifestBytes=fs.readFileSync(manifestFile);
+ if(remotePin!==undefined)need(/^[a-f0-9]{64}$/.test(remotePin)&&hash(manifestBytes)===remotePin,
+  'INSTALL_REMOTE_MANIFEST_HASH_MISMATCH');
+ const a=validateInstallApproval(JSON.parse(manifestBytes.toString('utf8')));
  need(a.requestId===args[1],'INSTALL_REQUEST_MISMATCH');
  git(['merge-base','--is-ancestor',a.sourceSha,'HEAD']);
  for(const [rel,digest] of Object.entries(a.files))need(hash(source(a.sourceSha,rel))===digest&&git(['hash-object','--path='+rel,rel]).toString().trim()===git(['rev-parse',a.sourceSha+':'+rel]).toString().trim(),'INSTALL_SOURCE_HASH_MISMATCH');
@@ -535,6 +547,7 @@ export async function main(args=process.argv.slice(2),candidateEvidence={}){
   }
   fs.writeFileSync(backup+'/SNAPSHOT.json',JSON.stringify({approval:a,protectedState:before.protectedState,oldOwner:before.owner},null,2)+'\n',{flag:'wx'});
   stage='BACKUP_VERIFIED';
+  assertCurrentRefreshExternalPins(a);
   need(hash(fs.readFileSync(install))===a.preimageManifestSha256&&hash(fs.readFileSync(script))===a.preimageSourceSha256&&readTrustedReceiptAclDigest().sha256===a.receiptPathAclSha256,'INSTALL_PREWRITE_CAS_MISMATCH');
   if(upgrading){const latest=readInstalledBundlePreimage(load(install),prior);need(latest.manifestSha256===a.preimageBundleManifestSha256&&samePinnedFiles(latest.files,a.preimageBundleFiles,prior),'INSTALL_PREWRITE_BUNDLE_CAS_MISMATCH');}
   for(const d of destinations){
@@ -588,7 +601,8 @@ export async function main(args=process.argv.slice(2),candidateEvidence={}){
     if(activationReady(status,owner.pid,true)){
      need(readTrustedReceiptAclDigest().sha256===a.receiptPathAclSha256&&JSON.stringify(protection())===JSON.stringify(before.protectedState),'INSTALL_POSTCHECK_DRIFT');
      for(const d of destinations){direct(d.file);need(fs.readFileSync(d.file).equals(d.bytes),'INSTALL_POSTCHECK_BYTES_MISMATCH');}
-     stage='READY2_AND_POSTCHECK_VERIFIED';
+     assertCurrentRefreshExternalPins(a);
+      stage='READY2_AND_POSTCHECK_VERIFIED';
      lock.release();lockReleased=true;
      for(let k=0;k<35;k++){
       const live=load(home+'/STATUS.json'),current=load(home+'/receiver/owner.json');
