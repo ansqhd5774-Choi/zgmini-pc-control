@@ -257,7 +257,7 @@ function readLocalPoint(dataRoot,day){
  }finally{db?.close()}
 }
 const exactPoint=(a,b)=>Boolean(a&&b&&a.observedAt===b.observedAt&&Object.is(a.score,b.score));
-function periodPoint(reply,period,point){
+function periodPoint(reply,period,point,{latest=true}={}){
  const v=reply?.body;
  if(reply?.httpStatus!==200||v?.status!=='READY'||v.period!==period||
   v.version!=='CNN_OBSERVED_ARCHIVE_R1'||v.sampled!==false||
@@ -269,7 +269,8 @@ function periodPoint(reply,period,point){
  if(!/^\d{4}-\d{2}-\d{2}$/.test(v.range?.start??'')||
   !/^\d{4}-\d{2}-\d{2}$/.test(v.range?.end??'')||
   day<v.range.start||day>v.range.end)return false;
- return exactPoint(v.points.at(-1),point)&&(period!=='1D'||v.points.length>=2);
+ return (latest?exactPoint(v.points.at(-1),point):v.points.some(p=>exactPoint(p,point)))&&
+  (period!=='1D'||v.points.length>=2);
 }
 export function compareCnnCurrentPoint(local,remote,replies){
  const publicPoint=replies?.current?.httpStatus===200?currentPoint(replies.current.body):null;
@@ -310,6 +311,46 @@ export async function inspectCnnCurrentPointReadback(dataRoot,{
  try{remote=queryFixed?await queryFixed(day):await readD1(dataRoot,fileSystem,day,{pointOnly:true});}
  catch(error){failure=classifyCnnD1ReadFailure(error)}
  return {...compareCnnCurrentPoint(local,remote,replies),
+  localReadCompleted:local!==null,d1ReadCompleted:remote!==null,
+  ...(failure?{d1Failure:failure}:{})};
+}
+
+// Link an already observed public UI point to retained archives. Current rows
+// may have legitimately advanced; never assert their historical contents.
+// Require both public windows before consulting the stored archive at all.
+export function validCnnReferencePoint(point){
+ return point!==null&&typeof point==='object'&&!Array.isArray(point)&&
+  Object.keys(point).sort().join(',')==='observedAt,score'&&iso(point.observedAt)&&score(point.score);
+}
+export async function inspectCnnReferencePointReadback(dataRoot,referencePoint,{
+ localRead=readLocalPoint,queryFixed=null,fetchFixed=null,fileSystem=fs
+}={}){
+ const result={status:'STATE_UNKNOWN',code:'CNN_REFERENCE_PUBLIC_UNVERIFIED',
+  evidenceScope:'RETAINED_ARCHIVE_LINK_TO_PUBLIC_UI_POINT_NOT_HISTORICAL_CURRENT_ROWS',
+  publicPoint:null,stages:{localArchive:null,d1Archive:null,oneDay:null,oneWeek:null},
+  providerCalls:0,d1Writes:0,operationalWrites:0};
+ if(!validCnnReferencePoint(referencePoint))return {...result,code:'CNN_REFERENCE_INVALID'};
+ const replies={};
+ await Promise.all(PERIODS.map(async period=>{
+  try{replies[period]=fetchFixed?await fetchFixed(period):await readApi(period);}
+  catch{replies[period]={httpStatus:null,body:null};}
+ }));
+ const stages=result.stages;
+ stages.oneDay=periodPoint(replies['1D'],'1D',referencePoint,{latest:false});
+ stages.oneWeek=periodPoint(replies['1W'],'1W',referencePoint,{latest:false});
+ if(stages.oneDay!==true||stages.oneWeek!==true)return result;
+ result.publicPoint={observedAt:referencePoint.observedAt,score:referencePoint.score};
+ const day=referencePoint.observedAt.slice(0,10);
+ const member=rows=>{const archive=summarizeFeed(rows?.observed,'observed',day);
+  return archive.status==='READ'?archive.points.some(p=>exactPoint(p,referencePoint)):null;};
+ let local=null,remote=null,failure=null;
+ try{local=localRead(dataRoot,day);}catch{}
+ try{remote=queryFixed?await queryFixed(day):await readD1(dataRoot,fileSystem,day,{pointOnly:true});}
+ catch(error){failure=classifyCnnD1ReadFailure(error);}
+ stages.localArchive=member(local);stages.d1Archive=member(remote);
+ const pass=Object.values(stages).every(v=>v===true);
+ return {...result,status:pass?'PASS':'STATE_UNKNOWN',
+  code:pass?'CNN_REFERENCE_ARCHIVES_MATCHED':'CNN_REFERENCE_ARCHIVES_UNVERIFIED',
   localReadCompleted:local!==null,d1ReadCompleted:remote!==null,
   ...(failure?{d1Failure:failure}:{})};
 }
