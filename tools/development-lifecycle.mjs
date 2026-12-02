@@ -40,12 +40,16 @@ export async function maintainPullRequest(number,api,{apply=true}={}){
  }catch{ /* advisory observation failure must not prevent independent PR review */ }
  const plan=classifyPullRequest(pr,comparison,checks);
  if(!apply||plan.action!=='UPDATE_BRANCH')return {number,...plan};
- if(checks===null)return {number,action:'NONE',reason:'CI_CHECKS_UNVERIFIED',behind:plan.behind};
+ // CI observation is advisory; explicit Owner sync relies on repository/HEAD checks.
+ const ciObservation=checks===null?'CI_CHECKS_UNVERIFIED':checks.length===0?'CI_CHECKS_NOT_OBSERVED':'CI_CHECKS_OBSERVED';
  const fresh=await api(`pulls/${number}`);
  if(fresh.head?.sha!==plan.expectedHead||fresh.state!=='open')return {number,action:'NONE',reason:'HEAD_CHANGED_REUSE_NEW_EVENT'};
+ if(fresh.base?.sha!==pr.base?.sha)return {number,action:'NONE',reason:'BASE_CHANGED_REUSE_NEW_EVENT'};
+ const revalidated=classifyPullRequest(fresh,comparison,checks);
+ if(revalidated.action!=='UPDATE_BRANCH')return {number,...revalidated,ciObservation};
  try{
   await api(`pulls/${number}/update-branch`,'PUT',{expected_head_sha:plan.expectedHead});
-  return {number,...plan,submitted:true,ciForNewHead:'PENDING'};
+  return {number,...plan,submitted:true,ciObservation,ciForNewHead:'PENDING'};
  }catch{return {number,action:'NONE',reason:'UPDATE_NOT_CONFIRMED_RECONCILE_HEAD',behind:plan.behind};}
 }
 // An uncertain PATCH is reconciled by exact objective readback, never replayed.
