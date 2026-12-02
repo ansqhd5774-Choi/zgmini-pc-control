@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {assertJobQueueMapping} from './helpers/workflow-job-fields.mjs';
 import {readFileSync} from 'node:fs';
 import {assertCompletedPcJobEvent, findOriginalIssueNumber, processCompletedPcJob,
   scopedSeatRead,scopedSeatProof,completeHandoffPages,
@@ -402,11 +403,7 @@ test('the new workflow remains opt-in, single-writer and self-hosted', () => {
   // Upstream runs rejected by if must not queue behind a real writer.
   assert.equal(yaml.includes('\nconcurrency:\n'),false,
     'skipped workflow events must not acquire a global lane');
-  const jobStart=yaml.indexOf('jobs:\n  enqueue-confirmed-failures:\n');
-  const queueStart=yaml.indexOf('    concurrency:\n      group: agent-handoff-pc-failure-intake\n      cancel-in-progress: false\n      queue: max\n',jobStart);
-  const admitStart=yaml.indexOf('    if: >-',jobStart);
-  assert.ok(jobStart>=0&&queueStart>jobStart&&admitStart>queueStart,
-    'only the admitted writer job owns the unchanged serialized queue');
+  assertJobQueueMapping(yaml,'enqueue-confirmed-failures','agent-handoff-pc-failure-intake');
   assert.equal((yaml.match(/^      group: agent-handoff-pc-failure-intake$/gm)||[]).length,1);
   assert.match(yaml, /group: agent-handoff-pc-failure-intake/);
   assert.match(yaml, /queue: max/);

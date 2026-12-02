@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {directFields,jobFields,assertMapping,assertJobQueueMapping} from './helpers/workflow-job-fields.mjs';
 import {readFileSync} from 'node:fs';
 
 const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8').replace(/\r\n/g,'\n');
@@ -22,10 +23,13 @@ test('PC ER1 execution remains restricted to original owner-issued issue event',
  for(const job of ['batch','resume-pair']){
   const block=operational.split('  '+job+':\n')[1];
   assert.ok(block);
-  assert.match(block,/^\s*# Keep the existing lane for admitted requests only\.\n    concurrency:\n      group: zgmini-er1-dec31-symbol-batch-a-one-shot\n      cancel-in-progress: false\n    if: >-/);
+  const fields=assertJobQueueMapping(operational,job,'zgmini-er1-dec31-symbol-batch-a-one-shot',null);
+  assertMapping(fields,'permissions',{contents:'read',issues:'write'});
+  assert.equal(fields.get('runs-on'),'[self-hosted, Windows, X64, zgmini-pc-control]');
  }
  assert.doesNotMatch(header,/issues:\s*write/);
- const scoped=[...operational.matchAll(/^    permissions:\n      contents: read\n      issues: write\n    runs-on: \[self-hosted, Windows, X64, zgmini-pc-control\]/gm)];
+ const jobs=directFields(directFields(operational,0).get('jobs'),2);
+ const scoped=[...jobs.values()].filter(block=>{const f=directFields(block,4);const p=directFields(f.get('permissions')??'',6);return p.get('contents')==='read'&&p.get('issues')==='write'&&f.get('runs-on')==='[self-hosted, Windows, X64, zgmini-pc-control]';});
  assert.equal(scoped.length,2,'both operational upload jobs must be explicitly scoped');
 });
 
@@ -52,7 +56,7 @@ test('offline PR verification uses hosted runner, read-only token and credential
 
 
 test('ER1 offline PR concurrency is isolated by PR and never touches the operational lane',()=>{
- assert.ok(offline.includes('concurrency:\n  group: er1-pair-contract-pr-'+String.fromCharCode(36)+'{{ github.event.pull_request.number }}\n  cancel-in-progress: true'));
+ assertMapping(directFields(offline,0),'concurrency',{group:'er1-pair-contract-pr-${{ github.event.pull_request.number }}','cancel-in-progress':'true'},2);
  assert.doesNotMatch(operational,/er1-pair-contract-pr-/);
  assert.doesNotMatch(offline,/zgmini-er1-dec31-symbol-batch-a-one-shot/);
 });
