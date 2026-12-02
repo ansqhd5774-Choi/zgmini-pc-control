@@ -54,7 +54,7 @@ test('fixed independent Writer source closure covers each relative static module
  assert.ok(independentWriterExecutionFiles.includes('r17-writer-b/r17-b-windows-probe.js'));
 });
 test('independent source checkout verifies installed seven-file pin and every staged executable byte',t=>{
- const checkout=fs.mkdtempSync(path.join(os.tmpdir(),'writer-stage-test-'));
+ const checkout=fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(),'writer-stage-test-')));
  t.after(()=>fs.rmSync(checkout,{recursive:true,force:true}));
  fs.mkdirSync(path.join(checkout,'.git'));
  const installedFiles=['tools/maintenance-contract.mjs','tools/maintenance-apply.mjs',
@@ -74,9 +74,9 @@ test('independent source checkout verifies installed seven-file pin and every st
  assert.throws(()=>verifyIndependentWriterCheckout(checkout,installed,{gitRun}),/WRITER_B_STAGE_CONTROL_BYTES_STOP/);
 });
 test('Writer request cannot invoke the ordinary maintenance observer without installed Receiver origin',async t=>{
- const root=fs.mkdtempSync(path.join(os.tmpdir(),'writer-origin-test-'));
+ const root=fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(),'writer-origin-test-')));
  t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
- const agent=createMaintenanceAgent({stateDir:root,independentExecution:true,
+ const agent=createMaintenanceAgent({stateDir:root,leaseRoot:root,independentExecution:true,
   independentReceiverDispatch:()=>true,execFileImpl:async(_file,args)=>{
    if(args[0]==='repo')return {stdout:JSON.stringify({isPrivate:false,nameWithOwner:REPO})};
    if(args[0]==='api'&&args[1]==='repos/'+REPO)return {stdout:JSON.stringify({id:1442936296,full_name:REPO,private:false,owner:{id:327938088,login:OWNER}})};
