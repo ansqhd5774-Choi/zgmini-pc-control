@@ -327,6 +327,23 @@ export function validateExistingHandoffReceipt(issue,body,receipt,issueNumber){
    code('HANDOFF_LEDGER_REQUEST_DRIFT');
  return admitted;
 }
+// Only proven terminal receipts may be skipped. Unknown outcomes and
+// multiple new write intents still block the handoff lane.
+export function selectHandoffIntent(intents,inspect){
+ if(!Array.isArray(intents)||intents.length>16)code('HANDOFF_QUEUE_UNVERIFIED');
+ const seen=new Set(),pending=[];
+ for(const item of intents){
+  const n=item?.number;
+  if(!Number.isSafeInteger(n)||n<1||seen.has(n))code('HANDOFF_QUEUE_UNVERIFIED');
+  seen.add(n);
+  const state=inspect(n);
+  if(state==='PASS'||state==='SOURCE_STAGING_FAILED')continue;
+  if(state!=='NEW')code('HANDOFF_QUEUE_UNVERIFIED');
+  pending.push(n);
+ }
+ if(pending.length>1)code('HANDOFF_MULTIPLE_OR_INVALID_INTENTS');
+ return pending[0]??null;
+}
 export function verifyHandoffIsolatedSource({
  checkout, approval, approvalBytes, body, installed, gitRun=git,
  readBytes=p=>fs.readFileSync(p)
@@ -703,9 +720,27 @@ export async function main(){
    if(!Array.isArray(listed))code('HANDOFF_ISSUE_LIST_INVALID');
    const intents=listed.filter(q=>q?.title===handoffTitle);
    if(!intents.length)return;
-   if(intents.length!==1||!Number.isSafeInteger(intents[0].number))
-     code('HANDOFF_MULTIPLE_OR_INVALID_INTENTS');
-   issueNumber=intents[0].number;
+   // Avoid extra network reads for the normal single-intent path.
+   if(intents.length===1&&Number.isSafeInteger(intents[0].number)){
+    issueNumber=intents[0].number;
+   }else{
+    issueNumber=selectHandoffIntent(intents,n=>{
+     const q=JSON.parse(ghRead(['issue','view',String(n),'--repo',repo,
+       '--json','number,title,state,author,labels,body']));
+     const body=JSON.parse(q.body??'');
+     const admitted=validateHandoffStaging(q,body);
+     if(q.number!==n)code('HANDOFF_QUEUE_UNVERIFIED');
+     const file=path.join(home,'handoff-attempts',admitted.requestId+'.json');
+     if(!fs.existsSync(file))return 'NEW';
+     const receipt=read(file);
+     validateExistingHandoffReceipt(q,body,receipt,n);
+     if(receipt.status==='PASS')return 'PASS';
+     if(receipt.status==='BLOCKED'&&receipt.phase==='SOURCE_STAGING_FAILED')
+      return 'SOURCE_STAGING_FAILED';
+     return 'UNVERIFIED';
+    });
+    if(issueNumber===null)return;
+   }
    const issue=JSON.parse(ghRead(['issue','view',String(issueNumber),'--repo',repo,
      '--json','number,title,state,author,labels,body']));
    let body;
