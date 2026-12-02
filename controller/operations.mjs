@@ -1,24 +1,150 @@
+import {inspectW06FixedReceiptsReadonly} from './w06-fixed-receipt-readonly.mjs';
+import {inspectProcessInventoryReadonly,inspectServiceTaskInventoryReadonly} from './process-inventory-readonly.mjs';
+import {inspectPolicyCas} from './policy-cas-readonly.mjs';
+import {inspectS64069ReconciliationReadonly} from './s6-journal-readonly.mjs';
 import fs from 'node:fs';import path from 'node:path';import os from 'node:os';import {execFileSync,spawn,spawnSync} from 'node:child_process';import {TextDecoder} from 'node:util';import {need,digest,writeJson} from './common.mjs';
+import {waitForMemoryAdmission} from './memory-admission.mjs';
 import {inspectFearGreedArchive} from './fear-greed-archive-readonly.mjs';
-import {inspectAlpacaQuotaReadonly} from './alpaca-quota-readonly.mjs';
+import {inspectCnnPublicReadback} from './cnn-public-d1-api-readback-readonly.mjs';
 import {inspectPcSource} from './pc-source-readonly.mjs';
+import {inspectWriterInstallPreimage} from './writer-install-preimage-readonly.mjs';
+import {inspectWriterPublicationEvidence} from './writer-publication-evidence-readonly.mjs';
+import {inspectEmploymentR6D1Readback} from './employment-r6-d1-readback-readonly.mjs';
+import {inspectR54PublicReadback} from './market-r54-d1-api-readback-readonly.mjs';
+import {inspectW05FiveKeyD1ApiReadback} from './w05-five-key-d1-api-readback-readonly.mjs';
+import {inspectW05CloudflareActive} from './w05-cloudflare-deployment-readonly.mjs';
+import {inspectW05CloudflareRum} from './w05-cloudflare-rum-readonly.mjs';
+import {inspectInflation7D1Readback} from './inflation7-d1-readback-readonly.mjs';
+import {inspectInflation19D1Readback} from './inflation19-d1-readback-readonly.mjs';
 import {inspectCoreRuntimeSource} from './core-runtime-source-readonly.mjs';
+import {observeInflationCoreLock} from './inflation-core-lock-observation-readonly.mjs';
+import {inspectInflationEvent129Once} from './inflation-event129-evidence-readonly.mjs';
+import {inspectWriterB1063Recovery} from './writer-b-1063-recovery-readonly.mjs';
+import {inspectSharedResourceReleaseReadonly} from './shared-resource-release-readonly.mjs';
 import {inspectPcSourceOrigin} from './pc-source-origin-readonly.mjs';
 import {inspectR54SixFileInventory} from './r54-sixfile-inventory-readonly.mjs';
+import {inspectR54RuntimeBinding} from './r54-runtime-binding-readonly.mjs';
+import {inspectR47TaskActionReadonly} from './theme-r47-task-action-readonly.mjs';
 import {inspectR17Windows,R17_PATCH_TEXT} from './us-breadth-r17-preflight.mjs';
 import {inspectUsBreadthR17Runtime} from './us-breadth-r17-runtime-readonly.mjs';
+import {inspectUsBreadthR2PrivateReadonly} from './us-breadth-r2-private-readonly.mjs';
 import {inspectR17PostCancel,ONE_SHOT_DIAGNOSTIC_ID} from './r17-268-postcancel-readonly.mjs';
 import {inspectER1SavedInput} from './market-calendar-er1-saved-readonly.mjs';
+import {inspectInflationCausalSaved} from './inflation-causal-saved-readonly.mjs';
+import {inspectDeltaR44CheckpointEvidence} from './market-calendar-r44-runtime-readonly.mjs';
+import {inspectR44ExistingInputAudit} from './market-calendar-r44-input-audit-readonly.mjs';
+import {inspectR44ProductionReadonly} from './market-calendar-r44-production-readonly.mjs';
 import {inspectER1NovemberAvailability} from './market-calendar-er1-nov30-availability-readonly.mjs';
 import {inspectAssetR10Publication} from './asset-r10-publication-readonly.mjs';
 import {inspectAssetR10SourceBytes} from './asset-r10-source-readonly.mjs';
+import {inspectD05LineageReadonly,summarizeD05LineageOperation} from './d05-lineage-readonly.mjs';
+import {inspectSectorR3DatedLedger} from './sector-r3-dated-ledger-readonly.mjs';
+import {inspectSectorR3D1ApiReadback} from './sector-r3-d1-api-readback-readonly.mjs';
 import {inspectReleaseCalendarRuntime} from './release-calendar-runtime-readonly.mjs';
+import {inspectSourceInventory} from './source-inventory-runtime-readonly.mjs';
+import {inspectProviderActivity} from './provider-activity-runtime-readonly.mjs';
 import {inspectThemeL7RuntimeReadonly} from './theme-l7-runtime-readonly.mjs';
+import {inspectNineR32RawCoverage} from './theme-nine-r32-raw-coverage-readonly.mjs';
+import {inspectA401Private23} from './inflation-a401-private23-readonly.mjs';
+import {inspectA407IntegrityReadonly} from './inflation-a407-integrity-readonly.mjs';
 import {inspectInflation19RuntimeReadonly} from './inflation19-runtime-readonly.mjs';
+import {inspectInflationR2LocalReadonly} from './inflation-r2-local-readonly.mjs';
+import {inspectInflationR2D1Readback} from './inflation-r2-d1-readback-readonly.mjs';
+import {inspectInflationCensusM3ArchivedHeaders} from './inflation-census-m3-archived-headers-readonly.mjs';
+import {inspectInflationCandidatesRuntimeReadonly} from './inflation-candidates-runtime-readonly.mjs';
 import {inspectEmploymentR6Candidate} from './employment-r6-candidate-readonly.mjs';
 import {inspectEmploymentR6HostCas} from './employment-r6-host-cas-readonly.mjs';
 import {inspectEmploymentR6WalMemoryPreflight} from './employment-r6-wal-memory-readonly.mjs';
+import {inspectEmploymentR6CollectionEvidence,R6_READONLY_STAGES} from './employment-r6-collection-evidence-readonly.mjs';
+import {inspectEmploymentR6RawRunLight} from './employment-r6-raw-run-attestation-readonly.mjs';
+import {inspectBeaMfgArchiveReadonly} from './earnings-bea-mfg-archive-readonly.mjs';
+import {inspectBeaUnitArchiveReadonly} from './earnings-bea-unit-archive-readonly.mjs';
+import {inspectBeaNipaCaptureReadonly} from './earnings-bea-nipa-capture-readonly.mjs';
+import {runW05ServiceStoredReadonly} from './w05-wpsfd42-service-readonly.mjs';
+// Fixed Public A candidate: read-only, bounded, no dynamic paths or private output.
+// A source PR or Workflow success does NOT install or authorize this operation.
+export function inspectControllerOperatingAuditReadonly({
+ filesystem=fs,now=Date.now,pidAlive=pid=>{
+  try{process.kill(pid,0);return true;}catch{return null;}
+ },controlRoot='E:/ZGmini/automation/pc-control',
+ watchdogRoot='E:/ZGmini/automation/pc-watchdog'
+}={}){
+ const safeRead=(file,maxBytes=131072)=>{
+  try{
+   const st=filesystem.lstatSync(file);
+   if(!st.isFile()||st.isSymbolicLink()||st.size<2||st.size>maxBytes)return null;
+   const obj=JSON.parse(filesystem.readFileSync(file,'utf8'));
+   return obj&&typeof obj==='object'&&!Array.isArray(obj)?obj:null;
+  }catch{return null;}
+ };
+ const pid=n=>Number.isSafeInteger(n)&&n>0?n:null;
+ const iso=s=>typeof s==='string'&&/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(s)&&
+  Number.isFinite(Date.parse(s))&&new Date(Date.parse(s)).toISOString()===s?Date.parse(s):null;
+ const fresh=(s,limit)=>{
+  const at=iso(s),clock=now();
+  return at!==null&&Number.isFinite(clock)&&clock>=at&&clock-at<limit;
+ };
+ const alive=n=>pid(n)!==null&&pidAlive(n)===true;
+ const wd=safeRead(path.join(watchdogRoot,'STATUS.json'),16384);
+ const wdOwner=safeRead(path.join(watchdogRoot,'receiver','owner.json'),4096);
+ const supervisor=safeRead(path.join(controlRoot,'SUPERVISOR_STATUS.json'),32768);
+ const supOwner=safeRead(path.join(controlRoot,'leases','supervisor','owner.json'),4096);
+ const host=safeRead(path.join(controlRoot,'host.json'),32768);
+ const wdHealthy=wd?.state==='HEALTHY'&&fresh(wd?.at,60000)&&
+  pid(wd?.pid)!==null&&wd.pid===wdOwner?.pid&&alive(wd.pid);
+ const first=pid(wd?.standbyPid),second=pid(wd?.secondStandbyPid);
+ const pairReady=wdHealthy&&wd.standbyRole==='READY'&&
+  wd.secondStandbyRole==='READY'&&wd.standbyReadyCount===2&&
+  first!==null&&second!==null&&first!==second&&
+  first!==wd.pid&&second!==wd.pid&&alive(first)&&alive(second);
+ const children=supervisor?.children;
+ const supervisorReady=fresh(supervisor?.at,45000)&&
+  typeof supOwner?.nonce==='string'&&supOwner.nonce.length>0&&
+  pid(supervisor?.pid)!==null&&supervisor.pid===supOwner.pid&&
+  alive(supervisor.pid)&&supervisor?.sourceSha===host?.controllerSourceSha&&
+  /^[a-f0-9]{40}$/.test(host?.controllerSourceSha??'')&&
+  supervisor.mode==='LISTENING'&&Array.isArray(children)&&children.length===6&&
+  Array.from({length:6},(_,i)=>i+1).every(seat=>{
+   const same=children.filter(c=>c?.seat===seat);
+   return same.length===1&&same[0].alive===true&&alive(same[0].pid);
+  })&&wd?.supervisorPid===supervisor.pid&&iso(wd?.heartbeatAt)!==null&&
+  Math.abs(Date.parse(wd.heartbeatAt)-Date.parse(supervisor.at))<45000;
+ const targets=[
+  ['postcheck','pc-update-3f1c0413-37dd-4b44-900e-75c709d492ff-postcheck',
+   'core-status','run-46051863226-1-seat-6'],
+  ['smoke','pc-stage5-4263-recovery-smoke-20261128-01',
+   'runner-smoke','run-46052065337-1-seat-6']
+ ];
+ const original={};
+ for(const [key,requestId,operation,jobId] of targets){
+  const ledger=safeRead(path.join(controlRoot,'ledger',requestId+'.json'));
+  const report=ledger?.report;
+  original[key]=Boolean(/^[a-f0-9]{64}$/.test(ledger?.payloadSha??'')&&
+   report?.schema==='ZGMINI_PC_RESULT_V1'&&report.requestId===requestId&&
+   report.operation===operation&&report.jobId===jobId&&report.seat===6&&
+   report.status==='PASS'&&report.firstFail===null&&
+   report.protectedStateUnchanged===true&&report.reused!==true&&
+   /^[A-Z0-9_]{1,96}$/.test(report.code??'')&&
+   report.actualExecutionSha==='555f95708984580cd7d5a0fd05a80b718e867710');
+ }
+ const complete=pairReady&&supervisorReady&&original.postcheck&&original.smoke;
+ return {status:complete?'PASS':'STATE_UNKNOWN',
+  code:complete?'OPERATING_AUDIT_READONLY_VERIFIED':'OPERATING_AUDIT_EVIDENCE_INCOMPLETE',
+  evidenceScope:'FIXED_LOCAL_SNAPSHOT_NO_PUBLIC_RAW_LEDGER',
+  watchdogReady:wdHealthy,standbyPairReady:pairReady,
+  supervisorVerified:supervisorReady,
+  localPostcheckLedgerVerified:original.postcheck,
+  localRunnerSmokeLedgerVerified:original.smoke,
+  operationalWrites:0,providerCalls:0,d1Writes:0,sqliteOpened:false};
+}
 const activeTasks=['ZGMINI-PC-Local-Core','ZGMINI-PC-Local-Korea'];
+// Fixed, non-sensitive stage values for diagnosing a confirmed core-status Worker timeout.
+// No raw checkpoint contents, machine paths, PIDs, or task XML leave the job workspace.
+export const CORE_STATUS_STAGES=Object.freeze([
+ 'CORE_STATUS_ENTERED','CORE_LOCK_READ','CORE_CHECKPOINT_CYCLE',
+ 'CORE_CHECKPOINT_COLLECTION','CORE_CHECKPOINT_WRITER','CORE_CONFIG',
+ 'CORE_TASK_HASHES','CORE_STATUS_DONE'
+]);
 const retiredIranTask='ZGMINI-PC-Iran-Progress-R13';
 const taskNotFound=text=>/cannot find the file|cannot find the specified|does not exist|지정.*(?:파일|작업|경로).*찾을 수 없|찾을 수 없.*(?:파일|작업|경로)/i.test(text);
 const decodeTaskOutput=bytes=>new TextDecoder('euc-kr').decode(bytes);
@@ -29,11 +155,16 @@ export function attestRetiredIranAbsence({exact,inventory}){
  need(exact.status!==0,'RETIRED_IRAN_UNEXPECTEDLY_ACTIVE');
  need(exact.status===1&&taskNotFound(decodeTaskOutput(exact.stderr??Buffer.alloc(0))),
   'RETIRED_IRAN_QUERY_UNCERTAIN');
- need(inventory&&!inventory.error&&!inventory.signal&&inventory.status===0,
-  'RETIRED_IRAN_INVENTORY_UNAVAILABLE');
+ // Preserve the existing fail-closed code while distinguishing a failed
+ // scheduler command from a successful command with an unparseable inventory.
+ const inventoryError=probeReason=>Object.assign(
+  new Error('RETIRED_IRAN_INVENTORY_UNAVAILABLE'),
+  {code:'RETIRED_IRAN_INVENTORY_UNAVAILABLE',probeReason});
+ if(!inventory||inventory.error||inventory.signal||inventory.status!==0)
+  throw inventoryError('SCHTASKS_INVENTORY_COMMAND_FAILED');
  const names=decodeTaskOutput(inventory.stdout??Buffer.alloc(0)).split(/\r?\n/)
   .map(line=>line.match(/^\s*"([^"]+)"\s*,/)?.[1]??null).filter(Boolean);
- need(names.length>0,'RETIRED_IRAN_INVENTORY_UNAVAILABLE');
+ if(names.length===0)throw inventoryError('SCHTASKS_INVENTORY_EMPTY_PARSE');
  need(!names.some(name=>/ZGMINI-PC-Iran/i.test(name)),'RETIRED_IRAN_UNEXPECTEDLY_ACTIVE');
  return 'APPROVED_RETIRED_ABSENT';
 }
@@ -45,64 +176,258 @@ export function nativeRetiredIranEvidence(){
   inventory:spawnSync(schtasks,['/Query','/FO','CSV','/NH'],opt)
  });
 }
-export function protectedState(dataRoot,{queryTask,retiredTaskEvidence=nativeRetiredIranEvidence}={}){
+export function protectedState(dataRoot,{queryTask,includeWriterFiles=true,tasks=activeTasks}={}){
  const output={files:{},tasks:{}};
- for(const name of ['config.json','quota-runner.cmd','run-local.cmd']){const f=path.join(dataRoot,'pc-writer',name);if(fs.existsSync(f))output.files[name]=digest(fs.readFileSync(f));}
+ if(includeWriterFiles)for(const name of ['config.json','quota-runner.cmd','run-local.cmd']){const f=path.join(dataRoot,'pc-writer',name);if(fs.existsSync(f))output.files[name]=digest(fs.readFileSync(f));}
+ // Only allowlisted active Core/Korea tasks may be included in an operation-scoped
+ // shared-state snapshot. The retired Iran task is intentionally absent and audited only by the
+ // explicit Core-status operation, never as a global pre/post execution gate.
  if(queryTask){
-  for(const task of activeTasks)output.tasks[task]=digest(queryTask(task));
-  output.tasks[retiredIranTask]=retiredTaskEvidence();
+  const allowed=new Set(activeTasks);
+  for(const task of tasks){
+   need(allowed.has(task),'PROTECTED_TASK_SCOPE_NOT_ALLOWED');
+   output.tasks[task]=digest(queryTask(task));
+  }
  }
  return output;
 }
-export function readCore(dataRoot,{queryTask,retiredTaskEvidence=nativeRetiredIranEvidence}={}){
+// Project only bounded, non-sensitive R6 status from existing Core/Writer ledgers.
+const r6GroupNames=new Set([
+ 'DOL_UI_WEEKLY_CLAIMS','BLS_EMPLOYMENT_SITUATION','BLS_JOLTS',
+ 'BLS_ECI','BLS_STATE_MSA','BLS_BED',
+]);
+const r6Code=value=>typeof value==='string'&&/^[A-Z][A-Z0-9_]{0,99}$/.test(value)?value:null;
+const r6Count=value=>Number.isSafeInteger(value)&&value>=0&&value<=100000?value:null;
+const r6RowCount=value=>Number.isSafeInteger(value)&&value>=0&&value<=1_000_000?value:null;
+const R6_ROW_CHANGE_KEYS=Object.freeze([
+ 'collectedRows','inserted','revised','noop','rejected','historyRowsAdded',
+ 'rawSnapshots','rawSnapshotNoops'
+]);
+const r6Time=value=>typeof value==='string'
+ &&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(value)
+ &&Number.isFinite(Date.parse(value))
+ &&new Date(value).toISOString()===value?value:null;
+function r6CollectionProjection(raw){
+ if(!raw||typeof raw!=='object'||Array.isArray(raw))return null;
+ const rows=(items,planned)=>Array.isArray(items)?items.slice(0,12).flatMap(item=>{
+  if(!item||!r6GroupNames.has(item.groupName))return [];
+  const status=r6Code(item.status);
+  if(!status)return [];
+  return [{groupName:item.groupName,status,
+   ...(r6Code(item.failureCode)?{failureCode:r6Code(item.failureCode)}:{}),
+   ...(!planned&&r6Count(item.providerRequests)!==null?{providerRequests:item.providerRequests}:{}),
+   ...(!planned?Object.fromEntries(R6_ROW_CHANGE_KEYS
+    .filter(key=>r6RowCount(item[key])!==null).map(key=>[key,item[key]])):{}),
+   ...(planned?{due:item.due===true,
+    ...Object.fromEntries(['retryAt','releaseAt','collectAt']
+     .map(key=>[key,r6Time(item[key])]).filter(([,value])=>value!==null))
+   }: {})}];
+ }).slice(0,6):[];
+ const stored=raw.lastStoredDolRelease;
+ const storedRelease=stored&&typeof stored==='object'&&!Array.isArray(stored)
+  &&['SUCCESS','PARTIAL','FAIL'].includes(stored.status)
+  &&r6Time(stored.completedAt)!==null
+  ?{status:stored.status,completedAt:stored.completedAt,
+    ...Object.fromEntries(R6_ROW_CHANGE_KEYS.filter(key=>r6RowCount(stored[key])!==null)
+      .map(key=>[key,stored[key]]))}:null;
+ return {status:r6Code(raw.status),code:r6Code(raw.code),
+  providerRequests:r6Count(raw.providerRequests),
+  groups:rows(raw.groups,false),plannedGroups:rows(raw.plannedGroups,true),
+  ...(storedRelease?{lastStoredDolRelease:storedRelease}:{})};
+}
+function r6LocalResultReadback(root,checksum,asOfDate,sourceStoredAt){
+ if(!/^[a-f0-9]{64}$/.test(checksum??''))return 'NO_HASH';
+ const folder=path.join(root,'employment-r6-public-results');
+ const file=path.join(folder,checksum+'.json');
+ try{
+  const dir=fs.lstatSync(folder),stat=fs.lstatSync(file);
+  if(!dir.isDirectory()||dir.isSymbolicLink()||!stat.isFile()||stat.isSymbolicLink()
+    ||stat.size<1||stat.size>8*1024*1024)return 'UNSAFE_OR_OVERSIZE';
+  const body=JSON.parse(fs.readFileSync(file,'utf8'));
+  if(digest(JSON.stringify(body))!==checksum)return 'HASH_MISMATCH';
+  if(body?.kind!=='EMPLOYMENT_R6_ONE_YEAR_STORED_DISPLAY_R1'
+    ||!Array.isArray(body?.indicators)||body.indicators.length!==29
+    ||body.asOfDate!==asOfDate||body.sourceStoredAt!==sourceStoredAt)
+    return 'METADATA_MISMATCH';
+  // Model provenance is read exclusively from the same checksum-verified body.
+  if(!/^EMP-R6-FORMULA-R(?:[0-9]{1,2}|2-CPS-2025-10)$/.test(body.methodologyVersion??'')
+    ||!/^sha256:[a-f0-9]{64}$/.test(body.formulaHash??''))return 'MODEL_PROVENANCE_INVALID';
+  return {status:'VERIFIED',methodologyVersion:body.methodologyVersion,
+   formulaHash:body.formulaHash};
+ }catch(error){return error?.code==='ENOENT'?'MISSING':'READ_FAILED';}
+}
+function r6PublicationProjection(report,root){
+ const raw=report?.employmentR6OneYear;
+ const failure=Array.isArray(report?.failures)
+  ?report.failures.find(item=>item?.id==='employment-r6-one-year-publication'):null;
+ if(!raw&&!failure)return null;
+ const safeDate=typeof raw?.asOfDate==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(raw.asOfDate)?raw.asOfDate:null;
+ const sourceStoredAt=Number.isSafeInteger(raw?.sourceStoredAt)&&raw.sourceStoredAt>0?raw.sourceStoredAt:null;
+ const projected={status:r6Code(raw?.status),failureCode:r6Code(failure?.reason),
+  asOfDate:safeDate,sourceStoredAt,
+  sourceFeatures:r6Count(raw?.sourceFeatures),
+  chartReadyFeatures:r6Count(raw?.chartReadyFeatures),
+  recentlyObservedFeatures:r6Count(raw?.recentlyObservedFeatures)};
+ const localHash=typeof raw?.localResultHash==='string'&&/^[a-f0-9]{64}$/.test(raw.localResultHash)?raw.localResultHash:null;
+ if(localHash!==null){
+  projected.localResultHash=localHash;
+  projected.localResultStored=typeof raw?.localResultStored==='boolean'?raw.localResultStored:null;
+  const result=r6LocalResultReadback(root,localHash,safeDate,sourceStoredAt);
+  projected.localResultReadback=typeof result==='string'?result:result.status;
+  if(typeof result==='object'&&result?.status==='VERIFIED'){
+   projected.methodologyVersion=result.methodologyVersion;
+   projected.formulaHash=result.formulaHash;
+  }
+ }
+ return projected;
+}
+export function readCore(dataRoot,{queryTask,retiredTaskEvidence=nativeRetiredIranEvidence,taskXmlHashes,onStage}={}){
+ const stage=value=>{if(typeof onStage==='function')onStage(value);};
+ stage('CORE_LOCK_READ');
  const root=path.join(dataRoot,'pc-writer'),out={lockPresent:fs.existsSync(path.join(root,'local-cycle.lock')),checkpoints:{},taskXmlHashes:{}};
- for(const file of ['local-cycle-last-run.json','local-collection-last-run.json','local-writer-last-run.json']){
+ for(const [index,file] of ['local-cycle-last-run.json','local-collection-last-run.json','local-writer-last-run.json'].entries()){
+  stage(['CORE_CHECKPOINT_CYCLE','CORE_CHECKPOINT_COLLECTION','CORE_CHECKPOINT_WRITER'][index]);
   const p=path.join(root,file);if(!fs.existsSync(p)){out.checkpoints[file]={exists:false};continue;}
   const s=fs.statSync(p);let data;try{data=JSON.parse(fs.readFileSync(p));}catch{data={};}
   out.checkpoints[file]={exists:true,modifiedAt:s.mtime.toISOString(),bytes:s.size,status:typeof data.status==='string'&&/^[A-Z0-9_:-]{1,80}$/.test(data.status)?data.status:null};
+  if(file==='local-collection-last-run.json'){
+   const employmentR6=r6CollectionProjection(data.employmentR6Collection);
+   if(employmentR6)out.checkpoints[file].employmentR6=employmentR6;
+  }
+  if(file==='local-writer-last-run.json'){
+   const employmentR6=r6PublicationProjection(data,root);
+   if(employmentR6)out.checkpoints[file].employmentR6=employmentR6;
+  }
  }
+ stage('CORE_CONFIG');
  const config=path.join(root,'config.json');if(fs.existsSync(config)){const c=JSON.parse(fs.readFileSync(config));const x=c.source;out.approvedSourceSha=[x?.sha,x?.commit,x?.commitSha,x,c.sourceSha].find(v=>typeof v==='string'&&/^[a-f0-9]{40}$/.test(v))??null;}
- if(queryTask){
+ stage('CORE_TASK_HASHES');
+ if(taskXmlHashes){
+  // Reuse the fixed engine's active Core/Korea precheck observation.
+  out.taskXmlHashes={...taskXmlHashes};
+ }else if(queryTask){
   for(const task of activeTasks)out.taskXmlHashes[task]=digest(queryTask(task));
-  out.taskXmlHashes[retiredIranTask]=retiredTaskEvidence();
  }
+ // The retired task is an explicit Core-status observation, not shared
+ // protection state. Preserve the rest of the snapshot when this one check
+ // is unavailable, and never convert unavailable evidence into absence.
+ if(queryTask||taskXmlHashes){
+  try{out.taskXmlHashes[retiredIranTask]=retiredTaskEvidence();
+   if(out.taskXmlHashes[retiredIranTask]==='UNVERIFIED')out.retiredTaskObservation='UNVERIFIED';}
+  catch{out.taskXmlHashes[retiredIranTask]='UNVERIFIED';out.retiredTaskObservation='UNVERIFIED';}
+ }
+ stage('CORE_STATUS_DONE');
  return out;
 }
 export function nativeTaskXml(task){return execFileSync(path.join(process.env.SystemRoot||'C:/Windows','System32','schtasks.exe'),['/Query','/TN',task,'/XML'],{windowsHide:true,timeout:12000,maxBuffer:262144});}
 export async function runOperation(request,context){
  const {workspace,dataRoot,policy,host,queryTask=nativeTaskXml,retiredTaskEvidence=nativeRetiredIranEvidence}=context;
+ if(request.operation==='process-inventory-readonly')return inspectProcessInventoryReadonly(context.processInventoryOptions??{});
+ if(request.operation==='process-service-task-inventory-readonly')return inspectServiceTaskInventoryReadonly(context.processInventoryOptions??{});
+ if(request.operation==='controller-operating-audit-readonly')return inspectControllerOperatingAuditReadonly();
+ if(request.operation==='w06-fixed-receipt-readonly')return inspectW06FixedReceiptsReadonly();
+ if(request.operation==='ci-controller-b-policy-cas-readonly')return inspectPolicyCas();
+ if(request.operation==='controller-s6-4069-journal-readonly')return inspectS64069ReconciliationReadonly();
  if(request.operation==='runner-smoke')return {status:'PASS',code:'RUNNER_COMMAND_EXECUTED',seat:context.seat,resource:{totalMiB:Math.floor(os.totalmem()/1048576),freeMiB:Math.floor(os.freemem()/1048576)},execution: 'CMD_TO_PINNED_NODE',providerCalls:0,d1Writes:0};
- if(request.operation==='core-status')return {status:'PASS',code:'CORE_READONLY_DIAGNOSIS',core:readCore(dataRoot,{queryTask,retiredTaskEvidence}),providerCalls:0,d1Writes:0,sqliteOpened:false};
+ if(request.operation==='core-status'){
+  // Only the fixed engine's missing pre-snapshot activates this scope. The
+  // outer result must remain STATE_UNKNOWN; local Core evidence is still useful.
+  const partial=context.skipProtectedTaskObservation===true&&policy.mutationsEnabled===false;
+  // This marker is scoped to the existing private, per-request Worker workspace.
+  // Best-effort diagnostic writes must never turn a successful read into a failure.
+  const onStage=stage=>{
+   if(typeof workspace!=='string'||!CORE_STATUS_STAGES.includes(stage))return;
+   try{writeJson(path.join(workspace,'core-status-readonly-stage.json'),{stage});}catch{}
+  };
+  onStage('CORE_STATUS_ENTERED');
+  const retiredProbe=Object.hasOwn(context,'retiredTaskHash')?
+   ()=>context.retiredTaskHash:retiredTaskEvidence;
+  const options=partial?{onStage}:context.protectedTaskHashes?
+   {taskXmlHashes:context.protectedTaskHashes,retiredTaskEvidence:retiredProbe,onStage}:
+   {queryTask,retiredTaskEvidence:retiredProbe,onStage};
+  const core=readCore(dataRoot,options);
+   core.usBreadthR2=inspectUsBreadthR2PrivateReadonly(dataRoot);
+   const taskObservationUnverified=partial||core.retiredTaskObservation==='UNVERIFIED';
+   return {status:taskObservationUnverified?'STATE_UNKNOWN':'PASS',
+   code:taskObservationUnverified?'CORE_READONLY_TASK_OBSERVATION_UNVERIFIED':'CORE_READONLY_DIAGNOSIS',core,
+   ...(taskObservationUnverified?{taskObservation:'UNVERIFIED'}:{}),
+   providerCalls:0,d1Writes:0,sqliteOpened:false};
+ }
+ if(request.operation==='d05-lineage-readonly')return summarizeD05LineageOperation(
+  inspectD05LineageReadonly(dataRoot,{approvedSourceSha:
+   Object.hasOwn(context,'d05ApprovedSourceSha')?context.d05ApprovedSourceSha:readCore(dataRoot).approvedSourceSha}));
+ if(request.operation==='sector-r3-dated-ledger-readonly')return inspectSectorR3DatedLedger(dataRoot);
+ if(request.operation==='sector-r3-d1-api-readback-readonly')return inspectSectorR3D1ApiReadback(dataRoot);
  if(request.operation==='core-runtime-source-readonly')return inspectCoreRuntimeSource();
+ if(request.operation==='inflation-core-lock-observation-readonly')
+  return observeInflationCoreLock({queryTask});
+ if(request.operation==='inflation-event129-evidence-readonly')
+  return inspectInflationEvent129Once();
+ if(request.operation==='shared-resource-release-readonly')return inspectSharedResourceReleaseReadonly({dataRoot,queryTask});
+  if(request.operation==='writer-b-1063-recovery-readonly')return inspectWriterB1063Recovery();
  if(request.operation==='fear-greed-archive-status')return inspectFearGreedArchive(dataRoot,{queryTask});
- if(request.operation==='alpaca-quota-readonly')return inspectAlpacaQuotaReadonly(dataRoot);
+ if(request.operation==='cnn-public-d1-api-readback-readonly')return await inspectCnnPublicReadback(dataRoot);
+ // Retain the operation ID for historical compatibility, but deny new execution.
+ if(request.operation==='alpaca-quota-readonly')return {status:'BLOCKED',code:'PROVIDER_REMOVED_ALPACA_REQUEST_DENIED',operationalWrites:0,providerCalls:0,d1Writes:0};
  if(request.operation==='pc-source-preflight')return inspectPcSource({dataRoot,coreTaskXml:queryTask('ZGMINI-PC-Local-Core')});
+ if(request.operation==='writer-install-preimage-readonly')return inspectWriterInstallPreimage(dataRoot,{coreTaskXml:queryTask('ZGMINI-PC-Local-Core'),approvedPreimageScope:context.approvedPreimageScope});
+ if(request.operation==='writer-publication-evidence-readonly')return inspectWriterPublicationEvidence(dataRoot);
+ if(request.operation==='employment-r6-d1-readback-readonly')return inspectEmploymentR6D1Readback(dataRoot);
+ if(request.operation==='market-r54-d1-api-readback-readonly')return inspectR54PublicReadback(dataRoot);
+ if(request.operation==='w05-five-key-d1-api-readback-readonly')return await inspectW05FiveKeyD1ApiReadback(dataRoot);
+ if(request.operation==='w05-cloudflare-deployment-readonly')return await inspectW05CloudflareActive(dataRoot);
+ if(request.operation==='w05-cloudflare-rum-readonly')return await inspectW05CloudflareRum(dataRoot);
+ if(request.operation==='inflation7-d1-readback-readonly')return inspectInflation7D1Readback(dataRoot);
+ if(request.operation==='inflation19-d1-readback-readonly')return inspectInflation19D1Readback(dataRoot);
  if(request.operation==='r17-268-postcancel-readonly'){
   if(request.requestId!==ONE_SHOT_DIAGNOSTIC_ID)return {status:'BLOCKED',code:'R17_268_ONE_SHOT_REQUEST_ID_STOP',providerCalls:0,d1Writes:0,operationalWrites:0};
   let coreTaskXml=null,sourceTrace=null,protectedStateSha256=null;
   try{coreTaskXml=queryTask('ZGMINI-PC-Local-Core');}catch{}
   if(coreTaskXml)try{sourceTrace=inspectPcSource({dataRoot,coreTaskXml});}catch{}
-  try{protectedStateSha256=digest(JSON.stringify(protectedState(dataRoot,{queryTask,retiredTaskEvidence})));}catch{}
+  try{protectedStateSha256=digest(JSON.stringify(protectedState(dataRoot,{queryTask:task=>task==='ZGMINI-PC-Local-Core'&&coreTaskXml!==null?coreTaskXml:queryTask(task)})));}catch{}
   return inspectR17PostCancel(dataRoot,{coreTaskXml,sourceTrace,patchText:R17_PATCH_TEXT,protectedStateSha256});
  }
  if(request.operation==='us-breadth-r17-preflight')return inspectR17Windows();
  if(request.operation==='us-breadth-r17-runtime-readonly')return inspectUsBreadthR17Runtime(dataRoot);
  if(request.operation==='pc-source-origin-readonly')return inspectPcSourceOrigin({dataRoot});
  if(request.operation==='r54-sixfile-inventory-readonly')return inspectR54SixFileInventory(dataRoot);
+ if(request.operation==='r54-runtime-binding-readonly')return inspectR54RuntimeBinding({queryTask});
+ if(request.operation==='r47-task-action-readonly')return inspectR47TaskActionReadonly();
  if(request.operation==='release-calendar-runtime-readonly'){
   let coreTaskXml=null;try{coreTaskXml=queryTask('ZGMINI-PC-Local-Core');}catch{}
   return inspectReleaseCalendarRuntime(dataRoot,{coreTaskXml});
  }
+ if(request.operation==='source-inventory-runtime-readonly')return inspectSourceInventory(dataRoot);
+ if(request.operation==='provider-activity-runtime-readonly')return inspectProviderActivity(dataRoot);
+ if(request.operation==='market-calendar-r44-runtime-readonly')return inspectDeltaR44CheckpointEvidence(dataRoot);
+ if(request.operation==='market-calendar-r44-input-audit-readonly')return inspectR44ExistingInputAudit(dataRoot);
+ if(request.operation==='market-calendar-r44-production-readonly')return inspectR44ProductionReadonly();
  if(request.operation==='market-calendar-er1-saved-status')return inspectER1SavedInput(dataRoot);
+ if(request.operation==='inflation-causal-saved-status')return inspectInflationCausalSaved(dataRoot);
  if(request.operation==='market-calendar-er1-nov30-availability')return inspectER1NovemberAvailability(dataRoot);
  if(request.operation==='asset-r10-publication-status')return inspectAssetR10Publication(dataRoot);
  if(request.operation==='asset-r10-source-readonly')return inspectAssetR10SourceBytes(dataRoot,{coreTaskXml:queryTask('ZGMINI-PC-Local-Core')});
  if(request.operation==='employment-r6-host-cas-readonly')return inspectEmploymentR6HostCas({host});
  if(request.operation==='employment-r6-wal-memory-preflight')return inspectEmploymentR6WalMemoryPreflight({host});
+ if(request.operation==='employment-r6-collection-evidence-readonly')return inspectEmploymentR6CollectionEvidence(dataRoot,{
+  // Stage marker contains only a literal phase and remains in the isolated job workspace.
+  onStage:stage=>{
+   if(typeof workspace!=='string'||!R6_READONLY_STAGES.includes(stage))return;
+   writeJson(path.join(workspace,'employment-r6-readonly-stage.json'),{stage});
+  },
+ });
+ if(request.operation==='employment-r6-raw-run-attestation-readonly')return inspectEmploymentR6RawRunLight(dataRoot);
+ if(request.operation==='earnings-bea-mfg-archive-readonly')return inspectBeaMfgArchiveReadonly(dataRoot);
+ if(request.operation==='earnings-bea-unit-archive-readonly')return inspectBeaUnitArchiveReadonly(dataRoot);
+ if(request.operation==='earnings-bea-nipa-capture-readonly')return inspectBeaNipaCaptureReadonly(dataRoot);
+ if(request.operation==='w05-wpsfd42-service-readonly')return await runW05ServiceStoredReadonly({request,host,dataRoot,workspace});
  if(request.operation==='employment-r6-candidate-stage-readonly'){
-  const minimum=policy.operations[request.operation].minimumFreeMiB??policy.minimumFreeMiBForHeavy;
-  if(os.freemem()/1048576<minimum)return {status:'BLOCKED',code:'RESOURCE_WAIT_MEMORY',
-    candidateExecuted:false,sqliteOpened:false,providerCalls:0,d1Writes:0};
+  // Admission already passed; a momentary RAM dip before the R6 worker
+  // must use the same bounded policy recheck, not an immediate one-shot denial.
+  const minimumFreeMiB=policy.operations[request.operation].minimumFreeMiB??policy.minimumFreeMiBForHeavy;
+  const memoryRecheck=await waitForMemoryAdmission({minimumFreeMiB,timeoutMs:0,intervalMs:1500});
+  if(!memoryRecheck.admitted)return {status:'BLOCKED',code:'RESOURCE_WAIT_MEMORY',
+    candidateExecuted:false,sqliteOpened:false,providerCalls:0,d1Writes:0,memoryRecheck};
   return inspectEmploymentR6Candidate(request,{host,workspace});
  }
  if(request.operation==='core-conflict-proof'){
@@ -125,7 +450,23 @@ export async function runOperation(request,context){
   return {status:'PASS',code:'SOURCE_COMMIT_READONLY_VERIFIED',sourceSha:data.sha,changedFileCount:data.files?.length??null,executedCandidateCode:false};
  }
  if(request.operation==='theme-l7-runtime-readonly')return inspectThemeL7RuntimeReadonly({dataRoot,queryTask});
+ if(request.operation==='theme-nine-r32-raw-coverage-readonly'){
+  // Recheck after the engine's admission without reducing the RAM minimum.
+  // A brief dip uses the same bounded common admission instead of one-shot rejection.
+  const minimumFreeMiB=policy.operations[request.operation].minimumFreeMiB;
+  const memoryRecheck=await waitForMemoryAdmission({minimumFreeMiB,timeoutMs:0,intervalMs:1500});
+  if(!memoryRecheck.admitted)return {status:'BLOCKED',code:'RESOURCE_WAIT_MEMORY',candidateExecuted:false,
+   memoryRecheck,providerCalls:0,sqliteOpened:false,operationalWrites:0,d1Writes:0};
+  const audit=inspectNineR32RawCoverage(dataRoot);
+  return audit.status==='PARTIAL'?{...audit,status:'BLOCKED',coverageStatus:'PARTIAL'}:audit;
+ }
+ if(request.operation==='inflation-a401-private23-readonly')return inspectA401Private23(request,context);
+ if(request.operation==='inflation-a407-integrity-readonly')return inspectA407IntegrityReadonly(request,context);
  if(request.operation==='inflation19-runtime-readonly')return inspectInflation19RuntimeReadonly(dataRoot);
+ if(request.operation==='inflation-r2-local-readonly')return inspectInflationR2LocalReadonly(dataRoot);
+ if(request.operation==='inflation-r2-d1-readback-readonly')return inspectInflationR2D1Readback(dataRoot);
+ if(request.operation==='inflation-census-m3-archive-headers-readonly')return inspectInflationCensusM3ArchivedHeaders(dataRoot);
+ if(request.operation==='inflation-candidates-runtime-readonly')return inspectInflationCandidatesRuntimeReadonly(dataRoot);
  if(request.operation==='theme-platform-shadow-readonly'){
   try{return await runApprovedShadowReadOnly({request,host,dataRoot});}
   catch(error){
@@ -356,4 +697,39 @@ async function runApprovedShadowReadOnly({request,host,dataRoot,
  return {...outcome,actualExecutionSha:bundle.sourceSha,
   requestedSourceSha:request.sourceSha,candidateExecuted:true,
   approvedFileCount:bundle.verifiedFileCount};
+}
+
+// Controller-only asynchronous probes; retain synchronous installer APIs.
+function schedulerProbeAsync(args,{timeout,maxBuffer}){
+ return new Promise(resolve=>{
+  const child=spawn(path.join(process.env.SystemRoot||'C:/Windows','System32','schtasks.exe'),args,{windowsHide:true,stdio:['ignore','pipe','pipe']});
+  const chunks=[],stderrChunks=[];let size=0,stderrSize=0,error;
+  const stop=reason=>{error??=new Error(reason);try{child.kill();}catch{}};
+  const timer=setTimeout(()=>stop('SCHTASKS_TIMEOUT'),timeout);
+  child.stdout.on('data',chunk=>{size+=chunk.length;if(size>maxBuffer)stop('SCHTASKS_MAX_BUFFER');else chunks.push(chunk);});
+  child.stderr.on('data',chunk=>{stderrSize+=chunk.length;if(stderrSize>maxBuffer)stop('SCHTASKS_MAX_BUFFER');else stderrChunks.push(chunk);});
+  child.on('error',e=>{error=e;});
+  child.once('close',(status,signal)=>{clearTimeout(timer);resolve({status,signal,error,stdout:Buffer.concat(chunks),stderr:Buffer.concat(stderrChunks)});});
+ });
+}
+export async function nativeTaskXmlAsync(task){
+ const r=await schedulerProbeAsync(['/Query','/TN',task,'/XML'],{timeout:12000,maxBuffer:262144});
+ if(r.error||r.signal||r.status!==0)throw r.error??new Error('SCHTASKS_QUERY_FAILED');
+ return r.stdout;
+}
+export async function nativeRetiredIranEvidenceAsync(probe=schedulerProbeAsync){
+ const opt={timeout:15000,maxBuffer:4000000};
+ const exact=await probe(['/Query','/TN',retiredIranTask,'/XML'],opt);
+ // Inventory cannot change the outcome when exact lookup is active or uncertain.
+ if(!exact||exact.error||exact.signal||exact.status!==1||!taskNotFound(decodeTaskOutput(exact.stderr??Buffer.alloc(0))))
+  return attestRetiredIranAbsence({exact});
+ return attestRetiredIranAbsence({exact,inventory:await probe(['/Query','/FO','CSV','/NH'],opt)});
+}
+export async function protectedStateAsync(dataRoot,{queryTask,includeWriterFiles=true,tasks=activeTasks}={}){
+ const output=protectedState(dataRoot,{includeWriterFiles,tasks});
+ if(queryTask)for(const task of tasks){
+  need(activeTasks.includes(task),'PROTECTED_TASK_SCOPE_NOT_ALLOWED');
+  output.tasks[task]=digest(await queryTask(task));
+ }
+ return output;
 }

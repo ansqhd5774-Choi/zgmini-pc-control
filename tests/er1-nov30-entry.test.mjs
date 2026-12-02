@@ -8,7 +8,7 @@ const request={schema:'ZGMINI_ER1_NOV30_CAPTURE_V1',
   operation:'capture-earnings-calendar-through-2026-11-30',
   sourceSha:'11a971cb5d3514c2d1e1798def58465fb8a74035',
   from:'2026-11-01',through:'2026-11-30'};
-const event={action:'opened',issue:{user:{login:'ansqhd5774-Choi'},
+const event={action:'opened',repository:{full_name:'ansqhd5774-Choi/zgmini-pc-control',private:true},issue:{user:{login:'ansqhd5774-Choi'},
   title:'pc-er1-nov30-capture-one-shot',labels:[{name:'pc-er1-approved'}],
   body:JSON.stringify(request)}};
 const env={GITHUB_REPOSITORY:'ansqhd5774-Choi/zgmini-pc-control',
@@ -16,6 +16,28 @@ const env={GITHUB_REPOSITORY:'ansqhd5774-Choi/zgmini-pc-control',
 
 test('exact approved issue contract accepted',()=>{
   assert.deepEqual(validateRequest(event,env),request);
+});
+test('Public Owner capture request requires exact repository, owner, sender, author and Main ref',()=>{
+ const e=structuredClone(event);
+ e.repository={full_name:'ansqhd5774-Choi/zgmini-pc-control',private:false,
+  id:1442936296,owner:{id:327938088}};
+ e.sender={login:'ansqhd5774-Choi',id:327938088};
+ e.issue.user={login:'ansqhd5774-Choi',id:327938088};
+ const publicEnv={...env,GITHUB_REF:'refs/heads/main'};
+ assert.deepEqual(validateRequest(e,publicEnv),request);
+ for(const mutate of [
+  x=>x.repository.id=1,
+  x=>x.repository.owner.id=1,
+  x=>x.sender.id=1,
+  x=>x.issue.user.id=1
+ ]){
+  const bad=structuredClone(e);mutate(bad);
+  assert.throws(()=>validateRequest(bad,publicEnv),/NOV30_ISSUE_NOT_APPROVED/);
+ }
+ assert.throws(()=>validateRequest(e,{...publicEnv,GITHUB_REF:'refs/heads/feature'}),
+  /NOV30_ISSUE_NOT_APPROVED/);
+ const withoutLabel=structuredClone(e);withoutLabel.issue.labels=[];
+ assert.throws(()=>validateRequest(withoutLabel,publicEnv),/NOV30_ISSUE_NOT_APPROVED/);
 });
 test('unapproved scope, actor and extra arguments rejected',()=>{
   for(const changed of [{...request,through:'2026-12-31'},

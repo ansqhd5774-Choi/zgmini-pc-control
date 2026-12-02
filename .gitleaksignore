@@ -1,0 +1,24 @@
+# Single reviewed Gitleaks v8.30.1 decoded-JSON false positive.
+# Manifest line 14 contains the public source-file SHA-256 beside the exact
+# `pit04-key-evidence.mjs` filename; no credential is present.
+# Fingerprint is limited to the immutable introducing commit, path, rule and line.
+# All other Gitleaks default rules and findings remain active.
+df2e1db5084ae04d714a77ad4a1f314f67c4f451:approvals/source-bundles/manifests/39b54c38e5a842ddd5e7fd546e32950f52767de6.json:generic-api-key:14
+
+# W04 #3647: isolated run 45648280087 verified the same source digest field.
+# Exact immutable finding only; no broader rule or path exception.
+13da7a3c4334d959a5835b55afe5da0e4fbe2e51:approvals/source-bundles/manifests/551640c3094738f7803d6a7f799098a55c21523c.json:generic-api-key:14
+
+# #4488: false positive — non-secret SHA-256 effect identity derived from
+# the immutable approval/request digests in native-policy-install.mjs.
+# Exact commit/path/rule/line fingerprint only; no broad rule or path suppression.
+6a0fb44bd2c5e5899f9b7b55faebaeaf86c1352f:ci-approval/native-policy-install.mjs:generic-api-key:251
+
+# #4135 generation2: public deterministic effect digests, never credentials.
+# Exact introducing commit/path/rule/line only; default secret rules stay enabled.
+976db05aed809c14cefab2bd0440e7c9a4f2fb55:ci-approval/native-policy-generation2.mjs:generic-api-key:13
+d504b1f2da295c5553db5d7e899e55c803860c6c:ci-approval/native-policy-successor-owner.mjs:generic-api-key:313
+ad92aec874fa11bc343ad2b3c16afca372272afa:ci-approval/native-policy-successor-owner.mjs:generic-api-key:313
+976db05aed809c14cefab2bd0440e7c9a4f2fb55:tests/ci-native-policy-generation2-windows.test.mjs:generic-api-key:109
+976db05aed809c14cefab2bd0440e7c9a4f2fb55:tests/fixtures/native-policy-generation2/consumed-dispatch.json:generic-api-key:1
+976db05aed809c14cefab2bd0440e7c9a4f2fb55:tests/fixtures/native-policy-generation2/proof.json:generic-api-key:1

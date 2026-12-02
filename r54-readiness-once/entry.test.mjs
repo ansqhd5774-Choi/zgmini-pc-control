@@ -17,6 +17,23 @@ const event={action:'opened',repository:{private:true,full_name:REPO},issue:{num
 test('exact issue and immutable request are accepted',()=>{
  assert.deepEqual(validateRequest(event,env),request);
 });
+test('Public Owner readiness request requires exact repository/owner/sender/author IDs and Main ref',()=>{
+ const publicEvent=structuredClone(event);
+ publicEvent.repository={full_name:REPO,private:false,id:1442936296,owner:{id:327938088}};
+ publicEvent.sender={login:OWNER,id:327938088};
+ publicEvent.issue.user={login:OWNER,id:327938088};
+ const publicEnv={...env,GITHUB_REF:'refs/heads/main'};
+ assert.deepEqual(validateRequest(publicEvent,publicEnv),request);
+ for(const mutate of [
+  e=>e.repository.id=1,e=>e.repository.owner.id=1,
+  e=>e.sender.id=1,e=>e.issue.user.id=1
+ ]){
+  const bad=structuredClone(publicEvent);mutate(bad);
+  assert.throws(()=>validateRequest(bad,publicEnv),/R54_READINESS_AUTH_DENIED/);
+ }
+ assert.throws(()=>validateRequest(publicEvent,{...publicEnv,GITHUB_REF:'refs/heads/feature'}),
+  /R54_READINESS_AUTH_DENIED/);
+});
 test('request cannot choose operation or source',()=>{
  const replaced={...request,operation:'shell'};
  assert.throws(()=>validateRequest({...event,issue:{...event.issue,body:JSON.stringify(replaced)}},env),
@@ -43,7 +60,7 @@ test('task failure is isolated and does not mask other task results',()=>{
 });
 
 test('source probe ledger is attributed by New York date; source responses are not quota failures',()=>{
- const root=fs.mkdtempSync(path.join(os.tmpdir(),'r35-ny-probe-'));
+ const root=fs.realpathSync.native(fs.mkdtempSync(path.join(fs.realpathSync.native(os.tmpdir()),'r35-ny-probe-')));
  const digest=bytes=>createHash('sha256').update(bytes).digest('hex');
  try{
   const win={start:'2026-10-30',end:'2026-11-03'};
@@ -76,7 +93,7 @@ test('source probe ledger is attributed by New York date; source responses are n
 });
 
 test('SPY raw pages are independently hash-checked; only target session counts are reported',()=>{
- const root=fs.mkdtempSync(path.join(os.tmpdir(),'r35-raw-proof-'));
+ const root=fs.realpathSync.native(fs.mkdtempSync(path.join(fs.realpathSync.native(os.tmpdir()),'r35-raw-proof-')));
  const digest=bytes=>createHash('sha256').update(bytes).digest('hex');
  try{
   const dir=path.join(root,'themes','legacy-nine-r35-delta','raw');
@@ -101,7 +118,7 @@ test('SPY raw pages are independently hash-checked; only target session counts a
 });
 
 test('new R35 issue report omits unrelated R54 details and fits 8192-byte upload contract',()=>{
- const root=fs.mkdtempSync(path.join(os.tmpdir(),'r35-compact-report-'));
+ const root=fs.realpathSync.native(fs.mkdtempSync(path.join(fs.realpathSync.native(os.tmpdir()),'r35-compact-report-')));
  try{
   const add=(relative,text)=>{
    const file=path.join(root,relative);
@@ -118,6 +135,7 @@ test('new R35 issue report omits unrelated R54 details and fits 8192-byte upload
   const projected=projectR35Details(inspect({dataRoot:root,taskQuery:()=>'<Task/>',
    freeMiB:807,list:fs.readdirSync}));
   assert.equal(projected.r47Reports.reports.length,2);
+  assert.deepEqual(projected.r47InstalledCmd,{status:'UNAVAILABLE',sha256:null});
   assert.equal(projected.r35Manifest.latestSpyDay,'2026-10-30');
   assert.equal(Object.hasOwn(projected,'freeMiB'),false);
   assert.equal(Object.hasOwn(projected,'recentRuns'),false);
@@ -135,7 +153,7 @@ test('observation contains no raw XML or error stderr',()=>{
 });
 
 test('installed R54, R47 report and raw manifests are observed only by hash and dates',()=>{
- const root=fs.mkdtempSync(path.join(os.tmpdir(),'r54-readonly-proof-'));
+ const root=fs.realpathSync.native(fs.mkdtempSync(path.join(fs.realpathSync.native(os.tmpdir()),'r54-readonly-proof-')));
  try{
   const write=(relative,content)=>{
    const p=path.join(root,relative);
@@ -157,10 +175,34 @@ test('installed R54, R47 report and raw manifests are observed only by hash and 
   const result=inspect({dataRoot:root,freeMiB:900,taskQuery:()=>'<Task/>',list:fs.readdirSync});
   assert.equal(result.sourceLineage.installed.r54Connect.sha256,
    createHash('sha256').update(script).digest('hex'));
+  const projected=projectR35Details(result);
+  assert.deepEqual(projected.r47InstalledCmd,{status:'READ',
+   sha256:createHash('sha256').update('@echo off').digest('hex')});
+  assert.equal(JSON.stringify(projected).includes('SECRET_MUST_NOT_LEAK'),false);
   assert.equal(result.sourceLineage.manifests.r35.latestSpyDay,'2026-10-30');
   assert.equal(result.sourceLineage.recentRuns.r47.files[0].detail.targetClosedNYDay,'2026-11-03');
   assert.deepEqual(result.sourceLineage.recentRuns.r54.files[0].detail.errors,
    ['THEME_NINE_R54_SOURCE_MANIFEST_SHA_DRIFT']);
   assert.equal(JSON.stringify(result).includes('SECRET_MUST_NOT_LEAK'),false);
  }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
+
+test('R54 readiness one-shot keeps Owner read-only scope with Node24 checkout pin',()=>{
+ const y=fs.readFileSync(new URL('../.github/workflows/pc-theme-r54-readiness-once.yml',import.meta.url),'utf8');
+ assert.equal((y.match(/actions\/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1/g)||[]).length,1);
+ assert.doesNotMatch(y,/actions\/checkout@11d5960a326750d5838078e36cf38b85af677262/);
+ for(const fixed of [
+  'types: [opened]',
+  "github.event.issue.title == 'pc-theme-r54-readiness-readonly-once'",
+  "github.actor == 'ansqhd5774-Choi'",
+  "github.event.repository.owner.id == 327938088",
+  "!contains(github.event.issue.labels.*.name, 'pc-job')",
+  "!contains(github.event.issue.labels.*.name, 'pc-maintenance')",
+  'runs-on: [self-hosted, Windows, X64, zgmini-pc-control]',
+  'ref: ${{ github.sha }}',
+  'persist-credentials: false',
+  'Observe fixed Windows task, memory and candidate-date metadata',
+  'Return sanitized issue-bound result'
+ ])assert.ok(y.includes(fixed),'original R54 read-only guard: '+fixed);
+ assert.doesNotMatch(y,/workflow_dispatch:|pull_request:|schedule:/);
 });

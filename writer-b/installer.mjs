@@ -1,7 +1,10 @@
 // Reusable Writer B transaction coordinator. Source-only and I/O-free.
 // An independently authorized Windows B adapter must implement these exact
 // bounded methods; this module is NOT a pc-job handler or remote shell.
-import {assertAuthenticatedWriterBIssue,validateWriterBManifest} from './contract.mjs';
+import {assertAuthenticatedWriterBIssue,validateWriterBManifest,
+ approvedCoreDrainWindowMs} from './contract.mjs';
+import {safeWriterBImportDiagnostic,
+ safeWriterBImportDiagnosticBatch} from './import-availability.mjs';
 
 const SHA40=/^[a-f0-9]{40}$/i;
 const SHA64=/^[a-f0-9]{64}$/i;
@@ -29,25 +32,73 @@ function publicErrorCode(error,fallback){
   (Object.hasOwn(SHARED_CLAIM_CODES,code)?SHARED_CLAIM_CODES[code]:fallback);
 }
 
+// A preclaim PC preimage mismatch remains fail-closed. Expose only which
+// fixed guard failed; never return the observed SHA, path, config or Task XML.
+const PREIMAGE_CHECKS=new Set([
+ 'OBJECT','SOURCE_ROOT','CONFIG_PATH','CORE_TASK','HEAD','CONFIG_SOURCE',
+ 'CONFIG_HASH_SHAPE','TASK_XML_HASH_SHAPE','BRANCH_SHAPE','TASK_ENABLED',
+ 'TARGET_PATHS_CLEAN','BEFORE_KEYSET','PROTECTED_KEYSET','CONSUMER_KEYSET'
+]);
+function requirePreimage(ok,check){
+ if(!ok)throw Object.assign(new Error('WRITER_B_PC_PREIMAGE_STOP'),{
+  code:'WRITER_B_PC_PREIMAGE_STOP',preimageCheck:check});
+}
+export function safeWriterBPreimageCheck(error){
+ return error?.code==='WRITER_B_PC_PREIMAGE_STOP'&&
+  PREIMAGE_CHECKS.has(error?.preimageCheck)?error.preimageCheck:null;
+}
+
+// Expose bounded aggregate counts only; never expose Task probes/PIDs/paths.
+export function safeWriterBIdleObservation(error){
+ if(!['WRITER_B_CORE_ACTIVE_WINDOW_DEFERRED',
+  'WRITER_B_CORE_WINDOW_UNVERIFIED_DEFERRED'].includes(error?.code))return null;
+ const x=error?.idleObservation;
+ if(!x||typeof x!=='object'||Array.isArray(x))return null;
+ const keys=['windowMs','samples','readySamples','activeSamples',
+  'otherSamples','maxReadyStreak'];
+ if(keys.some(k=>!Number.isSafeInteger(x[k])))return null;
+ if(x.windowMs<1||x.windowMs>360000||
+  x.samples<1||x.samples>Math.ceil(x.windowMs/1500)+2||
+  [x.readySamples,x.activeSamples,x.otherSamples].some(n=>n<0||n>x.samples)||
+  x.readySamples+x.activeSamples+x.otherSamples!==x.samples||
+  x.maxReadyStreak<0||x.maxReadyStreak>1||
+  x.maxReadyStreak>x.readySamples||
+  (x.readySamples>0)!==(x.maxReadyStreak===1))return null;
+ const last=x.lastBlocker;
+ const validLast=last&&typeof last==='object'&&!Array.isArray(last)&&
+  Object.keys(last).length===6&&
+  typeof last.enabled==='boolean'&&
+  typeof last.cycleLockPresent==='boolean'&&
+  ['state','instances','relatedProcesses','unknownProcessLines'].every(k=>
+   Number.isSafeInteger(last[k])&&last[k]>=0&&last[k]<=100000)&&
+  last.state<=4;
+ return {...Object.fromEntries(keys.map(k=>[k,x[k]])),
+  ...(validLast?{lastBlocker:Object.fromEntries(
+   ['enabled','state','instances','relatedProcesses',
+    'unknownProcessLines','cycleLockPresent'].map(k=>[k,last[k]]))}:{})};
+}
+
 export function verifyWriterBPreimage(manifest,preimage){
  validateWriterBManifest(manifest);
  const changed=manifest.files.map(x=>x.path);
  const protectedPaths=manifest.protectedFiles.map(x=>x.path);
  const runtimePaths=manifest.runtimeDependencies.consumers.map(x=>x.path);
- need(object(preimage)&&preimage.sourceRoot===manifest.sourceRoot&&
-   preimage.configPath===manifest.configPath&&preimage.coreTask===manifest.coreTask&&
-   preimage.head===manifest.baseHead&&
-   preimage.configSource===manifest.baseConfigSourceSha&&
-   SHA64.test(preimage.originalConfigSha256??'')&&
-   SHA64.test(preimage.originalTaskDefinitionSha256??'')&&
-   typeof preimage.originalBranch==='string'&&
+ requirePreimage(object(preimage),'OBJECT');
+ requirePreimage(preimage.sourceRoot===manifest.sourceRoot,'SOURCE_ROOT');
+ requirePreimage(preimage.configPath===manifest.configPath,'CONFIG_PATH');
+ requirePreimage(preimage.coreTask===manifest.coreTask,'CORE_TASK');
+ requirePreimage(preimage.head===manifest.baseHead,'HEAD');
+ requirePreimage(preimage.configSource===manifest.baseConfigSourceSha,'CONFIG_SOURCE');
+ requirePreimage(SHA64.test(preimage.originalConfigSha256??''),'CONFIG_HASH_SHAPE');
+ requirePreimage(SHA64.test(preimage.originalTaskDefinitionSha256??''),'TASK_XML_HASH_SHAPE');
+ requirePreimage(typeof preimage.originalBranch==='string'&&
    /^[a-z0-9][a-z0-9._/-]{0,127}$/i.test(preimage.originalBranch)&&
-   !preimage.originalBranch.includes('..')&&
-   preimage.coreTaskEnabled===true&&preimage.targetPathsClean===true&&
-   sameKeys(preimage.beforeSha256,changed)&&
-   sameKeys(preimage.protectedSha256,protectedPaths)&&
-   sameKeys(preimage.runtimeConsumerSha256,runtimePaths),
-   'WRITER_B_PC_PREIMAGE_STOP');
+   !preimage.originalBranch.includes('..'),'BRANCH_SHAPE');
+ requirePreimage(preimage.coreTaskEnabled===true,'TASK_ENABLED');
+ requirePreimage(preimage.targetPathsClean===true,'TARGET_PATHS_CLEAN');
+ requirePreimage(sameKeys(preimage.beforeSha256,changed),'BEFORE_KEYSET');
+ requirePreimage(sameKeys(preimage.protectedSha256,protectedPaths),'PROTECTED_KEYSET');
+ requirePreimage(sameKeys(preimage.runtimeConsumerSha256,runtimePaths),'CONSUMER_KEYSET');
  for(const item of manifest.files){
   const actual=preimage.beforeSha256[item.path];
   need(item.change==='A'?actual===null:actual===item.beforeSha256,
@@ -117,6 +168,7 @@ export async function performWriterBInstall(auth,io){
  // authorizeWriterBIssue after fetching the immutable approved manifest.
  assertAuthenticatedWriterBIssue(auth);
  const manifest=validateWriterBManifest(auth.manifest);
+ const reservedWindow=approvedCoreDrainWindowMs(manifest.coreMaintenance)!==null;
  need(object(io)&&REQUIRED_IO.every(name=>typeof io[name]==='function'),
    'WRITER_B_ADAPTER_CONTRACT_STOP');
  let acquired=false,claimed=false,taskMayHaveChanged=false;
@@ -130,7 +182,7 @@ export async function performWriterBInstall(auth,io){
   // Observe the Core before claiming the one-shot maintenance request or
   // creating backups/commits. A busy Core is a clean preflight deferral,
   // not a partially started installation.
-  await io.waitForCoreIdleWindow();
+  if(!reservedWindow)await io.waitForCoreIdleWindow();
 
   await io.claimRequest(auth.requestId);claimed=true;
   await io.backupOriginal(before,manifest);
@@ -140,11 +192,28 @@ export async function performWriterBInstall(auth,io){
   // Preparing the isolated overlay can overlap a new, legitimate Core cycle.
   // Reuse the existing bounded natural-idle wait just before the final
   // pause check. The wait never disables Core or bypasses the last CAS.
-  await io.waitForCoreIdleWindow('POST_PREPARE');
+  if(!reservedWindow)await io.waitForCoreIdleWindow('POST_PREPARE');
 
-  // Mark mutation intent before any call that may partially apply its effects.
-  taskMayHaveChanged=true;
-  await io.pauseCore(before);
+  // The last Core pre-pause CAS can race with a legitimate Scheduler start
+  // even after the second bounded idle sample. Do not weaken that guard.
+  // A single further natural-idle observation is allowed ONLY when the
+  // adapter independently proves that the original source/config/Task remain
+  // unchanged. A persistent race, uncertain Task mutation or any other error
+  // still enters the original rollback path. The consumed Issue is never
+  // replayed; this is one bounded reconciliation inside its sole transaction.
+  for(let pauseAttempt=0;pauseAttempt<2;pauseAttempt++){
+   taskMayHaveChanged=true;
+   try{await io.pauseCore(before);break;}
+   catch(error){
+    if(reservedWindow||pauseAttempt!==0||
+       error?.code!=='WRITER_B_CORE_PREPAUSE_RACE_DEFERRED')throw error;
+    // Never infer a harmless refusal solely from an exception code. This
+    // readback must succeed before marking the potential Task mutation false.
+    await io.verifyOriginalState(before,manifest);
+    taskMayHaveChanged=false;
+    await io.waitForCoreIdleWindow('POST_PREPARE');
+   }
+  }
   await io.waitForCoreDrain(before);
   await io.assertCoreQuiet();
 
@@ -173,10 +242,24 @@ export async function performWriterBInstall(auth,io){
  }catch(error){
   const code=publicErrorCode(error,'WRITER_B_ADAPTER_UNEXPECTED_STOP');
   if(!claimed){
-   result={status:'WRITER_B_PREFLIGHT_STOP',code,requestId:auth.requestId};
+   const idleObservation=safeWriterBIdleObservation(error);
+   const diagnostic=safeWriterBImportDiagnostic(error);
+   const batch=safeWriterBImportDiagnosticBatch(error);
+   const preimageCheck=safeWriterBPreimageCheck(error);
+   result={status:'WRITER_B_PREFLIGHT_STOP',code,requestId:auth.requestId,
+    ...(diagnostic?{diagnostic}:{}),...(batch??{}),
+    ...(preimageCheck?{preimageCheck}:{}),
+    ...(idleObservation?{idleObservation}:{})};
   }else{
    try{
     if(configMayHaveChanged||sourceMayHaveChanged){
+     // A failure can occur after Core was resumed. Reacquire the same approved
+     // maintenance window before restoring source; never terminate active work.
+     if(typeof io.prepareRollback==='function'){
+      taskMayHaveChanged=true;
+      await io.prepareRollback(before,prepared);
+      await io.waitForCoreDrain(before);
+     }
      await io.assertCoreQuiet();
      if(configMayHaveChanged)await io.restoreOriginalConfig(before,prepared);
      if(sourceMayHaveChanged)await io.restoreOriginalSource(before,prepared);
@@ -184,10 +267,13 @@ export async function performWriterBInstall(auth,io){
     if(taskMayHaveChanged)await io.restoreCore(before);
     await io.verifyOriginalState(before,manifest);
     result={status:'WRITER_B_INSTALL_STOP_RESTORED',code,
-      requestId:auth.requestId,recovery:'ORIGINAL_VERIFIED'};
-   }catch{
+      requestId:auth.requestId,recovery:'ORIGINAL_VERIFIED',
+      ...(safeWriterBIdleObservation(error)?
+       {idleObservation:safeWriterBIdleObservation(error)}:{})};
+   }catch(rollbackError){
     retain=true;
     result={status:'WRITER_B_RECOVERY_REQUIRED',code,
+      rollbackFailureCode:publicErrorCode(rollbackError,'WRITER_B_ROLLBACK_UNVERIFIED'),
       requestId:auth.requestId,recovery:'RECONCILE_EXACT_REQUEST_NO_RETRY'};
    }
   }

@@ -1,0 +1,59 @@
+name: ZGMINI D05 Readonly Source Tests
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - 'controller/d05-lineage-readonly.mjs'
+      - 'controller/sector-r3-dated-ledger-readonly.mjs'
+      - 'controller/sector-r3-d1-api-readback-readonly.mjs'
+      - 'controller/fixed-readonly-bytes.mjs'
+      - 'controller/preimage-manifest-contract.mjs'
+      - 'controller/operations.mjs'
+      - 'controller/w05-five-key-d1-api-readback-readonly.mjs'
+      - 'tests/w05-five-key-controller-readonly.test.mjs'
+      - 'tests/d05-lineage-readonly.test.mjs'
+      - 'tests/sector-r3-dated-ledger-readonly.test.mjs'
+      - 'tests/sector-r3-d1-api-readback-readonly.test.mjs'
+      - 'config/operations.json'
+      - '.github/workflows/controller-d05-source-readonly-tests.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: zgmini-d05-source-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  source-only:
+    if: >-
+      github.repository == 'ansqhd5774-Choi/zgmini-pc-control' &&
+      github.event.repository.full_name == 'ansqhd5774-Choi/zgmini-pc-control' &&
+      github.event.repository.private == false &&
+      github.event.repository.id == 1442936296 &&
+      github.event.repository.owner.id == 327938088 &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.head.repo.id == 1442936296 &&
+      github.event.pull_request.base.ref == 'main' &&
+      github.event.pull_request.user.login == 'ansqhd5774-Choi' &&
+      github.event.pull_request.user.id == 327938088 &&
+      github.actor == 'ansqhd5774-Choi'
+    runs-on: windows-latest
+    timeout-minutes: 4
+    defaults:
+      run:
+        shell: cmd
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        id: checkout
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        id: node_setup
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - name: Run D05 read-only fixture tests on hosted Windows
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.node_setup.outcome == 'success' }}
+        run: node --test --test-concurrency=1 tests/d05-lineage-readonly.test.mjs tests/sector-r3-dated-ledger-readonly.test.mjs tests/sector-r3-d1-api-readback-readonly.test.mjs tests/w05-five-key-controller-readonly.test.mjs

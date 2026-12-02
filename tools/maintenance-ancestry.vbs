@@ -150,6 +150,12 @@ If WScript.Arguments.Count=3 And UCase(CStr(WScript.Arguments(0)))="OPERATOR" Th
   If CStr(operatorItem.SessionId)<>operatorSession Or SidOf(operatorItem)<>operatorSid Then Unknown
   If Born(operatorItem)="" Or Later(Born(operatorItem),operatorBorn) Then Unknown
   If Named(operatorItem,"\explorer.exe") Then WScript.Echo "INDEPENDENT_OPERATOR" : WScript.Quit 0
+  ' Packaged desktop apps may originate from the user's Shell Infrastructure
+  ' Host rather than Explorer. Require its exact Windows system path and the
+  ' same proven SID/session/creation ordering; Runner ancestors still fail.
+  Dim desktopShellPath
+  desktopShellPath=LCase(CreateObject("WScript.Shell").ExpandEnvironmentStrings("%WINDIR%")) & "\system32\sihost.exe"
+  If LCase(CStr(operatorItem.ExecutablePath))=desktopShellPath Then WScript.Echo "INDEPENDENT_OPERATOR" : WScript.Quit 0
   operatorNext=operatorItem.ParentProcessId
   operatorBorn=Born(operatorItem)
   If Not ValidPid(operatorNext) Then Unknown

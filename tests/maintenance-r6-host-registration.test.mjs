@@ -157,10 +157,10 @@ test('B grade, B scope, source closure, candidate and rollback are independently
   const checks=[
     [{approval:{grade:'A',scope:R6_HOST_SCOPE,
       ref:'https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/114'}},
-      'R6_HOST_B_APPROVAL_REQUIRED'],
+      'R6_HOST_EXECUTION_SPEC_INVALID'],
     [{approval:{grade:'B',scope:'PC_CONTROL_CONTROLLER_UPDATE',
       ref:'https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/114'}},
-      'R6_HOST_B_APPROVAL_REQUIRED'],
+      'R6_HOST_EXECUTION_SPEC_INVALID'],
     [{sourceManifestSha256:'0'.repeat(64)},'R6_HOST_SOURCE_PIN_MISMATCH'],
     [{sourceSha:'4'.repeat(40)},'R6_HOST_SOURCE_PIN_MISMATCH'],
     [{candidateSha256:'5'.repeat(64)},'R6_HOST_CANDIDATE_SHA_MISMATCH'],

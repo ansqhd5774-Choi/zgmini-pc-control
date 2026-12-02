@@ -3,11 +3,72 @@ import fs from 'node:fs';import path from 'node:path';import os from 'node:os';
 import {createHash} from 'node:crypto';
 import {execFileSync}from'node:child_process';
 import {requireHandoffCheckoutScope,requireStopped,requireNoReplacement,requireReceiverOrigin,requireNewReceiverOrigin,requireCurrentReceiverIdentity,reserveReceiverSlot,reservationFailureStatus,rollbackStatus,
-  priorRuntimeFiles,nextRuntimeFiles,requireSixToSevenContract,requireRollbackWindow,
-  requireOriginalStartupBytes,preserveRollbackReservation}from'../tools/handoff-maintenance.mjs';
+  priorRuntimeFiles,nextRuntimeFiles,requireSixToSevenContract,requireSevenToSevenContract,
+  requireHandoffApproval,approvedRuntimeChanges,approvedHandoffCiPolicy,approvedPolicyOnlyHandoff,handoffFilePlan,
+  requireDirectInstalledFiles,verifyHandoffBackupSnapshot,requireNoUnfinishedHandoff,requireOwnedInstallGuard,requireRollbackWindow,
+  requireOriginalStartupBytes,prewriteBackupFailureReceipt,persistPrewriteBackupFailure,preserveRollbackReservation}from'../tools/handoff-maintenance.mjs';
 import {sourceFiles as bootstrapFiles}from'../tools/bootstrap-maintenance.mjs';
 import {maintenanceOriginFiles}from'../tools/update.mjs';
-import {acquireMaintenanceLock}from'../tools/maintenance-lock.mjs';
+import {acquireMaintenanceLock,maintenanceLockStatus}from'../tools/maintenance-lock.mjs';
+test('post-S6 Owner-directed policy-only V2 admits exact CAS and changes no executable byte',()=>{
+ const previous=JSON.parse(fs.readFileSync(new URL(
+  '../approvals/maintenance-handoffs/20a2939d419675ede3e8ab38a3ea3b70756981ac.json',
+  import.meta.url),'utf8'));
+ const candidate=JSON.parse(fs.readFileSync(new URL(
+  '../approvals/maintenance-handoffs/5a85f803fd9cb280561395f88a3544ee8e7d4660.json',
+  import.meta.url),'utf8'));
+ assert.equal(candidate.schema,'ZGMINI_MAINTENANCE_HANDOFF_V2');
+ assert.equal(candidate.transition,'SEVEN_TO_SEVEN');
+ assert.equal(candidate.installedSha,previous.targetSha);
+ assert.equal(candidate.targetSha,'5a85f803fd9cb280561395f88a3544ee8e7d4660');
+ assert.equal(candidate.approved,true);
+ assert.equal(candidate.checks.ownerNativeEffectApproved,true);
+ assert.equal(candidate.checks.windowsHandoffExecuted,false);
+ assert.equal(candidate.checks.ciControllerBEnabled,false);
+ assert.deepEqual(candidate.runtimeChangedFiles,[]);
+ const runtime=nextRuntimeFiles;
+ const source=[...runtime,'tools/bootstrap-maintenance.mjs',
+  'tools/handoff-maintenance.mjs'];
+ assert.deepEqual(Object.keys(candidate.files).sort(),source.sort());
+ const existingFiles=Object.fromEntries(runtime.map(rel=>[rel,previous.files[rel]]));
+ requireSevenToSevenContract(existingFiles,candidate.files);
+ for(const rel of source){
+  assert.equal(candidate.files[rel],previous.files[rel],'no executable SHA drift: '+rel);
+  const committed=execFileSync('git',['show',candidate.targetSha+':'+rel],{
+   encoding:null,windowsHide:true,maxBuffer:3000000
+  });
+  assert.equal(createHash('sha256').update(committed).digest('hex'),
+   candidate.files[rel],'immutable target bytes must match approved source: '+rel);
+ }
+ const syntheticOldPolicy={...candidate.ciControllerBPolicy,
+  workflowBlobSha:'b568bbc5de05b2d6fff75419b88322b3e2de020c'};
+ assert.equal(candidate.checks.installedPolicyCas.workflowBlobSha,syntheticOldPolicy.workflowBlobSha);
+ assert.equal(candidate.checks.installedPolicyCas.workflowId,430972394);
+ assert.equal(candidate.checks.installedPolicyCas.installedManifestSha256,
+  '41ea0c5fb9e3db9c08dd53854064adf3cd9dc332f2e34f1cf9567507baa408d4');
+ const before={schema:'ZGMINI_PC_MAINTENANCE_INSTALL_V1',
+  sourceSha:previous.targetSha,startupSha256:'f'.repeat(64),
+  files:existingFiles,ciControllerBPolicy:syntheticOldPolicy};
+ assert.equal(requireHandoffApproval({...candidate,approved:false},candidate.targetSha,before.sourceSha),'SEVEN_TO_SEVEN');
+ assert.equal(requireHandoffApproval(candidate,
+  candidate.targetSha,before.sourceSha),'SEVEN_TO_SEVEN');
+ const context={before,approval:candidate,target:candidate.targetSha};
+ assert.equal(approvedPolicyOnlyHandoff(before,candidate,
+  candidate.targetSha),true);
+ assert.deepEqual(handoffFilePlan('SEVEN_TO_SEVEN',existingFiles,candidate.files,
+  context).writes,[]);
+ assert.throws(()=>handoffFilePlan('SEVEN_TO_SEVEN',existingFiles,candidate.files,{
+  before:{...before,ciControllerBPolicy:undefined},
+  approval:candidate,target:candidate.targetSha}),/HANDOFF_NO_RUNTIME_CHANGE/);
+ const after={...before,sourceSha:candidate.targetSha,files:Object.fromEntries(
+  runtime.map(rel=>[rel,candidate.files[rel]]))};
+ assert.deepEqual(approvedHandoffCiPolicy(before,candidate,after),
+  candidate.ciControllerBPolicy);
+ assert.equal(candidate.ciControllerBPolicy.workflowBlobSha,
+  '27e48ecde81bdf6f15cccffcffd9b3e70482a5f3');
+ // The preimage fixture only tests bytes and policy guards; the real CAS is
+ // attested by operating A #4018 and must be rechecked by the operator.
+});
 test('handoff ignores unrelated checkout edits, still denies executable and approval edits',t=>{
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'zgmini-handoff-scope-'));
  t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
@@ -55,6 +116,311 @@ test('old six-file install is admitted only with exact nine-file handoff source 
  assert.throws(()=>requireSixToSevenContract(old,missing),/HANDOFF_TARGET_FILE_SET_MISMATCH/);
  assert.throws(()=>requireSixToSevenContract(old,{...approved,['tools/update.mjs']:'bad'}),
   /HANDOFF_TARGET_FILE_SET_MISMATCH/);
+});
+test('V1 six-to-seven and V2 seven-to-seven require distinct, exact approvals',()=>{
+ const installedSha='b'.repeat(40),targetSha='c'.repeat(40);
+ const base={targetSha,installedSha,approved:true,scope:'COOPERATIVE_OR_STOPPED_RECEIVER_IN_PLACE'};
+ assert.equal(requireHandoffApproval({...base,schema:'ZGMINI_MAINTENANCE_HANDOFF_V1'},targetSha,installedSha),
+  'SIX_TO_SEVEN');
+ assert.equal(requireHandoffApproval({...base,schema:'ZGMINI_MAINTENANCE_HANDOFF_V2',
+  transition:'SEVEN_TO_SEVEN'},targetSha,installedSha),'SEVEN_TO_SEVEN');
+ for(const badSha of [null,undefined,'',0,'not-a-sha','a'.repeat(39),'A'.repeat(40)]){
+  const v2={...base,schema:'ZGMINI_MAINTENANCE_HANDOFF_V2',
+   transition:'SEVEN_TO_SEVEN',installedSha:badSha};
+  assert.throws(()=>requireHandoffApproval(v2,targetSha,badSha),/HANDOFF_EXECUTION_SPEC_INVALID/);
+ }
+ assert.throws(()=>requireHandoffApproval({...base,schema:'ZGMINI_MAINTENANCE_HANDOFF_V2',
+  transition:'SEVEN_TO_SEVEN',targetSha:installedSha},installedSha,installedSha),
+ /HANDOFF_EXECUTION_SPEC_INVALID/);
+ assert.throws(()=>requireHandoffApproval({...base,schema:'ZGMINI_MAINTENANCE_HANDOFF_V2',
+  transition:'SEVEN_TO_SEVEN',targetSha:null},null,installedSha),/HANDOFF_EXECUTION_SPEC_INVALID/);
+ for(const approval of [
+  {...base,schema:'ZGMINI_MAINTENANCE_HANDOFF_V1',transition:'SEVEN_TO_SEVEN'},
+  {...base,schema:'ZGMINI_MAINTENANCE_HANDOFF_V2'},
+  {...base,schema:'ZGMINI_MAINTENANCE_HANDOFF_V2',transition:'SIX_TO_SEVEN'},
+  {...base,schema:'ZGMINI_MAINTENANCE_HANDOFF_V2',transition:'SEVEN_TO_SEVEN',installedSha:'d'.repeat(40)},
+  {...base,schema:'ZGMINI_MAINTENANCE_HANDOFF_V2',transition:'SEVEN_TO_SEVEN',targetSha:'d'.repeat(40)},
+  {...base,schema:'ZGMINI_MAINTENANCE_HANDOFF_V2',transition:'SEVEN_TO_SEVEN',scope:'ANY'},
+ ])assert.throws(()=>requireHandoffApproval(approval,targetSha,installedSha),/HANDOFF_EXECUTION_SPEC_INVALID/);
+});
+test('seven-to-seven checks all seven installed hashes and exact nine target hashes',()=>{
+ const oldHash='a'.repeat(64),newHash='b'.repeat(64);
+ const installed=Object.fromEntries(nextRuntimeFiles.map(name=>[name,oldHash]));
+ const target=Object.fromEntries([...nextRuntimeFiles,
+  'tools/bootstrap-maintenance.mjs','tools/handoff-maintenance.mjs'].map(name=>[name,oldHash]));
+ target['tools/update.mjs']=newHash;
+ assert.doesNotThrow(()=>requireSevenToSevenContract(installed,target));
+ const plan=handoffFilePlan('SEVEN_TO_SEVEN',installed,target);
+ assert.deepEqual(plan.installed,nextRuntimeFiles);
+ assert.deepEqual(plan.writes,['tools/update.mjs']);
+ assert.deepEqual(plan.rollbackAdded,[]);
+ assert.deepEqual(approvedRuntimeChanges('SEVEN_TO_SEVEN',installed,target),['tools/update.mjs']);
+ assert.equal(plan.installed.includes('tools/source-bundle-register.mjs'),true);
+ assert.equal(plan.writes.includes('tools/source-bundle-register.mjs'),false);
+ assert.throws(()=>approvedRuntimeChanges('SEVEN_TO_SEVEN',installed,{...target,['tools/update.mjs']:oldHash}),
+  /HANDOFF_NO_RUNTIME_CHANGE/);
+ const missing={...installed};delete missing['tools/source-bundle-register.mjs'];
+ assert.throws(()=>requireSevenToSevenContract(missing,target),/HANDOFF_INSTALLED_FILE_SET_MISMATCH/);
+ assert.throws(()=>requireSevenToSevenContract({...installed,['tools/unapproved.mjs']:oldHash},target),
+  /HANDOFF_INSTALLED_FILE_SET_MISMATCH/);
+ assert.throws(()=>requireSevenToSevenContract({...installed,['tools/update.mjs']:'bad'},target),
+  /HANDOFF_INSTALLED_FILE_SET_MISMATCH/);
+ const targetMissing={...target};delete targetMissing['tools/handoff-maintenance.mjs'];
+ assert.throws(()=>requireSevenToSevenContract(installed,targetMissing),
+  /HANDOFF_TARGET_FILE_SET_MISMATCH/);
+ assert.throws(()=>requireSevenToSevenContract(installed,{...target,['tools/unapproved.mjs']:oldHash}),
+  /HANDOFF_TARGET_FILE_SET_MISMATCH/);
+ assert.throws(()=>approvedRuntimeChanges('UNKNOWN',installed,target),/HANDOFF_TRANSITION_UNSUPPORTED/);
+});
+test('seven-to-seven policy-only handoff requires exact approved V2 pin rotation',()=>{
+ const installed=Object.fromEntries(nextRuntimeFiles.map((rel,i)=>[rel,String(i+1).repeat(64)]));
+ const policy={schema:'ZGMINI_CI_CONTROLLER_B_INSTALLED_POLICY_V1',enabled:true,
+  workflowId:430972394,workflowBlobSha:'b'.repeat(40),
+  workflowPath:'.github/workflows/ci-approval-controller-b.yml'};
+ const before={schema:'ZGMINI_PC_MAINTENANCE_INSTALL_V1',sourceSha:'a'.repeat(40),
+  startupSha256:'f'.repeat(64),files:installed,ciControllerBPolicy:policy};
+ const files=Object.fromEntries([...nextRuntimeFiles,
+  'tools/bootstrap-maintenance.mjs','tools/handoff-maintenance.mjs']
+  .map(rel=>[rel,installed[rel]??'d'.repeat(64)]));
+ const approval={schema:'ZGMINI_MAINTENANCE_HANDOFF_V2',transition:'SEVEN_TO_SEVEN',
+  approved:true,installedSha:before.sourceSha,targetSha:'c'.repeat(40),
+  ciControllerBPolicy:{...policy,workflowBlobSha:'e'.repeat(40)},files};
+ const scope={before,approval,target:approval.targetSha};
+ // Without the independently approved policy scope, the historical rejection stays.
+ assert.throws(()=>handoffFilePlan('SEVEN_TO_SEVEN',installed,files),/HANDOFF_NO_RUNTIME_CHANGE/);
+ assert.equal(approvedPolicyOnlyHandoff(before,approval,scope.target),true);
+ const plan=handoffFilePlan('SEVEN_TO_SEVEN',installed,files,scope);
+ assert.deepEqual(plan.installed,nextRuntimeFiles);
+ assert.deepEqual(plan.writes,[]); // No executable dummy diff or overwrite.
+ assert.deepEqual(plan.rollbackAdded,[]);
+ const cases=[
+  {...approval,approved:false},
+  {...approval,schema:'ZGMINI_MAINTENANCE_HANDOFF_V1'},
+  {...approval,transition:'SIX_TO_SEVEN'},
+  {...approval,installedSha:'f'.repeat(40)},
+  {...approval,targetSha:'f'.repeat(40)},
+  {...approval,ciControllerBPolicy:policy}, // No policy effect to install.
+  {...approval,ciControllerBPolicy:{...approval.ciControllerBPolicy,workflowId:1}},
+  {...approval,ciControllerBPolicy:{...approval.ciControllerBPolicy,workflowPath:'other.yml'}},
+  {...approval,ciControllerBPolicy:{...approval.ciControllerBPolicy,enabled:false}},
+  {...approval,ciControllerBPolicy:{...approval.ciControllerBPolicy,workflowBlobSha:'invalid'}},
+ ];
+ for(const candidate of cases){
+  assert.equal(approvedPolicyOnlyHandoff(before,candidate,scope.target),false);
+  assert.throws(()=>handoffFilePlan('SEVEN_TO_SEVEN',installed,files,
+   {...scope,approval:candidate}),/HANDOFF_NO_RUNTIME_CHANGE/);
+ }
+ assert.equal(approvedPolicyOnlyHandoff({...before,ciControllerBPolicy:null},
+  approval,scope.target),false);
+ assert.throws(()=>handoffFilePlan('SEVEN_TO_SEVEN',installed,files,
+  {...scope,before:{...before,ciControllerBPolicy:null}}),/HANDOFF_NO_RUNTIME_CHANGE/);
+});
+
+test('seven-to-seven rollback plan preserves all original runtime files and never removes an old module',()=>{
+ const installed=Object.fromEntries(nextRuntimeFiles.map((name,index)=>[name,
+  String(index+1).repeat(64)]));
+ const approved=Object.fromEntries([...nextRuntimeFiles,
+  'tools/bootstrap-maintenance.mjs','tools/handoff-maintenance.mjs'].map(name=>[name,installed[name]??'f'.repeat(64)]));
+ approved['tools/update.mjs']='a'.repeat(64);
+ approved['tools/source-bundle-register.mjs']='b'.repeat(64);
+ const plan=handoffFilePlan('SEVEN_TO_SEVEN',installed,approved);
+ assert.equal(plan.installed.length,7);
+ assert.deepEqual(plan.writes,['tools/update.mjs','tools/source-bundle-register.mjs']);
+ assert.deepEqual(plan.rollbackAdded,[]);
+ assert.deepEqual(plan.installed,nextRuntimeFiles);
+ const temp=fs.mkdtempSync(path.join(os.tmpdir(),'zgmini-handoff-seven-seven-'));
+ try{
+  for(const rel of plan.installed){
+   const source=path.join(temp,'installed',rel),backup=path.join(temp,'backup',rel);
+   fs.mkdirSync(path.dirname(source),{recursive:true});fs.mkdirSync(path.dirname(backup),{recursive:true});
+   fs.writeFileSync(source,installed[rel]);fs.copyFileSync(source,backup);
+  }
+  for(const rel of plan.writes)fs.writeFileSync(path.join(temp,'installed',rel),approved[rel]);
+  for(const rel of plan.installed)fs.copyFileSync(path.join(temp,'backup',rel),
+   path.join(temp,'installed',rel));
+  for(const rel of plan.installed)assert.equal(
+   fs.readFileSync(path.join(temp,'installed',rel),'utf8'),installed[rel]);
+ }finally{fs.rmSync(temp,{recursive:true,force:true});}
+ const six=Object.fromEntries(priorRuntimeFiles.map(name=>[name,'a'.repeat(64)]));
+ const first=handoffFilePlan('SIX_TO_SEVEN',six,approved);
+ assert.deepEqual(first.installed,priorRuntimeFiles);
+ assert.deepEqual(first.writes,nextRuntimeFiles);
+ assert.deepEqual(first.rollbackAdded,['tools/source-bundle-register.mjs']);
+});
+test('seven-to-seven rejects symlinks, hardlinks and parent aliases even with matching bytes',async t=>{
+ const temp=fs.mkdtempSync(path.join(os.tmpdir(),'zgmini-handoff-file-scope-'));
+ t.after(()=>fs.rmSync(temp,{recursive:true,force:true}));
+ const target=path.join(temp,'receiver');fs.mkdirSync(path.join(target,'tools'),{recursive:true});
+ const external=path.join(temp,'outside.mjs');fs.writeFileSync(external,'matching bytes');
+ const installed=path.join(target,'tools','update.mjs');
+ fs.writeFileSync(installed,'matching bytes');
+ assert.doesNotThrow(()=>requireDirectInstalledFiles(target,['tools/update.mjs']));
+ const alias=path.join(target,'tools','alias.mjs');
+ fs.linkSync(installed,alias);
+ assert.throws(()=>requireDirectInstalledFiles(target,['tools/update.mjs']),/HANDOFF_PATH_ALIAS/);
+ fs.unlinkSync(alias);
+ fs.unlinkSync(installed);
+ await t.test('file symlink is rejected when the OS permits creating the fixture',sub=>{
+  try{fs.symlinkSync(external,installed);}catch(error){
+   if(process.platform==='win32'&&error.code==='EPERM'){
+    sub.skip('Windows file-symlink creation privilege unavailable; no privilege change');return;
+   }
+   throw error;
+  }
+  assert.throws(()=>requireDirectInstalledFiles(target,['tools/update.mjs']),/HANDOFF_PATH_ALIAS/);
+  fs.unlinkSync(installed);
+ });
+ fs.rmSync(path.join(target,'tools'),{recursive:true,force:true});
+ fs.symlinkSync(path.dirname(external),path.join(target,'tools'),process.platform==='win32'?'junction':'dir');
+ assert.throws(()=>requireDirectInstalledFiles(target,['tools/outside.mjs']),/HANDOFF_PATH_ALIAS/);
+ const realParent=path.join(temp,'real-parent');
+ fs.mkdirSync(path.join(realParent,'receiver','tools'),{recursive:true});
+ fs.writeFileSync(path.join(realParent,'receiver','tools','update.mjs'),'matching bytes');
+ const linkedParent=path.join(temp,'junction-like-parent');
+ fs.symlinkSync(realParent,linkedParent,process.platform==='win32'?'junction':'dir');
+ assert.throws(()=>requireDirectInstalledFiles(path.join(linkedParent,'receiver'),
+  ['tools/update.mjs']),/HANDOFF_PATH_ALIAS/);
+});
+test('backup failure persists RECOVERY_REQUIRED journal and install lock as one operation',t=>{
+ const root=fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()),'zgmini-backup-failure-'));
+ t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+ const record=path.join(root,'handoff-'+ 'a'.repeat(40)+'.json');
+ const receipt=persistPrewriteBackupFailure({
+  root,record,targetSha:'a'.repeat(40),installedShaBefore:'b'.repeat(40),
+  backup:path.join(root,'backups','handoff-'+ 'a'.repeat(40)),cause:'ENOSPC'
+ });
+ assert.equal(receipt.schema,'ZGMINI_MAINTENANCE_HANDOFF_RESULT_V1');
+ assert.equal(receipt.status,'RECOVERY_REQUIRED');
+ assert.equal(receipt.code,'HANDOFF_BACKUP_NOT_VERIFIED');
+ assert.equal(receipt.recoveryState,'PRIOR_RECEIVER_STOPPED_BACKUP_NOT_PROVEN');
+ assert.equal(receipt.backupFailure,'ENOSPC');
+ assert.equal(receipt.controllerInstallRecovery,'HELD');
+ assert.equal(receipt.journalPersisted,true);
+ assert.equal(fs.existsSync(record),true);
+ const disk=JSON.parse(fs.readFileSync(record,'utf8'));
+ assert.equal(disk.status,'RECOVERY_REQUIRED');
+ assert.equal(disk.code,'HANDOFF_BACKUP_NOT_VERIFIED');
+ const lock=maintenanceLockStatus(root,'controller-install');
+ assert.equal(lock.held,true);
+ assert.equal(lock.recoveryRequired,true);
+ assert.equal(lock.ownerPid,process.pid);
+ assert.throws(()=>acquireMaintenanceLock(root,'controller-install'),
+  /MAINTENANCE_LOCK_BUSY_OR_RECOVERY_REQUIRED/);
+ const sanitized=prewriteBackupFailureReceipt({
+  targetSha:'a'.repeat(40),installedShaBefore:'b'.repeat(40),
+  backup:'safe',cause:'C:/Users/operator/private/path'
+ });
+ assert.equal(sanitized.backupFailure,'BACKUP_VERIFICATION_UNKNOWN');
+});
+test('backup failure recovery lock persists and blocks a second installer',t=>{
+ const root=fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()),'zgmini-handoff-recovery-lock-'));
+ t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+ const guard=acquireMaintenanceLock(root,'controller-install');
+ guard.holdForRecovery();
+ const status=maintenanceLockStatus(root,'controller-install');
+ assert.equal(status.held,true);
+ assert.equal(status.recoveryRequired,true);
+ assert.equal(status.ownerPid,process.pid);
+ assert.throws(()=>acquireMaintenanceLock(root,'controller-install'),
+  /MAINTENANCE_LOCK_BUSY_OR_RECOVERY_REQUIRED/);
+ // Deliberately do not release: recovery requires an explicit operator action.
+});
+function backupFixture(){
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'zgmini-handoff-backup-'));
+ const backup=path.join(root,'backups','handoff-target');
+ fs.mkdirSync(backup,{recursive:true});
+ const paths=[...nextRuntimeFiles,'MAINTENANCE_INSTALL.json','startup.vbs'];
+ const snapshot={};
+ for(const rel of paths){
+  const file=path.join(backup,rel),bytes=Buffer.from('approved preimage '+rel+'\\n');
+  fs.mkdirSync(path.dirname(file),{recursive:true});
+  fs.writeFileSync(file,bytes);
+  snapshot[rel]=createHash('sha256').update(bytes).digest('hex');
+ }
+ fs.writeFileSync(path.join(backup,'SNAPSHOT.json'),JSON.stringify(snapshot,null,2),{flag:'wx'});
+ return {root,backup,snapshot,paths};
+}
+test('handoff backup must be read back byte-identically before runtime writes',t=>{
+ const f=backupFixture();t.after(()=>fs.rmSync(f.root,{recursive:true,force:true}));
+ assert.equal(verifyHandoffBackupSnapshot(f.backup,f.snapshot),true);
+});
+test('handoff backup rejects a missing or modified runtime file',t=>{
+ const f=backupFixture();t.after(()=>fs.rmSync(f.root,{recursive:true,force:true}));
+ const target=path.join(f.backup,nextRuntimeFiles[0]);
+ fs.unlinkSync(target);
+ assert.equal(verifyHandoffBackupSnapshot(f.backup,f.snapshot),false);
+ fs.writeFileSync(target,'replacement');
+ assert.equal(verifyHandoffBackupSnapshot(f.backup,f.snapshot),false);
+});
+test('handoff backup rejects a modified snapshot digest or unexpected entry',t=>{
+ const f=backupFixture();t.after(()=>fs.rmSync(f.root,{recursive:true,force:true}));
+ const p=path.join(f.backup,'SNAPSHOT.json');
+ fs.writeFileSync(p,JSON.stringify({...f.snapshot,[nextRuntimeFiles[0]]:'0'.repeat(64)}));
+ assert.equal(verifyHandoffBackupSnapshot(f.backup,f.snapshot),false);
+ fs.writeFileSync(p,JSON.stringify({...f.snapshot,'../escape':'f'.repeat(64)}));
+ assert.equal(verifyHandoffBackupSnapshot(f.backup,f.snapshot),false);
+});
+test('handoff backup rejects file drift during the verification window',t=>{
+ const f=backupFixture();t.after(()=>fs.rmSync(f.root,{recursive:true,force:true}));
+ const target=path.join(f.backup,nextRuntimeFiles[0]);let reads=0;
+ const io=new Proxy(fs,{get(object,key){
+  if(key==='readFileSync')return (file,...args)=>{
+   const bytes=fs.readFileSync(file,...args);
+   if(path.resolve(String(file))===path.resolve(target)&&++reads===1)
+    fs.appendFileSync(target,'concurrent drift');
+   return bytes;
+  };
+  return object[key];
+ }});
+ assert.equal(verifyHandoffBackupSnapshot(f.backup,f.snapshot,io),false);
+});
+
+test('unfinished prior handoff journal blocks other targets, and completed proof is reusable',t=>{
+ const temp=fs.mkdtempSync(path.join(os.tmpdir(),'zgmini-handoff-prior-'));
+ t.after(()=>fs.rmSync(temp,{recursive:true,force:true}));
+ const journal=path.join(temp,'handoff-'+'a'.repeat(40)+'.json');
+ assert.doesNotThrow(()=>requireNoUnfinishedHandoff(temp));
+ for(const status of ['RUNNING','RECOVERY_REQUIRED','UNKNOWN']){
+  fs.writeFileSync(journal,JSON.stringify({status}));
+  assert.throws(()=>requireNoUnfinishedHandoff(temp),/HANDOFF_PRIOR_RECOVERY_REQUIRED/);
+ }
+ fs.writeFileSync(journal,'invalid json');
+ assert.throws(()=>requireNoUnfinishedHandoff(temp),/HANDOFF_PRIOR_RECOVERY_REQUIRED/);
+ for(const status of ['PASS','BLOCKED','ROLLED_BACK']){
+  fs.writeFileSync(journal,JSON.stringify({status}));
+  assert.doesNotThrow(()=>requireNoUnfinishedHandoff(temp));
+ }
+});
+test('seven-to-seven keeps a separate B-lease guard after receiver lease release until origin verification',t=>{
+ const temp=fs.mkdtempSync(path.join(os.tmpdir(),'zgmini-handoff-live-guard-'));
+ t.after(()=>fs.rmSync(temp,{recursive:true,force:true}));
+ fs.mkdirSync(path.join(temp,'leases'));
+ const guard=acquireMaintenanceLock(temp,'controller-install');
+ assert.doesNotThrow(()=>requireOwnedInstallGuard(temp,guard));
+ const reservation=reserveReceiverSlot(path.join(temp,'leases','receiver'));
+ reservation.release(); // Receiver must be able to acquire this slot and start.
+ assert.equal(fs.existsSync(path.join(temp,'leases','receiver')),false);
+ assert.throws(()=>acquireMaintenanceLock(temp,'controller-install'),
+  /MAINTENANCE_LOCK_BUSY_OR_RECOVERY_REQUIRED/);
+ guard.holdForRecovery(); // Simulates a failed launch or CAPTURE.
+ assert.equal(fs.existsSync(path.join(temp,'leases','controller-install','RECOVERY_REQUIRED.json')),true);
+ assert.throws(()=>acquireMaintenanceLock(temp,'controller-install'),
+  /MAINTENANCE_LOCK_BUSY_OR_RECOVERY_REQUIRED/);
+});
+test('seven-to-seven B-lease guard refuses changed owner and releases only the exact owner',t=>{
+ const temp=fs.mkdtempSync(path.join(os.tmpdir(),'zgmini-handoff-owner-'));
+ t.after(()=>fs.rmSync(temp,{recursive:true,force:true}));
+ fs.mkdirSync(path.join(temp,'leases'));
+ const guard=acquireMaintenanceLock(temp,'controller-install');
+ const ownerFile=path.join(temp,'leases','controller-install','owner.json');
+ const original=fs.readFileSync(ownerFile);
+ fs.writeFileSync(ownerFile,JSON.stringify({...guard.owner,nonce:'forged-owner'})+'\n');
+ assert.throws(()=>requireOwnedInstallGuard(temp,guard),/HANDOFF_UPDATE_ACTIVE/);
+ assert.throws(()=>guard.release(),/MAINTENANCE_LOCK_OWNER_CHANGED/);
+ fs.writeFileSync(ownerFile,original);
+ assert.doesNotThrow(()=>requireOwnedInstallGuard(temp,guard));
+ guard.release(); // Simulates verified new receiver CAPTURE, not failure.
+ assert.equal(fs.existsSync(path.join(temp,'leases','controller-install')),false);
 });
 test('pre-stop handoff rejects any startup byte drift from installed manifest',()=>{
  const startup=Buffer.from('approved startup vbs\r\n');

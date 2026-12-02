@@ -315,7 +315,7 @@ test('unrelated large untracked file is metadata-only and never global size gate
   isDirectory:()=>false,size:file.includes('large-archive')?2_000_000_000:12,
   mtimeMs:100,ctimeMs:101,mode:33188,ino:4,dev:6});
  const readFile=file=>{readCount++;
-  assert.ok(file.endsWith('notes/ongoing.txt'));return Buffer.from('ongoing user');};
+  assert.ok(file.replaceAll('\\','/').endsWith('notes/ongoing.txt'));return Buffer.from('ongoing user');};
  const a=snapshotUnrelatedDirty({sourceRoot:'/some/checkout',statusBytes:status,
   manifest:x.manifest,lstat:stat,readFile});
  assert.equal(a.evidence.length,2);
@@ -339,7 +339,7 @@ test('unrelated porcelain -z rename/copy attests both paths without a global R/C
   'C  copies/new.txt\0copies/original.txt\0');
  const contents=new Map([['notes/new.txt','new'],
   ['copies/new.txt','copy'],['copies/original.txt','copy']]);
- const relative=file=>file.slice('/some/checkout/'.length);
+ const relative=file=>file.replaceAll('\\','/').slice('/some/checkout/'.length);
  const lstat=file=>{
   const data=contents.get(relative(file));
   if(data===undefined)throw Object.assign(new Error('missing'),{code:'ENOENT'});
@@ -385,4 +385,163 @@ test('truncated rename or copy porcelain -z is a safe format stop',()=>{
   assert.throws(()=>snapshotUnrelatedDirty({sourceRoot:'/some/checkout',
    statusBytes:Buffer.from(bad),manifest:x.manifest}),
    {code:'WRITER_B_DIRTY_PORCELAIN_FORMAT_STOP'});
+});
+
+test('import preflight diagnosis survives safe JSON/TXT 2/2 without secret fields',async()=>{
+ const x=fixture(),created=new Map();let comment='';
+ const diagnostic={sourceKind:'APPROVED_AFTER',
+  sourcePath:'scripts/pc-writer/run-local.mjs',
+  dependencyPath:'lib/market-score/employment-r6-formula.mjs',
+  reason:'NOT_FOUND',absolutePath:'E:\\\\secret\\\\config.json',
+  token:'do-not-publish'};
+ const raw={requestId:RID,status:'WRITER_B_PREFLIGHT_STOP',
+  code:'WRITER_B_IMPORT_MISSING_DEPENDENCY_STOP',diagnostic};
+ const safe=sanitizeWriterBResult(raw,RID,'123456');
+ assert.deepEqual(safe.diagnostic,{
+  sourceKind:diagnostic.sourceKind,sourcePath:diagnostic.sourcePath,
+  dependencyPath:diagnostic.dependencyPath,reason:diagnostic.reason});
+ assert.equal(JSON.stringify(safe).includes('do-not-publish'),false);
+ const apiFetch=async(url,init)=>{
+  if(init.method==='PUT'){
+   created.set(url,Buffer.from(JSON.parse(init.body).content,'base64').toString('utf8'));
+   return {status:201};
+  }
+  if(init.method==='GET')return {status:200,json:async()=>({encoding:'base64',
+   content:Buffer.from(created.get(url.replace('?ref=main',''))??'').toString('base64')})};
+  if(init.method==='POST'){
+   comment=JSON.parse(init.body).body;return {status:201};
+  }
+ };
+ const result=await uploadWriterBReport({event:x.event,env:x.env,
+  rawResult:JSON.stringify(raw),apiFetch});
+ assert.equal(result.verified,2);
+ assert.equal(result.deliveryStatus,'RESULT_PAIR_READBACK_VERIFIED');
+ const json=[...created].find(([url])=>url.endsWith('.json'))?.[1];
+ const txt=[...created].find(([url])=>url.endsWith('.txt'))?.[1];
+ assert.deepEqual(JSON.parse(json).diagnostic,safe.diagnostic);
+ assert.ok(txt.includes('IMPORT_DEPENDENCY_PATH=lib/market-score/employment-r6-formula.mjs'));
+ assert.ok(txt.includes('IMPORT_REASON=NOT_FOUND'));
+ for(const output of [json,txt,comment]){
+  assert.equal(output.includes('do-not-publish'),false);
+  assert.equal(output.includes('secret'),false);
+ }
+});
+
+test('batched import problems use same one-shot JSON/TXT 2/2 with no secrets',async()=>{
+ const x=fixture(),created=new Map();let comment='';
+ const first={sourceKind:'APPROVED_AFTER',sourcePath:'worker/r6.mjs',
+  dependencyPath:'lib/r6-formula.mjs',reason:'NOT_FOUND'};
+ const second={sourceKind:'APPROVED_AFTER',sourcePath:'worker/r6.mjs',
+  dependencyPath:'lib/r4-shadow.mjs',reason:'SYMLINK'};
+ const raw={requestId:RID,status:'WRITER_B_PREFLIGHT_STOP',
+  code:'WRITER_B_IMPORT_MISSING_DEPENDENCY_STOP',
+  diagnostic:{...first,token:'PRIVATE_TOKEN'},
+  diagnostics:[first,{...second,absolutePath:'E:\\PRIVATE\\key.json'}],
+  diagnosticsOmitted:3};
+ const apiFetch=async(url,init)=>{
+  if(init.method==='PUT'){
+   created.set(url,Buffer.from(JSON.parse(init.body).content,'base64').toString('utf8'));
+   return {status:201};
+  }
+  if(init.method==='GET')return {status:200,json:async()=>({encoding:'base64',
+   content:Buffer.from(created.get(url.replace('?ref=main',''))??'').toString('base64')})};
+  if(init.method==='POST'){
+   comment=JSON.parse(init.body).body;return {status:201};
+  }
+ };
+ const result=await uploadWriterBReport({event:x.event,env:x.env,
+  rawResult:JSON.stringify(raw),apiFetch});
+ assert.equal(result.verified,2);
+ assert.equal(result.deliveryStatus,'RESULT_PAIR_READBACK_VERIFIED');
+ const json=[...created].find(([url])=>url.endsWith('.json'))?.[1];
+ const txt=[...created].find(([url])=>url.endsWith('.txt'))?.[1];
+ const safe=JSON.parse(json);
+ assert.deepEqual(safe.diagnostic,first);
+ assert.deepEqual(safe.diagnostics,[first,second]);
+ assert.equal(safe.diagnosticsOmitted,3);
+ assert.ok(txt.includes('IMPORT_DIAGNOSTICS_RECORDED=2'));
+ assert.ok(txt.includes('IMPORT_DIAGNOSTICS_OMITTED=3'));
+ assert.ok(txt.includes('IMPORT_2_DEPENDENCY_PATH=lib/r4-shadow.mjs'));
+ assert.ok(txt.includes('IMPORT_2_REASON=SYMLINK'));
+ for(const output of [json,txt,comment]){
+  assert.equal(output.includes('PRIVATE'),false);
+  assert.equal(output.includes('key.json'),false);
+ }
+});
+
+test('reporter forwards only a known preimage check and no raw PC values',()=>{
+ const raw={status:'WRITER_B_PREFLIGHT_STOP',requestId:RID,
+  code:'WRITER_B_PC_PREIMAGE_STOP',preimageCheck:'HEAD',
+  rawPcHead:'SECRET_SHA',config:'DO_NOT_FORWARD'};
+ const safe=sanitizeWriterBResult(raw,RID,'123456');
+ assert.equal(safe.preimageCheck,'HEAD');
+ assert.equal(JSON.stringify(safe).includes('SECRET_SHA'),false);
+ assert.equal(JSON.stringify(safe).includes('DO_NOT_FORWARD'),false);
+ const invalid=sanitizeWriterBResult({...raw,preimageCheck:'../SECRET'},RID,'123456');
+ assert.equal(Object.hasOwn(invalid,'preimageCheck'),false);
+ assert.equal(Object.hasOwn(sanitizeWriterBResult({...raw,
+   code:'WRITER_B_TARGET_PREIMAGE_SHA_STOP'},RID,'123456'),'preimageCheck'),false);
+});
+
+test('preimage check is retained in exact JSON/TXT readback, raw values omitted',async()=>{
+ const x=fixture(),created=new Map();let posted;
+ const raw={requestId:RID,status:'WRITER_B_PREFLIGHT_STOP',
+  code:'WRITER_B_PC_PREIMAGE_STOP',preimageCheck:'HEAD',
+  observedHead:'PRIVATE_SHA_NEVER_PUBLISH'};
+ const apiFetch=async(url,init)=>{
+  if(init.method==='PUT'){
+   created.set(url,Buffer.from(JSON.parse(init.body).content,'base64').toString('utf8'));
+   return {status:201};
+  }
+  if(init.method==='GET')return {status:200,json:async()=>({encoding:'base64',
+   content:Buffer.from(created.get(url.replace('?ref=main',''))??'').toString('base64')})};
+  if(init.method==='POST'){posted=JSON.parse(init.body).body;return {status:201};}
+ };
+ const report=await uploadWriterBReport({event:x.event,env:x.env,
+  rawResult:JSON.stringify(raw),apiFetch});
+ assert.equal(report.deliveryStatus,'RESULT_PAIR_READBACK_VERIFIED');
+ assert.equal(report.verified,2);
+ const json=[...created].find(([url])=>url.endsWith('.json'))?.[1];
+ const txt=[...created].find(([url])=>url.endsWith('.txt'))?.[1];
+ assert.equal(JSON.parse(json).preimageCheck,'HEAD');
+ assert.ok(txt.includes('PREIMAGE_CHECK=HEAD'));
+ assert.equal(json.includes('PRIVATE_SHA_NEVER_PUBLISH'),false);
+ assert.equal(txt.includes('PRIVATE_SHA_NEVER_PUBLISH'),false);
+ assert.match(posted,/최초 차단 조건: `HEAD`/);
+ assert.match(posted,/다음 행동:/);
+ assert.match(posted,/\[JSON\]\(https:\/\/github.com\//);
+ assert.equal(posted.includes('PRIVATE_SHA_NEVER_PUBLISH'),false);
+});
+
+test('reporter keeps legacy first diagnostic but discards unsafe appended batch',()=>{
+ const first={sourceKind:'APPROVED_AFTER',sourcePath:'lib/source.mjs',
+  dependencyPath:'lib/one.mjs',reason:'NOT_FOUND'};
+ const base={requestId:RID,status:'WRITER_B_PREFLIGHT_STOP',
+  code:'WRITER_B_IMPORT_MISSING_DEPENDENCY_STOP',diagnostic:first,
+  diagnostics:[first,{...first,dependencyPath:'../../secret.txt'}],
+  diagnosticsOmitted:0};
+ const sanitized=sanitizeWriterBResult(base,RID,'123456');
+ assert.deepEqual(sanitized.diagnostic,first);
+ assert.equal(Object.hasOwn(sanitized,'diagnostics'),false);
+ assert.equal(JSON.stringify(sanitized).includes('secret'),false);
+});
+
+test('reporter drops malformed, escaped, mismatched or irrelevant import diagnostics',()=>{
+ const base={requestId:RID,status:'WRITER_B_PREFLIGHT_STOP',
+  code:'WRITER_B_IMPORT_MISSING_DEPENDENCY_STOP',
+  diagnostic:{sourceKind:'APPROVED_AFTER',sourcePath:'lib/source.mjs',
+   dependencyPath:'lib/needed.mjs',reason:'READ_ERROR'}};
+ const bad=[
+  {...base,diagnostic:{...base.diagnostic,sourcePath:'../escape.txt'}},
+  {...base,diagnostic:{...base.diagnostic,dependencyPath:'E:\\\\secret\\\\foo.mjs'}},
+  {...base,diagnostic:{...base.diagnostic,reason:'TOKEN=abc'}},
+  {...base,requestId:'another-request'},
+  {...base,status:'WRITER_B_INSTALLED_VERIFIED'},
+  {...base,code:'WRITER_B_CANDIDATE_HASH_STOP'},
+ ];
+ for(const candidate of bad){
+  const sanitized=sanitizeWriterBResult(candidate,RID,'123456');
+  assert.equal(Object.hasOwn(sanitized,'diagnostic'),false);
+ }
+ assert.equal(sanitizeWriterBResult(base,RID,'123456').diagnostic.reason,'READ_ERROR');
 });

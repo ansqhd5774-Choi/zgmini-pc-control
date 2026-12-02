@@ -35,6 +35,33 @@ function sourceTokens(code){
    need(close!==-1,'WRITER_B_IMPORT_SOURCE_SYNTAX_STOP');
    i=close+2;continue;
   }
+  if(ch==='/'){
+   // A regexp literal can contain quote characters. Treating those quotes as
+   // JavaScript strings causes a false syntax STOP and may invent imports.
+   // Distinguish expression-start '/' from division using the immediate
+   // preceding token/context; never interpret division as a regexp.
+   let previous=i-1;
+   while(previous>=0&&/\s/.test(code[previous]))previous--;
+   const last=out.at(-1);
+   const startsExpression=previous<0||'([{:;,=!?&|'.includes(code[previous])||
+    (code[previous]==='>'&&code[previous-1]==='=')||
+    (last?.kind==='word'&&['return','throw','case','yield','await'].includes(last.value));
+   if(startsExpression){
+    let end=i+1,characterClass=false,escaped=false,closed=false;
+    for(;end<code.length;end++){
+     const c=code[end];
+     if(c==='\r'||c==='\n')break;
+     if(escaped){escaped=false;continue;}
+     if(c==='\\'){escaped=true;continue;}
+     if(c==='['){characterClass=true;continue;}
+     if(c===']'){characterClass=false;continue;}
+     if(c==='/'&&!characterClass){end++;closed=true;break;}
+    }
+    need(closed,'WRITER_B_IMPORT_SOURCE_SYNTAX_STOP');
+    while(end<code.length&&/[a-z]/i.test(code[end]))end++;
+    add('regexp','');i=end;continue;
+   }
+  }
   if(ch==='"'||ch==="'"){
    const quote=ch;let str='',closed=false;i++;
    for(;i<code.length;i++){
@@ -107,12 +134,56 @@ export function relativeModuleReferences(file,bytes){
  return [...refs];
 }
 
+const DIAGNOSTIC_REASONS=new Set([
+ 'NOT_FOUND','SYMLINK','NOT_FILE','SIZE','OUTSIDE_ROOT','READ_ERROR',
+ 'UNAVAILABLE_OR_UNSAFE',
+]);
+// Keep the single historical diagnostic and add a bounded batch only when
+// multiple approved imports are unavailable. This stays within reporter's
+// 8 KiB raw-result limit even for maximum-length allowed relative paths.
+const MAX_IMPORT_DIAGNOSTICS=8;
+const SAFE_RELATIVE=/^(?:scripts\/pc-writer|lib|worker)\/[A-Za-z0-9_./-]+$/;
+const safeDiagnosticPath=value=>typeof value==='string'&&value.length>=1&&
+ value.length<=180&&SAFE_RELATIVE.test(value)&&
+ !value.split('/').some(part=>part===''||part==='.'||part==='..');
+export function safeWriterBImportDiagnostic(error){
+ if(error?.code!=='WRITER_B_IMPORT_MISSING_DEPENDENCY_STOP')return null;
+ const d=error?.diagnostic;
+ if(!d||d.sourceKind!=='APPROVED_AFTER'||
+  !safeDiagnosticPath(d.sourcePath)||
+  !safeDiagnosticPath(d.dependencyPath)||
+  !DIAGNOSTIC_REASONS.has(d.reason))return null;
+ return {sourceKind:'APPROVED_AFTER',sourcePath:d.sourcePath,
+  dependencyPath:d.dependencyPath,reason:d.reason};
+}
+export function safeWriterBImportDiagnosticBatch(error){
+ const first=safeWriterBImportDiagnostic(error);
+ const raw=error?.diagnostics,omitted=error?.diagnosticsOmitted;
+ if(!first||!Array.isArray(raw)||raw.length<2||
+   raw.length>MAX_IMPORT_DIAGNOSTICS||!Number.isInteger(omitted)||
+   omitted<0||omitted>1024)return null;
+ const diagnostics=raw.map(entry=>safeWriterBImportDiagnostic({
+  code:'WRITER_B_IMPORT_MISSING_DEPENDENCY_STOP',diagnostic:entry}));
+ if(diagnostics.some(entry=>entry===null)||
+   JSON.stringify(diagnostics[0])!==JSON.stringify(first))return null;
+ return {diagnostics,diagnosticsOmitted:omitted};
+}
+function unavailableImports(diagnostics,omitted){
+ const code='WRITER_B_IMPORT_MISSING_DEPENDENCY_STOP';
+ const error=Object.assign(new Error(code),{code,diagnostic:diagnostics[0],
+  ...(diagnostics.length>1||omitted>0?{
+  diagnostics,diagnosticsOmitted:omitted,
+  }: {})});
+ throw error;
+}
+
 export function verifyWriterBImportAvailability({afterFiles,beforeFiles=new Map(),existing}){
  need(afterFiles instanceof Map&&afterFiles.size>=1&&afterFiles.size<=32&&
   beforeFiles instanceof Map&&
   [...beforeFiles.keys()].every(file=>afterFiles.has(file))&&
   typeof existing==='function','WRITER_B_IMPORT_CHECK_CONTRACT_STOP');
  let inspected=0;
+ const missing=[];let totalMissing=0;
  const approved=new Set([...afterFiles.keys()].map(s=>s.toLowerCase()));
  for(const [file,bytes] of afterFiles){
   // An approved test fixture is not imported by the Core runtime; do not
@@ -129,9 +200,20 @@ export function verifyWriterBImportAvailability({afterFiles,beforeFiles=new Map(
    if(approved.has(ref.toLowerCase()))continue;
    // 'existing' is an injected bounded, read-only operational-source
    // existence check. Never inspect arbitrary workspace or candidate files.
-   need(existing(ref)===true,'WRITER_B_IMPORT_MISSING_DEPENDENCY_STOP');
+   let availability;
+   try{availability=existing(ref);}
+   catch{availability={available:false,reason:'READ_ERROR'};}
+   if(availability===true)continue;
+   const reason=availability&&typeof availability==='object'?
+    availability.reason:'UNAVAILABLE_OR_UNSAFE';
+   totalMissing++;
+   if(missing.length<MAX_IMPORT_DIAGNOSTICS)missing.push({
+    sourceKind:'APPROVED_AFTER',sourcePath:file,dependencyPath:ref,
+    reason:DIAGNOSTIC_REASONS.has(reason)?reason:'UNAVAILABLE_OR_UNSAFE',
+   });
   }
  }
+ if(totalMissing)unavailableImports(missing,totalMissing-missing.length);
  return {status:'PASS',code:'WRITER_B_LITERAL_IMPORTS_AVAILABLE',
   approvedFiles:afterFiles.size,checkedReferences:inspected,
   evidenceLevel:'NEW_LITERAL_RELATIVE_IMPORTS_ONLY'};

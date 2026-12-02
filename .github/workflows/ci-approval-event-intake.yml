@@ -1,0 +1,65 @@
+name: ZGMINI CI Approval Event Intake
+on:
+  push:
+    branches: [main]
+    paths: ['approvals/controller-updates/*.json']
+permissions:
+  actions: read
+  contents: read
+  pull-requests: read # Existing private approval PR metadata only; no write access.
+jobs:
+  observe-source-completion:
+    if: >-
+      github.repository == 'ansqhd5774-Choi/zgmini-pc-control' &&
+      github.event.repository.id == 1442936296 &&
+      github.event.repository.private == true &&
+      github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      github.event.forced == false && github.event.deleted == false
+    runs-on: [self-hosted, Windows, X64, zgmini-pc-control, zgmini-seat-06]
+    timeout-minutes: 4
+    defaults:
+      run:
+        shell: cmd
+    steps:
+      - name: Confirm operating PC read-only intake host
+        shell: powershell
+        run: |
+          if ([Environment]::MachineName.ToUpperInvariant() -ne 'PC') {
+            throw 'OPERATING_PC_IDENTITY_STOP'
+          }
+      # Use the exact main publication revision; never execute candidate artifacts.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - name: Observe published approval without operational writes
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node ci-approval/completed-run-intake.mjs
+  observe-public-publication:
+    if: >-
+      github.repository == 'ansqhd5774-Choi/zgmini-pc-control' &&
+      github.event.repository.id == 1442936296 &&
+      github.event.repository.private == false &&
+      github.event.repository.owner.id == 327938088 &&
+      github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      github.event.forced == false && github.event.deleted == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - name: Observe public approval publication without operational writes
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node ci-approval/public-publication-observe.mjs

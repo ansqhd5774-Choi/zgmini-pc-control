@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {authorizePreviewRequest,REQUEST_SCHEMA} from './preview-entry.mjs';
@@ -44,4 +45,77 @@ test('sanitized PASS requires complete read-only SHA evidence',()=>{
  assert.equal(withDrain.coreDrain.instances,1);
  assert.equal(Object.hasOwn(sanitizePreview({...result,
   coreDrain:{status:'SNAPSHOT',commandLine:'secret'}},req,645),'coreDrain'),false);
+});
+
+test('anchor failure diagnostics are private, bounded, and strictly validated',()=>{
+ const base={schema:'ZGMINI_WRITER_B_INSERT_PREVIEW_RESULT_V1',
+  requestId:id,chatId:chat,issueNumber:645,status:'BLOCKED',
+  code:'WRITER_B_INSERT_ANCHOR_MATCH_STOP',
+  beforeSha256:'a'.repeat(64),baseHead:'f'.repeat(40),
+  filePath:'scripts/pc-writer/alpaca-incremental.mjs',
+  anchorEvidence:[{index:0,exactCount:1,trimmedCount:1},
+   {index:1,exactCount:0,trimmedCount:1}],
+  pcSourceWrites:0,taskWrites:0,dbWrites:0,d1Writes:0,providerCalls:0,
+  untrustedToken:'DO_NOT_COPY'};
+ const safe=sanitizePreview(base,req,645);
+ assert.equal(safe.status,'BLOCKED');
+ assert.equal(safe.anchorEvidence[1].trimmedCount,1);
+ assert.equal(Object.hasOwn(safe,'untrustedToken'),false);
+ assert.equal(Object.hasOwn(sanitizePreview({...base,
+  anchorEvidence:[{index:0,exactCount:999,trimmedCount:1}]},req,645),
+  'anchorEvidence'),false);
+ assert.equal(Object.hasOwn(sanitizePreview({...base,pcSourceWrites:1},req,645),
+  'anchorEvidence'),false);
+});
+
+test('R54 report accepts the exact two shared modules and rejects nearby paths',()=>{
+ const original={schema:'ZGMINI_WRITER_B_INSERT_PREVIEW_RESULT_V1',
+  requestId:id,chatId:chat,issueNumber:645,status:'PASS_READONLY',
+  code:'WRITER_B_INSERT_PREVIEW_VERIFIED',
+  baseHead:'f'.repeat(40),beforeSha256:'a'.repeat(64),
+  afterSha256:'b'.repeat(64),taskXmlSha256:'c'.repeat(64),
+  insertions:2,pcSourceWrites:0,taskWrites:0,dbWrites:0,d1Writes:0,providerCalls:0};
+ for(const filePath of [
+  'lib/market-score/composite-model-r1.mjs',
+  'worker/market-operational-store.mjs',
+  'scripts/pc-writer/run-local.mjs',
+ ]){
+  assert.equal(sanitizePreview({...original,filePath},req,645).status,'PASS_READONLY',filePath);
+  const failed={...original,filePath,status:'BLOCKED',code:'WRITER_B_INSERT_ANCHOR_MATCH_STOP',
+   anchorEvidence:[{index:0,exactCount:0,trimmedCount:1}]};
+  assert.equal(sanitizePreview(failed,req,645).anchorEvidence?.length,1,filePath);
+ }
+ for(const filePath of [
+  'lib/market-score/domain-adapter-r1.mjs',
+  'worker/market-score-r1.mjs',
+  'lib/../worker/market-operational-store.mjs',
+ ]){
+  assert.equal(sanitizePreview({...original,filePath},req,645).status,'BLOCKED',filePath);
+  const failed={...original,filePath,status:'BLOCKED',code:'WRITER_B_INSERT_ANCHOR_MATCH_STOP',
+   anchorEvidence:[{index:0,exactCount:0,trimmedCount:1}]};
+  assert.equal(Object.hasOwn(sanitizePreview(failed,req,645),'anchorEvidence'),false,filePath);
+ }
+});
+
+
+test('generic Writer insert preview A checkout is Node24 with unchanged read-only Owner scope',()=>{
+ const workflow=fs.readFileSync(new URL('../.github/workflows/pc-writer-insert-preview-once.yml',import.meta.url),'utf8');
+ assert.equal((workflow.match(/actions\/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1/g)||[]).length,1);
+ assert.doesNotMatch(workflow,/actions\/checkout@11d5960a326750d5838078e36cf38b85af677262/);
+ for(const fixed of [
+  'types: [opened]',
+  "github.event.issue.title == 'pc-writer-insert-preview'",
+  "contains(github.event.issue.labels.*.name, 'pc-writer-insert-preview')",
+  "github.event.action == 'opened'",
+  "github.actor == 'ansqhd5774-Choi'",
+  "github.event.repository.owner.id == 327938088",
+  "github.run_attempt == 1",
+  'runs-on: [self-hosted, Windows, X64, zgmini-pc-control]',
+  'ref: ${{ github.sha }}',
+  'path: writer-preview-control',
+  'persist-credentials: false',
+  'Inspect exact PC source without mutation',
+  'Recover sanitized read-only JSON TXT'
+ ])assert.ok(workflow.includes(fixed),'original Owner/read-only contract: '+fixed);
+ assert.doesNotMatch(workflow,/workflow_dispatch:|pull_request:|schedule:/);
 });

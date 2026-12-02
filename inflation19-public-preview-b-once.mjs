@@ -29,8 +29,12 @@ export function resultName(n){if(!Number.isInteger(n)||n<1||n>999999999)stop('IN
 export function validate(event,env){
  if(env.GITHUB_REPOSITORY!==REPO||env.GITHUB_ACTOR!=='ansqhd5774-Choi'||
   env.GITHUB_EVENT_NAME!=='issues'||env.GITHUB_EVENT_ACTION!=='opened'||
-  event?.action!=='opened'||event?.repository?.private!==true||
-  event?.repository?.full_name!==REPO||event?.issue?.user?.login!=='ansqhd5774-Choi'||
+  event?.action!=='opened'||event?.repository?.full_name!==REPO||
+  !(event.repository.private===true||(event.repository.private===false&&
+    event.repository.id===1442936296&&event.repository.owner?.id===327938088&&
+    event.sender?.id===327938088&&event.issue?.user?.id===327938088&&
+    env.GITHUB_REF==='refs/heads/main'))||
+  event?.issue?.user?.login!=='ansqhd5774-Choi'||
   event?.issue?.title!==TITLE||env.GITHUB_RUN_ATTEMPT!=='1')
   stop('INFLPRE_ISSUE_DENIED');
  resultName(event.issue.number);

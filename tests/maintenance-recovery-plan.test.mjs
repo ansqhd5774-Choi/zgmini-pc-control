@@ -17,7 +17,7 @@ const evidence=()=>({
 });
 const requiredChecks=[
   'REQUEST_IDENTITY','DEAD_INSTALL_OWNER','PREVALIDATION_ONLY','ORIGINAL_BYTES',
-  'NO_UPDATE_ARTIFACTS','NO_PAUSE','RUNNERS_IDLE','MAINTAINER_BYTES',
+  'NO_UPDATE_ARTIFACTS','NO_PAUSE','NO_OTHER_CONTROL_LEASES','MAINTAINER_BYTES',
 ];
 const inspection=()=>({requestId:id,sourceSha:source,status:'ABORT_UNTOUCHED_ELIGIBLE',
   code:'PREVALIDATION_ABORT_VERIFIED',operationalWrites:0,actualControllerSha:installed,

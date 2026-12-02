@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
+import {readFixedReadonlyBytes} from './fixed-readonly-bytes.mjs';
 
 const hash = (value) => createHash('sha256').update(value).digest('hex');
 const CORE_TASK = 'ZGMINI-PC-Local-Core';
@@ -10,10 +11,24 @@ const MAX_LEDGER_BYTES = 65536;
 const MAX_SIDECAR_SOURCE_BYTES = 131072;
 const MAX_SIDECAR_FILES = 64;
 const MAX_LEDGER_FILES = 12;
+// Read-only diagnostic provenance: the installed Sidecar was upgraded after R7.
+// A known digest permits bounded static attribution, NOT operational execution,
+// source approval, or skipping the Sidecar's own protection gate.
 const SIDECAR_SOURCE_EXPECTED = Object.freeze({
-  'archive-run.mjs': '04770152c01d4584fe3ee1b0166fc718718656b95cb3639680a6f23fe75191de',
+  'archive-run.mjs': Object.freeze([
+    '04770152c01d4584fe3ee1b0166fc718718656b95cb3639680a6f23fe75191de', // R7
+    'e6966138c99d8bf45382e7aad2f00082102dd0ac4cd1d689ffee71fa2098e892', // observed 11/06
+    'ce07af0b5e8d17625644e204f2815c1f754aff2468bc5434ac13c0dadcecd907', // current R10
+  ]),
   'run-original-then-archive.vbs': '9d5bc3429cd74813207cfc393eb04eff11a78106096964b80bf7833440385b7c',
+  // Fixed child digests observed by operating A #3060; not execution approval.
+  'archive-core-r10.mjs': 'e96d9ba669ee053d0b3558db36f1f5f7a28648b8ea26b7937f62a19bb4495c84',
+  'verified-checks-r10.mjs': 'f88f7b25a1a6f9157e1e7b23901a30076927f0a63e98e9aff88643a02854a02f',
 });
+function pinnedSidecarSourceMatch(actual,expected){
+ const allowed=Array.isArray(expected)?expected:[expected];
+ return allowed.some(sha=>typeof sha==='string'&&/^[0-9a-f]{64}$/.test(sha)&&sha===actual);
+}
 const LEDGER_NAME = /^(?=[a-z0-9_.-]{1,100}\.json$)(?=.*(?:last-run|status|ledger|checkpoint|result|report))[a-z0-9_.-]+\.json$/i;
 const ALLOWED_ROOTS = ['e:\\zgmini\\data\\pc-writer\\', 'e:\\zgmini\\projects\\'];
 const safeIso = value => typeof value==='string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(value) && Number.isFinite(Date.parse(value)) && new Date(value).toISOString()===value ? value : null;
@@ -171,7 +186,7 @@ function sidecarTrace(dataRoot) {
 }
 
 // The installed Sidecar is PC-only; do not publish its source or failure text.
-// Inspect two previously hashed fixed scripts and one bounded ledger in memory.
+// Inspect fixed launcher and child scripts and one bounded ledger in memory.
 // Explicit error-raising statements are static clues, never proof of execution.
 export function inspectSidecarSourceGate(dataRoot, {
   expectedHashes = SIDECAR_SOURCE_EXPECTED, priorSidecar = null,
@@ -180,7 +195,8 @@ export function inspectSidecarSourceGate(dataRoot, {
     scriptStatus:[],ledgerStatus:'UNKNOWN',sameLedgerSnapshot:null,
     reasonShape:'NOT_CHECKED',reasonConcepts:[],
     matchingErrorSite:'NOT_CHECKED',matchedScript:null,siteLine:null,
-    gatePatternCategories:[],matchedGateCategories:[],operationalWrites:0,providerCalls:0,d1Writes:0};
+    gatePatternCategories:[],matchedGateCategories:[],ledgerOriginCandidates:[],sourceGuardCandidates:[],
+    staticGateProvenance:'UNVERIFIED_SOURCE_ONLY',operationalWrites:0,providerCalls:0,d1Writes:0};
   const directory=path.join(dataRoot,'pc-writer','archive-sidecar-r7');
   let stat;
   try{stat=fs.lstatSync(directory);}catch(error){return {...output,ledgerStatus:error?.code==='ENOENT'?'DIRECTORY_MISSING':'DIRECTORY_NOT_READABLE'};}
@@ -228,12 +244,18 @@ export function inspectSidecarSourceGate(dataRoot, {
       'CHECKOUT','WORKTREE','ARCHIVE','LOCK','PERMISSION','CLEAN'];
     output.reasonConcepts=concepts.filter(word=>tokens.has(word)).slice(0,12);
   }
-  const sites=[],gates=new Set();
+  // Candidate-only static evidence. Never interpret this as a runtime stack trace.
+  // A bounded source script must match its pinned hash and predate the ledger.
+  const sites=[],gates=new Set(),ledgerOrigins=[],sourceGuards=[];
   for(const name of Object.keys(SIDECAR_SOURCE_EXPECTED)){
+    // Test callers may inject only the original two pins. Production defaults
+    // always include both fixed children; never accept arbitrary filenames.
+    if((name==='archive-core-r10.mjs'||name==='verified-checks-r10.mjs')&&
+       !Object.hasOwn(expectedHashes,name))continue;
     const file=readBounded(name,MAX_SIDECAR_SOURCE_BYTES);
     const item={file:name,status:file.status};
     if(file.status!=='READ'){output.scriptStatus.push(item);continue;}
-    item.status=hash(file.bytes)===expectedHashes[name]?'MATCH':'CHANGED';
+    item.status=pinnedSidecarSourceMatch(hash(file.bytes),expectedHashes[name])?'MATCH':'CHANGED';
     item.modifiedAfterLedger=file.modifiedMs>ledger.modifiedMs;
     output.scriptStatus.push(item);
     if(item.status!=='MATCH'||item.modifiedAfterLedger)continue;
@@ -243,13 +265,29 @@ export function inspectSidecarSourceGate(dataRoot, {
     if(/(?:config\.source|approvedSourceSha|sourceSha)/i.test(source))gates.add('SOURCE_APPROVAL_REFERENCE');
     if(/(?:rev-parse|git\.exe|execFileSync\(['"]git)/i.test(source))gates.add('GIT_REFERENCE');
     if(/(?:diff\s+--quiet|status\s+--porcelain|dirty)/i.test(source))gates.add('CLEAN_TREE_REFERENCE');
-    if(/(?:archive-core\.mjs|archive-run\.mjs)/i.test(source))gates.add('ARCHIVE_LAUNCH_REFERENCE');
+    if(/(?:archive-core(?:-r10)?\.mjs|archive-run\.mjs|verified-checks-r10\.mjs)/i.test(source))gates.add('ARCHIVE_LAUNCH_REFERENCE');
     if(typeof reason!=='string'||!reason.length)continue;
     // Only explicit JS throw Error / VBS Err.Raise statements count. Comments,
     // logs, constants and other quoted literals cannot establish error sites.
     const lines=source.split(/\r?\n/);
+    // A literal ledger filename paired with a write API in the same pinned file
+    // identifies a *possible* last-run writer, not the process that wrote it.
+    if(lines.some(line=>/last-run\.json/i.test(line)) &&
+       lines.some(line=>/\b(?:writeFileSync|writeFile|appendFileSync|appendFile)\s*\(/.test(line)))
+      ledgerOrigins.push(name);
     for(let index=0;index<lines.length;index++){
       const line=lines[index];
+      // No raw code, paths, SHA literals, or ledger reason is returned.
+      // These are source guard *candidates*, not a diagnosis of the failure.
+      if(!/^\s*(?:\/\/|\/\*|\*|['"])/.test(line) &&
+         /(?:^\s*if\s*\(|\b(?:need|check|ensure|assert|stop|fail)\s*\()/i.test(line)){
+        const window=lines.slice(index,Math.min(index+3,lines.length)).join(' ');
+        const kind=/(?:config\.source|approvedSourceSha|sourceSha)/i.test(window)?
+          'SOURCE_APPROVAL_REFERENCE':/(?:rev-parse|git\.exe|execFileSync\s*\(\s*['"]git)/i.test(window)?
+          'GIT_REFERENCE':/(?:diff\s+--quiet|status\s+--porcelain|dirty)/i.test(window)?
+          'CLEAN_TREE_REFERENCE':null;
+        if(kind && sourceGuards.length<16)sourceGuards.push({file:name,line:index+1,kind});
+      }
       let matched=false;
       if(name.endsWith('.mjs')){
         const thrown=line.match(/^\s*throw\s+(?:new\s+)?Error\s*\(\s*(['"])([^'"\r\n]{2,160})\1\s*\)/);
@@ -274,6 +312,8 @@ export function inspectSidecarSourceGate(dataRoot, {
     output.matchingErrorSite='NOT_CHECKED';return output;
   }
   output.gatePatternCategories=[...gates].sort();
+   output.ledgerOriginCandidates=ledgerOrigins;
+   output.sourceGuardCandidates=sourceGuards;
   output.matchingErrorSite=sites.length===1?'UNIQUE':sites.length>1?'MULTIPLE':'NONE';
   if(sites.length===1){output.matchedScript=sites[0].name;output.siteLine=sites[0].line;
     output.matchedGateCategories=sites[0].categories;}
@@ -377,13 +417,54 @@ function feedRows(db, key) {
   return db.prepare("SELECT snapshot_key,stored_at,body FROM public_feed_snapshots_v1 WHERE kind='output' AND feed_key=? AND snapshot_key GLOB '????-??-??' ORDER BY snapshot_key DESC LIMIT 90").all(key);
 }
 
-function readDb(dataRoot) {
+// Project only fixed, non-sensitive composite stage metadata from the existing
+// Writer checkpoint. This is NOT direct D1 verification or proof of new input.
+const COMPOSITE_STAGE_STATUSES=new Set([
+ 'LOCAL_STORED','UNCHANGED','VERIFIED','BACKLOG','PENDING',
+ 'PENDING_VERIFIED_MARKET','PREVIOUS_RELEASE_PRESERVED',
+ 'REMOTE_NEWER_PRESERVED','FAILED','UNAVAILABLE','PARTIAL',
+]);
+const COMPOSITE_FAILURE_IDS=new Set([
+ 'market','composite-archive-local','market-publication',
+ 'composite-observed-publication',
+]);
+const safeCompositeStage=value=>typeof value==='string'&&
+ COMPOSITE_STAGE_STATUSES.has(value)?value:null;
+const safeTime=value=>typeof value==='string'&&Number.isFinite(Date.parse(value))&&
+ /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,3})?Z$/.test(value)?
+ new Date(value).toISOString():null;
+
+export function inspectCompositeWriterCheckpoint(dataRoot){
+ const file=path.join(dataRoot,'pc-writer','local-writer-last-run.json');
+ let root;try{root=fs.realpathSync.native(dataRoot)}catch{return {state:'ROOT_UNAVAILABLE'}}
+ const r=readFixedReadonlyBytes(file,{verifiedRoot:root,minBytes:2,maxBytes:131072});
+ if(!r.ok)return {state:r.reason};
+ let w;try{w=JSON.parse(r.bytes.toString('utf8'));}catch{return {state:'INVALID_JSON'}}
+ if(!w||typeof w!=='object'||Array.isArray(w))return {state:'INVALID_SHAPE'};
+ const stage=v=>v&&typeof v==='object'&&!Array.isArray(v)?
+  {status:safeCompositeStage(v.status),storedDays:Number.isSafeInteger(v.storedDays)&&v.storedDays>=0?v.storedDays:null,
+   publishedDays:Number.isSafeInteger(v.publishedDays)&&v.publishedDays>=0?v.publishedDays:null,
+   deferredDays:Number.isSafeInteger(v.deferredDays)&&v.deferredDays>=0?v.deferredDays:null,
+   points:Number.isSafeInteger(v.points)&&v.points>=0?v.points:null}:null;
+ const failures=Array.isArray(w.failures)?w.failures.slice(0,80)
+  .filter(x=>x&&COMPOSITE_FAILURE_IDS.has(x.id)).map(x=>x.id):[];
+ return {state:'READ',evidence:'LOCAL_WRITER_LEDGER_ONLY_NOT_INDEPENDENT_EXECUTION',
+  checkpointSha256:hash(r.bytes),at:safeTime(w.at),
+  mode:w.mode==='PUBLISH'?'PUBLISH':w.mode==='DRY_RUN'?'DRY_RUN':null,
+  writerStatus:safeLedgerStatus(w.status),
+  market:stage(w.market),compositeArchiveLocal:stage(w.compositeObserved),
+  compositePublication:stage(w.compositeObservedPublication),
+  failedStages:[...new Set(failures)],d1PerKeyReadback:'NOT_VERIFIED'};
+}
+
+function readDb(dataRoot,{exactCnnDay=false}={}) {
   const dbFile=path.join(dataRoot,'pc-writer','storage','core.sqlite');
   if (!fs.existsSync(dbFile)) return {sqliteOpened:false,status:'DB_NOT_FOUND'};
   let db;
   try {
     db = new DatabaseSync(dbFile, {readOnly:true,timeout:1000});
     db.exec('PRAGMA query_only=ON');
+    if(exactCnnDay)db.exec('BEGIN');
     const current = db.prepare("SELECT stored_at,body FROM public_feed_snapshots_v1 WHERE kind='output' AND feed_key='fear-greed' AND snapshot_key='current'").get();
     let currentPublic = null;
     if (current) {
@@ -394,21 +475,37 @@ function readDb(dataRoot) {
     const original = summary(feedRows(db,'fear-greed-observed'),'observations','observedAt');
     const checks = summary(feedRows(db,'fear-greed-verified-checks'),'checks','checkedAt');
     const composite = summary(db.prepare("SELECT snapshot_key,stored_at,body FROM market_public_snapshots_v1 WHERE snapshot_key LIKE 'composite-observed:%' ORDER BY snapshot_key DESC LIMIT 90").all().map(r=>({...r,snapshot_key:r.snapshot_key.replace('composite-observed:','')})),'points','calculatedAt');
-    return {sqliteOpened:true,status:'READ',currentPublic,original,checks,composite};
+    // Use the same native read-only SQLite connection; hash exact stored UTF-8
+    // bodies, never return raw current/observation payload or credentials.
+    const currentComposite=db.prepare("SELECT body,stored_at FROM market_public_snapshots_v1 WHERE snapshot_key='current'").get();
+    const lastComposite=db.prepare("SELECT snapshot_key,body,stored_at FROM market_public_snapshots_v1 WHERE snapshot_key LIKE 'composite-observed:%' ORDER BY snapshot_key DESC LIMIT 1").get();
+    const project=row=>row&&typeof row.body==='string'&&Buffer.byteLength(row.body,'utf8')<=2_000_000?
+      {storedAt:safeStoredAt(row.stored_at),bodySha256:hash(Buffer.from(row.body,'utf8'))}:null;
+    const localCompositeKeys={current:project(currentComposite),
+      latestArchiveKey:lastComposite&&/^composite-observed:\d{4}-\d\d-\d\d$/.test(lastComposite.snapshot_key)?lastComposite.snapshot_key:null,
+      latestArchive:project(lastComposite)};
+    const exactDay=currentPublic?.observedAt?.slice(0,10);
+    const exactRows=exactCnnDay&&exactDay?Object.fromEntries(
+      [['observed','fear-greed-observed'],['checks','fear-greed-verified-checks']].map(([kind,feed])=>{
+        const rows=db.prepare("SELECT body,stored_at FROM public_feed_snapshots_v1 WHERE kind='output' AND feed_key=? AND snapshot_key=? LIMIT 2").all(feed,exactDay);
+        return [kind,rows.length===1?project(rows[0]):null];
+      })):null;
+    return {sqliteOpened:true,status:'READ',currentPublic,original,checks,composite,localCompositeKeys,
+      ...(exactCnnDay?{exactCnnDay:{date:exactDay??null,rows:exactRows}}:{})};
   } catch(error) {
     return {sqliteOpened:!!db,status:'READ_FAILED',errorCode: typeof error?.code==='string'&&/^ERR_[A-Z_]+$|^SQLITE_[A-Z_]+$/.test(error.code)?error.code:'SQLITE_READ_ERROR'};
   } finally {try{db?.close()}catch{}}
 }
 
-export function inspectFearGreedArchive(dataRoot,{queryTask}={}) {
+export function inspectFearGreedArchive(dataRoot,{queryTask,exactCnnDay=false}={}) {
   let task;
   try { task = inspectLaunchers(xmlString(queryTask(CORE_TASK))); }
   catch { task = {status:'TASK_READ_FAILED'}; }
-  const local=readDb(dataRoot);
+  const local=readDb(dataRoot,{exactCnnDay});
   const complete=local.status==='READ';
   const sidecar=sidecarTrace(dataRoot);
   return {status:complete?'PASS':'BLOCKED',code:complete?'FEAR_GREED_ARCHIVE_READONLY_DIAGNOSIS':`FEAR_GREED_${local.status}`,
-    task,local,archiveTrace:{alignment:archiveAlignment(local),sidecar,
+    task,local,writerComposite:inspectCompositeWriterCheckpoint(dataRoot),archiveTrace:{alignment:archiveAlignment(local),sidecar,
       sidecarSourceGate:inspectSidecarSourceGate(dataRoot,{priorSidecar:sidecar}),
       publicationLedger:publicationLedgerTrace(dataRoot)},
     sqliteOpened:local.sqliteOpened,operationalWrites:0,providerCalls:0,d1Writes:0,

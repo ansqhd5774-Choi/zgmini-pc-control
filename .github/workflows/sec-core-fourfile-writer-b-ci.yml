@@ -1,0 +1,27 @@
+name: SEC Core four-file Writer B approval source tests
+on:
+  pull_request:
+    paths:
+      - 'approvals/writer-updates/sec-core-compatible-fourfile-20261116.json'
+      - 'tests/sec-core-fourfile-b-approval.test.mjs'
+      - '.github/workflows/sec-core-fourfile-writer-b-ci.yml'
+permissions:
+  contents: read
+# Cancel only superseded source checks for this same PR.
+concurrency:
+  group: sec-core-fourfile-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  source-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - run: node --test tests/sec-core-fourfile-b-approval.test.mjs tests/sec-core-structural-insertion.test.mjs

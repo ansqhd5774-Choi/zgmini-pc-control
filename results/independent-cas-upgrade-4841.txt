@@ -1,0 +1,8 @@
+10-to-11 independent CAS upgrade: PASS
+PR #4840 merge 7fc462ac598391dcce031fea3b7d226295d939b9
+Install: PASS / HEALTHY_AFTER_RELEASE
+Watchdog HEALTHY / READY2; install lease absent
+11 module hashes and 10 backup hashes verified
+Issue #4841: PASS / CONTROLLER_B_POLICY_BYTES_OBSERVED
+Receipt SHA256: 7a91a561c3b819744a24cd7c46943135053cf85e66b73ea758ca6f9859716fe0
+No ACL, provider, DB/D1, Writer change; no new Controller B effect or request replay

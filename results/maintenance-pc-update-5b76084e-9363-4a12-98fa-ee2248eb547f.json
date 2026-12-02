@@ -1,0 +1,13 @@
+{
+  "schema": "ZGMINI_PC_MAINTENANCE_RESULT_V1",
+  "requestId": "pc-update-5b76084e-9363-4a12-98fa-ee2248eb547f",
+  "targetControllerSha": "86c4d6a71a10aa719e1c5caac6d0ccef776cfd8d",
+  "status": "UNKNOWN",
+  "code": "POSTCHECK_OUTCOME_UNKNOWN",
+  "lastPass": "RECOVERY_REQUIRED",
+  "firstFail": "POSTCHECK_PENDING",
+  "actualControllerSha": "86c4d6a71a10aa719e1c5caac6d0ccef776cfd8d",
+  "recoverySha": null,
+  "protectedStateUnchanged": null,
+  "workflowEnabled": null
+}

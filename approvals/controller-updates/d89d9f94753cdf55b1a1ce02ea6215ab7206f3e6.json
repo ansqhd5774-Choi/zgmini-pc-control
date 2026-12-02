@@ -1,0 +1,33 @@
+{
+  "schema": "ZGMINI_PC_UPDATE_V1",
+  "installedSha": "d476c42a8d44ce30e5497b283f22d25ec77e2324",
+  "targetSha": "d89d9f94753cdf55b1a1ce02ea6215ab7206f3e6",
+  "allowFiles": [
+    {
+      "path": "controller/inflation-candidates-runtime-readonly.mjs",
+      "sha256": "fb0737a94ad71253d8d28c75fcfc7e2e301f0ad7e79a3cca60b50aaa1239a4e4"
+    }
+  ],
+  "purpose": "pc-controller-maintenance",
+  "controllerOnlyInstall": true,
+  "approval": {
+    "grade": "B",
+    "ref": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/807",
+    "scope": "PC_CONTROL_CONTROLLER_UPDATE"
+  },
+  "checks": {
+    "targetSha": "d89d9f94753cdf55b1a1ce02ea6215ab7206f3e6",
+    "status": "PASS",
+    "manifestSha256": "494a04d8c488d170df8032f4992b6be36531a8e8c0532ecaeb33485076a290d5"
+  },
+  "backup": {
+    "strategy": "VERSIONED_SNAPSHOT",
+    "rollback": {
+      "kind": "RESTORE_INSTALLED_SHA",
+      "sha": "d476c42a8d44ce30e5497b283f22d25ec77e2324"
+    }
+  },
+  "postOperation": "core-status",
+  "postSourceBranch": "main",
+  "postSourceSha": "ca0394cb11cc08c7ade67aa9576c8c5c73aa8eb0"
+}

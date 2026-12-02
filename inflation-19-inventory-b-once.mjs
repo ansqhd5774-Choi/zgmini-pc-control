@@ -177,9 +177,16 @@ export function inspectPcInflation19(home,{openDb=file=>new DatabaseSync(file,{r
     coreWrites:0,d1Writes:0,schedulerWrites:0,rawValuesOutput:0};
 }
 export function validateRequest(event,env){
+  const privateRepository=event?.repository?.private===true;
+  const publicOwner=event?.repository?.private===false&&
+    event?.repository?.full_name===CONTROL_REPO&&
+    event?.repository?.id===1442936296&&event?.repository?.owner?.id===327938088&&
+    event?.sender?.id===327938088&&event?.issue?.user?.id===327938088&&
+    env?.GITHUB_REF==='refs/heads/main';
   if(env.GITHUB_REPOSITORY!==CONTROL_REPO||env.GITHUB_EVENT_NAME!=='issues'||
     env.GITHUB_EVENT_ACTION!=='opened'||env.GITHUB_ACTOR!=='ansqhd5774-Choi'||
-    event?.repository?.private!==true||event?.action!=='opened'||
+    event?.action!=='opened'||event?.repository?.full_name!==CONTROL_REPO||
+    !(privateRepository||publicOwner)||(publicOwner&&event?.sender?.login!=='ansqhd5774-Choi')||
     event.issue?.user?.login!=='ansqhd5774-Choi'||event.issue?.title!==ISSUE_TITLE)
     throw Error('INFLATION19_ISSUE_DENIED');
   let body;try{body=JSON.parse(event.issue.body);}catch{throw Error('INFLATION19_INVALID_JSON')}

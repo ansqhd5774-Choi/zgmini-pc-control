@@ -1,0 +1,29 @@
+name: SEC Core Structural Insert Contract (source-only)
+on:
+  pull_request:
+    paths:
+      - 'writer-b/insert-only-patch.mjs'
+      - 'writer-b/insert-preview-readonly.mjs'
+      - 'tests/sec-core-structural-insertion.test.mjs'
+      - '.github/workflows/sec-core-structural-insert-test.yml'
+permissions:
+  contents: read
+# Cancel only superseded source checks for this same PR.
+concurrency:
+  group: sec-core-structural-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  source-only:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - name: Validate exact structural insert contract (no PC)
+        run: node --test tests/sec-core-structural-insertion.test.mjs

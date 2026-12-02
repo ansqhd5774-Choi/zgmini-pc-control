@@ -1,0 +1,20 @@
+name: Group D Ledger Source Tests
+on:
+  pull_request:
+    paths:
+      - 'agent-handoff/**'
+      - '.github/workflows/agent-handoff.yml'
+      - 'tests/agent-handoff-*.test.mjs'
+      - '.github/workflows/group-d-ledger-source-tests.yml'
+permissions:
+  contents: read
+jobs:
+  source:
+    if: github.event.repository.id == 1442936296 && github.event.repository.owner.id == 327938088 && github.event.pull_request.head.repo.id == 1442936296 && github.actor == 'ansqhd5774-Choi'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: node --test tests/agent-handoff-legacy-ledger-contract.test.mjs tests/agent-handoff-proactive-diagnostics.test.mjs tests/agent-handoff-deep-diagnostics.test.mjs tests/agent-handoff-result.test.mjs

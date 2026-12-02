@@ -1,3 +1,4 @@
+import {assessS6ControllerTransition} from './maintenance-contract.mjs';
 // This coordinator runs ONLY in a maintenance process outside the supervisor tree.
 // All machine-specific operations are injected so the safety transitions can be tested
 // without touching a real runner, scheduled task, or database.
@@ -112,8 +113,13 @@ export async function applyApprovedUpdate(request, port) {
     await record('DRAINED');
     failureOperation='backup';await port.backup();backup=true;
     await record('BACKED_UP');
-    failureOperation='stopOwnSupervisor';supervisorStopped=true;await port.stopOwnSupervisor();
-    await record('SUPERVISOR_STOPPED');
+    failureOperation='stopOwnSupervisor';const idleWait=await port.stopOwnSupervisor();supervisorStopped=true;
+    const validIdleWait=idleWait&&Number.isSafeInteger(idleWait.retryCount)&&idleWait.retryCount>=0
+      &&Number.isSafeInteger(idleWait.elapsedMs)&&idleWait.elapsedMs>=0
+      &&typeof idleWait.observedBusy==='boolean';
+    await record('SUPERVISOR_STOPPED',validIdleWait?{supervisorIdleWait:{
+      retryCount:idleWait.retryCount,elapsedMs:idleWait.elapsedMs,
+      observedBusy:idleWait.observedBusy}}:{});
     failureOperation='switchVersion';await port.switchVersion();switched=true;
     await record('SWITCHED');
     failureOperation='reconnect';await port.reconnect();
@@ -125,7 +131,18 @@ export async function applyApprovedUpdate(request, port) {
     failureOperation='reconcileBacklog';if(port.reconcileBacklog)await port.reconcileBacklog(request);
     await record('BACKLOG_RECONCILED');
     await record('POSTCHECK_PENDING');
-    failureOperation='postcheck';const post=await port.postcheck(request);
+    failureOperation='postcheck';
+    let post;
+    try{post=await port.postcheck(request);}
+    catch(error){
+      // An observation exception is not a negative diagnostic result.
+      // Preserve the existing verified terminal failure and reconnect codes.
+      const observationCode=maintenanceFailureCode(error,'postcheck');
+      if(['POSTCHECK_EXECUTION_FAILED_VERIFIED','RUNNER_RECONNECT_OUTCOME_UNKNOWN',
+          'POSTCHECK_OUTCOME_UNKNOWN'].includes(observationCode))throw error;
+      throw Object.assign(fail('POSTCHECK_OUTCOME_UNKNOWN'),{
+        postcheckObservationFailureCode:observationCode});
+    }
     if(post?.status!=='PASS'||post?.actualExecutionSha!==request.targetSha||
       post?.protectedStateUnchanged!==true||post?.runnerSetVerified!==true||
       post?.postSourceVerified!==true) throw fail('POSTCHECK_NOT_VERIFIED');
@@ -134,17 +151,44 @@ export async function applyApprovedUpdate(request, port) {
     return {...ledger};
   } catch(error) {
     const firstFail=ledger.phase,reason=maintenanceFailureCode(error,failureOperation);
+    // Only a positively observed bounded Busy refusal may carry failure telemetry.
+    // This is not evidence that the old supervisor stopped or recovery succeeded.
+    const idleFailure=error?.supervisorIdleWait;
+    if(failureOperation==='stopOwnSupervisor'&&reason==='RUNNERS_NOT_IDLE'
+      &&idleFailure&&Number.isSafeInteger(idleFailure.retryCount)
+      &&idleFailure.retryCount>=0&&Number.isSafeInteger(idleFailure.elapsedMs)
+      &&idleFailure.elapsedMs>=0&&idleFailure.observedBusy===true){
+      ledger.supervisorIdleWait={retryCount:idleFailure.retryCount,
+       elapsedMs:idleFailure.elapsedMs,observedBusy:true};
+    }
     const details=(status,nextAction)=>failureDetails({status,failureOperation,
       intakeAttempted,backup,supervisorStopped,switched,nextAction});
+    // Once the new six-Runner tree has reconnected, an intake API timeout
+    // or journal failure has an UNKNOWN effect. The workflow may already be
+    // enabled and queued Issues may already be claimed. Never stop that tree
+    // or overwrite host.json via an automatic rollback on this boundary.
+    // Reconcile the exact existing request/lease in the independent operator.
+    const intakeBoundaryUncertain=ledger.phase==='RECONNECTED'||
+      ledger.phase==='INTAKE_RESUMED';
     // A network timeout while a postcheck may still be running is not evidence
     // of diagnostic failure. In particular, do not stop its active Runner.
-    if((ledger.phase==='POSTCHECK_PENDING' && ['POSTCHECK_OUTCOME_UNKNOWN','RUNNER_RECONNECT_OUTCOME_UNKNOWN'].includes(reason)) ||
-      (ledger.phase==='INTAKE_RESUMED' && reason.startsWith('BACKLOG_'))) {
-      const nextAction=reason==='BACKLOG_REPLAY_OUTCOME_UNKNOWN'
-        ?'RECONCILE_QUEUED_ISSUES_AND_ACTUAL_INSTALL_BEFORE_ANY_RETRY'
+    if(intakeBoundaryUncertain ||
+      (ledger.phase==='POSTCHECK_PENDING' &&
+       ['POSTCHECK_OUTCOME_UNKNOWN','RUNNER_RECONNECT_OUTCOME_UNKNOWN'].includes(reason))) {
+      const nextAction=intakeBoundaryUncertain
+        ?'RECONCILE_WORKFLOW_BACKLOG_AND_INSTALLED_SHA_NO_AUTOMATIC_ROLLBACK'
         :'RECONCILE_POSTCHECK_AND_ACTUAL_INSTALL_BEFORE_ANY_RETRY';
       await record('RECOVERY_REQUIRED',{status:'RECOVERY_REQUIRED',code:reason,firstFail,
-        actualInstalledSha:null,intakePaused:paused,next:nextAction,...details('RECOVERY_REQUIRED',nextAction)});
+        actualInstalledSha:null,intakePaused:paused,next:nextAction,
+        ...(ledger.phase==='POSTCHECK_PENDING'?{
+          installationState:'UNVERIFIED',postcheckState:'OUTCOME_UNKNOWN',
+          reportDeliveryState:'UNVERIFIED',installationRetryAllowed:false,
+          reconciliationScope:'EXISTING_REQUEST_READ_ONLY',
+          ...(error?.postcheckObservationFailureCode?{
+            postcheckObservationFailureCode:error.postcheckObservationFailureCode
+          }:{})
+        }:{}),
+        ...details('RECOVERY_REQUIRED',nextAction)});
       return {...ledger};
     }
     // If code was only staged, the installed controller is untouched.
@@ -156,17 +200,36 @@ export async function applyApprovedUpdate(request, port) {
       try {prevalidationUntouched=await port.verifyPrevalidationUntouched({
         installedSha:request.installedSha})===true;} catch {}
     }
+    let stagingIsolated=false;
+    // Preparation failure must not poison the shared install lane when the
+    // trusted port proves both the original runtime and the candidate namespace.
+    // A generic untouched assertion is deliberately insufficient for staging.
+    if(failureOperation==='stage'&&!intakeAttempted&&!paused&&!backup&&!supervisorStopped&&!switched&&
+      typeof port.verifyStagingFailureIsolated==='function'){
+      try{stagingIsolated=await port.verifyStagingFailureIsolated({installedSha:request.installedSha})===true;}catch{}
+    }
     let oldStillRunning=false;
     // A positive scoped no-effect proof is already sufficient here. Avoid
     // a second broad Runner-idle probe that can fail solely because another
     // approved A task started while this request was being classified.
-    if(!switched&&!prevalidationUntouched){try{oldStillRunning=await port.verifyPrevious({installedSha:request.installedSha,requireRunning:true});}catch{}}
+    if(!switched&&!prevalidationUntouched){
+      try{
+        // BACKED_UP may still have the original Supervisor running when a
+        // last-second Runner busy preflight refuses to stop it. Prove the
+        // immutable snapshot + live previous tree, not a target-SHA rollback.
+        oldStillRunning=backup&&ledger.phase==='BACKED_UP'
+          ? typeof port.verifyRestoredPrevious==='function' &&
+            await port.verifyRestoredPrevious(request.installedSha)===true
+          : await port.verifyPrevious({installedSha:request.installedSha,
+            requireRunning:true,requireIdle:false})===true;
+      }catch{}
+    }
     if(!switched && (!supervisorStopped || oldStillRunning)) {
       // Intake is deliberately not enabled when drain/state is uncertain.
       // An intact preflight failure can leave it enabled only if verified.
       // A partially written staging tree is not a verified no-effect
       // prevalidation, even if the previous Supervisor is still alive.
-      let safe=failureOperation!=='stage'&&(oldStillRunning||prevalidationUntouched);
+      let safe=stagingIsolated||(failureOperation!=='stage'&&(oldStillRunning||prevalidationUntouched));
       // pauseIntake() can disable the workflow and then lose its API ACK,
       // leaving paused=false in this coordinator. Never infer active intake
       // merely from an unchanged controller or from our local Boolean.
@@ -175,7 +238,7 @@ export async function applyApprovedUpdate(request, port) {
       let workflowState=observed?.workflowState;
       // A claimed untouched prevalidation must also match the independently
       // observed installed SHA, not only a callback's Boolean result.
-      if(prevalidationUntouched&&observed?.actualControllerSha!==request.installedSha)safe=false;
+      if((prevalidationUntouched||stagingIsolated)&&observed?.actualControllerSha!==request.installedSha)safe=false;
       if(safe && paused && workflowState==='disabled_manually') {
         if(port.didPauseIntake && !port.didPauseIntake())safe=false;
         else try {await port.resumeIntake();paused=false;
@@ -189,33 +252,49 @@ export async function applyApprovedUpdate(request, port) {
       // Requiring a nonexistent pause journal turns harmless validation failures
       // into permanent shared recovery locks.
       if(safe && intakeAttempted && port.reconcileBacklog){try {await port.reconcileBacklog(request);}catch{safe=false;}}
+      // Restore of intake alone is complete only after the previous runtime
+      // remains healthy with all six seats online (busy is not failure).
+      if(safe && backup && ledger.phase==='BACKED_UP'){
+        try{safe=await port.verifyPrevious({installedSha:request.installedSha,
+          requireRunning:true,requireIdle:false})===true;}catch{safe=false;}
+      }
       const status=safe?'BLOCKED':'RECOVERY_REQUIRED';
-      const substate=safe&&prevalidationUntouched?'PREVALIDATION_UNTOUCHED_VERIFIED':undefined;
+      const substate=safe&&stagingIsolated?'STAGING_ONLY_ISOLATED_VERIFIED':
+       safe&&prevalidationUntouched?'PREVALIDATION_UNTOUCHED_VERIFIED':undefined;
       await record(status,{status,code:reason,firstFail,substate,actualInstalledSha:safe?request.installedSha:null,intakePaused:paused,
+        ...(safe&&stagingIsolated?{candidateArtifactsPreserved:true,operatingStateUnchanged:true}:{}),
         workflowEnabled:workflowState==='active'?true:workflowState==='disabled_manually'?false:null,
         observed,...details(status)});
       return {...ledger};
     }
-    // Never restore from an unverified snapshot, even if an earlier copy succeeded.
-    let restored=false;
-    if(backup) {
-      try {
-        if(await port.verifyBackup(request.installedSha)) {
-          await port.restore();
-          await port.reconnectPrevious();
-          restored=await port.verifyPrevious({installedSha:request.installedSha,requireRunning:true});
-        }
-      } catch {restored=false;}
+    // Restore service before diagnosing the rejected candidate. Preserve the
+    // original failure separately from any recovery failure; never guess success.
+    let restored=false,rollbackFailureCode=null,rollbackOperation='verifyBackup';
+    try{
+      if(!backup||await port.verifyBackup(request.installedSha)!==true)
+        throw fail('ROLLBACK_BACKUP_NOT_VERIFIED');
+      rollbackOperation='restore';await port.restore();
+      rollbackOperation='reconnectPrevious';await port.reconnectPrevious();
+      rollbackOperation='verifyPrevious';
+      restored=await port.verifyPrevious({installedSha:request.installedSha,requireRunning:true})===true;
+      if(!restored)throw fail('ROLLBACK_PREVIOUS_RUNTIME_NOT_VERIFIED');
+      rollbackOperation='resumeIntake';await port.resumeIntake();paused=false;
+      rollbackOperation='reconcileBacklog';if(port.reconcileBacklog)await port.reconcileBacklog(request);
+      rollbackOperation='verifyPrevious';
+      restored=await port.verifyPrevious({installedSha:request.installedSha,requireRunning:true,requireIdle:false})===true;
+      if(!restored)throw fail('ROLLBACK_FINAL_RUNTIME_NOT_VERIFIED');
+    }catch(rollbackError){
+      rollbackFailureCode=maintenanceFailureCode(rollbackError,rollbackOperation);
+      restored=false;
     }
-    // Only an explicitly verified rollback may reactivate request intake.
-    if(restored) {try {await port.resumeIntake();paused=false;}catch{restored=false;}}
-    let backlogVerified=restored;
-    if(restored && port.reconcileBacklog){try {await port.reconcileBacklog(request);}catch{backlogVerified=false;}}
-    const status=restored&&backlogVerified?'ROLLED_BACK':'RECOVERY_REQUIRED';
-    await record(status,{status,code:backlogVerified?reason:'BACKLOG_OR_RECOVERY_NOT_VERIFIED',firstFail,
+    const status=restored?'ROLLED_BACK':'RECOVERY_REQUIRED';
+    await record(status,{status,code:restored?reason:'BACKLOG_OR_RECOVERY_NOT_VERIFIED',firstFail,
+      originalFailureCode:reason,rollbackFailureCode,
+      rollbackFailureOperation:rollbackFailureCode?rollbackOperation:null,
+      ...(error.postcheckFailureEvidence?{postcheckFailureEvidence:error.postcheckFailureEvidence}:{}),
       actualInstalledSha:restored?request.installedSha:null,intakePaused:paused,
       recoverySha:restored?request.installedSha:null,protectedStateUnchanged:restored,workflowEnabled:restored&&!paused,
-      ...details(status)});
+      ...details(status,restored?'PREVIOUS_VERSION_RESTORED_CONTINUE_APPROVED_WORK':undefined)});
     return {...ledger};
   }
 }
@@ -228,24 +307,263 @@ export async function reconcileInterruptedRollback(original,port,persist){
   status:'RECOVERY_REQUIRED',originalStatus:original.status,originalPhase:phase,
   actualInstalledSha:null,originalRequestRetried:false};
  const record=async(code,patch={})=>{Object.assign(out,{code,...patch,at:new Date().toISOString()});await persist({...out});};
- if(['POSTCHECK_PENDING','INTAKE_RESUMED','BACKLOG_RECONCILED'].includes(phase)){
+ // A connected new Supervisor may already be serving jobs, and enabling
+ // pc-job.yml may have succeeded without its acknowledgement. A standalone
+ // rollback must not kill that tree or overwrite host.json before the intake
+ // and backlog have been independently reconciled. A failed resume at this
+ // boundary is not evidence that the new Controller installation is bad.
+ if(phase==='RECONNECTED'){
+  await record('RECOVERY_RECONNECTED_INTAKE_READBACK_REQUIRED');return out;
+ }
+ if(['INTAKE_RESUMED','BACKLOG_RECONCILED'].includes(phase)){
   await record('RECOVERY_WAIT_EXISTING_RESULT');return out;
  }
- if(!['BACKED_UP','SUPERVISOR_STOPPED','SWITCHED','RECONNECTED'].includes(phase)||!['RUNNING','RECOVERY_REQUIRED'].includes(original.status)){
+ if(phase==='POSTCHECK_PENDING'){
+  // A failed postcheck is not an uncertain postcheck. Only the independent
+  // operator may attest the original GitHub failed job, original request,
+  // exact snapshot/lease CAS, and existing active Controller. Ordinary callers
+  // have no such port and retain the historical WAIT/no-mutation behavior.
+  let confirmed=false;
+  if(original.status==='RECOVERY_REQUIRED'&&original.firstFail==='POSTCHECK_PENDING'&&
+    Number.isSafeInteger(original.postIssueNumber)&&original.postIssueNumber>0&&
+    /^[a-f0-9]{40}$/.test(original.targetSha??'')&&
+    typeof port.confirmPostcheckFailure==='function'){
+   try{confirmed=await port.confirmPostcheckFailure(original)===true;}catch{}
+  }
+  if(!confirmed){
+   await record('RECOVERY_WAIT_EXISTING_RESULT');return out;
+  }
+  await record('RECOVERY_CONFIRMED_POSTCHECK_FAILURE');
+ }
+ if(!['BACKED_UP','SUPERVISOR_STOPPED','SWITCHED','POSTCHECK_PENDING'].includes(phase)||
+    !['RUNNING','RECOVERY_REQUIRED'].includes(original.status)){
   await record('RECOVERY_PHASE_NOT_ROLLBACK_ELIGIBLE');return out;
  }
+ let recoveryOperation='prepareRecovery';
  try{
   await port.prepareRecovery();
+  recoveryOperation='verifyBackup';
   if(await port.verifyBackup(original.installedShaBefore)!==true)throw fail('RECOVERY_BACKUP_NOT_VERIFIED');
   await record('RECOVERY_BACKUP_VERIFIED');
-  await record('RECOVERY_RESTORE_STARTED',{mutationStarted:true});
-  await port.restore();await record('RECOVERY_FILES_RESTORED');
-  await port.reconnectPrevious();
-  if(await port.verifyPrevious({installedSha:original.installedShaBefore,requireRunning:true})!==true)throw fail('RECOVERY_RUNTIME_NOT_VERIFIED');
+  // Automatic rollback may already have restored and reconnected the exact
+  // snapshot before an intake check failed. Prove that state independently;
+  // never copy files over a live, healthy previous Controller a second time.
+  recoveryOperation='verifyRestoredPrevious';
+  const preserved=port.verifyRestoredPrevious?
+   await port.verifyRestoredPrevious(original.installedShaBefore)===true:false;
+  if(preserved){
+   await record('RECOVERY_EXISTING_VERSION_VERIFIED',{existingVersionPreserved:true});
+  }else{
+   // Read-only checks must precede the durable mutation claim. A rejected
+   // roster or protected-state preflight has not changed intake or files.
+   if(port.preflightRecoveryRestore){
+    recoveryOperation='preflightRecoveryRestore';
+    await port.preflightRecoveryRestore();
+   }
+   recoveryOperation='restore';
+   if(port.restoreMarksMutation===true){
+    // Record the durable claim at the first real mutation boundary, not
+    // before repeated read-only roster/protection/backlog checks.
+    let marked=false;
+    await port.restore({beforeMutation:async()=>{
+     if(marked)return;
+     await record('RECOVERY_RESTORE_STARTED',{mutationStarted:true});
+     marked=true;
+    }});
+    if(!marked)throw fail('RECOVERY_MUTATION_MARKER_MISSING');
+   }else{
+    // Existing restore ports retain their historical conservative contract.
+    await record('RECOVERY_RESTORE_STARTED',{mutationStarted:true});
+    await port.restore();
+   }
+   await record('RECOVERY_FILES_RESTORED');
+   recoveryOperation='reconnectPrevious';await port.reconnectPrevious();
+  }
+  recoveryOperation='verifyPrevious';
+  // A verified previous Supervisor may serve another approved A job. Its six
+  // seats must remain online, but a busy seat is not a damaged runtime.
+  if(await port.verifyPrevious({installedSha:original.installedShaBefore,
+    requireRunning:true,requireIdle:false})!==true)throw fail('RECOVERY_RUNTIME_NOT_VERIFIED');
+  // Intake/backlog writes also require a durable claim, even without restore.
+  await record('RECOVERY_INTAKE_RESUME_STARTED',{mutationStarted:true});
+  recoveryOperation='resumeIntake';
   await port.resumeIntake();
+  recoveryOperation='reconcileBacklog';
   if(port.reconcileBacklog)await port.reconcileBacklog();
-  if(await port.verifyPrevious({installedSha:original.installedShaBefore,requireRunning:true})!==true)throw fail('RECOVERY_FINAL_READBACK_FAILED');
+  recoveryOperation='verifyPrevious';
+  // Replayed A jobs may now legitimately occupy a seat. Require six Online
+  // runners and the same healthy Controller, not idle seats after intake opens.
+  if(await port.verifyPrevious({installedSha:original.installedShaBefore,requireRunning:true,requireIdle:false})!==true)throw fail('RECOVERY_FINAL_READBACK_FAILED');
   await record('INTERRUPTED_ROLLBACK_VERIFIED',{status:'ROLLED_BACK',actualInstalledSha:original.installedShaBefore,protectedStateUnchanged:true});
-  }catch(error){await record(maintenanceFailureCode(error,'reconcileBacklog'),{status:'RECOVERY_REQUIRED'});}
+  }catch(error){await record(maintenanceFailureCode(error,recoveryOperation),{status:'RECOVERY_REQUIRED',failureOperation:recoveryOperation});}
  return out;
+}
+
+
+/**
+ * S6 one-shot independent-maintainer coordinator.
+ *
+ * This is a phase coordinator, NOT an Issue/approval consumer, CLI command or
+ * installed operating-PC action. The installed independent maintainer must
+ * separately pin its own bytes, authenticate an exact B approval, owner and
+ * protected CAS, then provide verified fixed ports. No generic shell, runtime
+ * script path, taskkill, rollback, lease deletion, Runner start or replay
+ * exists here. Port calls are not safe to connect to untrusted Issue fields.
+ *
+ * Keeping controller-install held after a stopped tree blocks Watchdog
+ * promotion. The only eligible sequence is: attest idle six-seat baseline;
+ * pause intake; wait for drain; verify+stop owned tree; verify no old Runner;
+ * resume intake while install lease is still held; verify release guard;
+ * release only the maintainer-owned install lease; observe exactly one
+ * promotion and preserve the original request ledger for a separate A job.
+ */
+export async function runApprovedS6FailoverOnce(request,port){
+ const result=(status,code,extra={})=>Object.freeze({
+  schema:'ZGMINI_S6_ONCE_RESULT_V1',
+  status,code,requestId:request?.requestId??null,
+  operationalEffectUnverified:status!=='POSTCHECK_PENDING',
+  failoverTested:false,promotionApproved:false,
+  ...extra
+ });
+ const id=request?.requestId;
+ if(request?.operation!=='controller-s6-failover-once'||
+    !/^pc-s6-[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(id??''))
+  return result('BLOCKED','S6_ONCE_REQUEST_INVALID');
+ const required=['read','attestApproval','captureBaseline','observe',
+  'verifyIndependentRecovery','claimOnce',
+  'persist','acquireOwnedInstallLease','pauseIntake','waitForDrain','verifyStopGuard','stopOwnTree',
+  'waitForStoppedHeld',
+  'resumeIntake','verifyReleaseGuard','releaseOwnedInstallLease',
+  'waitForPromotion','reconcileBacklog','now'];
+ if(!port||required.some(name=>typeof port[name]!=='function'))
+  return result('BLOCKED','S6_ONCE_PORTS_UNVERIFIED');
+ // A missing readback is not proof of a missing claim. Do not retry.
+ let prior;
+ try{prior=await port.read(id);}
+ catch{return result('STATE_UNKNOWN','S6_ONCE_PRECLAIM_LEDGER_READ_UNVERIFIED');}
+ if(prior!==null&&prior!==undefined)
+  return result('STATE_UNKNOWN','S6_ONCE_EXISTING_CLAIM_RECONCILE',{
+   originalPhase:typeof prior.phase==='string'?prior.phase:null});
+ // The approved port's attest and baseline methods are strictly read-only.
+ // Preserve fixed preclaim failure codes instead of allowing the receiver to
+ // flatten every exception into S6_ONCE_OUTCOME_UNKNOWN.
+ let attested;
+ try{attested=await port.attestApproval(request);}
+ catch(error){return result('BLOCKED',maintenanceFailureCode(error,'validate'));}
+ if(attested!==true)
+  return result('BLOCKED','S6_ONCE_EXACT_APPROVAL_OR_OPERATOR_UNVERIFIED');
+ let baseline;
+ try{baseline=await port.captureBaseline(request);}
+ catch(error){return result('BLOCKED',maintenanceFailureCode(error,'inspect'));}
+ if(baseline?.requestId!==id)
+  return result('BLOCKED','S6_ONCE_BASELINE_IDENTITY_MISMATCH');
+ const observe=async phase=>{
+  const snapshot=await port.observe(phase,baseline);
+  const verdict=assessS6ControllerTransition({
+   phase,baseline,observed:snapshot,now:port.now()
+  });
+  if(verdict.status!=='OBSERVED')
+   throw fail(verdict.code);
+  return verdict;
+ };
+ try{await observe('PRE_DRAIN');}
+ catch(error){return result('BLOCKED',maintenanceFailureCode(error,'preDrain'));}
+ // A live Watchdog and idle seats are not a crash-safe rescue plan.
+ // If this independent receiver dies after killing the last six Runner
+ // listeners but before it releases its install lease, Watchdog is paused.
+ // A separately proven recovery path MUST exist before any durable claim,
+ // intake pause, lease acquisition, or irreversible stop.
+ let rescueReady=false;
+ try{rescueReady=await port.verifyIndependentRecovery(request,baseline)===true;}
+ catch{/* Unverifiable rescue is a hard stop before any mutation. */}
+ if(!rescueReady)
+  return result('BLOCKED','S6_ONCE_CRASH_SAFE_RECOVERY_UNVERIFIED');
+ // Claim is atomic, unique and durable: an uncertain write is NEVER
+ // treated as a no-effect failure, even when the exception looks harmless.
+ let claimed;
+ try{claimed=await port.claimOnce(request,baseline);}
+ catch{return result('STATE_UNKNOWN','S6_ONCE_CLAIM_OUTCOME_UNVERIFIED');}
+ if(claimed!==true)
+  return result('STATE_UNKNOWN','S6_ONCE_CLAIM_OUTCOME_UNVERIFIED');
+ let phase='CLAIMED',mutationAttempted=false,leaseReleaseAcknowledged=false;
+ const journal=async(next,extra={})=>{
+  phase=next;
+  await port.persist({schema:'ZGMINI_S6_ONCE_JOURNAL_V1',
+   requestId:id,phase:next,at:new Date(port.now()).toISOString(),
+   ...extra});
+ };
+ try{
+  await journal('CLAIMED');
+  // Owning the install lease before pausing prevents other B installs from
+  // racing the stopped Controller tree. Never inherit or clear a peer lease.
+  await journal('INSTALL_LEASE_ACQUIRE_ATTEMPT');
+  mutationAttempted=true;
+  await port.acquireOwnedInstallLease(request,baseline);
+  await journal('INSTALL_LEASE_ACQUIRED');
+  await journal('INTAKE_PAUSE_ATTEMPT');
+  await port.pauseIntake();
+  await journal('INTAKE_PAUSED');
+  await port.waitForDrain();
+  await journal('DRAINED');
+  // Verify the exact old owner, independent ancestry, 6 idle seats,
+  // protected before bytes, source SHA and live owned lease before stop.
+  if(await port.verifyStopGuard(request,baseline)!==true)
+   throw fail('S6_ONCE_STOP_GUARD_UNVERIFIED');
+  await journal('OLD_TREE_STOP_ATTEMPT');
+  await port.stopOwnTree(request,baseline); // NEVER kill from the coordinator
+  await journal('OLD_TREE_STOP_SUBMITTED');
+  // Supervisor tree termination and Watchdog's next paused tick are not
+  // instantaneous. An authenticated, bounded, read-only wait is mandatory.
+  await port.waitForStoppedHeld(request,baseline);
+  await observe('STOPPED_HELD');
+  await journal('OLD_TREE_STOP_VERIFIED');
+  await journal('INTAKE_RESUME_ATTEMPT');
+  await port.resumeIntake(); // no new Runner can serve until Watchdog promotes
+  await journal('INTAKE_RESUMED');
+  if(await port.verifyReleaseGuard(request,baseline)!==true)
+   throw fail('S6_ONCE_RELEASE_GUARD_UNVERIFIED');
+  await journal('OWNED_LEASE_RELEASE_ATTEMPT');
+  // Ownership/CAS are re-checked by the port. Do not release a peer lease.
+  await port.releaseOwnedInstallLease(request,baseline);
+  leaseReleaseAcknowledged=true;
+  await journal('OWNED_LEASE_RELEASED');
+  // A fast promotion may skip the transient released-without-Runners state.
+  // A failed observation is not a license to retry, stop or promote anyone.
+  let releaseObserved=false,fastPromoted=false;
+  try{await observe('WATCHDOG_RELEASED');releaseObserved=true;}
+  catch{
+   // The old-Runner-empty interval may be shorter than the status probe.
+   // Do not infer promotion from a missing interval; require independent
+   // PROMOTED proof and otherwise wait read-only for its bounded outcome.
+   try{await observe('PROMOTED');fastPromoted=true;}
+   catch{/* pending or failed release evidence: read-only wait follows */}
+  }
+  await journal(releaseObserved?'WATCHDOG_RELEASE_OBSERVED':
+   fastPromoted?'FAST_PROMOTION_OBSERVED':'WATCHDOG_RELEASE_OUTCOME_UNVERIFIED');
+  if(!fastPromoted)await port.waitForPromotion(request,baseline);
+  await observe('PROMOTED');
+  // A GitHub Issue opened while pc-job.yml was disabled is not replayed
+  // automatically on re-enable. Reconcile the exact paused Owner Issues
+  // from the durable shared backlog before any A postcheck.
+  await journal('BACKLOG_RECONCILE_ATTEMPT');
+  await port.reconcileBacklog(request,baseline);
+  await journal('BACKLOG_RECONCILED');
+  await journal('PROMOTED_READBACK_VERIFIED',{status:'POSTCHECK_PENDING'});
+  // Existing A job and backlog readback must be performed separately; do not
+  // counterfeit an A result or claim complete failover here.
+  return result('POSTCHECK_PENDING','S6_ONCE_PROMOTION_OBSERVED_A_JOB_PENDING',{
+   lastPhase:'PROMOTED_READBACK_VERIFIED',leaseReleaseAcknowledged:true});
+ }catch(error){
+  // journal() changes phase before persisting it. Capture the actual failed
+  // boundary first: the RECOVERY_REQUIRED marker is not where the effect failed.
+  const failedAt=phase,code=maintenanceFailureCode(error,failedAt);
+  // No automatic rollback/retry, no lease deletion, no forced fallback.
+  // Intake or stop may already have happened, even if the port timed out.
+  const status=mutationAttempted?'RECOVERY_REQUIRED':'STATE_UNKNOWN';
+  try{await journal('RECOVERY_REQUIRED',{status,code,failedAt,
+   leaseReleaseAcknowledged,mutationAttempted});}catch{/* original ledger may be uncertain */}
+  return result(status,mutationAttempted?'S6_ONCE_RUNTIME_OUTCOME_RECONCILE':
+   'S6_ONCE_JOURNAL_UNVERIFIED',{
+   failedCode:code,failedAt,leaseReleaseAcknowledged,mutationAttempted});
+ }
 }

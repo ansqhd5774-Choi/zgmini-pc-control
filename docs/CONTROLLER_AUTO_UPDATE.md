@@ -1,5 +1,39 @@
 # 승인된 PC Controller 자동 갱신 — 독립 유지보수기
 
+**운영 해결 요청의 종료 조건:** 복구·실행기 결함 개선이 목표라면 실제 독립 진단, 필요한 최소 구현, 기존 B 경로의 운영 반영, 실패 경로의 결과 확인까지 수행한다. 소스 전용 사례의 미설치 기록을 현재 운영 작업의 중단 규칙으로 적용하지 않는다. 현재 기능 결함을 고치는 갱신과 무관한 정상본 재설치를 구분한다. [공통 실행 기준](operations/controller-operation-runbook.md#복구장애-개선은-실제-실행-결과까지-이어간다).
+
+**현행 진입점:** [Controller 운영·갱신 재사용 절차](operations/controller-operation-runbook.md) 및 [Owner 승인 면제 정책](operations/owner-approval-policy.md). 단일 PC·독립 A/B/C 경로와 기존 Manifest/요청 도구를 재사용한다. 아래 날짜별 기록의 이전 설치 세대·Private-only·추가 승인 조건은 현재 실행 계약과 충돌하면 역사 기록으로 해석한다. **일반 B급 작업에 별도 Owner 승인·승인 PR을 요구하지 않는다.** 아래의 과거 `승인 manifest`·`승인 PR` 표기는 현행에는 정확한 설치 실행 명세·소스 출처·해시·CAS·복구 검증을 뜻하며 인간 승인 추가 의무를 뜻하지 않는다. [PR #5234 적용 사례](operations/owner-approval-pr5234-case.md)를 확인한다.
+
+## 2026-11-23 정상 실행 보존과 준비 실패 격리
+
+공통 변경은 후보 준비 → 기존 작업 drain → 짧은 전환 → 운영 검증 순서로 수행한다. 후보 준비와 의존성 검증을 위해 먼저 공용 intake를 중지하지 않는다. 기존 승인 모듈·소스 번들을 재사용하며 변경하지 않은 기능을 설치 범위에 끼워 넣지 않는다.
+
+`STAGING_ONLY_ISOLATED_VERIFIED`는 실패한 후보 namespace와 정상 실행 상태가 각각 입증된 stage 전용 결과다. 기존 Controller·보호 파일·Supervisor owner·Workflow를 검증하며 실제 준비물은 삭제하지 않는다. 이 범위의 실패는 `BLOCKED`로 보고해 정상 실행과 공통 lane을 유지한다. 임의 콜백·과거 SHA·프로세스 PID만으로 적용하지 않는다. 증명이 없으면 기존 복구 보호를 유지한다. 중단·전환 후 실패에는 이 예외를 적용하지 않는다.
+
+운영자 인증 실패는 `RECOVERY_OPERATOR_ATTESTATION_UNVERIFIED`, 검증 timeout은 `RECOVERY_OPERATOR_PROOF_TIMEOUT`, 실행기 부재는 `RECOVERY_OPERATOR_PROOF_TOOL_UNAVAILABLE`로 구분한다. 원문 명령줄·SID·자격증명을 출력하지 않는다. `INDEPENDENT_OPERATOR`와 정상 종료를 함께 만족해야 기존 인증이 통과하며 정책 완화가 아니다.
+
+Controller 설치·재개·복구의 실제 효과는 설치된 도구 바이트와 원장·Workflow·전용 Runner·보호 readback으로 판정한다. main 병합은 운영 반영이 아니며 기존 RECOVERY_REQUIRED lease를 이 문서로 해제하지 않는다.
+
+## 2026-11-23 요청 생성·단회 제출 공통 경로
+
+기존 승인 manifest와 실제 설치 SHA가 확인되면 `tools/maintenance-request.mjs`를 사용한다.
+Controller 설치기가 아니라 요청 작성·제출 도구이며 PC 설치·승인·lease 검사를 대체하지 않는다.
+제목·라벨·본문을 함께 만들고 기존 `prepareControllerUpdateRequest()`로 검증한다.
+
+- `prepare --manifest-file <원본JSON> --installed-sha <실제40자리SHA> [--chat-id <기존대화ID>]`: 기존 GitHub create_issue 도구의 인수 객체 출력. 네트워크·운영 변경 없음.
+- `submit --manifest-file <원본JSON> --installed-sha <실제40자리SHA> --receipt-file <사용자TEMP의고유JSON> [--chat-id <기존대화ID>]`: Owner 계정 ID·소유자 ID·정확한 저장소 ID/이름(공개·비공개 공통)과 main의 승인 원본 바이트를 확인한 뒤 한 번 제출한다. 영수증은 생성 전에 저장되며 같은 파일로 재제출할 수 없다.
+- 권장 입력은 `--manifest-file` 대신 `--target-sha <승인된40자리목표SHA>`다. main의 승인 JSON 원본을 공식 GitHub API에서 읽어 Windows checkout의 CRLF 차이를 피한다. 두 입력은 함께 쓰지 않는다. `prepare --target-sha`도 원격 읽기를 하지만 Issue를 만들지 않는다. 원본 해시를 임의 정규화하지 않는다.
+- `reconcile --receipt-file <같은JSON>`: 응답 유실·readback 실패 시 기존 요청만 조회한다. Issue 번호가 없으면 같은 requestId와 정확한 본문으로 찾는다. 없거나 여러 건이어도 새 POST를 하지 않는다. 임의 라벨 추가·운영 실행 강제 없음.
+- `verify --issue-number <기존번호>`: 기존 요청의 Owner·제목·라벨·본문 계약만 읽기 확인한다. 이전에 의도한 원문과의 동일성이나 실행·설치 성공을 선언하지 않는다.
+
+**현재 제출 실행 위치:** 이 파일은 `tools/maintenance-request.mjs`의 Owner-side CLI/API 도구이며 운영 Controller 설치 파일이 아니다. `submit`·`submit-prepared`를 실제 실행한 **인증된 제출 환경**의 checkout/소스 SHA를 확인한다. GitHub 전용 도구 환경에서는 검증된 `prepareMaintenanceIssue()` 봉투로 GitHub API를 직접 호출할 수 있으므로 운영 PC에 이 도구가 설치되어 있을 필요가 없다. 별도 운영 PC 복사본을 실제 제출에 사용한다는 증거가 있을 때만 그 복사본의 해시를 검사한다. `source-audit`는 GitHub 커밋/브랜치 확인이며 해당 로컬 파일의 설치 증거가 아니다. 승인된 제출 요청이 없는 상태에서 운영 검증을 위해 새 유지보수 효과를 생성하지 않는다.
+
+Code Mode에서는 `submit` 경로를 사용한다. GitHub 전용 도구 환경에서는 `prepareMaintenanceIssue()` 반환값 전체를 단일 `create_issue` 호출에 전달하고 생성한 원본을 `verifyMaintenanceIssue(expected, actual)`와 같은 기준으로 재조회한다. 수동 JSON·제목·라벨 조립을 기본 절차로 사용하지 않는다.
+
+`REQUEST_READBACK_VERIFIED`는 요청 저장 확인이다. 실제 접수는 유지보수기 영수증, 설치 완료는 원장·결과 JSON/TXT·사후검사로 판단한다. 접수 댓글 전송 실패를 설치를 막는 새 Gate로 만들지 않는다.
+
+모듈 누락 방지는 기존 설치기의 `validateControllerImportClosure()`와 `controllerImportScanRoots()`를 재사용한다. 정확한 대상 Git tree의 entry·operations와 변경 모듈의 전이 의존성을 intake 중지 전에 검사한다. 운영 진입점을 임의 import하는 새 smoke 절차를 넣지 않는다. 실제 TEMP 로딩 시험은 부작용 없는 fixture로 수행한다. 기존 롤백·결과 불명 재조회·중복 실행 방지 경로를 유지한다.
+
 ## 2026-11-05 이란 R13 의도적 운영 제외 — Controller 갱신 전 선행 인계
 
 사용자가 메모리 부담으로 이란 콘텐츠를 제거했다. 2026-11-04T18:54:31Z의
@@ -63,6 +97,10 @@
 기존 `employment-r6-readonly-adapter` 목적의 manifest는 과거 한정 계약 호환으로 보존한다. 이를 신규 기능의 공통 승인으로 사용하지 않는다. 실행기 등록은 정확한 소스/파일 해시/테스트/승인 manifest를 계속 요구하며, 프로필 승인만으로 임의 모듈을 실행하지 않는다.
 
 ## 통신 구조
+
+**접수와 실행을 분리한다.** 승인된 요청을 작성할 때 `tools/maintenance-contract.mjs`의 `prepareControllerUpdateRequest(rawManifestBytes, {installedSha, chatId?})`를 재사용하면 requestId/chatId와 원본 바이트 해시를 자동 생성·검증한다. 같은 대화는 반환된 chatId를 후속 요청에 재사용한다. 새 승인 Gate가 아니라 수작업 JSON·UUID 오류를 줄이는 작성 기능이다.
+requestId는 기존 고유 UUID 계약과 원장 중복 방지를 유지한다. chatId는 권한이 아닌 대화 추적값이며 `chat-` 뒤 영소문자·숫자·하이픈 1~75자를 허용한다. 기존 UUID와 일반 PC 작업에서 사용하던 안전한 대화 라벨을 모두 사용할 수 있다. 경로·개행·제어문자·인증정보를 넣지 않는다. 이 호환성이 작성자 인증이나 승인·source·lease 검증을 대신하지 않는다.
+신뢰된 Owner의 요청이 실행 전 형식 검사에서 거부되면 원본 Issue에 `REQUEST_REJECTED_BEFORE_EXECUTION`, 정확한 오류 코드와 실행 시작 여부를 한 번 회신한다. 내부 BLOCKED만 반환하고 요청자를 결과 없는 대기로 남기지 않는다. 형식 오류 수정에 기존 업무 승인을 다시 요구하지 않는다. 요청 거부 회신은 PC 실행 결과나 설치 완료가 아니다.
 
 1. 일반챗이 B급 승인·파일 해시·검사 결과를 `approvals/controller-updates/<40-char-target-SHA>.json`에 저장한다. 승인 manifest는 설치 SHA, 목표 SHA, 파일별 SHA-256, 목적·PR, 검사 PASS, 검증된 snapshot rollback, 사후 진단의 고정 이름·불변 source를 기록한다.
 2. 일반챗이 `pc-maintenance` label, 제목 `pc-controller-update`로 **별도** Issue를 한 번 만든다. 요청은 정확히 아래 7키 JSON이다.

@@ -1,0 +1,14 @@
+{
+  "schema": "ZGMINI_PC_RESULT_V1",
+  "jobId": "run-46690949428-1-seat-4",
+  "requestId": "pc-4ce21863-b929-4f56-90b5-a928ab695d21",
+  "operation": "cnn-public-d1-api-readback-readonly",
+  "seat": 4,
+  "status": "STATE_UNKNOWN",
+  "code": "PUBLIC_RESULT_CODE_REDACTED",
+  "actualExecutionSha": "d3cdc35afaf0d741b51ff29e7890b2a2372372a6",
+  "reportTransfer": {
+    "status": "SUMMARY_ONLY",
+    "code": "PUBLIC_REPOSITORY_REDACTED"
+  }
+}

@@ -1,0 +1,30 @@
+name: PR Review Risk Policy Source CI
+on:
+  pull_request:
+    paths:
+      - 'ci-approval/pr-review-risk.mjs'
+      - 'tests/pr-review-risk.test.mjs'
+      - 'docs/operations/pr-approval-bottleneck-policy.md'
+      - '.github/workflows/pr-review-risk-policy-source-ci.yml'
+permissions:
+  contents: read
+jobs:
+  regression:
+    if: github.event.repository.private == false && github.event.repository.id == 1442936296 && github.event.pull_request.head.repo.id == 1442936296 && github.event.pull_request.user.id == 327938088
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - run: node --test tests/pr-review-risk.test.mjs
+      - name: Observe live PR risk (advisory only)
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          node --input-type=module -e 'import {observePullRequestRisk} from "./ci-approval/pr-review-risk.mjs"; const result=await observePullRequestRisk({repository:"ansqhd5774-Choi/zgmini-pc-control",number:Number(process.env.PR_NUMBER)}); console.log(JSON.stringify(result));'

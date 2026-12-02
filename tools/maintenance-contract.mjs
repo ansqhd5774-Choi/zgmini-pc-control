@@ -1,12 +1,273 @@
 // ZGMINI PC controller update admission and transition contract (pure ESM).
 // This module NEVER runs shell, downloads source, installs code or edits a PC.
-import {createHash} from "node:crypto";
+import {createHash,randomUUID} from "node:crypto";
+import path from "node:path";
+import {CONVERSATION_TRACE_ID} from './source-bundle-register.mjs';
 export {SOURCE_BUNDLE_OPERATION,SOURCE_BUNDLE_ISSUE_TITLE,
   validateSourceBundleIssueEnvelope,validateSourceBundleBApproval}
   from './source-bundle-register.mjs';
 
+// Governance decision only; caller authentication and exact effect validation remain separate.
+export function ownerApprovalRequirement({workType,effects=[]}={}){
+ const ordinary=['code','pull-request','issue','read','diagnostic','write','install','update'];
+ const conditional=['administrator-privileges','security-settings','new-high-risk-effect','privilege-expansion','public-exposure-expansion','sensitive-data-exposure','core-protection-change'];
+ const known=[...ordinary,'system'];
+ if(!known.includes(workType)||!Array.isArray(effects)||effects.some(e=>!conditional.includes(e)))
+  return Object.freeze({ownerApprovalRequired:false,effectEvidenceRequired:true,reasons:[],executionAuthorized:false});
+ return Object.freeze({ownerApprovalRequired:effects.length>0,effectEvidenceRequired:false,reasons:[...new Set(effects)],executionAuthorized:false});
+}
+// Legacy approval.ref is source provenance, not a request for a human approval.
+export function parseExecutionSourceReference(ref){
+ if(typeof ref!=='string')return null;
+ const pr=ref.match(/^https:\/\/github\.com\/ansqhd5774-Choi\/zgmini-pc-control\/pull\/([1-9]\d*)$/);
+ if(pr&&Number.isSafeInteger(Number(pr[1])))return Object.freeze({kind:'pull_request',number:Number(pr[1])});
+ const commit=ref.match(/^https:\/\/github\.com\/ansqhd5774-Choi\/zgmini-pc-control\/commit\/([a-f0-9]{40})$/);
+ return commit?Object.freeze({kind:'commit',sha:commit[1]}):null;
+}
+
+// I/O ports verify immutable source provenance; never consult PR review approvals.
+export function verifyControllerExecutionSource(manifest,{isAncestor,readPullRequest,readPin}={}){
+ const deny=code=>{throw Object.assign(Error(code),{code});};
+ const ref=parseExecutionSourceReference(manifest?.approval?.ref),selective=manifest?.selectiveSource;
+ if(!ref||typeof isAncestor!=='function')deny('EXECUTION_SOURCE_REFERENCE_INVALID');
+ let pinRevision;
+ if(ref.kind==='commit'){
+  if(ref.sha!==(selective?.mainSha??manifest.targetSha))deny('EXECUTION_SOURCE_REFERENCE_MISMATCH');
+  if(isAncestor(ref.sha,'refs/remotes/origin/main')!==true)deny('EXECUTION_SOURCE_NOT_ON_MAIN');
+  pinRevision='refs/remotes/origin/main';
+ }else{
+  if(typeof readPullRequest!=='function')deny('EXECUTION_SOURCE_READ_PORT_MISSING');
+  const pr=readPullRequest(ref.number);
+  if(pr?.merged!==true||!/^[a-f0-9]{40}$/.test(pr.merge_commit_sha??''))deny('EXECUTION_SOURCE_PR_NOT_MERGED');
+  if(isAncestor(pr.merge_commit_sha,selective?'refs/remotes/origin/main':manifest.targetSha)!==true)
+   deny(selective?'SELECTIVE_APPROVAL_NOT_ON_MAIN':'APPROVAL_PR_TARGET_MISMATCH');
+  pinRevision=pr.merge_commit_sha;
+ }
+ if(selective){
+  if(typeof readPin!=='function')deny('EXECUTION_SOURCE_READ_PORT_MISSING');
+  validateControllerSelectivePin(manifest,readPin(pinRevision,'approvals/controller-selective-targets/'+manifest.targetSha+'.json'));
+ }
+ return Object.freeze({sourceVerified:true,ownerApprovalRequired:false,kind:ref.kind});
+}
+
+// A recovery may drain jobs before the first Controller-byte mutation. Recheck
+// the exact preapproved live protected state both before intake pause and just
+// before a previous Controller is restored. No mutation or baseline rewriting.
+export function recoveryProtectedSnapshotStillPinned(pinned,current){
+ const record=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
+ return record(pinned)&&record(current)&&record(pinned.files)&&
+  record(pinned.tasks)&&record(current.files)&&record(current.tasks)&&
+  JSON.stringify(pinned)===JSON.stringify(current);
+}
+
+// Existing Controller recovery must never roll back or silently bless an
+// unrelated live Writer config update. A separately approved independent
+// recovery may retain its *exact* current SHA only when all other protected
+// observations match the original B baseline. This is a pure decision helper;
+// neither a file write nor an operational recovery authorization.
+export function selectPreservedRecoveryProtection(original,current,
+ {approvedCurrentWriterConfigSha256=null}={}){
+ const deny=code=>({allowed:false,code,baseline:null,preservedWriterConfig:false});
+ const record=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
+ if(!record(original)||!record(current)||!record(original.files)||
+    !record(current.files)||!record(original.tasks)||!record(current.tasks))
+  return deny('RECOVERY_PROTECTION_SCHEMA_UNVERIFIED');
+ // Even an otherwise unchanged baseline must match an explicitly pinned
+ // approved live Writer SHA. Never ignore an approval CAS on the fast path.
+ if(approvedCurrentWriterConfigSha256!==null&&
+    (typeof approvedCurrentWriterConfigSha256!=='string'||
+     !/^[a-f0-9]{64}$/.test(approvedCurrentWriterConfigSha256)||
+     current.files['config.json']!==approvedCurrentWriterConfigSha256))
+  return deny('RECOVERY_WRITER_CONFIG_CAS_NOT_VERIFIED');
+ if(JSON.stringify(original)===JSON.stringify(current))
+  return {allowed:true,code:'RECOVERY_ORIGINAL_PROTECTION_UNCHANGED',
+   baseline:original,preservedWriterConfig:false};
+ if(typeof approvedCurrentWriterConfigSha256!=='string'||
+    !/^[a-f0-9]{64}$/.test(approvedCurrentWriterConfigSha256))
+  return deny('RECOVERY_PROTECTION_DRIFT_NOT_APPROVED');
+ const oldConfig=original.files['config.json'];
+ const currentConfig=current.files['config.json'];
+ if(!/^[a-f0-9]{64}$/.test(oldConfig??'')||
+    currentConfig!==approvedCurrentWriterConfigSha256||
+    oldConfig===currentConfig)
+  return deny('RECOVERY_WRITER_CONFIG_CAS_NOT_VERIFIED');
+ const expected={...original,files:{...original.files,
+  'config.json':approvedCurrentWriterConfigSha256}};
+ if(JSON.stringify(current)!==JSON.stringify(expected))
+  return deny('RECOVERY_OTHER_PROTECTED_STATE_DRIFT');
+ return {allowed:true,code:'RECOVERY_CURRENT_WRITER_CONFIG_PRESERVED',
+  baseline:current,preservedWriterConfig:true};
+}
+
 export const CONTROL_REPOSITORY="ansqhd5774-Choi/zgmini-pc-control";
 export const CONTROL_ACTOR="ansqhd5774-Choi";
+// Disabled until the fixed reviewed submission workflow and independently
+// approved installed pin are available. Neither Issue nor GitHub event may
+// set this policy. This preserves the current seven-file installation layout.
+export const CI_CONTROLLER_POLICY=null;
+// The independent maintainer's already verified installation manifest is the
+// only local activation source. Absent policy remains disabled. Neither a
+// GitHub Issue, incoming event, candidate PR nor environment variable may
+// configure the receiver. The installed manifest is written only by the
+// approved independent maintenance handoff.
+export function installedControllerBPolicy(installed){
+ if(installed?.ciControllerBPolicy===undefined)return null;
+ const policy=installed.ciControllerBPolicy;
+ // V1 remains Private-only. V2 is an independent, *installed* one-effect
+ // Public admission scope. No Issue, CI variable or PR may create this pin.
+ const isPublic=policy?.schema==='ZGMINI_CI_CONTROLLER_B_INSTALLED_POLICY_V2';
+ const keys=isPublic?
+  ['schema','enabled','workflowId','workflowBlobSha','workflowPath',
+   'repositoryVisibility','installedSha','targetSha','manifestSha256']:
+  ['schema','enabled','workflowId','workflowBlobSha','workflowPath'];
+ if(installed?.schema!=='ZGMINI_PC_MAINTENANCE_INSTALL_V1'||
+    !/^[a-f0-9]{40}$/.test(installed.sourceSha??'')||
+    !/^[a-f0-9]{64}$/.test(installed.startupSha256??'')||
+    !installed.files||typeof installed.files!=='object'||Array.isArray(installed.files)||
+    Object.keys(installed.files).length!==7||
+    !policy||typeof policy!=='object'||Array.isArray(policy)||
+    Object.keys(policy).length!==keys.length||!keys.every(k=>Object.hasOwn(policy,k))||
+    !['ZGMINI_CI_CONTROLLER_B_INSTALLED_POLICY_V1',
+      'ZGMINI_CI_CONTROLLER_B_INSTALLED_POLICY_V2'].includes(policy.schema)||
+    policy.enabled!==true||
+    !Number.isSafeInteger(policy.workflowId)||policy.workflowId<=0||
+    !/^[a-f0-9]{40}$/.test(policy.workflowBlobSha??'')||
+    policy.workflowPath!=='.github/workflows/ci-approval-controller-b.yml'||
+    (isPublic&&(policy.repositoryVisibility!=='public'||
+      !/^[a-f0-9]{40}$/.test(policy.installedSha??'')||
+      !/^[a-f0-9]{40}$/.test(policy.targetSha??'')||
+      policy.installedSha===policy.targetSha||
+      !/^[a-f0-9]{64}$/.test(policy.manifestSha256??''))))
+  throw Error('CI_INSTALLED_POLICY_INVALID');
+ return Object.freeze(isPublic?{
+  workflowId:policy.workflowId,workflowBlobSha:policy.workflowBlobSha,
+  repositoryVisibility:'public',installedSha:policy.installedSha,
+  targetSha:policy.targetSha,manifestSha256:policy.manifestSha256
+ }:{workflowId:policy.workflowId,workflowBlobSha:policy.workflowBlobSha});
+}
+export const CI_CONTROLLER_ACTOR='github-actions[bot]';
+const ciWorkload=(()=>{
+const REPO='ansqhd5774-Choi/zgmini-pc-control',REPO_ID=1442936296;
+const WORKFLOW='.github/workflows/ci-approval-controller-b.yml';
+const JOB='submit-controller-b',STEP='Record Controller B request receipt';
+const MARKER='ZGMINI_CI_CONTROLLER_B_RECEIPT=';
+const sha=x=>typeof x==='string'&&/^[a-f0-9]{40}$/.test(x);
+const id=x=>Number.isSafeInteger(x)&&x>0;
+const hash=b=>createHash('sha256').update(b).digest('hex');
+const bytesOk=b=>Buffer.isBuffer(b)&&b.length>0&&b.length<=32768;
+const out=(state,code,extra={})=>Object.freeze({state,code,canPublish:false,canExecute:false,...extra});
+function controllerBReceiptMarker(issueNumber,requestBytes){
+ if(!id(issueNumber)||!bytesOk(requestBytes))throw Error('CI_RECEIPT_INPUT_INVALID');
+ return MARKER+issueNumber+':'+hash(requestBytes);
+}
+// Only the fixed reviewed workflow emits the marker after creating and reading
+// back the exact Issue. The receiver reads the historical attempt, not a later
+// rerun. A pending attempt is queued, not considered an authentication failure.
+async function verifyControllerBIdentity({issueNumber,requestBytes,runId,attempt,policy,getJson,readJobLogs}={}){
+ if(!id(policy?.workflowId)||!sha(policy?.workflowBlobSha))
+  return out('DISABLED','CI_IDENTITY_POLICY_NOT_CONFIGURED');
+ if(!id(runId)||!id(attempt)||!id(issueNumber)||!bytesOk(requestBytes)||
+    typeof getJson!=='function'||typeof readJobLogs!=='function')
+  return out('REJECTED','CI_RECEIPT_INPUT_INVALID');
+ const publicMode=policy.repositoryVisibility==='public';
+ if(publicMode&&(!sha(policy.installedSha)||!sha(policy.targetSha)||
+  policy.installedSha===policy.targetSha||
+  !/^[a-f0-9]{64}$/.test(policy.manifestSha256??'')))
+  return out('REJECTED','CI_PUBLIC_POLICY_SCOPE_INVALID');
+ const expected=controllerBReceiptMarker(issueNumber,requestBytes),route='actions/runs/'+runId+'/attempts/'+attempt;
+ try{
+  const run=await getJson(route);
+  if(run?.id!==runId||run.run_attempt!==attempt||run.workflow_id!==policy.workflowId||
+     run.path!==WORKFLOW||run.repository?.id!==REPO_ID||run.repository?.full_name!==REPO||
+     run.repository?.private!==(publicMode?false:true)||run.head_repository?.id!==REPO_ID||
+     (publicMode&&(run.head_repository.full_name!==REPO||
+       run.head_repository.private!==false))||
+     run.head_branch!=='main'||!sha(run.head_sha)||!['push','workflow_run'].includes(run.event))
+   return out('REJECTED','CI_RUN_IDENTITY_MISMATCH');
+  if(run.status!=='completed')return out('QUEUED','CI_RUN_NOT_COMPLETED');
+  if(run.conclusion!=='success')return out('REJECTED','CI_RUN_NOT_SUCCESS');
+  // Independently read the caller workflow at its immutable run revision.
+  // The installed pin must cover a workflow that only checks out fixed reviewed
+  // source and never executes a candidate or accepts arbitrary marker text.
+  const file=await getJson('contents/'+WORKFLOW+'?ref='+run.head_sha);
+  if(file?.type!=='file'||file.path!==WORKFLOW||file.sha!==policy.workflowBlobSha||
+     file.encoding!=='base64'||typeof file.content!=='string'||file.content.length>131072)
+   return out('REJECTED','CI_WORKFLOW_PIN_MISMATCH');
+  const bytes=Buffer.from(file.content,'base64');
+  const blob=createHash('sha1').update(Buffer.concat([Buffer.from('blob '+bytes.length+'\0'),bytes])).digest('hex');
+  if(blob!==policy.workflowBlobSha)return out('REJECTED','CI_WORKFLOW_BYTES_MISMATCH');
+  const jobs=await getJson(route+'/jobs?per_page=100');
+  if(!Array.isArray(jobs?.jobs)||!id(jobs.total_count)||jobs.total_count!==jobs.jobs.length)
+   return out('EVIDENCE_MISSING','CI_JOBS_INCOMPLETE');
+  const matched=jobs.jobs.filter(j=>j?.name===JOB);
+  if(matched.length!==1)return out('REJECTED','CI_JOB_IDENTITY_MISMATCH');
+  const job=matched[0];
+  if(!id(job.id)||job.run_id!==runId||job.run_attempt!==attempt||job.head_sha!==run.head_sha||
+     job.status!=='completed'||job.conclusion!=='success')
+   return out('REJECTED','CI_JOB_IDENTITY_MISMATCH');
+  const steps=Array.isArray(job.steps)?job.steps.filter(s=>s?.name===STEP):[];
+  if(steps.length!==1||steps[0].status!=='completed'||steps[0].conclusion!=='success')
+   return out('REJECTED','CI_RECEIPT_STEP_NOT_SUCCESS');
+  const logs=await readJobLogs(job.id);
+  if(typeof logs!=='string'||!logs.length||logs.length>16000000)
+   return out('EVIDENCE_MISSING','CI_RECEIPT_LOG_UNAVAILABLE');
+  const marks=logs.split(/\r?\n/).flatMap(line=>{
+   const m=line.match(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z (ZGMINI_CI_CONTROLLER_B_RECEIPT=[1-9]\d*:[a-f0-9]{64})$/);
+   return m?[m[1]]:[];
+  });
+  if(!marks.includes(expected))return out('REJECTED','CI_RECEIPT_ISSUE_OR_BYTES_MISMATCH');
+  return out('CI_WORKLOAD_IDENTITY_VERIFIED_ONLY','CI_RECEIPT_MATCH',{runId,attempt,jobId:job.id,
+    issueNumber,requestSha256:hash(requestBytes),workflowBlobSha:blob,runHeadSha:run.head_sha});
+ }catch{return out('EVIDENCE_MISSING','CI_IDENTITY_READ_FAILED')}
+}
+
+return {controllerBReceiptMarker,verifyControllerBIdentity};
+})();
+export const {controllerBReceiptMarker,verifyControllerBIdentity}=ciWorkload;
+// Fixed machine-consumed log endpoint shared by the receiver and updater.
+// ANSI bytes stay in a child-process pipe, never in terminal/public output.
+export function controllerBJobLogArgs(jobId){
+ if(!Number.isSafeInteger(jobId)||jobId<=0)throw Error('CI_RECEIPT_JOB_ID_INVALID');
+ return Object.freeze(['api',`repos/${CONTROL_REPOSITORY}/actions/jobs/${jobId}/logs`,
+  '--allow-escape-sequences']);
+}
+const ciAuthorizations=new WeakMap();
+// Only authenticated REST issue bytes and the original workflow receipt can
+// mint this in-process capability. A package cannot serialize/replay it.
+// The caller must supply the authenticated GitHub read ports. Production
+// callers use only the installed policy above, never a request-provided pin.
+export async function authenticateControllerBIssue(actual,{policy=CI_CONTROLLER_POLICY,getJson,readJobLogs,recovery=false}={}){
+ const denied=code=>({state:'REJECTED',code});
+ if(!policy)return {state:'DISABLED',code:'CI_IDENTITY_POLICY_NOT_CONFIGURED'};
+ if(actual?.user?.login!==CI_CONTROLLER_ACTOR||actual.user.type!=='Bot'||actual.user.id!==41898282||
+    actual.title!=='pc-controller-update'||
+    !(actual.state==='open'||(recovery===true&&actual.state==='closed'&&actual.state_reason==='completed'))||
+    actual.pull_request||
+    !actual.labels?.some(x=>x.name==='pc-maintenance')||typeof actual.body!=='string'||
+    Buffer.byteLength(actual.body)>32768)return denied('CI_ISSUE_ORIGIN_DENIED');
+ let request;try{request=JSON.parse(actual.body);}catch{return denied('CI_ISSUE_BODY_INVALID');}
+ if(!request||request.operation!=='controller-update'||request.controlRepository!==CONTROL_REPOSITORY||
+    JSON.stringify(request)!==actual.body)return denied('CI_ISSUE_BODY_INVALID');
+ // The GitHub-issued request cannot select or enlarge the installed B scope.
+ // This does not by itself authorize a public receiver or publisher.
+ if(policy.repositoryVisibility==='public'&&
+   (request.targetControllerSha!==policy.targetSha||
+    request.approvalManifestSha256!==policy.manifestSha256))
+  return denied('CI_PUBLIC_EFFECT_SCOPE_MISMATCH');
+ const trace=typeof request.chatId==='string'&&request.chatId.match(/^chat-ci-([1-9]\d*)-([1-9]\d*)$/);
+ if(!trace)return denied('CI_ISSUE_TRACE_INVALID');
+ const result=await verifyControllerBIdentity({issueNumber:actual.number,requestBytes:Buffer.from(actual.body),
+    runId:Number(trace[1]),attempt:Number(trace[2]),policy,getJson,readJobLogs});
+ if(result.state!=='CI_WORKLOAD_IDENTITY_VERIFIED_ONLY')return result;
+ const authorization=Object.freeze({});
+ ciAuthorizations.set(authorization,actual.body);
+ return {...result,authorization};
+}
+function ciAuthorizedRequest(request,actor,authorization){
+ return actor===CI_CONTROLLER_ACTOR&&authorization!==null&&typeof authorization==='object'&&
+   ciAuthorizations.has(authorization)&&ciAuthorizations.get(authorization)===JSON.stringify(request);
+}
+
 export const UPDATE_SCHEMA="ZGMINI_PC_UPDATE_V1";
 export const MAINTENANCE_ISSUE_SCHEMA="ZGMINI_PC_MAINTENANCE_REQUEST_V1";
 export const INSTALLABLE_FILES=Object.freeze([
@@ -204,11 +465,30 @@ const BACKUP_KEYS=["strategy","rollback"];
 const ROLLBACK_KEYS=["kind","sha"];
 const FILE_KEYS=["path","sha256"];
 const optionalManifestKeys=raw=>[...MANIFEST_KEYS,...
-  ['infrastructureEvidence','controllerOnlyInstall'].filter(k=>Object.hasOwn(raw,k))];
+  ['infrastructureEvidence','controllerOnlyInstall','selectiveSource','ciNativeApproval']
+    .filter(k=>Object.hasOwn(raw,k))];
+// This is an explicit, separately reviewed Controller B approval annotation.
+// Merely installing some successful B is never evidence of CI-native authority.
+const CI_NATIVE_APPROVAL_KEYS=['schema','effect','nativePolicySha256'];
 // The approval pins every deployed file and the updater checks the exact Git
 // diff. New readonly adapters must not require replacing this maintainer just
 // to append another filename. Keep paths confined to controller modules.
 const installablePath=p=>p==='config/operations.json'||(typeof p==='string'&&/^controller\/[a-z][a-z0-9-]*\.mjs$/.test(p));
+// Source-only colocated Node tests are never Controller runtime modules.
+// They must be covered by source CI but not staged, approved, or deployed
+// into the live six-seat Controller. Nothing else is silently excluded.
+export const isControllerSourceTestPath=p=>typeof p==='string'&&
+  /^controller\/[a-z][a-z0-9-]*\.test\.mjs$/.test(p);
+export function deployableControllerTreePaths(paths){
+  if(!Array.isArray(paths)||paths.length<5||
+     new Set(paths).size!==paths.length||
+     paths.some(p=>!installablePath(p)&&!isControllerSourceTestPath(p)))
+    throw Error('TARGET_TREE_PATH');
+  const deployed=paths.filter(p=>!isControllerSourceTestPath(p));
+  if(deployed.length<5)throw Error('TARGET_TREE_PATH');
+  return deployed;
+}
+
 const PURPOSE_SCOPE=Object.freeze({
   "fear-greed-archive-status":"FEAR_GREED_ARCHIVE_READONLY",
   "employment-r6-readonly-adapter":"EMPLOYMENT_R6_READONLY_RUNNER",
@@ -229,7 +509,9 @@ const SHA40=/^[a-f0-9]{40}$/;
 const SHA256=/^[a-f0-9]{64}$/;
 const UUID="[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}";
 const REQUEST_ID=new RegExp("^pc-(?:update-)?"+UUID+"$");
-const CHAT_ID=new RegExp("^chat-"+UUID+"$");
+// Conversation correlation is not authority. Keep it bounded and data-only,
+// while accepting the safe trace labels already used by ordinary PC jobs.
+const CHAT_ID=CONVERSATION_TRACE_ID;
 const sha256=value=>createHash("sha256").update(value).digest("hex");
 export function readAllMaintenancePages(readPage,{maxPages=100}={}){
  const out=[];
@@ -292,7 +574,19 @@ export function validateControllerConfigTransition(previous,next,{resourceProfil
     keys.some(key=>JSON.stringify(previous[key])!==JSON.stringify(next[key]))){
     throw Error('CONTROLLER_CONFIG_PROTECTED_POLICY_CHANGED');
   }
+  // Owner decision #5197: retire only the exact historical Alpaca A operation.
+  // All other existing operation and protected policy checks remain unchanged.
+  const retired='alpaca-quota-readonly';
+  const historical=previous.operations[retired];
+  const removing=Object.hasOwn(previous.operations,retired)&&!Object.hasOwn(next.operations,retired);
+  if(removing&&(historical?.grade!=='A'||historical.resource!=='light'||
+    historical.timeoutSeconds!==60||Object.keys(historical).sort().join(',')!=='grade,resource,timeoutSeconds'||
+    Object.keys(next.operations).some(name=>!Object.hasOwn(previous.operations,name))))
+    throw Error('CONTROLLER_RETIRED_OPERATION_TRANSITION_INVALID');
+  if(!Object.hasOwn(previous.operations,retired)&&Object.hasOwn(next.operations,retired))
+    throw Error('CONTROLLER_RETIRED_OPERATION_REINTRODUCED');
   for(const [name,definition] of Object.entries(previous.operations)){
+    if(removing&&name===retired)continue;
     if(!Object.hasOwn(next.operations,name)||
       JSON.stringify(definition)!==JSON.stringify(next.operations[name])){
       throw Error('CONTROLLER_EXISTING_OPERATION_CHANGED');
@@ -334,13 +628,13 @@ export function validateControllerConfigTransition(previous,next,{resourceProfil
  * supplied by the Issue body. Absence of that allowlist is a hard stop.
  */
 export function validateMaintenanceRequest(request,{
-  controlRepository=CONTROL_REPOSITORY,actor=null,allowedActors=[CONTROL_ACTOR],
+  controlRepository=CONTROL_REPOSITORY,actor=null,allowedActors=[CONTROL_ACTOR],ciAuthorization=null,
 }={}){
   if(controlRepository!==CONTROL_REPOSITORY||request?.controlRepository!==CONTROL_REPOSITORY){
     throw Error("UPDATE_CONTROL_REPOSITORY_NOT_ALLOWED");
   }
-  if(actor!==CONTROL_ACTOR||!Array.isArray(allowedActors)
-    ||!allowedActors.includes(CONTROL_ACTOR))throw Error("UPDATE_ACTOR_NOT_ALLOWED");
+  const ownerAllowed=actor===CONTROL_ACTOR&&Array.isArray(allowedActors)&&allowedActors.includes(CONTROL_ACTOR);
+  if(!ownerAllowed&&!ciAuthorizedRequest(request,actor,ciAuthorization))throw Error("UPDATE_ACTOR_NOT_ALLOWED");
   requireKeys(request,ISSUE_KEYS,"UPDATE_ISSUE_FIELDS_INVALID");
   if(request.schema!==MAINTENANCE_ISSUE_SCHEMA)throw Error("UPDATE_ISSUE_SCHEMA_NOT_SUPPORTED");
   requireString(request.requestId,REQUEST_ID,"UPDATE_REQUEST_ID_INVALID");
@@ -349,6 +643,18 @@ export function validateMaintenanceRequest(request,{
   requireSha(request.targetControllerSha,"UPDATE_TARGET_SHA_INVALID");
   requireDigest(request.approvalManifestSha256,"UPDATE_MANIFEST_PIN_INVALID");
   return Object.freeze({...request});
+}
+
+// Client-side construction, not new authority. Existing manifest/actor/source
+// validation still decides admission. Callers no longer handcraft UUID fields.
+export function prepareControllerUpdateRequest(manifestBytes,{installedSha,chatId}={}){
+  const raw=JSON.parse(manifestBytes.toString());
+  const request={schema:MAINTENANCE_ISSUE_SCHEMA,
+    requestId:'pc-update-'+randomUUID(),chatId:chatId??('chat-'+randomUUID()),
+    operation:'controller-update',controlRepository:CONTROL_REPOSITORY,
+    targetControllerSha:raw.targetSha,approvalManifestSha256:sha256(manifestBytes)};
+  validateUpdateRequest(request,manifestBytes,{actor:CONTROL_ACTOR,installedSha});
+  return Object.freeze(request);
 }
 
 /** Strict pre-admission for the single, pinned R6 host B request. The seven
@@ -418,7 +724,7 @@ export function validateR6HostRegistrationRequest(request,manifestBytes,{
   requireKeys(manifest.approval,APPROVAL_KEYS,"R6_HOST_APPROVAL_FIELDS_INVALID");
   if(manifest.approval.grade!=="B"||manifest.approval.scope!==R6_HOST_SCOPE
     ||!/^https:\/\/github\.com\/ansqhd5774-Choi\/zgmini-pc-control\/pull\/[1-9]\d*$/.test(manifest.approval.ref))
-    throw Error("R6_HOST_B_APPROVAL_REQUIRED");
+    throw Error("R6_HOST_EXECUTION_SPEC_INVALID");
   requireKeys(manifest.checks,R6_HOST_CHECK_KEYS,"R6_HOST_CHECKS_FIELDS_INVALID");
   if(manifest.checks.status!=="PASS"||manifest.checks.fileCount!==16
     ||manifest.checks.sourceManifestSha256!==R6_HOST_SOURCE_MANIFEST_SHA256)
@@ -443,9 +749,9 @@ export function validateR6HostRegistrationRequest(request,manifestBytes,{
  */
 export function validateUpdateRequest(issue,manifestBytes,{
   controlRepository=CONTROL_REPOSITORY,actor=null,allowedActors=[CONTROL_ACTOR],
-  installedSha=null,approvedTargets=null,
+  installedSha=null,approvedTargets=null,ciAuthorization=null,
 }={}){
-  const request=validateMaintenanceRequest(issue,{controlRepository,actor,allowedActors});
+  const request=validateMaintenanceRequest(issue,{controlRepository,actor,allowedActors,ciAuthorization});
   if(!(typeof manifestBytes==="string"||Buffer.isBuffer(manifestBytes))){
     throw Error("UPDATE_MANIFEST_BYTES_REQUIRED");
   }
@@ -472,12 +778,19 @@ export function validateUpdateRequest(issue,manifestBytes,{
     throw Error("UPDATE_TARGET_NOT_APPROVED");
   }
   const manifest=manifestFingerprint(raw.allowFiles);
+  // The first CI effect is only the existing selective Controller B overlay.
+  // Existing owner authorization, other operations and source/rollback checks
+  // remain unchanged. The trusted publisher must separately verify business scope.
+  if(actor===CI_CONTROLLER_ACTOR&&(raw.purpose!=='pc-controller-maintenance'||
+    raw.controllerOnlyInstall!==true||!raw.selectiveSource||
+    !manifest.files.every(f=>installablePath(f.path))))
+    throw Error('UPDATE_CI_PILOT_SCOPE_DENIED');
   if(!Object.hasOwn(PURPOSE_SCOPE,raw.purpose))throw Error("UPDATE_PURPOSE_NOT_ALLOWED");
   requireKeys(raw.approval,APPROVAL_KEYS,"UPDATE_APPROVAL_FIELDS_INVALID");
   if(raw.approval.grade!=="B"
     ||raw.approval.scope!==PURPOSE_SCOPE[raw.purpose]
-    ||!/^https:\/\/github\.com\/ansqhd5774-Choi\/zgmini-pc-control\/pull\/[1-9]\d*$/.test(raw.approval.ref)){
-    throw Error("UPDATE_B_APPROVAL_REQUIRED");
+    ||!parseExecutionSourceReference(raw.approval.ref)){
+    throw Error("UPDATE_EXECUTION_SPEC_INVALID");
   }
   requireKeys(raw.checks,CHECK_KEYS,"UPDATE_CHECKS_FIELDS_INVALID");
   if(raw.checks.status!=="PASS"||raw.checks.targetSha!==raw.targetSha
@@ -501,6 +814,39 @@ export function validateUpdateRequest(issue,manifestBytes,{
      !['pc-controller-maintenance','pc-controller-heavy-readonly'].includes(raw.purpose)||
      Object.hasOwn(raw,'infrastructureEvidence')))
     throw Error('CONTROLLER_ONLY_INSTALL_SCOPE_INVALID');
+  // Selective source is a separate B-approved Controller overlay, not a way to
+  // reinterpret an unapproved main tree or to introduce extra operation effects.
+  if(Object.hasOwn(raw,'selectiveSource')){
+    const x=raw.selectiveSource;
+    if(!x||typeof x!=='object'||Array.isArray(x))
+      throw Error('SELECTIVE_SOURCE_FIELDS_INVALID');
+    requireKeys(x,['schema','branch','mainSha','customPaths'],
+      'SELECTIVE_SOURCE_FIELDS_INVALID');
+    if(x.schema!=='ZGMINI_CONTROLLER_SELECTIVE_SOURCE_V1'||
+      raw.controllerOnlyInstall!==true||raw.purpose!=='pc-controller-maintenance'||
+      Object.hasOwn(raw,'infrastructureEvidence'))
+      throw Error('SELECTIVE_SOURCE_SCOPE_INVALID');
+    requireSha(x.mainSha,'SELECTIVE_SOURCE_MAIN_SHA_INVALID');
+    if(typeof x.branch!=='string'||
+      !/^codex\/[a-z0-9][a-z0-9-]{3,94}$/.test(x.branch))
+      throw Error('SELECTIVE_SOURCE_BRANCH_INVALID');
+    if(!Array.isArray(x.customPaths)||x.customPaths.length>manifest.files.length||
+      new Set(x.customPaths).size!==x.customPaths.length||
+      x.customPaths.some(p=>!manifest.files.some(f=>f.path===p)))
+      throw Error('SELECTIVE_SOURCE_CUSTOM_PATH_INVALID');
+  }
+  if(Object.hasOwn(raw,'ciNativeApproval')){
+    const native=raw.ciNativeApproval;
+    if(actor!==CONTROL_ACTOR||ciAuthorization!==null||
+       raw.purpose!=='pc-controller-maintenance'||raw.controllerOnlyInstall!==true||
+       !raw.selectiveSource)
+      throw Error('UPDATE_CI_NATIVE_OWNER_SCOPE_DENIED');
+    requireKeys(native,CI_NATIVE_APPROVAL_KEYS,'UPDATE_CI_NATIVE_APPROVAL_FIELDS_INVALID');
+    if(native.schema!=='ZGMINI_CI_NATIVE_B_POLICY_APPROVAL_V1'||
+       !['A_READONLY','B_WRITER_SOURCE'].includes(native.effect))
+      throw Error('UPDATE_CI_NATIVE_EFFECT_DENIED');
+    requireDigest(native.nativePolicySha256,'UPDATE_CI_NATIVE_POLICY_SHA_INVALID');
+  }
   if(typeof raw.postSourceBranch!=="string"
     ||!(/^(?:main|codex\/[a-z0-9][a-z0-9./_-]{2,100})$/.test(raw.postSourceBranch))
     ||raw.postSourceBranch.includes(".."))throw Error("UPDATE_POST_SOURCE_BRANCH_INVALID");
@@ -525,7 +871,13 @@ export function validateUpdateRequest(issue,manifestBytes,{
     postOperation:raw.postOperation,postSourceBranch:raw.postSourceBranch,
     postSourceSha:raw.postSourceSha,
     ...(raw.controllerOnlyInstall===true?{controllerOnlyInstall:true}:{}),
+    ...(raw.selectiveSource?{selectiveSource:Object.freeze({
+      schema:raw.selectiveSource.schema,branch:raw.selectiveSource.branch,
+      mainSha:raw.selectiveSource.mainSha,
+      customPaths:Object.freeze([...raw.selectiveSource.customPaths].sort())
+    })}:{}),
     ...(raw.infrastructureEvidence?{infrastructureEvidence:structuredClone(raw.infrastructureEvidence)}:{}),
+    ...(raw.ciNativeApproval?{ciNativeApproval:Object.freeze({...raw.ciNativeApproval})}:{}),
   });
   return Object.freeze({request,manifest:normalized});
 }
@@ -547,14 +899,133 @@ export function validateInfrastructureDelta(paths,evidence,readBytes){
 
 // Current main behavior: explicit controller-only approvals compare exactly
 // installed controller/config paths, without unapproved workflow mutations.
+/** A reviewed, immutable main pin authorizes ONE exact installed-tree overlay.
+ * The committed target must have installedSha as its sole parent and the
+ * installed->target Git diff must equal allowFiles (verified by the operator).
+ * A main PR must contain this exact pin. No Issue-controlled path is read. */
+export function validateControllerSelectivePin(manifest,pin){
+ const x=manifest?.selectiveSource;
+ if(!x||!pin||typeof pin!=='object'||Array.isArray(pin))
+   throw Error('SELECTIVE_PIN_MISSING');
+ requireKeys(pin,['schema','installedSha','targetSha','sourceMainSha',
+   'targetBranch','customPaths','allowFiles','approvalRef'],
+   'SELECTIVE_PIN_FIELDS_INVALID');
+ if(pin.schema!=='ZGMINI_CONTROLLER_SELECTIVE_PIN_V1'||
+   pin.installedSha!==manifest.installedSha||
+   pin.targetSha!==manifest.targetSha||
+   pin.sourceMainSha!==x.mainSha||
+   pin.targetBranch!==x.branch||
+   pin.approvalRef!==manifest.approval.ref||
+   !Array.isArray(pin.customPaths)||
+   JSON.stringify([...pin.customPaths].sort())!==JSON.stringify(x.customPaths)||
+   JSON.stringify(manifestFingerprint(pin.allowFiles).files)!==
+     JSON.stringify(manifestFingerprint(manifest.allowFiles).files))
+   throw Error('SELECTIVE_PIN_MISMATCH');
+ return true;
+}
+
+
+// Extract only JavaScript import specifiers, excluding strings, comments,
+// regular expressions and literal patch templates. No code execution.
+export function controllerModuleSpecifiers(source){
+ if(typeof source!=='string')throw Object.assign(Error('CONTROLLER_IMPORT_SOURCE_INVALID'),{code:'CONTROLLER_IMPORT_SOURCE_INVALID'});
+ const tokens=[];
+ const add=(type,value)=>tokens.push({type,value});
+ let i=0;
+ while(i<source.length){
+  const ch=source[i],next=source[i+1];
+  if(/\s/.test(ch)){i++;continue;}
+  if(ch==='/'&&next==='/'){i+=2;while(i<source.length&&source[i]!=='\n')i++;continue;}
+  if(ch==='/'&&next==='*'){
+   i+=2;const close=source.indexOf('*/',i);
+   if(close<0)throw Object.assign(Error('CONTROLLER_IMPORT_SOURCE_INVALID'),{code:'CONTROLLER_IMPORT_SOURCE_INVALID'});
+   i=close+2;continue;
+  }
+  if(ch==="'"||ch==='"'||ch.charCodeAt(0)===96){
+   const quote=ch,template=ch.charCodeAt(0)===96;let value='';i++;let closed=false;
+   while(i<source.length){
+    const c=source[i++];
+    if(c==='\\'){if(i<source.length){const escaped=source[i++];value+='\\'+escaped;}continue;}
+    if(c===quote){closed=true;break;}
+    value+=c;
+   }
+   if(!closed)throw Object.assign(Error('CONTROLLER_IMPORT_SOURCE_INVALID'),{code:'CONTROLLER_IMPORT_SOURCE_INVALID'});
+   if(!template)add('string',value);
+   continue;
+  }
+  if(ch==='/'&&tokens.length&&['=','(',':',',','[','!','?',';','return','=>','{','&','|','+','-','*','%','^','~','<','>'].includes(tokens.at(-1).value)){
+   i++;let escaped=false,inClass=false,closed=false;
+   while(i<source.length){
+    const c=source[i++];
+    if(escaped){escaped=false;continue;}
+    if(c==='\\'){escaped=true;continue;}
+    if(c==='['){inClass=true;continue;}
+    if(c===']'){inClass=false;continue;}
+    if(c==='/'&&!inClass){closed=true;break;}
+   }
+   if(!closed)throw Object.assign(Error('CONTROLLER_IMPORT_SOURCE_INVALID'),{code:'CONTROLLER_IMPORT_SOURCE_INVALID'});
+   while(i<source.length&&/[a-z]/i.test(source[i]))i++;
+   add('regex','');continue;
+  }
+  if(/[a-zA-Z_$]/.test(ch)){
+   const begin=i++;while(i<source.length&&/[a-zA-Z0-9_$]/.test(source[i]))i++;
+   add('word',source.slice(begin,i));continue;
+  }
+  if(ch==='='&&next==='>'){add('punc','=>');i+=2;continue;}
+  add('punc',ch);i++;
+ }
+ const out=[];
+ for(let j=0;j<tokens.length;j++){
+  const word=tokens[j].value;
+  if(word==='from'&&tokens[j+1]?.type==='string')out.push(tokens[j+1].value);
+  if(word!=='import')continue;
+  if(tokens[j+1]?.type==='string')out.push(tokens[j+1].value);
+  else if(tokens[j+1]?.value==='('&&tokens[j+2]?.type==='string'&&tokens[j+3]?.value===')')
+   out.push(tokens[j+2].value);
+ }
+ return out;
+}
+
+// Reject unresolved dependencies in the exact deployed target tree, including
+// transitive imports; no mutation, scripts or runtime imports occur here.
+// The runtime entry and operation dispatcher must remain import-complete even
+// when the exact approved change only touches config or an unrelated adapter.
+// Verify against the approved target tree, never against current main.
+export function controllerImportScanRoots(changedPaths){
+ if(!Array.isArray(changedPaths)||changedPaths.some(p=>typeof p!=='string'))
+  throw Object.assign(Error('CONTROLLER_IMPORT_INPUT_INVALID'),{code:'CONTROLLER_IMPORT_INPUT_INVALID'});
+ return [...new Set(['controller/entry.mjs','controller/operations.mjs',
+  ...changedPaths.filter(p=>p.startsWith('controller/')&&p.endsWith('.mjs'))])];
+}
+
+export function validateControllerImportClosure(paths,changedPaths,readSource){
+ if(!Array.isArray(paths)||!Array.isArray(changedPaths)||typeof readSource!=='function')
+  throw Object.assign(Error('CONTROLLER_IMPORT_INPUT_INVALID'),{code:'CONTROLLER_IMPORT_INPUT_INVALID'});
+ const files=new Set(paths),pending=changedPaths.filter(p=>p.startsWith('controller/')&&p.endsWith('.mjs'));
+ const seen=new Set();
+ while(pending.length){
+  const current=pending.pop();if(seen.has(current))continue;seen.add(current);
+  if(!files.has(current))throw Object.assign(Error('CONTROLLER_IMPORT_MISSING'),{code:'CONTROLLER_IMPORT_MISSING'});
+  const source=readSource(current);
+  for(const spec of controllerModuleSpecifiers(source)){
+   if(!spec.startsWith('.'))continue;
+   const resolved=path.posix.normalize(path.posix.join(path.posix.dirname(current),spec));
+   if(!resolved.startsWith('controller/')||!files.has(resolved))
+    throw Object.assign(Error('CONTROLLER_IMPORT_MISSING'),{code:'CONTROLLER_IMPORT_MISSING'});
+   if(resolved.endsWith('.mjs')&&!seen.has(resolved))pending.push(resolved);
+  }
+ }
+ return {status:'VERIFIED',checkedModules:seen.size};
+}
+
 export function validateControllerOnlyInstallDelta(paths,allowFiles){
  if(!Array.isArray(paths)||!Array.isArray(allowFiles)||
   paths.some(p=>typeof p!=='string'||p.includes('..')))
   throw Error('CONTROLLER_ONLY_DIFF_INVALID');
  if(paths.includes('.github/workflows/pc-job.yml'))
   throw Error('CONTROLLER_ONLY_LIVE_WORKFLOW_CHANGED');
- const installed=paths.filter(p=>p.startsWith('controller/')||
-  p.startsWith('config/')).sort();
+ const installed=paths.filter(p=>(p.startsWith('controller/')||
+  p.startsWith('config/'))&&!isControllerSourceTestPath(p)).sort();
  const declared=allowFiles.map(f=>f.path).sort();
  if(JSON.stringify(installed)!==JSON.stringify(declared))
   throw Error('ALLOWFILE_DIFF_MISMATCH');
@@ -658,3 +1129,564 @@ export function transitionLedger(ledger,event,evidence={}){
   throw Error("UPDATE_TRANSITION_NOT_ALLOWED");
 }
 
+
+// Terminal execution evidence shared by normal update and independent recovery.
+const PC_REPO='ansqhd5774-Choi/zgmini-pc-control';
+const POSTCHECK_STEP='Execute fixed host allowlist entry';
+export function validateConfirmedPostcheckFailure({original,manifest,approval,issue,run,job}={}){
+ const spec=approval?.confirmedPostcheckFailure;
+ const keys=['issueNumber','runId','jobId','runnerName'];
+ if(!spec||typeof spec!=='object'||Array.isArray(spec)||
+    Object.keys(spec).sort().join('|')!==keys.sort().join('|')||
+    !Number.isSafeInteger(spec.issueNumber)||spec.issueNumber<1||
+    !Number.isSafeInteger(spec.runId)||spec.runId<1||
+    !Number.isSafeInteger(spec.jobId)||spec.jobId<1||
+    !/^zgmini-pc-0[1-6]$/.test(spec.runnerName??''))
+   return false;
+ if(original?.status!=='RECOVERY_REQUIRED'||original.firstFail!=='POSTCHECK_PENDING'||
+    original.postIssueNumber!==spec.issueNumber||
+    !/^pc-update-[0-9a-f-]{36}$/.test(original.requestId??'')||
+    !/^[0-9a-f]{40}$/.test(original.targetSha??'')||
+    !manifest||typeof manifest!=='object')
+   return false;
+ const title='PC Update '+original.requestId+' postcheck';
+ let body;try{body=JSON.parse(issue?.body??'');}catch{return false;}
+ if(issue?.number!==spec.issueNumber||issue.title!==title||
+    issue.user?.login!=='ansqhd5774-Choi'||
+    !issue.labels?.some(x=>x.name==='pc-job')||
+    body.schema!=='ZGMINI_PC_JOB_V1'||
+    body.requestId!==original.requestId+'-postcheck'||
+    body.operation!==manifest.postOperation||
+    body.sourceRepository!=='ansqhd5774-Choi/zgmini'||
+    body.sourceBranch!==manifest.postSourceBranch||
+    body.sourceSha!==manifest.postSourceSha)return false;
+ const issued=Date.parse(issue.created_at??''),started=Date.parse(run?.created_at??'');
+ if(!Number.isFinite(issued)||!Number.isFinite(started)||
+    started<issued||started-issued>900000)return false;
+ if(run?.id!==spec.runId||run.event!=='issues'||run.status!=='completed'||
+    run.conclusion!=='failure'||run.display_title!==title||
+    job?.id!==spec.jobId||job.run_id!==spec.runId||
+    job.status!=='completed'||job.conclusion!=='failure'||
+    job.runner_name!==spec.runnerName||
+    !['approved-pc-job','public-approved-a'].includes(job.name))return false;
+ const steps=job.steps?.filter(x=>x.name===POSTCHECK_STEP);
+ return Array.isArray(steps)&&steps.length===1&&
+    steps[0].status==='completed'&&steps[0].conclusion==='failure';
+}
+
+export function verifiedRunningPostcheckFailure({ledger,manifest,issue,run,job}={}){
+ if(ledger?.status!=='RUNNING'||ledger.phase!=='POSTCHECK_PENDING'||
+    ledger.postIssueNumber!==issue?.number)return false;
+ // Adapt the already verified active phase to the same strict evidence predicate;
+ // this does not change a stored ledger, create approval, or execute rollback.
+ return validateConfirmedPostcheckFailure({
+  original:{...ledger,status:'RECOVERY_REQUIRED',firstFail:'POSTCHECK_PENDING'},
+  manifest,approval:{confirmedPostcheckFailure:{issueNumber:issue.number,
+   runId:run?.id,jobId:job?.id,runnerName:job?.runner_name}},issue,run,job});
+}
+
+// A labeled PC Job Issue can create both an opened Run and a labeled Run.
+// Only a completed/skipped companion may be excluded, never two executable
+// Runs. This is evidence selection, not permission to execute or retry.
+export function selectMaintenancePostcheckRun(runs,{verifiedRunId=null}={}){
+ if(!Array.isArray(runs)||!runs.every(r=>Number.isSafeInteger(r?.id)&&r.id>0))return null;
+ if(verifiedRunId!==null){
+  if(!Number.isSafeInteger(verifiedRunId)||verifiedRunId<=0)return null;
+  const exact=runs.filter(r=>r.id===verifiedRunId);return exact.length===1?exact[0]:null;
+ }
+ if(runs.length===1)return runs[0];
+ if(runs.length!==2)return null;
+ const skipped=runs.filter(r=>r.status==='completed'&&r.conclusion==='skipped');
+ const candidate=runs.filter(r=>r.conclusion!=='skipped');
+ return skipped.length===1&&candidate.length===1?candidate[0]:null;
+}
+
+// Observational only: distinguish the postcheck handoff boundary without
+// replaying an Issue, modifying a Controller, or treating a missing run as FAIL.
+// This is a snapshot; the next bounded observation may advance its state.
+export function classifyMaintenancePostcheckLink({requestId,issueNumber,operation,
+ sourceBranch,sourceSha,issue,runs,jobs}={}){
+ const out=(state,code,runId=null,jobId=null)=>({
+  schema:'ZGMINI_MAINTENANCE_POSTCHECK_LINK_V1',
+  requestId,issueNumber,state,code,runId,jobId,
+  next:state==='NO_RUN'?'CHECK_EVENT_AND_WORKFLOW_CONTRACT_NO_REPOST':
+   state==='SKIPPED_GATE'?'INSPECT_EXACT_WORKFLOW_GATE':
+   state==='RUNNER_QUEUE'||state==='RUNNING'?'KEEP_EXISTING_EXECUTION_NO_RETRY':
+   state==='UPLOAD_MISSING'?'RECOVER_EXISTING_LOCAL_RECEIPT_NO_REEXECUTION':
+   state==='ENTRY_REJECT'?'INSPECT_EXACT_ENTRY_AND_LOCAL_REPORT':
+   'VERIFY_ORIGINAL_ISSUE_RUN_AND_RECEIPT_NO_RETRY'
+ });
+ if(!/^pc-update-[a-f0-9-]{36}$/.test(requestId??'')||
+  !Number.isSafeInteger(issueNumber)||issueNumber<1||
+  !['core-status','source-audit','fear-greed-archive-status'].includes(operation)||
+  !/^[a-f0-9]{40}$/.test(sourceSha??''))
+  return out('STATE_UNKNOWN','POSTCHECK_IDENTITY_UNVERIFIED');
+ let body;
+ try{body=JSON.parse(issue?.body);}catch{return out('STATE_UNKNOWN','POSTCHECK_ISSUE_BODY_UNVERIFIED');}
+ const title=`PC Update ${requestId} postcheck`;
+ const origin=Date.parse(issue?.created_at??'');
+ if(issue?.number!==issueNumber||issue.title!==title||
+  issue.user?.login!=='ansqhd5774-Choi'||
+  !issue.labels?.some(x=>x.name==='pc-job')||
+  !Number.isFinite(origin)||
+  body?.schema!=='ZGMINI_PC_JOB_V1'||body.requestId!==requestId+'-postcheck'||
+  body.operation!==operation||body.sourceRepository!=='ansqhd5774-Choi/zgmini'||
+  body.sourceBranch!==sourceBranch||body.sourceSha!==sourceSha)
+  return out('STATE_UNKNOWN','POSTCHECK_ISSUE_CONTRACT_UNVERIFIED');
+ if(!Array.isArray(runs))return out('STATE_UNKNOWN','POSTCHECK_RUN_LOOKUP_UNVERIFIED');
+ const matches=runs.filter(run=>Number.isSafeInteger(run?.id)&&run.id>0&&
+  run.event==='issues'&&run.display_title===title&&
+  Number.isFinite(Date.parse(run.created_at??''))&&
+  Date.parse(run.created_at)>=origin&&Date.parse(run.created_at)-origin<=900000);
+ if(matches.length===0)return out('NO_RUN','POSTCHECK_RUN_NOT_OBSERVED');
+ const run=selectMaintenancePostcheckRun(matches);
+ if(!run)return out('STATE_UNKNOWN','POSTCHECK_RUN_IDENTITY_AMBIGUOUS');
+ const runId=run.id;
+ if(['queued','pending','requested','waiting'].includes(run.status))
+  return out('RUNNER_QUEUE','POSTCHECK_RUN_WAITING',runId);
+ if(!Array.isArray(jobs))return out('STATE_UNKNOWN','POSTCHECK_JOBS_LOOKUP_UNVERIFIED',runId);
+ // The existing private and proposed Public A Jobs live in one immutable
+ // Workflow. Select only a unique runnable fixed Job; a skipped legacy Job
+ // does not disqualify the verified Public job. Two runnable jobs are ambiguous.
+ const fixed=jobs.filter(job=>job?.run_id===runId&&
+  ['approved-pc-job','public-approved-a'].includes(job.name));
+ if(fixed.length<1||fixed.length>2||new Set(fixed.map(j=>j.name)).size!==fixed.length)
+  return out('STATE_UNKNOWN','POSTCHECK_JOB_IDENTITY_UNVERIFIED',runId);
+ const runnable=fixed.filter(j=>!(j.status==='completed'&&j.conclusion==='skipped'));
+ const matched=runnable.length===1?runnable:
+  runnable.length===0?fixed.filter(j=>j.name==='approved-pc-job'):
+  [];
+ if(matched.length!==1)return out('STATE_UNKNOWN','POSTCHECK_JOB_IDENTITY_UNVERIFIED',runId);
+ const job=matched[0],jobId=Number.isSafeInteger(job.id)?job.id:null;
+ if(run.conclusion==='skipped'||job.conclusion==='skipped')
+  return out('SKIPPED_GATE','POSTCHECK_WORKFLOW_GATE_SKIPPED',runId,jobId);
+ if(['queued','waiting','pending'].includes(job.status))
+  return out('RUNNER_QUEUE','POSTCHECK_JOB_WAITING',runId,jobId);
+ if(job.status==='in_progress')return out('RUNNING','POSTCHECK_JOB_RUNNING',runId,jobId);
+ if(job.status!=='completed')
+  return out('STATE_UNKNOWN','POSTCHECK_JOB_STATUS_UNVERIFIED',runId,jobId);
+ const entry=job.steps?.filter(s=>s.name==='Execute fixed host allowlist entry');
+ if(!Array.isArray(entry)||entry.length!==1)
+  return out('STATE_UNKNOWN','POSTCHECK_ENTRY_STEP_UNVERIFIED',runId,jobId);
+ if(entry[0].conclusion==='failure')
+  return out('ENTRY_REJECT','POSTCHECK_ENTRY_STEP_FAILED_CAUSE_UNVERIFIED',runId,jobId);
+ if(entry[0].conclusion!=='success')
+  return out('SKIPPED_GATE','POSTCHECK_ENTRY_NOT_EXECUTED',runId,jobId);
+ return out('UPLOAD_MISSING','POSTCHECK_RESULT_RECEIPT_NOT_OBSERVED',runId,jobId);
+}
+
+// Accept only the exact pre-existing fixed Controller pointer. This is not
+// remote JSON/TXT verification and cannot promote a postcheck to PASS.
+export function summarizeMaintenancePostcheckLocalPointer({pointer,requestId,issueNumber,
+ runId,attempt,seat,operation,sourceBranch,sourceSha,controllerSha}={}){
+ const unknown={status:'LOCAL_RESULT_UNVERIFIED',code:'POSTCHECK_LOCAL_RECEIPT_NOT_ATTESTED'};
+ if(!pointer||typeof pointer!=='object'||Array.isArray(pointer))return unknown;
+ if(!Number.isSafeInteger(runId)||runId<1||!Number.isSafeInteger(attempt)||
+  attempt<1||attempt>999||!Number.isSafeInteger(seat)||seat<1||seat>6||
+  !Number.isSafeInteger(issueNumber)||issueNumber<1||
+  !/^[a-f0-9]{40}$/.test(controllerSha??''))return unknown;
+ const report=pointer.report;
+ if(pointer.issueNumber!==issueNumber||!report||typeof report!=='object'||
+  report.schema!=='ZGMINI_PC_RESULT_V1'||
+  report.jobId!==`run-${runId}-${attempt}-seat-${seat}`||
+  report.requestId!==requestId+'-postcheck'||
+  report.operation!==operation||report.sourceBranch!==sourceBranch||
+  report.requestedSourceSha!==sourceSha||
+  report.controlSourceSha!==controllerSha||
+  !['PASS','FAIL','BLOCKED'].includes(report.status)||
+  !/^[A-Z0-9_]{1,96}$/.test(report.code??''))
+  return unknown;
+ return {status:'LOCAL_RESULT_MATCHED',code:'POSTCHECK_EXISTING_LOCAL_RESULT_MATCHED',
+  resultStatus:report.status,resultCode:report.code};
+}
+
+// Compare only the public summary against a fixed, durable operating-PC
+// request ledger, never against a payload from the public Issue. The private
+// full result must never be returned to a Public repository or log.
+export function summarizeMaintenancePublicPostcheckLedger({
+  publicReport,ledger,issueBody,requestId,issueNumber,runId,attempt,seat,
+  operation,sourceBranch,sourceSha,controllerSha
+}={}){
+ const unknown=()=>Object.freeze({status:'LOCAL_RESULT_UNVERIFIED',
+  code:'POSTCHECK_PUBLIC_LOCAL_PROVENANCE_UNVERIFIED',postSourceVerified:false});
+ if(!Number.isSafeInteger(issueNumber)||issueNumber<1||
+  !Number.isSafeInteger(runId)||runId<1||
+  !Number.isSafeInteger(attempt)||attempt<1||attempt>999||
+  !Number.isSafeInteger(seat)||seat<1||seat>6||
+  !/^pc-update-[a-f0-9-]{36}$/.test(requestId??'')||
+  !/^[a-f0-9]{40}$/.test(sourceSha??'')||
+  !/^[a-f0-9]{40}$/.test(controllerSha??'')||
+  !['core-status','source-audit','fear-greed-archive-status'].includes(operation))
+  return unknown();
+ let request;try{request=JSON.parse(issueBody);}catch{return unknown();}
+ if(!request||typeof request!=='object'||Array.isArray(request)||
+  request.schema!=='ZGMINI_PC_JOB_V1'||
+  request.requestId!==requestId+'-postcheck'||
+  request.operation!==operation||
+  request.sourceRepository!=='ansqhd5774-Choi/zgmini'||
+  request.sourceBranch!==sourceBranch||request.sourceSha!==sourceSha||
+  Object.keys(request).length!==7)
+  return unknown();
+ const jobId=`run-${runId}-${attempt}-seat-${seat}`;
+ const report=ledger?.report;
+ if(!ledger||typeof ledger!=='object'||Array.isArray(ledger)||
+  ledger.payloadSha!==sha256(JSON.stringify(request))||
+  !report||typeof report!=='object'||Array.isArray(report)||
+  report.schema!=='ZGMINI_PC_RESULT_V1'||report.jobId!==jobId||
+  report.requestId!==request.requestId||report.operation!==operation||
+  report.sourceRepository!=='ansqhd5774-Choi/zgmini'||
+  report.sourceBranch!==sourceBranch||report.requestedSourceSha!==sourceSha||
+  report.controlSourceSha!==controllerSha||report.actualExecutionSha!==controllerSha||
+  report.seat!==seat||report.status!=='PASS'||report.firstFail!==null||
+  report.reused===true||report.protectedStateUnchanged!==true)
+  return unknown();
+ // The published view is intentionally only status/source SHA + Job ID. Any
+ // extra/source/inventory field is not a valid public projected receipt.
+ const keys=['schema','jobId','requestId','operation','seat','status','code',
+  'actualExecutionSha','reportTransfer'];
+ if(!publicReport||typeof publicReport!=='object'||Array.isArray(publicReport)||
+  JSON.stringify(Object.keys(publicReport).sort())!==JSON.stringify(keys.sort())||
+  publicReport.schema!=='ZGMINI_PC_RESULT_V1'||
+  publicReport.jobId!==jobId||
+  publicReport.requestId!==request.requestId||
+  publicReport.operation!==operation||publicReport.seat!==seat||
+  publicReport.status!==report.status||
+  publicReport.code!=='PUBLIC_RESULT_CODE_REDACTED'||
+  publicReport.actualExecutionSha!==controllerSha||
+  publicReport.reportTransfer?.status!=='SUMMARY_ONLY'||
+  publicReport.reportTransfer?.code!=='PUBLIC_REPOSITORY_REDACTED'||
+  Object.keys(publicReport.reportTransfer).length!==2)
+  return unknown();
+ return Object.freeze({status:'LOCAL_RESULT_MATCHED',
+  code:'POSTCHECK_PUBLIC_LEDGER_AND_SAFE_RECEIPT_VERIFIED',
+  postSourceVerified:true,actualExecutionSha:controllerSha});
+}
+
+// A missing Issue comment is not proof of an installation failure. Select
+// only the existing completed Public A execution and its fixed result path.
+// No request is submitted, no host state changes, and no PASS is granted here.
+export function readExistingPublicPostcheckReport(input,{readContent}={}){
+ try{
+  if(typeof readContent!=='function'||input?.issue?.user?.id!==327938088||
+     input.issue.pull_request!=null)return null;
+  const link=classifyMaintenancePostcheckLink(input);
+  if(link.state!=='UPLOAD_MISSING')return null;
+  const runs=input.runs.filter(r=>r.id===link.runId);
+  const jobs=input.jobs.filter(j=>j.id===link.jobId&&j.run_id===link.runId);
+  if(runs.length!==1||jobs.length!==1)return null;
+  const run=runs[0],job=jobs[0];
+  if(run.status!=='completed'||run.run_attempt!==1||
+     run.path!=='.github/workflows/pc-job.yml'||run.head_branch!=='main'||
+     run.repository?.id!==1442936296||run.head_repository?.id!==1442936296||
+     run.actor?.id!==327938088||run.actor?.login!=='ansqhd5774-Choi'||
+     job.status!=='completed'||job.name!=='public-approved-a'||
+     !Number.isSafeInteger(job.id)||job.id<1)return null;
+  const seat=Number(job.runner_name?.match(/^zgmini-pc-0([1-6])$/)?.[1]);
+  if(!Number.isSafeInteger(seat)||seat<1||seat>6)return null;
+  for(const name of ['Verify pinned installed Public A Controller before all host actions','Execute fixed host allowlist entry']){
+   const steps=job.steps?.filter(s=>s.name===name);
+   if(steps?.length!==1||steps[0].status!=='completed'||steps[0].conclusion!=='success')return null;
+  }
+  const rel='results/'+run.id+'-'+run.run_attempt+'-seat-'+seat+'.json';
+  const file=readContent(rel);
+  if(file?.type!=='file'||file.path!==rel||file.encoding!=='base64'||
+     !Number.isSafeInteger(file.size)||file.size<1||file.size>16384||
+     typeof file.content!=='string'||file.content.length>25000||
+     !/^[a-f0-9]{40}$/.test(file.sha??''))return null;
+  const encoded=file.content.replace(/\s/g,''),bytes=Buffer.from(encoded,'base64');
+  if(bytes.length!==file.size||bytes.toString('base64')!==encoded||
+     createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex')!==file.sha)return null;
+  const report=JSON.parse(bytes.toString('utf8'));
+  if(report?.schema!=='ZGMINI_PC_RESULT_V1'||report.requestId!==input.requestId+'-postcheck'||
+     report.jobId!=='run-'+run.id+'-'+run.run_attempt+'-seat-'+seat||
+     report.operation!==input.operation||report.seat!==seat||report.status!=='PASS'||
+     report.code!=='PUBLIC_RESULT_CODE_REDACTED')return null;
+  // Still requires the existing local full-ledger verifier and live B
+  // protection/Runner checks. Do not treat the Contents result as a bot comment.
+  return {report,runId:run.id,jobId:job.id};
+ }catch{return null;}
+}
+
+// Read-only GitHub workflow registration evidence for NO_RUN: a workflow may
+// be enabled yet its issues event has not registered an actual run. Do not
+// convert the registration state into postcheck PASS or a recovery claim.
+export function classifyMaintenancePostcheckWorkflowRegistration(workflow){
+ const base={schema:'ZGMINI_POSTCHECK_WORKFLOW_REGISTRATION_V1',
+  workflowState:'UNVERIFIED',code:'POSTCHECK_WORKFLOW_REGISTRATION_UNVERIFIED',
+  workflowId:null};
+ if(!workflow||typeof workflow!=='object'||Array.isArray(workflow)||
+   workflow.path!=='.github/workflows/pc-job.yml'||
+   workflow.name!=='ZGMINI PC Job'||
+   !Number.isSafeInteger(workflow.id)||workflow.id<1)
+  return base;
+ if(workflow.state==='active')return {...base,workflowState:'ACTIVE',
+  code:'POSTCHECK_WORKFLOW_ACTIVE_WITHOUT_RUN',workflowId:workflow.id};
+ if(['disabled_manually','disabled_inactivity'].includes(workflow.state))
+  return {...base,workflowState:'DISABLED',
+   code:'POSTCHECK_WORKFLOW_DISABLED',workflowId:workflow.id};
+ return base;
+}
+
+
+/**
+ * S6 same-host HA transition evidence only. Independent maintainer observers
+ * must authenticate each input from local owner/manifest/Runner/GitHub sources.
+ * An Issue body, a caller-supplied flag, or this PASS is NEVER execution
+ * authority. This function has no process, lease, workflow or file side effects.
+ *
+ * The current Controller-update maintainer stops a Supervisor tree while
+ * intake is disabled and controller-install is held. The Watchdog will NOT
+ * promote in that state. These phases deliberately distinguish its held stop
+ * from the separately authorized release and subsequent observed promotion.
+ */
+export function assessS6ControllerTransition({phase,baseline,observed,now=Date.now()}={}){
+ const out=(code,pass=false)=>Object.freeze({
+  schema:'ZGMINI_S6_TRANSITION_EVIDENCE_V1',
+  status:pass?'OBSERVED':'BLOCKED',code,
+  authorizesMutation:false,promotionApproved:false,failoverTested:false
+ });
+ const record=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
+ const sha40=x=>typeof x==='string'&&/^[a-f0-9]{40}$/.test(x);
+ const sha64=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x);
+ const pid=x=>Number.isSafeInteger(x)&&x>0;
+ const roles=['PRE_DRAIN','STOPPED_HELD','WATCHDOG_RELEASED','PROMOTED'];
+ if(!roles.includes(phase)||!record(baseline)||!record(observed)||
+    !/^pc-s6-[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(baseline.requestId??'')||
+    !sha40(baseline.controllerSha)||!sha64(baseline.approvalManifestSha256)||
+    !sha64(baseline.protectedSha256)||!pid(baseline.oldSupervisorPid)||
+    !/^[a-f0-9-]{36}$/.test(baseline.oldSupervisorNonce??'')||
+    !pid(baseline.watchdogPid)||!Array.isArray(baseline.standbyPids)||
+    baseline.standbyPids.length!==2||
+    !baseline.standbyPids.every(pid)||new Set([
+      baseline.oldSupervisorPid,baseline.watchdogPid,...baseline.standbyPids
+    ]).size!==4||!Number.isFinite(now))
+  return out('S6_BASELINE_INVALID');
+ // The independent operator and exact approval bytes MUST be independently
+ // attested by the caller. These flags alone do not constitute that evidence.
+ if(observed.independentOperatorAttested!==true||
+    observed.exactApprovalBytesAttested!==true)
+  return out('S6_OPERATOR_OR_APPROVAL_UNVERIFIED');
+ const at=Date.parse(observed.observedAtUtc??'');
+ if(!Number.isFinite(at)||now-at<0||now-at>=45000)
+  return out('S6_OBSERVATION_STALE_OR_UNKNOWN');
+ if(observed.requestId!==baseline.requestId||
+    observed.controllerSha!==baseline.controllerSha||
+    observed.protectedSha256!==baseline.protectedSha256||
+    observed.watchdogPid!==baseline.watchdogPid||
+    observed.oldSupervisorNonce!==baseline.oldSupervisorNonce||
+    observed.oldOwnerIdentityMatched!==true)
+  return out('S6_IDENTITY_OR_PROTECTION_CHANGED');
+ // A promoted Controller may legitimately accept fresh unrelated work.
+ // The pre-drain/release boundaries require idle; post-promotion requires
+ // its *old* request ledger preserved, not a global six-seat idle condition.
+ if(phase!=='PROMOTED'&&
+    (observed.relatedLeasesAbsent!==true||observed.pendingWorkCount!==0))
+  return out('S6_RELATED_WORK_OR_LEASE_UNVERIFIED');
+ const seatsOk=(requireIdle=true)=>Array.isArray(observed.runnerSeats)&&
+  observed.runnerSeats.length===6&&
+  observed.runnerSeats.every((row,i)=>record(row)&&
+   row.seat===i+1&&row.name==='zgmini-pc-0'+(i+1)&&
+   row.status==='online'&&(requireIdle?row.busy===false:typeof row.busy==='boolean'));
+ if(phase==='PRE_DRAIN'){
+  if(observed.workflowState!=='active'||observed.maintenanceLeaseHeld!==false||
+     observed.watchdogPaused!==false||observed.controllerDraining!==false)
+   return out('S6_PRE_DRAIN_CONTROL_NOT_OPEN');
+  if(observed.oldSupervisorAlive!==true||
+     observed.activeSupervisorPid!==baseline.oldSupervisorPid||
+     observed.heartbeatFresh!==true||
+     observed.standbyReadyCount!==2||observed.standbyOwnersUnique!==true)
+   return out('S6_PRE_DRAIN_RUNTIME_UNVERIFIED');
+  if(!seatsOk())return out('S6_SIX_RUNNERS_NOT_IDLE_VERIFIED');
+  return out('S6_PRE_DRAIN_OBSERVED_NO_EFFECT',true);
+ }
+ if(phase==='STOPPED_HELD'||phase==='WATCHDOG_RELEASED'){
+  if(observed.oldSupervisorAlive!==false||
+     observed.oldSixChildrenStopped!==true||
+     observed.runnerExecutableProof!=='NO_CONTROLLER_RUNNER_PROCESS')
+   return out('S6_OLD_TREE_OR_WMI_NOT_CLEARED');
+  if(phase==='STOPPED_HELD'){
+   if(observed.maintenanceLeaseHeld!==true||
+      observed.workflowState!=='disabled_manually'||
+      observed.watchdogPaused!==true)
+    return out('S6_HELD_STOP_BOUNDARY_NOT_ATTESTED');
+   // Holding the install lease legitimately blocks the Watchdog. This
+   // observation does not permit promotion or release of someone else's lock.
+   return out('S6_STOPPED_HELD_WATCHDOG_PAUSED',true);
+  }
+  if(observed.maintenanceLeaseHeld!==false||
+     observed.workflowState!=='active'||observed.watchdogPaused!==false||
+     observed.controllerDraining!==false)
+   return out('S6_WATCHDOG_RELEASE_BOUNDARY_NOT_CLEAR');
+  return out('S6_WATCHDOG_RECOVERY_ELIGIBILITY_OBSERVED',true);
+ }
+ if(observed.maintenanceLeaseHeld!==false||
+    observed.workflowState!=='active'||observed.watchdogPaused!==false||
+    observed.controllerDraining!==false)
+  return out('S6_PROMOTED_CONTROL_NOT_OPEN');
+ if(!pid(observed.activeSupervisorPid)||
+    !baseline.standbyPids.includes(observed.activeSupervisorPid)||
+    observed.oldSupervisorAlive!==false||
+    !/^[a-f0-9-]{36}$/.test(observed.newOwnerNonce??'')||
+    observed.newOwnerNonce===baseline.oldSupervisorNonce||
+    observed.heartbeatFresh!==true||
+    observed.activeOwnerNonceChanged!==true||
+    observed.watchdogStatusHealthy!==true||
+    !Number.isSafeInteger(observed.standbyReadyCount)||
+    observed.standbyReadyCount<1||observed.standbyReadyCount>2||
+    observed.previousOwnerFenced!==true||
+    observed.existingRequestLedgerPreserved!==true)
+  return out('S6_PROMOTION_OR_LEDGER_UNVERIFIED');
+ if(!seatsOk(false))return out('S6_PROMOTED_SIX_RUNNERS_NOT_VERIFIED');
+ return out('S6_PROMOTION_READBACK_OBSERVED_NOT_PROVEN',true);
+}
+
+
+// An S6 fault injection is a new B operational effect, not a Controller
+// install and not a re-use of the Watchdog Guardian one-PID approval.
+// No Issue/CI/workflow can activate this without independently pinned,
+// exact current operating-PC evidence and a distinct reviewed B manifest.
+export const S6_ONCE_ISSUE_TITLE='pc-controller-s6-once';
+export const S6_ONCE_OPERATION='controller-s6-failover-once';
+export const S6_ONCE_MANIFEST_SCHEMA='ZGMINI_PC_S6_ONCE_B_APPROVAL_V1';
+const S6_ONCE_SCOPE='EXACT_ONE_SUPERVISOR_TREE_STOP_WITH_WATCHDOG_AUTO_PROMOTION';
+const S6_EFFECT=Object.freeze({
+ mode:'SINGLE_S6_FAILOVER',
+ stop:'OLD_OWNED_SUPERVISOR_TREE_ONLY',
+ promotion:'EXISTING_WATCHDOG_ONE_READY_STANDBY',
+ independentMaintainer:true,
+ noArbitraryCommands:true,
+ noAutomaticRetry:true,
+ noForcedRollback:true,
+ preserveWorkersAndLedger:true,
+ preserveProtectedSourceAndDb:true,
+ postcheck:'EXISTING_A_JOB_WITH_READBACK'
+});
+const s6Record=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
+const s6Exact=(value,keys)=>s6Record(value)&&
+ Object.keys(value).sort().join(',')===[...keys].sort().join(',');
+const s6Sha40=x=>typeof x==='string'&&/^[a-f0-9]{40}$/.test(x);
+const s6Sha256=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x);
+const s6Pid=x=>Number.isSafeInteger(x)&&x>0;
+const s6Uuid=x=>typeof x==='string'&&
+ /^pc-s6-[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(x);
+
+/** Owner-only request admission; CI bots and unknown operations are excluded. */
+export function validateS6OnceIssueEnvelope(request,{
+ actor=null,allowedActors=[CONTROL_ACTOR],
+ controlRepository=CONTROL_REPOSITORY
+}={}){
+ if(controlRepository!==CONTROL_REPOSITORY||
+    actor!==CONTROL_ACTOR||!Array.isArray(allowedActors)||
+    !allowedActors.includes(CONTROL_ACTOR))
+  throw Error('S6_ONCE_ACTOR_OR_REPOSITORY_DENIED');
+ requireKeys(request,ISSUE_KEYS,'S6_ONCE_ISSUE_FIELDS_INVALID');
+ if(request.schema!==MAINTENANCE_ISSUE_SCHEMA||
+    request.controlRepository!==CONTROL_REPOSITORY||
+    request.operation!==S6_ONCE_OPERATION||
+    !s6Uuid(request.requestId))
+  throw Error('S6_ONCE_ISSUE_CONTRACT_DENIED');
+ requireString(request.chatId,CHAT_ID,'S6_ONCE_CHAT_ID_INVALID');
+ requireSha(request.targetControllerSha,'S6_ONCE_TARGET_SHA_INVALID');
+ requireDigest(request.approvalManifestSha256,'S6_ONCE_APPROVAL_PIN_INVALID');
+ return Object.freeze({...request});
+}
+
+/**
+ * Pure S6 approval gate. 'live' is independently observed by the installed
+ * maintainer, NEVER parsed from Issue/approval JSON. Even a PASS only admits
+ * a candidate; it cannot release a lease, stop a process, or grant B approval.
+ * Exact approved manifest bytes must be a separately reviewed main file,
+ * pinned by the original Issue SHA-256 and matched again under owned CAS.
+ */
+export function validateS6OnceBManifest(request,bytes,{
+ actor=null,allowedActors=[CONTROL_ACTOR],controlRepository=CONTROL_REPOSITORY,
+ live=null
+}={}){
+ const issue=validateS6OnceIssueEnvelope(request,{actor,allowedActors,controlRepository});
+ if(!(Buffer.isBuffer(bytes)||typeof bytes==='string')||
+    Buffer.byteLength(bytes)<1||Buffer.byteLength(bytes)>32768)
+  throw Error('S6_ONCE_MANIFEST_BYTES_INVALID');
+ if(createHash('sha256').update(bytes).digest('hex')!==issue.approvalManifestSha256)
+  throw Error('S6_ONCE_MANIFEST_BYTES_DRIFT');
+ let approved;try{approved=JSON.parse(Buffer.from(bytes).toString('utf8'));}
+ catch{throw Error('S6_ONCE_MANIFEST_JSON_INVALID');}
+ const keys=['schema','operation','requestId','installedControllerSha',
+  'installedMaintainerSha','watchdogSourceSha256','protectedSha256',
+  'ownerSha256','watchdogPid','standbyPids','approval','effect'];
+ if(!s6Exact(approved,keys)||approved.schema!==S6_ONCE_MANIFEST_SCHEMA||
+    approved.operation!==S6_ONCE_OPERATION||approved.requestId!==issue.requestId||
+    approved.installedControllerSha!==issue.targetControllerSha||
+    !s6Sha40(approved.installedControllerSha)||
+    !s6Sha40(approved.installedMaintainerSha)||
+    !s6Sha256(approved.watchdogSourceSha256)||
+    !s6Sha256(approved.protectedSha256)||
+    !s6Sha256(approved.ownerSha256)||
+    !s6Pid(approved.watchdogPid)||!Array.isArray(approved.standbyPids)||
+    approved.standbyPids.length!==2||
+    !approved.standbyPids.every(s6Pid)||
+    new Set([approved.watchdogPid,...approved.standbyPids]).size!==3)
+  throw Error('S6_ONCE_MANIFEST_PREIMAGE_INVALID');
+ const approval=approved.approval;
+ if(!s6Exact(approval,['approved','grade','ref','scope'])||
+    approval.approved!==true||approval.grade!=='B'||approval.scope!==S6_ONCE_SCOPE||
+    !/^https:\/\/github\.com\/ansqhd5774-Choi\/zgmini-pc-control\/pull\/[1-9]\d*$/.test(approval.ref??''))
+  throw Error('S6_ONCE_NEW_B_APPROVAL_REQUIRED');
+ if(!s6Exact(approved.effect,Object.keys(S6_EFFECT))||
+    Object.entries(S6_EFFECT).some(([key,value])=>approved.effect[key]!==value))
+  throw Error('S6_ONCE_EFFECT_SCOPE_DENIED');
+ // Current independent-source, Watchdog, owner, protected bytes and precise
+ // standby identities are re-read on the operating PC (and again under lease).
+ if(!s6Record(live)||live.installedControllerSha!==approved.installedControllerSha||
+    live.installedMaintainerSha!==approved.installedMaintainerSha||
+    live.watchdogSourceSha256!==approved.watchdogSourceSha256||
+    live.protectedSha256!==approved.protectedSha256||
+    live.ownerSha256!==approved.ownerSha256||
+    live.watchdogPid!==approved.watchdogPid||
+    !Array.isArray(live.standbyPids)||
+    live.standbyPids.length!==2||
+    live.standbyPids.some((pid,i)=>pid!==approved.standbyPids[i]))
+  throw Error('S6_ONCE_LIVE_CAS_UNVERIFIED');
+ return Object.freeze({request:issue,manifest:Object.freeze(approved),
+  authorization:false,operationalEffectExecuted:false});
+}
+
+// Dedicated Watchdog refresh envelope. This validates data only; the existing
+// Receiver must authenticate the actual REST Issue and the installer separately
+// verifies installed bytes, source provenance and the exact effect.
+export const WATCHDOG_REFRESH_ISSUE_TITLE='pc-watchdog-current-refresh';
+export function validateWatchdogRefreshRequest(issue,manifestBytes){
+ const deny=()=>{throw Error('WATCHDOG_REFRESH_REQUEST_BINDING_INVALID');};
+ if(issue?.title!==WATCHDOG_REFRESH_ISSUE_TITLE||issue.state!=='open'||
+    !Number.isSafeInteger(issue.number)||issue.number<1||issue.pull_request!=null||
+    issue.user?.id!==327938088||issue.user?.login!=='ansqhd5774-Choi'||
+    !Array.isArray(issue.labels)||!['pc-maintenance','pc-independent'].every(
+      name=>issue.labels.some(x=>x?.name===name))||
+    typeof issue.body!=='string'||Buffer.byteLength(issue.body)>2048||
+    !Buffer.isBuffer(manifestBytes)||manifestBytes.length<1||manifestBytes.length>131072)deny();
+ let request,manifest;
+ try{request=JSON.parse(issue.body);manifest=JSON.parse(manifestBytes.toString('utf8'));}catch{deny();}
+ const keys=['schema','operation','requestId','sourceSha','runnerName','manifestSha256'];
+ if(!request||Array.isArray(request)||typeof request!=='object'||
+    Object.keys(request).length!==keys.length||!keys.every(k=>Object.hasOwn(request,k))||
+    request.schema!=='ZGMINI_INDEPENDENT_CAS_REMOTE_REFRESH_V1'||
+    request.operation!=='current-bundle-refresh'||
+    !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(request.requestId??'')||
+    !/^[a-f0-9]{40}$/.test(request.sourceSha??'')||
+    !/^zgmini-pc-0[1-6]$/.test(request.runnerName??'')||
+    !/^[a-f0-9]{64}$/.test(request.manifestSha256??'')||
+    createHash('sha256').update(manifestBytes).digest('hex')!==request.manifestSha256||
+    manifest?.schema!=='ZGMINI_INDEPENDENT_CAS_INSTALL_V1'||
+    manifest.mode!=='REFRESH_19_TO_19_CAS'||
+    manifest.scope!=='OPERATOR_WATCHDOG_ABC_WITH_ONE_GUARDIAN_ROTATION'||
+    manifest.requestId!==request.requestId||manifest.sourceSha!==request.sourceSha||
+    manifest.expectedRunnerName!==request.runnerName)deny();
+ return Object.freeze({requestId:request.requestId,sourceSha:request.sourceSha,
+    runnerName:request.runnerName,manifestSha256:request.manifestSha256,
+    manifestPath:'approvals/independent-cas-activations/'+request.requestId+'.json',
+    // Project only after validating the raw manifest digest and exact envelope.
+    // The installer deliberately accepts five fields, not the Receiver's six.
+    installerRequest:Object.freeze({
+      schema:request.schema,operation:request.operation,requestId:request.requestId,
+      sourceSha:request.sourceSha,runnerName:request.runnerName}),
+    executionAuthorized:false});
+}

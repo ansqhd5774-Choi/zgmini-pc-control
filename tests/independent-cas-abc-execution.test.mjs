@@ -1,0 +1,189 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import fs from 'node:fs';import os from 'node:os';import path from 'node:path';import {createHash} from 'node:crypto';
+import {independentControllerPolicy,independentControllerEnabled,independentExecutionRoute,executeIndependentJob,pollIndependentController,independentRuntimeManifestPinSchema,validIndependentRuntimeManifestPins,verifyIndependentRuntimeManifest} from '../tools/independent-cas-watchdog-runtime.mjs';
+import {independentCasFiles} from '../tools/independent-cas-bundle-verifier.mjs';
+const sha=x=>createHash('sha256').update(x).digest('hex');
+const owner={id:327938088,login:'ansqhd5774-Choi'};
+const externalPins=()=>({schema:independentRuntimeManifestPinSchema,
+ controller:{schema:'ZGMINI_PC_HOST_V1',sourceSha:'1'.repeat(40),sha256:'2'.repeat(64)},
+ maintenance:{schema:'ZGMINI_PC_MAINTENANCE_INSTALL_V1',sourceSha:'3'.repeat(40),sha256:'4'.repeat(64)}});
+function fixture(t,{title='pc-independent-job'}={}){
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'independent-abc-'));t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+ const controlRoot=path.join(root,'control'),receipts=path.join(root,'receipts');fs.mkdirSync(receipts);
+ const files=independentCasFiles.map(rel=>{const file=path.join(controlRoot,rel),bytes=Buffer.from('fixture:'+rel);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,bytes);return {path:rel,sha256:sha(bytes)};});
+ const bundleManifest={schema:'ZGMINI_INDEPENDENT_CAS_BUNDLE_V1',files};
+ const installed={scope:'RUNNER_RECOVERY_AND_MAINTENANCE_HANDOFF_V1',sha256:'a'.repeat(64),startupSha256:'b'.repeat(64),priorStartupSha256:'c'.repeat(64),approvedTargetSourceSha:'d'.repeat(40),standby:{mode:'ACTIVE_1_STANDBY_2',approved:true},independentCasPolicy:{schema:'ZGMINI_INDEPENDENT_CAS_WATCHDOG_POLICY_V1',scope:'INDEPENDENT_CAS_READONLY_V1',enabled:true,repository:'ansqhd5774-Choi/zgmini-pc-control',repositoryId:1442936296,ownerId:327938088,bundleManifest,bundleManifestSha256:sha(JSON.stringify(bundleManifest)),receiptPathAclSha256:'f'.repeat(64)},independentControllerPolicy,externalRuntimeManifestPins:externalPins()};
+ const issue={number:900,title,state:'open',user:owner,body:'{}',labels:[{name:'pc-independent'},{name:'pc-maintenance'}]};
+ const comments=[];let effects=0,failDelivery=false;
+ const opts={installed,platform:'win32',env:{},controlRoot,getReceiptDirectory:()=>receipts,
+  executeAPort:async()=>{effects++;return {status:'PASS',code:'FIXTURE_READ'};},
+  executeBPort:async()=>{effects++;return {status:'PASS',code:'FIXTURE_WRITE'};},
+  run:(_bin,args)=>{
+   if(args.includes('user'))return JSON.stringify(owner);
+   if(args.includes('repos/ansqhd5774-Choi/zgmini-pc-control'))return JSON.stringify({id:1442936296,full_name:'ansqhd5774-Choi/zgmini-pc-control',owner,private:false});
+   if(args.includes('--method')){if(failDelivery)throw Error('fixture delivery failure');const body=args.find(x=>x.startsWith('body=')).slice(5);const c={user:owner,body};comments.push(c);return JSON.stringify(c);}
+   if(args.some(x=>x.includes('/comments?')))return JSON.stringify([comments]);
+   if(args.some(x=>x.includes('?state=open')))return JSON.stringify([[issue]]);
+   return JSON.stringify(issue);
+  }};
+ return {opts,issue,comments,receipts,get effects(){return effects;},set failDelivery(v){failDelivery=v;}};
+}
+test('capabilities enable A, B and C without widening legacy CAS observation',()=>{
+ assert.equal(independentControllerEnabled({independentControllerPolicy}),true);
+ assert.equal(independentControllerEnabled({}),undefined);
+ for(const grade of ['A','B','C'])assert.ok(independentControllerPolicy.grades.includes(grade));
+ assert.equal(independentControllerPolicy.arbitraryCommands,false);
+ assert.equal(independentControllerEnabled({independentControllerPolicy:{...independentControllerPolicy,arbitraryCommands:true}}),false);
+});
+for(const [title,grade]of [['pc-independent-job','A'],['pc-controller-update','B'],['pc-source-bundle-register','B'],['pc-controller-s6-once','C']]){
+ test(grade+' registered route executes once and reuses its durable outcome: '+title,async t=>{
+  const f=fixture(t,{title});assert.equal(independentExecutionRoute(f.issue),grade);
+  const first=await pollIndependentController(f.opts);assert.equal(first.status,'PASS');assert.equal(first.grade,grade);
+  assert.equal(f.effects,1);assert.equal(f.comments.length,1);assert.match(f.comments[0].body,/INDEPENDENT_WATCHDOG/);
+  await pollIndependentController(f.opts);assert.equal(f.effects,1);assert.equal(f.comments.length,1);
+  f.issue.body='{"changed":true}';assert.equal((await pollIndependentController(f.opts)).code,'REQUEST_CHANGED_AFTER_CLAIM');assert.equal(f.effects,1);
+ });
+}
+test('a non-Owner request is ignored before any claim or effect',async t=>{
+ const f=fixture(t);f.issue.user={id:2,login:'other'};assert.equal((await pollIndependentController(f.opts)).status,'IDLE');assert.equal(f.effects,0);assert.deepEqual(fs.readdirSync(f.receipts),[]);
+});
+test('unattested bundle blocks before loading an executor',async t=>{
+ const f=fixture(t);fs.writeFileSync(path.join(f.opts.controlRoot,independentCasFiles[0]),'drift');assert.equal((await pollIndependentController(f.opts)).code,'INDEPENDENT_CAS_BUNDLE_UNVERIFIED');assert.equal(f.effects,0);
+});
+test('effect error persists UNKNOWN and never grants a replay',async t=>{
+ const f=fixture(t);let calls=0;f.opts.executeAPort=async()=>{calls++;throw Error('SECRET RAW ERROR');};
+ assert.equal((await pollIndependentController(f.opts)).status,'UNKNOWN');await pollIndependentController(f.opts);assert.equal(calls,1);assert.doesNotMatch(f.comments[0].body,/SECRET/);
+});
+test('failed result delivery resumes from receipt without executing again',async t=>{
+ const f=fixture(t);f.failDelivery=true;await pollIndependentController(f.opts);assert.equal(f.effects,1);assert.equal(f.comments.length,0);
+ f.failDelivery=false;await pollIndependentController(f.opts);assert.equal(f.effects,1);assert.equal(f.comments.length,1);
+});
+test('external system handoff retains its existing independent transaction and claim',async()=>{
+ let calls=0;const r=await executeIndependentJob({title:'pc-maintenance-handoff'},{executeB:()=>{calls++;}});assert.equal(r.grade,'C');assert.equal(r.status,'QUEUED');assert.equal(calls,0);
+});
+test('unsupported instructions never become arbitrary commands',async()=>{
+ assert.equal(independentExecutionRoute({title:'powershell command'}),null);
+ assert.equal((await executeIndependentJob({title:'powershell command'})).code,'UNREGISTERED_OPERATION');
+});
+test('Controller engine report envelopes are normalized without losing the actual outcome',async()=>{
+ const r=await executeIndependentJob({title:'pc-independent-job'},{executeA:async()=>({report:{status:'FAIL',code:'ACTUAL_ENGINE_FAILURE'},file:'private local evidence'})});
+ assert.equal(r.status,'FAIL');assert.equal(r.code,'ACTUAL_ENGINE_FAILURE');assert.equal(Object.hasOwn(r,'file'),false);
+});
+test('known pre-effect queue resumes the same request; a terminal effect is not repeated',async t=>{
+ const f=fixture(t);let calls=0;f.opts.executeAPort=async()=>++calls===1?{status:'QUEUED',code:'ALL_EXECUTION_SLOTS_BUSY'}:{status:'PASS',code:'FIXTURE_READ'};
+ assert.equal((await pollIndependentController(f.opts)).status,'QUEUED');assert.equal((await pollIndependentController(f.opts)).status,'PASS');await pollIndependentController(f.opts);assert.equal(calls,2);
+});
+
+test('legacy published blocked receipt gains diagnostic without replay',async t=>{
+ const f=fixture(t);f.opts.executeAPort=async()=>{throw Error('must not execute');};
+ const file=path.join(f.receipts,'independent-job-900.json');
+ fs.writeFileSync(file,JSON.stringify({schema:'ZGMINI_INDEPENDENT_JOB_RECEIPT_V1',issueNumber:900,grade:'A',bodyDigest:sha(f.issue.body),status:'BLOCKED',code:'CONTROLLER_TRANSITION_ACTIVE',reportPublished:true}));
+ await pollIndependentController(f.opts);
+ assert.equal(f.effects,0);assert.equal(f.comments.length,1);
+ assert.match(f.comments[0].body,/code=CONTROLLER_TRANSITION_ACTIVE/);
+ assert.equal(JSON.parse(fs.readFileSync(file)).diagnosticPublished,true);
+ await pollIndependentController(f.opts);assert.equal(f.comments.length,1);
+});
+test('unknown diagnostic code is redacted even if uppercase',async t=>{
+ const f=fixture(t);f.opts.executeAPort=async()=>({status:'BLOCKED',code:'SECRET_PRIVATE_VALUE'});
+ await pollIndependentController(f.opts);
+ assert.match(f.comments[0].body,/code=RESULT_REDACTED/);
+ assert.doesNotMatch(f.comments[0].body,/SECRET_PRIVATE_VALUE/);
+});
+
+test('external runtime manifest pins require exact schema, identities and both independent digests',()=>{
+ const pins=externalPins();assert.equal(validIndependentRuntimeManifestPins(pins),true);
+ for(const mutate of [x=>delete x.controller,x=>x.maintenance.sha256='z'.repeat(64),
+  x=>x.controller.schema='OTHER',x=>x.extra=true,x=>x.controller.sourceSha='short']){
+  const bad=structuredClone(pins);mutate(bad);assert.equal(validIndependentRuntimeManifestPins(bad),false);
+ }
+});
+test('external runtime roots are admitted only when exact manifest bytes and source identities match pins',t=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'external-runtime-pins-'));t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+ const controllerRoot=path.join(root,'controller'),maintenanceRoot=path.join(root,'maintenance');
+ fs.mkdirSync(controllerRoot);fs.mkdirSync(maintenanceRoot);
+ const controllerBytes=Buffer.from(JSON.stringify({schema:'ZGMINI_PC_HOST_V1',controllerSourceSha:'1'.repeat(40),controllerFiles:{}}));
+ const maintenanceBytes=Buffer.from(JSON.stringify({schema:'ZGMINI_PC_MAINTENANCE_INSTALL_V1',sourceSha:'3'.repeat(40),files:{}}));
+ fs.writeFileSync(path.join(controllerRoot,'host.json'),controllerBytes);
+ fs.writeFileSync(path.join(maintenanceRoot,'MAINTENANCE_INSTALL.json'),maintenanceBytes);
+ const installed={externalRuntimeManifestPins:{schema:independentRuntimeManifestPinSchema,
+  controller:{schema:'ZGMINI_PC_HOST_V1',sourceSha:'1'.repeat(40),sha256:sha(controllerBytes)},
+  maintenance:{schema:'ZGMINI_PC_MAINTENANCE_INSTALL_V1',sourceSha:'3'.repeat(40),sha256:sha(maintenanceBytes)}}};
+ assert.deepEqual(verifyIndependentRuntimeManifest({installed,kind:'controller',root:controllerRoot}).bytes,controllerBytes);
+ assert.deepEqual(verifyIndependentRuntimeManifest({installed,kind:'maintenance',root:maintenanceRoot}).bytes,maintenanceBytes);
+ fs.appendFileSync(path.join(controllerRoot,'host.json'),' ');
+ assert.throws(()=>verifyIndependentRuntimeManifest({installed,kind:'controller',root:controllerRoot}),/INDEPENDENT_RUNTIME_MANIFEST_DIGEST_MISMATCH/);
+ fs.unlinkSync(path.join(maintenanceRoot,'MAINTENANCE_INSTALL.json'));
+ assert.throws(()=>verifyIndependentRuntimeManifest({installed,kind:'maintenance',root:maintenanceRoot}));
+});
+test('missing external runtime pins block independent execution before an issue claim',async t=>{
+ const f=fixture(t);delete f.opts.installed.externalRuntimeManifestPins;
+ const result=await pollIndependentController(f.opts);
+ assert.equal(result.code,'INDEPENDENT_RUNTIME_MANIFEST_PINS_INVALID');
+ assert.equal(f.effects,0);assert.deepEqual(fs.readdirSync(f.receipts),[]);
+});
+
+test('both external execution routes recheck pinned manifests and runtime bytes immediately before dynamic import',()=>{
+ const source=fs.readFileSync(new URL('../tools/independent-cas-watchdog-runtime.mjs',import.meta.url),'utf8');
+ const aImport=source.indexOf("await import(pathToFileURL(path.join(control,'controller/engine.mjs')).href)");
+ const bImport=source.indexOf("const {createMaintenanceAgent}=await import(pathToFileURL(path.join(maintenance,'tools/maintenance-agent.mjs')).href)");
+ assert.ok(aImport>0&&bImport>0);
+ assert.ok(source.lastIndexOf("verifyInstalledExecutionFiles(control,host.controllerFiles",aImport)>=0&&source.lastIndexOf("verifyInstalledExecutionFiles(control,host.controllerFiles",aImport)<aImport);
+ assert.ok(source.lastIndexOf("verifyIndependentRuntimeManifest({installed,kind:'controller',root:control})",aImport)>=0&&source.lastIndexOf("verifyIndependentRuntimeManifest({installed,kind:'controller',root:control})",aImport)<aImport);
+ assert.ok(source.lastIndexOf("verifyInstalledExecutionFiles(maintenance,manifest.files",bImport)>=0&&source.lastIndexOf("verifyInstalledExecutionFiles(maintenance,manifest.files",bImport)<bImport);
+ assert.ok(source.lastIndexOf("verifyIndependentRuntimeManifest({installed,kind:'maintenance',root:maintenance})",bImport)>=0&&source.lastIndexOf("verifyIndependentRuntimeManifest({installed,kind:'maintenance',root:maintenance})",bImport)<bImport);
+ assert.ok(source.indexOf("if(!seat)return {status:'QUEUED',code:'ALL_EXECUTION_SLOTS_BUSY'};")<aImport);
+});
+
+test('validated successful A engine identity is retained in receipt without publishing raw result',async t=>{
+ const f=fixture(t);const source='a'.repeat(40);
+ f.opts.executeAPort=async()=>({report:{schema:'ZGMINI_PC_RESULT_V1',status:'PASS',code:'FIXTURE_READ',actualExecutionSha:source,privateDetail:'PRIVATE_FIXTURE'}});
+ const result=await pollIndependentController(f.opts);
+ assert.equal(result.actualExecutionSha,source);
+ const receipt=JSON.parse(fs.readFileSync(path.join(f.receipts,'independent-job-900.json'),'utf8'));
+ assert.equal(receipt.actualExecutionSha,source);
+ assert.ok(!JSON.stringify(receipt).includes('PRIVATE_FIXTURE'));
+ assert.ok(!f.comments[0].body.includes('PRIVATE_FIXTURE'));
+ assert.ok(f.comments[0].body.includes('; actualExecutionSha='+source));
+});
+test('invalid or unsuccessful execution identities are omitted',async()=>{
+ for(const [status,actualExecutionSha] of [['PASS','invalid'],['FAIL','a'.repeat(40)]]){
+  const result=await executeIndependentJob({title:'pc-independent-job'},{executeA:async()=>({report:{schema:'ZGMINI_PC_RESULT_V1',status,actualExecutionSha}})});
+  assert.equal(Object.hasOwn(result,'actualExecutionSha'),false);
+ }
+});
+
+test('public receipt omits invalid identities and non-A results',async t=>{
+ for(const [title,status,actualExecutionSha] of [['pc-independent-job','PASS','invalid'],['pc-independent-job','FAIL','a'.repeat(40)],['pc-controller-update','PASS','a'.repeat(40)]]){
+  const f=fixture(t,{title});const port=async()=>({report:{schema:'ZGMINI_PC_RESULT_V1',status,code:'FIXTURE_READ',actualExecutionSha}});
+  f.opts.executeAPort=port;f.opts.executeBPort=port;
+  await pollIndependentController(f.opts);
+  assert.equal(f.comments.length,1);
+  assert.ok(!f.comments[0].body.includes('actualExecutionSha='));
+ }
+});
+
+
+test('fixed operating audit result codes are public while raw details stay private',async t=>{
+ for(const [status,code] of [['PASS','OPERATING_AUDIT_READONLY_VERIFIED'],['STATE_UNKNOWN','OPERATING_AUDIT_EVIDENCE_INCOMPLETE'],['PASS','RUNNER_COMMAND_EXECUTED']]){
+  const f=fixture(t);
+  f.opts.executeAPort=async()=>({status,code,privateDetail:'PRIVATE_AUDIT_FIXTURE'});
+  await pollIndependentController(f.opts);
+  assert.ok(f.comments[0].body.includes('code='+code));
+  assert.ok(!f.comments[0].body.includes('PRIVATE_AUDIT_FIXTURE'));
+  const file=path.join(f.receipts,'independent-job-900.json');
+  assert.equal(JSON.parse(fs.readFileSync(file)).publishedAuditCode,code);
+  await pollIndependentController(f.opts);assert.equal(f.comments.length,1);
+ }
+});
+test('previously redacted operating audit receipt republishes once without reexecution',async t=>{
+ const f=fixture(t);const code='OPERATING_AUDIT_READONLY_VERIFIED';
+ f.opts.executeAPort=async()=>{throw Error('must not execute');};
+ const file=path.join(f.receipts,'independent-job-900.json');
+ fs.writeFileSync(file,JSON.stringify({schema:'ZGMINI_INDEPENDENT_JOB_RECEIPT_V1',issueNumber:900,grade:'A',bodyDigest:sha(f.issue.body),status:'PASS',code,reportPublished:true,diagnosticPublished:true}));
+ f.comments.push({user:owner,body:'<!-- zgmini-independent-job:900 -->\nIndependent Controller A — PASS\n\nexecutionRoute=INDEPENDENT_WATCHDOG; issue=900; code=RESULT_REDACTED'});
+ await pollIndependentController(f.opts);
+ assert.equal(f.comments.length,2);assert.ok(f.comments[1].body.includes('code='+code));
+ assert.equal(JSON.parse(fs.readFileSync(file)).publishedAuditCode,code);
+ await pollIndependentController(f.opts);assert.equal(f.comments.length,2);assert.equal(f.effects,0);
+});

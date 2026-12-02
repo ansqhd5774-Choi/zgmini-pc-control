@@ -1,0 +1,49 @@
+name: Public Source CI Windows Migration Tests
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/cnn-sidecar-b-public-source-ci.yml'
+      - '.github/workflows/w04-r6-dol-public-source-ci.yml'
+      - '.github/workflows/w05-publication-public-source-ci.yml'
+      - '.github/workflows/w06-task-create-b-public-source-ci.yml'
+      - 'tests/public-source-ci-pair-parity.test.mjs'
+      - '.github/workflows/pc-host-inventory-public-source-ci.yml'
+      - '.github/workflows/pc-process-inventory-public-source-ci.yml'
+      - 'tests/pc-host-inventory-public-source-ci.test.mjs'
+      - 'tests/pc-process-inventory-public-source-ci.test.mjs'
+      - '.github/workflows/automation-status-readonly-source-tests.yml'
+      - '.github/workflows/controller-d05-source-readonly-tests.yml'
+      - '.github/workflows/core092-writer-b-source-ci.yml'
+      - 'tests/public-source-ci-windows-migration.test.mjs'
+      - '.github/workflows/public-source-ci-windows-migration-tests.yml'
+permissions:
+  contents: read
+concurrency:
+  group: public-source-ci-windows-migration-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  workflow-boundaries:
+    if: >-
+      github.repository == 'ansqhd5774-Choi/zgmini-pc-control' &&
+      github.event.repository.id == 1442936296 &&
+      github.event.repository.owner.id == 327938088 &&
+      github.event.repository.private == false &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.head.repo.id == 1442936296 &&
+      github.event.pull_request.base.ref == 'main' &&
+      github.event.pull_request.user.login == 'ansqhd5774-Choi' &&
+      github.event.pull_request.user.id == 327938088 &&
+      github.actor == 'ansqhd5774-Choi'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - name: Verify Windows source CI uses GitHub-hosted Windows runners
+        run: node --test tests/public-source-ci-windows-migration.test.mjs tests/pc-host-inventory-public-source-ci.test.mjs tests/pc-process-inventory-public-source-ci.test.mjs tests/public-source-ci-pair-parity.test.mjs

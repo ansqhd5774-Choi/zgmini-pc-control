@@ -6,14 +6,22 @@ on:
 permissions:
   contents: read
   issues: write
-concurrency:
-  group: zgmini-inflation19-private-inventory
-  cancel-in-progress: false
 jobs:
   inflation19:
+    # Reserve the existing single lane only for admitted read-only requests.
+    concurrency:
+      group: zgmini-inflation19-private-inventory
+      cancel-in-progress: false
     if: >-
       github.repository == 'ansqhd5774-Choi/zgmini-pc-control' &&
-      github.event.repository.private == true &&
+      (github.event.repository.private == true ||
+      (github.event.repository.private == false &&
+       github.event.repository.id == 1442936296 &&
+       github.event.repository.owner.id == 327938088 &&
+       github.actor_id == 327938088 &&
+       github.event.sender.id == 327938088 &&
+       github.event.issue.user.id == 327938088 &&
+       github.ref == 'refs/heads/main')) &&
       github.actor == 'ansqhd5774-Choi' &&
       github.event.issue.user.login == 'ansqhd5774-Choi' &&
       github.event.issue.title == 'pc-inflation-19-inventory-readonly-once'
@@ -28,7 +36,7 @@ jobs:
         shell: cmd
     steps:
       - name: Checkout event-immutable approved private reader
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: ansqhd5774-Choi/zgmini-pc-control
           ref: ${{ github.sha }}

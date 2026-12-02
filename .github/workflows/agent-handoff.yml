@@ -1,0 +1,231 @@
+name: ZGMINI Agent Handoff Intake
+on:
+  issues:
+    types: [opened, labeled]
+  issue_comment:
+    types: [created]
+permissions: {}
+jobs:
+  route-sanitized-incident:
+    permissions:
+      contents: read
+      issues: write
+    outputs:
+      selection_reused: ${{ steps.selection-noop.outcome == 'success' && steps.selection-noop.outputs.reusable == 'true' && 'true' || 'false' }}
+    concurrency:
+      group: agent-handoff-${{ github.event.issue.number }}
+      cancel-in-progress: false
+      queue: max
+    # Opt-in only. Keep the existing pc-job / Controller path untouched.
+    if: >-
+      github.event_name == 'issues' &&
+      (github.event.action == 'opened' ||
+       (github.event.action == 'labeled' && github.event.label.name == 'agent-handoff')) &&
+      github.repository == 'ansqhd5774-Choi/zgmini-pc-control' &&
+      (github.event.repository.private == true || (github.event.repository.private == false && github.event.repository.id == 1442936296 && github.event.repository.owner.id == 327938088 && github.actor == 'ansqhd5774-Choi' && github.actor_id == 327938088)) &&
+      github.actor == 'ansqhd5774-Choi' && github.actor_id == 327938088 &&
+      (github.event.repository.private == true || github.event.issue.user.id == 327938088) &&
+      contains(github.event.issue.labels.*.name, 'agent-handoff') &&
+      vars.ZGMINI_AGENT_HANDOFF_ENABLED == 'true'
+    runs-on: [self-hosted, Windows, X64, zgmini-pc-control, zgmini-seat-06]
+    timeout-minutes: 3
+    defaults:
+      run:
+        shell: cmd
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5 pinned
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - name: Validate queue and record routing only
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node agent-handoff/issue-broker.mjs
+      - name: Verify all pending selection receipts without writing
+        id: selection-noop
+        if: github.ref == 'refs/heads/main'
+        continue-on-error: true
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node agent-handoff/queue-dispatcher.mjs --verify-noop
+  record-verified-return:
+    outputs:
+      selection_reused: ${{ steps.selection-noop.outcome == 'success' && steps.selection-noop.outputs.reusable == 'true' && 'true' || 'false' }}
+    concurrency:
+      group: agent-handoff-${{ github.event.issue.number }}
+      cancel-in-progress: false
+      queue: max
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: read
+      actions: read
+    if: >-
+      github.event_name == 'issue_comment' &&
+      github.repository == 'ansqhd5774-Choi/zgmini-pc-control' &&
+      (github.event.repository.private == true || (github.event.repository.private == false && github.event.repository.id == 1442936296 && github.event.repository.owner.id == 327938088 && github.actor == 'ansqhd5774-Choi' && github.actor_id == 327938088)) &&
+      github.actor == 'ansqhd5774-Choi' && github.actor_id == 327938088 &&
+      github.event.issue.pull_request == null &&
+      (github.event.repository.private == true || github.event.issue.user.id == 327938088) &&
+      contains(github.event.issue.labels.*.name, 'agent-handoff') &&
+      startsWith(github.event.comment.body, '{') &&
+      (contains(github.event.comment.body, 'ZGMINI_AGENT_HANDOFF_RESULT_V1') ||
+       contains(github.event.comment.body, 'ZGMINI_AGENT_HANDOFF_DIAGNOSIS_V1')) &&
+      vars.ZGMINI_AGENT_HANDOFF_ENABLED == 'true'
+    runs-on: [self-hosted, Windows, X64, zgmini-pc-control, zgmini-seat-06]
+    timeout-minutes: 3
+    defaults:
+      run:
+        shell: cmd
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5 pinned
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - name: Verify PR and CI provenance and record pending runtime return
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node agent-handoff/result-entry.mjs
+      - name: Verify all pending selection receipts without writing
+        id: selection-noop
+        if: github.ref == 'refs/heads/main'
+        continue-on-error: true
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node agent-handoff/queue-dispatcher.mjs --verify-noop
+  record-work-progress:
+    outputs:
+      selection_reused: ${{ steps.selection-noop.outcome == 'success' && steps.selection-noop.outputs.reusable == 'true' && 'true' || 'false' }}
+    concurrency:
+      group: agent-handoff-${{ github.event.issue.number }}
+      cancel-in-progress: false
+      queue: max
+    permissions:
+      contents: read
+      issues: write
+    if: >-
+      github.event_name == 'issue_comment' &&
+      github.repository == 'ansqhd5774-Choi/zgmini-pc-control' &&
+      (github.event.repository.private == true || (github.event.repository.private == false && github.event.repository.id == 1442936296 && github.event.repository.owner.id == 327938088 && github.actor == 'ansqhd5774-Choi' && github.actor_id == 327938088)) &&
+      github.actor == 'ansqhd5774-Choi' && github.actor_id == 327938088 &&
+      github.event.issue.pull_request == null &&
+      (github.event.repository.private == true || github.event.issue.user.id == 327938088) &&
+      contains(github.event.issue.labels.*.name, 'agent-handoff') &&
+      contains(github.event.issue.labels.*.name, 'handoff-agent-pending') &&
+      startsWith(github.event.comment.body, '{') &&
+      contains(github.event.comment.body, 'ZGMINI_HANDOFF_WORK_UPDATE_V1') &&
+      vars.ZGMINI_AGENT_HANDOFF_ENABLED == 'true'
+    runs-on: [self-hosted, Windows, X64, zgmini-pc-control, zgmini-seat-06]
+    timeout-minutes: 3
+    defaults:
+      run:
+        shell: cmd
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5 pinned
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - name: Validate owner work update and return immutable GitHub receipt only
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node agent-handoff/work-progress-broker.mjs
+      - name: Verify all pending selection receipts without writing
+        id: selection-noop
+        if: github.ref == 'refs/heads/main'
+        continue-on-error: true
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node agent-handoff/queue-dispatcher.mjs --verify-noop
+  # Continue only after at least one successful intake job and no failed/cancelled intake.
+  verify-and-select-after-intake:
+    needs: [route-sanitized-incident, record-verified-return, record-work-progress]
+    if: >-
+      !cancelled() && !failure() &&
+      (needs.route-sanitized-incident.result == 'success' ||
+       needs.record-verified-return.result == 'success' ||
+       needs.record-work-progress.result == 'success') &&
+      ((needs.route-sanitized-incident.result == 'success' && needs.route-sanitized-incident.outputs.selection_reused != 'true') ||
+       (needs.record-verified-return.result == 'success' && needs.record-verified-return.outputs.selection_reused != 'true') ||
+       (needs.record-work-progress.result == 'success' && needs.record-work-progress.outputs.selection_reused != 'true')) &&
+      github.repository == 'ansqhd5774-Choi/zgmini-pc-control' &&
+      (github.event.repository.private == true || (github.event.repository.private == false && github.event.repository.id == 1442936296 && github.event.repository.owner.id == 327938088 && github.actor == 'ansqhd5774-Choi' && github.actor_id == 327938088)) &&
+      vars.ZGMINI_AGENT_HANDOFF_ENABLED == 'true' &&
+      github.ref == 'refs/heads/main' &&
+      github.actor == 'ansqhd5774-Choi' && github.actor_id == 327938088
+    permissions:
+      contents: read
+      issues: write
+    concurrency:
+      group: zgmini-handoff-candidate-selector
+      cancel-in-progress: false
+      queue: max
+    runs-on: [self-hosted, Windows, X64, zgmini-pc-control, zgmini-seat-06]
+    timeout-minutes: 5
+    defaults:
+      run:
+        shell: cmd
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5 pinned
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - name: Verify up to 10 incidents sequentially and record metadata-only candidates
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node agent-handoff/queue-dispatcher.mjs
+  authenticated-readonly-board-after-selection:
+    needs: [route-sanitized-incident, record-verified-return, record-work-progress, verify-and-select-after-intake]
+    if: >-
+      !cancelled() && !failure() &&
+      (needs.route-sanitized-incident.result == 'success' ||
+       needs.record-verified-return.result == 'success' ||
+       needs.record-work-progress.result == 'success') &&
+      (needs.verify-and-select-after-intake.result == 'success' ||
+       (needs.verify-and-select-after-intake.result == 'skipped' &&
+        (needs.route-sanitized-incident.result != 'success' || needs.route-sanitized-incident.outputs.selection_reused == 'true') &&
+         (needs.record-verified-return.result != 'success' || needs.record-verified-return.outputs.selection_reused == 'true') &&
+         (needs.record-work-progress.result != 'success' || needs.record-work-progress.outputs.selection_reused == 'true'))) &&
+      github.repository == 'ansqhd5774-Choi/zgmini-pc-control' &&
+      (github.event.repository.private == true || (github.event.repository.private == false && github.event.repository.id == 1442936296 && github.event.repository.owner.id == 327938088 && github.actor == 'ansqhd5774-Choi' && github.actor_id == 327938088)) &&
+      vars.ZGMINI_AGENT_HANDOFF_ENABLED == 'true' &&
+      github.actor == 'ansqhd5774-Choi' && github.actor_id == 327938088 &&
+      github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+    concurrency:
+      group: zgmini-handoff-control-board
+      cancel-in-progress: false
+      queue: max
+    runs-on: [self-hosted, Windows, X64, zgmini-pc-control, zgmini-seat-06]
+    timeout-minutes: 6
+    defaults:
+      run:
+        shell: cmd
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - name: Classify authenticated backlog, priority, owner receipts and review age
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node agent-handoff/queue-board-runner.mjs

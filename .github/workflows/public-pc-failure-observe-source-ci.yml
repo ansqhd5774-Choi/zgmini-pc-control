@@ -1,0 +1,39 @@
+name: Public PC Failure Observer Source CI
+on:
+  pull_request:
+    paths:
+      - 'agent-handoff/public-pc-failure-observe.mjs'
+      - 'agent-handoff/public-pc-failure-read-ports.mjs'
+      - 'agent-handoff/public-pc-failure-observe-cli.mjs'
+      - 'agent-handoff/public-pc-failure-historical-check.mjs'
+      - '.github/workflows/public-pc-failure-run-observation.yml'
+      - 'tests/public-pc-failure-observe.test.mjs'
+      - '.github/workflows/public-pc-failure-observe-source-ci.yml'
+permissions:
+  contents: read
+  actions: read
+  issues: read
+jobs:
+  regression:
+    if: >-
+      github.event.repository.private == false &&
+      github.event.repository.id == 1442936296 &&
+      github.event.pull_request.head.repo.id == 1442936296 &&
+      github.event.pull_request.user.id == 327938088
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - run: node --check agent-handoff/public-pc-failure-observe-cli.mjs
+      - run: node --test tests/public-pc-failure-observe.test.mjs
+      - name: Revalidate original run metadata without replaying PC work
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node agent-handoff/public-pc-failure-historical-check.mjs

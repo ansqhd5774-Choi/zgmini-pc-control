@@ -1,0 +1,40 @@
+name: Maintenance Preflight Windows Source Tests
+on:
+  pull_request:
+    paths:
+      - 'tools/maintenance-preflight-readonly.mjs'
+      - 'tests/maintenance-preflight-readonly.test.mjs'
+      - 'tools/controller-approved-installed-check.mjs'
+      - 'tests/controller-approved-installed-readonly.test.mjs'
+      - 'tests/maintenance-handoff.test.mjs'
+      - 'tests/ci-controller-b-public-workflow-pin-handoff.test.mjs'
+      - 'approvals/maintenance-handoffs/21854e1a250f3b4795b20d1fdf00b5da0296da30.json'
+      - 'tools/handoff-maintenance.mjs'
+      - '.github/workflows/maintenance-preflight-windows-source.yml'
+permissions:
+  contents: read
+jobs:
+  windows-source:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - name: Report exact candidate handoff source SHA-256
+        shell: pwsh
+        run: |
+          node -e "const fs=require('node:fs'),c=require('node:crypto');const paths=['tools/maintenance-contract.mjs','tools/maintenance-apply.mjs','tools/maintenance-agent.mjs','tools/maintenance-lock.mjs','tools/update.mjs','tools/maintenance-ancestry.vbs','tools/source-bundle-register.mjs','tools/bootstrap-maintenance.mjs','tools/handoff-maintenance.mjs'];for(const p of paths){const b=fs.readFileSync(p);console.log('HANDOFF_SOURCE_SHA256 '+p+' '+c.createHash('sha256').update(b).digest('hex'));}"
+      - name: Run policy-only Public B source pin regression on Windows
+        run: node --test tests/ci-controller-b-public-workflow-pin-handoff.test.mjs
+      - name: Run maintenance handoff transaction regression on Windows
+        run: node --test tests/maintenance-handoff.test.mjs
+      - name: Run maintenance preflight source regression on Windows
+        run: node --test tests/maintenance-preflight-readonly.test.mjs
+      - name: Verify approved Controller source against installed bytes
+        run: node --test tests/controller-approved-installed-readonly.test.mjs

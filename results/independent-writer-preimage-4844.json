@@ -1,0 +1,99 @@
+{
+  "schema": "ZGMINI_INDEPENDENT_WRITER_A_INTEGRATION_EVIDENCE_V1",
+  "observedAt": "2026-11-30T10:55:12.112Z",
+  "sourcePr": 4843,
+  "sourceMergeSha": "2e90735ca1cdf053da7ade47ff993ec68a94a53e",
+  "executionLane": "INDEPENDENT_WATCHDOG",
+  "normalPcJobUsed": false,
+  "installation": {
+    "schema": "ZGMINI_INDEPENDENT_CAS_INSTALL_RESULT_V1",
+    "requestId": "5bd6f95a-4f92-4a82-8787-a3edc6f7900d",
+    "status": "PASS",
+    "code": "INDEPENDENT_CAS_INSTALLED_AND_GUARDIAN_ATTESTED",
+    "stage": "HEALTHY_AFTER_RELEASE",
+    "sourceSha": "2dabfd0f262fdbd49583e009a6d71b8b24bbf54b",
+    "at": "2026-11-30T10:52:19.422Z"
+  },
+  "runtimeModules": 16,
+  "all16ModuleHashesVerified": true,
+  "backupModules": 11,
+  "backupHashesVerified": true,
+  "receipt": {
+    "schema": "ZGMINI_INDEPENDENT_CAS_RECEIPT_V1",
+    "requestId": "c2185d16-359e-4408-a28a-e3833ccfec3a",
+    "issueNumber": 4844,
+    "status": "PASS",
+    "code": "WRITER_PREIMAGE_READONLY_OBSERVED",
+    "at": "2026-11-30T10:52:52.221Z",
+    "executionAuthorized": false,
+    "observation": {
+      "schema": "ZGMINI_INDEPENDENT_WRITER_PREIMAGE_V1",
+      "evidenceLevel": "FIXED_CHECKOUT_NOT_LIVE_CORE_PROCESS",
+      "scopeSha256": "2091a2efb32ccbf4f9304fc12935bb65196adaa6ac649060c8afa8417fd44d5d",
+      "files": [
+        {
+          "id": "localCycle",
+          "state": "PRESENT",
+          "sha256": "f69fb3cc1a6fdb85af34054f016b10dcbc7b1dcbf76e51c32b617121fe22d05d",
+          "trackedDirty": false
+        },
+        {
+          "id": "paidStore",
+          "state": "PRESENT",
+          "sha256": "4ba0a487868a2a028f080c06bdde75f41ffef5c8018541a0a43e7bd15acdfc23",
+          "trackedDirty": false
+        },
+        {
+          "id": "paidCycle",
+          "state": "PRESENT",
+          "sha256": "c350c8cf90bc989abef62c6764fa4c864d8fb64d72a8c3712ab06785ef1c1a88",
+          "trackedDirty": false
+        },
+        {
+          "id": "paidStored",
+          "state": "PRESENT",
+          "sha256": "21209308df4d2704faa38481d3ee81e2a25ab255a0c9d8ec5049b460c357097e",
+          "trackedDirty": false
+        }
+      ],
+      "source": {
+        "head": "c8ed53a3991212dd1778742cda8a86ac133e0796",
+        "configApprovedSha": "c8ed53a3991212dd1778742cda8a86ac133e0796",
+        "checkpointSha": "c8ed53a3991212dd1778742cda8a86ac133e0796",
+        "identityConsistent": true,
+        "taskLinked": false
+      },
+      "coreTaskSha256": "dd81987c7efa4b1e343af30329a580613bb920dec89c1aa7a436ef935f0bb028",
+      "configSha256": "d3e96bb21d8a93022a8b5c46409b2a950d508019ce66a19c6bd445b909b92622",
+      "installationAuthorized": false
+    }
+  },
+  "receiptSha256": "584564be048863b0881d013f951b2d573584c26f7abbdc65de27ebe54204e424",
+  "automaticReport": {
+    "status": "POSTED_AND_RECONCILED",
+    "url": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/4844#issuecomment-7276210584",
+    "matchingComments": 1,
+    "noReplayStatus": "EXISTING_DO_NOT_REEXECUTE"
+  },
+  "runtime": {
+    "controllerState": "HEALTHY",
+    "runnerRegistryState": "ALL_SIX_ONLINE",
+    "watchdogState": "HEALTHY",
+    "standbyReadyCount": 2,
+    "installLeaseAbsent": true
+  },
+  "ci": {
+    "windowsTests": 192,
+    "windowsPassed": 192,
+    "sourceRunId": 46403655293,
+    "intakeRunId": 46403719742
+  },
+  "observerOperationalWrites": 0,
+  "providerCalls": 0,
+  "dbD1Writes": 0,
+  "sqliteOpened": false,
+  "writerBInstalled": false,
+  "writerExecuted": false,
+  "aclWrites": 0,
+  "limitation": "Static fixed checkout evidence; Core Task direct source link is false. No Writer installation or execution authorization."
+}

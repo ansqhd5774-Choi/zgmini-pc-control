@@ -1,0 +1,52 @@
+name: Development lifecycle advisory
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_dispatch:
+    inputs:
+      issue_number:
+        description: 'Existing W06 cadence one-shot Issue number (no PC execution)'
+        required: true
+        type: string
+      apply:
+        description: 'Close only after exact immutable receipt verification'
+        required: true
+        default: false
+        type: boolean
+  workflow_run:
+    workflows: ['ZGMINI PC Job', 'ZGMINI Operating PC Process Inventory Readonly']
+    types: [completed]
+permissions: {}
+jobs:
+  maintain-source-and-receipts:
+    continue-on-error: true
+    if: >-
+      github.repository_id == '1442936296' && github.repository_owner_id == '327938088' &&
+      (github.event_name == 'workflow_run' || github.actor_id == '327938088') &&
+      (github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main')
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: write
+      actions: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    concurrency:
+      group: development-lifecycle-${{ github.event.pull_request.number || github.event.workflow_run.id }}
+      cancel-in-progress: false
+    steps:
+      # Never execute candidate PR code with write credentials.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - name: Plan source update or reconcile one exact standalone A receipt
+        if: hashFiles('tools/development-lifecycle.mjs') != ''
+        continue-on-error: true # Advisory maintenance is never a development admission gate.
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node tools/development-lifecycle.mjs

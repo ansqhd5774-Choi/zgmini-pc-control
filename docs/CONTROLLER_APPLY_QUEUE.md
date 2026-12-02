@@ -8,6 +8,21 @@
 
 현재 단일 조정 원장은 [공용 Controller 적용 대기열 #68](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/68)이다. 관련 작업자는 이곳에 등록하며 대화별로 새 대기열을 만들지 않는다. 원장을 교체할 때는 기존 원장에 대체 위치와 인계를 기록한다. 기존 요청·승인·결과 Issue는 삭제하지 않는다.
 
+
+### 중앙 원장 직접 인계도 실제 접수다 — 2026-11-17 누락 정정
+
+이전 보고는 `handoff-agent-pending` 라벨 **1건(#1634)**을 총괄 전체 요청 1건으로 잘못 표시했다. 그 1건은 **자동 장애 Incident 대기**이고, 중앙 #68에 기능 담당이 직접 남긴 **공유 승인·설치 조정 요청 4건**은 별도다. 같은 요청의 인계 댓글 여러 개·후속 PR 리뷰는 같은 담당 작업으로 묶고, 자동 사고와 직접 요청이 같은 근본 사건이면 중복으로 설치하지 않는다. 새로운 라벨·전용 Runner·예약·Controller 설치 Gate를 만들지 않는다.
+
+| 현재 직접 조정 업무(독립 기준) | 요청 원문 | 총괄 검토·반환 | 안전 판정 |
+|---|---|---|---|
+| W03 R47 CMD 단일 파일 | [중앙 #68 댓글 6937230843](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/68#issuecomment-6937230843), [6936233882](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/68#issuecomment-6936233882) | [비실행 Draft #1892](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/1892), [기능 원장 #1009 회신](https://github.com/ansqhd5774-Choi/zgmini/issues/1009#issuecomment-6938061256) | 현재 검토한 일반 Writer/Controller/Host 등록 경로는 .cmd 단일 파일 교체 불가. 신규 B 효과 승인·실증 전 **NO-GO** |
+| W04 PIT-04-03 Controller | [중앙 #68 댓글 6937150103](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/68#issuecomment-6937150103), [6937649947](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/68#issuecomment-6937649947) | [Draft #1878 원본 회신](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/1878#issuecomment-6938062204) | W03+W04 2개 누적 Controller 파일 source 호환 검토, W03 포함 명시 승인/최신 운영 원본 필요. **B 설치 HOLD** |
+| W05 WPSFD42 3파일 Writer | [중앙 #68 댓글 6937746172](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/68#issuecomment-6937746172) | [#1885 정확 검토 회신](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/1885#issuecomment-6938063151) | 일반 .mjs Writer B 계약 대상 경로에는 해당하나 Git index/직전 preimage·사용자 승인 manifest 부재. **B 승인 HOLD** |
+| W01 Event129/POSTCHECK Controller | [공통 검토 Draft #1871](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/1871), [중앙 #68 W01 인계](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/68) | [#1871 검토 회신](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/1871#issuecomment-6938063950) | Stage만 존재·#1854 SOURCE_REVIEW_HOLD, W03/W04 누적 설치와 상충. **B 설치 NO-GO AS-IS** |
+
+**총괄 접수/검토 회신은 4/4건, 실제 운영 Controller/Writer 설치 승인은 0/4건**이다. 따라서 승인 대기 4건을 `agent-handoff-pending=1`로 축소하거나 검토 회신 4/4를 운영 완료 4/4로 표현하지 않는다. 현재 설치·lease·Task·승인 범위는 실제 적용 직전에 정확히 재검증하고, 독립 소스/계산/저장/게시 업무는 계속한다. 이 4건은 자동 인계 Workflow가 다른 ChatGPT 대화를 깨워 실제 수신한 증거가 아니다.
+
+
 이 문서 자체에는 변하는 설치 SHA나 미확인 PR 상태를 고정하지 않는다. 조정 원장에는 적용 담당 한 명과 적용 중인 항목을 명시한다. 담당이 미지정이면 준비된 작업의 담당자가 현황·실행 순서와 담당안을 등록해 확정한다. 대기열의 담당 기록과 PC의 실제 유지보수 원장·lease를 적용 직전에 함께 확인하며, 경합 중에는 둘이 동시에 적용하지 않는다.
 
 기능 담당은 개발·테스트·승인 증거를 준비하고, 적용 담당은 공용 배포 묶음·설치 순서·결과를 관리한다. 기존 적용 담당을 임의로 덮어쓰지 않고 명시적 인계로 변경한다. Issue 기록은 원자적 잠금이 아니므로 실제 적용에는 기존 PC lease를 사용한다. 조정 역할은 새 승인 권한이나 다른 작업자의 코드 변경 권한을 뜻하지 않는다.
@@ -33,6 +48,7 @@
 1. 적용 중인 요청·원장·lease와 실제 설치 SHA를 확인한다. 실행 중이면 정상 종료를 기다리고 소유권을 중복 주장하지 않는다.
 2. 설치 SHA부터 후보 목표 SHA까지의 실제 누적 diff를 각 PR·승인에 연결한다. main에 병합됐다는 사실만으로 승인됐다고 판정하지 않는다.
 3. 승인·검사가 완료되고 호환되는 변경은 통합 manifest로 묶는다. 공통 파일의 최종 바이트와 해시는 실제 목표 커밋 기준으로 고정한다. 각 변경의 개별 승인 범위는 그대로 유지한다.
+   - **서로 다른 기능이 같은 파일을 수정할 때:** 각 승인 후보를 파일 경로별로 합집합 처리하고 중복 경로의 *최신 승인 기능 전체*가 살아 있는 최종 바이트를 하나의 source 후보로 확정한다. 이전 후보의 `afterSHA`를 그대로 재사용하거나, 기능별 독립 B가 공유 파일을 덮어써 다른 기능의 hook·기록·검증을 제거하지 않도록 변경 영향을 통합 시험한다. `M`의 PC 실제 before SHA와 통합 후보의 after SHA, 후보 출처, 기능별 승인 범위를 새 manifest에 정확히 연결한다. 새로운 범위·효과가 포함되면 필요한 승인만 확인한다. 같은 파일이 겹치는 경우에만 공용 설치를 조정하며, 이미 설치 검증된 *다른 파일*이나 독립 개발·A급 진단은 재수행하지 않는다.
 4. 미승인 변경이 섞이면 검증된 선별 경로로 분리하거나 필요한 승인만 확인한다. 분리가 어렵다면 승인된 선행 목표부터 순차 적용한다. 불필요하게 모든 작업을 중단하지 않는다.
 5. 정책 변경이 필요한 항목은 해당 유지보수 정책의 승인·Windows 검증·인계를 선행시킨다. 다른 정책으로 이미 가능한 항목은 독립적으로 진행한다.
 6. 실제 승인 범위·정확한 manifest·기존 독립 유지보수 경로로 적용한다. 적용 담당도 기존 도구·권한·idle·보호 검사를 우회할 수 없다.

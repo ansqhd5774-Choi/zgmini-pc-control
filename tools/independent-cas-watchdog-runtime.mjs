@@ -1,0 +1,500 @@
+import {execFileSync} from 'node:child_process';
+import {createHash} from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import {pathToFileURL} from 'node:url';
+import {processIndependentCasReadOnly,processIndependentCasReadOnlyBatch} from './independent-cas-readonly-dispatch.mjs';
+import {verifyIndependentCasBundle,independentCasFiles} from './independent-cas-bundle-verifier.mjs';
+import {inspectInstalledBytes} from './independent-cas-installed-bytes.mjs';
+import {planIndependentRecovery} from './independent-cas-contract.mjs';
+import {recordIndependentIncident} from './independent-cas-receipt-store.mjs';
+
+const REPO='ansqhd5774-Choi/zgmini-pc-control',REPO_ID=1442936296;
+const OWNER='ansqhd5774-Choi',OWNER_ID=327938088;
+const TITLE='pc-independent-cas-readonly';
+const WATCHDOG_SCOPE='RUNNER_RECOVERY_AND_MAINTENANCE_HANDOFF_V1';
+const POLICY_SCHEMA='ZGMINI_INDEPENDENT_CAS_WATCHDOG_POLICY_V1';
+const control='E:/ZGmini/automation/pc-control';
+const maintenance='E:/ZGmini/automation/pc-maintenance';
+const home='E:/ZGmini/automation/pc-watchdog';
+const gh='C:/Program Files/GitHub CLI/gh.exe';
+const safe=(status,code)=>({status,code,executionAuthorized:false});
+const POLICY_KEYS=Object.freeze(['schema','scope','enabled','repository','repositoryId','ownerId','bundleManifest','bundleManifestSha256','receiptPathAclSha256']);
+function validInstalledPolicy(installed){
+ const policy=installed?.independentCasPolicy;
+ return installed?.scope===WATCHDOG_SCOPE&&
+  /^[a-f0-9]{64}$/.test(installed?.sha256??'')&&
+  /^[a-f0-9]{64}$/.test(installed?.startupSha256??'')&&
+  /^[a-f0-9]{64}$/.test(installed?.priorStartupSha256??'')&&
+  /^[a-f0-9]{40}$/.test(installed?.approvedTargetSourceSha??'')&&
+  installed?.standby?.mode==='ACTIVE_1_STANDBY_2'&&installed?.standby?.approved===true&&
+  policy!==null&&typeof policy==='object'&&!Array.isArray(policy)&&
+  Object.keys(policy).length===POLICY_KEYS.length&&POLICY_KEYS.every(k=>Object.hasOwn(policy,k))&&
+  policy.schema===POLICY_SCHEMA&&policy.scope==='INDEPENDENT_CAS_READONLY_V1'&&
+  policy.enabled===true&&policy.repository===REPO&&policy.repositoryId===REPO_ID&&
+  policy.ownerId===OWNER_ID&&policy.bundleManifest!==null&&
+  typeof policy.bundleManifest==='object'&&!Array.isArray(policy.bundleManifest)&&
+  Object.keys(policy.bundleManifest).length===2&&
+  Object.hasOwn(policy.bundleManifest,'schema')&&Object.hasOwn(policy.bundleManifest,'files')&&
+  policy.bundleManifest.schema==='ZGMINI_INDEPENDENT_CAS_BUNDLE_V1'&&
+  Array.isArray(policy.bundleManifest.files)&&
+  policy.bundleManifest.files.length===independentCasFiles.length&&
+  policy.bundleManifest.files.every((entry,i)=>entry!==null&&typeof entry==='object'&&
+   !Array.isArray(entry)&&Object.keys(entry).length===2&&
+   Object.hasOwn(entry,'path')&&Object.hasOwn(entry,'sha256')&&
+   entry.path===independentCasFiles[i]&&/^[a-f0-9]{64}$/.test(entry.sha256??''))&&
+  /^[a-f0-9]{64}$/.test(policy.bundleManifestSha256??'')&&
+  /^[a-f0-9]{64}$/.test(policy.receiptPathAclSha256??'')&&
+  createHash('sha256').update(Buffer.from(JSON.stringify(policy.bundleManifest))).digest('hex')===policy.bundleManifestSha256;
+}
+function ghJson(args,run=execFileSync){
+ const raw=run(gh,['api',...args],{encoding:'utf8',windowsHide:true,timeout:20000,maxBuffer:2*1024*1024});
+ if(typeof raw!=='string'||Buffer.byteLength(raw)>2*1024*1024)throw Error('GITHUB_RESPONSE_INVALID');
+ return JSON.parse(raw);
+}
+export function readAuthenticatedIndependentCasRequest({run=execFileSync}={}){
+ try{
+  const viewer=ghJson(['user'],run);
+  const repo=ghJson(['repos/'+REPO],run);
+  if(viewer?.id!==OWNER_ID||viewer?.login!==OWNER||
+     repo?.id!==REPO_ID||repo?.full_name!==REPO||repo?.owner?.id!==OWNER_ID||repo?.private!==false)
+   return {status:'BLOCKED',code:'GITHUB_READER_IDENTITY_MISMATCH',executionAuthorized:false};
+  const pages=ghJson(['--paginate','--slurp','repos/'+REPO+'/issues?state=open&per_page=100'],run);
+  if(!Array.isArray(pages)||!pages.every(page=>Array.isArray(page))||pages.length>10)
+   return {status:'BLOCKED',code:'GITHUB_ISSUE_INVENTORY_INCOMPLETE',executionAuthorized:false};
+  const issues=pages.flat();
+  if(issues.length>1000)return {status:'BLOCKED',code:'GITHUB_ISSUE_INVENTORY_INCOMPLETE',executionAuthorized:false};
+  const matches=issues.filter(x=>x?.title===TITLE&&!x.pull_request);
+  if(matches.length===0)return {status:'IDLE',code:'NO_REQUEST',executionAuthorized:false};
+  if(matches.length!==1)return {status:'BLOCKED',code:'MULTIPLE_REQUESTS',executionAuthorized:false};
+  const issue=matches[0];
+  if(issue?.user?.id!==OWNER_ID||issue?.user?.login!==OWNER||issue?.state!=='open'||
+     !Number.isSafeInteger(issue.number)||typeof issue.body!=='string')
+   return {status:'BLOCKED',code:'GITHUB_ISSUE_IDENTITY_MISMATCH',executionAuthorized:false};
+  return {status:'ADMITTED',repository:{id:repo.id,full_name:repo.full_name,private:repo.private},
+   issues:[issue],readerVerified:true,executionAuthorized:false};
+ }catch{return {status:'UNKNOWN',code:'GITHUB_READER_UNAVAILABLE',executionAuthorized:false};}
+}
+
+/** Authenticated complete issue inventory for isolated per-request admission. */
+export function readAuthenticatedIndependentCasRequests({run=execFileSync}={}){
+ try{
+  const viewer=ghJson(['user'],run),repo=ghJson(['repos/'+REPO],run);
+  if(viewer?.id!==OWNER_ID||viewer.login!==OWNER||
+     repo?.id!==REPO_ID||repo.full_name!==REPO||repo.owner?.id!==OWNER_ID||repo.private!==false)
+   return safe('BLOCKED','GITHUB_READER_IDENTITY_MISMATCH');
+  const pages=ghJson(['--paginate','--slurp','repos/'+REPO+'/issues?state=open&per_page=100'],run);
+  if(!Array.isArray(pages)||pages.length>10||!pages.every(Array.isArray))
+   return safe('BLOCKED','GITHUB_ISSUE_INVENTORY_INCOMPLETE');
+  const issues=pages.flat();
+  if(issues.length>1000)return safe('BLOCKED','GITHUB_ISSUE_INVENTORY_INCOMPLETE');
+  const matches=issues.filter(x=>x?.title===TITLE&&!x.pull_request);
+  if(!matches.length)return safe('IDLE','NO_REQUEST');
+  return {status:'ADMITTED',repository:{id:repo.id,full_name:repo.full_name,private:repo.private},
+   issues:matches,readerVerified:true,executionAuthorized:false};
+ }catch{return safe('UNKNOWN','GITHUB_READER_UNAVAILABLE');}
+}
+const RECEIPT_TRUSTED_PATHS=Object.freeze([
+ 'E:/ZGmini','E:/ZGmini/automation','E:/ZGmini/automation/pc-watchdog',
+ 'E:/ZGmini/automation/pc-watchdog/independent-cas-receipts'
+]);
+export function readTrustedReceiptAclDigest({run=execFileSync}={}){
+ try{
+  const script=String.raw`$ErrorActionPreference='Stop'
+Import-Module 'C:/Windows/System32/WindowsPowerShell/v1.0/Modules/Microsoft.PowerShell.Security/Microsoft.PowerShell.Security.psd1' -ErrorAction Stop
+$paths=@('E:/ZGmini','E:/ZGmini/automation','E:/ZGmini/automation/pc-watchdog','E:/ZGmini/automation/pc-watchdog/independent-cas-receipts')
+$rows=@(foreach($p in $paths){
+  $item=Get-Item -LiteralPath $p -Force
+  if(-not $item.PSIsContainer -or (($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0)){ throw 'RECEIPT_PATH_REPARSE_POINT' }
+  $acl=Get-Acl -LiteralPath $p
+  [pscustomobject]@{path=$p;sddl=$acl.GetSecurityDescriptorSddlForm(([Security.AccessControl.AccessControlSections]::Access -bor [Security.AccessControl.AccessControlSections]::Owner -bor [Security.AccessControl.AccessControlSections]::Group))}
+})
+ConvertTo-Json -InputObject $rows -Compress`;
+  const raw=run('C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe',
+   ['-NoProfile','-NonInteractive','-Command',script],
+   {encoding:'utf8',windowsHide:true,timeout:10000,maxBuffer:32768,stdio:['ignore','pipe','ignore']});
+  if(typeof raw!=='string'||Buffer.byteLength(raw)>32768)return {status:'UNKNOWN',code:'RECEIPT_ACL_READ_INVALID'};
+  const rows=JSON.parse(raw);
+  if(!Array.isArray(rows)||rows.length!==RECEIPT_TRUSTED_PATHS.length)return {status:'UNKNOWN',code:'RECEIPT_ACL_CHAIN_INCOMPLETE'};
+  const canonical=[];
+  for(let i=0;i<rows.length;i++){
+   const row=rows[i];
+   if(row?.path!==RECEIPT_TRUSTED_PATHS[i]||typeof row.sddl!=='string'||
+      row.sddl.length<20||row.sddl.length>8192||/[\r\n\0]/.test(row.sddl))
+    return {status:'UNKNOWN',code:'RECEIPT_ACL_CHAIN_INVALID'};
+   canonical.push({path:row.path,sddl:row.sddl});
+  }
+  return {status:'OBSERVED',code:'RECEIPT_ACL_CHAIN_OBSERVED',
+   sha256:createHash('sha256').update(Buffer.from(JSON.stringify(canonical))).digest('hex')};
+ }catch{return {status:'UNKNOWN',code:'RECEIPT_ACL_READ_UNAVAILABLE'};}
+}
+export function trustedReceiptDirectory(policy,{run=execFileSync,io=fs,readAcl=readTrustedReceiptAclDigest}={}){
+ const acl=readAcl({run});
+ if(acl?.status!=='OBSERVED'||acl.sha256!==policy?.receiptPathAclSha256)
+  throw Error('RECEIPT_ACL_PIN_MISMATCH');
+ const directory=RECEIPT_TRUSTED_PATHS.at(-1);
+ for(const target of RECEIPT_TRUSTED_PATHS){
+  const st=io.lstatSync(target);
+  if(!st.isDirectory()||st.isSymbolicLink())throw Error('RECEIPT_DIRECTORY_UNTRUSTED');
+ }
+ return directory;
+}
+export async function observeWriterWithCas({request,identity,observeCas,observeWriter}={}){
+ const input={request:{...request,operation:'operating-policy-cas-readonly'},identity};
+ if((await observeCas(input))?.status!=='PASS')return safe('UNKNOWN','WRITER_PREIMAGE_PRE_CAS_UNVERIFIED');
+ const result=await observeWriter();
+ if((await observeCas(input))?.status!=='PASS')return safe('UNKNOWN','WRITER_PREIMAGE_POST_CAS_UNVERIFIED');
+ return result;
+}
+export function matchingWriterReceiptIssue(issues,entry){
+ const receipt=entry?.receipt;
+ if(!Array.isArray(issues)||!Number.isSafeInteger(entry?.issueNumber)||
+    !receipt||receipt.issueNumber!==entry.issueNumber)return null;
+ const matches=issues.filter(x=>x?.number===entry.issueNumber);
+ if(matches.length!==1)return null;
+ const issue=matches[0];
+ try{
+  const request=JSON.parse(issue.body);
+  if(request?.requestId!==receipt.requestId||
+     !['writer-install-preimage-readonly','writer-bundle-refresh-preimage-readonly'].includes(request.operation))
+   return null;
+  return issue;
+ }catch{return null;}
+}
+export async function publishIndependentWriterReceipt(result,{run=execFileSync}={}){
+ const receipt=result?.receipt;
+ const {validWriterBundleRefreshObservation,formatWriterBundleRefreshReceipt,formatWriterReceipt}=await import('./independent-cas-writer-observation.mjs');
+ let body=validWriterBundleRefreshObservation(receipt?.observation)?formatWriterBundleRefreshReceipt(receipt):formatWriterReceipt(receipt);
+ // A terminal failure may have no observation. Still acknowledge the request
+ // with a bounded, non-sensitive diagnostic; never replay the read-only effect.
+ if(!body&&receipt?.schema==='ZGMINI_INDEPENDENT_CAS_RECEIPT_V1'&&
+    receipt.executionAuthorized===false&&Number.isSafeInteger(receipt.issueNumber)&&receipt.issueNumber>0&&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(receipt.requestId??'')&&
+    ['UNKNOWN','BLOCKED'].includes(receipt.status)&&/^[A-Z0-9_]{1,80}$/.test(receipt.code??''))
+  body='<!-- zgmini-independent-writer-diagnostic:'+receipt.requestId+' -->\n'+
+   'Independent Watchdog Writer A — '+receipt.status+'\n'+
+   'Issue: '+receipt.issueNumber+'; code: '+receipt.code+'; executionAuthorized=false';
+ if(!body)return 'NOT_APPLICABLE';
+ try{
+  const endpoint='repos/'+REPO+'/issues/'+receipt.issueNumber+'/comments';
+  const pages=ghJson(['--paginate','--slurp',endpoint+'?per_page=100'],run);
+  if(!Array.isArray(pages)||pages.length>10||!pages.every(Array.isArray))return 'UNVERIFIED';
+  const marker=body.match(/^<!-- zgmini-independent-writer(?:-refresh|-diagnostic)?:[0-9a-f-]+ -->/)?.[0];
+  if(!marker)return 'UNVERIFIED';
+  if(pages.flat().some(c=>c?.user?.id===OWNER_ID&&typeof c.body==='string'&&c.body.includes(marker)))return 'EXISTING';
+  const sent=ghJson([endpoint,'--method','POST','-f','body='+body],run);
+  return Number.isSafeInteger(sent?.id)&&sent.id>0?'POSTED':'UNVERIFIED';
+ }catch{return 'UNVERIFIED';}
+}
+export async function observeWriterBundleRefreshWithCas({request,identity,policy,readAcl,observeCas,observeBundle}={}){
+ const input={request:{...request,operation:'operating-policy-cas-readonly'},identity};
+ if((await observeCas(input))?.status!=='PASS')return safe('UNKNOWN','WRITER_BUNDLE_REFRESH_PRE_CAS_UNVERIFIED');
+ const result=await observeBundle({root:control,policy,readAcl});
+ if((await observeCas(input))?.status!=='PASS')return safe('UNKNOWN','WRITER_BUNDLE_REFRESH_POST_CAS_UNVERIFIED');
+ return result;
+}
+
+// Single operation dispatch seam. Existing full-bundle verification remains mandatory.
+export {independentCasObservationRoute} from './independent-cas-operation-router.mjs';
+import {independentCasObservationRoute} from './independent-cas-operation-router.mjs';
+import {executeIndependentCasObservation} from './independent-cas-operation-executor.mjs';
+import {createIndependentCasOperationHandlers} from './independent-cas-operation-handlers.mjs';
+async function dispatchIndependentCasObservation({request,identity,policy,observe,isAlive,io,readAcl,run}){
+ const handlers=createIndependentCasOperationHandlers({maintenance,controlRoot:control,observe,isAlive,policy,io,readAcl,run});
+ return executeIndependentCasObservation({request,identity,handlers});
+}
+export async function pollIndependentCasReadOnly({installed,isAlive,run=execFileSync,observe,io=fs,readAcl=readTrustedReceiptAclDigest}={}){
+ try{
+  const policy=installed?.independentCasPolicy;
+  if(!validInstalledPolicy(installed))
+   return safe('IDLE','INDEPENDENT_CAS_NOT_INSTALLED');
+  if(process.platform!=='win32'||process.env.GITHUB_ACTIONS||process.env.RUNNER_NAME)
+   return safe('BLOCKED','NOT_WATCHDOG_HOST');
+  if(fs.existsSync(path.join(home,'PAUSE'))||fs.existsSync(path.join(control,'DRAIN'))||
+     fs.existsSync(path.join(maintenance,'leases/controller-install')))
+   return safe('BLOCKED','CONTROLLER_TRANSITION_ACTIVE');
+  const bundle=verifyIndependentCasBundle({root:control,manifest:policy.bundleManifest,
+   expectedManifestSha256:policy.bundleManifestSha256});
+  if(bundle.status!=='PASS')return safe('BLOCKED',bundle.code);
+  const receiptDirectory=trustedReceiptDirectory(policy,{run,io,readAcl});
+  const verifyTrustedPath=()=>{
+   try{return trustedReceiptDirectory(policy,{run,io,readAcl})===receiptDirectory;}
+   catch{return false;}
+  };
+  const admission=readAuthenticatedIndependentCasRequests({run});
+  if(admission.status!=='ADMITTED')return admission;
+  const result=await processIndependentCasReadOnlyBatch({
+   ...admission,receiptDirectory,trustedRoot:'E:/ZGmini',verifyTrustedPath,at:new Date().toISOString(),
+   observe:({request,identity})=>dispatchIndependentCasObservation({request,identity,policy,observe,isAlive,io,readAcl,run})
+  });
+  // Each completed observation is journaled independently. One malformed
+  // request or recovery-plan failure must not suppress the other receipts.
+  const publications=[];
+  for(const entry of result.results??[]){
+   // Terminal receipts are the durable delivery source: an existing receipt
+   // can be published again without executing the observer again.
+   if(!entry.receipt||entry.receipt.status==='RUNNING')continue;
+   // Publication is tied to the same authenticated Issue and request ID.
+   if(!matchingWriterReceiptIssue(admission.issues,entry))continue;
+   // A GitHub API outage for one Issue must not suppress the other Issue's
+   // publication or the incident journal. Preserve per-Issue delivery status.
+   let publication='UNVERIFIED';
+   try{publication=await publishIndependentWriterReceipt(entry,{run});}catch{}
+   publications.push({issueNumber:entry.issueNumber,status:publication});
+  }
+  const incidents=[];
+  for(const entry of result.results??[]){
+   const issue=admission.issues.find(x=>x.number===entry.issueNumber);
+   if(!issue||!entry.receipt){incidents.push({issueNumber:entry.issueNumber,status:'SKIPPED'});continue;}
+   try{
+    const request=JSON.parse(issue.body);
+    const installedBytes=inspectInstalledBytes({root:maintenance,startup:path.join(process.env.APPDATA??'','Microsoft','Windows','Start Menu','Programs','Startup','ZGMINI_PC_MAINTENANCE.vbs'),io});
+    const recoveryPlan=planIndependentRecovery({request,identity:{ownerVerified:true,repositoryVerified:true},issueNumber:issue.number,result:entry,observedManifestSha256:installedBytes.manifestSha256});
+    const incident=verifyTrustedPath()?recordIndependentIncident({plan:recoveryPlan,directory:receiptDirectory,trustedRoot:'E:/ZGmini',io}):{status:'UNVERIFIED'};
+    incidents.push({issueNumber:issue.number,incident});
+   }catch{incidents.push({issueNumber:issue.number,status:'UNKNOWN',code:'INCIDENT_RECORD_FAILED'});}
+  }
+  return {...result,incidents,publications,executionAuthorized:false};
+ }catch{return safe('UNKNOWN','INDEPENDENT_CAS_RUNTIME_UNAVAILABLE');}
+}
+
+// One independent transport for registered A jobs and exact B/C runbooks.
+// Existing CAS observation remains read-only; this capability is separately
+// installed by the Owner's current A/B/C enablement instruction.
+export const independentControllerPolicy=Object.freeze({
+ schema:'ZGMINI_INDEPENDENT_CONTROLLER_POLICY_V1',enabled:true,
+ grades:Object.freeze(['A','B','C']),label:'pc-independent',
+ read:true,write:true,system:true,arbitraryCommands:false
+});
+export function independentControllerEnabled(installed){
+ const p=installed?.independentControllerPolicy;
+ return p&&Object.keys(p).length===Object.keys(independentControllerPolicy).length&&
+  Object.entries(independentControllerPolicy).every(([k,v])=>Array.isArray(v)?JSON.stringify(p[k])===JSON.stringify(v):p[k]===v);
+}
+export function independentExecutionRoute(issue){
+ if(issue?.title==='pc-independent-job')return 'A';
+ if(['pc-maintenance-handoff','pc-independent-installed-recovery','pc-controller-installed-recovery','pc-controller-s6-once'].includes(issue?.title))return 'C';
+ if(['pc-controller-update','pc-r6-host-register','pc-theme-nine-r54-sixfile-install',
+  'pc-source-bundle-register','pc-controller-installed-recovery','pc-controller-s6-once'].includes(issue?.title))return 'B';
+ return null;
+}
+export const independentRuntimeManifestPinSchema='ZGMINI_INDEPENDENT_RUNTIME_MANIFEST_PINS_V1';
+const runtimeManifestKinds=Object.freeze({
+ controller:{file:'host.json',schema:'ZGMINI_PC_HOST_V1',sourceField:'controllerSourceSha'},
+ maintenance:{file:'MAINTENANCE_INSTALL.json',schema:'ZGMINI_PC_MAINTENANCE_INSTALL_V1',sourceField:'sourceSha'}
+});
+export function validIndependentRuntimeManifestPins(pins){
+ if(!pins||typeof pins!=='object'||Array.isArray(pins)||
+  Object.keys(pins).length!==3||!['schema','controller','maintenance'].every(k=>Object.hasOwn(pins,k))||
+  pins.schema!==independentRuntimeManifestPinSchema)return false;
+ for(const kind of Object.keys(runtimeManifestKinds)){
+  const pin=pins[kind];
+  if(!pin||typeof pin!=='object'||Array.isArray(pin)||Object.keys(pin).length!==3||
+   !['schema','sourceSha','sha256'].every(k=>Object.hasOwn(pin,k))||
+   pin.schema!==runtimeManifestKinds[kind].schema||
+   !/^[a-f0-9]{40}$/.test(pin.sourceSha??'')||
+   !/^[a-f0-9]{64}$/.test(pin.sha256??''))return false;
+ }
+ return true;
+}
+export function verifyIndependentRuntimeManifest({installed,kind,root,io=fs}={}){
+ const spec=runtimeManifestKinds[kind],pins=installed?.externalRuntimeManifestPins;
+ if(!spec||!validIndependentRuntimeManifestPins(pins))throw Error('INDEPENDENT_RUNTIME_MANIFEST_PINS_INVALID');
+ const pin=pins[kind],directory=path.resolve(root),manifestPath=path.join(directory,spec.file);
+ const read=()=>{
+  const rootStat=io.lstatSync(directory),real=io.realpathSync(directory);
+  if(!rootStat.isDirectory()||rootStat.isSymbolicLink()||path.resolve(real)!==directory)
+   throw Error('INDEPENDENT_RUNTIME_ROOT_UNTRUSTED');
+  const before=io.lstatSync(manifestPath);
+  if(!before.isFile()||before.isSymbolicLink()||before.nlink!==1||before.size<2||before.size>131072)
+   throw Error('INDEPENDENT_RUNTIME_MANIFEST_UNTRUSTED');
+  const bytes=io.readFileSync(manifestPath),after=io.lstatSync(manifestPath);
+  if(!Buffer.isBuffer(bytes)||bytes.length!==before.size||after.size!==before.size||
+   after.mtimeMs!==before.mtimeMs||after.ctimeMs!==before.ctimeMs||
+   after.ino!==before.ino||after.dev!==before.dev||after.nlink!==1||after.isSymbolicLink())
+   throw Error('INDEPENDENT_RUNTIME_MANIFEST_CHANGED');
+  if(createHash('sha256').update(bytes).digest('hex')!==pin.sha256)
+   throw Error('INDEPENDENT_RUNTIME_MANIFEST_DIGEST_MISMATCH');
+  let manifest;try{manifest=JSON.parse(bytes.toString('utf8'));}catch{throw Error('INDEPENDENT_RUNTIME_MANIFEST_INVALID');}
+  if(manifest?.schema!==spec.schema||manifest?.[spec.sourceField]!==pin.sourceSha)
+   throw Error('INDEPENDENT_RUNTIME_MANIFEST_IDENTITY_MISMATCH');
+  return {bytes,manifest};
+ };
+ return read();
+}
+function verifyInstalledExecutionFiles(root,files,required=[]){
+ let cursor=path.resolve(root);
+ for(;;){const st=fs.lstatSync(cursor);if(!st.isDirectory()||st.isSymbolicLink())throw Error('INDEPENDENT_EXECUTOR_PATH_ALIAS');const parent=path.dirname(cursor);if(parent===cursor)break;cursor=parent;}
+ if(!files||typeof files!=='object'||Array.isArray(files)||Object.keys(files).length<1||!required.every(p=>Object.hasOwn(files,p)))
+  throw Error('INDEPENDENT_EXECUTOR_MANIFEST_INVALID');
+ for(const [rel,pin] of Object.entries(files)){
+  if(!/^(controller\/[a-z0-9-]+\.mjs|config\/operations\.json|tools\/[a-z0-9-]+\.(mjs|vbs))$/.test(rel)
+   ||!/^[a-f0-9]{64}$/.test(pin))throw Error('INDEPENDENT_EXECUTOR_PATH_INVALID');
+  const file=path.join(root,rel),st=fs.lstatSync(file);
+  if(!st.isFile()||st.isSymbolicLink()||st.nlink!==1
+   ||createHash('sha256').update(fs.readFileSync(file)).digest('hex')!==pin)
+   throw Error('INDEPENDENT_EXECUTOR_BYTES_UNVERIFIED');
+ }
+}
+export async function executeIndependentJob(issue,{executeA,executeB}={}){
+ const grade=independentExecutionRoute(issue);
+ if(!grade)return {status:'BLOCKED',code:'UNREGISTERED_OPERATION'};
+ // C already has independently installed handoff/recovery transactions. Do
+ // not create a second claim or execute the same system transition twice.
+ if(['pc-maintenance-handoff','pc-independent-installed-recovery'].includes(issue?.title))return {status:'QUEUED',code:'EXISTING_INDEPENDENT_SYSTEM_ROUTE',grade};
+ const port=grade==='A'?executeA:executeB;
+ if(typeof port!=='function')return {status:'BLOCKED',code:'EXECUTOR_NOT_INSTALLED',grade};
+ const raw=await port(issue),result=raw?.report??raw;
+ // Preserve only the already public, format-checked Engine execution identity.
+ const executionSha=grade==='A'&&raw?.report?.schema==='ZGMINI_PC_RESULT_V1'&&
+  result.status==='PASS'&&/^[a-f0-9]{40}$/.test(result.actualExecutionSha??'')?result.actualExecutionSha:null;
+ return {status:result?.status??'UNKNOWN',code:result?.code??'RESULT_UNVERIFIED',grade,
+  ...(executionSha?{actualExecutionSha:executionSha}:{})};
+}
+const PUBLIC_OPERATING_AUDIT_CODES=new Set(['OPERATING_AUDIT_READONLY_VERIFIED','OPERATING_AUDIT_EVIDENCE_INCOMPLETE','RUNNER_COMMAND_EXECUTED']);
+const INDEPENDENT_PREFLIGHT_CODES=new Set(["INDEPENDENT_RUNTIME_MANIFEST_PINS_INVALID","INDEPENDENT_RUNTIME_ROOT_UNTRUSTED","INDEPENDENT_RUNTIME_MANIFEST_UNTRUSTED","INDEPENDENT_RUNTIME_MANIFEST_CHANGED","INDEPENDENT_RUNTIME_MANIFEST_DIGEST_MISMATCH","INDEPENDENT_RUNTIME_MANIFEST_INVALID","INDEPENDENT_RUNTIME_MANIFEST_IDENTITY_MISMATCH","INDEPENDENT_EXECUTOR_PATH_ALIAS","INDEPENDENT_EXECUTOR_MANIFEST_INVALID","INDEPENDENT_EXECUTOR_PATH_INVALID","INDEPENDENT_EXECUTOR_BYTES_UNVERIFIED","INDEPENDENT_PREFLIGHT_EXCEPTION"]);
+// Only wrap read-only verification, never engine execution or Receiver ledger effects.
+export function verifyIndependentPreflight(check){
+ try{return {ok:true,value:check()};}catch(error){
+  const code=error instanceof Error&&INDEPENDENT_PREFLIGHT_CODES.has(error.message)?error.message:'INDEPENDENT_PREFLIGHT_EXCEPTION';
+  return {ok:false,result:{status:'BLOCKED',code}};
+ }
+}
+const PUBLIC_RESULT_CODES=new Set([...PUBLIC_OPERATING_AUDIT_CODES,...INDEPENDENT_PREFLIGHT_CODES,'CONTROLLER_TRANSITION_ACTIVE','REGISTERED_A_OPERATION_REQUIRED','A_READONLY_EFFECT_NOT_ALLOWED','ALL_EXECUTION_SLOTS_BUSY','RESOURCE_WAIT_MEMORY','LEASE_BUSY','PROTECTED_TASK_XML_QUERY_FAILED','PROTECTED_STATE_POSTCHECK_UNVERIFIED','MAINTENANCE_EXECUTION_ADAPTER_NOT_INSTALLED','INDEPENDENT_EXECUTION_OUTCOME_UNKNOWN','PREFLIGHT_NOT_COMPLETED','RESULT_UNVERIFIED','JOB_EXECUTION_TIMEOUT','WORKER_RESULT_MISSING','WORKER_TERMINATION_UNVERIFIED']);
+function independentPublicReceipt(receipt){
+ const status=['PASS','FAIL','BLOCKED','UNKNOWN','STATE_UNKNOWN','QUEUED','SUCCEEDED','POSTCHECK_PENDING'].includes(receipt.status)?receipt.status:'UNKNOWN';
+ return '<!-- zgmini-independent-job:'+receipt.issueNumber+' -->\nIndependent Controller '+receipt.grade+' — '+status+'\n\nexecutionRoute=INDEPENDENT_WATCHDOG; issue='+receipt.issueNumber+'; code='+(PUBLIC_RESULT_CODES.has(receipt.code)?receipt.code:'RESULT_REDACTED')+
+  (receipt.grade==='A'&&status==='PASS'&&typeof receipt.actualExecutionSha==='string'&&/^[a-f0-9]{40}$/.test(receipt.actualExecutionSha)?'; actualExecutionSha='+receipt.actualExecutionSha:'');
+}
+function publishIndependentJobReceipt(receipt,run){
+ if(receipt.status==='RUNNING')return false;
+ const body=independentPublicReceipt(receipt);
+ try{
+  const pages=ghJson(['--paginate','--slurp','repos/'+REPO+'/issues/'+receipt.issueNumber+'/comments?per_page=100'],run);
+  if(!Array.isArray(pages)||pages.length>10||!pages.every(Array.isArray))return false;
+  if(pages.flat().some(x=>x.user?.id===OWNER_ID&&x.body===body))return true;
+  const created=ghJson(['--method','POST','repos/'+REPO+'/issues/'+receipt.issueNumber+'/comments','-f','body='+body],run);
+  return created?.user?.id===OWNER_ID&&created.body===body;
+ }catch{return false;}
+}
+export async function pollIndependentController({installed,run=execFileSync,platform=process.platform,env=process.env,
+ controlRoot=control,maintenanceRoot=maintenance,watchdogRoot=home,getReceiptDirectory,executeAPort,executeBPort}={}){
+ const control=controlRoot,maintenance=maintenanceRoot,home=watchdogRoot;
+ if(!independentControllerEnabled(installed))return {status:'IDLE',code:'INDEPENDENT_CONTROLLER_NOT_ENABLED'};
+ if(platform!=='win32'||env.GITHUB_ACTIONS||env.RUNNER_NAME)
+  return {status:'BLOCKED',code:'NOT_WATCHDOG_HOST'};
+ try{
+  if(!validInstalledPolicy(installed)||verifyIndependentCasBundle({root:control,
+   manifest:installed.independentCasPolicy.bundleManifest,
+   expectedManifestSha256:installed.independentCasPolicy.bundleManifestSha256}).status!=='PASS')
+   return {status:'BLOCKED',code:'INDEPENDENT_CAS_BUNDLE_UNVERIFIED'};
+  if(!validIndependentRuntimeManifestPins(installed.externalRuntimeManifestPins))
+   return {status:'BLOCKED',code:'INDEPENDENT_RUNTIME_MANIFEST_PINS_INVALID'};
+  const viewer=ghJson(['user'],run),repository=ghJson(['repos/'+REPO],run);
+  if(viewer?.id!==OWNER_ID||viewer?.login!==OWNER||repository?.id!==REPO_ID
+   ||repository.owner?.id!==OWNER_ID||repository.full_name!==REPO)
+   return {status:'BLOCKED',code:'GITHUB_READER_IDENTITY_MISMATCH'};
+  const pages=ghJson(['--paginate','--slurp','repos/'+REPO+'/issues?state=open&labels=pc-independent&per_page=100'],run);
+  if(!Array.isArray(pages)||pages.length>10||!pages.every(Array.isArray))
+   return {status:'BLOCKED',code:'GITHUB_ISSUE_INVENTORY_INCOMPLETE'};
+  const receipts=getReceiptDirectory?getReceiptDirectory():trustedReceiptDirectory(installed.independentCasPolicy,{run});
+  for(const summary of pages.flat().sort((a,b)=>a.number-b.number)){
+   if(summary.pull_request||!Number.isSafeInteger(summary.number))continue;
+   const issue=ghJson(['repos/'+REPO+'/issues/'+summary.number],run);
+   if(issue?.state!=='open'||issue.pull_request||issue.number!==summary.number
+    ||issue.user?.id!==OWNER_ID||issue.user.login!==OWNER
+    ||!issue.labels?.some(x=>x.name==='pc-independent'))continue;
+   const grade=independentExecutionRoute(issue);
+   if(!grade)continue;
+   if(['pc-maintenance-handoff','pc-independent-installed-recovery'].includes(issue?.title))continue; // Existing Watchdog system intake owns its journal.
+   const file=path.join(receipts,'independent-job-'+issue.number+'.json');
+   const bodyDigest=createHash('sha256').update(issue.body??'').digest('hex');
+   let resume=false;
+   if(fs.existsSync(file)){
+    const st=fs.lstatSync(file);
+    if(!st.isFile()||st.isSymbolicLink()||st.nlink!==1||st.size>16384)throw Error('RECEIPT_PATH_UNTRUSTED');
+    const old=JSON.parse(fs.readFileSync(file));
+    if(old.schema!=='ZGMINI_INDEPENDENT_JOB_RECEIPT_V1'||old.issueNumber!==issue.number||old.grade!==grade)throw Error('RECEIPT_BINDING_UNVERIFIED');
+    if(old.bodyDigest!==bodyDigest)return {status:'BLOCKED',code:'REQUEST_CHANGED_AFTER_CLAIM',issueNumber:issue.number};
+    resume=old.status==='QUEUED'&&old.resumeAllowed===true;
+    if(!resume&&(!old.reportPublished||(!old.diagnosticPublished&&PUBLIC_RESULT_CODES.has(old.code))||(PUBLIC_OPERATING_AUDIT_CODES.has(old.code)&&old.publishedAuditCode!==old.code))&&publishIndependentJobReceipt(old,run)){
+     const tmp=file+'.publish.tmp';fs.writeFileSync(tmp,JSON.stringify({...old,reportPublished:true,diagnosticPublished:true,...(PUBLIC_OPERATING_AUDIT_CODES.has(old.code)?{publishedAuditCode:old.code}:{})})+'\n',{flag:'wx',mode:0o600});fs.renameSync(tmp,file);
+    }
+    if(!resume)continue; // RUNNING/UNKNOWN never grant a replay, either.
+   }
+   const start={schema:'ZGMINI_INDEPENDENT_JOB_RECEIPT_V1',issueNumber:issue.number,
+    bodyDigest,grade,status:'RUNNING',at:new Date().toISOString()};
+   const claimBytes=JSON.stringify(start)+'\n';
+   const claimFile=resume?file+'.resume.tmp':file;
+   const fd=fs.openSync(claimFile,'wx',0o600);try{fs.writeFileSync(fd,claimBytes);fs.fsyncSync(fd);}finally{fs.closeSync(fd);}
+   if(resume)fs.renameSync(claimFile,file);
+   if(fs.readFileSync(file,'utf8')!==claimBytes)throw Error('INDEPENDENT_CLAIM_READBACK_FAILED');
+   let result;
+   try{result=await executeIndependentJob(issue,{
+    executeA:executeAPort??(async issue=>{
+     if(fs.existsSync(path.join(home,'PAUSE'))||fs.existsSync(path.join(control,'DRAIN'))
+      ||fs.existsSync(path.join(maintenance,'leases/controller-install')))
+      return {status:'BLOCKED',code:'CONTROLLER_TRANSITION_ACTIVE'};
+     const preflight=verifyIndependentPreflight(()=>{
+      const pin=verifyIndependentRuntimeManifest({installed,kind:'controller',root:control});
+      verifyInstalledExecutionFiles(control,pin.manifest.controllerFiles,['controller/engine.mjs','controller/common.mjs','controller/operations.mjs','controller/worker.mjs','config/operations.json']);
+      return pin;
+     });
+     if(!preflight.ok)return preflight.result;
+     const hostPin=preflight.value,host=hostPin.manifest;
+     const policy=JSON.parse(fs.readFileSync(path.join(control,'config/operations.json')));
+     const request=JSON.parse(issue.body);
+     if(policy.operations?.[request.operation]?.grade!=='A')return {status:'BLOCKED',code:'REGISTERED_A_OPERATION_REQUIRED'};
+     if(request.operation==='employment-r6-candidate-stage-readonly'&&(request.pit0605Raw||request.pit0408Private))
+      return {status:'BLOCKED',code:'A_READONLY_EFFECT_NOT_ALLOWED'};
+
+     // A logical slot shares the existing leases; no Runner or Actions job is
+     // started or impersonated. Request ledger still prevents cross-route replay.
+     const seat=Array.from({length:policy.seats},(_,i)=>i+1).find(n=>!fs.existsSync(path.join(control,'leases','seat-'+n)));
+     if(!seat)return {status:'QUEUED',code:'ALL_EXECUTION_SLOTS_BUSY'};
+     const recheck=verifyIndependentPreflight(()=>{
+      verifyInstalledExecutionFiles(control,host.controllerFiles,['controller/engine.mjs','controller/common.mjs','controller/operations.mjs','controller/worker.mjs','config/operations.json']);
+      if(!hostPin.bytes.equals(verifyIndependentRuntimeManifest({installed,kind:'controller',root:control}).bytes))throw Error('INDEPENDENT_RUNTIME_MANIFEST_CHANGED');
+     });
+     if(!recheck.ok)return recheck.result;
+     const engine=await import(pathToFileURL(path.join(control,'controller/engine.mjs')).href);
+     if(engine.independentExecutionVersion!==1)return {status:'BLOCKED',code:'INDEPENDENT_ENGINE_ADAPTER_NOT_INSTALLED'};
+     const {executeJob}=engine;
+     const owner=JSON.parse(fs.readFileSync(path.join(home,'receiver/owner.json')));
+     const independentAuthority={pid:process.pid,nonce:owner.nonce};
+     return executeJob(request,{root:control,host,policy,seat,runId:'90'+issue.number,attempt:1,independentAuthority});
+    }),
+    executeB:executeBPort??(async issue=>{
+     const maintenancePin=verifyIndependentRuntimeManifest({installed,kind:'maintenance',root:maintenance});
+     const manifest=maintenancePin.manifest;
+     verifyInstalledExecutionFiles(maintenance,manifest.files,['tools/maintenance-agent.mjs','tools/maintenance-contract.mjs','tools/update.mjs','tools/maintenance-lock.mjs','tools/source-bundle-register.mjs','tools/maintenance-apply.mjs','tools/maintenance-ancestry.vbs']);
+     if(!maintenancePin.bytes.equals(verifyIndependentRuntimeManifest({installed,kind:'maintenance',root:maintenance}).bytes))
+      throw Error('INDEPENDENT_RUNTIME_MANIFEST_CHANGED');
+     const {createMaintenanceAgent}=await import(pathToFileURL(path.join(maintenance,'tools/maintenance-agent.mjs')).href);
+     const agent=createMaintenanceAgent({stateDir:maintenance,independentExecution:true,
+      verifyInstalledSource:()=>verifyInstalledExecutionFiles(maintenance,manifest.files)});
+     if(agent.independentExecutionSupported!==true)return {status:'BLOCKED',code:'MAINTENANCE_EXECUTION_ADAPTER_NOT_INSTALLED'};
+     // The existing Receiver owns the Windows Startup-origin proof. Observe its
+     // shared ledger instead of spawning the updater under a different parent.
+     const request=JSON.parse(issue.body),ledger=agent.loadLedger(request.requestId);
+     if(!ledger||ledger.status==='RUNNING')return {status:'QUEUED',code:'INDEPENDENT_MAINTENANCE_PENDING'};
+     if(ledger.issueNumber!==issue.number||ledger.actor!==OWNER||ledger.bodyDigest!==createHash('sha256').update(issue.body).digest('hex'))
+      return {status:'BLOCKED',code:'INDEPENDENT_MAINTENANCE_RECEIPT_MISMATCH'};
+     return {status:ledger.result?.status??ledger.status,code:ledger.result?.code??ledger.code??'INDEPENDENT_MAINTENANCE_RECEIPT'};
+    })
+   });}catch{result={status:'UNKNOWN',code:'INDEPENDENT_EXECUTION_OUTCOME_UNKNOWN'};}
+   const terminal={...start,status:result.status,code:/^[A-Z0-9_]{1,100}$/.test(result.code??'')?result.code:'RESULT_REDACTED',
+    at:new Date().toISOString(),executionRoute:'INDEPENDENT_WATCHDOG',
+    ...(result.actualExecutionSha?{actualExecutionSha:result.actualExecutionSha}:{}),
+    resumeAllowed:result.status==='QUEUED'&&['MAINTENANCE_INSTALL_IN_PROGRESS','ALL_EXECUTION_SLOTS_BUSY','INDEPENDENT_MAINTENANCE_PENDING'].includes(result.code)};
+   const tmp=file+'.tmp';fs.writeFileSync(tmp,JSON.stringify(terminal)+'\n',{flag:'wx',mode:0o600});fs.renameSync(tmp,file);
+   // Retry delivery from the durable terminal receipt, never the effect.
+   if(publishIndependentJobReceipt(terminal,run)){
+    const published={...terminal,reportPublished:true,diagnosticPublished:true,...(PUBLIC_OPERATING_AUDIT_CODES.has(terminal.code)?{publishedAuditCode:terminal.code}:{})},tmp=file+'.published.tmp';
+    fs.writeFileSync(tmp,JSON.stringify(published)+'\n',{flag:'wx',mode:0o600});fs.renameSync(tmp,file);
+   }
+   return {...terminal};
+  }
+  return {status:'IDLE',code:'NO_NEW_INDEPENDENT_REQUEST'};
+ }catch{return {status:'UNKNOWN',code:'INDEPENDENT_CONTROLLER_POLL_FAILED'};}
+}

@@ -1,0 +1,128 @@
+{
+  "schema": "ZGMINI_PUBLIC_MIGRATION_PRIVATE_JOB_DISPOSITION_V1",
+  "baseline": {
+    "workflowFiles": 82,
+    "topLevelJobs": 104,
+    "privateTrueOccurrences": 55,
+    "affectedJobs": 51,
+    "privateOnlyJobs": 16,
+    "hybridPrivatePublicJobs": 35,
+    "publicGuardJobs": 32,
+    "noPrivatePredicateJobs": 21,
+    "selfHostedJobs": 55
+  },
+  "dispositions": [
+    {
+      "file": "ci-approval-event-intake.yml",
+      "job": "observe-source-completion",
+      "class": "local-observer-with-host-scope",
+      "action": "preserve-private",
+      "evidence": "The same workflow has a GitHub-hosted public-publication observer; this local path confirms the operating PC host and local installed scope."
+    },
+    {
+      "file": "ci-approved-a-once.yml",
+      "job": "verify-native-receiver",
+      "class": "native-receiver-installed-policy",
+      "action": "preserve-private",
+      "evidence": "Bot-originated receiver reads an installed Native A policy on the operating PC; execution has a separate native-A execution opt-in. The Public Owner A route is a distinct path, not this installed receiver."
+    },
+    {
+      "file": "cnn-sidecar-b-once.yml",
+      "job": "cnn-sidecar-approved-onefile",
+      "class": "approved-b-host-effect",
+      "action": "preserve-private",
+      "evidence": "Performs an exact one-file Sidecar B transaction on the Windows operating PC after approval preflight and candidate source pinning."
+    },
+    {
+      "file": "pc-approved-runtime-b-once.yml",
+      "job": "approved-runtime-b",
+      "class": "approved-b-host-effect",
+      "action": "preserve-private",
+      "evidence": "Applies an exact configured runtime B effect through the Writer B lane and returns sanitized result evidence."
+    },
+    {
+      "file": "pc-approved-runtime-b-once.yml",
+      "job": "r47-cmd-onefile-b",
+      "class": "approved-b-task-effect",
+      "action": "preserve-private",
+      "evidence": "Applies an approved one-file Task CMD CAS operation using an exact source pin and Windows adapter."
+    },
+    {
+      "file": "pc-approved-runtime-b-once.yml",
+      "job": "w05-r304-service-bls-once",
+      "class": "approved-b-data-effect",
+      "action": "preserve-private",
+      "evidence": "Performs an approved one-shot service/BLS collection into the existing SQLite store under the shared Writer B lane."
+    },
+    {
+      "file": "pc-employment-r6-registered-data-once.yml",
+      "job": "r6-registered-b",
+      "class": "approved-b-data-and-publisher-effect",
+      "action": "preserve-private",
+      "evidence": "Runs an exact registered-v2 data collection and existing publisher; source comments distinguish source overlay installation from provider/DB/D1 effects."
+    },
+    {
+      "file": "pc-er1-nov-forecast-publish.yml",
+      "job": "saved-forecast-publish",
+      "class": "publisher-effect",
+      "action": "preserve-private",
+      "evidence": "Publishes the saved November forecast from a fixed source checkout and uses the Windows operating runner."
+    },
+    {
+      "file": "pc-inflation-official-manual-b-once.yml",
+      "job": "inflation-official-manual-b",
+      "class": "dormant-unapproved-b-candidate",
+      "action": "preserve-private-and-disabled",
+      "evidence": "Workflow explicitly says not to enable until a reviewed B manifest and operator approval for the exact PC source and Core lock contract exist; a separate enable variable is required."
+    },
+    {
+      "file": "pc-job.yml",
+      "job": "approved-pc-job",
+      "class": "legacy-local-pc-effect-with-public-a-alternative",
+      "action": "preserve-private",
+      "evidence": "A separate public-approved-a path already exists in pc-job.yml; keep the legacy local approved PC job private rather than broadening its event admission."
+    },
+    {
+      "file": "pc-publication-b.yml",
+      "job": "approved-publication-b",
+      "class": "dormant-b-publication-proposal",
+      "action": "preserve-private-and-disabled",
+      "evidence": "Workflow comments say proposal only and disabled pending separate activation approval and Windows proof; raw manifest, Owner Issue comment and dual-source proof are required."
+    },
+    {
+      "file": "pc-shared-issue-admission.yml",
+      "job": "inspect-known-approval-issue",
+      "class": "local-admission-with-public-reject-observer",
+      "action": "preserve-private",
+      "evidence": "A separate Ubuntu Public job records a rejected known request without PC execution; the self-hosted path remains the local installed-scope observer."
+    },
+    {
+      "file": "pc-theme-r54-evidence-once.yml",
+      "job": "r54-raw-evidence-once",
+      "class": "sensitive-raw-evidence",
+      "action": "preserve-private",
+      "evidence": "Reads fixed R54 raw evidence from the existing PC without provider or write effects; raw evidence remains inside the Private host boundary."
+    },
+    {
+      "file": "pc-watchdog-b-upgrade-once.yml",
+      "job": "watchdog-b-approved-only",
+      "class": "watchdog-b-host-effect",
+      "action": "preserve-private",
+      "evidence": "Runs the approved Windows watchdog B upgrade path; no Public Owner branch or separately proven public installed-scope policy is present."
+    },
+    {
+      "file": "pc-watchdog-guardian-activate-once.yml",
+      "job": "guardian-watchdog-activation-b",
+      "class": "watchdog-b-host-effect",
+      "action": "preserve-private",
+      "evidence": "Activates the Guardian Watchdog through a B one-shot path on the self-hosted Windows PC."
+    },
+    {
+      "file": "pc-writer-b-source-once.yml",
+      "job": "writer-source-approved-b",
+      "class": "writer-b-host-effect",
+      "action": "preserve-private",
+      "evidence": "Contains multiple Writer B source/Task and read-only operations sharing the operating PC Writer B lane; exact per-request approvals and CAS protections remain required."
+    }
+  ]
+}

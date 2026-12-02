@@ -1,0 +1,26 @@
+name: Development lifecycle source contracts
+on:
+  pull_request:
+    paths:
+      - 'tools/development-lifecycle.mjs'
+      - 'controller/issue-lifecycle-eligibility.mjs'
+      - 'controller/issue-lifecycle-process-evidence.mjs'
+      - 'tests/issue-lifecycle-process-evidence.test.mjs'
+      - 'tests/development-lifecycle.test.mjs'
+      - 'tests/issue-lifecycle-eligibility.test.mjs'
+      - '.github/workflows/development-lifecycle*.yml'
+permissions:
+  contents: read
+jobs:
+  development-lifecycle-source-contracts:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - run: node --test tests/development-lifecycle.test.mjs tests/issue-lifecycle-eligibility.test.mjs tests/issue-lifecycle-process-evidence.test.mjs

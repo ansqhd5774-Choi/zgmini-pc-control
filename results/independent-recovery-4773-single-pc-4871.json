@@ -1,0 +1,73 @@
+{
+  "schema": "ZGMINI_4773_SINGLE_PC_WRITER_RECOVERY_V1",
+  "at": "2026-11-30T17:20:15.584Z",
+  "status": "PASS",
+  "sourcePr": 4870,
+  "requestIssue": 4871,
+  "operation": {
+    "schema": "ZGMINI_SINGLE_PC_WRITER_RESULT_V1",
+    "requestId": "db0ad7a3-deb4-46ec-8e5b-d68756f7b45f",
+    "issueNumber": 4871,
+    "controlSha": "ef269a11d7da536e5736be6fba0576d67cb7b22f",
+    "manifestSha256": "c4f58408f4360f7d03b9c359cda78ce4602c447d86ff15ad538cdb57d820acda",
+    "result": {
+      "status": "WRITER_B_INSTALLED_VERIFIED",
+      "sourceSha": "728ec29988eb9da58ee232b8d800fc37bf075809",
+      "requestId": "db0ad7a3-deb4-46ec-8e5b-d68756f7b45f",
+      "changedPaths": [
+        "scripts/pc-writer/local-cycle.mjs",
+        "scripts/pc-writer/marketparquet-paid-store.mjs",
+        "scripts/pc-writer/us-breadth-paid-r2-cycle.mjs",
+        "scripts/pc-writer/us-breadth-paid-r2-stored.mjs"
+      ],
+      "mode": "LOCAL_OVERLAY",
+      "localOnly": true,
+      "baseHead": "c8ed53a3991212dd1778742cda8a86ac133e0796",
+      "candidateSourceSha": "f7ea89305df8471ffb1827d974fc2e0c223d0b09",
+      "manifestSha256": "c4f58408f4360f7d03b9c359cda78ce4602c447d86ff15ad538cdb57d820acda",
+      "baseTreeOid": "7fbec85097e6980132912d73b04e085e324983c4",
+      "preparedTreeOid": "46708e91fd854e707ef2aa4299ba901562b93abb",
+      "provenanceSha256": "d5c5d539cee330b1de4c349d9db424f39658390865d56914fb88f6bba56ea0ef"
+    }
+  },
+  "postcheck": {
+    "status": "PASS",
+    "headMatchesConfig": true,
+    "head": "728ec29988eb9da58ee232b8d800fc37bf075809",
+    "files": [
+      {
+        "path": "scripts/pc-writer/local-cycle.mjs",
+        "sha256": "06ff928141a68378d3011106261cb5b38eaa6ef5791e7e0f9b77f5d041906844",
+        "matchesApprovedAfter": true
+      },
+      {
+        "path": "scripts/pc-writer/marketparquet-paid-store.mjs",
+        "sha256": "40165c909392c9dd69fa5df49c2793e5361c2016a72ca6da8b0067d497e2c1c4",
+        "matchesApprovedAfter": true
+      },
+      {
+        "path": "scripts/pc-writer/us-breadth-paid-r2-cycle.mjs",
+        "sha256": "6f194b20a13c21e1c458094069a3f709f4833ab5fd10fc522844581fae191ea1",
+        "matchesApprovedAfter": true
+      },
+      {
+        "path": "scripts/pc-writer/us-breadth-paid-r2-stored.mjs",
+        "sha256": "be18875730948bbdcc0fca49f9de95a6c6e84022d3ba255cdb155c5ad51f7dae",
+        "matchesApprovedAfter": true
+      }
+    ],
+    "taskXmlSha256": "dd81987c7efa4b1e343af30329a580613bb920dec89c1aa7a436ef935f0bb028",
+    "coreTaskEnabled": true,
+    "configOnlySourceChanged": true,
+    "backupFilesVerified": 6,
+    "sourceSwitches": 1,
+    "coreResumes": 1,
+    "journalFinalized": true,
+    "sharedWriterLeaseAbsent": true,
+    "exactChangedPaths": true
+  },
+  "retiredNativePolicyReactivated": false,
+  "isolatedPcUsed": false,
+  "providerCallsByInstaller": 0,
+  "dbChangesByInstaller": 0
+}

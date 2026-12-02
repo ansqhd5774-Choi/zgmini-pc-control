@@ -7,7 +7,7 @@ import {randomUUID} from 'node:crypto';
 import {changeProviderFlags} from './patch.mjs';
 import {FLAGS,FILE,APPROVAL_SCHEMA,SCOPE,verifyApproval,
   authorize,REQUEST_SCHEMA,OPERATION,CONTROL_REPO,ACTOR,ISSUE_TITLE,ISSUE_LABEL,
-  sha256} from './contract.mjs';
+  sha256,verifyEvent} from './contract.mjs';
 import {applyApprovedFlags,loadAuthorization,normalizeAclEvidence,
   flushCopiedBackup} from './run.mjs';
 import {sanitizeReport,uploadReport} from './report.mjs';
@@ -42,6 +42,28 @@ test('issue owner, unique request and raw manifest hash are required',()=>{
     manifestBytes:Buffer.from(JSON.stringify({...manifest,runCount:2}))}));
   assert.throws(()=>authorize({event:{...event(req),sender:{login:'other'}},env,
     manifestBytes:Buffer.from(JSON.stringify(manifest))}));
+});
+test('Public Owner provider flag B request requires exact repository, owner, sender, author IDs and Main ref',()=>{
+  const req=request();
+  const e=event(req);
+  e.repository={full_name:CONTROL_REPO,private:false,id:1442936296,owner:{id:327938088}};
+  e.sender={login:ACTOR,id:327938088};
+  e.issue.user={login:ACTOR,id:327938088};
+  const publicEnv={...env,GITHUB_REF:'refs/heads/main'};
+  assert.equal(verifyEvent(e,publicEnv).requestId,req.requestId);
+  for(const mutate of [
+    x=>x.repository.id=1,
+    x=>x.repository.owner.id=1,
+    x=>x.sender.id=1,
+    x=>x.issue.user.id=1
+  ]){
+    const bad=structuredClone(e);mutate(bad);
+    assert.throws(()=>verifyEvent(bad,publicEnv),{code:'PROVIDER_B_EVENT_AUTH_STOP'});
+  }
+  assert.throws(()=>verifyEvent(e,{...publicEnv,GITHUB_REF:'refs/heads/feature'}),
+    {code:'PROVIDER_B_EVENT_AUTH_STOP'});
+  const withoutLabel=structuredClone(e);withoutLabel.issue.labels=[];
+  assert.throws(()=>verifyEvent(withoutLabel,publicEnv),{code:'PROVIDER_B_EVENT_AUTH_STOP'});
 });
 test('workspace manifest must match exact owner event and pinned control SHA',()=>{
   const req=request(),root=fs.mkdtempSync(path.join(os.tmpdir(),'config-b-auth-'));
@@ -280,4 +302,45 @@ test('one JSON upload failure cannot be called 2/2 verified',async()=>{
   assert.equal(result.delivery,'RESULT_DELIVERY_UNVERIFIED');
   assert.equal(result.verified,1);
   assert.equal(result.status,'PROVIDER_B_STATE_UNKNOWN');
+});
+
+test('Provider Flags source CI uses Node24 pinned Action and checks its own PR changes',()=>{
+ const yaml=fs.readFileSync(new URL('../.github/workflows/provider-flags-b-source-ci.yml',import.meta.url),'utf8');
+ for(const required of [
+  "'.github/workflows/provider-flags-b-source-ci.yml'",
+  'pull_request:',
+  'runs-on: ubuntu-24.04',
+  'permissions:',
+  'contents: read',
+  'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1',
+  'actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444',
+  'persist-credentials: false',
+  "node-version: '22'",
+  'package-manager-cache: false',
+ ])assert.ok(yaml.includes(required),'missing source CI contract: '+required);
+ for(const old of [
+  'actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020',
+  'self-hosted','contents: write','issues: write',
+ ])assert.ok(!yaml.includes(old),'forbidden source CI contract: '+old);
+});
+
+test('provider flags B once uses Node24 checkout while retaining exact approved effect and identity',()=>{
+ const yaml=fs.readFileSync(new URL('../.github/workflows/pc-writer-provider-flags-once.yml',import.meta.url),'utf8');
+ assert.equal((yaml.match(/actions\/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1/g)||[]).length,1);
+ assert.doesNotMatch(yaml,/actions\/checkout@11d5960a326750d5838078e36cf38b85af677262/);
+ for(const fixed of [
+  'types: [opened]',
+  "github.event.issue.title == 'pc-writer-provider-flags-once'",
+  "contains(github.event.issue.labels.*.name, 'pc-writer-b-install')",
+  "github.actor == 'ansqhd5774-Choi'",
+  "github.event.repository.owner.id == 327938088",
+  "github.run_attempt == 1",
+  'runs-on: [self-hosted, Windows, X64, zgmini-pc-control]',
+  'ref: ${{ github.sha }}',
+  'path: provider-b-control',
+  'persist-credentials: false',
+  'Apply exact approved flags, protect and verify original',
+  'Create-only result JSON and TXT with readback'
+ ])assert.ok(yaml.includes(fixed),'unchanged B approval condition: '+fixed);
+ assert.doesNotMatch(yaml,/workflow_dispatch:|pull_request:|schedule:/);
 });

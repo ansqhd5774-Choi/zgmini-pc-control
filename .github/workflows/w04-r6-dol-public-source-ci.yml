@@ -1,0 +1,95 @@
+name: ZGMINI W04 R6 DOL Public Hosted Source CI
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - 'r6-registered-data-b/**'
+      - 'shared-resource/issue-admission.mjs'
+      - 'tests/shared-resource-issue-admission.test.mjs'
+      - 'controller/employment-r6-collection-evidence-readonly.mjs'
+      - 'tests/employment-r6-collection-evidence-readonly.test.mjs'
+      - 'controller/employment-r6-raw-run-attestation-readonly.mjs'
+      - 'tests/employment-r6-raw-run-light-attestation.test.mjs'
+      - 'tests/w04-raw27-lineage-selective-b.test.mjs'
+      - 'controller/employment-r6-candidate-readonly.mjs'
+      - 'tests/employment-r6-candidate-readonly.test.mjs'
+      - 'tests/w04-pit0605-controller-private-evidence.test.mjs'
+      - 'tests/w04-pit0408-private-ledger.test.mjs'
+      - 'tests/w04-pit0408-selective-controller-b.test.mjs'
+      - 'tests/w04-pit0605-selective-controller-b.test.mjs'
+      - 'tests/w04-public-source-ci.test.mjs'
+      - 'approvals/controller-updates/d770edbf8dd8193cafcd8e33c9404af48465a07d.json'
+      - 'approvals/controller-selective-targets/d770edbf8dd8193cafcd8e33c9404af48465a07d.json'
+      - 'approvals/controller-updates/f896b2fd05ca6df845e446497ddc71b076fa3ab0.json'
+      - 'approvals/controller-selective-targets/f896b2fd05ca6df845e446497ddc71b076fa3ab0.json'
+      - 'approvals/source-bundles/manifests/**'
+      - 'approvals/employment-r6-registered-data/**'
+      - '.github/workflows/w04-r6-dol-manual-source-tests.yml'
+      - '.github/workflows/w04-r6-dol-public-source-ci.yml'
+permissions:
+  contents: read
+concurrency:
+  group: zgmini-w04-r6-dol-public-source-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  hosted-source:
+    if: >-
+      github.repository == 'ansqhd5774-Choi/zgmini-pc-control' &&
+      github.event.repository.full_name == 'ansqhd5774-Choi/zgmini-pc-control' &&
+      github.event.repository.private == false &&
+      github.event.repository.id == 1442936296 &&
+      github.event.repository.owner.id == 327938088 &&
+      github.event.pull_request.base.ref == 'main' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.head.repo.id == 1442936296 &&
+      github.event.pull_request.user.login == 'ansqhd5774-Choi' &&
+      github.event.pull_request.user.id == 327938088 &&
+      github.actor == 'ansqhd5774-Choi'
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - name: Syntax-check R6 readonly and injected-operation source/tests
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $files = @(
+            'r6-registered-data-b/dol-manual-v1.mjs',
+            'r6-registered-data-b/operation.mjs',
+            'r6-registered-data-b/history-repair.mjs',
+            'r6-registered-data-b/report.mjs',
+            'controller/employment-r6-collection-evidence-readonly.mjs',
+            'controller/employment-r6-raw-run-attestation-readonly.mjs',
+            'controller/employment-r6-candidate-readonly.mjs',
+            'shared-resource/issue-admission.mjs',
+            'tests/w04-public-source-ci.test.mjs'
+          )
+          foreach ($file in $files) {
+            node --check $file
+            if ($LASTEXITCODE -ne 0) { throw "Syntax check failed: $file" }
+          }
+      - name: Run fixture-backed R6, private-ledger, lineage and admission contracts
+        run: >-
+          node --test --test-concurrency=1
+          r6-registered-data-b/dol-manual-v1.test.mjs
+          r6-registered-data-b/operation.test.mjs
+          r6-registered-data-b/operation-injected.test.mjs
+          r6-registered-data-b/report.test.mjs
+          r6-registered-data-b/history-repair.test.mjs
+          tests/employment-r6-collection-evidence-readonly.test.mjs
+          tests/employment-r6-raw-run-light-attestation.test.mjs
+          tests/w04-raw27-lineage-selective-b.test.mjs
+          tests/employment-r6-candidate-readonly.test.mjs
+          tests/w04-pit0605-controller-private-evidence.test.mjs
+          tests/w04-pit0408-private-ledger.test.mjs
+          tests/w04-pit0408-selective-controller-b.test.mjs
+          tests/w04-pit0605-selective-controller-b.test.mjs
+          tests/shared-resource-issue-admission.test.mjs
+          tests/w04-public-source-ci.test.mjs

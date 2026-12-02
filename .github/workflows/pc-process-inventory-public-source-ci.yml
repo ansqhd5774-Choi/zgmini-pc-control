@@ -1,0 +1,136 @@
+name: ZGMINI PC Process Inventory Public Hosted Source CI
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - 'tools/pc-process-inventory-readonly.mjs'
+      - 'tools/supervisor-orphan-six-birth-bound-readonly.mjs'
+      - 'tests/supervisor-orphan-six-birth-bound-readonly.test.mjs'
+      - 'controller/w06-cnn-task-cadence-readonly.mjs'
+      - 'tests/w06-cnn-task-cadence-readonly.test.mjs'
+      - 'tools/ci-controller-b-receipt-root-readonly.mjs'
+      - 'tools/ci-controller-b-c-operator-readonly.mjs'
+      - 'tests/ci-controller-b-c-operator-readonly.test.mjs'
+      - 'tools/ci-controller-b-receipt-proof.mjs'
+      - 'tools/ci-controller-b-activation-readonly.mjs'
+      - 'tools/ci-native-publisher-local-readonly.mjs'
+      - 'tests/ci-native-publisher-local-readonly.test.mjs'
+      - 'tests/ci-controller-b-activation-readonly.test.mjs'
+      - 'tests/ci-controller-b-receipt-proof.test.mjs'
+      - 'tools/w03-paid-private-readonly.mjs'
+      - 'tools/w03-paid-source-coverage-readonly.mjs'
+      - 'tests/w03-paid-source-coverage-readonly.test.mjs'
+      - 'tests/w03-paid-private-readonly.test.mjs'
+      - 'tools/runner-job-history-readonly.mjs'
+      - 'tests/runner-job-history-readonly.test.mjs'
+      - 'tests/pc-process-inventory-readonly.test.mjs'
+      - 'controller/process-inventory-readonly.mjs'
+      - 'tests/controller-process-inventory-readonly.test.mjs'
+      - 'controller/cnn-sidecar-git-predicates-readonly.mjs'
+      - 'controller/cnn-r10-guard-replay-readonly.mjs'
+      - 'tests/cnn-r10-guard-replay-readonly.test.mjs'
+      - 'writer-config-b/result-pair-atomic.mjs'
+      - 'writer-config-b/result-pair-atomic.test.mjs'
+      - '.github/workflows/pc-process-inventory-readonly.yml'
+      - 'controller/s6-journal-readonly.mjs'
+      - 'tools/runner-watchdog.mjs'
+      - 'tools/independent-recovery-lane.mjs'
+      - 'tools/install-recovery-lane.mjs'
+      - 'tests/independent-recovery-lane.test.mjs'
+      - 'watchdog-b/activation-first-fail-readonly.mjs'
+      - 'tools/pc-host-inventory-readonly.mjs'
+      - 'tools/automation-status.mjs'
+      - 'tools/maintenance-contract.mjs'
+      - 'tools/maintenance-recovery.mjs'
+      - 'tools/maintenance-ancestry.vbs'
+      - 'tests/maintenance-recovery-5259.test.mjs'
+      - 'tools/ci-controller-b-c-operator-readonly.mjs'
+      - 'controller/provider-activity-runtime-readonly.mjs'
+      - 'controller/http32-two-host-checkpoints-readonly.mjs'
+      - 'controller/fear-greed-archive-readonly.mjs'
+      - 'controller/cnn-public-d1-api-readback-readonly.mjs'
+      - 'tests/cnn-public-d1-api-readback-readonly.test.mjs'
+      - 'sidecar-b/operating-probe.mjs'
+      - 'tools/maintenance-lock.mjs'
+      - 'tools/update.mjs'
+      - 'controller/fixed-readonly-bytes.mjs'
+      - 'watchdog-b/standby-r6-contract.mjs'
+      - 'tools/marketparquet-task-source-readonly.mjs'
+      - 'tools/w04-3409-source-preflight-readonly.mjs'
+      - 'tools/supervisor-orphan-seat-readonly.mjs'
+      - 'tools/supervisor-orphan-console-readonly.mjs'
+      - 'tools/supervisor-orphan-owner-preimage-readonly.mjs'
+      - 'tools/supervisor-orphan-runner-self-nonce-readonly.mjs'
+      - 'tools/supervisor-orphan-six-runner-binary-readonly.mjs'
+      - 'tools/w04-3409-archive-receipt-readonly.mjs'
+      - 'tools/w04-3516-archive-receipt-readonly.mjs'
+      - 'tools/w04-3409-operator-file-safety-readonly.mjs'
+      - 'tests/w04-3409-source-preflight-readonly.test.mjs'
+      - 'tests/w04-3516-archive-receipt-readonly.test.mjs'
+      - 'tests/supervisor-orphan-owner-preimage-readonly.test.mjs'
+      - 'tests/supervisor-orphan-runner-self-nonce-readonly.test.mjs'
+      - 'tests/supervisor-orphan-seat-readonly.test.mjs'
+      - '.github/workflows/pc-process-inventory-public-source-ci.yml'
+      - 'tests/pc-process-inventory-public-source-ci.test.mjs'
+permissions:
+  contents: read
+concurrency:
+  group: zgmini-pc-process-public-source-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  hosted-source:
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.repository == 'ansqhd5774-Choi/zgmini-pc-control' &&
+      github.event.repository.full_name == 'ansqhd5774-Choi/zgmini-pc-control' &&
+      github.event.repository.private == false &&
+      github.event.repository.id == 1442936296 &&
+      github.event.repository.owner.id == 327938088 &&
+      github.event.pull_request.base.ref == 'main' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.head.repo.id == 1442936296 &&
+      github.event.pull_request.user.login == 'ansqhd5774-Choi' &&
+      github.event.pull_request.user.id == 327938088 &&
+      github.actor == 'ansqhd5774-Choi'
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - name: Verify process inventory and shared resource contracts
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          node --test --test-concurrency=1 tests/pc-process-inventory-readonly.test.mjs tests/controller-process-inventory-readonly.test.mjs tests/w06-cnn-task-cadence-readonly.test.mjs tests/runner-job-history-readonly.test.mjs tests/w03-paid-private-readonly.test.mjs tests/w03-paid-source-coverage-readonly.test.mjs tests/cnn-r10-guard-replay-readonly.test.mjs writer-config-b/result-pair-atomic.test.mjs tests/maintenance-recovery-5259.test.mjs tests/maintenance-recovery.test.mjs tests/independent-recovery-lane.test.mjs
+          if ($LASTEXITCODE -ne 0) { throw 'PC Process Inventory source tests failed' }
+      - name: Verify configured Controller B policy is read-only and redacted
+        shell: pwsh
+        run: |
+          node --test tests/ci-controller-b-activation-readonly.test.mjs
+          if ($LASTEXITCODE -ne 0) { throw 'Controller B policy source tests failed' }
+      - name: Verify redacted native publisher fixed local read-only scope
+        shell: pwsh
+        run: |
+          node --test tests/ci-native-publisher-local-readonly.test.mjs
+          if ($LASTEXITCODE -ne 0) { throw 'Native publisher source tests failed' }
+      - name: Verify isolated receipt proof is exclusively scoped
+        shell: pwsh
+        run: |
+          node --test tests/ci-controller-b-receipt-proof.test.mjs
+          if ($LASTEXITCODE -ne 0) { throw 'Controller B receipt proof tests failed' }
+      - name: Check C operator service account preflight remains readonly
+        shell: pwsh
+        run: |
+          node --test tests/ci-controller-b-c-operator-readonly.test.mjs
+          if ($LASTEXITCODE -ne 0) { throw 'C operator read-only source tests failed' }
+      - name: Verify CNN exact readback and native SQLite regression
+        shell: pwsh
+        run: |
+          node --test tests/cnn-public-d1-api-readback-readonly.test.mjs
+          if ($LASTEXITCODE -ne 0) { throw 'CNN exact readback source tests failed' }

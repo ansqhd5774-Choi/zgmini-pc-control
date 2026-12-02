@@ -1,0 +1,46 @@
+name: ZGMINI 092 Writer B Source and Lineage Tests
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - 'approvals/writer-updates/core092-natural-cycle-sixfile-20261121.json'
+      - 'tests/core092-sixfile-writer-b-approval.test.mjs'
+      - 'approvals/writer-updates/core092-origin-hidden-task-onefile-20261122.json'
+      - 'tools/core092-completed-lineage-readonly.mjs'
+      - 'tests/core092-completed-lineage.test.mjs'
+      - '.github/workflows/core092-writer-b-source-ci.yml'
+permissions:
+  contents: read
+concurrency:
+  group: zgmini-core092-writer-b-source-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  source-only:
+    if: >-
+      github.repository == 'ansqhd5774-Choi/zgmini-pc-control' &&
+      github.event.repository.full_name == 'ansqhd5774-Choi/zgmini-pc-control' &&
+      github.event.repository.private == false &&
+      github.event.repository.id == 1442936296 &&
+      github.event.repository.owner.id == 327938088 &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.head.repo.id == 1442936296 &&
+      github.event.pull_request.base.ref == 'main' &&
+      github.event.pull_request.user.login == 'ansqhd5774-Choi' &&
+      github.event.pull_request.user.id == 327938088 &&
+      github.actor == 'ansqhd5774-Choi'
+    runs-on: windows-latest
+    timeout-minutes: 4
+    defaults:
+      run:
+        shell: cmd
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - name: Verify exact B manifest, A preview ancestry and recovery contracts
+        run: node --test --test-concurrency=1 tests/core092-sixfile-writer-b-approval.test.mjs tests/core092-completed-lineage.test.mjs writer-b/installer.test.mjs writer-b/contract.test.mjs

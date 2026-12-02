@@ -32,10 +32,16 @@ const exact=(obj,fields)=>!!obj&&typeof obj==='object'&&
  !Array.isArray(obj)&&Object.keys(obj).sort().join('|')===fields.slice().sort().join('|');
 
 export function validateRequest(event,env,sourceSha=PINNED_SOURCE_SHA){
+ const privateRepository=event?.repository?.private===true;
+ const publicOwner=event?.repository?.private===false&&
+  event?.repository?.full_name===CONTROL&&event?.repository?.id===1442936296&&
+  event?.repository?.owner?.id===327938088&&event?.sender?.id===327938088&&
+  event?.issue?.user?.id===327938088&&env?.GITHUB_REF==='refs/heads/main';
  if(env.GITHUB_REPOSITORY!==CONTROL||env.GITHUB_ACTOR!==OWNER||
   env.GITHUB_EVENT_NAME!=='issues'||env.GITHUB_EVENT_ACTION!=='opened'||
-  event?.action!=='opened'||event.issue?.user?.login!==OWNER||
-  event.issue?.title!==TITLE||
+  event?.action!=='opened'||event?.repository?.full_name!==CONTROL||
+  !(privateRepository||publicOwner)||(publicOwner&&event?.sender?.login!==OWNER)||
+  event.issue?.user?.login!==OWNER||event.issue?.title!==TITLE||
   !event.issue?.labels?.some(x=>x.name===LABEL))
   stop('NOV30_FULL_B_ISSUE_SCOPE_STOP');
  let req;try{req=JSON.parse(event.issue.body)}catch{

@@ -31,6 +31,18 @@ test('exact private issue request: UUID pair, actor, attempt, source and no extr
  assert.throws(()=>verifyRequest(extra,env,{platform:'win32'}),/REQUEST_DENIED/);
  assert.equal(reportName(307),'INFL19_PC_PUBLIC_DIFF_307.json');
 });
+test('Public Owner request requires fixed repository, owner, sender, author and Main ref',()=>{
+ const e=event();e.repository={private:false,full_name:REPO,id:1442936296,owner:{id:327938088}};
+ e.sender={login:'ansqhd5774-Choi',id:327938088};e.issue.user={login:'ansqhd5774-Choi',id:327938088};
+ const publicEnv={...env,GITHUB_REF:'refs/heads/main'};
+ assert.equal(verifyRequest(e,publicEnv,{platform:'win32'}).sourceSha,SOURCE_SHA);
+ for(const mutate of [x=>x.repository.id=1,x=>x.repository.owner.id=1,
+  x=>x.sender.id=1,x=>x.issue.user.id=1]){
+  const bad=structuredClone(e);mutate(bad);
+  assert.throws(()=>verifyRequest(bad,publicEnv,{platform:'win32'}),/ISSUE_DENIED/);
+ }
+ assert.throws(()=>verifyRequest(e,{...publicEnv,GITHUB_REF:'refs/heads/feature'},{platform:'win32'}),/ISSUE_DENIED/);
+});
 test('equal 19 public and PC inputs yield MATCH, no writes',()=>{
  const a=make(),b=structuredClone(a);
  const result=comparePayloads(a,b,{validate:validator,now});

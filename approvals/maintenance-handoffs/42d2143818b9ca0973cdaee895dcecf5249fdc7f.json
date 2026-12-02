@@ -1,0 +1,32 @@
+{
+  "schema": "ZGMINI_MAINTENANCE_HANDOFF_V2",
+  "transition": "SEVEN_TO_SEVEN",
+  "installedSha": "4f5be35ad2ad2044d96ff260fd1b5d534226acb4",
+  "targetSha": "42d2143818b9ca0973cdaee895dcecf5249fdc7f",
+  "approved": true,
+  "scope": "COOPERATIVE_OR_STOPPED_RECEIVER_IN_PLACE",
+  "approvalBasis": "2026-12-01 Owner structural development unblock instruction. Deploy the reviewed exact-receipt postcheck observer fix from merged PR #5053 after existing #4938 reconciliation archives its dead install lease. Same seven runtime files; no Watchdog, general Controller, Task, ACL or data changes.",
+  "publisherApprovalRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/5053",
+  "files": {
+    "tools/maintenance-contract.mjs": "737a253f9cf45d3c1156994492affeff9d95664c4a56e05326d0bc1e598d471c",
+    "tools/maintenance-apply.mjs": "cf0d9c82fa25c343c0d540b6c432c3e6d090c9924474851c22c277867d841096",
+    "tools/maintenance-agent.mjs": "b681c6a2c64972b4adef5c5f674b3bb24e9a256d645d104c065b12749281ac40",
+    "tools/maintenance-lock.mjs": "d53be9486c2c86c816969cc80a3f1c97623f2ee10aae6882ae9fc7ed4dc5fecd",
+    "tools/update.mjs": "c104286f0030640928df4db7d7945721b386f3bc6373958984eec8d254bf4d7b",
+    "tools/maintenance-ancestry.vbs": "0af210b7003347a6c0ee6dcde20c1e74ecb3a8cbcfc9a9a6667702c7d794c516",
+    "tools/source-bundle-register.mjs": "af31ab1f6a159aa1d8467d2585eb16750e8a1a293f9ecfb90b85c388d8640d70",
+    "tools/bootstrap-maintenance.mjs": "6b8eba1982b74a344138fa856066e9eba2bad9fc8f6dcfedcc3ef56d788ff1ac",
+    "tools/handoff-maintenance.mjs": "af1258f88740183e6a66a99e47e8eb462e9b77ba41265ee6f07dcd4a14455245"
+  },
+  "runtimeChangedFiles": [
+    "tools/maintenance-contract.mjs",
+    "tools/maintenance-agent.mjs",
+    "tools/update.mjs"
+  ],
+  "checks": {
+    "source": "PR #5053 exact-head 8 CI checks PASS; 249 local related tests PASS",
+    "operatingHandoff": "NOT_YET_RUN"
+  },
+  "backup": "BYTE_VERIFIED_MAINTENANCE_FILES_MANIFEST_AND_STARTUP",
+  "rollback": "RESTORE_ONLY_AFTER_RECEIVER_PROVEN_STOPPED"
+}

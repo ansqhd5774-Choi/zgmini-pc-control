@@ -1,0 +1,25 @@
+name: Provider Flags B source contract
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/pc-writer-provider-flags-once.yml'
+      - 'provider-flags-b/**'
+      - 'approvals/writer-config/**'
+      - '.github/workflows/provider-flags-b-source-ci.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  provider-flags-contract:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - name: Run Provider Flags B source contract tests
+        run: node --test provider-flags-b/provider-flags-b.test.mjs

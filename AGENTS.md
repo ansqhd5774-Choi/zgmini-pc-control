@@ -1,8 +1,95 @@
+## 개발·운영·복구 장애 범위 분리 — 2026-12-03
+
+**실PC 적용 완료:** [공통 실행 계약과 성공 사례](docs/operations/independent-recovery-lanes.md#실제-운영-적용성공-사례--2026-12-03), [증거 JSON](results/independent-recovery-lanes-20261203.json)을 우선 재사용한다. #5427 설치 잠금 중 독립 조회, #5429 #5363 실제 복구, #5431 보관 재조회, #5432 기존 독립 A, #5433 같은 버전 갱신 기록 재사용이 PASS했다. Source 병합만으로 완료 처리한 기록이 아니다. 과거 #5363의 Windows 수동 실행 인계와 구버전 Receiver 제약을 현재 필수조건으로 복원하지 않는다.
+
+개발/CI는 운영 설치 잠금과 독립 진행한다. Controller/Receiver가 구버전·종료·복구 보류여도 독립 복구 요청 수신과 진단을 전체 차단하지 않는다. Watchdog의 별도 복구 프로세스, 기존 V2 명세·CAS·단회 효과 키, 복구 경로 자체의 고정 갱신, 결과 영수증 회수는 [독립 복구 경로](docs/operations/independent-recovery-lanes.md)를 따른다. 일반 ChatGPT는 해당 등록 Issue 경로를 사용하며 Windows 직접 접속을 필수조건으로 만들지 않는다. 소스 Main 반영과 실제 설치/복구 영수증은 구분하고, 원본 ledger·과거 UNKNOWN을 임의 성공으로 바꾸거나 요청을 반복하지 않는다. 실제 활성 소유자·CAS 불일치는 해당 자원의 효과만 중단한다.
+
+## GitHub 기능 부재와 자동 대체 경로 — 2026-12-03
+
+GitHub 연결 도구의 신규 Workflow 실행 기능 미지원을 연결 전체 부재로 보고 중단하지 않는다. 필요한 기능별로 현재 도구를 확인하고, 지원되는 연결 도구 → 기존 인증 gh CLI → 등록된 고정 Workflow Issue 경로를 선택한다. 결과 불명에는 원본 요청/Run을 먼저 대조하며 같은 효과를 재전송하지 않는다. 실제 인증·권한 거부는 우회하지 않는다. [기능별 대체 절차](docs/operations/github-capability-fallback.md)에 W06의 정확한 저장소·제목·JSON·결과 회수 방법이 있다. 일반 ChatGPT에 CLI가 없다는 이유로 사용자 클릭을 먼저 요구하지 않는다. W06 고정 Issue 자동 경로는 #1813 Run 46938073095에서 실제 실행·결과 회수까지 성공했다. 해당 등록 범위에만 적용하며 접수만으로 실행 성공을 주장하거나 필수 경로로 강제하지 않는다.
+
+## 복구·장애 해결 요청의 실행 종료 기준 — 2026-12-02
+
+사용자 목표가 실제 복구·문제 해결·운영 반영이면 필요한 독립 진단→최소 구현→기존 B 반영→실제 결과 반환까지 수행한다. 소스 전용 요청이 아닌 작업을 임의로 문서·PR 완료에서 끝내거나, 사건 전용 실행기 제한을 발견하고도 개선 없이 보고만 반복하지 않는다. 추가 Owner 승인·일괄 수동 실행을 새 선행조건으로 만들지 않는다. 원담당자의 진행 중 요청·Claim은 보존하고 같은 효과를 중복 실행하지 않는다. 실제 조건부 고위험 결정·Windows/도구 보안 경계는 유지한다. [실행·종료 기준](docs/operations/controller-operation-runbook.md#복구장애-개선은-실제-실행-결과까지-이어간다)을 따른다.
+
+## 이슈 담당자 지원·장애 개선의 작업 경계 — 2026-12-02
+
+- **실행 소유자:** `codex/issues-lifecycle-manager-20261118` 담당자는 자신이 인수한 Issue·PR의 수정·검증·병합·운영 적용·종결을 직접 수행한다.
+- **지원 작업자:** 진행 중인 원담당자의 개별 업무를 무단 인수·종결하거나 중복 실행하지 않는다. 다만 **지원자에게 배정된 공통 문제**는 조사·보고에서 멈추지 않고 최소 수정·회귀와 그 문제 해결에 필요한 기존 독립 경로의 실제 진단·운영 적용까지 수행한다. 역할 경계를 공통 병목의 실PC 검증 금지나 추가 Owner 승인 조건으로 확대하지 않는다. 원본 Issue/PR에 실제 수행 결과·원인·증거·남은 범위를 반환하고 원담당자의 개별 업무 재개와 구분한다.
+- 담당자 전용 브랜치가 최신 main에서 분기된 경우, 담당자의 다수 커밋을 통째로 병합하거나 덮어쓰지 않는다. 먼저 기 반영 여부와 실제 충돌 파일을 판별하고 공통 정책 수정은 **최신 main 기반 별도 지원 브랜치**에서 작성한다.
+- `pc-job`, `pc-independent-job`, `pc-process-inventory-readonly`처럼 작업 요청용 Issue는 소유자의 원본 요청·실행 Run·불변 영수증을 확인하기 전에는 일반 소프트웨어 결함 Issue로 인수하거나 닫거나 재실행하지 않는다. 정규 실패·재발 사건과 PR을 분리해 진단하되 검색 결과 일부를 전체 건수로 보고하지 않는다.
+- 최신 main의 운영 PC 구성, 독립 Controller/Watchdog 경로 및 Owner 승인 정책이 담당자 브랜치의 과거 지침과 충돌하면 **최신 공통 정본의 실제 적용 범위**를 우선한다. 과거 두 PC·별도 Owner 승인 대기를 새 전역 차단 사유로 복원하지 않는다. 인증·CAS·Claim·무결성·백업·복구·실제 영수증은 유지한다.
+- 단순 보고·문서 변경·PR 생성은 운영 병목 해소 완료가 아니다. 영향 범위의 실제 회귀/운영 검증과 담당자 재개 가능성을 구분해 보고한다. 사용자가 특정 이슈의 해결·복구를 직접 지시하면 그 요청 자체를 해당 범위의 작업 지시로 적용하며 별도의 소유권 변경 문구나 재승인을 요구하지 않는다. 이미 진행 중인 다른 담당자의 효과는 원본 Claim·요청·checkpoint를 재사용하고 동일 효과를 중복 실행하지 않는다. 지원만 요청된 경우에는 그 범위를 넘어 원담당자의 개별 업무를 무단 인수·종결하지 않는다.
+
+## 2026-12-02 Owner 승인 면제 — 현행 우선 정책
+
+코드·PR·Issue·A급 읽기/진단·B급 쓰기/설치/갱신은 별도 Owner 승인 없이 진행하며 기존 승인 부재를 예외 사유로 삼지 않는다. 일반 Public 작업도 동일하다. 실제 관리자/보안 변경·새 고위험 효과/권한 확대·공개 범위/민감정보 노출·핵심 보호 변경만 조건부 승인을 적용한다. 호출자 인증·정확한 효과 명세·무결성·CAS·단회 Claim·백업/복구는 유지한다. 기술적 증거 부족을 승인 요청으로 바꾸지 않는다. 이 정책 자체의 적용 승인은 재요청하지 않는다. [승인 정책 정본](docs/operations/owner-approval-policy.md)을 우선한다. [PR #5234 소스 변경 사례·CI·운영 미적용 증거](docs/operations/owner-approval-pr5234-case.md)를 재사용하고 완료된 검사를 반복하지 않는다.
+
+## 실행 환경 전환·소스 재사용·작업 재개 — 2026-12-02
+
+환경 변경 시 완료 증거 계승, API 소스의 실행 파일 저장, 대량 의존성 batch/resume, 대상 SHA별 소스·검사 재사용, 로컬 제약 시 기존 승인 Runner 전환, 마지막 완료점·실제 cwd·다음 완전한 명령 기록은 [공통 정본의 6가지 실행 기준](docs/PC_AUTOMATION_STANDARD.md#실행-환경소스-확보작업-재개의-6가지-실행-기준--2026-12-02)을 따른다. 확보한 파일·유효 검증·원래 Claim/checkpoint를 재사용하고 같은 조사·다운로드·미확정 효과를 반복하지 않는다. 새 실행 권한·전역 Gate를 만들지 않는다.
+
+## 2026-12-01 사용자 확정: 운영 PC 한 대
+
+현재 운용 호스트는 `PC` / `E:\ZGmini` 한 대다. 별도 물리 격리 PC·Runner·두 호스트 설치 증명을 새 작업의 필수 조건으로 요구하지 않는다. 기존 6개 운영 Runner와 독립 Watchdog를 재사용하고 인계 메타데이터는 seat-06으로 처리한다. 폴더·프로세스·lease·승인 범위의 논리적 분리는 유지한다. 과거 두 PC 전용 설치 패킷과 PR #4865는 철회됐다. 두 PC 전용 자동 Publisher와 Private PR 테스트 Workflow는 폐기하며 이미 존재하는 Public 소스 CI는 유지한다. 과거 영수증·원자료·복구 백업은 삭제하거나 새 단일 PC 승인으로 재해석하지 않는다. 상세: [단일 PC 전환](docs/operations/single-operating-pc.md).
+
+## 저장소·담당 소속 — 2026-11-23 사용자 지정
+
+프로세스 총괄은 **`zgmini` / `codex/controller-ops-lessons-20261105`**, 이슈 담당자는 **`zgmini-pc-control` / `codex/issues-lifecycle-manager-20261118`**, 자동화 담당자는 **`zgmini-pc-control` / `codex/pc-automation-process-improvement-20261119`**에 소속된다. [역할 정본](https://github.com/ansqhd5774-Choi/zgmini/blob/main/docs/REPOSITORY_ROLES.md)을 따른다. 아래 과거 소속·호칭과 충돌하면 이 결정을 우선한다. 업무 소속과 실제 코드 변경 저장소는 구분하며 기존 승인·운영 보호·기능 담당자의 독립 작업은 유지한다. 새 승인 Gate를 추가하지 않는다.
+
 # ZGMINI PC 자동 실행 공통 기준
+
+**유료 플러그인 사용 금지:** 유료 플러그인·유료 브라우저·유료 자동화 도구는 호출하거나 연결하지 않는다. 상세 적용은 아래 2026-12-01 사용자 결정을 따른다. 무료 대체 실행 순서·업무별 경로·실패 처리·완료 증거는 [무료 대체 실행 절차](docs/FREE_TOOL_FALLBACK_RUNBOOK.md)를 따른다.
+
+**2026-11-30 독립 Writer A 경로:** 승인된 `us-breadth-r2-backfill-20261127` 4파일의 `writer-install-preimage-readonly`는 [독립 Watchdog 계약](docs/operations/independent-writer-preimage.md)을 우선 사용한다. `pc-independent-cas-readonly` / `ZGMINI_INDEPENDENT_CAS_REQUEST_V1`이며 #4844에서 독립 수신·조회·안전한 영수증·GitHub 자동 회신까지 실PC PASS했다. 진행 중 요청/기존 영수증을 확인하고 새 고유 요청만 제출하며, 불확실한 실행을 일반 pc-job으로 중복 제출하지 않는다. 이 지원 범위를 다른 manifest/Writer B 설치·실행으로 확대하지 않는다. 기존 Core Task 직접 연결 여부와 A 조회 완료를 구분한다.
+
+**CI 1·2차 채택 19개 사용 기준(2026-11-26):** 기존 R1 **8개 검사 영역**(Lint·Type Check·Build·Unit·Integration·E2E·Security·Secret)과 R2 **11개 기술**(#1·#6·#12·#15·#19·#20·#23·#24·#25·#29·#36)은 변경 영향에 맞춰 기존 워크플로/검사를 선택 사용한다. 적용 대상·N/A·트리거·정확 PR HEAD CI·병합 SHA 확인 기준은 [공통 작업 표준의 CI 19개 사용 계약](docs/PC_AUTOMATION_STANDARD.md#ci-19개-공통-사용-계약--2026-11-26-사용자-확정)과 [최종 19개 목록](docs/CI_R1_R2_FINAL_LIST_20261126.md)을 따른다. R2 **#8 웹 Good/P75 Performance Budget은 사용자 제외·삭제**(성공으로 집계하지 않음)이며 #24 격리 Chromium Lab은 유지한다. 19종을 모든 PR/조회/설치의 신규 전역 Gate로 만들거나 CI PASS를 운영 완료로 표현하지 않는다.
+
+**Cloudflare 공식 PC 조회 경로(2026-11-24):** 기존 운영 PC Wrangler OAuth와 등록된 A급 `w05-cloudflare-deployment-readonly`를 재사용하는 고정 Cloudflare 공식 API GET이 [#3306 실제 PC PASS](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/3306)로 검증됐다. Cloudflare 활성 배포·Version·트래픽·도메인 **읽기 확인의 1차 표준 경로**는 [공식 PC 읽기 절차](docs/CLOUDFLARE_OFFICIAL_PC_READONLY_STANDARD.md)다. 웹 디버그·수동 Cloudflare 대시보드·유료 브라우저를 필수조건으로 두지 않는다. 다른 Worker 조회나 배포/DNS/D1 쓰기 권한은 자동 확대하지 않고, 기존 유효 증거를 반복 실행하지 않는다. GitHub 기록은 다른 대화·PC를 자동 변경하지 않는다.
+
+**자동화 프로세스 전문가 작업 기준(2026-11-22):** [AUTOMATION_PROCESS_EXPERT_WORK_STANDARD.md](docs/AUTOMATION_PROCESS_EXPERT_WORK_STANDARD.md)를 공통 실행 기준의 보완 지침으로 적용한다. 기존 승인·안전 보호를 유지하면서 실제 실패 조건 → 최소 수정 → 범위에 맞는 결과 검증을 우선한다. 조회 가시성·idle·실패를 구분하고 092의 이미 완료된 운영 증거를 재사용한다. 새 승인 Gate·무관한 기능 변경·반복 진단을 만들지 않는다.
+
+**GitHub 15분 예약 장애 조사 종료(2026-11-23 사용자 결정):** 예약 누락은 기술적으로 미해결이지만 외부 사례 재검증·GitHub Support 재문의·외부 스케줄러·Cron 반복 실험은 사용자 명시 재지시 전까지 **중단한 작업**이다. #1743·#2427 OPEN 원장은 조사 재개 근거가 아니다. 기존 예약·정상 자동화·운영 증거를 보존하고, 독립적으로 승인된 Runner·인계 최적화만 계속한다. 정확한 범위는 [자동화 담당 전용 정본](docs/AUTOMATION_PROCESS_EXPERT_WORK_STANDARD.md#2026-11-23-사용자-최종-결정--github-actions-15분-예약-장애-조사-종료)을 따른다.
+
+
+**2026-11-21 정상본 복귀 우선:** 모든 승인된 변경 작업은 기존 manifest/journal에 해당 범위의 이전 정상 상태·복귀 방법·복귀 확인을 포함한다. 확정 실패 시 운영 복구를 원인 분석보다 우선하고, 검증된 정상본 복귀 후 기존 승인 업무를 계속한다. Controller/Writer뿐 아니라 배포·DB·게시에도 효과별 복원/보상 범위를 적용하되 읽기 전용에는 불필요한 롤백을 요구하지 않는다. 결과 불명·동시 변경은 실제 상태/CAS를 확인하며 임의 덮어쓰기·재실행을 하지 않는다. 새 승인·전역 Gate·예약 감시를 추가하는 지침이 아니다. [공통 실행 기준](docs/ROLLBACK_FIRST_WORKFLOW.md).
+
+**2026-11-19 실행 효과 중심 개편:** 공통 규칙의 현재 정본은 [PC_AUTOMATION_STANDARD.md](docs/PC_AUTOMATION_STANDARD.md)이다. 아래에 남은 개별 사건의 날짜·승인 보류·관측 SHA는 역사 증거이며 현행 사용자 승인·설치 계약과 충돌하면 현재 정본의 적용 범위를 우선한다. 순수 조회·설치·게시·복구의 조건을 구분하고 과거 상태를 다른 업무의 전역 Gate로 적용하지 않는다. 코드/CI만으로 개편 완료를 선언하지 않으며 실제 공통 경로 적용·결과 회수까지 검증한다.
+
+**조회·출력 범위(2026-11-19):** [공통 정본](docs/PC_AUTOMATION_STANDARD.md)의 ‘조회·출력·대화 인계의 범위 관리’를 따른다. 현재 대상과 관련 구간부터 조회하고 필요한 의존성으로 확장한다. 반환 전 필터·필드 선택으로 중복·대량 출력을 줄이며 원본 위치와 실행 중 ID를 보존한다. 잘린 출력·요약을 전체 확인으로 쓰지 않고 필요한 승인·현재 상태 검증을 유지한다. 고정 조회량·새 승인·반복 새 대화·커넥터 해제 조건은 만들지 않는다.
+
+**장애 해결의 기본 분석 방식(2026-11-19):** [공통 정본](docs/PC_AUTOMATION_STANDARD.md)의 ‘증거 기반·가설 검증형 문제 해결’을 따른다. 오류명이 아닌 실제 실패 조건을 추적하고 독립 문제·비교 기준을 구분하며, 가설을 구분할 증거로 원인을 좁혀 최소 수정과 실제 결과 확인까지 진행한다. 이미 확정된 원인의 재조사나 동일 진단·설치 반복으로 대체하지 않는다. 이 원칙은 추가 승인·필수 문서·새 실행 Gate가 아니다.
+
+## 2026-12-01 사용자 결정 — 유료 플러그인·외부 도구 사용 금지
+
+- ZGMINI 업무에서는 유료 플러그인과 유료 브라우저·자동화 도구를 사용·호출·연결·구매·활성화하지 않는다. 구독·크레딧·사용량 과금·무료 체험 여부와 관계없이 유료 기능을 호출하지 않는다.
+- 유료 도구가 필요해 보이는 경우 유료 도구로 우회하거나 비용 승인을 요청하지 않는다. 기존 무료 GitHub 연결·로컬/운영 Runner·공식 무료 API·저장소 자료를 사용한다. 무료 경로가 없으면 해당 단계만 BLOCKED로 기록하고 독립적으로 가능한 작업은 계속한다.
+- 과거 문서·승인·이력에 남은 유료 도구의 허용·권고는 역사 기록일 뿐 현재 사용 권한이 아니다. 본 금지는 도구·담당자·저장소·업무 종류와 무관하게 적용한다.
+
+## MarketParquet 사용 제거 — 2026-11-16 사용자 결정
+
+- **MarketParquet는 사용하지 않는다.** 공급자가 11/05 무료 데이터 파생 점수·차트의 공개를 불허했고 11/08 KST 무료 예외도 거절했으며, 사용자가 수집·계산·게시 의존성 삭제와 main 반영을 지시했다. 문제가 생겨도 복구·재시도·재문의·유료 구매로 과거 설계를 유지하지 말고 해당 의존성을 제거한다. [사용 제거 정본](https://github.com/ansqhd5774-Choi/zgmini/blob/main/docs/MARKETPARQUET_REMOVAL.md)을 따른다.
+- 과거 ‘MarketParquet 24시간 잠정치’, 무료 가이드 또는 위험 수용 플래그를 근거로 사용을 재개하지 않는다. 불가능한 잠정치는 미제공으로 분리하고 GMH의 검증된 입력·권리 범위에서 가능한 확정 경로와 독립 작업은 계속한다. Alpaca 등 새 공급처를 임의로 추가하지 않는다.
+- main 소스 반영을 PC 설치·예약 삭제 완료로 간주하지 않는다. 정규 유지보수로 정확한 대상만 적용한다. 과거 데이터·DB/D1·실행 증거는 보존하며, GMH 파일이 함께 든 `marketparquet-r167` 폴더를 통째로 삭제하지 않는다. 제거된 공급자의 대기를 전체 Controller·기능 업무의 전역 Gate로 만들지 않는다.
+
+- **2026-11-15 마지막 유효 완료점 우선:** 신규 대화 첫 진입에 한해 최신 `main`의 이 파일·[신규 일반챗 시작 지침](docs/GENERAL_CHAT_START.md)·[공통 작업 표준](docs/PC_AUTOMATION_STANDARD.md)·[PC별 실제 운영/프로세스 정본](docs/PC_OPERATING_SYSTEMS_CANONICAL.md)의 필요한 부분만 확인한다. **같은 대화의 후속 실행에는 전 문서·과거 Issue·CI·해시를 처음부터 다시 조회하지 않는다.** 마지막 유효 완료 증거와 미완료 필수 실행 하나를 재사용하며, source·설정·환경 변화나 상충 증거가 있을 때만 영향 범위를 확인한다. 기존 담당 기능의 마지막 실제 증거와 현재 브랜치/승인 → 대상 PC/Runner label/실제 호스트 → 재사용할 기존 Issue·Workflow·설치 실행기 → 고유 결과 JSON/TXT 원격 readback 순서로 일한다. **운영 PC `PC`(ZGMINI 운영 Runner 6개)와 대기열 PC `DESKTOP-N62L0NG`(ZGMINI 격리 Runner 1개)를 분리**하며, 전체 Listener 프로세스 수(7/5)를 ZGMINI 전용 좌석으로 오인하지 않는다. 기존 경로가 있는데 독립 ZIP/CMD·Runner/예약을 새 기본 방식으로 만들지 않는다. **Remote Desktop Commander(리무트 데스크톱 컨트롤)는 장치 조회·접속·진단·승인 요청을 포함하여 ZGMINI 업무에 사용하지 않는다.** 기존 GitHub Issue→Actions→고정 Runner→JSON/TXT 회수만 사용하며, `queued`를 근거로 외부 원격 제어를 호출하지 않는다. `queued`/CI PASS/원본 Issue 댓글은 PC 실제 성공이나 타 ChatGPT 자동 수신을 의미하지 않는다. #996 C급 접수·잠금 복구는 2026-11-15 `INTAKE_RECOVERED_ORIGINAL_INSTALL_ABORTED`로 **완료**됐으며 원본 요청은 재실행하지 않는다. 후속 **별도 승인 Controller 15파일 설치 [#1396](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/1396#issuecomment-6884221298)**는 2026-11-15 KST 실제 운영 PC에서 `SUCCEEDED/APPROVED_UPDATE_AND_DIAGNOSTIC_VERIFIED`(실제 SHA `8e2736a62a90798afe159ef4d96a8713265ca021`), **자동 사후 검사 [#1397](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/1397#issuecomment-6884218522)**는 동일 실행 SHA에서 `PASS/CORE_READONLY_DIAGNOSIS`를 확인했다. 따라서 #996 원본 설치는 재실행하지 않으며 **이 Controller 설치·사후 검사 완료 단계는 관련 source·설정·환경 변경이나 상충 증거가 없으면 재검사하지 않는다.** 원본 승인·산식·DB/D1 보호 계약은 유지하고, 기능별 수집·계산·게시·Production 검증은 별도 단계다.
+
+- **두 PC의 실제 대상 식별(2026-11-12):** 기존 운영 PC의 `zgmini-pc-01`~`06`과 별도 공통 장애 대기열 PC의 `zgmini-handoff-ci-isolated`는 같은 GitHub 요청·결과 원칙을 사용하지만 **서로 다른 물리 PC·실행 권한·설치 환경**이다. [두 PC 장비 실측 정본](docs/PC_HOST_INVENTORY_READONLY.md) 및 [두 PC 프로세스·실행·복구 운영 정본](docs/PC_OPERATING_SYSTEMS_CANONICAL.md)의 원본 Issue/Run 및 JSON/TXT로 호스트·Runner·설치 경로를 확인한다. 다른 PC의 TEMP·Node·Controller 설치 경로를 그대로 가정하거나 #996의 수동 ZIP/CMD 경로를 새 기본 실행 방식으로 만들지 않는다. 신규 채팅의 지침 확인은 이 정본의 명시적 조회이며 GitHub 수정만으로 다른 대화에 자동 적용되지 않는다.
+
+**Issues·PR 해결 담당자 현행 R2 역할 — 2026-11-23 사용자 지정:** 저장소 `zgmini-pc-control`, 전용 브랜치 `codex/issues-lifecycle-manager-20261118`. 담당자는 최신 Open Issue·PR부터 명시적으로 인수하여 원인 분석·최소 코드/설정 수정·관련 시험·승인된 병합·필요한 운영 적용·실제 결과 재조회·원본 종결까지 직접 처리한다. **[ISSUE_LIFECYCLE_MANAGEMENT_STANDARD_20261118.md](docs/ISSUE_LIFECYCLE_MANAGEMENT_STANDARD_20261118.md)가 현행 전용 작업 정본**이다. 과거의 '검토·인계만', '운영 PC 변경 권한 없음', '격리 PC에서만 업무 수행', '기능 원담당에게 반드시 운영 설치 인계'는 **이 담당자의 현행 역할 제한으로 적용하지 않는다**. 인수한 업무에 대해서는 총괄과 동등한 작업 권한을 가지지만 총괄 직책을 대신하지 않으며, 인수하지 않은 다른 기능 담당자의 소스/브랜치를 임의 변경하지 않는다. 실제 호스트·Runner 격리, 개별 A/B/C 승인, 보안/원자료/설치 CAS·lease·백업/복구, C급 사용자 직접 실행, 요청별 실제 검증은 유지한다. 이 문구는 2026-11-18 이전 역할 제한을 최신 승인으로 대체하며 그 시점의 실행 증거를 소급 취소하지 않는다.
+
+**`zgmini` Issue 2주체 인계·인수·종결(2026-11-18 사용자 확정):** 이슈를 발견·등록하는 기존 일반 작업 대화는 **인계자**, 이를 받아 원인 분석·수정·모의/회귀시험·CI·PR 병합·수정 승인·결과 기록을 수행하는 `zgmini` 프로세스 총괄은 **인수자**다. `기능 원담당`·`Writer 담당자`·`설치 담당자` 등 **실제 지정·인수 사실이 없는 제3의 책임 주체를 만들어 책임을 넘기는 행위는 금지**한다. 인수자는 수정 범위의 해결 증거를 원본 Issue 댓글에 남기고 해당 수정 요청을 **Closed** 처리한다. 운영 PC 미적용·D1/API/UI 미확인은 별도 상태로 명시하며 Closed를 운영 완료로 주장하지 않는다. 인계자는 기존 Issue 번호로 Closed/댓글을 재조회해 승인된 후속 운영 작업을 계속하고, 미적용·재발·적용 실패는 원본 기록 재개 또는 새 Issue로 다시 인계한다. **코드 수정이 미완료거나 본래 요청이 운영 복구 완료 자체인 경우에는 수정만으로 해결 완료 처리하지 않는다.** 기존 A/B/C 승인·운영 보호, 공통 자동 `agent-handoff` 계약, 실제 타 대화 수신 검증은 유지한다. [세부 종료 기준](docs/PC_AUTOMATION_STANDARD.md#zgmini-issue-인계인수수정-종결-2026-11-18-사용자-확정).
+
+**공통 총괄에 지원 요청 가능한 업무(2026-11-17):** 공통 Controller·Runner/GitHub Actions·공통 Writer 수신기·승인/manifest·공유 자원 경합·공통 진단·접수/배분/회신 구조의 결함은 공통 총괄이 진단·최소 수정·관련 검증한다. 기능별 수집·산식·게시·설치는 원담당 책임으로 유지한다. 실제 공통 오류가 발생하면 `ansqhd5774-Choi/zgmini-pc-control`의 기존 `agent-handoff` GitHub Issue(`ZGMINI_AGENT_HANDOFF_V1`, `agent-handoff` 라벨)로 원본 Issue/Run·requestId·branch/source SHA·LAST PASS/FIRST FAIL·필요한 공통 지원 결과를 연결해 요청한다. 접수 봇 기록과 실제 총괄/원담당 ChatGPT 대화 수신은 다르다. 결과는 원본 Issue에 회신하고 원담당의 실제 수신·운영 적용을 별도 확인한다. 상세 목록과 8단계 요청→접수→분류→실제 전달→인수→처리→회신→요청자 확인 계약: [공통 작업 표준](docs/PC_AUTOMATION_STANDARD.md#공통-프로세스-총괄--요청-가능-업무접수작업-회신-2026-11-17). GitHub 댓글만으로 자동 전달/수신이 완료됐다고 판단하지 않는다.
+
+**공통 총괄 접수의 두 원천(2026-11-17):** 정규 `agent-handoff` Incident/미완료 라벨은 **자동 장애 인계**만 집계한다. 기능 원담당이 공용 Controller·Writer 승인/설치 지원을 중앙 [#68](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/68)에 직접 남긴 **인계·검토 요청 댓글도 별도의 실접수 채널**이다. 총괄이 신규 요청/현황을 보고할 때에는 **두 원천을 모두** 읽어 기능별 고유 작업으로 중복 제거하고 각각 근거 댓글·PR·실제 회신/미완료 조건을 대조한다. `handoff-agent-pending=1`을 총괄 전체 대기 1건으로 말하지 않는다. 댓글·봇 ACK는 타 ChatGPT 대화 자동 수신이나 사용자 B 승인 증거가 아니며, 공통 총괄은 기능별 설치를 대신 수행하지 않는다.
+
 
 - **원담당 업무 재개(2026-11-06):** 이 지침을 받은 각 일반챗은 자기 원래 기능 업무의 마지막 유효 완료 지점에서 승인된 다음 실행으로 바로 진행한다. 공용 #434 자연 B 실증 대기·다른 대화의 인계 미수신은 독립 업무의 전역 Gate가 아니다. 실제 업무에 필요한 정상 B는 기존 승인·보호 계약으로 진행하되 #434 확인만 위한 인위적 B는 만들지 않는다. 프로세스 총괄은 담당자의 기능 구현·설치를 대신하지 않는다.
 
-- 최우선은 현재 사용자 업무의 다음 실행이다. 기존 성공 증거는 내부 전제로 재사용하며 지침 학습·환경 재확인·과거 Controller 복구를 신규 성과나 핵심 진전으로 반복 보고하지 않는다. 보고는 이번 수행·검증·실제 미해결 조건·다음 행동에 한정한다. 현재 업무를 막거나 이번에 바뀐 상태, 사용자가 요청한 상태 점검만 필요한 범위로 보고한다.
+- **성공 실행물 재사용(2026-11-08):** 새 업무의 필수 실행에 참고할 동일 유형 성공 사례가 있으면 [docs/SUCCESS_EVIDENCE_REUSE.md](docs/SUCCESS_EVIDENCE_REUSE.md)의 승인 manifest·실제 Windows Issue/Run·원격 JSON/TXT·검증 효과를 **관련 범위만** 조회하고 검증된 공통 구조를 재사용한다. 성공 증거는 기존 `approvals/`·`results/`에 한 번 보존하고, 새로운 재사용 패턴이 검증될 때만 색인을 갱신한다. 과거 해시·승인을 현행값으로 복사하거나 별도 Gate·예약·민감 파일 업로드를 만들지 않는다. GitHub 반영은 다른 대화·PC의 자동 학습/적용이 아니다.
+
+- 최우선은 현재 사용자 업무의 **마지막 완료점 다음 미실행 동작 하나**다. 기존 성공 증거는 내부 전제로 재사용하며 지침 학습·환경 재확인·과거 Controller 복구를 신규 성과나 핵심 진전으로 반복 보고하지 않는다. **동일 실패 코드·동일 승인·동일 해시를 다시 조회한 것은 신규 성과가 아니다.** 이미 확인한 차단 사유만 남았다면 중복 진단으로 복귀하지 않고 그 차단을 해소하는 허용된 구현·실행으로 진행한다. 검사·문서·PR은 실제 기능 진전과 별도 지표로 기록한다. 보고는 이번 수행·검증·실제 미해결 조건·다음 행동에 한정한다. 현재 업무를 막거나 이번에 바뀐 상태, 사용자가 요청한 상태 점검만 필요한 범위로 보고한다.
 
 - 승인 범위의 manifest·해시·누적 diff·실행 명세·검증 자료는 현재 담당자가 완성하고 다음 지원 행동까지 수행한다. 미작성 자료·브랜치 분기·과거 대기 보고만으로 중단하지 않는다. 공용 담당 미지정·실제 경합 없음이면 원장에 등록해 조정을 맡고, 기존 담당 변경은 명시적으로 인계한다. 실제 접근 거부·활성 경합·범위 밖 결정·검증 실패의 영향 단계만 중단하며 안전 검사는 우회하지 않는다.
 
@@ -17,6 +104,10 @@
 - 작업 전 요약: `docs/GENERAL_CHAT_PREWORK.md`. 상태/접수 판정: `docs/AUTOMATION_STATUS_AND_ADMISSION.md`. 과거 실패를 현재 활성 잠금으로 오인하거나 외부 도구 안전 거부를 PC 장애로 확대하지 않는다. 거부된 행동을 다른 도구로 우회하지 않는다.
 - 실행 범위·증거 재사용·BLOCKER 판단은 공통 정본 2절을 따른다. 다른 담당자의 유효한 실PC 결과를 원본 링크와 적용 범위로 재사용하고, 현재 실행에 무관한 전체 경로 진단을 새 선행 조건으로 만들지 않는다. 잘못된 조건은 원래 대기열에서 정정한다.
 - 공용 적용 조정: `docs/CONTROLLER_APPLY_QUEUE.md`. 기능 개발은 병렬로 유지하되 Controller·유지보수기 및 동일 PC Core 운영 source lane에 **실제로 겹치는 쓰기**는 단일 조정 원장과 자원별 적용 담당 한 명으로 순서를 정한다. Core 승인 SHA를 직접 검증하는 보조 기록기의 호환성·사후 실제 기록 결과도 영향 범위에 포함한다. 승인된 누적 변경을 정확한 manifest로 묶거나 순차 적용하고, 서로 다른 담당자를 무기한 기다리지 않는다. 기존 PC lease·승인 검사는 그대로 유지한다.
+- **모든 현재·미래 공용 자원 경합의 동일 수명주기(2026-11-10):** [docs/SHARED_RESOURCE_LIFECYCLE_V1.md](docs/SHARED_RESOURCE_LIFECYCLE_V1.md)를 재사용한다. Writer·Controller·Core source·Runner 메모리/seat/lease·공용 결과/원장 등 **실제로 공유 자원을 쓰는 실행**에서만 승인된 입구/자원 키/원본 요청/결과 JSON·TXT/복구 증거/재계획 상태를 연결한다. 신규 자원·실행 종류는 기존 공통 계약에 인증 어댑터를 등록하고, 기능 전용 우회 대기·임의 재실행·같은 requestId 재사용을 만들지 않는다. Writer B의 청구 전 무변경과 pc-job의 요청 소모 후 작업자 실행 전 무변경, 복구 필요를 구분한다. #68 대기 원장은 PC 잠금·일반챗 자동 수신이 아니며, 자원 해제는 실제 운영·승인·source readback 후 새 고유 요청으로 재계획한다. 문서/CI 통과는 운영 적용 PASS가 아니다. **독립 업무의 전역 Gate로 확대하지 않는다.**
+
+- **격리 Windows Writer B 자동 장애 인계(2026-11-10):** 정규 승인 Writer B 원본 Issue/실행에서만 별도 격리 Windows Runner(`zgmini-handoff-ci-isolated`)의 `workflow_run` intake가 원본 bot receipt·manifest SHA·JSON/TXT 결과를 검증해 **수리 가능한 확정 실패**를 `agent-handoff` Incident로 접수한다. 기존 단일 중앙 ChatGPT가 사건을 확인·수정·회귀/PR/CI 후 **원본 GitHub Issue**에 결과를 반환한다. 별도 CI Runner는 6개 운영 PC Runner와 다르며, `WAIT_RECORDED`·성공·미확정은 자동 수리 사건이 아니다. 원본 Issue 회신은 다른 일반챗의 자동 수신/재개·PC 운영 적용이 아니다. 이미 검증된 안전 대기를 실패 실증으로 바꾸거나 검증 전용 인위적 B를 만들지 않는다. 기존 중앙 사고 E2E 8/8과 **새 격리 intake의 자연 유효 실패 전체 왕복 미실증(DEFERRED)**은 다른 범위다. 원담당은 기존 기능 작업을 계속하며 [단일 중앙 인계 정본](docs/AGENT_HANDOFF_CENTRAL_ORCHESTRATOR_V1.md)과 [공통 실행 지침](docs/PC_AUTOMATION_STANDARD.md)을 참고한다.
+
 - 신규 기능 공통 경로(R2 #622): 실제 PC 적용 초기에 기존 등록·A급 진단·B급 Writer 수신 지원 범위를 짧게 확인하고, 미지원 경로만 프로세스 총괄의 공통 도구 개선으로 분리한다. 독립 개발은 계속하며 기존 기능 전용 B 수신기를 우회 재목적 사용하지 않는다. 실제 source/파일 해시·잠금·복구가 연결된 최소 manifest를 사용하고 단순 코드 병합을 PC 설치 성공으로 보고하지 않는다. 세부 계약은 `docs/PC_AUTOMATION_STANDARD.md` 2·5·8절을 따른다.
 
 - 한국어로 보고한다. 이 저장소는 비공개 PC 제어 전용이다. 공개 `zgmini`의 개발 source, PC 승인 source, controller source를 구분한다.
@@ -34,3 +125,27 @@
 - token/키/원자료/전체 config/환경변수/개인정보를 로그·결과·commit에 넣지 않는다. runner 등록 token은 메모리에서만 전달하고 공식 runner의 credential 파일을 열거나 업로드하지 않는다.
 - 구현/모의 검사/등록/Online/실제 Actions 실행/결과 회수/자연 재연결을 별개로 검증한다. AUTOMATION_BLOCKED와 RUNTIME_FAILED를 구분한다.
 - 실제 작업에 관련된 경우 공개 zgmini main AGENTS.md와 PC_CORE_5MIN_CONFLICT_RUNBOOK.md, PC_WRITER_R2.md, PC_STORAGE_E_DRIVE.md를 참조한다. 테마 업무에만 `codex/theme-fear-greed-integration-20261025`의 THEME_PLATFORM_STANDARD.md를 추가 참조한다. 특정 기능 문서의 제한을 다른 업무의 공통 조건으로 확대하지 않는다.
+
+### 일반 소스 PR 병합 절차 (2026-11-29)
+최초 Owner 작업 승인 범위 내에서 PR 생성·수정·Main 병합은 추가 Owner 승인 없이 수행한다. 일반 소스 PR에는 자체 독립 리뷰 Gate, 운영 승인 manifest, 승인 댓글 재조회 또는 Owner 직접 병합을 필수 조건으로 적용하지 않는다. 기존 관련 CI와 GitHub 기본 보호 규칙을 사용하며, 병합 API에는 검증한 HEAD를 지정한다. 별도 독립 리뷰 도구는 선택적 검토에만 사용한다. 운영 PC 설치·실행·권한 변경 계약은 이 절차와 분리하여 유지한다. 승인 범위 확대는 기존 권한 규칙을 따른다.
+## 2026-12-01 개발 차단 제거 — 현재 적용 범위
+
+일반 소스 개발·PR에 운영 PC ACL/Task/설치 영수증·B 재승인·별도 독립 리뷰·CI 19종 전체를 전역 선행조건으로 요구하지 않는다. 소속 브랜치와 실제 Source 정본은 구분하며 최신 Main의 작업 브랜치를 사용할 수 있다. Main 뒤처짐은 실제 충돌과 구분하고, 과거 Workflow/Job 총수와 역사 승인 해시를 미래 코드의 개발 Gate로 쓰지 않는다. 이미 승인된 B 실행은 실제 검증한 명세를 재사용하며 정확한 효과·CAS·Claim·백업·복구·Public 인증은 유지한다. [현행 적용 기준](docs/operations/development-unblock-standard.md)을 우선하며 과거 사건별 지시는 역사 기록으로 해석한다.
+
+## 2026-12-01 사용자 지시 — #4751 중복 검증 체계 폐기
+
+Candidate/Standing Policy 추가 승인·15분 Preflight·중복 classifier·전용 중복 CI를 개발 또는 기존 승인 업무의 선행조건으로 다시 도입하지 않는다. 기존 Owner 인증·정확한 효과 명세·CAS·단회 Claim·백업/복구만 실제 효과 범위에서 유지한다. 과거 #4751 진행률·댓글의 추가 자동 설치 계획은 현행 완료 조건이 아니다.
+
+## 2026-12-01 사용자 지시 — 독립 Controller A·B·C 전체 작업
+
+독립 Controller를 읽기 전용 관측에 한정하지 않는다. A·B·C 읽기·쓰기·시스템 작업을 기존 등록 실행기에 연결하고 등급만으로 차단하지 않는다. `pc-independent` 요청은 독립 Watchdog가 처리한다. 이전 C 자동 허용목록 비활성은 이 독립 Controller의 등록 실행 경로를 차단하는 규칙으로 확대하지 않는다. 실제 Windows 권한·Owner 인증·정확한 효과 명세·공유 잠금·단회 Claim·백업·복구는 유지한다. [실행 계약](docs/operations/independent-controller-abc.md)을 따른다.
+
+## Controller 작업의 재사용 진입점
+
+Controller 설치·갱신·새 operation 작업은 [운영·갱신 재사용 절차](docs/operations/controller-operation-runbook.md)에서 시작한다. 기존 Manifest/요청 도구·완료된 실PC 증거를 재사용하고 실제 변경분만 검사한다. 매번 과거 이슈에서 생성 구조를 재조사하거나 완료된 공통 설치를 새 미완료 단계로 만들지 않는다. 이 문서 연결은 새 승인·전역 Gate가 아니다.
+
+## 2026-12-01 GitHub DNS 제한 환경의 회귀 검증 (#5064)
+
+GitHub 직접 접속이 DNS 제한으로 실패한 동일 실행 환경에서는 기존 인증 GitHub 연결 API를 첫 소스 확보 경로로 사용한다. 환경 변경 또는 직접 접속이 실제로 필요한 새 증거가 없는 한 git clone/fetch 및 직접 HTTPS 실패를 반복하지 않는다. 정확한 commit SHA의 소스·테스트·필요 의존성을 확보하여 로컬 Node.js로 검증하고, 불가능한 범위만 기존 Runner/CI로 분리한다. 상세는 [무료 대체 실행 절차](docs/FREE_TOOL_FALLBACK_RUNBOOK.md)를 따른다. 새 승인·Runner·Workflow·사전검사 Gate를 만들지 않는다.
+
+불변 Git Tree·Blob 조회는 [무료 대체 실행 절차의 Git Tree·Blob 조회 대체 절차](docs/FREE_TOOL_FALLBACK_RUNBOOK.md#불변-git-treeblob-조회-대체-절차)를 따른다. 개별 파일 확보와 전체 Tree 완전성 검증을 구분하고, 조회 실패 범위만 격리하여 확보한 원본으로 작업을 계속한다.

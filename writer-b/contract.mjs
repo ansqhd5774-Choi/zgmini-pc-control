@@ -6,6 +6,9 @@ import {validateInsertions} from './insert-only-patch.mjs';
 export const OPERATION='pc-writer-source-install';
 export const ISSUE_TITLE='pc-writer-source-install';
 export const ISSUE_LABEL='pc-writer-b-install';
+// Long-deadline labels must independently match the exact approved B manifest.
+export const EXTENDED_DRAIN_LABEL='pc-writer-b-extended-drain-2400';
+export const DRAIN_1200_LABEL='pc-writer-b-extended-drain-1200';
 export const REQUEST_SCHEMA='ZGMINI_PC_WRITER_SOURCE_B_REQUEST_V1';
 export const APPROVAL_SCHEMA='ZGMINI_PC_WRITER_SOURCE_B_APPROVAL_V1';
 export const CONTROL_REPO='ansqhd5774-Choi/zgmini-pc-control';
@@ -18,6 +21,11 @@ const SHA64=/^[0-9a-f]{64}$/i;
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const MANIFEST_PATH=/^approvals\/writer-updates\/[a-z0-9][a-z0-9._-]{0,95}\.json$/;
 const RELATIVE=/^(?:scripts\/pc-writer|lib|worker)\/(?:[a-z0-9][a-z0-9._-]*\/)*[a-z0-9][a-z0-9._-]*\.mjs$/i;
+// Exactly two W06 TypeScript source dependencies. No generic .ts grant.
+const CNN_TS_DEPENDENCIES=new Set([
+ 'worker/feed-collectors/fear-greed.ts',
+ 'worker/public-feed-collectors.ts',
+]);
 const FORBIDDEN_SEGMENTS=new Set(['.','..']);
 // Process-local provenance seal: the transaction must not accept fabricated
 // {registeredB:true,exactOneShot:true} flags from arbitrary caller JSON.
@@ -48,14 +56,30 @@ const fail=code=>{throw Object.assign(new Error(code),{code});};
 const need=(condition,code)=>{if(!condition)fail(code);};
 export const sha256=bytes=>createHash('sha256').update(bytes).digest('hex');
 
+// Explicit B approval opt-in only. The 360-second contract stays unchanged;
+// a longer Core pause requires a NEW hash-bound approved manifest.
+const RESERVED_CORE_DRAIN_WINDOWS_MS=Object.freeze({
+ PAUSE_NEW_STARTS_DRAIN_360S_V1:360000,
+ PAUSE_NEW_STARTS_DRAIN_1200S_V1:1200000,
+ PAUSE_NEW_STARTS_DRAIN_2400S_V1:2400000,
+});
+export const approvedCoreDrainWindowMs=mode=>
+ Object.hasOwn(RESERVED_CORE_DRAIN_WINDOWS_MS,mode)?
+  RESERVED_CORE_DRAIN_WINDOWS_MS[mode]:null;
+
 export function isScopedWriterPath(file){
- if(typeof file!=='string'||file.length>180||!RELATIVE.test(file)||
+ if(typeof file!=='string'||file.length>180||!(RELATIVE.test(file)||CNN_TS_DEPENDENCIES.has(file))||
     file.includes('\\')||file.includes('//'))return false;
  return file.split('/').every(seg=>!FORBIDDEN_SEGMENTS.has(seg)&&!seg.startsWith('.'));
 }
 
 export function validateWriterBManifest(manifest){
- need(exact(manifest,APPROVAL_KEYS),'WRITER_B_MANIFEST_FIELDS_STOP');
+ const maintenance=Object.hasOwn(manifest??{},'coreMaintenance');
+ need(exact(manifest,maintenance?[...APPROVAL_KEYS,'coreMaintenance']:APPROVAL_KEYS),
+  'WRITER_B_MANIFEST_FIELDS_STOP');
+ if(maintenance)need(approvedCoreDrainWindowMs(manifest.coreMaintenance)!==null&&
+  SHA64.test(manifest.runtimeDependencies?.taskXmlSha256??''),
+  'WRITER_B_MAINTENANCE_APPROVAL_STOP');
  need(manifest.schema===APPROVAL_SCHEMA&&manifest.status==='APPROVED_B'&&
    manifest.scope===SCOPE&&manifest.runCount===1&&
    manifest.sourceRepository===SOURCE_REPO&&
@@ -128,18 +152,11 @@ export function validateWriterBManifest(manifest){
  return manifest;
 }
 
-export function authorizeWriterBIssue({event,env,manifestBytes}){
- need(env?.GITHUB_REPOSITORY===CONTROL_REPO&&env?.GITHUB_EVENT_NAME==='issues'&&
-   env.GITHUB_EVENT_ACTION==='opened'&&env.GITHUB_ACTOR===ACTOR&&
-   env.GITHUB_RUN_ATTEMPT==='1'&&SHA40.test(env.GITHUB_SHA??'')&&
-   event?.repository?.full_name===CONTROL_REPO&&event.repository.private===true&&
-   event?.sender?.login===ACTOR&&event?.issue?.user?.login===ACTOR&&
-   !event.issue.pull_request&&event.issue.title===ISSUE_TITLE&&
-   event.issue.labels?.some(x=>x.name===ISSUE_LABEL)&&
-   Number.isSafeInteger(event.issue.number)&&event.issue.number>0,
-   'WRITER_B_ISSUE_AUTH_STOP');
+// Shared syntax/hash/label validation; does not authenticate an Issue or seal it.
+export function validateWriterBRequestManifest({body,labels,manifestBytes}){
+ need(Array.isArray(labels)&&labels.some(x=>x?.name===ISSUE_LABEL),'WRITER_B_ISSUE_AUTH_STOP');
  let request;
- try{request=JSON.parse(event.issue.body);}catch{fail('WRITER_B_ISSUE_JSON_STOP');}
+ try{request=JSON.parse(body);}catch{fail('WRITER_B_ISSUE_JSON_STOP');}
  need(exact(request,REQUEST_KEYS)&&request.schema===REQUEST_SCHEMA&&
    UUID.test(request.requestId)&&UUID.test(request.chatId)&&
    request.operation===OPERATION&&request.controlRepository===CONTROL_REPO&&
@@ -154,6 +171,60 @@ export function authorizeWriterBIssue({event,env,manifestBytes}){
  try{manifest=JSON.parse(manifestBytes.toString('utf8'));}
  catch{fail('WRITER_B_MANIFEST_JSON_STOP');}
  validateWriterBManifest(manifest);
+ const issueExtended=labels.some(x=>x?.name===EXTENDED_DRAIN_LABEL);
+ need(issueExtended===
+   (manifest.coreMaintenance==='PAUSE_NEW_STARTS_DRAIN_2400S_V1'),
+  'WRITER_B_EXTENDED_DRAIN_LABEL_STOP');
+ const issue1200=labels.some(x=>x?.name===DRAIN_1200_LABEL);
+ need(issue1200===
+   (manifest.coreMaintenance==='PAUSE_NEW_STARTS_DRAIN_1200S_V1'),
+  'WRITER_B_1200_DRAIN_LABEL_STOP');
+ return {request,manifest};
+}
+
+export function authorizeWriterBIssue({event,env,manifestBytes}){
+ need(env?.GITHUB_REPOSITORY===CONTROL_REPO&&env?.GITHUB_EVENT_NAME==='issues'&&
+   env.GITHUB_EVENT_ACTION==='opened'&&env.GITHUB_ACTOR===ACTOR&&
+   env.GITHUB_RUN_ATTEMPT==='1'&&SHA40.test(env.GITHUB_SHA??'')&&
+   event?.repository?.full_name===CONTROL_REPO&&event.repository.private===true&&
+   event?.sender?.login===ACTOR&&event?.issue?.user?.login===ACTOR&&
+   !event.issue.pull_request&&event.issue.title===ISSUE_TITLE&&
+   event.issue.labels?.some(x=>x.name===ISSUE_LABEL)&&
+   Number.isSafeInteger(event.issue.number)&&event.issue.number>0,
+   'WRITER_B_ISSUE_AUTH_STOP');
+ const {request,manifest}=validateWriterBRequestManifest({body:event.issue.body,labels:event.issue.labels,manifestBytes});
+ return sealWriterBIssue(request,manifest,env.GITHUB_SHA,event.issue.number);
+}
+
+// Separate, local Owner transaction for the single already-approved four-file
+// effect. It does not relax the existing Private Issue or Native proof gates.
+export const SINGLE_PC_WRITER=Object.freeze({
+ title:'pc-writer-single-pc-owner-once',label:'pc-writer-single-pc-owner-once',
+ manifestPath:'approvals/writer-updates/us-breadth-paid-r2-guarded-fourfile-natural-idle-20261127.json',
+ manifestSha256:'c4f58408f4360f7d03b9c359cda78ce4602c447d86ff15ad538cdb57d820acda',
+ ownerId:327938088,repositoryId:1442936296,
+});
+export function authorizeSinglePcWriterOwner({repository,issue,identity,controlSha,manifestBytes}={}){
+ const f=SINGLE_PC_WRITER;
+ need(repository?.id===f.repositoryId&&repository.full_name===CONTROL_REPO&&
+  repository.private===false&&repository.owner?.id===f.ownerId&&
+  identity?.id===f.ownerId&&identity.login===ACTOR&&
+  issue?.user?.id===f.ownerId&&issue.user.login===ACTOR&&
+  issue.state==='open'&&!issue.pull_request&&issue.title===f.title&&
+  Number.isSafeInteger(issue.number)&&issue.number>0&&SHA40.test(controlSha??'')&&
+  issue.labels?.some(x=>x.name===f.label),'WRITER_B_SINGLE_PC_OWNER_STOP');
+ const {request,manifest}=validateWriterBRequestManifest({body:issue.body,
+  labels:[...issue.labels,{name:ISSUE_LABEL}],manifestBytes});
+ need(request.approvalManifestPath===f.manifestPath&&
+  request.approvalManifestSha256===f.manifestSha256&&
+  !['d1e33802-9e86-4b4b-ae20-6cfdb0c2c2b8',
+    '310c8035-7cbb-4158-afde-f759a95c852b',
+    'f89327a9-9e87-4f8a-ac8e-fca518148e7f'].includes(request.requestId),
+  'WRITER_B_SINGLE_PC_EFFECT_STOP');
+ return sealWriterBIssue(request,manifest,controlSha,issue.number);
+}
+
+function sealWriterBIssue(request,manifest,controlSha,issueNumber){
  for(const entry of manifest.files){
   if(Object.hasOwn(entry,'insertions')){
    for(const insertion of entry.insertions)Object.freeze(insertion);
@@ -171,14 +242,101 @@ export function authorizeWriterBIssue({event,env,manifestBytes}){
  Object.freeze(manifest);
  const authorization=Object.freeze({requestId:request.requestId,chatId:request.chatId,
    manifest,manifestSha256:request.approvalManifestSha256,
-   manifestPath:request.approvalManifestPath,controlSha:env.GITHUB_SHA,
-   issueNumber:event.issue.number});
+   manifestPath:request.approvalManifestPath,controlSha,issueNumber});
  VERIFIED_ISSUES.add(authorization);
  return authorization;
 }
 
+// Independently attested CI-native Writer B grant. This is NOT an Owner Issue,
+// and never grants Controller B, provider calls, DB writes or new task changes.
+// The caller must obtain observation from observeNativeReceiver, and scope
+// from readNativeScope on the PC in the SAME process before invoking this.
+const VERIFIED_NATIVE=new WeakSet();
+// A public Writer receiver cannot inherit a Private or Controller B grant.
+export function authorizeWriterBNative({
+ observation,scope,env,controlHead,adapterBytes,installedControllerSha,dispatchControlHead
+}={}){
+ const p=scope?.policy;
+ need(observation?.state==='CONTRACT_MATCH_ONLY'&&
+   observation.code==='CI_NATIVE_RECEIVER_INDEPENDENT_EVIDENCE_MATCH'&&
+   observation.effectKey===sha256(Buffer.from(JSON.stringify([
+    'B_WRITER_SOURCE',p?.businessApprovalSha256,p?.approvedRequestSha256
+   ])))&&p?.effect==='B_WRITER_SOURCE'&&
+   p.schema==='ZGMINI_CI_NATIVE_DISPATCH_V1'&&p.enabled===true&&
+   p.nativeWriterBExecutionEnabled===true&&
+   SHA40.test(p.nativeWriterBControlSha??'')&&
+   SHA64.test(p.nativeWriterBAdapterSha256??'')&&
+   SHA64.test(p.businessApprovalSha256??'')&&
+   SHA64.test(p.approvedRequestSha256??''),
+   'WRITER_B_NATIVE_INDEPENDENT_GRANT_STOP');
+ need((p.repositoryVisibility===undefined||p.repositoryVisibility==='private'||
+    (p.repositoryVisibility==='public'&&
+     env?.ZGMINI_CI_NATIVE_WRITER_B_PUBLIC_ENABLED==='true'&&
+     SHA40.test(p.installedControllerSha??'')&&
+     SHA40.test(installedControllerSha??'')&&
+     installedControllerSha===p.installedControllerSha))&&
+   env?.GITHUB_REPOSITORY===CONTROL_REPO&&
+   env.GITHUB_EVENT_NAME==='workflow_dispatch'&&
+   env.GITHUB_ACTOR==='github-actions[bot]'&&
+   env.GITHUB_REF==='refs/heads/main'&&
+   env.GITHUB_RUN_ATTEMPT==='1'&&
+   /^zgmini-pc-0[1-6]$/.test(env.RUNNER_NAME??'')&&
+   /^[1-9][0-9]{0,18}$/.test(env.GITHUB_RUN_ID??'')&&
+   SHA40.test(controlHead??'')&&
+   (p.nativeWriterBControlMode===undefined?env.GITHUB_SHA===controlHead:
+    p.repositoryVisibility==='public'&&p.nativeWriterBControlMode==='PINNED_CHECKOUT_V1'&&
+    SHA40.test(dispatchControlHead??'')&&env.GITHUB_SHA===dispatchControlHead)&&
+   // Pin the full reviewed control tree including all installer transitive files.
+   controlHead===p.nativeWriterBControlSha&&
+   Buffer.isBuffer(adapterBytes)&&sha256(adapterBytes)===p.nativeWriterBAdapterSha256,
+   'WRITER_B_NATIVE_SOURCE_OR_HOST_STOP');
+ need(Buffer.isBuffer(scope.requestBytes)&&
+   Buffer.isBuffer(scope.approvalBytes)&&
+   sha256(scope.requestBytes)===p.approvedRequestSha256&&
+   sha256(scope.approvalBytes)===p.businessApprovalSha256,
+   'WRITER_B_NATIVE_APPROVAL_BYTES_STOP');
+ const raw=scope.requestBytes.toString('utf8');
+ const parsed=JSON.parse(scope.approvalBytes.toString('utf8'));
+ const labels=[{name:ISSUE_LABEL}];
+ if(parsed.coreMaintenance==='PAUSE_NEW_STARTS_DRAIN_2400S_V1')
+  labels.push({name:EXTENDED_DRAIN_LABEL});
+ if(parsed.coreMaintenance==='PAUSE_NEW_STARTS_DRAIN_1200S_V1')
+  labels.push({name:DRAIN_1200_LABEL});
+ const {request,manifest}=validateWriterBRequestManifest({
+  body:raw,labels,manifestBytes:scope.approvalBytes
+ });
+ // This first CI-native execution intentionally supports only default
+ // short-window B; extended pause/Task changes need their own exact scope.
+ need(!Object.hasOwn(manifest,'coreMaintenance'),
+   'WRITER_B_NATIVE_MAINTENANCE_SCOPE_STOP');
+ for(const f of manifest.files){
+  if(Object.hasOwn(f,'insertions')){
+   for(const x of f.insertions)Object.freeze(x);
+   Object.freeze(f.insertions);
+  }
+  Object.freeze(f);
+ }
+ for(const f of manifest.protectedFiles)Object.freeze(f);
+ for(const c of manifest.runtimeDependencies.consumers){
+  Object.freeze(c.dependsOn);Object.freeze(c);
+ }
+ Object.freeze(manifest.files);Object.freeze(manifest.protectedFiles);
+ Object.freeze(manifest.runtimeDependencies.consumers);
+ Object.freeze(manifest.runtimeDependencies);
+ Object.freeze(manifest);
+ const authorization=Object.freeze({
+  requestId:request.requestId,chatId:request.chatId,
+  manifest,manifestSha256:request.approvalManifestSha256,
+  manifestPath:request.approvalManifestPath,
+  controlSha:controlHead,issueNumber:null
+ });
+ VERIFIED_NATIVE.add(authorization);
+ return authorization;
+}
+
 export function assertAuthenticatedWriterBIssue(authorization){
- need(object(authorization)&&VERIFIED_ISSUES.has(authorization),
+ need(object(authorization)&&
+   (VERIFIED_ISSUES.has(authorization)||VERIFIED_NATIVE.has(authorization)),
    'WRITER_B_UNVERIFIED_ISSUE_STOP');
  return authorization;
 }

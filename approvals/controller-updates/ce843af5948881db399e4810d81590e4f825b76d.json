@@ -1,0 +1,39 @@
+{
+  "schema": "ZGMINI_PC_UPDATE_V1",
+  "installedSha": "6777a56b7d17487ae327942013ee66673bf5492b",
+  "targetSha": "ce843af5948881db399e4810d81590e4f825b76d",
+  "allowFiles": [
+    {
+      "path": "controller/earnings-bea-nipa-capture-readonly.mjs",
+      "sha256": "51db41721278db0f7d0507f95bd875f3b82f704e7e78a5ee42303d04859aa5ea"
+    }
+  ],
+  "purpose": "pc-controller-maintenance",
+  "controllerOnlyInstall": true,
+  "approval": {
+    "grade": "B",
+    "ref": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/2937",
+    "scope": "PC_CONTROL_CONTROLLER_UPDATE"
+  },
+  "checks": {
+    "targetSha": "ce843af5948881db399e4810d81590e4f825b76d",
+    "status": "PASS",
+    "manifestSha256": "69147ef1720345f97a45b70abd00220311861778e0190a9426790f701d60cc10"
+  },
+  "backup": {
+    "strategy": "VERSIONED_SNAPSHOT",
+    "rollback": {
+      "kind": "RESTORE_INSTALLED_SHA",
+      "sha": "6777a56b7d17487ae327942013ee66673bf5492b"
+    }
+  },
+  "postOperation": "core-status",
+  "postSourceBranch": "main",
+  "postSourceSha": "7d8ff9f8444ef26bab69b6dac86424419b077341",
+  "selectiveSource": {
+    "schema": "ZGMINI_CONTROLLER_SELECTIVE_SOURCE_V1",
+    "branch": "codex/controller-bea-nipa-date-a-after-d05-20261123",
+    "mainSha": "3fa1d81bc9c75585413a307819035023e7aea8c6",
+    "customPaths": []
+  }
+}

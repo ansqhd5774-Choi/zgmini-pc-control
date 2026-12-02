@@ -1,0 +1,28 @@
+name: Public Writer B Failure Observer Source CI
+on:
+  pull_request:
+    paths:
+      - 'agent-handoff/public-writer-b-failure-observe.mjs'
+      - 'tests/public-writer-b-failure-observe.test.mjs'
+      - 'agent-handoff/public-writer-b-read-ports.mjs'
+      - 'agent-handoff/public-writer-b-observe-cli.mjs'
+      - '.github/workflows/public-writer-b-run-observation.yml'
+      - '.github/workflows/public-writer-b-failure-observe-source-ci.yml'
+permissions:
+  contents: read
+jobs:
+  regression:
+    if: github.event.repository.private == false && github.event.repository.id == 1442936296 && github.event.pull_request.head.repo.id == 1442936296 && github.event.pull_request.user.id == 327938088
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - run: node --check agent-handoff/public-writer-b-observe-cli.mjs
+      - run: node --test tests/public-writer-b-failure-observe.test.mjs

@@ -7,9 +7,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
+import {isolatedGitEnvironment} from './git-environment.mjs';
 import {fileURLToPath} from 'node:url';
 import {setTimeout as delay} from 'node:timers/promises';
-import {sha256} from './contract.mjs';
+import {sha256,approvedCoreDrainWindowMs} from './contract.mjs';
 import {materializeApprovedWriterFile} from './insert-only-patch.mjs';
 import {verifyWriterBImportAvailability} from './import-availability.mjs';
 import {approvalPathFromIssue,verifyReadOnlyPreflight} from './preflight.mjs';
@@ -19,7 +20,7 @@ import {buildLocalOverlayProvenance,
  writeImmutableLocalProvenance} from './provenance.mjs';
 import {snapshotUnrelatedDirty} from './unrelated-snapshot.mjs';
 import {decodeTaskXmlBytes,coreQuietFromProbe,
- coreReadyForMaintenance,coreMaintenanceWindowBlockCode,
+ coreReadyForMaintenance,coreMaintenanceWindowBlockCode,inhibitCoreStarts,
  attestTaskFirstHopLauncher} from './windows-guards.mjs';
 import {awaitNaturalCoreIdle,
  MAX_POST_PREPARE_IDLE_WAIT_MS} from './core-idle-window.mjs';
@@ -48,7 +49,7 @@ function exec(name,args,{cwd,stdin,env={}}={}){
    fs.existsSync(BINARY[name]),'WRITER_B_EXECUTABLE_SCOPE_STOP');
  const out=spawnSync(BINARY[name],args,{cwd,windowsHide:true,shell:false,
   input:stdin,encoding:null,maxBuffer:4_000_000,timeout:45_000,
-  env:{...process.env,GIT_TERMINAL_PROMPT:'0',GIT_CONFIG_NOSYSTEM:'1',...env}});
+  env:name==='git'?isolatedGitEnvironment(process.env,env):{...process.env,...env}});
  need(out.status===0&&!out.error,'WRITER_B_EXECUTION_FAILED_STOP');
  return out.stdout;
 }
@@ -112,6 +113,13 @@ function atomicBytes(file,bytes,id){
  fs.writeFileSync(tmp,bytes,{flag:'wx'});
  try{fs.renameSync(tmp,file);}catch{stop('WRITER_B_CONFIG_ATOMIC_RENAME_STOP');}
  need(fs.readFileSync(file).equals(bytes),'WRITER_B_CONFIG_ATOMIC_READBACK_STOP');
+}
+
+function durableBackup(file,bytes){
+ const raw=Buffer.isBuffer(bytes)?bytes:Buffer.from(bytes,'utf8');
+ const fd=fs.openSync(file,'wx');
+ try{fs.writeFileSync(fd,raw);fs.fsyncSync(fd);}finally{fs.closeSync(fd);}
+ need(fs.readFileSync(file).equals(raw),'WRITER_B_BACKUP_READBACK_STOP');
 }
 
 function statusSnapshot(root,manifest){
@@ -209,9 +217,12 @@ export function makeWindowsBAdapter(auth,{candidateRoot,controlRoot}){
    return before;
   },
   async readCandidate(){
-   need(git(candidateRoot,'rev-parse','HEAD')===m.candidateSourceSha&&
-    git(candidateRoot,'status','--porcelain=v1','--untracked-files=all')==='',
-    'WRITER_B_CANDIDATE_DRIFT_STOP');
+   const candidateHead=git(candidateRoot,'rev-parse','HEAD');
+   need(candidateHead===m.candidateSourceSha,
+    'WRITER_B_CANDIDATE_HEAD_DRIFT_STOP');
+   const candidateStatus=git(candidateRoot,'status','--porcelain=v1','--untracked-files=all');
+   need(candidateStatus==='',
+    'WRITER_B_CANDIDATE_WORKTREE_DIRTY_STOP');
    const inputs=new Map(m.files.map(file=>[file.path,
     rawSafe(scoped(candidateRoot,file.path),candidateRoot)]));
    const hashes=Object.fromEntries([...inputs].map(([name,bytes])=>
@@ -227,12 +238,20 @@ export function makeWindowsBAdapter(auth,{candidateRoot,controlRoot}){
    const sourceReal=fs.realpathSync.native(source).toLowerCase()+path.sep;
    verifyWriterBImportAvailability({afterFiles:after,beforeFiles,existing:relative=>{
     const file=scoped(source,relative);
-    try{
-     const stat=fs.lstatSync(file);
-     return stat.isFile()&&!stat.isSymbolicLink()&&
-      stat.size>0&&stat.size<=2_000_000&&
-      fs.realpathSync.native(file).toLowerCase().startsWith(sourceReal);
-    }catch{return false;}
+    let stat;
+    try{stat=fs.lstatSync(file);}
+    catch(error){return {available:false,reason:
+     error?.code==='ENOENT'?'NOT_FOUND':'READ_ERROR'};}
+    if(stat.isSymbolicLink())return {available:false,reason:'SYMLINK'};
+    if(!stat.isFile())return {available:false,reason:'NOT_FILE'};
+    if(stat.size<=0||stat.size>2_000_000)
+     return {available:false,reason:'SIZE'};
+    let real;
+    try{real=fs.realpathSync.native(file).toLowerCase();}
+    catch{return {available:false,reason:'READ_ERROR'};}
+    if(!real.startsWith(sourceReal))
+     return {available:false,reason:'OUTSIDE_ROOT'};
+    return true;
    }});
    return {sourceSha:m.candidateSourceSha,clean:true,sha256:hashes};
   },
@@ -245,19 +264,19 @@ export function makeWindowsBAdapter(auth,{candidateRoot,controlRoot}){
   async backupOriginal(snapshot){
    need(snapshot===before&&originalConfig&&originalXml,
     'WRITER_B_BACKUP_SOURCE_STOP');
-   fs.writeFileSync(path.join(journalDir,'config.original.bin'),originalConfig,{flag:'wx'});
-   fs.writeFileSync(path.join(journalDir,'task.original.xml'),originalXml.raw,{flag:'wx'});
+   durableBackup(path.join(journalDir,'config.original.bin'),originalConfig);
+   durableBackup(path.join(journalDir,'task.original.xml'),originalXml.raw);
    for(const file of m.files.filter(f=>f.change==='M')){
     const basename=file.path.replaceAll('/','__');
-    fs.writeFileSync(path.join(journalDir,`${basename}.original.bin`),
-     sourceRaw(file.path),{flag:'wx'});
+    durableBackup(path.join(journalDir,`${basename}.original.bin`),sourceRaw(file.path));
    }
-   fs.writeFileSync(path.join(journalDir,'preimage.json'),
+   durableBackup(path.join(journalDir,'preimage.json'),
     JSON.stringify({head:before.head,branch:before.originalBranch,
+     requestId:auth.requestId,manifestSha256:auth.manifestSha256,
+     coreMaintenance:m.coreMaintenance??'NATURAL_IDLE',
      originalConfigSha256:before.originalConfigSha256,
      originalTaskDefinitionSha256:before.originalTaskDefinitionSha256,
-     beforeSha256:before.beforeSha256,protectedSha256:before.protectedSha256}),
-    {flag:'wx'});
+     beforeSha256:before.beforeSha256,protectedSha256:before.protectedSha256}));
    journal('BACKED_UP');
   },
   async prepareIsolatedCommit(){
@@ -310,16 +329,15 @@ export function makeWindowsBAdapter(auth,{candidateRoot,controlRoot}){
    journal(phase==='POST_PREPARE'?'CORE_POST_PREPARE_IDLE':'CORE_PREPAUSE_IDLE');
   },
   async pauseCore(){
-   assertBase();
-   need(fixedTaskXml(task).normalized===originalXml.normalized,
-    'WRITER_B_CORE_PREPAUSE_TASK_XML_DRIFT_STOP');
-   need(coreReadyForMaintenance(taskProbe(),fs.existsSync(CORE_CYCLE_LOCK)),
-    'WRITER_B_CORE_PREPAUSE_RACE_DEFERRED');
-   exec('schtasks',['/Change','/TN',task,'/Disable']);
-   journal('TASK_PAUSED');
+   inhibitCoreStarts({assertBase,
+    definitionMatches:()=>fixedTaskXml(task).normalized===originalXml.normalized,
+    probe:taskProbe,cycleLockExists:()=>fs.existsSync(CORE_CYCLE_LOCK),journal,
+    disable:()=>exec('schtasks',['/Change','/TN',task,'/Disable']),
+   },{reserved:approvedCoreDrainWindowMs(m.coreMaintenance)!==null});
   },
   async waitForCoreDrain(){
-   let consecutive=0;const until=Date.now()+90000;
+   let consecutive=0;const until=Date.now()+
+    (approvedCoreDrainWindowMs(m.coreMaintenance)??90000);
    while(Date.now()<until){
     consecutive=taskQuiet(taskProbe())?consecutive+1:0;
     if(consecutive>=2){journal('CORE_DRAINED');return;}
@@ -377,6 +395,8 @@ export function makeWindowsBAdapter(auth,{candidateRoot,controlRoot}){
     'WRITER_B_CONFIG_TARGET_SHA_STOP');
   },
   async restoreCore(){
+   need(fixedTaskXml(task).normalized===originalXml.normalized,
+    'WRITER_B_CORE_RESTORE_TASK_XML_DRIFT_STOP');
    const state=taskProbe();
    if(state.enabled){
     need(fixedTaskXml(task).normalized===originalXml.normalized,
@@ -393,6 +413,33 @@ export function makeWindowsBAdapter(auth,{candidateRoot,controlRoot}){
    need(taskProbe().enabled&&
     fixedTaskXml(task).normalized===originalXml.normalized,
     'WRITER_B_TASK_DEFINITION_DRIFT_STOP');
+  },
+  async prepareRollback(before,artifact){
+   need(artifact===prepared,'WRITER_B_ROLLBACK_PREPARED_IDENTITY_STOP');
+   const assertOwned=()=>{
+    const head=git(source,'rev-parse','HEAD');
+    const branch=git(source,'branch','--show-current');
+    need((head===m.baseHead&&branch===before.originalBranch)||
+      (head===prepared.sha&&branch===prepared.branch),
+      'WRITER_B_ROLLBACK_SOURCE_EXTERNAL_DRIFT_STOP');
+    const config=fs.readFileSync(m.configPath);
+    need(config.equals(originalConfig)||
+      config.equals(replaceConfigOnly(originalConfig,m.baseHead,prepared.sha)),
+      'WRITER_B_CONFIG_ROLLBACK_DRIFT_STOP');
+    sameUnrelated(source,m,dirty);
+   };
+   assertOwned();
+   need(fixedTaskXml(task).normalized===originalXml.normalized,
+    'WRITER_B_CORE_PREPAUSE_TASK_XML_DRIFT_STOP');
+   if(!taskProbe().enabled)return; // Already paused by this exact owned transaction.
+   if(approvedCoreDrainWindowMs(m.coreMaintenance)===null)
+    await io.waitForCoreIdleWindow();
+   inhibitCoreStarts({assertBase:assertOwned,
+    definitionMatches:()=>fixedTaskXml(task).normalized===originalXml.normalized,
+    probe:taskProbe,cycleLockExists:()=>fs.existsSync(CORE_CYCLE_LOCK),journal,
+    disable:()=>exec('schtasks',['/Change','/TN',task,'/Disable']),
+   },{reserved:approvedCoreDrainWindowMs(m.coreMaintenance)!==null});
+   journal('ROLLBACK_CORE_PAUSED');
   },
   async restoreOriginalConfig(){
    const current=fs.readFileSync(m.configPath);

@@ -226,10 +226,15 @@ function workspace(env){
 }
 function eventFrom(env){return JSON.parse(fileBytes(env.GITHUB_EVENT_PATH,100000).toString('utf8'));}
 export function validateRequest(event,env){
+ const privateRepository=event?.repository?.private===true;
+ const publicOwner=event?.repository?.private===false&&
+  event?.repository?.id===1442936296&&event?.repository?.owner?.id===327938088&&
+  event?.sender?.id===327938088&&event?.issue?.user?.id===327938088&&
+  env?.GITHUB_REF==='refs/heads/main';
  if(env.GITHUB_REPOSITORY!==REPO||env.GITHUB_ACTOR!==OWNER||
   env.GITHUB_EVENT_NAME!=='issues'||env.GITHUB_EVENT_ACTION!=='opened'||
-  event?.action!=='opened'||event?.repository?.private!==true||
-  event.repository.full_name!==REPO||event?.issue?.user?.login!==OWNER||
+  event?.action!=='opened'||event?.repository?.full_name!==REPO||
+  !(privateRepository||publicOwner)||event?.issue?.user?.login!==OWNER||
   event?.issue?.title!==TITLE||!Number.isSafeInteger(event?.issue?.number)||
   event.issue.number<1||event.issue.number>=1000000000||
   event.issue.labels?.some(x=>['pc-job','pc-maintenance'].includes(x.name)))
@@ -298,6 +303,14 @@ export function projectR35Details(details){
  const manifest=lineage.manifests?.r35??{};
  return {
   r47Task:details.tasks?.find(t=>t.name==='ZGMINI-PC-Theme-Nine-R47-Private')??null,
+  // Already inspected under the existing fixed R54 read-only contract.
+  // Return only the R47 CMD status and digest, never the command contents.
+  r47InstalledCmd:{
+   status:['READ','DENIED','UNAVAILABLE'].includes(lineage.installed?.r47Cmd?.status)
+    ?lineage.installed.r47Cmd.status:'UNKNOWN',
+   sha256:lineage.installed?.r47Cmd?.status==='READ'&&
+    SHA64.test(lineage.installed.r47Cmd.sha256??'')
+    ?lineage.installed.r47Cmd.sha256:null},
   r47Reports:{status:runs.status??'UNAVAILABLE',reports},
   r35Manifest:{status:manifest.status??'UNAVAILABLE',
    sha256:manifest.sha256??null,modifiedAt:manifest.modifiedAt??null,

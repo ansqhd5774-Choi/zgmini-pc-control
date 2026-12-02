@@ -1,0 +1,48 @@
+{
+  "schema": "ZGMINI_PC_INSTALLED_RECOVERY_APPROVAL_V1",
+  "approved": true,
+  "operation": "RECONCILE_INSTALLED",
+  "requestId": "pc-update-5424f3a8-03c6-49a3-9bf2-6257c0e84ed6",
+  "issueNumber": 4938,
+  "sourceSha": "f4099d2419fa107cd5de92d2713171275304a463",
+  "targetControllerSha": "0323d47515b6be1687f3b93084461bd095554320",
+  "approvedCurrentWriterConfigSha256": "03be0363bb6fff23a249e0c54016c730182c4d970f90cd20adfabd40c809973f",
+  "files": [
+    {
+      "path": "tools/maintenance-recovery.mjs",
+      "sha256": "9c685e6afe3a98d637fb73681a2939b98b5a713e433233c73a3f1812a3737b30"
+    },
+    {
+      "path": "tools/update.mjs",
+      "sha256": "c104286f0030640928df4db7d7945721b386f3bc6373958984eec8d254bf4d7b"
+    },
+    {
+      "path": "tools/maintenance-contract.mjs",
+      "sha256": "737a253f9cf45d3c1156994492affeff9d95664c4a56e05326d0bc1e598d471c"
+    },
+    {
+      "path": "controller/fixed-readonly-bytes.mjs",
+      "sha256": "ef545e7621da26f790ac15089aba3c82956fb40e287c3a1ec9ad13cddfe3bdf8"
+    }
+  ],
+  "casDigests": {
+    "ledgerSha256": "03c9a1084f46fc0edb898b6349c96a789b728733264560af825bf750116661f4",
+    "ownerSha256": "01a7cf6532d925e4efdea1aff7af3e60c2cfab9e546fd343f56e6f5fdaec9bf2",
+    "markerSha256": "3057a84585236b9459c6573cd8eecbf70d221a3100eb771b3f297316fd1c3da5",
+    "backlogSha256": "523e07946bde3558af6eacb12c42dfd18d0b7f1c1beed120ec7cb860a41807f9",
+    "snapshotSha256": "eff8221e3e75013a7445a954ad5bc47f832a53d7d6591f0e310edd075170a80f",
+    "protectionSha256": "dc6f66796e807cac59891c550b5be2969089e2f01e275470a48ee78768000d1c",
+    "writerSha256": "03be0363bb6fff23a249e0c54016c730182c4d970f90cd20adfabd40c809973f"
+  },
+  "proof": {
+    "issueNumber": 4997,
+    "runId": 46531761749,
+    "jobId": 142247229981,
+    "runnerName": "zgmini-pc-06",
+    "resultPath": "results/pc-process-inventory-46531761749-1-operating.json",
+    "resultSha256": "dddc18894360624c325609de89ef0e5079a9896aba3867d62f523f9ed4ae51db"
+  },
+  "observedAtUtc": "2026-11-30T22:56:47.305Z",
+  "observedRunId": 46531761749,
+  "note": "OWNER_APPROVED_EXACT_SCOPE. #4938 installed-state reconciliation only. Preserve historical #4938 and #4942 POSTCHECK_OUTCOME_UNKNOWN/SUMMARY_ONLY records. No rollback, Controller reinstall, original request replay, lease deletion, Writer/DB/D1/Task change. The operator must recheck the exact seven-file CAS and all runtime conditions immediately before archival; any drift blocks without effects. Corrected operator source dependency and exact postcheck Run selection; original business scope, proof and seven CAS unchanged. Initial operator inspect stopped with ReferenceError before recovery Claim or any archival. Proof field-count fix preserves the exact pinned result SHA. Existing scope and seven CAS remain unchanged; inspect-installed validates the complete gate without a recovery Claim."
+}

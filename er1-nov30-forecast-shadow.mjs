@@ -163,11 +163,17 @@ export async function inspectSavedForecast({pcHome=PC_HOME,asOf=new Date()
   return report;
 }
 
-function verifyIssue(event,env){
+export function verifyIssue(event,env){
+  const privateRepository=event?.repository?.private===true;
+  const publicOwner=event?.repository?.private===false&&
+    event?.repository?.id===1442936296&&event?.repository?.owner?.id===327938088&&
+    event?.sender?.id===327938088&&event?.issue?.user?.id===327938088&&
+    env?.GITHUB_REF==='refs/heads/main';
   if(env.GITHUB_REPOSITORY!==CONTROL||
     env.GITHUB_ACTOR!=='ansqhd5774-Choi'||
     env.GITHUB_EVENT_NAME!=='issues'||
     env.GITHUB_EVENT_ACTION!=='opened'||event?.action!=='opened'||
+    event?.repository?.full_name!==CONTROL||!(privateRepository||publicOwner)||
     event.issue?.user?.login!=='ansqhd5774-Choi'||
     event.issue?.title!=='pc-er1-nov-forecast-shadow' ||
     !event.issue.labels?.some(x=>x.name==='pc-er1-approved'))

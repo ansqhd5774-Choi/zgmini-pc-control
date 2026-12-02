@@ -1,0 +1,69 @@
+name: ZGMINI Agent Handoff PR Evidence CI
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+# Read-only source/contract evidence runs on an ephemeral GitHub-hosted Windows
+# runner. It does not test or dispatch to a physical PC, local Task Scheduler,
+# installed Writer state, local drives or host credentials.
+permissions:
+  contents: read
+
+jobs:
+  handoff-source-tests:
+    # Scope the queue to actual admitted jobs and the exact approved HEAD.
+    # A later PR event must not cancel an in-flight evidence receipt.
+    concurrency:
+      group: zgmini-handoff-ci-${{ github.event.pull_request.number }}-${{ github.event.pull_request.head.sha }}
+      cancel-in-progress: false
+      queue: max
+    # Authenticated same-repository source CI runs without a human approval label.
+    # This hosted read-only job grants no operational execution authority.
+    if: >-
+      github.repository == 'ansqhd5774-Choi/zgmini-pc-control' &&
+      github.event.repository.id == 1442936296 &&
+      github.event.repository.owner.id == 327938088 &&
+      github.event.pull_request.base.ref == 'main' &&
+      github.event.pull_request.user.login == 'ansqhd5774-Choi' &&
+      github.event.pull_request.user.id == 327938088 &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.head.repo.id == 1442936296 &&
+      github.actor == 'ansqhd5774-Choi'
+    runs-on: windows-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        shell: cmd
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # Node 24 pinned
+        id: checkout
+        with:
+          # A normal PR merge-ref is not the same SHA as the proposed fix.
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # Node 24 pinned
+        id: node
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - name: Resolve existing handoff source test scope
+        id: handoff-scope
+        continue-on-error: true
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node tools/handoff-pr-source-scope.mjs
+      - name: Record report-only change
+        if: steps.handoff-scope.outcome == 'success' && steps.handoff-scope.outputs.mode == 'NOT_APPLICABLE'
+        run: echo NOT_APPLICABLE - only reviewed historical report files changed; no handoff tests executed.
+      - name: Record independent test-only change
+        if: steps.handoff-scope.outcome == 'success' && steps.handoff-scope.outputs.mode == 'INDEPENDENT_TEST_ONLY'
+        run: echo INDEPENDENT_TEST_ONLY - maintenance preflight fixture is covered by its existing source CI; no handoff tests executed.
+      - name: Check handoff result and producer contracts
+        if: steps.handoff-scope.outcome != 'success' || (steps.handoff-scope.outputs.mode != 'NOT_APPLICABLE' && steps.handoff-scope.outputs.mode != 'INDEPENDENT_TEST_ONLY')
+        run: node --test --test-concurrency=1 "tests/agent-handoff*.test.mjs" "tests/shared-resource*.test.mjs" "tests/resource-recheck-readback.test.mjs" "tests/writer-b-recovery-proof.test.mjs" "writer-b/receiver.test.mjs" "writer-b/installer.test.mjs" "writer-b/core-idle-window.test.mjs" "writer-b/report-rejection.test.mjs" "writer-b/windows-guards.test.mjs"
+      - name: Verify effect-scoped readonly evidence and unchanged strict mutation guards
+        # Collect independent failures even when the preceding suite fails.
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.node.outcome == 'success' && (steps.handoff-scope.outcome != 'success' || (steps.handoff-scope.outputs.mode != 'NOT_APPLICABLE' && steps.handoff-scope.outputs.mode != 'INDEPENDENT_TEST_ONLY')) }}
+        # Separate Node test processes use independent fixture roots. Bound concurrency
+        # to two to limit contention on the hosted Windows runner.
+        run: node --test --test-concurrency=2 tests/engine.test.mjs tests/memory-admission.test.mjs tests/retired-iran-controller.test.mjs tests/employment-r6-windows-timeout-fixture.test.mjs

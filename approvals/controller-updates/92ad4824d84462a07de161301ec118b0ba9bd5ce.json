@@ -1,0 +1,41 @@
+{
+  "schema": "ZGMINI_PC_UPDATE_V1",
+  "installedSha": "d3cdc35afaf0d741b51ff29e7890b2a2372372a6",
+  "targetSha": "92ad4824d84462a07de161301ec118b0ba9bd5ce",
+  "allowFiles": [
+    {
+      "path": "controller/operations.mjs",
+      "sha256": "223442060838441c21d12396a6b079e4546ec33f558560f1c3fd0fab314ec246"
+    }
+  ],
+  "purpose": "pc-controller-maintenance",
+  "approval": {
+    "grade": "B",
+    "scope": "PC_CONTROL_CONTROLLER_UPDATE",
+    "ref": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/5208"
+  },
+  "checks": {
+    "targetSha": "92ad4824d84462a07de161301ec118b0ba9bd5ce",
+    "status": "PASS",
+    "manifestSha256": "3d20bb1dcd002c033667780ab3150519bbe7d0e178bb481ea320de1cd5380896"
+  },
+  "backup": {
+    "strategy": "VERSIONED_SNAPSHOT",
+    "rollback": {
+      "kind": "RESTORE_INSTALLED_SHA",
+      "sha": "d3cdc35afaf0d741b51ff29e7890b2a2372372a6"
+    }
+  },
+  "postOperation": "core-status",
+  "postSourceBranch": "main",
+  "postSourceSha": "728ec29988eb9da58ee232b8d800fc37bf075809",
+  "controllerOnlyInstall": true,
+  "selectiveSource": {
+    "schema": "ZGMINI_CONTROLLER_SELECTIVE_SOURCE_V1",
+    "branch": "codex/alpaca-controller-selective-5197",
+    "mainSha": "d9f8bd073f8e0dc26dd92b90d0adbb9b9d53a3f8",
+    "customPaths": [
+      "controller/operations.mjs"
+    ]
+  }
+}

@@ -1,0 +1,37 @@
+{
+  "status": "SOURCE_ONLY_NOT_EXECUTABLE",
+  "issue": 5248,
+  "sourcePR": 5234,
+  "checks": {
+    "baselineMatchesHistoricalManifest": 9,
+    "targetMatchesMainAtObservation": 9,
+    "livePreimageVerified": false,
+    "legacyWatchdogCompatible": false
+  },
+  "candidate": {
+    "schema": "ZGMINI_MAINTENANCE_HANDOFF_V2",
+    "transition": "SEVEN_TO_SEVEN",
+    "installedSha": "ea292662a3d39e9b94e1340b525c5466c8729c72",
+    "targetSha": "25e5ade98d67dc76712f28bd0b868a49454854af",
+    "scope": "COOPERATIVE_OR_STOPPED_RECEIVER_IN_PLACE",
+    "files": {
+      "tools/maintenance-contract.mjs": "46daf7881251c4f1d6a6df962c14d07400675c3a1a6743fe68e78e3826f42ac0",
+      "tools/maintenance-apply.mjs": "cf0d9c82fa25c343c0d540b6c432c3e6d090c9924474851c22c277867d841096",
+      "tools/maintenance-agent.mjs": "1532fc4e9a28b8e34c4c3f0a43e0f6e2180412c5ecda230c7a9b29777bc4b273",
+      "tools/maintenance-lock.mjs": "e6b92ac5f7374c4f89bf1130995f9e69ea4dca8f5905b1b0cfeb7982919a725f",
+      "tools/update.mjs": "2b0084915dde13ff217ba381f5383b3aa4671bba6275b9cd719a972a8bfadc8f",
+      "tools/maintenance-ancestry.vbs": "0af210b7003347a6c0ee6dcde20c1e74ecb3a8cbcfc9a9a6667702c7d794c516",
+      "tools/source-bundle-register.mjs": "af31ab1f6a159aa1d8467d2585eb16750e8a1a293f9ecfb90b85c388d8640d70",
+      "tools/bootstrap-maintenance.mjs": "6b8eba1982b74a344138fa856066e9eba2bad9fc8f6dcfedcc3ef56d788ff1ac",
+      "tools/handoff-maintenance.mjs": "cf2b1933e0ea3ace91d0ec4295348ac4f848ce8905977401efdc16d0946bf8eb"
+    },
+    "runtimeChangedFiles": [
+      "tools/maintenance-contract.mjs",
+      "tools/maintenance-agent.mjs",
+      "tools/maintenance-lock.mjs",
+      "tools/update.mjs"
+    ],
+    "backup": "BYTE_VERIFIED_MAINTENANCE_FILES_MANIFEST_AND_STARTUP",
+    "rollback": "RESTORE_ONLY_AFTER_RECEIVER_PROVEN_STOPPED"
+  }
+}

@@ -1,0 +1,33 @@
+name: Issue Lifecycle Eligibility (offline)
+on:
+  pull_request:
+    paths:
+      - 'controller/issue-lifecycle-eligibility.mjs'
+      - 'controller/issue-lifecycle-review-evidence.mjs'
+      - 'controller/issue-lifecycle-github-reader.mjs'
+      - 'tests/issue-lifecycle-eligibility.test.mjs'
+      - 'tests/issue-lifecycle-review-evidence.test.mjs'
+      - 'tests/issue-lifecycle-github-reader.test.mjs'
+      - '.github/workflows/issue-lifecycle-eligibility-ci.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+# Replace only superseded PR fixture runs, not independent manual requests.
+concurrency:
+  group: issue-lifecycle-fixtures-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('manual-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  lifecycle-fixtures:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - name: Offline classifier fixtures (no GitHub mutations)
+        run: node --test tests/issue-lifecycle-eligibility.test.mjs tests/issue-lifecycle-review-evidence.test.mjs tests/issue-lifecycle-github-reader.test.mjs
