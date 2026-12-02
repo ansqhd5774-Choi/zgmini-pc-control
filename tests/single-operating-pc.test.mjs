@@ -14,12 +14,10 @@ test('live workflows have no physical isolated-PC routing',()=>{
 test('metadata uses existing operating seat without PR candidate execution or new permissions',()=>{
  for(const n of fs.readdirSync(new URL('.github/workflows/',root)).filter(n=>/^agent-handoff/.test(n)&&!['agent-handoff-pr-evidence.yml'].includes(n))){
   const y=read(n);const pooled=['agent-handoff-proactive-diagnostics.yml','agent-handoff-deep-diagnostics.yml','agent-handoff-queue-board.yml','agent-handoff-candidate-selector.yml'].includes(n);
-  if(['agent-handoff-proactive-diagnostics.yml','agent-handoff-deep-diagnostics.yml','agent-handoff-queue-board.yml'].includes(n)){
-   assert.match(y,/runs-on: ubuntu-24\.04/,n);assert.doesNotMatch(y,/runs-on:.*self-hosted|shell: cmd/,n);
-  }else if(pooled)assert.match(y,/runs-on: \[self-hosted, Windows, X64, zgmini-pc-control\]/,n);
+  if(pooled)assert.match(y,/runs-on: \[self-hosted, Windows, X64, zgmini-pc-control\]/,n);
   else assert.match(y,/runs-on: \[self-hosted, Windows, X64, zgmini-pc-control, zgmini-seat-06\]/,n);
   const board=y.split('  authenticated-readonly-board-after-selection:')[1]?.split(/\n  [a-z][a-z0-9-]+:\n/)[0];
-  if(board){assert.match(board,/runs-on: ubuntu-24\.04/,n);assert.doesNotMatch(board,/runs-on:.*self-hosted|shell: cmd/,n);}
+  if(board){assert.match(board,/runs-on: \[self-hosted, Windows, X64, zgmini-pc-control\]/,n);assert.doesNotMatch(board,/zgmini-seat-06/,n);}
   assert.doesNotMatch(y,/^  pull_request(?:_target)?:|pull_request\.head\.sha|secrets\./m,n);
   assert.match(y,/cancel-in-progress: false/,n);assert.match(y,/persist-credentials: false/,n);
  }

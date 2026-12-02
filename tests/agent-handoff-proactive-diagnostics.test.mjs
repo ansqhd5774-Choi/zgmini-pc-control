@@ -289,11 +289,11 @@ test('event gate protects repository, branch, schedule and actor',()=>{
   assert.throws(()=>validateScoutEvent(dispatch,
     {...env,GITHUB_EVENT_NAME:'workflow_dispatch',GITHUB_ACTOR:OWNER,GITHUB_ACTOR_ID:'1'}),/DISPATCH_STOP/);
 });
-test('workflow uses hosted runner with bounded permissions',()=>{
+test('new workflow uses existing isolated runner with bounded permissions',()=>{
   const s=readFileSync(new URL('../.github/workflows/agent-handoff-proactive-diagnostics.yml',import.meta.url),'utf8');
   assert.match(s,/cron: '9,24,39,54 \* \* \* \*'/);
   assert.match(s,/actions: read/);assert.match(s,/issues: write/);
-  assert.match(s,/runs-on: ubuntu-24\.04/);assert.doesNotMatch(s,/runs-on:.*self-hosted|shell: cmd/);
+  assert.match(s,/runs-on: \[self-hosted, Windows, X64, zgmini-pc-control\]/);
   assert.match(s,/ZGMINI_AGENT_HANDOFF_ENABLED/);
   assert.match(s,/node agent-handoff\/proactive-diagnostics-runner.mjs/);
   assert.doesNotMatch(s,/^  workflow_run:/m);assert.match(s,/issues:/);assert.doesNotMatch(s,/^  push:/m);
