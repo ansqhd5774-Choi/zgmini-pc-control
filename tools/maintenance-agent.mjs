@@ -1554,6 +1554,9 @@ export function createMaintenanceAgent({
       return blocked('WATCHDOG_REFRESH_EXISTING_INSTALL_JOURNAL');
     const prepared=await prepareWatchdogRefreshRequest(issue,{
       getJson:route=>route==='issues/'+issue.number?actual:getJson(route)});
+    // Preparation yields: another request or shared install may start.
+    if(watchdogRefreshWorker||fs.existsSync(path.join(root,'leases/controller-install')))
+      return {status:'QUEUED',code:'MAINTENANCE_INSTALL_IN_PROGRESS',requestId:raw.requestId};
     const held=claim(request,issue,fingerprint,bodyDigest);
     if(!held.created)return {status:'RUNNING',code:'DUPLICATE_REQUEST_SUPPRESSED',requestId:raw.requestId};
     const worker={requestId:raw.requestId,promise:null};
@@ -1567,6 +1570,11 @@ export function createMaintenanceAgent({
         verifyInstalledSource();
         if(watchdogRefreshOrigin()!==true||independentReceiverDispatch()!==true)
           throw coded('WATCHDOG_REFRESH_RECEIVER_ORIGIN_UNVERIFIED');
+        const current=await getJson('issues/'+issue.number);
+        // Recheck the authenticated envelope after staging, not a new approval.
+        if(current?.number!==issue.number||current.body!==actual.body)
+          throw coded('WATCHDOG_REFRESH_REST_BINDING_INVALID');
+        validateWatchdogRefreshRequest(current,prepared.manifestBytes);
         invoked=true;
         // Exact existing --apply command; no shell or Issue-provided command.
         try{
