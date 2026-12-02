@@ -635,7 +635,10 @@ test('historical public A approvals retain exact approved Git bytes',async t=>{
  // listings, failed reads or operational proof results are cached.
  // Each proof still rehashes every blob and checks its approval independently.
  const blobBytes=new Map();
- let blobReads=0,blobReuses=0;
+ // A performance optimization must not introduce a hosted Runner memory
+ // bottleneck. Once the budget is full, use the original Git read path.
+ const maxCachedBytes=16*1024*1024,maxCachedObjects=1024;
+ let blobReads=0,blobReuses=0,cachedBytes=0;
  const git=args=>{
   if(args.length!==3||args[0]!=='cat-file'||args[1]!=='blob'||! /^[a-f0-9]{40}$/.test(args[2]))return rawGit(args);
   const sha=args[2];
@@ -645,7 +648,10 @@ test('historical public A approvals retain exact approved Git bytes',async t=>{
   }
   const bytes=rawGit(args);
   blobReads++;
-  blobBytes.set(sha,Buffer.from(bytes));
+  if(blobBytes.size<maxCachedObjects&&bytes.length<=maxCachedBytes-cachedBytes){
+   blobBytes.set(sha,Buffer.from(bytes));
+   cachedBytes+=bytes.length;
+  }
   return bytes;
  };
  for(const [number,sourceSha,merge_commit_sha] of rows)await t.test('approval '+number+' '+sourceSha.slice(0,8),async()=>{
@@ -682,7 +688,7 @@ test('historical public A approvals retain exact approved Git bytes',async t=>{
   assert.throws(()=>prepareApprovedControllerEvidence({sourceSha,mainSha,git,pr:{...pr,merged:false}}),/SELECTIVE_APPROVAL_PROOF/);
   t.diagnostic('verified '+sourceSha+' tree files='+Object.keys(result.proof.files).length+' approved changes='+manifest.allowFiles.length);
  });
- t.diagnostic('historical immutable Git blob reads='+blobReads+' reused='+blobReuses);
+ t.diagnostic('historical immutable Git blob reads='+blobReads+' reused='+blobReuses+' cachedBytes='+cachedBytes+' cachedObjects='+blobBytes.size);
 });
 
 test('installed controller proof verifies actual files independently of host hashes',async()=>{
