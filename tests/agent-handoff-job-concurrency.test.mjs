@@ -73,17 +73,35 @@ function assertJobQueue(yaml, job, group) {
   assert.deepEqual([...permissions].sort(), expected);
 }
 
-function reorderedJobQueue(yaml) {
-  const blocks = yaml.match(/(^    concurrency:\n(?:^      .*\n)+)(^    if:[^\n]*\n(?:^      .*\n)+)/m);
-  assert.ok(blocks, 'fixture requires original adjacent blocks');
-  const lines = blocks[1].trimEnd().split('\n');
-  const reversed = [lines[0], ...lines.slice(1).reverse()].join('\n')+'\n';
-  return yaml.replace(blocks[0], blocks[2]+reversed);
+function reorderedJobQueue(yaml, job) {
+  const lines = yaml.split('\n');
+  const jobStart = lines.findIndex(line => line.trimEnd() === '  '+job+':');
+  assert.ok(jobStart >= 0, 'fixture job missing');
+  let jobEnd = jobStart+1;
+  while (jobEnd < lines.length && !/^ {0,2}[^ #\t]/.test(lines[jobEnd])) jobEnd++;
+  const range = key => {
+    const start = lines.findIndex((line,i) => i > jobStart && i < jobEnd && line.startsWith('    '+key+':'));
+    assert.ok(start >= 0, 'fixture field missing '+key);
+    let end = start+1;
+    while (end < jobEnd && /^ {6}\S/.test(lines[end])) end++;
+    return {start,end};
+  };
+  const queue = range('concurrency'), condition = range('if');
+  const queueLines = lines.slice(queue.start,queue.end);
+  const reversed = [queueLines[0],...queueLines.slice(1).reverse()];
+  const conditionLines = lines.slice(condition.start,condition.end);
+  // Swap independently located fields; neither their order nor adjacency is required.
+  const changes = [{...queue,content:conditionLines},{...condition,content:reversed}];
+  for (const change of changes.sort((a,b)=>b.start-a.start))
+    lines.splice(change.start,change.end-change.start,...change.content);
+  return lines.join('\n');
 }
 
 function checkQueueRegression(yaml, job, group) {
   assertJobQueue(yaml, job, group);
-  assertJobQueue(reorderedJobQueue(yaml), job, group);
+  const reordered = reorderedJobQueue(yaml, job);
+  assertJobQueue(reordered, job, group);
+  assert.equal(reorderedJobQueue(reordered, job), yaml, 'fixture must work in both orders');
   const bad = [
     yaml.replace('  '+job+':', '  wrong-job:'),
     yaml.replace('group: '+group, 'group: wrong-group'),
