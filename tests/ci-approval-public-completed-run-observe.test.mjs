@@ -573,3 +573,49 @@ test('commit-associated REST fallback resolves an empty branch query while retai
  assert.equal(out.reviewedBaseWorkflowBlobSha,PREVIOUS_INTAKE_PIN);
  assert.equal(out.canExecute,false);assert.equal(out.canPublish,false);assert.equal(out.approvalVerified,false);
  });
+
+test('observer retains authenticated source identity for obsolete HEAD diagnostics without accepting it',async()=>{
+ const e=event(),run=structuredClone(e.workflow_run),prs=pullRequests(e);
+ prs[0].head.sha='c'.repeat(40);
+ const expected={runId:run.id,attempt:run.run_attempt,headSha:run.head_sha,workflowId:run.workflow_id};
+ let evidenceReads=0;
+ const r=await observePublicSourceCompletion({event:e,env:env(),...proof(e),
+  getRun:async()=>run,getPullRequests:async()=>prs,getAssociatedPullRequests:async()=>prs,
+  getJobs:async()=>{evidenceReads++;},getWorkflow:async()=>{evidenceReads++;},getArtifacts:async()=>{evidenceReads++;}});
+ assert.equal(r.state,'EVIDENCE_MISSING');
+ assert.equal(r.code,'PUBLIC_INTAKE_REGRESSION_PR_BINDING_UNVERIFIED');
+ assert.deepEqual(r.sourceRun,expected);
+ assert.equal(r.prBinding.reason,'HEAD_MISMATCH');
+ assert.equal(r.prBinding.commitAssociation.reason,'HEAD_MISMATCH');
+ assert.equal(evidenceReads,0);
+ assert.equal(r.canExecute,false);assert.equal(r.canPublish,false);assert.equal(r.controllerBAuthorized,false);
+ assert.equal(r.operationalWrites,0);
+ assert.equal(r.artifactId,undefined);assert.equal(r.baseSha,undefined);
+});
+
+test('observer failure identity is unavailable until the independent Run matches',async()=>{
+ const e=event();
+ for(const getRun of [async()=>({...e.workflow_run,run_attempt:2}),async()=>{throw Error('offline');}]){
+  const out=await observePublicSourceCompletion({event:e,env:env(),...proof(e),getRun});
+  assert.equal(out.state,'EVIDENCE_MISSING');assert.equal(out.sourceRun,undefined);
+  assert.equal(out.canExecute,false);
+ }
+});
+
+test('verified source identity survives later missing evidence and read failures only as diagnostics',async()=>{
+ const e=event(),run=structuredClone(e.workflow_run);
+ for(const ports of [
+  {getArtifacts:async()=>({total_count:0,artifacts:[]})},
+  {getPullRequests:async()=>{throw Error('offline');}},
+  {getJobs:async()=>{throw Error('offline');}}
+ ]){
+  const out=await observePublicSourceCompletion({event:e,env:env(),...proof(e),getRun:async()=>run,...ports});
+  assert.equal(out.state,'EVIDENCE_MISSING');
+  assert.deepEqual(out.sourceRun,{runId:run.id,attempt:run.run_attempt,headSha:run.head_sha,workflowId:run.workflow_id});
+  assert.equal(out.canExecute,false);assert.equal(out.canPublish,false);assert.equal(out.operationalWrites,0);
+  assert.equal(out.artifactId,undefined);
+ }
+ const success=await observePublicSourceCompletion({event:e,env:env(),...proof(e),getRun:async()=>run});
+ assert.equal(success.state,'OBSERVED_ONLY');assert.equal(success.sourceRun,undefined);
+ assert.equal(success.runId,run.id);assert.equal(success.canExecute,false);
+});
