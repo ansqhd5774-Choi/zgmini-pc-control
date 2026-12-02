@@ -6,6 +6,7 @@ import {createHash} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import {classifyMaintenancePostcheckLink as classify,summarizeMaintenancePublicPostcheckLedger as publicLedger,readExistingPublicPostcheckReport as existingReport} from '../tools/maintenance-contract.mjs';
 import {applyApprovedUpdate} from '../tools/maintenance-apply.mjs';
+import {createPostcheckReadBudget} from '../tools/update.mjs';
 const id='pc-update-11111111-1111-4111-8111-111111111111';
 const source='a'.repeat(40);
 const created='2026-11-25T01:00:00Z';
@@ -109,7 +110,10 @@ test('bounded existing postcheck reads do not fail immediately on a comment outa
  assert.match(block,/catch\{commentReadFailed=true;\}/);
  assert.match(block,/readExistingPublicPostcheckReport\(/);
  assert.match(block,/if\(publicSafeReceipt&&!publicLocalAttested\)continue/);
- assert.match(block,/await wait\(3000\)/);
+ assert.match(block,/if\(commentBudget\.exhausted\(\)\)break/);
+ assert.match(block,/await wait\(Math\.min\(3000,commentBudget\.remainingMs\(\)\)\)/);
+ assert.match(block,/observation=lookupPostcheckRunAndJobs\(\)/);
+ assert.match(block,/if\(!observationAttempted\)/);
  assert.doesNotMatch(block,/github\('issues','POST'|workflow_dispatch/);
 });
 
@@ -125,3 +129,17 @@ test('ambiguous network timeout does not kill a possibly running postcheck',asyn
  assert.equal(r.reconciliationScope,'EXISTING_REQUEST_READ_ONLY');
 });
 
+
+test('consecutive comment failures share a single bounded read budget without limiting normal polling',()=>{
+ let time=0;const b=createPostcheckReadBudget(()=>time);
+ assert.equal(b.remainingMs(),60000);
+ for(let n=0;n<100;n++){time+=100000;b.succeeded();assert.equal(b.exhausted(),false);}
+ b.failed();assert.equal(b.exhausted(),false);
+ time+=10000;b.failed();assert.equal(b.remainingMs(),50000);
+ assert.equal(b.exhausted(),false);
+ b.failed();assert.equal(b.exhausted(),true);
+ b.succeeded();assert.equal(b.exhausted(),false);assert.equal(b.remainingMs(),60000);
+ b.failed();time+=59999;assert.equal(b.remainingMs(),1);assert.equal(b.exhausted(),false);
+ time+=1;assert.equal(b.remainingMs(),0);assert.equal(b.exhausted(),true);
+ b.succeeded();assert.equal(b.exhausted(),false);
+});

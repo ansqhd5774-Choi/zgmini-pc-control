@@ -113,6 +113,21 @@ export function classifyBacklogOriginal(text){
 }
 
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
+// Limit only consecutive comment-transport failures, not normal postcheck
+// polling or the independent reconnect/protection checks. The first failed
+// GET retains its original timeout; subsequent read-only probes share one
+// additional 60-second budget. Never retry the installation or postcheck.
+export function createPostcheckReadBudget(now=()=>performance.now()){
+ let failures=0,deadline=null;
+ return {
+  failed(){if(failures++===0)deadline=now()+60000;},
+  succeeded(){failures=0;deadline=null;},
+  remainingMs(){return deadline===null?60000:Math.max(0,Math.floor(deadline-now()));},
+  exhausted(){return failures>=3||(deadline!==null&&now()>=deadline);}
+ };
+}
+
+
 // Runner state can change after draining and backup. Retry Busy/Offline samples
 // within the same existing deadline; require all six Online before any stop,
 // while rechecking the original owner and protection before each sample.
@@ -163,10 +178,10 @@ export async function confirmExactWorkflowState(readState,expected,{pause=wait}=
 const json=file=>JSON.parse(fs.readFileSync(file,'utf8'));
 const writeJson=(file,data)=>{fs.mkdirSync(path.dirname(file),{recursive:true});const tmp=file+'.'+process.pid+'.tmp';fs.writeFileSync(tmp,JSON.stringify(data,null,2)+'\n',{flag:'wx'});fs.renameSync(tmp,file);};
 const git=(args,options={})=>execFileSync('git',args,{cwd:checkout,encoding:Object.hasOwn(options,'encoding')?options.encoding:'utf8',windowsHide:true,timeout:120000,maxBuffer:8e6});
-const github=(route,method='GET',input)=>{
+const github=(route,method='GET',input,timeoutMs=60000)=>{
  const args=['api',`repos/${controlRepository}${route?'/'+route:''}`,'--method',method];
  if(input)args.push('--input',input);
- const out=execFileSync(gh,args,{encoding:'utf8',windowsHide:true,timeout:60000,maxBuffer:4e6});
+ const out=execFileSync(gh,args,{encoding:'utf8',windowsHide:true,timeout:timeoutMs,maxBuffer:4e6});
  return out.trim()?JSON.parse(out):{};
 };
 const hostPath=path.join(controlRoot,'host.json');
@@ -1688,13 +1703,19 @@ export function makePorts(packageData,issueNumber,{recoveryOperator=false,public
    }
    // The bot receipt can arrive between the periodic Run/Job probes.
    // Reuse one bounded read-only lookup to bind its exact completed execution.
+   const commentBudget=createPostcheckReadBudget();
+   const readPostcheck=route=>{
+    const timeoutMs=commentBudget.remainingMs();
+    need(timeoutMs>0,'POSTCHECK_READ_OUTAGE_BUDGET_EXHAUSTED');
+    return github(route,'GET',undefined,timeoutMs);
+   };
    const lookupPostcheckRunAndJobs=(observedReport=null)=>{
-    const liveIssue=github('issues/'+postIssueNumber);
+    const liveIssue=readPostcheck('issues/'+postIssueNumber);
     const openedAt=Date.parse(liveIssue.created_at??'');
     need(Number.isFinite(openedAt),'POSTCHECK_ISSUE_TIME_UNVERIFIED');
     const untilAt=openedAt+900000;
     const window=`${new Date(openedAt).toISOString()}..${new Date(untilAt).toISOString()}`;
-    const runs=readAllMaintenancePages(page=>github(
+    const runs=readAllMaintenancePages(page=>readPostcheck(
      `actions/workflows/pc-job.yml/runs?event=issues&created=${encodeURIComponent(window)}&per_page=100&page=${page}`).workflow_runs,
      {maxPages:3});
     const expectedTitle=`PC Update ${issue.requestId} postcheck`;
@@ -1703,15 +1724,27 @@ export function makePorts(packageData,issueNumber,{recoveryOperator=false,public
      Date.parse(r.created_at)>=openedAt&&Date.parse(r.created_at)<=untilAt);
     const binding=observedReport?.schema==='ZGMINI_PC_RESULT_V1'&&observedReport.requestId===issue.requestId+'-postcheck'?/^run-([0-9]{1,20})-([0-9]{1,3})-seat-([1-6])$/.exec(observedReport.jobId??''):null;
     const selected=selectMaintenancePostcheckRun(linkedRuns,{verifiedRunId:binding?Number(binding[1]):null});
-    const jobs=selected?readAllMaintenancePages(page=>github(
+    const jobs=selected?readAllMaintenancePages(page=>readPostcheck(
      `actions/runs/${selected.id}/jobs?per_page=100&page=${page}`).jobs,
      {maxPages:3}):null;
     return {liveIssue,runs,selected,jobs};
    };
    for(let n=0;n<100;n++){
     let comments=[],commentReadFailed=false;
-    try{comments=readAllMaintenancePages(page=>github(`issues/${postIssueNumber}/comments?per_page=100&page=${page}`));}
+    try{comments=readAllMaintenancePages(page=>readPostcheck(`issues/${postIssueNumber}/comments?per_page=100&page=${page}`));}
     catch{commentReadFailed=true;}
+    if(commentReadFailed)commentBudget.failed();else commentBudget.succeeded();
+    // Share the unambiguous observation within this polling iteration.
+    // A failed lookup must not cause a second identical Run/Job lookup.
+    let observationAttempted=false,observation=null;
+    const readObservation=()=>{
+     if(!observationAttempted){
+      observationAttempted=true;
+      observation=lookupPostcheckRunAndJobs();
+     }
+     need(observation!==null,'POSTCHECK_OBSERVATION_UNAVAILABLE');
+     return observation;
+    };
     const reports=[];
     for(const comment of comments){
      if(comment.user?.login!=='github-actions[bot]')continue;
@@ -1723,14 +1756,14 @@ export function makePorts(packageData,issueNumber,{recoveryOperator=false,public
     }
     // Use the same bounded observation loop when comment GET fails or the
     // existing upload has not posted a comment. No new Issue or Run is made.
-    if(reports.length===0&&(commentReadFailed&&n===0||n%5===0)){
+    if(reports.length===0&&(commentReadFailed||n%5===0)){
      try{
-      const {liveIssue,runs,jobs}=lookupPostcheckRunAndJobs();
+      const {liveIssue,runs,jobs}=readObservation();
       const existing=readExistingPublicPostcheckReport({
        requestId:issue.requestId,issueNumber:postIssueNumber,
        operation:manifest.postOperation,sourceBranch:manifest.postSourceBranch,
        sourceSha:manifest.postSourceSha,issue:liveIssue,runs,jobs
-      },{readContent:rel=>github('contents/'+rel+'?ref=main')});
+      },{readContent:rel=>readPostcheck('contents/'+rel+'?ref=main')});
       if(existing)reports.push({result:existing.report,source:'EXISTING_RESULT_JSON'});
      }catch{/* Continue bounded reads of the original request. */}
     }
@@ -1755,7 +1788,8 @@ export function makePorts(packageData,issueNumber,{recoveryOperator=false,public
      // GET failures never invalidate an otherwise verified postcheck.
      let reportedRunJobLinked=false,reportedRunId=null,reportedJobId=null;
      try{
-      const {liveIssue,runs,selected,jobs}=lookupPostcheckRunAndJobs(result);
+      const {liveIssue,runs,selected,jobs}=receiptSource==='EXISTING_RESULT_JSON'?
+       readObservation():lookupPostcheckRunAndJobs(result);
       const linked=classifyMaintenancePostcheckLink({
        requestId:issue.requestId,issueNumber:postIssueNumber,
        operation:manifest.postOperation,sourceBranch:manifest.postSourceBranch,
@@ -1826,7 +1860,7 @@ export function makePorts(packageData,issueNumber,{recoveryOperator=false,public
     if(n%5===0){
      let confirmed=null;
      try{
-      const {liveIssue,runs,selected,jobs}=lookupPostcheckRunAndJobs();
+      const {liveIssue,runs,selected,jobs}=readObservation();
       const link=classifyMaintenancePostcheckLink({
        requestId:issue.requestId,issueNumber:postIssueNumber,
        operation:manifest.postOperation,sourceBranch:manifest.postSourceBranch,
@@ -1835,7 +1869,7 @@ export function makePorts(packageData,issueNumber,{recoveryOperator=false,public
        // Observe the *existing* workflow registration. Disabled and active
        // are distinct from successful issue delivery; neither is PASS.
        let registration;
-       try{registration=github('actions/workflows/pc-job.yml');}catch{}
+       try{registration=readPostcheck('actions/workflows/pc-job.yml');}catch{}
        link.workflowRegistration=
         classifyMaintenancePostcheckWorkflowRegistration(registration);
       }
@@ -1888,7 +1922,8 @@ export function makePorts(packageData,issueNumber,{recoveryOperator=false,public
      if(confirmed)throw Object.assign(Error('POSTCHECK_EXECUTION_FAILED_VERIFIED'),{
       code:'POSTCHECK_EXECUTION_FAILED_VERIFIED',postcheckFailureEvidence:confirmed});
     }
-    await wait(3000);
+    if(commentBudget.exhausted())break;
+    await wait(Math.min(3000,commentBudget.remainingMs()));
    }
    throw Object.assign(Error('POSTCHECK_OUTCOME_UNKNOWN'),{code:'POSTCHECK_OUTCOME_UNKNOWN'});
   },
