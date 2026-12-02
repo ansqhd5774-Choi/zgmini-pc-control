@@ -977,7 +977,24 @@ test('Watchdog refresh envelope pins exact manifest bytes and authenticated issu
  const request={schema:'ZGMINI_INDEPENDENT_CAS_REMOTE_REFRESH_V1',operation:'current-bundle-refresh',requestId,sourceSha,runnerName,manifestSha256:createHash('sha256').update(bytes).digest('hex')};
  const issue={number:42,title,state:'open',user:{id:327938088,login:'ansqhd5774-Choi'},labels:[{name:'pc-maintenance'},{name:'pc-independent'}],body:JSON.stringify(request)};
  assert.equal(validate(issue,bytes).executionAuthorized,false);
- assert.equal(validate(issue,bytes).requestId,requestId);
+ const admitted=validate(issue,bytes);
+ assert.equal(admitted.requestId,requestId);
+ const {validateRemoteRefreshBinding}=await import('../tools/independent-cas-remote-refresh-contract.mjs');
+ const h='b'.repeat(64);
+ const approval={...manifest,preimageManifestSha256:h,preimageSourceSha256:h,
+  preimageBundleManifestSha256:h,receiptPathAclSha256:h};
+ const approvalBytes=Buffer.from(JSON.stringify(approval));
+ const boundRequest={...request,manifestSha256:createHash('sha256').update(approvalBytes).digest('hex')};
+ const bound=validate({...issue,body:JSON.stringify(boundRequest)},approvalBytes);
+ assert.deepEqual(bound.installerRequest,{schema:request.schema,operation:request.operation,requestId,sourceSha,runnerName});
+ assert.equal(Object.isFrozen(bound.installerRequest),true);
+ assert.equal(bound.manifestSha256,boundRequest.manifestSha256);
+ assert.equal(bound.executionAuthorized,false);
+ assert.deepEqual(validateRemoteRefreshBinding({request:bound.installerRequest,approval,runnerName,sourceSha}),{requestId,sourceSha,runnerName});
+ assert.equal(validateRemoteRefreshBinding({request:boundRequest,approval,runnerName,sourceSha}),null);
+ assert.equal(validateRemoteRefreshBinding({request:bound.installerRequest,approval,runnerName:'zgmini-pc-05',sourceSha}),null);
+ assert.equal(validateRemoteRefreshBinding({request:bound.installerRequest,approval,runnerName,sourceSha:'c'.repeat(40)}),null);
+ assert.throws(()=>validate({...issue,body:JSON.stringify(boundRequest)},bytes),/WATCHDOG_REFRESH_REQUEST_BINDING_INVALID/);
  for(const bad of [{...issue,user:{...issue.user,id:1}},{...issue,state:'closed'},{...issue,title:'pc-controller-update'},{...issue,labels:[{name:'pc-maintenance'}]},{...issue,body:JSON.stringify({...request,command:'anything'})},{...issue,body:JSON.stringify({...request,sourceSha:'b'.repeat(40)})}]){
   assert.throws(()=>validate(bad,bytes),/WATCHDOG_REFRESH_REQUEST_BINDING_INVALID/);
  }

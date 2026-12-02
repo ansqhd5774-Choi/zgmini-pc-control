@@ -1638,5 +1638,10 @@ export function validateWatchdogRefreshRequest(issue,manifestBytes){
  return Object.freeze({requestId:request.requestId,sourceSha:request.sourceSha,
     runnerName:request.runnerName,manifestSha256:request.manifestSha256,
     manifestPath:'approvals/independent-cas-activations/'+request.requestId+'.json',
+    // Project only after validating the raw manifest digest and exact envelope.
+    // The installer deliberately accepts five fields, not the Receiver's six.
+    installerRequest:Object.freeze({
+      schema:request.schema,operation:request.operation,requestId:request.requestId,
+      sourceSha:request.sourceSha,runnerName:request.runnerName}),
     executionAuthorized:false});
 }
