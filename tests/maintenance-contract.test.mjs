@@ -943,3 +943,27 @@ test('CI-native B policy attestation requires an Owner-pinned selective Controll
 });
 
 test('ordinary B manifests accept immutable source provenance without a human approval PR',()=>{const f=fixture();f.manifest.approval.ref='https://github.com/ansqhd5774-Choi/zgmini-pc-control/commit/'+NEXT;repin(f);assert.equal(admitted(f).manifest.targetSha,NEXT);const drift={...f.issue,approvalManifestSha256:'0'.repeat(64)};assert.throws(()=>validateUpdateRequest(drift,f.bytes,f.context),/UPDATE_MANIFEST_PIN_MISMATCH/);assert.throws(()=>validateUpdateRequest(f.issue,f.bytes,{...f.context,actor:'foreign-user'}));});
+
+test('retirement transition permits only the exact historical Alpaca removal and no reintroduction',()=>{
+ const previous={seats:6,mutationsEnabled:false,maxHeavyJobs:1,operations:{
+  'core-status':{grade:'A',timeoutSeconds:60,resource:'light'},
+  'alpaca-quota-readonly':{grade:'A',timeoutSeconds:60,resource:'light'}}};
+ const next=clone(previous);delete next.operations['alpaca-quota-readonly'];
+ assert.equal(validateControllerConfigTransition(previous,next),true);
+ assert.equal(validateControllerConfigTransition(next,next),true);
+ assert.throws(()=>validateControllerConfigTransition(next,previous),/CONTROLLER_RETIRED_OPERATION_REINTRODUCED/);
+ const wrong=clone(previous);wrong.operations['alpaca-quota-readonly'].timeoutSeconds=90;
+ assert.throws(()=>validateControllerConfigTransition(wrong,next),/CONTROLLER_RETIRED_OPERATION_TRANSITION_INVALID/);
+ for(const mutate of [
+  x=>delete x.operations['core-status'],
+  x=>x.operations['core-status'].timeoutSeconds=90,
+  x=>x.operations['core-status'].grade='B'
+ ]){
+  const bad=clone(next);mutate(bad);
+  assert.throws(()=>validateControllerConfigTransition(previous,bad),/CONTROLLER_EXISTING_OPERATION_CHANGED/);
+ }
+ const additional=clone(next);additional.operations['new-readonly']={grade:'A',timeoutSeconds:60,resource:'light'};
+ assert.throws(()=>validateControllerConfigTransition(previous,additional),/CONTROLLER_RETIRED_OPERATION_TRANSITION_INVALID/);
+ const protectedChange=clone(next);protectedChange.mutationsEnabled=true;
+ assert.throws(()=>validateControllerConfigTransition(previous,protectedChange),/CONTROLLER_CONFIG_WRITE_OR_SEATS_CHANGED/);
+});
