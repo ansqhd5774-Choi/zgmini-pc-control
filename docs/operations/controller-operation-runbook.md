@@ -1,6 +1,6 @@
 ## GitHub 연결 도구의 일부 기능 미지원
 
-현재 기능별 지원 여부를 판정하고 [GitHub 대체 실행 절차](github-capability-fallback.md)를 따른다. 신규 Workflow 실행 미지원은 연결 부재나 Controller 장애가 아니다. W06은 기존 CLI 실행이 실제 검증됐으며 고정 Issue 경로의 자동 이벤트 실행은 아직 미검증이다. PC Controller 갱신을 선행조건으로 요구하지 않고 미검증 경로를 실행 가능으로 보고하지 않는다. 전송 결과가 불명확하면 원본 상태를 확인하고 경로를 바꿔 중복 실행하지 않는다.
+현재 기능별 지원 여부를 판정하고 [GitHub 대체 실행 절차](github-capability-fallback.md)를 따른다. 신규 Workflow 실행 미지원은 연결 부재나 Controller 장애가 아니다. W06은 기존 CLI 실행 및 고정 Issue #1813 Run 46938073095의 실제 실행·결과 회수가 검증됐다. PC Controller 갱신을 선행조건으로 요구하지 않고 미검증 경로를 실행 가능으로 보고하지 않는다. 전송 결과가 불명확하면 원본 상태를 확인하고 경로를 바꿔 중복 실행하지 않는다.
 
 # Controller 운영·갱신 재사용 절차
 
