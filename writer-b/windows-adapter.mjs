@@ -301,6 +301,8 @@ export function makeWindowsBAdapter(auth,{candidateRoot,controlRoot}){
    const head=git(source,'rev-parse','HEAD');
    const branch=git(source,'branch','--show-current');
    originalConfig=readConfig(m.configPath).raw;
+   need(!auth.expectedOriginalConfigSha256||sha256(originalConfig)===auth.expectedOriginalConfigSha256,
+    'WRITER_B_PREIMAGE_CONFIG_DRIFT_STOP');
    originalXml=fixedTaskXml(task);
    const firstHop=attestTaskFirstHopLauncher({taskXml:originalXml.xml,
     manifest:m,realpath:fs.realpathSync.native});

@@ -461,7 +461,7 @@ export function authorizeIndependentScopedWriter({repository,issue,identity,cont
  const manifestBytes=Buffer.from(JSON.stringify(manifest));
  need(manifestBytes.length<=65536,'WRITER_B_SCOPED_BYTES_STOP');
  return sealWriterBIssue({...request,approvalManifestPath:null,
-  approvalManifestSha256:sha256(manifestBytes)},manifest,controlSha,issue.number);
+  approvalManifestSha256:sha256(manifestBytes),expectedOriginalConfigSha256:observed.originalConfigSha256},manifest,controlSha,issue.number);
 }
 
 function sealWriterBIssue(request,manifest,controlSha,issueNumber){
@@ -483,7 +483,8 @@ function sealWriterBIssue(request,manifest,controlSha,issueNumber){
  const authorization=Object.freeze({requestId:request.requestId,chatId:request.chatId,
    manifest,manifestSha256:request.approvalManifestSha256,
    manifestPath:request.approvalManifestPath,controlSha,issueNumber,
-   ...(request.effectSha256?{effectSha256:request.effectSha256}:{})});
+   ...(request.effectSha256?{effectSha256:request.effectSha256}:{}),
+   ...(request.expectedOriginalConfigSha256?{expectedOriginalConfigSha256:request.expectedOriginalConfigSha256}:{})});
  VERIFIED_ISSUES.add(authorization);
  return authorization;
 }
