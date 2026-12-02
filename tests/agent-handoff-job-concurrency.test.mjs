@@ -351,6 +351,24 @@ test('PR evidence scope only skips exact, complete historical report edits',asyn
   behind_by:0,ahead_by:1,total_commits:1,commits:[{sha:head}],files:[report]};
  assert.equal(handoffScope(proof,base,head),'NOT_APPLICABLE');
  assert.equal(handoffScope({...proof,files:[report,otherReport]},base,head),'NOT_APPLICABLE');
+ const independent={filename:'tests/maintenance-preflight-readonly.test.mjs',status:'modified'};
+ assert.equal(handoffScope({...proof,files:[independent]},base,head),'INDEPENDENT_TEST_ONLY');
+ for(const files of [
+  [independent,report],
+  [independent,{filename:'tools/maintenance-preflight-readonly.mjs',status:'modified'}],
+  [{...independent,status:'added'}],
+  [{...independent,status:'removed'}],
+  [{...independent,status:'renamed',previous_filename:'tests/engine.test.mjs'}],
+  [{filename:'tests/other.test.mjs',status:'modified'}],
+  [{filename:'tests/engine.test.mjs',status:'modified'}],
+  [{filename:'tests/agent-handoff.test.mjs',status:'modified'}]
+ ])assert.equal(handoffScope({...proof,files},base,head),'FULL_EXISTING');
+ const intake=read('intake-focused-regression.yml');
+ const preflight=read('maintenance-preflight-windows-source.yml');
+ assert.match(intake,/name: Run maintenance preflight regression\s*\n\s*run: node --test tests\/maintenance-preflight-readonly\.test\.mjs/);
+ assert.match(preflight,/- 'tests\/maintenance-preflight-readonly\.test\.mjs'/);
+ assert.match(preflight,/name: Run maintenance preflight source regression on Windows\s*\n\s*run: node --test tests\/maintenance-preflight-readonly\.test\.mjs/);
+
  for(const changed of [
   {...proof,files:[]},{...proof,files:[report,report]},
   {...proof,files:[{...report,status:'renamed',previous_filename:'controller/engine.mjs'}]},
@@ -369,7 +387,8 @@ test('PR evidence scope only skips exact, complete historical report edits',asyn
  assert.equal(await resolveHandoffScope({event,checkoutHead:head,compare:async()=>{throw Error('offline');}}),'FULL_EXISTING');
  const yaml=read('agent-handoff-pr-evidence.yml');
  assert.match(yaml,/id: handoff-scope\s*\n\s*continue-on-error: true/);
- assert.equal((yaml.match(/if: steps\.handoff-scope\.outcome != 'success' \|\| steps\.handoff-scope\.outputs\.mode != 'NOT_APPLICABLE'/g)||[]).length,2);
+ assert.equal((yaml.match(/if: steps\.handoff-scope\.outcome != 'success' \|\| \(steps\.handoff-scope\.outputs\.mode != 'NOT_APPLICABLE' && steps\.handoff-scope\.outputs\.mode != 'INDEPENDENT_TEST_ONLY'\)/g)||[]).length,2);
  assert.match(yaml,/NOT_APPLICABLE - only reviewed historical report files changed; no handoff tests executed/);
+ assert.match(yaml,/INDEPENDENT_TEST_ONLY - maintenance preflight fixture is covered by its existing source CI; no handoff tests executed/);
  assert.doesNotMatch(yaml,/paths-ignore:|^\s+paths:/m);
 });
