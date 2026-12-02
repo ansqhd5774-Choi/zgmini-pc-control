@@ -45,6 +45,8 @@ on:
       - 'controller/provider-activity-runtime-readonly.mjs'
       - 'controller/http32-two-host-checkpoints-readonly.mjs'
       - 'controller/fear-greed-archive-readonly.mjs'
+      - 'controller/cnn-public-d1-api-readback-readonly.mjs'
+      - 'tests/cnn-public-d1-api-readback-readonly.test.mjs'
       - 'sidecar-b/operating-probe.mjs'
       - 'tools/maintenance-lock.mjs'
       - 'tools/update.mjs'
@@ -124,3 +126,8 @@ jobs:
         run: |
           node --test tests/ci-controller-b-c-operator-readonly.test.mjs
           if ($LASTEXITCODE -ne 0) { throw 'C operator read-only source tests failed' }
+      - name: Verify CNN exact readback and native SQLite regression
+        shell: pwsh
+        run: |
+          node --test tests/cnn-public-d1-api-readback-readonly.test.mjs
+          if ($LASTEXITCODE -ne 0) { throw 'CNN exact readback source tests failed' }
