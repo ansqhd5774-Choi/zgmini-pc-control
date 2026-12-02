@@ -55,7 +55,7 @@ export async function resolveHandoffScope({event,checkoutHead,compare,independen
 // Reviewed companion revisions are optional optimization evidence only.
 // A changed/missing workflow disables the skip; it cannot reject a PR.
 export function hasIndependentCoverage(intakeBlob,windowsBlob){
-  return intakeBlob==='46e0b03f39892306e68d7ad046f9859ae997acb2'&&
+  return ['46e0b03f39892306e68d7ad046f9859ae997acb2','551fb71716c985489b9d2e78c6e3680ba8b4dd70'].includes(intakeBlob)&&
     windowsBlob==='db0c2955376eb1e9710c93d9dde1b0a319a48b51';
 }
 function readIndependentCoverage(){

@@ -38,12 +38,15 @@ const SOURCE_PATH='.github/workflows/controller-maintenance-source-tests.yml';
 const PIN='b6507d1efbd87b44eb1752f4ec6ec43e87260776';
 const sourceBytes=legacySourceWorkflowBytes;
 const INTAKE_PATH='.github/workflows/intake-focused-regression.yml';
-const INTAKE_PIN='46e0b03f39892306e68d7ad046f9859ae997acb2';
+const INTAKE_PIN='551fb71716c985489b9d2e78c6e3680ba8b4dd70';
+const PRIOR_INTAKE_PIN='46e0b03f39892306e68d7ad046f9859ae997acb2';
 const PREVIOUS_INTAKE_PIN='eeb9699c18ce94993eb1d407ba1444567f49dec2';
 const intakeBytes=readFileSync(new URL('../.github/workflows/intake-focused-regression.yml',import.meta.url));
 const intakeWorkflow=()=>({type:'file',path:INTAKE_PATH,encoding:'base64',sha:INTAKE_PIN,
  content:intakeBytes.toString('base64')});
-const previousIntakeWorkflow=()=>({ ...intakeWorkflow(),sha:PREVIOUS_INTAKE_PIN,content:Buffer.from(intakeBytes.toString('utf8').replace('a0853c24544627f65ddf259abe73b1d18a591444','49933ea5288caeca8642d1e84afbd3f7d6820020').replace('\n          package-manager-cache: false','').replace('b7c566a772e6b6bfb58ed0dc250532a479d7789f','ea165f8d65b6e75b540449e92b4886f43607fa02')).toString('base64')});
+const priorIntakeBytes=Buffer.from(intakeBytes.toString('utf8').replace('\n        id: checkout','').replace('\n        id: node','').replaceAll("        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.node.outcome == 'success' }}\n",''));
+const priorIntakeWorkflow=()=>({...intakeWorkflow(),sha:PRIOR_INTAKE_PIN,content:priorIntakeBytes.toString('base64')});
+const previousIntakeWorkflow=()=>({ ...intakeWorkflow(),sha:PREVIOUS_INTAKE_PIN,content:Buffer.from(priorIntakeBytes.toString('utf8').replace('a0853c24544627f65ddf259abe73b1d18a591444','49933ea5288caeca8642d1e84afbd3f7d6820020').replace('\n          package-manager-cache: false','').replace('b7c566a772e6b6bfb58ed0dc250532a479d7789f','ea165f8d65b6e75b540449e92b4886f43607fa02')).toString('base64')});
 const reviewedWorkflow=()=>({type:'file',path:SOURCE_PATH,encoding:'base64',sha:PIN,
  content:sourceBytes.toString('base64')});
 const legacyJobs=e=>({total_count:3,jobs:[
@@ -805,4 +808,15 @@ test('partial recheck budget exhaustion preserves missing evidence and skips the
   getJobs:async()=>{reads++;return pending;},waitForPartialJobs:async()=>++waits===1});
  assert.equal(reads,2);assert.equal(waits,2);assert.equal(out.state,'EVIDENCE_MISSING');assert.equal(out.jobEvidence.recheckBudgetExhausted,true);
  assert.equal(out.jobEvidence.reads,2);assert.equal(out.operationalWrites,0);
+});
+
+test('independent Intake suites collect failures without issuing success evidence',async()=>{
+ const y=intakeBytes.toString('utf8');
+ const condition="if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.node.outcome == 'success' }}";
+ for(const name of ["Run focused source regression","Run existing Controller approval evidence regression","Run maintenance preflight regression","Run independent CAS install, upgrade and Controller B observer regression"])assert.ok(y.includes('      - name: '+name+'\n        '+condition+'\n'));
+ for(const name of ['Create regression evidence summary','Upload regression evidence summary'])assert.ok(y.includes('      - name: '+name+'\n        if: success()\n'));
+ assert.doesNotMatch(y,/continue-on-error:/);
+ const {exactReviewedIntakeWorkflow}=await import('../ci-approval/public-completed-run-observe.mjs');
+ assert.equal(exactReviewedIntakeWorkflow(priorIntakeWorkflow()),true);
+ assert.equal(exactReviewedIntakeWorkflow(previousIntakeWorkflow()),true);
 });
