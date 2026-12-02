@@ -8,7 +8,7 @@ import './ci-public-owner-submission-scope.test.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {observePublicSourceCompletion} from '../ci-approval/public-completed-run-observe.mjs';
+import {observePublicSourceCompletion,INTAKE_PARTIAL_RECHECK_MS} from '../ci-approval/public-completed-run-observe.mjs';
 // Reuse the existing hosted source-only step for the shared Native A
 // effect-binding regression. No public self-hosted admission or workflow pin changes.
 import './ci-native-a-execute.test.mjs';
@@ -744,4 +744,35 @@ test('a pending step never masks a later explicit negative or duplicate required
   assert.equal(calls,1);assert.equal(out.state,'EVIDENCE_MISSING');assert.equal(out.jobEvidence.reason,'REQUIRED_STEP_INVALID');
   assert.equal(out.canExecute,false);assert.equal(out.operationalWrites,0);assert.ok(!JSON.stringify(out).includes('unknown-sensitive-status'));
  }
+});
+
+test('observed partial completed-run metadata waits before the sole repeated GET',async()=>{
+ const e=event(),j=jobs(e),calls=[];
+ // The live 46954276916 diagnostic reported ordinal 1 pending/null,
+ // three verified required steps of seven, and two unsuccessful immediate reads.
+ for(const index of [0,1,2,3])Object.assign(j.jobs[0].steps[index],{status:'pending',conclusion:null});
+ let reads=0;
+ const out=await observePublicSourceCompletion({event:e,env:env(),...proof(e),getRun:async()=>e.workflow_run,
+  getJobs:async(id,attempt)=>{calls.push(['GET',id,attempt]);return ++reads===1?j:jobs(e);},
+  waitForPartialJobs:async ms=>{calls.push(['wait',ms]);}});
+ assert.equal(INTAKE_PARTIAL_RECHECK_MS,30000);
+ assert.deepEqual(calls,[['GET',e.workflow_run.id,1],['wait',30000],['GET',e.workflow_run.id,1]]);
+ assert.equal(out.state,'OBSERVED_ONLY');assert.equal(out.canExecute,false);assert.equal(out.operationalWrites,0);
+});
+test('complete or terminal-invalid current Intake evidence never waits',async()=>{
+ const e=event();
+ for(const invalid of [false,true]){
+  const j=jobs(e);if(invalid)j.jobs[0].steps[0].conclusion='failure';let reads=0,waits=0;
+  const out=await observePublicSourceCompletion({event:e,env:env(),...proof(e),getRun:async()=>e.workflow_run,
+   getJobs:async()=>{reads++;return j;},waitForPartialJobs:async()=>{waits++;}});
+  assert.equal(reads,1);assert.equal(waits,0);assert.equal(out.state,invalid?'EVIDENCE_MISSING':'OBSERVED_ONLY');
+ }
+});
+test('persistent pending metadata stays unverified after one bounded interval',async()=>{
+ const e=event(),j=jobs(e);j.jobs[0].steps[0].status='pending';j.jobs[0].steps[0].conclusion=null;
+ let reads=0,waits=0;
+ const out=await observePublicSourceCompletion({event:e,env:env(),...proof(e),getRun:async()=>e.workflow_run,
+  getJobs:async()=>{reads++;return j;},waitForPartialJobs:async ms=>{assert.equal(ms,30000);waits++;}});
+ assert.equal(reads,2);assert.equal(waits,1);assert.equal(out.state,'EVIDENCE_MISSING');
+ assert.equal(out.jobEvidence.reason,'REQUIRED_STEP_STATUS_INCOMPLETE');assert.equal(out.canPublish,false);
 });
