@@ -654,3 +654,36 @@ test('ambiguous POST invalidates local handoff snapshot before authoritative rec
  await processCompletedPcJob(event(),io);
  assert.equal(invalidations,1);assert.equal(listCalls,2);assert.equal(f.posts,1);
 });
+
+test('PC failure intake accepts the exact configured per-issue display name without selecting origin from it',async()=>{
+  const e=event(); e.repository.private=false;
+  e.workflow_run.name='ZGMINI PC Job issue #5375';
+  assert.deepEqual(assertCompletedPcJobEvent(e),{runId,attempt,since:e.workflow_run.created_at});
+  // The display number intentionally differs from the authenticated receipt.
+  // Existing report and bot receipt, not the display name, select the origin.
+  const f=fixture('SUCCEEDED');
+  const out=await processCompletedPcJob(e,f.io);
+  assert.equal(out.reportsObserved,1);
+  assert.equal(out.confirmedFailures,0);
+  assert.equal(f.posts,0);
+  assert.equal(f.routeCalls,0);
+  assert.equal(out.pcOperationalWrites,0);
+  assert.equal(out.automaticPcRetries,0);
+});
+test('PC failure intake rejects malformed display names and preserves existing origin guards',()=>{
+  for(const name of ['ZGMINI PC Job issue #0','ZGMINI PC Job issue #01','ZGMINI PC Job issue #9007199254740992','ZGMINI PC Job issue #5375\n','ZGMINI PC Job issue #5375 extra','ZGMINI PC Job issue #-1','ZGMINI PC Job issue #1.5','other',null]){
+    const e=event();e.repository.private=false;e.workflow_run.name=name;
+    assert.throws(()=>assertCompletedPcJobEvent(e),/EVENT_NOT_ALLOWED/);
+  }
+  for(const mutate of [
+    e=>e.repository.id++,
+    e=>e.workflow_run.workflow_id++,
+    e=>e.workflow_run.actor.id++,
+    e=>e.workflow_run.head_repository.id++,
+    e=>e.workflow_run.head_branch='other',
+    e=>e.workflow_run.event='push'
+  ]){
+    const e=event();e.repository.private=false;e.workflow_run.name='ZGMINI PC Job issue #5375';mutate(e);
+    assert.throws(()=>assertCompletedPcJobEvent(e),/EVENT_NOT_ALLOWED/);
+  }
+});
