@@ -19,3 +19,15 @@ test('ordinary B remote refresh accepts a spec without a human approval flag',()
 // #5248: do not mistake a local installer mode for an authenticated remote execution route.
 test('19-to-19 local mode is not admitted by the existing remote contract',()=>assert.equal(validate({...valid,approval:{...approval,mode:'REFRESH_19_TO_19_CAS'}}),null));
 test('ABC runtime scope cannot be substituted into the legacy readonly remote contract',()=>assert.equal(validate({...valid,approval:{...approval,scope:'OPERATOR_WATCHDOG_ABC_WITH_ONE_GUARDIAN_ROTATION'}}),null));
+
+// Contract validation alone never grants Windows execution authority.
+const current={...valid,request:{...request,operation:'current-bundle-refresh'},approval:{...approval,mode:'REFRESH_19_TO_19_CAS',scope:'OPERATOR_WATCHDOG_ABC_WITH_ONE_GUARDIAN_ROTATION'}};
+test('current refresh binds exact operation, mode and scope',()=>assert.deepEqual(validate(current),{requestId,sourceSha,runnerName}));
+test('current refresh rejects mixed legacy mode or scope',()=>{
+ for(const field of ['mode','scope'])assert.equal(validate({...current,approval:{...current.approval,[field]:approval[field]}}),null);
+ assert.equal(validate({...current,request}),null);
+});
+test('current refresh rejects drift and arbitrary fields',()=>{
+ for(const [key,value] of Object.entries({requestId:'invalid',sourceSha:'c'.repeat(40),expectedRunnerName:'zgmini-pc-05',preimageManifestSha256:'invalid',preimageSourceSha256:'invalid',preimageBundleManifestSha256:'invalid',receiptPathAclSha256:'invalid'}))assert.equal(validate({...current,approval:{...current.approval,[key]:value}}),null);
+ assert.equal(validate({...current,request:{...current.request,command:'anything'}}),null);
+});
