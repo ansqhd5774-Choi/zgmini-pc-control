@@ -22,7 +22,7 @@ import assert from 'node:assert/strict';
 import {classifyInstalledReconciliationProof,main as maintenanceRecoveryMain} from '../tools/maintenance-recovery.mjs';
 import {authenticateProcess,collect,sanitizeProbe,sanitizeMaintenanceStatus,project2960MaintenanceStatus,project3409MaintenanceStatus,compact3409ProcessResult,projectEr1PostcheckLinkReadonly,assess3409OriginalLeaseLineage,project3516MaintenanceStatus,compact3516ProcessResult,assess3516OriginalLeaseLineage,project4938MaintenanceStatus,compact4938ProcessResult,assess4938OriginalLeaseLineage,project3409PauseWindows,compare2960ProtectedBaseline,classify2960ProtectionDifference,assess2960OriginalLeaseLineage,compact2960ProcessResult,projectD05WriterCheckpoint,compactD05WriterResult,inspectD05PrivateFinalReceiptReadonly,classify996LeaseCorrelation,inspect996LeaseCorrelation,classify1501LeaseCorrelation,inspect1501LeaseCorrelation,classify1501RecoveryCheckpoint,classify1841RecoveryCheckpoint,summarize2094StageStatus,inspect2094StageReadonly,collect2094HistoricalStageReadonly,project2505RecoveryReadonly,inspect2505RecoveryReadonly,inspect2505RecoveryByteProof,collect2505HistoricalRecoveryReadonly,project2505WriterSourceOnlyDelta,inspect1841LeaseCorrelation,inspectW052821RecoveryCasReadonly,inspectW052821CheckoutReadonly,collectW052821RecoveryReadonly,classifyW052821OwnerPidChronology,sanitizeW05OperatorTopologyProbe,collectW05OperatorTopology,w05OperatorTopologyText,projectObservedProviderHosts,classify1501BacklogBytes,inspect1501BacklogReadonly,sanitizeRuntimeSignals,sanitizeDedicatedRunnerEvidence,projectTargetEndpointStatus,serializeProcessResult,toText,projectMaintenanceReceiverReadonly,collectMaintenanceReceiverReadonly,SCHEMA,TITLE,ROLE_OPERATION}
  from '../tools/pc-process-inventory-readonly.mjs';
-import {inspect3160RecoveryCasReadonly} from '../tools/pc-process-inventory-readonly.mjs';
+import {inspect3160RecoveryCasReadonly,inspectGenericRecoveryCasReadonly} from '../tools/pc-process-inventory-readonly.mjs';
 import {inspect3160RollbackPreflightReadonly} from '../tools/pc-process-inventory-readonly.mjs';
 import {projectCnnSidecarStaticGuard} from '../tools/pc-process-inventory-readonly.mjs';
 import {inspectR3WatchdogPreimageReadonly} from '../tools/pc-process-inventory-readonly.mjs';
@@ -41,6 +41,75 @@ function event(role='operating'){
 }
 const env={GITHUB_REPOSITORY:REPO,GITHUB_ACTOR:'ansqhd5774-Choi',
  GITHUB_EVENT_NAME:'issues',GITHUB_RUN_ID:'43110000000',GITHUB_RUN_ATTEMPT:'1'};
+
+test('generic recovery CAS probe admits only the exact operating scope and original request ID',()=>{
+ const e=event(),raw=JSON.parse(e.issue.body);
+ const id='pc-update-12345678-1234-4234-8234-123456789abc';
+ const body={...raw,probe:'installed-recovery-cas-readonly',recoveryRequestId:id};
+ const scoped=x=>({...e,issue:{...e.issue,body:JSON.stringify(x)}});
+ assert.equal(authenticateProcess(scoped(body),env,'operating').genericRecoveryCasRequestId,id);
+ assert.throws(()=>authenticateProcess(scoped(body),env,'handoff'));
+ for(const bad of [{...body,recoveryRequestId:'../../private'},
+  {...body,recoveryRequestId:id+'/other'},{...body,path:'E:/private'},
+  {...body,recoveryRequestId:undefined},{...body,probe:'other-probe'}])
+  assert.throws(()=>authenticateProcess(scoped(bad),env,'operating'));
+ assert.equal(authenticateProcess(e,env,'operating').genericRecoveryCasRequestId,undefined);
+});
+test('generic recovery CAS observes only authenticated original lineage and stable fixed bytes',()=>{
+ const id='pc-update-12345678-1234-4234-8234-123456789abc';
+ const target='a'.repeat(40),prior='b'.repeat(40),nonce='11111111-2222-3333-4444-555555555555';
+ const ledger={requestId:id,issueNumber:300,postIssueNumber:301,targetSha:target,installedShaBefore:prior,
+  status:'RECOVERY_REQUIRED',phase:'RECOVERY_REQUIRED',code:'POSTCHECK_OUTCOME_UNKNOWN',
+  firstFail:'POSTCHECK_PENDING',updatedAt:'2026-12-02T12:00:01Z'};
+ const owner={pid:123,nonce,at:'2026-12-02T12:00:00Z'};
+ const marker={requestOwnerPid:123,nonce,at:'2026-12-02T12:00:01Z'};
+ const values={ledger,owner,marker,backlog:{schema:'ZGMINI_PC_BACKLOG_V1',requestId:id},
+  snapshot:{controllerSourceSha:prior},protection:{protected:true},writer:{fixture:'private fixture'},
+  approved:{fixture:'original package'}};
+ const keyOf=p=>{
+  p=p.replaceAll('\\','/');
+  if(p.includes('/approved/'))return 'approved';
+  if(p.includes('/ledger/'))return 'ledger';
+  if(p.includes('/backlog/'))return 'backlog';
+  if(p.endsWith('/owner.json'))return 'owner';
+  if(p.endsWith('/RECOVERY_REQUIRED.json'))return 'marker';
+  if(p.endsWith('/snapshot/host.json'))return 'snapshot';
+  if(p.endsWith('/PROTECTED_BEFORE.json'))return 'protection';
+  if(p.endsWith('/pc-writer/config.json'))return 'writer';
+  throw Error('unexpected path');
+ };
+ const original={actor:'ansqhd5774-Choi',issueNumber:300,
+  issue:{requestId:id,operation:'controller-update',controlRepository:REPO,targetControllerSha:target},
+  manifest:{installedSha:prior,targetSha:target}};
+ const run=({change=null,drift=null,alive=false,pkg=original}={})=>{
+  const reads={};
+  return inspectGenericRecoveryCasReadonly(id,{
+   loadPackage:()=>pkg,ownerAliveProbe:()=>alive,
+   readBytes:p=>{
+    const k=keyOf(p);reads[k]=(reads[k]??0)+1;
+    const value=change?.[k]??values[k];
+    return {ok:true,bytes:Buffer.from(JSON.stringify(drift===k&&reads[k]>1?{changed:true}:value))};
+   }
+  });
+ };
+ const result=run();
+ assert.equal(result.status,'OBSERVED');
+ assert.equal(result.recoveryEligible,false);
+ assert.equal(result.executionAuthorized,false);
+ assert.equal(result.ledgerUpdatedAt,ledger.updatedAt);
+ assert.equal(Object.keys(result.casDigests).length,7);
+ assert.ok(Object.values(result.casDigests).every(v=>/^[a-f0-9]{64}$/.test(v)));
+ assert.ok(!JSON.stringify(result).includes('private fixture'));
+ for(const drift of Object.keys(values))assert.equal(run({drift}).casDigests,null,drift);
+ for(const change of [{ledger:{...ledger,issueNumber:302}},{ledger:{...ledger,code:'WRONG'}},
+  {owner:{...owner,requestId:'wrong'}},{marker:{...marker,nonce:'wrong'}},
+  {snapshot:{controllerSourceSha:target}},{backlog:{...values.backlog,requestId:'wrong'}}])
+  assert.equal(run({change}).casDigests,null);
+ assert.equal(run({alive:true}).casDigests,null);
+ assert.equal(run({alive:null}).casDigests,null);
+ assert.equal(run({pkg:{...original,actor:'other'}}).casDigests,null);
+ assert.equal(run({pkg:{...original,manifest:{...original.manifest,targetSha:prior}}}).casDigests,null);
+});
 
 test('maintenance receiver probe admits only a fixed operating read-only request',()=>{
  const e=event(),raw=JSON.parse(e.issue.body);
