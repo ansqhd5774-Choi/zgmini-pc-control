@@ -309,7 +309,7 @@ memory/lease 대기는 해당 자원 범위에 한정한다. 오래 걸려도 ch
 
 원본·목표 해시, 중복/충돌 검증, 요청 단회성, 실제 공유 쓰기 잠금, 백업·복구, 게시 CAS/readback은 유지한다. 특정 사건·기능의 추가 조건을 공통 안전 요건으로 승격하지 않는다.
 Core/Korea, 다른 프로젝트 Runner, 운영 source·원자료·산식·SQLite/D1·수집/게시 주기·예약·배포·DNS는 별도 승인 범위만 변경한다. 사용자 승인으로 제거된 Iran R13은 APPROVED_RETIRED_ABSENT이며 임의 복원하지 않는다.
-MarketParquet는 사용자가 제거한 공급자다. 유료 구매·복구·새 공급자 추가로 과거 설계를 임의 유지하지 않는다. GMH와 함께 든 폴더를 통째로 삭제하지 않는다. [공급자 제거 정본](https://github.com/ansqhd5774-Choi/zgmini/blob/main/docs/MARKETPARQUET_REMOVAL.md).
+MarketParquet는 2026-11-20 승인된 유료 계약을 유지한다(2026-12-03 재확정). 11/16 무료 경로 제거는 과거 무료 계약에 한정한다. [공급자 결정 정본](https://github.com/ansqhd5774-Choi/zgmini/blob/main/docs/MARKETPARQUET_REMOVAL.md)을 적용하고 무료 공개 경로·추가 구매·임의 공급자 변경은 금지한다. GMH와 함께 든 폴더·과거 자료를 보존한다.
 비밀정보·전체 환경변수·원자료·인증 URL을 로그/Issue/commit에 넣지 않는다. 유료 서비스·자동결제를 임의 추가하지 않는다.
 사용자/다른 작업자의 변경을 보존한다. 자동 stash/reset/clean/rebase·강제 push·이력 재작성을 하지 않는다. commit은 작업 파일만 명시적으로 선택한다.
 같은 ID 자동 재실행은 하지 않는다. 결과 전송의 멱등 회수와 PC 작업 재실행을 구분한다. 실패 결과를 PASS로 바꾸거나 검사를 삭제해 통과시키지 않는다.
