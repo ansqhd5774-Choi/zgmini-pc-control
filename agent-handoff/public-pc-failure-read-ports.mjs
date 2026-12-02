@@ -1,4 +1,4 @@
-import {observePcFailure,planGuardObservation,denied} from './public-pc-failure-observe.mjs';
+import {observePcFailure,planGuardObservation,denied,JOBS} from './public-pc-failure-observe.mjs';
 const base='https://api.github.com/repos/ansqhd5774-Choi/zgmini-pc-control/actions/';
 export function createPublicPcReadPorts({token,fetchImpl=fetch,now=()=>performance.now()}={}){
  if(typeof token!=='string'||!token||typeof fetchImpl!=='function')throw Error('READ_PORT_UNAVAILABLE');
@@ -38,7 +38,26 @@ export function createPublicPcReadPorts({token,fetchImpl=fetch,now=()=>performan
   },
   getWorkflow:path=>{if(path!=='.github/workflows/pc-job.yml')throw Error('WORKFLOW_SCOPE_DENIED');return get('workflows/pc-job.yml');},
   getRun:(id,attempt)=>get(runPath(id,attempt)),
-  getJobs:async(id,attempt)=>{const j=await get(runPath(id,attempt)+'/jobs?per_page=100');if(j.total_count!==3||!Array.isArray(j.jobs)||j.jobs.length!==3)throw Error('JOBS_INCOMPLETE');return j.jobs;}
+  getJobs:async(id,attempt)=>{
+   const route=runPath(id,attempt)+'/jobs?per_page=100';
+   for(let reads=1;reads<=2;reads++){
+    const j=await get(route);
+    const total=j?.total_count, rows=j?.jobs;
+    const count=Array.isArray(rows)?rows.length:null;
+    if(total===JOBS.length&&count===JOBS.length)return rows;
+    // A second GET may recover a partial snapshot; never retry a malformed or expanded inventory.
+    const partial=Number.isSafeInteger(total)&&total>=0&&total<=JOBS.length&&
+      count!==null&&count<JOBS.length&&count<=total&&
+      new Set(rows.map(row=>row?.name)).size===count&&
+      rows.every(row=>JOBS.includes(row?.name)&&row.status==='completed'&&
+        ['success','failure','cancelled','skipped'].includes(row.conclusion));
+    if(reads===1&&partial)continue;
+    throw Object.assign(Error('JOBS_INCOMPLETE'),{
+     totalJobCount:Number.isSafeInteger(total)&&total>=0?total:null,
+     returnedJobCount:count,jobLookupReads:reads
+    });
+   }
+  }
  });
 }
 export async function observeWithGithub({event,env=process.env,fetchImpl}={}){
