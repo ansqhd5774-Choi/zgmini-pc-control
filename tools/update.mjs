@@ -1768,12 +1768,6 @@ export function makePorts(packageData,issueNumber,{recoveryOperator=false,public
      }catch{/* Continue bounded reads of the original request. */}
     }
     for(const {result,source:receiptSource} of reports){
-     if(result.status==='PASS')await waitForReconnect(readOwner().owner.pid,manifest.targetSha,'RUNNER_RECONNECT_OUTCOME_UNKNOWN');
-     // The A-grade diagnostic reports execution provenance, not the B-grade
-     // maintainer's Core/Korea/Iran protection attestation. Verify that here.
-     const protectedStateUnchanged=JSON.stringify(protectedSnapshot())===JSON.stringify(protectedBefore);
-     const runnerState=apiRunners();
-     const runnerSetVerified=dedicatedPcRunnerRows(runnerState,{requireOnline:true})!==null;
      let postSourceVerified=result.requestedSourceSha===manifest.postSourceSha&&
        result.sourceRepository==='ansqhd5774-Choi/zgmini'&&
        result.sourceBranch===manifest.postSourceBranch&&
@@ -1837,6 +1831,12 @@ export function makePorts(packageData,issueNumber,{recoveryOperator=false,public
      // Never classify a redacted public bot comment as a valid B postcheck
      // without the same-host durable full-result provenance.
      if(publicSafeReceipt&&!publicLocalAttested)continue;
+     if(result.status==='PASS')await waitForReconnect(readOwner().owner.pid,manifest.targetSha,'RUNNER_RECONNECT_OUTCOME_UNKNOWN');
+     // The A-grade diagnostic reports execution provenance, not the B-grade
+     // maintainer's Core/Korea/Iran protection attestation. Verify that here.
+     const protectedStateUnchanged=JSON.stringify(protectedSnapshot())===JSON.stringify(protectedBefore);
+     const runnerState=apiRunners();
+     const runnerSetVerified=dedicatedPcRunnerRows(runnerState,{requireOnline:true})!==null;
      const current=json(ledgerFile);
      writeJson(ledgerFile,{...current,postcheckLink:{
       ...(current.postcheckLink??{}),

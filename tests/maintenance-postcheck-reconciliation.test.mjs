@@ -143,3 +143,42 @@ test('consecutive comment failures share a single bounded read budget without li
  time+=1;assert.equal(b.remainingMs(),0);assert.equal(b.exhausted(),true);
  b.succeeded();assert.equal(b.exhausted(),false);
 });
+
+test('read failures after a switched Controller do not cause automatic rollback',async()=>{
+ for(const [error,expected] of [
+  [Error('unavailable'),'UPDATE_POSTCHECK_FAILED'],
+  [Object.assign(Error('timeout'),{code:'ETIMEDOUT'}),'UPDATE_POSTCHECK_ETIMEDOUT'],
+  [Object.assign(Error('missing'),{code:'ENOENT'}),'UPDATE_POSTCHECK_ENOENT'],
+  [Object.assign(Error('inventory'),{code:'RUNNER_INVENTORY_UNVERIFIED'}),'RUNNER_INVENTORY_UNVERIFIED']
+ ]){
+  const f=fixture({postcheck:async()=>{throw error;}});
+  const r=await applyApprovedUpdate(request,f.port);
+  assert.equal(r.status,'RECOVERY_REQUIRED');
+  assert.equal(r.code,'POSTCHECK_OUTCOME_UNKNOWN');
+  assert.equal(r.postcheckObservationFailureCode,expected);
+  assert.equal(r.installationRetryAllowed,false);
+  assert.equal(f.installed,target);
+  assert.equal(f.events.includes('restore'),false);
+ }
+});
+test('confirmed negative diagnostic and terminal execution failure still use rollback',async()=>{
+ for(const postcheck of [
+  async()=>({status:'FAIL',actualExecutionSha:target}),
+  async()=>{throw Object.assign(Error('confirmed'),{code:'POSTCHECK_EXECUTION_FAILED_VERIFIED',
+   postcheckFailureEvidence:{issueNumber:42,runId:777,jobId:888,runnerName:'zgmini-pc-03'}});}
+ ]){
+  const f=fixture({postcheck});const r=await applyApprovedUpdate(request,f.port);
+  assert.equal(r.status,'ROLLED_BACK');
+  assert.equal(f.installed,previous);
+  assert.equal(f.events.includes('restore'),true);
+ }
+});
+test('public receipt is locally attested before reconnect and protection reads',()=>{
+ const src=fs.readFileSync(fileURLToPath(new URL('../tools/update.mjs',import.meta.url)),'utf8');
+ const start=src.indexOf('for(const {result,source:receiptSource} of reports){');
+ const block=src.slice(start,src.indexOf('// Existing request only:',start));
+ const admission=block.indexOf('if(publicSafeReceipt&&!publicLocalAttested)continue;');
+ assert.ok(start>0&&admission>0);
+ for(const read of ['await waitForReconnect','protectedSnapshot()','apiRunners()'])
+  assert.ok(block.indexOf(read)>admission,read);
+});
