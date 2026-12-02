@@ -1,13 +1,13 @@
 # ZGMINI 공통 대기열 — GitHub 능동 진단 R1
 
 ## 목적
-기존 15분 대기열 관제와 별개로 승인된 비공개 GitHub 저장소의 **최근 7일간 실패한 Actions 실행**을
+기존 15분 대기열 관제와 별개로 등록된 GitHub 저장소의 **최근 7일간 실패한 Actions 실행**을
 최신순으로 점검하고 관련 Job/제한된 로그 신호를 비교해 참고용 진단 댓글을 별도 원장
 [Issue #1743](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/1743)에 남긴다.
 
 ## 실행 계약
 - Workflow: `.github/workflows/agent-handoff-proactive-diagnostics.yml`
-- Runner: 기존 독립 Windows `zgmini-handoff-ci-isolated`, 15분 간격(UTC 매시 10·25·40·55분)
+- Runner: 단일 PC 운영 pool `zgmini-pc-control`, 현행 등록 15분 schedule(UTC 매시 09·24·39·54분). 기존 실행만 유지하며 11/23 종료된 예약 누락 조사는 재개하지 않는다.
 - 명시적 재실행: 저장소 owner가 `workflow_dispatch`로 수동 요청한 경우에만 허용
 - 기존 활성 변수 `ZGMINI_AGENT_HANDOFF_ENABLED=true` 유지
 - 권한: `contents: read`, `actions: read`, `issues: write` (진단 원장 댓글만)
@@ -31,7 +31,7 @@
 - GitHub API 접근 실패, Runner 오프라인, 예약 지연/누락, 추가 GitHub 조사의 필요성은 그대로 남는다
 
 ## 완료 판정
-1. 전용 Windows Runner에서 `tests/agent-handoff-proactive-diagnostics.test.mjs` 포함 회귀 테스트 통과
+1. 기존 관련 source CI에서 `tests/agent-handoff-proactive-diagnostics.test.mjs` 포함 회귀 테스트 통과
 2. 신규 소스 `main` 병합과 실행 Workflow 및 권한 계약 재조회
 3. 기존 실제 실패 Run 대상으로 최신 7일, 최신순, 최초 진단 1건 이상 관측 또는
    관측 대상 0건임을 성공 Run Summary로 확인

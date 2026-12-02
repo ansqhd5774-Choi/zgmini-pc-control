@@ -106,7 +106,7 @@
   빠졌으면 `PARTIAL_RECEIPT_PENDING`으로 명시하고 해당 intake 실행을 실패
   처리한다. **실패 전수 자동 접수 성공**이라고 말하지 않는다.
 
-## 신설 격리 Windows Writer B intake의 자연 관측 (2026-11-10 KST)
+## 역사: 신설 격리 Windows Writer B intake의 자연 관측 (2026-11-10 KST)
 
 - **기존 중앙 8/8(100%)와 별개 범위:** 이 문서의 #1063→#1068→#1086 및 원본 반환 **기존 중앙 사고 처리 8/8·실제 E2E 1/1 완료** 기록은 유지한다. 새 **독립 격리 Windows 자동 intake 경로**의 5개 검증 항목(정규 트리거·격리 실행, 원본 증거 인증, 안전 대기/중복 분기, 소스 교차흐름 회귀, 신규 자연 수리 가능 사고의 중앙→원본 왕복)은 **4/5(80%)**이다. 이 비율을 전체 ZGMINI 기능 완성률로 쓰지 않는다.
 - **실제 자연 접수:** 별도 CI Runner `zgmini-handoff-ci-spare-01`(label `zgmini-handoff-ci-isolated`)에서 [Workflow Run #42725636209](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/42725636209)가 성공했다. 원본 Writer B [Issue #1210](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/1210) / Run `42724651597`의 결과 1건을 검증하고 `WAIT_RECORDED`, verifiedResults 1, confirmedFailures 0, newIssues 0, pcOperationalWrites 0, automaticPcRetries 0으로 종료했다. [#68 실제 bot 원장](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/68#issuecomment-6754918074)의 `WRITER_B_CORE_ACTIVE_WINDOW_DEFERRED`·`WAITING_SHARED_RESOURCE`는 **원본 무변경 안전 대기**이며 수리 가능 Incident가 아니다.
@@ -145,7 +145,7 @@
 
 **다음 필수 실행과 인수 조건**
 
-1. **다음 필수 사건(2026-11-12 현재):** 중앙 인계 E2E 8/8 및 #1063 공용 복구·원본 반환 증거를 재사용한다. 후속 정규 Writer B 신규 설치 네 건은 #1095·#1132·#1144·#1195의 서로 다른 실제 Run 및 JSON/TXT로 이미 **4/4 확인**했으므로, 2026-11-09 당시 0/4를 현재 미설치·재요청 근거로 사용하지 않는다. `handoff-agent-pending`이 0건일 때는 기존 중앙 자동화의 `NO_WORK`를 유지한다. 새로운 **자연 발생한 인증된 수리 가능 Writer B 실패**가 접수될 때만 기존 격리 Runner의 원본 receipt·JSON/TXT·bot 직접 라우팅 영수증 → 중앙 실제 최소 수정/PR/성공 CI → 원본 Issue 반환 영수증을 교차 검증해 신설 격리 경로의 **4/5(DEFERRED)** 마지막 항목을 판정한다. 실제 새 공용 재발 장애가 없으면 예방 패치·재설치·공용 lock 변경을 새로운 선행 Gate로 만들지 않는다. 각 기능의 현재 source/수집·계산·저장·게시 검증은 각 원담당이 진행하며 예약 자연 갱신 검증은 기능 완료 후 후속으로 둔다.
+1. **2026-11-12 당시 완료점(역사):** 중앙 인계 E2E 8/8 및 #1063 공용 복구·원본 반환 증거를 재사용한다. 후속 정규 Writer B 신규 설치 네 건은 #1095·#1132·#1144·#1195의 서로 다른 실제 Run 및 JSON/TXT로 이미 4/4 확인했다. 당시 자연 유효 실패 미관측을 현재 새 물리 격리 Runner 시험·대기 조건으로 사용하지 않는다. 신규 실제 사건은 현행 등록 경로와 원본 증거로 처리한다.
 2. **이미 판정된 #1041:** 새로운 실제 근거가 없으면 중복 훅 설치·불필요한 Writer 진단 코드 개조·추가 수동 반환을 반복하지 않는다. 원담당 물가지표 기능은 독립적으로 기존 Core launcher/gate를 승인된 경로로 확인하고 수집·게시를 진행한다. 총괄은 그 소유 영역을 변경하지 않는다.
 3. **보고 계약:** 중앙 인계 E2E 마일스톤 8/8(100%)는 기존 자연 Writer B 사고 1건의 접수·중앙 해결·정식 반환 범위만 뜻한다. 후속 신규 소스 설치 성공 **이력 4/4**는 현재 실행 중 source·원자료/계산/게시·각 기능 완료가 아니며, 신설 격리 Writer B 신규 적격 자연 사고 왕복 **4/5(DEFERRED)**와 별개다. 다른 챗 수신 `UNKNOWN`, broker `RUNTIME_VERIFICATION_PENDING`은 그대로 구분한다. 사건별 LAST PASS/FIRST FAIL·PR/CI·실제 Runtime 적용·원본 Issue readback을 분리하고 과거 관측 0/4를 현재 장애로 보고하지 않는다.
 
