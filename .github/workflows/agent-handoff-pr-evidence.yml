@@ -36,11 +36,13 @@ jobs:
         shell: cmd
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # Node 24 pinned
+        id: checkout
         with:
           # A normal PR merge-ref is not the same SHA as the proposed fix.
           ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # Node 24 pinned
+        id: node
         with:
           node-version: '22'
           package-manager-cache: false
@@ -60,7 +62,8 @@ jobs:
         if: steps.handoff-scope.outcome != 'success' || (steps.handoff-scope.outputs.mode != 'NOT_APPLICABLE' && steps.handoff-scope.outputs.mode != 'INDEPENDENT_TEST_ONLY')
         run: node --test --test-concurrency=1 "tests/agent-handoff*.test.mjs" "tests/shared-resource*.test.mjs" "tests/resource-recheck-readback.test.mjs" "tests/writer-b-recovery-proof.test.mjs" "writer-b/receiver.test.mjs" "writer-b/installer.test.mjs" "writer-b/core-idle-window.test.mjs" "writer-b/report-rejection.test.mjs" "writer-b/windows-guards.test.mjs"
       - name: Verify effect-scoped readonly evidence and unchanged strict mutation guards
-        if: steps.handoff-scope.outcome != 'success' || (steps.handoff-scope.outputs.mode != 'NOT_APPLICABLE' && steps.handoff-scope.outputs.mode != 'INDEPENDENT_TEST_ONLY')
+        # Collect independent failures even when the preceding suite fails.
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.node.outcome == 'success' && (steps.handoff-scope.outcome != 'success' || (steps.handoff-scope.outputs.mode != 'NOT_APPLICABLE' && steps.handoff-scope.outputs.mode != 'INDEPENDENT_TEST_ONLY')) }}
         # Separate Node test processes use independent fixture roots. Bound concurrency
         # to two to limit contention on the hosted Windows runner.
         run: node --test --test-concurrency=2 tests/engine.test.mjs tests/memory-admission.test.mjs tests/retired-iran-controller.test.mjs tests/employment-r6-windows-timeout-fixture.test.mjs

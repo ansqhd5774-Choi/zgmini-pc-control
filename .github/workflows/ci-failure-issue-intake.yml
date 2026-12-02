@@ -13,6 +13,7 @@ on:
       - 'ZGMINI W04 DOL Manual Source Tests'
       - 'SEC Core Structural Insert Contract (source-only)'
       - 'ZGMINI Agent Handoff PR Evidence CI'
+      - 'Intake focused regression'
       - 'ZGMINI CI Controller B Submission'
       - 'ZGMINI CI Native Writer B Receiver Admission'
     types: [completed]

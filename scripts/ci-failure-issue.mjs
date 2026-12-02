@@ -4,7 +4,7 @@ import {createHash} from 'node:crypto';
 import {pathToFileURL} from 'node:url';
 
 export const REPO='ansqhd5774-Choi/zgmini-pc-control';
-export const WORKFLOWS=Object.freeze(["C996 R5 Readonly Source Checks","ZGMINI PC Secret Scan","ZGMINI Controller Maintenance Source Tests","W05 QFR Publication - Focused Source CI","Issue Lifecycle Eligibility (offline)","ZGMINI Automation Status Readonly Source Tests","ZGMINI CNN Sidecar B Source Contract CI","ZGMINI D05 Readonly Source Tests","ZGMINI 092 Writer B Source and Lineage Tests","SEC Core four-file Writer B approval source tests","ZGMINI W04 DOL Manual Source Tests","SEC Core Structural Insert Contract (source-only)","ZGMINI Agent Handoff PR Evidence CI","ZGMINI CI Controller B Submission","ZGMINI CI Native Writer B Receiver Admission"]);
+export const WORKFLOWS=Object.freeze(["C996 R5 Readonly Source Checks","ZGMINI PC Secret Scan","ZGMINI Controller Maintenance Source Tests","W05 QFR Publication - Focused Source CI","Issue Lifecycle Eligibility (offline)","ZGMINI Automation Status Readonly Source Tests","ZGMINI CNN Sidecar B Source Contract CI","ZGMINI D05 Readonly Source Tests","ZGMINI 092 Writer B Source and Lineage Tests","SEC Core four-file Writer B approval source tests","ZGMINI W04 DOL Manual Source Tests","SEC Core Structural Insert Contract (source-only)","ZGMINI Agent Handoff PR Evidence CI","Intake focused regression","ZGMINI CI Controller B Submission","ZGMINI CI Native Writer B Receiver Admission"]);
 // Public intake accepts only the existing source CI names and their reviewed file paths.
 const PUBLIC_REPO_ID=1442936296;
 const PUBLIC_WORKFLOW_PATHS=Object.freeze({
@@ -21,6 +21,7 @@ const PUBLIC_WORKFLOW_PATHS=Object.freeze({
   "ZGMINI W04 DOL Manual Source Tests": ".github/workflows/w04-r6-dol-manual-source-tests.yml",
   "SEC Core Structural Insert Contract (source-only)": ".github/workflows/sec-core-structural-insert-test.yml",
   "ZGMINI Agent Handoff PR Evidence CI": ".github/workflows/agent-handoff-pr-evidence.yml",
+  "Intake focused regression": ".github/workflows/intake-focused-regression.yml",
   "ZGMINI CI Controller B Submission": ".github/workflows/ci-approval-controller-b.yml",
   "ZGMINI CI Native Writer B Receiver Admission": ".github/workflows/ci-approved-writer-b-once.yml"
 });
