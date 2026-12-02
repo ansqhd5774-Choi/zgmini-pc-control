@@ -340,8 +340,8 @@ test('two recurring handoff diagnostic workflows use Node24 pinned actions witho
  }
 });
 
-test('PR evidence scope only skips exact, complete historical report edits',async()=>{
- const {handoffScope,resolveHandoffScope}=await import('../tools/handoff-pr-source-scope.mjs');
+test('PR evidence scope only skips proven report or independent fixture edits',async()=>{
+ const {handoffScope,resolveHandoffScope,hasIndependentCoverage}=await import('../tools/handoff-pr-source-scope.mjs');
  const base='a'.repeat(40),head='b'.repeat(40);
  const repo={id:1442936296,full_name:'ansqhd5774-Choi/zgmini-pc-control'};
  const event={repository:repo,pull_request:{base:{sha:base,ref:'main',repo},head:{sha:head,repo}}};
@@ -352,7 +352,14 @@ test('PR evidence scope only skips exact, complete historical report edits',asyn
  assert.equal(handoffScope(proof,base,head),'NOT_APPLICABLE');
  assert.equal(handoffScope({...proof,files:[report,otherReport]},base,head),'NOT_APPLICABLE');
  const independent={filename:'tests/maintenance-preflight-readonly.test.mjs',status:'modified'};
- assert.equal(handoffScope({...proof,files:[independent]},base,head),'INDEPENDENT_TEST_ONLY');
+ const intakeBlob='46e0b03f39892306e68d7ad046f9859ae997acb2';
+ const windowsBlob='db0c2955376eb1e9710c93d9dde1b0a319a48b51';
+ assert.equal(hasIndependentCoverage(intakeBlob,windowsBlob),true);
+ assert.equal(hasIndependentCoverage('c'.repeat(40),windowsBlob),false);
+ assert.equal(hasIndependentCoverage(intakeBlob,null),false);
+ assert.equal(handoffScope({...proof,files:[independent]},base,head),'FULL_EXISTING');
+ assert.equal(handoffScope({...proof,files:[independent]},base,head,true),'INDEPENDENT_TEST_ONLY');
+ assert.equal(await resolveHandoffScope({event,checkoutHead:head,compare:async()=>({...proof,files:[independent]}),independentCoverage:true}),'INDEPENDENT_TEST_ONLY');
  for(const files of [
   [independent,report],
   [independent,{filename:'tools/maintenance-preflight-readonly.mjs',status:'modified'}],
@@ -362,13 +369,7 @@ test('PR evidence scope only skips exact, complete historical report edits',asyn
   [{filename:'tests/other.test.mjs',status:'modified'}],
   [{filename:'tests/engine.test.mjs',status:'modified'}],
   [{filename:'tests/agent-handoff.test.mjs',status:'modified'}]
- ])assert.equal(handoffScope({...proof,files},base,head),'FULL_EXISTING');
- const intake=read('intake-focused-regression.yml');
- const preflight=read('maintenance-preflight-windows-source.yml');
- assert.match(intake,/name: Run maintenance preflight regression\s*\n\s*run: node --test tests\/maintenance-preflight-readonly\.test\.mjs/);
- assert.match(preflight,/- 'tests\/maintenance-preflight-readonly\.test\.mjs'/);
- assert.match(preflight,/name: Run maintenance preflight source regression on Windows\s*\n\s*run: node --test tests\/maintenance-preflight-readonly\.test\.mjs/);
-
+ ])assert.equal(handoffScope({...proof,files},base,head,true),'FULL_EXISTING');
  for(const changed of [
   {...proof,files:[]},{...proof,files:[report,report]},
   {...proof,files:[{...report,status:'renamed',previous_filename:'controller/engine.mjs'}]},
