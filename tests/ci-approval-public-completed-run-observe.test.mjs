@@ -688,3 +688,33 @@ test('ordinary exact HEAD observation does not perform supersession reads',async
   getCompare:async()=>{reads++;throw Error('unnecessary');},getSuccessorRuns:async()=>{reads++;throw Error('unnecessary');}});
  assert.equal(out.state,'OBSERVED_ONLY');assert.equal(reads,0);
 });
+
+test('partial current Intake job inventory and required steps permit one exact read recovery only',async()=>{
+ const e=event();
+ for(const initial of [{total_count:0,jobs:[]},{total_count:1,jobs:[]},(()=>{const j=jobs(e);j.jobs[0].steps.pop();return j;})()]){
+  const calls=[];
+  const out=await observePublicSourceCompletion({event:e,env:env(),...proof(e),getRun:async()=>e.workflow_run,
+   getJobs:async(id,attempt)=>{calls.push([id,attempt]);return calls.length===1?initial:jobs(e);}});
+  assert.deepEqual(calls,[[e.workflow_run.id,1],[e.workflow_run.id,1]]);
+  assert.equal(out.state,'OBSERVED_ONLY');assert.equal(out.canExecute,false);assert.equal(out.operationalWrites,0);
+ }
+});
+test('persistent incomplete current Intake jobs remain unverified with safe diagnostics',async()=>{
+ const e=event(),j=jobs(e);j.jobs[0].steps.pop();j.privateFixture='not-for-output';
+ let calls=0;
+ const out=await observePublicSourceCompletion({event:e,env:env(),...proof(e),getRun:async()=>e.workflow_run,getJobs:async()=>{calls++;return j;}});
+ assert.equal(calls,2);assert.equal(out.state,'EVIDENCE_MISSING');assert.equal(out.sourceRun.runId,e.workflow_run.id);
+ assert.deepEqual(out.jobEvidence,{reason:'REQUIRED_STEPS_INCOMPLETE',totalJobCount:1,returnedJobCount:1,verifiedRequiredSteps:6,requiredSteps:7,reads:2});
+ assert.equal(out.canPublish,false);assert.equal(out.operationalWrites,0);assert.ok(!JSON.stringify(out).includes('not-for-output'));
+});
+test('invalid current Intake job contracts and API errors are never retried',async()=>{
+ const e=event();
+ for(const mutate of [j=>j.total_count=2,j=>j.jobs[0].run_id++,j=>j.jobs[0].name='other',j=>j.jobs[0].steps[0].conclusion='failure',j=>j.jobs[0].steps.push({...j.jobs[0].steps[0]})]){
+  const j=jobs(e);mutate(j);let calls=0;
+  const out=await observePublicSourceCompletion({event:e,env:env(),...proof(e),getRun:async()=>e.workflow_run,getJobs:async()=>{calls++;return j;}});
+  assert.equal(calls,1);assert.equal(out.state,'EVIDENCE_MISSING');assert.equal(out.jobEvidence.reads,1);assert.equal(out.canExecute,false);
+ }
+ let calls=0;
+ const out=await observePublicSourceCompletion({event:e,env:env(),...proof(e),getRun:async()=>e.workflow_run,getJobs:async()=>{calls++;throw Error('offline');}});
+ assert.equal(calls,1);assert.equal(out.code,'PUBLIC_INTAKE_REGRESSION_API_READ_FAILED');assert.equal(out.sourceRun.runId,e.workflow_run.id);
+});

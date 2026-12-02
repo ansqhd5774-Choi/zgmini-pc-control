@@ -57,6 +57,33 @@ function exactIntakeJobProof(data,runId){
  }
  return true;
 }
+// A partial read is not proof. Only a coherent subset of the expected
+// successful inventory permits one additional identical read.
+function diagnoseIntakeJobRead(data,runId){
+ const count=v=>Number.isSafeInteger(v)&&v>=0?v:null;
+ const total=count(data?.total_count),rows=Array.isArray(data?.jobs)?data.jobs:null;
+ const diagnostic={reason:'INVENTORY_INVALID',totalJobCount:total,returnedJobCount:rows?.length??null,verifiedRequiredSteps:0,requiredSteps:REQUIRED_STEPS.length};
+ if(!rows||total===null||total>1||rows.length>total)return diagnostic;
+ if(rows.length===0)return {...diagnostic,reason:'INVENTORY_INCOMPLETE'};
+ const job=rows[0];
+ if(total!==1||job?.name!=='regression'||!isId(job.id)||job.run_id!==runId||job.status!=='completed'||job.conclusion!=='success'||!Array.isArray(job.steps))
+  return {...diagnostic,reason:'JOB_CONTRACT_INVALID'};
+ for(const name of REQUIRED_STEPS){
+  const matching=job.steps.filter(step=>step?.name===name);
+  if(matching.length>1||(matching.length===1&&(matching[0].status!=='completed'||matching[0].conclusion!=='success')))
+   return {...diagnostic,reason:'REQUIRED_STEP_INVALID'};
+  diagnostic.verifiedRequiredSteps+=matching.length;
+ }
+ return {...diagnostic,reason:diagnostic.verifiedRequiredSteps===REQUIRED_STEPS.length?'MATCH':'REQUIRED_STEPS_INCOMPLETE'};
+}
+async function readIntakeJobs(getJobs,id,attempt){
+ let jobs=await getJobs(id,attempt),reads=1;
+ const first=diagnoseIntakeJobRead(jobs,id);
+ if(['INVENTORY_INCOMPLETE','REQUIRED_STEPS_INCOMPLETE'].includes(first.reason)){
+  jobs=await getJobs(id,attempt);reads=2;
+ }
+ return {jobs,diagnostic:{...diagnoseIntakeJobRead(jobs,id),reads}};
+}
 export function exactReviewedIntakeWorkflow(file){
  if(file?.type!=='file'||file.path!==INTAKE_PATH||file.encoding!=='base64'||
     !REVIEWED_INTAKE_BLOBS.includes(file.sha)||typeof file.content!=='string'||
@@ -277,14 +304,14 @@ export async function observePublicSourceCompletion({event,env,getRun,getPullReq
    }
    return result('EVIDENCE_MISSING','PUBLIC_INTAKE_REGRESSION_PR_BINDING_UNVERIFIED',{...sourceIdentity,prBinding:diagnostic});
   }
-  const [jobs,headWorkflow,baseWorkflow,artifacts]=await Promise.all([
-   getJobs(run.id,run.run_attempt),getWorkflow(INTAKE_PATH,binding.headSha),
+  const [jobRead,headWorkflow,baseWorkflow,artifacts]=await Promise.all([
+   readIntakeJobs(getJobs,run.id,run.run_attempt),getWorkflow(INTAKE_PATH,binding.headSha),
    getWorkflow(INTAKE_PATH,binding.baseSha),getArtifacts(run.id)
   ]);
-  const observation=inspectPublicIntakeRegressionEvidence({run,pullRequests,jobs,
+  const observation=inspectPublicIntakeRegressionEvidence({run,pullRequests,jobs:jobRead.jobs,
    workflows:{head:headWorkflow,base:baseWorkflow},artifacts});
   return observation.state==='EVIDENCE_MISSING'
-   ?Object.freeze({...observation,...sourceIdentity}):observation;
+   ?Object.freeze({...observation,...sourceIdentity,...(observation.code==='PUBLIC_INTAKE_REGRESSION_JOB_EVIDENCE_UNVERIFIED'?{jobEvidence:jobRead.diagnostic}:{})}):observation;
  }catch{return result('EVIDENCE_MISSING','PUBLIC_INTAKE_REGRESSION_API_READ_FAILED',sourceIdentity);}
 }
 export async function runPublicSourceCompletion(env=process.env){
