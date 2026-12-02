@@ -59,7 +59,7 @@ function exactIntakeJobProof(data,runId){
  return true;
 }
 // A partial read is not proof. Only a coherent subset of the expected
-// successful inventory permits one additional identical read.
+// successful inventory permits bounded additional identical reads.
 function diagnoseIntakeJobRead(data,runId){
  const count=v=>Number.isSafeInteger(v)&&v>=0?v:null;
  const total=count(data?.total_count),rows=Array.isArray(data?.jobs)?data.jobs:null;
@@ -94,18 +94,28 @@ function diagnoseIntakeJobRead(data,runId){
  if(pending)return {...diagnostic,reason:'REQUIRED_STEP_STATUS_INCOMPLETE',...pending};
  return {...diagnostic,reason:diagnostic.verifiedRequiredSteps===REQUIRED_STEPS.length?'MATCH':'REQUIRED_STEPS_INCOMPLETE'};
 }
-// Production waits only after independently verified partial evidence.
-// Keep the same two-read cap; a delay allows the completed-run metadata
-// replica to converge without adding any reads to the ordinary path.
+// The live 46956225641 observation still had pending step metadata after
+// its first delayed recheck. Permit a final read ONLY for that condition.
+// Do not extend the retry cap for missing inventories or terminal failures.
 export const INTAKE_PARTIAL_RECHECK_MS=30000;
+export const INTAKE_PARTIAL_MAX_READS=3;
+const INTAKE_OBSERVATION_BUDGET_MS=120000;
+const INTAKE_FETCH_TIMEOUT_MS=15000;
 async function readIntakeJobs(getJobs,id,attempt,waitForPartialJobs){
- let jobs=await getJobs(id,attempt),reads=1;
- const first=diagnoseIntakeJobRead(jobs,id);
- if(['INVENTORY_INCOMPLETE','REQUIRED_STEPS_INCOMPLETE','REQUIRED_STEP_STATUS_INCOMPLETE'].includes(first.reason)){
-  if(typeof waitForPartialJobs==='function')await waitForPartialJobs(INTAKE_PARTIAL_RECHECK_MS);
-  jobs=await getJobs(id,attempt);reads=2;
+ let jobs=await getJobs(id,attempt),reads=1,budgetExhausted=false;
+ let diagnostic=diagnoseIntakeJobRead(jobs,id);
+ while(reads<INTAKE_PARTIAL_MAX_READS){
+  const retry=reads===1
+   ?['INVENTORY_INCOMPLETE','REQUIRED_STEPS_INCOMPLETE','REQUIRED_STEP_STATUS_INCOMPLETE'].includes(diagnostic.reason)
+   :diagnostic.reason==='REQUIRED_STEP_STATUS_INCOMPLETE';
+  if(!retry)break;
+  if(typeof waitForPartialJobs==='function'&&await waitForPartialJobs(INTAKE_PARTIAL_RECHECK_MS)===false){
+   budgetExhausted=true;break;
+  }
+  jobs=await getJobs(id,attempt);reads++;
+  diagnostic=diagnoseIntakeJobRead(jobs,id);
  }
- return {jobs,diagnostic:{...diagnoseIntakeJobRead(jobs,id),reads}};
+ return {jobs,diagnostic:{...diagnostic,reads,...(budgetExhausted?{recheckBudgetExhausted:true}:{})}};
 }
 export function exactReviewedIntakeWorkflow(file){
  if(file?.type!=='file'||file.path!==INTAKE_PATH||file.encoding!=='base64'||
@@ -338,6 +348,7 @@ export async function observePublicSourceCompletion({event,env,getRun,getPullReq
  }catch{return result('EVIDENCE_MISSING','PUBLIC_INTAKE_REGRESSION_API_READ_FAILED',sourceIdentity);}
 }
 export async function runPublicSourceCompletion(env=process.env){
+ const deadline=performance.now()+INTAKE_OBSERVATION_BUDGET_MS;
  let event;
  try{
   const loc=env.GITHUB_EVENT_PATH;
@@ -352,7 +363,7 @@ export async function runPublicSourceCompletion(env=process.env){
   return result('EVIDENCE_MISSING','PUBLIC_INTAKE_REGRESSION_READ_TOKEN_UNAVAILABLE');
  const fetchJson=async route=>{
   const reply=await fetch('https://api.github.com/repos/'+REPO+'/'+route,{
-   method:'GET',signal:AbortSignal.timeout(15000),
+   method:'GET',signal:AbortSignal.timeout(INTAKE_FETCH_TIMEOUT_MS),
    headers:{Accept:'application/vnd.github+json',Authorization:'Bearer '+token,
     'X-GitHub-Api-Version':'2022-11-28'}});
   if(!reply.ok)throw Error('GITHUB_READ_FAILED');
@@ -361,7 +372,10 @@ export async function runPublicSourceCompletion(env=process.env){
   return JSON.parse(body);
  };
  return observePublicSourceCompletion({event,env,
-  waitForPartialJobs:ms=>sleep(ms),
+  waitForPartialJobs:async ms=>{
+   if(performance.now()+ms+INTAKE_FETCH_TIMEOUT_MS>deadline)return false;
+   await sleep(ms);return true;
+  },
   getRun:async id=>{
    if(!isId(id))throw Error('RUN_ID_DENIED');
    return fetchJson('actions/runs/'+id);

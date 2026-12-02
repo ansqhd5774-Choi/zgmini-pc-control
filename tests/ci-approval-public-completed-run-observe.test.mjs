@@ -8,7 +8,7 @@ import './ci-public-owner-submission-scope.test.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {observePublicSourceCompletion,INTAKE_PARTIAL_RECHECK_MS} from '../ci-approval/public-completed-run-observe.mjs';
+import {observePublicSourceCompletion,INTAKE_PARTIAL_RECHECK_MS,INTAKE_PARTIAL_MAX_READS} from '../ci-approval/public-completed-run-observe.mjs';
 // Reuse the existing hosted source-only step for the shared Native A
 // effect-binding regression. No public self-hosted admission or workflow pin changes.
 import './ci-native-a-execute.test.mjs';
@@ -732,9 +732,9 @@ test('known pending step metadata can converge through one identical GET',async(
 test('persistent pending step retains safe ordinal and enum diagnostics without granting proof',async()=>{
  const e=event(),j=jobs(e);Object.assign(j.jobs[0].steps[1],{status:'in_progress',conclusion:null,secret:'fixture-secret'});let calls=0;
  const out=await observePublicSourceCompletion({event:e,env:env(),...proof(e),getRun:async()=>e.workflow_run,getJobs:async()=>{calls++;return j;}});
- assert.equal(calls,2);assert.equal(out.state,'EVIDENCE_MISSING');assert.equal(out.jobEvidence.reason,'REQUIRED_STEP_STATUS_INCOMPLETE');
+ assert.equal(calls,3);assert.equal(out.state,'EVIDENCE_MISSING');assert.equal(out.jobEvidence.reason,'REQUIRED_STEP_STATUS_INCOMPLETE');
  assert.equal(out.jobEvidence.stepOrdinal,2);assert.equal(out.jobEvidence.stepStatus,'in_progress');assert.equal(out.jobEvidence.stepConclusion,null);
- assert.equal(out.jobEvidence.verifiedRequiredSteps,6);assert.equal(out.jobEvidence.reads,2);assert.equal(out.canPublish,false);assert.ok(!JSON.stringify(out).includes('fixture-secret'));
+ assert.equal(out.jobEvidence.verifiedRequiredSteps,6);assert.equal(out.jobEvidence.reads,3);assert.equal(out.canPublish,false);assert.ok(!JSON.stringify(out).includes('fixture-secret'));
 });
 test('a pending step never masks a later explicit negative or duplicate required step',async()=>{
  const e=event();
@@ -768,11 +768,41 @@ test('complete or terminal-invalid current Intake evidence never waits',async()=
   assert.equal(reads,1);assert.equal(waits,0);assert.equal(out.state,invalid?'EVIDENCE_MISSING':'OBSERVED_ONLY');
  }
 });
-test('persistent pending metadata stays unverified after one bounded interval',async()=>{
+test('persistent pending metadata stays unverified after two bounded intervals',async()=>{
  const e=event(),j=jobs(e);j.jobs[0].steps[0].status='pending';j.jobs[0].steps[0].conclusion=null;
  let reads=0,waits=0;
  const out=await observePublicSourceCompletion({event:e,env:env(),...proof(e),getRun:async()=>e.workflow_run,
   getJobs:async()=>{reads++;return j;},waitForPartialJobs:async ms=>{assert.equal(ms,30000);waits++;}});
- assert.equal(reads,2);assert.equal(waits,1);assert.equal(out.state,'EVIDENCE_MISSING');
+ assert.equal(reads,3);assert.equal(waits,2);assert.equal(out.state,'EVIDENCE_MISSING');
  assert.equal(out.jobEvidence.reason,'REQUIRED_STEP_STATUS_INCOMPLETE');assert.equal(out.canPublish,false);
+});
+
+test('live post-delay pending pattern receives only one final exact read',async()=>{
+ const e=event(),j=jobs(e),calls=[];
+ // The live 46956225641 final response had ordinal 2 in_progress/null and five verified steps.
+ for(const i of [1,4])Object.assign(j.jobs[0].steps[i],{status:'in_progress',conclusion:null});
+ let reads=0;
+ const out=await observePublicSourceCompletion({event:e,env:env(),...proof(e),getRun:async()=>e.workflow_run,
+  getJobs:async(id,attempt)=>{calls.push(['GET',id,attempt]);return ++reads<3?j:jobs(e);},
+  waitForPartialJobs:async ms=>{calls.push(['wait',ms]);return true;}});
+ assert.equal(INTAKE_PARTIAL_MAX_READS,3);
+ assert.deepEqual(calls,[['GET',e.workflow_run.id,1],['wait',30000],['GET',e.workflow_run.id,1],['wait',30000],['GET',e.workflow_run.id,1]]);
+ assert.equal(out.state,'OBSERVED_ONLY');assert.equal(out.operationalWrites,0);assert.equal(out.canExecute,false);
+});
+test('a terminal invalid or missing inventory on the second read does not receive a third read',async()=>{
+ const e=event(),pending=jobs(e);Object.assign(pending.jobs[0].steps[1],{status:'pending',conclusion:null});
+ for(const second of [{total_count:0,jobs:[]},(()=>{const j=jobs(e);j.jobs[0].steps[1].conclusion='failure';return j;})()]){
+  let reads=0,waits=0;
+  const out=await observePublicSourceCompletion({event:e,env:env(),...proof(e),getRun:async()=>e.workflow_run,
+   getJobs:async()=>++reads===1?pending:second,waitForPartialJobs:async()=>{waits++;return true;}});
+  assert.equal(reads,2);assert.equal(waits,1);assert.equal(out.state,'EVIDENCE_MISSING');assert.equal(out.canPublish,false);
+ }
+});
+test('partial recheck budget exhaustion preserves missing evidence and skips the final GET',async()=>{
+ const e=event(),pending=jobs(e);Object.assign(pending.jobs[0].steps[1],{status:'pending',conclusion:null});
+ let reads=0,waits=0;
+ const out=await observePublicSourceCompletion({event:e,env:env(),...proof(e),getRun:async()=>e.workflow_run,
+  getJobs:async()=>{reads++;return pending;},waitForPartialJobs:async()=>++waits===1});
+ assert.equal(reads,2);assert.equal(waits,2);assert.equal(out.state,'EVIDENCE_MISSING');assert.equal(out.jobEvidence.recheckBudgetExhausted,true);
+ assert.equal(out.jobEvidence.reads,2);assert.equal(out.operationalWrites,0);
 });
