@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import fs from 'node:fs';import path from 'node:path';import os from 'node:os';
 import {createHash} from 'node:crypto';
-import {decide,archiveDeadLease,validateHandoffIntent,verifyHandoffPass,validateHandoffStaging,validateExistingHandoffReceipt,verifyHandoffIsolatedSource,verifyIndependentCasBundleBeforeImport,independentCasBundleFiles} from '../tools/runner-watchdog.mjs';
+import {handoffGhRead,selectHandoffIntent,decide,archiveDeadLease,validateHandoffIntent,verifyHandoffPass,validateHandoffStaging,validateExistingHandoffReceipt,verifyHandoffIsolatedSource,verifyIndependentCasBundleBeforeImport,independentCasBundleFiles} from '../tools/runner-watchdog.mjs';
 test('fresh heartbeat is required for healthy status',()=>{
  const now=Date.now(),owner={pid:123};
  assert.equal(decide({owner,live:true,heartbeat:new Date(now).toISOString(),now}),'HEALTHY');
@@ -250,3 +250,23 @@ test('pre-import CAS verifier accepts only exact ordered nine-file policy and by
 });
 
 test('B handoff intake accepts exact technical spec without an Owner approval flag',()=>{const v=validIntent();v.approval.approved=false;assert.equal(admit(v).targetSha,fixedSha);delete v.approval.approved;assert.equal(admit(v).requestId,requestId);});
+
+ test('handoff queue ignores only proven terminal attempts',async()=>{
+ const items=[{number:1},{number:2},{number:3}];
+ assert.equal(await selectHandoffIntent(items,n=>['','PASS','SOURCE_STAGING_FAILED','NEW'][n]),3);
+ assert.equal(await selectHandoffIntent(items,()=> 'PASS'),null);
+ for(const state of ['RUNNING','STATE_UNKNOWN','RECOVERY_REQUIRED','UNVERIFIED'])
+  await assert.rejects(()=>selectHandoffIntent(items,n=>n===1?state:'NEW'),/HANDOFF_QUEUE_UNVERIFIED/);
+ await assert.rejects(()=>selectHandoffIntent(items,()=> 'NEW'),/HANDOFF_MULTIPLE_OR_INVALID_INTENTS/);
+ await assert.rejects(()=>selectHandoffIntent([{number:1},{number:1}],()=> 'PASS'),/HANDOFF_QUEUE_UNVERIFIED/);
+ await assert.rejects(()=>selectHandoffIntent(Array.from({length:17},(_,i)=>({number:i+1})),()=> 'PASS'),/HANDOFF_QUEUE_UNVERIFIED/);
+ });
+
+test('handoff GitHub I/O yields to independent timers and retains limits',async()=>{
+ let callback,options;
+ const pending=handoffGhRead(['issue','list'],(_exe,_args,opts,done)=>{options=opts;callback=done;});
+ let tick=false;await new Promise(resolve=>setImmediate(()=>{tick=true;resolve();}));
+ assert.equal(tick,true);assert.equal(options.timeout,30000);assert.equal(options.maxBuffer,1000000);
+ callback(null,'[]');assert.equal(await pending,'[]');
+ await assert.rejects(handoffGhRead([],(_e,_a,_o,done)=>done(Error('offline'))),/offline/);
+});

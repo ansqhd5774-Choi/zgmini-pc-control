@@ -293,6 +293,13 @@ export function validateHandoffIntent(issue,body,approval,installed,rawDigest){
 function ghRead(args){
  return execFileSync(gh,args,{encoding:'utf8',windowsHide:true,timeout:30000,maxBuffer:1000000});
 }
+// Handoff network I/O must not stall the independent watchdog heartbeat.
+export function handoffGhRead(args,run=execFile){
+ return new Promise((resolve,reject)=>{
+  run(gh,args,{encoding:'utf8',windowsHide:true,timeout:30000,maxBuffer:1000000},
+   (error,stdout)=>error?reject(error):resolve(stdout));
+ });
+}
 function git(cwd,args){
  return execFileSync('git',args,{cwd,encoding:args[0]==='show'?null:'utf8',
   windowsHide:true,timeout:30000,maxBuffer:3000000,
@@ -326,6 +333,23 @@ export function validateExistingHandoffReceipt(issue,body,receipt,issueNumber){
        &&receipt.code!=='STOPPED_RECEIVER_HANDOFF_AND_WINDOWS_ORIGIN_VERIFIED'))
    code('HANDOFF_LEDGER_REQUEST_DRIFT');
  return admitted;
+}
+// Only proven terminal receipts may be skipped. Unknown outcomes and
+// multiple new write intents still block the handoff lane.
+export async function selectHandoffIntent(intents,inspect){
+ if(!Array.isArray(intents)||intents.length>16)code('HANDOFF_QUEUE_UNVERIFIED');
+ const seen=new Set(),pending=[];
+ for(const item of intents){
+  const n=item?.number;
+  if(!Number.isSafeInteger(n)||n<1||seen.has(n))code('HANDOFF_QUEUE_UNVERIFIED');
+  seen.add(n);
+  const state=await inspect(n);
+  if(state==='PASS'||state==='SOURCE_STAGING_FAILED')continue;
+  if(state!=='NEW')code('HANDOFF_QUEUE_UNVERIFIED');
+  pending.push(n);
+ }
+ if(pending.length>1)code('HANDOFF_MULTIPLE_OR_INVALID_INTENTS');
+ return pending[0]??null;
 }
 export function verifyHandoffIsolatedSource({
  checkout, approval, approvalBytes, body, installed, gitRun=git,
@@ -419,10 +443,10 @@ export function verifyHandoffPass({report,ledger,installed,targetSha,exitCode}){
    code('HANDOFF_PASS_RUNTIME_READBACK_MISMATCH');
  return true;
 }
-function postHandoffReceipt(issueNumber,receipt){
+async function postHandoffReceipt(issueNumber,receipt){
  const marker='zgmini-handoff-once:'+receipt.requestId;
  // A lost acknowledgement is reconciled before posting; never re-execute.
- const prior=JSON.parse(ghRead(['issue','view',String(issueNumber),'--repo',repo,'--json','comments']));
+ const prior=JSON.parse(await handoffGhRead(['issue','view',String(issueNumber),'--repo',repo,'--json','comments']));
  if(prior.comments?.some(c=>String(c.body??'').includes(marker)))return;
  const body=['<!-- '+marker+' -->',
    'ZGMINI independent Windows handoff result',
@@ -430,7 +454,7 @@ function postHandoffReceipt(issueNumber,receipt){
    'targetSha='+receipt.targetSha,
    'status='+receipt.status,
    'code='+safeCode(receipt.code)].join('\n');
- ghRead(['issue','comment',String(issueNumber),'--repo',repo,'--body',body]);
+ await handoffGhRead(['issue','comment',String(issueNumber),'--repo',repo,'--body',body]);
 }
 const installedRecoveryTitle='pc-independent-installed-recovery';
 const installedRecoverySchema='ZGMINI_INDEPENDENT_INSTALLED_RECOVERY_REQUEST_V1';
@@ -698,15 +722,33 @@ export async function main(){
    // Paused/active Controller transitions are never used as a handoff window.
    if(fs.existsSync(path.join(home,'PAUSE'))||fs.existsSync(path.join(control,'DRAIN'))
      ||fs.existsSync(path.join(maintenance,'leases/controller-install')))return;
-   const listed=JSON.parse(ghRead(['issue','list','--repo',repo,'--label','pc-maintenance',
+   const listed=JSON.parse(await handoffGhRead(['issue','list','--repo',repo,'--label','pc-maintenance',
      '--state','open','--limit','1000','--json','number,title']));
    if(!Array.isArray(listed))code('HANDOFF_ISSUE_LIST_INVALID');
    const intents=listed.filter(q=>q?.title===handoffTitle);
    if(!intents.length)return;
-   if(intents.length!==1||!Number.isSafeInteger(intents[0].number))
-     code('HANDOFF_MULTIPLE_OR_INVALID_INTENTS');
-   issueNumber=intents[0].number;
-   const issue=JSON.parse(ghRead(['issue','view',String(issueNumber),'--repo',repo,
+   // Avoid extra network reads for the normal single-intent path.
+   if(intents.length===1&&Number.isSafeInteger(intents[0].number)){
+    issueNumber=intents[0].number;
+   }else{
+    issueNumber=await selectHandoffIntent(intents,async n=>{
+     const q=JSON.parse(await handoffGhRead(['issue','view',String(n),'--repo',repo,
+       '--json','number,title,state,author,labels,body']));
+     const body=JSON.parse(q.body??'');
+     const admitted=validateHandoffStaging(q,body);
+     if(q.number!==n)code('HANDOFF_QUEUE_UNVERIFIED');
+     const file=path.join(home,'handoff-attempts',admitted.requestId+'.json');
+     if(!fs.existsSync(file))return 'NEW';
+     const receipt=read(file);
+     validateExistingHandoffReceipt(q,body,receipt,n);
+     if(receipt.status==='PASS')return 'PASS';
+     if(receipt.status==='BLOCKED'&&receipt.phase==='SOURCE_STAGING_FAILED')
+      return 'SOURCE_STAGING_FAILED';
+     return 'UNVERIFIED';
+    });
+    if(issueNumber===null)return;
+   }
+   const issue=JSON.parse(await handoffGhRead(['issue','view',String(issueNumber),'--repo',repo,
      '--json','number,title,state,author,labels,body']));
    let body;
    try{body=JSON.parse(issue.body??'');}
@@ -724,10 +766,10 @@ export async function main(){
      const unknown={...receipt,status:'STATE_UNKNOWN',
        code:'HANDOFF_INTERRUPTED_RECONCILE',at:new Date().toISOString()};
      write(receiptFile,unknown);
-     postHandoffReceipt(issueNumber,unknown);
+     await postHandoffReceipt(issueNumber,unknown);
      return;
     }
-    if(receipt.status&&receipt.code)postHandoffReceipt(issueNumber,receipt);
+    if(receipt.status&&receipt.code)await postHandoffReceipt(issueNumber,receipt);
     return;
    }
    const initial={schema:'ZGMINI_WATCHDOG_HANDOFF_RECEIPT_V1',
@@ -742,7 +784,7 @@ export async function main(){
     const failed={...initial,status:'BLOCKED',phase:'SOURCE_STAGING_FAILED',
       code:safeCode(e?.code??e?.message),at:new Date().toISOString()};
     write(receiptFile,failed);
-    postHandoffReceipt(issueNumber,failed);
+    await postHandoffReceipt(issueNumber,failed);
     return;
    }
    write(receiptFile,{...initial,phase:'OPERATOR_INVOCATION'});
@@ -775,7 +817,7 @@ export async function main(){
    });
    const receipt={...initial,...result,at:new Date().toISOString()};
    write(receiptFile,receipt);
-   postHandoffReceipt(issueNumber,receipt);
+   await postHandoffReceipt(issueNumber,receipt);
   }catch(error){
    const c=safeCode(error?.code??error?.message);
    write(path.join(home,'HANDOFF_STATUS.json'),{at:new Date().toISOString(),
