@@ -1,0 +1,127 @@
+// Only the changed postcheck-recovery behavior is included in existing focused CI.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {createHash} from 'node:crypto';
+import {fileURLToPath} from 'node:url';
+import {classifyMaintenancePostcheckLink as classify,summarizeMaintenancePublicPostcheckLedger as publicLedger,readExistingPublicPostcheckReport as existingReport} from '../tools/maintenance-contract.mjs';
+import {applyApprovedUpdate} from '../tools/maintenance-apply.mjs';
+const id='pc-update-11111111-1111-4111-8111-111111111111';
+const source='a'.repeat(40);
+const created='2026-11-25T01:00:00Z';
+const issue=()=>({number:42,title:`PC Update ${id} postcheck`,
+ user:{login:'ansqhd5774-Choi'},created_at:created,
+ labels:[{name:'pc-job'}],
+ body:JSON.stringify({schema:'ZGMINI_PC_JOB_V1',
+  requestId:id+'-postcheck',chatId:'chat-test',operation:'core-status',
+  sourceRepository:'ansqhd5774-Choi/zgmini',sourceBranch:'main',sourceSha:source})});
+const run=(overrides={})=>({id:777,event:'issues',name:'ZGMINI PC Job',
+ display_title:`PC Update ${id} postcheck`,created_at:'2026-11-25T01:00:02Z',
+ status:'completed',conclusion:'success',...overrides});
+const job=(overrides={})=>({id:888,run_id:777,name:'approved-pc-job',
+ status:'completed',conclusion:'success',steps:[
+  {name:'Execute fixed host allowlist entry',conclusion:'success'},
+  {name:'Upload sanitized TXT JSON and issue result',conclusion:'success'}],
+ ...overrides});
+const obs=(overrides={})=>({requestId:id,issueNumber:42,operation:'core-status',
+ sourceBranch:'main',sourceSha:source,issue:issue(),runs:[run()],jobs:[job()],...overrides});
+const result=(arg)=>classify(obs(arg));
+
+
+const previous='c'.repeat(40),target='b'.repeat(40);
+const request={requestId:'pc-update-simulation-0001',installedSha:previous,targetSha:target};
+function fixture(overrides={}) {
+  const events=[],records=new Map();let installed=previous,paused=false,oldRunning=true;
+  const port={
+    fingerprint:x=>JSON.stringify(x),
+    read:async id=>records.get(id),
+    persist:async x=>{records.set(x.requestId,structuredClone(x));events.push('ledger:'+x.phase);},
+    inspect:async()=>({installedSha:installed,insideRunnerTree:false,githubActions:false}),
+    validate:async()=>events.push('validate'),stage:async()=>events.push('stage'),
+    pauseIntake:async()=>{paused=true;events.push('pause');},
+    waitForDrain:async()=>events.push('drain'),backup:async()=>events.push('backup'),
+    stopOwnSupervisor:async()=>{oldRunning=false;events.push('stop');},
+    switchVersion:async()=>{installed=target;events.push('switch');},
+    reconnect:async()=>events.push('reconnect'),
+    resumeIntake:async()=>{paused=false;events.push('resume');},
+    reconcileBacklog:async()=>events.push('replay-missed-issues'),
+    postcheck:async()=>({status:'PASS',actualExecutionSha:target,
+      protectedStateUnchanged:true,runnerSetVerified:true,postSourceVerified:true}),
+    verifyPrevious:async()=>installed===previous&&oldRunning,
+    verifyRestoredPrevious:async sha=>installed===sha&&oldRunning,
+    verifyBackup:async()=>true,
+    restore:async()=>{installed=previous;events.push('restore');},
+    reconnectPrevious:async()=>{oldRunning=true;events.push('reconnectPrevious');},
+    inspectAfterUncertain:async()=>({actualControllerSha:installed,workflowState:paused?'disabled_manually':'active'}),
+    ...overrides
+  };
+  return {port,events,records,get installed(){return installed;},get paused(){return paused;}};
+}
+
+
+test('missing comment can read only the existing authenticated Public A result JSON',()=>{
+ const liveIssue=issue();liveIssue.user.id=327938088;
+ const rr=run({run_attempt:1,path:'.github/workflows/pc-job.yml',head_branch:'main',
+  repository:{id:1442936296},head_repository:{id:1442936296},
+  actor:{id:327938088,login:'ansqhd5774-Choi'}});
+ const jj=job({name:'public-approved-a',runner_name:'zgmini-pc-03',steps:[
+  {name:'Verify pinned installed Public A Controller before all host actions',status:'completed',conclusion:'success'},
+  {name:'Execute fixed host allowlist entry',status:'completed',conclusion:'success'},
+  {name:'Upload sanitized TXT JSON and issue result',status:'completed',conclusion:'failure'}]});
+ const input=obs({issue:liveIssue,runs:[rr],jobs:[jj]});
+ const report={schema:'ZGMINI_PC_RESULT_V1',jobId:'run-777-1-seat-3',
+  requestId:id+'-postcheck',operation:'core-status',seat:3,status:'PASS',
+  code:'PUBLIC_RESULT_CODE_REDACTED',actualExecutionSha:'b'.repeat(40),
+  reportTransfer:{status:'SUMMARY_ONLY',code:'PUBLIC_REPOSITORY_REDACTED'}};
+ const rel='results/777-1-seat-3.json';
+ const asFile=(value)=>{const b=Buffer.from(JSON.stringify(value));
+  return {type:'file',path:rel,encoding:'base64',size:b.length,content:b.toString('base64'),
+   sha:createHash('sha1').update('blob '+b.length+'\0').update(b).digest('hex')};};
+ const calls=[];
+ const readContent=p=>{calls.push(p);return asFile(report);};
+ const candidate=existingReport(input,{readContent});
+ assert.deepEqual(candidate,{report,runId:777,jobId:888});assert.deepEqual(calls,[rel]);
+ // The local verifier remains necessary, even for a valid immutable JSON.
+ assert.equal(publicLedger({publicReport:candidate.report}).postSourceVerified,false);
+ for(const mutate of [
+  x=>x.issue.user.id=123,x=>x.issue.pull_request={},
+  x=>x.runs[0].actor.id=123,x=>x.runs[0].repository.id=123,
+  x=>x.runs[0].run_attempt=2,x=>x.runs[0].path='.github/workflows/other.yml',
+  x=>x.runs.push({...rr,id:999}),x=>x.jobs[0].runner_name='external',
+  x=>x.jobs[0].steps[0].conclusion='failure',x=>x.jobs[0].steps[1].conclusion='failure',
+  x=>x.jobs[0].status='in_progress'
+ ]){
+  const changed=structuredClone(input);mutate(changed);
+  assert.equal(existingReport(changed,{readContent}),null);
+ }
+ assert.deepEqual(calls,[rel]);
+ for(const changed of [{...asFile(report),sha:'0'.repeat(40)},
+  {...asFile(report),path:'results/unrelated.json'},asFile({...report,jobId:'run-777-1-seat-2'}),
+  asFile({...report,status:'FAIL'})]){
+  assert.equal(existingReport(input,{readContent:()=>changed}),null);
+ }
+ assert.equal(existingReport(input,{readContent:()=>{throw Error('missing');}}),null);
+});
+test('bounded existing postcheck reads do not fail immediately on a comment outage or issue a second request',()=>{
+ const src=fs.readFileSync(fileURLToPath(new URL('../tools/update.mjs',import.meta.url)),'utf8');
+ const start=src.indexOf('for(let n=0;n<100;n++){',src.indexOf('postcheck:async()=>{'));
+ const end=src.indexOf('  verifyBackup:async()=>{',start),block=src.slice(start,end);
+ assert.match(block,/catch\{commentReadFailed=true;\}/);
+ assert.match(block,/readExistingPublicPostcheckReport\(/);
+ assert.match(block,/if\(publicSafeReceipt&&!publicLocalAttested\)continue/);
+ assert.match(block,/await wait\(3000\)/);
+ assert.doesNotMatch(block,/github\('issues','POST'|workflow_dispatch/);
+});
+
+test('ambiguous network timeout does not kill a possibly running postcheck',async()=>{
+ const f=fixture({postcheck:async()=>{throw Object.assign(Error('unknown'),{code:'POSTCHECK_OUTCOME_UNKNOWN'});}});
+ const r=await applyApprovedUpdate(request,f.port);
+ assert.equal(r.status,'RECOVERY_REQUIRED');assert.ok(!f.events.includes('restore'));
+ assert.equal(r.next,'RECONCILE_POSTCHECK_AND_ACTUAL_INSTALL_BEFORE_ANY_RETRY');
+ assert.equal(r.installationState,'UNVERIFIED');
+ assert.equal(r.postcheckState,'OUTCOME_UNKNOWN');
+ assert.equal(r.reportDeliveryState,'UNVERIFIED');
+ assert.equal(r.installationRetryAllowed,false);
+ assert.equal(r.reconciliationScope,'EXISTING_REQUEST_READ_ONLY');
+});
+

@@ -7,7 +7,6 @@ import {classifyMaintenancePostcheckLink as classify,
  selectMaintenancePostcheckRun as select,
  summarizeMaintenancePostcheckLocalPointer as localPointer,
  summarizeMaintenancePublicPostcheckLedger as publicLedger,
- readExistingPublicPostcheckReport as existingReport,
  validateConfirmedPostcheckFailure as confirmedFailure,
  classifyMaintenancePostcheckWorkflowRegistration as registration} from '../tools/maintenance-contract.mjs';
 
@@ -371,58 +370,4 @@ test('an exact receipt-bound run resolves multiple deliveries without selecting 
  assert.equal(select(runs,{verifiedRunId:4}),null);
  assert.equal(select([...runs,{id:3}],{verifiedRunId:3}),null);
  assert.equal(select(runs,{verifiedRunId:'3'}),null);
-});
-
-test('missing comment can read only the existing authenticated Public A result JSON',()=>{
- const liveIssue=issue();liveIssue.user.id=327938088;
- const rr=run({run_attempt:1,path:'.github/workflows/pc-job.yml',head_branch:'main',
-  repository:{id:1442936296},head_repository:{id:1442936296},
-  actor:{id:327938088,login:'ansqhd5774-Choi'}});
- const jj=job({name:'public-approved-a',runner_name:'zgmini-pc-03',steps:[
-  {name:'Verify pinned installed Public A Controller before all host actions',status:'completed',conclusion:'success'},
-  {name:'Execute fixed host allowlist entry',status:'completed',conclusion:'success'},
-  {name:'Upload sanitized TXT JSON and issue result',status:'completed',conclusion:'failure'}]});
- const input=obs({issue:liveIssue,runs:[rr],jobs:[jj]});
- const report={schema:'ZGMINI_PC_RESULT_V1',jobId:'run-777-1-seat-3',
-  requestId:id+'-postcheck',operation:'core-status',seat:3,status:'PASS',
-  code:'PUBLIC_RESULT_CODE_REDACTED',actualExecutionSha:'b'.repeat(40),
-  reportTransfer:{status:'SUMMARY_ONLY',code:'PUBLIC_REPOSITORY_REDACTED'}};
- const rel='results/777-1-seat-3.json';
- const asFile=(value)=>{const b=Buffer.from(JSON.stringify(value));
-  return {type:'file',path:rel,encoding:'base64',size:b.length,content:b.toString('base64'),
-   sha:createHash('sha1').update('blob '+b.length+'\0').update(b).digest('hex')};};
- const calls=[];
- const readContent=p=>{calls.push(p);return asFile(report);};
- const candidate=existingReport(input,{readContent});
- assert.deepEqual(candidate,{report,runId:777,jobId:888});assert.deepEqual(calls,[rel]);
- // The local verifier remains necessary, even for a valid immutable JSON.
- assert.equal(publicLedger({publicReport:candidate.report}).postSourceVerified,false);
- for(const mutate of [
-  x=>x.issue.user.id=123,x=>x.issue.pull_request={},
-  x=>x.runs[0].actor.id=123,x=>x.runs[0].repository.id=123,
-  x=>x.runs[0].run_attempt=2,x=>x.runs[0].path='.github/workflows/other.yml',
-  x=>x.runs.push({...rr,id:999}),x=>x.jobs[0].runner_name='external',
-  x=>x.jobs[0].steps[0].conclusion='failure',x=>x.jobs[0].steps[1].conclusion='failure',
-  x=>x.jobs[0].status='in_progress'
- ]){
-  const changed=structuredClone(input);mutate(changed);
-  assert.equal(existingReport(changed,{readContent}),null);
- }
- assert.deepEqual(calls,[rel]);
- for(const changed of [{...asFile(report),sha:'0'.repeat(40)},
-  {...asFile(report),path:'results/unrelated.json'},asFile({...report,jobId:'run-777-1-seat-2'}),
-  asFile({...report,status:'FAIL'})]){
-  assert.equal(existingReport(input,{readContent:()=>changed}),null);
- }
- assert.equal(existingReport(input,{readContent:()=>{throw Error('missing');}}),null);
-});
-test('bounded existing postcheck reads do not fail immediately on a comment outage or issue a second request',()=>{
- const src=fs.readFileSync(fileURLToPath(new URL('../tools/update.mjs',import.meta.url)),'utf8');
- const start=src.indexOf('for(let n=0;n<100;n++){',src.indexOf('postcheck:async()=>{'));
- const end=src.indexOf('  verifyBackup:async()=>{',start),block=src.slice(start,end);
- assert.match(block,/catch\{commentReadFailed=true;\}/);
- assert.match(block,/readExistingPublicPostcheckReport\(/);
- assert.match(block,/if\(publicSafeReceipt&&!publicLocalAttested\)continue/);
- assert.match(block,/await wait\(3000\)/);
- assert.doesNotMatch(block,/github\('issues','POST'|workflow_dispatch/);
 });

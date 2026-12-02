@@ -496,11 +496,6 @@ test('ambiguous network timeout does not kill a possibly running postcheck',asyn
  const r=await applyApprovedUpdate(request,f.port);
  assert.equal(r.status,'RECOVERY_REQUIRED');assert.ok(!f.events.includes('restore'));
  assert.equal(r.next,'RECONCILE_POSTCHECK_AND_ACTUAL_INSTALL_BEFORE_ANY_RETRY');
- assert.equal(r.installationState,'UNVERIFIED');
- assert.equal(r.postcheckState,'OUTCOME_UNKNOWN');
- assert.equal(r.reportDeliveryState,'UNVERIFIED');
- assert.equal(r.installationRetryAllowed,false);
- assert.equal(r.reconciliationScope,'EXISTING_REQUEST_READ_ONLY');
 });
 test('an uncertain backlog replay is not retried and never stops active requeued jobs',async()=>{
  const f=fixture({reconcileBacklog:async()=>{throw Object.assign(Error('outcome unknown'),{code:'BACKLOG_REPLAY_OUTCOME_UNKNOWN'});}});
