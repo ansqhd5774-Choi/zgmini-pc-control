@@ -52,20 +52,20 @@ export async function resolveHandoffScope({event,checkoutHead,compare,independen
   }catch{return FULL;}
 }
 
-// Coverage drift disables the optional optimization; it never fails a PR.
-export function hasIndependentCoverage(intake,windows){
-  return typeof intake==='string'&&typeof windows==='string'&&
-    /^  pull_request:\s*$/m.test(intake)&&
-    /name: Run maintenance preflight regression\s*\n\s*run: node --test tests\/maintenance-preflight-readonly\.test\.mjs\s*$/m.test(intake)&&
-    /^  pull_request:\s*\n\s*paths:\s*$/m.test(windows)&&
-    /- 'tests\/maintenance-preflight-readonly\.test\.mjs'/.test(windows)&&
-    /name: Run maintenance preflight source regression on Windows\s*\n\s*run: node --test tests\/maintenance-preflight-readonly\.test\.mjs\s*$/m.test(windows);
+// Reviewed companion revisions are optional optimization evidence only.
+// A changed/missing workflow disables the skip; it cannot reject a PR.
+export function hasIndependentCoverage(intakeBlob,windowsBlob){
+  return intakeBlob==='46e0b03f39892306e68d7ad046f9859ae997acb2'&&
+    windowsBlob==='db0c2955376eb1e9710c93d9dde1b0a319a48b51';
 }
 function readIndependentCoverage(){
   try{
+    const blob=path=>execFileSync('git',['rev-parse','HEAD:'+path],{
+      encoding:'utf8',timeout:1000,windowsHide:true
+    }).trim();
     return hasIndependentCoverage(
-      readFileSync(new URL('../.github/workflows/intake-focused-regression.yml',import.meta.url),'utf8'),
-      readFileSync(new URL('../.github/workflows/maintenance-preflight-windows-source.yml',import.meta.url),'utf8')
+      blob('.github/workflows/intake-focused-regression.yml'),
+      blob('.github/workflows/maintenance-preflight-windows-source.yml')
     );
   }catch{return false;}
 }
