@@ -975,10 +975,21 @@ test('runtime scope isolates only proven independent PR findings and retains ful
  assert.deepEqual(scopedRuntimeFindings(inv,runtimeAuditScope(['.github/workflows/b.yml'])).needsReview,[b]);
  assert.deepEqual(scopedRuntimeFindings(inv,runtimeAuditScope(['.github/workflows/a.yml'])).blocked,[a]);
  assert.deepEqual(scopedRuntimeFindings(inv,runtimeAuditScope(['docs/CI_FAILURE_LEDGER_20261129.md'])).independent,[a,b]);
- for(const files of [[],['tools/workflow-action-runtime-inventory.mjs'],['.github/actions/shared/action.yml'],['package.json'],['docs/unknown.md'],['.github/workflows/a.yml','tools/shared.mjs']]){
+ for(const files of [[],['tools/workflow-action-runtime-inventory.mjs'],['tests/public-migration-job-inventory.test.mjs'],['tests/single-operating-pc.test.mjs'],['.github/actions/shared/action.yml'],['package.json'],['nested/action.yml'],['.github/workflows/nested/a.yml'],['../escape.mjs']]){
   assert.equal(runtimeAuditScope(files),null);
   assert.deepEqual(scopedRuntimeFindings(inv,runtimeAuditScope(files)).needsReview,[a,b]);
  }
+ for(const files of [['docs/unknown.md'],['tools/new-feature.mjs'],['tests/new-feature.test.mjs'],['controller/new-feature.mjs','docs/new-feature.md']]){
+  assert.deepEqual([...runtimeAuditScope(files)],[]);
+  assert.deepEqual(scopedRuntimeFindings(inv,runtimeAuditScope(files)).independent,[a,b]);
+ }
+ assert.deepEqual([...runtimeAuditScope(['.github/workflows/a.yml','tools/shared.mjs'])],['a.yml']);
+ const reusable={...inv,rows:[...inv.rows,
+  {file:'caller.yml',reference:'./.github/workflows/intermediate.yml'},
+  {file:'intermediate.yml',reference:'./.github/workflows/a.yml'},
+  {file:'a.yml',reference:'./.github/workflows/caller.yml'}]};
+ const scoped=scopedRuntimeFindings(reusable,runtimeAuditScope(['.github/workflows/caller.yml']));
+ assert.deepEqual(scoped.blocked,[a]);assert.deepEqual(scoped.independent,[b]);
  const base='a'.repeat(40),head='b'.repeat(40),merge='c'.repeat(40),repo={id:1442936296};
  const env={GITHUB_ACTIONS:'true',GITHUB_EVENT_NAME:'pull_request',GITHUB_WORKFLOW:'Intake focused regression',GITHUB_JOB:'regression',GITHUB_SHA:merge,GITHUB_EVENT_PATH:'event.json'};
  const event={repository:repo,pull_request:{base:{sha:base,ref:'main',repo},head:{sha:head,repo}}};
