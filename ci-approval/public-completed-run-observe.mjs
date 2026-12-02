@@ -3,6 +3,7 @@
 // This replaces the retired Controller Maintenance Source workflow identity.
 // It never grants approval, dispatches work, or accesses self-hosted runners.
 import fs from 'node:fs';
+import {setTimeout as sleep} from 'node:timers/promises';
 import {createHash} from 'node:crypto';
 import {pathToFileURL} from 'node:url';
 
@@ -93,10 +94,15 @@ function diagnoseIntakeJobRead(data,runId){
  if(pending)return {...diagnostic,reason:'REQUIRED_STEP_STATUS_INCOMPLETE',...pending};
  return {...diagnostic,reason:diagnostic.verifiedRequiredSteps===REQUIRED_STEPS.length?'MATCH':'REQUIRED_STEPS_INCOMPLETE'};
 }
-async function readIntakeJobs(getJobs,id,attempt){
+// Production waits only after independently verified partial evidence.
+// Keep the same two-read cap; a delay allows the completed-run metadata
+// replica to converge without adding any reads to the ordinary path.
+export const INTAKE_PARTIAL_RECHECK_MS=30000;
+async function readIntakeJobs(getJobs,id,attempt,waitForPartialJobs){
  let jobs=await getJobs(id,attempt),reads=1;
  const first=diagnoseIntakeJobRead(jobs,id);
  if(['INVENTORY_INCOMPLETE','REQUIRED_STEPS_INCOMPLETE','REQUIRED_STEP_STATUS_INCOMPLETE'].includes(first.reason)){
+  if(typeof waitForPartialJobs==='function')await waitForPartialJobs(INTAKE_PARTIAL_RECHECK_MS);
   jobs=await getJobs(id,attempt);reads=2;
  }
  return {jobs,diagnostic:{...diagnoseIntakeJobRead(jobs,id),reads}};
@@ -281,7 +287,7 @@ async function supersededMergedObservation({run,pullRequests,associated,getCompa
     regressionJobId:proof.regressionJobId,artifactId:proof.artifactId}};
  }catch{return null;}
 }
-export async function observePublicSourceCompletion({event,env,getRun,getPullRequests,getAssociatedPullRequests,getJobs,getWorkflow,getArtifacts,getCompare,getSuccessorRuns}={}){
+export async function observePublicSourceCompletion({event,env,getRun,getPullRequests,getAssociatedPullRequests,getJobs,getWorkflow,getArtifacts,getCompare,getSuccessorRuns,waitForPartialJobs}={}){
  if(env?.GITHUB_EVENT_NAME!=='workflow_run'||
     env.GITHUB_REPOSITORY!==REPO||env.GITHUB_REF!=='refs/heads/main'||
     env.RUNNER_ENVIRONMENT!=='github-hosted'||!isSha(env.GITHUB_SHA)||
@@ -322,7 +328,7 @@ export async function observePublicSourceCompletion({event,env,getRun,getPullReq
    return result('EVIDENCE_MISSING','PUBLIC_INTAKE_REGRESSION_PR_BINDING_UNVERIFIED',{...sourceIdentity,prBinding:diagnostic});
   }
   const [jobRead,headWorkflow,baseWorkflow,artifacts]=await Promise.all([
-   readIntakeJobs(getJobs,run.id,run.run_attempt),getWorkflow(INTAKE_PATH,binding.headSha),
+   readIntakeJobs(getJobs,run.id,run.run_attempt,waitForPartialJobs),getWorkflow(INTAKE_PATH,binding.headSha),
    getWorkflow(INTAKE_PATH,binding.baseSha),getArtifacts(run.id)
   ]);
   const observation=inspectPublicIntakeRegressionEvidence({run,pullRequests,jobs:jobRead.jobs,
@@ -355,6 +361,7 @@ export async function runPublicSourceCompletion(env=process.env){
   return JSON.parse(body);
  };
  return observePublicSourceCompletion({event,env,
+  waitForPartialJobs:ms=>sleep(ms),
   getRun:async id=>{
    if(!isId(id))throw Error('RUN_ID_DENIED');
    return fetchJson('actions/runs/'+id);
