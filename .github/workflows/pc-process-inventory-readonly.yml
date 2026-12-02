@@ -8,6 +8,37 @@ concurrency:
   group: pc-process-inventory-readonly-${{ github.event.issue.number }}
   cancel-in-progress: false
 jobs:
+  # Status-only hosted jobs do not authorize or gate the operating PC job.
+  acknowledge-request:
+    if: >-
+      github.repository == 'ansqhd5774-Choi/zgmini-pc-control' &&
+      github.event_name == 'issues' &&
+      github.event.issue.title == 'pc-process-inventory-readonly'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      issues: write
+    steps:
+      - name: Acknowledge receipt without PC execution authorization
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$ISSUE_NUMBER" =~ ^[1-9][0-9]*$ ]]
+          marker="<!-- zgmini-pc-process-status:${GITHUB_RUN_ID}:${GITHUB_RUN_ATTEMPT} -->"
+          endpoint="repos/$GITHUB_REPOSITORY/issues/$ISSUE_NUMBER/comments"
+          existing=$(gh api --paginate "$endpoint?per_page=100" --jq ".[] | select(.user.id == 41898282 and (.body | startswith(\"$marker\"))) | .id")
+          if [[ -n "$existing" ]]; then
+            [[ "$existing" =~ ^[1-9][0-9]*$ ]]
+            exit 0
+          fi
+          body=$(printf '%s\n%s' "$marker" 'RECEIVED — 요청 이벤트 수신. PC 실행 승인·시작·성공을 의미하지 않습니다.')
+          id=$(gh api --method POST "$endpoint" -f body="$body" --jq '.id')
+          [[ "$id" =~ ^[1-9][0-9]*$ ]]
+          actual=$(gh api "repos/$GITHUB_REPOSITORY/issues/comments/$id" --jq 'select(.user.id == 41898282) | .body')
+          [[ "$actual" == "$body" ]]
   operating-process-snapshot:
     permissions:
       contents: write
@@ -42,3 +73,43 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: '"E:\ZGmini\runtime\node.exe" tools/pc-process-inventory-readonly.mjs operating'
+  report-execution-status:
+    needs: [acknowledge-request, operating-process-snapshot]
+    if: >-
+      always() &&
+      github.repository == 'ansqhd5774-Choi/zgmini-pc-control' &&
+      github.event_name == 'issues' &&
+      github.event.issue.title == 'pc-process-inventory-readonly' &&
+      needs.operating-process-snapshot.result != 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      issues: write
+    steps:
+      - name: Report workflow outcome without claiming a PC result
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          RESULT: ${{ needs.operating-process-snapshot.result }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$ISSUE_NUMBER" =~ ^[1-9][0-9]*$ ]]
+          case "$RESULT" in
+            skipped|failure|cancelled) ;;
+            *) exit 1 ;;
+          esac
+          marker="<!-- zgmini-pc-process-status:${GITHUB_RUN_ID}:${GITHUB_RUN_ATTEMPT} -->"
+          endpoint="repos/$GITHUB_REPOSITORY/issues/$ISSUE_NUMBER/comments"
+          existing=$(gh api --paginate "$endpoint?per_page=100" --jq ".[] | select(.user.id == 41898282 and (.body | startswith(\"$marker\"))) | .id")
+          body=$(printf '%s\nWORKFLOW STATUS: %s. 실제 PC 결과·원인은 별도 영수증으로 확인해야 합니다.' "$marker" "$RESULT")
+          if [[ -n "$existing" ]]; then
+            [[ "$existing" =~ ^[1-9][0-9]*$ ]]
+            id=$(gh api --method PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$existing" -f body="$body" --jq '.id')
+            [[ "$id" == "$existing" ]]
+          else
+            id=$(gh api --method POST "$endpoint" -f body="$body" --jq '.id')
+          fi
+          [[ "$id" =~ ^[1-9][0-9]*$ ]]
+          actual=$(gh api "repos/$GITHUB_REPOSITORY/issues/comments/$id" --jq 'select(.user.id == 41898282) | .body')
+          [[ "$actual" == "$body" ]]
