@@ -272,3 +272,30 @@ test('audit integrates PC public review without writing',async()=>{
  assert.equal(out.operationalCompletionVerified,false);
  assert.equal(out.issues[0].closeAuthorized,false);
 });
+
+test('absent exact-head checks are not a failed or green CI result',()=>{
+ for(const draft of [false,true]){
+  assert.deepEqual(classifyPullRequest({...pr(),draft},{behind_by:0},[]),{action:'NONE',behind:0,reason:'CI_CHECKS_NOT_OBSERVED'});
+  assert.equal(classifyPullRequest({...pr(),draft},{behind_by:0},null).reason,'CI_CHECKS_UNVERIFIED');
+ }
+ assert.equal(classifyPullRequest(pr(),{behind_by:0},[{status:'completed',conclusion:'failure'}]).reason,'CHECKS_REQUIRE_ATTENTION');
+ assert.equal(classifyPullRequest(pr(),{behind_by:0},[{status:'in_progress'}]).reason,'CHECKS_RUNNING');
+});
+test('check observation failure or truncated results is advisory and never authorizes a write',async()=>{
+ for(const kind of ['empty','error','malformed','truncated']){
+  for(const behind of [0,2]){
+   const calls=[];const api=async(route,method='GET')=>{
+    calls.push(method);if(route==='pulls/12')return pr();
+    if(route.startsWith('compare/'))return {behind_by:behind};
+    if(kind==='error')throw Error('network');
+    if(kind==='malformed')return {};
+    if(kind==='truncated')return {total_count:101,check_runs:[]};
+    return {total_count:0,check_runs:[]};
+   };
+   if(kind==='empty'&&behind>0)continue;
+   const out=await maintainPullRequest(12,api);
+   assert.equal(out.reason,kind==='empty'?'CI_CHECKS_NOT_OBSERVED':'CI_CHECKS_UNVERIFIED');
+   assert.equal(out.action,'NONE');assert.ok(calls.every(m=>m==='GET'));
+  }
+ }
+});
