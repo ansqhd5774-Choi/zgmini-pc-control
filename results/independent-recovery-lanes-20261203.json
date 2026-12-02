@@ -1,0 +1,66 @@
+{
+  "observedAt": "2026-12-02T21:26:05.995Z",
+  "status": "PASS",
+  "scope": "DEVELOPMENT_OPERATION_RECOVERY_LANES",
+  "source": {
+    "featurePr": 5422,
+    "environmentFixPr": 5424,
+    "installedRecoverySource": "487e54e4e7119cabf311a0adca2c12d3fea94fec",
+    "recoveryToolSource": "2ae70207435dd45ed57a21478780f4e8f1bd9dea"
+  },
+  "bootstrap": {
+    "status": "PASS",
+    "code": "INDEPENDENT_RECOVERY_LANE_INSTALLED_AND_LISTENING",
+    "controllerChanged": false,
+    "receiverChanged": false,
+    "initialInstallLeaseReleased": false
+  },
+  "recovery": {
+    "issue": 5429,
+    "status": "RECOVERED_INSTALLED_STATE",
+    "code": "INSTALLED_RUNTIME_RECOVERED_HISTORIC_POSTCHECK_UNKNOWN",
+    "originalRequestId": "pc-update-53610000-9e6c-4d9f-a0cf-202612020001",
+    "installedSha": "2c667d7a4ea2770b481dc99e4e712f49f90f0fa0",
+    "leaseArchived": true,
+    "originalRequestRetried": false,
+    "historicalPostcheck": "OUTCOME_UNKNOWN",
+    "completedAt": "2026-12-02T21:13:01.398Z"
+  },
+  "readback": {
+    "installLeaseAbsent": true,
+    "ownerBytesPreserved": true,
+    "markerBytesPreserved": true,
+    "originalLedgerPreserved": true,
+    "receiverManifestPreserved": true,
+    "protectedStatePreserved": true
+  },
+  "runtime": {
+    "watchdogState": "HEALTHY",
+    "recoveryState": "LISTENING",
+    "controllerSha": "2c667d7a4ea2770b481dc99e4e712f49f90f0fa0",
+    "receiverSha": "5bffa8a43cd1cf94fce506521ca3288119f518a8"
+  },
+  "verification": {
+    "localTests": {
+      "passed": 162,
+      "failed": 0
+    },
+    "featureCi": {
+      "passed": 10,
+      "failed": 0
+    },
+    "environmentFixCi": {
+      "passed": 4,
+      "failed": 0
+    },
+    "diagnosticIssue": 5427,
+    "archiveReadbackIssue": 5431,
+    "independentAIssue": 5432,
+    "updateReceiptReadbackIssue": 5433,
+    "liveControllerOrReceiverStopPerformed": false
+  },
+  "limits": [
+    "Controller/Receiver stop and interruption scenarios were fixtures, not induced operating-PC outages.",
+    "Same-version update request reuses the completed B record and does not perform another installation."
+  ]
+}

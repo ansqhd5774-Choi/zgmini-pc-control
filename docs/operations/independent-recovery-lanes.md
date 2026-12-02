@@ -86,3 +86,29 @@ Watchdog의 과거 Controller/Receiver 전체 manifest 핀을 새 버전의 영�
 fixture의 Controller/Receiver 종료·기존 잠금·CAS 불일치·중복·중단·전송 실패를 검사한다.
 운영 검증을 위해 정상 PC를 고장 내지 않는다. 실제 설치/원장/영수증과 fixture 결과를 구분한다.
 운영 반영 및 실제 복구 결과는 이 문서의 소스 병합과 별도로 기록한다.
+
+## 실제 운영 적용·성공 사례 — 2026-12-03
+
+구현 [PR #5422](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/5422),
+실행 환경 보정 [PR #5424](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/5424)을 Main에 반영했다.
+현재 설치된 독립 복구 소스는 `487e54e4e7119cabf311a0adca2c12d3fea94fec`다.
+[운영 증거 JSON](../../results/independent-recovery-lanes-20261203.json)을 우선 재사용한다.
+
+| 검증 | 실제 결과 |
+| --- | --- |
+| 별도 B bootstrap | PASS / INDEPENDENT_RECOVERY_LANE_INSTALLED_AND_LISTENING. 기존 설치 잠금과 Receiver를 유지한 채 복구 프로세스 추가 |
+| [#5427 독립 조회](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5427) | PASS / RECOVERY_LANE_READONLY_VERIFIED. Watchdog PAUSED·설치 잠금 존재 상태에서도 결과 자동 회신 |
+| [#5429 실제 복구](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5429) | PASS / INSTALLED_RUNTIME_RECOVERED_HISTORIC_POSTCHECK_UNKNOWN. #5363 잠금 전체 보관, 원본 B 재실행 없음 |
+| [#5431 보관 증거 재조회](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5431) | PASS / RECOVERY_LANE_EXISTING_ARCHIVE_RECONCILED. 복구 효과를 다시 실행하지 않음 |
+| [#5432 기존 독립 A](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5432) | PASS / INDEPENDENT_WATCHDOG. 상세 코드는 기존 공개 정책에 따라 RESULT_REDACTED |
+| [#5433 자체 갱신 요청](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5433) | PASS / RECOVERY_LANE_UPDATE_ARCHIVE_VERIFIED. 같은 버전의 설치 완료 기록을 재사용, 재설치 없음 |
+
+모든 요청은 기존 GitHub 연결 도구의 Issue 생성으로 제출했고 PC 실행과 최종 댓글을 회수했다.
+일반 ChatGPT가 Windows 운영자 세션에 직접 접속할 필요는 없다. 등록된 명세·계약 범위에 한정한다.
+기존 Receiver는 `5bffa8a4…`, Controller는 `2c667d7a…`를 그대로 유지했다.
+최종 Watchdog HEALTHY, 복구 수신 LISTENING, 기존 운영 Runner 6/6 online을 확인했다.
+
+검사: 관련 로컬 162 PASS, 기능 PR 정확 HEAD CI 10 PASS, 환경 보정 PR CI 4 PASS.
+Controller/Receiver 종료·중단·전송 실패는 fixture 검사이며 정상 PC를 고장 내서 검증하지 않았다.
+같은 버전 재조회가 새로운 버전의 실제 재설치를 검증한 것은 아니다. 최초 B 설치와 #5363 실제 복구 증거를 구분한다.
+원본 #5363 ledger와 역사 사후검사 UNKNOWN은 그대로다. 현재 설치 잠금 해제 사실과 혼동하지 않는다.

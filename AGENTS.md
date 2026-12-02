@@ -1,5 +1,7 @@
 ## 개발·운영·복구 장애 범위 분리 — 2026-12-03
 
+**실PC 적용 완료:** [공통 실행 계약과 성공 사례](docs/operations/independent-recovery-lanes.md#실제-운영-적용성공-사례--2026-12-03), [증거 JSON](results/independent-recovery-lanes-20261203.json)을 우선 재사용한다. #5427 설치 잠금 중 독립 조회, #5429 #5363 실제 복구, #5431 보관 재조회, #5432 기존 독립 A, #5433 같은 버전 갱신 기록 재사용이 PASS했다. Source 병합만으로 완료 처리한 기록이 아니다. 과거 #5363의 Windows 수동 실행 인계와 구버전 Receiver 제약을 현재 필수조건으로 복원하지 않는다.
+
 개발/CI는 운영 설치 잠금과 독립 진행한다. Controller/Receiver가 구버전·종료·복구 보류여도 독립 복구 요청 수신과 진단을 전체 차단하지 않는다. Watchdog의 별도 복구 프로세스, 기존 V2 명세·CAS·단회 효과 키, 복구 경로 자체의 고정 갱신, 결과 영수증 회수는 [독립 복구 경로](docs/operations/independent-recovery-lanes.md)를 따른다. 일반 ChatGPT는 해당 등록 Issue 경로를 사용하며 Windows 직접 접속을 필수조건으로 만들지 않는다. 소스 Main 반영과 실제 설치/복구 영수증은 구분하고, 원본 ledger·과거 UNKNOWN을 임의 성공으로 바꾸거나 요청을 반복하지 않는다. 실제 활성 소유자·CAS 불일치는 해당 자원의 효과만 중단한다.
 
 ## GitHub 기능 부재와 자동 대체 경로 — 2026-12-03
