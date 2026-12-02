@@ -1,0 +1,33 @@
+{
+  "schema": "ZGMINI_MAINTENANCE_HANDOFF_V2",
+  "transition": "SEVEN_TO_SEVEN",
+  "installedSha": "5bffa8a43cd1cf94fce506521ca3288119f518a8",
+  "targetSha": "e3b25d1bbbdbac57fc977a8011e2939544fb4a07",
+  "approved": true,
+  "scope": "COOPERATIVE_OR_STOPPED_RECEIVER_IN_PLACE",
+  "approvalBasis": "Owner-directed #5248 and #5197 coordinated seven-to-seven maintenance handoff. Reuse #5355 actual installed source and #5392 verified merged source. Four changed runtime files; retain existing installed policy, backup and rollback. Source specification only; actual shared controller-install lease recovery and fresh installed-byte checks remain required by existing transaction. No #5259 replay or additional authority.",
+  "publisherApprovalRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/5392",
+  "files": {
+    "tools/maintenance-contract.mjs": "c21610b7a4f9594a94b92cdc7b4eecfac1a14624a6f8a0a140b70323c9c85d00",
+    "tools/maintenance-apply.mjs": "fb9a0576d4c318b8dfa1c48a5b820d751e74715fd89078fe6ec2098fdb4a4f3e",
+    "tools/maintenance-agent.mjs": "c684f20c31ddbb9917a3c51d0e6ba8c232cdf24a9c84311765ab03d5472037fb",
+    "tools/maintenance-lock.mjs": "e6b92ac5f7374c4f89bf1130995f9e69ea4dca8f5905b1b0cfeb7982919a725f",
+    "tools/update.mjs": "57d78e5c52ed08fc2d4e85328e56fb1a163b2a64afa4f519deedeb98c9e43c78",
+    "tools/maintenance-ancestry.vbs": "c560d72c2657b5206ae3bfbaa9b0d381141ef7c4d435b2e4a56b5d8238306cb3",
+    "tools/source-bundle-register.mjs": "af31ab1f6a159aa1d8467d2585eb16750e8a1a293f9ecfb90b85c388d8640d70",
+    "tools/bootstrap-maintenance.mjs": "6b8eba1982b74a344138fa856066e9eba2bad9fc8f6dcfedcc3ef56d788ff1ac",
+    "tools/handoff-maintenance.mjs": "cf2b1933e0ea3ace91d0ec4295348ac4f848ce8905977401efdc16d0946bf8eb"
+  },
+  "runtimeChangedFiles": [
+    "tools/maintenance-contract.mjs",
+    "tools/maintenance-apply.mjs",
+    "tools/maintenance-agent.mjs",
+    "tools/update.mjs"
+  ],
+  "checks": {
+    "source": "Exact #5392 HEAD a0ce8804 CI 7/7 PASS; Main e3b25d1 tree equals tested tree; nine target blobs verified by prior exact SHA256 computation for four changes and immutable identical blobs for five unchanged files.",
+    "operatingHandoff": "NOT_YET_RUN"
+  },
+  "backup": "BYTE_VERIFIED_MAINTENANCE_FILES_MANIFEST_AND_STARTUP",
+  "rollback": "RESTORE_ONLY_AFTER_RECEIVER_PROVEN_STOPPED"
+}
