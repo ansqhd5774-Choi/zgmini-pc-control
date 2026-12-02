@@ -772,8 +772,7 @@ export function createMaintenanceAgent({
   leaseRoot=FIXED_LEASE_ROOT,leaseAttempts=120,leaseWaitMs=500,
   updateScript=path.join(path.dirname(fileURLToPath(import.meta.url)),"update.mjs"),
   verifyInstalledSource=()=>{},verifyRecoverySource=verifyInstalledRecoveryLocalSource,
-  inspectOriginalRecovery=async fixed=>(await import('./maintenance-recovery.mjs')).main([
-   'inspect-installed','--request-id',fixed.originalId,'--source-sha',fixed.sourceSha]),
+  inspectOriginalRecovery=null,
   installedShaFromStatus=result=>result?.actualControllerSha,
   ghTimeoutMs=20_000,updateTimeoutMs=0,
   now=()=>new Date().toISOString(),
@@ -1306,7 +1305,15 @@ export function createMaintenanceAgent({
       if(verifyRecoverySource(fixed,approval)!==true)
         throw coded('INSTALLED_RECOVERY_LOCAL_SOURCE_UNAVAILABLE');
       if(fixed.generic){
-        const checked=await inspectOriginalRecovery(fixed);
+        // The installed Receiver contains seven files, not maintenance-recovery
+        // or its controller dependencies. Use the SAME source-verified fixed
+        // checkout and out-of-band child route as the existing archive effect.
+        const checked=inspectOriginalRecovery?
+          await inspectOriginalRecovery(fixed):
+          parseJsonOutput(await exec(nodeBinary,[
+            'E:/ZGmini/projects/zgmini-pc-control/tools/maintenance-recovery.mjs',
+            'inspect-installed','--request-id',fixed.originalId,'--source-sha',fixed.sourceSha
+          ],updateTimeoutMs,safeUpdaterEnv()),'INSTALLED_RECOVERY_INSPECTION_INVALID');
         if(checked?.status!=='ORIGINAL_LINEAGE_VERIFIED_READONLY'||
            checked?.requestId!==fixed.originalId||
            checked?.targetControllerSha!==fixed.controllerSha||
@@ -1885,7 +1892,7 @@ export function createMaintenanceAgent({
           if(independentReceiverDispatch()!==true)continue;
           independentWorker??=createMaintenanceAgent({stateDir:root,repo,title,label,allowedActors,
             independentExecution:true,execFileImpl,ghBinary,nodeBinary,leaseRoot,leaseAttempts,leaseWaitMs,
-            updateScript,verifyInstalledSource,verifyRecoverySource,installedShaFromStatus,
+            updateScript,verifyInstalledSource,verifyRecoverySource,inspectOriginalRecovery,installedShaFromStatus,
             ghTimeoutMs,updateTimeoutMs,now});
           const independentResult=await independentWorker.processIssue(issue);
           results.push({...independentResult,executionRoute:'INDEPENDENT_MAINTENANCE_RECEIVER'});
