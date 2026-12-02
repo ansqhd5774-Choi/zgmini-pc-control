@@ -282,10 +282,10 @@ test('open history and current pending are counted separately without false comp
     /INCIDENT_INVENTORY_OUT_OF_SCOPE/);
 });
 
-test('board GitHub workflow is pooled, origin-guarded, read-only, and has a bounded schedule',()=>{
+test('board GitHub workflow is hosted, origin-guarded, read-only, and has a bounded schedule',()=>{
   const p=new URL('../.github/workflows/agent-handoff-queue-board.yml',import.meta.url);
   const flow=readFileSync(p,'utf8');
-  assert.match(flow,/runs-on: \[self-hosted, Windows, X64, zgmini-pc-control\]/);
+  assert.match(flow,/runs-on: ubuntu-24\.04/);assert.doesNotMatch(flow,/runs-on:.*self-hosted|shell: cmd/);
   assert.match(flow,/issues: read/);
   assert.match(flow,/workflow_dispatch:/);
   assert.match(flow,/schedule:\s*\n\s*- cron: '8,23,38,53 \* \* \* \*'/);

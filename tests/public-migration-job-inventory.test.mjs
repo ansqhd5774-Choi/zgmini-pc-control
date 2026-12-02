@@ -18,7 +18,6 @@ test('self-hosted Jobs without Private predicates retain explicit Owner or depen
   assert.deepEqual(
     unguarded.map(row => `${row.file}#${row.job}`).sort(),
     [
-      'agent-handoff-candidate-selector.yml#authenticated-readonly-board-after-selection',
       'single-operating-pc-readonly.yml#verify-operating-seat'
     ].sort()
   );
