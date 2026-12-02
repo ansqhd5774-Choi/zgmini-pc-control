@@ -7,6 +7,7 @@ import {MAX_HANDOFF_INVENTORY_ISSUES,preparePcFailureHandoff,preparePcSharedReso
   reconcileHandoffInventory, verifyPcFailureResultPair} from './pc-result-to-incident.mjs';
 import {persistResourceWait,createResourceWaitInventory} from './resource-wait-ledger.mjs';
 import {routeVerifiedBotIssue} from './bot-direct-route.mjs';
+import {isPcJobRunName} from './contract.mjs';
 
 const REPO = 'ansqhd5774-Choi/zgmini-pc-control';
 const OWNER = 'ansqhd5774-Choi';
@@ -20,15 +21,6 @@ const MAX_BYTES = 65536;
 function stop(code) { throw new Error(`PC_HANDOFF_PRODUCER_${code}`); }
 const issueNumber = number => Number.isSafeInteger(number) && number > 0;
 
-// GitHub may expose the configured per-issue run-name rather than the
-// workflow's static name. This display value is never an Issue selector;
-// authenticated Run/attempt/seat receipts below remain the origin proof.
-function isPcJobRunName(name) {
-  if (name === 'ZGMINI PC Job') return true;
-  if (typeof name !== 'string') return false;
-  const match = /^ZGMINI PC Job issue #([1-9][0-9]{0,15})$/.exec(name);
-  return Boolean(match && match[0] === name && issueNumber(Number(match[1])));
-}
 
 export function assertCompletedPcJobEvent(event) {
   const run = event?.workflow_run;
