@@ -26,7 +26,7 @@ validateControllerConfigTransition,controllerAdmissionForPurpose,
  verifiedRunningPostcheckFailure,classifyMaintenancePostcheckLink,
  selectMaintenancePostcheckRun,classifyMaintenancePostcheckWorkflowRegistration,
  summarizeMaintenancePostcheckLocalPointer,
- summarizeMaintenancePublicPostcheckLedger,
+ summarizeMaintenancePublicPostcheckLedger,readExistingPublicPostcheckReport,
  R6_HOST_CANDIDATE_SHA256,validateR54BIssueEnvelope,
  validateR54BManifestRequest,R54_B_ISSUE_TITLE,R54_B_OPERATION,
  R54_B_SOURCE_FILES,SOURCE_BUNDLE_OPERATION,SOURCE_BUNDLE_ISSUE_TITLE,
@@ -1709,15 +1709,32 @@ export function makePorts(packageData,issueNumber,{recoveryOperator=false,public
     return {liveIssue,runs,selected,jobs};
    };
    for(let n=0;n<100;n++){
-    let comments;
+    let comments=[],commentReadFailed=false;
     try{comments=readAllMaintenancePages(page=>github(`issues/${postIssueNumber}/comments?per_page=100&page=${page}`));}
-    catch{throw Object.assign(Error('POSTCHECK_OUTCOME_UNKNOWN'),{code:'POSTCHECK_OUTCOME_UNKNOWN'});}
+    catch{commentReadFailed=true;}
+    const reports=[];
     for(const comment of comments){
      if(comment.user?.login!=='github-actions[bot]')continue;
      const match=comment.body?.match(/```json\s*([\s\S]*?)```/);
      if(!match)continue;
      let result;try{result=JSON.parse(match[1]);}catch{continue;}
      if(result.requestId!==issue.requestId+'-postcheck')continue;
+     reports.push({result,source:'BOT_COMMENT'});
+    }
+    // Use the same bounded observation loop when comment GET fails or the
+    // existing upload has not posted a comment. No new Issue or Run is made.
+    if(reports.length===0&&(commentReadFailed&&n===0||n%5===0)){
+     try{
+      const {liveIssue,runs,jobs}=lookupPostcheckRunAndJobs();
+      const existing=readExistingPublicPostcheckReport({
+       requestId:issue.requestId,issueNumber:postIssueNumber,
+       operation:manifest.postOperation,sourceBranch:manifest.postSourceBranch,
+       sourceSha:manifest.postSourceSha,issue:liveIssue,runs,jobs
+      },{readContent:rel=>github('contents/'+rel+'?ref=main')});
+      if(existing)reports.push({result:existing.report,source:'EXISTING_RESULT_JSON'});
+     }catch{/* Continue bounded reads of the original request. */}
+    }
+    for(const {result,source:receiptSource} of reports){
      if(result.status==='PASS')await waitForReconnect(readOwner().owner.pid,manifest.targetSha,'RUNNER_RECONNECT_OUTCOME_UNKNOWN');
      // The A-grade diagnostic reports execution provenance, not the B-grade
      // maintainer's Core/Korea/Iran protection attestation. Verify that here.
@@ -1791,7 +1808,10 @@ export function makePorts(packageData,issueNumber,{recoveryOperator=false,public
       ...(current.postcheckLink??{}),
       schema:'ZGMINI_MAINTENANCE_POSTCHECK_LINK_V1',
       requestId:issue.requestId,issueNumber:postIssueNumber,
-      state:'RESULT_REPORTED',code:'POSTCHECK_BOT_RESULT_OBSERVED',
+      ...(receiptSource==='EXISTING_RESULT_JSON'?
+       {state:'RESULT_REPORTED',code:'POSTCHECK_EXISTING_RESULT_JSON_OBSERVED'}:
+       {state:'RESULT_REPORTED',code:'POSTCHECK_BOT_RESULT_OBSERVED'}),
+      receiptSource,
       runId:reportedRunJobLinked?reportedRunId:(current.postcheckLink?.runId??null),
       jobId:reportedRunJobLinked?reportedJobId:(current.postcheckLink?.jobId??null),
       reportedRunJobLinked,

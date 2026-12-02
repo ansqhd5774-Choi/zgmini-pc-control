@@ -168,7 +168,13 @@ export async function applyApprovedUpdate(request, port) {
         ?'RECONCILE_WORKFLOW_BACKLOG_AND_INSTALLED_SHA_NO_AUTOMATIC_ROLLBACK'
         :'RECONCILE_POSTCHECK_AND_ACTUAL_INSTALL_BEFORE_ANY_RETRY';
       await record('RECOVERY_REQUIRED',{status:'RECOVERY_REQUIRED',code:reason,firstFail,
-        actualInstalledSha:null,intakePaused:paused,next:nextAction,...details('RECOVERY_REQUIRED',nextAction)});
+        actualInstalledSha:null,intakePaused:paused,next:nextAction,
+        ...(ledger.phase==='POSTCHECK_PENDING'?{
+          installationState:'UNVERIFIED',postcheckState:'OUTCOME_UNKNOWN',
+          reportDeliveryState:'UNVERIFIED',installationRetryAllowed:false,
+          reconciliationScope:'EXISTING_REQUEST_READ_ONLY'
+        }:{}),
+        ...details('RECOVERY_REQUIRED',nextAction)});
       return {...ledger};
     }
     // If code was only staged, the installed controller is untouched.
