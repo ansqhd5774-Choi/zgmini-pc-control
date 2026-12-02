@@ -1,0 +1,39 @@
+# Workflow 수명주기 개선 완료 원장 — 2026-12-03 KST
+
+- 원본: [#5389](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5389) CLOSED.
+- 담당: `codex/workflow-lifecycle-manager-20261128`.
+- 최종 확인 Main: `7f34ab9fb0115b5359cec35967829c816fda7880`.
+- 판정: 승인된 필수 개선 범위 종료. 병합 8/8 재확인. 운영 전체 실증 100%라는 의미는 아니다.
+- 이 원장은 완료 증거를 보존하며 새 실행·승인·검증 Gate를 만들지 않는다.
+
+## 병합 완료 증거
+
+| PR | Main 병합 SHA | 개선 | 기존 실제 CI 증거 |
+|---|---|---|---|
+| [#5403](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/5403) | `35d7018e5f6e4fc5448049b3a39fbdf3aeec2ff6` | CI 관측 실패와 명시적 Owner sync 분리 | 4/4 |
+| [#5405](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/5405) | `595d022b60dc43db0b19e4bf78533f8c107a1eac` | Intake Action runtime 오류 영향 범위 분리 | 4/4 |
+| [#5409](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/5409) | `99f22f1dd432d37eeb98d03256c87bbdaaf37c33` | 중복 PowerShell 시작 제거 | 기존 CI 증거 계승 |
+| [#5413](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/5413) | `b9f4b758cd2a14622d5b902f59c8d46e712817f6` | 독립 Handoff fixture 동시성 2 | 5/5; Run 46956137335 |
+| [#5417](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/5417) | `7712a99274538c15c43d662b895ff61428a8b8a2` | Handoff 독립 후속 시험 지속, Intake 실패 접수 | 6/6; Runs 46958305136, 46958305092 |
+| [#5420](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/5420) | `bd06115ac7bc44a00ea6e9c4bfdece6a618759ee` | Intake 독립 후속 4개 suite 지속, 성공 증거 계약 유지 | 6/6; Runs 46963766195, 46963766104, 46963766130, 46963766095, 46963766256, 46963766085 |
+| [#5421](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/5421) | `5b7028e9b6ee029058873405b3c2335ec765bc2f` | 현재 Intake 검증 identity 재사용, 선택적 Git 조회 지연 | 5/5; Runs 46965183192, 46965182668, 46965182679, 46965182836, 46965182633 |
+| [#5425](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/5425) | `cbe9f2ff881d86d4d68894569d0f29305c28c64b` | 일반 경로의 Action 참조 감사 분리, 재사용 workflow 의존성 순회 | 4/4; Runs 46970501843, 46970501719, 46970501807, 46970502312 |
+
+## 실제 검증과 효과
+- #5413 Run 46956137335: 702개 시험 통과. 비교 측정 16.987초 → 11.095초(단일 비교, 약 34.7% 감소; 전체 운영 성능 보장 아님).
+- #5420: Intake 1,339개 시험 중 1,334 PASS, 5 SKIP, 0 FAIL. 독립 suite 후속 실행 조건 회귀시험 성공. 성공 artifact는 모든 필수 시험 성공 시만 발행.
+- #5421: 일반 변경의 선택적 companion Git 조회 2회 → 0회(코드 경로 기준); 독립 fixture에만 필요한 조회 유지. 현재 reviewed identity 단일 참조; 역사적 observer 증거 보존.
+- #5425: 정확한 PR diff 기반의 literal Action 참조 감사 범위 개선. 일반 파일 등록 불필요, local reusable workflow 참조 순회, 관련 contract/불확실 diff는 전체 감사 유지. 모든 CI 자동 범위화가 아님.
+- 실제 관측 기존 증거: Observer Run 46959369643, Job 143742680654, source Run 46959277044, artifact 15648421413, OBSERVED_ONLY, operationalWrites=0.
+- 기존 실패 접수 사례: #4918, Run 46498883868, Attempt 1, Job 142131110284. 신규 Intake 실패 구독의 자연 발생 실패 전달과 선행 suite 실제 실패 후 후속 suite 실행은 미실증. 인위적 운영 장애를 만들지 않는다.
+
+## 제외 및 유지 범위
+- #5390: 사용자 지시에 따른 미병합 종료. 기존 Board seat-06 routing 유지. 정확 HEAD CI 미관측을 PASS로 바꾸지 않음. [종료 근거](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/5390#issuecomment-7358151914).
+- 구형 Controller 10개 SHA 고정 분기: 현재 설치 호환성 미확인 및 신규 공통 검증기의 API 의존성으로 기존 정상 경로 보존. 제거·설치·재기동 없음. 기존 등록 검증기는 유지. 폐기 확정 증거와 실제 병목이 생길 때만 재검토.
+- 성공 완료 이벤트 skip은 Runner 점유가 아니며 별도 중복 증거가 없어 추가 변경하지 않음.
+- 기존 승인, 인증, CAS, Claim, 무결성, 공유 쓰기 보호 유지. 신규 예약·유료 서비스·운영 변경·전역 Gate 없음.
+
+## 종료 및 재개
+- #5389의 [종료 판정](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5389#issuecomment-7358575090)과 [최종 #5425 병합 증거](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5389#issuecomment-7358799581)를 함께 계승한다.
+- 승인된 필수 소스 개선 완료. 제외/미실증 항목은 별도 운영 장애 발생 시 해당 범위만 처리. 기존 성공 CI 재실행, #5390 재개, 구형 분기 임의 폐기 금지.
+- 이 문서 커밋은 담당 브랜치 원장 기록이며 Main 코드 병합이나 운영 PC 설치를 의미하지 않는다.
