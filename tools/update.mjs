@@ -26,7 +26,7 @@ validateControllerConfigTransition,controllerAdmissionForPurpose,
  verifiedRunningPostcheckFailure,classifyMaintenancePostcheckLink,
  selectMaintenancePostcheckRun,matchesMaintenancePostcheckRunTitle,classifyMaintenancePostcheckWorkflowRegistration,
  summarizeMaintenancePostcheckLocalPointer,
- summarizeMaintenancePublicPostcheckLedger,readExistingPublicPostcheckReport,
+ summarizeMaintenancePublicPostcheckLedger,verifyMaintenanceOriginalPostcheck,readExistingPublicPostcheckReport,
  R6_HOST_CANDIDATE_SHA256,validateR54BIssueEnvelope,
  validateR54BManifestRequest,R54_B_ISSUE_TITLE,R54_B_OPERATION,
  R54_B_SOURCE_FILES,SOURCE_BUNDLE_OPERATION,SOURCE_BUNDLE_ISSUE_TITLE,
@@ -1745,7 +1745,26 @@ export function makePorts(packageData,issueNumber,{recoveryOperator=false,public
      return observation;
     };
     const reports=[];
-    for(const comment of comments){
+    // Read only the original durable ledger, never a reused delivery or an
+    // arbitrary path. An independent GitHub job attestation is still required.
+    try{
+     const originalPath=path.join(controlRoot,'ledger',issue.requestId+'-postcheck.json');
+     const stat=fs.lstatSync(originalPath);
+     need(stat.isFile()&&!stat.isSymbolicLink()&&stat.nlink===1&&
+      stat.size>0&&stat.size<=131072,'POSTCHECK_LOCAL_LEDGER_UNSAFE');
+     const original=json(originalPath);
+     const {liveIssue,selected,jobs}=lookupPostcheckRunAndJobs(original.report);
+     const proof=verifyMaintenanceOriginalPostcheck({ledger:original,issue:liveIssue,
+      run:selected,jobs,requestId:issue.requestId,issueNumber:postIssueNumber,
+      operation:manifest.postOperation,sourceBranch:manifest.postSourceBranch,
+      sourceSha:manifest.postSourceSha,controllerSha:manifest.targetSha});
+     if(proof.status==='LOCAL_RESULT_MATCHED'){
+      reports.push({result:{status:'PASS',code:'PUBLIC_RESULT_CODE_REDACTED',
+       actualExecutionSha:proof.actualExecutionSha},
+       source:'LOCAL_ORIGINAL_LEDGER',localProof:proof});
+     }
+    }catch{/* Fall back to the existing bounded receipt observation. */}
+    for(const comment of reports.length===0?comments:[]){
      if(comment.user?.login!=='github-actions[bot]')continue;
      const match=comment.body?.match(/```json\s*([\s\S]*?)```/);
      if(!match)continue;
@@ -1766,13 +1785,14 @@ export function makePorts(packageData,issueNumber,{recoveryOperator=false,public
       if(existing)reports.push({result:existing.report,source:'EXISTING_RESULT_JSON'});
      }catch{/* Continue bounded reads of the original request. */}
     }
-    for(const {result,source:receiptSource} of reports){
+    for(const {result,source:receiptSource,localProof} of reports){
      let postSourceVerified=result.requestedSourceSha===manifest.postSourceSha&&
        result.sourceRepository==='ansqhd5774-Choi/zgmini'&&
        result.sourceBranch===manifest.postSourceBranch&&
        result.controlSourceSha===manifest.targetSha;
      const publicSafeReceipt=result.code==='PUBLIC_RESULT_CODE_REDACTED';
-     let publicLocalAttested=false;
+     let publicLocalAttested=localProof?.status==='LOCAL_RESULT_MATCHED';
+     if(publicLocalAttested)postSourceVerified=true;
      // The bot-reported payload is a different event from verified execution.
      // Preserve the observed status/source comparison without retroactive PASS,
      // and retain any already correlated Run/Job identity.
@@ -1780,7 +1800,10 @@ export function makePorts(packageData,issueNumber,{recoveryOperator=false,public
      // exact report jobId, attempt, PC seat and source before recording IDs.
      // GET failures never invalidate an otherwise verified postcheck.
      let reportedRunJobLinked=false,reportedRunId=null,reportedJobId=null;
-     try{
+     if(publicLocalAttested){
+      reportedRunJobLinked=true;
+      reportedRunId=localProof.runId;reportedJobId=localProof.jobId;
+     }else try{
       const {liveIssue,runs,selected,jobs}=receiptSource==='EXISTING_RESULT_JSON'?
        readObservation():lookupPostcheckRunAndJobs(result);
       const linked=classifyMaintenancePostcheckLink({
@@ -1841,7 +1864,9 @@ export function makePorts(packageData,issueNumber,{recoveryOperator=false,public
       ...(current.postcheckLink??{}),
       schema:'ZGMINI_MAINTENANCE_POSTCHECK_LINK_V1',
       requestId:issue.requestId,issueNumber:postIssueNumber,
-      ...(receiptSource==='EXISTING_RESULT_JSON'?
+      ...(receiptSource==='LOCAL_ORIGINAL_LEDGER'?
+       {state:'RESULT_REPORTED',code:'POSTCHECK_ORIGINAL_LEDGER_OBSERVED'}:
+       receiptSource==='EXISTING_RESULT_JSON'?
        {state:'RESULT_REPORTED',code:'POSTCHECK_EXISTING_RESULT_JSON_OBSERVED'}:
        {state:'RESULT_REPORTED',code:'POSTCHECK_BOT_RESULT_OBSERVED'}),
       receiptSource,
