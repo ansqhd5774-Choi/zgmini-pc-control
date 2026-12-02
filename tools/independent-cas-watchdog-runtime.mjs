@@ -398,6 +398,9 @@ export async function pollIndependentController({installed,run=execFileSync,plat
   if(!Array.isArray(pages)||pages.length>10||!pages.every(Array.isArray))
    return {status:'BLOCKED',code:'GITHUB_ISSUE_INVENTORY_INCOMPLETE'};
   const receipts=getReceiptDirectory?getReceiptDirectory():trustedReceiptDirectory(installed.independentCasPolicy,{run});
+  const isolatedIssues=[];
+  const isolate=(status,code,issueNumber)=>isolatedIssues.push({status,code,issueNumber});
+  const withIsolated=result=>isolatedIssues.length?{...result,isolatedIssues}:result;
   for(const summary of pages.flat().sort((a,b)=>a.number-b.number)){
    if(summary.pull_request||!Number.isSafeInteger(summary.number))continue;
    const issue=ghJson(['repos/'+REPO+'/issues/'+summary.number],run);
@@ -410,12 +413,26 @@ export async function pollIndependentController({installed,run=execFileSync,plat
    const file=path.join(receipts,'independent-job-'+issue.number+'.json');
    const bodyDigest=createHash('sha256').update(issue.body??'').digest('hex');
    let resume=false;
-   if(fs.existsSync(file)){
-    const st=fs.lstatSync(file);
-    if(!st.isFile()||st.isSymbolicLink()||st.nlink!==1||st.size>16384)throw Error('RECEIPT_PATH_UNTRUSTED');
-    const old=JSON.parse(fs.readFileSync(file));
-    if(old.schema!=='ZGMINI_INDEPENDENT_JOB_RECEIPT_V1'||old.issueNumber!==issue.number||old.grade!==grade)throw Error('RECEIPT_BINDING_UNVERIFIED');
-    if(old.bodyDigest!==bodyDigest)return {status:'BLOCKED',code:'REQUEST_CHANGED_AFTER_CLAIM',issueNumber:issue.number};
+   // Only known per-file defects are isolated; shared I/O and claim/write errors
+   // still reach the outer fail-closed handler. Never repair or replay an old receipt.
+   let st;
+   try{st=fs.lstatSync(file);}catch(error){if(error?.code!=='ENOENT')throw error;fs.statSync(receipts);}
+   if(st){
+    if(!st.isFile()||st.isSymbolicLink()||st.nlink!==1||st.size>16384){
+     isolate('UNKNOWN','RECEIPT_PATH_UNTRUSTED',issue.number);continue;
+    }
+    const bytes=fs.readFileSync(file);
+    let old;
+    try{old=JSON.parse(bytes);}catch(error){
+     if(!(error instanceof SyntaxError))throw error;
+     isolate('UNKNOWN','RECEIPT_JSON_INVALID',issue.number);continue;
+    }
+    if(!old||old.schema!=='ZGMINI_INDEPENDENT_JOB_RECEIPT_V1'||old.issueNumber!==issue.number||old.grade!==grade){
+     isolate('UNKNOWN','RECEIPT_BINDING_UNVERIFIED',issue.number);continue;
+    }
+    if(old.bodyDigest!==bodyDigest){
+     isolate('BLOCKED','REQUEST_CHANGED_AFTER_CLAIM',issue.number);continue;
+    }
     resume=old.status==='QUEUED'&&old.resumeAllowed===true;
     if(!resume&&(!old.reportPublished||(!old.diagnosticPublished&&PUBLIC_RESULT_CODES.has(old.code))||(PUBLIC_OPERATING_AUDIT_CODES.has(old.code)&&old.publishedAuditCode!==old.code))&&publishIndependentJobReceipt(old,run)){
      const tmp=file+'.publish.tmp';fs.writeFileSync(tmp,JSON.stringify({...old,reportPublished:true,diagnosticPublished:true,...(PUBLIC_OPERATING_AUDIT_CODES.has(old.code)?{publishedAuditCode:old.code}:{})})+'\n',{flag:'wx',mode:0o600});fs.renameSync(tmp,file);
@@ -493,8 +510,8 @@ export async function pollIndependentController({installed,run=execFileSync,plat
     const published={...terminal,reportPublished:true,diagnosticPublished:true,...(PUBLIC_OPERATING_AUDIT_CODES.has(terminal.code)?{publishedAuditCode:terminal.code}:{})},tmp=file+'.published.tmp';
     fs.writeFileSync(tmp,JSON.stringify(published)+'\n',{flag:'wx',mode:0o600});fs.renameSync(tmp,file);
    }
-   return {...terminal};
+   return withIsolated({...terminal});
   }
-  return {status:'IDLE',code:'NO_NEW_INDEPENDENT_REQUEST'};
+  return isolatedIssues.length?withIsolated(isolatedIssues[0]):{status:'IDLE',code:'NO_NEW_INDEPENDENT_REQUEST'};
  }catch{return {status:'UNKNOWN',code:'INDEPENDENT_CONTROLLER_POLL_FAILED'};}
 }
