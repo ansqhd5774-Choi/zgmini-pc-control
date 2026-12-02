@@ -2564,3 +2564,47 @@ test('enabled independent B dispatch runs inside the existing Receiver and prese
  const out=await f.agent.pollOnce();assert.ok(out.some(x=>x.status==='SUCCEEDED'&&x.executionRoute==='INDEPENDENT_MAINTENANCE_RECEIVER'));assert.equal(f.stats.applies,1);
  await f.agent.pollOnce();assert.equal(f.stats.applies,1);
 });
+
+test('dedicated Watchdog refresh preparation binds REST identity and immutable Main blob without execution',async()=>{
+ const {prepareWatchdogRefreshRequest:prepare}=await import('../tools/maintenance-agent.mjs');
+ const requestId='12345678-1234-4123-8123-123456789abc',sourceSha='a'.repeat(40),
+  mainSha='b'.repeat(40),runnerName='zgmini-pc-04',title='pc-watchdog-current-refresh';
+ const bytes=Buffer.from(JSON.stringify({schema:'ZGMINI_INDEPENDENT_CAS_INSTALL_V1',
+  mode:'REFRESH_19_TO_19_CAS',scope:'OPERATOR_WATCHDOG_ABC_WITH_ONE_GUARDIAN_ROTATION',
+  requestId,sourceSha,expectedRunnerName:runnerName}));
+ const body=JSON.stringify({schema:'ZGMINI_INDEPENDENT_CAS_REMOTE_REFRESH_V1',
+  operation:'current-bundle-refresh',requestId,sourceSha,runnerName,manifestSha256:digest(bytes)});
+ const labels=[{name:'pc-maintenance'},{name:'pc-independent'}];
+ const issue={number:87,title,state:'OPEN',body,author:{login:ACTOR},labels};
+ const actual={number:87,title,state:'open',body,user:{id:327938088,login:ACTOR},labels};
+ const manifestPath='approvals/independent-cas-activations/'+requestId+'.json';
+ const file={type:'file',path:manifestPath,encoding:'base64',content:bytes.toString('base64'),
+  sha:crypto.createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex')};
+ const main={name:'main',commit:{sha:mainSha}};
+ const calls=[];
+ const getJson=async route=>{
+  calls.push(route);
+  if(route==='issues/87')return actual;
+  if(route==='branches/main')return main;
+  assert.equal(route,'contents/'+manifestPath+'?ref='+mainSha);
+  return file;
+ };
+ const prepared=await prepare(issue,{getJson});
+ assert.deepEqual(calls,['issues/87','branches/main','contents/'+manifestPath+'?ref='+mainSha]);
+ assert.equal(prepared.mainSha,mainSha);
+ assert.deepEqual(prepared.manifestBytes,bytes);
+ assert.equal(prepared.admitted.installerRequest.requestId,requestId);
+ assert.equal(prepared.executionAuthorized,false);
+ for(const [object,key,value] of [
+  [actual,'user',{id:1,login:ACTOR}],[actual,'body',body+' '],[actual,'state','closed'],
+  [actual,'labels',[labels[0]]],[main,'name','other'],[file,'path','unexpected'],
+  [file,'sha','0'.repeat(40)],[file,'content',Buffer.from('changed').toString('base64')]
+ ]){
+  const before=object[key];object[key]=value;
+  await assert.rejects(()=>prepare(issue,{getJson}),/WATCHDOG_REFRESH_REST_BINDING_INVALID/);
+  object[key]=before;
+ }
+ calls.length=0;
+ await assert.rejects(()=>prepare({...issue,labels:[labels[0]]},{getJson}),/WATCHDOG_REFRESH_REST_BINDING_INVALID/);
+ assert.deepEqual(calls,[]);
+});

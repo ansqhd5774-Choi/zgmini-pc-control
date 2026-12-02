@@ -16,7 +16,8 @@ import {parseExecutionSourceReference,validateMaintenanceRequest,validateUpdateR
   SOURCE_BUNDLE_OPERATION,SOURCE_BUNDLE_ISSUE_TITLE,
   validateSourceBundleIssueEnvelope,validateSourceBundleBApproval,
   S6_ONCE_ISSUE_TITLE,S6_ONCE_OPERATION,
-  validateS6OnceIssueEnvelope,validateS6OnceBManifest} from "./maintenance-contract.mjs";
+  validateS6OnceIssueEnvelope,validateS6OnceBManifest,
+  WATCHDOG_REFRESH_ISSUE_TITLE,validateWatchdogRefreshRequest} from "./maintenance-contract.mjs";
 import {acquireMaintenanceLock} from "./maintenance-lock.mjs";
 
 const CONTROL_REPOSITORY="ansqhd5774-Choi/zgmini-pc-control";
@@ -344,6 +345,40 @@ function issueIsTrusted(issue,{allowedActors,title,label}){
     &&typeof actor==="string"&&!actor.toLowerCase().endsWith("[bot]")
     &&allowedActors.some(name=>name.toLowerCase()===actor.toLowerCase())
     &&Array.isArray(labels)&&labels.some(item=>item?.name===label);
+}
+
+// Source-only preparation for the dedicated independent refresh route.
+ // The caller must still verify installed Receiver origin, source checkout and
+ // the full installer contract before the existing one-shot execution.
+export async function prepareWatchdogRefreshRequest(issue,{getJson}={}){
+ const deny=()=>{throw coded('WATCHDOG_REFRESH_REST_BINDING_INVALID');};
+ if(typeof getJson!=='function'||issue?.title!==WATCHDOG_REFRESH_ISSUE_TITLE||
+    issue.state!=='OPEN'||!Number.isSafeInteger(issue.number)||issue.number<1||
+    issue.author?.login!=='ansqhd5774-Choi'||typeof issue.body!=='string'||
+    Buffer.byteLength(issue.body)>2048||!Array.isArray(issue.labels)||
+    !['pc-maintenance','pc-independent'].every(n=>issue.labels.some(x=>x?.name===n)))deny();
+ const actual=await getJson('issues/'+issue.number);
+ if(actual?.number!==issue.number||actual.title!==issue.title||actual.body!==issue.body||
+    actual.state!=='open'||actual.pull_request!=null||actual.user?.id!==327938088||
+    actual.user.login!=='ansqhd5774-Choi'||!Array.isArray(actual.labels)||
+    !['pc-maintenance','pc-independent'].every(n=>actual.labels.some(x=>x?.name===n)))deny();
+ let request;try{request=JSON.parse(actual.body);}catch{deny();}
+ if(!/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(request?.requestId??''))deny();
+ // Pin main once; never accept an Issue-supplied path or a moving ref for bytes.
+ const main=await getJson('branches/main'),mainSha=main?.commit?.sha;
+ if(main?.name!=='main'||!isSha(mainSha))deny();
+ const manifestPath='approvals/independent-cas-activations/'+request.requestId+'.json';
+ const file=await getJson('contents/'+manifestPath+'?ref='+mainSha);
+ if(file?.type!=='file'||file.path!==manifestPath||file.encoding!=='base64'||
+    typeof file.content!=='string'||file.content.length>262144||!isSha(file.sha))deny();
+ const encoded=file.content.replace(/\s/g,'');
+ if(!/^[A-Za-z0-9+/]*={0,2}$/.test(encoded))deny();
+ const bytes=Buffer.from(encoded,'base64');
+ if(bytes.length<1||bytes.length>131072||bytes.toString('base64')!==encoded||
+    crypto.createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex')!==file.sha)deny();
+ const admitted=validateWatchdogRefreshRequest(actual,bytes);
+ return Object.freeze({admitted,mainSha,manifestBytes:bytes,
+  manifestBlobSha:file.sha,issueNumber:actual.number,executionAuthorized:false});
 }
 
 function commentMarker(id,revision=0){return `<!-- zgmini-pc-maintenance-result:${id}${revision?':continuation-1':''} -->`;}
