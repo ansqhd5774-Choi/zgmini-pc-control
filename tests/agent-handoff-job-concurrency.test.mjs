@@ -355,6 +355,7 @@ test('PR evidence scope only skips proven report or independent fixture edits',a
  const intakeBlob='46e0b03f39892306e68d7ad046f9859ae997acb2';
  const windowsBlob='db0c2955376eb1e9710c93d9dde1b0a319a48b51';
  assert.equal(hasIndependentCoverage(intakeBlob,windowsBlob),true);
+ assert.equal(hasIndependentCoverage('551fb71716c985489b9d2e78c6e3680ba8b4dd70',windowsBlob),true);
  assert.equal(hasIndependentCoverage('c'.repeat(40),windowsBlob),false);
  assert.equal(hasIndependentCoverage(intakeBlob,null),false);
  assert.equal(handoffScope({...proof,files:[independent]},base,head),'FULL_EXISTING');

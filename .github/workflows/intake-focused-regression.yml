@@ -10,22 +10,28 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        id: checkout
         with:
           fetch-depth: 0 # Validate old approvals against their own revision, never mutable Main.
           persist-credentials: false
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        id: node
         with:
           node-version: '22'
           package-manager-cache: false
       - name: Verify single operating PC routing and retired physical-host paths
         run: node --test tests/single-operating-pc.test.mjs
       - name: Run focused source regression
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.node.outcome == 'success' }}
         run: node --test tests/ci-failure-issue.test.mjs tests/ci-approval-completed-run-intake.test.mjs tests/source-ci-contract.test.mjs tests/ci-approval-public-completed-run-observe.test.mjs tests/ci-controller-b-activation-readonly.test.mjs tests/ci-controller-b-public-workflow-pin-handoff.test.mjs
       - name: Run existing Controller approval evidence regression
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.node.outcome == 'success' }}
         run: node --test --test-concurrency=1 tests/ci-public-owner-submission-scope.test.mjs tests/maintenance-request.test.mjs tests/ci-approval-github-ci-evidence.test.mjs tests/ci-approval-approval-source-integrity.test.mjs tests/ci-approval-pinned-manifest-scope.test.mjs tests/ci-approval-controller-candidate-review.test.mjs
       - name: Run maintenance preflight regression
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.node.outcome == 'success' }}
         run: node --test tests/maintenance-preflight-readonly.test.mjs
       - name: Run independent CAS install, upgrade and Controller B observer regression
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.node.outcome == 'success' }}
         run: node --test tests/independent-cas-install.test.mjs tests/independent-controller-b-observation.test.mjs
       - name: Create regression evidence summary
         if: success()
