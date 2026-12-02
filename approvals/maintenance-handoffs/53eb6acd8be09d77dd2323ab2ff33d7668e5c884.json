@@ -1,0 +1,30 @@
+{
+  "schema": "ZGMINI_MAINTENANCE_HANDOFF_V2",
+  "transition": "SEVEN_TO_SEVEN",
+  "installedSha": "5bffa8a43cd1cf94fce506521ca3288119f518a8",
+  "targetSha": "53eb6acd8be09d77dd2323ab2ff33d7668e5c884",
+  "approved": true,
+  "scope": "COOPERATIVE_OR_STOPPED_RECEIVER_IN_PLACE",
+  "approvalBasis": "Owner-directed #5197 Alpaca-only operation retirement. Exact existing seven-file maintenance transition; no other runtime file change, no CI policy rotation, no new approval gate. Coordinate existing #5363 claim and #5248 before execution.",
+  "publisherApprovalRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/5360",
+  "files": {
+    "tools/maintenance-contract.mjs": "d621fc1f126d774b33687e20c38b5d618fbe95ff340587b2870b0c6e9a4006de",
+    "tools/maintenance-apply.mjs": "cf0d9c82fa25c343c0d540b6c432c3e6d090c9924474851c22c277867d841096",
+    "tools/maintenance-agent.mjs": "4127ac8e35e2682f4f1ca421489efdee99aff21e86135b96dff4bed4e58eba75",
+    "tools/maintenance-lock.mjs": "e6b92ac5f7374c4f89bf1130995f9e69ea4dca8f5905b1b0cfeb7982919a725f",
+    "tools/update.mjs": "be9537a4b45a21c37e2b62876179f8fbe0f909fb285afc800f2d428b7546ee50",
+    "tools/maintenance-ancestry.vbs": "c560d72c2657b5206ae3bfbaa9b0d381141ef7c4d435b2e4a56b5d8238306cb3",
+    "tools/source-bundle-register.mjs": "af31ab1f6a159aa1d8467d2585eb16750e8a1a293f9ecfb90b85c388d8640d70",
+    "tools/bootstrap-maintenance.mjs": "6b8eba1982b74a344138fa856066e9eba2bad9fc8f6dcfedcc3ef56d788ff1ac",
+    "tools/handoff-maintenance.mjs": "cf2b1933e0ea3ace91d0ec4295348ac4f848ce8905977401efdc16d0946bf8eb"
+  },
+  "runtimeChangedFiles": [
+    "tools/maintenance-contract.mjs"
+  ],
+  "checks": {
+    "source": "Exact #5360 HEAD CI 5/5 PASS; source merge 53eb6acd8be09d77dd2323ab2ff33d7668e5c884; all nine source blobs compared to installed source; one changed runtime file; old source digest independently matched published handoff.",
+    "operatingHandoff": "NOT_YET_RUN"
+  },
+  "backup": "BYTE_VERIFIED_MAINTENANCE_FILES_MANIFEST_AND_STARTUP",
+  "rollback": "RESTORE_ONLY_AFTER_RECEIVER_PROVEN_STOPPED"
+}
