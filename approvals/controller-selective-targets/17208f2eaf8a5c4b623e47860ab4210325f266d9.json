@@ -1,0 +1,17 @@
+{
+  "schema": "ZGMINI_CONTROLLER_SELECTIVE_PIN_V1",
+  "installedSha": "2c667d7a4ea2770b481dc99e4e712f49f90f0fa0",
+  "targetSha": "17208f2eaf8a5c4b623e47860ab4210325f266d9",
+  "sourceMainSha": "2b9bd363fa5afe64ad54510a2597f286fbb38748",
+  "targetBranch": "codex/5197-alpaca-admission-overlay-2c667d7-20261203",
+  "customPaths": [
+    "config/operations.json"
+  ],
+  "allowFiles": [
+    {
+      "path": "config/operations.json",
+      "sha256": "82474655489e2e98e886384dc3c89770da784c283a259afcd76ca51a89985709"
+    }
+  ],
+  "approvalRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/commit/2b9bd363fa5afe64ad54510a2597f286fbb38748"
+}
