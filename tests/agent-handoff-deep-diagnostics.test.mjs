@@ -144,13 +144,13 @@ test('invalid bot selector evidence does not post',async()=>{
   const output=await processDeepQueue(io,now);
   assert.equal(output.unverified,1);assert.equal(output.posted,0);assert.deepEqual(posts,[]);
 });
-test('workflow stays owner/schedule gated on isolated Windows without write to code',()=>{
+test('workflow stays owner/schedule gated on hosted Ubuntu without write to code',()=>{
   const workflow=readFileSync(new URL('../.github/workflows/agent-handoff-deep-diagnostics.yml',import.meta.url),'utf8');
   assert.match(workflow,/cron: '11,26,41,56 \* \* \* \*'/);
   assert.match(workflow,/contents: read/);
   assert.match(workflow,/actions: read/);
   assert.match(workflow,/issues: write/);
-  assert.match(workflow,/zgmini-pc-control/);
+  assert.match(workflow,/runs-on: ubuntu-24\.04/);assert.doesNotMatch(workflow,/runs-on:.*self-hosted|shell: cmd/);
   assert.match(workflow,/ZGMINI_AGENT_HANDOFF_ENABLED/);
   assert.match(workflow,/deep-diagnostics-runner.mjs/);
   assert.doesNotMatch(workflow,/^  workflow_run:/m);assert.match(workflow,/issues:/);assert.doesNotMatch(workflow,/^  push:/m);

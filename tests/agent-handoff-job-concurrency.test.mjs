@@ -33,7 +33,8 @@ for(const {file,job,group,cron} of workflows){
     assert.doesNotMatch(yaml,/^concurrency:\s*$/m,
       'workflow-level queue would include events whose jobs are skipped');
     assert.equal((yaml.match(/^      queue: max$/gm)||[]).length,1);
-    assert.match(yaml,/runs-on: \[self-hosted, Windows, X64, zgmini-pc-control\]/);
+    if(file==='agent-handoff-queue-board.yml')assert.match(yaml,/runs-on: \[self-hosted, Windows, X64, zgmini-pc-control\]/);
+    else {assert.match(yaml,/runs-on: ubuntu-24\.04/);assert.doesNotMatch(yaml,/runs-on:.*self-hosted|shell: cmd/);}
     assert.match(yaml,/ZGMINI_AGENT_HANDOFF_ENABLED/);
     assert.ok(yaml.includes("- cron: '"+cron+" * * * *'"),'existing schedule unchanged');
     assert.doesNotMatch(yaml,/cancel-in-progress: true|runs-on: ubuntu-latest/);
@@ -62,7 +63,8 @@ test('Proactive, Deep Diagnostics and Queue Board use independent groups',()=>{
 test('single-PC pooled metadata retains existing triggers and permissions',()=>{
   for(const {file} of workflows){
     const yaml=read(file);
-    assert.match(yaml,/runs-on: \[self-hosted, Windows, X64, zgmini-pc-control\]/);
+    if(file==='agent-handoff-queue-board.yml')assert.match(yaml,/runs-on: \[self-hosted, Windows, X64, zgmini-pc-control\]/);
+    else {assert.match(yaml,/runs-on: ubuntu-24\.04/);assert.doesNotMatch(yaml,/runs-on:.*self-hosted|shell: cmd/);}
     assert.doesNotMatch(yaml,/\bsecrets\.|\bwrangler\b|\bnpm install\b/);
     assert.ok(yaml.includes('github.repository =='));
     assert.ok(yaml.includes('github.event.repository.private == false'));
@@ -329,7 +331,7 @@ test('two recurring handoff diagnostic workflows use Node24 pinned actions witho
   assert.equal((yaml.match(/actions\/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1/g)||[]).length,1);
   assert.equal((yaml.match(/actions\/setup-node@a0853c24544627f65ddf259abe73b1d18a591444/g)||[]).length,1);
   assert.doesNotMatch(yaml,/actions\/checkout@11d5960a326750d5838078e36cf38b85af677262|actions\/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020/);
-  assert.match(yaml,/runs-on: \[self-hosted, Windows, X64, zgmini-pc-control\]/);
+  assert.match(yaml,/runs-on: ubuntu-24\.04/);
   assert.match(yaml,/ref: main/);
   assert.match(yaml,/persist-credentials: false/);
   assert.match(yaml,/node-version: '22'/);
