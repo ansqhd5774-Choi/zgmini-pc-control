@@ -1,4 +1,6 @@
-# ZGMINI GitHub Open 이슈 누적 정리 진행 원장 — 2026-11-18
+# ZGMINI GitHub Open 이슈 누적 정리 진행 원장 — 2026-11-18 (시점 기록)
+
+> **현행 재실행 지시 아님 (2026-12-03 정리):** 이 원장은 2026-11-18 이후 실제 처리 배치·정정 증거다. 역할 및 정렬/종결 기준은 [현행 R2 담당자 지침](ISSUE_LIFECYCLE_MANAGEMENT_STANDARD_20261118.md)을 적용한다. 과거 R1 상태·Open/Closed 숫자·대기·권한 제한은 현재값이나 다음 실행 지시가 아니다. 이력에 대한 현시점 검증 없이 원본 Issue를 다시 열거나 닫지 않는다. 아래의 당시 SHA·진행률·대기/승인·실행계획은 그 시점의 증거로 보존한다. [개정 전 원문](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/bb8cfd4ec066b87f0016b4630400e8d84037da68/docs/ISSUE_BACKLOG_CLEANUP_PROGRESS_20261118.md).
 
 - 담당 브랜치: `codex/issues-lifecycle-manager-20261118`
 - 기준: [ISSUE_LIFECYCLE_MANAGEMENT_STANDARD_20261118.md](ISSUE_LIFECYCLE_MANAGEMENT_STANDARD_20261118.md) R1
