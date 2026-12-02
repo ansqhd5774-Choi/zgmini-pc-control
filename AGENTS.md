@@ -1,3 +1,7 @@
+## Writer B 경로 판정 — 2026-12-03
+
+[Writer B 실행 경로 정본](docs/operations/writer-b-execution-routes.md)을 따른다. A/B/C 정책 활성화는 모든 operation의 구현 완료를 뜻하지 않는다. 독립 Writer A 관측과 일반 Writer B 설치를 구분한다. 현재 일반 Writer B는 기존 `pc-writer-source-install` Workflow 경로가 있고 독립 B 라우터 연결은 미구현이다. 이를 문서 부재나 일반 ChatGPT 전체의 실행 불능으로 단정하지 않는다. 기존 경로의 실제 명세·인증·접수 기능을 확인하고 해당 범위만 차단 판정한다. `issues.opened` 경로의 필수 라벨은 요청 생성과 동시에 지정하며 결과 불명 효과는 재전송하지 않는다. 이 지침은 추가 승인 Gate나 운영 설치 완료 증거가 아니다.
+
 ## 개발·운영·복구 장애 범위 분리 — 2026-12-03
 
 **실PC 적용 완료:** [공통 실행 계약과 성공 사례](docs/operations/independent-recovery-lanes.md#실제-운영-적용성공-사례--2026-12-03), [증거 JSON](results/independent-recovery-lanes-20261203.json)을 우선 재사용한다. #5427 설치 잠금 중 독립 조회, #5429 #5363 실제 복구, #5431 보관 재조회, #5432 기존 독립 A, #5433 같은 버전 갱신 기록 재사용이 PASS했다. Source 병합만으로 완료 처리한 기록이 아니다. 과거 #5363의 Windows 수동 실행 인계와 구버전 Receiver 제약을 현재 필수조건으로 복원하지 않는다.
