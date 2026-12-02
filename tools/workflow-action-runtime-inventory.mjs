@@ -67,21 +67,25 @@ export function inventoryWorkflowActions(directory=new URL('../.github/workflows
 }
 
 // The dedicated audit and local invocations remain full-repository checks.
-// Only the ordinary Intake PR job may scope proven independent changes.
-// A change outside the narrow independent set (including local actions,
-// scripts, shared manifests and the scanner itself) retains full coverage.
+// For an exact ordinary Intake PR diff, scope this literal Action-reference
+// audit to changed workflow definitions, not arbitrary application paths.
+// Local action definitions and the audit implementation/contract itself
+// retain full coverage. Other source files still run their existing suites.
 export function runtimeAuditScope(changedPaths) {
   if (!Array.isArray(changedPaths) || changedPaths.length===0) return null;
   const affected=new Set();
   for (const file of changedPaths) {
-    if (typeof file!=='string') return null;
+    if (typeof file!=='string'||!file||file.includes('\\')||file.startsWith('/')||
+        file.split('/').some(part=>!part||part==='.'||part==='..')) return null;
     const match=/^\.github\/workflows\/([A-Za-z0-9_.-]+\.ya?ml)$/.exec(file);
     if (match) { affected.add(match[1]); continue; }
-    // Exact reviewed independent report paths only; no broad docs/** waiver.
-    if (file==='docs/CI_FAILURE_LEDGER_20261129.md' ||
-        file==='docs/CI_R1_R2_FINAL_LIST_20261126.md' ||
-        file==='tests/maintenance-preflight-readonly.test.mjs') continue;
-    return null;
+    if (file.startsWith('.github/')||
+        file==='tools/workflow-action-runtime-inventory.mjs'||
+        file==='tests/public-migration-job-inventory.test.mjs'||
+        file==='tests/single-operating-pc.test.mjs'||
+        /(?:^|\/)(?:package(?:-lock)?\.json|action\.ya?ml)$/.test(file)) return null;
+    // An ordinary source/document change cannot alter the literal remote
+    // Action references in an unchanged workflow. No filename registration.
   }
   return affected;
 }
@@ -109,10 +113,21 @@ export function resolveRuntimeAuditScope({env=process.env,readEvent=filename=>JS
 }
 export function scopedRuntimeFindings(inventory,affected) {
   if(affected===null)return {...inventory,independent:[]};
-  const relevant=rows=>rows.filter(row=>affected.has(row.file));
+  // A changed caller can introduce an existing reusable workflow's refs.
+  // Follow local reusable-workflow edges transitively; cycles terminate.
+  const scope=new Set(affected),queue=[...scope];
+  while(queue.length){
+    const file=queue.pop();
+    for(const row of inventory.rows){
+      if(row.file!==file||typeof row.reference!=='string')continue;
+      const callee=/^\.\/\.github\/workflows\/([A-Za-z0-9_.-]+\.ya?ml)$/.exec(row.reference)?.[1];
+      if(callee&&!scope.has(callee)){scope.add(callee);queue.push(callee);}
+    }
+  }
+  const relevant=rows=>rows.filter(row=>scope.has(row.file));
   return {...inventory,blocked:relevant(inventory.blocked),unsafe:relevant(inventory.unsafe),
     needsReview:relevant(inventory.needsReview),
-    independent:inventory.needsReview.filter(row=>!affected.has(row.file))};
+    independent:inventory.needsReview.filter(row=>!scope.has(row.file))};
 }
 
 if (process.argv[1] && path.resolve(process.argv[1])===fileURLToPath(import.meta.url)) {
