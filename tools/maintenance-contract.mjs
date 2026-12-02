@@ -574,7 +574,19 @@ export function validateControllerConfigTransition(previous,next,{resourceProfil
     keys.some(key=>JSON.stringify(previous[key])!==JSON.stringify(next[key]))){
     throw Error('CONTROLLER_CONFIG_PROTECTED_POLICY_CHANGED');
   }
+  // Owner decision #5197: retire only the exact historical Alpaca A operation.
+  // All other existing operation and protected policy checks remain unchanged.
+  const retired='alpaca-quota-readonly';
+  const historical=previous.operations[retired];
+  const removing=Object.hasOwn(previous.operations,retired)&&!Object.hasOwn(next.operations,retired);
+  if(removing&&(historical?.grade!=='A'||historical.resource!=='light'||
+    historical.timeoutSeconds!==60||Object.keys(historical).sort().join(',')!=='grade,resource,timeoutSeconds'||
+    Object.keys(next.operations).some(name=>!Object.hasOwn(previous.operations,name))))
+    throw Error('CONTROLLER_RETIRED_OPERATION_TRANSITION_INVALID');
+  if(!Object.hasOwn(previous.operations,retired)&&Object.hasOwn(next.operations,retired))
+    throw Error('CONTROLLER_RETIRED_OPERATION_REINTRODUCED');
   for(const [name,definition] of Object.entries(previous.operations)){
+    if(removing&&name===retired)continue;
     if(!Object.hasOwn(next.operations,name)||
       JSON.stringify(definition)!==JSON.stringify(next.operations[name])){
       throw Error('CONTROLLER_EXISTING_OPERATION_CHANGED');
