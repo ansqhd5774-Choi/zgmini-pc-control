@@ -339,3 +339,37 @@ test('two recurring handoff diagnostic workflows use Node24 pinned actions witho
   assert.doesNotMatch(yaml,/contents: write|actions: write|pull-requests: write/);
  }
 });
+
+test('PR evidence scope only skips exact, complete historical report edits',async()=>{
+ const {handoffScope,resolveHandoffScope}=await import('../tools/handoff-pr-source-scope.mjs');
+ const base='a'.repeat(40),head='b'.repeat(40);
+ const repo={id:1442936296,full_name:'ansqhd5774-Choi/zgmini-pc-control'};
+ const event={repository:repo,pull_request:{base:{sha:base,ref:'main',repo},head:{sha:head,repo}}};
+ const report={filename:'docs/CI_FAILURE_LEDGER_20261129.md',status:'modified'};
+ const otherReport={filename:'docs/CI_R1_R2_FINAL_LIST_20261126.md',status:'modified'};
+ const proof={status:'ahead',base_commit:{sha:base},merge_base_commit:{sha:base},
+  behind_by:0,ahead_by:1,total_commits:1,commits:[{sha:head}],files:[report]};
+ assert.equal(handoffScope(proof,base,head),'NOT_APPLICABLE');
+ assert.equal(handoffScope({...proof,files:[report,otherReport]},base,head),'NOT_APPLICABLE');
+ for(const changed of [
+  {...proof,files:[]},{...proof,files:[report,report]},
+  {...proof,files:[{...report,status:'renamed',previous_filename:'controller/engine.mjs'}]},
+  {...proof,files:[{...report,status:'removed'}]},
+  {...proof,files:[{...report,status:'added'}]},
+  {...proof,files:[report,{filename:'controller/engine.mjs',status:'modified'}]},
+  {...proof,files:[{filename:'docs/runtime.md',status:'modified'}]},
+  {...proof,files:[{filename:'tools/handoff-pr-source-scope.mjs',status:'modified'}]},
+  {...proof,files:[{filename:'.github/workflows/agent-handoff-pr-evidence.yml',status:'modified'}]},
+  {...proof,total_commits:101,ahead_by:101},
+  {...proof,commits:[]},{...proof,commits:[{sha:base}]},
+  {...proof,merge_base_commit:{sha:'c'.repeat(40)}},null
+ ])assert.equal(handoffScope(changed,base,head),'FULL_EXISTING');
+ assert.equal(await resolveHandoffScope({event,checkoutHead:head,compare:async()=>proof}),'NOT_APPLICABLE');
+ assert.equal(await resolveHandoffScope({event,checkoutHead:base,compare:async()=>proof}),'FULL_EXISTING');
+ assert.equal(await resolveHandoffScope({event,checkoutHead:head,compare:async()=>{throw Error('offline');}}),'FULL_EXISTING');
+ const yaml=read('agent-handoff-pr-evidence.yml');
+ assert.match(yaml,/id: handoff-scope\s*\n\s*continue-on-error: true/);
+ assert.equal((yaml.match(/if: steps\.handoff-scope\.outcome != 'success' \|\| steps\.handoff-scope\.outputs\.mode != 'NOT_APPLICABLE'/g)||[]).length,2);
+ assert.match(yaml,/NOT_APPLICABLE - only reviewed historical report files changed; no handoff tests executed/);
+ assert.doesNotMatch(yaml,/paths-ignore:|^\s+paths:/m);
+});
