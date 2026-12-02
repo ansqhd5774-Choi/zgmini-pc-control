@@ -87,7 +87,7 @@ const recoveryCaseForApproval=a=>{
    !/^zgmini-pc-0[1-6]$/.test(p?.runnerName??'')||
    !/^results\/[a-zA-Z0-9._-]+\.json$/.test(p?.resultPath??'')||
    !/^[a-f0-9]{64}$/.test(p?.resultSha256??'')||
-   p?.kind!=='CORE_STATUS_READONLY')return null;
+   !(p?.kind==='CORE_STATUS_READONLY'||(p?.kind==='PUBLIC_CORE_STATUS'&&/^[a-f0-9]{40}$/.test(p.workflowSourceSha??''))))return null;
   return Object.freeze({originalId:a.requestId,sourceSha:a.sourceSha,
    controllerSha:a.targetControllerSha,issueNumber:a.issueNumber,
    postIssueNumber:post.issueNumber,postSourceBranch:post.sourceBranch,
@@ -1003,7 +1003,7 @@ export function createMaintenanceAgent({
       digestPattern.test(proof?.resultSha256??'')&&
       (fixed.proof.resultSha256===undefined||
        proof.resultSha256===fixed.proof.resultSha256)&&
-      (!fixed.generic||(proof.kind==='CORE_STATUS_READONLY'&&
+      (!fixed.generic||(['CORE_STATUS_READONLY','PUBLIC_CORE_STATUS'].includes(proof.kind)&&
        proof.sourceSha===fixed.proofSourceSha&&
        approval.postcheck?.issueNumber===fixed.postIssueNumber&&
        approval.postcheck?.sourceBranch===fixed.postSourceBranch&&

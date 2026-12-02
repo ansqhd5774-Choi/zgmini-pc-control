@@ -712,3 +712,30 @@ test('generic installed backup member changes after initial CAS leave original l
    readBytes:()=>Buffer.from('forged')}),false);
  }finally{fs.rmSync(base,{recursive:true,force:true});}
 });
+
+import {verifyPublicCoreStatusRecoveryProof} from '../tools/maintenance-recovery.mjs';
+function publicCoreFixture(){
+ const targetSha='a'.repeat(40),sourceSha='b'.repeat(40),workflowSourceSha='c'.repeat(40);
+ const proof={kind:'PUBLIC_CORE_STATUS',sourceSha,workflowSourceSha,issueNumber:100,runId:200,jobId:300,runnerName:'zgmini-pc-04',resultPath:'results/200-1-seat-4.json'};
+ const issue={number:100,title:'pc-job',user:{login:'ansqhd5774-Choi',id:327938088},labels:[{name:'pc-job'}],body:JSON.stringify({schema:'ZGMINI_PC_JOB_V1',operation:'core-status',sourceRepository:'ansqhd5774-Choi/zgmini',sourceBranch:'main',sourceSha,requestId:'pc-test-public-core'})};
+ const repo={full_name:'ansqhd5774-Choi/zgmini-pc-control'};
+ const run={id:200,event:'issues',run_attempt:1,head_sha:workflowSourceSha,path:'.github/workflows/pc-job.yml',repository:repo,head_repository:repo,actor:{id:327938088},display_title:'ZGMINI PC Job issue #100',status:'completed',conclusion:'success'};
+ const job={id:300,run_id:200,runner_name:proof.runnerName,name:'public-approved-a',status:'completed',conclusion:'success',started_at:'2026-12-02T15:36:00Z',completed_at:'2026-12-02T15:37:00Z',steps:['Verify pinned installed Public A Controller before all host actions','Execute fixed host allowlist entry','Upload sanitized TXT JSON and issue result'].map(name=>({name,conclusion:'success'}))};
+ const receipt={schema:'ZGMINI_PC_RESULT_V1',jobId:'run-200-1-seat-4',requestId:'pc-test-public-core',seat:4,operation:'core-status',status:'PASS',code:'PUBLIC_RESULT_CODE_REDACTED',actualExecutionSha:targetSha,reportTransfer:{status:'SUMMARY_ONLY',code:'PUBLIC_REPOSITORY_REDACTED'}};
+ return {proof,issue,run,job,receipt,ledger:{updatedAt:'2026-12-02T15:30:00Z'},targetSha};
+}
+test('public core proof accepts distinct application and workflow source without private fields',()=>assert.equal(verifyPublicCoreStatusRecoveryProof(publicCoreFixture()),true));
+for(const [name,mutate] of [
+ ['wrong workflow source',f=>f.run.head_sha=f.proof.sourceSha],
+ ['wrong application source',f=>{const b=JSON.parse(f.issue.body);b.sourceSha=f.proof.workflowSourceSha;f.issue.body=JSON.stringify(b)}],
+ ['wrong owner',f=>f.issue.user.id=1],
+ ['wrong run issue',f=>f.run.display_title='ZGMINI PC Job issue #101'],
+ ['wrong runner',f=>f.job.runner_name='zgmini-pc-02'],
+ ['guard skipped',f=>f.job.steps[0].conclusion='skipped'],
+ ['upload failed',f=>f.job.steps[2].conclusion='failure'],
+ ['wrong installed SHA',f=>f.receipt.actualExecutionSha='d'.repeat(40)],
+ ['wrong request',f=>f.receipt.requestId='pc-other'],
+ ['wrong seat',f=>f.receipt.seat=2],
+ ['old proof',f=>f.ledger.updatedAt='2026-12-02T15:38:00Z'],
+ ['wrong path',f=>f.proof.resultPath='results/201-1-seat-4.json']
+])test('public core recovery proof rejects '+name,()=>{const f=publicCoreFixture();mutate(f);assert.equal(verifyPublicCoreStatusRecoveryProof(f),false);});
