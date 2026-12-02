@@ -128,7 +128,7 @@
 
 제어 저장소는 ansqhd5774-Choi/zgmini-pc-control, 기준은 main이다. 신규 대화는 AGENTS.md, README.md, 이 문서와 GENERAL_CHAT_START.md의 필요한 범위를 확인한다. 같은 대화에서는 관련 변경이나 상충 증거가 없으면 다시 전수 조회하지 않는다.
 운영 PC PC와 격리 PC DESKTOP-N62L0NG의 경로·Runner·권한을 구분한다. 실제 호스트 기준은 [PC 운영 정본](PC_OPERATING_SYSTEMS_CANONICAL.md)이다. Remote Desktop Commander는 ZGMINI에 사용하지 않는다.
-기능 원담당은 소스·수집·계산·저장·게시·UI 완료를 맡고, 총괄은 공통 Controller/Runner/Writer/자원/승인·인계 계약의 결함과 공유 운영 적용을 맡는다. 사용자 직접 지시로 범위를 인수한 경우 원장에 정확히 기록한다.
+기능 원담당은 소스·수집·계산·저장·게시·UI 완료를 맡고, 총괄은 공통 Controller/Runner/Writer/자원/승인·인계 계약의 결함과 공유 운영 적용을 맡는다. 이는 기본 책임 분담이며 독점 실행 권한이나 회신 대기 Gate가 아니다. 사용자 직접 해결·운영 반영 지시의 범위에서는 현재 담당자가 필요한 최소 공통 개선과 검증을 진행하고 원장에 기록한다. 실제 진행 중인 다른 작업과 Claim은 보존하며 기존 인증·정확 명세·CAS·백업/복구 및 조건부 고위험 효과의 제한은 유지한다.
 ChatGPT 프로젝트 상시 지침은 공통 아키텍처·사고방식을, 이 문서는 실행 절차를 맡는다. GitHub 문서·승인 기록·실행 증거의 역할을 구분하며 문서와 정상 Runtime을 억지로 일치시키려고 운영을 변경하지 않는다. 과거 2026-11-06 전달문에 있던 고정 SHA·예시 파일 수·당시 자원 정책·복구 대기는 역사 증거로 보존하고 현재 실행 조건으로 복사하지 않는다.
 
 ## 2. 일반 작업 실행
@@ -198,7 +198,7 @@ Cloudflare 활성 Production Deployment·Version·traffic·`zgmini.kr` 바인딩
 
 총괄 지원 범위는 공통 실행·Runner, Controller 진단/설치·복구, Writer 수신/manifest, 공유 자원, 공통 결과 회수, 승인 계약, 인계 경로다. 기능별 산식·ETF 선정·데이터 공개 결정은 원담당에게 유지한다.
 기존 agent-handoff Issue의 ZGMINI_AGENT_HANDOFF_V1과 원본 요청·실패·source·checkpoint를 사용한다. 중앙 #68 직접 인계도 별도 접수 원천이며 고유 업무로 중복 제거한다.
-접수 → 후보 → 실제 인수 → 작업 → 결과 반환 → 원담당 재개를 구분한다. 후보 선정은 인수/실행이 아니다. 이미 선정된 미인수 건도 OWNER_ACTION_REQUIRED로 유지한다.
+실제 타 담당자 인계에서는 접수 → 후보 → 실제 인수 → 작업 → 결과 반환 → 원담당 재개를 구분한다. 후보 선정은 인수/실행이 아니다. 선정된 미인수 인계의 OWNER_ACTION_REQUIRED는 해당 인계 상태만 표시하며, 현재 담당자가 사용자 지시 범위에서 수행할 수 있는 작업의 승인·인수·회신 선행조건으로 사용하지 않는다.
 현재 담당자가 인수했으면 기존 ACKNOWLEDGED → WORKING 영수증을 확인하고 승인 행동을 수행한다. 자동 연결 확인이 안 된다는 이유로 이미 인수한 작업을 사용자 재전달 대기로 돌리지 않는다.
 중개기 고정 NOT_CONFIGURED는 별도 중앙 AI 처리자의 실제 활성 상태를 조회한 값이 아니다. 자동 AI·다른 대화 자동 재개는 실제 증거 없으면 미검증으로 보고한다.
 소스 수정 결과는 기존 PR/CI 결과 계약으로 반환한다. **코드 수정 없는 고정 읽기 진단**은 ZGMINI_AGENT_HANDOFF_DIAGNOSIS_V1로 검증된 PC Issue/Run·JSON/TXT를 반환한다. 진단을 반환하려고 무의미한 PR을 만들지 않는다.
