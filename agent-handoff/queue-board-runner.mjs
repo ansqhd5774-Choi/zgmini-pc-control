@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {HANDOFF_REPOSITORY,HANDOFF_OWNER} from './queue-selector.mjs';
-import {isAllowedHandoffRepository} from './contract.mjs';
+import {isAllowedHandoffRepository,isPcJobRunName} from './contract.mjs';
 import {readIssueCommentLedger} from './comment-ledger.mjs';
 import {compileQueueBoard,renderBoardMarkdown,MAX_BOARD_ISSUES} from './queue-board.mjs';
 import {DIRECT_OWNER_REVIEWS,compileDirectOwnerBoard,renderDirectOwnerMarkdown}
@@ -99,7 +99,7 @@ export function validateFailureIntakeFollowup(event,env,job){
   }
   const run=event?.workflow_run;
   if(env.GITHUB_EVENT_NAME!=='workflow_run'||event.action!=='completed'||
-    run?.name!==source?.name||run.workflow_id!==source?.workflowId||
+    (source.workflowId===404502862?!isPcJobRunName(run?.name):run?.name!==source.name)||run?.workflow_id!==source.workflowId||
     run.event!=='issues'||run.actor?.login!==HANDOFF_OWNER||run.actor?.id!==327938088||
     run.head_repository?.full_name!==HANDOFF_REPOSITORY||run.head_repository?.id!==1442936296||
     run.head_repository?.owner?.id!==327938088||run.conclusion==='skipped'||
