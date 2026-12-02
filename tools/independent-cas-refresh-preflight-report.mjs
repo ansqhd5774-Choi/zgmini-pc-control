@@ -43,6 +43,21 @@ export function validateEvent(event){
   fail('REFRESH_PREFLIGHT_REQUEST_INVALID');
  return request;
 }
+// Fixed non-secret hashes only; neither this observation nor absent
+// transition markers proves the absence of every active claim.
+export function validMaintenancePreimage(value,pins){
+ if(value?.status==='UNVERIFIED')return exact(value,['status']);
+ const runtime=['maintenance-contract.mjs','maintenance-apply.mjs','maintenance-agent.mjs',
+  'maintenance-lock.mjs','update.mjs','maintenance-ancestry.vbs','source-bundle-register.mjs'].map(n=>'tools/'+n);
+ const allowed=new Set(independentCasTransitionMarkers.map(x=>x.id));
+ return !!(exact(value,['status','sourceSha','manifestSha256','startupSha256','runtimeSha256','activeMarkers'])&&
+  value.status==='VERIFIED'&&/^[a-f0-9]{40}$/.test(value.sourceSha??'')&&
+  value.sourceSha===pins?.maintenance?.sourceSha&&/^[a-f0-9]{64}$/.test(value.manifestSha256??'')&&
+  value.manifestSha256===pins?.maintenance?.sha256&&/^[a-f0-9]{64}$/.test(value.startupSha256??'')&&
+  exact(value.runtimeSha256,runtime)&&runtime.every(k=>typeof value.runtimeSha256[k]==='string'&&/^[a-f0-9]{64}$/.test(value.runtimeSha256[k]))&&
+  Array.isArray(value.activeMarkers)&&value.activeMarkers.length<=allowed.size&&
+  new Set(value.activeMarkers).size===value.activeMarkers.length&&value.activeMarkers.every(k=>allowed.has(k)));
+}
 export function validateResult(result,request,event){
  if(request?.operation==='independent-cas-read-only-observation'){
   const keys=['schema','status','observationOnly','executionAuthorized','installationAuthorized',
@@ -151,6 +166,7 @@ export function validateResult(result,request,event){
   'preimageBundleManifestSha256','preimageBundleFiles','installedModuleCount','expectedRunnerName',
   'preflightRequestId','preflightIssueNumber','sourceSha','expectedNewModules','newModulePresent','aclWrites','externalRuntimeManifestPins'];
  const current=request?.operation==='current-bundle-refresh-preimage-readonly';
+ if(current)keys.push('maintenancePreimage');
  const prior=current?independentCasFiles:currentWriterCasFiles;
  const expectedMode=current?'REFRESH_19_TO_19_CAS':'UPGRADE_16_TO_19_CAS_WITH_WRITER_A';
  if(!['writer-bundle-refresh-preimage-readonly','current-bundle-refresh-preimage-readonly'].includes(request?.operation)||
@@ -167,7 +183,8 @@ export function validateResult(result,request,event){
   !result.preimageBundleFiles||typeof result.preimageBundleFiles!=='object'||
   Array.isArray(result.preimageBundleFiles)||Object.keys(result.preimageBundleFiles).length!==prior.length||
   !prior.every(p=>/^[a-f0-9]{64}$/.test(result.preimageBundleFiles[p]??''))||
-  !validIndependentRuntimeManifestPins(result.externalRuntimeManifestPins))
+  !validIndependentRuntimeManifestPins(result.externalRuntimeManifestPins)||
+  (current&&!validMaintenancePreimage(result.maintenancePreimage,result.externalRuntimeManifestPins)))
   fail('REFRESH_PREFLIGHT_RESULT_INVALID');
  return result;
 }
@@ -262,6 +279,7 @@ async function main(){
    preimageBundleFiles:checked.preimageBundleFiles,sourceFileHashes,
    installedModuleCount:checked.installedModuleCount,expectedNewModules:checked.expectedNewModules,newModulePresent:false,aclWrites:0,
    externalRuntimeManifestPins:checked.externalRuntimeManifestPins,
+   ...(request.operation==='current-bundle-refresh-preimage-readonly'?{maintenancePreimage:checked.maintenancePreimage}:{}),
    executionAuthorized:false,installationAuthorized:false
   };
   body=[marker,'Independent operational Runner '+checked.mode+' CAS preflight — READ ONLY',

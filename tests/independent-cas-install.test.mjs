@@ -789,7 +789,7 @@ test('authenticated current 19-module preflight binds exact mode, files and prov
   installedModuleCount:19,expectedRunnerName:'zgmini-pc-06',
   preflightRequestId:request.requestId,preflightIssueNumber:x.event.issue.number,
   sourceSha:'e'.repeat(40),expectedNewModules:[],newModulePresent:false,aclWrites:0,
-  externalRuntimeManifestPins:pins};
+  externalRuntimeManifestPins:pins,maintenancePreimage:{status:'UNVERIFIED'}};
  assert.equal(validateResult(result,request,x.event),result);
  for(const bad of [{...result,mode:'UPGRADE_16_TO_19_CAS_WITH_WRITER_A'},
   {...result,installedModuleCount:16},{...result,expectedNewModules:['unexpected']},
@@ -801,4 +801,31 @@ test('authenticated current 19-module preflight binds exact mode, files and prov
  x.env.GITHUB_RUN_ATTEMPT='2';assert.equal(validateRefreshPreflightEvent(x),null);
  assert.match(refreshWorkflowSource,/--prepare-current-refresh/);
  assert.doesNotMatch(refreshWorkflowSource,/--apply/);
+});
+
+test('current refresh maintenance preimage is exact, stable and bounded',async()=>{
+ const {collectMaintenancePreimage}=await import('../tools/independent-cas-install.mjs');
+ const {validMaintenancePreimage}=await import('../tools/independent-cas-refresh-preflight-report.mjs');
+ const pins={maintenance:{sourceSha:'1'.repeat(40),sha256:'2'.repeat(64)}};
+ const runtimeSha256=Object.fromEntries(['maintenance-contract.mjs','maintenance-apply.mjs',
+  'maintenance-agent.mjs','maintenance-lock.mjs','update.mjs','maintenance-ancestry.vbs',
+  'source-bundle-register.mjs'].map(n=>['tools/'+n,'3'.repeat(64)]));
+ const bytes={sourceSha:pins.maintenance.sourceSha,manifestSha256:pins.maintenance.sha256,
+  startupSha256:'4'.repeat(64),runtimeSha256,maintenanceFilesVerified:true,startupHashVerified:true};
+ const base={pins,inspect:()=>bytes,readPins:()=>pins,readMarkers:()=>[]};
+ const result=collectMaintenancePreimage(base);
+ assert.equal(result.status,'VERIFIED');
+ assert.equal(validMaintenancePreimage(result,pins),true);
+ assert.equal(validMaintenancePreimage({...result,activeMarkers:['CONTROLLER_INSTALL_LEASE']},pins),true);
+ assert.equal(validMaintenancePreimage({...result,activeMarkers:['C:/private']},pins),false);
+ assert.equal(validMaintenancePreimage({...result,manifestSha256:'a'.repeat(64)},pins),false);
+ assert.equal(validMaintenancePreimage({...result,runtimeSha256:{...runtimeSha256,extra:'3'.repeat(64)}},pins),false);
+ assert.equal(validMaintenancePreimage({...result,runtimeSha256:{}},pins),false);
+ assert.equal(validMaintenancePreimage({status:'UNVERIFIED'},pins),true);
+ assert.equal(validMaintenancePreimage({status:'UNVERIFIED',raw:'private'},pins),false);
+ let count=0;
+ assert.deepEqual(collectMaintenancePreimage({...base,readMarkers:()=>++count===1?[]:['DRAIN']}),{status:'UNVERIFIED'});
+ assert.deepEqual(collectMaintenancePreimage({...base,readPins:()=>({maintenance:{...pins.maintenance,sha256:'f'.repeat(64)}})}),{status:'UNVERIFIED'});
+ assert.deepEqual(collectMaintenancePreimage({...base,inspect:()=>({...bytes,startupHashVerified:false})}),{status:'UNVERIFIED'});
+ assert.deepEqual(collectMaintenancePreimage({...base,readMarkers:()=>{throw Error('denied');}}),{status:'UNVERIFIED'});
 });
