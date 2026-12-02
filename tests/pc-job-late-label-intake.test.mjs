@@ -8,6 +8,7 @@ import {createHash} from 'node:crypto';
 import {runInNewContext} from 'node:vm';
 import {execFileSync,spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
+import {assertJobQueueMapping,jobFields} from './helpers/workflow-job-fields.mjs';
 import {executeJob} from '../controller/engine.mjs';
 import {attestOwnerPcJobEvent,publicPcReportProjection,publicJobLogEnvelope} from '../controller/common.mjs';
 import {stagePreimageManifest} from '../controller/preimage-manifest-stager.mjs';
@@ -347,8 +348,14 @@ test('installed Public A Controller must pass immutable host gate before old PC 
   {cwd:root,encoding:'utf8',maxBuffer:1_000_000}).replace(/\r\n/g,'\n');
  const correlationLine="run-name: 'ZGMINI PC Job issue #${{ github.event.issue.number }}'\n";
  assert.equal(privateHead.split(correlationLine).length,2,'exactly one fixed numeric issue correlation line');
- assert.equal(privateHead.replace(correlationLine,''),original.slice(0,original.indexOf('  public-approved-a:')),
-  'legacy Private job and owner admission must remain byte-identical');
+ const queueGroup='pc-request-${{ github.event.issue.number }}';
+ const privateQueue='    concurrency:\n      group: '+queueGroup+'\n      cancel-in-progress: false\n      queue: max\n';
+ assert.equal(privateHead.split(privateQueue).length,2,'exactly one private execution queue');
+ const oldRootQueue='concurrency:\n  group: '+queueGroup+'\n  cancel-in-progress: false\n';
+ const normalizedPrivateHead=privateHead.replace(correlationLine,'').replace(privateQueue,'')
+  .replace('jobs:\n',oldRootQueue+'jobs:\n');
+ assert.equal(normalizedPrivateHead,original.slice(0,original.indexOf('  public-approved-a:')),
+  'legacy Private job and owner admission must remain byte-identical except the verified queue relocation');
  const publicTail=wf.slice(wf.indexOf('  # Public issue observation'));
  const originalPublicTail=original.slice(original.indexOf('  # Public issue observation'));
  const expectedPublicTail=originalPublicTail
@@ -465,4 +472,21 @@ test('Public read-only intake pins Node 24 Actions without changing the PC execu
  assert.match(intake,/package-manager-cache: false/);
  assert.doesNotMatch(intake,/11d5960a326750d5838078e36cf38b85af677262|49933ea5288caeca8642d1e84afbd3f7d6820020/);
  assert.doesNotMatch(intake,/self-hosted|controller\\entry\.mjs|maintenance-agent\.mjs/);
+});
+
+// #5480: skipped label events must not reserve the PC queue. Public and
+// Private operating effects retain the same per-Issue lane; the read-only
+// Hosted observer has no dependency on that lane.
+test('PC concurrency is admitted-job scoped and preserves valid pending requests',()=>{
+ const group='pc-request-${{ github.event.issue.number }}';
+ for(const name of ['approved-pc-job','public-approved-a']){
+  const fields=assertJobQueueMapping(wf,name,group);
+  assert.match(fields.get('if'),/github\\.event\\.action == 'opened' \\|\\|/);
+  assert.match(fields.get('if'),/github\\.event\\.label\\.name == 'pc-job'/);
+  assert.equal(fields.has('needs'),false);
+ }
+ const observer=jobFields(wf,'public-readonly-intake');
+ assert.equal(observer.get('runs-on'),'ubuntu-latest');
+ assert.equal(observer.has('concurrency'),false);
+ assert.equal(observer.has('needs'),false);
 });
