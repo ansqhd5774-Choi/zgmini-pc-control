@@ -352,10 +352,11 @@ test('PR evidence scope only skips proven report or independent fixture edits',a
  assert.equal(handoffScope(proof,base,head),'NOT_APPLICABLE');
  assert.equal(handoffScope({...proof,files:[report,otherReport]},base,head),'NOT_APPLICABLE');
  const independent={filename:'tests/maintenance-preflight-readonly.test.mjs',status:'modified'};
- const intakeBlob='46e0b03f39892306e68d7ad046f9859ae997acb2';
+ const {PUBLIC_INTAKE_REGRESSION}=await import('../ci-approval/public-completed-run-observe.mjs');
+ const intakeBlob=PUBLIC_INTAKE_REGRESSION.blobSha;
  const windowsBlob='db0c2955376eb1e9710c93d9dde1b0a319a48b51';
  assert.equal(hasIndependentCoverage(intakeBlob,windowsBlob),true);
- assert.equal(hasIndependentCoverage('551fb71716c985489b9d2e78c6e3680ba8b4dd70',windowsBlob),true);
+ assert.equal(hasIndependentCoverage('46e0b03f39892306e68d7ad046f9859ae997acb2',windowsBlob),false);
  assert.equal(hasIndependentCoverage('c'.repeat(40),windowsBlob),false);
  assert.equal(hasIndependentCoverage(intakeBlob,null),false);
  assert.equal(handoffScope({...proof,files:[independent]},base,head),'FULL_EXISTING');
@@ -385,6 +386,14 @@ test('PR evidence scope only skips proven report or independent fixture edits',a
   {...proof,merge_base_commit:{sha:'c'.repeat(40)}},null
  ])assert.equal(handoffScope(changed,base,head),'FULL_EXISTING');
  assert.equal(await resolveHandoffScope({event,checkoutHead:head,compare:async()=>proof}),'NOT_APPLICABLE');
+ let reads=0;
+ const coverage=async()=>{reads++;return true;};
+ assert.equal(await resolveHandoffScope({event,checkoutHead:head,compare:async()=>proof,independentCoverage:coverage}),'NOT_APPLICABLE');
+ assert.equal(await resolveHandoffScope({event,checkoutHead:head,compare:async()=>({...proof,files:[{filename:'tools/example.mjs',status:'modified'}]}),independentCoverage:coverage}),'FULL_EXISTING');
+ assert.equal(reads,0);
+ assert.equal(await resolveHandoffScope({event,checkoutHead:head,compare:async()=>({...proof,files:[independent]}),independentCoverage:coverage}),'INDEPENDENT_TEST_ONLY');
+ assert.equal(reads,1);
+ assert.equal(await resolveHandoffScope({event,checkoutHead:head,compare:async()=>({...proof,files:[independent]}),independentCoverage:async()=>{throw Error('offline');}}),'FULL_EXISTING');
  assert.equal(await resolveHandoffScope({event,checkoutHead:base,compare:async()=>proof}),'FULL_EXISTING');
  assert.equal(await resolveHandoffScope({event,checkoutHead:head,compare:async()=>{throw Error('offline');}}),'FULL_EXISTING');
  const yaml=read('agent-handoff-pr-evidence.yml');

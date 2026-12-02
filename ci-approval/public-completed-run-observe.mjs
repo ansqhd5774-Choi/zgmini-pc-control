@@ -13,6 +13,8 @@ const INTAKE_WORKFLOW_ID=434245006;
 const INTAKE_PATH='.github/workflows/intake-focused-regression.yml';
 const INTAKE_WORKFLOW_BLOB='551fb71716c985489b9d2e78c6e3680ba8b4dd70';
 const REVIEWED_INTAKE_BLOBS=Object.freeze([INTAKE_WORKFLOW_BLOB,'46e0b03f39892306e68d7ad046f9859ae997acb2','eeb9699c18ce94993eb1d407ba1444567f49dec2']);
+// Current reviewed revision is also the companion source coverage identity.
+// Historical observer acceptance alone does not establish current test coverage.
 export const PUBLIC_INTAKE_REGRESSION=Object.freeze({
  id:INTAKE_WORKFLOW_ID,path:INTAKE_PATH,blobSha:INTAKE_WORKFLOW_BLOB
 });
