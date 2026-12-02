@@ -9,6 +9,13 @@ const root = new URL('../.github/workflows/', import.meta.url);
 const names = fs.readdirSync(root).filter(name => /\.ya?ml$/i.test(name)).sort();
 const read = name => fs.readFileSync(new URL(name, root), 'utf8');
 const readSource = name => fs.readFileSync(new URL('../' + name, import.meta.url), 'utf8');
+import {resolveRuntimeAuditScope,scopedRuntimeFindings} from '../tools/workflow-action-runtime-inventory.mjs';
+const runtimeScope=resolveRuntimeAuditScope();
+function scopedRuntimeInventory(inventory){
+ const result=scopedRuntimeFindings(inventory,runtimeScope);
+ if(result.independent.length) console.log('Independent Action runtime findings (full audit retained): '+JSON.stringify(result.independent));
+ return result;
+}
 
 
 test('self-hosted Jobs without Private predicates retain explicit Owner or dependency admission', () => {
@@ -865,7 +872,7 @@ test('Employment R6 exact private one-shot B retains Owner admission and immutab
 
 test('all active GitHub workflows reject reviewed legacy Node20 checkout/setup-node SHA regressions', async () => {
   const {inventoryWorkflowActions,scanWorkflowActionReferences}=await import('../tools/workflow-action-runtime-inventory.mjs');
-  const summary=inventoryWorkflowActions(root);
+  const summary=scopedRuntimeInventory(inventoryWorkflowActions(root));
   assert.equal(summary.files,names.length);
   assert.ok(summary.references>0,'action audit must actually scan workflow uses entries');
   assert.deepEqual(summary.blocked.map(x=>x.file+':'+x.line+' '+x.reference),[],
@@ -926,7 +933,7 @@ test('upload-artifact pinned action.yml Node20 ref is blocked and node24 pin ret
    assert.ok(yml.includes('name: zgmini-ci-native-'),file+' artifact naming boundary missing');
    assert.ok(yml.includes('persist-credentials: false'),file);
  }
- const all=inventoryWorkflowActions(root);
+ const all=scopedRuntimeInventory(inventoryWorkflowActions(root));
  assert.equal(all.blocked.length,0,'known pinned upstream node20 Javascript actions remain');
 });
 
@@ -955,8 +962,31 @@ test('checkout v4 Node20 SHA blocked and v5 pin preserves affected workflow guar
  ]) assert.ok(pub.includes(required),'private B publication guard changed: '+required);
  assert.equal(pub.split('clean: false').length-1,2);
  assert.ok(!pub.includes('github.event.repository.private == false'));
- const actionInventory=inventoryWorkflowActions(root);
+ const actionInventory=scopedRuntimeInventory(inventoryWorkflowActions(root));
  assert.equal(actionInventory.blocked.length,0);
  assert.deepEqual(actionInventory.needsReview.map(x=>x.file+':'+x.line+' '+x.reference),[],
    'every active remote action must have verified exact upstream runtime metadata');
+});
+
+test('runtime scope isolates only proven independent PR findings and retains full audit',async()=>{
+ const {runtimeAuditScope,scopedRuntimeFindings,resolveRuntimeAuditScope}=await import('../tools/workflow-action-runtime-inventory.mjs');
+ const a={file:'a.yml',status:'BLOCKED_KNOWN_NODE20_PIN'},b={file:'b.yml',status:'RUNTIME_METADATA_UNVERIFIED'};
+ const inv={blocked:[a],unsafe:[a],needsReview:[a,b],rows:[a,b]};
+ assert.deepEqual(scopedRuntimeFindings(inv,runtimeAuditScope(['.github/workflows/b.yml'])).needsReview,[b]);
+ assert.deepEqual(scopedRuntimeFindings(inv,runtimeAuditScope(['.github/workflows/a.yml'])).blocked,[a]);
+ assert.deepEqual(scopedRuntimeFindings(inv,runtimeAuditScope(['docs/CI_FAILURE_LEDGER_20261129.md'])).independent,[a,b]);
+ for(const files of [[],['tools/workflow-action-runtime-inventory.mjs'],['.github/actions/shared/action.yml'],['package.json'],['docs/unknown.md'],['.github/workflows/a.yml','tools/shared.mjs']]){
+  assert.equal(runtimeAuditScope(files),null);
+  assert.deepEqual(scopedRuntimeFindings(inv,runtimeAuditScope(files)).needsReview,[a,b]);
+ }
+ const base='a'.repeat(40),head='b'.repeat(40),merge='c'.repeat(40),repo={id:1442936296};
+ const env={GITHUB_ACTIONS:'true',GITHUB_EVENT_NAME:'pull_request',GITHUB_WORKFLOW:'Intake focused regression',GITHUB_JOB:'regression',GITHUB_SHA:merge,GITHUB_EVENT_PATH:'event.json'};
+ const event={repository:repo,pull_request:{base:{sha:base,ref:'main',repo},head:{sha:head,repo}}};
+ const git=args=>args[0]==='rev-parse'?merge:args[0]==='rev-list'?[merge,base,head].join(' '):args[0]==='diff'?'.github/workflows/b.yml\0':(()=>{throw Error('unexpected git')})();
+ assert.deepEqual([...resolveRuntimeAuditScope({env,readEvent:()=>event,git})],['b.yml']);
+ assert.equal(resolveRuntimeAuditScope({env:{...env,GITHUB_WORKFLOW:'Public Migration Job Inventory Audit'},readEvent:()=>event,git}),null);
+ assert.equal(resolveRuntimeAuditScope({env:{...env,GITHUB_EVENT_NAME:'workflow_dispatch'},readEvent:()=>event,git}),null);
+ assert.equal(resolveRuntimeAuditScope({env,readEvent:()=>event,git:()=>{throw Error('missing history')}}),null);
+ assert.equal(resolveRuntimeAuditScope({env,readEvent:()=>event,git:args=>args[0]==='rev-list'?[merge,head,base].join(' '):git(args)}),null);
+ assert.equal(resolveRuntimeAuditScope({env,readEvent:()=>event,git:args=>args[0]==='diff'?'truncated':git(args)}),null);
 });

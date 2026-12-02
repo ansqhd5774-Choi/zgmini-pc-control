@@ -3,6 +3,7 @@
 // setup-node blob fbc851b6e56c64db8ad81b50878c5cfe4531505d;
 // upload-artifact blob 28f04cc696830ad0609506e0888d8b3b83d5d616.
 import fs from 'node:fs';
+import {execFileSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import path from 'node:path';
 
@@ -63,6 +64,55 @@ export function inventoryWorkflowActions(directory=new URL('../.github/workflows
     blocked:rows.filter(x=>x.status==='BLOCKED_KNOWN_NODE20_PIN'),
     unsafe:rows.filter(x=>['BLOCKED_KNOWN_NODE20_PIN','UNPARSEABLE_USES_REVIEW_REQUIRED','DYNAMIC_REF_REVIEW_REQUIRED','UNRESOLVED_ACTION_REFERENCE'].includes(x.status)),
     needsReview:rows.filter(x=>!['REVIEWED_NODE24_PIN','NOT_JAVASCRIPT_ACTION_MANIFEST_VERIFIED'].includes(x.status))};
+}
+
+// The dedicated audit and local invocations remain full-repository checks.
+// Only the ordinary Intake PR job may scope proven independent changes.
+// A change outside the narrow independent set (including local actions,
+// scripts, shared manifests and the scanner itself) retains full coverage.
+export function runtimeAuditScope(changedPaths) {
+  if (!Array.isArray(changedPaths) || changedPaths.length===0) return null;
+  const affected=new Set();
+  for (const file of changedPaths) {
+    if (typeof file!=='string') return null;
+    const match=/^\.github\/workflows\/([A-Za-z0-9_.-]+\.ya?ml)$/.exec(file);
+    if (match) { affected.add(match[1]); continue; }
+    // Exact reviewed independent report paths only; no broad docs/** waiver.
+    if (file==='docs/CI_FAILURE_LEDGER_20261129.md' ||
+        file==='docs/CI_R1_R2_FINAL_LIST_20261126.md' ||
+        file==='tests/maintenance-preflight-readonly.test.mjs') continue;
+    return null;
+  }
+  return affected;
+}
+export function resolveRuntimeAuditScope({env=process.env,readEvent=filename=>JSON.parse(fs.readFileSync(filename,'utf8')),git=args=>execFileSync('git',args,{cwd:fileURLToPath(new URL('../',import.meta.url)),encoding:'utf8',timeout:5000,maxBuffer:4*1024*1024})}={}) {
+  try {
+    if (env.GITHUB_ACTIONS!=='true'||env.GITHUB_EVENT_NAME!=='pull_request'||
+        env.GITHUB_WORKFLOW!=='Intake focused regression'||env.GITHUB_JOB!=='regression') return null;
+    const e=readEvent(env.GITHUB_EVENT_PATH),p=e.pull_request;
+    const base=p?.base?.sha,head=p?.head?.sha;
+    if(e.repository?.id!==1442936296||p?.base?.repo?.id!==1442936296||
+       p?.head?.repo?.id!==1442936296||p.base.ref!=='main'||
+       !SHA40.test(base??'')||!SHA40.test(head??'')) return null;
+    const checkout=git(['rev-parse','HEAD']).trim();
+    if(!SHA40.test(checkout)||checkout!==env.GITHUB_SHA) return null;
+    // Default Intake checkout is the synthetic PR merge commit. Require its
+    // exact parents, or an exact head with a verified base ancestor.
+    if(checkout!==head){
+      const parents=git(['rev-list','--parents','-n','1',checkout]).trim().split(/\s+/);
+      if(parents.length!==3||parents[0]!==checkout||parents[1]!==base||parents[2]!==head)return null;
+    }else if(git(['merge-base',base,head]).trim()!==base)return null;
+    const raw=git(['diff','--name-only','--no-renames','-z',base,checkout,'--']);
+    if(!raw.endsWith('\0'))return null;
+    return runtimeAuditScope(raw.slice(0,-1).split('\0'));
+  }catch{return null;}
+}
+export function scopedRuntimeFindings(inventory,affected) {
+  if(affected===null)return {...inventory,independent:[]};
+  const relevant=rows=>rows.filter(row=>affected.has(row.file));
+  return {...inventory,blocked:relevant(inventory.blocked),unsafe:relevant(inventory.unsafe),
+    needsReview:relevant(inventory.needsReview),
+    independent:inventory.needsReview.filter(row=>!affected.has(row.file))};
 }
 
 if (process.argv[1] && path.resolve(process.argv[1])===fileURLToPath(import.meta.url)) {
