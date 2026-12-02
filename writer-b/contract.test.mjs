@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import {sha256,authorizeWriterBIssue,validateWriterBManifest,
   isScopedWriterPath,REQUEST_SCHEMA,APPROVAL_SCHEMA,OPERATION,SCOPE,
   CONTROL_REPO,SOURCE_REPO,ISSUE_TITLE,ISSUE_LABEL,
-  approvedCoreDrainWindowMs,EXTENDED_DRAIN_LABEL,DRAIN_1200_LABEL} from './contract.mjs';
+  approvedCoreDrainWindowMs,EXTENDED_DRAIN_LABEL,DRAIN_1200_LABEL,
+  bindWriterBPreimage,validateWriterBPreparedEffect,assertAuthenticatedWriterBIssue} from './contract.mjs';
 
 const H=value=>sha256(Buffer.from(value));
 const A='a'.repeat(40),B='b'.repeat(40);
@@ -176,4 +177,82 @@ test('GitHub B Issue authenticates private owner, exact id and raw manifest hash
   issue:{...a.event.issue,body:JSON.stringify({...a.request,
     approvalManifestPath:'../../unapproved.json'})}}}),
   {code:'WRITER_B_REQUEST_CONTRACT_STOP'});
+});
+
+function scopedPreparation(count=10){
+ const m=manifest();
+ m.files=Array.from({length:count},(_,i)=>({
+  path:i===0?'scripts/pc-writer/run-local.mjs':`lib/fixture-writer-${i}.mjs`,
+  change:i%3===1?'A':'M',beforeSha256:i%3===1?null:H('before-'+i),
+  afterSha256:H('after-'+i)
+ }));
+ const request={schema:'ZGMINI_PC_JOB_V1',requestId:'pc-fixture-preimage-20261203',
+  chatId:'chat-fixture-writer',operation:'writer-install-preimage-readonly',
+  sourceRepository:SOURCE_REPO,sourceBranch:m.sourceBranch,sourceSha:m.candidateSourceSha,
+  preimageManifestPath:'approvals/writer-preimage/fixture-writer.json',
+  preimageManifestSha256:H('scope')};
+ const effect={preimageRequestId:request.requestId,candidateSourceSha:m.candidateSourceSha,
+  sourceBranch:m.sourceBranch,files:m.files.map(({path,change,afterSha256})=>({path,change,afterSha256}))};
+ const result={status:'PASS',code:'WRITER_APPROVED_PREIMAGE_READONLY',
+  operationalWrites:0,providerCalls:0,d1Writes:0,sqliteOpened:false,
+  sourceRoot:'projects/zgmini-earnings-history-pc-release',sourceRootAbsolute:m.sourceRoot,
+  sourceHead:m.baseHead,approvedConfigSource:m.baseConfigSourceSha,
+  r6Config:{status:'PASS',configSha256:H('config')},
+  scopedPreimage:{manifestPath:request.preimageManifestPath,
+   manifestSha256:request.preimageManifestSha256,files:m.files.map(f=>({
+    path:f.path,expectedEffect:f.change,exists:f.change==='M',sha256:f.beforeSha256,
+    state:f.change==='M'?'PRESENT':'ABSENT',trackedDirty:f.change==='M'?false:null,
+    existingAdditionCollision:false
+   }))}};
+ const ledger={payloadSha:H(JSON.stringify(request)),report:{
+  schema:'ZGMINI_PC_RESULT_V1',requestId:request.requestId,chatId:request.chatId,
+  controlRepository:CONTROL_REPO,sourceRepository:SOURCE_REPO,
+  requestedSourceSha:request.sourceSha,sourceBranch:request.sourceBranch,
+  operation:request.operation,actualExecutionSha:A,status:'PASS',
+  code:result.code,protectedStateUnchanged:true,operationalWrites:0,providerCalls:0,d1Writes:0,result}};
+ const observed={sourceRoot:m.sourceRoot,head:m.baseHead,configSource:m.baseConfigSourceSha,
+  originalConfigSha256:H('config'),targetPathsClean:true,
+  beforeSha256:Object.fromEntries(m.files.map(f=>[f.path,f.beforeSha256]))};
+ return {request,ledger,effect,observed,m};
+}
+test('scoped local preparation supports 1, 4, 10 and 32 exact files without granting execution',()=>{
+ for(const count of [1,4,10,32]){
+  const x=scopedPreparation(count),bound=bindWriterBPreimage(x);
+  assert.deepEqual(bound.files,x.m.files);
+  assert.equal(validateWriterBPreparedEffect(x.m,x.effect,bound),x.m);
+  assert.throws(()=>assertAuthenticatedWriterBIssue(x.m),{code:'WRITER_B_UNVERIFIED_ISSUE_STOP'});
+ }
+});
+for(const [name,edit,code] of [
+ ['payload drift',x=>x.ledger.payloadSha=H('wrong'),'RECEIPT'],
+ ['redacted public summary',x=>delete x.ledger.report.result,'RECEIPT'],
+ ['wrong execution operation',x=>x.ledger.report.operation='core-status','RECEIPT'],
+ ['unknown protection',x=>x.ledger.report.protectedStateUnchanged=null,'RECEIPT'],
+ ['wrong scope hash',x=>x.ledger.report.result.scopedPreimage.manifestSha256=H('wrong'),'RECEIPT'],
+ ['wrong source',x=>x.effect.candidateSourceSha=A,'EFFECT'],
+ ['wrong request',x=>x.effect.preimageRequestId='pc-other-request','EFFECT'],
+ ['wrong config',x=>x.observed.originalConfigSha256=H('changed'),'BASE'],
+ ['head drift',x=>x.observed.head=B,'BASE'],
+ ['dirty target',x=>x.observed.targetPathsClean=false,'BASE'],
+ ['missing file',x=>x.ledger.report.result.scopedPreimage.files.pop(),'EFFECT'],
+ ['duplicate file',x=>x.effect.files[2]=x.effect.files[0],'FILESET'],
+ ['dirty original',x=>x.ledger.report.result.scopedPreimage.files[0].trackedDirty=true,'FILE_STATE'],
+ ['addition already present',x=>x.ledger.report.result.scopedPreimage.files[1].exists=true,'FILE_STATE'],
+ ['changed current bytes',x=>x.observed.beforeSha256[x.effect.files[0].path]=H('different'),'FILE_DRIFT'],
+ ['noop replacement',x=>x.effect.files[0].afterSha256=x.m.files[0].beforeSha256,'FILE_DRIFT'],
+])test('scoped local preparation rejects '+name,()=>{
+ const x=scopedPreparation();edit(x);
+ assert.throws(()=>bindWriterBPreimage(x),{code:'WRITER_B_PREIMAGE_'+code+'_STOP'});
+});
+test('prepared manifest rejects unrelated effect or replaced original hash',()=>{
+ const x=scopedPreparation(),bound=bindWriterBPreimage(x);
+ const changed=structuredClone(x.m);changed.files[0].beforeSha256=H('unapproved');
+ assert.throws(()=>validateWriterBPreparedEffect(changed,x.effect,bound),
+  {code:'WRITER_B_PREPARED_EFFECT_STOP'});
+ const wrongBase={...x.m,baseHead:B,baseConfigSourceSha:B};
+ assert.throws(()=>validateWriterBPreparedEffect(wrongBase,x.effect,bound),
+  {code:'WRITER_B_PREPARED_BASE_STOP'});
+ const altered=structuredClone(x.m);altered.files[0].afterSha256=H('unapproved');
+ assert.throws(()=>validateWriterBPreparedEffect(altered,x.effect,bound),
+  {code:'WRITER_B_PREPARED_EFFECT_STOP'});
 });
