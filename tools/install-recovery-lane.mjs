@@ -38,6 +38,57 @@ export function acquireRecoveryLaneUpdate(area,source){
   fs.unlinkSync(active+'/owner.json');fs.rmdirSync(active);
  };
 }
+export function verifyStagedRecoveryActivation({result,source,specDigest,installed,watchDigest,workerDigest,verifierDigest,
+ maintenanceDigest,protectionDigest,active,activeAlive,owner}){
+ return result?.status==='STAGED'&&result.sourceSha===source&&result.sourceMainSpecSha256===specDigest&&
+  installed?.recoveryLane?.sourceSha===source&&installed.sha256===watchDigest&&
+  installed.recoveryLane.sha256===workerDigest&&installed.recoveryLane.runtimeVerifierSha256===verifierDigest&&
+  result.maintenanceManifestSha256===maintenanceDigest&&result.protectionSha256===protectionDigest&&
+  active?.sourceSha===source&&activeAlive===false&&owner?.pid===result.oldPid;
+}
+// Resume only the missing activation of an exactly staged transaction. Never
+// reinstall, reuse a consumed effect, remove a lease, or stop another process.
+export async function resumeRecoveryActivation(source){
+ need(process.platform==='win32'&&!process.env.GITHUB_ACTIONS&&!process.env.RUNNER_NAME&&
+  /^[a-f0-9]{40}$/.test(source??''),'RECOVERY_INSTALL_OPERATOR_REQUIRED');
+ const rel='approvals/recovery-lanes/'+source+'.json',raw=git(['show','HEAD:'+rel]),spec=JSON.parse(raw);
+ const remote=JSON.parse(cmd('gh',['api','repos/'+repository+'/contents/'+rel+'?ref=main']));
+ need(Buffer.from(remote.content??'','base64').equals(raw)&&spec.sourceSha===source&&
+  spec.schema==='ZGMINI_RECOVERY_LANE_INSTALL_V1'&&spec.operation==='WATCHDOG_RECOVERY_LANE_ONLY',
+  'RECOVERY_INSTALL_RESUME_MAIN_SPEC_DRIFT');
+ const area=home+'/recovery-lane-install',claim=area+'/claim-'+source;
+ for(const p of [home+'/INSTALL.json',home+'/runner-watchdog.mjs',home+'/independent-recovery-lane.mjs',
+  home+'/public-controller-tree-readonly.mjs',claim+'/result.json',area+'/active/owner.json'])direct(p);
+ const result=read(claim+'/result.json'),installed=read(home+'/INSTALL.json'),active=read(area+'/active/owner.json'),owner=read(home+'/receiver/owner.json');
+ const {protection}=await import('./install-runner-watchdog.mjs');
+ need(verifyStagedRecoveryActivation({result,source,specDigest:sha(raw),installed,
+  watchDigest:sha(fs.readFileSync(home+'/runner-watchdog.mjs')),workerDigest:sha(fs.readFileSync(home+'/independent-recovery-lane.mjs')),
+  verifierDigest:sha(fs.readFileSync(home+'/public-controller-tree-readonly.mjs')),
+  maintenanceDigest:sha(fs.readFileSync(maintenance+'/MAINTENANCE_INSTALL.json')),
+  protectionDigest:sha(JSON.stringify(protection())),active,activeAlive:alive(active.pid),owner})&&
+  spec.files['tools/runner-watchdog.mjs']===installed.sha256&&spec.files['tools/independent-recovery-lane.mjs']===installed.recoveryLane.sha256&&
+  spec.files['tools/public-controller-tree-readonly.mjs']===installed.recoveryLane.runtimeVerifierSha256&&
+  sha(fs.readFileSync(claim+'/install.before.json'))===spec.installedManifestSha256&&
+  sha(fs.readFileSync(claim+'/watchdog.before.mjs'))===spec.installedWatchdogSha256,
+  'RECOVERY_INSTALL_RESUME_STAGED_STATE_UNVERIFIED');
+ need(!fs.existsSync(home+'/PAUSE')&&!fs.existsSync(home+'/GUARDIAN_STOP.txt')&&
+  !fs.existsSync(maintenance+'/leases/controller-install')&&!fs.existsSync(maintenance+'/leases/controller-recovery'),
+  'RECOVERY_INSTALL_RESUME_ACTIVE_EFFECT');
+ need(cmd('cscript.exe',['//NoLogo',maintenance+'/tools/maintenance-ancestry.vbs','OPERATOR',String(process.pid),'0']).trim()==='INDEPENDENT_OPERATOR'&&
+  cmd('cscript.exe',['//NoLogo',path.join(repo,'watchdog-b/guardian-rotate.vbs'),'ATTEST',String(owner.pid)]).trim()==='WATCHDOG_RUNTIME_ATTESTED',
+  'RECOVERY_INSTALL_RESUME_ORIGIN_UNVERIFIED');
+ const fresh=read(home+'/receiver/owner.json');need(fresh.pid===owner.pid&&fresh.nonce===owner.nonce&&alive(active.pid)===false,
+  'RECOVERY_INSTALL_RESUME_OWNER_CHANGED');
+ fs.writeFileSync(home+'/RECOVERY_LANE_ROTATE.json',JSON.stringify({pid:owner.pid,nonce:owner.nonce,installerPid:process.pid,sourceSha:source})+'\n',{flag:'wx'});
+ for(let n=0;n<75;n++){
+  await new Promise(resolve=>setTimeout(resolve,1000));
+  const current=read(home+'/receiver/owner.json'),status=read(home+'/INDEPENDENT_RECOVERY_STATUS.json');
+  if(current.pid!==owner.pid&&alive(current.pid)&&status.watchdogPid===current.pid&&status.sourceSha===source&&
+   status.status==='LISTENING'&&Number.isSafeInteger(status.pid)&&alive(status.pid)&&Date.now()-Date.parse(status.at)<45000)
+   return {status:'PASS',code:'RECOVERY_INSTALL_STAGED_ACTIVATION_RESUMED',sourceSha:source,oldPid:owner.pid,newPid:current.pid,reinstalled:false};
+ }
+ throw Object.assign(Error(),{code:'RECOVERY_INSTALL_RESUME_ACTIVATION_UNKNOWN'});
+}
 export async function install(source){
  need(process.platform==='win32'&&!process.env.GITHUB_ACTIONS&&!process.env.RUNNER_NAME,'RECOVERY_INSTALL_OPERATOR_REQUIRED');
  need(/^[a-f0-9]{40}$/.test(source??''),'RECOVERY_INSTALL_SOURCE_INVALID');
@@ -171,5 +222,6 @@ export async function install(source){
  }
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
- try{console.log(JSON.stringify(await install(process.argv[2])));}catch(e){console.log(JSON.stringify({status:'AUTOMATION_BLOCKED',code:/^[A-Z0-9_]+$/.test(e.code??'')?e.code:'RECOVERY_INSTALL_UNVERIFIED'}));process.exitCode=2;}
+ try{console.log(JSON.stringify(await (process.argv[2]==='--resume-activation'&&process.argv.length===4?
+  resumeRecoveryActivation(process.argv[3]):install(process.argv[2]))));}catch(e){console.log(JSON.stringify({status:'AUTOMATION_BLOCKED',code:/^[A-Z0-9_]+$/.test(e.code??'')?e.code:'RECOVERY_INSTALL_UNVERIFIED'}));process.exitCode=2;}
 }

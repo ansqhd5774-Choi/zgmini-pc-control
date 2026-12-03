@@ -5,7 +5,10 @@ import {createHash} from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
 import {parseRecoveryLaneIssue,parseRecoveryLaneUpdate,validateRecoveryLaneSpec,verifyRecoveryMaintenanceSpec,sameRecoveryCas,decideSupervisorReconnect,processRecoveryLaneIssue,runRecoveryLoop} from '../tools/independent-recovery-lane.mjs';
-import {verifyBootstrapLease,acquireRecoveryLaneUpdate} from '../tools/install-recovery-lane.mjs';
+import {verifyBootstrapLease,acquireRecoveryLaneUpdate,verifyStagedRecoveryActivation} from '../tools/install-recovery-lane.mjs';
+import {startRecoveryInstaller} from '../tools/independent-recovery-lane.mjs';
+import {execFileSync} from 'node:child_process';
+import {pathToFileURL} from 'node:url';
 import {parseWriterPreparationIssue,projectWriterPreparation,processWriterPreparationIssue} from '../tools/independent-recovery-lane.mjs';
 
 const prepareIssue=()=>({number:9000,state:'open',title:'pc-writer-prepare-readonly',
@@ -59,6 +62,37 @@ test('Writer preparation output injection is not persisted or published; timeout
  assert.equal(JSON.stringify(published).includes('not-for-publication'),false);assert.equal(x.record.result,undefined);
  const y=preparationFixture();y.ports.prepare=()=>{throw Object.assign(Error(),{code:'WRITER_PREPARATION_EXECUTION_TIMEOUT'});};
  assert.equal((await processWriterPreparationIssue(prepareIssue(),y.ports)).status,'UNKNOWN');
+});
+test('recovery installer is detached from the worker and uses only the fixed installer argument',()=>{
+ let observed,unreferenced=false;
+ startRecoveryInstaller('/trusted','a'.repeat(40),(binary,args,options)=>{
+  observed={binary,args,options};return {on:()=>{},unref:()=>{unreferenced=true;}};
+ });
+ assert.equal(observed.options.detached,true);assert.equal(observed.options.windowsHide,true);
+ assert.equal(observed.options.stdio,'ignore');assert.equal(observed.args[1],'a'.repeat(40));assert.equal(unreferenced,true);
+});
+test('detached recovery installer actually survives source worker exit',async()=>{
+ const directory=fs.mkdtempSync(path.join(os.tmpdir(),'recovery-worker-lifetime-'));
+ fs.mkdirSync(path.join(directory,'tools'));
+ fs.writeFileSync(path.join(directory,'tools/install-recovery-lane.mjs'),
+  `import fs from 'node:fs';setTimeout(()=>fs.writeFileSync(${JSON.stringify(path.join(directory,'complete'))},'done'),250);`);
+ const moduleUrl=pathToFileURL(path.resolve('tools/independent-recovery-lane.mjs')).href;
+ const launcher=`import {spawn} from 'node:child_process';import {startRecoveryInstaller} from ${JSON.stringify(moduleUrl)};`+
+  `startRecoveryInstaller(${JSON.stringify(directory)},'${'a'.repeat(40)}',(_binary,args,options)=>spawn(process.execPath,args,options));process.exit(0);`;
+ execFileSync(process.execPath,['--input-type=module','-e',launcher],{windowsHide:true,timeout:10000});
+ for(let i=0;i<100&&!fs.existsSync(path.join(directory,'complete'));i++)await new Promise(resolve=>setTimeout(resolve,50));
+ assert.equal(fs.readFileSync(path.join(directory,'complete'),'utf8'),'done');
+ fs.rmSync(directory,{recursive:true});
+});
+test('activation resume requires exact staged source, protection, original owner and dead updater',()=>{
+ const state={result:{status:'STAGED',sourceSha:'source',sourceMainSpecSha256:'spec',maintenanceManifestSha256:'maintenance',protectionSha256:'protected',oldPid:1},
+  source:'source',specDigest:'spec',installed:{sha256:'watch',recoveryLane:{sourceSha:'source',sha256:'worker',runtimeVerifierSha256:'verifier'}},
+  watchDigest:'watch',workerDigest:'worker',verifierDigest:'verifier',maintenanceDigest:'maintenance',protectionDigest:'protected',
+  active:{sourceSha:'source'},activeAlive:false,owner:{pid:1}};
+ assert.equal(verifyStagedRecoveryActivation(state),true);
+ for(const patch of [{activeAlive:true},{owner:{pid:2}},{workerDigest:'changed'},{specDigest:'changed'},
+  {protectionDigest:'changed'},{maintenanceDigest:'changed'},{result:{...state.result,status:'PASS'}}])
+  assert.equal(verifyStagedRecoveryActivation({...state,...patch}),false);
 });
 const hash=b=>createHash('sha256').update(b).digest('hex');
 const spec=JSON.parse(fs.readFileSync(new URL('../approvals/maintenance-recoveries/pc-update-53610000-9e6c-4d9f-a0cf-202612020001.installed.json',import.meta.url)));
