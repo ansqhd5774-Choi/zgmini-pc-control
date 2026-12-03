@@ -11,7 +11,7 @@ import {isolatedGitEnvironment} from './git-environment.mjs';
 import {fileURLToPath} from 'node:url';
 import {setTimeout as delay} from 'node:timers/promises';
 import {sha256,approvedCoreDrainWindowMs,bindWriterBPreimage,assertWriterBPreimageBase,validateWriterBPreimageReceipt,validateWriterBPreparedEffect,validateWriterBPreparationEffect,APPROVAL_SCHEMA,SCOPE,SOURCE_REPO} from './contract.mjs';
-import {materializeApprovedWriterFile} from './insert-only-patch.mjs';
+import {materializeApprovedWriterFile,materializePreparedWriterFile} from './insert-only-patch.mjs';
 import {verifyWriterBImportAvailability,prepareWriterBImportReferences} from './import-availability.mjs';
 import {approvalPathFromIssue,verifyReadOnlyPreflight} from './preflight.mjs';
 import {performWriterBInstall,verifyWriterBPreimage,verifyWriterBCandidate} from './installer.mjs';
@@ -239,7 +239,7 @@ export function collectScopedPreparationDiagnostics({files,protectedPaths,previo
  for(const p of protectedPaths){
   try{protectedFiles.push({path:p,sha256:sha256(readProtected(p))});}catch(e){fail(0,e);}
  }
- let task,candidate,preparedReferences=null;
+ let task,candidate,preparedReferences=null;const afterSha256={};
  try{task=readTask();}catch(e){fail(1,e);}
  try{candidate=readCandidate();}catch(e){fail(2,e);}
  if(candidate){
@@ -251,8 +251,9 @@ export function collectScopedPreparationDiagnostics({files,protectedPaths,previo
     if(f.change==='M'&&!beforeFiles.has(f.path)){unknown(3);continue;}
     const before=f.change==='M'?beforeFiles.get(f.path):null;
     const entry={...f,beforeSha256:f.change==='M'?previous.get(f.path).sha256:null};
-    const after=materializeApprovedWriterFile(entry,bytes,Object.hasOwn(f,'insertions')?before:null);
+    const after=materializePreparedWriterFile(entry,bytes,Object.hasOwn(f,'insertions')?before:null);
     afterFiles.set(f.path,after);
+    afterSha256[f.path]=sha256(after);
     if(f.change==='M')verifiedBefore.set(f.path,beforeFiles.get(f.path));
    }catch(e){fail(2,e);unknown(3);}
   }
@@ -278,7 +279,7 @@ export function collectScopedPreparationDiagnostics({files,protectedPaths,previo
   if(importFailure)e.importFailure=importFailure.error;
   throw e;
  }
- return {beforeSha256,protectedFiles,task,candidate,preparedReferences};
+ return {beforeSha256,afterSha256,protectedFiles,task,candidate,preparedReferences};
 }
 
 // Read-only preparation in the existing authenticated local Owner environment.
@@ -327,6 +328,7 @@ export function prepareScopedWriterBValidated({request,ledger,effect,scope,issue
   },
   readCandidate:()=>readCandidateInputs(effect,candidateRoot),existing:existingImportProbe(source)});
  observed.beforeSha256=diagnostics.beforeSha256;
+ observed.afterSha256=diagnostics.afterSha256;
  const binding=bindWriterBPreimage({request,ledger,effect,observed});
  const {xml,consumers}=diagnostics.task;
  const manifest={schema:APPROVAL_SCHEMA,status:'APPROVED_B',scope:SCOPE,

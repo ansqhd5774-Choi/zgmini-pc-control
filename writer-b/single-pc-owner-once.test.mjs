@@ -141,6 +141,9 @@ test('scoped insert preparation checks composed operational AFTER, excluding unr
   readOriginal:()=>original,probeAddition:()=>null,readProtected:()=>original,readTask:()=>({}),
   readCandidate:()=>({inputs:new Map([[file,candidate]])}),existing:p=>{assert.equal(p,dependency);return true;}};
  assert.ok(collectScopedPreparationDiagnostics(ports).preparedReferences);
+ files[0].afterSha256=null;
+ assert.equal(collectScopedPreparationDiagnostics(ports).afterSha256[file],sha256(composed));
+ files[0].afterSha256=sha256(composed);
  assert.equal(composed.toString().includes('operatingOnly'),true);
  assert.equal(composed.toString().includes('unrelated-missing-main'),false);
  let error;try{collectScopedPreparationDiagnostics({...ports,existing:()=>({available:false,reason:'NOT_FOUND'})});}catch(e){error=e;}

@@ -1,6 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {applyApprovedInsertions,validateInsertions} from './insert-only-patch.mjs';
+import {applyApprovedInsertions,validateInsertions,materializePreparedWriterFile,materializeApprovedWriterFile} from './insert-only-patch.mjs';
+import {createHash} from 'node:crypto';
+test('derived insert preparation preserves final installer hash verification and exact original/candidate binding',()=>{
+ const hash=b=>createHash('sha256').update(b).digest('hex');
+ const original=Buffer.from('const anchor=1;\n'),candidate=Buffer.from('const mainOnly=2;\n');
+ const entry={path:'scripts/pc-writer/local-cycle.mjs',change:'M',beforeSha256:hash(original),afterSha256:null,
+  candidateSha256:hash(candidate),insertions:[{anchor:'const anchor=1;',position:'after',text:'// exact patch\n'}]};
+ const after=materializePreparedWriterFile(entry,candidate,original),manifestFile={...entry,afterSha256:hash(after)};
+ assert.deepEqual(materializeApprovedWriterFile(manifestFile,candidate,original),after);
+ assert.throws(()=>materializeApprovedWriterFile({...manifestFile,afterSha256:'f'.repeat(64)},candidate,original),{code:'WRITER_B_INSERT_AFTER_SHA_STOP'});
+ assert.throws(()=>materializePreparedWriterFile(entry,candidate,Buffer.from('different original')),{code:'WRITER_B_INSERT_PREIMAGE_DRIFT_STOP'});
+ assert.throws(()=>materializePreparedWriterFile(entry,Buffer.from('different candidate'),original),{code:'WRITER_B_INSERT_CANDIDATE_DRIFT_STOP'});
+ assert.throws(()=>materializePreparedWriterFile({path:entry.path,change:'M',afterSha256:null},candidate),{code:'WRITER_B_OVERLAY_CANDIDATE_DRIFT_STOP'});
+});
 
 const anchorA="const publish=process.argv.includes('--publish');";
 const anchorB='  // Reuse the existing public snapshot table; publish only the bounded display score.';
