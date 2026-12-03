@@ -10,7 +10,7 @@ import {spawnSync} from 'node:child_process';
 import {isolatedGitEnvironment} from './git-environment.mjs';
 import {fileURLToPath} from 'node:url';
 import {setTimeout as delay} from 'node:timers/promises';
-import {sha256,approvedCoreDrainWindowMs,bindWriterBPreimage,validateWriterBPreimageReceipt,validateWriterBPreparedEffect,validateWriterBPreparationEffect,APPROVAL_SCHEMA,SCOPE,SOURCE_REPO} from './contract.mjs';
+import {sha256,approvedCoreDrainWindowMs,bindWriterBPreimage,assertWriterBPreimageBase,validateWriterBPreimageReceipt,validateWriterBPreparedEffect,validateWriterBPreparationEffect,APPROVAL_SCHEMA,SCOPE,SOURCE_REPO} from './contract.mjs';
 import {materializeApprovedWriterFile} from './insert-only-patch.mjs';
 import {verifyWriterBImportAvailability,prepareWriterBImportReferences} from './import-availability.mjs';
 import {approvalPathFromIssue,verifyReadOnlyPreflight} from './preflight.mjs';
@@ -280,7 +280,7 @@ export function collectScopedPreparationDiagnostics({files,protectedPaths,previo
 // No installation authorization is manufactured here; the existing Installer
 // remains the only mutation transaction and requires its own genuine seal.
 export function prepareScopedWriterBManifest(input){return prepareScopedWriterBValidated(input).manifest;}
-export function prepareScopedWriterBValidated({request,ledger,effect,scope,issueNumber,candidateRoot}){
+function readScopedWriterBBase({request,ledger,effect,scope,issueNumber},checkTargets){
  validateWriterBPreparationEffect(effect,{request,scope,issueNumber});
  need(process.platform==='win32'&&os.hostname().toUpperCase()==='PC',
   'WRITER_B_PREPARATION_HOST_STOP');
@@ -292,17 +292,21 @@ export function prepareScopedWriterBValidated({request,ledger,effect,scope,issue
  const {result,previous}=validateWriterBPreimageReceipt({request,ledger,effect});
  const config=readConfig(configPath);
  const shape={files:effect.files,protectedFiles:effect.protectedPaths.map(p=>({path:p}))};
- statusSnapshot(source,shape);
+ if(checkTargets)statusSnapshot(source,shape);
  const observed={sourceRoot:source,head:git(source,'rev-parse','HEAD'),
-  configSource:config.json.source,originalConfigSha256:sha256(config.raw),targetPathsClean:true};
- // Base identity remains a shared prerequisite. Do not read additional
- // operational evidence for a stale/unbound original A.
- need(result.sourceRoot==='projects/zgmini-earnings-history-pc-release'&&
-  result.sourceRootAbsolute===source&&SHA40.test(result.sourceHead??'')&&
-  /^[a-f0-9]{64}$/i.test(result.r6Config?.configSha256??'')&&result.sourceHead===observed.head&&
-  result.approvedConfigSource===observed.configSource&&result.sourceHead===result.approvedConfigSource&&
-  result.r6Config?.status==='PASS'&&result.r6Config.configSha256===observed.originalConfigSha256,
-  'WRITER_B_PREIMAGE_BASE_STOP');
+  configSource:config.json.source,originalConfigSha256:sha256(config.raw),targetPathsClean:checkTargets};
+ assertWriterBPreimageBase(result,observed);
+ return {result,previous,source,configPath,coreTask,observed};
+}
+
+// Read-only fast refusal before candidate checkout; no lock, Claim or grant.
+export function assertScopedWriterBBaseBeforeCandidate(input){
+ readScopedWriterBBase(input,false);
+}
+
+export function prepareScopedWriterBValidated({request,ledger,effect,scope,issueNumber,candidateRoot}){
+ const {result,previous,source,configPath,coreTask,observed}=readScopedWriterBBase(
+  {request,ledger,effect,scope,issueNumber},true);
  const entrypoints=effect.files.filter(f=>['scripts/pc-writer/run-local.mjs',
   'scripts/pc-writer/local-cycle.mjs'].includes(f.path.toLowerCase())).map(f=>f.path);
  const diagnostics=collectScopedPreparationDiagnostics({files:effect.files,protectedPaths:effect.protectedPaths,previous,
