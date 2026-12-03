@@ -239,7 +239,7 @@ function receiverWaitFixture(t){
  const calls=[];
  f.opts.executeBPort=async i=>{calls.push('B:'+i.number);return pendingReceiver();};
  f.opts.executeAPort=async i=>{calls.push('A:'+i.number);return {status:'PASS',code:'FIXTURE_READ'};};
- return {...f,calls};
+ return Object.assign(f,{calls});
 }
 
 test('Receiver-only B waiting retains QUEUED receipt and lets one later independent A execute',async t=>{
