@@ -1,0 +1,63 @@
+{
+  "schema": "ZGMINI_WRITER_B_PREPARATION_EFFECT_V1",
+  "status": "PREPARATION_ONLY",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "sourceBranch": "main",
+  "candidateSourceSha": "34d507594c93385efb9409b474b5fddb038b23fb",
+  "preimageIssueNumber": 5663,
+  "preimageRequestId": "pc-w06-russell-etf-r1-preimage-20261204-01",
+  "preimageManifestPath": "approvals/writer-preimage/w06-russell-etf-r1-20261204.json",
+  "preimageManifestSha256": "d8b2dc146d179cbd9d1ef9eb592ae6c80387dc9b09065b7b42b504537a73be0e",
+  "preimageExecutionSha": "f26d3c07ee4db79270659e4b048592904bbf6537",
+  "files": [
+    {
+      "path": "lib/etf-market-fear-greed-r2.mjs",
+      "change": "M",
+      "afterSha256": "50dc8b0310f06f4eeb858b9960239ffafd11e69ea984f5bc9577beabd587a166"
+    },
+    {
+      "path": "scripts/pc-writer/etf-market-fear-greed-cycle-r2.mjs",
+      "change": "M",
+      "afterSha256": "10d5ffa24fc00ef92d313966cac41e9278e7905e6635195b29d513e91874c071"
+    },
+    {
+      "path": "scripts/pc-writer/us-breadth-paid-r2-cycle.mjs",
+      "change": "M",
+      "afterSha256": "57f0bad70c8f0cac63f2ff6c45f38d8d8b68c573642e3481ee8d83946c27bf58"
+    },
+    {
+      "path": "worker/nasdaq-fg-public-r1.mjs",
+      "change": "M",
+      "afterSha256": "583de4cdc9fe910ec8d2b33c93901f84fb56b9a4d8c2f1aec963618685cf0657"
+    },
+    {
+      "path": "scripts/pc-writer/local-cycle.mjs",
+      "change": "M",
+      "afterSha256": null,
+      "candidateSha256": "6f808ec9b71bb1450070d0315f49c61c2118e31c02c2ec6bad0e5972ef826ab2",
+      "insertions": [
+        {
+          "anchor": " // Paid sector/theme inputs share one stored archive; no extra Task or publisher.",
+          "position": "before",
+          "text": " let russellOutcome={nonBlocking:true,status:lane!=='core'?'SKIPPED_KOREA_LANE':\n  process.argv.includes('--publish')?'RUSSELL_ETF_OUTCOME_UNVERIFIED':'SKIPPED_READONLY_LANE'};\n"
+        },
+        {
+          "anchor": "   const runPaidUsR2WithDowOutcome=runPaidUsR2StoredCycle;",
+          "position": "before",
+          "text": "   const runPaidUsR2WithRussellOutcome=runPaidUsR2StoredCycle;\n   {\n    const runPaidUsR2StoredCycle=(root,options)=>runPaidUsR2WithRussellOutcome(root,{...options,onRussellOutcome:outcome=>{russellOutcome=outcome;}});\n"
+        },
+        {
+          "anchor": "    await runPaidUsR2StoredCycle(base,{publish:true})));",
+          "position": "after",
+          "text": "   }\n"
+        },
+        {
+          "anchor": " save(path.join(base,'local-cycle-last-run.json'),report);console.log(JSON.stringify(report));",
+          "position": "before",
+          "text": " report.russell=russellOutcome;\n"
+        }
+      ]
+    }
+  ],
+  "protectedPaths": []
+}
