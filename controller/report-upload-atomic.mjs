@@ -57,23 +57,31 @@ export async function uploadVerifiedReportPairAtomic({api,repository,runId,attem
   }
   return state;
  };
+ // Git blobs are content-addressed and immutable within this invocation.
+ // Reuse only blobs whose create response matched the exact local byte hash.
+ // Ref conflicts require a new base tree and commit, not another blob upload.
+ let verifiedBlobs=null;
+ const links=bytes.map(x=>`https://github.com/${repository}/blob/main/${x.file}`);
  for(let retry=0;retry<maxRefRetries;retry++){
   const parentSha=await readRef();
   const existing=await inspectExisting(parentSha);
   if(existing.every(Boolean)){
-   return {links:bytes.map(x=>`https://github.com/${repository}/blob/main/${x.file}`),
+   return {links,
     commitSha:null,alreadyVerified:true,atomicCommitCreated:false,refRetries:retry};
   }
   const parent=await api('git/commits/'+parentSha);
   if(parent.status!==200||!/^([a-f0-9]{40})$/.test(parent.data?.tree?.sha??''))throw uploadFailure('REPORT_GIT_BASE_TREE_UNAVAILABLE');
-  const blobs=[];
-  for(const item of bytes){
-   const created=await api('git/blobs','POST',{content:item.bytes.toString('base64'),encoding:'base64'});
-   const expected=gitBlobSha(item.bytes);
-   if(created.status!==201||created.data?.sha!==expected)throw uploadFailure('REPORT_GIT_BLOB_CREATE_UNVERIFIED');
-   blobs.push({path:item.file,mode:'100644',type:'blob',sha:expected});
+  if(verifiedBlobs===null){
+   const blobs=[];
+   for(const item of bytes){
+    const created=await api('git/blobs','POST',{content:item.bytes.toString('base64'),encoding:'base64'});
+    const expected=gitBlobSha(item.bytes);
+    if(created.status!==201||created.data?.sha!==expected)throw uploadFailure('REPORT_GIT_BLOB_CREATE_UNVERIFIED');
+    blobs.push({path:item.file,mode:'100644',type:'blob',sha:expected});
+   }
+   verifiedBlobs=blobs;
   }
-  const tree=await api('git/trees','POST',{base_tree:parent.data.tree.sha,tree:blobs});
+  const tree=await api('git/trees','POST',{base_tree:parent.data.tree.sha,tree:verifiedBlobs});
   if(tree.status!==201||!/^([a-f0-9]{40})$/.test(tree.data?.sha??''))throw uploadFailure('REPORT_GIT_TREE_CREATE_UNVERIFIED');
   const commit=await api('git/commits','POST',{message:`report: PC job ${runId}-${attempt} seat ${seat} (JSON+TXT)`,
    tree:tree.data.sha,parents:[{sha:parentSha}]});
@@ -86,7 +94,19 @@ export async function uploadVerifiedReportPairAtomic({api,repository,runId,attem
    // write until the resulting branch state is known.
    const current=await readRef().catch(()=>null);
    if(current===commitSha)update={status:200,data:{object:{sha:commitSha}}};
-   else throw uploadFailure('REPORT_GIT_REF_OUTCOME_UNKNOWN');
+   else if(current){
+    // Main may already have advanced again. Exact bytes at an immutable
+    // observed tip prove delivery, not that our ambiguous PATCH succeeded.
+    // Never retry the PATCH or attribute an unproved commit to this request.
+    let delivered=false;
+    try{delivered=(await inspectExisting(current)).every(Boolean);}
+    catch(error){
+     if(error?.code==='REPORT_REMOTE_CONTENT_CHANGED')throw error;
+    }
+    if(delivered)return {links,commitSha:null,alreadyVerified:true,
+     atomicCommitCreated:false,refRetries:retry};
+    throw uploadFailure('REPORT_GIT_REF_OUTCOME_UNKNOWN');
+   }else throw uploadFailure('REPORT_GIT_REF_OUTCOME_UNKNOWN');
   }
   if([409,422].includes(update.status)){
    if(retry+1<maxRefRetries){await wait(100*(retry+1));continue;}
@@ -98,7 +118,7 @@ export async function uploadVerifiedReportPairAtomic({api,repository,runId,attem
    const r=await api('contents/'+item.file+'?ref='+commitSha);
    if(r.status!==200||!verifyAtomicRemoteFile(r,item.bytes))throw uploadFailure('REPORT_GIT_ATOMIC_READBACK_FAILED');
   }
-  return {links:bytes.map(x=>`https://github.com/${repository}/blob/main/${x.file}`),
+  return {links,
    commitSha,alreadyVerified:false,atomicCommitCreated:true,refRetries:retry};
  }
  throw uploadFailure('REPORT_GIT_REF_CONFLICT');
