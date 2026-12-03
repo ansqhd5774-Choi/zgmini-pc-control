@@ -1584,6 +1584,78 @@ export function inspectSuccessfulProtectionHistoryReadonly({requestId,original,r
  }catch{return unknown('HISTORICAL_PROTECTION_EVIDENCE_UNVERIFIED');}
 }
 
+// Exact incident #5667/#5666: compare durable Writer source switch evidence
+// with the original maintenance pause. No caller-selected paths or raw bytes.
+export function inspect5667WriterOverlapReadonly({readBytes=readFixedReadonlyBytes}={}){
+ const unknown=code=>({status:'UNVERIFIED',code,recoveryEligible:false,executionAuthorized:false});
+ const original='pc-update-18830000-5665-4cf1-9a31-202612040001';
+ const writer='b5663000-1903-4e1f-9a60-202612040002';
+ const effect='e52167986f1f724110b8808b2583ad6b6aa01cfa974f3920c7e45aad6c313812';
+ const manifest='310384cd0cb99d5b511486d6201fd6356f94688f9e978da162f1288ca5e757c8';
+ const target='067bb3b9e080b71e3790f2da807cc03bed5d59fc';
+ const candidate='34d507594c93385efb9409b474b5fddb038b23fb';
+ const maintenance='E:/ZGmini/automation/pc-maintenance',root='E:/ZGmini/data/pc-writer';
+ const dir=path.join(root,'writer-b-install-once',writer);
+ const specs={ledger:[path.join(maintenance,'ledger',original+'.json'),maintenance,131072],
+  backlog:[path.join(maintenance,'backlog',original+'.json'),maintenance,131072],
+  claim:[path.join(root,'writer-b-install-once','effect-'+effect+'.json'),root,4096],
+  journal:[path.join(dir,'journal.jsonl'),root,32768],
+  preimage:[path.join(dir,'preimage.json'),root,65536],
+  provenance:[path.join(dir,'provenance.json'),root,65536],
+  before:[path.join(dir,'config.original.bin'),root,65536],
+  current:[path.join(root,'config.json'),root,65536]};
+ const capture=()=>Object.fromEntries(Object.entries(specs).map(([k,[file,verifiedRoot,maxBytes]])=>
+  [k,readBytes(file,{verifiedRoot,minBytes:1,maxBytes})]));
+ const parse=(rows,k)=>JSON.parse(rows[k].bytes.toString('utf8'));
+ const time=x=>typeof x==='string'&&/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(x)?Date.parse(x):NaN;
+ try{
+  const first=capture();
+  if(!Object.values(first).every(x=>x?.ok===true&&Buffer.isBuffer(x.bytes)))return unknown('OVERLAP_EVIDENCE_MISSING');
+  const l=parse(first,'ledger'),b=parse(first,'backlog'),c=parse(first,'claim'),p=parse(first,'preimage'),v=parse(first,'provenance');
+  if(l.requestId!==original||l.issueNumber!==5667||l.status!=='RECOVERY_REQUIRED'||l.phase!=='RECOVERY_REQUIRED'||
+   l.firstFail!=='DRAINED'||l.code!=='PROTECTED_STATE_DRIFT'||b.schema!=='ZGMINI_PC_BACKLOG_V1'||b.requestId!==original||
+   !Array.isArray(b.windows)||b.windows.length!==1||b.windows[0].resumedAt!==null||
+   c.schema!=='ZGMINI_WRITER_SCOPED_EFFECT_CLAIM_V1'||c.requestId!==writer||c.effectSha256!==effect||
+   p.requestId!==writer||p.manifestSha256!==manifest||
+   v.schema!=='ZGMINI_PC_WRITER_B_LOCAL_OVERLAY_PROVENANCE_V1'||v.localOnly!==true||v.mode!=='LOCAL_OVERLAY'||
+   v.requestId!==writer||v.manifestSha!==manifest||v.baseHead!==p.head||
+   v.candidateSourceSha!==candidate||v.preparedLocalSha!==target||
+   v.localRef!=='refs/heads/writer-b/'+writer||v.changedPaths?.length!==5||
+   !/^[a-f0-9]{40}$/.test(p.head??'')||p.head===target||
+   createHash('sha256').update(first.before.bytes).digest('hex')!==p.originalConfigSha256)
+   return unknown('OVERLAP_LINEAGE_UNVERIFIED');
+  const raw=first.journal.bytes.toString('utf8');
+  if(!raw.endsWith('\n'))return unknown('OVERLAP_JOURNAL_UNVERIFIED');
+  const records=raw.trimEnd().split('\n').map(x=>JSON.parse(x));
+  const phases=records.map(x=>x.phase??x.status),times=records.map(x=>time(x.at));
+  const unique=phase=>phases.indexOf(phase)===phases.lastIndexOf(phase)&&phases.includes(phase);
+  const order=['BACKED_UP','STAGED','TASK_PAUSED','SOURCE_SWITCHED','CONFIG_SWITCHED','CORE_RESUMED','FINALIZED'];
+  if(records.length>64||records.length<7||phases[0]!=='CLAIMED'||phases.at(-1)!=='FINALIZED'||
+   !times.every((x,i)=>Number.isFinite(x)&&(!i||x>=times[i-1]))||
+   !order.every((x,i)=>unique(x)&&(!i||phases.indexOf(x)>phases.indexOf(order[i-1])))||
+   phases.some(x=>/ROLLBACK|ROLLED_BACK|RECOVERY_REQUIRED/.test(x)))
+   return unknown('OVERLAP_JOURNAL_UNVERIFIED');
+  const paused=time(b.windows[0].pausedAt),failed=time(l.updatedAt),switched=times[phases.indexOf('CONFIG_SWITCHED')];
+  if(!Number.isFinite(paused)||!Number.isFinite(failed)||paused>failed)return unknown('OVERLAP_TIME_UNVERIFIED');
+  const before=first.before.bytes.toString('utf8'),current=first.current.bytes.toString('utf8');
+  const matches=[...before.matchAll(/"source"\s*:\s*"([a-f0-9]{40})"/gi)];
+  const base=JSON.parse(before),now=JSON.parse(current);
+  if(matches.length!==1||matches[0][1]!==p.head||base.source!==p.head)
+   return unknown('OVERLAP_CONFIG_PREIMAGE_UNVERIFIED');
+  const m=matches[0],expected=Buffer.from(before.slice(0,m.index)+m[0].replace(p.head,target)+before.slice(m.index+m[0].length),'utf8');
+  const sourceOnly=expected.equals(first.current.bytes)&&now.source===target&&
+   JSON.stringify({...base,source:target})===JSON.stringify(now);
+  const second=capture();
+  if(!Object.keys(specs).every(k=>second[k]?.ok===true&&Buffer.isBuffer(second[k].bytes)&&first[k].bytes.equals(second[k].bytes)))
+   return unknown('OVERLAP_EVIDENCE_CHANGED');
+  return {status:'OBSERVED',code:'WRITER_CONFIG_SWITCH_OVERLAP_READONLY',writerIssue:5666,maintenanceIssue:5667,
+   configSwitchedAt:records[phases.indexOf('CONFIG_SWITCHED')].at,pausedAt:b.windows[0].pausedAt,
+   failureLedgerAt:l.updatedAt,switchInsidePauseBeforeFailure:switched>=paused&&switched<=failed,
+   currentMatchesAuthorizedSourceOnlyChange:sourceOnly,writerFinalized:true,
+   originalMaintenanceBaselineReconstructed:false,recoveryEligible:false,executionAuthorized:false};
+ }catch{return unknown('OVERLAP_EVIDENCE_UNVERIFIED');}
+}
+
 // Opt-in current recovery evidence, using the same seven fixed-root reads.
 // Original Owner package is independently authenticated. This projection
 // never grants recovery eligibility and never publishes raw file contents.
@@ -1627,7 +1699,7 @@ export function inspectGenericRecoveryCasReadonly(requestId,{
     const after=readApproval();
     if(after?.ok!==true||!Buffer.isBuffer(after.bytes)||!before.bytes.equals(after.bytes))
      return unknown('GENERIC_RECOVERY_CAS_DRIFT');
-    return evidence;
+    return original.issueNumber===5667&&requestId==='pc-update-18830000-5665-4cf1-9a31-202612040001'&&evidence.status==='OBSERVED'?{...evidence,writerOverlap:inspect5667WriterOverlapReadonly({readBytes})}:evidence;
    }
   }
   let ledgerUpdatedAt=null,postIssueNumber=null;
