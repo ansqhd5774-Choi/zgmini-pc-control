@@ -134,10 +134,69 @@ function inspectPrivate(fsys,home){
   lastDate:record.lastDate,comparedSessions:record.comparedSessions,
   historyComplete:record.fullYearHistory,fileSha256:matched[2]};
 }
-export function inspectUsBreadthR2PrivateReadonly(dataRoot,{fileSystem=fs}={}){
+// Existing core-status only. Preserve the public report projection and
+// never return an arbitrary error string, raw observation, path or file hash.
+const NASDAQ_BACKFILL_STATES=new Set([
+ 'STORED_READBACK_VERIFIED','RUNNING','PARTIAL','RUNNING_OTHER_CONSUMER',
+ 'FAILED_PREVIOUS_INPUTS_PRESERVED','BUDGET_EXHAUSTED',
+ 'BUDGET_UNVERIFIED_NO_COLLECTION','ETF_ARCHIVE_NOT_CONNECTED',
+ 'DATES_PRESENT_UNVERIFIED'
+]);
+const NASDAQ_CALC_STATES=new Set([
+ 'US_PAID_R2_PC_CONFIG_UNAVAILABLE','US_PAID_R2_PC_ENTITLEMENT_OR_MODE_STOP',
+ 'US_PAID_R2_PC_SOURCE_PIN_STOP','US_PAID_R2_PC_CHECKOUT_UNVERIFIED',
+ 'ETF_ARCHIVE_NOT_CONNECTED','ETF_FG_PREIMAGE_INVALID_PRESERVED',
+ 'ETF_FG_EXISTING_DATE_PRESERVED','ETF_FG_PREIMAGE_UNKNOWN_NO_RETRY',
+ 'ETF_FG_INPUTS_INCOMPLETE','ETF_FG_PRIVATE_READBACK_FAILED',
+ 'ETF_FG_PUBLIC_RECORD_NOT_READY','ETF_FG_CAS_TIME_CONFLICT',
+ 'ETF_FG_D1_OUTCOME_UNKNOWN_NO_RETRY','ETF_FG_D1_CAS_READBACK_UNVERIFIED',
+ 'ETF_FG_D1_CAS_READBACK_VERIFIED','NASDAQ_ETF_OUTCOME_UNVERIFIED'
+]);
+const NASDAQ_SAFE_ERRORS=new Set([
+ 'MP_PAID_KEY_MISSING','MP_PAID_FULL_PLAN_REQUIRED','MP_PAID_ASSET_UNAVAILABLE',
+ 'MP_PAID_STORED_SHA_MISMATCH','MP_PAID_PROJECTION_SHA_MISMATCH',
+ 'MP_PAID_ROWS_EMPTY','MP_PAID_ROWS_INVALID','MP_PAID_MANIFEST_INVALID',
+ 'MP_PAID_MANIFEST_DATE_INVALID','MP_PAID_DOWNLOAD_HOST_INVALID',
+ 'MP_PAID_FILE_SIZE_INVALID','MP_PAID_SIZE_EXCEEDED','MP_PAID_PARQUET_INVALID',
+ 'MP_PAID_ORPHAN_RAW_DIFFER','MP_PAID_ORPHAN_PROJECTION_DIFFER',
+ 'NASDAQ_ETF_RUNTIME_FAILED'
+]);
+const NASDAQ_SAFE_REASONS=new Set(['INPUTS_MISSING','DATES_PRESENT_UNVERIFIED','CANDIDATE']);
+const safeEnum=(v,allowed)=>allowed.has(v)?v:null;
+const count=(v,max)=>Number.isSafeInteger(v)&&v>=0&&v<=max?v:null;
+const httpCode=v=>typeof v==='string'&&/^MP_PAID_(?:API|FILE)_HTTP_[1-5][0-9]{2}$/.test(v)?v:null;
+const safeNasdaqError=v=>safeEnum(v,NASDAQ_SAFE_ERRORS)??httpCode(v);
+function inspectNasdaqLastRun(fsys,home,approvedSourceSha){
+ const empty={state:'UNVERIFIED',at:null,sourceMatchesApproved:null,
+  backfill:null,calculation:null,livePublicationVerified:false};
+ try{
+  const bytes=fixedBytes(fsys,path.join(home,'nasdaq-last-run.json'),MAX_RECEIPT_BYTES);
+  if(!bytes)return {...empty,state:'CHECKPOINT_UNAVAILABLE'};
+  const r=JSON.parse(bytes.toString('utf8'));
+  if(r?.schema!=='ZGMINI_NASDAQ_ETF_LAST_RUN_V1'||!(/^[a-f0-9]{40}$/.test(r.source??''))
+   ||typeof r.at!=='string'||!Number.isFinite(Date.parse(r.at))
+   ||new Date(r.at).toISOString()!==r.at)
+   return {...empty,state:'CHECKPOINT_INVALID'};
+  const matches=/^[a-f0-9]{40}$/.test(approvedSourceSha??'')
+   ?r.source===approvedSourceSha:null;
+  const b=r.backfill,c=r.calculation;
+  return {...empty,state:matches===true?'RECORDED_SOURCE_MATCHED':'RECORDED_SOURCE_UNVERIFIED',
+   at:r.at,sourceMatchesApproved:matches,
+   backfill:b?{status:safeEnum(b.status,NASDAQ_BACKFILL_STATES),
+    code:safeNasdaqError(b.code),downloaded:count(b.downloaded,40),
+    requestedDates:count(b.requestedDates,40),missing:count(b.missing,753),
+    remaining:count(b.remaining,753)}:null,
+   calculation:c?{status:safeEnum(c.status,NASDAQ_CALC_STATES),
+    code:safeNasdaqError(c.code),reason:safeEnum(c.reason,NASDAQ_SAFE_REASONS),
+    missingDates:count(c.missingDates,753),ready:count(c.ready,250),
+    points:count(c.points,250),d1Writes:count(c.d1Writes,1)}:null};
+ }catch{return {...empty,state:'CHECKPOINT_READ_FAILED'};}
+}
+
+export function inspectUsBreadthR2PrivateReadonly(dataRoot,{fileSystem=fs,approvedSourceSha=null}={}){
  const fail={status:'STATE_UNKNOWN',code:'US_R2_PRIVATE_READONLY_UNAVAILABLE',
   source:'FIXED_PC_MARKETPARQUET_PAID_RECEIPTS',evidenceLevel:'FILE_METADATA_ONLY',
-  stockDaily:null,etfDaily:null,privateOutput:null,
+  stockDaily:null,etfDaily:null,privateOutput:null,nasdaqLastRun:null,
   providerCalls:0,d1Writes:0,operationalWrites:0,sqliteOpened:false};
  if(typeof dataRoot!=='string'||!path.isAbsolute(dataRoot))return fail;
  const root=path.join(dataRoot,'pc-writer'),home=path.join(root,'marketparquet-paid');
@@ -147,6 +206,7 @@ export function inspectUsBreadthR2PrivateReadonly(dataRoot,{fileSystem=fs}={}){
   const inventory=TYPES.map(type=>inspectDates(fileSystem,home,type));
   const privateOutput=inspectPrivate(fileSystem,home);
   return {...fail,status:'PASS',code:'US_R2_PRIVATE_RECEIPTS_INVENTORIED',
-   stockDaily:inventory[0],etfDaily:inventory[1],privateOutput};
+   stockDaily:inventory[0],etfDaily:inventory[1],privateOutput,
+   nasdaqLastRun:inspectNasdaqLastRun(fileSystem,home,approvedSourceSha)};
  }catch{return {...fail,code:'US_R2_PRIVATE_READ_FAILED'};}
 }
