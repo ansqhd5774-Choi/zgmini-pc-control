@@ -730,3 +730,116 @@ test('rollback refuses external drift and preserves both failures without overwr
  assert.equal(out.rollbackFailureCode,'WRITER_B_CONFIG_ROLLBACK_DRIFT_STOP');assert.equal(state.retained,true);
  assert.equal(state.steps.includes('rollback-config'),false);assert.equal(state.steps.includes('rollback-source'),false);
 });
+
+// #5480: natural idle polling must not hold the installation mutex.
+function unlockedIdleFixture(options={}){
+ const {io,state}=mockIO(options);
+ let held=false;
+ const acquire=io.acquireSharedWriterLock,release=io.releaseSharedWriterLock;
+ io.acquireSharedWriterLock=async id=>{assert.equal(held,false);await acquire(id);held=true;};
+ io.releaseSharedWriterLock=async args=>{assert.equal(held,true);await release(args);held=false;};
+ const observedBudgets=[];
+ io.observeCoreIdleBeforeLock=async windowMs=>{
+  assert.equal(held,false);assert.equal(state.claimed,false);
+  assert.ok(Number.isInteger(windowMs)&&windowMs>0&&windowMs<=360000);
+  observedBudgets.push(windowMs);state.steps.push('unlocked-idle');
+ };
+ io.assertCoreIdleBeforeClaim=async()=>{
+  assert.equal(held,true);assert.equal(state.claimed,false);
+  state.steps.push('locked-idle-recheck');
+ };
+ return {io,state,observedBudgets,isHeld:()=>held};
+}
+
+test('natural idle observation does not acquire or hold the Writer lock before fresh validation',async()=>{
+ const {io,state,isHeld,observedBudgets}=unlockedIdleFixture();
+ const out=await performWriterBInstall(auth(),io);
+ assert.equal(out.status,'WRITER_B_INSTALLED_VERIFIED');
+ assert.deepEqual(state.steps.slice(0,6),['unlocked-idle','lock','preimage','candidate','locked-idle-recheck','claim']);
+ assert.equal(state.steps.includes('window'),false);
+ assert.ok(state.steps.indexOf('window-final')<state.steps.indexOf('pause'));
+ assert.equal(observedBudgets.length,1);assert.equal(isHeld(),false);
+});
+
+test('a long busy Core defers outside the lock without consuming the request',async()=>{
+ const {io,state,isHeld}=unlockedIdleFixture();
+ io.observeCoreIdleBeforeLock=async()=>{
+  assert.equal(isHeld(),false);state.steps.push('unlocked-idle-timeout');
+  throw Object.assign(new Error('busy'),{code:'WRITER_B_CORE_ACTIVE_WINDOW_DEFERRED'});
+ };
+ const out=await performWriterBInstall(auth(),io);
+ assert.equal(out.status,'WRITER_B_PREFLIGHT_STOP');
+ assert.equal(out.code,'WRITER_B_CORE_ACTIVE_WINDOW_DEFERRED');
+ assert.deepEqual(state.steps,['unlocked-idle-timeout']);
+ assert.equal(state.claimed,false);assert.equal(state.acquired,false);
+});
+
+test('a Core restart releases preclaim mutex and revalidates before a single claim',async()=>{
+ const {io,state,isHeld,observedBudgets}=unlockedIdleFixture();
+ let checks=0;const assertIdle=io.assertCoreIdleBeforeClaim;
+ io.assertCoreIdleBeforeClaim=async()=>{
+  await assertIdle();
+  if(++checks===1)throw Object.assign(new Error('Core restarted'),{code:'WRITER_B_CORE_ACTIVE_WINDOW_DEFERRED'});
+ };
+ const out=await performWriterBInstall(auth(),io);
+ assert.equal(out.status,'WRITER_B_INSTALLED_VERIFIED');
+ assert.deepEqual(state.steps.slice(0,12),['unlocked-idle','lock','preimage','candidate','locked-idle-recheck','release','unlocked-idle','lock','preimage','candidate','locked-idle-recheck','claim']);
+ assert.equal(state.steps.filter(x=>x==='claim').length,1);
+ assert.equal(observedBudgets.length,2);assert.ok(observedBudgets[1]<=observedBudgets[0]);
+ assert.equal(isHeld(),false);
+});
+
+test('source drift while unlocked is rejected by the fresh original CAS without consuming the request',async()=>{
+ const {io,state,isHeld}=unlockedIdleFixture();
+ let observations=0;const observe=io.observeCoreIdleBeforeLock;
+ io.observeCoreIdleBeforeLock=async ms=>{await observe(ms);if(++observations===2)state.head='9'.repeat(40);};
+ io.assertCoreIdleBeforeClaim=async()=>{throw Object.assign(new Error('Core restarted'),{code:'WRITER_B_CORE_ACTIVE_WINDOW_DEFERRED'});};
+ const out=await performWriterBInstall(auth(),io);
+ assert.equal(out.status,'WRITER_B_PREFLIGHT_STOP');
+ assert.equal(out.code,'WRITER_B_PC_PREIMAGE_STOP');assert.equal(out.preimageCheck,'HEAD');
+ assert.equal(state.claimed,false);assert.equal(state.steps.includes('backup'),false);assert.equal(isHeld(),false);
+});
+
+test('preclaim release uncertainty never reacquires, claims or automatically retries',async()=>{
+ const {io,state}=unlockedIdleFixture({failAt:'release'});
+ io.assertCoreIdleBeforeClaim=async()=>{throw Object.assign(new Error('Core restarted'),{code:'WRITER_B_CORE_ACTIVE_WINDOW_DEFERRED'});};
+ const out=await performWriterBInstall(auth(),io);
+ assert.equal(out.status,'WRITER_B_RECOVERY_REQUIRED');
+ assert.equal(out.code,'WRITER_B_LOCK_FINALIZE_STOP');
+ assert.equal(out.recovery,'READ_ONLY_RECONCILE_LOCK_AND_SOURCE');
+ assert.equal(state.steps.filter(x=>x==='lock').length,1);
+ assert.equal(state.steps.filter(x=>x==='release').length,1);
+ assert.equal(state.claimed,false);
+});
+
+test('reserved drain mode does not enter unlocked natural idle or add a new admission gate',async()=>{
+ const {io,state}=unlockedIdleFixture();
+ io.observeCoreIdleBeforeLock=async()=>{assert.fail('reserved drain must not observe natural idle');};
+ io.assertCoreIdleBeforeClaim=async()=>{assert.fail('reserved drain must not check natural idle');};
+ const out=await performWriterBInstall(maintenanceAuth(),io);
+ assert.equal(out.status,'WRITER_B_INSTALLED_VERIFIED');
+ assert.deepEqual(state.steps.slice(0,4),['lock','preimage','candidate','claim']);
+});
+
+test('unrelated locked probe failure cannot enter the idle re-observation loop',async()=>{
+ const {io,state}=unlockedIdleFixture();
+ io.assertCoreIdleBeforeClaim=async()=>{throw Object.assign(new Error('probe invalid'),{code:'WRITER_B_TASK_PROBE_STOP'});};
+ const out=await performWriterBInstall(auth(),io);
+ assert.equal(out.status,'WRITER_B_PREFLIGHT_STOP');
+ assert.equal(out.code,'WRITER_B_TASK_PROBE_STOP');
+ assert.equal(state.steps.filter(x=>x==='unlocked-idle').length,1);
+ assert.equal(state.steps.filter(x=>x==='release').length,1);assert.equal(state.claimed,false);
+});
+
+test('the authoritative lock and consumed-request check still wins after unlocked observation',async()=>{
+ for(const [upstream,expected] of [
+  ['R17_B_SHARED_INSTALL_BUSY_NOOP_STOP','WRITER_B_SHARED_INSTALL_BUSY_NOOP_STOP'],
+  ['R17_B_REQUEST_ALREADY_CLAIMED_STOP','WRITER_B_REQUEST_ALREADY_CLAIMED_STOP'],
+ ]){
+  const {io,state}=unlockedIdleFixture();
+  io.acquireSharedWriterLock=async()=>{throw Object.assign(new Error('changed lock'),{code:upstream});};
+  const out=await performWriterBInstall(auth(),io);
+  assert.equal(out.code,expected);assert.equal(state.claimed,false);
+  assert.deepEqual(state.steps,['unlocked-idle']);
+ }
+});
