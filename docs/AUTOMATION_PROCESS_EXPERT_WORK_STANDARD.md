@@ -1,3 +1,7 @@
+## 최우선 조회·반환 규칙 — 2026-12-04
+
+**모든 담당자·신규 대화는 첫 Issue/원장 조회 전에 이 규칙부터 적용한다.** `#issuecomment-<ID>`는 인증 REST `GET /repos/{owner}/{repo}/issues/comments/{ID}`로 해당 댓글만 읽는다. 일반 업무에서 공용 #68 전체 댓글/전체 스레드 조회(`fetch_issue_comments` 포함)를 금지한다. ID 미상은 자기 Issue/requestId·직접 링크부터 찾고 필요한 페이지를 제한 조회한 뒤 대화에 반환하기 전에 관련 필드만 선별한다. 지침/코드/로그도 필요한 구간만 조회한다. 전수조사가 실제 필요한 경우 페이지별 확인·중복 제거·누락 검증을 유지하되 전체 원문을 대화에 넣지 않는다. 마지막 유효 증거를 재사용하고 새 요청/회신에 정확한 직접 링크를 남긴다. 기존 인증·권한·안전·증거 보존은 유지하며 새 실행 Gate를 만들지 않는다. [상세 공통 정본](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/main/docs/PC_AUTOMATION_STANDARD.md#조회출력대화-인계의-범위-관리) · [#5688](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5688).
+
 > **2026-12-01 사용자 확정:** 운영 호스트는 `PC` / `E:\ZGmini` 한 대다. 별도 물리 격리 PC·두 호스트 설치 절차는 폐기됐다. 기존 독립 Watchdog와 논리적 격리는 유지한다. 아래 과거 두 PC 지시보다 [단일 PC 전환](operations/single-operating-pc.md)을 우선한다.
 
 > **2026-11-23 사용자 소속 지정:** 자동화 담당자는 보조 저장소 `zgmini-pc-control / codex/pc-automation-process-improvement-20261119`를 사용한다. 프로젝트 전체 정책·우선순위·통합 계획의 정본은 메인 `zgmini / codex/controller-ops-lessons-20261105`이다. PC 자동화 구현은 이 저장소에 유지하며 본체 기능·산식·UI의 정본을 여기로 이전하지 않는다. [역할 정본](https://github.com/ansqhd5774-Choi/zgmini/blob/main/docs/REPOSITORY_ROLES.md).
