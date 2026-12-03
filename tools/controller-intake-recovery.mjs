@@ -405,7 +405,7 @@ export function collectEvidence(issueNumber=1501){
 export async function apply5667PreSwitchWindows({sourceSha,approval}={}){
  need(process.platform==='win32'&&!process.env.GITHUB_ACTIONS&&!process.env.RUNNER_NAME&&sha40(sourceSha),'PRE_SWITCH_OPERATOR_REQUIRED');
  verifyRecoveryOperator();
- const viewer=JSON.parse(execFileSync('C:/Program Files/GitHub CLI/gh.exe',['api','user'],{windowsHide:true,encoding:'utf8',timeout:30000})),repositoryIdentity=gh('');
+ const viewer=JSON.parse(execFileSync('C:/Program Files/GitHub CLI/gh.exe',['api','user'],{windowsHide:true,encoding:'utf8',timeout:30000})),repositoryIdentity=JSON.parse(execFileSync('C:/Program Files/GitHub CLI/gh.exe',['api','repos/'+repository],{windowsHide:true,encoding:'utf8',timeout:30000}));
  need(viewer.id===327938088&&viewer.login==='ansqhd5774-Choi'&&repositoryIdentity.id===1442936296&&repositoryIdentity.full_name===repository&&repositoryIdentity.owner?.id===viewer.id,'PRE_SWITCH_GITHUB_IDENTITY_UNVERIFIED');
  const first=plan5667PreSwitchIntakeRecovery(observe5667PreSwitchWindows());
  const recoveryId=REQUEST5667+'-preswitch-intake',claim=path.join(root,'leases/controller-recovery');
