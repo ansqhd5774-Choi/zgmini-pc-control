@@ -32,6 +32,7 @@ try{
  const required=['config/operations.json','controller/common.mjs','controller/engine.mjs',
   'controller/entry.mjs','controller/fear-greed-archive-readonly.mjs',
   'controller/operations.mjs','controller/supervisor.mjs','controller/upload.mjs',
+  'controller/report-upload-atomic.mjs',
   'controller/worker.mjs'];
  const files=Object.entries(host.controllerFiles);
  need(/^[a-f0-9]{40}$/.test(host.controllerSourceSha??'')&&
