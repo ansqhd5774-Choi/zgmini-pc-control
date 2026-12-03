@@ -9,7 +9,7 @@
 | 독립 Writer A 관측 | `pc-independent-cas-readonly`의 `writer-install-preimage-readonly` | 읽기 전용 preimage 관측이며 B 설치·실행 권한이나 지원 증거가 아니다. |
 | 독립 Controller B | `pc-controller-update`, `pc-r6-host-register`, `pc-theme-nine-r54-sixfile-install`, `pc-source-bundle-register` | 등록된 작업만 처리한다. 특정 테마 설치 지원을 일반 Writer B 설치 지원으로 확대하지 않는다. |
 | 기존 Writer B 설치 | `pc-writer-source-install` / `pc-writer-b-install` / `pc-writer-b-source-once.yml` | 기존 자체 Windows Runner 기반의 별도 설치 경로다. 독립 Watchdog 실행으로 표시하지 않는다. |
-| 독립 Controller를 통한 일반 Writer B 설치 | 독립 B 라우터에 `pc-writer-source-install` 미등록 | 문서만 빠진 것이 아니라 해당 연결 구현이 없다. A/B/C 정책 활성화만으로 사용 가능하다고 판정하지 않는다. |
+| 독립 Controller를 통한 일반 Writer B 설치 | `pc-writer-source-install` 등록, 고정 독립 Receiver 실행 어댑터 존재 | 아래 Task 대체 검증 수정본을 Receiver에 반영했다. 개별 Writer 설치 성공은 별도 실행 영수증으로 판정한다. |
 | 독립 Writer 준비 관측 | `pc-writer-prepare-readonly` / `pc-maintenance` | 독립 Watchdog 프로세스가 기존 로컬 `--prepare`를 실행한다. 설치 실행은 지원하지 않는다. 소스 반영·운영 설치·실제 준비 영수증은 구분한다. |
 
 구현 근거: [독립 라우터·B 실행기](../../tools/independent-cas-watchdog-runtime.mjs), [Writer B Workflow](../../.github/workflows/pc-writer-b-source-once.yml), [Writer A 계약](independent-writer-preimage.md).
@@ -24,9 +24,9 @@
 
 독립 Controller 경로만 필요한 작업에서 일반 Writer B 연결 부재는 **그 경로의 기능 누락**이다. 기존 Writer B 경로가 실제 사용 가능하면 전체 개발·운영의 BLOCKER로 확대하지 않는다. 도구 기능 부족과 운영 실행 실패도 구분한다.
 
-## 독립 Writer B 연결을 구현하는 경우
+## 독립 Writer B 연결의 적용 확인
 
-기존 Writer B 명세 검증·설치 실행기·결과 회수를 재사용하여 독립 수신 계약과 실행 어댑터에 연결한다. 기존 경로와 효과 키·자원 잠금을 공유해 이중 설치를 막고, 어댑터 의존성을 설치 번들·무결성 검증에 포함한다. 소스/회귀 검사와 운영 설치·실제 독립 영수증을 각각 확인한 뒤 지원 표를 갱신한다. 이것은 현재 미구현 범위의 설명이며, 이 문서 갱신은 어댑터 구현·설치 완료 증거가 아니다.
+기존 Writer B 명세 검증·설치 실행기·결과 회수를 재사용하는 [독립 Receiver 진입점](../../writer-b/independent-receiver-entry.mjs)이 Main에 있다. 기존 경로와 효과 키·자원 잠금을 공유해 이중 설치를 막고, 어댑터 의존성을 설치 번들·무결성 검증에 포함한다. 설치된 Receiver는 자신의 불변 source SHA를 사용하므로 Main 병합만으로 해당 소스가 운영에 반영됐다고 판단하지 않는다. 소스/회귀 검사, Receiver 갱신, 개별 Writer 설치 영수증을 구분한다.
 
 ### 독립 Writer B 소스 연결 (운영 미적용)
 
@@ -61,6 +61,10 @@ Task 추적은 `coreTaskSourceLinked` 단일 플래그를 필수조건으로 삼
 `WRITER_B_SINGLE_PC_REQUIRED_FILE_ABSENT_STOP`은 실행 접근 부재가 아니라 필수 파일 부재다. 기존 A의 파일별 PRESENT/ABSENT와 효과의 M/A를 대조하며, A 조회가 PASS라는 이유로 모든 원본이 존재한다고 해석하지 않는다. M 원본이 없으면 임의 생성하거나 검사를 낮추지 않는다. 실제 오류 코드와 기존 증거로 해당 효과 명세의 불일치를 특정하고 관련 없는 작업은 계속한다.
 
 ## 실제 운영 경로 검증 — 2026-12-03
+
+**Task 단일 조건 수정의 최신 증거:** [PR #5502](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/5502), [안전한 운영 결과](../../results/writer-preparation-task-fallback-20261203.json)를 우선한다. 실제 Task/Launcher 8개에서 `coreTaskSourceLinked=false`인 상태로 등록 계약 대체 검증 PASS. Receiver를 `dca2fd351f8deb810d9bde40eeb5b4541bb96920`으로 갱신하고 실행 의존성 전체의 설치 소스 바이트 검증도 PASS했다. 독립 준비 #5503은 Task 검증을 통과했으나 별도의 신규 import 의존성 2개 부재로 `WRITER_B_IMPORT_MISSING_DEPENDENCY_STOP`에 중단됐다. 준비·Writer 설치 성공으로 확대하지 않는다. 기존 #5497의 실패 요청은 반복하지 않았다.
+
+누락된 신규 의존성은 `scripts/pc-writer/growth-r2-saved-factor-history.mjs`, `lib/score-history/d05-final-score-local-readback-r1.mjs`다. W01 후보 `run-local.mjs`의 새 import와 현재 운영 원본의 정합성 문제이며, Task 연결 플래그나 Owner 승인 대기가 아니다. 설치 범위 또는 후보의 최소 변경 구성을 해당 작업에서 정리해야 하며 다른 업무의 전역 Gate로 만들지 않는다. 이번 Task 검증 수정에서는 파일을 임의 복사하거나 import 검사를 낮추지 않았다.
 
 [실제 증거 JSON](../../results/independent-writer-preparation-20261203.json)을 재사용한다. 일반챗과 같은 GitHub 연결 도구에서 [#5490](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5490)·[#5492](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5492)를 생성하여 독립 수신·실제 Owner CLI 실행·안전한 STOP 자동 회신을 확인했다. #5492는 진단 코드 수정본의 별도 검증이며 원본 #5490을 재실행하지 않았다. 실제 결과는 `BLOCKED / WRITER_B_SINGLE_PC_REQUIRED_FILE_ABSENT_STOP`이다. 요청 전달·실행·결과 회수 경로는 검증됐지만 `PREPARED_NOT_AUTHORIZED`나 10파일 manifest 준비 성공은 아니다.
 
