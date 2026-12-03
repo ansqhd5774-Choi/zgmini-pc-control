@@ -33,7 +33,7 @@ function fixture({readback=true,timeoutPut=false,secondMissing=false}={}){
 const gitBlobShaForTest=bytes=>createHash('sha1').update(Buffer.concat([
  Buffer.from('blob '+String(bytes.length)+String.fromCharCode(0),'utf8'),bytes
 ])).digest('hex');
-function atomicFixture({raceOnce=false,ambiguousRef=false,existing={}}={}){
+function atomicFixture({raceOnce=false,ambiguousRef=false,advanceAfterRef=null,existing={}}={}){
  let head='a'.repeat(40),tree='b'.repeat(40),externalUsed=false,commitIndex=0,patches=0;
  const files=new Map(Object.entries(existing).map(([k,v])=>[k,Buffer.from(v)]));
  const filesAtCommit=new Map(),blobs=new Map(),trees=new Map(),commits=new Map(),calls=[];
@@ -76,6 +76,19 @@ function atomicFixture({raceOnce=false,ambiguousRef=false,existing={}}={}){
    if(commit.parent!==head)return {status:422,data:{}};
    head=body.sha;tree=commit.tree;files.clear();for(const [k,v] of commit.map)files.set(k,v);
    filesAtCommit.set(head,new Map(files));
+   if(advanceAfterRef){
+    // Another writer advanced Main after our PATCH, before its response
+    // arrived. Fixture states represent exact, partial or conflicting bytes.
+    head='d'.repeat(40);
+    if(advanceAfterRef==='partial')files.delete('results/12345-1-seat-2.txt');
+    if(advanceAfterRef==='missing'){
+     files.delete('results/12345-1-seat-2.json');files.delete('results/12345-1-seat-2.txt');
+    }
+    if(advanceAfterRef==='changed')files.set('results/12345-1-seat-2.txt',Buffer.from('different'));
+    files.set('another-result.txt',Buffer.from('preserved'));
+    filesAtCommit.set(head,new Map(files));
+    throw Error('simulated lost response with another Main update');
+   }
    if(ambiguousRef)throw Error('simulated lost ref update response');
    return {status:200,data:{object:{sha:head}}};
   }
@@ -127,6 +140,10 @@ test('atomic report pair rebuilds on the latest Main after a non-fast-forward co
  assert.equal(result.atomicCommitCreated,true);
  assert.equal(result.refRetries,1);
  assert.equal(f.getPatches(),2);
+ // A verified content-addressed blob need not be uploaded twice.
+ assert.equal(f.calls.filter(x=>x.method==='POST'&&x.route==='git/blobs').length,2);
+ assert.equal(f.calls.filter(x=>x.method==='POST'&&x.route==='git/trees').length,2);
+ assert.equal(f.calls.filter(x=>x.method==='POST'&&x.route==='git/commits').length,2);
  assert.equal(f.getHead(),result.commitSha);
  assert.equal(f.files.get('unrelated.txt').toString(),'keep');
  assert.equal(f.files.get('results/12345-1-seat-2.json').toString(),params.json);
@@ -139,6 +156,38 @@ test('atomic ref update timeout is reconciled by reading Main and is never blind
  assert.equal(result.atomicCommitCreated,true);
  assert.equal(f.getPatches(),1);
  assert.equal(f.getHead(),result.commitSha);
+});
+
+test('ambiguous PATCH followed by Main advancement accepts exact pair without replay or commit attribution',async()=>{
+ const f=atomicFixture({advanceAfterRef:'exact'});
+ const result=await uploadVerifiedReportPairAtomic({...params,api:f.api});
+ assert.equal(result.alreadyVerified,true);
+ assert.equal(result.atomicCommitCreated,false);
+ assert.equal(result.commitSha,null);
+ assert.equal(f.getPatches(),1);
+ assert.equal(f.commits.size,1);
+ assert.equal(f.files.get('another-result.txt').toString(),'preserved');
+ for(const ext of ['json','txt'])assert.ok(f.calls.some(x=>x.route===target(ext)+'?ref='+f.getHead()&&x.method==='GET'));
+});
+
+for(const state of ['partial','missing','changed']){
+ test('ambiguous PATCH with '+state+' pair at newer Main never retries or claims delivery',async()=>{
+  const f=atomicFixture({advanceAfterRef:state});
+  await assert.rejects(uploadVerifiedReportPairAtomic({...params,api:f.api}),
+   {code:state==='changed'?'REPORT_REMOTE_CONTENT_CHANGED':'REPORT_GIT_REF_OUTCOME_UNKNOWN'});
+  assert.equal(f.getPatches(),1);assert.equal(f.commits.size,1);
+ });
+}
+
+test('unavailable Main after ambiguous PATCH never retries the write',async()=>{
+ const f=atomicFixture({ambiguousRef:true});
+ const api=async(route,method='GET',body)=>{
+  if(route==='git/ref/heads/main'&&f.getPatches()>0)return {status:503,data:{}};
+  return f.api(route,method,body);
+ };
+ await assert.rejects(uploadVerifiedReportPairAtomic({...params,api}),
+  {code:'REPORT_GIT_REF_OUTCOME_UNKNOWN'});
+ assert.equal(f.getPatches(),1);assert.equal(f.commits.size,1);
 });
 
 test('requires exact remote JSON and TXT readback after PUT before PASS',async()=>{
