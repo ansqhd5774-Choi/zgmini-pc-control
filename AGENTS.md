@@ -163,3 +163,5 @@ Controller 설치·갱신·새 operation 작업은 [운영·갱신 재사용 절
 GitHub 직접 접속이 DNS 제한으로 실패한 동일 실행 환경에서는 기존 인증 GitHub 연결 API를 첫 소스 확보 경로로 사용한다. 환경 변경 또는 직접 접속이 실제로 필요한 새 증거가 없는 한 git clone/fetch 및 직접 HTTPS 실패를 반복하지 않는다. 정확한 commit SHA의 소스·테스트·필요 의존성을 확보하여 로컬 Node.js로 검증하고, 불가능한 범위만 기존 Runner/CI로 분리한다. 상세는 [무료 대체 실행 절차](docs/FREE_TOOL_FALLBACK_RUNBOOK.md)를 따른다. 새 승인·Runner·Workflow·사전검사 Gate를 만들지 않는다.
 
 불변 Git Tree·Blob 조회는 [무료 대체 실행 절차의 Git Tree·Blob 조회 대체 절차](docs/FREE_TOOL_FALLBACK_RUNBOOK.md#불변-git-treeblob-조회-대체-절차)를 따른다. 개별 파일 확보와 전체 Tree 완전성 검증을 구분하고, 조회 실패 범위만 격리하여 확보한 원본으로 작업을 계속한다.
+
+**2026-12-04 공통 연구 실행:** 저장자료를 읽는 새로운 연구 export는 [공통 연구 실행 계약](docs/operations/independent-research-execution.md)의 `pc-independent-research`를 사용한다. 불변 source SHA·함수·인자·입력 읽기 범위를 요청에 담고 작업별 Controller 등록/설치·지원 요청 대기를 반복하지 않는다. 기존 쓰기·게시·복구는 기존 효과별 경로를 유지한다. 실제 실행 결과 회수 전에는 기능 완료나 데이터 부족을 단정하지 않는다.
