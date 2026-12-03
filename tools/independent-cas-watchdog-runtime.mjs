@@ -376,12 +376,12 @@ const diagnosticStage=v=>DIAGNOSTIC_STAGES.has(v)?v:null;
 function diagnosticJson(root,segments,maxBytes){
  try{
   let dir=path.resolve(root);
-  for(const part of segments){
+  for(const [index,part] of segments.entries()){
    if(typeof part!=='string'||!/^[-a-zA-Z0-9_.]+$/.test(part)||part==='.'||part==='..')return null;
    dir=path.join(dir,part);
    const s=fs.lstatSync(dir);
    if(s.isSymbolicLink()||path.resolve(fs.realpathSync.native(dir)).toLowerCase()!==path.resolve(dir).toLowerCase())return null;
-   if(part!==segments.at(-1)&&!s.isDirectory())return null;
+   if(index<segments.length-1&&!s.isDirectory())return null;
   }
   const st=fs.lstatSync(dir);
   if(!st.isFile()||st.nlink!==1||st.size>maxBytes)return null;
@@ -439,6 +439,38 @@ export function projectIndependentDiagnostic(issue,receipt,root){
   }
   return out;
  }catch{return null;}
+}
+// Current alert observation is separate from the historical Engine report.
+export function projectCurrentDataAlerts(dataRoot){
+ const keys=['market-data','consumption','publication','korea','core-pce'];
+ const state=diagnosticJson(dataRoot,['pc-writer','data-alert-state.json'],1024*1024);
+ const time=v=>Number.isSafeInteger(v)&&v>=0&&v<=8640000000000000?new Date(v).toISOString():null;
+ const observed=state&&(state.version===1||state.version===2)&&state.active&&typeof state.active==='object'&&Array.isArray(state.events);
+ const alerts=keys.map(key=>{
+  if(!observed)return {key,status:'UNVERIFIED'};
+  const a=Object.hasOwn(state.active,key)?state.active[key]:null;
+  const pending=state.pending&&Object.hasOwn(state.pending,key)?state.pending[key]:null;
+  const last=state.events.filter(x=>x?.key===key&&['FAILED_BLOCKED','RECOVERED','RECOVERY_PENDING'].includes(x.status)).at(-1);
+  const item=a??pending;
+  const out={key,status:a?'ACTIVE':pending?'RECOVERY_PENDING':last?.status==='RECOVERED'?'RECOVERED':'NOT_ACTIVE',
+   since:time(item?.since),lastSeen:time(item?.lastSeen),lastEvent:last?{status:last.status,at:time(last.at)}:null};
+  // Parse only known structured diagnostic text. Never return free text.
+  const detail=typeof a?.detail==='string'?a.detail:'';
+  const bls=/^BLS 응답 ([1-5]\d\d|통신 실패) · ([12])회 시도$/.exec(detail);
+  const wiki=/^Wikipedia 구성종목 조회 HTTP ([1-5]\d\d)$/.exec(detail);
+  const fred=/^FRED 필수 자료 (\d{1,6}|\?)\/(\d{1,6}|\?) · 누락 /.exec(detail);
+  if(bls)out.diagnostic={provider:'BLS',httpStatus:bls[1]==='통신 실패'?null:Number(bls[1]),attempts:Number(bls[2])};
+  else if(wiki)out.diagnostic={provider:'WIKIPEDIA',httpStatus:Number(wiki[1])};
+  else if(fred)out.diagnostic={provider:'FRED',ready:fred[1]==='?'?null:Number(fred[1]),requested:fred[2]==='?'?null:Number(fred[2])};
+  return out;
+ });
+ const checkpoints={};
+ for(const file of ['local-collection-last-run.json','local-writer-last-run.json']){
+  const report=diagnosticJson(dataRoot,['pc-writer',file],4*1024*1024);
+  checkpoints[file]=report?{status:DIAGNOSTIC_STATUSES.has(report.status)?report.status:null,at:diagnosticTime(report.at),
+   job:keys.includes(report.job)?report.job:null}:null;
+ }
+ return {scope:'CURRENT_SAVED_ALERT_STATE_NOT_HISTORICAL_CAUSE_PROOF',state:observed?'OBSERVED':'UNVERIFIED',alerts,checkpoints};
 }
 function publishIndependentDiagnostic(issue,receipt,root,run){
  const projected=projectIndependentDiagnostic(issue,receipt,root);
@@ -548,11 +580,13 @@ export async function pollIndependentController({installed,run=execFileSync,plat
      // Opt-in only for the original two diagnostic requests; no global re-publication.
      // Failed delivery is retried from saved evidence, never from the operation.
      if([5545,5546].includes(issue.number)&&old.fixedDiagnosticPublished!==true){
-      if(publishIndependentDiagnostic(issue,old,control,run)){
-       const current=JSON.parse(fs.readFileSync(file,'utf8'));
-       const tmp=file+'.diagnostic.tmp';
-       fs.writeFileSync(tmp,JSON.stringify({...current,fixedDiagnosticPublished:true})+'\n',{flag:'wx',mode:0o600});fs.renameSync(tmp,file);
-      }
+      try{
+       if(publishIndependentDiagnostic(issue,old,control,run)){
+        const current=JSON.parse(fs.readFileSync(file,'utf8'));
+        const tmp=file+'.diagnostic.tmp';
+        fs.writeFileSync(tmp,JSON.stringify({...current,fixedDiagnosticPublished:true})+'\n',{flag:'wx',mode:0o600});fs.renameSync(tmp,file);
+       }
+      }catch{isolate('UNKNOWN','FIXED_DIAGNOSTIC_DELIVERY_UNVERIFIED',issue.number);}
      }
      continue;
     } // RUNNING/UNKNOWN never grant a replay, either.

@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import fs from 'node:fs';import os from 'node:os';import path from 'node:path';import {createHash} from 'node:crypto';
-import {independentControllerPolicy,independentControllerEnabled,independentExecutionRoute,executeIndependentJob,pollIndependentController,independentRuntimeManifestPinSchema,validIndependentRuntimeManifestPins,verifyIndependentRuntimeManifest,projectIndependentDiagnostic} from '../tools/independent-cas-watchdog-runtime.mjs';
+import {independentControllerPolicy,independentControllerEnabled,independentExecutionRoute,executeIndependentJob,pollIndependentController,independentRuntimeManifestPinSchema,validIndependentRuntimeManifestPins,verifyIndependentRuntimeManifest,projectIndependentDiagnostic,projectCurrentDataAlerts} from '../tools/independent-cas-watchdog-runtime.mjs';
 import {independentCasFiles} from '../tools/independent-cas-bundle-verifier.mjs';
 const sha=x=>createHash('sha256').update(x).digest('hex');
 const owner={id:327938088,login:'ansqhd5774-Choi'};
@@ -362,4 +362,18 @@ test('blocked report without execution SHA can be recovered from unique fixed wo
  assert.equal(projectIndependentDiagnostic(f.issue,receipt,f.opts.controlRoot).failureOperation,'CORE_STATE_READ');
  const other=path.join(f.opts.controlRoot,'jobs','run-905546-1-seat-3');fs.mkdirSync(other);fs.writeFileSync(path.join(other,'RESULT.json'),JSON.stringify({...report,seat:3,jobId:'run-905546-1-seat-3'}));
  assert.equal(projectIndependentDiagnostic(f.issue,receipt,f.opts.controlRoot),null);
+});
+
+test('current alert projection distinguishes missing, active, recovered and unrelated records',t=>{
+ const f=fixture(t),root=path.join(f.opts.controlRoot,'data'),dir=path.join(root,'pc-writer');
+ assert.equal(projectCurrentDataAlerts(root).state,'UNVERIFIED');
+ fs.mkdirSync(dir,{recursive:true});
+ fs.writeFileSync(path.join(dir,'data-alert-state.json'),JSON.stringify({version:2,active:{consumption:{since:1000,lastSeen:2000,detail:'BLS 응답 503 · 2회 시도'},korea:{detail:'PRIVATE_TOKEN'}},pending:{'core-pce':{since:3000}},events:[{key:'publication',status:'RECOVERED',at:4000},{key:'other',status:'FAILED_BLOCKED',at:5000}]}));
+ const result=projectCurrentDataAlerts(root);
+ assert.equal(result.state,'OBSERVED');
+ assert.equal(result.alerts.find(x=>x.key==='consumption').diagnostic.httpStatus,503);
+ assert.equal(result.alerts.find(x=>x.key==='publication').status,'RECOVERED');
+ assert.equal(result.alerts.find(x=>x.key==='core-pce').status,'RECOVERY_PENDING');
+ assert.equal(result.alerts.find(x=>x.key==='market-data').status,'NOT_ACTIVE');
+ assert.doesNotMatch(JSON.stringify(result),/PRIVATE_TOKEN/);
 });
