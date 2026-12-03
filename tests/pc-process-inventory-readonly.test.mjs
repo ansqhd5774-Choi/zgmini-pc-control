@@ -4731,3 +4731,26 @@ test('exact #5667/#5666 read-only evidence distinguishes overlap from unrelated 
  assert.equal(run({claim:{...rows.claim,requestId:'wrong'}}).status,'UNVERIFIED');
  assert.equal(run({before:null}).status,'UNVERIFIED');assert.equal(run({},'current').status,'UNVERIFIED');
 });
+
+
+import {project5667PreSwitchReadiness} from '../tools/pc-process-inventory-readonly.mjs';
+test('pre-switch readiness publishes only a proof commitment, not raw CAS or authority',()=>{
+ const keys=['ledger','owner','marker','backlog','host','snapshot','historicalProtection','writerProof','currentProtection','originalApproval'];
+ const cas=Object.fromEntries(keys.map((k,i)=>[k,i.toString(16).repeat(64)]));
+ const plan={schema:'ZGMINI_PC_PRE_SWITCH_INTAKE_PLAN_V1',requestId:'pc-update-18830000-5665-4cf1-9a31-202612040001',
+  issueNumber:5667,executionAuthorized:false,originalBaselineMissing:true,originalBaselineReconstructed:false,cas};
+ const project=()=>project5667PreSwitchReadiness({observe:()=>({}),plan:()=>plan});
+ const r=project();
+ assert.equal(r.status,'OBSERVED');assert.equal(r.executionAuthorized,false);
+ assert.equal(r.proofCommitment,createHash('sha256').update(JSON.stringify(keys.map(k=>[k,cas[k]]))).digest('hex'));
+ assert.equal(Object.hasOwn(r,'cas'),false);
+ for(const v of Object.values(cas))assert.ok(!JSON.stringify(r).includes(v));
+ const prior=r.proofCommitment;cas.host='f'.repeat(64);assert.notEqual(project().proofCommitment,prior);
+ plan.executionAuthorized=true;assert.equal(project().status,'UNVERIFIED');
+ plan.executionAuthorized=false;delete cas.owner;assert.equal(project().status,'UNVERIFIED');
+});
+test('pre-switch readiness rejects unavailable evidence and sanitizes unknown exceptions',()=>{
+ const r=project5667PreSwitchReadiness({observe:()=>{throw Object.assign(Error('private detail'),{code:'PRE_SWITCH_WRITER_CHAIN_DISCONTINUITY'});}});
+ assert.deepEqual(r,{status:'UNVERIFIED',code:'PRE_SWITCH_WRITER_CHAIN_DISCONTINUITY',executionAuthorized:false});
+ assert.equal(project5667PreSwitchReadiness({observe:()=>{throw Error('private detail');}}).code,'PRE_SWITCH_EVIDENCE_UNVERIFIED');
+});
