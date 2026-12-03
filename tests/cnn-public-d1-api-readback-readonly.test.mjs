@@ -374,7 +374,7 @@ test('W01 distinguishes previous method, comparison contract and Writer calculat
  const f=w01Fixture(),old=structuredClone(f.body);
  old.domains[0].methodologyVersion='CM_INFLATION_30_V1';
  const current={...f.row,body:JSON.stringify(old)};
- const local={...f.local,current,day:current,configuredSource:f.local.writer.source,
+ const local={...f.local,current,day:current,resultHash:createHash('sha256').update(current.body).digest('hex'),configuredSource:f.local.writer.source,
   writer:{...f.local.writer,market:{status:'LOCAL_STORED'}}};
  let d1Reads=0;
  const r=await inspectW01PublicReadback(root,{
@@ -383,6 +383,9 @@ test('W01 distinguishes previous method, comparison contract and Writer calculat
  });
  assert.equal(r.publicPoint,null);assert.equal(r.localV2StoredVerified,false);
  assert.equal(r.verification.localCurrent.versionMatched,false);
+ assert.equal(r.verification.localStorage.rowBytesMatch,true);
+ assert.equal(r.verification.localStorage.resultFileMatches,true);
+ assert.equal(r.verification.localStorage.snapshotStorageDayMatches,true);
  assert.equal(r.verification.localCurrent.factorsValid,true);
  assert.equal(r.verification.api.versionMatched,false);
  assert.equal(r.verification.writer.calculationReadyV2,true);
