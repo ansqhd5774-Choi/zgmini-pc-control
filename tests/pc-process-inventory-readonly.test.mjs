@@ -4590,3 +4590,13 @@ test('W01 public V2 probe is restricted to the existing exact operating Issue co
  assert.ok(toText(result).includes('w01PublicV2='+JSON.stringify(value)));
  assert.equal(toText({schema:result.schema}).includes('w01PublicV2='),false);
 });
+
+test('company source inventory is explicit operating-only and accepts no caller path',()=>{
+ const e=event('operating');const raw=JSON.parse(e.issue.body);raw.probe='company-universe-sources-readonly';e.issue.body=JSON.stringify(raw);
+ assert.equal(authenticateProcess(e,env,'operating').companyUniverseSourcesReadonly,true);
+ assert.equal(authenticateProcess(event('operating'),env,'operating').companyUniverseSourcesReadonly,undefined);
+ const h=event('handoff');const hr=JSON.parse(h.issue.body);hr.probe=raw.probe;h.issue.body=JSON.stringify(hr);
+ assert.throws(()=>authenticateProcess(h,env,'handoff'),/REQUEST_SCOPE_INVALID/);
+ e.issue.body=JSON.stringify({...raw,path:'E:/unapproved'});
+ assert.throws(()=>authenticateProcess(e,env,'operating'),/REQUEST_SCOPE_INVALID/);
+});
