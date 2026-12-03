@@ -1,0 +1,29 @@
+{
+  "schema": "ZGMINI_CONTROLLER_SELECTIVE_PIN_V1",
+  "installedSha": "164262a4544d1e7f04964505fdc877c9a7435fc4",
+  "targetSha": "f26d3c07ee4db79270659e4b048592904bbf6537",
+  "sourceMainSha": "9887306927a1ca4cee264617ae281f3f0a9f4ea8",
+  "targetBranch": "codex/5571-report-retention-overlay-164262a-20261204",
+  "customPaths": [
+    "controller/engine.mjs"
+  ],
+  "allowFiles": [
+    {
+      "path": "controller/engine.mjs",
+      "sha256": "916ca65df218f18267077c82acd9822cbce043d342ddfb9454eb68e3c83b69d8"
+    },
+    {
+      "path": "controller/report-temp-retention.mjs",
+      "sha256": "5be57ab962f92e8bf76bee83fe3ee863e0e84086fa2c68783f4d068a52b1553d"
+    },
+    {
+      "path": "controller/report-upload-verified.mjs",
+      "sha256": "fef465c0577da44c2dca02d921c155229f60e7033f9c57332f603928345f8dc6"
+    },
+    {
+      "path": "controller/upload.mjs",
+      "sha256": "5d3b78df7b60dd41c28f96ee438ad753d7dc9c3739f781e8e89c2e9e2cd445e8"
+    }
+  ],
+  "approvalRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/commit/9887306927a1ca4cee264617ae281f3f0a9f4ea8"
+}
