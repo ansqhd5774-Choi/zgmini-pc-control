@@ -329,6 +329,14 @@ async function publishRecovery(r,record,preflight=false){
  await run(gh,['api','repos/'+repository+'/issues/'+r.issueNumber+'/comments','--method','POST','-f','body='+marker+'\nIndependent recovery executor\n```json\n'+JSON.stringify(publicResult,null,2)+'\n```']);
 }
 
+// The worker deliberately exits when its installed bytes change. An updater
+// must survive that exit and the subsequent cooperative Watchdog rotation.
+export function startRecoveryInstaller(directory,source,start=spawn){
+ const child=start(node,[path.join(directory,'tools/install-recovery-lane.mjs'),source],
+  {cwd:directory,windowsHide:true,detached:true,stdio:'ignore'});
+ child.on('error',()=>{});child.unref();return child;
+}
+
 // Fixed self-update entry. It stages authenticated Main source and invokes only
 // the pinned bootstrap installer, without using the Controller/Receiver handoff.
 // A Guardian restart reconciles its durable install result; it never invokes B twice.
@@ -410,7 +418,11 @@ async function processLaneUpdate(issue){
  need(parseRecoveryLaneUpdate(await api('issues/'+r.issueNumber))?.bodyDigest===r.bodyDigest,'RECOVERY_LANE_REQUEST_REVOKED');
  write(file,record,true);
  try{
-  await run(node,[path.join(directory,'tools/install-recovery-lane.mjs'),r.sourceSha],directory,240000);
+  startRecoveryInstaller(directory,r.sourceSha);
+  for(let attempt=0;attempt<120;attempt++){
+   if(await completed())break;
+   await new Promise(resolve=>setTimeout(resolve,2000));
+  }
   need(await completed(),'RECOVERY_LANE_UPDATE_OUTCOME_UNKNOWN');
   record={...record,status:'PASS',code:'RECOVERY_LANE_UPDATE_ARCHIVE_VERIFIED'};
  }catch(e){record={...record,status:'UNKNOWN',code:safe(e)};}
