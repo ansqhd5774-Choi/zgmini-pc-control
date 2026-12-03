@@ -1,3 +1,7 @@
+## 최우선 조회·반환 규칙 — 2026-12-04
+
+**모든 담당자·신규 대화는 첫 Issue/원장 조회 전에 이 규칙부터 적용한다.** `#issuecomment-<ID>`는 인증 REST `GET /repos/{owner}/{repo}/issues/comments/{ID}`로 해당 댓글만 읽는다. 일반 업무에서 공용 #68 전체 댓글/전체 스레드 조회(`fetch_issue_comments` 포함)를 금지한다. ID 미상은 자기 Issue/requestId·직접 링크부터 찾고 필요한 페이지를 제한 조회한 뒤 대화에 반환하기 전에 관련 필드만 선별한다. 지침/코드/로그도 필요한 구간만 조회한다. 전수조사가 실제 필요한 경우 페이지별 확인·중복 제거·누락 검증을 유지하되 전체 원문을 대화에 넣지 않는다. 마지막 유효 증거를 재사용하고 새 요청/회신에 정확한 직접 링크를 남긴다. 기존 인증·권한·안전·증거 보존은 유지하며 새 실행 Gate를 만들지 않는다. [상세 공통 정본](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/main/docs/PC_AUTOMATION_STANDARD.md#조회출력대화-인계의-범위-관리) · [#5688](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5688).
+
 ## Writer B 경로 판정 — 2026-12-03
 
 공통 Writer 파일의 작은 변경은 [최소 삽입·진단 호환 계약](docs/operations/writer-compatible-effects.md)을 우선한다. 운영 overlay를 Main 전체 파일과 같은 기반으로 간주하지 않는다. 기존 전체 교체/M·A/요청 envelope는 유지하며 합성 AFTER의 신규 의존성을 기존 준비 단계에서 검사한다. 실패는 승인 후보의 상대 import 경로와 고정 사유까지 회수하고 비공개 증거는 공개로 자동 승격하지 않는다. 실패한 원본 요청을 반복하지 않으며 추가 Owner 승인·전역 사전검사 Gate를 만들지 않는다.
@@ -65,8 +69,6 @@ GitHub 연결 도구의 신규 Workflow 실행 기능 미지원을 연결 전체
 **2026-11-21 정상본 복귀 우선:** 모든 승인된 변경 작업은 기존 manifest/journal에 해당 범위의 이전 정상 상태·복귀 방법·복귀 확인을 포함한다. 확정 실패 시 운영 복구를 원인 분석보다 우선하고, 검증된 정상본 복귀 후 기존 승인 업무를 계속한다. Controller/Writer뿐 아니라 배포·DB·게시에도 효과별 복원/보상 범위를 적용하되 읽기 전용에는 불필요한 롤백을 요구하지 않는다. 결과 불명·동시 변경은 실제 상태/CAS를 확인하며 임의 덮어쓰기·재실행을 하지 않는다. 새 승인·전역 Gate·예약 감시를 추가하는 지침이 아니다. [공통 실행 기준](docs/ROLLBACK_FIRST_WORKFLOW.md).
 
 **2026-11-19 실행 효과 중심 개편:** 공통 규칙의 현재 정본은 [PC_AUTOMATION_STANDARD.md](docs/PC_AUTOMATION_STANDARD.md)이다. 아래에 남은 개별 사건의 날짜·승인 보류·관측 SHA는 역사 증거이며 현행 사용자 승인·설치 계약과 충돌하면 현재 정본의 적용 범위를 우선한다. 순수 조회·설치·게시·복구의 조건을 구분하고 과거 상태를 다른 업무의 전역 Gate로 적용하지 않는다. 코드/CI만으로 개편 완료를 선언하지 않으며 실제 공통 경로 적용·결과 회수까지 검증한다.
-
-**공용 원장 조회 필수 방식(2026-12-04):** [공통 정본](docs/PC_AUTOMATION_STANDARD.md#조회출력대화-인계의-범위-관리)을 따른다. `#issuecomment-<ID>`가 있으면 REST `GET /repos/{owner}/{repo}/issues/comments/{ID}`로 해당 댓글만 조회한다. #68 전체 댓글을 회수하는 `fetch_issue_comments`는 일반 작업에서 사용하지 않는다. ID 미상은 원본 Issue/requestId와 관련 페이지를 우선하고 반환 전 필터링한다. 전체 접수 점검의 완전성은 페이지별 검증으로 유지한다. 원본 기록은 보존하며 새 승인·실행 Gate는 추가하지 않는다. [#5685](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5685).
 
 **조회·출력 범위(2026-11-19):** [공통 정본](docs/PC_AUTOMATION_STANDARD.md)의 ‘조회·출력·대화 인계의 범위 관리’를 따른다. 현재 대상과 관련 구간부터 조회하고 필요한 의존성으로 확장한다. 반환 전 필터·필드 선택으로 중복·대량 출력을 줄이며 원본 위치와 실행 중 ID를 보존한다. 잘린 출력·요약을 전체 확인으로 쓰지 않고 필요한 승인·현재 상태 검증을 유지한다. 고정 조회량·새 승인·반복 새 대화·커넥터 해제 조건은 만들지 않는다.
 
