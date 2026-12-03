@@ -843,3 +843,19 @@ test('the authoritative lock and consumed-request check still wins after unlocke
   assert.deepEqual(state.steps,['unlocked-idle']);
  }
 });
+
+test('#5513 candidate failure before lock does not claim or wait',async()=>{
+ const {io,state}=mockIO();
+ io.readCandidateBeforeLock=async()=>{state.steps.push('early-candidate');throw Object.assign(Error('bad'),{code:'WRITER_B_CANDIDATE_HEAD_DRIFT_STOP'});};
+ const result=await performWriterBInstall(auth(),io);
+ assert.equal(result.status,'WRITER_B_PREFLIGHT_STOP');assert.equal(result.code,'WRITER_B_CANDIDATE_HEAD_DRIFT_STOP');
+ assert.deepEqual(state.steps,['early-candidate']);
+});
+test('#5513 early candidate success never replaces fresh locked candidate check',async()=>{
+ const {io,state}=mockIO();const read=io.readCandidate;
+ io.readCandidateBeforeLock=async()=>{state.steps.push('early-candidate');return {sourceSha:manifest().candidateSourceSha,clean:true,sha256:map(manifest().files,'afterSha256')};};
+ io.readCandidate=async()=>{await read();throw Object.assign(Error('changed'),{code:'WRITER_B_CANDIDATE_HASH_STOP'});};
+ const result=await performWriterBInstall(auth(),io);
+ assert.equal(result.status,'WRITER_B_PREFLIGHT_STOP');assert.equal(result.code,'WRITER_B_CANDIDATE_HASH_STOP');
+ assert.ok(state.steps.indexOf('early-candidate')<state.steps.indexOf('lock'));assert.ok(state.steps.indexOf('candidate')>state.steps.indexOf('lock'));assert.equal(state.claimed,false);assert.equal(state.released,true);
+});

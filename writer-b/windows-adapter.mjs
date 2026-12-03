@@ -148,9 +148,7 @@ function approvedRuntimeConsumerBytes(file){
 }
 function approvedRuntimeConsumerHash(file){return sha256(approvedRuntimeConsumerBytes(file));}
 
-function readCandidateSnapshot(m,candidateRoot){
- const source=m.sourceRoot;
- const sourceRaw=file=>rawSafe(scoped(source,file),source);
+function readCandidateInputs(m,candidateRoot){
    const candidateHead=git(candidateRoot,'rev-parse','HEAD');
    need(candidateHead===m.candidateSourceSha,
     'WRITER_B_CANDIDATE_HEAD_DRIFT_STOP');
@@ -161,6 +159,13 @@ function readCandidateSnapshot(m,candidateRoot){
     rawSafe(scoped(candidateRoot,file.path),candidateRoot)]));
    const hashes=Object.fromEntries([...inputs].map(([name,bytes])=>
     [name,sha256(bytes)]));
+   return {inputs,snapshot:{sourceSha:m.candidateSourceSha,clean:true,sha256:hashes}};
+}
+function readCandidateSnapshot(m,candidateRoot){
+ const source=m.sourceRoot;
+ const sourceRaw=file=>rawSafe(scoped(source,file),source);
+ const {inputs,snapshot}=readCandidateInputs(m,candidateRoot);
+ verifyWriterBCandidate(m,snapshot);
    // Probe only literal relative imports in exact approved AFTER bytes, not
    // arbitrary candidate files. Missing dependencies fail before request
    // claim, backup, Task disable or operational source modifications.
@@ -187,7 +192,7 @@ function readCandidateSnapshot(m,candidateRoot){
      return {available:false,reason:'OUTSIDE_ROOT'};
     return true;
    }});
-   return {sourceSha:m.candidateSourceSha,clean:true,sha256:hashes};
+   return snapshot;
 }
 
 // Read-only preparation in the existing authenticated local Owner environment.
@@ -312,6 +317,9 @@ export function makeWindowsBAdapter(auth,{candidateRoot,controlRoot}){
    };
    return before;
   },
+  // Early immutable-candidate refusal before any idle wait or shared lock.
+  // Fresh under-lock bytes and operational imports are still mandatory.
+  async readCandidateBeforeLock(){return readCandidateInputs(m,candidateRoot).snapshot;},
   async readCandidate(){return readCandidateSnapshot(m,candidateRoot);},
   async claimRequest(requestId){
    need(requestId===auth.requestId&&fd!==null,'WRITER_B_CLAIM_LOCK_STOP');

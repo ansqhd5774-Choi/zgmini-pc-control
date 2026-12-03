@@ -184,6 +184,8 @@ export function verifyWriterBImportAvailability({afterFiles,beforeFiles=new Map(
   typeof existing==='function','WRITER_B_IMPORT_CHECK_CONTRACT_STOP');
  let inspected=0;
  const missing=[];let totalMissing=0;
+ // Snapshot-local cache only: every new verification rereads operational state.
+ const availabilityByPath=new Map();
  const approved=new Set([...afterFiles.keys()].map(s=>s.toLowerCase()));
  for(const [file,bytes] of afterFiles){
   // An approved test fixture is not imported by the Core runtime; do not
@@ -201,8 +203,12 @@ export function verifyWriterBImportAvailability({afterFiles,beforeFiles=new Map(
    // 'existing' is an injected bounded, read-only operational-source
    // existence check. Never inspect arbitrary workspace or candidate files.
    let availability;
-   try{availability=existing(ref);}
-   catch{availability={available:false,reason:'READ_ERROR'};}
+   if(availabilityByPath.has(ref))availability=availabilityByPath.get(ref);
+   else{
+    try{availability=existing(ref);}
+    catch{availability={available:false,reason:'READ_ERROR'};}
+    availabilityByPath.set(ref,availability);
+   }
    if(availability===true)continue;
    const reason=availability&&typeof availability==='object'?
     availability.reason:'UNAVAILABLE_OR_UNSAFE';

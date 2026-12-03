@@ -301,3 +301,14 @@ test('malformed batched details never expose paths or arbitrary reasons',()=>{
  assert.equal(safeWriterBImportDiagnosticBatch({code:base.code,
   diagnostic:valid}),null); // Old Writer B results remain single-only.
 });
+
+test('#5513 shared dependency is probed once per invocation, diagnostics retain each edge',()=>{
+ const afterFiles=new Map([['lib/one.mjs',B("import './shared.mjs';")],['lib/two.mjs',B("import './shared.mjs';")]]);
+ let calls=0,available=false;
+ const existing=()=>{calls++;return available;};
+ let error;try{verifyWriterBImportAvailability({afterFiles,existing});}catch(e){error=e;}
+ assert.equal(error.code,'WRITER_B_IMPORT_MISSING_DEPENDENCY_STOP');
+ assert.equal(error.diagnostics.length,2);assert.equal(calls,1);
+ available=true;assert.equal(verifyWriterBImportAvailability({afterFiles,existing}).checkedReferences,2);
+ assert.equal(calls,2);
+});
