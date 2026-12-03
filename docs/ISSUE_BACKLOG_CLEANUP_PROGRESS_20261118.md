@@ -1083,3 +1083,9 @@ Issue 정정 댓글: https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues
 - #1876 original regression failed literal margin; existing fix e5995374 CI 3/3, exact test PASS Job 144374750795, comment 7383720672. #5523 JSON/TXT readback PASS, comment 7384914694, no writes/replay.
 - #5571 candidate stale relative to #5613 observed execution 164262a; support comment 7384821913, no install. #5450 four natural successful Board runs, Selector skipped, comment 7385011163; nonblocking.
 - #5504/#5506/#5545 PASS redacted; #5546 BLOCKED redacted. Detailed outcomes remain unverified; existing #5559 recovery scope, no replay. #5610/#5613/#5567/#5515 summary only, no full inventory claim. Active owners retained.
+
+
+### 2026-12-04 KST — lifecycle delta
+- Direct cumulative 28: 20 issue closures, 7 PR merges, 1 superseded PR closure. Web #1878 merged 856242231824c06fd552526ac5c503280920d576; #1879 closed. Exact deployment identity remains unverified.
+- PC #5617 owner merged f3ab67afc5205fba3468bc42ff6aab507e22236e; exclude from direct totals. Operational installation and warning diagnosis remain unverified.
+- #1786 additional Writer hardening DEFERRED by lifecycle prioritization; existing retirement preserved, no new installation or provider replay. No demonstrated active dependency failure.
