@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {createHash} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
+import {execFileSync} from 'node:child_process';
+const historicalBytes=(sha,file)=>execFileSync('git',['show',sha+':'+file],{cwd:fileURLToPath(new URL('../',import.meta.url)),maxBuffer:1_000_000});
 import {renderBoundedReport,projectSourcePreflightReport,uploadVerifiedReportPair,resolveUploadPolicy,hasVerifiedReportComment,confirmVerifiedReportComment,verifyReusedReportDelivery} from '../controller/report-upload-verified.mjs';
 // The upload lease regression suite is run by the existing report CI step.
 import {uploadVerifiedReportPairAtomic} from '../controller/report-upload-atomic.mjs';
@@ -350,7 +352,7 @@ test('atomic result publication does not wait for a global lease and precedes Is
  const entry=fileURLToPath(new URL('../controller/upload.mjs',import.meta.url));
  const src=fs.readFileSync(entry,'utf8');
  const upload=src.indexOf('await uploadVerifiedReportPairAtomic(');
- const comments=src.indexOf('const allComments=');
+ const comments=src.indexOf('let comments=await allComments();');
  const post=src.indexOf("'POST'",comments);
  assert.ok(upload>=0&&comments>upload&&post>comments);
  assert.equal(src.includes("exclusive(path.join(root,'leases'),'result-upload')"),false);
@@ -370,8 +372,10 @@ test('caller posts Issue comment only after await of both verified artifacts',()
  const entry=fileURLToPath(new URL('../controller/upload.mjs',import.meta.url));
  const src=fs.readFileSync(entry,'utf8');
  assert.ok(src.indexOf('await uploadVerifiedReportPairAtomic(')>=0);
- assert.ok(src.indexOf('await uploadVerifiedReportPairAtomic(')<src.indexOf('const allComments='));
- assert.ok(src.indexOf('const allComments=')<src.indexOf('if(!hasVerifiedReportComment('));
+ assert.ok(src.indexOf('await uploadVerifiedReportPairAtomic(')<src.indexOf('let comments=await allComments();'));
+ assert.ok(src.indexOf('let comments=await allComments();')<src.indexOf('if(!hasVerifiedReportComment('));
+ assert.ok(src.indexOf('if(originalDelivered)')<src.indexOf('await uploadVerifiedReportPairAtomic('));
+ assert.match(src,/if\(originalDelivered\)\{[\s\S]*?REPORT_REUSED_VERIFIED_ORIGINAL[\s\S]*?\}else\{\s*const published=await uploadVerifiedReportPairAtomic\(/);
  assert.match(src,/resultFiles:files\.length/);
 });
 
@@ -660,7 +664,7 @@ test('#3650 selective B one-file approval binds installed SHA and tested upload 
  const raw=fs.readFileSync(new URL('../approvals/controller-updates/'+target+'.json',import.meta.url));
  const manifest=JSON.parse(raw);
  const pin=JSON.parse(fs.readFileSync(new URL('../approvals/controller-selective-targets/'+target+'.json',import.meta.url)));
- const source=fs.readFileSync(new URL('../'+file,import.meta.url));
+ const source=historicalBytes(target,file);
  const hash=value=>createHash('sha256').update(value).digest('hex');
  assert.equal(manifest.installedSha,installed);
  assert.equal(manifest.targetSha,target);
@@ -721,7 +725,7 @@ test('#3650 after W04: approved overlay changes only verified uploader and uses 
  assert.equal(manifest.selectiveSource.mainSha,main);
  assert.deepEqual(manifest.selectiveSource.customPaths,[]);
  assert.deepEqual(manifest.allowFiles.map(x=>x.path),[file]);
- assert.equal(manifest.allowFiles[0].sha256,sha256(fs.readFileSync(new URL('../'+file,import.meta.url))));
+ assert.equal(manifest.allowFiles[0].sha256,sha256(historicalBytes(target,file)));
  assert.equal(manifest.allowFiles[0].sha256,'65639a1281c1a39bf35bed773c1814aa973c38cd88bdb45a87f0081730887585');
  assert.equal(manifest.checks.targetSha,target);
  assert.equal(manifest.checks.status,'PASS');
@@ -772,7 +776,7 @@ test('#3650 after RUM: one-file uploader selective B re-pins the verified RUM Co
  assert.equal(manifest.selectiveSource.mainSha,main);
  assert.deepEqual(manifest.selectiveSource.customPaths,[]);
  assert.deepEqual(manifest.allowFiles.map(x=>x.path),[file]);
- assert.equal(manifest.allowFiles[0].sha256,sha256(fs.readFileSync(new URL('../'+file,import.meta.url))));
+ assert.equal(manifest.allowFiles[0].sha256,sha256(historicalBytes(target,file)));
  assert.equal(manifest.allowFiles[0].sha256,'65639a1281c1a39bf35bed773c1814aa973c38cd88bdb45a87f0081730887585');
  assert.equal(manifest.checks.targetSha,target);
  assert.equal(manifest.checks.status,'PASS');
