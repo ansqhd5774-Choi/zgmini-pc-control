@@ -312,7 +312,7 @@ for(const historical of [false,true])test('scoped trace skips unused inventory b
  f.put(p+'/scripts/pc-writer/run-local.mjs','export {}');
  const unrelated=f.put(p+'/scripts/pc-writer/unrelated.mjs','export const unrelated=1');
  f.put(p+'/lib/market-score/credit-r2.mjs','export const credit=1');
- for(let i=0;i<20;i++)f.put(p+'/lib/market-score/unrelated-'+i+'.mjs','export const x='+i);
+ for(let i=0;i<20;i++)f.put(p+'/lib/unrelated-'+i+'.mjs','export const x='+i);
  f.put('data/pc-writer/config.json',JSON.stringify({source:sha}));
  f.put('data/pc-writer/local-writer-last-run.json',JSON.stringify({source:sha,status:'VERIFIED'}));
  const observe=includeInventory=>{
