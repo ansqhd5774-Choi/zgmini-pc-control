@@ -125,7 +125,7 @@ function researchDirectScope(dataRoot,relative){
 }
 function researchCopyPackage(name,root,resolveFrom,chain=[]){
  researchNeed(chain.length<16,'RESEARCH_PACKAGE_LIMIT');
- const require=createRequire(path.join(resolveFrom,'package.json'));let main=require.resolve(name),dir=path.dirname(main),found=false;
+ const require=createRequire(path.join(resolveFrom,'package.json'));let main;try{main=require.resolve(name);}catch{throw Object.assign(Error('RESEARCH_PACKAGE_UNAVAILABLE'),{code:'RESEARCH_PACKAGE_UNAVAILABLE'});}let dir=path.dirname(main),found=false;
  for(let i=0;i<8;i++){const p=path.join(dir,'package.json');if(fs.existsSync(p)&&JSON.parse(fs.readFileSync(p)).name===name){found=true;break;}dir=path.dirname(dir);}
  researchNeed(found,'RESEARCH_PACKAGE_UNAVAILABLE');let count=0,total=0;
  const copy=(src,dst)=>{const st=fs.lstatSync(src);researchNeed(!st.isSymbolicLink()&&(!st.isFile()||st.nlink===1),'RESEARCH_PACKAGE_UNTRUSTED');
@@ -200,7 +200,7 @@ export async function pollIndependentResearch(issue,{receipts,readJson,dataRoot=
     researchNeed(fs.readFileSync(artifact).equals(bytes),'RESEARCH_RESULT_ARCHIVE_MISMATCH');
     const checks=result.status==='COMPLETED'?checkIndependentResearchResult(result.value,r.checks):[];
     const pass=result.status==='COMPLETED'&&checks.every(c=>c.passed);
-    const terminal={status:pass?'PASS':'FAIL',code:pass?'RESEARCH_COMPLETED':result.status==='FAILED'?'RESEARCH_FUNCTION_FAILED':'RESEARCH_RESULT_CHECK_FAILED',researchSummary:{outcome:['CANDIDATE','PARTIAL','INPUTS_MISSING','READY','UNAVAILABLE'].includes(result.value?.status)?result.value.status:null,sourceSha:r.sourceSha,completed:result.status==='COMPLETED',checks,resultSha256:researchHash(bytes),operationalWrites:0,publicationAllowed:false}};
+    const terminal={status:pass?'PASS':'FAIL',code:pass?'RESEARCH_COMPLETED':result.status==='FAILED'?'RESEARCH_FUNCTION_FAILED':'RESEARCH_RESULT_CHECK_FAILED',researchSummary:{failureCode:result.status==='FAILED'&&['ERR_ACCESS_DENIED','RESEARCH_EFFECT_NOT_ALLOWED','RESEARCH_EXPORT_NOT_FOUND','RESEARCH_FUNCTION_FAILED'].includes(result.code)?result.code:null,diagnosticCode:result.status==='FAILED'&&['ERR_ACCESS_DENIED','ERR_SQLITE_ERROR','ERR_MODULE_NOT_FOUND','ERR_UNKNOWN_BUILTIN_MODULE','Error','TypeError','RangeError'].includes(result.diagnosticCode)?result.diagnosticCode:null,outcome:['CANDIDATE','PARTIAL','INPUTS_MISSING','READY','UNAVAILABLE'].includes(result.value?.status)?result.value.status:null,sourceSha:r.sourceSha,completed:result.status==='COMPLETED',checks,resultSha256:researchHash(bytes),operationalWrites:0,publicationAllowed:false}};
     writeResearchState(stateFile,{...state,terminal});return terminal;
    }
    if(now()-state.startedAt>(r.timeoutSeconds+30)*1000)return {status:'UNKNOWN',code:'RESEARCH_OUTCOME_UNVERIFIED'};

@@ -37,7 +37,7 @@ for(const [name,body] of [
  ['builtin network access',"export const calculate=()=>process.getBuiltinModule('net');"],
  ['outside data scope',"import fs from 'node:fs';export const calculate=()=>fs.readFileSync(process.execPath);"],
 ])test('effect isolation denies '+name,async t=>{
- const f=fixture(t,body);const r=await complete(f);assert.equal(r.status,'FAIL');assert.equal(fs.readFileSync(path.join(f.dataRoot,'sets/a/rows/data.json'),'utf8'),'[1,2,3]');
+ const f=fixture(t,body);const r=await complete(f);assert.equal(r.status,'FAIL');assert.ok(['ERR_ACCESS_DENIED','RESEARCH_EFFECT_NOT_ALLOWED','RESEARCH_FUNCTION_FAILED'].includes(r.researchSummary.failureCode));assert.equal(fs.readFileSync(path.join(f.dataRoot,'sets/a/rows/data.json'),'utf8'),'[1,2,3]');
 });
 test('source tampering is rejected before a child is launched',async t=>{
  const f=fixture(t,'export function calculate(){}');const original=f.readJson;

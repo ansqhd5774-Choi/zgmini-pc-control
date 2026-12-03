@@ -541,7 +541,7 @@ function publishIndependentDiagnostic(issue,receipt,root,run){
 }
 export function projectIndependentResearchReceipt(r){
  if(!r||!/^[a-f0-9]{40}$/.test(r.sourceSha??'')||!/^[a-f0-9]{64}$/.test(r.resultSha256??''))return null;
- return {outcome:['CANDIDATE','PARTIAL','INPUTS_MISSING','READY','UNAVAILABLE'].includes(r.outcome)?r.outcome:null,sourceSha:r.sourceSha,completed:r.completed===true,resultSha256:r.resultSha256,operationalWrites:0,publicationAllowed:false,
+ return {failureCode:['ERR_ACCESS_DENIED','RESEARCH_EFFECT_NOT_ALLOWED','RESEARCH_EXPORT_NOT_FOUND','RESEARCH_FUNCTION_FAILED'].includes(r.failureCode)?r.failureCode:null,diagnosticCode:['ERR_ACCESS_DENIED','ERR_SQLITE_ERROR','ERR_MODULE_NOT_FOUND','ERR_UNKNOWN_BUILTIN_MODULE','Error','TypeError','RangeError'].includes(r.diagnosticCode)?r.diagnosticCode:null,outcome:['CANDIDATE','PARTIAL','INPUTS_MISSING','READY','UNAVAILABLE'].includes(r.outcome)?r.outcome:null,sourceSha:r.sourceSha,completed:r.completed===true,resultSha256:r.resultSha256,operationalWrites:0,publicationAllowed:false,
  checks:Array.isArray(r.checks)?r.checks.slice(0,32).filter(c=>/^[a-z0-9-]{1,60}$/.test(c?.id??'')).map(c=>({id:c.id,passed:c.passed===true,observedCount:Number.isSafeInteger(c.observedCount)&&c.observedCount>=0&&c.observedCount<=100000?c.observedCount:null,finiteValueCount:Number.isSafeInteger(c.finiteValueCount)&&c.finiteValueCount>=0&&c.finiteValueCount<=3200000?c.finiteValueCount:null})):[]};
 }
 export function independentPublicReceipt(receipt){
