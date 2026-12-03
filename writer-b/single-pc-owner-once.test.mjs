@@ -3,7 +3,14 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {SINGLE_PC_WRITER as F,authorizeSinglePcWriterOwner,assertAuthenticatedWriterBIssue,authorizeWriterBIssue,authorizeScopedLocalWriter,readScopedLocalWriterRequest,
  SCOPED_LOCAL_WRITER_REQUEST_SCHEMA,sha256} from './contract.mjs';
-import {validateLocalSinglePcContext,validateScopedPreparationIssue} from './single-pc-owner-once.mjs';
+import {validateLocalSinglePcContext,validateScopedPreparationIssue,singlePcWriterStopCode} from './single-pc-owner-once.mjs';
+test('fixed local Writer diagnostics preserve actionable STOP without exposing file paths or messages',()=>{
+ assert.equal(singlePcWriterStopCode({code:'ENOENT',path:'private-path',message:'private-value'}),'WRITER_B_SINGLE_PC_REQUIRED_FILE_ABSENT_STOP');
+ assert.equal(singlePcWriterStopCode({code:'EPERM'}),'WRITER_B_SINGLE_PC_REQUIRED_FILE_ACCESS_STOP');
+ assert.equal(singlePcWriterStopCode({code:'PREIMAGE_STAGE_MANIFEST_HASH_STOP'}),'WRITER_B_PREIMAGE_STAGE_MANIFEST_HASH_STOP');
+ assert.equal(singlePcWriterStopCode({code:'WRITER_B_PREPARATION_TASK_TRACE_STOP'}),'WRITER_B_PREPARATION_TASK_TRACE_STOP');
+ assert.equal(singlePcWriterStopCode({code:'private/path',message:'private-value'}),'WRITER_B_SINGLE_PC_UNEXPECTED_STOP');
+});
 const repo='ansqhd5774-Choi/zgmini-pc-control',owner='ansqhd5774-Choi';
 function fixture(){
  return {repository:{id:F.repositoryId,full_name:repo,private:false,owner:{id:F.ownerId}},

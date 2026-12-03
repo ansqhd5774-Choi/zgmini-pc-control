@@ -47,3 +47,5 @@
 요청 Issue에 `executionRoute=INDEPENDENT_WATCHDOG`, `PREPARED_NOT_AUTHORIZED`, 원본 A 번호/requestId, controlSha, fileCount, effectSha256, manifestSha256, `operationalWrites=0`, `executionAuthorized=false`의 검증된 요약을 회신한다. 원본 manifest·절대 경로·원자료·인증정보는 공개하지 않는다. 임시 소스 확보·로컬 요청 영수증·GitHub 결과 기록은 운영 파일 쓰기 0과 구분한다.
 
 실패하면 실제 고정 STOP code를 확인한다. RUNNING/UNKNOWN은 원본 영수증을 조회하고 재요청하지 않는다. 회신 실패는 결과 전송만 재개하며 관측을 반복하지 않는다. 준비 성공은 B 설치 요청·설치 실행·계산·게시 성공이 아니다. 별도 Owner 재승인·Runner·Workflow·예약 작업을 추가하지 않는다. 복구 요청을 우선 처리하며 준비 단계는 Controller/Receiver 설치 잠금을 취득·해제하거나 서비스/Task를 중단하지 않는다.
+
+`WRITER_B_SINGLE_PC_REQUIRED_FILE_ABSENT_STOP`은 실행 접근 부재가 아니라 필수 파일 부재다. 기존 A의 파일별 PRESENT/ABSENT와 효과의 M/A를 대조하며, A 조회가 PASS라는 이유로 모든 원본이 존재한다고 해석하지 않는다. M 원본이 없으면 임의 생성하거나 검사를 낮추지 않는다. 실제 오류 코드와 기존 증거로 해당 효과 명세의 불일치를 특정하고 관련 없는 작업은 계속한다.
