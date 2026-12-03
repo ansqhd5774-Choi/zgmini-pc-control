@@ -1,0 +1,30 @@
+{
+  "schema": "ZGMINI_MAINTENANCE_HANDOFF_V2",
+  "transition": "SEVEN_TO_SEVEN",
+  "installedSha": "dca2fd351f8deb810d9bde40eeb5b4541bb96920",
+  "targetSha": "e2bf6202dd11b2cdd202a64b327636c3f35ef238",
+  "approved": true,
+  "scope": "COOPERATIVE_OR_STOPPED_RECEIVER_IN_PLACE",
+  "approvalBasis": "User-directed #5551 Writer preparation and Receiver source-pin compatibility improvement. Preserve existing identity, source pin, exact installed file CAS, cooperative stop, backup and rollback. No Writer B installation, data operation or CI policy change requested. Baseline is last documented successful Receiver handoff; actual current installed SHA and file bytes must match in existing preflight.",
+  "files": {
+    "tools/maintenance-contract.mjs": "5e768a1f26facf90ea641bb33f90d2bdebfc880f2ce31d609e688ec15937d5dc",
+    "tools/maintenance-apply.mjs": "fb9a0576d4c318b8dfa1c48a5b820d751e74715fd89078fe6ec2098fdb4a4f3e",
+    "tools/maintenance-agent.mjs": "67b1c93d5db1387e35c8c139cd1c6660ab2fb32fc799cc30264d465535e093d5",
+    "tools/maintenance-lock.mjs": "e6b92ac5f7374c4f89bf1130995f9e69ea4dca8f5905b1b0cfeb7982919a725f",
+    "tools/update.mjs": "5784cc4be3e41a9d14ec6ffbd3421439cb26019a640a933d22a2862b5d02068a",
+    "tools/maintenance-ancestry.vbs": "c560d72c2657b5206ae3bfbaa9b0d381141ef7c4d435b2e4a56b5d8238306cb3",
+    "tools/source-bundle-register.mjs": "af31ab1f6a159aa1d8467d2585eb16750e8a1a293f9ecfb90b85c388d8640d70",
+    "tools/bootstrap-maintenance.mjs": "6b8eba1982b74a344138fa856066e9eba2bad9fc8f6dcfedcc3ef56d788ff1ac",
+    "tools/handoff-maintenance.mjs": "95ab07cf170c7913ff71ce8d06de67deac450485fd6ea4bb7f4f18569243a32a"
+  },
+  "runtimeChangedFiles": [
+    "tools/maintenance-contract.mjs",
+    "tools/maintenance-agent.mjs"
+  ],
+  "checks": {
+    "source": "#5573 exact HEAD 19fcd313ad6fed4f599ed8950eeadb88e08890b4 CI 6/6; Windows job 144038869530 handoff 33/33, policy-only 4/4, preflight 199/199, approved source 1/1; exact HANDOFF_SOURCE_SHA256 from that job; #5556 and #5569 each CI 5/5.",
+    "operatingHandoff": "NOT_YET_RUN"
+  },
+  "backup": "BYTE_VERIFIED_MAINTENANCE_FILES_MANIFEST_AND_STARTUP",
+  "rollback": "RESTORE_ONLY_AFTER_RECEIVER_PROVEN_STOPPED"
+}
