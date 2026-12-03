@@ -1,0 +1,20 @@
+{
+  "schema": "ZGMINI_WRITER_B_PREPARATION_EFFECT_V1",
+  "status": "PREPARATION_ONLY",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "sourceBranch": "main",
+  "candidateSourceSha": "7a6e1f2c158cc4c169fb2eef270ac7d03282b8de",
+  "preimageIssueNumber": 5550,
+  "preimageRequestId": "pc-w06-nasdaq-lane-isolation-writer-b-preimage-20261203-01",
+  "preimageManifestPath": "approvals/writer-preimage/w06-nasdaq-lane-isolation-20261203.json",
+  "preimageManifestSha256": "0939c468ec1fbbfde76171ee59f48f86faaca4b8e3b0d6c8295752ae77663d29",
+  "preimageExecutionSha": "17208f2eaf8a5c4b623e47860ab4210325f266d9",
+  "files": [
+    {
+      "path": "scripts/pc-writer/us-breadth-paid-r2-cycle.mjs",
+      "change": "M",
+      "afterSha256": "52cab7a32d07fca5c5e6a1bc0ffcb49db4a721bbbb2a323e310f0362677b0e5e"
+    }
+  ],
+  "protectedPaths": []
+}
