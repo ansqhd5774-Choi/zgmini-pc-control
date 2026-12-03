@@ -530,7 +530,8 @@ async function reconnect(r,spec,directory){
  throw Object.assign(Error(),{code:'RECOVERY_LANE_RECONNECT_OUTCOME_UNKNOWN'});
 }
 
-export async function pollIndependentRecoveryLane(){
+export async function pollIndependentRecoveryLane({issueNumber=null}={}){
+ need(issueNumber===null||Number.isSafeInteger(issueNumber)&&issueNumber>0,'RECOVERY_LANE_ISSUE_SCOPE_INVALID');
  need(process.platform==='win32'&&!process.env.GITHUB_ACTIONS&&!process.env.RUNNER_NAME,'RECOVERY_LANE_INDEPENDENT_WINDOWS_REQUIRED');
  for(const dir of [home,path.join(home,'sources'),path.join(home,'requests'),path.join(home,'archives')]){
   fs.mkdirSync(dir,{recursive:true});direct(dir,true);
@@ -541,10 +542,11 @@ export async function pollIndependentRecoveryLane(){
  const pages=JSON.parse(await run(gh,['api','--paginate','--slurp','repos/'+repository+'/issues?state=open&labels=pc-maintenance&per_page=100']));
  need(Array.isArray(pages)&&pages.length<=10&&pages.every(Array.isArray),'RECOVERY_LANE_ISSUE_INVENTORY_INCOMPLETE');
  const results=[];
- for(const issue of pages.flat().filter(i=>parseRecoveryLaneUpdate(i))){
+ const scopedIssues=pages.flat().filter(i=>issueNumber===null||i.number===issueNumber);
+ for(const issue of scopedIssues.filter(i=>parseRecoveryLaneUpdate(i))){
   try{results.push(await processLaneUpdate(issue));}catch(e){results.push({issueNumber:issue.number,status:'BLOCKED',code:safe(e)});}
  }
- for(const issue of pages.flat().filter(i=>parseRecoveryLaneIssue(i))){
+ for(const issue of scopedIssues.filter(i=>parseRecoveryLaneIssue(i))){
   const r=parseRecoveryLaneIssue(issue),file=path.join(home,'requests',sha(r.requestId)+'.json');
   try{
    results.push(await processRecoveryLaneIssue(issue,{
@@ -604,7 +606,7 @@ export async function pollIndependentRecoveryLane(){
   }
  }
  // Recovery requests retain priority. Writer observation never imports B effect code into the worker.
- for(const issue of pages.flat().filter(i=>parseWriterPreparationIssue(i))){
+ for(const issue of scopedIssues.filter(i=>parseWriterPreparationIssue(i))){
   const r=parseWriterPreparationIssue(issue),file=path.join(home,'requests','writer-prepare-'+sha(r.requestId)+'.json');
   try{results.push(await processWriterPreparationIssue(issue,{
    load:()=>fs.existsSync(file)?json(file):null,save:(_r,v,exclusive)=>write(file,v,exclusive),

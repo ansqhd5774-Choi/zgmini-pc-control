@@ -1,0 +1,50 @@
+{
+  "schema": "ZGMINI_PC_PRE_SWITCH_INTAKE_APPROVAL_V1",
+  "approved": true,
+  "operation": "RECONCILE_PRE_SWITCH_INTAKE",
+  "requestId": "pc-update-18830000-5665-4cf1-9a31-202612040001",
+  "issueNumber": 5667,
+  "sourceSha": "3204b36f10a2d437481164b2ea99475d6220acb8",
+  "targetControllerSha": "c98646d1cf7c26993058a386d9ce7a7d69136ac2",
+  "actualControllerSha": "f26d3c07ee4db79270659e4b048592904bbf6537",
+  "proofIssueNumber": 5692,
+  "proofCommitment": "f1845f4395ba9d0c7e5395148ea5d5e49492a351e8ef864a48d3ea0a593038cc",
+  "files": [
+    {
+      "path": "tools/controller-intake-recovery.mjs",
+      "sha256": "c6bbcafdfffb82c08660a10d1e71224da2723a49f52b24bc506a8eafa5d3d22b"
+    },
+    {
+      "path": "tools/automation-status.mjs",
+      "sha256": "0cdb5f09fd10a7a79ce157eb850c1e92e204471ab268fbe9d66e1be9a6d95429"
+    },
+    {
+      "path": "tools/update.mjs",
+      "sha256": "8d8f8516864349573d3137b8bb2541d4081914400ce3f8ff6bbd48f31aac4889"
+    },
+    {
+      "path": "tools/maintenance-apply.mjs",
+      "sha256": "fb9a0576d4c318b8dfa1c48a5b820d751e74715fd89078fe6ec2098fdb4a4f3e"
+    },
+    {
+      "path": "tools/maintenance-contract.mjs",
+      "sha256": "82881cd624d4fac2ef68332c3c6c6cb7301f567cd2345416cbec288eaef1560c"
+    },
+    {
+      "path": "tools/maintenance-lock.mjs",
+      "sha256": "f0218971b1bcbdbc446a6ab7757026f345df147e09a869e630659fb136f00798"
+    },
+    {
+      "path": "tools/source-bundle-register.mjs",
+      "sha256": "af31ab1f6a159aa1d8467d2585eb16750e8a1a293f9ecfb90b85c388d8640d70"
+    },
+    {
+      "path": "controller/fixed-readonly-bytes.mjs",
+      "sha256": "ef545e7621da26f790ac15089aba3c82956fb40e287c3a1ec9ad13cddfe3bdf8"
+    },
+    {
+      "path": "r17-writer-b/r17-b-claim.mjs",
+      "sha256": "14eaf04f761a73ec65ad82ef2692fc99a7d24b842f9f163bbffb1d301be095f6"
+    }
+  ]
+}

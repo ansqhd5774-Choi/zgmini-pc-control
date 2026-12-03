@@ -608,7 +608,7 @@ export async function pollIndependentController({installed,run=execFileSync,plat
    // A known pending B Receiver observation must not monopolize independent
    // A intake. Do not start a second B/C route, or consume an A during an
    // existing Controller transition. The real A guard below still rechecks.
-   if(pendingMaintenance&&(grade!=='A'||transitionActive()))continue;
+   if(pendingMaintenance&&(grade!=='A'||transitionActive())&&issue.title!=='pc-independent-research')continue;
    if(['pc-maintenance-handoff','pc-independent-installed-recovery'].includes(issue?.title))continue; // Existing Watchdog system intake owns its journal.
    const file=path.join(receipts,'independent-job-'+issue.number+'.json');
    const bodyDigest=createHash('sha256').update(issue.body??'').digest('hex');
@@ -663,10 +663,14 @@ export async function pollIndependentController({installed,run=execFileSync,plat
    let result;
    try{result=await executeIndependentJob(issue,{
     executeA:executeAPort??(async issue=>{
-     if(transitionActive())
-      return {status:'BLOCKED',code:'CONTROLLER_TRANSITION_ACTIVE'};
-     if(issue.title==='pc-independent-research')return pollIndependentResearch(issue,{receipts,
-      readJson:async endpoint=>ghJson(['repos/ansqhd5774-Choi/zgmini/'+endpoint],(bin,args,options)=>run(bin,args,{...options,maxBuffer:8*1024*1024}))});
+     if(issue.title==='pc-independent-research'){
+      // Research owns neither Controller intake nor its install lease. Honor
+      // explicit Watchdog stops, but do not inherit unrelated Controller locks.
+      if(fs.existsSync(path.join(home,'PAUSE'))||fs.existsSync(path.join(home,'GUARDIAN_STOP.txt')))return {status:'BLOCKED',code:'CONTROLLER_TRANSITION_ACTIVE'};
+      return pollIndependentResearch(issue,{receipts,
+       readJson:async endpoint=>ghJson(['repos/ansqhd5774-Choi/zgmini/'+endpoint],(bin,args,options)=>run(bin,args,{...options,maxBuffer:8*1024*1024}))});
+     }
+     if(transitionActive())return {status:'BLOCKED',code:'CONTROLLER_TRANSITION_ACTIVE'};
      const preflight=verifyIndependentPreflight(()=>{
       const pin=verifyIndependentRuntimeManifest({installed,kind:'controller',root:control});
       verifyInstalledExecutionFiles(control,pin.manifest.controllerFiles,['controller/engine.mjs','controller/common.mjs','controller/operations.mjs','controller/worker.mjs','config/operations.json']);

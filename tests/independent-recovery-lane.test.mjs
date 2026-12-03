@@ -323,3 +323,8 @@ test('pre-switch recovery uses existing independent claim and never reconnects r
  await assert.rejects(processRecoveryLaneIssue(i,changed.ports),/PREFLIGHT_OR_CAS_MISMATCH/);
  assert.equal(changed.calls.includes('claim'),false);
 });
+
+test('scoped recovery polling rejects invalid targets before touching any runtime',async()=>{
+ const {pollIndependentRecoveryLane}=await import('../tools/independent-recovery-lane.mjs');
+ for(const issueNumber of [0,-1,1.5,'5667'])await assert.rejects(()=>pollIndependentRecoveryLane({issueNumber}),/RECOVERY_LANE_ISSUE_SCOPE_INVALID/);
+});
