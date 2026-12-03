@@ -36,7 +36,8 @@ export function cleanupVerifiedJobTemps({
  const jobId=`run-${runId}-${attempt}-seat-${seat}`;
  if(report?.schema!=='ZGMINI_PC_RESULT_V1'||report.jobId!==jobId||
   !safeId(report.requestId)||report.status!=='PASS'||report.firstFail!==null||
-  report.protectedStateUnchanged!==true||report.reused===true||
+  report.protectedStateUnchanged!==true||
+  (report.reused===true&&(report.reuseCode!=='DUPLICATE_REUSED_NO_EXECUTION'||!report.prior))||
   report.resourceLeasesRetained===true||!/^([a-f0-9]{40})$/.test(report.actualExecutionSha??''))
   return skipped('NONTERMINAL_OR_UNSAFE_RESULT');
 
@@ -70,14 +71,26 @@ export function cleanupVerifiedJobTemps({
 
   const ledgerFile=path.join(ledgerRoot,report.requestId+'.json'),ledger=loadJsonFile(ledgerFile);
   if(!/^[a-f0-9]{64}$/.test(ledger.payloadSha??'')||
-   ledger.report?.jobId!==jobId||ledger.report.requestId!==report.requestId||
+   ledger.report?.jobId!==(report.reused===true?report.prior.jobId:jobId)||ledger.report.requestId!==report.requestId||
    ledger.report.status!=='PASS'||ledger.report.code!==report.code||
    ledger.report.protectedStateUnchanged!==true||
    ledger.report.actualExecutionSha!==report.actualExecutionSha)
    return skipped('LEDGER_RESULT_MISMATCH');
 
-  const expected=['input.json','worker-result.json','RESULT.json','RESULT.txt'];
+  const reused=report.reused===true;
+  // Old pointers without private proof remain ineligible for reuse cleanup.
+  if(reused&&(pointer.reuseCleanupProof?.payloadSha!==ledger.payloadSha||
+   !isDeepStrictEqual(report.prior,ledger.report)||ledger.report.jobId===jobId||
+   ledger.report.firstFail!==null||ledger.report.resourceLeasesRetained===true))
+   return skipped('LEDGER_REUSE_PROOF_MISMATCH');
+  const expected=reused?['RESULT.json','RESULT.txt']:
+   ['input.json','worker-result.json','RESULT.json','RESULT.txt'];
   const entries=fs.readdirSync(workspace);
+  // This fixed marker is generated only by core-status. Preserve incomplete,
+  // unexpected, or unrecognized stage evidence rather than deleting it.
+  const coreStage='core-status-readonly-stage.json';
+  if(!reused&&report.operation==='core-status'&&entries.includes(coreStage))
+   expected.push(coreStage);
   if(entries.length!==expected.length||expected.some(name=>!entries.includes(name)))
    return skipped('WORKSPACE_FILES_UNEXPECTED');
   for(const name of expected){
@@ -86,9 +99,11 @@ export function cleanupVerifiedJobTemps({
     return skipped('WORKSPACE_FILE_UNSAFE');
   }
   const result=loadJsonFile(path.join(workspace,'RESULT.json'));
-  const workerResult=loadJsonFile(path.join(workspace,'worker-result.json'));
+  if(expected.includes(coreStage)&&
+   !isDeepStrictEqual(loadJsonFile(path.join(workspace,coreStage)),{stage:'CORE_STATUS_DONE'}))
+   return skipped('WORKSPACE_STAGE_UNVERIFIED');
   if(!isDeepStrictEqual(result,report)||
-   !isDeepStrictEqual(workerResult,report.result))
+   (!reused&&!isDeepStrictEqual(loadJsonFile(path.join(workspace,'worker-result.json')),report.result)))
    return skipped('WORKSPACE_RESULT_MISMATCH');
   // The engine and uploader derive this text from the same report fields.
   // A differing local copy is evidence to retain, even after remote upload.
