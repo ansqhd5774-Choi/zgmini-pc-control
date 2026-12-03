@@ -21,7 +21,7 @@ import {buildLocalOverlayProvenance,
 import {snapshotUnrelatedDirty} from './unrelated-snapshot.mjs';
 import {decodeTaskXmlBytes,coreQuietFromProbe,
  coreReadyForMaintenance,coreMaintenanceWindowBlockCode,inhibitCoreStarts,
- attestTaskFirstHopLauncher} from './windows-guards.mjs';
+ attestTaskFirstHopLauncher,restoreCoreAfterSourcePair} from './windows-guards.mjs';
 import {awaitNaturalCoreIdle,
  MAX_POST_PREPARE_IDLE_WAIT_MS} from './core-idle-window.mjs';
 import {prepareTaskConsumers,verifyPreparationTaskReference} from './preparation-task-evidence.mjs';
@@ -597,19 +597,15 @@ export function makeWindowsBAdapter(auth,{candidateRoot,controlRoot}){
     'WRITER_B_CONFIG_TARGET_SHA_STOP');
   },
   async restoreCore(){
-   need(fixedTaskXml(task).normalized===originalXml.normalized,
-    'WRITER_B_CORE_RESTORE_TASK_XML_DRIFT_STOP');
-   const state=taskProbe();
-   if(state.enabled){
-    need(fixedTaskXml(task).normalized===originalXml.normalized,
-     'WRITER_B_CORE_ENABLED_DRIFT_STOP');return;
-   }
-   const head=git(source,'rev-parse','HEAD'),cfg=readConfig(m.configPath).json.source;
-   need((head===m.baseHead&&cfg===m.baseHead)||
-    (head===prepared?.sha&&cfg===prepared.sha&&taskQuiet(state)),
-    'WRITER_B_CORE_REENABLE_SOURCE_PAIR_STOP');
-   exec('schtasks',['/Change','/TN',task,'/Enable']);
-   journal('CORE_RESUMED');
+   return restoreCoreAfterSourcePair({
+    definitionMatches:()=>fixedTaskXml(task).normalized===originalXml.normalized,
+    readSourcePair:()=>({head:git(source,'rev-parse','HEAD'),
+     configSource:readConfig(m.configPath).json.source}),
+    baseHead:m.baseHead,preparedSha:prepared?.sha,probe:taskProbe,
+    cycleLockExists:()=>fs.existsSync(CORE_CYCLE_LOCK),
+    clock:()=>performance.now(),wait:delay,
+    enable:()=>exec('schtasks',['/Change','/TN',task,'/Enable']),journal,
+   },{reserved:approvedCoreDrainWindowMs(m.coreMaintenance)!==null});
   },
   async verifyCoreDefinitionUnchanged(){
    need(taskProbe().enabled&&
