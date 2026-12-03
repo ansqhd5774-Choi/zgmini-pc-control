@@ -327,7 +327,9 @@ test('W01 unpublished V2, invalid date or duplicate ID never returns private loc
    fetchFixed:async()=>f.body,localRead:async()=>{reads++;return f.local;},
    queryFixed:async()=>{reads++;return {current:f.row,day:f.row};}
   });
-  assert.equal(r.status,'STATE_UNKNOWN');assert.equal(r.publicPoint,null);assert.equal(reads,0);
+  assert.equal(r.status,'STATE_UNKNOWN');assert.equal(r.publicPoint,null);assert.equal(reads,1);
+  assert.equal(r.localV2StoredVerified,true);assert.equal(r.localV2CalculationLinked,true);
+  assert.equal(JSON.stringify(r).includes(f.date),false);
  }
 });
 test('W01 local proof is independent of remote failure and differing factor scores cannot match',async()=>{
@@ -335,7 +337,8 @@ test('W01 local proof is independent of remote failure and differing factor scor
  const r=await inspectW01PublicReadback(path.resolve('fixture'),{
   fetchFixed:async()=>f.body,localRead:async()=>f.local,queryFixed:async()=>{throw Error('NEVER_RETURN');}
  });
- assert.equal(r.status,'STATE_UNKNOWN');assert.equal(r.stages.writerLinked,true);
+ assert.equal(r.status,'STATE_UNKNOWN');assert.equal(r.stages.writerLinked,false);
+ assert.equal(r.localV2StoredVerified,true);assert.equal(r.localV2CalculationLinked,false);
  assert.equal(r.stages.d1Current,false);assert.equal(JSON.stringify(r).includes('NEVER_RETURN'),false);
  const changed=structuredClone(f.body);changed.domains[0].indicators[0].score=49;
  const q=await inspectW01PublicReadback(path.resolve('fixture'),{
