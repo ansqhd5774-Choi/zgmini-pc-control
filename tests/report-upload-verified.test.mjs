@@ -64,7 +64,11 @@ function atomicFixture({raceOnce=false,ambiguousRef=false,advanceAfterRef=null,e
   if(route==='git/commits'&&method==='POST'){
    commitIndex++;const sha=String(commitIndex).padStart(40,'0');
    const map=new Map(files);for(const e of body.tree?trees.get('pending-'+body.tree)?.entries??[]:[])map.set(e.path,blobs.get(e.sha));
-   commits.set(sha,{parent:body.parents[0].sha,tree:body.tree,map});
+   // GitHub POST /git/commits accepts parent SHA strings, not GET response objects.
+   assert.equal(body.parents.length,1);
+   assert.match(body.parents[0],/^[a-f0-9]{40}$/);
+   assert.ok(commits.has(body.parents[0]));
+   commits.set(sha,{parent:body.parents[0],tree:body.tree,map});
    return {status:201,data:{sha}};
   }
   if(route==='git/refs/heads/main'&&method==='PATCH'){
