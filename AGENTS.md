@@ -1,3 +1,7 @@
+## 최우선 조회·반환 규칙 — 2026-12-04
+
+**모든 담당자·신규 대화는 첫 Issue/원장 조회 전에 이 규칙부터 적용한다.** `#issuecomment-<ID>`는 인증 REST `GET /repos/{owner}/{repo}/issues/comments/{ID}`로 해당 댓글만 읽는다. 일반 업무에서 공용 #68 전체 댓글/전체 스레드 조회(`fetch_issue_comments` 포함)를 금지한다. ID 미상은 자기 Issue/requestId·직접 링크부터 찾고 필요한 페이지를 제한 조회한 뒤 대화에 반환하기 전에 관련 필드만 선별한다. 지침/코드/로그도 필요한 구간만 조회한다. 전수조사가 실제 필요한 경우 페이지별 확인·중복 제거·누락 검증을 유지하되 전체 원문을 대화에 넣지 않는다. 마지막 유효 증거를 재사용하고 새 요청/회신에 정확한 직접 링크를 남긴다. 기존 인증·권한·안전·증거 보존은 유지하며 새 실행 Gate를 만들지 않는다. [상세 공통 정본](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/main/docs/PC_AUTOMATION_STANDARD.md#조회출력대화-인계의-범위-관리) · [#5688](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5688).
+
 ## Writer B 경로 판정 — 2026-12-03
 
 공통 Writer 파일의 작은 변경은 [최소 삽입·진단 호환 계약](docs/operations/writer-compatible-effects.md)을 우선한다. 운영 overlay를 Main 전체 파일과 같은 기반으로 간주하지 않는다. 기존 전체 교체/M·A/요청 envelope는 유지하며 합성 AFTER의 신규 의존성을 기존 준비 단계에서 검사한다. 실패는 승인 후보의 상대 import 경로와 고정 사유까지 회수하고 비공개 증거는 공개로 자동 승격하지 않는다. 실패한 원본 요청을 반복하지 않으며 추가 Owner 승인·전역 사전검사 Gate를 만들지 않는다.

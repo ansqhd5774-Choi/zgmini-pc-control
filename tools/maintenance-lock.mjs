@@ -6,7 +6,8 @@ import {randomUUID} from 'node:crypto';
 
 const need=(x,c)=>{if(!x)throw Object.assign(Error(c),{code:c});};
 const names=new Set(['receiver','controller-install']);
-export function acquireMaintenanceLock(root,name){
+export function acquireMaintenanceLock(root,name,{purpose=null}={}){
+ need(purpose===null||(name==='controller-install'&&purpose==='controller-update'),'MAINTENANCE_LOCK_PURPOSE');
  need(names.has(name),'MAINTENANCE_LOCK_NAME');
  need(path.isAbsolute(root)&&path.resolve(root)!==path.parse(path.resolve(root)).root&&fs.existsSync(root),'MAINTENANCE_LOCK_ROOT');
  const leaseRoot=path.join(root,'leases');fs.mkdirSync(leaseRoot,{recursive:true});
@@ -25,7 +26,7 @@ export function acquireMaintenanceLock(root,name){
   }else if(error?.code==='EEXIST')throw Object.assign(Error('MAINTENANCE_LOCK_BUSY_OR_RECOVERY_REQUIRED'),{code:'MAINTENANCE_LOCK_BUSY_OR_RECOVERY_REQUIRED'});
   else throw error;
  }
- const nonce=randomUUID(),owner={pid:process.pid,nonce,bootAt:Date.now()-os.uptime()*1000,at:new Date().toISOString()};
+ const nonce=randomUUID(),owner={pid:process.pid,nonce,bootAt:Date.now()-os.uptime()*1000,at:new Date().toISOString(),...(purpose?{purpose}:{})};
  fs.writeFileSync(path.join(dir,'owner.json'),JSON.stringify(owner)+'\n',{flag:'wx'});
  let released=false;
  return {

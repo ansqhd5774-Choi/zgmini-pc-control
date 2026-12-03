@@ -149,3 +149,101 @@ test('#1745 transaction archives under its own request and preserves original le
  assert.deepEqual(fs.readFileSync(f.e.files.ledger),f.e.bytes.ledger);
  }finally{fs.rmSync(f.rootDir,{recursive:true,force:true});}
 });
+
+
+import {REQUEST5667,plan5667PreSwitchIntakeRecovery,coordinate5667PreSwitchIntakeRecovery} from '../tools/controller-intake-recovery.mjs';
+function preSwitchFixture(){
+ const previous='f26d3c07ee4db79270659e4b048592904bbf6537',target='c98646d1cf7c26993058a386d9ce7a7d69136ac2',pausedAt='2026-12-03T20:11:14.937Z';
+ const cas=Object.fromEntries(['ledger','owner','marker','backlog','host','snapshot','historicalProtection','writerProof','currentProtection','originalApproval'].map((k,i)=>[k,i.toString(16).repeat(64)]));
+ const evidence={ledger:{requestId:REQUEST5667,issueNumber:5667,status:'RECOVERY_REQUIRED',phase:'RECOVERY_REQUIRED',firstFail:'DRAINED',failureOperation:'backup',code:'PROTECTED_STATE_DRIFT',installedShaBefore:previous,targetSha:target,intakePaused:true,workflowEnabled:false},
+  identityVerified:true,ownerMarkerCorrelated:true,ownerAlive:false,originalBaselineMissing:true,originalBaselineReconstructed:false,
+  status:{localControllerState:'HEALTHY',runnerRegistryState:'ALL_SIX_ONLINE',maintenanceState:'HEALTHY',workflowState:'disabled_manually',actualControllerSha:previous,installLock:{held:true,recoveryRequired:true}},
+  currentControllerBytesVerified:true,backupControllerBytesVerified:true,previousHostBytesEqual:true,noOtherRecoveryClaim:true,
+  historicalIssue:5620,historicalProofVerified:true,historicalOtherProtectionEqual:true,writerChainVerified:true,writerIssues:[5635,5651,5654,5666],writerFinalized:true,currentWriterSourcePairVerified:true,currentProtectionVerified:true,
+  backlog:{schema:'ZGMINI_PC_BACKLOG_V1',requestId:REQUEST5667,pausedAt,resumedAt:null,windows:[{pausedAt,resumedAt:null}],replays:{}},cas};
+ const events=[];
+ const approval={schema:'ZGMINI_PC_PRE_SWITCH_INTAKE_APPROVAL_V1',approved:true,requestId:REQUEST5667,actualControllerSha:previous,rejectedTargetSha:target,cas:{...cas}};
+ const ports={observe:async()=>structuredClone(evidence),authorize:async()=>approval,acquire:async()=>events.push('acquire'),persistPrepared:async()=>events.push('prepared'),resumeIntake:async()=>events.push('resume'),verifyResumed:async()=>true,reconcileBacklog:async()=>events.push('reconcile'),verifyFinal:async()=>true,archiveLease:async()=>{events.push('archive');return {leaseArchived:true,originalLedgerPreserved:true,ownerMarkerBytesVerified:true};},persistComplete:async()=>events.push('complete'),release:async({retain})=>events.push(retain?'retain':'release')};
+ return {evidence,approval,events,ports};
+}
+test('pre-switch contract preserves rejected target and missing original baseline',()=>{
+ const {evidence}=preSwitchFixture(),before=structuredClone(evidence),p=plan5667PreSwitchIntakeRecovery(evidence);
+ assert.deepEqual(evidence,before);assert.equal(p.originalBaselineReconstructed,false);assert.equal(p.executionAuthorized,false);
+ assert.notEqual(p.actualControllerSha,p.rejectedTargetSha);
+});
+for(const [name,mutate] of Object.entries({
+ wrongPhase:e=>e.ledger.firstFail='SWITCHED',liveOwner:e=>e.ownerAlive=true,wrongController:e=>e.status.actualControllerSha=e.ledger.targetSha,
+ changedHost:e=>e.previousHostBytesEqual=false,missingBackup:e=>e.backupControllerBytesVerified=false,
+ missingHistorical:e=>e.historicalProofVerified=false,partialWriterChain:e=>e.writerIssues.pop(),writerSourceDrift:e=>e.currentWriterSourcePairVerified=false,
+ fabricatedBaseline:e=>e.originalBaselineReconstructed=true,uncertainProtection:e=>e.currentProtectionVerified=false,
+ activeWorkflow:e=>e.status.workflowState='active',priorReplay:e=>e.backlog.replays['5668']={status:'POSTING'},missingCas:e=>delete e.cas.host
+}))test('pre-switch refuses '+name,()=>{const {evidence}=preSwitchFixture();mutate(evidence);assert.throws(()=>plan5667PreSwitchIntakeRecovery(evidence));});
+test('pre-switch coordinator verifies and journals before resume, reconciles before archive',async()=>{
+ const {ports,events}=preSwitchFixture(),r=await coordinate5667PreSwitchIntakeRecovery(ports);
+ assert.deepEqual(events,['acquire','prepared','resume','reconcile','archive','complete','release']);
+ assert.equal(r.originalLedgerPreserved,true);assert.equal(r.originalRequestRetried,false);assert.equal(r.leaseArchived,true);
+});
+test('pre-switch stale CAS refuses without intake effect',async()=>{
+ const {ports,events,evidence}=preSwitchFixture();ports.observe=async opts=>{const x=structuredClone(evidence);if(opts?.claimed)x.cas.host='f'.repeat(64);return x;};
+ await assert.rejects(coordinate5667PreSwitchIntakeRecovery(ports),{code:'PRE_SWITCH_EVIDENCE_CHANGED'});
+ assert.deepEqual(events,['acquire','release']);
+});
+test('pre-switch unapproved CAS refuses before claim',async()=>{
+ const {ports,events,approval}=preSwitchFixture();approval.cas.host='f'.repeat(64);
+ await assert.rejects(coordinate5667PreSwitchIntakeRecovery(ports),{code:'PRE_SWITCH_APPROVAL_MISMATCH'});assert.deepEqual(events,[]);
+});
+for(const phase of ['resumeIntake','verifyResumed','reconcileBacklog','verifyFinal','archiveLease','persistComplete'])
+ test('pre-switch uncertain '+phase+' retains evidence and never retries',async()=>{
+  const {ports,events}=preSwitchFixture();ports[phase]=async()=>{events.push('failed-'+phase);throw Error('injected failure');};
+  await assert.rejects(coordinate5667PreSwitchIntakeRecovery(ports));assert.equal(events.at(-1),'retain');assert.equal(events.filter(x=>x==='failed-'+phase).length,1);
+ });
+
+
+import {verify5667WriterChain} from '../tools/controller-intake-recovery.mjs';
+import {createHash} from 'node:crypto';
+const sha256=b=>createHash('sha256').update(b).digest('hex');
+function writerChainFixture(){
+ const pins=[
+ [5635,'18320000-5631-4db6-9c31-202612040001','48027dcaab10c9a27f3f57412acb6aaa40e1ac13cef774bf1b022d47ed623fa7','757deb8299ca6ed367ca4e567896530146c66b79032b19989034635ede422303','e424aa5bedf307ae51904a017cb81f2d51bf5952','d1c838515f5204deb1ead27a8a095468e21e48ae',3],
+ [5651,'b5644000-1884-4e1f-9a60-202612040002','14e55309aea16409ba74a6dc6eab41f3d732cc4e91b0297899e5712d16883b4a','310c4a2e92fd02863eb0e09702ffc3c0971f87043967ef9c6a061e6e1e5acd47','791472fbc942d420fb5d6ed4c6015e2b5703ab61','67434c62b48a8a2acccf135b3508489c713109ad',6],
+ [5654,'18320000-5652-4db6-9c31-202612040001','f42e1e7383fcfbadfc71e672bccb0d53eff9223a2c990b51ff58202ca969cf25','6c015d0067795933e42e9c5090b7bc7702e546dfc2ec419f2ec91a3b90f8db25','f79b187d07d5a7c4ed7bf9d74a168c0cf189eaae','80160b8b44a3f175bc1786554d4c1ee6f443b1d8',1],
+ [5666,'b5663000-1903-4e1f-9a60-202612040002','e52167986f1f724110b8808b2583ad6b6aa01cfa974f3920c7e45aad6c313812','310384cd0cb99d5b511486d6201fd6356f94688f9e978da162f1288ca5e757c8','067bb3b9e080b71e3790f2da807cc03bed5d59fc','34d507594c93385efb9409b474b5fddb038b23fb',5]];
+ const files=new Map(),issues=new Map(),receipts=new Map(),repo='ansqhd5774-Choi/zgmini-pc-control';
+ let head='a'.repeat(40),bytes=Buffer.from(JSON.stringify({source:head,keep:'fixture-only'},null,2)+'\n');
+ const baselineDigest=sha256(bytes);
+ for(let i=0;i<pins.length;i++){
+  const [number,requestId,effect,manifest,target,candidate,count]=pins[i];
+  issues.set(number,{number,state:'closed',user:{id:327938088,login:'ansqhd5774-Choi'},title:'pc-writer-source-install',
+   body:JSON.stringify({schema:'ZGMINI_PC_WRITER_INDEPENDENT_B_REQUEST_V1',operation:'pc-writer-source-install',controlRepository:repo,requestId,effectSha256:effect})});
+  receipts.set(requestId,{schema:'ZGMINI_PC_MAINTENANCE_RESULT_V1',requestId,status:'SUCCEEDED',code:'WRITER_B_INSTALLED_VERIFIED',writerStatus:'WRITER_B_INSTALLED_VERIFIED',
+   writerEffectSha256:effect,writerManifestSha256:manifest,writerSourceSha:target,writerCandidateSourceSha:candidate,writerFileCount:count});
+  const put=(name,obj)=>files.set(name,Buffer.isBuffer(obj)?obj:Buffer.from(JSON.stringify(obj)));
+  put('effect-'+effect+'.json',{schema:'ZGMINI_WRITER_SCOPED_EFFECT_CLAIM_V1',requestId,effectSha256:effect});
+  put(requestId+'/preimage.json',{requestId,manifestSha256:manifest,head,originalConfigSha256:sha256(bytes)});
+  put(requestId+'/provenance.json',{schema:'ZGMINI_PC_WRITER_B_LOCAL_OVERLAY_PROVENANCE_V1',mode:'LOCAL_OVERLAY',localOnly:true,
+   requestId,manifestSha:manifest,baseHead:head,preparedLocalSha:target,candidateSourceSha:candidate,localRef:'refs/heads/writer-b/'+requestId,changedPaths:Array.from({length:count},(_,j)=>'lib/'+j)});
+  put(requestId+'/config.original.bin',bytes);
+  const phases=['CLAIMED','BACKED_UP','STAGED','TASK_PAUSED','SOURCE_SWITCHED','CONFIG_SWITCHED','CORE_RESUMED','FINALIZED'];
+  const at=j=>new Date(Date.UTC(2026,11,3,17+i,0,j)).toISOString();
+  put(requestId+'/journal.jsonl',Buffer.from(phases.map((phase,j)=>JSON.stringify(j?{phase,at:at(j)}:{status:phase,at:at(j)})).join('\n')+'\n'));
+  bytes=Buffer.from(bytes.toString().replace(head,target));head=target;
+ }
+ const readBytes=file=>{const key=file.replaceAll('\\','/').split('/writer-b-install-once/')[1];const value=files.get(key);if(!value)throw Error('missing');return value;};
+ return {pins,files,issues,receipts,args:{baselineDigest,currentBytes:bytes,writerHead:head,readBytes,
+  readIssue:n=>issues.get(n),readReceipt:id=>receipts.get(id),historicalAt:'2026-12-03T16:50:19.000Z',failureAt:'2026-12-03T20:12:00.153Z'}};
+}
+test('all four approved Writer effects bridge historical config digest to live source bytes',()=>{
+ const f=writerChainFixture(),r=verify5667WriterChain(f.args);
+ assert.equal(r.verified,true);assert.deepEqual(r.issues,[5635,5651,5654,5666]);assert.match(r.proofDigest,/^[a-f0-9]{64}$/);
+ assert.ok(!JSON.stringify(r).includes('fixture-only'));
+});
+for(const [name,mutate] of Object.entries({
+ historicalDigest:f=>f.args.baselineDigest='f'.repeat(64),
+ liveHead:f=>f.args.writerHead='f'.repeat(40),
+ currentBytes:f=>f.args.currentBytes=Buffer.from(f.args.currentBytes.toString().replace('fixture-only','changed')),
+ missingReceipt:f=>f.receipts.delete(f.pins[1][1]),
+ wrongOwner:f=>f.issues.get(5651).user.id=1,
+ badManifest:f=>f.receipts.get(f.pins[2][1]).writerManifestSha256='f'.repeat(64),
+ missingBefore:f=>f.files.delete(f.pins[1][1]+'/config.original.bin'),
+ rollback:f=>{const k=f.pins[3][1]+'/journal.jsonl';f.files.set(k,Buffer.from(f.files.get(k).toString().replace('CORE_RESUMED','CONFIG_ROLLED_BACK')));}
+}))test('Writer chain refuses '+name,()=>{const f=writerChainFixture();mutate(f);assert.throws(()=>verify5667WriterChain(f.args));});

@@ -5,7 +5,8 @@ import {createHash,randomUUID} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {collectAutomationStatus} from './automation-status.mjs';
-import {protectedSnapshot,verifyRecoveryOperator,closeLatestPause} from './update.mjs';
+import {protectedSnapshot,verifyRecoveryOperator,closeLatestPause,loadApprovedPackage} from './update.mjs';
+import {readFixedReadonlyBytes} from '../controller/fixed-readonly-bytes.mjs';
 
 export const REQUEST='pc-update-95a0c24a-e0eb-4ad5-a250-559750f8450b';
 export const REQUEST1979='pc-update-6ca8cf47-2f0d-4dfa-b520-df377c1d38fe';
@@ -24,6 +25,236 @@ const put=(p,v)=>fs.writeFileSync(p,JSON.stringify(v,null,2)+'\n',{flag:'wx',mod
 const dependencies=['tools/controller-intake-recovery.mjs','tools/automation-status.mjs',
  'tools/update.mjs','tools/maintenance-apply.mjs','tools/maintenance-contract.mjs',
  'tools/maintenance-lock.mjs','tools/source-bundle-register.mjs'];
+
+// New pre-switch recovery contract. This is deliberately not an alias for
+// installed-state reconciliation: the rejected target was never installed.
+// The original missing protection baseline remains missing and the original
+// ledger remains RECOVERY_REQUIRED. A separately pinned current-state proof
+// is required. The coordinator has no CLI/admission route until its trusted
+// Windows evidence/authorization ports are bound by the independent lane.
+export const REQUEST5667='pc-update-18830000-5665-4cf1-9a31-202612040001';
+const PREVIOUS5667='f26d3c07ee4db79270659e4b048592904bbf6537';
+const TARGET5667='c98646d1cf7c26993058a386d9ce7a7d69136ac2';
+const CURRENT_KEYS=['ledger','owner','marker','backlog','host','snapshot','historicalProtection','writerProof','currentProtection','originalApproval'];
+const sha64=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x);
+const exactCas=(a,b)=>a&&b&&Object.keys(a).length===CURRENT_KEYS.length&&
+ Object.keys(b).length===CURRENT_KEYS.length&&CURRENT_KEYS.every(k=>sha64(a[k])&&a[k]===b[k]);
+// Fixed successful effects between #5620 and the failed Controller update.
+const WRITER5667=Object.freeze([
+ [5635,'18320000-5631-4db6-9c31-202612040001','48027dcaab10c9a27f3f57412acb6aaa40e1ac13cef774bf1b022d47ed623fa7','757deb8299ca6ed367ca4e567896530146c66b79032b19989034635ede422303','e424aa5bedf307ae51904a017cb81f2d51bf5952','d1c838515f5204deb1ead27a8a095468e21e48ae',3],
+ [5651,'b5644000-1884-4e1f-9a60-202612040002','14e55309aea16409ba74a6dc6eab41f3d732cc4e91b0297899e5712d16883b4a','310c4a2e92fd02863eb0e09702ffc3c0971f87043967ef9c6a061e6e1e5acd47','791472fbc942d420fb5d6ed4c6015e2b5703ab61','67434c62b48a8a2acccf135b3508489c713109ad',6],
+ [5654,'18320000-5652-4db6-9c31-202612040001','f42e1e7383fcfbadfc71e672bccb0d53eff9223a2c990b51ff58202ca969cf25','6c015d0067795933e42e9c5090b7bc7702e546dfc2ec419f2ec91a3b90f8db25','f79b187d07d5a7c4ed7bf9d74a168c0cf189eaae','80160b8b44a3f175bc1786554d4c1ee6f443b1d8',1],
+ [5666,'b5663000-1903-4e1f-9a60-202612040002','e52167986f1f724110b8808b2583ad6b6aa01cfa974f3920c7e45aad6c313812','310384cd0cb99d5b511486d6201fd6356f94688f9e978da162f1288ca5e757c8','067bb3b9e080b71e3790f2da807cc03bed5d59fc','34d507594c93385efb9409b474b5fddb038b23fb',5]
+].map(Object.freeze));
+const HIST5667='pc-update-012bd5ca-0ee4-44bd-bc69-c2368b42ff63';
+const writerRoot5667='E:/ZGmini/data/pc-writer';
+const writerSource5667='E:/ZGmini/projects/zgmini-earnings-history-pc-release';
+const sha40=x=>typeof x==='string'&&/^[a-f0-9]{40}$/.test(x);
+const switchConfig=(before,from,to)=>{
+ const text=before.toString('utf8'),matches=[...text.matchAll(/"source"\s*:\s*"([a-f0-9]{40})"/gi)];
+ need(Buffer.from(text,'utf8').equals(before)&&matches.length===1&&matches[0][1]===from&&
+  JSON.parse(text).source===from&&sha40(from)&&sha40(to)&&from!==to,'PRE_SWITCH_WRITER_CONFIG_FORMAT');
+ const m=matches[0],next=text.slice(0,m.index)+m[0].replace(from,to)+text.slice(m.index+m[0].length);
+ need(JSON.stringify({...JSON.parse(text),source:to})===JSON.stringify(JSON.parse(next)),'PRE_SWITCH_WRITER_CONFIG_SCOPE');
+ return Buffer.from(next);
+};
+// No raw config, Task XML, or proof hash is returned by the public projection.
+// The trusted local adapter can use the private evidence directly.
+export function verify5667WriterChain({baselineDigest,currentBytes,writerHead,readBytes,readIssue,readReceipt,historicalAt,failureAt}){
+ let expectedDigest=baselineDigest,previousAt=Date.parse(historicalAt),previousTarget=null;
+ const records=[];
+ need(sha64(expectedDigest)&&Buffer.isBuffer(currentBytes)&&Number.isFinite(previousAt)&&Number.isFinite(Date.parse(failureAt)),'PRE_SWITCH_WRITER_CHAIN_INPUT');
+ for(const [issueNumber,requestId,effect,manifest,target,candidate,count] of WRITER5667){
+  const issue=readIssue(issueNumber),body=JSON.parse(issue.body),receipt=readReceipt(requestId);
+  need(issue.number===issueNumber&&issue.state==='closed'&&issue.user?.id===327938088&&issue.user?.login==='ansqhd5774-Choi'&&
+   issue.title==='pc-writer-source-install'&&body.schema==='ZGMINI_PC_WRITER_INDEPENDENT_B_REQUEST_V1'&&
+   body.operation==='pc-writer-source-install'&&body.controlRepository===repository&&body.requestId===requestId&&body.effectSha256===effect&&
+   receipt.schema==='ZGMINI_PC_MAINTENANCE_RESULT_V1'&&receipt.requestId===requestId&&receipt.status==='SUCCEEDED'&&
+   receipt.code==='WRITER_B_INSTALLED_VERIFIED'&&receipt.writerStatus==='WRITER_B_INSTALLED_VERIFIED'&&
+   receipt.writerEffectSha256===effect&&receipt.writerManifestSha256===manifest&&receipt.writerSourceSha===target&&
+   receipt.writerCandidateSourceSha===candidate&&receipt.writerFileCount===count,'PRE_SWITCH_WRITER_RECEIPT_UNVERIFIED');
+  const dir=path.join(writerRoot5667,'writer-b-install-once',requestId);
+  const take=(file,limit)=>readBytes(file,writerRoot5667,limit);
+  const raw={claim:take(path.join(writerRoot5667,'writer-b-install-once','effect-'+effect+'.json'),4096),
+   journal:take(path.join(dir,'journal.jsonl'),32768),preimage:take(path.join(dir,'preimage.json'),65536),
+   provenance:take(path.join(dir,'provenance.json'),65536),before:take(path.join(dir,'config.original.bin'),65536)};
+  const claim=JSON.parse(raw.claim),pre=JSON.parse(raw.preimage),v=JSON.parse(raw.provenance);
+  need(claim.schema==='ZGMINI_WRITER_SCOPED_EFFECT_CLAIM_V1'&&claim.requestId===requestId&&claim.effectSha256===effect&&
+   pre.requestId===requestId&&pre.manifestSha256===manifest&&sha40(pre.head)&&
+   (previousTarget===null||pre.head===previousTarget)&&pre.originalConfigSha256===expectedDigest&&digest(raw.before)===expectedDigest&&
+   v.schema==='ZGMINI_PC_WRITER_B_LOCAL_OVERLAY_PROVENANCE_V1'&&v.localOnly===true&&v.mode==='LOCAL_OVERLAY'&&
+   v.requestId===requestId&&v.manifestSha===manifest&&v.baseHead===pre.head&&v.preparedLocalSha===target&&v.candidateSourceSha===candidate&&
+   v.localRef==='refs/heads/writer-b/'+requestId&&v.changedPaths?.length===count,'PRE_SWITCH_WRITER_CHAIN_DISCONTINUITY');
+  const journal=raw.journal.toString('utf8');
+  need(journal.endsWith('\n'),'PRE_SWITCH_WRITER_JOURNAL_PARTIAL');
+  const entries=journal.trimEnd().split('\n').map(x=>JSON.parse(x));
+  const phases=entries.map(x=>x.phase??x.status),times=entries.map(x=>Date.parse(x.at));
+  const order=['BACKED_UP','STAGED','TASK_PAUSED','SOURCE_SWITCHED','CONFIG_SWITCHED','CORE_RESUMED','FINALIZED'];
+  need(entries.length<=64&&phases[0]==='CLAIMED'&&phases.at(-1)==='FINALIZED'&&
+   times.every((x,i)=>Number.isFinite(x)&&x>=previousAt&&(!i||x>=times[i-1]))&&
+   order.every((p,i)=>phases.includes(p)&&phases.indexOf(p)===phases.lastIndexOf(p)&&(!i||phases.indexOf(p)>phases.indexOf(order[i-1])))&&
+   !phases.some(p=>/ROLLBACK|ROLLED_BACK|RECOVERY_REQUIRED/.test(p))&&
+   times[phases.indexOf('CONFIG_SWITCHED')]<=Date.parse(failureAt),'PRE_SWITCH_WRITER_JOURNAL_UNVERIFIED');
+  expectedDigest=digest(switchConfig(raw.before,pre.head,target));previousTarget=target;previousAt=times.at(-1);
+  records.push({issueNumber,requestId,receipt:digest(JSON.stringify(receipt)),issueBody:digest(issue.body),
+   ...Object.fromEntries(Object.entries(raw).map(([k,b])=>[k,digest(b)]))});
+ }
+ need(writerHead===previousTarget&&JSON.parse(currentBytes).source===previousTarget&&digest(currentBytes)===expectedDigest,
+  'PRE_SWITCH_WRITER_CURRENT_DRIFT');
+ return {verified:true,issues:records.map(x=>x.issueNumber),proofDigest:digest(JSON.stringify(records))};
+}
+
+export function collect5667PreSwitchEvidence({readBytes,loadPackage,readIssue,readReceipt,status,protectedProbe,writerHead,ownerAlive,noOtherRecoveryClaim}){
+ const backup=path.join(control,'backups','controller-update-'+REQUEST5667);
+ const historical=path.join(control,'backups','controller-update-'+HIST5667);
+ const readRoot=(p,r,max=131072)=>readBytes(p,r,max);
+ const collect=()=>{
+  const bytes={
+   ledger:readRoot(path.join(root,'ledger',REQUEST5667+'.json'),root),
+   owner:readRoot(path.join(root,'leases/controller-install/owner.json'),root,4096),
+   marker:readRoot(path.join(root,'leases/controller-install/RECOVERY_REQUIRED.json'),root,4096),
+   backlog:readRoot(path.join(root,'backlog',REQUEST5667+'.json'),root),
+   host:readRoot(path.join(control,'host.json'),control,65536),
+   snapshot:readRoot(path.join(backup,'snapshot/host.json'),control,65536),
+   historicalProtection:readRoot(path.join(historical,'PROTECTED_BEFORE.json'),control,65536),
+   originalApproval:readRoot(path.join(root,'approved',REQUEST5667+'.json'),root)
+  };
+  const original=loadPackage(REQUEST5667),prior=loadPackage(HIST5667);
+  const priorLedger=JSON.parse(readRoot(path.join(root,'ledger',HIST5667+'.json'),root));
+  const l=JSON.parse(bytes.ledger),owner=JSON.parse(bytes.owner),marker=JSON.parse(bytes.marker),b=JSON.parse(bytes.backlog),host=JSON.parse(bytes.host);
+  need(original.actor==='ansqhd5774-Choi'&&original.issueNumber===5667&&original.issue.requestId===REQUEST5667&&
+   original.manifest.installedSha===PREVIOUS5667&&original.manifest.targetSha===TARGET5667&&
+   prior.actor==='ansqhd5774-Choi'&&prior.issueNumber===5620&&prior.issue.requestId===HIST5667&&prior.manifest.targetSha===PREVIOUS5667&&
+   priorLedger.requestId===HIST5667&&priorLedger.issueNumber===5620&&priorLedger.status==='PASS'&&priorLedger.phase==='PASS'&&
+   priorLedger.actualInstalledSha===PREVIOUS5667&&priorLedger.protectedStateUnchanged===true&&priorLedger.workflowEnabled===true,
+   'PRE_SWITCH_HISTORICAL_IDENTITY_UNVERIFIED');
+  need(host.controllerSourceSha===PREVIOUS5667&&bytes.host.equals(bytes.snapshot)&&
+   Object.keys(host.controllerFiles??{}).length>=5&&Object.keys(host.controllerFiles).length<=256,'PRE_SWITCH_HOST_UNVERIFIED');
+  for(const [p,h] of Object.entries(host.controllerFiles)){
+   need(/^(controller\/[a-z0-9-]+\.mjs|config\/operations\.json)$/.test(p)&&sha64(h)&&
+    digest(readRoot(path.join(control,p),control,4194304))===h&&
+    digest(readRoot(path.join(backup,'snapshot',p),control,4194304))===h,'PRE_SWITCH_CONTROLLER_BYTES_UNVERIFIED');
+  }
+  const baseline=JSON.parse(bytes.historicalProtection),current=protectedProbe();
+  need(baseline?.files&&current?.files&&baseline?.tasks&&current?.tasks&&sha64(baseline.files['config.json'])&&
+   JSON.stringify(Object.keys(baseline.files).sort())===JSON.stringify(Object.keys(current.files).sort())&&
+   JSON.stringify(Object.keys(baseline.tasks).sort())===JSON.stringify(Object.keys(current.tasks).sort())&&
+   ['quota-runner.cmd','run-local.cmd'].every(k=>baseline.files[k]===current.files[k])&&
+   ['ZGMINI-PC-Local-Core','ZGMINI-PC-Local-Korea','ZGMINI-PC-Iran-Progress-R13'].every(k=>Object.hasOwn(baseline.tasks,k)&&baseline.tasks[k]===current.tasks[k])&&
+   Object.keys(baseline.tasks).length===3&&Object.keys(baseline.files).every(k=>['config.json','quota-runner.cmd','run-local.cmd'].includes(k)),
+   'PRE_SWITCH_HISTORICAL_OTHER_PROTECTION_DRIFT');
+  const currentBytes=readRoot(path.join(writerRoot5667,'config.json'),writerRoot5667,65536);
+  need(digest(currentBytes)===current.files['config.json'],'PRE_SWITCH_WRITER_PROTECTION_DRIFT');
+  const chain=verify5667WriterChain({baselineDigest:baseline.files['config.json'],currentBytes,writerHead:writerHead(),readBytes:readRoot,readIssue,readReceipt,historicalAt:priorLedger.updatedAt,failureAt:l.updatedAt});
+  const missing=readBytes(path.join(backup,'PROTECTED_BEFORE.json'),control,65536,{allowMissing:true})===null;
+  need(missing&&Number.isSafeInteger(owner.pid)&&owner.pid>0&&/^[a-f0-9-]{36}$/.test(owner.nonce??'')&&
+   marker.requestOwnerPid===owner.pid&&marker.nonce===owner.nonce&&Date.parse(owner.at)<=Date.parse(marker.at)&&
+   Math.abs(Date.parse(marker.at)-Date.parse(l.updatedAt))<5000,'PRE_SWITCH_OWNER_OR_BASELINE_DRIFT');
+  const cas={...Object.fromEntries(Object.entries(bytes).map(([k,v])=>[k,digest(v)])),
+   writerProof:chain.proofDigest,currentProtection:digest(JSON.stringify(current))};
+  return {ledger:l,backlog:b,status:status(),identityVerified:true,ownerMarkerCorrelated:true,ownerAlive:ownerAlive(owner.pid),
+   originalBaselineMissing:true,originalBaselineReconstructed:false,currentControllerBytesVerified:true,backupControllerBytesVerified:true,
+   previousHostBytesEqual:true,noOtherRecoveryClaim:noOtherRecoveryClaim(),historicalIssue:5620,historicalProofVerified:true,
+   historicalOtherProtectionEqual:true,writerChainVerified:true,writerIssues:chain.issues,writerFinalized:true,currentWriterSourcePairVerified:true,
+   currentProtectionVerified:true,cas};
+ };
+ const first=collect(),second=collect();
+ need(exactCas(first.cas,second.cas)&&first.ownerAlive===false&&second.ownerAlive===false,'PRE_SWITCH_EVIDENCE_CHANGED');
+ return second;
+}
+
+export function observe5667PreSwitchWindows({claimed=false}={}){
+ const readBytes=(file,verifiedRoot,maxBytes,{allowMissing=false}={})=>{
+  const x=readFixedReadonlyBytes(file,{verifiedRoot,minBytes:1,maxBytes});
+  if(allowMissing&&x.reason==='MISSING')return null;
+  need(x.ok===true&&Buffer.isBuffer(x.bytes),'PRE_SWITCH_FIXED_READ_UNVERIFIED');
+  return x.bytes;
+ };
+ return collect5667PreSwitchEvidence({readBytes,
+  loadPackage:id=>loadApprovedPackage(id,path.join(root,'approved',id+'.json'),{recovery:true}),
+  readIssue:n=>gh('issues/'+n),
+  readReceipt:id=>{const x=gh('contents/results/maintenance-'+id+'.json?ref=main');
+   need(x.type==='file'&&x.encoding==='base64','PRE_SWITCH_RECEIPT_UNAVAILABLE');return JSON.parse(Buffer.from(x.content,'base64'));},
+  status:()=>collectAutomationStatus([]),protectedProbe:protectedSnapshot,
+  writerHead:()=>execFileSync('C:/Program Files/Git/cmd/git.exe',['-C',writerSource5667,'-c','core.fsmonitor=false','rev-parse','--verify','HEAD'],{encoding:'utf8',windowsHide:true,timeout:12000,maxBuffer:4096}).trim(),
+  ownerAlive:alive,noOtherRecoveryClaim:()=>claimed||!fs.existsSync(path.join(root,'leases/controller-recovery'))});
+}
+
+export function plan5667PreSwitchIntakeRecovery(e){
+ const l=e?.ledger,b=e?.backlog,s=e?.status;
+ need(l?.requestId===REQUEST5667&&l.issueNumber===5667&&l.status==='RECOVERY_REQUIRED'&&
+  l.phase==='RECOVERY_REQUIRED'&&l.firstFail==='DRAINED'&&l.failureOperation==='backup'&&
+  l.code==='PROTECTED_STATE_DRIFT'&&l.installedShaBefore===PREVIOUS5667&&l.targetSha===TARGET5667&&
+  !l.postIssueNumber&&l.intakePaused===true&&l.workflowEnabled===false,'PRE_SWITCH_ORIGINAL_PHASE_UNVERIFIED');
+ need(e.identityVerified===true&&e.ownerMarkerCorrelated===true&&e.ownerAlive===false&&
+  e.originalBaselineMissing===true&&e.originalBaselineReconstructed===false,
+  'PRE_SWITCH_ORIGINAL_IDENTITY_UNVERIFIED');
+ need(s?.localControllerState==='HEALTHY'&&s.runnerRegistryState==='ALL_SIX_ONLINE'&&
+  s.maintenanceState==='HEALTHY'&&s.workflowState==='disabled_manually'&&
+  s.actualControllerSha===PREVIOUS5667&&s.installLock?.held===true&&
+  s.installLock.recoveryRequired===true&&e.currentControllerBytesVerified===true&&
+  e.backupControllerBytesVerified===true&&e.previousHostBytesEqual===true&&
+  e.noOtherRecoveryClaim===true,'PRE_SWITCH_RUNTIME_UNVERIFIED');
+ // Historical proof must come from the authenticated successful #5620 and
+ // the exact preserved approved Writer transition, not a fabricated #5667
+ // preimage. The trusted adapter must prove all four successful Writer
+ // transitions from the historical digest to the current config bytes.
+ need(e.historicalIssue===5620&&e.historicalProofVerified===true&&
+  e.historicalOtherProtectionEqual===true&&e.writerChainVerified===true&&
+  JSON.stringify(e.writerIssues)==='[5635,5651,5654,5666]'&&
+  e.writerFinalized===true&&e.currentWriterSourcePairVerified===true&&
+  e.currentProtectionVerified===true,'PRE_SWITCH_CURRENT_PROTECTION_UNVERIFIED');
+ need(b?.schema==='ZGMINI_PC_BACKLOG_V1'&&b.requestId===REQUEST5667&&
+  b.pausedAt==='2026-12-03T20:11:14.937Z'&&b.resumedAt===null&&b.windows?.length===1&&
+  b.windows[0].pausedAt===b.pausedAt&&b.windows[0].resumedAt===null&&
+  b.replays&&typeof b.replays==='object'&&!Array.isArray(b.replays)&&
+  Object.keys(b.replays).length===0,'PRE_SWITCH_BACKLOG_UNVERIFIED');
+ need(exactCas(e.cas,e.cas),'PRE_SWITCH_CAS_UNVERIFIED');
+ return Object.freeze({schema:'ZGMINI_PC_PRE_SWITCH_INTAKE_PLAN_V1',requestId:REQUEST5667,
+  issueNumber:5667,actualControllerSha:PREVIOUS5667,rejectedTargetSha:TARGET5667,
+  historicalBaselineIssue:5620,originalBaselineMissing:true,originalBaselineReconstructed:false,
+  originalLedgerPreserved:true,originalRequestRetried:false,controllerChanged:false,
+  writerChanged:false,cas:Object.freeze({...e.cas}),executionAuthorized:false});
+}
+// Non-operational injectable transaction coordinator. No arbitrary CLI or
+// approval shortcut. The independent lane must supply trusted source/Owner
+// authorization and the original-effect claim, existing recovery reservation,
+// existing Writer mutex, existing resumeIntake/reconcileMaintenanceBacklog
+// ports, durable journaling and byte-verified whole-lease archive.
+export async function coordinate5667PreSwitchIntakeRecovery(p){
+ const names=['observe','authorize','acquire','persistPrepared','resumeIntake','verifyResumed','reconcileBacklog','verifyFinal','archiveLease','persistComplete','release'];
+ need(p&&names.every(k=>typeof p[k]==='function'),'PRE_SWITCH_PORTS_REQUIRED');
+ const first=plan5667PreSwitchIntakeRecovery(await p.observe());
+ const approved=await p.authorize(first);
+ need(approved?.schema==='ZGMINI_PC_PRE_SWITCH_INTAKE_APPROVAL_V1'&&approved.approved===true&&
+  approved.requestId===first.requestId&&approved.actualControllerSha===first.actualControllerSha&&
+  approved.rejectedTargetSha===first.rejectedTargetSha&&exactCas(approved.cas,first.cas),
+  'PRE_SWITCH_APPROVAL_MISMATCH');
+ let claimed=false,started=false;
+ try{
+  // No waiting while owning both resources: a busy mutex refuses before effects.
+  await p.acquire(first);claimed=true;
+  const fresh=plan5667PreSwitchIntakeRecovery(await p.observe({claimed:true}));
+  need(exactCas(fresh.cas,first.cas),'PRE_SWITCH_EVIDENCE_CHANGED');
+  await p.persistPrepared(first);
+  started=true; // Even a lost PUT acknowledgement is an uncertain effect.
+  await p.resumeIntake(first);
+  need(await p.verifyResumed(first)===true,'PRE_SWITCH_INTAKE_READBACK_FAILED');
+  await p.reconcileBacklog(first); // Existing authenticated exact-once replay.
+  need(await p.verifyFinal(first)===true,'PRE_SWITCH_FINAL_STATE_UNVERIFIED');
+  const archived=await p.archiveLease(first);
+  need(archived?.leaseArchived===true&&archived.originalLedgerPreserved===true&&
+   archived.ownerMarkerBytesVerified===true,'PRE_SWITCH_ARCHIVE_UNVERIFIED');
+  const result={...first,status:'PRE_SWITCH_INTAKE_RECOVERED',workflowEnabled:true,
+   backlogReconciled:true,leaseArchived:true,executionAuthorized:false};
+  await p.persistComplete(result);
+  started=false;return result;
+ }finally{
+  // A failure after PREPARED preserves reservations and evidence. Reconcile
+  // the original outcome rather than submitting or applying another request.
+  if(claimed)await p.release({retain:started});
+ }
+}
 
 export function planIntakeRecovery(e){
  need(e.ledger.requestId===REQUEST&&e.ledger.issueNumber===1501&&
