@@ -197,3 +197,53 @@ for(const phase of ['resumeIntake','verifyResumed','reconcileBacklog','verifyFin
   const {ports,events}=preSwitchFixture();ports[phase]=async()=>{events.push('failed-'+phase);throw Error('injected failure');};
   await assert.rejects(coordinate5667PreSwitchIntakeRecovery(ports));assert.equal(events.at(-1),'retain');assert.equal(events.filter(x=>x==='failed-'+phase).length,1);
  });
+
+
+import {verify5667WriterChain} from '../tools/controller-intake-recovery.mjs';
+import {createHash} from 'node:crypto';
+const sha256=b=>createHash('sha256').update(b).digest('hex');
+function writerChainFixture(){
+ const pins=[
+ [5635,'18320000-5631-4db6-9c31-202612040001','48027dcaab10c9a27f3f57412acb6aaa40e1ac13cef774bf1b022d47ed623fa7','757deb8299ca6ed367ca4e567896530146c66b79032b19989034635ede422303','e424aa5bedf307ae51904a017cb81f2d51bf5952','d1c838515f5204deb1ead27a8a095468e21e48ae',3],
+ [5651,'b5644000-1884-4e1f-9a60-202612040002','14e55309aea16409ba74a6dc6eab41f3d732cc4e91b0297899e5712d16883b4a','310c4a2e92fd02863eb0e09702ffc3c0971f87043967ef9c6a061e6e1e5acd47','791472fbc942d420fb5d6ed4c6015e2b5703ab61','67434c62b48a8a2acccf135b3508489c713109ad',6],
+ [5654,'18320000-5652-4db6-9c31-202612040001','f42e1e7383fcfbadfc71e672bccb0d53eff9223a2c990b51ff58202ca969cf25','6c015d0067795933e42e9c5090b7bc7702e546dfc2ec419f2ec91a3b90f8db25','f79b187d07d5a7c4ed7bf9d74a168c0cf189eaae','80160b8b44a3f175bc1786554d4c1ee6f443b1d8',1],
+ [5666,'b5663000-1903-4e1f-9a60-202612040002','e52167986f1f724110b8808b2583ad6b6aa01cfa974f3920c7e45aad6c313812','310384cd0cb99d5b511486d6201fd6356f94688f9e978da162f1288ca5e757c8','067bb3b9e080b71e3790f2da807cc03bed5d59fc','34d507594c93385efb9409b474b5fddb038b23fb',5]];
+ const files=new Map(),issues=new Map(),receipts=new Map(),repo='ansqhd5774-Choi/zgmini-pc-control';
+ let head='a'.repeat(40),bytes=Buffer.from(JSON.stringify({source:head,keep:'fixture-only'},null,2)+'\n');
+ const baselineDigest=sha256(bytes);
+ for(let i=0;i<pins.length;i++){
+  const [number,requestId,effect,manifest,target,candidate,count]=pins[i];
+  issues.set(number,{number,state:'closed',user:{id:327938088,login:'ansqhd5774-Choi'},title:'pc-writer-source-install',
+   body:JSON.stringify({schema:'ZGMINI_PC_WRITER_INDEPENDENT_B_REQUEST_V1',operation:'pc-writer-source-install',controlRepository:repo,requestId,effectSha256:effect})});
+  receipts.set(requestId,{schema:'ZGMINI_PC_MAINTENANCE_RESULT_V1',requestId,status:'SUCCEEDED',code:'WRITER_B_INSTALLED_VERIFIED',writerStatus:'WRITER_B_INSTALLED_VERIFIED',
+   writerEffectSha256:effect,writerManifestSha256:manifest,writerSourceSha:target,writerCandidateSourceSha:candidate,writerFileCount:count});
+  const put=(name,obj)=>files.set(name,Buffer.isBuffer(obj)?obj:Buffer.from(JSON.stringify(obj)));
+  put('effect-'+effect+'.json',{schema:'ZGMINI_WRITER_SCOPED_EFFECT_CLAIM_V1',requestId,effectSha256:effect});
+  put(requestId+'/preimage.json',{requestId,manifestSha256:manifest,head,originalConfigSha256:sha256(bytes)});
+  put(requestId+'/provenance.json',{schema:'ZGMINI_PC_WRITER_B_LOCAL_OVERLAY_PROVENANCE_V1',mode:'LOCAL_OVERLAY',localOnly:true,
+   requestId,manifestSha:manifest,baseHead:head,preparedLocalSha:target,candidateSourceSha:candidate,localRef:'refs/heads/writer-b/'+requestId,changedPaths:Array.from({length:count},(_,j)=>'lib/'+j)});
+  put(requestId+'/config.original.bin',bytes);
+  const phases=['CLAIMED','BACKED_UP','STAGED','TASK_PAUSED','SOURCE_SWITCHED','CONFIG_SWITCHED','CORE_RESUMED','FINALIZED'];
+  const at=j=>new Date(Date.UTC(2026,11,3,17+i,0,j)).toISOString();
+  put(requestId+'/journal.jsonl',Buffer.from(phases.map((phase,j)=>JSON.stringify(j?{phase,at:at(j)}:{status:phase,at:at(j)})).join('\n')+'\n'));
+  bytes=Buffer.from(bytes.toString().replace(head,target));head=target;
+ }
+ const readBytes=file=>{const key=file.replaceAll('\\','/').split('/writer-b-install-once/')[1];const value=files.get(key);if(!value)throw Error('missing');return value;};
+ return {pins,files,issues,receipts,args:{baselineDigest,currentBytes:bytes,writerHead:head,readBytes,
+  readIssue:n=>issues.get(n),readReceipt:id=>receipts.get(id),historicalAt:'2026-12-03T16:50:19.000Z',failureAt:'2026-12-03T20:12:00.153Z'}};
+}
+test('all four approved Writer effects bridge historical config digest to live source bytes',()=>{
+ const f=writerChainFixture(),r=verify5667WriterChain(f.args);
+ assert.equal(r.verified,true);assert.deepEqual(r.issues,[5635,5651,5654,5666]);assert.match(r.proofDigest,/^[a-f0-9]{64}$/);
+ assert.ok(!JSON.stringify(r).includes('fixture-only'));
+});
+for(const [name,mutate] of Object.entries({
+ historicalDigest:f=>f.args.baselineDigest='f'.repeat(64),
+ liveHead:f=>f.args.writerHead='f'.repeat(40),
+ currentBytes:f=>f.args.currentBytes=Buffer.from(f.args.currentBytes.toString().replace('fixture-only','changed')),
+ missingReceipt:f=>f.receipts.delete(f.pins[1][1]),
+ wrongOwner:f=>f.issues.get(5651).user.id=1,
+ badManifest:f=>f.receipts.get(f.pins[2][1]).writerManifestSha256='f'.repeat(64),
+ missingBefore:f=>f.files.delete(f.pins[1][1]+'/config.original.bin'),
+ rollback:f=>{const k=f.pins[3][1]+'/journal.jsonl';f.files.set(k,Buffer.from(f.files.get(k).toString().replace('CORE_RESUMED','CONFIG_ROLLED_BACK')));}
+}))test('Writer chain refuses '+name,()=>{const f=writerChainFixture();mutate(f);assert.throws(()=>verify5667WriterChain(f.args));});
