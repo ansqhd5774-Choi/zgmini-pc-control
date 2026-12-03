@@ -38,6 +38,8 @@
 
 ## 독립 읽기 전용 준비 요청
 
+Task 추적은 `coreTaskSourceLinked` 단일 플래그를 필수조건으로 삼지 않는다. 기존 A 정적 추적 경로를 유지하며, 해석 불가 시 기존 Writer 명세의 고정 Task XML 해시·entrypoint 의존 관계와 R17의 알려진 VBS 체인을 현재 바이트로 검증한다. 현재 Task 첫 실행 경로·모든 관측 Launcher 해시·원본 A와 현재 HEAD/Config의 일치를 대조한다. 과거 명세의 소스 HEAD를 현재 운영 HEAD에 강제하지 않으며, 체크포인트와 `sourceIdentityConsistent`만으로 대체하지 않는다. 대체 검증은 준비용 의존성 증명이며 설치 권한이나 실제 실행 중 프로세스의 소스 증명이 아니다. CAS·잠금·백업·복구는 기존 설치기에서 유지한다.
+
 일반 ChatGPT의 GitHub Issue 생성·조회 기능으로 실행한다. 저장소는 `ansqhd5774-Choi/zgmini-pc-control`, 제목은 `pc-writer-prepare-readonly`, 라벨은 `pc-maintenance`다. 기존 원본 A·정확한 Main 효과 명세·보호 로컬 원장을 재사용하며 새 A 조회를 실행하지 않는다. 아래 예시의 requestId는 새 UUID로 교체한다. 같은 요청/결과가 있으면 재사용한다.
 
 ```json

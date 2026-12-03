@@ -24,6 +24,7 @@ import {decodeTaskXmlBytes,coreQuietFromProbe,
  attestTaskFirstHopLauncher} from './windows-guards.mjs';
 import {awaitNaturalCoreIdle,
  MAX_POST_PREPARE_IDLE_WAIT_MS} from './core-idle-window.mjs';
+import {prepareTaskConsumers,verifyPreparationTaskReference} from './preparation-task-evidence.mjs';
 import {sameTaskDefinitionExceptSettingsEnabled} from '../r17-writer-b/r17-b-xml.mjs';
 import {acquireInstallLock,createInstallJournal,releaseInstallClaim,claimScopedWriterEffect} from '../r17-writer-b/r17-b-claim.mjs';
 
@@ -133,7 +134,7 @@ function sameUnrelated(root,manifest,saved){
   'WRITER_B_UNRELATED_DIRTY_DRIFT_STOP');
 }
 
-function approvedRuntimeConsumerHash(file){
+function approvedRuntimeConsumerBytes(file){
  const stat=fs.lstatSync(file);
  need(stat.isFile()&&!stat.isSymbolicLink()&&
   stat.size>0&&stat.size<=131072,
@@ -143,8 +144,9 @@ function approvedRuntimeConsumerHash(file){
  const root=fs.realpathSync.native(WRITER_DATA_ROOT).toLowerCase()+path.sep;
  need(fs.realpathSync.native(file).toLowerCase().startsWith(root),
   'WRITER_B_RUNTIME_FILE_REALPATH_STOP');
- return sha256(fs.readFileSync(file));
+ return fs.readFileSync(file);
 }
+function approvedRuntimeConsumerHash(file){return sha256(approvedRuntimeConsumerBytes(file));}
 
 function readCandidateSnapshot(m,candidateRoot){
  const source=m.sourceRoot;
@@ -216,21 +218,9 @@ export function prepareScopedWriterBValidated({request,ledger,effect,scope,issue
  const binding=bindWriterBPreimage({request,ledger,effect,observed});
  const entrypoints=effect.files.filter(f=>['scripts/pc-writer/run-local.mjs',
   'scripts/pc-writer/local-cycle.mjs'].includes(f.path.toLowerCase())).map(f=>f.path);
- const consumers=[];
- if(entrypoints.length){
-  const result=ledger.report.result;
-  need(result.coreTaskSourceLinked===true&&Array.isArray(result.taskLaunchers)&&
-   result.taskLaunchers.length>0,'WRITER_B_PREPARATION_TASK_TRACE_STOP');
-  for(const item of result.taskLaunchers){
-   if(!/^data\/pc-writer\/(?:[a-z0-9][a-z0-9._-]*\/){0,5}[a-z0-9][a-z0-9._-]*\.(vbs|cmd|mjs|json)$/i.test(item.path))continue;
-   const file=path.join('E:\\ZGmini',...item.path.split('/'));
-   const hash=approvedRuntimeConsumerHash(file);
-   need(hash===item.sha256,'WRITER_B_PREPARATION_LAUNCHER_DRIFT_STOP');
-   consumers.push({id:'observed-launcher-'+consumers.length,
-    kind:/\.(vbs|cmd)$/i.test(file)?'LAUNCHER':'SIDECAR_SOURCE',
-    path:file,sha256:hash,dependsOn:entrypoints});
-  }
- }
+ const {consumers}=prepareTaskConsumers({result:ledger.report.result,entrypoints,taskXml:xml.xml,taskXmlBytes:xml.raw,observed,
+  readConsumer:approvedRuntimeConsumerBytes,realpath:fs.realpathSync.native,
+  loadReference:reference=>verifyPreparationTaskReference(gitRaw(path.dirname(ROOT),['show','HEAD:'+reference.path]),reference)});
  const manifest={schema:APPROVAL_SCHEMA,status:'APPROVED_B',scope:SCOPE,
   sourceRepository:SOURCE_REPO,sourceBranch:effect.sourceBranch,candidateSourceSha:effect.candidateSourceSha,
   baseHead:binding.baseHead,baseConfigSourceSha:binding.baseConfigSourceSha,sourceRoot:source,
