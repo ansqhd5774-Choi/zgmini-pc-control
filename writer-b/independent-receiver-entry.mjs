@@ -3,7 +3,7 @@
 import {readIndependentWriterRequest,authorizeIndependentScopedWriter,sha256,validateWriterBPreparationEffect} from './contract.mjs';
 import {validateScopedPreparationIssue,readScopedWriterLedger} from './single-pc-owner-once.mjs';
 import {validatePreimageApproval} from '../controller/preimage-manifest-contract.mjs';
-import {prepareScopedWriterBValidated,makeWindowsBAdapter} from './windows-adapter.mjs';
+import {assertScopedWriterBBaseBeforeCandidate,prepareScopedWriterBValidated,makeWindowsBAdapter} from './windows-adapter.mjs';
 import {performWriterBInstall} from './installer.mjs';
 const need=(ok,code)=>{if(!ok)throw Object.assign(Error(code),{code});};
 
@@ -24,6 +24,10 @@ export async function executeIndependentWriterB({repository,identity,issue,contr
  const effect=JSON.parse(effectBytes.toString('utf8'));
  validateWriterBPreparationEffect(effect,{request:aRequest,scope,issueNumber:request.preimageIssueNumber});
  const ledger=readScopedWriterLedger(aRequest);
+ // Refuse stale original before candidate staging. Full preparation and
+ // the locked installer still reread live state.
+ assertScopedWriterBBaseBeforeCandidate({request:aRequest,ledger,effect,scope,
+  issueNumber:request.preimageIssueNumber});
  const candidateRoot=await stageCandidate(aRequest.sourceSha,aRequest.sourceBranch);
  const {manifest,observed}=prepareScopedWriterBValidated({request:aRequest,ledger,effect,scope,
   issueNumber:request.preimageIssueNumber,candidateRoot});
