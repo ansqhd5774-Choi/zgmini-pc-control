@@ -8,6 +8,7 @@ import {verifyIndependentCasBundle,independentCasFiles} from './independent-cas-
 import {inspectInstalledBytes} from './independent-cas-installed-bytes.mjs';
 import {planIndependentRecovery} from './independent-cas-contract.mjs';
 import {recordIndependentIncident} from './independent-cas-receipt-store.mjs';
+import {readFixedReadonlyBytes} from './independent-writer/fixed-readonly-bytes.mjs';
 
 const REPO='ansqhd5774-Choi/zgmini-pc-control',REPO_ID=1442936296;
 const OWNER='ansqhd5774-Choi',OWNER_ID=327938088;
@@ -336,6 +337,27 @@ function verifyInstalledExecutionFiles(root,files,required=[]){
    throw Error('INDEPENDENT_EXECUTOR_BYTES_UNVERIFIED');
  }
 }
+// Fixed non-sensitive calculation diagnostics survive execution, durable delivery
+// and re-publication. Unknown fields never become arbitrary file publication.
+export function projectIndependentWriterSummary(value){
+ if(!value||typeof value!=='object')return null;
+ const states=new Set(['READY','PARTIAL','CALCULATION_FAILED','NOT_OBSERVED','UNKNOWN','EVIDENCE_UNAVAILABLE']);
+ const reasons=new Set(['STORED_SERIES_UNAVAILABLE','TARGET_OR_VALUE_UNAVAILABLE','ALIGNED_YOY_OR_REFERENCE_UNAVAILABLE','THREE_MONTH_REFERENCE_UNAVAILABLE','SCORE_UNAVAILABLE','SOURCE_VINTAGE_NOT_AVAILABLE','NATIVE_OBSERVATION_INVALID','OBSERVATION_AVAILABILITY_INVALID','WEEKLY_OBSERVATION_DAY_INVALID','NO_OBSERVATION_AVAILABLE_AS_OF','NATIVE_YEAR_COMPARISON_UNAVAILABLE','NATIVE_REFERENCE_COVERAGE_UNAVAILABLE']);
+ const ids=new Set(['1','2','3','4','5','6','7','8','9','10','11','12','13','14','16','18','19','21','22','23','24','25','26','28','29','31','corePce','coreCpi','cpi','inflationExpectations']);
+ const w=value.w01;
+ if(!states.has(w?.status))return null;
+ const missing=Array.isArray(w.missingFactors)&&w.missingFactors.length<=30&&w.missingFactors.every(id=>ids.has(id))&&new Set(w.missingFactors).size===w.missingFactors.length?[...w.missingFactors]:null;
+ const at=value.writer?.at;
+ return {writer:{at:typeof at==='string'&&/^\d{4}-\d{2}-\d{2}T/.test(at)&&Number.isFinite(Date.parse(at))?new Date(at).toISOString():null,
+ source:/^[a-f0-9]{40}$/.test(value.writer?.source??'')?value.writer.source:null},
+ w01:{status:w.status,missingFactors:missing,reasons:missing===null?null:Object.fromEntries(missing.map(id=>[id,reasons.has(w.reasons?.[id])?w.reasons[id]:null]))}};
+}
+export function readIndependentWriterSummary({fileSystem=fs}={}){
+ const root='E:/ZGmini/data';
+ const read=readFixedReadonlyBytes(path.join(root,'pc-writer/local-writer-last-run.json'),{fileSystem,verifiedRoot:root,minBytes:2,maxBytes:131072});
+ if(!read.ok)return null;
+ try{const w=JSON.parse(read.bytes.toString('utf8'));return projectIndependentWriterSummary({writer:{at:w.at,source:w.source},w01:w.inflation30});}catch{return null;}
+}
 export async function executeIndependentJob(issue,{executeA,executeB}={}){
  const grade=independentExecutionRoute(issue);
  if(!grade)return {status:'BLOCKED',code:'UNREGISTERED_OPERATION'};
@@ -345,11 +367,14 @@ export async function executeIndependentJob(issue,{executeA,executeB}={}){
  const port=grade==='A'?executeA:executeB;
  if(typeof port!=='function')return {status:'BLOCKED',code:'EXECUTOR_NOT_INSTALLED',grade};
  const raw=await port(issue),result=raw?.report??raw;
+ let writerSummary=null;
+ try{if(grade==='A'&&result?.schema==='ZGMINI_PC_RESULT_V1'&&result.operation==='writer-publication-evidence-readonly'&&JSON.parse(issue.body).operation===result.operation)writerSummary=projectIndependentWriterSummary(result.result);}catch{}
  // Preserve only the already public, format-checked Engine execution identity.
  const executionSha=grade==='A'&&raw?.report?.schema==='ZGMINI_PC_RESULT_V1'&&
   result.status==='PASS'&&/^[a-f0-9]{40}$/.test(result.actualExecutionSha??'')?result.actualExecutionSha:null;
  return {status:result?.status??'UNKNOWN',code:result?.code??'RESULT_UNVERIFIED',grade,
-  ...(executionSha?{actualExecutionSha:executionSha}:{})};
+  ...(executionSha?{actualExecutionSha:executionSha}:{}),
+  ...(writerSummary?{writerSummary}:{})};
 }
 const PUBLIC_OPERATING_AUDIT_CODES=new Set(['OPERATING_AUDIT_READONLY_VERIFIED','OPERATING_AUDIT_EVIDENCE_INCOMPLETE','RUNNER_COMMAND_EXECUTED']);
 const INDEPENDENT_PREFLIGHT_CODES=new Set(["INDEPENDENT_RUNTIME_MANIFEST_PINS_INVALID","INDEPENDENT_RUNTIME_ROOT_UNTRUSTED","INDEPENDENT_RUNTIME_MANIFEST_UNTRUSTED","INDEPENDENT_RUNTIME_MANIFEST_CHANGED","INDEPENDENT_RUNTIME_MANIFEST_DIGEST_MISMATCH","INDEPENDENT_RUNTIME_MANIFEST_INVALID","INDEPENDENT_RUNTIME_MANIFEST_IDENTITY_MISMATCH","INDEPENDENT_EXECUTOR_PATH_ALIAS","INDEPENDENT_EXECUTOR_MANIFEST_INVALID","INDEPENDENT_EXECUTOR_PATH_INVALID","INDEPENDENT_EXECUTOR_BYTES_UNVERIFIED","INDEPENDENT_PREFLIGHT_EXCEPTION"]);
@@ -361,8 +386,7 @@ export function verifyIndependentPreflight(check){
  }
 }
 const PUBLIC_RESULT_CODES=new Set([...PUBLIC_OPERATING_AUDIT_CODES,...INDEPENDENT_PREFLIGHT_CODES,'CONTROLLER_TRANSITION_ACTIVE','REGISTERED_A_OPERATION_REQUIRED','A_READONLY_EFFECT_NOT_ALLOWED','ALL_EXECUTION_SLOTS_BUSY','RESOURCE_WAIT_MEMORY','LEASE_BUSY','PROTECTED_TASK_XML_QUERY_FAILED','PROTECTED_STATE_POSTCHECK_UNVERIFIED','MAINTENANCE_EXECUTION_ADAPTER_NOT_INSTALLED','INDEPENDENT_EXECUTION_OUTCOME_UNKNOWN','PREFLIGHT_NOT_COMPLETED','RESULT_UNVERIFIED','JOB_EXECUTION_TIMEOUT','WORKER_RESULT_MISSING','WORKER_TERMINATION_UNVERIFIED']);
-
- // Fixed public projection: no paths, raw messages, arbitrary hostnames or raw
+export  // Fixed public projection: no paths, raw messages, arbitrary hostnames or raw
  // results. The original issue and independent receipt must already be bound.
 const DIAGNOSTIC_OPERATIONS=new Set(['core-status','provider-activity-runtime-readonly']);
 const DIAGNOSTIC_CODES=new Set(['CORE_READONLY_DIAGNOSIS','CORE_READONLY_TASK_OBSERVATION_UNVERIFIED','CORE_CONFIG_PARSE_FAILED','REQUEST_LEDGER_PARSE_FAILED','READONLY_RESULT_PROTECTION_UNVERIFIED','PROTECTED_STATE_DRIFT_OBSERVED','INTERNAL_EXECUTION_ERROR','PROVIDER_ACTIVITY_OBSERVED','PROVIDER_ACTIVITY_PARTIAL','PROVIDER_ACTIVITY_NO_OBSERVED_HOSTS',...PUBLIC_RESULT_CODES]);
@@ -476,7 +500,7 @@ function publishIndependentDiagnostic(issue,receipt,root,run){
  const projected=projectIndependentDiagnostic(issue,receipt,root);
  // Current alert evidence is independent of the historical Engine result.
  // The existing host manifest must identify the fixed operating data root.
- const host=diagnosticJson(root,['HOST.json'],1024*1024);
+ const host=diagnosticJson(root,['host.json'],1024*1024);
  const expectedDataRoot='E:/ZGmini/data';
  const dataRoot=typeof host?.dataRoot==='string'&&host.dataRoot.replaceAll('\\','/').toLowerCase()===expectedDataRoot.toLowerCase()?expectedDataRoot:null;
  const currentAlerts=issue.number===5546&&dataRoot?projectCurrentDataAlerts(dataRoot):null;
@@ -493,9 +517,11 @@ function publishIndependentDiagnostic(issue,receipt,root,run){
  }catch{return false;}
 }
 function independentPublicReceipt(receipt){
+ const writerSummary=receipt.grade==='A'?projectIndependentWriterSummary(receipt.writerSummary):null;
  const status=['PASS','FAIL','BLOCKED','UNKNOWN','STATE_UNKNOWN','QUEUED','SUCCEEDED','POSTCHECK_PENDING'].includes(receipt.status)?receipt.status:'UNKNOWN';
  return '<!-- zgmini-independent-job:'+receipt.issueNumber+' -->\nIndependent Controller '+receipt.grade+' — '+status+'\n\nexecutionRoute=INDEPENDENT_WATCHDOG; issue='+receipt.issueNumber+'; code='+(PUBLIC_RESULT_CODES.has(receipt.code)?receipt.code:'RESULT_REDACTED')+
-  (receipt.grade==='A'&&status==='PASS'&&typeof receipt.actualExecutionSha==='string'&&/^[a-f0-9]{40}$/.test(receipt.actualExecutionSha)?'; actualExecutionSha='+receipt.actualExecutionSha:'');
+  (receipt.grade==='A'&&status==='PASS'&&typeof receipt.actualExecutionSha==='string'&&/^[a-f0-9]{40}$/.test(receipt.actualExecutionSha)?'; actualExecutionSha='+receipt.actualExecutionSha:'')+
+  (writerSummary?'\n\nWRITER_CALCULATION_DIAGNOSTICS: '+JSON.stringify(writerSummary):'');
 }
 function publishIndependentJobReceipt(receipt,run){
  if(receipt.status==='RUNNING')return false;
@@ -637,7 +663,14 @@ export async function pollIndependentController({installed,run=execFileSync,plat
      const {executeJob}=engine;
      const owner=JSON.parse(fs.readFileSync(path.join(home,'receiver/owner.json')));
      const independentAuthority={pid:process.pid,nonce:owner.nonce};
-     return executeJob(request,{root:control,host,policy,seat,runId:'90'+issue.number,attempt:1,independentAuthority});
+     const output=await executeJob(request,{root:control,host,policy,seat,runId:'90'+issue.number,attempt:1,independentAuthority});
+     // Older installed observers omit W01. Read the same fixed checkpoint only
+     // after the authenticated registered read succeeds; never run the Writer.
+     if(request.operation==='writer-publication-evidence-readonly'&&output?.report?.status==='PASS'){
+      const summary=readIndependentWriterSummary();
+      if(summary)output.report.result={...output.report.result,...summary};
+     }
+     return output;
     }),
     executeB:executeBPort??(async issue=>{
      const maintenancePin=verifyIndependentRuntimeManifest({installed,kind:'maintenance',root:maintenance});
@@ -661,6 +694,7 @@ export async function pollIndependentController({installed,run=execFileSync,plat
    const terminal={...start,status:result.status,code:/^[A-Z0-9_]{1,100}$/.test(result.code??'')?result.code:'RESULT_REDACTED',
     at:new Date().toISOString(),executionRoute:'INDEPENDENT_WATCHDOG',
     ...(result.actualExecutionSha?{actualExecutionSha:result.actualExecutionSha}:{}),
+   ...(result.writerSummary?{writerSummary:result.writerSummary}:{}),
     resumeAllowed:result.status==='QUEUED'&&['MAINTENANCE_INSTALL_IN_PROGRESS','ALL_EXECUTION_SLOTS_BUSY','INDEPENDENT_MAINTENANCE_PENDING'].includes(result.code)};
    // An unchanged, already delivered Receiver-wait receipt needs no repeated
    // remote comment lookup. Never reuse delivery proof for a changed outcome.

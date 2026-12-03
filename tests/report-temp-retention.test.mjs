@@ -175,3 +175,60 @@ test('invalid identities and absent files cannot trigger broad cleanup',()=>{
   assert.equal(fs.existsSync(f.ledger),true);
  }finally{f.dispose();}
 });
+
+function rewriteFixture(f,report,extra={}){
+ const p=JSON.parse(fs.readFileSync(f.pointer,'utf8'));
+ fs.writeFileSync(f.pointer,JSON.stringify({...p,...extra,report}));
+ fs.writeFileSync(path.join(f.workspace,'RESULT.json'),JSON.stringify(report));
+ fs.writeFileSync(path.join(f.workspace,'RESULT.txt'),Object.entries(report)
+  .filter(([key])=>key!=='result'&&key!=='prior')
+  .map(([key,value])=>key+'='+(typeof value==='object'?JSON.stringify(value):value)).join('\r\n')+'\r\n');
+ return {...f.options,report};
+}
+test('verified completed core-status stage is cleaned; incomplete or unknown marker remains',()=>{
+ for(const stage of ['CORE_STATUS_DONE','CORE_STATUS_ENTERED','UNKNOWN']){
+  const f=fixture();
+  try{
+   const report={...f.report,operation:'core-status'};
+   const options=rewriteFixture(f,report);
+   fs.writeFileSync(f.ledger,JSON.stringify({payloadSha:'b'.repeat(64),report}));
+   fs.writeFileSync(path.join(f.workspace,'core-status-readonly-stage.json'),JSON.stringify({stage}));
+   const result=cleanupVerifiedJobTemps(options);
+   if(stage==='CORE_STATUS_DONE'){
+    assert.deepEqual(result,{status:'CLEANED',files:6});
+    assert.equal(fs.existsSync(f.workspace),false);
+   }else{
+    assert.equal(result.code,'WORKSPACE_STAGE_UNVERIFIED');
+    assert.equal(fs.existsSync(f.workspace),true);
+   }
+   assert.equal(fs.existsSync(f.ledger),true);
+  }finally{f.dispose();}
+ }
+});
+test('reuse cleanup requires exact private payload proof and original report, retains ledger',()=>{
+ for(const variant of ['exact','missing','wrong','changed','extra']){
+  const f=fixture();
+  try{
+   const prior={...f.report,jobId:'run-11111-1-seat-1'};
+   fs.writeFileSync(f.ledger,JSON.stringify({payloadSha:'b'.repeat(64),report:prior}));
+   const report={...f.report,reused:true,reuseCode:'DUPLICATE_REUSED_NO_EXECUTION',
+    prior:variant==='changed'?{...prior,code:'OTHER'}:prior};
+   delete report.result;
+   const extra=variant==='missing'?{}:{reuseCleanupProof:{payloadSha:(variant==='wrong'?'c':'b').repeat(64)}};
+   const options=rewriteFixture(f,report,extra);
+   for(const name of ['input.json','worker-result.json'])fs.unlinkSync(path.join(f.workspace,name));
+   if(variant==='extra')fs.writeFileSync(path.join(f.workspace,'RECOVERY_REQUIRED.json'),'keep');
+   const result=cleanupVerifiedJobTemps(options);
+   if(variant==='exact'){
+    assert.deepEqual(result,{status:'CLEANED',files:3});
+    assert.equal(fs.existsSync(f.workspace),false);
+    assert.equal(fs.existsSync(f.pointer),false);
+   }else{
+    assert.equal(result.code,variant==='extra'?'WORKSPACE_FILES_UNEXPECTED':'LEDGER_REUSE_PROOF_MISMATCH');
+    assert.equal(fs.existsSync(f.workspace),true);
+    assert.equal(fs.existsSync(f.pointer),true);
+   }
+   assert.deepEqual(JSON.parse(fs.readFileSync(f.ledger,'utf8')),{payloadSha:'b'.repeat(64),report:prior});
+  }finally{f.dispose();}
+ }
+});

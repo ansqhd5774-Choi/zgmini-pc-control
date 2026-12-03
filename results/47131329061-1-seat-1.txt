@@ -1,0 +1,9 @@
+schema=ZGMINI_PC_RESULT_V1
+jobId=run-47131329061-1-seat-1
+requestId=pc-5571-install-preimage-20261203-01
+operation=core-status
+seat=1
+status=PASS
+code=PUBLIC_RESULT_CODE_REDACTED
+actualExecutionSha=4b96d79b30e56e3f8afad146bf28ed1243f1fcd8
+reportTransfer={"status":"SUMMARY_ONLY","code":"PUBLIC_REPOSITORY_REDACTED"}
