@@ -14,20 +14,20 @@ function fixture(t,{title='pc-independent-job'}={}){
  const bundleManifest={schema:'ZGMINI_INDEPENDENT_CAS_BUNDLE_V1',files};
  const installed={scope:'RUNNER_RECOVERY_AND_MAINTENANCE_HANDOFF_V1',sha256:'a'.repeat(64),startupSha256:'b'.repeat(64),priorStartupSha256:'c'.repeat(64),approvedTargetSourceSha:'d'.repeat(40),standby:{mode:'ACTIVE_1_STANDBY_2',approved:true},independentCasPolicy:{schema:'ZGMINI_INDEPENDENT_CAS_WATCHDOG_POLICY_V1',scope:'INDEPENDENT_CAS_READONLY_V1',enabled:true,repository:'ansqhd5774-Choi/zgmini-pc-control',repositoryId:1442936296,ownerId:327938088,bundleManifest,bundleManifestSha256:sha(JSON.stringify(bundleManifest)),receiptPathAclSha256:'f'.repeat(64)},independentControllerPolicy,externalRuntimeManifestPins:externalPins()};
  const issue={number:900,title,state:'open',user:owner,body:'{}',labels:[{name:'pc-independent'},{name:'pc-maintenance'}]};
- const issues=[issue],comments=[];let effects=0,failDelivery=false;
- const opts={installed,platform:'win32',env:{},controlRoot,getReceiptDirectory:()=>receipts,
+ const issues=[issue],comments=[],commentReads=[];let effects=0,failDelivery=false;
+ const opts={installed,platform:'win32',env:{},controlRoot,maintenanceRoot:path.join(root,'maintenance'),watchdogRoot:path.join(root,'watchdog'),getReceiptDirectory:()=>receipts,
   executeAPort:async()=>{effects++;return {status:'PASS',code:'FIXTURE_READ'};},
   executeBPort:async()=>{effects++;return {status:'PASS',code:'FIXTURE_WRITE'};},
   run:(_bin,args)=>{
    if(args.includes('user'))return JSON.stringify(owner);
    if(args.includes('repos/ansqhd5774-Choi/zgmini-pc-control'))return JSON.stringify({id:1442936296,full_name:'ansqhd5774-Choi/zgmini-pc-control',owner,private:false});
    if(args.includes('--method')){if(failDelivery)throw Error('fixture delivery failure');const body=args.find(x=>x.startsWith('body=')).slice(5);const c={user:owner,body};comments.push(c);return JSON.stringify(c);}
-   if(args.some(x=>x.includes('/comments?')))return JSON.stringify([comments]);
+   if(args.some(x=>x.includes('/comments?'))){commentReads.push(args.find(x=>x.includes('/comments?')));return JSON.stringify([comments]);}
    if(args.some(x=>x.includes('?state=open')))return JSON.stringify([issues]);
    const number=Number(args.at(-1)?.split('/').at(-1));
    return JSON.stringify(issues.find(x=>x.number===number)??issue);
   }};
- return {opts,issue,issues,comments,receipts,get effects(){return effects;},set failDelivery(v){failDelivery=v;}};
+ return {opts,issue,issues,comments,commentReads,receipts,get effects(){return effects;},set failDelivery(v){failDelivery=v;}};
 }
 test('capabilities enable A, B and C without widening legacy CAS observation',()=>{
  assert.equal(independentControllerEnabled({independentControllerPolicy}),true);
@@ -228,4 +228,107 @@ test('terminal receipt write failure does not replay or continue in the same pol
  f.opts.executeAPort=async i=>{calls.push(i.number);fs.writeFileSync(path.join(f.receipts,'independent-job-'+i.number+'.json.tmp'),'occupied');return {status:'PASS',code:'FIXTURE_READ'};};
  assert.equal((await pollIndependentController(f.opts)).code,'INDEPENDENT_CONTROLLER_POLL_FAILED');
  assert.deepEqual(calls,[900]);assert.equal(JSON.parse(fs.readFileSync(path.join(f.receipts,'independent-job-900.json'))).status,'RUNNING');
+});
+
+// #5480: a pending Receiver ledger is not a second maintenance effect.
+// Only that precise B queue outcome can let a later independent A proceed.
+const pendingReceiver=()=>({status:'QUEUED',code:'INDEPENDENT_MAINTENANCE_PENDING'});
+function receiverWaitFixture(t){
+ const f=fixture(t,{title:'pc-controller-update'});
+ f.issues.push({...f.issue,title:'pc-independent-job',number:902,body:'{"a":true}'});
+ const calls=[];
+ f.opts.executeBPort=async i=>{calls.push('B:'+i.number);return pendingReceiver();};
+ f.opts.executeAPort=async i=>{calls.push('A:'+i.number);return {status:'PASS',code:'FIXTURE_READ'};};
+ return {...f,calls};
+}
+
+test('Receiver-only B waiting retains QUEUED receipt and lets one later independent A execute',async t=>{
+ const f=receiverWaitFixture(t);
+ f.issues.push({...f.issue,number:901,body:'{"otherB":true}'},
+  {...f.issues[1],number:903,body:'{"otherA":true}'});
+ const r=await pollIndependentController(f.opts);
+ assert.equal(r.status,'PASS');assert.equal(r.issueNumber,902);
+ assert.deepEqual(r.isolatedIssues,[{status:'QUEUED',code:'INDEPENDENT_MAINTENANCE_PENDING',issueNumber:900}]);
+ assert.deepEqual(f.calls,['B:900','A:902']);
+ const prior=JSON.parse(fs.readFileSync(path.join(f.receipts,'independent-job-900.json')));
+ assert.equal(prior.status,'QUEUED');assert.equal(prior.resumeAllowed,true);
+ assert.equal(prior.bodyDigest,sha(f.issue.body));assert.equal(prior.reportPublished,true);
+ assert.equal(fs.existsSync(path.join(f.receipts,'independent-job-901.json')),false);
+ const next=await pollIndependentController(f.opts);
+ assert.equal(next.status,'PASS');assert.equal(next.issueNumber,903);
+ assert.deepEqual(f.calls,['B:900','A:902','B:900','A:903']);
+ assert.equal(f.commentReads.filter(x=>x.includes('/900/comments?')).length,1);
+ assert.equal(f.comments.filter(x=>x.body.includes('issue=900;')).length,1);
+});
+
+test('when the Receiver later completes, original B result is published and another B is not started in that poll',async t=>{
+ const f=receiverWaitFixture(t);
+ await pollIndependentController(f.opts);
+ f.issues.push({...f.issue,number:901,body:'{"otherB":true}'});
+ f.opts.executeBPort=async i=>{f.calls.push('B:'+i.number);return {status:'SUCCEEDED',code:'FIXTURE_DONE'};};
+ const r=await pollIndependentController(f.opts);
+ assert.equal(r.status,'SUCCEEDED');assert.equal(r.issueNumber,900);
+ assert.deepEqual(f.calls,['B:900','A:902','B:900']);
+ assert.equal(f.commentReads.filter(x=>x.includes('/900/comments?')).length,2);
+ assert.equal(f.comments.filter(x=>x.body.includes('issue=900;')).length,2);
+ const receipt=JSON.parse(fs.readFileSync(path.join(f.receipts,'independent-job-900.json')));
+ assert.equal(receipt.status,'SUCCEEDED');assert.equal(receipt.resumeAllowed,false);
+ await pollIndependentController(f.opts);
+ assert.deepEqual(f.calls,['B:900','A:902','B:900','B:901']);
+});
+
+test('Receiver wait without later A preserves the original queued result and avoids duplicate delivery',async t=>{
+ const f=receiverWaitFixture(t);f.issues.pop();
+ const first=await pollIndependentController(f.opts);
+ const second=await pollIndependentController(f.opts);
+ assert.equal(first.status,'QUEUED');assert.equal(second.status,'QUEUED');
+ assert.equal(second.issueNumber,900);assert.equal(second.resumeAllowed,true);
+ assert.equal(Object.hasOwn(second,'isolatedIssues'),false);
+ assert.deepEqual(f.calls,['B:900','B:900']);
+ assert.equal(f.comments.length,1);assert.equal(f.commentReads.length,1);
+});
+
+for(const marker of ['pause','drain','install']){
+ test('Receiver wait does not consume later A during existing '+marker+' transition',async t=>{
+  const f=receiverWaitFixture(t);
+  const file=marker==='pause'?path.join(f.opts.watchdogRoot,'PAUSE'):
+   marker==='drain'?path.join(f.opts.controlRoot,'DRAIN'):
+    path.join(f.opts.maintenanceRoot,'leases/controller-install');
+  fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,'fixture');
+  const r=await pollIndependentController(f.opts);
+  assert.equal(r.status,'QUEUED');assert.equal(r.issueNumber,900);
+  assert.deepEqual(f.calls,['B:900']);
+  assert.equal(fs.existsSync(path.join(f.receipts,'independent-job-902.json')),false);
+  fs.unlinkSync(file);
+  assert.equal((await pollIndependentController(f.opts)).issueNumber,902);
+  assert.deepEqual(f.calls,['B:900','B:900','A:902']);
+ });
+}
+
+for(const [status,code] of [['QUEUED','MAINTENANCE_INSTALL_IN_PROGRESS'],['UNKNOWN','INDEPENDENT_EXECUTION_OUTCOME_UNKNOWN'],['BLOCKED','INDEPENDENT_MAINTENANCE_RECEIPT_MISMATCH']]){
+ test('non-Receiver-wait '+code+' retains original stop boundary',async t=>{
+  const f=receiverWaitFixture(t);f.opts.executeBPort=async i=>{f.calls.push('B:'+i.number);return {status,code};};
+  const r=await pollIndependentController(f.opts);
+  assert.equal(r.status,status);assert.equal(r.issueNumber,900);assert.equal(r.code,code);
+  assert.deepEqual(f.calls,['B:900']);assert.equal(fs.existsSync(path.join(f.receipts,'independent-job-902.json')),false);
+ });
+}
+
+test('Receiver wait delivery failure does not suppress later A or cause an effect replay',async t=>{
+ const f=receiverWaitFixture(t);f.failDelivery=true;
+ const first=await pollIndependentController(f.opts);assert.equal(first.issueNumber,902);
+ assert.deepEqual(f.calls,['B:900','A:902']);assert.equal(f.comments.length,0);
+ f.failDelivery=false;
+ const second=await pollIndependentController(f.opts);assert.equal(second.issueNumber,900);
+ assert.deepEqual(f.calls,['B:900','A:902','B:900']);
+ assert.equal(f.comments.length,2);
+ assert.equal(JSON.parse(fs.readFileSync(path.join(f.receipts,'independent-job-902.json'))).status,'PASS');
+});
+
+test('Receiver wait receipt finalization failure remains fail-closed before later A',async t=>{
+ const f=receiverWaitFixture(t);
+ f.opts.executeBPort=async i=>{f.calls.push('B:'+i.number);fs.writeFileSync(path.join(f.receipts,'independent-job-900.json.tmp'),'occupied');return pendingReceiver();};
+ const r=await pollIndependentController(f.opts);assert.equal(r.code,'INDEPENDENT_CONTROLLER_POLL_FAILED');
+ assert.deepEqual(f.calls,['B:900']);assert.equal(fs.existsSync(path.join(f.receipts,'independent-job-902.json')),false);
+ assert.equal(JSON.parse(fs.readFileSync(path.join(f.receipts,'independent-job-900.json'))).status,'RUNNING');
 });
