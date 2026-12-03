@@ -28,10 +28,10 @@
 - [#1090 / Run 42635628648](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/1090): Issue 제목이 정확한 `pc-writer-source-install`이 아니므로 B Job **skipped**, 설치 실행 0회. 동일 manifest 신규 요청이 중복 접수돼도 이것을 운영 중복 실행으로 잘못 판정하지 않는다.
 - [#1092 / Run 42636354244](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/1092): 정확한 제목으로 B 실행, **`WRITER_B_PREFLIGHT_STOP / WRITER_B_CORE_ACTIVE_WINDOW_DEFERRED`**. 원격 JSON/TXT 2/2, sourceSha/baseHead null. 설치 전 `waitForCoreIdleWindow()`가 최대 6분 간 자연 유휴 연속 2샘플을 확인하지 못한 **preclaim 안전 중단**이다. 과거 #1063 공유 설치 lock 보존 사고의 재발로 혼동하지 않는다.
 - 공통 적용 원장 [#68 최신 기록](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/68#issuecomment-6742981464) 및 시장 담당 [#1064 인계](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/1064#issuecomment-6742981960)를 기록했다.
-- **원담당 다음 실행:** 최근 Core cycle/Task quiet/lock의 기존 증거를 필요한 범위에서 확인하고 실제 자연 유휴 창에 최신 승인 manifest·preimage를 재확인한 새 requestId로 정규 B 설치. 안전 검사 우회·Core 강제 정지·기존 요청 재실행 금지. 아직 시장 캘린더 4파일 설치 성공 **0건**.
+- **당시 원담당 다음 실행(역사):** 2026-11-09 시장 캘린더 4파일 B 성공 미관측 상태의 후속 계획이었다. [중앙 인계 후속 4/4 증거](../AGENT_HANDOFF_CENTRAL_ORCHESTRATOR_V1.md)를 재사용한다. 소비된 원본 요청 및 당시 자연 유휴 대기를 현재 미완료 실행으로 복원하지 않는다.
 - **재발 방지 설계 입력:** `WRITER_B_CORE_ACTIVE_WINDOW_DEFERRED`는 원본 source/Task 변경 없는 대기·재계획 상태로 구분하고, B 요청 제목 사전 검증/공유 자원 자연 유휴창 조건/일회성 결과 소비와 새 요청 재개 계약을 평가한다. 이 문서 갱신 자체가 운영 설치기 코드 적용이 아니다.
 
-## 순서와 통과 조건 (실행 이력 보존)
+## 당시 순서와 통과 조건 (실행 이력 보존; 재실행 지시 아님)
 
 1. **고정 복구 실행기 작성**: 원 사고 한 건, 원 승인 1개 파일, 원본 requestId와 prepared local SHA, 기대 해시·Task 이름·고정 E: 경로만 허용. 일반 A·기존 소비된 Writer B 요청 불변. #917 Controller lease와 분리.
 2. **소스 안전검증**: 실행 직전 immutable journal+백업+provenance, Git ref/commit parent/tree 및 HEAD·branch·config exact CAS, 대상 AFTER 파일·비대상 tracked 상태 및 승인 runtime consumer 조건 확인. 하나라도 불명확하면 STOP/원상보존.
@@ -41,4 +41,4 @@
 6. **기능 설치 재개**: #1064/#1066/#1081은 소모된 requestId 사용 금지. 각 원담당이 새 PC beforeSha/승인 manifest로 신규 정규 B를 순차 접수하며 각 실행 SHA·결과를 확인.
 7. **재발방지 후속**: 원담당 4건의 실제 기능 설치 재개/필요 증거 확보 후 공유 lock/원장 상태기계·큐 대기·중복 중단 구조를 최소 변경으로 설계/검증한다. 잠금 소유자/해시/승인 검사를 약화하거나 #1063 단회 복구기를 범용화하지 않는다. 예약 검증은 최후.
 
-**현재 완료 판정:** (a) Core Task 재활성화·원장 원본 보존·원본 lock 정리 **PASS**, Core 이후 정규 실행 **미확인**; (b) 기능 설치 4건 후속 실PC 성공 증거 **0/4 미확인**. 두 항목이 채워지기 전까지 전체 완료 선언 금지.
+**당시 완료 판정 및 후속 증거:** (a) Core Task 재활성화·원장 원본 보존·원본 lock 정리 PASS, 당시 Core 이후 정규 실행 미확인; (b) 2026-11-09 당시 후속 설치 0/4 미확인. [2026-11-12 중앙 후속 4/4 설치 증거](../AGENT_HANDOFF_CENTRAL_ORCHESTRATOR_V1.md)가 이 당시 설치 대기를 대체한다. 역사적 Core 자연 실행 미확인을 현재 독립 업무의 전역 Gate로 적용하거나 소급 PASS로 바꾸지 않는다.

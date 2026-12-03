@@ -75,7 +75,7 @@
 ## 공통 접수 및 대기 기록 구현 (소스 전용)
 
 - 등록된 승인형 공용 자원 요청은 `shared-resource/issue-admission.mjs`에서 정확한 제목·라벨·스키마·manifest 해시를 확인하고 요청 본문을 생성한다. 향후 새 유형은 *이 공용 라우트 표*에 추가한다.
-- `.github/workflows/pc-shared-issue-admission.yml`은 등록된 제목 또는 라벨이 있는 새 Issue를 격리 Runner에서 검사한다. 잘못된 제목/라벨/본문은 원본 Issue에 읽기 검증된 미접수 댓글을 남기며, 기존 설치 workflow의 엄격한 진입 검사는 그대로다. 새 Issue가 아예 어떤 등록된 제목·라벨도 갖지 않은 경우는 의도를 추정할 수 없으므로 생성자가 사전검증해야 한다.
+- `.github/workflows/pc-shared-issue-admission.yml`은 등록된 제목 또는 라벨이 있는 새 Issue를 현행 등록 admission 경로(Private는 단일 PC seat-06, Public은 해당 고정 Hosted 읽기/메타데이터 경로)에서 검사한다. 잘못된 제목/라벨/본문은 원본 Issue에 읽기 검증된 미접수 댓글을 남기며, 기존 설치 workflow의 엄격한 진입 검사는 그대로다. 새 Issue가 아예 어떤 등록된 제목·라벨도 갖지 않은 경우는 의도를 추정할 수 없으므로 생성자가 사전검증해야 한다.
 - `shared-resource/lifecycle.mjs`는 공통 자원 키·안전 이연 시점·근거 결과쌍·중복 ID·신규 승인 재계획을 정의한다. 기존 일반챗이 자동으로 재개되는 인터페이스는 아니다.
 - `agent-handoff/resource-wait-ledger.mjs`는 인증된 정상 자원 대기만 #68에 영구 댓글로 1회 기록한다. 중복 수신은 기존 기록 재사용, POST ACK 분실은 조회만 수행한다. 조정 원장 #68은 실제 PC lease가 아니다.
 - 현재 자동 이벤트 연결은 등록 Writer B 승인 Issue 사전검사, PC Job/Writer B 완료 결과에 대한 독립 오류 접수 및 결과 반환으로 확장됐다([PR #1133](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/1133)). **2026-11-10 실제 PC Job 정상 결과 접수 3/3 PASS**(#1134·#1135·#1136), 확인된 실패 0건, 자동 PC 재시도 0회. 이는 실패 사고의 종단간 실증이 아니다.
@@ -110,7 +110,7 @@
 ### 공통 장애 인계의 운영 PC 독립화 (2026-11-10, 소스 병합 및 부분 실운영 확인)
 
 - 기존 중앙 인계 4개 작업(PC 실패 접수·Writer B 실패 접수·Issue 분류/라우팅·검증 결과 반환)은 모두 운영 PC의 `zgmini-pc-control` Runner와 `E:\\ZGmini\\runtime\\node.exe`를 호출했다. 이는 Controller 장애가 중앙 장애 처리 기능까지 멈추게 하는 단일 장애점이었다.
-- 네 작업은 운영 파일·Controller·Core·Writer/DB를 직접 조작하지 않는 GitHub API 전용 작업임을 확인했다. 해당 워크플로는 별도 승인 격리 Windows Runner `zgmini-handoff-ci-isolated`와 고정 SHA의 checkout/setup-node 22로 분리한다. 운영 B 설치와 실제 PC 점검은 계속 원래 보호된 운영 경로에 둔다.
+- 당시 네 작업은 운영 파일·Controller·Core·Writer/DB를 직접 조작하지 않는 GitHub API 전용 작업으로 별도 격리 Windows Runner에 분리했다(역사 관측). 현행 등록 Workflow의 단일 PC metadata/Hosted source 경로와 실제 인증 조건은 [단일 PC 전환](operations/single-operating-pc.md)을 따른다. 운영 B 및 PC 점검의 실제 보호는 유지한다.
 - 승인된 GitHub actor/라벨/정확한 Issue/결과 스키마 및 기존 `vars.ZGMINI_AGENT_HANDOFF_ENABLED`·`ZGMINI_PC_HANDOFF_INTAKE_ENABLED`·`ZGMINI_PC_HANDOFF_WRITER_B_INTAKE_ENABLED` opt-in 조건을 변경하지 않는다. Runner 분리는 **미활성화 기능을 자동 활성화하지 않는다**. GitHub Issue 기록 역시 다른 일반챗에 자동 전달되지 않는다.
 - 격리 공통 요청 admission의 실패 `SHARED_ADMISSION_REPORT_ENV_NOT_ALLOWED`는 Actions가 자동 제공하지 않는 `GITHUB_EVENT_ACTION`를 검증 스크립트가 요구하는 불일치 때문이었다. 호출 step에 `GITHUB_EVENT_ACTION: ${{ github.event.action }}`를 명시한다.
 - 독립 테스트는 4개 중앙 job의 Runner/source-only 경로, opt-in/출처 검증, admission 환경값을 고정한다. CI 완료는 실제 운영 활성·실패 사건 완전 자동 인계·Controller #917 회복을 증명하지 않는다.

@@ -7,8 +7,8 @@
 
 ## 구현 요소
 - `agent-handoff/deep-diagnostics.mjs`: 인증된 핸드오프 원본과 bot 라우팅·후보 선정 영수증 대조, 7일/최신순 필터, 소스 blob 동치 판정, 근거·원인 후보·조치 결정표 생성.
-- `agent-handoff/deep-diagnostics-runner.mjs`: 승인된 비공개 제어 저장소의 열려 있는 `agent-handoff` Issue만 읽는다. 각 사건의 원본 Issue, 원본 댓글, 접수 시점의 정확한 source SHA 및 작업 당시 `main` SHA의 최대 3파일, 같은 SHA의 최근 7일 GitHub Actions 결과만 읽는다.
-- `.github/workflows/agent-handoff-deep-diagnostics.yml`: 기존 독립 Windows 격리 Runner의 15분 간격 예약(UTC 12/27/42/57분), R1과 동일 GitHub 원장 #1743 쓰기 동시성 그룹. 별도 Windows 작업 스케줄러 설치나 PC 상주 프로세스를 만들지 않는다.
+- `agent-handoff/deep-diagnostics-runner.mjs`: 등록된 제어 저장소의 열려 있는 `agent-handoff` Issue만 읽는다. 각 사건의 원본 Issue, 원본 댓글, 접수 시점의 정확한 source SHA 및 작업 당시 `main` SHA의 최대 3파일, 같은 SHA의 최근 7일 GitHub Actions 결과만 읽는다.
+- `.github/workflows/agent-handoff-deep-diagnostics.yml`: 현행 운영 Runner pool `zgmini-pc-control` 및 15분 schedule(UTC 11/26/41/56분)을 재사용한다. 실제 Workflow별 concurrency와 원장 인증을 유지한다. 과거 공유 그룹·별도 격리 Runner를 복원하지 않고 11/23 종료된 예약 누락 조사, 신규 Windows 예약/상주 프로세스를 추가하지 않는다.
 - 보고서는 각 접수 이슈·fingerprint의 고유 bot marker로 중복 방지, 매주기 최대 3건, 댓글 원격 재조회. 인증 미확인 사건은 진단 완료로 출력하지 않고 제외한다.
 - 원본 이슈·소스가 없거나 리포지토리 접근이 제한되면 `INSUFFICIENT_EVIDENCE` 또는 안전 중단. 최신 결과를 확인하기 전 '문제 해결'이라고 표현하지 않는다.
 - 상대 경로는 기존 핸드오프 계약에서 검증된 3개까지만 사용하며 소스 본문·로그 원문·토큰·외부 원자료는 보고하지 않는다.

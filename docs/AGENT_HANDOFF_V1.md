@@ -14,7 +14,7 @@
 - Public 경로는 Owner가 만든 Issue에 `agent-handoff` 라벨을 붙였을 때만 접수한다. 제3자 작성 Issue, 포크, 다른 저장소, 비슷한 로그인 문자열, 저장소 ID·Owner ID 불일치는 거부한다.
 - 결과 및 진행 업데이트 댓글은 Owner 계정이 실제 작성한 `issue_comment.created` 이벤트여야 한다. Public 경로의 Issue 역시 정확한 Owner 작성자 ID를 다시 확인한다. 봇 작성 Public Issue나 임의 사용자의 댓글은 접수하지 않는다.
 - `ZGMINI_AGENT_HANDOFF_ENABLED=true`는 접수 Workflow 실행의 기능 스위치다. 저장소 공개 여부, Owner 신원, Issue 작성자, 원본 요청, 결과 PR/Run 증명을 대체하지 않는다.
-- Worker는 기존 `zgmini-handoff-ci-isolated` Runner 라벨에만 배정된다. Workflow별 최소 권한을 사용하고, checkout 자격 증명을 보존하지 않는다.
+- Handoff 메타데이터 Worker는 현행 `agent-handoff.yml`의 `zgmini-pc-control`, `zgmini-seat-06` 라벨을 사용한다. Public 경로도 실제 저장소/actor/원작성자 인증과 활성 변수를 적용한다. 과거 별도 격리 Runner를 복원하지 않는다. Workflow별 최소 권한을 사용하고, checkout 자격 증명을 보존하지 않는다.
 
 ## 접수와 중복 방지
 

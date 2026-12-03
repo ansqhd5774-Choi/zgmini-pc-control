@@ -1,4 +1,8 @@
-# ZGMINI 두 Windows PC — Runner 기반 운영·장비 정본
+# ZGMINI 두 Windows PC 장비 관측 — 역사 보관
+
+> **현행 실행 지침 아님 (2026-12-03 정리):** 별도 물리 격리 PC와 Runner는 12/01 폐기됐다. 현행 호스트·장비 관측 기준은 [단일 PC 운영 정본](PC_OPERATING_SYSTEMS_CANONICAL.md) 및 [전환 기록](operations/single-operating-pc.md)이다. 아래 두 호스트 동시 조회·고정 label/호스트 조건은 폐기된 계약에 한정한다. [개정 전 불변 원문](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/f180552c56b9a84ff1fc75e140814a4e35a11953/docs/PC_HOST_INVENTORY_READONLY.md). 아래는 당시 관측·계획·실행 기록이며 새 요청·설치·승인·검증의 근거로 사용하지 않는다.
+
+## 당시 기록
 
 **실제 프로세스·Windows 서비스·예약·자동 시작 및 역할의 최신 정본:** [PC_OPERATING_SYSTEMS_CANONICAL.md](PC_OPERATING_SYSTEMS_CANONICAL.md). 아래 오래된 시험 메모의 미확인·후보 표현은 당시 기록이며 후단 최종 실측과 이 운영 정본을 우선한다.
 

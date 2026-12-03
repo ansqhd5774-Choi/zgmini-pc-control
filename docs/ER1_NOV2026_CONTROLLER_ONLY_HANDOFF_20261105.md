@@ -1,4 +1,6 @@
-# November 2026 ER1 A 진단 — 정확한 유지보수기 인계·Controller 적용
+# November 2026 ER1 A 진단 — 정확한 유지보수기 인계·Controller 적용 (시점 기록)
+
+> **현행 재실행 지시 아님 (2026-12-03 정리):** 11월 ER1의 당시 개발/설치 후보와 증거이며 현재 구 source로의 복원 또는 운영자 1회 수동 명령을 요구하지 않는다. 실제 필요한 ER1 효과만 현재 [운영 Runbook](operations/controller-operation-runbook.md), [독립 실행 경로](operations/independent-controller-abc.md), 현행 [Owner 정책](operations/owner-approval-policy.md) 및 원담당 기록에서 판정한다. 기존 정확 manifest/CAS/인증/관리자 경계/복구 보호는 유지하며 새 요청·재설치·별도 일반 Owner 승인을 자동 요구하지 않는다. 아래의 당시 SHA·진행률·대기/승인·실행계획은 그 시점의 증거로 보존한다. [개정 전 원문](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/bb8cfd4ec066b87f0016b4630400e8d84037da68/docs/ER1_NOV2026_CONTROLLER_ONLY_HANDOFF_20261105.md).
 
 2026-11-05 개발 증거. 실PC Windows 인계·Controller 설치는 아직 **미실행**.
 
