@@ -333,18 +333,26 @@ export async function inspectW01PublicReadback(dataRoot,{
   sameRunTime&&calcObserved&&evidence.asOfDate===lc.point.asOfDate);
  if(local){
   base.localV2StoredVerified=stored;base.localV2CalculationLinked=linked;
-  base.verification.localCurrent=w01ShapeChecks(w01Decoded(local.current));
-  base.verification.localDay=w01ShapeChecks(w01Decoded(local.day));
+  const currentBody=w01Decoded(local.current),dayBody=w01Decoded(local.day);
+  const currentAt=w01Epoch(local.current?.stored_at);
+  // These storage predicates are independent of model/shape acceptance.
+  const currentHash=currentBody!==null?hash(local.current.body):null;
+  const dayHash=dayBody!==null?hash(local.day.body):null;
+  base.verification.localCurrent=w01ShapeChecks(currentBody);
+  base.verification.localDay=w01ShapeChecks(dayBody);
   base.verification.localStorage={
    currentRowPresent:local.current!=null,dayRowPresent:local.day!=null,
-   timestampsMatch:Boolean(w01Epoch(local.current?.stored_at)&&local.current.stored_at===local.day?.stored_at),
-   rowBytesMatch:Boolean(lc&&ld&&lc.bodyHash===ld.bodyHash),
-   resultFileMatches:Boolean(lc&&lc.bodyHash===local.resultHash),
-   snapshotStorageDayMatches:Boolean(lc&&lc.point.snapshotDate===new Date(lc.storedAt).toISOString().slice(0,10))
+   currentBodyReadable:currentBody!==null,dayBodyReadable:dayBody!==null,
+   timestampsMatch:Boolean(currentAt&&currentAt===local.day?.stored_at),
+   rowBytesMatch:Boolean(currentHash&&currentHash===dayHash),
+   resultFileMatches:Boolean(currentHash&&currentHash===local.resultHash),
+   snapshotStorageDayMatches:Boolean(currentAt&&currentBody?.asOfDate===new Date(currentAt).toISOString().slice(0,10))
   };
   base.verification.writer={
    checkpointReadable:Boolean(w),calculationEvidenceObserved:evidence.status!=='NOT_OBSERVED',
    calculationReadyV2:calcObserved,
+   calculationCompletedWithoutException:['READY','PARTIAL'].includes(evidence.status),
+   configuredSourceReadable:SHA40.test(local.configuredSource??''),
    configuredSourceMatches:SHA40.test(local.configuredSource??'')&&local.configuredSource===w?.source,
    localOutputRecorded:['LOCAL_STORED','VERIFIED'].includes(w?.market?.status),
    sameSnapshotTimestamp:sameRunTime,
@@ -363,6 +371,7 @@ export async function inspectW01PublicReadback(dataRoot,{
  }
  const dc=w01Row(remote?.current),dd=w01Row(remote?.day);
  if(remote)base.verification.d1={
+  currentRowPresent:remote.current!=null,dayRowPresent:remote.day!=null,
   current:w01ShapeChecks(w01Decoded(remote.current)),day:w01ShapeChecks(w01Decoded(remote.day)),
   localCurrentMatches:Boolean(lc&&dc&&w01Same(lc.point,dc.point)&&lc.storedAt===dc.storedAt),
   localDayMatches:Boolean(ld&&dd&&w01Same(ld.point,dd.point)&&ld.storedAt===dd.storedAt)
