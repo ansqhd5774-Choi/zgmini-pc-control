@@ -1,5 +1,13 @@
 # Writer 최소 효과·진단 호환 계약
 
+## 실제 적용·재사용 증거 — 2026-12-03
+
+[PR #5592](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/5592)에서 구현했고 CI 9/9, Windows 관련 329 검사 PASS다. [운영 증거 JSON](../../results/writer-compatible-effects-20261203.json)을 재사용한다. 독립 수신기는 [#5594](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5594) PASS로 갱신됐고 Receiver도 기존 7파일 인계로 `aad7efd9a67a427f01e322ffefb68425a56c9fd6` 설치·Windows 출처 검증 PASS다. 해당 SHA의 전체 실행 소스 검증도 PASS했다.
+
+실제 운영 원본이 저장된 A #5586의 해시와 같고 후보가 고정 SHA임을 확인한 읽기 전용 비교에서, 전체 `local-cycle.mjs` 교체는 `asset-r10-sp500-refresh.mjs`, `earnings-risk-provisional-r23-hook.mjs`를 NOT_FOUND로 재현했다. 메모리에서 주석 한 줄만 삽입한 비교 합성/import 검사는 PASS였다. 이 비교는 새 업무 코드·효과 명세나 Writer 설치 성공 증거가 아니다.
+
+코드 변경 후의 새 읽기 전용 [#5595 실제 회신](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5595#issuecomment-7369949098)에서도 ORIGINAL/TASK/CANDIDATE는 PASS, IMPORT는 BLOCKED와 함께 위 두 상대 경로·사유를 자동 회수했다. 기존 전체 교체 명세를 그대로 사용했으므로 그 효과의 준비는 여전히 실패다. 기존 #5588/#5522는 재실행하지 않았고 업무 Writer·Provider·DB/D1을 변경하지 않았다. 해당 업무는 이 계약으로 최소 삽입 효과를 구성해 진행하며, 실패한 전체 교체를 반복하거나 무관한 두 기능을 임의 추가하지 않는다.
+
 ## 목적과 적용 범위
 
 #5522/#5588처럼 운영 overlay와 Main의 공통 파일을 같은 기반으로 취급하여 다른 기능의 import까지 설치하려는 문제를 줄인다. 기존 설치기를 교체하지 않고 이미 #4871에서 실증된 삽입 합성을 독립 scoped effect에 연결한다. 새 Runner·Workflow·예약·Owner 승인 Gate는 없다. 새 기능의 구현 완료와 개별 업무의 설치 성공은 구분한다.

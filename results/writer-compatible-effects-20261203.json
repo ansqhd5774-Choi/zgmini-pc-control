@@ -1,0 +1,114 @@
+{
+  "schema": "ZGMINI_WRITER_COMPATIBLE_EFFECTS_EVIDENCE_V1",
+  "observedDate": "2026-12-03",
+  "implementationPr": 5592,
+  "sourceSha": "aad7efd9a67a427f01e322ffefb68425a56c9fd6",
+  "validation": {
+    "windowsRelatedTests": 329,
+    "failed": 0,
+    "ci": "9/9 SUCCESS"
+  },
+  "compatibility": {
+    "legacyEffectAndRequestSchemasUnchanged": true,
+    "legacyFullReplacementRetained": true,
+    "mixedInsertReplaceAddVerified": true,
+    "diagnosticBudgetBytes": 8192,
+    "maxPublicImportDiagnostics": 8,
+    "privateEvidenceImplicitPromotion": false
+  },
+  "runtime": {
+    "sourceSha": "aad7efd9a67a427f01e322ffefb68425a56c9fd6",
+    "receiverHandoffStatus": "PASS",
+    "receiverHandoffCode": "STOPPED_RECEIVER_HANDOFF_AND_WINDOWS_ORIGIN_VERIFIED",
+    "recoveryUpdateIssue": 5594,
+    "recoveryUpdateStatus": "PASS",
+    "recoveryResultCommentId": 7369913693,
+    "recoveryLaneStatus": "LISTENING",
+    "watchdogState": "HEALTHY",
+    "standbyReadyCount": 2,
+    "isolatedSourceByteVerification": "PASS"
+  },
+  "operatingReadonlyProbe": {
+    "scope": "COMMENT_ONLY_IN_MEMORY_COMPOSITION_AND_IMPORT_CHECK",
+    "savedAOriginalMatched": true,
+    "immutableCandidateVerified": true,
+    "minimalInsertionImportStatus": "PASS",
+    "operationalWrites": 0,
+    "businessEffectAuthorized": false,
+    "writerInstalled": false
+  },
+  "independentReadonlyRequest": {
+    "issueNumber": 5595,
+    "requestId": "pc-6e474b1c-0f28-4567-9842-49b1e92927fd",
+    "preimageIssueNumber": 5586,
+    "resultCommentId": 7369949098,
+    "status": "BLOCKED",
+    "code": "WRITER_B_IMPORT_MISSING_DEPENDENCY_STOP",
+    "groups": [
+      {
+        "group": "ORIGINAL",
+        "state": "PASS",
+        "failed": 0,
+        "unverified": 0,
+        "codes": []
+      },
+      {
+        "group": "TASK",
+        "state": "PASS",
+        "failed": 0,
+        "unverified": 0,
+        "codes": []
+      },
+      {
+        "group": "CANDIDATE",
+        "state": "PASS",
+        "failed": 0,
+        "unverified": 0,
+        "codes": []
+      },
+      {
+        "group": "IMPORT",
+        "state": "BLOCKED",
+        "failed": 1,
+        "unverified": 0,
+        "codes": [
+          "WRITER_B_IMPORT_MISSING_DEPENDENCY_STOP"
+        ]
+      }
+    ],
+    "importDiagnostics": {
+      "code": "WRITER_B_IMPORT_MISSING_DEPENDENCY_STOP",
+      "diagnostic": {
+        "sourceKind": "APPROVED_AFTER",
+        "sourcePath": "scripts/pc-writer/local-cycle.mjs",
+        "dependencyPath": "scripts/pc-writer/asset-r10-sp500-refresh.mjs",
+        "reason": "NOT_FOUND"
+      },
+      "diagnostics": [
+        {
+          "sourceKind": "APPROVED_AFTER",
+          "sourcePath": "scripts/pc-writer/local-cycle.mjs",
+          "dependencyPath": "scripts/pc-writer/asset-r10-sp500-refresh.mjs",
+          "reason": "NOT_FOUND"
+        },
+        {
+          "sourceKind": "APPROVED_AFTER",
+          "sourcePath": "scripts/pc-writer/local-cycle.mjs",
+          "dependencyPath": "scripts/pc-writer/earnings-risk-provisional-r23-hook.mjs",
+          "reason": "NOT_FOUND"
+        }
+      ],
+      "diagnosticsOmitted": 0
+    },
+    "executionRoute": "INDEPENDENT_WATCHDOG",
+    "operationalWrites": 0,
+    "executionAuthorized": false,
+    "preparationSucceeded": false
+  },
+  "originalRequestsReexecuted": false,
+  "originalAReexecuted": false,
+  "businessEffectsChanged": false,
+  "businessWriterInstalled": false,
+  "providerCalls": 0,
+  "dbD1Writes": 0
+}
