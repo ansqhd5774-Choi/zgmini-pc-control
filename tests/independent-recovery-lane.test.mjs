@@ -9,7 +9,7 @@ import {verifyBootstrapLease,acquireRecoveryLaneUpdate,verifyStagedRecoveryActiv
 import {startRecoveryInstaller} from '../tools/independent-recovery-lane.mjs';
 import {execFileSync} from 'node:child_process';
 import {pathToFileURL} from 'node:url';
-import {parseWriterPreparationIssue,projectWriterPreparation,processWriterPreparationIssue} from '../tools/independent-recovery-lane.mjs';
+import {parseWriterPreparationIssue,projectWriterPreparation,projectWriterPreparationDiagnostics,processWriterPreparationIssue} from '../tools/independent-recovery-lane.mjs';
 
 const prepareIssue=()=>({number:9000,state:'open',title:'pc-writer-prepare-readonly',
  user:{id:327938088,login:'ansqhd5774-Choi'},labels:[{name:'pc-maintenance'}],body:JSON.stringify({
@@ -242,4 +242,18 @@ test('invalid parent identity stops only recovery heartbeat and does not dispatc
  const stop=runRecoveryLoop({poll:async()=>{polls++;return {status:'LISTENING'};},assertBound:()=>{if(++checks>1)throw Error('lost');},
   onFatal:()=>fatals++,report:()=>{},intervalMs:20,heartbeatMs:10});
  await new Promise(resolve=>setTimeout(resolve,55));stop();assert.equal(fatals,1);assert.equal(polls,1);
+});
+
+test('#5513 preparation failure summary is sanitized and reused without executing again',async()=>{
+ const x=preparationFixture();let calls=0;
+ const diagnostics=['ORIGINAL','TASK','CANDIDATE','IMPORT'].map((group,i)=>({group,state:i===0?'BLOCKED':i===3?'UNVERIFIED':'PASS',failed:i===0?1:0,unverified:i===3?1:0,codes:i===0?['WRITER_B_SINGLE_PC_REQUIRED_FILE_ABSENT_STOP']:[],rawPath:'private path'}));
+ x.ports.prepare=()=>{calls++;throw Object.assign(Error('private message'),{code:'WRITER_B_SINGLE_PC_REQUIRED_FILE_ABSENT_STOP',preparationDiagnostics:diagnostics});};
+ let published;x.ports.publish=(_r,v)=>{published=v;};
+ const first=await processWriterPreparationIssue(prepareIssue(),x.ports);
+ assert.equal(first.status,'BLOCKED');assert.equal(first.preparationDiagnostics[3].state,'UNVERIFIED');
+ assert.doesNotMatch(JSON.stringify(published),/private/);
+ assert.deepEqual(projectWriterPreparationDiagnostics(published),{preparationDiagnostics:first.preparationDiagnostics});
+ assert.equal((await processWriterPreparationIssue(prepareIssue(),x.ports)).reused,true);assert.equal(calls,1);
+ const bad=structuredClone(diagnostics);bad[0].codes=['not-safe/path'];assert.deepEqual(projectWriterPreparationDiagnostics({preparationDiagnostics:bad}),{});
+ const contradictory=structuredClone(diagnostics);contradictory[0].state='PASS';assert.deepEqual(projectWriterPreparationDiagnostics({preparationDiagnostics:contradictory}),{});
 });

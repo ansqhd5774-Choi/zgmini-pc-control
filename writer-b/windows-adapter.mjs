@@ -226,7 +226,8 @@ export function collectScopedPreparationDiagnostics({files,protectedPaths,previo
    const p=previous.get(f.path);
    if(f.change==='M'){
     const raw=readOriginal(f.path);
-    need(p?.exists===true&&p.state==='PRESENT'&&p.trackedDirty===false&&sha256(raw)===p.sha256,'WRITER_B_PREIMAGE_FILE_DRIFT_STOP');
+    need(p?.exists===true&&p.state==='PRESENT'&&p.trackedDirty===false&&/^[a-f0-9]{64}$/i.test(p.sha256??''),'WRITER_B_PREIMAGE_FILE_STATE_STOP');
+    need(sha256(raw)===p.sha256&&p.sha256!==f.afterSha256,'WRITER_B_PREIMAGE_FILE_DRIFT_STOP');
     beforeFiles.set(f.path,raw);beforeSha256[f.path]=sha256(raw);
    }else{
     need(probeAddition(f.path)===null,'WRITER_B_ADD_CONFLICT_STOP');
@@ -243,6 +244,7 @@ export function collectScopedPreparationDiagnostics({files,protectedPaths,previo
  try{candidate=readCandidate();}catch(e){fail(2,e);}
  if(candidate){
   const afterFiles=new Map(),verifiedBefore=new Map();
+  const approvedPaths=new Set(files.map(f=>f.path.toLowerCase()));
   for(const f of files){
    try{
     const bytes=candidate.inputs.get(f.path);
@@ -253,7 +255,13 @@ export function collectScopedPreparationDiagnostics({files,protectedPaths,previo
    }catch(e){fail(2,e);unknown(3);}
   }
   if(afterFiles.size){
-   try{verifyWriterBImportAvailability({afterFiles,beforeFiles:verifiedBefore,existing});}catch(e){fail(3,e);}
+   try{verifyWriterBImportAvailability({afterFiles,beforeFiles:verifiedBefore,existing:ref=>{
+    // A reference to an approved but excluded file is not an external
+    // missing dependency. Its source already has a recorded failure or
+    // unverified state; this diagnostic-only result cannot grant PASS.
+    if(approvedPaths.has(ref.toLowerCase()))return true;
+    return existing(ref);
+   }});}catch(e){fail(3,e);}
   }
  }else unknown(3,files.length);
  for(const d of groups)d.state=d.failed?'BLOCKED':d.unverified?'UNVERIFIED':'PASS';
@@ -287,7 +295,9 @@ export function prepareScopedWriterBValidated({request,ledger,effect,scope,issue
   configSource:config.json.source,originalConfigSha256:sha256(config.raw),targetPathsClean:true};
  // Base identity remains a shared prerequisite. Do not read additional
  // operational evidence for a stale/unbound original A.
- need(result.sourceRootAbsolute===source&&result.sourceHead===observed.head&&
+ need(result.sourceRoot==='projects/zgmini-earnings-history-pc-release'&&
+  result.sourceRootAbsolute===source&&SHA40.test(result.sourceHead??'')&&
+  /^[a-f0-9]{64}$/i.test(result.r6Config?.configSha256??'')&&result.sourceHead===observed.head&&
   result.approvedConfigSource===observed.configSource&&result.sourceHead===result.approvedConfigSource&&
   result.r6Config?.status==='PASS'&&result.r6Config.configSha256===observed.originalConfigSha256,
   'WRITER_B_PREIMAGE_BASE_STOP');

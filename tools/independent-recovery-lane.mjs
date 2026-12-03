@@ -134,6 +134,19 @@ export function projectWriterPreparation(value,r){
   value.operationalWrites===0&&value.executionAuthorized===false,'WRITER_PREPARATION_OUTPUT_UNVERIFIED');
  return Object.fromEntries(keys.map(k=>[k,value[k]]));
 }
+export function projectWriterPreparationDiagnostics(value){
+ const d=value?.preparationDiagnostics;
+ const groups=['ORIGINAL','TASK','CANDIDATE','IMPORT'];
+ if(!Array.isArray(d)||d.length!==groups.length||d.some((x,i)=>
+  x?.group!==groups[i]||!Number.isSafeInteger(x.failed)||x.failed<0||x.failed>160||
+  !Number.isSafeInteger(x.unverified)||x.unverified<0||x.unverified>160||
+  x.state!==(x.failed?'BLOCKED':x.unverified?'UNVERIFIED':'PASS')||
+  !Array.isArray(x.codes)||x.codes.length>8||x.codes.length>x.failed||
+  (x.failed>0&&x.codes.length===0)||new Set(x.codes).size!==x.codes.length||
+  x.codes.some(c=>typeof c!=='string'||!/^WRITER_B_[A-Z0-9_]{1,90}$/.test(c))))return {};
+ if(!d.some(x=>x.failed>0))return {};
+ return {preparationDiagnostics:d.map(({group,state,failed,unverified,codes})=>({group,state,failed,unverified,codes:[...codes]}))};
+}
 export async function processWriterPreparationIssue(issue,p){
  const r=parseWriterPreparationIssue(issue);if(!r)return {status:'IGNORED'};
  let record=await p.load(r);
@@ -152,7 +165,7 @@ export async function processWriterPreparationIssue(issue,p){
   const result=projectWriterPreparation(await p.prepare(r),r);
   record={...record,status:'PASS',code:'PREPARED_NOT_AUTHORIZED',result,at:new Date().toISOString()};
  }catch(e){record={...record,status:e?.code==='WRITER_PREPARATION_EXECUTION_TIMEOUT'?'UNKNOWN':'BLOCKED',
-  code:safe(e),at:new Date().toISOString()};}
+  code:safe(e),...(e?.code==='WRITER_PREPARATION_EXECUTION_TIMEOUT'?{}:projectWriterPreparationDiagnostics(e)),at:new Date().toISOString()};}
  await p.save(r,record);
  try{await p.publish(r,record);}catch{} // Retry delivery only; no observation replay.
  return record;
@@ -196,7 +209,8 @@ async function prepareWriter(r){
  catch(e){
   if(e.killed)throw Object.assign(Error(),{code:'WRITER_PREPARATION_EXECUTION_TIMEOUT'});
   let stopped;try{stopped=JSON.parse(e.output?.trim());}catch{}
-  throw Object.assign(Error(),{code:/^WRITER_B_[A-Z0-9_]+$/.test(stopped?.code??'')?stopped.code:'WRITER_PREPARATION_EXECUTION_STOP'});
+  throw Object.assign(Error(),{code:/^WRITER_B_[A-Z0-9_]+$/.test(stopped?.code??'')?stopped.code:'WRITER_PREPARATION_EXECUTION_STOP',
+   ...(stopped?.status==='WRITER_B_SINGLE_PC_SETUP_STOP'?projectWriterPreparationDiagnostics(stopped):{})});
  }
  const result=projectWriterPreparation(JSON.parse(output.trim()),r);
  need(result.controlSha===head&&result.requestId===request.requestId&&result.fileCount===effect.files.length,
@@ -209,7 +223,8 @@ async function publishWriterPreparation(r,record){
  if(comments.some(c=>c.user?.id===327938088&&c.body?.startsWith(marker)))return;
  const projection={requestId:r.requestId,preimageIssueNumber:r.preimageIssueNumber,status:record.status,code:record.code,
   executionRoute:'INDEPENDENT_WATCHDOG',operationalWrites:0,executionAuthorized:false,
-  ...(record.result?{result:projectWriterPreparation(record.result,r)}:{})};
+  ...(record.result?{result:projectWriterPreparation(record.result,r)}:{}),
+  ...(record.status==='BLOCKED'?projectWriterPreparationDiagnostics(record):{})};
  await run(gh,['api','repos/'+repository+'/issues/'+r.issueNumber+'/comments','--method','POST','-f',
   'body='+marker+'\nWriter preparation (read-only)\n```json\n'+JSON.stringify(projection,null,2)+'\n```']);
 }

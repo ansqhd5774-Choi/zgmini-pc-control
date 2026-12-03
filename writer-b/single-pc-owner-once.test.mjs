@@ -144,3 +144,12 @@ test('#5513 diagnostic candidate drift cannot be used as verified import evidenc
  assert.equal(error.code,'WRITER_B_OVERLAY_CANDIDATE_DRIFT_STOP');assert.equal(probes,0);
  assert.equal(safePreparationDiagnostics(error)[3].state,'UNVERIFIED');
 });
+
+test('#5513 incomplete approved overlay does not invent an external missing dependency',()=>{
+ const a=Buffer.from("import './old.mjs';"),m=Buffer.from('export const x=1;');
+ const files=[{path:'lib/old.mjs',change:'M',afterSha256:sha256(m)},{path:'lib/new.mjs',change:'A',afterSha256:sha256(a)}];
+ let calls=0,error;
+ try{collectScopedPreparationDiagnostics({files,protectedPaths:[],previous:new Map([[files[0].path,{exists:true,state:'PRESENT',trackedDirty:false,sha256:'a'.repeat(64)}],[files[1].path,{exists:false,state:'ABSENT',sha256:null}]]),readOriginal:()=>{throw Object.assign(Error(),{code:'ENOENT'});},probeAddition:()=>null,readProtected:()=>m,readTask:()=>({}),readCandidate:()=>({inputs:new Map([[files[0].path,m],[files[1].path,a]])}),existing:()=>{calls++;return false;}});}catch(e){error=e;}
+ assert.equal(error.code,'WRITER_B_SINGLE_PC_REQUIRED_FILE_ABSENT_STOP');assert.equal(calls,0);
+ assert.equal(safePreparationDiagnostics(error)[3].state,'UNVERIFIED');
+});
