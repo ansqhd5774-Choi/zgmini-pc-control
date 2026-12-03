@@ -1,7 +1,7 @@
 // Operator-only in-place update of a demonstrably stopped maintenance receiver.
 // No Runner job, process kill, lock deletion, Core, SQLite or D1 mutation.
 import fs from 'node:fs';import path from 'node:path';import {createHash,randomUUID} from 'node:crypto';
-import {installedControllerBPolicy} from './maintenance-contract.mjs';
+import {installedControllerBPolicy,independentWriterExecutionFiles} from './maintenance-contract.mjs';
 import {execFileSync} from 'node:child_process';import {fileURLToPath,pathToFileURL} from 'node:url';
 import {acquireMaintenanceLock} from './maintenance-lock.mjs';
 const root='E:/ZGmini/automation/pc-maintenance';
@@ -65,7 +65,9 @@ export function approvedRuntimeChanges(mode,installedFiles,approvedFiles,policyO
  // manifest. Never require a dummy executable diff to authorize this effect.
  // Every other no-op handoff retains the historical fail-closed rejection.
  need(changes.length>0||mode===sevenToSeven&&
-  approvedPolicyOnlyHandoff(policyOnlyContext?.before,policyOnlyContext?.approval,policyOnlyContext?.target),
+  (approvedPolicyOnlyHandoff(policyOnlyContext?.before,policyOnlyContext?.approval,policyOnlyContext?.target)||
+   approvedWriterSourceOnlyHandoff(policyOnlyContext?.before,policyOnlyContext?.approval,
+    policyOnlyContext?.target,policyOnlyContext?.runGit)),
   'HANDOFF_NO_RUNTIME_CHANGE');
  return changes;
 }
@@ -113,6 +115,55 @@ export function approvedPolicyOnlyHandoff(before,approval,target){
   return checked?.workflowBlobSha===proposed.workflowBlobSha;
  }catch{return false;}
 }
+// Source-pin-only transition for the existing isolated Writer executable closure.
+// The V2 approval must name every actual changed blob; docs/result-only changes,
+// arbitrary paths, mode changes and CI policy changes are not this effect.
+// Pure read-only Git queries; no installed executable or policy is changed here.
+export function approvedWriterSourceOnlyHandoff(before,approval,target,runGit=git){
+ const list=approval?.writerExecutionSourceChanges;
+ if(!Array.isArray(list)||list.length<1||list.length>independentWriterExecutionFiles.length||
+  before?.schema!=='ZGMINI_PC_MAINTENANCE_INSTALL_V1'||
+  approval?.schema!=='ZGMINI_MAINTENANCE_HANDOFF_V2'||
+  approval.transition!==sevenToSeven||approval.approved!==true||
+  approval.installedSha!==before.sourceSha||approval.targetSha!==target||
+  !/^[a-f0-9]{40}$/.test(before.sourceSha??'')||
+  !/^[a-f0-9]{40}$/.test(target??'')||before.sourceSha===target||
+  !['STOPPED_RECEIVER_IN_PLACE_ONLY','COOPERATIVE_OR_STOPPED_RECEIVER_IN_PLACE'].includes(approval.scope)||
+  Object.hasOwn(approval,'ciControllerBPolicy'))return false;
+ const allowed=new Set(independentWriterExecutionFiles),expected=new Map();
+ for(const item of list){
+  if(!item||Object.keys(item).length!==3||!allowed.has(item.path)||expected.has(item.path)||
+   !/^[a-f0-9]{40}$/.test(item.beforeBlobSha??'')||
+   !/^[a-f0-9]{40}$/.test(item.afterBlobSha??'')||item.beforeBlobSha===item.afterBlobSha)return false;
+  expected.set(item.path,item);
+ }
+ try{
+  const tree=commit=>{
+   const entries=new Map();
+   const raw=runGit(['--no-replace-objects','ls-tree','-r','-z','--full-tree',commit,'--',...independentWriterExecutionFiles]);
+   if(!Buffer.isBuffer(raw)||raw.length>65536||raw.at(-1)!==0)throw Error('WRITER_SOURCE_TREE');
+   for(const row of raw.toString('utf8').split('\0').slice(0,-1)){
+    const match=/^(100644|100755) blob ([a-f0-9]{40})\t(.+)$/.exec(row);
+    if(!match||!allowed.has(match[3])||entries.has(match[3]))throw Error('WRITER_SOURCE_TREE');
+    entries.set(match[3],{mode:match[1],sha:match[2]});
+   }
+   if(entries.size!==allowed.size)throw Error('WRITER_SOURCE_TREE');
+   return entries;
+  };
+  runGit(['--no-replace-objects','merge-base','--is-ancestor',before.sourceSha,target]);
+  const old=tree(before.sourceSha),next=tree(target);
+  let changed=0;
+  for(const rel of allowed){
+   const a=old.get(rel),b=next.get(rel),e=expected.get(rel);
+   if(a.mode!==b.mode)return false;
+   if(a.sha===b.sha){if(e)return false;continue;}
+   changed++;
+   if(e?.beforeBlobSha!==a.sha||e?.afterBlobSha!==b.sha)return false;
+  }
+  return changed===expected.size;
+ }catch{return false;}
+}
+
 export function handoffFilePlan(mode,installedFiles,approvedFiles,policyOnlyContext=null){
  const changes=approvedRuntimeChanges(mode,installedFiles,approvedFiles,policyOnlyContext);
  return {

@@ -4,9 +4,10 @@ import {createHash} from 'node:crypto';
 import {execFileSync}from'node:child_process';
 import {requireHandoffCheckoutScope,requireStopped,requireNoReplacement,requireReceiverOrigin,requireNewReceiverOrigin,requireCurrentReceiverIdentity,reserveReceiverSlot,reservationFailureStatus,rollbackStatus,
   priorRuntimeFiles,nextRuntimeFiles,requireSixToSevenContract,requireSevenToSevenContract,
-  requireHandoffApproval,approvedRuntimeChanges,approvedHandoffCiPolicy,approvedPolicyOnlyHandoff,handoffFilePlan,
+  requireHandoffApproval,approvedRuntimeChanges,approvedHandoffCiPolicy,approvedPolicyOnlyHandoff,approvedWriterSourceOnlyHandoff,handoffFilePlan,
   requireDirectInstalledFiles,verifyHandoffBackupSnapshot,requireNoUnfinishedHandoff,requireOwnedInstallGuard,requireRollbackWindow,
   requireOriginalStartupBytes,prewriteBackupFailureReceipt,persistPrewriteBackupFailure,preserveRollbackReservation}from'../tools/handoff-maintenance.mjs';
+import {independentWriterExecutionFiles} from '../tools/maintenance-contract.mjs';
 import {sourceFiles as bootstrapFiles}from'../tools/bootstrap-maintenance.mjs';
 import {maintenanceOriginFiles}from'../tools/update.mjs';
 import {acquireMaintenanceLock,maintenanceLockStatus}from'../tools/maintenance-lock.mjs';
@@ -590,4 +591,59 @@ test('restored files without reattested receiver are RECOVERY_REQUIRED',()=>{
  assert.equal(rollbackStatus({filesRestored:false,receiverReattested:true}),'RECOVERY_REQUIRED');
  assert.equal(rollbackStatus({filesRestored:false,receiverReattested:false}),'RECOVERY_REQUIRED');
  assert.equal(rollbackStatus({filesRestored:true,receiverReattested:true}),'ROLLED_BACK');
+});
+
+test('#5551 source-pin handoff recognizes exact changed Writer closure without executable overwrite',t=>{
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'writer-source-pin-'));
+ t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+ const git=args=>execFileSync('git',args,{cwd:dir,windowsHide:true});
+ const files=Object.fromEntries(nextRuntimeFiles.map(rel=>[rel,'a'.repeat(64)]));
+ const approvedFiles={...files,'tools/bootstrap-maintenance.mjs':'b'.repeat(64),'tools/handoff-maintenance.mjs':'c'.repeat(64)};
+ const closure=independentWriterExecutionFiles;
+ git(['init','-q']);git(['config','user.name','Fixture']);git(['config','user.email','fixture@localhost']);
+ for(const rel of closure){
+  const filename=path.join(dir,rel);fs.mkdirSync(path.dirname(filename),{recursive:true});
+  fs.writeFileSync(filename,'old '+rel+'\n');git(['add','--',rel]);
+ }
+ git(['commit','-qm','base']);
+ const base=git(['rev-parse','HEAD']).toString().trim();
+ const changed=closure[0],blob=(commit,rel)=>git(['rev-parse',commit+':'+rel]).toString().trim();
+ fs.writeFileSync(path.join(dir,changed),'new body\n');git(['add','--',changed]);git(['commit','-qm','adapter']);
+ const target=git(['rev-parse','HEAD']).toString().trim();
+ const before={schema:'ZGMINI_PC_MAINTENANCE_INSTALL_V1',sourceSha:base,files};
+ const diff={path:changed,beforeBlobSha:blob(base,changed),afterBlobSha:blob(target,changed)};
+ const approval={schema:'ZGMINI_MAINTENANCE_HANDOFF_V2',transition:'SEVEN_TO_SEVEN',approved:true,
+  scope:'COOPERATIVE_OR_STOPPED_RECEIVER_IN_PLACE',installedSha:base,targetSha:target,files:approvedFiles,
+  writerExecutionSourceChanges:[diff]};
+ const context={before,approval,target,runGit:git};
+ assert.equal(approvedWriterSourceOnlyHandoff(before,approval,target,git),true);
+ assert.deepEqual(handoffFilePlan('SEVEN_TO_SEVEN',files,approvedFiles,context),
+  {installed:nextRuntimeFiles,writes:[],rollbackAdded:[]});
+ for(const bad of [
+  {...approval,approved:false},{...approval,writerExecutionSourceChanges:[]},
+  {...approval,writerExecutionSourceChanges:[diff,diff]},
+  {...approval,writerExecutionSourceChanges:[{...diff,path:'README.md'}]},
+  {...approval,writerExecutionSourceChanges:[{...diff,afterBlobSha:'f'.repeat(40)}]},
+  {...approval,writerExecutionSourceChanges:[{...diff,beforeBlobSha:'f'.repeat(40)}]},
+  {...approval,installedSha:'f'.repeat(40)},{...approval,ciControllerBPolicy:null},
+  {...approval,scope:'ANY'},
+ ]){
+  assert.equal(approvedWriterSourceOnlyHandoff(before,bad,target,git),false);
+  assert.throws(()=>handoffFilePlan('SEVEN_TO_SEVEN',files,approvedFiles,{...context,approval:bad}),
+   /HANDOFF_NO_RUNTIME_CHANGE/);
+ }
+ // Extra closure change must not be hidden behind a partial declaration.
+ const another=closure[1];
+ fs.writeFileSync(path.join(dir,another),'other\n');git(['add','--',another]);git(['commit','-qm','other adapter']);
+ const extra=git(['rev-parse','HEAD']).toString().trim();
+ assert.equal(approvedWriterSourceOnlyHandoff(before,{...approval,targetSha:extra},extra,git),false);
+ // An unrelated commit does not create a Writer runtime change.
+ fs.writeFileSync(path.join(dir,'README.md'),'docs\n');git(['add','--','README.md']);git(['commit','-qm','docs']);
+ const docs=git(['rev-parse','HEAD']).toString().trim();
+ assert.equal(approvedWriterSourceOnlyHandoff({...before,sourceSha:extra},
+  {...approval,installedSha:extra,targetSha:docs},docs,git),false);
+ // No repository I/O on legacy ordinary byte-different path.
+ const ordinary={...approvedFiles,'tools/update.mjs':'d'.repeat(64)};
+ assert.deepEqual(handoffFilePlan('SEVEN_TO_SEVEN',files,ordinary,
+  {...context,runGit:()=>{throw Error('unexpected Git');}}).writes,['tools/update.mjs']);
 });

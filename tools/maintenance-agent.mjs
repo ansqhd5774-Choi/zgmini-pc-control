@@ -18,7 +18,8 @@ import {parseExecutionSourceReference,validateMaintenanceRequest,validateUpdateR
   S6_ONCE_ISSUE_TITLE,S6_ONCE_OPERATION,
   validateS6OnceIssueEnvelope,validateS6OnceBManifest,
   WATCHDOG_REFRESH_ISSUE_TITLE,validateWatchdogRefreshRequest,
-  INDEPENDENT_WRITER_OPERATION,INDEPENDENT_WRITER_ISSUE_TITLE,validateIndependentWriterIssueEnvelope} from "./maintenance-contract.mjs";
+  INDEPENDENT_WRITER_OPERATION,INDEPENDENT_WRITER_ISSUE_TITLE,validateIndependentWriterIssueEnvelope,
+  independentWriterExecutionFiles} from "./maintenance-contract.mjs";
 import {acquireMaintenanceLock} from "./maintenance-lock.mjs";
 
 const CONTROL_REPOSITORY="ansqhd5774-Choi/zgmini-pc-control";
@@ -462,22 +463,8 @@ export async function createWatchdogRefreshSourceCheckout(prepared,{
  return verifyWatchdogRefreshCheckout(prepared,checkout);
 }
 
-// Fixed source closure for the independent Writer adapter. These are not
-// new installed maintenance files. The existing seven-file handoff stays
-// unchanged; the installed Receiver's source pin authenticates the entire
-// isolated executable closure before it is imported.
-export const independentWriterExecutionFiles=Object.freeze([
- 'writer-b/independent-receiver-entry.mjs','writer-b/contract.mjs',
- 'writer-b/single-pc-owner-once.mjs','writer-b/windows-adapter.mjs',
- 'writer-b/preparation-task-evidence.mjs','controller/task-vbs-chain.mjs',
- 'writer-b/installer.mjs','writer-b/git-environment.mjs','writer-b/insert-only-patch.mjs',
- 'writer-b/import-availability.mjs','writer-b/preflight.mjs','writer-b/git-stage.mjs',
- 'writer-b/provenance.mjs','writer-b/unrelated-snapshot.mjs','writer-b/windows-guards.mjs',
- 'writer-b/core-idle-window.mjs','controller/preimage-manifest-contract.mjs',
- 'controller/fixed-readonly-bytes.mjs','controller/pc-source-readonly.mjs',
- 'r17-writer-b/r17-b-xml.mjs','r17-writer-b/r17-b-claim.mjs',
- 'r17-writer-b/r17-b-windows-probe.js',
-]);
+// Preserve the existing public export; handoff and execution share one fixed list.
+export {independentWriterExecutionFiles} from './maintenance-contract.mjs';
 const independentWriterMaintenanceFiles=Object.freeze([
  'tools/maintenance-contract.mjs','tools/maintenance-apply.mjs','tools/maintenance-agent.mjs',
  'tools/maintenance-lock.mjs','tools/update.mjs','tools/maintenance-ancestry.vbs',
