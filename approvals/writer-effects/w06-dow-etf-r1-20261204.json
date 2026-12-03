@@ -1,0 +1,68 @@
+{
+  "schema": "ZGMINI_WRITER_B_PREPARATION_EFFECT_V1",
+  "status": "PREPARATION_ONLY",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "sourceBranch": "main",
+  "candidateSourceSha": "67434c62b48a8a2acccf135b3508489c713109ad",
+  "preimageIssueNumber": 5644,
+  "preimageRequestId": "pc-w06-dow-etf-r1-preimage-20261204-01",
+  "preimageManifestPath": "approvals/writer-preimage/w06-dow-etf-r1-20261204.json",
+  "preimageManifestSha256": "b5a0d69fe9c5824a049b5fedf14d753143c0ce46c112dcd5b9d5850fd58f1fb0",
+  "preimageExecutionSha": "f26d3c07ee4db79270659e4b048592904bbf6537",
+  "files": [
+    {
+      "path": "lib/etf-market-fear-greed-r2.mjs",
+      "change": "M",
+      "afterSha256": "2a5d5a129c4bf42182fad38da266dbcf6210a068b4d41b6e3503e6a16152ab09"
+    },
+    {
+      "path": "scripts/pc-writer/etf-market-fear-greed-stored-r2.mjs",
+      "change": "M",
+      "afterSha256": "1c16989e38a1549f93042b14155922ca952dec13605b30c2968d96beefb66660"
+    },
+    {
+      "path": "scripts/pc-writer/etf-market-fear-greed-cycle-r2.mjs",
+      "change": "M",
+      "afterSha256": "89f0ffe45f9098557305223f024f1d09f2388badc0386ba04266190c06b583c1"
+    },
+    {
+      "path": "scripts/pc-writer/us-breadth-paid-r2-cycle.mjs",
+      "change": "M",
+      "afterSha256": "d68cda3294108d5accf13d83a913edd6b623062229da14e58a2fb6b02214b95c"
+    },
+    {
+      "path": "worker/nasdaq-fg-public-r1.mjs",
+      "change": "M",
+      "afterSha256": "f976c7c7df0246f31540491c801ed7d76692b097262b57476449c37b8727254a"
+    },
+    {
+      "path": "scripts/pc-writer/local-cycle.mjs",
+      "change": "M",
+      "afterSha256": null,
+      "candidateSha256": "0b75b34d2fb8c9dfd4605ab99a42aa3edd7f4ddd9f912f43f8dda9a43e12b42d",
+      "insertions": [
+        {
+          "anchor": " // Paid sector/theme inputs share one stored archive; no extra Task or publisher.",
+          "position": "before",
+          "text": " let dowOutcome={nonBlocking:true,status:lane!=='core'?'SKIPPED_KOREA_LANE':\n  process.argv.includes('--publish')?'DOW_ETF_OUTCOME_UNVERIFIED':'SKIPPED_READONLY_LANE'};\n"
+        },
+        {
+          "anchor": "   const runPaidUsR2WithOutcome=runPaidUsR2StoredCycle;",
+          "position": "before",
+          "text": "   const runPaidUsR2WithDowOutcome=runPaidUsR2StoredCycle;\n   {\n    const runPaidUsR2StoredCycle=(root,options)=>runPaidUsR2WithDowOutcome(root,{...options,onDowOutcome:outcome=>{dowOutcome=outcome;}});\n"
+        },
+        {
+          "anchor": "    await runPaidUsR2StoredCycle(base,{publish:true})));",
+          "position": "after",
+          "text": "   }\n"
+        },
+        {
+          "anchor": " save(path.join(base,'local-cycle-last-run.json'),report);console.log(JSON.stringify(report));",
+          "position": "before",
+          "text": " report.dow=dowOutcome;\n"
+        }
+      ]
+    }
+  ],
+  "protectedPaths": []
+}
