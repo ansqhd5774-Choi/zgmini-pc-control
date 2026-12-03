@@ -139,7 +139,7 @@ export function classifyCnnD1ReadFailure(error){
  const safeError=CNN_D1_SAFE_ERRORS.has(code)?code:null;
  return {failurePhase,...(safeError?{safeError}:{})};
 }
-async function readD1(dataRoot,fileSystem,day,{pointOnly=false}={}){
+async function readD1(dataRoot,fileSystem,day,{pointOnly=false,marketOnly=false}={}){
  let phase='CONFIG_READ';
  try{
  const cfg=readFixedReadonlyBytes(path.join(dataRoot,'pc-writer','config.json'),
@@ -175,6 +175,17 @@ async function readD1(dataRoot,fileSystem,day,{pointOnly=false}={}){
  phase='CLIENT_INIT';
  const remote=client(c,()=>credential(root)),result={};
  phase='D1_SELECT';
+ // Fixed public market current/day only; same authenticated client.
+ // No caller-controlled SQL, DB, URL or table selection.
+ if(marketOnly){
+  const sql='SELECT body,stored_at FROM market_public_snapshots_v1 WHERE snapshot_key=? LIMIT 2';
+  for(const [kind,key] of [['current','current'],['day',day]]){
+   const rows=(await remote.query(c.core,sql,[key])).results;
+   if(!Array.isArray(rows)||rows.length>1)throw Error('MARKET_D1_READ_SHAPE');
+   result[kind]=rows[0]??null;
+  }
+  return result;
+ }
  for(const [kind,feed] of pointOnly?[FEEDS[0],['current','fear-greed']]:FEEDS){
   const rows=(await remote.query(c.core,SQL,[feed,kind==='current'?'current':day])).results;
   if(!Array.isArray(rows)||rows.length>1)throw Error('CNN_D1_READ_SHAPE');
@@ -187,6 +198,14 @@ async function readD1(dataRoot,fileSystem,day,{pointOnly=false}={}){
   if(CNN_D1_SAFE_ERRORS.has(error?.message))failure.cnnSafeCode=error.message;
   throw failure;
  }
+}
+// Fixed market snapshot access reuses the existing Writer authentication path.
+export async function readPublicMarketRows(dataRoot,day,{fileSystem=fs}={}){
+ if(typeof day!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(day)||
+  !Number.isFinite(Date.parse(day+'T00:00:00Z'))||
+  new Date(day+'T00:00:00Z').toISOString().slice(0,10)!==day)
+  throw Error('MARKET_DAY_INVALID');
+ return readD1(dataRoot,fileSystem,day,{marketOnly:true});
 }
 async function readApi(period,fetcher=fetch){
  const response=await fetcher(URLS[period],{method:'GET',redirect:'error',

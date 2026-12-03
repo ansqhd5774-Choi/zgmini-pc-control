@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import {createHash} from 'node:crypto';
 import {DatabaseSync} from 'node:sqlite';
+import {inspectW01PublicReadback} from '../controller/writer-publication-evidence-readonly.mjs';
 import {inspectFearGreedArchive} from '../controller/fear-greed-archive-readonly.mjs';
 import {
  compareCnnPublicReadback,inspectCnnPublicReadback,CNN_PUBLIC_OPERATION,
@@ -270,4 +271,99 @@ test('UI reference archived point joins both stores and public periods even afte
  assert.equal(missing.stages.localArchive,null);assert.equal(privateReads,0);
  for(const invalid of [{...ref,score:'1'},{...ref,path:'x'},{...ref,observedAt:'2026-11-24'},null])
   assert.equal(validCnnReferencePoint(invalid),false);
+});
+
+// W01 uses this existing fixed public readback CI suite.
+function w01Fixture(){
+ const date='2026-12-03',storedAt=Date.parse(date+'T10:00:00Z');
+ const ids=['1','2','3','4','5','6','7','8','9','10','11','12','13','14','16','18','19','21','22','23','24','25','26','28','29','31','corePce','coreCpi','cpi','inflationExpectations'];
+ const body={status:'SUCCESS',asOfDate:date,domains:[{
+  id:'inflation',status:'READY',methodologyVersion:'CM_INFLATION_30_V2',
+  asOfDate:date,score:50,indicators:ids.map(id=>({id,status:'READY',score:50,private:'NEVER_RETURN'})),
+  trend:[{label:'2026-12-02',value:null},{label:date,value:50}],
+  scoreComparisons:{week:null,month:null,threeMonth:null,sixMonth:null,year:null}
+ }]};
+ const row={body:JSON.stringify(body),stored_at:storedAt};
+ const hash=createHash('sha256').update(row.body).digest('hex');
+ const local={current:row,day:row,resultHash:hash,writer:{
+  source:'a'.repeat(40),at:date+'T09:59:00Z',mode:'PUBLISH',
+  market:{status:'VERIFIED',storedAt},inflation30:{status:'READY',
+   selectedMethodology:'CM_INFLATION_30_V2',selectedAsOfDate:date,missingFactors:[]},
+  private:'NEVER_RETURN'},ledger:{status:'VERIFIED',storedAt,bodyHash:hash}};
+ return {body,row,local,date};
+}
+test('W01 public anchor verifies local/current/day/Writer/D1 without returning private fields',async()=>{
+ const f=w01Fixture();
+ const r=await inspectW01PublicReadback(path.resolve('fixture'),{
+  fetchFixed:async()=>f.body,localRead:async(root,day)=>{assert.equal(day,f.date);return f.local;},
+  queryFixed:async(root,day)=>{assert.equal(day,f.date);return {current:f.row,day:f.row};}
+ });
+ assert.equal(r.status,'PASS');assert.ok(Object.values(r.stages).every(Boolean));
+ assert.equal(r.publicPoint.score,50);assert.equal(r.publicPoint.factorCount,30);
+ assert.equal(r.publicPoint.trendLast.label,f.date);
+ assert.equal(JSON.stringify(r).includes('NEVER_RETURN'),false);
+ for(const key of ['factorScores','trend','bodyHash','writer','reasons','source'])
+  assert.equal(Object.hasOwn(r.publicPoint,key),false);
+ assert.equal(r.operationalWrites+r.providerCalls+r.d1Writes,0);
+});
+test('W01 unpublished V2, invalid date or duplicate ID never returns private local values',async()=>{
+ for(const alter of [
+  b=>{b.domains[0].methodologyVersion='CM_INFLATION_30_V1';},
+  b=>{b.domains[0].asOfDate='2026-02-30';},
+  b=>{b.domains[0].indicators[1].id=b.domains[0].indicators[0].id;},
+  b=>{b.domains[0].trend.at(-1).value=49;}
+ ]){
+  const f=w01Fixture();alter(f.body);let reads=0;
+  const r=await inspectW01PublicReadback(path.resolve('fixture'),{
+   fetchFixed:async()=>f.body,localRead:async()=>{reads++;return f.local;},
+   queryFixed:async()=>{reads++;return {current:f.row,day:f.row};}
+  });
+  assert.equal(r.status,'STATE_UNKNOWN');assert.equal(r.publicPoint,null);assert.equal(reads,1);
+  assert.equal(r.localV2StoredVerified,true);assert.equal(r.localV2CalculationLinked,true);
+  assert.equal(JSON.stringify(r).includes(f.date),false);
+ }
+});
+test('W01 local proof is independent of remote failure and differing factor scores cannot match',async()=>{
+ const f=w01Fixture();f.local.writer.market={status:'LOCAL_STORED'};
+ const r=await inspectW01PublicReadback(path.resolve('fixture'),{
+  fetchFixed:async()=>f.body,localRead:async()=>f.local,queryFixed:async()=>{throw Error('NEVER_RETURN');}
+ });
+ assert.equal(r.status,'STATE_UNKNOWN');assert.equal(r.stages.writerLinked,false);
+ assert.equal(r.localV2StoredVerified,true);assert.equal(r.localV2CalculationLinked,false);
+ assert.equal(r.stages.d1Current,false);assert.equal(JSON.stringify(r).includes('NEVER_RETURN'),false);
+ const changed=structuredClone(f.body);changed.domains[0].indicators[0].score=49;
+ const q=await inspectW01PublicReadback(path.resolve('fixture'),{
+  fetchFixed:async()=>f.body,localRead:async()=>f.local,
+  queryFixed:async()=>({current:{...f.row,body:JSON.stringify(changed)},day:f.row})
+ });
+ assert.equal(q.stages.d1Current,false);assert.equal(q.stages.d1Day,true);
+});
+
+test('W01 fixed native SQLite reader checks current and real storage-day even without public V2',async()=>{
+ const d=fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(),'w01-public-proof-')));
+ const fixture=w01Fixture(),home=path.join(d,'pc-writer'),folder=path.join(home,'storage');
+ let db;
+ try{
+  fs.mkdirSync(folder,{recursive:true});
+  db=new DatabaseSync(path.join(folder,'core.sqlite'));
+  db.exec('CREATE TABLE market_public_snapshots_v1(snapshot_key TEXT PRIMARY KEY,body TEXT NOT NULL,stored_at INTEGER NOT NULL)');
+  const put=db.prepare('INSERT INTO market_public_snapshots_v1 VALUES(?,?,?)');
+  for(const key of ['current',fixture.date])put.run(key,fixture.row.body,fixture.row.stored_at);
+  db.close();db=null;
+  fs.writeFileSync(path.join(home,'local-market-result.json'),fixture.row.body);
+  fs.writeFileSync(path.join(home,'local-writer-last-run.json'),JSON.stringify(fixture.local.writer));
+  fs.writeFileSync(path.join(home,'local-market-ledger.json'),JSON.stringify(fixture.local.ledger));
+  const unpublished=await inspectW01PublicReadback(d,{
+   fetchFixed:async()=>null,queryFixed:async()=>{throw Error('UNEXPECTED_REMOTE');}
+  });
+  assert.equal(unpublished.publicPoint,null);
+  assert.equal(unpublished.localV2StoredVerified,true);
+  assert.equal(unpublished.localV2CalculationLinked,true);
+  assert.equal(JSON.stringify(unpublished).includes(fixture.date),false);
+  const published=await inspectW01PublicReadback(d,{
+   fetchFixed:async()=>fixture.body,queryFixed:async()=>({current:fixture.row,day:fixture.row})
+  });
+  assert.equal(published.status,'PASS');
+  assert.equal(published.publicPoint.score,50);
+ }finally{db?.close();fs.rmSync(d,{recursive:true,force:true});}
 });
