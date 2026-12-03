@@ -4,7 +4,7 @@ import {sha256,authorizeWriterBIssue,validateWriterBManifest,
   isScopedWriterPath,REQUEST_SCHEMA,APPROVAL_SCHEMA,OPERATION,SCOPE,
   CONTROL_REPO,SOURCE_REPO,ISSUE_TITLE,ISSUE_LABEL,
   approvedCoreDrainWindowMs,EXTENDED_DRAIN_LABEL,DRAIN_1200_LABEL,
-  bindWriterBPreimage,validateWriterBPreparedEffect,validateWriterBPreparationEffect,assertAuthenticatedWriterBIssue,
+  bindWriterBPreimage,assertWriterBPreimageBase,validateWriterBPreimageReceipt,validateWriterBPreparedEffect,validateWriterBPreparationEffect,assertAuthenticatedWriterBIssue,
   readIndependentWriterRequest,authorizeIndependentScopedWriter,INDEPENDENT_WRITER_REQUEST_SCHEMA} from './contract.mjs';
 
 const H=value=>sha256(Buffer.from(value));
@@ -245,6 +245,41 @@ for(const [name,edit,code] of [
  const x=scopedPreparation();edit(x);
  assert.throws(()=>bindWriterBPreimage(x),{code:'WRITER_B_PREIMAGE_'+code+'_STOP'});
 });
+
+test('Base-only observation cannot replace authoritative file binding',()=>{
+ const x=scopedPreparation();
+ const {result}=validateWriterBPreimageReceipt(x);
+ const {beforeSha256,...early}=x.observed;
+ assert.equal(assertWriterBPreimageBase(result,early),undefined);
+ assert.throws(()=>bindWriterBPreimage({...x,observed:early}),
+  {code:'WRITER_B_PREIMAGE_BASE_STOP'});
+ assert.deepEqual(bindWriterBPreimage(x).files,x.m.files);
+});
+for(const [name,mutate] of [
+ ['source root',(_r,o)=>o.sourceRoot='wrong'],
+ ['original root',r=>r.sourceRoot='wrong'],
+ ['original absolute root',r=>r.sourceRootAbsolute='wrong'],
+ ['head',(_r,o)=>o.head=B],
+ ['config source',(_r,o)=>o.configSource=B],
+ ['original head identity',r=>r.sourceHead=B],
+ ['config digest',(_r,o)=>o.originalConfigSha256=H('changed')],
+ ['config status',r=>r.r6Config.status='UNKNOWN'],
+ ['invalid config digest',r=>r.r6Config.configSha256='wrong'],
+])test('early and authoritative Base guards reject '+name,()=>{
+ const x=scopedPreparation();
+ const {result}=validateWriterBPreimageReceipt(x);
+ mutate(result,x.observed);
+ assert.throws(()=>assertWriterBPreimageBase(result,x.observed),
+  {code:'WRITER_B_PREIMAGE_BASE_STOP'});
+ assert.throws(()=>bindWriterBPreimage(x),{code:'WRITER_B_PREIMAGE_BASE_STOP'});
+});
+test('fresh full binding catches a Base change after early success',()=>{
+ const x=scopedPreparation();
+ assertWriterBPreimageBase(validateWriterBPreimageReceipt(x).result,x.observed);
+ x.observed.head=B;
+ assert.throws(()=>bindWriterBPreimage(x),{code:'WRITER_B_PREIMAGE_BASE_STOP'});
+});
+
 test('prepared manifest rejects unrelated effect or replaced original hash',()=>{
  const x=scopedPreparation(),bound=bindWriterBPreimage(x);
  const changed=structuredClone(x.m);changed.files[0].beforeSha256=H('unapproved');
