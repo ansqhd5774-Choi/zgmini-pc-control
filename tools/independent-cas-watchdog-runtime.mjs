@@ -474,8 +474,15 @@ export function projectCurrentDataAlerts(dataRoot){
 }
 function publishIndependentDiagnostic(issue,receipt,root,run){
  const projected=projectIndependentDiagnostic(issue,receipt,root);
- if(!projected)return false;
- const body='<!-- zgmini-independent-diagnostic-v1:'+issue.number+' -->\nIndependent A fixed diagnostic (saved result; no replay)\n\n'+JSON.stringify(projected);
+ // Current alert evidence is independent of the historical Engine result.
+ // The existing host manifest must identify the fixed operating data root.
+ const host=diagnosticJson(root,['HOST.json'],1024*1024);
+ const expectedDataRoot='E:/ZGmini/data';
+ const dataRoot=typeof host?.dataRoot==='string'&&host.dataRoot.replaceAll('\\','/').toLowerCase()===expectedDataRoot.toLowerCase()?expectedDataRoot:null;
+ const currentAlerts=issue.number===5546&&dataRoot?projectCurrentDataAlerts(dataRoot):null;
+ if(!projected&&!currentAlerts)return false;
+ const payload={historical:projected,currentAlerts};
+ const body='<!-- zgmini-independent-diagnostic-v1:'+issue.number+' -->\nIndependent A fixed diagnostic (saved result; no replay)\n\n'+JSON.stringify(payload);
  if(body.length>12000)return false;
  try{
   const pages=ghJson(['--paginate','--slurp','repos/'+REPO+'/issues/'+issue.number+'/comments?per_page=100'],run);
