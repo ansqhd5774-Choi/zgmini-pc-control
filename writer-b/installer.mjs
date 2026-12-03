@@ -178,6 +178,8 @@ export async function performWriterBInstall(auth,io){
  let before=null,prepared=null,result=null;
  let preclaimReleaseUnverified=false;
  try{
+  if(typeof io.readCandidateBeforeLock==='function')
+   verifyWriterBCandidate(manifest,await io.readCandidateBeforeLock(manifest));
   // The Windows adapter offers a read-only, lock-free natural-idle observer.
   // Legacy adapters retain their original preclaim contract. Reserved drain
   // approvals do not wait for natural idle and retain the original sequence.

@@ -217,7 +217,7 @@ export function validateWriterBPreparationEffect(effect,{request,issueNumber,sco
 // authenticate an Issue, read a ledger path, or issue an installation grant.
 // The caller must obtain request/effect from authenticated immutable sources
 // and ledger/observed from the existing protected local execution environment.
-export function bindWriterBPreimage({request,ledger,effect,observed}={}){
+export function validateWriterBPreimageReceipt({request,ledger,effect}={}){
  const report=ledger?.report,result=report?.result,scope=result?.scopedPreimage;
  need(exact(request,['schema','requestId','chatId','operation','sourceRepository',
   'sourceBranch','sourceSha','preimageManifestPath','preimageManifestSha256'])&&
@@ -252,6 +252,16 @@ export function bindWriterBPreimage({request,ledger,effect,observed}={}){
    !seen.has(f.path.toLowerCase()),'WRITER_B_PREIMAGE_FILESET_STOP');
   seen.add(f.path.toLowerCase());previous.set(f.path,f);
  }
+ for(const f of effect.files){
+  need(exact(f,['path','change','afterSha256'])&&isScopedWriterPath(f.path)&&
+   ['M','A'].includes(f.change)&&SHA64.test(f.afterSha256)&&previous.get(f.path)?.expectedEffect===f.change,
+   'WRITER_B_PREIMAGE_FILESET_STOP');
+ }
+ return {result,previous};
+}
+export function bindWriterBPreimage({request,ledger,effect,observed}={}){
+ const {result,previous}=validateWriterBPreimageReceipt({request,ledger,effect});
+ const seen=new Set();
  need(object(observed)&&object(observed.beforeSha256)&&
   Object.keys(observed.beforeSha256).length===effect.files.length&&
   result.sourceRoot==='projects/zgmini-earnings-history-pc-release'&&
