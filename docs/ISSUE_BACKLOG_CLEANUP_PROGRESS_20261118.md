@@ -1075,3 +1075,11 @@ Issue 정정 댓글: https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues
 - #5563 actual maintenance JSON 9957b6837386e67b4afd2d341813d96adfec07b8 / TXT 9d61213000c8a2563d9ceed2248432323a62029d match SUCCEEDED and target/actual SHA 4b96d79b30e56e3f8afad146bf28ed1243f1fcd8, protected state and workflow true; closed. #5567 summary PASS only; #5571 owner cleanup improvement independent.
 - #5450 source fix #5461 remains merged, 14 sampled PC Failure Intake events all SKIPPED in latest 100 workflow_run sample, no eligible follow-up observed. No new failure injection, replay or global gate. #5545/#5506/#5504 independent PASS redacted; #5546 BLOCKED redacted. #5559 owns authorized detail recovery for #5545/#5546; no duplicate execution. #5589 owner Main/CI done, #5598 operating handoff pending at observation. #5599 closed with CI 3/3; merge disposition not verified. Preserve active owners.
 - Next: review newly actionable issues/PRs, not repeat unchanged diagnostics. No operational writes during this ledger update.
+
+
+### 2026-12-04 KST — lifecycle completion delta
+- Direct cumulative: 19 issue closures, 6 PR merges, 1 superseded PR closure (26 total). Since previous ledger: PC #5563; web #1871/#1868/#1870/#1876; PC #5523 closed; #1844/#1872/#1873 merged; #1867 closed superseded. Earlier counts retained; owner-completed work excluded.
+- #1873 exact head 6d9d0228 CI 4/4, squash d338d8d3; production observation Run 47131408015 predates merge, 2 lines/0 extrema at both viewports. #1867 comment 7382263897. #1877 owner closed; exact deployment ID remains unverified.
+- #1876 original regression failed literal margin; existing fix e5995374 CI 3/3, exact test PASS Job 144374750795, comment 7383720672. #5523 JSON/TXT readback PASS, comment 7384914694, no writes/replay.
+- #5571 candidate stale relative to #5613 observed execution 164262a; support comment 7384821913, no install. #5450 four natural successful Board runs, Selector skipped, comment 7385011163; nonblocking.
+- #5504/#5506/#5545 PASS redacted; #5546 BLOCKED redacted. Detailed outcomes remain unverified; existing #5559 recovery scope, no replay. #5610/#5613/#5567/#5515 summary only, no full inventory claim. Active owners retained.
