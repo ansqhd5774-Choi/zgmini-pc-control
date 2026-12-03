@@ -113,7 +113,10 @@ export function inspectWriterInstallPreimage(dataRoot,{coreTaskXml,
  }catch{return result;}
  result.r6Config=readR6OptInStatus(data,{fileSystem});
  let trace;
- try{trace=inspectSource({dataRoot:data,coreTaskXml});}
+ // The approved scoped response uses identity, launcher, Git dirty and
+ // checkpoint fields, not the full-source module inventories. Keep legacy
+ // fixed-22 and ordinary full diagnostics unchanged.
+ try{trace=inspectSource({dataRoot:data,coreTaskXml,...(scope?{includeInventory:false}:{})});}
  catch{return {...result,code:'WRITER_PREIMAGE_TASK_TRACE_UNAVAILABLE'};}
  result.taskLaunchers=(trace?.tracedLaunchers??[])
   .filter(x=>typeof x?.path==='string'&&/^[a-z0-9._\/-]{1,180}$/i.test(x.path)&&
