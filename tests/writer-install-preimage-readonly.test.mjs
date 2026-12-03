@@ -148,3 +148,24 @@ test('manifest-scoped A only reads selected approved paths, legacy output stays 
   assert.equal(blocked.code,'WRITER_PREIMAGE_SCOPE_UNAPPROVED');
  }finally{f.finish();}
 });
+
+test('approved scoped preimage selects identity-only trace without changing legacy contract',()=>{
+ const f=fixture();try{
+  const calls=[];
+  const inspectSource=args=>{calls.push(args);return f.trace();};
+  const scope={scope:'APPROVED_MANIFEST',sourceRoot:'projects/zgmini-earnings-history-pc-release',
+   manifestPath:'approvals/writer-preimage/fixture-r1.json',manifestSha256:'a'.repeat(64),
+   files:[{path:'scripts/pc-writer/run-local.mjs',change:'M'}]};
+  const legacy=inspectWriterInstallPreimage(f.data,{strictPlatform:false,inspectSource});
+  const scoped=inspectWriterInstallPreimage(f.data,{strictPlatform:false,inspectSource,approvedPreimageScope:scope});
+  assert.equal(calls[0].includeInventory,undefined);
+  assert.equal(calls[1].includeInventory,false);
+  for(const key of ['sourceRoot','sourceHead','sourceRootAbsolute','approvedConfigSource','checkpointSource',
+   'sourceIdentityConsistent','coreTaskSourceLinked','taskLaunchers','r6Config'])
+   assert.deepEqual(scoped[key],legacy[key],key);
+  assert.equal(legacy.code,'WRITER_FIXED_PREIMAGE_READONLY');
+  assert.equal(scoped.code,'WRITER_APPROVED_PREIMAGE_READONLY');
+  assert.equal(scoped.scopedPreimage.files.length,1);
+  assert.equal(scoped.operationalWrites,0);
+ }finally{f.finish();}
+});

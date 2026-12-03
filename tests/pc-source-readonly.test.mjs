@@ -303,3 +303,41 @@ for(const extension of ['ps1','js']){
    'var next = "node projects/pilot/scripts/pc-writer/local-cycle.mjs";');
  });
 }
+
+for(const historical of [false,true])test('scoped trace skips unused inventory but preserves '+(historical?'historical':'direct')+' identity and Git evidence',t=>{
+ const f=fixture(t),p='projects/zgmini-earnings-history-pc-release',sha='c'.repeat(40);
+ f.put('start.cmd',historical?'rem no direct source':'node '+p+'/scripts/pc-writer/local-cycle.mjs');
+ fs.mkdirSync(path.join(f.root,p,'.git'),{recursive:true});
+ f.put(p+'/scripts/pc-writer/local-cycle.mjs','export {}');
+ f.put(p+'/scripts/pc-writer/run-local.mjs','export {}');
+ const unrelated=f.put(p+'/scripts/pc-writer/unrelated.mjs','export const unrelated=1');
+ f.put(p+'/lib/market-score/credit-r2.mjs','export const credit=1');
+ for(let i=0;i<20;i++)f.put(p+'/lib/unrelated-'+i+'.mjs','export const x='+i);
+ f.put('data/pc-writer/config.json',JSON.stringify({source:sha}));
+ f.put('data/pc-writer/local-writer-last-run.json',JSON.stringify({source:sha,status:'VERIFIED'}));
+ const observe=includeInventory=>{
+  const reads=[],calls=[];
+  const result=inspectPcSource({dataRoot:f.dataRoot,coreTaskXml:f.task,includeInventory,
+   read:file=>{reads.push(path.resolve(file).toLowerCase());return fs.readFileSync(file);},
+   git:(_cwd,args)=>{calls.push(args);return args[0]==='rev-parse'?sha:' M scripts/pc-writer/run-local.mjs\n';}});
+  return {result,reads,calls};
+ };
+ const full=observe(undefined),scoped=observe(false);
+ const strip=({writerSourceInventory,moduleSourceInventory,creditR2Module,requiredFiles,historicalCheckoutCandidate,...identity})=>({
+  ...identity,...(historicalCheckoutCandidate?{historicalCheckoutCandidate:strip(historicalCheckoutCandidate)}:{})});
+ assert.deepEqual(strip(scoped.result),strip(full.result));
+ assert.deepEqual(scoped.calls,full.calls);
+ assert.equal(scoped.result.sourceResolved,!historical);
+ const fullCandidate=historical?full.result.historicalCheckoutCandidate:full.result;
+ const scopedCandidate=historical?scoped.result.historicalCheckoutCandidate:scoped.result;
+ assert.ok(fullCandidate.writerSourceInventory);
+ assert.ok(fullCandidate.moduleSourceInventory);
+ assert.equal(scopedCandidate.writerSourceInventory,undefined);
+ assert.equal(scopedCandidate.moduleSourceInventory,undefined);
+ assert.equal(scopedCandidate.creditR2Module,undefined);
+ assert.deepEqual(scopedCandidate.requiredFiles,[]);
+ assert.ok(full.reads.includes(fs.realpathSync.native(unrelated).toLowerCase()));
+ assert.ok(!scoped.reads.includes(fs.realpathSync.native(unrelated).toLowerCase()));
+ assert.ok(scoped.reads.length<full.reads.length);
+ t.diagnostic('source reads: full='+full.reads.length+' scoped='+scoped.reads.length);
+});
