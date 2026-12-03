@@ -4754,3 +4754,21 @@ test('pre-switch readiness rejects unavailable evidence and sanitizes unknown ex
  assert.deepEqual(r,{status:'UNVERIFIED',code:'PRE_SWITCH_WRITER_CHAIN_DISCONTINUITY',executionAuthorized:false});
  assert.equal(project5667PreSwitchReadiness({observe:()=>{throw Error('private detail');}}).code,'PRE_SWITCH_EVIDENCE_UNVERIFIED');
 });
+
+
+import {inspect5667BootstrapPreimage} from '../tools/pc-process-inventory-readonly.mjs';
+test('recovery bootstrap projection binds installed four files and original dead lease',()=>{
+ const sha=b=>createHash('sha256').update(b).digest('hex'),watch=Buffer.from('watch'),module=Buffer.from('module'),verifier=Buffer.from('verifier');
+ const nonce='12345678-1234-4234-8234-123456789abc',id='pc-update-18830000-5665-4cf1-9a31-202612040001';
+ const files={'runner-watchdog.mjs':watch,'independent-recovery-lane.mjs':module,'public-controller-tree-readonly.mjs':verifier,
+  'INSTALL.json':Buffer.from(JSON.stringify({sha256:sha(watch),recoveryLane:{sha256:sha(module),runtimeVerifierSha256:sha(verifier),cooperativeRotation:true,sourceSha:'a'.repeat(40)}})),
+  'owner.json':Buffer.from(JSON.stringify({pid:123,nonce,at:'2026-12-03T20:10:00Z'})),
+  'RECOVERY_REQUIRED.json':Buffer.from(JSON.stringify({requestOwnerPid:123,nonce,at:'2026-12-03T20:12:00Z'})),
+  [id+'.json']:Buffer.from(JSON.stringify({requestId:id,issueNumber:5667,status:'RECOVERY_REQUIRED',phase:'RECOVERY_REQUIRED',firstFail:'DRAINED',code:'PROTECTED_STATE_DRIFT',updatedAt:'2026-12-03T20:12:00Z'}))};
+ const run=({alive=false,drift=false}={})=>{let n=0;return inspect5667BootstrapPreimage({ownerAliveProbe:()=>alive,
+  readBytes:p=>({ok:true,bytes:drift&&++n>7?Buffer.from('changed'):files[p.split(/[\\/]/).at(-1)]})});};
+ const r=run();assert.equal(r.status,'OBSERVED');assert.equal(r.installedRecoveryModuleSha256,sha(module));
+ assert.equal(r.interruptedInstall.ownerSha256,sha(files['owner.json']));assert.equal(r.executionAuthorized,false);
+ assert.equal(run({alive:true}).status,'UNVERIFIED');assert.equal(run({drift:true}).status,'UNVERIFIED');
+ files['runner-watchdog.mjs']=Buffer.from('changed');assert.equal(run().status,'UNVERIFIED');
+});
