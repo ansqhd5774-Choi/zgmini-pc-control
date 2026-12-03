@@ -10,6 +10,7 @@
 | 독립 Controller B | `pc-controller-update`, `pc-r6-host-register`, `pc-theme-nine-r54-sixfile-install`, `pc-source-bundle-register` | 등록된 작업만 처리한다. 특정 테마 설치 지원을 일반 Writer B 설치 지원으로 확대하지 않는다. |
 | 기존 Writer B 설치 | `pc-writer-source-install` / `pc-writer-b-install` / `pc-writer-b-source-once.yml` | 기존 자체 Windows Runner 기반의 별도 설치 경로다. 독립 Watchdog 실행으로 표시하지 않는다. |
 | 독립 Controller를 통한 일반 Writer B 설치 | 독립 B 라우터에 `pc-writer-source-install` 미등록 | 문서만 빠진 것이 아니라 해당 연결 구현이 없다. A/B/C 정책 활성화만으로 사용 가능하다고 판정하지 않는다. |
+| 독립 Writer 준비 관측 | `pc-writer-prepare-readonly` / `pc-maintenance` | 독립 Watchdog 프로세스가 기존 로컬 `--prepare`를 실행한다. 설치 실행은 지원하지 않는다. 소스 반영·운영 설치·실제 준비 영수증은 구분한다. |
 
 구현 근거: [독립 라우터·B 실행기](../../tools/independent-cas-watchdog-runtime.mjs), [Writer B Workflow](../../.github/workflows/pc-writer-b-source-once.yml), [Writer A 계약](independent-writer-preimage.md).
 
@@ -26,3 +27,23 @@
 ## 독립 Writer B 연결을 구현하는 경우
 
 기존 Writer B 명세 검증·설치 실행기·결과 회수를 재사용하여 독립 수신 계약과 실행 어댑터에 연결한다. 기존 경로와 효과 키·자원 잠금을 공유해 이중 설치를 막고, 어댑터 의존성을 설치 번들·무결성 검증에 포함한다. 소스/회귀 검사와 운영 설치·실제 독립 영수증을 각각 확인한 뒤 지원 표를 갱신한다. 이것은 현재 미구현 범위의 설명이며, 이 문서 갱신은 어댑터 구현·설치 완료 증거가 아니다.
+
+## 독립 읽기 전용 준비 요청
+
+일반 ChatGPT의 GitHub Issue 생성·조회 기능으로 실행한다. 저장소는 `ansqhd5774-Choi/zgmini-pc-control`, 제목은 `pc-writer-prepare-readonly`, 라벨은 `pc-maintenance`다. 기존 원본 A·정확한 Main 효과 명세·보호 로컬 원장을 재사용하며 새 A 조회를 실행하지 않는다. 아래 예시의 requestId는 새 UUID로 교체한다. 같은 요청/결과가 있으면 재사용한다.
+
+```json
+{
+  "schema": "ZGMINI_WRITER_PREPARATION_REQUEST_V1",
+  "operation": "writer-prepare-readonly",
+  "requestId": "pc-11111111-2222-4333-8444-555555555555",
+  "controlRepository": "ansqhd5774-Choi/zgmini-pc-control",
+  "preimageIssueNumber": 5437
+}
+```
+
+수신기는 요청 작성자·인증 계정·저장소 신원을 확인하고 인증된 Main의 깨끗한 임시 checkout을 준비한다. 원본 A에 연결된 `approvals/writer-effects/*.json`에서 후보 SHA를 결정하고 고정 저장소의 별도 후보 checkout을 확보한다. Issue가 경로·명령·후보 SHA·실행 옵션을 지정할 수 없다. 기존 CLI의 Windows/Owner·로컬 원장·파일·Task/launcher·후보 검증을 삭제하거나 환경 신원을 위조하지 않는다.
+
+요청 Issue에 `executionRoute=INDEPENDENT_WATCHDOG`, `PREPARED_NOT_AUTHORIZED`, 원본 A 번호/requestId, controlSha, fileCount, effectSha256, manifestSha256, `operationalWrites=0`, `executionAuthorized=false`의 검증된 요약을 회신한다. 원본 manifest·절대 경로·원자료·인증정보는 공개하지 않는다. 임시 소스 확보·로컬 요청 영수증·GitHub 결과 기록은 운영 파일 쓰기 0과 구분한다.
+
+실패하면 실제 고정 STOP code를 확인한다. RUNNING/UNKNOWN은 원본 영수증을 조회하고 재요청하지 않는다. 회신 실패는 결과 전송만 재개하며 관측을 반복하지 않는다. 준비 성공은 B 설치 요청·설치 실행·계산·게시 성공이 아니다. 별도 Owner 재승인·Runner·Workflow·예약 작업을 추가하지 않는다. 복구 요청을 우선 처리하며 준비 단계는 Controller/Receiver 설치 잠금을 취득·해제하거나 서비스/Task를 중단하지 않는다.
