@@ -225,26 +225,38 @@ const W01_SQL='SELECT body,stored_at FROM market_public_snapshots_v1 WHERE snaps
 const w01Score=n=>typeof n==='number'&&Number.isFinite(n)&&n>=0&&n<=100;
 const w01Delta=n=>n===null||(typeof n==='number'&&Number.isFinite(n)&&Math.abs(n)<=100);
 const w01Epoch=n=>Number.isSafeInteger(n)&&n>0&&n<=8640000000000000?n:null;
+// Fixed verification predicates only. No private values or free-form diagnostics.
+function w01ShapeChecks(body){
+ const ds=Array.isArray(body?.domains)?body.domains.filter(x=>x?.id==='inflation'):[],d=ds.length===1?ds[0]:null;
+ const ids=d?.indicators,trend=d?.trend;
+ return {
+  snapshotValid:body?.status==='SUCCESS'&&strictDay(body.asOfDate),
+  domainPresent:d!==null,
+  versionMatched:d?.methodologyVersion==='CM_INFLATION_30_V2',
+  readyScore:d?.status==='READY'&&w01Score(d.score),
+  datesValid:strictDay(d?.asOfDate)&&strictDay(body?.asOfDate)&&d.asOfDate<=body.asOfDate,
+  factorsValid:Array.isArray(ids)&&ids.length===30&&new Set(ids.map(x=>x?.id)).size===30&&
+   ids.every(x=>W01_IDS.has(x?.id)&&x.status==='READY'&&w01Score(x.score)),
+  trendValid:Array.isArray(trend)&&trend.length>0&&trend.length<=367&&
+   trend.every((x,i)=>strictDay(x?.label)&&(x.value===null||w01Score(x.value))&&
+    x.label<=d.asOfDate&&(i===0||trend[i-1].label<x.label))&&
+   trend.at(-1)?.label===d.asOfDate&&trend.at(-1)?.value===d.score,
+  comparisonsValid:Boolean(d?.scoreComparisons&&W01_PERIODS.every(k=>
+   Object.hasOwn(d.scoreComparisons,k)&&w01Delta(d.scoreComparisons[k])))
+ };
+}
 function w01PublicShape(body){
- if(body?.status!=='SUCCESS'||!strictDay(body.asOfDate)||!Array.isArray(body.domains))return null;
- const domains=body.domains.filter(d=>d?.id==='inflation');
- if(domains.length!==1)return null;
- const d=domains[0],trend=d.trend,ids=d.indicators;
- if(d.status!=='READY'||d.methodologyVersion!=='CM_INFLATION_30_V2'||
-  !strictDay(d.asOfDate)||d.asOfDate>body.asOfDate||!w01Score(d.score)||
-  !Array.isArray(ids)||ids.length!==30||
-  new Set(ids.map(x=>x?.id)).size!==30||
-  !ids.every(x=>W01_IDS.has(x?.id)&&x.status==='READY'&&w01Score(x.score))||
-  !Array.isArray(trend)||!trend.length||trend.length>367||
-  !trend.every((x,i)=>strictDay(x?.label)&&(x.value===null||w01Score(x.value))&&
-   x.label<=d.asOfDate&&(i===0||trend[i-1].label<x.label))||
-  trend.at(-1).label!==d.asOfDate||trend.at(-1).value!==d.score||
-  !d.scoreComparisons||!W01_PERIODS.every(k=>Object.hasOwn(d.scoreComparisons,k)&&w01Delta(d.scoreComparisons[k])))return null;
+ if(!Object.values(w01ShapeChecks(body)).every(Boolean))return null;
+ const d=body.domains.find(x=>x?.id==='inflation'),trend=d.trend,ids=d.indicators;
  return {snapshotDate:body.asOfDate,asOfDate:d.asOfDate,score:d.score,
   methodologyVersion:'CM_INFLATION_30_V2',factorCount:30,
   factorScores:ids.map(x=>({id:x.id,score:x.score})).sort((a,b)=>a.id.localeCompare(b.id)),
   trend:trend.map(x=>({label:x.label,value:x.value})),
   comparisons:Object.fromEntries(W01_PERIODS.map(k=>[k,d.scoreComparisons[k]]))};
+}
+function w01Decoded(row){
+ if(typeof row?.body!=='string'||Buffer.byteLength(row.body)>W01_MAX)return null;
+ try{return JSON.parse(row.body);}catch{return null;}
 }
 function w01Row(row){
  if(typeof row?.body!=='string'||Buffer.byteLength(row.body)>W01_MAX||!w01Epoch(row.stored_at))return null;
@@ -272,9 +284,11 @@ function readW01Local(dataRoot,day,{fileSystem=fs}={}){
  }finally{db?.close();}
  const writer=readLedger(dataRoot,'local-writer-last-run.json',{fileSystem});
  const ledger=readLedger(dataRoot,'local-market-ledger.json',{fileSystem});
+ const cfg=readLedger(dataRoot,'config.json',{fileSystem});
  const file=readFixedReadonlyBytes(path.join(dataRoot,'pc-writer','local-market-result.json'),
   {fileSystem,verifiedRoot:dataRoot,minBytes:2,maxBytes:W01_MAX});
  return {current,day:dayRow,writer:writer.value??null,ledger:ledger.value??null,
+  configuredSource:cfg.value?.source??null,
   resultHash:file.ok?hash(file.bytes):null};
 }
 async function fetchW01Public(fetcher=fetch){
@@ -293,12 +307,17 @@ export async function inspectW01PublicReadback(dataRoot,{
  const base={status:'STATE_UNKNOWN',code:'W01_PUBLIC_V2_NOT_OBSERVED',
   evidenceScope:'PUBLIC_V2_CURRENT_AND_DATED_SNAPSHOT_ONLY',
   publicPoint:null,localV2StoredVerified:null,localV2CalculationLinked:null,
+  verification:{api:null,localCurrent:null,localDay:null,writer:null,localStorage:null,d1:null},
   stages:{localCurrent:false,localDay:false,writerLinked:false,
    d1Current:false,d1Day:false,publicationLedgerMatched:false},
   providerCalls:0,d1Writes:0,operationalWrites:0};
  if(typeof dataRoot!=='string'||!path.isAbsolute(dataRoot))return base;
- let point;
- try{point=w01PublicShape(await fetchFixed());}catch{}
+ let point,publicBody=null;
+ try{publicBody=await fetchFixed();}catch{}
+ if(publicBody!==null&&publicBody!==undefined){
+  base.verification.api=w01ShapeChecks(publicBody);
+  point=w01PublicShape(publicBody);
+ }
  // Local evidence is independent of public availability. Return only fixed
  // verification booleans, never an unpublished date, score, or factor reason.
  let local=null,remote=null;
@@ -307,22 +326,60 @@ export async function inspectW01PublicReadback(dataRoot,{
  const stored=Boolean(lc&&ld&&lc.storedAt===ld.storedAt&&lc.bodyHash===ld.bodyHash&&
   lc.bodyHash===local?.resultHash&&lc.point.snapshotDate===new Date(lc.storedAt).toISOString().slice(0,10));
  const w=local?.writer,evidence=projectInflation30(w);
+ const sameRunTime=Boolean(lc&&Number.isFinite(Date.parse(w?.at))&&Date.parse(w.at)<=lc.storedAt&&
+  new Date(w.at).toISOString().slice(0,10)===lc.point.snapshotDate&&w?.market?.storedAt===lc.storedAt);
+ const calcObserved=evidence.status==='READY'&&evidence.methodologyVersion==='CM_INFLATION_30_V2'&&strictDay(evidence.asOfDate);
  const linked=Boolean(stored&&w?.mode==='PUBLISH'&&SHA40.test(w?.source??'')&&
-  Number.isFinite(Date.parse(w?.at))&&Date.parse(w.at)<=lc.storedAt&&
-  new Date(w.at).toISOString().slice(0,10)===lc.point.snapshotDate&&
-  w?.market?.status==='VERIFIED'&&w.market.storedAt===lc.storedAt&&
-  evidence.status==='READY'&&evidence.methodologyVersion===lc.point.methodologyVersion&&
-  evidence.asOfDate===lc.point.asOfDate);
- if(local){base.localV2StoredVerified=stored;base.localV2CalculationLinked=linked;}
+  sameRunTime&&calcObserved&&evidence.asOfDate===lc.point.asOfDate);
+ if(local){
+  base.localV2StoredVerified=stored;base.localV2CalculationLinked=linked;
+  const currentBody=w01Decoded(local.current),dayBody=w01Decoded(local.day);
+  const currentAt=w01Epoch(local.current?.stored_at);
+  // These storage predicates are independent of model/shape acceptance.
+  const currentHash=currentBody!==null?hash(local.current.body):null;
+  const dayHash=dayBody!==null?hash(local.day.body):null;
+  base.verification.localCurrent=w01ShapeChecks(currentBody);
+  base.verification.localDay=w01ShapeChecks(dayBody);
+  base.verification.localStorage={
+   currentRowPresent:local.current!=null,dayRowPresent:local.day!=null,
+   currentBodyReadable:currentBody!==null,dayBodyReadable:dayBody!==null,
+   timestampsMatch:Boolean(currentAt&&currentAt===local.day?.stored_at),
+   rowBytesMatch:Boolean(currentHash&&currentHash===dayHash),
+   resultFileMatches:Boolean(currentHash&&currentHash===local.resultHash),
+   snapshotStorageDayMatches:Boolean(currentAt&&currentBody?.asOfDate===new Date(currentAt).toISOString().slice(0,10))
+  };
+  base.verification.writer={
+   checkpointReadable:Boolean(w),calculationEvidenceObserved:evidence.status!=='NOT_OBSERVED',
+   calculationReadyV2:calcObserved,
+   calculationCompletedWithoutException:['READY','PARTIAL'].includes(evidence.status),
+   configuredSourceReadable:SHA40.test(local.configuredSource??''),
+   configuredSourceMatches:SHA40.test(local.configuredSource??'')&&local.configuredSource===w?.source,
+   localOutputRecorded:['LOCAL_STORED','VERIFIED'].includes(w?.market?.status),
+   sameSnapshotTimestamp:sameRunTime,
+   selectedDateMatches:Boolean(lc&&evidence.asOfDate===lc.point.asOfDate)
+  };
+ }
+ // Query the existing fixed D1 rows even if the API is unavailable. The local
+ // storage day is used only internally, and no D1/local values are returned.
+ const localAt=w01Epoch(local?.current?.stored_at);
+ const day=point?.snapshotDate??(localAt?new Date(localAt).toISOString().slice(0,10):null);
+ if(strictDay(day)){
+  try{
+   const query=queryFixed??(await import('./cnn-public-d1-api-readback-readonly.mjs')).readPublicMarketRows;
+   remote=await query(dataRoot,day,{fileSystem});
+  }catch{}
+ }
+ const dc=w01Row(remote?.current),dd=w01Row(remote?.day);
+ if(remote)base.verification.d1={
+  currentRowPresent:remote.current!=null,dayRowPresent:remote.day!=null,
+  current:w01ShapeChecks(w01Decoded(remote.current)),day:w01ShapeChecks(w01Decoded(remote.day)),
+  localCurrentMatches:Boolean(lc&&dc&&w01Same(lc.point,dc.point)&&lc.storedAt===dc.storedAt),
+  localDayMatches:Boolean(ld&&dd&&w01Same(ld.point,dd.point)&&ld.storedAt===dd.storedAt)
+ };
  if(!point)return base;
  // All returned point values originate solely from the already public GET.
  const {trend,factorScores,...safe}=point;
  base.publicPoint={...safe,trendPoints:trend.length,trendLast:trend.at(-1)};
- try{
-  const query=queryFixed??(await import('./cnn-public-d1-api-readback-readonly.mjs')).readPublicMarketRows;
-  remote=await query(dataRoot,point.snapshotDate,{fileSystem});
- }catch{}
- const dc=w01Row(remote?.current),dd=w01Row(remote?.day);
  const match=x=>w01Same(x?.point,point);
  const currentMatched=match(lc),dayMatched=match(ld)&&lc?.storedAt===ld?.storedAt&&lc?.bodyHash===ld?.bodyHash;
  const d1Current=match(dc)&&lc?.storedAt===dc?.storedAt;
