@@ -332,3 +332,35 @@ test('Receiver wait receipt finalization failure remains fail-closed before late
  assert.deepEqual(f.calls,['B:900']);assert.equal(fs.existsSync(path.join(f.receipts,'independent-job-902.json')),false);
  assert.equal(JSON.parse(fs.readFileSync(path.join(f.receipts,'independent-job-900.json'))).status,'RUNNING');
 });
+
+test('Writer calculation failures survive durable independent delivery without replay',async t=>{
+ const f=fixture(t);f.issue.body=JSON.stringify({operation:'writer-publication-evidence-readonly'});
+ let calls=0;
+ f.opts.executeAPort=async()=>{calls++;return {report:{schema:'ZGMINI_PC_RESULT_V1',operation:'writer-publication-evidence-readonly',status:'PASS',code:'FIXTURE_READ',result:{writer:{at:'2026-12-03T15:28:38.988Z',source:'a'.repeat(40),secret:'PRIVATE'},w01:{status:'PARTIAL',missingFactors:['1','22'],reasons:{'1':'STORED_SERIES_UNAVAILABLE','22':'ALIGNED_YOY_OR_REFERENCE_UNAVAILABLE'},raw:'PRIVATE'},raw:'PRIVATE'}}};};
+ f.failDelivery=true;
+ await pollIndependentController(f.opts);
+ const file=path.join(f.receipts,'independent-job-900.json');
+ assert.equal(JSON.parse(fs.readFileSync(file)).writerSummary.w01.status,'PARTIAL');
+ f.failDelivery=false;
+ await pollIndependentController(f.opts);
+ assert.equal(calls,1);assert.equal(f.comments.length,1);
+ assert.match(f.comments[0].body,/STORED_SERIES_UNAVAILABLE/);
+ assert.match(f.comments[0].body,/ALIGNED_YOY_OR_REFERENCE_UNAVAILABLE/);
+ assert.doesNotMatch(f.comments[0].body,/PRIVATE/);
+ await pollIndependentController(f.opts);assert.equal(calls,1);assert.equal(f.comments.length,1);
+});
+
+test('Writer diagnostic projection rejects wrong operations and sanitizes persisted receipts',async()=>{
+ const {projectIndependentWriterSummary,independentPublicReceipt}=await import('../tools/independent-cas-watchdog-runtime.mjs');
+ const value={writer:{at:'SECRET',source:'SECRET'},w01:{status:'PARTIAL',missingFactors:['22'],reasons:{22:'SECRET'},raw:'SECRET'}};
+ const safe=projectIndependentWriterSummary(value);
+ assert.deepEqual(safe.writer,{at:null,source:null});assert.equal(safe.w01.reasons['22'],null);
+ assert.doesNotMatch(independentPublicReceipt({issueNumber:1,grade:'A',status:'PASS',writerSummary:value}),/SECRET/);
+ assert.doesNotMatch(independentPublicReceipt({issueNumber:1,grade:'B',status:'PASS',writerSummary:value}),/WRITER_CALCULATION_DIAGNOSTICS/);
+ for(const operation of ['core-status','SECRET']){
+ const result=await executeIndependentJob({title:'pc-independent-job',body:JSON.stringify({operation})},{executeA:async()=>({report:{schema:'ZGMINI_PC_RESULT_V1',operation,result:value}})});
+ assert.equal(Object.hasOwn(result,'writerSummary'),false);
+ }
+ assert.equal(projectIndependentWriterSummary({...value,w01:{status:'SECRET'}}),null);
+ assert.equal(projectIndependentWriterSummary({...value,w01:{status:'PARTIAL',missingFactors:['SECRET']}}).w01.missingFactors,null);
+});
