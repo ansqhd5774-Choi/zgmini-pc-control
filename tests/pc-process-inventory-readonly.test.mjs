@@ -22,7 +22,7 @@ import assert from 'node:assert/strict';
 import {classifyInstalledReconciliationProof,main as maintenanceRecoveryMain} from '../tools/maintenance-recovery.mjs';
 import {authenticateProcess,collect,sanitizeProbe,sanitizeMaintenanceStatus,project2960MaintenanceStatus,project3409MaintenanceStatus,compact3409ProcessResult,projectEr1PostcheckLinkReadonly,assess3409OriginalLeaseLineage,project3516MaintenanceStatus,compact3516ProcessResult,assess3516OriginalLeaseLineage,project4938MaintenanceStatus,compact4938ProcessResult,assess4938OriginalLeaseLineage,project3409PauseWindows,compare2960ProtectedBaseline,classify2960ProtectionDifference,assess2960OriginalLeaseLineage,compact2960ProcessResult,projectD05WriterCheckpoint,compactD05WriterResult,inspectD05PrivateFinalReceiptReadonly,classify996LeaseCorrelation,inspect996LeaseCorrelation,classify1501LeaseCorrelation,inspect1501LeaseCorrelation,classify1501RecoveryCheckpoint,classify1841RecoveryCheckpoint,summarize2094StageStatus,inspect2094StageReadonly,collect2094HistoricalStageReadonly,project2505RecoveryReadonly,inspect2505RecoveryReadonly,inspect2505RecoveryByteProof,collect2505HistoricalRecoveryReadonly,project2505WriterSourceOnlyDelta,inspect1841LeaseCorrelation,inspectW052821RecoveryCasReadonly,inspectW052821CheckoutReadonly,collectW052821RecoveryReadonly,classifyW052821OwnerPidChronology,sanitizeW05OperatorTopologyProbe,collectW05OperatorTopology,w05OperatorTopologyText,projectObservedProviderHosts,classify1501BacklogBytes,inspect1501BacklogReadonly,sanitizeRuntimeSignals,sanitizeDedicatedRunnerEvidence,projectTargetEndpointStatus,serializeProcessResult,toText,projectMaintenanceReceiverReadonly,collectMaintenanceReceiverReadonly,SCHEMA,TITLE,ROLE_OPERATION}
  from '../tools/pc-process-inventory-readonly.mjs';
-import {inspect3160RecoveryCasReadonly,inspectGenericRecoveryCasReadonly,inspectPreSwitchProtectionReadonly,inspectSuccessfulProtectionHistoryReadonly} from '../tools/pc-process-inventory-readonly.mjs';
+import {inspect3160RecoveryCasReadonly,inspectGenericRecoveryCasReadonly,inspectPreSwitchProtectionReadonly,inspectSuccessfulProtectionHistoryReadonly,inspect5667WriterOverlapReadonly} from '../tools/pc-process-inventory-readonly.mjs';
 import {inspect3160RollbackPreflightReadonly} from '../tools/pc-process-inventory-readonly.mjs';
 import {projectCnnSidecarStaticGuard} from '../tools/pc-process-inventory-readonly.mjs';
 import {inspectR3WatchdogPreimageReadonly} from '../tools/pc-process-inventory-readonly.mjs';
@@ -4699,4 +4699,35 @@ test('successful historical baseline is a bounded comparison, not recovery evide
  assert.equal(run({drift:'baseline'}).status,'UNVERIFIED');
  assert.equal(run({changeCurrent:true}).status,'UNVERIFIED');
  assert.equal(run({packageOverride:{...original,actor:'other'}}).status,'UNVERIFIED');
+});
+
+test('exact #5667/#5666 read-only evidence distinguishes overlap from unrelated change',()=>{
+ const original='pc-update-18830000-5665-4cf1-9a31-202612040001',writer='b5663000-1903-4e1f-9a60-202612040002';
+ const effect='e52167986f1f724110b8808b2583ad6b6aa01cfa974f3920c7e45aad6c313812',manifest='310384cd0cb99d5b511486d6201fd6356f94688f9e978da162f1288ca5e757c8';
+ const target='067bb3b9e080b71e3790f2da807cc03bed5d59fc',base='a'.repeat(40),candidate='34d507594c93385efb9409b474b5fddb038b23fb';
+ const before=Buffer.from(JSON.stringify({source:base,keep:'private-fixture'})),current=Buffer.from(before.toString().replace(base,target));
+ const phases=['CLAIMED','BACKED_UP','STAGED','TASK_PAUSED','SOURCE_SWITCHED','CONFIG_SWITCHED','CORE_RESUMED','FINALIZED'];
+ const at=i=>new Date(Date.UTC(2026,11,3,20,10,0,i*1000)).toISOString();
+ const journal=Buffer.from(phases.map((phase,i)=>JSON.stringify(i?{phase,at:at(i)}:{status:phase,at:at(i)})).join('\n')+'\n');
+ const rows={
+  ledger:{requestId:original,issueNumber:5667,status:'RECOVERY_REQUIRED',phase:'RECOVERY_REQUIRED',firstFail:'DRAINED',code:'PROTECTED_STATE_DRIFT',updatedAt:at(6)},
+  backlog:{schema:'ZGMINI_PC_BACKLOG_V1',requestId:original,windows:[{pausedAt:at(3),resumedAt:null}]},
+  claim:{schema:'ZGMINI_WRITER_SCOPED_EFFECT_CLAIM_V1',requestId:writer,effectSha256:effect},
+  preimage:{requestId:writer,manifestSha256:manifest,head:base,originalConfigSha256:createHash('sha256').update(before).digest('hex')},
+  provenance:{schema:'ZGMINI_PC_WRITER_B_LOCAL_OVERLAY_PROVENANCE_V1',localOnly:true,mode:'LOCAL_OVERLAY',requestId:writer,manifestSha:manifest,baseHead:base,candidateSourceSha:candidate,preparedLocalSha:target,localRef:'refs/heads/writer-b/'+writer,changedPaths:['a','b','c','d','e']},
+  journal,before,current};
+ const run=(overrides={},drift=null)=>{
+  const seen={};return inspect5667WriterOverlapReadonly({readBytes:file=>{
+   const k=file.includes('/ledger/')||file.includes('\\ledger\\')?'ledger':file.includes('/backlog/')||file.includes('\\backlog\\')?'backlog':file.includes('effect-')?'claim':file.endsWith('journal.jsonl')?'journal':file.endsWith('preimage.json')?'preimage':file.endsWith('provenance.json')?'provenance':file.endsWith('config.original.bin')?'before':'current';
+   seen[k]=(seen[k]??0)+1;const v=drift===k&&seen[k]>1?{changed:true}:Object.hasOwn(overrides,k)?overrides[k]:rows[k];
+   return v===null?{ok:false,reason:'MISSING'}:{ok:true,bytes:Buffer.isBuffer(v)?v:Buffer.from(JSON.stringify(v))};
+  }});
+ };
+ const ok=run();assert.equal(ok.status,'OBSERVED');assert.equal(ok.switchInsidePauseBeforeFailure,true);
+ assert.equal(ok.currentMatchesAuthorizedSourceOnlyChange,true);assert.equal(ok.executionAuthorized,false);
+ assert.equal(ok.originalMaintenanceBaselineReconstructed,false);assert.ok(!JSON.stringify(ok).includes('private-fixture'));
+ assert.equal(run({backlog:{...rows.backlog,windows:[{pausedAt:at(6),resumedAt:null}]}}).switchInsidePauseBeforeFailure,false);
+ assert.equal(run({current:Buffer.from(JSON.stringify({source:target,keep:'other'}))}).currentMatchesAuthorizedSourceOnlyChange,false);
+ assert.equal(run({claim:{...rows.claim,requestId:'wrong'}}).status,'UNVERIFIED');
+ assert.equal(run({before:null}).status,'UNVERIFIED');assert.equal(run({},'current').status,'UNVERIFIED');
 });
