@@ -37,7 +37,7 @@ for(const [name,body] of [
  ['builtin network access',"export const calculate=()=>process.getBuiltinModule('net');"],
  ['outside data scope',"import fs from 'node:fs';export const calculate=()=>fs.readFileSync(process.execPath);"],
 ])test('effect isolation denies '+name,async t=>{
- const f=fixture(t,body);const r=await complete(f);assert.equal(r.status,'FAIL');assert.equal(fs.readFileSync(path.join(f.dataRoot,'sets/a/rows/data.json'),'utf8'),'[1,2,3]');
+ const f=fixture(t,body);const r=await complete(f);assert.equal(r.status,'FAIL');assert.ok(['ERR_ACCESS_DENIED','RESEARCH_EFFECT_NOT_ALLOWED','RESEARCH_FUNCTION_FAILED'].includes(r.researchSummary.failureCode));assert.equal(fs.readFileSync(path.join(f.dataRoot,'sets/a/rows/data.json'),'utf8'),'[1,2,3]');
 });
 test('source tampering is rejected before a child is launched',async t=>{
  const f=fixture(t,'export function calculate(){}');const original=f.readJson;
@@ -74,7 +74,7 @@ test('research capacity wait never launches another child',async t=>{
 
 test('read-only SQLite research is supported and SQLite writes remain denied',async t=>{
  const {DatabaseSync}=await import('node:sqlite');
- const f=fixture(t,"import {DatabaseSync} from 'node:sqlite';export function calculate(base){const d=new DatabaseSync(base+'/rows/saved.sqlite',{readOnly:true});try{return {points:d.prepare('select score from sample').all()};}finally{d.close();}}");
+ const f=fixture(t,"import {DatabaseSync} from 'node:sqlite';export function calculate(base){const d=new DatabaseSync(base+'/rows/saved.sqlite',{readOnly:true});try{if(d.prepare('PRAGMA table_info(sample)').all().length!==1)throw Error('SCHEMA_READ_FAILED');return {points:d.prepare('select score from sample').all()};}finally{d.close();}}");
  const file=path.join(f.dataRoot,'sets/a/rows/saved.sqlite');const db=new DatabaseSync(file);db.exec('create table sample(score);insert into sample values(1),(2),(3)');db.close();
  assert.equal((await complete(f)).status,'PASS');
 });
@@ -96,4 +96,13 @@ test('SQLite ATTACH cannot create another writable database',async t=>{
 test('in-memory SQLite calculations do not require an operating write grant',async t=>{
  const f=fixture(t,"import {DatabaseSync} from 'node:sqlite';export function calculate(){const d=new DatabaseSync(':memory:');d.exec('create table x(score);insert into x values(1),(2),(3)');try{return {points:d.prepare('select score from x').all()};}finally{d.close();}}");
  f.r.readPaths=[];f.issue.body=JSON.stringify(f.r);assert.equal((await complete(f)).status,'PASS');
+});
+
+test('a not-yet-committed child result is observed as running without a replay',async t=>{
+ const f=fixture(t,'export function calculate(){}');let launches=0;f.opts.launch=()=>{launches++;return {pid:123,on(){},unref(){}};};
+ assert.equal((await pollIndependentResearch(f.issue,f.opts)).status,'QUEUED');
+ const state=JSON.parse(fs.readFileSync(path.join(f.receipts,'research-'+f.r.requestId+'.json')));
+ fs.writeFileSync(path.join(state.workspace,'result.json.pending'),'{"partial":');
+ assert.equal((await pollIndependentResearch(f.issue,f.opts)).status,'QUEUED');assert.equal(launches,1);
+ assert.equal(fs.existsSync(path.join(f.receipts,'research-result-10.json')),false);
 });

@@ -1,5 +1,7 @@
 # ZGMINI PC Control
 
+**새 저장자료 연구 함수 실행:** [공통 독립 연구 실행](docs/operations/independent-research-execution.md)의 `pc-independent-research`에 정확한 소스 SHA·export·인자·읽기 범위를 지정한다. 함수별 Controller 등록·설치나 운영 PC 수동 전달을 반복하지 않는다. 결과는 비공개로 보존하고 승인된 실행·검사 요약만 자동 회수한다.
+
 **Controller 작업의 공식 진입점:** [운영·갱신 재사용 절차](docs/operations/controller-operation-runbook.md) — Manifest 구성, 의존성, 최소 변경, 독립 운영 반영, 실제 실행, 기록의 재사용 기준과 완료 증거. 현행 대상은 [운영 PC 한 대](docs/operations/single-operating-pc.md), 실행은 [독립 A·B·C 계약](docs/operations/independent-controller-abc.md)을 따른다. 아래 날짜가 있는 설치·두 PC 설명은 당시 이력이며 현행 계약을 대신하지 않는다.
 
 일반챗의 GitHub 작업 요청을 사용자 Windows PC에서 실행하고 결과를 자동 회수하는 제어 저장소. Public 운영에서도 원자료·비밀정보·민감 경로를 게시하지 않으며 실제 요청별 인증·보호 계약을 적용한다.

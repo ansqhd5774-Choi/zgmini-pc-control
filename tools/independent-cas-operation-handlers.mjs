@@ -125,7 +125,7 @@ function researchDirectScope(dataRoot,relative){
 }
 function researchCopyPackage(name,root,resolveFrom,chain=[]){
  researchNeed(chain.length<16,'RESEARCH_PACKAGE_LIMIT');
- const require=createRequire(path.join(resolveFrom,'package.json'));let main=require.resolve(name),dir=path.dirname(main),found=false;
+ const require=createRequire(path.join(resolveFrom,'package.json'));let main;try{main=require.resolve(name);}catch{throw Object.assign(Error('RESEARCH_PACKAGE_UNAVAILABLE'),{code:'RESEARCH_PACKAGE_UNAVAILABLE'});}let dir=path.dirname(main),found=false;
  for(let i=0;i<8;i++){const p=path.join(dir,'package.json');if(fs.existsSync(p)&&JSON.parse(fs.readFileSync(p)).name===name){found=true;break;}dir=path.dirname(dir);}
  researchNeed(found,'RESEARCH_PACKAGE_UNAVAILABLE');let count=0,total=0;
  const copy=(src,dst)=>{const st=fs.lstatSync(src);researchNeed(!st.isSymbolicLink()&&(!st.isFile()||st.nlink===1),'RESEARCH_PACKAGE_UNTRUSTED');
@@ -140,6 +140,7 @@ export const independentResearchBootstrap=String.raw`
 import fs from 'node:fs';import path from 'node:path';import {registerHooks,syncBuiltinESMExports} from 'node:module';import {pathToFileURL} from 'node:url';
 const [requestFile,outputFile,dataRoot,nonce]=process.argv.slice(2);
 const request=JSON.parse(fs.readFileSync(requestFile,'utf8'));
+const commitResult=bytes=>{const temp=outputFile+'.pending';const fd=fs.openSync(temp,'wx');try{fs.writeFileSync(fd,bytes);}finally{fs.closeSync(fd);}fs.renameSync(temp,outputFile);};
 const deny=()=>{throw Object.assign(Error('RESEARCH_EFFECT_NOT_ALLOWED'),{code:'RESEARCH_EFFECT_NOT_ALLOWED'});};
 globalThis.fetch=deny;globalThis.WebSocket=class {constructor(){deny();}};
 const allowed=new Set(['fs','fs/promises','path','path/posix','path/win32','url','crypto','module','util','buffer','assert','assert/strict','zlib','stream','events','os','sqlite']);
@@ -148,7 +149,7 @@ const sqlite=originalBuiltin?.('node:sqlite');
 if(sqlite){
  const NativeDatabase=sqlite.DatabaseSync,c=sqlite.constants;
  const readActions=new Set([c.SQLITE_READ,c.SQLITE_SELECT,c.SQLITE_FUNCTION,c.SQLITE_TRANSACTION,c.SQLITE_SAVEPOINT,c.SQLITE_RECURSIVE]);
- const authorizer=(action,a,b)=>readActions.has(action)?c.SQLITE_OK:action===c.SQLITE_PRAGMA&&(['table_info','table_xinfo','index_info','index_xinfo','index_list','database_list','schema_version','data_version'].includes(a)&&b===null||a==='query_only'&&['ON','1',null].includes(b))?c.SQLITE_OK:c.SQLITE_DENY;
+ const authorizer=(action,a,b)=>readActions.has(action)?c.SQLITE_OK:action===c.SQLITE_PRAGMA&&(['table_info','table_xinfo','table_list','index_info','index_xinfo','index_list','foreign_key_list'].includes(a)||['database_list','schema_version','data_version','user_version','application_id','encoding','freelist_count','page_count','compile_options','function_list','module_list','pragma_list'].includes(a)&&b===null||a==='query_only'&&['ON','1',null].includes(b))?c.SQLITE_OK:c.SQLITE_DENY;
  sqlite.DatabaseSync=class extends NativeDatabase{
   constructor(location,options={}){
    if(location!==':memory:')fs.realpathSync.native(location);
@@ -175,8 +176,8 @@ try{
  const value=await module[request.exportName](...request.args.map(resolveArg));
  const encoded=JSON.stringify({schema:'ZGMINI_RESEARCH_PRIVATE_RESULT_V1',requestId:request.requestId,sourceSha:request.sourceSha,nonce,status:'COMPLETED',value});
  if(Buffer.byteLength(encoded)>32*1024*1024)throw Object.assign(Error('RESEARCH_RESULT_TOO_LARGE'),{code:'RESEARCH_RESULT_TOO_LARGE'});
- fs.writeFileSync(outputFile,encoded,{flag:'wx'});
-}catch(error){fs.writeFileSync(outputFile,JSON.stringify({schema:'ZGMINI_RESEARCH_PRIVATE_RESULT_V1',requestId:request.requestId,sourceSha:request.sourceSha,nonce,status:'FAILED',diagnosticCode:typeof error?.code==='string'?error.code:error?.name,code:['ERR_ACCESS_DENIED','RESEARCH_EFFECT_NOT_ALLOWED','RESEARCH_EXPORT_NOT_FOUND'].includes(error?.code)?error.code:'RESEARCH_FUNCTION_FAILED'}),{flag:'wx'});process.exitCode=1;}
+ commitResult(encoded);
+}catch(error){commitResult(JSON.stringify({schema:'ZGMINI_RESEARCH_PRIVATE_RESULT_V1',requestId:request.requestId,sourceSha:request.sourceSha,nonce,status:'FAILED',diagnosticCode:['ERR_ACCESS_DENIED','ERR_SQLITE_ERROR','ERR_MODULE_NOT_FOUND','ERR_UNKNOWN_BUILTIN_MODULE'].includes(error?.code)?error.code:['Error','TypeError','RangeError'].includes(error?.name)?error.name:null,code:['ERR_ACCESS_DENIED','RESEARCH_EFFECT_NOT_ALLOWED','RESEARCH_EXPORT_NOT_FOUND'].includes(error?.code)?error.code:'RESEARCH_FUNCTION_FAILED'}));process.exitCode=1;}
 `;
 // One child is launched per durable claim. Subsequent polls only collect its
 // result, so the Watchdog heartbeat and unrelated operations remain responsive.
@@ -195,11 +196,11 @@ export async function pollIndependentResearch(issue,{receipts,readJson,dataRoot=
     const bytes=fs.readFileSync(output),result=JSON.parse(bytes);
     researchNeed(result.schema==='ZGMINI_RESEARCH_PRIVATE_RESULT_V1'&&result.requestId===r.requestId&&result.sourceSha===r.sourceSha&&result.nonce===state.nonce,'RESEARCH_RESULT_BINDING_MISMATCH');
     const artifact=path.join(receipts,'research-result-'+state.issueNumber+'.json');
-    if(!fs.existsSync(artifact))fs.writeFileSync(artifact,bytes,{flag:'wx',mode:0o600});
+    if(!fs.existsSync(artifact)){const temp=artifact+'.'+randomUUID()+'.tmp',fd=fs.openSync(temp,'wx',0o600);try{fs.writeFileSync(fd,bytes);fs.fsyncSync(fd);}finally{fs.closeSync(fd);}fs.renameSync(temp,artifact);}
     researchNeed(fs.readFileSync(artifact).equals(bytes),'RESEARCH_RESULT_ARCHIVE_MISMATCH');
     const checks=result.status==='COMPLETED'?checkIndependentResearchResult(result.value,r.checks):[];
     const pass=result.status==='COMPLETED'&&checks.every(c=>c.passed);
-    const terminal={status:pass?'PASS':'FAIL',code:pass?'RESEARCH_COMPLETED':result.status==='FAILED'?'RESEARCH_FUNCTION_FAILED':'RESEARCH_RESULT_CHECK_FAILED',researchSummary:{outcome:['CANDIDATE','PARTIAL','INPUTS_MISSING','READY','UNAVAILABLE'].includes(result.value?.status)?result.value.status:null,sourceSha:r.sourceSha,completed:result.status==='COMPLETED',checks,resultSha256:researchHash(bytes),operationalWrites:0,publicationAllowed:false}};
+    const terminal={status:pass?'PASS':'FAIL',code:pass?'RESEARCH_COMPLETED':result.status==='FAILED'?'RESEARCH_FUNCTION_FAILED':'RESEARCH_RESULT_CHECK_FAILED',researchSummary:{failureCode:result.status==='FAILED'&&['ERR_ACCESS_DENIED','RESEARCH_EFFECT_NOT_ALLOWED','RESEARCH_EXPORT_NOT_FOUND','RESEARCH_FUNCTION_FAILED'].includes(result.code)?result.code:null,diagnosticCode:result.status==='FAILED'&&['ERR_ACCESS_DENIED','ERR_SQLITE_ERROR','ERR_MODULE_NOT_FOUND','ERR_UNKNOWN_BUILTIN_MODULE','Error','TypeError','RangeError'].includes(result.diagnosticCode)?result.diagnosticCode:null,outcome:['CANDIDATE','PARTIAL','INPUTS_MISSING','READY','UNAVAILABLE'].includes(result.value?.status)?result.value.status:null,sourceSha:r.sourceSha,completed:result.status==='COMPLETED',checks,resultSha256:researchHash(bytes),operationalWrites:0,publicationAllowed:false}};
     writeResearchState(stateFile,{...state,terminal});return terminal;
    }
    if(now()-state.startedAt>(r.timeoutSeconds+30)*1000)return {status:'UNKNOWN',code:'RESEARCH_OUTCOME_UNVERIFIED'};
@@ -224,7 +225,7 @@ export async function pollIndependentResearch(issue,{receipts,readJson,dataRoot=
   fs.writeFileSync(requestFile,JSON.stringify(r),{flag:'wx',mode:0o600});fs.writeFileSync(bootstrap,independentResearchBootstrap,{flag:'wx'});
   const state={schema:'ZGMINI_RESEARCH_EXECUTION_V1',issueNumber:issue.number,bodyDigest:digest,sourceSha:r.sourceSha,requestId:r.requestId,workspace,nonce,startedAt:now(),source,packages};
   writeResearchState(stateFile,state,{exclusive:true});
-  const args=['--permission','--max-old-space-size=768','--allow-fs-read='+workspace,...readScopes.map(p=>'--allow-fs-read='+p),'--allow-fs-write='+output,bootstrap,requestFile,output,fs.realpathSync.native(dataRoot),nonce];
+  const args=['--permission','--max-old-space-size=768','--allow-fs-read='+workspace,...readScopes.map(p=>'--allow-fs-read='+p),'--allow-fs-write='+output,'--allow-fs-write='+output+'.pending',bootstrap,requestFile,output,fs.realpathSync.native(dataRoot),nonce];
   try{const child=launch(node,args,{cwd:workspace,windowsHide:true,detached:false,stdio:'ignore',timeout:r.timeoutSeconds*1000,env:{SystemRoot:process.env.SystemRoot??'',TEMP:workspace,TMP:workspace}});
    child.on('error',()=>{});child.unref();writeResearchState(stateFile,{...state,pid:child.pid??null});
   }catch{return {status:'UNKNOWN',code:'RESEARCH_LAUNCH_UNVERIFIED'};}
