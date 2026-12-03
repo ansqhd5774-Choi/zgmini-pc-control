@@ -518,3 +518,23 @@ test('WP06 installed-recovery and failed Public A receipt source edits cannot by
  assert.ok(yaml.includes('persist-credentials: false'));
  assert.doesNotMatch(yaml,/workflow_dispatch:|schedule:|self-hosted/);
 });
+
+test('Public Event Negative contracts preserve independent results and mandatory failures',()=>{
+ const source=fs.readFileSync(new URL('../.github/workflows/public-event-negative-contract-ci.yml',import.meta.url),'utf8');
+ const steps=source.split(/(?=^      - name: )/m).filter(s=>/^        run: node --test --test-concurrency=1 /m.test(s));
+ const expected=[
+  'Verify public fork and source admission contracts',
+  'Verify Owner identity and fixed PC A admission',
+  'Verify handoff queue source/run provenance and dependent board admission',
+  'Verify diagnostic Owner actor-ID admission',
+  'Verify immutable Owner approval and completed-run observer',
+  'Verify external fork, bot origin, wrong workflow and stale-attempt rejection',
+  'Verify PC and Writer failure receipt provenance without replay',
+  'Verify fixed read-only host and volume identity scope'
+ ];
+ assert.deepEqual(steps.map(s=>s.split('\n')[0].trim().slice('- name: '.length)),expected);
+ const guard="!cancelled() && steps.checkout.outcome == 'success' && steps.node_setup.outcome == 'success'";
+ for(const step of steps)assert.ok(step.includes('        if: '+String.fromCharCode(36)+'{{ '+guard+' }}'),step.split('\n')[0]);
+ assert.match(source,/id: checkout\n/);assert.match(source,/id: node_setup\n/);
+ assert.doesNotMatch(source,/continue-on-error:\s*true/);
+});

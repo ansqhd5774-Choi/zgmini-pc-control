@@ -91,27 +91,37 @@ jobs:
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        id: checkout
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        id: node_setup
         with:
           node-version: '22'
           package-manager-cache: false
       - name: Verify public fork and source admission contracts
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.node_setup.outcome == 'success' }}
         run: node --test --test-concurrency=1 tests/public-source-ci-guard.test.mjs
       - name: Verify Owner identity and fixed PC A admission
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.node_setup.outcome == 'success' }}
         run: node --test --test-concurrency=1 tests/pc-job-late-label-intake.test.mjs tests/controller-audit-public-a-dual-pin.test.mjs tests/pc-process-inventory-readonly.test.mjs tests/report-upload-verified.test.mjs tests/report-temp-retention.test.mjs
       - name: Verify handoff queue source/run provenance and dependent board admission
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.node_setup.outcome == 'success' }}
         run: node --test --test-concurrency=1 tests/agent-handoff-queue-board.test.mjs
       - name: Verify diagnostic Owner actor-ID admission
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.node_setup.outcome == 'success' }}
         run: node --test --test-concurrency=1 tests/agent-handoff-deep-diagnostics.test.mjs tests/agent-handoff-proactive-diagnostics.test.mjs
       - name: Verify immutable Owner approval and completed-run observer
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.node_setup.outcome == 'success' }}
         run: node --test --test-concurrency=1 tests/ci-public-owner-submission-scope.test.mjs tests/ci-approval-public-completed-run-observe.test.mjs tests/ci-approval-completed-run-intake.test.mjs
       - name: Verify external fork, bot origin, wrong workflow and stale-attempt rejection
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.node_setup.outcome == 'success' }}
         run: node --test --test-concurrency=1 tests/ci-failure-issue.test.mjs
       - name: Verify PC and Writer failure receipt provenance without replay
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.node_setup.outcome == 'success' }}
         run: node --test --test-concurrency=1 tests/agent-handoff-pc-failure-producer.test.mjs tests/agent-handoff-writer-b-failure-producer.test.mjs tests/agent-handoff-writer-b-result-to-incident.test.mjs
       - name: Verify fixed read-only host and volume identity scope
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.node_setup.outcome == 'success' }}
         run: node --test --test-concurrency=1 tests/pc-host-inventory-readonly.test.mjs tests/pc-volume-identity-readonly.test.mjs
