@@ -4600,3 +4600,43 @@ test('company source inventory is explicit operating-only and accepts no caller 
  e.issue.body=JSON.stringify({...raw,path:'E:/unapproved'});
  assert.throws(()=>authenticateProcess(e,env,'operating'),/REQUEST_SCOPE_INVALID/);
 });
+
+test('SEC archive field audit is explicit operating-only',()=>{
+ const e=event('operating');const raw=JSON.parse(e.issue.body);raw.probe='company-sec-archive-coverage-readonly';e.issue.body=JSON.stringify(raw);
+ assert.equal(authenticateProcess(e,env,'operating').companySecArchiveCoverageReadonly,true);
+ assert.equal(authenticateProcess(event('operating'),env,'operating').companySecArchiveCoverageReadonly,undefined);
+ const h=event('handoff');const hr=JSON.parse(h.issue.body);hr.probe=raw.probe;h.issue.body=JSON.stringify(hr);
+ assert.throws(()=>authenticateProcess(h,env,'handoff'),/REQUEST_SCOPE_INVALID/);
+ e.issue.body=JSON.stringify({...raw,archive:'arbitrary.zip'});
+ assert.throws(()=>authenticateProcess(e,env,'operating'),/REQUEST_SCOPE_INVALID/);
+});
+test('SEC archive audit counts zero, dated observations, and rejects corrupt entries',async()=>{
+ const {inspectSecArchiveCoverage}=await import('../tools/company-sec-archive-coverage-readonly.mjs');
+ const {crc32,deflateRawSync}=await import('node:zlib');
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'zgmini-sec-coverage-'));
+ try{
+  const dir=path.join(root,'pc-writer','manual-input','e1-r5','incoming');fs.mkdirSync(dir,{recursive:true});
+  const zip=path.join(dir,'companyfacts.zip'),local=[],central=[];let off=0;
+  const docs=[
+   {cik:1,facts:{'us-gaap':{Assets:{units:{USD:[{val:0,end:'2026-09-30',filed:'2026-11-01'}]}},Revenues:{units:{USD:[{val:3,end:'2024-09-30',filed:'2024-11-01'},{val:5,end:'2026-09-30',filed:'2026-12-05'}]}}}}},
+   {cik:2,facts:{'us-gaap':{Assets:{units:{shares:[{val:100,end:'2026-09-30',filed:'2026-11-01'}]}}},dei:{EntityCommonStockSharesOutstanding:{units:{shares:[{val:10,end:'2026-09-30',filed:'2026-11-01'}]}}}}},
+   {cik:3,facts:{}}
+  ];
+  for(const doc of docs){
+   const name=Buffer.from('CIK'+String(doc.cik).padStart(10,'0')+'.json'),raw=Buffer.from(JSON.stringify(doc)),packed=deflateRawSync(raw);
+   const crc=doc.cik===3?(crc32(raw)^1)>>>0:crc32(raw);
+   const h=Buffer.alloc(30),c=Buffer.alloc(46);h.writeUInt32LE(0x04034b50);h.writeUInt16LE(20,4);h.writeUInt16LE(8,8);h.writeUInt32LE(crc,14);h.writeUInt32LE(packed.length,18);h.writeUInt32LE(raw.length,22);h.writeUInt16LE(name.length,26);
+   c.writeUInt32LE(0x02014b50);c.writeUInt16LE(20,4);c.writeUInt16LE(20,6);c.writeUInt16LE(8,10);c.writeUInt32LE(crc,16);c.writeUInt32LE(packed.length,20);c.writeUInt32LE(raw.length,24);c.writeUInt16LE(name.length,28);c.writeUInt32LE(off,42);
+   local.push(h,name,packed);central.push(c,name);off+=h.length+name.length+packed.length;
+  }
+  const cd=Buffer.concat(central),end=Buffer.alloc(22);end.writeUInt32LE(0x06054b50);end.writeUInt16LE(3,8);end.writeUInt16LE(3,10);end.writeUInt32LE(cd.length,12);end.writeUInt32LE(off,16);
+  fs.writeFileSync(zip,Buffer.concat([...local,cd,end]));
+  const now=()=>Date.parse('2026-12-04T02:00:00Z');
+  const result=inspectSecArchiveCoverage(root,{now});
+  assert.equal(result.status,'PARTIAL');assert.equal(result.complete,true);assert.equal(result.archiveCiks,3);assert.equal(result.processed,3);assert.equal(result.validDocuments,2);assert.equal(result.invalidDocuments,1);
+  assert.deepEqual(result.fields.assets,{historical:1,recentPeriod:1});assert.deepEqual(result.fields.revenue,{historical:1,recentPeriod:0});assert.deepEqual(result.fields.shares,{historical:1,recentPeriod:1});
+  assert.equal(result.providerCalls,0);assert.equal(result.operationalWrites,0);assert.equal(result.d1Writes,0);
+  let n=0;const partial=inspectSecArchiveCoverage(root,{now:()=>now()+n++*10,maxMs:15});assert.equal(partial.complete,false);assert.equal(partial.processed,1);assert.equal(partial.remaining,2);
+  fs.writeFileSync(zip,'invalid');assert.equal(inspectSecArchiveCoverage(root,{now}).status,'STATE_UNKNOWN');
+ }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
