@@ -1,5 +1,5 @@
 import fs from 'node:fs';import path from 'node:path';import {fileURLToPath} from 'node:url';import {need,readAllPages,publicPcReportProjection} from './common.mjs';
-import {renderBoundedReport,resolveUploadPolicy,hasVerifiedReportComment,confirmVerifiedReportComment,verifyReusedReportDelivery} from './report-upload-verified.mjs';
+import {renderBoundedReport,resolveUploadPolicy,hasVerifiedReportComment,confirmVerifiedReportComment} from './report-upload-verified.mjs';
 import {uploadVerifiedReportPairAtomic} from './report-upload-atomic.mjs';
 import {cleanupVerifiedJobTemps} from './report-temp-retention.mjs';
 const root=path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -25,14 +25,8 @@ need(repository.status===200&&repository.data?.id===1442936296&&
 const {json,txt}=renderBoundedReport(repository.data.private?report:
  publicPcReportProjection(report),policy.maxReportBytes);
 const allComments=()=>readAllPages(async page=>{const r=await api(`issues/${pointer.issueNumber}/comments?per_page=100&page=${page}`);need(r.status===200,'REPORT_COMMENTS_LOOKUP_FAILED');return r.data;});
-const originalDelivered=await verifyReusedReportDelivery({api,repository:policy.controlRepository,
- issueNumber:pointer.issueNumber,report,maxReportBytes:policy.maxReportBytes,readComments:allComments,
- project:repository.data.private?r=>r:publicPcReportProjection});
-if(originalDelivered){
- // Retain this duplicate's local pointer/workspace and the original ledger.
- // No new remote files/comment, no cleanup of the original, no worker replay.
- console.log(JSON.stringify({status:'REPORT_REUSED_VERIFIED_ORIGINAL',issueNumber:pointer.issueNumber}));
-}else{
+// Every admitted run needs its own verified result pair and receipt.
+// Engine ledger reuse prevents repeated effects; never suppress run evidence.
 const published=await uploadVerifiedReportPairAtomic({api,repository:policy.controlRepository,runId,attempt,seat,json,txt});
 const files=published.links;
 const marker=`<!-- zgmini-pc-result:${runId}:${attempt}:${seat} -->`,runUrl=`https://github.com/${policy.controlRepository}/actions/runs/${runId}`;
@@ -52,4 +46,3 @@ console.log(JSON.stringify({status:'REPORT_UPLOADED',issueNumber:pointer.issueNu
 const cleanup=cleanupVerifiedJobTemps({root,runId,attempt,seat,issueNumber:pointer.issueNumber,
  report,remoteFilesVerified:files.length===2,commentVerified:true});
 console.log(JSON.stringify({tempCleanup:cleanup.status,code:cleanup.code??null,removedFiles:cleanup.files??0}));
-}

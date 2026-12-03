@@ -5,7 +5,7 @@ import {createHash} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import {execFileSync} from 'node:child_process';
 const historicalBytes=(sha,file)=>execFileSync('git',['show',sha+':'+file],{cwd:fileURLToPath(new URL('../',import.meta.url)),maxBuffer:1_000_000});
-import {renderBoundedReport,projectSourcePreflightReport,uploadVerifiedReportPair,resolveUploadPolicy,hasVerifiedReportComment,confirmVerifiedReportComment,verifyReusedReportDelivery} from '../controller/report-upload-verified.mjs';
+import {renderBoundedReport,projectSourcePreflightReport,uploadVerifiedReportPair,resolveUploadPolicy,hasVerifiedReportComment,confirmVerifiedReportComment} from '../controller/report-upload-verified.mjs';
 // The upload lease regression suite is run by the existing report CI step.
 import {uploadVerifiedReportPairAtomic} from '../controller/report-upload-atomic.mjs';
 import './controller-exclusive-acquire.test.mjs';
@@ -374,8 +374,8 @@ test('caller posts Issue comment only after await of both verified artifacts',()
  assert.ok(src.indexOf('await uploadVerifiedReportPairAtomic(')>=0);
  assert.ok(src.indexOf('await uploadVerifiedReportPairAtomic(')<src.indexOf('let comments=await allComments();'));
  assert.ok(src.indexOf('let comments=await allComments();')<src.indexOf('if(!hasVerifiedReportComment('));
- assert.ok(src.indexOf('if(originalDelivered)')<src.indexOf('await uploadVerifiedReportPairAtomic('));
- assert.match(src,/if\(originalDelivered\)\{[\s\S]*?REPORT_REUSED_VERIFIED_ORIGINAL[\s\S]*?\}else\{\s*const published=await uploadVerifiedReportPairAtomic\(/);
+ assert.doesNotMatch(src,/verifyReusedReportDelivery|REPORT_REUSED_VERIFIED_ORIGINAL|if\(originalDelivered\)/);
+ assert.match(src,/uploadVerifiedReportPairAtomic\(\{api,repository:policy\.controlRepository,runId,attempt,seat,json,txt\}\)/);
  assert.match(src,/resultFiles:files\.length/);
 });
 
@@ -897,49 +897,21 @@ test('#3650 original-only identity fix: new B approves corrected SHA, never inhe
  assert.throws(()=>validateUpdateRequest(request,raw,{actor:'ansqhd5774-Choi',installedSha:'f50de351af0ef1502aeca99a913a6a9153fd3f10'}),/UPDATE_INSTALLED_SOURCE_DRIFT/);
 });
 
-test('#5514 duplicate delivery reuses only exact original pair and same-Issue bot receipt',async()=>{
+test('#5514 two admitted runs of one request retain separate atomic result pairs',async()=>{
  const prior={schema:'ZGMINI_PC_RESULT_V1',jobId:'run-12345-1-seat-2',requestId:'pc-fixture-5514',
   operation:'runner-smoke',seat:2,status:'PASS',code:'RUNNER_COMMAND_EXECUTED',
   firstFail:null,protectedStateUnchanged:true,actualExecutionSha:'a'.repeat(40)};
- const report={...prior,jobId:'run-67890-1-seat-1',seat:1,reused:true,
+ const duplicate={...prior,jobId:'run-67890-1-seat-1',seat:1,reused:true,
   reuseCode:'DUPLICATE_REUSED_NO_EXECUTION',prior};
- const {json,txt}=renderBoundedReport(prior,32768);
- const repository=params.repository,sha='b'.repeat(40);
- const marker='<!-- zgmini-pc-result:12345:1:2 -->';
- const base='results/12345-1-seat-2';
- const links=['json','txt'].map(ext=>'https://github.com/'+repository+'/blob/main/'+base+'.'+ext);
- const body=marker+'\n**PASS — RUNNER_COMMAND_EXECUTED**\n\n실행: https://github.com/'+repository+'/actions/runs/12345\n\n'+links.map(x=>'- '+x).join('\n')+'\n\nJSON 결과:\n\n```json\n'+json+'```\n\nTXT 결과:\n\n```text\n'+txt+'```\n';
- const bot={user:{login:'github-actions[bot]'},body};
- const calls=[];
- const api=async(route,method='GET')=>{
-  calls.push({route,method});assert.equal(method,'GET');
-  if(route==='git/ref/heads/main')return {status:200,data:{object:{sha}}};
-  if(route==='contents/'+base+'.json?ref='+sha)return {status:200,data:encoded(json)};
-  if(route==='contents/'+base+'.txt?ref='+sha)return {status:200,data:encoded(txt)};
-  throw Error('unexpected GET');
- };
- const args={api,repository,issueNumber:5514,report,project:r=>r,maxReportBytes:32768,
-  readComments:async()=>[bot]};
- assert.equal(await verifyReusedReportDelivery(args),true);
- assert.equal(calls.length,3);
- for(const replacement of [
-  {reused:false},{status:'STATE_UNKNOWN'},{reuseCode:'OTHER'},{requestId:'pc-other-request'},
-  {prior:{...prior,protectedStateUnchanged:false}},{prior:{...prior,resourceLeasesRetained:true}},
-  {prior:{...prior,actualExecutionSha:'c'.repeat(40)}},{prior:{...prior,jobId:report.jobId}},
-  {prior:{...prior,seat:3}}
- ]){
-  calls.length=0;
-  assert.equal(await verifyReusedReportDelivery({...args,report:{...report,...replacement}}),false);
-  assert.equal(calls.length,0);
- }
- for(const comments of [[],[{...bot,user:{login:'someone'}}],[{...bot,body:body+'changed'}]]){
-  calls.length=0;
-  assert.equal(await verifyReusedReportDelivery({...args,readComments:async()=>comments}),false);
-  assert.equal(calls.length,0);
- }
- for(const response of [{status:404},{status:503},{status:200,data:encoded('different')}]){
-  assert.equal(await verifyReusedReportDelivery({...args,api:async route=>
-   route.includes('.txt?')?response:api(route)}),false);
- }
- assert.equal(await verifyReusedReportDelivery({...args,api:async()=>{throw Error('offline')}}),false);
+ const first=renderBoundedReport(prior,32768),second=renderBoundedReport(duplicate,32768);
+ assert.notEqual(first.json,second.json);
+ assert.equal(JSON.parse(first.json).jobId,prior.jobId);
+ assert.equal(JSON.parse(second.json).jobId,duplicate.jobId);
+ assert.equal(JSON.parse(second.json).requestId,prior.requestId);
+ assert.equal(JSON.parse(second.json).reuseCode,'DUPLICATE_REUSED_NO_EXECUTION');
+ const entry=fs.readFileSync(fileURLToPath(new URL('../controller/upload.mjs',import.meta.url)),'utf8');
+ // There is no branch that bypasses publication on a ledger hit.
+ assert.doesNotMatch(entry,/\b(?:report\.reused|report\.prior|originalDelivered|verifyReusedReportDelivery)\b/);
+ assert.match(entry,/await uploadVerifiedReportPairAtomic\(\{api,repository:policy\.controlRepository,runId,attempt,seat,json,txt\}\)/);
+ assert.match(entry,/await confirmVerifiedReportComment\(\{readComments:allComments,marker,body\}\)/);
 });
