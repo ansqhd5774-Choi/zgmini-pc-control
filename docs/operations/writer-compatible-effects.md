@@ -12,7 +12,7 @@
 {
   "path": "scripts/pc-writer/local-cycle.mjs",
   "change": "M",
-  "afterSha256": "<운영 원본에 정확 삽입 후 계산한 SHA256>",
+  "afterSha256": null,
   "candidateSha256": "<고정 후보 checkout의 해당 파일 전체 SHA256>",
   "insertions": [
     {"anchor": "<운영 원본의 고유한 한 줄>", "position": "before", "text": "// 검토된 최소 추가 코드\n"}
@@ -20,17 +20,17 @@
 }
 ```
 
-예시의 꺾쇠 값은 실제 값으로 치환한다. `afterSha256`는 Main 전체 파일의 해시가 아니다. `beforeSha256`는 공개 요청에서 받지 않고 기존 보호 A 원장에서 결합한다. candidate 해시는 후보의 출처를 고정할 뿐 후보 파일 전체를 복사하라는 지시가 아니다. 삽입은 기존 `validateInsertions`/`applyApprovedInsertions`/`materializeApprovedWriterFile`을 사용하며 고유 anchor, 순서, 원본 줄바꿈, 후보·원본·합성 결과 해시를 확인한다.
+예시의 꺾쇠 값은 실제 값으로 치환한다. 삽입 모드의 `afterSha256:null`은 정확한 삽입 목록과 보호 A 원본으로 준비 단계에서 AFTER 해시를 계산한다는 뜻이다. 일반챗이 비공개 원본/AFTER 해시를 미리 얻어야 하는 조건이 아니다. 이미 확인한 합성 AFTER SHA256을 명시하는 기존 방식도 지원한다. 전체 교체/A 파일의 null은 허용하지 않는다. `beforeSha256`는 공개 요청에서 받지 않고 기존 보호 A 원장에서 결합한다. candidate 해시는 후보의 출처를 고정할 뿐 후보 파일 전체를 복사하라는 지시가 아니다. 삽입은 기존 합성기를 재사용하며 고유 anchor, 순서, 원본 줄바꿈, 후보·원본 해시를 확인한다. 완성 manifest에는 반드시 구체적인 AFTER SHA256을 넣고 기존 설치기가 이를 다시 검증한다.
 
 공통 `local-cycle.mjs`/`run-local.mjs`의 작은 기능 변경은 운영 원본 기준 삽입을 우선한다. 명시적인 전체 교체는 계속 지원하지만, 운영 원본과 Main의 차이 및 새 import 범위를 확인한다. 실패했다고 자동으로 파일을 추가하거나 다른 모드로 바꾸지는 않는다.
 
 ## 실행 흐름
 
 1. 기존 A 원장·현재 HEAD/Config·대상 파일의 유효한 증거를 재사용한다. 파일 집합/M·A/후보/현재 원본이 그대로면 설치 방식만 바꾼다는 이유로 A를 반복 실행하지 않는다. 실제 범위·원본 변경만 해당 계약대로 확인한다.
-2. 기존 `insert-preview-readonly`/`pc-writer-insert-preview-once`로 anchor와 합성 AFTER 해시를 구한다. 원본·Task XML·삽입 본문을 결과에 공개하지 않는다. 실패한 요청은 그대로 보존한다.
+2. 검토된 정확한 삽입 목록을 준비한다. 기존 `insert-preview-readonly`/`pc-writer-insert-preview-once` 결과는 있으면 재사용한다. 해시 사전 확보가 불가능하면 삽입 항목의 `afterSha256:null`로 동일 검증을 기존 준비 단계 안에서 수행한다. 별도의 preview 성공을 새 필수 Gate로 만들지 않는다. 원본·Task XML·삽입 본문을 결과에 공개하지 않는다.
 3. Main의 정확한 효과 명세에 M 삽입 항목을 연결한다. effect 해시와 새 B 요청은 새 효과에 맞게 작성하며, 과거 실패/소모 requestId를 재사용하지 않는다.
 4. 기존 `pc-writer-prepare-readonly`가 보호 원본과 고정 후보에서 실제 AFTER를 합성한다. 의존성 검사는 이 합성 결과에 대해 수행하므로 Main 전체에만 있는 무관한 새 import를 의무화하지 않는다. 실제 삽입 코드에 필요한 새 import는 현재 원본 또는 같은 승인 파일 집합에 있어야 한다.
-5. 독립 Receiver가 같은 명세·A·현재 원본을 다시 확인한 뒤 기존 설치기의 CAS·공유 lease·단회 Claim·백업·잠시 중지/복원·rollback을 사용한다. 삽입 메타데이터도 효과/manifest 해시에 포함하며 설치 중 바꿀 수 없다. 준비 성공은 설치 권한이나 설치 성공이 아니다.
+5. 독립 Receiver가 같은 명세·A·현재 원본에서 AFTER를 다시 결정적으로 계산한 뒤 기존 설치기의 CAS·공유 lease·단회 Claim·백업·잠시 중지/복원·rollback을 사용한다. 삽입 메타데이터도 효과/manifest 해시에 포함하며 설치 중 바꿀 수 없다. 준비 성공은 설치 권한이나 설치 성공이 아니다. 실행 모듈만 바뀌고 설치된 7파일은 같으면 기존 Writer source-only 인계를 사용한다. 런타임 파일에 의미 없는 변경을 넣어 소스 핀 갱신 조건을 맞추지 않는다.
 
 ## 실패 결과 호환
 

@@ -64,7 +64,8 @@ export const sha256=bytes=>createHash('sha256').update(bytes).digest('hex');
 export function isWriterPreparationFile(file){
  const insert=object(file)&&Object.hasOwn(file,'insertions');
  if(!exact(file,insert?INSERT_EFFECT_FILE_KEYS:EFFECT_FILE_KEYS)||
-  !isScopedWriterPath(file.path)||!['M','A'].includes(file.change)||!SHA64.test(file.afterSha256))return false;
+  !isScopedWriterPath(file.path)||!['M','A'].includes(file.change)||
+  !(SHA64.test(file.afterSha256)||insert&&file.afterSha256===null))return false;
  if(insert){if(file.change!=='M'||!SHA64.test(file.candidateSha256))return false;validateInsertions(file.insertions);}
  return true;
 }
@@ -74,7 +75,8 @@ const insertionFields=file=>Object.hasOwn(file,'insertions')?{
 }:{};
 function matchesEffectFile(file,effect){
  if(!isWriterPreparationFile(effect)||!exact(file,Object.hasOwn(effect,'insertions')?INSERT_FILE_KEYS:FILE_KEYS))return false;
- return file.path===effect.path&&file.change===effect.change&&file.afterSha256===effect.afterSha256&&
+ return file.path===effect.path&&file.change===effect.change&&
+  (effect.afterSha256===null?SHA64.test(file.afterSha256):file.afterSha256===effect.afterSha256)&&
   (!Object.hasOwn(effect,'insertions')||file.candidateSha256===effect.candidateSha256&&
    JSON.stringify(insertionFields(file))===JSON.stringify(insertionFields(effect)));
 }
@@ -224,7 +226,7 @@ export function validateWriterBPreparationEffect(effect,{request,issueNumber,sco
  const target=new Map(scope.files.map(f=>[f.path,f.change])),seen=new Set();
  for(const f of effect.files){
   need(isWriterPreparationFile(f)&&
-   ['M','A'].includes(f.change)&&target.get(f.path)===f.change&&SHA64.test(f.afterSha256)&&
+   ['M','A'].includes(f.change)&&target.get(f.path)===f.change&&
    !seen.has(f.path.toLowerCase()),'WRITER_B_PREPARATION_SCOPE_STOP');
   seen.add(f.path.toLowerCase());
  }
@@ -277,7 +279,7 @@ export function validateWriterBPreimageReceipt({request,ledger,effect}={}){
  }
  for(const f of effect.files){
   need(isWriterPreparationFile(f)&&
-   ['M','A'].includes(f.change)&&SHA64.test(f.afterSha256)&&previous.get(f.path)?.expectedEffect===f.change,
+   ['M','A'].includes(f.change)&&previous.get(f.path)?.expectedEffect===f.change,
    'WRITER_B_PREIMAGE_FILESET_STOP');
  }
  return {result,previous};
@@ -305,7 +307,7 @@ export function bindWriterBPreimage({request,ledger,effect,observed}={}){
  seen.clear();
  const files=effect.files.map(f=>{
   need(isWriterPreparationFile(f)&&
-   ['M','A'].includes(f.change)&&SHA64.test(f.afterSha256)&&
+   ['M','A'].includes(f.change)&&
    !seen.has(f.path.toLowerCase())&&Object.hasOwn(observed.beforeSha256,f.path),
    'WRITER_B_PREIMAGE_FILESET_STOP');
   seen.add(f.path.toLowerCase());
@@ -318,9 +320,10 @@ export function bindWriterBPreimage({request,ledger,effect,observed}={}){
    p.exists===false&&p.state==='ABSENT'&&p.sha256===null&&
     p.existingAdditionCollision!==true,
    'WRITER_B_PREIMAGE_FILE_STATE_STOP');
-  need(observed.beforeSha256[f.path]===before&&before!==f.afterSha256,
+  const after=f.afterSha256===null?observed.afterSha256?.[f.path]:f.afterSha256;
+  need(SHA64.test(after??'')&&observed.beforeSha256[f.path]===before&&before!==after,
    'WRITER_B_PREIMAGE_FILE_DRIFT_STOP');
-  const bound={path:f.path,change:f.change,beforeSha256:before,afterSha256:f.afterSha256,...insertionFields(f)};
+  const bound={path:f.path,change:f.change,beforeSha256:before,afterSha256:after,...insertionFields(f)};
   if(bound.insertions){for(const op of bound.insertions)Object.freeze(op);Object.freeze(bound.insertions);}
   return Object.freeze(bound);
  });

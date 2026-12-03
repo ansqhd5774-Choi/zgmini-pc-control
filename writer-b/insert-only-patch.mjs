@@ -110,3 +110,16 @@ export function materializeApprovedWriterFile(entry,candidate,pcOriginal=null){
   'WRITER_B_OVERLAY_CANDIDATE_DRIFT_STOP');
  return candidate;
 }
+
+// Preparation may derive an insert-only AFTER from the exact protected A
+// original. The installer still receives a concrete, hash-bound manifest.
+// This is never a fallback for an unpinned whole-file replacement.
+export function materializePreparedWriterFile(entry,candidate,pcOriginal=null){
+ if(entry?.afterSha256===null&&Object.hasOwn(entry,'insertions')){
+  need(entry.change==='M'&&Buffer.isBuffer(pcOriginal)&&sha256(pcOriginal)===entry.beforeSha256,
+   'WRITER_B_INSERT_PREIMAGE_DRIFT_STOP');
+  const after=applyApprovedInsertions(pcOriginal,entry.insertions,{filePath:entry.path});
+  return materializeApprovedWriterFile({...entry,afterSha256:sha256(after)},candidate,pcOriginal);
+ }
+ return materializeApprovedWriterFile(entry,candidate,pcOriginal);
+}

@@ -372,6 +372,24 @@ function independentInsertFixture(){
  x.issue.body=JSON.stringify({...JSON.parse(x.issue.body),effectSha256:sha256(x.effectBytes)});
  return x;
 }
+test('insert-only effects may derive AFTER privately from protected A without caller-known operational hashes',()=>{
+ const x=independentInsertFixture(),effect=JSON.parse(x.effectBytes),file=effect.files[0];
+ file.afterSha256=null;x.observed.afterSha256={[file.path]:x.manifest.files[0].afterSha256};
+ x.effectBytes=Buffer.from(JSON.stringify(effect));x.issue.body=JSON.stringify({...JSON.parse(x.issue.body),effectSha256:sha256(x.effectBytes)});
+ const authorization=authorizeIndependentScopedWriter(x);
+ assert.match(authorization.manifest.files[0].afterSha256,/^[a-f0-9]{64}$/);
+ assert.ok(Object.isFrozen(authorization.manifest.files[0].insertions));
+});
+test('derived AFTER cannot be missing, malformed or used for whole replacement',()=>{
+ for(const after of [undefined,{}, {'scripts/pc-writer/run-local.mjs':'not-a-sha'}]){
+  const x=independentInsertFixture(),e=JSON.parse(x.effectBytes);e.files[0].afterSha256=null;x.observed.afterSha256=after;
+  x.effectBytes=Buffer.from(JSON.stringify(e));x.issue.body=JSON.stringify({...JSON.parse(x.issue.body),effectSha256:sha256(x.effectBytes)});
+  assert.throws(()=>authorizeIndependentScopedWriter(x),/^Error: WRITER_B_/);
+ }
+ const x=independentFixture(),e=JSON.parse(x.effectBytes);e.files[0].afterSha256=null;
+ x.effectBytes=Buffer.from(JSON.stringify(e));x.issue.body=JSON.stringify({...JSON.parse(x.issue.body),effectSha256:sha256(x.effectBytes)});
+ assert.throws(()=>authorizeIndependentScopedWriter(x),/^Error: WRITER_B_/);
+});
 test('independent scoped B accepts mixed historical replacement/addition and insert-only without changing the envelope',()=>{
  const x=independentInsertFixture(),a=authorizeIndependentScopedWriter(x);
  assert.equal(a.manifest.files.length,10);assert.equal(a.manifest.files[0].insertions.length,1);
