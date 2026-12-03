@@ -118,7 +118,7 @@ export function cleanupVerifiedJobTemps({
   for(const name of expected)fs.unlinkSync(path.join(workspace,name));
   fs.rmdirSync(workspace);
   fs.unlinkSync(pointerFile);
-  return {status:'CLEANED',files:5};
+  return {status:'CLEANED',files:expected.length+1};
  }catch{
   // Fail closed. A cleanup problem cannot turn an already-published report
   // into an execution failure or trigger a repeat of the original operation.
