@@ -109,3 +109,38 @@ test('two different immutable outputs for one date are not arbitrarily selected'
  assert.equal(r.privateOutput.state,'PRIVATE_SAME_DATE_AMBIGUOUS');
  assert.equal(r.privateOutput.fileSha256,null);
 });
+
+test('existing core-status reader returns fixed Nasdaq outcome without changing stock verdict',t=>{
+ const {root,base}=fixture(t),source='a'.repeat(40);
+ fs.writeFileSync(path.join(base,'nasdaq-last-run.json'),JSON.stringify({
+  schema:'ZGMINI_NASDAQ_ETF_LAST_RUN_V1',at:'2026-12-03T04:55:00.000Z',source,
+  backfill:{status:'BUDGET_EXHAUSTED',downloaded:0,missing:720},
+  calculation:{status:'ETF_FG_INPUTS_INCOMPLETE',reason:'INPUTS_MISSING',
+   missingDates:720,ready:0,d1Writes:0,missingSymbols:{QQQ:720},secret:'NEVER_RETURN_RAW'}
+ }));
+ const r=inspectUsBreadthR2PrivateReadonly(root,{approvedSourceSha:source});
+ assert.equal(r.status,'PASS');
+ assert.equal(r.nasdaqLastRun.state,'RECORDED_SOURCE_MATCHED');
+ assert.equal(r.nasdaqLastRun.backfill.missing,720);
+ assert.equal(r.nasdaqLastRun.calculation.missingDates,720);
+ assert.equal(r.nasdaqLastRun.livePublicationVerified,false);
+ assert.doesNotMatch(JSON.stringify(r.nasdaqLastRun),/NEVER_RETURN_RAW|missingSymbols|QQQ/);
+ assert.equal(r.operationalWrites,0);
+});
+test('missing or mismatched Nasdaq checkpoint does not gate other work or claim live publication',t=>{
+ const {root,base}=fixture(t);
+ assert.equal(inspectUsBreadthR2PrivateReadonly(root).nasdaqLastRun.state,'CHECKPOINT_UNAVAILABLE');
+ fs.writeFileSync(path.join(base,'nasdaq-last-run.json'),JSON.stringify({
+  schema:'ZGMINI_NASDAQ_ETF_LAST_RUN_V1',at:'2026-12-03T04:55:00.000Z',source:'b'.repeat(40),
+  backfill:{status:'PRIVATE_SECRET_CODE',code:'PRIVATE_TOKEN',downloaded:41},
+  calculation:{status:'ETF_FG_D1_CAS_READBACK_VERIFIED',points:250,d1Writes:1,score:55}
+ }));
+ const r=inspectUsBreadthR2PrivateReadonly(root,{approvedSourceSha:'a'.repeat(40)});
+ assert.equal(r.status,'PASS');
+ assert.equal(r.nasdaqLastRun.sourceMatchesApproved,false);
+ assert.equal(r.nasdaqLastRun.backfill.status,null);
+ assert.equal(r.nasdaqLastRun.backfill.code,null);
+ assert.equal(r.nasdaqLastRun.backfill.downloaded,null);
+ assert.equal(r.nasdaqLastRun.livePublicationVerified,false);
+ assert.equal(r.nasdaqLastRun.calculation.score,undefined);
+});

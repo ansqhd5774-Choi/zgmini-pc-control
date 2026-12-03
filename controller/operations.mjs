@@ -346,7 +346,7 @@ export async function runOperation(request,context){
    {taskXmlHashes:context.protectedTaskHashes,retiredTaskEvidence:retiredProbe,onStage}:
    {queryTask,retiredTaskEvidence:retiredProbe,onStage};
   const core=readCore(dataRoot,options);
-   core.usBreadthR2=inspectUsBreadthR2PrivateReadonly(dataRoot);
+   core.usBreadthR2=inspectUsBreadthR2PrivateReadonly(dataRoot,{approvedSourceSha:core.approvedSourceSha});
    const taskObservationUnverified=partial||core.retiredTaskObservation==='UNVERIFIED';
    return {status:taskObservationUnverified?'STATE_UNKNOWN':'PASS',
    code:taskObservationUnverified?'CORE_READONLY_TASK_OBSERVATION_UNVERIFIED':'CORE_READONLY_DIAGNOSIS',core,
