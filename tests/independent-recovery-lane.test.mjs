@@ -10,6 +10,7 @@ import {startRecoveryInstaller} from '../tools/independent-recovery-lane.mjs';
 import {execFileSync} from 'node:child_process';
 import {pathToFileURL} from 'node:url';
 import {parseWriterPreparationIssue,projectWriterPreparation,projectWriterPreparationDiagnostics,processWriterPreparationIssue} from '../tools/independent-recovery-lane.mjs';
+import {projectWriterPreparationImportDiagnostics} from '../tools/independent-recovery-lane.mjs';
 
 const prepareIssue=()=>({number:9000,state:'open',title:'pc-writer-prepare-readonly',
  user:{id:327938088,login:'ansqhd5774-Choi'},labels:[{name:'pc-maintenance'}],body:JSON.stringify({
@@ -25,6 +26,20 @@ function preparationFixture(){
  prepare:()=>{executions++;return prepared();},publish:()=>{posts++;}
  }};
 }
+test('explicit safe preparation import paths reach delivery, private-only evidence never does',async()=>{
+ const diagnostics={code:'WRITER_B_IMPORT_MISSING_DEPENDENCY_STOP',diagnostic:{sourceKind:'APPROVED_AFTER',
+  sourcePath:'scripts/pc-writer/local-cycle.mjs',dependencyPath:'lib/missing.mjs',reason:'NOT_FOUND'}};
+ const x=preparationFixture();let delivered;
+ x.ports.prepare=()=>{throw Object.assign(Error(),{code:diagnostics.code,importDiagnostics:diagnostics,privateImportDiagnostics:{...diagnostics,raw:'secret'}});};
+ x.ports.publish=(_r,v)=>{delivered=v;};
+ assert.equal((await processWriterPreparationIssue(prepareIssue(),x.ports)).status,'BLOCKED');
+ assert.deepEqual(delivered.importDiagnostics,diagnostics);assert.equal(delivered.privateImportDiagnostics,undefined);
+ assert.equal(JSON.stringify(delivered).includes('secret'),false);
+ await processWriterPreparationIssue(prepareIssue(),x.ports);assert.deepEqual(delivered.importDiagnostics,diagnostics);
+ assert.deepEqual(projectWriterPreparationImportDiagnostics({code:diagnostics.code,privateImportDiagnostics:diagnostics}),{});
+ assert.deepEqual(projectWriterPreparationImportDiagnostics({code:diagnostics.code,importDiagnostics:{...diagnostics,
+  diagnostic:{...diagnostics.diagnostic,dependencyPath:'C:/private/file.mjs'}}}),{});
+});
 test('fixed Writer preparation accepts only existing A reference, never arbitrary command/path or B mode',()=>{
  assert.equal(parseWriterPreparationIssue(prepareIssue()).preimageIssueNumber,5437);
  for(const mutate of [x=>x.user.id++,x=>x.labels=[],x=>x.state='closed',x=>x.pull_request={},

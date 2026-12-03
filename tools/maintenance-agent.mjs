@@ -19,7 +19,7 @@ import {parseExecutionSourceReference,validateMaintenanceRequest,validateUpdateR
   validateS6OnceIssueEnvelope,validateS6OnceBManifest,
   WATCHDOG_REFRESH_ISSUE_TITLE,validateWatchdogRefreshRequest,
   INDEPENDENT_WRITER_OPERATION,INDEPENDENT_WRITER_ISSUE_TITLE,validateIndependentWriterIssueEnvelope,
-  independentWriterExecutionFiles} from "./maintenance-contract.mjs";
+  independentWriterExecutionFiles,writerImportDiagnosticProjection} from "./maintenance-contract.mjs";
 import {acquireMaintenanceLock} from "./maintenance-lock.mjs";
 
 const CONTROL_REPOSITORY="ansqhd5774-Choi/zgmini-pc-control";
@@ -800,6 +800,7 @@ export function normalizedResult(request,result,code){
       writerSourceSha:writerSuccess?(from.sourceSha??from.writerSourceSha):null,
       writerCandidateSourceSha:writerSuccess?(from.candidateSourceSha??from.writerCandidateSourceSha):null,
       writerFileCount:writerSuccess?(from.fileCount??from.writerFileCount):null,
+      ...(!writerSuccess?writerImportDiagnosticProjection(from):{}),
       automaticRetryAllowed:false}:{}),
     status,code:safeCode(writer&&writerStatus==='WRITER_B_INSTALLED_VERIFIED'&&!writerSuccess?
       'WRITER_B_RESULT_UNVERIFIED':code??from.code??"UNKNOWN_OUTCOME"),
@@ -881,6 +882,7 @@ function resultComment(result,uploadStatus=null,revision=0){
       'WRITER_SOURCE_SHA: '+(result.writerSourceSha??'UNVERIFIED'),
       'WRITER_CANDIDATE_SHA: '+(result.writerCandidateSourceSha??'UNVERIFIED'),
       'WRITER_FILE_COUNT: '+(result.writerFileCount??'UNVERIFIED'),
+      ...(result.importDiagnostics?['WRITER_IMPORT_DIAGNOSTICS: '+JSON.stringify(writerImportDiagnosticProjection(result).importDiagnostics)]:[]),
       'AUTOMATIC_RETRY_ALLOWED: false'
     ]:result.targetWatchdogSourceSha?[
       `TARGET_WATCHDOG_SOURCE_SHA: ${result.targetWatchdogSourceSha}`,
@@ -1840,7 +1842,7 @@ export function createMaintenanceAgent({
           verifyOrigin,onInstallStart:()=>{invoked=true;}});
         persistResult(entry,normalizedResult(request,result,result?.code));
       }catch(error){
-        persistResult(entry,normalizedResult(request,{status:invoked?'UNKNOWN':'BLOCKED'},
+        persistResult(entry,normalizedResult(request,{status:invoked?'UNKNOWN':'BLOCKED',...writerImportDiagnosticProjection(error)},
           invoked?'WRITER_B_OUTCOME_UNKNOWN_NO_REPLAY':
            /^WRITER_B_[A-Z0-9_]{1,70}$/.test(error?.code??error?.message??'')?
             (error.code??error.message):'WRITER_B_RECEIVER_PREPARATION_STOP'));

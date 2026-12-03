@@ -363,3 +363,36 @@ test('independent envelope alone grants no install authority',()=>{
  const x=independentFixture();
  assert.throws(()=>assertAuthenticatedWriterBIssue(readIndependentWriterRequest(x)),{code:'WRITER_B_UNVERIFIED_ISSUE_STOP'});
 });
+
+function independentInsertFixture(){
+ const x=independentFixture(),effect=JSON.parse(x.effectBytes),patch={candidateSha256:H('candidate-main'),
+  insertions:[{anchor:'const stable=1;',position:'after',text:'// approved feature only\n'}]};
+ Object.assign(effect.files[0],patch);Object.assign(x.manifest.files[0],structuredClone(patch));
+ x.effectBytes=Buffer.from(JSON.stringify(effect));
+ x.issue.body=JSON.stringify({...JSON.parse(x.issue.body),effectSha256:sha256(x.effectBytes)});
+ return x;
+}
+test('independent scoped B accepts mixed historical replacement/addition and insert-only without changing the envelope',()=>{
+ const x=independentInsertFixture(),a=authorizeIndependentScopedWriter(x);
+ assert.equal(a.manifest.files.length,10);assert.equal(a.manifest.files[0].insertions.length,1);
+ assert.ok(Object.isFrozen(a.manifest.files[0].insertions[0]));
+ assert.equal(Object.hasOwn(a.manifest.files[1],'insertions'),false);
+ assert.equal(a.manifest.files[0].beforeSha256,x.observed.beforeSha256[a.manifest.files[0].path]);
+});
+for(const [name,change] of [
+ ['removed insertion metadata',x=>{delete x.manifest.files[0].insertions;delete x.manifest.files[0].candidateSha256;}],
+ ['changed candidate',x=>x.manifest.files[0].candidateSha256=H('different candidate')],
+ ['changed insertion text',x=>x.manifest.files[0].insertions[0].text='// unapproved\n'],
+ ['changed original',x=>x.manifest.files[0].beforeSha256=H('different before')],
+])test('insert-only scoped B rejects '+name,()=>{
+ const x=independentInsertFixture();change(x);assert.throws(()=>authorizeIndependentScopedWriter(x),/^Error: WRITER_B_/);
+});
+test('insert-only effects reject additions, unknown executable fields and ambiguous contracts',()=>{
+ for(const mutate of [e=>e.files[1].insertions=[{anchor:'x',position:'after',text:'x\n'}],
+  e=>e.files[0].command='execute',e=>delete e.files[0].candidateSha256,
+  e=>e.files[0].insertions[0].position='replace']){
+  const x=independentInsertFixture(),e=JSON.parse(x.effectBytes);mutate(e);x.effectBytes=Buffer.from(JSON.stringify(e));
+  x.issue.body=JSON.stringify({...JSON.parse(x.issue.body),effectSha256:sha256(x.effectBytes)});
+  assert.throws(()=>authorizeIndependentScopedWriter(x),/^Error: WRITER_B_/);
+ }
+});

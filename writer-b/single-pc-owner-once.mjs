@@ -11,7 +11,7 @@ import {validatePreimageApproval} from '../controller/preimage-manifest-contract
 import {readFixedReadonlyBytes} from '../controller/fixed-readonly-bytes.mjs';
 import {performWriterBInstall,verifyWriterBPreimage,verifyWriterBCandidate} from './installer.mjs';
 import {isolatedGitEnvironment} from './git-environment.mjs';
-import {safeWriterBImportDiagnostic,safeWriterBImportDiagnosticBatch} from './import-availability.mjs';
+import {safeWriterBImportDiagnostic,safeWriterBImportDiagnosticBatch,writerBImportDiagnosticProjection} from './import-availability.mjs';
 
 const REPO='ansqhd5774-Choi/zgmini-pc-control';
 const root=fileURLToPath(new URL('../',import.meta.url));
@@ -155,6 +155,7 @@ export function privatePreparationImportEvidence(error){
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
  try{await main();}catch(e){console.log(JSON.stringify({status:'WRITER_B_SINGLE_PC_SETUP_STOP',
   code:singlePcWriterStopCode(e),
+  ...writerBImportDiagnosticProjection(e),
   ...(safePreparationDiagnostics(e)?{preparationDiagnostics:safePreparationDiagnostics(e)}:{}),
   ...(process.argv[2]==='--prepare'?privatePreparationImportEvidence(e):{}),
   ...(e.preimageCheck?{preimageCheck:e.preimageCheck}:{})}));process.exitCode=1;}
