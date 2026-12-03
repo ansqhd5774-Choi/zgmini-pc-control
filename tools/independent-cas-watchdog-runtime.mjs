@@ -386,7 +386,7 @@ export function verifyIndependentPreflight(check){
  }
 }
 const PUBLIC_RESULT_CODES=new Set([...PUBLIC_OPERATING_AUDIT_CODES,...INDEPENDENT_PREFLIGHT_CODES,'CONTROLLER_TRANSITION_ACTIVE','REGISTERED_A_OPERATION_REQUIRED','A_READONLY_EFFECT_NOT_ALLOWED','ALL_EXECUTION_SLOTS_BUSY','RESOURCE_WAIT_MEMORY','LEASE_BUSY','PROTECTED_TASK_XML_QUERY_FAILED','PROTECTED_STATE_POSTCHECK_UNVERIFIED','MAINTENANCE_EXECUTION_ADAPTER_NOT_INSTALLED','INDEPENDENT_EXECUTION_OUTCOME_UNKNOWN','PREFLIGHT_NOT_COMPLETED','RESULT_UNVERIFIED','JOB_EXECUTION_TIMEOUT','WORKER_RESULT_MISSING','WORKER_TERMINATION_UNVERIFIED']);
-export  // Fixed public projection: no paths, raw messages, arbitrary hostnames or raw
+// Fixed public projection: no paths, raw messages, arbitrary hostnames or raw
  // results. The original issue and independent receipt must already be bound.
 const DIAGNOSTIC_OPERATIONS=new Set(['core-status','provider-activity-runtime-readonly']);
 const DIAGNOSTIC_CODES=new Set(['CORE_READONLY_DIAGNOSIS','CORE_READONLY_TASK_OBSERVATION_UNVERIFIED','CORE_CONFIG_PARSE_FAILED','REQUEST_LEDGER_PARSE_FAILED','READONLY_RESULT_PROTECTION_UNVERIFIED','PROTECTED_STATE_DRIFT_OBSERVED','INTERNAL_EXECUTION_ERROR','PROVIDER_ACTIVITY_OBSERVED','PROVIDER_ACTIVITY_PARTIAL','PROVIDER_ACTIVITY_NO_OBSERVED_HOSTS',...PUBLIC_RESULT_CODES]);
@@ -516,7 +516,7 @@ function publishIndependentDiagnostic(issue,receipt,root,run){
   return created?.user?.id===OWNER_ID&&created.body===body;
  }catch{return false;}
 }
-function independentPublicReceipt(receipt){
+export function independentPublicReceipt(receipt){
  const writerSummary=receipt.grade==='A'?projectIndependentWriterSummary(receipt.writerSummary):null;
  const status=['PASS','FAIL','BLOCKED','UNKNOWN','STATE_UNKNOWN','QUEUED','SUCCEEDED','POSTCHECK_PENDING'].includes(receipt.status)?receipt.status:'UNKNOWN';
  return '<!-- zgmini-independent-job:'+receipt.issueNumber+' -->\nIndependent Controller '+receipt.grade+' — '+status+'\n\nexecutionRoute=INDEPENDENT_WATCHDOG; issue='+receipt.issueNumber+'; code='+(PUBLIC_RESULT_CODES.has(receipt.code)?receipt.code:'RESULT_REDACTED')+
