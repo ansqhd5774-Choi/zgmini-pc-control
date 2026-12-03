@@ -84,7 +84,7 @@ export async function uploadVerifiedReportPairAtomic({api,repository,runId,attem
   const tree=await api('git/trees','POST',{base_tree:parent.data.tree.sha,tree:verifiedBlobs});
   if(tree.status!==201||!/^([a-f0-9]{40})$/.test(tree.data?.sha??''))throw uploadFailure('REPORT_GIT_TREE_CREATE_UNVERIFIED');
   const commit=await api('git/commits','POST',{message:`report: PC job ${runId}-${attempt} seat ${seat} (JSON+TXT)`,
-   tree:tree.data.sha,parents:[{sha:parentSha}]});
+   tree:tree.data.sha,parents:[parentSha]});
   if(commit.status!==201||!/^([a-f0-9]{40})$/.test(commit.data?.sha??''))throw uploadFailure('REPORT_GIT_COMMIT_CREATE_UNVERIFIED');
   const commitSha=commit.data.sha;
   let update;
