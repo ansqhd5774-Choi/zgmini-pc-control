@@ -8,6 +8,7 @@ import {verifyIndependentCasBundle,independentCasFiles} from './independent-cas-
 import {inspectInstalledBytes} from './independent-cas-installed-bytes.mjs';
 import {planIndependentRecovery} from './independent-cas-contract.mjs';
 import {recordIndependentIncident} from './independent-cas-receipt-store.mjs';
+import {pollIndependentResearch,independentResearchResultCodes} from './independent-cas-operation-handlers.mjs';
 import {readFixedReadonlyBytes} from './independent-writer/fixed-readonly-bytes.mjs';
 
 const REPO='ansqhd5774-Choi/zgmini-pc-control',REPO_ID=1442936296;
@@ -273,7 +274,7 @@ export function independentControllerEnabled(installed){
   Object.entries(independentControllerPolicy).every(([k,v])=>Array.isArray(v)?JSON.stringify(p[k])===JSON.stringify(v):p[k]===v);
 }
 export function independentExecutionRoute(issue){
- if(issue?.title==='pc-independent-job')return 'A';
+ if(['pc-independent-job','pc-independent-research'].includes(issue?.title))return 'A';
  if(['pc-maintenance-handoff','pc-independent-installed-recovery','pc-controller-installed-recovery','pc-controller-s6-once'].includes(issue?.title))return 'C';
  if(['pc-controller-update','pc-r6-host-register','pc-theme-nine-r54-sixfile-install',
   'pc-source-bundle-register','pc-controller-installed-recovery','pc-controller-s6-once','pc-writer-source-install'].includes(issue?.title))return 'B';
@@ -374,7 +375,8 @@ export async function executeIndependentJob(issue,{executeA,executeB}={}){
   result.status==='PASS'&&/^[a-f0-9]{40}$/.test(result.actualExecutionSha??'')?result.actualExecutionSha:null;
  return {status:result?.status??'UNKNOWN',code:result?.code??'RESULT_UNVERIFIED',grade,
   ...(executionSha?{actualExecutionSha:executionSha}:{}),
-  ...(writerSummary?{writerSummary}:{})};
+  ...(writerSummary?{writerSummary}:{}),
+  ...(grade==='A'&&issue.title==='pc-independent-research'&&result?.researchSummary?{researchSummary:result.researchSummary}:{})};
 }
 const PUBLIC_OPERATING_AUDIT_CODES=new Set(['OPERATING_AUDIT_READONLY_VERIFIED','OPERATING_AUDIT_EVIDENCE_INCOMPLETE','RUNNER_COMMAND_EXECUTED']);
 const INDEPENDENT_PREFLIGHT_CODES=new Set(["INDEPENDENT_RUNTIME_MANIFEST_PINS_INVALID","INDEPENDENT_RUNTIME_ROOT_UNTRUSTED","INDEPENDENT_RUNTIME_MANIFEST_UNTRUSTED","INDEPENDENT_RUNTIME_MANIFEST_CHANGED","INDEPENDENT_RUNTIME_MANIFEST_DIGEST_MISMATCH","INDEPENDENT_RUNTIME_MANIFEST_INVALID","INDEPENDENT_RUNTIME_MANIFEST_IDENTITY_MISMATCH","INDEPENDENT_EXECUTOR_PATH_ALIAS","INDEPENDENT_EXECUTOR_MANIFEST_INVALID","INDEPENDENT_EXECUTOR_PATH_INVALID","INDEPENDENT_EXECUTOR_BYTES_UNVERIFIED","INDEPENDENT_PREFLIGHT_EXCEPTION"]);
@@ -385,7 +387,7 @@ export function verifyIndependentPreflight(check){
   return {ok:false,result:{status:'BLOCKED',code}};
  }
 }
-const PUBLIC_RESULT_CODES=new Set([...PUBLIC_OPERATING_AUDIT_CODES,...INDEPENDENT_PREFLIGHT_CODES,'CONTROLLER_TRANSITION_ACTIVE','REGISTERED_A_OPERATION_REQUIRED','A_READONLY_EFFECT_NOT_ALLOWED','ALL_EXECUTION_SLOTS_BUSY','RESOURCE_WAIT_MEMORY','LEASE_BUSY','PROTECTED_TASK_XML_QUERY_FAILED','PROTECTED_STATE_POSTCHECK_UNVERIFIED','MAINTENANCE_EXECUTION_ADAPTER_NOT_INSTALLED','INDEPENDENT_EXECUTION_OUTCOME_UNKNOWN','PREFLIGHT_NOT_COMPLETED','RESULT_UNVERIFIED','JOB_EXECUTION_TIMEOUT','WORKER_RESULT_MISSING','WORKER_TERMINATION_UNVERIFIED']);
+const PUBLIC_RESULT_CODES=new Set([...PUBLIC_OPERATING_AUDIT_CODES,...INDEPENDENT_PREFLIGHT_CODES,...independentResearchResultCodes,'RESEARCH_COMPLETED','RESEARCH_RUNNING','RESEARCH_RESOURCE_WAIT','RESEARCH_REQUEST_INVALID','RESEARCH_PREPARATION_FAILED','RESEARCH_FUNCTION_FAILED','RESEARCH_RESULT_CHECK_FAILED','RESEARCH_OUTCOME_UNVERIFIED','CONTROLLER_TRANSITION_ACTIVE','REGISTERED_A_OPERATION_REQUIRED','A_READONLY_EFFECT_NOT_ALLOWED','ALL_EXECUTION_SLOTS_BUSY','RESOURCE_WAIT_MEMORY','LEASE_BUSY','PROTECTED_TASK_XML_QUERY_FAILED','PROTECTED_STATE_POSTCHECK_UNVERIFIED','MAINTENANCE_EXECUTION_ADAPTER_NOT_INSTALLED','INDEPENDENT_EXECUTION_OUTCOME_UNKNOWN','PREFLIGHT_NOT_COMPLETED','RESULT_UNVERIFIED','JOB_EXECUTION_TIMEOUT','WORKER_RESULT_MISSING','WORKER_TERMINATION_UNVERIFIED']);
 // Fixed public projection: no paths, raw messages, arbitrary hostnames or raw
  // results. The original issue and independent receipt must already be bound.
 const DIAGNOSTIC_OPERATIONS=new Set(['core-status','provider-activity-runtime-readonly','company-universe-sources-readonly']);
@@ -537,12 +539,18 @@ function publishIndependentDiagnostic(issue,receipt,root,run){
   return created?.user?.id===OWNER_ID&&created.body===body;
  }catch{return false;}
 }
+export function projectIndependentResearchReceipt(r){
+ if(!r||!/^[a-f0-9]{40}$/.test(r.sourceSha??'')||!/^[a-f0-9]{64}$/.test(r.resultSha256??''))return null;
+ return {outcome:['CANDIDATE','PARTIAL','INPUTS_MISSING','READY','UNAVAILABLE'].includes(r.outcome)?r.outcome:null,sourceSha:r.sourceSha,completed:r.completed===true,resultSha256:r.resultSha256,operationalWrites:0,publicationAllowed:false,
+ checks:Array.isArray(r.checks)?r.checks.slice(0,32).filter(c=>/^[a-z0-9-]{1,60}$/.test(c?.id??'')).map(c=>({id:c.id,passed:c.passed===true,observedCount:Number.isSafeInteger(c.observedCount)&&c.observedCount>=0&&c.observedCount<=100000?c.observedCount:null,finiteValueCount:Number.isSafeInteger(c.finiteValueCount)&&c.finiteValueCount>=0&&c.finiteValueCount<=3200000?c.finiteValueCount:null})):[]};
+}
 export function independentPublicReceipt(receipt){
  const writerSummary=receipt.grade==='A'?projectIndependentWriterSummary(receipt.writerSummary):null;
  const status=['PASS','FAIL','BLOCKED','UNKNOWN','STATE_UNKNOWN','QUEUED','SUCCEEDED','POSTCHECK_PENDING'].includes(receipt.status)?receipt.status:'UNKNOWN';
  return '<!-- zgmini-independent-job:'+receipt.issueNumber+' -->\nIndependent Controller '+receipt.grade+' — '+status+'\n\nexecutionRoute=INDEPENDENT_WATCHDOG; issue='+receipt.issueNumber+'; code='+(PUBLIC_RESULT_CODES.has(receipt.code)?receipt.code:'RESULT_REDACTED')+
   (receipt.grade==='A'&&status==='PASS'&&typeof receipt.actualExecutionSha==='string'&&/^[a-f0-9]{40}$/.test(receipt.actualExecutionSha)?'; actualExecutionSha='+receipt.actualExecutionSha:'')+
-  (writerSummary?'\n\nWRITER_CALCULATION_DIAGNOSTICS: '+JSON.stringify(writerSummary):'');
+  (writerSummary?'\n\nWRITER_CALCULATION_DIAGNOSTICS: '+JSON.stringify(writerSummary):'')+
+  (receipt.researchSummary?'\n\nRESEARCH_RESULT: '+JSON.stringify(projectIndependentResearchReceipt(receipt.researchSummary)):'');
 }
 function publishIndependentJobReceipt(receipt,run){
  if(receipt.status==='RUNNING')return false;
@@ -657,6 +665,8 @@ export async function pollIndependentController({installed,run=execFileSync,plat
     executeA:executeAPort??(async issue=>{
      if(transitionActive())
       return {status:'BLOCKED',code:'CONTROLLER_TRANSITION_ACTIVE'};
+     if(issue.title==='pc-independent-research')return pollIndependentResearch(issue,{receipts,
+      readJson:async endpoint=>ghJson(['repos/ansqhd5774-Choi/zgmini/'+endpoint],run)});
      const preflight=verifyIndependentPreflight(()=>{
       const pin=verifyIndependentRuntimeManifest({installed,kind:'controller',root:control});
       verifyInstalledExecutionFiles(control,pin.manifest.controllerFiles,['controller/engine.mjs','controller/common.mjs','controller/operations.mjs','controller/worker.mjs','config/operations.json']);
@@ -715,8 +725,9 @@ export async function pollIndependentController({installed,run=execFileSync,plat
    const terminal={...start,status:result.status,code:/^[A-Z0-9_]{1,100}$/.test(result.code??'')?result.code:'RESULT_REDACTED',
     at:new Date().toISOString(),executionRoute:'INDEPENDENT_WATCHDOG',
     ...(result.actualExecutionSha?{actualExecutionSha:result.actualExecutionSha}:{}),
+    ...(result.researchSummary?{researchSummary:projectIndependentResearchReceipt(result.researchSummary)}:{}),
    ...(result.writerSummary?{writerSummary:result.writerSummary}:{}),
-    resumeAllowed:result.status==='QUEUED'&&['MAINTENANCE_INSTALL_IN_PROGRESS','ALL_EXECUTION_SLOTS_BUSY','INDEPENDENT_MAINTENANCE_PENDING'].includes(result.code)};
+    resumeAllowed:result.status==='QUEUED'&&['MAINTENANCE_INSTALL_IN_PROGRESS','ALL_EXECUTION_SLOTS_BUSY','INDEPENDENT_MAINTENANCE_PENDING','RESEARCH_RUNNING','RESEARCH_RESOURCE_WAIT'].includes(result.code)};
    // An unchanged, already delivered Receiver-wait receipt needs no repeated
    // remote comment lookup. Never reuse delivery proof for a changed outcome.
    const receiverPending=grade==='B'&&terminal.status==='QUEUED'&&
@@ -736,6 +747,7 @@ export async function pollIndependentController({installed,run=execFileSync,plat
    // and its normal resume path, but allow one later independent A effect.
    // All other results, including uncertain effects/receipt failures, stop
    // the poll as before. No parallel mutation or new scheduler is introduced.
+   if(terminal.status==='QUEUED'&&['RESEARCH_RUNNING','RESEARCH_RESOURCE_WAIT'].includes(terminal.code)){isolatedIssues.push({status:terminal.status,code:terminal.code,issueNumber:issue.number});continue;}
    if(receiverPending&&!transitionActive()){
     pendingMaintenance=terminal;
     continue;

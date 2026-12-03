@@ -36,3 +36,200 @@ export function createIndependentCasOperationHandlers({maintenance,controlRoot='
   }
  });
 }
+
+// Common, immutable-source, stored-data research. It is deliberately separate
+// from Writer installation/publication: new research functions need no new
+// Controller operation and cannot inherit operational write authority.
+import fs from 'node:fs';
+import os from 'node:os';
+import {createHash,randomUUID} from 'node:crypto';
+import {createRequire} from 'node:module';
+import {spawn as spawnProcess,execFileSync} from 'node:child_process';
+const researchHash=b=>createHash('sha256').update(b).digest('hex');
+const researchNeed=(x,code)=>{if(!x)throw Object.assign(Error(code),{code});};
+const researchRelative=p=>typeof p==='string'&&p.length<=240&&/^[a-zA-Z0-9][a-zA-Z0-9_./-]*$/.test(p)&&!p.split('/').some(x=>!x||x==='.'||x==='..'||/^\./.test(x));
+export function validateIndependentResearchRequest(r){
+ const keys=['schema','requestId','sourceRepository','sourceSha','entry','exportName','args','readPaths','packages','timeoutSeconds','checks'];
+ researchNeed(r&&typeof r==='object'&&!Array.isArray(r)&&Object.keys(r).length===keys.length&&keys.every(k=>Object.hasOwn(r,k)),'RESEARCH_REQUEST_INVALID');
+ researchNeed(r.schema==='ZGMINI_INDEPENDENT_RESEARCH_V1'&&/^pc-[a-z0-9-]{5,76}$/.test(r.requestId??'')&&r.sourceRepository==='ansqhd5774-Choi/zgmini'&&/^[a-f0-9]{40}$/.test(r.sourceSha??''),'RESEARCH_SOURCE_INVALID');
+ researchNeed(researchRelative(r.entry)&&r.entry.endsWith('.mjs')&&/^[a-zA-Z_$][a-zA-Z0-9_$]{0,100}$/.test(r.exportName??''),'RESEARCH_ENTRY_INVALID');
+ researchNeed(Array.isArray(r.args)&&Buffer.byteLength(JSON.stringify(r.args))<=16384&&Array.isArray(r.readPaths)&&r.readPaths.length<=12&&new Set(r.readPaths).size===r.readPaths.length,'RESEARCH_INPUT_INVALID');
+ for(const p of r.readPaths)researchNeed(researchRelative(p)&&p.split('/').length>=3&&!/(^|\/)(?:.*(?:credential|secret|token)|config|.*\.env|.*\.key)(?:[./]|$)/i.test(p),'RESEARCH_READ_SCOPE_INVALID');
+ researchNeed(Array.isArray(r.packages)&&r.packages.length<=8&&new Set(r.packages).size===r.packages.length&&r.packages.every(p=>/^(?:@[a-z0-9-]+\/)?[a-z0-9-]+$/.test(p)),'RESEARCH_PACKAGES_INVALID');
+ researchNeed(Number.isSafeInteger(r.timeoutSeconds)&&r.timeoutSeconds>=10&&r.timeoutSeconds<=600,'RESEARCH_TIMEOUT_INVALID');
+ researchNeed(Array.isArray(r.checks)&&r.checks.length<=32&&r.checks.every(c=>c&&Object.keys(c).every(k=>['id','pointer','length','finiteFields'].includes(k))&&/^[a-z0-9-]{1,60}$/.test(c.id??'')&&typeof c.pointer==='string'&&/^\/(?:[a-zA-Z0-9_-]+\/?)*$/.test(c.pointer)&&Number.isSafeInteger(c.length)&&c.length>=0&&c.length<=100000&&(!c.finiteFields||(Array.isArray(c.finiteFields)&&c.finiteFields.length<=32&&c.finiteFields.every(x=>/^[a-zA-Z0-9_-]{1,40}$/.test(x))))),'RESEARCH_CHECKS_INVALID');
+ return r;
+}
+export function checkIndependentResearchResult(value,checks){
+ return checks.map(c=>{let v=value;for(const k of c.pointer.slice(1).split('/'))v=v&&Object.hasOwn(v,k)?v[k]:undefined;
+ const fields=c.finiteFields??[];const observed=Array.isArray(v)?v.length:null;
+ return {id:c.id,passed:observed===c.length&&(!fields.length||v.every(x=>x&&fields.every(k=>typeof x[k]==='number'&&Number.isFinite(x[k])))),observedCount:observed,finiteValueCount:Array.isArray(v)?v.reduce((n,x)=>n+fields.filter(k=>typeof x?.[k]==='number'&&Number.isFinite(x[k])).length,0):0};});
+}
+export function cachedIndependentResearchReader(readJson,{cacheRoot=path.join(os.tmpdir(),'zgmini-research-immutable-blobs')}={}){
+ return async endpoint=>{
+  const match=/^git\/blobs\/([a-f0-9]{40})$/.exec(endpoint);
+  if(!match)return readJson(endpoint);
+  fs.mkdirSync(cacheRoot,{recursive:true});
+  const file=path.join(cacheRoot,match[1]+'.json');
+  if(fs.existsSync(file)){const st=fs.lstatSync(file);researchNeed(st.isFile()&&!st.isSymbolicLink()&&st.nlink===1&&st.size<=2*1024*1024,'RESEARCH_CACHE_UNTRUSTED');return JSON.parse(fs.readFileSync(file));}
+  const value=await readJson(endpoint);
+  // Only content-addressed public source blobs are cached, never data/results.
+  const bytes=Buffer.from(value?.content??'','base64');
+  researchNeed(value?.sha===match[1]&&value.encoding==='base64'&&createHash('sha1').update(Buffer.from('blob '+bytes.length+'\0')).update(bytes).digest('hex')===match[1],'RESEARCH_BLOB_HASH_MISMATCH');
+  try{fs.writeFileSync(file,JSON.stringify(value),{flag:'wx',mode:0o600});}catch(e){if(e.code!=='EEXIST')throw e;}
+  return value;
+ };
+}
+function writeResearchState(file,value,{exclusive=false}={}){
+ if(exclusive){const fd=fs.openSync(file,'wx',0o600);try{fs.writeFileSync(fd,JSON.stringify(value));fs.fsyncSync(fd);}finally{fs.closeSync(fd);}return;}
+ const tmp=file+'.'+randomUUID()+'.tmp';const fd=fs.openSync(tmp,'wx',0o600);
+ try{fs.writeFileSync(fd,JSON.stringify(value));fs.fsyncSync(fd);}finally{fs.closeSync(fd);}
+ fs.renameSync(tmp,file);
+}
+export async function stageIndependentResearchSource(r,root,readJson){
+ validateIndependentResearchRequest(r);
+ const commit=await readJson('git/commits/'+r.sourceSha);
+ researchNeed(commit?.sha===r.sourceSha&&/^[a-f0-9]{40}$/.test(commit.tree?.sha??''),'RESEARCH_COMMIT_UNVERIFIED');
+ const tree=await readJson('git/trees/'+commit.tree.sha+'?recursive=1');
+ researchNeed(tree?.sha===commit.tree.sha&&tree.truncated===false&&Array.isArray(tree.tree),'RESEARCH_TREE_INCOMPLETE');
+ const entries=new Map(tree.tree.map(x=>[x.path,x]));const seen=new Set(),queue=[r.entry],files=[];let total=0;
+ while(queue.length){
+  const rel=queue.shift();if(seen.has(rel))continue;seen.add(rel);
+  const entry=entries.get(rel);researchNeed(entry?.type==='blob'&&entry.mode==='100644'&&researchRelative(rel)&&/\.(?:mjs|js|json)$/.test(rel),'RESEARCH_MODULE_UNVERIFIED');
+  researchNeed(seen.size<=128&&entry.size<=1048576,'RESEARCH_SOURCE_LIMIT');
+  const blob=await readJson('git/blobs/'+entry.sha);
+  researchNeed(blob?.sha===entry.sha&&blob.encoding==='base64'&&typeof blob.content==='string','RESEARCH_BLOB_INVALID');
+  const bytes=Buffer.from(blob.content,'base64');
+  researchNeed(bytes.length===entry.size&&createHash('sha1').update(Buffer.from('blob '+bytes.length+'\0')).update(bytes).digest('hex')===entry.sha,'RESEARCH_BLOB_HASH_MISMATCH');
+  total+=bytes.length;researchNeed(total<=8*1024*1024,'RESEARCH_SOURCE_LIMIT');
+  const dest=path.join(root,rel);fs.mkdirSync(path.dirname(dest),{recursive:true});fs.writeFileSync(dest,bytes,{flag:'wx'});
+  files.push({path:rel,blobSha:entry.sha,sha256:researchHash(bytes)});
+  if(/\.(?:mjs|js)$/.test(rel))for(const match of bytes.toString('utf8').matchAll(/(?:\bfrom\s*|\bimport\s*(?:\(\s*)?|\brequire\s*\(\s*)['"]([^'"]+)['"]/g)){
+   const spec=match[1];if(spec.startsWith('.')){
+    const target=path.posix.normalize(path.posix.join(path.posix.dirname(rel),spec));
+    researchNeed(researchRelative(target),'RESEARCH_IMPORT_OUTSIDE_SOURCE');queue.push(target);
+   }
+  }
+ }
+ return {sourceSha:r.sourceSha,treeSha:commit.tree.sha,files};
+}
+function researchDirectScope(dataRoot,relative){
+ const root=fs.realpathSync.native(dataRoot);let target=root;
+ for(const part of relative.split('/')){target=path.join(target,part);const st=fs.lstatSync(target);
+  researchNeed(!st.isSymbolicLink()&&(!st.isFile()||st.nlink===1)&&path.relative(target,fs.realpathSync.native(target))==='','RESEARCH_READ_SCOPE_UNTRUSTED');}
+ // Directory grants must not hide credential files or reparse points.
+ let count=0;const walk=p=>{const st=fs.lstatSync(p);researchNeed(!st.isSymbolicLink()&&(!st.isFile()||st.nlink===1),'RESEARCH_READ_SCOPE_UNTRUSTED');
+  researchNeed(++count<=100000,'RESEARCH_READ_SCOPE_LIMIT');
+  if(st.isDirectory())for(const n of fs.readdirSync(p)){researchNeed(!/(?:credential|secret|token|^config(?:\.|$)|^\.env|\.key$)/i.test(n),'RESEARCH_READ_SCOPE_SENSITIVE');walk(path.join(p,n));}};
+ walk(target);return target;
+}
+function researchCopyPackage(name,root,resolveFrom,chain=[]){
+ researchNeed(chain.length<16,'RESEARCH_PACKAGE_LIMIT');
+ const require=createRequire(path.join(resolveFrom,'package.json'));let main=require.resolve(name),dir=path.dirname(main),found=false;
+ for(let i=0;i<8;i++){const p=path.join(dir,'package.json');if(fs.existsSync(p)&&JSON.parse(fs.readFileSync(p)).name===name){found=true;break;}dir=path.dirname(dir);}
+ researchNeed(found,'RESEARCH_PACKAGE_UNAVAILABLE');let count=0,total=0;
+ const copy=(src,dst)=>{const st=fs.lstatSync(src);researchNeed(!st.isSymbolicLink()&&(!st.isFile()||st.nlink===1),'RESEARCH_PACKAGE_UNTRUSTED');
+  researchNeed(++count<=1024,'RESEARCH_PACKAGE_LIMIT');if(st.isDirectory()){fs.mkdirSync(dst,{recursive:true});for(const n of fs.readdirSync(src))copy(path.join(src,n),path.join(dst,n));}
+  else{total+=st.size;researchNeed(total<=16*1024*1024&&!src.endsWith('.node'),'RESEARCH_PACKAGE_LIMIT');fs.copyFileSync(src,dst,fs.constants.COPYFILE_EXCL);}};
+ copy(dir,path.join(root,'node_modules',name));
+ const pkg=JSON.parse(fs.readFileSync(path.join(dir,'package.json')));
+ for(const dependency of Object.keys(pkg.dependencies??{}))researchCopyPackage(dependency,path.join(root,'node_modules',name),dir,[...chain,name]);
+ return {name,version:pkg.version,files:count};
+}
+export const independentResearchBootstrap=String.raw`
+import fs from 'node:fs';import path from 'node:path';import {registerHooks,syncBuiltinESMExports} from 'node:module';import {pathToFileURL} from 'node:url';
+const [requestFile,outputFile,dataRoot,nonce]=process.argv.slice(2);
+const request=JSON.parse(fs.readFileSync(requestFile,'utf8'));
+const deny=()=>{throw Object.assign(Error('RESEARCH_EFFECT_NOT_ALLOWED'),{code:'RESEARCH_EFFECT_NOT_ALLOWED'});};
+globalThis.fetch=deny;globalThis.WebSocket=class {constructor(){deny();}};
+const allowed=new Set(['fs','fs/promises','path','path/posix','path/win32','url','crypto','module','util','buffer','assert','assert/strict','zlib','stream','events','os','sqlite']);
+const originalBuiltin=process.getBuiltinModule?.bind(process);
+const sqlite=originalBuiltin?.('node:sqlite');
+if(sqlite){
+ const NativeDatabase=sqlite.DatabaseSync,c=sqlite.constants;
+ const readActions=new Set([c.SQLITE_READ,c.SQLITE_SELECT,c.SQLITE_FUNCTION,c.SQLITE_TRANSACTION,c.SQLITE_SAVEPOINT,c.SQLITE_RECURSIVE]);
+ const authorizer=(action,a,b)=>readActions.has(action)?c.SQLITE_OK:action===c.SQLITE_PRAGMA&&(['table_info','table_xinfo','index_info','index_xinfo','index_list','database_list','schema_version','data_version'].includes(a)&&b===null||a==='query_only'&&['ON','1',null].includes(b))?c.SQLITE_OK:c.SQLITE_DENY;
+ sqlite.DatabaseSync=class extends NativeDatabase{
+  constructor(location,options={}){
+   if(location!==':memory:')fs.realpathSync.native(location);
+   if(typeof NativeDatabase.prototype.setAuthorizer!=='function')deny();
+   super(location,{...options,readOnly:location!==':memory:',allowExtension:false,open:true});
+   NativeDatabase.prototype.setAuthorizer.call(this,location===':memory:'?(action,a,b)=>action===c.SQLITE_ATTACH?c.SQLITE_DENY:action===c.SQLITE_PRAGMA?authorizer(action,a,b):c.SQLITE_OK:authorizer);
+  }
+  setAuthorizer(){deny();} enableLoadExtension(){deny();} loadExtension(){deny();}
+ };
+ sqlite.backup=deny;
+ globalThis.__researchSqlite=Object.freeze({...sqlite});
+ const Module=originalBuiltin('module'),nativeLoad=Module._load;
+ Module._load=function(specifier,...rest){if(['sqlite','node:sqlite'].includes(specifier))return globalThis.__researchSqlite;return nativeLoad.call(this,specifier,...rest);};
+
+}
+
+if(originalBuiltin)process.getBuiltinModule=name=>{if(!allowed.has(name.replace(/^node:/,'')))deny();return ['sqlite','node:sqlite'].includes(name)?globalThis.__researchSqlite:originalBuiltin(name);};
+registerHooks({resolve(specifier,context,next){if(['sqlite','node:sqlite'].includes(specifier))return {url:'data:text/javascript,'+encodeURIComponent('export const DatabaseSync=globalThis.__researchSqlite.DatabaseSync;export const StatementSync=globalThis.__researchSqlite.StatementSync;export const constants=globalThis.__researchSqlite.constants;export const backup=globalThis.__researchSqlite.backup;export default globalThis.__researchSqlite;'),shortCircuit:true};if((specifier.startsWith('node:')||!specifier.startsWith('.')&&!specifier.startsWith('/')&&!specifier.startsWith('file:'))&&!request.packages.some(p=>specifier===p||specifier.startsWith(p+'/'))){if(!allowed.has(specifier.replace(/^node:/,'')))deny();}return next(specifier,context);}});
+// No raw stdout/stderr is sent to GitHub. Only the private result file is used.
+const resolveArg=v=>v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).length===1&&typeof v.$dataPath==='string'?path.join(dataRoot,v.$dataPath):Array.isArray(v)?v.map(resolveArg):v&&typeof v==='object'?Object.fromEntries(Object.entries(v).map(([k,x])=>[k,resolveArg(x)])):v;
+try{
+ const module=await import(pathToFileURL(path.join(path.dirname(requestFile),'source',request.entry)).href);
+ if(typeof module[request.exportName]!=='function')throw Object.assign(Error('RESEARCH_EXPORT_NOT_FOUND'),{code:'RESEARCH_EXPORT_NOT_FOUND'});
+ const value=await module[request.exportName](...request.args.map(resolveArg));
+ const encoded=JSON.stringify({schema:'ZGMINI_RESEARCH_PRIVATE_RESULT_V1',requestId:request.requestId,sourceSha:request.sourceSha,nonce,status:'COMPLETED',value});
+ if(Buffer.byteLength(encoded)>32*1024*1024)throw Object.assign(Error('RESEARCH_RESULT_TOO_LARGE'),{code:'RESEARCH_RESULT_TOO_LARGE'});
+ fs.writeFileSync(outputFile,encoded,{flag:'wx'});
+}catch(error){fs.writeFileSync(outputFile,JSON.stringify({schema:'ZGMINI_RESEARCH_PRIVATE_RESULT_V1',requestId:request.requestId,sourceSha:request.sourceSha,nonce,status:'FAILED',diagnosticCode:typeof error?.code==='string'?error.code:error?.name,code:['ERR_ACCESS_DENIED','RESEARCH_EFFECT_NOT_ALLOWED','RESEARCH_EXPORT_NOT_FOUND'].includes(error?.code)?error.code:'RESEARCH_FUNCTION_FAILED'}),{flag:'wx'});process.exitCode=1;}
+`;
+// One child is launched per durable claim. Subsequent polls only collect its
+// result, so the Watchdog heartbeat and unrelated operations remain responsive.
+export async function pollIndependentResearch(issue,{receipts,readJson,dataRoot='E:/ZGmini/data',resolveFrom='E:/ZGmini/projects/zgmini-earnings-history-pc-release',node='E:/ZGmini/runtime/node.exe',launch=spawnProcess,now=Date.now,sourceCacheRoot,freeMemory=()=>os.freemem(),isAlive=pid=>{try{process.kill(pid,0);return true;}catch{return false;}}}={}){
+ const queued=()=>({status:'QUEUED',code:'RESEARCH_RUNNING'});
+ let r;try{r=validateIndependentResearchRequest(JSON.parse(issue.body));}catch{return {status:'BLOCKED',code:'RESEARCH_REQUEST_INVALID'};}
+ const digest=researchHash(issue.body),stateFile=path.join(receipts,'research-'+r.requestId+'.json');
+ try{
+  if(fs.existsSync(stateFile)){
+   const st=fs.lstatSync(stateFile);researchNeed(st.isFile()&&!st.isSymbolicLink()&&st.nlink===1&&st.size<131072,'RESEARCH_STATE_UNTRUSTED');
+   const state=JSON.parse(fs.readFileSync(stateFile));researchNeed(state.schema==='ZGMINI_RESEARCH_EXECUTION_V1'&&Number.isSafeInteger(state.issueNumber)&&state.issueNumber>0&&typeof state.workspace==='string'&&path.isAbsolute(state.workspace)&&/^zgmini-research-/.test(path.basename(state.workspace)),'RESEARCH_STATE_UNTRUSTED');researchNeed(state.bodyDigest===digest&&state.sourceSha===r.sourceSha,'RESEARCH_REQUEST_CHANGED');
+   if(state.terminal)return state.terminal;
+   const output=path.join(state.workspace,'result.json');
+   if(fs.existsSync(output)){
+    const st=fs.lstatSync(output);researchNeed(st.isFile()&&!st.isSymbolicLink()&&st.nlink===1&&st.size<=32*1024*1024,'RESEARCH_RESULT_INVALID');
+    const bytes=fs.readFileSync(output),result=JSON.parse(bytes);
+    researchNeed(result.schema==='ZGMINI_RESEARCH_PRIVATE_RESULT_V1'&&result.requestId===r.requestId&&result.sourceSha===r.sourceSha&&result.nonce===state.nonce,'RESEARCH_RESULT_BINDING_MISMATCH');
+    const artifact=path.join(receipts,'research-result-'+state.issueNumber+'.json');
+    if(!fs.existsSync(artifact))fs.writeFileSync(artifact,bytes,{flag:'wx',mode:0o600});
+    researchNeed(fs.readFileSync(artifact).equals(bytes),'RESEARCH_RESULT_ARCHIVE_MISMATCH');
+    const checks=result.status==='COMPLETED'?checkIndependentResearchResult(result.value,r.checks):[];
+    const pass=result.status==='COMPLETED'&&checks.every(c=>c.passed);
+    const terminal={status:pass?'PASS':'FAIL',code:pass?'RESEARCH_COMPLETED':result.status==='FAILED'?'RESEARCH_FUNCTION_FAILED':'RESEARCH_RESULT_CHECK_FAILED',researchSummary:{outcome:['CANDIDATE','PARTIAL','INPUTS_MISSING','READY','UNAVAILABLE'].includes(result.value?.status)?result.value.status:null,sourceSha:r.sourceSha,completed:result.status==='COMPLETED',checks,resultSha256:researchHash(bytes),operationalWrites:0,publicationAllowed:false}};
+    writeResearchState(stateFile,{...state,terminal});return terminal;
+   }
+   if(now()-state.startedAt>(r.timeoutSeconds+30)*1000)return {status:'UNKNOWN',code:'RESEARCH_OUTCOME_UNVERIFIED'};
+   return queued();
+  }
+  // One bounded calculation child shares this PC. A capacity wait applies
+  // only to research and never prevents unrelated A/B/C intake.
+  if(freeMemory()<1024*1024*1024)return {status:'QUEUED',code:'RESEARCH_RESOURCE_WAIT'};
+  for(const name of fs.readdirSync(receipts).filter(x=>/^research-pc-[a-z0-9-]+\.json$/.test(x))){
+   const file=path.join(receipts,name),stat=fs.lstatSync(file);
+   researchNeed(stat.isFile()&&!stat.isSymbolicLink()&&stat.nlink===1&&stat.size<131072,'RESEARCH_STATE_UNTRUSTED');
+   const prior=JSON.parse(fs.readFileSync(file));
+   if(!prior.terminal&&Number.isSafeInteger(prior.pid)&&prior.pid>0&&isAlive(prior.pid))return {status:'QUEUED',code:'RESEARCH_RESOURCE_WAIT'};
+  }
+  // Validate input scopes before any code is fetched or launched.
+  const readScopes=r.readPaths.map(p=>researchDirectScope(dataRoot,p));
+  const workspace=fs.mkdtempSync(path.join(os.tmpdir(),'zgmini-research-'));
+  const sourceRoot=path.join(workspace,'source');fs.mkdirSync(sourceRoot);
+  const source=await stageIndependentResearchSource(r,sourceRoot,cachedIndependentResearchReader(readJson,{cacheRoot:sourceCacheRoot}));
+  const packages=r.packages.map(p=>researchCopyPackage(p,sourceRoot,resolveFrom));
+  const nonce=randomUUID(),requestFile=path.join(workspace,'request.json'),output=path.join(workspace,'result.json'),bootstrap=path.join(workspace,'invoke.mjs');
+  fs.writeFileSync(requestFile,JSON.stringify(r),{flag:'wx',mode:0o600});fs.writeFileSync(bootstrap,independentResearchBootstrap,{flag:'wx'});
+  const state={schema:'ZGMINI_RESEARCH_EXECUTION_V1',issueNumber:issue.number,bodyDigest:digest,sourceSha:r.sourceSha,requestId:r.requestId,workspace,nonce,startedAt:now(),source,packages};
+  writeResearchState(stateFile,state,{exclusive:true});
+  const args=['--permission','--max-old-space-size=768','--allow-fs-read='+workspace,...readScopes.map(p=>'--allow-fs-read='+p),'--allow-fs-write='+output,bootstrap,requestFile,output,fs.realpathSync.native(dataRoot),nonce];
+  try{const child=launch(node,args,{cwd:workspace,windowsHide:true,detached:false,stdio:'ignore',timeout:r.timeoutSeconds*1000,env:{SystemRoot:process.env.SystemRoot??'',TEMP:workspace,TMP:workspace}});
+   child.on('error',()=>{});child.unref();writeResearchState(stateFile,{...state,pid:child.pid??null});
+  }catch{return {status:'UNKNOWN',code:'RESEARCH_LAUNCH_UNVERIFIED'};}
+  return queued();
+ }catch(error){return {status:'BLOCKED',code:['RESEARCH_READ_SCOPE_UNTRUSTED','RESEARCH_READ_SCOPE_SENSITIVE','RESEARCH_BLOB_HASH_MISMATCH','RESEARCH_IMPORT_OUTSIDE_SOURCE','RESEARCH_SOURCE_LIMIT','RESEARCH_RESULT_ARCHIVE_MISMATCH','RESEARCH_REQUEST_CHANGED','RESEARCH_TREE_INCOMPLETE','RESEARCH_MODULE_UNVERIFIED','RESEARCH_PACKAGE_UNAVAILABLE','RESEARCH_PACKAGE_DEPENDENCIES_REQUIRED','RESEARCH_PACKAGE_LIMIT','RESEARCH_STATE_UNTRUSTED'].includes(error?.code)?error.code:'RESEARCH_PREPARATION_FAILED'};}
+}
+
+export const independentResearchResultCodes=Object.freeze(['RESEARCH_COMPLETED','RESEARCH_RUNNING','RESEARCH_RESOURCE_WAIT','RESEARCH_REQUEST_INVALID','RESEARCH_PREPARATION_FAILED','RESEARCH_FUNCTION_FAILED','RESEARCH_RESULT_CHECK_FAILED','RESEARCH_OUTCOME_UNVERIFIED','RESEARCH_LAUNCH_UNVERIFIED','RESEARCH_READ_SCOPE_UNTRUSTED','RESEARCH_READ_SCOPE_SENSITIVE','RESEARCH_BLOB_HASH_MISMATCH','RESEARCH_IMPORT_OUTSIDE_SOURCE','RESEARCH_SOURCE_LIMIT','RESEARCH_RESULT_ARCHIVE_MISMATCH','RESEARCH_REQUEST_CHANGED','RESEARCH_TREE_INCOMPLETE','RESEARCH_MODULE_UNVERIFIED','RESEARCH_PACKAGE_UNAVAILABLE','RESEARCH_PACKAGE_DEPENDENCIES_REQUIRED','RESEARCH_PACKAGE_LIMIT','RESEARCH_STATE_UNTRUSTED']);

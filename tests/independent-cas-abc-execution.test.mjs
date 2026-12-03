@@ -409,3 +409,12 @@ test('current alert projection distinguishes missing, active, recovered and unre
  assert.equal(result.alerts.find(x=>x.key==='market-data').status,'NOT_ACTIVE');
  assert.doesNotMatch(JSON.stringify(result),/PRIVATE_TOKEN/);
 });
+
+test('a running generic research job does not starve unrelated A requests',async t=>{
+ const f=fixture(t,{title:'pc-independent-research'});
+ f.issues.push({...f.issue,number:901,title:'pc-independent-job'});const visited=[];
+ f.opts.executeAPort=async issue=>{visited.push(issue.number);return issue.number===900?{status:'QUEUED',code:'RESEARCH_RUNNING'}:{status:'PASS',code:'FIXTURE_READ'};};
+ const result=await pollIndependentController(f.opts);
+ assert.deepEqual(visited,[900,901]);assert.equal(result.issueNumber,901);
+ assert.equal(JSON.parse(fs.readFileSync(path.join(f.receipts,'independent-job-900.json'))).resumeAllowed,true);
+});

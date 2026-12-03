@@ -1,0 +1,99 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import fs from 'node:fs';import os from 'node:os';import path from 'node:path';import {createHash} from 'node:crypto';import {setTimeout as wait} from 'node:timers/promises';
+import {validateIndependentResearchRequest,stageIndependentResearchSource,pollIndependentResearch} from '../tools/independent-cas-operation-handlers.mjs';
+const hash=b=>createHash('sha1').update(Buffer.from('blob '+Buffer.byteLength(b)+'\0')).update(b).digest('hex');
+const sha='a'.repeat(40),treeSha='b'.repeat(40);
+function fixture(t,source){
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'research-test-'));t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+ const receipts=path.join(root,'receipts'),dataRoot=path.join(root,'data');fs.mkdirSync(receipts);fs.mkdirSync(path.join(dataRoot,'sets/a/rows'),{recursive:true});
+ fs.writeFileSync(path.join(dataRoot,'sets/a/rows/data.json'),'[1,2,3]');
+ const sources={'scripts/research.mjs':source,'lib/helper.mjs':'export const plus=x=>x+1;'};
+ const tree=Object.entries(sources).map(([p,b])=>({path:p,mode:'100644',type:'blob',sha:hash(b),size:Buffer.byteLength(b)}));
+ const readJson=async endpoint=>endpoint==='git/commits/'+sha?{sha,tree:{sha:treeSha}}:endpoint.startsWith('git/trees/')?{sha:treeSha,truncated:false,tree}:Object.entries(sources).map(([,b])=>({sha:hash(b),encoding:'base64',content:Buffer.from(b).toString('base64')})).find(b=>endpoint.endsWith(b.sha));
+ const r={schema:'ZGMINI_INDEPENDENT_RESEARCH_V1',requestId:'pc-generic-test-0001',sourceRepository:'ansqhd5774-Choi/zgmini',sourceSha:sha,entry:'scripts/research.mjs',exportName:'calculate',args:[{$dataPath:'sets/a'}],readPaths:['sets/a/rows'],packages:[],timeoutSeconds:10,checks:[{id:'points',pointer:'/points',length:3,finiteFields:['score']}]};
+ return {root,receipts,dataRoot,readJson,r,issue:{number:10,body:JSON.stringify(r)},opts:{receipts,dataRoot,readJson,node:process.execPath,sourceCacheRoot:path.join(root,'cache'),freeMemory:()=>8*1024*1024*1024}};
+}
+async function complete(f){
+ const first=await pollIndependentResearch(f.issue,f.opts);assert.equal(first.code,'RESEARCH_RUNNING');
+ for(let i=0;i<200;i++){await wait(25);const result=await pollIndependentResearch(f.issue,f.opts);if(result.status!=='QUEUED')return result;}
+ throw Error('fixture result deadline');
+}
+test('generic exported function runs exact source once, protects results and reuses a duplicate request',async t=>{
+ const f=fixture(t,"import fs from 'node:fs';import {plus} from '../lib/helper.mjs';export const calculate=base=>({points:JSON.parse(fs.readFileSync(base+'/rows/data.json')).map(x=>({score:plus(x)})),privateValue:'DO_NOT_PUBLISH'});");
+ const r=await complete(f);assert.equal(r.status,'PASS');assert.equal(r.researchSummary.checks[0].finiteValueCount,3);
+ assert.doesNotMatch(JSON.stringify(r),/DO_NOT_PUBLISH/);
+ const privateResult=JSON.parse(fs.readFileSync(path.join(f.receipts,'research-result-10.json')));assert.equal(privateResult.value.privateValue,'DO_NOT_PUBLISH');
+ assert.deepEqual(await pollIndependentResearch({...f.issue,number:11},f.opts),r);
+ assert.deepEqual(await pollIndependentResearch(f.issue,f.opts),r);
+});
+test('new export and signature use the same generic executor without an operation registration',async t=>{
+ const f=fixture(t,"export function another(a,b){return {points:[{score:a+b}]};}");f.r.exportName='another';f.r.args=[2,3];f.r.readPaths=[];f.r.checks[0].length=1;f.issue.body=JSON.stringify(f.r);
+ assert.equal((await complete(f)).status,'PASS');
+});
+for(const [name,body] of [
+ ['operating file writes',"import fs from 'node:fs';export const calculate=base=>{fs.writeFileSync(base+'/rows/data.json','WRONG');return {points:[]};};"],
+ ['network fetch',"export const calculate=()=>fetch('https://example.invalid');"],
+ ['child execution',"import {execSync} from 'node:child_process';export const calculate=()=>execSync('echo WRONG');"],
+ ['builtin network access',"export const calculate=()=>process.getBuiltinModule('net');"],
+ ['outside data scope',"import fs from 'node:fs';export const calculate=()=>fs.readFileSync(process.execPath);"],
+])test('effect isolation denies '+name,async t=>{
+ const f=fixture(t,body);const r=await complete(f);assert.equal(r.status,'FAIL');assert.equal(fs.readFileSync(path.join(f.dataRoot,'sets/a/rows/data.json'),'utf8'),'[1,2,3]');
+});
+test('source tampering is rejected before a child is launched',async t=>{
+ const f=fixture(t,'export function calculate(){}');const original=f.readJson;
+ f.opts.readJson=async e=>{const x=await original(e);return e.includes('/blobs/')?{...x,content:Buffer.from('WRONG').toString('base64')}:x;};
+ let launched=0;f.opts.launch=()=>{launched++;};
+ assert.equal((await pollIndependentResearch(f.issue,f.opts)).code,'RESEARCH_BLOB_HASH_MISMATCH');assert.equal(launched,0);
+});
+test('truncated trees and symlink module entries cannot be staged',async t=>{
+ const f=fixture(t,'export function calculate(){}');
+ for(const mutate of [x=>({...x,truncated:true}),x=>({...x,tree:x.tree.map(e=>({...e,mode:'120000'}))})]){
+ const root=path.join(f.root,'stage-'+Math.random());fs.mkdirSync(root);
+ await assert.rejects(()=>stageIndependentResearchSource(f.r,root,async e=>{const x=await f.readJson(e);return e.startsWith('git/trees')?mutate(x):x;}));
+ }
+});
+test('changed requests, unsafe paths, credentials and malformed checks are rejected',t=>{
+ const f=fixture(t,'export function calculate(){}');
+ for(const mutate of [r=>r.readPaths=['sets/../a/rows'],r=>r.readPaths=['pc-writer/config.json'],r=>r.readPaths=['sets/a/token.json'],r=>r.sourceRepository='other/repo',r=>r.entry='../wrong.mjs',r=>r.timeoutSeconds=0,r=>r.extra=1]){
+ const r=structuredClone(f.r);mutate(r);assert.throws(()=>validateIndependentResearchRequest(r));
+ }
+});
+test('an ambiguous launch outcome does not launch again or claim calculation failure',async t=>{
+ const f=fixture(t,'export function calculate(){}');let calls=0,time=1000;
+ f.opts.launch=()=>{calls++;return {pid:123,on(){},unref(){}};};f.opts.now=()=>time;
+ assert.equal((await pollIndependentResearch(f.issue,f.opts)).status,'QUEUED');time+=41000;
+ assert.equal((await pollIndependentResearch(f.issue,f.opts)).status,'UNKNOWN');assert.equal(calls,1);
+ const changed={...f.r,args:[1]};assert.equal((await pollIndependentResearch({...f.issue,body:JSON.stringify(changed)},f.opts)).code,'RESEARCH_REQUEST_CHANGED');assert.equal(calls,1);
+});
+
+test('research capacity wait never launches another child',async t=>{
+ const f=fixture(t,'export function calculate(){}');let calls=0;
+ f.opts.freeMemory=()=>1;f.opts.launch=()=>{calls++;};
+ assert.equal((await pollIndependentResearch(f.issue,f.opts)).code,'RESEARCH_RESOURCE_WAIT');assert.equal(calls,0);
+});
+
+test('read-only SQLite research is supported and SQLite writes remain denied',async t=>{
+ const {DatabaseSync}=await import('node:sqlite');
+ const f=fixture(t,"import {DatabaseSync} from 'node:sqlite';export function calculate(base){const d=new DatabaseSync(base+'/rows/saved.sqlite',{readOnly:true});try{return {points:d.prepare('select score from sample').all()};}finally{d.close();}}");
+ const file=path.join(f.dataRoot,'sets/a/rows/saved.sqlite');const db=new DatabaseSync(file);db.exec('create table sample(score);insert into sample values(1),(2),(3)');db.close();
+ assert.equal((await complete(f)).status,'PASS');
+});
+
+test('SQLite write access to the declared read scope is denied by the read-only connection',async t=>{
+ const {DatabaseSync}=await import('node:sqlite');
+ const f=fixture(t,"import {DatabaseSync} from 'node:sqlite';export function calculate(base){const d=new DatabaseSync(base+'/rows/saved.sqlite');d.exec('delete from sample');d.close();return {points:[]};}");
+ const file=path.join(f.dataRoot,'sets/a/rows/saved.sqlite');const db=new DatabaseSync(file);db.exec('create table sample(score);insert into sample values(1),(2),(3)');db.close();
+ assert.equal((await complete(f)).status,'FAIL');const check=new DatabaseSync(file,{readOnly:true});assert.equal(check.prepare('select count(*) n from sample').get().n,3);check.close();
+});
+
+test('SQLite ATTACH cannot create another writable database',async t=>{
+ const {DatabaseSync}=await import('node:sqlite');
+ const f=fixture(t,"import {DatabaseSync} from 'node:sqlite';export function calculate(base){const d=new DatabaseSync(base+'/rows/saved.sqlite');d.exec(\"ATTACH DATABASE '\"+base+\"/rows/attached.sqlite' AS extra\");return {points:[]};}");
+ const db=new DatabaseSync(path.join(f.dataRoot,'sets/a/rows/saved.sqlite'));db.exec('create table sample(score)');db.close();
+ assert.equal((await complete(f)).status,'FAIL');assert.equal(fs.existsSync(path.join(f.dataRoot,'sets/a/rows/attached.sqlite')),false);
+});
+
+test('in-memory SQLite calculations do not require an operating write grant',async t=>{
+ const f=fixture(t,"import {DatabaseSync} from 'node:sqlite';export function calculate(){const d=new DatabaseSync(':memory:');d.exec('create table x(score);insert into x values(1),(2),(3)');try{return {points:d.prepare('select score from x').all()};}finally{d.close();}}");
+ f.r.readPaths=[];f.issue.body=JSON.stringify(f.r);assert.equal((await complete(f)).status,'PASS');
+});
