@@ -1487,6 +1487,63 @@ function inspectFixedRecoveryCasReadonly(requestId,assessLineage,expectedBeforeS
   recoveryEligible:false};
 }
 
+// A pre-switch protected-state failure is not a completed installation.
+// The existing read-only probe may observe its original artifacts, never
+// authorize recovery, reconstruct missing protection, or return raw values.
+export function inspectPreSwitchProtectionReadonly({requestId,original,readBytes,ownerAliveProbe,protectedProbe=protectedSnapshot}){
+ const unknown=code=>({status:'UNVERIFIED',code,casDigests:null,recoveryEligible:false,executionAuthorized:false});
+ const root='E:/ZGmini/automation/pc-maintenance',control='E:/ZGmini/automation/pc-control';
+ const backup=path.join(control,'backups','controller-update-'+requestId);
+ if(!validRecoveryCasId(requestId)||original?.actor!=='ansqhd5774-Choi'||original?.issue?.requestId!==requestId||
+  original.issue.operation!=='controller-update'||original.issue.controlRepository!==REPO||
+  original.issue.targetControllerSha!==original.manifest?.targetSha||
+  !Number.isSafeInteger(original.issueNumber)||original.issueNumber<1||
+  !/^[a-f0-9]{40}$/.test(original.manifest?.installedSha??'')||!/^[a-f0-9]{40}$/.test(original.manifest?.targetSha??''))
+  return unknown('PRE_SWITCH_ORIGINAL_PACKAGE_UNVERIFIED');
+ const specs={
+  ledger:[path.join(root,'ledger',requestId+'.json'),root,131072],
+  owner:[path.join(root,'leases/controller-install/owner.json'),root,4096],
+  marker:[path.join(root,'leases/controller-install/RECOVERY_REQUIRED.json'),root,4096],
+  backlog:[path.join(root,'backlog',requestId+'.json'),root,131072],
+  snapshot:[path.join(backup,'snapshot/host.json'),control,65536],
+  host:[path.join(control,'host.json'),control,65536],
+  protection:[path.join(backup,'PROTECTED_BEFORE.json'),control,65536]
+ };
+ const capture=()=>Object.fromEntries(Object.entries(specs).map(([k,[file,verifiedRoot,maxBytes]])=>[k,readBytes(file,{verifiedRoot,minBytes:1,maxBytes})]));
+ const parse=(rows,k)=>rows[k]?.ok===true&&Buffer.isBuffer(rows[k].bytes)?JSON.parse(rows[k].bytes.toString('utf8')):null;
+ const stable=(a,b)=>Object.keys(specs).every(k=>a[k]?.ok===true?b[k]?.ok===true&&Buffer.isBuffer(a[k].bytes)&&Buffer.isBuffer(b[k].bytes)&&a[k].bytes.equals(b[k].bytes):b[k]?.ok===false&&a[k]?.reason===b[k].reason);
+ try{
+  const first=capture(),ledger=parse(first,'ledger');
+  if(!ledger||ledger.requestId!==requestId||ledger.issueNumber!==original.issueNumber||
+   ledger.status!=='RECOVERY_REQUIRED'||ledger.phase!=='RECOVERY_REQUIRED'||
+   ledger.code!=='PROTECTED_STATE_DRIFT'||ledger.firstFail!=='DRAINED'||
+   ledger.installedShaBefore!==original.manifest.installedSha||ledger.targetSha!==original.manifest.targetSha)
+   return unknown('PRE_SWITCH_LEDGER_UNVERIFIED');
+  const owner=parse(first,'owner'),marker=parse(first,'marker'),backlog=parse(first,'backlog');
+  const snapshot=parse(first,'snapshot'),host=parse(first,'host');
+  const ownerTime=Date.parse(owner?.at??''),markerTime=Date.parse(marker?.at??''),ledgerTime=Date.parse(ledger.updatedAt??'');
+  const lineage=Boolean(Number.isSafeInteger(owner?.pid)&&owner.pid>0&&/^[a-f0-9-]{36}$/.test(owner.nonce??'')&&
+   marker?.requestOwnerPid===owner.pid&&marker?.nonce===owner.nonce&&
+   (owner.requestId===undefined||owner.requestId===requestId)&&(marker.requestId===undefined||marker.requestId===requestId)&&
+   Number.isFinite(ownerTime)&&Number.isFinite(markerTime)&&Number.isFinite(ledgerTime)&&ownerTime<=markerTime&&Math.abs(markerTime-ledgerTime)<5000);
+  const ownerAlive=lineage?ownerAliveProbe(owner.pid):null;
+  const backlogIdentity=backlog?.schema==='ZGMINI_PC_BACKLOG_V1'&&backlog.requestId===requestId;
+  const beforeSha=original.manifest.installedSha;
+  const hostMatches=host?.controllerSourceSha===beforeSha&&snapshot?.controllerSourceSha===beforeSha&&first.host?.ok===true&&first.snapshot?.ok===true&&first.host.bytes.equals(first.snapshot.bytes);
+  const protection=first.protection?.ok===true?'PRESENT':first.protection?.reason==='MISSING'?'MISSING':'UNVERIFIED';
+  let protectionComparison='UNVERIFIED';
+  if(protection==='PRESENT'){
+   try{protectionComparison=classify2960ProtectionDifference(parse(first,'protection'),protectedProbe());}catch{}
+  }
+  const second=capture();
+  if(!stable(first,second)||(lineage&&ownerAliveProbe(owner.pid)!==ownerAlive))return unknown('PRE_SWITCH_EVIDENCE_CHANGED');
+  return {status:'OBSERVED',code:'PRE_SWITCH_PROTECTED_DRIFT_READONLY',requestId,issueNumber:original.issueNumber,
+   firstFail:'DRAINED',protection,protectionComparison,leaseLineageCorrelated:lineage,ownerAlive,
+   backlogIdentityVerified:backlogIdentity,previousHostManifestMatches:hostMatches,
+   casDigests:null,recoveryEligible:false,executionAuthorized:false};
+ }catch{return unknown('PRE_SWITCH_EVIDENCE_UNVERIFIED');}
+}
+
 // Opt-in current recovery evidence, using the same seven fixed-root reads.
 // Original Owner package is independently authenticated. This projection
 // never grants recovery eligibility and never publishes raw file contents.
@@ -1513,6 +1570,19 @@ export function inspectGenericRecoveryCasReadonly(requestId,{
     !sha(manifest?.targetSha)||!sha(manifest?.installedSha)||
     issue.targetControllerSha!==manifest.targetSha)
    return unknown('GENERIC_RECOVERY_ORIGINAL_PACKAGE_UNVERIFIED');
+  // Only the separately authenticated original request can enter this
+  // diagnostic branch; the existing postcheck CAS authorization is unchanged.
+  const rawLedger=readBytes(path.join(root,'ledger',requestId+'.json'),{verifiedRoot:root,minBytes:1,maxBytes:131072});
+  if(rawLedger?.ok===true&&Buffer.isBuffer(rawLedger.bytes)){
+   const firstLedger=JSON.parse(rawLedger.bytes.toString('utf8'));
+   if(firstLedger?.code==='PROTECTED_STATE_DRIFT'&&firstLedger?.firstFail==='DRAINED'){
+    const evidence=inspectPreSwitchProtectionReadonly({requestId,original,readBytes,ownerAliveProbe});
+    const after=readApproval();
+    if(after?.ok!==true||!Buffer.isBuffer(after.bytes)||!before.bytes.equals(after.bytes))
+     return unknown('GENERIC_RECOVERY_CAS_DRIFT');
+    return evidence;
+   }
+  }
   let ledgerUpdatedAt=null,postIssueNumber=null;
   const assess=(ledger,owner,marker)=>{
    const fixed=assessFixedOriginalLeaseLineage(ledger,owner,marker,{

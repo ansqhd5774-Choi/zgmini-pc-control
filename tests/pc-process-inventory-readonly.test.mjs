@@ -22,7 +22,7 @@ import assert from 'node:assert/strict';
 import {classifyInstalledReconciliationProof,main as maintenanceRecoveryMain} from '../tools/maintenance-recovery.mjs';
 import {authenticateProcess,collect,sanitizeProbe,sanitizeMaintenanceStatus,project2960MaintenanceStatus,project3409MaintenanceStatus,compact3409ProcessResult,projectEr1PostcheckLinkReadonly,assess3409OriginalLeaseLineage,project3516MaintenanceStatus,compact3516ProcessResult,assess3516OriginalLeaseLineage,project4938MaintenanceStatus,compact4938ProcessResult,assess4938OriginalLeaseLineage,project3409PauseWindows,compare2960ProtectedBaseline,classify2960ProtectionDifference,assess2960OriginalLeaseLineage,compact2960ProcessResult,projectD05WriterCheckpoint,compactD05WriterResult,inspectD05PrivateFinalReceiptReadonly,classify996LeaseCorrelation,inspect996LeaseCorrelation,classify1501LeaseCorrelation,inspect1501LeaseCorrelation,classify1501RecoveryCheckpoint,classify1841RecoveryCheckpoint,summarize2094StageStatus,inspect2094StageReadonly,collect2094HistoricalStageReadonly,project2505RecoveryReadonly,inspect2505RecoveryReadonly,inspect2505RecoveryByteProof,collect2505HistoricalRecoveryReadonly,project2505WriterSourceOnlyDelta,inspect1841LeaseCorrelation,inspectW052821RecoveryCasReadonly,inspectW052821CheckoutReadonly,collectW052821RecoveryReadonly,classifyW052821OwnerPidChronology,sanitizeW05OperatorTopologyProbe,collectW05OperatorTopology,w05OperatorTopologyText,projectObservedProviderHosts,classify1501BacklogBytes,inspect1501BacklogReadonly,sanitizeRuntimeSignals,sanitizeDedicatedRunnerEvidence,projectTargetEndpointStatus,serializeProcessResult,toText,projectMaintenanceReceiverReadonly,collectMaintenanceReceiverReadonly,SCHEMA,TITLE,ROLE_OPERATION}
  from '../tools/pc-process-inventory-readonly.mjs';
-import {inspect3160RecoveryCasReadonly,inspectGenericRecoveryCasReadonly} from '../tools/pc-process-inventory-readonly.mjs';
+import {inspect3160RecoveryCasReadonly,inspectGenericRecoveryCasReadonly,inspectPreSwitchProtectionReadonly} from '../tools/pc-process-inventory-readonly.mjs';
 import {inspect3160RollbackPreflightReadonly} from '../tools/pc-process-inventory-readonly.mjs';
 import {projectCnnSidecarStaticGuard} from '../tools/pc-process-inventory-readonly.mjs';
 import {inspectR3WatchdogPreimageReadonly} from '../tools/pc-process-inventory-readonly.mjs';
@@ -4639,4 +4639,34 @@ test('SEC archive audit counts zero, dated observations, and rejects corrupt ent
   let n=0;const partial=inspectSecArchiveCoverage(root,{now:()=>now()+n++*10,maxMs:15});assert.equal(partial.complete,false);assert.equal(partial.processed,1);assert.equal(partial.remaining,2);
   fs.writeFileSync(zip,'invalid');assert.equal(inspectSecArchiveCoverage(root,{now}).status,'STATE_UNKNOWN');
  }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
+
+test('pre-switch protection failure reports missing original baseline without inventing recovery authority',()=>{
+ const id='pc-update-12345678-1234-4234-8234-123456789abc',prior='b'.repeat(40),target='a'.repeat(40),nonce='11111111-2222-3333-4444-555555555555';
+ const original={actor:'ansqhd5774-Choi',issueNumber:300,issue:{requestId:id,operation:'controller-update',controlRepository:REPO,targetControllerSha:target},manifest:{installedSha:prior,targetSha:target}};
+ const ledger={requestId:id,issueNumber:300,status:'RECOVERY_REQUIRED',phase:'RECOVERY_REQUIRED',code:'PROTECTED_STATE_DRIFT',firstFail:'DRAINED',installedShaBefore:prior,targetSha:target,updatedAt:'2026-12-02T12:00:01Z'};
+ const values={ledger,owner:{pid:123,nonce,at:'2026-12-02T12:00:00Z'},marker:{requestOwnerPid:123,nonce,at:'2026-12-02T12:00:01Z'},backlog:{schema:'ZGMINI_PC_BACKLOG_V1',requestId:id},snapshot:{controllerSourceSha:prior},host:{controllerSourceSha:prior},protection:null};
+ const key=p=>p.includes('/ledger/')?'ledger':p.includes('/backlog/')?'backlog':p.endsWith('/owner.json')?'owner':p.endsWith('/RECOVERY_REQUIRED.json')?'marker':p.endsWith('/PROTECTED_BEFORE.json')?'protection':p.endsWith('/snapshot/host.json')?'snapshot':'host';
+ const run=({replace={},drift=null,alive=false,packageOverride=original}={})=>{
+  const reads={};
+  return inspectPreSwitchProtectionReadonly({requestId:id,original:packageOverride,ownerAliveProbe:()=>alive,protectedProbe:()=>({files:{'config.json':'b'.repeat(64)},tasks:{}}),readBytes:p=>{
+   const k=key(p.replaceAll('\\','/'));reads[k]=(reads[k]??0)+1;
+   const value=drift===k&&reads[k]>1?{changed:true}:Object.hasOwn(replace,k)?replace[k]:values[k];
+   return value===null?{ok:false,reason:'MISSING'}:{ok:true,bytes:Buffer.from(JSON.stringify(value))};
+  }});
+ };
+ const result=run();
+ assert.equal(result.status,'OBSERVED');assert.equal(result.protection,'MISSING');
+ assert.equal(result.protectionComparison,'UNVERIFIED');assert.equal(result.previousHostManifestMatches,true);
+ assert.equal(result.leaseLineageCorrelated,true);assert.equal(result.ownerAlive,false);
+ assert.equal(result.recoveryEligible,false);assert.equal(result.executionAuthorized,false);assert.equal(result.casDigests,null);
+ const present=run({replace:{protection:{files:{'config.json':'a'.repeat(64)},tasks:{}}}});
+ assert.equal(present.protectionComparison,'WRITER_CONFIG_ONLY');
+ assert.equal(present.executionAuthorized,false);
+ assert.equal(run({drift:'ledger'}).status,'UNVERIFIED');
+ assert.equal(run({replace:{ledger:{...ledger,firstFail:'POSTCHECK_PENDING'}}}).status,'UNVERIFIED');
+ assert.equal(run({packageOverride:{...original,actor:'other'}}).status,'UNVERIFIED');
+ assert.equal(run({alive:true}).ownerAlive,true);
+ assert.equal(run({replace:{marker:{...values.marker,nonce:'other'}}}).leaseLineageCorrelated,false);
+ assert.equal(run({replace:{host:{controllerSourceSha:target}}}).previousHostManifestMatches,false);
 });
