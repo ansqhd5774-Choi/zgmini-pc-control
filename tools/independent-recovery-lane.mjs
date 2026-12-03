@@ -341,6 +341,7 @@ export async function processRecoveryLaneIssue(issue,p){
    await p.claim(r); // Same atomic original-effect key as the existing Receiver.
    if(!preSwitch)await p.reconnect(r,spec,staged);
    const result=await p.execute(staged,spec,preSwitch?'reconcile-preswitch':'reconcile-installed');
+   record={...record,executionOutcome:{status:typeof result?.status==='string'?result.status.slice(0,80):null,code:typeof result?.code==='string'&&/^[A-Z][A-Z0-9_]{1,90}$/.test(result.code)?result.code:null}};
    const verified=preSwitch?
     result.status==='PRE_SWITCH_INTAKE_RECOVERED'&&result.actualControllerSha===spec.actualControllerSha&&
     result.proofCommitment===spec.proofCommitment&&result.workflowEnabled===true&&
