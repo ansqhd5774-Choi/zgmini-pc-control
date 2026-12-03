@@ -269,6 +269,8 @@ export function collectScopedPreparationDiagnostics({files,protectedPaths,previo
   const first=errors[0];const e=Object.assign(new Error(first.code),{code:first.code,preparationDiagnostics:groups});
   // Preserve the existing bounded import diagnostic only when it is the primary failure.
   if(first.i===3){for(const k of ['diagnostic','diagnostics','diagnosticsOmitted'])if(Object.hasOwn(first.error,k))e[k]=first.error[k];}
+  const importFailure=errors.find(x=>x.i===3&&x.code==='WRITER_B_IMPORT_MISSING_DEPENDENCY_STOP');
+  if(importFailure)e.importFailure=importFailure.error;
   throw e;
  }
  return {beforeSha256,protectedFiles,task,candidate};
