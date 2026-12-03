@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {DatabaseSync} from 'node:sqlite';
-import {inspectWriterPublicationEvidence,readER1LocalOutput,projectW05SavedSidecars}
+import {inspectWriterPublicationEvidence,readER1LocalOutput,projectW05SavedSidecars,projectInflation30}
  from '../controller/writer-publication-evidence-readonly.mjs';
 const fixture=()=>{
  const d=fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(),'er1-meta-')));
@@ -237,5 +237,48 @@ test('W05 per-key failure survives a globally VERIFIED_WITH_GAPS Writer run',()=
    'W05_SAVED_REMOTE_READBACK_MISSING');
   assert.equal(r.w05Sidecars.keys.qfr.evidence,'NOT_RECORDED');
   assert.equal(JSON.stringify(r).includes('PRIVATE_'),false);
+ }finally{f.close();}
+});
+
+test('W01 projection separates calculation result from selected previous release',()=>{
+ const cases=[
+  [{status:'READY',selectedMethodology:'CM_INFLATION_30_V2',selectedAsOfDate:'2026-12-03',missingFactors:[],reasons:{}},'READY','CM_INFLATION_30_V2',[]],
+  [{status:'PARTIAL',selectedMethodology:'CM_INFLATION_30_V1',selectedAsOfDate:'2026-12-01',missingFactors:['28'],reasons:{'28':'ALIGNED_YOY_OR_REFERENCE_UNAVAILABLE'}},'PARTIAL','CM_INFLATION_30_V1',['28']],
+  [{status:'CALCULATION_FAILED'},'CALCULATION_FAILED',null,null],
+ ];
+ for(const [d,status,method,ids] of cases){
+  const r=projectInflation30({inflation30:d});
+  assert.equal(r.status,status);assert.equal(r.methodologyVersion,method);
+  assert.deepEqual(r.missingFactors,ids);
+  assert.equal(r.evidenceScope,'WRITER_CALCULATION_REPORT_ONLY');
+  assert.equal(Object.hasOwn(r,'localOutputVerified'),false);
+ }
+ assert.deepEqual(projectInflation30({}),{status:'NOT_OBSERVED'});
+});
+test('W01 projection filters malformed fields and does not echo arbitrary data',()=>{
+ const r=projectInflation30({inflation30:{status:'PRIVATE_SECRET',selectedMethodology:'PRIVATE_SECRET',
+  selectedAsOfDate:'2026-02-30',missingFactors:['28'],reasons:{'28':'PRIVATE_SECRET'}}});
+ assert.equal(r.status,'UNKNOWN');assert.equal(r.methodologyVersion,null);
+ assert.equal(r.asOfDate,null);assert.deepEqual(r.reasons,{'28':null});
+ assert.equal(JSON.stringify(r).includes('PRIVATE_SECRET'),false);
+ for(const ids of [['28','28'],['PRIVATE_SECRET'],Array(31).fill('28')]){
+  assert.equal(projectInflation30({inflation30:{missingFactors:ids}}).missingFactors,null);
+ }
+});
+test('W01 states leave ER1 and W05 output, ledger and operation verdict unchanged',()=>{
+ const f=fixture();try{
+  writeMonthlyFixture(f,{writerStatus:'VERIFIED_WITH_GAPS',ledgerStatus:'PARTIAL'});
+  const filename=path.join(f.d,'pc-writer','local-writer-last-run.json');
+  const base=JSON.parse(fs.readFileSync(filename,'utf8'));
+  const without=inspectWriterPublicationEvidence(f.d);
+  for(const inflation30 of [null,{}, {status:'READY',selectedMethodology:'CM_INFLATION_30_V2',
+   selectedAsOfDate:'2027-04-01',missingFactors:[]},
+   {status:'PARTIAL',missingFactors:['28']},{status:'CALCULATION_FAILED'}]){
+   f.write('local-writer-last-run.json',{...base,inflation30});
+   const withW01=inspectWriterPublicationEvidence(f.d);
+   for(const key of ['status','code','writer','er1Future','ledger','w05Sidecars',
+    'output','d1','localOutputVerified','globalLedgerVerified','providerCalls','d1Writes','operationalWrites'])
+    assert.deepEqual(withW01[key],without[key],key);
+  }
  }finally{f.close();}
 });
