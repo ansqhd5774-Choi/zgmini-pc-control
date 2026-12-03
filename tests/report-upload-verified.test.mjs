@@ -5,7 +5,7 @@ import {createHash} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import {execFileSync} from 'node:child_process';
 const historicalBytes=(sha,file)=>execFileSync('git',['show',sha+':'+file],{cwd:fileURLToPath(new URL('../',import.meta.url)),maxBuffer:1_000_000});
-import {renderBoundedReport,projectSourcePreflightReport,uploadVerifiedReportPair,resolveUploadPolicy,hasVerifiedReportComment,confirmVerifiedReportComment} from '../controller/report-upload-verified.mjs';
+import {renderBoundedReport,projectSourcePreflightReport,uploadVerifiedReportPair,resolveUploadPolicy,hasVerifiedReportComment,confirmVerifiedReportComment,confirmPostedReportComment} from '../controller/report-upload-verified.mjs';
 // The upload lease regression suite is run by the existing report CI step.
 import {uploadVerifiedReportPairAtomic} from '../controller/report-upload-atomic.mjs';
 import './controller-exclusive-acquire.test.mjs';
@@ -459,10 +459,10 @@ test('conflicting published bot receipt stops immediately and does not wait',asy
 
 test('REPORT_UPLOADED success is logged only after exact bot comment readback',()=>{
  const src=fs.readFileSync(fileURLToPath(new URL('../controller/upload.mjs',import.meta.url)),'utf8');
- const proof=src.indexOf('await confirmVerifiedReportComment({readComments:allComments,marker,body})');
+ const proof=src.indexOf('await confirmPostedReportComment(');
  const success=src.indexOf("status:'REPORT_UPLOADED'");
  const cleanup=src.indexOf('const cleanup=cleanupVerifiedJobTemps(');
- assert.ok(proof>src.indexOf('await uploadVerifiedReportPair('));
+ assert.ok(proof>src.indexOf('await uploadVerifiedReportPairAtomic('));
  assert.ok(proof>src.indexOf('if(!hasVerifiedReportComment('));
  assert.ok(proof<success);
  assert.ok(success<cleanup);
@@ -919,5 +919,36 @@ test('#5514 two admitted runs of one request retain separate atomic result pairs
  // There is no branch that bypasses publication on a ledger hit.
  assert.doesNotMatch(entry,/\b(?:report\.reused|report\.prior|originalDelivered|verifyReusedReportDelivery)\b/);
  assert.match(entry,/await uploadVerifiedReportPairAtomic\(\{api,repository:policy\.controlRepository,runId,attempt,seat,json,txt\}\)/);
- assert.match(entry,/await confirmVerifiedReportComment\(\{readComments:allComments,marker,body\}\)/);
+ assert.match(entry,/await confirmPostedReportComment\(\{readComment:id=>api\(`issues\/comments\/\$\{id\}`\),readComments:allComments,commentId,issueUrl:/);
+});
+
+test('exact POST comment ID readback avoids repeated list lookup',async()=>{
+ const marker='<!-- receipt -->',body=marker+'\nPASS',issueUrl='https://api.github.com/repos/owner/repo/issues/77';
+ const comment={id:123,issue_url:issueUrl,user:{login:'github-actions[bot]'},body};
+ let reads=0;
+ assert.equal(await confirmPostedReportComment({commentId:123,issueUrl,marker,body,
+  readComment:async id=>{assert.equal(id,123);reads++;return {status:200,data:comment};},
+  readComments:async()=>{throw Error('UNEXPECTED_LIST');},wait:async()=>{}}),true);
+ assert.equal(reads,1);
+});
+test('missing ID, wrong identity, HTTP failure and timeout retain original bounded list verification',async()=>{
+ const marker='<!-- receipt -->',body=marker+'\nPASS',issueUrl='https://api.github.com/repos/owner/repo/issues/77';
+ const comment={id:123,issue_url:issueUrl,user:{login:'github-actions[bot]'},body};
+ for(const input of [{commentId:null},{commentId:123,data:{...comment,id:456}},{commentId:123,data:{...comment,issue_url:'other'}},{commentId:123,data:{...comment,user:{login:'other'}}},{commentId:123,status:403},{commentId:123,timeout:true}]){
+  let lists=0;
+  assert.equal(await confirmPostedReportComment({commentId:input.commentId,issueUrl,marker,body,
+   readComment:async()=>{if(input.timeout)throw Error('timeout');return {status:input.status??200,data:input.data};},
+   readComments:async()=>{lists++;return lists===2?[comment]:[];},wait:async()=>{}}),true);
+  assert.equal(lists,2);
+ }
+});
+test('changed exact receipt fails closed; unknown outcome remains bounded',async()=>{
+ const marker='<!-- receipt -->',body=marker+'\nPASS',issueUrl='https://api.github.com/repos/owner/repo/issues/77';
+ const comment={id:123,issue_url:issueUrl,user:{login:'github-actions[bot]'},body:marker+'\nFAIL'};
+ await assert.rejects(confirmPostedReportComment({commentId:123,issueUrl,marker,body,
+  readComment:async()=>({status:200,data:comment}),readComments:async()=>{throw Error('UNEXPECTED_LIST');},wait:async()=>{}}),{code:'REPORT_COMMENT_CONTENT_CHANGED'});
+ let lists=0;
+ await assert.rejects(confirmPostedReportComment({commentId:123,issueUrl,marker,body,
+  readComment:async()=>({status:404}),readComments:async()=>{lists++;return [];},wait:async()=>{}}),{code:'REPORT_COMMENT_OUTCOME_UNKNOWN'});
+ assert.equal(lists,4);
 });
