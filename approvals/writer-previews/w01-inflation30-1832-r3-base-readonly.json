@@ -1,0 +1,14 @@
+{
+  "schema": "ZGMINI_WRITER_B_INSERT_PREVIEW_SPEC_V1",
+  "sourceRoot": "E:\\ZGmini\\projects\\zgmini-earnings-history-pc-release",
+  "baseHead": "728ec29988eb9da58ee232b8d800fc37bf075809",
+  "filePath": "scripts/pc-writer/run-local.mjs",
+  "beforeSha256": "92d98c3cbc115ddef3773e19c3cd200653d35c2f6d16caee495fe08e68d8a13f",
+  "insertions": [
+    {
+      "anchor": "import fs from 'node:fs';",
+      "position": "after",
+      "text": "// W01 R3 baseline identity check: read-only in-memory preview; not an installation candidate.\n"
+    }
+  ]
+}
