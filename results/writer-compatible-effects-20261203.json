@@ -1,0 +1,150 @@
+{
+  "schema": "ZGMINI_WRITER_COMPATIBLE_EFFECTS_EVIDENCE_V1",
+  "observedDate": "2026-12-03",
+  "implementationPr": 5592,
+  "derivedAfterPr": 5596,
+  "validation": {
+    "initialWindowsPassed": 329,
+    "finalWindowsPassed": 365,
+    "failed": 0,
+    "skipped": 1,
+    "skipReason": "Existing Windows file-symlink creation privilege unavailable; no privilege change",
+    "initialCi": "9/9 SUCCESS",
+    "derivedCi": "8/8 SUCCESS"
+  },
+  "compatibility": {
+    "legacyEffectAndRequestV1Preserved": true,
+    "fullReplacementAndPinnedAfterPreserved": true,
+    "mixedInsertReplaceAdd": true,
+    "derivedAfterOptional": true,
+    "beforeHashFromProtectedA": true,
+    "concreteInstallerAfterHashRetained": true,
+    "maxPublicImportDiagnostics": 8,
+    "resultBudgetBytes": 8192,
+    "privateEvidenceImplicitPromotion": false
+  },
+  "runtime": {
+    "writerSourceSha": "ad3bbf4a2ffb9f0eb20a1aa7bf42ca0019dc1abd",
+    "transportSourceSha": "aad7efd9a67a427f01e322ffefb68425a56c9fd6",
+    "receiverHandoffStatus": "PASS",
+    "receiverHandoffCode": "STOPPED_RECEIVER_HANDOFF_AND_WINDOWS_ORIGIN_VERIFIED",
+    "runtimeSevenHashesUnchanged": true,
+    "writerExecutionSourceChanges": [
+      {
+        "path": "writer-b/contract.mjs",
+        "beforeBlobSha": "e9812cb7d84c9222b76f4f17ab1fa46d9cfd8954",
+        "afterBlobSha": "8c771751648cf3ae5f2ef5c12ae66e042899fc2a"
+      },
+      {
+        "path": "writer-b/windows-adapter.mjs",
+        "beforeBlobSha": "1f96e0a1a7632616cbfb34805ba6e55d9d91c018",
+        "afterBlobSha": "12ef07f53dbc03c5507a22a1ef51809085dda106"
+      },
+      {
+        "path": "writer-b/insert-only-patch.mjs",
+        "beforeBlobSha": "f99d1943878390b9fad41e2e01cb7a1f9f6355ae",
+        "afterBlobSha": "a230a8187f05195d32e5eba6c1a019c81b88da8f"
+      },
+      {
+        "path": "writer-b/windows-guards.mjs",
+        "beforeBlobSha": "4df15364cbb3f00c64e7817789a26c6aa3e5142d",
+        "afterBlobSha": "8822a1ebe0f75e1f303eb9678efcb97d139e0e2a"
+      }
+    ],
+    "recoveryUpdateIssue": 5594,
+    "recoveryUpdateStatus": "PASS",
+    "recoveryResultCommentId": 7369913693,
+    "recoveryLaneStatus": "LISTENING",
+    "watchdogState": "HEALTHY",
+    "standbyReadyCount": 2,
+    "isolatedExecutionSourceByteVerification": "PASS"
+  },
+  "positiveReadonlyProbe": {
+    "scope": "UNREGISTERED_READ_ONLY_INSERT_KERNEL_PROBE",
+    "status": "PASS",
+    "sourceSha": "ad3bbf4a2ffb9f0eb20a1aa7bf42ca0019dc1abd",
+    "originalAReused": 5586,
+    "fileCount": 2,
+    "derivedConcreteAfterHashes": 2,
+    "currentTaskAndImportsValidated": true,
+    "commentOnlyInMemory": true,
+    "businessEffectRegistered": false,
+    "executionAuthorized": false,
+    "operationalWrites": 0,
+    "writerInstalled": false
+  },
+  "fullReplacementReadonlyProbe": {
+    "issueNumber": 5595,
+    "requestId": "pc-6e474b1c-0f28-4567-9842-49b1e92927fd",
+    "preimageIssueNumber": 5586,
+    "resultCommentId": 7369949098,
+    "status": "BLOCKED",
+    "code": "WRITER_B_IMPORT_MISSING_DEPENDENCY_STOP",
+    "preparationDiagnostics": [
+      {
+        "group": "ORIGINAL",
+        "state": "PASS",
+        "failed": 0,
+        "unverified": 0,
+        "codes": []
+      },
+      {
+        "group": "TASK",
+        "state": "PASS",
+        "failed": 0,
+        "unverified": 0,
+        "codes": []
+      },
+      {
+        "group": "CANDIDATE",
+        "state": "PASS",
+        "failed": 0,
+        "unverified": 0,
+        "codes": []
+      },
+      {
+        "group": "IMPORT",
+        "state": "BLOCKED",
+        "failed": 1,
+        "unverified": 0,
+        "codes": [
+          "WRITER_B_IMPORT_MISSING_DEPENDENCY_STOP"
+        ]
+      }
+    ],
+    "importDiagnostics": {
+      "code": "WRITER_B_IMPORT_MISSING_DEPENDENCY_STOP",
+      "diagnostic": {
+        "sourceKind": "APPROVED_AFTER",
+        "sourcePath": "scripts/pc-writer/local-cycle.mjs",
+        "dependencyPath": "scripts/pc-writer/asset-r10-sp500-refresh.mjs",
+        "reason": "NOT_FOUND"
+      },
+      "diagnostics": [
+        {
+          "sourceKind": "APPROVED_AFTER",
+          "sourcePath": "scripts/pc-writer/local-cycle.mjs",
+          "dependencyPath": "scripts/pc-writer/asset-r10-sp500-refresh.mjs",
+          "reason": "NOT_FOUND"
+        },
+        {
+          "sourceKind": "APPROVED_AFTER",
+          "sourcePath": "scripts/pc-writer/local-cycle.mjs",
+          "dependencyPath": "scripts/pc-writer/earnings-risk-provisional-r23-hook.mjs",
+          "reason": "NOT_FOUND"
+        }
+      ],
+      "diagnosticsOmitted": 0
+    },
+    "executionRoute": "INDEPENDENT_WATCHDOG",
+    "operationalWrites": 0,
+    "executionAuthorized": false,
+    "preparationSucceeded": false
+  },
+  "originalRequestsReexecuted": false,
+  "originalAReexecuted": false,
+  "businessEffectsChanged": false,
+  "businessWriterInstalled": false,
+  "providerCalls": 0,
+  "dbD1Writes": 0
+}
