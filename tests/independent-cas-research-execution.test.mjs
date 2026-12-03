@@ -97,3 +97,12 @@ test('in-memory SQLite calculations do not require an operating write grant',asy
  const f=fixture(t,"import {DatabaseSync} from 'node:sqlite';export function calculate(){const d=new DatabaseSync(':memory:');d.exec('create table x(score);insert into x values(1),(2),(3)');try{return {points:d.prepare('select score from x').all()};}finally{d.close();}}");
  f.r.readPaths=[];f.issue.body=JSON.stringify(f.r);assert.equal((await complete(f)).status,'PASS');
 });
+
+test('a not-yet-committed child result is observed as running without a replay',async t=>{
+ const f=fixture(t,'export function calculate(){}');let launches=0;f.opts.launch=()=>{launches++;return {pid:123,on(){},unref(){}};};
+ assert.equal((await pollIndependentResearch(f.issue,f.opts)).status,'QUEUED');
+ const state=JSON.parse(fs.readFileSync(path.join(f.receipts,'research-'+f.r.requestId+'.json')));
+ fs.writeFileSync(path.join(state.workspace,'result.json.pending'),'{"partial":');
+ assert.equal((await pollIndependentResearch(f.issue,f.opts)).status,'QUEUED');assert.equal(launches,1);
+ assert.equal(fs.existsSync(path.join(f.receipts,'research-result-10.json')),false);
+});

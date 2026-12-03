@@ -140,6 +140,7 @@ export const independentResearchBootstrap=String.raw`
 import fs from 'node:fs';import path from 'node:path';import {registerHooks,syncBuiltinESMExports} from 'node:module';import {pathToFileURL} from 'node:url';
 const [requestFile,outputFile,dataRoot,nonce]=process.argv.slice(2);
 const request=JSON.parse(fs.readFileSync(requestFile,'utf8'));
+const commitResult=bytes=>{const temp=outputFile+'.pending';const fd=fs.openSync(temp,'wx');try{fs.writeFileSync(fd,bytes);}finally{fs.closeSync(fd);}fs.renameSync(temp,outputFile);};
 const deny=()=>{throw Object.assign(Error('RESEARCH_EFFECT_NOT_ALLOWED'),{code:'RESEARCH_EFFECT_NOT_ALLOWED'});};
 globalThis.fetch=deny;globalThis.WebSocket=class {constructor(){deny();}};
 const allowed=new Set(['fs','fs/promises','path','path/posix','path/win32','url','crypto','module','util','buffer','assert','assert/strict','zlib','stream','events','os','sqlite']);
@@ -175,8 +176,8 @@ try{
  const value=await module[request.exportName](...request.args.map(resolveArg));
  const encoded=JSON.stringify({schema:'ZGMINI_RESEARCH_PRIVATE_RESULT_V1',requestId:request.requestId,sourceSha:request.sourceSha,nonce,status:'COMPLETED',value});
  if(Buffer.byteLength(encoded)>32*1024*1024)throw Object.assign(Error('RESEARCH_RESULT_TOO_LARGE'),{code:'RESEARCH_RESULT_TOO_LARGE'});
- fs.writeFileSync(outputFile,encoded,{flag:'wx'});
-}catch(error){fs.writeFileSync(outputFile,JSON.stringify({schema:'ZGMINI_RESEARCH_PRIVATE_RESULT_V1',requestId:request.requestId,sourceSha:request.sourceSha,nonce,status:'FAILED',diagnosticCode:typeof error?.code==='string'?error.code:error?.name,code:['ERR_ACCESS_DENIED','RESEARCH_EFFECT_NOT_ALLOWED','RESEARCH_EXPORT_NOT_FOUND'].includes(error?.code)?error.code:'RESEARCH_FUNCTION_FAILED'}),{flag:'wx'});process.exitCode=1;}
+ commitResult(encoded);
+}catch(error){commitResult(JSON.stringify({schema:'ZGMINI_RESEARCH_PRIVATE_RESULT_V1',requestId:request.requestId,sourceSha:request.sourceSha,nonce,status:'FAILED',diagnosticCode:['ERR_ACCESS_DENIED','ERR_SQLITE_ERROR','ERR_MODULE_NOT_FOUND','ERR_UNKNOWN_BUILTIN_MODULE'].includes(error?.code)?error.code:['Error','TypeError','RangeError'].includes(error?.name)?error.name:null,code:['ERR_ACCESS_DENIED','RESEARCH_EFFECT_NOT_ALLOWED','RESEARCH_EXPORT_NOT_FOUND'].includes(error?.code)?error.code:'RESEARCH_FUNCTION_FAILED'}));process.exitCode=1;}
 `;
 // One child is launched per durable claim. Subsequent polls only collect its
 // result, so the Watchdog heartbeat and unrelated operations remain responsive.
@@ -195,7 +196,7 @@ export async function pollIndependentResearch(issue,{receipts,readJson,dataRoot=
     const bytes=fs.readFileSync(output),result=JSON.parse(bytes);
     researchNeed(result.schema==='ZGMINI_RESEARCH_PRIVATE_RESULT_V1'&&result.requestId===r.requestId&&result.sourceSha===r.sourceSha&&result.nonce===state.nonce,'RESEARCH_RESULT_BINDING_MISMATCH');
     const artifact=path.join(receipts,'research-result-'+state.issueNumber+'.json');
-    if(!fs.existsSync(artifact))fs.writeFileSync(artifact,bytes,{flag:'wx',mode:0o600});
+    if(!fs.existsSync(artifact)){const temp=artifact+'.'+randomUUID()+'.tmp',fd=fs.openSync(temp,'wx',0o600);try{fs.writeFileSync(fd,bytes);fs.fsyncSync(fd);}finally{fs.closeSync(fd);}fs.renameSync(temp,artifact);}
     researchNeed(fs.readFileSync(artifact).equals(bytes),'RESEARCH_RESULT_ARCHIVE_MISMATCH');
     const checks=result.status==='COMPLETED'?checkIndependentResearchResult(result.value,r.checks):[];
     const pass=result.status==='COMPLETED'&&checks.every(c=>c.passed);
@@ -224,7 +225,7 @@ export async function pollIndependentResearch(issue,{receipts,readJson,dataRoot=
   fs.writeFileSync(requestFile,JSON.stringify(r),{flag:'wx',mode:0o600});fs.writeFileSync(bootstrap,independentResearchBootstrap,{flag:'wx'});
   const state={schema:'ZGMINI_RESEARCH_EXECUTION_V1',issueNumber:issue.number,bodyDigest:digest,sourceSha:r.sourceSha,requestId:r.requestId,workspace,nonce,startedAt:now(),source,packages};
   writeResearchState(stateFile,state,{exclusive:true});
-  const args=['--permission','--max-old-space-size=768','--allow-fs-read='+workspace,...readScopes.map(p=>'--allow-fs-read='+p),'--allow-fs-write='+output,bootstrap,requestFile,output,fs.realpathSync.native(dataRoot),nonce];
+  const args=['--permission','--max-old-space-size=768','--allow-fs-read='+workspace,...readScopes.map(p=>'--allow-fs-read='+p),'--allow-fs-write='+output,'--allow-fs-write='+output+'.pending',bootstrap,requestFile,output,fs.realpathSync.native(dataRoot),nonce];
   try{const child=launch(node,args,{cwd:workspace,windowsHide:true,detached:false,stdio:'ignore',timeout:r.timeoutSeconds*1000,env:{SystemRoot:process.env.SystemRoot??'',TEMP:workspace,TMP:workspace}});
    child.on('error',()=>{});child.unref();writeResearchState(stateFile,{...state,pid:child.pid??null});
   }catch{return {status:'UNKNOWN',code:'RESEARCH_LAUNCH_UNVERIFIED'};}
