@@ -217,7 +217,10 @@ export function inspectFixedCreditR2Source(sourceRoot,{
 }
 
 /** Injectable dependencies keep fixture tests independent from a real Windows PC. */
-export function inspectPcSource({dataRoot,coreTaskXml,exists=fs.existsSync,
+// Internal read-only caller option: keep identity evidence, skip inventories
+// that the scoped preimage response neither consumes nor returns.
+// All existing full source diagnostics keep their default behavior.
+export function inspectPcSource({dataRoot,coreTaskXml,includeInventory=true,exists=fs.existsSync,
  realpath=p=>fs.realpathSync.native(p),read=p=>fs.readFileSync(p),
  git=(cwd,args)=>{
   // The isolated Runner child has a Node-only PATH. Use only fixed Git install locations.
@@ -343,7 +346,7 @@ export function inspectPcSource({dataRoot,coreTaskXml,exists=fs.existsSync,
       }
      }
     }catch{} // Unreadable Git evidence must remain unverified.
-    for(const name of sourceFiles){
+    if(includeInventory!==false)for(const name of sourceFiles){
      const filename=path.join(real,...name.split('/'));
      let file=null;
      try{file=realpath(filename);}catch{}
@@ -361,7 +364,7 @@ export function inspectPcSource({dataRoot,coreTaskXml,exists=fs.existsSync,
     // This fixed checkout is corroborated by the approved config and a prior
     // Writer checkpoint. Inventory is valuable, but must stay labeled as a
     // historical candidate rather than an active Core Runtime source.
-    if(candidate.gitVerified&&candidate.head===result.configApprovedSha&&
+    if(includeInventory!==false&&candidate.gitVerified&&candidate.head===result.configApprovedSha&&
        candidate.matchesWriterCheckpoint===true){
      candidate.writerSourceInventory=inspectWriterSourceInventory(real,{realpath,read,
       // `--untracked-files=no` does not establish each inventory file is
@@ -384,13 +387,15 @@ export function inspectPcSource({dataRoot,coreTaskXml,exists=fs.existsSync,
   result.trackedDirtyTruncated=changed.length>30;
   if(validSha(result.sourceHead)&&result.configApprovedSha)
    result.sourceHeadMatchesConfig=result.sourceHead.toLowerCase()===result.configApprovedSha;
-  result.writerSourceInventory=inspectWriterSourceInventory(sourceRoot,{realpath,read,dirtyPaths:changed});
-  result.moduleSourceInventory=inspectWriterModuleInventory(sourceRoot,{realpath,read});
+  if(includeInventory!==false){
+   result.writerSourceInventory=inspectWriterSourceInventory(sourceRoot,{realpath,read,dirtyPaths:changed});
+   result.moduleSourceInventory=inspectWriterModuleInventory(sourceRoot,{realpath,read});
    // Only a source-resolved checkout whose HEAD matches approved Writer config.
    if(result.sourceHeadMatchesConfig===true)
     result.creditR2Module=inspectFixedCreditR2Source(sourceRoot,{realpath,read});
+  }
  }catch{result.code='PC_SOURCE_GIT_READ_UNVERIFIED';return result;}
- for(const name of sourceFiles){
+ if(includeInventory!==false)for(const name of sourceFiles){
   const p=path.join(sourceRoot,...name.split('/'));
   let safe=null;
   try{safe=realpath(p);}catch{}
