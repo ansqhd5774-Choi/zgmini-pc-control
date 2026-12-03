@@ -1,0 +1,25 @@
+{
+  "schema": "ZGMINI_WRITER_B_PREPARATION_EFFECT_V1",
+  "status": "PREPARATION_ONLY",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "sourceBranch": "main",
+  "candidateSourceSha": "5c49811753f4107fb8f1ef7ca530d31cae535b83",
+  "preimageIssueNumber": 5574,
+  "preimageRequestId": "pc-w06-nasdaq-missing-range-preimage-20261203-01",
+  "preimageManifestPath": "approvals/writer-preimage/w06-nasdaq-missing-range-20261203.json",
+  "preimageManifestSha256": "636365687bf32009eb40965ba4395c6ca376eb39604f7b33f0e694658b018eb0",
+  "preimageExecutionSha": "4b96d79b30e56e3f8afad146bf28ed1243f1fcd8",
+  "files": [
+    {
+      "path": "scripts/pc-writer/marketparquet-paid-store.mjs",
+      "change": "M",
+      "afterSha256": "ec9e111372a5ffdbcf980a6524117ca031dc54e6c855398d55e1f9ff3e4e8c33"
+    },
+    {
+      "path": "scripts/pc-writer/etf-market-fear-greed-stored-r2.mjs",
+      "change": "M",
+      "afterSha256": "75c81df12d3361d89db1b556ed4b9db143e54d3160f03ba62a2de12e2aec5aac"
+    }
+  ],
+  "protectedPaths": []
+}
