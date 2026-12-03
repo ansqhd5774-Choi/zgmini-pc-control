@@ -34,6 +34,46 @@ export function coreQuietFromProbe(probe,coreCycleLockExists){
   probe.unknownProcessLines===0&&coreCycleLockExists===false;
 }
 
+// Reuse the same drain predicate. Only read-only re-observation is allowed;
+// no repeat of source switch, config write, enable or installation claim.
+// The BASE and already-enabled paths intentionally retain legacy semantics.
+// An explicitly reserved hold is not extended by this helper.
+export async function restoreCoreAfterSourcePair(io,{reserved=false}={}){
+ const assertDefinition=()=>need(io.definitionMatches(),
+  'WRITER_B_CORE_RESTORE_TASK_XML_DRIFT_STOP');
+ const readPair=()=>{
+  const {head,configSource}=io.readSourcePair();
+  if(head===io.baseHead&&configSource===io.baseHead)return 'BASE';
+  need(io.preparedSha&&head===io.preparedSha&&configSource===io.preparedSha,
+   'WRITER_B_CORE_REENABLE_SOURCE_PAIR_STOP');
+  return 'PREPARED';
+ };
+ const enable=()=>{io.enable();io.journal('CORE_RESUMED');};
+ assertDefinition();
+ if(io.probe().enabled){
+  need(io.definitionMatches(),'WRITER_B_CORE_ENABLED_DRIFT_STOP');
+  return;
+ }
+ const initialPair=readPair();
+ if(initialPair==='BASE'){enable();return;}
+ const deadline=io.clock()+3000;
+ const samples=reserved?1:3;
+ for(let sample=0;sample<samples;sample++){
+  if(sample>0){
+   assertDefinition();
+   need(readPair()===initialPair,'WRITER_B_CORE_REENABLE_SOURCE_PAIR_STOP');
+  }
+  // Sample after the pair reads, not before them.
+  const state=io.probe();
+  need(state.enabled===false,'WRITER_B_CORE_REENABLE_TASK_STATE_CHANGED_STOP');
+  if(coreQuietFromProbe(state,io.cycleLockExists())){enable();return;}
+  const remaining=deadline-io.clock();
+  if(sample===samples-1||remaining<=0)
+   stop('WRITER_B_CORE_REENABLE_NOT_QUIET_STOP');
+  await io.wait(Math.min(1500,remaining));
+ }
+}
+
 // A live Writer B may pause the Scheduler only after two consecutive
 // read-only idle samples. Never interpret an enabled Task as already drained;
 // the existing post-disable check remains mandatory for a start race.
