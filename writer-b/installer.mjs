@@ -5,6 +5,8 @@ import {assertAuthenticatedWriterBIssue,validateWriterBManifest,
  approvedCoreDrainWindowMs} from './contract.mjs';
 import {safeWriterBImportDiagnostic,
  safeWriterBImportDiagnosticBatch} from './import-availability.mjs';
+import {performance} from 'node:perf_hooks';
+import {MAX_CORE_IDLE_WAIT_MS} from './core-idle-window.mjs';
 
 const SHA40=/^[a-f0-9]{40}$/i;
 const SHA64=/^[a-f0-9]{64}$/i;
@@ -174,15 +176,50 @@ export async function performWriterBInstall(auth,io){
  let acquired=false,claimed=false,taskMayHaveChanged=false;
  let sourceMayHaveChanged=false,configMayHaveChanged=false,retain=false;
  let before=null,prepared=null,result=null;
+ let preclaimReleaseUnverified=false;
  try{
-  await io.acquireSharedWriterLock(auth.requestId);acquired=true;
-  before=verifyWriterBPreimage(manifest,await io.readPcPreimage(manifest));
-  verifyWriterBCandidate(manifest,await io.readCandidate(manifest));
-
-  // Observe the Core before claiming the one-shot maintenance request or
-  // creating backups/commits. A busy Core is a clean preflight deferral,
-  // not a partially started installation.
-  if(!reservedWindow)await io.waitForCoreIdleWindow();
+  // The Windows adapter offers a read-only, lock-free natural-idle observer.
+  // Legacy adapters retain their original preclaim contract. Reserved drain
+  // approvals do not wait for natural idle and retain the original sequence.
+  const unlockedIdle=!reservedWindow&&
+   typeof io.observeCoreIdleBeforeLock==='function'&&
+   typeof io.assertCoreIdleBeforeClaim==='function';
+  const deadline=unlockedIdle?performance.now()+MAX_CORE_IDLE_WAIT_MS:0;
+  let lastIdleRace=null;
+  for(;;){
+   if(unlockedIdle){
+    const remaining=Math.min(MAX_CORE_IDLE_WAIT_MS,
+     Math.ceil(deadline-performance.now()));
+    if(remaining<1)throw lastIdleRace??Object.assign(
+     new Error('WRITER_B_CORE_WINDOW_UNVERIFIED_DEFERRED'),
+     {code:'WRITER_B_CORE_WINDOW_UNVERIFIED_DEFERRED'});
+    await io.observeCoreIdleBeforeLock(remaining);
+   }
+   await io.acquireSharedWriterLock(auth.requestId);acquired=true;
+   // Every acquisition requires a fresh exact preimage and candidate check.
+   // A previous observation is never authorization to reuse stale PC state.
+   before=verifyWriterBPreimage(manifest,await io.readPcPreimage(manifest));
+   verifyWriterBCandidate(manifest,await io.readCandidate(manifest));
+   if(reservedWindow)break;
+   if(!unlockedIdle){
+    await io.waitForCoreIdleWindow();
+    break;
+   }
+   try{await io.assertCoreIdleBeforeClaim();break;}
+   catch(error){
+    if(!['WRITER_B_CORE_ACTIVE_WINDOW_DEFERRED',
+     'WRITER_B_CORE_WINDOW_UNVERIFIED_DEFERRED'].includes(error?.code)||
+     performance.now()>=deadline)throw error;
+    lastIdleRace=error;
+    // The Core restarted between observation and preimage validation.
+    // No claim, backup or PC effect has occurred. Release exactly once;
+    // uncertain release is a recovery case, not permission to retry.
+    acquired=false;
+    try{await io.releaseSharedWriterLock({requestId:auth.requestId,retain:false});}
+    catch(releaseError){preclaimReleaseUnverified=true;throw releaseError;}
+    before=null;
+   }
+  }
 
   await io.claimRequest(auth.requestId);claimed=true;
   await io.backupOriginal(before,manifest);
@@ -241,7 +278,11 @@ export async function performWriterBInstall(auth,io){
     provenanceSha256:prepared.provenanceSha256};
  }catch(error){
   const code=publicErrorCode(error,'WRITER_B_ADAPTER_UNEXPECTED_STOP');
-  if(!claimed){
+  if(preclaimReleaseUnverified){
+   result={status:'WRITER_B_RECOVERY_REQUIRED',
+     code:publicErrorCode(error,'WRITER_B_LOCK_FINALIZE_STOP'),requestId:auth.requestId,
+     recovery:'READ_ONLY_RECONCILE_LOCK_AND_SOURCE'};
+  }else if(!claimed){
    const idleObservation=safeWriterBIdleObservation(error);
    const diagnostic=safeWriterBImportDiagnostic(error);
    const batch=safeWriterBImportDiagnosticBatch(error);
