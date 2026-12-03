@@ -1,0 +1,65 @@
+{
+  "schema": "ZGMINI_WRITER_B_PREPARATION_EFFECT_V1",
+  "status": "PREPARATION_ONLY",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "sourceBranch": "fix/economic12-inflation-legacy4-r35-20261021",
+  "candidateSourceSha": "67478f248173cce18f9d1f8bd028163bd3642937",
+  "preimageIssueNumber": 5509,
+  "preimageRequestId": "pc-w01-1832-preimage-r3-20261203-01",
+  "preimageManifestPath": "approvals/writer-preimage/w01-inflation30-1832-r3.json",
+  "preimageManifestSha256": "933708234e002419ea0af10b6eb5473f47131739599a018083026d38407ed063",
+  "preimageExecutionSha": "17208f2eaf8a5c4b623e47860ab4210325f266d9",
+  "files": [
+    {
+      "path": "lib/economic-inflation-stored-display-r4.mjs",
+      "change": "A",
+      "afterSha256": "3c6e11ccc6fc0bc54bd4a5b0c18cb0f85fbe935885d53eca403e671686ca6702"
+    },
+    {
+      "path": "lib/market-score/inflation30-inputs-v1.mjs",
+      "change": "A",
+      "afterSha256": "fc5bc65c3b72cfcdc371a64c2945d52fa2df2f561d6426d108d018d932bc2c95"
+    },
+    {
+      "path": "lib/market-score/inflation30-v1.mjs",
+      "change": "A",
+      "afterSha256": "55a05ac658635ffa9b65482b9f3209d91ddbe49ce0d0d0999e9a531238556698"
+    },
+    {
+      "path": "scripts/pc-writer/inflation-causal-candidates-public-7-preview-r1.mjs",
+      "change": "M",
+      "afterSha256": "adbcfd9cc23871b7f896a88a1a35538e2a4d9ef7697e843b6f7d2bf25b6ba722"
+    },
+    {
+      "path": "scripts/pc-writer/inflation-causal-public-preview-r1.mjs",
+      "change": "M",
+      "afterSha256": "cc63da2d617d9fee88ce07c694ef827c1a5a2e49ca178281c37b044da7f92296"
+    },
+    {
+      "path": "scripts/pc-writer/inflation30-stored-domain-v1.mjs",
+      "change": "A",
+      "afterSha256": "564de72a459519fbb07d099b3f8ba8a2594f2bd6f967a2dddefa6b2f914a3478"
+    },
+    {
+      "path": "scripts/pc-writer/market-snapshot-comparisons.mjs",
+      "change": "M",
+      "afterSha256": "6371f148af0281bc88759e4f9735bbd370d2f2db6a18d5f76b27f87ef3e8c1cb"
+    },
+    {
+      "path": "scripts/pc-writer/market.mjs",
+      "change": "M",
+      "afterSha256": "4f3ef5b010b41eea74f97208988d8c6fbd39f5b3480e0fd743f09ae34e46fc54"
+    },
+    {
+      "path": "scripts/pc-writer/run-local.mjs",
+      "change": "M",
+      "afterSha256": "20bbe6e74cfd8035ace27956aea4f4dc92ad9da9b90fd86ddbc4771687202768"
+    },
+    {
+      "path": "worker/market-score-r1.mjs",
+      "change": "M",
+      "afterSha256": "473a560a7f1cc4511083053b46963be5f898e728d71b655a5523eb01d22c0997"
+    }
+  ],
+  "protectedPaths": []
+}
