@@ -293,3 +293,33 @@ test('#5513 malformed private diagnostic is excluded from the receipt',async()=>
  x.ports.prepare=()=>{throw Object.assign(Error(),{code,privateImportDiagnostics:{code,diagnostic:{sourceKind:'APPROVED_AFTER',sourcePath:'lib/a.mjs',dependencyPath:'lib/../private.mjs',reason:'NOT_FOUND'}}});};
  await processWriterPreparationIssue(prepareIssue(),x.ports);assert.equal(x.record.privateImportDiagnostics,undefined);
 });
+
+
+test('pre-switch recovery uses existing independent claim and never reconnects rejected target',async()=>{
+ const a={schema:'ZGMINI_PC_PRE_SWITCH_INTAKE_APPROVAL_V1',operation:'RECONCILE_PRE_SWITCH_INTAKE',approved:true,
+  requestId:'pc-update-18830000-5665-4cf1-9a31-202612040001',issueNumber:5667,
+  targetControllerSha:'c98646d1cf7c26993058a386d9ce7a7d69136ac2',actualControllerSha:'f26d3c07ee4db79270659e4b048592904bbf6537',
+  sourceSha:'a'.repeat(40),proofIssueNumber:5692,proofCommitment:'b'.repeat(64),
+  files:['tools/controller-intake-recovery.mjs','tools/automation-status.mjs','tools/update.mjs','tools/maintenance-apply.mjs','tools/maintenance-contract.mjs','tools/maintenance-lock.mjs','tools/source-bundle-register.mjs','controller/fixed-readonly-bytes.mjs','r17-writer-b/r17-b-claim.mjs'].map(path=>({path,sha256:'c'.repeat(64)}))};
+ const bytes=Buffer.from(JSON.stringify(a)),i=issue(),v=JSON.parse(i.body);
+ i.body=JSON.stringify({...v,originalRequestId:a.requestId,targetControllerSha:a.targetControllerSha,approvalManifestSha256:hash(bytes)});
+ const r=parseRecoveryLaneIssue(i);
+ assert.equal(validateRecoveryLaneSpec(bytes,r).actualControllerSha,a.actualControllerSha);
+ const proof={status:'PRE_SWITCH_CURRENT_STATE_PROOF_VERIFIED',requestId:a.requestId,actualControllerSha:a.actualControllerSha,
+  targetControllerSha:a.targetControllerSha,proofCommitment:a.proofCommitment,changed:false,recoveryAuthorized:false};
+ assert.equal(sameRecoveryCas(proof,a),true);
+ assert.equal(sameRecoveryCas({...proof,proofCommitment:'f'.repeat(64)},a),false);
+ const x=fixture();x.ports.spec=()=>bytes;x.ports.execute=(_d,_s,mode)=>{
+  x.calls.push(mode);
+  return mode==='inspect-preswitch'?proof:{status:'PRE_SWITCH_INTAKE_RECOVERED',code:'PRE_SWITCH_INTAKE_RECOVERED',
+   requestId:a.requestId,actualControllerSha:a.actualControllerSha,proofCommitment:a.proofCommitment,
+   workflowEnabled:true,backlogReconciled:true,originalLedgerPreserved:true,leaseArchived:true,originalRequestRetried:false};
+ };
+ assert.equal((await processRecoveryLaneIssue(i,x.ports)).status,'PASS');
+ assert.deepEqual(x.calls,['stage','inspect-preswitch','claim','reconcile-preswitch','publish']);
+ assert.equal((await processRecoveryLaneIssue(i,x.ports)).reused,true);
+ assert.equal(x.calls.filter(c=>c==='reconcile-preswitch').length,1);
+ const changed=fixture();changed.ports.spec=()=>bytes;changed.ports.execute=()=>({...proof,actualControllerSha:a.targetControllerSha});
+ await assert.rejects(processRecoveryLaneIssue(i,changed.ports),/PREFLIGHT_OR_CAS_MISMATCH/);
+ assert.equal(changed.calls.includes('claim'),false);
+});
