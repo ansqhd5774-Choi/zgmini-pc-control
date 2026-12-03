@@ -1,0 +1,20 @@
+{
+  "schema": "ZGMINI_WRITER_B_PREPARATION_EFFECT_V1",
+  "status": "PREPARATION_ONLY",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "sourceBranch": "main",
+  "candidateSourceSha": "40f4043dfa96e64b316a4e7cc82da4b2c0d873bd",
+  "preimageIssueNumber": 5579,
+  "preimageRequestId": "pc-w01-1832-census-history-preimage-20261203-01",
+  "preimageManifestPath": "approvals/writer-preimage/w01-census-history-bootstrap-20261203.json",
+  "preimageManifestSha256": "f5f9d48b13c4dc4e2a941008012fee9c5b3fb9e9b816b815655cb066f08c0050",
+  "preimageExecutionSha": "4b96d79b30e56e3f8afad146bf28ed1243f1fcd8",
+  "files": [
+    {
+      "path": "scripts/pc-writer/inflation-causal-candidate-census-m3.mjs",
+      "change": "M",
+      "afterSha256": "c779b6c37d78dfadf11a8863c89aa80620460488d7cc376876a1412869cface4"
+    }
+  ],
+  "protectedPaths": []
+}
