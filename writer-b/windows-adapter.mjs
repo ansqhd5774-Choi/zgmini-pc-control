@@ -352,6 +352,30 @@ export function prepareScopedWriterBValidated({request,ledger,effect,scope,issue
  return {manifest,observed};
 }
 
+// Writer already owns its existing exclusive mutex before this read. The
+// Controller claims its own existing lease before checking that same mutex.
+// Unknown lease initialization is a scoped preclaim refusal, not a retry.
+export function assertControllerProtectionAvailable({leaseDir='E:/ZGmini/automation/pc-maintenance/leases/controller-install',io=fs,isAlive=pid=>{
+ try{process.kill(pid,0);return true;}catch(error){return error?.code==='ESRCH'?false:null;}
+}}={}){
+ let stat;
+ try{stat=io.lstatSync(leaseDir);}catch(error){if(error?.code==='ENOENT')return;throw error;}
+ need(stat.isDirectory()&&!stat.isSymbolicLink(),'WRITER_B_CONTROLLER_PROTECTION_BUSY_STOP');
+ let owner;
+ try{owner=JSON.parse(io.readFileSync(path.join(leaseDir,'owner.json'),'utf8'));}
+ catch{stop('WRITER_B_CONTROLLER_PROTECTION_BUSY_STOP');}
+ need(Number.isSafeInteger(owner?.pid)&&owner.pid>0&&typeof owner.nonce==='string',
+  'WRITER_B_CONTROLLER_PROTECTION_BUSY_STOP');
+ // Unrelated existing operations do not share this new coordination scope.
+ if(owner.purpose!=='controller-update')return;
+ // A terminal retained Controller lease is not an active protected mutation.
+ // Recovery itself must still verify fresh evidence under its own contract.
+ let marker;
+ try{marker=JSON.parse(io.readFileSync(path.join(leaseDir,'RECOVERY_REQUIRED.json'),'utf8'));}catch{}
+ if(marker?.nonce===owner.nonce&&marker.requestOwnerPid===owner.pid&&isAlive(owner.pid)===false)return;
+ stop('WRITER_B_CONTROLLER_PROTECTION_BUSY_STOP');
+}
+
 export function makeWindowsBAdapter(auth,{candidateRoot,controlRoot}){
  const m=auth.manifest;
  const source=m.sourceRoot;
@@ -397,6 +421,7 @@ export function makeWindowsBAdapter(auth,{candidateRoot,controlRoot}){
     sharedLock:SHARED_LOCK}).fd;
   },
   async readPcPreimage(){
+   assertControllerProtectionAvailable();
    need(fs.lstatSync(source).isDirectory()&&
     !fs.lstatSync(source).isSymbolicLink(),
     'WRITER_B_SOURCE_ROOT_REPARSE_STOP');
