@@ -106,3 +106,8 @@ test('a not-yet-committed child result is observed as running without a replay',
  assert.equal((await pollIndependentResearch(f.issue,f.opts)).status,'QUEUED');assert.equal(launches,1);
  assert.equal(fs.existsSync(path.join(f.receipts,'research-result-10.json')),false);
 });
+
+for(const scope of ['sets','sets/a'])test('explicit read scope supports '+scope+' without an artificial path depth',async t=>{
+ const f=fixture(t,"import fs from 'node:fs';export const calculate=base=>({points:JSON.parse(fs.readFileSync(base+'/rows/data.json')).map(score=>({score}))});");
+ f.r.readPaths=[scope];f.issue.body=JSON.stringify(f.r);assert.equal((await complete(f)).status,'PASS');
+});
