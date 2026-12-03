@@ -4574,3 +4574,19 @@ test('W06 exact public reference is optional and exclusively scoped to the opera
  for(const extra of [{probe:'w06-fixed-receipt-readonly'},{path:'x'},{referencePoint:{...referencePoint,sql:'x'}},{referencePoint:{...referencePoint,score:'32.7'}}])
   assert.throws(()=>authenticateProcess(request(extra),env,'operating'));
 });
+
+test('W01 public V2 probe is restricted to the existing exact operating Issue contract',()=>{
+ const e=event(),raw=JSON.parse(e.issue.body),probe='w01-public-v2-readonly';
+ const request=(extra={})=>({...e,issue:{...e.issue,body:JSON.stringify({...raw,probe,...extra})}});
+ const ctx=authenticateProcess(request(),env,'operating');
+ assert.equal(ctx.w01PublicV2Readonly,true);
+ assert.equal(ctx.w06CurrentPointReadonly,undefined);
+ assert.throws(()=>authenticateProcess(request(),env,'handoff'));
+ for(const extra of [{path:'arbitrary'},{probe:probe+';cmd'},{sql:'SELECT *'},{referencePoint:{score:1}}])
+  assert.throws(()=>authenticateProcess(request(extra),env,'operating'));
+ const value={status:'STATE_UNKNOWN',code:'W01_PUBLIC_V2_NOT_OBSERVED',publicPoint:null};
+ const result={schema:'ZGMINI_PC_PROCESS_INVENTORY_RESULT_V1',w01PublicV2:value};
+ assert.deepEqual(JSON.parse(serializeProcessResult(result)).w01PublicV2,value);
+ assert.ok(toText(result).includes('w01PublicV2='+JSON.stringify(value)));
+ assert.equal(toText({schema:result.schema}).includes('w01PublicV2='),false);
+});
