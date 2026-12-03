@@ -149,7 +149,7 @@ const sqlite=originalBuiltin?.('node:sqlite');
 if(sqlite){
  const NativeDatabase=sqlite.DatabaseSync,c=sqlite.constants;
  const readActions=new Set([c.SQLITE_READ,c.SQLITE_SELECT,c.SQLITE_FUNCTION,c.SQLITE_TRANSACTION,c.SQLITE_SAVEPOINT,c.SQLITE_RECURSIVE]);
- const authorizer=(action,a,b)=>readActions.has(action)?c.SQLITE_OK:action===c.SQLITE_PRAGMA&&(['table_info','table_xinfo','index_info','index_xinfo','index_list','database_list','schema_version','data_version'].includes(a)&&b===null||a==='query_only'&&['ON','1',null].includes(b))?c.SQLITE_OK:c.SQLITE_DENY;
+ const authorizer=(action,a,b)=>readActions.has(action)?c.SQLITE_OK:action===c.SQLITE_PRAGMA&&(['table_info','table_xinfo','table_list','index_info','index_xinfo','index_list','foreign_key_list'].includes(a)||['database_list','schema_version','data_version','user_version','application_id','encoding','freelist_count','page_count','compile_options','function_list','module_list','pragma_list'].includes(a)&&b===null||a==='query_only'&&['ON','1',null].includes(b))?c.SQLITE_OK:c.SQLITE_DENY;
  sqlite.DatabaseSync=class extends NativeDatabase{
   constructor(location,options={}){
    if(location!==':memory:')fs.realpathSync.native(location);

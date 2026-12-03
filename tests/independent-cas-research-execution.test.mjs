@@ -74,7 +74,7 @@ test('research capacity wait never launches another child',async t=>{
 
 test('read-only SQLite research is supported and SQLite writes remain denied',async t=>{
  const {DatabaseSync}=await import('node:sqlite');
- const f=fixture(t,"import {DatabaseSync} from 'node:sqlite';export function calculate(base){const d=new DatabaseSync(base+'/rows/saved.sqlite',{readOnly:true});try{return {points:d.prepare('select score from sample').all()};}finally{d.close();}}");
+ const f=fixture(t,"import {DatabaseSync} from 'node:sqlite';export function calculate(base){const d=new DatabaseSync(base+'/rows/saved.sqlite',{readOnly:true});try{if(d.prepare('PRAGMA table_info(sample)').all().length!==1)throw Error('SCHEMA_READ_FAILED');return {points:d.prepare('select score from sample').all()};}finally{d.close();}}");
  const file=path.join(f.dataRoot,'sets/a/rows/saved.sqlite');const db=new DatabaseSync(file);db.exec('create table sample(score);insert into sample values(1),(2),(3)');db.close();
  assert.equal((await complete(f)).status,'PASS');
 });
