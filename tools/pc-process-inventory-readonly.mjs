@@ -1663,6 +1663,41 @@ export function inspect5667WriterOverlapReadonly({readBytes=readFixedReadonlyByt
 
 // Current-state proof only. Existing inventory authentication is required;
 // no operational effects or raw per-file hashes cross this result boundary.
+// Minimal fixed-root preimage for the established recovery-lane-update
+// manifest. No raw files, command lines or additional operational effect.
+export function inspect5667BootstrapPreimage({readBytes=readFixedReadonlyBytes,ownerAliveProbe=recoveryCasOwnerAlive}={}){
+ const fail=()=>({status:'UNVERIFIED',code:'RECOVERY_BOOTSTRAP_PREIMAGE_UNVERIFIED',executionAuthorized:false});
+ const home='E:/ZGmini/automation/pc-watchdog',root='E:/ZGmini/automation/pc-maintenance';
+ const specs={manifest:[home,'INSTALL.json',65536],watch:[home,'runner-watchdog.mjs',1048576],
+  module:[home,'independent-recovery-lane.mjs',1048576],verifier:[home,'public-controller-tree-readonly.mjs',1048576],
+  owner:[root,'leases/controller-install/owner.json',4096],marker:[root,'leases/controller-install/RECOVERY_REQUIRED.json',4096],
+  ledger:[root,'ledger/'+REQUEST5667+'.json',131072]};
+ const read=()=>Object.fromEntries(Object.entries(specs).map(([k,[base,rel,maxBytes]])=>{
+  const x=readBytes(path.join(base,rel),{verifiedRoot:base,minBytes:1,maxBytes});
+  if(x?.ok!==true||!Buffer.isBuffer(x.bytes))throw Error('UNVERIFIED');
+  return [k,x.bytes];
+ }));
+ const sha=b=>createHash('sha256').update(b).digest('hex');
+ try{
+  const a=read(),m=JSON.parse(a.manifest),o=JSON.parse(a.owner),k=JSON.parse(a.marker),l=JSON.parse(a.ledger);
+  if(m.sha256!==sha(a.watch)||m.recoveryLane?.sha256!==sha(a.module)||
+   m.recoveryLane?.runtimeVerifierSha256!==sha(a.verifier)||m.recoveryLane?.cooperativeRotation!==true||
+   !/^[a-f0-9]{40}$/.test(m.recoveryLane.sourceSha??'')||
+   !Number.isSafeInteger(o.pid)||o.pid<1||!/^[a-f0-9-]{36}$/.test(o.nonce??'')||
+   k.requestOwnerPid!==o.pid||k.nonce!==o.nonce||ownerAliveProbe(o.pid)!==false||
+   l.requestId!==REQUEST5667||l.issueNumber!==5667||l.status!=='RECOVERY_REQUIRED'||
+   l.phase!=='RECOVERY_REQUIRED'||l.firstFail!=='DRAINED'||l.code!=='PROTECTED_STATE_DRIFT'||
+   !(Date.parse(o.at)<=Date.parse(k.at))||!(Math.abs(Date.parse(k.at)-Date.parse(l.updatedAt))<5000))return fail();
+  const b=read();
+  if(!Object.keys(a).every(x=>a[x].equals(b[x]))||ownerAliveProbe(o.pid)!==false)return fail();
+  return {status:'OBSERVED',code:'RECOVERY_BOOTSTRAP_PREIMAGE_VERIFIED',installedSourceSha:m.recoveryLane.sourceSha,
+   installedManifestSha256:sha(a.manifest),installedWatchdogSha256:sha(a.watch),
+   installedRecoveryModuleSha256:sha(a.module),installedVerifierSha256:sha(a.verifier),
+   interruptedInstall:{requestId:REQUEST5667,ownerSha256:sha(a.owner),markerSha256:sha(a.marker),ledgerSha256:sha(a.ledger)},
+   executionAuthorized:false};
+ }catch{return fail();}
+}
+
 export function project5667PreSwitchReadiness({observe=observe5667PreSwitchWindows,plan=plan5667PreSwitchIntakeRecovery}={}){
  try{
   const p=plan(observe());
@@ -4430,8 +4465,10 @@ export function collect(role,ctx,env=process.env){
   const evidence=inspectGenericRecoveryCasReadonly(ctx.genericRecoveryCasRequestId);
   if(ctx.genericRecoveryCasRequestId===REQUEST5667&&evidence.status==='OBSERVED'){
    const readiness=project5667PreSwitchReadiness();
-   return {...base,status:readiness.status==='OBSERVED'?'PASS':'PARTIAL',
-    code:readiness.code,genericRecoveryCas:{...evidence,currentStateProof:readiness}};
+   const bootstrap=inspect5667BootstrapPreimage();
+   return {...base,status:readiness.status==='OBSERVED'&&bootstrap.status==='OBSERVED'?'PASS':'PARTIAL',
+    code:readiness.status==='OBSERVED'?bootstrap.code:readiness.code,
+    genericRecoveryCas:{...evidence,currentStateProof:readiness,recoveryBootstrapPreimage:bootstrap}};
   }
   return {...base,status:evidence.status==='OBSERVED'?'PASS':'PARTIAL',
    code:evidence.code,genericRecoveryCas:evidence};
