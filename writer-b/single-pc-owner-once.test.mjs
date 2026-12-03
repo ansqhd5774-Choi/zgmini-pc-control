@@ -118,3 +118,29 @@ test('A preparation result alone is never a scoped local B request',()=>{
  x.issue.body=JSON.stringify({schema:'ZGMINI_SINGLE_PC_WRITER_PREPARATION_RESULT_V1',status:'PREPARED_NOT_AUTHORIZED'});
  assert.throws(()=>readScopedLocalWriterRequest(x),{code:'WRITER_B_SCOPED_REQUEST_STOP'});
 });
+
+import {collectScopedPreparationDiagnostics,safePreparationDiagnostics} from './windows-adapter.mjs';
+test('#5513 independent diagnostic groups preserve primary stop and skip unverifiable M imports',()=>{
+ const old=Buffer.from('export const old=1;'),good=Buffer.from("import './missing.mjs';"),missing=Buffer.from("import './not-proven.mjs';");
+ const files=[{path:'lib/absent.mjs',change:'M',afterSha256:sha256(missing)},{path:'lib/new.mjs',change:'A',afterSha256:sha256(good)}];
+ let probed=[];
+ const ports={files,protectedPaths:[],previous:new Map([[files[0].path,{exists:true,state:'PRESENT',trackedDirty:false,sha256:sha256(old)}],[files[1].path,{exists:false,state:'ABSENT',sha256:null}]]),
+ readOriginal:()=>{throw Object.assign(Error('private'),{code:'ENOENT'});},probeAddition:()=>null,readProtected:()=>old,
+ readTask:()=>{throw Object.assign(Error('private task'),{code:'WRITER_B_PREPARATION_TASK_TRACE_STOP'});},
+ readCandidate:()=>({inputs:new Map([[files[0].path,missing],[files[1].path,good]])}),
+ existing:p=>{probed.push(p);return false;}};
+ let error;try{collectScopedPreparationDiagnostics(ports);}catch(e){error=e;}
+ assert.equal(error.code,'WRITER_B_SINGLE_PC_REQUIRED_FILE_ABSENT_STOP');
+ const d=safePreparationDiagnostics(error);
+ assert.deepEqual(d.map(x=>x.state),['BLOCKED','BLOCKED','PASS','BLOCKED']);
+ assert.equal(d[3].unverified,1);assert.deepEqual(probed,['lib/missing.mjs']);
+ assert.doesNotMatch(JSON.stringify(d),/private|not-proven|missing\.mjs/);
+});
+test('#5513 diagnostic candidate drift cannot be used as verified import evidence',()=>{
+ const bytes=Buffer.from('export const x=1;');
+ const files=[{path:'lib/new.mjs',change:'A',afterSha256:'f'.repeat(64)}];
+ let probes=0,error;
+ try{collectScopedPreparationDiagnostics({files,protectedPaths:[],previous:new Map([[files[0].path,{exists:false,state:'ABSENT',sha256:null}]]),readOriginal:()=>bytes,probeAddition:()=>null,readProtected:()=>bytes,readTask:()=>({}),readCandidate:()=>({inputs:new Map([[files[0].path,bytes]])}),existing:()=>{probes++;return true;}});}catch(e){error=e;}
+ assert.equal(error.code,'WRITER_B_OVERLAY_CANDIDATE_DRIFT_STOP');assert.equal(probes,0);
+ assert.equal(safePreparationDiagnostics(error)[3].state,'UNVERIFIED');
+});

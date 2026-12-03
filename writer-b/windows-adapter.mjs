@@ -10,7 +10,7 @@ import {spawnSync} from 'node:child_process';
 import {isolatedGitEnvironment} from './git-environment.mjs';
 import {fileURLToPath} from 'node:url';
 import {setTimeout as delay} from 'node:timers/promises';
-import {sha256,approvedCoreDrainWindowMs,bindWriterBPreimage,validateWriterBPreparedEffect,validateWriterBPreparationEffect,APPROVAL_SCHEMA,SCOPE,SOURCE_REPO} from './contract.mjs';
+import {sha256,approvedCoreDrainWindowMs,bindWriterBPreimage,validateWriterBPreimageReceipt,validateWriterBPreparedEffect,validateWriterBPreparationEffect,APPROVAL_SCHEMA,SCOPE,SOURCE_REPO} from './contract.mjs';
 import {materializeApprovedWriterFile} from './insert-only-patch.mjs';
 import {verifyWriterBImportAvailability} from './import-availability.mjs';
 import {approvalPathFromIssue,verifyReadOnlyPreflight} from './preflight.mjs';
@@ -161,6 +161,23 @@ function readCandidateInputs(m,candidateRoot){
     [name,sha256(bytes)]));
    return {inputs,snapshot:{sourceSha:m.candidateSourceSha,clean:true,sha256:hashes}};
 }
+function existingImportProbe(source){
+ const sourceReal=fs.realpathSync.native(source).toLowerCase()+path.sep;
+ return relative=>{
+    const file=scoped(source,relative);
+    let stat;
+    try{stat=fs.lstatSync(file);}
+    catch(error){return {available:false,reason:error?.code==='ENOENT'?'NOT_FOUND':'READ_ERROR'};}
+    if(stat.isSymbolicLink())return {available:false,reason:'SYMLINK'};
+    if(!stat.isFile())return {available:false,reason:'NOT_FILE'};
+    if(stat.size<=0||stat.size>2_000_000)return {available:false,reason:'SIZE'};
+    let real;
+    try{real=fs.realpathSync.native(file).toLowerCase();}
+    catch{return {available:false,reason:'READ_ERROR'};}
+    if(!real.startsWith(sourceReal))return {available:false,reason:'OUTSIDE_ROOT'};
+    return true;
+ };
+}
 function readCandidateSnapshot(m,candidateRoot){
  const source=m.sourceRoot;
  const sourceRaw=file=>rawSafe(scoped(source,file),source);
@@ -174,25 +191,79 @@ function readCandidateSnapshot(m,candidateRoot){
    const after=new Map(m.files.map(file=>[file.path,
     materializeApprovedWriterFile(file,inputs.get(file.path),
      Object.hasOwn(file,'insertions')?beforeFiles.get(file.path):null)]));
-   const sourceReal=fs.realpathSync.native(source).toLowerCase()+path.sep;
-   verifyWriterBImportAvailability({afterFiles:after,beforeFiles,existing:relative=>{
-    const file=scoped(source,relative);
-    let stat;
-    try{stat=fs.lstatSync(file);}
-    catch(error){return {available:false,reason:
-     error?.code==='ENOENT'?'NOT_FOUND':'READ_ERROR'};}
-    if(stat.isSymbolicLink())return {available:false,reason:'SYMLINK'};
-    if(!stat.isFile())return {available:false,reason:'NOT_FILE'};
-    if(stat.size<=0||stat.size>2_000_000)
-     return {available:false,reason:'SIZE'};
-    let real;
-    try{real=fs.realpathSync.native(file).toLowerCase();}
-    catch{return {available:false,reason:'READ_ERROR'};}
-    if(!real.startsWith(sourceReal))
-     return {available:false,reason:'OUTSIDE_ROOT'};
-    return true;
-   }});
+   verifyWriterBImportAvailability({afterFiles:after,beforeFiles,existing:existingImportProbe(source)});
    return snapshot;
+}
+
+
+// Diagnostics are observations, never an authorization or a replacement
+// for the existing binding/manifest/preimage/candidate checks.
+const preparationGroups=['ORIGINAL','TASK','CANDIDATE','IMPORT'];
+const diagnosticCode=e=>e?.code==='ENOENT'?'WRITER_B_SINGLE_PC_REQUIRED_FILE_ABSENT_STOP':
+ ['EACCES','EPERM'].includes(e?.code)?'WRITER_B_SINGLE_PC_REQUIRED_FILE_ACCESS_STOP':
+ typeof e?.code==='string'&&/^WRITER_B_[A-Z0-9_]{1,90}$/.test(e.code)?e.code:
+ 'WRITER_B_SINGLE_PC_UNEXPECTED_STOP';
+export function safePreparationDiagnostics(error){
+ const d=error?.preparationDiagnostics;
+ if(!Array.isArray(d)||d.length!==4||d.some((x,i)=>x?.group!==preparationGroups[i]||
+  !['PASS','BLOCKED','UNVERIFIED','PARTIAL'].includes(x.state)||
+  !Number.isSafeInteger(x.failed)||x.failed<0||x.failed>160||
+  !Number.isSafeInteger(x.unverified)||x.unverified<0||x.unverified>160||
+  !Array.isArray(x.codes)||x.codes.length>8||x.codes.some(c=>typeof c!=='string'||!/^WRITER_B_[A-Z0-9_]{1,90}$/.test(c))))return null;
+ return d.map(({group,state,failed,unverified,codes})=>({group,state,failed,unverified,codes:[...codes]}));
+}
+export function collectScopedPreparationDiagnostics({files,protectedPaths,previous,readOriginal,probeAddition,readProtected,readTask,readCandidate,existing}){
+ const groups=preparationGroups.map(group=>({group,state:'PASS',failed:0,unverified:0,codes:[]}));
+ const errors=[],beforeFiles=new Map(),beforeSha256={},protectedFiles=[];
+ const fail=(i,error)=>{
+  const d=groups[i],code=diagnosticCode(error);d.failed++;
+  if(d.codes.length<8&&!d.codes.includes(code))d.codes.push(code);
+  errors.push({i,error,code});
+ };
+ const unknown=(i,n=1)=>{groups[i].unverified+=n;};
+ for(const f of files){
+  try{
+   const p=previous.get(f.path);
+   if(f.change==='M'){
+    const raw=readOriginal(f.path);
+    need(p?.exists===true&&p.state==='PRESENT'&&p.trackedDirty===false&&sha256(raw)===p.sha256,'WRITER_B_PREIMAGE_FILE_DRIFT_STOP');
+    beforeFiles.set(f.path,raw);beforeSha256[f.path]=sha256(raw);
+   }else{
+    need(probeAddition(f.path)===null,'WRITER_B_ADD_CONFLICT_STOP');
+    need(p?.exists===false&&p.state==='ABSENT'&&p.sha256===null&&p.existingAdditionCollision!==true,'WRITER_B_PREIMAGE_FILE_STATE_STOP');
+    beforeSha256[f.path]=null;
+   }
+  }catch(e){fail(0,e);}
+ }
+ for(const p of protectedPaths){
+  try{protectedFiles.push({path:p,sha256:sha256(readProtected(p))});}catch(e){fail(0,e);}
+ }
+ let task,candidate;
+ try{task=readTask();}catch(e){fail(1,e);}
+ try{candidate=readCandidate();}catch(e){fail(2,e);}
+ if(candidate){
+  const afterFiles=new Map(),verifiedBefore=new Map();
+  for(const f of files){
+   try{
+    const bytes=candidate.inputs.get(f.path);
+    const after=materializeApprovedWriterFile(f,bytes);
+    if(f.change==='M'&&!beforeFiles.has(f.path)){unknown(3);continue;}
+    afterFiles.set(f.path,after);
+    if(f.change==='M')verifiedBefore.set(f.path,beforeFiles.get(f.path));
+   }catch(e){fail(2,e);unknown(3);}
+  }
+  if(afterFiles.size){
+   try{verifyWriterBImportAvailability({afterFiles,beforeFiles:verifiedBefore,existing});}catch(e){fail(3,e);}
+  }
+ }else unknown(3,files.length);
+ for(const d of groups)d.state=d.failed?'BLOCKED':d.unverified?'UNVERIFIED':'PASS';
+ if(errors.length){
+  const first=errors[0];const e=Object.assign(new Error(first.code),{code:first.code,preparationDiagnostics:groups});
+  // Preserve the existing bounded import diagnostic only when it is the primary failure.
+  if(first.i===3){for(const k of ['diagnostic','diagnostics','diagnosticsOmitted'])if(Object.hasOwn(first.error,k))e[k]=first.error[k];}
+  throw e;
+ }
+ return {beforeSha256,protectedFiles,task,candidate};
 }
 
 // Read-only preparation in the existing authenticated local Owner environment.
@@ -208,29 +279,40 @@ export function prepareScopedWriterBValidated({request,ledger,effect,scope,issue
  need(fs.lstatSync(source).isDirectory()&&!fs.lstatSync(source).isSymbolicLink()&&
   fs.realpathSync.native(source).toLowerCase()===source.toLowerCase(),
   'WRITER_B_SOURCE_ROOT_REPARSE_STOP');
- const config=readConfig(configPath),xml=fixedTaskXml(coreTask);
- const beforeSha256=Object.fromEntries(effect.files.map(f=>{
-  const target=scoped(source,f.path);
-  if(f.change==='M')return [f.path,sha256(rawSafe(target,source))];
-  try{fs.lstatSync(target);}catch(e){if(e.code==='ENOENT')return [f.path,null];throw e;}
-  return [f.path,'EXISTS'];
- }));
+ const {result,previous}=validateWriterBPreimageReceipt({request,ledger,effect});
+ const config=readConfig(configPath);
  const shape={files:effect.files,protectedFiles:effect.protectedPaths.map(p=>({path:p}))};
  statusSnapshot(source,shape);
  const observed={sourceRoot:source,head:git(source,'rev-parse','HEAD'),
-  configSource:config.json.source,originalConfigSha256:sha256(config.raw),
-  targetPathsClean:true,beforeSha256};
- const binding=bindWriterBPreimage({request,ledger,effect,observed});
+  configSource:config.json.source,originalConfigSha256:sha256(config.raw),targetPathsClean:true};
+ // Base identity remains a shared prerequisite. Do not read additional
+ // operational evidence for a stale/unbound original A.
+ need(result.sourceRootAbsolute===source&&result.sourceHead===observed.head&&
+  result.approvedConfigSource===observed.configSource&&result.sourceHead===result.approvedConfigSource&&
+  result.r6Config?.status==='PASS'&&result.r6Config.configSha256===observed.originalConfigSha256,
+  'WRITER_B_PREIMAGE_BASE_STOP');
  const entrypoints=effect.files.filter(f=>['scripts/pc-writer/run-local.mjs',
   'scripts/pc-writer/local-cycle.mjs'].includes(f.path.toLowerCase())).map(f=>f.path);
- const {consumers}=prepareTaskConsumers({result:ledger.report.result,entrypoints,taskXml:xml.xml,taskXmlBytes:xml.raw,observed,
-  readConsumer:approvedRuntimeConsumerBytes,realpath:fs.realpathSync.native,
-  loadReference:reference=>verifyPreparationTaskReference(gitRaw(path.dirname(ROOT),['show','HEAD:'+reference.path]),reference)});
+ const diagnostics=collectScopedPreparationDiagnostics({files:effect.files,protectedPaths:effect.protectedPaths,previous,
+  readOriginal:p=>rawSafe(scoped(source,p),source),
+  probeAddition:p=>{try{fs.lstatSync(scoped(source,p));return 'EXISTS';}catch(e){if(e.code==='ENOENT')return null;throw e;}},
+  readProtected:p=>rawSafe(scoped(source,p),source),
+  readTask:()=>{
+   const xml=fixedTaskXml(coreTask);
+   const {consumers}=prepareTaskConsumers({result,entrypoints,taskXml:xml.xml,taskXmlBytes:xml.raw,observed,
+    readConsumer:approvedRuntimeConsumerBytes,realpath:fs.realpathSync.native,
+    loadReference:reference=>verifyPreparationTaskReference(gitRaw(path.dirname(ROOT),['show','HEAD:'+reference.path]),reference)});
+   return {xml,consumers};
+  },
+  readCandidate:()=>readCandidateInputs(effect,candidateRoot),existing:existingImportProbe(source)});
+ observed.beforeSha256=diagnostics.beforeSha256;
+ const binding=bindWriterBPreimage({request,ledger,effect,observed});
+ const {xml,consumers}=diagnostics.task;
  const manifest={schema:APPROVAL_SCHEMA,status:'APPROVED_B',scope:SCOPE,
   sourceRepository:SOURCE_REPO,sourceBranch:effect.sourceBranch,candidateSourceSha:effect.candidateSourceSha,
   baseHead:binding.baseHead,baseConfigSourceSha:binding.baseConfigSourceSha,sourceRoot:source,
   configPath,coreTask,files:binding.files.map(f=>({...f})),
-  protectedFiles:effect.protectedPaths.map(p=>({path:p,sha256:sha256(rawSafe(scoped(source,p),source))})),
+  protectedFiles:diagnostics.protectedFiles,
   runtimeDependencies:{taskXmlSha256:sha256(xml.raw),consumers},
   runCount:1,allowProviderCalls:false,allowDbChanges:false,allowD1Writes:false,
   allowTaskDefinitionChanges:false,allowOtherSourceChanges:false};
@@ -241,6 +323,8 @@ export function prepareScopedWriterBValidated({request,ledger,effect,scope,issue
   coreTaskEnabled:taskProbe().enabled,
   protectedSha256:Object.fromEntries(manifest.protectedFiles.map(f=>[f.path,f.sha256])),
   runtimeConsumerSha256:Object.fromEntries(consumers.map(f=>[f.path,f.sha256]))});
+ verifyWriterBCandidate(manifest,diagnostics.candidate.snapshot);
+ // Existing full check remains authoritative; diagnostics cannot grant PASS.
  verifyWriterBCandidate(manifest,readCandidateSnapshot(manifest,candidateRoot));
  return {manifest,observed};
 }

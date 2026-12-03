@@ -6,7 +6,7 @@ import {fileURLToPath} from 'node:url';
 import {spawnSync} from 'node:child_process';
 import {SINGLE_PC_WRITER as FIXED,authorizeSinglePcWriterOwner,SCOPED_LOCAL_WRITER_REQUEST_SCHEMA,
  readScopedLocalWriterRequest,authorizeScopedLocalWriter,sha256} from './contract.mjs';
-import {makeWindowsBAdapter,prepareScopedWriterBManifest} from './windows-adapter.mjs';
+import {makeWindowsBAdapter,prepareScopedWriterBManifest,safePreparationDiagnostics} from './windows-adapter.mjs';
 import {validatePreimageApproval} from '../controller/preimage-manifest-contract.mjs';
 import {readFixedReadonlyBytes} from '../controller/fixed-readonly-bytes.mjs';
 import {performWriterBInstall,verifyWriterBPreimage,verifyWriterBCandidate} from './installer.mjs';
@@ -148,5 +148,6 @@ export async function main(args=process.argv.slice(2)){
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
  try{await main();}catch(e){console.log(JSON.stringify({status:'WRITER_B_SINGLE_PC_SETUP_STOP',
   code:singlePcWriterStopCode(e),
+  ...(safePreparationDiagnostics(e)?{preparationDiagnostics:safePreparationDiagnostics(e)}:{}),
   ...(e.preimageCheck?{preimageCheck:e.preimageCheck}:{})}));process.exitCode=1;}
 }
