@@ -1,0 +1,66 @@
+{
+  "schema": "ZGMINI_WRITER_PREPARATION_TRANSPORT_EVIDENCE_V1",
+  "observedDate": "2026-12-03",
+  "implementationPr": 5487,
+  "lifetimeFixPr": 5489,
+  "diagnosticsPr": 5491,
+  "runtime": {
+    "sourceSha": "25f7f44521eb49df99141123ad049d1ec642ace3",
+    "installStatus": "PASS",
+    "installCode": "INDEPENDENT_RECOVERY_LANE_INSTALLED_AND_LISTENING",
+    "watchdogState": "HEALTHY",
+    "independentReceiverState": "LISTENING",
+    "standbyReadyCount": 2,
+    "controllerChanged": false,
+    "maintenanceReceiverChanged": false,
+    "coreDbD1Writes": 0
+  },
+  "transport": {
+    "issueNumber": 5492,
+    "requestId": "pc-19d30267-e7a4-4d87-8c43-4d0d01173df7",
+    "preimageIssueNumber": 5437,
+    "executionRoute": "INDEPENDENT_WATCHDOG",
+    "status": "BLOCKED",
+    "code": "WRITER_B_SINGLE_PC_REQUIRED_FILE_ABSENT_STOP",
+    "resultCommentId": 7363173879,
+    "transportVerified": true,
+    "preparationSucceeded": false,
+    "executionAuthorized": false,
+    "operationalWrites": 0
+  },
+  "originalAttempt": {
+    "issueNumber": 5490,
+    "code": "WRITER_B_SINGLE_PC_UNEXPECTED_STOP",
+    "replayed": false
+  },
+  "activationRecovery": {
+    "issueNumber": 5488,
+    "sourceSha": "33f102cf25424d08737164dd7a86d14404bfdba7",
+    "status": "PASS",
+    "reinstalled": false,
+    "code": "RECOVERY_INSTALL_STAGED_ACTIVATION_RESUMED",
+    "resultCommentId": 7363052824
+  },
+  "w01InputMismatch": {
+    "file": "lib/economic-inflation-stored-display-r4.mjs",
+    "effectChange": "M",
+    "observedState": "ABSENT",
+    "originalAObservedState": "ABSENT",
+    "originalAReexecuted": false,
+    "effectChanged": false,
+    "operationalFileCreated": false
+  },
+  "validation": {
+    "windowsTests": {
+      "passed": 129,
+      "failed": 0
+    },
+    "prChecks": {
+      "5487": "4/4 SUCCESS",
+      "5489": "4/4 SUCCESS",
+      "5491": "5/5 SUCCESS"
+    }
+  },
+  "writerInstallationPerformed": false,
+  "providerCallsPerformed": false
+}
