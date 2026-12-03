@@ -1,0 +1,20 @@
+{
+  "schema": "ZGMINI_WRITER_B_PREPARATION_EFFECT_V1",
+  "status": "PREPARATION_ONLY",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "sourceBranch": "main",
+  "candidateSourceSha": "80160b8b44a3f175bc1786554d4c1ee6f443b1d8",
+  "preimageIssueNumber": 5640,
+  "preimageRequestId": "pc-w01-1832-nonfuel-preimage-20261204-01",
+  "preimageManifestPath": "approvals/writer-preimage/w01-nonfuel-import-20261204.json",
+  "preimageManifestSha256": "9b0fe7351b13ef6121256f18276d68c8791d76aa5719ae7a533a2c63a34238e0",
+  "preimageExecutionSha": "f26d3c07ee4db79270659e4b048592904bbf6537",
+  "files": [
+    {
+      "path": "lib/market-score/inflation30-inputs-v1.mjs",
+      "change": "M",
+      "afterSha256": "c7be3e51e8a7ee7e3abdafe9bfb3e67f7916f86f2d12567b5746718eff49d3b4"
+    }
+  ],
+  "protectedPaths": []
+}
