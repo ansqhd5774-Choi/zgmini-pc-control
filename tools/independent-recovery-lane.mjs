@@ -147,6 +147,28 @@ export function projectWriterPreparationDiagnostics(value){
  if(!d.some(x=>x.failed>0))return {};
  return {preparationDiagnostics:d.map(({group,state,failed,unverified,codes})=>({group,state,failed,unverified,codes:[...codes]}))};
 }
+// Revalidate the CLI projection without depending on installed Controller modules.
+export function projectPrivateWriterImportEvidence(value){
+ const v=value?.privateImportDiagnostics,code='WRITER_B_IMPORT_MISSING_DEPENDENCY_STOP';
+ if(v?.code!==code||!(value.code===code||projectWriterPreparationDiagnostics(value).preparationDiagnostics?.[3].codes.includes(code)))return {};
+ const reasons=['NOT_FOUND','SYMLINK','NOT_FILE','SIZE','OUTSIDE_ROOT','READ_ERROR','UNAVAILABLE_OR_UNSAFE'];
+ const relative=p=>typeof p==='string'&&p.length<=180&&/^(?:scripts\/pc-writer|lib|worker)\/[A-Za-z0-9_./-]+$/.test(p)&&!p.split('/').some(x=>!x||x==='.'||x==='..');
+ const entry=d=>d?.sourceKind==='APPROVED_AFTER'&&relative(d.sourcePath)&&relative(d.dependencyPath)&&reasons.includes(d.reason)?
+  {sourceKind:d.sourceKind,sourcePath:d.sourcePath,dependencyPath:d.dependencyPath,reason:d.reason}:null;
+ const diagnostic=entry(v.diagnostic);if(!diagnostic)return {};
+ const result={code,diagnostic};
+ if(Array.isArray(v.diagnostics)&&v.diagnostics.length>=2&&v.diagnostics.length<=8&&Number.isInteger(v.diagnosticsOmitted)&&v.diagnosticsOmitted>=0&&v.diagnosticsOmitted<=1024){
+  const diagnostics=v.diagnostics.map(entry);
+  if(diagnostics.every(Boolean)&&JSON.stringify(diagnostics[0])===JSON.stringify(diagnostic))
+   Object.assign(result,{diagnostics,diagnosticsOmitted:v.diagnosticsOmitted});
+ }
+ return {privateImportDiagnostics:result};
+}
+// Local receipt only; never send the private field to a publication port.
+function writerPreparationDelivery(record){
+ const {privateImportDiagnostics,...publicRecord}=record;
+ return publicRecord;
+}
 export async function processWriterPreparationIssue(issue,p){
  const r=parseWriterPreparationIssue(issue);if(!r)return {status:'IGNORED'};
  let record=await p.load(r);
@@ -154,7 +176,7 @@ export async function processWriterPreparationIssue(issue,p){
   need(record.bodyDigest===r.bodyDigest&&record.issueNumber===r.issueNumber,'WRITER_PREPARATION_REQUEST_CHANGED');
   // A process interruption is reported, never silently re-executed.
   if(record.status==='RUNNING'){record={...record,status:'UNKNOWN',code:'WRITER_PREPARATION_INTERRUPTED'};await p.save(r,record);}
-  try{await p.publish(r,record);}catch{}
+  try{await p.publish(r,writerPreparationDelivery(record));}catch{}
   return {...record,reused:true};
  }
  record={schema:'ZGMINI_INDEPENDENT_WRITER_PREPARATION_RECEIPT_V1',requestId:r.requestId,
@@ -165,9 +187,9 @@ export async function processWriterPreparationIssue(issue,p){
   const result=projectWriterPreparation(await p.prepare(r),r);
   record={...record,status:'PASS',code:'PREPARED_NOT_AUTHORIZED',result,at:new Date().toISOString()};
  }catch(e){record={...record,status:e?.code==='WRITER_PREPARATION_EXECUTION_TIMEOUT'?'UNKNOWN':'BLOCKED',
-  code:safe(e),...(e?.code==='WRITER_PREPARATION_EXECUTION_TIMEOUT'?{}:projectWriterPreparationDiagnostics(e)),at:new Date().toISOString()};}
+  code:safe(e),...(e?.code==='WRITER_PREPARATION_EXECUTION_TIMEOUT'?{}:{...projectWriterPreparationDiagnostics(e),...projectPrivateWriterImportEvidence(e)}),at:new Date().toISOString()};}
  await p.save(r,record);
- try{await p.publish(r,record);}catch{} // Retry delivery only; no observation replay.
+ try{await p.publish(r,writerPreparationDelivery(record));}catch{} // Retry delivery only; no observation replay.
  return record;
 }
 async function prepareWriter(r){
@@ -210,7 +232,7 @@ async function prepareWriter(r){
   if(e.killed)throw Object.assign(Error(),{code:'WRITER_PREPARATION_EXECUTION_TIMEOUT'});
   let stopped;try{stopped=JSON.parse(e.output?.trim());}catch{}
   throw Object.assign(Error(),{code:/^WRITER_B_[A-Z0-9_]+$/.test(stopped?.code??'')?stopped.code:'WRITER_PREPARATION_EXECUTION_STOP',
-   ...(stopped?.status==='WRITER_B_SINGLE_PC_SETUP_STOP'?projectWriterPreparationDiagnostics(stopped):{})});
+   ...(stopped?.status==='WRITER_B_SINGLE_PC_SETUP_STOP'?{...projectWriterPreparationDiagnostics(stopped),...projectPrivateWriterImportEvidence(stopped)}:{})});
  }
  const result=projectWriterPreparation(JSON.parse(output.trim()),r);
  need(result.controlSha===head&&result.requestId===request.requestId&&result.fileCount===effect.files.length,

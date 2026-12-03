@@ -257,3 +257,24 @@ test('#5513 preparation failure summary is sanitized and reused without executin
  const bad=structuredClone(diagnostics);bad[0].codes=['not-safe/path'];assert.deepEqual(projectWriterPreparationDiagnostics({preparationDiagnostics:bad}),{});
  const contradictory=structuredClone(diagnostics);contradictory[0].state='PASS';assert.deepEqual(projectWriterPreparationDiagnostics({preparationDiagnostics:contradictory}),{});
 });
+
+
+test('#5513 private import evidence survives receipt reuse but never reaches publication',async()=>{
+ const x=preparationFixture(),code='WRITER_B_IMPORT_MISSING_DEPENDENCY_STOP';
+ const first={sourceKind:'APPROVED_AFTER',sourcePath:'lib/a.mjs',dependencyPath:'lib/missing.mjs',reason:'NOT_FOUND',raw:'private'};
+ const second={...first,dependencyPath:'worker/other.mjs'};
+ const groups=['ORIGINAL','TASK','CANDIDATE','IMPORT'].map((group,i)=>({group,state:i===0||i===3?'BLOCKED':'PASS',failed:i===0||i===3?1:0,unverified:0,codes:i===0?['WRITER_B_PREIMAGE_FILE_STATE_STOP']:i===3?[code]:[]}));
+ let calls=0;const published=[];
+ x.ports.prepare=()=>{calls++;throw Object.assign(Error(),{code:groups[0].codes[0],preparationDiagnostics:groups,privateImportDiagnostics:{code,diagnostic:first,diagnostics:[first,second],diagnosticsOmitted:0}});};
+ x.ports.publish=(_r,v)=>published.push(v);
+ const receipt=await processWriterPreparationIssue(prepareIssue(),x.ports);
+ assert.equal(receipt.code,groups[0].codes[0]);assert.equal(x.record.privateImportDiagnostics.diagnostics.length,2);
+ assert.equal(x.record.privateImportDiagnostics.diagnostic.raw,undefined);
+ assert.equal((await processWriterPreparationIssue(prepareIssue(),x.ports)).reused,true);assert.equal(calls,1);
+ assert.equal(published.length,2);assert.doesNotMatch(JSON.stringify(published),/missing\\.mjs|other\\.mjs|privateImportDiagnostics/);
+});
+test('#5513 malformed private diagnostic is excluded from the receipt',async()=>{
+ const x=preparationFixture(),code='WRITER_B_IMPORT_MISSING_DEPENDENCY_STOP';
+ x.ports.prepare=()=>{throw Object.assign(Error(),{code,privateImportDiagnostics:{code,diagnostic:{sourceKind:'APPROVED_AFTER',sourcePath:'lib/a.mjs',dependencyPath:'lib/../private.mjs',reason:'NOT_FOUND'}}});};
+ await processWriterPreparationIssue(prepareIssue(),x.ports);assert.equal(x.record.privateImportDiagnostics,undefined);
+});
