@@ -1544,6 +1544,46 @@ export function inspectPreSwitchProtectionReadonly({requestId,original,readBytes
  }catch{return unknown('PRE_SWITCH_EVIDENCE_UNVERIFIED');}
 }
 
+// Compare a completed installation's own preserved baseline to the present.
+ // This is historical evidence only, never the missing baseline of another request.
+export function inspectSuccessfulProtectionHistoryReadonly({requestId,original,readBytes,protectedProbe=protectedSnapshot}){
+ const unknown=code=>({status:'UNVERIFIED',code,casDigests:null,recoveryEligible:false,executionAuthorized:false});
+ const root='E:/ZGmini/automation/pc-maintenance',control='E:/ZGmini/automation/pc-control';
+ if(!validRecoveryCasId(requestId)||original?.actor!=='ansqhd5774-Choi'||
+  original.issue?.requestId!==requestId||original.issue.operation!=='controller-update'||
+  original.issue.controlRepository!==REPO||original.issue.targetControllerSha!==original.manifest?.targetSha||
+  !Number.isSafeInteger(original.issueNumber)||original.issueNumber<1||
+  !/^[a-f0-9]{40}$/.test(original.manifest?.installedSha??'')||
+  !/^[a-f0-9]{40}$/.test(original.manifest?.targetSha??''))return unknown('HISTORICAL_PROTECTION_IDENTITY_UNVERIFIED');
+ const backup=path.join(control,'backups','controller-update-'+requestId);
+ const specs={ledger:[path.join(root,'ledger',requestId+'.json'),root,131072],
+  baseline:[path.join(backup,'PROTECTED_BEFORE.json'),control,65536],
+  host:[path.join(control,'host.json'),control,65536]};
+ const capture=()=>Object.fromEntries(Object.entries(specs).map(([key,[file,verifiedRoot,maxBytes]])=>
+  [key,readBytes(file,{verifiedRoot,minBytes:1,maxBytes})]));
+ const parse=(rows,key)=>JSON.parse(rows[key].bytes.toString('utf8'));
+ try{
+  const first=capture();
+  if(!Object.values(first).every(x=>x?.ok===true&&Buffer.isBuffer(x.bytes)))return unknown('HISTORICAL_PROTECTION_EVIDENCE_UNAVAILABLE');
+  const ledger=parse(first,'ledger'),host=parse(first,'host'),baseline=parse(first,'baseline');
+  if(ledger.requestId!==requestId||ledger.issueNumber!==original.issueNumber||
+   ledger.status!=='PASS'||ledger.phase!=='PASS'||ledger.code!=='APPROVED_UPDATE_AND_DIAGNOSTIC_VERIFIED'||
+   ledger.installedShaBefore!==original.manifest.installedSha||ledger.targetSha!==original.manifest.targetSha||
+   ledger.actualInstalledSha!==ledger.targetSha||ledger.protectedStateUnchanged!==true||ledger.workflowEnabled!==true||
+   host.controllerSourceSha!==ledger.targetSha)return unknown('HISTORICAL_PROTECTION_LINEAGE_UNVERIFIED');
+  const current=protectedProbe(),comparison=classify2960ProtectionDifference(baseline,current);
+  if(comparison==='UNVERIFIED')return unknown('HISTORICAL_PROTECTION_COMPARISON_UNVERIFIED');
+  const second=capture(),currentAgain=protectedProbe();
+  if(!Object.keys(specs).every(key=>second[key]?.ok===true&&Buffer.isBuffer(second[key].bytes)&&first[key].bytes.equals(second[key].bytes))||
+   JSON.stringify(current)!==JSON.stringify(currentAgain))return unknown('HISTORICAL_PROTECTION_EVIDENCE_CHANGED');
+  const changedFiles=['config.json','quota-runner.cmd','run-local.cmd'].filter(key=>baseline.files[key]!==current.files[key]);
+  const changedTasks=['ZGMINI-PC-Local-Core','ZGMINI-PC-Local-Korea','ZGMINI-PC-Iran-Progress-R13'].filter(key=>baseline.tasks[key]!==current.tasks[key]);
+  return {status:'OBSERVED',code:'HISTORICAL_SUCCESS_PROTECTION_READONLY',requestId,issueNumber:original.issueNumber,
+   baselineAt:ledger.updatedAt,comparison,changedFiles,changedTasks,historicalOnly:true,
+   casDigests:null,recoveryEligible:false,executionAuthorized:false};
+ }catch{return unknown('HISTORICAL_PROTECTION_EVIDENCE_UNVERIFIED');}
+}
+
 // Opt-in current recovery evidence, using the same seven fixed-root reads.
 // Original Owner package is independently authenticated. This projection
 // never grants recovery eligibility and never publishes raw file contents.
@@ -1575,6 +1615,13 @@ export function inspectGenericRecoveryCasReadonly(requestId,{
   const rawLedger=readBytes(path.join(root,'ledger',requestId+'.json'),{verifiedRoot:root,minBytes:1,maxBytes:131072});
   if(rawLedger?.ok===true&&Buffer.isBuffer(rawLedger.bytes)){
    const firstLedger=JSON.parse(rawLedger.bytes.toString('utf8'));
+   if(firstLedger?.status==='PASS'&&firstLedger?.phase==='PASS'){
+    const evidence=inspectSuccessfulProtectionHistoryReadonly({requestId,original,readBytes});
+    const after=readApproval();
+    if(after?.ok!==true||!Buffer.isBuffer(after.bytes)||!before.bytes.equals(after.bytes))
+     return unknown('GENERIC_RECOVERY_CAS_DRIFT');
+    return evidence;
+   }
    if(firstLedger?.code==='PROTECTED_STATE_DRIFT'&&firstLedger?.firstFail==='DRAINED'){
     const evidence=inspectPreSwitchProtectionReadonly({requestId,original,readBytes,ownerAliveProbe});
     const after=readApproval();
