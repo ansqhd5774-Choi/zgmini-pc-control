@@ -1,0 +1,40 @@
+{
+  "schema": "ZGMINI_WRITER_B_PREPARATION_EFFECT_V1",
+  "status": "PREPARATION_ONLY",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "sourceBranch": "main",
+  "candidateSourceSha": "b04d8bb1992b6a05d937dba924f49345e31c69af",
+  "preimageIssueNumber": 5520,
+  "preimageRequestId": "pc-w06-nasdaq-etf-r2-preimage-20261203-01",
+  "preimageManifestPath": "approvals/writer-preimage/w06-nasdaq-etf-r2-20261203.json",
+  "preimageManifestSha256": "4307016dda0c054d141ff4e1d95b46de3d499ef86cc90f77053794d617b241ab",
+  "preimageExecutionSha": "17208f2eaf8a5c4b623e47860ab4210325f266d9",
+  "files": [
+    {
+      "path": "lib/etf-market-fear-greed-r2.mjs",
+      "change": "A",
+      "afterSha256": "daebb7ffb24d25d77f641bbcdb16cf83084dede034ccaa172220b5716dd8771c"
+    },
+    {
+      "path": "scripts/pc-writer/etf-market-fear-greed-cycle-r2.mjs",
+      "change": "A",
+      "afterSha256": "76345dfea612d39642541fbeed0b404206505d43bb43e449b9cd2d0de61b04dd"
+    },
+    {
+      "path": "scripts/pc-writer/etf-market-fear-greed-stored-r2.mjs",
+      "change": "A",
+      "afterSha256": "b3fa47384e2eafa426abd727b37a35cf6eefd2313a7bc0c7dc16ee63e1f1d1f5"
+    },
+    {
+      "path": "scripts/pc-writer/local-cycle.mjs",
+      "change": "M",
+      "afterSha256": "999d020b59bdcdfe08c4eebd994d552a144cc72772c91695a20be3d526571cab"
+    },
+    {
+      "path": "worker/nasdaq-fg-public-r1.mjs",
+      "change": "A",
+      "afterSha256": "304f61d6a93f69767d4b34a24a757f6e36325f4e4b44f474f299929685914ef6"
+    }
+  ],
+  "protectedPaths": []
+}
