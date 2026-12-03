@@ -1625,8 +1625,9 @@ export function makePorts(packageData,issueNumber,{recoveryOperator=false,public
    fs.copyFileSync(hostPath,path.join(snapshotRoot,'host.json'));
    const host=json(path.join(snapshotRoot,'host.json'));
    need(Object.entries(host.controllerFiles).every(([rel,d])=>sha256(fs.readFileSync(path.join(snapshotRoot,rel)))===d),'BACKUP_VERIFY_FAILED');
-   need(JSON.stringify(protectedSnapshot())===JSON.stringify(protectedBefore),'PROTECTED_STATE_DRIFT');
+   // Preserve the actual pre-pause baseline even when the drift check fails.
    writeJson(path.join(backupRoot,'PROTECTED_BEFORE.json'),protectedBefore);
+   need(JSON.stringify(protectedSnapshot())===JSON.stringify(protectedBefore),'PROTECTED_STATE_DRIFT');
   },
   stopOwnSupervisor:async()=>{
    const verifyStopSafety=()=>{
