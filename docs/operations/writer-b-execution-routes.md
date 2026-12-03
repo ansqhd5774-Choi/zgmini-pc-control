@@ -28,6 +28,14 @@
 
 기존 Writer B 명세 검증·설치 실행기·결과 회수를 재사용하여 독립 수신 계약과 실행 어댑터에 연결한다. 기존 경로와 효과 키·자원 잠금을 공유해 이중 설치를 막고, 어댑터 의존성을 설치 번들·무결성 검증에 포함한다. 소스/회귀 검사와 운영 설치·실제 독립 영수증을 각각 확인한 뒤 지원 표를 갱신한다. 이것은 현재 미구현 범위의 설명이며, 이 문서 갱신은 어댑터 구현·설치 완료 증거가 아니다.
 
+### 독립 Writer B 소스 연결 (운영 미적용)
+
+새 독립 Receiver 소스의 `pc-writer-source-install`은 기존 `pc-maintenance`, `pc-independent`, `pc-writer-b-install` 세 라벨을 요구한다. 정확한 새 7필드 `ZGMINI_PC_WRITER_INDEPENDENT_B_REQUEST_V1` 본문은 schema, requestId, chatId, operation, controlRepository, preimageIssueNumber, effectSha256이다. 공개 Issue에는 원본 PC manifest 또는 개별 preimage를 기록하지 않는다. 실제 Owner/저장소 REST 인증과 기존 Startup-attested Receiver origin/설치된 독립 B 정책을 모두 유지한다. A 원장과 Main의 정확한 범위/효과 원문 해시를 검증하고 PC 내부에서 완전한 manifest와 안전한 digest를 생성한 뒤 기존 Installer를 호출한다. A/준비 명세 자체는 설치 권한이 아니다. 기존 로컬 scoped B와 정확한 effectSha256 및 기존 공유 Writer mutex를 사용하며 실제 claim 이후 동일 효과를 반복하지 않는다.
+
+실행 코드의 출처는 Issue가 아닌 기존 7파일 유지보수 설치 명세의 sourceSha다. 그 불변 Main commit의 고정 의존성 전체와 설치본 해시를 격리 checkout에서 대조하고, 본체 후보는 기존 A가 지정한 정확 SHA의 별도 TEMP checkout을 사용한다. 기존 7파일 유지보수기 설치 범위, Private Workflow와 Native proof, 일반 Controller 설치 보호는 유지한다. 해당 Writer worker만 직렬화하며 다른 작업에 Writer 유휴 조건을 강제하지 않는다. 실행 불명 시 원래 원장을 보존하고 재실행하지 않는다.
+
+소스 연결을 실제 설치 지원으로 간주하지 않는다. 기존 Maintenance handoff와 독립 Watchdog 번들 갱신 후 실제 성공 결과가 확인되기 전에는 위 요청을 운영 제출하지 않는다.
+
 ## 독립 읽기 전용 준비 요청
 
 일반 ChatGPT의 GitHub Issue 생성·조회 기능으로 실행한다. 저장소는 `ansqhd5774-Choi/zgmini-pc-control`, 제목은 `pc-writer-prepare-readonly`, 라벨은 `pc-maintenance`다. 기존 원본 A·정확한 Main 효과 명세·보호 로컬 원장을 재사용하며 새 A 조회를 실행하지 않는다. 아래 예시의 requestId는 새 UUID로 교체한다. 같은 요청/결과가 있으면 재사용한다.

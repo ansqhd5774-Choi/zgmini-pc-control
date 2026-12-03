@@ -25,7 +25,7 @@ import {decodeTaskXmlBytes,coreQuietFromProbe,
 import {awaitNaturalCoreIdle,
  MAX_POST_PREPARE_IDLE_WAIT_MS} from './core-idle-window.mjs';
 import {sameTaskDefinitionExceptSettingsEnabled} from '../r17-writer-b/r17-b-xml.mjs';
-import {acquireInstallLock,createInstallJournal,releaseInstallClaim} from '../r17-writer-b/r17-b-claim.mjs';
+import {acquireInstallLock,createInstallJournal,releaseInstallClaim,claimScopedWriterEffect} from '../r17-writer-b/r17-b-claim.mjs';
 
 const ROOT=path.dirname(fileURLToPath(import.meta.url));
 const PROBE=path.join(ROOT,'..','r17-writer-b','r17-b-windows-probe.js');
@@ -191,7 +191,8 @@ function readCandidateSnapshot(m,candidateRoot){
 // Read-only preparation in the existing authenticated local Owner environment.
 // No installation authorization is manufactured here; the existing Installer
 // remains the only mutation transaction and requires its own genuine seal.
-export function prepareScopedWriterBManifest({request,ledger,effect,scope,issueNumber,candidateRoot}){
+export function prepareScopedWriterBManifest(input){return prepareScopedWriterBValidated(input).manifest;}
+export function prepareScopedWriterBValidated({request,ledger,effect,scope,issueNumber,candidateRoot}){
  validateWriterBPreparationEffect(effect,{request,scope,issueNumber});
  need(process.platform==='win32'&&os.hostname().toUpperCase()==='PC',
   'WRITER_B_PREPARATION_HOST_STOP');
@@ -246,7 +247,7 @@ export function prepareScopedWriterBManifest({request,ledger,effect,scope,issueN
   protectedSha256:Object.fromEntries(manifest.protectedFiles.map(f=>[f.path,f.sha256])),
   runtimeConsumerSha256:Object.fromEntries(consumers.map(f=>[f.path,f.sha256]))});
  verifyWriterBCandidate(manifest,readCandidateSnapshot(manifest,candidateRoot));
- return manifest;
+ return {manifest,observed};
 }
 
 export function makeWindowsBAdapter(auth,{candidateRoot,controlRoot}){
@@ -300,6 +301,8 @@ export function makeWindowsBAdapter(auth,{candidateRoot,controlRoot}){
    const head=git(source,'rev-parse','HEAD');
    const branch=git(source,'branch','--show-current');
    originalConfig=readConfig(m.configPath).raw;
+   need(!auth.expectedOriginalConfigSha256||sha256(originalConfig)===auth.expectedOriginalConfigSha256,
+    'WRITER_B_PREIMAGE_CONFIG_DRIFT_STOP');
    originalXml=fixedTaskXml(task);
    const firstHop=attestTaskFirstHopLauncher({taskXml:originalXml.xml,
     manifest:m,realpath:fs.realpathSync.native});
@@ -322,6 +325,8 @@ export function makeWindowsBAdapter(auth,{candidateRoot,controlRoot}){
   async readCandidate(){return readCandidateSnapshot(m,candidateRoot);},
   async claimRequest(requestId){
    need(requestId===auth.requestId&&fd!==null,'WRITER_B_CLAIM_LOCK_STOP');
+   if(auth.effectSha256)claimScopedWriterEffect({journalRoot:JOURNALS,
+    requestId,sharedLock:SHARED_LOCK,fd,effectSha256:auth.effectSha256});
    const claim=createInstallJournal({journalRoot:JOURNALS,
     requestId,sharedLock:SHARED_LOCK,fd});
    emptyHooks=claim.hooksDir;journal('CLAIMED');

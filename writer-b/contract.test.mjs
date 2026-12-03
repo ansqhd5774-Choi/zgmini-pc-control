@@ -4,7 +4,8 @@ import {sha256,authorizeWriterBIssue,validateWriterBManifest,
   isScopedWriterPath,REQUEST_SCHEMA,APPROVAL_SCHEMA,OPERATION,SCOPE,
   CONTROL_REPO,SOURCE_REPO,ISSUE_TITLE,ISSUE_LABEL,
   approvedCoreDrainWindowMs,EXTENDED_DRAIN_LABEL,DRAIN_1200_LABEL,
-  bindWriterBPreimage,validateWriterBPreparedEffect,validateWriterBPreparationEffect,assertAuthenticatedWriterBIssue} from './contract.mjs';
+  bindWriterBPreimage,validateWriterBPreparedEffect,validateWriterBPreparationEffect,assertAuthenticatedWriterBIssue,
+  readIndependentWriterRequest,authorizeIndependentScopedWriter,INDEPENDENT_WRITER_REQUEST_SCHEMA} from './contract.mjs';
 
 const H=value=>sha256(Buffer.from(value));
 const A='a'.repeat(40),B='b'.repeat(40);
@@ -276,4 +277,54 @@ test('preparation rejects a different actual Controller execution identity',()=>
  const x=scopedPreparation();
  x.effect.preimageExecutionSha='c'.repeat(40);
  assert.throws(()=>bindWriterBPreimage(x),{code:'WRITER_B_PREIMAGE_RECEIPT_STOP'});
+});
+
+function independentFixture(){
+ const x=scopedPreparation();
+ const aRequest=x.request,aScope={manifestPath:aRequest.preimageManifestPath,
+  manifestSha256:aRequest.preimageManifestSha256,files:x.effect.files.map(({path,change})=>({path,change}))};
+ const e={schema:'ZGMINI_WRITER_B_PREPARATION_EFFECT_V1',status:'PREPARATION_ONLY',
+  sourceRepository:SOURCE_REPO,sourceBranch:aRequest.sourceBranch,candidateSourceSha:aRequest.sourceSha,
+  preimageIssueNumber:5437,preimageRequestId:aRequest.requestId,
+  preimageManifestPath:aRequest.preimageManifestPath,preimageManifestSha256:aRequest.preimageManifestSha256,
+  preimageExecutionSha:A,files:x.effect.files,protectedPaths:x.m.protectedFiles.map(f=>f.path)};
+ const effectBytes=Buffer.from(JSON.stringify(e));
+ const body={schema:INDEPENDENT_WRITER_REQUEST_SCHEMA,requestId:RID,chatId:CID,
+  operation:OPERATION,controlRepository:CONTROL_REPO,preimageIssueNumber:5437,effectSha256:sha256(effectBytes)};
+ const owner={id:327938088,login:'ansqhd5774-Choi'};
+ return {repository:{id:1442936296,full_name:CONTROL_REPO,private:false,owner},identity:owner,
+  controlSha:A,issue:{number:9999,user:owner,title:ISSUE_TITLE,state:'open',
+   labels:[{name:'pc-maintenance'},{name:'pc-independent'},{name:ISSUE_LABEL}],body:JSON.stringify(body)},
+  aRequest,aScope,effectBytes,ledger:x.ledger,observed:x.observed,manifest:x.m};
+}
+test('independent B authenticates the exact Owner effect and derives the complete local manifest from the saved A receipt',()=>{
+ const x=independentFixture(),a=authorizeIndependentScopedWriter(x);
+ assert.equal(a.manifest.files.length,10);
+ assert.equal(a.effectSha256,sha256(x.effectBytes));
+ assert.equal(a.manifestSha256,sha256(Buffer.from(JSON.stringify(x.manifest))));
+ assert.doesNotThrow(()=>assertAuthenticatedWriterBIssue(a));
+});
+for(const [name,edit] of [
+ ['wrong viewer',x=>x.identity={...x.identity,id:1}],
+ ['wrong repository',x=>x.repository.id++],
+ ['wrong author',x=>x.issue.user={...x.issue.user,id:1}],
+ ['closed issue',x=>x.issue.state='closed'],
+ ['missing independent label',x=>x.issue.labels.pop()&&x.issue.labels.pop()],
+ ['unapproved drain',x=>x.issue.labels.push({name:EXTENDED_DRAIN_LABEL})],
+ ['arbitrary source command',x=>x.issue.body=JSON.stringify({...JSON.parse(x.issue.body),command:'any'})],
+ ['effect drift',x=>x.effectBytes=Buffer.from('{}')],
+ ['wrong original A',x=>x.issue.body=JSON.stringify({...JSON.parse(x.issue.body),preimageIssueNumber:5438})],
+ ['unverified A',x=>delete x.ledger.report.result],
+ ['original config drift',x=>x.observed.originalConfigSha256=H('drift')],
+ ['original byte drift',x=>x.manifest.files[0].beforeSha256=H('drift')],
+ ['additional protected file',x=>x.manifest.protectedFiles.push({path:'lib/other.mjs',sha256:H('x')})],
+ ['extra effect file',x=>x.manifest.files.push({...x.manifest.files[0],path:'lib/other.mjs'})],
+ ['unauthorized source',x=>x.manifest.candidateSourceSha=A],
+ ['provider write',x=>x.manifest.allowProviderCalls=true],
+])test('independent B rejects '+name,()=>{
+ const x=independentFixture();edit(x);assert.throws(()=>authorizeIndependentScopedWriter(x),/^Error: WRITER_B_/);
+});
+test('independent envelope alone grants no install authority',()=>{
+ const x=independentFixture();
+ assert.throws(()=>assertAuthenticatedWriterBIssue(readIndependentWriterRequest(x)),{code:'WRITER_B_UNVERIFIED_ISSUE_STOP'});
 });

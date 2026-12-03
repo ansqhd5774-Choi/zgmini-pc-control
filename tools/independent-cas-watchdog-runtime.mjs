@@ -275,7 +275,7 @@ export function independentExecutionRoute(issue){
  if(issue?.title==='pc-independent-job')return 'A';
  if(['pc-maintenance-handoff','pc-independent-installed-recovery','pc-controller-installed-recovery','pc-controller-s6-once'].includes(issue?.title))return 'C';
  if(['pc-controller-update','pc-r6-host-register','pc-theme-nine-r54-sixfile-install',
-  'pc-source-bundle-register','pc-controller-installed-recovery','pc-controller-s6-once'].includes(issue?.title))return 'B';
+  'pc-source-bundle-register','pc-controller-installed-recovery','pc-controller-s6-once','pc-writer-source-install'].includes(issue?.title))return 'B';
  return null;
 }
 export const independentRuntimeManifestPinSchema='ZGMINI_INDEPENDENT_RUNTIME_MANIFEST_PINS_V1';

@@ -1,0 +1,44 @@
+// Fixed entry for the installed, authenticated independent Maintenance Receiver.
+// No CLI, scheduler, arbitrary paths or commands in Issue input.
+import {readIndependentWriterRequest,authorizeIndependentScopedWriter,sha256,validateWriterBPreparationEffect} from './contract.mjs';
+import {validateScopedPreparationIssue,readScopedWriterLedger} from './single-pc-owner-once.mjs';
+import {validatePreimageApproval} from '../controller/preimage-manifest-contract.mjs';
+import {prepareScopedWriterBValidated,makeWindowsBAdapter} from './windows-adapter.mjs';
+import {performWriterBInstall} from './installer.mjs';
+const need=(ok,code)=>{if(!ok)throw Object.assign(Error(code),{code});};
+
+// All evidence is obtained from the Receiver's actual canonical API and the
+// fixed protected local ledger. The caller does not supply a manifest or
+// choose a path, command, candidate repository or execution source.
+export async function executeIndependentWriterB({repository,identity,issue,controlSha,
+ getIssue,readApprovalBlob,stageCandidate,verifyOrigin,onInstallStart=()=>{}}){
+ need(typeof verifyOrigin==='function'&&verifyOrigin()===true,'WRITER_B_INDEPENDENT_ORIGIN_STOP');
+ const context={repository,identity,issue,controlSha};
+ const request=readIndependentWriterRequest(context);
+ const aIssue=await getIssue(request.preimageIssueNumber);
+ const aRequest=validateScopedPreparationIssue({repository,identity,issue:aIssue,number:request.preimageIssueNumber});
+ const scope=validatePreimageApproval(await readApprovalBlob(aRequest.preimageManifestPath),{
+  expectedSha256:aRequest.preimageManifestSha256,manifestPath:aRequest.preimageManifestPath});
+ const effectBytes=await readApprovalBlob(aRequest.preimageManifestPath.replace('/writer-preimage/','/writer-effects/'));
+ need(Buffer.isBuffer(effectBytes)&&sha256(effectBytes)===request.effectSha256,'WRITER_B_SCOPED_BYTES_STOP');
+ const effect=JSON.parse(effectBytes.toString('utf8'));
+ validateWriterBPreparationEffect(effect,{request:aRequest,scope,issueNumber:request.preimageIssueNumber});
+ const ledger=readScopedWriterLedger(aRequest);
+ const candidateRoot=await stageCandidate(aRequest.sourceSha,aRequest.sourceBranch);
+ const {manifest,observed}=prepareScopedWriterBValidated({request:aRequest,ledger,effect,scope,
+  issueNumber:request.preimageIssueNumber,candidateRoot});
+ // Owner may cancel or edit the issue while preparation is in progress.
+ const fresh=await getIssue(issue.number);
+ need(fresh?.number===issue.number&&fresh.body===issue.body&&verifyOrigin()===true,
+  'WRITER_B_INDEPENDENT_REQUEST_DRIFT_STOP');
+ const auth=authorizeIndependentScopedWriter({...context,issue:fresh,effectBytes,aRequest,
+  aScope:scope,ledger,observed,manifest});
+ onInstallStart();
+ const result=await performWriterBInstall(auth,makeWindowsBAdapter(auth,{candidateRoot}));
+ return {status:result.status,code:result.code??result.status,requestId:auth.requestId,
+  effectSha256:request.effectSha256,manifestSha256:auth.manifestSha256,
+  candidateSourceSha:auth.manifest.candidateSourceSha,
+  ...(result.status==='WRITER_B_INSTALLED_VERIFIED'?{sourceSha:result.sourceSha,
+   fileCount:result.changedPaths.length}:{}),
+  ...(result.rollbackFailureCode?{rollbackFailureCode:result.rollbackFailureCode}:{})};
+}
