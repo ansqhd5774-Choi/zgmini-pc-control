@@ -5,7 +5,6 @@ import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {DatabaseSync} from 'node:sqlite';
 import {readFixedReadonlyBytes} from './fixed-readonly-bytes.mjs';
-import {readPublicMarketRows} from './cnn-public-d1-api-readback-readonly.mjs';
 import {inspectER1DecemberSavedEvidence} from './market-calendar-er1-dec31-evidence-readonly.mjs';
 
 const SHA40=/^[a-f0-9]{40}$/i;
@@ -225,7 +224,7 @@ const W01_PERIODS=['week','month','threeMonth','sixMonth','year'];
 const W01_SQL='SELECT body,stored_at FROM market_public_snapshots_v1 WHERE snapshot_key=? LIMIT 2';
 const w01Score=n=>typeof n==='number'&&Number.isFinite(n)&&n>=0&&n<=100;
 const w01Delta=n=>n===null||(typeof n==='number'&&Number.isFinite(n)&&Math.abs(n)<=100);
-const w01Epoch=n=>Number.isSafeInteger(n)&&n>0?n:null;
+const w01Epoch=n=>Number.isSafeInteger(n)&&n>0&&n<=8640000000000000?n:null;
 function w01PublicShape(body){
  if(body?.status!=='SUCCESS'||!strictDay(body.asOfDate)||!Array.isArray(body.domains))return null;
  const domains=body.domains.filter(d=>d?.id==='inflation');
@@ -265,7 +264,11 @@ function readW01Local(dataRoot,day,{fileSystem=fs}={}){
   db.exec('PRAGMA query_only=ON; BEGIN');
   const stmt=db.prepare(W01_SQL);
   const single=key=>{const rows=stmt.all(key);return rows.length===1?rows[0]:null;};
-  current=single('current');dayRow=single(day);
+  current=single('current');
+  // The day key is the actual local snapshot's storage day, not a caller date.
+  const stored=w01Epoch(current?.stored_at);
+  const localDay=stored&&stored<=8640000000000000?new Date(stored).toISOString().slice(0,10):null;
+  dayRow=localDay?single(localDay):null;
  }finally{db?.close();}
  const writer=readLedger(dataRoot,'local-writer-last-run.json',{fileSystem});
  const ledger=readLedger(dataRoot,'local-market-ledger.json',{fileSystem});
@@ -285,34 +288,47 @@ async function fetchW01Public(fetcher=fetch){
  return n<=W01_MAX?JSON.parse(Buffer.concat(chunks).toString('utf8')):null;
 }
 export async function inspectW01PublicReadback(dataRoot,{
- localRead=readW01Local,queryFixed=readPublicMarketRows,fetchFixed=fetchW01Public,fileSystem=fs
+ localRead=readW01Local,queryFixed=null,fetchFixed=fetchW01Public,fileSystem=fs
 }={}){
  const base={status:'STATE_UNKNOWN',code:'W01_PUBLIC_V2_NOT_OBSERVED',
   evidenceScope:'PUBLIC_V2_CURRENT_AND_DATED_SNAPSHOT_ONLY',
-  publicPoint:null,stages:{localCurrent:false,localDay:false,writerLinked:false,
+  publicPoint:null,localV2StoredVerified:null,localV2CalculationLinked:null,
+  stages:{localCurrent:false,localDay:false,writerLinked:false,
    d1Current:false,d1Day:false,publicationLedgerMatched:false},
   providerCalls:0,d1Writes:0,operationalWrites:0};
  if(typeof dataRoot!=='string'||!path.isAbsolute(dataRoot))return base;
  let point;
- try{point=w01PublicShape(await fetchFixed());}catch{return base;}
+ try{point=w01PublicShape(await fetchFixed());}catch{}
+ // Local evidence is independent of public availability. Return only fixed
+ // verification booleans, never an unpublished date, score, or factor reason.
+ let local=null,remote=null;
+ try{local=await localRead(dataRoot,point?.snapshotDate??null,{fileSystem});}catch{}
+ const lc=w01Row(local?.current),ld=w01Row(local?.day);
+ const stored=Boolean(lc&&ld&&lc.storedAt===ld.storedAt&&lc.bodyHash===ld.bodyHash&&
+  lc.bodyHash===local?.resultHash&&lc.point.snapshotDate===new Date(lc.storedAt).toISOString().slice(0,10));
+ const w=local?.writer,evidence=projectInflation30(w);
+ const linked=Boolean(stored&&w?.mode==='PUBLISH'&&SHA40.test(w?.source??'')&&
+  Number.isFinite(Date.parse(w?.at))&&Date.parse(w.at)<=lc.storedAt&&
+  new Date(w.at).toISOString().slice(0,10)===lc.point.snapshotDate&&
+  w?.market?.status==='VERIFIED'&&w.market.storedAt===lc.storedAt&&
+  evidence.status==='READY'&&evidence.methodologyVersion===lc.point.methodologyVersion&&
+  evidence.asOfDate===lc.point.asOfDate);
+ if(local){base.localV2StoredVerified=stored;base.localV2CalculationLinked=linked;}
  if(!point)return base;
- // All returned values originate solely from the already public GET.
+ // All returned point values originate solely from the already public GET.
  const {trend,factorScores,...safe}=point;
  base.publicPoint={...safe,trendPoints:trend.length,trendLast:trend.at(-1)};
- let local=null,remote=null;
- try{local=await localRead(dataRoot,point.snapshotDate,{fileSystem});}catch{}
- try{remote=await queryFixed(dataRoot,point.snapshotDate,{fileSystem});}catch{}
- const lc=w01Row(local?.current),ld=w01Row(local?.day),dc=w01Row(remote?.current),dd=w01Row(remote?.day);
+ try{
+  const query=queryFixed??(await import('./cnn-public-d1-api-readback-readonly.mjs')).readPublicMarketRows;
+  remote=await query(dataRoot,point.snapshotDate,{fileSystem});
+ }catch{}
+ const dc=w01Row(remote?.current),dd=w01Row(remote?.day);
  const match=x=>w01Same(x?.point,point);
  const currentMatched=match(lc),dayMatched=match(ld)&&lc?.storedAt===ld?.storedAt&&lc?.bodyHash===ld?.bodyHash;
  const d1Current=match(dc)&&lc?.storedAt===dc?.storedAt;
  const d1Day=match(dd)&&lc?.storedAt===dd?.storedAt;
- const w=local?.writer,ledger=local?.ledger,evidence=projectInflation30(w);
- const writerLinked=Boolean(currentMatched&&dayMatched&&w?.mode==='PUBLISH'&&
-  SHA40.test(w?.source??'')&&Number.isFinite(Date.parse(w?.at))&&Date.parse(w.at)<=lc.storedAt&&
-  (w?.market?.status==='LOCAL_STORED'||(w?.market?.status==='VERIFIED'&&w.market.storedAt===lc.storedAt))&&
-  evidence.status==='READY'&&evidence.methodologyVersion===point.methodologyVersion&&
-  evidence.asOfDate===point.asOfDate&&local?.resultHash===lc.bodyHash);
+ const ledger=local?.ledger;
+ const writerLinked=Boolean(currentMatched&&dayMatched&&linked);
  const publicationLedgerMatched=Boolean(currentMatched&&ledger?.status==='VERIFIED'&&
   ledger.storedAt===lc.storedAt&&ledger.bodyHash===lc.bodyHash);
  base.stages={localCurrent:currentMatched,localDay:dayMatched,writerLinked,
