@@ -15,6 +15,14 @@ import {isolatedGitEnvironment} from './git-environment.mjs';
 const REPO='ansqhd5774-Choi/zgmini-pc-control';
 const root=fileURLToPath(new URL('../',import.meta.url));
 const need=(yes,code)=>{if(!yes)throw Object.assign(new Error(code),{code});};
+export function singlePcWriterStopCode(error){
+ const code=error?.code??'';
+ if(/^WRITER_B_[A-Z0-9_]+$/.test(code))return code;
+ if(code==='ENOENT')return 'WRITER_B_SINGLE_PC_REQUIRED_FILE_ABSENT_STOP';
+ if(code==='EACCES'||code==='EPERM')return 'WRITER_B_SINGLE_PC_REQUIRED_FILE_ACCESS_STOP';
+ if(/^PREIMAGE_STAGE_[A-Z0-9_]+$/.test(code))return 'WRITER_B_'+code;
+ return 'WRITER_B_SINGLE_PC_UNEXPECTED_STOP';
+}
 export function validateLocalSinglePcContext({platform,hostname,env}){
  need(platform==='win32'&&hostname.toUpperCase()==='PC'&&
   !env.GITHUB_ACTIONS&&!env.RUNNER_NAME&&!env.GITHUB_RUN_ID,
@@ -57,6 +65,16 @@ function gitBlob(pathName){
  need(r.status===0&&!r.error&&Buffer.isBuffer(r.stdout),'WRITER_B_PREPARATION_BLOB_STOP');
  return r.stdout;
 }
+export function readScopedWriterLedger(request){
+ need(/^[a-z0-9][a-z0-9-]{7,79}$/.test(request?.requestId??''),'WRITER_B_PREPARATION_REQUEST_STOP');
+ const installed=String.raw`E:\ZGmini\automation\pc-control`;
+ const localRoot=fs.realpathSync.native(installed);
+ need(localRoot.toLowerCase()===installed.toLowerCase(),'WRITER_B_PREPARATION_LEDGER_ROOT_STOP');
+ const bytes=readFixedReadonlyBytes(path.join(localRoot,'ledger',request.requestId+'.json'),
+  {verifiedRoot:localRoot,maxBytes:2000000});
+ need(bytes.ok,'WRITER_B_PREPARATION_LEDGER_STOP');
+ return JSON.parse(bytes.bytes.toString('utf8'));
+}
 function prepareLocal({number,candidateRoot,head,report=true,expectedEffectSha256=null}){
  const repository=api('repos/'+REPO),identity=api('user'),issue=api('repos/'+REPO+'/issues/'+number);
  const request=validateScopedPreparationIssue({repository,identity,issue,number:Number(number)});
@@ -66,13 +84,7 @@ function prepareLocal({number,candidateRoot,head,report=true,expectedEffectSha25
  const effectBytes=gitBlob(effectPath),effectSha256=sha256(effectBytes);
  need(expectedEffectSha256===null||effectSha256===expectedEffectSha256,'WRITER_B_SCOPED_BYTES_STOP');
  const effect=JSON.parse(effectBytes.toString('utf8'));
- const installed=String.raw`E:\ZGmini\automation\pc-control`;
- const localRoot=fs.realpathSync.native(installed);
- need(localRoot.toLowerCase()===installed.toLowerCase(),'WRITER_B_PREPARATION_LEDGER_ROOT_STOP');
- const bytes=readFixedReadonlyBytes(path.join(localRoot,'ledger',request.requestId+'.json'),
-  {verifiedRoot:localRoot,maxBytes:2000000});
- need(bytes.ok,'WRITER_B_PREPARATION_LEDGER_STOP');
- const ledger=JSON.parse(bytes.bytes.toString('utf8'));
+ const ledger=readScopedWriterLedger(request);
  const manifest=prepareScopedWriterBManifest({request,ledger,effect,scope,issueNumber:Number(number),candidateRoot});
  const manifestBytes=Buffer.from(JSON.stringify(manifest));
  const summary={schema:'ZGMINI_SINGLE_PC_WRITER_PREPARATION_RESULT_V1',
@@ -135,6 +147,6 @@ export async function main(args=process.argv.slice(2)){
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
  try{await main();}catch(e){console.log(JSON.stringify({status:'WRITER_B_SINGLE_PC_SETUP_STOP',
-  code:/^WRITER_B_[A-Z0-9_]+$/.test(e.code??'')?e.code:'WRITER_B_SINGLE_PC_UNEXPECTED_STOP',
+  code:singlePcWriterStopCode(e),
   ...(e.preimageCheck?{preimageCheck:e.preimageCheck}:{})}));process.exitCode=1;}
 }

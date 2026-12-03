@@ -1,4 +1,8 @@
-# 두 PC의 실제 프로세스 운영 상태 관측 — 읽기 전용
+# 두 PC 프로세스 운영 상태 관측 — 역사 보관
+
+> **현행 실행 지침 아님 (2026-12-03 정리):** 단일 PC의 필요한 프로세스·등록 상태만 현행 허용 operation으로 관측한다. [PC 운영 정본](PC_OPERATING_SYSTEMS_CANONICAL.md). 이전 두 호스트의 프로세스 수·PID는 관측 시점 증거다. [개정 전 불변 원문](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/f180552c56b9a84ff1fc75e140814a4e35a11953/docs/PC_PROCESS_INVENTORY_READONLY.md). 아래는 당시 관측·계획·실행 기록이며 새 요청·설치·승인·검증의 근거로 사용하지 않는다.
+
+## 당시 기록
 
 ## 목적과 범위
 기존 운영 PC와 격리 공통 대기열 PC의 프로세스·시작 등록·서비스·예약 작업을 **각 PC의 기존 Runner**에서 읽기 전용으로 한 번 조회한다. CPU/RAM/스토리지/Windows 버전의 이전 확정값은 docs/PC_HOST_INVENTORY_READONLY.md 및 각 Issue 원본을 재사용한다. 기능 개발/Controller 변경/수집/DB/D1 게시/운영 Task 변경은 수행하지 않는다.

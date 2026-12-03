@@ -2,8 +2,8 @@
 
 ## 목적과 역할
 - 일반 ChatGPT 담당자는 기존 허용된 GitHub agent-handoff Issue로 작업/장애를 요청한다.
-- 독립 공통 대기열 PC DESKTOP-N62L0NG의 격리 Runner zgmini-handoff-ci-isolated는 원본 Issue·실행·SHA·검증된 댓글로 접수·분류·중복 방지·상태 기록과 결과 검증만 한다.
-- 실제 분석·소스 수정·PR·테스트는 해당 업무 담당 ChatGPT가 별도 승인된 개발 환경에서 수행한다.
+- 기존 Handoff 메타데이터 Workflow(`agent-handoff.yml`, 단일 PC의 `zgmini-seat-06`)는 원본 Issue·실행·SHA·검증된 댓글로 접수·분류·중복 방지·상태 기록과 결과 검증만 한다. Public/Private 경로의 실제 인증을 유지한다.
+- 실제 분석·소스 수정·PR·테스트는 해당 업무 담당 ChatGPT가 현행 승인 정책 및 실제 지원되는 개발·실행 경로에서 수행한다.
 - 운영 PC의 Controller, Core, Writer, SQLite, D1, 배포와 관리자/보안 설정에 이 Workflow가 쓰기 작업을 수행하지 않는다.
 - 일반챗의 자동 깨우기·대화 자동 재개를 지원한다고 주장하지 않는다. 새 ChatGPT 예약 작업이나 AI API 인증·과금·실행을 만들지 않는다.
 
@@ -47,7 +47,7 @@
 - WORKING → WAITING_EVIDENCE, WAITING_EVIDENCE → WORKING
 - 결과 제출은 별도 기존 ZGMINI_AGENT_HANDOFF_RESULT_V1 형식으로 한다. 진행 댓글을 TESTED, APPLIED_VERIFIED, RETURNED, OWNER_RESUMED로 해석하지 않는다.
 
-## 격리 Runner 검증
+## 등록 메타데이터 Runner 검증
 - 소유자 작성, 열린 사고 Issue, 필수 라벨 2개, 원본 JSON schema·SHA fingerprint·분류 역할, 이미 인증된 봇 라우팅/후보 영수증을 대조한다.
 - owner 진행 댓글의 저장된 id/내용/Issue URL이 정확히 같아야 한다.
 - 이전 진행 댓글마다 대응하는 단일 봇 영수증을 확인하고 순서를 지킨다. 누락·위조·불명확·다중 기록은 중단한다.

@@ -1,4 +1,8 @@
-# #4135 Public Native Writer B 최초 정책 설치
+# #4135 Public Native Writer B 두 호스트 최초 정책 설치 — 역사 보관
+
+> **현행 실행 지침 아님 (2026-12-03 정리):** 12/01 두 호스트 패킷 및 #4865는 철회됐다. [단일 PC 전환](operations/single-operating-pc.md), [#4871 실제 단일 PC 결과](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/4135#issuecomment-7286155279), [현행 Writer B 실행 경로](operations/writer-b-execution-routes.md)를 적용한다. 원본 #4135/예약 요청 및 아래 설치·finalize·activate·scope 확장은 재실행하지 않는다. 과거 source/영수증은 보존하며 현재 일반 Writer B 독립 라우터 지원으로 확대하지 않는다. [개정 전 불변 원문](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/f180552c56b9a84ff1fc75e140814a4e35a11953/docs/NATIVE_WRITER_B_4135_BOOTSTRAP.md). 아래는 당시 관측·계획·실행 기록이며 새 요청·설치·승인·검증의 근거로 사용하지 않는다.
+
+## 당시 기록
 
 사용자 승인 #7238358611을 사용한다. 재승인·원본 #4135 재실행·Controller 재설치는 하지 않는다.
 대상은 승인된 기존 4파일 설치, 예약 요청 `db6a4814-d8ea-5343-9539-cf797835c231` 한 건이다.

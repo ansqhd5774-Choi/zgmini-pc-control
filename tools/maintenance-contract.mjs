@@ -534,6 +534,27 @@ function requireString(value,pattern,code){
 function requireSha(value,code){return requireString(value,SHA40,code);}
 function requireDigest(value,code){return requireString(value,SHA256,code);}
 
+// Exact Owner-scoped Writer B envelope for the existing independent Receiver.
+// Request validation does not itself authorize an installation.
+export const INDEPENDENT_WRITER_OPERATION='pc-writer-source-install';
+export const INDEPENDENT_WRITER_ISSUE_TITLE=INDEPENDENT_WRITER_OPERATION;
+export const INDEPENDENT_WRITER_REQUEST_SCHEMA='ZGMINI_PC_WRITER_INDEPENDENT_B_REQUEST_V1';
+export function validateIndependentWriterIssueEnvelope(request,{actor,controlRepository=CONTROL_REPOSITORY}={}){
+ const stop='WRITER_B_INDEPENDENT_REQUEST_STOP';
+ requireKeys(request,['schema','requestId','chatId','operation','controlRepository',
+  'preimageIssueNumber','effectSha256'],stop);
+ const uuid=new RegExp('^'+UUID+'$');
+ if(actor!==CONTROL_ACTOR||controlRepository!==CONTROL_REPOSITORY||
+  request.controlRepository!==CONTROL_REPOSITORY||request.operation!==INDEPENDENT_WRITER_OPERATION||
+  request.schema!==INDEPENDENT_WRITER_REQUEST_SCHEMA||
+  !uuid.test(request.requestId??'')||!uuid.test(request.chatId??'')||
+  !Number.isSafeInteger(request.preimageIssueNumber)||request.preimageIssueNumber<=0||
+  !SHA256.test(request.effectSha256??'')||
+  ['d1e33802-9e86-4b4b-ae20-6cfdb0c2c2b8','310c8035-7cbb-4158-afde-f759a95c852b',
+   'f89327a9-9e87-4f8a-ac8e-fca518148e7f'].includes(request.requestId))throw Error(stop);
+ return Object.freeze({...request});
+}
+
 /** Deterministic manifest hash; paths are validated and sorted before use. */
 export function manifestFingerprint(files){
   if(!Array.isArray(files)||files.length<1){

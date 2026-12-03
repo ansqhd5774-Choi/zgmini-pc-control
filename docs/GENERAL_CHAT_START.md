@@ -23,8 +23,8 @@
 ## 2026-11-15 마지막 완료점부터 실행 — 신규 대화 최초 진입 5단계
 
 1. **마지막 완료점 계승:** **신규 대화 첫 진입에만** `main`의 [AGENTS.md](../AGENTS.md), [PC_AUTOMATION_STANDARD.md](PC_AUTOMATION_STANDARD.md), [PC_OPERATING_SYSTEMS_CANONICAL.md](PC_OPERATING_SYSTEMS_CANONICAL.md)의 관련 범위와 이 문서·[GENERAL_CHAT_PREWORK.md](GENERAL_CHAT_PREWORK.md)를 확인한다. **같은 대화에서 계속하라는 요청에는 문서·과거 검사·전체 PR을 재조회하지 않는다.** 이전 기능별 브랜치·승인·마지막 유효 실증을 재사용하고 미완료 필수 실행 하나를 바로 진행한다. 관련 변경·상충 증거가 있을 때만 영향 범위를 확인한다.
-2. **PC 대상 고정:** `PC`(운영 Windows 11, `zgmini-pc-control`, 6 Runner, 운영 Node/Controller 설치)와 `DESKTOP-N62L0NG`(격리 Windows 10, `zgmini-handoff-ci-isolated`, 1 ZGMINI 전용 Runner, pinned Node 22)를 구분한다. 2026-11-12 전체 Listener 수는 7개/5개로 각 ZGMINI 전용 좌석 수 6/1과 다르다. 서로 다른 설치 경로·권한을 복제하지 않는다.
-3. **기존 작업 경로 사용:** 운영 A급은 `pc-job` Issue→Actions→고정 Controller, B급은 기존 승인 manifest/독립 수신기, 공통 오류 접수·인계는 격리 Runner의 기존 Workflow로 처리한다. 이미 검증된 방식이 있으면 새 ZIP·CMD·Runner·예약을 기본 대체 수단으로 설계하지 않는다. 사용자가 승인한 기존 CMD 수동 경로는 무단 폐기하지 않는다.
+2. **PC 대상 고정:** 운영 호스트는 `PC` / `E:\ZGmini` 한 대다. 기존 6개 운영 Runner 및 독립 Watchdog를 사용하며 인계 메타데이터는 seat-06으로 처리한다. [단일 PC 운영 정본](PC_OPERATING_SYSTEMS_CANONICAL.md)을 기준으로 실제 호스트·등록·설치 경로와 논리적 분리를 확인한다. 별도 물리 격리 PC·두 호스트 설치 증명을 요구하지 않는다.
+3. **기존 작업 경로 사용:** [독립 A/B/C 계약](operations/independent-controller-abc.md)과 [실증된 독립 복구](operations/independent-recovery-lanes.md)를 지원 효과에 우선 사용한다. 기존 등록 `pc-job`/Writer/유지보수 경로는 해당 기능의 정상 운영 또는 독립 경로 미지원 작업에 재사용한다. 인계 메타데이터는 기존 등록 Workflow의 seat-06 경로를 사용한다. 새 ZIP·CMD·Runner·예약을 기본 대체 수단으로 만들지 않고 명시된 사용자 직접 실행 계약은 유지한다.
 4. **검증된 회수:** 각 업무의 원본 Issue/Run/attempt·실제 Runner/host·작업 status/code·JSON/TXT 원격 readback을 확인한다. queued/CI 성공/원본 댓글을 실제 기능 성공·다른 일반챗 자동 수신으로 오인하지 않는다. 불명확 결과는 기존 증거부터 재조회하며 같은 requestId를 자동 재실행하지 않는다.
 5. **실행과 보호:** 현재 승인 범위의 기능 작업은 즉시 계속한다. #996은 2026-11-15 C 접수·잠금 복구 완료(`INTAKE_RECOVERED_ORIGINAL_INSTALL_ABORTED`)이며 원본 C 재실행 금지, 중단된 #996 원본 Controller 설치는 재실행하지 않는다. 이후 별도 승인된 [#1396](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/1396#issuecomment-6884221298) Controller 15파일 설치와 [#1397](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/1397#issuecomment-6884218522) 사후 `core-status` A는 실제 PC에서 PASS다(설치 SHA `8e2736a62a90798afe159ef4d96a8713265ca021`). 관련 source·설정·환경 변경이나 상충 증거가 없으면 이 완료 단계는 재실행·재검사하지 않는다. Core/Writer/DB/Task/산식·원자료/승인 게시 구조를 근거 없이 변경하지 않는다. **예약 검증 작업을 미완료·후속 작업·진행률 산정 항목으로 만들지 않는다.** 모든 ZGMINI 기능의 개발·PC 수집·저장·계산·D1 게시·API·홈페이지 적용을 작업자가 먼저 끝낸 뒤에만 사용자에게 **홈페이지 육안 최종 검증**을 요청한다. 사용자의 최종 확인 전에는 검증 요청을 하지 않으며, 예약 자체의 활성/중지/변경과 새로운 검증 예약 생성은 별도 명시 승인 없이 실행하지 않는다. 기능 구현 중 필수 코드 회귀시험·운영 보호 검증은 작업자가 수행하되 사용자에게 중간 육안 확인을 요구하지 않는다. 완료 보고에는 전체 목표 진행률·새 결과 증거·남은 실제 문제·다음 실행만 포함한다.
 
@@ -39,7 +39,7 @@
 
 ---
 
-**두 물리 PC의 실행 대상:** 운영 6 Runner가 있는 기존 PC와 격리 `zgmini-handoff-ci-isolated` Runner가 있는 공통 장애 인계 PC의 장비·실행 환경은 동일하지 않다. [PC별 실제 Runner 인벤토리](PC_HOST_INVENTORY_READONLY.md) 및 [PC별 프로세스·자동 시작·실행·복구 정본](PC_OPERATING_SYSTEMS_CANONICAL.md)를 확인하고, 기존 성공된 GitHub Issue→Runner→JSON/TXT 구조를 해당 PC에 맞게 재사용한다. PC별 절대 경로·권한·Node 설치를 복제했다고 가정하지 않으며, 경로 불일치가 확인되면 그 작업만 제한한다. 기존 전체 업무의 전역 Gate나 C급 NO-GO를 새로 만들지 않는다.
+**실행 대상:** [단일 PC 운영 정본](PC_OPERATING_SYSTEMS_CANONICAL.md) 및 실제 등록·설치 상태를 사용한다. 과거 두 호스트 프로필은 역사 관측으로만 보존한다. 실제 경로·권한·Node 설치를 가정하지 않으며 불일치는 해당 효과에만 한정한다. 기존 전역 Gate나 C급 NO-GO를 복원하지 않는다.
 
 2026-11-06 개정: 현재 업무의 마지막 유효 완료 지점부터 다음 실행으로 진행한다. 지침 확인만 보고하고 멈추지 않는다. 기존 증거 재사용과 이번 신규 성과를 구분한다.
 
@@ -47,7 +47,7 @@
 
 사용자가 작업 전에 전달할 짧은 지침은 [GENERAL_CHAT_PREWORK.md](GENERAL_CHAT_PREWORK.md)다. 현재 상태와 접수 문제는 [AUTOMATION_STATUS_AND_ADMISSION.md](AUTOMATION_STATUS_AND_ADMISSION.md)로 분류한다. 요약을 읽은 것만으로 최신 정본·실제 상태 확인을 대체하지 않는다.
 
-**2026-11-10 격리 Writer B 인계 반영:** 일반챗은 작업을 시작·재개할 때 최신 `main`의 `AGENTS.md`·이 문서·`PC_AUTOMATION_STANDARD.md` 관련 범위를 확인한다. 승인된 정규 Writer B 실행이 실제 실패하면 격리 Windows Runner가 원본 bot 증거를 검증해 단일 중앙 ChatGPT용 `agent-handoff` Incident를 자동 접수하고, 검증된 해결 결과는 **원본 Issue의 bot receipt**로 돌아온다. 원담당은 실제 자기 대화가 재개됐을 때 해당 원본 Issue와 결과를 읽고 본래 기능의 다음 작업을 수행한다. GitHub 이슈 댓글만으로 다른 일반챗 자동 수신·원담당 재개·PC 설치/게시를 주장하지 않는다. 안전 대기(`WAIT_RECORDED`)·성공·미확정은 수리 실패가 아니며, 실증만을 위한 Writer B 요청을 생성하지 않는다. [중앙 계약과 새 격리 경로의 검증 범위](AGENT_HANDOFF_CENTRAL_ORCHESTRATOR_V1.md)를 따른다.
+**Writer B 인계:** 신규 대화 최초 진입 또는 관련 변경·상충 증거에만 최신 Main 관련 지침을 확인한다. 정규 Writer B의 수리 가능한 확정 실패는 기존 등록 인계 Workflow가 인증된 원본 결과를 검증하여 `agent-handoff`로 접수한다. 단일 PC의 메타데이터 처리와 실제 운영 적용을 구분한다. 원본 Issue 회신은 다른 일반챗 자동 수신·재개 또는 PC 운영 적용 증거가 아니다. 대기·성공·미확정은 수리 실패로 분류하지 않고 원담당의 독립 작업을 계속한다. [인계 운영 정본](AGENT_HANDOFF_CENTRAL_ORCHESTRATOR_V1.md).
 
 **공통 장애 해결 결과 회수 — 원담당 읽기 전용 경로(2026-11-12):** 중앙 인계가 실제로 발생한 업무에 한하여 **자기 원본 Issue 번호 하나**를 기준으로 조회한다. 최신 `main`의 `agent-handoff/owner-return-review.mjs`는 **`readAndReviewOwnerReturn({originIssueNumber, io})`**로 기존 GitHub 조회 도구의 인증된 읽기 함수(`readIssue`, 완전한 페이지 확인을 포함한 `readIssueComments`, `readPullRequest`, `readRun`)를 연결한다. 자기 **원본 Issue 번호 하나만** 지정하면 해당 Issue에 실제 반환된 `handoffIssue`의 Incident·Owner 결과·PR·성공 Actions Run을 순서대로 읽고 기존 `reviewOwnerHandoffReturn`으로 교차검증한다. 입력된 IO는 인증된 GitHub GET 결과여야 하며 임의 생성 fixture나 페이지 일부를 실제 결과로 취급하지 않는다. **추가 Runner·예약·Workflow 없이 사용하는 순수 읽기 전용 경로**로서, 코드가 실행됐다는 사실만으로 다른 ChatGPT 대화의 자동 수신 또는 운영 PC 적용을 주장하지 않는다. 댓글이 많은 Issue는 pagination을 모두 확인하고, 완료 여부가 불명확하면 성공이나 ‘해당 없음’으로 치환하지 않는다. 자기 원본 Issue에 봇 `HANDOFF_ORIGIN_RESULT_RECORDED` 영수증이 없으면 `NO_RETURNED_RESULT`; 있다면 정확한 원본 `requestId/chatId`, Incident 본문·Owner 결과 댓글·중앙 봇 `HANDOFF_RESULT_RECORDED`, 원본 봇 댓글의 **전체 본문·봇 작성자·issue_url**, PR HEAD·CI SHA/결과를 대조한다. 어느 하나가 어긋나면 안전 중단한다. 순수 판정의 `RETURN_EVIDENCE_REVIEWABLE`은 **PR/CI를 검토할 수 있는 결과 반환 증거**일 뿐이며, `ownerChatReceived=UNKNOWN`, 실제 PC 설치/DB·D1/API/UI 적용 `NOT_VERIFIED`, 자동 PC 재실행·권한 승인 `0/FALSE`다. 원담당은 해당 이력과 자신의 마지막 유효 완료 단계를 확인해 **실제 허용된 다음 기능 작업**을 수행한다. 새 Owner ACK 댓글/자동 알림/ChatGPT 타 대화 기동을 필수 Gate로 만들지 않는다. 기존 완료된 원담당 작업의 성공 증거를 재조사하지 않는다. 이 안내만을 이유로 정상 기능 작업을 멈추지 않는다.
 
@@ -74,7 +74,7 @@ Controller 설치 잠금·RECOVERY_REQUIRED는 [CONTROLLER_RECOVERY.md](CONTROLL
 
 ## 필요한 최초 연결
 
-반복 작업의 승인 판단은 [공통 정본 5절](PC_AUTOMATION_STANDARD.md#5-상시-승인과-안전한-업데이트)을 따른다. 사용자는 승인된 업무에 필수인 진단·격리 복원·source/호스트 등록·최소 실행 정책·Controller 갱신·유지보수기 정책 인계를 기능 구분 없이 상시 승인했다. 기능명 변경이나 신규 모듈 등록을 이유로 재승인을 요구하지 않는다. 구체적인 적용 manifest와 필수 검증은 유지하고, 게시·배포 등 본 업무의 효과는 해당 업무 승인과 대조한다.
+반복 작업의 승인 판단은 [현행 Owner 정책](operations/owner-approval-policy.md)을 따른다. 일반 코드·PR·Issue·A/B 업무는 기존 승인 여부와 무관하게 별도 Owner 승인 없이 수행한다. 실제 관리자/보안, 새 고위험 효과·권한 확대, 공개 범위 확대·민감정보 노출·핵심 보호 변경만 조건부로 판단한다. 인증·정확한 효과 명세·CAS·단회 Claim·백업/복구·이용권을 유지한다. 업무 밖 효과는 임의로 추가하지 않는다.
 
 GitHub 도구가 `ansqhd5774-Choi/zgmini-pc-control`에 접근할 수 있어야 한다. 새 대화가 이 지침을 자동으로 읽도록 ZGMINI 프로젝트 공통 지침에 다음 문장을 한 번 등록한다.
 
@@ -82,13 +82,13 @@ GitHub 도구가 `ansqhd5774-Choi/zgmini-pc-control`에 접근할 수 있어야 
 
 2026-11-02 실제 ZGMINI 프로젝트 설정에 이 자동 시작 절차를 추가해 저장했고, 기존 지침7509자를 보존한 총7917자 저장값을 다시 열어 확인했다. 이 프로젝트의 새 일반챗은 위 연결 절차를 사용자에게 다시 요구하지 않는다.
 
-**2026-11-10 ChatGPT 프로젝트 공통 지침 동기화 필요:** 위 2026-11-02 저장 확인은 당시 **PC 조회 자동 시작 문구**에 한정된다. 새 격리 Writer B 중앙 인계 절차까지 프로젝트 설정에 반영됐다는 증거는 아니다. 프로젝트 관리자는 ZGMINI **프로젝트 설정 → 프로젝트 지침**에서 기존 R6.0을 보존하고 아래 문장을 추가·저장해야 한다. GitHub 업데이트만으로 기존 일반챗이나 실제 프로젝트 설정이 자동 변경되지 않는다.
+**ChatGPT 프로젝트 설정과 GitHub 정본의 구분:** 2026-11-02 저장 확인은 당시 자동 시작 문구에 한정된다. 현재 프로젝트 상시 지침에는 최신 공통 기준만 유지하고 구 R6.0 추가 문구·폐기된 격리 PC 실행 지시를 복원하지 않는다. GitHub 업데이트만으로 기존 일반챗이나 실제 프로젝트 설정이 자동 변경되지 않는다.
 
-> 원담당 일반챗은 업무 시작·재개 시 제어 저장소 최신 main의 AGENTS.md·docs/GENERAL_CHAT_START.md·docs/PC_AUTOMATION_STANDARD.md 관련 내용을 확인한다. 승인된 Writer B의 인증된 수리 가능 실패는 격리 Windows intake → 단일 중앙 ChatGPT 처리 → 원본 GitHub Issue 결과 반환 경로를 따른다. Issue 댓글은 다른 일반챗의 자동 수신·자동 재개나 PC 운영 적용이 아니다. 원담당은 자기 대화가 실제 재개되면 원본 Issue 결과를 확인해 본래 기능 업무를 계속한다. 안전 대기·성공·미확정을 수리 실패로 오분류하지 않고, 새 격리 경로의 자연 수리 가능 실패 전체 왕복 관측은 후속 검증으로 두며 독립 업무의 차단 조건으로 삼지 않는다.
+현재 대화는 마지막 유효 완료점에서 계속한다. 신규 대화 첫 진입과 관련 변경·상충 증거가 있는 범위만 최신 정본을 확인한다. 인계 후보·ACK·댓글은 실제 대화 수신·실행과 구분한다.
 
 프로젝트 밖의 새 일반챗이 이 저장소를 자동으로 알고 있다고 가정하지 않는다. GitHub 도구 미연결이면 연결이 필요한 범위만 안내한다. Runner 설치만으로 모든 대화에 지침·권한이 자동 주입되지는 않는다.
 
-## 실행 방법 — GitHub Issue 도구만으로 가능
+## 등록된 일반 pc-job A급 실행 방법 (해당 operation의 정상 경로일 때)
 
 1. README의 현재 운영 상태와 config/operations.json을 읽는다. 필요한 작업을 허용목록에서 고른다.
 2. `requestId`는 새 UUID 기반 영문 소문자 ID, `chatId`는 대화별 임의 식별자를 사용한다. 개인정보나 token을 넣지 않는다.
@@ -102,7 +102,7 @@ GitHub 도구가 `ansqhd5774-Choi/zgmini-pc-control`에 접근할 수 있어야 
 이것은 형식 예시이며 placeholder 그대로 요청하지 않는다. create_issue 도구의 `repository_full_name`, `title`, `body`, `labels` 등 실제 schema를 따른다.
 
 
-**접수 유실 방지 — Issue 생성과 라벨은 반드시 한 번의 요청으로:** 기존 `.github/workflows/pc-job.yml`은 `issues.opened`에서 `pc-job` 라벨이 **이미 포함된 경우에만** 운영 A급 Job을 시작한다. 따라서 GitHub `create_issue`를 사용할 때 `title="pc-job"`, `labels=["pc-job"]`, 검증된 본문을 **같은 API 호출에 넣는다**. Issue를 먼저 생성한 뒤 라벨을 나중에 붙이는 방식은 `opened` 실행을 복구하지 못한다. `pc-job` 외의 작업도 각 등록된 정확한 title/label/schema 계약을 따른다. 본 규칙은 새 Runner/Workflow·자동 재실행 요구가 아니다.
+**접수 유실·중복 방지:** `pc-job.yml`은 `opened`와 `labeled`를 수신하며 Private Job의 후속 라벨 실행은 `ZGMINI_PC_JOB_LATE_LABEL_ENABLED` 등 실제 조건부 admission을 적용한다. Public 경로는 해당 고정 인증 계약을 따른다. `create_issue`에서 `title="pc-job"`, `labels=["pc-job"]`, 검증된 본문을 같은 API 호출에 넣는다. 이미 접수된 원본은 Claim/결과를 확인하며 라벨 재부착·새 Issue로 중복 실행하지 않는다. 다른 등록 작업도 정확한 title/label/schema 계약을 따른다. 새 Runner/Workflow 요구가 아니다.
 
 **실측 구분(2026-11-12):** 과거 #1213은 `ZGMINI PC Job` Run `42726083946`이 `skipped`, #1217·#1227은 당시 `issues` 이벤트 전체 검색 범위에서 해당 `ZGMINI PC Job` 실행이 확인되지 않았으며 원본 결과 영수증도 없다. 둘 다 Issue 생성 2초 뒤 `pc-job` 라벨 이벤트가 있었다. 단, #1231은 유사한 후속 라벨 기록이 있으면서도 Run `42925346948` 성공이므로 **라벨 이벤트 시각만으로 과거 사건의 단독 원인을 확정하지 않는다**. 결과 없는 원본은 `AUTOMATION_BLOCKED/PC_JOB_INTAKE_NOT_OBSERVED` 또는 `STATE_UNKNOWN`으로 범위를 한정하고 같은 requestId를 재실행하지 않는다. 후속 읽기가 실제 필요하면 **새 고유 A급 요청**을 검증된 동일 요청+라벨 생성 절차로 별도 진행한다.
 
@@ -137,7 +137,7 @@ GitHub 도구가 `ansqhd5774-Choi/zgmini-pc-control`에 접근할 수 있어야 
 
 ## 비용과 결과 보관
 
-hosted Runner/Artifact/cache를 사용하지 않는다. 결과는 private 저장소의 작은 TXT/JSON 파일과 해당 요청 Issue의 댓글로 회수한다. 현행 `pc-job` 업로더는 TXT·JSON **두 파일의 원격 GET 동일바이트 확인 후** 성공 댓글을 기록한다. 충돌·업로드 불명확 시 성공 댓글이나 **결과 전달 PASS**를 추정하지 않는다. `pc-job`은 Actions 실행·원격 파일을, `pc-maintenance`는 해당 고정 결과·지원되는 원장을 확인하되, 이미 입증된 실행 상태는 보존하며 계산·설치를 재실행하지 않는다. `pc-maintenance`도 해당 requestId의 원격 결과 검증·영속 원장을 구분한다. GitHub 자체 API·저장 한도와 PC 자원은 존재하므로 무제한·영구무료를 보장하지 않는다.
+PC 운영 결과는 기존 self-hosted/독립 경로와 공개 가능한 작은 TXT/JSON·Issue 보조 댓글을 사용한다. 기존 Public Hosted source CI 및 그 Artifact 계약을 금지하지 않는다. 비공개 원자료·인증정보는 게시하지 않는다. 현행 `pc-job` 업로더는 TXT·JSON **두 파일의 원격 GET 동일바이트 확인 후** 성공 댓글을 기록한다. 충돌·업로드 불명확 시 성공 댓글이나 **결과 전달 PASS**를 추정하지 않는다. `pc-job`은 Actions 실행·원격 파일을, `pc-maintenance`는 해당 고정 결과·지원되는 원장을 확인하되, 이미 입증된 실행 상태는 보존하며 계산·설치를 재실행하지 않는다. `pc-maintenance`도 해당 requestId의 원격 결과 검증·영속 원장을 구분한다. GitHub 자체 API·저장 한도와 PC 자원은 존재하므로 무제한·영구무료를 보장하지 않는다.
 
 ## Controller 자동 갱신 요청 — 최초 연결 이후에만
 

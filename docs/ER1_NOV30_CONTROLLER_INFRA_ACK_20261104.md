@@ -1,4 +1,6 @@
-# ER1 2026-11 Controller 인프라 누적 증거 — 검토용
+# ER1 2026-11 Controller 인프라 누적 증거 — 검토용 (시점 기록)
+
+> **현행 재실행 지시 아님 (2026-12-03 정리):** 11월 ER1의 당시 개발/설치 후보와 증거이며 현재 구 source로의 복원 또는 운영자 1회 수동 명령을 요구하지 않는다. 실제 필요한 ER1 효과만 현재 [운영 Runbook](operations/controller-operation-runbook.md), [독립 실행 경로](operations/independent-controller-abc.md), 현행 [Owner 정책](operations/owner-approval-policy.md) 및 원담당 기록에서 판정한다. 기존 정확 manifest/CAS/인증/관리자 경계/복구 보호는 유지하며 새 요청·재설치·별도 일반 Owner 승인을 자동 요구하지 않는다. 아래의 당시 SHA·진행률·대기/승인·실행계획은 그 시점의 증거로 보존한다. [개정 전 원문](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/bb8cfd4ec066b87f0016b4630400e8d84037da68/docs/ER1_NOV30_CONTROLLER_INFRA_ACK_20261104.md).
 
 > **상태: 승인 검토용.** 이 문서는 설치 manifest·운영 실행 허가가 아니며, 별도 승인 및 단일 적용 담당의 검산 전 사용하지 않는다.
 

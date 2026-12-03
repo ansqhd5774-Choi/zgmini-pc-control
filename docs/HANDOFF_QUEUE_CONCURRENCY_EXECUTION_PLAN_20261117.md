@@ -1,4 +1,8 @@
-# 공통 대기열 취소·정기 실행 누락 대응 실행계획 (2026-11-17)
+# 공통 대기열 취소·정기 실행 누락 대응 실행계획 (2026-11-17) — 역사 보관
+
+> **현행 실행 지침 아님 (2026-12-03 정리):** 11/23 사용자 결정에 따라 15분 예약 장애 조사는 종료됐으며 기존 정상 Workflow만 유지한다. 12/01 단일 PC 전환으로 과거 물리 격리 Runner 전제가 폐기됐다. 현행 [자동화 담당 지침](AUTOMATION_PROCESS_EXPERT_WORK_STANDARD.md)과 [단일 PC 전환](operations/single-operating-pc.md)을 적용한다. [개정 전 불변 원문](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/f180552c56b9a84ff1fc75e140814a4e35a11953/docs/HANDOFF_QUEUE_CONCURRENCY_EXECUTION_PLAN_20261117.md). 아래는 당시 관측·계획·실행 기록이며 새 요청·설치·승인·검증의 근거로 사용하지 않는다.
+
+## 당시 기록
 
 - 저장소: ansqhd5774-Choi/zgmini-pc-control
 - 작업 브랜치: codex/handoff-queue-job-concurrency-20261117

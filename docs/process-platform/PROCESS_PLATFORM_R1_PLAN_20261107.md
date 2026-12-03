@@ -1,4 +1,6 @@
-# ZGMINI 공통 실행 효율화 R1 — 프로젝트 계획서
+# ZGMINI 공통 실행 효율화 R1 — 프로젝트 계획서 (시점 기록)
+
+> **현행 재실행 지시 아님 (2026-12-03 정리):** 현행 [공통 표준](../PC_AUTOMATION_STANDARD.md)과 [실제 운영 Runbook](../operations/controller-operation-runbook.md), 현재 원본 #526 및 원담당 유효 증거를 우선한다. 12/02 Alpaca 사용 금지로 해당 과거 A 소비자·quota 검사·공급자 호출은 재실행하지 않는다. 과거 M3/M4 대기 상태를 현행 전체 개발 또는 일반 PR 설치 Gate로 확대하지 않는다. 미입증 역사적 효과는 소급 완료하지 않는다. 아래의 당시 SHA·진행률·대기/승인·실행계획은 그 시점의 증거로 보존한다. [개정 전 원문](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/bb8cfd4ec066b87f0016b4630400e8d84037da68/docs/process-platform/PROCESS_PLATFORM_R1_PLAN_20261107.md).
 
 - 작성: 2026-11-07 KST
 - 상태: **M0 DONE / M1 DONE / M2 DONE / M3 배포 범위 분리·시험 착시 수정, 본 단계 미완료**, 신규 프로젝트 60% (Windows/실PC 효과 미실증)

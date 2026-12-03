@@ -4,8 +4,8 @@
 기존 GitHub `agent-handoff` 사건의 인증된 접수·라우팅·중복 방지·원본 결과 반환 계약을 유지한 채, **작업 검토 순서, 담당 역할, 인수 영수증, 장기 미진행 확인 후보**를 하나의 **읽기 전용 GitHub Actions 실행 요약**으로 집계한다.
 
 ## 실제 수행 경계
-- 실행 PC: 독립 `DESKTOP-N62L0NG`의 `zgmini-handoff-ci-isolated` Runner 1개.
-- 입력: 승인된 비공개 `zgmini-pc-control`의 원래 Issue·전체 댓글. GitHub 원본을 변경하지 않는다.
+- 실행 PC: 단일 운영 호스트 `PC`의 기존 운영 Runner pool(`zgmini-pc-control`). 관제는 메타데이터 읽기 전용이며 Writer/DB 쓰기 권한과 분리한다.
+- 입력: 해당 현행 등록 제어 저장소의 원래 Issue·전체 댓글. Public/Private 분기는 실제 고정 인증 계약을 적용하며 원본은 변경하지 않는다.
 - 출력: GitHub Actions Job Summary와 구조화된 표준출력 JSON. Issue·라벨·원장·운영 PC 파일·SQLite·D1은 변경하지 않는다.
 - 실제 중앙/개별 ChatGPT 담당자가 기존 GitHub 댓글로 인수·진행·결과를 보고하는 방식을 유지한다.
 - 다른 일반챗 자동 깨우기, OpenAI API, Copilot, 자동 소스 수정, Windows 예약 작업을 구성하지 않는다. GitHub Actions 읽기 전용 15분 예약 감시만 별도로 허용한다.
@@ -47,7 +47,7 @@
 ## 실제 실행과 갱신
 - `.github/workflows/agent-handoff-queue-board.yml`은 후보 선별 완료 및 기존 인수/결과 처리 Workflow 성공 종료를 관찰하며 최신 `main`에서 읽기 전용으로 실행한다. Intake Workflow 성공은 다른 인계 사건일 수도 있으므로 무해한 추가 조회만 발생할 수 있다.
 - GitHub Actions에서 `ZGMINI Handoff Queue Control Board`를 수동 실행해도 동일한 최신 스냅샷을 얻는다.
-- 사용자의 공통 대기열 PC 유휴 자원 활용 승인을 반영해 GitHub Actions `schedule` 15분 간격(UTC 매시 07·22·37·52분)을 추가한다. 기존 self-hosted Windows 격리 Runner가 동일한 읽기 전용 Job을 수행하며 별도 PC 상주 폴링·Windows 작업 스케줄러·ChatGPT 예약은 추가하지 않는다.
+- 기존 `agent-handoff-queue-board.yml`의 15분 schedule(현행 Main UTC 매시 08·23·38·53분)과 운영 Runner pool을 재사용한다. 신규 예약·별도 PC 상주 폴링·Windows 작업 스케줄러·ChatGPT 예약을 추가하지 않는다. 실제 schedule 상태와 관측 시각은 Run에서 확인하고 11/23 종료된 예약 장애 조사를 재개하지 않는다.
 - GitHub 예약 실행은 시작 시각이 지연되거나 드물게 누락될 수 있다. 최근 실행 증거 없이는 24/7 감시 정상이나 특정 시간 이내 경보 도달을 보장하지 않는다.
 - 기존 `ZGMINI_AGENT_HANDOFF_ENABLED=true` 승인 조건을 유지한다. 기존 비활성 상태를 이 배포에서 임의로 변경하지 않는다.
 - 대상은 원본 Issue 100건 이하, 댓글 400개 이하 및 전부 재조회. 초과·누락·변경 경합은 요약을 성공한 척하지 않고 안전 중단한다.
@@ -55,7 +55,7 @@
 - 이 판정기는 운영 PC의 실제 장애 해결·GitHub 결과 댓글 반환 기능과 독립적이다.
 
 ## 완료 증거
-- 소스 PR: 독립 `agent-handoff-ci` Runner CI에서 `tests/agent-handoff*.test.mjs` 및 공유 자원 계약을 검증.
+- 소스 PR: 기존 관련 source CI에서 `tests/agent-handoff*.test.mjs` 및 공유 자원 계약을 검증.
 - 실제 동작: 자연 접수/진행 이벤트 또는 예약 트리거 뒤 `ZGMINI Handoff Queue Control Board` 워크플로의 `authenticated-readonly-board` 성공 및 Job Summary의 정확한 현재 Issue 수·상태·우선순위 검토. GitHub 예약은 최초 실행을 관측하기 전에는 `미실증`으로 분리한다.
 - 신규 장애, 운영 PC 작업, 기존 요청 재실행을 검증을 위해 인위적으로 생성하지 않는다.
 - 기존 인수 댓글 실증: `#1509`, Run `43866177031`, 댓글 `6916318558` → 봇 `6916343819`. 기존 결과 반환 실증: `#1068` → `#1063`. 이 두 완료점은 재실행하지 않는다.

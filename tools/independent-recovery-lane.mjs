@@ -110,6 +110,109 @@ export function parseRecoveryLaneUpdate(issue){
   !/^[a-f0-9]{64}$/.test(r.manifestSha256??''))return null;
  return {...r,issueNumber:issue.number,bodyDigest:sha(issue.body)};
 }
+
+// Preparation is a fixed read-only observation, never a remote B installer.
+// Reuse the existing Owner CLI inside the authenticated Watchdog session.
+export function parseWriterPreparationIssue(issue){
+ if(issue?.title!=='pc-writer-prepare-readonly'||issue.state!=='open'||issue.pull_request||
+  issue.user?.id!==327938088||issue.user?.login!=='ansqhd5774-Choi'||!Number.isSafeInteger(issue.number)||
+  !issue.labels?.some(x=>x.name==='pc-maintenance')||typeof issue.body!=='string'||Buffer.byteLength(issue.body)>2048)return null;
+ let r;try{r=JSON.parse(issue.body);}catch{return null;}
+ if(!exact(r,['schema','operation','requestId','controlRepository','preimageIssueNumber'])||
+  r.schema!=='ZGMINI_WRITER_PREPARATION_REQUEST_V1'||r.operation!=='writer-prepare-readonly'||
+  r.controlRepository!==repository||!id.test(r.requestId??'')||
+  !Number.isSafeInteger(r.preimageIssueNumber)||r.preimageIssueNumber<1||r.preimageIssueNumber>999999999)return null;
+ return {...r,issueNumber:issue.number,bodyDigest:sha(issue.body)};
+}
+export function projectWriterPreparation(value,r){
+ const keys=['schema','status','issueNumber','requestId','controlSha','fileCount','effectSha256','manifestSha256','operationalWrites','executionAuthorized'];
+ need(exact(value,keys)&&value.schema==='ZGMINI_SINGLE_PC_WRITER_PREPARATION_RESULT_V1'&&
+  value.status==='PREPARED_NOT_AUTHORIZED'&&value.issueNumber===r.preimageIssueNumber&&
+  /^[a-z0-9][a-z0-9-]{7,79}$/.test(value.requestId??'')&&/^[a-f0-9]{40}$/.test(value.controlSha??'')&&
+  Number.isSafeInteger(value.fileCount)&&value.fileCount>0&&value.fileCount<=100&&
+  /^[a-f0-9]{64}$/.test(value.effectSha256??'')&&/^[a-f0-9]{64}$/.test(value.manifestSha256??'')&&
+  value.operationalWrites===0&&value.executionAuthorized===false,'WRITER_PREPARATION_OUTPUT_UNVERIFIED');
+ return Object.fromEntries(keys.map(k=>[k,value[k]]));
+}
+export async function processWriterPreparationIssue(issue,p){
+ const r=parseWriterPreparationIssue(issue);if(!r)return {status:'IGNORED'};
+ let record=await p.load(r);
+ if(record){
+  need(record.bodyDigest===r.bodyDigest&&record.issueNumber===r.issueNumber,'WRITER_PREPARATION_REQUEST_CHANGED');
+  // A process interruption is reported, never silently re-executed.
+  if(record.status==='RUNNING'){record={...record,status:'UNKNOWN',code:'WRITER_PREPARATION_INTERRUPTED'};await p.save(r,record);}
+  try{await p.publish(r,record);}catch{}
+  return {...record,reused:true};
+ }
+ record={schema:'ZGMINI_INDEPENDENT_WRITER_PREPARATION_RECEIPT_V1',requestId:r.requestId,
+  issueNumber:r.issueNumber,preimageIssueNumber:r.preimageIssueNumber,bodyDigest:r.bodyDigest,
+  status:'RUNNING',code:'WRITER_PREPARATION_CLAIMED',operationalWrites:0,executionAuthorized:false};
+ await p.save(r,record,true);
+ try{
+  const result=projectWriterPreparation(await p.prepare(r),r);
+  record={...record,status:'PASS',code:'PREPARED_NOT_AUTHORIZED',result,at:new Date().toISOString()};
+ }catch(e){record={...record,status:e?.code==='WRITER_PREPARATION_EXECUTION_TIMEOUT'?'UNKNOWN':'BLOCKED',
+  code:safe(e),at:new Date().toISOString()};}
+ await p.save(r,record);
+ try{await p.publish(r,record);}catch{} // Retry delivery only; no observation replay.
+ return record;
+}
+async function prepareWriter(r){
+ const directory=fs.mkdtempSync(path.join(os.tmpdir(),'zgmini-writer-prepare-'));
+ const checkout=path.join(directory,'control'),candidate=path.join(directory,'candidate');
+ const revision=await api('git/ref/heads/main'),head=revision.object?.sha;
+ need(/^[a-f0-9]{40}$/.test(head??''),'WRITER_PREPARATION_MAIN_UNVERIFIED');
+ // Immutable authenticated Main checkout; no installed Controller/Receiver update.
+ await run('git',['-c','core.autocrlf=false','clone','--quiet','--filter=blob:none','--no-checkout',
+  '--single-branch','--branch','main','https://github.com/'+repository+'.git',checkout],directory,120000);
+ await run('git',['-c','core.autocrlf=false','checkout','--detach',head],checkout);
+ need((await run('git',['rev-parse','HEAD'],checkout)).trim()===head&&
+  (await run('git',['status','--porcelain=v1','--untracked-files=all'],checkout)).trim()==='',
+  'WRITER_PREPARATION_CONTROL_DRIFT');
+ const a=await api('issues/'+r.preimageIssueNumber);
+ need(a?.user?.id===327938088&&a.user.login==='ansqhd5774-Choi'&&a.state==='closed'&&a.title==='pc-job'&&
+  !a.pull_request&&a.labels?.some(x=>x.name==='pc-job'),'WRITER_PREPARATION_A_IDENTITY_STOP');
+ const request=JSON.parse(a.body);
+ need(request.schema==='ZGMINI_PC_JOB_V1'&&request.operation==='writer-install-preimage-readonly'&&
+  /^approvals\/writer-preimage\/[a-z0-9][a-z0-9-]{3,79}\.json$/.test(request.preimageManifestPath??''),
+  'WRITER_PREPARATION_A_SCOPE_STOP');
+ const effectPath=request.preimageManifestPath.replace('/writer-preimage/','/writer-effects/');
+ const effect=JSON.parse(await run('git',['show','HEAD:'+effectPath],checkout));
+ need(effect.schema==='ZGMINI_WRITER_B_PREPARATION_EFFECT_V1'&&effect.status==='PREPARATION_ONLY'&&
+  effect.sourceRepository==='ansqhd5774-Choi/zgmini'&&effect.preimageIssueNumber===r.preimageIssueNumber&&
+  effect.preimageRequestId===request.requestId&&effect.preimageManifestPath===request.preimageManifestPath&&
+  effect.preimageManifestSha256===request.preimageManifestSha256&&/^[a-f0-9]{40}$/.test(effect.candidateSourceSha??''),
+  'WRITER_PREPARATION_EFFECT_STOP');
+ await run('git',['-c','core.autocrlf=false','clone','--quiet','--filter=blob:none','--no-checkout',
+  'https://github.com/ansqhd5774-Choi/zgmini.git',candidate],directory,120000);
+ await run('git',['-c','core.autocrlf=false','checkout','--detach',effect.candidateSourceSha],candidate);
+ need((await run('git',['rev-parse','HEAD'],candidate)).trim()===effect.candidateSourceSha,
+  'WRITER_PREPARATION_CANDIDATE_DRIFT');
+ need(parseWriterPreparationIssue(await api('issues/'+r.issueNumber))?.bodyDigest===r.bodyDigest,
+  'WRITER_PREPARATION_REQUEST_REVOKED');
+ // No --execute/--preflight substitution, inherited identity spoofing, or candidate code execution.
+ let output;
+ try{output=await run(node,[path.join(checkout,'writer-b/single-pc-owner-once.mjs'),'--prepare',String(r.preimageIssueNumber),candidate],checkout,120000);}
+ catch(e){
+  if(e.killed)throw Object.assign(Error(),{code:'WRITER_PREPARATION_EXECUTION_TIMEOUT'});
+  let stopped;try{stopped=JSON.parse(e.output?.trim());}catch{}
+  throw Object.assign(Error(),{code:/^WRITER_B_[A-Z0-9_]+$/.test(stopped?.code??'')?stopped.code:'WRITER_PREPARATION_EXECUTION_STOP'});
+ }
+ const result=projectWriterPreparation(JSON.parse(output.trim()),r);
+ need(result.controlSha===head&&result.requestId===request.requestId&&result.fileCount===effect.files.length,
+  'WRITER_PREPARATION_RESULT_BINDING_STOP');
+ return result;
+}
+async function publishWriterPreparation(r,record){
+ const marker='<!-- independent-writer-preparation:'+r.requestId+':'+record.status+' -->';
+ const comments=JSON.parse(await run(gh,['api','--paginate','--slurp','repos/'+repository+'/issues/'+r.issueNumber+'/comments?per_page=100'])).flat();
+ if(comments.some(c=>c.user?.id===327938088&&c.body?.startsWith(marker)))return;
+ const projection={requestId:r.requestId,preimageIssueNumber:r.preimageIssueNumber,status:record.status,code:record.code,
+  executionRoute:'INDEPENDENT_WATCHDOG',operationalWrites:0,executionAuthorized:false,
+  ...(record.result?{result:projectWriterPreparation(record.result,r)}:{})};
+ await run(gh,['api','repos/'+repository+'/issues/'+r.issueNumber+'/comments','--method','POST','-f',
+  'body='+marker+'\nWriter preparation (read-only)\n```json\n'+JSON.stringify(projection,null,2)+'\n```']);
+}
 export function validateRecoveryLaneSpec(raw,r){
  need(Buffer.isBuffer(raw)&&sha(raw)===r.approvalManifestSha256,'RECOVERY_LANE_SPEC_HASH_MISMATCH');
  const a=JSON.parse(raw);
@@ -226,6 +329,14 @@ async function publishRecovery(r,record,preflight=false){
  await run(gh,['api','repos/'+repository+'/issues/'+r.issueNumber+'/comments','--method','POST','-f','body='+marker+'\nIndependent recovery executor\n```json\n'+JSON.stringify(publicResult,null,2)+'\n```']);
 }
 
+// The worker deliberately exits when its installed bytes change. An updater
+// must survive that exit and the subsequent cooperative Watchdog rotation.
+export function startRecoveryInstaller(directory,source,start=spawn){
+ const child=start(node,[path.join(directory,'tools/install-recovery-lane.mjs'),source],
+  {cwd:directory,windowsHide:true,detached:true,stdio:'ignore'});
+ child.on('error',()=>{});child.unref();return child;
+}
+
 // Fixed self-update entry. It stages authenticated Main source and invokes only
 // the pinned bootstrap installer, without using the Controller/Receiver handoff.
 // A Guardian restart reconciles its durable install result; it never invokes B twice.
@@ -307,7 +418,11 @@ async function processLaneUpdate(issue){
  need(parseRecoveryLaneUpdate(await api('issues/'+r.issueNumber))?.bodyDigest===r.bodyDigest,'RECOVERY_LANE_REQUEST_REVOKED');
  write(file,record,true);
  try{
-  await run(node,[path.join(directory,'tools/install-recovery-lane.mjs'),r.sourceSha],directory,240000);
+  startRecoveryInstaller(directory,r.sourceSha);
+  for(let attempt=0;attempt<120;attempt++){
+   if(await completed())break;
+   await new Promise(resolve=>setTimeout(resolve,2000));
+  }
   need(await completed(),'RECOVERY_LANE_UPDATE_OUTCOME_UNKNOWN');
   record={...record,status:'PASS',code:'RECOVERY_LANE_UPDATE_ARCHIVE_VERIFIED'};
  }catch(e){record={...record,status:'UNKNOWN',code:safe(e)};}
@@ -396,6 +511,14 @@ export async function pollIndependentRecoveryLane(){
    try{await publishRecovery(r,admission,true);}catch{/* Diagnostic stays local; no effect claim. */}
    results.push(admission);
   }
+ }
+ // Recovery requests retain priority. Writer observation never imports B effect code into the worker.
+ for(const issue of pages.flat().filter(i=>parseWriterPreparationIssue(i))){
+  const r=parseWriterPreparationIssue(issue),file=path.join(home,'requests','writer-prepare-'+sha(r.requestId)+'.json');
+  try{results.push(await processWriterPreparationIssue(issue,{
+   load:()=>fs.existsSync(file)?json(file):null,save:(_r,v,exclusive)=>write(file,v,exclusive),
+   prepare:prepareWriter,publish:publishWriterPreparation
+  }));}catch(e){results.push({issueNumber:issue.number,status:'BLOCKED',code:safe(e)});}
  }
  return {schema:'ZGMINI_INDEPENDENT_RECOVERY_LANE_STATUS_V1',at:new Date().toISOString(),status:'LISTENING',results:results.map(r=>({issueNumber:r.issueNumber,status:r.status,code:r.code}))};
 }

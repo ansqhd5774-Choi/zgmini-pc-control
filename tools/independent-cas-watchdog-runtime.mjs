@@ -275,7 +275,7 @@ export function independentExecutionRoute(issue){
  if(issue?.title==='pc-independent-job')return 'A';
  if(['pc-maintenance-handoff','pc-independent-installed-recovery','pc-controller-installed-recovery','pc-controller-s6-once'].includes(issue?.title))return 'C';
  if(['pc-controller-update','pc-r6-host-register','pc-theme-nine-r54-sixfile-install',
-  'pc-source-bundle-register','pc-controller-installed-recovery','pc-controller-s6-once'].includes(issue?.title))return 'B';
+  'pc-source-bundle-register','pc-controller-installed-recovery','pc-controller-s6-once','pc-writer-source-install'].includes(issue?.title))return 'B';
  return null;
 }
 export const independentRuntimeManifestPinSchema='ZGMINI_INDEPENDENT_RUNTIME_MANIFEST_PINS_V1';
@@ -399,8 +399,18 @@ export async function pollIndependentController({installed,run=execFileSync,plat
    return {status:'BLOCKED',code:'GITHUB_ISSUE_INVENTORY_INCOMPLETE'};
   const receipts=getReceiptDirectory?getReceiptDirectory():trustedReceiptDirectory(installed.independentCasPolicy,{run});
   const isolatedIssues=[];
+  let pendingMaintenance=null;
+  const transitionActive=()=>fs.existsSync(path.join(home,'PAUSE'))||
+   fs.existsSync(path.join(control,'DRAIN'))||
+   fs.existsSync(path.join(maintenance,'leases/controller-install'));
   const isolate=(status,code,issueNumber)=>isolatedIssues.push({status,code,issueNumber});
-  const withIsolated=result=>isolatedIssues.length?{...result,isolatedIssues}:result;
+  const withIsolated=result=>{
+   const scoped=[...isolatedIssues];
+   if(pendingMaintenance&&result.issueNumber!==pendingMaintenance.issueNumber)
+    scoped.push({status:pendingMaintenance.status,code:pendingMaintenance.code,
+     issueNumber:pendingMaintenance.issueNumber});
+   return scoped.length?{...result,isolatedIssues:scoped}:result;
+  };
   for(const summary of pages.flat().sort((a,b)=>a.number-b.number)){
    if(summary.pull_request||!Number.isSafeInteger(summary.number))continue;
    const issue=ghJson(['repos/'+REPO+'/issues/'+summary.number],run);
@@ -409,10 +419,14 @@ export async function pollIndependentController({installed,run=execFileSync,plat
     ||!issue.labels?.some(x=>x.name==='pc-independent'))continue;
    const grade=independentExecutionRoute(issue);
    if(!grade)continue;
+   // A known pending B Receiver observation must not monopolize independent
+   // A intake. Do not start a second B/C route, or consume an A during an
+   // existing Controller transition. The real A guard below still rechecks.
+   if(pendingMaintenance&&(grade!=='A'||transitionActive()))continue;
    if(['pc-maintenance-handoff','pc-independent-installed-recovery'].includes(issue?.title))continue; // Existing Watchdog system intake owns its journal.
    const file=path.join(receipts,'independent-job-'+issue.number+'.json');
    const bodyDigest=createHash('sha256').update(issue.body??'').digest('hex');
-   let resume=false;
+   let resume=false,priorReceipt=null;
    // Only known per-file defects are isolated; shared I/O and claim/write errors
    // still reach the outer fail-closed handler. Never repair or replay an old receipt.
    let st;
@@ -434,6 +448,7 @@ export async function pollIndependentController({installed,run=execFileSync,plat
      isolate('BLOCKED','REQUEST_CHANGED_AFTER_CLAIM',issue.number);continue;
     }
     resume=old.status==='QUEUED'&&old.resumeAllowed===true;
+    priorReceipt=old;
     if(!resume&&(!old.reportPublished||(!old.diagnosticPublished&&PUBLIC_RESULT_CODES.has(old.code))||(PUBLIC_OPERATING_AUDIT_CODES.has(old.code)&&old.publishedAuditCode!==old.code))&&publishIndependentJobReceipt(old,run)){
      const tmp=file+'.publish.tmp';fs.writeFileSync(tmp,JSON.stringify({...old,reportPublished:true,diagnosticPublished:true,...(PUBLIC_OPERATING_AUDIT_CODES.has(old.code)?{publishedAuditCode:old.code}:{})})+'\n',{flag:'wx',mode:0o600});fs.renameSync(tmp,file);
     }
@@ -449,8 +464,7 @@ export async function pollIndependentController({installed,run=execFileSync,plat
    let result;
    try{result=await executeIndependentJob(issue,{
     executeA:executeAPort??(async issue=>{
-     if(fs.existsSync(path.join(home,'PAUSE'))||fs.existsSync(path.join(control,'DRAIN'))
-      ||fs.existsSync(path.join(maintenance,'leases/controller-install')))
+     if(transitionActive())
       return {status:'BLOCKED',code:'CONTROLLER_TRANSITION_ACTIVE'};
      const preflight=verifyIndependentPreflight(()=>{
       const pin=verifyIndependentRuntimeManifest({installed,kind:'controller',root:control});
@@ -504,14 +518,32 @@ export async function pollIndependentController({installed,run=execFileSync,plat
     at:new Date().toISOString(),executionRoute:'INDEPENDENT_WATCHDOG',
     ...(result.actualExecutionSha?{actualExecutionSha:result.actualExecutionSha}:{}),
     resumeAllowed:result.status==='QUEUED'&&['MAINTENANCE_INSTALL_IN_PROGRESS','ALL_EXECUTION_SLOTS_BUSY','INDEPENDENT_MAINTENANCE_PENDING'].includes(result.code)};
+   // An unchanged, already delivered Receiver-wait receipt needs no repeated
+   // remote comment lookup. Never reuse delivery proof for a changed outcome.
+   const receiverPending=grade==='B'&&terminal.status==='QUEUED'&&
+    terminal.code==='INDEPENDENT_MAINTENANCE_PENDING'&&terminal.resumeAllowed===true;
+   const sameDeliveredWait=receiverPending&&resume&&priorReceipt?.status==='QUEUED'&&
+    priorReceipt.code===terminal.code&&priorReceipt.reportPublished===true&&
+    priorReceipt.diagnosticPublished===true;
+   if(sameDeliveredWait){terminal.reportPublished=true;terminal.diagnosticPublished=true;}
    const tmp=file+'.tmp';fs.writeFileSync(tmp,JSON.stringify(terminal)+'\n',{flag:'wx',mode:0o600});fs.renameSync(tmp,file);
    // Retry delivery from the durable terminal receipt, never the effect.
-   if(publishIndependentJobReceipt(terminal,run)){
+   if(!sameDeliveredWait&&publishIndependentJobReceipt(terminal,run)){
     const published={...terminal,reportPublished:true,diagnosticPublished:true,...(PUBLIC_OPERATING_AUDIT_CODES.has(terminal.code)?{publishedAuditCode:terminal.code}:{})},tmp=file+'.published.tmp';
     fs.writeFileSync(tmp,JSON.stringify(published)+'\n',{flag:'wx',mode:0o600});fs.renameSync(tmp,file);
    }
+   // This exact B outcome observes an unfinished Receiver ledger; it has
+   // not started a second maintenance effect. Keep the durable QUEUED receipt
+   // and its normal resume path, but allow one later independent A effect.
+   // All other results, including uncertain effects/receipt failures, stop
+   // the poll as before. No parallel mutation or new scheduler is introduced.
+   if(receiverPending&&!transitionActive()){
+    pendingMaintenance=terminal;
+    continue;
+   }
    return withIsolated({...terminal});
   }
+  if(pendingMaintenance)return withIsolated({...pendingMaintenance});
   return isolatedIssues.length?withIsolated(isolatedIssues[0]):{status:'IDLE',code:'NO_NEW_INDEPENDENT_REQUEST'};
  }catch{return {status:'UNKNOWN',code:'INDEPENDENT_CONTROLLER_POLL_FAILED'};}
 }

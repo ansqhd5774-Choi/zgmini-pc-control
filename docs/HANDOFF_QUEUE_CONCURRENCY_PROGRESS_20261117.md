@@ -1,4 +1,6 @@
-# 공통 대기열 취소 개선 진행 기록 (2026-11-17)
+# 공통 대기열 취소 개선 진행 기록 (2026-11-17) (시점 기록)
+
+> **현행 재실행 지시 아님 (2026-12-03 정리):** 11/23 예약 장애 조사 종료와 12/01 단일 PC 전환을 적용한다. 과거 취소/격리 Runner/예약 분석 성공·미확인을 현재 재실행 지시 또는 새로운 예약 실험으로 복원하지 않는다. 기존 정상 관제의 현행 등록 조건만 유지한다. 아래의 당시 SHA·진행률·대기/승인·실행계획은 그 시점의 증거로 보존한다. [개정 전 원문](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/bb8cfd4ec066b87f0016b4630400e8d84037da68/docs/HANDOFF_QUEUE_CONCURRENCY_PROGRESS_20261117.md).
 
 - 저장소: ansqhd5774-Choi/zgmini-pc-control
 - 브랜치: codex/handoff-queue-job-concurrency-20261117

@@ -1,4 +1,6 @@
-# ZGMINI 프로세스 총괄 — 공통 Writer 인계 진행 기록 (2026-11-17)
+# ZGMINI 프로세스 총괄 — 공통 Writer 인계 진행 기록 (2026-11-17) (시점 기록)
+
+> **현행 재실행 지시 아님 (2026-12-03 정리):** 당시 공통 Writer 지원 원장이다. 현재 [Writer B 실행 경로](operations/writer-b-execution-routes.md)와 [단일 PC 전환](operations/single-operating-pc.md), 각 원담당 실제 완료점을 사용한다. 구 승인·원장 수치·별도 격리 PC를 현재 요청/설치 조건으로 복원하지 않으며 일반 Writer B 독립 라우터 미구현을 구현 완료로 바꾸지 않는다. 아래의 당시 SHA·진행률·대기/승인·실행계획은 그 시점의 증거로 보존한다. [개정 전 원문](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/bb8cfd4ec066b87f0016b4630400e8d84037da68/docs/PROCESS_COORD_COMMON_WRITER_PROGRESS_20261117.md).
 
 - **개발 기준:** `zgmini-pc-control` 최신 `main` (작업 시작 SHA `8340b1d51182b05d18c4362db4c3cddcdcac5aa7`).
 - **작업 브랜치:** `codex/coord-writer-preimage-gate-20261117`.
