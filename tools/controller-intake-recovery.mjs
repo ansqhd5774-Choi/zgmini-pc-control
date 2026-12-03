@@ -5,7 +5,8 @@ import {createHash,randomUUID} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {collectAutomationStatus} from './automation-status.mjs';
-import {protectedSnapshot,verifyRecoveryOperator,closeLatestPause,loadApprovedPackage} from './update.mjs';
+import {protectedSnapshot,verifyRecoveryOperator,closeLatestPause,loadApprovedPackage,reconcileMaintenanceBacklog} from './update.mjs';
+import {acquireInstallLock,releaseInstallClaim} from '../r17-writer-b/r17-b-claim.mjs';
 import {readFixedReadonlyBytes} from '../controller/fixed-readonly-bytes.mjs';
 
 export const REQUEST='pc-update-95a0c24a-e0eb-4ad5-a250-559750f8450b';
@@ -398,8 +399,74 @@ export function collectEvidence(issueNumber=1501){
   protectedState:digest(JSON.stringify(protectedState))},ownerPid:owner.pid};
 }
 
+// Windows binding for the already reviewed pre-switch coordinator. Preserve
+// the rejected update ledger and archive the exact abandoned lease, never
+// fabricate its missing original baseline or install/replay the rejected target.
+export async function apply5667PreSwitchWindows({sourceSha,approval}={}){
+ need(process.platform==='win32'&&!process.env.GITHUB_ACTIONS&&!process.env.RUNNER_NAME&&sha40(sourceSha),'PRE_SWITCH_OPERATOR_REQUIRED');
+ verifyRecoveryOperator();
+ const viewer=JSON.parse(execFileSync('C:/Program Files/GitHub CLI/gh.exe',['api','user'],{windowsHide:true,encoding:'utf8',timeout:30000})),repositoryIdentity=gh('');
+ need(viewer.id===327938088&&viewer.login==='ansqhd5774-Choi'&&repositoryIdentity.id===1442936296&&repositoryIdentity.full_name===repository&&repositoryIdentity.owner?.id===viewer.id,'PRE_SWITCH_GITHUB_IDENTITY_UNVERIFIED');
+ const first=plan5667PreSwitchIntakeRecovery(observe5667PreSwitchWindows());
+ const recoveryId=REQUEST5667+'-preswitch-intake',claim=path.join(root,'leases/controller-recovery');
+ const out=path.join(root,'recovery'),record=path.join(out,recoveryId+'.json'),archive=path.join(out,recoveryId+'.lease');
+ const backlogFile=path.join(root,'backlog',REQUEST5667+'.json'),lease=path.join(root,'leases/controller-install');
+ const bytes={ledger:fs.readFileSync(path.join(root,'ledger',REQUEST5667+'.json')),owner:fs.readFileSync(path.join(lease,'owner.json')),marker:fs.readFileSync(path.join(lease,'RECOVERY_REQUIRED.json')),host:fs.readFileSync(path.join(control,'host.json')),backlog:fs.readFileSync(backlogFile)};
+ const protectionBefore=digest(JSON.stringify(protectedSnapshot())),recoveryNonce=randomUUID();let writer=null;
+ const assertUnchanged=()=>{
+  need(fs.readFileSync(path.join(root,'ledger',REQUEST5667+'.json')).equals(bytes.ledger)&&fs.readFileSync(path.join(control,'host.json')).equals(bytes.host)&&digest(JSON.stringify(protectedSnapshot()))===protectionBefore,'PRE_SWITCH_FINAL_PROTECTION_DRIFT');
+  const st=collectAutomationStatus([]);need(st.localControllerState==='HEALTHY'&&st.runnerRegistryState==='ALL_SIX_ONLINE'&&st.maintenanceState==='HEALTHY'&&st.actualControllerSha===first.actualControllerSha&&st.workflowState==='active','PRE_SWITCH_FINAL_RUNTIME_DRIFT');
+ };
+ const writeAtomic=(file,value)=>{const tmp=file+'.'+recoveryNonce+'.tmp';put(tmp,value);fs.renameSync(tmp,file);};
+ const workflow=()=>gh('actions/workflows/pc-job.yml').state;
+ const ports={
+  observe:context=>observe5667PreSwitchWindows(context),
+  authorize:()=>{need(approval?.sourceSha===sourceSha,'PRE_SWITCH_SOURCE_APPROVAL_MISMATCH');return approval;},
+  acquire:()=>{
+   fs.mkdirSync(out,{recursive:true});need(!fs.existsSync(record)&&!fs.existsSync(archive),'PRE_SWITCH_RECOVERY_ALREADY_CLAIMED');
+   fs.mkdirSync(claim);put(path.join(claim,'owner.json'),{pid:process.pid,nonce:recoveryNonce,requestId:REQUEST5667});
+   try{writer=acquireInstallLock({journalRoot:out,requestId:recoveryId,sharedLock:path.join(writerRoot5667,'writer-source-install.lock')});}
+   catch(error){need(read(path.join(claim,'owner.json')).nonce===recoveryNonce,'PRE_SWITCH_CLAIM_CHANGED');fs.unlinkSync(path.join(claim,'owner.json'));fs.rmdirSync(claim);throw error;}
+  },
+  persistPrepared:p=>{put(record,{...p,sourceSha,status:'PREPARED',at:new Date().toISOString()});fs.writeFileSync(record+'.original-backlog.json',bytes.backlog,{flag:'wx',mode:0o600});},
+  resumeIntake:()=>{
+   need(workflow()==='disabled_manually'&&fs.readFileSync(backlogFile).equals(bytes.backlog),'PRE_SWITCH_INTAKE_CHANGED');
+   execFileSync('C:/Program Files/GitHub CLI/gh.exe',['api','--method','PUT','repos/'+repository+'/actions/workflows/pc-job.yml/enable'],{windowsHide:true,timeout:30000,stdio:'ignore'});
+  },
+  verifyResumed:async()=>{for(let i=0;i<10;i++){if(workflow()==='active'){writeAtomic(backlogFile,closeLatestPause(JSON.parse(bytes.backlog),new Date().toISOString()));return true;}await new Promise(resolve=>setTimeout(resolve,1000));}return false;},
+  reconcileBacklog:()=>reconcileMaintenanceBacklog({backlogFile,requestId:REQUEST5667}),
+  verifyFinal:()=>{assertUnchanged();const b=read(backlogFile);need(b.requestId===REQUEST5667&&b.resumedAt&&b.windows.every(w=>w.resumedAt)&&!Object.values(b.replays).some(r=>r.status==='POSTING'),'PRE_SWITCH_BACKLOG_OUTCOME_UNVERIFIED');return true;},
+  archiveLease:()=>{
+   assertUnchanged();need(fs.readFileSync(path.join(lease,'owner.json')).equals(bytes.owner)&&fs.readFileSync(path.join(lease,'RECOVERY_REQUIRED.json')).equals(bytes.marker)&&alive(JSON.parse(bytes.owner).pid)===false,'PRE_SWITCH_ARCHIVE_OWNER_DRIFT');
+   need(JSON.stringify(fs.readdirSync(lease).sort())==='["RECOVERY_REQUIRED.json","owner.json"]','PRE_SWITCH_LEASE_CONTENTS_DRIFT');
+   fs.renameSync(lease,archive);
+   need(fs.readFileSync(path.join(archive,'owner.json')).equals(bytes.owner)&&fs.readFileSync(path.join(archive,'RECOVERY_REQUIRED.json')).equals(bytes.marker),'PRE_SWITCH_ARCHIVE_READBACK_FAILED');
+   return {leaseArchived:true,originalLedgerPreserved:true,ownerMarkerBytesVerified:true};
+  },
+  persistComplete:r=>put(record+'.complete.json',{...r,sourceSha,at:new Date().toISOString()}),
+  release:({retain})=>{
+   if(writer)releaseInstallClaim({fd:writer.fd,sharedLock:path.join(writerRoot5667,'writer-source-install.lock'),requestId:recoveryId,retain});
+   if(!retain){need(read(path.join(claim,'owner.json')).nonce===recoveryNonce,'PRE_SWITCH_CLAIM_CHANGED');fs.unlinkSync(path.join(claim,'owner.json'));fs.rmdirSync(claim);}
+  }
+ };
+ return coordinate5667PreSwitchIntakeRecovery(ports);
+}
+
 export async function main(args=process.argv.slice(2)){
  need(process.platform==='win32'&&!process.env.GITHUB_ACTIONS&&!process.env.RUNNER_NAME,'INTAKE_OPERATOR_WINDOWS_REQUIRED');
+ if(args.length===3&&['inspect-pre-switch-5667','apply-pre-switch-5667'].includes(args[0])&&args[1]==='--source-sha'&&sha40(args[2])){
+  const sourceSha=args[2];
+  for(const rel of [...dependencies,'r17-writer-b/r17-b-claim.mjs']){
+   const pinned=execFileSync('git',['show',sourceSha+':'+rel],{cwd:repo,windowsHide:true});need(digest(pinned)===digest(fs.readFileSync(path.join(repo,rel))),'PRE_SWITCH_SOURCE_DRIFT');
+  }
+  const proposal=plan5667PreSwitchIntakeRecovery(observe5667PreSwitchWindows());
+  if(args[0]==='inspect-pre-switch-5667')return {...proposal,sourceSha};
+  const rel='approvals/maintenance-recoveries/'+REQUEST5667+'.preswitch-intake.json',raw=fs.readFileSync(path.join(repo,rel));
+  const committed=execFileSync('git',['show','HEAD:'+rel],{cwd:repo,windowsHide:true});need(raw.equals(committed),'PRE_SWITCH_APPROVAL_UNCOMMITTED');
+  const remote=gh('contents/'+rel+'?ref=main');need(remote.type==='file'&&remote.encoding==='base64'&&Buffer.from(remote.content,'base64').equals(raw),'PRE_SWITCH_MAIN_APPROVAL_DRIFT');
+  return apply5667PreSwitchWindows({sourceSha,approval:JSON.parse(raw)});
+ }
+
  const issueNumber=args.length===5&&args[3]==='--issue'&&args[4]==='1745'?1745:1501;
  need((args.length===3||issueNumber===1745)&&['inspect','apply'].includes(args[0])&&args[1]==='--source-sha'&&
   /^[a-f0-9]{40}$/.test(args[2]),'INTAKE_USAGE');
