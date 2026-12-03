@@ -8,6 +8,7 @@ import {verifyIndependentCasBundle,independentCasFiles} from './independent-cas-
 import {inspectInstalledBytes} from './independent-cas-installed-bytes.mjs';
 import {planIndependentRecovery} from './independent-cas-contract.mjs';
 import {recordIndependentIncident} from './independent-cas-receipt-store.mjs';
+import {readFixedReadonlyBytes} from './independent-writer/fixed-readonly-bytes.mjs';
 
 const REPO='ansqhd5774-Choi/zgmini-pc-control',REPO_ID=1442936296;
 const OWNER='ansqhd5774-Choi',OWNER_ID=327938088;
@@ -351,6 +352,12 @@ export function projectIndependentWriterSummary(value){
  source:/^[a-f0-9]{40}$/.test(value.writer?.source??'')?value.writer.source:null},
  w01:{status:w.status,missingFactors:missing,reasons:missing===null?null:Object.fromEntries(missing.map(id=>[id,reasons.has(w.reasons?.[id])?w.reasons[id]:null]))}};
 }
+export function readIndependentWriterSummary({fileSystem=fs}={}){
+ const root='E:/ZGmini/data';
+ const read=readFixedReadonlyBytes(path.join(root,'pc-writer/local-writer-last-run.json'),{fileSystem,verifiedRoot:root,minBytes:2,maxBytes:131072});
+ if(!read.ok)return null;
+ try{const w=JSON.parse(read.bytes.toString('utf8'));return projectIndependentWriterSummary({writer:{at:w.at,source:w.source},w01:w.inflation30});}catch{return null;}
+}
 export async function executeIndependentJob(issue,{executeA,executeB}={}){
  const grade=independentExecutionRoute(issue);
  if(!grade)return {status:'BLOCKED',code:'UNREGISTERED_OPERATION'};
@@ -513,7 +520,14 @@ export async function pollIndependentController({installed,run=execFileSync,plat
      const {executeJob}=engine;
      const owner=JSON.parse(fs.readFileSync(path.join(home,'receiver/owner.json')));
      const independentAuthority={pid:process.pid,nonce:owner.nonce};
-     return executeJob(request,{root:control,host,policy,seat,runId:'90'+issue.number,attempt:1,independentAuthority});
+     const output=await executeJob(request,{root:control,host,policy,seat,runId:'90'+issue.number,attempt:1,independentAuthority});
+     // Older installed observers omit W01. Read the same fixed checkpoint only
+     // after the authenticated registered read succeeds; never run the Writer.
+     if(request.operation==='writer-publication-evidence-readonly'&&output?.report?.status==='PASS'){
+      const summary=readIndependentWriterSummary();
+      if(summary)output.report.result={...output.report.result,...summary};
+     }
+     return output;
     }),
     executeB:executeBPort??(async issue=>{
      const maintenancePin=verifyIndependentRuntimeManifest({installed,kind:'maintenance',root:maintenance});
