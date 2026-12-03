@@ -67,7 +67,9 @@ function atomicFixture({raceOnce=false,ambiguousRef=false,advanceAfterRef=null,e
    // GitHub POST /git/commits accepts parent SHA strings, not GET response objects.
    assert.equal(body.parents.length,1);
    assert.match(body.parents[0],/^[a-f0-9]{40}$/);
-   assert.ok(commits.has(body.parents[0]));
+   // The fixture models an external head change at PATCH, not commit creation.
+   // Initial and external tips are not entries in the created-commit map.
+   assert.equal(body.parents[0],head);
    commits.set(sha,{parent:body.parents[0],tree:body.tree,map});
    return {status:201,data:{sha}};
   }
