@@ -1,0 +1,33 @@
+{
+  "schema": "ZGMINI_WRITER_PREIMAGE_SCOPE_APPROVAL_V1",
+  "status": "APPROVED_A_READONLY",
+  "scope": "PC_WRITER_APPROVED_SOURCE_PREIMAGE",
+  "sourceRoot": "projects/zgmini-earnings-history-pc-release",
+  "files": [
+    {
+      "path": "lib/etf-market-fear-greed-r2.mjs",
+      "change": "M"
+    },
+    {
+      "path": "scripts/pc-writer/etf-market-fear-greed-stored-r2.mjs",
+      "change": "M"
+    },
+    {
+      "path": "scripts/pc-writer/etf-market-fear-greed-cycle-r2.mjs",
+      "change": "M"
+    },
+    {
+      "path": "scripts/pc-writer/us-breadth-paid-r2-cycle.mjs",
+      "change": "M"
+    },
+    {
+      "path": "worker/nasdaq-fg-public-r1.mjs",
+      "change": "M"
+    },
+    {
+      "path": "scripts/pc-writer/local-cycle.mjs",
+      "change": "M"
+    }
+  ],
+  "allowOtherPaths": false
+}
