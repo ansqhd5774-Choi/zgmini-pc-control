@@ -95,7 +95,7 @@ export async function stageIndependentResearchSource(r,root,readJson){
  const entries=new Map(tree.tree.map(x=>[x.path,x]));const seen=new Set(),queue=[r.entry],files=[];let total=0;
  while(queue.length){
   const rel=queue.shift();if(seen.has(rel))continue;seen.add(rel);
-  const entry=entries.get(rel);researchNeed(entry?.type==='blob'&&entry.mode==='100644'&&researchRelative(rel)&&/\.(?:mjs|js|json)$/.test(rel),'RESEARCH_MODULE_UNVERIFIED');
+  const entry=entries.get(rel);researchNeed(entry?.type==='blob'&&['100644','100755'].includes(entry.mode)&&researchRelative(rel)&&/\.(?:mjs|js|json)$/.test(rel),'RESEARCH_MODULE_UNVERIFIED');
   researchNeed(seen.size<=128&&entry.size<=1048576,'RESEARCH_SOURCE_LIMIT');
   const blob=await readJson('git/blobs/'+entry.sha);
   researchNeed(blob?.sha===entry.sha&&blob.encoding==='base64'&&typeof blob.content==='string','RESEARCH_BLOB_INVALID');

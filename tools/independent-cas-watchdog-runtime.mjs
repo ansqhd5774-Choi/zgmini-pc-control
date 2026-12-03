@@ -666,7 +666,7 @@ export async function pollIndependentController({installed,run=execFileSync,plat
      if(transitionActive())
       return {status:'BLOCKED',code:'CONTROLLER_TRANSITION_ACTIVE'};
      if(issue.title==='pc-independent-research')return pollIndependentResearch(issue,{receipts,
-      readJson:async endpoint=>ghJson(['repos/ansqhd5774-Choi/zgmini/'+endpoint],run)});
+      readJson:async endpoint=>ghJson(['repos/ansqhd5774-Choi/zgmini/'+endpoint],(bin,args,options)=>run(bin,args,{...options,maxBuffer:8*1024*1024}))});
      const preflight=verifyIndependentPreflight(()=>{
       const pin=verifyIndependentRuntimeManifest({installed,kind:'controller',root:control});
       verifyInstalledExecutionFiles(control,pin.manifest.controllerFiles,['controller/engine.mjs','controller/common.mjs','controller/operations.mjs','controller/worker.mjs','config/operations.json']);
