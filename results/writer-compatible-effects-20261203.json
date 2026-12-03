@@ -63,7 +63,7 @@
     "scope": "UNREGISTERED_READ_ONLY_INSERT_KERNEL_PROBE",
     "status": "PASS",
     "sourceSha": "ad3bbf4a2ffb9f0eb20a1aa7bf42ca0019dc1abd",
-    "originalAReused": 5586,
+    "originalAReused": true,
     "fileCount": 2,
     "derivedConcreteAfterHashes": 2,
     "currentTaskAndImportsValidated": true,
@@ -71,7 +71,8 @@
     "businessEffectRegistered": false,
     "executionAuthorized": false,
     "operationalWrites": 0,
-    "writerInstalled": false
+    "writerInstalled": false,
+    "preimageIssueNumber": 5586
   },
   "fullReplacementReadonlyProbe": {
     "issueNumber": 5595,
