@@ -7,6 +7,23 @@ export {SOURCE_BUNDLE_OPERATION,SOURCE_BUNDLE_ISSUE_TITLE,
   validateSourceBundleIssueEnvelope,validateSourceBundleBApproval}
   from './source-bundle-register.mjs';
 
+// Fixed source closure for the independent Writer adapter. These are not
+// new installed maintenance files. The existing seven-file handoff stays
+// unchanged; the installed Receiver's source pin authenticates the entire
+// isolated executable closure before it is imported.
+export const independentWriterExecutionFiles=Object.freeze([
+ 'writer-b/independent-receiver-entry.mjs','writer-b/contract.mjs',
+ 'writer-b/single-pc-owner-once.mjs','writer-b/windows-adapter.mjs',
+ 'writer-b/preparation-task-evidence.mjs','controller/task-vbs-chain.mjs',
+ 'writer-b/installer.mjs','writer-b/git-environment.mjs','writer-b/insert-only-patch.mjs',
+ 'writer-b/import-availability.mjs','writer-b/preflight.mjs','writer-b/git-stage.mjs',
+ 'writer-b/provenance.mjs','writer-b/unrelated-snapshot.mjs','writer-b/windows-guards.mjs',
+ 'writer-b/core-idle-window.mjs','controller/preimage-manifest-contract.mjs',
+ 'controller/fixed-readonly-bytes.mjs','controller/pc-source-readonly.mjs',
+ 'r17-writer-b/r17-b-xml.mjs','r17-writer-b/r17-b-claim.mjs',
+ 'r17-writer-b/r17-b-windows-probe.js',
+]);
+
 // Governance decision only; caller authentication and exact effect validation remain separate.
 export function ownerApprovalRequirement({workType,effects=[]}={}){
  const ordinary=['code','pull-request','issue','read','diagnostic','write','install','update'];
