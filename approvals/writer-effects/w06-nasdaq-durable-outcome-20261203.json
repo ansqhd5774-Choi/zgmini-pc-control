@@ -1,0 +1,20 @@
+{
+  "schema": "ZGMINI_WRITER_B_PREPARATION_EFFECT_V1",
+  "status": "PREPARATION_ONLY",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "sourceBranch": "main",
+  "candidateSourceSha": "b503d1bd0ea0d4cc4568cfd1a29632a2f13c3a25",
+  "preimageIssueNumber": 5558,
+  "preimageRequestId": "pc-w06-nasdaq-durable-outcome-preimage-20261203-01",
+  "preimageManifestPath": "approvals/writer-preimage/w06-nasdaq-durable-outcome-20261203.json",
+  "preimageManifestSha256": "0939c468ec1fbbfde76171ee59f48f86faaca4b8e3b0d6c8295752ae77663d29",
+  "preimageExecutionSha": "17208f2eaf8a5c4b623e47860ab4210325f266d9",
+  "files": [
+    {
+      "path": "scripts/pc-writer/us-breadth-paid-r2-cycle.mjs",
+      "change": "M",
+      "afterSha256": "5ec2c82efad609354a47b96e2f343404901e97297767ab32a62058b770c6129d"
+    }
+  ],
+  "protectedPaths": []
+}
