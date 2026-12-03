@@ -29,6 +29,7 @@ import {inspectSidecarBManifestPreimageReadonly,inspectSidecarBResourceFlagsRead
 import {maintenanceLockStatus} from './maintenance-lock.mjs';
 import {readMaintenanceRecoveryStatus,protectedSnapshot,backlogPauseWindows,loadApprovedPackage} from './update.mjs';
 import {readFixedReadonlyBytes} from '../controller/fixed-readonly-bytes.mjs';
+import {REQUEST5667,observe5667PreSwitchWindows,plan5667PreSwitchIntakeRecovery} from './controller-intake-recovery.mjs';
 import {trustedReceiptDirectory} from './independent-cas-watchdog-runtime.mjs';
 import {createHash} from 'node:crypto';
 import {R6_TARGET,R6_SOURCE_SHA256,R6_CONTROLLER_SHA,R6_CONTROLLER_FILES} from '../watchdog-b/standby-r6-contract.mjs';
@@ -1659,6 +1660,30 @@ export function inspect5667WriterOverlapReadonly({readBytes=readFixedReadonlyByt
 // Opt-in current recovery evidence, using the same seven fixed-root reads.
 // Original Owner package is independently authenticated. This projection
 // never grants recovery eligibility and never publishes raw file contents.
+
+// Current-state proof only. Existing inventory authentication is required;
+// no operational effects or raw per-file hashes cross this result boundary.
+export function project5667PreSwitchReadiness({observe=observe5667PreSwitchWindows,plan=plan5667PreSwitchIntakeRecovery}={}){
+ try{
+  const p=plan(observe());
+  const keys=['ledger','owner','marker','backlog','host','snapshot','historicalProtection','writerProof','currentProtection','originalApproval'];
+  if(p?.schema!=='ZGMINI_PC_PRE_SWITCH_INTAKE_PLAN_V1'||p.requestId!==REQUEST5667||
+   p.issueNumber!==5667||p.executionAuthorized!==false||p.originalBaselineMissing!==true||
+   p.originalBaselineReconstructed!==false||!keys.every(k=>/^[a-f0-9]{64}$/.test(p.cas?.[k]??''))||
+   Object.keys(p.cas).length!==keys.length)
+   return {status:'UNVERIFIED',code:'PRE_SWITCH_PLAN_PROJECTION_INVALID',executionAuthorized:false};
+  return {status:'OBSERVED',code:'PRE_SWITCH_CURRENT_STATE_PROOF_VERIFIED',
+   issueNumber:5667,writerIssues:[5635,5651,5654,5666],
+   currentControllerAndBackupVerified:true,writerChainVerified:true,
+   originalBaselineMissing:true,originalBaselineReconstructed:false,
+   proofCommitment:createHash('sha256').update(JSON.stringify(keys.map(k=>[k,p.cas[k]]))).digest('hex'),
+   executionAuthorized:false};
+ }catch(e){
+  const code=typeof e?.code==='string'&&/^PRE_SWITCH_[A-Z0-9_]{1,80}$/.test(e.code)?e.code:'PRE_SWITCH_EVIDENCE_UNVERIFIED';
+  return {status:'UNVERIFIED',code,executionAuthorized:false};
+ }
+}
+
 export function inspectGenericRecoveryCasReadonly(requestId,{
  readBytes=readFixedReadonlyBytes,loadPackage=loadApprovedPackage,
  ownerAliveProbe=recoveryCasOwnerAlive
@@ -4403,6 +4428,11 @@ export function collect(role,ctx,env=process.env){
   return compact3516ProcessResult(base,inspect3516MaintenanceStatusReadonly());
  if(ctx.genericRecoveryCasRequestId!==undefined){
   const evidence=inspectGenericRecoveryCasReadonly(ctx.genericRecoveryCasRequestId);
+  if(ctx.genericRecoveryCasRequestId===REQUEST5667&&evidence.status==='OBSERVED'){
+   const readiness=project5667PreSwitchReadiness();
+   return {...base,status:readiness.status==='OBSERVED'?'PASS':'PARTIAL',
+    code:readiness.code,genericRecoveryCas:{...evidence,currentStateProof:readiness}};
+  }
   return {...base,status:evidence.status==='OBSERVED'?'PASS':'PARTIAL',
    code:evidence.code,genericRecoveryCas:evidence};
  }
