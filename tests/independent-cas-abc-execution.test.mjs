@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import fs from 'node:fs';import os from 'node:os';import path from 'node:path';import {createHash} from 'node:crypto';
-import {independentControllerPolicy,independentControllerEnabled,independentExecutionRoute,executeIndependentJob,pollIndependentController,independentRuntimeManifestPinSchema,validIndependentRuntimeManifestPins,verifyIndependentRuntimeManifest} from '../tools/independent-cas-watchdog-runtime.mjs';
+import {independentControllerPolicy,independentControllerEnabled,independentExecutionRoute,executeIndependentJob,pollIndependentController,independentRuntimeManifestPinSchema,validIndependentRuntimeManifestPins,verifyIndependentRuntimeManifest,projectIndependentDiagnostic,projectCurrentDataAlerts} from '../tools/independent-cas-watchdog-runtime.mjs';
 import {independentCasFiles} from '../tools/independent-cas-bundle-verifier.mjs';
 const sha=x=>createHash('sha256').update(x).digest('hex');
 const owner={id:327938088,login:'ansqhd5774-Choi'};
@@ -363,4 +363,49 @@ test('Writer diagnostic projection rejects wrong operations and sanitizes persis
  }
  assert.equal(projectIndependentWriterSummary({...value,w01:{status:'SECRET'}}),null);
  assert.equal(projectIndependentWriterSummary({...value,w01:{status:'PARTIAL',missingFactors:['SECRET']}}).w01.missingFactors,null);
+});
+
+test('fixed independent diagnostic binds original engine result and excludes raw/private fields',t=>{
+ const f=fixture(t);
+ f.issue.number=5545;
+ const request={schema:'ZGMINI_PC_JOB_V1',requestId:'pc-original-diagnostic-1',operation:'provider-activity-runtime-readonly',sourceRepository:'ansqhd5774-Choi/zgmini',sourceBranch:'main',sourceSha:'a'.repeat(40)};
+ f.issue.body=JSON.stringify(request);
+ const receipt={grade:'A',issueNumber:5545,bodyDigest:sha(f.issue.body),status:'PASS',code:'PROVIDER_ACTIVITY_OBSERVED',actualExecutionSha:'b'.repeat(40)};
+ const report={schema:'ZGMINI_PC_RESULT_V1',requestId:request.requestId,operation:request.operation,requestedSourceSha:request.sourceSha,sourceRepository:request.sourceRepository,sourceBranch:'main',status:'PASS',code:receipt.code,actualExecutionSha:receipt.actualExecutionSha,jobId:'run-905545-1-seat-1',seat:1,operationalWrites:0,providerCalls:0,d1Writes:0,result:{hosts:[{host:'api.bls.gov',lastRunStatuses:{'503':2,SECRET_VALUE:7},raw:'SECRET_VALUE'},{host:'private.example.com',lastRunStatuses:{'200':1}}]}};
+ const dir=path.join(f.opts.controlRoot,'ledger');fs.mkdirSync(dir,{recursive:true});
+ const file=path.join(dir,request.requestId+'.json');
+ fs.writeFileSync(file,JSON.stringify({payloadSha:sha(JSON.stringify(request)),report}));
+ const result=projectIndependentDiagnostic(f.issue,receipt,f.opts.controlRoot);
+ assert.deepEqual(result.hosts,[{host:'api.bls.gov',lastAttemptAt:null,statuses:{'503':2}}]);
+ assert.equal(result.omittedHosts,1);
+ assert.doesNotMatch(JSON.stringify(result),/SECRET_VALUE|private.example.com/);
+ assert.equal(projectIndependentDiagnostic(f.issue,{...receipt,bodyDigest:'0'.repeat(64)},f.opts.controlRoot),null);
+ assert.equal(projectIndependentDiagnostic(f.issue,{...receipt,actualExecutionSha:'c'.repeat(40)},f.opts.controlRoot),null);
+ assert.equal(projectIndependentDiagnostic(f.issue,{...receipt,status:'RUNNING'},f.opts.controlRoot),null);
+});
+test('blocked report without execution SHA can be recovered from unique fixed workspace',t=>{
+ const f=fixture(t);f.issue.number=5546;
+ const request={schema:'ZGMINI_PC_JOB_V1',requestId:'pc-original-diagnostic-2',operation:'core-status',sourceRepository:'ansqhd5774-Choi/zgmini',sourceBranch:'main',sourceSha:'a'.repeat(40)};
+ f.issue.body=JSON.stringify(request);
+ const receipt={grade:'A',issueNumber:5546,bodyDigest:sha(f.issue.body),status:'BLOCKED',code:'CORE_CONFIG_PARSE_FAILED'};
+ const report={schema:'ZGMINI_PC_RESULT_V1',requestId:request.requestId,operation:request.operation,requestedSourceSha:request.sourceSha,sourceRepository:request.sourceRepository,sourceBranch:'main',status:'BLOCKED',code:receipt.code,jobId:'run-905546-1-seat-2',seat:2,operationalWrites:0,providerCalls:0,d1Writes:0,failureOperation:'CORE_STATE_READ'};
+ const dir=path.join(f.opts.controlRoot,'jobs',report.jobId);fs.mkdirSync(dir,{recursive:true});fs.writeFileSync(path.join(dir,'RESULT.json'),JSON.stringify(report));
+ assert.equal(projectIndependentDiagnostic(f.issue,receipt,f.opts.controlRoot).code,'CORE_CONFIG_PARSE_FAILED');
+ assert.equal(projectIndependentDiagnostic(f.issue,receipt,f.opts.controlRoot).failureOperation,'CORE_STATE_READ');
+ const other=path.join(f.opts.controlRoot,'jobs','run-905546-1-seat-3');fs.mkdirSync(other);fs.writeFileSync(path.join(other,'RESULT.json'),JSON.stringify({...report,seat:3,jobId:'run-905546-1-seat-3'}));
+ assert.equal(projectIndependentDiagnostic(f.issue,receipt,f.opts.controlRoot),null);
+});
+
+test('current alert projection distinguishes missing, active, recovered and unrelated records',t=>{
+ const f=fixture(t),root=path.join(f.opts.controlRoot,'data'),dir=path.join(root,'pc-writer');
+ assert.equal(projectCurrentDataAlerts(root).state,'UNVERIFIED');
+ fs.mkdirSync(dir,{recursive:true});
+ fs.writeFileSync(path.join(dir,'data-alert-state.json'),JSON.stringify({version:2,active:{consumption:{since:1000,lastSeen:2000,detail:'BLS 응답 503 · 2회 시도'},korea:{detail:'PRIVATE_TOKEN'}},pending:{'core-pce':{since:3000}},events:[{key:'publication',status:'RECOVERED',at:4000},{key:'other',status:'FAILED_BLOCKED',at:5000}]}));
+ const result=projectCurrentDataAlerts(root);
+ assert.equal(result.state,'OBSERVED');
+ assert.equal(result.alerts.find(x=>x.key==='consumption').diagnostic.httpStatus,503);
+ assert.equal(result.alerts.find(x=>x.key==='publication').status,'RECOVERED');
+ assert.equal(result.alerts.find(x=>x.key==='core-pce').status,'RECOVERY_PENDING');
+ assert.equal(result.alerts.find(x=>x.key==='market-data').status,'NOT_ACTIVE');
+ assert.doesNotMatch(JSON.stringify(result),/PRIVATE_TOKEN/);
 });

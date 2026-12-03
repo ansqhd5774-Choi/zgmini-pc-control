@@ -386,6 +386,145 @@ export function verifyIndependentPreflight(check){
  }
 }
 const PUBLIC_RESULT_CODES=new Set([...PUBLIC_OPERATING_AUDIT_CODES,...INDEPENDENT_PREFLIGHT_CODES,'CONTROLLER_TRANSITION_ACTIVE','REGISTERED_A_OPERATION_REQUIRED','A_READONLY_EFFECT_NOT_ALLOWED','ALL_EXECUTION_SLOTS_BUSY','RESOURCE_WAIT_MEMORY','LEASE_BUSY','PROTECTED_TASK_XML_QUERY_FAILED','PROTECTED_STATE_POSTCHECK_UNVERIFIED','MAINTENANCE_EXECUTION_ADAPTER_NOT_INSTALLED','INDEPENDENT_EXECUTION_OUTCOME_UNKNOWN','PREFLIGHT_NOT_COMPLETED','RESULT_UNVERIFIED','JOB_EXECUTION_TIMEOUT','WORKER_RESULT_MISSING','WORKER_TERMINATION_UNVERIFIED']);
+// Fixed public projection: no paths, raw messages, arbitrary hostnames or raw
+ // results. The original issue and independent receipt must already be bound.
+const DIAGNOSTIC_OPERATIONS=new Set(['core-status','provider-activity-runtime-readonly']);
+const DIAGNOSTIC_CODES=new Set(['CORE_READONLY_DIAGNOSIS','CORE_READONLY_TASK_OBSERVATION_UNVERIFIED','CORE_CONFIG_PARSE_FAILED','REQUEST_LEDGER_PARSE_FAILED','READONLY_RESULT_PROTECTION_UNVERIFIED','PROTECTED_STATE_DRIFT_OBSERVED','INTERNAL_EXECUTION_ERROR','PROVIDER_ACTIVITY_OBSERVED','PROVIDER_ACTIVITY_PARTIAL','PROVIDER_ACTIVITY_NO_OBSERVED_HOSTS',...PUBLIC_RESULT_CODES]);
+const DIAGNOSTIC_STAGES=new Set(['REQUEST_RECEIVED','ALLOWLISTED_WORKER_STARTED','ALLOWLISTED_OPERATION_COMPLETED','ALLOWLISTED_OPERATION','RESULT_FILE','OWN_WORKER_TIMEOUT','OWN_WORKER_TERMINATION','PROTECTED_STATE_OBSERVATION','PROTECTED_STATE_POSTCHECK','REQUEST_VALIDATION','REQUEST_LEDGER','REQUEST_LEASE','SEAT_LEASE','RESOURCE_LEASE','MEMORY_ADMISSION','CORE_STATE_READ','WORKER_START','CORE_STATUS_ENTERED','CORE_LOCK_READ','CORE_CHECKPOINT_CYCLE','CORE_CHECKPOINT_COLLECTION','CORE_CHECKPOINT_WRITER','CORE_CONFIG','CORE_TASK_HASHES','CORE_STATUS_DONE']);
+const DIAGNOSTIC_HOSTS=new Set(['api.stlouisfed.org','api.bls.gov','apps.bea.gov','api.bea.gov','api.census.gov','en.wikipedia.org','data.sec.gov','www.sec.gov','api.eia.gov','api.worldbank.org','stats.bis.org','www.bis.org','data.krx.co.kr','ecos.bok.or.kr','www.koreaexim.go.kr','api.odcloud.kr']);
+const DIAGNOSTIC_STATUSES=new Set(['PASS','FAIL','BLOCKED','STATE_UNKNOWN','COMPLETE','WAITING_PUBLICATION','VERIFIED','VERIFIED_WITH_GAPS','ERROR','FAILED','SOURCE_FAILED','CONFIGURATION_MISSING','RUNNING','PARTIAL']);
+const diagnosticTime=v=>typeof v==='string'&&/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(v)&&Number.isFinite(Date.parse(v))?v:null;
+const diagnosticCount=v=>Number.isSafeInteger(v)&&v>=0&&v<=1_000_000_000?v:null;
+const diagnosticCode=v=>DIAGNOSTIC_CODES.has(v)?v:null;
+const diagnosticStage=v=>DIAGNOSTIC_STAGES.has(v)?v:null;
+function diagnosticJson(root,segments,maxBytes){
+ try{
+  // Use the native canonical root for Windows aliases (including TEMP short names).
+  // Keep each descendant fixed and reject junctions, symlinks and hard links.
+  const absolute=path.resolve(root),rootStat=fs.lstatSync(absolute);
+  if(!rootStat.isDirectory()||rootStat.isSymbolicLink())return null;
+  const verifiedRoot=fs.realpathSync.native(absolute);
+  let dir=verifiedRoot;
+  for(const [index,part] of segments.entries()){
+   if(typeof part!=='string'||!/^[-a-zA-Z0-9_.]+$/.test(part)||part==='.'||part==='..')return null;
+   dir=path.join(dir,part);
+   const st=fs.lstatSync(dir);
+   if(st.isSymbolicLink()||path.relative(dir,fs.realpathSync.native(dir))!=='')return null;
+   if(index<segments.length-1&&!st.isDirectory())return null;
+  }
+  const before=fs.lstatSync(dir);
+  if(!before.isFile()||before.nlink!==1)return null;
+  const read=readFixedReadonlyBytes(dir,{verifiedRoot,minBytes:2,maxBytes});
+  if(!read.ok)return null;
+  const after=fs.lstatSync(dir);
+  if(!after.isFile()||after.isSymbolicLink()||after.nlink!==1||
+   after.size!==before.size||after.mtimeMs!==before.mtimeMs||
+   after.ino!==before.ino||after.dev!==before.dev)return null;
+  return JSON.parse(read.bytes.toString('utf8'));
+ }catch{return null;}
+}
+export function projectIndependentDiagnostic(issue,receipt,root){
+ try{
+  const request=JSON.parse(issue.body);
+  if(receipt.grade!=='A'||!DIAGNOSTIC_OPERATIONS.has(request.operation)||request.schema!=='ZGMINI_PC_JOB_V1'||
+   !/^pc-[a-z0-9-]{5,77}$/.test(request.requestId)||!Number.isSafeInteger(issue.number)||issue.number<1||
+   receipt.issueNumber!==issue.number||receipt.bodyDigest!==createHash('sha256').update(issue.body).digest('hex')||
+   !['PASS','FAIL','BLOCKED','STATE_UNKNOWN'].includes(receipt.status))return null;
+  const requestDigest=createHash('sha256').update(JSON.stringify(request)).digest('hex');
+  const matches=report=>report?.schema==='ZGMINI_PC_RESULT_V1'&&report.requestId===request.requestId&&
+   report.operation===request.operation&&report.requestedSourceSha===request.sourceSha&&
+   report.sourceRepository===request.sourceRepository&&report.sourceBranch===request.sourceBranch&&
+   report.status===receipt.status&&report.code===receipt.code&&
+   (!receipt.actualExecutionSha||report.actualExecutionSha===receipt.actualExecutionSha)&&
+   Number.isInteger(report.seat)&&report.seat>=1&&report.seat<=6&&
+   report.jobId==='run-90'+issue.number+'-1-seat-'+report.seat&&
+   report.operationalWrites===0&&report.providerCalls===0&&report.d1Writes===0;
+  const ledger=diagnosticJson(root,['ledger',request.requestId+'.json'],4*1024*1024);
+  let report=ledger?.payloadSha===requestDigest&&matches(ledger.report)?ledger.report:null;
+  if(!report){
+   // Some blocked Engine outcomes are finalized only in the fixed workspace.
+   // Never scan arbitrary paths, reuse a different run, or choose ambiguous evidence.
+   const candidates=[];
+   for(let seat=1;seat<=6;seat++){
+    const x=diagnosticJson(root,['jobs','run-90'+issue.number+'-1-seat-'+seat,'RESULT.json'],4*1024*1024);
+    if(matches(x))candidates.push(x);
+   }
+   if(candidates.length!==1)return null;
+   report=candidates[0];
+  }
+  const out={operation:request.operation,status:receipt.status,code:diagnosticCode(report.code),
+   firstFail:diagnosticStage(report.firstFail),failureOperation:diagnosticStage(report.failureOperation),
+   workerLastEnteredStage:diagnosticStage(report.workerLastEnteredStage),finishedAt:diagnosticTime(report.finishedAt)};
+  if(request.operation==='provider-activity-runtime-readonly'&&Array.isArray(report.result?.hosts)){
+   out.evidenceScope='FETCH_WRAPPER_HTTP_ONLY';
+   out.hosts=report.result.hosts.filter(x=>DIAGNOSTIC_HOSTS.has(x?.host)).slice(0,18).map(x=>({
+    host:x.host,lastAttemptAt:diagnosticTime(x.lastAttemptAt),
+    statuses:Object.fromEntries(Object.entries(x.lastRunStatuses??{}).filter(([k,v])=>
+     (/^[1-5]\d\d$/.test(k)||k==='NETWORK_ERROR'||k==='PROVIDER_QUOTA_GUARD')&&diagnosticCount(v)!==null))
+   }));
+   out.omittedHosts=Math.max(0,report.result.hosts.length-out.hosts.length);
+  }
+  if(request.operation==='core-status'){
+   const checkpoints=report.result?.core?.checkpoints;
+   if(checkpoints)out.checkpoints=Object.fromEntries(['local-cycle-last-run.json','local-collection-last-run.json','local-writer-last-run.json'].map(k=>{
+    const x=checkpoints[k];return [k,{exists:x?.exists===true,modifiedAt:diagnosticTime(x?.modifiedAt),status:DIAGNOSTIC_STATUSES.has(x?.status)?x.status:null}];
+   }));
+  }
+  return out;
+ }catch{return null;}
+}
+// Current alert observation is separate from the historical Engine report.
+export function projectCurrentDataAlerts(dataRoot){
+ const keys=['market-data','consumption','publication','korea','core-pce'];
+ const state=diagnosticJson(dataRoot,['pc-writer','data-alert-state.json'],1024*1024);
+ const time=v=>Number.isSafeInteger(v)&&v>=0&&v<=8640000000000000?new Date(v).toISOString():null;
+ const observed=state&&(state.version===1||state.version===2)&&state.active&&typeof state.active==='object'&&Array.isArray(state.events);
+ const alerts=keys.map(key=>{
+  if(!observed)return {key,status:'UNVERIFIED'};
+  const a=Object.hasOwn(state.active,key)?state.active[key]:null;
+  const pending=state.pending&&Object.hasOwn(state.pending,key)?state.pending[key]:null;
+  const last=state.events.filter(x=>x?.key===key&&['FAILED_BLOCKED','RECOVERED','RECOVERY_PENDING'].includes(x.status)).at(-1);
+  const item=a??pending;
+  const out={key,status:a?'ACTIVE':pending?'RECOVERY_PENDING':last?.status==='RECOVERED'?'RECOVERED':'NOT_ACTIVE',
+   since:time(item?.since),lastSeen:time(item?.lastSeen),lastEvent:last?{status:last.status,at:time(last.at)}:null};
+  // Parse only known structured diagnostic text. Never return free text.
+  const detail=typeof a?.detail==='string'?a.detail:'';
+  const bls=/^BLS 응답 ([1-5]\d\d|통신 실패) · ([12])회 시도$/.exec(detail);
+  const wiki=/^Wikipedia 구성종목 조회 HTTP ([1-5]\d\d)$/.exec(detail);
+  const fred=/^FRED 필수 자료 (\d{1,6}|\?)\/(\d{1,6}|\?) · 누락 /.exec(detail);
+  if(bls)out.diagnostic={provider:'BLS',httpStatus:bls[1]==='통신 실패'?null:Number(bls[1]),attempts:Number(bls[2])};
+  else if(wiki)out.diagnostic={provider:'WIKIPEDIA',httpStatus:Number(wiki[1])};
+  else if(fred)out.diagnostic={provider:'FRED',ready:fred[1]==='?'?null:Number(fred[1]),requested:fred[2]==='?'?null:Number(fred[2])};
+  return out;
+ });
+ const checkpoints={};
+ for(const file of ['local-collection-last-run.json','local-writer-last-run.json']){
+  const report=diagnosticJson(dataRoot,['pc-writer',file],4*1024*1024);
+  checkpoints[file]=report?{status:DIAGNOSTIC_STATUSES.has(report.status)?report.status:null,at:diagnosticTime(report.at),
+   job:keys.includes(report.job)?report.job:null}:null;
+ }
+ return {scope:'CURRENT_SAVED_ALERT_STATE_NOT_HISTORICAL_CAUSE_PROOF',state:observed?'OBSERVED':'UNVERIFIED',alerts,checkpoints};
+}
+function publishIndependentDiagnostic(issue,receipt,root,run){
+ const projected=projectIndependentDiagnostic(issue,receipt,root);
+ // Current alert evidence is independent of the historical Engine result.
+ // The existing host manifest must identify the fixed operating data root.
+ const host=diagnosticJson(root,['host.json'],1024*1024);
+ const expectedDataRoot='E:/ZGmini/data';
+ const dataRoot=typeof host?.dataRoot==='string'&&host.dataRoot.replaceAll('\\','/').toLowerCase()===expectedDataRoot.toLowerCase()?expectedDataRoot:null;
+ const currentAlerts=issue.number===5546&&dataRoot?projectCurrentDataAlerts(dataRoot):null;
+ if(!projected&&!currentAlerts)return false;
+ const payload={historical:projected,currentAlerts};
+ const body='<!-- zgmini-independent-diagnostic-v1:'+issue.number+' -->\nIndependent A fixed diagnostic (saved result; no replay)\n\n'+JSON.stringify(payload);
+ if(body.length>12000)return false;
+ try{
+  const pages=ghJson(['--paginate','--slurp','repos/'+REPO+'/issues/'+issue.number+'/comments?per_page=100'],run);
+  if(!Array.isArray(pages)||pages.length>10||!pages.every(Array.isArray))return false;
+  if(pages.flat().some(x=>x.user?.id===OWNER_ID&&x.body===body))return true;
+  const created=ghJson(['--method','POST','repos/'+REPO+'/issues/'+issue.number+'/comments','-f','body='+body],run);
+  return created?.user?.id===OWNER_ID&&created.body===body;
+ }catch{return false;}
+}
 export function independentPublicReceipt(receipt){
  const writerSummary=receipt.grade==='A'?projectIndependentWriterSummary(receipt.writerSummary):null;
  const status=['PASS','FAIL','BLOCKED','UNKNOWN','STATE_UNKNOWN','QUEUED','SUCCEEDED','POSTCHECK_PENDING'].includes(receipt.status)?receipt.status:'UNKNOWN';
@@ -479,7 +618,20 @@ export async function pollIndependentController({installed,run=execFileSync,plat
     if(!resume&&(!old.reportPublished||(!old.diagnosticPublished&&PUBLIC_RESULT_CODES.has(old.code))||(PUBLIC_OPERATING_AUDIT_CODES.has(old.code)&&old.publishedAuditCode!==old.code))&&publishIndependentJobReceipt(old,run)){
      const tmp=file+'.publish.tmp';fs.writeFileSync(tmp,JSON.stringify({...old,reportPublished:true,diagnosticPublished:true,...(PUBLIC_OPERATING_AUDIT_CODES.has(old.code)?{publishedAuditCode:old.code}:{})})+'\n',{flag:'wx',mode:0o600});fs.renameSync(tmp,file);
     }
-    if(!resume)continue; // RUNNING/UNKNOWN never grant a replay, either.
+    if(!resume){
+     // Opt-in only for the original two diagnostic requests; no global re-publication.
+     // Failed delivery is retried from saved evidence, never from the operation.
+     if([5545,5546].includes(issue.number)&&old.fixedDiagnosticPublished!==true){
+      try{
+       if(publishIndependentDiagnostic(issue,old,control,run)){
+        const current=JSON.parse(fs.readFileSync(file,'utf8'));
+        const tmp=file+'.diagnostic.tmp';
+        fs.writeFileSync(tmp,JSON.stringify({...current,fixedDiagnosticPublished:true})+'\n',{flag:'wx',mode:0o600});fs.renameSync(tmp,file);
+       }
+      }catch{isolate('UNKNOWN','FIXED_DIAGNOSTIC_DELIVERY_UNVERIFIED',issue.number);}
+     }
+     continue;
+    } // RUNNING/UNKNOWN never grant a replay, either.
    }
    const start={schema:'ZGMINI_INDEPENDENT_JOB_RECEIPT_V1',issueNumber:issue.number,
     bodyDigest,grade,status:'RUNNING',at:new Date().toISOString()};
