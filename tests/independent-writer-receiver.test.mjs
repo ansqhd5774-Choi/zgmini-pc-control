@@ -5,8 +5,10 @@ import path from 'node:path';
 import os from 'node:os';
 import crypto from 'node:crypto';
 import {createMaintenanceAgent,normalizedResult,verifyIndependentWriterCheckout,
- independentWriterExecutionFiles,decodeIndependentWriterApprovalBlob} from '../tools/maintenance-agent.mjs';
+ independentWriterExecutionFiles,decodeIndependentWriterApprovalBlob,privateWriterPreparationFields} from '../tools/maintenance-agent.mjs';
 import {validateIndependentWriterIssueEnvelope,INDEPENDENT_WRITER_REQUEST_SCHEMA} from '../tools/maintenance-contract.mjs';
+import {projectIndependentWriterPreparationFailure} from '../writer-b/independent-receiver-entry.mjs';
+import {verifyWriterBImportAvailability} from '../writer-b/import-availability.mjs';
 import {independentExecutionRoute} from '../tools/independent-cas-watchdog-runtime.mjs';
 const REPO='ansqhd5774-Choi/zgmini-pc-control',OWNER='ansqhd5774-Choi';
 const A='a'.repeat(40),B='b'.repeat(40),H='c'.repeat(64);
@@ -88,4 +90,24 @@ test('Writer request cannot invoke the ordinary maintenance observer without ins
  const result=await agent.processIssue(issue);
  assert.equal(result.code,'WRITER_B_INDEPENDENT_ORIGIN_STOP');
  assert.equal(agent.loadLedger(request.requestId),null);
+});
+
+test('#5551 actual import failure is retained only in the protected local request ledger',()=>{
+ let error;
+ try{
+  verifyWriterBImportAvailability({afterFiles:new Map([['lib/fixture.mjs',Buffer.from("import './private-dependency.mjs';")]]),
+   existing:()=>({available:false,reason:'NOT_FOUND'})});
+ }catch(e){error=e;}
+ assert.equal(error.code,'WRITER_B_IMPORT_MISSING_DEPENDENCY_STOP');
+ const fields=privateWriterPreparationFields({invoked:false,error,project:projectIndependentWriterPreparationFailure});
+ assert.equal(fields.privateWriterPreparation.privateImportDiagnostics.diagnostic.dependencyPath,'lib/private-dependency.mjs');
+ const req={...request,targetControllerSha:null,writerEffectSha256:H};
+ const result=normalizedResult(req,{status:'BLOCKED'},error.code);
+ const ledger={requestId:req.requestId,...fields,result};
+ assert.match(JSON.stringify(ledger),/private-dependency/);
+ assert.doesNotMatch(JSON.stringify(normalizedResult(req,ledger.result,ledger.result.code)),/private-dependency|privateWriterPreparation|privateImportDiagnostics/);
+ assert.deepEqual(privateWriterPreparationFields({invoked:true,error,project:projectIndependentWriterPreparationFailure}),{});
+ assert.deepEqual(privateWriterPreparationFields({invoked:false,error}),{});
+ assert.deepEqual(privateWriterPreparationFields({invoked:false,error,project:()=>{throw Error('projection failed');}}),{});
+ assert.deepEqual(privateWriterPreparationFields({invoked:false,error:{code:error.code,diagnostic:{sourceKind:'APPROVED_AFTER',sourcePath:'lib/fixture.mjs',dependencyPath:'../private',reason:'NOT_FOUND'}},project:projectIndependentWriterPreparationFailure}),{});
 });
