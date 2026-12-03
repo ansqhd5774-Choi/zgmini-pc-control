@@ -1,0 +1,58 @@
+{
+  "schema": "ZGMINI_PC_PRE_SWITCH_RESUME_APPROVAL_V1",
+  "approved": true,
+  "requestId": "pc-update-18830000-5665-4cf1-9a31-202612040001",
+  "recoveryRequestId": "pc-58491f71-10ef-4b7f-a564-67fa1c3951a8",
+  "sourceSha": "451786d751f86be6747605ab6f36c5560e4efceb",
+  "recordName": "pc-update-18830000-5665-4cf1-9a31-202612040001-preswitch-ba8d57e5-e53a-4a58-b706-35954b8d4590.json",
+  "hashes": {
+    "receipt": "4ab4d28b536a282857cf8323585cf318e2a9e07f53332eb74437166e56fd2d9f",
+    "prepared": "0d3b0cc7842f2ef2fd30b8bd0a49212979ff29021290105347e910b9a6c72a95",
+    "owner": "370a7eedabf9ad1706f4395665c645834f1f387b05ff54befceb87a2570f6497",
+    "marker": "d3f90783c806234e1d5384287c1a37a9dddc959a640035fe707f3740b1ed9567",
+    "ledger": "204e4cb684ff27e19f13bb7241fc5285b30ff6e346b075a2c17c1134c555f53e",
+    "host": "fedbfa11639dd403d2ef83969e80affa9bf0d311fb3616cde8526129c1b86e6a",
+    "backlog": "870aabca95d7d8c18c88e1f72fb3a1673c4af43327c481d15318989babc84461",
+    "reservation": "e04e56cd0750381f319e9910d2f3a88fde2a81e481bbd74270efd14f40ce0ff5",
+    "writerLock": "a2bc0af5467598ae6e119b89d0f0c8be85afff24a563432cbcd545c52a95b064",
+    "effect": "1539e254032585ceb01f2bb51bc5c7ecbba990a77a96c5385080b665fcf9f3c9"
+  },
+  "files": [
+    {
+      "path": "tools/controller-intake-recovery.mjs",
+      "sha256": "04f2552202f84ee56414f62bf1079d81a46d9d26a3d6bc16788d4bad6b8178ee"
+    },
+    {
+      "path": "tools/automation-status.mjs",
+      "sha256": "0cdb5f09fd10a7a79ce157eb850c1e92e204471ab268fbe9d66e1be9a6d95429"
+    },
+    {
+      "path": "tools/update.mjs",
+      "sha256": "8d8f8516864349573d3137b8bb2541d4081914400ce3f8ff6bbd48f31aac4889"
+    },
+    {
+      "path": "tools/maintenance-apply.mjs",
+      "sha256": "fb9a0576d4c318b8dfa1c48a5b820d751e74715fd89078fe6ec2098fdb4a4f3e"
+    },
+    {
+      "path": "tools/maintenance-contract.mjs",
+      "sha256": "82881cd624d4fac2ef68332c3c6c6cb7301f567cd2345416cbec288eaef1560c"
+    },
+    {
+      "path": "tools/maintenance-lock.mjs",
+      "sha256": "f0218971b1bcbdbc446a6ab7757026f345df147e09a869e630659fb136f00798"
+    },
+    {
+      "path": "tools/source-bundle-register.mjs",
+      "sha256": "af31ab1f6a159aa1d8467d2585eb16750e8a1a293f9ecfb90b85c388d8640d70"
+    },
+    {
+      "path": "controller/fixed-readonly-bytes.mjs",
+      "sha256": "ef545e7621da26f790ac15089aba3c82956fb40e287c3a1ec9ad13cddfe3bdf8"
+    },
+    {
+      "path": "r17-writer-b/r17-b-claim.mjs",
+      "sha256": "14eaf04f761a73ec65ad82ef2692fc99a7d24b842f9f163bbffb1d301be095f6"
+    }
+  ]
+}
