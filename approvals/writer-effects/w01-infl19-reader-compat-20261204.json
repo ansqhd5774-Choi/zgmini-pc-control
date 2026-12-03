@@ -1,0 +1,20 @@
+{
+  "schema": "ZGMINI_WRITER_B_PREPARATION_EFFECT_V1",
+  "status": "PREPARATION_ONLY",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "sourceBranch": "main",
+  "candidateSourceSha": "b8008a55348c0b3b3be771992766ca87b92a2fdd",
+  "preimageIssueNumber": 5624,
+  "preimageRequestId": "pc-w01-1832-infl19-reader-preimage-20261204-01",
+  "preimageManifestPath": "approvals/writer-preimage/w01-infl19-reader-compat-20261204.json",
+  "preimageManifestSha256": "5369d6a0b50fa3d7b2a5e03140db0b11acd57383e0540ed99daaeef51e677d35",
+  "preimageExecutionSha": "f26d3c07ee4db79270659e4b048592904bbf6537",
+  "files": [
+    {
+      "path": "scripts/pc-writer/inflation-causal-public-preview-r1.mjs",
+      "change": "M",
+      "afterSha256": "b07d0bf15f2356f2f2f442b2e3cb161873513b63683e3a5b655cd0d65ef5d7da"
+    }
+  ],
+  "protectedPaths": []
+}
