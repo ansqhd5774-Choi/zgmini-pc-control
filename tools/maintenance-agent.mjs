@@ -752,6 +752,20 @@ function safeR54SourceInventory(request,from){
   }
   return rows;
 }
+// Private diagnostics are a sibling of the normalized result, never part
+// of the report sent to GitHub. An older adapter may lack this optional port.
+export function privateWriterPreparationFields({invoked,error,project}={}){
+ if(invoked!==false||typeof project!=='function')return {};
+ try{
+  const projected=project(error);
+  if(!projected||typeof projected!=='object')return {};
+  const {preparationDiagnostics,privateImportDiagnostics}=projected;
+  if(!preparationDiagnostics&&!privateImportDiagnostics)return {};
+  return {privateWriterPreparation:{
+   ...(preparationDiagnostics?{preparationDiagnostics}:{}),
+   ...(privateImportDiagnostics?{privateImportDiagnostics}:{})}};
+ }catch{return {};} // Diagnostics must never replace the primary outcome.
+}
 export function normalizedResult(request,result,code){
   const from=result&&typeof result==="object"?result:{};
   const writer=request.operation===INDEPENDENT_WRITER_OPERATION;
@@ -1809,7 +1823,7 @@ export function createMaintenanceAgent({
     const worker={requestId:raw.requestId,promise:null};
     writerWorker=worker;
     worker.promise=Promise.resolve().then(async()=>{
-      let entry=held.entry,invoked=false;
+      let entry=held.entry,invoked=false,projectPreparationFailure=null;
       try{
         entry=await acknowledgeAcceptedRequest(entry);
         const installedFile=path.join(root,'MAINTENANCE_INSTALL.json'),stat=fs.lstatSync(installedFile);
@@ -1832,6 +1846,7 @@ export function createMaintenanceAgent({
         const adapter=await writerAdapterLoad(staged.entry);
         if(typeof adapter?.executeIndependentWriterB!=='function'||!verifyOrigin())
           throw coded('WRITER_B_STAGE_ADAPTER_STOP');
+        projectPreparationFailure=adapter.projectIndependentWriterPreparationFailure;
         const result=await adapter.executeIndependentWriterB({repository,identity,issue:actual,
           controlSha:installed.sourceSha,getIssue:number=>getJson('issues/'+number),
           readApprovalBlob:async relative=>decodeIndependentWriterApprovalBlob(
@@ -1840,7 +1855,8 @@ export function createMaintenanceAgent({
           verifyOrigin,onInstallStart:()=>{invoked=true;}});
         persistResult(entry,normalizedResult(request,result,result?.code));
       }catch(error){
-        persistResult(entry,normalizedResult(request,{status:invoked?'UNKNOWN':'BLOCKED'},
+        const privateFields=privateWriterPreparationFields({invoked,error,project:projectPreparationFailure});
+        persistResult({...entry,...privateFields},normalizedResult(request,{status:invoked?'UNKNOWN':'BLOCKED'},
           invoked?'WRITER_B_OUTCOME_UNKNOWN_NO_REPLAY':
            /^WRITER_B_[A-Z0-9_]{1,70}$/.test(error?.code??error?.message??'')?
             (error.code??error.message):'WRITER_B_RECEIVER_PREPARATION_STOP'));
