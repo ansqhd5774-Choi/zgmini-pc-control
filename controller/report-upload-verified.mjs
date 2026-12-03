@@ -134,6 +134,20 @@ export async function confirmVerifiedReportComment({readComments,marker,body,
  fail('REPORT_COMMENT_OUTCOME_UNKNOWN');
 }
 
+// A known POST receipt uses the exact comment endpoint first. Preserve the
+// original bounded full-list verification if direct lookup is unavailable.
+export async function confirmPostedReportComment({readComment,readComments,commentId,issueUrl,marker,body,wait=ms=>new Promise(resolve=>setTimeout(resolve,ms))}){
+ if(Number.isSafeInteger(commentId)&&commentId>0&&typeof readComment==='function'){
+  try{
+   const response=await readComment(commentId);
+   const comment=response?.data;
+   if(response?.status===200&&comment?.id===commentId&&comment.issue_url===issueUrl&&
+      hasVerifiedReportComment([comment],{marker,body}))return true;
+  }catch(error){if(error?.code==='REPORT_COMMENT_CONTENT_CHANGED')throw error;}
+ }
+ return confirmVerifiedReportComment({readComments,marker,body,wait});
+}
+
 function verifyRemoteFile(response,bytes){
  if(response.status!==200)return false;
  const data=response.data;

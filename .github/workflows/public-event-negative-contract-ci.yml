@@ -12,6 +12,8 @@ on:
       - 'controller/report-upload-verified.mjs'
       - 'controller/upload.mjs'
       - 'tests/report-upload-verified.test.mjs'
+      - 'controller/report-temp-retention.mjs'
+      - 'tests/report-temp-retention.test.mjs'
       - 'controller/installed-recovery-readiness-5259.mjs'
       - 'tests/installed-recovery-readiness-5259.test.mjs'
       - 'tools/pc-process-inventory-readonly.mjs'
@@ -50,6 +52,8 @@ on:
       - 'controller/report-upload-verified.mjs'
       - 'controller/upload.mjs'
       - 'tests/report-upload-verified.test.mjs'
+      - 'controller/report-temp-retention.mjs'
+      - 'tests/report-temp-retention.test.mjs'
       - 'controller/installed-recovery-readiness-5259.mjs'
       - 'tests/installed-recovery-readiness-5259.test.mjs'
       - 'tools/pc-process-inventory-readonly.mjs'
@@ -98,7 +102,7 @@ jobs:
       - name: Verify public fork and source admission contracts
         run: node --test --test-concurrency=1 tests/public-source-ci-guard.test.mjs
       - name: Verify Owner identity and fixed PC A admission
-        run: node --test --test-concurrency=1 tests/pc-job-late-label-intake.test.mjs tests/controller-audit-public-a-dual-pin.test.mjs tests/pc-process-inventory-readonly.test.mjs tests/report-upload-verified.test.mjs
+        run: node --test --test-concurrency=1 tests/pc-job-late-label-intake.test.mjs tests/controller-audit-public-a-dual-pin.test.mjs tests/pc-process-inventory-readonly.test.mjs tests/report-upload-verified.test.mjs tests/report-temp-retention.test.mjs
       - name: Verify handoff queue source/run provenance and dependent board admission
         run: node --test --test-concurrency=1 tests/agent-handoff-queue-board.test.mjs
       - name: Verify diagnostic Owner actor-ID admission
