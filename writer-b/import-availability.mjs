@@ -169,6 +169,13 @@ export function safeWriterBImportDiagnosticBatch(error){
    JSON.stringify(diagnostics[0])!==JSON.stringify(first))return null;
  return {diagnostics,diagnosticsOmitted:omitted};
 }
+// Only authored AFTER-relative import names and fixed reasons leave the PC.
+// No operational root, original source bytes, config, or arbitrary error text.
+export function writerBImportDiagnosticProjection(error){
+ const failure=error?.importFailure??error,diagnostic=safeWriterBImportDiagnostic(failure);
+ return diagnostic?{importDiagnostics:{code:'WRITER_B_IMPORT_MISSING_DEPENDENCY_STOP',diagnostic,
+  ...(safeWriterBImportDiagnosticBatch(failure)??{})}}:{};
+}
 function unavailableImports(diagnostics,omitted){
  const code='WRITER_B_IMPORT_MISSING_DEPENDENCY_STOP';
  const error=Object.assign(new Error(code),{code,diagnostic:diagnostics[0],

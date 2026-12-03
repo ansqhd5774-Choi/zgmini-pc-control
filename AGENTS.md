@@ -1,5 +1,7 @@
 ## Writer B 경로 판정 — 2026-12-03
 
+공통 Writer 파일의 작은 변경은 [최소 삽입·진단 호환 계약](docs/operations/writer-compatible-effects.md)을 우선한다. 운영 overlay를 Main 전체 파일과 같은 기반으로 간주하지 않는다. 기존 전체 교체/M·A/요청 envelope는 유지하며 합성 AFTER의 신규 의존성을 기존 준비 단계에서 검사한다. 실패는 승인 후보의 상대 import 경로와 고정 사유까지 회수하고 비공개 증거는 공개로 자동 승격하지 않는다. 실패한 원본 요청을 반복하지 않으며 추가 Owner 승인·전역 사전검사 Gate를 만들지 않는다.
+
 Writer 준비의 Task 연결은 단일 `coreTaskSourceLinked` 플래그로 차단하지 않는다. [기존 명세 기반 대체 검증](docs/operations/writer-b-execution-routes.md#독립-읽기-전용-준비-요청)을 사용하되 현재 Task/Launcher 바이트와 원본 소스·Config 검증을 유지한다. 추적기 미지원과 실제 연결 불일치를 구분하며 과거 PASS·식별값 일치만으로 설치를 허용하지 않는다.
 
 Writer 설치 전 `--prepare`는 [독립 고정 읽기 전용 요청](docs/operations/writer-b-execution-routes.md#독립-읽기-전용-준비-요청)으로 전달한다. 기존 로컬 CLI를 실제 Owner 환경에서 실행하는 연결이므로 일반 ChatGPT의 Windows 직접 접근을 준비 단계의 선행조건으로 요구하지 않는다. #68 협력 댓글은 실행 접수가 아니다. 원본 A와 실제 영수증을 재사용하고 준비 성공을 설치 권한/설치 성공으로 확대하지 않는다.

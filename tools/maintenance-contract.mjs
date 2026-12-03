@@ -2,6 +2,28 @@
 // This module NEVER runs shell, downloads source, installs code or edits a PC.
 import {createHash,randomUUID} from "node:crypto";
 import path from "node:path";
+
+// Result-boundary revalidation for bounded public candidate import names.
+// Explicit public field only: private evidence is never promoted implicitly.
+export function writerImportDiagnosticProjection(value){
+ const v=value?.importDiagnostics,code='WRITER_B_IMPORT_MISSING_DEPENDENCY_STOP';
+ if(v?.code!==code)return {};
+ const reasons=new Set(['NOT_FOUND','SYMLINK','NOT_FILE','SIZE','OUTSIDE_ROOT','READ_ERROR','UNAVAILABLE_OR_UNSAFE']);
+ const relative=p=>typeof p==='string'&&p.length<=180&&/^(?:scripts\/pc-writer|lib|worker)\/[A-Za-z0-9_./-]+$/.test(p)&&
+  !p.split('/').some(s=>!s||s==='.'||s==='..');
+ const entry=d=>d?.sourceKind==='APPROVED_AFTER'&&relative(d.sourcePath)&&relative(d.dependencyPath)&&reasons.has(d.reason)?
+  {sourceKind:d.sourceKind,sourcePath:d.sourcePath,dependencyPath:d.dependencyPath,reason:d.reason}:null;
+ const diagnostic=entry(v.diagnostic);if(!diagnostic)return {};
+ const projected={code,diagnostic};
+ if(v.diagnostics!==undefined){
+  if(!Array.isArray(v.diagnostics)||v.diagnostics.length<2||v.diagnostics.length>8||
+   !Number.isSafeInteger(v.diagnosticsOmitted)||v.diagnosticsOmitted<0||v.diagnosticsOmitted>1024)return {};
+  const diagnostics=v.diagnostics.map(entry);
+  if(diagnostics.some(d=>!d)||JSON.stringify(diagnostics[0])!==JSON.stringify(diagnostic))return {};
+  Object.assign(projected,{diagnostics,diagnosticsOmitted:v.diagnosticsOmitted});
+ }
+ return {importDiagnostics:projected};
+}
 import {CONVERSATION_TRACE_ID} from './source-bundle-register.mjs';
 export {SOURCE_BUNDLE_OPERATION,SOURCE_BUNDLE_ISSUE_TITLE,
   validateSourceBundleIssueEnvelope,validateSourceBundleBApproval}

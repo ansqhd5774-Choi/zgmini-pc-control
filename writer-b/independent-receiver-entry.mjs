@@ -5,12 +5,17 @@ import {validateScopedPreparationIssue,readScopedWriterLedger} from './single-pc
 import {validatePreimageApproval} from '../controller/preimage-manifest-contract.mjs';
 import {assertScopedWriterBBaseBeforeCandidate,prepareScopedWriterBValidated,makeWindowsBAdapter} from './windows-adapter.mjs';
 import {performWriterBInstall} from './installer.mjs';
+import {writerBImportDiagnosticProjection} from './import-availability.mjs';
 const need=(ok,code)=>{if(!ok)throw Object.assign(Error(code),{code});};
 
 // All evidence is obtained from the Receiver's actual canonical API and the
 // fixed protected local ledger. The caller does not supply a manifest or
 // choose a path, command, candidate repository or execution source.
-export async function executeIndependentWriterB({repository,identity,issue,controlSha,
+export async function executeIndependentWriterB(ports){
+ try{return await executeValidatedIndependentWriterB(ports);}
+ catch(error){if(error&&typeof error==='object')Object.assign(error,writerBImportDiagnosticProjection(error));throw error;}
+}
+async function executeValidatedIndependentWriterB({repository,identity,issue,controlSha,
  getIssue,readApprovalBlob,stageCandidate,verifyOrigin,onInstallStart=()=>{}}){
  need(typeof verifyOrigin==='function'&&verifyOrigin()===true,'WRITER_B_INDEPENDENT_ORIGIN_STOP');
  const context={repository,identity,issue,controlSha};
@@ -40,6 +45,7 @@ export async function executeIndependentWriterB({repository,identity,issue,contr
  onInstallStart();
  const result=await performWriterBInstall(auth,makeWindowsBAdapter(auth,{candidateRoot}));
  return {status:result.status,code:result.code??result.status,requestId:auth.requestId,
+  ...writerBImportDiagnosticProjection(result),
   effectSha256:request.effectSha256,manifestSha256:auth.manifestSha256,
   candidateSourceSha:auth.manifest.candidateSourceSha,
   ...(result.status==='WRITER_B_INSTALLED_VERIFIED'?{sourceSha:result.sourceSha,

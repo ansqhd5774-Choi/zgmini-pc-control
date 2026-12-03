@@ -8,12 +8,36 @@ import {createMaintenanceAgent,normalizedResult,verifyIndependentWriterCheckout,
  independentWriterExecutionFiles,decodeIndependentWriterApprovalBlob} from '../tools/maintenance-agent.mjs';
 import {validateIndependentWriterIssueEnvelope,INDEPENDENT_WRITER_REQUEST_SCHEMA} from '../tools/maintenance-contract.mjs';
 import {independentExecutionRoute} from '../tools/independent-cas-watchdog-runtime.mjs';
+import {writerImportDiagnosticProjection} from '../tools/maintenance-contract.mjs';
 const REPO='ansqhd5774-Choi/zgmini-pc-control',OWNER='ansqhd5774-Choi';
 const A='a'.repeat(40),B='b'.repeat(40),H='c'.repeat(64);
 const digest=b=>crypto.createHash('sha256').update(b).digest('hex');
 const request={schema:INDEPENDENT_WRITER_REQUEST_SCHEMA,
  requestId:'12345678-1234-4123-8123-123456789abc',chatId:'12345678-1234-4123-8123-123456789abd',
  operation:'pc-writer-source-install',controlRepository:REPO,preimageIssueNumber:5437,effectSha256:H};
+test('independent Writer failures preserve only safe candidate import diagnostics through repeated normalization',()=>{
+ const importDiagnostics={code:'WRITER_B_IMPORT_MISSING_DEPENDENCY_STOP',diagnostic:{sourceKind:'APPROVED_AFTER',
+  sourcePath:'scripts/pc-writer/local-cycle.mjs',dependencyPath:'lib/missing.mjs',reason:'NOT_FOUND'}};
+ const raw={status:'BLOCKED',importDiagnostics,privateImportDiagnostics:{secret:'never publish'},message:'private-root'};
+ const r={...request,writerEffectSha256:H,targetControllerSha:null};
+ const normalized=normalizedResult(r,raw,importDiagnostics.code);
+ assert.deepEqual(normalized.importDiagnostics,importDiagnostics);
+ assert.deepEqual(normalizedResult(r,normalized,normalized.code),normalized);
+ assert.equal(JSON.stringify(normalized).includes('never publish'),false);
+ assert.deepEqual(writerImportDiagnosticProjection({privateImportDiagnostics:importDiagnostics}),{});
+ for(const patch of [{dependencyPath:'E:\\private\\source.mjs'},{sourcePath:'lib/../secret.mjs'},{reason:'secret-details'}])
+  assert.deepEqual(writerImportDiagnosticProjection({importDiagnostics:{...importDiagnostics,diagnostic:{...importDiagnostics.diagnostic,...patch}}}),{});
+ const bad={...importDiagnostics,diagnostics:[importDiagnostics.diagnostic,{...importDiagnostics.diagnostic,dependencyPath:'../private'}],diagnosticsOmitted:0};
+ assert.deepEqual(writerImportDiagnosticProjection({importDiagnostics:bad}),{});
+});
+test('maximum bounded Writer import diagnostics fit the existing result budget',()=>{
+ const diagnostics=Array.from({length:8},(_,i)=>({sourceKind:'APPROVED_AFTER',sourcePath:'scripts/pc-writer/'+('a'.repeat(150))+'.mjs',
+  dependencyPath:'lib/'+('b'.repeat(160))+i+'.mjs',reason:'NOT_FOUND'}));
+ const raw={status:'BLOCKED',importDiagnostics:{code:'WRITER_B_IMPORT_MISSING_DEPENDENCY_STOP',diagnostic:diagnostics[0],diagnostics,diagnosticsOmitted:9}};
+ const r={...request,writerEffectSha256:H,targetControllerSha:null};const result=normalizedResult(r,raw,raw.importDiagnostics.code);
+ assert.equal(result.importDiagnostics.diagnostics.length,8);assert.ok(Buffer.byteLength(JSON.stringify(result))<8192);
+ assert.equal(result.importDiagnostics.diagnosticsOmitted,9);
+});
 test('independent route accepts only exact Owner-scoped envelope, not arbitrary execution input',()=>{
  assert.equal(independentExecutionRoute({title:request.operation}),'B');
  assert.deepEqual(validateIndependentWriterIssueEnvelope(request,{actor:OWNER}),request);

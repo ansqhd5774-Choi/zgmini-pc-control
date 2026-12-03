@@ -96,6 +96,15 @@ test('scoped local B binds exact W01 effect and complete manifest, retaining the
  assert.equal(a.manifestPath,null);
  assert.throws(()=>authorizeSinglePcWriterOwner(x),/^Error: WRITER_B_/);
 });
+test('existing local scoped B envelope also accepts the identical hash-bound insert metadata',()=>{
+ const x=scopedBFixture(),effect=JSON.parse(x.effectBytes),manifest=JSON.parse(x.manifestBytes);
+ const patch={candidateSha256:'c'.repeat(64),insertions:[{anchor:'existing anchor',position:'before',text:'// exact insertion\n'}]};
+ Object.assign(effect.files[0],patch);Object.assign(manifest.files[0],structuredClone(patch));
+ x.effectBytes=Buffer.from(JSON.stringify(effect));x.manifestBytes=Buffer.from(JSON.stringify(manifest));
+ x.issue.body=JSON.stringify({...JSON.parse(x.issue.body),effectSha256:sha256(x.effectBytes),approvalManifestSha256:sha256(x.manifestBytes)});
+ const auth=authorizeScopedLocalWriter(x);assert.equal(auth.manifest.files[0].candidateSha256,patch.candidateSha256);
+ assert.ok(Object.isFrozen(auth.manifest.files[0].insertions));
+});
 for(const [name,edit] of [
  ['wrong owner',x=>x.identity.id++],
  ['wrong repo',x=>x.repository.id++],
@@ -120,6 +129,26 @@ test('A preparation result alone is never a scoped local B request',()=>{
 });
 
 import {collectScopedPreparationDiagnostics,safePreparationDiagnostics} from './windows-adapter.mjs';
+import {applyApprovedInsertions} from './insert-only-patch.mjs';
+test('scoped insert preparation checks composed operational AFTER, excluding unrelated Main imports',()=>{
+ const file='scripts/pc-writer/local-cycle.mjs',dependency='scripts/pc-writer/approved-feature.mjs';
+ const original=Buffer.from('const operatingOnly=1;\nconst anchor=1;\n');
+ const candidate=Buffer.from("import './unrelated-missing-main.mjs';\nconst anchor=1;\n");
+ const insertions=[{anchor:'const anchor=1;',position:'after',text:"await import('./approved-feature.mjs');\n"}];
+ const composed=applyApprovedInsertions(original,insertions);
+ const files=[{path:file,change:'M',afterSha256:sha256(composed),candidateSha256:sha256(candidate),insertions}];
+ const ports={files,protectedPaths:[],previous:new Map([[file,{exists:true,state:'PRESENT',trackedDirty:false,sha256:sha256(original)}]]),
+  readOriginal:()=>original,probeAddition:()=>null,readProtected:()=>original,readTask:()=>({}),
+  readCandidate:()=>({inputs:new Map([[file,candidate]])}),existing:p=>{assert.equal(p,dependency);return true;}};
+ assert.ok(collectScopedPreparationDiagnostics(ports).preparedReferences);
+ assert.equal(composed.toString().includes('operatingOnly'),true);
+ assert.equal(composed.toString().includes('unrelated-missing-main'),false);
+ let error;try{collectScopedPreparationDiagnostics({...ports,existing:()=>({available:false,reason:'NOT_FOUND'})});}catch(e){error=e;}
+ assert.equal(error.code,'WRITER_B_IMPORT_MISSING_DEPENDENCY_STOP');assert.equal(error.diagnostic.dependencyPath,dependency);
+ assert.throws(()=>collectScopedPreparationDiagnostics({...ports,readOriginal:()=>Buffer.from('changed original')}),{code:'WRITER_B_PREIMAGE_FILE_DRIFT_STOP'});
+ files[0].insertions=[{...insertions[0],anchor:'missing anchor'}];
+ assert.throws(()=>collectScopedPreparationDiagnostics(ports),{code:'WRITER_B_INSERT_ANCHOR_MATCH_STOP'});
+});
 import {verifyWriterBImportAvailability} from './import-availability.mjs';
 test('#5513 independent diagnostic groups preserve primary stop and skip unverifiable M imports',()=>{
  const old=Buffer.from('export const old=1;'),good=Buffer.from("import './missing.mjs';"),missing=Buffer.from("import './not-proven.mjs';");

@@ -248,8 +248,10 @@ export function collectScopedPreparationDiagnostics({files,protectedPaths,previo
   for(const f of files){
    try{
     const bytes=candidate.inputs.get(f.path);
-    const after=materializeApprovedWriterFile(f,bytes);
     if(f.change==='M'&&!beforeFiles.has(f.path)){unknown(3);continue;}
+    const before=f.change==='M'?beforeFiles.get(f.path):null;
+    const entry={...f,beforeSha256:f.change==='M'?previous.get(f.path).sha256:null};
+    const after=materializeApprovedWriterFile(entry,bytes,Object.hasOwn(f,'insertions')?before:null);
     afterFiles.set(f.path,after);
     if(f.change==='M')verifiedBefore.set(f.path,beforeFiles.get(f.path));
    }catch(e){fail(2,e);unknown(3);}

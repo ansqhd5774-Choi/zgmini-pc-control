@@ -42,6 +42,8 @@ const APPROVAL_KEYS=['schema','status','scope','sourceRepository','sourceBranch'
   'allowD1Writes','allowTaskDefinitionChanges','allowOtherSourceChanges'];
 const FILE_KEYS=['path','change','beforeSha256','afterSha256'];
 const INSERT_FILE_KEYS=[...FILE_KEYS,'candidateSha256','insertions'];
+const EFFECT_FILE_KEYS=['path','change','afterSha256'];
+const INSERT_EFFECT_FILE_KEYS=[...EFFECT_FILE_KEYS,'candidateSha256','insertions'];
 const PROTECTED_KEYS=['path','sha256'];
 const RUNTIME_KEYS=['taskXmlSha256','consumers'];
 const CONSUMER_KEYS=['id','kind','path','sha256','dependsOn'];
@@ -55,6 +57,27 @@ const exact=(x,keys)=>object(x)&&Object.keys(x).length===keys.length&&
 const fail=code=>{throw Object.assign(new Error(code),{code});};
 const need=(condition,code)=>{if(!condition)fail(code);};
 export const sha256=bytes=>createHash('sha256').update(bytes).digest('hex');
+
+// Additive compatibility: historical replacement effects keep their exact
+// three-field shape and digest. Insert-only effects use the installer's
+// existing representation; the original hash always comes from protected A.
+export function isWriterPreparationFile(file){
+ const insert=object(file)&&Object.hasOwn(file,'insertions');
+ if(!exact(file,insert?INSERT_EFFECT_FILE_KEYS:EFFECT_FILE_KEYS)||
+  !isScopedWriterPath(file.path)||!['M','A'].includes(file.change)||!SHA64.test(file.afterSha256))return false;
+ if(insert){if(file.change!=='M'||!SHA64.test(file.candidateSha256))return false;validateInsertions(file.insertions);}
+ return true;
+}
+const insertionFields=file=>Object.hasOwn(file,'insertions')?{
+ candidateSha256:file.candidateSha256,
+ insertions:file.insertions.map(({anchor,position,text})=>({anchor,position,text})),
+}:{};
+function matchesEffectFile(file,effect){
+ if(!isWriterPreparationFile(effect)||!exact(file,Object.hasOwn(effect,'insertions')?INSERT_FILE_KEYS:FILE_KEYS))return false;
+ return file.path===effect.path&&file.change===effect.change&&file.afterSha256===effect.afterSha256&&
+  (!Object.hasOwn(effect,'insertions')||file.candidateSha256===effect.candidateSha256&&
+   JSON.stringify(insertionFields(file))===JSON.stringify(insertionFields(effect)));
+}
 
 // Explicit B approval opt-in only. The 360-second contract stays unchanged;
 // a longer Core pause requires a NEW hash-bound approved manifest.
@@ -200,7 +223,7 @@ export function validateWriterBPreparationEffect(effect,{request,issueNumber,sco
   'WRITER_B_PREPARATION_EFFECT_STOP');
  const target=new Map(scope.files.map(f=>[f.path,f.change])),seen=new Set();
  for(const f of effect.files){
-  need(exact(f,['path','change','afterSha256'])&&isScopedWriterPath(f.path)&&
+  need(isWriterPreparationFile(f)&&
    ['M','A'].includes(f.change)&&target.get(f.path)===f.change&&SHA64.test(f.afterSha256)&&
    !seen.has(f.path.toLowerCase()),'WRITER_B_PREPARATION_SCOPE_STOP');
   seen.add(f.path.toLowerCase());
@@ -253,7 +276,7 @@ export function validateWriterBPreimageReceipt({request,ledger,effect}={}){
   seen.add(f.path.toLowerCase());previous.set(f.path,f);
  }
  for(const f of effect.files){
-  need(exact(f,['path','change','afterSha256'])&&isScopedWriterPath(f.path)&&
+  need(isWriterPreparationFile(f)&&
    ['M','A'].includes(f.change)&&SHA64.test(f.afterSha256)&&previous.get(f.path)?.expectedEffect===f.change,
    'WRITER_B_PREIMAGE_FILESET_STOP');
  }
@@ -281,7 +304,7 @@ export function bindWriterBPreimage({request,ledger,effect,observed}={}){
  assertWriterBPreimageBase(result,observed);
  seen.clear();
  const files=effect.files.map(f=>{
-  need(exact(f,['path','change','afterSha256'])&&isScopedWriterPath(f.path)&&
+  need(isWriterPreparationFile(f)&&
    ['M','A'].includes(f.change)&&SHA64.test(f.afterSha256)&&
    !seen.has(f.path.toLowerCase())&&Object.hasOwn(observed.beforeSha256,f.path),
    'WRITER_B_PREIMAGE_FILESET_STOP');
@@ -297,7 +320,9 @@ export function bindWriterBPreimage({request,ledger,effect,observed}={}){
    'WRITER_B_PREIMAGE_FILE_STATE_STOP');
   need(observed.beforeSha256[f.path]===before&&before!==f.afterSha256,
    'WRITER_B_PREIMAGE_FILE_DRIFT_STOP');
-  return Object.freeze({path:f.path,change:f.change,beforeSha256:before,afterSha256:f.afterSha256});
+  const bound={path:f.path,change:f.change,beforeSha256:before,afterSha256:f.afterSha256,...insertionFields(f)};
+  if(bound.insertions){for(const op of bound.insertions)Object.freeze(op);Object.freeze(bound.insertions);}
+  return Object.freeze(bound);
  });
  return Object.freeze({sourceRoot:observed.sourceRoot,baseHead:observed.head,
   baseConfigSourceSha:observed.configSource,files:Object.freeze(files)});
@@ -321,8 +346,7 @@ export function validateWriterBPreparedEffect(manifest,effect,binding){
  need(expected.size===manifest.files.length&&bound.size===manifest.files.length&&
   manifest.files.every(f=>{
    const e=expected.get(f.path),b=bound.get(f.path);
-   return exact(e,['path','change','afterSha256'])&&exact(b,FILE_KEYS)&&
-    exact(f,FILE_KEYS)&&e.change===f.change&&e.afterSha256===f.afterSha256&&
+   return matchesEffectFile(f,e)&&matchesEffectFile(b,e)&&
     b.change===f.change&&b.beforeSha256===f.beforeSha256&&b.afterSha256===f.afterSha256;
   }),'WRITER_B_PREPARED_EFFECT_STOP');
  return manifest;
@@ -416,8 +440,7 @@ export function authorizeScopedLocalWriter({repository,issue,identity,controlSha
  need(manifest.sourceRoot==='E:\\ZGmini\\projects\\zgmini-earnings-history-pc-release'&&
   manifest.sourceBranch===effect.sourceBranch&&manifest.candidateSourceSha===effect.candidateSourceSha&&
   !Object.hasOwn(manifest,'coreMaintenance')&&manifest.files.length===target.size&&
-  manifest.files.every(f=>exact(f,FILE_KEYS)&&target.get(f.path)?.change===f.change&&
-   target.get(f.path)?.afterSha256===f.afterSha256)&&
+  manifest.files.every(f=>matchesEffectFile(f,target.get(f.path)))&&
   manifest.protectedFiles.length===protectedPaths.size&&
   manifest.protectedFiles.every(f=>protectedPaths.has(f.path))&&
   SHA64.test(manifest.runtimeDependencies.taskXmlSha256??''),
