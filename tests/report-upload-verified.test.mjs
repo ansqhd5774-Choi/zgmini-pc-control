@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {createHash} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
-import {renderBoundedReport,projectSourcePreflightReport,uploadVerifiedReportPair,resolveUploadPolicy,hasVerifiedReportComment,confirmVerifiedReportComment} from '../controller/report-upload-verified.mjs';
+import {renderBoundedReport,projectSourcePreflightReport,uploadVerifiedReportPair,resolveUploadPolicy,hasVerifiedReportComment,confirmVerifiedReportComment,verifyReusedReportDelivery} from '../controller/report-upload-verified.mjs';
 // The upload lease regression suite is run by the existing report CI step.
 import {uploadVerifiedReportPairAtomic} from '../controller/report-upload-atomic.mjs';
 import './controller-exclusive-acquire.test.mjs';
@@ -891,4 +891,51 @@ test('#3650 original-only identity fix: new B approves corrected SHA, never inhe
   controlRepository:CONTROL_REPOSITORY,targetControllerSha:target,approvalManifestSha256:hash(raw)};
  assert.equal(validateUpdateRequest(request,raw,{actor:'ansqhd5774-Choi',installedSha:preimage}).manifest.targetSha,target);
  assert.throws(()=>validateUpdateRequest(request,raw,{actor:'ansqhd5774-Choi',installedSha:'f50de351af0ef1502aeca99a913a6a9153fd3f10'}),/UPDATE_INSTALLED_SOURCE_DRIFT/);
+});
+
+test('#5514 duplicate delivery reuses only exact original pair and same-Issue bot receipt',async()=>{
+ const prior={schema:'ZGMINI_PC_RESULT_V1',jobId:'run-12345-1-seat-2',requestId:'pc-fixture-5514',
+  operation:'runner-smoke',seat:2,status:'PASS',code:'RUNNER_COMMAND_EXECUTED',
+  firstFail:null,protectedStateUnchanged:true,actualExecutionSha:'a'.repeat(40)};
+ const report={...prior,jobId:'run-67890-1-seat-1',seat:1,reused:true,
+  reuseCode:'DUPLICATE_REUSED_NO_EXECUTION',prior};
+ const {json,txt}=renderBoundedReport(prior,32768);
+ const repository=params.repository,sha='b'.repeat(40);
+ const marker='<!-- zgmini-pc-result:12345:1:2 -->';
+ const base='results/12345-1-seat-2';
+ const links=['json','txt'].map(ext=>'https://github.com/'+repository+'/blob/main/'+base+'.'+ext);
+ const body=marker+'\n**PASS — RUNNER_COMMAND_EXECUTED**\n\n실행: https://github.com/'+repository+'/actions/runs/12345\n\n'+links.map(x=>'- '+x).join('\n')+'\n\nJSON 결과:\n\n```json\n'+json+'```\n\nTXT 결과:\n\n```text\n'+txt+'```\n';
+ const bot={user:{login:'github-actions[bot]'},body};
+ const calls=[];
+ const api=async(route,method='GET')=>{
+  calls.push({route,method});assert.equal(method,'GET');
+  if(route==='git/ref/heads/main')return {status:200,data:{object:{sha}}};
+  if(route==='contents/'+base+'.json?ref='+sha)return {status:200,data:encoded(json)};
+  if(route==='contents/'+base+'.txt?ref='+sha)return {status:200,data:encoded(txt)};
+  throw Error('unexpected GET');
+ };
+ const args={api,repository,issueNumber:5514,report,project:r=>r,maxReportBytes:32768,
+  readComments:async()=>[bot]};
+ assert.equal(await verifyReusedReportDelivery(args),true);
+ assert.equal(calls.length,3);
+ for(const replacement of [
+  {reused:false},{status:'STATE_UNKNOWN'},{reuseCode:'OTHER'},{requestId:'pc-other-request'},
+  {prior:{...prior,protectedStateUnchanged:false}},{prior:{...prior,resourceLeasesRetained:true}},
+  {prior:{...prior,actualExecutionSha:'c'.repeat(40)}},{prior:{...prior,jobId:report.jobId}},
+  {prior:{...prior,seat:3}}
+ ]){
+  calls.length=0;
+  assert.equal(await verifyReusedReportDelivery({...args,report:{...report,...replacement}}),false);
+  assert.equal(calls.length,0);
+ }
+ for(const comments of [[],[{...bot,user:{login:'someone'}}],[{...bot,body:body+'changed'}]]){
+  calls.length=0;
+  assert.equal(await verifyReusedReportDelivery({...args,readComments:async()=>comments}),false);
+  assert.equal(calls.length,0);
+ }
+ for(const response of [{status:404},{status:503},{status:200,data:encoded('different')}]){
+  assert.equal(await verifyReusedReportDelivery({...args,api:async route=>
+   route.includes('.txt?')?response:api(route)}),false);
+ }
+ assert.equal(await verifyReusedReportDelivery({...args,api:async()=>{throw Error('offline')}}),false);
 });
