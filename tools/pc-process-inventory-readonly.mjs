@@ -33,6 +33,7 @@ import {trustedReceiptDirectory} from './independent-cas-watchdog-runtime.mjs';
 import {createHash} from 'node:crypto';
 import {R6_TARGET,R6_SOURCE_SHA256,R6_CONTROLLER_SHA,R6_CONTROLLER_FILES} from '../watchdog-b/standby-r6-contract.mjs';
 import {inspectTask as inspectMarketParquetTask} from './marketparquet-task-source-readonly.mjs';
+import {inspectSecArchiveCoverage} from './company-sec-archive-coverage-readonly.mjs';
 import {inspectCompanyUniverseSources} from '../controller/company-universe-sources-readonly.mjs';
 import {inspectW03PaidPrivateReadonly,inspectD05PaidThemeFinalOutputsReadonly,inspectD05ConfiguredRegistrationReadonly} from './w03-paid-private-readonly.mjs';
 import {validateRunnerJobRefs,inspectRunnerJobHistory} from './runner-job-history-readonly.mjs';
@@ -827,6 +828,7 @@ export function authenticateProcess(event,env,role){
   const isHttp32=withW05&&raw.probe==='http32-two-host-checkpoints-readonly';
   const isW03Private=withW05&&raw.probe==='w03-paid-private-readonly';
   const isCompanySources=withW05&&raw.probe==='company-universe-sources-readonly';
+  const isCompanySecCoverage=withW05&&raw.probe==='company-sec-archive-coverage-readonly';
   const isFullMaintenance=withW05&&raw.probe==='maintenance-full-status-readonly';
   const isOperator=withW05&&raw.probe==='w05-operator-topology-readonly';
   const is2960=withW05&&raw.probe===PROBE2960;
@@ -871,7 +873,7 @@ export function authenticateProcess(event,env,role){
  const isCiActivation=withW05&&raw.probe===CI_CONTROLLER_B_ACTIVATION_PROBE;
  const isCiNativeLocal=withW05&&raw.probe===CI_NATIVE_PUBLISHER_LOCAL_PROBE;
  const isCiPolicyCas=withW05&&raw.probe===CI_CONTROLLER_B_POLICY_CAS_PROBE;
- const allowedOperatingProbe=withRecoveryCas||isRecoverySnapshot||isCiReceiver||isBacklog||isHttpProvider||is5186Receipt||is5187Receipt||is5188Receipt||is5189Receipt||isW06FixedReceipt||isW06CurrentPoint||isW01Public||isMarketTask||isHttp32||isW03Private||isCompanySources||isFullMaintenance||isOperator||is2960||is3409||isEr1Postcheck||is3516||is4938||is5259||is4834||
+ const allowedOperatingProbe=withRecoveryCas||isRecoverySnapshot||isCiReceiver||isBacklog||isHttpProvider||is5186Receipt||is5187Receipt||is5188Receipt||is5189Receipt||isW06FixedReceipt||isW06CurrentPoint||isW01Public||isMarketTask||isHttp32||isW03Private||isCompanySources||isCompanySecCoverage||isFullMaintenance||isOperator||is2960||is3409||isEr1Postcheck||is3516||is4938||is5259||is4834||
   isD05Writer||isD05PrivateReceipt||isD05Theme||isD05Registration||is3160||isW052821Recovery||
   isCnnStaticGuard||isCnnGitPredicates||isCnnBPins||isCnnBResources||
   isCnnBCore||isW06Task||isR3Watchdog||isR3Wmi||isOrphanSeatMap||isOrphanConsoleCohort||isOrphanOwnerCas||isOrphanSelfNonce||isOrphanSixBirth||isOrphanSixBinary||isMaintenanceReceiver||isR4Runtime||isR5Runtime||isR6Runtime||isS6Preimage||isS6NextPreimage||isS6Predrain||isS6Journal||isS6CurrentJournal||isS6ReceiverLedger||isR4GuardianOrigin||isCiPolicyCas;
@@ -894,6 +896,7 @@ export function authenticateProcess(event,env,role){
   ...(isFullMaintenance?{maintenanceFullStatus:true}:{}),
   ...(isW03Private?{w03PaidPrivateReadonly:true}:{}),
   ...(isCompanySources?{companyUniverseSourcesReadonly:true}:{}),
+  ...(isCompanySecCoverage?{companySecArchiveCoverageReadonly:true}:{}),
   ...(isHttp32?{http32CheckpointsReadonly:true}:{}),
   ...(isRecoverySnapshot?{historicalRecoverySnapshotReadonly:true}:{}),
   ...(isCiReceiver?{ciControllerBReceiverReadonly:true}:{}),
@@ -4016,6 +4019,10 @@ export function collect(role,ctx,env=process.env){
   return {...base,status:http32TwoHostCheckpoints.status==='READ_ONLY_COLLECTED'?'PASS':'STATE_UNKNOWN',
    code:http32TwoHostCheckpoints.reason??'HTTP32_LOCAL_CHECKPOINTS_COLLECTED',http32TwoHostCheckpoints};
  }
+ if(ctx.companySecArchiveCoverageReadonly===true){
+  const {status,code,...coverage}=inspectSecArchiveCoverage('E:/ZGmini/data');
+  return {...base,status,code,companySecArchiveCoverage:coverage};
+ }
  if(ctx.companyUniverseSourcesReadonly===true){
   const {status,code,stockDaily,secArchive,secFacts,secSubmissions}=inspectCompanyUniverseSources('E:/ZGmini/data');
   // Explicit projection: dates, counts, fixed states only. No raw rows or paths.
@@ -4327,6 +4334,7 @@ export function toText(r){
   'c2505RecoveryCode='+(r.c2505RecoveryCheckpoint?.code??'NOT_APPLICABLE'),
   'c2505ByteProof='+(r.c2505ByteProof?.status??'NOT_APPLICABLE'),
   'marketParquetTaskStatus='+(r.marketParquetTaskSource?.status??'NOT_APPLICABLE'),
+  ...(r.companySecArchiveCoverage?['companySecArchiveCoverage='+JSON.stringify(r.companySecArchiveCoverage)]:[]),
   ...(r.companyUniverseSources?['companyUniverseSources='+JSON.stringify(r.companyUniverseSources)]:[]),
   'w03PaidPrivateStatus='+(r.w03PaidPrivate?.status??'NOT_APPLICABLE'),
   'w03PaidPrivateCode='+(r.w03PaidPrivate?.code??'NOT_APPLICABLE'),
