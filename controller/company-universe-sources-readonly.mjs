@@ -48,7 +48,7 @@ function archiveInventory(root,base,execFile){
  const s=before.stat;if(s.size<1||s.size>16*1024**3)return {state:'LIMIT_EXCEEDED'};
  try{
   const tar=process.platform==='win32'?path.join(process.env.SystemRoot??'C:\\Windows','System32','tar.exe'):'tar';
-  const list=String(execFile(tar,['-tf',file],{encoding:'utf8',timeout:90000,maxBuffer:32*1024*1024,windowsHide:true})).split(/\r?\n/).filter(Boolean);
+  const list=String(execFile(tar,['-tf',file],{encoding:'utf8',timeout:45000,maxBuffer:32*1024*1024,windowsHide:true})).split(/\r?\n/).filter(Boolean);
   const after=state(root,file,'file');if(after.state!=='PRESENT'||after.stat.size!==s.size||after.stat.mtimeMs!==s.mtimeMs||after.stat.ino!==s.ino||after.stat.dev!==s.dev)return {state:'CHANGED_DURING_READ'};
   return {state:'ZIP_MEMBER_NAMES_INVENTORIED_NOT_CONTENT_VALIDATED',bytes:s.size,modifiedAt:s.mtime.toISOString(),...summarizeArchiveNames(list)};
  }catch{return {state:'ZIP_LIST_UNVERIFIED'};}
