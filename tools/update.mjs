@@ -1226,6 +1226,14 @@ function retiredIranEvidence(schtasks){
  const inventory=spawnSync(schtasks,['/Query','/FO','CSV','/NH'],opt);
  return confirmRetiredIranAbsent({exact,inventory});
 }
+// Called only while owning the Controller update lease. The Writer side
+// acquires its existing mutex before checking that lease. At least one
+// contender sees the other; no second lock or wait cycle is introduced.
+export function assertWriterProtectionAvailable({writerLock='E:/ZGmini/data/pc-writer/writer-source-install.lock',io=fs}={}){
+ try{io.lstatSync(writerLock);}
+ catch(error){if(error?.code==='ENOENT')return;throw error;}
+ need(false,'CONTROLLER_WRITER_MUTATION_BUSY');
+}
 export function protectedSnapshot() {
  // Existing Core task XML hashes + PC writer config hashes, read-only.
  const dataRoot='E:/ZGmini/data',out={files:{},tasks:{}};
@@ -4337,9 +4345,15 @@ export async function command(args=process.argv.slice(2)) {
  preInstallOperation='capturePrevalidationBaseline';await ports.capturePrevalidationBaseline();
  }catch(error){error.failureStage='PRE_INSTALL';error.failureOperation=preInstallOperation;throw error;}
  if(cmd==='preflight')return {status:'PASS',code:'PRE_INSTALL_READONLY_VERIFIED',actualControllerSha:installedManifest().installedSha,requestId,installAttempted:false};
- const installLock=acquireMaintenanceLock(maintenanceRoot,'controller-install');
+ const installLock=acquireMaintenanceLock(maintenanceRoot,'controller-install',{purpose:'controller-update'});
  let retained=false;
  try{
+  // Refresh the baseline under the existing lease before staging or pausing.
+  // A busy Writer returns PRE_INSTALL without consuming the request ledger.
+  try{
+   assertWriterProtectionAvailable();
+   await ports.capturePrevalidationBaseline();
+  }catch(error){error.failureStage='PRE_INSTALL';error.failureOperation='capturePrevalidationBaseline';throw error;}
   const result=await applyApprovedUpdate(request,ports);
   if(result.status==='RECOVERY_REQUIRED'){installLock.holdForRecovery();retained=true;}
   return result;

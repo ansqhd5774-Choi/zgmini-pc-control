@@ -1638,3 +1638,48 @@ test('backup preserves the original protection before rejecting drift',()=>{
  assert.ok(verify>=0&&persist>verify&&compare>persist);
  assert.equal(body.split('PROTECTED_BEFORE.json').length,2);
 });
+
+
+import {assertWriterProtectionAvailable} from '../tools/update.mjs';
+import {acquireMaintenanceLock} from '../tools/maintenance-lock.mjs';
+import {assertControllerProtectionAvailable} from '../writer-b/windows-adapter.mjs';
+
+test('existing two lease handshake refuses overlapping protected writes without new lock',t=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'zgmini-protection-handshake-'));
+ t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+ const lock=path.join(root,'writer-source-install.lock'),leaseDir=path.join(root,'leases','controller-install');
+ const controller=()=>acquireMaintenanceLock(root,'controller-install',{purpose:'controller-update'});
+ const checkController=()=>assertControllerProtectionAvailable({leaseDir});
+ const checkWriter=()=>assertWriterProtectionAvailable({writerLock:lock});
+ checkController();checkWriter();
+ // Writer acquired first: Controller sees it, releases only its own lease.
+ fs.writeFileSync(lock,'writer-request',{flag:'wx'});
+ checkController();
+ let c=controller();assert.throws(checkWriter,{code:'CONTROLLER_WRITER_MUTATION_BUSY'});
+ c.release();assert.equal(fs.readFileSync(lock,'utf8'),'writer-request');fs.unlinkSync(lock);
+ // Controller acquired first: Writer owns its own mutex, but never mutates.
+ c=controller();checkWriter();fs.writeFileSync(lock,'writer-request',{flag:'wx'});
+ assert.throws(checkController,{code:'WRITER_B_CONTROLLER_PROTECTION_BUSY_STOP'});
+ fs.unlinkSync(lock);c.release();
+ // Both acquire before either check: both refuse; no wait cycle.
+ c=controller();fs.writeFileSync(lock,'writer-request',{flag:'wx'});
+ assert.throws(checkWriter,{code:'CONTROLLER_WRITER_MUTATION_BUSY'});
+ assert.throws(checkController,{code:'WRITER_B_CONTROLLER_PROTECTION_BUSY_STOP'});
+ fs.unlinkSync(lock);c.release();
+ // Only a Controller update purpose is coordinated, not unrelated installs.
+ c=acquireMaintenanceLock(root,'controller-install');checkController();c.release();
+ fs.mkdirSync(leaseDir);assert.throws(checkController,{code:'WRITER_B_CONTROLLER_PROTECTION_BUSY_STOP'});fs.rmdirSync(leaseDir);
+ c=controller();c.holdForRecovery();
+ assert.throws(checkController,{code:'WRITER_B_CONTROLLER_PROTECTION_BUSY_STOP'});
+ assert.doesNotThrow(()=>assertControllerProtectionAvailable({leaseDir,isAlive:()=>false}));
+ assert.equal(fs.existsSync(path.join(leaseDir,'RECOVERY_REQUIRED.json')),true);
+});
+
+test('normal update checks existing Writer mutex and refreshes baseline before applying',()=>{
+ const source=fs.readFileSync(new URL('../tools/update.mjs',import.meta.url),'utf8');
+ const body=source.slice(source.lastIndexOf("const installLock=acquireMaintenanceLock(maintenanceRoot,'controller-install'"));
+ assert.ok(body.includes("{purpose:'controller-update'}"));
+ assert.ok(body.indexOf('assertWriterProtectionAvailable();')<body.indexOf('await ports.capturePrevalidationBaseline();'));
+ assert.ok(body.indexOf('await ports.capturePrevalidationBaseline();')<body.indexOf('await applyApprovedUpdate(request,ports)'));
+ assert.ok(body.includes('finally{if(!retained)installLock.release();}'));
+});
