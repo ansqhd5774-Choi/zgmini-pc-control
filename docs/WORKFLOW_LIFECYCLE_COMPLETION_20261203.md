@@ -64,3 +64,10 @@
 - 초기 CI 46997484546 신규 정규식 이스케이프 오류 1건은 테스트 literal 조건으로 수정하고 재검증 성공. 기존 검증/인증을 제거하지 않았다.
 - 앞선 원장의 162.325ms 격리 시험 기록은 실제 당시 실행 로그 미확인으로 유효 증거에서 제외한다. 이번 실제 Node v22.16.0 Linux TEMP 시험에서 원본 r17-b-claim.mjs Git blob `f8dfe2e82de372a7877fcfda9c247d3ff07c666f` 일치, 9/9 PASS(실제 lock/Claim 5건 + GitHub queue 모형 4건), 0 FAIL/0 SKIP, 129.802892ms. Windows 통합/실제 운영 성능 검증 아님.
 - 고정 Inflation19 A 마지막 검색 #362 11/05 KST closed, CNN Sidecar #3857 11/26 closed, Generic B/Sidecar의 Private 조건 유지. 역사 경로를 활성화하지 않는다. 다음: 현재 Public/단일 PC의 실제 Writer B·독립 A 경로와 영수증 게시에서 직접 실익 있는 잔존 결합 확인. #5476의 scoped prepare 권한 변경과 중복 금지. 운영 재실행 금지, 소스 반영과 실제 결과 분리. #5480 OPEN.
+
+### #5480 2차 — Writer B preclaim 자연 유휴 관측 분리 (2026-12-03 KST)
+- [PR #5484](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/5484) Main `93c0b4350f70a02f414e276bbbf16b643e0a055a`, exact HEAD `326ea3c47c4ecd1caf99a4e2a1f95845f4e82e3f`. 관련 CI 5/5 SUCCESS: 46999866954, 46999866955, 46999867016, 46999867041, 46999867138. Native Writer B source-review Windows Job 143889196831: 346/346 및 13/13 PASS; Ubuntu Job 143889197493: 341 PASS/5 SKIP/0 FAIL(346). 새 8개 회귀는 두 환경 모두 PASS. Hosted 검증이며 실제 운영 PC 적용/성공 아님.
+- 최신 Main 재조회 3개 blob 일치: installer.mjs `21e676a96486479fe9098073dce3d9a8fe62411b`, windows-adapter.mjs `bec4a961d24e0b9b730074acb577b5303f56f458`, installer.test.mjs `78e3e22d223b15699f5de622b78699f2ea1dd5a1`.
+- 기존 natural-idle preclaim 최대 360초 polling은 lock 밖으로 이동. 승인된 drain 방식/다른 adapter 기존 계약 유지. 정확한 새 lock 획득 후 원본/후보 재검증과 Core 즉시 재확인. Core 재시작에 따른 두 종류의 기존 대기 코드만 claim 전에 lock을 정확히 한 번 해제하고 기존 360초 예산 내 재관측/재검증; 해제 불명은 recovery-required, 중복 해제/재획득 금지. 실제 claim/backup/prepare/후속 90초 idle/최종 pause CAS/drain/복구 유지. 기존 소비/lock 점유 확인은 그대로 최종 acquire에서 재검증. 무관한 preflight 오류는 대기 반복하지 않음.
+- 설계 선택: 정상 자연 유휴 경로에도 잠금 밖 선행 관측과 잠금 내 최신 Core probe를 적용하므로 기존 원본 확인보다 관측이 먼저 발생하고 추가 probe 1개가 생길 수 있음. 장기 대기 중 mutex 미점유가 목표이며 총 실행시간/실제 절감 미측정. 역사 Private Workflow의 job-level 공통 queue는 변경하지 않음. 공개 권한 확대·운영 PC 설치·원본 요청 재실행 없음.
+- 남은 범위: 실제 활성 독립 A 및 결과 게시 경로의 실익 있는 잔존 결합 검토/필요시 최소 수정. 기존 atomic publisher 및 영수증 재전송, #5440 완료와 #5476 별도 권한 범위 유지. 운영 검증은 향후 실제 승인된 해당 작업에서만 확인; 별도 실증 목적의 설치 요청이나 예약 추가 금지. #5480 OPEN.
