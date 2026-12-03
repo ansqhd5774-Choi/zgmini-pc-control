@@ -1,0 +1,13 @@
+{
+  "schema": "ZGMINI_PC_MAINTENANCE_RESULT_V1",
+  "requestId": "pc-update-18830000-5665-4cf1-9a31-202612040001",
+  "targetControllerSha": "c98646d1cf7c26993058a386d9ce7a7d69136ac2",
+  "status": "UNKNOWN",
+  "code": "PROTECTED_STATE_DRIFT",
+  "lastPass": "RECOVERY_REQUIRED",
+  "firstFail": "DRAINED",
+  "actualControllerSha": "f26d3c07ee4db79270659e4b048592904bbf6537",
+  "recoverySha": null,
+  "protectedStateUnchanged": null,
+  "workflowEnabled": false
+}
