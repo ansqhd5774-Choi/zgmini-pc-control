@@ -18,7 +18,30 @@
     {
       "path": "scripts/pc-writer/local-cycle.mjs",
       "change": "M",
-      "afterSha256": "febe647cd579fd065b54b60a684e53463b31b6a2fc07d863b095d0f95bd735d6"
+      "afterSha256": null,
+      "candidateSha256": "febe647cd579fd065b54b60a684e53463b31b6a2fc07d863b095d0f95bd735d6",
+      "insertions": [
+        {
+          "anchor": " // Paid sector/theme inputs share one stored archive; no extra Task or publisher.",
+          "position": "before",
+          "text": " let nasdaqOutcome={nonBlocking:true,status:lane!=='core'?'SKIPPED_KOREA_LANE':\n  process.argv.includes('--publish')?'NASDAQ_ETF_OUTCOME_UNVERIFIED':'SKIPPED_READONLY_LANE'};\n"
+        },
+        {
+          "anchor": "   console.log('US_BREADTH_PAID_R2 '+JSON.stringify(",
+          "position": "before",
+          "text": "   const runPaidUsR2WithOutcome=runPaidUsR2StoredCycle;\n   {\n    const runPaidUsR2StoredCycle=(root,options)=>runPaidUsR2WithOutcome(root,{...options,onNasdaqOutcome:outcome=>{nasdaqOutcome=outcome;}});\n"
+        },
+        {
+          "anchor": "    await runPaidUsR2StoredCycle(base,{publish:true})));",
+          "position": "after",
+          "text": "   }\n"
+        },
+        {
+          "anchor": " save(path.join(base,'local-cycle-last-run.json'),report);console.log(JSON.stringify(report));",
+          "position": "before",
+          "text": " report.nasdaq=nasdaqOutcome;\n"
+        }
+      ]
     }
   ],
   "protectedPaths": []
