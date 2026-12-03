@@ -1627,3 +1627,14 @@ test('S6 uncertain GitHub Issue POST remains durable POSTING and never retries',
  assert.throws(()=>reconcileMaintenanceBacklog(args),/BACKLOG_REPLAY_OUTCOME_UNKNOWN/);
  assert.equal(posts,1);
 });
+
+
+test('backup preserves the original protection before rejecting drift',()=>{
+ const source=fs.readFileSync(new URL('../tools/update.mjs',import.meta.url),'utf8');
+ const body=source.slice(source.indexOf('  backup:async()=>{'),source.indexOf('  stopOwnSupervisor:async()=>{'));
+ const verify=body.indexOf("'BACKUP_VERIFY_FAILED'");
+ const persist=body.indexOf("writeJson(path.join(backupRoot,'PROTECTED_BEFORE.json'),protectedBefore);");
+ const compare=body.indexOf("need(JSON.stringify(protectedSnapshot())===JSON.stringify(protectedBefore),'PROTECTED_STATE_DRIFT');");
+ assert.ok(verify>=0&&persist>verify&&compare>persist);
+ assert.equal(body.split('PROTECTED_BEFORE.json').length,2);
+});
