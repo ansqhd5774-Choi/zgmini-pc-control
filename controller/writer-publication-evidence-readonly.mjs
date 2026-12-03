@@ -5,6 +5,7 @@ import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {DatabaseSync} from 'node:sqlite';
 import {readFixedReadonlyBytes} from './fixed-readonly-bytes.mjs';
+import {readPublicMarketRows} from './cnn-public-d1-api-readback-readonly.mjs';
 import {inspectER1DecemberSavedEvidence} from './market-calendar-er1-dec31-evidence-readonly.mjs';
 
 const SHA40=/^[a-f0-9]{40}$/i;
@@ -214,3 +215,108 @@ export function inspectWriterPublicationEvidence(dataRoot,{fileSystem=fs,
  return result;
 }
 
+
+ // Fixed W01 public-point acceptance through the existing authenticated Runner.
+ // Public API is the only source of values returned; never return private Writer
+ // statuses, reasons, factor values, paths, hashes, or unposted scores.
+const W01_PUBLIC_URL='https://zgmini.kr/api/market-score';
+const W01_MAX=2_000_000;
+const W01_PERIODS=['week','month','threeMonth','sixMonth','year'];
+const W01_SQL='SELECT body,stored_at FROM market_public_snapshots_v1 WHERE snapshot_key=? LIMIT 2';
+const w01Score=n=>typeof n==='number'&&Number.isFinite(n)&&n>=0&&n<=100;
+const w01Delta=n=>n===null||(typeof n==='number'&&Number.isFinite(n)&&Math.abs(n)<=100);
+const w01Epoch=n=>Number.isSafeInteger(n)&&n>0?n:null;
+function w01PublicShape(body){
+ if(body?.status!=='SUCCESS'||!strictDay(body.asOfDate)||!Array.isArray(body.domains))return null;
+ const domains=body.domains.filter(d=>d?.id==='inflation');
+ if(domains.length!==1)return null;
+ const d=domains[0],trend=d.trend,ids=d.indicators;
+ if(d.status!=='READY'||d.methodologyVersion!=='CM_INFLATION_30_V2'||
+  !strictDay(d.asOfDate)||d.asOfDate>body.asOfDate||!w01Score(d.score)||
+  !Array.isArray(ids)||ids.length!==30||
+  new Set(ids.map(x=>x?.id)).size!==30||
+  !ids.every(x=>W01_IDS.has(x?.id)&&x.status==='READY'&&w01Score(x.score))||
+  !Array.isArray(trend)||!trend.length||trend.length>367||
+  !trend.every((x,i)=>strictDay(x?.label)&&(x.value===null||w01Score(x.value))&&
+   x.label<=d.asOfDate&&(i===0||trend[i-1].label<x.label))||
+  trend.at(-1).label!==d.asOfDate||trend.at(-1).value!==d.score||
+  !d.scoreComparisons||!W01_PERIODS.every(k=>Object.hasOwn(d.scoreComparisons,k)&&w01Delta(d.scoreComparisons[k])))return null;
+ return {snapshotDate:body.asOfDate,asOfDate:d.asOfDate,score:d.score,
+  methodologyVersion:'CM_INFLATION_30_V2',factorCount:30,
+  trend:trend.map(x=>({label:x.label,value:x.value})),
+  comparisons:Object.fromEntries(W01_PERIODS.map(k=>[k,d.scoreComparisons[k]]))};
+}
+function w01Row(row){
+ if(typeof row?.body!=='string'||Buffer.byteLength(row.body)>W01_MAX||!w01Epoch(row.stored_at))return null;
+ try{const point=w01PublicShape(JSON.parse(row.body));return point?{point,storedAt:row.stored_at,bodyHash:hash(row.body)}:null;}
+ catch{return null;}
+}
+const w01Same=(a,b)=>Boolean(a&&b&&JSON.stringify(a)===JSON.stringify(b));
+function readW01Local(dataRoot,day,{fileSystem=fs}={}){
+ const filename=path.join(dataRoot,'pc-writer','storage','core.sqlite');
+ const root=fileSystem.realpathSync.native(dataRoot),real=fileSystem.realpathSync.native(filename);
+ const rel=path.relative(root,real),stat=fileSystem.lstatSync(filename);
+ if(!rel||rel==='..'||rel.startsWith('..'+path.sep)||path.isAbsolute(rel)||
+  !stat.isFile()||stat.isSymbolicLink())throw Error('W01_LOCAL_PATH_UNVERIFIED');
+ let db,current,dayRow;
+ try{
+  db=new DatabaseSync(filename,{readOnly:true,timeout:1000});
+  db.exec('PRAGMA query_only=ON; BEGIN');
+  const stmt=db.prepare(W01_SQL);
+  const single=key=>{const rows=stmt.all(key);return rows.length===1?rows[0]:null;};
+  current=single('current');dayRow=single(day);
+ }finally{db?.close();}
+ const writer=readLedger(dataRoot,'local-writer-last-run.json',{fileSystem});
+ const ledger=readLedger(dataRoot,'local-market-ledger.json',{fileSystem});
+ const file=readFixedReadonlyBytes(path.join(dataRoot,'pc-writer','local-market-result.json'),
+  {fileSystem,verifiedRoot:dataRoot,minBytes:2,maxBytes:W01_MAX});
+ return {current,day:dayRow,writer:writer.value??null,ledger:ledger.value??null,
+  resultHash:file.ok?hash(file.bytes):null};
+}
+async function fetchW01Public(fetcher=fetch){
+ const res=await fetcher(W01_PUBLIC_URL,{method:'GET',redirect:'error',
+  headers:{accept:'application/json','cache-control':'no-cache'},signal:AbortSignal.timeout(12000)});
+ if(!res.ok||!res.body||Number(res.headers.get('content-length')??'0')>W01_MAX)return null;
+ const reader=res.body.getReader(),chunks=[];let n=0;
+ try{while(n<=W01_MAX){const {done,value}=await reader.read();if(done)break;
+  n+=value.byteLength;if(n>W01_MAX)break;chunks.push(value);}}
+ finally{await reader.cancel().catch(()=>{});}
+ return n<=W01_MAX?JSON.parse(Buffer.concat(chunks).toString('utf8')):null;
+}
+export async function inspectW01PublicReadback(dataRoot,{
+ localRead=readW01Local,queryFixed=readPublicMarketRows,fetchFixed=fetchW01Public,fileSystem=fs
+}={}){
+ const base={status:'STATE_UNKNOWN',code:'W01_PUBLIC_V2_NOT_OBSERVED',
+  evidenceScope:'PUBLIC_V2_CURRENT_AND_DATED_SNAPSHOT_ONLY',
+  publicPoint:null,stages:{localCurrent:false,localDay:false,writerLinked:false,
+   d1Current:false,d1Day:false,publicationLedgerMatched:false},
+  providerCalls:0,d1Writes:0,operationalWrites:0};
+ if(typeof dataRoot!=='string'||!path.isAbsolute(dataRoot))return base;
+ let point;
+ try{point=w01PublicShape(await fetchFixed());}catch{return base;}
+ if(!point)return base;
+ // All returned values originate solely from the already public GET.
+ const {trend,...safe}=point;
+ base.publicPoint={...safe,trendPoints:trend.length,trendLast:trend.at(-1)};
+ let local=null,remote=null;
+ try{local=await localRead(dataRoot,point.snapshotDate,{fileSystem});}catch{}
+ try{remote=await queryFixed(dataRoot,point.snapshotDate,{fileSystem});}catch{}
+ const lc=w01Row(local?.current),ld=w01Row(local?.day),dc=w01Row(remote?.current),dd=w01Row(remote?.day);
+ const match=x=>w01Same(x?.point,point);
+ const currentMatched=match(lc),dayMatched=match(ld)&&lc?.storedAt===ld?.storedAt&&lc?.bodyHash===ld?.bodyHash;
+ const d1Current=match(dc)&&lc?.storedAt===dc?.storedAt;
+ const d1Day=match(dd)&&lc?.storedAt===dd?.storedAt;
+ const w=local?.writer,ledger=local?.ledger,evidence=projectInflation30(w);
+ const writerLinked=Boolean(currentMatched&&dayMatched&&w?.mode==='PUBLISH'&&
+  SHA40.test(w?.source??'')&&Number.isFinite(Date.parse(w?.at))&&Date.parse(w.at)<=lc.storedAt&&
+  w?.market?.status==='VERIFIED'&&w.market.storedAt===lc.storedAt&&
+  evidence.status==='READY'&&evidence.methodologyVersion===point.methodologyVersion&&
+  evidence.asOfDate===point.asOfDate&&local?.resultHash===lc.bodyHash);
+ const publicationLedgerMatched=Boolean(currentMatched&&ledger?.status==='VERIFIED'&&
+  ledger.storedAt===lc.storedAt&&ledger.bodyHash===lc.bodyHash);
+ base.stages={localCurrent:currentMatched,localDay:dayMatched,writerLinked,
+  d1Current,d1Day,publicationLedgerMatched};
+ const all=Object.values(base.stages).every(Boolean);
+ return {...base,status:all?'PASS':'STATE_UNKNOWN',
+  code:all?'W01_PUBLIC_V2_MATCHED':'W01_PUBLIC_V2_NOT_FULLY_MATCHED'};
+}
