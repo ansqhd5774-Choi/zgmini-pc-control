@@ -469,6 +469,7 @@ export async function createWatchdogRefreshSourceCheckout(prepared,{
 export const independentWriterExecutionFiles=Object.freeze([
  'writer-b/independent-receiver-entry.mjs','writer-b/contract.mjs',
  'writer-b/single-pc-owner-once.mjs','writer-b/windows-adapter.mjs',
+ 'writer-b/preparation-task-evidence.mjs','controller/task-vbs-chain.mjs',
  'writer-b/installer.mjs','writer-b/git-environment.mjs','writer-b/insert-only-patch.mjs',
  'writer-b/import-availability.mjs','writer-b/preflight.mjs','writer-b/git-stage.mjs',
  'writer-b/provenance.mjs','writer-b/unrelated-snapshot.mjs','writer-b/windows-guards.mjs',

@@ -56,6 +56,7 @@ jobs:
           writer-b/contract.test.mjs
           writer-b/installer.test.mjs
           writer-b/single-pc-owner-once.test.mjs
+          writer-b/preparation-task-evidence.test.mjs
           writer-b/independent-effect-claim.test.mjs
           tests/independent-writer-receiver.test.mjs
           writer-b/us-breadth-r2-guarded-fourfile-approval.test.mjs
