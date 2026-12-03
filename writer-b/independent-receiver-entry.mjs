@@ -1,11 +1,18 @@
 // Fixed entry for the installed, authenticated independent Maintenance Receiver.
 // No CLI, scheduler, arbitrary paths or commands in Issue input.
 import {readIndependentWriterRequest,authorizeIndependentScopedWriter,sha256,validateWriterBPreparationEffect} from './contract.mjs';
-import {validateScopedPreparationIssue,readScopedWriterLedger} from './single-pc-owner-once.mjs';
+import {validateScopedPreparationIssue,readScopedWriterLedger,privatePreparationImportEvidence} from './single-pc-owner-once.mjs';
 import {validatePreimageApproval} from '../controller/preimage-manifest-contract.mjs';
-import {assertScopedWriterBBaseBeforeCandidate,prepareScopedWriterBValidated,makeWindowsBAdapter} from './windows-adapter.mjs';
+import {assertScopedWriterBBaseBeforeCandidate,prepareScopedWriterBValidated,makeWindowsBAdapter,safePreparationDiagnostics} from './windows-adapter.mjs';
 import {performWriterBInstall} from './installer.mjs';
 const need=(ok,code)=>{if(!ok)throw Object.assign(Error(code),{code});};
+
+// The installed Receiver may retain this bounded projection in its local
+// request ledger only. The existing report normalizer never receives it.
+export function projectIndependentWriterPreparationFailure(error){
+ const groups=safePreparationDiagnostics(error);
+ return {...(groups?{preparationDiagnostics:groups}:{}),...privatePreparationImportEvidence(error)};
+}
 
 // All evidence is obtained from the Receiver's actual canonical API and the
 // fixed protected local ledger. The caller does not supply a manifest or
