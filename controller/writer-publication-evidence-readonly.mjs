@@ -102,6 +102,37 @@ export function projectW05SavedSidecars(writer){
   productionVerified:false,publicApiUiVerified:false};
 }
 
+// W01: independent, protected local projection; never a public receipt or gate.
+const W01_METHODS=new Set(['CM_INFLATION_30_V1','CM_INFLATION_30_V2']);
+const W01_STATES=new Set(['READY','PARTIAL','CALCULATION_FAILED']);
+const W01_IDS=new Set(['1','2','3','4','5','6','7','8','9','10','11','12','13','14',
+ '16','18','19','21','22','23','24','25','26','28','29','31',
+ 'corePce','coreCpi','cpi','inflationExpectations']);
+const W01_REASONS=new Set(['STORED_SERIES_UNAVAILABLE','TARGET_OR_VALUE_UNAVAILABLE',
+ 'ALIGNED_YOY_OR_REFERENCE_UNAVAILABLE','THREE_MONTH_REFERENCE_UNAVAILABLE',
+ 'SCORE_UNAVAILABLE','SOURCE_VINTAGE_NOT_AVAILABLE','NATIVE_OBSERVATION_INVALID',
+ 'OBSERVATION_AVAILABILITY_INVALID','WEEKLY_OBSERVATION_DAY_INVALID',
+ 'NO_OBSERVATION_AVAILABLE_AS_OF','NATIVE_YEAR_COMPARISON_UNAVAILABLE',
+ 'NATIVE_REFERENCE_COVERAGE_UNAVAILABLE']);
+const strictDay=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&
+ Number.isFinite(Date.parse(v+'T00:00:00Z'))&&
+ new Date(v+'T00:00:00Z').toISOString().slice(0,10)===v;
+export function projectInflation30(writer){
+ const d=writer?.inflation30;
+ if(!d||typeof d!=='object'||Array.isArray(d))return {status:'NOT_OBSERVED'};
+ const status=W01_STATES.has(d.status)?d.status:'UNKNOWN';
+ const ids=Array.isArray(d.missingFactors)&&d.missingFactors.length<=30&&
+  d.missingFactors.every(id=>W01_IDS.has(id))&&
+  new Set(d.missingFactors).size===d.missingFactors.length?d.missingFactors:null;
+ const reasons=ids===null?null:Object.fromEntries(ids.map(id=>[id,
+  W01_REASONS.has(d.reasons?.[id])?d.reasons[id]:null]));
+ return {status,methodologyVersion:W01_METHODS.has(d.selectedMethodology)?d.selectedMethodology:null,
+  asOfDate:strictDay(d.selectedAsOfDate)?d.selectedAsOfDate:null,
+  missingFactors:ids===null?null:[...ids],reasons,
+  // A selection may be a preserved previous release. It is not local/D1 readback.
+  evidenceScope:'WRITER_CALCULATION_REPORT_ONLY'};
+}
+
 export function inspectWriterPublicationEvidence(dataRoot,{fileSystem=fs,
  readOutput=readER1LocalOutput}={}){
  const result={status:'STATE_UNKNOWN',code:'ER1_WRITER_EVIDENCE_UNAVAILABLE',
@@ -139,6 +170,7 @@ export function inspectWriterPublicationEvidence(dataRoot,{fileSystem=fs,
   status:safeStatus(w.status)};
  result.er1Future={status:safeStatus(w.er1Future?.status),months,failures:failed};
  result.w05Sidecars=projectW05SavedSidecars(w);
+ try{result.w01=projectInflation30(w);}catch{result.w01={status:'EVIDENCE_UNAVAILABLE'};}
  if(ledger.state==='READY'){
   const l=ledger.value;
   result.ledger={state:'READY',status:safeStatus(l.status),
