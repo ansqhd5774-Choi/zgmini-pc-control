@@ -247,3 +247,15 @@ for(const [name,mutate] of Object.entries({
  missingBefore:f=>f.files.delete(f.pins[1][1]+'/config.original.bin'),
  rollback:f=>{const k=f.pins[3][1]+'/journal.jsonl';f.files.set(k,Buffer.from(f.files.get(k).toString().replace('CORE_RESUMED','CONFIG_ROLLED_BACK')));}
 }))test('Writer chain refuses '+name,()=>{const f=writerChainFixture();mutate(f);assert.throws(()=>verify5667WriterChain(f.args));});
+
+test('post-resume reconciliation archives only an unchanged completed phase',async()=>{
+ const {plan5667PostResumeReconciliation}=await import('../tools/controller-intake-recovery.mjs');
+ const requestId='pc-update-18830000-5665-4cf1-9a31-202612040001',actualControllerSha='f26d3c07ee4db79270659e4b048592904bbf6537';
+ const keys=['ledger','owner','marker','backlog','host','snapshot','historicalProtection','writerProof','currentProtection','originalApproval'];
+ const prepared={schema:'ZGMINI_PC_PRE_SWITCH_INTAKE_PLAN_V1',requestId,actualControllerSha,originalBaselineMissing:true,originalBaselineReconstructed:false,cas:Object.fromEntries(keys.map(k=>[k,'a'.repeat(64)]))};
+ const e={prepared,current:{cas:{...prepared.cas,backlog:'b'.repeat(64)},ownerAlive:false,status:{runtimeState:'HEALTHY',localControllerState:'HEALTHY',runnerRegistryState:'ALL_SIX_ONLINE',maintenanceState:'HEALTHY',workflowState:'active',actualControllerSha,installLock:{held:true,recoveryRequired:true}},backlog:{requestId,resumedAt:'2026-12-04T00:00:00Z',windows:[{resumedAt:'2026-12-04T00:00:00Z'}],replays:{one:{status:'DONE'}}}},reservationOwnerDead:true,writerLockMatches:true,effectMatches:true};
+ const result=plan5667PostResumeReconciliation(e);assert.equal(result.workflowChanged,false);assert.equal(result.backlogReplayed,false);assert.equal(result.originalRequestRetried,false);
+ for(const mutate of [x=>x.current.cas.host='c'.repeat(64),x=>x.current.status.workflowState='disabled_manually',x=>x.current.ownerAlive=true,x=>x.current.backlog.replays.one.status='POSTING',x=>x.reservationOwnerDead=false,x=>x.writerLockMatches=false,x=>x.effectMatches=false,x=>x.prepared.originalBaselineReconstructed=true]){
+  const bad=structuredClone(e);mutate(bad);assert.throws(()=>plan5667PostResumeReconciliation(bad));
+ }
+});

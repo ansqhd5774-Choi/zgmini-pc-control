@@ -526,6 +526,17 @@ async function execute5667Windows(mode,sourceSha){
 }
 
 export async function main(args=process.argv.slice(2)){
+ if(args.length===3&&['inspect-resumed-5667','complete-resumed-5667'].includes(args[0])&&args[1]==='--source-sha'&&sha40(args[2])){
+  const sourceSha=args[2];
+  if(args[0]==='inspect-resumed-5667'){const e=inspect5667PostResumeWindows();return {status:'PRE_SWITCH_POST_RESUME_VERIFIED',sourceSha,requestId:REQUEST5667,recordName:e.recordName,hashes:e.hashes};}
+  const rel='approvals/maintenance-recoveries/'+REQUEST5667+'.preswitch-resume.json';
+  const bytes=fs.readFileSync(path.join(repo,rel)),a=JSON.parse(bytes),remote=gh('contents/'+rel+'?ref=main');
+  need(remote.type==='file'&&Buffer.from(remote.content??'','base64').equals(bytes)&&a.sourceSha===sourceSha,'PRE_SWITCH_RESUME_MAIN_APPROVAL_DRIFT');
+  for(const f of a.files??[]){need(preSwitch5667SourceFiles.includes(f.path)&&digest(fs.readFileSync(path.join(repo,f.path)))===f.sha256&&digest(execFileSync('git',['show',sourceSha+':'+f.path],{cwd:repo,windowsHide:true}))===f.sha256,'PRE_SWITCH_RESUME_SOURCE_DRIFT');}
+  need(a.files?.length===preSwitch5667SourceFiles.length&&new Set(a.files.map(f=>f.path)).size===a.files.length,'PRE_SWITCH_RESUME_SOURCE_SET_INVALID');
+  return complete5667PostResumeWindows({sourceSha,approval:a});
+ }
+
  if(args.length===3&&['inspect-preswitch','reconcile-preswitch'].includes(args[0])&&args[1]==='--source-sha'&&sha40(args[2]))return execute5667Windows(args[0],args[2]);
  need(process.platform==='win32'&&!process.env.GITHUB_ACTIONS&&!process.env.RUNNER_NAME,'INTAKE_OPERATOR_WINDOWS_REQUIRED');
  const issueNumber=args.length===5&&args[3]==='--issue'&&args[4]==='1745'?1745:1501;
@@ -602,4 +613,72 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
   console.log(JSON.stringify({status:'RECOVERY_REQUIRED',code:/^[A-Z0-9_]+$/.test(e.code??'')?e.code:'INTAKE_INSPECTION_FAILED',
    next:'INSPECT_ORIGINAL_AND_RECOVERY_RECORDS_NO_RETRY'}));process.exitCode=2;
  }
+}
+
+// Resume only the already completed intake/backlog phase of #5667. Never PUT
+// workflow state, replay backlog, install a Controller or reconstruct baseline.
+export function inspect5667PostResumeWindows(){
+ verifyRecoveryOperator();
+ const viewer=JSON.parse(execFileSync('C:/Program Files/GitHub CLI/gh.exe',['api','user'],{windowsHide:true,encoding:'utf8',timeout:30000}));need(viewer.id===327938088&&viewer.login==='ansqhd5774-Choi','PRE_SWITCH_RESUME_IDENTITY_UNVERIFIED');
+ const lane='E:/ZGmini/automation/pc-watchdog/recovery-lane',requestId='pc-58491f71-10ef-4b7f-a564-67fa1c3951a8';
+ const receiptFile=path.join(lane,'requests',digest(requestId)+'.json'),receipt=read(receiptFile);
+ need(receipt.requestId===requestId&&receipt.issueNumber===5697&&receipt.originalRequestId===REQUEST5667&&receipt.status==='UNKNOWN','PRE_SWITCH_RESUME_RECEIPT_UNVERIFIED');
+ const issue=gh('issues/5697'),body=JSON.parse(issue.body);
+ need(issue.state==='open'&&issue.title==='pc-independent-controller-recovery'&&issue.user?.id===327938088&&issue.labels?.some(x=>x.name==='pc-maintenance')&&
+  body.requestId===requestId&&body.originalRequestId===REQUEST5667&&digest(issue.body)===receipt.bodyDigest,'PRE_SWITCH_RESUME_REQUEST_UNVERIFIED');
+ const raw=gh('contents/approvals/maintenance-recoveries/'+REQUEST5667+'.installed.json?ref=main');
+ const approvalBytes=Buffer.from(raw.content??'','base64'),approval=JSON.parse(approvalBytes);
+ need(raw.type==='file'&&raw.encoding==='base64'&&digest(approvalBytes)===body.approvalManifestSha256,'PRE_SWITCH_RESUME_ORIGINAL_APPROVAL_DRIFT');
+ const dir=path.join(root,'recovery');
+ const names=fs.readdirSync(dir).filter(n=>n.startsWith(REQUEST5667+'-preswitch-')&&/\.json$/.test(n)&&!n.includes('.json.'));
+ need(names.length===1,'PRE_SWITCH_RESUME_RECORD_AMBIGUOUS');
+ const recordFile=path.join(dir,names[0]),prepared=read(recordFile);
+ need(prepared.status==='PREPARED'&&prepared.recoveryRequestId===requestId&&prepared.sourceSha===approval.sourceSha&&prepared.proofCommitment===approval.proofCommitment&&commitment5667(prepared.cas)===approval.proofCommitment,'PRE_SWITCH_RESUME_RECORD_UNVERIFIED');
+ const e=observe5667PreSwitchWindows({claimed:true});
+ const reservation=path.join(root,'leases/controller-recovery'),reservationOwner=read(path.join(reservation,'owner.json'));
+ need(reservationOwner.requestId===REQUEST5667&&reservationOwner.nonce===names[0].slice((REQUEST5667+'-preswitch-').length,-5),'PRE_SWITCH_RESUME_RESERVATION_UNVERIFIED');
+ const lock=path.join(writerRoot5667,'writer-source-install.lock');
+ const paths={receipt:receiptFile,prepared:recordFile,owner:path.join(root,'leases/controller-install/owner.json'),marker:path.join(root,'leases/controller-install/RECOVERY_REQUIRED.json'),
+  ledger:path.join(root,'ledger',REQUEST5667+'.json'),host:path.join(control,'host.json'),backlog:path.join(root,'backlog',REQUEST5667+'.json'),reservation:path.join(reservation,'owner.json'),writerLock:lock,
+  effect:path.join(root,'requests','effect-'+digest('INSTALLED_RECOVERY:'+REQUEST5667)+'.json')};
+ const hashes=Object.fromEntries(Object.entries(paths).map(([key,file])=>{const st=fs.lstatSync(file);need(st.isFile()&&!st.isSymbolicLink()&&st.nlink===1&&st.size<1048576,'PRE_SWITCH_RESUME_PATH_UNTRUSTED');return [key,digest(fs.readFileSync(file))];}));
+ const effect=read(paths.effect);
+ const plan=plan5667PostResumeReconciliation({prepared,current:e,reservationOwnerDead:alive(reservationOwner.pid)===false,
+  writerLockMatches:fs.readFileSync(lock,'utf8')===requestId,effectMatches:effect.requestId===requestId&&effect.issueNumber===5697&&effect.originalRequestId===REQUEST5667});
+ return {plan,paths,hashes,recordName:names[0],approval,requestId};
+}
+export function plan5667PostResumeReconciliation({prepared,current:e,reservationOwnerDead,writerLockMatches,effectMatches}){
+ need(prepared?.schema==='ZGMINI_PC_PRE_SWITCH_INTAKE_PLAN_V1'&&prepared.requestId===REQUEST5667&&prepared.actualControllerSha===PREVIOUS5667&&prepared.originalBaselineMissing===true&&prepared.originalBaselineReconstructed===false,'PRE_SWITCH_RESUME_ORIGINAL_PLAN_INVALID');
+ need(e&&CURRENT_KEYS.filter(k=>k!=='backlog').every(k=>sha64(e.cas?.[k])&&e.cas[k]===prepared.cas?.[k])&&e.ownerAlive===false&&
+  e.status?.runtimeState==='HEALTHY'&&e.status.localControllerState==='HEALTHY'&&e.status.runnerRegistryState==='ALL_SIX_ONLINE'&&e.status.maintenanceState==='HEALTHY'&&
+  e.status.workflowState==='active'&&e.status.actualControllerSha===PREVIOUS5667&&e.status.installLock?.held===true&&e.status.installLock.recoveryRequired===true,'PRE_SWITCH_RESUME_STATE_UNVERIFIED');
+ need(e.backlog?.requestId===REQUEST5667&&e.backlog.windows?.length===1&&!!e.backlog.resumedAt&&!!e.backlog.windows[0].resumedAt&&
+  e.backlog.replays&&Object.values(e.backlog.replays).every(x=>['DONE','SKIPPED_RESULT_PRESENT','REJECTED_INVALID_ORIGINAL'].includes(x.status)),'PRE_SWITCH_RESUME_BACKLOG_UNVERIFIED');
+ need(reservationOwnerDead===true&&writerLockMatches===true&&effectMatches===true,'PRE_SWITCH_RESUME_OWNERSHIP_UNVERIFIED');
+ return {schema:'ZGMINI_PC_PRE_SWITCH_RESUME_PLAN_V1',requestId:REQUEST5667,actualControllerSha:PREVIOUS5667,
+  originalLedgerPreserved:true,originalRequestRetried:false,workflowChanged:false,backlogReplayed:false};
+}
+export async function complete5667PostResumeWindows({sourceSha,approval}={}){
+ const first=inspect5667PostResumeWindows();
+ need(approval?.schema==='ZGMINI_PC_PRE_SWITCH_RESUME_APPROVAL_V1'&&approval.approved===true&&approval.sourceSha===sourceSha&&approval.requestId===REQUEST5667&&
+  approval.recoveryRequestId===first.requestId&&approval.recordName===first.recordName&&JSON.stringify(approval.hashes)===JSON.stringify(first.hashes),'PRE_SWITCH_RESUME_APPROVAL_MISMATCH');
+ const record=first.paths.prepared,claim=record+'.resume-claim.json',archive=record+'.resumed.lease',reservationArchive=record+'.resumed.recovery-lease',writerArchive=record+'.resumed.writer-lock';
+ put(claim,{pid:process.pid,nonce:randomUUID(),sourceSha,requestId:REQUEST5667,at:new Date().toISOString()});
+ const fresh=inspect5667PostResumeWindows();need(JSON.stringify(fresh.hashes)===JSON.stringify(first.hashes),'PRE_SWITCH_RESUME_CAS_CHANGED');
+ put(record+'.resume-prepared.json',{...first.plan,sourceSha,hashes:first.hashes,at:new Date().toISOString()});
+ const verifyFile=(key,file=first.paths[key])=>need(digest(fs.readFileSync(file))===first.hashes[key],'PRE_SWITCH_RESUME_ARCHIVE_CHANGED');
+ const lease=path.join(root,'leases/controller-install'),reservation=path.join(root,'leases/controller-recovery');
+ need(JSON.stringify(fs.readdirSync(lease).sort())==='["RECOVERY_REQUIRED.json","owner.json"]'&&JSON.stringify(fs.readdirSync(reservation))==='["owner.json"]','PRE_SWITCH_RESUME_LEASE_CONTENTS_CHANGED');
+ for(const key of ['owner','marker','reservation','writerLock','ledger','host','backlog','effect'])verifyFile(key);
+ fs.renameSync(lease,archive);verifyFile('owner',path.join(archive,'owner.json'));verifyFile('marker',path.join(archive,'RECOVERY_REQUIRED.json'));
+ fs.renameSync(reservation,reservationArchive);verifyFile('reservation',path.join(reservationArchive,'owner.json'));
+ // The old Writer mutex is released last; every interrupted byte is archived.
+ fs.renameSync(first.paths.writerLock,writerArchive);verifyFile('writerLock',writerArchive);
+ const result={...first.plan,status:'PRE_SWITCH_INTAKE_RECOVERED',code:'PRE_SWITCH_INTAKE_RECOVERED',sourceSha,originalSourceSha:first.approval.sourceSha,
+  recoveryRequestId:first.requestId,leaseArchived:true,workflowEnabled:true,backlogReconciled:true,archivedRecoveryReservation:true,archivedWriterMutex:true,at:new Date().toISOString()};
+ put(record+'.resume-complete.json',result);
+ const before=read(first.paths.receipt);need(digest(fs.readFileSync(first.paths.receipt))===first.hashes.receipt,'PRE_SWITCH_RESUME_RECEIPT_CHANGED');
+ const next={...before,status:'PASS',code:result.code,leaseArchived:true,reconciled:true,reconciliationSourceSha:sourceSha,priorStatus:before.status,priorCode:before.code,at:new Date().toISOString()};
+ const tmp=first.paths.receipt+'.resume-'+randomUUID()+'.tmp';put(tmp,next);fs.renameSync(tmp,first.paths.receipt);
+ return result;
 }
