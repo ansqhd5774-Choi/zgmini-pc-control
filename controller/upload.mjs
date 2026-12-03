@@ -1,5 +1,6 @@
-import fs from 'node:fs';import path from 'node:path';import {fileURLToPath} from 'node:url';import {need,exclusive,readAllPages,publicPcReportProjection} from './common.mjs';
-import {renderBoundedReport,uploadVerifiedReportPair,resolveUploadPolicy,hasVerifiedReportComment,confirmVerifiedReportComment} from './report-upload-verified.mjs';
+import fs from 'node:fs';import path from 'node:path';import {fileURLToPath} from 'node:url';import {need,readAllPages,publicPcReportProjection} from './common.mjs';
+import {renderBoundedReport,resolveUploadPolicy,hasVerifiedReportComment,confirmVerifiedReportComment,verifyReusedReportDelivery} from './report-upload-verified.mjs';
+import {uploadVerifiedReportPairAtomic} from './report-upload-atomic.mjs';
 import {cleanupVerifiedJobTemps} from './report-temp-retention.mjs';
 const root=path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const token=process.env.GITHUB_TOKEN;need(token,'REPORT_AUTH_MISSING');
@@ -23,27 +24,32 @@ need(repository.status===200&&repository.data?.id===1442936296&&
  typeof repository.data.private==='boolean','REPORT_REPOSITORY_UNVERIFIED');
 const {json,txt}=renderBoundedReport(repository.data.private?report:
  publicPcReportProjection(report),policy.maxReportBytes);
-let releaseUpload;for(let n=0;n<120&&!releaseUpload;n++){try{releaseUpload=exclusive(path.join(root,'leases'),'result-upload');}catch(error){if(error.code!=='LEASE_BUSY')throw error;await new Promise(r=>setTimeout(r,500));}}need(releaseUpload,'REPORT_UPLOAD_QUEUE_TIMEOUT');
-try{
-const files=await uploadVerifiedReportPair({api,repository:policy.controlRepository,runId,attempt,seat,json,txt});
+const allComments=()=>readAllPages(async page=>{const r=await api(`issues/${pointer.issueNumber}/comments?per_page=100&page=${page}`);need(r.status===200,'REPORT_COMMENTS_LOOKUP_FAILED');return r.data;});
+const originalDelivered=await verifyReusedReportDelivery({api,repository:policy.controlRepository,
+ issueNumber:pointer.issueNumber,report,maxReportBytes:policy.maxReportBytes,readComments:allComments,
+ project:repository.data.private?r=>r:publicPcReportProjection});
+if(originalDelivered){
+ // Retain this duplicate's local pointer/workspace and the original ledger.
+ // No new remote files/comment, no cleanup of the original, no worker replay.
+ console.log(JSON.stringify({status:'REPORT_REUSED_VERIFIED_ORIGINAL',issueNumber:pointer.issueNumber}));
+}else{
+const published=await uploadVerifiedReportPairAtomic({api,repository:policy.controlRepository,runId,attempt,seat,json,txt});
+const files=published.links;
 const marker=`<!-- zgmini-pc-result:${runId}:${attempt}:${seat} -->`,runUrl=`https://github.com/${policy.controlRepository}/actions/runs/${runId}`;
 const publishedReport=JSON.parse(json);
 const transfer=publishedReport.reportTransfer;
 const scopeNotice=transfer?.status==='SUMMARY_ONLY'?
  '\n\n**전송 범위: SUMMARY_ONLY — 파일별 목록은 PC 원장에만 보존. 이 댓글은 전체 inventory/해시의 원격 검증 증거가 아닙니다.**':'';
 const body=`${marker}\n**${publishedReport.status} — ${publishedReport.code}**${scopeNotice}\n\n실행: ${runUrl}\n\n${files.map(x=>'- '+x).join('\n')}\n\nJSON 결과:\n\n\`\`\`json\n${json}\`\`\`\n\nTXT 결과:\n\n\`\`\`text\n${txt}\`\`\`\n`;
-const allComments=()=>readAllPages(async page=>{const r=await api(`issues/${pointer.issueNumber}/comments?per_page=100&page=${page}`);need(r.status===200,'REPORT_COMMENTS_LOOKUP_FAILED');return r.data;});
 let comments=await allComments();
 if(!hasVerifiedReportComment(comments,{marker,body})){try{const post=await api(`issues/${pointer.issueNumber}/comments`,'POST',{body});need(post.status===201,'REPORT_COMMENT_WRITE_FAILED');}catch(error){comments=await allComments();need(hasVerifiedReportComment(comments,{marker,body}),'REPORT_COMMENT_OUTCOME_UNKNOWN');}}
 // A successful POST response is not enough: require exact remote bot receipt.
 // Read-only bounded retries absorb GitHub indexing delay; never repeat POST.
 await confirmVerifiedReportComment({readComments:allComments,marker,body});
-console.log(JSON.stringify({status:'REPORT_UPLOADED',issueNumber:pointer.issueNumber,resultFiles:files.length,artifactBytes:0,runUrl}));
+console.log(JSON.stringify({status:'REPORT_UPLOADED',issueNumber:pointer.issueNumber,resultFiles:files.length,artifactBytes:0,atomicCommitSha:published.commitSha,atomicCommitCreated:published.atomicCommitCreated,runUrl}));
 // Only after the durable JSON/TXT pair and matching comment are confirmed may
 // optional local temporary cleanup begin; its failure remains non-fatal.
 const cleanup=cleanupVerifiedJobTemps({root,runId,attempt,seat,issueNumber:pointer.issueNumber,
  report,remoteFilesVerified:files.length===2,commentVerified:true});
 console.log(JSON.stringify({tempCleanup:cleanup.status,code:cleanup.code??null,removedFiles:cleanup.files??0}));
-}finally{releaseUpload();}
-
-
+}

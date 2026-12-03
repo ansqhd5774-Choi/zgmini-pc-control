@@ -31,7 +31,7 @@ try{
  // runtime files. Counting arbitrary entries is not proof they are attested.
  const required=['config/operations.json','controller/common.mjs','controller/engine.mjs',
   'controller/entry.mjs','controller/fear-greed-archive-readonly.mjs',
-  'controller/operations.mjs','controller/supervisor.mjs','controller/upload.mjs',
+  'controller/operations.mjs','controller/supervisor.mjs','controller/upload.mjs',\n  'controller/report-upload-atomic.mjs',
   'controller/worker.mjs'];
  const files=Object.entries(host.controllerFiles);
  need(/^[a-f0-9]{40}$/.test(host.controllerSourceSha??'')&&
@@ -50,6 +50,12 @@ try{
   need(policy.operations[raw.operation]?.grade==='A'&&
    policy.mutationsEnabled===false&&policy.maxAutomaticRetries===0,
    'PUBLIC_A_ONLY_POLICY_UNVERIFIED');
+ // The R6 private-evidence modes persist files under PC dataRoot. They are not
+ // read-only A effects; keep them out of this A operation until separately
+ // split into an exact, Owner-approved one-shot B runbook.
+ if(raw.operation==='employment-r6-candidate-stage-readonly'&&
+   (raw.pit0605Raw===true||raw.pit0408Private===true))
+  need(false,'A_READONLY_EFFECT_NOT_ALLOWED');
  if(Object.hasOwn(raw,'preimageManifestPath'))need([
   'controller/preimage-manifest-stager.mjs',
   'controller/preimage-manifest-contract.mjs'].every(x=>
