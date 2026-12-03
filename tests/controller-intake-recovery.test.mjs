@@ -149,3 +149,51 @@ test('#1745 transaction archives under its own request and preserves original le
  assert.deepEqual(fs.readFileSync(f.e.files.ledger),f.e.bytes.ledger);
  }finally{fs.rmSync(f.rootDir,{recursive:true,force:true});}
 });
+
+
+import {REQUEST5667,plan5667PreSwitchIntakeRecovery,coordinate5667PreSwitchIntakeRecovery} from '../tools/controller-intake-recovery.mjs';
+function preSwitchFixture(){
+ const previous='f26d3c07ee4db79270659e4b048592904bbf6537',target='c98646d1cf7c26993058a386d9ce7a7d69136ac2',pausedAt='2026-12-03T20:11:14.937Z';
+ const cas=Object.fromEntries(['ledger','owner','marker','backlog','host','snapshot','historicalProtection','writerProof','currentProtection','originalApproval'].map((k,i)=>[k,i.toString(16).repeat(64)]));
+ const evidence={ledger:{requestId:REQUEST5667,issueNumber:5667,status:'RECOVERY_REQUIRED',phase:'RECOVERY_REQUIRED',firstFail:'DRAINED',failureOperation:'backup',code:'PROTECTED_STATE_DRIFT',installedShaBefore:previous,targetSha:target,intakePaused:true,workflowEnabled:false},
+  identityVerified:true,ownerMarkerCorrelated:true,ownerAlive:false,originalBaselineMissing:true,originalBaselineReconstructed:false,
+  status:{localControllerState:'HEALTHY',runnerRegistryState:'ALL_SIX_ONLINE',maintenanceState:'HEALTHY',workflowState:'disabled_manually',actualControllerSha:previous,installLock:{held:true,recoveryRequired:true}},
+  currentControllerBytesVerified:true,backupControllerBytesVerified:true,previousHostBytesEqual:true,noOtherRecoveryClaim:true,
+  historicalIssue:5620,historicalProofVerified:true,historicalOtherProtectionEqual:true,writerChainVerified:true,writerIssues:[5635,5651,5654,5666],writerFinalized:true,currentWriterSourcePairVerified:true,currentProtectionVerified:true,
+  backlog:{schema:'ZGMINI_PC_BACKLOG_V1',requestId:REQUEST5667,pausedAt,resumedAt:null,windows:[{pausedAt,resumedAt:null}],replays:{}},cas};
+ const events=[];
+ const approval={schema:'ZGMINI_PC_PRE_SWITCH_INTAKE_APPROVAL_V1',approved:true,requestId:REQUEST5667,actualControllerSha:previous,rejectedTargetSha:target,cas:{...cas}};
+ const ports={observe:async()=>structuredClone(evidence),authorize:async()=>approval,acquire:async()=>events.push('acquire'),persistPrepared:async()=>events.push('prepared'),resumeIntake:async()=>events.push('resume'),verifyResumed:async()=>true,reconcileBacklog:async()=>events.push('reconcile'),verifyFinal:async()=>true,archiveLease:async()=>{events.push('archive');return {leaseArchived:true,originalLedgerPreserved:true,ownerMarkerBytesVerified:true};},persistComplete:async()=>events.push('complete'),release:async({retain})=>events.push(retain?'retain':'release')};
+ return {evidence,approval,events,ports};
+}
+test('pre-switch contract preserves rejected target and missing original baseline',()=>{
+ const {evidence}=preSwitchFixture(),before=structuredClone(evidence),p=plan5667PreSwitchIntakeRecovery(evidence);
+ assert.deepEqual(evidence,before);assert.equal(p.originalBaselineReconstructed,false);assert.equal(p.executionAuthorized,false);
+ assert.notEqual(p.actualControllerSha,p.rejectedTargetSha);
+});
+for(const [name,mutate] of Object.entries({
+ wrongPhase:e=>e.ledger.firstFail='SWITCHED',liveOwner:e=>e.ownerAlive=true,wrongController:e=>e.status.actualControllerSha=e.ledger.targetSha,
+ changedHost:e=>e.previousHostBytesEqual=false,missingBackup:e=>e.backupControllerBytesVerified=false,
+ missingHistorical:e=>e.historicalProofVerified=false,partialWriterChain:e=>e.writerIssues.pop(),writerSourceDrift:e=>e.currentWriterSourcePairVerified=false,
+ fabricatedBaseline:e=>e.originalBaselineReconstructed=true,uncertainProtection:e=>e.currentProtectionVerified=false,
+ activeWorkflow:e=>e.status.workflowState='active',priorReplay:e=>e.backlog.replays['5668']={status:'POSTING'},missingCas:e=>delete e.cas.host
+}))test('pre-switch refuses '+name,()=>{const {evidence}=preSwitchFixture();mutate(evidence);assert.throws(()=>plan5667PreSwitchIntakeRecovery(evidence));});
+test('pre-switch coordinator verifies and journals before resume, reconciles before archive',async()=>{
+ const {ports,events}=preSwitchFixture(),r=await coordinate5667PreSwitchIntakeRecovery(ports);
+ assert.deepEqual(events,['acquire','prepared','resume','reconcile','archive','complete','release']);
+ assert.equal(r.originalLedgerPreserved,true);assert.equal(r.originalRequestRetried,false);assert.equal(r.leaseArchived,true);
+});
+test('pre-switch stale CAS refuses without intake effect',async()=>{
+ const {ports,events,evidence}=preSwitchFixture();ports.observe=async opts=>{const x=structuredClone(evidence);if(opts?.claimed)x.cas.host='f'.repeat(64);return x;};
+ await assert.rejects(coordinate5667PreSwitchIntakeRecovery(ports),{code:'PRE_SWITCH_EVIDENCE_CHANGED'});
+ assert.deepEqual(events,['acquire','release']);
+});
+test('pre-switch unapproved CAS refuses before claim',async()=>{
+ const {ports,events,approval}=preSwitchFixture();approval.cas.host='f'.repeat(64);
+ await assert.rejects(coordinate5667PreSwitchIntakeRecovery(ports),{code:'PRE_SWITCH_APPROVAL_MISMATCH'});assert.deepEqual(events,[]);
+});
+for(const phase of ['resumeIntake','verifyResumed','reconcileBacklog','verifyFinal','archiveLease','persistComplete'])
+ test('pre-switch uncertain '+phase+' retains evidence and never retries',async()=>{
+  const {ports,events}=preSwitchFixture();ports[phase]=async()=>{events.push('failed-'+phase);throw Error('injected failure');};
+  await assert.rejects(coordinate5667PreSwitchIntakeRecovery(ports));assert.equal(events.at(-1),'retain');assert.equal(events.filter(x=>x==='failed-'+phase).length,1);
+ });

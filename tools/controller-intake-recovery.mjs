@@ -25,6 +25,95 @@ const dependencies=['tools/controller-intake-recovery.mjs','tools/automation-sta
  'tools/update.mjs','tools/maintenance-apply.mjs','tools/maintenance-contract.mjs',
  'tools/maintenance-lock.mjs','tools/source-bundle-register.mjs'];
 
+// New pre-switch recovery contract. This is deliberately not an alias for
+// installed-state reconciliation: the rejected target was never installed.
+// The original missing protection baseline remains missing and the original
+// ledger remains RECOVERY_REQUIRED. A separately pinned current-state proof
+// is required. The coordinator has no CLI/admission route until its trusted
+// Windows evidence/authorization ports are bound by the independent lane.
+export const REQUEST5667='pc-update-18830000-5665-4cf1-9a31-202612040001';
+const PREVIOUS5667='f26d3c07ee4db79270659e4b048592904bbf6537';
+const TARGET5667='c98646d1cf7c26993058a386d9ce7a7d69136ac2';
+const CURRENT_KEYS=['ledger','owner','marker','backlog','host','snapshot','historicalProtection','writerProof','currentProtection','originalApproval'];
+const sha64=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x);
+const exactCas=(a,b)=>a&&b&&Object.keys(a).length===CURRENT_KEYS.length&&
+ Object.keys(b).length===CURRENT_KEYS.length&&CURRENT_KEYS.every(k=>sha64(a[k])&&a[k]===b[k]);
+export function plan5667PreSwitchIntakeRecovery(e){
+ const l=e?.ledger,b=e?.backlog,s=e?.status;
+ need(l?.requestId===REQUEST5667&&l.issueNumber===5667&&l.status==='RECOVERY_REQUIRED'&&
+  l.phase==='RECOVERY_REQUIRED'&&l.firstFail==='DRAINED'&&l.failureOperation==='backup'&&
+  l.code==='PROTECTED_STATE_DRIFT'&&l.installedShaBefore===PREVIOUS5667&&l.targetSha===TARGET5667&&
+  !l.postIssueNumber&&l.intakePaused===true&&l.workflowEnabled===false,'PRE_SWITCH_ORIGINAL_PHASE_UNVERIFIED');
+ need(e.identityVerified===true&&e.ownerMarkerCorrelated===true&&e.ownerAlive===false&&
+  e.originalBaselineMissing===true&&e.originalBaselineReconstructed===false,
+  'PRE_SWITCH_ORIGINAL_IDENTITY_UNVERIFIED');
+ need(s?.localControllerState==='HEALTHY'&&s.runnerRegistryState==='ALL_SIX_ONLINE'&&
+  s.maintenanceState==='HEALTHY'&&s.workflowState==='disabled_manually'&&
+  s.actualControllerSha===PREVIOUS5667&&s.installLock?.held===true&&
+  s.installLock.recoveryRequired===true&&e.currentControllerBytesVerified===true&&
+  e.backupControllerBytesVerified===true&&e.previousHostBytesEqual===true&&
+  e.noOtherRecoveryClaim===true,'PRE_SWITCH_RUNTIME_UNVERIFIED');
+ // Historical proof must come from the authenticated successful #5620 and
+ // the exact preserved approved Writer transition, not a fabricated #5667
+ // preimage. The trusted adapter must prove all four successful Writer
+ // transitions from the historical digest to the current config bytes.
+ need(e.historicalIssue===5620&&e.historicalProofVerified===true&&
+  e.historicalOtherProtectionEqual===true&&e.writerChainVerified===true&&
+  JSON.stringify(e.writerIssues)==='[5635,5651,5654,5666]'&&
+  e.writerFinalized===true&&e.currentWriterSourcePairVerified===true&&
+  e.currentProtectionVerified===true,'PRE_SWITCH_CURRENT_PROTECTION_UNVERIFIED');
+ need(b?.schema==='ZGMINI_PC_BACKLOG_V1'&&b.requestId===REQUEST5667&&
+  b.pausedAt==='2026-12-03T20:11:14.937Z'&&b.resumedAt===null&&b.windows?.length===1&&
+  b.windows[0].pausedAt===b.pausedAt&&b.windows[0].resumedAt===null&&
+  b.replays&&typeof b.replays==='object'&&!Array.isArray(b.replays)&&
+  Object.keys(b.replays).length===0,'PRE_SWITCH_BACKLOG_UNVERIFIED');
+ need(exactCas(e.cas,e.cas),'PRE_SWITCH_CAS_UNVERIFIED');
+ return Object.freeze({schema:'ZGMINI_PC_PRE_SWITCH_INTAKE_PLAN_V1',requestId:REQUEST5667,
+  issueNumber:5667,actualControllerSha:PREVIOUS5667,rejectedTargetSha:TARGET5667,
+  historicalBaselineIssue:5620,originalBaselineMissing:true,originalBaselineReconstructed:false,
+  originalLedgerPreserved:true,originalRequestRetried:false,controllerChanged:false,
+  writerChanged:false,cas:Object.freeze({...e.cas}),executionAuthorized:false});
+}
+// Non-operational injectable transaction coordinator. No arbitrary CLI or
+// approval shortcut. The independent lane must supply trusted source/Owner
+// authorization and the original-effect claim, existing recovery reservation,
+// existing Writer mutex, existing resumeIntake/reconcileMaintenanceBacklog
+// ports, durable journaling and byte-verified whole-lease archive.
+export async function coordinate5667PreSwitchIntakeRecovery(p){
+ const names=['observe','authorize','acquire','persistPrepared','resumeIntake','verifyResumed','reconcileBacklog','verifyFinal','archiveLease','persistComplete','release'];
+ need(p&&names.every(k=>typeof p[k]==='function'),'PRE_SWITCH_PORTS_REQUIRED');
+ const first=plan5667PreSwitchIntakeRecovery(await p.observe());
+ const approved=await p.authorize(first);
+ need(approved?.schema==='ZGMINI_PC_PRE_SWITCH_INTAKE_APPROVAL_V1'&&approved.approved===true&&
+  approved.requestId===first.requestId&&approved.actualControllerSha===first.actualControllerSha&&
+  approved.rejectedTargetSha===first.rejectedTargetSha&&exactCas(approved.cas,first.cas),
+  'PRE_SWITCH_APPROVAL_MISMATCH');
+ let claimed=false,started=false;
+ try{
+  // No waiting while owning both resources: a busy mutex refuses before effects.
+  await p.acquire(first);claimed=true;
+  const fresh=plan5667PreSwitchIntakeRecovery(await p.observe({claimed:true}));
+  need(exactCas(fresh.cas,first.cas),'PRE_SWITCH_EVIDENCE_CHANGED');
+  await p.persistPrepared(first);
+  started=true; // Even a lost PUT acknowledgement is an uncertain effect.
+  await p.resumeIntake(first);
+  need(await p.verifyResumed(first)===true,'PRE_SWITCH_INTAKE_READBACK_FAILED');
+  await p.reconcileBacklog(first); // Existing authenticated exact-once replay.
+  need(await p.verifyFinal(first)===true,'PRE_SWITCH_FINAL_STATE_UNVERIFIED');
+  const archived=await p.archiveLease(first);
+  need(archived?.leaseArchived===true&&archived.originalLedgerPreserved===true&&
+   archived.ownerMarkerBytesVerified===true,'PRE_SWITCH_ARCHIVE_UNVERIFIED');
+  const result={...first,status:'PRE_SWITCH_INTAKE_RECOVERED',workflowEnabled:true,
+   backlogReconciled:true,leaseArchived:true,executionAuthorized:false};
+  await p.persistComplete(result);
+  started=false;return result;
+ }finally{
+  // A failure after PREPARED preserves reservations and evidence. Reconcile
+  // the original outcome rather than submitting or applying another request.
+  if(claimed)await p.release({retain:started});
+ }
+}
+
 export function planIntakeRecovery(e){
  need(e.ledger.requestId===REQUEST&&e.ledger.issueNumber===1501&&
   e.ledger.status==='RECOVERY_REQUIRED'&&e.ledger.firstFail==='RECONNECTED'&&
