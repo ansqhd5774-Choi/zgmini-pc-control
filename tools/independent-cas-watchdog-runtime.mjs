@@ -388,8 +388,8 @@ export function verifyIndependentPreflight(check){
 const PUBLIC_RESULT_CODES=new Set([...PUBLIC_OPERATING_AUDIT_CODES,...INDEPENDENT_PREFLIGHT_CODES,'CONTROLLER_TRANSITION_ACTIVE','REGISTERED_A_OPERATION_REQUIRED','A_READONLY_EFFECT_NOT_ALLOWED','ALL_EXECUTION_SLOTS_BUSY','RESOURCE_WAIT_MEMORY','LEASE_BUSY','PROTECTED_TASK_XML_QUERY_FAILED','PROTECTED_STATE_POSTCHECK_UNVERIFIED','MAINTENANCE_EXECUTION_ADAPTER_NOT_INSTALLED','INDEPENDENT_EXECUTION_OUTCOME_UNKNOWN','PREFLIGHT_NOT_COMPLETED','RESULT_UNVERIFIED','JOB_EXECUTION_TIMEOUT','WORKER_RESULT_MISSING','WORKER_TERMINATION_UNVERIFIED']);
 // Fixed public projection: no paths, raw messages, arbitrary hostnames or raw
  // results. The original issue and independent receipt must already be bound.
-const DIAGNOSTIC_OPERATIONS=new Set(['core-status','provider-activity-runtime-readonly']);
-const DIAGNOSTIC_CODES=new Set(['CORE_READONLY_DIAGNOSIS','CORE_READONLY_TASK_OBSERVATION_UNVERIFIED','CORE_CONFIG_PARSE_FAILED','REQUEST_LEDGER_PARSE_FAILED','READONLY_RESULT_PROTECTION_UNVERIFIED','PROTECTED_STATE_DRIFT_OBSERVED','INTERNAL_EXECUTION_ERROR','PROVIDER_ACTIVITY_OBSERVED','PROVIDER_ACTIVITY_PARTIAL','PROVIDER_ACTIVITY_NO_OBSERVED_HOSTS',...PUBLIC_RESULT_CODES]);
+const DIAGNOSTIC_OPERATIONS=new Set(['core-status','provider-activity-runtime-readonly','company-universe-sources-readonly']);
+const DIAGNOSTIC_CODES=new Set(['COMPANY_UNIVERSE_LOCAL_SOURCE_INVENTORY','COMPANY_UNIVERSE_DATA_ROOT_UNVERIFIED','CORE_READONLY_DIAGNOSIS','CORE_READONLY_TASK_OBSERVATION_UNVERIFIED','CORE_CONFIG_PARSE_FAILED','REQUEST_LEDGER_PARSE_FAILED','READONLY_RESULT_PROTECTION_UNVERIFIED','PROTECTED_STATE_DRIFT_OBSERVED','INTERNAL_EXECUTION_ERROR','PROVIDER_ACTIVITY_OBSERVED','PROVIDER_ACTIVITY_PARTIAL','PROVIDER_ACTIVITY_NO_OBSERVED_HOSTS',...PUBLIC_RESULT_CODES]);
 const DIAGNOSTIC_STAGES=new Set(['REQUEST_RECEIVED','ALLOWLISTED_WORKER_STARTED','ALLOWLISTED_OPERATION_COMPLETED','ALLOWLISTED_OPERATION','RESULT_FILE','OWN_WORKER_TIMEOUT','OWN_WORKER_TERMINATION','PROTECTED_STATE_OBSERVATION','PROTECTED_STATE_POSTCHECK','REQUEST_VALIDATION','REQUEST_LEDGER','REQUEST_LEASE','SEAT_LEASE','RESOURCE_LEASE','MEMORY_ADMISSION','CORE_STATE_READ','WORKER_START','CORE_STATUS_ENTERED','CORE_LOCK_READ','CORE_CHECKPOINT_CYCLE','CORE_CHECKPOINT_COLLECTION','CORE_CHECKPOINT_WRITER','CORE_CONFIG','CORE_TASK_HASHES','CORE_STATUS_DONE']);
 const DIAGNOSTIC_HOSTS=new Set(['api.stlouisfed.org','api.bls.gov','apps.bea.gov','api.bea.gov','api.census.gov','en.wikipedia.org','data.sec.gov','www.sec.gov','api.eia.gov','api.worldbank.org','stats.bis.org','www.bis.org','data.krx.co.kr','ecos.bok.or.kr','www.koreaexim.go.kr','api.odcloud.kr']);
 const DIAGNOSTIC_STATUSES=new Set(['PASS','FAIL','BLOCKED','STATE_UNKNOWN','COMPLETE','WAITING_PUBLICATION','VERIFIED','VERIFIED_WITH_GAPS','ERROR','FAILED','SOURCE_FAILED','CONFIGURATION_MISSING','RUNNING','PARTIAL']);
@@ -463,6 +463,18 @@ export function projectIndependentDiagnostic(issue,receipt,root){
      (/^[1-5]\d\d$/.test(k)||k==='NETWORK_ERROR'||k==='PROVIDER_QUOTA_GUARD')&&diagnosticCount(v)!==null))
    }));
    out.omittedHosts=Math.max(0,report.result.hosts.length-out.hosts.length);
+  }
+  if(request.operation==='company-universe-sources-readonly'){
+   // Only fixed aggregate source-availability metadata, never symbol/price rows,
+   // SEC documents, archive names, arbitrary paths or raw diagnostic messages.
+   const states=new Set(['MISSING','UNSAFE','UNREADABLE','LIMIT_EXCEEDED','NO_RECEIPTS','RECEIPT_OR_FILE_UNVERIFIED','SHA_MISMATCH','UNREADABLE_OR_INVALID','LATEST_RAW_AND_PROJECTION_SHA_VERIFIED','CHANGED_DURING_READ','ZIP_LIST_UNVERIFIED','ZIP_MEMBER_NAMES_INVENTORIED_NOT_CONTENT_VALIDATED','INVENTORIED']);
+   const day=x=>typeof x==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x)&&Number.isFinite(Date.parse(x))?x:null;
+   const project=(x,counts,dates=[])=>x&&states.has(x.state)?{state:x.state,...Object.fromEntries(counts.map(k=>[k,diagnosticCount(x[k])])),...Object.fromEntries(dates.map(k=>[k,day(x[k])]))}:null;
+   const v=report.result;
+   out.companySources={scope:'EXISTING_PRIVATE_SOURCE_AVAILABILITY_NOT_FINAL_UNIVERSE_COVERAGE',
+    stockDaily:project(v?.stockDaily,['receiptDates','rows','uniqueSymbols','duplicateSymbols','validPriceVolumeRows','invalidRows'],['firstDate','latestDate']),
+    secArchive:project(v?.secArchive,['uniqueCikEntries','duplicateCikEntries','otherEntries']),
+    secFacts:project(v?.secFacts,['fileCount']),secSubmissions:project(v?.secSubmissions,['fileCount'])};
   }
   if(request.operation==='core-status'){
    const checkpoints=report.result?.core?.checkpoints;
