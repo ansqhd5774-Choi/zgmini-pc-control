@@ -22,6 +22,16 @@ const alive=pid=>{try{process.kill(pid,0);return true;}catch(e){if(e.code==='ESR
 const exact=(v,keys)=>v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).length===keys.length&&keys.every(k=>Object.hasOwn(v,k));
 const sourceFiles=['tools/maintenance-recovery.mjs','tools/update.mjs','tools/maintenance-contract.mjs','controller/fixed-readonly-bytes.mjs'];
 const casKeys=['ledgerSha256','ownerSha256','markerSha256','backlogSha256','snapshotSha256','protectionSha256','writerSha256'];
+const preSwitchId='pc-update-18830000-5665-4cf1-9a31-202612040001';
+const preSwitchPrevious='f26d3c07ee4db79270659e4b048592904bbf6537';
+const preSwitchTarget='c98646d1cf7c26993058a386d9ce7a7d69136ac2';
+const preSwitchFiles=['tools/controller-intake-recovery.mjs','tools/automation-status.mjs','tools/update.mjs',
+ 'tools/maintenance-apply.mjs','tools/maintenance-contract.mjs','tools/maintenance-lock.mjs','tools/source-bundle-register.mjs',
+ 'controller/fixed-readonly-bytes.mjs','r17-writer-b/r17-b-claim.mjs'];
+const preSwitchKeys=['ledger','owner','marker','backlog','host','snapshot','historicalProtection','writerProof','currentProtection','originalApproval'];
+const isPreSwitch=a=>a?.schema==='ZGMINI_PC_PRE_SWITCH_INTAKE_APPROVAL_V1';
+const preSwitchCommitment=cas=>sha(JSON.stringify(preSwitchKeys.map(k=>[k,cas[k]])));
+
 function direct(file,directory=false){
  for(let p=path.resolve(file);;p=path.dirname(p)){
   const s=fs.lstatSync(p);need(!s.isSymbolicLink()&&(p===path.resolve(file)&&!directory?s.isFile()&&s.nlink===1:s.isDirectory()),'RECOVERY_LANE_PATH_UNSAFE');
@@ -258,6 +268,16 @@ async function publishWriterPreparation(r,record){
 export function validateRecoveryLaneSpec(raw,r){
  need(Buffer.isBuffer(raw)&&sha(raw)===r.approvalManifestSha256,'RECOVERY_LANE_SPEC_HASH_MISMATCH');
  const a=JSON.parse(raw);
+ if(isPreSwitch(a)){
+  need(a.approved===true&&a.operation==='RECONCILE_PRE_SWITCH_INTAKE'&&a.requestId===preSwitchId&&
+   a.requestId===r.originalRequestId&&a.issueNumber===5667&&a.targetControllerSha===preSwitchTarget&&
+   a.targetControllerSha===r.targetControllerSha&&a.actualControllerSha===preSwitchPrevious&&a.proofIssueNumber===5692&&
+   /^[a-f0-9]{40}$/.test(a.sourceSha??'')&&/^[a-f0-9]{64}$/.test(a.proofCommitment??'')&&
+   Array.isArray(a.files)&&a.files.length===preSwitchFiles.length&&
+   preSwitchFiles.every(p=>a.files.filter(f=>f.path===p&&/^[a-f0-9]{64}$/.test(f.sha256??'')).length===1),
+   'RECOVERY_LANE_PRE_SWITCH_SPEC_INVALID');
+  return a;
+ }
  need(a.schema==='ZGMINI_PC_INSTALLED_RECOVERY_APPROVAL_V2'&&a.approved===true&&a.operation==='RECONCILE_INSTALLED'&&
   a.requestId===r.originalRequestId&&a.targetControllerSha===r.targetControllerSha&&Number.isSafeInteger(a.issueNumber)&&
   /^[a-f0-9]{40}$/.test(a.sourceSha??'')&&Array.isArray(a.files)&&a.files.length===4&&
@@ -268,6 +288,10 @@ export function validateRecoveryLaneSpec(raw,r){
  return a;
 }
 export function sameRecoveryCas(checked,spec){
+ if(isPreSwitch(spec))return checked?.status==='PRE_SWITCH_CURRENT_STATE_PROOF_VERIFIED'&&
+  checked.requestId===spec.requestId&&checked.actualControllerSha===spec.actualControllerSha&&
+  checked.targetControllerSha===spec.targetControllerSha&&checked.proofCommitment===spec.proofCommitment&&
+  checked.changed===false&&checked.recoveryAuthorized===false;
  return checked?.status==='ORIGINAL_LINEAGE_VERIFIED_READONLY'&&checked.requestId===spec.requestId&&
   checked.targetControllerSha===spec.targetControllerSha&&checked.changed===false&&checked.recoveryAuthorized===false&&
   exact(checked.casDigests,casKeys)&&casKeys.every(k=>checked.casDigests[k]===spec.casDigests[k]);
@@ -293,7 +317,8 @@ export async function processRecoveryLaneIssue(issue,p){
  }
  const spec=validateRecoveryLaneSpec(await p.spec(r),r);
  const staged=await p.stage(r,spec);
- const inspected=await p.execute(staged,spec,'inspect-installed');
+ const preSwitch=isPreSwitch(spec);
+ const inspected=await p.execute(staged,spec,preSwitch?'inspect-preswitch':'inspect-installed');
  if(inspected?.status==='RECOVERED_INSTALLED_STATE'&&inspected.requestId===r.originalRequestId&&inspected.leaseArchived===true){
   const prior=await p.reconcile?.(null,r);
   need(prior?.status==='PASS','RECOVERY_LANE_EXISTING_ARCHIVE_UNVERIFIED');
@@ -314,12 +339,16 @@ export async function processRecoveryLaneIssue(issue,p){
   await p.save(r,record,true);
   try{
    await p.claim(r); // Same atomic original-effect key as the existing Receiver.
-   await p.reconnect(r,spec,staged);
-   const result=await p.execute(staged,spec,'reconcile-installed');
-   need(result.status==='RECOVERED_INSTALLED_STATE'&&result.requestId===spec.requestId&&
-    result.installedSha===spec.targetControllerSha&&result.leaseArchived===true&&
+   if(!preSwitch)await p.reconnect(r,spec,staged);
+   const result=await p.execute(staged,spec,preSwitch?'reconcile-preswitch':'reconcile-installed');
+   const verified=preSwitch?
+    result.status==='PRE_SWITCH_INTAKE_RECOVERED'&&result.actualControllerSha===spec.actualControllerSha&&
+    result.proofCommitment===spec.proofCommitment&&result.workflowEnabled===true&&
+    result.backlogReconciled===true&&result.originalLedgerPreserved===true:
+    result.status==='RECOVERED_INSTALLED_STATE'&&result.installedSha===spec.targetControllerSha;
+   need(verified&&result.requestId===spec.requestId&&result.leaseArchived===true&&
     result.originalRequestRetried===false,'RECOVERY_LANE_RESULT_NOT_VERIFIED');
-   record={...record,status:'PASS',code:result.code,leaseArchived:true,historicalPostcheck:'OUTCOME_UNKNOWN',at:new Date().toISOString()};
+   record={...record,status:'PASS',code:result.code,leaseArchived:true,historicalPostcheck:preSwitch?'NOT_STARTED':'OUTCOME_UNKNOWN',at:new Date().toISOString()};
   }catch(e){
    const excluded=['EEXIST','RECOVERY_LANE_RECEIVER_ALREADY_CLAIMED','RECOVERY_LANE_REQUEST_REVOKED'].includes(e?.code);
    record={...record,status:excluded?'BLOCKED':'UNKNOWN',code:e?.code==='EEXIST'?'RECOVERY_LANE_EFFECT_ALREADY_CLAIMED':safe(e),at:new Date().toISOString()};
@@ -358,7 +387,9 @@ async function stage(r,spec){
 }
 async function execute(directory,spec,mode){
  let output;
- try{output=await run(node,[path.join(directory,'tools/maintenance-recovery.mjs'),mode,'--request-id',spec.requestId,'--source-sha',spec.sourceSha],directory,240000);}
+ const args=isPreSwitch(spec)?[path.join(directory,'tools/controller-intake-recovery.mjs'),mode,'--source-sha',spec.sourceSha]:
+  [path.join(directory,'tools/maintenance-recovery.mjs'),mode,'--request-id',spec.requestId,'--source-sha',spec.sourceSha];
+ try{output=await run(node,args,directory,isPreSwitch(spec)?600000:240000);}
  catch(e){output=e.output;if(!output)throw e;}
  try{return JSON.parse(output.trim());}catch{throw Object.assign(Error(),{code:'RECOVERY_LANE_EXECUTION_OUTPUT_UNKNOWN'});}
 }
@@ -531,6 +562,24 @@ export async function pollIndependentRecoveryLane(){
      direct(path.dirname(effect),true);write(effect,{requestId:r.requestId,issueNumber:r.issueNumber,originalRequestId:r.originalRequestId},true);
     },
     reconcile:async()=>{
+     if(r.originalRequestId===preSwitchId){
+      const approval=validateRecoveryLaneSpec(Buffer.from((await api('contents/approvals/maintenance-recoveries/'+r.originalRequestId+'.installed.json?ref=main')).content,'base64'),r);
+      if(!isPreSwitch(approval))return null;
+      const dir=maintenance+'/recovery';
+      const files=fs.readdirSync(dir).filter(n=>n.startsWith(preSwitchId+'-preswitch-')&&n.endsWith('.complete.json'));
+      if(files.length!==1||fs.existsSync(maintenance+'/leases/controller-install'))return null;
+      const done=json(path.join(dir,files[0])),archived=path.join(dir,files[0].replace('.complete.json','.lease'));
+      if(done.status!=='PRE_SWITCH_INTAKE_RECOVERED'||done.requestId!==preSwitchId||
+       done.sourceSha!==approval.sourceSha||done.actualControllerSha!==approval.actualControllerSha||
+       done.proofCommitment!==approval.proofCommitment||done.originalLedgerPreserved!==true||
+       done.originalRequestRetried!==false||done.leaseArchived!==true||done.workflowEnabled!==true||done.backlogReconciled!==true||
+       !exact(done.cas,preSwitchKeys)||preSwitchCommitment(done.cas)!==approval.proofCommitment||
+       sha(direct(archived+'/owner.json'))!==done.cas.owner||sha(direct(archived+'/RECOVERY_REQUIRED.json'))!==done.cas.marker||
+       sha(direct(maintenance+'/ledger/'+preSwitchId+'.json'))!==done.cas.ledger||
+       sha(direct(maintenance+'/backlog/'+preSwitchId+'.json'))!==done.backlogSha256||
+       (await api('actions/workflows/pc-job.yml')).state!=='active')return null;
+      return {status:'PASS',code:'PRE_SWITCH_INTAKE_RECOVERED',leaseArchived:true,historicalPostcheck:'NOT_STARTED'};
+     }
      const files=fs.readdirSync(maintenance+'/recovery').filter(n=>n.startsWith(r.originalRequestId+'-installed-')&&n.endsWith('.complete.json'));
      if(files.length!==1||fs.existsSync(maintenance+'/leases/controller-install'))return null;
      const done=json(path.join(maintenance,'recovery',files[0]));
