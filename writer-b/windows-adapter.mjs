@@ -239,7 +239,7 @@ export function collectScopedPreparationDiagnostics({files,protectedPaths,previo
  for(const p of protectedPaths){
   try{protectedFiles.push({path:p,sha256:sha256(readProtected(p))});}catch(e){fail(0,e);}
  }
- let task,candidate;
+ let task,candidate,preparedReferences=null;
  try{task=readTask();}catch(e){fail(1,e);}
  try{candidate=readCandidate();}catch(e){fail(2,e);}
  if(candidate){
@@ -255,7 +255,10 @@ export function collectScopedPreparationDiagnostics({files,protectedPaths,previo
    }catch(e){fail(2,e);unknown(3);}
   }
   if(afterFiles.size){
-   try{verifyWriterBImportAvailability({afterFiles,beforeFiles:verifiedBefore,existing:ref=>{
+   try{
+    // Reuse only immutable literal parsing; never cache live import availability.
+    preparedReferences=prepareWriterBImportReferences(afterFiles);
+    verifyWriterBImportAvailability({afterFiles,beforeFiles:verifiedBefore,preparedReferences,existing:ref=>{
     // A reference to an approved but excluded file is not an external
     // missing dependency. Its source already has a recorded failure or
     // unverified state; this diagnostic-only result cannot grant PASS.
@@ -273,7 +276,7 @@ export function collectScopedPreparationDiagnostics({files,protectedPaths,previo
   if(importFailure)e.importFailure=importFailure.error;
   throw e;
  }
- return {beforeSha256,protectedFiles,task,candidate};
+ return {beforeSha256,protectedFiles,task,candidate,preparedReferences};
 }
 
 // Read-only preparation in the existing authenticated local Owner environment.
@@ -341,7 +344,7 @@ export function prepareScopedWriterBValidated({request,ledger,effect,scope,issue
   runtimeConsumerSha256:Object.fromEntries(consumers.map(f=>[f.path,f.sha256]))});
  verifyWriterBCandidate(manifest,diagnostics.candidate.snapshot);
  // Existing full check remains authoritative; diagnostics cannot grant PASS.
- verifyWriterBCandidate(manifest,readCandidateSnapshot(manifest,candidateRoot));
+ verifyWriterBCandidate(manifest,readCandidateSnapshot(manifest,candidateRoot,diagnostics.preparedReferences));
  return {manifest,observed};
 }
 

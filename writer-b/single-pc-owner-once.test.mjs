@@ -120,6 +120,7 @@ test('A preparation result alone is never a scoped local B request',()=>{
 });
 
 import {collectScopedPreparationDiagnostics,safePreparationDiagnostics} from './windows-adapter.mjs';
+import {verifyWriterBImportAvailability} from './import-availability.mjs';
 test('#5513 independent diagnostic groups preserve primary stop and skip unverifiable M imports',()=>{
  const old=Buffer.from('export const old=1;'),good=Buffer.from("import './missing.mjs';"),missing=Buffer.from("import './not-proven.mjs';");
  const files=[{path:'lib/absent.mjs',change:'M',afterSha256:sha256(missing)},{path:'lib/new.mjs',change:'A',afterSha256:sha256(good)}];
@@ -152,4 +153,28 @@ test('#5513 incomplete approved overlay does not invent an external missing depe
  try{collectScopedPreparationDiagnostics({files,protectedPaths:[],previous:new Map([[files[0].path,{exists:true,state:'PRESENT',trackedDirty:false,sha256:'a'.repeat(64)}],[files[1].path,{exists:false,state:'ABSENT',sha256:null}]]),readOriginal:()=>{throw Object.assign(Error(),{code:'ENOENT'});},probeAddition:()=>null,readProtected:()=>m,readTask:()=>({}),readCandidate:()=>({inputs:new Map([[files[0].path,m],[files[1].path,a]])}),existing:()=>{calls++;return false;}});}catch(e){error=e;}
  assert.equal(error.code,'WRITER_B_SINGLE_PC_REQUIRED_FILE_ABSENT_STOP');assert.equal(calls,0);
  assert.equal(safePreparationDiagnostics(error)[3].state,'UNVERIFIED');
+});
+
+test('#5551 preparation reuses only approved AFTER parsing and probes current dependencies again',()=>{
+ const file='lib/new.mjs',bytes=Buffer.from("import './dep.mjs';");
+ const files=[{path:file,change:'A',afterSha256:sha256(bytes)}];
+ let probes=0;
+ const d=collectScopedPreparationDiagnostics({files,protectedPaths:[],
+  previous:new Map([[file,{exists:false,state:'ABSENT',sha256:null}]]),
+  readOriginal:()=>bytes,probeAddition:()=>null,readProtected:()=>bytes,
+  readTask:()=>({}),readCandidate:()=>({inputs:new Map([[file,bytes]])}),
+  existing:ref=>{assert.equal(ref,'lib/dep.mjs');probes++;return true;}});
+ assert.equal(probes,1);
+ assert.ok(d.preparedReferences);
+ const args={afterFiles:new Map([[file,bytes]]),preparedReferences:d.preparedReferences};
+ assert.equal(verifyWriterBImportAvailability({...args,existing:()=>{probes++;return true;}}).status,'PASS');
+ assert.equal(probes,2);
+ assert.throws(()=>verifyWriterBImportAvailability({...args,existing:()=>{probes++;return false;}}),
+  {code:'WRITER_B_IMPORT_MISSING_DEPENDENCY_STOP'});
+ assert.equal(probes,3);
+ // Even with the opaque token, changed bytes must be parsed again.
+ const changed=Buffer.from("import './different.mjs';");
+ assert.equal(verifyWriterBImportAvailability({...args,afterFiles:new Map([[file,changed]]),
+  existing:ref=>{assert.equal(ref,'lib/different.mjs');probes++;return true;}}).status,'PASS');
+ assert.equal(probes,4);
 });
