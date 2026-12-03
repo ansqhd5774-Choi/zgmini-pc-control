@@ -243,6 +243,7 @@ function w01PublicShape(body){
   !d.scoreComparisons||!W01_PERIODS.every(k=>Object.hasOwn(d.scoreComparisons,k)&&w01Delta(d.scoreComparisons[k])))return null;
  return {snapshotDate:body.asOfDate,asOfDate:d.asOfDate,score:d.score,
   methodologyVersion:'CM_INFLATION_30_V2',factorCount:30,
+  factorScores:ids.map(x=>({id:x.id,score:x.score})).sort((a,b)=>a.id.localeCompare(b.id)),
   trend:trend.map(x=>({label:x.label,value:x.value})),
   comparisons:Object.fromEntries(W01_PERIODS.map(k=>[k,d.scoreComparisons[k]]))};
 }
@@ -296,7 +297,7 @@ export async function inspectW01PublicReadback(dataRoot,{
  try{point=w01PublicShape(await fetchFixed());}catch{return base;}
  if(!point)return base;
  // All returned values originate solely from the already public GET.
- const {trend,...safe}=point;
+ const {trend,factorScores,...safe}=point;
  base.publicPoint={...safe,trendPoints:trend.length,trendLast:trend.at(-1)};
  let local=null,remote=null;
  try{local=await localRead(dataRoot,point.snapshotDate,{fileSystem});}catch{}
@@ -309,7 +310,7 @@ export async function inspectW01PublicReadback(dataRoot,{
  const w=local?.writer,ledger=local?.ledger,evidence=projectInflation30(w);
  const writerLinked=Boolean(currentMatched&&dayMatched&&w?.mode==='PUBLISH'&&
   SHA40.test(w?.source??'')&&Number.isFinite(Date.parse(w?.at))&&Date.parse(w.at)<=lc.storedAt&&
-  w?.market?.status==='VERIFIED'&&w.market.storedAt===lc.storedAt&&
+  (w?.market?.status==='LOCAL_STORED'||(w?.market?.status==='VERIFIED'&&w.market.storedAt===lc.storedAt))&&
   evidence.status==='READY'&&evidence.methodologyVersion===point.methodologyVersion&&
   evidence.asOfDate===point.asOfDate&&local?.resultHash===lc.bodyHash);
  const publicationLedgerMatched=Boolean(currentMatched&&ledger?.status==='VERIFIED'&&
