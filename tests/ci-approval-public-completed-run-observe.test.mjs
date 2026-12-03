@@ -661,7 +661,7 @@ test('merged PR supersession is a distinct non-authoritative disposition, not hi
  for(const k of ['operationalWrites','providerCalls','d1Writes'])assert.equal(out[k],0);
 });
 for(const [name,mutate] of [
- ['open PR',x=>{x.pr.state='open';x.association.state='open';}],
+ ['open PR with contradictory merged timestamp',x=>{x.pr.state='open';x.association.state='open';}],
  ['unmerged PR',x=>{x.pr.merged_at=null;x.association.merged_at=null;}],
  ['wrong association',x=>{x.association.number++;}],
  ['foreign repository',x=>{x.association.head.repo.id++;}],
@@ -818,4 +818,44 @@ test('independent Intake suites collect failures without issuing success evidenc
  const {exactReviewedIntakeWorkflow}=await import('../ci-approval/public-completed-run-observe.mjs');
  assert.equal(exactReviewedIntakeWorkflow(priorIntakeWorkflow()),true);
  assert.equal(exactReviewedIntakeWorkflow(previousIntakeWorkflow()),true);
+});
+
+function openSupersededFixture(){
+ const x=supersededFixture();
+ for(const p of [x.pr,x.association]){
+  p.state='open';p.merged_at=null;p.merge_commit_sha=null;
+ }
+ return x;
+}
+test('#5479 open PR exact successor is advisory only, historical proof stays unverified',async()=>{
+ const x=openSupersededFixture();let reads=0;
+ x.ports.getPullRequests=async()=>{reads++;return [structuredClone(x.pr)];};
+ const out=await observePublicSourceCompletion(x.ports);
+ assert.equal(out.state,'SUPERSEDED_UNOBSERVED');
+ assert.equal(out.replacementPrState,'open');assert.equal(out.historicalEvidenceVerified,false);
+ assert.equal(out.sourceRun.headSha,x.run.head_sha);
+ assert.equal(out.replacementRun.headSha,x.replacement.head_sha);
+ assert.equal(out.artifactId,undefined);assert.equal(out.runId,undefined);assert.equal(reads,2);
+ for(const k of ['canExecute','canPublish','approvalVerified','selfHostedAuthorized','controllerBAuthorized'])assert.equal(out[k],false);
+ for(const k of ['operationalWrites','providerCalls','d1Writes'])assert.equal(out[k],0);
+});
+for(const [name,mutate] of [
+ ['state disagreement',x=>{x.association.state='closed';}],
+ ['base disagreement',x=>{x.association.base.sha='f'.repeat(40);}],
+ ['foreign repository',x=>{x.association.head.repo.id++;}],
+ ['wrong PR',x=>{x.association.number++;}],
+ ['diverged',x=>{x.ancestry.status='diverged';}],
+ ['no successor',x=>{x.listing.total_count=0;x.listing.workflow_runs=[];}],
+ ['attempt drift',x=>{x.replacement.run_attempt++;}],
+ ['failed successor',x=>{x.j.jobs[0].conclusion='failure';}],
+ ['missing artifact',x=>{x.a.total_count=0;x.a.artifacts=[];}],
+ ['unreviewed workflow',x=>{x.ports.getWorkflow=async()=>({...intakeWorkflow(),sha:'f'.repeat(40)});}],
+ ['head advances during verification',x=>{let reads=0;x.ports.getPullRequests=async()=>{const p=structuredClone(x.pr);if(++reads>1)p.head.sha='f'.repeat(40);return [p];};}],
+ ['PR closes during verification',x=>{let reads=0;x.ports.getPullRequests=async()=>{const p=structuredClone(x.pr);if(++reads>1)p.state='closed';return [p];};}]
+])test('#5479 open PR refuses '+name,async()=>{
+ const x=openSupersededFixture();mutate(x);
+ const out=await observePublicSourceCompletion(x.ports);
+ assert.equal(out.state,'EVIDENCE_MISSING');assert.equal(out.replacementRun,undefined);
+ assert.equal(out.sourceRun.runId,x.run.id);
+ assert.equal(out.canExecute,false);assert.equal(out.canPublish,false);assert.equal(out.operationalWrites,0);
 });

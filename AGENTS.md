@@ -1,5 +1,7 @@
 ## Writer B 경로 판정 — 2026-12-03
 
+Writer 설치 전 `--prepare`는 [독립 고정 읽기 전용 요청](docs/operations/writer-b-execution-routes.md#독립-읽기-전용-준비-요청)으로 전달한다. 기존 로컬 CLI를 실제 Owner 환경에서 실행하는 연결이므로 일반 ChatGPT의 Windows 직접 접근을 준비 단계의 선행조건으로 요구하지 않는다. #68 협력 댓글은 실행 접수가 아니다. 원본 A와 실제 영수증을 재사용하고 준비 성공을 설치 권한/설치 성공으로 확대하지 않는다.
+
 [Writer B 실행 경로 정본](docs/operations/writer-b-execution-routes.md)을 따른다. A/B/C 정책 활성화는 모든 operation의 구현 완료를 뜻하지 않는다. 독립 Writer A 관측과 일반 Writer B 설치를 구분한다. 현재 일반 Writer B는 기존 `pc-writer-source-install` Workflow 경로가 있고 독립 B 라우터 연결은 미구현이다. 이를 문서 부재나 일반 ChatGPT 전체의 실행 불능으로 단정하지 않는다. 기존 경로의 실제 명세·인증·접수 기능을 확인하고 해당 범위만 차단 판정한다. `issues.opened` 경로의 필수 라벨은 요청 생성과 동시에 지정하며 결과 불명 효과는 재전송하지 않는다. 이 지침은 추가 승인 Gate나 운영 설치 완료 증거가 아니다.
 
 ## 개발·운영·복구 장애 범위 분리 — 2026-12-03

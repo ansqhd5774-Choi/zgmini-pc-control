@@ -5,7 +5,95 @@ import {createHash} from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
 import {parseRecoveryLaneIssue,parseRecoveryLaneUpdate,validateRecoveryLaneSpec,verifyRecoveryMaintenanceSpec,sameRecoveryCas,decideSupervisorReconnect,processRecoveryLaneIssue,runRecoveryLoop} from '../tools/independent-recovery-lane.mjs';
-import {verifyBootstrapLease,acquireRecoveryLaneUpdate} from '../tools/install-recovery-lane.mjs';
+import {verifyBootstrapLease,acquireRecoveryLaneUpdate,verifyStagedRecoveryActivation} from '../tools/install-recovery-lane.mjs';
+import {startRecoveryInstaller} from '../tools/independent-recovery-lane.mjs';
+import {execFileSync} from 'node:child_process';
+import {pathToFileURL} from 'node:url';
+import {parseWriterPreparationIssue,projectWriterPreparation,processWriterPreparationIssue} from '../tools/independent-recovery-lane.mjs';
+
+const prepareIssue=()=>({number:9000,state:'open',title:'pc-writer-prepare-readonly',
+ user:{id:327938088,login:'ansqhd5774-Choi'},labels:[{name:'pc-maintenance'}],body:JSON.stringify({
+ schema:'ZGMINI_WRITER_PREPARATION_REQUEST_V1',operation:'writer-prepare-readonly',
+ requestId:'pc-11111111-2222-4333-8444-555555555555',controlRepository:'ansqhd5774-Choi/zgmini-pc-control',preimageIssueNumber:5437})});
+const prepared=()=>({schema:'ZGMINI_SINGLE_PC_WRITER_PREPARATION_RESULT_V1',status:'PREPARED_NOT_AUTHORIZED',
+ issueNumber:5437,requestId:'pc-w01-1832-preimage-20261203-01',controlSha:'a'.repeat(40),fileCount:10,
+ effectSha256:'b'.repeat(64),manifestSha256:'c'.repeat(64),operationalWrites:0,executionAuthorized:false});
+function preparationFixture(){
+ let record=null,executions=0,posts=0;
+ return {get record(){return record;},get executions(){return executions;},get posts(){return posts;},ports:{
+ load:()=>record,save:(_r,value,exclusive)=>{assert.ok(!exclusive||!record);record={...value};},
+ prepare:()=>{executions++;return prepared();},publish:()=>{posts++;}
+ }};
+}
+test('fixed Writer preparation accepts only existing A reference, never arbitrary command/path or B mode',()=>{
+ assert.equal(parseWriterPreparationIssue(prepareIssue()).preimageIssueNumber,5437);
+ for(const mutate of [x=>x.user.id++,x=>x.labels=[],x=>x.state='closed',x=>x.pull_request={},
+  x=>{const r=JSON.parse(x.body);r.command='--execute';x.body=JSON.stringify(r);},
+  x=>{const r=JSON.parse(x.body);r.operation='writer-install';x.body=JSON.stringify(r);},
+  x=>{const r=JSON.parse(x.body);r.preimageIssueNumber='../ledger';x.body=JSON.stringify(r);}]){
+  const i=prepareIssue();mutate(i);assert.equal(parseWriterPreparationIssue(i),null);
+ }
+});
+test('Writer preparation projects only validated digest summary and never grants install permission',()=>{
+ const r=parseWriterPreparationIssue(prepareIssue());assert.deepEqual(projectWriterPreparation(prepared(),r),prepared());
+ for(const bad of [{...prepared(),manifest:{}},{...prepared(),operationalWrites:1},{...prepared(),executionAuthorized:true},
+  {...prepared(),issueNumber:1},{...prepared(),manifestSha256:'path-secret'}])assert.throws(()=>projectWriterPreparation(bad,r));
+});
+test('Writer preparation reuses receipt and retries only publication after network failure',async()=>{
+ const x=preparationFixture();x.ports.publish=()=>{throw Error('GitHub unavailable');};
+ assert.equal((await processWriterPreparationIssue(prepareIssue(),x.ports)).status,'PASS');
+ x.ports.publish=()=>{};
+ assert.equal((await processWriterPreparationIssue(prepareIssue(),x.ports)).reused,true);assert.equal(x.executions,1);
+ const changed=prepareIssue();changed.body+=' ';
+ await assert.rejects(processWriterPreparationIssue(changed,x.ports),/REQUEST_CHANGED/);
+});
+test('Writer preparation preserves real STOP and interrupted observations without automatic rerun',async()=>{
+ const x=preparationFixture();x.ports.prepare=()=>{throw Object.assign(Error(),{code:'WRITER_B_PREPARATION_TASK_TRACE_STOP'});};
+ const result=await processWriterPreparationIssue(prepareIssue(),x.ports);
+ assert.equal(result.status,'BLOCKED');assert.equal(result.code,'WRITER_B_PREPARATION_TASK_TRACE_STOP');
+ const y=preparationFixture(),r=parseWriterPreparationIssue(prepareIssue());
+ y.ports.save(r,{status:'RUNNING',bodyDigest:r.bodyDigest,issueNumber:r.issueNumber,requestId:r.requestId});
+ assert.equal((await processWriterPreparationIssue(prepareIssue(),y.ports)).status,'UNKNOWN');assert.equal(y.executions,0);
+});
+test('Writer preparation output injection is not persisted or published; timeout remains unknown',async()=>{
+ const x=preparationFixture();x.ports.prepare=()=>({...prepared(),manifest:{secret:'not-for-publication'}});
+ let published;x.ports.publish=(_r,v)=>{published=v;};
+ assert.equal((await processWriterPreparationIssue(prepareIssue(),x.ports)).status,'BLOCKED');
+ assert.equal(JSON.stringify(published).includes('not-for-publication'),false);assert.equal(x.record.result,undefined);
+ const y=preparationFixture();y.ports.prepare=()=>{throw Object.assign(Error(),{code:'WRITER_PREPARATION_EXECUTION_TIMEOUT'});};
+ assert.equal((await processWriterPreparationIssue(prepareIssue(),y.ports)).status,'UNKNOWN');
+});
+test('recovery installer is detached from the worker and uses only the fixed installer argument',()=>{
+ let observed,unreferenced=false;
+ startRecoveryInstaller('/trusted','a'.repeat(40),(binary,args,options)=>{
+  observed={binary,args,options};return {on:()=>{},unref:()=>{unreferenced=true;}};
+ });
+ assert.equal(observed.options.detached,true);assert.equal(observed.options.windowsHide,true);
+ assert.equal(observed.options.stdio,'ignore');assert.equal(observed.args[1],'a'.repeat(40));assert.equal(unreferenced,true);
+});
+test('detached recovery installer actually survives source worker exit',async()=>{
+ const directory=fs.mkdtempSync(path.join(os.tmpdir(),'recovery-worker-lifetime-'));
+ fs.mkdirSync(path.join(directory,'tools'));
+ fs.writeFileSync(path.join(directory,'tools/install-recovery-lane.mjs'),
+  `import fs from 'node:fs';setTimeout(()=>fs.writeFileSync(${JSON.stringify(path.join(directory,'complete'))},'done'),250);`);
+ const moduleUrl=pathToFileURL(path.resolve('tools/independent-recovery-lane.mjs')).href;
+ const launcher=`import {spawn} from 'node:child_process';import {startRecoveryInstaller} from ${JSON.stringify(moduleUrl)};`+
+  `startRecoveryInstaller(${JSON.stringify(directory)},'${'a'.repeat(40)}',(_binary,args,options)=>spawn(process.execPath,args,options));process.exit(0);`;
+ execFileSync(process.execPath,['--input-type=module','-e',launcher],{windowsHide:true,timeout:10000});
+ for(let i=0;i<100&&!fs.existsSync(path.join(directory,'complete'));i++)await new Promise(resolve=>setTimeout(resolve,50));
+ assert.equal(fs.readFileSync(path.join(directory,'complete'),'utf8'),'done');
+ fs.rmSync(directory,{recursive:true});
+});
+test('activation resume requires exact staged source, protection, original owner and dead updater',()=>{
+ const state={result:{status:'STAGED',sourceSha:'source',sourceMainSpecSha256:'spec',maintenanceManifestSha256:'maintenance',protectionSha256:'protected',oldPid:1},
+  source:'source',specDigest:'spec',installed:{sha256:'watch',recoveryLane:{sourceSha:'source',sha256:'worker',runtimeVerifierSha256:'verifier'}},
+  watchDigest:'watch',workerDigest:'worker',verifierDigest:'verifier',maintenanceDigest:'maintenance',protectionDigest:'protected',
+  active:{sourceSha:'source'},activeAlive:false,owner:{pid:1}};
+ assert.equal(verifyStagedRecoveryActivation(state),true);
+ for(const patch of [{activeAlive:true},{owner:{pid:2}},{workerDigest:'changed'},{specDigest:'changed'},
+  {protectionDigest:'changed'},{maintenanceDigest:'changed'},{result:{...state.result,status:'PASS'}}])
+  assert.equal(verifyStagedRecoveryActivation({...state,...patch}),false);
+});
 const hash=b=>createHash('sha256').update(b).digest('hex');
 const spec=JSON.parse(fs.readFileSync(new URL('../approvals/maintenance-recoveries/pc-update-53610000-9e6c-4d9f-a0cf-202612020001.installed.json',import.meta.url)));
 const raw=Buffer.from(JSON.stringify(spec));

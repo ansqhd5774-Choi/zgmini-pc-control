@@ -248,21 +248,23 @@ export function inspectPublicIntakeRegressionEvidence({run,pullRequests,jobs,wor
 // snapshot. Do not invent its historical base or report it as observed.
 // This optional disposition is read-only and requires independently verified
 // replacement evidence; every uncertainty preserves the original failure.
-async function supersededMergedObservation({run,pullRequests,associated,getCompare,getSuccessorRuns,getRun,getJobs,getWorkflow,getArtifacts}){
+async function supersededObservation({run,pullRequests,associated,getPullRequests,getCompare,getSuccessorRuns,getRun,getJobs,getWorkflow,getArtifacts}){
  try{
   if(!Array.isArray(run.pull_requests)||run.pull_requests.length!==0||
      !Array.isArray(pullRequests)||pullRequests.length!==1||
      !Array.isArray(associated)||associated.length!==1||
      typeof getCompare!=='function'||typeof getSuccessorRuns!=='function')return null;
   const [pr]=pullRequests,[other]=associated;
-  const eligible=p=>isId(p?.number)&&p.state==='closed'&&
-   typeof p.merged_at==='string'&&Number.isFinite(Date.parse(p.merged_at))&&isSha(p.merge_commit_sha)&&
+  const eligibleLifecycle=p=> (p?.state==='open'&&p.merged_at==null)||
+   (p?.state==='closed'&&typeof p.merged_at==='string'&&Number.isFinite(Date.parse(p.merged_at))&&isSha(p.merge_commit_sha));
+  const eligible=p=>isId(p?.number)&&eligibleLifecycle(p)&&
    p.head?.ref===run.head_branch&&isSha(p.head.sha)&&p.head.sha!==run.head_sha&&
    p.head.repo?.id===REPO_ID&&p.head.repo.full_name===REPO&&
    p.base?.ref==='main'&&isSha(p.base.sha)&&p.base.repo?.id===REPO_ID&&p.base.repo.full_name===REPO;
-  if(!eligible(pr)||!eligible(other)||pr.number!==other.number||
-     pr.head.sha!==other.head.sha||pr.base.sha!==other.base.sha||
-     pr.merged_at!==other.merged_at||pr.merge_commit_sha!==other.merge_commit_sha)return null;
+  const sameBinding=(a,b)=>eligible(a)&&eligible(b)&&a.number===b.number&&
+   a.state===b.state&&a.head.sha===b.head.sha&&a.base.sha===b.base.sha&&
+   a.merged_at===b.merged_at&&a.merge_commit_sha===b.merge_commit_sha;
+  if(!sameBinding(pr,other))return null;
   const head=pr.head.sha,old=run.head_sha;
   const ancestry=await getCompare(old,head);
   if(ancestry?.status!=='ahead'||ancestry.base_commit?.sha!==old||
@@ -294,7 +296,13 @@ async function supersededMergedObservation({run,pullRequests,associated,getCompa
   const proof=inspectPublicIntakeRegressionEvidence({run:replacement,pullRequests:[pr],jobs,
    workflows:{head:headWorkflow,base:baseWorkflow},artifacts});
   if(proof.state!=='OBSERVED_ONLY')return null;
-  return {pullRequestNumber:pr.number,historicalEvidenceVerified:false,
+  // An open PR can advance while the successor proof is being read. Recheck
+  // its binding once; never treat this advisory disposition as authority.
+  if(pr.state==='open'){
+   const latest=await getPullRequests(run.head_branch);
+   if(!Array.isArray(latest)||latest.length!==1||!sameBinding(pr,latest[0]))return null;
+  }
+  return {pullRequestNumber:pr.number,historicalEvidenceVerified:false,replacementPrState:pr.state,
    replacementRun:{runId:proof.runId,attempt:proof.attempt,headSha:proof.headSha,
     regressionJobId:proof.regressionJobId,artifactId:proof.artifactId}};
  }catch{return null;}
@@ -332,7 +340,7 @@ export async function observePublicSourceCompletion({event,env,getRun,getPullReq
   if(!binding){
    const diagnostic=inspected.diagnostic;
    if(diagnostic.reason==='HEAD_MISMATCH'&&diagnostic.commitAssociation?.reason==='HEAD_MISMATCH'){
-    const superseded=await supersededMergedObservation({run,pullRequests,associated,getCompare,getSuccessorRuns,
+    const superseded=await supersededObservation({run,pullRequests,associated,getPullRequests,getCompare,getSuccessorRuns,
      getRun,getJobs,getWorkflow,getArtifacts});
     if(superseded)return result('SUPERSEDED_UNOBSERVED','PUBLIC_INTAKE_REGRESSION_SUPERSEDED_UNOBSERVED',
      {...sourceIdentity,prBinding:diagnostic,...superseded});

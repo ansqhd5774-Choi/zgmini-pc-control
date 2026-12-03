@@ -10,6 +10,7 @@
 | 독립 Controller B | `pc-controller-update`, `pc-r6-host-register`, `pc-theme-nine-r54-sixfile-install`, `pc-source-bundle-register` | 등록된 작업만 처리한다. 특정 테마 설치 지원을 일반 Writer B 설치 지원으로 확대하지 않는다. |
 | 기존 Writer B 설치 | `pc-writer-source-install` / `pc-writer-b-install` / `pc-writer-b-source-once.yml` | 기존 자체 Windows Runner 기반의 별도 설치 경로다. 독립 Watchdog 실행으로 표시하지 않는다. |
 | 독립 Controller를 통한 일반 Writer B 설치 | 독립 B 라우터에 `pc-writer-source-install` 미등록 | 문서만 빠진 것이 아니라 해당 연결 구현이 없다. A/B/C 정책 활성화만으로 사용 가능하다고 판정하지 않는다. |
+| 독립 Writer 준비 관측 | `pc-writer-prepare-readonly` / `pc-maintenance` | 독립 Watchdog 프로세스가 기존 로컬 `--prepare`를 실행한다. 설치 실행은 지원하지 않는다. 소스 반영·운영 설치·실제 준비 영수증은 구분한다. |
 
 구현 근거: [독립 라우터·B 실행기](../../tools/independent-cas-watchdog-runtime.mjs), [Writer B Workflow](../../.github/workflows/pc-writer-b-source-once.yml), [Writer A 계약](independent-writer-preimage.md).
 
@@ -34,3 +35,33 @@
 실행 코드의 출처는 Issue가 아닌 기존 7파일 유지보수 설치 명세의 sourceSha다. 그 불변 Main commit의 고정 의존성 전체와 설치본 해시를 격리 checkout에서 대조하고, 본체 후보는 기존 A가 지정한 정확 SHA의 별도 TEMP checkout을 사용한다. 기존 7파일 유지보수기 설치 범위, Private Workflow와 Native proof, 일반 Controller 설치 보호는 유지한다. 해당 Writer worker만 직렬화하며 다른 작업에 Writer 유휴 조건을 강제하지 않는다. 실행 불명 시 원래 원장을 보존하고 재실행하지 않는다.
 
 소스 연결을 실제 설치 지원으로 간주하지 않는다. 기존 Maintenance handoff와 독립 Watchdog 번들 갱신 후 실제 성공 결과가 확인되기 전에는 위 요청을 운영 제출하지 않는다.
+
+## 독립 읽기 전용 준비 요청
+
+일반 ChatGPT의 GitHub Issue 생성·조회 기능으로 실행한다. 저장소는 `ansqhd5774-Choi/zgmini-pc-control`, 제목은 `pc-writer-prepare-readonly`, 라벨은 `pc-maintenance`다. 기존 원본 A·정확한 Main 효과 명세·보호 로컬 원장을 재사용하며 새 A 조회를 실행하지 않는다. 아래 예시의 requestId는 새 UUID로 교체한다. 같은 요청/결과가 있으면 재사용한다.
+
+```json
+{
+  "schema": "ZGMINI_WRITER_PREPARATION_REQUEST_V1",
+  "operation": "writer-prepare-readonly",
+  "requestId": "pc-11111111-2222-4333-8444-555555555555",
+  "controlRepository": "ansqhd5774-Choi/zgmini-pc-control",
+  "preimageIssueNumber": 5437
+}
+```
+
+수신기는 요청 작성자·인증 계정·저장소 신원을 확인하고 인증된 Main의 깨끗한 임시 checkout을 준비한다. 원본 A에 연결된 `approvals/writer-effects/*.json`에서 후보 SHA를 결정하고 고정 저장소의 별도 후보 checkout을 확보한다. Issue가 경로·명령·후보 SHA·실행 옵션을 지정할 수 없다. 기존 CLI의 Windows/Owner·로컬 원장·파일·Task/launcher·후보 검증을 삭제하거나 환경 신원을 위조하지 않는다.
+
+요청 Issue에 `executionRoute=INDEPENDENT_WATCHDOG`, `PREPARED_NOT_AUTHORIZED`, 원본 A 번호/requestId, controlSha, fileCount, effectSha256, manifestSha256, `operationalWrites=0`, `executionAuthorized=false`의 검증된 요약을 회신한다. 원본 manifest·절대 경로·원자료·인증정보는 공개하지 않는다. 임시 소스 확보·로컬 요청 영수증·GitHub 결과 기록은 운영 파일 쓰기 0과 구분한다.
+
+실패하면 실제 고정 STOP code를 확인한다. RUNNING/UNKNOWN은 원본 영수증을 조회하고 재요청하지 않는다. 회신 실패는 결과 전송만 재개하며 관측을 반복하지 않는다. 준비 성공은 B 설치 요청·설치 실행·계산·게시 성공이 아니다. 별도 Owner 재승인·Runner·Workflow·예약 작업을 추가하지 않는다. 복구 요청을 우선 처리하며 준비 단계는 Controller/Receiver 설치 잠금을 취득·해제하거나 서비스/Task를 중단하지 않는다.
+
+`WRITER_B_SINGLE_PC_REQUIRED_FILE_ABSENT_STOP`은 실행 접근 부재가 아니라 필수 파일 부재다. 기존 A의 파일별 PRESENT/ABSENT와 효과의 M/A를 대조하며, A 조회가 PASS라는 이유로 모든 원본이 존재한다고 해석하지 않는다. M 원본이 없으면 임의 생성하거나 검사를 낮추지 않는다. 실제 오류 코드와 기존 증거로 해당 효과 명세의 불일치를 특정하고 관련 없는 작업은 계속한다.
+
+## 실제 운영 경로 검증 — 2026-12-03
+
+[실제 증거 JSON](../../results/independent-writer-preparation-20261203.json)을 재사용한다. 일반챗과 같은 GitHub 연결 도구에서 [#5490](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5490)·[#5492](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5492)를 생성하여 독립 수신·실제 Owner CLI 실행·안전한 STOP 자동 회신을 확인했다. #5492는 진단 코드 수정본의 별도 검증이며 원본 #5490을 재실행하지 않았다. 실제 결과는 `BLOCKED / WRITER_B_SINGLE_PC_REQUIRED_FILE_ABSENT_STOP`이다. 요청 전달·실행·결과 회수 경로는 검증됐지만 `PREPARED_NOT_AUTHORIZED`나 10파일 manifest 준비 성공은 아니다.
+
+W01 효과에서 M으로 지정한 `lib/economic-inflation-stored-display-r4.mjs`가 실제로 없고 기존 A #5437의 보호 원장에도 ABSENT다. A 조회 PASS를 원본 존재로 오인하거나 로컬 실행 접근 문제로 되돌리지 않는다. 이는 W01 효과/원본 불일치이며 다른 Writer 준비·소스 개발의 전역 Gate가 아니다. 해당 명세·파일·원본 A는 이번 공통 경로 개선에서 변경하지 않았다.
+
+갱신 중 #5488이 수신기 교체 후 STAGED에 남은 원인도 수정했다. 기존 설치를 반복하지 않고 누락된 활성화만 재개하여 #5488 PASS 영수증을 회수했다. 분리 갱신기 수정본 `25f7f44521eb49df99141123ad049d1ec642ace3`도 실제 운영 설치 PASS / LISTENING을 확인했다. Watchdog는 HEALTHY, 기존 Controller/Receiver·Writer·DB/D1은 변경하지 않았다. 소스·테스트·운영 적용과 W01 설치 성공을 구분한다.

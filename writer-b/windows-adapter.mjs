@@ -386,6 +386,25 @@ export function makeWindowsBAdapter(auth,{candidateRoot,controlRoot}){
    journal('STAGED');
    return prepared;
   },
+  async observeCoreIdleBeforeLock(windowMs){
+   // Observation only: no shared lock, journal, Task or operational source
+   // mutation. Preserve the existing fast refusal for known consumed/busy
+   // requests; acquisition still performs the authoritative atomic checks.
+   need(fd===null,'WRITER_B_PRECLAIM_OBSERVATION_LOCK_HELD_STOP');
+   if(fs.existsSync(journalDir))stop('R17_B_REQUEST_ALREADY_CLAIMED_STOP');
+   if(fs.existsSync(SHARED_LOCK))stop('R17_B_SHARED_INSTALL_BUSY_NOOP_STOP');
+   await awaitNaturalCoreIdle({
+    sample:()=>({probe:taskProbe(),lock:fs.existsSync(CORE_CYCLE_LOCK)}),
+    wait:delay,clock:Date.now,isReady:coreReadyForMaintenance,
+    blockCode:coreMaintenanceWindowBlockCode,
+   },{windowMs});
+  },
+  async assertCoreIdleBeforeClaim(){
+   need(fd!==null,'WRITER_B_CLAIM_LOCK_STOP');
+   const probe=taskProbe();
+   const code=coreMaintenanceWindowBlockCode(probe,fs.existsSync(CORE_CYCLE_LOCK));
+   if(code)stop(code);
+  },
   async waitForCoreIdleWindow(phase='PRECLAIM'){
    need(phase==='PRECLAIM'||phase==='POST_PREPARE',
     'WRITER_B_CORE_IDLE_PHASE_STOP');

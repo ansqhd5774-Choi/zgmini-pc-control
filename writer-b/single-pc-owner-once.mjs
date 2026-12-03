@@ -15,6 +15,14 @@ import {isolatedGitEnvironment} from './git-environment.mjs';
 const REPO='ansqhd5774-Choi/zgmini-pc-control';
 const root=fileURLToPath(new URL('../',import.meta.url));
 const need=(yes,code)=>{if(!yes)throw Object.assign(new Error(code),{code});};
+export function singlePcWriterStopCode(error){
+ const code=error?.code??'';
+ if(/^WRITER_B_[A-Z0-9_]+$/.test(code))return code;
+ if(code==='ENOENT')return 'WRITER_B_SINGLE_PC_REQUIRED_FILE_ABSENT_STOP';
+ if(code==='EACCES'||code==='EPERM')return 'WRITER_B_SINGLE_PC_REQUIRED_FILE_ACCESS_STOP';
+ if(/^PREIMAGE_STAGE_[A-Z0-9_]+$/.test(code))return 'WRITER_B_'+code;
+ return 'WRITER_B_SINGLE_PC_UNEXPECTED_STOP';
+}
 export function validateLocalSinglePcContext({platform,hostname,env}){
  need(platform==='win32'&&hostname.toUpperCase()==='PC'&&
   !env.GITHUB_ACTIONS&&!env.RUNNER_NAME&&!env.GITHUB_RUN_ID,
@@ -139,6 +147,6 @@ export async function main(args=process.argv.slice(2)){
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
  try{await main();}catch(e){console.log(JSON.stringify({status:'WRITER_B_SINGLE_PC_SETUP_STOP',
-  code:/^WRITER_B_[A-Z0-9_]+$/.test(e.code??'')?e.code:'WRITER_B_SINGLE_PC_UNEXPECTED_STOP',
+  code:singlePcWriterStopCode(e),
   ...(e.preimageCheck?{preimageCheck:e.preimageCheck}:{})}));process.exitCode=1;}
 }

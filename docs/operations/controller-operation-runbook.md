@@ -1,5 +1,7 @@
 ## 개발·운영·복구 경로 분리
 
+**Writer 준비 실행:** 기존 로컬 `--prepare` 결과가 필요하면 [독립 준비 요청](writer-b-execution-routes.md#독립-읽기-전용-준비-요청)을 사용한다. 일반챗의 로컬 세션 부재를 곧바로 사용자 수동 실행 대기로 바꾸지 않는다. 설치와 준비의 권한·실행 결과는 구분한다.
+
 **Writer B 경로 선택:** [Writer B 실행 경로 정본](writer-b-execution-routes.md)에 독립 경로의 미구현 범위, 기존 Workflow 접수 조건, 일반 ChatGPT의 기능별 판단 기준을 명시한다. 독립 B 전체 허용과 개별 설치 어댑터 구현을 혼동하지 않는다. 기존 경로가 사용 가능하면 새 어댑터 구현을 해당 업무의 추가 선행조건으로 만들지 않는다.
 
 **운영 적용 확인:** [실제 성공 사례](independent-recovery-lanes.md#실제-운영-적용성공-사례--2026-12-03)와 [증거](../../results/independent-recovery-lanes-20261203.json)를 재사용한다. Controller/Receiver 설치본을 바꾸지 않고 #5363 잠금 복구를 독립 실행했다. 일반 ChatGPT는 등록된 Issue 요청을 사용하고 사용자 수동 Windows 실행을 먼저 요구하지 않는다.

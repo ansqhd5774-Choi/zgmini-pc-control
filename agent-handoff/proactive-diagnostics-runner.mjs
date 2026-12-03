@@ -164,23 +164,147 @@ export function lookbackQuery(nowMs){
   if(!Number.isFinite(cutoff.getTime()))stop('CLOCK_INVALID');
   return '>='+cutoff.toISOString().slice(0,10);
 }
+
+const RUN_STATUSES=['failure','timed_out'];
+// At most 15 empty twelve-hour windows (30 status reads) in seven days.
+const RUN_WINDOW_SECONDS=12*60*60;
+const RUN_INVENTORY_REQUEST_LIMIT=32;
+const sharedReadFailure=error=>/GITHUB_HTTP_(?:401|403|429)(?:_|$)|TOKEN_MISSING|SCAN_BUDGET_STOP/.test(error?.message??'');
+const budgetStop=error=>error?.message==='PROACTIVE_DIAG_RUNNER_SCAN_BUDGET_STOP';
+
+// The ledger's authenticated Run/attempt receipts are the durable progress.
+// Re-derive overlapping rolling windows on each existing invocation; never
+// skip an unverified range merely because a previous scan reached it.
+// Every fourth 15-minute time slot reserves first service for an older window.
+// No new timer or mutable cursor is required; the remaining order is newest-first.
+export function diagnosticWindows(nowMs){
+  if(!Number.isFinite(nowMs)||nowMs<Date.UTC(2020,0,1))stop('CLOCK_INVALID');
+  const hi=Math.floor(nowMs/1000),lo=Math.ceil((nowMs-SCOUT_POLICY.lookbackDays*86400000)/1000);
+  const windows=[];
+  for(let end=hi;end>=lo;){
+    const start=Math.max(lo,Math.floor(end/RUN_WINDOW_SECONDS)*RUN_WINDOW_SECONDS);
+    windows.push({lo:start,hi:end});
+    end=start-1;
+  }
+  const slot=Math.floor(nowMs/900000);
+  if(slot%4===3&&windows.length>1){
+    const index=1+Math.floor(slot/4)%(windows.length-1);
+    windows.unshift(...windows.splice(index,1));
+  }
+  return windows;
+}
+
+// readPage is the existing authenticated GitHub GET port. Each time window
+// has disjoint inclusive second bounds. A result with >=1000 rows is split
+// before requesting the next page (GitHub filtered-list limit).
+export function createRunInventory(readPage,nowMs,{maxRequests=RUN_INVENTORY_REQUEST_LIMIT,canRead=()=>true,windows=diagnosticWindows(nowMs)}={}){
+  if(typeof readPage!=='function'||!Number.isSafeInteger(maxRequests)||maxRequests<1||
+     !Array.isArray(windows)||typeof canRead!=='function')stop('INVENTORY_PORT_INVALID');
+  const pending=windows.map(w=>({...w})),gaps=[],seen=new Set();
+  const ordered=[...pending].sort((a,b)=>a.lo-b.lo);
+  if(ordered.some((w,i)=>!Number.isSafeInteger(w.lo)||!Number.isSafeInteger(w.hi)||w.lo>w.hi||
+     (i>0&&ordered[i-1].hi>=w.lo)))stop('INVENTORY_WINDOW_INVALID');
+  let requests=0,active=null;
+  const gap=(w,status,code)=>gaps.push({...w,status,code});
+  async function readStatus(w,status){
+    const rows=[],ids=new Set();let expected=null;
+    for(let page=1;page<=10;page++){
+      if(requests>=maxRequests||!canRead())return {deferred:true};
+      requests++;
+      let data;
+      try{data=await readPage(status,w.lo,w.hi,page);}
+      catch(error){
+        if(budgetStop(error))return {deferred:true};
+        if(sharedReadFailure(error))throw error;
+        return {gap:'RUN_WINDOW_READ_UNVERIFIED'};
+      }
+      const n=data?.total_count,part=data?.workflow_runs;
+      if(!Number.isSafeInteger(n)||n<0||!Array.isArray(part)||part.length>100)
+        return {gap:'RUN_WINDOW_RESPONSE_INVALID'};
+      if(expected===null){expected=n;if(n>=1000)return {saturated:true};}
+      if(n!==expected||part.length!==Math.min(100,Math.max(0,expected-rows.length)))
+        return {gap:'RUN_WINDOW_PAGE_DRIFT'};
+      for(const run of part){
+        const at=Date.parse(run?.created_at),sec=Math.floor(at/1000);
+        if(!goodId(run?.id)||!goodId(run?.run_attempt)||run.status!=='completed'||
+           run.conclusion!==status||!Number.isFinite(at)||sec<w.lo||sec>w.hi||ids.has(run.id))
+          return {gap:'RUN_WINDOW_IDENTITY_UNVERIFIED'};
+        ids.add(run.id);rows.push(run);
+      }
+      if(rows.length===expected)return {rows};
+    }
+    return {saturated:true};
+  }
+  return {
+    async next(){
+      if(active)stop('RUN_WINDOW_ACK_REQUIRED');
+      while(pending.length&&requests<maxRequests&&canRead()){
+        const w=pending.shift(),parts=[];
+        for(const status of RUN_STATUSES){
+          const part=await readStatus(w,status);
+          if(part.deferred){pending.unshift(w);return null;}
+          parts.push({status,...part});
+          if(part.saturated&&w.lo<w.hi)break;
+        }
+        if(parts.some(p=>p.saturated)&&w.lo<w.hi){
+          const mid=Math.floor((w.lo+w.hi)/2);
+          pending.unshift({lo:mid+1,hi:w.hi},{lo:w.lo,hi:mid});
+          continue;
+        }
+        const candidates=parts.flatMap(p=>p.rows??[]),counts=new Map();
+        for(const run of candidates)counts.set(run.id,(counts.get(run.id)??0)+1);
+        const runs=[];
+        for(const run of candidates){
+          if(counts.get(run.id)!==1||seen.has(run.id)){
+            gap(w,run.conclusion,'RUN_WINDOW_DUPLICATE_IDENTITY');
+            continue;
+          }
+          seen.add(run.id);runs.push(run);
+        }
+        for(const p of parts){
+          if(p.saturated||p.gap)gap(w,p.status,p.gap??'RUN_WINDOW_MINIMUM_SATURATED');
+        }
+        active=w;
+        return {runs,window:{...w}};
+      }
+      return null;
+    },
+    ack(){if(!active)stop('RUN_WINDOW_ACK_INVALID');active=null;},
+    progress(){return {state:active||pending.length||gaps.length?'PARTIAL':'COMPLETE',
+      requests,pending:[...(active?[active]:[]),...pending].map(w=>({...w})),
+      gaps:gaps.filter((g,i)=>gaps.findIndex(x=>x.lo===g.lo&&x.hi===g.hi&&x.status===g.status&&x.code===g.code)===i)};}
+  };
+}
+
 export async function scanLatest(io,nowMs){
-  if(!io||['listRuns','getRun','getJobs','getLog','readLedger','readLegacyComments',
+  if(!io||(typeof io.openInventory!=='function'&&typeof io.listRuns!=='function')||['getRun','getJobs','getLog','readLedger','readLegacyComments',
     'findShards','readShard','readShardComments','createShard','postComment']
     .some(k=>typeof io[k]!=='function'))stop('IO_REQUIRED');
+  const canContinue=()=>typeof io.canContinue!=='function'||io.canContinue();
+  // Legacy injected listRuns remains for callers/tests; production uses windows.
+  let legacyInventoryRead=false;
+  const inventory=typeof io.openInventory==='function'?io.openInventory(nowMs):{
+    async next(){if(legacyInventoryRead)return null;legacyInventoryRead=true;return {runs:await io.listRuns(lookbackQuery(nowMs))};},
+    ack(){},progress(){return {state:'LEGACY_LIST',requests:null,pending:[],gaps:[]};}
+  };
+  let existing=0,posted=0,unverified=0,scanned=0,recentFailures=0,excludedOld=0;
+  const observed=[],unverifiedRuns=[];
+  const noteUnverified=(run,code)=>{unverified++;if(unverifiedRuns.length<100)unverifiedRuns.push({runId:run.id,attempt:run.run_attempt,code});};
+  // Reuse authenticated month evidence for early dedup checks only.
+  // A missing marker still requires a fresh pre-write readback below.
+  const checkedMonths=new Map();
+  let effectPending=false,stopReason=null;
+  try{
   assertLegacyLedger(await io.readLedger());
   const legacy=await io.readLegacyComments();
   if(!Array.isArray(legacy)||!legacy.some(x=>x.id===SCOUT_POLICY.legacyAnchorCommentId))
     stop('ARCHIVE_NOT_VERIFIED');
-  const inventory=await io.listRuns(lookbackQuery(nowMs));
-  const selected=selectRecentFailures(inventory,nowMs);
-  let existing=0,posted=0,unverified=selected.unverified;
-  const observed=[];
-  // Reuse authenticated month evidence for early dedup checks only.
-  // A missing marker still requires a fresh pre-write readback below.
-  const checkedMonths=new Map();
-  for(const run of selected.recent){
-    if(posted>=SCOUT_POLICY.maxNewComments)break;
+  scan: while(posted<SCOUT_POLICY.maxNewComments&&canContinue()){
+    const batch=await inventory.next();if(!batch)break;
+    const selected=selectRecentFailures(batch.runs,nowMs);
+    scanned+=batch.runs.length;recentFailures+=selected.recent.length;excludedOld+=selected.excludedOld;unverified+=selected.unverified;
+    for(const run of selected.recent){
+    if(posted>=SCOUT_POLICY.maxNewComments||!canContinue())break scan;
     if(recordedFor(legacy,run)){existing++;continue;}
     const month=shardMonth(run);
     let shards=checkedMonths.get(month);
@@ -199,9 +323,9 @@ export async function scanLatest(io,nowMs){
     }catch(error){
       // A different Run remains independently reviewable. Never publish this
       // run without verified identity and complete jobs.
-      if(error?.message?.includes('GITHUB_HTTP_401')||
-         error?.message?.includes('GITHUB_HTTP_403'))throw error;
-      unverified++;continue;
+      if(budgetStop(error))break scan;
+      if(sharedReadFailure(error))throw error;
+      noteUnverified(run,'RUN_OR_JOBS_UNVERIFIED');continue;
     }
     let unavailable=false;
     const hints=[];
@@ -210,19 +334,29 @@ export async function scanLatest(io,nowMs){
       if(!goodId(job.id)){unavailable=true;continue;}
       try{hints.push(...classifyLogs(await io.getLog(job.id)));}
       catch(error){
-        if(/GITHUB_HTTP_(401|403)/.test(error?.message||''))throw error;
+        if(budgetStop(error))break scan;
+        if(sharedReadFailure(error))throw error;
         unavailable=true;
       }
     }
-    const report=buildDiagnosis(live,jobs,hints,nowMs,{logsUnavailable:unavailable});
+    let report;
+    try{report=buildDiagnosis(live,jobs,hints,nowMs,{logsUnavailable:unavailable});}
+    catch{noteUnverified(run,'DIAGNOSIS_UNVERIFIED');continue;}
+    if(!canContinue())break scan;
     // Before a GitHub write, independently verify Run and immutable archive.
     assertLegacyLedger(await io.readLedger());
-    const fresh=await io.getRun(run.id);
-    assertSameRun(live,fresh);
+    try{const fresh=await io.getRun(run.id);assertSameRun(live,fresh);}
+    catch(error){if(budgetStop(error))break scan;if(sharedReadFailure(error))throw error;
+      noteUnverified(run,'PREWRITE_RUN_UNVERIFIED');continue;}
     if(recordedFor(legacy,run)){existing++;continue;}
     shards=await loadShardEvidence(io,month);
     if(recordedInEntries(shards,run)){existing++;continue;}
+    if(!canContinue())break scan;
+    // A create can have an effect before its readback. Never convert an
+    // exhausted readback budget into a successful partial disposition.
+    effectPending=true;
     let target=await ensureShard(io,month,shards);
+    effectPending=false;
     // The immediately preceding pre-write readback already authenticated
     // a reused shard. Only a new shard requires another full index read.
     if(!shards.some(x=>x.issue.number===target.number))
@@ -231,7 +365,9 @@ export async function scanLatest(io,nowMs){
     const actual=shards.find(x=>x.issue.number===target.number);
     if(!actual||actual.issue.state!=='open'||actual.comments.length>=
       SCOUT_POLICY.maxShardComments)stop('SHARD_WRITE_SCOPE_DRIFT');
+    if(!canContinue())break scan;
     let after;
+    effectPending=true;
     try{await io.postComment(target.number,report);}
     catch(error){
       after=await loadShardEvidence(io,month);
@@ -244,16 +380,28 @@ export async function scanLatest(io,nowMs){
     // A reconciled lost ACK already supplied the exact authenticated readback.
     after??=await loadShardEvidence(io,month);
     if(!recordedInEntries(after,run))stop('WRITE_READBACK_STOP');
+    effectPending=false;
     // A verified write must update the early-dedup snapshot for later runs.
     checkedMonths.set(month,after);
     posted++;
     observed.push({runId:run.id,attempt:run.run_attempt,
       shardIssue:target.number,classification:'EVIDENCE_REVIEW'});
+    }
+    inventory.ack();
   }
-  return Object.freeze({schema:SCOUT_POLICY.version,
-    cutoff:selected.cutoff,scanned:inventory.length,
-    recentFailures:selected.recent.length,excludedOld:selected.excludedOld,
-    unverified,alreadyRecorded:existing,newReports:posted,
+  }catch(error){
+    if(!budgetStop(error))throw error;
+    if(effectPending)stop('WRITE_READBACK_BUDGET_UNKNOWN');
+    stopReason='WORK_BUDGET';
+  }
+  const inventoryProgress=inventory.progress();
+  stopReason??=posted>=SCOUT_POLICY.maxNewComments?'REPORT_LIMIT':!canContinue()?'WORK_BUDGET':
+    inventoryProgress.state==='PARTIAL'?'INVENTORY_PARTIAL':null;
+  const diagnosticState=unverified||inventoryProgress.state==='PARTIAL'||stopReason==='WORK_BUDGET'?'PARTIAL':'COMPLETE';
+  return Object.freeze({schema:SCOUT_POLICY.version,diagnosticState,stopReason,
+    cutoff:new Date(nowMs-SCOUT_POLICY.lookbackDays*86400000).toISOString(),scanned,
+    recentFailures,excludedOld,
+    unverified,unverifiedRuns,inventoryProgress,alreadyRecorded:existing,newReports:posted,
     limit:SCOUT_POLICY.maxNewComments,observed,
     pcOperationalWrites:0,aiCalls:0,automaticRetries:0,
     legacyLedgerIssue:SCOUT_POLICY.ledgerIssueNumber,reportStore:'MONTHLY_SHARDED_ISSUES'});
@@ -328,7 +476,9 @@ export async function readBoundedLogEvidence(reader,{maxBytes=4194304}={}){
   return (headEnd<0?'':headText.slice(0,headEnd+1))+'\n'+
     (tailStart<0?'':tailText.slice(tailStart+1));
 }
-async function request(resource,{method='GET',body,text=false}={}){
+async function requestGithub(resource,{method='GET',body,text=false}={},deadline=Infinity){
+  const remaining=deadline-performance.now();
+  if(remaining<=0)stop('SCAN_BUDGET_STOP');
   if(!process.env.GITHUB_TOKEN)stop('TOKEN_MISSING');
   const endpoint=resource.startsWith('search/')?'https://api.github.com/':API;
   const ticket=API_METRICS.begin(resource,method);
@@ -339,7 +489,7 @@ async function request(resource,{method='GET',body,text=false}={}){
       'X-GitHub-Api-Version':'2022-11-28',
       ...(body?{'Content-Type':'application/json'}:{})},
     ...(body?{body:JSON.stringify(body)}:{}),
-    signal:AbortSignal.timeout(20000)
+    signal:AbortSignal.timeout(Math.max(1,Math.floor(Math.min(20000,remaining))))
   });API_METRICS.finish(ticket,res.status);
   }catch(error){API_METRICS.fail(ticket);throw error;}
   if(!res.ok)stop('GITHUB_HTTP_'+res.status+'_'+githubRequestPhase(resource,method)+
@@ -350,7 +500,7 @@ async function request(resource,{method='GET',body,text=false}={}){
   try{return await readBoundedLogEvidence(reader);}
   finally{await reader.cancel().catch(()=>{});}
 }
-async function listPaged(resource,limit){
+async function listPaged(resource,limit,request){
   const out=[];
   for(let page=1;page<=limit;page++){
     const sep=resource.includes('?')?'&':'?';
@@ -361,37 +511,29 @@ async function listPaged(resource,limit){
   }
   stop('PAGE_LIMIT_STOP');
 }
-async function listRuns(created){
-  const out=[];
-  for(const status of ['failure','timed_out']){
-    const resource='actions/runs?status='+status+'&created='+encodeURIComponent(created);
-    const pages=await listPagedRuns(resource);
-    out.push(...pages);
-  }
-  return out;
-}
-async function listPagedRuns(resource){
-  const out=[];
-  for(let page=1;page<=10;page++){
-    const result=await request(resource+'&per_page=100&page='+page);
-    if(!Array.isArray(result?.workflow_runs))stop('RUN_PAGE_INVALID');
-    out.push(...result.workflow_runs);
-    if(result.workflow_runs.length<100)return out;
-  }
-  stop('RUN_PAGE_LIMIT_STOP');
-}
 export async function main(env=process.env){
   if(!env.GITHUB_EVENT_PATH)stop('EVENT_PATH_MISSING');
   const event=JSON.parse(fs.readFileSync(env.GITHUB_EVENT_PATH,'utf8'));
   validateScoutEvent(event,env);
   const issue=SCOUT_POLICY.ledgerIssueNumber;
+  // Existing workflow timeout is six minutes. Keep reserve for a write's
+  // authenticated readback; an uncertain write still stops, never retries.
+  const deadline=performance.now()+330000,workDeadline=deadline-60000;
+  const request=async(resource,options)=>{
+    try{return await requestGithub(resource,options,deadline);}
+    catch(error){if((options?.method??'GET')==='GET'&&performance.now()>=deadline)stop('SCAN_BUDGET_STOP');throw error;}
+  };
+  const canContinue=()=>performance.now()<workDeadline;
+  const readPage=(status,lo,hi,page)=>request('actions/runs?status='+status+'&created='+
+    encodeURIComponent(new Date(lo*1000).toISOString()+'..'+new Date(hi*1000).toISOString())+
+    '&per_page=100&page='+page);
   const result=await scanLatest({
-    listRuns,
+    canContinue,openInventory:now=>createRunInventory(readPage,now,{canRead:canContinue}),
     getRun:id=>request('actions/runs/'+id),
     getJobs:async(id,attempt)=>{
       // Pin attempt rather than silently reading a newer retry's job evidence.
       const first=await request('actions/runs/'+id+'/attempts/'+attempt+'/jobs?per_page=100&page=1');
-      if(!Array.isArray(first.jobs)||first.jobs.length>=100)stop('JOBS_PAGE_STOP');
+      if(!Array.isArray(first.jobs)||first.jobs.length>=100||first.total_count!==first.jobs.length)stop('JOBS_PAGE_STOP');
       return first.jobs;
     },
     getLog:id=>request('actions/jobs/'+id+'/logs',{text:true}),
@@ -414,7 +556,7 @@ export async function main(env=process.env){
         x.title.startsWith('ZGMINI Proactive Diagnostics '+month+' #'));
     },
     readShard:n=>request('issues/'+n),
-    readShardComments:n=>listPaged('issues/'+n+'/comments',SCOUT_POLICY.maxShardPages),
+    readShardComments:n=>listPaged('issues/'+n+'/comments',SCOUT_POLICY.maxShardPages,request),
     createShard:(month,index,title,body)=>request('issues',{method:'POST',
       body:{title,body:body+'\n\nVerified GitHub Actions failures for '+month+
         '. Append-only diagnostic evidence. No PC action.',
@@ -423,7 +565,9 @@ export async function main(env=process.env){
       body:{body}})
   },Date.now());
   const message='# ZGMINI 능동 GitHub 진단\n\n'+
-    '- 최근 7일 최신순 후보: '+result.recentFailures+'\n'+
+    '- 조회된 최근 7일 후보: '+result.recentFailures+'\n'+
+    '- 목록 관측 상태: '+result.inventoryProgress.state+' / 미처리 구간 '+result.inventoryProgress.pending.length+' / 미확인 구간 '+result.inventoryProgress.gaps.length+'\n'+
+    '- 진단 상태: '+result.diagnosticState+' / 미검증 Run '+result.unverified+' / 중단 범위 '+(result.stopReason??'없음')+'\n'+
     '- 새 진단 댓글: '+result.newReports+'\n'+
     '- 이미 기록된 실행: '+result.alreadyRecorded+'\n'+
     '- 역사 보관 원장(읽기 전용): #'+issue+'\n'+

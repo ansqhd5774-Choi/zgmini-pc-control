@@ -9,9 +9,6 @@ on:
 permissions:
   contents: write
   issues: write
-concurrency:
-  group: pc-request-${{ github.event.issue.number }}
-  cancel-in-progress: false
 jobs:
   approved-pc-job:
     if: >-
@@ -27,6 +24,10 @@ jobs:
     # Late-label entry is opt-in only after matching fixed Controller and
     # preimage stager hashes have been installed and verified on operating PC.
     # Owner-opened pc-job requests retain the existing admission behavior.
+    concurrency:
+      group: pc-request-${{ github.event.issue.number }}
+      cancel-in-progress: false
+      queue: max
     runs-on: [self-hosted, Windows, X64, zgmini-pc-control]
     timeout-minutes: 8
     defaults:
@@ -80,6 +81,10 @@ jobs:
     # the identical origin and permits A grade only on Public.
     # Exact pc-job label events enter only after pinned installed Controller
     # and stager verification; duplicate claims remain blocked by the request ledger.
+    concurrency:
+      group: pc-request-${{ github.event.issue.number }}
+      cancel-in-progress: false
+      queue: max
     runs-on: [self-hosted, Windows, X64, zgmini-pc-control]
     timeout-minutes: 8
     defaults:
