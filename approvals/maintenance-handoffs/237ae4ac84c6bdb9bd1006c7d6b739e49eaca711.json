@@ -1,0 +1,39 @@
+{
+  "schema": "ZGMINI_MAINTENANCE_HANDOFF_V2",
+  "transition": "SEVEN_TO_SEVEN",
+  "installedSha": "e2bf6202dd11b2cdd202a64b327636c3f35ef238",
+  "targetSha": "237ae4ac84c6bdb9bd1006c7d6b739e49eaca711",
+  "approved": true,
+  "scope": "COOPERATIVE_OR_STOPPED_RECEIVER_IN_PLACE",
+  "approvalBasis": "User-directed #5589 common Writer B reenable compatibility correction. Prior #5580 PASS establishes installed baseline; current installed file CAS and full closure verification remain mandatory. Source-pin-only transition, no runtime executable/policy change, no Writer B replay or data mutation.",
+  "files": {
+    "tools/maintenance-contract.mjs": "5e768a1f26facf90ea641bb33f90d2bdebfc880f2ce31d609e688ec15937d5dc",
+    "tools/maintenance-apply.mjs": "fb9a0576d4c318b8dfa1c48a5b820d751e74715fd89078fe6ec2098fdb4a4f3e",
+    "tools/maintenance-agent.mjs": "67b1c93d5db1387e35c8c139cd1c6660ab2fb32fc799cc30264d465535e093d5",
+    "tools/maintenance-lock.mjs": "e6b92ac5f7374c4f89bf1130995f9e69ea4dca8f5905b1b0cfeb7982919a725f",
+    "tools/update.mjs": "5784cc4be3e41a9d14ec6ffbd3421439cb26019a640a933d22a2862b5d02068a",
+    "tools/maintenance-ancestry.vbs": "c560d72c2657b5206ae3bfbaa9b0d381141ef7c4d435b2e4a56b5d8238306cb3",
+    "tools/source-bundle-register.mjs": "af31ab1f6a159aa1d8467d2585eb16750e8a1a293f9ecfb90b85c388d8640d70",
+    "tools/bootstrap-maintenance.mjs": "6b8eba1982b74a344138fa856066e9eba2bad9fc8f6dcfedcc3ef56d788ff1ac",
+    "tools/handoff-maintenance.mjs": "95ab07cf170c7913ff71ce8d06de67deac450485fd6ea4bb7f4f18569243a32a"
+  },
+  "runtimeChangedFiles": [],
+  "writerExecutionSourceChanges": [
+    {
+      "path": "writer-b/windows-adapter.mjs",
+      "beforeBlobSha": "63f4928e8110c4741339df972e97f44636148360",
+      "afterBlobSha": "28715ddf4a2ba8b26e5595b32027ef7fd024906d"
+    },
+    {
+      "path": "writer-b/windows-guards.mjs",
+      "beforeBlobSha": "4df15364cbb3f00c64e7817789a26c6aa3e5142d",
+      "afterBlobSha": "8822a1ebe0f75e1f303eb9678efcb97d139e0e2a"
+    }
+  ],
+  "checks": {
+    "source": "#5590 exact HEAD 28606821801746543f730e441ca7e00134413251 CI 5/5 SUCCESS; handoff source test 47049479790 executed installer/windows-guards regressions and unchanged strict mutation guards. Prior #5580 handoff PASS and exact immutable Git compare shows all nine handoff source files unchanged. Actual current installed SHA and bytes checked by existing handoff.",
+    "operatingHandoff": "NOT_YET_RUN"
+  },
+  "backup": "BYTE_VERIFIED_MAINTENANCE_FILES_MANIFEST_AND_STARTUP",
+  "rollback": "RESTORE_ONLY_AFTER_RECEIVER_PROVEN_STOPPED"
+}
