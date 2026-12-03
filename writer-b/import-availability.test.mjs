@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {relativeModuleReferences,verifyWriterBImportAvailability,
+import {relativeModuleReferences,verifyWriterBImportAvailability,prepareWriterBImportReferences,
  safeWriterBImportDiagnostic,safeWriterBImportDiagnosticBatch} from './import-availability.mjs';
 const B=s=>Buffer.from(s,'utf8');
 const AUTO='scripts/pc-writer/inflation-causal-public-auto-publication-r1.mjs';
@@ -311,4 +311,18 @@ test('#5513 shared dependency is probed once per invocation, diagnostics retain 
  assert.equal(error.diagnostics.length,2);assert.equal(calls,1);
  available=true;assert.equal(verifyWriterBImportAvailability({afterFiles,existing}).checkedReferences,2);
  assert.equal(calls,2);
+});
+
+
+test('#5513 prepared candidate refs never cache operational availability or changed bytes',()=>{
+ const file='lib/a.mjs',old=B("import './old.mjs';"),fresh=B("import './new.mjs';");
+ const token=prepareWriterBImportReferences(new Map([[file,old]]));
+ let calls=[],available=true;
+ const existing=p=>{calls.push(p);return available;};
+ const args={afterFiles:new Map([[file,old]]),existing,preparedReferences:token};
+ assert.equal(verifyWriterBImportAvailability(args).status,'PASS');
+ available=false;assert.throws(()=>verifyWriterBImportAvailability(args),{code:'WRITER_B_IMPORT_MISSING_DEPENDENCY_STOP'});
+ assert.throws(()=>verifyWriterBImportAvailability({...args,afterFiles:new Map([[file,fresh]])}),{code:'WRITER_B_IMPORT_MISSING_DEPENDENCY_STOP'});
+ assert.deepEqual(calls,['lib/old.mjs','lib/old.mjs','lib/new.mjs']);
+ assert.throws(()=>verifyWriterBImportAvailability({...args,preparedReferences:{}}),{code:'WRITER_B_IMPORT_CHECK_CONTRACT_STOP'});
 });

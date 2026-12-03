@@ -4,6 +4,7 @@
 // resolution, and it never copies an unapproved dependency from candidate.
 import path from 'node:path';
 import {TextDecoder} from 'node:util';
+import {createHash} from 'node:crypto';
 
 const stop=code=>{throw Object.assign(new Error(code),{code});};
 const need=(yes,code)=>{if(!yes)stop(code);};
@@ -177,11 +178,30 @@ function unavailableImports(diagnostics,omitted){
  throw error;
 }
 
-export function verifyWriterBImportAvailability({afterFiles,beforeFiles=new Map(),existing}){
+// Pure candidate parsing only. The opaque token holds no operational availability
+// and cannot supply caller-invented references. Changed bytes always reparse.
+const preparedAfterReferences=new WeakMap();
+const referenceDigest=bytes=>createHash('sha256').update(bytes).digest('hex');
+const isTestFile=file=>/\.test\.(?:mjs|cjs|js)$/i.test(file);
+export function prepareWriterBImportReferences(afterFiles){
+ need(afterFiles instanceof Map&&afterFiles.size<=32,'WRITER_B_IMPORT_CHECK_CONTRACT_STOP');
+ const entries=new Map();
+ for(const [file,bytes] of afterFiles){
+  if(isTestFile(file))continue;
+  const refs=relativeModuleReferences(file,bytes);
+  entries.set(file,{digest:referenceDigest(bytes),refs});
+ }
+ const token=Object.freeze({});
+ preparedAfterReferences.set(token,entries);
+ return token;
+}
+export function verifyWriterBImportAvailability({afterFiles,beforeFiles=new Map(),existing,preparedReferences=null}){
  need(afterFiles instanceof Map&&afterFiles.size>=1&&afterFiles.size<=32&&
   beforeFiles instanceof Map&&
   [...beforeFiles.keys()].every(file=>afterFiles.has(file))&&
   typeof existing==='function','WRITER_B_IMPORT_CHECK_CONTRACT_STOP');
+ const prepared=preparedReferences===null?null:preparedAfterReferences.get(preparedReferences);
+ need(preparedReferences===null||prepared,'WRITER_B_IMPORT_CHECK_CONTRACT_STOP');
  let inspected=0;
  const missing=[];let totalMissing=0;
  // Snapshot-local cache only: every new verification rereads operational state.
@@ -195,7 +215,9 @@ export function verifyWriterBImportAvailability({afterFiles,beforeFiles=new Map(
   // unrelated line changed. Probe only new imports in M, all imports in A.
   const previous=new Set(beforeFiles.has(file)?
    relativeModuleReferences(file,beforeFiles.get(file)):[]);
-  for(const ref of relativeModuleReferences(file,bytes)){
+  const entry=prepared?.get(file);
+  const refs=entry&&Buffer.isBuffer(bytes)&&entry.digest===referenceDigest(bytes)?entry.refs:relativeModuleReferences(file,bytes);
+  for(const ref of refs){
    if(previous.has(ref.toLowerCase())||previous.has(ref))continue;
    inspected++;
    need(inspected<=1024,'WRITER_B_IMPORT_REFERENCE_LIMIT_STOP');

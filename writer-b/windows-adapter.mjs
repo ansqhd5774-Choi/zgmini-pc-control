@@ -12,7 +12,7 @@ import {fileURLToPath} from 'node:url';
 import {setTimeout as delay} from 'node:timers/promises';
 import {sha256,approvedCoreDrainWindowMs,bindWriterBPreimage,validateWriterBPreimageReceipt,validateWriterBPreparedEffect,validateWriterBPreparationEffect,APPROVAL_SCHEMA,SCOPE,SOURCE_REPO} from './contract.mjs';
 import {materializeApprovedWriterFile} from './insert-only-patch.mjs';
-import {verifyWriterBImportAvailability} from './import-availability.mjs';
+import {verifyWriterBImportAvailability,prepareWriterBImportReferences} from './import-availability.mjs';
 import {approvalPathFromIssue,verifyReadOnlyPreflight} from './preflight.mjs';
 import {performWriterBInstall,verifyWriterBPreimage,verifyWriterBCandidate} from './installer.mjs';
 import {commitApprovedWriterBOverlay} from './git-stage.mjs';
@@ -178,7 +178,7 @@ function existingImportProbe(source){
     return true;
  };
 }
-function readCandidateSnapshot(m,candidateRoot){
+function readCandidateSnapshot(m,candidateRoot,preparedReferences=null){
  const source=m.sourceRoot;
  const sourceRaw=file=>rawSafe(scoped(source,file),source);
  const {inputs,snapshot}=readCandidateInputs(m,candidateRoot);
@@ -191,7 +191,7 @@ function readCandidateSnapshot(m,candidateRoot){
    const after=new Map(m.files.map(file=>[file.path,
     materializeApprovedWriterFile(file,inputs.get(file.path),
      Object.hasOwn(file,'insertions')?beforeFiles.get(file.path):null)]));
-   verifyWriterBImportAvailability({afterFiles:after,beforeFiles,existing:existingImportProbe(source)});
+   verifyWriterBImportAvailability({afterFiles:after,beforeFiles,existing:existingImportProbe(source),preparedReferences});
    return snapshot;
 }
 
@@ -346,7 +346,7 @@ export function makeWindowsBAdapter(auth,{candidateRoot,controlRoot}){
  const source=m.sourceRoot;
  const task=m.coreTask;
  let fd=null,originalConfig=null,originalXml=null,dirty=null,prepared=null;
- let before=null;
+ let before=null,preparedReferences=null;
  const journalDir=path.join(JOURNALS,auth.requestId);
  const journalFile=path.join(journalDir,'journal.jsonl');
  const journal=(phase)=>{
@@ -415,8 +415,20 @@ export function makeWindowsBAdapter(auth,{candidateRoot,controlRoot}){
   },
   // Early immutable-candidate refusal before any idle wait or shared lock.
   // Fresh under-lock bytes and operational imports are still mandatory.
-  async readCandidateBeforeLock(){return readCandidateInputs(m,candidateRoot).snapshot;},
-  async readCandidate(){return readCandidateSnapshot(m,candidateRoot);},
+  async readCandidateBeforeLock(){
+   const {inputs,snapshot}=readCandidateInputs(m,candidateRoot);
+   verifyWriterBCandidate(m,snapshot);
+   // Full replacement AFTER bytes are immutable under their approved hash.
+   // Insert-only AFTER bytes depend on the fresh operational preimage.
+   preparedReferences=prepareWriterBImportReferences(new Map(m.files
+    .filter(f=>!Object.hasOwn(f,'insertions')).map(f=>[f.path,inputs.get(f.path)])));
+   return snapshot;
+  },
+  async readCandidate(){
+   // Retain fresh HEAD/clean/hash, original parsing and dependency probes
+   // under the shared lock. Reuse only pure parsing of identical AFTER bytes.
+   return readCandidateSnapshot(m,candidateRoot,preparedReferences);
+  },
   async claimRequest(requestId){
    need(requestId===auth.requestId&&fd!==null,'WRITER_B_CLAIM_LOCK_STOP');
    if(auth.effectSha256)claimScopedWriterEffect({journalRoot:JOURNALS,
