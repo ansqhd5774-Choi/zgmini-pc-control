@@ -1,0 +1,9 @@
+schema=ZGMINI_PC_RESULT_V1
+jobId=run-47043925714-1-seat-1
+requestId=pc-w06-nasdaq-missing-range-preimage-20261203-01
+operation=writer-install-preimage-readonly
+seat=1
+status=PASS
+code=PUBLIC_RESULT_CODE_REDACTED
+actualExecutionSha=4b96d79b30e56e3f8afad146bf28ed1243f1fcd8
+reportTransfer={"status":"SUMMARY_ONLY","code":"PUBLIC_REPOSITORY_REDACTED"}
