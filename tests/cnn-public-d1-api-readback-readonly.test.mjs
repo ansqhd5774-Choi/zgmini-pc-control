@@ -318,7 +318,7 @@ test('W01 unpublished V2, invalid date or duplicate ID never returns private loc
    fetchFixed:async()=>f.body,localRead:async()=>{reads++;return f.local;},
    queryFixed:async()=>{reads++;return {current:f.row,day:f.row};}
   });
-  assert.equal(r.status,'STATE_UNKNOWN');assert.equal(r.publicPoint,null);assert.equal(reads,1);
+  assert.equal(r.status,'STATE_UNKNOWN');assert.equal(r.publicPoint,null);assert.equal(reads,2);
   assert.equal(r.localV2StoredVerified,true);assert.equal(r.localV2CalculationLinked,true);
   assert.equal(JSON.stringify(r).includes(f.date),false);
  }
@@ -354,16 +354,50 @@ test('W01 fixed native SQLite reader checks current and real storage-day even wi
   fs.writeFileSync(path.join(home,'local-writer-last-run.json'),JSON.stringify(fixture.local.writer));
   fs.writeFileSync(path.join(home,'local-market-ledger.json'),JSON.stringify(fixture.local.ledger));
   const unpublished=await inspectW01PublicReadback(d,{
-   fetchFixed:async()=>null,queryFixed:async()=>{throw Error('UNEXPECTED_REMOTE');}
+   fetchFixed:async()=>null,queryFixed:async()=>({current:fixture.row,day:fixture.row})
   });
   assert.equal(unpublished.publicPoint,null);
   assert.equal(unpublished.localV2StoredVerified,true);
   assert.equal(unpublished.localV2CalculationLinked,true);
   assert.equal(JSON.stringify(unpublished).includes(fixture.date),false);
+  assert.equal(unpublished.verification.d1.localCurrentMatches,true);
+  assert.equal(unpublished.verification.d1.localDayMatches,true);
   const published=await inspectW01PublicReadback(d,{
    fetchFixed:async()=>fixture.body,queryFixed:async()=>({current:fixture.row,day:fixture.row})
   });
   assert.equal(published.status,'PASS');
   assert.equal(published.publicPoint.score,50);
  }finally{db?.close();fs.rmSync(d,{recursive:true,force:true});}
+});
+
+test('W01 distinguishes previous method, comparison contract and Writer calculation checks without emitting private values',async()=>{
+ const f=w01Fixture(),old=structuredClone(f.body);
+ old.domains[0].methodologyVersion='CM_INFLATION_30_V1';
+ const current={...f.row,body:JSON.stringify(old)};
+ const local={...f.local,current,day:current,configuredSource:f.local.writer.source,
+  writer:{...f.local.writer,market:{status:'LOCAL_STORED'}}};
+ let d1Reads=0;
+ const r=await inspectW01PublicReadback(root,{
+  fetchFixed:async()=>old,localRead:async()=>local,
+  queryFixed:async(_,day)=>{d1Reads++;assert.equal(day,f.date);return {current,day:current};}
+ });
+ assert.equal(r.publicPoint,null);assert.equal(r.localV2StoredVerified,false);
+ assert.equal(r.verification.localCurrent.versionMatched,false);
+ assert.equal(r.verification.localCurrent.factorsValid,true);
+ assert.equal(r.verification.api.versionMatched,false);
+ assert.equal(r.verification.writer.calculationReadyV2,true);
+ assert.equal(r.verification.writer.localOutputRecorded,true);
+ assert.equal(r.verification.writer.configuredSourceMatches,true);
+ assert.equal(r.verification.writer.sameSnapshotTimestamp,false);
+ assert.equal(r.verification.d1.current.versionMatched,false);assert.equal(d1Reads,1);
+ assert.equal(JSON.stringify(r).includes(f.date),false);
+ assert.equal(JSON.stringify(r).includes('NEVER_RETURN'),false);
+ const malformed=structuredClone(f.body);delete malformed.domains[0].scoreComparisons;
+ const q=await inspectW01PublicReadback(root,{
+  fetchFixed:async()=>malformed,localRead:async()=>f.local,queryFixed:async()=>({current:f.row,day:f.row})
+ });
+ assert.equal(q.verification.api.versionMatched,true);
+ assert.equal(q.verification.api.comparisonsValid,false);
+ assert.equal(q.localV2StoredVerified,true);
+ assert.equal(q.verification.d1.localCurrentMatches,true);
 });
