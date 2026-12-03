@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {createHash} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
-import {renderBoundedReport,projectSourcePreflightReport,uploadVerifiedReportPair,resolveUploadPolicy,hasVerifiedReportComment,confirmVerifiedReportComment} from '../controller/report-upload-verified.mjs';
+import {execFileSync} from 'node:child_process';
+const historicalBytes=(sha,file)=>execFileSync('git',['show',sha+':'+file],{cwd:fileURLToPath(new URL('../',import.meta.url)),maxBuffer:1_000_000});
+import {renderBoundedReport,projectSourcePreflightReport,uploadVerifiedReportPair,resolveUploadPolicy,hasVerifiedReportComment,confirmVerifiedReportComment,verifyReusedReportDelivery} from '../controller/report-upload-verified.mjs';
 // The upload lease regression suite is run by the existing report CI step.
 import {uploadVerifiedReportPairAtomic} from '../controller/report-upload-atomic.mjs';
 import './controller-exclusive-acquire.test.mjs';
@@ -350,7 +352,7 @@ test('atomic result publication does not wait for a global lease and precedes Is
  const entry=fileURLToPath(new URL('../controller/upload.mjs',import.meta.url));
  const src=fs.readFileSync(entry,'utf8');
  const upload=src.indexOf('await uploadVerifiedReportPairAtomic(');
- const comments=src.indexOf('const allComments=');
+ const comments=src.indexOf('let comments=await allComments();');
  const post=src.indexOf("'POST'",comments);
  assert.ok(upload>=0&&comments>upload&&post>comments);
  assert.equal(src.includes("exclusive(path.join(root,'leases'),'result-upload')"),false);
@@ -370,8 +372,10 @@ test('caller posts Issue comment only after await of both verified artifacts',()
  const entry=fileURLToPath(new URL('../controller/upload.mjs',import.meta.url));
  const src=fs.readFileSync(entry,'utf8');
  assert.ok(src.indexOf('await uploadVerifiedReportPairAtomic(')>=0);
- assert.ok(src.indexOf('await uploadVerifiedReportPairAtomic(')<src.indexOf('const allComments='));
- assert.ok(src.indexOf('const allComments=')<src.indexOf('if(!hasVerifiedReportComment('));
+ assert.ok(src.indexOf('await uploadVerifiedReportPairAtomic(')<src.indexOf('let comments=await allComments();'));
+ assert.ok(src.indexOf('let comments=await allComments();')<src.indexOf('if(!hasVerifiedReportComment('));
+ assert.ok(src.indexOf('if(originalDelivered)')<src.indexOf('await uploadVerifiedReportPairAtomic('));
+ assert.match(src,/if\(originalDelivered\)\{[\s\S]*?REPORT_REUSED_VERIFIED_ORIGINAL[\s\S]*?\}else\{\s*const published=await uploadVerifiedReportPairAtomic\(/);
  assert.match(src,/resultFiles:files\.length/);
 });
 
@@ -660,7 +664,7 @@ test('#3650 selective B one-file approval binds installed SHA and tested upload 
  const raw=fs.readFileSync(new URL('../approvals/controller-updates/'+target+'.json',import.meta.url));
  const manifest=JSON.parse(raw);
  const pin=JSON.parse(fs.readFileSync(new URL('../approvals/controller-selective-targets/'+target+'.json',import.meta.url)));
- const source=fs.readFileSync(new URL('../'+file,import.meta.url));
+ const source=historicalBytes(target,file);
  const hash=value=>createHash('sha256').update(value).digest('hex');
  assert.equal(manifest.installedSha,installed);
  assert.equal(manifest.targetSha,target);
@@ -721,7 +725,7 @@ test('#3650 after W04: approved overlay changes only verified uploader and uses 
  assert.equal(manifest.selectiveSource.mainSha,main);
  assert.deepEqual(manifest.selectiveSource.customPaths,[]);
  assert.deepEqual(manifest.allowFiles.map(x=>x.path),[file]);
- assert.equal(manifest.allowFiles[0].sha256,sha256(fs.readFileSync(new URL('../'+file,import.meta.url))));
+ assert.equal(manifest.allowFiles[0].sha256,sha256(historicalBytes(target,file)));
  assert.equal(manifest.allowFiles[0].sha256,'65639a1281c1a39bf35bed773c1814aa973c38cd88bdb45a87f0081730887585');
  assert.equal(manifest.checks.targetSha,target);
  assert.equal(manifest.checks.status,'PASS');
@@ -772,7 +776,7 @@ test('#3650 after RUM: one-file uploader selective B re-pins the verified RUM Co
  assert.equal(manifest.selectiveSource.mainSha,main);
  assert.deepEqual(manifest.selectiveSource.customPaths,[]);
  assert.deepEqual(manifest.allowFiles.map(x=>x.path),[file]);
- assert.equal(manifest.allowFiles[0].sha256,sha256(fs.readFileSync(new URL('../'+file,import.meta.url))));
+ assert.equal(manifest.allowFiles[0].sha256,sha256(historicalBytes(target,file)));
  assert.equal(manifest.allowFiles[0].sha256,'65639a1281c1a39bf35bed773c1814aa973c38cd88bdb45a87f0081730887585');
  assert.equal(manifest.checks.targetSha,target);
  assert.equal(manifest.checks.status,'PASS');
@@ -891,4 +895,51 @@ test('#3650 original-only identity fix: new B approves corrected SHA, never inhe
   controlRepository:CONTROL_REPOSITORY,targetControllerSha:target,approvalManifestSha256:hash(raw)};
  assert.equal(validateUpdateRequest(request,raw,{actor:'ansqhd5774-Choi',installedSha:preimage}).manifest.targetSha,target);
  assert.throws(()=>validateUpdateRequest(request,raw,{actor:'ansqhd5774-Choi',installedSha:'f50de351af0ef1502aeca99a913a6a9153fd3f10'}),/UPDATE_INSTALLED_SOURCE_DRIFT/);
+});
+
+test('#5514 duplicate delivery reuses only exact original pair and same-Issue bot receipt',async()=>{
+ const prior={schema:'ZGMINI_PC_RESULT_V1',jobId:'run-12345-1-seat-2',requestId:'pc-fixture-5514',
+  operation:'runner-smoke',seat:2,status:'PASS',code:'RUNNER_COMMAND_EXECUTED',
+  firstFail:null,protectedStateUnchanged:true,actualExecutionSha:'a'.repeat(40)};
+ const report={...prior,jobId:'run-67890-1-seat-1',seat:1,reused:true,
+  reuseCode:'DUPLICATE_REUSED_NO_EXECUTION',prior};
+ const {json,txt}=renderBoundedReport(prior,32768);
+ const repository=params.repository,sha='b'.repeat(40);
+ const marker='<!-- zgmini-pc-result:12345:1:2 -->';
+ const base='results/12345-1-seat-2';
+ const links=['json','txt'].map(ext=>'https://github.com/'+repository+'/blob/main/'+base+'.'+ext);
+ const body=marker+'\n**PASS — RUNNER_COMMAND_EXECUTED**\n\n실행: https://github.com/'+repository+'/actions/runs/12345\n\n'+links.map(x=>'- '+x).join('\n')+'\n\nJSON 결과:\n\n```json\n'+json+'```\n\nTXT 결과:\n\n```text\n'+txt+'```\n';
+ const bot={user:{login:'github-actions[bot]'},body};
+ const calls=[];
+ const api=async(route,method='GET')=>{
+  calls.push({route,method});assert.equal(method,'GET');
+  if(route==='git/ref/heads/main')return {status:200,data:{object:{sha}}};
+  if(route==='contents/'+base+'.json?ref='+sha)return {status:200,data:encoded(json)};
+  if(route==='contents/'+base+'.txt?ref='+sha)return {status:200,data:encoded(txt)};
+  throw Error('unexpected GET');
+ };
+ const args={api,repository,issueNumber:5514,report,project:r=>r,maxReportBytes:32768,
+  readComments:async()=>[bot]};
+ assert.equal(await verifyReusedReportDelivery(args),true);
+ assert.equal(calls.length,3);
+ for(const replacement of [
+  {reused:false},{status:'STATE_UNKNOWN'},{reuseCode:'OTHER'},{requestId:'pc-other-request'},
+  {prior:{...prior,protectedStateUnchanged:false}},{prior:{...prior,resourceLeasesRetained:true}},
+  {prior:{...prior,actualExecutionSha:'c'.repeat(40)}},{prior:{...prior,jobId:report.jobId}},
+  {prior:{...prior,seat:3}}
+ ]){
+  calls.length=0;
+  assert.equal(await verifyReusedReportDelivery({...args,report:{...report,...replacement}}),false);
+  assert.equal(calls.length,0);
+ }
+ for(const comments of [[],[{...bot,user:{login:'someone'}}],[{...bot,body:body+'changed'}]]){
+  calls.length=0;
+  assert.equal(await verifyReusedReportDelivery({...args,readComments:async()=>comments}),false);
+  assert.equal(calls.length,0);
+ }
+ for(const response of [{status:404},{status:503},{status:200,data:encoded('different')}]){
+  assert.equal(await verifyReusedReportDelivery({...args,api:async route=>
+   route.includes('.txt?')?response:api(route)}),false);
+ }
+ assert.equal(await verifyReusedReportDelivery({...args,api:async()=>{throw Error('offline')}}),false);
 });
