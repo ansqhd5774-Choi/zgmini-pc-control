@@ -1,0 +1,30 @@
+{
+  "schema": "ZGMINI_MAINTENANCE_HANDOFF_V2",
+  "transition": "SEVEN_TO_SEVEN",
+  "installedSha": "f89275f7f258d489e2af95aba3517f2a33e236a2",
+  "targetSha": "dca2fd351f8deb810d9bde40eeb5b4541bb96920",
+  "approved": true,
+  "scope": "COOPERATIVE_OR_STOPPED_RECEIVER_IN_PLACE",
+  "approvalBasis": "User-directed correction of Writer preparation Task tracing bottleneck. Reuse registered Task/VBS evidence and existing seven-file handoff; preserve authentication, CAS, claims, backup and rollback. No Writer install is requested by this handoff.",
+  "files": {
+    "tools/maintenance-contract.mjs": "68121bf48a8beeb09bb7f664d0e73ae42a2ec9875d3e7c111111f715eddfb30b",
+    "tools/maintenance-apply.mjs": "fb9a0576d4c318b8dfa1c48a5b820d751e74715fd89078fe6ec2098fdb4a4f3e",
+    "tools/maintenance-agent.mjs": "485add833df9ef2576fa3b627fa4e39739a83edbf058f73b396ebe9fb876c763",
+    "tools/maintenance-lock.mjs": "e6b92ac5f7374c4f89bf1130995f9e69ea4dca8f5905b1b0cfeb7982919a725f",
+    "tools/update.mjs": "5784cc4be3e41a9d14ec6ffbd3421439cb26019a640a933d22a2862b5d02068a",
+    "tools/maintenance-ancestry.vbs": "c560d72c2657b5206ae3bfbaa9b0d381141ef7c4d435b2e4a56b5d8238306cb3",
+    "tools/source-bundle-register.mjs": "af31ab1f6a159aa1d8467d2585eb16750e8a1a293f9ecfb90b85c388d8640d70",
+    "tools/bootstrap-maintenance.mjs": "6b8eba1982b74a344138fa856066e9eba2bad9fc8f6dcfedcc3ef56d788ff1ac",
+    "tools/handoff-maintenance.mjs": "cf2b1933e0ea3ace91d0ec4295348ac4f848ce8905977401efdc16d0946bf8eb"
+  },
+  "runtimeChangedFiles": [
+    "tools/maintenance-contract.mjs",
+    "tools/maintenance-agent.mjs"
+  ],
+  "checks": {
+    "source": "Related Windows tests 202 PASS; live read-only Task/8-launcher fallback PASS with old tracer false. PR CI recorded separately.",
+    "operatingHandoff": "NOT_YET_RUN"
+  },
+  "backup": "BYTE_VERIFIED_MAINTENANCE_FILES_MANIFEST_AND_STARTUP",
+  "rollback": "RESTORE_ONLY_AFTER_RECEIVER_PROVEN_STOPPED"
+}
