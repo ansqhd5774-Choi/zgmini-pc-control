@@ -399,19 +399,28 @@ const diagnosticCode=v=>DIAGNOSTIC_CODES.has(v)?v:null;
 const diagnosticStage=v=>DIAGNOSTIC_STAGES.has(v)?v:null;
 function diagnosticJson(root,segments,maxBytes){
  try{
-  let dir=path.resolve(root);
+  // Use the native canonical root for Windows aliases (including TEMP short names).
+  // Keep each descendant fixed and reject junctions, symlinks and hard links.
+  const absolute=path.resolve(root),rootStat=fs.lstatSync(absolute);
+  if(!rootStat.isDirectory()||rootStat.isSymbolicLink())return null;
+  const verifiedRoot=fs.realpathSync.native(absolute);
+  let dir=verifiedRoot;
   for(const [index,part] of segments.entries()){
    if(typeof part!=='string'||!/^[-a-zA-Z0-9_.]+$/.test(part)||part==='.'||part==='..')return null;
    dir=path.join(dir,part);
-   const s=fs.lstatSync(dir);
-   if(s.isSymbolicLink()||path.resolve(fs.realpathSync.native(dir)).toLowerCase()!==path.resolve(dir).toLowerCase())return null;
-   if(index<segments.length-1&&!s.isDirectory())return null;
+   const st=fs.lstatSync(dir);
+   if(st.isSymbolicLink()||path.relative(dir,fs.realpathSync.native(dir))!=='')return null;
+   if(index<segments.length-1&&!st.isDirectory())return null;
   }
-  const st=fs.lstatSync(dir);
-  if(!st.isFile()||st.nlink!==1||st.size>maxBytes)return null;
-  const bytes=fs.readFileSync(dir),after=fs.lstatSync(dir);
-  if(bytes.length!==st.size||after.size!==st.size||after.mtimeMs!==st.mtimeMs||after.ino!==st.ino)return null;
-  return JSON.parse(bytes.toString('utf8'));
+  const before=fs.lstatSync(dir);
+  if(!before.isFile()||before.nlink!==1)return null;
+  const read=readFixedReadonlyBytes(dir,{verifiedRoot,minBytes:2,maxBytes});
+  if(!read.ok)return null;
+  const after=fs.lstatSync(dir);
+  if(!after.isFile()||after.isSymbolicLink()||after.nlink!==1||
+   after.size!==before.size||after.mtimeMs!==before.mtimeMs||
+   after.ino!==before.ino||after.dev!==before.dev)return null;
+  return JSON.parse(read.bytes.toString('utf8'));
  }catch{return null;}
 }
 export function projectIndependentDiagnostic(issue,receipt,root){
