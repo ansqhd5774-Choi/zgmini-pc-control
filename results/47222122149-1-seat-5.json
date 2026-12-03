@@ -1,0 +1,14 @@
+{
+  "schema": "ZGMINI_PC_RESULT_V1",
+  "jobId": "run-47222122149-1-seat-5",
+  "requestId": "pc-55590000-1204-4d1a-8b01-202612040457",
+  "operation": "source-inventory-runtime-readonly",
+  "seat": 5,
+  "status": "FAIL",
+  "code": "PUBLIC_RESULT_CODE_REDACTED",
+  "actualExecutionSha": "f26d3c07ee4db79270659e4b048592904bbf6537",
+  "reportTransfer": {
+    "status": "SUMMARY_ONLY",
+    "code": "PUBLIC_REPOSITORY_REDACTED"
+  }
+}
