@@ -259,19 +259,26 @@ export function validateWriterBPreimageReceipt({request,ledger,effect}={}){
  }
  return {result,previous};
 }
-export function bindWriterBPreimage({request,ledger,effect,observed}={}){
- const {result,previous}=validateWriterBPreimageReceipt({request,ledger,effect});
- const seen=new Set();
- need(object(observed)&&object(observed.beforeSha256)&&
-  Object.keys(observed.beforeSha256).length===effect.files.length&&
+// Base-only observation cannot bind files or authorize installation.
+export function assertWriterBPreimageBase(result,observed){
+ need(object(result)&&object(observed)&&
   result.sourceRoot==='projects/zgmini-earnings-history-pc-release'&&
   result.sourceRootAbsolute==='E:\\ZGmini\\projects\\zgmini-earnings-history-pc-release'&&
   observed.sourceRoot===result.sourceRootAbsolute&&
   SHA40.test(result.sourceHead??'')&&result.sourceHead===result.approvedConfigSource&&
   result.sourceHead===observed.head&&result.approvedConfigSource===observed.configSource&&
   result.r6Config?.status==='PASS'&&SHA64.test(result.r6Config.configSha256??'')&&
-  result.r6Config.configSha256===observed.originalConfigSha256&&
+  result.r6Config.configSha256===observed.originalConfigSha256,
+  'WRITER_B_PREIMAGE_BASE_STOP');
+}
+
+export function bindWriterBPreimage({request,ledger,effect,observed}={}){
+ const {result,previous}=validateWriterBPreimageReceipt({request,ledger,effect});
+ const seen=new Set();
+ need(object(observed)&&object(observed.beforeSha256)&&
+  Object.keys(observed.beforeSha256).length===effect.files.length&&
   observed.targetPathsClean===true,'WRITER_B_PREIMAGE_BASE_STOP');
+ assertWriterBPreimageBase(result,observed);
  seen.clear();
  const files=effect.files.map(f=>{
   need(exact(f,['path','change','afterSha256'])&&isScopedWriterPath(f.path)&&
