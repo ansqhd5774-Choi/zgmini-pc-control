@@ -4754,3 +4754,26 @@ test('pre-switch readiness rejects unavailable evidence and sanitizes unknown ex
  assert.deepEqual(r,{status:'UNVERIFIED',code:'PRE_SWITCH_WRITER_CHAIN_DISCONTINUITY',executionAuthorized:false});
  assert.equal(project5667PreSwitchReadiness({observe:()=>{throw Error('private detail');}}).code,'PRE_SWITCH_EVIDENCE_UNVERIFIED');
 });
+
+import {inspectCompanyIdentityContextReadonly} from '../tools/pc-process-inventory-readonly.mjs';
+test('company identity context uses existing operating inventory and no caller path',()=>{
+ const e=event(),raw=JSON.parse(e.issue.body);
+ const scoped=x=>({...e,issue:{...e.issue,body:JSON.stringify(x)}});
+ const body={...raw,probe:'company-identity-context-readonly'};
+ assert.equal(authenticateProcess(scoped(body),env,'operating').companyIdentityContextReadonly,true);
+ assert.throws(()=>authenticateProcess(scoped({...body,path:'E:/other'}),env,'operating'));
+ assert.throws(()=>authenticateProcess(scoped({...body,role:'handoff'}),env,'handoff'));
+});
+test('SEC runner context reports only bounded local check results, not environment or raw errors',()=>{
+ const local={ZGMINI_SEC_SHARED_GUARD_ENABLED:'true',ZGMINI_SEC_SHARED_STATE_ROOT:'E:/PRIVATE_ROOT',OTHER:'PRIVATE_TOKEN'};
+ const x=inspectCompanyIdentityContextReadonly(local,input=>{
+  assert.equal(input.base,'E:/ZGmini/data/pc-writer');
+  assert.equal(input.workspace,'E:/ZGmini/automation/pc-watchdog/independent-cas-receipts');
+  assert.equal(input.env.OTHER,undefined);
+  throw Error('IDENTITY_COLLECTION_SEC_LEDGER_MISSING');
+ });
+ assert.deepEqual(x,{scope:'OPERATING_RUNNER_PROCESS_ONLY',contextCode:'IDENTITY_COLLECTION_SEC_LEDGER_MISSING',guardEnabled:true,sharedRootConfigured:true,watchdogEnvironmentVerified:false,writerEnvironmentVerified:false,providerCalls:0,operationalWrites:0,d1Writes:0});
+ const y=inspectCompanyIdentityContextReadonly(local,()=>{throw Error('PRIVATE_ROOT PRIVATE_TOKEN')});
+ assert.equal(y.contextCode,'IDENTITY_COLLECTION_EXISTING_CONTEXT_UNVERIFIED');
+ assert.doesNotMatch(JSON.stringify([x,y]),/PRIVATE_/);
+});
