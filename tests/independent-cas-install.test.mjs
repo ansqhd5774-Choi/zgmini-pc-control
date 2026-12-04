@@ -1,4 +1,6 @@
 import './process-inventory-timeout.test.mjs';
+// The existing independent CAS regression entry includes fixed collection boundary fixtures.
+import './independent-company-identity-effect.test.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {validateInstallApproval,validateRemoteRefreshApproval,validateInstalledBundlePreimage,installSourceFiles,main,summarizeReadyPreimageDigests,findActiveIndependentCasTransitionMarkers,independentCasTransitionMarkers,summarizeControllerInstallLease,summarizeIndependentCasReadOnlyObservation,summarizeExternalRuntimeManifestPins} from '../tools/independent-cas-install.mjs';
