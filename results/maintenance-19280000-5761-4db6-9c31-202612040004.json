@@ -1,0 +1,20 @@
+{
+  "schema": "ZGMINI_PC_MAINTENANCE_RESULT_V1",
+  "requestId": "19280000-5761-4db6-9c31-202612040004",
+  "targetControllerSha": null,
+  "writerEffectSha256": "811a91d6ce6bf57bdbfb9c7e84186e5089788d65f546618bec1cba7afe2cc2ee",
+  "writerStatus": "WRITER_B_INSTALLED_VERIFIED",
+  "writerManifestSha256": "dcb50bef838b95411e99d055123cff26825238de659fed48e87a6dc7b1dc1d8c",
+  "writerSourceSha": "79134db95a29445547e23980784f44d41ae7e3e8",
+  "writerCandidateSourceSha": "117dfba77f3af651cb0a080309c1e96a8d81fd35",
+  "writerFileCount": 5,
+  "automaticRetryAllowed": false,
+  "status": "SUCCEEDED",
+  "code": "WRITER_B_INSTALLED_VERIFIED",
+  "lastPass": "NONE",
+  "firstFail": "NONE",
+  "actualControllerSha": null,
+  "recoverySha": null,
+  "protectedStateUnchanged": null,
+  "workflowEnabled": null
+}
