@@ -298,6 +298,20 @@ test('read-only operational receipt accepts only bounded diagnostic data and no 
   {status:'OBSERVED',code:'READ_ONLY_OBSERVATION_COMPLETE'});
  const nineteen={...result,files:{...result.files,bundle:Object.fromEntries(independentCasFiles.map(p=>[p,read]))}};
  assert.equal(validateResult(nineteen,request,event),nineteen);
+ // Regression for the actual #5759 producer/consumer mismatch: the
+ // non-completed legacy projection must include the observed evidence hashes.
+ const missingLedger=structuredClone(nineteen);
+ delete missingLedger.controllerRecovery.originalLedger.sha256;
+ assert.throws(()=>validateResult(missingLedger,request,event),/READ_ONLY_CONTROLLER_RECOVERY_LEDGER_INVALID/);
+ const missingLease=structuredClone(nineteen);
+ delete missingLease.controllerRecovery.lease.ownerSha256;
+ delete missingLease.controllerRecovery.lease.markerSha256;
+ assert.throws(()=>validateResult(missingLease,request,event),/READ_ONLY_CONTROLLER_RECOVERY_LEASE_INVALID/);
+ const recoveryProducer=fs.readFileSync(new URL('../tools/maintenance-recovery.mjs',import.meta.url),'utf8');
+ assert.match(recoveryProducer,/originalLedger:\{sha256:files\.ledger\.sha256\?\?null,status:ledger\?\.status/);
+ assert.match(recoveryProducer,/ownerSha256:Buffer\.isBuffer\(before\.ownerBytes\)\?digest\(before\.ownerBytes\):null/);
+ assert.match(recoveryProducer,/markerSha256:Buffer\.isBuffer\(before\.markerBytes\)\?digest\(before\.markerBytes\):null/);
+
  const recovered={...nineteen,controllerRecovery:{...controllerRecovery,status:'RECOVERED_INSTALLED_STATE',observationCode:'RECOVERY_COMPLETION_ARCHIVE_VERIFIED',lease:{...controllerRecovery.lease,state:'ABSENT'}}};
  assert.equal(validateResult(recovered,request,event),recovered);
  assert.equal(recovered.executionAuthorized,false);
