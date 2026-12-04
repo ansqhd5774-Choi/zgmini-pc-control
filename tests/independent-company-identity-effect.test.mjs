@@ -8,7 +8,9 @@ import {identityCollectionSchema,identitySourceSha,validateIdentityCollectionReq
 const req={schema:identityCollectionSchema,requestId:'18830000-5726-4aa1-8b01-202612040001',sourceSha:identitySourceSha};
 const urls=['https://www.nasdaqtrader.com/dynamic/SymDir/nasdaqlisted.txt','https://www.nasdaqtrader.com/dynamic/SymDir/otherlisted.txt','https://www.sec.gov/files/company_tickers_exchange.json'];
 function fixture(){
- const root=fs.mkdtempSync(path.join(os.tmpdir(),'identity-effect-'));
+ // Windows hosted TEMP may itself use a junction/short path. Create the
+ // fixture under its actual canonical directory; production still rejects aliases.
+ const root=fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(),'identity-effect-')));
  const [base,workspace,permit]=['base','workspace','permit'].map(x=>{const p=path.join(root,x);fs.mkdirSync(p);return p});
  fs.writeFileSync(path.join(permit,'sec-shared-reservations.json'),JSON.stringify({version:1,lastReservedAt:null,cooldownUntil:0}));
  const env={ZGMINI_SEC_SHARED_GUARD_ENABLED:'true',ZGMINI_SEC_SHARED_STATE_ROOT:permit,OTHER_SECRET:'not forwarded'};
