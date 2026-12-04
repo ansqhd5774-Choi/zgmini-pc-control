@@ -40,6 +40,26 @@ export function verifyOverlayBaseModes({source,base,manifestFiles,runRaw}){
  }
 }
 
+// One live read at the existing final filter gate, never a cached result.
+export function verifyOverlayFilters({source,manifestFiles,runRaw}){
+ const code='WRITER_B_GIT_FILTER_ATTR_STOP';
+ need(typeof source==='string'&&Array.isArray(manifestFiles)&&
+  manifestFiles.length>=1&&manifestFiles.length<=32&&
+  manifestFiles.every(f=>isScopedWriterPath(f?.path))&&
+  new Set(manifestFiles.map(f=>f.path.toLowerCase())).size===manifestFiles.length&&
+  typeof runRaw==='function',code);
+ const paths=manifestFiles.map(f=>f.path);
+ const raw=runRaw(source,['check-attr','-z','filter','--',...paths]);
+ need(Buffer.isBuffer(raw),code);
+ const text=raw.toString('utf8');
+ need(Buffer.from(text,'utf8').equals(raw)&&text.endsWith('\0'),code);
+ const parts=text.split('\0');parts.pop();
+ need(parts.length===paths.length*3,code);
+ for(let i=0;i<paths.length;i++)
+  need(parts[i*3]===paths[i]&&parts[i*3+1]==='filter'&&
+   ['unspecified','unset'].includes(parts[i*3+2]),code);
+}
+
 export function commitApprovedWriterBOverlay({stage,base,manifestFiles,overlay,
  requestRef,run,runRaw}){
  need(typeof stage==='string'&&SHA40.test(base??'')&&

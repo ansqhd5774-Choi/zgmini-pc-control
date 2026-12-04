@@ -15,7 +15,7 @@ import {materializeApprovedWriterFile,materializePreparedWriterFile} from './ins
 import {verifyWriterBImportAvailability,prepareWriterBImportReferences} from './import-availability.mjs';
 import {approvalPathFromIssue,verifyReadOnlyPreflight} from './preflight.mjs';
 import {performWriterBInstall,verifyWriterBPreimage,verifyWriterBCandidate} from './installer.mjs';
-import {commitApprovedWriterBOverlay,verifyOverlayBaseModes} from './git-stage.mjs';
+import {commitApprovedWriterBOverlay,verifyOverlayBaseModes,verifyOverlayFilters} from './git-stage.mjs';
 import {buildLocalOverlayProvenance,
  writeImmutableLocalProvenance} from './provenance.mjs';
 import {snapshotUnrelatedDirty} from './unrelated-snapshot.mjs';
@@ -595,12 +595,7 @@ export function makeWindowsBAdapter(auth,{candidateRoot,controlRoot}){
     'WRITER_B_PREPARED_REF_DRIFT_STOP');
    assertBase();
    await io.assertCoreQuiet();
-   for(const file of m.files){
-    const attr=git(source,'check-attr','filter','--',file.path);
-    need(attr===`${file.path}: filter: unspecified`||
-     attr===`${file.path}: filter: unset`,
-     'WRITER_B_GIT_FILTER_ATTR_STOP');
-   }
+   verifyOverlayFilters({source,manifestFiles:m.files,runRaw:gitRaw});
    const localRef=`refs/heads/${prepared.branch}`;
    need(git(source,'show-ref','--heads').split(/\r?\n/).every(line=>
     !line.endsWith(' '+localRef)),'WRITER_B_REF_COLLISION_STOP');
