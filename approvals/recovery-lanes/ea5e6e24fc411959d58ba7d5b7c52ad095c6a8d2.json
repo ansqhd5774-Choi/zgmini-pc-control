@@ -1,0 +1,24 @@
+{
+  "schema": "ZGMINI_RECOVERY_LANE_INSTALL_V1",
+  "operation": "WATCHDOG_RECOVERY_LANE_ONLY",
+  "sourceSha": "ea5e6e24fc411959d58ba7d5b7c52ad095c6a8d2",
+  "installedManifestSha256": "8181a60bf3d65b479c57298d838d36742acf66062a17e8b7073002117b29b9d4",
+  "installedWatchdogSha256": "6a9b295fb69f51060a575c668bddd884a06e38b8e9f5ae84bba2a4fad89c343c",
+  "installedRecoveryModuleSha256": "76ae39e20d709cdda55bc9f67a7b639192fc3d4181abdbef72d262f170221842",
+  "installedVerifierSha256": "227eb58b2fef0aea463943a93460fdd0f7d84fd64d7e021f2998a755d2c1cce1",
+  "interruptedInstall": null,
+  "preReconcile": {
+    "issueNumber": 5804,
+    "requestId": "18830000-5801-4d04-8a01-202612040007",
+    "sourceSha": "fb57b4637350388a367257a4531d6ba605cfd5de",
+    "manifestSha256": "94432770a4c476d5778600c2bd5ce6e7960a497b7e578d8c716f345ef60ba5f3"
+  },
+  "files": {
+    "tools/runner-watchdog.mjs": "6a9b295fb69f51060a575c668bddd884a06e38b8e9f5ae84bba2a4fad89c343c",
+    "tools/independent-recovery-lane.mjs": "9b5a2df99525c640ae6df25dcbf6cfe9162dc98385c49461380d533c41d98533",
+    "tools/install-recovery-lane.mjs": "438e29b4694d77f22b2b8192534f2ef97ace66a36a9967ac3f6df4d230107f17",
+    "tools/install-runner-watchdog.mjs": "cc61f8ddc02ccfb3f829a756cfa42a60c06607c94640eb809ec40e9b58ff1e52",
+    "tools/public-controller-tree-readonly.mjs": "227eb58b2fef0aea463943a93460fdd0f7d84fd64d7e021f2998a755d2c1cce1",
+    "watchdog-b/guardian-rotate.vbs": "ba4890ca8c8dd7ba4d885d88aff000443a58d1a8b1c9d01f386e10b3e0aa3bbe"
+  }
+}
