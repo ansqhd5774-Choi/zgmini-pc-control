@@ -1,0 +1,48 @@
+{
+  "schema": "ZGMINI_WRITER_B_PREPARATION_EFFECT_V1",
+  "status": "PREPARATION_ONLY",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "sourceBranch": "main",
+  "candidateSourceSha": "7cf10288791dd9597f10b1373db4a28270a9f299",
+  "preimageIssueNumber": 5921,
+  "preimageRequestId": "pc-1883-ionq-history-preimage-20261205-01",
+  "preimageManifestPath": "approvals/writer-preimage/ionq-financial-history-1883.json",
+  "preimageManifestSha256": "a55cabf3d38d000340e3d428a452cfd4a7a3bf4dce29f5210ac180924bc02de8",
+  "preimageExecutionSha": "f26d3c07ee4db79270659e4b048592904bbf6537",
+  "files": [
+    {
+      "path": "scripts/pc-writer/run-local.mjs",
+      "change": "M",
+      "afterSha256": null,
+      "candidateSha256": "ccdccf3bd9500e091f308fd77c0736af43a0a2baa52825153e9eede5b0aa902f",
+      "insertions": [
+        {
+          "anchor": "  // Reuse the existing public snapshot table; publish only the bounded display score.",
+          "position": "before",
+          "text": "  // #1883: independent SEC history lane; never alter the existing filing result.\n  try{\n   const {publishStoredIonqHistory}=await import('./ionq-financial-history-publication.mjs');\n   report.ionqHistory=await publishStoredIonqHistory({pcHome:base,remote,coreDb:config.core,now});\n  }catch(error){report.ionqHistory={status:'UNVERIFIED',reason:/^IONQ_HISTORY_[A-Z_]+$/.test(error?.message??'')?error.message:'IONQ_HISTORY_PUBLICATION_FAILED'};}\n"
+        }
+      ]
+    },
+    {
+      "path": "scripts/pc-writer/ionq-financial-history-publication.mjs",
+      "change": "A",
+      "afterSha256": "57333e1da07adbab5435f535260e519b9f0a9ba8a550cbf5154d72f8cad5ad19"
+    },
+    {
+      "path": "lib/ionq-financial-history-public.mjs",
+      "change": "A",
+      "afterSha256": "4846fb5893b17fe28cb70f5e98ac0f9aa811848bc383eb917d102cfecaec6d66"
+    },
+    {
+      "path": "lib/ionq-financial-history-source.mjs",
+      "change": "A",
+      "afterSha256": "6fd38fa74c7afa56e4290fea56149843aab7438ecb1388edb04febbc607d0588"
+    },
+    {
+      "path": "lib/ionq-financial-history.mjs",
+      "change": "A",
+      "afterSha256": "5ec828e94a260e08065cb413e3d6c9863edfd0ee1dcdfcb6eba098a48f0d87f2"
+    }
+  ],
+  "protectedPaths": []
+}
