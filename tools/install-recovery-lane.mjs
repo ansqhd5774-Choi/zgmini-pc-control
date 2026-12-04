@@ -1,5 +1,7 @@
 // Independent Windows B bootstrap. Touches only Watchdog source/manifest and
-// recovery module; never borrows or removes the interrupted installation lease.
+// recovery module. Legacy interrupted leases remain untouched; an explicitly
+// bound Watchdog CAS transaction may be finalized by its original verifier
+// before any update bytes are written.
 import fs from 'node:fs';
 import path from 'node:path';
 import {createHash,randomUUID} from 'node:crypto';
@@ -89,6 +91,110 @@ export async function resumeRecoveryActivation(source){
  }
  throw Object.assign(Error(),{code:'RECOVERY_INSTALL_RESUME_ACTIVATION_UNKNOWN'});
 }
+// Optional, explicitly bound pre-finalization in the existing recovery-lane
+// update contract. Old manifests (including legacy controller leases) retain
+// their exact behavior. Never update the Watchdog manifest before this step.
+const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
+const digest=/^[a-f0-9]{64}$/;
+const commit=/^[a-f0-9]{40}$/;
+const exact=(v,keys)=>v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).length===keys.length&&keys.every(k=>Object.hasOwn(v,k));
+export function validatePreReconcileBinding(spec,issue,approval,manifestDigest){
+ const r=spec?.preReconcile;
+ if(spec?.interruptedInstall!==null||!exact(r,['issueNumber','requestId','sourceSha','manifestSha256'])||
+  !Number.isSafeInteger(r.issueNumber)||r.issueNumber<1||!uuid.test(r.requestId??'')||!commit.test(r.sourceSha??'')||!digest.test(r.manifestSha256??''))return null;
+ if(issue?.number!==r.issueNumber||issue.state!=='open'||issue.pull_request||issue.title!=='pc-watchdog-current-refresh'||
+  issue.user?.id!==327938088||issue.user.login!=='ansqhd5774-Choi'||!['pc-maintenance','pc-independent'].every(n=>issue.labels?.some(x=>x.name===n))||
+  typeof issue.body!=='string'||Buffer.byteLength(issue.body)>2048)return null;
+ let b;try{b=JSON.parse(issue.body);}catch{return null;}
+ if(!exact(b,['schema','operation','requestId','sourceSha','runnerName','manifestSha256'])||
+  b.schema!=='ZGMINI_INDEPENDENT_CAS_REMOTE_REFRESH_V1'||b.operation!=='current-bundle-refresh'||
+  b.requestId!==r.requestId||b.sourceSha!==r.sourceSha||b.manifestSha256!==r.manifestSha256||manifestDigest!==r.manifestSha256||
+  approval?.schema!=='ZGMINI_INDEPENDENT_CAS_INSTALL_V1'||approval.mode!=='REFRESH_19_TO_19_CAS'||
+  approval.requestId!==r.requestId||approval.sourceSha!==r.sourceSha||approval.expectedRunnerName!==b.runnerName||
+  !/^zgmini-pc-0[1-6]$/.test(b.runnerName??''))return null;
+ return Object.freeze({...r});
+}
+export function verifiedPreReconcileReceipt(r,v){
+ return v?.schema==='ZGMINI_INDEPENDENT_CAS_INSTALL_RECONCILIATION_V1'&&v.requestId===r.requestId&&v.sourceSha===r.sourceSha&&
+  v.status==='PASS'&&v.code==='INDEPENDENT_CAS_LATE_HEALTH_VERIFIED'&&v.stage==='HEALTHY_AFTER_RELEASE'&&v.originalStatus==='STATE_UNKNOWN'&&
+  v.installReexecuted===false&&v.rotationReexecuted===false&&v.originalJournalPreserved===true&&v.leaseArchived===true&&Number.isFinite(Date.parse(v.at));
+}
+export async function finalizeBeforeRecoveryLaneUpdate(spec,p){
+ if(!Object.hasOwn(spec,'preReconcile'))return null;
+ const r=validatePreReconcileBinding(spec,await p.issue(spec.preReconcile?.issueNumber),await p.approval(),await p.manifestDigest());
+ need(r,'RECOVERY_INSTALL_PRE_RECONCILE_BINDING_UNVERIFIED');
+ const prior=await p.receipt(r);
+ if(prior){
+  need(verifiedPreReconcileReceipt(r,prior)&&await p.leaseAbsent()===true,'RECOVERY_INSTALL_PRE_RECONCILE_RECEIPT_UNVERIFIED');
+  try{await p.publish(r,prior);}catch{/* Completion is durable; new receiver retries delivery. */}return prior;
+ }
+ await p.stage(r);
+ // A revoked/changed original request never authorizes the finalizer.
+ const fresh=validatePreReconcileBinding(spec,await p.issue(r.issueNumber),await p.approval(),await p.manifestDigest());
+ need(fresh&&JSON.stringify(fresh)===JSON.stringify(r),'RECOVERY_INSTALL_PRE_RECONCILE_REQUEST_CHANGED');
+ await p.execute(r);
+ const saved=await p.receipt(r);
+ need(verifiedPreReconcileReceipt(r,saved)&&await p.leaseAbsent()===true,'RECOVERY_INSTALL_PRE_RECONCILE_OUTCOME_UNVERIFIED');
+ try{await p.publish(r,saved);}catch{/* Never repeat finalization for a failed comment. */}return saved;
+}
+async function preReconcileOriginal(spec,source,installedRaw,old){
+ const r=spec.preReconcile;
+ need(r&&uuid.test(r.requestId??'')&&commit.test(r.sourceSha??'')&&digest.test(r.manifestSha256??'')&&
+  Number.isSafeInteger(r.issueNumber)&&r.issueNumber>0,'RECOVERY_INSTALL_PRE_RECONCILE_BINDING_UNVERIFIED');
+ const control='E:/ZGmini/automation/pc-control',lease=maintenance+'/leases/controller-install';
+ const original='approvals/independent-cas-activations/'+r.requestId+'.json';
+ // Source commit, not moving Main, supplies the full dependency closure and
+ // original approval. The current authenticated Main copy must match too.
+ const raw=git(['show',source+':'+original]);
+ const remote=()=>JSON.parse(cmd('gh',['api','repos/'+repository+'/contents/'+original+'?ref=main']));
+ const api=route=>JSON.parse(cmd('gh',['api','repos/'+repository+'/'+route]));
+ const viewer=JSON.parse(cmd('gh',['api','user'])),canonical=JSON.parse(cmd('gh',['api','repos/'+repository]));
+ need(viewer.id===327938088&&viewer.login==='ansqhd5774-Choi'&&canonical.id===1442936296&&canonical.full_name===repository&&canonical.owner?.id===327938088,'RECOVERY_INSTALL_PRE_RECONCILE_OWNER_UNVERIFIED');
+ const assertUnchanged=()=>{
+  need(!fs.existsSync(home+'/PAUSE')&&!fs.existsSync(home+'/GUARDIAN_STOP.txt')&&!fs.existsSync(control+'/DRAIN')&&
+   !fs.existsSync(maintenance+'/leases/controller-recovery')&&fs.readFileSync(home+'/INSTALL.json').equals(installedRaw)&&
+   fs.readFileSync(home+'/runner-watchdog.mjs').equals(old),'RECOVERY_INSTALL_PRE_RECONCILE_PREIMAGE_DRIFT');
+ };
+ const journal=home+'/independent-cas-install-'+r.requestId+'.json',receipt=journal.replace(/\.json$/,'.reconciled.json');
+ const area=home+'/recovery-lane-install';fs.mkdirSync(area,{recursive:true});direct(area,true);
+ const checkout=path.join(area,'pre-reconcile-source-'+source);
+ const receiptRead=()=>{
+  if(!fs.existsSync(receipt))return null;
+  direct(receipt);direct(journal);
+  const j=read(journal);
+  need(j.schema==='ZGMINI_INDEPENDENT_CAS_INSTALL_RESULT_V1'&&j.requestId===r.requestId&&j.sourceSha===r.sourceSha&&j.status==='STATE_UNKNOWN'&&j.stage==='NEW_ORIGIN_VERIFIED'&&j.code==='INSTALL_NEW_RUNTIME_HEALTH_UNVERIFIED','RECOVERY_INSTALL_PRE_RECONCILE_JOURNAL_UNVERIFIED');
+  return read(receipt);
+ };
+ return finalizeBeforeRecoveryLaneUpdate(spec,{
+  issue:issueNumber=>api('issues/'+issueNumber),
+  approval:()=>{const f=remote(),bytes=Buffer.from(f.content??'','base64');need(f.type==='file'&&bytes.equals(raw),'RECOVERY_INSTALL_PRE_RECONCILE_MANIFEST_DRIFT');return JSON.parse(raw);},
+  manifestDigest:()=>sha(raw),receipt:receiptRead,leaseAbsent:()=>!fs.existsSync(lease),
+  stage:()=>{
+   assertUnchanged();
+   if(!fs.existsSync(checkout))cmd('git',['worktree','add','--detach',checkout,source],{cwd:repo,timeout:120000});
+   direct(checkout,true);
+   need(cmd('git',['rev-parse','HEAD'],{cwd:checkout}).trim()===source&&
+    cmd('git',['status','--porcelain','--untracked-files=all'],{cwd:checkout}).trim()===''&&
+    sha(fs.readFileSync(path.join(checkout,original)))===r.manifestSha256,'RECOVERY_INSTALL_PRE_RECONCILE_CHECKOUT_UNVERIFIED');
+   direct(path.join(checkout,'tools/independent-cas-install.mjs'));
+  },
+  execute:()=>{
+   assertUnchanged();
+   const installer=path.join(checkout,'tools/independent-cas-install.mjs');
+   // Fixed command; no free-form shell or new install/rotation invocation.
+   try{cmd('E:/ZGmini/runtime/node.exe',[installer,'--reconcile-auto',r.requestId,r.manifestSha256],{cwd:checkout,timeout:120000});}
+   catch(e){if(!fs.existsSync(receipt))throw Object.assign(Error('RECOVERY_INSTALL_PRE_RECONCILE_OUTCOME_UNVERIFIED'),{code:'RECOVERY_INSTALL_PRE_RECONCILE_OUTCOME_UNVERIFIED'});}
+  },
+  publish:(_r,v)=>{
+   // Only the saved immutable original result leaves this process.
+   const marker='<!-- independent-watchdog-cas-reconcile:'+r.requestId+' -->';
+   const comments=JSON.parse(cmd('gh',['api','--paginate','--slurp','repos/'+repository+'/issues/'+r.issueNumber+'/comments?per_page=100'])).flat();
+   if(comments.some(x=>x.user?.id===327938088&&x.body?.startsWith(marker)))return;
+   const result={requestId:r.requestId,sourceSha:r.sourceSha,status:v.status,code:v.code,stage:v.stage,originalStatus:v.originalStatus,leaseArchived:true,originalJournalPreserved:true,installReexecuted:false,rotationReexecuted:false};
+   cmd('gh',['api','repos/'+repository+'/issues/'+r.issueNumber+'/comments','--method','POST','-f','body='+marker+'\nWATCHDOG_RECONCILIATION: '+JSON.stringify(result)]);
+  }
+ });
+}
 export async function install(source){
  need(process.platform==='win32'&&!process.env.GITHUB_ACTIONS&&!process.env.RUNNER_NAME,'RECOVERY_INSTALL_OPERATOR_REQUIRED');
  need(/^[a-f0-9]{40}$/.test(source??''),'RECOVERY_INSTALL_SOURCE_INVALID');
@@ -115,6 +221,19 @@ export async function install(source){
  need(alive(owner.pid)&&cmd('cscript.exe',['//NoLogo',helper,cooperative?'ATTEST':'PROBE',String(owner.pid)]).trim()===(cooperative?'WATCHDOG_RUNTIME_ATTESTED':'WATCHDOG_ROTATION_VERIFIED'),
   'RECOVERY_INSTALL_WATCHDOG_ORIGIN_UNVERIFIED');
  const leaseDir=maintenance+'/leases/controller-install';
+ // The original finalizer must succeed against the unmodified Watchdog
+ // manifest before the update is allowed to stage any replacement bytes.
+ let priorReconciliation=null;
+ if(Object.hasOwn(spec,'preReconcile')){
+  direct(worker);direct(home+'/public-controller-tree-readonly.mjs');
+  need(!fs.existsSync(home+'/recovery-lane-install/active')&&spec.interruptedInstall===null&&before.recoveryLane?.sha256===spec.installedRecoveryModuleSha256&&
+   before.recoveryLane?.runtimeVerifierSha256===spec.installedVerifierSha256&&
+   sha(fs.readFileSync(worker))===spec.installedRecoveryModuleSha256&&
+   sha(fs.readFileSync(home+'/public-controller-tree-readonly.mjs'))===spec.installedVerifierSha256,'RECOVERY_INSTALL_PRE_RECONCILE_PREIMAGE_DRIFT');
+  priorReconciliation=await preReconcileOriginal(spec,source,installedRaw,old);
+  need(priorReconciliation&&!fs.existsSync(leaseDir)&&fs.readFileSync(installedFile).equals(installedRaw)&&fs.readFileSync(watch).equals(old)&&
+   read(home+'/receiver/owner.json').nonce===owner.nonce,'RECOVERY_INSTALL_PRE_RECONCILE_POSTCHECK_DRIFT');
+ }
  function leaseCas(){
   if(!fs.existsSync(leaseDir))return spec.interruptedInstall===null;
   const ownerBytes=fs.readFileSync(leaseDir+'/owner.json'),markerBytes=fs.readFileSync(leaseDir+'/RECOVERY_REQUIRED.json');
@@ -131,7 +250,8 @@ export async function install(source){
  const area=home+'/recovery-lane-install';fs.mkdirSync(area,{recursive:true});direct(area,true);
  const claim=area+'/claim-'+source;fs.mkdirSync(claim); // Exclusive, durable B effect claim.
  const record={schema:'ZGMINI_RECOVERY_LANE_INSTALL_RESULT_V1',sourceSha:source,status:'PREPARED',at:new Date().toISOString(),oldPid:owner.pid,
-  controllerChanged:false,receiverChanged:false,coreDbD1Writes:0,interruptedLeaseReleased:false,
+  controllerChanged:false,receiverChanged:false,coreDbD1Writes:0,interruptedLeaseReleased:priorReconciliation!==null,
+  ...(priorReconciliation?{preReconciledRequestId:priorReconciliation.requestId,preReconciliationCode:priorReconciliation.code}:{}),
   sourceMainSpecSha256:sha(raw),protectionSha256:sha(JSON.stringify(protectedBefore)),
   maintenanceManifestSha256:sha(fs.readFileSync(maintenance+'/MAINTENANCE_INSTALL.json'))};
  const save=v=>fs.writeFileSync(claim+'/result.json',JSON.stringify({...record,...v},null,2)+'\n');

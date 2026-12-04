@@ -368,3 +368,36 @@ test('stdout PASS without persisted receipt is not success; recovery result can 
  p.publish=()=>{};assert.equal((await processWatchdogLateRecoveryIssue(lateIssue(),p)).reused,true);assert.equal(executions,1);
  for(const bad of [{requestId:'different'},{sourceSha:'c'.repeat(40)},{installReexecuted:true},{rotationReexecuted:true},{leaseArchived:false},{originalJournalPreserved:false},{stage:'NEW_ORIGIN_VERIFIED'}])assert.equal(verifiedWatchdogLateReceipt(parseWatchdogLateRecoveryIssue(lateIssue()),{...saved,...bad}),false);
 });
+
+import {validatePreReconcileBinding,finalizeBeforeRecoveryLaneUpdate} from '../tools/install-recovery-lane.mjs';
+function bootstrapLateFixture(){
+ const issue=lateIssue(),body=JSON.parse(issue.body);
+ const spec={interruptedInstall:null,preReconcile:{issueNumber:issue.number,requestId:body.requestId,sourceSha:body.sourceSha,manifestSha256:body.manifestSha256}};
+ const approval={schema:'ZGMINI_INDEPENDENT_CAS_INSTALL_V1',mode:'REFRESH_19_TO_19_CAS',requestId:body.requestId,sourceSha:body.sourceSha,expectedRunnerName:body.runnerName};
+ return {issue,spec,approval,manifestDigest:body.manifestSha256};
+}
+test('existing recovery bootstrap binds pre-finalization to exact original issue and approval',()=>{
+ const f=bootstrapLateFixture();assert.ok(validatePreReconcileBinding(f.spec,f.issue,f.approval,f.manifestDigest));
+ for(const mutate of [x=>x.spec.interruptedInstall={},x=>x.spec.preReconcile.command='--apply',x=>x.spec.preReconcile.requestId='../wrong',x=>x.issue.state='closed',x=>x.issue.user.id++,x=>x.issue.labels.pop(),x=>x.approval.mode='OTHER',x=>x.approval.expectedRunnerName='zgmini-pc-01',x=>x.manifestDigest='f'.repeat(64)]){
+  const x=bootstrapLateFixture();mutate(x);assert.equal(validatePreReconcileBinding(x.spec,x.issue,x.approval,x.manifestDigest),null);
+ }
+});
+test('legacy bootstrap unchanged; original receipt gates update and lost publication never replays finalization',async()=>{
+ assert.equal(await finalizeBeforeRecoveryLaneUpdate({interruptedInstall:null},{}),null);
+ const f=bootstrapLateFixture();let saved=null,lease=false,staged=0,executions=0,published=0;
+ const p={issue:()=>f.issue,approval:()=>f.approval,manifestDigest:()=>f.manifestDigest,receipt:()=>saved,leaseAbsent:()=>lease,stage:()=>{staged++},execute:()=>{executions++;saved=lateReceipt();lease=true},publish:()=>{published++;throw Error('offline')}};
+ assert.equal((await finalizeBeforeRecoveryLaneUpdate(f.spec,p)).status,'PASS');
+ assert.equal((await finalizeBeforeRecoveryLaneUpdate(f.spec,p)).status,'PASS');
+ assert.equal(staged,1);assert.equal(executions,1);assert.equal(published,2);
+ lease=false;await assert.rejects(finalizeBeforeRecoveryLaneUpdate(f.spec,p),/RECEIPT_UNVERIFIED/);assert.equal(executions,1);
+});
+test('bootstrap never proceeds after revoked original request, unknown finalizer or retained live lease',async()=>{
+ const f=bootstrapLateFixture();let calls=0,execs=0,saved=null,absent=false;
+ const p={issue:()=>++calls===1?f.issue:{...f.issue,state:'closed'},approval:()=>f.approval,manifestDigest:()=>f.manifestDigest,receipt:()=>saved,leaseAbsent:()=>absent,stage:()=>{},execute:()=>{execs++},publish:()=>{}};
+ await assert.rejects(finalizeBeforeRecoveryLaneUpdate(f.spec,p),/REQUEST_CHANGED/);assert.equal(execs,0);
+ p.issue=()=>f.issue;
+ await assert.rejects(finalizeBeforeRecoveryLaneUpdate(f.spec,p),/OUTCOME_UNVERIFIED/);assert.equal(execs,1);
+ p.execute=()=>{execs++;saved=lateReceipt()};
+ await assert.rejects(finalizeBeforeRecoveryLaneUpdate(f.spec,p),/OUTCOME_UNVERIFIED/);assert.equal(execs,2);
+ absent=true;assert.equal((await finalizeBeforeRecoveryLaneUpdate(f.spec,p)).status,'PASS');assert.equal(execs,2);
+});
