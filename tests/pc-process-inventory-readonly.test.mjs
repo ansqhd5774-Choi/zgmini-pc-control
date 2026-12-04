@@ -4793,7 +4793,7 @@ test('fixed 5829 checkpoint projects original identity, actual readiness and mis
  const original='18830000-5801-4d04-8a01-202612040007',source='fb57b4637350388a367257a4531d6ba605cfd5de',req='pc-18830000-5827-4d04-8a01-202612040009';
  const put=(base,rel,v)=>{const file=path.join(base,rel);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,JSON.stringify(v));return file};
  try{
-  const j=put(root,'independent-cas-install-'+original+'.json',{requestId:original,sourceSha:source,status:'STATE_UNKNOWN',stage:'NEW_ORIGIN_VERIFIED',code:'INSTALL_NEW_RUNTIME_HEALTH_UNVERIFIED'});
+  const j=put(root,'independent-cas-install-'+original+'.json',{schema:'ZGMINI_INDEPENDENT_CAS_INSTALL_RESULT_V1',requestId:original,sourceSha:source,status:'STATE_UNKNOWN',stage:'NEW_ORIGIN_VERIFIED',code:'INSTALL_NEW_RUNTIME_HEALTH_UNVERIFIED'});
   const at=new Date(fs.statSync(j).birthtimeMs).toISOString(),now=Date.now();
   put(maintenance,'leases/controller-install/owner.json',{pid:10,nonce:'private-fixture',at});
   put(maintenance,'leases/controller-install/RECOVERY_REQUIRED.json',{requestOwnerPid:10,nonce:'private-fixture'});
@@ -4805,7 +4805,7 @@ test('fixed 5829 checkpoint projects original identity, actual readiness and mis
   assert.equal(before.receiverRecord,'UNKNOWN');assert.equal(before.originalJournal,'BOUND_UNKNOWN');assert.equal(before.originalReconciliation,'ABSENT');
   assert.equal(before.bootstrapClaim,'ABSENT');assert.equal(before.preReconcileWorktree,'ABSENT');assert.equal(before.originalLeaseBound,true);assert.equal(before.leaseOwner,'DEAD');assert.equal(before.ready2Fresh,true);
   assert.equal(JSON.stringify(before).includes('private-'),false);
-  put(root,'independent-cas-install-'+original+'.reconciled.json',{requestId:original,sourceSha:source,status:'PASS',code:'INDEPENDENT_CAS_LATE_HEALTH_VERIFIED',stage:'HEALTHY_AFTER_RELEASE',leaseArchived:true,originalJournalPreserved:true,installReexecuted:false,rotationReexecuted:false});
+  put(root,'independent-cas-install-'+original+'.reconciled.json',{schema:'ZGMINI_INDEPENDENT_CAS_INSTALL_RECONCILIATION_V1',originalStatus:'STATE_UNKNOWN',at:new Date(now).toISOString(),requestId:original,sourceSha:source,status:'PASS',code:'INDEPENDENT_CAS_LATE_HEALTH_VERIFIED',stage:'HEALTHY_AFTER_RELEASE',leaseArchived:true,originalJournalPreserved:true,installReexecuted:false,rotationReexecuted:false});
   assert.equal(inspect5829RecoveryCheckpointReadonly(opts).originalReconciliation,'VERIFIED_PASS');
   assert.equal(inspect5829RecoveryCheckpointReadonly({...opts,now:now+30001}).ready2Fresh,false);
  }finally{fs.rmSync(tmp,{recursive:true,force:true})}
