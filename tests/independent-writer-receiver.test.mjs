@@ -6,7 +6,7 @@ import os from 'node:os';
 import crypto from 'node:crypto';
 import {createMaintenanceAgent,normalizedResult,verifyIndependentWriterCheckout,
  independentWriterExecutionFiles,decodeIndependentWriterApprovalBlob} from '../tools/maintenance-agent.mjs';
-import {validateIndependentWriterIssueEnvelope,INDEPENDENT_WRITER_REQUEST_SCHEMA} from '../tools/maintenance-contract.mjs';
+import {validateIndependentWriterIssueEnvelope,INDEPENDENT_WRITER_REQUEST_SCHEMA,INDEPENDENT_WRITER_REPLAN_SCHEMA,validateRestoredWriterReplan} from '../tools/maintenance-contract.mjs';
 import {independentExecutionRoute} from '../tools/independent-cas-watchdog-runtime.mjs';
 import {writerImportDiagnosticProjection} from '../tools/maintenance-contract.mjs';
 const REPO='ansqhd5774-Choi/zgmini-pc-control',OWNER='ansqhd5774-Choi';
@@ -134,4 +134,26 @@ test('Writer request cannot invoke the ordinary maintenance observer without ins
  const result=await agent.processIssue(issue);
  assert.equal(result.code,'WRITER_B_INDEPENDENT_ORIGIN_STOP');
  assert.equal(agent.loadLedger(request.requestId),null);
+});
+
+test('restored replan binds the closed original V1 Issue, exact effect and protected terminal ledger',()=>{
+ const old={...request,requestId:'22345678-1234-4123-8123-123456789abc'};
+ const next={...request,schema:INDEPENDENT_WRITER_REPLAN_SCHEMA,replanFromIssueNumber:5716,replanFromRequestId:old.requestId};
+ const originalIssue={number:5716,state:'closed',title:old.operation,user:{id:327938088,login:OWNER},
+  labels:['pc-maintenance','pc-independent','pc-writer-b-install'].map(name=>({name})),body:JSON.stringify(old)};
+ const originalLedger={schema:'ZGMINI_PC_MAINTENANCE_LEDGER_V1',issueNumber:5716,actor:OWNER,requestId:old.requestId,
+  bodyDigest:digest(originalIssue.body),fingerprint:digest(JSON.stringify({...old,targetControllerSha:null,writerEffectSha256:H})),
+  writerEffectSha256:H,status:'FAILED',result:{schema:'ZGMINI_PC_MAINTENANCE_RESULT_V1',requestId:old.requestId,
+   status:'FAILED',writerStatus:'WRITER_B_INSTALL_STOP_RESTORED',writerEffectSha256:H,writerManifestSha256:'d'.repeat(64),automaticRetryAllowed:false}};
+ const args={request:next,originalIssue,originalLedger};
+ assert.deepEqual(validateRestoredWriterReplan(args),{requestId:old.requestId,issueNumber:5716,effectSha256:H,manifestSha256:'d'.repeat(64)});
+ for(const change of [
+  x=>x.originalIssue.state='open',x=>x.originalIssue.user.id=1,x=>x.originalIssue.body+=' ',
+  x=>x.originalLedger.status='UNKNOWN',x=>x.originalLedger.result.writerStatus='WRITER_B_RECOVERY_REQUIRED',
+  x=>x.originalLedger.result.writerStatus='WRITER_B_INSTALLED_VERIFIED',x=>x.originalLedger.result.writerEffectSha256='b'.repeat(64),
+  x=>x.originalLedger.result.writerManifestSha256='wrong',x=>x.originalLedger.fingerprint='b'.repeat(64),
+  x=>x.request.preimageIssueNumber++,x=>x.request.replanFromRequestId=x.request.requestId,
+  x=>x.request.schema=INDEPENDENT_WRITER_REQUEST_SCHEMA,x=>x.request.command='arbitrary']){
+  const x=structuredClone(args);change(x);assert.throws(()=>validateRestoredWriterReplan(x));
+ }
 });
