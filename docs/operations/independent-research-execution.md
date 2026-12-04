@@ -70,6 +70,10 @@ Watchdog은 기존 인증 요청의 원장과 실행 완료 종결 상태(PASS/R
 
 운영 적용 중 `INSTALL_NEW_RUNTIME_HEALTH_UNVERIFIED / NEW_ORIGIN_VERIFIED`가 발생하고 나중에 READY2가 확인되면 설치를 재실행하지 않는다. 기존 인증된 Owner 실행 경로에서 `node tools/independent-cas-install.mjs --reconcile <원본 설치 requestId>`로 최종 검증만 재개한다. 정확한 원본 명세·Snapshot·설치 바이트·ACL·보호 상태·새 Guardian 계보·종료된 원래 설치 소유자·잠금 nonce가 모두 일치할 때만 잠금 전체를 원본 백업에 보관하고 HEALTHY를 확인한다. 원래 STATE_UNKNOWN은 보존하고 별도 `.reconciled.json`에 실제 복구 결과를 기록한다. 회수 실패는 계산/설치 재실행 사유가 아니다.
 
+이후 정상 완료된 Writer B 설치로 `config.json`의 `source`만 변경됐다면 원래 설정으로 되돌리지 않는다. `--reconcile <원본 설치 requestId> --writer-successor <성공한 Writer requestId>`를 사용한다. Git에 보관된 SUCCEEDED/WRITER_B_INSTALLED_VERIFIED 결과, 로컬 원본 설정 백업·preimage·provenance·FINALIZED 원장, 실제 운영 HEAD를 대조한다. 원본 설정 해시는 Controller Snapshot과 같아야 하고 현재 설정 바이트는 그 원본의 source SHA만 정확히 바뀐 값이어야 한다. 다른 키·공백·추가 변경, 실패/다른 요청의 영수증, HEAD 불일치는 계속 중단한다. 다른 보호 대상·ACL·설치 소유자 검사는 그대로 유지하며 검증된 설정 승계 해시를 별도 복구 영수증에 기록한다. 설정·Task·운영 source를 이 복구 명령으로 수정하거나 설치를 반복하지 않는다.
+
+실제 사례: #5756 (`18830000-5736-4d04-8a01-202612040002`)은 후속 #5763 (`19280000-5761-4db6-9c31-202612040004`)의 정상 source 전환을 대조해 HEALTHY_AFTER_RELEASE로 복구했다. [복구 증거](../../results/independent-cas-writer-successor-recovery-20261204.json)를 재사용한다.
+
 새 함수·다른 인자에 대한 같은 실행기 재사용, 소스 변조·잘린 Tree 거부, 비공개 결과 보존, 운영 파일 쓰기·통신·자식 실행 차단, 결과 재사용과 전송 재개, 실행 불명 무재실행, 연구 중 다른 요청 진행을 기존 독립 CAS 회귀검사에 포함한다. 소스/fixture 검증과 운영 갱신·실자료 실행·자동 회수 증거는 별도로 기록한다.
 
 ## 실제 운영 검증 — 2026-12-04
