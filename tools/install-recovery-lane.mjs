@@ -1,5 +1,7 @@
 // Independent Windows B bootstrap. Touches only Watchdog source/manifest and
-// recovery module; never borrows or removes the interrupted installation lease.
+// recovery module. Legacy interrupted leases remain untouched; an explicitly
+// bound Watchdog CAS transaction may be finalized by its original verifier
+// before any update bytes are written.
 import fs from 'node:fs';
 import path from 'node:path';
 import {createHash,randomUUID} from 'node:crypto';
@@ -124,7 +126,7 @@ export async function finalizeBeforeRecoveryLaneUpdate(spec,p){
  const prior=await p.receipt(r);
  if(prior){
   need(verifiedPreReconcileReceipt(r,prior)&&await p.leaseAbsent()===true,'RECOVERY_INSTALL_PRE_RECONCILE_RECEIPT_UNVERIFIED');
-  await p.publish(r,prior);return prior;
+  try{await p.publish(r,prior);}catch{/* Completion is durable; new receiver retries delivery. */}return prior;
  }
  await p.stage(r);
  // A revoked/changed original request never authorizes the finalizer.
@@ -133,7 +135,7 @@ export async function finalizeBeforeRecoveryLaneUpdate(spec,p){
  await p.execute(r);
  const saved=await p.receipt(r);
  need(verifiedPreReconcileReceipt(r,saved)&&await p.leaseAbsent()===true,'RECOVERY_INSTALL_PRE_RECONCILE_OUTCOME_UNVERIFIED');
- await p.publish(r,saved);return saved;
+ try{await p.publish(r,saved);}catch{/* Never repeat finalization for a failed comment. */}return saved;
 }
 async function preReconcileOriginal(spec,source,installedRaw,old){
  const r=spec.preReconcile;
@@ -223,7 +225,8 @@ export async function install(source){
  // manifest before the update is allowed to stage any replacement bytes.
  let priorReconciliation=null;
  if(Object.hasOwn(spec,'preReconcile')){
-  need(spec.interruptedInstall===null&&before.recoveryLane?.sha256===spec.installedRecoveryModuleSha256&&
+  direct(worker);direct(home+'/public-controller-tree-readonly.mjs');
+  need(!fs.existsSync(home+'/recovery-lane-install/active')&&spec.interruptedInstall===null&&before.recoveryLane?.sha256===spec.installedRecoveryModuleSha256&&
    before.recoveryLane?.runtimeVerifierSha256===spec.installedVerifierSha256&&
    sha(fs.readFileSync(worker))===spec.installedRecoveryModuleSha256&&
    sha(fs.readFileSync(home+'/public-controller-tree-readonly.mjs'))===spec.installedVerifierSha256,'RECOVERY_INSTALL_PRE_RECONCILE_PREIMAGE_DRIFT');
