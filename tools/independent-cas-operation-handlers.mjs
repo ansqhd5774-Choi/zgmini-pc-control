@@ -147,6 +147,34 @@ export function resolveRetainedResearchInput(receipts,ref){
  researchNeed(researchHash(bytes)===ref.resultSha256&&artifact.schema==='ZGMINI_RESEARCH_PRIVATE_RESULT_V1'&&artifact.status==='COMPLETED'&&artifact.requestId===ref.requestId&&artifact.sourceSha===ref.sourceSha&&artifact.nonce===state.nonce&&Object.hasOwn(artifact,'value'),'RESEARCH_RESULT_ARCHIVE_MISMATCH');
  return file;
 }
+// Transfer the entire retained result, without per-analysis field projections.
+// The transport is parent-only; research children never receive GitHub credentials.
+export const privateResearchRepository='ansqhd5774-Choi/zgmini-private-results';
+export function deliverRetainedResearchResult({receipts,issueNumber,summary,api}){
+ const pending={status:'PENDING',code:'PRIVATE_RESEARCH_DELIVERY_PENDING'};
+ try{
+  researchNeed(Number.isSafeInteger(issueNumber)&&issueNumber>0&&summary?.completed===true&&/^[a-f0-9]{64}$/.test(summary.resultSha256??''),'RESEARCH_RESULT_ARCHIVE_MISMATCH');
+  const root=fs.realpathSync.native(receipts),file=path.join(root,'research-result-'+issueNumber+'.json'),stat=fs.lstatSync(file);
+  researchNeed(stat.isFile()&&!stat.isSymbolicLink()&&stat.nlink===1&&stat.size<=32*1024*1024&&path.relative(file,fs.realpathSync.native(file))==='','RESEARCH_RESULT_ARCHIVE_MISMATCH');
+  const bytes=fs.readFileSync(file),artifact=JSON.parse(bytes);
+  const verified=resolveRetainedResearchInput(root,{issueNumber,requestId:artifact.requestId,sourceSha:summary.sourceSha,resultSha256:summary.resultSha256});
+  researchNeed(verified===file&&researchHash(bytes)===summary.resultSha256,'RESEARCH_RESULT_ARCHIVE_MISMATCH');
+  const repo=api('repos/'+privateResearchRepository);
+  researchNeed(repo?.id===1483026037&&repo.private===true&&repo.visibility==='private'&&repo.owner?.id===327938088&&repo.full_name===privateResearchRepository&&repo.permissions?.push===true,'PRIVATE_RESEARCH_DESTINATION_UNVERIFIED');
+  const relative='research/'+issueNumber+'/'+summary.resultSha256+'.json',endpoint='repos/'+privateResearchRepository+'/contents/'+relative;
+  const blob=createHash('sha1').update(Buffer.from('blob '+bytes.length+'\0')).update(bytes).digest('hex');
+  let prior;try{prior=api(endpoint);}catch(e){if(e.status!==404)throw e;}
+  if(prior)researchNeed(prior.type==='file'&&prior.sha===blob&&prior.size===bytes.length,'PRIVATE_RESEARCH_RESULT_CONFLICT');
+  else{
+   // GitHub contents creation is immutable here: no existing SHA is supplied.
+   // An ambiguous timeout is resolved by GET on the next delivery attempt.
+   api(endpoint,{method:'PUT',body:{message:'chore(research): deliver retained result #'+issueNumber,content:bytes.toString('base64')}});
+  }
+  const observed=api(endpoint);
+  researchNeed(observed?.type==='file'&&observed.sha===blob&&observed.size===bytes.length,'PRIVATE_RESEARCH_DELIVERY_UNVERIFIED');
+  return {status:'DELIVERED',repository:privateResearchRepository,path:relative,resultSha256:summary.resultSha256,blobSha:blob};
+ }catch(error){return {...pending,code:['PRIVATE_RESEARCH_DESTINATION_UNVERIFIED','PRIVATE_RESEARCH_RESULT_CONFLICT','RESEARCH_RESULT_ARCHIVE_MISMATCH'].includes(error?.code)?error.code:pending.code};}
+}
 function researchDirectScope(dataRoot,relative){
  const root=fs.realpathSync.native(dataRoot);let target=root;
  for(const part of relative.split('/')){target=path.join(target,part);const st=fs.lstatSync(target);
