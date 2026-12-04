@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
-import {identityCollectionSchema,identitySourceSha,validateIdentityCollectionRequest,identityCollectionContext,fixedIdentityTransport,runFixedIdentityCollection,stageFixedIdentitySource,pollFixedIdentityCollection,authenticateIdentityCollectionIssue,executeClaimedIdentityWorker} from '../tools/independent-company-identity-effect.mjs';
+import {identityCollectionSchema,identitySourceSha,validateIdentityCollectionRequest,identityCollectionContext,fixedIdentityTransport,runFixedIdentityCollection,stageFixedIdentitySource,pollFixedIdentityCollection,authenticateIdentityCollectionIssue,executeClaimedIdentityWorker} from '../tools/independent-cas-operation-handlers.mjs';
 const req={schema:identityCollectionSchema,requestId:'18830000-5726-4aa1-8b01-202612040001',sourceSha:identitySourceSha};
 const urls=['https://www.nasdaqtrader.com/dynamic/SymDir/nasdaqlisted.txt','https://www.nasdaqtrader.com/dynamic/SymDir/otherlisted.txt','https://www.sec.gov/files/company_tickers_exchange.json'];
 function fixture(){
