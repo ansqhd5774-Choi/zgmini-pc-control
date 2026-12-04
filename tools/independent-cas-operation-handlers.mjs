@@ -125,6 +125,7 @@ export async function stageIndependentResearchSource(r,root,readJson){
 // Only a successful, immutable, hash-bound artifact from the trusted receipt
 // root is admitted. The child receives read access to that one file, not the root.
 export function resolveRetainedResearchInput(receipts,ref){
+ validateRetainedRef({$researchResult:ref});
  const root=fs.realpathSync.native(receipts);
  const checkedFile=(name,max)=>{
   const file=path.join(root,name),st=fs.lstatSync(file);
