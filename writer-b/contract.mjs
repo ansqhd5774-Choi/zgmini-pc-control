@@ -297,6 +297,47 @@ export function assertCompletedOpenWriterA({request,ledger,effect}={}){
   report.protectedBeforeSha256===report.protectedAfterSha256&&report.reused!==true,
   'WRITER_B_PREPARATION_A_COMPLETION_UNVERIFIED_STOP');
 }
+// Narrow, process-local proof for commit-identity drift without any tree
+// changes. No Issue field can request or supply this proof. The trusted
+// Windows adapter reads immutable Git trees and the actual config bytes.
+// An unknown or changed tree/config falls back to the original STOP.
+const equivalentBaseObservations=new WeakMap();
+export function attestEquivalentWriterBBase(result,observed,{currentConfigBytes,readTree}={}){
+ if(!object(result)||!object(observed))return false;
+ equivalentBaseObservations.delete(observed);
+ if(result.coreTaskSourceLinked!==true||result.sourceIdentityConsistent!==true||
+  !SHA40.test(result.sourceHead??'')||result.sourceHead!==result.approvedConfigSource||
+  !SHA40.test(observed.head??'')||observed.head!==observed.configSource||
+  observed.head===result.sourceHead||result.r6Config?.status!=='PASS'||
+  !SHA64.test(result.r6Config.configSha256??'')||
+  !Buffer.isBuffer(currentConfigBytes)||sha256(currentConfigBytes)!==observed.originalConfigSha256||
+  typeof readTree!=='function')return false;
+ try{
+  const text=currentConfigBytes.toString('utf8');
+  // Reject ambiguous encoding, duplicated source fields and semantic drift.
+  if(!Buffer.from(text,'utf8').equals(currentConfigBytes))return false;
+  const matches=[...text.matchAll(/"source"\s*:\s*"([a-f0-9]{40})"/gi)];
+  if(matches.length!==1||matches[0][1]!==observed.head)return false;
+  const match=matches[0];
+  const original=Buffer.from(text.slice(0,match.index)+
+   match[0].replace(observed.head,result.sourceHead)+text.slice(match.index+match[0].length));
+  if(sha256(original)!==result.r6Config.configSha256||
+   JSON.stringify({...JSON.parse(original.toString('utf8')),source:observed.head})!==JSON.stringify(JSON.parse(text)))return false;
+  const oldTree=readTree(result.sourceHead),currentTree=readTree(observed.head);
+  if(!SHA40.test(oldTree??'')||oldTree!==currentTree)return false;
+  equivalentBaseObservations.set(observed,Object.freeze({result,oldHead:result.sourceHead,
+   oldConfig:result.r6Config.configSha256,head:observed.head,config:observed.originalConfigSha256,
+   root:observed.sourceRoot}));
+  return true;
+ }catch{return false;}
+}
+function hasEquivalentWriterBBase(result,observed){
+ const p=equivalentBaseObservations.get(observed);
+ return p?.result===result&&p.oldHead===result.sourceHead&&
+  p.oldConfig===result.r6Config?.configSha256&&p.head===observed.head&&
+  observed.configSource===p.head&&p.config===observed.originalConfigSha256&&p.root===observed.sourceRoot&&
+  result.coreTaskSourceLinked===true&&result.sourceIdentityConsistent===true;
+}
 function requirePreparationBase(ok,check){
  if(!ok)throw Object.assign(new Error('WRITER_B_PREIMAGE_BASE_STOP'),{
   code:'WRITER_B_PREIMAGE_BASE_STOP',guardCheck:check});
@@ -309,11 +350,14 @@ export function assertWriterBPreimageBase(result,observed){
  requirePreparationBase(observed.sourceRoot===result.sourceRootAbsolute,'BASE_OBSERVED_ROOT');
  requirePreparationBase(SHA40.test(result.sourceHead??''),'BASE_HEAD_FORMAT');
  requirePreparationBase(result.sourceHead===result.approvedConfigSource,'BASE_ORIGINAL_SOURCE_PAIR');
- requirePreparationBase(result.sourceHead===observed.head,'BASE_HEAD_DRIFT');
- requirePreparationBase(result.approvedConfigSource===observed.configSource,'BASE_CONFIG_SOURCE_DRIFT');
+ // Only an exact same-tree/source-only proof can reconcile the three
+ // identities. All original scope, target bytes and final CAS remain.
+ const equivalent=result.sourceHead!==observed.head&&hasEquivalentWriterBBase(result,observed);
+ requirePreparationBase(result.sourceHead===observed.head||equivalent,'BASE_HEAD_DRIFT');
+ requirePreparationBase(result.approvedConfigSource===observed.configSource||equivalent,'BASE_CONFIG_SOURCE_DRIFT');
  requirePreparationBase(result.r6Config?.status==='PASS','BASE_CONFIG_STATUS');
  requirePreparationBase(SHA64.test(result.r6Config.configSha256??''),'BASE_CONFIG_HASH_FORMAT');
- requirePreparationBase(result.r6Config.configSha256===observed.originalConfigSha256,'BASE_CONFIG_HASH_DRIFT');
+ requirePreparationBase(result.r6Config.configSha256===observed.originalConfigSha256||equivalent,'BASE_CONFIG_HASH_DRIFT');
 }
 
 export function bindWriterBPreimage({request,ledger,effect,observed}={}){

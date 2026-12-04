@@ -10,7 +10,7 @@ import {spawnSync} from 'node:child_process';
 import {isolatedGitEnvironment} from './git-environment.mjs';
 import {fileURLToPath} from 'node:url';
 import {setTimeout as delay} from 'node:timers/promises';
-import {sha256,approvedCoreDrainWindowMs,bindWriterBPreimage,assertWriterBPreimageBase,validateWriterBPreimageReceipt,validateWriterBPreparedEffect,validateWriterBPreparationEffect,APPROVAL_SCHEMA,SCOPE,SOURCE_REPO} from './contract.mjs';
+import {sha256,approvedCoreDrainWindowMs,bindWriterBPreimage,assertWriterBPreimageBase,attestEquivalentWriterBBase,validateWriterBPreimageReceipt,validateWriterBPreparedEffect,validateWriterBPreparationEffect,APPROVAL_SCHEMA,SCOPE,SOURCE_REPO} from './contract.mjs';
 import {materializeApprovedWriterFile,materializePreparedWriterFile} from './insert-only-patch.mjs';
 import {verifyWriterBImportAvailability,prepareWriterBImportReferences} from './import-availability.mjs';
 import {approvalPathFromIssue,verifyReadOnlyPreflight} from './preflight.mjs';
@@ -302,6 +302,12 @@ function readScopedWriterBBase({request,ledger,effect,scope,issueNumber},checkTa
  if(checkTargets)statusSnapshot(source,shape);
  const observed={sourceRoot:source,head:git(source,'rev-parse','HEAD'),
   configSource:config.json.source,originalConfigSha256:sha256(config.raw),targetPathsClean:checkTargets};
+ // No new Git calls on the ordinary matching base. A mismatch can reuse
+ // the old A only when every tracked byte/mode is identical and reversing
+ // the source pointer reproduces the exact old config digest.
+ if(result.sourceHead!==observed.head)
+  attestEquivalentWriterBBase(result,observed,{currentConfigBytes:config.raw,
+   readTree:head=>git(source,'rev-parse','--verify',head+'^{tree}')});
  assertWriterBPreimageBase(result,observed);
  return {result,previous,source,configPath,coreTask,observed};
 }

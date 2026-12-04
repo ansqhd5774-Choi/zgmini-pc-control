@@ -4,7 +4,7 @@ import {sha256,authorizeWriterBIssue,validateWriterBManifest,
   isScopedWriterPath,REQUEST_SCHEMA,APPROVAL_SCHEMA,OPERATION,SCOPE,
   CONTROL_REPO,SOURCE_REPO,ISSUE_TITLE,ISSUE_LABEL,
   approvedCoreDrainWindowMs,EXTENDED_DRAIN_LABEL,DRAIN_1200_LABEL,
-  bindWriterBPreimage,assertWriterBPreimageBase,validateWriterBPreimageReceipt,assertCompletedOpenWriterA,validateWriterBPreparedEffect,validateWriterBPreparationEffect,assertAuthenticatedWriterBIssue,
+  bindWriterBPreimage,assertWriterBPreimageBase,attestEquivalentWriterBBase,validateWriterBPreimageReceipt,assertCompletedOpenWriterA,validateWriterBPreparedEffect,validateWriterBPreparationEffect,assertAuthenticatedWriterBIssue,
   readIndependentWriterRequest,authorizeIndependentScopedWriter,INDEPENDENT_WRITER_REQUEST_SCHEMA} from './contract.mjs';
 
 const H=value=>sha256(Buffer.from(value));
@@ -443,4 +443,28 @@ test('#5871 open A requires exact original terminal protected receipt',()=>{
  for(const edit of [y=>delete y.ledger.report.finishedAt,y=>y.ledger.report.status='STATE_UNKNOWN',y=>y.ledger.report.firstFail='FAILED',y=>y.ledger.report.exitCode=1,y=>y.ledger.report.protectedAfterSha256=H('changed'),y=>y.ledger.report.reused=true,y=>delete y.ledger.report.result,y=>y.ledger.payloadSha=H('other')]){
   const y=structuredClone(x);edit(y);assert.throws(()=>assertCompletedOpenWriterA(y),/^Error: WRITER_B_PREIMAGE_RECEIPT_STOP|^Error: WRITER_B_PREPARATION_A_COMPLETION_UNVERIFIED_STOP/);
  }
+});
+
+test('#5871 equivalent tree and exact reversible config source permit a fresh base, never a changed file',()=>{
+ const x=scopedPreparation(),{result}=validateWriterBPreimageReceipt(x);
+ const oldConfig=Buffer.from(JSON.stringify({source:A,feature:true}));
+ const currentConfigBytes=Buffer.from(JSON.stringify({source:B,feature:true}));
+ result.coreTaskSourceLinked=true;result.sourceIdentityConsistent=true;
+ result.r6Config.configSha256=sha256(oldConfig);
+ Object.assign(x.observed,{head:B,configSource:B,originalConfigSha256:sha256(currentConfigBytes)});
+ const opts={currentConfigBytes,readTree:()=> 'd'.repeat(40)};
+ assert.throws(()=>bindWriterBPreimage(x),{guardCheck:'BASE_HEAD_DRIFT'});
+ assert.equal(attestEquivalentWriterBBase(result,x.observed,opts),true);
+ const bound=bindWriterBPreimage(x);assert.equal(bound.baseHead,B);assert.equal(bound.baseConfigSourceSha,B);
+ assert.throws(()=>bindWriterBPreimage({...x,observed:{...x.observed}}),{guardCheck:'BASE_HEAD_DRIFT'});
+ const original=x.observed.beforeSha256[x.effect.files[0].path];
+ x.observed.beforeSha256[x.effect.files[0].path]=H('changed target');
+ assert.throws(()=>bindWriterBPreimage(x),{code:'WRITER_B_PREIMAGE_FILE_DRIFT_STOP'});
+ x.observed.beforeSha256[x.effect.files[0].path]=original;
+ assert.equal(attestEquivalentWriterBBase(result,x.observed,{...opts,readTree:h=>h}),false);
+ assert.throws(()=>bindWriterBPreimage(x),{guardCheck:'BASE_HEAD_DRIFT'});
+ const changed=Buffer.from(JSON.stringify({source:B,feature:false}));
+ x.observed.originalConfigSha256=sha256(changed);
+ assert.equal(attestEquivalentWriterBBase(result,x.observed,{...opts,currentConfigBytes:changed}),false);
+ assert.throws(()=>bindWriterBPreimage(x),{guardCheck:'BASE_HEAD_DRIFT'});
 });
