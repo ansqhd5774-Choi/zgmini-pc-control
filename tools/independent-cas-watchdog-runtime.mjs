@@ -8,7 +8,7 @@ import {verifyIndependentCasBundle,independentCasFiles} from './independent-cas-
 import {inspectInstalledBytes} from './independent-cas-installed-bytes.mjs';
 import {planIndependentRecovery} from './independent-cas-contract.mjs';
 import {recordIndependentIncident} from './independent-cas-receipt-store.mjs';
-import {pollIndependentResearch,independentResearchResultCodes,deliverRetainedResearchResult,privateResearchRepository} from './independent-cas-operation-handlers.mjs';
+import {pollIndependentResearch,independentResearchResultCodes,deliverRetainedResearchResult,privateResearchRepository,observeFixedIdentityCollection,projectFixedIdentityReceipt} from './independent-cas-operation-handlers.mjs';
 import {readFixedReadonlyBytes} from './independent-writer/fixed-readonly-bytes.mjs';
 
 const REPO='ansqhd5774-Choi/zgmini-pc-control',REPO_ID=1442936296;
@@ -615,6 +615,25 @@ export async function pollIndependentController({installed,run=execFileSync,plat
    if(issue?.state!=='open'||issue.pull_request||issue.number!==summary.number
     ||issue.user?.id!==OWNER_ID||issue.user.login!==OWNER
     ||!issue.labels?.some(x=>x.name==='pc-independent'))continue;
+   // Fixed B acquisition uses its own durable claim and bounded result. It
+   // does not enter generic research or the Writer installation Receiver.
+   if(issue.title==='pc-company-identity-collection'){
+    if(pendingMaintenance||transitionActive()||fs.existsSync(path.join(home,'GUARDIAN_STOP.txt')))continue;
+    try{
+     const result=await observeFixedIdentityCollection(issue,{receipts,env,
+      readJson:async endpoint=>ghJson(['repos/ansqhd5774-Choi/zgmini/'+endpoint],(bin,args,options)=>run(bin,args,{...options,maxBuffer:8*1024*1024}))});
+     const projection=result.result?projectFixedIdentityReceipt(result.result):null;
+     const report={status:result.status,code:result.code,issueNumber:issue.number,executionRoute:'INDEPENDENT_WATCHDOG',
+      ...(projection?{identitySummary:projection,resultSha256:result.resultSha256}:{})};
+     const body='<!-- zgmini-fixed-identity-collection:'+issue.number+' -->\n'+
+      'Independent Controller B — '+report.status+'\n\nIDENTITY_COLLECTION_RESULT: '+JSON.stringify(report);
+     const existing=ghJson(['repos/'+REPO+'/issues/'+issue.number+'/comments?per_page=100'],run);
+     if(Array.isArray(existing)&&!existing.some(x=>x.user?.id===OWNER_ID&&x.body===body))
+      ghJson(['--method','POST','repos/'+REPO+'/issues/'+issue.number+'/comments','-f','body='+body],run);
+     isolatedIssues.push({status:report.status,code:report.code,issueNumber:issue.number});
+    }catch{isolate('UNKNOWN','IDENTITY_COLLECTION_OBSERVATION_UNVERIFIED',issue.number);}
+    continue;
+   }
    const grade=independentExecutionRoute(issue);
    if(!grade)continue;
    // A known pending B Receiver observation must not monopolize independent
