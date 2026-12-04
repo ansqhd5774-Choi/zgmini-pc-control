@@ -1,0 +1,45 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createModel} from './model.mjs';
+function runModelTests(createModel){
+  let n=0;const eq=(a,b)=>{if(JSON.stringify(a)!==JSON.stringify(b))throw Error('ASSERT '+JSON.stringify([a,b]));n++};
+  const stop=(f,code)=>{let s;try{f()}catch(e){s=e.message}eq(s,code)};
+  const release=(id,h,compatibility='v1')=>({id,source:h.repeat(40),closure:h.repeat(64),config:'f'.repeat(64),compatibility});
+  const v1=release('v1','a'),v2=release('v2','b'),v3=release('v3','c','v2');
+  const contracts={collect:{compatibility:'v1',resources:[{key:'provider:quota',mode:'write'},{key:'sqlite:raw',mode:'write'}]},calculate:{compatibility:'v1',resources:[{key:'sqlite:raw',mode:'read'},{key:'sqlite:result',mode:'write'}]},research:{compatibility:'v1',resources:[{key:'snapshot:sealed',mode:'read'}]},publish:{compatibility:'v1',resources:[{key:'sqlite:result',mode:'read'},{key:'d1:published',mode:'write'}]}};
+  const m=createModel({maxWorkers:3,initial:Object.fromEntries(Object.keys(contracts).map(k=>[k,v1])),contracts});
+  const p=(lane)=>m.snapshot().active[lane];
+  const j=(jobId,lane,expected=p(lane))=>m.start({jobId,lane,expected});
+  const c=j('c1','collect');eq(c.release.id,'v1');
+  m.prepare(v2);eq(m.select('collect',p('collect'),'v2'),{id:'v2',epoch:1});
+  eq(m.snapshot().running[0].release.id,'v1');
+  stop(()=>j('c2','collect'),'RESOURCE_BUSY');
+  stop(()=>j('b1','calculate'),'RESOURCE_BUSY');
+  eq(j('r1','research').release.id,'v1');
+  eq(j('p1','publish').release.id,'v1');
+  stop(()=>j('b2','calculate'),'CAPACITY');
+  m.finish('p1','committed');m.finish('c1','committed');
+  stop(()=>j('c1','collect'),'DUPLICATE_OR_UNKNOWN');
+  stop(()=>j('stale','collect',{id:'v1',epoch:0}),'START_CAS');
+  eq(j('c2','collect').release.id,'v2');
+  stop(()=>m.remove('v1'),'RELEASE_IN_USE');
+  stop(()=>m.select('collect',{id:'v1',epoch:0},'v1'),'POINTER_CAS');
+  m.prepare(v3);stop(()=>m.select('collect',p('collect'),'v3'),'MAINTENANCE_REQUIRED');
+  stop(()=>m.prepare({...v2,config:'e'.repeat(64)}),'IMMUTABLE_RELEASE');
+  m.select('collect',p('collect'),'v1');
+  eq(m.snapshot().running.find(x=>x.jobId==='c2').release.id,'v2');
+  m.finish('c2','unknown');
+  stop(()=>m.remove('v2'),'RELEASE_IN_USE');
+  stop(()=>j('c3','collect'),'RESOURCE_BUSY');
+  stop(()=>j('c2','collect'),'DUPLICATE_OR_UNKNOWN');
+  m.finish('r1','no-effect');
+  eq(j('p2','publish').lane,'publish');
+  stop(()=>j('b3','calculate'),'RESOURCE_BUSY');
+  m.finish('p2','committed');
+  eq(m.snapshot().unknown.length,1);
+  // Explicit version ABA check: same id, changed epoch.
+  stop(()=>m.select('collect',{id:'v1',epoch:0},'v2'),'POINTER_CAS');
+  m.remove('v3');eq(m.snapshot().releases.includes('v3'),false);
+  return n;
+}
+test('multi-core reference state transitions',()=>assert.equal(runModelTests(createModel),24));
