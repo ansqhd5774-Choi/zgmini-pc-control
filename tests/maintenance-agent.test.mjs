@@ -2313,6 +2313,16 @@ test('Public common replay uses exact A title, verifies readback and never repos
   if(mode==='bad-source')body.sourceRepository='other/repo';
   if(mode==='bad-sha')body.sourceSha='wrong';
   if(mode==='bad-extra')body.pit04Offset=1;
+  if(mode.startsWith('scoped-')){
+   body.operation='writer-install-preimage-readonly';
+   body.preimageManifestPath='approvals/writer-preimage/w01-inventory-reference-20261204.json';
+   body.preimageManifestSha256='a'.repeat(64);
+   if(mode==='scoped-bad-path')body.preimageManifestPath='../other.json';
+   if(mode==='scoped-bad-digest')body.preimageManifestSha256='wrong';
+   if(mode==='scoped-missing-field')delete body.preimageManifestSha256;
+   if(mode==='scoped-extra')body.unapproved=true;
+   if(mode==='scoped-other-operation')body.operation='core-status';
+  }
   if(mode==='bad-id')body.requestId='abcdefghijk';
   candidate.body=mode==='noncompact'?JSON.stringify(body,null,2):JSON.stringify(body);
   const row={...candidate,number:78,created_at:new Date(now).toISOString()};
@@ -2345,7 +2355,8 @@ test('Public common replay uses exact A title, verifies readback and never repos
   return {args:{backlogFile,requestId,approvedRoot:dir,callGithub,
    readPublicPolicy:()=>({schema:'ZGMINI_PC_OPERATIONS_V1',controlRepository:repo.full_name,
     sourceRepository:'ansqhd5774-Choi/zgmini',mutationsEnabled:mode==='bad-policy',
-    maxAutomaticRetries:0,operations:{'core-status':{grade:mode==='grade-b'?'B':'A'}}}),
+    maxAutomaticRetries:0,operations:{'core-status':{grade:mode==='grade-b'?'B':'A'},
+    'writer-install-preimage-readonly':{grade:mode==='scoped-grade-b'?'B':'A'}}}),
    clock:()=>now},posts:()=>posts,ledger:()=>JSON.parse(fs.readFileSync(backlogFile,'utf8')).replays['77']};
  };
  const success=runFixture('success');reconcileMaintenanceBacklog(success.args);
@@ -2373,6 +2384,16 @@ test('Public common replay uses exact A title, verifies readback and never repos
   const f=runFixture(mode);assert.throws(()=>reconcileMaintenanceBacklog(f.args),new RegExp(error));
   assert.equal(f.posts(),0);assert.equal(f.ledger(),undefined);
  }
+ const scoped=runFixture('scoped-valid');reconcileMaintenanceBacklog(scoped.args);
+ assert.equal(scoped.posts(),1);assert.equal(scoped.ledger().status,'DONE');
+ reconcileMaintenanceBacklog(scoped.args);assert.equal(scoped.posts(),1);
+ for(const mode of ['scoped-bad-path','scoped-bad-digest','scoped-missing-field','scoped-extra','scoped-other-operation']){
+  const f=runFixture(mode);reconcileMaintenanceBacklog(f.args);
+  assert.equal(f.posts(),0);assert.equal(f.ledger().status,'REJECTED_INVALID_ORIGINAL');
+ }
+ const denied=runFixture('scoped-grade-b');
+ assert.throws(()=>reconcileMaintenanceBacklog(denied.args),/BACKLOG_PUBLIC_GRADE_A_UNVERIFIED/);
+ assert.equal(denied.posts(),0);assert.equal(denied.ledger(),undefined);
  const extra=runFixture('bad-extra');reconcileMaintenanceBacklog(extra.args);
  assert.equal(extra.posts(),0);assert.equal(extra.ledger().status,'REJECTED_INVALID_ORIGINAL');
  const late=runFixture('late-result');reconcileMaintenanceBacklog(late.args);
