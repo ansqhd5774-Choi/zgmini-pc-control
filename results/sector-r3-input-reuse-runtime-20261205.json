@@ -1,0 +1,44 @@
+{
+  "schema": "ZGMINI_SECTOR_R3_INPUT_REUSE_EVIDENCE_V1",
+  "dateKst": "2026-12-05",
+  "sourcePullRequest": "https://github.com/ansqhd5774-Choi/zgmini/pull/1976",
+  "sourceSha": "24d8e7f004de815fb7890b016ac0786399359d57",
+  "installIssue": 5904,
+  "requestId": "647417fc-6b39-4fda-b07a-2158447fdfc4",
+  "status": "WRITER_B_INSTALLED_VERIFIED",
+  "runtimeSourceSha": "122056a95f4c2e4de80c929f01f13bf7a21419e4",
+  "fileCount": 3,
+  "measurements": [
+    {
+      "mode": "explicit-E",
+      "exit": 0,
+      "status": "UNCHANGED",
+      "calculation": "CALCULATED_CHANGED_INPUT",
+      "observationDate": "2026-12-03",
+      "sectors": 11,
+      "historyPoints": 252,
+      "providerCalls": 0,
+      "dbWrites": 0,
+      "d1Writes": 0,
+      "seconds": 9.9805286,
+      "peakMB": 719.76953125
+    },
+    {
+      "mode": "scheduled-default",
+      "exit": 0,
+      "status": "UNCHANGED",
+      "calculation": "REUSED_UNCHANGED_INPUT",
+      "observationDate": "2026-12-03",
+      "sectors": 11,
+      "historyPoints": 252,
+      "providerCalls": 0,
+      "dbWrites": 0,
+      "d1Writes": 0,
+      "seconds": 0.5728959,
+      "peakMB": 82.5859375
+    }
+  ],
+  "coreTaskRestored": true,
+  "methodologyChanged": false,
+  "weightsChanged": false
+}
