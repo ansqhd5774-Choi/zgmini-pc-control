@@ -68,11 +68,13 @@ export async function runFixedIdentityCollection(request,{context,loadPinnedAcqu
  need(typeof acquire==='function','IDENTITY_COLLECTION_SOURCE_UNVERIFIED');
  const run=path.join(ctx.workspace,'company-identity-'+r.requestId);
  // Intake owns the exclusive claim and per-source prior attempt receipts.
- const result=await acquire({...ctx,runId:r.requestId,execute:true,fetchImpl:fixedIdentityTransport(fetchImpl)});
+ let providerCalls=0;
+ const transport=fixedIdentityTransport((url,init)=>{providerCalls++;return fetchImpl(url,init)});
+ const result=await acquire({...ctx,runId:r.requestId,execute:true,fetchImpl:transport});
  const receipts=[];
  for(const key of Object.keys(urls)){
   const status=result?.outcomes?.[key]?.status;
   if(status==='ACQUIRED_VERIFIED'||status==='REUSED_VERIFIED')receipts.push(readReceipt(run,key));
  }
- return {schema:'ZGMINI_COMPANY_IDENTITY_COLLECTION_RESULT_V1',status:receipts.length===3&&result?.status==='IDENTITY_SNAPSHOT_VERIFIED'?'PASS':'PARTIAL',requestId:r.requestId,sourceSha:r.sourceSha,receipts,providerCalls:Number.isSafeInteger(result?.providerCalls)?result.providerCalls:null,operationalDbWrites:0,d1Writes:0,publicationAllowed:false};
+ return {schema:'ZGMINI_COMPANY_IDENTITY_COLLECTION_RESULT_V1',status:receipts.length===3&&result?.status==='IDENTITY_SNAPSHOT_VERIFIED'?'PASS':'PARTIAL',requestId:r.requestId,sourceSha:r.sourceSha,receipts,providerCalls,collectorTransportAttempts:Number.isSafeInteger(result?.providerCalls)?result.providerCalls:null,operationalDbWrites:0,d1Writes:0,publicationAllowed:false};
 }
