@@ -1,0 +1,19 @@
+{
+  "schema": "ZGMINI_WRITER_B_INSERT_PREVIEW_SPEC_V1",
+  "sourceRoot": "E:\\ZGmini\\projects\\zgmini-earnings-history-pc-release",
+  "baseHead": "ff606ad286255b48dca812c22808d7db52f15614",
+  "filePath": "scripts/pc-writer/provider-endpoint-fingerprint.mjs",
+  "beforeSha256": "42502b91ca4876f4729f998ebe5a61605e829e2f90780084dc44cc9da99d784b",
+  "insertions": [
+    {
+      "anchor": "export const PROVIDER_ENDPOINT_LOG='provider-endpoint-events.jsonl';",
+      "position": "before",
+      "text": "// Observe only the real fetch, inside quota/retirement guards. Unknown local\n// exceptions/cancellation are not promoted to network failures.\nconst TRANSPORT_CODES=new Set(['ENOTFOUND','EAI_AGAIN','ECONNRESET','ECONNREFUSED','ECONNABORTED','ETIMEDOUT','EHOSTUNREACH','ENETUNREACH','EPIPE','UND_ERR_CONNECT_TIMEOUT','UND_ERR_HEADERS_TIMEOUT','UND_ERR_BODY_TIMEOUT','UND_ERR_SOCKET','CERT_HAS_EXPIRED','CERT_NOT_YET_VALID','DEPTH_ZERO_SELF_SIGNED_CERT','SELF_SIGNED_CERT_IN_CHAIN','UNABLE_TO_VERIFY_LEAF_SIGNATURE','UNABLE_TO_GET_ISSUER_CERT','UNABLE_TO_GET_ISSUER_CERT_LOCALLY','ERR_TLS_CERT_ALTNAME_INVALID']);\nconst transportStatus=error=>{\n const c=error?.cause?.code??error?.code;\n return error?.name==='TimeoutError'?'TIMEOUT':TRANSPORT_CODES.has(c)?'NETWORK_ERROR':'UNKNOWN';\n};\nexport function observeCommunicationFetch(originalFetch,{now=Date.now}={}){\n const paths=Object.create(null);\n const fetch=async(input,init)=>{\n  const route=providerEndpointFingerprint(input,init);\n  const record=status=>{\n   try{\n    if(!route)return;\n    const routes=paths[route.host]??(Object.keys(paths).length<128?(paths[route.host]=Object.create(null)):null);\n    if(!routes)return;\n    const row=routes[route.id]??(Object.keys(routes).length<PROVIDER_ENDPOINTS_PER_HOST_MAX?\n     (routes[route.id]={requests:0,statuses:{},observedAt:0}):null);\n    if(!row)return;\n    const at=now();\n    if(!Number.isSafeInteger(at)||at<1)return;\n    row.observedAt=Math.max(row.observedAt,at);\n    row.requests++;row.statuses[status]=(row.statuses[status]??0)+1;\n   }catch{/* observation must not alter a request */}\n  };\n  try{\n   const response=await originalFetch(input,init);\n   record(/^[1-5][0-9]{2}$/.test(String(response?.status))?String(response.status):'UNKNOWN');\n   return response;\n  }catch(error){record(transportStatus(error));throw error;}\n };\n return {fetch,paths};\n}\nexport function safeCommunicationPaths(value){\n const out={};\n for(const [host,routes] of Object.entries(value??{}).slice(0,128)){\n  if(!HOST.test(host)||!routes||typeof routes!=='object'||Array.isArray(routes))continue;\n  const safe={};\n  for(const [id,row] of Object.entries(routes).slice(0,PROVIDER_ENDPOINTS_PER_HOST_MAX)){\n   if(!/^[a-f0-9]{32}$/.test(id)||!Number.isSafeInteger(row?.requests)||row.requests<1||\n      !Number.isSafeInteger(row.observedAt)||row.observedAt<1||!row.statuses||\n      typeof row.statuses!=='object'||Array.isArray(row.statuses))continue;\n   const entries=Object.entries(row.statuses);\n   if(entries.some(([k,n])=>!(/^[1-5][0-9]{2}$/.test(k)||['NETWORK_ERROR','TIMEOUT','UNKNOWN'].includes(k))||!Number.isSafeInteger(n)||n<0)||\n      entries.reduce((n,[,v])=>n+v,0)!==row.requests)continue;\n   safe[id]={requests:row.requests,statuses:Object.fromEntries(entries),observedAt:row.observedAt};\n  }\n  if(Object.keys(safe).length)out[host]=safe;\n }\n return out;\n}\n\n"
+    },
+    {
+      "anchor": " fileSystem.appendFileSync(path.join(base,PROVIDER_ENDPOINT_LOG),JSON.stringify(record)+'\\n');",
+      "position": "before",
+      "text": " const communicationPaths=safeCommunicationPaths(report.communicationPaths);\n if(Object.keys(communicationPaths).length)record.communicationPaths=communicationPaths;\n"
+    }
+  ]
+}
