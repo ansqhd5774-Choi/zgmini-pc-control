@@ -116,3 +116,54 @@ for(const builtin of ['node:net','node:child_process'])test('CommonJS access doe
  const f=fixture(t,"import {createRequire} from 'node:module';export function calculate(){createRequire(import.meta.url)('"+builtin+"');return {points:[{score:1},{score:2},{score:3}]};}");
  assert.equal((await complete(f)).status,'FAIL');
 });
+
+function retainedRequest(f,prior,overrides={}){
+ const ref={issueNumber:10,requestId:f.r.requestId,sourceSha:f.r.sourceSha,resultSha256:prior.researchSummary.resultSha256};
+ return {...f.r,requestId:'pc-generic-review-0002',args:[{$researchResult:{...ref,...overrides}}],readPaths:[]};
+}
+test('reuse an exact retained private result in a second export with no raw data reads or repeat of the first',async t=>{
+ const f=fixture(t,"import fs from 'node:fs';export function calculate(base){if(typeof base==='string')return {points:JSON.parse(fs.readFileSync(base+'/rows/data.json')).map(score=>({score})),privateValue:'PRIVATE_SENTINEL'};if(base.privateValue!=='PRIVATE_SENTINEL')throw Error('BAD_INPUT');return {points:base.points.map(x=>({score:x.score+10})),privateValue:base.privateValue};}");
+ const prior=await complete(f);assert.equal(prior.status,'PASS');
+ const original=fs.readFileSync(path.join(f.receipts,'research-result-10.json'));
+ const request=retainedRequest(f,prior);
+ f.issue={number:11,body:JSON.stringify(request)};
+ // Remove the raw input: the second export must use only the retained result.
+ fs.rmSync(path.join(f.dataRoot,'sets/a/rows/data.json'));
+ const result=await complete(f);assert.equal(result.status,'PASS');
+ assert.doesNotMatch(JSON.stringify(result),/PRIVATE_SENTINEL/);
+ const value=JSON.parse(fs.readFileSync(path.join(f.receipts,'research-result-11.json'))).value;
+ assert.deepEqual(value.points,[{score:11},{score:12},{score:13}]);
+ assert.deepEqual(fs.readFileSync(path.join(f.receipts,'research-result-10.json')),original);
+ assert.equal((await pollIndependentResearch(f.issue,f.opts)).researchSummary.resultSha256,result.researchSummary.resultSha256);
+});
+test('retained reference mismatch, tampering, or invalid identity never launches a child',async t=>{
+ const f=fixture(t,'export function calculate(){return {points:[{score:1},{score:2},{score:3}]};}');
+ const prior=await complete(f);assert.equal(prior.status,'PASS');
+ let launches=0;f.opts.launch=()=>{launches++;};
+ for(const override of [{issueNumber:999},{sourceSha:'c'.repeat(40)},{resultSha256:'c'.repeat(64)}]){
+  const request=retainedRequest(f,prior,override);
+  const r=await pollIndependentResearch({number:11,body:JSON.stringify(request)},f.opts);
+  assert.equal(r.status,'BLOCKED');
+ }
+ const original=path.join(f.receipts,'research-result-10.json');
+ fs.appendFileSync(original,' ');
+ const r=await pollIndependentResearch({number:11,body:JSON.stringify(retainedRequest(f,prior))},f.opts);
+ assert.equal(r.code,'RESEARCH_RESULT_ARCHIVE_MISMATCH');
+ assert.equal(launches,0);
+});
+test('retained input does not grant access to unrelated receipts',async t=>{
+ const f=fixture(t,"import fs from 'node:fs';import path from 'node:path';export function calculate(arg){if(typeof arg==='string')return {points:[{score:1},{score:2},{score:3}]};const root=process.argv.at(-1);fs.readFileSync(path.join(root,'unrelated.json'));return {points:arg.points};}");
+ const prior=await complete(f);assert.equal(prior.status,'PASS');
+ fs.writeFileSync(path.join(f.receipts,'unrelated.json'),'PRIVATE_UNRELATED');
+ f.issue={number:11,body:JSON.stringify(retainedRequest(f,prior))};
+ const r=await complete(f);assert.equal(r.status,'FAIL');
+ assert.doesNotMatch(JSON.stringify(r),/PRIVATE_UNRELATED/);
+});
+test('retained references have strict identity shape and cannot express paths, self or duplicate inputs',t=>{
+ const f=fixture(t,'export function calculate(){}');
+ const good={issueNumber:10,requestId:'pc-prior-test-0000',sourceSha:'a'.repeat(40),resultSha256:'b'.repeat(64)};
+ for(const args of [[{$researchResult:{...good,path:'elsewhere'}}],[{$researchResult:{...good,issueNumber:'../1'}}],[{$researchResult:{...good,requestId:f.r.requestId}}],[{$researchResult:good},{$researchResult:good}],[{$researchResult:{...good,resultSha256:'bad'}}]]){
+  assert.throws(()=>validateIndependentResearchRequest({...f.r,args}));
+ }
+ assert.doesNotThrow(()=>validateIndependentResearchRequest({...f.r,args:[{$researchResult:good}]}));
+});
