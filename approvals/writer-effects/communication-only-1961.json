@@ -22,26 +22,26 @@
       "candidateSha256": "8e1dbfd9224afeba14703fb7bdc1e52b9b6efb7b999509b2349e5674e8af0e2a",
       "insertions": [
         {
-          "anchor": "export async function collectLocal(base,{lane='core',importOnly=false,job=null}={}){",
+          "anchor": "import path from 'node:path';",
           "position": "after",
-          "text": " let communication;\n try{\n"
+          "text": "import {observeCommunicationFetch as observeLocalCommunicationFetch,appendProviderEndpointEvent as appendLocalCommunicationEvent} from './provider-endpoint-fingerprint.mjs';\nimport {refreshCommunicationAlerts as refreshLocalCommunicationAlerts} from './local-data-alert.mjs';\n// Compatibility overlay: observe the raw fetch captured by the existing quota factory.\nconst collectLocalCommunicationOriginal=collectLocal;\nfunction flushLocalCommunicationObservation(base,communication,lane){\n try{if(Object.keys(communication.paths).length)appendLocalCommunicationEvent(base,{at:new Date().toISOString(),communicationPaths:communication.paths});}catch{console.warn('LOCAL_COMMUNICATION_RECEIPT_FAILED');}\n if(lane!=='cnn-minute')try{refreshLocalCommunicationAlerts(base);}catch{console.warn('LOCAL_DATA_ALERT_RECORD_FAILED');}\n}\ncollectLocal=async function(base,options){\n const rawFetch=globalThis.fetch;\n const communication=observeLocalCommunicationFetch(rawFetch);\n globalThis.fetch=communication.fetch;\n try{return await collectLocalCommunicationOriginal.call(this,base,options);}\n finally{\n  globalThis.fetch=rawFetch;\n  if(!options?.importOnly)flushLocalCommunicationObservation(base,communication,options?.lane??'core');\n }\n};\n"
         },
         {
-          "anchor": " const originalFetch=globalThis.fetch,providers={};",
-          "position": "after",
-          "text": " const {observeCommunicationFetch}=await import('./provider-endpoint-fingerprint.mjs');\n const {createQuotaFetch:communicationQuotaFactory}=await import('./quota-fetch.mjs');\n const {createCompatibleSecQuotaFetch:communicationCompatibleFactory}=await import('./sec-legacy-quota-bridge.mjs');\n communication=observeCommunicationFetch(originalFetch);\n const createQuotaFetch=options=>communicationQuotaFactory({...options,originalFetch:communication.fetch});\n const createCompatibleSecQuotaFetch=options=>communicationCompatibleFactory({...options,originalFetch:communication.fetch});\n"
-        },
-        {
-          "anchor": "if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){",
+          "anchor": "   const originalFetch=globalThis.fetch;",
           "position": "before",
-          "text": " finally{\n  if(!importOnly){\n   try{if(communication&&Object.keys(communication.paths).length)appendProviderEndpointEvent(base,{at:new Date().toISOString(),communicationPaths:communication.paths});}catch{console.warn('LOCAL_COMMUNICATION_RECEIPT_FAILED');}\n   if(lane!=='cnn-minute')try{const {refreshCommunicationAlerts}=await import('./local-data-alert.mjs');refreshCommunicationAlerts(base);}catch{console.warn('LOCAL_DATA_ALERT_RECORD_FAILED');}\n  }\n }\n}\n"
+          "text": "   const cnnRawFetch=globalThis.fetch;\n   const cnnCommunication=observeLocalCommunicationFetch(cnnRawFetch);\n   globalThis.fetch=cnnCommunication.fetch;\n"
+        },
+        {
+          "anchor": "    try{hooks?.deregister();}finally{core?.close();}",
+          "position": "before",
+          "text": "    globalThis.fetch=cnnRawFetch;\n    flushLocalCommunicationObservation(process.env.ZGMINI_PC_HOME??path.join(os.homedir(),'.zgmini','pc-writer'),cnnCommunication,'cnn-minute');\n"
         }
       ]
     },
     {
       "path": "scripts/pc-writer/provider-endpoint-fingerprint.mjs",
       "change": "M",
-      "afterSha256": null,
+      "afterSha256": "96f5a2107397b64cf9013453e577289287da78fb064242d44d20b3cd4f92f007",
       "candidateSha256": "3041f3cd2b62e16f7331f47cd582f7b860d97761a48b0a33e6acb5257172849b",
       "insertions": [
         {
