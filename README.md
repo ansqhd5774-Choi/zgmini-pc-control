@@ -1,5 +1,7 @@
 # ZGMINI PC Control
 
+**전체 PC 작업 모니터:** [PowerShell/CMD 모니터](docs/operations/pc-work-monitor.md)에서 전체 메모리, 실행 작업·하위 단계·최근 활동, Controller/Runner·예약 작업·최근 결과를 확인한다. 실제 처리량을 보고하는 작업만 진행률을 표시하며 GitHub 반복 호출과 작업 재실행은 없다.
+
 **새 저장자료 연구 함수 실행·상세 결과 회수:** [공통 독립 연구 실행](docs/operations/independent-research-execution.md)의 `pc-independent-research`를 사용한다. 함수별 Controller 등록·설치나 운영 PC 수동 전달을 반복하지 않는다. 상세 결과 전체는 비공개 `zgmini-private-results`로 자동 전달하며, 일반챗은 영수증의 `privateDelivery.repository/path`를 GitHub `fetch_file`로 읽는다. 항목별 반환 개발·기존 계산 재실행은 불필요하다.
 
 **Controller 작업의 공식 진입점:** [운영·갱신 재사용 절차](docs/operations/controller-operation-runbook.md) — Manifest 구성, 의존성, 최소 변경, 독립 운영 반영, 실제 실행, 기록의 재사용 기준과 완료 증거. 현행 대상은 [운영 PC 한 대](docs/operations/single-operating-pc.md), 실행은 [독립 A·B·C 계약](docs/operations/independent-controller-abc.md)을 따른다. 아래 날짜가 있는 설치·두 PC 설명은 당시 이력이며 현행 계약을 대신하지 않는다.
