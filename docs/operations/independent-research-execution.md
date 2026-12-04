@@ -45,3 +45,14 @@
 ## 재발 방지 검증
 
 새 함수·다른 인자에 대한 같은 실행기 재사용, 소스 변조·잘린 Tree 거부, 비공개 결과 보존, 운영 파일 쓰기·통신·자식 실행 차단, 결과 재사용과 전송 재개, 실행 불명 무재실행, 연구 중 다른 요청 진행을 기존 독립 CAS 회귀검사에 포함한다. 소스/fixture 검증과 운영 갱신·실자료 실행·자동 회수 증거는 별도로 기록한다.
+
+## 실제 운영 검증 — 2026-12-04
+
+- [공통 연구 #5701](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5701#issuecomment-7395359230): 일반챗 GitHub 연결 도구로 요청하여 독립 Watchdog에서 `compareStoredEtfMarketCandidates`를 단회 실행했다. 정확 연구 SHA `ea976ff401785aa0e9e98c5b0d5787fb54b058ee`, 세 시장 각 250×5 유한 점수, 합계 3,750점, CANDIDATE. 보호 결과의 0~100 범위와 summary/diagnostics/factorCorrelations/regimeEvaluation 존재를 확인했다. 공급자 호출·D1 쓰기·게시 0. 산식 최종 선정이나 서비스 반영은 하지 않았다.
+- [다른 순수 export #5703](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5703#issuecomment-7395943255): 같은 계약으로 `isMarketSession` 실행·자동 회수 PASS. 데이터 읽기 범위 없이도 실행되며 기존 3,750점 계산을 반복하지 않았다.
+- [기존 저장 인덱스 export #5705](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5705#issuecomment-7396145562): `paidDates` 실행·자동 회수 PASS. 명시한 2단계 폴더 경로를 불필요한 깊이 제한 없이 사용했고 보호 결과 754개 유효·정렬 날짜를 확인했다. 원본 날짜 배열은 공개하지 않았다.
+- 최종 실행기 source `150292f738576e8782765cd0a1679580c0c985e0`, 기존 19모듈 갱신 요청 `7a228ed9-9b4f-42c1-ace9-05ebed0dd3bf`: `PASS / INDEPENDENT_CAS_INSTALLED_AND_GUARDIAN_ATTESTED / HEALTHY_AFTER_RELEASE`.
+- 운영 갱신 전에 발견한 #5667 접수 복구는 [#5697](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5697#issuecomment-7395181388)에서 완료했다. 기존 Controller와 실패 원장을 유지하고, 이미 재개한 Workflow나 완료된 backlog를 반복하지 않고 잔여 잠금만 보존 회수했다. 최종 Controller·유지보수기 HEALTHY, 여섯 Runner 온라인, Workflow active, 설치 잠금 없음.
+- 원자적 결과 보관·부분 기록 대기·단회 실행·읽기 전용 SQLite/스키마 조회·파일 쓰기/통신/자식 실행 거부·연구 중 다른 요청 진행의 회귀를 수행했다. 구현·CI·운영 반영·실자료·순수 export 검증을 구분한 [메타데이터 증거](../../results/common-research-operating-20261204.json)를 참조한다.
+
+마지막 완료점은 운영 갱신과 위 세 요청의 자동 결과 회수다. 새 함수는 이 문서의 요청 JSON에서 정확한 SHA·export·args·readPaths를 정해 새 고유 요청으로 실행한다. 완료된 #5701·#5703·#5705를 재실행하거나 source/설치 사전점검을 반복하지 않는다. #1910은 실제 비교 단계까지 완료했으며 남은 스트레스·편향·표본 외 평가와 추천은 확보한 보호 결과를 재사용한다.
