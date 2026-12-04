@@ -60,7 +60,8 @@ export function safeWriterBIdleObservation(error){
  const keys=['windowMs','samples','readySamples','activeSamples',
   'otherSamples','maxReadyStreak'];
  if(keys.some(k=>!Number.isSafeInteger(x[k])))return null;
- if(x.windowMs<1||x.windowMs>360000||
+ if(x.windowMs<0||x.windowMs>360000||
+  (x.windowMs===0&&(error.code==='WRITER_B_CORE_REENABLE_NOT_QUIET_STOP'||x.samples!==1||x.readySamples!==0))||
   x.samples<1||x.samples>Math.ceil(x.windowMs/1500)+2||
   [x.readySamples,x.activeSamples,x.otherSamples].some(n=>n<0||n>x.samples)||
   x.readySamples+x.activeSamples+x.otherSamples!==x.samples||
@@ -165,7 +166,7 @@ const REQUIRED_IO=[
 
 // Failures after a possible Core state transition are never marked harmless
 // unless the exact original source/config/task state is proven restored.
-export async function performWriterBInstall(auth,io){
+export async function performWriterBInstall(auth,io,{captureTiming=false}={}){
  // No caller-supplied boolean can attest a registered B request. The future
  // Windows adapter must use the exact authorization object returned by
  // authorizeWriterBIssue after fetching the immutable approved manifest.
@@ -178,6 +179,12 @@ export async function performWriterBInstall(auth,io){
  let sourceMayHaveChanged=false,configMayHaveChanged=false,retain=false;
  let before=null,prepared=null,result=null;
  let preclaimReleaseUnverified=false;
+ // Timing never changes an authorization or recovery decision.
+ const began=performance.now();
+ let acquiredAt=null,lockMs=0,idleMs=0,lockComplete=true;
+ const idle=async fn=>{const t=performance.now();try{return await fn();}
+  finally{idleMs+=performance.now()-t;}};
+ const released=()=>{if(acquiredAt!==null)lockMs+=performance.now()-acquiredAt;acquiredAt=null;};
  try{
   if(typeof io.readCandidateBeforeLock==='function')
    verifyWriterBCandidate(manifest,await io.readCandidateBeforeLock(manifest));
@@ -196,16 +203,17 @@ export async function performWriterBInstall(auth,io){
     if(remaining<1)throw lastIdleRace??Object.assign(
      new Error('WRITER_B_CORE_WINDOW_UNVERIFIED_DEFERRED'),
      {code:'WRITER_B_CORE_WINDOW_UNVERIFIED_DEFERRED'});
-    await io.observeCoreIdleBeforeLock(remaining);
+    await idle(()=>io.observeCoreIdleBeforeLock(remaining));
    }
-   await io.acquireSharedWriterLock(auth.requestId);acquired=true;
+   try{await io.acquireSharedWriterLock(auth.requestId);}catch(error){lockComplete=false;throw error;}
+   acquired=true;acquiredAt=performance.now();
    // Every acquisition requires a fresh exact preimage and candidate check.
    // A previous observation is never authorization to reuse stale PC state.
    before=verifyWriterBPreimage(manifest,await io.readPcPreimage(manifest));
    verifyWriterBCandidate(manifest,await io.readCandidate(manifest));
    if(reservedWindow)break;
    if(!unlockedIdle){
-    await io.waitForCoreIdleWindow();
+    await idle(()=>io.waitForCoreIdleWindow());
     break;
    }
    try{await io.assertCoreIdleBeforeClaim();break;}
@@ -218,8 +226,8 @@ export async function performWriterBInstall(auth,io){
     // No claim, backup or PC effect has occurred. Release exactly once;
     // uncertain release is a recovery case, not permission to retry.
     acquired=false;
-    try{await io.releaseSharedWriterLock({requestId:auth.requestId,retain:false});}
-    catch(releaseError){preclaimReleaseUnverified=true;throw releaseError;}
+    try{await io.releaseSharedWriterLock({requestId:auth.requestId,retain:false});released();}
+    catch(releaseError){lockComplete=false;preclaimReleaseUnverified=true;throw releaseError;}
     before=null;
    }
   }
@@ -232,7 +240,7 @@ export async function performWriterBInstall(auth,io){
   // Preparing the isolated overlay can overlap a new, legitimate Core cycle.
   // Reuse the existing bounded natural-idle wait just before the final
   // pause check. The wait never disables Core or bypasses the last CAS.
-  if(!reservedWindow)await io.waitForCoreIdleWindow('POST_PREPARE');
+  if(!reservedWindow)await idle(()=>io.waitForCoreIdleWindow('POST_PREPARE'));
 
   // The last Core pre-pause CAS can race with a legitimate Scheduler start
   // even after the second bounded idle sample. Do not weaken that guard.
@@ -251,7 +259,7 @@ export async function performWriterBInstall(auth,io){
     // readback must succeed before marking the potential Task mutation false.
     await io.verifyOriginalState(before,manifest);
     taskMayHaveChanged=false;
-    await io.waitForCoreIdleWindow('POST_PREPARE');
+    await idle(()=>io.waitForCoreIdleWindow('POST_PREPARE'));
    }
   }
   await io.waitForCoreDrain(before);
@@ -323,14 +331,20 @@ export async function performWriterBInstall(auth,io){
   }
  }finally{
   if(acquired){
-   try{await io.releaseSharedWriterLock({requestId:auth.requestId,retain});}
+   try{await io.releaseSharedWriterLock({requestId:auth.requestId,retain});if(retain)lockComplete=false;else released();}
    catch(error){
+    lockComplete=false;
     // A missing release confirmation is never a verified successful install.
     result={status:'WRITER_B_RECOVERY_REQUIRED',
       code:publicErrorCode(error,'WRITER_B_LOCK_FINALIZE_STOP'),requestId:auth.requestId,
       recovery:'READ_ONLY_RECONCILE_LOCK_AND_SOURCE'};
    }
   }
+ }
+ if(captureTiming===true&&result){
+  const coordinatorMs=Math.ceil(performance.now()-began);
+  result.writerTiming={coordinatorMs,naturalIdleWaitMs:Math.min(coordinatorMs,Math.ceil(idleMs)),
+   confirmedLockIntervalMs:lockComplete?Math.min(coordinatorMs,Math.ceil(lockMs)):null};
  }
  return result;
 }

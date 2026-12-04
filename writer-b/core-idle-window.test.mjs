@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {awaitNaturalCoreIdle,MAX_CORE_IDLE_WAIT_MS,
+import {awaitNaturalCoreIdle,assertInstantCoreIdle,MAX_CORE_IDLE_WAIT_MS,
  MAX_POST_PREPARE_IDLE_WAIT_MS} from './core-idle-window.mjs';
 import {coreReadyForMaintenance,coreMaintenanceWindowBlockCode} from './windows-guards.mjs';
 
@@ -119,4 +119,28 @@ test('idle failure captures only last numeric task and lock observation',async()
   assert.doesNotMatch(JSON.stringify(err.idleObservation),/privateCommandLine|never-export/);
   return true;
  });
+});
+
+test('#5871 busy probes never add a full poll sleep past the deadline',async()=>{
+ let t=0;const sleeps=[];
+ await assert.rejects(awaitNaturalCoreIdle({
+  sample:async()=>{t+=100;return {probe:running,lock:true};},
+  wait:async ms=>{sleeps.push(ms);t+=ms;},clock:()=>t,
+  isReady:coreReadyForMaintenance,blockCode:coreMaintenanceWindowBlockCode
+ },{windowMs:2000}),{code:'WRITER_B_CORE_ACTIVE_WINDOW_DEFERRED'});
+ assert.deepEqual(sleeps,[1500,300]);assert.equal(t,2000);
+});
+
+test('#5871 immediate recheck retains actual bounded blocker without another probe',()=>{
+ assert.doesNotThrow(()=>assertInstantCoreIdle(ready,false,coreMaintenanceWindowBlockCode));
+ for(const [probe,lock,active] of [[{...running,privateValue:'secret'},true,true],[{...ready,state:2},false,false]]){
+  assert.throws(()=>assertInstantCoreIdle(probe,lock,coreMaintenanceWindowBlockCode),e=>{
+   assert.equal(e.code,active?'WRITER_B_CORE_ACTIVE_WINDOW_DEFERRED':'WRITER_B_CORE_WINDOW_UNVERIFIED_DEFERRED');
+   assert.deepEqual(e.idleObservation,{windowMs:0,samples:1,readySamples:0,activeSamples:active?1:0,
+    otherSamples:active?0:1,maxReadyStreak:0,lastBlocker:{enabled:probe.enabled,state:probe.state,
+    instances:probe.instances,relatedProcesses:probe.relatedProcesses,unknownProcessLines:probe.unknownProcessLines,
+    cycleLockPresent:lock}});
+   return true;
+  });
+ }
 });

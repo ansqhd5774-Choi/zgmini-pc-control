@@ -210,3 +210,19 @@ test('#5551 preparation reuses only approved AFTER parsing and probes current de
   existing:ref=>{assert.equal(ref,'lib/different.mjs');probes++;return true;}}).status,'PASS');
  assert.equal(probes,4);
 });
+
+test('#5871 open A and invalid Owner remain distinct blocked guards',()=>{
+ const x=fixture(),a={repository:x.repository,identity:x.identity,number:5437,issue:{...x.issue,number:5437,title:'pc-job',state:'open',labels:[{name:'pc-job'}]}};
+ assert.throws(()=>validateScopedPreparationIssue(a),{code:'WRITER_B_PREPARATION_OWNER_STOP',guardCheck:'OWNER_ISSUE_NOT_CLOSED'});
+ assert.throws(()=>validateScopedPreparationIssue({...a,identity:{...a.identity,id:-1}}),{code:'WRITER_B_PREPARATION_OWNER_STOP',guardCheck:'OWNER_IDENTITY_ID'});
+});
+
+test('#5871 open A parsing is exceptional and never accepts cancellation or reopening',()=>{
+ const x=fixture(),body={schema:'ZGMINI_PC_JOB_V1',requestId:'pc-fixture-preimage-20261203',chatId:'chat-fixture',operation:'writer-install-preimage-readonly',sourceRepository:'ansqhd5774-Choi/zgmini',sourceBranch:'main',sourceSha:'a'.repeat(40),preimageManifestPath:'approvals/writer-preimage/fixture-writer.json',preimageManifestSha256:'b'.repeat(64)};
+ const issue={...x.issue,number:5437,title:'pc-job',state:'open',state_reason:null,labels:[{name:'pc-job'}],body:JSON.stringify(body)};
+ const a={repository:x.repository,identity:x.identity,number:5437,issue};
+ assert.throws(()=>validateScopedPreparationIssue(a),{guardCheck:'OWNER_ISSUE_NOT_CLOSED'});
+ assert.deepEqual(validateScopedPreparationIssue({...a,allowOpenForReceipt:true}),body);
+ for(const patch of [{state_reason:'reopened'},{state:'closed',state_reason:'not_planned'},{state:'closed',state_reason:'duplicate'},{labels:[]},{user:{id:1,login:owner}}])assert.throws(()=>validateScopedPreparationIssue({...a,allowOpenForReceipt:true,issue:{...issue,...patch}}),{code:'WRITER_B_PREPARATION_OWNER_STOP'});
+ assert.deepEqual(validateScopedPreparationIssue({...a,issue:{...issue,state:'closed',state_reason:'completed'}}),body);
+});

@@ -4,7 +4,7 @@ import {sha256,APPROVAL_SCHEMA,SCOPE,SOURCE_REPO,CONTROL_REPO,
  OPERATION,REQUEST_SCHEMA,ISSUE_TITLE,ISSUE_LABEL} from './contract.mjs';
 import {approvalPathFromIssue,verifyReadOnlyPreflight,
  writePreflightStopEvidence} from './preflight.mjs';
-import {commitApprovedWriterBOverlay} from './git-stage.mjs';
+import {commitApprovedWriterBOverlay,verifyOverlayBaseModes,verifyOverlayFilters} from './git-stage.mjs';
 import {validateWriterBReportEvent,sanitizeWriterBResult,
  uploadWriterBReport,readWriterBLocalResult} from './report.mjs';
 import {snapshotUnrelatedDirty} from './unrelated-snapshot.mjs';
@@ -134,6 +134,12 @@ test('exact overlay stages only three approved M/A paths and request-local ref',
   return '';
  };
  const runRaw=(stage,args,{stdin}={})=>{
+  if(args[0]==='update-index'){
+   calls.push(args[0]);
+   assert.deepEqual(args,['update-index','-z','--index-info']);
+   assert.equal(stdin.toString(),x.manifest.files.map(f=>'100644 '+'e'.repeat(40)+'\t'+f.path+'\0').join(''));
+   return Buffer.alloc(0);
+  }
   if(args[0]==='hash-object')return Buffer.from('e'.repeat(40));
   if(args[0]==='commit-tree')return Buffer.from(CHILD);
   if(args[0]==='cat-file')return Buffer.from('commit');
@@ -146,7 +152,7 @@ test('exact overlay stages only three approved M/A paths and request-local ref',
  assert.equal(result.sha,CHILD);
  assert.equal(result.parent,BASE);
  assert.deepEqual(result.changedPaths,x.manifest.files.map(f=>f.path));
- assert.equal(calls.filter(x=>x==='update-index').length,3);
+ assert.equal(calls.filter(x=>x==='update-index').length,1);
  assert.equal(calls.filter(x=>x==='update-ref').length,1);
 });
 
@@ -544,4 +550,36 @@ test('reporter drops malformed, escaped, mismatched or irrelevant import diagnos
   assert.equal(Object.hasOwn(sanitized,'diagnostic'),false);
  }
  assert.equal(sanitizeWriterBResult(base,RID,'123456').diagnostic.reason,'READ_ERROR');
+});
+
+test('#5871 batch base modes preserve exact scope, mode and absent additions',()=>{
+ const x=fixture(),files=x.manifest.files,first=files[0].path;
+ let calls=0;
+ const record=(mode,type,p)=>mode+' '+type+' '+'d'.repeat(40)+'\t'+p+'\0';
+ const check=raw=>verifyOverlayBaseModes({source:'TEMP_SOURCE',base:BASE,manifestFiles:files,runRaw:(source,args)=>{
+  calls++;assert.equal(source,'TEMP_SOURCE');assert.deepEqual(args,['ls-tree','-z',BASE,'--',...files.map(f=>f.path)]);
+  return Buffer.from(raw);
+ }});
+ assert.doesNotThrow(()=>check(record('100644','blob',first)));assert.equal(calls,1);
+ for(const raw of ['',record('100755','blob',first),record('120000','blob',first),
+  record('100644','blob',first)+record('040000','tree',files[1].path),
+  record('100644','blob',first)+record('100644','blob',first),
+  record('100644','blob','lib/unrelated.mjs'),record('100644','blob',first).slice(0,-1)])
+  assert.throws(()=>check(raw),{code:'WRITER_B_GIT_MODE_PREIMAGE_STOP'});
+});
+
+test('#5871 final live filter batch rejects all unsafe, missing or malformed records',()=>{
+ const files=fixture().manifest.files,paths=files.map(f=>f.path);
+ const record=(p,value)=>p+'\0filter\0'+value+'\0';
+ const valid=paths.map((p,i)=>record(p,i===0?'unset':'unspecified')).join('');
+ let calls=0;
+ const check=raw=>verifyOverlayFilters({source:'TEMP_SOURCE',manifestFiles:files,runRaw:(source,args)=>{
+  calls++;assert.equal(source,'TEMP_SOURCE');assert.deepEqual(args,['check-attr','-z','filter','--',...paths]);
+  return Buffer.from(raw);
+ }});
+ assert.doesNotThrow(()=>check(valid));assert.equal(calls,1);
+ for(const bad of [valid.replace('unspecified','custom'),valid.replace('unset','set'),
+  valid.replace('filter','other'),valid.slice(0,-1),valid+record(paths[0],'unset'),
+  record(paths[0],'unset'),valid.replace(paths[0],'lib/other.mjs')])
+  assert.throws(()=>check(bad),{code:'WRITER_B_GIT_FILTER_ATTR_STOP'});
 });

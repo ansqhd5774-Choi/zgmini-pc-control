@@ -24,6 +24,28 @@ export function writerImportDiagnosticProjection(value){
  }
  return {importDiagnostics:projected};
 }
+// Only fixed guard enums may cross the public result boundary.
+const WRITER_GUARD_CHECKS=new Map([
+ ['WRITER_B_PREIMAGE_BASE_STOP',new Set(["BASE_OBJECT","BASE_RELATIVE_ROOT","BASE_ABSOLUTE_ROOT","BASE_OBSERVED_ROOT","BASE_HEAD_FORMAT","BASE_ORIGINAL_SOURCE_PAIR","BASE_HEAD_DRIFT","BASE_CONFIG_SOURCE_DRIFT","BASE_CONFIG_STATUS","BASE_CONFIG_HASH_FORMAT","BASE_CONFIG_HASH_DRIFT","BASE_FILE_MAP","BASE_FILE_COUNT","BASE_TARGET_CLEAN"])],
+ ['WRITER_B_PREPARATION_OWNER_STOP',new Set(["OWNER_REPO_ID","OWNER_REPO_NAME","OWNER_REPO_VISIBILITY","OWNER_REPO_OWNER","OWNER_IDENTITY_ID","OWNER_IDENTITY_LOGIN","OWNER_ISSUE_AUTHOR_ID","OWNER_ISSUE_AUTHOR_LOGIN","OWNER_ISSUE_NUMBER","OWNER_ISSUE_NOT_CLOSED","OWNER_ISSUE_CANCELLED","OWNER_ISSUE_TYPE","OWNER_ISSUE_TITLE","OWNER_ISSUE_LABEL"])],
+ ['WRITER_B_PC_PREIMAGE_STOP',new Set(["OBJECT","SOURCE_ROOT","CONFIG_PATH","CORE_TASK","HEAD","CONFIG_SOURCE","CONFIG_HASH_SHAPE","TASK_XML_HASH_SHAPE","BRANCH_SHAPE","TASK_ENABLED","TARGET_PATHS_CLEAN","BEFORE_KEYSET","PROTECTED_KEYSET","CONSUMER_KEYSET"])]
+]);
+export function writerGuardDiagnosticProjection(value,code=value?.code){
+ const check=value?.guardCheck??value?.preimageCheck;
+ return typeof check==='string'&&WRITER_GUARD_CHECKS.get(code)?.has(check)?{guardCheck:check}:{};
+}
+
+// Optional numeric measurements only, not an admission or success test.
+export function writerTimingProjection(value){
+ const x=value?.writerTiming;
+ if(!x||!Number.isSafeInteger(x.coordinatorMs)||x.coordinatorMs<0||x.coordinatorMs>86400000||
+  !Number.isSafeInteger(x.naturalIdleWaitMs)||x.naturalIdleWaitMs<0||x.naturalIdleWaitMs>x.coordinatorMs||
+  !(x.confirmedLockIntervalMs===null||Number.isSafeInteger(x.confirmedLockIntervalMs)&&
+    x.confirmedLockIntervalMs>=0&&x.confirmedLockIntervalMs<=x.coordinatorMs))return {};
+ return {writerTiming:{coordinatorMs:x.coordinatorMs,naturalIdleWaitMs:x.naturalIdleWaitMs,
+  confirmedLockIntervalMs:x.confirmedLockIntervalMs}};
+}
+
 // Revalidate the existing bounded observation shape at the independent B result boundary.
 export function writerCoreResumeObservationProjection(value){
  const code=value?.code;
@@ -31,7 +53,8 @@ export function writerCoreResumeObservationProjection(value){
  if(['WRITER_B_CORE_ACTIVE_WINDOW_DEFERRED','WRITER_B_CORE_WINDOW_UNVERIFIED_DEFERRED'].includes(code)){
   // The installer already emits this bounded natural-idle aggregate. Keep
   // the same numeric-only shape through Receiver normalization/readback.
-  if(!x||!Number.isSafeInteger(x.windowMs)||x.windowMs<1||x.windowMs>360000||
+  if(!x||!Number.isSafeInteger(x.windowMs)||x.windowMs<0||x.windowMs>360000||
+   (x.windowMs===0&&(x.samples!==1||x.readySamples!==0))||
    !Number.isSafeInteger(x.samples)||x.samples<1||x.samples>Math.ceil(x.windowMs/1500)+2||
    ![x.readySamples,x.activeSamples,x.otherSamples].every(n=>Number.isSafeInteger(n)&&n>=0&&n<=x.samples)||
    x.readySamples+x.activeSamples+x.otherSamples!==x.samples||

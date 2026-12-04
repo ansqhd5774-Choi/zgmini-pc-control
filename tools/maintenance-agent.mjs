@@ -20,7 +20,7 @@ import {parseExecutionSourceReference,validateMaintenanceRequest,validateUpdateR
   WATCHDOG_REFRESH_ISSUE_TITLE,validateWatchdogRefreshRequest,
   INDEPENDENT_WRITER_OPERATION,INDEPENDENT_WRITER_ISSUE_TITLE,validateIndependentWriterIssueEnvelope,
   INDEPENDENT_WRITER_REPLAN_SCHEMA,validateRestoredWriterReplan,
-  independentWriterExecutionFiles,writerImportDiagnosticProjection,writerCoreResumeObservationProjection} from "./maintenance-contract.mjs";
+  independentWriterExecutionFiles,writerImportDiagnosticProjection,writerCoreResumeObservationProjection,writerGuardDiagnosticProjection,writerTimingProjection} from "./maintenance-contract.mjs";
 import {acquireMaintenanceLock} from "./maintenance-lock.mjs";
 
 const CONTROL_REPOSITORY="ansqhd5774-Choi/zgmini-pc-control";
@@ -803,12 +803,15 @@ export function normalizedResult(request,result,code){
       writerFileCount:writerSuccess?(from.fileCount??from.writerFileCount):null,
       ...(!writerSuccess?writerImportDiagnosticProjection(from):{}),
       ...(!writerSuccess?writerCoreResumeObservationProjection(from):{}),
+      ...(!writerSuccess?writerGuardDiagnosticProjection(from,code??from.code):{}),
+      ...writerTimingProjection(from),
       automaticRetryAllowed:false}:{}),
     status,code:safeCode(writer&&writerStatus==='WRITER_B_INSTALLED_VERIFIED'&&!writerSuccess?
       'WRITER_B_RESULT_UNVERIFIED':code??from.code??"UNKNOWN_OUTCOME"),
     lastPass:safeCode(from.lastPass??"NONE"),
-    firstFail:safeCode(from.firstFail??(request.operation===R54_B_OPERATION
-      &&status==='BLOCKED'?(code??from.code):'NONE')),
+    firstFail:safeCode(from.firstFail??(writer&&status==='BLOCKED'?
+      (writerGuardDiagnosticProjection(from,code??from.code).guardCheck??code??from.code??'NONE'):
+      request.operation===R54_B_OPERATION&&status==='BLOCKED'?(code??from.code):'NONE')),
     actualControllerSha:isSha(from.actualControllerSha??from.actualInstalledSha)
       ?(from.actualControllerSha??from.actualInstalledSha):null,
     recoverySha:isSha(from.recoverySha)?from.recoverySha:null,
@@ -886,6 +889,8 @@ function resultComment(result,uploadStatus=null,revision=0){
       'WRITER_FILE_COUNT: '+(result.writerFileCount??'UNVERIFIED'),
       ...(result.importDiagnostics?['WRITER_IMPORT_DIAGNOSTICS: '+JSON.stringify(writerImportDiagnosticProjection(result).importDiagnostics)]:[]),
        ...(writerCoreResumeObservationProjection(result).idleObservation?['WRITER_CORE_RESUME_OBSERVATION: '+JSON.stringify(writerCoreResumeObservationProjection(result).idleObservation)]:[]),
+      ...(writerGuardDiagnosticProjection(result).guardCheck?['WRITER_GUARD_CHECK: '+writerGuardDiagnosticProjection(result).guardCheck]:[]),
+      ...(writerTimingProjection(result).writerTiming?['WRITER_TIMING: '+JSON.stringify(writerTimingProjection(result).writerTiming)]:[]),
       'AUTOMATIC_RETRY_ALLOWED: false'
     ]:result.targetWatchdogSourceSha?[
       `TARGET_WATCHDOG_SOURCE_SHA: ${result.targetWatchdogSourceSha}`,
@@ -1853,9 +1858,11 @@ export function createMaintenanceAgent({
             await getJson('contents/'+relative+'?ref='+mainSha),relative),
           stageCandidate:sourceSha=>writerCandidateCheckout({sourceSha,requestId:raw.requestId},{execFileImpl,ghBinary}),
           verifyOrigin,onInstallStart:()=>{invoked=true;}});
-        persistResult(entry,normalizedResult(request,result,result?.code));
+        persistResult(entry,normalizedResult(request,{lastPass:'REQUEST_MANIFEST_AND_UNIQUE_CLAIM_VALIDATED',...result},result?.code));
       }catch(error){
-        persistResult(entry,normalizedResult(request,{status:invoked?'UNKNOWN':'BLOCKED',...writerImportDiagnosticProjection(error)},
+        persistResult(entry,normalizedResult(request,{status:invoked?'UNKNOWN':'BLOCKED',
+          lastPass:'REQUEST_MANIFEST_AND_UNIQUE_CLAIM_VALIDATED',
+          ...writerImportDiagnosticProjection(error),...(!invoked?writerGuardDiagnosticProjection(error):{})},
           invoked?'WRITER_B_OUTCOME_UNKNOWN_NO_REPLAY':
            /^WRITER_B_[A-Z0-9_]{1,70}$/.test(error?.code??error?.message??'')?
             (error.code??error.message):'WRITER_B_RECEIVER_PREPARATION_STOP'));

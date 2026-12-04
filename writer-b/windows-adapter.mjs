@@ -10,19 +10,19 @@ import {spawnSync} from 'node:child_process';
 import {isolatedGitEnvironment} from './git-environment.mjs';
 import {fileURLToPath} from 'node:url';
 import {setTimeout as delay} from 'node:timers/promises';
-import {sha256,approvedCoreDrainWindowMs,bindWriterBPreimage,assertWriterBPreimageBase,validateWriterBPreimageReceipt,validateWriterBPreparedEffect,validateWriterBPreparationEffect,APPROVAL_SCHEMA,SCOPE,SOURCE_REPO} from './contract.mjs';
+import {sha256,approvedCoreDrainWindowMs,bindWriterBPreimage,assertWriterBPreimageBase,attestEquivalentWriterBBase,validateWriterBPreimageReceipt,validateWriterBPreparedEffect,validateWriterBPreparationEffect,APPROVAL_SCHEMA,SCOPE,SOURCE_REPO} from './contract.mjs';
 import {materializeApprovedWriterFile,materializePreparedWriterFile} from './insert-only-patch.mjs';
 import {verifyWriterBImportAvailability,prepareWriterBImportReferences} from './import-availability.mjs';
 import {approvalPathFromIssue,verifyReadOnlyPreflight} from './preflight.mjs';
 import {performWriterBInstall,verifyWriterBPreimage,verifyWriterBCandidate} from './installer.mjs';
-import {commitApprovedWriterBOverlay} from './git-stage.mjs';
+import {commitApprovedWriterBOverlay,verifyOverlayBaseModes,verifyOverlayFilters} from './git-stage.mjs';
 import {buildLocalOverlayProvenance,
  writeImmutableLocalProvenance} from './provenance.mjs';
 import {snapshotUnrelatedDirty} from './unrelated-snapshot.mjs';
 import {decodeTaskXmlBytes,coreQuietFromProbe,
  coreReadyForMaintenance,coreMaintenanceWindowBlockCode,inhibitCoreStarts,
  attestTaskFirstHopLauncher,restoreCoreAfterSourcePair} from './windows-guards.mjs';
-import {awaitNaturalCoreIdle,
+import {awaitNaturalCoreIdle,assertInstantCoreIdle,
  MAX_POST_PREPARE_IDLE_WAIT_MS} from './core-idle-window.mjs';
 import {prepareTaskConsumers,verifyPreparationTaskReference} from './preparation-task-evidence.mjs';
 import {sameTaskDefinitionExceptSettingsEnabled} from '../r17-writer-b/r17-b-xml.mjs';
@@ -227,8 +227,9 @@ export function collectScopedPreparationDiagnostics({files,protectedPaths,previo
    if(f.change==='M'){
     const raw=readOriginal(f.path);
     need(p?.exists===true&&p.state==='PRESENT'&&p.trackedDirty===false&&/^[a-f0-9]{64}$/i.test(p.sha256??''),'WRITER_B_PREIMAGE_FILE_STATE_STOP');
-    need(sha256(raw)===p.sha256&&p.sha256!==f.afterSha256,'WRITER_B_PREIMAGE_FILE_DRIFT_STOP');
-    beforeFiles.set(f.path,raw);beforeSha256[f.path]=sha256(raw);
+    const rawSha=sha256(raw);
+    need(rawSha===p.sha256&&p.sha256!==f.afterSha256,'WRITER_B_PREIMAGE_FILE_DRIFT_STOP');
+    beforeFiles.set(f.path,raw);beforeSha256[f.path]=rawSha;
    }else{
     need(probeAddition(f.path)===null,'WRITER_B_ADD_CONFLICT_STOP');
     need(p?.exists===false&&p.state==='ABSENT'&&p.sha256===null&&p.existingAdditionCollision!==true,'WRITER_B_PREIMAGE_FILE_STATE_STOP');
@@ -301,6 +302,12 @@ function readScopedWriterBBase({request,ledger,effect,scope,issueNumber},checkTa
  if(checkTargets)statusSnapshot(source,shape);
  const observed={sourceRoot:source,head:git(source,'rev-parse','HEAD'),
   configSource:config.json.source,originalConfigSha256:sha256(config.raw),targetPathsClean:checkTargets};
+ // No new Git calls on the ordinary matching base. A mismatch can reuse
+ // the old A only when every tracked byte/mode is identical and reversing
+ // the source pointer reproduces the exact old config digest.
+ if(result.sourceHead!==observed.head)
+  attestEquivalentWriterBBase(result,observed,{currentConfigBytes:config.raw,
+   readTree:head=>git(source,'rev-parse','--verify',head+'^{tree}')});
  assertWriterBPreimageBase(result,observed);
  return {result,previous,source,configPath,coreTask,observed};
 }
@@ -349,7 +356,7 @@ export function prepareScopedWriterBValidated({request,ledger,effect,scope,issue
  verifyWriterBCandidate(manifest,diagnostics.candidate.snapshot);
  // Existing full check remains authoritative; diagnostics cannot grant PASS.
  verifyWriterBCandidate(manifest,readCandidateSnapshot(manifest,candidateRoot,diagnostics.preparedReferences));
- return {manifest,observed};
+ return {manifest,observed,preparedReferences:diagnostics.preparedReferences};
 }
 
 // Writer already owns its existing exclusive mutex before this read. The
@@ -376,12 +383,12 @@ export function assertControllerProtectionAvailable({leaseDir='E:/ZGmini/automat
  stop('WRITER_B_CONTROLLER_PROTECTION_BUSY_STOP');
 }
 
-export function makeWindowsBAdapter(auth,{candidateRoot,controlRoot}){
+export function makeWindowsBAdapter(auth,{candidateRoot,controlRoot,preparedReferences:priorReferences=null}){
  const m=auth.manifest;
  const source=m.sourceRoot;
  const task=m.coreTask;
  let fd=null,originalConfig=null,originalXml=null,dirty=null,prepared=null;
- let before=null,preparedReferences=null;
+ let before=null,preparedReferences=priorReferences;
  const journalDir=path.join(JOURNALS,auth.requestId);
  const journalFile=path.join(journalDir,'journal.jsonl');
  const journal=(phase)=>{
@@ -456,7 +463,7 @@ export function makeWindowsBAdapter(auth,{candidateRoot,controlRoot}){
    verifyWriterBCandidate(m,snapshot);
    // Full replacement AFTER bytes are immutable under their approved hash.
    // Insert-only AFTER bytes depend on the fresh operational preimage.
-   preparedReferences=prepareWriterBImportReferences(new Map(m.files
+   if(preparedReferences===null)preparedReferences=prepareWriterBImportReferences(new Map(m.files
     .filter(f=>!Object.hasOwn(f,'insertions')).map(f=>[f.path,inputs.get(f.path)])));
    return snapshot;
   },
@@ -505,11 +512,9 @@ export function makeWindowsBAdapter(auth,{candidateRoot,controlRoot}){
    fs.writeFileSync(path.join(stage,'.git','objects','info','alternates'),
     objects.replaceAll('\\','/')+'\n',{flag:'wx'});
    git(stage,'read-tree',m.baseHead);
+   verifyOverlayBaseModes({source,base:m.baseHead,manifestFiles:m.files,runRaw:gitRaw});
    const overlay=new Map();
    for(const file of m.files){
-    const ls=git(source,'ls-tree',m.baseHead,'--',file.path);
-    need(file.change==='M'?ls.startsWith('100644 blob '):ls==='',
-     'WRITER_B_GIT_MODE_PREIMAGE_STOP');
     overlay.set(file.path,materializeApprovedWriterFile(file,
      rawSafe(scoped(candidateRoot,file.path),candidateRoot),
      Object.hasOwn(file,'insertions')?sourceRaw(file.path):null));
@@ -547,8 +552,7 @@ export function makeWindowsBAdapter(auth,{candidateRoot,controlRoot}){
   async assertCoreIdleBeforeClaim(){
    need(fd!==null,'WRITER_B_CLAIM_LOCK_STOP');
    const probe=taskProbe();
-   const code=coreMaintenanceWindowBlockCode(probe,fs.existsSync(CORE_CYCLE_LOCK));
-   if(code)stop(code);
+   assertInstantCoreIdle(probe,fs.existsSync(CORE_CYCLE_LOCK),coreMaintenanceWindowBlockCode);
   },
   async waitForCoreIdleWindow(phase='PRECLAIM'){
    need(phase==='PRECLAIM'||phase==='POST_PREPARE',
@@ -590,12 +594,7 @@ export function makeWindowsBAdapter(auth,{candidateRoot,controlRoot}){
     'WRITER_B_PREPARED_REF_DRIFT_STOP');
    assertBase();
    await io.assertCoreQuiet();
-   for(const file of m.files){
-    const attr=git(source,'check-attr','filter','--',file.path);
-    need(attr===`${file.path}: filter: unspecified`||
-     attr===`${file.path}: filter: unset`,
-     'WRITER_B_GIT_FILTER_ATTR_STOP');
-   }
+   verifyOverlayFilters({source,manifestFiles:m.files,runRaw:gitRaw});
    const localRef=`refs/heads/${prepared.branch}`;
    need(git(source,'show-ref','--heads').split(/\r?\n/).every(line=>
     !line.endsWith(' '+localRef)),'WRITER_B_REF_COLLISION_STOP');

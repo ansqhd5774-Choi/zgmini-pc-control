@@ -9,6 +9,7 @@ import {createMaintenanceAgent,normalizedResult,verifyIndependentWriterCheckout,
 import {validateIndependentWriterIssueEnvelope,INDEPENDENT_WRITER_REQUEST_SCHEMA,INDEPENDENT_WRITER_REPLAN_SCHEMA,validateRestoredWriterReplan} from '../tools/maintenance-contract.mjs';
 import {independentExecutionRoute} from '../tools/independent-cas-watchdog-runtime.mjs';
 import {writerImportDiagnosticProjection} from '../tools/maintenance-contract.mjs';
+import {readIndependentWriterApprovals,assertIndependentOpenAUnchanged} from '../writer-b/independent-receiver-entry.mjs';
 const REPO='ansqhd5774-Choi/zgmini-pc-control',OWNER='ansqhd5774-Choi';
 const A='a'.repeat(40),B='b'.repeat(40),H='c'.repeat(64);
 const digest=b=>crypto.createHash('sha256').update(b).digest('hex');
@@ -184,4 +185,56 @@ test('natural-idle failure keeps bounded aggregate through existing independent 
  const ready={...idleObservation,readySamples:1,activeSamples:89,otherSamples:0,maxReadyStreak:1,
   lastBlocker:{...idleObservation.lastBlocker,state:3}};
  assert.deepEqual(normalizedResult(r,{...raw,idleObservation:ready},code).idleObservation,ready);
+});
+
+test('#5871 fixed guard diagnostics survive receipt normalization without private values',()=>{
+ const r={...request,writerEffectSha256:H,targetControllerSha:null};
+ for(const [code,guardCheck] of [['WRITER_B_PREIMAGE_BASE_STOP','BASE_HEAD_DRIFT'],['WRITER_B_PREPARATION_OWNER_STOP','OWNER_ISSUE_NOT_CLOSED'],['WRITER_B_PC_PREIMAGE_STOP','HEAD']]){
+  const raw={status:'BLOCKED',guardCheck,privateValue:'SECRET'},result=normalizedResult(r,raw,code);
+  assert.equal(result.code,code);assert.equal(result.guardCheck,guardCheck);assert.equal(result.firstFail,guardCheck);
+  assert.equal(JSON.stringify(result).includes('SECRET'),false);assert.deepEqual(normalizedResult(r,result,code),result);
+  const invalid=normalizedResult(r,{...raw,guardCheck:'SECRET'},code);assert.equal(invalid.guardCheck,undefined);assert.equal(invalid.firstFail,code);
+ }
+});
+
+test('#5871 pinned scope and effect reads overlap, but scope validation retains precedence',async()=>{
+ const scopePath='approvals/writer-preimage/fixture-writer.json';
+ const effectPath='approvals/writer-effects/fixture-writer.json';
+ const bytes=Buffer.from(JSON.stringify({schema:'ZGMINI_WRITER_PREIMAGE_SCOPE_APPROVAL_V1',status:'APPROVED_A_READONLY',scope:'PC_WRITER_APPROVED_SOURCE_PREIMAGE',sourceRoot:'projects/zgmini-earnings-history-pc-release',files:[{path:'lib/fixture.mjs',change:'M'}],allowOtherPaths:false}));
+ const aRequest={preimageManifestPath:scopePath,preimageManifestSha256:digest(bytes)};
+ const pending=new Map();const effectBytes=Buffer.from('effect');
+ const result=readIndependentWriterApprovals(aRequest,p=>new Promise(resolve=>pending.set(p,resolve)));
+ await Promise.resolve();
+ assert.deepEqual([...pending.keys()],[scopePath,effectPath]);
+ pending.get(effectPath)(effectBytes);pending.get(scopePath)(bytes);
+ const out=await result;assert.equal(out.scope.manifestSha256,digest(bytes));assert.equal(out.effectBytes,effectBytes);
+ await assert.rejects(readIndependentWriterApprovals({...aRequest,preimageManifestSha256:H},p=>{
+  if(p===effectPath)throw Error('effect unavailable');return bytes;
+ }),{code:'PREIMAGE_STAGE_MANIFEST_HASH_STOP'});
+ await assert.rejects(readIndependentWriterApprovals(aRequest,p=>{
+  if(p===effectPath)throw Error('effect unavailable');return bytes;
+ }),/effect unavailable/);
+});
+
+test('#5871 final exceptional A read allows completion but rejects revoked or changed request',()=>{
+ const body=JSON.stringify({schema:'ZGMINI_PC_JOB_V1',requestId:'pc-fixture-preimage-20261203',chatId:'chat-fixture',operation:'writer-install-preimage-readonly',sourceRepository:'ansqhd5774-Choi/zgmini',sourceBranch:'main',sourceSha:A,preimageManifestPath:'approvals/writer-preimage/fixture-writer.json',preimageManifestSha256:H});
+ const owner={id:327938088,login:OWNER},context={repository:{id:1442936296,full_name:REPO,private:false,owner},identity:owner,number:5437,allowOpenForReceipt:true};
+ const original={number:5437,user:owner,title:'pc-job',state:'open',state_reason:null,labels:[{name:'pc-job'}],body};
+ assert.doesNotThrow(()=>assertIndependentOpenAUnchanged(context,original,original));
+ assert.doesNotThrow(()=>assertIndependentOpenAUnchanged(context,original,{...original,state:'closed',state_reason:'completed'}));
+ for(const patch of [{state:'closed',state_reason:'not_planned'},{state_reason:'reopened'},{labels:[]},{body:body+' '}])assert.throws(()=>assertIndependentOpenAUnchanged(context,original,{...original,...patch}),/^Error: WRITER_B_PREPARATION_/);
+});
+
+test('#5871 immediate snapshot and timing survive receipt normalization without private data',()=>{
+ const r={...request,writerEffectSha256:H,targetControllerSha:null},code='WRITER_B_CORE_ACTIVE_WINDOW_DEFERRED';
+ const idleObservation={windowMs:0,samples:1,readySamples:0,activeSamples:1,otherSamples:0,maxReadyStreak:0,
+  lastBlocker:{enabled:true,state:4,instances:0,relatedProcesses:2,unknownProcessLines:0,cycleLockPresent:true}};
+ const writerTiming={coordinatorMs:1200,naturalIdleWaitMs:700,confirmedLockIntervalMs:200};
+ const raw={status:'WRITER_B_PREFLIGHT_STOP',code,idleObservation,writerTiming:{...writerTiming,private:'SECRET'}};
+ const out=normalizedResult(r,raw,code);
+ assert.deepEqual(out.idleObservation,idleObservation);assert.deepEqual(out.writerTiming,writerTiming);
+ assert.deepEqual(normalizedResult(r,out,code),out);assert.equal(JSON.stringify(out).includes('SECRET'),false);
+ assert.equal(normalizedResult(r,{...raw,idleObservation:{...idleObservation,samples:2,activeSamples:2}},code).idleObservation,undefined);
+ assert.equal(normalizedResult(r,{...raw,writerTiming:{...writerTiming,naturalIdleWaitMs:1201}},code).writerTiming,undefined);
+ assert.equal(normalizedResult(r,{...raw,writerTiming:{...writerTiming,confirmedLockIntervalMs:null}},code).writerTiming.confirmedLockIntervalMs,null);
 });
