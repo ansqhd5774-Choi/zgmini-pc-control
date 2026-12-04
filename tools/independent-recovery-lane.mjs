@@ -171,7 +171,7 @@ function observeWatchdogLateRecovery(r){
  if(archived&&fs.existsSync(live)||!archived&&!fs.existsSync(live))return {};
  const lease=archived?archive:live,owner=json(path.join(lease,'owner.json')),marker=json(path.join(lease,'RECOVERY_REQUIRED.json'));
  if(!Number.isSafeInteger(owner.pid)||owner.pid<=0||typeof owner.nonce!=='string'||owner.nonce!==marker.nonce||owner.pid!==marker.requestOwnerPid||
-  alive(owner.pid)!==false||Math.abs(Date.parse(owner.at)-fs.statSync(journal).birthtimeMs)>=5000)return {};
+  alive(owner.pid)!==false||!Number.isFinite(Date.parse(owner.at))||Math.abs(Date.parse(owner.at)-fs.statSync(journal).birthtimeMs)>=5000)return {};
  const installed=json(path.join(watch,'INSTALL.json')),status=json(path.join(watch,'STATUS.json')),current=json(path.join(watch,'receiver/owner.json'));
  const pids=[current.pid,status.standbyPid,status.secondStandbyPid],now=Date.now(),at=Date.parse(status.at);
  if(installed.approvedTargetSourceSha!==r.sourceSha||status.pid!==current.pid||status.state!==(archived?'HEALTHY':'PAUSED')||
@@ -179,6 +179,7 @@ function observeWatchdogLateRecovery(r){
   new Set(pids).size!==3||!pids.every(pid=>Number.isSafeInteger(pid)&&pid>0&&alive(pid)===true)||!Number.isFinite(at)||at>now||now-at>=30000)return {};
  return {ready:true}; // Admission only, not permission to archive. CLI revalidates.
 }
+const watchdogLateRetryAfter=new Map();
 async function stageWatchdogLateRecovery(r){
  const head=(await api('git/ref/heads/main')).object?.sha;
  need(/^[a-f0-9]{40}$/.test(head??''),'WATCHDOG_LATE_RECOVERY_MAIN_UNVERIFIED');
@@ -710,11 +711,19 @@ export async function pollIndependentRecoveryLane({issueNumber=null}={}){
    results.push(admission);
   }
  }
- // Original Watchdog refresh requests use the same independent recovery lane.
- // No new effect request; unavailable readiness never blocks other lanes.
+ // Same original requests. Read-only checks and existing recovery routes
+ // are unaffected by a bounded retry delay on the exact finalizer.
  for(const issue of scopedIssues.filter(i=>parseWatchdogLateRecoveryIssue(i))){
-  try{const result=await processWatchdogLateRecoveryIssue(issue,{observe:observeWatchdogLateRecovery,stage:stageWatchdogLateRecovery,readIssue:r=>api('issues/'+r.issueNumber),execute:executeWatchdogLateRecovery,publish:publishWatchdogLateRecovery});if(result)results.push(result);}
-  catch(e){results.push({issueNumber:issue.number,status:'BLOCKED',code:safe(e)});}
+  const r=parseWatchdogLateRecoveryIssue(issue);
+  try{
+   const result=await processWatchdogLateRecoveryIssue(issue,{observe:observeWatchdogLateRecovery,stage:stageWatchdogLateRecovery,readIssue:r=>api('issues/'+r.issueNumber),execute:async(directory,r)=>{
+    if(Date.now()<(watchdogLateRetryAfter.get(r.requestId)??0))return {code:'WATCHDOG_LATE_RECOVERY_BACKOFF'};
+    watchdogLateRetryAfter.set(r.requestId,Date.now()+120000);
+    return executeWatchdogLateRecovery(directory,r);
+   },publish:publishWatchdogLateRecovery});
+   if(result?.status==='PASS')watchdogLateRetryAfter.delete(r.requestId);
+   if(result)results.push(result);
+  }catch(e){results.push({issueNumber:issue.number,status:'BLOCKED',code:safe(e)});}
  }
  // Recovery requests retain priority. Writer observation never imports B effect code into the worker.
  for(const issue of scopedIssues.filter(i=>parseWriterPreparationIssue(i))){
