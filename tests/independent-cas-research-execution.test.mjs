@@ -167,3 +167,26 @@ test('retained references have strict identity shape and cannot express paths, s
  }
  assert.doesNotThrow(()=>validateIndependentResearchRequest({...f.r,args:[{$researchResult:good}]}));
 });
+
+test('completed check failure is reusable without changing original verdict or rerunning input',async t=>{
+ const f=fixture(t,"export function calculate(arg){if(typeof arg==='string')return {points:[{score:1}],privateValue:'PRIVATE_SENTINEL'};return {points:arg.points};}");
+ const prior=await complete(f);assert.equal(prior.status,'FAIL');assert.equal(prior.code,'RESEARCH_RESULT_CHECK_FAILED');assert.equal(prior.researchSummary.completed,true);
+ const original=fs.readFileSync(path.join(f.receipts,'research-result-10.json'));
+ const stateFile=path.join(f.receipts,'research-'+f.r.requestId+'.json');
+ const originalState=fs.readFileSync(stateFile);
+ const request=retainedRequest(f,prior);request.checks=[{id:'points',pointer:'/points',length:1,finiteFields:['score']}];
+ f.issue={number:11,body:JSON.stringify(request)};
+ fs.rmSync(path.join(f.dataRoot,'sets/a/rows/data.json'));
+ const next=await complete(f);assert.equal(next.status,'PASS');
+ assert.deepEqual(fs.readFileSync(stateFile),originalState);
+ assert.deepEqual(fs.readFileSync(path.join(f.receipts,'research-result-10.json')),original);
+ assert.doesNotMatch(JSON.stringify(next),/PRIVATE_SENTINEL/);
+});
+test('failed function cannot be reused as completed research',async t=>{
+ const f=fixture(t,"export function calculate(){throw Error('fixture failure');}");
+ const prior=await complete(f);assert.equal(prior.status,'FAIL');assert.equal(prior.researchSummary.completed,false);
+ let launches=0;f.opts.launch=()=>{launches++;};
+ const request=retainedRequest(f,prior);
+ const result=await pollIndependentResearch({number:11,body:JSON.stringify(request)},f.opts);
+ assert.equal(result.code,'RESEARCH_RESULT_ARCHIVE_MISMATCH');assert.equal(launches,0);
+});

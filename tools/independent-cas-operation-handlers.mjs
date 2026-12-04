@@ -124,6 +124,13 @@ export async function stageIndependentResearchSource(r,root,readJson){
 }
 // Only a successful, immutable, hash-bound artifact from the trusted receipt
 // root is admitted. The child receives read access to that one file, not the root.
+// A completed result may be inspected even when its requested checks failed.
+// Preserve its original verdict; the artifact and identity checks remain mandatory.
+export function isReusableResearchTerminal(terminal){
+ if(terminal?.researchSummary?.completed!==true)return false;
+ return (terminal.status==='PASS'&&terminal.code==='RESEARCH_COMPLETED')||
+  (terminal.status==='FAIL'&&terminal.code==='RESEARCH_RESULT_CHECK_FAILED');
+}
 export function resolveRetainedResearchInput(receipts,ref){
  validateRetainedRef({$researchResult:ref});
  const root=fs.realpathSync.native(receipts);
@@ -134,7 +141,7 @@ export function resolveRetainedResearchInput(receipts,ref){
  };
  const state=JSON.parse(fs.readFileSync(checkedFile('research-'+ref.requestId+'.json',131072)));
  const terminal=state.terminal;
- researchNeed(state.schema==='ZGMINI_RESEARCH_EXECUTION_V1'&&state.issueNumber===ref.issueNumber&&state.requestId===ref.requestId&&state.sourceSha===ref.sourceSha&&terminal?.status==='PASS'&&terminal.code==='RESEARCH_COMPLETED'&&terminal.researchSummary?.completed===true&&terminal.researchSummary.sourceSha===ref.sourceSha&&terminal.researchSummary.resultSha256===ref.resultSha256,'RESEARCH_RESULT_ARCHIVE_MISMATCH');
+ researchNeed(state.schema==='ZGMINI_RESEARCH_EXECUTION_V1'&&state.issueNumber===ref.issueNumber&&state.requestId===ref.requestId&&state.sourceSha===ref.sourceSha&&isReusableResearchTerminal(terminal)&&terminal.researchSummary.sourceSha===ref.sourceSha&&terminal.researchSummary.resultSha256===ref.resultSha256,'RESEARCH_RESULT_ARCHIVE_MISMATCH');
  const file=checkedFile('research-result-'+ref.issueNumber+'.json',32*1024*1024);
  const bytes=fs.readFileSync(file),artifact=JSON.parse(bytes);
  researchNeed(researchHash(bytes)===ref.resultSha256&&artifact.schema==='ZGMINI_RESEARCH_PRIVATE_RESULT_V1'&&artifact.status==='COMPLETED'&&artifact.requestId===ref.requestId&&artifact.sourceSha===ref.sourceSha&&artifact.nonce===state.nonce&&Object.hasOwn(artifact,'value'),'RESEARCH_RESULT_ARCHIVE_MISMATCH');
