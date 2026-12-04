@@ -429,7 +429,7 @@ export function validateRemoteRefreshApproval(context){
  return binding;
 }
 export function activationReady(status,pid,underLease,isAlive=alive,now=Date.now()){
- return status?.pid===pid&&status.state===(underLease?'PAUSED':'HEALTHY')&&
+ return [pid,status?.standbyPid,status?.secondStandbyPid].every(n=>Number.isSafeInteger(n)&&n>0)&&status?.pid===pid&&status.state===(underLease?'PAUSED':'HEALTHY')&&
   status.standbyReadyCount===2&&status.standbyRole==='READY'&&status.secondStandbyRole==='READY'&&
   status.standbyPid!==status.secondStandbyPid&&status.standbyPid!==pid&&status.secondStandbyPid!==pid&&
   isAlive(pid)===true&&isAlive(status.standbyPid)===true&&isAlive(status.secondStandbyPid)===true&&
@@ -439,8 +439,9 @@ export function validateLateInstallRecovery({approval,journal,snapshot,lease,mar
  return journal?.schema==='ZGMINI_INDEPENDENT_CAS_INSTALL_RESULT_V1'&&journal.requestId===approval.requestId&&journal.sourceSha===approval.sourceSha&&
   journal.status==='STATE_UNKNOWN'&&journal.stage==='NEW_ORIGIN_VERIFIED'&&journal.code==='INSTALL_NEW_RUNTIME_HEALTH_UNVERIFIED'&&
   JSON.stringify(snapshot?.approval)===JSON.stringify(approval)&&leaseOwnerAlive===false&&Number.isSafeInteger(lease?.pid)&&lease.pid>0&&
-  typeof lease.nonce==='string'&&lease.nonce===marker?.nonce&&marker.requestOwnerPid===lease.pid&&
-  owner?.pid!==snapshot.oldOwner?.pid&&owner?.nonce!==snapshot.oldOwner?.nonce&&
+  typeof lease.nonce==='string'&&lease.nonce.length>0&&lease.nonce===marker?.nonce&&marker.requestOwnerPid===lease.pid&&
+  Number.isSafeInteger(snapshot.oldOwner?.pid)&&snapshot.oldOwner.pid>0&&typeof snapshot.oldOwner.nonce==='string'&&snapshot.oldOwner.nonce.length>0&&
+  typeof owner?.nonce==='string'&&owner.nonce.length>0&&owner?.pid!==snapshot.oldOwner?.pid&&owner.nonce!==snapshot.oldOwner.nonce&&
   activationReady(status,owner?.pid,underLease,isAlive,now);
 }
 // Complete only post-activation verification; never repeat install or rotation.
@@ -486,7 +487,8 @@ function assertRecoveryNotStopped(){
 export function validateReconciledInstallReceipt(r,original,approval){
  return r?.schema==='ZGMINI_INDEPENDENT_CAS_INSTALL_RECONCILIATION_V1'&&r.requestId===approval.requestId&&r.sourceSha===approval.sourceSha&&
   r.status==='PASS'&&r.code==='INDEPENDENT_CAS_LATE_HEALTH_VERIFIED'&&r.stage==='HEALTHY_AFTER_RELEASE'&&
-  original?.status==='STATE_UNKNOWN'&&r.originalStatus===original.status&&r.installReexecuted===false&&r.rotationReexecuted===false&&
+  original?.schema==='ZGMINI_INDEPENDENT_CAS_INSTALL_RESULT_V1'&&original.requestId===approval.requestId&&original.sourceSha===approval.sourceSha&&
+  original.status==='STATE_UNKNOWN'&&original.stage==='NEW_ORIGIN_VERIFIED'&&original.code==='INSTALL_NEW_RUNTIME_HEALTH_UNVERIFIED'&&r.originalStatus===original.status&&r.installReexecuted===false&&r.rotationReexecuted===false&&
   r.originalJournalPreserved===true&&r.leaseArchived===true&&Number.isFinite(Date.parse(r.at));
 }
 async function reconcileLateInstall(id,writerSuccessor=null,{automatic=false,manifestSha256=null}={}){
@@ -533,8 +535,8 @@ async function reconcileLateInstall(id,writerSuccessor=null,{automatic=false,man
   need(readTrustedReceiptAclDigest().sha256===a.receiptPathAclSha256&&JSON.stringify(protection())===JSON.stringify(expectedProtection),'INSTALL_RECOVERY_PROTECTION_DRIFT');
   const current=load(home+'/receiver/owner.json');need(current.pid===owner.pid&&current.nonce===owner.nonce,'INSTALL_RECOVERY_OWNER_CHANGED');witness('ATTEST',owner.pid);
  };
- verify();need(alive(lease.pid)===false&&fs.readFileSync(ownerFile).equals(ownerBytes)&&fs.readFileSync(markerFile).equals(markerBytes),'INSTALL_RECOVERY_LEASE_CHANGED');
- if(!archived){need(!fs.existsSync(archive),'INSTALL_RECOVERY_LEASE_CHANGED');fs.renameSync(leaseDir,archive);}
+ verify();assertRecoveryNotStopped();need(alive(lease.pid)===false&&fs.readFileSync(ownerFile).equals(ownerBytes)&&fs.readFileSync(markerFile).equals(markerBytes),'INSTALL_RECOVERY_LEASE_CHANGED');
+ if(!archived){need(!fs.existsSync(archive)&&activationReady(load(home+'/STATUS.json'),owner.pid,true),'INSTALL_RECOVERY_LEASE_CHANGED');fs.renameSync(leaseDir,archive);}
  need(fs.readFileSync(archive+'/owner.json').equals(ownerBytes)&&fs.readFileSync(archive+'/RECOVERY_REQUIRED.json').equals(markerBytes),'INSTALL_RECOVERY_ARCHIVE_MISMATCH');
  for(let i=0;i<35;i++){
   if(activationReady(load(home+'/STATUS.json'),owner.pid,false)){
