@@ -1,0 +1,69 @@
+{
+  "schema": "ZGMINI_MAINTENANCE_HANDOFF_V2",
+  "transition": "SEVEN_TO_SEVEN",
+  "installedSha": "ad3bbf4a2ffb9f0eb20a1aa7bf42ca0019dc1abd",
+  "targetSha": "ac4352f365b246d75f2d083427dff045ec40b794",
+  "approved": true,
+  "scope": "COOPERATIVE_OR_STOPPED_RECEIVER_IN_PLACE",
+  "approvalBasis": "User-directed W01 #5723 / zgmini#1832 repair and explicit restored-effect replan #5734; include the previously reviewed coordinated Writer/Controller exclusion #5684, #5676 baseline/backlog fixes and #5601 fixed closure compatibility together because this handoff pins the entire existing Writer execution closure. No other operating effects, policy change, new workflow, or business Writer execution in this handoff. Original effect claim, journal, backup and existing live CAS remain mandatory.",
+  "files": {
+    "tools/maintenance-contract.mjs": "3a3e7401ca5598e224a1caadce21668823f30a40ed28c3cee4e9fd15f567b209",
+    "tools/maintenance-apply.mjs": "fb9a0576d4c318b8dfa1c48a5b820d751e74715fd89078fe6ec2098fdb4a4f3e",
+    "tools/maintenance-agent.mjs": "4fa5134848756573850e787c5d1f8b5d11f8ad2b8d9e074b50e56eb3f715cc16",
+    "tools/maintenance-lock.mjs": "f0218971b1bcbdbc446a6ab7757026f345df147e09a869e630659fb136f00798",
+    "tools/update.mjs": "8b318ac8304f7dbb48928b08efecd4ed16b58d336edcb03b88abfc5b76b5e0fb",
+    "tools/maintenance-ancestry.vbs": "c560d72c2657b5206ae3bfbaa9b0d381141ef7c4d435b2e4a56b5d8238306cb3",
+    "tools/source-bundle-register.mjs": "af31ab1f6a159aa1d8467d2585eb16750e8a1a293f9ecfb90b85c388d8640d70",
+    "tools/bootstrap-maintenance.mjs": "6b8eba1982b74a344138fa856066e9eba2bad9fc8f6dcfedcc3ef56d788ff1ac",
+    "tools/handoff-maintenance.mjs": "95ab07cf170c7913ff71ce8d06de67deac450485fd6ea4bb7f4f18569243a32a"
+  },
+  "runtimeChangedFiles": [
+    "tools/maintenance-contract.mjs",
+    "tools/maintenance-agent.mjs",
+    "tools/maintenance-lock.mjs",
+    "tools/update.mjs"
+  ],
+  "writerExecutionSourceChanges": [
+    {
+      "path": "controller/pc-source-readonly.mjs",
+      "beforeBlobSha": "1d859ef667738ac0be13c50508bdcc6da47d3290",
+      "afterBlobSha": "a543c74b0e13a1d65127bd93b03f51e083bc9802"
+    },
+    {
+      "path": "r17-writer-b/r17-b-claim.mjs",
+      "beforeBlobSha": "3b2ab975209175f6788aa760ec774ac325e21b29",
+      "afterBlobSha": "67b4ca525e80fd04d7e06fa6947b57f0ac491c8b"
+    },
+    {
+      "path": "writer-b/contract.mjs",
+      "beforeBlobSha": "8c771751648cf3ae5f2ef5c12ae66e042899fc2a",
+      "afterBlobSha": "00e667996ece21ca1c2145243b5f84faaea62750"
+    },
+    {
+      "path": "writer-b/independent-receiver-entry.mjs",
+      "beforeBlobSha": "82d18f9db4fb427ed4a4c6de13ee99c492c60193",
+      "afterBlobSha": "850f4eb6d4254841fcc3b421fcd7b638d7a66248"
+    },
+    {
+      "path": "writer-b/installer.mjs",
+      "beforeBlobSha": "9df266dc8e5d695c7e9d7b91f315e13a1d0f8cc4",
+      "afterBlobSha": "8849dd3ad2e7e4b4b8cc13fc45bb1ba134f5a323"
+    },
+    {
+      "path": "writer-b/windows-adapter.mjs",
+      "beforeBlobSha": "12ef07f53dbc03c5507a22a1ef51809085dda106",
+      "afterBlobSha": "f0c0b3afc6531d341504adac1189d31111f6e853"
+    },
+    {
+      "path": "writer-b/windows-guards.mjs",
+      "beforeBlobSha": "8822a1ebe0f75e1f303eb9678efcb97d139e0e2a",
+      "afterBlobSha": "416c8a7301d56da61ad3056217ad015561c35773"
+    }
+  ],
+  "checks": {
+    "source": "#5725 exact CI 6/6 and #5734 exact CI 7/7 PASS; #5734 Windows 455 PASS, Ubuntu 437 PASS, 5 platform skips. Main target ac4352f365b246d75f2d083427dff045ec40b794. #5724 actual maintenance preimage VERIFIED (all seven runtime hashes, activeMarkers empty at observation); existing handoff must recheck live installed source and exact bytes, verify complete target closure and protect unrelated state. #5684 and #5712 already reviewed and merged; both sides of #5684 exclusion are included in this source pin. Historical failed quiet predicate remains unproven.",
+    "operatingHandoff": "NOT_YET_RUN"
+  },
+  "backup": "BYTE_VERIFIED_MAINTENANCE_FILES_MANIFEST_AND_STARTUP",
+  "rollback": "RESTORE_ONLY_AFTER_RECEIVER_PROVEN_STOPPED"
+}
