@@ -340,14 +340,31 @@ function existingDirectory(p){
 function outside(base,dir){const r=path.relative(base,dir);return r==='..'||r.startsWith('..'+path.sep)||path.isAbsolute(r)}
 // Paths and existing SEC settings are supplied only by the trusted host adapter.
 // Do not create a new permit root or infer a guard from the caller's JSON.
+// Emit only fixed reason codes; never expose local paths, env values or ledger bytes.
+const identityContextCodes=new Set([
+ 'IDENTITY_COLLECTION_DATA_ROOT_UNVERIFIED',
+ 'IDENTITY_COLLECTION_WORKSPACE_UNVERIFIED',
+ 'IDENTITY_COLLECTION_SEC_GUARD_UNVERIFIED',
+ 'IDENTITY_COLLECTION_SEC_ROOT_UNVERIFIED',
+ 'IDENTITY_COLLECTION_SEC_LEDGER_MISSING',
+ 'IDENTITY_COLLECTION_SEC_LEDGER_UNVERIFIED'
+]);
+function contextDirectory(p,code){
+ try{return existingDirectory(p);}catch{throw Error(code);}
+}
 export function identityCollectionContext({base,workspace,env}){
- const data=existingDirectory(base),work=existingDirectory(workspace);
+ const data=contextDirectory(base,'IDENTITY_COLLECTION_DATA_ROOT_UNVERIFIED');
+ const work=contextDirectory(workspace,'IDENTITY_COLLECTION_WORKSPACE_UNVERIFIED');
  need(outside(data,work)&&outside(work,data),'IDENTITY_COLLECTION_WORKSPACE_UNVERIFIED');
  need(env?.ZGMINI_SEC_SHARED_GUARD_ENABLED==='true','IDENTITY_COLLECTION_SEC_GUARD_UNVERIFIED');
- const permit=existingDirectory(env.ZGMINI_SEC_SHARED_STATE_ROOT);
- const ledger=path.join(permit,'sec-shared-reservations.json'),s=fs.lstatSync(ledger);
+ const permit=contextDirectory(env.ZGMINI_SEC_SHARED_STATE_ROOT,'IDENTITY_COLLECTION_SEC_ROOT_UNVERIFIED');
+ const ledger=path.join(permit,'sec-shared-reservations.json');
+ let s,state;
+ try{s=fs.lstatSync(ledger);}
+ catch(e){throw Error(e?.code==='ENOENT'?'IDENTITY_COLLECTION_SEC_LEDGER_MISSING':'IDENTITY_COLLECTION_SEC_LEDGER_UNVERIFIED');}
  need(s.isFile()&&!s.isSymbolicLink()&&s.nlink===1&&s.size>0&&s.size<=4096,'IDENTITY_COLLECTION_SEC_LEDGER_UNVERIFIED');
- const state=JSON.parse(fs.readFileSync(ledger,'utf8'));
+ try{state=JSON.parse(fs.readFileSync(ledger,'utf8'));}
+ catch{throw Error('IDENTITY_COLLECTION_SEC_LEDGER_UNVERIFIED');}
  need(state?.version===1&&Number.isSafeInteger(state.cooldownUntil)&&state.cooldownUntil>=0&&(state.lastReservedAt===null||Number.isSafeInteger(state.lastReservedAt)&&state.lastReservedAt>0)&&Object.keys(state).every(k=>['version','cooldownUntil','lastReservedAt'].includes(k)),'IDENTITY_COLLECTION_SEC_LEDGER_UNVERIFIED');
  return {base:data,workspace:work,env:{ZGMINI_SEC_SHARED_GUARD_ENABLED:'true',ZGMINI_SEC_SHARED_STATE_ROOT:permit}};
 }
@@ -502,7 +519,7 @@ export async function observeFixedIdentityCollection(issue,{receipts,env,readJso
  // changes after execution. Only a new claim needs current effect context.
  if(!fs.existsSync(file)){
   try{identityCollectionContext(context);}
-  catch{return {status:'BLOCKED',code:'IDENTITY_COLLECTION_EXISTING_CONTEXT_UNVERIFIED'};}
+  catch(e){return {status:'BLOCKED',code:identityContextCodes.has(e?.message)?e.message:'IDENTITY_COLLECTION_EXISTING_CONTEXT_UNVERIFIED'};}
  }
  return pollFixedIdentityCollection(issue,{receipts,startFixedWorker:job=>launchFixedIdentityWorker(job,{context,receipts,readJson,launch,node})});
 }

@@ -122,7 +122,7 @@ test('claimed worker binds exact staged module and publishes one immutable termi
 test('new collection without verified existing guard never claims or starts a worker',async()=>{
  const ctx=fixture();try{
   const result=await observeFixedIdentityCollection(issue(),{receipts:ctx.workspace,env:{},dataRoot:ctx.base,launch:()=>{throw Error('MUST_NOT_START')}});
-  assert.equal(result.code,'IDENTITY_COLLECTION_EXISTING_CONTEXT_UNVERIFIED');
+  assert.equal(result.code,'IDENTITY_COLLECTION_SEC_GUARD_UNVERIFIED');
   assert.deepEqual(fs.readdirSync(ctx.workspace),[]);
  }finally{fs.rmSync(ctx.root,{recursive:true,force:true})}
 });
@@ -146,5 +146,25 @@ test('fixed private result delivery reads only retained bytes, retries upload wi
   assert.equal(deliverFixedIdentityResult(opts).status,'DELIVERED');
   assert.equal(puts,1);
   assert.equal(deliverFixedIdentityResult({...opts,resultSha256:'a'.repeat(64)}).status,'PENDING');
+ }finally{fs.rmSync(ctx.root,{recursive:true,force:true})}
+});
+
+test('blocked collection reports bounded context reasons before any claim or worker launch',async()=>{
+ const ctx=fixture();
+ try{
+  const observe=(overrides={})=>observeFixedIdentityCollection(issue(),{receipts:ctx.workspace,env:ctx.env,dataRoot:ctx.base,launch:()=>{throw Error('MUST_NOT_START')},...overrides});
+  const absent=path.join(ctx.root,'missing');
+  assert.equal((await observe({dataRoot:absent})).code,'IDENTITY_COLLECTION_DATA_ROOT_UNVERIFIED');
+  assert.equal((await observe({receipts:ctx.base})).code,'IDENTITY_COLLECTION_WORKSPACE_UNVERIFIED');
+  assert.equal((await observe({env:{...ctx.env,ZGMINI_SEC_SHARED_STATE_ROOT:absent}})).code,'IDENTITY_COLLECTION_SEC_ROOT_UNVERIFIED');
+  const ledger=path.join(ctx.env.ZGMINI_SEC_SHARED_STATE_ROOT,'sec-shared-reservations.json');
+  fs.unlinkSync(ledger);
+  assert.equal((await observe()).code,'IDENTITY_COLLECTION_SEC_LEDGER_MISSING');
+  fs.writeFileSync(ledger,'SECRET_FIXTURE_INVALID_JSON');
+  const invalid=await observe();
+  assert.deepEqual(invalid,{status:'BLOCKED',code:'IDENTITY_COLLECTION_SEC_LEDGER_UNVERIFIED'});
+  assert.doesNotMatch(JSON.stringify(invalid),/SECRET_FIXTURE/);
+  assert.deepEqual(fs.readdirSync(ctx.workspace),[]);
+  assert.deepEqual(fs.readdirSync(ctx.base),[]);
  }finally{fs.rmSync(ctx.root,{recursive:true,force:true})}
 });
