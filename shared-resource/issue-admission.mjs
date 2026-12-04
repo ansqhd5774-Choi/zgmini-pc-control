@@ -1,5 +1,8 @@
 // SOURCE_ONLY universal GitHub Issue ingress contract. New shared-resource
 // routes register one descriptor here; workflow protection stays fail closed.
+import {INDEPENDENT_WRITER_REQUEST_SCHEMA,INDEPENDENT_WRITER_REPLAN_SCHEMA,
+  validateIndependentWriterIssueEnvelope} from '../tools/maintenance-contract.mjs';
+
 const REPO='ansqhd5774-Choi/zgmini-pc-control';
 const UUID=/^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
 const SHA64=/^[a-f0-9]{64}$/;
@@ -106,6 +109,21 @@ export function inspectSharedIssueAdmission({title,labels,body}) {
   let req;
   try{req=JSON.parse(body);}catch{return Object.freeze({state:'REJECTED_AT_ADMISSION',
     code:'REQUEST_JSON_INVALID',kind});}
+  // The legacy and independent Writer B contracts share title and B label.
+  // Delegate only an exact independent envelope with all three labels. This
+  // is a source-only classifier, not execution admission or authorization;
+  // the authenticated Receiver still validates the protected evidence.
+  if(kind==='writer-source-b'&&
+    [INDEPENDENT_WRITER_REQUEST_SCHEMA,INDEPENDENT_WRITER_REPLAN_SCHEMA].includes(req?.schema)){
+    if(['pc-maintenance','pc-independent','pc-writer-b-install'].every(n=>labelNames.includes(n))){
+      try{
+        validateIndependentWriterIssueEnvelope(req,{actor:'ansqhd5774-Choi',controlRepository:REPO});
+        return Object.freeze({state:'UNMANAGED',code:'INDEPENDENT_WRITER_RECEIVER_ROUTE'});
+      }catch{}
+    }
+    return Object.freeze({state:'REJECTED_AT_ADMISSION',
+      code:'REQUEST_MANIFEST_OR_IDENTITY_INVALID',kind});
+  }
   if(!validRequest(route,req))return Object.freeze({
     state:'REJECTED_AT_ADMISSION',code:'REQUEST_MANIFEST_OR_IDENTITY_INVALID',kind});
   return Object.freeze({state:'ADMITTED_TO_WORKFLOW',code:'EXACT_ROUTE_VERIFIED',kind,

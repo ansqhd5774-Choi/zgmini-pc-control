@@ -297,3 +297,40 @@ test('private and public intake use Node24 while preserving separate routing',()
   'actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020'
  ])assert.ok(!publicPart.includes(forbidden),'public obsolete or host scope: '+forbidden);
 });
+
+test('#5926 exact independent Writer B and restored replan are delegated without a false rejection',async()=>{
+ const original={schema:'ZGMINI_PC_WRITER_INDEPENDENT_B_REQUEST_V1',
+  requestId:'18830000-5921-4db6-9c31-202612050001',
+  chatId:'18830000-2026-4f3b-8e20-202612040001',
+  operation:'pc-writer-source-install',controlRepository:repo,
+  preimageIssueNumber:5921,effectSha256:'c66c8d6a4b8678b84142a33c6dd05da2619312aa3f53716a68afb00804c68d78'};
+ const labels=['pc-maintenance','pc-independent','pc-writer-b-install'].map(name=>({name}));
+ const make=(req=original)=>({...issue(),labels,body:JSON.stringify(req)});
+ const delegated={state:'UNMANAGED',code:'INDEPENDENT_WRITER_RECEIVER_ROUTE'};
+ const replan={...original,schema:'ZGMINI_PC_WRITER_INDEPENDENT_B_REPLAN_V1',
+  replanFromIssueNumber:5900,replanFromRequestId:'18830000-5900-4db6-9c31-202612050002'};
+ for(const req of [original,replan]){
+  const exact=make(req);
+  assert.deepEqual(inspectSharedIssueAdmission(exact),delegated);
+  let ioCalls=0;
+  const forbidden=async()=>{ioCalls++;throw Error('unexpected comment IO');};
+  const ev={...event(),repository:{full_name:repo,private:false,id:1442936296,owner:{id:327938088}},
+   sender:{login:owner,id:327938088},issue:{...exact,user:{login:owner,id:327938088}}};
+  assert.deepEqual(await reportRejectedAdmission(ev,{listComments:forbidden,postComment:forbidden,getComment:forbidden}),
+   {state:'UNMANAGED',pcOperationalWrites:0,automaticPcRetries:0});
+  assert.equal(ioCalls,0);
+  await assert.rejects(reportRejectedAdmission({...ev,sender:{...ev.sender,id:1}},{}),/EVENT_NOT_ALLOWED/);
+ }
+ for(const req of [{...original,effectSha256:'bad'},{...original,preimageIssueNumber:0},
+  {...original,requestId:'bad'},{...original,chatId:'bad'},{...original,controlRepository:'other/repo'},
+  {...original,operation:'other'},{...original,approvalManifestPath:'extra'},
+  {...replan,replanFromIssueNumber:original.preimageIssueNumber},
+  {...replan,replanFromRequestId:original.requestId}]){
+  assert.equal(inspectSharedIssueAdmission(make(req)).state,'REJECTED_AT_ADMISSION');
+ }
+ for(const label of labels)
+  assert.equal(inspectSharedIssueAdmission({...make(),labels:labels.filter(x=>x!==label)}).state,'REJECTED_AT_ADMISSION');
+ assert.equal(inspectSharedIssueAdmission({...make(),title:'other'}).state,'REJECTED_AT_ADMISSION');
+ assert.equal(inspectSharedIssueAdmission(base()).state,'ADMITTED_TO_WORKFLOW');
+ assert.equal(inspectSharedIssueAdmission({...base(),body:JSON.stringify({...request(),approvalManifestSha256:'bad'})}).state,'REJECTED_AT_ADMISSION');
+});
