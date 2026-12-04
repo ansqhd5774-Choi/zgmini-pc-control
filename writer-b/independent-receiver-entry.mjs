@@ -4,7 +4,7 @@ import {readIndependentWriterRequest,authorizeIndependentScopedWriter,sha256,val
 import {validateScopedPreparationIssue,readScopedWriterLedger} from './single-pc-owner-once.mjs';
 import {validatePreimageApproval} from '../controller/preimage-manifest-contract.mjs';
 import {assertScopedWriterBBaseBeforeCandidate,prepareScopedWriterBValidated,makeWindowsBAdapter} from './windows-adapter.mjs';
-import {performWriterBInstall,safeWriterBIdleObservation} from './installer.mjs';
+import {performWriterBInstall,safeWriterBIdleObservation,safeWriterBPreimageCheck} from './installer.mjs';
 import {writerBImportDiagnosticProjection} from './import-availability.mjs';
 const need=(ok,code)=>{if(!ok)throw Object.assign(Error(code),{code});};
 
@@ -47,6 +47,7 @@ async function executeValidatedIndependentWriterB({repository,identity,issue,con
  return {status:result.status,code:result.code??result.status,requestId:auth.requestId,
   ...writerBImportDiagnosticProjection(result),
   ...(safeWriterBIdleObservation(result)?{idleObservation:safeWriterBIdleObservation(result)}:{}),
+  ...(safeWriterBPreimageCheck(result)?{guardCheck:safeWriterBPreimageCheck(result)}:{}),
   effectSha256:request.effectSha256,manifestSha256:auth.manifestSha256,
   candidateSourceSha:auth.manifest.candidateSourceSha,
   ...(result.status==='WRITER_B_INSTALLED_VERIFIED'?{sourceSha:result.sourceSha,

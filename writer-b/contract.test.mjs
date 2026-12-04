@@ -430,3 +430,9 @@ test('explicit restored replan is sealed only for the exact original effect and 
  assert.equal(a.restoredRequestId,original);
  assert.doesNotThrow(()=>assertAuthenticatedWriterBIssue(a));
 });
+
+test('#5871 preparation Base exact guard diagnostics retain original STOP',()=>{
+ for(const [edit,guardCheck] of [[x=>x.observed.head=B,'BASE_HEAD_DRIFT'],[x=>x.observed.configSource=B,'BASE_CONFIG_SOURCE_DRIFT'],[x=>x.observed.originalConfigSha256=H('different'),'BASE_CONFIG_HASH_DRIFT'],[x=>delete x.observed.beforeSha256,'BASE_FILE_MAP'],[x=>x.observed.beforeSha256={},'BASE_FILE_COUNT'],[x=>x.observed.targetPathsClean=false,'BASE_TARGET_CLEAN']]){
+  const x=scopedPreparation();edit(x);assert.throws(()=>bindWriterBPreimage(x),{code:'WRITER_B_PREIMAGE_BASE_STOP',guardCheck});
+ }
+});

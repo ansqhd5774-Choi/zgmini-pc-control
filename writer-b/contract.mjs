@@ -284,25 +284,31 @@ export function validateWriterBPreimageReceipt({request,ledger,effect}={}){
  }
  return {result,previous};
 }
+function requirePreparationBase(ok,check){
+ if(!ok)throw Object.assign(new Error('WRITER_B_PREIMAGE_BASE_STOP'),{
+  code:'WRITER_B_PREIMAGE_BASE_STOP',guardCheck:check});
+}
 // Base-only observation cannot bind files or authorize installation.
 export function assertWriterBPreimageBase(result,observed){
- need(object(result)&&object(observed)&&
-  result.sourceRoot==='projects/zgmini-earnings-history-pc-release'&&
-  result.sourceRootAbsolute==='E:\\ZGmini\\projects\\zgmini-earnings-history-pc-release'&&
-  observed.sourceRoot===result.sourceRootAbsolute&&
-  SHA40.test(result.sourceHead??'')&&result.sourceHead===result.approvedConfigSource&&
-  result.sourceHead===observed.head&&result.approvedConfigSource===observed.configSource&&
-  result.r6Config?.status==='PASS'&&SHA64.test(result.r6Config.configSha256??'')&&
-  result.r6Config.configSha256===observed.originalConfigSha256,
-  'WRITER_B_PREIMAGE_BASE_STOP');
+ requirePreparationBase(object(result)&&object(observed),'BASE_OBJECT');
+ requirePreparationBase(result.sourceRoot==='projects/zgmini-earnings-history-pc-release','BASE_RELATIVE_ROOT');
+ requirePreparationBase(result.sourceRootAbsolute==='E:\\ZGmini\\projects\\zgmini-earnings-history-pc-release','BASE_ABSOLUTE_ROOT');
+ requirePreparationBase(observed.sourceRoot===result.sourceRootAbsolute,'BASE_OBSERVED_ROOT');
+ requirePreparationBase(SHA40.test(result.sourceHead??''),'BASE_HEAD_FORMAT');
+ requirePreparationBase(result.sourceHead===result.approvedConfigSource,'BASE_ORIGINAL_SOURCE_PAIR');
+ requirePreparationBase(result.sourceHead===observed.head,'BASE_HEAD_DRIFT');
+ requirePreparationBase(result.approvedConfigSource===observed.configSource,'BASE_CONFIG_SOURCE_DRIFT');
+ requirePreparationBase(result.r6Config?.status==='PASS','BASE_CONFIG_STATUS');
+ requirePreparationBase(SHA64.test(result.r6Config.configSha256??''),'BASE_CONFIG_HASH_FORMAT');
+ requirePreparationBase(result.r6Config.configSha256===observed.originalConfigSha256,'BASE_CONFIG_HASH_DRIFT');
 }
 
 export function bindWriterBPreimage({request,ledger,effect,observed}={}){
  const {result,previous}=validateWriterBPreimageReceipt({request,ledger,effect});
  const seen=new Set();
- need(object(observed)&&object(observed.beforeSha256)&&
-  Object.keys(observed.beforeSha256).length===effect.files.length&&
-  observed.targetPathsClean===true,'WRITER_B_PREIMAGE_BASE_STOP');
+ requirePreparationBase(object(observed)&&object(observed.beforeSha256),'BASE_FILE_MAP');
+ requirePreparationBase(Object.keys(observed.beforeSha256).length===effect.files.length,'BASE_FILE_COUNT');
+ requirePreparationBase(observed.targetPathsClean===true,'BASE_TARGET_CLEAN');
  assertWriterBPreimageBase(result,observed);
  seen.clear();
  const files=effect.files.map(f=>{

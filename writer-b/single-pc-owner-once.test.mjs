@@ -210,3 +210,9 @@ test('#5551 preparation reuses only approved AFTER parsing and probes current de
   existing:ref=>{assert.equal(ref,'lib/different.mjs');probes++;return true;}}).status,'PASS');
  assert.equal(probes,4);
 });
+
+test('#5871 open A and invalid Owner remain distinct blocked guards',()=>{
+ const x=fixture(),a={repository:x.repository,identity:x.identity,number:5437,issue:{...x.issue,number:5437,title:'pc-job',state:'open',labels:[{name:'pc-job'}]}};
+ assert.throws(()=>validateScopedPreparationIssue(a),{code:'WRITER_B_PREPARATION_OWNER_STOP',guardCheck:'OWNER_ISSUE_NOT_CLOSED'});
+ assert.throws(()=>validateScopedPreparationIssue({...a,identity:{...a.identity,id:-1}}),{code:'WRITER_B_PREPARATION_OWNER_STOP',guardCheck:'OWNER_IDENTITY_ID'});
+});

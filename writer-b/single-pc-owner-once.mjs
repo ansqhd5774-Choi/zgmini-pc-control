@@ -38,16 +38,26 @@ function run(binary,args,{git=false}={}){
 }
 const api=route=>JSON.parse(run('gh',['api',route]));
 
+function requirePreparationOwner(ok,check){
+ if(!ok)throw Object.assign(new Error('WRITER_B_PREPARATION_OWNER_STOP'),{
+  code:'WRITER_B_PREPARATION_OWNER_STOP',guardCheck:check});
+}
 // Closed A requests may be read by the same authenticated local Owner.
 // This does not accept any B request, arbitrary path or execution command.
 export function validateScopedPreparationIssue({repository,identity,issue,number}){
- need(repository?.id===FIXED.repositoryId&&repository.full_name===REPO&&
-  repository.private===false&&repository.owner?.id===FIXED.ownerId&&
-  identity?.id===FIXED.ownerId&&identity.login==='ansqhd5774-Choi'&&
-  issue?.user?.id===FIXED.ownerId&&issue.user.login===identity.login&&
-  issue.number===number&&issue.state==='closed'&&!issue.pull_request&&
-  issue.title==='pc-job'&&issue.labels?.some(x=>x.name==='pc-job'),
-  'WRITER_B_PREPARATION_OWNER_STOP');
+ requirePreparationOwner(repository?.id===FIXED.repositoryId,'OWNER_REPO_ID');
+ requirePreparationOwner(repository.full_name===REPO,'OWNER_REPO_NAME');
+ requirePreparationOwner(repository.private===false,'OWNER_REPO_VISIBILITY');
+ requirePreparationOwner(repository.owner?.id===FIXED.ownerId,'OWNER_REPO_OWNER');
+ requirePreparationOwner(identity?.id===FIXED.ownerId,'OWNER_IDENTITY_ID');
+ requirePreparationOwner(identity.login==='ansqhd5774-Choi','OWNER_IDENTITY_LOGIN');
+ requirePreparationOwner(issue?.user?.id===FIXED.ownerId,'OWNER_ISSUE_AUTHOR_ID');
+ requirePreparationOwner(issue.user.login===identity.login,'OWNER_ISSUE_AUTHOR_LOGIN');
+ requirePreparationOwner(issue.number===number,'OWNER_ISSUE_NUMBER');
+ requirePreparationOwner(issue.state==='closed','OWNER_ISSUE_NOT_CLOSED');
+ requirePreparationOwner(!issue.pull_request,'OWNER_ISSUE_TYPE');
+ requirePreparationOwner(issue.title==='pc-job','OWNER_ISSUE_TITLE');
+ requirePreparationOwner(issue.labels?.some(x=>x.name==='pc-job'),'OWNER_ISSUE_LABEL');
  let request;
  try{request=JSON.parse(issue.body);}catch{need(false,'WRITER_B_PREPARATION_REQUEST_STOP');}
  const keys=['schema','requestId','chatId','operation','sourceRepository','sourceBranch',

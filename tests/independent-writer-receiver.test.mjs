@@ -185,3 +185,13 @@ test('natural-idle failure keeps bounded aggregate through existing independent 
   lastBlocker:{...idleObservation.lastBlocker,state:3}};
  assert.deepEqual(normalizedResult(r,{...raw,idleObservation:ready},code).idleObservation,ready);
 });
+
+test('#5871 fixed guard diagnostics survive receipt normalization without private values',()=>{
+ const r={...request,writerEffectSha256:H,targetControllerSha:null};
+ for(const [code,guardCheck] of [['WRITER_B_PREIMAGE_BASE_STOP','BASE_HEAD_DRIFT'],['WRITER_B_PREPARATION_OWNER_STOP','OWNER_ISSUE_NOT_CLOSED'],['WRITER_B_PC_PREIMAGE_STOP','HEAD']]){
+  const raw={status:'BLOCKED',guardCheck,privateValue:'SECRET'},result=normalizedResult(r,raw,code);
+  assert.equal(result.code,code);assert.equal(result.guardCheck,guardCheck);assert.equal(result.firstFail,guardCheck);
+  assert.equal(JSON.stringify(result).includes('SECRET'),false);assert.deepEqual(normalizedResult(r,result,code),result);
+  const invalid=normalizedResult(r,{...raw,guardCheck:'SECRET'},code);assert.equal(invalid.guardCheck,undefined);assert.equal(invalid.firstFail,code);
+ }
+});
