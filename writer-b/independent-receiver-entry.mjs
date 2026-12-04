@@ -16,7 +16,7 @@ export async function executeIndependentWriterB(ports){
  catch(error){if(error&&typeof error==='object')Object.assign(error,writerBImportDiagnosticProjection(error));throw error;}
 }
 async function executeValidatedIndependentWriterB({repository,identity,issue,controlSha,
- getIssue,readApprovalBlob,stageCandidate,verifyOrigin,onInstallStart=()=>{}}){
+ getIssue,readApprovalBlob,stageCandidate,verifyOrigin,restoredWriterReplan,onInstallStart=()=>{}}){
  need(typeof verifyOrigin==='function'&&verifyOrigin()===true,'WRITER_B_INDEPENDENT_ORIGIN_STOP');
  const context={repository,identity,issue,controlSha};
  const request=readIndependentWriterRequest(context);
@@ -41,7 +41,7 @@ async function executeValidatedIndependentWriterB({repository,identity,issue,con
  need(fresh?.number===issue.number&&fresh.body===issue.body&&verifyOrigin()===true,
   'WRITER_B_INDEPENDENT_REQUEST_DRIFT_STOP');
  const auth=authorizeIndependentScopedWriter({...context,issue:fresh,effectBytes,aRequest,
-  aScope:scope,ledger,observed,manifest});
+  aScope:scope,ledger,observed,manifest,restoredWriterReplan});
  onInstallStart();
  const result=await performWriterBInstall(auth,makeWindowsBAdapter(auth,{candidateRoot}));
  return {status:result.status,code:result.code??result.status,requestId:auth.requestId,
