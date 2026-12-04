@@ -30,6 +30,28 @@ test('independent Writer failures preserve only safe candidate import diagnostic
  const bad={...importDiagnostics,diagnostics:[importDiagnostics.diagnostic,{...importDiagnostics.diagnostic,dependencyPath:'../private'}],diagnosticsOmitted:0};
  assert.deepEqual(writerImportDiagnosticProjection({importDiagnostics:bad}),{});
 });
+test('Core resume failure preserves only bounded actual observations across repeated normalization',()=>{
+ const code='WRITER_B_CORE_REENABLE_NOT_QUIET_STOP';
+ const lastBlocker={enabled:false,state:1,instances:0,relatedProcesses:0,unknownProcessLines:0,cycleLockPresent:true};
+ const idleObservation={windowMs:3000,samples:2,readySamples:0,activeSamples:2,otherSamples:0,maxReadyStreak:0,lastBlocker};
+ const r={...request,writerEffectSha256:H,targetControllerSha:null};
+ const raw={status:'WRITER_B_INSTALL_STOP_RESTORED',code,idleObservation:{...idleObservation,secret:'PRIVATE'}};
+ const normalized=normalizedResult(r,raw,code);
+ assert.equal(normalized.status,'FAILED');
+ assert.deepEqual(normalized.idleObservation,idleObservation);
+ assert.deepEqual(normalizedResult(r,normalized,code),normalized);
+ assert.equal(JSON.stringify(normalized).includes('PRIVATE'),false);
+ for(const invalid of [
+  {...idleObservation,samples:4},
+  {...idleObservation,activeSamples:0},
+  {...idleObservation,lastBlocker:{...lastBlocker,cycleLockPresent:false}},
+  {...idleObservation,lastBlocker:{...lastBlocker,enabled:true}},
+  {...idleObservation,lastBlocker:{...lastBlocker,state:9}},
+  {...idleObservation,lastBlocker:{...lastBlocker,relatedProcesses:'private'}}]){
+  assert.equal(normalizedResult(r,{...raw,idleObservation:invalid},code).idleObservation,undefined);
+ }
+ assert.equal(normalizedResult(r,{...raw,code:'WRITER_B_CONFIG_CAS_STOP'},'WRITER_B_CONFIG_CAS_STOP').idleObservation,undefined);
+});
 test('maximum bounded Writer import diagnostics fit the existing result budget',()=>{
  const diagnostics=Array.from({length:8},(_,i)=>({sourceKind:'APPROVED_AFTER',sourcePath:'scripts/pc-writer/'+('a'.repeat(150))+'.mjs',
   dependencyPath:'lib/'+('b'.repeat(160))+i+'.mjs',reason:'NOT_FOUND'}));
