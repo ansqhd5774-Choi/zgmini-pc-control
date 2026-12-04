@@ -1,0 +1,30 @@
+{
+  "schema": "ZGMINI_WRITER_B_PREPARATION_EFFECT_V1",
+  "status": "PREPARATION_ONLY",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "sourceBranch": "main",
+  "candidateSourceSha": "24d8e7f004de815fb7890b016ac0786399359d57",
+  "preimageIssueNumber": 5902,
+  "preimageRequestId": "pc-sector-r3-input-reuse-preimage-20261205-02",
+  "preimageManifestPath": "approvals/writer-preimage/sector-r3-input-reuse-20261205.json",
+  "preimageManifestSha256": "22e5da8aea61a34ef6ee056d9cb298e1d46079b2531a7b6fb3916cc9dfdb00d2",
+  "preimageExecutionSha": "f26d3c07ee4db79270659e4b048592904bbf6537",
+  "files": [
+    {
+      "change": "A",
+      "path": "scripts/pc-writer/sector-fear-greed-r3-input-cache.mjs",
+      "afterSha256": "1334868a89251b707bbeec0d52e84cef75c6a39373d804fa4b8da2da9b35400b"
+    },
+    {
+      "change": "M",
+      "path": "scripts/pc-writer/sector-fear-greed-r3-rolling-local.mjs",
+      "afterSha256": "6849f037facfae205ea8c63572a48e9fc776ff3dcfc65acb29d1be0c16687744"
+    },
+    {
+      "change": "M",
+      "path": "scripts/pc-writer/sector-fear-greed-r3-local-cycle.mjs",
+      "afterSha256": "1de20e9424656c5e02f0d25f12945f1ff957a24fad916a5d5d81fcb876bd9cf7"
+    }
+  ],
+  "protectedPaths": []
+}
