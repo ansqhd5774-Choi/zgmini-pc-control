@@ -118,3 +118,13 @@ fixture의 Controller/Receiver 종료·기존 잠금·CAS 불일치·중복·중
 Controller/Receiver 종료·중단·전송 실패는 fixture 검사이며 정상 PC를 고장 내서 검증하지 않았다.
 같은 버전 재조회가 새로운 버전의 실제 재설치를 검증한 것은 아니다. 최초 B 설치와 #5363 실제 복구 증거를 구분한다.
 원본 #5363 ledger와 역사 사후검사 UNKNOWN은 그대로다. 현재 설치 잠금 해제 사실과 혼동하지 않는다.
+
+## Watchdog CAS 설치 지연 검증의 자동 회수 (소스 구현)
+
+기존 `pc-watchdog-current-refresh` 원본 요청의 6필드 본문·Owner·두 라벨·manifest SHA를 그대로 사용한다. 새 복구 Issue, 새 Owner 승인, 새 Runner/Workflow, 임의 명령은 없다. 기존 독립 복구 수신기가 원본 `STATE_UNKNOWN / NEW_ORIGIN_VERIFIED / INSTALL_NEW_RUNTIME_HEALTH_UNVERIFIED`만 관측한다. 원래 journal·backup과 dead-owner nonce/생성 시각, 설치 목표 source, 실제 READY2 및 새 Watchdog를 확인한다. 다른 stage, 활성/미확인 소유자, 명시 PAUSE/DRAIN/GUARDIAN_STOP, 새 lease에는 기존 보호를 유지한다.
+
+수신기는 준비가 확인될 때만 인증된 Main의 정확 revision을 고정 checkout하고, 원본 명세 SHA와 실행기 출처·원본 Issue 재조회를 확인한 뒤 기존 실행기의 `--reconcile-auto <원본 UUID> <원본 manifest SHA256>`만 호출한다. 기존 CLI의 CAS, ACL, Guardian, 19파일, 정책·외부 핀·보호 상태 검사를 그대로 유지한다. Writer config source만 달라졌다면 실제 원본 백업·FINALIZED 원장·성공 영수증·현재 HEAD로 유일하게 검증되는 후속 설치만 자동 선택한다. 다중 승계나 다른 설정 변화는 자동 허용하지 않는다. 확인 불명은 해당 최종 검증에 한정하며 120초 backoff를 둔다.
+
+잠금은 원본 백업의 기존 archive에 단회 보관하고 원래 journal은 변경하지 않는다. archive 이후 중단은 post-release 검증부터 재개한다. 새 lease·명시 중지·journal 변화는 재검증한다. 완성 영수증은 fsync 및 no-replace link로 발행하며, 기존 `.reconciled.json`을 원본 요청에 묶어 재사용한다. stdout PASS만으로 완료하지 않는다. 결과 회신 실패는 저장 영수증만 다시 전달한다. 원본 UNKNOWN 이력은 유지하며 같은 Issue에 별도 WATCHDOG_RECONCILIATION 결과를 남긴다.
+
+실제 배포 전에는 설치된 수신기가 이 자동 회수 계약을 지원한다고 간주하지 않는다. 기존 recovery-lane bootstrap의 현재 CAS journal lease 유형 지원은 별도 실제 검증 대상이다. 기존 수신기의 controller-installed-recovery 계약에 Watchdog UUID를 억지로 넣거나 보호를 끄지 않는다. 이 변경은 현재 운영 잠금을 임의 회수하는 명령이 아니다. 해당 경로의 Windows 통합/운영 검증 전까지 기존 인증된 수동 reconcile 계약도 유지한다.

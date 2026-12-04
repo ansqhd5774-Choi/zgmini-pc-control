@@ -328,3 +328,43 @@ test('scoped recovery polling rejects invalid targets before touching any runtim
  const {pollIndependentRecoveryLane}=await import('../tools/independent-recovery-lane.mjs');
  for(const issueNumber of [0,-1,1.5,'5667'])await assert.rejects(()=>pollIndependentRecoveryLane({issueNumber}),/RECOVERY_LANE_ISSUE_SCOPE_INVALID/);
 });
+
+import {parseWatchdogLateRecoveryIssue,processWatchdogLateRecoveryIssue,verifiedWatchdogLateReceipt} from '../tools/independent-recovery-lane.mjs';
+const lateIssue=()=>({number:9001,title:'pc-watchdog-current-refresh',state:'open',user:{id:327938088,login:'ansqhd5774-Choi'},labels:[{name:'pc-maintenance'},{name:'pc-independent'}],body:JSON.stringify({schema:'ZGMINI_INDEPENDENT_CAS_REMOTE_REFRESH_V1',operation:'current-bundle-refresh',requestId:'11111111-2222-4333-8444-555555555555',sourceSha:'a'.repeat(40),runnerName:'zgmini-pc-05',manifestSha256:'b'.repeat(64)})});
+const lateReceipt=()=>({schema:'ZGMINI_INDEPENDENT_CAS_INSTALL_RECONCILIATION_V1',requestId:parseWatchdogLateRecoveryIssue(lateIssue()).requestId,sourceSha:'a'.repeat(40),status:'PASS',code:'INDEPENDENT_CAS_LATE_HEALTH_VERIFIED',stage:'HEALTHY_AFTER_RELEASE',originalStatus:'STATE_UNKNOWN',installReexecuted:false,rotationReexecuted:false,originalJournalPreserved:true,leaseArchived:true,at:'2026-12-04T08:00:00Z'});
+test('late recovery uses only original authenticated refresh contract',()=>{
+ assert.ok(parseWatchdogLateRecoveryIssue(lateIssue()));
+ for(const mutate of [i=>i.state='closed',i=>i.user.id++,i=>i.labels.pop(),i=>i.pull_request={},i=>i.title='pc-independent-research',i=>{const r=JSON.parse(i.body);r.command='--apply';i.body=JSON.stringify(r)},i=>{const r=JSON.parse(i.body);r.requestId='../bad';i.body=JSON.stringify(r)}]){
+  const i=lateIssue();mutate(i);assert.equal(parseWatchdogLateRecoveryIssue(i),null);
+ }
+});
+test('no health proof and cooldown never stage or execute',async()=>{
+ let staged=0,executed=0;
+ const p={observe:async()=>({ready:false}),stage:()=>{staged++;},execute:()=>{executed++;}};
+ assert.equal((await processWatchdogLateRecoveryIssue(lateIssue(),p)).code,'WATCHDOG_LATE_RECOVERY_WAIT');
+ p.observe=async()=>({ready:true});p.canAttempt=()=>false;
+ assert.equal((await processWatchdogLateRecoveryIssue(lateIssue(),p)).code,'WATCHDOG_LATE_RECOVERY_BACKOFF');
+ assert.equal(staged,0);assert.equal(executed,0);
+});
+test('original request revocation or readiness change cannot invoke finalizer',async()=>{
+ let executed=0,observed=0;
+ const p={observe:async()=>({ready:true}),stage:()=>'/fixed',readIssue:()=>({...lateIssue(),state:'closed'}),execute:()=>{executed++;}};
+ await assert.rejects(processWatchdogLateRecoveryIssue(lateIssue(),p),/REQUEST_CHANGED/);
+ p.readIssue=lateIssue;p.observe=async()=>({ready:++observed===1});
+ assert.equal((await processWatchdogLateRecoveryIssue(lateIssue(),p)).code,'WATCHDOG_LATE_RECOVERY_WAIT');assert.equal(executed,0);
+});
+test('late finalizer success is accepted only from saved receipt; repeated delivery never executes again',async()=>{
+ let saved=null,executions=0,stages=0,posts=0;
+ const p={observe:async()=>saved?{receipt:saved}:{ready:true},stage:()=>{stages++;return '/fixed'},readIssue:lateIssue,execute:()=>{executions++;saved=lateReceipt();return {status:'UNKNOWN'}},publish:()=>{posts++;}};
+ assert.equal((await processWatchdogLateRecoveryIssue(lateIssue(),p)).status,'PASS');
+ assert.equal((await processWatchdogLateRecoveryIssue(lateIssue(),p)).reused,true);
+ assert.equal(executions,1);assert.equal(stages,1);assert.equal(posts,2);
+});
+test('stdout PASS without persisted receipt is not success; recovery result can be delivered after publication outage',async()=>{
+ let saved=null,executions=0;
+ const p={observe:async()=>saved?{receipt:saved}:{ready:true},stage:()=>'/fixed',readIssue:lateIssue,execute:()=>{executions++;return {status:'PASS',code:'INDEPENDENT_CAS_LATE_HEALTH_VERIFIED'}},publish:()=>{throw Error('network unavailable')}};
+ assert.equal((await processWatchdogLateRecoveryIssue(lateIssue(),p)).status,'BLOCKED');
+ saved=lateReceipt();await assert.rejects(processWatchdogLateRecoveryIssue(lateIssue(),p),/network unavailable/);
+ p.publish=()=>{};assert.equal((await processWatchdogLateRecoveryIssue(lateIssue(),p)).reused,true);assert.equal(executions,1);
+ for(const bad of [{requestId:'different'},{sourceSha:'c'.repeat(40)},{installReexecuted:true},{rotationReexecuted:true},{leaseArchived:false},{originalJournalPreserved:false},{stage:'NEW_ORIGIN_VERIFIED'}])assert.equal(verifiedWatchdogLateReceipt(parseWatchdogLateRecoveryIssue(lateIssue()),{...saved,...bad}),false);
+});
