@@ -2,7 +2,7 @@
 // No caller-provided paths, commands, URLs, export names or environment.
 import fs from 'node:fs';
 import path from 'node:path';
-import {createHash} from 'node:crypto';
+import {createHash,randomUUID} from 'node:crypto';
 export const identityCollectionSchema='ZGMINI_COMPANY_IDENTITY_COLLECTION_V1';
 export const identitySourceSha='c143d0583abe6c822a52645490a6e4d1ee55a462';
 export const identitySourceEntry='scripts/research/company-universe-intake.mjs';
@@ -35,7 +35,9 @@ export function identityCollectionContext({base,workspace,env}){
  need(env?.ZGMINI_SEC_SHARED_GUARD_ENABLED==='true','IDENTITY_COLLECTION_SEC_GUARD_UNVERIFIED');
  const permit=existingDirectory(env.ZGMINI_SEC_SHARED_STATE_ROOT);
  const ledger=path.join(permit,'sec-shared-reservations.json'),s=fs.lstatSync(ledger);
- need(s.isFile()&&!s.isSymbolicLink()&&s.nlink===1&&s.size>0&&s.size<=1048576,'IDENTITY_COLLECTION_SEC_LEDGER_UNVERIFIED');
+ need(s.isFile()&&!s.isSymbolicLink()&&s.nlink===1&&s.size>0&&s.size<=4096,'IDENTITY_COLLECTION_SEC_LEDGER_UNVERIFIED');
+ const state=JSON.parse(fs.readFileSync(ledger,'utf8'));
+ need(state?.version===1&&Number.isSafeInteger(state.cooldownUntil)&&state.cooldownUntil>=0&&(state.lastReservedAt===null||Number.isSafeInteger(state.lastReservedAt)&&state.lastReservedAt>0)&&Object.keys(state).every(k=>['version','cooldownUntil','lastReservedAt'].includes(k)),'IDENTITY_COLLECTION_SEC_LEDGER_UNVERIFIED');
  return {base:data,workspace:work,env:{ZGMINI_SEC_SHARED_GUARD_ENABLED:'true',ZGMINI_SEC_SHARED_STATE_ROOT:permit}};
 }
 // Transport used BELOW the existing SEC quota guard. No automatic follow or
@@ -84,6 +86,7 @@ export async function runFixedIdentityCollection(request,{context,loadPinnedAcqu
 export async function stageFixedIdentitySource({sourceRoot,readJson,stageSource}){
  need(typeof stageSource==='function'&&typeof readJson==='function','IDENTITY_COLLECTION_SOURCE_LOADER_UNAVAILABLE');
  const request={schema:'ZGMINI_INDEPENDENT_RESEARCH_V1',requestId:'pc-1883-fixed-identity-source',sourceRepository:'ansqhd5774-Choi/zgmini',sourceSha:identitySourceSha,entry:identitySourceEntry,exportName:identitySourceExport,args:[],readPaths:[],packages:[],timeoutSeconds:600,checks:[]};
+ sourceRoot=existingDirectory(sourceRoot);
  const staged=await stageSource(request,sourceRoot,readJson);
  need(staged?.sourceSha===identitySourceSha&&/^[a-f0-9]{40}$/.test(staged.treeSha??'')&&Array.isArray(staged.files)&&staged.files.length>0&&staged.files.some(f=>f.path===identitySourceEntry),'IDENTITY_COLLECTION_SOURCE_UNVERIFIED');
  for(const f of staged.files){
@@ -102,7 +105,7 @@ export function authenticateIdentityCollectionIssue(issue){
 // Durable claim is separate from the ordinary research ledger. The parent
 // supplies the already ACL-verified receipt directory and launches only the
 // fixed worker. Unknown launch/outcome never grants a replay.
-export async function pollFixedIdentityCollection(issue,{receipts,startFixedWorker}={}){
+export async function pollFixedIdentityCollection(issue,{receipts,startFixedWorker,now=Date.now}={}){
  const request=authenticateIdentityCollectionIssue(issue),root=existingDirectory(receipts);
  const file=path.join(root,'identity-collection-'+request.requestId+'.json');
  const digest=hash(issue.body);
@@ -110,14 +113,14 @@ export async function pollFixedIdentityCollection(issue,{receipts,startFixedWork
  const readSafe=(p,max)=>{const st=fs.lstatSync(p);need(st.isFile()&&!st.isSymbolicLink()&&st.nlink===1&&st.size<=max&&path.relative(p,fs.realpathSync.native(p))==='','IDENTITY_COLLECTION_STATE_UNVERIFIED');return JSON.parse(fs.readFileSync(p,'utf8'));};
  if(fs.existsSync(file)){
   const state=readSafe(file,8192);
-  need(state.schema==='ZGMINI_COMPANY_IDENTITY_COLLECTION_CLAIM_V1'&&state.issueNumber===issue.number&&state.bodyDigest===digest&&state.requestId===request.requestId&&state.sourceSha===request.sourceSha,'IDENTITY_COLLECTION_STATE_UNVERIFIED');
-  if(!fs.existsSync(output))return {status:'UNKNOWN',code:'IDENTITY_COLLECTION_OUTCOME_UNVERIFIED'};
+  need(state.schema==='ZGMINI_COMPANY_IDENTITY_COLLECTION_CLAIM_V1'&&state.issueNumber===issue.number&&state.bodyDigest===digest&&state.requestId===request.requestId&&state.sourceSha===request.sourceSha&&/^[a-f0-9-]{36}$/.test(state.nonce??'')&&Number.isSafeInteger(state.startedAt),'IDENTITY_COLLECTION_STATE_UNVERIFIED');
+  if(!fs.existsSync(output))return now()-state.startedAt<=630000?{status:'QUEUED',code:'IDENTITY_COLLECTION_RUNNING'}:{status:'UNKNOWN',code:'IDENTITY_COLLECTION_OUTCOME_UNVERIFIED'};
   const result=readSafe(output,1048576);
-  need(result.schema==='ZGMINI_COMPANY_IDENTITY_COLLECTION_RESULT_V1'&&result.requestId===request.requestId&&result.sourceSha===request.sourceSha&&result.bodyDigest===digest&&result.issueNumber===issue.number&&result.publicationAllowed===false&&result.operationalDbWrites===0&&result.d1Writes===0&&['PASS','PARTIAL','FAIL'].includes(result.status),'IDENTITY_COLLECTION_RESULT_UNVERIFIED');
+  need(result.schema==='ZGMINI_COMPANY_IDENTITY_COLLECTION_RESULT_V1'&&result.requestId===request.requestId&&result.sourceSha===request.sourceSha&&result.bodyDigest===digest&&result.nonce===state.nonce&&result.issueNumber===issue.number&&result.publicationAllowed===false&&result.operationalDbWrites===0&&result.d1Writes===0&&['PASS','PARTIAL','FAIL'].includes(result.status),'IDENTITY_COLLECTION_RESULT_UNVERIFIED');
   return {status:result.status,code:'IDENTITY_COLLECTION_COMPLETED',resultSha256:hash(fs.readFileSync(output)),result};
  }
  need(typeof startFixedWorker==='function','IDENTITY_COLLECTION_WORKER_UNAVAILABLE');
- const claim={schema:'ZGMINI_COMPANY_IDENTITY_COLLECTION_CLAIM_V1',issueNumber:issue.number,bodyDigest:digest,requestId:request.requestId,sourceSha:request.sourceSha,startedAt:new Date().toISOString()};
+ const claim={schema:'ZGMINI_COMPANY_IDENTITY_COLLECTION_CLAIM_V1',issueNumber:issue.number,bodyDigest:digest,requestId:request.requestId,sourceSha:request.sourceSha,nonce:randomUUID(),startedAt:now()};
  const fd=fs.openSync(file,'wx',0o600);try{fs.writeFileSync(fd,JSON.stringify(claim)+'\n');fs.fsyncSync(fd);}finally{fs.closeSync(fd)}
  try{await startFixedWorker({request,claim,output});}catch{return {status:'UNKNOWN',code:'IDENTITY_COLLECTION_LAUNCH_UNVERIFIED'};}
  return {status:'QUEUED',code:'IDENTITY_COLLECTION_STARTED'};
