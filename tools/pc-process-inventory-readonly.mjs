@@ -35,6 +35,7 @@ import {createHash} from 'node:crypto';
 import {R6_TARGET,R6_SOURCE_SHA256,R6_CONTROLLER_SHA,R6_CONTROLLER_FILES} from '../watchdog-b/standby-r6-contract.mjs';
 import {inspectTask as inspectMarketParquetTask} from './marketparquet-task-source-readonly.mjs';
 import {inspectSecArchiveCoverage} from './company-sec-archive-coverage-readonly.mjs';
+import {identityCollectionContext} from './independent-cas-operation-handlers.mjs';
 import {inspectCompanyUniverseSources} from '../controller/company-universe-sources-readonly.mjs';
 import {inspectW03PaidPrivateReadonly,inspectD05PaidThemeFinalOutputsReadonly,inspectD05ConfiguredRegistrationReadonly} from './w03-paid-private-readonly.mjs';
 import {validateRunnerJobRefs,inspectRunnerJobHistory} from './runner-job-history-readonly.mjs';
@@ -830,6 +831,7 @@ export function authenticateProcess(event,env,role){
   const isW03Private=withW05&&raw.probe==='w03-paid-private-readonly';
   const isCompanySources=withW05&&raw.probe==='company-universe-sources-readonly';
   const isCompanySecCoverage=withW05&&raw.probe==='company-sec-archive-coverage-readonly';
+  const isCompanyIdentityContext=withW05&&raw.probe==='company-identity-context-readonly';
   const isFullMaintenance=withW05&&raw.probe==='maintenance-full-status-readonly';
   const isOperator=withW05&&raw.probe==='w05-operator-topology-readonly';
   const is2960=withW05&&raw.probe===PROBE2960;
@@ -874,7 +876,7 @@ export function authenticateProcess(event,env,role){
  const isCiActivation=withW05&&raw.probe===CI_CONTROLLER_B_ACTIVATION_PROBE;
  const isCiNativeLocal=withW05&&raw.probe===CI_NATIVE_PUBLISHER_LOCAL_PROBE;
  const isCiPolicyCas=withW05&&raw.probe===CI_CONTROLLER_B_POLICY_CAS_PROBE;
- const allowedOperatingProbe=withRecoveryCas||isRecoverySnapshot||isCiReceiver||isBacklog||isHttpProvider||is5186Receipt||is5187Receipt||is5188Receipt||is5189Receipt||isW06FixedReceipt||isW06CurrentPoint||isW01Public||isMarketTask||isHttp32||isW03Private||isCompanySources||isCompanySecCoverage||isFullMaintenance||isOperator||is2960||is3409||isEr1Postcheck||is3516||is4938||is5259||is4834||
+ const allowedOperatingProbe=withRecoveryCas||isRecoverySnapshot||isCiReceiver||isBacklog||isHttpProvider||is5186Receipt||is5187Receipt||is5188Receipt||is5189Receipt||isW06FixedReceipt||isW06CurrentPoint||isW01Public||isMarketTask||isHttp32||isW03Private||isCompanySources||isCompanySecCoverage||isCompanyIdentityContext||isFullMaintenance||isOperator||is2960||is3409||isEr1Postcheck||is3516||is4938||is5259||is4834||
   isD05Writer||isD05PrivateReceipt||isD05Theme||isD05Registration||is3160||isW052821Recovery||
   isCnnStaticGuard||isCnnGitPredicates||isCnnBPins||isCnnBResources||
   isCnnBCore||isW06Task||isR3Watchdog||isR3Wmi||isOrphanSeatMap||isOrphanConsoleCohort||isOrphanOwnerCas||isOrphanSelfNonce||isOrphanSixBirth||isOrphanSixBinary||isMaintenanceReceiver||isR4Runtime||isR5Runtime||isR6Runtime||isS6Preimage||isS6NextPreimage||isS6Predrain||isS6Journal||isS6CurrentJournal||isS6ReceiverLedger||isR4GuardianOrigin||isCiPolicyCas;
@@ -898,6 +900,7 @@ export function authenticateProcess(event,env,role){
   ...(isW03Private?{w03PaidPrivateReadonly:true}:{}),
   ...(isCompanySources?{companyUniverseSourcesReadonly:true}:{}),
   ...(isCompanySecCoverage?{companySecArchiveCoverageReadonly:true}:{}),
+  ...(isCompanyIdentityContext?{companyIdentityContextReadonly:true}:{}),
   ...(isHttp32?{http32CheckpointsReadonly:true}:{}),
   ...(isRecoverySnapshot?{historicalRecoverySnapshotReadonly:true}:{}),
   ...(isCiReceiver?{ciControllerBReceiverReadonly:true}:{}),
@@ -4161,6 +4164,23 @@ export function inspectS6PreDrainInputsReadonly({
  return projectS6PreDrainInputsReadonly({relatedLeaseCount,workflowCounts},now);
 }
 
+// #5779: current Runner environment only; not an attestation of the
+// separate Watchdog or scheduled Writer process. No environment value is returned.
+export function inspectCompanyIdentityContextReadonly(env=process.env,check=identityCollectionContext){
+ const allowed=new Set(['IDENTITY_COLLECTION_DATA_ROOT_UNVERIFIED','IDENTITY_COLLECTION_WORKSPACE_UNVERIFIED',
+  'IDENTITY_COLLECTION_SEC_GUARD_UNVERIFIED','IDENTITY_COLLECTION_SEC_ROOT_UNVERIFIED',
+  'IDENTITY_COLLECTION_SEC_LEDGER_MISSING','IDENTITY_COLLECTION_SEC_LEDGER_UNVERIFIED']);
+ const selected={ZGMINI_SEC_SHARED_GUARD_ENABLED:env.ZGMINI_SEC_SHARED_GUARD_ENABLED,
+  ZGMINI_SEC_SHARED_STATE_ROOT:env.ZGMINI_SEC_SHARED_STATE_ROOT};
+ let contextCode='IDENTITY_COLLECTION_CONTEXT_VERIFIED';
+ try{check({base:'E:/ZGmini/data/pc-writer',workspace:'E:/ZGmini/automation/pc-watchdog/independent-cas-receipts',env:selected});}
+ catch(e){contextCode=allowed.has(e?.message)?e.message:'IDENTITY_COLLECTION_EXISTING_CONTEXT_UNVERIFIED';}
+ return {scope:'OPERATING_RUNNER_PROCESS_ONLY',contextCode,
+  guardEnabled:selected.ZGMINI_SEC_SHARED_GUARD_ENABLED==='true',
+  sharedRootConfigured:typeof selected.ZGMINI_SEC_SHARED_STATE_ROOT==='string'&&selected.ZGMINI_SEC_SHARED_STATE_ROOT.length>0,
+  watchdogEnvironmentVerified:false,writerEnvironmentVerified:false,
+  providerCalls:0,operationalWrites:0,d1Writes:0};
+}
 export function collect(role,ctx,env=process.env){
  const host=os.hostname().toUpperCase();
  const runnerName=String(env.RUNNER_NAME||'');
@@ -4232,6 +4252,9 @@ export function collect(role,ctx,env=process.env){
   const http32TwoHostCheckpoints=inspectHttp32TwoHostCheckpoints();
   return {...base,status:http32TwoHostCheckpoints.status==='READ_ONLY_COLLECTED'?'PASS':'STATE_UNKNOWN',
    code:http32TwoHostCheckpoints.reason??'HTTP32_LOCAL_CHECKPOINTS_COLLECTED',http32TwoHostCheckpoints};
+ }
+ if(ctx.companyIdentityContextReadonly===true){
+  return {...base,status:'PASS',code:'COMPANY_IDENTITY_RUNNER_CONTEXT_OBSERVED',companyIdentityContext:inspectCompanyIdentityContextReadonly(env)};
  }
  if(ctx.companySecArchiveCoverageReadonly===true){
   const {status,code,...coverage}=inspectSecArchiveCoverage('E:/ZGmini/data');
@@ -4498,6 +4521,7 @@ export function toText(r){
   'memoryGroupCoverage='+(r.snapshot?.memoryGroupCoverage??'UNAVAILABLE'),
   'otherSubgroupCoverage='+(r.snapshot?.otherSubgroupCoverage??'UNAVAILABLE'),
   'maintenanceStatus='+(r.maintenance?.status??'NOT_APPLICABLE'),
+  ...(r.companyIdentityContext?['companyIdentityContext='+JSON.stringify(r.companyIdentityContext)]:[]),
   ...(r.w06FixedReceipt?['w06FixedReceipt='+JSON.stringify(r.w06FixedReceipt)]:[]),
   ...(r.w06CurrentPoint?['w06CurrentPoint='+JSON.stringify(r.w06CurrentPoint)]:[]),
   ...(r.w01PublicV2?['w01PublicV2='+JSON.stringify(r.w01PublicV2)]:[]),
