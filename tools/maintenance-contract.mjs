@@ -26,8 +26,37 @@ export function writerImportDiagnosticProjection(value){
 }
 // Revalidate the existing bounded observation shape at the independent B result boundary.
 export function writerCoreResumeObservationProjection(value){
- if(value?.code!=='WRITER_B_CORE_REENABLE_NOT_QUIET_STOP')return {};
- const x=value.idleObservation,last=x?.lastBlocker;
+ const code=value?.code;
+ const x=value?.idleObservation,last=x?.lastBlocker;
+ if(['WRITER_B_CORE_ACTIVE_WINDOW_DEFERRED','WRITER_B_CORE_WINDOW_UNVERIFIED_DEFERRED'].includes(code)){
+  // The installer already emits this bounded natural-idle aggregate. Keep
+  // the same numeric-only shape through Receiver normalization/readback.
+  if(!x||!Number.isSafeInteger(x.windowMs)||x.windowMs<1||x.windowMs>360000||
+   !Number.isSafeInteger(x.samples)||x.samples<1||x.samples>Math.ceil(x.windowMs/1500)+2||
+   ![x.readySamples,x.activeSamples,x.otherSamples].every(n=>Number.isSafeInteger(n)&&n>=0&&n<=x.samples)||
+   x.readySamples+x.activeSamples+x.otherSamples!==x.samples||
+   !Number.isSafeInteger(x.maxReadyStreak)||x.maxReadyStreak<0||x.maxReadyStreak>1||
+   x.maxReadyStreak>x.readySamples||(x.readySamples>0)!==(x.maxReadyStreak===1))return {};
+  const projected={windowMs:x.windowMs,samples:x.samples,readySamples:x.readySamples,
+   activeSamples:x.activeSamples,otherSamples:x.otherSamples,maxReadyStreak:x.maxReadyStreak};
+  if(last!==undefined){
+   if(!last||typeof last.enabled!=='boolean'||typeof last.cycleLockPresent!=='boolean'||
+    !['state','instances','relatedProcesses','unknownProcessLines'].every(k=>Number.isSafeInteger(last[k])&&last[k]>=0&&last[k]<=100000)||
+    last.state>4)return {};
+   const ready=last.enabled&&last.state===3&&last.instances===0&&last.relatedProcesses===0&&
+    last.unknownProcessLines===0&&!last.cycleLockPresent;
+   const active=last.cycleLockPresent||last.state===4||last.instances>0||last.relatedProcesses>0;
+   if((ready&&x.readySamples===0)||(active&&x.activeSamples===0)||
+    (!ready&&!active&&x.otherSamples===0)||
+    (code==='WRITER_B_CORE_ACTIVE_WINDOW_DEFERRED'&&!active)||
+    (code==='WRITER_B_CORE_WINDOW_UNVERIFIED_DEFERRED'&&active))return {};
+   projected.lastBlocker={enabled:last.enabled,state:last.state,instances:last.instances,
+    relatedProcesses:last.relatedProcesses,unknownProcessLines:last.unknownProcessLines,
+    cycleLockPresent:last.cycleLockPresent};
+  }
+  return {idleObservation:projected};
+ }
+ if(code!=='WRITER_B_CORE_REENABLE_NOT_QUIET_STOP')return {};
  if(!x||x.windowMs!==3000||!Number.isSafeInteger(x.samples)||x.samples<1||x.samples>3||
   x.readySamples!==0||x.maxReadyStreak!==0||
   ![x.activeSamples,x.otherSamples].every(n=>Number.isSafeInteger(n)&&n>=0&&n<=x.samples)||
