@@ -1,0 +1,14 @@
+{
+  "schema": "ZGMINI_PC_RESULT_V1",
+  "jobId": "run-47275495529-1-seat-5",
+  "requestId": "pc-w01-1832-core-cycle-checkpoint-20261204-01",
+  "operation": "core-status",
+  "seat": 5,
+  "status": "PASS",
+  "code": "PUBLIC_RESULT_CODE_REDACTED",
+  "actualExecutionSha": "f26d3c07ee4db79270659e4b048592904bbf6537",
+  "reportTransfer": {
+    "status": "SUMMARY_ONLY",
+    "code": "PUBLIC_REPOSITORY_REDACTED"
+  }
+}
