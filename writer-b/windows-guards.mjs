@@ -58,6 +58,7 @@ export async function restoreCoreAfterSourcePair(io,{reserved=false}={}){
  if(initialPair==='BASE'){enable();return;}
  const deadline=io.clock()+3000;
  const samples=reserved?1:3;
+ let activeSamples=0,otherSamples=0;
  for(let sample=0;sample<samples;sample++){
   if(sample>0){
    assertDefinition();
@@ -66,10 +67,20 @@ export async function restoreCoreAfterSourcePair(io,{reserved=false}={}){
   // Sample after the pair reads, not before them.
   const state=io.probe();
   need(state.enabled===false,'WRITER_B_CORE_REENABLE_TASK_STATE_CHANGED_STOP');
-  if(coreQuietFromProbe(state,io.cycleLockExists())){enable();return;}
+  const lock=io.cycleLockExists();
+  if(coreQuietFromProbe(state,lock)){enable();return;}
+  if(lock===true||state.state===4||state.instances>0||state.relatedProcesses>0)activeSamples++;
+  else otherSamples++;
   const remaining=deadline-io.clock();
-  if(sample===samples-1||remaining<=0)
-   stop('WRITER_B_CORE_REENABLE_NOT_QUIET_STOP');
+  if(sample===samples-1||remaining<=0){
+   // Preserve the failed sample, not a later post-rollback observation.
+   // No change to the quiet predicate, sample cap or approved hold.
+   throw Object.assign(Error('WRITER_B_CORE_REENABLE_NOT_QUIET_STOP'),{
+    code:'WRITER_B_CORE_REENABLE_NOT_QUIET_STOP',idleObservation:{
+     windowMs:3000,samples:sample+1,readySamples:0,activeSamples,otherSamples,maxReadyStreak:0,
+     lastBlocker:{enabled:state.enabled,state:state.state,instances:state.instances,
+      relatedProcesses:state.relatedProcesses,unknownProcessLines:state.unknownProcessLines,cycleLockPresent:lock}}});
+  }
   await io.wait(Math.min(1500,remaining));
  }
 }

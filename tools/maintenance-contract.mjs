@@ -24,6 +24,24 @@ export function writerImportDiagnosticProjection(value){
  }
  return {importDiagnostics:projected};
 }
+// Revalidate the existing bounded observation shape at the independent B result boundary.
+export function writerCoreResumeObservationProjection(value){
+ if(value?.code!=='WRITER_B_CORE_REENABLE_NOT_QUIET_STOP')return {};
+ const x=value.idleObservation,last=x?.lastBlocker;
+ if(!x||x.windowMs!==3000||!Number.isSafeInteger(x.samples)||x.samples<1||x.samples>3||
+  x.readySamples!==0||x.maxReadyStreak!==0||
+  ![x.activeSamples,x.otherSamples].every(n=>Number.isSafeInteger(n)&&n>=0&&n<=x.samples)||
+  x.activeSamples+x.otherSamples!==x.samples)return {};
+ if(!last||last.enabled!==false||typeof last.cycleLockPresent!=='boolean'||
+  !['state','instances','relatedProcesses','unknownProcessLines'].every(k=>Number.isSafeInteger(last[k])&&last[k]>=0&&last[k]<=100000)||
+  last.state>4)return {};
+ if([1,3].includes(last.state)&&last.instances===0&&last.relatedProcesses===0&&last.unknownProcessLines===0&&last.cycleLockPresent===false)return {};
+ const active=last.cycleLockPresent||last.state===4||last.instances>0||last.relatedProcesses>0;
+ if(active?x.activeSamples===0:x.otherSamples===0)return {};
+ return {idleObservation:{windowMs:3000,samples:x.samples,readySamples:0,activeSamples:x.activeSamples,
+  otherSamples:x.otherSamples,maxReadyStreak:0,lastBlocker:{enabled:false,state:last.state,instances:last.instances,
+   relatedProcesses:last.relatedProcesses,unknownProcessLines:last.unknownProcessLines,cycleLockPresent:last.cycleLockPresent}}};
+}
 import {CONVERSATION_TRACE_ID} from './source-bundle-register.mjs';
 export {SOURCE_BUNDLE_OPERATION,SOURCE_BUNDLE_ISSUE_TITLE,
   validateSourceBundleIssueEnvelope,validateSourceBundleBApproval}
