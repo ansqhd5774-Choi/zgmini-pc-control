@@ -4,13 +4,13 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
-import {identityCollectionSchema,identitySourceSha,validateIdentityCollectionRequest,identityCollectionContext,fixedIdentityTransport,runFixedIdentityCollection} from '../tools/independent-company-identity-effect.mjs';
+import {identityCollectionSchema,identitySourceSha,validateIdentityCollectionRequest,identityCollectionContext,fixedIdentityTransport,runFixedIdentityCollection,stageFixedIdentitySource,pollFixedIdentityCollection,authenticateIdentityCollectionIssue} from '../tools/independent-company-identity-effect.mjs';
 const req={schema:identityCollectionSchema,requestId:'18830000-5726-4aa1-8b01-202612040001',sourceSha:identitySourceSha};
 const urls=['https://www.nasdaqtrader.com/dynamic/SymDir/nasdaqlisted.txt','https://www.nasdaqtrader.com/dynamic/SymDir/otherlisted.txt','https://www.sec.gov/files/company_tickers_exchange.json'];
 function fixture(){
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'identity-effect-'));
  const [base,workspace,permit]=['base','workspace','permit'].map(x=>{const p=path.join(root,x);fs.mkdirSync(p);return p});
- fs.writeFileSync(path.join(permit,'sec-shared-reservations.json'),'{}');
+ fs.writeFileSync(path.join(permit,'sec-shared-reservations.json'),JSON.stringify({version:1,lastReservedAt:null,cooldownUntil:0}));
  const env={ZGMINI_SEC_SHARED_GUARD_ENABLED:'true',ZGMINI_SEC_SHARED_STATE_ROOT:permit,OTHER_SECRET:'not forwarded'};
  return {root,base,workspace,env};
 }
@@ -60,5 +60,39 @@ test('effect validates actual receipt bytes and distinguishes transport from rep
   const second=await runFixedIdentityCollection(req,opts);assert.equal(second.providerCalls,0);assert.equal(calls,3);
   fs.appendFileSync(path.join(ctx.workspace,'company-identity-'+req.requestId,'nasdaqlisted.txt'),'changed');
   await assert.rejects(runFixedIdentityCollection(req,opts),/RECEIPT_UNVERIFIED/);
+ }finally{fs.rmSync(ctx.root,{recursive:true,force:true})}
+});
+
+test('fixed source staging binds the exact export and rejects altered bytes',async()=>{
+ const ctx=fixture();
+ try{
+  const entry='scripts/research/company-universe-intake.mjs',bytes=Buffer.from('export function acquireIdentityResearch(){}');
+  const stageSource=async(r,root)=>{
+   assert.equal(r.sourceSha,identitySourceSha);assert.equal(r.entry,entry);assert.equal(r.exportName,'acquireIdentityResearch');
+   const file=path.join(root,entry);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,bytes);
+   return {sourceSha:r.sourceSha,treeSha:'b'.repeat(40),files:[{path:entry,sha256:createHash('sha256').update(bytes).digest('hex')}]};
+  };
+  assert.equal((await stageFixedIdentitySource({sourceRoot:ctx.workspace,readJson:async()=>{},stageSource})).files.length,1);
+  await assert.rejects(stageFixedIdentitySource({sourceRoot:ctx.workspace,readJson:async()=>{},stageSource:async(...a)=>{const out=await stageSource(...a);fs.appendFileSync(path.join(ctx.workspace,entry),'changed');return out;}}),/SOURCE_UNVERIFIED/);
+ }finally{fs.rmSync(ctx.root,{recursive:true,force:true})}
+});
+const issue=()=>({state:'open',number:5726,title:'pc-company-identity-collection',user:{id:327938088,login:'ansqhd5774-Choi'},labels:[{name:'pc-independent'}],body:JSON.stringify(req)});
+test('authenticated receipt binds original issue, body and nonce; no replay on pending or unknown',async()=>{
+ const ctx=fixture();let calls=0,job,clock=1000;
+ try{
+  const original=issue(),opts={receipts:ctx.workspace,now:()=>clock,startFixedWorker:async x=>{job=x;calls++}};
+  assert.deepEqual(authenticateIdentityCollectionIssue(original),req);
+  assert.throws(()=>authenticateIdentityCollectionIssue({...original,user:{id:1,login:'ansqhd5774-Choi'}}),/ISSUE_UNVERIFIED/);
+  assert.equal((await pollFixedIdentityCollection(original,opts)).code,'IDENTITY_COLLECTION_STARTED');
+  assert.equal((await pollFixedIdentityCollection(original,opts)).code,'IDENTITY_COLLECTION_RUNNING');
+  clock+=631000;assert.equal((await pollFixedIdentityCollection(original,opts)).status,'UNKNOWN');
+  await assert.rejects(pollFixedIdentityCollection({...original,number:5727},opts),/STATE_UNVERIFIED/);
+  await assert.rejects(pollFixedIdentityCollection({...original,body:original.body+' '},opts),/STATE_UNVERIFIED/);
+  const result={schema:'ZGMINI_COMPANY_IDENTITY_COLLECTION_RESULT_V1',requestId:req.requestId,sourceSha:req.sourceSha,issueNumber:original.number,bodyDigest:job.claim.bodyDigest,nonce:job.claim.nonce,status:'PARTIAL',publicationAllowed:false,operationalDbWrites:0,d1Writes:0};
+  fs.writeFileSync(job.output,JSON.stringify({...result,nonce:'wrong'}));
+  await assert.rejects(pollFixedIdentityCollection(original,opts),/RESULT_UNVERIFIED/);
+  fs.writeFileSync(job.output,JSON.stringify(result));assert.equal((await pollFixedIdentityCollection(original,opts)).status,'PARTIAL');
+  assert.equal((await pollFixedIdentityCollection(original,opts)).resultSha256,createHash('sha256').update(fs.readFileSync(job.output)).digest('hex'));
+  assert.equal(calls,1);
  }finally{fs.rmSync(ctx.root,{recursive:true,force:true})}
 });
