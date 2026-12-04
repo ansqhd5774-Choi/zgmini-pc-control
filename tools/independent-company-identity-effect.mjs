@@ -125,3 +125,28 @@ export async function pollFixedIdentityCollection(issue,{receipts,startFixedWork
  try{await startFixedWorker({request,claim,output});}catch{return {status:'UNKNOWN',code:'IDENTITY_COLLECTION_LAUNCH_UNVERIFIED'};}
  return {status:'QUEUED',code:'IDENTITY_COLLECTION_STARTED'};
 }
+
+// Fixed worker entry. The existing host adapter supplies the context and
+// staged source manifest. The child receives only the selected guard settings,
+// never the parent's GitHub credentials. Do not invoke before claim creation.
+export async function executeClaimedIdentityWorker({request,claim,output,context,sourceRoot,sourceManifest,loadModule,fetchImpl=globalThis.fetch}={}){
+ const r=validateIdentityCollectionRequest(request),root=existingDirectory(sourceRoot);
+ need(claim?.schema==='ZGMINI_COMPANY_IDENTITY_COLLECTION_CLAIM_V1'&&claim.requestId===r.requestId&&claim.sourceSha===r.sourceSha&&Number.isSafeInteger(claim.issueNumber)&&claim.issueNumber>0&&/^[a-f0-9]{64}$/.test(claim.bodyDigest??'')&&/^[a-f0-9-]{36}$/.test(claim.nonce??''),'IDENTITY_COLLECTION_STATE_UNVERIFIED');
+ need(path.isAbsolute(output)&&path.basename(output)==='identity-collection-result-'+r.requestId+'.json'&&!fs.existsSync(output),'IDENTITY_COLLECTION_RESULT_UNVERIFIED');
+ const outputRoot=existingDirectory(path.dirname(output));
+ const onDisk=JSON.parse(fs.readFileSync(path.join(outputRoot,'identity-collection-'+r.requestId+'.json'),'utf8'));
+ need(JSON.stringify(onDisk)===JSON.stringify(claim),'IDENTITY_COLLECTION_STATE_UNVERIFIED');
+ const verified=await stageFixedIdentitySource({sourceRoot:root,readJson:async()=>{},stageSource:async()=>sourceManifest});
+ need(verified.sourceSha===r.sourceSha,'IDENTITY_COLLECTION_SOURCE_UNVERIFIED');
+ need(typeof loadModule==='function','IDENTITY_COLLECTION_SOURCE_LOADER_UNAVAILABLE');
+ const result=await runFixedIdentityCollection(r,{context,fetchImpl,loadPinnedAcquire:async()=>{
+  const mod=await loadModule(path.join(root,identitySourceEntry));
+  return mod[identitySourceExport];
+ }});
+ const terminal={...result,issueNumber:claim.issueNumber,bodyDigest:claim.bodyDigest,nonce:claim.nonce};
+ const temp=output+'.'+claim.nonce+'.tmp',fd=fs.openSync(temp,'wx',0o600);
+ try{fs.writeFileSync(fd,JSON.stringify(terminal)+'\n');fs.fsyncSync(fd);}finally{fs.closeSync(fd)}
+ // Publish without replacing an existing terminal file.
+ fs.linkSync(temp,output);fs.unlinkSync(temp);
+ return {status:terminal.status,resultSha256:hash(fs.readFileSync(output))};
+}
