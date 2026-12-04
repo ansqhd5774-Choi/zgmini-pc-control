@@ -1,0 +1,30 @@
+{
+  "schema": "ZGMINI_WRITER_B_PREPARATION_EFFECT_V1",
+  "status": "PREPARATION_ONLY",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "sourceBranch": "main",
+  "candidateSourceSha": "5a8484735bc621c4826ae6e4975986177ca07453",
+  "preimageIssueNumber": 5835,
+  "preimageRequestId": "pc-w01-1832-official-gap-preimage-20261204-01",
+  "preimageManifestPath": "approvals/writer-preimage/w01-official-consumption-gap-20261204.json",
+  "preimageManifestSha256": "3bc721b87c1ec882361c0ccbfd04b66dbb42fd321b5f4246205a4767ae1cabc5",
+  "preimageExecutionSha": "f26d3c07ee4db79270659e4b048592904bbf6537",
+  "files": [
+    {
+      "path": "worker/consumption-r5-reader.mjs",
+      "change": "M",
+      "afterSha256": "922f87340adddf59a677a4536fe9f19c6ed23a5a10991e769e4e523cfa31e74a"
+    },
+    {
+      "path": "worker/market-publication-validation.mjs",
+      "change": "M",
+      "afterSha256": "0f31232aed427a3de92ac5979e32ca041cb14b7c03d9141b82b65da5489139a9"
+    },
+    {
+      "path": "worker/market-retired-public-snapshot-mask.mjs",
+      "change": "A",
+      "afterSha256": "c0a685476efdfb08b2e927b89818ff097c18359a6a83031a652d3e3b39b50a18"
+    }
+  ],
+  "protectedPaths": []
+}
