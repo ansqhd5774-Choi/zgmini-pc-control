@@ -214,7 +214,19 @@ test('Writer B reenable uses current pair and fresh state; only ordinary transie
    journal:phase=>{assert.equal(phase,'CORE_RESUMED');journals++;},
   };
   const promise=restoreCoreAfterSourcePair(io,{reserved:c.reserved===true});
-  if(c.code)await assert.rejects(promise,{code:c.code},c.name);
+  if(c.code)await assert.rejects(promise,error=>{
+   assert.equal(error.code,c.code,c.name);
+   if(c.code==='WRITER_B_CORE_REENABLE_NOT_QUIET_STOP'){
+    const d=error.idleObservation;
+    assert.equal(d.windowMs,3000,c.name);
+    assert.equal(d.samples,locks,c.name);
+    assert.equal(d.activeSamples+d.otherSamples,d.samples,c.name);
+    assert.equal(d.readySamples,0,c.name);
+    assert.deepEqual(d.lastBlocker,{...at(c.states,probes-1,q),
+     cycleLockPresent:at(c.locks,locks-1,false)},c.name);
+   }else assert.equal(error.idleObservation,undefined,c.name);
+   return true;
+  },c.name);
   else await promise;
   assert.equal(enable,c.enable??0,c.name);
   assert.equal(waits,c.waits??0,c.name);
