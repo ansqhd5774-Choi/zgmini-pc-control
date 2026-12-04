@@ -832,6 +832,7 @@ export function authenticateProcess(event,env,role){
   const isCompanySources=withW05&&raw.probe==='company-universe-sources-readonly';
   const isCompanySecCoverage=withW05&&raw.probe==='company-sec-archive-coverage-readonly';
   const isCompanyIdentityContext=withW05&&raw.probe==='company-identity-context-readonly';
+  const is5829Recovery=withW05&&raw.probe==='watchdog-5829-checkpoint-readonly';
   const isFullMaintenance=withW05&&raw.probe==='maintenance-full-status-readonly';
   const isOperator=withW05&&raw.probe==='w05-operator-topology-readonly';
   const is2960=withW05&&raw.probe===PROBE2960;
@@ -876,7 +877,7 @@ export function authenticateProcess(event,env,role){
  const isCiActivation=withW05&&raw.probe===CI_CONTROLLER_B_ACTIVATION_PROBE;
  const isCiNativeLocal=withW05&&raw.probe===CI_NATIVE_PUBLISHER_LOCAL_PROBE;
  const isCiPolicyCas=withW05&&raw.probe===CI_CONTROLLER_B_POLICY_CAS_PROBE;
- const allowedOperatingProbe=withRecoveryCas||isRecoverySnapshot||isCiReceiver||isBacklog||isHttpProvider||is5186Receipt||is5187Receipt||is5188Receipt||is5189Receipt||isW06FixedReceipt||isW06CurrentPoint||isW01Public||isMarketTask||isHttp32||isW03Private||isCompanySources||isCompanySecCoverage||isCompanyIdentityContext||isFullMaintenance||isOperator||is2960||is3409||isEr1Postcheck||is3516||is4938||is5259||is4834||
+ const allowedOperatingProbe=withRecoveryCas||isRecoverySnapshot||isCiReceiver||isBacklog||isHttpProvider||is5186Receipt||is5187Receipt||is5188Receipt||is5189Receipt||isW06FixedReceipt||isW06CurrentPoint||isW01Public||isMarketTask||isHttp32||isW03Private||isCompanySources||isCompanySecCoverage||isCompanyIdentityContext||is5829Recovery||isFullMaintenance||isOperator||is2960||is3409||isEr1Postcheck||is3516||is4938||is5259||is4834||
   isD05Writer||isD05PrivateReceipt||isD05Theme||isD05Registration||is3160||isW052821Recovery||
   isCnnStaticGuard||isCnnGitPredicates||isCnnBPins||isCnnBResources||
   isCnnBCore||isW06Task||isR3Watchdog||isR3Wmi||isOrphanSeatMap||isOrphanConsoleCohort||isOrphanOwnerCas||isOrphanSelfNonce||isOrphanSixBirth||isOrphanSixBinary||isMaintenanceReceiver||isR4Runtime||isR5Runtime||isR6Runtime||isS6Preimage||isS6NextPreimage||isS6Predrain||isS6Journal||isS6CurrentJournal||isS6ReceiverLedger||isR4GuardianOrigin||isCiPolicyCas;
@@ -901,6 +902,7 @@ export function authenticateProcess(event,env,role){
   ...(isCompanySources?{companyUniverseSourcesReadonly:true}:{}),
   ...(isCompanySecCoverage?{companySecArchiveCoverageReadonly:true}:{}),
   ...(isCompanyIdentityContext?{companyIdentityContextReadonly:true}:{}),
+  ...(is5829Recovery?{watchdog5829CheckpointReadonly:true}:{}),
   ...(isHttp32?{http32CheckpointsReadonly:true}:{}),
   ...(isRecoverySnapshot?{historicalRecoverySnapshotReadonly:true}:{}),
   ...(isCiReceiver?{ciControllerBReceiverReadonly:true}:{}),
@@ -4181,6 +4183,48 @@ export function inspectCompanyIdentityContextReadonly(env=process.env,check=iden
   watchdogEnvironmentVerified:false,writerEnvironmentVerified:false,
   providerCalls:0,operationalWrites:0,d1Writes:0};
 }
+// Fixed original #5829 checkpoints only. No caller paths, raw contents,
+ // process environment, credentials, or effect/recovery invocation.
+export function inspect5829RecoveryCheckpointReadonly({root='E:/ZGmini/automation/pc-watchdog',maintenance='E:/ZGmini/automation/pc-maintenance',io=fs,pidAlive=pid=>{try{process.kill(pid,0);return true}catch(e){return e.code==='ESRCH'?false:null}},now=Date.now()}={}){
+ const target='ea5e6e24fc411959d58ba7d5b7c52ad095c6a8d2',original='18830000-5801-4d04-8a01-202612040007',originalSource='fb57b4637350388a367257a4531d6ba605cfd5de',request='pc-18830000-5827-4d04-8a01-202612040009';
+ const digest=b=>createHash('sha256').update(b).digest('hex');
+ const read=(file,parse=true)=>{
+  try{
+   const p=path.resolve(file),st=io.lstatSync(p);
+   if(!st.isFile()||st.isSymbolicLink()||st.nlink!==1||st.size<1||st.size>1048576)return {state:'UNVERIFIED'};
+   for(let d=path.dirname(p);;d=path.dirname(d)){const a=io.lstatSync(d);if(!a.isDirectory()||a.isSymbolicLink())return {state:'UNVERIFIED'};if(path.dirname(d)===d)break;}
+   const bytes=io.readFileSync(p),after=io.lstatSync(p);
+   if(bytes.length!==st.size||after.ino!==st.ino||after.dev!==st.dev||after.mtimeMs!==st.mtimeMs||after.ctimeMs!==st.ctimeMs||after.size!==st.size)return {state:'UNVERIFIED'};
+   return {state:'READ',digest:digest(bytes),value:parse?JSON.parse(bytes):null,birthtimeMs:st.birthtimeMs};
+  }catch(e){return {state:e.code==='ENOENT'?'ABSENT':'UNVERIFIED'}}
+ };
+ const existsDir=p=>{try{const st=io.lstatSync(path.resolve(p));return st.isDirectory()&&!st.isSymbolicLink()?'PRESENT':'UNVERIFIED'}catch(e){return e.code==='ENOENT'?'ABSENT':'UNVERIFIED'}};
+ const area=path.join(root,'recovery-lane-install'),base=path.join(root,'recovery-lane'),journal=path.join(root,'independent-cas-install-'+original+'.json');
+ const job=read(path.join(base,'requests',digest(request)+'.json')),claim=read(path.join(area,'claim-'+target,'result.json')),completed=read(path.join(area,'claim-'+target,'result.complete.json'));
+ const j=read(journal),r=read(journal.replace(/\.json$/,'.reconciled.json')),install=read(path.join(root,'INSTALL.json')),status=read(path.join(root,'STATUS.json')),owner=read(path.join(root,'receiver/owner.json'));
+ const worktree=path.join(area,'pre-reconcile-source-'+target),stageSource=read(path.join(worktree,'tools/independent-cas-install.mjs'),false);
+ const lease=path.join(maintenance,'leases/controller-install'),archived=path.join(root,'backups','independent-cas-'+original,'completed-install-lease');
+ const leaseOwner=read(path.join(lease,'owner.json')),marker=read(path.join(lease,'RECOVERY_REQUIRED.json'));
+ const safeStatus=(x,allowed)=>x.state==='READ'?(allowed.includes(x.value?.status)?x.value.status:'UNVERIFIED'):x.state;
+ const originalBound=j.value?.requestId===original&&j.value?.sourceSha===originalSource&&j.value?.status==='STATE_UNKNOWN'&&j.value?.stage==='NEW_ORIGIN_VERIFIED'&&j.value?.code==='INSTALL_NEW_RUNTIME_HEALTH_UNVERIFIED';
+ const recovered=r.value?.requestId===original&&r.value?.sourceSha===originalSource&&r.value?.status==='PASS'&&r.value?.code==='INDEPENDENT_CAS_LATE_HEALTH_VERIFIED'&&r.value?.stage==='HEALTHY_AFTER_RELEASE'&&r.value?.leaseArchived===true&&r.value?.originalJournalPreserved===true&&r.value?.installReexecuted===false&&r.value?.rotationReexecuted===false;
+ const current=status.value??{},o=owner.value??{},pids=[o.pid,current.standbyPid,current.secondStandbyPid],at=Date.parse(current.at);
+ const alive=n=>{try{return Number.isSafeInteger(n)&&n>0?pidAlive(n):null}catch{return null}};
+ const ready=current.pid===o.pid&&current.standbyReadyCount===2&&current.standbyRole==='READY'&&current.secondStandbyRole==='READY'&&new Set(pids).size===3&&pids.every(n=>alive(n)===true)&&Number.isFinite(at)&&at<=now&&now-at<30000;
+ const leaseBound=leaseOwner.state==='READ'&&marker.state==='READ'&&typeof leaseOwner.value?.nonce==='string'&&leaseOwner.value.nonce.length>0&&leaseOwner.value.nonce===marker.value?.nonce&&leaseOwner.value.pid===marker.value?.requestOwnerPid&&Number.isFinite(Date.parse(leaseOwner.value.at))&&Math.abs(Date.parse(leaseOwner.value.at)-j.birthtimeMs)<5000;
+ return {scope:'FIXED_5829_5804_READ_ONLY',receiverRecord:job.value?.requestId===request&&job.value?.issueNumber===5829?safeStatus(job,['RUNNING','UNKNOWN','PASS','BLOCKED']):job.state==='READ'?'UNVERIFIED':job.state,
+  originalJournal:originalBound?'BOUND_UNKNOWN':j.state==='READ'?'UNVERIFIED':j.state,
+  originalReconciliation:recovered?'VERIFIED_PASS':r.state==='READ'?'UNVERIFIED':r.state,
+  bootstrapClaim:claim.value?.sourceSha===target?safeStatus(claim,['PREPARED','STAGED','PASS','ROLLED_BACK','RECOVERY_REQUIRED']):claim.state==='READ'?'UNVERIFIED':claim.state,
+  bootstrapCompleted:completed.value?.sourceSha===target?safeStatus(completed,['PASS']):completed.state==='READ'?'UNVERIFIED':completed.state,
+  preReconcileWorktree:existsDir(worktree),preReconcileSource:stageSource.state,
+  liveManifest:install.digest==='8181a60bf3d65b479c57298d838d36742acf66062a17e8b7073002117b29b9d4'?'ORIGINAL_PREIMAGE':install.value?.recoveryLane?.sourceSha===target?'TARGET_RECOVERY_LANE':install.state==='READ'?'OTHER':'UNVERIFIED',
+  liveLease:existsDir(lease),archivedLease:existsDir(archived),originalLeaseBound:leaseBound,
+  leaseOwner:alive(leaseOwner.value?.pid)===false?'DEAD':alive(leaseOwner.value?.pid)===true?'ALIVE':'UNKNOWN',
+  runtimeState:['PAUSED','HEALTHY','BLOCKED_STANDBY_SETUP','BLOCKED_STANDBY_NOT_READY'].includes(current.state)?current.state:'UNVERIFIED',
+  standbyReadyCount:Number.isSafeInteger(current.standbyReadyCount)&&current.standbyReadyCount>=0&&current.standbyReadyCount<=2?current.standbyReadyCount:null,ready2Fresh:ready,
+  operationalWrites:0,providerCalls:0,d1Writes:0};
+}
 export function collect(role,ctx,env=process.env){
  const host=os.hostname().toUpperCase();
  const runnerName=String(env.RUNNER_NAME||'');
@@ -4252,6 +4296,9 @@ export function collect(role,ctx,env=process.env){
   const http32TwoHostCheckpoints=inspectHttp32TwoHostCheckpoints();
   return {...base,status:http32TwoHostCheckpoints.status==='READ_ONLY_COLLECTED'?'PASS':'STATE_UNKNOWN',
    code:http32TwoHostCheckpoints.reason??'HTTP32_LOCAL_CHECKPOINTS_COLLECTED',http32TwoHostCheckpoints};
+ }
+ if(ctx.watchdog5829CheckpointReadonly===true){
+  return {...base,status:'PASS',code:'WATCHDOG_5829_CHECKPOINT_OBSERVED',watchdog5829Checkpoint:inspect5829RecoveryCheckpointReadonly()};
  }
  if(ctx.companyIdentityContextReadonly===true){
   return {...base,status:'PASS',code:'COMPANY_IDENTITY_RUNNER_CONTEXT_OBSERVED',companyIdentityContext:inspectCompanyIdentityContextReadonly(env)};
@@ -4522,6 +4569,7 @@ export function toText(r){
   'otherSubgroupCoverage='+(r.snapshot?.otherSubgroupCoverage??'UNAVAILABLE'),
   'maintenanceStatus='+(r.maintenance?.status??'NOT_APPLICABLE'),
   ...(r.companyIdentityContext?['companyIdentityContext='+JSON.stringify(r.companyIdentityContext)]:[]),
+  ...(r.watchdog5829Checkpoint?['watchdog5829Checkpoint='+JSON.stringify(r.watchdog5829Checkpoint)]:[]),
   ...(r.w06FixedReceipt?['w06FixedReceipt='+JSON.stringify(r.w06FixedReceipt)]:[]),
   ...(r.w06CurrentPoint?['w06CurrentPoint='+JSON.stringify(r.w06CurrentPoint)]:[]),
   ...(r.w01PublicV2?['w01PublicV2='+JSON.stringify(r.w01PublicV2)]:[]),
