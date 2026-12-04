@@ -550,6 +550,7 @@ export function deliverIndependentResearchReceipt(receipt,{receipts,run=execFile
  receipt.researchSummary.privateDelivery=deliverRetainedResearchResult({receipts,issueNumber:receipt.issueNumber,summary:receipt.researchSummary,api:(endpoint,options={})=>{
   const args=['api',endpoint];
   if(options.method)args.push('--method',options.method,'--input','-');
+  else args.push('-H','Accept: application/vnd.github.object+json');
   try{return JSON.parse(run(gh,args,{encoding:'utf8',windowsHide:true,stdio:['pipe','pipe','pipe'],timeout:20000,maxBuffer:2*1024*1024,...(options.body?{input:JSON.stringify(options.body)}:{})}));}
   catch(error){if(/\(HTTP 404\)/.test(String(error.stderr??'')))throw Object.assign(Error('NOT_FOUND'),{status:404});throw Error('PRIVATE_RESEARCH_DELIVERY_PENDING');}
  }});
