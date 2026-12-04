@@ -78,3 +78,47 @@ export async function runFixedIdentityCollection(request,{context,loadPinnedAcqu
  }
  return {schema:'ZGMINI_COMPANY_IDENTITY_COLLECTION_RESULT_V1',status:receipts.length===3&&result?.status==='IDENTITY_SNAPSHOT_VERIFIED'?'PASS':'PARTIAL',requestId:r.requestId,sourceSha:r.sourceSha,receipts,providerCalls,collectorTransportAttempts:Number.isSafeInteger(result?.providerCalls)?result.providerCalls:null,operationalDbWrites:0,d1Writes:0,publicationAllowed:false};
 }
+
+// Reuse the existing content-addressed source stager. The request cannot
+// select another export, source or dependency graph.
+export async function stageFixedIdentitySource({sourceRoot,readJson,stageSource}){
+ need(typeof stageSource==='function'&&typeof readJson==='function','IDENTITY_COLLECTION_SOURCE_LOADER_UNAVAILABLE');
+ const request={schema:'ZGMINI_INDEPENDENT_RESEARCH_V1',requestId:'pc-1883-fixed-identity-source',sourceRepository:'ansqhd5774-Choi/zgmini',sourceSha:identitySourceSha,entry:identitySourceEntry,exportName:identitySourceExport,args:[],readPaths:[],packages:[],timeoutSeconds:600,checks:[]};
+ const staged=await stageSource(request,sourceRoot,readJson);
+ need(staged?.sourceSha===identitySourceSha&&/^[a-f0-9]{40}$/.test(staged.treeSha??'')&&Array.isArray(staged.files)&&staged.files.length>0&&staged.files.some(f=>f.path===identitySourceEntry),'IDENTITY_COLLECTION_SOURCE_UNVERIFIED');
+ for(const f of staged.files){
+  need(typeof f.path==='string'&&/^[a-zA-Z0-9][a-zA-Z0-9_./-]*$/.test(f.path)&&!f.path.split('/').some(x=>!x||x==='.'||x==='..')&&/^[a-f0-9]{64}$/.test(f.sha256??''),'IDENTITY_COLLECTION_SOURCE_UNVERIFIED');
+  const file=path.join(sourceRoot,f.path),st=fs.lstatSync(file);
+  need(st.isFile()&&!st.isSymbolicLink()&&st.nlink===1&&path.relative(file,fs.realpathSync.native(file))===''&&hash(fs.readFileSync(file))===f.sha256,'IDENTITY_COLLECTION_SOURCE_UNVERIFIED');
+ }
+ return staged;
+}
+const collectionTitle='pc-company-identity-collection';
+const ownerId=327938088;
+export function authenticateIdentityCollectionIssue(issue){
+ need(issue?.state==='open'&&!issue.pull_request&&issue.title===collectionTitle&&Number.isSafeInteger(issue.number)&&issue.number>0&&issue.user?.id===ownerId&&issue.user.login==='ansqhd5774-Choi'&&issue.labels?.some(x=>x.name==='pc-independent'),'IDENTITY_COLLECTION_ISSUE_UNVERIFIED');
+ return validateIdentityCollectionRequest(JSON.parse(issue.body));
+}
+// Durable claim is separate from the ordinary research ledger. The parent
+// supplies the already ACL-verified receipt directory and launches only the
+// fixed worker. Unknown launch/outcome never grants a replay.
+export async function pollFixedIdentityCollection(issue,{receipts,startFixedWorker}={}){
+ const request=authenticateIdentityCollectionIssue(issue),root=existingDirectory(receipts);
+ const file=path.join(root,'identity-collection-'+request.requestId+'.json');
+ const digest=hash(issue.body);
+ const output=path.join(root,'identity-collection-result-'+request.requestId+'.json');
+ const readSafe=(p,max)=>{const st=fs.lstatSync(p);need(st.isFile()&&!st.isSymbolicLink()&&st.nlink===1&&st.size<=max&&path.relative(p,fs.realpathSync.native(p))==='','IDENTITY_COLLECTION_STATE_UNVERIFIED');return JSON.parse(fs.readFileSync(p,'utf8'));};
+ if(fs.existsSync(file)){
+  const state=readSafe(file,8192);
+  need(state.schema==='ZGMINI_COMPANY_IDENTITY_COLLECTION_CLAIM_V1'&&state.issueNumber===issue.number&&state.bodyDigest===digest&&state.requestId===request.requestId&&state.sourceSha===request.sourceSha,'IDENTITY_COLLECTION_STATE_UNVERIFIED');
+  if(!fs.existsSync(output))return {status:'UNKNOWN',code:'IDENTITY_COLLECTION_OUTCOME_UNVERIFIED'};
+  const result=readSafe(output,1048576);
+  need(result.schema==='ZGMINI_COMPANY_IDENTITY_COLLECTION_RESULT_V1'&&result.requestId===request.requestId&&result.sourceSha===request.sourceSha&&result.bodyDigest===digest&&result.issueNumber===issue.number&&result.publicationAllowed===false&&result.operationalDbWrites===0&&result.d1Writes===0&&['PASS','PARTIAL','FAIL'].includes(result.status),'IDENTITY_COLLECTION_RESULT_UNVERIFIED');
+  return {status:result.status,code:'IDENTITY_COLLECTION_COMPLETED',resultSha256:hash(fs.readFileSync(output)),result};
+ }
+ need(typeof startFixedWorker==='function','IDENTITY_COLLECTION_WORKER_UNAVAILABLE');
+ const claim={schema:'ZGMINI_COMPANY_IDENTITY_COLLECTION_CLAIM_V1',issueNumber:issue.number,bodyDigest:digest,requestId:request.requestId,sourceSha:request.sourceSha,startedAt:new Date().toISOString()};
+ const fd=fs.openSync(file,'wx',0o600);try{fs.writeFileSync(fd,JSON.stringify(claim)+'\n');fs.fsyncSync(fd);}finally{fs.closeSync(fd)}
+ try{await startFixedWorker({request,claim,output});}catch{return {status:'UNKNOWN',code:'IDENTITY_COLLECTION_LAUNCH_UNVERIFIED'};}
+ return {status:'QUEUED',code:'IDENTITY_COLLECTION_STARTED'};
+}
