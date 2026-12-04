@@ -11,6 +11,9 @@ param(
 # Read-only local observer. No HTTP, provider requests, process control or log writes.
 $script:PreviousProcesses = @{}
 $script:RecordCache = @{}
+$script:NextWorkNumber = 0
+$script:WorkNumbers = @{}
+$script:BackgroundRoles = @('독립 Controller 감시','복구 경로 감시','유지보수 수신기','Controller 관리','대기 프로세스','Runner 접수 대기','Runner 시작기')
 function Get-MonitorText($Value, [int]$Limit = 100) {
     if ($Value -isnot [string]) { return '' }
     return ($Value -replace '[\x00-\x1f\x7f]', ' ').Substring(0, [Math]::Min($Limit, $Value.Length))
@@ -63,10 +66,71 @@ function Get-MonitorRole([string]$Name, [string]$ScriptName) {
         }
     }
 }
+function Get-MonitorActionPaths([string]$Command) {
+    foreach ($token in [regex]::Matches([Environment]::ExpandEnvironmentVariables($Command), '"([^"]+)"|([^\s"]+)')) {
+        $value=if ($token.Groups[1].Success) {$token.Groups[1].Value} else {$token.Groups[2].Value}
+        $value=$value.Replace('/','\')
+        if ($value -match '^[a-zA-Z]:\\.*\.(vbs|cmd|bat|ps1|mjs|cjs|js|py|exe)$') {
+            if ([IO.Path]::GetFileName($value) -match '^(node|python[0-9]*|powershell|pwsh|cmd|wscript|cscript|dotnet)\.exe$') {continue}
+            try { [IO.Path]::GetFullPath($value).ToLowerInvariant() } catch {}
+        }
+    }
+}
+function Set-MonitorTaskGroups($Tasks, $RawProcesses, $Scheduled) {
+    $background=$script:BackgroundRoles
+    $processes=@{}; foreach ($p in $RawProcesses) {$processes[[int]$p.ProcessId]=$p}
+    $launchers=@{}
+    foreach ($scheduledTask in $Scheduled) {
+        if (!$scheduledTask.Recurring -or $scheduledTask.State -ne 'Running') { continue }
+        foreach ($actionPath in $scheduledTask.ActionPaths) {
+            foreach ($p in $RawProcesses) {
+                # IgnoreNew triggers may advance LastRun while the older family
+                # is still running. Do not lose its recurring classification.
+                if ((([datetime]$p.CreationDate)-([datetime]$scheduledTask.LastRun)).TotalSeconds -gt 30) {continue}
+                if (@(Get-MonitorActionPaths $p.CommandLine) -contains $actionPath) {
+                    $launchers[[int]$p.ProcessId]=[pscustomobject]@{Name=$scheduledTask.Name;Interval=$scheduledTask.RepeatInterval}
+                }
+            }
+        }
+    }
+    # Shared child entrypoints can also be direct scheduled actions. The outer
+    # verified launcher wins, so one process family never splits across tasks.
+    foreach ($candidatePid in @($launchers.Keys)) {
+        $current=[int]$candidatePid;$seen=@{}
+        for ($depth=0;$depth -lt 64 -and $processes.ContainsKey($current) -and !$seen.ContainsKey($current);$depth++) {
+            $seen[$current]=$true;$child=$processes[$current];$parentPid=[int]$child.ParentProcessId
+            if (!$processes.ContainsKey($parentPid) -or [datetime]$processes[$parentPid].CreationDate -gt [datetime]$child.CreationDate) {break}
+            if ($launchers.ContainsKey($parentPid)) {$launchers.Remove($candidatePid);break}
+            $current=$parentPid
+        }
+    }
+    foreach ($task in $Tasks) {
+        $group=if ($task.Role -in $background) {'BACKGROUND'} else {'WORK'}
+        $origin=$null; $rootPid=$null; $current=[int]$task.PID; $seen=@{}
+        if ($group -ne 'BACKGROUND') {
+            for ($depth=0; $depth -lt 64 -and $processes.ContainsKey($current) -and !$seen.ContainsKey($current); $depth++) {
+                $seen[$current]=$true
+                if ($launchers.ContainsKey($current)) {$origin=$launchers[$current];$rootPid=$current;break}
+                $child=$processes[$current];$parentPid=[int]$child.ParentProcessId
+                if (!$processes.ContainsKey($parentPid)) {break}
+                # A recycled parent PID must not move unrelated work into a recurring group.
+                if ([datetime]$processes[$parentPid].CreationDate -gt [datetime]$child.CreationDate) {break}
+                $current=$parentPid
+            }
+        }
+        if ($origin) {$group='RECURRING'}
+        $task | Add-Member -Force NoteProperty Group $group
+        $task | Add-Member -Force NoteProperty ScheduledTask $(if ($origin) {$origin.Name} else {$null})
+        $task | Add-Member -Force NoteProperty RepeatInterval $(if ($origin) {$origin.Interval} else {$null})
+        $task | Add-Member -Force NoteProperty RecurringRootPID $rootPid
+    }
+}
 function Convert-MonitorProcess($Process, $Metrics, $ProgressRecord, [datetime]$Now) {
     $scriptName = Get-MonitorScriptName $Process.CommandLine
+    $role=Get-MonitorRole $Process.Name $scriptName
     $start = [datetime]$Process.CreationDate
     $identity = "$($Process.ProcessId)/$($start.ToUniversalTime().Ticks)"
+    if ($role -notin $script:BackgroundRoles -and !$script:WorkNumbers.ContainsKey($identity)) {$script:NextWorkNumber++;$script:WorkNumbers[$identity]=$script:NextWorkNumber}
     $cpu = [double]$Metrics.CPU
     $io = [double]$Process.ReadTransferCount + [double]$Process.WriteTransferCount
     $activity = '첫 관찰'
@@ -85,6 +149,7 @@ function Convert-MonitorProcess($Process, $Metrics, $ProgressRecord, [datetime]$
     $progress = $null
     $heartbeat = $null
     $reportState = '진행 기록 미제공'
+    $issueNumber = $null
     if ($null -ne $ProgressRecord) {
         $v = $ProgressRecord.Value
         $reportedStart=[datetime]::MinValue; $reportedAt=[datetime]::MinValue
@@ -100,10 +165,12 @@ function Convert-MonitorProcess($Process, $Metrics, $ProgressRecord, [datetime]$
             $reportedStage=Get-MonitorText $v.stage 100
             if ($reportedStage) { $stage=$reportedStage }
             if ($reportState -eq '진행 보고 수신') { $progress=Get-ReportedProgress $v }
+            if ($v.issueNumber -is [int] -or $v.issueNumber -is [long]) {if ($v.issueNumber -gt 0) {$issueNumber=$v.issueNumber}}
         }
     }
     return [pscustomobject]@{
-        PID=[int]$Process.ProcessId; ParentPID=[int]$Process.ParentProcessId; Title=$title; Stage=$stage
+        Number=$script:WorkNumbers[$identity]; IssueNumber=$issueNumber
+        PID=[int]$Process.ProcessId; ParentPID=[int]$Process.ParentProcessId; Title=$title; Stage=$stage; Role=$role
         StartedAt=$start.ToUniversalTime().ToString('o'); ElapsedMinutes=[Math]::Round(($Now-$start).TotalMinutes,1)
         WorkingMB=if ($Metrics) {[Math]::Round($Metrics.WorkingSet64/1MB)} else {$null}
         PrivateMB=if ($Metrics) {[Math]::Round($Metrics.PrivateMemorySize64/1MB)} else {$null}
@@ -132,6 +199,7 @@ function Get-PCWorkSnapshot {
     }
     $liveIdentities=@{}; foreach ($p in $selected) { $liveIdentities["$($p.ProcessId)/$(([datetime]$p.CreationDate).ToUniversalTime().Ticks)"]=$true }
     foreach ($key in @($script:PreviousProcesses.Keys)) { if (!$liveIdentities.ContainsKey($key)) { $script:PreviousProcesses.Remove($key) } }
+    foreach ($key in @($script:WorkNumbers.Keys)) {if (!$liveIdentities.ContainsKey($key)) {$script:WorkNumbers.Remove($key)}}
     $services=@(foreach ($pair in @(
         @('Controller','automation\pc-control\SUPERVISOR_STATUS.json'),
         @('Watchdog','automation\pc-watchdog\STATUS.json'),
@@ -161,30 +229,56 @@ function Get-PCWorkSnapshot {
     } | Sort-Object WorkingMB -Descending | Select-Object -First 8)
     $scheduled=@(Get-ScheduledTask -ErrorAction SilentlyContinue | Where-Object {$_.TaskName -like 'ZGMINI*'} | ForEach-Object {
         $info=Get-ScheduledTaskInfo -InputObject $_ -ErrorAction SilentlyContinue
-        [pscustomobject]@{Name=$_.TaskName;State=[string]$_.State;LastRun=$info.LastRunTime;NextRun=$info.NextRunTime;LastResult=$info.LastTaskResult}
+        $repeats=@($_.Triggers | Where-Object {$_.Repetition.Interval} | ForEach-Object {$_.Repetition.Interval})
+        $calendar=@($_.Triggers | Where-Object {$_.CimClass.CimClassName -match 'Daily|Weekly|Monthly'})
+        $actionPaths=@($_.Actions | ForEach-Object {Get-MonitorActionPaths ('"'+$_.Execute+'" '+$_.Arguments)} | Where-Object {$_.StartsWith($Root.Replace('/','\').TrimEnd('\').ToLowerInvariant()+'\')})
+        [pscustomobject]@{Name=$_.TaskName;State=[string]$_.State;LastRun=$info.LastRunTime;NextRun=$info.NextRunTime;LastResult=$info.LastTaskResult;Recurring=($repeats.Count -gt 0 -or $calendar.Count -gt 0);RepeatInterval=($repeats -join ',');ActionPaths=$actionPaths}
     })
+    Set-MonitorTaskGroups $tasks $raw $scheduled
     return [pscustomobject]@{Schema='ZGMINI_PC_WORK_MONITOR_V1';At=$now.ToUniversalTime().ToString('o');Memory=[pscustomobject]@{
         TotalGB=[Math]::Round($os.TotalVisibleMemorySize/1MB,2);UsedGB=[Math]::Round(($os.TotalVisibleMemorySize-$os.FreePhysicalMemory)/1MB,2);FreeMB=[Math]::Round($os.FreePhysicalMemory/1KB)
     };Tasks=$tasks;Services=$services;RecentRecords=$recent;MemoryLeaders=$memoryLeaders;ScheduledTasks=$scheduled;InstallLeasePresent=(Test-Path -LiteralPath (Join-Path $Root 'automation\pc-maintenance\leases\controller-install'))}
+}
+function Show-MonitorWorkRows($Tasks) {
+    foreach ($task in $Tasks) {
+        $progress=if ($task.Progress) {"$($task.Progress.Completed)/$($task.Progress.Total) ($($task.Progress.Percent)%)"} else {'진행률 미제공'}
+        $started=([datetime]$task.StartedAt).ToLocalTime().ToString('MM-dd HH:mm:ss')
+        $request=if ($task.IssueNumber) {" | GitHub #$($task.IssueNumber)"} else {''}
+        Write-Host "작업 $($task.Number) | PID $($task.PID)$request | $($task.Title)"
+        Write-Host "  시작 $started | 경과 $($task.ElapsedMinutes)분 | RAM $($task.WorkingMB)MB / 전용 $($task.PrivateMB)MB"
+        Write-Host "  단계: $(Get-MonitorText $task.Stage 100)"
+        Write-Host "  $progress | $($task.Activity) | $($task.ReportState)"
+        if ($task.HeartbeatAt -or $task.LastObservedActivityAt) { Write-Host "  진행 보고: $($task.HeartbeatAt) | 관찰된 최근 CPU/IO: $($task.LastObservedActivityAt)" }
+    }
 }
 function Show-PCWorkSnapshot($Snapshot) {
     Clear-Host
     Write-Host "ZGmini 전체 PC 작업 모니터 | $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')" -ForegroundColor Cyan
     Write-Host "RAM $($Snapshot.Memory.UsedGB)/$($Snapshot.Memory.TotalGB) GB | 여유 $($Snapshot.Memory.FreeMB) MB | 설치 잠금: $($Snapshot.InstallLeasePresent)"
-    Write-Host "`n[실행 중 작업·현재 하위 단계] CPU/IO 활동은 완료율이 아닙니다."
-    if (!$Snapshot.Tasks.Count) { Write-Host '관찰된 ZGmini 실행 프로세스 없음' }
-    $backgroundRoles=@('독립 Controller 감시','복구 경로 감시','유지보수 수신기','Controller 관리','대기 프로세스','Runner 접수 대기','Runner 시작기')
-    $foreground=@($Snapshot.Tasks | Where-Object {$_.Title -notin $backgroundRoles})
-    foreach ($task in $foreground) {
-        $progress=if ($task.Progress) {"$($task.Progress.Completed)/$($task.Progress.Total) ($($task.Progress.Percent)%)"} else {'진행률 미제공'}
-        Write-Host "PID $($task.PID) | $($task.Title) | $($task.ElapsedMinutes)분 | RAM $($task.WorkingMB)MB / 전용 $($task.PrivateMB)MB"
-        Write-Host "  단계: $(Get-MonitorText $task.Stage 100)"
-        Write-Host "  $progress | $($task.Activity) | $($task.ReportState)"
-        if ($task.HeartbeatAt -or $task.LastObservedActivityAt) { Write-Host "  진행 보고: $($task.HeartbeatAt) | 관찰된 최근 CPU/IO: $($task.LastObservedActivityAt)" }
+    Write-Host "`n[현재 업무·기타 실행] 정기 작업 계보가 확인되지 않은 실행을 포함합니다."
+    $foreground=@($Snapshot.Tasks | Where-Object {$_.Group -eq 'WORK'})
+    if (!$foreground.Count) { Write-Host '현재 관찰된 별도 업무 없음. 정기 반복 작업은 아래에 표시합니다.' }
+    Show-MonitorWorkRows $foreground
+    Write-Host "`n[정기 반복 작업] 예약 작업과 그 하위 실행을 함께 묶습니다."
+    $recurring=@($Snapshot.Tasks | Where-Object {$_.Group -eq 'RECURRING'})
+    if (!$recurring.Count) {Write-Host '현재 관찰된 정기 반복 실행 없음'}
+    foreach ($family in ($recurring | Group-Object ScheduledTask,RecurringRootPID)) {
+        $first=$family.Group[0]
+        $interval='달력 일정'
+        if ($first.RepeatInterval) {
+            try {
+                $duration=[Xml.XmlConvert]::ToTimeSpan(($first.RepeatInterval -split ',')[0])
+                $interval=if ($duration.TotalHours -ge 1) {"$($duration.TotalHours)시간마다"} elseif ($duration.TotalMinutes -ge 1) {"$($duration.TotalMinutes)분마다"} else {"$($duration.TotalSeconds)초마다"}
+            } catch {$interval='등록된 반복 일정'}
+        }
+        $ram=($family.Group | Measure-Object WorkingMB -Sum).Sum
+        $familyStarted=(@($family.Group | Sort-Object StartedAt)[0].StartedAt)
+        $familyTime=([datetime]$familyStarted).ToLocalTime().ToString('MM-dd HH:mm:ss')
+        Write-Host "--- $($first.ScheduledTask) | $interval | 시작 $familyTime | $($family.Count)개 | RAM 합계 ${ram}MB ---" -ForegroundColor DarkCyan
+        Show-MonitorWorkRows $family.Group
     }
-    if (!$foreground.Count) { Write-Host '현재 관찰된 수집·계산·설치 작업 없음. 상주 감시/대기는 아래 표시합니다.' }
     Write-Host '[상주 감시·대기 프로세스]'
-    $Snapshot.Tasks | Where-Object {$_.Title -in $backgroundRoles} | Group-Object Title | ForEach-Object {
+    $Snapshot.Tasks | Where-Object {$_.Group -eq 'BACKGROUND'} | Group-Object Role | ForEach-Object {
         Write-Host ("{0}: {1}개 | PID {2}" -f $_.Name,$_.Count,(($_.Group | ForEach-Object {$_.PID}) -join ','))
     }
     Write-Host '[Controller·수신기 상태] 경과 초가 크면 오래된 기록입니다.'
@@ -194,7 +288,7 @@ function Show-PCWorkSnapshot($Snapshot) {
     Write-Host '[메모리 상위 앱] WorkingMB=현재 RAM, PrivateMB=전용 커밋(페이지 파일 포함)'
     $Snapshot.MemoryLeaders | Format-Table -AutoSize | Out-Host
     Write-Host '[ZGmini 예약 작업]'
-    $Snapshot.ScheduledTasks | Format-Table -AutoSize | Out-Host
+    $Snapshot.ScheduledTasks | Select-Object Name,State,RepeatInterval,LastRun,NextRun,LastResult | Format-Table -AutoSize | Out-Host
     Write-Host "Ctrl+C: 모니터만 종료 | ${IntervalSeconds}초 간격 | 작업 종료·재실행·GitHub 호출 없음"
 }
 if ($LibraryOnly) { return }
