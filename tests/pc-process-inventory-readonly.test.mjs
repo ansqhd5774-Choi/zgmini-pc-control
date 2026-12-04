@@ -4777,3 +4777,36 @@ test('SEC runner context reports only bounded local check results, not environme
  assert.equal(y.contextCode,'IDENTITY_COLLECTION_EXISTING_CONTEXT_UNVERIFIED');
  assert.doesNotMatch(JSON.stringify([x,y]),/PRIVATE_/);
 });
+
+import {inspect5829RecoveryCheckpointReadonly} from '../tools/pc-process-inventory-readonly.mjs';
+test('fixed 5829 checkpoint is operating-only and refuses caller paths',()=>{
+ const e=event(),raw=JSON.parse(e.issue.body);
+ raw.probe='watchdog-5829-checkpoint-readonly';e.issue.body=JSON.stringify(raw);
+ assert.equal(authenticateProcess(e,env,'operating').watchdog5829CheckpointReadonly,true);
+ assert.throws(()=>authenticateProcess(e,env,'handoff'));
+ raw.path='E:/private';e.issue.body=JSON.stringify(raw);
+ assert.throws(()=>authenticateProcess(e,env,'operating'));
+});
+test('fixed 5829 checkpoint projects original identity, actual readiness and missing receipt separately',()=>{
+ const tmp=fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(),'5829-checkpoint-')));
+ const root=path.join(tmp,'watchdog'),maintenance=path.join(tmp,'maintenance');
+ const original='18830000-5801-4d04-8a01-202612040007',source='fb57b4637350388a367257a4531d6ba605cfd5de',req='pc-18830000-5827-4d04-8a01-202612040009';
+ const put=(base,rel,v)=>{const file=path.join(base,rel);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,JSON.stringify(v));return file};
+ try{
+  const j=put(root,'independent-cas-install-'+original+'.json',{requestId:original,sourceSha:source,status:'STATE_UNKNOWN',stage:'NEW_ORIGIN_VERIFIED',code:'INSTALL_NEW_RUNTIME_HEALTH_UNVERIFIED'});
+  const at=new Date(fs.statSync(j).birthtimeMs).toISOString(),now=Date.now();
+  put(maintenance,'leases/controller-install/owner.json',{pid:10,nonce:'private-fixture',at});
+  put(maintenance,'leases/controller-install/RECOVERY_REQUIRED.json',{requestOwnerPid:10,nonce:'private-fixture'});
+  put(root,'receiver/owner.json',{pid:20,nonce:'private-owner'});
+  put(root,'STATUS.json',{pid:20,state:'PAUSED',standbyReadyCount:2,standbyRole:'READY',secondStandbyRole:'READY',standbyPid:21,secondStandbyPid:22,at:new Date(now).toISOString()});
+  put(root,'recovery-lane/requests/'+createHash('sha256').update(req).digest('hex')+'.json',{requestId:req,issueNumber:5829,status:'UNKNOWN'});
+  const opts={root,maintenance,now,pidAlive:pid=>pid!==10};
+  const before=inspect5829RecoveryCheckpointReadonly(opts);
+  assert.equal(before.receiverRecord,'UNKNOWN');assert.equal(before.originalJournal,'BOUND_UNKNOWN');assert.equal(before.originalReconciliation,'ABSENT');
+  assert.equal(before.bootstrapClaim,'ABSENT');assert.equal(before.preReconcileWorktree,'ABSENT');assert.equal(before.originalLeaseBound,true);assert.equal(before.leaseOwner,'DEAD');assert.equal(before.ready2Fresh,true);
+  assert.equal(JSON.stringify(before).includes('private-'),false);
+  put(root,'independent-cas-install-'+original+'.reconciled.json',{requestId:original,sourceSha:source,status:'PASS',code:'INDEPENDENT_CAS_LATE_HEALTH_VERIFIED',stage:'HEALTHY_AFTER_RELEASE',leaseArchived:true,originalJournalPreserved:true,installReexecuted:false,rotationReexecuted:false});
+  assert.equal(inspect5829RecoveryCheckpointReadonly(opts).originalReconciliation,'VERIFIED_PASS');
+  assert.equal(inspect5829RecoveryCheckpointReadonly({...opts,now:now+30001}).ready2Fresh,false);
+ }finally{fs.rmSync(tmp,{recursive:true,force:true})}
+});
