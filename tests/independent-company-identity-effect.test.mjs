@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
-import {identityCollectionSchema,identitySourceSha,validateIdentityCollectionRequest,identityCollectionContext,fixedIdentityTransport,runFixedIdentityCollection,stageFixedIdentitySource,pollFixedIdentityCollection,authenticateIdentityCollectionIssue,executeClaimedIdentityWorker} from '../tools/independent-cas-operation-handlers.mjs';
+import {identityCollectionSchema,identitySourceSha,validateIdentityCollectionRequest,identityCollectionContext,fixedIdentityTransport,runFixedIdentityCollection,stageFixedIdentitySource,pollFixedIdentityCollection,authenticateIdentityCollectionIssue,executeClaimedIdentityWorker,observeFixedIdentityCollection,projectFixedIdentityReceipt,deliverFixedIdentityResult} from '../tools/independent-cas-operation-handlers.mjs';
 const req={schema:identityCollectionSchema,requestId:'18830000-5726-4aa1-8b01-202612040001',sourceSha:identitySourceSha};
 const urls=['https://www.nasdaqtrader.com/dynamic/SymDir/nasdaqlisted.txt','https://www.nasdaqtrader.com/dynamic/SymDir/otherlisted.txt','https://www.sec.gov/files/company_tickers_exchange.json'];
 function fixture(){
@@ -116,5 +116,35 @@ test('claimed worker binds exact staged module and publishes one immutable termi
   assert.equal(done.status,'PARTIAL');assert.equal(done.result.providerCalls,0);
   await assert.rejects(executeClaimedIdentityWorker(input),/RESULT_UNVERIFIED/);
   assert.equal(imports,1);assert.equal(acquires,1);
+ }finally{fs.rmSync(ctx.root,{recursive:true,force:true})}
+});
+
+test('new collection without verified existing guard never claims or starts a worker',async()=>{
+ const ctx=fixture();try{
+  const result=await observeFixedIdentityCollection(issue(),{receipts:ctx.workspace,env:{},dataRoot:ctx.base,launch:()=>{throw Error('MUST_NOT_START')}});
+  assert.equal(result.code,'IDENTITY_COLLECTION_EXISTING_CONTEXT_UNVERIFIED');
+  assert.deepEqual(fs.readdirSync(ctx.workspace),[]);
+ }finally{fs.rmSync(ctx.root,{recursive:true,force:true})}
+});
+test('fixed private result delivery reads only retained bytes, retries upload without rerunning effect',async()=>{
+ const ctx=fixture();try{
+  let job;const original=issue();
+  await pollFixedIdentityCollection(original,{receipts:ctx.workspace,startFixedWorker:async x=>{job=x}});
+  const result={schema:'ZGMINI_COMPANY_IDENTITY_COLLECTION_RESULT_V1',requestId:req.requestId,sourceSha:req.sourceSha,issueNumber:original.number,bodyDigest:job.claim.bodyDigest,nonce:job.claim.nonce,status:'PARTIAL',receipts:[],providerCalls:0,summary:{privateMarker:'DO_NOT_PUBLISH'},publicationAllowed:false,operationalDbWrites:0,d1Writes:0};
+  fs.writeFileSync(job.output,JSON.stringify(result));
+  const resultSha256=createHash('sha256').update(fs.readFileSync(job.output)).digest('hex');
+  assert.doesNotMatch(JSON.stringify(projectFixedIdentityReceipt(result)),/DO_NOT_PUBLISH/);
+  const repo='ansqhd5774-Choi/zgmini-private-results';let stored,puts=0;
+  const api=(endpoint,opt={})=>{
+   if(endpoint==='repos/'+repo)return {id:1483026037,private:true,visibility:'private',owner:{id:327938088},full_name:repo,permissions:{push:true}};
+   assert.equal(endpoint,'repos/'+repo+'/contents/identity-collection/'+original.number+'/'+resultSha256+'.json');
+   if(opt.method==='PUT'){puts++;const bytes=Buffer.from(opt.body.content,'base64');stored={type:'file',sha:createHash('sha1').update(Buffer.from('blob '+bytes.length+'\0')).update(bytes).digest('hex'),size:bytes.length};throw Error('response lost');}
+   if(!stored)throw Object.assign(Error('NOT_FOUND'),{status:404});return stored;
+  };
+  const opts={receipts:ctx.workspace,issue:original,resultSha256,api};
+  assert.equal(deliverFixedIdentityResult(opts).status,'PENDING');
+  assert.equal(deliverFixedIdentityResult(opts).status,'DELIVERED');
+  assert.equal(puts,1);
+  assert.equal(deliverFixedIdentityResult({...opts,resultSha256:'a'.repeat(64)}).status,'PENDING');
  }finally{fs.rmSync(ctx.root,{recursive:true,force:true})}
 });
