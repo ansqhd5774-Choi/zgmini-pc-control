@@ -157,3 +157,31 @@ test('restored replan binds the closed original V1 Issue, exact effect and prote
   const x=structuredClone(args);change(x);assert.throws(()=>validateRestoredWriterReplan(x));
  }
 });
+
+test('natural-idle failure keeps bounded aggregate through existing independent B result normalization',()=>{
+ const r={...request,writerEffectSha256:H,targetControllerSha:null};
+ const idleObservation={windowMs:360000,samples:90,readySamples:0,activeSamples:89,otherSamples:1,maxReadyStreak:0,
+  lastBlocker:{enabled:true,state:2,instances:0,relatedProcesses:0,unknownProcessLines:0,cycleLockPresent:false}};
+ const code='WRITER_B_CORE_WINDOW_UNVERIFIED_DEFERRED';
+ const raw={status:'WRITER_B_PREFLIGHT_STOP',code,idleObservation:{...idleObservation,secret:'PRIVATE'}};
+ const normalized=normalizedResult(r,raw,code);
+ assert.equal(normalized.status,'BLOCKED');
+ assert.deepEqual(normalized.idleObservation,idleObservation);
+ assert.deepEqual(normalizedResult(r,normalized,code),normalized);
+ assert.equal(JSON.stringify(normalized).includes('PRIVATE'),false);
+ for(const invalid of [
+  {...idleObservation,windowMs:360001},{...idleObservation,samples:243},
+  {...idleObservation,otherSamples:0},{...idleObservation,maxReadyStreak:2},
+  {...idleObservation,lastBlocker:{...idleObservation.lastBlocker,state:5}},
+  {...idleObservation,lastBlocker:{...idleObservation.lastBlocker,unknownProcessLines:'PRIVATE'}},
+  {...idleObservation,lastBlocker:{...idleObservation.lastBlocker,cycleLockPresent:true}}]){
+  assert.equal(normalizedResult(r,{...raw,idleObservation:invalid},code).idleObservation,undefined);
+ }
+ const active={...idleObservation,lastBlocker:{...idleObservation.lastBlocker,state:4}};
+ const activeCode='WRITER_B_CORE_ACTIVE_WINDOW_DEFERRED';
+ assert.deepEqual(normalizedResult(r,{...raw,code:activeCode,idleObservation:active},activeCode).idleObservation,active);
+ assert.equal(normalizedResult(r,{...raw,code:activeCode},activeCode).idleObservation,undefined);
+ const ready={...idleObservation,readySamples:1,activeSamples:89,otherSamples:0,maxReadyStreak:1,
+  lastBlocker:{...idleObservation.lastBlocker,state:3}};
+ assert.deepEqual(normalizedResult(r,{...raw,idleObservation:ready},code).idleObservation,ready);
+});
