@@ -44,7 +44,6 @@ import fs from 'node:fs';
 import os from 'node:os';
 import {createHash,randomUUID} from 'node:crypto';
 import {createRequire} from 'node:module';
-import {pathToFileURL as collectionFileURL} from 'node:url';
 import {spawn as spawnProcess,execFileSync} from 'node:child_process';
 const researchHash=b=>createHash('sha256').update(b).digest('hex');
 const researchNeed=(x,code)=>{if(!x)throw Object.assign(Error(code),{code});};
@@ -481,4 +480,29 @@ export async function launchFixedIdentityWorker(job,{context,receipts,readJson,n
   env:{SystemRoot:process.env.SystemRoot??'',WINDIR:process.env.WINDIR??'',PATH:process.platform==='win32'?'C:/Windows/System32':process.env.PATH??'',TEMP:sourceRoot,TMP:sourceRoot}
  });
  child.on('error',()=>{});child.unref();
+}
+
+// Result delivery uses the same existing private repository identity check.
+// No source bodies or environment paths are placed in the public receipt.
+export function projectFixedIdentityReceipt(result){
+ need(result?.schema==='ZGMINI_COMPANY_IDENTITY_COLLECTION_RESULT_V1'&&['PASS','PARTIAL','FAIL'].includes(result.status)&&Array.isArray(result.receipts)&&result.receipts.length<=3&&Number.isSafeInteger(result.providerCalls)&&result.providerCalls>=0&&result.providerCalls<=3,'IDENTITY_COLLECTION_RESULT_UNVERIFIED');
+ const seen=new Set();
+ const receipts=result.receipts.map(r=>{
+  need(Object.hasOwn(names,r.source)&&!seen.has(r.source)&&/^[a-f0-9]{64}$/.test(r.sha256??'')&&Number.isSafeInteger(r.bytes)&&r.bytes>0&&r.bytes<=16*1024*1024&&Number.isFinite(Date.parse(r.observedAt)),'IDENTITY_COLLECTION_RECEIPT_UNVERIFIED');
+  seen.add(r.source);return {source:r.source,sha256:r.sha256,bytes:r.bytes,observedAt:r.observedAt};
+ });
+ need(result.status!=='PASS'||receipts.length===3,'IDENTITY_COLLECTION_RESULT_UNVERIFIED');
+ return {status:result.status,sourceSha:result.sourceSha,providerCalls:result.providerCalls,verifiedSources:receipts.length,receipts,operationalDbWrites:0,d1Writes:0,publicationAllowed:false};
+}
+export async function observeFixedIdentityCollection(issue,{receipts,env,readJson,launch=spawnProcess,node='E:/ZGmini/runtime/node.exe',dataRoot='E:/ZGmini/data/pc-writer'}={}){
+ const context={base:dataRoot,workspace:receipts,env};
+ const request=authenticateIdentityCollectionIssue(issue);
+ const file=path.join(receipts,'identity-collection-'+request.requestId+'.json');
+ // A completed claim must remain observable even if the guard environment
+ // changes after execution. Only a new claim needs current effect context.
+ if(!fs.existsSync(file)){
+  try{identityCollectionContext(context);}
+  catch{return {status:'BLOCKED',code:'IDENTITY_COLLECTION_EXISTING_CONTEXT_UNVERIFIED'};}
+ }
+ return pollFixedIdentityCollection(issue,{receipts,startFixedWorker:job=>launchFixedIdentityWorker(job,{context,receipts,readJson,launch,node})});
 }
