@@ -1,0 +1,58 @@
+{
+  "schema": "ZGMINI_WRITER_B_PREPARATION_EFFECT_V1",
+  "status": "PREPARATION_ONLY",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "sourceBranch": "main",
+  "candidateSourceSha": "d385849060525b2c40f630d9f4913505ebf468da",
+  "preimageIssueNumber": 5743,
+  "preimageRequestId": "pc-1928-alert-preimage-20261204-01",
+  "preimageManifestPath": "approvals/writer-preimage/pc-alert-diagnostics-1928.json",
+  "preimageManifestSha256": "c6f8caccbe9a423cc7d085ca45ab6bbeb4c20730241cc2318ba80bfae6b92355",
+  "preimageExecutionSha": "f26d3c07ee4db79270659e4b048592904bbf6537",
+  "files": [
+    {
+      "path": "scripts/pc-writer/collection-events.mjs",
+      "change": "M",
+      "afterSha256": "b6d7c9cbad78c4870202fc93e6b718741e9392b466c76e25e1266b146b0303c7"
+    },
+    {
+      "path": "scripts/pc-writer/local-data-alert.mjs",
+      "change": "M",
+      "afterSha256": "1e610d3276d69a8a4af9109727fa2b1aff534a9db04c5aed93926a3ab6361538"
+    },
+    {
+      "path": "scripts/pc-writer/run-local.mjs",
+      "change": "M",
+      "afterSha256": null,
+      "candidateSha256": "af433628f5cfe0a398cefcc75f84d2eb66b4867f4d896ec207e23e303fd37598",
+      "insertions": [
+        {
+          "anchor": " // Validate before replacing even the local current/day snapshot or result file.",
+          "position": "after",
+          "text": " try{\n"
+        },
+        {
+          "anchor": " assertCompleteMarket(body);",
+          "position": "after",
+          "text": " }catch(error){\n  if(error?.marketValidation)report.marketValidation=error.marketValidation;\n  throw error;\n }\n"
+        }
+      ]
+    },
+    {
+      "path": "worker/market-publication-validation.mjs",
+      "change": "M",
+      "afterSha256": "184737ec3b73b9c2de0a24a3f4757170d5e46c4406b478ebd5333ac87cedcf63"
+    },
+    {
+      "path": "worker/public-feed-input-safety.mjs",
+      "change": "M",
+      "afterSha256": "98ddd3c35f96c390a999b8d817a6227d275f3f8f7777f1db2f69fc8350208d0e"
+    },
+    {
+      "path": "worker/public-feed-refresh.mjs",
+      "change": "M",
+      "afterSha256": "42a3858f040c70647be2fdb4107083e258e36e5532b79831728ebe20a51ef3a0"
+    }
+  ],
+  "protectedPaths": []
+}
