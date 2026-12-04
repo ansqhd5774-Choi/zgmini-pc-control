@@ -1,0 +1,48 @@
+{
+  "schema": "ZGMINI_RESEARCH_DELIVERY_EVIDENCE_V1",
+  "date": "2026-12-04",
+  "sourcePr": 5729,
+  "sourceSha": "93427d055f7c8b9db7f132fd95ebad427b24ba1a",
+  "issueNumber": 5718,
+  "resultStatus": "PASS",
+  "detailedResultDelivery": {
+    "status": "DELIVERED",
+    "repository": "ansqhd5774-Choi/zgmini-private-results",
+    "path": "research/5718/dee8ab6d05c01c7eb20ed4288bcb940805070cea56b71fa0fdf80b8a3c6df568.json",
+    "resultSha256": "dee8ab6d05c01c7eb20ed4288bcb940805070cea56b71fa0fdf80b8a3c6df568",
+    "blobSha": "feb41b951764026cca363968fb3fe9705f9bab15"
+  },
+  "connectorReadVerified": true,
+  "connectorReadBlobSha": "feb41b951764026cca363968fb3fe9705f9bab15",
+  "recalculationCount": 0,
+  "deliveryReceiptUrl": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5718#issuecomment-7401780016",
+  "operatingReconciliation": {
+    "schema": "ZGMINI_INDEPENDENT_CAS_INSTALL_RECONCILIATION_V1",
+    "requestId": "c69c1d44-c53f-452d-aec3-35c6617756fe",
+    "status": "PASS",
+    "code": "INDEPENDENT_CAS_LATE_HEALTH_VERIFIED",
+    "sourceSha": "93427d055f7c8b9db7f132fd95ebad427b24ba1a",
+    "originalStatus": "STATE_UNKNOWN",
+    "stage": "HEALTHY_AFTER_RELEASE",
+    "installReexecuted": false,
+    "rotationReexecuted": false,
+    "originalJournalPreserved": true,
+    "leaseArchived": true,
+    "at": "2026-12-04T04:58:28.597Z"
+  },
+  "watchdogHealthy": true,
+  "readyStandbys": 2,
+  "installLeasePresent": false,
+  "runners": {
+    "total": 6,
+    "online": 6,
+    "offline": 0
+  },
+  "verification": {
+    "researchAndWatchdogTests": 62,
+    "abcAndDeliveryTests": 61,
+    "installerAndRecoveryTests": 68,
+    "passed": true
+  },
+  "publicContainsPrivateResult": false
+}
