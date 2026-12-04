@@ -1,0 +1,48 @@
+{
+  "schema": "ZGMINI_WRITER_B_PREPARATION_EFFECT_V1",
+  "status": "PREPARATION_ONLY",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "sourceBranch": "main",
+  "candidateSourceSha": "1a4d0a844d5c35e1829b22cde11054ba33905262",
+  "preimageIssueNumber": 5864,
+  "preimageRequestId": "pc-1883-ionq-publication-preimage-20261205-01",
+  "preimageManifestPath": "approvals/writer-preimage/ionq-filing-publication-1883.json",
+  "preimageManifestSha256": "e381bc005f00269508e0ec8b7800eeacbff59c87241eedc2ad9fbd7ac2d6d296",
+  "preimageExecutionSha": "f26d3c07ee4db79270659e4b048592904bbf6537",
+  "files": [
+    {
+      "path": "scripts/pc-writer/run-local.mjs",
+      "change": "M",
+      "afterSha256": null,
+      "candidateSha256": "d9286ab0002386fd0cad080d9d3bf569890ebc456161323e081bec3172866eb6",
+      "insertions": [
+        {
+          "anchor": "  // Reuse the existing public snapshot table; publish only the bounded display score.",
+          "position": "before",
+          "text": "  // #1883: isolated IONQ SEC filing output; same existing Writer cycle and D1 client.\n  // The installed Writer source CAS is required; no separate task or data collection.\n  try{\n   const {publishStoredIonq}=await import('./ionq-filing-publication.mjs');\n   report.ionqFiling=await publishStoredIonq({pcHome:base,remote,coreDb:config.core,now});\n  }catch{report.ionqFiling={status:'UNVERIFIED'};}\n"
+        }
+      ]
+    },
+    {
+      "path": "scripts/pc-writer/ionq-filing-publication.mjs",
+      "change": "A",
+      "afterSha256": "8e377a1f12dc9dd832a113ba8af7b4c0b710bddefdfc05a09895640271f1b11f"
+    },
+    {
+      "path": "lib/ionq-filing-public.mjs",
+      "change": "A",
+      "afterSha256": "273e8496393b88f1974cee84ecd43db1078efb225090354138d108ecc43afd5f"
+    },
+    {
+      "path": "lib/ionq-filing-candidate.mjs",
+      "change": "A",
+      "afterSha256": "00270927246cce50f65056e304d56b5458ebd959ece4d89968fc188b28d84ae8"
+    },
+    {
+      "path": "lib/company-facts-archive-readonly.mjs",
+      "change": "A",
+      "afterSha256": "de83e69c21da1e0c7060ad94dc709bab944f62137d5456b1045ea82a30f00644"
+    }
+  ],
+  "protectedPaths": []
+}
