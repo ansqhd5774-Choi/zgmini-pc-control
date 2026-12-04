@@ -224,3 +224,17 @@ test('#5871 final exceptional A read allows completion but rejects revoked or ch
  assert.doesNotThrow(()=>assertIndependentOpenAUnchanged(context,original,{...original,state:'closed',state_reason:'completed'}));
  for(const patch of [{state:'closed',state_reason:'not_planned'},{state_reason:'reopened'},{labels:[]},{body:body+' '}])assert.throws(()=>assertIndependentOpenAUnchanged(context,original,{...original,...patch}),/^Error: WRITER_B_PREPARATION_/);
 });
+
+test('#5871 immediate snapshot and timing survive receipt normalization without private data',()=>{
+ const r={...request,writerEffectSha256:H,targetControllerSha:null},code='WRITER_B_CORE_ACTIVE_WINDOW_DEFERRED';
+ const idleObservation={windowMs:0,samples:1,readySamples:0,activeSamples:1,otherSamples:0,maxReadyStreak:0,
+  lastBlocker:{enabled:true,state:4,instances:0,relatedProcesses:2,unknownProcessLines:0,cycleLockPresent:true}};
+ const writerTiming={coordinatorMs:1200,naturalIdleWaitMs:700,confirmedLockIntervalMs:200};
+ const raw={status:'WRITER_B_PREFLIGHT_STOP',code,idleObservation,writerTiming:{...writerTiming,private:'SECRET'}};
+ const out=normalizedResult(r,raw,code);
+ assert.deepEqual(out.idleObservation,idleObservation);assert.deepEqual(out.writerTiming,writerTiming);
+ assert.deepEqual(normalizedResult(r,out,code),out);assert.equal(JSON.stringify(out).includes('SECRET'),false);
+ assert.equal(normalizedResult(r,{...raw,idleObservation:{...idleObservation,samples:2,activeSamples:2}},code).idleObservation,undefined);
+ assert.equal(normalizedResult(r,{...raw,writerTiming:{...writerTiming,naturalIdleWaitMs:1201}},code).writerTiming,undefined);
+ assert.equal(normalizedResult(r,{...raw,writerTiming:{...writerTiming,confirmedLockIntervalMs:null}},code).writerTiming.confirmedLockIntervalMs,null);
+});

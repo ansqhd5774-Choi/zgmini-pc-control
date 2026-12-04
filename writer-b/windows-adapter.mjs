@@ -22,7 +22,7 @@ import {snapshotUnrelatedDirty} from './unrelated-snapshot.mjs';
 import {decodeTaskXmlBytes,coreQuietFromProbe,
  coreReadyForMaintenance,coreMaintenanceWindowBlockCode,inhibitCoreStarts,
  attestTaskFirstHopLauncher,restoreCoreAfterSourcePair} from './windows-guards.mjs';
-import {awaitNaturalCoreIdle,
+import {awaitNaturalCoreIdle,assertInstantCoreIdle,
  MAX_POST_PREPARE_IDLE_WAIT_MS} from './core-idle-window.mjs';
 import {prepareTaskConsumers,verifyPreparationTaskReference} from './preparation-task-evidence.mjs';
 import {sameTaskDefinitionExceptSettingsEnabled} from '../r17-writer-b/r17-b-xml.mjs';
@@ -552,8 +552,7 @@ export function makeWindowsBAdapter(auth,{candidateRoot,controlRoot,preparedRefe
   async assertCoreIdleBeforeClaim(){
    need(fd!==null,'WRITER_B_CLAIM_LOCK_STOP');
    const probe=taskProbe();
-   const code=coreMaintenanceWindowBlockCode(probe,fs.existsSync(CORE_CYCLE_LOCK));
-   if(code)stop(code);
+   assertInstantCoreIdle(probe,fs.existsSync(CORE_CYCLE_LOCK),coreMaintenanceWindowBlockCode);
   },
   async waitForCoreIdleWindow(phase='PRECLAIM'){
    need(phase==='PRECLAIM'||phase==='POST_PREPARE',

@@ -859,3 +859,16 @@ test('#5513 early candidate success never replaces fresh locked candidate check'
  assert.equal(result.status,'WRITER_B_PREFLIGHT_STOP');assert.equal(result.code,'WRITER_B_CANDIDATE_HASH_STOP');
  assert.ok(state.steps.indexOf('early-candidate')<state.steps.indexOf('lock'));assert.ok(state.steps.indexOf('candidate')>state.steps.indexOf('lock'));assert.equal(state.claimed,false);assert.equal(state.released,true);
 });
+
+test('#5871 optional timing preserves success and reports uncertain lock interval as null',async()=>{
+ const normal=mockIO(),ok=await performWriterBInstall(auth(),normal.io,{captureTiming:true});
+ assert.equal(ok.status,'WRITER_B_INSTALLED_VERIFIED');
+ assert.ok(Number.isSafeInteger(ok.writerTiming.coordinatorMs));
+ assert.ok(ok.writerTiming.confirmedLockIntervalMs>=0);
+ assert.ok(ok.writerTiming.confirmedLockIntervalMs<=ok.writerTiming.coordinatorMs);
+ assert.ok(ok.writerTiming.naturalIdleWaitMs<=ok.writerTiming.coordinatorMs);
+ const bad=mockIO();bad.io.releaseSharedWriterLock=async()=>{throw Object.assign(Error('uncertain'),{code:'R17_B_SHARED_LOCK_DRIFT_STOP'});};
+ const unknown=await performWriterBInstall(auth(),bad.io,{captureTiming:true});
+ assert.equal(unknown.status,'WRITER_B_RECOVERY_REQUIRED');
+ assert.equal(unknown.writerTiming.confirmedLockIntervalMs,null);
+});

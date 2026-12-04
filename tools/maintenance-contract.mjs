@@ -35,6 +35,17 @@ export function writerGuardDiagnosticProjection(value,code=value?.code){
  return typeof check==='string'&&WRITER_GUARD_CHECKS.get(code)?.has(check)?{guardCheck:check}:{};
 }
 
+// Optional numeric measurements only, not an admission or success test.
+export function writerTimingProjection(value){
+ const x=value?.writerTiming;
+ if(!x||!Number.isSafeInteger(x.coordinatorMs)||x.coordinatorMs<0||x.coordinatorMs>86400000||
+  !Number.isSafeInteger(x.naturalIdleWaitMs)||x.naturalIdleWaitMs<0||x.naturalIdleWaitMs>x.coordinatorMs||
+  !(x.confirmedLockIntervalMs===null||Number.isSafeInteger(x.confirmedLockIntervalMs)&&
+    x.confirmedLockIntervalMs>=0&&x.confirmedLockIntervalMs<=x.coordinatorMs))return {};
+ return {writerTiming:{coordinatorMs:x.coordinatorMs,naturalIdleWaitMs:x.naturalIdleWaitMs,
+  confirmedLockIntervalMs:x.confirmedLockIntervalMs}};
+}
+
 // Revalidate the existing bounded observation shape at the independent B result boundary.
 export function writerCoreResumeObservationProjection(value){
  const code=value?.code;
@@ -42,7 +53,8 @@ export function writerCoreResumeObservationProjection(value){
  if(['WRITER_B_CORE_ACTIVE_WINDOW_DEFERRED','WRITER_B_CORE_WINDOW_UNVERIFIED_DEFERRED'].includes(code)){
   // The installer already emits this bounded natural-idle aggregate. Keep
   // the same numeric-only shape through Receiver normalization/readback.
-  if(!x||!Number.isSafeInteger(x.windowMs)||x.windowMs<1||x.windowMs>360000||
+  if(!x||!Number.isSafeInteger(x.windowMs)||x.windowMs<0||x.windowMs>360000||
+   (x.windowMs===0&&(x.samples!==1||x.readySamples!==0))||
    !Number.isSafeInteger(x.samples)||x.samples<1||x.samples>Math.ceil(x.windowMs/1500)+2||
    ![x.readySamples,x.activeSamples,x.otherSamples].every(n=>Number.isSafeInteger(n)&&n>=0&&n<=x.samples)||
    x.readySamples+x.activeSamples+x.otherSamples!==x.samples||

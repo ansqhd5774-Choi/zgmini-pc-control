@@ -73,9 +73,10 @@ async function executeValidatedIndependentWriterB({repository,identity,issue,con
  const auth=authorizeIndependentScopedWriter({...context,issue:fresh,effectBytes,aRequest,
   aScope:scope,ledger,observed,manifest,restoredWriterReplan});
  onInstallStart();
- const result=await performWriterBInstall(auth,makeWindowsBAdapter(auth,{candidateRoot,preparedReferences}));
+ const result=await performWriterBInstall(auth,makeWindowsBAdapter(auth,{candidateRoot,preparedReferences}),{captureTiming:true});
  return {status:result.status,code:result.code??result.status,requestId:auth.requestId,
   ...writerBImportDiagnosticProjection(result),
+  ...(result.writerTiming?{writerTiming:result.writerTiming}:{}),
   ...(safeWriterBIdleObservation(result)?{idleObservation:safeWriterBIdleObservation(result)}:{}),
   ...(safeWriterBPreimageCheck(result)?{guardCheck:safeWriterBPreimageCheck(result)}:{}),
   effectSha256:request.effectSha256,manifestSha256:auth.manifestSha256,

@@ -20,7 +20,7 @@ import {parseExecutionSourceReference,validateMaintenanceRequest,validateUpdateR
   WATCHDOG_REFRESH_ISSUE_TITLE,validateWatchdogRefreshRequest,
   INDEPENDENT_WRITER_OPERATION,INDEPENDENT_WRITER_ISSUE_TITLE,validateIndependentWriterIssueEnvelope,
   INDEPENDENT_WRITER_REPLAN_SCHEMA,validateRestoredWriterReplan,
-  independentWriterExecutionFiles,writerImportDiagnosticProjection,writerCoreResumeObservationProjection,writerGuardDiagnosticProjection} from "./maintenance-contract.mjs";
+  independentWriterExecutionFiles,writerImportDiagnosticProjection,writerCoreResumeObservationProjection,writerGuardDiagnosticProjection,writerTimingProjection} from "./maintenance-contract.mjs";
 import {acquireMaintenanceLock} from "./maintenance-lock.mjs";
 
 const CONTROL_REPOSITORY="ansqhd5774-Choi/zgmini-pc-control";
@@ -804,6 +804,7 @@ export function normalizedResult(request,result,code){
       ...(!writerSuccess?writerImportDiagnosticProjection(from):{}),
       ...(!writerSuccess?writerCoreResumeObservationProjection(from):{}),
       ...(!writerSuccess?writerGuardDiagnosticProjection(from,code??from.code):{}),
+      ...writerTimingProjection(from),
       automaticRetryAllowed:false}:{}),
     status,code:safeCode(writer&&writerStatus==='WRITER_B_INSTALLED_VERIFIED'&&!writerSuccess?
       'WRITER_B_RESULT_UNVERIFIED':code??from.code??"UNKNOWN_OUTCOME"),
@@ -889,6 +890,7 @@ function resultComment(result,uploadStatus=null,revision=0){
       ...(result.importDiagnostics?['WRITER_IMPORT_DIAGNOSTICS: '+JSON.stringify(writerImportDiagnosticProjection(result).importDiagnostics)]:[]),
        ...(writerCoreResumeObservationProjection(result).idleObservation?['WRITER_CORE_RESUME_OBSERVATION: '+JSON.stringify(writerCoreResumeObservationProjection(result).idleObservation)]:[]),
       ...(writerGuardDiagnosticProjection(result).guardCheck?['WRITER_GUARD_CHECK: '+writerGuardDiagnosticProjection(result).guardCheck]:[]),
+      ...(writerTimingProjection(result).writerTiming?['WRITER_TIMING: '+JSON.stringify(writerTimingProjection(result).writerTiming)]:[]),
       'AUTOMATIC_RETRY_ALLOWED: false'
     ]:result.targetWatchdogSourceSha?[
       `TARGET_WATCHDOG_SOURCE_SHA: ${result.targetWatchdogSourceSha}`,

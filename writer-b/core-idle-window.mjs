@@ -11,6 +11,24 @@ const stop=(code,idleObservation=null)=>{throw Object.assign(new Error(code),
  {code,...(idleObservation?{idleObservation}:{})});};
 const need=(ok,code)=>{if(!ok)stop(code);};
 
+// Zero window means one immediate locked recheck, not a timed wait.
+function boundedBlocker(probe,lock){
+ return typeof probe?.enabled==='boolean'&&
+  [probe.state,probe.instances,probe.relatedProcesses,probe.unknownProcessLines]
+   .every(n=>Number.isSafeInteger(n)&&n>=0)&&typeof lock==='boolean'?
+  {enabled:probe.enabled,state:probe.state,instances:probe.instances,
+   relatedProcesses:probe.relatedProcesses,unknownProcessLines:probe.unknownProcessLines,
+   cycleLockPresent:lock}:null;
+}
+export function assertInstantCoreIdle(probe,lock,blockCode){
+ const code=blockCode(probe,lock);
+ if(!code)return;
+ const active=code==='WRITER_B_CORE_ACTIVE_WINDOW_DEFERRED';
+ const lastBlocker=boundedBlocker(probe,lock);
+ stop(code,{windowMs:0,samples:1,readySamples:0,activeSamples:active?1:0,
+  otherSamples:active?0:1,maxReadyStreak:0,...(lastBlocker?{lastBlocker}:{})});
+}
+
 export async function awaitNaturalCoreIdle({
  sample,wait,clock,isReady,blockCode
 },{windowMs=MAX_CORE_IDLE_WAIT_MS}={}){
@@ -31,14 +49,7 @@ export async function awaitNaturalCoreIdle({
   last=await sample();
   samples++;
   // Bounded numeric-only diagnostic; never include command lines, PIDs or paths.
-  const p=last?.probe;
-  lastBlocker=typeof p?.enabled==='boolean'&&
-   [p.state,p.instances,p.relatedProcesses,p.unknownProcessLines]
-    .every(n=>Number.isSafeInteger(n)&&n>=0)&&
-   typeof last?.lock==='boolean'?
-   {enabled:p.enabled,state:p.state,instances:p.instances,
-    relatedProcesses:p.relatedProcesses,
-    unknownProcessLines:p.unknownProcessLines,cycleLockPresent:last.lock}:null;
+  lastBlocker=boundedBlocker(last?.probe,last?.lock);
   const ready=isReady(last?.probe,last?.lock);
   consecutive=ready?consecutive+1:0;
   if(ready){
