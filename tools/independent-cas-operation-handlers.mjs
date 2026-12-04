@@ -389,7 +389,7 @@ export async function runFixedIdentityCollection(request,{context,loadPinnedAcqu
   const status=result?.outcomes?.[key]?.status;
   if(status==='ACQUIRED_VERIFIED'||status==='REUSED_VERIFIED')receipts.push(readReceipt(run,key));
  }
- return {schema:'ZGMINI_COMPANY_IDENTITY_COLLECTION_RESULT_V1',status:receipts.length===3&&result?.status==='IDENTITY_SNAPSHOT_VERIFIED'?'PASS':'PARTIAL',requestId:r.requestId,sourceSha:r.sourceSha,receipts,providerCalls,collectorTransportAttempts:Number.isSafeInteger(result?.providerCalls)?result.providerCalls:null,operationalDbWrites:0,d1Writes:0,publicationAllowed:false};
+ return {schema:'ZGMINI_COMPANY_IDENTITY_COLLECTION_RESULT_V1',status:receipts.length===3&&result?.status==='IDENTITY_SNAPSHOT_VERIFIED'?'PASS':'PARTIAL',requestId:r.requestId,sourceSha:r.sourceSha,receipts,summary:result?.summary??null,inventory:result?.inventory??null,analysisCode:result?.analysisCode??null,providerCalls,collectorTransportAttempts:Number.isSafeInteger(result?.providerCalls)?result.providerCalls:null,operationalDbWrites:0,d1Writes:0,publicationAllowed:false};
 }
 
 // Reuse the existing content-addressed source stager. The request cannot
@@ -505,4 +505,26 @@ export async function observeFixedIdentityCollection(issue,{receipts,env,readJso
   catch{return {status:'BLOCKED',code:'IDENTITY_COLLECTION_EXISTING_CONTEXT_UNVERIFIED'};}
  }
  return pollFixedIdentityCollection(issue,{receipts,startFixedWorker:job=>launchFixedIdentityWorker(job,{context,receipts,readJson,launch,node})});
+}
+
+export function deliverFixedIdentityResult({receipts,issue,resultSha256,api}){
+ const pending={status:'PENDING',code:'IDENTITY_COLLECTION_PRIVATE_DELIVERY_PENDING'};
+ try{
+  const r=authenticateIdentityCollectionIssue(issue),root=existingDirectory(receipts);
+  const file=path.join(root,'identity-collection-result-'+r.requestId+'.json'),st=fs.lstatSync(file);
+  need(st.isFile()&&!st.isSymbolicLink()&&st.nlink===1&&st.size<=1048576&&path.relative(file,fs.realpathSync.native(file))==='','IDENTITY_COLLECTION_RESULT_UNVERIFIED');
+  const bytes=fs.readFileSync(file),value=JSON.parse(bytes);
+  need(hash(bytes)===resultSha256&&value.requestId===r.requestId&&value.issueNumber===issue.number&&value.bodyDigest===hash(issue.body)&&value.sourceSha===r.sourceSha&&value.publicationAllowed===false,'IDENTITY_COLLECTION_RESULT_UNVERIFIED');
+  projectFixedIdentityReceipt(value);
+  const repo=api('repos/'+privateResearchRepository);
+  need(repo?.id===1483026037&&repo.private===true&&repo.visibility==='private'&&repo.owner?.id===327938088&&repo.full_name===privateResearchRepository&&repo.permissions?.push===true,'PRIVATE_RESEARCH_DESTINATION_UNVERIFIED');
+  const relative='identity-collection/'+issue.number+'/'+resultSha256+'.json',endpoint='repos/'+privateResearchRepository+'/contents/'+relative;
+  const blob=createHash('sha1').update(Buffer.from('blob '+bytes.length+'\0')).update(bytes).digest('hex');
+  let prior;try{prior=api(endpoint);}catch(e){if(e.status!==404)throw e;}
+  if(prior)need(prior.type==='file'&&prior.sha===blob&&prior.size===bytes.length,'PRIVATE_RESEARCH_RESULT_CONFLICT');
+  else api(endpoint,{method:'PUT',body:{message:'chore(identity): deliver retained collection result #'+issue.number,content:bytes.toString('base64')}});
+  const observed=api(endpoint);
+  need(observed?.type==='file'&&observed.sha===blob&&observed.size===bytes.length,'IDENTITY_COLLECTION_PRIVATE_DELIVERY_PENDING');
+  return {status:'DELIVERED',repository:privateResearchRepository,path:relative,resultSha256,blobSha:blob};
+ }catch{return pending;}
 }
