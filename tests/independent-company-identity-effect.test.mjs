@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
-import {identityCollectionSchema,identitySourceSha,validateIdentityCollectionRequest,identityCollectionContext,fixedIdentityTransport,runFixedIdentityCollection,stageFixedIdentitySource,pollFixedIdentityCollection,authenticateIdentityCollectionIssue} from '../tools/independent-company-identity-effect.mjs';
+import {identityCollectionSchema,identitySourceSha,validateIdentityCollectionRequest,identityCollectionContext,fixedIdentityTransport,runFixedIdentityCollection,stageFixedIdentitySource,pollFixedIdentityCollection,authenticateIdentityCollectionIssue,executeClaimedIdentityWorker} from '../tools/independent-company-identity-effect.mjs';
 const req={schema:identityCollectionSchema,requestId:'18830000-5726-4aa1-8b01-202612040001',sourceSha:identitySourceSha};
 const urls=['https://www.nasdaqtrader.com/dynamic/SymDir/nasdaqlisted.txt','https://www.nasdaqtrader.com/dynamic/SymDir/otherlisted.txt','https://www.sec.gov/files/company_tickers_exchange.json'];
 function fixture(){
@@ -96,5 +96,25 @@ test('authenticated receipt binds original issue, body and nonce; no replay on p
   fs.writeFileSync(job.output,JSON.stringify(result));assert.equal((await pollFixedIdentityCollection(original,opts)).status,'PARTIAL');
   assert.equal((await pollFixedIdentityCollection(original,opts)).resultSha256,createHash('sha256').update(fs.readFileSync(job.output)).digest('hex'));
   assert.equal(calls,1);
+ }finally{fs.rmSync(ctx.root,{recursive:true,force:true})}
+});
+
+test('claimed worker binds exact staged module and publishes one immutable terminal result',async()=>{
+ const ctx=fixture();let job,imports=0,acquires=0;
+ try{
+  const sourceRoot=path.join(ctx.root,'source');fs.mkdirSync(sourceRoot);
+  const entry='scripts/research/company-universe-intake.mjs',file=path.join(sourceRoot,entry),bytes=Buffer.from('export function acquireIdentityResearch(){}');
+  fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,bytes);
+  const sourceManifest={sourceSha:identitySourceSha,treeSha:'b'.repeat(40),files:[{path:entry,sha256:createHash('sha256').update(bytes).digest('hex')}]};
+  const opts={receipts:ctx.workspace,startFixedWorker:async x=>{job=x}};
+  assert.equal((await pollFixedIdentityCollection(issue(),opts)).code,'IDENTITY_COLLECTION_STARTED');
+  const input={...job,context:ctx,sourceRoot,sourceManifest,loadModule:async p=>{
+   assert.equal(p,file);imports++;return {acquireIdentityResearch:async()=>{acquires++;return {status:'PARTIAL',providerCalls:0,outcomes:{}}}};
+  }};
+  assert.equal((await executeClaimedIdentityWorker(input)).status,'PARTIAL');
+  const done=await pollFixedIdentityCollection(issue(),opts);
+  assert.equal(done.status,'PARTIAL');assert.equal(done.result.providerCalls,0);
+  await assert.rejects(executeClaimedIdentityWorker(input),/RESULT_UNVERIFIED/);
+  assert.equal(imports,1);assert.equal(acquires,1);
  }finally{fs.rmSync(ctx.root,{recursive:true,force:true})}
 });
