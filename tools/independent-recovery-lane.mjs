@@ -137,6 +137,7 @@ export async function processWatchdogLateRecoveryIssue(issue,p){
   await p.publish(r,observation.receipt);return {issueNumber:r.issueNumber,status:'PASS',code:observation.receipt.code,reused:true};
  }
  if(observation?.ready!==true)return {issueNumber:r.issueNumber,status:'QUEUED',code:'WATCHDOG_LATE_RECOVERY_WAIT'};
+ if(p.canAttempt&&p.canAttempt(r)!==true)return {issueNumber:r.issueNumber,status:'QUEUED',code:'WATCHDOG_LATE_RECOVERY_BACKOFF'};
  // Polling may resume only finalization of the same journal. Recheck the
  // original request after staging; the existing installer verifies all CAS.
  const directory=await p.stage(r);
@@ -716,8 +717,7 @@ export async function pollIndependentRecoveryLane({issueNumber=null}={}){
  for(const issue of scopedIssues.filter(i=>parseWatchdogLateRecoveryIssue(i))){
   const r=parseWatchdogLateRecoveryIssue(issue);
   try{
-   const result=await processWatchdogLateRecoveryIssue(issue,{observe:observeWatchdogLateRecovery,stage:stageWatchdogLateRecovery,readIssue:r=>api('issues/'+r.issueNumber),execute:async(directory,r)=>{
-    if(Date.now()<(watchdogLateRetryAfter.get(r.requestId)??0))return {code:'WATCHDOG_LATE_RECOVERY_BACKOFF'};
+   const result=await processWatchdogLateRecoveryIssue(issue,{observe:observeWatchdogLateRecovery,stage:stageWatchdogLateRecovery,readIssue:r=>api('issues/'+r.issueNumber),canAttempt:r=>Date.now()>=(watchdogLateRetryAfter.get(r.requestId)??0),execute:async(directory,r)=>{
     watchdogLateRetryAfter.set(r.requestId,Date.now()+120000);
     return executeWatchdogLateRecovery(directory,r);
    },publish:publishWatchdogLateRecovery});
