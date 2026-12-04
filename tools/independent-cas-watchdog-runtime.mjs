@@ -8,7 +8,7 @@ import {verifyIndependentCasBundle,independentCasFiles} from './independent-cas-
 import {inspectInstalledBytes} from './independent-cas-installed-bytes.mjs';
 import {planIndependentRecovery} from './independent-cas-contract.mjs';
 import {recordIndependentIncident} from './independent-cas-receipt-store.mjs';
-import {pollIndependentResearch,independentResearchResultCodes,deliverRetainedResearchResult,privateResearchRepository,observeFixedIdentityCollection,projectFixedIdentityReceipt} from './independent-cas-operation-handlers.mjs';
+import {pollIndependentResearch,independentResearchResultCodes,deliverRetainedResearchResult,privateResearchRepository,observeFixedIdentityCollection,projectFixedIdentityReceipt,deliverFixedIdentityResult} from './independent-cas-operation-handlers.mjs';
 import {readFixedReadonlyBytes} from './independent-writer/fixed-readonly-bytes.mjs';
 
 const REPO='ansqhd5774-Choi/zgmini-pc-control',REPO_ID=1442936296;
@@ -623,8 +623,15 @@ export async function pollIndependentController({installed,run=execFileSync,plat
      const result=await observeFixedIdentityCollection(issue,{receipts,env,
       readJson:async endpoint=>ghJson(['repos/ansqhd5774-Choi/zgmini/'+endpoint],(bin,args,options)=>run(bin,args,{...options,maxBuffer:8*1024*1024}))});
      const projection=result.result?projectFixedIdentityReceipt(result.result):null;
+     const privateDelivery=projection?deliverFixedIdentityResult({receipts,issue,resultSha256:result.resultSha256,api:(endpoint,options={})=>{
+      const args=['api',endpoint];
+      if(options.method)args.push('--method',options.method,'--input','-');
+      else args.push('-H','Accept: application/vnd.github.object+json');
+      try{return JSON.parse(run(gh,args,{encoding:'utf8',windowsHide:true,stdio:['pipe','pipe','pipe'],timeout:20000,maxBuffer:2*1024*1024,...(options.body?{input:JSON.stringify(options.body)}:{})}));}
+      catch(error){if(/\(HTTP 404\)/.test(String(error.stderr??'')))throw Object.assign(Error('NOT_FOUND'),{status:404});throw Error('PRIVATE_RESEARCH_DELIVERY_PENDING');}
+     }}):null;
      const report={status:result.status,code:result.code,issueNumber:issue.number,executionRoute:'INDEPENDENT_WATCHDOG',
-      ...(projection?{identitySummary:projection,resultSha256:result.resultSha256}:{})};
+      ...(projection?{identitySummary:projection,resultSha256:result.resultSha256,privateDelivery}:{})};
      const body='<!-- zgmini-fixed-identity-collection:'+issue.number+' -->\n'+
       'Independent Controller B — '+report.status+'\n\nIDENTITY_COLLECTION_RESULT: '+JSON.stringify(report);
      const existing=ghJson(['repos/'+REPO+'/issues/'+issue.number+'/comments?per_page=100'],run);
