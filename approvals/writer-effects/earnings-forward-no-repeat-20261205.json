@@ -1,0 +1,20 @@
+{
+  "schema": "ZGMINI_WRITER_B_PREPARATION_EFFECT_V1",
+  "status": "PREPARATION_ONLY",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "sourceBranch": "main",
+  "candidateSourceSha": "1cae1b3a001c38822e6da06345e7c1ca19f77895",
+  "preimageIssueNumber": 5844,
+  "preimageRequestId": "pc-earnings-no-repeat-preimage-20261205-01",
+  "preimageManifestPath": "approvals/writer-preimage/earnings-forward-no-repeat-20261205.json",
+  "preimageManifestSha256": "a8d034d8c0d49ebe2b4e49dbbffc289f830f19ece6a47c635bb07ab7b2b5e855",
+  "preimageExecutionSha": "f26d3c07ee4db79270659e4b048592904bbf6537",
+  "files": [
+    {
+      "path": "scripts/pc-writer/earnings-r5-forward-prospective-cycle-r1.mjs",
+      "change": "M",
+      "afterSha256": "a404c5ab129d8d08eec780c5b063abc6e8211c42e7fb7472c796e0973265d814"
+    }
+  ],
+  "protectedPaths": []
+}
