@@ -1,0 +1,33 @@
+{
+  "schema": "ZGMINI_WRITER_B_PREPARATION_EFFECT_V1",
+  "status": "PREPARATION_ONLY",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "sourceBranch": "main",
+  "candidateSourceSha": "590ccc2763f554edf55cac5877d624b65457b9f2",
+  "preimageIssueNumber": 5780,
+  "preimageRequestId": "pc-1928-alert-handoff-preimage-20261204-01",
+  "preimageManifestPath": "approvals/writer-preimage/pc-alert-diagnostics-1928-handoff.json",
+  "preimageManifestSha256": "1655aac15b0e9c990ffd55d37e12fc02e3b5f9ff32d4f082a6401345af81194b",
+  "preimageExecutionSha": "f26d3c07ee4db79270659e4b048592904bbf6537",
+  "files": [
+    {
+      "path": "scripts/pc-writer/collect-local.mjs",
+      "change": "M",
+      "afterSha256": null,
+      "candidateSha256": "57c83af526fefd998cfac8a8d9ac21d06aa183ed51fd5f703177e46a582f1855",
+      "insertions": [
+        {
+          "anchor": "  try{appendProviderEndpointEvent(base,report);}catch{report.endpointDiagnosticWriteFailures=1;}",
+          "position": "after",
+          "text": "  ((report)=>{\n"
+        },
+        {
+          "anchor": "  appendCollectionEvent(base,report);",
+          "position": "after",
+          "text": "  })({...report,feeds:result.feeds});\n"
+        }
+      ]
+    }
+  ],
+  "protectedPaths": []
+}
