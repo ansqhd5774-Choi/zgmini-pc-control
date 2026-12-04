@@ -199,7 +199,7 @@ export function prepareWriterBImportReferences(afterFiles){
   entries.set(file,{digest:referenceDigest(bytes),refs});
  }
  const token=Object.freeze({});
- preparedAfterReferences.set(token,entries);
+ preparedAfterReferences.set(token,{after:entries,before:new Map()});
  return token;
 }
 export function verifyWriterBImportAvailability({afterFiles,beforeFiles=new Map(),existing,preparedReferences=null}){
@@ -220,9 +220,22 @@ export function verifyWriterBImportAvailability({afterFiles,beforeFiles=new Map(
   if(/\.test\.(?:mjs|cjs|js)$/i.test(file))continue;
   // Existing optional imports are not new obligations merely because an
   // unrelated line changed. Probe only new imports in M, all imports in A.
-  const previous=new Set(beforeFiles.has(file)?
-   relativeModuleReferences(file,beforeFiles.get(file)):[]);
-  const entry=prepared?.get(file);
+  const before=beforeFiles.get(file);
+  let previousRefs=[];
+  if(beforeFiles.has(file)){
+   // Only a pure parse of the same exact bytes is reusable. Callers still
+   // read the live original and probe availability for every verification.
+   if(prepared?.after.has(file)&&Buffer.isBuffer(before)){
+    const digest=referenceDigest(before),cached=prepared.before.get(file);
+    if(cached?.digest===digest)previousRefs=cached.refs;
+    else{
+     previousRefs=relativeModuleReferences(file,before);
+     prepared.before.set(file,{digest,refs:previousRefs});
+    }
+   }else previousRefs=relativeModuleReferences(file,before);
+  }
+  const previous=new Set(previousRefs);
+  const entry=prepared?.after.get(file);
   const refs=entry&&Buffer.isBuffer(bytes)&&entry.digest===referenceDigest(bytes)?entry.refs:relativeModuleReferences(file,bytes);
   for(const ref of refs){
    if(previous.has(ref.toLowerCase())||previous.has(ref))continue;

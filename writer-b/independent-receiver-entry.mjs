@@ -59,7 +59,7 @@ async function executeValidatedIndependentWriterB({repository,identity,issue,con
  assertScopedWriterBBaseBeforeCandidate({request:aRequest,ledger,effect,scope,
   issueNumber:request.preimageIssueNumber});
  const candidateRoot=await stageCandidate(aRequest.sourceSha,aRequest.sourceBranch);
- const {manifest,observed}=prepareScopedWriterBValidated({request:aRequest,ledger,effect,scope,
+ const {manifest,observed,preparedReferences}=prepareScopedWriterBValidated({request:aRequest,ledger,effect,scope,
   issueNumber:request.preimageIssueNumber,candidateRoot});
  // Owner may cancel or edit the issue while preparation is in progress.
  // Only the exceptional open-A route needs a fresh A observation. Overlap
@@ -73,7 +73,7 @@ async function executeValidatedIndependentWriterB({repository,identity,issue,con
  const auth=authorizeIndependentScopedWriter({...context,issue:fresh,effectBytes,aRequest,
   aScope:scope,ledger,observed,manifest,restoredWriterReplan});
  onInstallStart();
- const result=await performWriterBInstall(auth,makeWindowsBAdapter(auth,{candidateRoot}));
+ const result=await performWriterBInstall(auth,makeWindowsBAdapter(auth,{candidateRoot,preparedReferences}));
  return {status:result.status,code:result.code??result.status,requestId:auth.requestId,
   ...writerBImportDiagnosticProjection(result),
   ...(safeWriterBIdleObservation(result)?{idleObservation:safeWriterBIdleObservation(result)}:{}),

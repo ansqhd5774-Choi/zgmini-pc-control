@@ -356,7 +356,7 @@ export function prepareScopedWriterBValidated({request,ledger,effect,scope,issue
  verifyWriterBCandidate(manifest,diagnostics.candidate.snapshot);
  // Existing full check remains authoritative; diagnostics cannot grant PASS.
  verifyWriterBCandidate(manifest,readCandidateSnapshot(manifest,candidateRoot,diagnostics.preparedReferences));
- return {manifest,observed};
+ return {manifest,observed,preparedReferences:diagnostics.preparedReferences};
 }
 
 // Writer already owns its existing exclusive mutex before this read. The
@@ -383,12 +383,12 @@ export function assertControllerProtectionAvailable({leaseDir='E:/ZGmini/automat
  stop('WRITER_B_CONTROLLER_PROTECTION_BUSY_STOP');
 }
 
-export function makeWindowsBAdapter(auth,{candidateRoot,controlRoot}){
+export function makeWindowsBAdapter(auth,{candidateRoot,controlRoot,preparedReferences:priorReferences=null}){
  const m=auth.manifest;
  const source=m.sourceRoot;
  const task=m.coreTask;
  let fd=null,originalConfig=null,originalXml=null,dirty=null,prepared=null;
- let before=null,preparedReferences=null;
+ let before=null,preparedReferences=priorReferences;
  const journalDir=path.join(JOURNALS,auth.requestId);
  const journalFile=path.join(journalDir,'journal.jsonl');
  const journal=(phase)=>{
@@ -463,7 +463,7 @@ export function makeWindowsBAdapter(auth,{candidateRoot,controlRoot}){
    verifyWriterBCandidate(m,snapshot);
    // Full replacement AFTER bytes are immutable under their approved hash.
    // Insert-only AFTER bytes depend on the fresh operational preimage.
-   preparedReferences=prepareWriterBImportReferences(new Map(m.files
+   if(preparedReferences===null)preparedReferences=prepareWriterBImportReferences(new Map(m.files
     .filter(f=>!Object.hasOwn(f,'insertions')).map(f=>[f.path,inputs.get(f.path)])));
    return snapshot;
   },

@@ -326,3 +326,25 @@ test('#5513 prepared candidate refs never cache operational availability or chan
  assert.deepEqual(calls,['lib/old.mjs','lib/old.mjs','lib/new.mjs']);
  assert.throws(()=>verifyWriterBImportAvailability({...args,preparedReferences:{}}),{code:'WRITER_B_IMPORT_CHECK_CONTRACT_STOP'});
 });
+
+test('#5871 prepared original references follow fresh digest, not the previous availability',()=>{
+ const file='lib/reuse.mjs';
+ const before=B("import './old.mjs';"),after=B("import './old.mjs';\nimport './new.mjs';");
+ const token=prepareWriterBImportReferences(new Map([[file,after]]));
+ let calls=[],available=true;
+ const existing=p=>{calls.push(p);return available;};
+ const args={afterFiles:new Map([[file,after]]),beforeFiles:new Map([[file,before]]),existing,preparedReferences:token};
+ assert.equal(verifyWriterBImportAvailability(args).checkedReferences,1);
+ assert.equal(verifyWriterBImportAvailability({...args,beforeFiles:new Map([[file,Buffer.from(before)]])}).checkedReferences,1);
+ available=false;
+ assert.throws(()=>verifyWriterBImportAvailability(args),{code:'WRITER_B_IMPORT_MISSING_DEPENDENCY_STOP'});
+ assert.deepEqual(calls,['lib/new.mjs','lib/new.mjs','lib/new.mjs']);
+ available=true;calls=[];
+ const changed=B("export const old=1;");
+ assert.equal(verifyWriterBImportAvailability({...args,beforeFiles:new Map([[file,changed]])}).checkedReferences,2);
+ assert.deepEqual(calls,['lib/old.mjs','lib/new.mjs']);
+ assert.throws(()=>verifyWriterBImportAvailability({...args,beforeFiles:new Map([[file,Buffer.from([255])]])}),{code:'WRITER_B_IMPORT_SOURCE_UTF8_STOP'});
+ calls=[];
+ assert.equal(verifyWriterBImportAvailability(args).checkedReferences,1);
+ assert.deepEqual(calls,['lib/new.mjs']);
+});
