@@ -1,6 +1,6 @@
 // Exact approved overlay in an ISOLATED Git object/index store. Never stages
 // or writes files in the live Writer checkout; adapted from r17-b-git-stage.
-import {sha256} from './contract.mjs';
+import {sha256,isScopedWriterPath} from './contract.mjs';
 
 const stop=code=>{throw Object.assign(new Error(code),{code});};
 const need=(ok,code)=>{if(!ok)stop(code);};
@@ -15,6 +15,31 @@ const GIT_COMMIT_ENV=Object.freeze({
  GIT_COMMITTER_DATE:'2026-11-07T00:00:00Z',
 });
 
+// The base tree is immutable. Inspect all exact approved paths with one Git
+// process rather than one process per file while the shared lock is held.
+export function verifyOverlayBaseModes({source,base,manifestFiles,runRaw}){
+ const code='WRITER_B_GIT_MODE_PREIMAGE_STOP';
+ need(typeof source==='string'&&SHA40.test(base??'')&&
+  Array.isArray(manifestFiles)&&manifestFiles.length>=1&&manifestFiles.length<=32&&
+  manifestFiles.every(f=>isScopedWriterPath(f?.path)&&['M','A'].includes(f.change))&&
+  new Set(manifestFiles.map(f=>f.path.toLowerCase())).size===manifestFiles.length&&
+  typeof runRaw==='function',code);
+ const raw=runRaw(source,['ls-tree','-z',base,'--',...manifestFiles.map(f=>f.path)]);
+ need(Buffer.isBuffer(raw),code);
+ const text=raw.toString('utf8');
+ need(Buffer.from(text,'utf8').equals(raw)&&(text===''||text.endsWith('\0')),code);
+ const entries=new Map(),approved=new Set(manifestFiles.map(f=>f.path));
+ for(const line of text.split('\0').slice(0,-1)){
+  const row=/^([0-9]{6}) (blob|tree|commit) ([a-f0-9]{40})\t(.+)$/.exec(line);
+  need(row&&approved.has(row[4])&&!entries.has(row[4]),code);
+  entries.set(row[4],row);
+ }
+ for(const file of manifestFiles){
+  const row=entries.get(file.path);
+  need(file.change==='M'?row?.[1]==='100644'&&row?.[2]==='blob':!row,code);
+ }
+}
+
 export function commitApprovedWriterBOverlay({stage,base,manifestFiles,overlay,
  requestRef,run,runRaw}){
  need(typeof stage==='string'&&SHA40.test(base??'')&&
@@ -25,6 +50,10 @@ export function commitApprovedWriterBOverlay({stage,base,manifestFiles,overlay,
    'WRITER_B_STAGE_CONTRACT_STOP');
  const listed=new Map(manifestFiles.map(file=>[file.path,file]));
  need(listed.size===manifestFiles.length,'WRITER_B_STAGE_DUPLICATE_STOP');
+ need(manifestFiles.every(f=>isScopedWriterPath(f.path))&&
+  new Set(manifestFiles.map(f=>f.path.toLowerCase())).size===manifestFiles.length,
+  'WRITER_B_STAGE_CONTRACT_STOP');
+ const indexRecords=[];
  for(const [file,bytes] of overlay){
   const expected=listed.get(file);
   need(expected&&Buffer.isBuffer(bytes)&&bytes.length>0&&bytes.length<=2_000_000&&
@@ -32,8 +61,13 @@ export function commitApprovedWriterBOverlay({stage,base,manifestFiles,overlay,
   const blob=runRaw(stage,['hash-object','-w','--stdin'],{stdin:bytes})
     .toString('utf8').trim();
   need(SHA40.test(blob),'WRITER_B_STAGE_BLOB_STOP');
-  run(stage,'update-index','--add','--cacheinfo',`100644,${blob},${file}`);
+  indexRecords.push('100644 '+blob+'\t'+file+'\0');
  }
+ // One index transaction; the subsequent exact diff, file-byte readbacks
+ // and ref verification remain unchanged.
+ runRaw(stage,['update-index','-z','--index-info'],{
+  stdin:Buffer.from(indexRecords.join(''),'utf8')
+ });
  const tree=run(stage,'write-tree');
  need(SHA40.test(tree),'WRITER_B_STAGE_TREE_STOP');
  const sha=runRaw(stage,['commit-tree',tree,'-p',base],{
