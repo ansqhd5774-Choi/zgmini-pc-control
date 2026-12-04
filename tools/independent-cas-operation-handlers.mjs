@@ -352,10 +352,12 @@ const identityContextCodes=new Set([
 function contextDirectory(p,code){
  try{return existingDirectory(p);}catch{throw Error(code);}
 }
-export function identityCollectionContext({base,workspace,env}){
+export function identityCollectionContext({base,workspace,env},{directoriesOnly=false}={}){
  const data=contextDirectory(base,'IDENTITY_COLLECTION_DATA_ROOT_UNVERIFIED');
  const work=contextDirectory(workspace,'IDENTITY_COLLECTION_WORKSPACE_UNVERIFIED');
  need(outside(data,work)&&outside(work,data),'IDENTITY_COLLECTION_WORKSPACE_UNVERIFIED');
+ // Directory-only phase supplies no SEC settings and cannot access SEC.
+ if(directoriesOnly===true)return {base:data,workspace:work,env:{}};
  need(env?.ZGMINI_SEC_SHARED_GUARD_ENABLED==='true','IDENTITY_COLLECTION_SEC_GUARD_UNVERIFIED');
  const permit=contextDirectory(env.ZGMINI_SEC_SHARED_STATE_ROOT,'IDENTITY_COLLECTION_SEC_ROOT_UNVERIFIED');
  const ledger=path.join(permit,'sec-shared-reservations.json');
@@ -370,11 +372,12 @@ export function identityCollectionContext({base,workspace,env}){
 }
 // Transport used BELOW the existing SEC quota guard. No automatic follow or
 // second physical GET to any source, even if an upstream wrapper retries.
-export function fixedIdentityTransport(fetchImpl=globalThis.fetch){
+export function fixedIdentityTransport(fetchImpl=globalThis.fetch,{directoriesOnly=false}={}){
  const seen=new Set();
  return async (input,init={})=>{
   const url=typeof input==='string'?input:input instanceof URL?input.href:null;
   need(Object.values(urls).includes(url)&&String(init.method??'GET').toUpperCase()==='GET'&&!init.body,'IDENTITY_COLLECTION_TRANSPORT_DENIED');
+  need(!directoriesOnly||url!==urls.sec,'IDENTITY_COLLECTION_SEC_TRANSPORT_DENIED');
   need(!seen.has(url),'IDENTITY_COLLECTION_TRANSPORT_REPEAT_DENIED');
   seen.add(url);
   return fetchImpl(url,{...init,method:'GET',redirect:'manual',signal:AbortSignal.any([...(init.signal?[init.signal]:[]),AbortSignal.timeout(30000)])});
@@ -391,22 +394,22 @@ function readReceipt(run,key){
 // Source loader is an internal port. It MUST verify the pinned commit and all
 // imported bytes before invoking the exact export, in the separate effect lane.
 // This module alone is not an installed or authenticated Watchdog receiver.
-export async function runFixedIdentityCollection(request,{context,loadPinnedAcquire,fetchImpl=globalThis.fetch}={}){
- const r=validateIdentityCollectionRequest(request),ctx=identityCollectionContext(context);
+export async function runFixedIdentityCollection(request,{context,loadPinnedAcquire,fetchImpl=globalThis.fetch,directoriesOnly=false}={}){
+ const r=validateIdentityCollectionRequest(request),ctx=identityCollectionContext(context,{directoriesOnly});
  need(typeof loadPinnedAcquire==='function','IDENTITY_COLLECTION_SOURCE_LOADER_UNAVAILABLE');
  const acquire=await loadPinnedAcquire({sourceSha:identitySourceSha,entry:identitySourceEntry,exportName:identitySourceExport});
  need(typeof acquire==='function','IDENTITY_COLLECTION_SOURCE_UNVERIFIED');
  const run=path.join(ctx.workspace,'company-identity-'+r.requestId);
  // Intake owns the exclusive claim and per-source prior attempt receipts.
  let providerCalls=0;
- const transport=fixedIdentityTransport((url,init)=>{providerCalls++;return fetchImpl(url,init)});
+ const transport=fixedIdentityTransport((url,init)=>{providerCalls++;return fetchImpl(url,init)},{directoriesOnly});
  const result=await acquire({...ctx,runId:r.requestId,execute:true,fetchImpl:transport});
  const receipts=[];
  for(const key of Object.keys(urls)){
   const status=result?.outcomes?.[key]?.status;
   if(status==='ACQUIRED_VERIFIED'||status==='REUSED_VERIFIED')receipts.push(readReceipt(run,key));
  }
- return {schema:'ZGMINI_COMPANY_IDENTITY_COLLECTION_RESULT_V1',status:receipts.length===3&&result?.status==='IDENTITY_SNAPSHOT_VERIFIED'?'PASS':'PARTIAL',requestId:r.requestId,sourceSha:r.sourceSha,receipts,summary:result?.summary??null,inventory:result?.inventory??null,analysisCode:result?.analysisCode??null,providerCalls,collectorTransportAttempts:Number.isSafeInteger(result?.providerCalls)?result.providerCalls:null,operationalDbWrites:0,d1Writes:0,publicationAllowed:false};
+ return {schema:'ZGMINI_COMPANY_IDENTITY_COLLECTION_RESULT_V1',status:receipts.length===3&&result?.status==='IDENTITY_SNAPSHOT_VERIFIED'?'PASS':'PARTIAL',requestId:r.requestId,sourceSha:r.sourceSha,receipts,summary:result?.summary??null,inventory:result?.inventory??null,analysisCode:result?.analysisCode??null,collectionScope:directoriesOnly?'NASDAQ_DIRECTORIES_ONLY':'THREE_OFFICIAL_SOURCES',providerCalls,collectorTransportAttempts:Number.isSafeInteger(result?.providerCalls)?result.providerCalls:null,operationalDbWrites:0,d1Writes:0,publicationAllowed:false};
 }
 
 // Reuse the existing content-addressed source stager. The request cannot
@@ -433,7 +436,7 @@ export function authenticateIdentityCollectionIssue(issue){
 // Durable claim is separate from the ordinary research ledger. The parent
 // supplies the already ACL-verified receipt directory and launches only the
 // fixed worker. Unknown launch/outcome never grants a replay.
-export async function pollFixedIdentityCollection(issue,{receipts,startFixedWorker,now=Date.now}={}){
+export async function pollFixedIdentityCollection(issue,{receipts,startFixedWorker,now=Date.now,directoriesOnly=false}={}){
  const request=authenticateIdentityCollectionIssue(issue),root=existingDirectory(receipts);
  const file=path.join(root,'identity-collection-'+request.requestId+'.json');
  const digest=hash(issue.body);
@@ -448,7 +451,7 @@ export async function pollFixedIdentityCollection(issue,{receipts,startFixedWork
   return {status:result.status,code:'IDENTITY_COLLECTION_COMPLETED',resultSha256:hash(fs.readFileSync(output)),result};
  }
  need(typeof startFixedWorker==='function','IDENTITY_COLLECTION_WORKER_UNAVAILABLE');
- const claim={schema:'ZGMINI_COMPANY_IDENTITY_COLLECTION_CLAIM_V1',issueNumber:issue.number,bodyDigest:digest,requestId:request.requestId,sourceSha:request.sourceSha,nonce:randomUUID(),startedAt:now()};
+ const claim={schema:'ZGMINI_COMPANY_IDENTITY_COLLECTION_CLAIM_V1',issueNumber:issue.number,bodyDigest:digest,requestId:request.requestId,sourceSha:request.sourceSha,nonce:randomUUID(),startedAt:now(),...(directoriesOnly?{directoriesOnly:true}:{})};
  const fd=fs.openSync(file,'wx',0o600);try{fs.writeFileSync(fd,JSON.stringify(claim)+'\n');fs.fsyncSync(fd);}finally{fs.closeSync(fd)}
  try{await startFixedWorker({request,claim,output});}catch{return {status:'UNKNOWN',code:'IDENTITY_COLLECTION_LAUNCH_UNVERIFIED'};}
  return {status:'QUEUED',code:'IDENTITY_COLLECTION_STARTED'};
@@ -467,7 +470,7 @@ export async function executeClaimedIdentityWorker({request,claim,output,context
  const verified=await stageFixedIdentitySource({sourceRoot:root,readJson:async()=>{},stageSource:async()=>sourceManifest});
  need(verified.sourceSha===r.sourceSha,'IDENTITY_COLLECTION_SOURCE_UNVERIFIED');
  need(typeof loadModule==='function','IDENTITY_COLLECTION_SOURCE_LOADER_UNAVAILABLE');
- const result=await runFixedIdentityCollection(r,{context,fetchImpl,loadPinnedAcquire:async()=>{
+ const result=await runFixedIdentityCollection(r,{context,fetchImpl,directoriesOnly:claim.directoriesOnly===true,loadPinnedAcquire:async()=>{
   const mod=await loadModule(path.join(root,identitySourceEntry));
   return mod[identitySourceExport];
  }});
@@ -483,7 +486,7 @@ export async function executeClaimedIdentityWorker({request,claim,output,context
 // existing parent and a minimal child environment. No caller-selected shell,
 // arguments, provider credentials, extra paths or new SEC state root.
 export async function launchFixedIdentityWorker(job,{context,receipts,readJson,node='E:/ZGmini/runtime/node.exe',launch=spawnProcess,handlerUrl=import.meta.url}={}){
- const ctx=identityCollectionContext(context),root=existingDirectory(receipts);
+ const ctx=identityCollectionContext(context,{directoriesOnly:job.claim.directoriesOnly===true}),root=existingDirectory(receipts);
  need(path.relative(root,path.dirname(job.output))===''&&typeof readJson==='function','IDENTITY_COLLECTION_CONTEXT_UNVERIFIED');
  const sourceRoot=path.join(root,'identity-collection-source-'+job.request.requestId);
  fs.mkdirSync(sourceRoot);
@@ -509,7 +512,7 @@ export function projectFixedIdentityReceipt(result){
   seen.add(r.source);return {source:r.source,sha256:r.sha256,bytes:r.bytes,observedAt:r.observedAt};
  });
  need(result.status!=='PASS'||receipts.length===3,'IDENTITY_COLLECTION_RESULT_UNVERIFIED');
- return {status:result.status,sourceSha:result.sourceSha,providerCalls:result.providerCalls,verifiedSources:receipts.length,receipts,operationalDbWrites:0,d1Writes:0,publicationAllowed:false};
+ return {status:result.status,sourceSha:result.sourceSha,providerCalls:result.providerCalls,verifiedSources:receipts.length,receipts,...(result.collectionScope?{collectionScope:result.collectionScope}:{}),operationalDbWrites:0,d1Writes:0,publicationAllowed:false};
 }
 export async function observeFixedIdentityCollection(issue,{receipts,env,readJson,launch=spawnProcess,node='E:/ZGmini/runtime/node.exe',dataRoot='E:/ZGmini/data/pc-writer'}={}){
  const context={base:dataRoot,workspace:receipts,env};
@@ -517,11 +520,20 @@ export async function observeFixedIdentityCollection(issue,{receipts,env,readJso
  const file=path.join(receipts,'identity-collection-'+request.requestId+'.json');
  // A completed claim must remain observable even if the guard environment
  // changes after execution. Only a new claim needs current effect context.
+ let directoriesOnly=false;
  if(!fs.existsSync(file)){
   try{identityCollectionContext(context);}
-  catch(e){return {status:'BLOCKED',code:identityContextCodes.has(e?.message)?e.message:'IDENTITY_COLLECTION_EXISTING_CONTEXT_UNVERIFIED'};}
+  catch(e){
+   const code=identityContextCodes.has(e?.message)?e.message:'IDENTITY_COLLECTION_EXISTING_CONTEXT_UNVERIFIED';
+   // SEC-specific failure must not block the two independent directory GETs.
+   // No new permit root, no guard bypass, no retry of a previous attempt.
+   if(!code.startsWith('IDENTITY_COLLECTION_SEC_'))return {status:'BLOCKED',code};
+   try{identityCollectionContext(context,{directoriesOnly:true});}
+   catch(e){return {status:'BLOCKED',code:identityContextCodes.has(e?.message)?e.message:'IDENTITY_COLLECTION_EXISTING_CONTEXT_UNVERIFIED'};}
+   directoriesOnly=true;
+  }
  }
- return pollFixedIdentityCollection(issue,{receipts,startFixedWorker:job=>launchFixedIdentityWorker(job,{context,receipts,readJson,launch,node})});
+ return pollFixedIdentityCollection(issue,{receipts,directoriesOnly,startFixedWorker:job=>launchFixedIdentityWorker(job,{context,receipts,readJson,launch,node})});
 }
 
 export function deliverFixedIdentityResult({receipts,issue,resultSha256,api}){
