@@ -1091,3 +1091,5 @@ Issue 정정 댓글: https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues
 - #1786 additional Writer hardening DEFERRED by lifecycle prioritization; existing retirement preserved, no new installation or provider replay. No demonstrated active dependency failure.
 
 - Direct cumulative 30: 22 issue closures, 7 PR merges, 1 superseded PR closure. #5613 and #5567 closed after exact Main JSON/TXT readback (8 files), request/job/status/execution SHA matched. Closure comments 7386460807 and 7386463804. SUMMARY_ONLY preserved; no full inventory assertion or replay. #5571 owner DONE with actual #5620/#5621 installation and cleanup evidence; excluded from direct totals.
+
+- Direct cumulative 31: 22 issue closures, 8 PR merges, 1 superseded PR closure. #5826 exact head d986e5d2414f313446dfdb8caf4534c38dc6e4ca CI 3/3, mergeable clean on refreshed read, squash 8d35a8dcd08a1b148659e4265cfdf61160ad8dfa. Source only, no installation. #5827 owner merged, CI 4/4, excluded from direct count.
