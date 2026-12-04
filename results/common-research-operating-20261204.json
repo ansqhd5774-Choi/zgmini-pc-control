@@ -1,0 +1,169 @@
+{
+  "schema": "ZGMINI_COMMON_RESEARCH_OPERATING_EVIDENCE_V1",
+  "dateKST": "2026-12-04",
+  "status": "PASS",
+  "contract": "ZGMINI_INDEPENDENT_RESEARCH_V1",
+  "route": "INDEPENDENT_WATCHDOG",
+  "sourceMerged": [
+    {
+      "mergeCommit": {
+        "oid": "b0e1ddffeb029c3dde7a284c2505559d711b8e75"
+      },
+      "number": 5693
+    },
+    {
+      "mergeCommit": {
+        "oid": "f73278ee8a71b2249b7cac7a3a9dc96e7890c630"
+      },
+      "number": 5696
+    },
+    {
+      "mergeCommit": {
+        "oid": "09491ed0f95cada34b974cec735cf4c389ca7128"
+      },
+      "number": 5699
+    },
+    {
+      "mergeCommit": {
+        "oid": "01dc63e36d6ec2f4d126227343547df704e4748b"
+      },
+      "number": 5700
+    },
+    {
+      "mergeCommit": {
+        "oid": "4fd0945a083b27cfdbeb1c3bed0755e6f581d830"
+      },
+      "number": 5702
+    },
+    {
+      "mergeCommit": {
+        "oid": "d2502b513fc686a5786a3e4143b13fececfd8be5"
+      },
+      "number": 5704
+    }
+  ],
+  "installedKernel": {
+    "sourceSha": "150292f738576e8782765cd0a1679580c0c985e0",
+    "requestId": "7a228ed9-9b4f-42c1-ace9-05ebed0dd3bf",
+    "sourceMatchesInstalled": true,
+    "status": "PASS",
+    "code": "INDEPENDENT_CAS_INSTALLED_AND_GUARDIAN_ATTESTED",
+    "stage": "HEALTHY_AFTER_RELEASE"
+  },
+  "storedResearch": {
+    "issueNumber": 5701,
+    "commentId": 7395359230,
+    "sourceSha": "ea976ff401785aa0e9e98c5b0d5787fb54b058ee",
+    "status": "COMPLETED",
+    "outcome": "CANDIDATE",
+    "resultSha256": "f5e867faf6c9d636bfb2efc3ca52c015da976348f2f6745b9e4420a42945a86f",
+    "throughDate": "2026-12-02",
+    "markets": 3,
+    "pointsPerMarket": 250,
+    "candidatesPerPoint": 5,
+    "finiteScores": 3750,
+    "allScoresInRange": true,
+    "summaryDiagnosticsCorrelationsAndRegimeEvaluationPresent": true,
+    "providerCalls": 0,
+    "d1Writes": 0,
+    "publicationAllowed": false,
+    "executionRepeated": false
+  },
+  "differentExportSmoke": {
+    "issueNumber": 5703,
+    "commentId": 7395943255,
+    "exportName": "isMarketSession",
+    "status": "COMPLETED",
+    "privateResultMatchesExpected": true,
+    "resultSha256": "a8463a0f35907b19f274842d4adaacb3ca2d239bdbb20c8845209e1f840296da",
+    "storedInputReadScopes": 0
+  },
+  "declaredInputScopeSmoke": {
+    "issueNumber": 5705,
+    "commentId": 7396145562,
+    "exportName": "paidDates",
+    "status": "COMPLETED",
+    "resultSha256": "c07a6e68ebb0bb0d59114e315445fcc0c4ac14e3f270eeca516e1bdc63f183f0",
+    "readScopeSegments": 2,
+    "privateIndexCount": 754,
+    "operationRegistrationAdded": false,
+    "rawDatesPublished": false
+  },
+  "recovery": {
+    "originalIssue": 5667,
+    "recoveryIssue": 5697,
+    "status": "PRE_SWITCH_INTAKE_RECOVERED",
+    "originalControllerPreserved": true,
+    "originalInstallRetried": false,
+    "originalFailureLedgerPreserved": true,
+    "baselineReconstructed": false,
+    "backlogDone": 1,
+    "remainingInstallRecoveryAndWriterLocksArchived": true,
+    "resumeDidNotRepeatWorkflowPutOrBacklogReplay": true
+  },
+  "finalRuntime": {
+    "state": "HEALTHY",
+    "runnerRegistry": "ALL_SIX_ONLINE",
+    "maintenance": "HEALTHY",
+    "workflow": "active",
+    "controllerSourceSha": "f26d3c07ee4db79270659e4b048592904bbf6537",
+    "installLockHeld": false
+  },
+  "validation": {
+    "commonRelatedTests": {
+      "pass": 191,
+      "fail": 0
+    },
+    "postResumeRelatedTests": {
+      "pass": 147,
+      "fail": 0
+    },
+    "atomicAndCompatibilityRelatedTests": {
+      "pass": 69,
+      "fail": 0
+    },
+    "commonJsEffectEntryChecks": {
+      "pass": 2,
+      "fail": 0
+    },
+    "sourceCi": {
+      "5693": "7/7 PASS",
+      "5696": "6/6 PASS",
+      "5699": "4/4 PASS",
+      "5700": "3/3 PASS",
+      "5702": "5/5 PASS",
+      "5704": "5/5 PASS"
+    },
+    "localBroadRun": {
+      "pass": 438,
+      "fail": 2,
+      "failureReason": "Existing Windows symlink creation EPERM; assertions unchanged",
+      "followedByLinuxAndWindowsSourceCiPass": true
+    },
+    "localDetachedFixtureCleanup": {
+      "temporaryFailure": "Existing Windows fixture cleanup EPERM",
+      "isolatedVerification": "2/2 PASS"
+    }
+  },
+  "protections": {
+    "authenticatedOwnerAndRepository": true,
+    "immutableTreeBlobVerification": true,
+    "operationalInputWritesDenied": true,
+    "sqliteReadOnlyAndAttachGuard": true,
+    "childProcessesAndDefaultNetworkEntrypointsDenied": true,
+    "privateArtifactStorage": true,
+    "atomicResultCommitAndArchive": true,
+    "noNewRunnerWorkflowOrSchedule": true
+  },
+  "limits": {
+    "trustedOwnerSourceOnly": true,
+    "hostileCodeSandbox": false,
+    "publicRepliesContainOnlyExecutionChecksAndTechnicalMetadata": true,
+    "originalResearchFormulaSelectionAndPublicationNotPerformed": true
+  },
+  "nextResearchStage": {
+    "issueNumber": 1910,
+    "storedComparisonComplete": true,
+    "stressBiasHoldoutReviewAndFinalRecommendationNotCompleted": true
+  }
+}

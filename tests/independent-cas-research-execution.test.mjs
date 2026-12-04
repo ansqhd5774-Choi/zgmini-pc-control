@@ -111,3 +111,8 @@ for(const scope of ['sets','sets/a'])test('explicit read scope supports '+scope+
  const f=fixture(t,"import fs from 'node:fs';export const calculate=base=>({points:JSON.parse(fs.readFileSync(base+'/rows/data.json')).map(score=>({score}))});");
  f.r.readPaths=[scope];f.issue.body=JSON.stringify(f.r);assert.equal((await complete(f)).status,'PASS');
 });
+
+for(const builtin of ['node:net','node:child_process'])test('CommonJS access does not bypass effect isolation for '+builtin,async t=>{
+ const f=fixture(t,"import {createRequire} from 'node:module';export function calculate(){createRequire(import.meta.url)('"+builtin+"');return {points:[{score:1},{score:2},{score:3}]};}");
+ assert.equal((await complete(f)).status,'FAIL');
+});
