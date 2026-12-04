@@ -435,6 +435,54 @@ export function activationReady(status,pid,underLease,isAlive=alive,now=Date.now
   isAlive(pid)===true&&isAlive(status.standbyPid)===true&&isAlive(status.secondStandbyPid)===true&&
   Number.isFinite(Date.parse(status.at))&&now>=Date.parse(status.at)&&now-Date.parse(status.at)<30000;
 }
+export function validateLateInstallRecovery({approval,journal,snapshot,lease,marker,leaseOwnerAlive,owner,status,underLease=true,isAlive=alive,now=Date.now()}){
+ return journal?.schema==='ZGMINI_INDEPENDENT_CAS_INSTALL_RESULT_V1'&&journal.requestId===approval.requestId&&journal.sourceSha===approval.sourceSha&&
+  journal.status==='STATE_UNKNOWN'&&journal.stage==='NEW_ORIGIN_VERIFIED'&&journal.code==='INSTALL_NEW_RUNTIME_HEALTH_UNVERIFIED'&&
+  JSON.stringify(snapshot?.approval)===JSON.stringify(approval)&&leaseOwnerAlive===false&&Number.isSafeInteger(lease?.pid)&&lease.pid>0&&
+  typeof lease.nonce==='string'&&lease.nonce===marker?.nonce&&marker.requestOwnerPid===lease.pid&&
+  owner?.pid!==snapshot.oldOwner?.pid&&owner?.nonce!==snapshot.oldOwner?.nonce&&
+  activationReady(status,owner?.pid,underLease,isAlive,now);
+}
+// Complete only post-activation verification; never repeat install or rotation.
+async function reconcileLateInstall(id){
+ const a=validateInstallApproval(load(path.join(repo,'approvals/independent-cas-activations',id+'.json')));
+ need(a.requestId===id&&a.mode==='REFRESH_19_TO_19_CAS','INSTALL_RECOVERY_REQUEST_INVALID');
+ const journal=home+'/independent-cas-install-'+id+'.json',backup=home+'/backups/independent-cas-'+id;
+ const resultFile=journal.replace(/\.json$/,'.reconciled.json'),archive=backup+'/completed-install-lease';
+ if(fs.existsSync(resultFile)){const r=load(resultFile);need(r.status==='PASS'&&r.requestId===id,'INSTALL_RECOVERY_OUTCOME_UNVERIFIED');return r;}
+ for(const p of [journal,backup+'/SNAPSHOT.json',install,script])direct(p);
+ const snapshot=load(backup+'/SNAPSHOT.json'),original=load(journal),owner=load(home+'/receiver/owner.json');
+ const leaseDir=maint+'/leases/controller-install',archived=fs.existsSync(archive);
+ need(!archived||!fs.existsSync(leaseDir),'INSTALL_RECOVERY_NEW_LEASE_PRESENT');
+ const evidenceDir=archived?archive:leaseDir;direct(evidenceDir,true);
+ const ownerFile=evidenceDir+'/owner.json',markerFile=evidenceDir+'/RECOVERY_REQUIRED.json';direct(ownerFile);direct(markerFile);
+ const ownerBytes=fs.readFileSync(ownerFile),markerBytes=fs.readFileSync(markerFile),lease=JSON.parse(ownerBytes),marker=JSON.parse(markerBytes);
+ need(validateLateInstallRecovery({approval:a,journal:original,snapshot,lease,marker,leaseOwnerAlive:alive(lease.pid),owner,status:load(home+'/STATUS.json'),underLease:!archived}),'INSTALL_LATE_RECOVERY_UNVERIFIED');
+ // Bind this dead lease to the exact install journal, not a later transaction.
+ need(Math.abs(Date.parse(lease.at)-fs.statSync(journal).birthtimeMs)<5000,'INSTALL_RECOVERY_LEASE_BINDING_UNVERIFIED');
+ const manifestBytes=fs.readFileSync(install),m=JSON.parse(manifestBytes);
+ const verify=()=>{
+  need(fs.readFileSync(install).equals(manifestBytes)&&m.approvedTargetSourceSha===a.sourceSha&&m.sha256===a.files['tools/runner-watchdog.mjs'],'INSTALL_RECOVERY_MANIFEST_MISMATCH');
+  const expected={schema:'ZGMINI_INDEPENDENT_CAS_BUNDLE_V1',files:independentCasFiles.map(p=>({path:p,sha256:a.files[p]}))};
+  need(JSON.stringify(m.independentCasPolicy.bundleManifest)===JSON.stringify(expected)&&m.independentCasPolicy.bundleManifestSha256===hash(JSON.stringify(expected))&&m.independentCasPolicy.receiptPathAclSha256===a.receiptPathAclSha256,'INSTALL_RECOVERY_BUNDLE_MISMATCH');
+  need(JSON.stringify(m.independentControllerPolicy)===JSON.stringify(a.independentControllerPolicy)&&JSON.stringify(m.externalRuntimeManifestPins)===JSON.stringify(a.externalRuntimeManifestPins),'INSTALL_RECOVERY_POLICY_MISMATCH');
+  for(const p of independentCasFiles){direct(path.join(control,p));need(hash(fs.readFileSync(path.join(control,p)))===a.files[p],'INSTALL_RECOVERY_BYTES_MISMATCH');}
+  need(hash(fs.readFileSync(script))===a.files['tools/runner-watchdog.mjs'],'INSTALL_RECOVERY_BYTES_MISMATCH');
+  assertCurrentRefreshExternalPins(a);
+  need(readTrustedReceiptAclDigest().sha256===a.receiptPathAclSha256&&JSON.stringify(protection())===JSON.stringify(snapshot.protectedState),'INSTALL_RECOVERY_PROTECTION_DRIFT');
+  const current=load(home+'/receiver/owner.json');need(current.pid===owner.pid&&current.nonce===owner.nonce,'INSTALL_RECOVERY_OWNER_CHANGED');witness('ATTEST',owner.pid);
+ };
+ verify();need(alive(lease.pid)===false&&fs.readFileSync(ownerFile).equals(ownerBytes)&&fs.readFileSync(markerFile).equals(markerBytes),'INSTALL_RECOVERY_LEASE_CHANGED');
+ if(!archived){need(!fs.existsSync(archive),'INSTALL_RECOVERY_LEASE_CHANGED');fs.renameSync(leaseDir,archive);}
+ need(fs.readFileSync(archive+'/owner.json').equals(ownerBytes)&&fs.readFileSync(archive+'/RECOVERY_REQUIRED.json').equals(markerBytes),'INSTALL_RECOVERY_ARCHIVE_MISMATCH');
+ for(let i=0;i<35;i++){
+  if(activationReady(load(home+'/STATUS.json'),owner.pid,false)){
+   verify();const result={schema:'ZGMINI_INDEPENDENT_CAS_INSTALL_RECONCILIATION_V1',requestId:id,status:'PASS',code:'INDEPENDENT_CAS_LATE_HEALTH_VERIFIED',sourceSha:a.sourceSha,originalStatus:original.status,stage:'HEALTHY_AFTER_RELEASE',installReexecuted:false,rotationReexecuted:false,originalJournalPreserved:true,leaseArchived:true,at:new Date().toISOString()};
+   fs.writeFileSync(resultFile,JSON.stringify(result,null,2)+'\n',{flag:'wx'});return result;
+  }await wait(1000);
+ }
+ fail('INSTALL_RECOVERY_POSTRELEASE_HEALTH_UNVERIFIED');
+}
 export async function main(args=process.argv.slice(2),candidateEvidence={}){
  const operatorSession=process.platform==='win32'&&!process.env.GITHUB_ACTIONS&&!process.env.RUNNER_NAME;
  let preflightContext=null;
@@ -443,6 +491,7 @@ export async function main(args=process.argv.slice(2),candidateEvidence={}){
  }
  need(process.platform==='win32'&&(operatorSession||preflightContext!==null),'INSTALL_OPERATOR_ONLY');
  need(git(['remote','get-url','origin']).toString().trim().replace(/\.git$/,'')==='https://github.com/ansqhd5774-Choi/zgmini-pc-control','INSTALL_REPO_MISMATCH');
+ if(operatorSession&&args.length===2&&args[0]==='--reconcile'&&/^[a-f0-9-]{36}$/.test(args[1]))return reconcileLateInstall(args[1]);
  if(args.length===1&&args[0]==='--observe'){
   need(operatorSession||preflightContext?.operation==='independent-cas-read-only-observation','INSTALL_OPERATOR_ONLY');
   const observation=await observeReadOnly();
