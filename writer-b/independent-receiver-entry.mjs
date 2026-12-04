@@ -8,6 +8,22 @@ import {performWriterBInstall,safeWriterBIdleObservation,safeWriterBPreimageChec
 import {writerBImportDiagnosticProjection} from './import-availability.mjs';
 const need=(ok,code)=>{if(!ok)throw Object.assign(Error(code),{code});};
 
+// Called only after authenticating the fixed A request. Both read-only paths
+// are derived from that request and pinned by the Receiver to the same Main
+// SHA. Keep scope validation and error precedence before effect acceptance.
+export async function readIndependentWriterApprovals(aRequest,readApprovalBlob){
+ const scopePath=aRequest.preimageManifestPath;
+ const [scopeRead,effectRead]=await Promise.allSettled([
+  Promise.resolve().then(()=>readApprovalBlob(scopePath)),
+  Promise.resolve().then(()=>readApprovalBlob(scopePath.replace('/writer-preimage/','/writer-effects/')))
+ ]);
+ if(scopeRead.status==='rejected')throw scopeRead.reason;
+ const scope=validatePreimageApproval(scopeRead.value,{
+  expectedSha256:aRequest.preimageManifestSha256,manifestPath:scopePath});
+ if(effectRead.status==='rejected')throw effectRead.reason;
+ return {scope,effectBytes:effectRead.value};
+}
+
 // All evidence is obtained from the Receiver's actual canonical API and the
 // fixed protected local ledger. The caller does not supply a manifest or
 // choose a path, command, candidate repository or execution source.
@@ -22,9 +38,7 @@ async function executeValidatedIndependentWriterB({repository,identity,issue,con
  const request=readIndependentWriterRequest(context);
  const aIssue=await getIssue(request.preimageIssueNumber);
  const aRequest=validateScopedPreparationIssue({repository,identity,issue:aIssue,number:request.preimageIssueNumber});
- const scope=validatePreimageApproval(await readApprovalBlob(aRequest.preimageManifestPath),{
-  expectedSha256:aRequest.preimageManifestSha256,manifestPath:aRequest.preimageManifestPath});
- const effectBytes=await readApprovalBlob(aRequest.preimageManifestPath.replace('/writer-preimage/','/writer-effects/'));
+ const {scope,effectBytes}=await readIndependentWriterApprovals(aRequest,readApprovalBlob);
  need(Buffer.isBuffer(effectBytes)&&sha256(effectBytes)===request.effectSha256,'WRITER_B_SCOPED_BYTES_STOP');
  const effect=JSON.parse(effectBytes.toString('utf8'));
  validateWriterBPreparationEffect(effect,{request:aRequest,scope,issueNumber:request.preimageIssueNumber});

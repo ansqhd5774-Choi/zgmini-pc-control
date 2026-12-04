@@ -120,3 +120,13 @@ test('idle failure captures only last numeric task and lock observation',async()
   return true;
  });
 });
+
+test('#5871 busy probes never add a full poll sleep past the deadline',async()=>{
+ let t=0;const sleeps=[];
+ await assert.rejects(awaitNaturalCoreIdle({
+  sample:async()=>{t+=100;return {probe:running,lock:true};},
+  wait:async ms=>{sleeps.push(ms);t+=ms;},clock:()=>t,
+  isReady:coreReadyForMaintenance,blockCode:coreMaintenanceWindowBlockCode
+ },{windowMs:2000}),{code:'WRITER_B_CORE_ACTIVE_WINDOW_DEFERRED'});
+ assert.deepEqual(sleeps,[1500,300]);assert.equal(t,2000);
+});

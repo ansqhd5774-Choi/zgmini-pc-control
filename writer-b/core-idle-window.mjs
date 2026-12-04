@@ -48,7 +48,11 @@ export async function awaitNaturalCoreIdle({
     'WRITER_B_CORE_ACTIVE_WINDOW_DEFERRED')activeSamples++;
   else otherSamples++;
   if(consecutive>=2)return {status:'CORE_PREPAUSE_IDLE',samples};
-  await wait(CORE_IDLE_POLL_MS);
+  // Do not spend a full poll interval after the last usable sample or
+  // beyond the remaining budget. The two READY samples are still mandatory.
+  const remaining=deadline-clock();
+  if(remaining<=0||samples>=cap)break;
+  await wait(Math.min(CORE_IDLE_POLL_MS,remaining));
  }
  const code=blockCode(last?.probe,last?.lock);
  stop(typeof code==='string'&&/^WRITER_B_CORE_[A-Z0-9_]+$/.test(code)?

@@ -227,8 +227,9 @@ export function collectScopedPreparationDiagnostics({files,protectedPaths,previo
    if(f.change==='M'){
     const raw=readOriginal(f.path);
     need(p?.exists===true&&p.state==='PRESENT'&&p.trackedDirty===false&&/^[a-f0-9]{64}$/i.test(p.sha256??''),'WRITER_B_PREIMAGE_FILE_STATE_STOP');
-    need(sha256(raw)===p.sha256&&p.sha256!==f.afterSha256,'WRITER_B_PREIMAGE_FILE_DRIFT_STOP');
-    beforeFiles.set(f.path,raw);beforeSha256[f.path]=sha256(raw);
+    const rawSha=sha256(raw);
+    need(rawSha===p.sha256&&p.sha256!==f.afterSha256,'WRITER_B_PREIMAGE_FILE_DRIFT_STOP');
+    beforeFiles.set(f.path,raw);beforeSha256[f.path]=rawSha;
    }else{
     need(probeAddition(f.path)===null,'WRITER_B_ADD_CONFLICT_STOP');
     need(p?.exists===false&&p.state==='ABSENT'&&p.sha256===null&&p.existingAdditionCollision!==true,'WRITER_B_PREIMAGE_FILE_STATE_STOP');

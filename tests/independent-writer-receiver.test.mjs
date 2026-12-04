@@ -9,6 +9,7 @@ import {createMaintenanceAgent,normalizedResult,verifyIndependentWriterCheckout,
 import {validateIndependentWriterIssueEnvelope,INDEPENDENT_WRITER_REQUEST_SCHEMA,INDEPENDENT_WRITER_REPLAN_SCHEMA,validateRestoredWriterReplan} from '../tools/maintenance-contract.mjs';
 import {independentExecutionRoute} from '../tools/independent-cas-watchdog-runtime.mjs';
 import {writerImportDiagnosticProjection} from '../tools/maintenance-contract.mjs';
+import {readIndependentWriterApprovals} from '../writer-b/independent-receiver-entry.mjs';
 const REPO='ansqhd5774-Choi/zgmini-pc-control',OWNER='ansqhd5774-Choi';
 const A='a'.repeat(40),B='b'.repeat(40),H='c'.repeat(64);
 const digest=b=>crypto.createHash('sha256').update(b).digest('hex');
@@ -194,4 +195,23 @@ test('#5871 fixed guard diagnostics survive receipt normalization without privat
   assert.equal(JSON.stringify(result).includes('SECRET'),false);assert.deepEqual(normalizedResult(r,result,code),result);
   const invalid=normalizedResult(r,{...raw,guardCheck:'SECRET'},code);assert.equal(invalid.guardCheck,undefined);assert.equal(invalid.firstFail,code);
  }
+});
+
+test('#5871 pinned scope and effect reads overlap, but scope validation retains precedence',async()=>{
+ const scopePath='approvals/writer-preimage/fixture-writer.json';
+ const effectPath='approvals/writer-effects/fixture-writer.json';
+ const bytes=Buffer.from(JSON.stringify({schema:'ZGMINI_WRITER_PREIMAGE_SCOPE_APPROVAL_V1',status:'APPROVED_A_READONLY',scope:'PC_WRITER_APPROVED_SOURCE_PREIMAGE',sourceRoot:'projects/zgmini-earnings-history-pc-release',files:[{path:'lib/fixture.mjs',change:'M'}],allowOtherPaths:false}));
+ const aRequest={preimageManifestPath:scopePath,preimageManifestSha256:digest(bytes)};
+ const pending=new Map();const effectBytes=Buffer.from('effect');
+ const result=readIndependentWriterApprovals(aRequest,p=>new Promise(resolve=>pending.set(p,resolve)));
+ await Promise.resolve();
+ assert.deepEqual([...pending.keys()],[scopePath,effectPath]);
+ pending.get(effectPath)(effectBytes);pending.get(scopePath)(bytes);
+ const out=await result;assert.equal(out.scope.manifestSha256,digest(bytes));assert.equal(out.effectBytes,effectBytes);
+ await assert.rejects(readIndependentWriterApprovals({...aRequest,preimageManifestSha256:H},p=>{
+  if(p===effectPath)throw Error('effect unavailable');return bytes;
+ }),{code:'PREIMAGE_STAGE_MANIFEST_HASH_STOP'});
+ await assert.rejects(readIndependentWriterApprovals(aRequest,p=>{
+  if(p===effectPath)throw Error('effect unavailable');return bytes;
+ }),/effect unavailable/);
 });
