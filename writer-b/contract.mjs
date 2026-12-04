@@ -460,6 +460,7 @@ export function authorizeScopedLocalWriter({repository,issue,identity,controlSha
 // The installed Receiver must independently attest its origin before invoking
 // this port. A PREPARATION_ONLY effect or A receipt alone is never authority.
 export const INDEPENDENT_WRITER_REQUEST_SCHEMA='ZGMINI_PC_WRITER_INDEPENDENT_B_REQUEST_V1';
+export const INDEPENDENT_WRITER_REPLAN_SCHEMA='ZGMINI_PC_WRITER_INDEPENDENT_B_REPLAN_V1';
 export function readIndependentWriterRequest({repository,issue,identity,controlSha}={}){
  const f=SINGLE_PC_WRITER;
  need(repository?.id===f.repositoryId&&repository.full_name===CONTROL_REPO&&
@@ -473,8 +474,13 @@ export function readIndependentWriterRequest({repository,issue,identity,controlS
   'WRITER_B_INDEPENDENT_OWNER_STOP');
  let request;
  try{request=JSON.parse(issue.body);}catch{fail('WRITER_B_INDEPENDENT_REQUEST_STOP');}
+ const replan=request?.schema===INDEPENDENT_WRITER_REPLAN_SCHEMA;
  need(exact(request,['schema','requestId','chatId','operation','controlRepository',
-  'preimageIssueNumber','effectSha256'])&&request.schema===INDEPENDENT_WRITER_REQUEST_SCHEMA&&
+  'preimageIssueNumber','effectSha256',...(replan?['replanFromIssueNumber','replanFromRequestId']:[])])&&
+  (replan||request.schema===INDEPENDENT_WRITER_REQUEST_SCHEMA)&&
+  (!replan||(Number.isSafeInteger(request.replanFromIssueNumber)&&request.replanFromIssueNumber>0&&
+   request.replanFromIssueNumber!==issue.number&&request.replanFromIssueNumber!==request.preimageIssueNumber&&
+   UUID.test(request.replanFromRequestId)&&request.replanFromRequestId!==request.requestId))&&
   UUID.test(request.requestId)&&UUID.test(request.chatId)&&
   request.operation===OPERATION&&request.controlRepository===CONTROL_REPO&&
   Number.isSafeInteger(request.preimageIssueNumber)&&request.preimageIssueNumber>0&&
@@ -485,7 +491,7 @@ export function readIndependentWriterRequest({repository,issue,identity,controlS
  return Object.freeze({...request});
 }
 export function authorizeIndependentScopedWriter({repository,issue,identity,controlSha,
- effectBytes,aRequest,aScope,ledger,observed,manifest}={}){
+ effectBytes,aRequest,aScope,ledger,observed,manifest,restoredWriterReplan}={}){
  const request=readIndependentWriterRequest({repository,issue,identity,controlSha});
  need(Buffer.isBuffer(effectBytes)&&effectBytes.length>0&&effectBytes.length<=65536&&
   sha256(effectBytes)===request.effectSha256,'WRITER_B_SCOPED_BYTES_STOP');
@@ -503,8 +509,20 @@ export function authorizeIndependentScopedWriter({repository,issue,identity,cont
   'WRITER_B_SCOPED_EFFECT_STOP');
  const manifestBytes=Buffer.from(JSON.stringify(manifest));
  need(manifestBytes.length<=65536,'WRITER_B_SCOPED_BYTES_STOP');
+ const manifestSha256=sha256(manifestBytes);
+ const replan=request.schema===INDEPENDENT_WRITER_REPLAN_SCHEMA;
+ // Evidence is supplied only by the authenticated installed Receiver from
+ // its canonical original Issue and protected terminal ledger. A new Issue
+ // cannot supply this object or change the original manifest/effect.
+ need(replan?(exact(restoredWriterReplan,['requestId','issueNumber','effectSha256','manifestSha256'])&&
+  restoredWriterReplan.requestId===request.replanFromRequestId&&
+  restoredWriterReplan.issueNumber===request.replanFromIssueNumber&&
+  restoredWriterReplan.effectSha256===request.effectSha256&&
+  restoredWriterReplan.manifestSha256===manifestSha256):restoredWriterReplan===undefined,
+  'WRITER_B_REPLAN_ORIGINAL_EVIDENCE_STOP');
  return sealWriterBIssue({...request,approvalManifestPath:null,
-  approvalManifestSha256:sha256(manifestBytes),expectedOriginalConfigSha256:observed.originalConfigSha256},manifest,controlSha,issue.number);
+  approvalManifestSha256:manifestSha256,expectedOriginalConfigSha256:observed.originalConfigSha256,
+  ...(replan?{restoredRequestId:restoredWriterReplan.requestId}:{})},manifest,controlSha,issue.number);
 }
 
 function sealWriterBIssue(request,manifest,controlSha,issueNumber){
@@ -527,6 +545,7 @@ function sealWriterBIssue(request,manifest,controlSha,issueNumber){
    manifest,manifestSha256:request.approvalManifestSha256,
    manifestPath:request.approvalManifestPath,controlSha,issueNumber,
    ...(request.effectSha256?{effectSha256:request.effectSha256}:{}),
+   ...(request.restoredRequestId?{restoredRequestId:request.restoredRequestId}:{}),
    ...(request.expectedOriginalConfigSha256?{expectedOriginalConfigSha256:request.expectedOriginalConfigSha256}:{})});
  VERIFIED_ISSUES.add(authorization);
  return authorization;

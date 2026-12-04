@@ -596,20 +596,61 @@ function requireDigest(value,code){return requireString(value,SHA256,code);}
 export const INDEPENDENT_WRITER_OPERATION='pc-writer-source-install';
 export const INDEPENDENT_WRITER_ISSUE_TITLE=INDEPENDENT_WRITER_OPERATION;
 export const INDEPENDENT_WRITER_REQUEST_SCHEMA='ZGMINI_PC_WRITER_INDEPENDENT_B_REQUEST_V1';
+export const INDEPENDENT_WRITER_REPLAN_SCHEMA='ZGMINI_PC_WRITER_INDEPENDENT_B_REPLAN_V1';
 export function validateIndependentWriterIssueEnvelope(request,{actor,controlRepository=CONTROL_REPOSITORY}={}){
  const stop='WRITER_B_INDEPENDENT_REQUEST_STOP';
+ const replan=request?.schema===INDEPENDENT_WRITER_REPLAN_SCHEMA;
  requireKeys(request,['schema','requestId','chatId','operation','controlRepository',
-  'preimageIssueNumber','effectSha256'],stop);
+  'preimageIssueNumber','effectSha256',...(replan?['replanFromIssueNumber','replanFromRequestId']:[])],stop);
  const uuid=new RegExp('^'+UUID+'$');
  if(actor!==CONTROL_ACTOR||controlRepository!==CONTROL_REPOSITORY||
   request.controlRepository!==CONTROL_REPOSITORY||request.operation!==INDEPENDENT_WRITER_OPERATION||
-  request.schema!==INDEPENDENT_WRITER_REQUEST_SCHEMA||
+  (!replan&&request.schema!==INDEPENDENT_WRITER_REQUEST_SCHEMA)||
+  (replan&&(!Number.isSafeInteger(request.replanFromIssueNumber)||request.replanFromIssueNumber<=0||
+    request.replanFromIssueNumber===request.preimageIssueNumber||
+    !uuid.test(request.replanFromRequestId??'')||request.replanFromRequestId===request.requestId))||
   !uuid.test(request.requestId??'')||!uuid.test(request.chatId??'')||
   !Number.isSafeInteger(request.preimageIssueNumber)||request.preimageIssueNumber<=0||
   !SHA256.test(request.effectSha256??'')||
   ['d1e33802-9e86-4b4b-ae20-6cfdb0c2c2b8','310c8035-7cbb-4158-afde-f759a95c852b',
    'f89327a9-9e87-4f8a-ac8e-fca518148e7f'].includes(request.requestId))throw Error(stop);
  return Object.freeze({...request});
+}
+
+// Explicit, non-automatic successor to a completed restoration. Validate the
+// closed original Owner Issue against the existing protected Receiver ledger.
+// This is evidence only; the locked installer still validates fresh PC bytes.
+export function validateRestoredWriterReplan({request,originalIssue,originalLedger}={}){
+ const stop='WRITER_B_REPLAN_ORIGINAL_EVIDENCE_STOP';
+ const need=ok=>{if(!ok)throw Error(stop);};
+ const next=validateIndependentWriterIssueEnvelope(request,{actor:CONTROL_ACTOR});
+ need(next.schema===INDEPENDENT_WRITER_REPLAN_SCHEMA);
+ const old=originalIssue;
+ need(old?.number===next.replanFromIssueNumber&&old.state==='closed'&&
+  old.title===INDEPENDENT_WRITER_ISSUE_TITLE&&!old.pull_request&&
+  old.user?.id===327938088&&old.user.login===CONTROL_ACTOR&&
+  typeof old.body==='string'&&Buffer.byteLength(old.body)<=2048&&
+  Array.isArray(old.labels)&&['pc-maintenance','pc-independent','pc-writer-b-install']
+   .every(n=>old.labels.some(x=>x?.name===n)));
+ let original;
+ try{original=validateIndependentWriterIssueEnvelope(JSON.parse(old.body),{actor:CONTROL_ACTOR});}
+ catch{throw Error(stop);}
+ need(original.schema===INDEPENDENT_WRITER_REQUEST_SCHEMA&&
+  original.requestId===next.replanFromRequestId&&
+  original.preimageIssueNumber===next.preimageIssueNumber&&
+  original.effectSha256===next.effectSha256);
+ const ledger=originalLedger,r=ledger?.result;
+ need(ledger?.schema==='ZGMINI_PC_MAINTENANCE_LEDGER_V1'&&
+  ledger.issueNumber===old.number&&ledger.actor===CONTROL_ACTOR&&
+  ledger.requestId===original.requestId&&ledger.bodyDigest===sha256(old.body)&&
+  ledger.fingerprint===sha256(JSON.stringify({...original,targetControllerSha:null,writerEffectSha256:original.effectSha256}))&&
+  ledger.writerEffectSha256===original.effectSha256&&ledger.status==='FAILED'&&
+  r?.schema==='ZGMINI_PC_MAINTENANCE_RESULT_V1'&&r.requestId===original.requestId&&
+  r.status==='FAILED'&&r.writerStatus==='WRITER_B_INSTALL_STOP_RESTORED'&&
+  r.writerEffectSha256===original.effectSha256&&SHA256.test(r.writerManifestSha256??'')&&
+  r.automaticRetryAllowed===false);
+ return Object.freeze({requestId:original.requestId,issueNumber:old.number,
+  effectSha256:original.effectSha256,manifestSha256:r.writerManifestSha256});
 }
 
 /** Deterministic manifest hash; paths are validated and sorted before use. */

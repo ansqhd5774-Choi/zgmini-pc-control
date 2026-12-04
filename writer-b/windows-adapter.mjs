@@ -26,7 +26,7 @@ import {awaitNaturalCoreIdle,
  MAX_POST_PREPARE_IDLE_WAIT_MS} from './core-idle-window.mjs';
 import {prepareTaskConsumers,verifyPreparationTaskReference} from './preparation-task-evidence.mjs';
 import {sameTaskDefinitionExceptSettingsEnabled} from '../r17-writer-b/r17-b-xml.mjs';
-import {acquireInstallLock,createInstallJournal,releaseInstallClaim,claimScopedWriterEffect} from '../r17-writer-b/r17-b-claim.mjs';
+import {acquireInstallLock,createInstallJournal,releaseInstallClaim,claimScopedWriterEffect,claimRestoredScopedWriterEffect} from '../r17-writer-b/r17-b-claim.mjs';
 
 const ROOT=path.dirname(fileURLToPath(import.meta.url));
 const PROBE=path.join(ROOT,'..','r17-writer-b','r17-b-windows-probe.js');
@@ -467,7 +467,10 @@ export function makeWindowsBAdapter(auth,{candidateRoot,controlRoot}){
   },
   async claimRequest(requestId){
    need(requestId===auth.requestId&&fd!==null,'WRITER_B_CLAIM_LOCK_STOP');
-   if(auth.effectSha256)claimScopedWriterEffect({journalRoot:JOURNALS,
+   if(auth.restoredRequestId)claimRestoredScopedWriterEffect({journalRoot:JOURNALS,
+    requestId,sharedLock:SHARED_LOCK,fd,effectSha256:auth.effectSha256,
+    restoredRequestId:auth.restoredRequestId});
+   else if(auth.effectSha256)claimScopedWriterEffect({journalRoot:JOURNALS,
     requestId,sharedLock:SHARED_LOCK,fd,effectSha256:auth.effectSha256});
    const claim=createInstallJournal({journalRoot:JOURNALS,
     requestId,sharedLock:SHARED_LOCK,fd});

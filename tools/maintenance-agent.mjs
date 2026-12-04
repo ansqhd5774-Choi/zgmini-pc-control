@@ -19,6 +19,7 @@ import {parseExecutionSourceReference,validateMaintenanceRequest,validateUpdateR
   validateS6OnceIssueEnvelope,validateS6OnceBManifest,
   WATCHDOG_REFRESH_ISSUE_TITLE,validateWatchdogRefreshRequest,
   INDEPENDENT_WRITER_OPERATION,INDEPENDENT_WRITER_ISSUE_TITLE,validateIndependentWriterIssueEnvelope,
+  INDEPENDENT_WRITER_REPLAN_SCHEMA,validateRestoredWriterReplan,
   independentWriterExecutionFiles,writerImportDiagnosticProjection,writerCoreResumeObservationProjection} from "./maintenance-contract.mjs";
 import {acquireMaintenanceLock} from "./maintenance-lock.mjs";
 
@@ -1787,7 +1788,7 @@ export function createMaintenanceAgent({
     let raw;
     try{raw=validateIndependentWriterIssueEnvelope(JSON.parse(actual.body),{actor:identity.login,controlRepository:repo});}
     catch{return blocked('WRITER_B_INDEPENDENT_REQUEST_STOP');}
-    if(raw.preimageIssueNumber===issue.number)return blocked('WRITER_B_INDEPENDENT_REQUEST_STOP');
+    if(raw.preimageIssueNumber===issue.number||raw.replanFromIssueNumber===issue.number)return blocked('WRITER_B_INDEPENDENT_REQUEST_STOP');
     const request={...raw,targetControllerSha:null,writerEffectSha256:raw.effectSha256};
     const bodyDigest=sha256(actual.body),fingerprint=sha256(JSON.stringify(request));
     const prior=loadLedger(request.requestId);
@@ -1836,8 +1837,18 @@ export function createMaintenanceAgent({
         const adapter=await writerAdapterLoad(staged.entry);
         if(typeof adapter?.executeIndependentWriterB!=='function'||!verifyOrigin())
           throw coded('WRITER_B_STAGE_ADAPTER_STOP');
+        let restoredWriterReplan;
+        if(raw.schema===INDEPENDENT_WRITER_REPLAN_SCHEMA){
+          const priorFile=ledgerPath(raw.replanFromRequestId),priorStat=fs.lstatSync(priorFile);
+          if(!priorStat.isFile()||priorStat.isSymbolicLink()||priorStat.nlink!==1||
+            priorStat.size<1||priorStat.size>131072)throw coded('WRITER_B_REPLAN_ORIGINAL_EVIDENCE_STOP');
+          restoredWriterReplan=validateRestoredWriterReplan({request:raw,
+            originalIssue:await getJson('issues/'+raw.replanFromIssueNumber),
+            originalLedger:loadLedger(raw.replanFromRequestId)});
+        }
         const result=await adapter.executeIndependentWriterB({repository,identity,issue:actual,
           controlSha:installed.sourceSha,getIssue:number=>getJson('issues/'+number),
+          restoredWriterReplan,
           readApprovalBlob:async relative=>decodeIndependentWriterApprovalBlob(
             await getJson('contents/'+relative+'?ref='+mainSha),relative),
           stageCandidate:sourceSha=>writerCandidateCheckout({sourceSha,requestId:raw.requestId},{execFileImpl,ghBinary}),

@@ -414,3 +414,19 @@ test('insert-only effects reject additions, unknown executable fields and ambigu
   assert.throws(()=>authorizeIndependentScopedWriter(x),/^Error: WRITER_B_/);
  }
 });
+
+test('explicit restored replan is sealed only for the exact original effect and freshly derived manifest',()=>{
+ const x=independentFixture(),original='33333333-3333-4333-8333-333333333333';
+ const body={...JSON.parse(x.issue.body),schema:'ZGMINI_PC_WRITER_INDEPENDENT_B_REPLAN_V1',
+  replanFromIssueNumber:5716,replanFromRequestId:original};
+ x.issue.body=JSON.stringify(body);
+ const proof={requestId:original,issueNumber:5716,effectSha256:body.effectSha256,
+  manifestSha256:sha256(Buffer.from(JSON.stringify(x.manifest)))};
+ assert.throws(()=>authorizeIndependentScopedWriter(x),{code:'WRITER_B_REPLAN_ORIGINAL_EVIDENCE_STOP'});
+ for(const patch of [{requestId:body.requestId},{issueNumber:5717},{effectSha256:H('wrong')},{manifestSha256:H('drift')}]){
+  assert.throws(()=>authorizeIndependentScopedWriter({...x,restoredWriterReplan:{...proof,...patch}}),{code:'WRITER_B_REPLAN_ORIGINAL_EVIDENCE_STOP'});
+ }
+ const a=authorizeIndependentScopedWriter({...x,restoredWriterReplan:proof});
+ assert.equal(a.restoredRequestId,original);
+ assert.doesNotThrow(()=>assertAuthenticatedWriterBIssue(a));
+});
