@@ -148,3 +148,5 @@ PC 운영 결과는 기존 self-hosted/독립 경로와 공개 가능한 작은 
 ## Controller 자동 갱신 요청 — 최초 연결 이후에만
 
 기존 A급 `pc-job` 7필드 요청과 별도로, 승인된 Controller 자체 갱신은 [CONTROLLER_AUTO_UPDATE.md](CONTROLLER_AUTO_UPDATE.md)의 `pc-maintenance` Issue와 raw-byte SHA-256으로 고정된 승인 manifest를 사용한다. Runner 내부에서 `tools/update.mjs`를 호출하거나 일반 작업 Issue에 임의 명령을 넣지 않는다. 최초 유지보수기 연결 상태가 검증되지 않았다면 `AUTOMATION_BLOCKED`로 분류하고 사용자에게 매번 CMD 실행을 부탁하지 않는다. 병합·Online만으로 설치 성공을 선언하지 않는다.
+
+**2026-12-04 상세 연구 결과 전달:** [공통 연구 실행·회수](operations/independent-research-execution.md)의 비공개 저장소 전달을 사용한다. 공개 RESEARCH_RESULT의 privateDelivery.repository/path를 GitHub fetch_file로 읽으면 value 전체를 회수한다. 실행 성공만으로 상세 결과 수신 완료를 선언하지 않는다. 함수·결과 필드별 재등록/재설치와 기존 계산 재실행 없이 보존 결과 전달만 재개한다.

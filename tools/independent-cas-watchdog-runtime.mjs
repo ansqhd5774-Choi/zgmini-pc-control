@@ -8,7 +8,7 @@ import {verifyIndependentCasBundle,independentCasFiles} from './independent-cas-
 import {inspectInstalledBytes} from './independent-cas-installed-bytes.mjs';
 import {planIndependentRecovery} from './independent-cas-contract.mjs';
 import {recordIndependentIncident} from './independent-cas-receipt-store.mjs';
-import {pollIndependentResearch,independentResearchResultCodes} from './independent-cas-operation-handlers.mjs';
+import {pollIndependentResearch,independentResearchResultCodes,deliverRetainedResearchResult,privateResearchRepository} from './independent-cas-operation-handlers.mjs';
 import {readFixedReadonlyBytes} from './independent-writer/fixed-readonly-bytes.mjs';
 
 const REPO='ansqhd5774-Choi/zgmini-pc-control',REPO_ID=1442936296;
@@ -542,7 +542,17 @@ function publishIndependentDiagnostic(issue,receipt,root,run){
 export function projectIndependentResearchReceipt(r){
  if(!r||!/^[a-f0-9]{40}$/.test(r.sourceSha??'')||!/^[a-f0-9]{64}$/.test(r.resultSha256??''))return null;
  return {failureCode:['ERR_ACCESS_DENIED','RESEARCH_EFFECT_NOT_ALLOWED','RESEARCH_EXPORT_NOT_FOUND','RESEARCH_FUNCTION_FAILED'].includes(r.failureCode)?r.failureCode:null,diagnosticCode:['ERR_ACCESS_DENIED','ERR_SQLITE_ERROR','ERR_MODULE_NOT_FOUND','ERR_UNKNOWN_BUILTIN_MODULE','Error','TypeError','RangeError'].includes(r.diagnosticCode)?r.diagnosticCode:null,outcome:['CANDIDATE','PARTIAL','INPUTS_MISSING','READY','UNAVAILABLE'].includes(r.outcome)?r.outcome:null,sourceSha:r.sourceSha,completed:r.completed===true,resultSha256:r.resultSha256,operationalWrites:0,publicationAllowed:false,
+ ...(r.privateDelivery?.status==='DELIVERED'&&r.privateDelivery.repository===privateResearchRepository&&/^research\/[1-9][0-9]*\/[a-f0-9]{64}\.json$/.test(r.privateDelivery.path??'')&&r.privateDelivery.path.endsWith('/'+r.resultSha256+'.json')&&r.privateDelivery.resultSha256===r.resultSha256&&/^[a-f0-9]{40}$/.test(r.privateDelivery.blobSha??'')?{privateDelivery:{status:'DELIVERED',repository:privateResearchRepository,path:r.privateDelivery.path,resultSha256:r.resultSha256,blobSha:r.privateDelivery.blobSha}}:r.privateDelivery?{privateDelivery:{status:'PENDING',code:['PRIVATE_RESEARCH_DESTINATION_UNVERIFIED','PRIVATE_RESEARCH_RESULT_CONFLICT','RESEARCH_RESULT_ARCHIVE_MISMATCH'].includes(r.privateDelivery.code)?r.privateDelivery.code:'PRIVATE_RESEARCH_DELIVERY_PENDING'}}:{}),
  checks:Array.isArray(r.checks)?r.checks.slice(0,32).filter(c=>/^[a-z0-9-]{1,60}$/.test(c?.id??'')).map(c=>({id:c.id,passed:c.passed===true,observedCount:Number.isSafeInteger(c.observedCount)&&c.observedCount>=0&&c.observedCount<=100000?c.observedCount:null,finiteValueCount:Number.isSafeInteger(c.finiteValueCount)&&c.finiteValueCount>=0&&c.finiteValueCount<=3200000?c.finiteValueCount:null})):[]};
+}
+export function deliverIndependentResearchReceipt(receipt,{receipts,run=execFileSync}={}){
+ if(!receipt.researchSummary?.completed||receipt.researchSummary.privateDelivery?.status==='DELIVERED')return;
+ receipt.researchSummary.privateDelivery=deliverRetainedResearchResult({receipts,issueNumber:receipt.issueNumber,summary:receipt.researchSummary,api:(endpoint,options={})=>{
+  const args=['api',endpoint];
+  if(options.method)args.push('--method',options.method,'--input','-');
+  try{return JSON.parse(run(gh,args,{encoding:'utf8',windowsHide:true,stdio:['pipe','pipe','pipe'],timeout:20000,maxBuffer:2*1024*1024,...(options.body?{input:JSON.stringify(options.body)}:{})}));}
+  catch(error){if(/\(HTTP 404\)/.test(String(error.stderr??'')))throw Object.assign(Error('NOT_FOUND'),{status:404});throw Error('PRIVATE_RESEARCH_DELIVERY_PENDING');}
+ }});
 }
 export function independentPublicReceipt(receipt){
  const writerSummary=receipt.grade==='A'?projectIndependentWriterSummary(receipt.writerSummary):null;
@@ -552,8 +562,9 @@ export function independentPublicReceipt(receipt){
   (writerSummary?'\n\nWRITER_CALCULATION_DIAGNOSTICS: '+JSON.stringify(writerSummary):'')+
   (receipt.researchSummary?'\n\nRESEARCH_RESULT: '+JSON.stringify(projectIndependentResearchReceipt(receipt.researchSummary)):'');
 }
-function publishIndependentJobReceipt(receipt,run){
+function publishIndependentJobReceipt(receipt,run,receipts){
  if(receipt.status==='RUNNING')return false;
+ if(receipts)deliverIndependentResearchReceipt(receipt,{receipts,run});
  const body=independentPublicReceipt(receipt);
  try{
   const pages=ghJson(['--paginate','--slurp','repos/'+REPO+'/issues/'+receipt.issueNumber+'/comments?per_page=100'],run);
@@ -635,7 +646,7 @@ export async function pollIndependentController({installed,run=execFileSync,plat
     }
     resume=old.status==='QUEUED'&&old.resumeAllowed===true;
     priorReceipt=old;
-    if(!resume&&(!old.reportPublished||(!old.diagnosticPublished&&PUBLIC_RESULT_CODES.has(old.code))||(PUBLIC_OPERATING_AUDIT_CODES.has(old.code)&&old.publishedAuditCode!==old.code))&&publishIndependentJobReceipt(old,run)){
+    if(!resume&&(!old.reportPublished||(old.researchSummary?.completed&&old.researchSummary.privateDelivery?.status!=='DELIVERED')||(!old.diagnosticPublished&&PUBLIC_RESULT_CODES.has(old.code))||(PUBLIC_OPERATING_AUDIT_CODES.has(old.code)&&old.publishedAuditCode!==old.code))&&publishIndependentJobReceipt(old,run,receipts)){
      const tmp=file+'.publish.tmp';fs.writeFileSync(tmp,JSON.stringify({...old,reportPublished:true,diagnosticPublished:true,...(PUBLIC_OPERATING_AUDIT_CODES.has(old.code)?{publishedAuditCode:old.code}:{})})+'\n',{flag:'wx',mode:0o600});fs.renameSync(tmp,file);
     }
     if(!resume){
@@ -742,7 +753,7 @@ export async function pollIndependentController({installed,run=execFileSync,plat
    if(sameDeliveredWait){terminal.reportPublished=true;terminal.diagnosticPublished=true;}
    const tmp=file+'.tmp';fs.writeFileSync(tmp,JSON.stringify(terminal)+'\n',{flag:'wx',mode:0o600});fs.renameSync(tmp,file);
    // Retry delivery from the durable terminal receipt, never the effect.
-   if(!sameDeliveredWait&&publishIndependentJobReceipt(terminal,run)){
+   if(!sameDeliveredWait&&publishIndependentJobReceipt(terminal,run,receipts)){
     const published={...terminal,reportPublished:true,diagnosticPublished:true,...(PUBLIC_OPERATING_AUDIT_CODES.has(terminal.code)?{publishedAuditCode:terminal.code}:{})},tmp=file+'.published.tmp';
     fs.writeFileSync(tmp,JSON.stringify(published)+'\n',{flag:'wx',mode:0o600});fs.renameSync(tmp,file);
    }

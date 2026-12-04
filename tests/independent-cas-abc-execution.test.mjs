@@ -418,3 +418,27 @@ test('a running generic research job does not starve unrelated A requests',async
  assert.deepEqual(visited,[900,901]);assert.equal(result.issueNumber,901);
  assert.equal(JSON.parse(fs.readFileSync(path.join(f.receipts,'independent-job-900.json'))).resumeAllowed,true);
 });
+
+test('a published research terminal gains full private delivery without executing the research again',async t=>{
+ const f=fixture(t,{title:'pc-independent-research'}),requestId='pc-delivery-integration-0001',sourceSha='a'.repeat(40);
+ const artifact=Buffer.from(JSON.stringify({schema:'ZGMINI_RESEARCH_PRIVATE_RESULT_V1',requestId,sourceSha,nonce:'bound',status:'COMPLETED',value:{arbitraryFutureField:'PRIVATE_DETAIL'}}));
+ const summary={sourceSha,resultSha256:sha(artifact),completed:true,checks:[]};
+ const terminal={status:'PASS',code:'RESEARCH_COMPLETED',researchSummary:summary};
+ fs.writeFileSync(path.join(f.receipts,'research-result-900.json'),artifact);
+ fs.writeFileSync(path.join(f.receipts,'research-'+requestId+'.json'),JSON.stringify({schema:'ZGMINI_RESEARCH_EXECUTION_V1',issueNumber:900,requestId,sourceSha,nonce:'bound',terminal}));
+ fs.writeFileSync(path.join(f.receipts,'independent-job-900.json'),JSON.stringify({schema:'ZGMINI_INDEPENDENT_JOB_RECEIPT_V1',issueNumber:900,bodyDigest:sha(f.issue.body),grade:'A',reportPublished:true,diagnosticPublished:true,...terminal}));
+ let outage=true,stored,puts=0;const run=f.opts.run;
+ f.opts.run=(bin,args,options)=>{
+  if(args[1]?.startsWith('repos/ansqhd5774-Choi/zgmini-private-results')){
+   if(outage)throw Error('offline');
+   if(args[1]==='repos/ansqhd5774-Choi/zgmini-private-results')return JSON.stringify({id:1483026037,private:true,visibility:'private',owner,full_name:'ansqhd5774-Choi/zgmini-private-results',permissions:{push:true}});
+   if(options.input){stored=Buffer.from(JSON.parse(options.input).content,'base64');puts++;}
+   if(!stored)throw {stderr:'gh: Not Found (HTTP 404)'};
+   return JSON.stringify({type:'file',size:stored.length,sha:createHash('sha1').update(Buffer.from('blob '+stored.length+'\0')).update(stored).digest('hex')});
+  }return run(bin,args,options);
+ };
+ await pollIndependentController(f.opts);assert.equal(f.effects,0);assert.match(f.comments.at(-1).body,/PENDING/);
+ outage=false;await pollIndependentController(f.opts);assert.equal(f.effects,0);assert.equal(puts,1);assert.deepEqual(stored,artifact);
+ assert.match(f.comments.at(-1).body,/DELIVERED/);assert.doesNotMatch(JSON.stringify(f.comments),/PRIVATE_DETAIL|arbitraryFutureField/);
+ const count=f.comments.length;await pollIndependentController(f.opts);assert.equal(f.effects,0);assert.equal(puts,1);assert.equal(f.comments.length,count);
+});
