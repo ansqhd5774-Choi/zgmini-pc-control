@@ -12,3 +12,24 @@ for(const change of [f=>f.leaseOwnerAlive=true,f=>f.marker.nonce='wrong',f=>f.jo
 test('an archived-lease recovery resumes only against healthy runtime',()=>{
  const f=fixture();f.underLease=false;assert.equal(validateLateInstallRecovery(f),false);f.status.state='HEALTHY';assert.equal(validateLateInstallRecovery(f),true);
 });
+
+import {selectVerifiedWriterSuccessor,validateReconciledInstallReceipt} from '../tools/independent-cas-install.mjs';
+test('automatic successor selection accepts exactly one independently verified proof',()=>{
+ const verify=id=>{if(id!=='approved')throw Error('UNVERIFIED');return {requestId:id,afterSha256:'b'.repeat(64)}};
+ assert.equal(selectVerifiedWriterSuccessor(['unknown','approved'],verify).requestId,'approved');
+ assert.throws(()=>selectVerifiedWriterSuccessor(['unknown'],verify),/SUCCESSOR_UNVERIFIED/);
+ assert.throws(()=>selectVerifiedWriterSuccessor(['approved','other'],id=>({requestId:id})),/SUCCESSOR_UNVERIFIED/);
+ assert.throws(()=>selectVerifiedWriterSuccessor(['wrong'],()=>({requestId:'approved'})),/SUCCESSOR_UNVERIFIED/);
+});
+test('invalid PID or unbound nonce cannot authorize recovery',()=>{
+ for(const change of [f=>f.owner.nonce='',f=>f.lease.nonce=f.marker.nonce='',f=>f.status.standbyPid=0,f=>f.status.secondStandbyPid=-1,f=>f.snapshot.oldOwner.pid=0]){
+  const f=fixture();change(f);assert.equal(validateLateInstallRecovery(f),false);
+ }
+});
+test('retained reconciliation result must bind to original journal and preserve single effect',()=>{
+ const {approval,journal}=fixture();
+ const r={schema:'ZGMINI_INDEPENDENT_CAS_INSTALL_RECONCILIATION_V1',requestId:approval.requestId,sourceSha:approval.sourceSha,status:'PASS',code:'INDEPENDENT_CAS_LATE_HEALTH_VERIFIED',stage:'HEALTHY_AFTER_RELEASE',originalStatus:'STATE_UNKNOWN',installReexecuted:false,rotationReexecuted:false,originalJournalPreserved:true,leaseArchived:true,at:'2026-12-04T08:00:00Z'};
+ assert.equal(validateReconciledInstallReceipt(r,journal,approval),true);
+ for(const bad of [{requestId:'other'},{sourceSha:'b'.repeat(40)},{originalJournalPreserved:false},{leaseArchived:false},{rotationReexecuted:true},{installReexecuted:true}])assert.equal(validateReconciledInstallReceipt({...r,...bad},journal,approval),false);
+ assert.equal(validateReconciledInstallReceipt(r,{...journal,requestId:'other'},approval),false);
+});
