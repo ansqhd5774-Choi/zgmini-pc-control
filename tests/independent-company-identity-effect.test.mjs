@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
-import {identityCollectionSchema,identitySourceSha,validateIdentityCollectionRequest,identityCollectionContext,fixedIdentityTransport,runFixedIdentityCollection,stageFixedIdentitySource,pollFixedIdentityCollection,authenticateIdentityCollectionIssue,executeClaimedIdentityWorker,observeFixedIdentityCollection,projectFixedIdentityReceipt,deliverFixedIdentityResult} from '../tools/independent-cas-operation-handlers.mjs';
+import {identityCollectionSchema,identitySourceSha,validateIdentityCollectionRequest,identityCollectionContext,fixedIdentityTransport,runFixedIdentityCollection,stageFixedIdentitySource,pollFixedIdentityCollection,authenticateIdentityCollectionIssue,executeClaimedIdentityWorker,observeFixedIdentityCollection,matchRetainedIdentitySources,projectFixedIdentityReceipt,deliverFixedIdentityResult} from '../tools/independent-cas-operation-handlers.mjs';
 const req={schema:identityCollectionSchema,requestId:'18830000-5726-4aa1-8b01-202612040001',sourceSha:identitySourceSha};
 const urls=['https://www.nasdaqtrader.com/dynamic/SymDir/nasdaqlisted.txt','https://www.nasdaqtrader.com/dynamic/SymDir/otherlisted.txt','https://www.sec.gov/files/company_tickers_exchange.json'];
 function fixture(){
@@ -195,5 +195,20 @@ test('directory-only worker reuses pinned collector, retains two receipts and ca
   assert.equal(first.receipts.length,2);assert.equal(first.providerCalls,2);
   const second=await runFixedIdentityCollection(req,opts);
   assert.equal(second.providerCalls,0);assert.deepEqual(calls,urls.slice(0,2));
+ }finally{fs.rmSync(ctx.root,{recursive:true,force:true})}
+});
+
+test('offline match uses retained directory receipts and fixed financial inputs; cannot turn absence into success',async()=>{
+ const ctx=fixture();try{
+  const receipts=[{source:'nasdaq'},{source:'other'}];
+  const partial=await matchRetainedIdentitySources({result:{receipts},context:ctx,requestId:req.requestId,loadMatch:async()=>({matchDirectoryStoredSubmissionCoverage:options=>{
+   assert.equal(options.runDirectory,path.join(ctx.workspace,'company-identity-'+req.requestId));
+   assert.equal(options.stockFile,path.join(ctx.base,'marketparquet-paid','stock_daily','2026-12-02.parquet.rows.json'));
+   assert.equal(options.factsZip,path.join(ctx.base,'manual-input','e1-r5','incoming','companyfacts.zip'));
+   return {status:'CANDIDATE',providerCalls:0,operationalWrites:0,publicationAllowed:false,coverage:{total:{cikMatched:1,cikMissing:1}}};
+  }})});
+  assert.equal(partial.status,'PASS');assert.equal(partial.value.coverage.total.cikMissing,1);
+  assert.equal((await matchRetainedIdentitySources({result:{receipts:[]},context:ctx,requestId:req.requestId,loadMatch:async()=>{throw Error('MUST_NOT_LOAD')}})).code,'DIRECTORY_RECEIPTS_INCOMPLETE');
+  assert.equal((await matchRetainedIdentitySources({result:{receipts},context:ctx,requestId:req.requestId,loadMatch:async()=>{throw Error('SECRET_FIXTURE')}})).code,'IDENTITY_OFFLINE_MATCH_UNVERIFIED');
  }finally{fs.rmSync(ctx.root,{recursive:true,force:true})}
 });
