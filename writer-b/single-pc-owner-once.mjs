@@ -42,9 +42,10 @@ function requirePreparationOwner(ok,check){
  if(!ok)throw Object.assign(new Error('WRITER_B_PREPARATION_OWNER_STOP'),{
   code:'WRITER_B_PREPARATION_OWNER_STOP',guardCheck:check});
 }
-// Closed A requests may be read by the same authenticated local Owner.
-// This does not accept any B request, arbitrary path or execution command.
-export function validateScopedPreparationIssue({repository,identity,issue,number}){
+// Closed A remains the default. The independent B adapter may parse a
+// never-cancelled open A only to validate its protected terminal receipt.
+// This function itself grants neither preparation nor installation.
+export function validateScopedPreparationIssue({repository,identity,issue,number,allowOpenForReceipt=false}){
  requirePreparationOwner(repository?.id===FIXED.repositoryId,'OWNER_REPO_ID');
  requirePreparationOwner(repository.full_name===REPO,'OWNER_REPO_NAME');
  requirePreparationOwner(repository.private===false,'OWNER_REPO_VISIBILITY');
@@ -54,7 +55,11 @@ export function validateScopedPreparationIssue({repository,identity,issue,number
  requirePreparationOwner(issue?.user?.id===FIXED.ownerId,'OWNER_ISSUE_AUTHOR_ID');
  requirePreparationOwner(issue.user.login===identity.login,'OWNER_ISSUE_AUTHOR_LOGIN');
  requirePreparationOwner(issue.number===number,'OWNER_ISSUE_NUMBER');
- requirePreparationOwner(issue.state==='closed','OWNER_ISSUE_NOT_CLOSED');
+ requirePreparationOwner(issue.state==='closed'||
+  (allowOpenForReceipt===true&&issue.state==='open'&&issue.state_reason==null),
+  'OWNER_ISSUE_NOT_CLOSED');
+ requirePreparationOwner(issue.state!=='closed'||issue.state_reason==null||
+  issue.state_reason==='completed','OWNER_ISSUE_CANCELLED');
  requirePreparationOwner(!issue.pull_request,'OWNER_ISSUE_TYPE');
  requirePreparationOwner(issue.title==='pc-job','OWNER_ISSUE_TITLE');
  requirePreparationOwner(issue.labels?.some(x=>x.name==='pc-job'),'OWNER_ISSUE_LABEL');

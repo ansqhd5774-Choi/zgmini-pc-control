@@ -9,7 +9,7 @@ import {createMaintenanceAgent,normalizedResult,verifyIndependentWriterCheckout,
 import {validateIndependentWriterIssueEnvelope,INDEPENDENT_WRITER_REQUEST_SCHEMA,INDEPENDENT_WRITER_REPLAN_SCHEMA,validateRestoredWriterReplan} from '../tools/maintenance-contract.mjs';
 import {independentExecutionRoute} from '../tools/independent-cas-watchdog-runtime.mjs';
 import {writerImportDiagnosticProjection} from '../tools/maintenance-contract.mjs';
-import {readIndependentWriterApprovals} from '../writer-b/independent-receiver-entry.mjs';
+import {readIndependentWriterApprovals,assertIndependentOpenAUnchanged} from '../writer-b/independent-receiver-entry.mjs';
 const REPO='ansqhd5774-Choi/zgmini-pc-control',OWNER='ansqhd5774-Choi';
 const A='a'.repeat(40),B='b'.repeat(40),H='c'.repeat(64);
 const digest=b=>crypto.createHash('sha256').update(b).digest('hex');
@@ -214,4 +214,13 @@ test('#5871 pinned scope and effect reads overlap, but scope validation retains 
  await assert.rejects(readIndependentWriterApprovals(aRequest,p=>{
   if(p===effectPath)throw Error('effect unavailable');return bytes;
  }),/effect unavailable/);
+});
+
+test('#5871 final exceptional A read allows completion but rejects revoked or changed request',()=>{
+ const body=JSON.stringify({schema:'ZGMINI_PC_JOB_V1',requestId:'pc-fixture-preimage-20261203',chatId:'chat-fixture',operation:'writer-install-preimage-readonly',sourceRepository:'ansqhd5774-Choi/zgmini',sourceBranch:'main',sourceSha:A,preimageManifestPath:'approvals/writer-preimage/fixture-writer.json',preimageManifestSha256:H});
+ const owner={id:327938088,login:OWNER},context={repository:{id:1442936296,full_name:REPO,private:false,owner},identity:owner,number:5437,allowOpenForReceipt:true};
+ const original={number:5437,user:owner,title:'pc-job',state:'open',state_reason:null,labels:[{name:'pc-job'}],body};
+ assert.doesNotThrow(()=>assertIndependentOpenAUnchanged(context,original,original));
+ assert.doesNotThrow(()=>assertIndependentOpenAUnchanged(context,original,{...original,state:'closed',state_reason:'completed'}));
+ for(const patch of [{state:'closed',state_reason:'not_planned'},{state_reason:'reopened'},{labels:[]},{body:body+' '}])assert.throws(()=>assertIndependentOpenAUnchanged(context,original,{...original,...patch}),/^Error: WRITER_B_PREPARATION_/);
 });

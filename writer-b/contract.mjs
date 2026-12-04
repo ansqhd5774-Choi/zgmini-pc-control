@@ -284,6 +284,19 @@ export function validateWriterBPreimageReceipt({request,ledger,effect}={}){
  }
  return {result,previous};
 }
+// For an A issue that has not yet been administratively closed, require the
+// original terminal local receipt, not a public summary or a reused report.
+// This verifies evidence only; the independent B authorization and CAS remain.
+export function assertCompletedOpenWriterA({request,ledger,effect}={}){
+ validateWriterBPreimageReceipt({request,ledger,effect});
+ const report=ledger.report;
+ need(report.lastPass==='ALLOWLISTED_OPERATION_COMPLETED'&&report.firstFail===null&&
+  report.exitCode===0&&typeof report.finishedAt==='string'&&
+  Number.isFinite(Date.parse(report.finishedAt))&&
+  SHA64.test(report.protectedBeforeSha256??'')&&
+  report.protectedBeforeSha256===report.protectedAfterSha256&&report.reused!==true,
+  'WRITER_B_PREPARATION_A_COMPLETION_UNVERIFIED_STOP');
+}
 function requirePreparationBase(ok,check){
  if(!ok)throw Object.assign(new Error('WRITER_B_PREIMAGE_BASE_STOP'),{
   code:'WRITER_B_PREIMAGE_BASE_STOP',guardCheck:check});

@@ -1,6 +1,6 @@
 // Fixed entry for the installed, authenticated independent Maintenance Receiver.
 // No CLI, scheduler, arbitrary paths or commands in Issue input.
-import {readIndependentWriterRequest,authorizeIndependentScopedWriter,sha256,validateWriterBPreparationEffect} from './contract.mjs';
+import {readIndependentWriterRequest,authorizeIndependentScopedWriter,sha256,validateWriterBPreparationEffect,assertCompletedOpenWriterA} from './contract.mjs';
 import {validateScopedPreparationIssue,readScopedWriterLedger} from './single-pc-owner-once.mjs';
 import {validatePreimageApproval} from '../controller/preimage-manifest-contract.mjs';
 import {assertScopedWriterBBaseBeforeCandidate,prepareScopedWriterBValidated,makeWindowsBAdapter} from './windows-adapter.mjs';
@@ -24,6 +24,14 @@ export async function readIndependentWriterApprovals(aRequest,readApprovalBlob){
  return {scope,effectBytes:effectRead.value};
 }
 
+// A terminal receipt cannot override cancellation, reopening or edits.
+export function assertIndependentOpenAUnchanged(context,original,current){
+ validateScopedPreparationIssue({...context,issue:current});
+ need(original?.state==='open'&&original.body===current.body&&
+  original.number===current.number,
+  'WRITER_B_PREPARATION_A_DRIFT_STOP');
+}
+
 // All evidence is obtained from the Receiver's actual canonical API and the
 // fixed protected local ledger. The caller does not supply a manifest or
 // choose a path, command, candidate repository or execution source.
@@ -37,12 +45,15 @@ async function executeValidatedIndependentWriterB({repository,identity,issue,con
  const context={repository,identity,issue,controlSha};
  const request=readIndependentWriterRequest(context);
  const aIssue=await getIssue(request.preimageIssueNumber);
- const aRequest=validateScopedPreparationIssue({repository,identity,issue:aIssue,number:request.preimageIssueNumber});
+ const aContext={repository,identity,number:request.preimageIssueNumber,allowOpenForReceipt:true};
+ const aRequest=validateScopedPreparationIssue({...aContext,issue:aIssue});
  const {scope,effectBytes}=await readIndependentWriterApprovals(aRequest,readApprovalBlob);
  need(Buffer.isBuffer(effectBytes)&&sha256(effectBytes)===request.effectSha256,'WRITER_B_SCOPED_BYTES_STOP');
  const effect=JSON.parse(effectBytes.toString('utf8'));
  validateWriterBPreparationEffect(effect,{request:aRequest,scope,issueNumber:request.preimageIssueNumber});
  const ledger=readScopedWriterLedger(aRequest);
+ const openA=aIssue.state==='open';
+ if(openA)assertCompletedOpenWriterA({request:aRequest,ledger,effect});
  // Refuse stale original before candidate staging. Full preparation and
  // the locked installer still reread live state.
  assertScopedWriterBBaseBeforeCandidate({request:aRequest,ledger,effect,scope,
@@ -51,7 +62,12 @@ async function executeValidatedIndependentWriterB({repository,identity,issue,con
  const {manifest,observed}=prepareScopedWriterBValidated({request:aRequest,ledger,effect,scope,
   issueNumber:request.preimageIssueNumber,candidateRoot});
  // Owner may cancel or edit the issue while preparation is in progress.
- const fresh=await getIssue(issue.number);
+ // Only the exceptional open-A route needs a fresh A observation. Overlap
+ // it with the existing mandatory B read. Never PATCH A or wait for closure.
+ const [fresh,freshA]=openA?await Promise.all([
+  getIssue(issue.number),getIssue(request.preimageIssueNumber)
+ ]):[await getIssue(issue.number),null];
+ if(openA)assertIndependentOpenAUnchanged(aContext,aIssue,freshA);
  need(fresh?.number===issue.number&&fresh.body===issue.body&&verifyOrigin()===true,
   'WRITER_B_INDEPENDENT_REQUEST_DRIFT_STOP');
  const auth=authorizeIndependentScopedWriter({...context,issue:fresh,effectBytes,aRequest,
