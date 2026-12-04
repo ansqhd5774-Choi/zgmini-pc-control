@@ -444,7 +444,29 @@ export function validateLateInstallRecovery({approval,journal,snapshot,lease,mar
   activationReady(status,owner?.pid,underLease,isAlive,now);
 }
 // Complete only post-activation verification; never repeat install or rotation.
-async function reconcileLateInstall(id){
+export function validateWriterConfigSuccessor({requestId,before,current,expectedBefore,preimage,provenance,receipt,head,finalizedAt,installAt}){
+ const stop='INSTALL_RECOVERY_WRITER_SUCCESSOR_UNVERIFIED';
+ need(/^[a-f0-9-]{36}$/.test(requestId??'')&&hash(before)===expectedBefore&&preimage?.requestId===requestId&&preimage.originalConfigSha256===expectedBefore,stop);
+ need(receipt?.schema==='ZGMINI_PC_MAINTENANCE_RESULT_V1'&&receipt.requestId===requestId&&receipt.status==='SUCCEEDED'&&receipt.code==='WRITER_B_INSTALLED_VERIFIED',stop);
+ need(provenance?.schema==='ZGMINI_PC_WRITER_B_LOCAL_OVERLAY_PROVENANCE_V1'&&provenance.requestId===requestId&&provenance.baseHead===preimage.head&&provenance.manifestSha===preimage.manifestSha256&&receipt.writerManifestSha256===preimage.manifestSha256&&receipt.writerSourceSha===head&&head===provenance.preparedLocalSha&&/^[a-f0-9]{40}$/.test(head??''),stop);
+ need(Number.isFinite(Date.parse(finalizedAt))&&Date.parse(finalizedAt)>Date.parse(installAt),stop);
+ const text=before.toString('utf8'),matches=[...text.matchAll(/"source"\s*:\s*"([a-f0-9]{40})"/gi)];
+ need(matches.length===1&&matches[0][1]===preimage.head,stop);
+ const match=matches[0],swapped=Buffer.from(text.slice(0,match.index)+match[0].replace(preimage.head,head)+text.slice(match.index+match[0].length));
+ need(swapped.equals(current)&&JSON.stringify({...JSON.parse(text),source:head})===JSON.stringify(JSON.parse(current)),stop);
+ return {requestId,manifestSha256:receipt.writerManifestSha256,beforeSha256:expectedBefore,afterSha256:hash(current),sourceSha:head};
+}
+function writerConfigSuccessorEvidence(snapshot,writerId,installAt){
+ const root='E:/ZGmini/data/pc-writer/writer-b-install-once/'+writerId,config='E:/ZGmini/data/pc-writer/config.json';
+ const read=name=>{const p=path.join(root,name);direct(p);return fs.readFileSync(p);};
+ direct(config);
+ const receipt=JSON.parse(source('HEAD','results/maintenance-'+writerId+'.json'));
+ const journal=read('journal.jsonl').toString('utf8').trim().split(/\r?\n/).map(x=>JSON.parse(x));
+ need(journal.at(-1)?.phase==='FINALIZED','INSTALL_RECOVERY_WRITER_SUCCESSOR_UNVERIFIED');
+ const head=execFileSync('git',['rev-parse','HEAD'],{cwd:'E:/ZGmini/projects/zgmini-earnings-history-pc-release',encoding:'utf8',windowsHide:true}).trim();
+ return validateWriterConfigSuccessor({requestId:writerId,before:read('config.original.bin'),current:fs.readFileSync(config),expectedBefore:snapshot.protectedState[config],preimage:JSON.parse(read('preimage.json')),provenance:JSON.parse(read('provenance.json')),receipt,head,finalizedAt:journal.at(-1).at,installAt});
+}
+async function reconcileLateInstall(id,writerSuccessor=null){
  const a=validateInstallApproval(load(path.join(repo,'approvals/independent-cas-activations',id+'.json')));
  need(a.requestId===id&&a.mode==='REFRESH_19_TO_19_CAS','INSTALL_RECOVERY_REQUEST_INVALID');
  const journal=home+'/independent-cas-install-'+id+'.json',backup=home+'/backups/independent-cas-'+id;
@@ -461,6 +483,7 @@ async function reconcileLateInstall(id){
  // Bind this dead lease to the exact install journal, not a later transaction.
  need(Math.abs(Date.parse(lease.at)-fs.statSync(journal).birthtimeMs)<5000,'INSTALL_RECOVERY_LEASE_BINDING_UNVERIFIED');
  const manifestBytes=fs.readFileSync(install),m=JSON.parse(manifestBytes);
+ let successorEvidence=null;
  const verify=()=>{
   need(fs.readFileSync(install).equals(manifestBytes)&&m.approvedTargetSourceSha===a.sourceSha&&m.sha256===a.files['tools/runner-watchdog.mjs'],'INSTALL_RECOVERY_MANIFEST_MISMATCH');
   const expected={schema:'ZGMINI_INDEPENDENT_CAS_BUNDLE_V1',files:independentCasFiles.map(p=>({path:p,sha256:a.files[p]}))};
@@ -469,7 +492,9 @@ async function reconcileLateInstall(id){
   for(const p of independentCasFiles){direct(path.join(control,p));need(hash(fs.readFileSync(path.join(control,p)))===a.files[p],'INSTALL_RECOVERY_BYTES_MISMATCH');}
   need(hash(fs.readFileSync(script))===a.files['tools/runner-watchdog.mjs'],'INSTALL_RECOVERY_BYTES_MISMATCH');
   assertCurrentRefreshExternalPins(a);
-  need(readTrustedReceiptAclDigest().sha256===a.receiptPathAclSha256&&JSON.stringify(protection())===JSON.stringify(snapshot.protectedState),'INSTALL_RECOVERY_PROTECTION_DRIFT');
+  const expectedProtection={...snapshot.protectedState};
+  if(writerSuccessor){successorEvidence=writerConfigSuccessorEvidence(snapshot,writerSuccessor,original.at);expectedProtection['E:/ZGmini/data/pc-writer/config.json']=successorEvidence.afterSha256;}
+  need(readTrustedReceiptAclDigest().sha256===a.receiptPathAclSha256&&JSON.stringify(protection())===JSON.stringify(expectedProtection),'INSTALL_RECOVERY_PROTECTION_DRIFT');
   const current=load(home+'/receiver/owner.json');need(current.pid===owner.pid&&current.nonce===owner.nonce,'INSTALL_RECOVERY_OWNER_CHANGED');witness('ATTEST',owner.pid);
  };
  verify();need(alive(lease.pid)===false&&fs.readFileSync(ownerFile).equals(ownerBytes)&&fs.readFileSync(markerFile).equals(markerBytes),'INSTALL_RECOVERY_LEASE_CHANGED');
@@ -478,6 +503,7 @@ async function reconcileLateInstall(id){
  for(let i=0;i<35;i++){
   if(activationReady(load(home+'/STATUS.json'),owner.pid,false)){
    verify();const result={schema:'ZGMINI_INDEPENDENT_CAS_INSTALL_RECONCILIATION_V1',requestId:id,status:'PASS',code:'INDEPENDENT_CAS_LATE_HEALTH_VERIFIED',sourceSha:a.sourceSha,originalStatus:original.status,stage:'HEALTHY_AFTER_RELEASE',installReexecuted:false,rotationReexecuted:false,originalJournalPreserved:true,leaseArchived:true,at:new Date().toISOString()};
+   if(successorEvidence)result.writerConfigSuccessor=successorEvidence;
    fs.writeFileSync(resultFile,JSON.stringify(result,null,2)+'\n',{flag:'wx'});return result;
   }await wait(1000);
  }
@@ -492,6 +518,7 @@ export async function main(args=process.argv.slice(2),candidateEvidence={}){
  need(process.platform==='win32'&&(operatorSession||preflightContext!==null),'INSTALL_OPERATOR_ONLY');
  need(git(['remote','get-url','origin']).toString().trim().replace(/\.git$/,'')==='https://github.com/ansqhd5774-Choi/zgmini-pc-control','INSTALL_REPO_MISMATCH');
  if(operatorSession&&args.length===2&&args[0]==='--reconcile'&&/^[a-f0-9-]{36}$/.test(args[1]))return reconcileLateInstall(args[1]);
+ if(operatorSession&&args.length===4&&args[0]==='--reconcile'&&args[2]==='--writer-successor'&&[args[1],args[3]].every(x=>/^[a-f0-9-]{36}$/.test(x)))return reconcileLateInstall(args[1],args[3]);
  if(args.length===1&&args[0]==='--observe'){
   need(operatorSession||preflightContext?.operation==='independent-cas-read-only-observation','INSTALL_OPERATOR_ONLY');
   const observation=await observeReadOnly();

@@ -1,0 +1,45 @@
+{
+  "schema": "ZGMINI_WRITER_SUCCESSOR_INSTALL_RECOVERY_EVIDENCE_V1",
+  "reconciliation": {
+    "schema": "ZGMINI_INDEPENDENT_CAS_INSTALL_RECONCILIATION_V1",
+    "requestId": "18830000-5736-4d04-8a01-202612040002",
+    "status": "PASS",
+    "code": "INDEPENDENT_CAS_LATE_HEALTH_VERIFIED",
+    "sourceSha": "cc34883cc193b1d588c4a0d70f3366c43ad981cd",
+    "originalStatus": "STATE_UNKNOWN",
+    "stage": "HEALTHY_AFTER_RELEASE",
+    "installReexecuted": false,
+    "rotationReexecuted": false,
+    "originalJournalPreserved": true,
+    "leaseArchived": true,
+    "at": "2026-12-04T06:26:51.482Z",
+    "writerConfigSuccessor": {
+      "requestId": "19280000-5761-4db6-9c31-202612040004",
+      "manifestSha256": "dcb50bef838b95411e99d055123cff26825238de659fed48e87a6dc7b1dc1d8c",
+      "beforeSha256": "c2f9d995de7d11589d5b4007c82253ab01aff4f40a0b9df5b926a57de6b2e92c",
+      "afterSha256": "77c9b3ab45d18ca3f66fc35b54c002648909982543ac6c2253524dd969d33d43",
+      "sourceSha": "79134db95a29445547e23980784f44d41ae7e3e8"
+    }
+  },
+  "watchdogHealthy": true,
+  "readyStandbys": 2,
+  "installLeasePresent": false,
+  "onlineRunners": 6,
+  "configWrittenByRecovery": false,
+  "taskChangedByRecovery": false,
+  "writerInstallationReused": {
+    "issue": 5763,
+    "status": "SUCCEEDED",
+    "code": "WRITER_B_INSTALLED_VERIFIED"
+  },
+  "researchReceiptObserved": {
+    "issue": 5764,
+    "status": "PASS",
+    "code": "RESEARCH_COMPLETED",
+    "privateDelivery": "DELIVERED"
+  },
+  "tests": {
+    "passed": 88,
+    "failed": 0
+  }
+}
