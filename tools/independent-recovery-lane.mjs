@@ -109,6 +109,110 @@ export function parseRecoveryLaneIssue(issue){
   !/^[a-f0-9]{40}$/.test(r.targetControllerSha??'')||!/^[a-f0-9]{64}$/.test(r.approvalManifestSha256??''))return null;
  return Object.freeze({...r,inspect,issueNumber:issue.number,bodyDigest:sha(issue.body)});
 }
+// Original refresh request is the only authorization input. No new issue,
+// caller-selected executor, command, path, privilege or Runner is accepted.
+export function parseWatchdogLateRecoveryIssue(issue){
+ if(issue?.title!=='pc-watchdog-current-refresh'||issue.state!=='open'||issue.pull_request||
+  issue.user?.id!==327938088||issue.user?.login!=='ansqhd5774-Choi'||!Number.isSafeInteger(issue.number)||issue.number<=0||
+  !['pc-maintenance','pc-independent'].every(n=>issue.labels?.some(x=>x.name===n))||
+  typeof issue.body!=='string'||Buffer.byteLength(issue.body)>2048)return null;
+ let r;try{r=JSON.parse(issue.body);}catch{return null;}
+ if(!exact(r,['schema','operation','requestId','sourceSha','runnerName','manifestSha256'])||
+  r.schema!=='ZGMINI_INDEPENDENT_CAS_REMOTE_REFRESH_V1'||r.operation!=='current-bundle-refresh'||
+  !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(r.requestId??'')||
+  !/^[a-f0-9]{40}$/.test(r.sourceSha??'')||!/^[a-f0-9]{64}$/.test(r.manifestSha256??'')||
+  !/^zgmini-pc-0[1-6]$/.test(r.runnerName??''))return null;
+ return Object.freeze({...r,issueNumber:issue.number,bodyDigest:sha(issue.body)});
+}
+export function verifiedWatchdogLateReceipt(r,v){
+ return v?.schema==='ZGMINI_INDEPENDENT_CAS_INSTALL_RECONCILIATION_V1'&&v.requestId===r.requestId&&v.sourceSha===r.sourceSha&&
+  v.status==='PASS'&&v.code==='INDEPENDENT_CAS_LATE_HEALTH_VERIFIED'&&v.stage==='HEALTHY_AFTER_RELEASE'&&v.originalStatus==='STATE_UNKNOWN'&&
+  v.installReexecuted===false&&v.rotationReexecuted===false&&v.originalJournalPreserved===true&&v.leaseArchived===true&&Number.isFinite(Date.parse(v.at));
+}
+export async function processWatchdogLateRecoveryIssue(issue,p){
+ const r=parseWatchdogLateRecoveryIssue(issue);if(!r)return null;
+ const observation=await p.observe(r);
+ if(observation?.receipt){
+  need(verifiedWatchdogLateReceipt(r,observation.receipt),'WATCHDOG_LATE_RECOVERY_RECEIPT_UNVERIFIED');
+  await p.publish(r,observation.receipt);return {issueNumber:r.issueNumber,status:'PASS',code:observation.receipt.code,reused:true};
+ }
+ if(observation?.ready!==true)return {issueNumber:r.issueNumber,status:'QUEUED',code:'WATCHDOG_LATE_RECOVERY_WAIT'};
+ // Polling may resume only finalization of the same journal. Recheck the
+ // original request after staging; the existing installer verifies all CAS.
+ const directory=await p.stage(r);
+ const current=parseWatchdogLateRecoveryIssue(await p.readIssue(r));
+ need(current?.bodyDigest===r.bodyDigest&&current.issueNumber===r.issueNumber,'WATCHDOG_LATE_RECOVERY_REQUEST_CHANGED');
+ const latest=await p.observe(r);
+ if(latest?.receipt){
+  need(verifiedWatchdogLateReceipt(r,latest.receipt),'WATCHDOG_LATE_RECOVERY_RECEIPT_UNVERIFIED');
+  await p.publish(r,latest.receipt);return {issueNumber:r.issueNumber,status:'PASS',code:latest.receipt.code,reused:true};
+ }
+ if(latest?.ready!==true)return {issueNumber:r.issueNumber,status:'QUEUED',code:'WATCHDOG_LATE_RECOVERY_WAIT'};
+ const result=await p.execute(directory,r);
+ // The child stdout is not completion evidence; recover the immutable receipt.
+ const saved=(await p.observe(r))?.receipt;
+ if(saved){
+  need(verifiedWatchdogLateReceipt(r,saved),'WATCHDOG_LATE_RECOVERY_RECEIPT_UNVERIFIED');
+  await p.publish(r,saved);return {issueNumber:r.issueNumber,status:'PASS',code:saved.code};
+ }
+ return {issueNumber:r.issueNumber,status:'BLOCKED',code:safe({code:result?.code})};
+}
+function observeWatchdogLateRecovery(r){
+ const watch=path.dirname(home),journal=path.join(watch,'independent-cas-install-'+r.requestId+'.json');
+ if(!fs.existsSync(journal))return {};
+ const original=json(journal);
+ if(original.schema!=='ZGMINI_INDEPENDENT_CAS_INSTALL_RESULT_V1'||original.requestId!==r.requestId||original.sourceSha!==r.sourceSha||
+  original.status!=='STATE_UNKNOWN'||original.stage!=='NEW_ORIGIN_VERIFIED'||original.code!=='INSTALL_NEW_RUNTIME_HEALTH_UNVERIFIED')return {};
+ const terminal=journal.replace(/\.json$/,'.reconciled.json');
+ if(fs.existsSync(terminal))return {receipt:json(terminal)};
+ if(fs.existsSync(path.join(watch,'PAUSE'))||fs.existsSync(path.join(watch,'GUARDIAN_STOP.txt'))||fs.existsSync(path.join(control,'DRAIN')))return {};
+ const archive=path.join(watch,'backups','independent-cas-'+r.requestId,'completed-install-lease'),live=path.join(maintenance,'leases/controller-install');
+ const archived=fs.existsSync(archive);
+ if(archived&&fs.existsSync(live)||!archived&&!fs.existsSync(live))return {};
+ const lease=archived?archive:live,owner=json(path.join(lease,'owner.json')),marker=json(path.join(lease,'RECOVERY_REQUIRED.json'));
+ if(!Number.isSafeInteger(owner.pid)||owner.pid<=0||typeof owner.nonce!=='string'||owner.nonce!==marker.nonce||owner.pid!==marker.requestOwnerPid||
+  alive(owner.pid)!==false||Math.abs(Date.parse(owner.at)-fs.statSync(journal).birthtimeMs)>=5000)return {};
+ const installed=json(path.join(watch,'INSTALL.json')),status=json(path.join(watch,'STATUS.json')),current=json(path.join(watch,'receiver/owner.json'));
+ const pids=[current.pid,status.standbyPid,status.secondStandbyPid],now=Date.now(),at=Date.parse(status.at);
+ if(installed.approvedTargetSourceSha!==r.sourceSha||status.pid!==current.pid||status.state!==(archived?'HEALTHY':'PAUSED')||
+  status.standbyReadyCount!==2||status.standbyRole!=='READY'||status.secondStandbyRole!=='READY'||
+  new Set(pids).size!==3||!pids.every(pid=>Number.isSafeInteger(pid)&&pid>0&&alive(pid)===true)||!Number.isFinite(at)||at>now||now-at>=30000)return {};
+ return {ready:true}; // Admission only, not permission to archive. CLI revalidates.
+}
+async function stageWatchdogLateRecovery(r){
+ const head=(await api('git/ref/heads/main')).object?.sha;
+ need(/^[a-f0-9]{40}$/.test(head??''),'WATCHDOG_LATE_RECOVERY_MAIN_UNVERIFIED');
+ const directory=path.join(home,'sources','watchdog-cas-reconcile-'+head);
+ if(!fs.existsSync(directory)){
+  await run('git',['clone','--quiet','--filter=blob:none','--no-checkout','--single-branch','--branch','main','https://github.com/'+repository+'.git',directory],home,120000);
+  await run('git',['checkout','--detach',head],directory);
+ }
+ direct(directory,true);
+ need((await run('git',['rev-parse','HEAD'],directory)).trim()===head&&
+  (await run('git',['remote','get-url','origin'],directory)).trim().replace(/\.git$/,'')==='https://github.com/'+repository&&
+  (await run('git',['status','--porcelain','--untracked-files=all'],directory)).trim()==='','WATCHDOG_LATE_RECOVERY_CHECKOUT_UNVERIFIED');
+ const rel='approvals/independent-cas-activations/'+r.requestId+'.json',raw=direct(path.join(directory,rel));
+ need(sha(raw)===r.manifestSha256,'WATCHDOG_LATE_RECOVERY_MANIFEST_UNVERIFIED');
+ const spec=JSON.parse(raw);
+ need(spec.schema==='ZGMINI_INDEPENDENT_CAS_INSTALL_V1'&&spec.mode==='REFRESH_19_TO_19_CAS'&&spec.requestId===r.requestId&&
+  spec.sourceSha===r.sourceSha&&spec.expectedRunnerName===r.runnerName,'WATCHDOG_LATE_RECOVERY_MANIFEST_UNVERIFIED');
+ direct(path.join(directory,'tools/independent-cas-install.mjs'));
+ return directory;
+}
+async function executeWatchdogLateRecovery(directory,r){
+ let output;try{output=await run(node,[path.join(directory,'tools/independent-cas-install.mjs'),'--reconcile-auto',r.requestId,r.manifestSha256],directory,120000);}
+ catch(e){output=e.output;if(!output)throw e;}
+ try{return JSON.parse(output.trim());}catch{throw Object.assign(Error(),{code:'WATCHDOG_LATE_RECOVERY_OUTPUT_UNKNOWN'});}
+}
+async function publishWatchdogLateRecovery(r,receipt){
+ need(verifiedWatchdogLateReceipt(r,receipt),'WATCHDOG_LATE_RECOVERY_RECEIPT_UNVERIFIED');
+ const marker='<!-- independent-watchdog-cas-reconcile:'+r.requestId+' -->';
+ const comments=JSON.parse(await run(gh,['api','--paginate','--slurp','repos/'+repository+'/issues/'+r.issueNumber+'/comments?per_page=100'])).flat();
+ if(comments.some(c=>c.user?.id===327938088&&c.body?.startsWith(marker)))return;
+ const result={requestId:r.requestId,sourceSha:r.sourceSha,status:receipt.status,code:receipt.code,stage:receipt.stage,originalStatus:receipt.originalStatus,leaseArchived:true,originalJournalPreserved:true,installReexecuted:false,rotationReexecuted:false};
+ await run(gh,['api','repos/'+repository+'/issues/'+r.issueNumber+'/comments','--method','POST','-f','body='+marker+'\nWATCHDOG_RECONCILIATION: '+JSON.stringify(result)]);
+}
+
 export function parseRecoveryLaneUpdate(issue){
  if(issue?.title!=='pc-recovery-lane-update'||issue.state!=='open'||issue.pull_request||
   issue.user?.id!==327938088||issue.user?.login!=='ansqhd5774-Choi'||!Number.isSafeInteger(issue.number)||
@@ -605,6 +709,12 @@ export async function pollIndependentRecoveryLane({issueNumber=null}={}){
    try{await publishRecovery(r,admission,true);}catch{/* Diagnostic stays local; no effect claim. */}
    results.push(admission);
   }
+ }
+ // Original Watchdog refresh requests use the same independent recovery lane.
+ // No new effect request; unavailable readiness never blocks other lanes.
+ for(const issue of scopedIssues.filter(i=>parseWatchdogLateRecoveryIssue(i))){
+  try{const result=await processWatchdogLateRecoveryIssue(issue,{observe:observeWatchdogLateRecovery,stage:stageWatchdogLateRecovery,readIssue:r=>api('issues/'+r.issueNumber),execute:executeWatchdogLateRecovery,publish:publishWatchdogLateRecovery});if(result)results.push(result);}
+  catch(e){results.push({issueNumber:issue.number,status:'BLOCKED',code:safe(e)});}
  }
  // Recovery requests retain priority. Writer observation never imports B effect code into the worker.
  for(const issue of scopedIssues.filter(i=>parseWriterPreparationIssue(i))){
