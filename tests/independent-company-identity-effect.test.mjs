@@ -119,11 +119,17 @@ test('claimed worker binds exact staged module and publishes one immutable termi
  }finally{fs.rmSync(ctx.root,{recursive:true,force:true})}
 });
 
-test('new collection without verified existing guard never claims or starts a worker',async()=>{
+test('SEC-only context failure admits the original directory claim but no SEC transport',async()=>{
  const ctx=fixture();try{
-  const result=await observeFixedIdentityCollection(issue(),{receipts:ctx.workspace,env:{},dataRoot:ctx.base,launch:()=>{throw Error('MUST_NOT_START')}});
-  assert.equal(result.code,'IDENTITY_COLLECTION_SEC_GUARD_UNVERIFIED');
-  assert.deepEqual(fs.readdirSync(ctx.workspace),[]);
+  const result=await observeFixedIdentityCollection(issue(),{receipts:ctx.workspace,env:{},dataRoot:ctx.base});
+  // Missing source reader in this fixture: claim survives as UNKNOWN; no replay.
+  assert.equal(result.code,'IDENTITY_COLLECTION_LAUNCH_UNVERIFIED');
+  const claim=JSON.parse(fs.readFileSync(path.join(ctx.workspace,'identity-collection-'+req.requestId+'.json'),'utf8'));
+  assert.equal(claim.directoriesOnly,true);
+  assert.equal(claim.requestId,req.requestId);
+  const transport=fixedIdentityTransport(async()=>{throw Error('MUST_NOT_CALL')},{directoriesOnly:true});
+  await assert.rejects(transport(urls[2]),/SEC_TRANSPORT_DENIED/);
+  assert.equal((await observeFixedIdentityCollection(issue(),{receipts:ctx.workspace,env:ctx.env,dataRoot:ctx.base})).code,'IDENTITY_COLLECTION_RUNNING');
  }finally{fs.rmSync(ctx.root,{recursive:true,force:true})}
 });
 test('fixed private result delivery reads only retained bytes, retries upload without rerunning effect',async()=>{
@@ -149,22 +155,45 @@ test('fixed private result delivery reads only retained bytes, retries upload wi
  }finally{fs.rmSync(ctx.root,{recursive:true,force:true})}
 });
 
-test('blocked collection reports bounded context reasons before any claim or worker launch',async()=>{
+test('data/workspace failures still block before a claim; strict SEC checks remain unchanged',async()=>{
  const ctx=fixture();
  try{
   const observe=(overrides={})=>observeFixedIdentityCollection(issue(),{receipts:ctx.workspace,env:ctx.env,dataRoot:ctx.base,launch:()=>{throw Error('MUST_NOT_START')},...overrides});
   const absent=path.join(ctx.root,'missing');
   assert.equal((await observe({dataRoot:absent})).code,'IDENTITY_COLLECTION_DATA_ROOT_UNVERIFIED');
   assert.equal((await observe({receipts:ctx.base})).code,'IDENTITY_COLLECTION_WORKSPACE_UNVERIFIED');
-  assert.equal((await observe({env:{...ctx.env,ZGMINI_SEC_SHARED_STATE_ROOT:absent}})).code,'IDENTITY_COLLECTION_SEC_ROOT_UNVERIFIED');
+  assert.throws(()=>identityCollectionContext({...ctx,env:{...ctx.env,ZGMINI_SEC_SHARED_STATE_ROOT:absent}}),/SEC_ROOT_UNVERIFIED/);
   const ledger=path.join(ctx.env.ZGMINI_SEC_SHARED_STATE_ROOT,'sec-shared-reservations.json');
   fs.unlinkSync(ledger);
-  assert.equal((await observe()).code,'IDENTITY_COLLECTION_SEC_LEDGER_MISSING');
+  assert.throws(()=>identityCollectionContext(ctx),/SEC_LEDGER_MISSING/);
   fs.writeFileSync(ledger,'SECRET_FIXTURE_INVALID_JSON');
-  const invalid=await observe();
-  assert.deepEqual(invalid,{status:'BLOCKED',code:'IDENTITY_COLLECTION_SEC_LEDGER_UNVERIFIED'});
-  assert.doesNotMatch(JSON.stringify(invalid),/SECRET_FIXTURE/);
+  assert.throws(()=>identityCollectionContext(ctx),/SEC_LEDGER_UNVERIFIED/);
+  assert.deepEqual(identityCollectionContext(ctx,{directoriesOnly:true}).env,{});
   assert.deepEqual(fs.readdirSync(ctx.workspace),[]);
   assert.deepEqual(fs.readdirSync(ctx.base),[]);
+ }finally{fs.rmSync(ctx.root,{recursive:true,force:true})}
+});
+test('directory-only worker reuses pinned collector, retains two receipts and cannot call SEC',async()=>{
+ const ctx=fixture();const calls=[];
+ try{
+  const opts={context:{...ctx,env:{}},directoriesOnly:true,fetchImpl:async(url)=>{calls.push(url);return new Response('directory-data')},loadPinnedAcquire:async()=>async({workspace,runId,fetchImpl,env})=>{
+   assert.deepEqual(env,{});
+   const run=path.join(workspace,'company-identity-'+runId);fs.mkdirSync(run,{recursive:true});
+   const outcomes={};
+   for(const [i,key] of ['nasdaq','other'].entries()){
+    const file=path.join(run,['nasdaqlisted.txt','otherlisted.txt'][i]);
+    if(!fs.existsSync(file)){
+     const bytes=Buffer.from(await (await fetchImpl(urls[i])).text());fs.writeFileSync(file,bytes);
+     fs.writeFileSync(file+'.receipt.json',JSON.stringify({source:key,sha256:createHash('sha256').update(bytes).digest('hex'),bytes:bytes.length,transportCalls:1,observedAt:'2026-12-04T00:00:00Z'}));outcomes[key]={status:'ACQUIRED_VERIFIED'};
+    }else outcomes[key]={status:'REUSED_VERIFIED'};
+   }
+   await assert.rejects(fetchImpl(urls[2]),/SEC_TRANSPORT_DENIED/);
+   return {status:'PARTIAL',outcomes,providerCalls:2};
+  }};
+  const first=await runFixedIdentityCollection(req,opts);
+  assert.equal(first.status,'PARTIAL');assert.equal(first.collectionScope,'NASDAQ_DIRECTORIES_ONLY');
+  assert.equal(first.receipts.length,2);assert.equal(first.providerCalls,2);
+  const second=await runFixedIdentityCollection(req,opts);
+  assert.equal(second.providerCalls,0);assert.deepEqual(calls,urls.slice(0,2));
  }finally{fs.rmSync(ctx.root,{recursive:true,force:true})}
 });
