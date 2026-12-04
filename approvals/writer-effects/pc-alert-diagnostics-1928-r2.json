@@ -1,0 +1,53 @@
+{
+  "schema": "ZGMINI_WRITER_B_PREPARATION_EFFECT_V1",
+  "status": "PREPARATION_ONLY",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "sourceBranch": "main",
+  "candidateSourceSha": "117dfba77f3af651cb0a080309c1e96a8d81fd35",
+  "preimageIssueNumber": 5760,
+  "preimageRequestId": "pc-1928-alert-preimage-20261204-02",
+  "preimageManifestPath": "approvals/writer-preimage/pc-alert-diagnostics-1928-r2.json",
+  "preimageManifestSha256": "04ab584382e160e3ae1dd3a1dd30b824213e81f330ad1d26cecb6b992d453613",
+  "preimageExecutionSha": "f26d3c07ee4db79270659e4b048592904bbf6537",
+  "files": [
+    {
+      "path": "scripts/pc-writer/collection-events.mjs",
+      "change": "M",
+      "afterSha256": "b6d7c9cbad78c4870202fc93e6b718741e9392b466c76e25e1266b146b0303c7"
+    },
+    {
+      "path": "scripts/pc-writer/local-data-alert.mjs",
+      "change": "M",
+      "afterSha256": "1e610d3276d69a8a4af9109727fa2b1aff534a9db04c5aed93926a3ab6361538"
+    },
+    {
+      "path": "scripts/pc-writer/run-local.mjs",
+      "change": "M",
+      "afterSha256": null,
+      "candidateSha256": "7cbae98a388ca8bbe75cf78c50b5229964fba5f0bf1c0a8a23ddbbd408061363",
+      "insertions": [
+        {
+          "anchor": " // Validate before replacing even the local current/day snapshot or result file.",
+          "position": "after",
+          "text": " try{\n"
+        },
+        {
+          "anchor": " assertCompleteMarket(body);",
+          "position": "after",
+          "text": " }catch(error){\n  if(error?.marketValidation)report.marketValidation=error.marketValidation;\n  else if(['MARKET_REQUIRED_SCORE_MISSING','MARKET_REQUIRED_TREND_MISSING'].includes(error?.message)){\n   // Older approved operating validators do not attach diagnostic metadata.\n   // Observe the rejected candidate here without replacing the validator.\n   const ids=['inflation','employment','rates','credit','growth','consumption','earnings','liquidity','fundFlows','breadth','dollarFx','commodities'];\n   const domains=Array.isArray(body?.domains)?body.domains:[];\n   const valid=value=>typeof value==='number'&&Number.isFinite(value)&&value>=0&&value<=100;\n   report.marketValidation={branch:error.message==='MARKET_REQUIRED_TREND_MISSING'?'TREND':'LEGACY_ASSERTION_REJECTED',\n    domainCount:domains.length,overallReady:body?.overall?.status==='READY'&&valid(body.overall.score),\n    issues:ids.flatMap(id=>{const matches=domains.filter(x=>x?.id===id);\n     if(matches.length!==1)return [{id,reason:matches.length?'DUPLICATE_DOMAIN':'DOMAIN_MISSING'}];\n     return matches[0].status!=='READY'?[{id,reason:'NOT_READY'}]:!valid(matches[0].score)?[{id,reason:'INVALID_SCORE'}]:[];\n    })};\n  }\n  throw error;\n }\n"
+        }
+      ]
+    },
+    {
+      "path": "worker/public-feed-input-safety.mjs",
+      "change": "M",
+      "afterSha256": "98ddd3c35f96c390a999b8d817a6227d275f3f8f7777f1db2f69fc8350208d0e"
+    },
+    {
+      "path": "worker/public-feed-refresh.mjs",
+      "change": "M",
+      "afterSha256": "42a3858f040c70647be2fdb4107083e258e36e5532b79831728ebe20a51ef3a0"
+    }
+  ],
+  "protectedPaths": []
+}
