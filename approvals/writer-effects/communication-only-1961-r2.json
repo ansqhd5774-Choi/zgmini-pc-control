@@ -1,0 +1,61 @@
+{
+  "schema": "ZGMINI_WRITER_B_PREPARATION_EFFECT_V1",
+  "status": "PREPARATION_ONLY",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "sourceBranch": "main",
+  "candidateSourceSha": "670ad277f3bae2879577f24ffb7f46f036f9705d",
+  "preimageIssueNumber": 5850,
+  "preimageRequestId": "pc-1961-communication-preimage-20261205-02",
+  "preimageManifestPath": "approvals/writer-preimage/communication-only-1961.json",
+  "preimageManifestSha256": "b17e18a05f5df50f7764a11777c0679ed1af28b684e65e6b9f16b4dc530000e6",
+  "preimageExecutionSha": "f26d3c07ee4db79270659e4b048592904bbf6537",
+  "files": [
+    {
+      "path": "scripts/pc-writer/local-data-alert.mjs",
+      "change": "M",
+      "afterSha256": "077126bed99d5c69816a95cb1a6b341c320e5ea26aeabd68673e99889fd0988e"
+    },
+    {
+      "path": "scripts/pc-writer/collect-local.mjs",
+      "change": "M",
+      "afterSha256": null,
+      "candidateSha256": "8e1dbfd9224afeba14703fb7bdc1e52b9b6efb7b999509b2349e5674e8af0e2a",
+      "insertions": [
+        {
+          "anchor": "export async function collectLocal(base,{lane='core',importOnly=false,job=null}={}){",
+          "position": "after",
+          "text": " let communication;\n try{\n"
+        },
+        {
+          "anchor": " const originalFetch=globalThis.fetch,providers={};",
+          "position": "after",
+          "text": " const {observeCommunicationFetch}=await import('./provider-endpoint-fingerprint.mjs');\n const {createQuotaFetch:communicationQuotaFactory}=await import('./quota-fetch.mjs');\n const {createCompatibleSecQuotaFetch:communicationCompatibleFactory}=await import('./sec-legacy-quota-bridge.mjs');\n communication=observeCommunicationFetch(originalFetch);\n const createQuotaFetch=options=>communicationQuotaFactory({...options,originalFetch:communication.fetch});\n const createCompatibleSecQuotaFetch=options=>communicationCompatibleFactory({...options,originalFetch:communication.fetch});\n"
+        },
+        {
+          "anchor": "if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){",
+          "position": "before",
+          "text": " finally{\n  if(!importOnly){\n   try{if(communication&&Object.keys(communication.paths).length)appendProviderEndpointEvent(base,{at:new Date().toISOString(),communicationPaths:communication.paths});}catch{console.warn('LOCAL_COMMUNICATION_RECEIPT_FAILED');}\n   if(lane!=='cnn-minute')try{const {refreshCommunicationAlerts}=await import('./local-data-alert.mjs');refreshCommunicationAlerts(base);}catch{console.warn('LOCAL_DATA_ALERT_RECORD_FAILED');}\n  }\n }\n}\n"
+        }
+      ]
+    },
+    {
+      "path": "scripts/pc-writer/provider-endpoint-fingerprint.mjs",
+      "change": "M",
+      "afterSha256": null,
+      "candidateSha256": "3041f3cd2b62e16f7331f47cd582f7b860d97761a48b0a33e6acb5257172849b",
+      "insertions": [
+        {
+          "anchor": "export const PROVIDER_ENDPOINT_LOG='provider-endpoint-events.jsonl';",
+          "position": "before",
+          "text": "// Observe only the real fetch, inside quota/retirement guards. Unknown local\n// exceptions/cancellation are not promoted to network failures.\nconst TRANSPORT_CODES=new Set(['ENOTFOUND','EAI_AGAIN','ECONNRESET','ECONNREFUSED','ECONNABORTED','ETIMEDOUT','EHOSTUNREACH','ENETUNREACH','EPIPE','UND_ERR_CONNECT_TIMEOUT','UND_ERR_HEADERS_TIMEOUT','UND_ERR_BODY_TIMEOUT','UND_ERR_SOCKET','CERT_HAS_EXPIRED','CERT_NOT_YET_VALID','DEPTH_ZERO_SELF_SIGNED_CERT','SELF_SIGNED_CERT_IN_CHAIN','UNABLE_TO_VERIFY_LEAF_SIGNATURE','UNABLE_TO_GET_ISSUER_CERT','UNABLE_TO_GET_ISSUER_CERT_LOCALLY','ERR_TLS_CERT_ALTNAME_INVALID']);\nconst transportStatus=error=>{\n const c=error?.cause?.code??error?.code;\n return error?.name==='TimeoutError'?'TIMEOUT':TRANSPORT_CODES.has(c)?'NETWORK_ERROR':'UNKNOWN';\n};\nexport function observeCommunicationFetch(originalFetch,{now=Date.now}={}){\n const paths=Object.create(null);\n const fetch=async(input,init)=>{\n  const route=providerEndpointFingerprint(input,init);\n  const record=status=>{\n   try{\n    if(!route)return;\n    const routes=paths[route.host]??(Object.keys(paths).length<128?(paths[route.host]=Object.create(null)):null);\n    if(!routes)return;\n    const row=routes[route.id]??(Object.keys(routes).length<PROVIDER_ENDPOINTS_PER_HOST_MAX?\n     (routes[route.id]={requests:0,statuses:{},observedAt:0}):null);\n    if(!row)return;\n    const at=now();\n    if(!Number.isSafeInteger(at)||at<1)return;\n    row.observedAt=Math.max(row.observedAt,at);\n    row.requests++;row.statuses[status]=(row.statuses[status]??0)+1;\n   }catch{/* observation must not alter a request */}\n  };\n  try{\n   const response=await originalFetch(input,init);\n   record(/^[1-5][0-9]{2}$/.test(String(response?.status))?String(response.status):'UNKNOWN');\n   return response;\n  }catch(error){record(transportStatus(error));throw error;}\n };\n return {fetch,paths};\n}\nexport function safeCommunicationPaths(value){\n const out={};\n for(const [host,routes] of Object.entries(value??{}).slice(0,128)){\n  if(!HOST.test(host)||!routes||typeof routes!=='object'||Array.isArray(routes))continue;\n  const safe={};\n  for(const [id,row] of Object.entries(routes).slice(0,PROVIDER_ENDPOINTS_PER_HOST_MAX)){\n   if(!/^[a-f0-9]{32}$/.test(id)||!Number.isSafeInteger(row?.requests)||row.requests<1||\n      !Number.isSafeInteger(row.observedAt)||row.observedAt<1||!row.statuses||\n      typeof row.statuses!=='object'||Array.isArray(row.statuses))continue;\n   const entries=Object.entries(row.statuses);\n   if(entries.some(([k,n])=>!(/^[1-5][0-9]{2}$/.test(k)||['NETWORK_ERROR','TIMEOUT','UNKNOWN'].includes(k))||!Number.isSafeInteger(n)||n<0)||\n      entries.reduce((n,[,v])=>n+v,0)!==row.requests)continue;\n   safe[id]={requests:row.requests,statuses:Object.fromEntries(entries),observedAt:row.observedAt};\n  }\n  if(Object.keys(safe).length)out[host]=safe;\n }\n return out;\n}\n\n"
+        },
+        {
+          "anchor": " fileSystem.appendFileSync(path.join(base,PROVIDER_ENDPOINT_LOG),JSON.stringify(record)+'\\n');",
+          "position": "before",
+          "text": " const communicationPaths=safeCommunicationPaths(report.communicationPaths);\n if(Object.keys(communicationPaths).length)record.communicationPaths=communicationPaths;\n"
+        }
+      ]
+    }
+  ],
+  "protectedPaths": []
+}
