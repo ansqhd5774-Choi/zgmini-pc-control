@@ -44,6 +44,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import {createHash,randomUUID} from 'node:crypto';
 import {createRequire} from 'node:module';
+import {pathToFileURL as collectionFileURL} from 'node:url';
 import {spawn as spawnProcess,execFileSync} from 'node:child_process';
 const researchHash=b=>createHash('sha256').update(b).digest('hex');
 const researchNeed=(x,code)=>{if(!x)throw Object.assign(Error(code),{code});};
@@ -460,4 +461,24 @@ export async function executeClaimedIdentityWorker({request,claim,output,context
  // Publish without replacing an existing terminal file.
  fs.linkSync(temp,output);fs.unlinkSync(temp);
  return {status:terminal.status,resultSha256:hash(fs.readFileSync(output))};
+}
+
+// Launch only the installed fixed worker, with immutable source staged by the
+// existing parent and a minimal child environment. No caller-selected shell,
+// arguments, provider credentials, extra paths or new SEC state root.
+export async function launchFixedIdentityWorker(job,{context,receipts,readJson,node='E:/ZGmini/runtime/node.exe',launch=spawnProcess,handlerUrl=import.meta.url}={}){
+ const ctx=identityCollectionContext(context),root=existingDirectory(receipts);
+ need(path.relative(root,path.dirname(job.output))===''&&typeof readJson==='function','IDENTITY_COLLECTION_CONTEXT_UNVERIFIED');
+ const sourceRoot=path.join(root,'identity-collection-source-'+job.request.requestId);
+ fs.mkdirSync(sourceRoot);
+ const sourceManifest=await stageFixedIdentitySource({sourceRoot,readJson:cachedIndependentResearchReader(readJson),stageSource:stageIndependentResearchSource});
+ const launchFile=path.join(sourceRoot,'fixed-collection-launch.json');
+ const input={...job,context:ctx,sourceRoot,sourceManifest};
+ const fd=fs.openSync(launchFile,'wx',0o600);try{fs.writeFileSync(fd,JSON.stringify(input));fs.fsyncSync(fd);}finally{fs.closeSync(fd)}
+ const bootstrap="import fs from 'node:fs';import {pathToFileURL} from 'node:url';const m=await import(process.argv[1]);const input=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));await m.executeClaimedIdentityWorker({...input,loadModule:p=>import(pathToFileURL(p).href)});";
+ const child=launch(node,['--input-type=module','-e',bootstrap,handlerUrl,launchFile],{
+  cwd:sourceRoot,windowsHide:true,detached:false,stdio:'ignore',timeout:600000,
+  env:{SystemRoot:process.env.SystemRoot??'',WINDIR:process.env.WINDIR??'',PATH:process.platform==='win32'?'C:/Windows/System32':process.env.PATH??'',TEMP:sourceRoot,TMP:sourceRoot}
+ });
+ child.on('error',()=>{});child.unref();
 }
