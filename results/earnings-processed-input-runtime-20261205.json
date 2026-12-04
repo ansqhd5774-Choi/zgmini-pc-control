@@ -1,0 +1,56 @@
+{
+  "schema": "ZGMINI_EARNINGS_PROCESSED_INPUT_RUNTIME_EVIDENCE_V1",
+  "date": "2026-12-05",
+  "sourcePrs": [
+    1966,
+    1967
+  ],
+  "candidateSourceSha": "8c637056ddd5946e9bf366f98dd010acaf0a6b7c",
+  "preimageIssue": 5853,
+  "installIssue": 5856,
+  "installRequestId": "e8f971b6-5ed9-468e-a503-9b09b97f63a9",
+  "installStatus": "SUCCEEDED",
+  "installCode": "WRITER_B_INSTALLED_VERIFIED",
+  "operatingSourceSha": "f380079b1aca205b61cc42a3efc4212be28bd4d8",
+  "fileCount": 1,
+  "installedFileSha256": "534a9cbd913db055e15447aee8a2c128d7869e3e2201367230174e1708e55f8b",
+  "firstValidation": {
+    "exitCode": 0,
+    "elapsedSeconds": 160.66,
+    "status": "SNAPSHOT_NOOP",
+    "processedInputRecorded": true,
+    "secComponentReusable": true
+  },
+  "unchangedInputExecution": {
+    "ExitCode": 0,
+    "ElapsedSeconds": 2.25,
+    "PeakPrivateMB": 168,
+    "PeakWorkingMB": 164,
+    "Status": "NOOP_UNCHANGED",
+    "Reason": "UNCHANGED_PROCESSED_INPUT",
+    "HeavyValidationReused": true,
+    "SecComponentReusable": true,
+    "NetworkCalls": 0,
+    "DbWrites": 0
+  },
+  "processedInputRecorded": true,
+  "actualReportStatus": "NOOP_UNCHANGED",
+  "rawResultPublished": false,
+  "tests": {
+    "passed": 37,
+    "failed": 0
+  },
+  "scope": {
+    "formulaChanged": false,
+    "weightChanged": false,
+    "providerCalls": 0,
+    "dbWrites": 0,
+    "localReportWrites": true
+  },
+  "installationReceiptUrl": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5856#issuecomment-7423413863",
+  "initialStopPreserved": {
+    "issue": 5848,
+    "code": "WRITER_B_PREPARATION_OWNER_STOP",
+    "installationClaimCreated": false
+  }
+}

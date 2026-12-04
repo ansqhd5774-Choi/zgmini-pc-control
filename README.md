@@ -1,5 +1,7 @@
 # ZGMINI PC Control
 
+**어닝 반복 계산 방지:** [검증 완료 입력 재사용과 실제 운영 증거](docs/operations/earnings-processed-input.md). SNAPSHOT_NOOP이어도 검증 완료 상태를 유지하며, 시장 DB 갱신만으로 SEC 대용량 원자료를 다시 읽지 않는다.
+
 **전체 PC 작업 모니터:** [PowerShell/CMD 모니터](docs/operations/pc-work-monitor.md)에서 전체 메모리, 실행 작업·하위 단계·최근 활동, Controller/Runner·예약 작업·최근 결과를 확인한다. 실제 처리량을 보고하는 작업만 진행률을 표시하며 GitHub 반복 호출과 작업 재실행은 없다.
 
 **새 저장자료 연구 함수 실행·상세 결과 회수:** [공통 독립 연구 실행](docs/operations/independent-research-execution.md)의 `pc-independent-research`를 사용한다. 함수별 Controller 등록·설치나 운영 PC 수동 전달을 반복하지 않는다. 상세 결과 전체는 비공개 `zgmini-private-results`로 자동 전달하며, 일반챗은 영수증의 `privateDelivery.repository/path`를 GitHub `fetch_file`로 읽는다. 항목별 반환 개발·기존 계산 재실행은 불필요하다.
