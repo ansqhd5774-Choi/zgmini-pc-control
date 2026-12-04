@@ -318,6 +318,8 @@ export const identityCollectionSchema='ZGMINI_COMPANY_IDENTITY_COLLECTION_V1';
 export const identitySourceSha='c143d0583abe6c822a52645490a6e4d1ee55a462';
 export const identitySourceEntry='scripts/research/company-universe-intake.mjs';
 export const identitySourceExport='acquireIdentityResearch';
+const identityMatchSourceSha='74835257a6d0eca6dbc3d97e45f834d2c80d0331';
+const identityMatchEntry='scripts/research/company-official-identity-coverage.mjs';
 const urls=Object.freeze({
  nasdaq:'https://www.nasdaqtrader.com/dynamic/SymDir/nasdaqlisted.txt',
  other:'https://www.nasdaqtrader.com/dynamic/SymDir/otherlisted.txt',
@@ -414,12 +416,13 @@ export async function runFixedIdentityCollection(request,{context,loadPinnedAcqu
 
 // Reuse the existing content-addressed source stager. The request cannot
 // select another export, source or dependency graph.
-export async function stageFixedIdentitySource({sourceRoot,readJson,stageSource}){
+export async function stageFixedIdentitySource({sourceRoot,readJson,stageSource,matchOnly=false}){
  need(typeof stageSource==='function'&&typeof readJson==='function','IDENTITY_COLLECTION_SOURCE_LOADER_UNAVAILABLE');
- const request={schema:'ZGMINI_INDEPENDENT_RESEARCH_V1',requestId:'pc-1883-fixed-identity-source',sourceRepository:'ansqhd5774-Choi/zgmini',sourceSha:identitySourceSha,entry:identitySourceEntry,exportName:identitySourceExport,args:[],readPaths:[],packages:[],timeoutSeconds:600,checks:[]};
+ const sourceSha=matchOnly?identityMatchSourceSha:identitySourceSha,entry=matchOnly?identityMatchEntry:identitySourceEntry;
+ const request={schema:'ZGMINI_INDEPENDENT_RESEARCH_V1',requestId:'pc-1883-fixed-identity-source',sourceRepository:'ansqhd5774-Choi/zgmini',sourceSha,entry,exportName:matchOnly?'matchDirectoryStoredSubmissionCoverage':identitySourceExport,args:[],readPaths:[],packages:[],timeoutSeconds:600,checks:[]};
  sourceRoot=existingDirectory(sourceRoot);
  const staged=await stageSource(request,sourceRoot,readJson);
- need(staged?.sourceSha===identitySourceSha&&/^[a-f0-9]{40}$/.test(staged.treeSha??'')&&Array.isArray(staged.files)&&staged.files.length>0&&staged.files.some(f=>f.path===identitySourceEntry),'IDENTITY_COLLECTION_SOURCE_UNVERIFIED');
+ need(staged?.sourceSha===sourceSha&&/^[a-f0-9]{40}$/.test(staged.treeSha??'')&&Array.isArray(staged.files)&&staged.files.length>0&&staged.files.some(f=>f.path===entry),'IDENTITY_COLLECTION_SOURCE_UNVERIFIED');
  for(const f of staged.files){
   need(typeof f.path==='string'&&/^[a-zA-Z0-9][a-zA-Z0-9_./-]*$/.test(f.path)&&!f.path.split('/').some(x=>!x||x==='.'||x==='..')&&/^[a-f0-9]{64}$/.test(f.sha256??''),'IDENTITY_COLLECTION_SOURCE_UNVERIFIED');
   const file=path.join(sourceRoot,f.path),st=fs.lstatSync(file);
@@ -460,7 +463,25 @@ export async function pollFixedIdentityCollection(issue,{receipts,startFixedWork
 // Fixed worker entry. The existing host adapter supplies the context and
 // staged source manifest. The child receives only the selected guard settings,
 // never the parent's GitHub credentials. Do not invoke before claim creation.
-export async function executeClaimedIdentityWorker({request,claim,output,context,sourceRoot,sourceManifest,loadModule,fetchImpl=globalThis.fetch}={}){
+// Matching consumes the retained receipts and fixed existing financial inputs.
+ // It has no network effect; an analysis failure must not lose collection proof.
+export async function matchRetainedIdentitySources({result,context,requestId,loadMatch}){
+ if(!result.receipts.some(r=>r.source==='nasdaq')||!result.receipts.some(r=>r.source==='other'))return {status:'BLOCKED',code:'DIRECTORY_RECEIPTS_INCOMPLETE'};
+ try{
+  const ctx=identityCollectionContext(context,{directoriesOnly:true});
+  const mod=await loadMatch();
+  const runDirectory=path.join(ctx.workspace,'company-identity-'+requestId);
+  const stockDir=path.join(ctx.base,'marketparquet-paid','stock_daily');
+  const incoming=path.join(ctx.base,'manual-input','e1-r5','incoming');
+  // Reuse the already verified 2026-12-02 projection, not a new provider query.
+  const options={runDirectory,stockFile:path.join(stockDir,'2026-12-02.parquet.rows.json'),receiptFile:path.join(stockDir,'2026-12-02.parquet.json'),factsZip:path.join(incoming,'companyfacts.zip'),submissionsDir:path.join(incoming,'submissions')};
+  const full=result.receipts.some(r=>r.source==='sec');
+  const match=full?mod.matchOfficialIdentityCoverage({...options,asOf:mod.readDirectoryReceipts(runDirectory).directory.date}):mod.matchDirectoryStoredSubmissionCoverage(options);
+  need(match?.providerCalls===0&&match.operationalWrites===0&&match.publicationAllowed===false&&match.status==='CANDIDATE','IDENTITY_MATCH_RESULT_UNVERIFIED');
+  return {status:'PASS',sourceSha:identityMatchSourceSha,value:match};
+ }catch(e){return {status:'BLOCKED',code:'IDENTITY_OFFLINE_MATCH_UNVERIFIED'};}
+}
+export async function executeClaimedIdentityWorker({request,claim,output,context,sourceRoot,sourceManifest,matchRoot,matchManifest,loadModule,fetchImpl=globalThis.fetch}={}){
  const r=validateIdentityCollectionRequest(request),root=existingDirectory(sourceRoot);
  need(claim?.schema==='ZGMINI_COMPANY_IDENTITY_COLLECTION_CLAIM_V1'&&claim.requestId===r.requestId&&claim.sourceSha===r.sourceSha&&Number.isSafeInteger(claim.issueNumber)&&claim.issueNumber>0&&/^[a-f0-9]{64}$/.test(claim.bodyDigest??'')&&/^[a-f0-9-]{36}$/.test(claim.nonce??''),'IDENTITY_COLLECTION_STATE_UNVERIFIED');
  need(path.isAbsolute(output)&&path.basename(output)==='identity-collection-result-'+r.requestId+'.json'&&!fs.existsSync(output),'IDENTITY_COLLECTION_RESULT_UNVERIFIED');
@@ -474,7 +495,11 @@ export async function executeClaimedIdentityWorker({request,claim,output,context
   const mod=await loadModule(path.join(root,identitySourceEntry));
   return mod[identitySourceExport];
  }});
- const terminal={...result,issueNumber:claim.issueNumber,bodyDigest:claim.bodyDigest,nonce:claim.nonce};
+ const match=matchManifest?await matchRetainedIdentitySources({result,context,requestId:r.requestId,loadMatch:async()=>{
+  await stageFixedIdentitySource({sourceRoot:matchRoot,readJson:async()=>{},stageSource:async()=>matchManifest,matchOnly:true});
+  return loadModule(path.join(matchRoot,identityMatchEntry));
+ }}):{status:'BLOCKED',code:'IDENTITY_MATCH_SOURCE_UNAVAILABLE'};
+ const terminal={...result,match,issueNumber:claim.issueNumber,bodyDigest:claim.bodyDigest,nonce:claim.nonce};
  const temp=output+'.'+claim.nonce+'.tmp',fd=fs.openSync(temp,'wx',0o600);
  try{fs.writeFileSync(fd,JSON.stringify(terminal)+'\n');fs.fsyncSync(fd);}finally{fs.closeSync(fd)}
  // Publish without replacing an existing terminal file.
@@ -492,7 +517,12 @@ export async function launchFixedIdentityWorker(job,{context,receipts,readJson,n
  fs.mkdirSync(sourceRoot);
  const sourceManifest=await stageFixedIdentitySource({sourceRoot,readJson:cachedIndependentResearchReader(readJson),stageSource:stageIndependentResearchSource});
  const launchFile=path.join(sourceRoot,'fixed-collection-launch.json');
- const input={...job,context:ctx,sourceRoot,sourceManifest};
+ const matchRoot=path.join(sourceRoot,'offline-match');
+ let matchManifest=null;
+ // Source staging is independent of provider acquisition. If it fails, still
+ // collect and retain source receipts; never redownload to recover analysis.
+ try{fs.mkdirSync(matchRoot);matchManifest=await stageFixedIdentitySource({sourceRoot:matchRoot,readJson:cachedIndependentResearchReader(readJson),stageSource:stageIndependentResearchSource,matchOnly:true});}catch{}
+ const input={...job,context:ctx,sourceRoot,sourceManifest,matchRoot,matchManifest};
  const fd=fs.openSync(launchFile,'wx',0o600);try{fs.writeFileSync(fd,JSON.stringify(input));fs.fsyncSync(fd);}finally{fs.closeSync(fd)}
  const bootstrap="import fs from 'node:fs';import {pathToFileURL} from 'node:url';const m=await import(process.argv[1]);const input=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));await m.executeClaimedIdentityWorker({...input,loadModule:p=>import(pathToFileURL(p).href)});";
  const child=launch(node,['--input-type=module','-e',bootstrap,handlerUrl,launchFile],{
