@@ -1,0 +1,30 @@
+{
+  "schema": "ZGMINI_WRITER_B_PREPARATION_EFFECT_V1",
+  "status": "PREPARATION_ONLY",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "sourceBranch": "main",
+  "candidateSourceSha": "2c46ac8fe8dd99c78502b795e3d7954d55482c3e",
+  "preimageIssueNumber": 5775,
+  "preimageRequestId": "pc-w01-1832-inventory-rebase-preimage-20261204-01",
+  "preimageManifestPath": "approvals/writer-preimage/w01-inventory-reference-rebase-20261204.json",
+  "preimageManifestSha256": "95105c428ed7980d0bb01b19b2cee14d548dfa169987bce3abd9f74b43a70096",
+  "preimageExecutionSha": "f26d3c07ee4db79270659e4b048592904bbf6537",
+  "files": [
+    {
+      "path": "lib/market-score/inflation30-v1.mjs",
+      "change": "M",
+      "afterSha256": "7bc1725866270c75cdd799a811b09ee0079e0f5a74126a84576bc92bce2133e1"
+    },
+    {
+      "path": "lib/market-score/inflation30-inputs-v1.mjs",
+      "change": "M",
+      "afterSha256": "4e1780b825b3ce450ffd6e7ca62351a66eecbbef69848acecfc49c70358856b9"
+    },
+    {
+      "path": "lib/market-score/inflation30-inputs-v2.mjs",
+      "change": "M",
+      "afterSha256": "567c9e68509a3d72252110e754761e4e4fcadb6206d6565d239ed7f797c4d297"
+    }
+  ],
+  "protectedPaths": []
+}
