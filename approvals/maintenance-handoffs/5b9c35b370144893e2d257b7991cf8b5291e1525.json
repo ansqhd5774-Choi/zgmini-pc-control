@@ -1,0 +1,72 @@
+{
+  "schema": "ZGMINI_MAINTENANCE_HANDOFF_V2",
+  "transition": "SEVEN_TO_SEVEN",
+  "installedSha": "ac4352f365b246d75f2d083427dff045ec40b794",
+  "targetSha": "5b9c35b370144893e2d257b7991cf8b5291e1525",
+  "approved": true,
+  "scope": "COOPERATIVE_OR_STOPPED_RECEIVER_IN_PLACE",
+  "approvalBasis": "User-directed #5871 Writer B efficiency and scoped diagnostic improvement. Exact merged #5878; reuse #5894 observed maintenance source and existing seven-file verified runtime. No new CI policy, Controller install, business Writer execution, scheduler, provider, DB or D1 effect.",
+  "files": {
+    "tools/maintenance-contract.mjs": "879271bd3b3eb7952253e836696665ce3f0a04f9d3598dc6ca606c58e65994ee",
+    "tools/maintenance-apply.mjs": "fb9a0576d4c318b8dfa1c48a5b820d751e74715fd89078fe6ec2098fdb4a4f3e",
+    "tools/maintenance-agent.mjs": "8da13d47e5fe5aa53a45b07289e67ca7ec6991d7a4fc27a9556c9bd5b1127ddb",
+    "tools/maintenance-lock.mjs": "f0218971b1bcbdbc446a6ab7757026f345df147e09a869e630659fb136f00798",
+    "tools/update.mjs": "8b318ac8304f7dbb48928b08efecd4ed16b58d336edcb03b88abfc5b76b5e0fb",
+    "tools/maintenance-ancestry.vbs": "c560d72c2657b5206ae3bfbaa9b0d381141ef7c4d435b2e4a56b5d8238306cb3",
+    "tools/source-bundle-register.mjs": "af31ab1f6a159aa1d8467d2585eb16750e8a1a293f9ecfb90b85c388d8640d70",
+    "tools/bootstrap-maintenance.mjs": "6b8eba1982b74a344138fa856066e9eba2bad9fc8f6dcfedcc3ef56d788ff1ac",
+    "tools/handoff-maintenance.mjs": "95ab07cf170c7913ff71ce8d06de67deac450485fd6ea4bb7f4f18569243a32a"
+  },
+  "runtimeChangedFiles": [
+    "tools/maintenance-agent.mjs",
+    "tools/maintenance-contract.mjs"
+  ],
+  "writerExecutionSourceChanges": [
+    {
+      "path": "writer-b/independent-receiver-entry.mjs",
+      "beforeBlobSha": "850f4eb6d4254841fcc3b421fcd7b638d7a66248",
+      "afterBlobSha": "0d40faba23c49ec2415385240f3b9444746f812d"
+    },
+    {
+      "path": "writer-b/contract.mjs",
+      "beforeBlobSha": "00e667996ece21ca1c2145243b5f84faaea62750",
+      "afterBlobSha": "1550a31793b4500705b7eb2c3f7e13d666322d54"
+    },
+    {
+      "path": "writer-b/single-pc-owner-once.mjs",
+      "beforeBlobSha": "fda24a604e3c4a7a468836d315c7f5bc5676157a",
+      "afterBlobSha": "c83a0dbaca60d2664aab07ba1c4cd9cbd4cdb554"
+    },
+    {
+      "path": "writer-b/windows-adapter.mjs",
+      "beforeBlobSha": "f0c0b3afc6531d341504adac1189d31111f6e853",
+      "afterBlobSha": "2e6b983a40dc3a5af13ae6e086c04c6237cebe0b"
+    },
+    {
+      "path": "writer-b/installer.mjs",
+      "beforeBlobSha": "8849dd3ad2e7e4b4b8cc13fc45bb1ba134f5a323",
+      "afterBlobSha": "f2927b3cc69ac0574b822573dc052ade4602aec3"
+    },
+    {
+      "path": "writer-b/import-availability.mjs",
+      "beforeBlobSha": "c3d31fe6013edd0afbaf00b45652b82ec23ce9ea",
+      "afterBlobSha": "a2d9f03151567c6abeb8efd6eff607d705f420cf"
+    },
+    {
+      "path": "writer-b/git-stage.mjs",
+      "beforeBlobSha": "faed6c5c3217f9fc524c6299b3da54455e9b3f93",
+      "afterBlobSha": "194f74d4c792f026b54d7427a8a3062d57bed6c1"
+    },
+    {
+      "path": "writer-b/core-idle-window.mjs",
+      "beforeBlobSha": "a7498e47de6cfd4d2ad65a270fbf12cd1cf115d1",
+      "afterBlobSha": "f990841b36a41905585247cf4733ebe27db47b46"
+    }
+  ],
+  "checks": {
+    "source": "PR #5878 exact c651991be3b6867aacbf778dcaec2cc48fce4091 CI 9/9; native Windows 454 pass, Ubuntu 449 pass/5 skip; merged 5b9c35b370144893e2d257b7991cf8b5291e1525. #5894 actual maintenance files verified, LISTENING/HEALTHY, install lock not held at observation; existing live checks required. Same fixture combined Git commands 12 trials each, all final trees equal.",
+    "operatingHandoff": "NOT_YET_RUN"
+  },
+  "backup": "BYTE_VERIFIED_MAINTENANCE_FILES_MANIFEST_AND_STARTUP",
+  "rollback": "RESTORE_ONLY_AFTER_RECEIVER_PROVEN_STOPPED"
+}
