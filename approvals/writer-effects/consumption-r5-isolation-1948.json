@@ -1,0 +1,33 @@
+{
+  "schema": "ZGMINI_WRITER_B_PREPARATION_EFFECT_V1",
+  "status": "PREPARATION_ONLY",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "sourceBranch": "main",
+  "candidateSourceSha": "cfe264107e8fb8aa5d533baa30531ffe5fbdc381",
+  "preimageIssueNumber": 5812,
+  "preimageRequestId": "pc-1948-r5-isolation-preimage-20261204-01",
+  "preimageManifestPath": "approvals/writer-preimage/consumption-r5-isolation-1948.json",
+  "preimageManifestSha256": "44ad3e067f7a0b6fdbadba3c7cf42a331fcdf1aef59cadcbd509208eb55bf989",
+  "preimageExecutionSha": "f26d3c07ee4db79270659e4b048592904bbf6537",
+  "files": [
+    {
+      "path": "scripts/pc-writer/consumption-r5.mjs",
+      "change": "M",
+      "afterSha256": "5e83951324298188f3279a0e10f3707758cca056405a188bf6b57a91fea294ca"
+    },
+    {
+      "path": "worker/market-operational-refresh.mjs",
+      "change": "M",
+      "afterSha256": null,
+      "candidateSha256": "4d1ebd7a465e0de13ea5303ddbbcc6448ede70c80b262fc0d493eded7510f798",
+      "insertions": [
+        {
+          "anchor": "   return {status:'SOURCE_FAILED',job:selected,sourceStatus:collectedStatus,...(sourceDiagnostic?{sourceDiagnostic}:{})};",
+          "position": "before",
+          "text": "   {\n   // R5's fixed source group and failure code survive the existing local reason field.\n   // Never forward arbitrary provider strings or private source payloads.\n   const r5Reasons=new Set(['R5_PROVIDER_HTTP','R5_FRED_SCHEMA','R5_BEA_SCHEMA','R5_BEA_DATE','R5_BEA_VALUE_OR_RELEASE','R5_FRED_RELEASE_MISSING','R5_FRED_VALUE','R5_STAGE_INPUT_INVALID','R5_READBACK','R5_INPUT_INCOMPLETE','R5_PROVIDER_CONFIGURATION_MISSING','R5_COLLECTION_FAILED']);\n   const r5Groups=new Set(['release','pce','income','employmentRatio','privateEmployment','weeklyEarnings','cpi','consumerDebtService','consumerDelinquency']);\n   const first=Array.isArray(collected?.failedGroups)?collected.failedGroups[0]:null;\n   const reason=selected==='consumption'&&r5Reasons.has(collected?.reason)\n    ?(r5Groups.has(first?.id)&&first.reason===collected.reason?'R5_GROUP_'+first.id.toUpperCase()+'_'+collected.reason.slice(3):collected.reason):null;\n   if(reason)return {status:'SOURCE_FAILED',job:selected,sourceStatus:collectedStatus,reason,...(sourceDiagnostic?{sourceDiagnostic}:{})};\n   }\n"
+        }
+      ]
+    }
+  ],
+  "protectedPaths": []
+}
