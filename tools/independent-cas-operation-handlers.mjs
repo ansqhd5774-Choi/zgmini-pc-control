@@ -48,12 +48,21 @@ import {spawn as spawnProcess,execFileSync} from 'node:child_process';
 const researchHash=b=>createHash('sha256').update(b).digest('hex');
 const researchNeed=(x,code)=>{if(!x)throw Object.assign(Error(code),{code});};
 const researchRelative=p=>typeof p==='string'&&p.length<=240&&/^[a-zA-Z0-9][a-zA-Z0-9_./-]*$/.test(p)&&!p.split('/').some(x=>!x||x==='.'||x==='..'||/^\./.test(x));
+// A retained result is an explicit direct argument, not an arbitrary file path.
+const retainedRef=v=>v&&typeof v==='object'&&!Array.isArray(v)&&Object.hasOwn(v,'$researchResult');
+function validateRetainedRef(v){
+ const a=v.$researchResult,keys=['issueNumber','requestId','sourceSha','resultSha256'];
+ researchNeed(Object.keys(v).length===1&&a&&typeof a==='object'&&!Array.isArray(a)&&Object.keys(a).length===keys.length&&keys.every(k=>Object.hasOwn(a,k))&&Number.isSafeInteger(a.issueNumber)&&a.issueNumber>0&&/^pc-[a-z0-9-]{5,76}$/.test(a.requestId??'')&&/^[a-f0-9]{40}$/.test(a.sourceSha??'')&&/^[a-f0-9]{64}$/.test(a.resultSha256??''),'RESEARCH_REQUEST_INVALID');
+ return a;
+}
 export function validateIndependentResearchRequest(r){
  const keys=['schema','requestId','sourceRepository','sourceSha','entry','exportName','args','readPaths','packages','timeoutSeconds','checks'];
  researchNeed(r&&typeof r==='object'&&!Array.isArray(r)&&Object.keys(r).length===keys.length&&keys.every(k=>Object.hasOwn(r,k)),'RESEARCH_REQUEST_INVALID');
  researchNeed(r.schema==='ZGMINI_INDEPENDENT_RESEARCH_V1'&&/^pc-[a-z0-9-]{5,76}$/.test(r.requestId??'')&&r.sourceRepository==='ansqhd5774-Choi/zgmini'&&/^[a-f0-9]{40}$/.test(r.sourceSha??''),'RESEARCH_SOURCE_INVALID');
  researchNeed(researchRelative(r.entry)&&r.entry.endsWith('.mjs')&&/^[a-zA-Z_$][a-zA-Z0-9_$]{0,100}$/.test(r.exportName??''),'RESEARCH_ENTRY_INVALID');
  researchNeed(Array.isArray(r.args)&&Buffer.byteLength(JSON.stringify(r.args))<=16384&&Array.isArray(r.readPaths)&&r.readPaths.length<=12&&new Set(r.readPaths).size===r.readPaths.length,'RESEARCH_INPUT_INVALID');
+ const retained=r.args.filter(retainedRef).map(validateRetainedRef);
+ researchNeed(retained.length<=4&&new Set(retained.map(a=>a.issueNumber)).size===retained.length&&retained.every(a=>a.requestId!==r.requestId),'RESEARCH_REQUEST_INVALID');
  for(const p of r.readPaths)researchNeed(researchRelative(p)&&!/(^|\/)(?:.*(?:credential|secret|token)|config|.*\.env|.*\.key)(?:[./]|$)/i.test(p),'RESEARCH_READ_SCOPE_INVALID');
  researchNeed(Array.isArray(r.packages)&&r.packages.length<=8&&new Set(r.packages).size===r.packages.length&&r.packages.every(p=>/^(?:@[a-z0-9-]+\/)?[a-z0-9-]+$/.test(p)),'RESEARCH_PACKAGES_INVALID');
  researchNeed(Number.isSafeInteger(r.timeoutSeconds)&&r.timeoutSeconds>=10&&r.timeoutSeconds<=600,'RESEARCH_TIMEOUT_INVALID');
@@ -113,6 +122,24 @@ export async function stageIndependentResearchSource(r,root,readJson){
  }
  return {sourceSha:r.sourceSha,treeSha:commit.tree.sha,files};
 }
+// Only a successful, immutable, hash-bound artifact from the trusted receipt
+// root is admitted. The child receives read access to that one file, not the root.
+export function resolveRetainedResearchInput(receipts,ref){
+ validateRetainedRef({$researchResult:ref});
+ const root=fs.realpathSync.native(receipts);
+ const checkedFile=(name,max)=>{
+  const file=path.join(root,name),st=fs.lstatSync(file);
+  researchNeed(st.isFile()&&!st.isSymbolicLink()&&st.nlink===1&&st.size<=max&&path.relative(file,fs.realpathSync.native(file))==='','RESEARCH_RESULT_ARCHIVE_MISMATCH');
+  return file;
+ };
+ const state=JSON.parse(fs.readFileSync(checkedFile('research-'+ref.requestId+'.json',131072)));
+ const terminal=state.terminal;
+ researchNeed(state.schema==='ZGMINI_RESEARCH_EXECUTION_V1'&&state.issueNumber===ref.issueNumber&&state.requestId===ref.requestId&&state.sourceSha===ref.sourceSha&&terminal?.status==='PASS'&&terminal.code==='RESEARCH_COMPLETED'&&terminal.researchSummary?.completed===true&&terminal.researchSummary.sourceSha===ref.sourceSha&&terminal.researchSummary.resultSha256===ref.resultSha256,'RESEARCH_RESULT_ARCHIVE_MISMATCH');
+ const file=checkedFile('research-result-'+ref.issueNumber+'.json',32*1024*1024);
+ const bytes=fs.readFileSync(file),artifact=JSON.parse(bytes);
+ researchNeed(researchHash(bytes)===ref.resultSha256&&artifact.schema==='ZGMINI_RESEARCH_PRIVATE_RESULT_V1'&&artifact.status==='COMPLETED'&&artifact.requestId===ref.requestId&&artifact.sourceSha===ref.sourceSha&&artifact.nonce===state.nonce&&Object.hasOwn(artifact,'value'),'RESEARCH_RESULT_ARCHIVE_MISMATCH');
+ return file;
+}
 function researchDirectScope(dataRoot,relative){
  const root=fs.realpathSync.native(dataRoot);let target=root;
  for(const part of relative.split('/')){target=path.join(target,part);const st=fs.lstatSync(target);
@@ -137,8 +164,8 @@ function researchCopyPackage(name,root,resolveFrom,chain=[]){
  return {name,version:pkg.version,files:count};
 }
 export const independentResearchBootstrap=String.raw`
-import fs from 'node:fs';import path from 'node:path';import {registerHooks,syncBuiltinESMExports} from 'node:module';import {pathToFileURL} from 'node:url';
-const [requestFile,outputFile,dataRoot,nonce]=process.argv.slice(2);
+import fs from 'node:fs';import path from 'node:path';import {createHash} from 'node:crypto';import {registerHooks,syncBuiltinESMExports} from 'node:module';import {pathToFileURL} from 'node:url';
+const [requestFile,outputFile,dataRoot,nonce,retainedRoot]=process.argv.slice(2);
 const request=JSON.parse(fs.readFileSync(requestFile,'utf8'));
 const commitResult=bytes=>{const temp=outputFile+'.pending';const fd=fs.openSync(temp,'wx');try{fs.writeFileSync(fd,bytes);}finally{fs.closeSync(fd);}fs.renameSync(temp,outputFile);};
 const deny=()=>{throw Object.assign(Error('RESEARCH_EFFECT_NOT_ALLOWED'),{code:'RESEARCH_EFFECT_NOT_ALLOWED'});};
@@ -170,10 +197,22 @@ if(originalBuiltin)process.getBuiltinModule=name=>{if(!allowed.has(name.replace(
 registerHooks({resolve(specifier,context,next){if(['sqlite','node:sqlite'].includes(specifier))return {url:'data:text/javascript,'+encodeURIComponent('export const DatabaseSync=globalThis.__researchSqlite.DatabaseSync;export const StatementSync=globalThis.__researchSqlite.StatementSync;export const constants=globalThis.__researchSqlite.constants;export const backup=globalThis.__researchSqlite.backup;export default globalThis.__researchSqlite;'),shortCircuit:true};if((specifier.startsWith('node:')||!specifier.startsWith('.')&&!specifier.startsWith('/')&&!specifier.startsWith('file:'))&&!request.packages.some(p=>specifier===p||specifier.startsWith(p+'/'))){if(!allowed.has(specifier.replace(/^node:/,'')))deny();}return next(specifier,context);}});
 // No raw stdout/stderr is sent to GitHub. Only the private result file is used.
 const resolveArg=v=>v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).length===1&&typeof v.$dataPath==='string'?path.join(dataRoot,v.$dataPath):Array.isArray(v)?v.map(resolveArg):v&&typeof v==='object'?Object.fromEntries(Object.entries(v).map(([k,x])=>[k,resolveArg(x)])):v;
+const resolveInput=v=>{
+ if(v&&typeof v==='object'&&!Array.isArray(v)&&Object.hasOwn(v,'$researchResult')){
+  const ref=v.$researchResult;
+  if(!retainedRoot||!Number.isSafeInteger(ref.issueNumber)||ref.issueNumber<1)deny();
+  const bytes=fs.readFileSync(path.join(retainedRoot,'research-result-'+ref.issueNumber+'.json'));
+  if(bytes.length>32*1024*1024||createHash('sha256').update(bytes).digest('hex')!==ref.resultSha256)deny();
+  const a=JSON.parse(bytes);
+  if(a.schema!=='ZGMINI_RESEARCH_PRIVATE_RESULT_V1'||a.status!=='COMPLETED'||a.requestId!==ref.requestId||a.sourceSha!==ref.sourceSha||!Object.hasOwn(a,'value'))deny();
+  return a.value;
+ }
+ return resolveArg(v);
+};
 try{
  const module=await import(pathToFileURL(path.join(path.dirname(requestFile),'source',request.entry)).href);
  if(typeof module[request.exportName]!=='function')throw Object.assign(Error('RESEARCH_EXPORT_NOT_FOUND'),{code:'RESEARCH_EXPORT_NOT_FOUND'});
- const value=await module[request.exportName](...request.args.map(resolveArg));
+ const value=await module[request.exportName](...request.args.map(resolveInput));
  const encoded=JSON.stringify({schema:'ZGMINI_RESEARCH_PRIVATE_RESULT_V1',requestId:request.requestId,sourceSha:request.sourceSha,nonce,status:'COMPLETED',value});
  if(Buffer.byteLength(encoded)>32*1024*1024)throw Object.assign(Error('RESEARCH_RESULT_TOO_LARGE'),{code:'RESEARCH_RESULT_TOO_LARGE'});
  commitResult(encoded);
@@ -216,7 +255,10 @@ export async function pollIndependentResearch(issue,{receipts,readJson,dataRoot=
    if(!prior.terminal&&Number.isSafeInteger(prior.pid)&&prior.pid>0&&isAlive(prior.pid))return {status:'QUEUED',code:'RESEARCH_RESOURCE_WAIT'};
   }
   // Validate input scopes before any code is fetched or launched.
-  const readScopes=r.readPaths.map(p=>researchDirectScope(dataRoot,p));
+  const retained=r.args.filter(retainedRef).map(validateRetainedRef);
+  const retainedFiles=retained.map(ref=>resolveRetainedResearchInput(receipts,ref));
+  const retainedRoot=retained.length?fs.realpathSync.native(receipts):'';
+  const readScopes=[...r.readPaths.map(p=>researchDirectScope(dataRoot,p)),...retainedFiles];
   const workspace=fs.mkdtempSync(path.join(os.tmpdir(),'zgmini-research-'));
   const sourceRoot=path.join(workspace,'source');fs.mkdirSync(sourceRoot);
   const source=await stageIndependentResearchSource(r,sourceRoot,cachedIndependentResearchReader(readJson,{cacheRoot:sourceCacheRoot}));
@@ -225,7 +267,7 @@ export async function pollIndependentResearch(issue,{receipts,readJson,dataRoot=
   fs.writeFileSync(requestFile,JSON.stringify(r),{flag:'wx',mode:0o600});fs.writeFileSync(bootstrap,independentResearchBootstrap,{flag:'wx'});
   const state={schema:'ZGMINI_RESEARCH_EXECUTION_V1',issueNumber:issue.number,bodyDigest:digest,sourceSha:r.sourceSha,requestId:r.requestId,workspace,nonce,startedAt:now(),source,packages};
   writeResearchState(stateFile,state,{exclusive:true});
-  const args=['--permission','--max-old-space-size=768','--allow-fs-read='+workspace,...readScopes.map(p=>'--allow-fs-read='+p),'--allow-fs-write='+output,'--allow-fs-write='+output+'.pending',bootstrap,requestFile,output,fs.realpathSync.native(dataRoot),nonce];
+  const args=['--permission','--max-old-space-size=768','--allow-fs-read='+workspace,...readScopes.map(p=>'--allow-fs-read='+p),'--allow-fs-write='+output,'--allow-fs-write='+output+'.pending',bootstrap,requestFile,output,fs.realpathSync.native(dataRoot),nonce,retainedRoot];
   try{const child=launch(node,args,{cwd:workspace,windowsHide:true,detached:false,stdio:'ignore',timeout:r.timeoutSeconds*1000,env:{SystemRoot:process.env.SystemRoot??'',TEMP:workspace,TMP:workspace}});
    child.on('error',()=>{});child.unref();writeResearchState(stateFile,{...state,pid:child.pid??null});
   }catch{return {status:'UNKNOWN',code:'RESEARCH_LAUNCH_UNVERIFIED'};}
