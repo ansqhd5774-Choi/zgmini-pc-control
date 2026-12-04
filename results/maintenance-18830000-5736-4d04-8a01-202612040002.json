@@ -1,0 +1,17 @@
+{
+  "schema": "ZGMINI_PC_MAINTENANCE_RESULT_V1",
+  "requestId": "18830000-5736-4d04-8a01-202612040002",
+  "targetControllerSha": null,
+  "targetWatchdogSourceSha": "cc34883cc193b1d588c4a0d70f3366c43ad981cd",
+  "watchdogManifestSha256": "d920d0381014a84ae291e20422682e175bd7364649fa75391d9d6e3cb4064bdb",
+  "watchdogStage": "NEW_ORIGIN_VERIFIED",
+  "automaticRetryAllowed": false,
+  "status": "UNKNOWN",
+  "code": "INSTALL_NEW_RUNTIME_HEALTH_UNVERIFIED",
+  "lastPass": "NONE",
+  "firstFail": "INSTALL_NEW_RUNTIME_HEALTH_UNVERIFIED",
+  "actualControllerSha": null,
+  "recoverySha": null,
+  "protectedStateUnchanged": null,
+  "workflowEnabled": null
+}
