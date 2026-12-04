@@ -30,3 +30,11 @@
 - 2026-11-03 KST: 기존 6개 Offline 확인 → watchdog이 종료된 Supervisor lease 보관 → 기존 source `c491d95f…`로 6개 Online 복구.
 - [Issue #38](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/38): 실제 `core-status` PASS, JSON/TXT/댓글 자동 회수. `protectedStateUnchanged=true`, 운영/Provider/D1 쓰기 0.
 - 2026-11-03 03:11 KST: 새 watchdog PID 30248만 종료하는 시험 후 WScript가 PID 19524로 자동 재기동했다. Supervisor PID 38716과 Runner 6개 Online을 유지했고 보호 해시 불변을 재확인했다. 재부팅·로그인 전 서비스 동작을 검증한 것으로 확대하지 않는다.
+
+## 수동 시작 프로그램 및 PID 재사용 복구 (2026-12-05)
+
+- 바탕화면 `ZGmini 러너 실행` → `E:\ZGmini\automation\pc-launcher\start-runners.cmd`를 한 번 실행한다. 정본은 `tools/start-runners.cmd`, `tools/start-runners.ps1`이다. 이미 실행 중인 6개는 중복 시작하지 않는다.
+- 기존 Startup Guardian과 설치 매니페스트에 고정된 Controller 파일을 재사용한다. 관리자 서비스나 예약 작업을 새로 만들지 않는다.
+- Supervisor 소유자의 PID가 없거나, 실제 프로세스 생성 시간이 소유권 생성보다 늦어 PID 재사용이 증명된 경우에만 오래된 heartbeat와 운영 Listener/Worker 부재를 재확인하고 기존 소유권 디렉터리를 `supervisor.dead-*`로 보관한다. 해당 PID의 프로세스를 종료하지 않는다. 살아 있는 원래 소유자 또는 불충분한 증거는 중단한다.
+- 설치 잠금은 수동 시작 프로그램이 제거하지 않는다. 원본 설치 복구 CLI에서 매니페스트·원장·보호 상태·실제 HEALTHY를 확인한다. 설치 이후 정상 Writer 변경이 여러 번 있었다면 `--reconcile <원본 설치 ID> --writer-successors <시간순 requestId 목록>`을 사용한다. 각 연결의 원본 설정, 최종 원장, 성공 영수증, Git 계보와 현재 HEAD를 모두 검증한다. 동일 설치를 재실행하지 않는다.
+- 2026-12-05 07:14 KST 운영 증거: 원본 설치 `18830000-5801-4d04-8a01-202612040007`의 정상 Writer 변경 4개 연결을 검증하여 `PASS / INDEPENDENT_CAS_LATE_HEALTH_VERIFIED / HEALTHY_AFTER_RELEASE`를 확보했다. Watchdog HEALTHY, Supervisor LISTENING, GitHub 운영 Runner 6/6 online 및 busy를 확인했다. 재부팅 후 자동 시작 자체는 이번에 새로 시험하지 않았다.
