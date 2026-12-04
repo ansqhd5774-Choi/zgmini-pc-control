@@ -3707,7 +3707,10 @@ export function validPublicBacklogEnvelope(text,body,policy){
  const fields=['schema','requestId','chatId','operation','sourceRepository','sourceBranch','sourceSha'];
  return typeof text==='string'&&Buffer.byteLength(text,'utf8')<=16384&&
   body!==null&&typeof body==='object'&&!Array.isArray(body)&&
-  text===JSON.stringify(body)&&Object.keys(body).length===fields.length&&
+  text===JSON.stringify(body)&&
+  (Object.keys(body).length===fields.length||
+   (body.operation==='writer-install-preimage-readonly'&&Object.keys(body).length===fields.length+2&&
+    validBacklogOriginalPcJob(body)))&&
   fields.every(k=>Object.hasOwn(body,k))&&body.schema==='ZGMINI_PC_JOB_V1'&&
   /^pc-[a-z0-9][a-z0-9-]{7,75}$/.test(body.requestId??'')&&
   !body.requestId.endsWith('-postcheck')&&
