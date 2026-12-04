@@ -1,0 +1,29 @@
+{
+  "schema": "ZGMINI_WRITER_B_INSERT_PREVIEW_RESULT_V1",
+  "requestId": "19610000-5889-4db6-9c31-202612050005",
+  "chatId": "19610000-2026-4f3b-8e20-202612050001",
+  "issueNumber": 5890,
+  "status": "PASS_READONLY",
+  "code": "WRITER_B_INSERT_PREVIEW_VERIFIED",
+  "pcSourceWrites": 0,
+  "taskWrites": 0,
+  "dbWrites": 0,
+  "d1Writes": 0,
+  "providerCalls": 0,
+  "beforeSha256": "42502b91ca4876f4729f998ebe5a61605e829e2f90780084dc44cc9da99d784b",
+  "afterSha256": "96f5a2107397b64cf9013453e577289287da78fb064242d44d20b3cd4f92f007",
+  "taskXmlSha256": "dd81987c7efa4b1e343af30329a580613bb920dec89c1aa7a436ef935f0bb028",
+  "baseHead": "ff606ad286255b48dca812c22808d7db52f15614",
+  "filePath": "scripts/pc-writer/provider-endpoint-fingerprint.mjs",
+  "insertions": 2,
+  "coreDrain": {
+    "status": "SNAPSHOT",
+    "enabled": true,
+    "state": 4,
+    "instances": 0,
+    "relatedProcesses": 1,
+    "unknownProcessLines": 0,
+    "cycleLockPresent": true,
+    "drainReadyIfDisabled": false
+  }
+}
