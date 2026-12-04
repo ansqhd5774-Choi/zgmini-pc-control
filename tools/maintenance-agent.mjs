@@ -19,7 +19,7 @@ import {parseExecutionSourceReference,validateMaintenanceRequest,validateUpdateR
   validateS6OnceIssueEnvelope,validateS6OnceBManifest,
   WATCHDOG_REFRESH_ISSUE_TITLE,validateWatchdogRefreshRequest,
   INDEPENDENT_WRITER_OPERATION,INDEPENDENT_WRITER_ISSUE_TITLE,validateIndependentWriterIssueEnvelope,
-  independentWriterExecutionFiles,writerImportDiagnosticProjection} from "./maintenance-contract.mjs";
+  independentWriterExecutionFiles,writerImportDiagnosticProjection,writerCoreResumeObservationProjection} from "./maintenance-contract.mjs";
 import {acquireMaintenanceLock} from "./maintenance-lock.mjs";
 
 const CONTROL_REPOSITORY="ansqhd5774-Choi/zgmini-pc-control";
@@ -801,6 +801,7 @@ export function normalizedResult(request,result,code){
       writerCandidateSourceSha:writerSuccess?(from.candidateSourceSha??from.writerCandidateSourceSha):null,
       writerFileCount:writerSuccess?(from.fileCount??from.writerFileCount):null,
       ...(!writerSuccess?writerImportDiagnosticProjection(from):{}),
+      ...(!writerSuccess?writerCoreResumeObservationProjection(from):{}),
       automaticRetryAllowed:false}:{}),
     status,code:safeCode(writer&&writerStatus==='WRITER_B_INSTALLED_VERIFIED'&&!writerSuccess?
       'WRITER_B_RESULT_UNVERIFIED':code??from.code??"UNKNOWN_OUTCOME"),
@@ -883,6 +884,7 @@ function resultComment(result,uploadStatus=null,revision=0){
       'WRITER_CANDIDATE_SHA: '+(result.writerCandidateSourceSha??'UNVERIFIED'),
       'WRITER_FILE_COUNT: '+(result.writerFileCount??'UNVERIFIED'),
       ...(result.importDiagnostics?['WRITER_IMPORT_DIAGNOSTICS: '+JSON.stringify(writerImportDiagnosticProjection(result).importDiagnostics)]:[]),
+       ...(writerCoreResumeObservationProjection(result).idleObservation?['WRITER_CORE_RESUME_OBSERVATION: '+JSON.stringify(writerCoreResumeObservationProjection(result).idleObservation)]:[]),
       'AUTOMATIC_RETRY_ALLOWED: false'
     ]:result.targetWatchdogSourceSha?[
       `TARGET_WATCHDOG_SOURCE_SHA: ${result.targetWatchdogSourceSha}`,
