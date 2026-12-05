@@ -34,3 +34,15 @@ export function compareAndSwapWriterConfigSource(file,expected,from,to,id){
  atomicBytes(file,bytes,id);
  return {changed:true};
 }
+
+// Versioned transition candidate: the existing protected install ledger must
+// identify the current activation, including rollback, by a unique receipt.
+// Caller holds the existing Writer mutex across verification, config CAS and
+// durable outcome reconciliation. A byte-only CAS cannot detect ABA.
+export function compareAndSwapVersionedWriterConfigSource({file,expected,from,to,id,expectedActivation,readVerifiedActivation}){
+ const valid=v=>v&&/^[a-f0-9]{40}$/.test(v.source??'')&&/^[a-f0-9]{64}$/.test(v.receiptSha256??'');
+ need(valid(expectedActivation)&&expectedActivation.source===from&&typeof readVerifiedActivation==='function','WRITER_RELEASE_ACTIVATION_UNVERIFIED');
+ const current=readVerifiedActivation();
+ need(valid(current)&&current.source===from&&current.receiptSha256===expectedActivation.receiptSha256,'WRITER_RELEASE_ACTIVATION_DRIFT_STOP');
+ return compareAndSwapWriterConfigSource(file,expected,from,to,id);
+}
