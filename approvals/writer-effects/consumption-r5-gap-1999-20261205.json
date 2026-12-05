@@ -1,0 +1,50 @@
+{
+  "schema": "ZGMINI_WRITER_B_PREPARATION_EFFECT_V1",
+  "status": "PREPARATION_ONLY",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "sourceBranch": "main",
+  "candidateSourceSha": "ae61f3d7bdb61a0ff10d92bb9e640abb1ccc8a3a",
+  "preimageIssueNumber": 5990,
+  "preimageRequestId": "pc-1999-consumption-gap-preimage-20261205-01",
+  "preimageManifestPath": "approvals/writer-preimage/consumption-r5-gap-1999-20261205.json",
+  "preimageManifestSha256": "1b96613fe3e274ea5deb46e12a27130f5d38d6515588668d16acfb01d9f063e1",
+  "preimageExecutionSha": "f26d3c07ee4db79270659e4b048592904bbf6537",
+  "files": [
+    {
+      "path": "scripts/pc-writer/consumption-r5.mjs",
+      "change": "M",
+      "afterSha256": "919cf89b496a37aca3e89fe76119d0df940910523fff8223cb55afe33213b46c"
+    },
+    {
+      "path": "scripts/pc-writer/local-data-alert.mjs",
+      "change": "M",
+      "afterSha256": "338aed5f475b9f1d1806cb2aa0ef0dace454e9069b4c3d0c890dec85ced20e4d"
+    },
+    {
+      "path": "worker/market-operational-refresh.mjs",
+      "change": "M",
+      "afterSha256": "f6d5da7d9db530e58fbb8893d46132f0f12813aff9eb4d734bd7c24fa3439ca4"
+    },
+    {
+      "path": "worker/consumption-r5-reader.mjs",
+      "change": "M",
+      "afterSha256": "86a30c9734b1d5d54700c94bd7e63be47d74b61899308ab418dd784414e36fd4"
+    },
+    {
+      "path": "worker/market-score-r1.mjs",
+      "change": "M",
+      "afterSha256": "acbb696a68e6535454e79aa2460f00990369c7b6bfccbca05773c1d0c641fbdb"
+    },
+    {
+      "path": "worker/market-publication-validation.mjs",
+      "change": "M",
+      "afterSha256": "9dc91c3f8c5cc6da25992dc73cf1be598dbd87f93bc8f9ba89806378b7bf2995"
+    },
+    {
+      "path": "lib/economic-consumption-stored-display-r4.mjs",
+      "change": "M",
+      "afterSha256": "3358f6e7510cf7156c7f19648ad98187bddf168ef15c2625311c0fa1a020306f"
+    }
+  ],
+  "protectedPaths": []
+}

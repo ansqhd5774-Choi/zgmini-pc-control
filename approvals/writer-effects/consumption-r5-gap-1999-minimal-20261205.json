@@ -1,0 +1,92 @@
+{
+  "schema": "ZGMINI_WRITER_B_PREPARATION_EFFECT_V1",
+  "status": "PREPARATION_ONLY",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "sourceBranch": "main",
+  "candidateSourceSha": "ae61f3d7bdb61a0ff10d92bb9e640abb1ccc8a3a",
+  "preimageIssueNumber": 6003,
+  "preimageRequestId": "pc-1999-consumption-gap-minimal-preimage-20261205-02",
+  "preimageManifestPath": "approvals/writer-preimage/consumption-r5-gap-1999-minimal-20261205.json",
+  "preimageManifestSha256": "48f249e52773b14259568168c919c5649f0107a83ca22f9f62d0392e4b52f56a",
+  "preimageExecutionSha": "f26d3c07ee4db79270659e4b048592904bbf6537",
+  "files": [
+    {
+      "path": "scripts/pc-writer/consumption-r5.mjs",
+      "change": "M",
+      "afterSha256": "919cf89b496a37aca3e89fe76119d0df940910523fff8223cb55afe33213b46c"
+    },
+    {
+      "path": "scripts/pc-writer/local-data-alert.mjs",
+      "change": "M",
+      "afterSha256": null,
+      "candidateSha256": "338aed5f475b9f1d1806cb2aa0ef0dace454e9069b4c3d0c890dec85ced20e4d",
+      "insertions": [
+        {
+          "anchor": "export function alertCollectionReport(base,report,notify){",
+          "position": "after",
+          "text": " if(report.job==='consumption'&&report.status==='PARTIAL'&&report.sourceStatus==='PARTIAL'&&report.reason==='R5_INPUT_INCOMPLETE'&&report.phase==='CALCULATE'){\n  const now=Number.isFinite(Date.parse(report.at))?Date.parse(report.at):Date.now();\n  if(MARKET_COLLECTION_JOBS.includes(report.job))updateRecoveryState(base,{key:report.job,failed:false,now});\n  return;\n }\n"
+        }
+      ]
+    },
+    {
+      "path": "worker/market-operational-refresh.mjs",
+      "change": "M",
+      "afterSha256": null,
+      "candidateSha256": "f6d5da7d9db530e58fbb8893d46132f0f12813aff9eb4d734bd7c24fa3439ca4",
+      "insertions": [
+        {
+          "anchor": "  if(disposition!=='COMPLETE'){",
+          "position": "before",
+          "text": "  if(selected==='consumption'&&disposition==='PARTIAL'&&collectedStatus==='PARTIAL'&&collected?.reason==='R5_INPUT_INCOMPLETE'){\n   await store.finish(selected,jobLease,now,disposition);\n   return {status:disposition,job:selected,sourceStatus:collectedStatus,reason:'R5_INPUT_INCOMPLETE',phase:'CALCULATE'};\n  }\n"
+        }
+      ]
+    },
+    {
+      "path": "worker/consumption-r5-reader.mjs",
+      "change": "M",
+      "afterSha256": "86a30c9734b1d5d54700c94bd7e63be47d74b61899308ab418dd784414e36fd4"
+    },
+    {
+      "path": "worker/market-score-r1.mjs",
+      "change": "M",
+      "afterSha256": null,
+      "candidateSha256": "acbb696a68e6535454e79aa2460f00990369c7b6bfccbca05773c1d0c641fbdb",
+      "insertions": [
+        {
+          "anchor": "import {loadStoredConsumptionR5} from \"./consumption-r5-reader.mjs\";",
+          "position": "after",
+          "text": "import {verifiedConsumptionGapDisplay} from '../lib/economic-consumption-stored-display-r4.mjs';\n"
+        },
+        {
+          "anchor": "      const publicResult={",
+          "position": "before",
+          "text": "      // #1999: optional display only; never modify composite scores or other domains.\n      const consumptionGapTarget=publicCompositeDomains.find(d=>d.id==='consumption');\n      if(consumptionGapTarget){\n       const gapDisplay=verifiedConsumptionGapDisplay({...consumptionGapTarget,consumptionDisplay:consumptionDomain?.consumptionDisplay},asOf);\n       if(gapDisplay)Object.assign(consumptionGapTarget,{consumptionDisplay:gapDisplay});\n      }\n"
+        }
+      ]
+    },
+    {
+      "path": "worker/market-publication-validation.mjs",
+      "change": "M",
+      "afterSha256": null,
+      "candidateSha256": "9dc91c3f8c5cc6da25992dc73cf1be598dbd87f93bc8f9ba89806378b7bf2995",
+      "insertions": [
+        {
+          "anchor": "import {verifiedEconomicInflationScore,verifiedEconomicInflationChart} from '../lib/economic-inflation-stored-display-r4.mjs';",
+          "position": "after",
+          "text": "import {verifiedConsumptionGapDisplay} from '../lib/economic-consumption-stored-display-r4.mjs';\n"
+        },
+        {
+          "anchor": "  if(spec.id==='consumption'){",
+          "position": "after",
+          "text": "   if(Object.hasOwn(d,'consumptionDisplay')&&!verifiedConsumptionGapDisplay(d,body.asOfDate))return false;\n"
+        }
+      ]
+    },
+    {
+      "path": "lib/economic-consumption-stored-display-r4.mjs",
+      "change": "A",
+      "afterSha256": "3358f6e7510cf7156c7f19648ad98187bddf168ef15c2625311c0fa1a020306f"
+    }
+  ],
+  "protectedPaths": []
+}

@@ -1,0 +1,25 @@
+{
+  "schema": "ZGMINI_WRITER_B_PREPARATION_EFFECT_V1",
+  "status": "PREPARATION_ONLY",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "sourceBranch": "main",
+  "candidateSourceSha": "8e21a8e4e9958edc9004760245128eb01bd58151",
+  "preimageIssueNumber": 5947,
+  "preimageRequestId": "pc-1980-web-communication-preimage-20261205-02",
+  "preimageManifestPath": "approvals/writer-preimage/web-communication-health-1980.json",
+  "preimageManifestSha256": "9d0d6da17de01898554a00e7dd2993edb897cbbe6a82927b5646d5fc7d0f287c",
+  "preimageExecutionSha": "f26d3c07ee4db79270659e4b048592904bbf6537",
+  "files": [
+    {
+      "path": "scripts/pc-writer/api-connection-health.mjs",
+      "change": "M",
+      "afterSha256": "05ac4a2fc1530cf50ff9f2bb9de867f0357aea749c02ac31c8d0528d085ef85b"
+    },
+    {
+      "path": "worker/api-connection-health.mjs",
+      "change": "M",
+      "afterSha256": "2f7c0c1a69d2618bc0aca099751c77bb032c783278a294abb19b11b9fbbaa151"
+    }
+  ],
+  "protectedPaths": []
+}

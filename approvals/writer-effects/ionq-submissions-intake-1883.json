@@ -1,0 +1,43 @@
+{
+  "schema": "ZGMINI_WRITER_B_PREPARATION_EFFECT_V1",
+  "status": "PREPARATION_ONLY",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "sourceBranch": "main",
+  "candidateSourceSha": "a6eba680de66a50eb39a37db2e8eb1b73495c926",
+  "preimageIssueNumber": 5963,
+  "preimageRequestId": "pc-1883-ionq-submissions-preimage-20261205-02",
+  "preimageManifestPath": "approvals/writer-preimage/ionq-submissions-intake-1883.json",
+  "preimageManifestSha256": "1e8985fe757cbe70c21a41822a8f447bfd20a15f0d7752ea66876b04189b1fee",
+  "preimageExecutionSha": "f26d3c07ee4db79270659e4b048592904bbf6537",
+  "files": [
+    {
+      "path": "scripts/pc-writer/collect-local.mjs",
+      "change": "M",
+      "afterSha256": null,
+      "candidateSha256": "674fc5e3f836b2fc10c35e264d8bb979e4bcbddacf725c016de65a78f26f0b0e",
+      "insertions": [
+        {
+          "anchor": "  let employmentR6Collection={status:'DISABLED',providerRequests:0};",
+          "position": "after",
+          "text": "  let ionqSubmissions={status:'SKIPPED_NON_CORE',providerRequests:0};\n"
+        },
+        {
+          "anchor": "  // Reports contain statuses only; provider URLs, credentials, and exception messages are excluded.",
+          "position": "before",
+          "text": "  // IONQ initial intake runs only after the normal Core job; no failure changes its result.\n  if(lane==='core'){\n   try{\n    const {collectIonqSubmissionsOnce}=await import('./ionq-submissions-intake.mjs');\n    ionqSubmissions=await collectIonqSubmissionsOnce({base,fetchImpl:globalThis.fetch,secSharedGuard:secGuardOptions.secSharedGuard});\n   }catch{ionqSubmissions={status:'FAILED_PRESERVE_EXISTING',providerRequests:0};}\n  }\n"
+        },
+        {
+          "anchor": "  report.employmentR6Collection=employmentR6Collection;",
+          "position": "after",
+          "text": "  report.ionqSubmissions=ionqSubmissions;\n"
+        }
+      ]
+    },
+    {
+      "path": "scripts/pc-writer/ionq-submissions-intake.mjs",
+      "change": "A",
+      "afterSha256": "94a395b5dd1de22c3cb630d01755ac03a16869157966c0a93ce0e45828c35a94"
+    }
+  ],
+  "protectedPaths": []
+}

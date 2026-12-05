@@ -1,0 +1,41 @@
+{
+  "schema": "ZGMINI_PC_MAINTENANCE_RESULT_V1",
+  "requestId": "59000000-6011-4db6-9c31-202612050004",
+  "targetControllerSha": null,
+  "writerEffectSha256": "eecc19ddb18746c42662cdefe4f41ef001f3d11fd7dba71e98f814c7b3d38bb7",
+  "writerStatus": "WRITER_B_PREFLIGHT_STOP",
+  "writerManifestSha256": "b26f5dd820db203df780e2bfa5790d05d1a5bebd6dbbe5117e766e7469b7afc5",
+  "writerSourceSha": null,
+  "writerCandidateSourceSha": null,
+  "writerFileCount": null,
+  "idleObservation": {
+    "windowMs": 360000,
+    "samples": 179,
+    "readySamples": 0,
+    "activeSamples": 179,
+    "otherSamples": 0,
+    "maxReadyStreak": 0,
+    "lastBlocker": {
+      "enabled": true,
+      "state": 4,
+      "instances": 0,
+      "relatedProcesses": 1,
+      "unknownProcessLines": 0,
+      "cycleLockPresent": true
+    }
+  },
+  "writerTiming": {
+    "coordinatorMs": 360520,
+    "naturalIdleWaitMs": 360029,
+    "confirmedLockIntervalMs": 0
+  },
+  "automaticRetryAllowed": false,
+  "status": "BLOCKED",
+  "code": "WRITER_B_CORE_ACTIVE_WINDOW_DEFERRED",
+  "lastPass": "REQUEST_MANIFEST_AND_UNIQUE_CLAIM_VALIDATED",
+  "firstFail": "WRITER_B_CORE_ACTIVE_WINDOW_DEFERRED",
+  "actualControllerSha": null,
+  "recoverySha": null,
+  "protectedStateUnchanged": null,
+  "workflowEnabled": null
+}

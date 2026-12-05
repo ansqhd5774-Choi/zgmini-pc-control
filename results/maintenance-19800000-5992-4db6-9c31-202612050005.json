@@ -1,0 +1,29 @@
+{
+  "schema": "ZGMINI_PC_MAINTENANCE_RESULT_V1",
+  "requestId": "19800000-5992-4db6-9c31-202612050005",
+  "targetControllerSha": null,
+  "writerEffectSha256": "e1d23e317e1438421c919d8b5719de52e6fdde5ccd0814fdb4dfd4d343c47479",
+  "writerStatus": null,
+  "writerManifestSha256": null,
+  "writerSourceSha": null,
+  "writerCandidateSourceSha": null,
+  "writerFileCount": null,
+  "importDiagnostics": {
+    "code": "WRITER_B_IMPORT_MISSING_DEPENDENCY_STOP",
+    "diagnostic": {
+      "sourceKind": "APPROVED_AFTER",
+      "sourcePath": "lib/market-score/sec-earnings-e1-r4-provider.mjs",
+      "dependencyPath": "lib/market-score/sec-request-identity.mjs",
+      "reason": "NOT_FOUND"
+    }
+  },
+  "automaticRetryAllowed": false,
+  "status": "BLOCKED",
+  "code": "WRITER_B_IMPORT_MISSING_DEPENDENCY_STOP",
+  "lastPass": "REQUEST_MANIFEST_AND_UNIQUE_CLAIM_VALIDATED",
+  "firstFail": "WRITER_B_IMPORT_MISSING_DEPENDENCY_STOP",
+  "actualControllerSha": null,
+  "recoverySha": null,
+  "protectedStateUnchanged": null,
+  "workflowEnabled": null
+}

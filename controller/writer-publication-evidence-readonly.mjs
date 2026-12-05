@@ -301,9 +301,119 @@ async function fetchW01Public(fetcher=fetch){
  finally{await reader.cancel().catch(()=>{});}
  return n<=W01_MAX?JSON.parse(Buffer.concat(chunks).toString('utf8')):null;
 }
-export async function inspectW01PublicReadback(dataRoot,{
- localRead=readW01Local,queryFixed=null,fetchFixed=fetchW01Public,fileSystem=fs
-}={}){
+// The local identity is never emitted. Read-only files and SQLite are not a
+// single atomic snapshot; compare both ends, without holding a Writer lock.
+function w01Identity(local){
+ const row=r=>w01Epoch(r?.stored_at)&&typeof r.body==='string'&&Buffer.byteLength(r.body)<=W01_MAX?
+  JSON.stringify([r.stored_at,hash(r.body)]):null;
+ const w=local?.writer,l=local?.ledger;
+ return {current:row(local?.current),day:row(local?.day),
+  result:SHA64.test(local?.resultHash??'')?local.resultHash:null,
+  writer:SHA40.test(w?.source??'')&&safeTime(w?.at)?
+   JSON.stringify([safeTime(w.at),w.source,w.mode??null,w.market?.status??null,w01Epoch(w.market?.storedAt)]):null,
+  ledger:w01Epoch(l?.storedAt)&&SHA64.test(l?.bodyHash??'')&&safeStatus(l?.status)?
+   JSON.stringify([l.storedAt,l.bodyHash,l.status]):null,
+  config:SHA40.test(local?.configuredSource??'')?local.configuredSource:null};
+}
+function w01Generation(before,after){
+ const keys=['current','day','result','writer','ledger'];
+ const changed=[...keys,'config'].some(k=>before[k]!==null&&after[k]!==null&&before[k]!==after[k]);
+ return {changed,coherent:!changed&&keys.every(k=>before[k]!==null&&after[k]!==null)};
+}
+// Mirror only the approved public W01 backcast fields, not the operating
+// calculator. Optional legacy data remains valid; actual zero beats backcast.
+const W01_PARTIAL_POLICY='W01_BACKCAST_PARTIAL_R1';
+const W01_PARTIAL_WEIGHTS=Object.freeze({'22':4,'23':4,'28':1});
+function w01Backcast(body){
+ const domain=Array.isArray(body?.domains)?body.domains.find(x=>x?.id==='inflation'):null;
+ if(!domain)return {kind:'UNAVAILABLE'};
+ const b=domain.inflationBackcast;
+ if(b===undefined)return {kind:'ABSENT'};
+ const invalid={kind:'INVALID'};
+ if(!b||domain.methodologyVersion!=='CM_INFLATION_30_V2'||
+  b.historyMode!=='CURRENT_VINTAGE_OBSERVATION_PERIOD_NOT_PIT'||b.lookAheadSafe!==false||
+  b.methodologyVersion!==domain.methodologyVersion||b.asOfDate!==domain.asOfDate||
+  !strictDay(b.asOfDate)||safeTime(b.calculatedAt)!==b.calculatedAt||
+  typeof b.calculatedAt!=='string'||b.calculatedAt.slice(0,10)!==b.asOfDate||
+  !Array.isArray(b.points)||b.points.length>366)return invalid;
+ const partial=b.policy===W01_PARTIAL_POLICY;
+ if(b.policy!==undefined&&!partial)return invalid;
+ const start=new Date(b.asOfDate+'T00:00:00Z');start.setUTCFullYear(start.getUTCFullYear()-1);
+ const first=start.toISOString().slice(0,10),points=[];let prev='';
+ for(const p of b.points){
+  if(!strictDay(p?.label)||p.label<first||p.label>=b.asOfDate||p.label<=prev||
+   !(p.value===null||w01Score(p.value)))return invalid;
+  const point={label:p.label,value:p.value};
+  if(partial){
+   const ids=p.missingFactors;
+   if(!Array.isArray(ids)||ids.length>3||new Set(ids).size!==ids.length||
+    ids.some(id=>typeof id!=='string'||!Object.hasOwn(W01_PARTIAL_WEIGHTS,id)))return invalid;
+   const coverage=100-ids.reduce((n,id)=>n+W01_PARTIAL_WEIGHTS[id],0);
+   if(p.value===null?(p.coverage!==null||ids.length!==0):(coverage<90||p.coverage!==coverage))return invalid;
+   Object.assign(point,{coverage:p.coverage,missingFactors:[...ids].sort()});
+  }
+  points.push(point);prev=p.label;
+ }
+ return {kind:'VALID',projection:{historyMode:b.historyMode,lookAheadSafe:false,
+  methodologyVersion:b.methodologyVersion,asOfDate:b.asOfDate,calculatedAt:b.calculatedAt,
+  ...(partial?{policy:W01_PARTIAL_POLICY}:{}),points},first};
+}
+function w01HistoryEvidence(publicBody,local,remote,point){
+ const parts=[publicBody,w01Decoded(local?.current),w01Decoded(local?.day),
+  w01Decoded(remote?.current),w01Decoded(remote?.day)].map(w01Backcast);
+ const p=parts[0],valid=p.kind==='VALID'&&Boolean(point);
+ const match=parts.every(x=>x.kind===p.kind&&(p.kind!=='VALID'||w01Same(x.projection,p.projection)));
+ const absent=Boolean(point)&&p.kind==='ABSENT'&&match;
+ let pointCount=null,finiteCount=null,displaySlots=null,displayFinite=null,displayComparisons=null;
+ if(valid){
+  pointCount=p.projection.points.length;
+  finiteCount=p.projection.points.filter(x=>w01Score(x.value)).length;
+  const values=new Map(point.trend.filter(x=>x.label>=p.first&&x.label<=point.asOfDate&&w01Score(x.value)).map(x=>[x.label,x.value]));
+  for(const x of p.projection.points)if(!values.has(x.label)&&w01Score(x.value))values.set(x.label,x.value);
+  displaySlots=Math.round((Date.parse(point.asOfDate+'T00:00:00Z')-Date.parse(p.first+'T00:00:00Z'))/86400000)+1;
+  displayFinite=values.size;
+  if(p.projection.policy===W01_PARTIAL_POLICY){
+   const end=Date.parse(point.asOfDate+'T00:00:00Z');
+   const periods={week:[7,7],month:[30,14],threeMonth:[90,21],sixMonth:[180,30],year:[365,45]};
+   const series=[...values].sort(([a],[b])=>a.localeCompare(b));
+   displayComparisons=Object.fromEntries(Object.entries(periods).map(([key,[days,tolerance]])=>{
+    const target=end-days*86400000;
+    const earlier=series.filter(([d])=>Date.parse(d+'T00:00:00Z')<=target).at(-1);
+    return [key,earlier&&(target-Date.parse(earlier[0]+'T00:00:00Z'))/86400000<=tolerance?
+     Math.round((point.score-earlier[1])*10)/10:null];
+   }));
+  }
+ }
+ return {status:absent?'NOT_APPLICABLE':valid&&match?'PASS':'STATE_UNKNOWN',
+  present:point?p.kind!=='ABSENT':null,policyValid:point?p.kind==='VALID'?true:p.kind==='ABSENT'?null:false:null,
+  coverageValid:valid&&p.projection.policy===W01_PARTIAL_POLICY?true:null,
+  projectionMatches:absent||valid&&match,pointCount,finiteCount,displaySlots,displayFinite,
+  displayComplete:displaySlots===null?null:displayFinite===displaySlots,displayComparisons};
+}
+function w01Reason(base,local,remote,point,lc,ld,dc,dd){
+ if(base.status==='PASS')return base.verification.writer?.configuredSourceReadable&&
+  !base.verification.writer.configuredSourceMatches?'MATCHED_PREVIOUS_SOURCE':'MATCHED';
+ if(base.history?.status==='STATE_UNKNOWN'&&Object.values(base.stages).every(Boolean))return 'HISTORY_NOT_FULLY_MATCHED';
+ if(lc&&dc&&lc.storedAt===dc.storedAt&&!w01Same(lc.point,dc.point)||
+    ld&&dd&&ld.storedAt===dd.storedAt&&!w01Same(ld.point,dd.point))return 'DATA_MISMATCH';
+ const ledger=local?.ledger,w=local?.writer;
+ const linkedLedger=Boolean(lc&&ledger?.storedAt===lc.storedAt&&ledger.bodyHash===lc.bodyHash);
+ const currentStoresMatch=Boolean(lc&&ld&&dc&&dd&&lc.storedAt===dc.storedAt&&ld.storedAt===dd.storedAt&&
+  w01Same(lc.point,dc.point)&&w01Same(ld.point,dd.point));
+ if(point&&base.localV2StoredVerified&&linkedLedger&&ledger.status==='VERIFIED'&&currentStoresMatch&&
+  !w01Same(lc.point,point))return 'API_CONTENT_MISMATCH';
+ if(linkedLedger&&ledger.status==='SUBMITTING'){
+  const exactFailure=w?.market?.storedAt===lc.storedAt&&Array.isArray(w.failures)&&w.failures.find(x=>x?.id==='market-publication');
+  if(exactFailure&&exactFailure.reason==='MARKET_PUBLISH_OUTCOME_UNKNOWN')return 'PUBLISH_OUTCOME_UNKNOWN';
+  if(exactFailure&&exactFailure.reason==='MARKET_READBACK_MISMATCH')return 'PUBLISH_FAILED';
+  return 'PUBLISH_PENDING_OBSERVED';
+ }
+ if(lc&&dc&&lc.storedAt!==dc.storedAt)return 'GENERATION_MISMATCH';
+ return 'EVIDENCE_UNAVAILABLE';
+}
+async function inspectW01Once(dataRoot,{
+ local,queryFixed,fetchFixed,fileSystem
+}){
  const base={status:'STATE_UNKNOWN',code:'W01_PUBLIC_V2_NOT_OBSERVED',
   evidenceScope:'PUBLIC_V2_CURRENT_AND_DATED_SNAPSHOT_ONLY',
   publicPoint:null,localV2StoredVerified:null,localV2CalculationLinked:null,
@@ -320,14 +430,13 @@ export async function inspectW01PublicReadback(dataRoot,{
  }
  // Local evidence is independent of public availability. Return only fixed
  // verification booleans, never an unpublished date, score, or factor reason.
- let local=null,remote=null;
- try{local=await localRead(dataRoot,point?.snapshotDate??null,{fileSystem});}catch{}
+ let remote=null;
  const lc=w01Row(local?.current),ld=w01Row(local?.day);
  const stored=Boolean(lc&&ld&&lc.storedAt===ld.storedAt&&lc.bodyHash===ld.bodyHash&&
   lc.bodyHash===local?.resultHash&&lc.point.snapshotDate===new Date(lc.storedAt).toISOString().slice(0,10));
  const w=local?.writer,evidence=projectInflation30(w);
  const sameRunTime=Boolean(lc&&Number.isFinite(Date.parse(w?.at))&&Date.parse(w.at)<=lc.storedAt&&
-  new Date(w.at).toISOString().slice(0,10)===lc.point.snapshotDate&&w?.market?.storedAt===lc.storedAt);
+  w?.market?.storedAt===lc.storedAt);
  const calcObserved=evidence.status==='READY'&&evidence.methodologyVersion==='CM_INFLATION_30_V2'&&strictDay(evidence.asOfDate);
  const linked=Boolean(stored&&w?.mode==='PUBLISH'&&SHA40.test(w?.source??'')&&
   sameRunTime&&calcObserved&&evidence.asOfDate===lc.point.asOfDate);
@@ -362,7 +471,7 @@ export async function inspectW01PublicReadback(dataRoot,{
  // Query the existing fixed D1 rows even if the API is unavailable. The local
  // storage day is used only internally, and no D1/local values are returned.
  const localAt=w01Epoch(local?.current?.stored_at);
- const day=point?.snapshotDate??(localAt?new Date(localAt).toISOString().slice(0,10):null);
+ const day=localAt?new Date(localAt).toISOString().slice(0,10):point?.snapshotDate??null;
  if(strictDay(day)){
   try{
    const query=queryFixed??(await import('./cnn-public-d1-api-readback-readonly.mjs')).readPublicMarketRows;
@@ -374,9 +483,12 @@ export async function inspectW01PublicReadback(dataRoot,{
   currentRowPresent:remote.current!=null,dayRowPresent:remote.day!=null,
   current:w01ShapeChecks(w01Decoded(remote.current)),day:w01ShapeChecks(w01Decoded(remote.day)),
   localCurrentMatches:Boolean(lc&&dc&&w01Same(lc.point,dc.point)&&lc.storedAt===dc.storedAt),
-  localDayMatches:Boolean(ld&&dd&&w01Same(ld.point,dd.point)&&ld.storedAt===dd.storedAt)
+  localDayMatches:Boolean(ld&&dd&&w01Same(ld.point,dd.point)&&ld.storedAt===dd.storedAt),
+  currentRawBodyMatches:lc&&dc?lc.bodyHash===dc.bodyHash:null,
+  dayRawBodyMatches:ld&&dd?ld.bodyHash===dd.bodyHash:null
  };
- if(!point)return base;
+ base.history=w01HistoryEvidence(publicBody,local,remote,point);
+ if(!point)return {...base,reasonCode:'EVIDENCE_UNAVAILABLE'};
  // All returned point values originate solely from the already public GET.
  const {trend,factorScores,...safe}=point;
  base.publicPoint={...safe,trendPoints:trend.length,trendLast:trend.at(-1)};
@@ -391,6 +503,38 @@ export async function inspectW01PublicReadback(dataRoot,{
  base.stages={localCurrent:currentMatched,localDay:dayMatched,writerLinked,
   d1Current,d1Day,publicationLedgerMatched};
  const all=Object.values(base.stages).every(Boolean);
- return {...base,status:all?'PASS':'STATE_UNKNOWN',
-  code:all?'W01_PUBLIC_V2_MATCHED':'W01_PUBLIC_V2_NOT_FULLY_MATCHED'};
+ const complete=all&&base.history.status!=='STATE_UNKNOWN';
+ const result={...base,status:complete?'PASS':'STATE_UNKNOWN',
+  code:complete?'W01_PUBLIC_V2_MATCHED':'W01_PUBLIC_V2_NOT_FULLY_MATCHED',
+  currentStatus:all?'PASS':'STATE_UNKNOWN'};
+ return {...result,reasonCode:w01Reason(result,local,remote,point,lc,ld,dc,dd)};
+}
+
+// One bounded repeat only on observed identity change; never poll or block the
+// publisher. Keep the initial attempt's fixed public-safe verdict for audit.
+export async function inspectW01PublicReadback(dataRoot,{
+ localRead=readW01Local,queryFixed=null,fetchFixed=fetchW01Public,fileSystem=fs
+}={}){
+ if(typeof dataRoot!=='string'||!path.isAbsolute(dataRoot))
+  return inspectW01Once(dataRoot,{local:null,queryFixed,fetchFixed,fileSystem});
+ const readLocal=async()=>{try{return await localRead(dataRoot,null,{fileSystem});}catch{return null;}};
+ let first=null;
+ for(let attempt=1;attempt<=2;attempt++){
+  const local=await readLocal(),before=w01Identity(local);
+  const result=await inspectW01Once(dataRoot,{local,queryFixed,fetchFixed,fileSystem});
+  const after=w01Identity(await readLocal()),generation=w01Generation(before,after);
+  if(generation.changed&&attempt===1){
+   first={status:result.status,code:result.code,reasonCode:result.reasonCode??'EVIDENCE_UNAVAILABLE',
+    currentStatus:result.currentStatus??'STATE_UNKNOWN',historyStatus:result.history?.status??'STATE_UNKNOWN',stages:result.stages};
+   continue;
+  }
+  const reasonCode=generation.changed?'OBSERVATION_GENERATION_CHANGED':
+   !generation.coherent?'EVIDENCE_UNAVAILABLE':result.reasonCode??'EVIDENCE_UNAVAILABLE';
+  const accepted=generation.coherent&&result.status==='PASS';
+  return {...result,status:accepted?'PASS':'STATE_UNKNOWN',
+   code:accepted?'W01_PUBLIC_V2_MATCHED':result.code==='W01_PUBLIC_V2_NOT_OBSERVED'?result.code:'W01_PUBLIC_V2_NOT_FULLY_MATCHED',
+   currentStatus:generation.coherent?(result.currentStatus??'STATE_UNKNOWN'):'STATE_UNKNOWN',
+   reasonCode,observation:{attempts:attempt,generationChanged:Boolean(first)||generation.changed,
+    coherent:generation.coherent,...(first?{first}: {})}};
+ }
 }
