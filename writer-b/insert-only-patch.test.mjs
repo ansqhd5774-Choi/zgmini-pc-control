@@ -62,3 +62,36 @@ test('reject mutation-like input, excess, or duplicate anchors',()=>{
  assert.throws(()=>applyApprovedInsertions(Buffer.from('abc'),insertions),
   /WRITER_B_INSERT_ANCHOR_MATCH_STOP/);
 });
+
+test('explicit exact-line replacement preserves operational-only lines and CRLF',()=>{
+ const filePath='scripts/pc-writer/run-local.mjs';
+ const original=Buffer.from('const operatingOnly=42;\r\n const main=readDevelopmentRef();\r\n const blocked=publicationCompatibility(root,config.source,source,main);\r\n// existing publication guard\r\n');
+ const edits=[
+ {anchor:' const main=readDevelopmentRef();',position:'replace-exact',text:' // No development reference dependency.\n'},
+ {anchor:' const blocked=publicationCompatibility(root,config.source,source,main);',position:'replace-exact',text:' const blocked=publicationCompatibility(root,config.source,source);\n'}
+ ];
+ const expected=Buffer.from('const operatingOnly=42;\r\n // No development reference dependency.\r\n const blocked=publicationCompatibility(root,config.source,source);\r\n// existing publication guard\r\n');
+ assert.deepEqual(applyApprovedInsertions(original,edits,{filePath}),expected);
+ const hash=b=>createHash('sha256').update(b).digest('hex'),candidate=Buffer.from('import "main-only-missing-module";\n');
+ const entry={path:filePath,change:'M',beforeSha256:hash(original),afterSha256:null,candidateSha256:hash(candidate),insertions:edits};
+ assert.deepEqual(materializePreparedWriterFile(entry,candidate,original),expected);
+ assert.deepEqual(materializeApprovedWriterFile({...entry,afterSha256:hash(expected)},candidate,original),expected);
+ assert.throws(()=>materializeApprovedWriterFile({...entry,afterSha256:'0'.repeat(64)},candidate,original),{code:'WRITER_B_INSERT_AFTER_SHA_STOP'});
+});
+test('exact replacements and adjacent insertions remain attached to original anchors in either approval order',()=>{
+ const filePath='scripts/pc-writer/local-cycle.mjs',original=Buffer.from('const anchorA=1;\nconst anchorB=2;\nconst untouched=3;');
+ const edits=[{anchor:'const anchorA=1;',position:'after',text:'// after A\n'},{anchor:'const anchorB=2;',position:'replace-exact',text:'const anchorB=4;\n'}];
+ const expected='const anchorA=1;\n// after A\nconst anchorB=4;\nconst untouched=3;';
+ assert.equal(applyApprovedInsertions(original,edits,{filePath}).toString(),expected);
+ assert.equal(applyApprovedInsertions(original,[...edits].reverse(),{filePath}).toString(),expected);
+});
+test('exact replacement rejects unsupported paths, selectors, no-op and missing or duplicate original lines',()=>{
+ const filePath='scripts/pc-writer/local-cycle.mjs',op={anchor:'const anchor=1;',position:'replace-exact',text:'const anchor=2;\n'};
+ for(const options of [{},{filePath:'scripts/pc-writer/collect-local.mjs'},{filePath:'lib/other.mjs'}])
+  assert.throws(()=>validateInsertions([op],options),{code:'WRITER_B_INSERT_CONTRACT_STOP'});
+ assert.throws(()=>validateInsertions([{...op,anchor:'@zgmini:sec-core:entry'}],{filePath}),{code:'WRITER_B_EXACT_REPLACE_CONTRACT_STOP'});
+ assert.throws(()=>validateInsertions([{...op,text:op.anchor+'\n'}],{filePath}),{code:'WRITER_B_EXACT_REPLACE_CONTRACT_STOP'});
+ for(const source of ['const other=1;\n',op.anchor+'\n'+op.anchor+'\n'])
+  assert.throws(()=>applyApprovedInsertions(Buffer.from(source),[op],{filePath}),{code:'WRITER_B_INSERT_ANCHOR_MATCH_STOP'});
+ assert.equal(applyApprovedInsertions(Buffer.from(op.anchor),[op],{filePath}).toString(),'const anchor=2;');
+});
