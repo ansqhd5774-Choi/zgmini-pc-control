@@ -12,7 +12,7 @@ const digest=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
 const refPattern=/^refs\/heads\/writer-b\/[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const hash=b=>createHash('sha256').update(b).digest('hex');
 const filePath=v=>typeof v==='string'&&v.split('/').every(x=>/^[a-zA-Z0-9_.-]+$/.test(x)&&x!=='.'&&x!=='..');
-export function materializePinnedWorktree({source,repositoryRoot=source,stage,releaseParent,prepared,manifestFiles,git,gitLive,journal}){
+export function materializePinnedWorktree({source,repositoryRoot=source,stage,releaseParent,prepared,manifestFiles,git,gitLive,journal,runtimeDependencies=null}){
  need(sha(prepared?.sha)&&sha(prepared?.preparedTreeOid)&&refPattern.test(prepared?.sourceRef??'')&&Array.isArray(manifestFiles)&&manifestFiles.length>0&&manifestFiles.every(f=>filePath(f.path)&&digest(f.afterSha256)),'WRITER_RELEASE_PREPARED_SCOPE_STOP');
  need(typeof git==='function'&&typeof gitLive==='function'&&typeof journal==='function','WRITER_RELEASE_ADAPTER_STOP');
  const root=fs.realpathSync.native(source),parent=fs.realpathSync.native(releaseParent);
@@ -40,11 +40,13 @@ export function materializePinnedWorktree({source,repositoryRoot=source,stage,re
  journal('RELEASE_FETCHED');
  gitLive('-C',repository,'worktree','add','--detach',dest,prepared.sha);
  verifyStagedWorktree({dest,repository,prepared,manifestFiles,git});
+ const dependencies=runtimeDependencies===null?null:stageReleaseDependencies({source:root,dest,sourceSha:liveBefore,releaseSha:prepared.sha,manifestBytes:runtimeDependencies.manifestBytes,manifestSha256:runtimeDependencies.manifestSha256});
+ if(dependencies)need(git(dest,'--no-optional-locks','status','--porcelain','--untracked-files=all')==='','WRITER_RELEASE_WORKTREE_DIRTY_STOP');
  need(git(root,'rev-parse','HEAD')===liveBefore&&git(root,'rev-parse','--abbrev-ref','HEAD')===liveBranch&&git(root,'status','--porcelain','--untracked-files=all')===liveStatus,'WRITER_RELEASE_LIVE_DRIFT_STOP');
  journal('RELEASE_SOURCE_STAGED');
  // Source tree alone is NOT a runnable release. Runtime dependency closure,
  // protected config/ACL, process pin/retire and activation still require proof.
- return {status:'SOURCE_STAGED_ONLY',sourceSha:prepared.sha,treeOid:prepared.preparedTreeOid,canonicalRoot:dest,activationAllowed:false};
+ return {status:'SOURCE_STAGED_ONLY',sourceSha:prepared.sha,treeOid:prepared.preparedTreeOid,canonicalRoot:dest,activationAllowed:false,...(dependencies?{runtimeDependencies:dependencies}:{})};
 }
 
 // Shared verification of actual worktree identity and approved file bytes.
@@ -99,4 +101,46 @@ export function inspectStagedRelease({journalRoot,requestId,manifestSha256,prove
   const code=/^WRITER_RELEASE_[A-Z0-9_]+$/.test(error?.code??'')?error.code:'WRITER_RELEASE_RECOVERY_UNVERIFIED';
   return result('STATE_UNKNOWN',code);
  }
+}
+
+// Copy only the exact dependency inventory authenticated by the existing B
+// caller. No package manager, link to mutable packages, or network invocation.
+// The inventory is not a proof of transitive/computed import completeness.
+function stageReleaseDependencies({source,dest,sourceSha,releaseSha,manifestBytes,manifestSha256}){
+ need(Buffer.isBuffer(manifestBytes)&&digest(manifestSha256)&&hash(manifestBytes)===manifestSha256,'WRITER_RELEASE_DEPENDENCY_MANIFEST_STOP');
+ const m=JSON.parse(manifestBytes.toString('utf8'));
+ const safe=p=>typeof p==='string'&&p.startsWith('node_modules/')&&p.split('/').every(x=>x&&x!=='.'&&x!=='..'&&!/[<>:"\\|?*\x00-\x1f]/.test(x)&&!/[. ]$/.test(x)&&!/^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(x));
+ need(m?.schema==='ZGMINI_CORE_RELEASE_DEPENDENCIES_V1'&&m.sourceSha===sourceSha&&m.releaseSha===releaseSha&&digest(m.lockfileSha256)&&Array.isArray(m.files)&&m.files.length>0&&m.files.every(f=>safe(f.path)&&digest(f.sha256)&&Number.isSafeInteger(f.size)&&f.size>=0)&&Array.isArray(m.entrypoints)&&m.entrypoints.length>0,'WRITER_RELEASE_DEPENDENCY_SCOPE_STOP');
+ const names=new Set(m.files.map(f=>f.path.toLowerCase()));
+ need(names.size===m.files.length&&m.entrypoints.every(p=>safe(p)&&m.files.some(f=>f.path===p)),'WRITER_RELEASE_DEPENDENCY_SCOPE_STOP');
+ const eq=(a,b)=>process.platform==='win32'?a.toLowerCase()===b.toLowerCase():a===b;
+ const fixedFile=(root,rel)=>{
+  const p=path.join(root,...rel.split('/')),st=fs.lstatSync(p);
+  need(st.isFile()&&!st.isSymbolicLink()&&eq(fs.realpathSync.native(p),p),'WRITER_RELEASE_DEPENDENCY_PATH_STOP');return {p,st};
+ };
+ const chunk=Buffer.allocUnsafe(1024*1024);
+ const fileDigest=(p,size)=>{
+  const fd=fs.openSync(p,'r'),h=createHash('sha256');let total=0;
+  try{for(;;){const n=fs.readSync(fd,chunk,0,chunk.length,null);if(!n)break;total+=n;need(total<=size,'WRITER_RELEASE_DEPENDENCY_SIZE_STOP');h.update(chunk.subarray(0,n));}}finally{fs.closeSync(fd);}
+  need(total===size,'WRITER_RELEASE_DEPENDENCY_SIZE_STOP');return h.digest('hex');
+ };
+ const lockMatches=root=>{const {p,st}=fixedFile(root,'package-lock.json');return fileDigest(p,st.size)===m.lockfileSha256;};
+ need(lockMatches(source)&&lockMatches(dest),'WRITER_RELEASE_DEPENDENCY_LOCKFILE_STOP');
+ const targetRoot=path.join(dest,'node_modules');
+ need(!fs.existsSync(targetRoot),'WRITER_RELEASE_DEPENDENCY_DEST_EXISTS_STOP');
+ // Check source paths/sizes before writing; copy and hash the independent
+ // destination bytes. A partial copy is retained for the existing recovery.
+ const inputs=m.files.map(f=>{const {p,st}=fixedFile(source,f.path);need(st.size===f.size,'WRITER_RELEASE_DEPENDENCY_SIZE_STOP');return {...f,sourceFile:p};});
+ fs.mkdirSync(targetRoot);
+ let bytes=0;
+ for(const f of inputs){
+  const target=path.join(dest,...f.path.split('/')),parent=path.dirname(target);
+  fs.mkdirSync(parent,{recursive:true});need(eq(fs.realpathSync.native(parent),parent),'WRITER_RELEASE_DEPENDENCY_PATH_STOP');
+  fs.copyFileSync(f.sourceFile,target,fs.constants.COPYFILE_EXCL);
+  const verified=fixedFile(dest,f.path);
+  need(verified.st.nlink===1&&verified.st.size===f.size&&fileDigest(target,f.size)===f.sha256,'WRITER_RELEASE_DEPENDENCY_HASH_STOP');
+  bytes+=f.size;need(Number.isSafeInteger(bytes),'WRITER_RELEASE_DEPENDENCY_SIZE_STOP');
+ }
+ need(lockMatches(source)&&lockMatches(dest),'WRITER_RELEASE_DEPENDENCY_LOCKFILE_STOP');
+ return {status:'APPROVED_DEPENDENCY_BYTES_STAGED',manifestSha256,files:inputs.length,bytes,closureVerified:false};
 }
