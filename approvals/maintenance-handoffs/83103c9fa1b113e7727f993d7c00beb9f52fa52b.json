@@ -1,0 +1,30 @@
+{
+  "schema": "ZGMINI_MAINTENANCE_HANDOFF_V2",
+  "transition": "SEVEN_TO_SEVEN",
+  "installedSha": "02ac713f84fbf228e0014f58b018c8ab3bbd5241",
+  "targetSha": "83103c9fa1b113e7727f993d7c00beb9f52fa52b",
+  "approved": true,
+  "scope": "COOPERATIVE_OR_STOPPED_RECEIVER_IN_PLACE",
+  "approvalBasis": "User #5900 actual immutable Core integration. Reuse existing cooperative Receiver handoff; exact Native Writer effect/registration projection and dependency closure. No Core/provider/database effect in this handoff.",
+  "files": {
+    "tools/maintenance-contract.mjs": "82c051b11187bc183ac52534d62570a8a9af76579d4ea119b1f15c047291e4ed",
+    "tools/maintenance-apply.mjs": "fb9a0576d4c318b8dfa1c48a5b820d751e74715fd89078fe6ec2098fdb4a4f3e",
+    "tools/maintenance-agent.mjs": "0710efb09b2604e254b32a9297f4fedf332ab1b992d29cbae3db3e613f83ffd8",
+    "tools/maintenance-lock.mjs": "f0218971b1bcbdbc446a6ab7757026f345df147e09a869e630659fb136f00798",
+    "tools/update.mjs": "8b318ac8304f7dbb48928b08efecd4ed16b58d336edcb03b88abfc5b76b5e0fb",
+    "tools/maintenance-ancestry.vbs": "c560d72c2657b5206ae3bfbaa9b0d381141ef7c4d435b2e4a56b5d8238306cb3",
+    "tools/source-bundle-register.mjs": "af31ab1f6a159aa1d8467d2585eb16750e8a1a293f9ecfb90b85c388d8640d70",
+    "tools/bootstrap-maintenance.mjs": "6b8eba1982b74a344138fa856066e9eba2bad9fc8f6dcfedcc3ef56d788ff1ac",
+    "tools/handoff-maintenance.mjs": "95ab07cf170c7913ff71ce8d06de67deac450485fd6ea4bb7f4f18569243a32a"
+  },
+  "runtimeChangedFiles": [
+    "tools/maintenance-contract.mjs",
+    "tools/maintenance-agent.mjs"
+  ],
+  "checks": {
+    "source": "PR #5994 CI PASS at exact merged source; Native/preparation/receiver 39 PASS.",
+    "operatingHandoff": "NOT_YET_RUN"
+  },
+  "backup": "BYTE_VERIFIED_MAINTENANCE_FILES_MANIFEST_AND_STARTUP",
+  "rollback": "RESTORE_ONLY_AFTER_RECEIVER_PROVEN_STOPPED"
+}
