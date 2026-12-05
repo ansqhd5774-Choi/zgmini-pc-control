@@ -9,3 +9,5 @@ test('ABA restore receives a new activation identity even for the same immutable
 test('unsealed/copied plans cannot enter the actual Windows transaction',()=>{assert.throws(()=>executeNativeCoreRelease({request:{},plan:{}}),{code:'WRITER_NATIVE_AUTH_REQUIRED'});});
 
 test('initial bootstrap can compose the scoped runtime directly into a new immutable release',()=>{const e={...effect(),files:[{path:'scripts/pc-writer/core-release-native.mjs',change:'A',afterSha256:'d'.repeat(64)}]};assert.equal(validateNativeCoreEffect(e),e);assert.throws(()=>validateNativeCoreEffect({...e,mode:'RESTORE_LEGACY'}));});
+
+test('native CRLF canonicalization accepts only the exact existing Git Blob',async()=>{const {canonicalNativeSourceBytes}=await import('./native-core-release.mjs');const {createHash}=await import('node:crypto');const canonical=Buffer.from('a\nb\n'),oid=createHash('sha1').update(Buffer.from('blob '+canonical.length+'\0')).update(canonical).digest('hex');assert.deepEqual(canonicalNativeSourceBytes(Buffer.from('a\r\nb\r\n'),oid),canonical);assert.throws(()=>canonicalNativeSourceBytes(Buffer.from('changed\r\n'),oid),{code:'WRITER_NATIVE_CANONICAL_SOURCE_STOP'});});

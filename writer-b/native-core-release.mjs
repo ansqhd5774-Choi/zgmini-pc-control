@@ -36,6 +36,18 @@ function fixed(file,root){const s=fs.lstatSync(file);need(s.isFile()&&!s.isSymbo
 function inventory(root,files,previous=[]){const cached=new Map(previous.map(f=>[f.path,f]));return files.sort().map(p=>{const file=path.join(root,p),s=fixed(file,root),stamp=fileStamp(file),old=cached.get(p);return {path:p,size:s.size,stamp,sha256:old?.stamp===stamp&&old.size===s.size?old.sha256:fileHash(file)};});}
 function packageFiles(root){const files=[];const visit=rel=>{for(const e of fs.readdirSync(path.join(root,rel),{withFileTypes:true})){if(e.name==='.bin'||e.name==='.cache')continue;const p=rel+'/'+e.name;need(!e.isSymbolicLink(),'WRITER_NATIVE_PACKAGE_LINK_STOP');if(e.isDirectory())visit(p);else if(e.isFile())files.push(p);need(files.length<=100000,'WRITER_NATIVE_INVENTORY_LIMIT_STOP');}};visit('node_modules');return files;}
 function readSelector(s){need(s&&/^[a-f0-9-]{36}$/.test(s.requestId??'')&&/^[a-f0-9]{40}$/.test(s.source??'')&&/^[a-f0-9]{64}$/.test(s.manifestSha256??''),'WRITER_NATIVE_SELECTOR_STOP');const f=JOURNALS+'/'+s.requestId+'/core-runtime.json';fixed(f,JOURNALS);const b=fs.readFileSync(f),m=JSON.parse(b);need(sha256(b)===s.manifestSha256&&m.schema==='ZGMINI_NATIVE_CORE_RELEASE_V1'&&m.source===s.source&&same(m.root,PARENT+'/'+s.source),'WRITER_NATIVE_SELECTOR_MANIFEST_STOP');return m;}
+export function canonicalNativeSourceBytes(bytes,blobOid){
+ const normalized=Buffer.from(bytes.toString('latin1').replaceAll('\r\n','\n'),'latin1');
+ need(createHash('sha1').update(Buffer.from('blob '+normalized.length+'\0')).update(normalized).digest('hex')===blobOid,'WRITER_NATIVE_CANONICAL_SOURCE_STOP');return normalized;
+}
+function bindCanonicalSource(root,files){
+ const byPath=new Map(files.map(f=>[f.path,f]));
+ for(const row of gitRaw(root,['ls-files','--stage','--eol','-z']).toString('utf8').split('\0').filter(Boolean)){
+  const [stage,eol,p]=row.split('\t');if(!/\bi\/lf\s+w\/crlf\b/.test(eol)||/eol=crlf/.test(eol))continue;
+  const f=byPath.get(p),oid=stage.split(' ')[1];need(f,'WRITER_NATIVE_CANONICAL_SCOPE_STOP');const b=canonicalNativeSourceBytes(fs.readFileSync(path.join(root,p)),oid);f.stagedSize=b.length;f.stagedSha256=sha256(b);
+ }
+ return files;
+}
 export function validateNativeCoreEffect(e){
  need(e&&e.schema==='ZGMINI_WRITER_NATIVE_CORE_EFFECT_V1'&&['BOOTSTRAP','ACTIVATE','RESTORE','RESTORE_LEGACY'].includes(e.mode)&&e.sourceRepository==='ansqhd5774-Choi/zgmini'&&/^[a-f0-9]{40}$/.test(e.candidateSourceSha??'')&&Array.isArray(e.files)&&e.files.length<=32&&new Set(e.files.map(f=>f.path)).size===e.files.length&&Number.isSafeInteger(e.preimageIssueNumber)&&e.preimageIssueNumber>0&&/^[a-z0-9][a-z0-9-]{7,79}$/.test(e.preimageRequestId??'')&&/^approvals\/writer-preimage\/[a-z0-9-]+\.json$/.test(e.preimageManifestPath??'')&&/^[a-f0-9]{64}$/.test(e.preimageManifestSha256??'')&&/^[a-f0-9]{40}$/.test(e.preimageExecutionSha??''),'WRITER_NATIVE_EFFECT_STOP');
  need(e.mode==='ACTIVATE'?e.files.length>0:e.mode==='BOOTSTRAP'||e.files.length===0,'WRITER_NATIVE_EFFECT_STOP');
@@ -57,7 +69,7 @@ export function prepareNativeCoreRelease({effect,ledger,candidateRoot}){
  need(git(candidateRoot,'rev-parse','HEAD')===effect.candidateSourceSha,'WRITER_NATIVE_CANDIDATE_STOP');
  const nativeFile='scripts/pc-writer/core-release-native.mjs';if(!effect.files.some(f=>f.path===nativeFile))fixed(path.join(root,nativeFile),root);
  const sourceFiles=gitRaw(root,['ls-files','-z']).toString('utf8').split('\0').filter(Boolean);
- const files=inventory(root,[...sourceFiles,...packageFiles(root)],prior?.files??[]);
+ const files=bindCanonicalSource(root,inventory(root,[...sourceFiles,...packageFiles(root)],prior?.files??[]));
  const afterFiles=new Map(),beforeFiles=new Map();
  const overlay=effect.files.map(f=>{const p=path.join(candidateRoot,f.path);fixed(p,candidateRoot);const target=path.join(root,f.path);need(f.change==='M'?fs.existsSync(target):!fs.existsSync(target),'WRITER_NATIVE_TARGET_STATE_STOP');const before=f.change==='M'?fs.readFileSync(target):null,entry={...f,beforeSha256:before?sha256(before):null};const after=materializeApprovedWriterFile(entry,fs.readFileSync(p),before);afterFiles.set(f.path,after);if(before)beforeFiles.set(f.path,before);need(!/\b(?:CREATE\s+TABLE|ALTER\s+TABLE|PRAGMA\s+user_version)\b/i.test(after.toString())||before&&after.equals(before),'WRITER_NATIVE_DATA_CONTRACT_CHANGE_USE_MAINTENANCE');return entry;});
  if(afterFiles.size)verifyWriterBImportAvailability({afterFiles,beforeFiles,existing:rel=>{try{fixed(path.join(root,rel),root);return true;}catch{return {available:false,reason:'NOT_FOUND'};}}});
@@ -105,14 +117,14 @@ export function executeNativeCoreRelease(auth,{onInstallStart=()=>{}}={}){
     prepared={...result,preparedTreeOid:tree};append('NATIVE_RELEASE_PREPARED');
    }
    const deps=plan.files.filter(f=>f.path.startsWith('node_modules/'));
-   const depManifest={schema:'ZGMINI_CORE_RELEASE_DEPENDENCIES_V1',sourceSha:plan.source,releaseSha:target,lockfileSha256:plan.files.find(f=>f.path==='package-lock.json').sha256,files:deps,entrypoints:deps.filter(f=>f.path.endsWith('/wrangler/bin/wrangler.js')).map(f=>f.path)};
+   const depManifest={schema:'ZGMINI_CORE_RELEASE_DEPENDENCIES_V1',sourceSha:plan.source,releaseSha:target,lockfileSha256:(plan.files.find(f=>f.path==='package-lock.json').stagedSha256??plan.files.find(f=>f.path==='package-lock.json').sha256),sourceLockfileSha256:plan.files.find(f=>f.path==='package-lock.json').sha256,files:deps,entrypoints:deps.filter(f=>f.path.endsWith('/wrangler/bin/wrangler.js')).map(f=>f.path)};
    need(depManifest.entrypoints.length>0,'WRITER_NATIVE_DEPENDENCY_ENTRY_STOP');const depBytes=Buffer.from(JSON.stringify(depManifest));
    const runtimeDependencies={manifestBytes:depBytes,manifestSha256:sha256(depBytes)};
    if(prepared)materializePinnedWorktree({source:plan.root,repositoryRoot:LEGACY,releaseParent:PARENT,stage,prepared,manifestFiles:plan.overlay,git,gitLive,journal:append,runtimeDependencies});
    else materializeInitialPinnedWorktree({source:LEGACY,releaseParent:PARENT,initial:{sourceSha:target,treeOid:tree},manifestFiles:[{path:'scripts/pc-writer/core-release-native.mjs',afterSha256:plan.files.find(f=>f.path==='scripts/pc-writer/core-release-native.mjs').sha256}],git,gitLive,journal:append,runtimeDependencies});
    const root=PARENT+'/'+target;
    // ACTIVATE uses the existing overlay commit; only the approved file inventory changes.
-   const hashes=new Map(plan.overlay.map(f=>[f.path,f]));const files=plan.files.filter(f=>!hashes.has(f.path)).concat(plan.overlay.map(f=>({path:f.path,size:fs.statSync(path.join(root,f.path)).size,sha256:f.afterSha256}))).sort((a,b)=>a.path.localeCompare(b.path));
+   const hashes=new Map(plan.overlay.map(f=>[f.path,f]));const files=plan.files.filter(f=>!hashes.has(f.path)).map(f=>({path:f.path,size:f.stagedSize??f.size,sha256:f.stagedSha256??f.sha256})).concat(plan.overlay.map(f=>({path:f.path,size:fs.statSync(path.join(root,f.path)).size,sha256:f.afterSha256}))).sort((a,b)=>a.path.localeCompare(b.path));
    for(const f of files){const p=path.join(root,f.path);need(fixed(p,root).size===f.size&&fileHash(p)===f.sha256,'WRITER_NATIVE_STAGED_BYTES_STOP');f.stamp=fileStamp(p);}
    const m={schema:'ZGMINI_NATIVE_CORE_RELEASE_V1',requestId:q.requestId,source:target,root,tree,files,closureSha256:sha256(Buffer.from(JSON.stringify(files))),executionConfigSha256:plan.executionConfigSha256,nativeEntrySha256:plan.nativeEntrySha256,nodeSha256:plan.nodeSha256,nodeStamp:fileStamp('E:/ZGmini/runtime/node.exe'),nodeVersion:process.version,launcherBinding:plan.launcherBinding,previousSelector:plan.previousSelector};const bytes=Buffer.from(JSON.stringify(m));fs.writeFileSync(dir+'/core-runtime.json',bytes,{flag:'wx'});selector={source:target,requestId:q.requestId,manifestSha256:sha256(bytes)};
    if(effect.mode==='BOOTSTRAP'){
