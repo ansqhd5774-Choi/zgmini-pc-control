@@ -87,3 +87,44 @@ export function buildVersionedConfigTransition({expected,from,to,id,manifestSha2
  need(JSON.stringify({...old,source:to,sourceActivation:receiptSha256})===JSON.stringify(JSON.parse(bytes.toString('utf8'))),'WRITER_RELEASE_ACTIVATION_CONFIG_MISMATCH');
  return {changed:true,bytes,intent,receiptSha256};
 }
+
+// First version registration must preserve the current approved source and
+// every unrelated config byte. No legacy fallback or new lock is introduced.
+// This reconstruction is not an activation authority; the existing authenticated
+// Writer install must bind the exact initial release and bootstrap effect.
+export function buildVersionedConfigBootstrap({expected,source,id,manifestSha256,closureSha256}={}){
+ need(Buffer.isBuffer(expected)&&expected.length>0&&expected.length<=65536&&sha(source)&&digest(manifestSha256)&&digest(closureSha256)&&typeof id==='string'&&/^[a-z0-9][a-z0-9-]{7,79}$/i.test(id),'WRITER_RELEASE_BOOTSTRAP_SCOPE_STOP');
+ const text=expected.toString('utf8');
+ need(Buffer.from(text,'utf8').equals(expected),'WRITER_RELEASE_BOOTSTRAP_ENCODING_STOP');
+ const old=JSON.parse(text);
+ need(old!==null&&typeof old==='object'&&!Array.isArray(old)&&old.source===source&&!Object.hasOwn(old,'sourceActivation')&&old.enabled===true&&old.collectionTarget==='pc','WRITER_RELEASE_BOOTSTRAP_CONFIG_STOP');
+ // Reuse the original source uniqueness check without changing any byte.
+ need(replaceConfigOnly(expected,source,source).equals(expected),'WRITER_RELEASE_BOOTSTRAP_CONFIG_STOP');
+ const intent={schema:'ZGMINI_WRITER_RELEASE_BOOTSTRAP_V1',requestId:id,manifestSha256,source,closureSha256,configBeforeSha256:hash(expected)};
+ const receiptSha256=hash(Buffer.from(JSON.stringify(intent)+'\n','utf8'));
+ const m=/\}(\s*)$/.exec(text);
+ need(m!==null,'WRITER_RELEASE_BOOTSTRAP_CONFIG_STOP');
+ // Insert at the final top-level closing brace, preserving all existing
+ // bytes, including CRLF, whitespace, string values and trailing newline.
+ const bytes=Buffer.from(text.slice(0,m.index)+',"sourceActivation":"'+receiptSha256+'"'+text.slice(m.index),'utf8');
+ need(JSON.stringify({...old,sourceActivation:receiptSha256})===JSON.stringify(JSON.parse(bytes.toString('utf8'))),'WRITER_RELEASE_BOOTSTRAP_CONFIG_STOP');
+ return {bytes,intent,receiptSha256};
+}
+
+// Only called under the existing protected Writer claim by an authenticated
+// bootstrap receiver after verified Launcher/Task/initial release preparation.
+// Persist the exact intent before the single config CAS, recheck scope and
+// live bytes; an uncertain outcome is reconciled, never automatically replayed.
+export function compareAndSwapWriterConfigBootstrap({file,expected,source,id,manifestSha256,closureSha256,readVerifiedBootstrap,recordBootstrapIntent}={}){
+ need(typeof readVerifiedBootstrap==='function'&&typeof recordBootstrapIntent==='function','WRITER_RELEASE_BOOTSTRAP_AUTHORITY_REQUIRED');
+ const scope={requestId:id,source,manifestSha256,closureSha256,configBeforeSha256:Buffer.isBuffer(expected)?hash(expected):null};
+ const verified=()=>{const v=readVerifiedBootstrap();return v?.authorizedNow===true&&v?.scopeVerified===true&&Object.entries(scope).every(([k,x])=>v[k]===x);};
+ need(verified(),'WRITER_RELEASE_BOOTSTRAP_AUTHORITY_UNVERIFIED');
+ need(Buffer.isBuffer(expected)&&fs.readFileSync(file).equals(expected),'WRITER_B_CONFIG_EXTERNAL_DRIFT_STOP');
+ const {bytes,intent,receiptSha256}=buildVersionedConfigBootstrap({expected,source,id,manifestSha256,closureSha256});
+ need(recordBootstrapIntent({...intent,receiptSha256,configAfterSha256:hash(bytes)})===receiptSha256,'WRITER_RELEASE_BOOTSTRAP_INTENT_UNVERIFIED');
+ need(verified(),'WRITER_RELEASE_BOOTSTRAP_AUTHORITY_UNVERIFIED');
+ need(fs.readFileSync(file).equals(expected),'WRITER_B_CONFIG_EXTERNAL_DRIFT_STOP');
+ atomicBytes(file,bytes,id);
+ return {changed:true,source,receiptSha256};
+}
