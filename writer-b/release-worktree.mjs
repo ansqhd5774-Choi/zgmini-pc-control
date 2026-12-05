@@ -49,6 +49,38 @@ export function materializePinnedWorktree({source,repositoryRoot=source,stage,re
  return {status:'SOURCE_STAGED_ONLY',sourceSha:prepared.sha,treeOid:prepared.preparedTreeOid,canonicalRoot:dest,activationAllowed:false,...(dependencies?{runtimeDependencies:dependencies}:{})};
 }
 
+// Initial registration stages the already approved source, not a synthetic
+// overlay commit. Caller holds the existing authenticated Writer claim and
+// supplies the exact original source/tree and approved file/dependency bytes.
+// No fetch, branch switch, live configuration write or activation occurs.
+export function materializeInitialPinnedWorktree({source,releaseParent,initial,manifestFiles,git,gitLive,journal,runtimeDependencies=null}){
+ need(sha(initial?.sourceSha)&&sha(initial?.treeOid)&&Array.isArray(manifestFiles)&&manifestFiles.length>0&&manifestFiles.every(f=>filePath(f.path)&&digest(f.afterSha256))&&new Set(manifestFiles.map(f=>f.path.toLowerCase())).size===manifestFiles.length,'WRITER_RELEASE_BOOTSTRAP_SCOPE_STOP');
+ need(typeof git==='function'&&typeof gitLive==='function'&&typeof journal==='function','WRITER_RELEASE_ADAPTER_STOP');
+ const equal=(a,b)=>process.platform==='win32'?a.toLowerCase()===b.toLowerCase():a===b;
+ const root=fs.realpathSync.native(source),parent=fs.realpathSync.native(releaseParent);
+ need(equal(root,path.resolve(source))&&equal(parent,path.resolve(releaseParent))&&fs.lstatSync(root).isDirectory()&&!fs.lstatSync(root).isSymbolicLink()&&fs.lstatSync(parent).isDirectory()&&!fs.lstatSync(parent).isSymbolicLink(),'WRITER_RELEASE_ROOT_STOP');
+ const rel=path.relative(root,parent);
+ need(rel==='..'||rel.startsWith('..'+path.sep)||path.isAbsolute(rel),'WRITER_RELEASE_PARENT_INSIDE_SOURCE_STOP');
+ const dest=path.join(parent,initial.sourceSha);
+ // lstat detects even a dangling destination link; never adopt or overwrite.
+ try{fs.lstatSync(dest);need(false,'WRITER_RELEASE_DEST_EXISTS_STOP');}
+ catch(e){if(e?.code!=='ENOENT')throw e;}
+ const branch=git(root,'rev-parse','--abbrev-ref','HEAD');
+ const stable=()=>git(root,'rev-parse','HEAD')===initial.sourceSha&&git(root,'rev-parse','HEAD^{tree}')===initial.treeOid&&git(root,'rev-parse','--abbrev-ref','HEAD')===branch&&git(root,'--no-optional-locks','status','--porcelain','--untracked-files=all')==='';
+ need(stable(),'WRITER_RELEASE_BOOTSTRAP_PREIMAGE_STOP');
+ for(const f of manifestFiles){
+  const target=path.join(root,...f.path.split('/'));
+  need(fs.lstatSync(target).isFile()&&!fs.lstatSync(target).isSymbolicLink()&&equal(fs.realpathSync.native(target),target)&&hash(fs.readFileSync(target))===f.afterSha256,'WRITER_RELEASE_FILE_READBACK_STOP');
+ }
+ journal('RELEASE_BOOTSTRAP_STAGE_INTENT');
+ gitLive('-C',root,'worktree','add','--detach',dest,initial.sourceSha);
+ verifyStagedWorktree({dest,repository:root,prepared:{sha:initial.sourceSha,preparedTreeOid:initial.treeOid},manifestFiles,git});
+ const dependencies=runtimeDependencies===null?null:stageReleaseDependencies({source:root,dest,sourceSha:initial.sourceSha,releaseSha:initial.sourceSha,manifestBytes:runtimeDependencies.manifestBytes,manifestSha256:runtimeDependencies.manifestSha256});
+ need(stable()&&git(dest,'--no-optional-locks','status','--porcelain','--untracked-files=all')==='','WRITER_RELEASE_LIVE_DRIFT_STOP');
+ journal('RELEASE_SOURCE_STAGED');
+ return {status:'SOURCE_STAGED_ONLY',sourceSha:initial.sourceSha,treeOid:initial.treeOid,canonicalRoot:dest,activationAllowed:false,...(dependencies?{runtimeDependencies:dependencies}:{})};
+}
+
 // Shared verification of actual worktree identity and approved file bytes.
 function verifyStagedWorktree({dest,repository,prepared,manifestFiles,git}){
  const equal=(a,b)=>process.platform==='win32'?a.toLowerCase()===b.toLowerCase():a===b;
