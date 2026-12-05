@@ -177,15 +177,7 @@ async function readD1(dataRoot,fileSystem,day,{pointOnly=false,marketOnly=false}
  phase='D1_SELECT';
  // Fixed public market current/day only; same authenticated client.
  // No caller-controlled SQL, DB, URL or table selection.
- if(marketOnly){
-  const sql='SELECT body,stored_at FROM market_public_snapshots_v1 WHERE snapshot_key=? LIMIT 2';
-  for(const [kind,key] of [['current','current'],['day',day]]){
-   const rows=(await remote.query(c.core,sql,[key])).results;
-   if(!Array.isArray(rows)||rows.length>1)throw Error('MARKET_D1_READ_SHAPE');
-   result[kind]=rows[0]??null;
-  }
-  return result;
- }
+ if(marketOnly)return readFixedMarketSnapshotPair((sql,params)=>remote.query(c.core,sql,params),day);
  for(const [kind,feed] of pointOnly?[FEEDS[0],['current','fear-greed']]:FEEDS){
   const rows=(await remote.query(c.core,SQL,[feed,kind==='current'?'current':day])).results;
   if(!Array.isArray(rows)||rows.length>1)throw Error('CNN_D1_READ_SHAPE');
@@ -198,6 +190,23 @@ async function readD1(dataRoot,fileSystem,day,{pointOnly=false,marketOnly=false}
   if(CNN_D1_SAFE_ERRORS.has(error?.message))failure.cnnSafeCode=error.message;
   throw failure;
  }
+}
+// Fixed two-key snapshot: one SQL statement, no caller-selected SQL/table.
+export async function readFixedMarketSnapshotPair(query,day){
+ if(typeof day!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(day)||
+  !Number.isFinite(Date.parse(day+'T00:00:00Z'))||
+  new Date(day+'T00:00:00Z').toISOString().slice(0,10)!==day)
+  throw Error('MARKET_DAY_INVALID');
+ const sql='SELECT snapshot_key,body,stored_at FROM market_public_snapshots_v1 WHERE snapshot_key IN (?,?) LIMIT 3';
+ const rows=(await query(sql,['current',day])).results;
+ if(!Array.isArray(rows)||rows.length>2)throw Error('MARKET_D1_READ_SHAPE');
+ const result={current:null,day:null};
+ for(const row of rows){
+  const kind=row?.snapshot_key==='current'?'current':row?.snapshot_key===day?'day':null;
+  if(!kind||result[kind]!==null)throw Error('MARKET_D1_READ_SHAPE');
+  result[kind]={body:row.body,stored_at:row.stored_at};
+ }
+ return result;
 }
 // Fixed market snapshot access reuses the existing Writer authentication path.
 export async function readPublicMarketRows(dataRoot,day,{fileSystem=fs}={}){
