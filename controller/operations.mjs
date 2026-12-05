@@ -372,7 +372,7 @@ export async function runOperation(request,context){
  if(request.operation==='cnn-public-d1-api-readback-readonly')return await inspectCnnPublicReadback(dataRoot);
  // Retain the operation ID for historical compatibility, but deny new execution.
  if(request.operation==='alpaca-quota-readonly')return {status:'BLOCKED',code:'PROVIDER_REMOVED_ALPACA_REQUEST_DENIED',operationalWrites:0,providerCalls:0,d1Writes:0};
- if(request.operation==='pc-source-preflight')return inspectPcSource({dataRoot,coreTaskXml:queryTask('ZGMINI-PC-Local-Core'),observeNative:true});
+ if(request.operation==='pc-source-preflight'){const native=nativeCoreForDataRoot(dataRoot);if(native?.selected?.status==='VERIFIED')return {status:native.status,code:native.status==='PASS'?'PC_NATIVE_SOURCE_PREFLIGHT_VERIFIED':'PC_NATIVE_SOURCE_OBSERVATION_PARTIAL',evidenceLevel:'NATIVE_MANIFEST_TASK_AND_PROCESS',runtimeSourceVerified:native.active?.verified===true,sourceResolved:true,sourceHead:native.active?.sourceSha??native.selected.sourceSha,configApprovedSha:native.active?.sourceSha??native.selected.sourceSha,legacyConfigApprovedSha:native.legacySourceSha,nativeCore:native,operationalWrites:0,providerCalls:0,d1Writes:0,sqliteOpened:false};return inspectPcSource({dataRoot,coreTaskXml:queryTask('ZGMINI-PC-Local-Core')});}
  if(request.operation==='writer-install-preimage-readonly')return inspectWriterInstallPreimage(dataRoot,{coreTaskXml:queryTask('ZGMINI-PC-Local-Core'),approvedPreimageScope:context.approvedPreimageScope});
  if(request.operation==='writer-publication-evidence-readonly')return inspectWriterPublicationEvidence(dataRoot);
  if(request.operation==='employment-r6-d1-readback-readonly')return inspectEmploymentR6D1Readback(dataRoot);
