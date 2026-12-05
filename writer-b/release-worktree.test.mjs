@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
-import {materializePinnedWorktree} from './release-worktree.mjs';
+import {materializePinnedWorktree,inspectStagedRelease} from './release-worktree.mjs';
 const hash=b=>createHash('sha256').update(b).digest('hex');
 const rid='01234567-89ab-4cde-8fab-0123456789ab';
 function fixture(t){
@@ -51,3 +51,23 @@ test('next release from detached active source preserves both prior checkouts',t
 });
 test('different Git repository rejected before fetch',t=>{const f=fixture(t);assert.throws(()=>materializePinnedWorktree({...f.input,repositoryRoot:f.stage}),{code:'WRITER_RELEASE_REPOSITORY_MISMATCH_STOP'});assert.deepEqual(f.phases,[])});
 test('prepared commit parent must match actual active checkout',t=>{const f=fixture(t);f.write(f.source,'export const version=4;\n');f.git(f.source,'add','.');f.git(f.source,'commit','-qm','drift');assert.throws(()=>materializePinnedWorktree(f.input),{code:'WRITER_RELEASE_PARENT_DRIFT_STOP'});assert.deepEqual(f.phases,[])});
+
+function recoveryFixture(t,phaseCount=7){
+ const f=fixture(t),journalRoot=path.join(path.dirname(f.source),'journals'),dir=path.join(journalRoot,rid);
+ fs.mkdirSync(dir,{recursive:true});
+ const manifestSha256='a'.repeat(64),p={schema:'ZGMINI_PC_WRITER_B_LOCAL_OVERLAY_PROVENANCE_V1',mode:'LOCAL_OVERLAY',localOnly:true,requestId:rid,manifestSha:manifestSha256,baseHead:f.base,preparedLocalSha:f.input.prepared.sha,preparedTreeOid:f.input.prepared.preparedTreeOid,localRef:f.input.prepared.sourceRef,fileHashes:f.input.manifestFiles};
+ const raw=Buffer.from(JSON.stringify(p)+'\n');fs.writeFileSync(path.join(dir,'provenance.json'),raw);
+ const phases=['CLAIMED','CLAIMED','BACKED_UP','STAGED','RELEASE_FETCH_INTENT','RELEASE_FETCHED','RELEASE_SOURCE_STAGED'];
+ const journal=path.join(dir,'journal.jsonl');fs.writeFileSync(journal,phases.slice(0,phaseCount).map((phase,i)=>JSON.stringify({[i===0?'status':'phase']:phase})).join('\n')+'\n');
+ const args={journalRoot,requestId:rid,manifestSha256,provenanceSha256:hash(raw),repositoryRoot:f.source,releaseParent:f.releaseParent,git:f.git};
+ return {...f,args,journal,dir};
+}
+test('read-only recovery verifies completed checkout even if final stage receipt was lost',t=>{
+ const f=recoveryFixture(t,6);materializePinnedWorktree(f.input);const before=fs.readFileSync(f.journal);
+ const result=inspectStagedRelease(f.args);assert.equal(result.status,'SOURCE_STAGED_VERIFIED');assert.equal(result.journalStageRecorded,false);assert.equal(result.activationAllowed,false);assert.equal(result.retryAllowed,false);assert.deepEqual(fs.readFileSync(f.journal),before);assert.equal(f.git(f.source,'rev-parse','HEAD'),f.base);
+});
+test('missing worktree after fetch remains partial, not retryable',t=>{const f=recoveryFixture(t,6);f.input.gitLive('-C',f.source,'fetch','--no-tags','--no-write-fetch-head',f.stage,f.input.prepared.sourceRef+':'+f.input.prepared.sourceRef);const result=inspectStagedRelease(f.args);assert.equal(result.status,'PARTIAL_RELEASE_RETAINED');assert.equal(result.retryAllowed,false);assert.equal(fs.existsSync(path.join(f.releaseParent,f.input.prepared.sha)),false)});
+test('wrong provenance digest prevents recovery inspection',t=>{const f=recoveryFixture(t);assert.equal(inspectStagedRelease({...f.args,provenanceSha256:'0'.repeat(64)}).code,'WRITER_RELEASE_RECOVERY_PROVENANCE_STOP')});
+test('partial journal line remains unknown',t=>{const f=recoveryFixture(t,6);fs.appendFileSync(f.journal,'{');assert.equal(inspectStagedRelease(f.args).code,'WRITER_RELEASE_RECOVERY_JOURNAL_STOP')});
+test('changed worktree file cannot be verified or overwritten',t=>{const f=recoveryFixture(t);const out=materializePinnedWorktree(f.input);f.write(out.canonicalRoot,'export const version=99;\n');const result=inspectStagedRelease(f.args);assert.equal(result.status,'STATE_UNKNOWN');assert.equal(result.code,'WRITER_RELEASE_WORKTREE_DIRTY_STOP');assert.equal(result.retryAllowed,false);assert.match(fs.readFileSync(path.join(out.canonicalRoot,f.name),'utf8'),/version=99/)});
+test('same commit in an unrelated clone is not the registered release worktree',t=>{const f=recoveryFixture(t);const ref=f.input.prepared.sourceRef;f.input.gitLive('-C',f.source,'fetch','--no-tags','--no-write-fetch-head',f.stage,ref+':'+ref);const dest=path.join(f.releaseParent,f.input.prepared.sha);f.input.gitLive('clone','-q',f.stage,dest);f.git(dest,'checkout','--detach',f.input.prepared.sha);assert.equal(inspectStagedRelease(f.args).code,'WRITER_RELEASE_WORKTREE_READBACK_STOP')});
