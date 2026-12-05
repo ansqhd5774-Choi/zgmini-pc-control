@@ -1,0 +1,62 @@
+{
+  "schema": "ZGMINI_PC_UPDATE_V1",
+  "installedSha": "f26d3c07ee4db79270659e4b048592904bbf6537",
+  "targetSha": "ffd9144750614cf38e3dd21d8ea7e3ff9c673165",
+  "allowFiles": [
+    {
+      "path": "controller/core-completed-lineage-readonly.mjs",
+      "sha256": "b4478c6654bfe0da7438fdcfc17c4e63ffa0fd54a21cf3015679a5586cb6f19b"
+    },
+    {
+      "path": "controller/core-native-readonly.mjs",
+      "sha256": "8b3f6ea202b8ee035ceb347baa917650a7cfb4a644ffb268b3135eca6a924c6e"
+    },
+    {
+      "path": "controller/core-runtime-source-readonly.mjs",
+      "sha256": "1b0c93a705f6837ca1d9941920604ee70a438f46cefdea174c1cfa395ff71ff2"
+    },
+    {
+      "path": "controller/core-runtime-source-wmi.mjs",
+      "sha256": "9c4803cff0b76210b0ed0be41ca37a75d07cfdd1f4b85c9835aacc5f9cadc935"
+    },
+    {
+      "path": "controller/operations.mjs",
+      "sha256": "f2f5993ce69077793701c003fba89ec5dc39d49d2d2dbcc1e87a7c71184b86c0"
+    },
+    {
+      "path": "controller/pc-source-origin-readonly.mjs",
+      "sha256": "e5eb749b0bb161c7d90f6d260e06487e13deaf22fe06d7aa271f0eae2709738a"
+    }
+  ],
+  "purpose": "pc-controller-maintenance",
+  "approval": {
+    "grade": "B",
+    "scope": "PC_CONTROL_CONTROLLER_UPDATE",
+    "ref": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/6043"
+  },
+  "checks": {
+    "targetSha": "ffd9144750614cf38e3dd21d8ea7e3ff9c673165",
+    "status": "PASS",
+    "manifestSha256": "a1d9d67e0a00d4581cb737a82c3f21dfc66410049107db6d25bb598556479ac1"
+  },
+  "backup": {
+    "strategy": "VERSIONED_SNAPSHOT",
+    "rollback": {
+      "kind": "RESTORE_INSTALLED_SHA",
+      "sha": "f26d3c07ee4db79270659e4b048592904bbf6537"
+    }
+  },
+  "postOperation": "core-status",
+  "postSourceBranch": "main",
+  "postSourceSha": "5b63c7aea5f18bb7c972957356cf3161cda61901",
+  "controllerOnlyInstall": true,
+  "selectiveSource": {
+    "schema": "ZGMINI_CONTROLLER_SELECTIVE_SOURCE_V1",
+    "branch": "codex/native-core-readonly-installed-overlay",
+    "mainSha": "eb1117bd59aef1ab6bf4554ec801034b6e7dfb64",
+    "customPaths": [
+      "controller/operations.mjs",
+      "controller/pc-source-origin-readonly.mjs"
+    ]
+  }
+}
