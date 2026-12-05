@@ -19,7 +19,7 @@
         {
           "anchor": "  let employmentR6Collection={status:'DISABLED',providerRequests:0};",
           "position": "after",
-          "text": "\n  let ionqSubmissions={status:'SKIPPED_NON_CORE',providerRequests:0};"
+          "text": "  let ionqSubmissions={status:'SKIPPED_NON_CORE',providerRequests:0};\n"
         },
         {
           "anchor": "  // Reports contain statuses only; provider URLs, credentials, and exception messages are excluded.",
@@ -29,7 +29,7 @@
         {
           "anchor": "  report.employmentR6Collection=employmentR6Collection;",
           "position": "after",
-          "text": "\n  report.ionqSubmissions=ionqSubmissions;"
+          "text": "  report.ionqSubmissions=ionqSubmissions;\n"
         }
       ]
     },
