@@ -55,18 +55,10 @@ export function compareAndSwapVersionedWriterConfigSource({file,expected,from,to
  const current=readVerifiedActivation();
  need(valid(current)&&current.source===from&&current.receiptSha256===expectedActivation.receiptSha256,'WRITER_RELEASE_ACTIVATION_DRIFT_STOP');
  need(Buffer.isBuffer(expected)&&fs.readFileSync(file).equals(expected),'WRITER_B_CONFIG_EXTERNAL_DRIFT_STOP');
- const old=JSON.parse(expected.toString('utf8'));
- const matches=[...expected.toString('utf8').matchAll(/"sourceActivation"\s*:\s*"([a-f0-9]{64})"/g)];
- need(old.source===from&&old.sourceActivation===current.receiptSha256&&matches.length===1&&matches[0][1]===current.receiptSha256,'WRITER_RELEASE_ACTIVATION_CONFIG_MISMATCH');
- const sourceBytes=replaceConfigOnly(expected,from,to);
- if(sourceBytes.equals(expected))return {changed:false};
- need(typeof id==='string'&&/^[a-z0-9][a-z0-9-]{7,79}$/i.test(id)&&digest(manifestSha256)&&typeof recordActivationIntent==='function','WRITER_RELEASE_ACTIVATION_INTENT_REQUIRED');
- const intent={schema:'ZGMINI_WRITER_RELEASE_ACTIVATION_V1',requestId:id,manifestSha256,previousReceiptSha256:current.receiptSha256,from,to,configBeforeSha256:hash(expected)};
- const receiptSha256=hash(Buffer.from(JSON.stringify(intent)+'\n','utf8'));
- const text=sourceBytes.toString('utf8');
- const m=[...text.matchAll(/"sourceActivation"\s*:\s*"([a-f0-9]{64})"/g)][0];
- const bytes=Buffer.from(text.slice(0,m.index)+m[0].replace(current.receiptSha256,receiptSha256)+text.slice(m.index+m[0].length),'utf8');
- need(JSON.stringify({...old,source:to,sourceActivation:receiptSha256})===JSON.stringify(JSON.parse(bytes.toString('utf8'))),'WRITER_RELEASE_ACTIVATION_CONFIG_MISMATCH');
+ const planned=buildVersionedConfigTransition({expected,from,to,id,manifestSha256,previousReceiptSha256:current.receiptSha256});
+ if(!planned.changed)return {changed:false};
+ need(typeof recordActivationIntent==='function','WRITER_RELEASE_ACTIVATION_INTENT_REQUIRED');
+ const {bytes,intent,receiptSha256}=planned;
  // Trusted existing request journal must persist and read back this intent
  // before returning its hash. Failure never authorizes a retry or a write.
  const recorded=recordActivationIntent({...intent,receiptSha256,configAfterSha256:hash(bytes)});
@@ -76,4 +68,22 @@ export function compareAndSwapVersionedWriterConfigSource({file,expected,from,to
  need(fs.readFileSync(file).equals(expected),'WRITER_B_CONFIG_EXTERNAL_DRIFT_STOP');
  atomicBytes(file,bytes,id);
  return {changed:true,source:to,receiptSha256};
+}
+
+// Exact, read-only reconstruction also used by successor recovery.
+export function buildVersionedConfigTransition({expected,from,to,id,manifestSha256,previousReceiptSha256}){
+ need(Buffer.isBuffer(expected)&&sha(from)&&sha(to)&&digest(previousReceiptSha256),'WRITER_RELEASE_ACTIVATION_UNVERIFIED');
+ const old=JSON.parse(expected.toString('utf8'));
+ const matches=[...expected.toString('utf8').matchAll(/"sourceActivation"\s*:\s*"([a-f0-9]{64})"/g)];
+ need(old.source===from&&old.sourceActivation===previousReceiptSha256&&matches.length===1&&matches[0][1]===previousReceiptSha256,'WRITER_RELEASE_ACTIVATION_CONFIG_MISMATCH');
+ const sourceBytes=replaceConfigOnly(expected,from,to);
+ if(sourceBytes.equals(expected))return {changed:false};
+ need(typeof id==='string'&&/^[a-z0-9][a-z0-9-]{7,79}$/i.test(id)&&digest(manifestSha256),'WRITER_RELEASE_ACTIVATION_INTENT_REQUIRED');
+ const intent={schema:'ZGMINI_WRITER_RELEASE_ACTIVATION_V1',requestId:id,manifestSha256,previousReceiptSha256:previousReceiptSha256,from,to,configBeforeSha256:hash(expected)};
+ const receiptSha256=hash(Buffer.from(JSON.stringify(intent)+'\n','utf8'));
+ const text=sourceBytes.toString('utf8');
+ const m=[...text.matchAll(/"sourceActivation"\s*:\s*"([a-f0-9]{64})"/g)][0];
+ const bytes=Buffer.from(text.slice(0,m.index)+m[0].replace(previousReceiptSha256,receiptSha256)+text.slice(m.index+m[0].length),'utf8');
+ need(JSON.stringify({...old,source:to,sourceActivation:receiptSha256})===JSON.stringify(JSON.parse(bytes.toString('utf8'))),'WRITER_RELEASE_ACTIVATION_CONFIG_MISMATCH');
+ return {changed:true,bytes,intent,receiptSha256};
 }
