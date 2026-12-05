@@ -83,5 +83,10 @@
       "change": "M",
       "afterSha256": "6172d52eae2b616f265934a87ecffa46f351f9a4e232f92c003bee8afb44dc5e"
     }
+  ],
+  "protectedPaths": [
+    "scripts/pc-writer/collect-local.mjs",
+    "scripts/pc-writer/core-origin-runtime.mjs",
+    "scripts/pc-writer/publication-guard.mjs"
   ]
 }
