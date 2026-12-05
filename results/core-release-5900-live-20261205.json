@@ -1,0 +1,217 @@
+{
+  "schema": "ZGMINI_CORE_RELEASE_5900_LIVE_EVIDENCE_V1",
+  "registration": {
+    "issue": 6033,
+    "requestId": "59000000-6031-4db6-9c31-202612050007",
+    "source": "0b765b4da63ab759c31d794bc0857646cc1b2c71",
+    "manifestSha256": "2ae5cb686857accd60f0fddecbc5ec031b05852bb7ce95be9d879c304ff28f32",
+    "legacySource": "72e78ff9fa311840b573973198db2a48fdda76ad",
+    "files": 3339,
+    "bytes": 180372850,
+    "taskDefinitionSha256": "dd81987c7efa4b1e343af30329a580613bb920dec89c1aa7a436ef935f0bb028"
+  },
+  "firstTaskStart": {
+    "observedAt": "2026-12-05T09:22:02.860Z",
+    "pid": 32932,
+    "createdAtMs": 1796462403524,
+    "runId": "2f676aa4-2e9f-4197-b98e-b98127c17a20",
+    "source": "0b765b4da63ab759c31d794bc0857646cc1b2c71",
+    "nativeOriginVerified": true
+  },
+  "beforeActivate": {
+    "observedAt": "2026-12-05T13:23:29.230Z",
+    "pid": 2140,
+    "createdAtMs": 1796476804131,
+    "runId": "adc74469-b6a0-4220-b714-c452c66c74f1",
+    "source": "0b765b4da63ab759c31d794bc0857646cc1b2c71",
+    "nativeOriginVerified": true
+  },
+  "afterActivate": {
+    "observedAt": "2026-12-05T13:26:03.932Z",
+    "selectedSource": "d5ec4a279d20bd4b1fff867697ef1047dd74d073",
+    "runningSource": "0b765b4da63ab759c31d794bc0857646cc1b2c71",
+    "pid": 2140,
+    "runId": "adc74469-b6a0-4220-b714-c452c66c74f1",
+    "ownerAlive": true,
+    "nativeOriginVerified": true,
+    "legacySource": "72e78ff9fa311840b573973198db2a48fdda76ad"
+  },
+  "oldVersionFinished": {
+    "at": "2026-12-05T13:28:37.910Z",
+    "pid": 2140,
+    "source": "0b765b4da63ab759c31d794bc0857646cc1b2c71",
+    "origin": "TASK_ENGINE_WMI_CAPTURED_AT_START",
+    "status": "PUBLICATION_NOT_VERIFIED"
+  },
+  "oldVersionPublicationAfterActivation": {
+    "at": "2026-12-05T13:25:49.644Z",
+    "source": "0b765b4da63ab759c31d794bc0857646cc1b2c71",
+    "status": "VERIFIED_WITH_GAPS",
+    "failures": [
+      {
+        "id": "composite-archive-local",
+        "reason": "COMPOSITE_OBSERVATION_UNVERIFIED"
+      }
+    ],
+    "d1CalendarReadback": "MATCHED"
+  },
+  "receiver": {
+    "status": "PASS",
+    "source": "8edb8d25284c1fe4b5cb63ef577cb499eacf90db",
+    "code": "STOPPED_RECEIVER_HANDOFF_AND_WINDOWS_ORIGIN_VERIFIED"
+  },
+  "nextVersionTaskStart": {
+    "observedAt": "2026-12-05T13:30:28.502Z",
+    "pid": 19604,
+    "createdAtMs": 1796477404155,
+    "runId": "876611a5-27df-4712-964f-bdc629b0e66f",
+    "source": "d5ec4a279d20bd4b1fff867697ef1047dd74d073",
+    "nativeOriginVerified": true
+  },
+  "restore": {
+    "issue": 6038,
+    "requestId": "59000000-6031-4db6-9c31-202612050010",
+    "status": "SUCCEEDED",
+    "writerStatus": "WRITER_NATIVE_CORE_REGISTERED",
+    "route": "INDEPENDENT_MAINTENANCE_RECEIVER",
+    "source": "0b765b4da63ab759c31d794bc0857646cc1b2c71",
+    "manifestSha256": "2ae5cb686857accd60f0fddecbc5ec031b05852bb7ce95be9d879c304ff28f32",
+    "reportUploadStatus": "VERIFIED",
+    "activeSource": "d5ec4a279d20bd4b1fff867697ef1047dd74d073",
+    "activePid": 19604,
+    "selectedSource": "0b765b4da63ab759c31d794bc0857646cc1b2c71",
+    "observedAt": "2026-12-05T13:35:39.945Z"
+  },
+  "versions": [
+    {
+      "requestId": "59000000-6031-4db6-9c31-202612050007",
+      "source": "0b765b4da63ab759c31d794bc0857646cc1b2c71",
+      "files": 3339,
+      "bytes": 180372850,
+      "claimAt": "2026-12-05T09:18:50.450Z",
+      "finalizedAt": "2026-12-05T09:19:38.114Z",
+      "durationMs": 47664,
+      "taskPaused": false,
+      "taskDefinitionSha256": "dd81987c7efa4b1e343af30329a580613bb920dec89c1aa7a436ef935f0bb028"
+    },
+    {
+      "requestId": "59000000-6031-4db6-9c31-202612050009",
+      "source": "d5ec4a279d20bd4b1fff867697ef1047dd74d073",
+      "files": 3339,
+      "bytes": 180372942,
+      "claimAt": "2026-12-05T13:24:13.203Z",
+      "finalizedAt": "2026-12-05T13:25:30.607Z",
+      "durationMs": 77404,
+      "taskPaused": false,
+      "taskDefinitionSha256": "dd81987c7efa4b1e343af30329a580613bb920dec89c1aa7a436ef935f0bb028"
+    }
+  ],
+  "validation": {
+    "scope": "CORE_IMMUTABLE_VERSION_LIFECYCLE",
+    "status": "PASS",
+    "readonlyPreparationMs": 22946,
+    "localMarketSnapshots": 105,
+    "localFeedSnapshots": 2995,
+    "nonBlocking": [
+      {
+        "code": "COMPOSITE_OBSERVATION_UNVERIFIED",
+        "cause": "Current stored consumption domain PARTIAL; overall score unavailable. Composite archive preserves this evidence stop; legacy/native business modules are identical."
+      }
+    ],
+    "restoredVersionEvidenceReused": "Same source/manifest/Node/DB bindings already verified in original Native execution; restored Task start independently verified.",
+    "releaseVerificationOverhead": [
+      {
+        "source": "0b765b4da63ab759c31d794bc0857646cc1b2c71",
+        "files": 3339,
+        "wallMs": 702,
+        "cpuUserMs": 219,
+        "cpuSystemMs": 360,
+        "rssBeforeBytes": 61984768,
+        "rssAfterBytes": 74010624,
+        "operationalWrites": 0,
+        "providerRequests": 0,
+        "scope": "READONLY_INSTALLED_RELEASE_STARTUP_VERIFICATION"
+      },
+      {
+        "source": "d5ec4a279d20bd4b1fff867697ef1047dd74d073",
+        "files": 3339,
+        "wallMs": 652,
+        "cpuUserMs": 141,
+        "cpuSystemMs": 438,
+        "rssBeforeBytes": 61874176,
+        "rssAfterBytes": 73641984,
+        "operationalWrites": 0,
+        "providerRequests": 0,
+        "scope": "READONLY_INSTALLED_RELEASE_STARTUP_VERIFICATION"
+      }
+    ],
+    "publicApi": {
+      "url": "https://zgmini.kr/api/market-score",
+      "httpStatus": 200,
+      "schemaValid": true,
+      "projectionMatched": true,
+      "apiProjectionSha256": "4c2d733ccbae48495b1a866843e6e04938fa29ca3543eda0dec92a5c5279ce3a",
+      "localProjectionSha256": "4c2d733ccbae48495b1a866843e6e04938fa29ca3543eda0dec92a5c5279ce3a",
+      "apiUpdatedAt": "2026-12-05T13:44:46.811Z",
+      "localUpdatedAt": "2026-12-05T13:44:46.811Z",
+      "overallStatus": "PARTIAL",
+      "domainCount": 12,
+      "elapsedMs": 1082,
+      "operationalWrites": 0,
+      "providerRequests": 0,
+      "publicApiRequests": 1
+    }
+  },
+  "newVersionFinishedAfterRestore": {
+    "at": "2026-12-05T13:38:51.763Z",
+    "pid": 25548,
+    "source": "72e78ff9fa311840b573973198db2a48fdda76ad",
+    "origin": "START_ONLY_UNVERIFIED",
+    "status": "PUBLICATION_NOT_VERIFIED",
+    "earnings": "SKIPPED_KOREA_LANE"
+  },
+  "newVersionPublicationAfterRestore": {
+    "at": "2026-12-05T13:37:07.149Z",
+    "source": "72e78ff9fa311840b573973198db2a48fdda76ad",
+    "status": "VERIFIED_WITH_GAPS",
+    "market": "VERIFIED",
+    "d1CalendarReadback": "MATCHED",
+    "failures": [
+      {
+        "id": "composite-archive-local",
+        "reason": "COMPOSITE_OBSERVATION_UNVERIFIED"
+      }
+    ]
+  },
+  "restoredTaskStart": {
+    "observedAt": "2026-12-05T13:41:25.473Z",
+    "pid": 31984,
+    "createdAtMs": 1796478004339,
+    "runId": "b45b827c-51bc-4020-8ac1-44ca796a1498",
+    "source": "0b765b4da63ab759c31d794bc0857646cc1b2c71",
+    "nativeOriginVerified": true,
+    "activationId": "59000000-6031-4db6-9c31-202612050010"
+  },
+  "finalState": {
+    "selectedSource": "0b765b4da63ab759c31d794bc0857646cc1b2c71",
+    "legacySource": "72e78ff9fa311840b573973198db2a48fdda76ad",
+    "taskDefinitionUnchanged": true,
+    "launcherLeafUnchanged": true,
+    "stableEntryUnchanged": true,
+    "writerInstallLockAbsent": true,
+    "restoredCoreRunning": true
+  },
+  "restoredVersionPublication": {
+    "at": "2026-12-05T13:44:45.892Z",
+    "source": "0b765b4da63ab759c31d794bc0857646cc1b2c71",
+    "status": "VERIFIED_WITH_GAPS",
+    "market": "VERIFIED",
+    "d1CalendarReadback": "MATCHED",
+    "failures": [
+      {
+        "id": "composite-archive-local",
+        "reason": "COMPOSITE_OBSERVATION_UNVERIFIED"
+      }
+    ]
+  }
+}

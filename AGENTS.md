@@ -1,3 +1,7 @@
+## 2026-12-05 실제 불변 Core 버전 운영 (#5900)
+
+Core source 갱신은 [실제 경로·명세·복원 정본](docs/operations/immutable-core-release.md)을 따른다. #6033 최초 등록, #6036 실행 중 다음 버전 선택, #6038 기존 독립 B 복원 및 JSON/TXT 회수의 실PC 증거를 재사용한다. mutable checkout helper 선설치·Core 종료 대기·사용자 Windows 수동 실행·추가 Owner 승인을 새 필수조건으로 만들지 않는다. 진행 중 실행의 source pin과 공유 DB 단일 Core 진입은 유지한다. 등록 영수증, 실제 Task 실행, 시장 게시/업무 입력 PARTIAL을 구분한다.
+
 ## 최우선 조회·반환 규칙 — 2026-12-04
 
 **모든 담당자·신규 대화는 첫 Issue/원장 조회 전에 이 규칙부터 적용한다.** `#issuecomment-<ID>`는 인증 REST `GET /repos/{owner}/{repo}/issues/comments/{ID}`로 해당 댓글만 읽는다. 일반 업무에서 공용 #68 전체 댓글/전체 스레드 조회(`fetch_issue_comments` 포함)를 금지한다. ID 미상은 자기 Issue/requestId·직접 링크부터 찾고 필요한 페이지를 제한 조회한 뒤 대화에 반환하기 전에 관련 필드만 선별한다. 지침/코드/로그도 필요한 구간만 조회한다. 전수조사가 실제 필요한 경우 페이지별 확인·중복 제거·누락 검증을 유지하되 전체 원문을 대화에 넣지 않는다. 마지막 유효 증거를 재사용하고 새 요청/회신에 정확한 직접 링크를 남긴다. 기존 인증·권한·안전·증거 보존은 유지하며 새 실행 Gate를 만들지 않는다. [상세 공통 정본](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/main/docs/PC_AUTOMATION_STANDARD.md#조회출력대화-인계의-범위-관리) · [#5688](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5688).

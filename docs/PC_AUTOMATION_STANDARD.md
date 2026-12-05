@@ -355,3 +355,7 @@ MarketParquet는 2026-11-20 승인된 유료 계약을 유지한다(2026-12-03 �
 ## 불변 Core 버전 운영 경로 (#5900)
 
 Core source 변경은 [불변 Core 실행·설치·복원 절차](operations/immutable-core-release.md)를 사용한다. 진행 중 실행은 원본 버전을 유지하고 다음 Task만 새 버전을 선택한다. 기존 독립 B envelope와 Writer Claim/백업/CAS를 재사용하며 Native 버전 활성 중 legacy mutable 설치를 반복하지 않는다. 등록 성공과 실제 Runtime 검증을 구분한다.
+
+### #5900 실PC 경로 재사용 — 2026-12-05
+
+[정본의 실제 성공 증거](operations/immutable-core-release.md#2026-12-05-실제-증거)를 재사용한다. #6038은 일반챗과 같은 기존 독립 B 7필드 요청에서 실제 복원·결과 JSON/TXT 회수까지 검증됐다. Core Source 갱신마다 mutable helper 선설치·추가 Owner 승인·새 Workflow를 요구하지 않는다. effect는 원본 Git Blob SHA256으로 고정하고, Core release SHA와 후보 Main SHA를 구분한다. 설치 등록/실제 Task/게시 입력 PARTIAL을 분리해 판정한다.
