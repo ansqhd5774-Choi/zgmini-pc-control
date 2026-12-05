@@ -1,0 +1,9 @@
+schema=ZGMINI_PC_RESULT_V1
+jobId=run-47478631436-1-seat-5
+requestId=pc-5900-6022-core-lock-observation-20261205-01
+operation=inflation-core-lock-observation-readonly
+seat=5
+status=STATE_UNKNOWN
+code=PUBLIC_RESULT_CODE_REDACTED
+actualExecutionSha=f26d3c07ee4db79270659e4b048592904bbf6537
+reportTransfer={"status":"SUMMARY_ONLY","code":"PUBLIC_REPOSITORY_REDACTED"}
