@@ -519,3 +519,57 @@ for(const [name,edit] of [
  const x=bootstrapApprovalFixture();edit(x);
  assert.throws(()=>authorizeIndependentCoreBootstrap(x),/^Error: WRITER_/);
 });
+
+async function authenticatedBootstrapTransaction(t){
+ const fs=await import('node:fs'),os=await import('node:os'),path=await import('node:path');
+ const {applyAuthenticatedReleaseBootstrap}=await import('./release-activation-journal.mjs');
+ const x=bootstrapApprovalFixture(),raw=Buffer.from(JSON.stringify({source:x.manifest.initialSourceSha,enabled:true,collectionTarget:'pc'})+'\n');
+ const h=sha256(raw);
+ x.ledger.report.result.r6Config.configSha256=h;
+ x.observed.originalConfigSha256=h;x.manifest.configBeforeSha256=h;x.bind();
+ const auth=authorizeIndependentCoreBootstrap(x),m=auth.manifest;
+ const root=fs.realpathSync.native(fs.mkdtempSync(path.join(fs.realpathSync.native(os.tmpdir()),'zgmini-auth-bootstrap-')));
+ const journalRoot=path.join(root,'writer-b-install-once'),dir=path.join(journalRoot,auth.requestId),journal=path.join(dir,'journal.jsonl'),sharedLock=path.join(root,'writer-source-install.lock'),configPath=path.join(root,'config.json');
+ fs.mkdirSync(dir,{recursive:true});fs.writeFileSync(configPath,raw);
+ const fd=fs.openSync(sharedLock,'wx');fs.writeSync(fd,auth.requestId);fs.fsyncSync(fd);
+ t.after(()=>{fs.closeSync(fd);fs.rmSync(root,{recursive:true,force:true})});
+ const phases=['CLAIMED','CLAIMED','BACKED_UP','RELEASE_BOOTSTRAP_STAGE_INTENT','RELEASE_SOURCE_STAGED'];
+ fs.writeFileSync(journal,phases.map((v,i)=>JSON.stringify({[i?'phase':'status']:v})).join('\n')+'\n');
+ const proof={requestId:auth.requestId,manifestSha256:auth.manifestSha256,source:m.initialSourceSha,treeOid:m.initialTreeOid,configBeforeSha256:m.configBeforeSha256,taskXmlSha256:m.taskXmlSha256,launcherProofSha256:m.launcherProofSha256,closureSha256:m.closureSha256,executionConfigSha256:m.executionConfigSha256,authorizedNow:true,scopeVerified:true,launcherInstalledVerified:true,releaseClosureVerified:true,taskBindingVerified:true};
+ const args={auth,journalRoot,sharedLock,fd,configPath,expected:raw,readNativeProof:()=>({...proof})};
+ const apply=(over={})=>applyAuthenticatedReleaseBootstrap({...args,...over});
+ return {fs,raw,auth,proof,args,journal,configPath,sharedLock,apply};
+}
+test('authenticated bootstrap grant composes actual journal and configuration replacement',async t=>{
+ const f=await authenticatedBootstrapTransaction(t);
+ const r=f.apply();assert.equal(r.observation,'AFTER_CONFIG_OBSERVED');
+ assert.deepEqual(JSON.parse(f.fs.readFileSync(f.configPath)),{...JSON.parse(f.raw),sourceActivation:r.receiptSha256});
+ assert.equal(JSON.parse(f.fs.readFileSync(f.journal,'utf8').trimEnd().split('\n').at(-1)).intent.manifestSha256,f.auth.manifestSha256);
+ assert.throws(()=>f.apply(),{code:'WRITER_B_CONFIG_EXTERNAL_DRIFT_STOP'});
+});
+test('authenticated transaction rejects copied or legacy grant without touching files',async t=>{
+ const f=await authenticatedBootstrapTransaction(t),before=f.fs.readFileSync(f.journal);
+ for(const auth of [{...f.auth},authorizeIndependentScopedWriter(independentFixture())]){
+  assert.throws(()=>f.apply({auth}),{code:'WRITER_BOOTSTRAP_UNVERIFIED_ISSUE_STOP'});
+ }
+ assert.deepEqual(f.fs.readFileSync(f.configPath),f.raw);assert.deepEqual(f.fs.readFileSync(f.journal),before);
+});
+test('native launcher, closure, task binding and digest mismatch refuse before durable intent',async t=>{
+ const f=await authenticatedBootstrapTransaction(t),before=f.fs.readFileSync(f.journal);
+ for(const changes of [{launcherInstalledVerified:false},{releaseClosureVerified:false},{taskBindingVerified:false},{treeOid:'f'.repeat(40)},{launcherProofSha256:H('wrong')},{requestId:'other-request'},{authorizedNow:false}]){
+  assert.throws(()=>f.apply({readNativeProof:()=>({...f.proof,...changes})}),{code:'WRITER_BOOTSTRAP_NATIVE_PROOF_UNVERIFIED'});
+ }
+ assert.deepEqual(f.fs.readFileSync(f.journal),before);assert.deepEqual(f.fs.readFileSync(f.configPath),f.raw);
+});
+test('native proof revocation after journal intent does not replace config',async t=>{
+ const f=await authenticatedBootstrapTransaction(t);let n=0;
+ assert.throws(()=>f.apply({readNativeProof:()=>({...f.proof,authorizedNow:++n===1})}),{code:'WRITER_BOOTSTRAP_NATIVE_PROOF_UNVERIFIED'});
+ assert.deepEqual(f.fs.readFileSync(f.configPath),f.raw);
+ assert.equal(JSON.parse(f.fs.readFileSync(f.journal,'utf8').trimEnd().split('\n').at(-1)).phase,'RELEASE_BOOTSTRAP_INTENT');
+ assert.throws(()=>f.apply(),{code:'WRITER_ACTIVATION_ALREADY_RECORDED_STOP'});
+});
+test('authenticated bootstrap rejects wrong lock descriptor before recording intent',async t=>{
+ const f=await authenticatedBootstrapTransaction(t),before=f.fs.readFileSync(f.journal),other=f.fs.openSync(f.configPath,'r');
+ try{assert.throws(()=>f.apply({fd:other}),{code:'WRITER_ACTIVATION_LOCK_OWNER_STOP'})}finally{f.fs.closeSync(other)}
+ assert.deepEqual(f.fs.readFileSync(f.journal),before);assert.deepEqual(f.fs.readFileSync(f.configPath),f.raw);
+});
