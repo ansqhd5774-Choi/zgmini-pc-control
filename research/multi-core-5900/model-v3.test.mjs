@@ -29,13 +29,13 @@ function testsV3(createV3,indexedFixture){
  function setup(cap=3,history=0){
   const approved=new Set([v1.id,v2.id,bad.id]),effects=new Map(),exits=new Set(),seals=new Set(),noSpawn=new Set();
   const store=indexedFixture({revision:'p1',maxWorkers:cap,contracts},history);
-  const proof={release:(r,e)=>approved.has(r.id)&&r.id===e,resources:(l,c,scope)=>c.resources.map(([k,mode])=>({key:k==='alias-db1'?'db1':k==='partition'?scope:k,mode})),input:()=>true,launch:(j,e)=>e===j.fence,process:(j,e)=>e===j.fence?{identity:'p:'+j.fence}:null,exit:(j,e)=>e===j.fence&&exits.has(e),effect:(j,e)=>e===j.fence?effects.get(e):null,noSpawn:(j,e)=>e===j.fence&&noSpawn.has(e)?{authorityRevoked:true,noProcess:true,noEffect:true}:null,sealedGeneration:(j,v)=>seals.has(v.revision)};
+  const proof={release:(r,e)=>approved.has(r.id)&&r.id===e,resources:(l,c,scope)=>c.resources.map(([k,mode])=>({key:k==='alias-db1'?'db1':k==='partition'?scope:k,mode})),input:()=>true,launch:(j,e)=>e===j.fence,process:(j,e)=>e===j.fence?{identity:'p:'+j.fence}:null,exit:(j,e)=>e===j.fence&&exits.has(e),effect:(j,e)=>e===j.fence?effects.get(e):null,noSpawn:(j,e)=>e===j.fence&&noSpawn.has(e)?{authorityRevoked:true,noProcess:true,noEffect:true}:null,sealedGeneration:(j,v)=>seals.has(v.revision),historicalEffect:(j,effect)=>effect.storageClass==='historical'&&seals.has(j.inputs[0]?.revision)};
   const model=()=>createV3({store,proof}),m=model();
   for(const r of [v1,v2,bad])m.prepare(r,r.id);for(const l of Object.keys(contracts))m.select(l,null,v1.id,v1.id);
   const p=l=>store.read('active',l),claim=(jobId,l,scope,a=m,expected=p(l))=>a.start({jobId,lane:l,scope,expected,launchEvidence:expected.id});
   const launch=j=>{m.beginLaunch(j.jobId,j.fence,j.fence);return m.attachProcess(j.jobId,j.fence,j.fence)};
   const start=(...args)=>launch(claim(...args));
-  const done=(j,outputs=null)=>{exits.add(j.fence);effects.set(j.fence,outputs===null?{kind:'no-effect'}:{kind:'committed',outputs});return m.finish(j.jobId,j.fence,{exitEvidence:j.fence,effectEvidence:j.fence})};
+  const done=(j,outputs=null,storageClass='current')=>{exits.add(j.fence);effects.set(j.fence,outputs===null?{kind:'no-effect'}:{kind:'committed',outputs,storageClass});return m.finish(j.jobId,j.fence,{exitEvidence:j.fence,effectEvidence:j.fence})};
   const unknown=(j,exited)=>{if(exited)exits.add(j.fence);return m.finish(j.jobId,j.fence,{exitEvidence:j.fence})};
   const out=(key,revision,previousRevision=null)=>({key,revision,previousRevision,digest:'1'.repeat(64)});
   return {m,model,store,p,claim,start,launch,done,unknown,out,approved,seals,noSpawn};
@@ -54,7 +54,7 @@ function testsV3(createV3,indexedFixture){
  test('running process cannot use no-spawn',()=>{const s=setup(),j=s.start('a','core');s.noSpawn.add(j.fence);stop(()=>s.m.reconcileNoSpawn('a',j.fence,j.fence),'LAUNCH_STATE')});
  test('unknown exit holds capacity',()=>{const s=setup(1);s.unknown(s.start('a','core'),false);stop(()=>s.claim('b','research'),'CAPACITY')});
  test('live DB read keeps conservative protection',()=>{const s=setup();s.start('r','liveRead');stop(()=>s.start('a','core'),'RESOURCE_BUSY')});
- test('sealed historical generation verified',()=>{const s=setup();s.done(s.start('c1','core'),[s.out('raw','r1')]);const b=s.start('b','calc');s.seals.add('r1');s.done(s.start('c2','core'),[s.out('raw','r2','r1')]);check(s.done(b,[s.out('score','s1')]).state==='COMMITTED')});
+ test('sealed historical generation verified',()=>{const s=setup();s.done(s.start('c1','core'),[s.out('raw','r1')]);const b=s.start('b','calc');s.seals.add('r1');s.done(s.start('c2','core'),[s.out('raw','r2','r1')]);const r=s.done(b,[s.out('score','s1')],'historical');check(r.state==='COMMITTED'&&r.promotion==='HISTORICAL_ONLY'&&!s.store.read('outputs','score'));stop(()=>s.claim('p','publish'),'INPUT_UNVERIFIED')});
  test('unverified historical generation remains unknown',()=>{const s=setup();s.done(s.start('c1','core'),[s.out('raw','r1')]);const b=s.start('b','calc');s.done(s.start('c2','core'),[s.out('raw','r2','r1')]);check(s.done(b,[s.out('score','s1')]).code==='INPUT_DRIFT')});
  test('publish missing input refused',()=>{const s=setup();stop(()=>s.claim('p','publish'),'INPUT_UNVERIFIED')});
  test('stale output CAS does not release resource',()=>{const s=setup();s.done(s.start('a','core'),[s.out('raw','r1')]);const b=s.start('b','core');check(s.done(b,[s.out('raw','r2')]).code==='OUTPUT_CAS');stop(()=>s.claim('c','other'),'RESOURCE_BUSY')});
@@ -63,6 +63,10 @@ function testsV3(createV3,indexedFixture){
  test('old release pin and delete guard',()=>{const s=setup(),j=s.start('a','core');s.m.select('core',s.p('core'),v2.id,v2.id);check(s.store.read('jobs','a').release.id===j.release.id);stop(()=>s.m.remove(v1.id),'RELEASE_IN_USE')});
  test('unverified release and incompatible release denied',()=>{const s=setup();s.approved.delete(v2.id);stop(()=>s.m.select('core',s.p('core'),v2.id,v2.id),'RELEASE_UNVERIFIED');stop(()=>s.m.select('core',s.p('core'),bad.id,bad.id),'MAINTENANCE_REQUIRED')});
  test('indexed hot path independent of completed history size',()=>{const rows=[100,1000,10000,100000].map(n=>{const s=setup(3,n);s.start('a','core');s.store.reset();s.claim('b','research');return {n,...s.store.metrics()}});check(rows.every(x=>x.gets===rows[0].gets&&x.heldVisits===1));return rows});
+ test('historical proof alone cannot authorize current output promotion',()=>{const s=setup();s.done(s.start('c1','core'),[s.out('raw','r1')]);const b=s.start('b','calc');s.seals.add('r1');s.done(s.start('c2','core'),[s.out('raw','r2','r1')]);check(s.done(b,[s.out('score','s1')]).code==='HISTORICAL_EFFECT_UNVERIFIED');check(!s.store.read('outputs','score'))});
+ test('fresh calculation and publication retain transitive lineage',()=>{const s=setup();s.done(s.start('c1','core'),[s.out('raw','r1')]);s.done(s.start('b','calc'),[s.out('score','s1')]);const p=s.start('p','publish');check(s.done(p,[s.out('public','p1')]).state==='COMMITTED');check(s.store.read('outputs','public').lineage.map(v=>v.key).join(',')==='raw,score')});
+ test('raw advancement after calculation prevents stale publication admission',()=>{const s=setup();s.done(s.start('c1','core'),[s.out('raw','r1')]);s.done(s.start('b','calc'),[s.out('score','s1')]);s.done(s.start('c2','core'),[s.out('raw','r2','r1')]);stop(()=>s.claim('p','publish'),'INPUT_LINEAGE_STALE')});
+ test('upstream changes during publish keep receipt unknown, not verified',()=>{const s=setup();s.done(s.start('c1','core'),[s.out('raw','r1')]);s.done(s.start('b','calc'),[s.out('score','s1')]);const p=s.start('p','publish');s.done(s.start('c2','core'),[s.out('raw','r2','r1')]);check(s.done(p,[s.out('public','p1')]).code==='INPUT_DRIFT');check(!s.store.read('outputs','public'))});
  return results;
 }
 for(const r of testsV3(createV3,indexedFixture))test(r.name,()=>assert.equal(r.pass,true,r.error));
