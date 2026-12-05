@@ -33,7 +33,7 @@ function versionedFixture(){
  rows.push({phase:'RELEASE_ACTIVATION_INTENT',intent:{...plan.intent,receiptSha256:plan.receiptSha256,configAfterSha256:hash(f.current)}},{phase:'FINALIZED',at:f.finalizedAt,outcome:'WRITER_RELEASE_ACTIVATED_VERIFIED',releaseRoot:root,provenanceSha256:hash(f.provenanceBytes),activationReceiptSha256:plan.receiptSha256});
  f.receipt.code='WRITER_RELEASE_ACTIVATED_VERIFIED';
  const bind=()=>{f.journalBytes=Buffer.from(rows.map(x=>JSON.stringify(x)).join('\n')+'\n');f.receipt.writerActivationJournalSha256=hash(f.journalBytes);};
- bind();return {...f,rows,bind};
+ bind();return Object.assign(f,{rows,bind});
 }
 test('exact versioned successor accepts only the CAS-generated two-field transition',()=>{
  const f=versionedFixture(),r=validateVersionedWriterConfigSuccessor(f);assert.equal(r.beforeSha256,hash(f.before));assert.equal(r.afterSha256,hash(f.current));assert.equal(r.sourceSha,f.head);assert.doesNotMatch(JSON.stringify(r),/DO_NOT_RETURN|enabled|releaseRoot/);
