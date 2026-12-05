@@ -23,13 +23,13 @@ function fixedRead(file,root){
  need(read.ok&&same(st,fs.lstatSync(file)),'WRITER_ACTIVATION_FILE_DRIFT_STOP');
  return read.bytes;
 }
-function journalInfo(journalRoot,requestId){
+function journalInfo(journalRoot,requestId,{bootstrap=false}={}){
  need(typeof requestId==='string'&&/^[a-z0-9][a-z0-9-]{7,79}$/i.test(requestId),'WRITER_ACTIVATION_REQUEST_STOP');
  const root=canonicalDir(journalRoot),dir=canonicalDir(path.join(root,requestId)),file=path.join(dir,'journal.jsonl');
  const raw=fixedRead(file,dir),text=raw.toString('utf8');
  need(text.endsWith('\n'),'WRITER_ACTIVATION_JOURNAL_PARTIAL_STOP');
  const rows=text.trimEnd().split('\n').map(x=>JSON.parse(x));
- const phases=rows.map((x,i)=>i===0?x.status:x.phase),prefix=['CLAIMED','CLAIMED','BACKED_UP','STAGED','RELEASE_FETCH_INTENT','RELEASE_FETCHED','RELEASE_SOURCE_STAGED'];
+ const phases=rows.map((x,i)=>i===0?x.status:x.phase),prefix=bootstrap?['CLAIMED','CLAIMED','BACKED_UP','RELEASE_BOOTSTRAP_STAGE_INTENT','RELEASE_SOURCE_STAGED']:['CLAIMED','CLAIMED','BACKED_UP','STAGED','RELEASE_FETCH_INTENT','RELEASE_FETCHED','RELEASE_SOURCE_STAGED'];
  need(phases.length>=prefix.length&&prefix.every((v,i)=>phases[i]===v),'WRITER_ACTIVATION_JOURNAL_SCOPE_STOP');
  return {dir,file,raw,rows,phases,prefix};
 }
@@ -45,7 +45,7 @@ function appendReleaseIntent({journalRoot,sharedLock,fd,scope},entry,phase){
  const lockRoot=canonicalDir(path.dirname(sharedLock));
  const lock=fixedRead(sharedLock,lockRoot);
  need(Number.isInteger(fd)&&fd>=0&&same(fs.fstatSync(fd),fs.lstatSync(sharedLock))&&lock.toString('utf8')===scope.requestId,'WRITER_ACTIVATION_LOCK_OWNER_STOP');
- const j=journalInfo(journalRoot,scope.requestId);
+ const j=journalInfo(journalRoot,scope.requestId,{bootstrap:phase==='RELEASE_BOOTSTRAP_INTENT'});
  need(j.phases.length===j.prefix.length,'WRITER_ACTIVATION_ALREADY_RECORDED_STOP');
  const line=Buffer.from(JSON.stringify({phase,at:new Date().toISOString(),intent:entry})+'\n','utf8');
  need(j.raw.length+line.length<=65536,'WRITER_ACTIVATION_JOURNAL_SIZE_STOP');
@@ -106,7 +106,7 @@ export function recordReleaseBootstrapIntent(args,intent){
 export function inspectReleaseBootstrap({journalRoot,configPath,scope}){
  const result=(status,code)=>({status,code,retryAllowed:false,activationAllowed:false});
  try{
-  const j=journalInfo(journalRoot,scope.requestId);
+  const j=journalInfo(journalRoot,scope.requestId,{bootstrap:true});
   need(j.phases.length===j.prefix.length+1&&j.phases.at(-1)==='RELEASE_BOOTSTRAP_INTENT','WRITER_BOOTSTRAP_JOURNAL_SCOPE_STOP');
   const intent=validateBootstrapIntent(j.rows.at(-1).intent,scope);
   const root=canonicalDir(path.dirname(configPath)),bytes=fixedRead(configPath,root),cfg=JSON.parse(bytes.toString('utf8')),h=hash(bytes);
