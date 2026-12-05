@@ -9,7 +9,8 @@ import {materializePinnedWorktree,inspectStagedRelease} from './release-worktree
 const hash=b=>createHash('sha256').update(b).digest('hex');
 const rid='01234567-89ab-4cde-8fab-0123456789ab';
 function fixture(t,{dependencies=false}={}){
- const temp=fs.mkdtempSync(path.join(os.tmpdir(),'zgmini-release-test-'));
+ // Use the actual created directory, not a host TEMP alias (e.g. Windows 8.3 path).
+ const temp=fs.realpathSync.native(fs.mkdtempSync(path.join(fs.realpathSync.native(os.tmpdir()),'zgmini-release-test-')));
  t.after(()=>fs.rmSync(temp,{recursive:true,force:true}));
  const source=path.join(temp,'live'),stage=path.join(temp,'stage'),releaseParent=path.join(temp,'releases'),hooks=path.join(temp,'hooks');
  for(const p of [source,releaseParent,hooks])fs.mkdirSync(p);
