@@ -90,10 +90,11 @@ export function applyApprovedInsertions(original,insertions,{filePath=null}={}){
    remove:op.position==='replace-exact'?1:0,text:op.text.slice(0,-1).split('\n')});
  }
  // Splice from the bottom so original line offsets never drift.
- prepared.sort((a,b)=>b.anchorIndex-a.anchorIndex);
+ // Preserve legacy insertion-only ordering; mixed edits use original anchors.
+ const replaced=prepared.some(op=>op.remove===1);
+ prepared.sort((a,b)=>replaced?b.anchorIndex-a.anchorIndex:b.index-a.index);
  for(const op of prepared)lines.splice(op.index,op.remove,...op.text);
  const patched=Buffer.from(lines.join(newline),'utf8');
- const replaced=prepared.some(op=>op.remove===1);
  need((replaced?!patched.equals(original):patched.length>original.length)&&patched.length>=1&&patched.length<=2_000_000,
   'WRITER_B_INSERT_RESULT_BYTES_STOP');
  return patched;
