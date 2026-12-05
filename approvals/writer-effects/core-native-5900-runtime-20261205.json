@@ -1,0 +1,87 @@
+{
+  "schema": "ZGMINI_WRITER_B_PREPARATION_EFFECT_V1",
+  "status": "PREPARATION_ONLY",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "sourceBranch": "codex/multi-core-architecture-5900",
+  "candidateSourceSha": "bfce945f30f755efa4c32ab0a423e846f14097ee",
+  "preimageIssueNumber": 6027,
+  "preimageRequestId": "pc-5900-native-runtime-preimage-20261205-01",
+  "preimageManifestPath": "approvals/writer-preimage/core-native-5900-runtime-20261205.json",
+  "preimageManifestSha256": "46dfc7e6ba8e9a0ccf06e95f4b856f89c3b82e66fe823fba8eb8b5fc516e277c",
+  "preimageExecutionSha": "f26d3c07ee4db79270659e4b048592904bbf6537",
+  "files": [
+    {
+      "path": "scripts/pc-writer/local-cycle.mjs",
+      "change": "M",
+      "afterSha256": "b9c77e54d8b2bc414361be5580e47ee61c7a56640e178be40ddb60e633c6c4c8",
+      "candidateSha256": "58b4e65a4ac185e1a5246482fb4eca3f420ffd744168be62fcd593575a635a5c",
+      "insertions": [
+        {
+          "anchor": "import fs from 'node:fs';",
+          "position": "before",
+          "text": "import {acceptPinnedCycleLock,pinnedCycleMetadata,markPinnedCycleOrigin,cycleOwnerAlive} from './core-release-native.mjs';\n"
+        },
+        {
+          "anchor": "const file=path.join(base,'local-cycle.lock');",
+          "position": "after",
+          "text": "const pinnedCycle=acceptPinnedCycleLock();\n"
+        },
+        {
+          "anchor": " let alive=true;try{process.kill(read(file).pid,0);}catch(error){if(error.code==='ESRCH')alive=false;}",
+          "position": "replace-exact",
+          "text": " let alive=cycleOwnerAlive(read(file));\n"
+        },
+        {
+          "anchor": "fs.writeFileSync(file,JSON.stringify({pid:process.pid,at:Date.now()}),{flag:'wx'});",
+          "position": "replace-exact",
+          "text": "fs.writeFileSync(file,JSON.stringify({...pinnedCycleMetadata(),pid:process.pid,at:Date.now()}),{flag:'wx'});\n"
+        },
+        {
+          "anchor": " const lane=process.argv.includes('--korea')?'korea':'core';",
+          "position": "before",
+          "text": " if(pinnedCycle)markPinnedCycleOrigin(coreOrigin);\n"
+        }
+      ]
+    },
+    {
+      "path": "scripts/pc-writer/d1.mjs",
+      "change": "M",
+      "afterSha256": "b878a27694021be42de44210320ad7fbb9095576693dd02a9159ab3deff0be1d"
+    },
+    {
+      "path": "scripts/pc-writer/core-release-native.mjs",
+      "change": "A",
+      "afterSha256": "72f8b412f4995a661f6e9cb44770005539b73cc53e621631294383c69e10ca4b"
+    },
+    {
+      "path": "scripts/pc-writer/core-origin-wmi.mjs",
+      "change": "M",
+      "afterSha256": "4ea76b82847a402fc5af2f7376d8613f13600b83a854798df2b2bb0d2da877ce"
+    },
+    {
+      "path": "scripts/pc-writer/core-release-launcher.mjs",
+      "change": "M",
+      "afterSha256": "5a9d96ad162d94040e06e08a8e7293a78130077d71e8de94c2d33eb6ab93c162"
+    },
+    {
+      "path": "scripts/pc-writer/theme-paid-cycle.mjs",
+      "change": "M",
+      "afterSha256": "b726e1cb829b5287d3675cc244d1f2e45ddc694f495fd420b79502d81ca2e6ec"
+    },
+    {
+      "path": "scripts/pc-writer/breadth-paid-cycle.mjs",
+      "change": "M",
+      "afterSha256": "247064c63e2e7fbafcaf73f740283434d3ab7b81c1779b8920286bbbbc1929c2"
+    },
+    {
+      "path": "scripts/pc-writer/us-breadth-paid-r2-cycle.mjs",
+      "change": "M",
+      "afterSha256": "dea174ffa2c51133f56fc46e367510c558d780c0ca3b002a668e4c1649686fa5"
+    },
+    {
+      "path": "scripts/pc-writer/earnings-r5-forward-prospective-cycle-r1.mjs",
+      "change": "M",
+      "afterSha256": "6172d52eae2b616f265934a87ecffa46f351f9a4e232f92c003bee8afb44dc5e"
+    }
+  ]
+}
