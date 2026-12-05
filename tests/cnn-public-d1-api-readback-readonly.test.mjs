@@ -510,13 +510,14 @@ test('W01 history-only corruption is not a current-score failure',async()=>{
  }
 });
 test('W01 actual stored zero and missing optional backcast are not replaced or silently equated',async()=>{
- const h=w01History();h.points[2]={label:'2026-12-02',value:45,coverage:100,missingFactors:[]};
- const f=w01GenerationFixture({history:h});f.body.domains[0].trend[0].value=0;
+ const h=w01History();h.points.splice(1,0,{label:'2026-11-26',value:45,coverage:100,missingFactors:[]});
+ const f=w01GenerationFixture({history:h});f.body.domains[0].trend.unshift({label:'2026-11-26',value:0});
  const g=w01GenerationFixture({history:h});
  // Match the actual stored point across each store, then verify finite union.
  const row={...f.row,body:JSON.stringify(f.body)},hash=createHash('sha256').update(row.body).digest('hex');
  f.row=row;Object.assign(f.local,{current:row,day:row,resultHash:hash,ledger:{...f.local.ledger,bodyHash:hash}});
- const r=await runW01(f);assert.equal(r.status,'PASS');assert.equal(r.history.displayFinite,4);
+ const r=await runW01(f);assert.equal(r.status,'PASS');assert.equal(r.history.displayFinite,4);assert.equal(r.history.displayComparisons.week,50);
+ assert.equal(r.publicPoint.comparisons.week,null);
  const absent=await runW01(g,{fetchFixed:async()=>w01GenerationFixture().body});
  assert.equal(absent.status,'STATE_UNKNOWN');assert.equal(absent.history.status,'STATE_UNKNOWN');
 });
@@ -536,6 +537,6 @@ test('W01 fixed D1 pair uses one bound SELECT, rejects extra/duplicate keys, pre
  }finally{db.close();}
 });
 test('W01 exact Writer timestamp permits a real UTC midnight boundary',async()=>{
- const f=w01GenerationFixture();f.local.writer.at='2026-12-02T23:59:59.000Z';
+ const f=w01GenerationFixture({minutes:-600});f.local.writer.at='2026-12-02T23:59:59.000Z';
  assert.equal((await runW01(f)).status,'PASS');
 });
