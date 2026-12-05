@@ -1,3 +1,4 @@
+import {nativeCoreForDataRoot} from './core-native-readonly.mjs';
 import {inspectW06FixedReceiptsReadonly} from './w06-fixed-receipt-readonly.mjs';
 import {inspectProcessInventoryReadonly,inspectServiceTaskInventoryReadonly} from './process-inventory-readonly.mjs';
 import {inspectPolicyCas} from './policy-cas-readonly.mjs';
@@ -323,7 +324,7 @@ export function readCore(dataRoot,{queryTask,retiredTaskEvidence=nativeRetiredIr
 export function nativeTaskXml(task){return execFileSync(path.join(process.env.SystemRoot||'C:/Windows','System32','schtasks.exe'),['/Query','/TN',task,'/XML'],{windowsHide:true,timeout:12000,maxBuffer:262144});}
 export async function runOperation(request,context){
  const {workspace,dataRoot,policy,host,queryTask=nativeTaskXml,retiredTaskEvidence=nativeRetiredIranEvidence}=context;
- if(request.operation==='process-inventory-readonly')return inspectProcessInventoryReadonly(context.processInventoryOptions??{});
+ if(request.operation==='process-inventory-readonly'){const result=await inspectProcessInventoryReadonly(context.processInventoryOptions??{}),native=nativeCoreForDataRoot(dataRoot);return native&&native.mode!=='LEGACY'?{...result,nativeCore:native}:result;}
  if(request.operation==='process-service-task-inventory-readonly')return inspectServiceTaskInventoryReadonly(context.processInventoryOptions??{});
  if(request.operation==='controller-operating-audit-readonly')return inspectControllerOperatingAuditReadonly();
  if(request.operation==='w06-fixed-receipt-readonly')return inspectW06FixedReceiptsReadonly();
@@ -347,6 +348,7 @@ export async function runOperation(request,context){
    {taskXmlHashes:context.protectedTaskHashes,retiredTaskEvidence:retiredProbe,onStage}:
    {queryTask,retiredTaskEvidence:retiredProbe,onStage};
   const core=readCore(dataRoot,options);
+   const native=nativeCoreForDataRoot(dataRoot);if(native&&native.mode!=='LEGACY'){core.nativeCore=native;core.legacyApprovedSourceSha=core.approvedSourceSha;core.selectedSourceSha=native.selected?.sourceSha??null;core.approvedSourceSha=native.active?.verified?native.active.sourceSha:native.selected?.sourceSha??core.approvedSourceSha;core.approvalScope=native.active?.verified?'EXECUTING_NATIVE_RELEASE':'SELECTED_RELEASE';}
    core.usBreadthR2=inspectUsBreadthR2PrivateReadonly(dataRoot,{approvedSourceSha:core.approvedSourceSha});
    const taskObservationUnverified=partial||core.retiredTaskObservation==='UNVERIFIED';
    return {status:taskObservationUnverified?'STATE_UNKNOWN':'PASS',
@@ -370,7 +372,7 @@ export async function runOperation(request,context){
  if(request.operation==='cnn-public-d1-api-readback-readonly')return await inspectCnnPublicReadback(dataRoot);
  // Retain the operation ID for historical compatibility, but deny new execution.
  if(request.operation==='alpaca-quota-readonly')return {status:'BLOCKED',code:'PROVIDER_REMOVED_ALPACA_REQUEST_DENIED',operationalWrites:0,providerCalls:0,d1Writes:0};
- if(request.operation==='pc-source-preflight')return inspectPcSource({dataRoot,coreTaskXml:queryTask('ZGMINI-PC-Local-Core')});
+ if(request.operation==='pc-source-preflight')return inspectPcSource({dataRoot,coreTaskXml:queryTask('ZGMINI-PC-Local-Core'),observeNative:true});
  if(request.operation==='writer-install-preimage-readonly')return inspectWriterInstallPreimage(dataRoot,{coreTaskXml:queryTask('ZGMINI-PC-Local-Core'),approvedPreimageScope:context.approvedPreimageScope});
  if(request.operation==='writer-publication-evidence-readonly')return inspectWriterPublicationEvidence(dataRoot);
  if(request.operation==='employment-r6-d1-readback-readonly')return inspectEmploymentR6D1Readback(dataRoot);

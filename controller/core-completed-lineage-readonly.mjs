@@ -4,6 +4,7 @@ import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
+import {readNativeCoreSnapshotSync} from './core-native-readonly.mjs';
 import {readActiveCoreSourceIdentity} from './core-runtime-source-readonly.mjs';
 const digest=b=>createHash('sha256').update(b).digest('hex');
 const proofNames=['core-cycle-id.mjs','core-origin-runtime.mjs','core-origin-wmi.mjs'];
@@ -44,6 +45,7 @@ export function classifyCompletedCoreLineage({cycle,collection,writer,identity,p
   allBusinessDataVerified:false,operationalWrites:0,providerCalls:0,d1Writes:0,sqliteOpened:false};
 }
 export function readCompletedCoreLineage(){
+ const native=readNativeCoreSnapshotSync().nativeCore;if(native&&native.mode!=='LEGACY'&&native.completed)return {...native.completed,status:native.completed.lineageVerified?'PASS':'UNVERIFIED',collectionWriterSameCycleVerified:native.completed.lineageVerified===true,scope:'NATIVE_COMPLETED_CYCLE_LINEAGE',...{operationalWrites:0,providerCalls:0,d1Writes:0,sqliteOpened:false}};
  const root=String.raw`E:\ZGmini\projects\zgmini-earnings-history-pc-release`;
  const base=String.raw`E:\ZGmini\data\pc-writer`;
  try{

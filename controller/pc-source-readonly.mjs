@@ -1,3 +1,4 @@
+import {nativeCoreForDataRoot} from './core-native-readonly.mjs';
 /** Read-only trace of the registered PC Core launcher to its real Git source. */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -220,7 +221,7 @@ export function inspectFixedCreditR2Source(sourceRoot,{
 // Internal read-only caller option: keep identity evidence, skip inventories
 // that the scoped preimage response neither consumes nor returns.
 // All existing full source diagnostics keep their default behavior.
-export function inspectPcSource({dataRoot,coreTaskXml,includeInventory=true,exists=fs.existsSync,
+export function inspectPcSource({dataRoot,coreTaskXml,includeInventory=true,observeNative=false,exists=fs.existsSync,
  realpath=p=>fs.realpathSync.native(p),read=p=>fs.readFileSync(p),
  git=(cwd,args)=>{
   // The isolated Runner child has a Node-only PATH. Use only fixed Git install locations.
@@ -232,6 +233,7 @@ export function inspectPcSource({dataRoot,coreTaskXml,includeInventory=true,exis
    {windowsHide:true,timeout:10000,maxBuffer:65536,encoding:'utf8',
     env:{...process.env,GIT_OPTIONAL_LOCKS:'0',GIT_TERMINAL_PROMPT:'0'}});
  }}={}){
+ const native=observeNative?nativeCoreForDataRoot(dataRoot):null;if(native?.selected?.status==='VERIFIED'){return {status:native.status,code:native.status==='PASS'?'PC_NATIVE_SOURCE_PREFLIGHT_VERIFIED':'PC_NATIVE_SOURCE_OBSERVATION_PARTIAL',evidenceLevel:'NATIVE_MANIFEST_TASK_AND_PROCESS',runtimeSourceVerified:native.active?.verified===true,sourceResolved:true,sourceHead:native.active?.sourceSha??native.selected.sourceSha,configApprovedSha:native.active?.sourceSha??native.selected.sourceSha,legacyConfigApprovedSha:native.legacySourceSha,nativeCore:native,operationalWrites:0,providerCalls:0,d1Writes:0,sqliteOpened:false};}
  const base=path.dirname(realpath(dataRoot)),root=path.resolve(base);
  const inside=p=>p.toLowerCase().startsWith((root+path.sep).toLowerCase());
  const relative=p=>path.relative(root,p).replaceAll('\\','/');

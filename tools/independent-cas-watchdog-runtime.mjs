@@ -425,6 +425,16 @@ function diagnosticJson(root,segments,maxBytes){
   return JSON.parse(read.bytes.toString('utf8'));
  }catch{return null;}
 }
+export function projectNativeCoreDiagnostic(v){
+ if(!v||!['PASS','STATE_UNKNOWN'].includes(v.status)||!['NATIVE','LEGACY_WITH_NATIVE_HISTORY'].includes(v.mode))return null;
+ const sha=x=>typeof x==='string'&&/^[a-f0-9]{40}$/.test(x)?x:null,hash=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x)?x:null,uuid=x=>typeof x==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(x)?x:null;
+ const count=x=>Number.isSafeInteger(x)&&x>=0?x:null,stamp=x=>diagnosticTime(x),code=x=>typeof x==='string'&&/^NATIVE_CORE_[A-Z0-9_]{1,70}$/.test(x)?x:null;
+ const states=new Set(['VERIFIED','UNVERIFIED','IDLE','OTHER_LANE','COMPLETE','COMPLETE_WITH_COLLECTION_GAPS','PUBLICATION_NOT_VERIFIED','VERIFIED_WITH_GAPS','FAILED','FAIL','ERROR','PARTIAL','RUNNING']);const status=x=>states.has(x)?x:null;
+ const selected=v.selected?.status==='VERIFIED'&&sha(v.selected.sourceSha)&&hash(v.selected.manifestSha256)?{status:'VERIFIED',sourceSha:v.selected.sourceSha,manifestSha256:v.selected.manifestSha256,taskDefinitionSha256:hash(v.selected.taskDefinitionSha256),requestId:uuid(v.selected.requestId),activationId:uuid(v.selected.activationId)}:null;
+ const a=v.active,active=a?{status:status(a.status),verified:a.status==='VERIFIED'&&a.verified===true&&!!sha(a.sourceSha)&&!!hash(a.manifestSha256)&&count(a.pid)>0&&count(a.createdAtMs)>0&&!!uuid(a.nativeRunId)&&a.taskOriginVerified===true,sourceSha:sha(a.sourceSha),manifestSha256:hash(a.manifestSha256),pid:count(a.pid),createdAtMs:count(a.createdAtMs),nativeRunId:uuid(a.nativeRunId),taskOriginVerified:a.taskOriginVerified===true}:null;
+ const c=v.completed,completed=c?{status:status(c.status),code:code(c.code),lineageVerified:c.status==='VERIFIED'&&c.lineageVerified===true&&!!sha(c.sourceSha)&&!!uuid(c.coreCycleId)&&!!uuid(c.nativeRunId),sourceSha:sha(c.sourceSha),manifestSha256:hash(c.manifestSha256),coreCycleId:uuid(c.coreCycleId),nativeRunId:uuid(c.nativeRunId),pid:count(c.pid),createdAtMs:count(c.createdAtMs),startedAt:stamp(c.startedAt),finalReportAt:stamp(c.finalReportAt),processExitAt:null,processExitTimeVerified:false,collectionStatus:status(c.collectionStatus),writerStatus:status(c.writerStatus),cycleStatus:status(c.cycleStatus),collectionExit:count(c.collectionExit),publicationExit:count(c.publicationExit),allBusinessDataVerified:c.allBusinessDataVerified===true&&c.collectionStatus==='COMPLETE'&&c.writerStatus==='VERIFIED'&&c.cycleStatus==='COMPLETE'&&c.collectionExit===0&&c.publicationExit===0}:null;
+ return {status:v.status,mode:v.mode,code:code(v.code),legacySourceSha:sha(v.legacySourceSha),selected,active,selectedDiffersFromActive:!!selected&&active?.verified===true&&selected.sourceSha!==active.sourceSha,completed,policyEnabled:v.policyEnabled===true,operationalWrites:0,providerCalls:0,d1Writes:0,sqliteOpened:false};
+}
 export function projectIndependentDiagnostic(issue,receipt,root){
  try{
   const request=JSON.parse(issue.body);
@@ -479,6 +489,7 @@ export function projectIndependentDiagnostic(issue,receipt,root){
     secFacts:project(v?.secFacts,['fileCount']),secSubmissions:project(v?.secSubmissions,['fileCount'])};
   }
   if(request.operation==='core-status'){
+   const native=projectNativeCoreDiagnostic(report.result?.core?.nativeCore);if(native)out.nativeCore=native;
    const checkpoints=report.result?.core?.checkpoints;
    if(checkpoints)out.checkpoints=Object.fromEntries(['local-cycle-last-run.json','local-collection-last-run.json','local-writer-last-run.json'].map(k=>{
     const x=checkpoints[k];return [k,{exists:x?.exists===true,modifiedAt:diagnosticTime(x?.modifiedAt),status:DIAGNOSTIC_STATUSES.has(x?.status)?x.status:null}];

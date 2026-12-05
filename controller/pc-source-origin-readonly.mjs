@@ -1,3 +1,4 @@
+import {nativeCoreForDataRoot} from './core-native-readonly.mjs';
 /** Fixed, read-only inventory of candidate PC Git origins.
  * This is NOT proof that any candidate is the live Core execution source.
  * No caller-controlled paths, commands, SQL or provider requests are accepted.
@@ -134,5 +135,6 @@ export function inspectPcSourceOrigin({dataRoot,fsOps=fs,pathOps=path,git=defaul
  const matches=output.candidates.filter(x=>x.configShaMatches);
  output.configMatchCount=matches.length;
  if(matches.length===1&&!output.inventoryTruncated)output.configMatchingCandidate=matches[0].path;
+ const native=nativeCoreForDataRoot(dataRoot);if(native&&native.mode!=='LEGACY'){output.nativeCore=native;output.configApprovedShaScope='LEGACY_CHECKOUT_INVENTORY';}
  return output;
 }
