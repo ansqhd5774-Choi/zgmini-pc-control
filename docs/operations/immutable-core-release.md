@@ -109,3 +109,5 @@ Config의 기존 `source`는 독립 Korea/CNN·legacy 경로용으로 보존한�
 두 버전의 설치 후 read-only 시작 검증은 0b765b4가 702ms / CPU user 219ms+system 360ms / 관측 RSS 74,010,624 bytes, d5ec4a2가 652ms / CPU user 141ms+system 438ms / 관측 RSS 73,641,984 bytes였다. 동일 호스트의 단회 표본이며 peak나 Core 전체 계산 성능 비교가 아니다. 이 검사에는 provider 호출·운영 쓰기가 없었다.
 
 등록된 Production URL https://zgmini.kr/api/market-score 를 1회 GET했다. HTTP 200뿐 아니라 SUCCESS/12도메인 스키마와 날짜·종합 상태·도메인별 상태/점수/산식 버전 projection이 저장된 SQLite current와 정확히 일치했다. API와 local updatedAt은 2026-12-05T13:44:46.811Z로 같고 overall PARTIAL도 숨기지 않았다. 복원 후 Writer의 source 0b765b4 및 시장 VERIFIED/D1 MATCHED도 다시 확인했다.
+
+공유 last-run 파일은 다른 lane이 덮어쓸 수 있다. at/source/coreCycleId 또는 Core PID가 해당 실행과 맞는지 대조하고, 보존된 publication-events.jsonl의 동일 source·시각으로 확인한다. 다른 lane의 최근 결과를 현재 버전의 성공·실패로 오인하지 않는다.

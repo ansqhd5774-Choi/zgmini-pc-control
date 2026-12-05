@@ -80,7 +80,9 @@
     "activeSource": "d5ec4a279d20bd4b1fff867697ef1047dd74d073",
     "activePid": 19604,
     "selectedSource": "0b765b4da63ab759c31d794bc0857646cc1b2c71",
-    "observedAt": "2026-12-05T13:35:39.945Z"
+    "observedAt": "2026-12-05T13:35:39.945Z",
+    "activationIntentAt": "2026-12-05T13:31:42.843Z",
+    "finalizedAt": "2026-12-05T13:31:42.851Z"
   },
   "versions": [
     {
@@ -160,7 +162,8 @@
       "operationalWrites": 0,
       "providerRequests": 0,
       "publicApiRequests": 1
-    }
+    },
+    "sharedLastRunNote": "Other lanes can overwrite local-writer-last-run.json; source and timestamp were matched to the original append-only publication event. The unrelated 13:37:07 legacy result was excluded."
   },
   "newVersionFinishedAfterRestore": {
     "at": "2026-12-05T13:38:51.763Z",
@@ -171,8 +174,8 @@
     "earnings": "SKIPPED_KOREA_LANE"
   },
   "newVersionPublicationAfterRestore": {
-    "at": "2026-12-05T13:37:07.149Z",
-    "source": "72e78ff9fa311840b573973198db2a48fdda76ad",
+    "at": "2026-12-05T13:34:43.455Z",
+    "source": "d5ec4a279d20bd4b1fff867697ef1047dd74d073",
     "status": "VERIFIED_WITH_GAPS",
     "market": "VERIFIED",
     "d1CalendarReadback": "MATCHED",
@@ -181,7 +184,9 @@
         "id": "composite-archive-local",
         "reason": "COMPOSITE_OBSERVATION_UNVERIFIED"
       }
-    ]
+    ],
+    "observedAt": "2026-12-05T13:38:43.126Z",
+    "evidenceSource": "DIRECT_LOCAL_REPORT_OBSERVATION_CONFIRMED_BY_APPEND_ONLY_PUBLICATION_EVENT"
   },
   "restoredTaskStart": {
     "observedAt": "2026-12-05T13:41:25.473Z",
