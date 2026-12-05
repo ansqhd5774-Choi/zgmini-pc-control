@@ -1,0 +1,44 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {atomicBytes,compareAndSwapWriterConfigSource} from './config-source-cas.mjs';
+const A='a'.repeat(40),B='b'.repeat(40),C='c'.repeat(40);
+function setup(t){
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'zgmini-cas-5900-'));
+ t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+ const file=path.join(root,'config.json');
+ const raw=Buffer.from('{\r\n  "enabled": true,\r\n  "source" : "'+A+'",\r\n  "collectionTarget": "pc",\r\n  "unrelated": {"a": 1}\r\n}\r\n');
+ fs.writeFileSync(file,raw);return {file,raw};
+}
+test('only approved source bytes change; rollback restores exact original bytes',t=>{
+ const {file,raw}=setup(t);
+ assert.deepEqual(compareAndSwapWriterConfigSource(file,raw,A,B,'one'),{changed:true});
+ assert.equal(fs.readFileSync(file,'utf8'),raw.toString().replace(A,B));
+ atomicBytes(file,raw,'rollback');assert.deepEqual(fs.readFileSync(file),raw);
+});
+test('same approved source is an exact no-op',t=>{
+ const {file,raw}=setup(t);const before=fs.statSync(file).mtimeMs;
+ assert.deepEqual(compareAndSwapWriterConfigSource(file,raw,A,A,'noop'),{changed:false});
+ assert.equal(fs.statSync(file).mtimeMs,before);assert.deepEqual(fs.readFileSync(file),raw);
+});
+test('second stale preimage cannot replace new selected source',t=>{
+ const {file,raw}=setup(t);compareAndSwapWriterConfigSource(file,raw,A,B,'first');
+ assert.throws(()=>compareAndSwapWriterConfigSource(file,raw,A,C,'second'),{code:'WRITER_B_CONFIG_EXTERNAL_DRIFT_STOP'});
+ assert.equal(JSON.parse(fs.readFileSync(file,'utf8')).source,B);
+});
+test('other live configuration change cannot be overwritten',t=>{
+ const {file,raw}=setup(t);const changed=Buffer.from(raw.toString().replace('true','false'));fs.writeFileSync(file,changed);
+ assert.throws(()=>compareAndSwapWriterConfigSource(file,raw,A,B,'drift'),{code:'WRITER_B_CONFIG_EXTERNAL_DRIFT_STOP'});assert.deepEqual(fs.readFileSync(file),changed);
+});
+test('existing temporary replacement is preserved for recovery',t=>{
+ const {file,raw}=setup(t);const tmp=file+'.writer-b-collision.tmp';fs.writeFileSync(tmp,'keep');
+ assert.throws(()=>compareAndSwapWriterConfigSource(file,raw,A,B,'collision'),{code:'WRITER_B_TEMP_COLLISION_STOP'});assert.deepEqual(fs.readFileSync(file),raw);assert.equal(fs.readFileSync(tmp,'utf8'),'keep');
+});
+test('wrong source or ambiguous source fields fail closed',t=>{
+ const {file,raw}=setup(t);
+ assert.throws(()=>compareAndSwapWriterConfigSource(file,raw,C,B,'wrong'),{code:'WRITER_B_CONFIG_CAS_STOP'});
+ const duplicate=Buffer.from('{"source":"'+A+'","source":"'+A+'"}');fs.writeFileSync(file,duplicate);
+ assert.throws(()=>compareAndSwapWriterConfigSource(file,duplicate,A,B,'duplicate'),{code:'WRITER_B_CONFIG_CAS_STOP'});assert.deepEqual(fs.readFileSync(file),duplicate);
+});
