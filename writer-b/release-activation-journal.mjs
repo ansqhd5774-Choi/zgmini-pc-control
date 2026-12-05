@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {readFixedReadonlyBytes} from '../controller/fixed-readonly-bytes.mjs';
-import {compareAndSwapVersionedWriterConfigSource} from './config-source-cas.mjs';
+import {compareAndSwapVersionedWriterConfigSource,compareAndSwapWriterConfigBootstrap} from './config-source-cas.mjs';
 const need=(ok,code)=>{if(!ok)throw Object.assign(Error(code),{code});};
 const sha=v=>typeof v==='string'&&/^[a-f0-9]{40}$/.test(v);
 const digest=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
@@ -41,13 +41,13 @@ function validateIntent(intent,scope){
 }
 // Existing Writer mutex remains held by the caller. The exact scope must come
 // from its authenticated manifest/preimage, not from an Issue or config file.
-export function recordReleaseActivationIntent({journalRoot,sharedLock,fd,scope},intent){
- const entry=validateIntent(intent,scope),lockRoot=canonicalDir(path.dirname(sharedLock));
+function appendReleaseIntent({journalRoot,sharedLock,fd,scope},entry,phase){
+ const lockRoot=canonicalDir(path.dirname(sharedLock));
  const lock=fixedRead(sharedLock,lockRoot);
  need(Number.isInteger(fd)&&fd>=0&&same(fs.fstatSync(fd),fs.lstatSync(sharedLock))&&lock.toString('utf8')===scope.requestId,'WRITER_ACTIVATION_LOCK_OWNER_STOP');
  const j=journalInfo(journalRoot,scope.requestId);
  need(j.phases.length===j.prefix.length,'WRITER_ACTIVATION_ALREADY_RECORDED_STOP');
- const line=Buffer.from(JSON.stringify({phase:'RELEASE_ACTIVATION_INTENT',at:new Date().toISOString(),intent:entry})+'\n','utf8');
+ const line=Buffer.from(JSON.stringify({phase,at:new Date().toISOString(),intent:entry})+'\n','utf8');
  need(j.raw.length+line.length<=65536,'WRITER_ACTIVATION_JOURNAL_SIZE_STOP');
  const out=fs.openSync(j.file,'a');
  try{
@@ -56,6 +56,9 @@ export function recordReleaseActivationIntent({journalRoot,sharedLock,fd,scope},
  }finally{fs.closeSync(out);}
  need(fixedRead(j.file,j.dir).equals(Buffer.concat([j.raw,line])),'WRITER_ACTIVATION_JOURNAL_READBACK_STOP');
  return entry.receiptSha256;
+}
+export function recordReleaseActivationIntent(args,intent){
+ return appendReleaseIntent(args,validateIntent(intent,args.scope),'RELEASE_ACTIVATION_INTENT');
 }
 // Read-only observation for the exact original request. No retry, unlock,
 // cleanup, activation authorization or whole-install success is implied.
@@ -82,5 +85,45 @@ export function applyJournaledReleaseActivation({journalRoot,sharedLock,fd,scope
  if(!transition.changed)return transition;
  const observed=inspectReleaseActivation({journalRoot,configPath,scope});
  need(observed.status==='AFTER_CONFIG_OBSERVED','WRITER_ACTIVATION_CONFIG_READBACK_STOP');
+ return {...transition,observation:observed.status};
+}
+
+// Bootstrap is a separate intent, not an activation from a fictional previous
+// receipt. It preserves the exact current source. Use the same existing
+// request journal, exclusive Writer descriptor and single append/readback.
+function validateBootstrapIntent(intent,scope){
+ need(intent?.schema==='ZGMINI_WRITER_RELEASE_BOOTSTRAP_V1'&&intent.requestId===scope.requestId&&digest(scope.manifestSha256)&&intent.manifestSha256===scope.manifestSha256&&sha(scope.source)&&intent.source===scope.source&&digest(scope.closureSha256)&&intent.closureSha256===scope.closureSha256&&digest(scope.configBeforeSha256)&&intent.configBeforeSha256===scope.configBeforeSha256&&digest(intent.configAfterSha256),'WRITER_BOOTSTRAP_INTENT_SCOPE_STOP');
+ const core={schema:intent.schema,requestId:intent.requestId,manifestSha256:intent.manifestSha256,source:intent.source,closureSha256:intent.closureSha256,configBeforeSha256:intent.configBeforeSha256};
+ need(hash(Buffer.from(JSON.stringify(core)+'\n','utf8'))===intent.receiptSha256,'WRITER_BOOTSTRAP_INTENT_HASH_STOP');
+ return {...core,receiptSha256:intent.receiptSha256,configAfterSha256:intent.configAfterSha256};
+}
+export function recordReleaseBootstrapIntent(args,intent){
+ return appendReleaseIntent(args,validateBootstrapIntent(intent,args.scope),'RELEASE_BOOTSTRAP_INTENT');
+}
+
+// Bounded recovery evidence only. No source/Task/Launcher authorization or
+// permission to unlock/retry is implied by the config readback.
+export function inspectReleaseBootstrap({journalRoot,configPath,scope}){
+ const result=(status,code)=>({status,code,retryAllowed:false,activationAllowed:false});
+ try{
+  const j=journalInfo(journalRoot,scope.requestId);
+  need(j.phases.length===j.prefix.length+1&&j.phases.at(-1)==='RELEASE_BOOTSTRAP_INTENT','WRITER_BOOTSTRAP_JOURNAL_SCOPE_STOP');
+  const intent=validateBootstrapIntent(j.rows.at(-1).intent,scope);
+  const root=canonicalDir(path.dirname(configPath)),bytes=fixedRead(configPath,root),cfg=JSON.parse(bytes.toString('utf8')),h=hash(bytes);
+  need(fixedRead(j.file,j.dir).equals(j.raw)&&fixedRead(configPath,root).equals(bytes),'WRITER_ACTIVATION_EVIDENCE_DRIFT_STOP');
+  if(h===intent.configBeforeSha256&&cfg.source===intent.source&&!Object.hasOwn(cfg,'sourceActivation'))return result('BEFORE_CONFIG_OBSERVED','WRITER_BOOTSTRAP_NOT_APPLIED_AT_READBACK');
+  if(h===intent.configAfterSha256&&cfg.source===intent.source&&cfg.sourceActivation===intent.receiptSha256)return result('AFTER_CONFIG_OBSERVED','WRITER_BOOTSTRAP_CONFIG_READBACK_ONLY');
+  return result('STATE_UNKNOWN','WRITER_BOOTSTRAP_CONFIG_DRIFT_STOP');
+ }catch(e){return result('STATE_UNKNOWN',/^WRITER_(ACTIVATION|BOOTSTRAP)_[A-Z0-9_]+$/.test(e?.code??'')?e.code:'WRITER_BOOTSTRAP_EVIDENCE_UNVERIFIED');}
+}
+
+// The authenticated bootstrap coordinator must already have verified the
+// initial release, immutable dependency closure and installed Launcher/Task.
+// This composition does not create that authority or finalize the B receipt.
+export function applyJournaledReleaseBootstrap({journalRoot,sharedLock,fd,scope,configPath,expected,readVerifiedBootstrap}){
+ need(Buffer.isBuffer(expected)&&hash(expected)===scope.configBeforeSha256,'WRITER_BOOTSTRAP_PREIMAGE_STOP');
+ const transition=compareAndSwapWriterConfigBootstrap({file:configPath,expected,source:scope.source,id:scope.requestId,manifestSha256:scope.manifestSha256,closureSha256:scope.closureSha256,readVerifiedBootstrap,recordBootstrapIntent:intent=>recordReleaseBootstrapIntent({journalRoot,sharedLock,fd,scope},intent)});
+ const observed=inspectReleaseBootstrap({journalRoot,configPath,scope});
+ need(observed.status==='AFTER_CONFIG_OBSERVED','WRITER_BOOTSTRAP_CONFIG_READBACK_STOP');
  return {...transition,observation:observed.status};
 }
