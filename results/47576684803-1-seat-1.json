@@ -1,0 +1,14 @@
+{
+  "schema": "ZGMINI_PC_RESULT_V1",
+  "jobId": "run-47576684803-1-seat-1",
+  "requestId": "pc-5900-native-readonly-preimage-20261206-01",
+  "operation": "writer-install-preimage-readonly",
+  "seat": 1,
+  "status": "PASS",
+  "code": "PUBLIC_RESULT_CODE_REDACTED",
+  "actualExecutionSha": "f26d3c07ee4db79270659e4b048592904bbf6537",
+  "reportTransfer": {
+    "status": "SUMMARY_ONLY",
+    "code": "PUBLIC_REPOSITORY_REDACTED"
+  }
+}
