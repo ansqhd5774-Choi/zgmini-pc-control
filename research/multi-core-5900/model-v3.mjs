@@ -8,7 +8,22 @@ export function createV3({store,proof}){
  const identity=r=>[r.source,r.closure,r.config,r.manifest,r.compatibility].join(':');
  const same=(a,b)=>a&&b&&a.id===b.id&&a.epoch===b.epoch;
  const conflict=(a,b)=>a.some(x=>b.some(y=>x.key===y.key&&(x.mode==='write'||y.mode==='write')));
+ // Track direct and transitive input identities; only current outputs are exposed
+ // through the outputs index. Historical receipts remain attached to their jobs.
  const tx=f=>store.transaction(f);
+ const tuple=v=>({key:v.key,revision:v.revision,digest:v.digest});
+ const matching=(a,b)=>a&&a.revision===b.revision&&a.digest===b.digest;
+ const currentInput=(t,v)=>Array.isArray(v.lineage)&&matching(t.get('outputs',v.key),v)&&
+  v.lineage.every(x=>matching(t.get('outputs',x.key),x));
+ const lineage=inputs=>{
+  const byKey=new Map();
+  for(const v of inputs.flatMap(v=>[tuple(v),...v.lineage])){
+   const old=byKey.get(v.key);
+   need(!old||matching(old,v),'INPUT_LINEAGE_CONFLICT');
+   byKey.set(v.key,tuple(v));
+  }
+  return [...byKey.values()].sort((a,b)=>a.key.localeCompare(b.key));
+ };
  const lane=(t,l)=>{const c=t.policy().contracts[l];need(Object.hasOwn(t.policy().contracts,l)&&c,'LANE');return c};
  const held=j=>j&&['CLAIMED','LAUNCHING','RUNNING','UNKNOWN'].includes(j.state);
  const owner=(t,id,f)=>{const j=t.get('jobs',id);need(held(j)&&j.fence===f,'OWNER_FENCE');return j};
@@ -39,7 +54,7 @@ export function createV3({store,proof}){
    const old=t.heldJobs();
    need(!old.some(j=>conflict(resources,j.resources)),'RESOURCE_BUSY');
    need(old.filter(j=>!j.exitVerified).length<policy.maxWorkers,'CAPACITY');
-   const inputs=(c.inputs??[]).map(key=>{const v=t.get('outputs',key);need(v&&proof.input(key,v)===true,'INPUT_UNVERIFIED');return copy(v)});
+   const inputs=(c.inputs??[]).map(key=>{const v=t.get('outputs',key);need(v&&Array.isArray(v.lineage)&&proof.input(key,v)===true,'INPUT_UNVERIFIED');need(currentInput(t,v),'INPUT_LINEAGE_STALE');return copy(v)});
    const outputs=(c.outputs??[]).map(key=>({key,revision:t.get('outputs',key)?.revision??null}));
    return save(t,{jobId,lane:l,version:a,release:r,resources,inputs,outputs,contract:copy(c),policyRevision:policy.revision,fence:t.nextFence(),state:'CLAIMED',exitVerified:false});
   });
@@ -68,8 +83,21 @@ export function createV3({store,proof}){
     const out=effect.outputs??[];
     if(!Array.isArray(out)||out.length!==j.outputs.length||new Set(out.map(v=>v.key)).size!==out.length||out.some(v=>!j.outputs.some(x=>x.key===v.key)||!id(v.revision)||!hash(v.digest,64)))return unknown('OUTPUT_SCOPE');
     if(out.some(v=>{const base=j.outputs.find(x=>x.key===v.key).revision;return base!==(v.previousRevision??null)||base!==(t.get('outputs',v.key)?.revision??null)}))return unknown('OUTPUT_CAS');
-    if(j.inputs.some(v=>{const current=t.get('outputs',v.key);if(current?.revision===v.revision&&current?.digest===v.digest)return false;return !(c.historicalInputs===true&&c.publication!==true&&proof.sealedGeneration(j,v)===true)}))return unknown('INPUT_DRIFT');
-    for(const v of out)t.put('outputs',v.key,v);
+
+    const stale=j.inputs.filter(v=>!currentInput(t,v));
+    if(stale.length){
+     if(c.historicalInputs!==true||c.publication===true||stale.some(v=>proof.sealedGeneration(j,v)!==true))return unknown('INPUT_DRIFT');
+     // Historical output must be independently proven to have been written only
+     // to its approved historical scope. A status string is not that proof.
+     if(proof.historicalEffect?.(j,effect)!==true)return unknown('HISTORICAL_EFFECT_UNVERIFIED');
+     j.promotion='HISTORICAL_ONLY';
+     j.historicalOutputs=out.map(v=>({...v,lineage:lineage(j.inputs)}));
+    }else{
+     const ancestry=lineage(j.inputs);
+     if(out.some(v=>ancestry.some(a=>a.key===v.key)))return unknown('OUTPUT_LINEAGE_CYCLE');
+     for(const v of out)t.put('outputs',v.key,{...v,lineage:ancestry});
+     j.promotion='CURRENT';
+    }
    }
    j.state=effect.kind==='committed'?'COMMITTED':'NO_EFFECT';j.receipt=copy(effect);delete j.code;return save(t,j);
   });
