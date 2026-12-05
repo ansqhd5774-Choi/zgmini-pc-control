@@ -163,15 +163,37 @@
       "providerRequests": 0,
       "publicApiRequests": 1
     },
-    "sharedLastRunNote": "Other lanes can overwrite local-writer-last-run.json; source and timestamp were matched to the original append-only publication event. The unrelated 13:37:07 legacy result was excluded."
+    "sharedLastRunNote": "Other lanes can overwrite local-writer-last-run.json; source and timestamp were matched to the original append-only publication event. The unrelated 13:37:07 legacy result was excluded.",
+    "completionEvidenceConsistency": {
+      "status": "PASS",
+      "matchedFields": [
+        "pid",
+        "source",
+        "origin",
+        "startBeforeFinish",
+        "restoreBeforeFinish",
+        "finishBeforeRestoredTask"
+      ],
+      "wrongKoreaSampleRejected": true,
+      "operatingRerun": false
+    },
+    "evidenceCorrection": {
+      "field": "newVersionFinishedAfterRestore",
+      "cause": "Aggregation read a shared last-run file after Korea overwrote it without checking source/PID.",
+      "authority": "Earlier direct Production Core report observation at 2026-12-05T13:38:43.126Z; not a new execution.",
+      "excludedPid": 25548,
+      "excludedSource": "72e78ff9fa311840b573973198db2a48fdda76ad"
+    }
   },
   "newVersionFinishedAfterRestore": {
-    "at": "2026-12-05T13:38:51.763Z",
-    "pid": 25548,
-    "source": "72e78ff9fa311840b573973198db2a48fdda76ad",
-    "origin": "START_ONLY_UNVERIFIED",
+    "at": "2026-12-05T13:36:09.563Z",
+    "pid": 19604,
+    "source": "d5ec4a279d20bd4b1fff867697ef1047dd74d073",
+    "origin": "TASK_ENGINE_WMI_CAPTURED_AT_START",
     "status": "PUBLICATION_NOT_VERIFIED",
-    "earnings": "SKIPPED_KOREA_LANE"
+    "earnings": "NOOP_UNCHANGED",
+    "observedAt": "2026-12-05T13:38:43.126Z",
+    "evidenceSource": "DIRECT_LOCAL_CORE_REPORT_OBSERVATION_BEFORE_KOREA_OVERWRITE"
   },
   "newVersionPublicationAfterRestore": {
     "at": "2026-12-05T13:34:43.455Z",
@@ -218,5 +240,17 @@
         "reason": "COMPOSITE_OBSERVATION_UNVERIFIED"
       }
     ]
-  }
+  },
+  "excludedObservations": [
+    {
+      "at": "2026-12-05T13:38:51.763Z",
+      "pid": 25548,
+      "source": "72e78ff9fa311840b573973198db2a48fdda76ad",
+      "origin": "START_ONLY_UNVERIFIED",
+      "status": "PUBLICATION_NOT_VERIFIED",
+      "earnings": "SKIPPED_KOREA_LANE",
+      "lane": "korea",
+      "reason": "SHARED_LAST_RUN_OVERWRITTEN_BY_ANOTHER_LANE; not the new Native Core completion"
+    }
+  ]
 }

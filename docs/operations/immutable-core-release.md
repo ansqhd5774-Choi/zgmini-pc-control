@@ -111,3 +111,7 @@ Config의 기존 `source`는 독립 Korea/CNN·legacy 경로용으로 보존한�
 등록된 Production URL https://zgmini.kr/api/market-score 를 1회 GET했다. HTTP 200뿐 아니라 SUCCESS/12도메인 스키마와 날짜·종합 상태·도메인별 상태/점수/산식 버전 projection이 저장된 SQLite current와 정확히 일치했다. API와 local updatedAt은 2026-12-05T13:44:46.811Z로 같고 overall PARTIAL도 숨기지 않았다. 복원 후 Writer의 source 0b765b4 및 시장 VERIFIED/D1 MATCHED도 다시 확인했다.
 
 공유 last-run 파일은 다른 lane이 덮어쓸 수 있다. at/source/coreCycleId 또는 Core PID가 해당 실행과 맞는지 대조하고, 보존된 publication-events.jsonl의 동일 source·시각으로 확인한다. 다른 lane의 최근 결과를 현재 버전의 성공·실패로 오인하지 않는다.
+
+### 종료 증거 집계 정정
+
+증거 JSON의 newVersionFinishedAfterRestore에는 처음에 공유 last-run을 덮어쓴 Korea PID 25548/source 72e78ff 기록이 잘못 들어갔다. 이 항목을 집계한 담당자의 source/PID 대조 누락이다. 당시 22:38:43에 직접 조회한 Core 결과의 PID 19604/source d5ec4a2/22:36:09.563 종료 기록으로 정정하고, 잘못 들어간 Korea 기록은 excludedObservations로 분리했다. pid/source/origin 및 시작·복원·다음 Task 사이의 시간 순서를 대조했으며 Korea 표본의 거부도 확인했다. 신규 운영 실행을 하거나 기존 검증 결과를 성공으로 변경하지 않았다.
