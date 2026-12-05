@@ -20,9 +20,9 @@ function fixture(t){
 
 test('readCore emits fixed stage order without changing evidence projection',t=>{
  const {dataRoot}=fixture(t),observed=[];
- const core=readCore(dataRoot,{taskXmlHashes:{core:'unchanged'},onStage:s=>observed.push(s)});
+ const core=readCore(dataRoot,{taskXmlHashes:{core:'unchanged'},retiredTaskEvidence:()=> 'APPROVED_RETIRED_ABSENT',onStage:s=>observed.push(s)});
  assert.deepEqual(observed,CORE_STATUS_STAGES.slice(1));
- assert.deepEqual(core.taskXmlHashes,{core:'unchanged'});
+ assert.deepEqual(core.taskXmlHashes,{core:'unchanged','ZGMINI-PC-Iran-Progress-R13':'APPROVED_RETIRED_ABSENT'});
  assert.equal(core.approvedSourceSha,'a'.repeat(40));
  assert.equal(JSON.stringify(core).includes('DO_NOT_TRANSFER'),false);
 });
@@ -30,11 +30,11 @@ test('readCore emits fixed stage order without changing evidence projection',t=>
 test('core-status writes only private stage, while normal output remains unchanged',async t=>{
  const {dataRoot,workspace}=fixture(t);
  const output=await runOperation({operation:'core-status'},{dataRoot,workspace,
-  policy:{mutationsEnabled:false},protectedTaskHashes:{core:'hash'}});
+  policy:{mutationsEnabled:false},protectedTaskHashes:{core:'hash'},retiredTaskHash:'APPROVED_RETIRED_ABSENT'});
  assert.equal(output.status,'PASS');
  assert.equal(output.code,'CORE_READONLY_DIAGNOSIS');
  assert.equal(output.workerLastEnteredStage,undefined);
- assert.deepEqual(output.core.taskXmlHashes,{core:'hash'});
+ assert.deepEqual(output.core.taskXmlHashes,{core:'hash','ZGMINI-PC-Iran-Progress-R13':'APPROVED_RETIRED_ABSENT'});
  assert.equal(readFixedCoreStatusStage(workspace),'CORE_STATUS_DONE');
  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(workspace,'core-status-readonly-stage.json'))),
   {stage:'CORE_STATUS_DONE'});
@@ -45,7 +45,9 @@ test('missing Task observation stays unverified and never falls through to OS qu
  const output=await runOperation({operation:'core-status'},{dataRoot,workspace,
   policy:{mutationsEnabled:false},skipProtectedTaskObservation:true,
   queryTask:()=>{throw Error('should not query the Task');}});
- assert.equal(output.status,'PASS');
+ // The existing fail-closed contract keeps missing Task evidence UNKNOWN.
+ assert.equal(output.status,'STATE_UNKNOWN');
+ assert.equal(output.code,'CORE_READONLY_TASK_OBSERVATION_UNVERIFIED');
  assert.equal(output.taskObservation,'UNVERIFIED');
  assert.deepEqual(output.core.taskXmlHashes,{});
  assert.equal(readFixedCoreStatusStage(workspace),'CORE_STATUS_DONE');
