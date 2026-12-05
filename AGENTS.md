@@ -1,3 +1,7 @@
+## Native 실행과 원격 관측의 구현 범위 — 2026-12-06
+
+Native 실행·전환·복원과 함께 일반챗의 기존 독립 A `core-status`에서 `nativeCore.selected/active/completed` 결과를 반환하는 기능을 구현 범위에 포함한다. 이를 불필요한 검증이나 후속 고도화로 제외하지 않는다. 선택 source와 실행 source의 차이는 정상 전환일 수 있으며 실행 pin으로 인증한다. 완료 계보 `lineageVerified`와 업무 데이터의 `allBusinessDataVerified`를 구분한다. 소스 병합과 실제 설치·원격 결과 반환은 각각 보고한다. 세부 지원 상태와 실제 증거는 아래 운영 정본을 따른다. 이 기준을 무관한 업무의 새 전역 실행 Gate로 사용하지 않는다.
+
 ## 2026-12-05 실제 불변 Core 버전 운영 (#5900)
 
 Core source 갱신은 [실제 경로·명세·복원 정본](docs/operations/immutable-core-release.md)을 따른다. #6033 최초 등록, #6036 실행 중 다음 버전 선택, #6038 기존 독립 B 복원 및 JSON/TXT 회수의 실PC 증거를 재사용한다. mutable checkout helper 선설치·Core 종료 대기·사용자 Windows 수동 실행·추가 Owner 승인을 새 필수조건으로 만들지 않는다. 진행 중 실행의 source pin과 공유 DB 단일 Core 진입은 유지한다. 등록 영수증, 실제 Task 실행, 시장 게시/업무 입력 PARTIAL을 구분한다. Native 선택 `config.coreRelease`, 최초 설치 `coreReleaseInstall`, 실행별 `local-cycle.lock.coreRelease`, Legacy `config.source`를 서로 구분한다. 실행 중 포인터가 바뀌어도 기존 실행의 pin을 기준으로 검증한다. 기존 092/`core-runtime-source-readonly`의 Legacy HEAD=config.source 비교는 Native 검증 경로가 아니다. #6041의 UNKNOWN은 해당 조회의 한계이며 #5900 완료를 무효화하지 않는다. 일반챗은 성공한 Native 효과/증거 회수 절차를 재사용하고 지원되지 않는 조회를 임의 실행하거나 새 운영 변경으로 검증하지 않는다.
