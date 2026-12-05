@@ -5,6 +5,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
+import {readFixedReadonlyBytes} from '../controller/fixed-readonly-bytes.mjs';
 const need=(ok,code)=>{if(!ok)throw Object.assign(Error(code),{code})};
 const sha=v=>typeof v==='string'&&/^[a-f0-9]{40}$/.test(v);
 const digest=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
@@ -38,15 +39,64 @@ export function materializePinnedWorktree({source,repositoryRoot=source,stage,re
  need(git(repository,'rev-parse','--verify',prepared.sourceRef)===prepared.sha,'WRITER_RELEASE_FETCH_READBACK_STOP');
  journal('RELEASE_FETCHED');
  gitLive('-C',repository,'worktree','add','--detach',dest,prepared.sha);
- need(equal(fs.realpathSync.native(dest),dest)&&git(dest,'rev-parse','HEAD')===prepared.sha&&git(dest,'rev-parse','HEAD^{tree}')===prepared.preparedTreeOid,'WRITER_RELEASE_WORKTREE_READBACK_STOP');
- need(git(dest,'status','--porcelain','--untracked-files=all')==='','WRITER_RELEASE_WORKTREE_DIRTY_STOP');
- for(const f of manifestFiles){
-  const target=path.join(dest,...f.path.split('/'));
-  need(fs.lstatSync(target).isFile()&&!fs.lstatSync(target).isSymbolicLink()&&equal(fs.realpathSync.native(target),target)&&hash(fs.readFileSync(target))===f.afterSha256,'WRITER_RELEASE_FILE_READBACK_STOP');
- }
+ verifyStagedWorktree({dest,repository,prepared,manifestFiles,git});
  need(git(root,'rev-parse','HEAD')===liveBefore&&git(root,'rev-parse','--abbrev-ref','HEAD')===liveBranch&&git(root,'status','--porcelain','--untracked-files=all')===liveStatus,'WRITER_RELEASE_LIVE_DRIFT_STOP');
  journal('RELEASE_SOURCE_STAGED');
  // Source tree alone is NOT a runnable release. Runtime dependency closure,
  // protected config/ACL, process pin/retire and activation still require proof.
  return {status:'SOURCE_STAGED_ONLY',sourceSha:prepared.sha,treeOid:prepared.preparedTreeOid,canonicalRoot:dest,activationAllowed:false};
+}
+
+// Shared verification of actual worktree identity and approved file bytes.
+function verifyStagedWorktree({dest,repository,prepared,manifestFiles,git}){
+ const equal=(a,b)=>process.platform==='win32'?a.toLowerCase()===b.toLowerCase():a===b;
+ const common=dir=>fs.realpathSync.native(git(dir,'rev-parse','--path-format=absolute','--git-common-dir'));
+ need(fs.lstatSync(dest).isDirectory()&&!fs.lstatSync(dest).isSymbolicLink()&&equal(fs.realpathSync.native(dest),dest)&&equal(common(dest),common(repository))&&git(dest,'rev-parse','HEAD')===prepared.sha&&git(dest,'rev-parse','HEAD^{tree}')===prepared.preparedTreeOid&&git(dest,'rev-parse','--abbrev-ref','HEAD')==='HEAD','WRITER_RELEASE_WORKTREE_READBACK_STOP');
+ need(git(dest,'--no-optional-locks','status','--porcelain','--untracked-files=all')==='','WRITER_RELEASE_WORKTREE_DIRTY_STOP');
+ for(const f of manifestFiles){
+  const target=path.join(dest,...f.path.split('/'));
+  need(fs.lstatSync(target).isFile()&&!fs.lstatSync(target).isSymbolicLink()&&equal(fs.realpathSync.native(target),target)&&hash(fs.readFileSync(target))===f.afterSha256,'WRITER_RELEASE_FILE_READBACK_STOP');
+ }
+}
+
+// Read-only reconciliation of the original staging request. The installed
+// recovery caller must supply its already authenticated original receipt and
+// fixed protected roots, not Issue-supplied paths or self-reported digests.
+// Neither a missing path nor verified source staging permits retry/activation.
+export function inspectStagedRelease({journalRoot,requestId,manifestSha256,provenanceSha256,repositoryRoot,releaseParent,git}){
+ const result=(status,code,extra={})=>({status,code,activationAllowed:false,retryAllowed:false,...extra});
+ const equal=(a,b)=>process.platform==='win32'?a.toLowerCase()===b.toLowerCase():a===b;
+ const fixedDir=dir=>{
+  const st=fs.lstatSync(dir),real=fs.realpathSync.native(dir);
+  need(st.isDirectory()&&!st.isSymbolicLink()&&equal(real,path.resolve(dir)),'WRITER_RELEASE_RECOVERY_ROOT_STOP');return real;
+ };
+ try{
+  const ref='refs/heads/writer-b/'+requestId;
+  need(refPattern.test(ref)&&digest(manifestSha256)&&digest(provenanceSha256)&&typeof git==='function','WRITER_RELEASE_RECOVERY_SCOPE_STOP');
+  const root=fixedDir(journalRoot),dir=fixedDir(path.join(root,requestId));
+  const take=name=>{const r=readFixedReadonlyBytes(path.join(dir,name),{verifiedRoot:dir,maxBytes:65536});need(r.ok,'WRITER_RELEASE_RECOVERY_BYTES_STOP');return r.bytes;};
+  const raw=take('provenance.json');
+  need(hash(raw)===provenanceSha256,'WRITER_RELEASE_RECOVERY_PROVENANCE_STOP');
+  const p=JSON.parse(raw.toString('utf8'));
+  need(p.schema==='ZGMINI_PC_WRITER_B_LOCAL_OVERLAY_PROVENANCE_V1'&&p.mode==='LOCAL_OVERLAY'&&p.localOnly===true&&p.requestId===requestId&&p.manifestSha===manifestSha256&&p.localRef===ref&&sha(p.baseHead)&&sha(p.preparedLocalSha)&&sha(p.preparedTreeOid)&&p.preparedLocalSha!==p.baseHead&&Array.isArray(p.fileHashes)&&p.fileHashes.length>0&&p.fileHashes.length<=32&&p.fileHashes.every(f=>filePath(f.path)&&digest(f.afterSha256))&&new Set(p.fileHashes.map(f=>f.path.toLowerCase())).size===p.fileHashes.length,'WRITER_RELEASE_RECOVERY_PROVENANCE_STOP');
+  const journalBytes=take('journal.jsonl'),text=journalBytes.toString('utf8');
+  need(text.endsWith('\n'),'WRITER_RELEASE_RECOVERY_JOURNAL_STOP');
+  const rows=text.trimEnd().split('\n').map(line=>JSON.parse(line));
+  const phases=rows.map((row,i)=>i===0?row.status:row.phase);
+  const prefix=['CLAIMED','CLAIMED','BACKED_UP','STAGED','RELEASE_FETCH_INTENT','RELEASE_FETCHED','RELEASE_SOURCE_STAGED'];
+  need(phases.length>=5&&phases.length<=prefix.length&&phases.every((v,i)=>v===prefix[i]),'WRITER_RELEASE_RECOVERY_JOURNAL_STOP');
+  const repository=fixedDir(repositoryRoot),parent=fixedDir(releaseParent),dest=path.join(parent,p.preparedLocalSha);
+  const refs=git(repository,'show-ref','--heads').split(/\r?\n/).filter(line=>line.endsWith(' '+ref));
+  need(refs.length<=1&&(!refs.length||refs[0]===p.preparedLocalSha+' '+ref),'WRITER_RELEASE_RECOVERY_REF_DRIFT_STOP');
+  // No mutation, cleanup, optional Git locks, or resume. A complete checkout
+  // with an incomplete journal is an observation, not a completed B request.
+  if(!refs.length||!fs.existsSync(dest))return result('PARTIAL_RELEASE_RETAINED','WRITER_RELEASE_STAGE_INCOMPLETE');
+  need(git(repository,'rev-parse',p.preparedLocalSha+'^')===p.baseHead,'WRITER_RELEASE_PARENT_DRIFT_STOP');
+  verifyStagedWorktree({dest,repository,prepared:{sha:p.preparedLocalSha,preparedTreeOid:p.preparedTreeOid},manifestFiles:p.fileHashes,git});
+  need(take('journal.jsonl').equals(journalBytes)&&take('provenance.json').equals(raw),'WRITER_RELEASE_RECOVERY_EVIDENCE_DRIFT_STOP');
+  return result('SOURCE_STAGED_VERIFIED','WRITER_RELEASE_SOURCE_READBACK_ONLY',{sourceSha:p.preparedLocalSha,treeOid:p.preparedTreeOid,journalStageRecorded:phases.at(-1)==='RELEASE_SOURCE_STAGED'});
+ }catch(error){
+  const code=/^WRITER_RELEASE_[A-Z0-9_]+$/.test(error?.code??'')?error.code:'WRITER_RELEASE_RECOVERY_UNVERIFIED';
+  return result('STATE_UNKNOWN',code);
+ }
 }
