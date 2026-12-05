@@ -761,14 +761,25 @@ export function normalizedResult(request,result,code){
   // Never publish a reserved release success code from a legacy result, even
   // when the remaining legacy source/file-count fields appear valid.
   const releaseResult=writer&&[writerStatus,from.status,from.code,code].includes('WRITER_RELEASE_ACTIVATED_VERIFIED');
-  const writerSuccess=writer&&!releaseResult&&writerStatus==='WRITER_B_INSTALLED_VERIFIED'&&
+  const nativeRegistration=writer&&!releaseResult&&writerStatus==='WRITER_NATIVE_CORE_REGISTERED'&&
+    ['SUCCEEDED','WRITER_NATIVE_CORE_REGISTERED'].includes(from.status)&&
+    from.nativeRegistrationVerified===true&&from.runtimeVerified===false&&
+    ['BOOTSTRAP','ACTIVATE','RESTORE','RESTORE_LEGACY'].includes(from.coreReleaseMode)&&
+    from.requestId===request.requestId&&
+    (from.writerEffectSha256??from.effectSha256)===request.writerEffectSha256&&
+    SHA256.test(from.manifestSha256??from.writerManifestSha256??'')&&
+    isSha(from.sourceSha??from.writerSourceSha)&&isSha(from.candidateSourceSha??from.writerCandidateSourceSha)&&
+    Number.isSafeInteger(from.fileCount??from.writerFileCount)&&
+    (from.fileCount??from.writerFileCount)>=0&&(from.fileCount??from.writerFileCount)<=32&&
+    (from.coreReleaseMode==='ACTIVATE'?(from.fileCount??from.writerFileCount)>0:(from.fileCount??from.writerFileCount)===0);
+  const writerSuccess=nativeRegistration||(writer&&!releaseResult&&writerStatus==='WRITER_B_INSTALLED_VERIFIED'&&
     ['SUCCEEDED','WRITER_B_INSTALLED_VERIFIED'].includes(from.status)&&
     from.requestId===request.requestId&&
     (from.writerEffectSha256??from.effectSha256)===request.writerEffectSha256&&
     SHA256.test(from.manifestSha256??from.writerManifestSha256??'')&&
     isSha(from.sourceSha??from.writerSourceSha)&&isSha(from.candidateSourceSha??from.writerCandidateSourceSha)&&
     Number.isSafeInteger(from.fileCount??from.writerFileCount)&&
-    (from.fileCount??from.writerFileCount)>=1&&(from.fileCount??from.writerFileCount)<=32;
+    (from.fileCount??from.writerFileCount)>=1&&(from.fileCount??from.writerFileCount)<=32);
   const status=writer?(releaseResult?'UNKNOWN':writerSuccess?'SUCCEEDED':
     writerStatus==='WRITER_B_PREFLIGHT_STOP'||from.status==='BLOCKED'?'BLOCKED':
     writerStatus==='WRITER_B_INSTALL_STOP_RESTORED'||from.status==='FAILED'?'FAILED':'UNKNOWN')
@@ -797,9 +808,10 @@ export function normalizedResult(request,result,code){
       automaticRetryAllowed:false}:{}),
     ...(writer?{
       writerEffectSha256:SHA256.test(request.writerEffectSha256??'')?request.writerEffectSha256:null,
-      writerStatus:['WRITER_B_INSTALLED_VERIFIED','WRITER_B_PREFLIGHT_STOP',
+      ...(nativeRegistration?{coreReleaseMode:from.coreReleaseMode,nativeRegistrationVerified:true,runtimeVerified:false}:{}),
+      writerStatus:['WRITER_NATIVE_CORE_REGISTERED','WRITER_B_INSTALLED_VERIFIED','WRITER_B_PREFLIGHT_STOP',
         'WRITER_B_INSTALL_STOP_RESTORED','WRITER_B_RECOVERY_REQUIRED'].includes(writerStatus)&&
-        (writerStatus!=='WRITER_B_INSTALLED_VERIFIED'||writerSuccess)?writerStatus:null,
+        (!['WRITER_NATIVE_CORE_REGISTERED','WRITER_B_INSTALLED_VERIFIED'].includes(writerStatus)||writerSuccess)?writerStatus:null,
       writerManifestSha256:SHA256.test(from.manifestSha256??from.writerManifestSha256??'')?
         (from.manifestSha256??from.writerManifestSha256):null,
       writerSourceSha:writerSuccess?(from.sourceSha??from.writerSourceSha):null,
@@ -1861,14 +1873,14 @@ export function createMaintenanceAgent({
           readApprovalBlob:async relative=>decodeIndependentWriterApprovalBlob(
             await getJson('contents/'+relative+'?ref='+mainSha),relative),
           stageCandidate:sourceSha=>writerCandidateCheckout({sourceSha,requestId:raw.requestId},{execFileImpl,ghBinary}),
-          verifyOrigin,nativeCoreRuntime:adapter.hasNativeCoreRegistration?.()===true,onInstallStart:()=>{invoked=true;}});
+          verifyOrigin,onInstallStart:()=>{invoked=true;}});
         persistResult(entry,normalizedResult(request,{lastPass:'REQUEST_MANIFEST_AND_UNIQUE_CLAIM_VALIDATED',...result},result?.code));
       }catch(error){
         persistResult(entry,normalizedResult(request,{status:invoked?'UNKNOWN':'BLOCKED',
           lastPass:'REQUEST_MANIFEST_AND_UNIQUE_CLAIM_VALIDATED',
           ...writerImportDiagnosticProjection(error),...(!invoked?writerGuardDiagnosticProjection(error):{})},
           invoked?'WRITER_B_OUTCOME_UNKNOWN_NO_REPLAY':
-           /^WRITER_B_[A-Z0-9_]{1,70}$/.test(error?.code??error?.message??'')?
+           /^WRITER_(?:B|NATIVE)_[A-Z0-9_]{1,70}$/.test(error?.code??error?.message??'')?
             (error.code??error.message):'WRITER_B_RECEIVER_PREPARATION_STOP'));
       }
     }).catch(()=>{/* Preserve the existing durable claim; never replay. */})

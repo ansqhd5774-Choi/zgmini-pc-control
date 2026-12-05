@@ -258,3 +258,12 @@ test('legacy Writer result cannot assert a reserved versioned activation success
  }
  assert.equal(normalizedResult(r,raw,'WRITER_B_INSTALLED_VERIFIED').status,'SUCCEEDED');
 });
+
+test('native registration with zero source changes survives delivery without claiming runtime success',()=>{
+ const r={...request,targetControllerSha:null,writerEffectSha256:H};
+ const raw={status:'WRITER_NATIVE_CORE_REGISTERED',requestId:r.requestId,effectSha256:H,manifestSha256:H,sourceSha:A,candidateSourceSha:B,fileCount:0,coreReleaseMode:'BOOTSTRAP',nativeRegistrationVerified:true,runtimeVerified:false};
+ const out=normalizedResult(r,raw,raw.status);
+ assert.equal(out.status,'SUCCEEDED');assert.equal(out.writerStatus,raw.status);assert.equal(out.runtimeVerified,false);assert.equal(out.writerFileCount,0);
+ assert.deepEqual(normalizedResult(r,out,out.code),out);
+ for(const delta of [{runtimeVerified:true},{nativeRegistrationVerified:false},{coreReleaseMode:'ACTIVATE'},{effectSha256:'0'.repeat(64)}])assert.equal(normalizedResult(r,{...raw,...delta},raw.status).status,'UNKNOWN');
+});

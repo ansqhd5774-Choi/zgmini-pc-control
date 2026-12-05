@@ -6,8 +6,7 @@ import {validatePreimageApproval} from '../controller/preimage-manifest-contract
 import {assertScopedWriterBBaseBeforeCandidate,prepareScopedWriterBValidated,makeWindowsBAdapter} from './windows-adapter.mjs';
 import {performWriterBInstall,safeWriterBIdleObservation,safeWriterBPreimageCheck} from './installer.mjs';
 import {writerBImportDiagnosticProjection} from './import-availability.mjs';
-import {authorizeIndependentNativeWriter,executeNativeCoreRelease,hasNativeCoreRegistration} from './native-core-release.mjs';
-export {hasNativeCoreRegistration};
+import {authorizeIndependentNativeWriter,executeNativeCoreRelease} from './native-core-release.mjs';
 const need=(ok,code)=>{if(!ok)throw Object.assign(Error(code),{code});};
 
 // Called only after authenticating the fixed A request. Both read-only paths
@@ -42,7 +41,7 @@ export async function executeIndependentWriterB(ports){
  catch(error){if(error&&typeof error==='object')Object.assign(error,writerBImportDiagnosticProjection(error));throw error;}
 }
 async function executeValidatedIndependentWriterB({repository,identity,issue,controlSha,
- getIssue,readApprovalBlob,stageCandidate,verifyOrigin,restoredWriterReplan,onInstallStart=()=>{},nativeCoreRuntime=false}){
+ getIssue,readApprovalBlob,stageCandidate,verifyOrigin,restoredWriterReplan,onInstallStart=()=>{}}){
  need(typeof verifyOrigin==='function'&&verifyOrigin()===true,'WRITER_B_INDEPENDENT_ORIGIN_STOP');
  const context={repository,identity,issue,controlSha};
  const request=readIndependentWriterRequest(context);
@@ -59,8 +58,8 @@ async function executeValidatedIndependentWriterB({repository,identity,issue,con
   const candidateRoot=await stageCandidate(aRequest.sourceSha,aRequest.sourceBranch),fresh=await getIssue(issue.number);
   need(fresh?.number===issue.number&&fresh.body===issue.body&&verifyOrigin()===true,'WRITER_B_INDEPENDENT_REQUEST_DRIFT_STOP');
   const auth=authorizeIndependentNativeWriter({context:{...context,issue:fresh},effectBytes,aRequest,aScope:scope,ledger,candidateRoot});
-  onInstallStart();const result=executeNativeCoreRelease(auth);
-  return {status:'WRITER_B_INSTALLED_VERIFIED',code:'WRITER_B_INSTALLED_VERIFIED',requestId:request.requestId,sourceSha:result.source,fileCount:effect.files.length,effectSha256:request.effectSha256,manifestSha256:result.manifestSha256,versionedCore:true,runtimeVerified:false};
+  const result=executeNativeCoreRelease(auth,{onInstallStart});
+  return {...result,code:result.code??result.status,sourceSha:result.source,candidateSourceSha:effect.candidateSourceSha,fileCount:effect.files.length,effectSha256:request.effectSha256,coreReleaseMode:effect.mode,nativeRegistrationVerified:result.status==='WRITER_NATIVE_CORE_REGISTERED',runtimeVerified:false};
  }
  validateWriterBPreparationEffect(effect,{request:aRequest,scope,issueNumber:request.preimageIssueNumber});
  if(openA)assertCompletedOpenWriterA({request:aRequest,ledger,effect});

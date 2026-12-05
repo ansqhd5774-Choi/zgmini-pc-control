@@ -166,3 +166,7 @@ root는 E:/ZGmini/automation이다. 기존 #4938 관측 함수와 classifyInstal
 - 재개 기록에는 원본 Issue/requestId, 마지막 유효 증거, 실제 환경/cwd, 다음 정확한 명령 또는 검증된 요청 본문, CAS drift/동시 Claim/UNKNOWN 중단 기준을 남긴다. 기존 요청을 반복 제출하지 않는다.
 
 **현재 #5259 경계:** generic inspect와 85파일 Tree/Blob 진단은 실제 확인됐다. 현재 사건 전용 복구 명세, fresh seven-value CAS, 설치된 복구 handler 지원, 실제 archive 완료는 아직 입증되지 않았다. 위 절은 문서화된 실행 경로이며 #5259의 복구 성공이나 원본 B PASS를 선언하지 않는다.
+
+## 불변 Core 버전 준비·전환 (#5900)
+
+[정확한 실행 경로와 Native effect 계약](immutable-core-release.md)을 따른다. 실행 중인 Core의 버전은 유지하고 다음 Task만 새 불변 버전을 선택한다. 등록 영수증과 실제 작업 성공을 구분한다.

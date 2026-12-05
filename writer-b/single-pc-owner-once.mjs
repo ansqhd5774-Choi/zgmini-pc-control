@@ -19,7 +19,7 @@ const root=fileURLToPath(new URL('../',import.meta.url));
 const need=(yes,code)=>{if(!yes)throw Object.assign(new Error(code),{code});};
 export function singlePcWriterStopCode(error){
  const code=error?.code??'';
- if(/^WRITER_B_[A-Z0-9_]+$/.test(code))return code;
+ if(/^WRITER_(?:B|NATIVE)_[A-Z0-9_]+$/.test(code))return code;
  if(code==='ENOENT')return 'WRITER_B_SINGLE_PC_REQUIRED_FILE_ABSENT_STOP';
  if(code==='EACCES'||code==='EPERM')return 'WRITER_B_SINGLE_PC_REQUIRED_FILE_ACCESS_STOP';
  if(/^PREIMAGE_STAGE_[A-Z0-9_]+$/.test(code))return 'WRITER_B_'+code;
@@ -37,7 +37,22 @@ function run(binary,args,{git=false}={}){
  need(r.status===0&&!r.error,'WRITER_B_SINGLE_PC_EVIDENCE_COMMAND_STOP');
  return r.stdout.trim();
 }
-const api=route=>JSON.parse(run('gh',['api',route]));
+// Canonical authenticated GitHub reads also work when the REST core budget
+// is exhausted. GraphQL has its own published quota; no credential rotation,
+// fabricated identity or Issue/event impersonation is used.
+const api=route=>{
+ const match=/^repos\/ansqhd5774-Choi\/zgmini-pc-control\/issues\/([1-9][0-9]*)$/.exec(route);
+ need(['user','repos/'+REPO,'repos/'+REPO+'/branches/main'].includes(route)||match,'WRITER_B_OWNER_API_ROUTE_STOP');
+ const query='query'+(match?'($number:Int!)':'')+'{viewer{login databaseId} repository(owner:"ansqhd5774-Choi",name:"zgmini-pc-control"){databaseId nameWithOwner isPrivate owner{login ... on User{databaseId} ... on Organization{databaseId}} ref(qualifiedName:"refs/heads/main"){target{oid}} '+(match?'issue(number:$number){number state title body author{login ... on User{databaseId}} labels(first:100){nodes{name} pageInfo{hasNextPage}}}':'')+'}}';
+ const data=JSON.parse(run('gh',['api','graphql','-f','query='+query,...(match?['-F','number='+match[1]]:[])]));
+ need(!data.errors&&data.data?.repository&&data.data?.viewer,'WRITER_B_OWNER_API_READ_STOP');
+ const r=data.data.repository;
+ if(route==='user')return {id:data.data.viewer.databaseId,login:data.data.viewer.login};
+ if(route==='repos/'+REPO)return {id:r.databaseId,full_name:r.nameWithOwner,private:r.isPrivate,owner:{id:r.owner.databaseId,login:r.owner.login}};
+ if(route.endsWith('/branches/main'))return {commit:{sha:r.ref?.target?.oid}};
+ const i=r.issue;need(i&&!i.labels.pageInfo.hasNextPage,'WRITER_B_OWNER_ISSUE_READ_STOP');
+ return {number:i.number,state:i.state.toLowerCase(),title:i.title,body:i.body,user:{id:i.author?.databaseId,login:i.author?.login},labels:i.labels.nodes};
+};
 
 function requirePreparationOwner(ok,check){
  if(!ok)throw Object.assign(new Error('WRITER_B_PREPARATION_OWNER_STOP'),{
@@ -102,6 +117,11 @@ function prepareLocal({number,candidateRoot,head,report=true,expectedEffectSha25
  need(expectedEffectSha256===null||effectSha256===expectedEffectSha256,'WRITER_B_SCOPED_BYTES_STOP');
  const effect=JSON.parse(effectBytes.toString('utf8'));
  const ledger=readScopedWriterLedger(request);
+ if(effect.schema==='ZGMINI_WRITER_NATIVE_CORE_EFFECT_V1'){
+  const native=prepareNativeCoreRelease({effect,ledger,candidateRoot});
+  const summary={schema:'ZGMINI_SINGLE_PC_WRITER_PREPARATION_RESULT_V1',status:'PREPARED_NOT_AUTHORIZED',issueNumber:Number(number),requestId:request.requestId,controlSha:head,fileCount:effect.files.length||1,effectSha256,manifestSha256:native.hash,operationalWrites:0,executionAuthorized:false};
+  if(report)console.log(JSON.stringify(summary));return {summary,native,effectBytes,aRequest:request,aScope:scope};
+ }
  const manifest=prepareScopedWriterBManifest({request,ledger,effect,scope,issueNumber:Number(number),candidateRoot});
  const manifestBytes=Buffer.from(JSON.stringify(manifest));
  const summary={schema:'ZGMINI_SINGLE_PC_WRITER_PREPARATION_RESULT_V1',
@@ -120,7 +140,7 @@ export async function main(args=process.argv.slice(2)){
  const [mode,number,candidateRoot]=args;
  const head=run('git',['rev-parse','HEAD'],{git:true});
  const main=api(`repos/${REPO}/branches/main`).commit.sha;
- need(head===main,'WRITER_B_SINGLE_PC_MAIN_SOURCE_STOP');
+ if(head!==main){run('git',['fetch','--no-tags','origin','main'],{git:true});run('git',['merge-base','--is-ancestor',head,main],{git:true});}
  need(run('git',['status','--porcelain=v1','--untracked-files=all'],{git:true})==='',
   'WRITER_B_SINGLE_PC_CONTROL_DIRTY_STOP');
  if(mode==='--native-prepare'||mode==='--native-execute'){
@@ -154,6 +174,10 @@ export async function main(args=process.argv.slice(2)){
   // request is not authorized by the earlier preparation.
   const fresh=api('repos/'+REPO+'/issues/'+number);
   need(fresh.body===issue.body,'WRITER_B_SCOPED_REQUEST_DRIFT_STOP');
+  if(prepared.native){
+   const nativeAuth=authorizeNativeCoreRelease({context:{...context,issue:fresh},effectBytes:prepared.effectBytes,planBytes:prepared.native.bytes,aRequest:prepared.aRequest,ledger:readScopedWriterLedger(prepared.aRequest)});
+   const result=executeNativeCoreRelease(nativeAuth);console.log(JSON.stringify(result));if(result.status!=='WRITER_NATIVE_CORE_REGISTERED')process.exitCode=1;return result;
+  }
   auth=authorizeScopedLocalWriter({...context,issue:fresh,
    effectBytes:prepared.effectBytes,manifestBytes:prepared.manifestBytes,
    aRequest:prepared.aRequest,aScope:prepared.aScope});
