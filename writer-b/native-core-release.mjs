@@ -14,6 +14,7 @@ import {isolatedGitEnvironment} from './git-environment.mjs';
 import {atomicBytes} from './config-source-cas.mjs';
 import {materializeApprovedWriterFile,validateInsertions} from './insert-only-patch.mjs';
 import {verifyWriterBImportAvailability} from './import-availability.mjs';
+import {nativeCoreDependencyFiles} from './native-core-dependencies.mjs';
 import {readWindowsCoreLauncherHandoff,readNativeCoreTaskBytes} from './windows-adapter.mjs';
 const HOME='E:/ZGmini/data/pc-writer',LEGACY='E:/ZGmini/projects/zgmini-earnings-history-pc-release',PARENT='E:/ZGmini/projects/core-releases';
 const ENTRY=HOME+'/core-release-entry.mjs',JOURNALS=HOME+'/writer-b-install-once',LOCK=HOME+'/writer-source-install.lock';
@@ -56,6 +57,11 @@ export function validateNativeCoreEffect(e){
  need(Object.keys(e).length===keys.length&&keys.every(k=>Object.hasOwn(e,k)),'WRITER_NATIVE_EFFECT_FIELDS_STOP');if(e.mode==='RESTORE')need(/^[a-f0-9-]{36}$/.test(e.restoreRequestId??''),'WRITER_NATIVE_RESTORE_SCOPE_STOP');return e;
 }
 export function nativeSelectionRecord(selector,requestId){need(/^[a-f0-9-]{36}$/.test(requestId??'')&&selector&&/^[a-f0-9]{40}$/.test(selector.source??''),'WRITER_NATIVE_SELECTION_STOP');return {...selector,activationId:requestId};}
+export function assertNativeBootstrapPreimage(effect,plan,ledger){
+ if(effect.mode!=='BOOTSTRAP')return;
+ const r=ledger?.report?.result,previous=new Map((r?.scopedPreimage?.files??[]).map(f=>[f.path,f]));
+ need(r?.sourceHead===plan.source&&r?.r6Config?.configSha256===plan.configBeforeSha256&&plan.overlay.every(f=>{const a=previous.get(f.path);return a?.expectedEffect===f.change&&(f.change==='A'?a.exists===false&&a.sha256===null:a.exists===true&&a.sha256===f.beforeSha256);}), 'WRITER_NATIVE_BOOTSTRAP_A_DRIFT_STOP');
+}
 export function prepareNativeCoreRelease({effect,ledger,candidateRoot}){
  need(process.platform==='win32'&&os.hostname().toUpperCase()==='PC','WRITER_NATIVE_HOST_STOP');validateNativeCoreEffect(effect);
  assertRootsProtected();
@@ -69,15 +75,17 @@ export function prepareNativeCoreRelease({effect,ledger,candidateRoot}){
  need(git(candidateRoot,'rev-parse','HEAD')===effect.candidateSourceSha,'WRITER_NATIVE_CANDIDATE_STOP');
  const nativeFile='scripts/pc-writer/core-release-native.mjs';if(!effect.files.some(f=>f.path===nativeFile))fixed(path.join(root,nativeFile),root);
  const sourceFiles=gitRaw(root,['ls-files','-z']).toString('utf8').split('\0').filter(Boolean);
- const files=bindCanonicalSource(root,inventory(root,[...sourceFiles,...packageFiles(root)],prior?.files??[]));
+ 
  const afterFiles=new Map(),beforeFiles=new Map();
  const overlay=effect.files.map(f=>{const p=path.join(candidateRoot,f.path);fixed(p,candidateRoot);const target=path.join(root,f.path);need(f.change==='M'?fs.existsSync(target):!fs.existsSync(target),'WRITER_NATIVE_TARGET_STATE_STOP');const before=f.change==='M'?fs.readFileSync(target):null,entry={...f,beforeSha256:before?sha256(before):null};const after=materializeApprovedWriterFile(entry,fs.readFileSync(p),before);afterFiles.set(f.path,after);if(before)beforeFiles.set(f.path,before);need(!/\b(?:CREATE\s+TABLE|ALTER\s+TABLE|PRAGMA\s+user_version)\b/i.test(after.toString())||before&&after.equals(before),'WRITER_NATIVE_DATA_CONTRACT_CHANGE_USE_MAINTENANCE');return entry;});
+ const dependencies=nativeCoreDependencyFiles(root,afterFiles),files=bindCanonicalSource(root,inventory(root,[...sourceFiles,...dependencies.files],prior?.files??[]));
  if(afterFiles.size)verifyWriterBImportAvailability({afterFiles,beforeFiles,existing:rel=>{try{fixed(path.join(root,rel),root);return true;}catch{return {available:false,reason:'NOT_FOUND'};}}});
  const task=readNativeCoreTaskBytes(),handoff=installed?null:readWindowsCoreLauncherHandoff({result:ledger.report.result});
  const binding=installed?.launcherBinding??{taskSha256:sha256(task),leaf:handoff.downstreamPath,beforeSha256:handoff.beforeSha256,afterSha256:handoff.afterSha256};
  need(sha256(task)===binding.taskSha256&&fileHash(binding.leaf)===(installed?binding.afterSha256:binding.beforeSha256),'WRITER_NATIVE_LAUNCHER_DRIFT_STOP');
  if(installed)need(fileHash(ENTRY)===installed.nativeEntrySha256,'WRITER_NATIVE_ENTRY_DRIFT_STOP');
  const plan={schema:'ZGMINI_NATIVE_CORE_PLAN_V1',effectSha256:sha256(Buffer.from(JSON.stringify(effect))),operatorSha256:fileHash(own),source,tree:git(root,'rev-parse','HEAD^{tree}'),root,dependencyRoot:fs.realpathSync.native(path.join(root,'node_modules')),candidateRoot:fs.realpathSync.native(candidateRoot),configBeforeSha256:sha256(config),executionConfigSha256:identity(cfg),mode:effect.mode,overlay,files,launcherBinding:binding,nativeEntrySha256:effect.mode==='BOOTSTRAP'?(afterFiles.has(nativeFile)?sha256(afterFiles.get(nativeFile)):fileHash(path.join(root,nativeFile))):installed.nativeEntrySha256,nativeEntryBeforeSha256:installed?.nativeEntrySha256??null,nodeSha256:fileHash('E:/ZGmini/runtime/node.exe'),previousSelector:cfg.coreRelease??null,...(restoreSelector?{restoreSelector}:{}),...(handoff?{handoffBase64:handoff.replacement.toString('base64')}:{} )};
+ assertNativeBootstrapPreimage(effect,plan,ledger);
  const bytes=Buffer.from(JSON.stringify(plan)),hash=sha256(bytes),dir=path.join(os.tmpdir(),'zgmini-native-core-plans');fs.mkdirSync(dir,{recursive:true});const f=path.join(dir,hash+'.json');if(!fs.existsSync(f))fs.writeFileSync(f,bytes,{flag:'wx'});else need(fs.readFileSync(f).equals(bytes),'WRITER_NATIVE_PLAN_COLLISION_STOP');
  return {plan,bytes,hash,summary:{status:'PREPARED_NOT_AUTHORIZED',mode:effect.mode,manifestSha256:hash,source,sourceFiles:sourceFiles.length,packageFiles:files.length-sourceFiles.length,operationalWrites:0}};
 }
