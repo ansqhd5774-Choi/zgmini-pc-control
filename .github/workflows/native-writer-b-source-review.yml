@@ -54,6 +54,7 @@ jobs:
           tests/ci-native-policy-successor-owner.test.mjs
           tests/writer-b-git-environment.test.mjs
           writer-b/contract.test.mjs
+          writer-b/insert-only-patch.test.mjs
           writer-b/installer.test.mjs
           writer-b/import-availability.test.mjs
           writer-b/single-pc-owner-once.test.mjs
