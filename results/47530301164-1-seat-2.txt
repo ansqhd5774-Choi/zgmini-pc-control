@@ -1,0 +1,9 @@
+schema=ZGMINI_PC_RESULT_V1
+jobId=run-47530301164-1-seat-2
+requestId=pc-5900-live-native-smoke-20261205-01
+operation=core-runtime-source-readonly
+seat=2
+status=STATE_UNKNOWN
+code=PUBLIC_RESULT_CODE_REDACTED
+actualExecutionSha=f26d3c07ee4db79270659e4b048592904bbf6537
+reportTransfer={"status":"SUMMARY_ONLY","code":"PUBLIC_REPOSITORY_REDACTED"}
