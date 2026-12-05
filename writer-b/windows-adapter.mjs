@@ -420,6 +420,7 @@ export function makeWindowsBAdapter(auth,{candidateRoot,controlRoot,preparedRefe
    const head=git(source,'rev-parse','HEAD');
    const branch=git(source,'branch','--show-current');
    originalConfig=readConfig(m.configPath).raw;
+   need(!JSON.parse(originalConfig).coreRelease,'WRITER_B_NATIVE_RELEASE_ROUTE_REQUIRED');
    need(!auth.expectedOriginalConfigSha256||sha256(originalConfig)===auth.expectedOriginalConfigSha256,
     'WRITER_B_PREIMAGE_CONFIG_DRIFT_STOP');
    originalXml=fixedTaskXml(task);
@@ -710,6 +711,10 @@ export function readWindowsCoreLauncherHandoff({result}={}){
  return prepareCoreLauncherHandoff({result,observed,taskXml:xml.xml,taskXmlBytes:xml.raw,
   readConsumer:approvedRuntimeConsumerBytes,realpath:fs.realpathSync.native,
   loadReference:reference=>verifyPreparationTaskReference(gitRaw(path.dirname(ROOT),['show','HEAD:'+reference.path]),reference)});
+}
+export function readNativeCoreTaskBytes(){
+ need(process.platform==='win32'&&os.hostname().toUpperCase()==='PC','WRITER_BOOTSTRAP_WINDOWS_HOST_STOP');
+ return fixedTaskXml('ZGMINI-PC-Local-Core').raw;
 }
 
 // Fixed Windows initial-registration transaction. Not registered in the

@@ -12,6 +12,7 @@ import {readFixedReadonlyBytes} from '../controller/fixed-readonly-bytes.mjs';
 import {performWriterBInstall,verifyWriterBPreimage,verifyWriterBCandidate} from './installer.mjs';
 import {isolatedGitEnvironment} from './git-environment.mjs';
 import {safeWriterBImportDiagnostic,safeWriterBImportDiagnosticBatch,writerBImportDiagnosticProjection} from './import-availability.mjs';
+import {prepareNativeCoreRelease,authorizeNativeCoreRelease,executeNativeCoreRelease} from './native-core-release.mjs';
 
 const REPO='ansqhd5774-Choi/zgmini-pc-control';
 const root=fileURLToPath(new URL('../',import.meta.url));
@@ -113,7 +114,7 @@ function prepareLocal({number,candidateRoot,head,report=true,expectedEffectSha25
 }
 export async function main(args=process.argv.slice(2)){
  validateLocalSinglePcContext({platform:process.platform,hostname:os.hostname(),env:process.env});
- need(args.length===3&&['--prepare','--preflight','--execute'].includes(args[0])&&
+ need(args.length===3&&['--prepare','--preflight','--execute','--native-prepare','--native-execute'].includes(args[0])&&
   /^[1-9][0-9]{0,8}$/.test(args[1])&&path.isAbsolute(args[2]),
   'WRITER_B_SINGLE_PC_ARGUMENT_STOP');
  const [mode,number,candidateRoot]=args;
@@ -122,6 +123,23 @@ export async function main(args=process.argv.slice(2)){
  need(head===main,'WRITER_B_SINGLE_PC_MAIN_SOURCE_STOP');
  need(run('git',['status','--porcelain=v1','--untracked-files=all'],{git:true})==='',
   'WRITER_B_SINGLE_PC_CONTROL_DIRTY_STOP');
+ if(mode==='--native-prepare'||mode==='--native-execute'){
+  const repository=api('repos/'+REPO),identity=api('user'),issue=api('repos/'+REPO+'/issues/'+number),context={repository,identity,issue,controlSha:head};
+  const request=mode==='--native-execute'?readScopedLocalWriterRequest(context):null;
+  const aIssue=request?api('repos/'+REPO+'/issues/'+request.preimageIssueNumber):issue;
+  const aRequest=validateScopedPreparationIssue({repository,identity,issue:aIssue,number:aIssue.number});
+  const ledger=readScopedWriterLedger(aRequest),effectBytes=gitBlob(aRequest.preimageManifestPath.replace('/writer-preimage/','/writer-effects/'));
+  if(mode==='--native-prepare'){
+   const prepared=prepareNativeCoreRelease({effect:JSON.parse(effectBytes),ledger,candidateRoot});
+   const summary={...prepared.summary,effectSha256:sha256(effectBytes)};console.log(JSON.stringify(summary));return summary;
+  }
+  const planFile=path.join(os.tmpdir(),'zgmini-native-core-plans',request.approvalManifestSha256+'.json');
+  const st=fs.lstatSync(planFile);need(st.isFile()&&!st.isSymbolicLink()&&st.nlink===1&&st.size>200&&st.size<32*1024*1024,'WRITER_NATIVE_PRIVATE_PLAN_STOP');
+  const planBytes=fs.readFileSync(planFile),fresh=api('repos/'+REPO+'/issues/'+number);
+  need(fresh.body===issue.body,'WRITER_B_SCOPED_REQUEST_DRIFT_STOP');
+  const auth=authorizeNativeCoreRelease({context:{...context,issue:fresh},effectBytes,planBytes,aRequest,ledger});
+  const result=executeNativeCoreRelease(auth);console.log(JSON.stringify(result));return result;
+ }
  if(mode==='--prepare')return prepareLocal({number,candidateRoot,head});
  const repository=api('repos/'+REPO),identity=api('user'),issue=api('repos/'+REPO+'/issues/'+number);
  const context={repository,identity,issue,controlSha:head};

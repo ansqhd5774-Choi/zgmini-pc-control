@@ -242,7 +242,7 @@ export function validateWriterBPreparationEffect(effect,{request,issueNumber,sco
 // authenticate an Issue, read a ledger path, or issue an installation grant.
 // The caller must obtain request/effect from authenticated immutable sources
 // and ledger/observed from the existing protected local execution environment.
-function validateWriterBPreimageReceiptIdentity({request,ledger,effect}={}){
+export function validateWriterBPreimageReceiptIdentity({request,ledger,effect}={}){
  const report=ledger?.report,result=report?.result,scope=result?.scopedPreimage;
  need(exact(request,['schema','requestId','chatId','operation','sourceRepository',
   'sourceBranch','sourceSha','preimageManifestPath','preimageManifestSha256'])&&

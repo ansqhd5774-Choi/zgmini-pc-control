@@ -83,6 +83,15 @@ test('Core handoff preserves UTF-16 BOM and exact other bytes',()=>{
  const x=handoffFixture(encode),p=prepareCoreLauncherHandoff(x.f);
  assert.deepEqual(p.replacement,encode(x.text.replace(x.old,CORE_STABLE_ENTRY)));
 });
+test('deployed R38 wrapper follows its attested origin VBS and preserves both earlier hops',()=>{
+ const x=handoffFixture(),leaf=x.downstream+'.r38-approved.vbs';
+ const wrapper=Buffer.from('origin = "'+leaf+'"\r\ncoreRc = sh.Run(origin,0,True)\r\n');
+ x.files.set(x.downstream,wrapper);x.files.set(leaf,x.secondRaw);
+ x.f.result.taskLaunchers[1].sha256=sha256(wrapper);
+ x.f.result.taskLaunchers.push({path:leaf.slice('E:\\ZGmini\\'.length).replaceAll('\\','/'),sha256:sha256(x.secondRaw)});
+ const p=prepareCoreLauncherHandoff(x.f);assert.equal(p.downstreamPath,leaf);
+ assert.equal(p.replacement.toString(),x.text.replace(x.old,CORE_STABLE_ENTRY));assert.deepEqual(x.files.get(x.downstream),wrapper);
+});
 test('Core handoff rejects downstream drift, missing or duplicate old command',()=>{
  for(const mode of ['drift','missing','duplicate']){
   const x=handoffFixture();

@@ -1861,7 +1861,7 @@ export function createMaintenanceAgent({
           readApprovalBlob:async relative=>decodeIndependentWriterApprovalBlob(
             await getJson('contents/'+relative+'?ref='+mainSha),relative),
           stageCandidate:sourceSha=>writerCandidateCheckout({sourceSha,requestId:raw.requestId},{execFileImpl,ghBinary}),
-          verifyOrigin,onInstallStart:()=>{invoked=true;}});
+          verifyOrigin,nativeCoreRuntime:adapter.hasNativeCoreRegistration?.()===true,onInstallStart:()=>{invoked=true;}});
         persistResult(entry,normalizedResult(request,{lastPass:'REQUEST_MANIFEST_AND_UNIQUE_CLAIM_VALIDATED',...result},result?.code));
       }catch(error){
         persistResult(entry,normalizedResult(request,{status:invoked?'UNKNOWN':'BLOCKED',
