@@ -13,6 +13,7 @@ import {protection} from './install-runner-watchdog.mjs';
 import {requireCurrentProtection} from '../watchdog-b/upgrade.mjs';
 import {observeInstalledControllerRecovery4938} from './maintenance-recovery.mjs';
 import {inspectInstalledBytes} from './independent-cas-installed-bytes.mjs';
+import {buildVersionedConfigTransition} from '../writer-b/config-source-cas.mjs';
 const repo=path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const home='E:/ZGmini/automation/pc-watchdog',control='E:/ZGmini/automation/pc-control';
 const maint='E:/ZGmini/automation/pc-maintenance',receipts=home+'/independent-cas-receipts';
@@ -451,18 +452,72 @@ export function validateWriterConfigSuccessor({requestId,before,current,expected
  need(receipt?.schema==='ZGMINI_PC_MAINTENANCE_RESULT_V1'&&receipt.requestId===requestId&&receipt.status==='SUCCEEDED'&&receipt.code==='WRITER_B_INSTALLED_VERIFIED',stop);
  need(provenance?.schema==='ZGMINI_PC_WRITER_B_LOCAL_OVERLAY_PROVENANCE_V1'&&provenance.requestId===requestId&&provenance.baseHead===preimage.head&&provenance.manifestSha===preimage.manifestSha256&&receipt.writerManifestSha256===preimage.manifestSha256&&receipt.writerSourceSha===head&&head===provenance.preparedLocalSha&&/^[a-f0-9]{40}$/.test(head??''),stop);
  need(Number.isFinite(Date.parse(finalizedAt))&&Date.parse(finalizedAt)>Date.parse(installAt),stop);
+ // A legacy source-only receipt must never authorize a versioned generation.
+ need(!Object.hasOwn(JSON.parse(before.toString('utf8')),'sourceActivation')&&!Object.hasOwn(JSON.parse(current.toString('utf8')),'sourceActivation'),stop);
  const text=before.toString('utf8'),matches=[...text.matchAll(/"source"\s*:\s*"([a-f0-9]{40})"/gi)];
  need(matches.length===1&&matches[0][1]===preimage.head,stop);
  const match=matches[0],swapped=Buffer.from(text.slice(0,match.index)+match[0].replace(preimage.head,head)+text.slice(match.index+match[0].length));
  need(swapped.equals(current)&&JSON.stringify({...JSON.parse(text),source:head})===JSON.stringify(JSON.parse(current)),stop);
  return {requestId,manifestSha256:receipt.writerManifestSha256,beforeSha256:expectedBefore,afterSha256:hash(current),sourceSha:head};
 }
+// Versioned effect readback contract. Only a distinct, authenticated terminal
+// receipt can select this path. Bootstrap (legacy -> versioned), Task changes,
+// uncertain/partial effects and changes to other protected state are excluded.
+// The future versioned receiver must emit this exact receipt from its verified
+// effect, never from a caller assertion. No operational authority is created here.
+export function validateVersionedWriterConfigSuccessor({requestId,before,current,expectedBefore,preimage,provenanceBytes,journalBytes,receipt,release,installAt}){
+ const stop='INSTALL_RECOVERY_WRITER_SUCCESSOR_UNVERIFIED';
+ try{
+  const sha=v=>typeof v==='string'&&/^[a-f0-9]{40}$/.test(v),digest=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
+  need(/^[a-f0-9-]{36}$/.test(requestId??'')&&Buffer.isBuffer(before)&&Buffer.isBuffer(current)&&Buffer.isBuffer(provenanceBytes)&&Buffer.isBuffer(journalBytes)&&digest(expectedBefore)&&hash(before)===expectedBefore,stop);
+  need(receipt?.schema==='ZGMINI_PC_MAINTENANCE_RESULT_V1'&&receipt.requestId===requestId&&receipt.status==='SUCCEEDED'&&receipt.code==='WRITER_RELEASE_ACTIVATED_VERIFIED'&&digest(receipt.writerManifestSha256)&&sha(receipt.writerSourceSha)&&digest(receipt.writerActivationJournalSha256)&&hash(journalBytes)===receipt.writerActivationJournalSha256,stop);
+  need(preimage?.requestId===requestId&&preimage.originalConfigSha256===expectedBefore&&preimage.manifestSha256===receipt.writerManifestSha256&&sha(preimage.head),stop);
+  const provenance=JSON.parse(provenanceBytes.toString('utf8')),text=journalBytes.toString('utf8');
+  need(text.endsWith('\n'),stop);
+  const rows=text.trimEnd().split('\n').map(x=>JSON.parse(x));
+  const prefix=['CLAIMED','CLAIMED','BACKED_UP','STAGED','RELEASE_FETCH_INTENT','RELEASE_FETCHED','RELEASE_SOURCE_STAGED','RELEASE_ACTIVATION_INTENT','FINALIZED'];
+  need(rows.length===prefix.length&&rows.every((row,i)=>(i===0?row.status:row.phase)===prefix[i]),stop);
+  const final=rows.at(-1),intent=rows.at(-2).intent,head=receipt.writerSourceSha;
+  need(final.outcome===receipt.code&&final.provenanceSha256===hash(provenanceBytes)&&Number.isFinite(Date.parse(final.at))&&Date.parse(final.at)>Date.parse(installAt),stop);
+  need(provenance.schema==='ZGMINI_PC_WRITER_B_LOCAL_OVERLAY_PROVENANCE_V1'&&provenance.mode==='LOCAL_OVERLAY'&&provenance.localOnly===true&&provenance.requestId===requestId&&provenance.baseHead===preimage.head&&provenance.manifestSha===receipt.writerManifestSha256&&provenance.preparedLocalSha===head&&sha(provenance.preparedTreeOid)&&provenance.localRef==='refs/heads/writer-b/'+requestId,stop);
+  // release is a readback from the protected local checkout, not a path input.
+  // The caller verifies common Git directory, detached HEAD, tree and ref.
+  need(typeof final.releaseRoot==='string'&&release?.root===final.releaseRoot&&release.head===head&&release.treeOid===provenance.preparedTreeOid&&release.refHead===head&&release.detached===true&&release.commonDirectoryVerified===true&&release.clean===true,stop);
+  const prior=JSON.parse(before.toString('utf8'));
+  const plan=buildVersionedConfigTransition({expected:before,from:preimage.head,to:head,id:requestId,manifestSha256:receipt.writerManifestSha256,previousReceiptSha256:prior.sourceActivation});
+  need(plan.changed===true&&plan.bytes.equals(current)&&JSON.stringify(intent)===JSON.stringify({...plan.intent,receiptSha256:plan.receiptSha256,configAfterSha256:hash(current)})&&final.activationReceiptSha256===plan.receiptSha256,stop);
+  return {requestId,manifestSha256:receipt.writerManifestSha256,beforeSha256:expectedBefore,afterSha256:hash(current),sourceSha:head};
+ }catch{fail(stop);}
+}
+function readVersionedSuccessorRelease(journalBytes,receipt){
+ const stop='INSTALL_RECOVERY_WRITER_SUCCESSOR_UNVERIFIED';
+ // Authenticate bytes before interpreting their path. This result is obtained
+ // from the existing authenticated maintenance result store, not an Issue.
+ need(receipt?.code==='WRITER_RELEASE_ACTIVATED_VERIFIED'&&/^[a-f0-9]{40}$/.test(receipt.writerSourceSha??'')&&hash(journalBytes)===receipt.writerActivationJournalSha256,stop);
+ const final=JSON.parse(journalBytes.toString('utf8').trimEnd().split('\n').at(-1));
+ const root=final.releaseRoot;
+ need(process.platform==='win32'&&typeof root==='string'&&/^E:\\ZGmini\\projects\\[a-z0-9][a-z0-9._-]{0,79}(?:\\[a-z0-9][a-z0-9._-]{0,79}){0,1}\\[a-f0-9]{40}$/i.test(root)&&path.win32.basename(root).toLowerCase()===receipt.writerSourceSha,stop);
+ direct(root,true);
+ const eq=(a,b)=>path.win32.normalize(a).toLowerCase()===path.win32.normalize(b).toLowerCase();
+ need(eq(fs.realpathSync.native(root),root),stop);
+ const stable='E:/ZGmini/projects/zgmini-earnings-history-pc-release';
+ direct(stable,true);
+ const run=(cwd,...args)=>execFileSync('git',['--no-optional-locks','-c','core.fsmonitor=false','-c','core.untrackedCache=false',...args],{cwd,encoding:'utf8',windowsHide:true,timeout:10000,maxBuffer:65536}).trim();
+ const common=cwd=>fs.realpathSync.native(run(cwd,'rev-parse','--path-format=absolute','--git-common-dir'));
+ return {root,head:run(root,'rev-parse','HEAD'),treeOid:run(root,'rev-parse','HEAD^{tree}'),refHead:run(stable,'rev-parse','--verify','refs/heads/writer-b/'+receipt.requestId),detached:run(root,'rev-parse','--abbrev-ref','HEAD')==='HEAD',commonDirectoryVerified:eq(common(root),common(stable)),clean:run(root,'status','--porcelain','--untracked-files=all')===''};
+}
+
 function writerConfigSuccessorEvidence(snapshot,writerId,installAt){
  const root='E:/ZGmini/data/pc-writer/writer-b-install-once/'+writerId,config='E:/ZGmini/data/pc-writer/config.json';
  const read=name=>{const p=path.join(root,name);direct(p);return fs.readFileSync(p);};
  direct(config);
  const receipt=JSON.parse(source('HEAD','results/maintenance-'+writerId+'.json'));
- const journal=read('journal.jsonl').toString('utf8').trim().split(/\r?\n/).map(x=>JSON.parse(x));
+ const journalBytes=read('journal.jsonl');
+ if(receipt.code==='WRITER_RELEASE_ACTIVATED_VERIFIED'){
+  const release=readVersionedSuccessorRelease(journalBytes,receipt);
+  return validateVersionedWriterConfigSuccessor({requestId:writerId,before:read('config.original.bin'),current:fs.readFileSync(config),expectedBefore:snapshot.protectedState[config],preimage:JSON.parse(read('preimage.json')),provenanceBytes:read('provenance.json'),journalBytes,receipt,release,installAt});
+ }
+ const journal=journalBytes.toString('utf8').trim().split(/\r?\n/).map(x=>JSON.parse(x));
  need(journal.at(-1)?.phase==='FINALIZED','INSTALL_RECOVERY_WRITER_SUCCESSOR_UNVERIFIED');
  const head=execFileSync('git',['rev-parse','HEAD'],{cwd:'E:/ZGmini/projects/zgmini-earnings-history-pc-release',encoding:'utf8',windowsHide:true}).trim();
  return validateWriterConfigSuccessor({requestId:writerId,before:read('config.original.bin'),current:fs.readFileSync(config),expectedBefore:snapshot.protectedState[config],preimage:JSON.parse(read('preimage.json')),provenance:JSON.parse(read('provenance.json')),receipt,head,finalizedAt:journal.at(-1).at,installAt});
