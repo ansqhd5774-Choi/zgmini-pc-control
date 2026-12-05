@@ -1,6 +1,6 @@
 {
   "schema": "ZGMINI_WRITER_NATIVE_CORE_EFFECT_V1",
-  "mode": "ACTIVATE",
+  "mode": "RESTORE",
   "sourceRepository": "ansqhd5774-Choi/zgmini",
   "candidateSourceSha": "f1e5008f76b1057ab02dcfd86e7333bcaf62b01c",
   "preimageIssueNumber": 6031,
@@ -8,19 +8,6 @@
   "preimageManifestPath": "approvals/writer-preimage/core-native-5900-runtime-20261205.json",
   "preimageManifestSha256": "46dfc7e6ba8e9a0ccf06e95f4b856f89c3b82e66fe823fba8eb8b5fc516e277c",
   "preimageExecutionSha": "f26d3c07ee4db79270659e4b048592904bbf6537",
-  "files": [
-    {
-      "path": "scripts/pc-writer/local-cycle.mjs",
-      "change": "M",
-      "afterSha256": "2ce07844d5e700be4c9a58a98b6537dbcc1ef6bb9cdac81fb3621ce3bf53f6e5",
-      "candidateSha256": "58b4e65a4ac185e1a5246482fb4eca3f420ffd744168be62fcd593575a635a5c",
-      "insertions": [
-        {
-          "anchor": "const pinnedCycle=acceptPinnedCycleLock();",
-          "position": "after",
-          "text": "// #5900 immutable next-version handoff: execution remains pinned to its original release.\n"
-        }
-      ]
-    }
-  ]
+  "files": [],
+  "restoreRequestId": "59000000-6031-4db6-9c31-202612050007"
 }
