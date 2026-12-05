@@ -167,9 +167,10 @@ function stageReleaseDependencies({source,dest,sourceSha,releaseSha,manifestByte
  const names=new Set(m.files.map(f=>f.path.toLowerCase()));
  need(names.size===m.files.length&&m.entrypoints.every(p=>safe(p)&&m.files.some(f=>f.path===p)),'WRITER_RELEASE_DEPENDENCY_SCOPE_STOP');
  const eq=(a,b)=>process.platform==='win32'?a.toLowerCase()===b.toLowerCase():a===b;
+ const sourceModules=fs.realpathSync.native(path.join(source,'node_modules'));
  const fixedFile=(root,rel)=>{
-  const p=path.join(root,...rel.split('/')),st=fs.lstatSync(p);
-  need(st.isFile()&&!st.isSymbolicLink()&&eq(fs.realpathSync.native(p),p),'WRITER_RELEASE_DEPENDENCY_PATH_STOP');return {p,st};
+  const p=path.join(root,...rel.split('/')),st=fs.lstatSync(p),expected=eq(root,source)&&rel.startsWith('node_modules/')?path.join(sourceModules,...rel.slice(13).split('/')):p;
+  need(st.isFile()&&!st.isSymbolicLink()&&eq(fs.realpathSync.native(p),expected),'WRITER_RELEASE_DEPENDENCY_PATH_STOP');return {p,st};
  };
  const chunk=Buffer.allocUnsafe(1024*1024);
  const fileDigest=(p,size)=>{
