@@ -8,6 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {isolatedGitEnvironment} from './git-environment.mjs';
+import {atomicBytes,replaceConfigOnly,compareAndSwapWriterConfigSource} from './config-source-cas.mjs';
 import {fileURLToPath} from 'node:url';
 import {setTimeout as delay} from 'node:timers/promises';
 import {sha256,approvedCoreDrainWindowMs,bindWriterBPreimage,assertWriterBPreimageBase,attestEquivalentWriterBBase,validateWriterBPreimageReceipt,validateWriterBPreparedEffect,validateWriterBPreparationEffect,APPROVAL_SCHEMA,SCOPE,SOURCE_REPO} from './contract.mjs';
@@ -97,25 +98,6 @@ function readConfig(file){
  need(json&&typeof json==='object'&&SHA40.test(json.source??''),
   'WRITER_B_CONFIG_SOURCE_STOP');return {raw,json};
 }
-function replaceConfigOnly(raw,from,to){
- const text=raw.toString('utf8');
- const matches=[...text.matchAll(/"source"\s*:\s*"([a-f0-9]{40})"/gi)];
- need(matches.length===1&&matches[0][1]===from,'WRITER_B_CONFIG_CAS_STOP');
- const swapped=text.slice(0,matches[0].index)+matches[0][0].replace(from,to)+
-  text.slice(matches[0].index+matches[0][0].length);
- const oldJson=JSON.parse(text),newJson=JSON.parse(swapped);
- need(JSON.stringify({...oldJson,source:to})===JSON.stringify(newJson),
-  'WRITER_B_CONFIG_ONLY_SOURCE_STOP');
- return Buffer.from(swapped,'utf8');
-}
-function atomicBytes(file,bytes,id){
- const tmp=`${file}.writer-b-${id}.tmp`;
- need(!fs.existsSync(tmp),'WRITER_B_TEMP_COLLISION_STOP');
- fs.writeFileSync(tmp,bytes,{flag:'wx'});
- try{fs.renameSync(tmp,file);}catch{stop('WRITER_B_CONFIG_ATOMIC_RENAME_STOP');}
- need(fs.readFileSync(file).equals(bytes),'WRITER_B_CONFIG_ATOMIC_READBACK_STOP');
-}
-
 function durableBackup(file,bytes){
  const raw=Buffer.isBuffer(bytes)?bytes:Buffer.from(bytes,'utf8');
  const fd=fs.openSync(file,'wx');
@@ -617,10 +599,9 @@ export function makeWindowsBAdapter(auth,{candidateRoot,controlRoot,preparedRefe
    assertRuntimeConsumers();
   },
   async changeConfigSource(from,to){
-   need(from===m.baseHead&&to===prepared?.sha&&
-    fs.readFileSync(m.configPath).equals(originalConfig),
+   need(from===m.baseHead&&to===prepared?.sha,
     'WRITER_B_CONFIG_EXTERNAL_DRIFT_STOP');
-   atomicBytes(m.configPath,replaceConfigOnly(originalConfig,from,to),auth.requestId);
+   compareAndSwapWriterConfigSource(m.configPath,originalConfig,from,to,auth.requestId);
    journal('CONFIG_SWITCHED');
   },
   async assertConfigSource(target){
