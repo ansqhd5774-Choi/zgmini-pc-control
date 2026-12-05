@@ -2,6 +2,10 @@
 
 2026-11-21 사용자 결정. Controller 한 건에 한정하지 않고 코드·설정·설치·배포·DB·게시 등 승인된 변경 작업에 적용한다. 이 문서는 새 승인서나 전역 Gate를 만들지 않는다.
 
+## Native Core 복원 (#5900, 2026-12-05)
+
+호환 불변 Core 복원은 [실제 Native RESTORE 계약](operations/immutable-core-release.md)의 보존 버전과 기존 독립 B/Claim/CAS를 사용한다. 기존 실행은 자기 source로 계속되며 다음 Task만 복원 선택을 사용한다. #6038 실PC 성공 영수증을 재사용한다. 이미 저장·게시한 데이터의 보상은 해당 별도 계약을 따른다. 아래 drain/원본 바이트 복원은 Legacy/Controller 또는 실제 비호환·부분 변경에 필요한 경우에만 사용하며 Native 호환 복원의 기본 절차가 아니다.
+
 ## 기본 흐름
 
 **검증된 정상 상태 보존 → 후보 준비·해당 범위 시험 → 적용 → 실제 결과 확인 → 확정 실패면 정상 상태 복귀 → 복귀 확인 → 실패 후보의 원인 분석.**
@@ -45,7 +49,7 @@
 
 Controller의 `tools/update.mjs`는 결과 업로드가 누락된 경우에도 정확한 원본 Actions 실행 단계의 확정 실패를 조회한다. `tools/maintenance-contract.mjs`의 공통 증거 검증이 통과한 실패만 기존 자동 롤백으로 연결한다. `tools/maintenance-apply.mjs`는 이전 버전 재기동·접수·backlog·최종 Runtime을 확인하고 원래 실패와 복귀 실패를 별도 기록한다.
 
-Writer B는 설치 후 Core가 재개된 시점에 실패해도 `prepareRollback`으로 같은 승인 유지보수 창을 다시 확보하고 정상 drain 후 원본 source/config를 복원한다. 활성 Core 강제 종료는 하지 않는다. 원본 Task·파일·설정·보호 상태가 확인된 후에만 설치 소유권을 정리한다.
+Legacy Writer B는 설치 후 Core가 재개된 시점에 실패해도 `prepareRollback`으로 같은 승인 유지보수 창을 다시 확보하고 정상 drain 후 원본 source/config를 복원한다. 활성 Core 강제 종료는 하지 않는다. 원본 Task·파일·설정·보호 상태가 확인된 후에만 설치 소유권을 정리한다.
 
 ## 완료 보고
 

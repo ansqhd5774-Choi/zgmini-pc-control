@@ -1,5 +1,7 @@
 # #4773 / #4135 단일 PC Owner Writer B
 
+**2026-12-05 Native Core 경로 (#5900):** 아래 기존 Owner/준비 CLI 이력은 보존한다. 실제 #6033 최초 등록과 #6036 전환은 로컬 Owner Native 경로, #6038 복원은 일반챗이 제출할 수 있는 기존 독립 B 7필드 경로로 검증됐다. 현행 Native 효과 명세·A·정확한 Git Blob SHA256·Receiver·실행 증거는 [불변 Core 운영 정본](immutable-core-release.md)을 따른다. 일반챗에 Windows 직접 접근, 가변 source helper 선설치 또는 기존 Core 종료를 요구하지 않는다. `--prepare`의 기존 범용 준비 결과만으로 Native 등록/Runtime 성공을 판정하지 않는다.
+
 **2026-12-03 준비 단계의 원격 진입점:** 일반 ChatGPT는 [고정 독립 준비 요청](writer-b-execution-routes.md#독립-읽기-전용-준비-요청)을 사용한다. Watchdog의 독립 프로세스가 같은 인증된 Windows Owner 환경에서 기존 `--prepare`만 실행한다. 사용자에게 로컬 세션을 먼저 요구하거나 #68 협력 댓글을 실행 접수로 간주하지 않는다. 아래 로컬 전용 제약은 호출자 도구에 Windows 접근을 강제하는 조건이 아니라 실제 실행기의 신원·호스트 검증으로 유지한다. 설치 `--preflight`/`--execute`의 원격 수신은 이 준비 요청에 포함되지 않는다.
 
 두 PC Native Publisher/보호 정책 교체를 재활성화하지 않는다. 기존 승인된 `us-breadth-paid-r2-guarded-fourfile-natural-idle-20261127.json` (SHA256 `c4f58408f4360f7d03b9c359cda78ce4602c447d86ff15ad538cdb57d820acda`)의 4파일 설치만 현재 Owner 로컬 세션에서 수행한다. 이 기존 4파일 계약은 그대로 보존한다. 아래의 범위 명세 연결은 동일 로컬 Owner 인증에 한정하며 원격 Public B 수신 권한을 새로 열지 않는다.

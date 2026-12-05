@@ -2,6 +2,10 @@
 
 2026-11-08 · 공통 프로세스 지식 자산. 정본은 최신 `main`의 `AGENTS.md` 및 `docs/PC_AUTOMATION_STANDARD.md`다.
 
+## 2026-12-05 #5900 재사용 기준
+
+[불변 Core 운영·실측 정본](operations/immutable-core-release.md)과 [정정된 실제 증거](../results/core-release-5900-live-20261205.json)를 재사용한다. #6033 등록, #6036 전환 및 #6038 독립 복원/자동 회수와 실제 예약 실행·SQLite/D1/API 대조는 유효하다. #6040의 PID/source 정정과 정확한 OS 종료 시각 미입증을 보존한다. 구형 092 검사의 UNKNOWN은 Native 실행 실패 증거가 아니며 동일 효과를 시험 목적으로 반복하지 않는다. 이번 변경 범위에 필요한 Native 증거만 확인한다.
+
 ## 1. 목적과 적용 단위
 
 - 이미 성공한 **승인 manifest → 실제 Windows 실행 ID → 결과 JSON/TXT → 검증된 효과**를 연결하여 다음 담당자가 공통 구조를 재사용하게 한다. 성공 문구만 복사하거나 기능별 설치기·예약·Controller를 새로 만드는 것이 목적이 아니다.

@@ -1,5 +1,7 @@
 # Independent Watchdog Writer A observation
 
+**2026-12-05 Native Core 범위:** [#5900 운영 정본](immutable-core-release.md)의 기존 승인 범위 A 요청과 Native B 효과를 함께 적용한다. A의 logical M/A 범위·원본 ledger는 보존하며 Native의 실제 BEFORE는 현재 보호 manifest와 fresh 준비에서 검증한다. 최초 BOOTSTRAP은 A의 원본 source/Config/파일도 대조한다. 아래 과거 고정 A 계약은 해당 세대의 이력이며 Legacy HEAD/config.source 조회만으로 Native 실행 pin을 인증하지 않는다. 공개 SUMMARY_ONLY는 보호 상세 원장을 대체하지 않는다.
+
 `pc-independent-cas-readonly` retains the exact four-field
 `ZGMINI_INDEPENDENT_CAS_REQUEST_V1` envelope. The new fixed operation is
 `writer-install-preimage-readonly`. Requests cannot supply paths, commands,

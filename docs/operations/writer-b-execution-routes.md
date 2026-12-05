@@ -2,7 +2,7 @@
 
 공통 파일의 Main 전체 교체로 의존성 장애가 반복되면 [최소 삽입·진단 호환 계약](writer-compatible-effects.md)을 사용한다. 기존 방식과 병행하며 운영 원본 기준으로 실제 설치할 AFTER를 검사한다. 과거 부분 삽입 성공 사례를 매번 새 실행기로 재구현하지 않는다.
 
-2026-12-03 Main 소스 확인 기준이다. 소스의 지원 범위와 현재 운영 설치본의 지원 여부·실행 결과는 구분한다.
+2026-12-05 현행 Native Core 경로는 [#5900 운영 정본](immutable-core-release.md)을 우선한다. 아래 2026-12-03 기존 Writer 경로와 Native 경로의 범위를 구분한다. 소스 지원·설치된 Receiver·개별 실행 결과는 별도로 판단한다.
 
 ## 경로별 지원 범위
 
@@ -12,6 +12,7 @@
 | 독립 Controller B | `pc-controller-update`, `pc-r6-host-register`, `pc-theme-nine-r54-sixfile-install`, `pc-source-bundle-register` | 등록된 작업만 처리한다. 특정 테마 설치 지원을 일반 Writer B 설치 지원으로 확대하지 않는다. |
 | 기존 Writer B 설치 | `pc-writer-source-install` / `pc-writer-b-install` / `pc-writer-b-source-once.yml` | 기존 자체 Windows Runner 기반의 별도 설치 경로다. 독립 Watchdog 실행으로 표시하지 않는다. |
 | 독립 Controller를 통한 일반 Writer B 설치 | `pc-writer-source-install` 등록, 고정 독립 Receiver 실행 어댑터 존재 | 아래 Task 대체 검증 수정본을 Receiver에 반영했다. 개별 Writer 설치 성공은 별도 실행 영수증으로 판정한다. |
+| Native Core 효과 | 기존 독립 `pc-writer-source-install` 7필드 요청 / `ZGMINI_WRITER_NATIVE_CORE_EFFECT_V1` | #6033 BOOTSTRAP, #6036 ACTIVATE, #6038 독립 Receiver RESTORE 실PC 검증. 활성 Native에서 Legacy mutable 설치 대신 해당 효과를 사용한다. 정확한 실행 검증은 별도. |
 | 독립 Writer 준비 관측 | `pc-writer-prepare-readonly` / `pc-maintenance` | 독립 Watchdog 프로세스가 기존 로컬 `--prepare`를 실행한다. 설치 실행은 지원하지 않는다. 소스 반영·운영 설치·실제 준비 영수증은 구분한다. |
 
 구현 근거: [독립 라우터·B 실행기](../../tools/independent-cas-watchdog-runtime.mjs), [Writer B Workflow](../../.github/workflows/pc-writer-b-source-once.yml), [Writer A 계약](independent-writer-preimage.md).
@@ -30,13 +31,13 @@
 
 기존 Writer B 명세 검증·설치 실행기·결과 회수를 재사용하는 [독립 Receiver 진입점](../../writer-b/independent-receiver-entry.mjs)이 Main에 있다. 기존 경로와 효과 키·자원 잠금을 공유해 이중 설치를 막고, 어댑터 의존성을 설치 번들·무결성 검증에 포함한다. 설치된 Receiver는 자신의 불변 source SHA를 사용하므로 Main 병합만으로 해당 소스가 운영에 반영됐다고 판단하지 않는다. 소스/회귀 검사, Receiver 갱신, 개별 Writer 설치 영수증을 구분한다.
 
-### 독립 Writer B 소스 연결 (운영 미적용)
+### 독립 Writer B 소스 연결 (초기 2026-12-03 구축 이력; 현재 운영 증거는 아래 및 #5900)
 
 새 독립 Receiver 소스의 `pc-writer-source-install`은 기존 `pc-maintenance`, `pc-independent`, `pc-writer-b-install` 세 라벨을 요구한다. 정확한 새 7필드 `ZGMINI_PC_WRITER_INDEPENDENT_B_REQUEST_V1` 본문은 schema, requestId, chatId, operation, controlRepository, preimageIssueNumber, effectSha256이다. 공개 Issue에는 원본 PC manifest 또는 개별 preimage를 기록하지 않는다. 실제 Owner/저장소 REST 인증과 기존 Startup-attested Receiver origin/설치된 독립 B 정책을 모두 유지한다. A 원장과 Main의 정확한 범위/효과 원문 해시를 검증하고 PC 내부에서 완전한 manifest와 안전한 digest를 생성한 뒤 기존 Installer를 호출한다. A/준비 명세 자체는 설치 권한이 아니다. 기존 로컬 scoped B와 정확한 effectSha256 및 기존 공유 Writer mutex를 사용하며 실제 claim 이후 동일 효과를 반복하지 않는다.
 
 실행 코드의 출처는 Issue가 아닌 기존 7파일 유지보수 설치 명세의 sourceSha다. 그 불변 Main commit의 고정 의존성 전체와 설치본 해시를 격리 checkout에서 대조하고, 본체 후보는 기존 A가 지정한 정확 SHA의 별도 TEMP checkout을 사용한다. 기존 7파일 유지보수기 설치 범위, Private Workflow와 Native proof, 일반 Controller 설치 보호는 유지한다. 해당 Writer worker만 직렬화하며 다른 작업에 Writer 유휴 조건을 강제하지 않는다. 실행 불명 시 원래 원장을 보존하고 재실행하지 않는다.
 
-소스 연결을 실제 설치 지원으로 간주하지 않는다. 기존 Maintenance handoff와 독립 Watchdog 번들 갱신 후 실제 성공 결과가 확인되기 전에는 위 요청을 운영 제출하지 않는다.
+소스 연결만으로 실제 설치 지원을 판정하지 않는다. #5900에서는 Receiver `8edb8d25284c1fe4b5cb63ef577cb499eacf90db`의 실제 갱신과 #6038 독립 B Native RESTORE/JSON·TXT 회수가 검증됐다. 현재 변경은 해당 설치본의 실제 지원 범위와 정본의 효과를 사용하며, 이미 검증된 경로를 새 미적용 상태로 되돌리지 않는다.
 
 ## 독립 읽기 전용 준비 요청
 

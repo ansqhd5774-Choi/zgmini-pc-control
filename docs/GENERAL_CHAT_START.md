@@ -1,3 +1,5 @@
+**2026-12-05 #5900 실제 불변 Core 운영:** Core 관련 개발·설치·조회·복원 전에 [불변 Core 운영 정본](operations/immutable-core-release.md)을 우선 적용한다. Native의 `config.coreRelease` 선택과 실행별 `local-cycle.lock.coreRelease`를 구분하고 `config.source`는 Legacy/Korea/CNN용으로 해석한다. 호환 변경은 기존 독립 Writer B의 Native 효과로 준비·전환하며 #6033/#6036/#6038 성공 증거를 재사용한다. 092/`core-runtime-source-readonly`는 기존 Legacy 승인 SHA 검사이므로 Native Runtime 검증으로 제출하지 않는다. 기존 `core-status` 등 조회는 실제 설치본이 Native를 지원하는지와 반환 범위를 확인한다. 정규 Task·DB·원장 보호를 유지하고 사용자 직접 Windows 접근·기존 Core 종료 대기·별도 승인·새 Workflow를 추가하지 않는다.
+
 **2026-12-04 저장자료 연구 실행:** 새 연구 export는 [공통 독립 연구 실행](operations/independent-research-execution.md)의 `pc-independent-research`를 사용한다. 작업명별 어댑터 추가·Controller 재설치·#68 지원 대기를 선행조건으로 삼지 않는다. 기존 설치·게시·복구는 기존 효과별 경로를 유지한다.
 
 ## 최우선 조회·반환 규칙 — 2026-12-04

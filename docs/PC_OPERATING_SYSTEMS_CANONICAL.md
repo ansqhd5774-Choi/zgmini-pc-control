@@ -6,6 +6,8 @@
 
 2026-12-03 KST. [단일 PC 전환](operations/single-operating-pc.md), [공통 작업 표준](PC_AUTOMATION_STANDARD.md) 및 [AGENTS.md](../AGENTS.md)의 현행 계약을 적용한다. 관측 시점의 상태와 실행 계약은 구분한다.
 
+**2026-12-05 #5900:** 단일 운영 PC·기존 6 Runner·Task·공유 DB를 유지하며 Core 버전별 독립 worktree를 사용한다. [Native Core 운영 정본](operations/immutable-core-release.md)의 선택/실행 pin/독립 B/복원 계약을 적용하고 이를 물리 PC 증설 또는 공유 DB 동시 Core 실행으로 해석하지 않는다.
+
 ## 현행 호스트와 실행 경계
 - 운영 호스트 `PC` / `E:\ZGmini` 한 대, 기존 ZGMINI 운영 Runner 6개 및 동일 PC의 독립 Watchdog·Maintenance Receiver를 사용한다. 인계 메타데이터는 seat-06. 프로세스·폴더·workspace·lease·업무별 권한 분리는 유지한다. 별도 물리 격리 PC와 Runner 등록, 두 호스트 전용 설치 패킷 및 Private PR Publisher/CI는 폐기됐다. [12/01 실제 전환 영수증](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/4135#issuecomment-7285807177). 폐기 PC 자체의 Windows 서비스/파일 제거까지 확인한 것은 아니다.
 - 프로젝트 `E:\ZGmini\projects\`, 데이터 `E:\ZGmini\data\`, Writer `E:\ZGmini\data\pc-writer\`, Node `E:\ZGmini\runtime\node.exe`는 기본 경로이며 실제 설치·config·등록 원장이 우선한다. TEMP·junction과 운영 source·지속 데이터·백업을 구분한다.
