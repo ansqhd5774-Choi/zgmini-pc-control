@@ -6,6 +6,7 @@ import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {readFixedReadonlyBytes} from '../controller/fixed-readonly-bytes.mjs';
 import {compareAndSwapVersionedWriterConfigSource,compareAndSwapWriterConfigBootstrap} from './config-source-cas.mjs';
+import {assertAuthenticatedCoreBootstrap} from './contract.mjs';
 const need=(ok,code)=>{if(!ok)throw Object.assign(Error(code),{code});};
 const sha=v=>typeof v==='string'&&/^[a-f0-9]{40}$/.test(v);
 const digest=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
@@ -126,4 +127,29 @@ export function applyJournaledReleaseBootstrap({journalRoot,sharedLock,fd,scope,
  const observed=inspectReleaseBootstrap({journalRoot,configPath,scope});
  need(observed.status==='AFTER_CONFIG_OBSERVED','WRITER_BOOTSTRAP_CONFIG_READBACK_STOP');
  return {...transition,observation:observed.status};
+}
+
+// Authenticated initial registration adapter: bind the existing sealed grant
+// to the actual protected config/journal transaction, not caller-created
+// scope objects. It never provisions a launcher or treats staged bytes as
+// a runnable release. The installed Windows receiver must supply live proof
+// of the already installed launcher, selected immutable release and closure.
+export function applyAuthenticatedReleaseBootstrap({auth,journalRoot,sharedLock,fd,configPath,expected,readNativeProof}={}){
+ assertAuthenticatedCoreBootstrap(auth);
+ const m=auth.manifest;
+ need(typeof readNativeProof==='function','WRITER_BOOTSTRAP_NATIVE_PROOF_REQUIRED');
+ need(Buffer.isBuffer(expected)&&hash(expected)===m.configBeforeSha256,'WRITER_BOOTSTRAP_PREIMAGE_STOP');
+ const scope={requestId:auth.requestId,manifestSha256:auth.manifestSha256,source:m.initialSourceSha,closureSha256:m.closureSha256,configBeforeSha256:m.configBeforeSha256};
+ const proofFields={requestId:auth.requestId,manifestSha256:auth.manifestSha256,source:m.initialSourceSha,treeOid:m.initialTreeOid,configBeforeSha256:m.configBeforeSha256,taskXmlSha256:m.taskXmlSha256,launcherProofSha256:m.launcherProofSha256,closureSha256:m.closureSha256,executionConfigSha256:m.executionConfigSha256};
+ const readVerifiedBootstrap=()=>{
+  const v=readNativeProof();
+  const lockRoot=canonicalDir(path.dirname(sharedLock));
+  const lock=fixedRead(sharedLock,lockRoot);
+  need(Number.isInteger(fd)&&fd>=0&&same(fs.fstatSync(fd),fs.lstatSync(sharedLock))&&lock.toString('utf8')===auth.requestId,'WRITER_ACTIVATION_LOCK_OWNER_STOP');
+  const current=fixedRead(configPath,canonicalDir(path.dirname(configPath)));
+  need(current.equals(expected),'WRITER_B_CONFIG_EXTERNAL_DRIFT_STOP');
+  need(v?.authorizedNow===true&&v.scopeVerified===true&&v.launcherInstalledVerified===true&&v.releaseClosureVerified===true&&v.taskBindingVerified===true&&Object.entries(proofFields).every(([k,x])=>v[k]===x),'WRITER_BOOTSTRAP_NATIVE_PROOF_UNVERIFIED');
+  return {...scope,authorizedNow:true,scopeVerified:true};
+ };
+ return applyJournaledReleaseBootstrap({journalRoot,sharedLock,fd,scope,configPath,expected,readVerifiedBootstrap});
 }
