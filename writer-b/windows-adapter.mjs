@@ -28,7 +28,7 @@ import {decodeTaskXmlBytes,coreQuietFromProbe,
  attestTaskFirstHopLauncher,restoreCoreAfterSourcePair} from './windows-guards.mjs';
 import {awaitNaturalCoreIdle,assertInstantCoreIdle,
  MAX_POST_PREPARE_IDLE_WAIT_MS} from './core-idle-window.mjs';
-import {prepareTaskConsumers,verifyPreparationTaskReference} from './preparation-task-evidence.mjs';
+import {prepareTaskConsumers,verifyPreparationTaskReference,prepareCoreLauncherHandoff} from './preparation-task-evidence.mjs';
 import {sameTaskDefinitionExceptSettingsEnabled} from '../r17-writer-b/r17-b-xml.mjs';
 import {acquireInstallLock,createInstallJournal,releaseInstallClaim,claimScopedWriterEffect,claimRestoredScopedWriterEffect} from '../r17-writer-b/r17-b-claim.mjs';
 
@@ -695,6 +695,21 @@ export function makeWindowsBAdapter(auth,{candidateRoot,controlRoot,preparedRefe
   },
  };
  return io;
+}
+
+// Read-only native preparation for the existing Task's downstream handoff.
+// Only an authenticated receiver may pass its protected A result. No file,
+// Task, permission or configuration changes are performed here.
+export function readWindowsCoreLauncherHandoff({result}={}){
+ need(process.platform==='win32'&&os.hostname().toUpperCase()==='PC','WRITER_BOOTSTRAP_WINDOWS_HOST_STOP');
+ const source='E:\\ZGmini\\projects\\zgmini-earnings-history-pc-release';
+ const cfg=readConfig(path.join(WRITER_DATA_ROOT,'config.json'));
+ const observed={sourceRoot:source,head:git(source,'rev-parse','HEAD'),configSource:cfg.json.source,originalConfigSha256:sha256(cfg.raw)};
+ assertWriterBPreimageBase(result,observed);
+ const xml=fixedTaskXml('ZGMINI-PC-Local-Core');
+ return prepareCoreLauncherHandoff({result,observed,taskXml:xml.xml,taskXmlBytes:xml.raw,
+  readConsumer:approvedRuntimeConsumerBytes,realpath:fs.realpathSync.native,
+  loadReference:reference=>verifyPreparationTaskReference(gitRaw(path.dirname(ROOT),['show','HEAD:'+reference.path]),reference)});
 }
 
 // Fixed Windows initial-registration transaction. Not registered in the
