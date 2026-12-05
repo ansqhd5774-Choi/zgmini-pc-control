@@ -177,7 +177,7 @@ async function readD1(dataRoot,fileSystem,day,{pointOnly=false,marketOnly=false}
  phase='D1_SELECT';
  // Fixed public market current/day only; same authenticated client.
  // No caller-controlled SQL, DB, URL or table selection.
- if(marketOnly)return readFixedMarketSnapshotPair((sql,params)=>remote.query(c.core,sql,params),day);
+ if(marketOnly)return await readFixedMarketSnapshotPair((sql,params)=>remote.query(c.core,sql,params),day);
  for(const [kind,feed] of pointOnly?[FEEDS[0],['current','fear-greed']]:FEEDS){
   const rows=(await remote.query(c.core,SQL,[feed,kind==='current'?'current':day])).results;
   if(!Array.isArray(rows)||rows.length>1)throw Error('CNN_D1_READ_SHAPE');
