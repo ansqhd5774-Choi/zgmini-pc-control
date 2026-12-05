@@ -1,6 +1,8 @@
-# 공통 Writer B — 신규 기능 재사용 안내 (Source-only)
+# 공통 Writer B — 신규 기능 재사용 안내
 
-## Core 자연 유휴 반복 대기의 해결 절차 (2026-11-19)
+**현행 Core Native 경로 (2026-12-05 #5900):** [불변 Core 운영 정본](../docs/operations/immutable-core-release.md)과 [원격 실행 경로](../docs/operations/writer-b-execution-routes.md)를 우선 적용한다. Native 호환 변경의 기본 경로는 기존 독립 B의 Native ACTIVATE/RESTORE이며 `WRITER_B_NATIVE_RELEASE_ROUTE_REQUIRED`를 Legacy 설치 반복으로 해소하지 않는다. 아래 자연 유휴·drain·HEAD=config.source·가변 overlay 절차는 기존 Legacy 또는 해당 비호환 유지보수 효과에 한정한다. 신규 Core 실행 중 pin과 다음 선택을 분리하고 기존 Task·cycle lock·DB 보호를 유지한다.
+
+## Legacy Core 자연 유휴 반복 대기의 해결 절차 (2026-11-19)
 
 **실제 Windows 설치 검증 완료:** [#2234](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/2234) / Run `44441257850`, `WRITER_B_INSTALLED_VERIFIED`, W05 승인 3파일 설치. [정확 승인 manifest](../approvals/writer-updates/w05-r304-maintenance-window-20261119.json)와 [JSON](../results/writer-b-source-install-7814b297-4856-4c77-924c-fcccc5acae51.json)·[TXT](../results/writer-b-source-install-7814b297-4856-4c77-924c-fcccc5acae51.txt) 2/2 원격 재조회. 운영 로컬 오버레이 SHA `e16669ae4d35af25cadd68c939ed70533fa457ab`이며 후보 원격 SHA와 구분한다. 독립 [#2235](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/2235)에서 3파일 SHA-256 및 HEAD=config.source 일치, [#2236](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/2236)에서 Core 원본 Task XML 해시 복원·lock 부재·보호 상태 불변을 확인했다. 설치 직후 기존 Writer checkpoint의 이전 SHA는 다음 자연 실행 전의 기록이며 신규 기능 실행 성공으로 해석하지 않는다. W05 수집·계산·D1 게시는 별도 미검증이다. 다음 작업은 이 공통 실행 구조와 실패 회귀를 재사용하되 과거 preimage/승인을 복사하지 않는다.
 

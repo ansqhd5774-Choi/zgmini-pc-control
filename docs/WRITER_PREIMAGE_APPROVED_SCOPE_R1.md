@@ -1,5 +1,7 @@
 # Writer 설치 전 원본 조회 — 재사용 가능한 승인 범위 R1
 
+**2026-12-05 #5900:** 이 A 계약의 최소 승인 범위와 보호 ledger는 Native에서도 재사용한다. 다만 Native의 실제 BEFORE는 현재 선택된 보호 manifest 및 fresh 준비에서 검증한다. 최초 BOOTSTRAP은 A 원본 source/Config/파일 바이트까지 대조한다. 아래 Legacy sourceRoot/HEAD/config.source 결과를 Native 실행 pin이나 Native AFTER의 실제 원본으로 혼동하지 않는다. [실제 Native 효과·요청 계약](operations/immutable-core-release.md)을 따른다.
+
 2026-11-08. 이 문서는 새 기능별 Controller 소스 하드코딩을 없애는 **실증된 공통 조회 계약**이다. 기능과 분리된 정규 Controller B [#880](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/880)에서 대상 소스 `c6a3d15beae9139e66629fb5e442202434b11481` 실제 설치·보호 PASS, 후속 승인 범위 A [#882](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/882)에서 승인 7파일의 Windows 조회·원격 JSON/TXT 2/2 PASS를 확인했다. 이후 기능도 매번 현재 설치 source와 승인 범위를 확인하되 공통 Controller 재설치를 선행 Gate로 만들지 않는다.
 
 ## 문제와 호환성

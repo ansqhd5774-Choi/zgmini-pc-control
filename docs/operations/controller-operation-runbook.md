@@ -169,4 +169,4 @@ root는 E:/ZGmini/automation이다. 기존 #4938 관측 함수와 classifyInstal
 
 ## 불변 Core 버전 준비·전환 (#5900)
 
-[정확한 실행 경로와 Native effect 계약](immutable-core-release.md)을 따른다. 실행 중인 Core의 버전은 유지하고 다음 Task만 새 불변 버전을 선택한다. 등록 영수증과 실제 작업 성공을 구분한다.
+[정확한 실행 경로와 Native effect 계약](immutable-core-release.md)을 따른다. 실행 중인 Core의 버전은 유지하고 다음 Task만 새 불변 버전을 선택한다. 등록 영수증과 실제 작업 성공을 구분한다. 일반챗은 #6038의 독립 B 7필드 성공 요청을 재사용하되 신규 작업에는 자신의 정확한 A/효과/고유 ID를 사용한다. Native의 준비·전환·복원에 Legacy drain 또는 mutable helper 선설치를 기본 요구하지 않는다. 조회는 선택/실행 pin/Legacy source를 구분하며 092의 Legacy 비교를 Native 검사로 사용하지 않는다. 공유 last-run은 PID/source/시각/계보와 publication event를 대조한다. 정확한 원격 Native 조회가 지원되는지는 실제 설치 계약에서 확인한다.

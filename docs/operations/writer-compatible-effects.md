@@ -1,5 +1,7 @@
 # Writer 최소 효과·진단 호환 계약
 
+**2026-12-05 #5900:** [불변 Core 운영 정본](immutable-core-release.md)의 Native 효과는 기존 정확 삽입/AFTER 해시를 새 release overlay에 적용한다. 현재 선택/보호 manifest를 기반으로 기존 Claim/백업/CAS를 사용하며 진행 중 실행을 drain하거나 mutable 파일을 교체하지 않는다. 아래 기존 설치기 일시 중지/복원 설명은 Legacy 효과 범위다. #6033/#6036/#6038 성공을 재사용하며 후보 전체 파일 복사로 무관한 import를 끌어들이지 않는다.
+
 ## 실제 적용·재사용 증거 — 2026-12-03
 
 [구현 PR #5592](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/5592), [AFTER 자동 계산 PR #5596](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/5596), [안전한 운영 증거](../../results/writer-compatible-effects-20261203.json)를 재사용한다. 초기 관련 Windows 329 PASS/CI 9개 성공, 최종 관련 365 PASS/실패 0/기존 symlink 권한 검사 1 skip 및 추가 CI 8개 성공이다.

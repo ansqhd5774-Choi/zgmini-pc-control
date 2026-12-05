@@ -1,5 +1,7 @@
 # 092 Core Runtime Source 인증
 
+> **2026-12-05 적용 범위 정정 (#5900):** 아래 PASS/검사 계약은 Legacy `config.source` 기준의 역사적·유효한 092 증거다. Native Core의 선택은 `config.coreRelease`, 실제 실행 승인은 보호 manifest 및 실행별 `local-cycle.lock.coreRelease`에 고정된다. `core-runtime-source-readonly`의 HEAD=config.source 검사를 Native 승인/실패 판정에 사용하지 않는다. [#6041](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6041)의 공개 결과는 STATE_UNKNOWN/SUMMARY_ONLY이며 직접 실패 조건은 미확인이다. 구형 비교식이 정상 Native source와 불일치할 수 있음은 재현됐으나 실제 Core 장애가 입증된 것은 아니다. [Native 운영·검증 정본](operations/immutable-core-release.md) 및 실제 #6033/#6036/#6038 원장을 재사용한다. 새 Native 호환 원격 읽기 전용 검사가 필요한 경우 실제 설치·검증된 계약만 사용하고 미지원은 해당 조회 범위로 제한한다. 이 문서 수정은 조회 코드 또는 설치본의 변경이 아니다.
+
 ## 현재 운영 완료 증거 — 2026-11-22 KST
 
 - Controller [#2652](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/2652):

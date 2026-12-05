@@ -196,7 +196,7 @@ Cloudflare 활성 Production Deployment·Version·traffic·`zgmini.kr` 바인딩
 조회가 성공해도 보호 확인이 실패하면 읽기 결과와 보호 미확인을 따로 보고한다. READONLY_RESULT_PROTECTION_UNVERIFIED는 시스템 정상이나 쓰기 승인 PASS가 아니다. 실제 보호 drift·예기치 않은 작업 재등록·무결성 오류는 계속 차단한다.
 현재 설치된 허용목록/schema에 맞는 Issue를 고유 chatId/requestId로 한 번 접수하고 status/code/lastPass/firstFail·실제 실행 SHA·TXT/JSON·원본 댓글을 회수한다. 요청 UUID/접두사는 실제 계약으로 검증한다.
 대화 추적용 chatId를 권한 증명이나 모든 경로의 UUID 전용 Gate로 사용하지 않는다. 정규 유지보수는 기존 UUID 및 `chat-` 뒤 영소문자·숫자·하이픈 1~75자의 대화 라벨을 수용한다. 요청 단회성과 승인 범위는 requestId 원장·작성자 인증·정확한 manifest/source로 검증한다.
-원격 source, 실제 Controller source, PC 운영 HEAD/config.source, 검사 대상 source를 구분한다. 파일 존재·해시 확인에 현재 실행 중 Core의 전체 계보를 새 필수조건으로 붙이지 않는다.
+원격 source, 실제 Controller source, Legacy 운영 HEAD/config.source, Native 선택 coreRelease 및 실행별 source pin, 검사 대상 source를 구분한다. 파일 존재·해시 확인에 현재 실행 중 Core의 전체 계보를 새 필수조건으로 붙이지 않는다.
 동일 source·환경·효과의 유효한 실PC 증거는 재사용한다. 미지원 작업은 기존 공통 실행기에 최소 명세/모듈을 등록·검증한다. 임의 원격 스크립트로 우회하지 않는다.
 
 ### 공통 프로세스 총괄 — 요청 가능 업무·접수·작업 회신 (2026-11-17)
@@ -296,7 +296,9 @@ Controller는 독립 pc-maintenance로 갱신한다. 일반 pc-job이 실행 중
 기존 작업/업로드 종료 → 요청 보존 → 검산한 백업 → 승인 파일 적용 → 전용 Runner 재연결 → 보호 검사 → 기능별 사후 검사 → 결과 회수 순서로 진행한다. 접수/backlog도 중복 없이 회수한다.
 유지보수기 자체 첫 인계는 별도 계약을 따른다. 출처 증거를 소급 생성하거나 UNKNOWN을 PASS로 바꾸지 않는다. Startup 환경의 실제 GitHub 인증을 확인하며 비밀값은 공식 저장소 밖으로 내보내지 않는다.
 
-### Writer B의 Core 유지보수 창 확보 (2026-11-19)
+### Writer B의 Core 유지보수 창 확보 (2026-11-19, Legacy 및 비호환 효과 한정)
+
+2026-12-05 #5900 이후 Native 호환 Core source 변경에는 이 drain 절차를 기본 적용하지 않는다. [불변 Core 운영 정본](operations/immutable-core-release.md)의 실제 독립 B 효과를 사용한다. DDL 등 비호환 변경은 해당 효과의 기존 유지보수 계약을 따른다.
 
 기존 정확 Writer B manifest에 coreMaintenance=PAUSE_NEW_STARTS_DRAIN_360S_V1과 원본 Task XML SHA를 고정하면 후보 준비 → 신규 예약 시작 억제 → 현재 실행 정상 drain → quiet 확인 → 기존 source/config CAS → 원본 Task 복원/readback을 사용한다.
 현재 실행을 강제 종료하거나 lock을 삭제하지 않는다. 360초 내 drain 미확인 시 설치 없이 원상 복원·재조회한다. 중간 종료·부분 실패는 정확 journal/claim/lease·원본을 보존하고 지원되는 복구로 대조한다.
@@ -359,3 +361,5 @@ Core source 변경은 [불변 Core 실행·설치·복원 절차](operations/imm
 ### #5900 실PC 경로 재사용 — 2026-12-05
 
 [정본의 실제 성공 증거](operations/immutable-core-release.md#2026-12-05-실제-증거)를 재사용한다. #6038은 일반챗과 같은 기존 독립 B 7필드 요청에서 실제 복원·결과 JSON/TXT 회수까지 검증됐다. Core Source 갱신마다 mutable helper 선설치·추가 Owner 승인·새 Workflow를 요구하지 않는다. effect는 원본 Git Blob SHA256으로 고정하고, Core release SHA와 후보 Main SHA를 구분한다. 설치 등록/실제 Task/게시 입력 PARTIAL을 분리해 판정한다.
+
+Native 조회·시험은 보호 manifest, 실제 Task/PID/생성시각, 실행별 cycle lock pin 및 해당 source/runId의 결과를 기준으로 한다. 현재 선택이 실행 중 pin과 다를 수 있다. 구형 092/`core-runtime-source-readonly`의 HEAD=config.source 조건을 Native에 적용하지 않는다. #6041의 UNKNOWN/SUMMARY_ONLY는 해당 조회의 한계이고 신규 Core 장애의 증거가 아니다. 정확한 세부 원인은 미확인이다. 성공한 기존 영수증을 재사용하고 Native 미지원 조회는 해당 범위만 미검증으로 남긴다. 새 검사기·설치·운영 효과를 임의로 추가하지 않는다.
