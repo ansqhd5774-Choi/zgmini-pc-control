@@ -106,7 +106,7 @@ export {SOURCE_BUNDLE_OPERATION,SOURCE_BUNDLE_ISSUE_TITLE,
 export const independentWriterExecutionFiles=Object.freeze([
  'writer-b/independent-receiver-entry.mjs','writer-b/contract.mjs',
  'writer-b/single-pc-owner-once.mjs','writer-b/windows-adapter.mjs',
- 'writer-b/config-source-cas.mjs',
+ 'writer-b/config-source-cas.mjs','writer-b/release-worktree.mjs','writer-b/release-activation-journal.mjs',
  'writer-b/preparation-task-evidence.mjs','controller/task-vbs-chain.mjs',
  'writer-b/installer.mjs','writer-b/git-environment.mjs','writer-b/insert-only-patch.mjs',
  'writer-b/import-availability.mjs','writer-b/preflight.mjs','writer-b/git-stage.mjs',
