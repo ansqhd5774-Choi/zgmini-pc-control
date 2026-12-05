@@ -1,0 +1,13 @@
+{
+  "schema": "ZGMINI_PC_MAINTENANCE_RESULT_V1",
+  "requestId": "pc-update-30909453-fe78-4030-b9bd-9a1d3b4cc064",
+  "targetControllerSha": "ffd9144750614cf38e3dd21d8ea7e3ff9c673165",
+  "status": "BLOCKED",
+  "code": "CONTROLLER_WRITER_MUTATION_BUSY",
+  "lastPass": "PRE_INSTALL_REJECTED",
+  "firstFail": "CONTROLLER_WRITER_MUTATION_BUSY",
+  "actualControllerSha": "f26d3c07ee4db79270659e4b048592904bbf6537",
+  "recoverySha": null,
+  "protectedStateUnchanged": null,
+  "workflowEnabled": null
+}
