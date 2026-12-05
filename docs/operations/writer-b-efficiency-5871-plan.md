@@ -1,5 +1,7 @@
 # #5871 Writer B 차단 조건 합리화 및 작업시간 단축
 
+> **2026-12-05 후속 구조 변경:** #5871 당시 Legacy 유휴/drain 최적화와 검증 증거는 보존한다. #5900 이후 Native 호환 Core source 변경에는 [불변 Core 운영 정본](immutable-core-release.md)의 독립 B ACTIVATE/RESTORE를 적용한다. 아래 Legacy 유지보수 창을 Native 호환 변경의 기본 선행조건으로 재도입하지 않는다. 비호환 효과에는 해당 기존 보호 계약을 유지한다.
+
 - 정본 이슈: https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5871
 - 담당: 프로세스 총괄 (zgmini / codex/controller-ops-lessons-20261105)
 - 구현 저장소: ansqhd5774-Choi/zgmini-pc-control

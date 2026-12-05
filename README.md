@@ -1,5 +1,7 @@
 # ZGMINI PC Control
 
+**Core 실행 버전·설치·복원 (#5900):** [실PC 검증된 불변 Core 운영 정본](docs/operations/immutable-core-release.md). 일반챗은 기존 독립 B Native 효과 및 검증된 영수증을 재사용한다. Legacy 조회/설치와 Native 경로를 구분한다.
+
 **어닝 반복 계산 방지:** [검증 완료 입력 재사용과 실제 운영 증거](docs/operations/earnings-processed-input.md). SNAPSHOT_NOOP이어도 검증 완료 상태를 유지하며, 시장 DB 갱신만으로 SEC 대용량 원자료를 다시 읽지 않는다.
 
 **전체 PC 작업 모니터:** [PowerShell/CMD 모니터](docs/operations/pc-work-monitor.md)에서 전체 메모리, 실행 작업·하위 단계·최근 활동, Controller/Runner·예약 작업·최근 결과를 확인한다. 실제 처리량을 보고하는 작업만 진행률을 표시하며 GitHub 반복 호출과 작업 재실행은 없다.
