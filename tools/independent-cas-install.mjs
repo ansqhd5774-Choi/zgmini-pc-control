@@ -13,7 +13,6 @@ import {protection} from './install-runner-watchdog.mjs';
 import {requireCurrentProtection} from '../watchdog-b/upgrade.mjs';
 import {observeInstalledControllerRecovery4938} from './maintenance-recovery.mjs';
 import {inspectInstalledBytes} from './independent-cas-installed-bytes.mjs';
-import {buildVersionedConfigTransition} from '../writer-b/config-source-cas.mjs';
 const repo=path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const home='E:/ZGmini/automation/pc-watchdog',control='E:/ZGmini/automation/pc-control';
 const maint='E:/ZGmini/automation/pc-maintenance',receipts=home+'/independent-cas-receipts';
@@ -483,9 +482,22 @@ export function validateVersionedWriterConfigSuccessor({requestId,before,current
   // release is a readback from the protected local checkout, not a path input.
   // The caller verifies common Git directory, detached HEAD, tree and ref.
   need(typeof final.releaseRoot==='string'&&release?.root===final.releaseRoot&&release.head===head&&release.treeOid===provenance.preparedTreeOid&&release.refHead===head&&release.detached===true&&release.commonDirectoryVerified===true&&release.clean===true,stop);
-  const prior=JSON.parse(before.toString('utf8'));
-  const plan=buildVersionedConfigTransition({expected:before,from:preimage.head,to:head,id:requestId,manifestSha256:receipt.writerManifestSha256,previousReceiptSha256:prior.sourceActivation});
-  need(plan.changed===true&&plan.bytes.equals(current)&&JSON.stringify(intent)===JSON.stringify({...plan.intent,receiptSha256:plan.receiptSha256,configAfterSha256:hash(current)})&&final.activationReceiptSha256===plan.receiptSha256,stop);
+  // Keep the existing 32-file installer source pin contract. Reconstruct only
+  // these two exact byte replacements; regression tests use the actual CAS
+  // builder as the positive producer and reject any other config change.
+  const raw=before.toString('utf8'),prior=JSON.parse(raw);
+  const from=preimage.head,previousReceiptSha256=prior.sourceActivation;
+  need(prior.source===from&&from!==head&&digest(previousReceiptSha256),stop);
+  const sources=[...raw.matchAll(/"source"\s*:\s*"([a-f0-9]{40})"/gi)],activations=[...raw.matchAll(/"sourceActivation"\s*:\s*"([a-f0-9]{64})"/g)];
+  need(sources.length===1&&sources[0][1]===from&&activations.length===1&&activations[0][1]===previousReceiptSha256,stop);
+  const expectedIntent={schema:'ZGMINI_WRITER_RELEASE_ACTIVATION_V1',requestId,manifestSha256:receipt.writerManifestSha256,previousReceiptSha256,from,to:head,configBeforeSha256:expectedBefore};
+  const receiptSha256=hash(Buffer.from(JSON.stringify(expectedIntent)+'\n','utf8'));
+  let expected=raw;
+  for(const {m,replacement} of [{m:sources[0],replacement:head},{m:activations[0],replacement:receiptSha256}].sort((x,y)=>y.m.index-x.m.index)){
+   expected=expected.slice(0,m.index)+m[0].replace(m[1],replacement)+expected.slice(m.index+m[0].length);
+  }
+  need(Buffer.from(expected,'utf8').equals(current)&&JSON.stringify({...prior,source:head,sourceActivation:receiptSha256})===JSON.stringify(JSON.parse(current)),stop);
+  need(JSON.stringify(intent)===JSON.stringify({...expectedIntent,receiptSha256,configAfterSha256:hash(current)})&&final.activationReceiptSha256===receiptSha256,stop);
   return {requestId,manifestSha256:receipt.writerManifestSha256,beforeSha256:expectedBefore,afterSha256:hash(current),sourceSha:head};
  }catch{fail(stop);}
 }
