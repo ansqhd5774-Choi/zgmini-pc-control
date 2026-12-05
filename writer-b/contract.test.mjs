@@ -5,7 +5,7 @@ import {sha256,authorizeWriterBIssue,validateWriterBManifest,
   CONTROL_REPO,SOURCE_REPO,ISSUE_TITLE,ISSUE_LABEL,
   approvedCoreDrainWindowMs,EXTENDED_DRAIN_LABEL,DRAIN_1200_LABEL,
   bindWriterBPreimage,assertWriterBPreimageBase,attestEquivalentWriterBBase,validateWriterBPreimageReceipt,assertCompletedOpenWriterA,validateWriterBPreparedEffect,validateWriterBPreparationEffect,assertAuthenticatedWriterBIssue,
-  readIndependentWriterRequest,authorizeIndependentScopedWriter,INDEPENDENT_WRITER_REQUEST_SCHEMA} from './contract.mjs';
+  readIndependentWriterRequest,authorizeIndependentScopedWriter,INDEPENDENT_WRITER_REQUEST_SCHEMA,authorizeIndependentCoreBootstrap,assertAuthenticatedCoreBootstrap} from './contract.mjs';
 
 const H=value=>sha256(Buffer.from(value));
 const A='a'.repeat(40),B='b'.repeat(40);
@@ -467,4 +467,55 @@ test('#5871 equivalent tree and exact reversible config source permit a fresh ba
  x.observed.originalConfigSha256=sha256(changed);
  assert.equal(attestEquivalentWriterBBase(result,x.observed,{...opts,currentConfigBytes:changed}),false);
  assert.throws(()=>bindWriterBPreimage(x),{guardCheck:'BASE_HEAD_DRIFT'});
+});
+
+function bootstrapApprovalFixture(){
+ const x=independentFixture(),paths=['scripts/pc-writer/local-cycle.mjs','scripts/pc-writer/run-local.mjs','scripts/pc-writer/core-release-launcher.mjs','scripts/pc-writer/core-release-approval.mjs'];
+ const result=x.ledger.report.result;
+ x.aScope.files=paths.map(path=>({path,change:'M'}));
+ result.scopedPreimage.files=paths.map(path=>({path,expectedEffect:'M',exists:true,state:'PRESENT',trackedDirty:false,sha256:H(path)}));
+ x.observed.beforeSha256=Object.fromEntries(paths.map(path=>[path,H(path)]));
+ Object.assign(x.observed,{treeOid:'d'.repeat(40),originalTaskDefinitionSha256:H('task'),launcherProofSha256:H('launcher-proof'),closureSha256:H('closure'),executionConfigSha256:H('execution-config')});
+ x.aIssue={number:5437,state:'closed',title:'pc-job',user:x.identity,labels:[{name:'pc-job'}],body:JSON.stringify(x.aRequest)};
+ const scope='PC_WRITER_INITIAL_RELEASE_REGISTRATION_ONLY';
+ x.manifest={schema:'ZGMINI_WRITER_CORE_BOOTSTRAP_MANIFEST_V1',scope,sourceRoot:result.sourceRootAbsolute,initialSourceSha:result.sourceHead,initialTreeOid:x.observed.treeOid,configBeforeSha256:x.observed.originalConfigSha256,taskXmlSha256:x.observed.originalTaskDefinitionSha256,launcherProofSha256:x.observed.launcherProofSha256,closureSha256:x.observed.closureSha256,executionConfigSha256:x.observed.executionConfigSha256,sourceFiles:paths.map(path=>({path,sha256:H(path)})),allowTaskDefinitionChanges:false,allowProviderCalls:false,allowDbChanges:false,allowD1Writes:false,allowOtherSourceChanges:false};
+ x.effect={schema:'ZGMINI_WRITER_CORE_BOOTSTRAP_EFFECT_V1',status:'PREPARATION_ONLY',scope,sourceRepository:SOURCE_REPO,sourceBranch:x.aRequest.sourceBranch,candidateSourceSha:x.aRequest.sourceSha,preimageIssueNumber:5437,preimageRequestId:x.aRequest.requestId,preimageManifestPath:x.aRequest.preimageManifestPath,preimageManifestSha256:x.aRequest.preimageManifestSha256,preimageExecutionSha:A,preparedManifestSha256:null};
+ x.bind=()=>{x.manifestBytes=Buffer.from(JSON.stringify(x.manifest));x.effect.preparedManifestSha256=sha256(x.manifestBytes);x.effectBytes=Buffer.from(JSON.stringify(x.effect));x.issue.body=JSON.stringify({...JSON.parse(x.issue.body),effectSha256:sha256(x.effectBytes)});};
+ x.bind();return x;
+}
+test('initial registration uses exact independent owner envelope and protected A with separate immutable grant',()=>{
+ const x=bootstrapApprovalFixture(),a=authorizeIndependentCoreBootstrap(x);
+ assert.equal(a.manifest.initialSourceSha,x.observed.head);
+ assert.equal(a.manifestSha256,sha256(x.manifestBytes));
+ assert.equal(assertAuthenticatedCoreBootstrap(a),a);
+ assert.ok(Object.isFrozen(a.manifest.sourceFiles[0]));
+ assert.throws(()=>assertAuthenticatedWriterBIssue(a),{code:'WRITER_B_UNVERIFIED_ISSUE_STOP'});
+ assert.throws(()=>assertAuthenticatedCoreBootstrap({...a}),{code:'WRITER_BOOTSTRAP_UNVERIFIED_ISSUE_STOP'});
+ assert.throws(()=>authorizeIndependentScopedWriter(x),{code:'WRITER_B_PREPARATION_EFFECT_STOP'});
+});
+test('legacy four-file overlay cannot grant bootstrap',()=>{
+ const x=independentFixture();
+ const a=authorizeIndependentScopedWriter(x);
+ assert.throws(()=>assertAuthenticatedCoreBootstrap(a),{code:'WRITER_BOOTSTRAP_UNVERIFIED_ISSUE_STOP'});
+});
+for(const [name,edit] of [
+ ['wrong owner',x=>x.identity={...x.identity,id:1}],
+ ['redacted A',x=>delete x.ledger.report.result],
+ ['wrong A issue',x=>x.aIssue.number++],
+ ['open uncompleted A',x=>x.aIssue.state='open'],
+ ['unbound private manifest',x=>x.manifestBytes=Buffer.from('{}')],
+ ['changed source',x=>{x.manifest.initialSourceSha='f'.repeat(40);x.bind()}],
+ ['changed task',x=>x.observed.originalTaskDefinitionSha256=H('other task')],
+ ['changed launcher proof',x=>x.observed.launcherProofSha256=H('other launcher')],
+ ['changed closure',x=>x.observed.closureSha256=H('other closure')],
+ ['changed execution config',x=>x.observed.executionConfigSha256=H('other config')],
+ ['changed file bytes',x=>x.observed.beforeSha256[x.manifest.sourceFiles[0].path]=H('wrong')],
+ ['duplicate source file',x=>{x.manifest.sourceFiles[1]={...x.manifest.sourceFiles[0]};x.bind()}],
+ ['Task mutation',x=>{x.manifest.allowTaskDefinitionChanges=true;x.bind()}],
+ ['provider mutation',x=>{x.manifest.allowProviderCalls=true;x.bind()}],
+ ['other source mutation',x=>{x.manifest.allowOtherSourceChanges=true;x.bind()}],
+ ['unapproved manifest field',x=>{x.manifest.command='anything';x.bind()}],
+])test('bootstrap rejects '+name,()=>{
+ const x=bootstrapApprovalFixture();edit(x);
+ assert.throws(()=>authorizeIndependentCoreBootstrap(x),/^Error: WRITER_/);
 });
