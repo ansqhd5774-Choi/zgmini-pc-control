@@ -36,6 +36,8 @@ test('actual CAS temp collision retains intent and original pair without retry',
 
 function bootstrap(t){
  const f=fixture(t);
+ const prefix=['CLAIMED','CLAIMED','BACKED_UP','RELEASE_BOOTSTRAP_STAGE_INTENT','RELEASE_SOURCE_STAGED'];
+ fs.writeFileSync(f.file,prefix.map((phase,i)=>JSON.stringify({[i===0?'status':'phase']:phase})).join('\n')+'\n');
  const {requestId,manifestSha256,from:source}=f.args.scope;
  const before=Buffer.from(JSON.stringify({source,enabled:true,collectionTarget:'pc'})+'\r\n');
  fs.writeFileSync(f.configPath,before);
@@ -53,7 +55,7 @@ test('bootstrap composes exact same-source CAS with existing durable Writer requ
  assert.equal(r.observation,'AFTER_CONFIG_OBSERVED');
  assert.deepEqual(fs.readFileSync(f.configPath),f.after);
  const rows=fs.readFileSync(f.file,'utf8').trimEnd().split('\n').map(JSON.parse);
- assert.equal(rows.length,8);
+ assert.equal(rows.length,6);
  assert.deepEqual(rows.at(-1).intent,f.intent);
  assert.equal(rows.at(-1).phase,'RELEASE_BOOTSTRAP_INTENT');
  assert.equal(f.inspect().activationAllowed,false);
@@ -97,7 +99,7 @@ test('bootstrap config drift and partial journal remain unknown, not release per
 });
 test('bootstrap cannot overwrite a recorded subsequent activation or incomplete stage',t=>{
  const f=bootstrap(t);
- fs.writeFileSync(f.file,fs.readFileSync(f.file,'utf8').replace('RELEASE_SOURCE_STAGED','RELEASE_FETCHED'));
+ fs.writeFileSync(f.file,fs.readFileSync(f.file,'utf8').replace('RELEASE_SOURCE_STAGED','RELEASE_BOOTSTRAP_STAGE_INTENT'));
  const j=fs.readFileSync(f.file);
  assert.throws(()=>f.apply(),{code:'WRITER_ACTIVATION_JOURNAL_SCOPE_STOP'});
  assert.deepEqual(fs.readFileSync(f.configPath),f.before);
