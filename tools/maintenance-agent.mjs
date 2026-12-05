@@ -757,7 +757,11 @@ export function normalizedResult(request,result,code){
   const from=result&&typeof result==="object"?result:{};
   const writer=request.operation===INDEPENDENT_WRITER_OPERATION;
   const writerStatus=from.writerStatus??from.status;
-  const writerSuccess=writer&&writerStatus==='WRITER_B_INSTALLED_VERIFIED'&&
+  // The installed V1 file-overlay effect does not authorize release activation.
+  // Never publish a reserved release success code from a legacy result, even
+  // when the remaining legacy source/file-count fields appear valid.
+  const releaseResult=writer&&[writerStatus,from.status,from.code,code].includes('WRITER_RELEASE_ACTIVATED_VERIFIED');
+  const writerSuccess=writer&&!releaseResult&&writerStatus==='WRITER_B_INSTALLED_VERIFIED'&&
     ['SUCCEEDED','WRITER_B_INSTALLED_VERIFIED'].includes(from.status)&&
     from.requestId===request.requestId&&
     (from.writerEffectSha256??from.effectSha256)===request.writerEffectSha256&&
@@ -765,7 +769,7 @@ export function normalizedResult(request,result,code){
     isSha(from.sourceSha??from.writerSourceSha)&&isSha(from.candidateSourceSha??from.writerCandidateSourceSha)&&
     Number.isSafeInteger(from.fileCount??from.writerFileCount)&&
     (from.fileCount??from.writerFileCount)>=1&&(from.fileCount??from.writerFileCount)<=32;
-  const status=writer?(writerSuccess?'SUCCEEDED':
+  const status=writer?(releaseResult?'UNKNOWN':writerSuccess?'SUCCEEDED':
     writerStatus==='WRITER_B_PREFLIGHT_STOP'||from.status==='BLOCKED'?'BLOCKED':
     writerStatus==='WRITER_B_INSTALL_STOP_RESTORED'||from.status==='FAILED'?'FAILED':'UNKNOWN')
     :from.status==="PASS"?"SUCCEEDED"
@@ -806,7 +810,7 @@ export function normalizedResult(request,result,code){
       ...(!writerSuccess?writerGuardDiagnosticProjection(from,code??from.code):{}),
       ...writerTimingProjection(from),
       automaticRetryAllowed:false}:{}),
-    status,code:safeCode(writer&&writerStatus==='WRITER_B_INSTALLED_VERIFIED'&&!writerSuccess?
+    status,code:safeCode(releaseResult?'WRITER_B_RESULT_UNVERIFIED':writer&&writerStatus==='WRITER_B_INSTALLED_VERIFIED'&&!writerSuccess?
       'WRITER_B_RESULT_UNVERIFIED':code??from.code??"UNKNOWN_OUTCOME"),
     lastPass:safeCode(from.lastPass??"NONE"),
     firstFail:safeCode(from.firstFail??(writer&&status==='BLOCKED'?
