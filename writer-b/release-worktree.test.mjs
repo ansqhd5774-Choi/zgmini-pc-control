@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
-import {materializePinnedWorktree,inspectStagedRelease} from './release-worktree.mjs';
+import {materializePinnedWorktree,inspectStagedRelease,materializeInitialPinnedWorktree} from './release-worktree.mjs';
 const hash=b=>createHash('sha256').update(b).digest('hex');
 const rid='01234567-89ab-4cde-8fab-0123456789ab';
 function fixture(t,{dependencies=false}={}){
@@ -94,3 +94,59 @@ test('manifest mismatch and case collision cannot copy files',t=>{const f=depend
 test('unapproved manifest bytes do not permit package staging',t=>{const f=dependencyFixture(t);f.input.runtimeDependencies.manifestSha256='0'.repeat(64);assert.throws(()=>materializePinnedWorktree(f.input),{code:'WRITER_RELEASE_DEPENDENCY_MANIFEST_STOP'})});
 test('package symlink refused without reading or copying linked contents',t=>{const f=dependencyFixture(t);const p=path.join(f.source,f.relative);fs.unlinkSync(p);fs.symlinkSync(path.join(f.source,'package-lock.json'),p);assert.throws(()=>materializePinnedWorktree(f.input),{code:'WRITER_RELEASE_DEPENDENCY_PATH_STOP'});assert.equal(fs.existsSync(path.join(f.releaseParent,f.input.prepared.sha,'node_modules')),false)});
 test('dependency byte mismatch never records complete source stage',t=>{const f=dependencyFixture(t);f.m.files[1].sha256='0'.repeat(64);f.bind();assert.throws(()=>materializePinnedWorktree(f.input),{code:'WRITER_RELEASE_DEPENDENCY_HASH_STOP'});assert.equal(f.phases.at(-1),'RELEASE_FETCHED');assert.equal(f.git(f.source,'rev-parse','HEAD'),f.base)});
+
+function initialFixture(t,{dependencies=false}={}){
+ const f=dependencies?dependencyFixture(t):fixture(t);
+ const initial={sourceSha:f.base,treeOid:f.git(f.source,'rev-parse','HEAD^{tree}')};
+ const input={source:f.source,releaseParent:f.releaseParent,initial,manifestFiles:[{path:f.name,afterSha256:hash(fs.readFileSync(path.join(f.source,f.name)))}],git:f.git,gitLive:f.input.gitLive,journal:x=>f.phases.push(x)};
+ if(dependencies){
+  f.m.releaseSha=f.base;
+  const manifestBytes=Buffer.from(JSON.stringify(f.m));
+  input.runtimeDependencies={manifestBytes,manifestSha256:hash(manifestBytes)};
+ }
+ return {...f,input,initial};
+}
+test('initial approved release stages same source without fetch, branch switch or new commit',t=>{
+ const f=initialFixture(t),branch=f.git(f.source,'rev-parse','--abbrev-ref','HEAD');
+ const out=materializeInitialPinnedWorktree(f.input);
+ assert.equal(out.sourceSha,f.base);
+ assert.equal(out.treeOid,f.initial.treeOid);
+ assert.equal(out.activationAllowed,false);
+ assert.equal(f.git(out.canonicalRoot,'rev-parse','--abbrev-ref','HEAD'),'HEAD');
+ assert.equal(f.git(f.source,'rev-parse','HEAD'),f.base);
+ assert.equal(f.git(f.source,'rev-parse','--abbrev-ref','HEAD'),branch);
+ assert.deepEqual(f.phases,['RELEASE_BOOTSTRAP_STAGE_INTENT','RELEASE_SOURCE_STAGED']);
+ assert.match(fs.readFileSync(path.join(out.canonicalRoot,f.name),'utf8'),/version=1/);
+ f.write(f.source,'export const version=3;\n');
+ f.git(f.source,'add','.');f.git(f.source,'commit','-qm','later');
+ assert.match(fs.readFileSync(path.join(out.canonicalRoot,f.name),'utf8'),/version=1/);
+});
+test('initial release refuses dirty or changed original before staging intent',t=>{
+ const f=initialFixture(t);
+ f.write(f.source,'export const version=99;\n');
+ assert.throws(()=>materializeInitialPinnedWorktree(f.input),{code:'WRITER_RELEASE_BOOTSTRAP_PREIMAGE_STOP'});
+ f.git(f.source,'add','.');f.git(f.source,'commit','-qm','changed');
+ assert.throws(()=>materializeInitialPinnedWorktree(f.input),{code:'WRITER_RELEASE_BOOTSTRAP_PREIMAGE_STOP'});
+ assert.deepEqual(f.phases,[]);
+});
+test('initial release requires exact approved file bytes before staging',t=>{
+ const f=initialFixture(t);f.input.manifestFiles[0].afterSha256='0'.repeat(64);
+ assert.throws(()=>materializeInitialPinnedWorktree(f.input),{code:'WRITER_RELEASE_FILE_READBACK_STOP'});
+ assert.deepEqual(f.phases,[]);
+});
+test('initial release existing destination is retained without replay',t=>{
+ const f=initialFixture(t),out=materializeInitialPinnedWorktree(f.input);
+ const prior=[...f.phases];
+ assert.throws(()=>materializeInitialPinnedWorktree(f.input),{code:'WRITER_RELEASE_DEST_EXISTS_STOP'});
+ assert.deepEqual(f.phases,prior);
+ assert.equal(f.git(out.canonicalRoot,'rev-parse','HEAD'),f.base);
+});
+test('initial release approved package bytes are independently staged, not a closure or activation claim',t=>{
+ const f=initialFixture(t,{dependencies:true}),out=materializeInitialPinnedWorktree(f.input);
+ assert.equal(out.runtimeDependencies.files,2);
+ assert.equal(out.runtimeDependencies.closureVerified,false);
+ assert.equal(out.activationAllowed,false);
+ fs.writeFileSync(path.join(f.source,f.relative),'export default 99;\n');
+ assert.match(fs.readFileSync(path.join(out.canonicalRoot,f.relative),'utf8'),/42/);
+ assert.equal(fs.statSync(path.join(out.canonicalRoot,f.relative)).nlink,1);
+});
