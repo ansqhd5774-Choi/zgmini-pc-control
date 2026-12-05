@@ -64,3 +64,61 @@ export function prepareTaskConsumers({result,entrypoints,taskXml,taskXmlBytes,ob
  verifyRegisteredPreparationTask({entrypoints,taskXml,taskXmlBytes,observed,consumers,loadReference,realpath});
  return {consumers,evidence:'REGISTERED_TASK_LAUNCHER_CONTRACT'};
 }
+
+
+// Read-only handoff preparation. Reuse the actual observed Task and VBS
+// chain; never regenerate the Task or rewrite the archive sidecar.
+// The stable entry requires separate exact provisioning. Private bytes only.
+export const CORE_STABLE_ENTRY='E:\\ZGmini\\data\\pc-writer\\core-release-entry.mjs';
+export function prepareCoreLauncherHandoff(input){
+ const {taskXml,taskXmlBytes,readConsumer,realpath}=input;
+ const prepared=prepareTaskConsumers({...input,entrypoints:['scripts/pc-writer/local-cycle.mjs']});
+ const fixed=R17_VBS_CHAIN.map(x=>path.win32.join('E:\\ZGmini',...x.path.split('/')));
+ const observed=fixed.map(file=>{
+  const matches=prepared.consumers.filter(x=>normalize(x.path)===normalize(file)&&x.kind==='LAUNCHER');
+  need(matches.length===1,'WRITER_BOOTSTRAP_HANDOFF_CHAIN_STOP');
+  const bytes=readConsumer(file);
+  need(Buffer.isBuffer(bytes)&&sha256(bytes)===matches[0].sha256,'WRITER_BOOTSTRAP_HANDOFF_BYTES_STOP');
+  return {bytes,sha256:matches[0].sha256};
+ });
+ attestTaskFirstHopLauncher({taskXml,manifest:{files:[{path:'scripts/pc-writer/local-cycle.mjs'}],
+  runtimeDependencies:{consumers:prepared.consumers.filter(x=>normalize(x.path)===normalize(fixed[0]))}},realpath});
+ const first=decodeR17Launcher(observed[0].bytes);
+ need(first.toLowerCase().split(fixed[1].toLowerCase()).length===2,'WRITER_BOOTSTRAP_HANDOFF_CHAIN_STOP');
+ // The deployed R38 wrapper invokes its preserved origin VBS; the Node
+ // literal is in that observed leaf, not necessarily the R17 second hop.
+ // Follow only already hash-attested launcher consumers, never Issue paths.
+ let leaf=fixed[1],leafBytes=observed[1].bytes,second=decodeR17Launcher(leafBytes);
+ const chain=[fixed[0],leaf];
+ for(let depth=0;depth<4;depth++){
+  if(/[EC]:\\ZGmini\\projects\\zgmini-earnings-history-pc-release\\scripts\\pc-writer\\local-cycle\.mjs/i.test(second))break;
+  const next=prepared.consumers.filter(c=>c.kind==='LAUNCHER'&&!chain.some(p=>normalize(p)===normalize(c.path))&&second.toLowerCase().includes(c.path.toLowerCase()));
+  need(next.length>0,'WRITER_BOOTSTRAP_HANDOFF_ENTRY_STOP');
+  need(next.length===1,'WRITER_BOOTSTRAP_HANDOFF_CHAIN_STOP');
+  leaf=next[0].path;leafBytes=readConsumer(leaf);
+  need(Buffer.isBuffer(leafBytes)&&sha256(leafBytes)===next[0].sha256,'WRITER_BOOTSTRAP_HANDOFF_BYTES_STOP');
+  second=decodeR17Launcher(leafBytes);chain.push(leaf);
+ }
+ const old=/[EC]:\\ZGmini\\projects\\zgmini-earnings-history-pc-release\\scripts\\pc-writer\\local-cycle\.mjs/gi;
+ const matches=[...second.matchAll(old)];
+ const canonical='E:\\ZGmini\\projects\\zgmini-earnings-history-pc-release\\scripts\\pc-writer\\local-cycle.mjs';
+ need(matches.length===1&&normalize(realpath(matches[0][0]))===normalize(canonical),'WRITER_BOOTSTRAP_HANDOFF_ENTRY_STOP');
+ // Restrict the change to the single exact quoted Node invocation. Do not
+ // replace a comment, substring of a different filename or arbitrary command.
+ const start=matches[0].index,end=start+matches[0][0].length;
+ const before=second.slice(0,start),after=second.slice(end);
+ need(/node\.exe""[ \t]+""$/i.test(before)&&/^""[ \t]+--publish"/i.test(after),'WRITER_BOOTSTRAP_HANDOFF_ENTRY_STOP');
+ const raw=leafBytes;
+ let encoding='utf8',bom=Buffer.alloc(0),swap=false;
+ if(raw[0]===255&&raw[1]===254){encoding='utf16le';bom=raw.subarray(0,2);}
+ else if(raw[0]===254&&raw[1]===255){encoding='utf16le';bom=raw.subarray(0,2);swap=true;}
+ else if(raw[0]===239&&raw[1]===187&&raw[2]===191)bom=raw.subarray(0,3);
+ else if(raw.length>3&&raw[1]===0&&raw[3]===0)encoding='utf16le';
+ const encode=text=>{const body=Buffer.from(text,encoding);return Buffer.concat([bom,swap?body.swap16():body]);};
+ need(encode(second).equals(raw),'WRITER_BOOTSTRAP_HANDOFF_ENCODING_STOP');
+ const replacement=encode(before+CORE_STABLE_ENTRY+after);
+ return {status:'HANDOFF_PREPARED_NOT_AUTHORIZED',taskXmlSha256:sha256(taskXmlBytes),
+  archiveLauncherSha256:observed[0].sha256,downstreamPath:leaf,
+  beforeSha256:sha256(leafBytes),afterSha256:sha256(replacement),replacement,
+  stableEntry:CORE_STABLE_ENTRY,launcherInstalledVerified:false,executionAuthorized:false};
+}

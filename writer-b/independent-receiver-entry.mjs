@@ -6,6 +6,7 @@ import {validatePreimageApproval} from '../controller/preimage-manifest-contract
 import {assertScopedWriterBBaseBeforeCandidate,prepareScopedWriterBValidated,makeWindowsBAdapter} from './windows-adapter.mjs';
 import {performWriterBInstall,safeWriterBIdleObservation,safeWriterBPreimageCheck} from './installer.mjs';
 import {writerBImportDiagnosticProjection} from './import-availability.mjs';
+import {authorizeIndependentNativeWriter,executeNativeCoreRelease} from './native-core-release.mjs';
 const need=(ok,code)=>{if(!ok)throw Object.assign(Error(code),{code});};
 
 // Called only after authenticating the fixed A request. Both read-only paths
@@ -50,9 +51,17 @@ async function executeValidatedIndependentWriterB({repository,identity,issue,con
  const {scope,effectBytes}=await readIndependentWriterApprovals(aRequest,readApprovalBlob);
  need(Buffer.isBuffer(effectBytes)&&sha256(effectBytes)===request.effectSha256,'WRITER_B_SCOPED_BYTES_STOP');
  const effect=JSON.parse(effectBytes.toString('utf8'));
- validateWriterBPreparationEffect(effect,{request:aRequest,scope,issueNumber:request.preimageIssueNumber});
  const ledger=readScopedWriterLedger(aRequest);
  const openA=aIssue.state==='open';
+ if(effect.schema==='ZGMINI_WRITER_NATIVE_CORE_EFFECT_V1'){
+  need(!restoredWriterReplan,'WRITER_NATIVE_REPLAN_USE_ORIGINAL_JOURNAL');
+  const candidateRoot=await stageCandidate(aRequest.sourceSha,aRequest.sourceBranch),fresh=await getIssue(issue.number);
+  need(fresh?.number===issue.number&&fresh.body===issue.body&&verifyOrigin()===true,'WRITER_B_INDEPENDENT_REQUEST_DRIFT_STOP');
+  const auth=authorizeIndependentNativeWriter({context:{...context,issue:fresh},effectBytes,aRequest,aScope:scope,ledger,candidateRoot});
+  const result=executeNativeCoreRelease(auth,{onInstallStart});
+  return {...result,code:result.code??result.status,sourceSha:result.source,candidateSourceSha:effect.candidateSourceSha,fileCount:effect.files.length,effectSha256:request.effectSha256,coreReleaseMode:effect.mode,nativeRegistrationVerified:result.status==='WRITER_NATIVE_CORE_REGISTERED',runtimeVerified:false};
+ }
+ validateWriterBPreparationEffect(effect,{request:aRequest,scope,issueNumber:request.preimageIssueNumber});
  if(openA)assertCompletedOpenWriterA({request:aRequest,ledger,effect});
  // Refuse stale original before candidate staging. Full preparation and
  // the locked installer still reread live state.

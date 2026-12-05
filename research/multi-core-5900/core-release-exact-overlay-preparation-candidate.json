@@ -1,0 +1,106 @@
+{
+  "schema": "ZGMINI_WRITER_B_PREPARATION_EFFECT_V1",
+  "status": "PREPARATION_ONLY",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "sourceBranch": "codex/multi-core-architecture-5900",
+  "candidateSourceSha": "8f01cc4ce0f634c449133be9d6dfbe1c8f74548a",
+  "preimageIssueNumber": 6011,
+  "preimageRequestId": "pc-5900-core-release-preimage-20261205-02",
+  "preimageManifestPath": "approvals/writer-preimage/core-release-5900-20261205-r2.json",
+  "preimageManifestSha256": "4f68a555ded1092e0b40d182e0a28f9addcaee10111cbb4d61c25d78fd544773",
+  "preimageExecutionSha": "f26d3c07ee4db79270659e4b048592904bbf6537",
+  "files": [
+    {
+      "path": "scripts/pc-writer/local-cycle.mjs",
+      "change": "M",
+      "afterSha256": null,
+      "candidateSha256": "c4edd34912efc43850d2daa4560325cede6a30a8577a72b9a3ef79249329cf03",
+      "insertions": [
+        {
+          "anchor": "const here=path.dirname(fileURLToPath(import.meta.url));",
+          "position": "after",
+          "text": "// Every child must resolve relative files from the running checkout, not a launcher cwd.\nconst checkoutRoot=path.resolve(here,'../..');\n"
+        },
+        {
+          "anchor": "   {windowsHide:true,stdio:['ignore','pipe','pipe'],encoding:'utf8',timeout:5*60000});",
+          "position": "replace-exact",
+          "text": "   {cwd:checkoutRoot,windowsHide:true,stdio:['ignore','pipe','pipe'],encoding:'utf8',timeout:5*60000});\n"
+        },
+        {
+          "anchor": " const collection=spawnSync(process.execPath,[path.join(here,'collect-local.mjs'),...(lane==='korea'?['--korea']:[])],{windowsHide:true,stdio:['ignore','pipe','pipe'],timeout:30*60000});",
+          "position": "replace-exact",
+          "text": " const collection=spawnSync(process.execPath,[path.join(here,'collect-local.mjs'),...(lane==='korea'?['--korea']:[])],{cwd:checkoutRoot,windowsHide:true,stdio:['ignore','pipe','pipe'],timeout:30*60000});\n"
+        },
+        {
+          "anchor": "   const publication=spawnSync(process.execPath,[path.join(here,'run-local.mjs'),...(publishAllowed?['--publish',...((early||publicationPolicy.collectionDegraded)?['--collection-degraded']:[])]:[])],{windowsHide:true,stdio:['ignore','pipe','pipe'],timeout:30*60000});",
+          "position": "replace-exact",
+          "text": "   const publication=spawnSync(process.execPath,[path.join(here,'run-local.mjs'),...(publishAllowed?['--publish',...((early||publicationPolicy.collectionDegraded)?['--collection-degraded']:[])]:[])],{cwd:checkoutRoot,windowsHide:true,stdio:['ignore','pipe','pipe'],timeout:30*60000});\n"
+        },
+        {
+          "anchor": "  sectorFearGreedR3=spawnSync(process.execPath,[path.join(here,'sector-fear-greed-r3-local-cycle.mjs'),'--write-local'],{windowsHide:true,stdio:['ignore','pipe','pipe'],timeout:5*60000});",
+          "position": "replace-exact",
+          "text": "  sectorFearGreedR3=spawnSync(process.execPath,[path.join(here,'sector-fear-greed-r3-local-cycle.mjs'),'--write-local'],{cwd:checkoutRoot,windowsHide:true,stdio:['ignore','pipe','pipe'],timeout:5*60000});\n"
+        },
+        {
+          "anchor": "  prospective=spawnSync(process.execPath,[path.join(here,'dollar-prospective-forward-r1.mjs')],{windowsHide:true,stdio:['ignore','pipe','pipe'],timeout:5*60000});",
+          "position": "replace-exact",
+          "text": "  prospective=spawnSync(process.execPath,[path.join(here,'dollar-prospective-forward-r1.mjs')],{cwd:checkoutRoot,windowsHide:true,stdio:['ignore','pipe','pipe'],timeout:5*60000});\n"
+        },
+        {
+          "anchor": "  fundFlowProspective=spawnSync(process.execPath,[path.join(here,'fund-flow-index-prospective-r1.mjs')],{windowsHide:true,stdio:['ignore','pipe','pipe'],timeout:5*60000});",
+          "position": "replace-exact",
+          "text": "  fundFlowProspective=spawnSync(process.execPath,[path.join(here,'fund-flow-index-prospective-r1.mjs')],{cwd:checkoutRoot,windowsHide:true,stdio:['ignore','pipe','pipe'],timeout:5*60000});\n"
+        },
+        {
+          "anchor": "  breadthProspective=spawnSync(process.execPath,[path.join(here,'breadth-r7-prospective-r1.mjs')],{windowsHide:true,stdio:['ignore','pipe','pipe'],timeout:10*60000});",
+          "position": "replace-exact",
+          "text": "  breadthProspective=spawnSync(process.execPath,[path.join(here,'breadth-r7-prospective-r1.mjs')],{cwd:checkoutRoot,windowsHide:true,stdio:['ignore','pipe','pipe'],timeout:10*60000});\n"
+        },
+        {
+          "anchor": "  earningsR5OfficialRefresh=spawnSync(process.execPath,[path.join(here,'earnings-r5-official-refresh-cycle-r1.mjs')],{windowsHide:true,stdio:['ignore','pipe','pipe'],timeout:30*60000});",
+          "position": "replace-exact",
+          "text": "  earningsR5OfficialRefresh=spawnSync(process.execPath,[path.join(here,'earnings-r5-official-refresh-cycle-r1.mjs')],{cwd:checkoutRoot,windowsHide:true,stdio:['ignore','pipe','pipe'],timeout:30*60000});\n"
+        },
+        {
+          "anchor": "  earningsR5Prospective=spawnSync(process.execPath,[path.join(here,'earnings-r5-forward-prospective-cycle-r1.mjs')],{windowsHide:true,stdio:['ignore','pipe','pipe'],timeout:5*60000});",
+          "position": "replace-exact",
+          "text": "  earningsR5Prospective=spawnSync(process.execPath,[path.join(here,'earnings-r5-forward-prospective-cycle-r1.mjs')],{cwd:checkoutRoot,windowsHide:true,stdio:['ignore','pipe','pipe'],timeout:5*60000});\n"
+        }
+      ]
+    },
+    {
+      "path": "scripts/pc-writer/run-local.mjs",
+      "change": "M",
+      "afterSha256": null,
+      "candidateSha256": "2e78855bf63b18b5d04c1abee41850524cf72409dcc92d1ce32a27cfe63fa20f",
+      "insertions": [
+        {
+          "anchor": " const main=execFileSync('git',['rev-parse','origin/main'],{cwd:root,encoding:'utf8',windowsHide:true}).trim();",
+          "position": "replace-exact",
+          "text": " // The approval check depends on the executing and approved objects, not a remote-tracking ref.\n"
+        },
+        {
+          "anchor": " const blocked=publicationCompatibility(root,config.source,source,main);",
+          "position": "replace-exact",
+          "text": " const blocked=publicationCompatibility(root,config.source,source);\n"
+        }
+      ]
+    },
+    {
+      "path": "scripts/pc-writer/core-release-launcher.mjs",
+      "change": "A",
+      "afterSha256": "c7c770bd9db149596efa451f88291ac5d0b9f0f9f2815621ea7507d49173da0a"
+    },
+    {
+      "path": "scripts/pc-writer/core-release-approval.mjs",
+      "change": "A",
+      "afterSha256": "7a494c7183164e88d6c4d5a4e7a8007c54e26f2ab451ef68a2e5bd2d76f5e7a1"
+    }
+  ],
+  "protectedPaths": [
+    "scripts/pc-writer/collect-local.mjs",
+    "scripts/pc-writer/core-origin-runtime.mjs",
+    "scripts/pc-writer/core-origin-wmi.mjs",
+    "scripts/pc-writer/publication-guard.mjs"
+  ]
+}

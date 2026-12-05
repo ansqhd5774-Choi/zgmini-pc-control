@@ -97,7 +97,9 @@ test('detached recovery installer actually survives source worker exit',async()=
  execFileSync(process.execPath,['--input-type=module','-e',launcher],{windowsHide:true,timeout:10000});
  for(let i=0;i<100&&!fs.existsSync(path.join(directory,'complete'));i++)await new Promise(resolve=>setTimeout(resolve,50));
  assert.equal(fs.readFileSync(path.join(directory,'complete'),'utf8'),'done');
- fs.rmSync(directory,{recursive:true});
+ // The detached child can still hold its cwd for a short time after the
+ // completion marker. Retry only removal of this test-owned TEMP directory.
+ fs.rmSync(directory,{recursive:true,maxRetries:5,retryDelay:100});
 });
 test('activation resume requires exact staged source, protection, original owner and dead updater',()=>{
  const state={result:{status:'STAGED',sourceSha:'source',sourceMainSpecSha256:'spec',maintenanceManifestSha256:'maintenance',protectionSha256:'protected',oldPid:1},

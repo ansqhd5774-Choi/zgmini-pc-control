@@ -238,3 +238,32 @@ test('#5871 immediate snapshot and timing survive receipt normalization without 
  assert.equal(normalizedResult(r,{...raw,writerTiming:{...writerTiming,naturalIdleWaitMs:1201}},code).writerTiming,undefined);
  assert.equal(normalizedResult(r,{...raw,writerTiming:{...writerTiming,confirmedLockIntervalMs:null}},code).writerTiming.confirmedLockIntervalMs,null);
 });
+
+test('legacy Writer result cannot assert a reserved versioned activation success',()=>{
+ const r={...request,targetControllerSha:null,writerEffectSha256:H};
+ const raw={status:'WRITER_B_INSTALLED_VERIFIED',requestId:r.requestId,effectSha256:H,
+  manifestSha256:'d'.repeat(64),sourceSha:A,candidateSourceSha:B,fileCount:10};
+ for(const [input,code] of [
+  [{...raw,status:'WRITER_RELEASE_ACTIVATED_VERIFIED'},'WRITER_RELEASE_ACTIVATED_VERIFIED'],
+  [{...raw,code:'WRITER_RELEASE_ACTIVATED_VERIFIED'},'WRITER_B_INSTALLED_VERIFIED'],
+  [raw,'WRITER_RELEASE_ACTIVATED_VERIFIED'],
+  [{...raw,writerStatus:'WRITER_RELEASE_ACTIVATED_VERIFIED'},'WRITER_B_INSTALLED_VERIFIED'],
+  [{...raw,status:'SUCCEEDED',writerStatus:'WRITER_B_INSTALLED_VERIFIED',writerActivationJournalSha256:H},'WRITER_RELEASE_ACTIVATED_VERIFIED']
+ ]){
+  const result=normalizedResult(r,input,code);
+  assert.equal(result.status,'UNKNOWN');assert.equal(result.code,'WRITER_B_RESULT_UNVERIFIED');
+  assert.equal(result.writerSourceSha,null);assert.equal(result.writerStatus,null);
+  assert.equal(Object.hasOwn(result,'writerActivationJournalSha256'),false);
+  assert.deepEqual(normalizedResult(r,result,result.code),result);
+ }
+ assert.equal(normalizedResult(r,raw,'WRITER_B_INSTALLED_VERIFIED').status,'SUCCEEDED');
+});
+
+test('native registration with zero source changes survives delivery without claiming runtime success',()=>{
+ const r={...request,targetControllerSha:null,writerEffectSha256:H};
+ const raw={status:'WRITER_NATIVE_CORE_REGISTERED',requestId:r.requestId,effectSha256:H,manifestSha256:H,sourceSha:A,candidateSourceSha:B,fileCount:0,coreReleaseMode:'BOOTSTRAP',nativeRegistrationVerified:true,runtimeVerified:false};
+ const out=normalizedResult(r,raw,raw.status);
+ assert.equal(out.status,'SUCCEEDED');assert.equal(out.writerStatus,raw.status);assert.equal(out.runtimeVerified,false);assert.equal(out.writerFileCount,0);
+ assert.deepEqual(normalizedResult(r,out,out.code),out);
+ for(const delta of [{runtimeVerified:true},{nativeRegistrationVerified:false},{coreReleaseMode:'ACTIVATE'},{effectSha256:'0'.repeat(64)}])assert.equal(normalizedResult(r,{...raw,...delta},raw.status).status,'UNKNOWN');
+});

@@ -757,15 +757,30 @@ export function normalizedResult(request,result,code){
   const from=result&&typeof result==="object"?result:{};
   const writer=request.operation===INDEPENDENT_WRITER_OPERATION;
   const writerStatus=from.writerStatus??from.status;
-  const writerSuccess=writer&&writerStatus==='WRITER_B_INSTALLED_VERIFIED'&&
+  // The installed V1 file-overlay effect does not authorize release activation.
+  // Never publish a reserved release success code from a legacy result, even
+  // when the remaining legacy source/file-count fields appear valid.
+  const releaseResult=writer&&[writerStatus,from.status,from.code,code].includes('WRITER_RELEASE_ACTIVATED_VERIFIED');
+  const nativeRegistration=writer&&!releaseResult&&writerStatus==='WRITER_NATIVE_CORE_REGISTERED'&&
+    ['SUCCEEDED','WRITER_NATIVE_CORE_REGISTERED'].includes(from.status)&&
+    from.nativeRegistrationVerified===true&&from.runtimeVerified===false&&
+    ['BOOTSTRAP','ACTIVATE','RESTORE','RESTORE_LEGACY'].includes(from.coreReleaseMode)&&
+    from.requestId===request.requestId&&
+    (from.writerEffectSha256??from.effectSha256)===request.writerEffectSha256&&
+    SHA256.test(from.manifestSha256??from.writerManifestSha256??'')&&
+    isSha(from.sourceSha??from.writerSourceSha)&&isSha(from.candidateSourceSha??from.writerCandidateSourceSha)&&
+    Number.isSafeInteger(from.fileCount??from.writerFileCount)&&
+    (from.fileCount??from.writerFileCount)>=0&&(from.fileCount??from.writerFileCount)<=32&&
+    (from.coreReleaseMode==='ACTIVATE'?(from.fileCount??from.writerFileCount)>0:(from.fileCount??from.writerFileCount)===0);
+  const writerSuccess=nativeRegistration||(writer&&!releaseResult&&writerStatus==='WRITER_B_INSTALLED_VERIFIED'&&
     ['SUCCEEDED','WRITER_B_INSTALLED_VERIFIED'].includes(from.status)&&
     from.requestId===request.requestId&&
     (from.writerEffectSha256??from.effectSha256)===request.writerEffectSha256&&
     SHA256.test(from.manifestSha256??from.writerManifestSha256??'')&&
     isSha(from.sourceSha??from.writerSourceSha)&&isSha(from.candidateSourceSha??from.writerCandidateSourceSha)&&
     Number.isSafeInteger(from.fileCount??from.writerFileCount)&&
-    (from.fileCount??from.writerFileCount)>=1&&(from.fileCount??from.writerFileCount)<=32;
-  const status=writer?(writerSuccess?'SUCCEEDED':
+    (from.fileCount??from.writerFileCount)>=1&&(from.fileCount??from.writerFileCount)<=32);
+  const status=writer?(releaseResult?'UNKNOWN':writerSuccess?'SUCCEEDED':
     writerStatus==='WRITER_B_PREFLIGHT_STOP'||from.status==='BLOCKED'?'BLOCKED':
     writerStatus==='WRITER_B_INSTALL_STOP_RESTORED'||from.status==='FAILED'?'FAILED':'UNKNOWN')
     :from.status==="PASS"?"SUCCEEDED"
@@ -793,9 +808,10 @@ export function normalizedResult(request,result,code){
       automaticRetryAllowed:false}:{}),
     ...(writer?{
       writerEffectSha256:SHA256.test(request.writerEffectSha256??'')?request.writerEffectSha256:null,
-      writerStatus:['WRITER_B_INSTALLED_VERIFIED','WRITER_B_PREFLIGHT_STOP',
+      ...(nativeRegistration?{coreReleaseMode:from.coreReleaseMode,nativeRegistrationVerified:true,runtimeVerified:false}:{}),
+      writerStatus:['WRITER_NATIVE_CORE_REGISTERED','WRITER_B_INSTALLED_VERIFIED','WRITER_B_PREFLIGHT_STOP',
         'WRITER_B_INSTALL_STOP_RESTORED','WRITER_B_RECOVERY_REQUIRED'].includes(writerStatus)&&
-        (writerStatus!=='WRITER_B_INSTALLED_VERIFIED'||writerSuccess)?writerStatus:null,
+        (!['WRITER_NATIVE_CORE_REGISTERED','WRITER_B_INSTALLED_VERIFIED'].includes(writerStatus)||writerSuccess)?writerStatus:null,
       writerManifestSha256:SHA256.test(from.manifestSha256??from.writerManifestSha256??'')?
         (from.manifestSha256??from.writerManifestSha256):null,
       writerSourceSha:writerSuccess?(from.sourceSha??from.writerSourceSha):null,
@@ -806,7 +822,7 @@ export function normalizedResult(request,result,code){
       ...(!writerSuccess?writerGuardDiagnosticProjection(from,code??from.code):{}),
       ...writerTimingProjection(from),
       automaticRetryAllowed:false}:{}),
-    status,code:safeCode(writer&&writerStatus==='WRITER_B_INSTALLED_VERIFIED'&&!writerSuccess?
+    status,code:safeCode(releaseResult?'WRITER_B_RESULT_UNVERIFIED':writer&&writerStatus==='WRITER_B_INSTALLED_VERIFIED'&&!writerSuccess?
       'WRITER_B_RESULT_UNVERIFIED':code??from.code??"UNKNOWN_OUTCOME"),
     lastPass:safeCode(from.lastPass??"NONE"),
     firstFail:safeCode(from.firstFail??(writer&&status==='BLOCKED'?
@@ -1864,7 +1880,7 @@ export function createMaintenanceAgent({
           lastPass:'REQUEST_MANIFEST_AND_UNIQUE_CLAIM_VALIDATED',
           ...writerImportDiagnosticProjection(error),...(!invoked?writerGuardDiagnosticProjection(error):{})},
           invoked?'WRITER_B_OUTCOME_UNKNOWN_NO_REPLAY':
-           /^WRITER_B_[A-Z0-9_]{1,70}$/.test(error?.code??error?.message??'')?
+           /^WRITER_(?:B|NATIVE)_[A-Z0-9_]{1,70}$/.test(error?.code??error?.message??'')?
             (error.code??error.message):'WRITER_B_RECEIVER_PREPARATION_STOP'));
       }
     }).catch(()=>{/* Preserve the existing durable claim; never replay. */})

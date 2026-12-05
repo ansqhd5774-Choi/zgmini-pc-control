@@ -242,7 +242,7 @@ export function validateWriterBPreparationEffect(effect,{request,issueNumber,sco
 // authenticate an Issue, read a ledger path, or issue an installation grant.
 // The caller must obtain request/effect from authenticated immutable sources
 // and ledger/observed from the existing protected local execution environment.
-export function validateWriterBPreimageReceipt({request,ledger,effect}={}){
+export function validateWriterBPreimageReceiptIdentity({request,ledger,effect}={}){
  const report=ledger?.report,result=report?.result,scope=result?.scopedPreimage;
  need(exact(request,['schema','requestId','chatId','operation','sourceRepository',
   'sourceBranch','sourceSha','preimageManifestPath','preimageManifestSha256'])&&
@@ -265,6 +265,10 @@ export function validateWriterBPreimageReceipt({request,ledger,effect}={}){
   result.sqliteOpened===false&&scope?.manifestPath===request.preimageManifestPath&&
   scope.manifestSha256===request.preimageManifestSha256,
   'WRITER_B_PREIMAGE_RECEIPT_STOP');
+ return {result,scope};
+}
+export function validateWriterBPreimageReceipt({request,ledger,effect}={}){
+ const {result,scope}=validateWriterBPreimageReceiptIdentity({request,ledger,effect});
  need(effect?.candidateSourceSha===request.sourceSha&&
   effect.sourceBranch===request.sourceBranch&&
   effect.preimageRequestId===request.requestId&&Array.isArray(effect.files)&&
@@ -586,6 +590,49 @@ export function authorizeIndependentScopedWriter({repository,issue,identity,cont
  return sealWriterBIssue({...request,approvalManifestPath:null,
   approvalManifestSha256:manifestSha256,expectedOriginalConfigSha256:observed.originalConfigSha256,
   ...(replan?{restoredRequestId:restoredWriterReplan.requestId}:{})},manifest,controlSha,issue.number);
+}
+
+// #5900: distinct initial release effect using the EXISTING authenticated
+// independent Writer B envelope. Never interpret legacy file overlay approval
+// as bootstrap authorization. Private manifest stays on the PC; reviewed
+// effect pins only its digest. Fixed Receiver must read the protected A ledger,
+// private prepared manifest, and fresh native observations before using this
+// port. This is not a new operation or a Task/ACL mutation grant.
+const CORE_BOOTSTRAP_SCOPE='PC_WRITER_INITIAL_RELEASE_REGISTRATION_ONLY';
+const BOOTSTRAP_GRANTS=new WeakSet();
+const BOOTSTRAP_FILES=['scripts/pc-writer/local-cycle.mjs','scripts/pc-writer/run-local.mjs','scripts/pc-writer/core-release-launcher.mjs','scripts/pc-writer/core-release-approval.mjs'];
+export function authorizeIndependentCoreBootstrap({repository,issue,identity,controlSha,effectBytes,manifestBytes,aIssue,aRequest,aScope,ledger,observed}={}){
+ const request=readIndependentWriterRequest({repository,issue,identity,controlSha});
+ need(request.schema===INDEPENDENT_WRITER_REQUEST_SCHEMA&&Buffer.isBuffer(effectBytes)&&effectBytes.length>0&&effectBytes.length<=65536&&sha256(effectBytes)===request.effectSha256,'WRITER_BOOTSTRAP_EFFECT_BYTES_STOP');
+ let effect,manifest,original;
+ try{effect=JSON.parse(effectBytes.toString('utf8'));manifest=JSON.parse(manifestBytes.toString('utf8'));original=JSON.parse(aIssue.body);}
+ catch{fail('WRITER_BOOTSTRAP_EFFECT_JSON_STOP');}
+ need(exact(effect,['schema','status','scope','sourceRepository','sourceBranch','candidateSourceSha','preimageIssueNumber','preimageRequestId','preimageManifestPath','preimageManifestSha256','preimageExecutionSha','preparedManifestSha256'])&&
+  effect.schema==='ZGMINI_WRITER_CORE_BOOTSTRAP_EFFECT_V1'&&effect.status==='PREPARATION_ONLY'&&effect.scope===CORE_BOOTSTRAP_SCOPE&&effect.sourceRepository===SOURCE_REPO&&effect.sourceBranch===aRequest?.sourceBranch&&effect.candidateSourceSha===aRequest?.sourceSha&&effect.preimageIssueNumber===request.preimageIssueNumber&&effect.preimageRequestId===aRequest?.requestId&&effect.preimageManifestPath===aRequest?.preimageManifestPath&&effect.preimageManifestSha256===aRequest?.preimageManifestSha256&&SHA40.test(effect.preimageExecutionSha)&&SHA64.test(effect.preparedManifestSha256),'WRITER_BOOTSTRAP_EFFECT_SCOPE_STOP');
+ need(aIssue.number===request.preimageIssueNumber&&['open','closed'].includes(aIssue.state)&&!aIssue.pull_request&&aIssue.title==='pc-job'&&aIssue.user?.id===SINGLE_PC_WRITER.ownerId&&aIssue.user?.login===ACTOR&&aIssue.labels?.some(x=>x.name==='pc-job')&&JSON.stringify(original)===JSON.stringify(aRequest),'WRITER_BOOTSTRAP_A_ISSUE_STOP');
+ const {result,scope}=validateWriterBPreimageReceiptIdentity({request:aRequest,ledger,effect});
+ if(aIssue.state==='open'){
+  const report=ledger.report;
+  need(report.lastPass==='ALLOWLISTED_OPERATION_COMPLETED'&&report.firstFail===null&&report.exitCode===0&&typeof report.finishedAt==='string'&&Number.isFinite(Date.parse(report.finishedAt))&&SHA64.test(report.protectedBeforeSha256??'')&&report.protectedBeforeSha256===report.protectedAfterSha256&&report.reused!==true,'WRITER_B_PREPARATION_A_COMPLETION_UNVERIFIED_STOP');
+ }
+ need(Buffer.isBuffer(manifestBytes)&&manifestBytes.length>0&&manifestBytes.length<=65536&&sha256(manifestBytes)===effect.preparedManifestSha256,'WRITER_BOOTSTRAP_MANIFEST_BYTES_STOP');
+ need(exact(manifest,['schema','scope','sourceRoot','initialSourceSha','initialTreeOid','configBeforeSha256','taskXmlSha256','launcherProofSha256','closureSha256','executionConfigSha256','sourceFiles','allowTaskDefinitionChanges','allowProviderCalls','allowDbChanges','allowD1Writes','allowOtherSourceChanges'])&&manifest.schema==='ZGMINI_WRITER_CORE_BOOTSTRAP_MANIFEST_V1'&&manifest.scope===CORE_BOOTSTRAP_SCOPE&&manifest.sourceRoot===result.sourceRootAbsolute&&SHA40.test(manifest.initialSourceSha)&&SHA40.test(manifest.initialTreeOid)&&['configBeforeSha256','taskXmlSha256','launcherProofSha256','closureSha256','executionConfigSha256'].every(k=>SHA64.test(manifest[k]))&&['allowTaskDefinitionChanges','allowProviderCalls','allowDbChanges','allowD1Writes','allowOtherSourceChanges'].every(k=>manifest[k]===false),'WRITER_BOOTSTRAP_MANIFEST_SCOPE_STOP');
+ assertWriterBPreimageBase(result,observed);
+ // Bootstrap cannot use a same-tree exception to register a different commit.
+ need(manifest.initialSourceSha===result.sourceHead&&manifest.initialSourceSha===observed.head&&manifest.initialTreeOid===observed.treeOid&&manifest.configBeforeSha256===result.r6Config.configSha256&&manifest.configBeforeSha256===observed.originalConfigSha256&&manifest.taskXmlSha256===observed.originalTaskDefinitionSha256&&manifest.launcherProofSha256===observed.launcherProofSha256&&manifest.closureSha256===observed.closureSha256&&manifest.executionConfigSha256===observed.executionConfigSha256&&observed.targetPathsClean===true,'WRITER_BOOTSTRAP_PREIMAGE_DRIFT_STOP');
+ need(aScope?.manifestPath===aRequest.preimageManifestPath&&aScope.manifestSha256===aRequest.preimageManifestSha256&&Array.isArray(aScope.files)&&Array.isArray(scope.files)&&Array.isArray(manifest.sourceFiles)&&aScope.files.length===BOOTSTRAP_FILES.length&&scope.files.length===BOOTSTRAP_FILES.length&&manifest.sourceFiles.length===BOOTSTRAP_FILES.length&&object(observed.beforeSha256)&&Object.keys(observed.beforeSha256).length===BOOTSTRAP_FILES.length,'WRITER_BOOTSTRAP_FILESET_STOP');
+ for(const p of BOOTSTRAP_FILES){
+  const approved=aScope.files.filter(x=>x.path===p),saved=scope.files.filter(x=>x.path===p),prepared=manifest.sourceFiles.filter(x=>x.path===p);
+  need(approved.length===1&&approved[0].change==='M'&&saved.length===1&&saved[0].expectedEffect==='M'&&saved[0].exists===true&&saved[0].state==='PRESENT'&&saved[0].trackedDirty===false&&SHA64.test(saved[0].sha256)&&prepared.length===1&&exact(prepared[0],['path','sha256'])&&prepared[0].sha256===saved[0].sha256&&observed.beforeSha256[p]===saved[0].sha256,'WRITER_BOOTSTRAP_FILE_DRIFT_STOP');
+ }
+ for(const f of manifest.sourceFiles)Object.freeze(f);
+ Object.freeze(manifest.sourceFiles);Object.freeze(manifest);
+ const auth=Object.freeze({requestId:request.requestId,chatId:request.chatId,issueNumber:issue.number,controlSha,effectSha256:request.effectSha256,manifestSha256:effect.preparedManifestSha256,manifest});
+ BOOTSTRAP_GRANTS.add(auth);return auth;
+}
+export function assertAuthenticatedCoreBootstrap(auth){
+ need(object(auth)&&BOOTSTRAP_GRANTS.has(auth),'WRITER_BOOTSTRAP_UNVERIFIED_ISSUE_STOP');
+ return auth;
 }
 
 function sealWriterBIssue(request,manifest,controlSha,issueNumber){
