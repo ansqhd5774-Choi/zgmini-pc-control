@@ -1,0 +1,43 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {execFileSync} from 'node:child_process';
+import {createHash} from 'node:crypto';
+import {materializePinnedWorktree} from './release-worktree.mjs';
+const hash=b=>createHash('sha256').update(b).digest('hex');
+const rid='01234567-89ab-4cde-8fab-0123456789ab';
+function fixture(t){
+ const temp=fs.mkdtempSync(path.join(os.tmpdir(),'zgmini-release-test-'));
+ t.after(()=>fs.rmSync(temp,{recursive:true,force:true}));
+ const source=path.join(temp,'live'),stage=path.join(temp,'stage'),releaseParent=path.join(temp,'releases'),hooks=path.join(temp,'hooks');
+ for(const p of [source,releaseParent,hooks])fs.mkdirSync(p);
+ const env={...process.env,GIT_CONFIG_NOSYSTEM:'1',GIT_CONFIG_GLOBAL:path.join(temp,'empty-config'),GIT_AUTHOR_NAME:'Fixture',GIT_AUTHOR_EMAIL:'fixture@localhost',GIT_COMMITTER_NAME:'Fixture',GIT_COMMITTER_EMAIL:'fixture@localhost'};
+ const gitLive=(...args)=>execFileSync('git',['-c','core.hooksPath='+hooks,'-c','core.autocrlf=false',...args],{env,encoding:'utf8',stdio:['ignore','pipe','pipe']}).trim();
+ const git=(root,...args)=>gitLive('-C',root,...args);
+ git(source,'init','-q','-b','main');
+ const name='scripts/pc-writer/local-cycle.mjs';
+ const write=(root,bytes)=>{const p=path.join(root,name);fs.mkdirSync(path.dirname(p),{recursive:true});fs.writeFileSync(p,bytes)};
+ write(source,'export const version=1;\n');git(source,'add','.');git(source,'commit','-qm','base');const base=git(source,'rev-parse','HEAD');
+ gitLive('clone','-q',source,stage);write(stage,'export const version=2;\n');git(stage,'add','.');git(stage,'commit','-qm','next');
+ const sha=git(stage,'rev-parse','HEAD'),sourceRef='refs/heads/writer-b/'+rid;
+ git(stage,'update-ref',sourceRef,sha);
+ const prepared={sha,preparedTreeOid:git(stage,'rev-parse','HEAD^{tree}'),sourceRef};
+ const manifestFiles=[{path:name,afterSha256:hash(fs.readFileSync(path.join(stage,name)))}];
+ const phases=[];const input={source,stage,releaseParent,prepared,manifestFiles,git,gitLive,journal:x=>phases.push(x)};
+ return {input,phases,base,name,source,stage,releaseParent,git,write};
+}
+test('real Git checkout pins v2 without changing v1; later live changes cannot change pinned bytes',t=>{
+ const f=fixture(t);const out=materializePinnedWorktree(f.input);
+ assert.equal(out.status,'SOURCE_STAGED_ONLY');assert.equal(out.activationAllowed,false);assert.equal(f.git(f.source,'rev-parse','HEAD'),f.base);assert.match(fs.readFileSync(path.join(f.source,f.name),'utf8'),/version=1/);
+ assert.match(fs.readFileSync(path.join(out.canonicalRoot,f.name),'utf8'),/version=2/);
+ f.write(f.source,'export const version=3;\n');f.git(f.source,'add','.');f.git(f.source,'commit','-qm','v3');
+ assert.equal(f.git(out.canonicalRoot,'rev-parse','HEAD'),f.input.prepared.sha);assert.match(fs.readFileSync(path.join(out.canonicalRoot,f.name),'utf8'),/version=2/);
+ assert.deepEqual(f.phases,['RELEASE_FETCH_INTENT','RELEASE_FETCHED','RELEASE_SOURCE_STAGED']);
+});
+test('prepared ref drift refuses before fetch',t=>{const f=fixture(t);f.git(f.stage,'update-ref',f.input.prepared.sourceRef,f.base);assert.throws(()=>materializePinnedWorktree(f.input),{code:'WRITER_RELEASE_PREPARED_DRIFT_STOP'});assert.deepEqual(f.phases,[])});
+test('existing destination refuses without overwrite',t=>{const f=fixture(t);const dest=path.join(f.releaseParent,f.input.prepared.sha);fs.mkdirSync(dest);fs.writeFileSync(path.join(dest,'sentinel'),'keep');assert.throws(()=>materializePinnedWorktree(f.input),{code:'WRITER_RELEASE_DEST_EXISTS_STOP'});assert.equal(fs.readFileSync(path.join(dest,'sentinel'),'utf8'),'keep')});
+test('manifest byte mismatch leaves staging unactivated and preserves live checkout',t=>{const f=fixture(t);f.input.manifestFiles[0].afterSha256='0'.repeat(64);assert.throws(()=>materializePinnedWorktree(f.input),{code:'WRITER_RELEASE_FILE_READBACK_STOP'});assert.equal(f.git(f.source,'rev-parse','HEAD'),f.base);assert.deepEqual(f.phases,['RELEASE_FETCH_INTENT','RELEASE_FETCHED']);assert.equal(fs.existsSync(path.join(f.releaseParent,f.input.prepared.sha)),true)});
+test('existing local ref not overwritten',t=>{const f=fixture(t);f.git(f.source,'update-ref',f.input.prepared.sourceRef,f.base);assert.throws(()=>materializePinnedWorktree(f.input),{code:'WRITER_RELEASE_REF_EXISTS_STOP'});assert.equal(f.git(f.source,'rev-parse',f.input.prepared.sourceRef),f.base)});
+test('live dirty file preserved while creating separate worktree',t=>{const f=fixture(t);fs.writeFileSync(path.join(f.source,'unrelated.txt'),'local');const out=materializePinnedWorktree(f.input);assert.equal(out.status,'SOURCE_STAGED_ONLY');assert.equal(fs.readFileSync(path.join(f.source,'unrelated.txt'),'utf8'),'local');assert.equal(fs.existsSync(path.join(out.canonicalRoot,'unrelated.txt')),false)});
