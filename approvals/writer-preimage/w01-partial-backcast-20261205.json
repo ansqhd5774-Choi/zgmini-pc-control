@@ -1,0 +1,25 @@
+{
+  "schema": "ZGMINI_WRITER_PREIMAGE_SCOPE_APPROVAL_V1",
+  "status": "APPROVED_A_READONLY",
+  "scope": "PC_WRITER_APPROVED_SOURCE_PREIMAGE",
+  "sourceRoot": "projects/zgmini-earnings-history-pc-release",
+  "files": [
+    {
+      "path": "lib/market-score/inflation30-v1.mjs",
+      "change": "M"
+    },
+    {
+      "path": "lib/market-score/inflation30-inputs-v2.mjs",
+      "change": "M"
+    },
+    {
+      "path": "lib/economic-inflation-stored-display-r4.mjs",
+      "change": "M"
+    },
+    {
+      "path": "scripts/pc-writer/inflation30-stored-domain-v1.mjs",
+      "change": "M"
+    }
+  ],
+  "allowOtherPaths": false
+}
