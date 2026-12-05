@@ -1,0 +1,35 @@
+{
+  "schema": "ZGMINI_WRITER_B_PREPARATION_EFFECT_V1",
+  "status": "PREPARATION_ONLY",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "sourceBranch": "main",
+  "candidateSourceSha": "98ee58c2d4f79999fe487b275436b0baee3ddc61",
+  "preimageIssueNumber": 5983,
+  "preimageRequestId": "pc-w01-1832-partial-backcast-preimage-20261205-01",
+  "preimageManifestPath": "approvals/writer-preimage/w01-partial-backcast-20261205.json",
+  "preimageManifestSha256": "b577d883157fcc5062e7cf2d333a554408fcc378972acf57a3f17e2b51f6843d",
+  "preimageExecutionSha": "f26d3c07ee4db79270659e4b048592904bbf6537",
+  "files": [
+    {
+      "path": "lib/market-score/inflation30-v1.mjs",
+      "change": "M",
+      "afterSha256": "3b007e2b470951c11353fce75067d114679ab4b5d37db050e64c9259a31e7708"
+    },
+    {
+      "path": "lib/market-score/inflation30-inputs-v2.mjs",
+      "change": "M",
+      "afterSha256": "d99608e62fff144ac2650db951859d69554917f1b94a656036ced80d4a52c8b1"
+    },
+    {
+      "path": "lib/economic-inflation-stored-display-r4.mjs",
+      "change": "M",
+      "afterSha256": "6945f18bfa02950a9fb5ba813ad8ae9a9757d41bdf0de775a85dcf35effc7189"
+    },
+    {
+      "path": "scripts/pc-writer/inflation30-stored-domain-v1.mjs",
+      "change": "M",
+      "afterSha256": "31617f959d1dbbb3440c8c8c0cbf1abd0b8efbd1b2d282162e9aa0e4e14f242f"
+    }
+  ],
+  "protectedPaths": []
+}
