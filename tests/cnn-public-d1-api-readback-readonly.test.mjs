@@ -10,7 +10,7 @@ import {inspectFearGreedArchive} from '../controller/fear-greed-archive-readonly
 import {
  compareCnnPublicReadback,inspectCnnPublicReadback,CNN_PUBLIC_OPERATION,
  classifyCnnD1ReadFailure,compareCnnCurrentPoint,inspectCnnCurrentPointReadback,
- inspectCnnReferencePointReadback,validCnnReferencePoint
+ inspectCnnReferencePointReadback,validCnnReferencePoint,readFixedMarketSnapshotPair
 } from '../controller/cnn-public-d1-api-readback-readonly.mjs';
 
 const DAY='2026-11-24', AT1=DAY+'T09:42:01.000Z', AT2=DAY+'T10:02:16.000Z';
@@ -295,7 +295,7 @@ function w01Fixture(){
 test('W01 public anchor verifies local/current/day/Writer/D1 without returning private fields',async()=>{
  const f=w01Fixture();
  const r=await inspectW01PublicReadback(path.resolve('fixture'),{
-  fetchFixed:async()=>f.body,localRead:async(root,day)=>{assert.equal(day,f.date);return f.local;},
+  fetchFixed:async()=>f.body,localRead:async(root,day)=>{assert.equal(day,null);return f.local;},
   queryFixed:async(root,day)=>{assert.equal(day,f.date);return {current:f.row,day:f.row};}
  });
  assert.equal(r.status,'PASS');assert.ok(Object.values(r.stages).every(Boolean));
@@ -318,7 +318,7 @@ test('W01 unpublished V2, invalid date or duplicate ID never returns private loc
    fetchFixed:async()=>f.body,localRead:async()=>{reads++;return f.local;},
    queryFixed:async()=>{reads++;return {current:f.row,day:f.row};}
   });
-  assert.equal(r.status,'STATE_UNKNOWN');assert.equal(r.publicPoint,null);assert.equal(reads,2);
+  assert.equal(r.status,'STATE_UNKNOWN');assert.equal(r.publicPoint,null);assert.equal(reads,3);
   assert.equal(r.localV2StoredVerified,true);assert.equal(r.localV2CalculationLinked,true);
   assert.equal(JSON.stringify(r).includes(f.date),false);
  }
@@ -403,4 +403,139 @@ test('W01 distinguishes previous method, comparison contract and Writer calculat
  assert.equal(q.verification.api.comparisonsValid,false);
  assert.equal(q.localV2StoredVerified,true);
  assert.equal(q.verification.d1.localCurrentMatches,true);
+});
+
+function w01GenerationFixture({minutes=0,history,score=50}={}){
+ const f=w01Fixture(),storedAt=f.row.stored_at+minutes*60000;
+ if(history!==undefined)f.body.domains[0].inflationBackcast=history;
+ f.body.domains[0].score=score;f.body.domains[0].trend.at(-1).value=score;
+ f.row={body:JSON.stringify(f.body),stored_at:storedAt};
+ const bodyHash=createHash('sha256').update(f.row.body).digest('hex');
+ f.local={...f.local,current:f.row,day:f.row,resultHash:bodyHash,
+  configuredSource:f.local.writer.source,
+  writer:{...f.local.writer,at:new Date(storedAt-1000).toISOString(),
+   market:{status:'VERIFIED',storedAt}},
+  ledger:{status:'VERIFIED',storedAt,bodyHash}};
+ return f;
+}
+const w01Pair=f=>({current:f.row,day:f.row});
+const runW01=(f,overrides={})=>inspectW01PublicReadback(root,{
+ localRead:async()=>f.local,fetchFixed:async()=>f.body,queryFixed:async()=>w01Pair(f),...overrides
+});
+const w01History=()=>({historyMode:'CURRENT_VINTAGE_OBSERVATION_PERIOD_NOT_PIT',
+ lookAheadSafe:false,methodologyVersion:'CM_INFLATION_30_V2',asOfDate:'2026-12-03',
+ calculatedAt:'2026-12-03T09:00:00.000Z',policy:'W01_BACKCAST_PARTIAL_R1',
+ points:[{label:'2025-12-03',value:0,coverage:100,missingFactors:[]},
+  {label:'2026-12-01',value:20,coverage:91,missingFactors:['22','23','28']},
+  {label:'2026-12-02',value:null,coverage:null,missingFactors:[]}]});
+test('W01 one coherent attempt preserves original PASS with no optional history',async()=>{
+ const f=w01GenerationFixture();let local=0,api=0,d1=0;
+ const r=await runW01(f,{localRead:async()=>{local++;return f.local;},
+  fetchFixed:async()=>{api++;return f.body;},queryFixed:async()=>{d1++;return w01Pair(f);}});
+ assert.deepEqual([local,api,d1],[2,1,1]);
+ assert.equal(r.status,'PASS');assert.equal(r.currentStatus,'PASS');
+ assert.equal(r.history.status,'NOT_APPLICABLE');assert.equal(r.observation.coherent,true);
+ assert.equal(r.reasonCode,'MATCHED');
+});
+test('W01 generation transition retries exactly once and retains first evidence',async()=>{
+ const a=w01GenerationFixture(),b=w01GenerationFixture({minutes:1,score:51});
+ let l=0,api=0,d1=0;
+ const r=await runW01(a,{localRead:async()=>++l===1?a.local:b.local,
+  fetchFixed:async()=>++api===1?a.body:b.body,
+  queryFixed:async()=>{d1++;return w01Pair(b);}});
+ assert.deepEqual([l,api,d1],[4,2,2]);
+ assert.equal(r.status,'PASS');assert.equal(r.publicPoint.score,51);
+ assert.equal(r.observation.attempts,2);assert.equal(r.observation.generationChanged,true);
+ assert.equal(r.observation.first.status,'STATE_UNKNOWN');
+ assert.equal(r.observation.first.stages.d1Current,false);
+});
+test('W01 ongoing transitions cannot turn a provisional PASS into acceptance or poll forever',async()=>{
+ const a=w01GenerationFixture(),b=w01GenerationFixture({minutes:1}),c=w01GenerationFixture({minutes:2});
+ let l=0,api=0,d1=0;
+ const r=await runW01(a,{localRead:async()=>[a,b,b,c][l++].local,
+  fetchFixed:async()=>{api++;return a.body;},
+  queryFixed:async()=>w01Pair(++d1===1?a:b)});
+ assert.deepEqual([l,api,d1],[4,2,2]);assert.equal(r.status,'STATE_UNKNOWN');
+ assert.equal(r.currentStatus,'STATE_UNKNOWN');assert.equal(r.observation.coherent,false);
+ assert.equal(r.reasonCode,'OBSERVATION_GENERATION_CHANGED');
+});
+test('W01 stable mismatch and missing end observation never retry on mere uncertainty',async()=>{
+ const a=w01GenerationFixture(),b=w01GenerationFixture({score:51});
+ let l=0,api=0,d1=0;
+ const r=await runW01(a,{localRead:async()=>{l++;return a.local;},fetchFixed:async()=>{api++;return a.body;},
+  queryFixed:async()=>{d1++;return w01Pair(b);}});
+ assert.deepEqual([l,api,d1],[2,1,1]);assert.equal(r.status,'STATE_UNKNOWN');assert.equal(r.reasonCode,'DATA_MISMATCH');
+ l=0;const q=await runW01(a,{localRead:async()=>++l===1?a.local:null});
+ assert.equal(l,2);assert.equal(q.status,'STATE_UNKNOWN');assert.equal(q.reasonCode,'EVIDENCE_UNAVAILABLE');
+});
+test('W01 preserves earlier valid source and classifies API content mismatch without assuming stale',async()=>{
+ const f=w01GenerationFixture(),g=w01GenerationFixture({score:51});
+ f.local.configuredSource='b'.repeat(40);
+ const previous=await runW01(f);assert.equal(previous.status,'PASS');assert.equal(previous.reasonCode,'MATCHED_PREVIOUS_SOURCE');
+ const mismatch=await runW01(f,{fetchFixed:async()=>g.body});
+ assert.equal(mismatch.reasonCode,'API_CONTENT_MISMATCH');assert.equal(mismatch.status,'STATE_UNKNOWN');
+});
+test('W01 history is independently validated, optional legacy data accepted, no private points returned',async()=>{
+ const f=w01GenerationFixture({history:w01History()});
+ const r=await runW01(f);
+ assert.equal(r.status,'PASS');assert.equal(r.history.status,'PASS');
+ assert.equal(r.history.pointCount,3);assert.equal(r.history.finiteCount,2);
+ assert.equal(r.history.displayFinite,3);assert.equal(r.history.displaySlots,366);
+ assert.equal(r.history.displayComplete,false);assert.equal(r.history.coverageValid,true);
+ assert.equal(JSON.stringify(r).includes('NEVER_RETURN'),false);
+ assert.equal(JSON.stringify(r).includes('2025-12-03'),false);
+ assert.equal(Object.hasOwn(r.publicPoint,'inflationBackcast'),false);
+ const legacy=w01History();delete legacy.policy;
+ assert.equal((await runW01(w01GenerationFixture({history:legacy}))).status,'PASS');
+ const ordered=w01History();ordered.points[1].missingFactors.reverse();
+ const q=await runW01(f,{fetchFixed:async()=>w01GenerationFixture({history:ordered}).body});
+ assert.equal(q.status,'PASS');
+});
+test('W01 history-only corruption is not a current-score failure',async()=>{
+ const f=w01GenerationFixture({history:w01History()});
+ const invalid=[
+  h=>{h.points[1].coverage=99;},h=>{h.points[1].missingFactors=['22','22'];},
+  h=>{h.points[0].value=-1;},h=>{h.points[2].coverage=100;},
+  h=>{h.points[1].label=h.points[0].label;},h=>{h.policy='UNKNOWN';},
+  h=>{h.lookAheadSafe=true;},h=>{h.points[1].label='2026-02-30';},
+  h=>{h.calculatedAt='2026-12-02T09:00:00.000Z';},
+  h=>{h.points[0].value=1;},h=>{h.points.pop();}
+ ];
+ for(const mutate of invalid){
+  const h=w01History();mutate(h);const other=w01GenerationFixture({history:h});
+  const r=await runW01(f,{queryFixed:async()=>w01Pair(other)});
+  assert.equal(r.status,'STATE_UNKNOWN');assert.equal(r.currentStatus,'PASS');
+  assert.equal(r.history.status,'STATE_UNKNOWN');assert.equal(r.reasonCode,'HISTORY_NOT_FULLY_MATCHED');
+  assert.equal(r.observation.attempts,1);
+ }
+});
+test('W01 actual stored zero and missing optional backcast are not replaced or silently equated',async()=>{
+ const h=w01History();h.points[2]={label:'2026-12-02',value:45,coverage:100,missingFactors:[]};
+ const f=w01GenerationFixture({history:h});f.body.domains[0].trend[0].value=0;
+ const g=w01GenerationFixture({history:h});
+ // Match the actual stored point across each store, then verify finite union.
+ const row={...f.row,body:JSON.stringify(f.body)},hash=createHash('sha256').update(row.body).digest('hex');
+ f.row=row;Object.assign(f.local,{current:row,day:row,resultHash:hash,ledger:{...f.local.ledger,bodyHash:hash}});
+ const r=await runW01(f);assert.equal(r.status,'PASS');assert.equal(r.history.displayFinite,4);
+ const absent=await runW01(g,{fetchFixed:async()=>w01GenerationFixture().body});
+ assert.equal(absent.status,'STATE_UNKNOWN');assert.equal(absent.history.status,'STATE_UNKNOWN');
+});
+test('W01 fixed D1 pair uses one bound SELECT, rejects extra/duplicate keys, preserves missing rows',async()=>{
+ const f=w01Fixture(),db=new DatabaseSync(':memory:');let calls=0;
+ try{
+  db.exec('CREATE TABLE market_public_snapshots_v1(snapshot_key TEXT PRIMARY KEY,body TEXT NOT NULL,stored_at INTEGER NOT NULL)');
+  const put=db.prepare('INSERT INTO market_public_snapshots_v1 VALUES(?,?,?)');put.run('current',f.row.body,f.row.stored_at);put.run(f.date,f.row.body,f.row.stored_at);
+  const query=async(sql,params)=>{calls++;assert.deepEqual(params,['current',f.date]);return {results:db.prepare(sql).all(...params)};};
+  assert.deepEqual(await readFixedMarketSnapshotPair(query,f.date),w01Pair(f));assert.equal(calls,1);
+  db.prepare('DELETE FROM market_public_snapshots_v1 WHERE snapshot_key=?').run(f.date);
+  assert.deepEqual(await readFixedMarketSnapshotPair(query,f.date),{current:f.row,day:null});assert.equal(calls,2);
+  await assert.rejects(readFixedMarketSnapshotPair(query,"2026-02-30"),/MARKET_DAY_INVALID/);assert.equal(calls,2);
+  for(const results of [[{snapshot_key:'current'},{snapshot_key:'current'}],[{snapshot_key:'extra'}],[{},{},{}]]){
+   await assert.rejects(readFixedMarketSnapshotPair(async()=>({results}),f.date),/MARKET_D1_READ_SHAPE/);
+  }
+ }finally{db.close();}
+});
+test('W01 exact Writer timestamp permits a real UTC midnight boundary',async()=>{
+ const f=w01GenerationFixture();f.local.writer.at='2026-12-02T23:59:59.000Z';
+ assert.equal((await runW01(f)).status,'PASS');
 });
