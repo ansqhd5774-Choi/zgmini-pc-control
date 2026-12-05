@@ -3,8 +3,12 @@
 // the exact source/manifest and live runtime bindings. This is a cooperative CAS,
 // not a lock against arbitrary out-of-contract writers. No scheduling/activation here.
 import fs from 'node:fs';
+import {createHash} from 'node:crypto';
 const stop=code=>{throw Object.assign(Error(code),{code});};
 const need=(ok,code)=>{if(!ok)stop(code);};
+const sha=v=>typeof v==='string'&&/^[a-f0-9]{40}$/.test(v);
+const digest=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
+const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
 export function replaceConfigOnly(raw,from,to){
  const text=raw.toString('utf8');
  const matches=[...text.matchAll(/"source"\s*:\s*"([a-f0-9]{40})"/gi)];
@@ -31,18 +35,45 @@ export function compareAndSwapWriterConfigSource(file,expected,from,to,id){
   'WRITER_B_CONFIG_EXTERNAL_DRIFT_STOP');
  const bytes=replaceConfigOnly(expected,from,to);
  if(bytes.equals(expected))return {changed:false};
+ // An explicitly bootstrapped versioned config requires both fields to move.
+ // Existing legacy configs and their installation/rollback contract stay intact.
+ need(!Object.hasOwn(JSON.parse(expected.toString('utf8')),'sourceActivation'),
+  'WRITER_RELEASE_VERSIONED_TRANSITION_REQUIRED');
  atomicBytes(file,bytes,id);
  return {changed:true};
 }
 
-// Versioned transition candidate: the existing protected install ledger must
-// identify the current activation, including rollback, by a unique receipt.
-// Caller holds the existing Writer mutex across verification, config CAS and
-// durable outcome reconciliation. A byte-only CAS cannot detect ABA.
-export function compareAndSwapVersionedWriterConfigSource({file,expected,from,to,id,expectedActivation,readVerifiedActivation}){
- const valid=v=>v&&/^[a-f0-9]{40}$/.test(v.source??'')&&/^[a-f0-9]{64}$/.test(v.receiptSha256??'');
- need(valid(expectedActivation)&&expectedActivation.source===from&&typeof readVerifiedActivation==='function','WRITER_RELEASE_ACTIVATION_UNVERIFIED');
+// Versioned-only candidate. Bootstrap of sourceActivation, and adaptation of
+// every existing source writer/rollback that can change this config, need an
+// exact approved effect before use. The field is generation metadata, not a
+// second selector or an independent authorization. It is paired with source
+// in ONE file replacement. The existing Writer mutex must cover the entire
+// transition and reconciliation. No automatic retries or legacy fallback.
+export function compareAndSwapVersionedWriterConfigSource({file,expected,from,to,id,manifestSha256,expectedActivation,readVerifiedActivation,recordActivationIntent}){
+ const valid=v=>v&&sha(v.source)&&digest(v.receiptSha256);
+ need(sha(from)&&sha(to)&&valid(expectedActivation)&&expectedActivation.source===from&&typeof readVerifiedActivation==='function','WRITER_RELEASE_ACTIVATION_UNVERIFIED');
  const current=readVerifiedActivation();
  need(valid(current)&&current.source===from&&current.receiptSha256===expectedActivation.receiptSha256,'WRITER_RELEASE_ACTIVATION_DRIFT_STOP');
- return compareAndSwapWriterConfigSource(file,expected,from,to,id);
+ need(Buffer.isBuffer(expected)&&fs.readFileSync(file).equals(expected),'WRITER_B_CONFIG_EXTERNAL_DRIFT_STOP');
+ const old=JSON.parse(expected.toString('utf8'));
+ const matches=[...expected.toString('utf8').matchAll(/"sourceActivation"\s*:\s*"([a-f0-9]{64})"/g)];
+ need(old.source===from&&old.sourceActivation===current.receiptSha256&&matches.length===1&&matches[0][1]===current.receiptSha256,'WRITER_RELEASE_ACTIVATION_CONFIG_MISMATCH');
+ const sourceBytes=replaceConfigOnly(expected,from,to);
+ if(sourceBytes.equals(expected))return {changed:false};
+ need(typeof id==='string'&&/^[a-z0-9][a-z0-9-]{7,79}$/i.test(id)&&digest(manifestSha256)&&typeof recordActivationIntent==='function','WRITER_RELEASE_ACTIVATION_INTENT_REQUIRED');
+ const intent={schema:'ZGMINI_WRITER_RELEASE_ACTIVATION_V1',requestId:id,manifestSha256,previousReceiptSha256:current.receiptSha256,from,to,configBeforeSha256:hash(expected)};
+ const receiptSha256=hash(Buffer.from(JSON.stringify(intent)+'\n','utf8'));
+ const text=sourceBytes.toString('utf8');
+ const m=[...text.matchAll(/"sourceActivation"\s*:\s*"([a-f0-9]{64})"/g)][0];
+ const bytes=Buffer.from(text.slice(0,m.index)+m[0].replace(current.receiptSha256,receiptSha256)+text.slice(m.index+m[0].length),'utf8');
+ need(JSON.stringify({...old,source:to,sourceActivation:receiptSha256})===JSON.stringify(JSON.parse(bytes.toString('utf8'))),'WRITER_RELEASE_ACTIVATION_CONFIG_MISMATCH');
+ // Trusted existing request journal must persist and read back this intent
+ // before returning its hash. Failure never authorizes a retry or a write.
+ const recorded=recordActivationIntent({...intent,receiptSha256,configAfterSha256:hash(bytes)});
+ need(recorded===receiptSha256,'WRITER_RELEASE_ACTIVATION_INTENT_UNVERIFIED');
+ const rechecked=readVerifiedActivation();
+ need(valid(rechecked)&&rechecked.source===from&&rechecked.receiptSha256===current.receiptSha256,'WRITER_RELEASE_ACTIVATION_DRIFT_STOP');
+ need(fs.readFileSync(file).equals(expected),'WRITER_B_CONFIG_EXTERNAL_DRIFT_STOP');
+ atomicBytes(file,bytes,id);
+ return {changed:true,source:to,receiptSha256};
 }
