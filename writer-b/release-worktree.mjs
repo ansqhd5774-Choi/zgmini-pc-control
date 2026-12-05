@@ -81,6 +81,27 @@ export function materializeInitialPinnedWorktree({source,releaseParent,initial,m
  return {status:'SOURCE_STAGED_ONLY',sourceSha:initial.sourceSha,treeOid:initial.treeOid,canonicalRoot:dest,activationAllowed:false,...(dependencies?{runtimeDependencies:dependencies}:{})};
 }
 
+// Re-read the exact staged bootstrap files at the existing config CAS boundary.
+// No broad repository scan or new lock; this is byte evidence, not complete
+// closure, ACL, launcher authority or execution proof.
+export function verifyInitialReleaseBytes({releaseParent,initial,manifestFiles}={}){
+ need(sha(initial?.sourceSha)&&Array.isArray(manifestFiles)&&manifestFiles.length>0&&manifestFiles.every(f=>filePath(f.path)&&digest(f.afterSha256))&&new Set(manifestFiles.map(f=>f.path.toLowerCase())).size===manifestFiles.length,'WRITER_RELEASE_BOOTSTRAP_SCOPE_STOP');
+ const equal=(a,b)=>process.platform==='win32'?a.toLowerCase()===b.toLowerCase():a===b;
+ const parent=path.resolve(releaseParent),root=path.join(parent,initial.sourceSha);
+ for(const dir of [parent,root]){
+  const st=fs.lstatSync(dir);
+  need(st.isDirectory()&&!st.isSymbolicLink()&&equal(fs.realpathSync.native(dir),dir),'WRITER_RELEASE_ROOT_STOP');
+ }
+ for(const f of manifestFiles){
+  const target=path.join(root,...f.path.split('/')),before=fs.lstatSync(target);
+  need(before.isFile()&&!before.isSymbolicLink()&&before.nlink===1&&equal(fs.realpathSync.native(target),target),'WRITER_RELEASE_FILE_READBACK_STOP');
+  const read=readFixedReadonlyBytes(target,{verifiedRoot:root,maxBytes:2_000_000});
+  const after=fs.lstatSync(target);
+  need(read.ok&&hash(read.bytes)===f.afterSha256&&after.isFile()&&!after.isSymbolicLink()&&after.nlink===1&&before.dev===after.dev&&before.ino===after.ino&&before.size===after.size&&before.mtimeMs===after.mtimeMs&&equal(fs.realpathSync.native(target),target),'WRITER_RELEASE_FILE_READBACK_STOP');
+ }
+ return {status:'APPROVED_STAGED_BYTES_VERIFIED',sourceSha:initial.sourceSha,files:manifestFiles.length};
+}
+
 // Shared verification of actual worktree identity and approved file bytes.
 function verifyStagedWorktree({dest,repository,prepared,manifestFiles,git}){
  const equal=(a,b)=>process.platform==='win32'?a.toLowerCase()===b.toLowerCase():a===b;

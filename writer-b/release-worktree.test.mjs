@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
-import {materializePinnedWorktree,inspectStagedRelease,materializeInitialPinnedWorktree} from './release-worktree.mjs';
+import {materializePinnedWorktree,inspectStagedRelease,materializeInitialPinnedWorktree,verifyInitialReleaseBytes} from './release-worktree.mjs';
 const hash=b=>createHash('sha256').update(b).digest('hex');
 const rid='01234567-89ab-4cde-8fab-0123456789ab';
 function fixture(t,{dependencies=false}={}){
@@ -149,4 +149,25 @@ test('initial release approved package bytes are independently staged, not a clo
  fs.writeFileSync(path.join(f.source,f.relative),'export default 99;\n');
  assert.match(fs.readFileSync(path.join(out.canonicalRoot,f.relative),'utf8'),/42/);
  assert.equal(fs.statSync(path.join(out.canonicalRoot,f.relative)).nlink,1);
+});
+
+test('initial release CAS recheck reads exact staged bytes after live source changes',t=>{
+ const f=initialFixture(t),out=materializeInitialPinnedWorktree(f.input);
+ f.write(f.source,'export const version=3;\n');
+ assert.deepEqual(verifyInitialReleaseBytes(f.input),{status:'APPROVED_STAGED_BYTES_VERIFIED',sourceSha:f.base,files:1});
+ f.write(out.canonicalRoot,'export const version=9;\n');
+ assert.throws(()=>verifyInitialReleaseBytes(f.input),{code:'WRITER_RELEASE_FILE_READBACK_STOP'});
+});
+test('initial release CAS recheck rejects a same-byte hardlink to mutable original',t=>{
+ const f=initialFixture(t),out=materializeInitialPinnedWorktree(f.input);
+ const dest=path.join(out.canonicalRoot,f.name),src=path.join(f.source,f.name);
+ fs.unlinkSync(dest);fs.linkSync(src,dest);
+ assert.throws(()=>verifyInitialReleaseBytes(f.input),{code:'WRITER_RELEASE_FILE_READBACK_STOP'});
+});
+test('initial release CAS recheck rejects a replaced SHA directory with a junction',t=>{
+ const f=initialFixture(t),out=materializeInitialPinnedWorktree(f.input);
+ const moved=out.canonicalRoot+'-retained';
+ fs.renameSync(out.canonicalRoot,moved);
+ fs.symlinkSync(moved,out.canonicalRoot,process.platform==='win32'?'junction':'dir');
+ assert.throws(()=>verifyInitialReleaseBytes(f.input),{code:'WRITER_RELEASE_ROOT_STOP'});
 });

@@ -13,7 +13,7 @@ import {fileURLToPath} from 'node:url';
 import {setTimeout as delay} from 'node:timers/promises';
 import {sha256,approvedCoreDrainWindowMs,bindWriterBPreimage,assertWriterBPreimageBase,attestEquivalentWriterBBase,validateWriterBPreimageReceipt,validateWriterBPreparedEffect,validateWriterBPreparationEffect,APPROVAL_SCHEMA,SCOPE,SOURCE_REPO} from './contract.mjs';
 import {assertAuthenticatedCoreBootstrap} from './contract.mjs';
-import {materializeInitialPinnedWorktree} from './release-worktree.mjs';
+import {materializeInitialPinnedWorktree,verifyInitialReleaseBytes} from './release-worktree.mjs';
 import {applyAuthenticatedReleaseBootstrap} from './release-activation-journal.mjs';
 import {materializeApprovedWriterFile,materializePreparedWriterFile} from './insert-only-patch.mjs';
 import {verifyWriterBImportAvailability,prepareWriterBImportReferences} from './import-availability.mjs';
@@ -726,7 +726,10 @@ export function performWindowsCoreBootstrap(auth,{manifestBytes,runtimeDependenc
  const proof=phase=>{
   const v=readNativeProof({phase,requestId:auth.requestId,releaseRoot});
   need(v?.authorizedNow===true&&v.scopeVerified===true&&v.launcherInstalledVerified===true&&v.taskBindingVerified===true&&v.releaseParentProtected===true&&Object.entries(fields).every(([k,x])=>v[k]===x),'WRITER_BOOTSTRAP_NATIVE_PROOF_UNVERIFIED');
-  if(phase==='STAGED')need(v.releaseClosureVerified===true,'WRITER_BOOTSTRAP_NATIVE_PROOF_UNVERIFIED');
+  if(phase==='STAGED'){
+   need(v.releaseClosureVerified===true,'WRITER_BOOTSTRAP_NATIVE_PROOF_UNVERIFIED');
+   verifyInitialReleaseBytes({releaseParent,initial:{sourceSha:m.initialSourceSha},manifestFiles:m.sourceFiles.map(f=>({path:f.path,afterSha256:f.sha256}))});
+  }
   return v;
  };
  // Before taking the shared Writer lock, refuse an unavailable launcher or
