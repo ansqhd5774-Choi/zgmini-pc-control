@@ -7,7 +7,8 @@ import {createHash} from 'node:crypto';
 import {recordReleaseActivationIntent,inspectReleaseActivation,applyJournaledReleaseActivation} from './release-activation-journal.mjs';
 const hash=b=>createHash('sha256').update(b).digest('hex');
 function fixture(t){
- const root=fs.mkdtempSync(path.join(os.tmpdir(),'zgmini-activation-'));
+ // Supply a canonical fixture root; do not weaken the production alias rejection.
+ const root=fs.realpathSync.native(fs.mkdtempSync(path.join(fs.realpathSync.native(os.tmpdir()),'zgmini-activation-')));
  const requestId='request-5900',sharedLock=path.join(root,'writer-source-install.lock'),journalRoot=path.join(root,'writer-b-install-once'),dir=path.join(journalRoot,requestId),file=path.join(dir,'journal.jsonl'),configPath=path.join(root,'config.json');
  fs.mkdirSync(dir,{recursive:true});const fd=fs.openSync(sharedLock,'wx');fs.writeSync(fd,requestId);fs.fsyncSync(fd);
  t.after(()=>{fs.closeSync(fd);fs.rmSync(root,{recursive:true,force:true});});
