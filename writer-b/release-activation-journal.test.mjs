@@ -4,7 +4,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
-import {recordReleaseActivationIntent,inspectReleaseActivation,applyJournaledReleaseActivation} from './release-activation-journal.mjs';
+import {buildVersionedConfigBootstrap} from './config-source-cas.mjs';
+import {recordReleaseActivationIntent,inspectReleaseActivation,applyJournaledReleaseActivation,recordReleaseBootstrapIntent,inspectReleaseBootstrap,applyJournaledReleaseBootstrap} from './release-activation-journal.mjs';
 const hash=b=>createHash('sha256').update(b).digest('hex');
 function fixture(t){
  // Supply a canonical fixture root; do not weaken the production alias rejection.
@@ -32,3 +33,73 @@ test('truncated journal stays unknown and no writes are attempted',t=>{const f=f
 const apply=f=>applyJournaledReleaseActivation({...f.args,configPath:f.configPath,expected:f.before,readVerifiedActivation:()=>({source:f.args.scope.from,receiptSha256:f.args.scope.previousReceiptSha256})});
 test('existing CAS and actual journal compose into one observed config transition',t=>{const f=fixture(t);const r=apply(f);assert.equal(r.observation,'AFTER_CONFIG_OBSERVED');assert.equal(r.receiptSha256,f.intent.receiptSha256);assert.deepEqual(fs.readFileSync(f.configPath),f.after);assert.equal(f.inspect().status,'AFTER_CONFIG_OBSERVED');assert.throws(()=>apply(f),{code:'WRITER_B_CONFIG_EXTERNAL_DRIFT_STOP'})});
 test('actual CAS temp collision retains intent and original pair without retry',t=>{const f=fixture(t);const tmp=f.configPath+'.writer-b-'+f.args.scope.requestId+'.tmp';fs.writeFileSync(tmp,'partial');assert.throws(()=>apply(f),{code:'WRITER_B_TEMP_COLLISION_STOP'});assert.deepEqual(fs.readFileSync(f.configPath),f.before);assert.equal(f.inspect().status,'BEFORE_CONFIG_OBSERVED');assert.throws(()=>apply(f),{code:'WRITER_ACTIVATION_ALREADY_RECORDED_STOP'});assert.equal(fs.readFileSync(tmp,'utf8'),'partial')});
+
+function bootstrap(t){
+ const f=fixture(t);
+ const {requestId,manifestSha256,from:source}=f.args.scope;
+ const before=Buffer.from(JSON.stringify({source,enabled:true,collectionTarget:'pc'})+'\r\n');
+ fs.writeFileSync(f.configPath,before);
+ const scope={requestId,manifestSha256,source,closureSha256:'4'.repeat(64),configBeforeSha256:hash(before)};
+ const args={...f.args,scope};
+ const plan=buildVersionedConfigBootstrap({expected:before,source,id:requestId,manifestSha256,closureSha256:scope.closureSha256});
+ const intent={...plan.intent,receiptSha256:plan.receiptSha256,configAfterSha256:hash(plan.bytes)};
+ const inspect=()=>inspectReleaseBootstrap({journalRoot:args.journalRoot,configPath:f.configPath,scope});
+ const apply=(over={})=>applyJournaledReleaseBootstrap({...args,configPath:f.configPath,expected:before,readVerifiedBootstrap:()=>({...scope,authorizedNow:true,scopeVerified:true}),...over});
+ return {...f,args,before,after:plan.bytes,intent,inspect,apply};
+}
+test('bootstrap composes exact same-source CAS with existing durable Writer request journal',t=>{
+ const f=bootstrap(t),r=f.apply();
+ assert.equal(r.source,f.args.scope.source);
+ assert.equal(r.observation,'AFTER_CONFIG_OBSERVED');
+ assert.deepEqual(fs.readFileSync(f.configPath),f.after);
+ const rows=fs.readFileSync(f.file,'utf8').trimEnd().split('\n').map(JSON.parse);
+ assert.equal(rows.length,8);
+ assert.deepEqual(rows.at(-1).intent,f.intent);
+ assert.equal(rows.at(-1).phase,'RELEASE_BOOTSTRAP_INTENT');
+ assert.equal(f.inspect().activationAllowed,false);
+ assert.throws(()=>f.apply(),{code:'WRITER_B_CONFIG_EXTERNAL_DRIFT_STOP'});
+});
+test('bootstrap lost response before write is read-only before evidence; no repeat append',t=>{
+ const f=bootstrap(t);
+ recordReleaseBootstrapIntent(f.args,f.intent);
+ assert.equal(f.inspect().status,'BEFORE_CONFIG_OBSERVED');
+ const j=fs.readFileSync(f.file);
+ assert.throws(()=>f.apply(),{code:'WRITER_ACTIVATION_ALREADY_RECORDED_STOP'});
+ assert.deepEqual(fs.readFileSync(f.file),j);
+ assert.deepEqual(fs.readFileSync(f.configPath),f.before);
+ assert.equal(f.inspect().retryAllowed,false);
+});
+test('bootstrap temp collision preserves original config and existing temp',t=>{
+ const f=bootstrap(t),tmp=f.configPath+'.writer-b-'+f.args.scope.requestId+'.tmp';
+ fs.writeFileSync(tmp,'retained');
+ assert.throws(()=>f.apply(),{code:'WRITER_B_TEMP_COLLISION_STOP'});
+ assert.equal(f.inspect().status,'BEFORE_CONFIG_OBSERVED');
+ assert.equal(fs.readFileSync(tmp,'utf8'),'retained');
+ assert.throws(()=>f.apply(),{code:'WRITER_ACTIVATION_ALREADY_RECORDED_STOP'});
+});
+test('bootstrap journal denies wrong closure, wrong hash, and wrong descriptor',t=>{
+ const f=bootstrap(t),j=fs.readFileSync(f.file),other=fs.openSync(f.configPath,'r');
+ try{
+  assert.throws(()=>recordReleaseBootstrapIntent(f.args,{...f.intent,closureSha256:'5'.repeat(64)}),{code:'WRITER_BOOTSTRAP_INTENT_SCOPE_STOP'});
+  assert.throws(()=>recordReleaseBootstrapIntent(f.args,{...f.intent,receiptSha256:'5'.repeat(64)}),{code:'WRITER_BOOTSTRAP_INTENT_HASH_STOP'});
+  assert.throws(()=>recordReleaseBootstrapIntent({...f.args,fd:other},f.intent),{code:'WRITER_ACTIVATION_LOCK_OWNER_STOP'});
+ }finally{fs.closeSync(other);}
+ assert.deepEqual(fs.readFileSync(f.file),j);
+ assert.deepEqual(fs.readFileSync(f.configPath),f.before);
+});
+test('bootstrap config drift and partial journal remain unknown, not release permission',t=>{
+ const f=bootstrap(t);f.apply();
+ fs.writeFileSync(f.configPath,f.after.toString().replace('true','false'));
+ assert.equal(f.inspect().status,'STATE_UNKNOWN');
+ fs.appendFileSync(f.file,'{');
+ assert.equal(f.inspect().code,'WRITER_ACTIVATION_JOURNAL_PARTIAL_STOP');
+ assert.equal(f.inspect().activationAllowed,false);
+});
+test('bootstrap cannot overwrite a recorded subsequent activation or incomplete stage',t=>{
+ const f=bootstrap(t);
+ fs.writeFileSync(f.file,fs.readFileSync(f.file,'utf8').replace('RELEASE_SOURCE_STAGED','RELEASE_FETCHED'));
+ const j=fs.readFileSync(f.file);
+ assert.throws(()=>f.apply(),{code:'WRITER_ACTIVATION_JOURNAL_SCOPE_STOP'});
+ assert.deepEqual(fs.readFileSync(f.configPath),f.before);
+ assert.deepEqual(fs.readFileSync(f.file),j);
+});
