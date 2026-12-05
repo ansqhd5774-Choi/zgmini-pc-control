@@ -267,3 +267,5 @@ test('native registration with zero source changes survives delivery without cla
  assert.deepEqual(normalizedResult(r,out,out.code),out);
  for(const delta of [{runtimeVerified:true},{nativeRegistrationVerified:false},{coreReleaseMode:'ACTIVATE'},{effectSha256:'0'.repeat(64)}])assert.equal(normalizedResult(r,{...raw,...delta},raw.status).status,'UNKNOWN');
 });
+
+test('native bootstrap registration can report scoped source files without becoming runtime proof',()=>{const r={...request,targetControllerSha:null,writerEffectSha256:H};const raw={status:'WRITER_NATIVE_CORE_REGISTERED',requestId:r.requestId,effectSha256:H,manifestSha256:H,sourceSha:A,candidateSourceSha:B,fileCount:9,coreReleaseMode:'BOOTSTRAP',nativeRegistrationVerified:true,runtimeVerified:false};const out=normalizedResult(r,raw,raw.status);assert.equal(out.status,'SUCCEEDED');assert.equal(out.writerFileCount,9);assert.equal(out.runtimeVerified,false);assert.deepEqual(normalizedResult(r,out,out.code),out);});

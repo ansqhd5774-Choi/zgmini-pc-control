@@ -1,11 +1,10 @@
 {
-  "schema": "ZGMINI_WRITER_B_PREPARATION_EFFECT_V1",
-  "status": "PREPARATION_ONLY",
+  "schema": "ZGMINI_WRITER_NATIVE_CORE_EFFECT_V1",
+  "mode": "BOOTSTRAP",
   "sourceRepository": "ansqhd5774-Choi/zgmini",
-  "sourceBranch": "codex/multi-core-architecture-5900",
-  "candidateSourceSha": "bfce945f30f755efa4c32ab0a423e846f14097ee",
-  "preimageIssueNumber": 6027,
-  "preimageRequestId": "pc-5900-native-runtime-preimage-20261205-01",
+  "candidateSourceSha": "f1e5008f76b1057ab02dcfd86e7333bcaf62b01c",
+  "preimageIssueNumber": 6031,
+  "preimageRequestId": "pc-5900-native-runtime-preimage-20261205-02",
   "preimageManifestPath": "approvals/writer-preimage/core-native-5900-runtime-20261205.json",
   "preimageManifestSha256": "46dfc7e6ba8e9a0ccf06e95f4b856f89c3b82e66fe823fba8eb8b5fc516e277c",
   "preimageExecutionSha": "f26d3c07ee4db79270659e4b048592904bbf6537",
@@ -51,7 +50,7 @@
     {
       "path": "scripts/pc-writer/core-release-native.mjs",
       "change": "A",
-      "afterSha256": "72f8b412f4995a661f6e9cb44770005539b73cc53e621631294383c69e10ca4b"
+      "afterSha256": "9d140f8102c988de9ad9ff2aa3812cd352c0acafc5a0dadcd1a0b5fa86c8951c"
     },
     {
       "path": "scripts/pc-writer/core-origin-wmi.mjs",
@@ -83,10 +82,5 @@
       "change": "M",
       "afterSha256": "6172d52eae2b616f265934a87ecffa46f351f9a4e232f92c003bee8afb44dc5e"
     }
-  ],
-  "protectedPaths": [
-    "scripts/pc-writer/collect-local.mjs",
-    "scripts/pc-writer/core-origin-runtime.mjs",
-    "scripts/pc-writer/publication-guard.mjs"
   ]
 }

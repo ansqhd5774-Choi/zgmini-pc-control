@@ -167,9 +167,10 @@ function stageReleaseDependencies({source,dest,sourceSha,releaseSha,manifestByte
  const names=new Set(m.files.map(f=>f.path.toLowerCase()));
  need(names.size===m.files.length&&m.entrypoints.every(p=>safe(p)&&m.files.some(f=>f.path===p)),'WRITER_RELEASE_DEPENDENCY_SCOPE_STOP');
  const eq=(a,b)=>process.platform==='win32'?a.toLowerCase()===b.toLowerCase():a===b;
+ const sourceModules=fs.realpathSync.native(path.join(source,'node_modules'));
  const fixedFile=(root,rel)=>{
-  const p=path.join(root,...rel.split('/')),st=fs.lstatSync(p);
-  need(st.isFile()&&!st.isSymbolicLink()&&eq(fs.realpathSync.native(p),p),'WRITER_RELEASE_DEPENDENCY_PATH_STOP');return {p,st};
+  const p=path.join(root,...rel.split('/')),st=fs.lstatSync(p),expected=eq(root,source)&&rel.startsWith('node_modules/')?path.join(sourceModules,...rel.slice(13).split('/')):p;
+  need(st.isFile()&&!st.isSymbolicLink()&&eq(fs.realpathSync.native(p),expected),'WRITER_RELEASE_DEPENDENCY_PATH_STOP');return {p,st};
  };
  const chunk=Buffer.allocUnsafe(1024*1024);
  const fileDigest=(p,size)=>{
@@ -177,8 +178,9 @@ function stageReleaseDependencies({source,dest,sourceSha,releaseSha,manifestByte
   try{for(;;){const n=fs.readSync(fd,chunk,0,chunk.length,null);if(!n)break;total+=n;need(total<=size,'WRITER_RELEASE_DEPENDENCY_SIZE_STOP');h.update(chunk.subarray(0,n));}}finally{fs.closeSync(fd);}
   need(total===size,'WRITER_RELEASE_DEPENDENCY_SIZE_STOP');return h.digest('hex');
  };
- const lockMatches=root=>{const {p,st}=fixedFile(root,'package-lock.json');return fileDigest(p,st.size)===m.lockfileSha256;};
- need(lockMatches(source)&&lockMatches(dest),'WRITER_RELEASE_DEPENDENCY_LOCKFILE_STOP');
+ const lockMatches=(root,expected)=>{const {p,st}=fixedFile(root,'package-lock.json');return fileDigest(p,st.size)===expected;};
+ need(m.sourceLockfileSha256===undefined||digest(m.sourceLockfileSha256),'WRITER_RELEASE_DEPENDENCY_LOCKFILE_STOP');
+ need(lockMatches(source,m.sourceLockfileSha256??m.lockfileSha256)&&lockMatches(dest,m.lockfileSha256),'WRITER_RELEASE_DEPENDENCY_LOCKFILE_STOP');
  const targetRoot=path.join(dest,'node_modules');
  need(!fs.existsSync(targetRoot),'WRITER_RELEASE_DEPENDENCY_DEST_EXISTS_STOP');
  // Check source paths/sizes before writing; copy and hash the independent
@@ -194,6 +196,6 @@ function stageReleaseDependencies({source,dest,sourceSha,releaseSha,manifestByte
   need(verified.st.nlink===1&&verified.st.size===f.size&&fileDigest(target,f.size)===f.sha256,'WRITER_RELEASE_DEPENDENCY_HASH_STOP');
   bytes+=f.size;need(Number.isSafeInteger(bytes),'WRITER_RELEASE_DEPENDENCY_SIZE_STOP');
  }
- need(lockMatches(source)&&lockMatches(dest),'WRITER_RELEASE_DEPENDENCY_LOCKFILE_STOP');
+ need(lockMatches(source,m.sourceLockfileSha256??m.lockfileSha256)&&lockMatches(dest,m.lockfileSha256),'WRITER_RELEASE_DEPENDENCY_LOCKFILE_STOP');
  return {status:'APPROVED_DEPENDENCY_BYTES_STAGED',manifestSha256,files:inputs.length,bytes,closureVerified:false};
 }

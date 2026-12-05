@@ -771,7 +771,7 @@ export function normalizedResult(request,result,code){
     isSha(from.sourceSha??from.writerSourceSha)&&isSha(from.candidateSourceSha??from.writerCandidateSourceSha)&&
     Number.isSafeInteger(from.fileCount??from.writerFileCount)&&
     (from.fileCount??from.writerFileCount)>=0&&(from.fileCount??from.writerFileCount)<=32&&
-    (from.coreReleaseMode==='ACTIVATE'?(from.fileCount??from.writerFileCount)>0:(from.fileCount??from.writerFileCount)===0);
+    (from.coreReleaseMode==='ACTIVATE'?(from.fileCount??from.writerFileCount)>0:from.coreReleaseMode==='BOOTSTRAP'||(from.fileCount??from.writerFileCount)===0);
   const writerSuccess=nativeRegistration||(writer&&!releaseResult&&writerStatus==='WRITER_B_INSTALLED_VERIFIED'&&
     ['SUCCEEDED','WRITER_B_INSTALLED_VERIFIED'].includes(from.status)&&
     from.requestId===request.requestId&&
