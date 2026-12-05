@@ -66,7 +66,7 @@ export function isWriterPreparationFile(file){
  if(!exact(file,insert?INSERT_EFFECT_FILE_KEYS:EFFECT_FILE_KEYS)||
   !isScopedWriterPath(file.path)||!['M','A'].includes(file.change)||
   !(SHA64.test(file.afterSha256)||insert&&file.afterSha256===null))return false;
- if(insert){if(file.change!=='M'||!SHA64.test(file.candidateSha256))return false;validateInsertions(file.insertions);}
+ if(insert){if(file.change!=='M'||!SHA64.test(file.candidateSha256))return false;validateInsertions(file.insertions,{filePath:file.path});}
  return true;
 }
 const insertionFields=file=>Object.hasOwn(file,'insertions')?{
@@ -134,7 +134,7 @@ export function validateWriterBManifest(manifest){
   if(insertMode){
    need(entry.change==='M'&&SHA64.test(entry.candidateSha256),
     'WRITER_B_INSERT_TARGET_SCOPE_STOP');
-   validateInsertions(entry.insertions);
+   validateInsertions(entry.insertions,{filePath:entry.path});
   }
   const norm=entry.path.toLowerCase();
   need(!seen.has(norm),'WRITER_B_FILE_DUPLICATE_STOP');seen.add(norm);
