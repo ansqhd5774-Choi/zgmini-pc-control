@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {atomicBytes,compareAndSwapWriterConfigSource,compareAndSwapVersionedWriterConfigSource} from './config-source-cas.mjs';
+import {createHash} from 'node:crypto';
+import {atomicBytes,compareAndSwapWriterConfigSource,compareAndSwapVersionedWriterConfigSource,buildVersionedConfigBootstrap,compareAndSwapWriterConfigBootstrap} from './config-source-cas.mjs';
 const A='a'.repeat(40),B='b'.repeat(40),C='c'.repeat(40);
 function setup(t){
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'zgmini-cas-5900-'));
@@ -83,4 +84,64 @@ test('intent readback mismatch and live config drift fail closed',t=>{
 });
 test('intent recorded but temporary collision leaves original pair intact',t=>{
  const s=versioned(t);const tmp=s.file+'.writer-b-request-one.tmp';fs.writeFileSync(tmp,'retained');assert.throws(()=>s.swap({}),{code:'WRITER_B_TEMP_COLLISION_STOP'});assert.equal(s.intents.length,1);assert.deepEqual(fs.readFileSync(s.file),s.raw);assert.equal(fs.readFileSync(tmp,'utf8'),'retained');
+});
+
+function bootstrapFixture(t){
+ const s=setup(t),id='request-bootstrap',manifestSha256='d'.repeat(64),closureSha256='e'.repeat(64);
+ const configBeforeSha256=createHash('sha256').update(s.raw).digest('hex');
+ const scope={requestId:id,source:A,manifestSha256,closureSha256,configBeforeSha256};
+ const receipts=[];
+ const recordBootstrapIntent=intent=>{const fd=fs.openSync(path.join(s.root,'bootstrap.jsonl'),'ax');try{fs.writeSync(fd,JSON.stringify(intent)+'\n');fs.fsyncSync(fd);}finally{fs.closeSync(fd);}receipts.push(intent);return intent.receiptSha256;};
+ const args={file:s.file,expected:s.raw,source:A,id,manifestSha256,closureSha256,readVerifiedBootstrap:()=>({...scope,authorizedNow:true,scopeVerified:true}),recordBootstrapIntent};
+ return {...s,scope,args,receipts};
+}
+test('bootstrap keeps original approved source and every existing byte; exact persisted receipt selects generation',t=>{
+ const s=bootstrapFixture(t),plan=buildVersionedConfigBootstrap(s.args);
+ const r=compareAndSwapWriterConfigBootstrap(s.args);
+ assert.equal(r.source,A);assert.equal(r.receiptSha256,plan.receiptSha256);
+ assert.equal(s.receipts.length,1);
+ assert.equal(s.receipts[0].configAfterSha256,createHash('sha256').update(plan.bytes).digest('hex'));
+ const after=fs.readFileSync(s.file);
+ assert.deepEqual(after,plan.bytes);
+ assert.deepEqual(Buffer.from(after.toString().replace(',"sourceActivation":"'+r.receiptSha256+'"','')),s.raw);
+ assert.deepEqual(JSON.parse(after),{...JSON.parse(s.raw),sourceActivation:r.receiptSha256});
+ assert.throws(()=>compareAndSwapWriterConfigSource(s.file,after,A,B,'legacy'),{code:'WRITER_RELEASE_VERSIONED_TRANSITION_REQUIRED'});
+});
+test('bootstrap generation can subsequently use existing versioned source transition',t=>{
+ const s=bootstrapFixture(t),r=compareAndSwapWriterConfigBootstrap(s.args);
+ const selected={source:A,receiptSha256:r.receiptSha256};
+ const next=compareAndSwapVersionedWriterConfigSource({file:s.file,expected:fs.readFileSync(s.file),from:A,to:B,id:'request-next',manifestSha256:'f'.repeat(64),expectedActivation:selected,readVerifiedActivation:()=>selected,recordActivationIntent:x=>x.receiptSha256});
+ assert.equal(next.source,B);assert.notEqual(next.receiptSha256,r.receiptSha256);
+ assert.equal(JSON.parse(fs.readFileSync(s.file)).sourceActivation,next.receiptSha256);
+});
+test('bootstrap refuses unapproved or mismatched source, closure and scope',t=>{
+ const s=bootstrapFixture(t);
+ for(const override of [{authorizedNow:false},{scopeVerified:false},{source:B},{closureSha256:'f'.repeat(64)},{configBeforeSha256:'a'.repeat(64)}]){
+  assert.throws(()=>compareAndSwapWriterConfigBootstrap({...s.args,readVerifiedBootstrap:()=>({...s.scope,authorizedNow:true,scopeVerified:true,...override})}),{code:'WRITER_RELEASE_BOOTSTRAP_AUTHORITY_UNVERIFIED'});
+ }
+ assert.deepEqual(fs.readFileSync(s.file),s.raw);assert.equal(s.receipts.length,0);
+});
+test('bootstrap never reenrolls existing version or disabled writer',t=>{
+ const s=bootstrapFixture(t);
+ for(const cfg of [{...JSON.parse(s.raw),sourceActivation:'1'.repeat(64)},{...JSON.parse(s.raw),enabled:false},{...JSON.parse(s.raw),collectionTarget:'other'}]){
+  assert.throws(()=>buildVersionedConfigBootstrap({...s.args,expected:Buffer.from(JSON.stringify(cfg))}),{code:'WRITER_RELEASE_BOOTSTRAP_CONFIG_STOP'});
+ }
+ assert.deepEqual(fs.readFileSync(s.file),s.raw);
+});
+test('bootstrap intent loss and authorization withdrawal leave source and config unchanged',t=>{
+ const s=bootstrapFixture(t);
+ assert.throws(()=>compareAndSwapWriterConfigBootstrap({...s.args,recordBootstrapIntent:()=>null}),{code:'WRITER_RELEASE_BOOTSTRAP_INTENT_UNVERIFIED'});
+ let calls=0;
+ assert.throws(()=>compareAndSwapWriterConfigBootstrap({...s.args,readVerifiedBootstrap:()=>({...s.scope,authorizedNow:++calls===1,scopeVerified:true})}),{code:'WRITER_RELEASE_BOOTSTRAP_AUTHORITY_UNVERIFIED'});
+ assert.equal(s.receipts.length,1);assert.deepEqual(fs.readFileSync(s.file),s.raw);
+});
+test('bootstrap never overwrites live config change between intent and commit',t=>{
+ const s=bootstrapFixture(t),changed=Buffer.from(s.raw.toString().replace('true','false'));
+ assert.throws(()=>compareAndSwapWriterConfigBootstrap({...s.args,recordBootstrapIntent:x=>{const receipt=s.args.recordBootstrapIntent(x);fs.writeFileSync(s.file,changed);return receipt}}),{code:'WRITER_B_CONFIG_EXTERNAL_DRIFT_STOP'});
+ assert.deepEqual(fs.readFileSync(s.file),changed);assert.equal(s.receipts.length,1);
+});
+test('bootstrap cannot replay after completed config CAS',t=>{
+ const s=bootstrapFixture(t);compareAndSwapWriterConfigBootstrap(s.args);const after=fs.readFileSync(s.file);
+ assert.throws(()=>compareAndSwapWriterConfigBootstrap(s.args),{code:'WRITER_B_CONFIG_EXTERNAL_DRIFT_STOP'});
+ assert.deepEqual(fs.readFileSync(s.file),after);assert.equal(s.receipts.length,1);
 });
