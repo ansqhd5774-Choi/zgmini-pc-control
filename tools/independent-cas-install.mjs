@@ -514,6 +514,7 @@ function writerConfigSuccessorEvidence(snapshot,writerId,installAt){
  const receipt=JSON.parse(source('HEAD','results/maintenance-'+writerId+'.json'));
  const journalBytes=read('journal.jsonl');
  if(receipt.code==='WRITER_RELEASE_ACTIVATED_VERIFIED'){
+  need(/^[a-f0-9-]{36}$/.test(writerId)&&receipt.requestId===writerId,'INSTALL_RECOVERY_WRITER_SUCCESSOR_UNVERIFIED');
   const release=readVersionedSuccessorRelease(journalBytes,receipt);
   return validateVersionedWriterConfigSuccessor({requestId:writerId,before:read('config.original.bin'),current:fs.readFileSync(config),expectedBefore:snapshot.protectedState[config],preimage:JSON.parse(read('preimage.json')),provenanceBytes:read('provenance.json'),journalBytes,receipt,release,installAt});
  }
