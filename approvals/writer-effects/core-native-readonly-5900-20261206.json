@@ -1,0 +1,36 @@
+{
+  "schema": "ZGMINI_WRITER_NATIVE_CORE_EFFECT_V1",
+  "mode": "ACTIVATE",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "candidateSourceSha": "5b63c7aea5f18bb7c972957356cf3161cda61901",
+  "preimageIssueNumber": 6045,
+  "preimageRequestId": "pc-5900-native-readonly-preimage-20261206-01",
+  "preimageManifestPath": "approvals/writer-preimage/core-native-readonly-5900-20261206.json",
+  "preimageManifestSha256": "cc108504a61518938fab0b9dea3b661de07cdaf99d88b523b333e309119b8de8",
+  "preimageExecutionSha": "f26d3c07ee4db79270659e4b048592904bbf6537",
+  "files": [
+    {
+      "path": "scripts/pc-writer/local-cycle.mjs",
+      "change": "M",
+      "candidateSha256": "ed0c8ad6c3c7dc1f41eb2350f344c9240a7c3fe67e6f52217e44c4e64ce7566b",
+      "afterSha256": "2780757e7ad8e6b37ac2e56cc5c24cb092374af539abb3dc4b28a8ca6f1fbfd1",
+      "insertions": [
+        {
+          "anchor": "import {acceptPinnedCycleLock,pinnedCycleMetadata,markPinnedCycleOrigin,cycleOwnerAlive} from './core-release-native.mjs';",
+          "position": "replace-exact",
+          "text": "import {acceptPinnedCycleLock,pinnedCycleMetadata,markPinnedCycleOrigin,cycleOwnerAlive,coreCompletionLineage} from './core-release-native.mjs';\n"
+        },
+        {
+          "anchor": " report.coreOriginCode=coreOrigin.code;report.coreNodeCreatedAtMs=coreOrigin.ownerCreatedAtMs;",
+          "position": "after",
+          "text": " if(lane==='core'&&pinnedCycle)try{\n  const pin=pinnedCycleMetadata();\n  report.coreReleaseExecution={schema:'ZGMINI_CORE_RELEASE_EXECUTION_V1',...pin};\n  report.coreResultLineage=coreCompletionLineage(collection.stdout,publication.stdout,coreCycleId,checkoutSourceAtStart);\n  save(path.join(base,'local-core-completed-last-run.json'),report);\n }catch{console.warn('CORE_COMPLETION_RECEIPT_UNAVAILABLE');}\n"
+        }
+      ]
+    },
+    {
+      "path": "scripts/pc-writer/core-release-native.mjs",
+      "change": "M",
+      "afterSha256": "0785785d518a1e27e14c7eefa962ad0d5695c1f327f5204899cdec62e3b99aa8"
+    }
+  ]
+}
