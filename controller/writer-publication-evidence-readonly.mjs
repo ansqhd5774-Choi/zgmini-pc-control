@@ -325,7 +325,7 @@ function w01Generation(before,after){
 const W01_PARTIAL_POLICY='W01_BACKCAST_PARTIAL_R1';
 const W01_PARTIAL_WEIGHTS=Object.freeze({'22':4,'23':4,'28':1});
 function w01Backcast(body){
- const domain=body?.domains?.find?.(x=>x?.id==='inflation');
+ const domain=Array.isArray(body?.domains)?body.domains.find(x=>x?.id==='inflation'):null;
  if(!domain)return {kind:'UNAVAILABLE'};
  const b=domain.inflationBackcast;
  if(b===undefined)return {kind:'ABSENT'};
@@ -472,7 +472,9 @@ async function inspectW01Once(dataRoot,{
   currentRowPresent:remote.current!=null,dayRowPresent:remote.day!=null,
   current:w01ShapeChecks(w01Decoded(remote.current)),day:w01ShapeChecks(w01Decoded(remote.day)),
   localCurrentMatches:Boolean(lc&&dc&&w01Same(lc.point,dc.point)&&lc.storedAt===dc.storedAt),
-  localDayMatches:Boolean(ld&&dd&&w01Same(ld.point,dd.point)&&ld.storedAt===dd.storedAt)
+  localDayMatches:Boolean(ld&&dd&&w01Same(ld.point,dd.point)&&ld.storedAt===dd.storedAt),
+  currentRawBodyMatches:lc&&dc?lc.bodyHash===dc.bodyHash:null,
+  dayRawBodyMatches:ld&&dd?ld.bodyHash===dd.bodyHash:null
  };
  base.history=w01HistoryEvidence(publicBody,local,remote,point);
  if(!point)return {...base,reasonCode:'EVIDENCE_UNAVAILABLE'};
@@ -520,6 +522,7 @@ export async function inspectW01PublicReadback(dataRoot,{
   const accepted=generation.coherent&&result.status==='PASS';
   return {...result,status:accepted?'PASS':'STATE_UNKNOWN',
    code:accepted?'W01_PUBLIC_V2_MATCHED':result.code==='W01_PUBLIC_V2_NOT_OBSERVED'?result.code:'W01_PUBLIC_V2_NOT_FULLY_MATCHED',
+   currentStatus:generation.coherent?(result.currentStatus??'STATE_UNKNOWN'):'STATE_UNKNOWN',
    reasonCode,observation:{attempts:attempt,generationChanged:Boolean(first)||generation.changed,
     coherent:generation.coherent,...(first?{first}: {})}};
  }
