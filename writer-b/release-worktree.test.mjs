@@ -41,3 +41,13 @@ test('existing destination refuses without overwrite',t=>{const f=fixture(t);con
 test('manifest byte mismatch leaves staging unactivated and preserves live checkout',t=>{const f=fixture(t);f.input.manifestFiles[0].afterSha256='0'.repeat(64);assert.throws(()=>materializePinnedWorktree(f.input),{code:'WRITER_RELEASE_FILE_READBACK_STOP'});assert.equal(f.git(f.source,'rev-parse','HEAD'),f.base);assert.deepEqual(f.phases,['RELEASE_FETCH_INTENT','RELEASE_FETCHED']);assert.equal(fs.existsSync(path.join(f.releaseParent,f.input.prepared.sha)),true)});
 test('existing local ref not overwritten',t=>{const f=fixture(t);f.git(f.source,'update-ref',f.input.prepared.sourceRef,f.base);assert.throws(()=>materializePinnedWorktree(f.input),{code:'WRITER_RELEASE_REF_EXISTS_STOP'});assert.equal(f.git(f.source,'rev-parse',f.input.prepared.sourceRef),f.base)});
 test('live dirty file preserved while creating separate worktree',t=>{const f=fixture(t);fs.writeFileSync(path.join(f.source,'unrelated.txt'),'local');const out=materializePinnedWorktree(f.input);assert.equal(out.status,'SOURCE_STAGED_ONLY');assert.equal(fs.readFileSync(path.join(f.source,'unrelated.txt'),'utf8'),'local');assert.equal(fs.existsSync(path.join(out.canonicalRoot,'unrelated.txt')),false)});
+test('next release from detached active source preserves both prior checkouts',t=>{
+ const f=fixture(t),v2=materializePinnedWorktree(f.input);
+ f.write(f.stage,'export const version=3;\n');f.git(f.stage,'add','.');f.git(f.stage,'commit','-qm','v3');
+ const sha=f.git(f.stage,'rev-parse','HEAD'),sourceRef='refs/heads/writer-b/11234567-89ab-4cde-8fab-0123456789ab';
+ f.git(f.stage,'update-ref',sourceRef,sha);
+ const v3=materializePinnedWorktree({...f.input,source:v2.canonicalRoot,repositoryRoot:f.source,prepared:{sha,sourceRef,preparedTreeOid:f.git(f.stage,'rev-parse','HEAD^{tree}')},manifestFiles:[{path:f.name,afterSha256:hash(fs.readFileSync(path.join(f.stage,f.name)))}]});
+ assert.equal(f.git(v2.canonicalRoot,'rev-parse','HEAD'),v2.sourceSha);assert.equal(f.git(f.source,'rev-parse','HEAD'),f.base);assert.match(fs.readFileSync(path.join(v3.canonicalRoot,f.name),'utf8'),/version=3/);assert.equal(v3.activationAllowed,false);
+});
+test('different Git repository rejected before fetch',t=>{const f=fixture(t);assert.throws(()=>materializePinnedWorktree({...f.input,repositoryRoot:f.stage}),{code:'WRITER_RELEASE_REPOSITORY_MISMATCH_STOP'});assert.deepEqual(f.phases,[])});
+test('prepared commit parent must match actual active checkout',t=>{const f=fixture(t);f.write(f.source,'export const version=4;\n');f.git(f.source,'add','.');f.git(f.source,'commit','-qm','drift');assert.throws(()=>materializePinnedWorktree(f.input),{code:'WRITER_RELEASE_PARENT_DRIFT_STOP'});assert.deepEqual(f.phases,[])});
