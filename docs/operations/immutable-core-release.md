@@ -88,7 +88,7 @@ Config의 기존 `source`는 독립 Korea/CNN·legacy 경로용으로 보존한�
 | 최초 등록 | #6033, 0b765b4da63ab759c31d794bc0857646cc1b2c71 |
 | 실제 예약 실행 | 18:20 Task origin PASS, 이후 동일 버전 실행 지속 |
 | 다음 버전 전환 | #6036, d5ec4a279d20bd4b1fff867697ef1047dd74d073, 22:25:30 CAS |
-| 기존 실행 유지 | PID 2140은 0b765b4 유지, 22:25:49 게시/대조 및 22:28:37 종료 |
+| 기존 실행 유지 | PID 2140은 0b765b4 유지, 22:25:49 게시/대조 및 22:28:37 최종 Core 결과 작성 |
 | 다음 실제 실행 | 22:30 PID 19604, d5ec4a2, Task origin PASS |
 | Receiver 갱신 | 8edb8d25284c1fe4b5cb63ef577cb499eacf90db, Windows origin PASS |
 | 독립 B 복원 | #6038 SUCCEEDED, JSON/TXT 업로드 VERIFIED, 선택 0b765b4 / 진행 중 PID 19604는 d5ec4a2 유지 |
@@ -111,3 +111,9 @@ Config의 기존 `source`는 독립 Korea/CNN·legacy 경로용으로 보존한�
 등록된 Production URL https://zgmini.kr/api/market-score 를 1회 GET했다. HTTP 200뿐 아니라 SUCCESS/12도메인 스키마와 날짜·종합 상태·도메인별 상태/점수/산식 버전 projection이 저장된 SQLite current와 정확히 일치했다. API와 local updatedAt은 2026-12-05T13:44:46.811Z로 같고 overall PARTIAL도 숨기지 않았다. 복원 후 Writer의 source 0b765b4 및 시장 VERIFIED/D1 MATCHED도 다시 확인했다.
 
 공유 last-run 파일은 다른 lane이 덮어쓸 수 있다. at/source/coreCycleId 또는 Core PID가 해당 실행과 맞는지 대조하고, 보존된 publication-events.jsonl의 동일 source·시각으로 확인한다. 다른 lane의 최근 결과를 현재 버전의 성공·실패로 오인하지 않는다.
+
+### 종료 증거 집계 정정
+
+증거 JSON의 newVersionFinishedAfterRestore에는 처음에 공유 last-run을 덮어쓴 Korea PID 25548/source 72e78ff 기록이 잘못 들어갔다. 이 항목을 집계한 담당자의 source/PID 대조 누락이다. 당시 22:38:43에 직접 조회한 Core 결과의 PID 19604/source d5ec4a2/22:36:09.563 최종 Core 결과 기록으로 정정하고, 잘못 들어간 Korea 기록은 excludedObservations로 분리했다. pid/source/origin 및 시작·복원·다음 Task 사이의 시간 순서를 대조했으며 Korea 표본의 거부도 확인했다. 신규 운영 실행을 하거나 기존 검증 결과를 성공으로 변경하지 않았다.
+
+정확한 Windows 프로세스 종료 시각은 별도로 수집되지 않았다. 증거의 at은 Core 최종 결과 작성 시각이며 processExitAt은 null/processExitTimeVerified는 false다. 실행 source 유지·게시·복원 후 Task 증거와 이 시각 한계를 구분한다.
