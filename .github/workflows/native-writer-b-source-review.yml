@@ -55,6 +55,9 @@ jobs:
           tests/writer-b-git-environment.test.mjs
           writer-b/contract.test.mjs
           writer-b/installer.test.mjs
+          writer-b/config-source-cas.test.mjs
+          writer-b/release-worktree.test.mjs
+          writer-b/release-activation-journal.test.mjs
           writer-b/import-availability.test.mjs
           writer-b/single-pc-owner-once.test.mjs
           writer-b/preparation-task-evidence.test.mjs
