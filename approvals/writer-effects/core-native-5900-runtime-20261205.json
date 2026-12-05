@@ -1,8 +1,7 @@
 {
-  "schema": "ZGMINI_WRITER_B_PREPARATION_EFFECT_V1",
-  "status": "PREPARATION_ONLY",
+  "schema": "ZGMINI_WRITER_NATIVE_CORE_EFFECT_V1",
+  "mode": "BOOTSTRAP",
   "sourceRepository": "ansqhd5774-Choi/zgmini",
-  "sourceBranch": "codex/multi-core-architecture-5900",
   "candidateSourceSha": "bfce945f30f755efa4c32ab0a423e846f14097ee",
   "preimageIssueNumber": 6027,
   "preimageRequestId": "pc-5900-native-runtime-preimage-20261205-01",
@@ -83,10 +82,5 @@
       "change": "M",
       "afterSha256": "6172d52eae2b616f265934a87ecffa46f351f9a4e232f92c003bee8afb44dc5e"
     }
-  ],
-  "protectedPaths": [
-    "scripts/pc-writer/collect-local.mjs",
-    "scripts/pc-writer/core-origin-runtime.mjs",
-    "scripts/pc-writer/publication-guard.mjs"
   ]
 }

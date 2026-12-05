@@ -33,3 +33,5 @@ Native effect의 정확한 필드:
 ## 검증 상태
 
 구현·회귀검사 단계다. 운영 설치/실제 구·신버전 인계 완료 증거는 아직 없으며 소스 CI로 대체하지 않는다. 실제 실행 후 이 절과 #5900에 요청·SHA·영수증·측정값을 기록한다.
+
+최초 설치도 BOOTSTRAP.files에 정확한 M/A overlay를 포함하여 바로 불변 worktree에 구성할 수 있다. 운영 mutable checkout에 helper를 먼저 설치하거나 Core 종료를 기다리는 단계를 필수로 만들지 않는다. 최초 안정 entry는 새 worktree의 검증된 native 모듈에서 복사한다. 원본 legacy source/Config.source는 보존한다. 후보 worktree는 core.autocrlf=false로 확보해 Git Blob 바이트와 동일하게 검증한다.
