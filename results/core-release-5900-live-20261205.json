@@ -41,7 +41,11 @@
     "pid": 2140,
     "source": "0b765b4da63ab759c31d794bc0857646cc1b2c71",
     "origin": "TASK_ENGINE_WMI_CAPTURED_AT_START",
-    "status": "PUBLICATION_NOT_VERIFIED"
+    "status": "PUBLICATION_NOT_VERIFIED",
+    "evidenceKind": "CORE_FINAL_REPORT",
+    "atMeaning": "Core final report timestamp; not an independently observed Windows process exit timestamp",
+    "processExitAt": null,
+    "processExitTimeVerified": false
   },
   "oldVersionPublicationAfterActivation": {
     "at": "2026-12-05T13:25:49.644Z",
@@ -170,9 +174,9 @@
         "pid",
         "source",
         "origin",
-        "startBeforeFinish",
-        "restoreBeforeFinish",
-        "finishBeforeRestoredTask"
+        "startBeforeFinalReport",
+        "restoreBeforeFinalReport",
+        "finalReportBeforeRestoredTask"
       ],
       "wrongKoreaSampleRejected": true,
       "operatingRerun": false
@@ -182,7 +186,8 @@
       "cause": "Aggregation read a shared last-run file after Korea overwrote it without checking source/PID.",
       "authority": "Earlier direct Production Core report observation at 2026-12-05T13:38:43.126Z; not a new execution.",
       "excludedPid": 25548,
-      "excludedSource": "72e78ff9fa311840b573973198db2a48fdda76ad"
+      "excludedSource": "72e78ff9fa311840b573973198db2a48fdda76ad",
+      "processExitLimit": "Exact Windows process exit time was not independently captured; no such precision is claimed."
     }
   },
   "newVersionFinishedAfterRestore": {
@@ -193,7 +198,11 @@
     "status": "PUBLICATION_NOT_VERIFIED",
     "earnings": "NOOP_UNCHANGED",
     "observedAt": "2026-12-05T13:38:43.126Z",
-    "evidenceSource": "DIRECT_LOCAL_CORE_REPORT_OBSERVATION_BEFORE_KOREA_OVERWRITE"
+    "evidenceSource": "DIRECT_LOCAL_CORE_REPORT_OBSERVATION_BEFORE_KOREA_OVERWRITE",
+    "evidenceKind": "CORE_FINAL_REPORT",
+    "atMeaning": "Core final report timestamp; not an independently observed Windows process exit timestamp",
+    "processExitAt": null,
+    "processExitTimeVerified": false
   },
   "newVersionPublicationAfterRestore": {
     "at": "2026-12-05T13:34:43.455Z",
