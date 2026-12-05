@@ -67,7 +67,20 @@ Config의 기존 `source`는 독립 Korea/CNN·legacy 경로용으로 보존한�
 
 후보 worktree는 `core.autocrlf=false`로 확보한다. 기존 CRLF 원본은 보존하고 신규 worktree 정규화는 정확한 Git Blob OID와 일치할 때만 허용한다. node_modules junction은 canonical 원본을 관측해 독립 복사한다. 실행 코드·승인 AFTER의 bare import와 Wrangler에서 설치 dependency/optional/peer 및 가장 가까운 nested 버전을 추적한다. 개발용 Next/TypeScript 전체를 복사하지 않는다. 필수 누락·package symlink·바이트 불일치는 중단하며 npm 설치나 provider 호출은 하지 않는다.
 
-## 조회·검증 경로의 적용 범위 (2026-12-05)
+## Native 원격 관측 보완 상태 (2026-12-06)
+
+실행·전환·복원만으로 운영 기능 전체가 완성된 것은 아니다. 일반챗이 기존 독립 A `pc-independent-job` / `core-status`로 선택·실행·완료 버전을 인증해서 조회하고 결과를 받는 기능도 구현 범위다. 이것은 불필요한 사전검사나 별도 고도화가 아니다. 아래 이전 조회 제한은 당시 설치본의 상태이며 영구적인 기능 제한으로 해석하지 않는다.
+
+- 소스: [Source #2020](https://github.com/ansqhd5774-Choi/zgmini/pull/2020), [Controller #6043](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/6043) CI 통과·Main 병합.
+- 조회 계약: `core.nativeCore.selected`는 다음 선택, `active`는 실제 실행 pin·PID·생성 시각·Task 계보, `completed`는 동일 Core cycle의 collection/writer/source·생산자 해시·최종 보고 시각을 반환한다. 선택·실행 source가 다르더라도 각각 인증되면 정상 전환이다.
+- 완료 자료: 새 Native producer가 `local-core-completed-last-run.json`을 기록한다. Korea가 공유 last-run을 덮어써도 Core 기록은 유지한다. `lineageVerified`는 실행 계보이며 `allBusinessDataVerified`와 다르다. 최종 보고 시각을 OS 종료 시각으로 표시하지 않는다.
+- 반환: 기존 Watchdog `projectIndependentDiagnostic()`의 Native 고정 projection을 확장했다. 새 Workflow·명령 실행·임의 파일 경로 입력은 추가하지 않는다. 기존 Legacy Writer A 준비 경로와 고정 snapshot 바이트 계약은 보존한다.
+- 실제 반영: [#6048](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6048)의 Native ACTIVATE는 FINALIZED, source `9bd35e0085facf0fa6074c93a2eac5082714a3b3`. 새 Observer를 인증된 로컬 환경에서 실행하여 선택=새 버전, 실행=기존 `0b765b4…`인 전환 상태의 실제 Task 계보를 확인했다.
+- **미완료:** Controller/Watchdog 설치와 일반챗 원격 결과 반환. #6047은 Writer 설치와 겹쳐 `PRE_INSTALL_REJECTED / CONTROLLER_WRITER_MUTATION_BUSY`, #6049는 `DUPLICATE_EFFECT_SUPPRESSED`, 실행 전 중단이다. 원본 Claim·잠금·영수증을 보존한다. 반복 요청·명세 식별값 변경으로 중복 방지를 우회하지 않는다. 실제 설치본 Controller는 `f26d3c07ee4db79270659e4b048592904bbf6537`이다.
+
+이 상태는 #5900 기존 실행·전환·복원 증거를 취소하지 않는다. 원격 관측 보완은 미완료로 별도 명시하며 [정확한 재개점](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5900#issuecomment-7446886738)을 따른다.
+
+## 조회·검증 경로의 이전 적용 범위 (2026-12-05 설치본)
 
 - 일반챗의 검증은 실제 #6033/#6036/#6038 영수증과 이 정본의 Native 실행 증거부터 대조한다. 신규 시험 요청에는 사용 목적과 실제 설치된 경로의 지원 범위를 맞춘다. 기존 092/`core-runtime-source-readonly`는 Legacy HEAD=config.source의 승인 비교를 수행하므로 Native source 인증으로 사용하지 않는다. `core-status`의 요약도 실제 Native 지원이 입증되지 않으면 Native Runtime 성공/실패 증거로 확대하지 않는다.
 - `config.source`(Legacy/Korea/CNN), `config.coreRelease`(다음 선택), `coreReleaseInstall`(안정 진입점 설치), 실행별 `local-cycle.lock.coreRelease`(실행 pin)를 구분한다. 실행 중인 Core는 선택 포인터가 바뀌어도 자기 manifest/source와 실제 PID/생성시각/Task 계보를 검증한다. 공유 last-run은 source/PID 또는 cycle ID/시각을 대조하고 publication event 및 D1 readback으로 연결한다. 최종 결과 작성은 OS 프로세스 종료 시각이 아니다.
