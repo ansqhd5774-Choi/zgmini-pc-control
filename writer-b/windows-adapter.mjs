@@ -12,6 +12,9 @@ import {atomicBytes,replaceConfigOnly,compareAndSwapWriterConfigSource} from './
 import {fileURLToPath} from 'node:url';
 import {setTimeout as delay} from 'node:timers/promises';
 import {sha256,approvedCoreDrainWindowMs,bindWriterBPreimage,assertWriterBPreimageBase,attestEquivalentWriterBBase,validateWriterBPreimageReceipt,validateWriterBPreparedEffect,validateWriterBPreparationEffect,APPROVAL_SCHEMA,SCOPE,SOURCE_REPO} from './contract.mjs';
+import {assertAuthenticatedCoreBootstrap} from './contract.mjs';
+import {materializeInitialPinnedWorktree} from './release-worktree.mjs';
+import {applyAuthenticatedReleaseBootstrap} from './release-activation-journal.mjs';
 import {materializeApprovedWriterFile,materializePreparedWriterFile} from './insert-only-patch.mjs';
 import {verifyWriterBImportAvailability,prepareWriterBImportReferences} from './import-availability.mjs';
 import {approvalPathFromIssue,verifyReadOnlyPreflight} from './preflight.mjs';
@@ -692,6 +695,93 @@ export function makeWindowsBAdapter(auth,{candidateRoot,controlRoot,preparedRefe
   },
  };
  return io;
+}
+
+// Fixed Windows initial-registration transaction. Not registered in the
+// production receiver yet. A genuine bootstrap grant and the installed native
+// proof producer are required; legacy overlay authority cannot enter here.
+// Do not use a preparation-only or source-staged receipt as runtime success.
+export function performWindowsCoreBootstrap(auth,{manifestBytes,runtimeDependencies,readNativeProof}={}){
+ assertAuthenticatedCoreBootstrap(auth);
+ need(process.platform==='win32'&&os.hostname().toUpperCase()==='PC','WRITER_BOOTSTRAP_WINDOWS_HOST_STOP');
+ const m=auth.manifest,source=String.raw`E:\ZGmini\projects\zgmini-earnings-history-pc-release`,
+  releaseParent=String.raw`E:\ZGmini\projects\core-releases`,
+  configPath=path.join(WRITER_DATA_ROOT,'config.json'),task='ZGMINI-PC-Local-Core';
+ need(m.sourceRoot===source&&Buffer.isBuffer(manifestBytes)&&sha256(manifestBytes)===auth.manifestSha256&&typeof readNativeProof==='function','WRITER_BOOTSTRAP_NATIVE_SCOPE_STOP');
+ // The complete approved closure and the exact package inventory are distinct
+ // evidence. The native proof producer must verify both; bytes copied into a
+ // worktree do not prove a complete or immutable execution closure.
+ need(runtimeDependencies===null||runtimeDependencies&&Buffer.isBuffer(runtimeDependencies.manifestBytes)&&sha256(runtimeDependencies.manifestBytes)===runtimeDependencies.manifestSha256,'WRITER_BOOTSTRAP_DEPENDENCY_BYTES_STOP');
+ const dependencyManifestSha256=runtimeDependencies===null?null:runtimeDependencies.manifestSha256;
+ const releaseRoot=path.join(releaseParent,m.initialSourceSha);
+ const fields={requestId:auth.requestId,manifestSha256:auth.manifestSha256,source:m.initialSourceSha,treeOid:m.initialTreeOid,configBeforeSha256:m.configBeforeSha256,taskXmlSha256:m.taskXmlSha256,launcherProofSha256:m.launcherProofSha256,closureSha256:m.closureSha256,executionConfigSha256:m.executionConfigSha256,dependencyManifestSha256,releaseRoot};
+ const original=()=>{
+  need(fs.lstatSync(source).isDirectory()&&!fs.lstatSync(source).isSymbolicLink()&&fs.realpathSync.native(source).toLowerCase()===source.toLowerCase(),'WRITER_B_SOURCE_ROOT_REPARSE_STOP');
+  const config=readConfig(configPath),xml=fixedTaskXml(task);
+  need(config.json.enabled===true&&config.json.collectionTarget==='pc'&&!Object.hasOwn(config.json,'sourceActivation')&&config.json.source===m.initialSourceSha&&sha256(config.raw)===m.configBeforeSha256,'WRITER_BOOTSTRAP_PREIMAGE_STOP');
+  need(sha256(xml.raw)===m.taskXmlSha256&&git(source,'rev-parse','HEAD')===m.initialSourceSha&&git(source,'rev-parse','HEAD^{tree}')===m.initialTreeOid&&git(source,'--no-optional-locks','status','--porcelain','--untracked-files=all')==='','WRITER_BOOTSTRAP_PREIMAGE_DRIFT_STOP');
+  for(const f of m.sourceFiles)need(sha256(rawSafe(scoped(source,f.path),source))===f.sha256,'WRITER_BOOTSTRAP_FILE_DRIFT_STOP');
+  return {config:config.raw,xml:xml.raw};
+ };
+ const proof=phase=>{
+  const v=readNativeProof({phase,requestId:auth.requestId,releaseRoot});
+  need(v?.authorizedNow===true&&v.scopeVerified===true&&v.launcherInstalledVerified===true&&v.taskBindingVerified===true&&v.releaseParentProtected===true&&Object.entries(fields).every(([k,x])=>v[k]===x),'WRITER_BOOTSTRAP_NATIVE_PROOF_UNVERIFIED');
+  if(phase==='STAGED')need(v.releaseClosureVerified===true,'WRITER_BOOTSTRAP_NATIVE_PROOF_UNVERIFIED');
+  return v;
+ };
+ // Before taking the shared Writer lock, refuse an unavailable launcher or
+ // protected release root. No pause, Task definition, or source switch.
+ original();proof('BEFORE_STAGE');
+ need(fs.lstatSync(releaseParent).isDirectory()&&!fs.lstatSync(releaseParent).isSymbolicLink()&&fs.realpathSync.native(releaseParent).toLowerCase()===releaseParent.toLowerCase(),'WRITER_RELEASE_ROOT_STOP');
+ let lock=null,claimed=false,claimAttempted=false,retain=false,journalFile=null,result=null;
+ const journal=(phase,extra={})=>{
+  need(journalFile!==null,'WRITER_BOOTSTRAP_JOURNAL_SCOPE_STOP');
+  const fd=fs.openSync(journalFile,'a');
+  try{const line=Buffer.from(JSON.stringify({phase,at:now(),...extra})+'\n');need(fs.writeSync(fd,line)===line.length,'WRITER_BOOTSTRAP_JOURNAL_WRITE_STOP');fs.fsyncSync(fd);}
+  finally{fs.closeSync(fd);}
+ };
+ try{
+  lock=acquireInstallLock({journalRoot:JOURNALS,requestId:auth.requestId,sharedLock:SHARED_LOCK});
+  assertControllerProtectionAvailable();
+  const saved=original();proof('BEFORE_STAGE');
+  claimAttempted=true;
+  claimScopedWriterEffect({journalRoot:JOURNALS,requestId:auth.requestId,sharedLock:SHARED_LOCK,fd:lock.fd,effectSha256:auth.effectSha256});
+  const claim=createInstallJournal({journalRoot:JOURNALS,requestId:auth.requestId,sharedLock:SHARED_LOCK,fd:lock.fd});
+  claimed=true;journalFile=claim.journalFile;emptyHooks=claim.hooksDir;journal('CLAIMED');
+  durableBackup(path.join(claim.journalDir,'config.original.bin'),saved.config);
+  durableBackup(path.join(claim.journalDir,'task.original.xml'),saved.xml);
+  durableBackup(path.join(claim.journalDir,'bootstrap.manifest.json'),manifestBytes);
+  journal('BACKED_UP');
+  const staged=materializeInitialPinnedWorktree({source,releaseParent,initial:{sourceSha:m.initialSourceSha,treeOid:m.initialTreeOid},manifestFiles:m.sourceFiles.map(f=>({path:f.path,afterSha256:f.sha256})),git,gitLive,journal,runtimeDependencies});
+  need(staged.canonicalRoot.toLowerCase()===releaseRoot.toLowerCase()&&staged.sourceSha===m.initialSourceSha&&staged.treeOid===m.initialTreeOid,'WRITER_BOOTSTRAP_RELEASE_DRIFT_STOP');
+  const transition=applyAuthenticatedReleaseBootstrap({auth,journalRoot:JOURNALS,sharedLock:SHARED_LOCK,fd:lock.fd,configPath,expected:saved.config,readNativeProof:()=>{
+   original();return proof('STAGED');
+  }});
+  need(transition.observation==='AFTER_CONFIG_OBSERVED','WRITER_BOOTSTRAP_CONFIG_READBACK_STOP');
+  // This receipt attests the exact configuration registration only. It does
+  // not claim that the next scheduled execution or publication succeeded.
+  journal('FINALIZED',{outcome:'WRITER_BOOTSTRAP_CONFIG_REGISTERED_READBACK_ONLY',receiptSha256:transition.receiptSha256});
+  result={status:'WRITER_BOOTSTRAP_CONFIG_REGISTERED_READBACK_ONLY',requestId:auth.requestId,sourceSha:m.initialSourceSha,manifestSha256:auth.manifestSha256,receiptSha256:transition.receiptSha256,runtimeVerified:false};
+ }catch(error){
+  const code=/^WRITER_[A-Z0-9_]+$|^R17_B_[A-Z0-9_]+$/.test(error?.code??'')?error.code:'WRITER_BOOTSTRAP_UNEXPECTED_STOP';
+  if(claimAttempted){
+   // An exact duplicate refusal did not consume a new effect. Other partial
+   // claims are uncertain until the original and retained journal are proven.
+   retain=code!=='WRITER_B_DUPLICATE_EFFECT_STOP';
+   if(claimed){
+    try{original();journal('BOOTSTRAP_STOP_ORIGINAL_VERIFIED',{code});retain=false;}
+    catch{retain=true;try{journal('RECOVERY_REQUIRED',{code});}catch{}}
+   }
+  }
+  result={status:retain?'WRITER_BOOTSTRAP_RECOVERY_REQUIRED':claimed?'WRITER_BOOTSTRAP_STOP_ORIGINAL_VERIFIED':'WRITER_BOOTSTRAP_PREFLIGHT_STOP',code,requestId:auth.requestId,runtimeVerified:false};
+ }finally{
+  if(lock){
+   try{releaseInstallClaim({fd:lock.fd,sharedLock:SHARED_LOCK,requestId:auth.requestId,retain});}
+   catch{result={status:'WRITER_BOOTSTRAP_RECOVERY_REQUIRED',code:'WRITER_BOOTSTRAP_LOCK_FINALIZE_STOP',requestId:auth.requestId,runtimeVerified:false};}
+  }
+  if(claimed)emptyHooks=null;
+ }
+ return result;
 }
 
 async function main(){
