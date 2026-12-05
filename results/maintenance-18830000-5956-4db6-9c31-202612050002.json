@@ -1,0 +1,20 @@
+{
+  "schema": "ZGMINI_PC_MAINTENANCE_RESULT_V1",
+  "requestId": "18830000-5956-4db6-9c31-202612050002",
+  "targetControllerSha": null,
+  "writerEffectSha256": "ac4a61071379c2d6f93849a3b1fdb8db5d7ce49dcda1630470cdc7425b5a4185",
+  "writerStatus": null,
+  "writerManifestSha256": null,
+  "writerSourceSha": null,
+  "writerCandidateSourceSha": null,
+  "writerFileCount": null,
+  "automaticRetryAllowed": false,
+  "status": "BLOCKED",
+  "code": "WRITER_B_INSERT_CONTRACT_STOP",
+  "lastPass": "REQUEST_MANIFEST_AND_UNIQUE_CLAIM_VALIDATED",
+  "firstFail": "WRITER_B_INSERT_CONTRACT_STOP",
+  "actualControllerSha": null,
+  "recoverySha": null,
+  "protectedStateUnchanged": null,
+  "workflowEnabled": null
+}
