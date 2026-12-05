@@ -364,7 +364,7 @@ function w01HistoryEvidence(publicBody,local,remote,point){
  const p=parts[0],valid=p.kind==='VALID'&&Boolean(point);
  const match=parts.every(x=>x.kind===p.kind&&(p.kind!=='VALID'||w01Same(x.projection,p.projection)));
  const absent=Boolean(point)&&p.kind==='ABSENT'&&match;
- let pointCount=null,finiteCount=null,displaySlots=null,displayFinite=null;
+ let pointCount=null,finiteCount=null,displaySlots=null,displayFinite=null,displayComparisons=null;
  if(valid){
   pointCount=p.projection.points.length;
   finiteCount=p.projection.points.filter(x=>w01Score(x.value)).length;
@@ -372,12 +372,23 @@ function w01HistoryEvidence(publicBody,local,remote,point){
   for(const x of p.projection.points)if(!values.has(x.label)&&w01Score(x.value))values.set(x.label,x.value);
   displaySlots=Math.round((Date.parse(point.asOfDate+'T00:00:00Z')-Date.parse(p.first+'T00:00:00Z'))/86400000)+1;
   displayFinite=values.size;
+  if(p.projection.policy===W01_PARTIAL_POLICY){
+   const end=Date.parse(point.asOfDate+'T00:00:00Z');
+   const periods={week:[7,7],month:[30,14],threeMonth:[90,21],sixMonth:[180,30],year:[365,45]};
+   const series=[...values].sort(([a],[b])=>a.localeCompare(b));
+   displayComparisons=Object.fromEntries(Object.entries(periods).map(([key,[days,tolerance]])=>{
+    const target=end-days*86400000;
+    const earlier=series.filter(([d])=>Date.parse(d+'T00:00:00Z')<=target).at(-1);
+    return [key,earlier&&(target-Date.parse(earlier[0]+'T00:00:00Z'))/86400000<=tolerance?
+     Math.round((point.score-earlier[1])*10)/10:null];
+   }));
+  }
  }
  return {status:absent?'NOT_APPLICABLE':valid&&match?'PASS':'STATE_UNKNOWN',
   present:point?p.kind!=='ABSENT':null,policyValid:point?p.kind==='VALID'?true:p.kind==='ABSENT'?null:false:null,
   coverageValid:valid&&p.projection.policy===W01_PARTIAL_POLICY?true:null,
   projectionMatches:absent||valid&&match,pointCount,finiteCount,displaySlots,displayFinite,
-  displayComplete:displaySlots===null?null:displayFinite===displaySlots};
+  displayComplete:displaySlots===null?null:displayFinite===displaySlots,displayComparisons};
 }
 function w01Reason(base,local,remote,point,lc,ld,dc,dd){
  if(base.status==='PASS')return base.verification.writer?.configuredSourceReadable&&
