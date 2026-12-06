@@ -201,13 +201,19 @@ export function sanitizeActiveTaskActionFingerprints(raw){
   if(!f||!FILE_STATES.has(f.state)||!['DATA','PROJECT','RUNTIME','SYSTEM','OUTSIDE','UNKNOWN'].includes(f.pathClass)||
    !(f.extension===null||(typeof f.extension==='string'&&/^\.[a-z0-9]{1,12}$/.test(f.extension)))||
    !(f.basename===null||(typeof f.basename==='string'&&/^[A-Za-z0-9_. -]{1,120}$/.test(f.basename)))||
-   !(f.sha256===null||SHA.test(f.sha256)))return null;
+   !(f.sha256===null||SHA.test(f.sha256))||
+   (Object.hasOwn(f,'nextEntryState')&&!FILE_STATES.has(f.nextEntryState))||
+   (Object.hasOwn(f,'nextEntryPathClass')&&!['DATA','PROJECT','RUNTIME','SYSTEM','OUTSIDE','UNKNOWN'].includes(f.nextEntryPathClass))||
+   (Object.hasOwn(f,'nextEntryExtension')&&!(f.nextEntryExtension===null||['.mjs','.cjs','.js','.vbs','.cmd','.bat','.ps1'].includes(f.nextEntryExtension)))||
+   (Object.hasOwn(f,'nextEntryBasename')&&!(f.nextEntryBasename===null||(typeof f.nextEntryBasename==='string'&&/^[A-Za-z0-9_. -]{1,120}$/.test(f.nextEntryBasename))))||
+   (Object.hasOwn(f,'nextEntrySha256')&&!(f.nextEntrySha256===null||safeSha(f.nextEntrySha256))))return null;
   const time=v=>v===null||(typeof v==='string'&&Number.isFinite(Date.parse(v)));
   if(!time(r.lastRunUtc)||!time(r.nextRunUtc))return null;
   return {name:r.name,state:r.state,enabled:r.enabled,triggerCount:r.triggerCount,
    repetitionIntervalsSeconds:r.repetitionIntervalsSeconds,repetitionIntervalsStatus:r.repetitionIntervalsStatus,actionCount:r.actionCount,
    actionKind:r.actionKind,xmlSha256:safeSha(r.xmlSha256),actionSha256:safeSha(r.actionSha256),
-   sourceFingerprint:{state:f.state,pathClass:f.pathClass,extension:f.extension,basename:f.basename,sha256:f.state==='READ'&&['DATA','PROJECT','RUNTIME','SYSTEM'].includes(f.pathClass)?safeSha(f.sha256):null},
+   sourceFingerprint:{state:f.state,pathClass:f.pathClass,extension:f.extension,basename:f.basename,sha256:f.state==='READ'&&['DATA','PROJECT','RUNTIME','SYSTEM'].includes(f.pathClass)?safeSha(f.sha256):null,
+    ...(f.nextEntryState?{nextEntryState:f.nextEntryState,nextEntryPathClass:f.nextEntryPathClass??null,nextEntryExtension:f.nextEntryExtension??null,nextEntryBasename:f.nextEntryState==='READ'?f.nextEntryBasename??null:null,nextEntrySha256:f.nextEntryState==='READ'&&['DATA','PROJECT','RUNTIME','SYSTEM'].includes(f.nextEntryPathClass)?safeSha(f.nextEntrySha256):null}:{})},
    lastRunUtc:r.lastRunUtc,nextRunUtc:r.nextRunUtc,lastTaskResult:r.lastTaskResult};
  });
  if(rows.some(x=>!x))return null;
