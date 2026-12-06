@@ -3,6 +3,7 @@ import fs from 'node:fs';import os from 'node:os';import path from 'node:path';i
 import {independentControllerPolicy,independentControllerEnabled,independentExecutionRoute,executeIndependentJob,pollIndependentController,independentRuntimeManifestPinSchema,validIndependentRuntimeManifestPins,verifyIndependentRuntimeManifest,projectIndependentDiagnostic,projectCurrentDataAlerts} from '../tools/independent-cas-watchdog-runtime.mjs';
 import {independentCasFiles} from '../tools/independent-cas-bundle-verifier.mjs';
 import {publishIndependentCoreSourceResultPair} from '../tools/independent-cas-watchdog-runtime.mjs';
+import {canReuseTerminalIndependentIssue} from '../tools/independent-cas-watchdog-runtime.mjs';
 import {renderBoundedReport} from '../controller/report-upload-verified.mjs';
 const sha=x=>createHash('sha256').update(x).digest('hex');
 const owner={id:327938088,login:'ansqhd5774-Choi'};
@@ -459,4 +460,18 @@ test('Native independent result pair reuses fixed renderer/uploader and exact sa
 });
 test('Native result delivery failure preserves original ledger and cannot replay calculation',async t=>{
  const {f,receipt,file}=nativeReturnFixture(t),before=fs.readFileSync(file);await assert.rejects(publishIndependentCoreSourceResultPair(f.issue,receipt,f.opts.controlRoot,{ports:{render:renderBoundedReport,upload:async()=>{throw Error('DELIVERY_FAILED')}}}),/DELIVERY_FAILED/);assert.deepEqual(fs.readFileSync(file),before);
+});
+
+test('28 unchanged terminal requests use one authenticated list, zero detail GETs and zero effects',async t=>{
+ const f=fixture(t),base=f.issue;f.issues.length=0;
+ for(let i=0;i<28;i++){const issue={...base,number:900+i};f.issues.push(issue);fs.writeFileSync(path.join(f.receipts,'independent-job-'+issue.number+'.json'),JSON.stringify({schema:'ZGMINI_INDEPENDENT_JOB_RECEIPT_V1',issueNumber:issue.number,grade:'A',status:'PASS',code:'FIXTURE_READ',bodyDigest:sha(issue.body),reportPublished:true,diagnosticPublished:true}));}
+ let detailGets=0,listGets=0;const run=f.opts.run;f.opts.run=(bin,args,opts)=>{if(args.some(x=>/^repos\/[^/]+\/[^/]+\/issues\/\d+$/.test(x)))detailGets++;if(args.some(x=>x.includes('?state=open')))listGets++;return run(bin,args,opts);};await pollIndependentController(f.opts);assert.equal(listGets,1);assert.equal(detailGets,0);assert.equal(f.effects,0);
+});
+test('new, queued, changed or incomplete requests cannot reuse a terminal snapshot',()=>{
+ const issue={number:900,state:'open',title:'pc-independent-job',body:'{}',user:owner,labels:[{name:'pc-independent'}]},r={schema:'ZGMINI_INDEPENDENT_JOB_RECEIPT_V1',issueNumber:900,grade:'A',status:'PASS',bodyDigest:sha('{}')};assert.equal(canReuseTerminalIndependentIssue(issue,r),true);
+ for(const patch of [{status:'RUNNING'},{status:'QUEUED',resumeAllowed:true},{grade:'B'},{bodyDigest:'0'.repeat(64)}])assert.equal(canReuseTerminalIndependentIssue(issue,{...r,...patch}),false);
+ for(const patch of [{body:'changed'},{body:undefined},{user:{id:2,login:'other'}},{labels:[]},{state:'closed'}])assert.equal(canReuseTerminalIndependentIssue({...issue,...patch},r),false);
+});
+test('a fresh request still performs its own detail GET before its single effect',async t=>{
+ const f=fixture(t);let gets=0;const run=f.opts.run;f.opts.run=(bin,args,opts)=>{if(args.includes('repos/ansqhd5774-Choi/zgmini-pc-control/issues/900'))gets++;return run(bin,args,opts);};await pollIndependentController(f.opts);assert.equal(gets,1);assert.equal(f.effects,1);await pollIndependentController(f.opts);assert.equal(gets,1);assert.equal(f.effects,1);
 });

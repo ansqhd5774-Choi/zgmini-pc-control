@@ -624,6 +624,23 @@ function publishIndependentJobReceipt(receipt,run,receipts){
   return created?.user?.id===OWNER_ID&&created.body===body;
  }catch{return false;}
 }
+export function canReuseTerminalIndependentIssue(issue,receipt){
+ return !!issue&&issue.state==='open'&&!issue.pull_request&&Number.isSafeInteger(issue.number)&&issue.number>0&&
+  issue.user?.id===OWNER_ID&&issue.user.login===OWNER&&typeof issue.title==='string'&&typeof issue.body==='string'&&
+  Array.isArray(issue.labels)&&issue.labels.some(x=>x.name==='pc-independent')&&
+  receipt?.schema==='ZGMINI_INDEPENDENT_JOB_RECEIPT_V1'&&receipt.issueNumber===issue.number&&
+  receipt.grade===independentExecutionRoute(issue)&&
+  ['PASS','FAIL','BLOCKED','UNKNOWN','STATE_UNKNOWN','SUCCEEDED','RECOVERY_REQUIRED'].includes(receipt.status)&&
+  receipt.resumeAllowed!==true&&receipt.bodyDigest===createHash('sha256').update(issue.body).digest('hex');
+}
+function reusableTerminalIssueSnapshot(issue,receipts){
+ try{
+  if(!Number.isSafeInteger(issue?.number)||issue.number<1)return false;
+  const file=path.join(receipts,'independent-job-'+issue.number+'.json'),s=fs.lstatSync(file);
+  if(!s.isFile()||s.isSymbolicLink()||s.nlink!==1||s.size>16384)return false;
+  return canReuseTerminalIndependentIssue(issue,JSON.parse(fs.readFileSync(file,'utf8')));
+ }catch{return false;}
+}
 export async function pollIndependentController({installed,run=execFileSync,platform=process.platform,env=process.env,
  controlRoot=control,maintenanceRoot=maintenance,watchdogRoot=home,getReceiptDirectory,executeAPort,executeBPort}={}){
  const control=controlRoot,maintenance=maintenanceRoot,home=watchdogRoot;
@@ -660,7 +677,10 @@ export async function pollIndependentController({installed,run=execFileSync,plat
   };
   for(const summary of pages.flat().sort((a,b)=>a.number-b.number)){
    if(summary.pull_request||!Number.isSafeInteger(summary.number))continue;
-   const issue=ghJson(['repos/'+REPO+'/issues/'+summary.number],run);
+   // The authenticated Issues list already contains the complete request.
+   // Reuse it only for unchanged, terminal receipts: no execution can resume.
+   // New, queued, changed or incomplete requests retain the fresh individual GET.
+   const issue=reusableTerminalIssueSnapshot(summary,receipts)?summary:ghJson(['repos/'+REPO+'/issues/'+summary.number],run);
    if(issue?.state!=='open'||issue.pull_request||issue.number!==summary.number
     ||issue.user?.id!==OWNER_ID||issue.user.login!==OWNER
     ||!issue.labels?.some(x=>x.name==='pc-independent'))continue;
