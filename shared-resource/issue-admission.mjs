@@ -61,6 +61,8 @@ const DELEGATED_EXACT_TITLES=Object.freeze(new Set([
   // CNN Sidecar B is owned by cnn-sidecar-b-once.yml and its separate
   // exact origin, manifest, byte and runtime guards.
   'cnn-sidecar-onefile-b-install',
+  // Exact GMH task retirement is authorized by its own manifest and Writer B CAS; do not reject it as an unknown shared-label route.
+  'gmh-exact-task-retire-once',
 ]));
 const stop=code=>{throw new Error('SHARED_ISSUE_ADMISSION_'+code);};
 const exactKeys=(o,keys)=>o&&typeof o==='object'&&!Array.isArray(o)&&

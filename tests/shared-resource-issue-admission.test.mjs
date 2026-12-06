@@ -268,6 +268,33 @@ test('CNN exact Sidecar B workflow owns its shared-label issue without false rej
  assert.equal(inspectSharedIssueAdmission(base()).state,'ADMITTED_TO_WORKFLOW');
 });
 
+test('exact GMH task retirement is delegated to its exact Writer B approval workflow',async()=>{
+ const title='gmh-exact-task-retire-once';
+ const controlWorkflow=readFileSync(new URL('../.github/workflows/pc-writer-b-source-once.yml',import.meta.url),'utf8');
+ assert.ok(controlWorkflow.includes("github.event.issue.title == '"+title+"'"));
+ assert.ok(controlWorkflow.includes('tools\\\\gmh-task-retire-once.mjs'));
+ assert.ok(controlWorkflow.includes('tools\\\\gmh-task-retire-report.mjs'));
+ const exact={...issue(title),body:JSON.stringify({
+  schema:'ZGMINI_GMH_TASK_RETIRE_REQUEST_V1',
+  requestId:'19800000-1206-4d1a-8b01-202612060006',
+  chatId:'19800000-1980-4d1a-8b01-202612060006',
+  operation:title,controlRepository:repo,
+  approvalManifestPath:'approvals/gmh-task-retire/one.json',
+  approvalManifestSha256:'b'.repeat(64)
+ })};
+ assert.deepEqual(inspectSharedIssueAdmission(exact),
+  {state:'UNMANAGED',code:'DEDICATED_EXACT_WORKFLOW_ROUTE'});
+ let posted=0;
+ const result=await reportRejectedAdmission({...event(title),issue:exact},{
+  listComments:async()=>[],postComment:async()=>{posted++;},getComment:async()=>null
+ });
+ assert.equal(result.state,'UNMANAGED');
+ assert.equal(posted,0);
+ const wrong={...exact,title:'gmh-task-retire-other'};
+ assert.equal(inspectSharedIssueAdmission(wrong).state,'REJECTED_AT_ADMISSION');
+ assert.equal(inspectSharedIssueAdmission({...exact,labels:[]}).state,'UNMANAGED');
+});
+
 test('private and public intake use Node24 while preserving separate routing',()=>{
  const yaml=readFileSync(new URL('../.github/workflows/pc-shared-issue-admission.yml',import.meta.url),'utf8');
  const parts=yaml.split('  public-inspect-known-approval-issue:');
