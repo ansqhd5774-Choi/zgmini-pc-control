@@ -36,7 +36,7 @@ test('Native AFTER hash is derived from the exact selected immutable root and ca
 });
 test('Native AFTER preview stops on stale inventory, candidate pin or ambiguous anchor',t=>{
  const f=fixture(t);fs.writeFileSync(f.nativeFile,Buffer.from('const anchor=9;\n'));
- let r=deriveNativeAfterPreview({dataRoot:f.data,candidateRoot:f.candidateRoot,candidateSourceSha:candidateSha,files:f.files,strictWindowsRoots:false,runGit:f.runGit});
+ let r=deriveNativeAfterPreview({dataRoot:f.data,candidateSourceSha:candidateSha,files:f.files,strictWindowsRoots:false,runGit:f.runGit});
  assert.notEqual(r.status,'PASS');
  fs.writeFileSync(f.nativeFile,f.original);
  r=deriveNativeAfterPreview({dataRoot:f.data,candidateRoot:f.candidateRoot,candidateSourceSha:'not-a-sha',files:f.files,strictWindowsRoots:false,runGit:f.runGit});
