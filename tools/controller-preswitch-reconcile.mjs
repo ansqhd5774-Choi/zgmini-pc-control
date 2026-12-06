@@ -42,12 +42,13 @@ export async function coordinatePreSwitchResume(plan,p){
  }finally{if(held)await p.release({retain:started});}
 }
 function gh(route){return JSON.parse(execFileSync('gh',['api','repos/'+repository+'/'+route],{windowsHide:true,encoding:'utf8',timeout:30000,maxBuffer:4*1024*1024}));}
-function inspect(requestId){
+async function inspect(requestId){
  need(/^pc-update-[a-f0-9-]{36}$/.test(requestId),'PRESWITCH_REQUEST_ID');
  const files={ledger:base+'/ledger/'+requestId+'.json',owner:base+'/leases/controller-install/owner.json',marker:base+'/leases/controller-install/RECOVERY_REQUIRED.json',backlog:base+'/backlog/'+requestId+'.json',approval:base+'/approved/'+requestId+'.json',host:control+'/host.json',supervisor:control+'/leases/supervisor/owner.json',maintenance:base+'/MAINTENANCE_INSTALL.json'};
  const raw=Object.fromEntries(Object.entries(files).map(([k,p])=>[k,fixed(p,['host','supervisor'].includes(k)?control:base)])),v=Object.fromEntries(Object.entries(raw).map(([k,b])=>[k,JSON.parse(b)]));
  const pkg=loadApprovedPackage(requestId,files.approval,{recovery:true}),host=v.host,st=json(control+'/SUPERVISOR_STATUS.json',control),owner=v.owner;
  verifyRecoveryOperator(v.supervisor.pid,{sourceDesktopAncestry:true});
+ await makePorts(pkg,pkg.issueNumber,{recoveryOperator:true}).ports.capturePrevalidationBaseline();
  const inventory=prevalidationInventory(host);need(inventory,'PRESWITCH_HOST_INVENTORY_UNVERIFIED');
  const treePaths=source=>deployableControllerTreePaths(git('ls-tree','-r','--name-only',source,'--','controller','config').toString().trim().split(/\r?\n/)).sort();
  const controllerBytesVerified=JSON.stringify(Object.keys(inventory).sort())===JSON.stringify(treePaths(pkg.manifest.installedSha))&&Object.entries(inventory).every(([p,d])=>hash(fixed(control+'/'+p,control))===d&&hash(git('show',pkg.manifest.installedSha+':'+p))===d);
@@ -60,12 +61,12 @@ function inspect(requestId){
  const workflowState=gh('actions/workflows/pc-job.yml').state,backlog=v.backlog,windows=backlog.windows;
  const backlogVerified=backlog.requestId===requestId&&Array.isArray(windows)&&windows.length===1&&Number.isFinite(Date.parse(windows[0].pausedAt))&&Object.values(backlog.replays??{}).every(x=>['DONE','SKIPPED_RESULT_PRESENT','REJECTED_INVALID_ORIGINAL'].includes(x.status));
  const protection=protectedSnapshot(),cas={...Object.fromEntries(Object.entries(raw).map(([k,b])=>[k,hash(b)])),stage:hash(Buffer.from(JSON.stringify(stageHost))),protection:hash(Buffer.from(JSON.stringify(protection)))};
- return {ledger:v.ledger,manifest:pkg.manifest,issueNumber:pkg.issueNumber,actualControllerSha:host.controllerSourceSha,controllerBytesVerified,stageIsolated,snapshotAbsent:!fs.existsSync(stageRoot+'/snapshot'),originalProtectionAbsent:!fs.existsSync(stageRoot+'/PROTECTED_BEFORE.json'),ownerDead:alive(owner.pid)===false,ownerMarkerMatches,supervisorVerified:st.pid===v.supervisor.pid&&st.nonce===v.supervisor.nonce&&st.sourceSha===pkg.manifest.installedSha&&Date.now()-Date.parse(st.at)<45000&&alive(st.pid)===true,maintenanceVerified,workflowState,backlogVerified,cas,pkg,files};
+ return {ledger:v.ledger,manifest:pkg.manifest,issueNumber:pkg.issueNumber,actualControllerSha:host.controllerSourceSha,controllerBytesVerified,stageIsolated,snapshotAbsent:!fs.existsSync(stageRoot+'/snapshot'),originalProtectionAbsent:!fs.existsSync(stageRoot+'/PROTECTED_BEFORE.json'),ownerDead:alive(owner.pid)===false,ownerMarkerMatches,supervisorVerified:st.pid===v.supervisor.pid&&st.sourceSha===pkg.manifest.installedSha&&Date.now()-Date.parse(st.at)>=0&&Date.now()-Date.parse(st.at)<45000&&alive(st.pid)===true,maintenanceVerified,workflowState,backlogVerified,cas,pkg,files};
 }
 export async function main(args=process.argv.slice(2)){
  need(process.platform==='win32'&&os.hostname().toUpperCase()==='PC'&&!process.env.GITHUB_ACTIONS&&!process.env.RUNNER_NAME,'PRESWITCH_OPERATOR_ONLY');
  need(args.length===2&&['--prepare','--execute'].includes(args[0]),'PRESWITCH_ARGUMENTS');
- const requestId=args[1],first=inspect(requestId),plan=classifyPreSwitchResume(first),sourceSha=git('rev-parse','HEAD').toString().trim();
+ const requestId=args[1],first=await inspect(requestId),plan=classifyPreSwitchResume(first),sourceSha=git('rev-parse','HEAD').toString().trim();
  if(args[0]==='--prepare')return {...plan,sourceSha,proofCommitment:hash(Buffer.from(JSON.stringify(plan))),operationalWrites:0};
  const approvalFile='approvals/controller-preswitch-recoveries/'+requestId+'.json',a=JSON.parse(git('show','refs/remotes/origin/main:'+approvalFile));
  need(a.schema==='ZGMINI_PRESWITCH_INTAKE_RECOVERY_V1'&&a.requestId===requestId&&a.issueNumber===plan.issueNumber&&a.actualControllerSha===plan.actualControllerSha&&a.rejectedTargetSha===plan.rejectedTargetSha&&a.proofCommitment===hash(Buffer.from(JSON.stringify(plan)))&&sameCas(a.cas,plan.cas),'PRESWITCH_APPROVAL_MISMATCH');
@@ -80,8 +81,8 @@ export async function main(args=process.argv.slice(2)){
   acquire:()=>{fs.mkdirSync(reservation);reserved=true;try{fs.writeFileSync(reservation+'/owner.json',JSON.stringify({pid:process.pid,nonce,requestId})+'\n',{flag:'wx'});writer=acquireInstallLock({journalRoot:home+'/writer-b-install-once',requestId:recoveryId,sharedLock:writerLock});}catch(e){if(reserved){fs.unlinkSync(reservation+'/owner.json');fs.rmdirSync(reservation);reserved=false;}throw e;}},
   record:(phase,result)=>{owned();persist(phase,result);},
   resume:async()=>{owned();await ports.resumeIntake();},backlog:async()=>{owned();await ports.reconcileBacklog();},
-  verify:async()=>{owned();const after=inspect(requestId);return sameCas(plan.cas,after.cas,['backlog'])&&after.workflowState==='active'&&after.backlogVerified&&json(first.files.backlog).windows.every(w=>!!w.resumedAt)&&await ports.verifyPrevious({installedSha:plan.actualControllerSha,requireRunning:true,requireIdle:false});},
-  archive:()=>{owned();need(sameCas(plan.cas,inspect(requestId).cas,['backlog']),'PRESWITCH_ARCHIVE_CAS_CHANGED');const src=path.resolve(base,'leases/controller-install'),dest=path.resolve(archive);need(src.startsWith(path.resolve(base,'leases')+path.sep)&&dest.startsWith(path.resolve(base,'recovery')+path.sep)&&!fs.existsSync(dest),'PRESWITCH_ARCHIVE_PATH_SCOPE');fs.renameSync(src,dest);return {leaseArchived:!fs.existsSync(src),bytesVerified:hash(fixed(dest+'/owner.json'))===plan.cas.owner&&hash(fixed(dest+'/RECOVERY_REQUIRED.json'))===plan.cas.marker,originalLedgerPreserved:hash(fixed(first.files.ledger))===plan.cas.ledger};},
+  verify:async()=>{owned();const after=await inspect(requestId);return sameCas(plan.cas,after.cas,['backlog'])&&after.workflowState==='active'&&after.backlogVerified&&json(first.files.backlog).windows.every(w=>!!w.resumedAt)&&await ports.verifyPrevious({installedSha:plan.actualControllerSha,requireRunning:true,requireIdle:false});},
+  archive:async()=>{owned();need(sameCas(plan.cas,(await inspect(requestId)).cas,['backlog']),'PRESWITCH_ARCHIVE_CAS_CHANGED');const src=path.resolve(base,'leases/controller-install'),dest=path.resolve(archive);need(src.startsWith(path.resolve(base,'leases')+path.sep)&&dest.startsWith(path.resolve(base,'recovery')+path.sep)&&!fs.existsSync(dest),'PRESWITCH_ARCHIVE_PATH_SCOPE');fs.renameSync(src,dest);return {leaseArchived:!fs.existsSync(src),bytesVerified:hash(fixed(dest+'/owner.json'))===plan.cas.owner&&hash(fixed(dest+'/RECOVERY_REQUIRED.json'))===plan.cas.marker,originalLedgerPreserved:hash(fixed(first.files.ledger))===plan.cas.ledger};},
   release:({retain})=>{if(writer){releaseInstallClaim({fd:writer.fd,sharedLock:writerLock,requestId:recoveryId,retain});writer=null;}if(reserved&&!retain){need(json(reservation+'/owner.json').nonce===nonce,'PRESWITCH_RESERVATION_CHANGED');fs.unlinkSync(reservation+'/owner.json');fs.rmdirSync(reservation);reserved=false;}}
  });
 }
