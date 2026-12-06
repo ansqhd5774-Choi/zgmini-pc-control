@@ -4508,9 +4508,14 @@ export function projectWatchdog6199OutcomeReadonly(raw){
  if(Object.values(files).some(x=>x==='UNVERIFIED'))return unknown('WATCHDOG_6199_FILE_READ_UNVERIFIED');
  const ledger=raw.ledger,journal=raw.journal,receiver=raw.receiverStatus,
   owner=raw.lockOwner,marker=raw.recoveryMarker;
+ const emptyChildProcess={evidenceState:files.ledger==='READ'?'UNRECORDED':'NOT_AVAILABLE',
+  state:null,pid:null,startedAt:null,endedAt:null,reconciledAt:null,
+  exitCode:null,signal:null,errorCode:null};
+ let childProcess={...emptyChildProcess};
  let maintenanceLedger={fileState:files.ledger,status:'ABSENT',identityVerified:false,
   createdAt:null,completedAt:null,resultStatus:null,resultCode:null,watchdogStage:null,
-  lastPass:null,firstFail:null,commentPosted:null,reportUploadStatus:null};
+  lastPass:null,firstFail:null,commentPosted:null,reportUploadStatus:null,
+  childProcess};
  if(files.ledger==='READ'){
   const identity=ledger?.schema==='ZGMINI_PC_MAINTENANCE_LEDGER_V1'&&
    ledger.requestId===WATCHDOG_6199_REQUEST&&ledger.issueNumber===WATCHDOG_6199_ISSUE&&
@@ -4530,6 +4535,41 @@ export function projectWatchdog6199OutcomeReadonly(raw){
    result.watchdogManifestSha256===WATCHDOG_6199_MANIFEST_SHA256&&
    code(result.code)!=='UNVERIFIED';
   if(!running&&!terminal)return unknown('WATCHDOG_6199_LEDGER_RESULT_INVALID');
+  if(Object.hasOwn(ledger,'childProcess')){
+   const child=ledger.childProcess;
+   const expectedKeys='endedAt|errorCode|exitCode|issueNumber|manifestSha256|pid|reconciledAt|requestId|schema|signal|sourceSha|startedAt|state';
+   const validStamp=value=>value===null||stamp(value)!==null;
+   const validPid=value=>value===null||(Number.isSafeInteger(value)&&value>0&&value<=2147483647);
+   const validExitCode=value=>value===null||Number.isSafeInteger(value);
+   const validSignal=value=>value===null||(typeof value==='string'&&/^[A-Z0-9]+$/.test(value));
+   const validError=value=>value===null||(typeof value==='string'&&/^[A-Z][A-Z0-9_]{0,79}$/.test(value));
+   const validState=['STARTING','SPAWNED','EXITED','SPAWN_FAILED','EXITED_UNOBSERVED'].includes(child?.state);
+   const identity=child?.schema==='ZGMINI_WATCHDOG_CHILD_LIFECYCLE_V1'&&
+    child.requestId===WATCHDOG_6199_REQUEST&&child.issueNumber===WATCHDOG_6199_ISSUE&&
+    child.sourceSha===WATCHDOG_6199_SOURCE_SHA&&child.manifestSha256===WATCHDOG_6199_MANIFEST_SHA256&&
+    Object.keys(child).sort().join('|')===expectedKeys;
+   const valuesValid=validState&&validPid(child?.pid)&&
+    validStamp(child?.startedAt)&&validStamp(child?.endedAt)&&validStamp(child?.reconciledAt)&&
+    validExitCode(child?.exitCode)&&validSignal(child?.signal)&&validError(child?.errorCode);
+   const phaseValid=child!==null&&typeof child==='object'&&!Array.isArray(child)&&(
+    child.state==='STARTING'?
+     child.pid===null&&child.startedAt===null&&child.endedAt===null&&child.reconciledAt===null:
+    child.state==='SPAWNED'?
+     child.pid!==null&&child.startedAt!==null&&child.endedAt===null&&child.reconciledAt===null:
+    child.state==='EXITED'?
+     child.pid!==null&&child.startedAt!==null&&child.endedAt!==null&&child.reconciledAt===null:
+    child.state==='SPAWN_FAILED'?
+     child.pid===null&&child.startedAt===null&&child.endedAt!==null&&child.errorCode!==null:
+    child.state==='EXITED_UNOBSERVED'?
+     child.pid!==null&&child.startedAt!==null&&child.reconciledAt!==null:false);
+   if(identity&&valuesValid&&phaseValid){
+    childProcess={evidenceState:'VERIFIED',state:child.state,pid:child.pid,
+     startedAt:child.startedAt===null?null:stamp(child.startedAt),
+     endedAt:child.endedAt===null?null:stamp(child.endedAt),
+     reconciledAt:child.reconciledAt===null?null:stamp(child.reconciledAt),
+     exitCode:child.exitCode,signal:child.signal,errorCode:child.errorCode};
+   }else childProcess={...emptyChildProcess,evidenceState:'UNVERIFIED'};
+  }
   maintenanceLedger={
    fileState:'READ',status:ledger.status,identityVerified:true,
    createdAt:stamp(ledger.createdAt),completedAt:terminal?stamp(ledger.completedAt):null,
@@ -4540,7 +4580,8 @@ export function projectWatchdog6199OutcomeReadonly(raw){
    commentPosted:typeof ledger.commentPosted==='boolean'?ledger.commentPosted:null,
    reportUploadStatus:['VERIFIED','PENDING','UNCONFIRMED','REPORT_UPLOAD_PENDING',
     'REPORT_UPLOAD_VERIFIED','REPORT_UPLOAD_UNCONFIRMED'].includes(ledger.reportUploadStatus)?
-    ledger.reportUploadStatus:'UNVERIFIED'
+    ledger.reportUploadStatus:'UNVERIFIED',
+   childProcess
   };
  }
  let installJournal={fileState:files.journal,status:'ABSENT',code:'INSTALL_JOURNAL_ABSENT',
@@ -4618,10 +4659,14 @@ export function projectWatchdog6199OutcomeReadonly(raw){
   markerOwnerMatches,ownerBoundTo6199Request:false
  };
  const allKnown=Object.values(files).every(x=>x==='READ'||x==='ABSENT');
+ const childLifecycleKnown=childProcess.evidenceState!=='UNVERIFIED';
  return {
   schema:'ZGMINI_WATCHDOG_6199_OUTCOME_READONLY_V1',requestId:WATCHDOG_6199_REQUEST,
-  issueNumber:WATCHDOG_6199_ISSUE,status:allKnown?'READ_ONLY_OBSERVED':'STATE_UNKNOWN',
-  code:allKnown?'WATCHDOG_6199_FIXED_LOCAL_EVIDENCE_OBSERVED':'WATCHDOG_6199_FILE_STATE_UNKNOWN',
+  issueNumber:WATCHDOG_6199_ISSUE,
+  status:allKnown&&childLifecycleKnown?'READ_ONLY_OBSERVED':'STATE_UNKNOWN',
+  code:!allKnown?'WATCHDOG_6199_FILE_STATE_UNKNOWN':
+   childLifecycleKnown?'WATCHDOG_6199_FIXED_LOCAL_EVIDENCE_OBSERVED':
+    'WATCHDOG_6199_CHILD_LIFECYCLE_UNVERIFIED',
   files,maintenanceLedger,installJournal,receiverPoll,installLease,
   installSuccessProven:installJournal.status==='SUCCEEDED',
   automaticRetryAllowed:false,operationalWrites:0,providerCalls:0,d1Writes:0
