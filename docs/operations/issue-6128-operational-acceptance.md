@@ -39,6 +39,8 @@
 - 설치 대상은 기존 19개 경로 그대로다. 새 모듈 추가·삭제, ACL 변경, Controller/Maintenance 교체, DB·D1 변경은 포함하지 않는다.
 - **완료 증거:** 명세 검증기 PASS, source ancestry 및 전체 파일 hash 일치, target과 설치 preimage 각 19개 경로의 명확한 대조.
 
+- 현재 PC 상태: [#6176](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6176), Run `47658521575`, 2026-12-06 14:03:54 UTC. Maintenance Receiver `LISTENING`, Maintenance/Automation/Runtime `HEALTHY`, `installLockHeld=false`, `installLockRecoveryRequired=false`, `operationalWrites=0`. [JSON](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/main/results/pc-process-inventory-47658521575-1-operating.json) / [TXT](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/main/results/pc-process-inventory-47658521575-1-operating.txt).
+
 ### 2. 기존 보호 경로로 19→19 설치한다
 
 - 기존 `maintenance-agent.mjs`의 `pc-watchdog-current-refresh` B route를 확인했다. 새 Workflow/Runner 없이 PC 독립 Maintenance Receiver가 Owner 요청을 REST 재확인·단회 Claim한 뒤 고정 source checkout에서 `independent-cas-install.mjs --apply <requestId>`를 호출한다.
