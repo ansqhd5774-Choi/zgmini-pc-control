@@ -68,7 +68,7 @@ test('read-only inspector reports PASS only for eight exact single-action finger
  const fixture=raw();
  let commandLineWasHidden=false;
  const run=await inspectActiveTaskActionFingerprintsReadonly({
-  platform:'win32',systemRoot:'C:\\Windows',
+  platform:'win32',systemRoot:'C:/Windows',
   spawnImpl:(exe,args,options)=>{
    assert.match(exe,/powershell\\.exe$/i);
    assert.equal(options.shell,false);
@@ -84,7 +84,7 @@ test('read-only inspector reports PASS only for eight exact single-action finger
  const partialFixture=raw();
  partialFixture.tasks[2].actionCount=2;
  const partial=await inspectActiveTaskActionFingerprintsReadonly({
-  platform:'win32',systemRoot:'C:\\Windows',
+  platform:'win32',systemRoot:'C:/Windows',
   spawnImpl:()=>({status:0,stdout:JSON.stringify(partialFixture),stderr:''})
  });
  assert.equal(partial.status,'PARTIAL');
