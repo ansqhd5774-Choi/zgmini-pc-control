@@ -58,7 +58,7 @@ const approvedScope=value=>{
  for(const item of value.files){
   const normal=item&&Object.keys(item).sort().join('|')==='change|path';
   const native=item&&Object.keys(item).sort().join('|')==='change|nativeAfter|path'&&
-   item.change==='M'&&item.nativeAfter&&Object.keys(item.nativeAfter).sort().join('|')==='insertions'&&Array.isArray(item.nativeAfter.insertions);
+   item.change==='M'&&item.nativeAfter&&Object.keys(item.nativeAfter).sort().join('|')==='candidateSha256|insertions'&&/^[0-9a-f]{64}$/.test(item.nativeAfter.candidateSha256??'')&&Array.isArray(item.nativeAfter.insertions);
   if(!(normal||native)||!isSafePreimagePath(item.path)||!['M','A'].includes(item.change)||seen.has(item.path.toLowerCase()))return false;
   if(native){try{validateInsertions(item.nativeAfter.insertions,{filePath:item.path});}catch{return false;}}
   seen.add(item.path.toLowerCase());
@@ -190,7 +190,7 @@ export function inspectWriterInstallPreimage(dataRoot,{coreTaskXml,
    scope.files[i].change==='M');
   const nativeTargets=scope.files.filter(x=>x.nativeAfter);
   if(nativeTargets.length){
-   if(!/^[0-9a-f]{40}$/.test(candidateSourceSha??'')||candidateSourceSha!==result.sourceHead)return {...result,status:'BLOCKED',code:'WRITER_NATIVE_AFTER_CANDIDATE_SOURCE_MISMATCH'};
+   if(!/^[0-9a-f]{40}$/.test(candidateSourceSha??''))return {...result,status:'BLOCKED',code:'WRITER_NATIVE_AFTER_CANDIDATE_SOURCE_MISMATCH'};
    const preview=deriveNativeAfterPreview({dataRoot:data,candidateRoot:source,
     candidateSourceSha,files:nativeTargets,fileSystem});
    result.scopedPreimage.nativeAfterStatus={status:preview.status,code:preview.code,
