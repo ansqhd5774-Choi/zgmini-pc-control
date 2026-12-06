@@ -146,7 +146,11 @@ test('lock release uncertainty downgrades effect readback without replay',async(
  const r=await retire(f.proof(),f.io,{digest:f.digest,marketTask:f.marketTask,verifySource:()=>true});
  assert.equal(r.status,'STATE_UNKNOWN');assert.equal(r.taskDisabled,true);
  assert.equal(r.code,'GMH_RETIRE_LOCK_RELEASE_UNVERIFIED');
+ assert.equal(r.disableAttempted,true);
  assert.equal(f.seen.filter(x=>x==='disable').length,1);
+ const safe=sanitizeGmhRetireResult(r,f.request,f.env);
+ assert.equal(safe.status,'STATE_UNKNOWN');assert.equal(safe.taskDisabled,true);
+ assert.equal(safe.taskChanges,1);assert.equal(safe.lockReleased,false);
 });
 
 test('reporter rejects fabricated success',()=>{
