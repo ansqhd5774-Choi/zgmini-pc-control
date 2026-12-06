@@ -54,7 +54,7 @@ export function sanitizeActiveTaskActionFingerprints(raw){
   return {name:r.name,state:r.state,enabled:r.enabled,triggerCount:r.triggerCount,
    repetitionIntervalsSeconds:r.repetitionIntervalsSeconds,repetitionIntervalsStatus:r.repetitionIntervalsStatus,actionCount:r.actionCount,
    actionKind:r.actionKind,xmlSha256:safeSha(r.xmlSha256),actionSha256:safeSha(r.actionSha256),
-   sourceFingerprint:{state:f.state,pathClass:f.pathClass,extension:f.extension,basename:f.basename,sha256:safeSha(f.sha256)},
+   sourceFingerprint:{state:f.state,pathClass:f.pathClass,extension:f.extension,basename:f.basename,sha256:f.state==='READ'&&['DATA','PROJECT','RUNTIME','SYSTEM'].includes(f.pathClass)?safeSha(f.sha256):null},
    lastRunUtc:r.lastRunUtc,nextRunUtc:r.nextRunUtc,lastTaskResult:r.lastTaskResult};
  });
  if(rows.some(x=>!x))return null;
