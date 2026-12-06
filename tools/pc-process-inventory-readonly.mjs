@@ -3737,13 +3737,13 @@ export function inspect6128RefreshRequestBindingReadonly({env=process.env,run=sp
   typeof file.sha==='string';
  let bytes=null,request=null,manifest=null;
  if(checks.MANIFEST_ENCODING){
-  const encoded=file.content.replace(/\\s/g,'');
+  const encoded=file.content.replace(/\s/g,'');
   bytes=Buffer.from(encoded,'base64');
   checks.MANIFEST_BASE64=/^[A-Za-z0-9+/]*={0,2}$/.test(encoded)&&
    bytes.length>0&&bytes.length<=131072&&bytes.toString('base64')===encoded;
  }
  if(bytes&&checks.MANIFEST_BASE64){
-  const blob=Buffer.concat([Buffer.from('blob '+bytes.length+'\\0','utf8'),bytes]);
+  const blob=Buffer.concat([Buffer.from('blob '+bytes.length+'\0','utf8'),bytes]);
   checks.MANIFEST_BLOB_SHA1=createHash('sha1').update(blob).digest('hex')===file.sha;
   checks.MANIFEST_SHA256=createHash('sha256').update(bytes).digest('hex')===
    (typeof rest.body==='string'?(()=>{
