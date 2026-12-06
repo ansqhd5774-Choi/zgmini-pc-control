@@ -1,0 +1,13 @@
+{
+  "schema": "ZGMINI_PC_MAINTENANCE_RESULT_V1",
+  "requestId": "pc-update-18830000-4f1e-4a2e-8c7d-202612060001",
+  "targetControllerSha": "49a554a3b56fa4dfed46c4f42cd640b7b805b4a8",
+  "status": "UNKNOWN",
+  "code": "UPDATE_DRAIN_FAILED",
+  "lastPass": "RECOVERY_REQUIRED",
+  "firstFail": "INTAKE_PAUSED",
+  "actualControllerSha": "d11991167cdb6382a2de90e2de65ef8b41a5e3e1",
+  "recoverySha": null,
+  "protectedStateUnchanged": null,
+  "workflowEnabled": null
+}
