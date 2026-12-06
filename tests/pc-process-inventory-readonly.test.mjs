@@ -4921,7 +4921,7 @@ test('6128 fixed request binding compares CLI, REST and pinned manifest without 
   user:{id:327938088,login:'ansqhd5774-Choi'},labels,pull_request:null};
  const mainSha='a'.repeat(40);
  const blobSha=createHash('sha1').update(Buffer.concat([
-  Buffer.from('blob '+manifestBytes.length+'\\0','utf8'),manifestBytes
+  Buffer.from('blob '+manifestBytes.length+'\0','utf8'),manifestBytes
  ])).digest('hex');
  const manifestFile={type:'file',path:manifestPath,encoding:'base64',
   content:manifestBytes.toString('base64'),sha:blobSha};
