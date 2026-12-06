@@ -214,8 +214,23 @@ export async function entry({event,env,root,io=nativeIO()}={}){
  }
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
- let result;try{result=await entry({event:JSON.parse(fs.readFileSync(process.env.GITHUB_EVENT_PATH,'utf8')),env:process.env,root:path.join(process.env.GITHUB_WORKSPACE,'writer-b-control')});}
- catch(e){result={schema:'ZGMINI_GMH_TASK_RETIRE_RESULT_V1',status:'PREFLIGHT_STOP',code:/^GMH_RETIRE_[A-Z0-9_]+$/.test(e?.code??'')?e.code:'GMH_RETIRE_SETUP_STOP',taskDisabled:false,providerCalls:0,sourceWrites:0,sqliteWrites:0,d1Writes:0,taskChanges:0,retry:'NO_REPLAY'};}
- fs.writeFileSync(path.join(process.env.RUNNER_TEMP,'gmh-task-retire-result.json'),JSON.stringify(result)+'\n',{flag:'wx'});
+ let result,stage='EVENT_PATH_READ';
+ try{
+  const eventRaw=fs.readFileSync(process.env.GITHUB_EVENT_PATH,'utf8');
+  stage='EVENT_JSON_PARSE';
+  const event=JSON.parse(eventRaw);
+  stage='ENTRY_EXECUTION';
+  result=await entry({event,env:process.env,root:path.join(process.env.GITHUB_WORKSPACE,'writer-b-control')});
+ }catch(e){
+  const code=/^GMH_RETIRE_[A-Z0-9_]{3,100}$/.test(e?.code??'')?e.code:'GMH_RETIRE_CLI_'+stage+'_STOP';
+  result={schema:'ZGMINI_GMH_TASK_RETIRE_RESULT_V1',status:'PREFLIGHT_STOP',code,
+   taskDisabled:false,providerCalls:0,sourceWrites:0,sqliteWrites:0,d1Writes:0,taskChanges:0,retry:'NO_REPLAY'};
+ }
+ try{
+  fs.writeFileSync(path.join(process.env.RUNNER_TEMP,'gmh-task-retire-result.json'),JSON.stringify(result)+'\\n',{flag:'wx'});
+ }catch{
+  process.stderr.write('GMH_RETIRE_CLI_RESULT_WRITE_STOP\\n');
+  process.exitCode=1;
+ }
  console.log(result.status+' '+result.code);if(result.status!=='PASS')process.exitCode=1;
 }
