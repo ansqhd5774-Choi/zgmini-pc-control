@@ -153,6 +153,26 @@ test('lock release uncertainty downgrades effect readback without replay',async(
  assert.equal(safe.taskChanges,1);assert.equal(safe.lockReleased,false);
 });
 
+test('PowerShell read-only preflight exposes only fixed stage codes and exact root path',()=>{
+ const source=readFileSync(new URL('../tools/gmh-task-retire-once.mjs',import.meta.url),'utf8');
+ const paths=[...source.matchAll(/GetFolder\('(\\+)'\)/g)].map(x=>x[1].length);
+ assert.deepEqual(paths,[1,1]);
+ for(const required of [
+  "$stage='TASK_SCHEDULER_CONNECT'",
+  "$stage='TASK_FOLDER_READ'",
+  "$stage='TARGET_TASK_READ'",
+  "$stage='PROTECTED_TASK_READ'",
+  "$stage='TARGET_XML_READ'",
+  "$stage='PROTECTED_XML_READ'",
+  "$stage='SOURCE_PROCESS_READ'",
+  "$stage='OTHER_TASK_XML_READ'",
+  "code=('GMH_RETIRE_READ_'+$stage+'_FAILED')",
+  'GMH_RETIRE_POWERSHELL_EXIT_STOP',
+  'GMH_RETIRE_POWERSHELL_READ_CODE_STOP'
+ ])assert.ok(source.includes(required),required);
+ assert.doesNotMatch(source,/process\.stderr\.write\([^\n]*(?:stdout|stderr|CommandLine|Exception)/);
+});
+
 test('reporter rejects fabricated success',()=>{
  const f=fixture();
  assert.equal(sanitizeGmhRetireResult({status:'PASS',code:'GMH_EXACT_TASK_DISABLED_READBACK_VERIFIED',taskDisabled:true},f.request,f.env).status,'STATE_UNKNOWN');
