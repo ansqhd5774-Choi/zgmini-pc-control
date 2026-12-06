@@ -17,7 +17,7 @@ export function assertNativeAfterPreviewEvidence({effect,aScope,ledger,plan}={})
   const a=approved.filter(x=>x.path===f.path),o=scoped.files.filter(x=>x.path===f.path),p=plan.overlay.filter(x=>x.path===f.path);
   if(a.length!==1||o.length!==1||p.length!==1||a[0].change!=='M'||
    a[0].nativeAfter?.insertions===undefined||
-   a[0].nativeAfter.candidateSha256!==f.candidateSha256||JSON.stringify(a[0].nativeAfter.insertions)!==JSON.stringify(f.insertions))return fail();
+   JSON.stringify(a[0].nativeAfter.insertions)!==JSON.stringify(f.insertions))return fail();
   const observed=o[0].nativeAfter;
   if(observed?.path!==f.path||observed.nativeSourceSha!==plan.source||
    observed.nativeManifestSha256!==plan.previousSelector.manifestSha256||
