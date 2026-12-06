@@ -1,0 +1,21 @@
+{
+  "schema": "ZGMINI_PRESWITCH_INTAKE_RECOVERY_V1",
+  "requestId": "pc-update-18830000-4f1e-4a2e-8c7d-202612060001",
+  "issueNumber": 6197,
+  "actualControllerSha": "d11991167cdb6382a2de90e2de65ef8b41a5e3e1",
+  "rejectedTargetSha": "49a554a3b56fa4dfed46c4f42cd640b7b805b4a8",
+  "sourceSha": "e00dfbda15bf4287263243fd976190dc926b4213",
+  "proofCommitment": "9a4eeba21d4e04d50a4318d0ed259b80a7eb4330c89e7aacea29c273c38f2334",
+  "cas": {
+    "ledger": "889aec3239f4e7c14f43c4de1be931cdce92d0b46401452acd91fda0e2381225",
+    "owner": "d4bb7e1aa750e6002ee6a9144bf14e0c50bc57424fd5ed5e69b3b9596aadc540",
+    "marker": "e6fb3b8c471e75ec57a81498d6ab6164c405f703fa12e5a89757e87f9ea3c8ea",
+    "backlog": "bbd9cb7f42cae249abad58988595630d6cac7ab05bb29a47d78903da71afffb4",
+    "approval": "31d73e4fad27d05387ce6f212cccfdb51ce024d42a2f2512b81567ce2b0d41d2",
+    "host": "5f61ae5fd8bb35458f20133fed95ac76325e1f5f2964e42047209623eeb9c7fd",
+    "supervisor": "621b012517c5334fadcf7a71e9d37515c89caf9c857126fc41e5b50ad652c062",
+    "maintenance": "5508893fe6f4edc510d95b816c4009f50874eec80d9c9d98ff91b4017475fcfe",
+    "stage": "5b6b529f357b0ccc020eb776e42202d05e978520ec56f659ee356e342657b631",
+    "protection": "f38fb5330c50555cbaa6deaaaeb967bf1f740948e9167f2f671cb2d74c83cf82"
+  }
+}
