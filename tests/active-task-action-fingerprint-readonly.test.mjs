@@ -9,7 +9,7 @@ function raw(overrides={}){
  return {schema:'ZGMINI_ACTIVE_TASK_ACTION_FINGERPRINTS_READONLY_V1',
   observedAtUtc:'2026-12-07T00:00:00.000Z',taskCount:8,
   tasks:ACTIVE_TASK_NAMES.map(name=>({
-   name,state:'Ready',enabled:true,triggerCount:1,repetitionIntervalsSeconds:[60],
+   name,state:'Ready',enabled:true,triggerCount:1,repetitionIntervalsSeconds:[60],repetitionIntervalsStatus:'READ',
    actionCount:1,actionKind:'NODE',xmlSha256:sha,actionSha256:sha,
    sourceFingerprint:{state:'READ',pathClass:'PROJECT',extension:'.mjs',
     basename:'local-cycle.mjs',sha256:sha},
