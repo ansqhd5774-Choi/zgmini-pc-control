@@ -168,7 +168,7 @@ export function deriveNativeAfterPreview({dataRoot,candidateRoot,candidateSource
   const data=fileSystem.realpathSync.native(dataRoot),base=path.dirname(data);
   if(path.basename(data).toLowerCase()!=='data'||path.basename(base).toLowerCase()!=='zgmini'||(strictWindowsRoots&&path.parse(base).root.toLowerCase()!=='e:\\'))return nativeAfterFailure('NATIVE_AFTER_DATA_ROOT_STOP');
   const candidate=fileSystem.realpathSync.native(candidateRoot);
-  if(candidate.toLowerCase()!==path.resolve(candidateRoot).toLowerCase()||!nativeAfterInside(path.dirname(candidate),candidate)||nativeAfterGitHead(candidate,runGit)!==candidateSourceSha)return nativeAfterFailure('NATIVE_AFTER_CANDIDATE_HEAD_STOP');
+  if(candidate.toLowerCase()!==path.resolve(candidateRoot).toLowerCase()||!nativeAfterInside(base,candidate)||nativeAfterGitHead(candidate,runGit)!==candidateSourceSha)return nativeAfterFailure('NATIVE_AFTER_CANDIDATE_HEAD_STOP');
   const configPath=path.join(data,'pc-writer','config.json');
   const configBytes=nativeAfterRead(configPath,data,{fileSystem,maxBytes:131072,minBytes:2}),config=JSON.parse(configBytes.toString('utf8'));
   const selector=config?.coreRelease;
