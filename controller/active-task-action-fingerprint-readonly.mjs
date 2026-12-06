@@ -46,7 +46,7 @@ export function sanitizeActiveTaskActionFingerprints(raw){
    !(r.lastTaskResult===null||Number.isSafeInteger(r.lastTaskResult)))return null;
   const f=r.sourceFingerprint;
   if(!f||!FILE_STATES.has(f.state)||!['DATA','PROJECT','RUNTIME','SYSTEM','OUTSIDE','UNKNOWN'].includes(f.pathClass)||
-   !(f.extension===null||(typeof f.extension==='string'&&/^\\.[a-z0-9]{1,12}$/.test(f.extension)))||
+   !(f.extension===null||(typeof f.extension==='string'&&/^\.[a-z0-9]{1,12}$/.test(f.extension)))||
    !(f.basename===null||(typeof f.basename==='string'&&/^[A-Za-z0-9_. -]{1,120}$/.test(f.basename)))||
    !(f.sha256===null||SHA.test(f.sha256)))return null;
   const time=v=>v===null||(typeof v==='string'&&Number.isFinite(Date.parse(v)));
@@ -78,10 +78,8 @@ export async function inspectActiveTaskActionFingerprintsReadonly(options={}){
   return {status:'STATE_UNKNOWN',code:proc?.error?.code==='ETIMEDOUT'?'POWERSHELL_TIMEOUT':'POWERSHELL_QUERY_FAILED',
    taskFingerprints:null,operationalWrites:0,providerCalls:0,d1Writes:0,taskChanges:0};
  const stdout=proc.stdout;
- if(result.status!=='PASS')return {status:'STATE_UNKNOWN',code:result.code,taskFingerprints:null,
-  operationalWrites:0,providerCalls:0,d1Writes:0,taskChanges:0};
  let raw;
- try{raw=JSON.parse(result.stdout.replace(/^\\uFEFF/,'').trim());}catch{
+ try{raw=JSON.parse(stdout.replace(/^\\uFEFF/,'').trim());}catch{
   return {status:'STATE_UNKNOWN',code:'TASK_ACTION_FINGERPRINT_JSON_INVALID',taskFingerprints:null,
    operationalWrites:0,providerCalls:0,d1Writes:0,taskChanges:0};
  }
