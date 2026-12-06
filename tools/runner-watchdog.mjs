@@ -51,9 +51,7 @@ export const independentCasBundleFiles=Object.freeze([
  'tools/independent-writer/writer-install-preimage-readonly.mjs',
  'tools/independent-writer/pc-source-readonly.mjs',
  'tools/independent-writer/fixed-readonly-bytes.mjs',
- 'tools/independent-writer/preimage-manifest-contract.mjs',
- 'tools/independent-writer/native-after-preview-readonly.mjs',
- 'tools/independent-writer/insert-only-patch.mjs'
+ 'tools/independent-writer/preimage-manifest-contract.mjs'
 ]);
 // The watchdog itself is hash-pinned by INSTALL.json. Verify every module
 // before loading any CAS dependency so unverified top-level code cannot run.
