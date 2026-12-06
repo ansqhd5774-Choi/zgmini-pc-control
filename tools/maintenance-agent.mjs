@@ -192,14 +192,47 @@ const isSha=value=>typeof value==="string"&&SHA40.test(value);
 const safeString=(value,pattern)=>typeof value==="string"&&pattern.test(value)?value:null;
 
 function defaultExecFile(file,args,options={}){
+  const {onSpawn,onExit,onSpawnError,...execOptions}=options;
+  const notify=(callback,value)=>{try{if(typeof callback==='function')callback(Object.freeze(value));}catch{/* telemetry cannot change child execution */}};
   return new Promise((resolve,reject)=>{
-    nodeExecFile(file,args,{windowsHide:true,shell:false,encoding:"utf8",maxBuffer:2_000_000,
-      ...options},(error,stdout,stderr)=>{
-      if(error){error.stdout=stdout;error.stderr=stderr;reject(error);return;}
-      resolve({stdout,stderr});
+    let result=null,closed=false,settled=false;
+    const finish=()=>{
+      if(settled||!result||!closed)return;
+      settled=true;
+      if(result.error){result.error.stdout=result.stdout;result.error.stderr=result.stderr;reject(result.error);}
+      else resolve({stdout:result.stdout,stderr:result.stderr});
+    };
+    const child=nodeExecFile(file,args,{windowsHide:true,shell:false,encoding:'utf8',
+      maxBuffer:2_000_000,...execOptions},(error,stdout,stderr)=>{result={error,stdout,stderr};finish();});
+    child.once('spawn',()=>notify(onSpawn,{pid:child.pid,startedAt:new Date().toISOString()}));
+    child.once('error',error=>notify(onSpawnError,{
+      errorCode:safeCode(error?.code??error?.name),endedAt:new Date().toISOString()}));
+    child.once('close',(exitCode,signal)=>{
+      const endedAt=new Date().toISOString();
+      notify(onExit,{exitCode:Number.isInteger(exitCode)?exitCode:null,
+        signal:typeof signal==='string'&&/^[A-Z0-9]+$/.test(signal)?signal:null,endedAt});
+      closed=true;finish();
     });
   });
 }
+function inspectWindowsChildProcess(pid){
+  if(process.platform!=='win32'||!Number.isSafeInteger(pid)||pid<1||pid>2147483647)
+    return {state:'UNKNOWN',processStartedAt:null};
+  const script=`$target=${pid};$p=Get-Process -Id $target -ErrorAction SilentlyContinue;if($null -eq $p){exit 3};[Console]::Out.WriteLine($p.StartTime.ToUniversalTime().ToString('o'))`;
+  const systemRoot=process.env.SystemRoot??process.env.WINDIR??'C:\\Windows';
+  const executable=path.join(systemRoot,'System32','WindowsPowerShell','v1.0','powershell.exe');
+  try{
+    const output=execFileSync(executable,['-NoLogo','-NoProfile','-NonInteractive','-Command',script],{
+      cwd:systemRoot,windowsHide:true,shell:false,timeout:5000,maxBuffer:4096,encoding:'utf8',
+      env:safeUpdaterEnv()
+    }).trim();
+    const started=Date.parse(output);
+    return Number.isFinite(started)?{state:'ALIVE',processStartedAt:new Date(started).toISOString()}:
+      {state:'UNKNOWN',processStartedAt:null};
+  }catch(error){return error?.status===3?{state:'EXITED',processStartedAt:null}:
+    {state:'UNKNOWN',processStartedAt:null};}
+}
+
 function safeUpdaterEnv(source=process.env){
   // The updater is an out-of-band Windows process, never an Actions job.
   // GitHub auth, service tokens, NODE_OPTIONS and arbitrary host env are withheld.
@@ -805,7 +838,24 @@ export function normalizedResult(request,result,code){
       targetWatchdogSourceSha:isSha(request.targetWatchdogSourceSha)?request.targetWatchdogSourceSha:null,
       watchdogManifestSha256:SHA256.test(request.watchdogManifestSha256??'')?request.watchdogManifestSha256:null,
       watchdogStage:typeof from.watchdogStage==='string'&&/^[A-Z][A-Z0-9_]{0,79}$/.test(from.watchdogStage)?from.watchdogStage:null,
-      automaticRetryAllowed:false}:{}),
+      automaticRetryAllowed:false,
+      ...(from.childProcess?.schema==='ZGMINI_WATCHDOG_CHILD_LIFECYCLE_V1'&&
+        from.childProcess.requestId===request.requestId&&from.childProcess.sourceSha===request.targetWatchdogSourceSha&&
+        from.childProcess.manifestSha256===request.watchdogManifestSha256?{childProcess:{
+          schema:'ZGMINI_WATCHDOG_CHILD_LIFECYCLE_V1',
+          state:['STARTING','SPAWNED','EXITED','SPAWN_FAILED','EXITED_UNOBSERVED'].includes(from.childProcess.state)?from.childProcess.state:'STARTING',
+          pid:Number.isSafeInteger(from.childProcess.pid)&&from.childProcess.pid>0?from.childProcess.pid:null,
+          startedAt:typeof from.childProcess.startedAt==='string'&&Number.isFinite(Date.parse(from.childProcess.startedAt))?
+            new Date(Date.parse(from.childProcess.startedAt)).toISOString():null,
+          endedAt:typeof from.childProcess.endedAt==='string'&&Number.isFinite(Date.parse(from.childProcess.endedAt))?
+            new Date(Date.parse(from.childProcess.endedAt)).toISOString():null,
+          reconciledAt:typeof from.childProcess.reconciledAt==='string'&&Number.isFinite(Date.parse(from.childProcess.reconciledAt))?
+            new Date(Date.parse(from.childProcess.reconciledAt)).toISOString():null,
+          exitCode:Number.isInteger(from.childProcess.exitCode)?from.childProcess.exitCode:null,
+          signal:typeof from.childProcess.signal==='string'&&/^[A-Z0-9]+$/.test(from.childProcess.signal)?from.childProcess.signal:null,
+          errorCode:typeof from.childProcess.errorCode==='string'&&/^[A-Z][A-Z0-9_]{0,79}$/.test(from.childProcess.errorCode)?
+            from.childProcess.errorCode:null
+        }}:{})}:{}),
     ...(writer?{
       writerEffectSha256:SHA256.test(request.writerEffectSha256??'')?request.writerEffectSha256:null,
       ...(nativeRegistration?{coreReleaseMode:from.coreReleaseMode,nativeRegistrationVerified:true,runtimeVerified:false}:{}),
@@ -940,6 +990,7 @@ export function createMaintenanceAgent({
   independentExecution=false,independentReceiverDispatch=()=>false,
   watchdogRefreshOrigin=()=>false,watchdogRefreshCheckout=createWatchdogRefreshSourceCheckout,
   watchdogRefreshReadResult=readWatchdogRefreshInstallResult,
+  watchdogChildProcessProbe=inspectWindowsChildProcess,
   writerSourceCheckout=createIndependentWriterSourceCheckout,
   writerCandidateCheckout=(request,options)=>createWriterIsolatedCheckout({kind:'candidate',...request},options),
   writerAdapterLoad=entry=>import(pathToFileURL(entry).href),
@@ -956,6 +1007,7 @@ export function createMaintenanceAgent({
   const root=assertTrustedRoot(stateDir);
   if(typeof independentExecution!=='boolean'||typeof independentReceiverDispatch!=='function'||repo!==CONTROL_REPOSITORY||!Array.isArray(allowedActors)||!allowedActors.length
     ||typeof updateScript!=="string"||!path.isAbsolute(updateScript)
+    ||typeof watchdogChildProcessProbe!=='function'
     ||typeof leaseRoot!=="string"||!path.isAbsolute(leaseRoot)
     ||!Number.isInteger(leaseAttempts)||leaseAttempts<1||leaseAttempts>120
     ||!Number.isInteger(leaseWaitMs)||leaseWaitMs<0||leaseWaitMs>500){
@@ -1264,6 +1316,37 @@ export function createMaintenanceAgent({
   function persistLedger(entry){
     atomicReplace(ledgerPath(entry.requestId),JSON.stringify(entry,null,2)+"\n");
   }
+
+  function persistWatchdogChildLifecycle(identity,lifecycle){
+    const current=loadLedger(identity.requestId);
+    if(!current||current.issueNumber!==identity.issueNumber||
+       current.bodyDigest!==identity.bodyDigest||current.fingerprint!==identity.fingerprint||
+       current.targetWatchdogSourceSha!==identity.sourceSha||
+       current.watchdogManifestSha256!==identity.manifestSha256||
+       current.status!=='RUNNING'||current.result!==null)
+      throw coded('WATCHDOG_REFRESH_CHILD_LEDGER_CAS_MISMATCH');
+    const value={
+      schema:'ZGMINI_WATCHDOG_CHILD_LIFECYCLE_V1',
+      requestId:identity.requestId,issueNumber:identity.issueNumber,
+      sourceSha:identity.sourceSha,manifestSha256:identity.manifestSha256,
+      state:['STARTING','SPAWNED','EXITED','SPAWN_FAILED','EXITED_UNOBSERVED'].includes(lifecycle.state)?lifecycle.state:'STARTING',
+      pid:Number.isSafeInteger(lifecycle.pid)&&lifecycle.pid>0&&lifecycle.pid<=2147483647?lifecycle.pid:null,
+      startedAt:typeof lifecycle.startedAt==='string'&&Number.isFinite(Date.parse(lifecycle.startedAt))?
+        new Date(Date.parse(lifecycle.startedAt)).toISOString():null,
+      endedAt:typeof lifecycle.endedAt==='string'&&Number.isFinite(Date.parse(lifecycle.endedAt))?
+        new Date(Date.parse(lifecycle.endedAt)).toISOString():null,
+      reconciledAt:typeof lifecycle.reconciledAt==='string'&&Number.isFinite(Date.parse(lifecycle.reconciledAt))?
+        new Date(Date.parse(lifecycle.reconciledAt)).toISOString():null,
+      exitCode:Number.isInteger(lifecycle.exitCode)?lifecycle.exitCode:null,
+      signal:typeof lifecycle.signal==='string'&&/^[A-Z0-9]+$/.test(lifecycle.signal)?lifecycle.signal:null,
+      errorCode:typeof lifecycle.errorCode==='string'&&/^[A-Z][A-Z0-9_]{0,79}$/.test(lifecycle.errorCode)?
+        lifecycle.errorCode:null
+    };
+    const updated={...current,childProcess:value};
+    persistLedger(updated);
+    return updated;
+  }
+
   async function acknowledgeAcceptedRequest(entry){
     // One bounded, best-effort receipt on this original Issue. It is not a
     // heartbeat or a success result, and delivery failure must not block apply.
@@ -1710,7 +1793,8 @@ export function createMaintenanceAgent({
       status:observed.status,watchdogStage:observed.stage,
       lastPass:observed.status==='SUCCEEDED'?'HEALTHY_AFTER_RELEASE':'NONE',
       firstFail:observed.status==='SUCCEEDED'?'NONE':observed.code,
-      protectedStateUnchanged:observed.status==='SUCCEEDED'?true:null
+      protectedStateUnchanged:observed.status==='SUCCEEDED'?true:null,
+      childProcess:observed.childProcess??loadLedger(request.requestId)?.childProcess??null
     },observed.code);
     const prior=loadLedger(request.requestId);
     if(prior){
@@ -1722,9 +1806,45 @@ export function createMaintenanceAgent({
       if(prior.status==='RUNNING'&&watchdogRefreshWorker?.requestId!==raw.requestId){
         const observed=watchdogRefreshReadResult(journalRequest);
         if(observed.status!=='RUNNING')settled=persistResult(prior,toResult(observed));
-        else if(observed.code==='WATCHDOG_REFRESH_JOURNAL_NOT_OBSERVED'&&
-          Date.now()-Date.parse(prior.createdAt)>120000)
-          settled=persistResult(prior,toResult({status:'UNKNOWN',code:'WATCHDOG_REFRESH_INSTALL_OUTCOME_UNKNOWN'}));
+        else if(observed.code==='WATCHDOG_REFRESH_JOURNAL_NOT_OBSERVED'){
+          const child=prior.childProcess;
+          const identityMatches=child?.schema==='ZGMINI_WATCHDOG_CHILD_LIFECYCLE_V1'&&
+            child.requestId===raw.requestId&&child.issueNumber===issue.number&&
+            child.sourceSha===raw.sourceSha&&child.manifestSha256===raw.manifestSha256;
+          if(identityMatches&&child.state==='SPAWN_FAILED'){
+            settled=persistResult(prior,toResult({status:'BLOCKED',
+              code:'WATCHDOG_REFRESH_CHILD_SPAWN_FAILED',childProcess:child}));
+          }else if(identityMatches&&child.state==='EXITED'){
+            settled=persistResult(prior,toResult({status:'UNKNOWN',
+              code:'WATCHDOG_REFRESH_CHILD_EXITED_WITHOUT_JOURNAL',childProcess:child}));
+          }else if(identityMatches&&child.state==='SPAWNED'&&Number.isSafeInteger(child.pid)&&
+              typeof child.startedAt==='string'&&Number.isFinite(Date.parse(child.startedAt))){
+            let probe={state:'UNKNOWN'};
+            try{probe=watchdogChildProcessProbe(child.pid)??probe;}catch{/* unknown is fail-closed */}
+            if(probe.state==='ALIVE'&&Number.isFinite(Date.parse(probe.processStartedAt))&&
+               Math.abs(Date.parse(probe.processStartedAt)-Date.parse(child.startedAt))<=5000){
+              // The exact PID/start-time identity is alive. Keep RUNNING after receiver restart.
+            }else if(probe.state==='EXITED'){
+              const reconciled=persistWatchdogChildLifecycle({
+                requestId:raw.requestId,issueNumber:issue.number,bodyDigest,fingerprint,
+                sourceSha:raw.sourceSha,manifestSha256:raw.manifestSha256
+              },{...child,state:'EXITED_UNOBSERVED',reconciledAt:now()});
+              settled=persistResult(reconciled,toResult({status:'UNKNOWN',
+                code:'WATCHDOG_REFRESH_CHILD_EXITED_WITHOUT_JOURNAL',childProcess:reconciled.childProcess}));
+            }else if(probe.state==='ALIVE'){
+              settled=persistResult(prior,toResult({status:'UNKNOWN',
+                code:'WATCHDOG_REFRESH_CHILD_PID_REUSED_OR_IDENTITY_MISMATCH',childProcess:child}));
+            }else if(Date.now()-Date.parse(prior.createdAt)>120000){
+              settled=persistResult(prior,toResult({status:'UNKNOWN',
+                code:'WATCHDOG_REFRESH_CHILD_IDENTITY_UNVERIFIED',childProcess:child}));
+            }
+          }else if(Date.now()-Date.parse(prior.createdAt)>120000){
+            settled=persistResult(prior,toResult({status:'UNKNOWN',
+              code:identityMatches?'WATCHDOG_REFRESH_CHILD_START_NOT_CONFIRMED':
+                'WATCHDOG_REFRESH_CHILD_LIFECYCLE_UNAVAILABLE',
+              childProcess:identityMatches?child:null}));
+          }
+        }
       }
       if(TERMINAL.has(settled.status)&&settled.result){
         const delivered=await deliverReports(settled,request.operation);
@@ -1761,20 +1881,64 @@ export function createMaintenanceAgent({
         if(current?.number!==issue.number||current.body!==actual.body)
           throw coded('WATCHDOG_REFRESH_REST_BINDING_INVALID');
         validateWatchdogRefreshRequest(current,prepared.manifestBytes);
+        const identity={requestId:raw.requestId,issueNumber:issue.number,bodyDigest,fingerprint,
+          sourceSha:raw.sourceSha,manifestSha256:raw.manifestSha256};
+        entry=persistWatchdogChildLifecycle(identity,{state:'STARTING'});
         invoked=true;
-        // Exact existing --apply command; no shell or Issue-provided command.
+        // Fixed apply only. Store process lifecycle, never command line, env or raw output.
         try{
           await execFileImpl(nodeBinary,[plan.script,'--apply',raw.requestId],{
             cwd:plan.checkout,shell:false,windowsHide:true,timeout:0,maxBuffer:2_000_000,
-            env:{...safeUpdaterEnv(),ZGMINI_WATCHDOG_REFRESH_MANIFEST_SHA256:raw.manifestSha256}});
-        }catch{/* The existing installer journal, not exit/console output, decides. */}
+            env:{...safeUpdaterEnv(),ZGMINI_WATCHDOG_REFRESH_MANIFEST_SHA256:raw.manifestSha256},
+            onSpawn:event=>{entry=persistWatchdogChildLifecycle(identity,
+              {state:'SPAWNED',pid:event.pid,startedAt:event.startedAt});},
+            onExit:event=>{
+              const previous=loadLedger(raw.requestId)?.childProcess??{};
+              entry=persistWatchdogChildLifecycle(identity,
+                {...previous,state:previous.state==='SPAWN_FAILED'?'SPAWN_FAILED':'EXITED',
+                 endedAt:event.endedAt,exitCode:event.exitCode,signal:event.signal});
+            },
+            onSpawnError:event=>{
+              const previous=loadLedger(raw.requestId)?.childProcess??{};
+              entry=persistWatchdogChildLifecycle(identity,
+                {...previous,state:previous.state==='SPAWNED'?'EXITED':'SPAWN_FAILED',
+                 errorCode:event.errorCode,endedAt:event.endedAt});
+            }
+          });
+        }catch(error){
+          entry=loadLedger(raw.requestId)??entry;
+          const child=entry.childProcess??null;
+          if(child?.state==='SPAWN_FAILED'){
+            persistResult(entry,toResult({status:'BLOCKED',code:'WATCHDOG_REFRESH_CHILD_SPAWN_FAILED',childProcess:child}));
+            return;
+          }
+          if(child?.state==='EXITED'){
+            const journal=watchdogRefreshReadResult(journalRequest);
+            if(journal.status!=='RUNNING')persistResult(entry,toResult(journal));
+            else persistResult(entry,toResult({status:'UNKNOWN',
+              code:'WATCHDOG_REFRESH_CHILD_EXITED_WITHOUT_JOURNAL',childProcess:child}));
+            return;
+          }
+          persistResult(entry,toResult({status:'UNKNOWN',
+            code:'WATCHDOG_REFRESH_CHILD_EXECUTION_OUTCOME_UNKNOWN',childProcess:child}));
+          return;
+        }
+        entry=loadLedger(raw.requestId)??entry;
+        const child=entry.childProcess??null;
         const result=watchdogRefreshReadResult(journalRequest);
         if(result.status!=='RUNNING')persistResult(entry,toResult(result));
-        else if(result.code==='WATCHDOG_REFRESH_JOURNAL_NOT_OBSERVED')
-          persistResult(entry,toResult({status:'UNKNOWN',code:'WATCHDOG_REFRESH_INSTALL_OUTCOME_UNKNOWN'}));
+        else if(result.code==='WATCHDOG_REFRESH_JOURNAL_NOT_OBSERVED'){
+          if(child?.state==='EXITED')persistResult(entry,toResult({status:'UNKNOWN',
+            code:'WATCHDOG_REFRESH_CHILD_EXITED_WITHOUT_JOURNAL',childProcess:child}));
+          else if(child?.state==='SPAWN_FAILED')persistResult(entry,toResult({status:'BLOCKED',
+            code:'WATCHDOG_REFRESH_CHILD_SPAWN_FAILED',childProcess:child}));
+          else persistResult(entry,toResult({status:'UNKNOWN',
+            code:'WATCHDOG_REFRESH_CHILD_LIFECYCLE_UNVERIFIED',childProcess:child}));
+        }
       }catch(error){
+        entry=loadLedger(raw.requestId)??entry;
         persistResult(entry,toResult({status:invoked?'UNKNOWN':'BLOCKED',
-          code:safeCode(error?.code??error?.message)}));
+          code:safeCode(error?.code??error?.message),childProcess:entry.childProcess??null}));
       }
     }).catch(()=>{/* Preserve claim for journal reconciliation. */})
       .finally(()=>{if(watchdogRefreshWorker===worker)watchdogRefreshWorker=null;});

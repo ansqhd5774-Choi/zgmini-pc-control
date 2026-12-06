@@ -2726,6 +2726,67 @@ test('Watchdog result requires exact terminal installer journal and never permit
  fs.writeFileSync(file,'{"partial":');assert.equal(observe().status,'RUNNING');
 });
 
+test('Watchdog refresh records spawn failure distinctly and never retries apply',async t=>{
+ const root=fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()),'zgmini-refresh-spawn-failed-'));
+ t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+ const leaseRoot=path.join(root,'leases');fs.mkdirSync(leaseRoot);
+ const checkout=path.join(root,'checkout');fs.mkdirSync(checkout);
+ const requestId='22345678-1234-4123-8123-123456789abc',sourceSha='a'.repeat(40),
+  mainSha='b'.repeat(40),runnerName='zgmini-pc-04',title='pc-watchdog-current-refresh';
+ const bytes=Buffer.from(JSON.stringify({schema:'ZGMINI_INDEPENDENT_CAS_INSTALL_V1',
+  mode:'REFRESH_19_TO_19_CAS',scope:'OPERATOR_WATCHDOG_ABC_WITH_ONE_GUARDIAN_ROTATION',
+  requestId,sourceSha,expectedRunnerName:runnerName}));
+ const manifestSha256=digest(bytes),manifestPath='approvals/independent-cas-activations/'+requestId+'.json';
+ const body=JSON.stringify({schema:'ZGMINI_INDEPENDENT_CAS_REMOTE_REFRESH_V1',operation:'current-bundle-refresh',
+  requestId,sourceSha,runnerName,manifestSha256});
+ const labels=[{name:'pc-maintenance'},{name:'pc-independent'}];
+ const issue={number:88,title,state:'OPEN',body,author:{login:ACTOR},labels};
+ const actual={number:88,title,state:'open',body,user:{id:327938088,login:ACTOR},labels};
+ const file={type:'file',path:manifestPath,encoding:'base64',content:bytes.toString('base64'),
+  sha:crypto.createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex')};
+ let origin=false,applyCalls=0;
+ const execFileImpl=async(binary,args,options)=>{
+  if(binary==='node'){
+   applyCalls++;
+   assert.equal(options.shell,false);
+   assert.deepEqual(args,[path.join(checkout,'tools/independent-cas-install.mjs'),'--apply',requestId]);
+   options.onSpawnError({errorCode:'ENOENT',endedAt:'2026-12-07T02:00:00.000Z'});
+   throw Object.assign(new Error('executable not available'),{code:'ENOENT'});
+  }
+  let value;
+  if(args[0]==='repo')value={isPrivate:true,nameWithOwner:REPO};
+  else if(args[0]==='issue'&&args[1]==='comment')return {stdout:''};
+  else if(args[0]==='issue'&&args[1]==='list')value=[{number:88,title,updatedAt:'now'}];
+  else if(args[0]==='issue'&&args[1]==='view')value=issue;
+  else if(args[1]==='user')value={id:327938088,login:ACTOR};
+  else if(args[1]==='repos/'+REPO)value={id:1442936296,full_name:REPO,owner:{id:327938088}};
+  else if(args[1]==='repos/'+REPO+'/issues/88')value=actual;
+  else if(args[1]==='repos/'+REPO+'/branches/main')value={name:'main',commit:{sha:mainSha}};
+  else if(args[1]==='repos/'+REPO+'/contents/'+manifestPath+'?ref='+mainSha)value=file;
+  else assert.fail('unexpected '+args);
+  return {stdout:JSON.stringify(value)};
+ };
+ const agent=createMaintenanceAgent({stateDir:root,leaseRoot,nodeBinary:'node',execFileImpl,
+  independentReceiverDispatch:()=>true,watchdogRefreshOrigin:()=>origin,
+  watchdogRefreshCheckout:async()=>({checkout,sourceSha,mainSha,manifestPath,
+   script:path.join(checkout,'tools/independent-cas-install.mjs'),binding:{requestId,sourceSha,runnerName}}),
+  watchdogRefreshReadResult:()=>({status:'RUNNING',code:'WATCHDOG_REFRESH_JOURNAL_NOT_OBSERVED'})});
+ assert.equal((await agent.processIssue(issue)).status,'BLOCKED');
+ origin=true;
+ const first=await agent.pollOnce();
+ assert.equal(first[0].status,'RUNNING');
+ await agent.waitForWatchdogRefresh();
+ const ledger=agent.loadLedger(requestId);
+ assert.equal(applyCalls,1);
+ assert.equal(ledger.status,'BLOCKED');
+ assert.equal(ledger.result.code,'WATCHDOG_REFRESH_CHILD_SPAWN_FAILED');
+ assert.equal(ledger.childProcess.state,'SPAWN_FAILED');
+ assert.equal(ledger.childProcess.pid,null);
+ assert.equal(ledger.childProcess.errorCode,'ENOENT');
+ assert.equal(ledger.result.childProcess.state,'SPAWN_FAILED');
+ assert.equal(ledger.result.automaticRetryAllowed,false);
+});
+
 test('Watchdog refresh claims before nonblocking apply and uses exact journal result',async t=>{
  const root=fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()),'zgmini-refresh-worker-'));
  t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
@@ -2752,7 +2813,11 @@ test('Watchdog refresh claims before nonblocking apply and uses exact journal re
    applies++;assert.equal(options.shell,false);assert.deepEqual(args,[path.join(checkout,'tools/independent-cas-install.mjs'),'--apply',requestId]);
    assert.equal(options.env.ZGMINI_WATCHDOG_REFRESH_MANIFEST_SHA256,manifestSha256);
    assert.equal(agent.loadLedger(requestId).status,'RUNNING');
-   entered();await new Promise(resolve=>{release=resolve;});terminal=true;return {stdout:'not trusted'};
+   options.onSpawn({pid:43210,startedAt:'2026-12-07T01:00:00.000Z'});
+   assert.equal(agent.loadLedger(requestId).childProcess.state,'SPAWNED');
+   entered();await new Promise(resolve=>{release=resolve;});terminal=true;
+   options.onExit({exitCode:0,signal:null,endedAt:'2026-12-07T01:00:01.000Z'});
+   return {stdout:'not trusted'};
   }
   let v;
   if(args[0]==='repo')v={isPrivate:true,nameWithOwner:REPO};
@@ -2779,6 +2844,18 @@ test('Watchdog refresh claims before nonblocking apply and uses exact journal re
  const first=await agent.pollOnce();assert.equal(first[0].status,'RUNNING');
  await started;
  assert.equal(agent.hasActiveWatchdogRefresh(),true);
+ const restartedAgent=createMaintenanceAgent({stateDir:root,leaseRoot,nodeBinary:'node',execFileImpl,
+  independentReceiverDispatch:()=>true,watchdogRefreshOrigin:()=>true,
+  watchdogChildProcessProbe:pid=>{
+   assert.equal(pid,43210);
+   return {state:'ALIVE',processStartedAt:'2026-12-07T01:00:00.000Z'};
+  },
+  watchdogRefreshCheckout:async()=>{assert.fail('a restarted Receiver must not stage or re-execute the install');},
+  watchdogRefreshReadResult:()=>({status:'RUNNING',code:'WATCHDOG_REFRESH_JOURNAL_NOT_OBSERVED'})});
+ const afterRestart=await restartedAgent.processIssue(issue);
+ assert.equal(afterRestart.code,'DUPLICATE_REQUEST_SUPPRESSED');
+ assert.equal(restartedAgent.loadLedger(requestId).status,'RUNNING');
+ assert.equal(restartedAgent.loadLedger(requestId).childProcess.state,'SPAWNED');
  const repeated=await agent.pollOnce();assert.equal(repeated[0].code,'DUPLICATE_REQUEST_SUPPRESSED');
  assert.equal(applies,1);
  release();await agent.waitForWatchdogRefresh();
@@ -2786,5 +2863,10 @@ test('Watchdog refresh claims before nonblocking apply and uses exact journal re
  assert.equal(settled.result.targetWatchdogSourceSha,sourceSha);
  assert.equal(settled.result.watchdogStage,'HEALTHY_AFTER_RELEASE');
  assert.equal(settled.result.automaticRetryAllowed,false);assert.equal(settled.result.targetControllerSha,null);
+ assert.deepEqual(settled.childProcess,{schema:'ZGMINI_WATCHDOG_CHILD_LIFECYCLE_V1',
+  requestId,issueNumber:87,sourceSha,manifestSha256,state:'EXITED',pid:43210,
+  startedAt:'2026-12-07T01:00:00.000Z',endedAt:'2026-12-07T01:00:01.000Z',
+  reconciledAt:null,exitCode:0,signal:null,errorCode:null});
+ assert.equal(settled.result.childProcess.state,'EXITED');
  assert.equal(agent.hasActiveWatchdogRefresh(),false);
 });

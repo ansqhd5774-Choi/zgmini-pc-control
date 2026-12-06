@@ -4546,18 +4546,20 @@ export function projectWatchdog6199OutcomeReadonly(raw){
  let installJournal={fileState:files.journal,status:'ABSENT',code:'INSTALL_JOURNAL_ABSENT',
   stage:null,at:null,identityVerified:false};
  if(files.journal==='READ'){
-  if(journal?.requestId!==WATCHDOG_6199_REQUEST||
-    (journal.sourceSha!==undefined&&journal.sourceSha!==WATCHDOG_6199_SOURCE_SHA)||
-    code(journal.code)==='UNVERIFIED')
+  if(journal?.requestId!==WATCHDOG_6199_REQUEST)
    return unknown('WATCHDOG_6199_JOURNAL_IDENTITY_INVALID');
+  // The installer creates this exact pre-terminal journal before creating
+  // backup files; sourceSha/code/schema are only present in terminal records.
   if(journal.status==='RUNNING'){
-   installJournal={fileState:'READ',status:'RUNNING',code:code(journal.code),
-    stage:null,at:null,identityVerified:true};
+   if(journal.stage!=='CLAIMED')
+    return unknown('WATCHDOG_6199_RUNNING_JOURNAL_SHAPE_INVALID');
+   installJournal={fileState:'READ',status:'RUNNING',code:'INSTALL_JOURNAL_RUNNING',
+    stage:'CLAIMED',at:null,identityVerified:true};
   }else if(journal.schema==='ZGMINI_INDEPENDENT_CAS_INSTALL_RESULT_V1'&&
    journal.sourceSha===WATCHDOG_6199_SOURCE_SHA&&
    ['PASS','ROLLED_BACK','STATE_UNKNOWN'].includes(journal.status)&&
    stamp(journal.at)&&typeof journal.stage==='string'&&
-   /^[A-Z][A-Z0-9_]{0,79}$/.test(journal.stage)){
+   /^[A-Z][A-Z0-9_]{0,79}$/.test(journal.stage)&&code(journal.code)!=='UNVERIFIED'){
    const mapped=journal.status==='PASS'&&
     journal.code==='INDEPENDENT_CAS_INSTALLED_AND_GUARDIAN_ATTESTED'&&
     journal.stage==='HEALTHY_AFTER_RELEASE'?'SUCCEEDED':
