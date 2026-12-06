@@ -7,7 +7,7 @@ import {inspectPcSource} from './pc-source-readonly.mjs';
 import {readFixedReadonlyBytes} from './fixed-readonly-bytes.mjs';
 import {isSafePreimagePath,PREIMAGE_SOURCE_ROOT} from './preimage-manifest-contract.mjs';
 import {deriveNativeAfterPreview} from './native-after-preview-readonly.mjs';
-import {validateInsertions} from '../writer-b/insert-only-patch.mjs';
+import {validateInsertions} from './insert-only-patch.mjs';
 
 const sha256=bytes=>createHash('sha256').update(bytes).digest('hex');
 const SHA40=/^[0-9a-f]{40}$/i;
