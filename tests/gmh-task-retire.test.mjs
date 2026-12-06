@@ -32,7 +32,7 @@ function fixture(){
   approvalManifestSha256:sha(bytes)};
  const env={GITHUB_REPOSITORY:request.controlRepository,GITHUB_EVENT_NAME:'issues',
   GITHUB_EVENT_ACTION:'opened',GITHUB_RUN_ATTEMPT:'1',GITHUB_ACTOR:'ansqhd5774-Choi',
-  GITHUB_SHA:'a'.repeat(40),GITHUB_RUN_ID:'123'};
+  GITHUB_SHA:'a'.repeat(40),ZGMINI_CONTROL_SHA:'c'.repeat(40),GITHUB_RUN_ID:'123'};
  const event={repository:{id:1442936296,full_name:env.GITHUB_REPOSITORY,private:false,owner:{id:327938088,login:env.GITHUB_ACTOR}},
   sender:{id:327938088,login:env.GITHUB_ACTOR},issue:{number:100,title:OPERATION,
    user:{id:327938088,login:env.GITHUB_ACTOR},labels:[{name:'pc-writer-b-install'}],
@@ -68,7 +68,8 @@ function fixture(){
 test('exact approved retirement backs up before disabling and preserves all protected state',async()=>{
  const f=fixture(),r=await retire(f.proof(),f.io,{digest:f.digest,marketTask:f.marketTask,verifySource:()=>true});
  console.log('GMH_RETIRE_SUCCESS_FIXTURE',JSON.stringify(r));
- assert.equal(r.status,'PASS',JSON.stringify(r));assert.equal(r.taskDisabled,true);assert.equal(r.taskChanges,1);
+ assert.equal(r.status,'PASS',JSON.stringify(r));assert.equal(r.taskDisabled,true);
+ assert.equal(r.controlSha,f.env.ZGMINI_CONTROL_SHA);assert.equal(r.taskChanges,1);
  assert.equal(r.protectedTaskUnchanged,true);assert.equal(r.runningInstancesBefore,0);
  assert.equal(r.sourceProcessesBefore,0);assert.equal(r.noFutureHttpGuaranteed,false);
  assert.deepEqual(f.seen,['acquire','claim','backup','disable','release:false']);
@@ -197,11 +198,14 @@ test('dedicated public GMH workflow uses exact identities, Main ancestry and sha
   'cancel-in-progress: false',
   'runs-on: [self-hosted, Windows, X64, zgmini-pc-control]',
   'fetch-depth: 0',
+  'ref: refs/heads/main',
   'GITHUB_EVENT_ACTION: ${{ github.event.action }}',
+  'ZGMINI_CONTROL_SHA: ${{ steps.control.outputs.commit }}',
   'gmh-task-retire-once.mjs',
   'gmh-task-retire-report.mjs'
  ])assert.ok(workflow.includes(required),required);
  assert.doesNotMatch(workflow,/workflow_dispatch:|schedule:/);
+ assert.ok(!workflow.includes('ref: ${{ github.sha }}'));
  assert.ok(!privateWriter.includes("github.event.issue.title == '"+OPERATION+"'"));
  assert.ok(!privateWriter.includes('gmh-task-retire-once.mjs'));
 });
