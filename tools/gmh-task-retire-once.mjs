@@ -159,7 +159,7 @@ export async function retire(proof,io,{digest=sha,marketTask=inspectMarketParque
   if(lock)try{await io.release(lock,id,retain)}catch{releaseFailed=true;}
  }
  if(releaseFailed)return {...result,status:'STATE_UNKNOWN',
-  code:'GMH_RETIRE_LOCK_RELEASE_UNVERIFIED',lockReleased:false};
+  code:'GMH_RETIRE_LOCK_RELEASE_UNVERIFIED',lockReleased:false,disableAttempted:attempted};
  return result;
 }
 function readManifest(root,relative){
