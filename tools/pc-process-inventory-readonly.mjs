@@ -35,6 +35,7 @@ import {createHash} from 'node:crypto';
 import {R6_TARGET,R6_SOURCE_SHA256,R6_CONTROLLER_SHA,R6_CONTROLLER_FILES} from '../watchdog-b/standby-r6-contract.mjs';
 import {inspectTask as inspectMarketParquetTask} from './marketparquet-task-source-readonly.mjs';
 import {inspectServiceTaskInventoryReadonly} from '../controller/process-inventory-readonly.mjs';
+import {inspectActiveTaskActionFingerprintsReadonly,ACTIVE_TASK_ACTIONS_PROBE} from '../controller/active-task-action-fingerprint-readonly.mjs';
 import {inspectSecArchiveCoverage} from './company-sec-archive-coverage-readonly.mjs';
 import {identityCollectionContext} from './independent-cas-operation-handlers.mjs';
 import {inspectCompanyUniverseSources} from '../controller/company-universe-sources-readonly.mjs';
@@ -119,6 +120,7 @@ const CNN_B_PINS_PROBE='cnn-sidecar-b-preimage-pins-readonly';
 const CNN_B_RESOURCE_PROBE='cnn-sidecar-b-resource-readonly';
 const CNN_B_CORE_PROBE='cnn-sidecar-b-core-readonly';
 const W06_FIXED_TASK_PROBE=W06_TASK_CADENCE_PROBE;
+const ACTIVE_TASK_ACTIONS_FIXED_PROBE=ACTIVE_TASK_ACTIONS_PROBE;
 const MAX_BYTES=32768;
 const R3_WATCHDOG_PREIMAGE_PROBE='controller-standby-watchdog-preimage-readonly';
 const R3_WMI_PROBE='controller-standby-runner-wmi-readonly';
@@ -876,6 +878,7 @@ export function authenticateProcess(event,env,role){
   const isCnnBResources=withW05&&raw.probe===CNN_B_RESOURCE_PROBE;
   const isCnnBCore=withW05&&raw.probe===CNN_B_CORE_PROBE;
    const isW06Task=withW05&&raw.probe===W06_FIXED_TASK_PROBE;
+ const isActiveTaskActions=withW05&&raw.probe===ACTIVE_TASK_ACTIONS_FIXED_PROBE;
   const isR3Watchdog=withW05&&raw.probe===R3_WATCHDOG_PREIMAGE_PROBE;
  const isR3Wmi=withW05&&raw.probe===R3_WMI_PROBE;
  const isOrphanSeatMap=withW05&&raw.probe===ORPHAN_SEAT_MAP_PROBE;
@@ -901,7 +904,7 @@ export function authenticateProcess(event,env,role){
  const allowedOperatingProbe=withRecoveryCas||isRecoverySnapshot||isCiReceiver||isBacklog||isHttpProvider||is5186Receipt||is5187Receipt||is5188Receipt||is5189Receipt||isW06FixedReceipt||isW06CurrentPoint||isW01Public||isMarketTask||isHttp32||isW03Private||isCompanySources||isCompanySecCoverage||isCompanyIdentityContext||is5829Recovery||isFullMaintenance||isOperator||is2960||is3409||isEr1Postcheck||is3516||is4938||is5259||is4834||
   isD05Writer||isD05PrivateReceipt||isD05Theme||isD05Registration||is3160||isW052821Recovery||
   isCnnStaticGuard||isCnnGitPredicates||isCnnBPins||isCnnBResources||
-  isCnnBCore||isW06Task||is6128WatchdogCas||isR3Watchdog||isR3Wmi||isOrphanSeatMap||isOrphanConsoleCohort||isOrphanOwnerCas||isOrphanSelfNonce||isOrphanSixBirth||isOrphanSixBinary||isMaintenanceReceiver||isR4Runtime||isR5Runtime||isR6Runtime||isS6Preimage||isS6NextPreimage||isS6Predrain||isS6Journal||isS6CurrentJournal||isS6ReceiverLedger||isR4GuardianOrigin||isCiPolicyCas||isWatchdog6199Outcome;
+  isCnnBCore||isW06Task||isActiveTaskActions||is6128WatchdogCas||isR3Watchdog||isR3Wmi||isOrphanSeatMap||isOrphanConsoleCohort||isOrphanOwnerCas||isOrphanSelfNonce||isOrphanSixBirth||isOrphanSixBinary||isMaintenanceReceiver||isR4Runtime||isR5Runtime||isR6Runtime||isS6Preimage||isS6NextPreimage||isS6Predrain||isS6Journal||isS6CurrentJournal||isS6ReceiverLedger||isR4GuardianOrigin||isCiPolicyCas||isWatchdog6199Outcome;
  const acceptedProbe=(role==='operating'&&allowedOperatingProbe)||
   (role==='handoff'&&(isCiReceiptRoot||isCiActivation||isCiNativeLocal));
  if(!raw||(!basic&&!withJobs&&!withW05&&!withW06Reference&&!withRecoveryCas)||
@@ -960,6 +963,7 @@ export function authenticateProcess(event,env,role){
    ...(isCnnBResources?{cnnSidecarBResources:true}:{}),
    ...(isCnnBCore?{cnnSidecarBCore:true}:{}),
     ...(isW06Task?{w06TaskCadence:true}:{}),
+   ...(isActiveTaskActions?{activeTaskActionFingerprints:true}:{}),
    ...(isR3Watchdog?{watchdogR3Preimage:true}:{}),
   ...(isR3Wmi?{standbyRunnerWmi:true}:{}),
    ...(isOrphanSeatMap?{orphanSeatMap:true}:{}),
@@ -4815,6 +4819,10 @@ export function collect(role,ctx,env=process.env){
   const targetEndpointStatus=readTargetEndpointStatus();
   return {...base,...classifyHttpProviderReadback(observedHttpHostRoster,targetEndpointStatus)};
  }
+ if(ctx.activeTaskActionFingerprints===true){
+  return inspectActiveTaskActionFingerprintsReadonly().then(observed=>
+   ({...base,status:observed.status,code:observed.code,activeTaskActionFingerprints:observed}));
+ }
  if(ctx.marketTaskReadonly===true){
   return collectMarketTaskAndLegacyGmhReadonly().then(observed=>({...base,...observed}));
  }
@@ -5109,6 +5117,7 @@ export function toText(r){
   ...(r.companyIdentityContext?['companyIdentityContext='+JSON.stringify(r.companyIdentityContext)]:[]),
   ...(r.watchdog5829Checkpoint?['watchdog5829Checkpoint='+JSON.stringify(r.watchdog5829Checkpoint)]:[]),
   ...(r.w06FixedReceipt?['w06FixedReceipt='+JSON.stringify(r.w06FixedReceipt)]:[]),
+  ...(r.activeTaskActionFingerprints?['activeTaskActionFingerprints='+JSON.stringify(r.activeTaskActionFingerprints)]:[]),
   ...(r.w06CurrentPoint?['w06CurrentPoint='+JSON.stringify(r.w06CurrentPoint)]:[]),
   ...(r.w01PublicV2?['w01PublicV2='+JSON.stringify(r.w01PublicV2)]:[]),
   ...(r.s6PredrainInputs?[

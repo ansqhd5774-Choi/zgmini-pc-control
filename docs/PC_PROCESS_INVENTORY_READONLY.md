@@ -47,3 +47,24 @@ PASS/PROCESS_INVENTORY_COLLECTED는 **한 시점에 프로세스 정보를 수�
 ## C3160 Snapshot 이중 읽기 — 유지 사유
 
 `c3160-rollback-cas-readonly`는 별도 명시 요청에서만 실행되며 일반 인벤토리 경로에 포함되지 않는다. Snapshot 및 현재 파일의 두 번 읽기는 각 읽기 바이트가 같은지 확인하는 변경 감지(CAS)다. 이를 제거하면 읽기 도중 파일 변경을 탐지하지 못하므로 현재 유지한다. 이 코드는 파일을 두 번 읽지만 SHA-256은 검증된 첫 번째 바이트에 대해 한 번만 계산한다. 따라서 이중 해시가 아니라 안정성 확인을 위한 이중 읽기다.
+
+
+## #6200 고정 활성 Task 액션 지문 조회 — 별도 선택형 read-only probe
+
+운영 PC의 기존 `pc-process-inventory-readonly` Issue 계약에 `"probe":"active-task-action-fingerprints-readonly"` 하나만 추가한다. 호출자는 Task 이름, 경로, 명령, 인수, 파일을 지정할 수 없다. 도구 내부의 고정 8개 allowlist만 순회한다.
+
+Allowlist:
+- `ZGMINI-PC-Breadth-R10V9-Publication`
+- `ZGMINI-PC-Breadth-R10V9-Shadow`
+- `ZGMINI-PC-CNN-Minute`
+- `ZGMINI-PC-Configured-Themes`
+- `ZGMINI-PC-GetMarketHistory-ETF`
+- `ZGMINI-PC-Local-Core`
+- `ZGMINI-PC-Local-Korea`
+- `ZGMINI-PC-US-Breadth-R1`
+
+반환은 Task 이름/상태/Enabled, trigger 수와 반복 초, 마지막·다음 실행시각 및 LastTaskResult, action 수와 안전한 action kind, Task XML SHA-256, Execute+Arguments 조합의 SHA-256, 그리고 인수에서 유일하게 추출된 script 후보의 허용 root class·확장자·basename·파일 SHA-256으로 제한한다. 파일은 DATA/PROJECT/RUNTIME/SYSTEM의 고정 범위만 읽고 1MiB 제한, reparse-point 거부, 길이·시간·SHA 이중 읽기 일치를 요구한다. 후보 경로가 없거나 여러 개면 NOT_FOUND/AMBIGUOUS/UNKNOWN으로 남긴다. 원문 XML·Execute·Arguments·전체 경로·WorkingDirectory·계정·환경변수·명령행·파일 내용은 결과에 포함하지 않는다.
+
+이 probe는 조회 당시의 Task action identity와 bounded launcher/source 후보만 확인한다. Task 실행 성공, 공급자 통신 성공, 수집·파싱·저장·계산·게시 성공을 뜻하지 않는다. 이 증거를 #1980 활성 공급처 레지스트리에 연결할 때도 consumer role/result lineage는 별도 증거가 필요하다.
+
+금지: Task 실행·활성/비활성·등록/수정, 프로세스 종료, 공급자 호출, SQLite/DB/D1 열기·쓰기, 네트워크 조회, 스케줄 변경, 공개 집계/화면 반영. 운영 읽기 결과는 기존 JSON/TXT 원자적 결과쌍과 requestId/runId/Runner provenance 계약을 그대로 사용한다.
