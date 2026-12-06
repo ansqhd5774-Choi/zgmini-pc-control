@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
+import {coreSourceContextForDataRoot} from './core-source-context.mjs';
 
 const SHA40=/^[0-9a-f]{40}$/i;
 const KEY=/^[a-z][a-z0-9_-]{0,48}$/;
@@ -153,7 +154,7 @@ function defaultGitHead(dir){
  catch{return null;}
 }
 
-export function inspectReleaseCalendarRuntime(dataRoot,{fileSystem=fs,gitHead=defaultGitHead,coreTaskXml=null}={}){
+export function inspectReleaseCalendarRuntime(dataRoot,{fileSystem=fs,gitHead=defaultGitHead,coreTaskXml=null,sourceContext=coreSourceContextForDataRoot}={}){
  const out={status:'BLOCKED',code:'RELEASE_CALENDAR_DATA_ROOT_UNVERIFIED',
   evidenceLevel:'CHECKPOINT_AND_SOURCE_INVENTORY_NOT_LIVE_PROCESS',runtimeSourceVerified:false,
   configuredSourceSha:null,collection:null,earningsApiRequestObservations:null,coreTask:null,candidates:[],candidateCount:0,gitSkippedCandidates:0,
@@ -186,6 +187,8 @@ export function inspectReleaseCalendarRuntime(dataRoot,{fileSystem=fs,gitHead=de
  }
  const config=jsonFile(path.join(home,'config.json'),65536)?.body;
  out.configuredSourceSha=sha([config?.source?.sha,config?.source?.commit,config?.source?.commitSha,config?.source,config?.sourceSha].find(sha));
+ const context=sourceContext(dataRoot),native=context&&context.mode!=='LEGACY'?context:null;
+ if(native){out.configuredLegacySourceSha=out.configuredSourceSha;out.configuredSourceSha=native.operational?.sourceSha??null;out.sourceScope=native.operational?.scope??'NATIVE_UNVERIFIED';}
  const saved=jsonFile(path.join(home,'local-collection-last-run.json'),131072);
  if(saved){
   const report=saved.body?.releaseCalendar;
@@ -205,13 +208,16 @@ export function inspectReleaseCalendarRuntime(dataRoot,{fileSystem=fs,gitHead=de
  // Unlike the old 64-entry inventory, a large root does not skip every child.
  const projectRoot=path.join(root,'projects');
  let gitCalls=0;
- for(const parent of [projectRoot,path.join(projectRoot,'legacy')]){
+ for(const parent of [...(native?[path.join(projectRoot,'core-releases')]:[]),projectRoot,path.join(projectRoot,'legacy')]){
   const resolvedParent=real(parent);
   if(!resolvedParent||!inside(root,resolvedParent))continue;
   let entries;try{entries=fileSystem.readdirSync(resolvedParent,{withFileTypes:true})}catch{continue;}
   if(entries.length>2048){out.inventoryTruncated=true;entries=entries.slice(0,2048);}
   for(const item of entries){
    if(!item.isDirectory()||item.isSymbolicLink?.())continue;
+   const nativeParent=parent===path.join(projectRoot,'core-releases');
+   const nativeIdentity=nativeParent?native?.identities?.[item.name]:null;
+   if(nativeParent&&nativeIdentity?.status!=='VERIFIED')continue;
    const dir=path.join(resolvedParent,item.name),resolved=real(dir);
    if(!resolved||!inside(root,resolved))continue;
    const collector=safeFile(path.join(resolved,'scripts','pc-writer','collect-local.mjs'),1048576);
@@ -242,9 +248,14 @@ export function inspectReleaseCalendarRuntime(dataRoot,{fileSystem=fs,gitHead=de
    const canGit=trustedGit&&gitCalls<6;
    if(trustedGit&&!canGit)out.gitSkippedCandidates++;
    if(canGit)gitCalls++;
-   const head=canGit?gitHead(resolved):null;
+   const head=nativeIdentity?.sourceSha??(canGit?gitHead(resolved):null);
+   const nativeFiles=nativeIdentity?new Map(nativeIdentity.files.map(f=>[f.path,f.sha256])):null;
+   const nativeBytesVerified=!!nativeFiles&&[['scripts/pc-writer/collect-local.mjs',collector],['lib/release-calendar.mjs',module],['scripts/pc-writer/release-calendar.mjs',runner]].every(([p,f])=>nativeFiles.get(p)===hash(f.bytes));
+   if(nativeIdentity&&!nativeBytesVerified){out.inventoryTruncated=true;continue;}
+   if(nativeBytesVerified&&context.active?.sourceSha===head)out.runtimeSourceVerified=true;
    const collectorText=collector.bytes.toString('utf8');
    out.candidates.push({path:path.relative(root,resolved).replaceAll('\\','/'),head,
+    ...(nativeIdentity?{sourceEvidence:'VERIFIED_NATIVE_MANIFEST',nativeSourceVerified:nativeBytesVerified}:{}),
     matchesConfiguredSource:!!head&&head===out.configuredSourceSha,
     matchesCollectionSource:!!head&&head===out.collection?.sourceSha,
     collectorCallsCalendar:/\bcollectReleaseCalendar\s*\(/.test(collectorText),

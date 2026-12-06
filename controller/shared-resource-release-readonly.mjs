@@ -7,6 +7,7 @@ import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
+import {coreSourceContextForDataRoot} from './core-source-context.mjs';
 
 const SHA40=/^[a-f0-9]{40}$/;
 const DATA_ROOT=String.raw`E:\ZGmini\data`;
@@ -38,8 +39,11 @@ export function classifySharedResourceSamples(first,second){
  const idle=x=>x.task.enabled===true&&x.task.state===3&&
    x.task.instances===0&&x.task.relatedProcesses===0&&
    x.task.unknownProcessLines===0&&x.coreLock===false;
+ const selection=x=>x.nativeSelection===undefined?null:x.nativeSelection;
+ const validSelection=x=>x===null||x&&SHA40.test(x.sourceSha??'')&&/^[a-f0-9]{64}$/.test(x.manifestSha256??'')&&typeof x.activationId==='string'&&/^[a-f0-9-]{36}$/.test(x.activationId);
+ if(!validSelection(selection(first))||!validSelection(selection(second)))return unknown('SHARED_RESOURCE_NATIVE_SELECTION_UNVERIFIED');
  const stable=first.taskXmlSha256===second.taskXmlSha256&&
-   first.configSourceSha===second.configSourceSha;
+   first.configSourceSha===second.configSourceSha&&JSON.stringify(selection(first))===JSON.stringify(selection(second));
  const writerFree=idle(first)&&idle(second)&&stable&&
    first.writerLock===false&&second.writerLock===false;
  const writerBusy=[first,second].some(x=>x.writerLock||x.coreLock||
@@ -51,6 +55,7 @@ export function classifySharedResourceSamples(first,second){
   observedAt:new Date(second.observedAtMs).toISOString(),
   sampleCount:2,sourceStable:stable,observedConfigSourceSha:second.configSourceSha,
   taskXmlStable:first.taskXmlSha256===second.taskXmlSha256,
+  ...(selection(second)?{observedNativeSelection:selection(second)}:{}),
   resources:Object.freeze({
    'writer-source':Object.freeze({state:writerState,
      releaseCondition:'CORE_IDLE_WINDOW_VERIFIED',
@@ -75,7 +80,7 @@ function fixedLockState(file){
 
 /** No caller paths, commands or resource key. Requires fixed installed layout. */
 export function nativeSharedResourceSample({dataRoot,queryTask,
- platform=process.platform,probe=spawnSync,clock=Date.now}={}){
+ platform=process.platform,probe=spawnSync,clock=Date.now,sourceContext=coreSourceContextForDataRoot}={}){
  if(platform!=='win32'||typeof queryTask!=='function')throw Error('WINDOWS_TASK_REQUIRED');
  const canonical=fs.realpathSync.native(dataRoot);
  if(path.win32.normalize(canonical).toLowerCase()!==
@@ -109,7 +114,11 @@ export function nativeSharedResourceSample({dataRoot,queryTask,
     typeof observation.stdout!=='string'||observation.stdout.length>2048)
   throw Error('TASK_PROBE_FAILED');
  const task=JSON.parse(observation.stdout.trim());
+ const context=sourceContext(dataRoot);
+ if(context&&context.mode!=='LEGACY'&&!context.selected)throw Error('NATIVE_SOURCE_UNVERIFIED');
+ const selected=context?.mode!=='LEGACY'?context?.selected:null;
  return {task,taskXmlSha256:hash(taskXml),configSourceSha:sourceSha,
+   ...(selected?{nativeSelection:{sourceSha:selected.sourceSha,manifestSha256:selected.manifestSha256,activationId:context.nativeCore.selected.activationId??context.nativeCore.selected.requestId}}:{}),
    coreLock:fixedLockState(path.win32.join(root,'local-cycle.lock')),
    writerLock:fixedLockState(path.win32.join(root,'writer-source-install.lock')),
    observedAtMs:clock()};
