@@ -17,8 +17,9 @@ function verifyEvent(event,env){
  need(env?.GITHUB_REPOSITORY===REPO&&env.GITHUB_EVENT_NAME==='issues'&&
   env.GITHUB_EVENT_ACTION==='opened'&&env.GITHUB_RUN_ATTEMPT==='1'&&
   env.GITHUB_ACTOR===OWNER&&RUN.test(env.GITHUB_RUN_ID??'')&&SHA40.test(env.GITHUB_SHA??'')&&
-  event?.repository?.full_name===REPO&&event.repository.private===true&&
-  event.sender?.login===OWNER&&event.issue?.user?.login===OWNER&&
+  event?.repository?.full_name===REPO&&event.repository.id===1442936296&&event.repository.private===false&&
+  event.repository.owner?.id===327938088&&event.sender?.login===OWNER&&event.sender?.id===327938088&&
+  event.issue?.user?.login===OWNER&&event.issue?.user?.id===327938088&&
   event.issue?.title===OPERATION&&!event.issue.pull_request&&
   event.issue.labels?.some(x=>x.name==='pc-writer-b-install')&&
   Number.isSafeInteger(event.issue.number)&&event.issue.number>0,
