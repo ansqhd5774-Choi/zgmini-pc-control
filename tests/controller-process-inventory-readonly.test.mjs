@@ -29,7 +29,7 @@ const serviceJson=JSON.stringify({
  observedAtUtc:'2026-12-01T00:00:00.000Z',
  services:[{name:'ZGMINIController',state:'Running',startMode:'Auto'}],
  serviceStatus:'OK',tasks:[{name:'ZGMINI-Controller',state:'Ready'}],
- taskStatus:'OK',taskFingerprints:[{name:'ZGMINI-PC-GetMarketHistory-ETF',enabled:true,state:'Ready',xmlSha256:'a'.repeat(64),actionSha256:'b'.repeat(64),actionCount:1,triggerCount:3,principalSha256:'c'.repeat(64),runningInstances:0,lastRunTimeUtc:'2026-12-01T00:00:00.000Z',lastTaskResult:0}],taskFingerprintStatus:'OK',startup:['ZGMINI_WATCHDOG.vbs'],startupStatus:'OK'
+ taskStatus:'OK',taskFingerprints:[{name:'ZGMINI-PC-GetMarketHistory-ETF',enabled:true,state:'Ready',xmlSha256:'a'.repeat(64),actionSha256:'b'.repeat(64),actionCount:1,triggerCount:3,principalSha256:'c'.repeat(64),runningInstances:0,sourceProcesses:0,lastRunTimeUtc:'2026-12-01T00:00:00.000Z',lastTaskResult:0}],taskFingerprintStatus:'OK',startup:['ZGMINI_WATCHDOG.vbs'],startupStatus:'OK'
 });
 
 test('fixed PowerShell runner uses encoded fixed script without shell',async()=>{
@@ -72,6 +72,7 @@ test('service/task inventory is a separate optional observation',async()=>{
  assert.equal(result.snapshot.tasks[0].state,'Ready');
  assert.equal(result.snapshot.taskFingerprints[0].name,'ZGMINI-PC-GetMarketHistory-ETF');
  assert.equal(result.snapshot.taskFingerprints[0].runningInstances,0);
+ assert.equal(result.snapshot.taskFingerprints[0].sourceProcesses,0);
  assert.equal(result.snapshot.taskFingerprints[0].actionSha256,'b'.repeat(64));
 });
 
