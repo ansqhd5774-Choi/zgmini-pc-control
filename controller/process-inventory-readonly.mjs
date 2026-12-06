@@ -28,12 +28,14 @@ try{
  $target=Get-ScheduledTask -TaskName $targetName -ErrorAction Stop
  $xml=Export-ScheduledTask -TaskName $targetName -ErrorAction Stop
  $utf8=[Text.Encoding]::UTF8
- $xmlHash=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($utf8.GetBytes([string]$xml))).ToLowerInvariant()
+ $hash=New-Object Security.Cryptography.SHA256CryptoServiceProvider
+ $xmlHash=([BitConverter]::ToString($hash.ComputeHash($utf8.GetBytes([string]$xml)))).Replace('-','').ToLowerInvariant()
  $actions=@($target.Actions)
  if($actions.Count -ne 1){throw 'ACTION_COUNT'}
  $actionText=[string]$actions[0].Execute+([string][char]10)+[string]$actions[0].Arguments
- $actionHash=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($utf8.GetBytes($actionText))).ToLowerInvariant()
- $principalHash=[Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($utf8.GetBytes([string]$target.Principal.UserId))).ToLowerInvariant()
+ $actionHash=([BitConverter]::ToString($hash.ComputeHash($utf8.GetBytes($actionText)))).Replace('-','').ToLowerInvariant()
+ $principalHash=([BitConverter]::ToString($hash.ComputeHash($utf8.GetBytes([string]$target.Principal.UserId)))).Replace('-','').ToLowerInvariant()
+ $hash.Dispose()
  $service=New-Object -ComObject Schedule.Service;$service.Connect()
  $comTask=$service.GetFolder('\').GetTask($targetName)
  $instances=[int]$comTask.GetInstances(0).Count
