@@ -4551,7 +4551,8 @@ export function projectWatchdog6199OutcomeReadonly(raw){
    const valuesValid=validState&&validPid(child?.pid)&&
     validStamp(child?.startedAt)&&validStamp(child?.endedAt)&&validStamp(child?.reconciledAt)&&
     validExitCode(child?.exitCode)&&validSignal(child?.signal)&&validError(child?.errorCode);
-   const phaseValid=child.state==='STARTING'?
+   const phaseValid=child!==null&&typeof child==='object'&&!Array.isArray(child)&&(
+    child.state==='STARTING'?
      child.pid===null&&child.startedAt===null&&child.endedAt===null&&child.reconciledAt===null:
     child.state==='SPAWNED'?
      child.pid!==null&&child.startedAt!==null&&child.endedAt===null&&child.reconciledAt===null:
@@ -4560,7 +4561,7 @@ export function projectWatchdog6199OutcomeReadonly(raw){
     child.state==='SPAWN_FAILED'?
      child.pid===null&&child.startedAt===null&&child.endedAt!==null&&child.errorCode!==null:
     child.state==='EXITED_UNOBSERVED'?
-     child.pid!==null&&child.startedAt!==null&&child.endedAt!==null&&child.reconciledAt!==null:false;
+     child.pid!==null&&child.startedAt!==null&&child.endedAt!==null&&child.reconciledAt!==null:false);
    if(identity&&valuesValid&&phaseValid){
     childProcess={evidenceState:'VERIFIED',state:child.state,pid:child.pid,
      startedAt:child.startedAt===null?null:stamp(child.startedAt),
