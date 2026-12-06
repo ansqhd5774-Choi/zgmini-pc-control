@@ -5,7 +5,7 @@ import path from 'node:path';
 import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {readFixedReadonlyBytes} from './fixed-readonly-bytes.mjs';
-import {applyApprovedInsertions,validateInsertions} from '../writer-b/insert-only-patch.mjs';
+import {applyApprovedInsertions,validateInsertions} from './insert-only-patch.mjs';
 
 const sha256=b=>createHash('sha256').update(b).digest('hex');
 const SHA40=/^[a-f0-9]{40}$/;
