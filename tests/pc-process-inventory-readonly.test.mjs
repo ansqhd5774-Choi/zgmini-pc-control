@@ -4975,6 +4975,110 @@ test('fixed #6199 readonly projection binds the exact ledger, journal, Receiver 
  assert.equal(projected.operationalWrites,0);
  assert.equal(JSON.stringify(projected).includes('private-lock-nonce'),false);
 });
+function fixedWatchdog6199Ledger({status='UNKNOWN',childProcess}={}){
+ const requestId='61280000-0000-4000-8000-202612070001';
+ const sourceSha='3fba859d360d46610337cd93a993d907a0e9d7ee';
+ const manifestSha256='acd4f89000f218fc9beff6553afa13c8c4af5f7c837dee6654448e878b769f77';
+ const body=JSON.stringify({schema:'ZGMINI_INDEPENDENT_CAS_REMOTE_REFRESH_V1',
+  operation:'current-bundle-refresh',requestId,sourceSha,runnerName:'zgmini-pc-04',manifestSha256});
+ const request={requestId,operation:'current-bundle-refresh',targetControllerSha:null,
+  targetWatchdogSourceSha:sourceSha,watchdogManifestSha256:manifestSha256};
+ const resultCode=status==='BLOCKED'?'WATCHDOG_REFRESH_CHILD_SPAWN_FAILED':
+  'WATCHDOG_REFRESH_CHILD_EXITED_WITHOUT_JOURNAL';
+ return {schema:'ZGMINI_PC_MAINTENANCE_LEDGER_V1',requestId,issueNumber:6199,
+  actor:'ansqhd5774-Choi',
+  bodyDigest:createHash('sha256').update(body).digest('hex'),
+  fingerprint:createHash('sha256').update(JSON.stringify(request)).digest('hex'),
+  targetControllerSha:null,targetWatchdogSourceSha:sourceSha,
+  watchdogManifestSha256:manifestSha256,status,
+  createdAt:'2026-12-06T15:10:03.219Z',completedAt:'2026-12-06T15:10:57.652Z',
+  result:{schema:'ZGMINI_PC_MAINTENANCE_RESULT_V1',requestId,status,
+   targetWatchdogSourceSha:sourceSha,watchdogManifestSha256:manifestSha256,code:resultCode},
+  ...(childProcess===undefined?{}:{childProcess})};
+}
+const watchdog6199EmptyFiles={journalFileState:'ABSENT',receiverFileState:'ABSENT',
+ lockOwnerFileState:'ABSENT',recoveryMarkerFileState:'ABSENT'};
+
+test('fixed #6199 ledger distinguishes historical child lifecycle absence from an unrecorded execution',()=>{
+ const ledger=fixedWatchdog6199Ledger();
+ const projected=projectWatchdog6199OutcomeReadonly({
+  ledgerFileState:'READ',ledger,...watchdog6199EmptyFiles});
+ assert.equal(projected.status,'READ_ONLY_OBSERVED');
+ assert.equal(projected.maintenanceLedger.childProcess.evidenceState,'UNRECORDED');
+ assert.equal(projected.maintenanceLedger.childProcess.state,null);
+ assert.equal(projected.installSuccessProven,false);
+ assert.equal(projected.automaticRetryAllowed,false);
+});
+
+test('fixed #6199 ledger projects only the exact bound child lifecycle fields',()=>{
+ const childProcess={schema:'ZGMINI_WATCHDOG_CHILD_LIFECYCLE_V1',
+  requestId:'61280000-0000-4000-8000-202612070001',issueNumber:6199,
+  sourceSha:'3fba859d360d46610337cd93a993d907a0e9d7ee',
+  manifestSha256:'acd4f89000f218fc9beff6553afa13c8c4af5f7c837dee6654448e878b769f77',
+  state:'EXITED',pid:21008,startedAt:'2026-12-06T15:10:04.100Z',
+  endedAt:'2026-12-06T15:10:57.500Z',reconciledAt:null,
+  exitCode:17,signal:null,errorCode:null};
+ const ledger=fixedWatchdog6199Ledger({childProcess});
+ const projected=projectWatchdog6199OutcomeReadonly({
+  ledgerFileState:'READ',ledger,...watchdog6199EmptyFiles});
+ assert.equal(projected.status,'READ_ONLY_OBSERVED');
+ assert.deepEqual(projected.maintenanceLedger.childProcess,{
+  evidenceState:'VERIFIED',state:'EXITED',pid:21008,
+  startedAt:'2026-12-06T15:10:04.100Z',endedAt:'2026-12-06T15:10:57.500Z',
+  reconciledAt:null,exitCode:17,signal:null,errorCode:null});
+ assert.equal(JSON.stringify(projected).includes('commandLine'),false);
+ assert.equal(projected.installSuccessProven,false);
+ assert.equal(projected.automaticRetryAllowed,false);
+});
+
+test('fixed #6199 child lifecycle fails closed on identity, field and phase mismatch',()=>{
+ const childProcess={schema:'ZGMINI_WATCHDOG_CHILD_LIFECYCLE_V1',
+  requestId:'61280000-0000-4000-8000-202612070001',issueNumber:6199,
+  sourceSha:'3fba859d360d46610337cd93a993d907a0e9d7ee',
+  manifestSha256:'acd4f89000f218fc9beff6553afa13c8c4af5f7c837dee6654448e878b769f77',
+  state:'EXITED',pid:21008,startedAt:'2026-12-06T15:10:04.100Z',
+  endedAt:'2026-12-06T15:10:57.500Z',reconciledAt:null,
+  exitCode:17,signal:null,errorCode:null};
+ const ledger=fixedWatchdog6199Ledger();
+ const base={ledgerFileState:'READ',ledger,...watchdog6199EmptyFiles};
+ for(const bad of [
+  {...childProcess,requestId:'other'},
+  {...childProcess,issueNumber:6200},
+  {...childProcess,sourceSha:'a'.repeat(40)},
+  {...childProcess,manifestSha256:'b'.repeat(64)},
+  {...childProcess,pid:0},
+  {...childProcess,startedAt:'not-a-time'},
+  {...childProcess,state:'SPAWNED',endedAt:'2026-12-06T15:10:57.500Z'},
+  {...childProcess,errorCode:'raw error text'},
+  {...childProcess,rawStdout:'PRIVATE_RAW_OUTPUT'}
+ ]){
+  const projected=projectWatchdog6199OutcomeReadonly({
+   ...base,ledger:{...ledger,childProcess:bad}});
+  assert.equal(projected.status,'STATE_UNKNOWN');
+  assert.equal(projected.code,'WATCHDOG_6199_CHILD_LIFECYCLE_UNVERIFIED');
+  assert.equal(projected.maintenanceLedger.childProcess.evidenceState,'UNVERIFIED');
+  assert.equal(projected.maintenanceLedger.childProcess.pid,null);
+  assert.equal(JSON.stringify(projected).includes('PRIVATE_RAW_OUTPUT'),false);
+ }
+});
+
+test('fixed #6199 spawn failure lifecycle is projected as failure evidence, not a successful installer result',()=>{
+ const childProcess={schema:'ZGMINI_WATCHDOG_CHILD_LIFECYCLE_V1',
+  requestId:'61280000-0000-4000-8000-202612070001',issueNumber:6199,
+  sourceSha:'3fba859d360d46610337cd93a993d907a0e9d7ee',
+  manifestSha256:'acd4f89000f218fc9beff6553afa13c8c4af5f7c837dee6654448e878b769f77',
+  state:'SPAWN_FAILED',pid:null,startedAt:null,endedAt:'2026-12-06T15:10:04.400Z',
+  reconciledAt:null,exitCode:null,signal:null,errorCode:'ENOENT'};
+ const ledger=fixedWatchdog6199Ledger({status:'BLOCKED',childProcess});
+ const projected=projectWatchdog6199OutcomeReadonly({
+  ledgerFileState:'READ',ledger,...watchdog6199EmptyFiles});
+ assert.equal(projected.status,'READ_ONLY_OBSERVED');
+ assert.equal(projected.maintenanceLedger.childProcess.evidenceState,'VERIFIED');
+ assert.equal(projected.maintenanceLedger.childProcess.state,'SPAWN_FAILED');
+ assert.equal(projected.maintenanceLedger.childProcess.errorCode,'ENOENT');
+ assert.equal(projected.installSuccessProven,false);
+});
+
 test('fixed #6199 projection refuses a mismatched request ledger and only proves install from the exact terminal journal',()=>{
  const base={ledgerFileState:'ABSENT',journalFileState:'ABSENT',
   receiverFileState:'ABSENT',lockOwnerFileState:'ABSENT',recoveryMarkerFileState:'ABSENT'};
