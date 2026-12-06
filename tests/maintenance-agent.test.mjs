@@ -2866,7 +2866,7 @@ test('Watchdog refresh claims before nonblocking apply and uses exact journal re
  assert.deepEqual(settled.childProcess,{schema:'ZGMINI_WATCHDOG_CHILD_LIFECYCLE_V1',
   requestId,issueNumber:87,sourceSha,manifestSha256,state:'EXITED',pid:43210,
   startedAt:'2026-12-07T01:00:00.000Z',endedAt:'2026-12-07T01:00:01.000Z',
-  exitCode:0,signal:null,errorCode:null});
+  reconciledAt:null,exitCode:0,signal:null,errorCode:null});
  assert.equal(settled.result.childProcess.state,'EXITED');
  assert.equal(agent.hasActiveWatchdogRefresh(),false);
 });
