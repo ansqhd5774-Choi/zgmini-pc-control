@@ -8,6 +8,9 @@ on:
       - 'controller/common.mjs'
       - 'tools/maintenance-contract.mjs'
       - 'tools/update.mjs'
+      - 'tools/controller-preswitch-reconcile.mjs'
+      - 'tests/maintenance-drain-leases.test.mjs'
+      - 'tests/controller-preswitch-reconcile.test.mjs'
       - 'tools/controller-audit-public-b-operator-once.mjs'
       - 'tests/controller-operating-audit-selective.test.mjs'
       - 'tests/controller-operating-audit-b-manifest.test.mjs'
@@ -67,3 +70,5 @@ jobs:
           tests/controller-audit-public-b-operator-once.test.mjs
           tests/controller-audit-lineage-approval.test.mjs
           tests/controller-audit-source-workflow.test.mjs
+          tests/maintenance-drain-leases.test.mjs
+          tests/controller-preswitch-reconcile.test.mjs

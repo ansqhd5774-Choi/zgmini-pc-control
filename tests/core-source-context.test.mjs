@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import fs from 'node:fs';import os from 'node:os';import path from 'node:path';import {createHash} from 'node:crypto';
-import {classifyCoreSourceContext,nativeOwnerObservation,projectCoreSourcePublicSummary} from '../controller/core-source-context.mjs';
+import {classifyCoreSourceContext,nativeOwnerObservation,projectCoreSourcePublicSummary,coreRecordSourceBinding} from '../controller/core-source-context.mjs';
 import {projectNativeCoreDiagnostic} from '../tools/independent-cas-watchdog-runtime.mjs';
 import {publicPcReportProjection} from '../controller/common.mjs';
 import {inspectAssetR10SourceBytes,R10_SOURCE_FILES} from '../controller/asset-r10-source-readonly.mjs';
@@ -15,6 +15,7 @@ test('one context separates next selection, running pin and completed source',()
 });
 test('idle Native reports use authenticated completion for record counters; source bytes use selection',()=>{
  const s=snapshot();s.nativeCore.active={status:'IDLE',verified:false};const c=classifyCoreSourceContext(s);assert.equal(c.operational.sourceSha,a);assert.equal(c.recordSource.sourceSha,b);assert.equal(nativeOwnerObservation(c).status,'STATE_UNKNOWN');
+ assert.deepEqual(coreRecordSourceBinding(c,a),{sourceSha:b,scope:'COMPLETED_NATIVE_RELEASE',verified:true});
 });
 test('mismatched manifest and unverified source never fall back to Legacy',()=>{
  const s=snapshot();s.identities={};const c=classifyCoreSourceContext(s);assert.equal(c.mode,'NATIVE');assert.equal(c.operational,null);assert.equal(c.recordSource,null);assert.equal(nativeOwnerObservation(c).runtimeSourceVerified,false);
