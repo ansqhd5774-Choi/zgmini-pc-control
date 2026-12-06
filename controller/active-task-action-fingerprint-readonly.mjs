@@ -245,7 +245,7 @@ export async function inspectActiveTaskActionFingerprintsReadonly(options={}){
  const safe=sanitizeActiveTaskActionFingerprints(raw);
  if(!safe)return {status:'STATE_UNKNOWN',code:'TASK_ACTION_FINGERPRINT_SHAPE_INVALID',taskFingerprints:null,
   operationalWrites:0,providerCalls:0,d1Writes:0,taskChanges:0};
- const complete=safe.tasks.every(x=>x.state!=='Unknown'&&x.enabled!==null&&x.actionCount===1&&x.repetitionIntervalsStatus!=='UNVERIFIED'&&x.xmlSha256&&x.actionSha256&&x.sourceFingerprint.state==='READ'&&['DATA','PROJECT','RUNTIME','SYSTEM'].includes(x.sourceFingerprint.pathClass)&&x.sourceFingerprint.sha256);
+ const complete=safe.tasks.every(x=>x.state!=='Unknown'&&x.enabled!==null&&x.actionCount===1&&x.repetitionIntervalsStatus!=='UNVERIFIED'&&x.xmlSha256&&x.actionSha256&&x.sourceFingerprint.state==='READ'&&['DATA','PROJECT','RUNTIME','SYSTEM'].includes(x.sourceFingerprint.pathClass)&&x.sourceFingerprint.sha256&&(!['.vbs','.cmd','.bat'].includes(x.sourceFingerprint.extension)||(x.sourceFingerprint.nextEntryState==='READ'&&x.sourceFingerprint.nextEntrySha256)));
  return {status:complete?'PASS':'PARTIAL',
   code:complete?'ACTIVE_TASK_ACTIONS_FINGERPRINTED':'ACTIVE_TASK_ACTIONS_PARTIAL',
   taskFingerprints:safe.tasks,observedAtUtc:safe.observedAtUtc,taskCount:8,
