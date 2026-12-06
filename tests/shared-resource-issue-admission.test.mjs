@@ -268,7 +268,7 @@ test('CNN exact Sidecar B workflow owns its shared-label issue without false rej
  assert.equal(inspectSharedIssueAdmission(base()).state,'ADMITTED_TO_WORKFLOW');
 });
 
-test('exact GMH task retirement is delegated to its exact Writer B approval workflow',()=>{
+test('exact GMH task retirement is delegated to its exact Writer B approval workflow',async()=>{
  const title='gmh-exact-task-retire-once';
  const controlWorkflow=readFileSync(new URL('../.github/workflows/pc-writer-b-source-once.yml',import.meta.url),'utf8');
  assert.ok(controlWorkflow.includes("github.event.issue.title == '"+title+"'"));
@@ -285,7 +285,7 @@ test('exact GMH task retirement is delegated to its exact Writer B approval work
  assert.deepEqual(inspectSharedIssueAdmission(exact),
   {state:'UNMANAGED',code:'DEDICATED_EXACT_WORKFLOW_ROUTE'});
  let posted=0;
- const result=reportRejectedAdmission({...event(title),issue:exact},{
+ const result=await reportRejectedAdmission({...event(title),issue:exact},{
   listComments:async()=>[],postComment:async()=>{posted++;},getComment:async()=>null
  });
  assert.equal(result.state,'UNMANAGED');
