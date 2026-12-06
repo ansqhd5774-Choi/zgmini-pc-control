@@ -4995,7 +4995,7 @@ test('fixed #6199 projection refuses a mismatched request ledger and only proves
  assert.equal(proven.automaticRetryAllowed,false);
 });
 
-test('#6199 readonly projection accepts the installer's exact pre-terminal RUNNING journal',()=>{
+test('fixed refresh projection accepts the installer's exact pre-terminal RUNNING journal',()=>{
  const result=projectWatchdog6199OutcomeReadonly({
   ledgerFileState:'ABSENT',
   journalFileState:'READ',
