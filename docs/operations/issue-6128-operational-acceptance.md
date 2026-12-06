@@ -29,6 +29,10 @@
 
 ### 1. 설치 명세를 정확히 구성한다
 
+<badge>완료 — Manifest Main readback 확인</badge>
+
+- Main approval: `approvals/independent-cas-activations/61280000-0000-4000-8000-202612060002.json`, SHA-256 `86c7671ad4b969896787b6d909ff0064863cfc93463e421429391ddace581e89`.
+- Target source: `3fba859d360d46610337cd93a993d907a0e9d7ee`; 32개 source hashes 및 19개 installed preimage hashes 결합 완료.
 - #6159의 19개 설치 preimage, 번들 manifest SHA, 설치 source SHA, receipt ACL SHA, Controller/Maintenance runtime pin을 입력 증거로 사용한다.
 - 계획 브랜치 기준 Main 및 현재 최신 Main에서 설치 대상 32개 source 파일을 대조한다. #6159 이후 해당 32개 파일에 변화가 없다면 저장된 source hashes를 재사용한다. 관련 파일이 달라졌으면 달라진 source hash만 갱신하며, 설치 PC 상태가 바뀌지 않았으면 19개 preimage 관측을 무조건 반복하지 않는다.
 - 기존 `ZGMINI_INDEPENDENT_CAS_INSTALL_V1` 검증기와 `REFRESH_19_TO_19_CAS` 계약에 맞춰 정확한 target/source/preimage/19개 파일 hash/32개 설치 source hash/runtime pin을 하나의 설치 명세로 묶는다.
@@ -37,7 +41,8 @@
 
 ### 2. 기존 보호 경로로 19→19 설치한다
 
-- 먼저 현재 코드와 운영 계약에서 `--apply <requestId>`를 수행하는 실제 인증 Windows 실행 경로를 특정한다. #6159의 read-only Workflow는 `--prepare-current-refresh` 관측용이므로 설치 실행 경로로 오인하지 않는다.
+- 기존 `maintenance-agent.mjs`의 `pc-watchdog-current-refresh` B route를 확인했다. 새 Workflow/Runner 없이 PC 독립 Maintenance Receiver가 Owner 요청을 REST 재확인·단회 Claim한 뒤 고정 source checkout에서 `independent-cas-install.mjs --apply <requestId>`를 호출한다.
+- 실제 단회 요청: [#6175](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6175), requestId `61280000-0000-4000-8000-202612060002`. 현재 공개 결과는 OPEN/무댓글이며 설치 완료는 아직 미확인.
 - 기존 독립 Watchdog/Maintenance 실행 계약에 연결된 경로가 있으면 그 경로만 사용한다. 실행 어댑터가 없으면 기존 실행기의 단회 Claim·정확한 Manifest 검증·Lease/CAS·백업/rollback·Guardian 회전을 유지하는 최소 연결만 설계·구현한다. 새 Workflow, 새 Runner, 예약, 임의 shell 원격 실행을 만들지 않는다.
 - 적용 직전 설치기의 기존 `ready()`와 19개 전체 파일 CAS 검사가 현재 Preimage를 다시 대조하도록 한다. 하나라도 달라졌거나 lease/transition marker가 생기면 해당 설치 효과만 중단하고 현재 원장부터 재조정한다.
 - 동일 requestId의 설치 효과는 한 번만 수행한다. 결과 전달 실패는 PC 설치를 재실행하지 않고 기존 terminal receipt 전달만 복구한다.
