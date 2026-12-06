@@ -116,7 +116,7 @@ jobs:
       - name: Verify exact GMH replacement task retirement CAS and readback
         shell: pwsh
         run: |
-          node --test --test-concurrency=1 tests/gmh-task-retire.test.mjs
+          node --test --test-concurrency=1 tests/gmh-task-retire.test.mjs tests/pc-process-inventory-public-source-ci.test.mjs
           if ($LASTEXITCODE -ne 0) { throw 'GMH exact task retirement tests failed' }
       - name: Verify configured Controller B policy is read-only and redacted
         shell: pwsh
