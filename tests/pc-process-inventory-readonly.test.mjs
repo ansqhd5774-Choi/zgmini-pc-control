@@ -1,6 +1,7 @@
 // Historical two-PC workflow assertions use immutable fixtures; current topology is tested in single-operating-pc.test.mjs.
 import './w04-3409-source-preflight-readonly.test.mjs';
 import './w06-fixed-receipt-readonly.test.mjs';
+import './active-task-action-fingerprint-readonly.test.mjs';
 import './w04-3516-archive-receipt-readonly.test.mjs';
 import test from 'node:test';
 // Source-only fixed orphan Owner CAS hashes, no operational effect.
@@ -5081,5 +5082,23 @@ test('fixed #6199 terminal journal still requires exact source, code, schema and
  ]){
   const rejected=projectWatchdog6199OutcomeReadonly({...base,journal});
   assert.equal(rejected.status,'STATE_UNKNOWN');
+ }
+});
+
+test('active Task action fingerprint probe is fixed, operating-only, and rejects caller-selected tasks',()=>{
+ const e=event(),raw=JSON.parse(e.issue.body);
+ const scoped={...e,issue:{...e.issue,body:JSON.stringify({...raw,
+  probe:'active-task-action-fingerprints-readonly'})}};
+ const admitted=authenticateProcess(scoped,env,'operating');
+ assert.equal(admitted.activeTaskActionFingerprints,true);
+ assert.throws(()=>authenticateProcess(scoped,env,'handoff'));
+ for(const extra of [
+  {taskName:'ZGMINI-PC-Local-Core'},
+  {path:'E:/private/secret.mjs'},
+  {command:'arbitrary.exe'},
+  {probe:'active-task-action-fingerprints-readonly;cmd'}
+ ]){
+  assert.throws(()=>authenticateProcess({...scoped,issue:{...scoped.issue,
+   body:JSON.stringify({...raw,probe:'active-task-action-fingerprints-readonly',...extra})}},env,'operating'));
  }
 });
