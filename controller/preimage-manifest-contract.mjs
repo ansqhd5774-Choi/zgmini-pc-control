@@ -3,6 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
+import {validateInsertions} from '../writer-b/insert-only-patch.mjs';
 
 const sha256=bytes=>createHash('sha256').update(bytes).digest('hex');
 const fail=code=>{throw Object.assign(new Error(code),{code});};
@@ -47,13 +48,17 @@ export function validatePreimageApproval(bytes,{expectedSha256,manifestPath}={})
   'PREIMAGE_STAGE_MANIFEST_SCOPE_STOP');
  const seen=new Set();
  for(const item of manifest.files){
-  requireThat(exact(item,['path','change'])&&isSafePreimagePath(item.path)&&
+  const normal=exact(item,['path','change']);
+  const native=exact(item,['path','change','nativeAfter'])&&item.change==='M'&&
+   exact(item.nativeAfter,['insertions'])&&Array.isArray(item.nativeAfter.insertions);
+  requireThat((normal||native)&&isSafePreimagePath(item.path)&&
    ['M','A'].includes(item.change),'PREIMAGE_STAGE_MANIFEST_SCOPE_STOP');
+  if(native)validateInsertions(item.nativeAfter.insertions,{filePath:item.path});
   const key=item.path.toLowerCase();
   requireThat(!seen.has(key),'PREIMAGE_STAGE_MANIFEST_SCOPE_STOP');seen.add(key);
  }
  return {scope:'APPROVED_MANIFEST',sourceRoot:PREIMAGE_SOURCE_ROOT,
-  files:manifest.files.map(x=>({path:x.path,change:x.change})),
+  files:manifest.files.map(x=>({path:x.path,change:x.change,...(x.nativeAfter?{nativeAfter:{insertions:x.nativeAfter.insertions}}:{})})),
   manifestSha256:expectedSha256,manifestPath};
 }
 
