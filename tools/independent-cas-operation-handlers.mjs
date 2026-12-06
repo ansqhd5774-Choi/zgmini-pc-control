@@ -307,7 +307,7 @@ export async function pollIndependentResearch(issue,{receipts,readJson,dataRoot=
   const capacity=independentResearchCapacity(freeMemory());
   if(capacity<1)return {status:'QUEUED',code:'RESEARCH_RESOURCE_WAIT'};
   const activeResearchIds=new Set();
-  for(const name of fs.readdirSync(receipts).filter(x=>/^research-pc-[a-z0-9-]+\\.json$/.test(x))){
+  for(const name of fs.readdirSync(receipts).filter(x=>/^research-pc-[a-z0-9-]+\.json$/.test(x))){
    const file=path.join(receipts,name),stat=fs.lstatSync(file);
    researchNeed(stat.isFile()&&!stat.isSymbolicLink()&&stat.nlink===1&&stat.size<131072,'RESEARCH_STATE_UNTRUSTED');
    const prior=JSON.parse(fs.readFileSync(file));
