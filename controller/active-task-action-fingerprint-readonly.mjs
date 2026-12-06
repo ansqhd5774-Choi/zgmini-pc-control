@@ -82,6 +82,37 @@ function FileProof([string]$value) {
   return @{state='UNREADABLE';pathClass=$scope;extension=$null;basename=$null;sha256=$null}
  }
 }
+function AddOneHop([string]$value,$proof) {
+ if($proof.state -ne 'READ' -or $proof.extension -notin @('.vbs','.cmd','.bat')){return $proof}
+ try {
+  $before=FileProof $value
+  if($before.state -ne 'READ' -or $before.sha256 -ne $proof.sha256){
+   $proof.nextEntryState='CHANGED_DURING_READ'
+   return $proof
+  }
+  $text=[IO.File]::ReadAllText([IO.Path]::GetFullPath($value))
+  $after=FileProof $value
+  if($after.state -ne 'READ' -or $after.sha256 -ne $proof.sha256){
+   $proof.nextEntryState='CHANGED_DURING_READ'
+   return $proof
+  }
+  $scriptMatches=[regex]::Matches($text,'(?i)(?<p>(?:[A-Z]:\\|\\\\)[^"\r\n]+?\.(?:mjs|cjs|js|vbs|cmd|bat|ps1))')
+  $candidates=@($scriptMatches|ForEach-Object{$_.Groups['p'].Value}|Select-Object -Unique)
+  if($candidates.Count -eq 0){$proof.nextEntryState='NOT_FOUND';return $proof}
+  if($candidates.Count -ne 1){$proof.nextEntryState='AMBIGUOUS';return $proof}
+  $entry=FileProof $candidates[0]
+  $proof.nextEntryState=$entry.state
+  $proof.nextEntryPathClass=$entry.pathClass
+  $proof.nextEntryExtension=$entry.extension
+  $proof.nextEntryBasename=$entry.basename
+  $proof.nextEntrySha256=$entry.sha256
+  return $proof
+ } catch {
+  $proof.nextEntryState='UNREADABLE'
+  return $proof
+ }
+}
+
 $rows=@()
 foreach($name in $names){
  try {
@@ -103,7 +134,8 @@ foreach($name in $names){
    else{$kind='OTHER'}
    $matches=[regex]::Matches($argumentsText,'(?i)"(?<p>(?:[A-Z]:\\|\\\\)[^"]+\.(?:mjs|cjs|js|vbs|cmd|bat|ps1))"')
    $candidates=@($matches|ForEach-Object{$_.Groups['p'].Value}|Select-Object -Unique)
-   if($candidates.Count -eq 1){$source=FileProof $candidates[0]}
+   if($candidates.Count -eq 1){$source=FileProof $candidates[0]
+    $source=AddOneHop $candidates[0] $source}
    elseif($candidates.Count -gt 1){$source=@{state='AMBIGUOUS';pathClass='UNKNOWN';extension=$null;basename=$null;sha256=$null}}
    else{$source=@{state='NOT_FOUND';pathClass='UNKNOWN';extension=$null;basename=$null;sha256=$null}}
   }
