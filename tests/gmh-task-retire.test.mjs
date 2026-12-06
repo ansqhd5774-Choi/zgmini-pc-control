@@ -73,6 +73,7 @@ test('exact approved retirement backs up before disabling and preserves all prot
  assert.equal(r.sourceProcessesBefore,0);assert.equal(r.noFutureHttpGuaranteed,false);
  assert.deepEqual(f.seen,['acquire','claim','backup','disable','release:false']);
  const safe=sanitizeGmhRetireResult(r,f.request,f.env);
+ console.log('GMH_RETIRE_SANITIZED_FIXTURE',JSON.stringify({safe,request:f.request,env:{sha:f.env.GITHUB_SHA},pins:PINS}));
  assert.equal(safe.status,'PASS');assert.equal(safe.taskDisabled,true);
 });
 
