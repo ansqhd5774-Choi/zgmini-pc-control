@@ -42,6 +42,7 @@ test('Public process CI path filter includes the existing Private job source/tes
   for (const path of [
     "      - 'tools/pc-process-inventory-readonly.mjs'",
     "      - 'controller/active-task-action-fingerprint-readonly.mjs'",
+    "      - 'tests/active-task-action-fingerprint-readonly.test.mjs'",
     "      - 'tests/pc-process-inventory-readonly.test.mjs'",
     "      - 'shared-resource/issue-admission.mjs'",
     "      - 'shared-resource/issue-admission-report.mjs'",
