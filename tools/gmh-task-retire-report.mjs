@@ -36,7 +36,7 @@ export function sanitizeGmhRetireResult(raw,request,env){
  const controlSha=env?.ZGMINI_CONTROL_SHA??env?.GITHUB_SHA;
  const base={schema:'ZGMINI_GMH_TASK_RETIRE_RECEIPT_V1',requestId:request.requestId,
   task:TASK,controlSha,status:'STATE_UNKNOWN',code:'GMH_RETIRE_RESULT_UNVERIFIED_STOP',
-  taskDisabled:false,taskChanges:0,protectedTaskUnchanged:false,
+  taskDisabled:null,taskChanges:null,protectedTaskUnchanged:null,
   providerCalls:null,sourceWrites:null,sqliteWrites:null,d1Writes:null,
   noFutureHttpGuaranteed:false,runId:RUN.test(env?.GITHUB_RUN_ID??'')?env.GITHUB_RUN_ID:null,
   retry:'NO_REPLAY'};
@@ -74,8 +74,8 @@ export function sanitizeGmhRetireResult(raw,request,env){
     actionSha256:raw.actionSha256,protectedTaskXmlSha256:raw.protectedTaskXmlSha256,
     protectedMarketParquetTaskXmlSha256:raw.protectedMarketParquetTaskXmlSha256,
     otherTaskDefinitionsSha256:raw.otherTaskDefinitionsSha256};
-  return {...base,...common,status:'STATE_UNKNOWN',taskDisabled:false,
-   taskChanges:0,disableAttempted:true,lockReleased:false};
+  return {...base,...common,status:'STATE_UNKNOWN',taskDisabled:null,
+   taskChanges:null,disableAttempted:true,lockReleased:null};
  }
  return base;
 }
@@ -106,7 +106,10 @@ export async function publishGmhRetireReceipt({event,env,raw,fetchApi=fetch}={})
  const comment='<!-- gmh-exact-task-retire:'+request.requestId+' -->\n'+
   'GMH replacement retirement: '+status+' / '+out.code+
   '; task='+TASK+'; JSON/TXT readback '+verified+'/2; created '+created+
-  '/2; run '+out.runId+'; exactly one scheduled task only; other task definitions, source, SQLite, D1 and provider calls unchanged; no automatic replay.\n';
+  '/2; run '+out.runId+'; authorized scope: one scheduled task only; '+
+  (verified===2&&out.protectedTaskUnchanged===true?'protected task unchanged verified; ':'protected task state unverified; ')+
+  (verified===2&&[out.providerCalls,out.sourceWrites,out.sqliteWrites,out.d1Writes].every(v=>v===0)?'reported provider calls and source/SQLite/D1 writes: zero; ':'provider calls and source/SQLite/D1 writes unverified; ')+
+  'no automatic replay.\n';
  const posted=await fetchApi('https://api.github.com/repos/'+REPO+'/issues/'+event.issue.number+'/comments',
   {method:'POST',headers,redirect:'error',body:JSON.stringify({body:comment})});
  need(posted.status===201,'GMH_RETIRE_REPORT_COMMENT_STOP');
