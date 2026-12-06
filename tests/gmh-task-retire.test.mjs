@@ -197,6 +197,20 @@ test('entry preflight maps non-domain exceptions to fixed stage codes only',()=>
  assert.doesNotMatch(body,/console\.(?:log|error)\(e\.(?:message|stack)|JSON\.stringify\(e\)/);
 });
 
+test('CLI reports fixed safe codes for event read, JSON parse, entry and receipt write stages',()=>{
+ const source=readFileSync(new URL('../tools/gmh-task-retire-once.mjs',import.meta.url),'utf8');
+ const cli=source.slice(source.indexOf("if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){"));
+ for(const required of [
+  "let result,stage='EVENT_PATH_READ'",
+  "stage='EVENT_JSON_PARSE'",
+  "stage='ENTRY_EXECUTION'",
+  "GMH_RETIRE_CLI_'+stage+'_STOP'",
+  "GMH_RETIRE_CLI_RESULT_WRITE_STOP",
+  "retry:'NO_REPLAY'"
+ ])assert.ok(cli.includes(required),required);
+ assert.doesNotMatch(cli,/process\.stderr\.write\([^\n]*(?:e\.message|e\.stack|stderr|CommandLine)/);
+});
+
 test('reporter rejects fabricated success',()=>{
  const f=fixture();
  assert.equal(sanitizeGmhRetireResult({status:'PASS',code:'GMH_EXACT_TASK_DISABLED_READBACK_VERIFIED',taskDisabled:true},f.request,f.env).status,'STATE_UNKNOWN');
