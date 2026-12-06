@@ -5035,7 +5035,7 @@ test('fixed #6199 child lifecycle fails closed on identity, field and phase mism
  const childProcess={schema:'ZGMINI_WATCHDOG_CHILD_LIFECYCLE_V1',
   requestId:'61280000-0000-4000-8000-202612070001',issueNumber:6199,
   sourceSha:'3fba859d360d46610337cd93a993d907a0e9d7ee',
-  manifestSha256:'acd4f89000f218fc9beff6553afa13c8c4af5f7c837ee',
+  manifestSha256:'acd4f89000f218fc9beff6553afa13c8c4af5f7c837dee6654448e878b769f77',
   state:'EXITED',pid:21008,startedAt:'2026-12-06T15:10:04.100Z',
   endedAt:'2026-12-06T15:10:57.500Z',reconciledAt:null,
   exitCode:17,signal:null,errorCode:null};
@@ -5066,7 +5066,7 @@ test('fixed #6199 spawn failure lifecycle is projected as failure evidence, not 
  const childProcess={schema:'ZGMINI_WATCHDOG_CHILD_LIFECYCLE_V1',
   requestId:'61280000-0000-4000-8000-202612070001',issueNumber:6199,
   sourceSha:'3fba859d360d46610337cd93a993d907a0e9d7ee',
-  manifestSha256:'acd4f89000f218fc9beff6553afa13c8c4af5f7c837ee',
+  manifestSha256:'acd4f89000f218fc9beff6553afa13c8c4af5f7c837dee6654448e878b769f77',
   state:'SPAWN_FAILED',pid:null,startedAt:null,endedAt:'2026-12-06T15:10:04.400Z',
   reconciledAt:null,exitCode:null,signal:null,errorCode:'ENOENT'};
  const ledger=fixedWatchdog6199Ledger({status:'BLOCKED',childProcess});
