@@ -20,7 +20,7 @@ import {safeRuntimeSignals} from '../tools/automation-status.mjs';
 import {inspectCiControllerBReceiverReadOnly,inspectCiControllerBPolicyCasReadonly} from '../tools/pc-process-inventory-readonly.mjs';
 import assert from 'node:assert/strict';
 import {classifyInstalledReconciliationProof,main as maintenanceRecoveryMain} from '../tools/maintenance-recovery.mjs';
-import {authenticateProcess,collect,sanitizeProbe,sanitizeMaintenanceStatus,project2960MaintenanceStatus,project3409MaintenanceStatus,compact3409ProcessResult,projectEr1PostcheckLinkReadonly,assess3409OriginalLeaseLineage,project3516MaintenanceStatus,compact3516ProcessResult,assess3516OriginalLeaseLineage,project4938MaintenanceStatus,compact4938ProcessResult,assess4938OriginalLeaseLineage,project3409PauseWindows,compare2960ProtectedBaseline,classify2960ProtectionDifference,assess2960OriginalLeaseLineage,compact2960ProcessResult,projectD05WriterCheckpoint,compactD05WriterResult,inspectD05PrivateFinalReceiptReadonly,classify996LeaseCorrelation,inspect996LeaseCorrelation,classify1501LeaseCorrelation,inspect1501LeaseCorrelation,classify1501RecoveryCheckpoint,classify1841RecoveryCheckpoint,summarize2094StageStatus,inspect2094StageReadonly,collect2094HistoricalStageReadonly,project2505RecoveryReadonly,inspect2505RecoveryReadonly,inspect2505RecoveryByteProof,collect2505HistoricalRecoveryReadonly,project2505WriterSourceOnlyDelta,inspect1841LeaseCorrelation,inspectW052821RecoveryCasReadonly,inspectW052821CheckoutReadonly,collectW052821RecoveryReadonly,classifyW052821OwnerPidChronology,sanitizeW05OperatorTopologyProbe,collectW05OperatorTopology,w05OperatorTopologyText,projectObservedProviderHosts,classify1501BacklogBytes,inspect1501BacklogReadonly,sanitizeRuntimeSignals,sanitizeDedicatedRunnerEvidence,projectTargetEndpointStatus,serializeProcessResult,toText,projectMaintenanceReceiverReadonly,collectMaintenanceReceiverReadonly,project6128RefreshReadback,SCHEMA,TITLE,ROLE_OPERATION,collectMarketTaskAndLegacyGmhReadonly}
+import {authenticateProcess,collect,sanitizeProbe,sanitizeMaintenanceStatus,project2960MaintenanceStatus,project3409MaintenanceStatus,compact3409ProcessResult,projectEr1PostcheckLinkReadonly,assess3409OriginalLeaseLineage,project3516MaintenanceStatus,compact3516ProcessResult,assess3516OriginalLeaseLineage,project4938MaintenanceStatus,compact4938ProcessResult,assess4938OriginalLeaseLineage,project3409PauseWindows,compare2960ProtectedBaseline,classify2960ProtectionDifference,assess2960OriginalLeaseLineage,compact2960ProcessResult,projectD05WriterCheckpoint,compactD05WriterResult,inspectD05PrivateFinalReceiptReadonly,classify996LeaseCorrelation,inspect996LeaseCorrelation,classify1501LeaseCorrelation,inspect1501LeaseCorrelation,classify1501RecoveryCheckpoint,classify1841RecoveryCheckpoint,summarize2094StageStatus,inspect2094StageReadonly,collect2094HistoricalStageReadonly,project2505RecoveryReadonly,inspect2505RecoveryReadonly,inspect2505RecoveryByteProof,collect2505HistoricalRecoveryReadonly,project2505WriterSourceOnlyDelta,inspect1841LeaseCorrelation,inspectW052821RecoveryCasReadonly,inspectW052821CheckoutReadonly,collectW052821RecoveryReadonly,classifyW052821OwnerPidChronology,sanitizeW05OperatorTopologyProbe,collectW05OperatorTopology,w05OperatorTopologyText,projectObservedProviderHosts,classify1501BacklogBytes,inspect1501BacklogReadonly,sanitizeRuntimeSignals,sanitizeDedicatedRunnerEvidence,projectTargetEndpointStatus,serializeProcessResult,toText,projectMaintenanceReceiverReadonly,collectMaintenanceReceiverReadonly,project6128RefreshReadback,projectWatchdog6199OutcomeReadonly,SCHEMA,TITLE,ROLE_OPERATION,collectMarketTaskAndLegacyGmhReadonly}
  from '../tools/pc-process-inventory-readonly.mjs';
 import {inspect3160RecoveryCasReadonly,inspectGenericRecoveryCasReadonly,inspectPreSwitchProtectionReadonly,inspectSuccessfulProtectionHistoryReadonly,inspect5667WriterOverlapReadonly} from '../tools/pc-process-inventory-readonly.mjs';
 import {inspect3160RollbackPreflightReadonly} from '../tools/pc-process-inventory-readonly.mjs';
@@ -4875,6 +4875,70 @@ test('fixed 5829 checkpoint projects original identity, actual readiness and mis
   assert.equal(inspect5829RecoveryCheckpointReadonly(opts).originalReconciliation,'VERIFIED_PASS');
   assert.equal(inspect5829RecoveryCheckpointReadonly({...opts,now:now+30001}).ready2Fresh,false);
  }finally{fs.rmSync(tmp,{recursive:true,force:true})}
+});
+
+test('fixed #6199 readonly projection binds the exact ledger, journal, Receiver and lease evidence',()=>{
+ const requestId='61280000-0000-4000-8000-202612070001';
+ const sourceSha='3fba859d360d46610337cd93a993d907a0e9d7ee';
+ const manifestSha256='acd4f89000f218fc9beff6553afa13c8c4af5f7c837dee6654448e878b769f77';
+ const body=JSON.stringify({schema:'ZGMINI_INDEPENDENT_CAS_REMOTE_REFRESH_V1',
+  operation:'current-bundle-refresh',requestId,sourceSha,runnerName:'zgmini-pc-04',manifestSha256});
+ const request={requestId,operation:'current-bundle-refresh',targetControllerSha:null,
+  targetWatchdogSourceSha:sourceSha,watchdogManifestSha256:manifestSha256};
+ const bodyDigest=createHash('sha256').update(body).digest('hex');
+ const fingerprint=createHash('sha256').update(JSON.stringify(request)).digest('hex');
+ assert.equal(bodyDigest,'9557feb413bfe45667dd0667b1c21a95dda85ccea2ce1102aa2bf189be03212b');
+ assert.equal(fingerprint,'602f69fe9ac17dc74bee6a8b054b15960bb0f21dff2f4b95ed0bbb5ef4e9fc64');
+ const ledger={schema:'ZGMINI_PC_MAINTENANCE_LEDGER_V1',requestId,issueNumber:6199,
+  actor:'ansqhd5774-Choi',bodyDigest,fingerprint,targetControllerSha:null,
+  targetWatchdogSourceSha:sourceSha,watchdogManifestSha256:manifestSha256,
+  status:'RUNNING',createdAt:'2026-12-06T15:10:03.289Z',result:null,
+  commentPosted:false,reportUploadStatus:'PENDING'};
+ const projected=projectWatchdog6199OutcomeReadonly({
+  ledgerFileState:'READ',ledger,journalFileState:'ABSENT',
+  receiverFileState:'READ',receiverStatus:{status:'LISTENING',
+   at:'2026-12-06T15:39:16.000Z',results:[{issueNumber:6199,requestId,
+    status:'UNKNOWN',code:'WATCHDOG_REFRESH_INSTALL_OUTCOME_UNKNOWN',
+    executionStarted:true}]},
+  lockOwnerFileState:'READ',lockOwner:{pid:4321,nonce:'private-lock-nonce',
+   at:'2026-12-06T15:10:04.000Z',bootAt:1796570000000},
+  recoveryMarkerFileState:'READ',recoveryMarker:{requestOwnerPid:4321,
+   nonce:'private-lock-nonce',at:'2026-12-06T15:10:04.100Z'},
+  lockOwnerPidAlive:true
+ });
+ assert.equal(projected.status,'READ_ONLY_OBSERVED');
+ assert.equal(projected.maintenanceLedger.identityVerified,true);
+ assert.equal(projected.maintenanceLedger.status,'RUNNING');
+ assert.equal(projected.installJournal.status,'ABSENT');
+ assert.equal(projected.receiverPoll.requestResult.requestIdMatched,true);
+ assert.equal(projected.receiverPoll.requestResult.executionStarted,true);
+ assert.equal(projected.installLease.ownerPid,4321);
+ assert.equal(projected.installLease.ownerPidAlive,true);
+ assert.equal(projected.installLease.markerOwnerMatches,true);
+ assert.equal(projected.installLease.ownerBoundTo6199Request,false);
+ assert.equal(projected.installSuccessProven,false);
+ assert.equal(projected.automaticRetryAllowed,false);
+ assert.equal(projected.operationalWrites,0);
+ assert.equal(JSON.stringify(projected).includes('private-lock-nonce'),false);
+});
+test('fixed #6199 projection refuses a mismatched request ledger and only proves install from the exact terminal journal',()=>{
+ const base={ledgerFileState:'ABSENT',journalFileState:'ABSENT',
+  receiverFileState:'ABSENT',lockOwnerFileState:'ABSENT',recoveryMarkerFileState:'ABSENT'};
+ const invalid=projectWatchdog6199OutcomeReadonly({...base,ledgerFileState:'READ',
+  ledger:{schema:'ZGMINI_PC_MAINTENANCE_LEDGER_V1',
+   requestId:'61280000-0000-4000-8000-202612060001',issueNumber:6199}});
+ assert.equal(invalid.status,'STATE_UNKNOWN');
+ assert.equal(invalid.code,'WATCHDOG_6199_LEDGER_IDENTITY_INVALID');
+ const journal={schema:'ZGMINI_INDEPENDENT_CAS_INSTALL_RESULT_V1',
+  requestId:'61280000-0000-4000-8000-202612070001',
+  sourceSha:'3fba859d360d46610337cd93a993d907a0e9d7ee',
+  status:'PASS',code:'INDEPENDENT_CAS_INSTALLED_AND_GUARDIAN_ATTESTED',
+  stage:'HEALTHY_AFTER_RELEASE',at:'2026-12-06T15:40:00.000Z'};
+ const proven=projectWatchdog6199OutcomeReadonly({...base,journalFileState:'READ',journal});
+ assert.equal(proven.status,'READ_ONLY_OBSERVED');
+ assert.equal(proven.installJournal.status,'SUCCEEDED');
+ assert.equal(proven.installSuccessProven,true);
+ assert.equal(proven.automaticRetryAllowed,false);
 });
 
 test('market task readonly returns only exact legacy GMH fingerprint and task roster',async()=>{
