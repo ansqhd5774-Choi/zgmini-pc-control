@@ -843,12 +843,14 @@ export function normalizedResult(request,result,code){
         from.childProcess.requestId===request.requestId&&from.childProcess.sourceSha===request.targetWatchdogSourceSha&&
         from.childProcess.manifestSha256===request.watchdogManifestSha256?{childProcess:{
           schema:'ZGMINI_WATCHDOG_CHILD_LIFECYCLE_V1',
-          state:['STARTING','SPAWNED','EXITED','SPAWN_FAILED'].includes(from.childProcess.state)?from.childProcess.state:'STARTING',
+          state:['STARTING','SPAWNED','EXITED','SPAWN_FAILED','EXITED_UNOBSERVED'].includes(from.childProcess.state)?from.childProcess.state:'STARTING',
           pid:Number.isSafeInteger(from.childProcess.pid)&&from.childProcess.pid>0?from.childProcess.pid:null,
           startedAt:typeof from.childProcess.startedAt==='string'&&Number.isFinite(Date.parse(from.childProcess.startedAt))?
             new Date(Date.parse(from.childProcess.startedAt)).toISOString():null,
           endedAt:typeof from.childProcess.endedAt==='string'&&Number.isFinite(Date.parse(from.childProcess.endedAt))?
             new Date(Date.parse(from.childProcess.endedAt)).toISOString():null,
+          reconciledAt:typeof from.childProcess.reconciledAt==='string'&&Number.isFinite(Date.parse(from.childProcess.reconciledAt))?
+            new Date(Date.parse(from.childProcess.reconciledAt)).toISOString():null,
           exitCode:Number.isInteger(from.childProcess.exitCode)?from.childProcess.exitCode:null,
           signal:typeof from.childProcess.signal==='string'&&/^[A-Z0-9]+$/.test(from.childProcess.signal)?from.childProcess.signal:null,
           errorCode:typeof from.childProcess.errorCode==='string'&&/^[A-Z][A-Z0-9_]{0,79}$/.test(from.childProcess.errorCode)?
@@ -1327,12 +1329,14 @@ export function createMaintenanceAgent({
       schema:'ZGMINI_WATCHDOG_CHILD_LIFECYCLE_V1',
       requestId:identity.requestId,issueNumber:identity.issueNumber,
       sourceSha:identity.sourceSha,manifestSha256:identity.manifestSha256,
-      state:['STARTING','SPAWNED','EXITED','SPAWN_FAILED'].includes(lifecycle.state)?lifecycle.state:'STARTING',
+      state:['STARTING','SPAWNED','EXITED','SPAWN_FAILED','EXITED_UNOBSERVED'].includes(lifecycle.state)?lifecycle.state:'STARTING',
       pid:Number.isSafeInteger(lifecycle.pid)&&lifecycle.pid>0&&lifecycle.pid<=2147483647?lifecycle.pid:null,
       startedAt:typeof lifecycle.startedAt==='string'&&Number.isFinite(Date.parse(lifecycle.startedAt))?
         new Date(Date.parse(lifecycle.startedAt)).toISOString():null,
       endedAt:typeof lifecycle.endedAt==='string'&&Number.isFinite(Date.parse(lifecycle.endedAt))?
         new Date(Date.parse(lifecycle.endedAt)).toISOString():null,
+      reconciledAt:typeof lifecycle.reconciledAt==='string'&&Number.isFinite(Date.parse(lifecycle.reconciledAt))?
+        new Date(Date.parse(lifecycle.reconciledAt)).toISOString():null,
       exitCode:Number.isInteger(lifecycle.exitCode)?lifecycle.exitCode:null,
       signal:typeof lifecycle.signal==='string'&&/^[A-Z0-9]+$/.test(lifecycle.signal)?lifecycle.signal:null,
       errorCode:typeof lifecycle.errorCode==='string'&&/^[A-Z][A-Z0-9_]{0,79}$/.test(lifecycle.errorCode)?
@@ -1818,12 +1822,15 @@ export function createMaintenanceAgent({
             let probe={state:'UNKNOWN'};
             try{probe=watchdogChildProcessProbe(child.pid)??probe;}catch{/* unknown is fail-closed */}
             if(probe.state==='ALIVE'&&Number.isFinite(Date.parse(probe.processStartedAt))&&
-               Math.abs(Date.parse(probe.processStartedAt)-Date.parse(child.startedAt))<=15000){
+               Math.abs(Date.parse(probe.processStartedAt)-Date.parse(child.startedAt))<=5000){
               // The exact PID/start-time identity is alive. Keep RUNNING after receiver restart.
             }else if(probe.state==='EXITED'){
-              settled=persistResult(prior,toResult({status:'UNKNOWN',
-                code:'WATCHDOG_REFRESH_CHILD_EXITED_WITHOUT_JOURNAL',
-                childProcess:{...child,state:'EXITED',endedAt:child.endedAt??now()}}));
+              const reconciled=persistWatchdogChildLifecycle({
+                requestId:raw.requestId,issueNumber:issue.number,bodyDigest,fingerprint,
+                sourceSha:raw.sourceSha,manifestSha256:raw.manifestSha256
+              },{...child,state:'EXITED_UNOBSERVED',reconciledAt:now()});
+              settled=persistResult(reconciled,toResult({status:'UNKNOWN',
+                code:'WATCHDOG_REFRESH_CHILD_EXITED_WITHOUT_JOURNAL',childProcess:reconciled.childProcess}));
             }else if(probe.state==='ALIVE'){
               settled=persistResult(prior,toResult({status:'UNKNOWN',
                 code:'WATCHDOG_REFRESH_CHILD_PID_REUSED_OR_IDENTITY_MISMATCH',childProcess:child}));
