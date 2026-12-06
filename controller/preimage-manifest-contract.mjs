@@ -10,8 +10,8 @@ const validateInsertions=(insertions,{filePath=null}={})=>{
  for(const op of insertions){
   const valid=op&&typeof op==='object'&&!Array.isArray(op)&&Object.keys(op).sort().join('|')==='anchor|position|text'&&
    (['before','after'].includes(op.position)||op.position==='replace-exact'&&['scripts/pc-writer/local-cycle.mjs','scripts/pc-writer/run-local.mjs'].includes(filePath))&&
-   typeof op.anchor==='string'&&op.anchor.length>=8&&op.anchor.length<=500&&!/[\\r\\n\\0]/.test(op.anchor)&&
-   typeof op.text==='string'&&op.text.length>=2&&op.text.length<=4096&&op.text.endsWith('\\n')&&!op.text.includes('\\r')&&!op.text.includes('\\0');
+   typeof op.anchor==='string'&&op.anchor.length>=8&&op.anchor.length<=500&&!/[\r\n\0]/.test(op.anchor)&&
+   typeof op.text==='string'&&op.text.length>=2&&op.text.length<=4096&&op.text.endsWith('\n')&&!op.text.includes('\r')&&!op.text.includes('\0');
   if(!valid)throw Object.assign(Error('WRITER_B_INSERT_CONTRACT_STOP'),{code:'WRITER_B_INSERT_CONTRACT_STOP'});
   if(op.position==='replace-exact'&&(op.anchor.startsWith('@zgmini:')||op.text.slice(0,-1)===op.anchor))throw Object.assign(Error('WRITER_B_EXACT_REPLACE_CONTRACT_STOP'),{code:'WRITER_B_EXACT_REPLACE_CONTRACT_STOP'});
   if(op.anchor.startsWith('@zgmini:sec-core:')&&!['@zgmini:sec-core:entry','@zgmini:sec-core:quota'].includes(op.anchor))throw Object.assign(Error('WRITER_B_INSERT_SELECTOR_UNKNOWN_STOP'),{code:'WRITER_B_INSERT_SELECTOR_UNKNOWN_STOP'});
