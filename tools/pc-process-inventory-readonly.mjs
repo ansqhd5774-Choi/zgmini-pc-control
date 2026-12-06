@@ -68,6 +68,13 @@ const ER1_POSTCHECK_ISSUE=3590,ER1_POSTCHECK_RUN=45617472368,ER1_POSTCHECK_JOB=1
 const TARGET3516='pc-update-c087fa10-88e2-42e3-bc60-c758ab93f0c1';
 const PROBE3516='w04-3516-maintenance-status-readonly';
 const MAINTENANCE_RECEIVER_PROBE='maintenance-receiver-readonly';
+const WATCHDOG_6199_OUTCOME_PROBE='watchdog-6199-refresh-outcome-readonly';
+const WATCHDOG_6199_REQUEST='61280000-0000-4000-8000-202612070001';
+const WATCHDOG_6199_ISSUE=6199;
+const WATCHDOG_6199_SOURCE_SHA='3fba859d360d46610337cd93a993d907a0e9d7ee';
+const WATCHDOG_6199_MANIFEST_SHA256='acd4f89000f218fc9beff6553afa13c8c4af5f7c837dee6654448e878b769f77';
+const WATCHDOG_6199_BODY_SHA256='9557feb413bfe45667dd0667b1c21a95dda85ccea2ce1102aa2bf189be03212b';
+const WATCHDOG_6199_FINGERPRINT='602f69fe9ac17dc74bee6a8b054b15960bb0f21dff2f4b95ed0bbb5ef4e9fc64';
 const CONTROLLER3516='83679b013ac9a9820331d93311ec97e572b18e13';
 const BEFORE3516='6b3c9c0ce77354d81babe4c9ea7785663c6c2cb4';
 const TARGET4938='pc-update-5424f3a8-03c6-49a3-9bf2-6257c0e84ed6';
@@ -854,6 +861,7 @@ export function authenticateProcess(event,env,role){
   const is5259=withW05&&raw.probe===PROBE5259;
   const is4834=withW05&&raw.probe===PROBE4834;
   const isMaintenanceReceiver=withW05&&raw.probe===MAINTENANCE_RECEIVER_PROBE;
+  const isWatchdog6199Outcome=withW05&&raw.probe===WATCHDOG_6199_OUTCOME_PROBE;
   const isD05Writer=withW05&&raw.probe===D05_WRITER_PROBE;
   const isD05PrivateReceipt=withW05&&raw.probe===D05_PRIVATE_RECEIPT_PROBE;
   const isD05Theme=withW05&&raw.probe===D05_THEME_PROBE;
@@ -892,7 +900,7 @@ export function authenticateProcess(event,env,role){
  const allowedOperatingProbe=withRecoveryCas||isRecoverySnapshot||isCiReceiver||isBacklog||isHttpProvider||is5186Receipt||is5187Receipt||is5188Receipt||is5189Receipt||isW06FixedReceipt||isW06CurrentPoint||isW01Public||isMarketTask||isHttp32||isW03Private||isCompanySources||isCompanySecCoverage||isCompanyIdentityContext||is5829Recovery||isFullMaintenance||isOperator||is2960||is3409||isEr1Postcheck||is3516||is4938||is5259||is4834||
   isD05Writer||isD05PrivateReceipt||isD05Theme||isD05Registration||is3160||isW052821Recovery||
   isCnnStaticGuard||isCnnGitPredicates||isCnnBPins||isCnnBResources||
-  isCnnBCore||isW06Task||is6128WatchdogCas||isR3Watchdog||isR3Wmi||isOrphanSeatMap||isOrphanConsoleCohort||isOrphanOwnerCas||isOrphanSelfNonce||isOrphanSixBirth||isOrphanSixBinary||isMaintenanceReceiver||isR4Runtime||isR5Runtime||isR6Runtime||isS6Preimage||isS6NextPreimage||isS6Predrain||isS6Journal||isS6CurrentJournal||isS6ReceiverLedger||isR4GuardianOrigin||isCiPolicyCas;
+  isCnnBCore||isW06Task||is6128WatchdogCas||isR3Watchdog||isR3Wmi||isOrphanSeatMap||isOrphanConsoleCohort||isOrphanOwnerCas||isOrphanSelfNonce||isOrphanSixBirth||isOrphanSixBinary||isMaintenanceReceiver||isR4Runtime||isR5Runtime||isR6Runtime||isS6Preimage||isS6NextPreimage||isS6Predrain||isS6Journal||isS6CurrentJournal||isS6ReceiverLedger||isR4GuardianOrigin||isCiPolicyCas||isWatchdog6199Outcome;
  const acceptedProbe=(role==='operating'&&allowedOperatingProbe)||
   (role==='handoff'&&(isCiReceiptRoot||isCiActivation||isCiNativeLocal));
  if(!raw||(!basic&&!withJobs&&!withW05&&!withW06Reference&&!withRecoveryCas)||
@@ -934,6 +942,7 @@ export function authenticateProcess(event,env,role){
     ...(isEr1Postcheck?{w043587PostcheckLink:true}:{}),
    ...(is3516?{w043516MaintenanceStatus:true}:{}),
    ...(isMaintenanceReceiver?{maintenanceReceiverReadonly:true}:{}),
+   ...(isWatchdog6199Outcome?{watchdog6199OutcomeReadonly:true}:{}),
    ...(is4938?{w04938MaintenanceStatus:true}:{}),
    ...(is5259?{wp065259MaintenanceStatus:true}:{}),
    ...(is4834?{p04834FirstFail:true}:{}),
@@ -4475,6 +4484,211 @@ export async function collectMarketTaskAndLegacyGmhReadonly({
   providerCalls:0,operationalWrites:0,d1Writes:0,taskChanges:0};
 }
 
+
+// Fixed #6199 local evidence readback. Strictly read-only: no request-controlled
+// paths, lease release, apply/reconcile, or retry.
+export function projectWatchdog6199OutcomeReadonly(raw){
+ const state=v=>['READ','ABSENT','UNVERIFIED'].includes(v)?v:'UNVERIFIED';
+ const stamp=v=>typeof v==='string'&&Number.isFinite(Date.parse(v))?new Date(v).toISOString():null;
+ const code=v=>typeof v==='string'&&/^[A-Z][A-Z0-9_]{0,79}$/.test(v)?v:'UNVERIFIED';
+ const unknown=reason=>({
+  schema:'ZGMINI_WATCHDOG_6199_OUTCOME_READONLY_V1',requestId:WATCHDOG_6199_REQUEST,
+  issueNumber:WATCHDOG_6199_ISSUE,status:'STATE_UNKNOWN',code:reason,
+  files:{ledger:'UNVERIFIED',journal:'UNVERIFIED',receiverStatus:'UNVERIFIED',
+   lockOwner:'UNVERIFIED',recoveryMarker:'UNVERIFIED'},
+  maintenanceLedger:null,installJournal:null,receiverPoll:null,installLease:null,
+  installSuccessProven:false,automaticRetryAllowed:false,
+  operationalWrites:0,providerCalls:0,d1Writes:0
+ });
+ if(!raw||typeof raw!=='object'||Array.isArray(raw))return unknown('WATCHDOG_6199_INPUT_UNVERIFIED');
+ const files={ledger:state(raw.ledgerFileState),journal:state(raw.journalFileState),
+  receiverStatus:state(raw.receiverFileState),lockOwner:state(raw.lockOwnerFileState),
+  recoveryMarker:state(raw.recoveryMarkerFileState)};
+ if(Object.values(files).some(x=>x==='UNVERIFIED'))return unknown('WATCHDOG_6199_FILE_READ_UNVERIFIED');
+ const ledger=raw.ledger,journal=raw.journal,receiver=raw.receiverStatus,
+  owner=raw.lockOwner,marker=raw.recoveryMarker;
+ let maintenanceLedger={fileState:files.ledger,status:'ABSENT',identityVerified:false,
+  createdAt:null,completedAt:null,resultStatus:null,resultCode:null,watchdogStage:null,
+  lastPass:null,firstFail:null,commentPosted:null,reportUploadStatus:null};
+ if(files.ledger==='READ'){
+  const identity=ledger?.schema==='ZGMINI_PC_MAINTENANCE_LEDGER_V1'&&
+   ledger.requestId===WATCHDOG_6199_REQUEST&&ledger.issueNumber===WATCHDOG_6199_ISSUE&&
+   ledger.actor==='ansqhd5774-Choi'&&ledger.bodyDigest===WATCHDOG_6199_BODY_SHA256&&
+   ledger.fingerprint===WATCHDOG_6199_FINGERPRINT&&ledger.targetControllerSha===null&&
+   ledger.targetWatchdogSourceSha===WATCHDOG_6199_SOURCE_SHA&&
+   ledger.watchdogManifestSha256===WATCHDOG_6199_MANIFEST_SHA256&&
+   ['RUNNING','SUCCEEDED','FAILED','BLOCKED','UNKNOWN'].includes(ledger.status)&&
+   stamp(ledger.createdAt)!==null;
+  if(!identity)return unknown('WATCHDOG_6199_LEDGER_IDENTITY_INVALID');
+  const result=ledger.result;
+  const running=ledger.status==='RUNNING'&&result===null;
+  const terminal=ledger.status!=='RUNNING'&&
+   result?.schema==='ZGMINI_PC_MAINTENANCE_RESULT_V1'&&
+   result.requestId===WATCHDOG_6199_REQUEST&&result.status===ledger.status&&
+   result.targetWatchdogSourceSha===WATCHDOG_6199_SOURCE_SHA&&
+   result.watchdogManifestSha256===WATCHDOG_6199_MANIFEST_SHA256&&
+   code(result.code)!=='UNVERIFIED';
+  if(!running&&!terminal)return unknown('WATCHDOG_6199_LEDGER_RESULT_INVALID');
+  maintenanceLedger={
+   fileState:'READ',status:ledger.status,identityVerified:true,
+   createdAt:stamp(ledger.createdAt),completedAt:terminal?stamp(ledger.completedAt):null,
+   resultStatus:terminal?result.status:null,resultCode:terminal?code(result.code):null,
+   watchdogStage:terminal&&typeof result.watchdogStage==='string'&&
+    /^[A-Z][A-Z0-9_]{0,79}$/.test(result.watchdogStage)?result.watchdogStage:null,
+   lastPass:terminal?code(result.lastPass):null,firstFail:terminal?code(result.firstFail):null,
+   commentPosted:typeof ledger.commentPosted==='boolean'?ledger.commentPosted:null,
+   reportUploadStatus:['VERIFIED','PENDING','UNCONFIRMED','REPORT_UPLOAD_PENDING',
+    'REPORT_UPLOAD_VERIFIED','REPORT_UPLOAD_UNCONFIRMED'].includes(ledger.reportUploadStatus)?
+    ledger.reportUploadStatus:'UNVERIFIED'
+  };
+ }
+ let installJournal={fileState:files.journal,status:'ABSENT',code:'INSTALL_JOURNAL_ABSENT',
+  stage:null,at:null,identityVerified:false};
+ if(files.journal==='READ'){
+  if(journal?.requestId!==WATCHDOG_6199_REQUEST||
+    (journal.sourceSha!==undefined&&journal.sourceSha!==WATCHDOG_6199_SOURCE_SHA)||
+    code(journal.code)==='UNVERIFIED')
+   return unknown('WATCHDOG_6199_JOURNAL_IDENTITY_INVALID');
+  if(journal.status==='RUNNING'){
+   installJournal={fileState:'READ',status:'RUNNING',code:code(journal.code),
+    stage:null,at:null,identityVerified:true};
+  }else if(journal.schema==='ZGMINI_INDEPENDENT_CAS_INSTALL_RESULT_V1'&&
+   journal.sourceSha===WATCHDOG_6199_SOURCE_SHA&&
+   ['PASS','ROLLED_BACK','STATE_UNKNOWN'].includes(journal.status)&&
+   stamp(journal.at)&&typeof journal.stage==='string'&&
+   /^[A-Z][A-Z0-9_]{0,79}$/.test(journal.stage)){
+   const mapped=journal.status==='PASS'&&
+    journal.code==='INDEPENDENT_CAS_INSTALLED_AND_GUARDIAN_ATTESTED'&&
+    journal.stage==='HEALTHY_AFTER_RELEASE'?'SUCCEEDED':
+    journal.status==='ROLLED_BACK'?'FAILED':'UNKNOWN';
+   installJournal={fileState:'READ',status:mapped,code:code(journal.code),
+    stage:journal.stage,at:stamp(journal.at),identityVerified:true};
+  }else return unknown('WATCHDOG_6199_JOURNAL_SHAPE_INVALID');
+ }
+ let receiverPoll={fileState:files.receiverStatus,status:'ABSENT',code:'RECEIVER_STATUS_ABSENT',
+  at:null,requestResult:null};
+ if(files.receiverStatus==='READ'){
+  const at=stamp(receiver?.at);
+  if(!at||!['LISTENING','POLL_WAIT','PUBLIC_SOURCE_ONLY'].includes(receiver.status)||
+   !Array.isArray(receiver.results)||receiver.results.length>1000)
+   return unknown('WATCHDOG_6199_RECEIVER_STATUS_INVALID');
+  const matches=receiver.results.filter(x=>x?.issueNumber===WATCHDOG_6199_ISSUE);
+  if(matches.length>1)return unknown('WATCHDOG_6199_RECEIVER_RESULT_AMBIGUOUS');
+  const match=matches[0];
+  receiverPoll={fileState:'READ',status:receiver.status,code:'RECEIVER_STATUS_READ',
+   at,requestResult:match&&['RUNNING','QUEUED','BLOCKED','UNKNOWN','SUCCEEDED','FAILED'].includes(match.status)&&
+    code(match.code)!=='UNVERIFIED'?{
+     status:match.status,code:code(match.code),
+     requestIdMatched:match.requestId===WATCHDOG_6199_REQUEST,
+     executionStarted:typeof match.executionStarted==='boolean'?match.executionStarted:null
+    }:null};
+ }
+ const positive=n=>Number.isSafeInteger(n)&&n>0&&n<=2147483647?n:null;
+ const ownerPid=files.lockOwner==='READ'?positive(owner?.pid):null;
+ const nonceValid=files.lockOwner==='READ'&&typeof owner?.nonce==='string'&&
+  owner.nonce.length>=16&&owner.nonce.length<=128;
+ const markerMatch=files.recoveryMarker==='READ'&&nonceValid&&
+  marker?.requestOwnerPid===ownerPid&&marker?.nonce===owner.nonce;
+ const installLease={
+  held:files.lockOwner==='READ'||files.recoveryMarker==='READ',
+  ownerFileState:files.lockOwner,recoveryMarkerState:files.recoveryMarker,
+  ownerPid,ownerAt:files.lockOwner==='READ'?stamp(owner?.at):null,
+  ownerBootAt:files.lockOwner==='READ'&&Number.isFinite(owner?.bootAt)&&owner.bootAt>0?
+   owner.bootAt:null,
+  ownerPidAlive:ownerPid&&typeof raw.lockOwnerPidAlive==='boolean'?
+   raw.lockOwnerPidAlive:null,
+  markerOwnerMatches:markerMatch,ownerBoundTo6199Request:false
+ };
+ const allKnown=Object.values(files).every(x=>x==='READ'||x==='ABSENT');
+ return {
+  schema:'ZGMINI_WATCHDOG_6199_OUTCOME_READONLY_V1',requestId:WATCHDOG_6199_REQUEST,
+  issueNumber:WATCHDOG_6199_ISSUE,status:allKnown?'READ_ONLY_OBSERVED':'STATE_UNKNOWN',
+  code:allKnown?'WATCHDOG_6199_FIXED_LOCAL_EVIDENCE_OBSERVED':'WATCHDOG_6199_FILE_STATE_UNKNOWN',
+  files,maintenanceLedger,installJournal,receiverPoll,installLease,
+  installSuccessProven:installJournal.status==='SUCCEEDED',
+  automaticRetryAllowed:false,operationalWrites:0,providerCalls:0,d1Writes:0
+ };
+}
+export function inspectWatchdog6199OutcomeReadonly({
+ watchdogRoot='E:/ZGmini/automation/pc-watchdog',
+ maintenanceRoot='E:/ZGmini/automation/pc-maintenance',io=fs,
+ pidProbe=pid=>{try{process.kill(pid,0);return true;}catch(error){return error?.code==='ESRCH'?false:null;}}
+}={}){
+ const unknown=reason=>({
+  schema:'ZGMINI_WATCHDOG_6199_OUTCOME_READONLY_V1',requestId:WATCHDOG_6199_REQUEST,
+  issueNumber:WATCHDOG_6199_ISSUE,status:'STATE_UNKNOWN',code:reason,
+  files:{ledger:'UNVERIFIED',journal:'UNVERIFIED',receiverStatus:'UNVERIFIED',
+   lockOwner:'UNVERIFIED',recoveryMarker:'UNVERIFIED'},
+  maintenanceLedger:null,installJournal:null,receiverPoll:null,installLease:null,
+  installSuccessProven:false,automaticRetryAllowed:false,
+  operationalWrites:0,providerCalls:0,d1Writes:0
+ });
+ if(process.platform!=='win32')return unknown('NOT_WINDOWS_HOST');
+ try{
+  const canonical=p=>path.normalize(p).toLowerCase();
+  const verifyTree=root=>{
+   const resolved=path.resolve(root);
+   if(canonical(resolved)!==canonical(root))throw Error('ROOT_NOT_CANONICAL');
+   for(let p=resolved;;p=path.dirname(p)){
+    const st=io.lstatSync(p);
+    if(!st.isDirectory()||st.isSymbolicLink()||canonical(io.realpathSync(p))!==canonical(p))
+     throw Error('ROOT_PATH_UNTRUSTED');
+    if(path.dirname(p)===p)break;
+   }
+   return resolved;
+  };
+  const readOne=(file,root,maxBytes)=>{
+   try{
+    const before=io.lstatSync(file);
+    if(!before.isFile()||before.isSymbolicLink()||before.nlink!==1||
+      !Number.isSafeInteger(before.size)||before.size<1||before.size>maxBytes)
+     return {state:'UNVERIFIED',bytes:null};
+    const observed=readFixedReadonlyBytes(file,{verifiedRoot:root,minBytes:1,maxBytes});
+    const after=io.lstatSync(file);
+    if(!observed.ok||!after.isFile()||after.isSymbolicLink()||after.nlink!==1||
+      before.ino!==after.ino||before.dev!==after.dev||before.size!==after.size||
+      before.mtimeMs!==after.mtimeMs||before.ctimeMs!==after.ctimeMs||
+      observed.bytes.length!==before.size)
+     return {state:'UNVERIFIED',bytes:null};
+    return {state:'READ',bytes:observed.bytes};
+   }catch(error){return {state:error?.code==='ENOENT'?'ABSENT':'UNVERIFIED',bytes:null};}
+  };
+  const stableRead=(file,root,maxBytes)=>{
+   const first=readOne(file,root,maxBytes),second=readOne(file,root,maxBytes);
+   if(first.state!==second.state)return {state:'UNVERIFIED',value:null};
+   if(first.state!=='READ')return {state:first.state,value:null};
+   if(!first.bytes.equals(second.bytes))return {state:'UNVERIFIED',value:null};
+   try{return {state:'READ',value:JSON.parse(second.bytes.toString('utf8'))};}
+   catch{return {state:'UNVERIFIED',value:null};}
+  };
+  const watchdog=verifyTree(watchdogRoot),maintenance=verifyTree(maintenanceRoot);
+  const requestHash=createHash('sha256').update(WATCHDOG_6199_REQUEST).digest('hex');
+  const requestsRoot=path.join(maintenance,'requests');
+  verifyTree(requestsRoot);
+  const ledger=stableRead(path.join(requestsRoot,requestHash+'.json'),requestsRoot,131072);
+  const journal=stableRead(path.join(watchdog,'independent-cas-install-'+WATCHDOG_6199_REQUEST+'.json'),
+   watchdog,16384);
+  const receiver=stableRead(path.join(maintenance,'RECEIVER_STATUS.json'),maintenance,262144);
+  const lockOwner=stableRead(path.join(maintenance,'leases','controller-install','owner.json'),
+   maintenance,16384);
+  const recoveryMarker=stableRead(path.join(maintenance,'leases','controller-install','RECOVERY_REQUIRED.json'),
+   maintenance,16384);
+  const ownerPid=Number.isSafeInteger(lockOwner.value?.pid)&&lockOwner.value.pid>0?
+   lockOwner.value.pid:null;
+  let lockOwnerPidAlive=null;
+  if(lockOwner.state==='READ'&&ownerPid)try{lockOwnerPidAlive=pidProbe(ownerPid);}
+   catch{lockOwnerPidAlive=null;}
+  return projectWatchdog6199OutcomeReadonly({
+   ledgerFileState:ledger.state,ledger:ledger.value,
+   journalFileState:journal.state,journal:journal.value,
+   receiverFileState:receiver.state,receiverStatus:receiver.value,
+   lockOwnerFileState:lockOwner.state,lockOwner:lockOwner.value,
+   recoveryMarkerFileState:recoveryMarker.state,recoveryMarker:recoveryMarker.value,
+   lockOwnerPidAlive
+  });
+ }catch{return unknown('WATCHDOG_6199_READONLY_COLLECTION_FAILED');}
+}
+
 export function collect(role,ctx,env=process.env){
  const host=os.hostname().toUpperCase();
  const runnerName=String(env.RUNNER_NAME||'');
@@ -4545,6 +4759,11 @@ export function collect(role,ctx,env=process.env){
   const http32TwoHostCheckpoints=inspectHttp32TwoHostCheckpoints();
   return {...base,status:http32TwoHostCheckpoints.status==='READ_ONLY_COLLECTED'?'PASS':'STATE_UNKNOWN',
    code:http32TwoHostCheckpoints.reason??'HTTP32_LOCAL_CHECKPOINTS_COLLECTED',http32TwoHostCheckpoints};
+ }
+ if(ctx.watchdog6199OutcomeReadonly===true){
+  const observed=inspectWatchdog6199OutcomeReadonly();
+  return {...base,status:observed.status==='READ_ONLY_OBSERVED'?'PASS':'STATE_UNKNOWN',
+   code:observed.code,watchdog6199Outcome:observed};
  }
  if(ctx.watchdog6128RefreshCasReadonly===true){
   const observed=inspect6128RefreshReadbackReadonly();
@@ -4821,6 +5040,7 @@ export function toText(r){
   'memoryGroupCoverage='+(r.snapshot?.memoryGroupCoverage??'UNAVAILABLE'),
   'otherSubgroupCoverage='+(r.snapshot?.otherSubgroupCoverage??'UNAVAILABLE'),
   'maintenanceStatus='+(r.maintenance?.status??'NOT_APPLICABLE'),
+  ...(r.watchdog6199Outcome?['watchdog6199Outcome='+JSON.stringify(r.watchdog6199Outcome)]:[]),
   ...(r.companyIdentityContext?['companyIdentityContext='+JSON.stringify(r.companyIdentityContext)]:[]),
   ...(r.watchdog5829Checkpoint?['watchdog5829Checkpoint='+JSON.stringify(r.watchdog5829Checkpoint)]:[]),
   ...(r.w06FixedReceipt?['w06FixedReceipt='+JSON.stringify(r.w06FixedReceipt)]:[]),
