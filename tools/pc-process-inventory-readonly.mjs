@@ -34,6 +34,7 @@ import {trustedReceiptDirectory} from './independent-cas-watchdog-runtime.mjs';
 import {createHash} from 'node:crypto';
 import {R6_TARGET,R6_SOURCE_SHA256,R6_CONTROLLER_SHA,R6_CONTROLLER_FILES} from '../watchdog-b/standby-r6-contract.mjs';
 import {inspectTask as inspectMarketParquetTask} from './marketparquet-task-source-readonly.mjs';
+import {inspectServiceTaskInventoryReadonly} from '../controller/process-inventory-readonly.mjs';
 import {inspectSecArchiveCoverage} from './company-sec-archive-coverage-readonly.mjs';
 import {identityCollectionContext} from './independent-cas-operation-handlers.mjs';
 import {inspectCompanyUniverseSources} from '../controller/company-universe-sources-readonly.mjs';
@@ -4225,6 +4226,33 @@ export function inspect5829RecoveryCheckpointReadonly({root='E:/ZGmini/automatio
   standbyReadyCount:Number.isSafeInteger(current.standbyReadyCount)&&current.standbyReadyCount>=0&&current.standbyReadyCount<=2?current.standbyReadyCount:null,ready2Fresh:ready,
   operationalWrites:0,providerCalls:0,d1Writes:0};
 }
+export async function collectMarketTaskAndLegacyGmhReadonly({
+ marketTask=inspectMarketParquetTask,
+ serviceTask=inspectServiceTaskInventoryReadonly
+}={}){
+ const marketParquetTaskSource=marketTask();
+ const observed=await serviceTask();
+ const snapshot=observed?.snapshot;
+ const fingerprint=snapshot?.taskFingerprints?.find(x=>x.name==='ZGMINI-PC-GetMarketHistory-ETF')??null;
+ const task=snapshot?.tasks?.find(x=>x.name==='ZGMINI-PC-GetMarketHistory-ETF')??null;
+ const verified=observed?.status==='PASS'&&snapshot?.taskFingerprintStatus==='OK'&&
+  snapshot?.taskStatus==='OK'&&fingerprint!==null&&task!==null&&
+  fingerprint.name===task.name&&fingerprint.state===task.state&&
+  fingerprint.runningInstances>=0;
+ return {status:verified?'PASS':'PARTIAL',
+  code:verified?'MARKET_AND_GMH_TASKS_READONLY_FINGERPRINTED':'GMH_TASK_FINGERPRINT_UNVERIFIED',
+  marketParquetTaskSource,
+  legacyGmhTask:{status:verified?'READ_ONLY_FINGERPRINTED':'UNVERIFIED',
+   taskState:task?.state??null,enabled:fingerprint?.enabled??null,
+   xmlSha256:fingerprint?.xmlSha256??null,actionSha256:fingerprint?.actionSha256??null,
+   actionCount:fingerprint?.actionCount??null,triggerCount:fingerprint?.triggerCount??null,
+   principalSha256:fingerprint?.principalSha256??null,runningInstances:fingerprint?.runningInstances??null,
+   lastRunTimeUtc:fingerprint?.lastRunTimeUtc??null,lastTaskResult:fingerprint?.lastTaskResult??null},
+  taskInventory:{status:snapshot?.taskStatus??'UNAVAILABLE',count:snapshot?.tasks?.length??null,
+   tasks:Array.isArray(snapshot?.tasks)?snapshot.tasks.map(x=>({name:x.name,state:x.state})):[]},
+  providerCalls:0,operationalWrites:0,d1Writes:0,taskChanges:0};
+}
+
 export function collect(role,ctx,env=process.env){
  const host=os.hostname().toUpperCase();
  const runnerName=String(env.RUNNER_NAME||'');
@@ -4289,8 +4317,7 @@ export function collect(role,ctx,env=process.env){
   return {...base,...classifyHttpProviderReadback(observedHttpHostRoster,targetEndpointStatus)};
  }
  if(ctx.marketTaskReadonly===true){
-  const marketParquetTaskSource=inspectMarketParquetTask();
-  return {...base,status:marketParquetTaskSource.status,code:marketParquetTaskSource.code??'MARKETPARQUET_TASK_SOURCE_OBSERVED',marketParquetTaskSource};
+  return collectMarketTaskAndLegacyGmhReadonly().then(observed=>({...base,...observed}));
  }
  if(ctx.http32CheckpointsReadonly===true){
   const http32TwoHostCheckpoints=inspectHttp32TwoHostCheckpoints();
