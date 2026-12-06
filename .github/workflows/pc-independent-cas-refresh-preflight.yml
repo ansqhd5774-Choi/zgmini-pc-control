@@ -98,7 +98,7 @@ jobs:
       github.event.issue.pull_request == null &&
       contains(github.event.issue.labels.*.name, 'pc-maintenance') &&
       github.run_attempt == 1
-    runs-on: [self-hosted, Windows, X64, zgmini-pc-control]
+    runs-on: ${{ contains(github.event.issue.body, '"operation":"current-bundle-refresh-preimage-readonly"') && fromJSON('["self-hosted","Windows","X64","zgmini-pc-control","zgmini-seat-04"]') || fromJSON('["self-hosted","Windows","X64","zgmini-pc-control"]') }}
     timeout-minutes: 5
     defaults:
       run:

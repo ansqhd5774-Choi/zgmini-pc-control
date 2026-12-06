@@ -292,6 +292,10 @@ test('all 55 self-hosted Jobs retain bounded trigger, runner and dependency entr
       const exact4938SeatRoute=file==='pc-process-inventory-readonly.yml'&&
         row.job==='operating-process-snapshot'&&
         job.block.includes("w04-4938-maintenance-status-readonly");
+      const exact6128SeatRoute=file==='pc-independent-cas-refresh-preflight.yml'&&
+        row.job==='refresh-preimage-readonly'&&
+        job.block.includes('current-bundle-refresh-preimage-readonly')&&
+        job.block.includes('zgmini-seat-04');
       if(exact4938SeatRoute){
         assert.match(job.block,/runs-on:\s*\$\{\{/,
           file + '#' + row.job + ': exact #4938 routing must remain expression-gated');
@@ -299,6 +303,15 @@ test('all 55 self-hosted Jobs retain bounded trigger, runner and dependency entr
           file + '#' + row.job + ': #4938 must route to the single operating seat');
         assert.ok(job.block.includes("fromJSON('[\"self-hosted\",\"Windows\",\"X64\",\"zgmini-pc-control\"]')"),
           file + '#' + row.job + ': other probes must retain the standard operating runner family');
+      }else if(exact6128SeatRoute){
+        assert.match(job.block,/runs-on:\s*\$\{\{/,
+          file + '#' + row.job + ': current-bundle preimage routing must remain expression-gated');
+        assert.ok(job.block.includes('current-bundle-refresh-preimage-readonly'),
+          file + '#' + row.job + ': only the current-bundle operation may receive the seat pin');
+        assert.ok(job.block.includes("fromJSON('[\"self-hosted\",\"Windows\",\"X64\",\"zgmini-pc-control\",\"zgmini-seat-04\"]')"),
+          file + '#' + row.job + ': #6128 preimage must route to PC-04');
+        assert.ok(job.block.includes("fromJSON('[\"self-hosted\",\"Windows\",\"X64\",\"zgmini-pc-control\"]')"),
+          file + '#' + row.job + ': all other preflight operations must retain the standard runner family');
       }else{
         assert.match(row.runner, /^\[self-hosted,\s*Windows,\s*X64,\s*zgmini-pc-control(?:,|\])/,
           file + '#' + row.job + ': runner must remain on the single approved Windows host label family');

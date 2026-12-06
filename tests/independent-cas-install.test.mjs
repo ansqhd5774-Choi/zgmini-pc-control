@@ -205,6 +205,12 @@ test('approved read-only refresh preflight admits the owner issue on any registe
  }
 });
 
+test('current 19-module CAS preflight routes only the current-bundle read to PC-04',()=>{
+ const workflow=fs.readFileSync(new URL('../.github/workflows/pc-independent-cas-refresh-preflight.yml',import.meta.url),'utf8');
+ assert.ok(workflow.includes("contains(github.event.issue.body, '\"operation\":\"current-bundle-refresh-preimage-readonly\"')"));
+ assert.ok(workflow.includes("fromJSON('[\"self-hosted\",\"Windows\",\"X64\",\"zgmini-pc-control\",\"zgmini-seat-04\"]')"));
+ assert.ok(workflow.includes("|| fromJSON('[\"self-hosted\",\"Windows\",\"X64\",\"zgmini-pc-control\"]')"));
+});
 test('16-to-19 CAS preflight receipt validates the exact 16-file preimage, three new modules and both live manifest pins',()=>{
  const {event}=preflightEvent();
  const request=JSON.parse(event.issue.body);
@@ -357,7 +363,10 @@ test('refresh preflight uses the operating Runner only for local reads and hoste
  assert.ok(preflightStart>=0&&hostedStart>preflightStart);
  const preflightJob=refreshWorkflowSource.slice(preflightStart,hostedStart);
  const hostedJob=refreshWorkflowSource.slice(hostedStart);
- assert.ok(preflightJob.includes('runs-on: [self-hosted, Windows, X64, zgmini-pc-control]'));
+ assert.match(preflightJob,/runs-on:\s*\$\{\{/);
+ assert.ok(preflightJob.includes('current-bundle-refresh-preimage-readonly'));
+ assert.ok(preflightJob.includes("fromJSON('[\"self-hosted\",\"Windows\",\"X64\",\"zgmini-pc-control\",\"zgmini-seat-04\"]')"));
+ assert.ok(preflightJob.includes("|| fromJSON('[\"self-hosted\",\"Windows\",\"X64\",\"zgmini-pc-control\"]')"));
  assert.doesNotMatch(preflightJob,/operating-seat|MachineName|OPERATING_PC_IDENTITY_STOP|COMPUTERNAME/);
  assert.doesNotMatch(preflightJob,/ZGMINI_JOB_RUNNER|zgmini-seat-06|zgmini-pc-06/);
  assert.doesNotMatch(preflightJob,/shell: powershell|shell: pwsh/);
@@ -757,11 +766,14 @@ test('CAS refresh uses Node24 in both read-only host checkout and hosted receipt
  assert.equal(split.length,2,'exact hosted delivery job');
  const selfhost=split[0], hosted=split[1];
  for(const retained of [
-   'runs-on: [self-hosted, Windows, X64, zgmini-pc-control]',
+   'runs-on: ${{',
    'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1',
    'ref: ${{ github.sha }}',
    "github.event.issue.title == 'pc-independent-cas-refresh-preimage'"
  ])assert.ok(selfhost.includes(retained),'self-hosted contract changed: '+retained);
+ assert.ok(selfhost.includes('current-bundle-refresh-preimage-readonly'));
+ assert.ok(selfhost.includes("fromJSON('[\"self-hosted\",\"Windows\",\"X64\",\"zgmini-pc-control\",\"zgmini-seat-04\"]')"));
+ assert.ok(selfhost.includes("|| fromJSON('[\"self-hosted\",\"Windows\",\"X64\",\"zgmini-pc-control\"]')"));
  for(const disallowed of [
    'actions/checkout@11d5960a326750d5838078e36cf38b85af677262',
    'actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020',
