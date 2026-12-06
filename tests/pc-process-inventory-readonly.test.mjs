@@ -4812,7 +4812,7 @@ test('fixed 5829 checkpoint projects original identity, actual readiness and mis
 });
 
 test('market task readonly returns only exact legacy GMH fingerprint and task roster',async()=>{
- const fp={name:'ZGMINI-PC-GetMarketHistory-ETF',enabled:true,state:'Ready',xmlSha256:'a'.repeat(64),actionSha256:'b'.repeat(64),principalSha256:'c'.repeat(64),actionCount:1,triggerCount:3,runningInstances:0,lastRunTimeUtc:'2026-12-06T08:00:00Z',lastTaskResult:0};
+ const fp={name:'ZGMINI-PC-GetMarketHistory-ETF',enabled:true,state:'Ready',xmlSha256:'a'.repeat(64),actionSha256:'b'.repeat(64),principalSha256:'c'.repeat(64),actionCount:1,triggerCount:3,runningInstances:0,sourceProcesses:0,lastRunTimeUtc:'2026-12-06T08:00:00Z',lastTaskResult:0};
  const result=await collectMarketTaskAndLegacyGmhReadonly({
   marketTask:()=>({status:'PASS',code:'MARKETPARQUET_TASK_SOURCE_FINGERPRINTED'}),
   serviceTask:async()=>({status:'PASS',snapshot:{taskStatus:'OK',taskFingerprintStatus:'OK',tasks:[{name:fp.name,state:'Ready'},{name:'ZGMINI-PC-Local-Core',state:'Running'}],taskFingerprints:[fp]}})
@@ -4820,6 +4820,7 @@ test('market task readonly returns only exact legacy GMH fingerprint and task ro
  assert.equal(result.status,'PASS');
  assert.equal(result.legacyGmhTask.enabled,true);
  assert.equal(result.legacyGmhTask.runningInstances,0);
+ assert.equal(result.legacyGmhTask.sourceProcesses,0);
  assert.equal(result.legacyGmhTask.actionSha256,'b'.repeat(64));
  assert.deepEqual(result.taskInventory.tasks.map(x=>x.name),[fp.name,'ZGMINI-PC-Local-Core']);
  assert.equal(result.providerCalls,0);assert.equal(result.taskChanges,0);
