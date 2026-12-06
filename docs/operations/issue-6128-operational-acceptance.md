@@ -3,7 +3,7 @@
 - 원본 이슈: https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6128
 - 구현 PR: https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/6133
 - 실행 브랜치: https://github.com/ansqhd5774-Choi/zgmini-pc-control/tree/fix/6128-operational-acceptance
-- 계획 기준 Main: `790e7c6870cac6dcc2c5741a394d4a78b6fb6700` (계획 브랜치 생성 기준)
+- 운영 target source: `3fba859d360d46610337cd93a993d907a0e9d7ee` (19→19 승인 명세 기준)
 - 실제 PC 설치 Preimage: [#6159](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6159), requestId `61280000-0000-4000-8000-202612060001`
 
 ## 목표
@@ -19,7 +19,7 @@
 3. 코드에는 연구 예산 최대 2개, 자식별 old-space 1,536MiB, 비-heap 예산 1,024MiB/자식, OS·다른 작업 보존 예산 1,024MiB, 메모리 상태별 0/1/2 슬롯 산정 및 동시 poll claim이 반영됐다.
 4. [#6159](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6159) 실제 운영 Runner `zgmini-pc-04`에서 `REFRESH_19_TO_19_CAS` 읽기 전용 사전관측 PASS:
    - 설치 모듈 19개, Main 대상 파일 인벤토리 32개.
-   - 동일 18개, 변경 1개: `tools/independent-cas-operation-handlers.mjs`.
+   - #6159 source `c50d635173ea29b0f1a79a05851edd4bbb65513d`에서 target `3fba859d360d46610337cd93a993d907a0e9d7ee`까지 8커밋 전진. 32개 source 중 2개가 갱신됐고, 19개 설치 모듈의 목표 차이는 3개 변경·16개 동일.
    - 해당 파일 설치 preimage SHA-256 `deee16073efc253a301fd46f1eb0351a803b21acd407dea1a5f13a1c8eb8c7ea`, 대상 SHA-256 `ac22ee268dc6173e7800beb556400431a49a8388034e385d317762228c9121c1`.
    - Maintenance preimage VERIFIED, 활성 전환 마커 없음, 신규 모듈 없음, ACL 변경 0.
    - `executionAuthorized=false`, `installationAuthorized=false`: 관측만 성공했고 설치 권한은 발급되지 않았다.
