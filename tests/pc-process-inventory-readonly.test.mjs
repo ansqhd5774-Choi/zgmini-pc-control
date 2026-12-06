@@ -4900,3 +4900,76 @@ test('market task readonly does not promote missing fingerprint or task inventor
  assert.equal(result.legacyGmhTask.status,'UNVERIFIED');
  assert.equal(result.legacyGmhTask.xmlSha256,null);
 });
+
+
+import {inspect6128RefreshRequestBindingReadonly} from '../tools/pc-process-inventory-readonly.mjs';
+test('6128 fixed request binding compares CLI, REST and pinned manifest without exposing contents',()=>{
+ const requestId='61280000-0000-4000-8000-202612060002';
+ const sourceSha='3fba859d360d46610337cd93a993d907a0e9d7ee';
+ const runnerName='zgmini-pc-04';
+ const manifest={
+  schema:'ZGMINI_INDEPENDENT_CAS_INSTALL_V1',
+  mode:'REFRESH_19_TO_19_CAS',
+  scope:'OPERATOR_WATCHDOG_ABC_WITH_ONE_GUARDIAN_ROTATION',
+  requestId,sourceSha,expectedRunnerName:runnerName
+ };
+ const manifestBytes=Buffer.from(JSON.stringify(manifest));
+ const manifestSha256=createHash('sha256').update(manifestBytes).digest('hex');
+ const body=JSON.stringify({
+  schema:'ZGMINI_INDEPENDENT_CAS_REMOTE_REFRESH_V1',
+  operation:'current-bundle-refresh',requestId,sourceSha,runnerName,manifestSha256
+ });
+ const labels=[{name:'pc-maintenance'},{name:'pc-independent'}];
+ const cli={number:6175,title:'pc-watchdog-current-refresh',state:'OPEN',
+  body,author:{login:'ansqhd5774-Choi'},labels};
+ const rest={number:6175,title:cli.title,state:'open',body,
+  user:{id:327938088,login:'ansqhd5774-Choi'},labels,pull_request:null};
+ const mainSha='a'.repeat(40);
+ const manifestPath='approvals/independent-cas-activations/'+requestId+'.json';
+ const blobSha=createHash('sha1').update(Buffer.concat([
+  Buffer.from('blob '+manifestBytes.length+'\\0','utf8'),manifestBytes
+ ])).digest('hex');
+ const manifestFile={type:'file',path:manifestPath,encoding:'base64',
+  content:manifestBytes.toString('base64'),sha:blobSha};
+ const execute=({cliIssue=cli,restIssue=rest,file=manifestFile}={})=>{
+  const calls=[];
+  const run=(binary,args,options)=>{
+   calls.push({binary,args,options});
+   let value;
+   if(args[0]==='issue'&&args[1]==='view')value=cliIssue;
+   else if(args[1]==='repos/ansqhd5774-Choi/zgmini-pc-control/issues/6175')value=restIssue;
+   else if(args[1]==='repos/ansqhd5774-Choi/zgmini-pc-control/branches/main')
+    value={name:'main',commit:{sha:mainSha}};
+   else if(args[1]==='repos/ansqhd5774-Choi/zgmini-pc-control/contents/'+manifestPath+'?ref='+mainSha)
+    value=file;
+   else assert.fail('Unexpected fixed read '+JSON.stringify(args));
+   return {status:0,stdout:JSON.stringify(value),stderr:''};
+  };
+  const result=inspect6128RefreshRequestBindingReadonly({env:{GITHUB_TOKEN:'test-token'},run});
+  return {result,calls};
+ };
+ const matched=execute();
+ assert.equal(matched.result.status,'READ_ONLY_OBSERVED');
+ assert.equal(matched.result.code,'6128_REQUEST_BINDING_FIELDS_MATCH');
+ assert.deepEqual(matched.result.failedFields,[]);
+ assert.ok(Object.values(matched.result.checks).every(Boolean));
+ assert.equal(matched.result.operationalWrites,0);
+ assert.equal(matched.result.providerCalls,0);
+ assert.equal(matched.result.d1Writes,0);
+ assert.equal(matched.result.automaticRetries,0);
+ assert.equal(matched.calls.length,4);
+ assert.ok(matched.calls.every(x=>x.binary==='C:/Program Files/GitHub CLI/gh.exe'&&
+  x.options.shell===false&&x.options.timeout===15000));
+ assert.equal(JSON.stringify(matched.result).includes('test-token'),false);
+ assert.equal(JSON.stringify(matched.result).includes(body),false);
+ assert.equal(JSON.stringify(matched.result).includes(manifestPath),false);
+ const badLabels={...rest,labels:[{name:'pc-maintenance'}]};
+ const mismatched=execute({restIssue:badLabels});
+ assert.equal(mismatched.result.code,'6128_REQUEST_BINDING_FIELDS_MISMATCH');
+ assert.deepEqual(mismatched.result.failedFields,['REST_LABELS','CLI_REST_BODY_EQUAL']);
+ assert.equal(mismatched.result.operationalWrites,0);
+ const differentCli={...cli,state:'CLOSED'};
+ const cliMismatch=execute({cliIssue:differentCli});
+ assert.ok(cliMismatch.result.failedFields.includes('CLI_STATE'));
+ assert.ok(cliMismatch.result.failedFields.includes('CLI_REST_BODY_EQUAL'));
+});
