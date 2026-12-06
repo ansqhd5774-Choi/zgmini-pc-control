@@ -1,0 +1,18 @@
+{
+  "schema": "ZGMINI_WRITER_NATIVE_CORE_EFFECT_V1",
+  "mode": "ACTIVATE",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "candidateSourceSha": "cf0684585bab3c1b4ef84605234c36accb2be631",
+  "preimageIssueNumber": 6090,
+  "preimageRequestId": "pc-1980-xlsx-sheet-order-preimage-20261206-01",
+  "preimageManifestPath": "approvals/writer-preimage/xlsx-sheet-order-1980-20261206.json",
+  "preimageManifestSha256": "2b9de3023329dd9d6863e6a5edfb79f913f651781e6162d462102533b55d720f",
+  "preimageExecutionSha": "801fdd5c223855b8866f18e113edb4c3d43c9b06",
+  "files": [
+    {
+      "path": "lib/diagnostic-layer/xlsx-lite.mjs",
+      "change": "M",
+      "afterSha256": "be22e361ad2fb135b868fddfea63b7a7ae881b322863acdf84d6bb73e4f9c4db"
+    }
+  ]
+}
