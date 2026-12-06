@@ -90,36 +90,79 @@ export function nativeIO(){return {
 };}
 export async function retire(proof,io,{digest=sha,marketTask=inspectMarketParquetTask}={}){
  need(proofs.has(proof)&&proof.manifest.taskName===TASK,'GMH_RETIRE_PROOF_REQUIRED');
- const id=proof.request.requestId;let lock=null,claimed=false,attempted=false,retain=false;
- const base={schema:'ZGMINI_GMH_TASK_RETIRE_RESULT_V1',requestId:id,controlSha:proof.controlSha,taskDisabled:false,protectedTaskUnchanged:false,providerCalls:0,sourceWrites:0,sqliteWrites:0,d1Writes:0,taskChanges:0,retry:'NO_REPLAY'};
+ const id=proof.request.requestId;
+ let lock=null,attempted=false,retain=false,releaseFailed=false,result;
+ const base={schema:'ZGMINI_GMH_TASK_RETIRE_RESULT_V1',requestId:id,controlSha:proof.controlSha,
+  taskDisabled:false,protectedTaskUnchanged:false,providerCalls:0,sourceWrites:0,sqliteWrites:0,
+  d1Writes:0,taskChanges:0,noFutureHttpGuaranteed:false,retry:'NO_REPLAY'};
  try{
   lock=await io.acquire(id);
   const before=await io.read(),mp=marketTask();
-  need(mp.status==='PASS'&&mp.taskEnabled===false&&mp.entryFileSha256===PINS.protectedEntry&&
-   before.target.enabled===true&&before.target.state==='Ready'&&before.target.xmlSha256===PINS.xml&&before.target.actionSha256===PINS.action&&before.target.principalSha256===PINS.principal&&before.target.actionCount===1&&before.target.triggerCount===1&&before.target.runningInstances===0&&before.target.sourceProcesses===0&&
-   before.protected.enabled===false&&SHA64.test(before.protected.xmlSha256??'')&&mp.taskXmlSha256===PINS.protectedSchtasksXml&&before.otherTaskDefinitionsSha256&&
-   fileSha(HELPER,PINS.helper)===PINS.helper&&fileSha(CYCLE,PINS.cycle)===PINS.cycle,'GMH_RETIRE_PREIMAGE_STOP');
+  need(mp.status==='PASS'&&mp.taskEnabled===false&&
+   mp.taskXmlSha256===PINS.protectedSchtasksXml&&mp.entryFileSha256===PINS.protectedEntry&&
+   before.target.enabled===true&&before.target.state==='Ready'&&
+   before.target.xmlSha256===PINS.xml&&before.target.actionSha256===PINS.action&&
+   before.target.principalSha256===PINS.principal&&before.target.actionCount===1&&
+   before.target.triggerCount===1&&before.target.runningInstances===0&&before.target.sourceProcesses===0&&
+   before.protected.enabled===false&&SHA64.test(before.protected.xmlSha256??'')&&
+   SHA64.test(before.otherTaskDefinitionsSha256??'')&&
+   fileSha(HELPER,PINS.helper)===PINS.helper&&fileSha(CYCLE,PINS.cycle)===PINS.cycle,
+   'GMH_RETIRE_PREIMAGE_STOP');
   need(digest(Buffer.from(before.target.xml,'utf8'))===PINS.xml,'GMH_RETIRE_PREIMAGE_XML_STOP');
-  await io.claim(lock,id);claimed=true;
-  need(await io.backup(Buffer.from(before.target.xml,'utf8'),id)===PINS.xml,'GMH_RETIRE_BACKUP_STOP');
+  await io.claim(lock,id);
+  need(await io.backup(Buffer.from(before.target.xml,'utf8'),id)===PINS.xml,
+   'GMH_RETIRE_BACKUP_STOP');
   const again=await io.read(),mpAgain=marketTask();
-  need(mpAgain.status==='PASS'&&mpAgain.taskEnabled===false&&mpAgain.taskXmlSha256===mp.taskXmlSha256&&
-   again.target.enabled===true&&again.target.state==='Ready'&&again.target.xmlSha256===PINS.xml&&again.target.actionSha256===PINS.action&&again.target.principalSha256===PINS.principal&&again.target.runningInstances===0&&again.target.sourceProcesses===0&&
-   again.protected.enabled===false&&again.protected.xmlSha256===before.protected.xmlSha256&&mpAgain.taskXmlSha256===PINS.protectedSchtasksXml&&again.otherTaskDefinitionsSha256===before.otherTaskDefinitionsSha256,'GMH_RETIRE_PRE_DISABLE_DRIFT_STOP');
-  attempted=true;await io.disable();
+  need(mpAgain.status==='PASS'&&mpAgain.taskEnabled===false&&
+   mpAgain.taskXmlSha256===PINS.protectedSchtasksXml&&
+   mpAgain.entryFileSha256===PINS.protectedEntry&&
+   again.target.enabled===true&&again.target.state==='Ready'&&
+   again.target.xmlSha256===PINS.xml&&again.target.actionSha256===PINS.action&&
+   again.target.principalSha256===PINS.principal&&again.target.actionCount===1&&
+   again.target.triggerCount===1&&again.target.runningInstances===0&&
+   again.target.sourceProcesses===0&&again.protected.enabled===false&&
+   again.protected.xmlSha256===before.protected.xmlSha256&&
+   again.otherTaskDefinitionsSha256===before.otherTaskDefinitionsSha256,
+   'GMH_RETIRE_PRE_DISABLE_DRIFT_STOP');
+  attempted=true;
+  await io.disable();
   const after=await io.read(),mpAfter=marketTask();
-  need(after.target.enabled===false&&after.target.state==='Disabled'&&after.target.runningInstances===0&&after.target.sourceProcesses===0&&
-   after.target.actionSha256===before.target.actionSha256&&after.target.principalSha256===before.target.principalSha256&&after.target.actionCount===before.target.actionCount&&after.target.triggerCount===before.target.triggerCount&&
-   equivalentDefinition(before.target.xml,after.target.xml)&&after.protected.enabled===false&&after.protected.xmlSha256===before.protected.xmlSha256&&mpAfter.taskXmlSha256===PINS.protectedSchtasksXml&&after.otherTaskDefinitionsSha256===before.otherTaskDefinitionsSha256&&
-   mpAfter.status==='PASS'&&mpAfter.taskEnabled===false&&mpAfter.taskXmlSha256===mp.taskXmlSha256&&
-   fileSha(HELPER,PINS.helper)===PINS.helper&&fileSha(CYCLE,PINS.cycle)===PINS.cycle,'GMH_RETIRE_POSTCHECK_STOP');
-  return {...base,status:'PASS',code:'GMH_EXACT_TASK_DISABLED_READBACK_VERIFIED',taskDisabled:true,taskChanges:1,protectedTaskUnchanged:true,
-   beforeXmlSha256:before.target.xmlSha256,afterXmlSha256:after.target.xmlSha256,actionSha256:after.target.actionSha256,
-   protectedTaskXmlSha256:after.protected.xmlSha256,otherTaskDefinitionsSha256:after.otherTaskDefinitionsSha256};
- }catch(e){retain=attempted;return {...base,status:attempted?'STATE_UNKNOWN':'PREFLIGHT_STOP',
-  code:/^GMH_RETIRE_[A-Z0-9_]{3,100}$/.test(e?.code??'')?e.code:'GMH_RETIRE_UNCLASSIFIED_STOP',
-  disableAttempted:attempted};}
- finally{if(lock)try{await io.release(lock,id,retain)}catch{retain=true;}}
+  need(after.target.enabled===false&&after.target.state==='Disabled'&&
+   after.target.runningInstances===0&&after.target.sourceProcesses===0&&
+   after.target.actionSha256===before.target.actionSha256&&
+   after.target.principalSha256===before.target.principalSha256&&
+   after.target.actionCount===before.target.actionCount&&
+   after.target.triggerCount===before.target.triggerCount&&
+   equivalentDefinition(before.target.xml,after.target.xml)&&
+   after.protected.enabled===false&&
+   after.protected.xmlSha256===before.protected.xmlSha256&&
+   after.otherTaskDefinitionsSha256===before.otherTaskDefinitionsSha256&&
+   mpAfter.status==='PASS'&&mpAfter.taskEnabled===false&&
+   mpAfter.taskXmlSha256===PINS.protectedSchtasksXml&&
+   mpAfter.entryFileSha256===PINS.protectedEntry&&
+   fileSha(HELPER,PINS.helper)===PINS.helper&&
+   fileSha(CYCLE,PINS.cycle)===PINS.cycle,
+   'GMH_RETIRE_POSTCHECK_STOP');
+  result={...base,status:'PASS',code:'GMH_EXACT_TASK_DISABLED_READBACK_VERIFIED',
+   taskDisabled:true,taskChanges:1,protectedTaskUnchanged:true,
+   runningInstancesBefore:before.target.runningInstances,
+   sourceProcessesBefore:before.target.sourceProcesses,
+   beforeXmlSha256:before.target.xmlSha256,afterXmlSha256:after.target.xmlSha256,
+   actionSha256:after.target.actionSha256,
+   protectedTaskXmlSha256:after.protected.xmlSha256,
+   protectedMarketParquetTaskXmlSha256:mpAfter.taskXmlSha256,
+   otherTaskDefinitionsSha256:after.otherTaskDefinitionsSha256};
+ }catch(e){
+  retain=attempted;
+  result={...base,status:attempted?'STATE_UNKNOWN':'PREFLIGHT_STOP',
+   code:/^GMH_RETIRE_[A-Z0-9_]{3,100}$/.test(e?.code??'')?e.code:'GMH_RETIRE_UNCLASSIFIED_STOP',
+   disableAttempted:attempted};
+ }finally{
+  if(lock)try{await io.release(lock,id,retain)}catch{releaseFailed=true;}
+ }
+ if(releaseFailed)return {...result,status:'STATE_UNKNOWN',
+  code:'GMH_RETIRE_LOCK_RELEASE_UNVERIFIED',lockReleased:false};
+ return result;
 }
 function readManifest(root,relative){
  need(MANIFEST.test(relative??''),'GMH_RETIRE_MANIFEST_PATH_STOP');
