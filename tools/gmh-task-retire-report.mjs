@@ -60,9 +60,22 @@ export function sanitizeGmhRetireResult(raw,request,env){
    otherTaskDefinitionsSha256:raw.otherTaskDefinitionsSha256};
  if(raw.status==='PREFLIGHT_STOP'&&raw.taskDisabled===false&&raw.taskChanges===0&&raw.disableAttempted!==true)
   return {...base,...common,status:'PREFLIGHT_STOP',taskDisabled:false,taskChanges:0};
- if(raw.status==='STATE_UNKNOWN'&&raw.disableAttempted===true)
+ if(raw.status==='STATE_UNKNOWN'&&raw.disableAttempted===true){
+  if(raw.code==='GMH_RETIRE_LOCK_RELEASE_UNVERIFIED'&&raw.taskDisabled===true&&
+   raw.taskChanges===1&&raw.protectedTaskUnchanged===true&&raw.lockReleased===false&&
+   raw.beforeXmlSha256===PINS.xml&&raw.actionSha256===PINS.action&&
+   SHA64.test(raw.afterXmlSha256??'')&&SHA64.test(raw.protectedTaskXmlSha256??'')&&
+   raw.protectedMarketParquetTaskXmlSha256===PINS.protectedSchtasksXml&&
+   SHA64.test(raw.otherTaskDefinitionsSha256??''))
+   return {...base,...common,status:'STATE_UNKNOWN',taskDisabled:true,taskChanges:1,
+    protectedTaskUnchanged:true,disableAttempted:true,lockReleased:false,
+    beforeXmlSha256:raw.beforeXmlSha256,afterXmlSha256:raw.afterXmlSha256,
+    actionSha256:raw.actionSha256,protectedTaskXmlSha256:raw.protectedTaskXmlSha256,
+    protectedMarketParquetTaskXmlSha256:raw.protectedMarketParquetTaskXmlSha256,
+    otherTaskDefinitionsSha256:raw.otherTaskDefinitionsSha256};
   return {...base,...common,status:'STATE_UNKNOWN',taskDisabled:false,
    taskChanges:0,disableAttempted:true,lockReleased:false};
+ }
  return base;
 }
 function asText(v){return Object.entries(v).map(([k,x])=>k+'='+String(x)).join('\n')+'\n';}
