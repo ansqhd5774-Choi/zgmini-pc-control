@@ -16,7 +16,7 @@ const REQUEST_KEYS=['schema','requestId','chatId','operation','controlRepository
 function verifyEvent(event,env){
  need(env?.GITHUB_REPOSITORY===REPO&&env.GITHUB_EVENT_NAME==='issues'&&
   env.GITHUB_EVENT_ACTION==='opened'&&env.GITHUB_RUN_ATTEMPT==='1'&&
-  env.GITHUB_ACTOR===OWNER&&RUN.test(env.GITHUB_RUN_ID??'')&&SHA40.test(env.GITHUB_SHA??'')&&
+  env.GITHUB_ACTOR===OWNER&&RUN.test(env.GITHUB_RUN_ID??'')&&SHA40.test(env.GITHUB_SHA??'')&&SHA40.test(env.ZGMINI_CONTROL_SHA??env.GITHUB_SHA)&&
   event?.repository?.full_name===REPO&&event.repository.id===1442936296&&event.repository.private===false&&
   event.repository.owner?.id===327938088&&event.sender?.login===OWNER&&event.sender?.id===327938088&&
   event.issue?.user?.login===OWNER&&event.issue?.user?.id===327938088&&
@@ -33,14 +33,15 @@ function verifyEvent(event,env){
  return request;
 }
 export function sanitizeGmhRetireResult(raw,request,env){
+ const controlSha=env?.ZGMINI_CONTROL_SHA??env?.GITHUB_SHA;
  const base={schema:'ZGMINI_GMH_TASK_RETIRE_RECEIPT_V1',requestId:request.requestId,
-  task:TASK,status:'STATE_UNKNOWN',code:'GMH_RETIRE_RESULT_UNVERIFIED_STOP',
+  task:TASK,controlSha,status:'STATE_UNKNOWN',code:'GMH_RETIRE_RESULT_UNVERIFIED_STOP',
   taskDisabled:false,taskChanges:0,protectedTaskUnchanged:false,
   providerCalls:null,sourceWrites:null,sqliteWrites:null,d1Writes:null,
   noFutureHttpGuaranteed:false,runId:RUN.test(env?.GITHUB_RUN_ID??'')?env.GITHUB_RUN_ID:null,
   retry:'NO_REPLAY'};
  if(!raw||typeof raw!=='object'||!CODE.test(raw.code??'')||
-  raw.requestId!==request.requestId||raw.controlSha!==env?.GITHUB_SHA||
+  raw.requestId!==request.requestId||raw.controlSha!==controlSha||
   raw.providerCalls!==0||raw.sourceWrites!==0||raw.sqliteWrites!==0||raw.d1Writes!==0||
   raw.noFutureHttpGuaranteed!==false)return base;
  const common={code:raw.code,providerCalls:0,sourceWrites:0,sqliteWrites:0,d1Writes:0};

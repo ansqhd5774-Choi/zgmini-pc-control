@@ -41,12 +41,12 @@ function fileSha(file,expected){
  const value=sha(fs.readFileSync(file));need(value===expected,'GMH_RETIRE_SOURCE_HASH_STOP');return value;
 }
 export function authorize({event,env,manifestBytes}){
- need(env.GITHUB_REPOSITORY===REPO&&env.GITHUB_EVENT_NAME==='issues'&&env.GITHUB_EVENT_ACTION==='opened'&&env.GITHUB_RUN_ATTEMPT==='1'&&env.GITHUB_ACTOR===OWNER&&SHA40.test(env.GITHUB_SHA??'')&&event.repository?.full_name===REPO&&event.repository.id===1442936296&&event.repository.private===false&&event.repository.owner?.id===327938088&&event.sender?.login===OWNER&&event.sender?.id===327938088&&event.issue?.user?.login===OWNER&&event.issue?.user?.id===327938088&&event.issue.title===OPERATION&&!event.issue.pull_request&&event.issue.labels?.some(x=>x.name==='pc-writer-b-install')&&Number.isSafeInteger(event.issue.number)&&event.issue.number>0,'GMH_RETIRE_EVENT_STOP');
+ need(env.GITHUB_REPOSITORY===REPO&&env.GITHUB_EVENT_NAME==='issues'&&env.GITHUB_EVENT_ACTION==='opened'&&env.GITHUB_RUN_ATTEMPT==='1'&&env.GITHUB_ACTOR===OWNER&&SHA40.test(env.GITHUB_SHA??'')&&SHA40.test(env.ZGMINI_CONTROL_SHA??env.GITHUB_SHA)&&event.repository?.full_name===REPO&&event.repository.id===1442936296&&event.repository.private===false&&event.repository.owner?.id===327938088&&event.sender?.login===OWNER&&event.sender?.id===327938088&&event.issue?.user?.login===OWNER&&event.issue?.user?.id===327938088&&event.issue.title===OPERATION&&!event.issue.pull_request&&event.issue.labels?.some(x=>x.name==='pc-writer-b-install')&&Number.isSafeInteger(event.issue.number)&&event.issue.number>0,'GMH_RETIRE_EVENT_STOP');
  let req;try{req=JSON.parse(event.issue.body)}catch{need(false,'GMH_RETIRE_REQUEST_JSON_STOP')}
  need(exact(req,REQUEST_KEYS)&&req.schema===REQUEST_SCHEMA&&req.operation===OPERATION&&req.controlRepository===REPO&&UUID.test(req.requestId??'')&&UUID.test(req.chatId??'')&&MANIFEST.test(req.approvalManifestPath??'')&&SHA64.test(req.approvalManifestSha256??'')&&Buffer.isBuffer(manifestBytes)&&sha(manifestBytes)===req.approvalManifestSha256,'GMH_RETIRE_REQUEST_STOP');
  let m;try{m=JSON.parse(manifestBytes.toString('utf8'))}catch{need(false,'GMH_RETIRE_MANIFEST_JSON_STOP')}
  need(exact(m,APPROVAL_KEYS)&&m.schema==='ZGMINI_GMH_TASK_RETIRE_APPROVAL_V1'&&m.status==='APPROVED_B'&&m.scope==='W03_GMH_EXACT_TASK_REPLACED_RETIRE'&&m.requestId===req.requestId&&SHA40.test(m.controlSourceSha??'')&&m.taskName===TASK&&m.taskXmlSha256===PINS.xml&&m.actionSha256===PINS.action&&m.principalSha256===PINS.principal&&m.taskEnabled===true&&m.taskState==='Ready'&&m.actionCount===1&&m.triggerCount===1&&m.runningInstances===0&&m.sourceProcesses===0&&m.protectedTaskName===PROTECTED_TASK&&m.protectedTaskXmlSha256===PINS.protectedSchtasksXml&&m.protectedTaskEnabled===false&&m.protectedEntrySha256===PINS.protectedEntry&&m.helperSha256===PINS.helper&&m.cycleSha256===PINS.cycle&&m.maxDisables===1&&['allowProviderCalls','allowSourceWrites','allowDatabaseWrites','allowOtherTaskChanges','allowScheduleChanges'].every(k=>m[k]===false),'GMH_RETIRE_APPROVAL_STOP');
- const proof=Object.freeze({request:Object.freeze(req),manifest:Object.freeze(m),controlSha:env.GITHUB_SHA});proofs.add(proof);return proof;
+ const proof=Object.freeze({request:Object.freeze(req),manifest:Object.freeze(m),controlSha:env.ZGMINI_CONTROL_SHA??env.GITHUB_SHA});proofs.add(proof);return proof;
 }
 export function equivalentDefinition(a,b){
  const normalize=s=>s.replace(/<Settings(?:\s[^>]*)?>[\s\S]*?<\/Settings>/i,t=>t.replace(/<Enabled>\s*(?:true|false)\s*<\/Enabled>/gi,'' )).replace(/>\s+</g,'><').replace(/^\uFEFF/,'').trim();
@@ -184,7 +184,9 @@ function readManifest(root,relative){
 }
 export async function entry({event,env,root,io=nativeIO()}={}){
  need(process.platform==='win32','GMH_RETIRE_WINDOWS_REQUIRED_STOP');
- need(runGit(root,['rev-parse','HEAD']).toString().trim()===env.GITHUB_SHA,'GMH_RETIRE_HEAD_STOP');
+ const checkoutSha=env.ZGMINI_CONTROL_SHA??env.GITHUB_SHA;
+ need(SHA40.test(checkoutSha),'GMH_RETIRE_CONTROL_SHA_STOP');
+ need(runGit(root,['rev-parse','HEAD']).toString().trim()===checkoutSha,'GMH_RETIRE_HEAD_STOP');
  const req=JSON.parse(event?.issue?.body??'{}');const bytes=readManifest(root,req.approvalManifestPath);
  const proof=authorize({event,env,manifestBytes:bytes});
  need(sha(bytes)===req.approvalManifestSha256,'GMH_RETIRE_MANIFEST_HASH_STOP');
