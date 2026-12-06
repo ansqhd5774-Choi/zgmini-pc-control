@@ -89,3 +89,38 @@
 - 다음 첫 행동: #6159의 19개/32개 해시 증거를 최신 Main의 관련 32개 파일과 대조하고, 기존 설치 계약으로 정확한 갱신 Manifest 및 실제 적용 경로를 확정한다. Preimage/Claim이 달라진 경우에만 해당 범위의 관측·조정을 추가한다.
 
 이 문서는 계획 정본이다. 이 브랜치의 계획 기록과 실제 소스/운영 변경, PC 설치, 연구 결과 검증을 서로 다른 완료 상태로 보고한다.
+
+
+## 실제 운영 요청 결과 및 source pin 정정 — 2026-12-06/07
+
+### 기존 요청 #6175 결과
+
+- requestId `61280000-0000-4000-8000-202612060002`는 terminal `BLOCKED / WATCHDOG_REFRESH_ISOLATED_SOURCE_INVALID`로 종결됐다.
+- Issue envelope와 manifest digest는 정정 후 정상 검증됐다. PC Receiver는 `REQUEST_MANIFEST_AND_UNIQUE_CLAIM_VALIDATED`까지 통과했지만, 설치 전 32개 source 파일 대조에서 2개 mismatch로 중단했다.
+- 19→19 설치 효과, Guardian 회전, 운영 번들 교체는 실행되지 않았다. 이 requestId는 terminal 이력으로 보존하며 재사용하지 않는다.
+
+### 32개 source SHA 재대조
+
+고정 source `3fba859d360d46610337cd93a993d907a0e9d7ee`의 실제 파일 바이트를 GitHub source ref에서 다시 읽어 UTF-8 SHA-256을 계산했다. 32개 중 30개 일치, 아래 2개만 승인 `files` map과 불일치했다. 두 파일의 Main/source ref 내용은 동일하다.
+
+| 파일 | 기존 manifest pin | 실제 source SHA-256 |
+|---|---|---|
+| `tools/independent-writer/writer-install-preimage-readonly.mjs` | `6f5a9c0d3cc35f0b862f53fdac879d9b28fd35e164d4f012a784490764953b3d` | `a73e94f63ca6ee05679b7a32ff561b22bc26960f5944a8b89736a5cfbef09852` |
+| `tools/independent-writer/preimage-manifest-contract.mjs` | `f888b1c24e8ccaf7df36ba6bbefe8d55f56ba6a9580cbdd4cae81b8bf843abff` | `e10ae8063a01aecc98199ad8bf0bd2d8ceabf76994f51575dbfb9358c0395dde` |
+
+### 재개 요청 #6199
+
+- 기존 19개 installed preimage, 19개 범위, source SHA, Runner, ACL 및 runtime pins는 그대로 유지했다. 승인 manifest의 `files` map에서 위 두 source SHA만 실제 값으로 정정했다.
+- 새 one-shot approval: `approvals/independent-cas-activations/61280000-0000-4000-8000-202612070001.json`
+- 새 manifest SHA-256: `acd4f89000f218fc9beff6553afa13c8c4af5f7c837dee6654448e878b769f77`
+- 새 issue: [#6199](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6199), requestId `61280000-0000-4000-8000-202612070001`.
+- PC Receiver는 2026-12-06 15:10:03 UTC에 `REQUEST_MANIFEST_AND_UNIQUE_CLAIM_VALIDATED`를 게시했다. 이는 설치 준비/Claim 검증이며 설치 완료 증거가 아니다.
+
+### 현재 다음 작업
+
+1. 동일 #6199의 terminal result 및 JSON/TXT 회수
+2. 성공 시 19개 파일별 installed hash, runtime pin, ACL, Guardian/Watchdog 상태, lease/journal 사후검증
+3. 설치 완료가 입증된 경우에만 동일 저장 입력의 실PC 2-slot 연구 시험 진행
+4. 단독/동시 결과 동등성·PID 중첩·메모리 계측·JSON/TXT 회수
+
+중복 요청 생성, source 검증 약화, 실제 source를 manifest에 맞춘 덮어쓰기, 19개 범위 확대는 금지한다.
