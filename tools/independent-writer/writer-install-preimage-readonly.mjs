@@ -142,7 +142,6 @@ export function applyApprovedInsertions(original,insertions,{filePath=null}={}){
 
 
 const nativeAfterSha256=b=>createHash('sha256').update(b).digest('hex');
-const SHA40=/^[a-f0-9]{40}$/;
 const SHA64=/^[a-f0-9]{64}$/;
 const UUID=/^[a-f0-9-]{36}$/;
 const safeRel=p=>typeof p==='string'&&/^(?:lib|worker|scripts\/pc-writer)\/[A-Za-z0-9][A-Za-z0-9_./-]{0,150}\.mjs$/.test(p)&&!p.split('/').some(x=>!x||x==='.'||x==='..');
