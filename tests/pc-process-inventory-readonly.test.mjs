@@ -4877,6 +4877,34 @@ test('fixed 5829 checkpoint projects original identity, actual readiness and mis
  }finally{fs.rmSync(tmp,{recursive:true,force:true})}
 });
 
+test('fixed #6199 readonly probe admits only the exact operating inventory scope',()=>{
+ const e=event(),raw=JSON.parse(e.issue.body);
+ const scoped={...e,issue:{...e.issue,body:JSON.stringify({...raw,
+  probe:'watchdog-6199-refresh-outcome-readonly'})}};
+ const admitted=authenticateProcess(scoped,env,'operating');
+ assert.equal(admitted.watchdog6199OutcomeReadonly,true);
+ assert.throws(()=>authenticateProcess(scoped,env,'handoff'));
+ for(const probe of ['watchdog-6199-refresh-outcome-readonly;cmd',
+  'watchdog-6199-refresh-outcome-readonly-other','watchdog-6128-refresh-cas-readonly']){
+  assert.throws(()=>authenticateProcess({...e,issue:{...e.issue,
+   body:JSON.stringify({...raw,probe})}},env,'operating'));
+ }
+ assert.throws(()=>authenticateProcess({...scoped,issue:{...scoped.issue,
+  body:JSON.stringify({...JSON.parse(scoped.issue.body),path:'E:/private'})}},env,'operating'));
+});
+test('fixed #6199 readonly projection does not infer a held lock from a recovery marker alone',()=>{
+ const result=projectWatchdog6199OutcomeReadonly({
+  ledgerFileState:'ABSENT',journalFileState:'ABSENT',
+  receiverFileState:'ABSENT',lockOwnerFileState:'ABSENT',
+  recoveryMarkerFileState:'READ',recoveryMarker:{requestOwnerPid:77,nonce:'non-public-owner-nonce'}
+ });
+ assert.equal(result.status,'READ_ONLY_OBSERVED');
+ assert.equal(result.installLease.held,null);
+ assert.equal(result.installLease.markerOwnerMatches,null);
+ assert.equal(result.installLease.ownerBoundTo6199Request,false);
+ assert.equal(result.automaticRetryAllowed,false);
+});
+
 test('fixed #6199 readonly projection binds the exact ledger, journal, Receiver and lease evidence',()=>{
  const requestId='61280000-0000-4000-8000-202612070001';
  const sourceSha='3fba859d360d46610337cd93a993d907a0e9d7ee';
