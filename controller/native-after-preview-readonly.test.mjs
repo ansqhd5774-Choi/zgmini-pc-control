@@ -23,7 +23,7 @@ function fixture(t){
  fs.writeFileSync(path.join(data,'pc-writer','writer-b-install-once',requestId,'core-runtime.json'),manifestBytes);
  const insertions=[{anchor:'const anchor=1;',position:'after',text:'// approved native insertion\n'}];
  const runGit=cwd=>cwd===nativeRoot?source:candidateSha;
- const files=[{path:target,change:'M',nativeAfter:{candidateSha256:hash(candidate),insertions}}];
+ const files=[{path:target,change:'M',nativeAfter:{insertions}}];
  return {data,candidateRoot,nativeRoot,nativeFile,candidateFile,target,original,candidate,manifest,selector,insertions,files,runGit};
 }
 test('Native AFTER hash is derived from the exact selected immutable root and candidate source',t=>{
