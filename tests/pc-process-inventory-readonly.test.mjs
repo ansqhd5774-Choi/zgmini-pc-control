@@ -4921,11 +4921,18 @@ test('fixed #6199 readonly projection binds the exact ledger, journal, Receiver 
  const fingerprint=createHash('sha256').update(JSON.stringify(request)).digest('hex');
  assert.equal(bodyDigest,'9557feb413bfe45667dd0667b1c21a95dda85ccea2ce1102aa2bf189be03212b');
  assert.equal(fingerprint,'602f69fe9ac17dc74bee6a8b054b15960bb0f21dff2f4b95ed0bbb5ef4e9fc64');
+ const result={schema:'ZGMINI_PC_MAINTENANCE_RESULT_V1',requestId,
+  targetControllerSha:null,targetWatchdogSourceSha:sourceSha,
+  watchdogManifestSha256:manifestSha256,watchdogStage:null,
+  automaticRetryAllowed:false,status:'UNKNOWN',
+  code:'WATCHDOG_REFRESH_INSTALL_OUTCOME_UNKNOWN',lastPass:'NONE',
+  firstFail:'WATCHDOG_REFRESH_INSTALL_OUTCOME_UNKNOWN',actualControllerSha:null,
+  recoverySha:null,protectedStateUnchanged:null,workflowEnabled:null};
  const ledger={schema:'ZGMINI_PC_MAINTENANCE_LEDGER_V1',requestId,issueNumber:6199,
   actor:'ansqhd5774-Choi',bodyDigest,fingerprint,targetControllerSha:null,
   targetWatchdogSourceSha:sourceSha,watchdogManifestSha256:manifestSha256,
-  status:'RUNNING',createdAt:'2026-12-06T15:10:03.289Z',result:null,
-  commentPosted:false,reportUploadStatus:'PENDING'};
+  status:'UNKNOWN',createdAt:'2026-12-06T15:10:03.289Z',completedAt:'2026-12-06T15:17:03.289Z',
+  result,commentPosted:true,reportUploadStatus:'VERIFIED'};
  const projected=projectWatchdog6199OutcomeReadonly({
   ledgerFileState:'READ',ledger,journalFileState:'ABSENT',
   receiverFileState:'READ',receiverStatus:{status:'LISTENING',
@@ -4940,7 +4947,10 @@ test('fixed #6199 readonly projection binds the exact ledger, journal, Receiver 
  });
  assert.equal(projected.status,'READ_ONLY_OBSERVED');
  assert.equal(projected.maintenanceLedger.identityVerified,true);
- assert.equal(projected.maintenanceLedger.status,'RUNNING');
+ assert.equal(projected.maintenanceLedger.status,'UNKNOWN');
+ assert.equal(projected.maintenanceLedger.resultCode,'WATCHDOG_REFRESH_INSTALL_OUTCOME_UNKNOWN');
+ assert.equal(projected.maintenanceLedger.firstFail,'WATCHDOG_REFRESH_INSTALL_OUTCOME_UNKNOWN');
+ assert.equal(projected.maintenanceLedger.reportUploadStatus,'VERIFIED');
  assert.equal(projected.installJournal.status,'ABSENT');
  assert.equal(projected.receiverPoll.requestResult.requestIdMatched,true);
  assert.equal(projected.receiverPoll.requestResult.executionStarted,true);
