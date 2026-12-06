@@ -3661,8 +3661,125 @@ export function project6128RefreshReadback({casClaim=null,casResult=null,mainten
   installJournal:installJournalState,receiverPoll,
   operationalWrites:0,providerCalls:0,d1Writes:0,automaticRetries:0};
 }
+// Fixed #6128 request-envelope differential diagnostic. Only the one known
+// Issue, Main ref and approval file are read; output contains booleans only.
+// No body text, token, raw manifest bytes, paths or arbitrary arguments escape.
+export function inspect6128RefreshRequestBindingReadonly({env=process.env,run=spawnSync}={}){
+ const fields=[
+  'CLI_ISSUE_READ','CLI_NUMBER','CLI_TITLE','CLI_STATE','CLI_AUTHOR','CLI_LABELS','CLI_BODY_SHA256',
+  'REST_ISSUE_READ','REST_NUMBER','REST_TITLE','REST_STATE','REST_AUTHOR','REST_LABELS','REST_BODY_SHA256',
+  'CLI_REST_BODY_EQUAL','REST_NO_PR','MAIN_READ','MAIN_NAME','MAIN_SHA',
+  'MANIFEST_READ','MANIFEST_TYPE','MANIFEST_PATH','MANIFEST_ENCODING','MANIFEST_BASE64',
+  'MANIFEST_BLOB_SHA1','MANIFEST_SHA256','REQUEST_KEYS','REQUEST_SCHEMA','REQUEST_OPERATION',
+  'REQUEST_ID','REQUEST_SOURCE_SHA','REQUEST_RUNNER','REQUEST_MANIFEST_SHA256',
+  'MANIFEST_SCHEMA','MANIFEST_MODE','MANIFEST_SCOPE','MANIFEST_REQUEST_ID',
+  'MANIFEST_SOURCE_SHA','MANIFEST_RUNNER'
+ ];
+ const unknown=code=>({status:'STATE_UNKNOWN',code,
+  checks:Object.fromEntries(fields.map(x=>[x,null])),failedFields:[],
+  operationalWrites:0,providerCalls:0,d1Writes:0,automaticRetries:0});
+ const token=env?.GITHUB_TOKEN;
+ if(typeof token!=='string'||token.length<8)return unknown('6128_GITHUB_READ_TOKEN_UNAVAILABLE');
+ const gh=args=>{
+  let result;
+  try{
+   result=run('C:/Program Files/GitHub CLI/gh.exe',args,{
+    encoding:'utf8',windowsHide:true,timeout:15000,maxBuffer:524288,
+    shell:false,env:{...env,GH_TOKEN:token}
+   });
+  }catch{return null;}
+  if(result?.error||result?.status!==0||typeof result.stdout!=='string'||
+    result.stdout.length<2||result.stdout.length>524288)return null;
+  try{return JSON.parse(result.stdout);}catch{return null;}
+ };
+ const checks=Object.fromEntries(fields.map(x=>[x,false]));
+ const repo='ansqhd5774-Choi/zgmini-pc-control';
+ const title='pc-watchdog-current-refresh';
+ const requestId=MAINTENANCE_6128_REQUEST;
+ const manifestPath='approvals/independent-cas-activations/'+requestId+'.json';
+ const cli=gh(['issue','view',String(MAINTENANCE_6128_ISSUE),'--repo',repo,
+  '--json','number,title,state,body,author,labels']);
+ if(!cli)return unknown('6128_CLI_ISSUE_READ_UNAVAILABLE');
+ checks.CLI_ISSUE_READ=true;
+ checks.CLI_NUMBER=cli.number===MAINTENANCE_6128_ISSUE;
+ checks.CLI_TITLE=cli.title===title;
+ checks.CLI_STATE=cli.state==='OPEN';
+ checks.CLI_AUTHOR=cli.author?.login==='ansqhd5774-Choi';
+ checks.CLI_LABELS=Array.isArray(cli.labels)&&
+  ['pc-maintenance','pc-independent'].every(n=>cli.labels.some(x=>x?.name===n));
+ checks.CLI_BODY_SHA256=typeof cli.body==='string'&&
+  createHash('sha256').update(cli.body,'utf8').digest('hex')===MAINTENANCE_6128_BODY_SHA256;
+ const rest=gh(['api','-X','GET','repos/'+repo+'/issues/'+MAINTENANCE_6128_ISSUE]);
+ if(!rest)return unknown('6128_REST_ISSUE_READ_UNAVAILABLE');
+ checks.REST_ISSUE_READ=true;
+ checks.REST_NUMBER=rest.number===MAINTENANCE_6128_ISSUE;
+ checks.REST_TITLE=rest.title===title;
+ checks.REST_STATE=rest.state==='open';
+ checks.REST_AUTHOR=rest.user?.id===327938088&&rest.user?.login==='ansqhd5774-Choi';
+ checks.REST_LABELS=Array.isArray(rest.labels)&&
+  ['pc-maintenance','pc-independent'].every(n=>rest.labels.some(x=>x?.name===n));
+ checks.REST_BODY_SHA256=typeof rest.body==='string'&&
+  createHash('sha256').update(rest.body,'utf8').digest('hex')===MAINTENANCE_6128_BODY_SHA256;
+ checks.CLI_REST_BODY_EQUAL=typeof cli.body==='string'&&typeof rest.body==='string'&&cli.body===rest.body;
+ checks.REST_NO_PR=rest.pull_request==null;
+ const main=gh(['api','-X','GET','repos/'+repo+'/branches/main']);
+ if(!main)return unknown('6128_MAIN_REF_READ_UNAVAILABLE');
+ checks.MAIN_READ=true;
+ checks.MAIN_NAME=main.name==='main';
+ checks.MAIN_SHA=typeof main.commit?.sha==='string'&&/^[a-f0-9]{40}$/.test(main.commit.sha);
+ if(!checks.MAIN_SHA)return unknown('6128_MAIN_REF_IDENTITY_INVALID');
+ const file=gh(['api','-X','GET','repos/'+repo+'/contents/'+manifestPath+'?ref='+main.commit.sha]);
+ if(!file)return unknown('6128_MANIFEST_READ_UNAVAILABLE');
+ checks.MANIFEST_READ=true;
+ checks.MANIFEST_TYPE=file.type==='file';
+ checks.MANIFEST_PATH=file.path===manifestPath;
+ checks.MANIFEST_ENCODING=file.encoding==='base64'&&typeof file.content==='string'&&
+  typeof file.sha==='string';
+ let bytes=null,request=null,manifest=null;
+ if(checks.MANIFEST_ENCODING){
+  const encoded=file.content.replace(/\\s/g,'');
+  bytes=Buffer.from(encoded,'base64');
+  checks.MANIFEST_BASE64=/^[A-Za-z0-9+/]*={0,2}$/.test(encoded)&&
+   bytes.length>0&&bytes.length<=131072&&bytes.toString('base64')===encoded;
+ }
+ if(bytes&&checks.MANIFEST_BASE64){
+  const blob=Buffer.concat([Buffer.from('blob '+bytes.length+'\\0','utf8'),bytes]);
+  checks.MANIFEST_BLOB_SHA1=createHash('sha1').update(blob).digest('hex')===file.sha;
+  checks.MANIFEST_SHA256=createHash('sha256').update(bytes).digest('hex')===
+   (typeof rest.body==='string'?(()=>{
+    try{return JSON.parse(rest.body).manifestSha256;}catch{return '';}
+   })():'');
+  try{
+   request=JSON.parse(rest.body);
+   manifest=JSON.parse(bytes.toString('utf8'));
+  }catch{}
+ }
+ if(request&&manifest){
+  const keys=['schema','operation','requestId','sourceSha','runnerName','manifestSha256'];
+  checks.REQUEST_KEYS=request!==null&&!Array.isArray(request)&&typeof request==='object'&&
+   Object.keys(request).length===keys.length&&keys.every(k=>Object.hasOwn(request,k));
+  checks.REQUEST_SCHEMA=request.schema==='ZGMINI_INDEPENDENT_CAS_REMOTE_REFRESH_V1';
+  checks.REQUEST_OPERATION=request.operation==='current-bundle-refresh';
+  checks.REQUEST_ID=request.requestId===requestId;
+  checks.REQUEST_SOURCE_SHA=request.sourceSha===MAINTENANCE_6128_SOURCE_SHA;
+  checks.REQUEST_RUNNER=request.runnerName==='zgmini-pc-04';
+  checks.REQUEST_MANIFEST_SHA256=/^[a-f0-9]{64}$/.test(request.manifestSha256??'')&&
+   checks.MANIFEST_SHA256;
+  checks.MANIFEST_SCHEMA=manifest.schema==='ZGMINI_INDEPENDENT_CAS_INSTALL_V1';
+  checks.MANIFEST_MODE=manifest.mode==='REFRESH_19_TO_19_CAS';
+  checks.MANIFEST_SCOPE=manifest.scope==='OPERATOR_WATCHDOG_ABC_WITH_ONE_GUARDIAN_ROTATION';
+  checks.MANIFEST_REQUEST_ID=manifest.requestId===requestId;
+  checks.MANIFEST_SOURCE_SHA=manifest.sourceSha===MAINTENANCE_6128_SOURCE_SHA;
+  checks.MANIFEST_RUNNER=manifest.expectedRunnerName==='zgmini-pc-04';
+ }
+ const failedFields=fields.filter(name=>checks[name]!==true);
+ return {status:'READ_ONLY_OBSERVED',
+  code:failedFields.length?'6128_REQUEST_BINDING_FIELDS_MISMATCH':'6128_REQUEST_BINDING_FIELDS_MATCH',
+  checks,failedFields,operationalWrites:0,providerCalls:0,d1Writes:0,automaticRetries:0};
+}
+
 export function inspect6128RefreshReadbackReadonly({watchdogRoot='E:/ZGmini/automation/pc-watchdog',
- maintenanceRoot='E:/ZGmini/automation/pc-maintenance',io=fs}={}){
+ maintenanceRoot='E:/ZGmini/automation/pc-maintenance',io=fs,env=process.env,run=spawnSync}={}){
  const unknown=code=>({schema:'ZGMINI_PC_6128_READONLY_RECEIPT_V1',status:'STATE_UNKNOWN',code,
   watchdogCas:{status:'STATE_UNKNOWN',code:'UNVERIFIED',claimState:'UNVERIFIED',observedAt:null,executionAuthorized:false},
   maintenanceRequest:{status:'STATE_UNKNOWN',code:'UNVERIFIED',progressReceiptStatus:'UNVERIFIED'},
@@ -3756,7 +3873,8 @@ export function inspect6128RefreshReadbackReadonly({watchdogRoot='E:/ZGmini/auto
    maintenanceLedger:parseOptional(ledgerRead),installJournal:parseOptional(journalRead),
    receiverStatus:parseOptional(receiverRead)
   });
-  return projected;
+  const requestBinding=inspect6128RefreshRequestBindingReadonly({env,run});
+  return {...projected,requestBinding};
  }catch(e){
   const code=e?.code??e?.message??'';
   return unknown(/^[A-Z0-9_]{1,80}$/.test(code)?'6128_READBACK_'+code:'6128_READBACK_UNVERIFIED');
@@ -4547,7 +4665,7 @@ export function collect(role,ctx,env=process.env){
    code:http32TwoHostCheckpoints.reason??'HTTP32_LOCAL_CHECKPOINTS_COLLECTED',http32TwoHostCheckpoints};
  }
  if(ctx.watchdog6128RefreshCasReadonly===true){
-  const observed=inspect6128RefreshReadbackReadonly();
+  const observed=inspect6128RefreshReadbackReadonly({env});
   return {...base,status:observed.status,code:observed.code,watchdog6128RefreshCas:observed};
  }
  if(ctx.watchdog5829CheckpointReadonly===true){
