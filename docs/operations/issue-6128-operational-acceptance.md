@@ -168,3 +168,44 @@
 3. #6199를 replay하지 않는다. 새 설치가 정당화되는 경우에만 정확한 현행 preimage·target SHA·고유 requestId를 결합한 새 one-shot 명세를 준비하고 기존 CAS/backup/rollback/Guardian 보호 경로를 사용한다.
 4. 실제 19/19 파일별 readback과 HEALTHY 사후 상태가 확인된 뒤에만 단독 1건 → 고유 requestId 2건 동시 시험으로 진행한다.
 
+
+
+## 2026-12-07 최종 운영 상태 갱신 — 설치/readback 완료, 2-slot만 미완료
+
+이 섹션은 앞선 계획 및 당시의 미완료 기록을 현재 시점에서 정정한다. 과거 UNKNOWN/BLOCKED 요청 이력은 보존하며 별도 성공 요청의 증거로 덮지 않는다.
+
+### 1. 19→19 설치 수용은 별도 단회 요청으로 이미 완료
+
+- [#6218](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6218), requestId `61280000-0000-4000-8000-202612070004`:
+  - terminal `SUCCEEDED / INDEPENDENT_CAS_INSTALLED_AND_GUARDIAN_ATTESTED`
+  - `LAST_PASS=HEALTHY_AFTER_RELEASE`, `FIRST_FAIL=NONE`, `PROTECTED_STATE_UNCHANGED=true`
+  - 승인 source `3b6b56506282165f0b532c0e3b7bf24ca83364a7`, approval SHA-256 `93791bef98f6e8e971f9fec51fe0ab2ca1f5e1c954be52c949ec067aa70095bf`
+- [#6223](https://github.com/ansqhd5774-Choi/zgmini-pc-control), Run `47670980316`: 설치 19개 모듈 SHA가 승인 target과 19/19 MATCH, mismatch 0.
+- [#6224](https://github.com/ansqhd5774-Choi/zgmini-pc-control): Watchdog/Startup/19개 bundle/receipt ACL readback 일치, active marker 0, controller-install lease 및 recovery marker ABSENT.
+- [#6225](https://github.com/ansqhd5774-Choi/zgmini-pc-control): Receiver LISTENING/fresh, Maintenance/Automation/Runtime HEALTHY, install lock 및 recovery 요구 없음.
+- 따라서 이 문서 상단의 설치 대기 단계와 #6199 재시도 가능성을 암시하는 문장은 과거 시점 기록이다. 현재 설치 효과는 #6218로 완료됐으며 #6199는 별도 UNKNOWN 이력으로 유지한다.
+
+### 2. 최신 Main/PC-04 현행 파일 교차확인
+
+- PC-04 전용 current-bundle read-only route를 [PR #6249](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/6249)로 추가해 Main에 병합했다. Main SHA `69daa859c79e39f17e942da8934886c90106b78e`.
+- [#6262](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6262), requestId `61280000-0000-4000-8000-202612070006`, Run `47675608066`은 실제 Runner `zgmini-pc-04`에서 `PASS`.
+- 현행 PC-04 설치 파일 19개와 #6262의 동일 Main source file hashes를 직접 대조한 결과 **19/19 MATCH, mismatch 0**. 승인 기준 preimage 대비 16개 동일, 3개 변경이며 변경된 3개 모두 현재 Main target hash와 일치한다.
+- Maintenance preimage `VERIFIED`, active markers 0, 신규 모듈 0, ACL writes 0. Controller/Maintenance runtime pins도 현재 PC 관측값으로 보존했다.
+- #6262는 read-only이며 `installationAuthorized=false`. 이미 완료된 #6218 설치를 반복하지 않는다.
+
+### 3. 고정 입력 결과 동등성은 PASS, 실제 동시 실행은 미입증
+
+- baseline [#6236](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6236), A [#6240](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6240), B [#6241](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6241)은 모두 source `ea976ff401785aa0e9e98c5b0d5787fb54b058ee`, 같은 `compareStoredEtfMarketCandidates` 함수, 같은 paid ETF archive read-only 입력 및 `throughDate=2026-12-02`를 사용했다.
+- 세 private result의 Nasdaq/Dow/Russell 각 250 points 및 각 point의 A~E 5개 수치가 전체 일치했다. 결과 데이터 동등성 PASS.
+- 실제 겹침은 없다. A 완료 `16:34:03Z`, B RUNNING `16:34:16Z`; B는 최초 poll에서 `RESEARCH_RESOURCE_WAIT`였다. #6242 process snapshot은 PID와 연구 request identity 연결이 없으므로 child PID 증거로 승격하지 않는다.
+- 기존 read-only host inventory:
+  - [#6243](https://github.com/ansqhd5774-Choi/zgmini-pc-control), Runner PC-06: total `24,314MiB`, free `5,169MiB`.
+  - [#6245](https://github.com/ansqhd5774-Choi/zgmini-pc-control), Runner PC-03: total `24,314MiB`, free `5,332MiB`.
+- 기존 실행기 예산 공식 `min(2, floor(max(0, freeMiB - 1024) / 2560))`에서 2-slot admission에 필요한 실제 가용 RAM은 `6,144MiB` 이상이다. 위 두 관측은 모두 capacity 1이다.
+- 새 read-only inventory [#6267](https://github.com/ansqhd5774-Choi/zgmini-pc-control)은 Run `47675607978`에서 relevant jobs SKIPPED로 종료됐고, host result JSON/TXT가 없다. 새 메모리 수치로 해석하지 않으며 같은 요청을 재발행하지 않는다.
+
+### 현재 유일한 미완료 조건
+
+같은 실제 실행 호스트에서 free RAM `>= 6,144MiB`가 read-only로 입증된 이후에만, 고유 requestId 2건을 기존 독립 연구 경로로 동시에 한 번 접수한다. 두 연구 child의 PID·시작/종료 시각을 request lifecycle과 연결하고 실행 구간 중첩, 전·중·후 가용 RAM 및 각 child RSS/Private Commit, 단독 대비 결과 해시/값 동등성을 확인한다. 공급자 호출·다운로드·DB/D1 쓰기·게시, 메모리 threshold 완화, 타 업무/프로세스 강제 종료는 금지한다.
+
+#6128은 실제 2-child overlap 증거만 남아 OPEN이다. 동일 #6236/#6240/#6241 재실행은 하지 않는다.
