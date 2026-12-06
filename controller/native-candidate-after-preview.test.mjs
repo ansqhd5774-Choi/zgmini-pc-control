@@ -41,7 +41,7 @@ function fixture(t,{nativeText='// anchor\nconst original=1;\n',candidateText='/
  return {data,base,nativeRoot,candidateRoot,nativeFile,candidateFile,nativeBytes,candidateBytes,insertions,files,runGit};
 }
 test('A derives candidate SHA from exact clean requested checkout and Native AFTER bytes',t=>{
- const f=fixture(t),r=deriveNativeAfterPreview({dataRoot:f.data,candidateRoot:f.candidateRoot,candidateSourceSha,files:f.files,strictWindowsRoots:false,runGit:f.runGit});
+ const f=fixture(t),r=deriveNativeAfterPreview({dataRoot:f.data,candidateRoot:f.candidateRoot,candidateSourceSha:candidateSha,files:f.files,strictWindowsRoots:false,runGit:f.runGit});
  assert.equal(r.status,'PASS');
  assert.equal(r.candidateSourceSha,candidateSha);
  assert.equal(r.nativeAfter[0].beforeSha256,hash(f.nativeBytes));
@@ -52,18 +52,18 @@ test('A derives candidate SHA from exact clean requested checkout and Native AFT
 });
 test('A blocks changed candidate HEAD or dirty candidate checkout',t=>{
  const f=fixture(t,{candidateHead:'a'.repeat(40)});
- const wrongHead=deriveNativeAfterPreview({dataRoot:f.data,candidateRoot:f.candidateRoot,candidateSourceSha,files:f.files,strictWindowsRoots:false,runGit:f.runGit});
+ const wrongHead=deriveNativeAfterPreview({dataRoot:f.data,candidateRoot:f.candidateRoot,candidateSourceSha:candidateSha,files:f.files,strictWindowsRoots:false,runGit:f.runGit});
  assert.equal(wrongHead.code,'NATIVE_AFTER_CANDIDATE_HEAD_STOP');
  const g=fixture(t,{dirty:' M scripts/pc-writer/run-local.mjs'});
- const dirty=deriveNativeAfterPreview({dataRoot:g.data,candidateRoot:g.candidateRoot,candidateSourceSha,files:g.files,strictWindowsRoots:false,runGit:g.runGit});
+ const dirty=deriveNativeAfterPreview({dataRoot:g.data,candidateRoot:g.candidateRoot,candidateSourceSha:candidateSha,files:g.files,strictWindowsRoots:false,runGit:g.runGit});
  assert.equal(dirty.code,'NATIVE_AFTER_CANDIDATE_DIRTY_STOP');
 });
 test('A rejects duplicate insertion and Native inventory drift',t=>{
  const f=fixture(t,{nativeText:'// anchor\n// supplemental insertion\nconst original=1;\n'});
- const duplicate=deriveNativeAfterPreview({dataRoot:f.data,candidateRoot:f.candidateRoot,candidateSourceSha,files:f.files,strictWindowsRoots:false,runGit:f.runGit});
+ const duplicate=deriveNativeAfterPreview({dataRoot:f.data,candidateRoot:f.candidateRoot,candidateSourceSha:candidateSha,files:f.files,strictWindowsRoots:false,runGit:f.runGit});
  assert.equal(duplicate.code,'NATIVE_AFTER_PATCH_ALREADY_PRESENT');
  const g=fixture(t);fs.writeFileSync(g.nativeFile,'// changed\n');
- const drift=deriveNativeAfterPreview({dataRoot:g.data,candidateRoot:g.candidateRoot,candidateSourceSha,files:g.files,strictWindowsRoots:false,runGit:g.runGit});
+ const drift=deriveNativeAfterPreview({dataRoot:g.data,candidateRoot:g.candidateRoot,candidateSourceSha:candidateSha,files:g.files,strictWindowsRoots:false,runGit:g.runGit});
  assert.equal(drift.code,'NATIVE_AFTER_MANIFEST_FILE_DRIFT');
 });
 test('approval scope pins insertion intent only; candidate digest is derived by A',()=>{
