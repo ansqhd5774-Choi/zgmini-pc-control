@@ -47,6 +47,25 @@ import {createRequire} from 'node:module';
 import {spawn as spawnProcess,execFileSync} from 'node:child_process';
 const researchHash=b=>createHash('sha256').update(b).digest('hex');
 const researchNeed=(x,code)=>{if(!x)throw Object.assign(Error(code),{code});};
+
+// Isolated budget for read-only independent research; shared heavy leases remain unchanged.
+export const independentResearchBudget=Object.freeze({
+ maxConcurrent:2,
+ maxOldSpaceMiB:1536,
+ systemHeadroomMiB:1024,
+ processOverheadMiB:1024
+});
+const RESEARCH_MIB=1024*1024;
+const independentResearchLaunchClaims=new Set();
+export function independentResearchCapacity(freeBytes){
+ if(!Number.isFinite(freeBytes)||freeBytes<0)return 0;
+ const perProcessMiB=independentResearchBudget.maxOldSpaceMiB+
+  independentResearchBudget.processOverheadMiB;
+ const availableMiB=Math.max(0,freeBytes/RESEARCH_MIB-
+  independentResearchBudget.systemHeadroomMiB);
+ return Math.min(independentResearchBudget.maxConcurrent,
+  Math.floor(availableMiB/perProcessMiB));
+}
 const researchRelative=p=>typeof p==='string'&&p.length<=240&&/^[a-zA-Z0-9][a-zA-Z0-9_./-]*$/.test(p)&&!p.split('/').some(x=>!x||x==='.'||x==='..'||/^\./.test(x));
 // A retained result is an explicit direct argument, not an arbitrary file path.
 const retainedRef=v=>v&&typeof v==='object'&&!Array.isArray(v)&&Object.hasOwn(v,'$researchResult');
@@ -280,15 +299,30 @@ export async function pollIndependentResearch(issue,{receipts,readJson,dataRoot=
    if(now()-state.startedAt>(r.timeoutSeconds+30)*1000)return {status:'UNKNOWN',code:'RESEARCH_OUTCOME_UNVERIFIED'};
    return queued();
   }
-  // One bounded calculation child shares this PC. A capacity wait applies
-  // only to research and never prevents unrelated A/B/C intake.
-  if(freeMemory()<1024*1024*1024)return {status:'QUEUED',code:'RESEARCH_RESOURCE_WAIT'};
-  for(const name of fs.readdirSync(receipts).filter(x=>/^research-pc-[a-z0-9-]+\.json$/.test(x))){
+  // Reserve a research-only launch slot before the first asynchronous source read.
+  // The active Watchdog is single-owner; this in-process claim closes the
+  // simultaneous-poll race while durable state/PID receipts carry running work
+  // across later polls. It never acquires or blocks Controller/Heavy leases.
+  if(independentResearchLaunchClaims.has(r.requestId))return queued();
+  const capacity=independentResearchCapacity(freeMemory());
+  if(capacity<1)return {status:'QUEUED',code:'RESEARCH_RESOURCE_WAIT'};
+  const activeResearchIds=new Set();
+  for(const name of fs.readdirSync(receipts).filter(x=>/^research-pc-[a-z0-9-]+\\.json$/.test(x))){
    const file=path.join(receipts,name),stat=fs.lstatSync(file);
    researchNeed(stat.isFile()&&!stat.isSymbolicLink()&&stat.nlink===1&&stat.size<131072,'RESEARCH_STATE_UNTRUSTED');
    const prior=JSON.parse(fs.readFileSync(file));
-   if(!prior.terminal&&Number.isSafeInteger(prior.pid)&&prior.pid>0&&isAlive(prior.pid))return {status:'QUEUED',code:'RESEARCH_RESOURCE_WAIT'};
+   if(prior.terminal)continue;
+   const childAlive=Number.isSafeInteger(prior.pid)&&prior.pid>0&&isAlive(prior.pid);
+   const launchOwnerAlive=!Number.isSafeInteger(prior.pid)&&
+    Number.isSafeInteger(prior.ownerPid)&&prior.ownerPid>0&&isAlive(prior.ownerPid)&&
+    Number.isSafeInteger(prior.startedAt)&&now()-prior.startedAt<=
+     ((Number.isSafeInteger(prior.timeoutSeconds)?prior.timeoutSeconds:300)+30)*1000;
+   if(childAlive||launchOwnerAlive)activeResearchIds.add(prior.requestId??name.slice('research-'.length,-'.json'.length));
   }
+  const pendingClaims=[...independentResearchLaunchClaims].filter(id=>!activeResearchIds.has(id));
+  if(activeResearchIds.size+pendingClaims.length>=capacity)
+   return {status:'QUEUED',code:'RESEARCH_RESOURCE_WAIT'};
+  independentResearchLaunchClaims.add(r.requestId);
   // Validate input scopes before any code is fetched or launched.
   const retained=r.args.filter(retainedRef).map(validateRetainedRef);
   const retainedFiles=retained.map(ref=>resolveRetainedResearchInput(receipts,ref));
@@ -300,14 +334,15 @@ export async function pollIndependentResearch(issue,{receipts,readJson,dataRoot=
   const packages=r.packages.map(p=>researchCopyPackage(p,sourceRoot,resolveFrom));
   const nonce=randomUUID(),requestFile=path.join(workspace,'request.json'),output=path.join(workspace,'result.json'),bootstrap=path.join(workspace,'invoke.mjs');
   fs.writeFileSync(requestFile,JSON.stringify(r),{flag:'wx',mode:0o600});fs.writeFileSync(bootstrap,independentResearchBootstrap,{flag:'wx'});
-  const state={schema:'ZGMINI_RESEARCH_EXECUTION_V1',issueNumber:issue.number,bodyDigest:digest,sourceSha:r.sourceSha,requestId:r.requestId,workspace,nonce,startedAt:now(),source,packages};
+  const state={schema:'ZGMINI_RESEARCH_EXECUTION_V1',issueNumber:issue.number,bodyDigest:digest,sourceSha:r.sourceSha,requestId:r.requestId,workspace,nonce,startedAt:now(),timeoutSeconds:r.timeoutSeconds,ownerPid:process.pid,source,packages};
   writeResearchState(stateFile,state,{exclusive:true});
-  const args=['--permission','--max-old-space-size=768','--allow-fs-read='+workspace,...readScopes.map(p=>'--allow-fs-read='+p),'--allow-fs-write='+output,'--allow-fs-write='+output+'.pending',bootstrap,requestFile,output,fs.realpathSync.native(dataRoot),nonce,retainedRoot];
+  const args=['--permission','--max-old-space-size='+independentResearchBudget.maxOldSpaceMiB,'--allow-fs-read='+workspace,...readScopes.map(p=>'--allow-fs-read='+p),'--allow-fs-write='+output,'--allow-fs-write='+output+'.pending',bootstrap,requestFile,output,fs.realpathSync.native(dataRoot),nonce,retainedRoot];
   try{const child=launch(node,args,{cwd:workspace,windowsHide:true,detached:false,stdio:'ignore',timeout:r.timeoutSeconds*1000,env:{SystemRoot:process.env.SystemRoot??'',TEMP:workspace,TMP:workspace}});
-   child.on('error',()=>{});child.unref();writeResearchState(stateFile,{...state,pid:child.pid??null});
+   child.on('error',()=>{});child.unref();writeResearchState(stateFile,{...state,pid:child.pid??null,ownerPid:null});
   }catch{return {status:'UNKNOWN',code:'RESEARCH_LAUNCH_UNVERIFIED'};}
   return queued();
  }catch(error){return {status:'BLOCKED',code:['RESEARCH_READ_SCOPE_UNTRUSTED','RESEARCH_READ_SCOPE_SENSITIVE','RESEARCH_BLOB_HASH_MISMATCH','RESEARCH_IMPORT_OUTSIDE_SOURCE','RESEARCH_SOURCE_LIMIT','RESEARCH_RESULT_ARCHIVE_MISMATCH','RESEARCH_REQUEST_CHANGED','RESEARCH_TREE_INCOMPLETE','RESEARCH_MODULE_UNVERIFIED','RESEARCH_PACKAGE_UNAVAILABLE','RESEARCH_PACKAGE_DEPENDENCIES_REQUIRED','RESEARCH_PACKAGE_LIMIT','RESEARCH_STATE_UNTRUSTED'].includes(error?.code)?error.code:'RESEARCH_PREPARATION_FAILED'};}
+ finally{independentResearchLaunchClaims.delete(r.requestId);}
 }
 
 export const independentResearchResultCodes=Object.freeze(['RESEARCH_COMPLETED','RESEARCH_RUNNING','RESEARCH_RESOURCE_WAIT','RESEARCH_REQUEST_INVALID','RESEARCH_PREPARATION_FAILED','RESEARCH_FUNCTION_FAILED','RESEARCH_RESULT_CHECK_FAILED','RESEARCH_OUTCOME_UNVERIFIED','RESEARCH_LAUNCH_UNVERIFIED','RESEARCH_READ_SCOPE_UNTRUSTED','RESEARCH_READ_SCOPE_SENSITIVE','RESEARCH_BLOB_HASH_MISMATCH','RESEARCH_IMPORT_OUTSIDE_SOURCE','RESEARCH_SOURCE_LIMIT','RESEARCH_RESULT_ARCHIVE_MISMATCH','RESEARCH_REQUEST_CHANGED','RESEARCH_TREE_INCOMPLETE','RESEARCH_MODULE_UNVERIFIED','RESEARCH_PACKAGE_UNAVAILABLE','RESEARCH_PACKAGE_DEPENDENCIES_REQUIRED','RESEARCH_PACKAGE_LIMIT','RESEARCH_STATE_UNTRUSTED']);
