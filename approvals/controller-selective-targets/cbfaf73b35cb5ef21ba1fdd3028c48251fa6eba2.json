@@ -2,7 +2,7 @@
   "schema": "ZGMINI_CONTROLLER_SELECTIVE_PIN_V1",
   "installedSha": "283b8a426b7b360bc5ecce6139dd9cfc64823eed",
   "targetSha": "cbfaf73b35cb5ef21ba1fdd3028c48251fa6eba2",
-  "sourceMainSha": "2881440a7ed3cdd2243a5732cfe534d3edd197e9",
+  "sourceMainSha": "fb9fbc729a04d708da28459882089637cdfc02b8",
   "targetBranch": "codex/1883-native-preimage-stager-lf-controller-20261207",
   "customPaths": [
     "controller/preimage-manifest-contract.mjs"
@@ -13,5 +13,5 @@
       "sha256": "1a9dd0fe80d87157a0a0e1aa4a2a5f161974c9a03390dd7cd13c822ae6f29792"
     }
   ],
-  "approvalRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/commit/2881440a7ed3cdd2243a5732cfe534d3edd197e9"
+  "approvalRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/commit/fb9fbc729a04d708da28459882089637cdfc02b8"
 }
