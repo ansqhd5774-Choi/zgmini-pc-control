@@ -33,9 +33,9 @@ function fixture(){
  const env={GITHUB_REPOSITORY:request.controlRepository,GITHUB_EVENT_NAME:'issues',
   GITHUB_EVENT_ACTION:'opened',GITHUB_RUN_ATTEMPT:'1',GITHUB_ACTOR:'ansqhd5774-Choi',
   GITHUB_SHA:'a'.repeat(40),GITHUB_RUN_ID:'123'};
- const event={repository:{full_name:env.GITHUB_REPOSITORY,private:true},
-  sender:{login:env.GITHUB_ACTOR},issue:{number:100,title:OPERATION,
-   user:{login:env.GITHUB_ACTOR},labels:[{name:'pc-writer-b-install'}],
+ const event={repository:{id:1442936296,full_name:env.GITHUB_REPOSITORY,private:false,owner:{id:327938088,login:env.GITHUB_ACTOR}},
+  sender:{id:327938088,login:env.GITHUB_ACTOR},issue:{number:100,title:OPERATION,
+   user:{id:327938088,login:env.GITHUB_ACTOR},labels:[{name:'pc-writer-b-install'}],
    body:JSON.stringify(request)}};
  const before='<Task><Settings><Enabled>true</Enabled><Hidden>true</Hidden></Settings><Actions><Exec>fixed</Exec></Actions></Task>';
  const after='<Task><Settings><Enabled>false</Enabled><Hidden>true</Hidden></Settings><Actions><Exec>fixed</Exec></Actions></Task>';
@@ -154,10 +154,17 @@ test('reporter rejects fabricated success',()=>{
  assert.equal(sanitizeGmhRetireResult({status:'PASS',code:'GMH_EXACT_TASK_DISABLED_READBACK_VERIFIED',taskDisabled:true},f.request,f.env).status,'STATE_UNKNOWN');
 });
 
-test('existing Writer B lane dispatches only this exact operation',()=>{
- const workflow=readFileSync(new URL('../.github/workflows/pc-writer-b-source-once.yml',import.meta.url),'utf8');
+test('dedicated public GMH workflow is exact-owner, exact-repo, one-shot and does not widen the private Writer B lane',()=>{
+ const workflow=readFileSync(new URL('../.github/workflows/pc-gmh-exact-retire-once.yml',import.meta.url),'utf8');
+ assert.ok(workflow.includes("github.event.repository.private == false"));
+ assert.ok(workflow.includes("github.event.repository.id == 1442936296"));
+ assert.ok(workflow.includes("github.event.repository.owner.id == 327938088"));
+ assert.ok(workflow.includes("github.event.issue.user.id == 327938088"));
  assert.ok(workflow.includes("github.event.issue.title == '"+OPERATION+"'"));
+ assert.ok(workflow.includes("contains(github.event.issue.labels.*.name, 'pc-writer-b-install')"));
+ assert.ok(workflow.includes('runs-on: [self-hosted, Windows, X64, zgmini-pc-control]'));
  assert.ok(workflow.includes('gmh-task-retire-once.mjs'));
  assert.ok(workflow.includes('gmh-task-retire-report.mjs'));
- assert.ok(workflow.includes('zgmini-writer-source-b-one-at-a-time'));
+ assert.ok(workflow.includes('zgmini-gmh-exact-retire-one-at-a-time'));
+ assert.doesNotMatch(workflow,/workflow_dispatch:|schedule:/);
 });
