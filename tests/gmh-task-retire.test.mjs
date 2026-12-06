@@ -67,6 +67,7 @@ function fixture(){
 
 test('exact approved retirement backs up before disabling and preserves all protected state',async()=>{
  const f=fixture(),r=await retire(f.proof(),f.io,{digest:f.digest,marketTask:f.marketTask,verifySource:()=>true});
+ console.log('GMH_RETIRE_SUCCESS_FIXTURE',JSON.stringify(r));
  assert.equal(r.status,'PASS',JSON.stringify(r));assert.equal(r.taskDisabled,true);assert.equal(r.taskChanges,1);
  assert.equal(r.protectedTaskUnchanged,true);assert.equal(r.runningInstancesBefore,0);
  assert.equal(r.sourceProcessesBefore,0);assert.equal(r.noFutureHttpGuaranteed,false);
