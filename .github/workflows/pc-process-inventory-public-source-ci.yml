@@ -26,6 +26,7 @@ on:
       - 'tests/pc-process-inventory-readonly.test.mjs'
       - 'controller/process-inventory-readonly.mjs'
       - 'controller/active-task-action-fingerprint-readonly.mjs'
+      - 'tests/active-task-action-fingerprint-readonly.test.mjs'
       - 'tests/controller-process-inventory-readonly.test.mjs'
       - 'controller/cnn-sidecar-git-predicates-readonly.mjs'
       - 'controller/cnn-r10-guard-replay-readonly.mjs'
