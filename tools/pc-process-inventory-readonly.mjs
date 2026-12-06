@@ -5072,6 +5072,7 @@ export function toText(r){
   ...(r.companyIdentityContext?['companyIdentityContext='+JSON.stringify(r.companyIdentityContext)]:[]),
   ...(r.watchdog5829Checkpoint?['watchdog5829Checkpoint='+JSON.stringify(r.watchdog5829Checkpoint)]:[]),
   ...(r.w06FixedReceipt?['w06FixedReceipt='+JSON.stringify(r.w06FixedReceipt)]:[]),
+  ...(r.activeTaskActionFingerprints?['activeTaskActionFingerprints='+JSON.stringify(r.activeTaskActionFingerprints)]:[]),
   ...(r.w06CurrentPoint?['w06CurrentPoint='+JSON.stringify(r.w06CurrentPoint)]:[]),
   ...(r.w01PublicV2?['w01PublicV2='+JSON.stringify(r.w01PublicV2)]:[]),
   ...(r.s6PredrainInputs?[
