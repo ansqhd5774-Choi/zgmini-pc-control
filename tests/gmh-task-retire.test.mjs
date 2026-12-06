@@ -192,8 +192,8 @@ test('entry preflight maps non-domain exceptions to fixed stage codes only',()=>
   'REQUEST_AND_OWNER_AUTHORIZATION','MANIFEST_RAW_HASH','APPROVAL_ANCESTRY',
   'APPROVED_BASE_REVIEWED_FILES','CHECKOUT_REVIEWED_FILES','EXACT_TASK_PREFLIGHT_AND_RETIRE'
  ])assert.ok(body.includes("stage='"+stage+"'"),stage);
- assert.match(body,/const code='GMH_RETIRE_ENTRY_\u0027\+stage\+\u0027_STOP'/);
- assert.match(body,/if\(\/\^GMH_RETIRE_\[A-Z0-9_\]\{3,100\}\$\/\.test\(e\?\.code\?\?'\?'\)\)throw e/);
+ assert.ok(body.includes("const code='GMH_RETIRE_ENTRY_'+stage+'_STOP';"));
+ assert.ok(body.includes("if(/^GMH_RETIRE_[A-Z0-9_]{3,100}$/.test(e?.code??''))throw e;"));
  assert.doesNotMatch(body,/console\.(?:log|error)\(e\.(?:message|stack)|JSON\.stringify\(e\)/);
 });
 
