@@ -31,6 +31,10 @@ const sha=b=>createHash('sha256').update(b).digest('hex');
 const need=(x,c)=>{if(!x)throw Object.assign(Error(c),{code:c});};
 const exact=(x,k)=>x&&typeof x==='object'&&!Array.isArray(x)&&Object.keys(x).length===k.length&&k.every(y=>Object.hasOwn(x,y));
 const proofs=new WeakSet();
+export function runGmhPreflightStage(code,fn){
+ if(!/^GMH_RETIRE_[A-Z0-9_]{3,90}$/.test(code))throw Object.assign(Error('GMH_RETIRE_STAGE_CODE_INVALID'),{code:'GMH_RETIRE_STAGE_CODE_INVALID'});
+ try{return fn();}catch(error){if(/^GMH_RETIRE_[A-Z0-9_]{3,100}$/.test(error?.code??''))throw error;throw Object.assign(Error(code),{code});}
+}
 const REVIEWED=['.github/workflows/pc-gmh-exact-retire-once.yml','tools/gmh-task-retire-once.mjs','tools/gmh-task-retire-report.mjs','tools/marketparquet-task-source-readonly.mjs','r17-writer-b/r17-b-claim.mjs'];
 const REQUEST_KEYS=['schema','requestId','chatId','operation','controlRepository','approvalManifestPath','approvalManifestSha256'];
 const APPROVAL_KEYS=['schema','status','scope','requestId','controlSourceSha','taskName','taskXmlSha256','actionSha256','principalSha256','taskEnabled','taskState','actionCount','triggerCount','runningInstances','sourceProcesses','protectedTaskName','protectedTaskXmlSha256','protectedTaskEnabled','protectedEntrySha256','helperSha256','cycleSha256','maxDisables','allowProviderCalls','allowSourceWrites','allowDatabaseWrites','allowOtherTaskChanges','allowScheduleChanges'];
@@ -187,17 +191,19 @@ export async function entry({event,env,root,io=nativeIO()}={}){
  const checkoutSha=env.ZGMINI_CONTROL_SHA??env.GITHUB_SHA;
  need(SHA40.test(checkoutSha),'GMH_RETIRE_CONTROL_SHA_STOP');
  need(runGit(root,['rev-parse','HEAD']).toString().trim()===checkoutSha,'GMH_RETIRE_HEAD_STOP');
- const req=JSON.parse(event?.issue?.body??'{}');const bytes=readManifest(root,req.approvalManifestPath);
- const proof=authorize({event,env,manifestBytes:bytes});
- need(sha(bytes)===req.approvalManifestSha256,'GMH_RETIRE_MANIFEST_HASH_STOP');
- runGit(root,['merge-base','--is-ancestor',proof.manifest.controlSourceSha,'HEAD']);
- runGit(root,['diff','--quiet',proof.manifest.controlSourceSha,'HEAD','--',...REVIEWED]);
- runGit(root,['diff','--quiet','HEAD','--',...REVIEWED]);
+ const req=runGmhPreflightStage('GMH_RETIRE_REQUEST_PARSE_STOP',()=>JSON.parse(event?.issue?.body??'{}'));
+ const bytes=runGmhPreflightStage('GMH_RETIRE_MANIFEST_READ_STOP',()=>readManifest(root,req.approvalManifestPath));
+ const proof=runGmhPreflightStage('GMH_RETIRE_AUTHORIZATION_STOP',()=>authorize({event,env,manifestBytes:bytes}));
+ runGmhPreflightStage('GMH_RETIRE_MANIFEST_HASH_STOP',()=>need(sha(bytes)===req.approvalManifestSha256,'GMH_RETIRE_MANIFEST_HASH_MISMATCH_STOP'));
+ runGmhPreflightStage('GMH_RETIRE_CONTROL_ANCESTRY_STOP',()=>runGit(root,['merge-base','--is-ancestor',proof.manifest.controlSourceSha,'HEAD']));
+ runGmhPreflightStage('GMH_RETIRE_REVIEWED_SOURCE_DIFF_STOP',()=>runGit(root,['diff','--quiet',proof.manifest.controlSourceSha,'HEAD','--',...REVIEWED]));
+ runGmhPreflightStage('GMH_RETIRE_WORKTREE_CLEAN_STOP',()=>runGit(root,['diff','--quiet','HEAD','--',...REVIEWED]));
  return retire(proof,io);
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
- let result;try{result=await entry({event:JSON.parse(fs.readFileSync(process.env.GITHUB_EVENT_PATH,'utf8')),env:process.env,root:path.join(process.env.GITHUB_WORKSPACE,'writer-b-control')});}
- catch(e){result={schema:'ZGMINI_GMH_TASK_RETIRE_RESULT_V1',status:'PREFLIGHT_STOP',code:/^GMH_RETIRE_[A-Z0-9_]+$/.test(e?.code??'')?e.code:'GMH_RETIRE_SETUP_STOP',taskDisabled:false,providerCalls:0,sourceWrites:0,sqliteWrites:0,d1Writes:0,taskChanges:0,retry:'NO_REPLAY'};}
+ let result,request=null;const controlSha=process.env.ZGMINI_CONTROL_SHA??process.env.GITHUB_SHA;
+ try{const event=JSON.parse(fs.readFileSync(process.env.GITHUB_EVENT_PATH,'utf8'));try{request=JSON.parse(event?.issue?.body??'{}')}catch{}result=await entry({event,env:process.env,root:path.join(process.env.GITHUB_WORKSPACE,'writer-b-control')});}
+ catch(e){result={schema:'ZGMINI_GMH_TASK_RETIRE_RESULT_V1',requestId:UUID.test(request?.requestId??'')?request.requestId:null,controlSha:SHA40.test(controlSha??'')?controlSha:null,status:'PREFLIGHT_STOP',code:/^GMH_RETIRE_[A-Z0-9_]{3,100}$/.test(e?.code??'')?e.code:'GMH_RETIRE_ENTRY_UNCLASSIFIED_STOP',taskDisabled:false,taskChanges:0,disableAttempted:false,providerCalls:0,sourceWrites:0,sqliteWrites:0,d1Writes:0,noFutureHttpGuaranteed:false,retry:'NO_REPLAY'};}
  fs.writeFileSync(path.join(process.env.RUNNER_TEMP,'gmh-task-retire-result.json'),JSON.stringify(result)+'\n',{flag:'wx'});
  console.log(result.status+' '+result.code);if(result.status!=='PASS')process.exitCode=1;
 }
