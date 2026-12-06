@@ -172,8 +172,7 @@ export function deriveNativeAfterPreview({dataRoot,candidateRoot,candidateSource
   if(candidate.toLowerCase()!==expectedCandidate.toLowerCase()||
    !nativeAfterInside(base,candidate)||fileSystem.lstatSync(candidate).isSymbolicLink()||
    !fileSystem.lstatSync(candidate).isDirectory())return nativeAfterFailure('NATIVE_AFTER_CANDIDATE_ROOT_STOP');
-  if(nativeAfterGitHead(candidate,runGit)!==candidateSourceSha||
-   String(nativeAfterGitHead(candidate,runGit))!==candidateSourceSha)
+  if(nativeAfterGitHead(candidate,runGit)!==candidateSourceSha)
    return nativeAfterFailure('NATIVE_AFTER_CANDIDATE_HEAD_STOP');
   if(runGit(candidate,['status','--porcelain','--untracked-files=all']).trim()!=='')
    return nativeAfterFailure('NATIVE_AFTER_CANDIDATE_DIRTY_STOP');
