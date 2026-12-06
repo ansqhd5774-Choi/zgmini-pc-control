@@ -82,7 +82,7 @@ Config의 기존 `source`는 독립 Korea/CNN·legacy 경로용으로 보존한�
 
 ## 조회·검증 경로의 이전 적용 범위 (2026-12-05 설치본)
 
-- 일반챗의 검증은 실제 #6033/#6036/#6038 영수증과 이 정본의 Native 실행 증거부터 대조한다. 신규 시험 요청에는 사용 목적과 실제 설치된 경로의 지원 범위를 맞춘다. 기존 092/`core-runtime-source-readonly`는 Legacy HEAD=config.source의 승인 비교를 수행하므로 Native source 인증으로 사용하지 않는다. `core-status`의 요약도 실제 Native 지원이 입증되지 않으면 Native Runtime 성공/실패 증거로 확대하지 않는다.
+- 일반챗의 검증은 실제 #6033/#6036/#6038 영수증과 이 정본의 Native 실행 증거부터 대조한다. 신규 시험 요청에는 사용 목적과 실제 설치된 경로의 지원 범위를 맞춘다. 구형 092의 Legacy HEAD=config.source 승인 비교만으로 Native를 인증하지 않는다. 새 공통 Native 인증과 15개 기존 기능의 적용 범위는 [호환 정본](native-source-compatibility.md)을 따른다. `core-status`의 요약도 실제 Native 지원이 입증되지 않으면 Native Runtime 성공/실패 증거로 확대하지 않는다.
 - `config.source`(Legacy/Korea/CNN), `config.coreRelease`(다음 선택), `coreReleaseInstall`(안정 진입점 설치), 실행별 `local-cycle.lock.coreRelease`(실행 pin)를 구분한다. 실행 중인 Core는 선택 포인터가 바뀌어도 자기 manifest/source와 실제 PID/생성시각/Task 계보를 검증한다. 공유 last-run은 source/PID 또는 cycle ID/시각을 대조하고 publication event 및 D1 readback으로 연결한다. 최종 결과 작성은 OS 프로세스 종료 시각이 아니다.
 - [#6041](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6041)은 잘못 선택한 구형 조회의 공개 STATE_UNKNOWN/SUMMARY_ONLY 결과다. 해당 검사기에는 `config.source` 비교가 존재하고 Native/Legacy SHA가 다른 성공 표본에 대해 불일치를 재현했다. 실제 이번 UNKNOWN의 정확한 내부 조건은 공개 결과로 입증하지 못했다. #5900 운영 성공을 취소하거나 Core 장애로 해석하지 않으며 같은 조회를 반복하지 않는다.
 - 현재 확보된 직접 Native 실PC 증거와 일반챗 독립 B 효과 경로를 재사용한다. 원격 Native 전용 읽기 검사의 추가 지원은 별도 구현·운영 증거가 있을 때만 인정한다. 기존 조회 제한을 우회해 임의 shell/연구 코드로 보호 데이터를 읽거나 시험을 위해 ACTIVATE/RESTORE·재설치·Task 실행을 임의 수행하지 않는다. 미지원 조회만 미검증으로 남긴다. 기존 승인 및 안전 계약 이외에 새 Gate는 추가하지 않는다.
