@@ -31,7 +31,7 @@ const sha=b=>createHash('sha256').update(b).digest('hex');
 const need=(x,c)=>{if(!x)throw Object.assign(Error(c),{code:c});};
 const exact=(x,k)=>x&&typeof x==='object'&&!Array.isArray(x)&&Object.keys(x).length===k.length&&k.every(y=>Object.hasOwn(x,y));
 const proofs=new WeakSet();
-const REVIEWED=['.github/workflows/pc-writer-b-source-once.yml','tools/gmh-task-retire-once.mjs','tools/gmh-task-retire-report.mjs','tools/marketparquet-task-source-readonly.mjs','r17-writer-b/r17-b-claim.mjs'];
+const REVIEWED=['.github/workflows/pc-gmh-exact-retire-once.yml','tools/gmh-task-retire-once.mjs','tools/gmh-task-retire-report.mjs','tools/marketparquet-task-source-readonly.mjs','r17-writer-b/r17-b-claim.mjs'];
 const REQUEST_KEYS=['schema','requestId','chatId','operation','controlRepository','approvalManifestPath','approvalManifestSha256'];
 const APPROVAL_KEYS=['schema','status','scope','requestId','controlSourceSha','taskName','taskXmlSha256','actionSha256','principalSha256','taskEnabled','taskState','actionCount','triggerCount','runningInstances','sourceProcesses','protectedTaskName','protectedTaskXmlSha256','protectedTaskEnabled','protectedEntrySha256','helperSha256','cycleSha256','maxDisables','allowProviderCalls','allowSourceWrites','allowDatabaseWrites','allowOtherTaskChanges','allowScheduleChanges'];
 function runGit(root,args){const r=spawnSync('C:/Program Files/Git/cmd/git.exe',['-C',root,...args],{encoding:null,windowsHide:true,shell:false,timeout:20000,maxBuffer:524288});need(!r.error&&r.status===0,'GMH_RETIRE_GIT_READ_STOP');return r.stdout;}
@@ -41,7 +41,7 @@ function fileSha(file,expected){
  const value=sha(fs.readFileSync(file));need(value===expected,'GMH_RETIRE_SOURCE_HASH_STOP');return value;
 }
 export function authorize({event,env,manifestBytes}){
- need(env.GITHUB_REPOSITORY===REPO&&env.GITHUB_EVENT_NAME==='issues'&&env.GITHUB_EVENT_ACTION==='opened'&&env.GITHUB_RUN_ATTEMPT==='1'&&env.GITHUB_ACTOR===OWNER&&SHA40.test(env.GITHUB_SHA??'')&&event.repository?.full_name===REPO&&event.repository.private===true&&event.sender?.login===OWNER&&event.issue?.user?.login===OWNER&&event.issue.title===OPERATION&&!event.issue.pull_request&&event.issue.labels?.some(x=>x.name==='pc-writer-b-install')&&Number.isSafeInteger(event.issue.number)&&event.issue.number>0,'GMH_RETIRE_EVENT_STOP');
+ need(env.GITHUB_REPOSITORY===REPO&&env.GITHUB_EVENT_NAME==='issues'&&env.GITHUB_EVENT_ACTION==='opened'&&env.GITHUB_RUN_ATTEMPT==='1'&&env.GITHUB_ACTOR===OWNER&&SHA40.test(env.GITHUB_SHA??'')&&event.repository?.full_name===REPO&&event.repository.id===1442936296&&event.repository.private===false&&event.repository.owner?.id===327938088&&event.sender?.login===OWNER&&event.sender?.id===327938088&&event.issue?.user?.login===OWNER&&event.issue?.user?.id===327938088&&event.issue.title===OPERATION&&!event.issue.pull_request&&event.issue.labels?.some(x=>x.name==='pc-writer-b-install')&&Number.isSafeInteger(event.issue.number)&&event.issue.number>0,'GMH_RETIRE_EVENT_STOP');
  let req;try{req=JSON.parse(event.issue.body)}catch{need(false,'GMH_RETIRE_REQUEST_JSON_STOP')}
  need(exact(req,REQUEST_KEYS)&&req.schema===REQUEST_SCHEMA&&req.operation===OPERATION&&req.controlRepository===REPO&&UUID.test(req.requestId??'')&&UUID.test(req.chatId??'')&&MANIFEST.test(req.approvalManifestPath??'')&&SHA64.test(req.approvalManifestSha256??'')&&Buffer.isBuffer(manifestBytes)&&sha(manifestBytes)===req.approvalManifestSha256,'GMH_RETIRE_REQUEST_STOP');
  let m;try{m=JSON.parse(manifestBytes.toString('utf8'))}catch{need(false,'GMH_RETIRE_MANIFEST_JSON_STOP')}
