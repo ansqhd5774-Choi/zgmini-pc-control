@@ -53,3 +53,17 @@ test('only approved, bounded insertions can be included in A preimage scope',()=
  const invalid=structuredClone(manifest);invalid.files[0].change='A';
  assert.throws(()=>validatePreimageApproval(Buffer.from(JSON.stringify(invalid)),{expectedSha256:hash(Buffer.from(JSON.stringify(invalid))),manifestPath:pathName}));
 });
+
+test('Native AFTER preview refuses an insertion block already present in the selected Core',t=>{
+ const f=fixture(t),duplicate=Buffer.from('const anchor=1;\\n// approved native insertion\\nconst unrelated=2;\\n');
+ fs.writeFileSync(f.nativeFile,duplicate);
+ f.manifest.files[0].sha256=hash(duplicate);
+ const manifestBytes=Buffer.from(JSON.stringify(f.manifest));
+ f.selector.manifestSha256=hash(manifestBytes);
+ fs.writeFileSync(path.join(f.data,'pc-writer','config.json'),JSON.stringify({coreRelease:f.selector}));
+ fs.writeFileSync(path.join(f.data,'pc-writer','writer-b-install-once',requestId,'core-runtime.json'),manifestBytes);
+ const r=deriveNativeAfterPreview({dataRoot:f.data,candidateSourceSha:candidateSha,files:f.files,strictWindowsRoots:false,runGit:f.runGit});
+ assert.equal(r.status,'STATE_UNKNOWN');
+ assert.equal(r.code,'NATIVE_AFTER_PATCH_ALREADY_PRESENT');
+ assert.deepEqual(fs.readFileSync(f.nativeFile),duplicate);
+});
