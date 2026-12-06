@@ -2,6 +2,7 @@ import test from 'node:test';import assert from 'node:assert/strict';
 import fs from 'node:fs';import os from 'node:os';import path from 'node:path';import {createHash} from 'node:crypto';
 import {classifyCoreSourceContext,nativeOwnerObservation,projectCoreSourcePublicSummary,coreRecordSourceBinding} from '../controller/core-source-context.mjs';
 import {projectNativeCoreDiagnostic} from '../tools/independent-cas-watchdog-runtime.mjs';
+import {nativeCoreForDataRoot} from '../controller/core-native-readonly.mjs';
 import {publicPcReportProjection} from '../controller/common.mjs';
 import {inspectAssetR10SourceBytes,R10_SOURCE_FILES} from '../controller/asset-r10-source-readonly.mjs';
 import {inspectReleaseCalendarRuntime} from '../controller/release-calendar-runtime-readonly.mjs';
@@ -9,6 +10,7 @@ import {classifySharedResourceSamples} from '../controller/shared-resource-relea
 import {inspectInflationEvent129Once} from '../controller/inflation-event129-evidence-readonly.mjs';
 const a='a'.repeat(40),b='b'.repeat(40),h='c'.repeat(64),uuid='12345678-1234-4234-8234-123456789abc';
 const hash=x=>createHash('sha256').update(x).digest('hex');
+test('standalone process inventory may omit dataRoot without probing or throwing',()=>{for(const x of [undefined,null,42,{}])assert.equal(nativeCoreForDataRoot(x),null);});
 function snapshot(){return {nativeCore:{status:'PASS',mode:'NATIVE',selected:{status:'VERIFIED',sourceSha:a,manifestSha256:h,requestId:uuid},active:{status:'VERIFIED',verified:true,sourceSha:b,manifestSha256:h,pid:42,createdAtMs:1796500000000,nativeRunId:uuid,taskOriginVerified:true},completed:{status:'VERIFIED',lineageVerified:true,sourceSha:b,manifestSha256:h}},identities:Object.fromEntries([a,b].map(sourceSha=>[sourceSha,{status:'VERIFIED',sourceSha,manifestSha256:h,files:[]}]))};}
 test('one context separates next selection, running pin and completed source',()=>{
  const c=classifyCoreSourceContext(snapshot());assert.equal(c.selected.sourceSha,a);assert.equal(c.operational.sourceSha,b);assert.equal(c.recordSource.sourceSha,b);assert.equal(c.completed.sourceSha,b);assert.equal(nativeOwnerObservation(c).lockOwner.pid,42);
