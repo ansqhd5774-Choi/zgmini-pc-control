@@ -348,7 +348,7 @@ export function inspectWriterInstallPreimage(dataRoot,{coreTaskXml,
    scope.files[i].change==='M');
   const nativeTargets=scope.files.filter(x=>x.nativeAfter);
   if(nativeTargets.length){
-   if(!/^[0-9a-f]{40}$/.test(candidateSourceSha??'')return {...result,status:'BLOCKED',code:'WRITER_NATIVE_AFTER_CANDIDATE_SOURCE_MISMATCH'};
+   if(!/^[0-9a-f]{40}$/.test(candidateSourceSha??''))return {...result,status:'BLOCKED',code:'WRITER_NATIVE_AFTER_CANDIDATE_SOURCE_MISMATCH'};
    const preview=deriveNativeAfterPreview({dataRoot:data,candidateRoot:source,
     candidateSourceSha,files:nativeTargets,fileSystem});
    result.scopedPreimage.nativeAfterStatus={status:preview.status,code:preview.code,
