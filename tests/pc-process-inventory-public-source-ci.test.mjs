@@ -41,6 +41,7 @@ test('Public PC Process Inventory source lane is exact-owner gated, hosted and r
 test('Public process CI path filter includes the existing Private job source/test inputs and imported fixtures', () => {
   for (const path of [
     "      - 'tools/pc-process-inventory-readonly.mjs'",
+    "      - 'controller/active-task-action-fingerprint-readonly.mjs'",
     "      - 'tests/pc-process-inventory-readonly.test.mjs'",
     "      - 'shared-resource/issue-admission.mjs'",
     "      - 'shared-resource/issue-admission-report.mjs'",
