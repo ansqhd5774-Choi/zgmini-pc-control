@@ -4775,8 +4775,8 @@ export function collect(role,ctx,env=process.env){
   return {...base,...classifyHttpProviderReadback(observedHttpHostRoster,targetEndpointStatus)};
  }
  if(ctx.activeTaskActionFingerprints===true){
-  const observed=await inspectActiveTaskActionFingerprintsReadonly();
-  return {...base,status:observed.status,code:observed.code,activeTaskActionFingerprints:observed};
+  return inspectActiveTaskActionFingerprintsReadonly().then(observed=>
+   ({...base,status:observed.status,code:observed.code,activeTaskActionFingerprints:observed}));
  }
  if(ctx.marketTaskReadonly===true){
   return collectMarketTaskAndLegacyGmhReadonly().then(observed=>({...base,...observed}));
