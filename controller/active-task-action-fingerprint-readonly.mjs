@@ -15,7 +15,7 @@ export const ACTIVE_TASK_NAMES=Object.freeze([
  'ZGMINI-PC-US-Breadth-R1'
 ]);
 
-const PS = String.raw\`
+const PS = String.raw`
 $ErrorActionPreference='Stop'
 $names=@(
  'ZGMINI-PC-Breadth-R10V9-Publication',
@@ -142,7 +142,7 @@ foreach($name in $names){
  tasks=@($rows);taskCount=$rows.Count
  operationalWrites=0;providerCalls=0;d1Writes=0;sqliteOpened=$false;taskChanges=0
 }|ConvertTo-Json -Compress -Depth 6
-\`;
+`;
 
 const STATES=new Set(['Ready','Running','Disabled','Queued','Unknown']);
 const KINDS=new Set(['NODE','CMD','BAT','WSCRIPT','POWERSHELL','OTHER','UNKNOWN']);
@@ -154,7 +154,7 @@ export function sanitizeActiveTaskActionFingerprints(raw){
  if(raw?.schema!=='ZGMINI_ACTIVE_TASK_ACTION_FINGERPRINTS_READONLY_V1'||typeof raw.observedAtUtc!=='string'||!Number.isFinite(Date.parse(raw.observedAtUtc))||
   !Array.isArray(raw.tasks)||raw.tasks.length!==8||raw.taskCount!==8)return null;
  const rows=raw.tasks.map((r,i)=>{
-  if(r?.name!==ACTIVE_TASK_NAMES[i]||!STATES.has(r.state)||typeof r.enabled!=='boolean'||
+  if(r?.name!==ACTIVE_TASK_NAMES[i]||!STATES.has(r.state)||!(typeof r.enabled==='boolean'||r.enabled===null)||
    !KINDS.has(r.actionKind)||!Number.isSafeInteger(r.triggerCount)||r.triggerCount<0||r.triggerCount>64||
    !Array.isArray(r.repetitionIntervalsSeconds)||r.repetitionIntervalsSeconds.length>64||!['READ','NONE','UNVERIFIED'].includes(r.repetitionIntervalsStatus)||
    r.repetitionIntervalsSeconds.some(v=>!Number.isSafeInteger(v)||v<0||v>31536000)||
@@ -203,7 +203,7 @@ export async function inspectActiveTaskActionFingerprintsReadonly(options={}){
  const safe=sanitizeActiveTaskActionFingerprints(raw);
  if(!safe)return {status:'STATE_UNKNOWN',code:'TASK_ACTION_FINGERPRINT_SHAPE_INVALID',taskFingerprints:null,
   operationalWrites:0,providerCalls:0,d1Writes:0,taskChanges:0};
- const complete=safe.tasks.every(x=>x.state!=='Unknown'&&x.actionCount===1&&x.repetitionIntervalsStatus!=='UNVERIFIED'&&x.xmlSha256&&x.actionSha256);
+ const complete=safe.tasks.every(x=>x.state!=='Unknown'&&x.enabled!==null&&x.actionCount===1&&x.repetitionIntervalsStatus!=='UNVERIFIED'&&x.xmlSha256&&x.actionSha256);
  return {status:complete?'PASS':'PARTIAL',
   code:complete?'ACTIVE_TASK_ACTIONS_FINGERPRINTED':'ACTIVE_TASK_ACTIONS_PARTIAL',
   taskFingerprints:safe.tasks,observedAtUtc:safe.observedAtUtc,taskCount:8,
