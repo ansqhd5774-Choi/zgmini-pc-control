@@ -6,6 +6,8 @@ import {createHash} from 'node:crypto';
 import {inspectPcSource} from './pc-source-readonly.mjs';
 import {readFixedReadonlyBytes} from './fixed-readonly-bytes.mjs';
 import {isSafePreimagePath,PREIMAGE_SOURCE_ROOT} from './preimage-manifest-contract.mjs';
+import {deriveNativeAfterPreview} from './native-after-preview-readonly.mjs';
+import {validateInsertions} from '../writer-b/insert-only-patch.mjs';
 
 const sha256=bytes=>createHash('sha256').update(bytes).digest('hex');
 const SHA40=/^[0-9a-f]{40}$/i;
@@ -54,9 +56,11 @@ const approvedScope=value=>{
    return false;
  const seen=new Set();
  for(const item of value.files){
-  if(!item||Object.keys(item).sort().join('|')!=='change|path'||
-    !isSafePreimagePath(item.path)||!['M','A'].includes(item.change)||
-    seen.has(item.path.toLowerCase()))return false;
+  const normal=item&&Object.keys(item).sort().join('|')==='change|path';
+  const native=item&&Object.keys(item).sort().join('|')==='change|nativeAfter|path'&&
+   item.change==='M'&&item.nativeAfter&&Object.keys(item.nativeAfter).sort().join('|')==='insertions'&&Array.isArray(item.nativeAfter.insertions);
+  if(!(normal||native)||!isSafePreimagePath(item.path)||!['M','A'].includes(item.change)||seen.has(item.path.toLowerCase()))return false;
+  if(native){try{validateInsertions(item.nativeAfter.insertions,{filePath:item.path});}catch{return false;}}
   seen.add(item.path.toLowerCase());
  }
  return value;
@@ -184,6 +188,19 @@ export function inspectWriterInstallPreimage(dataRoot,{coreTaskXml,
   // seven-field requests keep the exact historical 22-path result unchanged.
   result.scopedPreimage.files=filesFor(scope.files.map(x=>x.path),(_,i)=>
    scope.files[i].change==='M');
+  const nativeTargets=scope.files.filter(x=>x.nativeAfter);
+  if(nativeTargets.length){
+   const preview=deriveNativeAfterPreview({dataRoot:data,candidateRoot:source,
+    candidateSourceSha:result.sourceHead,files:nativeTargets,fileSystem});
+   result.scopedPreimage.nativeAfterStatus={status:preview.status,code:preview.code,
+    nativeSourceSha:preview.nativeSourceSha??null,nativeManifestSha256:preview.nativeManifestSha256??null};
+   if(preview.status==='PASS'){
+    for(const item of preview.nativeAfter){
+     const target=result.scopedPreimage.files.find(x=>x.path===item.path);
+     if(target)target.nativeAfter=item;
+    }
+   }
+  }
  }else{
   result.calendar=filesFor(CALENDAR_PREIMAGE_FILES,(_,i)=>i===2);
   result.employmentR6=filesFor(EMPLOYMENT_R6_PREIMAGE_FILES,(_,i)=>i<11);
