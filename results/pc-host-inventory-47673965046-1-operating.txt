@@ -1,0 +1,14 @@
+schema=ZGMINI_PC_HOST_INVENTORY_RESULT_V1
+requestId=61280000-6128-4128-8128-202612070012
+runId=47673965046
+attempt=1
+role=operating
+host=PC
+runner=zgmini-pc-06
+expectedLabel=zgmini-pc-control
+status=PASS
+code=READONLY_HOST_INVENTORY_COLLECTED
+operationalWrites=0
+automaticRetries=0
+memory.totalMiB=24314
+memory.freeMiB=5169
