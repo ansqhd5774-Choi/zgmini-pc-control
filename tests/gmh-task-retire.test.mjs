@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import fs from 'node:fs';
 import {
- authorize,retire,equivalentDefinition,OPERATION,REQUEST_SCHEMA,TASK,
+ authorize,retire,equivalentDefinition,runGmhPreflightStage,OPERATION,REQUEST_SCHEMA,TASK,
  PROTECTED_TASK,PINS
 } from '../tools/gmh-task-retire-once.mjs';
 import {sanitizeGmhRetireResult} from '../tools/gmh-task-retire-report.mjs';
@@ -220,4 +220,52 @@ test('authorization rejects Private visibility, wrong immutable repository ID an
   const f=fixture();mutate(f);assert.throws(()=>f.proof());
   assert.deepEqual(f.seen,[]);
  }
+});
+
+test('entry preflight classifies generic stage exceptions without leaking paths or native messages',()=>{
+ const error=new Error('secret absolute path and raw OS detail');
+ assert.throws(()=>runGmhPreflightStage('GMH_RETIRE_MANIFEST_READ_STOP',()=>{throw error;}),e=>{
+  assert.equal(e.code,'GMH_RETIRE_MANIFEST_READ_STOP');
+  assert.equal(e.message,'GMH_RETIRE_MANIFEST_READ_STOP');
+  assert.doesNotMatch(e.message,/secret|absolute path|raw OS detail/);
+  return true;
+ });
+ assert.throws(()=>runGmhPreflightStage('GMH_RETIRE_MANIFEST_READ_STOP',()=>{throw Object.assign(Error('known'),{code:'GMH_RETIRE_EVENT_STOP'});}),e=>e.code==='GMH_RETIRE_EVENT_STOP');
+ assert.throws(()=>runGmhPreflightStage('UNSAFE RAW ERROR',()=>true),e=>e.code==='GMH_RETIRE_STAGE_CODE_INVALID');
+});
+
+test('reported preflight failure preserves exact request and checkout SHA as PREFLIGHT_STOP',()=>{
+ const f=fixture();
+ const safe=sanitizeGmhRetireResult({
+  schema:'ZGMINI_GMH_TASK_RETIRE_RESULT_V1',
+  requestId:f.request.requestId,
+  controlSha:f.env.ZGMINI_CONTROL_SHA,
+  status:'PREFLIGHT_STOP',
+  code:'GMH_RETIRE_MANIFEST_READ_STOP',
+  taskDisabled:false,taskChanges:0,disableAttempted:false,
+  providerCalls:0,sourceWrites:0,sqliteWrites:0,d1Writes:0,
+  noFutureHttpGuaranteed:false,retry:'NO_REPLAY'
+ },f.request,f.env);
+ assert.equal(safe.status,'PREFLIGHT_STOP');
+ assert.equal(safe.code,'GMH_RETIRE_MANIFEST_READ_STOP');
+ assert.equal(safe.taskDisabled,false);
+ assert.equal(safe.taskChanges,0);
+ assert.equal(safe.requestId,f.request.requestId);
+ assert.equal(safe.controlSha,f.env.ZGMINI_CONTROL_SHA);
+});
+
+test('entry uses fixed safe stage boundaries before any scheduled-task effect',()=>{
+ const source=readFileSync(new URL('../tools/gmh-task-retire-once.mjs',import.meta.url),'utf8');
+ for(const code of [
+  'GMH_RETIRE_REQUEST_PARSE_STOP',
+  'GMH_RETIRE_MANIFEST_READ_STOP',
+  'GMH_RETIRE_AUTHORIZATION_STOP',
+  'GMH_RETIRE_MANIFEST_HASH_STOP',
+  'GMH_RETIRE_CONTROL_ANCESTRY_STOP',
+  'GMH_RETIRE_REVIEWED_SOURCE_DIFF_STOP',
+  'GMH_RETIRE_WORKTREE_CLEAN_STOP'
+ ])assert.ok(source.includes(code),code);
+ assert.match(source,/disableAttempted:false,providerCalls:0,sourceWrites:0,sqliteWrites:0,d1Writes:0/);
+ assert.match(source,/requestId:UUID\.test\(request\?\.requestId/);
+ assert.match(source,/controlSha:SHA40\.test\(controlSha/);
 });
