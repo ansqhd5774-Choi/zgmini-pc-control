@@ -2783,6 +2783,18 @@ test('Watchdog refresh claims before nonblocking apply and uses exact journal re
  const first=await agent.pollOnce();assert.equal(first[0].status,'RUNNING');
  await started;
  assert.equal(agent.hasActiveWatchdogRefresh(),true);
+ const restartedAgent=createMaintenanceAgent({stateDir:root,leaseRoot,nodeBinary:'node',execFileImpl,
+  independentReceiverDispatch:()=>true,watchdogRefreshOrigin:()=>true,
+  watchdogChildProcessProbe:pid=>{
+   assert.equal(pid,43210);
+   return {state:'ALIVE',processStartedAt:'2026-12-07T01:00:00.000Z'};
+  },
+  watchdogRefreshCheckout:async()=>{assert.fail('a restarted Receiver must not stage or re-execute the install');},
+  watchdogRefreshReadResult:()=>({status:'RUNNING',code:'WATCHDOG_REFRESH_JOURNAL_NOT_OBSERVED'})});
+ const afterRestart=await restartedAgent.processIssue(issue);
+ assert.equal(afterRestart.code,'DUPLICATE_REQUEST_SUPPRESSED');
+ assert.equal(restartedAgent.loadLedger(requestId).status,'RUNNING');
+ assert.equal(restartedAgent.loadLedger(requestId).childProcess.state,'SPAWNED');
  const repeated=await agent.pollOnce();assert.equal(repeated[0].code,'DUPLICATE_REQUEST_SUPPRESSED');
  assert.equal(applies,1);
  release();await agent.waitForWatchdogRefresh();
