@@ -2,6 +2,8 @@ import test from 'node:test';import assert from 'node:assert/strict';
 import fs from 'node:fs';import os from 'node:os';import path from 'node:path';import {createHash} from 'node:crypto';
 import {independentControllerPolicy,independentControllerEnabled,independentExecutionRoute,executeIndependentJob,pollIndependentController,independentRuntimeManifestPinSchema,validIndependentRuntimeManifestPins,verifyIndependentRuntimeManifest,projectIndependentDiagnostic,projectCurrentDataAlerts} from '../tools/independent-cas-watchdog-runtime.mjs';
 import {independentCasFiles} from '../tools/independent-cas-bundle-verifier.mjs';
+import {publishIndependentCoreSourceResultPair} from '../tools/independent-cas-watchdog-runtime.mjs';
+import {renderBoundedReport} from '../controller/report-upload-verified.mjs';
 const sha=x=>createHash('sha256').update(x).digest('hex');
 const owner={id:327938088,login:'ansqhd5774-Choi'};
 const externalPins=()=>({schema:independentRuntimeManifestPinSchema,
@@ -441,4 +443,20 @@ test('a published research terminal gains full private delivery without executin
  outage=false;await pollIndependentController(f.opts);assert.equal(f.effects,0);assert.equal(puts,1);assert.deepEqual(stored,artifact);
  assert.match(f.comments.at(-1).body,/DELIVERED/);assert.doesNotMatch(JSON.stringify(f.comments),/PRIVATE_DETAIL|arbitraryFutureField/);
  const count=f.comments.length;await pollIndependentController(f.opts);assert.equal(f.effects,0);assert.equal(puts,1);assert.equal(f.comments.length,count);
+});
+
+function nativeReturnFixture(t){
+ const f=fixture(t),request={schema:'ZGMINI_PC_JOB_V1',requestId:'pc-native-result-pair-fixture',operation:'core-status',sourceRepository:'ansqhd5774-Choi/zgmini',sourceBranch:'main',sourceSha:'a'.repeat(40)};
+ f.issue.body=JSON.stringify(request);const receipt={grade:'A',issueNumber:f.issue.number,bodyDigest:sha(f.issue.body),status:'PASS',code:'CORE_READONLY_DIAGNOSIS',actualExecutionSha:'b'.repeat(40)};
+ const report={schema:'ZGMINI_PC_RESULT_V1',requestId:request.requestId,operation:request.operation,requestedSourceSha:request.sourceSha,sourceRepository:request.sourceRepository,sourceBranch:'main',status:'PASS',code:receipt.code,actualExecutionSha:receipt.actualExecutionSha,jobId:'run-90'+f.issue.number+'-1-seat-3',seat:3,operationalWrites:0,providerCalls:0,d1Writes:0,result:{core:{nativeCore:{status:'PASS',mode:'NATIVE',selected:{status:'VERIFIED',sourceSha:'c'.repeat(40),manifestSha256:'d'.repeat(64),requestId:'12345678-1234-4234-8234-123456789abc',secret:'PRIVATE_RAW'},active:{status:'IDLE',verified:false},secret:'PRIVATE_RAW'}}}};
+ fs.mkdirSync(path.join(f.opts.controlRoot,'ledger'));const file=path.join(f.opts.controlRoot,'ledger',request.requestId+'.json');fs.writeFileSync(file,JSON.stringify({payloadSha:sha(JSON.stringify(request)),report}));return {f,receipt,file};
+}
+test('Native independent result pair reuses fixed renderer/uploader and exact saved request/seat',async t=>{
+ const {f,receipt,file}=nativeReturnFixture(t),before=fs.readFileSync(file);let calls=0;
+ const ports={render:renderBoundedReport,upload:async args=>{calls++;const p=JSON.parse(args.json);assert.equal(p.executionRoute,'INDEPENDENT_WATCHDOG');assert.equal(p.nativeCore.selected.sourceSha,'c'.repeat(40));assert.equal(p.seat,3);assert.equal(args.seat,3);assert.equal(args.runId,'90'+f.issue.number);assert.match(args.txt,/nativeCore=/);assert.doesNotMatch(args.json+args.txt,/PRIVATE_RAW/);return {links:['verified.json','verified.txt']};}};
+ assert.equal((await publishIndependentCoreSourceResultPair(f.issue,receipt,f.opts.controlRoot,{ports})).links.length,2);assert.equal(calls,1);assert.deepEqual(fs.readFileSync(file),before);
+ assert.equal(await publishIndependentCoreSourceResultPair(f.issue,{...receipt,bodyDigest:'0'.repeat(64)},f.opts.controlRoot,{ports}),null);assert.equal(calls,1);
+});
+test('Native result delivery failure preserves original ledger and cannot replay calculation',async t=>{
+ const {f,receipt,file}=nativeReturnFixture(t),before=fs.readFileSync(file);await assert.rejects(publishIndependentCoreSourceResultPair(f.issue,receipt,f.opts.controlRoot,{ports:{render:renderBoundedReport,upload:async()=>{throw Error('DELIVERY_FAILED')}}}),/DELIVERY_FAILED/);assert.deepEqual(fs.readFileSync(file),before);
 });
