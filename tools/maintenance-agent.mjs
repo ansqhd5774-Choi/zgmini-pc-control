@@ -1898,8 +1898,12 @@ export function createMaintenanceAgent({
                 {...previous,state:previous.state==='SPAWN_FAILED'?'SPAWN_FAILED':'EXITED',
                  endedAt:event.endedAt,exitCode:event.exitCode,signal:event.signal});
             },
-            onSpawnError:event=>{entry=persistWatchdogChildLifecycle(identity,
-              {state:'SPAWN_FAILED',errorCode:event.errorCode,endedAt:event.endedAt});}
+            onSpawnError:event=>{
+              const previous=loadLedger(raw.requestId)?.childProcess??{};
+              entry=persistWatchdogChildLifecycle(identity,
+                {...previous,state:previous.state==='SPAWNED'?'EXITED':'SPAWN_FAILED',
+                 errorCode:event.errorCode,endedAt:event.endedAt});
+            }
           });
         }catch(error){
           entry=loadLedger(raw.requestId)??entry;
