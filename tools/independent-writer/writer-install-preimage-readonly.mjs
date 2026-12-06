@@ -191,6 +191,12 @@ export function deriveNativeAfterPreview({dataRoot,candidateSourceSha,files,file
    const manifestFile=manifest.files.find(x=>x.path===f.path);
    if(!manifestFile||!SHA64.test(manifestFile.sha256??'')||manifestFile.sha256!==nativeAfterSha256(nativeBytes))return nativeAfterFailure('NATIVE_AFTER_MANIFEST_FILE_DRIFT');
    const beforeSha256=nativeAfterSha256(nativeBytes),candidateSha256=patch.candidateSha256;
+   const nativeText=new TextDecoder('utf-8',{fatal:true}).decode(nativeBytes);
+   const newline=nativeText.includes('\r\n')?'\r\n':'\n';
+   for(const op of patch.insertions){
+    const approvedBlock=op.text.slice(0,-1).split('\n').join(newline);
+    if(approvedBlock&&nativeText.includes(approvedBlock))return nativeAfterFailure('NATIVE_AFTER_PATCH_ALREADY_PRESENT');
+   }
    const after=applyApprovedInsertions(nativeBytes,patch.insertions,{filePath:f.path}),afterSha256=nativeAfterSha256(after);
    if(nativeAfterStamp(nativeFile,fileSystem)!==nativeStamp)return nativeAfterFailure('NATIVE_AFTER_FILE_CHANGED_DURING_READ');
    out.push({path:f.path,nativeSourceSha:selector.source,nativeManifestSha256:selector.manifestSha256,beforeSha256,candidateSha256,afterSha256,insertions:patch.insertions.length});
