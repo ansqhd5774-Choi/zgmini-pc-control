@@ -220,6 +220,13 @@ export function deriveNativeAfterPreview({dataRoot,candidateRoot,candidateSource
 
 const safeOption=value=>value===true?'ENABLED':value===false?'DISABLED':
  value===undefined?'ABSENT':'UNRECOGNIZED';
+export function validateNativeAfterIntent(value,{filePath}={}){
+ if(!value||typeof value!=='object'||Array.isArray(value)||
+   Object.keys(value).sort().join('|')!=='insertions'||!Array.isArray(value.insertions))
+  return false;
+ try{validateInsertions(value.insertions,{filePath});return true;}catch{return false;}
+}
+
 const approvedScope=value=>{
  if(value===null||value===undefined)return null;
  if(value?.scope!=='APPROVED_MANIFEST'||value.sourceRoot!==PREIMAGE_SOURCE_ROOT||
@@ -232,7 +239,7 @@ const approvedScope=value=>{
  for(const item of value.files){
   const normal=item&&Object.keys(item).sort().join('|')==='change|path';
   const native=item&&Object.keys(item).sort().join('|')==='change|nativeAfter|path'&&
-   item.change==='M'&&item.nativeAfter&&Object.keys(item.nativeAfter).sort().join('|')==='candidateSha256|insertions'&&/^[0-9a-f]{64}$/.test(item.nativeAfter.candidateSha256??'')&&Array.isArray(item.nativeAfter.insertions);
+   item.change==='M'&&validateNativeAfterIntent(item.nativeAfter,{filePath:item.path});
   if(!(normal||native)||!isSafePreimagePath(item.path)||!['M','A'].includes(item.change)||seen.has(item.path.toLowerCase()))return false;
   if(native){try{validateInsertions(item.nativeAfter.insertions,{filePath:item.path});}catch{return false;}}
   seen.add(item.path.toLowerCase());

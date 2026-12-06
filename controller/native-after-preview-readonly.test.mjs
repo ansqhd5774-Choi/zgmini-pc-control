@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
-import {deriveNativeAfterPreview} from './writer-install-preimage-readonly.mjs';
+import {deriveNativeAfterPreview,validateNativeAfterIntent} from './writer-install-preimage-readonly.mjs';
 import {validatePreimageApproval} from './preimage-manifest-contract.mjs';
 const hash=b=>createHash('sha256').update(b).digest('hex');
 const source='269445d29a4f12b58799d5423b88c8429eedc92c';
@@ -23,9 +23,16 @@ function fixture(t){
  fs.writeFileSync(path.join(data,'pc-writer','writer-b-install-once',requestId,'core-runtime.json'),manifestBytes);
  const insertions=[{anchor:'const anchor=1;',position:'after',text:'// approved native insertion\n'}];
  const runGit=cwd=>cwd===nativeRoot?source:candidateSha;
- const files=[{path:target,change:'M',nativeAfter:{candidateSha256:hash(candidate),insertions}}];
+ const files=[{path:target,change:'M',nativeAfter:{insertions}}];
  return {data,candidateRoot,nativeRoot,nativeFile,candidateFile,target,original,candidate,manifest,selector,insertions,files,runGit};
 }
+test('Native AFTER approval accepts insertion intent only and rejects caller-supplied candidate digest',()=>{
+ const intent={insertions:[{anchor:'const anchor=1;',position:'after',text:'// approved native insertion\\n'}]};
+ assert.equal(validateNativeAfterIntent(intent,{filePath:'scripts/pc-writer/run-local.mjs'}),true);
+ assert.equal(validateNativeAfterIntent({...intent,candidateSha256:'a'.repeat(64)},{filePath:'scripts/pc-writer/run-local.mjs'}),false);
+ assert.equal(validateNativeAfterIntent({insertions:[]},{filePath:'scripts/pc-writer/run-local.mjs'}),false);
+});
+
 test('Native AFTER hash is derived from the exact selected immutable root and candidate source',t=>{
  const f=fixture(t),r=deriveNativeAfterPreview({dataRoot:f.data,candidateSourceSha:candidateSha,files:f.files,strictWindowsRoots:false,runGit:f.runGit});
  assert.equal(r.status,'PASS');assert.equal(r.code,'NATIVE_AFTER_HASH_DERIVED_READONLY');
