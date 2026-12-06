@@ -258,3 +258,21 @@ test('authorization rejects Private visibility, wrong immutable repository ID an
   assert.deepEqual(f.seen,[]);
  }
 });
+
+test('unverified receipt does not assert zero task changes or protected state',()=>{
+ const f=fixture();
+ const safe=sanitizeGmhRetireResult(null,f.request,f.env);
+ assert.equal(safe.status,'STATE_UNKNOWN');
+ for(const key of ['taskDisabled','taskChanges','protectedTaskUnchanged','providerCalls','sourceWrites','sqliteWrites','d1Writes'])assert.equal(safe[key],null,key);
+ assert.equal(safe.retry,'NO_REPLAY');
+});
+test('attempted but unverified disable preserves uncertainty',()=>{
+ const f=fixture();
+ const raw={requestId:f.request.requestId,controlSha:f.env.ZGMINI_CONTROL_SHA,status:'STATE_UNKNOWN',code:'GMH_RETIRE_POSTCHECK_STOP',disableAttempted:true,providerCalls:0,sourceWrites:0,sqliteWrites:0,d1Writes:0,noFutureHttpGuaranteed:false};
+ const safe=sanitizeGmhRetireResult(raw,f.request,f.env);
+ assert.equal(safe.disableAttempted,true);
+ for(const key of ['taskDisabled','taskChanges','protectedTaskUnchanged','lockReleased'])assert.equal(safe[key],null,key);
+ const stopped=sanitizeGmhRetireResult({...raw,status:'PREFLIGHT_STOP',disableAttempted:false,taskDisabled:false,taskChanges:0},f.request,f.env);
+ assert.equal(stopped.status,'PREFLIGHT_STOP');
+ assert.equal(stopped.taskChanges,0);
+});
