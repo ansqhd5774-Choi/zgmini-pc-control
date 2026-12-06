@@ -1,0 +1,41 @@
+{
+  "schema": "ZGMINI_PC_UPDATE_V1",
+  "installedSha": "283b8a426b7b360bc5ecce6139dd9cfc64823eed",
+  "targetSha": "cbfaf73b35cb5ef21ba1fdd3028c48251fa6eba2",
+  "allowFiles": [
+    {
+      "path": "controller/preimage-manifest-contract.mjs",
+      "sha256": "1a9dd0fe80d87157a0a0e1aa4a2a5f161974c9a03390dd7cd13c822ae6f29792"
+    }
+  ],
+  "purpose": "pc-controller-maintenance",
+  "approval": {
+    "grade": "B",
+    "scope": "PC_CONTROL_CONTROLLER_UPDATE",
+    "ref": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/commit/2881440a7ed3cdd2243a5732cfe534d3edd197e9"
+  },
+  "checks": {
+    "targetSha": "cbfaf73b35cb5ef21ba1fdd3028c48251fa6eba2",
+    "status": "PASS",
+    "manifestSha256": "b5105ca6d9ab813574c98d54dc676ff816463685c43b6f89386275f55f27f800"
+  },
+  "backup": {
+    "strategy": "VERSIONED_SNAPSHOT",
+    "rollback": {
+      "kind": "RESTORE_INSTALLED_SHA",
+      "sha": "283b8a426b7b360bc5ecce6139dd9cfc64823eed"
+    }
+  },
+  "postOperation": "core-status",
+  "postSourceBranch": "main",
+  "postSourceSha": "2881440a7ed3cdd2243a5732cfe534d3edd197e9",
+  "controllerOnlyInstall": true,
+  "selectiveSource": {
+    "schema": "ZGMINI_CONTROLLER_SELECTIVE_SOURCE_V1",
+    "branch": "codex/1883-native-preimage-stager-lf-controller-20261207",
+    "mainSha": "2881440a7ed3cdd2243a5732cfe534d3edd197e9",
+    "customPaths": [
+      "controller/preimage-manifest-contract.mjs"
+    ]
+  }
+}
