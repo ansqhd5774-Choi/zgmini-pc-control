@@ -63,3 +63,30 @@ test('non-Windows invocation is explicitly unavailable and performs no side effe
  assert.equal(result.d1Writes,0);
  assert.equal(result.taskChanges,0);
 });
+
+test('read-only inspector reports PASS only for eight exact single-action fingerprints',async()=>{
+ const fixture=raw();
+ let commandLineWasHidden=false;
+ const run=await inspectActiveTaskActionFingerprintsReadonly({
+  platform:'win32',systemRoot:'C:\\Windows',
+  spawnImpl:(exe,args,options)=>{
+   assert.match(exe,/powershell\\.exe$/i);
+   assert.equal(options.shell,false);
+   commandLineWasHidden=true;
+   return {status:0,stdout:JSON.stringify(fixture),stderr:''};
+  }
+ });
+ assert.equal(commandLineWasHidden,true);
+ assert.equal(run.status,'PASS');
+ assert.equal(run.taskCount,8);
+ assert.equal(run.providerCalls,0);
+ assert.equal(run.taskChanges,0);
+ const partialFixture=raw();
+ partialFixture.tasks[2].actionCount=2;
+ const partial=await inspectActiveTaskActionFingerprintsReadonly({
+  platform:'win32',systemRoot:'C:\\Windows',
+  spawnImpl:()=>({status:0,stdout:JSON.stringify(partialFixture),stderr:''})
+ });
+ assert.equal(partial.status,'PARTIAL');
+ assert.equal(partial.code,'ACTIVE_TASK_ACTIONS_PARTIAL');
+});
