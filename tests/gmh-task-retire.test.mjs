@@ -1,0 +1,161 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import fs from 'node:fs';
+import {
+ authorize,retire,equivalentDefinition,OPERATION,REQUEST_SCHEMA,TASK,
+ PROTECTED_TASK,PINS
+} from '../tools/gmh-task-retire-once.mjs';
+import {sanitizeGmhRetireResult} from '../tools/gmh-task-retire-report.mjs';
+import {readFileSync} from 'node:fs';
+
+const sha=b=>createHash('sha256').update(b).digest('hex');
+function fixture(){
+ const requestId='a0000000-0000-4000-8000-000000000001';
+ const chatId='b0000000-0000-4000-8000-000000000002';
+ const manifest={
+  schema:'ZGMINI_GMH_TASK_RETIRE_APPROVAL_V1',status:'APPROVED_B',
+  scope:'W03_GMH_EXACT_TASK_REPLACED_RETIRE',requestId,
+  controlSourceSha:'b'.repeat(40),taskName:TASK,taskXmlSha256:PINS.xml,
+  actionSha256:PINS.action,principalSha256:PINS.principal,taskEnabled:true,taskState:'Ready',
+  actionCount:1,triggerCount:1,runningInstances:0,sourceProcesses:0,
+  protectedTaskName:PROTECTED_TASK,protectedTaskXmlSha256:PINS.protectedSchtasksXml,
+  protectedTaskEnabled:false,protectedEntrySha256:PINS.protectedEntry,
+  helperSha256:PINS.helper,cycleSha256:PINS.cycle,maxDisables:1,
+  allowProviderCalls:false,allowSourceWrites:false,allowDatabaseWrites:false,
+  allowOtherTaskChanges:false,allowScheduleChanges:false
+ };
+ const bytes=Buffer.from(JSON.stringify(manifest));
+ const request={schema:REQUEST_SCHEMA,requestId,chatId,operation:OPERATION,
+  controlRepository:'ansqhd5774-Choi/zgmini-pc-control',
+  approvalManifestPath:'approvals/gmh-task-retire/exact-task-stop.json',
+  approvalManifestSha256:sha(bytes)};
+ const env={GITHUB_REPOSITORY:request.controlRepository,GITHUB_EVENT_NAME:'issues',
+  GITHUB_EVENT_ACTION:'opened',GITHUB_RUN_ATTEMPT:'1',GITHUB_ACTOR:'ansqhd5774-Choi',
+  GITHUB_SHA:'a'.repeat(40),GITHUB_RUN_ID:'123'};
+ const event={repository:{full_name:env.GITHUB_REPOSITORY,private:true},
+  sender:{login:env.GITHUB_ACTOR},issue:{number:100,title:OPERATION,
+   user:{login:env.GITHUB_ACTOR},labels:[{name:'pc-writer-b-install'}],
+   body:JSON.stringify(request)}};
+ const before='<Task><Settings><Enabled>true</Enabled><Hidden>true</Hidden></Settings><Actions><Exec>fixed</Exec></Actions></Task>';
+ const after='<Task><Settings><Enabled>false</Enabled><Hidden>true</Hidden></Settings><Actions><Exec>fixed</Exec></Actions></Task>';
+ const protectedXmlSha256='d'.repeat(64),others='e'.repeat(64);
+ const seen=[];let disabled=false,reads=0;
+ const marketTask=()=>({status:'PASS',taskEnabled:false,taskXmlSha256:PINS.protectedSchtasksXml,entryFileSha256:PINS.protectedEntry});
+ const read=()=>{
+  reads++;
+  return {target:{enabled:!disabled,state:disabled?'Disabled':'Ready',
+    xmlSha256:disabled?sha(after):PINS.xml,xml:disabled?after:before,
+    actionSha256:PINS.action,principalSha256:PINS.principal,actionCount:1,
+    triggerCount:1,runningInstances:0,sourceProcesses:0},
+   protected:{enabled:false,xmlSha256:protectedXmlSha256},
+   otherTaskDefinitionsSha256:others};
+ };
+ const io={
+  acquire:async()=>{seen.push('acquire');return {fd:1};},
+  claim:async()=>{seen.push('claim');},
+  backup:async(bytes,id)=>{seen.push('backup');assert.equal(bytes.toString(),before);return PINS.xml;},
+  read,
+  disable:async()=>{seen.push('disable');disabled=true;},
+  release:async(lock,id,retain)=>{seen.push('release:'+retain);}
+ };
+ const digest=bytes=>bytes.toString()===before?PINS.xml:sha(bytes);
+ const proof=()=>authorize({event,env,manifestBytes:bytes});
+ return {request,manifest,event,env,bytes,io,digest,seen,proof,read,marketTask,
+  setDisabled:v=>{disabled=v;},getReads:()=>reads,before,after};
+}
+
+test('exact approved retirement backs up before disabling and preserves all protected state',async()=>{
+ const f=fixture(),r=await retire(f.proof(),f.io,{digest:f.digest,marketTask:f.marketTask,verifySource:()=>true});
+ assert.equal(r.status,'PASS');assert.equal(r.taskDisabled,true);assert.equal(r.taskChanges,1);
+ assert.equal(r.protectedTaskUnchanged,true);assert.equal(r.runningInstancesBefore,0);
+ assert.equal(r.sourceProcessesBefore,0);assert.equal(r.noFutureHttpGuaranteed,false);
+ assert.deepEqual(f.seen,['acquire','claim','backup','disable','release:false']);
+ const safe=sanitizeGmhRetireResult(r,f.request,f.env);
+ assert.equal(safe.status,'PASS');assert.equal(safe.taskDisabled,true);
+});
+
+for(const [name,mutate] of Object.entries({
+ actor:f=>f.env.GITHUB_ACTOR='other',
+ retry:f=>f.env.GITHUB_RUN_ATTEMPT='2',
+ title:f=>f.event.issue.title='pc-job',
+ manifestHash:f=>{f.request.approvalManifestSha256='a'.repeat(64);f.event.issue.body=JSON.stringify(f.request);},
+ wrongTarget:f=>{f.manifest.taskName='ZGMINI-PC-Local-Core';f.bytes=Buffer.from(JSON.stringify(f.manifest));f.request.approvalManifestSha256=sha(f.bytes);f.event.issue.body=JSON.stringify(f.request);},
+ wrongAction:f=>{f.manifest.actionSha256='b'.repeat(64);f.bytes=Buffer.from(JSON.stringify(f.manifest));f.request.approvalManifestSha256=sha(f.bytes);f.event.issue.body=JSON.stringify(f.request);},
+ wrongProtectedTask:f=>{f.manifest.protectedTaskXmlSha256='f'.repeat(64);f.bytes=Buffer.from(JSON.stringify(f.manifest));f.request.approvalManifestSha256=sha(f.bytes);f.event.issue.body=JSON.stringify(f.request);}
+}))test('reject authorization '+name,()=>{const f=fixture();mutate(f);assert.throws(()=>f.proof());assert.deepEqual(f.seen,[]);});
+
+for(const [name,change] of Object.entries({
+ busy:{runningInstances:1},detachedProcess:{sourceProcesses:1},
+ wrongXml:{xmlSha256:'f'.repeat(64)},wrongAction:{actionSha256:'f'.repeat(64)},
+ wrongPrincipal:{principalSha256:'f'.repeat(64)},disabled:{enabled:false},
+ protectedTaskEnabled:{protectedEnabled:true},wrongTaskState:{state:'Running'},
+ extraTrigger:{triggerCount:2}
+}))test('preflight '+name+' stops without disabling',async()=>{
+ const f=fixture(),orig=f.io.read;
+ f.io.read=()=>{const v=orig();Object.assign(v.target,change);if(Object.hasOwn(change,'protectedEnabled'))v.protected.enabled=change.protectedEnabled;return v;};
+ const r=await retire(f.proof(),f.io,{digest:f.digest,marketTask:f.marketTask,verifySource:()=>true});
+ assert.equal(r.status,'PREFLIGHT_STOP');assert.equal(f.seen.includes('disable'),false);
+});
+
+test('changed helper or cycle source stops before claim',async()=>{
+ const f=fixture(),r=await retire(f.proof(),f.io,{digest:f.digest,marketTask:f.marketTask,verifySource:()=>false});
+ assert.equal(r.status,'PREFLIGHT_STOP');assert.equal(f.seen.includes('claim'),false);
+});
+
+test('backup failure stops and releases shared lock without effect',async()=>{
+ const f=fixture();f.io.backup=async()=>null;
+ const r=await retire(f.proof(),f.io,{digest:f.digest,marketTask:f.marketTask,verifySource:()=>true});
+ assert.equal(r.status,'PREFLIGHT_STOP');assert.equal(f.seen.includes('disable'),false);
+ assert.equal(f.seen.at(-1),'release:false');
+});
+
+test('drift immediately before effect prevents disable',async()=>{
+ const f=fixture(),orig=f.io.read;let n=0;
+ f.io.read=()=>{const v=orig();if(++n===2)v.target.sourceProcesses=1;return v;};
+ const r=await retire(f.proof(),f.io,{digest:f.digest,marketTask:f.marketTask,verifySource:()=>true});
+ assert.equal(r.code,'GMH_RETIRE_PRE_DISABLE_DRIFT_STOP');
+ assert.equal(f.seen.includes('disable'),false);
+});
+
+test('ambiguous disable does not retry or auto re-enable',async()=>{
+ const f=fixture();f.io.disable=async()=>{f.seen.push('disable');throw Error('timeout');};
+ const r=await retire(f.proof(),f.io,{digest:f.digest,marketTask:f.marketTask,verifySource:()=>true});
+ assert.equal(r.status,'STATE_UNKNOWN');assert.equal(f.seen.filter(x=>x==='disable').length,1);
+ assert.equal(f.seen.at(-1),'release:true');
+});
+
+test('postcheck catches a change to any other scheduled task',async()=>{
+ const f=fixture(),orig=f.io.read;let n=0;
+ f.io.read=()=>{const v=orig();if(++n===3)v.otherTaskDefinitionsSha256='f'.repeat(64);return v;};
+ const r=await retire(f.proof(),f.io,{digest:f.digest,marketTask:f.marketTask,verifySource:()=>true});
+ assert.equal(r.status,'STATE_UNKNOWN');assert.equal(r.taskDisabled,false);
+ assert.equal(f.seen.filter(x=>x==='disable').length,1);
+});
+
+test('definition comparison allows only the Enabled setting to change',()=>{
+ const f=fixture();assert.equal(equivalentDefinition(f.before,f.after),true);
+ assert.equal(equivalentDefinition(f.before,f.after.replace('fixed','changed')),false);
+ assert.equal(equivalentDefinition('<bad/>','<bad/>'),false);
+});
+
+test('lock release uncertainty downgrades effect readback without replay',async()=>{
+ const f=fixture();f.io.release=async()=>{throw Error('lock release failed');};
+ const r=await retire(f.proof(),f.io,{digest:f.digest,marketTask:f.marketTask,verifySource:()=>true});
+ assert.equal(r.status,'STATE_UNKNOWN');assert.equal(r.taskDisabled,true);
+ assert.equal(r.code,'GMH_RETIRE_LOCK_RELEASE_UNVERIFIED');
+ assert.equal(f.seen.filter(x=>x==='disable').length,1);
+});
+
+test('reporter rejects fabricated success',()=>{
+ const f=fixture();
+ assert.equal(sanitizeGmhRetireResult({status:'PASS',code:'GMH_EXACT_TASK_DISABLED_READBACK_VERIFIED',taskDisabled:true},f.request,f.env).status,'STATE_UNKNOWN');
+});
+
+test('existing Writer B lane dispatches only this exact operation',()=>{
+ const workflow=readFileSync(new URL('../.github/workflows/pc-writer-b-source-once.yml',import.meta.url),'utf8');
+ assert.ok(workflow.includes("github.event.issue.title == '"+OPERATION+"'"));
+ assert.ok(workflow.includes('gmh-task-retire-once.mjs'));
+ assert.ok(workflow.includes('gmh-task-retire-report.mjs'));
+ assert.ok(workflow.includes('zgmini-writer-source-b-one-at-a-time'));
+});
