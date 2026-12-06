@@ -67,6 +67,22 @@ test('approved scope validates hash, exact keys, path, effect, count and case co
  }
 });
 
+test('Native insertion scope accepts actual LF and rejects literal slash-n',()=>{
+ const nativeApproval={...approval,files:[{
+  path:'scripts/pc-writer/run-local.mjs',change:'M',
+  nativeAfter:{insertions:[{anchor:'// approved anchor',position:'before',
+   text:'// first line\n// second line\n'}]}
+ }]};
+ const nativeBytes=Buffer.from(JSON.stringify(nativeApproval));
+ const read=validatePreimageApproval(nativeBytes,{expectedSha256:sha(nativeBytes),manifestPath:MANIFEST});
+ assert.equal(read.files[0].nativeAfter.insertions[0].text,nativeApproval.files[0].nativeAfter.insertions[0].text);
+ const invalid={...nativeApproval,files:[{...nativeApproval.files[0],
+  nativeAfter:{insertions:[{anchor:'// approved anchor',position:'before',text:'// literal slash-n\\n'}]}}]};
+ const invalidBytes=Buffer.from(JSON.stringify(invalid));
+ assert.throws(()=>validatePreimageApproval(invalidBytes,{expectedSha256:sha(invalidBytes),manifestPath:MANIFEST}),
+  {code:'WRITER_B_INSERT_CONTRACT_STOP'});
+});
+
 test('authenticated stage pins immutable event SHA and sends no token in output',async()=>{
  const request=scoped(),e=event(request),t=fs.mkdtempSync(path.join(os.tmpdir(),'preimage-stage-'));
  try{
