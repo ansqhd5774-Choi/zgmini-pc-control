@@ -1,0 +1,81 @@
+// Fixed, redacted Task Scheduler action and one-hop launcher fingerprint for #6200.
+// The request cannot select task names, paths, commands, roots or files.
+import {runFixedPowerShell} from './process-inventory-readonly.mjs';
+
+export const ACTIVE_TASK_ACTIONS_PROBE='active-task-action-fingerprints-readonly';
+export const ACTIVE_TASK_NAMES=Object.freeze([
+ 'ZGMINI-PC-Breadth-R10V9-Publication',
+ 'ZGMINI-PC-Breadth-R10V9-Shadow',
+ 'ZGMINI-PC-CNN-Minute',
+ 'ZGMINI-PC-Configured-Themes',
+ 'ZGMINI-PC-GetMarketHistory-ETF',
+ 'ZGMINI-PC-Local-Core',
+ 'ZGMINI-PC-Local-Korea',
+ 'ZGMINI-PC-US-Breadth-R1'
+]);
+
+const PS = [
+ "$ErrorActionPreference='Stop'",
+ "$names=@('ZGMINI-PC-Breadth-R10V9-Publication','ZGMINI-PC-Breadth-R10V9-Shadow','ZGMINI-PC-CNN-Minute','ZGMINI-PC-Configured-Themes','ZGMINI-PC-GetMarketHistory-ETF','ZGMINI-PC-Local-Core','ZGMINI-PC-Local-Korea','ZGMINI-PC-US-Breadth-R1')",
+ "$sha=[Security.Cryptography.SHA256]::Create()",
+ "function Hash([string]$s){([BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($s)))).Replace('-','').ToLowerInvariant()}",
+ "function Scope([string]$p){if([string]::IsNullOrWhiteSpace($p)-or ![IO.Path]::IsPathRooted($p)){return 'UNKNOWN'};$v=[IO.Path]::GetFullPath($p).TrimEnd('\\').ToLowerInvariant();if($v.StartsWith('e:\\zgmini\\data\\pc-writer\\')){return 'DATA'};if($v.StartsWith('e:\\zgmini\\projects\\zgmini-earnings-history-pc-release\\')){return 'PROJECT'};if($v.StartsWith('e:\\zgmini\\runtime\\')){return 'RUNTIME'};$w=[IO.Path]::GetFullPath($env:SystemRoot).TrimEnd('\\').ToLowerInvariant();if($v.StartsWith($w+'\\')){return 'SYSTEM'};return 'OUTSIDE'}",
+ "function FileProof([string]$p){$scope=Scope $p;if($scope -eq 'OUTSIDE'){return @{state='OUTSIDE_ROOT';pathClass=$scope;extension=$null;basename=$null;sha256=$null}};if($scope -eq 'UNKNOWN'){return @{state='PATH_UNKNOWN';pathClass=$scope;extension=$null;basename=$null;sha256=$null}};try{$full=[IO.Path]::GetFullPath($p);$i=Get-Item -LiteralPath $full -Force -ErrorAction Stop;if($i.PSIsContainer){throw 'NOT_FILE'};if(($i.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0){return @{state='REPARSE_POINT';pathClass=$scope;extension=$i.Extension.ToLowerInvariant();basename=$i.Name;sha256=$null}};if($i.Length -lt 1 -or $i.Length -gt 1048576){return @{state='SIZE_LIMIT';pathClass=$scope;extension=$i.Extension.ToLowerInvariant();basename=$i.Name;sha256=$null}};$n=[int64]$i.Length;$t=$i.LastWriteTimeUtc.Ticks;$b=[IO.File]::ReadAllBytes($full);$h1=([BitConverter]::ToString($sha.ComputeHash($b))).Replace('-','').ToLowerInvariant();$j=Get-Item -LiteralPath $full -Force -ErrorAction Stop;$b2=[IO.File]::ReadAllBytes($full);$h2=([BitConverter]::ToString($sha.ComputeHash($b2))).Replace('-','').ToLowerInvariant();if($b.Length -ne $n -or $j.Length -ne $n -or $j.LastWriteTimeUtc.Ticks -ne $t -or $h1 -ne $h2){return @{state='CHANGED_DURING_READ';pathClass=$scope;extension=$i.Extension.ToLowerInvariant();basename=$i.Name;sha256=$null}};return @{state='READ';pathClass=$scope;extension=$i.Extension.ToLowerInvariant();basename=$i.Name;sha256=$h1}}catch{return @{state='UNREADABLE';pathClass=$scope;extension=$null;basename=$null;sha256=$null}}}",
+ "$rows=@()",
+ "foreach($n in $names){try{$task=Get-ScheduledTask -TaskName $n -ErrorAction Stop;$xml=Export-ScheduledTask -TaskName $n -ErrorAction Stop;$actions=@($task.Actions);$kind='UNKNOWN';$actionHash=$null;$source=@{state='NOT_FOUND';pathClass='UNKNOWN';extension=$null;basename=$null;sha256=$null};if($actions.Count -eq 1){$exe=[string]$actions[0].Execute;$args=[string]$actions[0].Arguments;$actionHash=Hash ($exe+[char]10+$args);$leaf=[IO.Path]::GetFileName($exe).ToLowerInvariant();if($leaf -eq 'node.exe'){$kind='NODE'}elseif($leaf -eq 'cmd.exe'){$kind='CMD'}elseif($leaf -in @('wscript.exe','cscript.exe')){$kind='WSCRIPT'}elseif($leaf -in @('powershell.exe','pwsh.exe')){$kind='POWERSHELL'}elseif($leaf -match '\\.(cmd|bat)$'){$kind='BAT'}else{$kind='OTHER'};$m=[regex]::Matches($args,'(?i)""(?<p>(?:[A-Z]:\\\\|\\\\\\\\)[^""]+\\.(?:mjs|cjs|js|vbs|cmd|bat|ps1))""');$paths=@($m|ForEach-Object{$_.Groups['p'].Value}|Select-Object -Unique);if($paths.Count -eq 1){$source=FileProof $paths[0]}elseif($paths.Count -gt 1){$source=@{state='AMBIGUOUS';pathClass='UNKNOWN';extension=$null;basename=$null;sha256=$null}}};$info=Get-ScheduledTaskInfo -TaskName $n -ErrorAction Stop;$intervals=@();foreach($tr in @($task.Triggers)){if($tr.Repetition -and $tr.Repetition.Interval){try{$intervals+=([int64]([TimeSpan]::Parse([string]$tr.Repetition.Interval)).TotalSeconds)}catch{}}};$last=$null;$next=$null;if($info.LastRunTime -and $info.LastRunTime -gt [datetime]::MinValue){$last=$info.LastRunTime.ToUniversalTime().ToString('o')};if($info.NextRunTime -and $info.NextRunTime -gt [datetime]::MinValue){$next=$info.NextRunTime.ToUniversalTime().ToString('o')};$rows+=@{name=$n;state=[string]$task.State;enabled=[bool]$task.Settings.Enabled;triggerCount=@($task.Triggers).Count;repetitionIntervalsSeconds=@($intervals);actionCount=$actions.Count;actionKind=$kind;xmlSha256=Hash ([string]$xml);actionSha256=$actionHash;sourceFingerprint=$source;lastRunUtc=$last;nextRunUtc=$next;lastTaskResult=[int]$info.LastTaskResult}}catch{$rows+=@{name=$n;state='Unknown';enabled=$false;triggerCount=0;repetitionIntervalsSeconds=@();actionCount=0;actionKind='UNKNOWN';xmlSha256=$null;actionSha256=$null;sourceFingerprint=@{state='UNREADABLE';pathClass='UNKNOWN';extension=$null;basename=$null;sha256=$null};lastRunUtc=$null;nextRunUtc=$null;lastTaskResult=$null}}}",
+ "[ordered]@{schema='ZGMINI_ACTIVE_TASK_ACTION_FINGERPRINTS_READONLY_V1';observedAtUtc=(Get-Date).ToUniversalTime().ToString('o');tasks=@($rows);taskCount=$rows.Count}|ConvertTo-Json -Compress -Depth 6"
+].join(';');
+
+const STATES=new Set(['Ready','Running','Disabled','Queued','Unknown']);
+const KINDS=new Set(['NODE','CMD','BAT','WSCRIPT','POWERSHELL','OTHER','UNKNOWN']);
+const FILE_STATES=new Set(['READ','OUTSIDE_ROOT','PATH_UNKNOWN','NOT_FOUND','AMBIGUOUS','MISSING','NOT_FILE','SIZE_LIMIT','REPARSE_POINT','CHANGED_DURING_READ','UNREADABLE']);
+const SHA=/^[a-f0-9]{64}$/;
+const safeSha=x=>typeof x==='string'&&SHA.test(x)?x:null;
+
+export function sanitizeActiveTaskActionFingerprints(raw){
+ if(raw?.schema!=='ZGMINI_ACTIVE_TASK_ACTION_FINGERPRINTS_READONLY_V1'||
+  !Array.isArray(raw.tasks)||raw.tasks.length!==8||raw.taskCount!==8)return null;
+ const rows=raw.tasks.map((r,i)=>{
+  if(r?.name!==ACTIVE_TASK_NAMES[i]||!STATES.has(r.state)||typeof r.enabled!=='boolean'||
+   !KINDS.has(r.actionKind)||!Number.isSafeInteger(r.triggerCount)||r.triggerCount<0||r.triggerCount>64||
+   !Array.isArray(r.repetitionIntervalsSeconds)||r.repetitionIntervalsSeconds.length>64||
+   r.repetitionIntervalsSeconds.some(v=>!Number.isSafeInteger(v)||v<0||v>31536000)||
+   !Number.isSafeInteger(r.actionCount)||r.actionCount<0||r.actionCount>16||
+   !(r.xmlSha256===null||SHA.test(r.xmlSha256))||!(r.actionSha256===null||SHA.test(r.actionSha256))||
+   !(r.lastTaskResult===null||Number.isSafeInteger(r.lastTaskResult)))return null;
+  const f=r.sourceFingerprint;
+  if(!f||!FILE_STATES.has(f.state)||!['DATA','PROJECT','RUNTIME','SYSTEM','OUTSIDE','UNKNOWN'].includes(f.pathClass)||
+   !(f.extension===null||(typeof f.extension==='string'&&/^\\.[a-z0-9]{1,12}$/.test(f.extension)))||
+   !(f.basename===null||(typeof f.basename==='string'&&/^[A-Za-z0-9_. -]{1,120}$/.test(f.basename)))||
+   !(f.sha256===null||SHA.test(f.sha256)))return null;
+  const time=v=>v===null||(typeof v==='string'&&Number.isFinite(Date.parse(v)));
+  if(!time(r.lastRunUtc)||!time(r.nextRunUtc))return null;
+  return {name:r.name,state:r.state,enabled:r.enabled,triggerCount:r.triggerCount,
+   repetitionIntervalsSeconds:r.repetitionIntervalsSeconds,actionCount:r.actionCount,
+   actionKind:r.actionKind,xmlSha256:safeSha(r.xmlSha256),actionSha256:safeSha(r.actionSha256),
+   sourceFingerprint:{state:f.state,pathClass:f.pathClass,extension:f.extension,basename:f.basename,sha256:safeSha(f.sha256)},
+   lastRunUtc:r.lastRunUtc,nextRunUtc:r.nextRunUtc,lastTaskResult:r.lastTaskResult};
+ });
+ if(rows.some(x=>!x))return null;
+ return {schema:raw.schema,observedAtUtc:raw.observedAtUtc,tasks:rows,taskCount:8,
+  operationalWrites:0,providerCalls:0,d1Writes:0,sqliteOpened:false,taskChanges:0};
+}
+
+export async function inspectActiveTaskActionFingerprintsReadonly(options={}){
+ const result=await runFixedPowerShell(PS,options);
+ if(result.status!=='PASS')return {status:'STATE_UNKNOWN',code:result.code,taskFingerprints:null,
+  operationalWrites:0,providerCalls:0,d1Writes:0,taskChanges:0};
+ let raw;
+ try{raw=JSON.parse(result.stdout.replace(/^\\uFEFF/,'').trim());}catch{
+  return {status:'STATE_UNKNOWN',code:'TASK_ACTION_FINGERPRINT_JSON_INVALID',taskFingerprints:null,
+   operationalWrites:0,providerCalls:0,d1Writes:0,taskChanges:0};
+ }
+ const safe=sanitizeActiveTaskActionFingerprints(raw);
+ if(!safe)return {status:'STATE_UNKNOWN',code:'TASK_ACTION_FINGERPRINT_SHAPE_INVALID',taskFingerprints:null,
+  operationalWrites:0,providerCalls:0,d1Writes:0,taskChanges:0};
+ const complete=safe.tasks.every(x=>x.state!=='Unknown'&&x.actionCount===1&&x.xmlSha256&&x.actionSha256);
+ return {status:complete?'PASS':'PARTIAL',
+  code:complete?'ACTIVE_TASK_ACTIONS_FINGERPRINTED':'ACTIVE_TASK_ACTIONS_PARTIAL',
+  taskFingerprints:safe.tasks,observedAtUtc:safe.observedAtUtc,taskCount:8,
+  operationalWrites:0,providerCalls:0,d1Writes:0,sqliteOpened:false,taskChanges:0};
+}
