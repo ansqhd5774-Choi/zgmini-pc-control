@@ -1,0 +1,29 @@
+{
+  "schema": "ZGMINI_MAINTENANCE_HANDOFF_V2",
+  "transition": "SEVEN_TO_SEVEN",
+  "installedSha": "8edb8d25284c1fe4b5cb63ef577cb499eacf90db",
+  "targetSha": "166b93e983d47fd8f3266b2a6bb4ea61ce43a7b3",
+  "approved": true,
+  "scope": "COOPERATIVE_OR_STOPPED_RECEIVER_IN_PLACE",
+  "approvalBasis": "User #5900 full Native source compatibility and intake recovery. Classify archived Supervisor evidence separately from active leases; preserve the same bounded drain window with reduced API polling. Existing seven-file Receiver handoff only; Core/Korea/DB/provider unchanged.",
+  "files": {
+    "tools/maintenance-contract.mjs": "298dcc44ae03df2e9c0718e1b4b7a6279402663d2fda63e44b739c62bf244bac",
+    "tools/maintenance-apply.mjs": "fb9a0576d4c318b8dfa1c48a5b820d751e74715fd89078fe6ec2098fdb4a4f3e",
+    "tools/maintenance-agent.mjs": "ab496a252e986f7a80f49f98d126e5730575a5377c99329af1b590f07d4e4c3b",
+    "tools/maintenance-lock.mjs": "f0218971b1bcbdbc446a6ab7757026f345df147e09a869e630659fb136f00798",
+    "tools/update.mjs": "26b921341b9960737b64c5e77d395eaf6406c05753d66b73d7dd534c0444a557",
+    "tools/maintenance-ancestry.vbs": "c560d72c2657b5206ae3bfbaa9b0d381141ef7c4d435b2e4a56b5d8238306cb3",
+    "tools/source-bundle-register.mjs": "af31ab1f6a159aa1d8467d2585eb16750e8a1a293f9ecfb90b85c388d8640d70",
+    "tools/bootstrap-maintenance.mjs": "6b8eba1982b74a344138fa856066e9eba2bad9fc8f6dcfedcc3ef56d788ff1ac",
+    "tools/handoff-maintenance.mjs": "95ab07cf170c7913ff71ce8d06de67deac450485fd6ea4bb7f4f18569243a32a"
+  },
+  "runtimeChangedFiles": [
+    "tools/update.mjs"
+  ],
+  "checks": {
+    "source": "PR #6058 exact head all source CI PASS, local exact-overlay 10 fixtures PASS.",
+    "operatingHandoff": "NOT_YET_RUN"
+  },
+  "backup": "BYTE_VERIFIED_MAINTENANCE_FILES_MANIFEST_AND_STARTUP",
+  "rollback": "RESTORE_ONLY_AFTER_RECEIVER_PROVEN_STOPPED"
+}
