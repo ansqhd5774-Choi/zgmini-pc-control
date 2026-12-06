@@ -69,6 +69,7 @@ const TARGET3516='pc-update-c087fa10-88e2-42e3-bc60-c758ab93f0c1';
 const PROBE3516='w04-3516-maintenance-status-readonly';
 const MAINTENANCE_RECEIVER_PROBE='maintenance-receiver-readonly';
 const WATCHDOG_6199_OUTCOME_PROBE='watchdog-6199-refresh-outcome-readonly';
+export function isWatchdog6199TargetRunner(runnerName){return runnerName==='zgmini-pc-04';}
 const WATCHDOG_6199_REQUEST='61280000-0000-4000-8000-202612070001';
 const WATCHDOG_6199_ISSUE=6199;
 const WATCHDOG_6199_SOURCE_SHA='3fba859d360d46610337cd93a993d907a0e9d7ee';
@@ -4764,6 +4765,8 @@ export function collect(role,ctx,env=process.env){
    code:http32TwoHostCheckpoints.reason??'HTTP32_LOCAL_CHECKPOINTS_COLLECTED',http32TwoHostCheckpoints};
  }
  if(ctx.watchdog6199OutcomeReadonly===true){
+  if(!isWatchdog6199TargetRunner(runnerName))
+   return {...base,status:'BLOCKED',code:'WATCHDOG_6199_TARGET_RUNNER_MISMATCH'};
   const observed=inspectWatchdog6199OutcomeReadonly();
   return {...base,status:observed.status==='READ_ONLY_OBSERVED'?'PASS':'STATE_UNKNOWN',
    code:observed.code,watchdog6199Outcome:observed};

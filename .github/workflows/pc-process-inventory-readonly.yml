@@ -60,7 +60,7 @@ jobs:
       github.event.issue.title == 'pc-process-inventory-readonly' &&
       contains(github.event.issue.body, '"role":"operating"') &&
       github.run_attempt == 1
-    runs-on: ${{ contains(github.event.issue.body, 'w04-4938-maintenance-status-readonly') && fromJSON('["self-hosted","Windows","X64","zgmini-pc-control","zgmini-seat-06"]') || fromJSON('["self-hosted","Windows","X64","zgmini-pc-control"]') }}
+    runs-on: ${{ contains(github.event.issue.body, '"probe":"watchdog-6199-refresh-outcome-readonly"') && fromJSON('["self-hosted","Windows","X64","zgmini-pc-control","zgmini-seat-04"]') || contains(github.event.issue.body, 'w04-4938-maintenance-status-readonly') && fromJSON('["self-hosted","Windows","X64","zgmini-pc-control","zgmini-seat-06"]') || fromJSON('["self-hosted","Windows","X64","zgmini-pc-control"]') }}
     timeout-minutes: 10
     defaults:
       run:
