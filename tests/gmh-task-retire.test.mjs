@@ -154,17 +154,42 @@ test('reporter rejects fabricated success',()=>{
  assert.equal(sanitizeGmhRetireResult({status:'PASS',code:'GMH_EXACT_TASK_DISABLED_READBACK_VERIFIED',taskDisabled:true},f.request,f.env).status,'STATE_UNKNOWN');
 });
 
-test('dedicated public GMH workflow is exact-owner, exact-repo, one-shot and does not widen the private Writer B lane',()=>{
+test('dedicated public GMH workflow uses exact identities, Main ancestry and shared B serialization without widening private B',()=>{
  const workflow=readFileSync(new URL('../.github/workflows/pc-gmh-exact-retire-once.yml',import.meta.url),'utf8');
- assert.ok(workflow.includes("github.event.repository.private == false"));
- assert.ok(workflow.includes("github.event.repository.id == 1442936296"));
- assert.ok(workflow.includes("github.event.repository.owner.id == 327938088"));
- assert.ok(workflow.includes("github.event.issue.user.id == 327938088"));
- assert.ok(workflow.includes("github.event.issue.title == '"+OPERATION+"'"));
- assert.ok(workflow.includes("contains(github.event.issue.labels.*.name, 'pc-writer-b-install')"));
- assert.ok(workflow.includes('runs-on: [self-hosted, Windows, X64, zgmini-pc-control]'));
- assert.ok(workflow.includes('gmh-task-retire-once.mjs'));
- assert.ok(workflow.includes('gmh-task-retire-report.mjs'));
- assert.ok(workflow.includes('zgmini-gmh-exact-retire-one-at-a-time'));
+ const privateWriter=readFileSync(new URL('../.github/workflows/pc-writer-b-source-once.yml',import.meta.url),'utf8');
+ for(const required of [
+  "github.repository == 'ansqhd5774-Choi/zgmini-pc-control'",
+  "github.event.repository.full_name == 'ansqhd5774-Choi/zgmini-pc-control'",
+  "github.event.repository.private == false",
+  "github.event.repository.id == 1442936296",
+  "github.event.repository.owner.id == 327938088",
+  "github.actor_id == 327938088",
+  "github.event.sender.id == 327938088",
+  "github.event.issue.user.id == 327938088",
+  "github.ref == 'refs/heads/main'",
+  "github.event.issue.title == '"+OPERATION+"'",
+  "contains(github.event.issue.labels.*.name, 'pc-writer-b-install')",
+  'group: zgmini-writer-source-b-one-at-a-time',
+  'cancel-in-progress: false',
+  'runs-on: [self-hosted, Windows, X64, zgmini-pc-control]',
+  'fetch-depth: 0',
+  'GITHUB_EVENT_ACTION: ${{ github.event.action }}',
+  'gmh-task-retire-once.mjs',
+  'gmh-task-retire-report.mjs'
+ ])assert.ok(workflow.includes(required),required);
  assert.doesNotMatch(workflow,/workflow_dispatch:|schedule:/);
+ assert.ok(!privateWriter.includes("github.event.issue.title == '"+OPERATION+"'"));
+ assert.ok(!privateWriter.includes('gmh-task-retire-once.mjs'));
+});
+test('authorization rejects Private visibility, wrong immutable repository ID and wrong Owner ID',()=>{
+ for(const mutate of [
+  f=>{f.event.repository.private=true;},
+  f=>{f.event.repository.id=1;},
+  f=>{f.event.repository.owner.id=1;},
+  f=>{f.event.sender.id=1;},
+  f=>{f.event.issue.user.id=1;}
+ ]){
+  const f=fixture();mutate(f);assert.throws(()=>f.proof());
+  assert.deepEqual(f.seen,[]);
+ }
 });
