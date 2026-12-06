@@ -2752,7 +2752,11 @@ test('Watchdog refresh claims before nonblocking apply and uses exact journal re
    applies++;assert.equal(options.shell,false);assert.deepEqual(args,[path.join(checkout,'tools/independent-cas-install.mjs'),'--apply',requestId]);
    assert.equal(options.env.ZGMINI_WATCHDOG_REFRESH_MANIFEST_SHA256,manifestSha256);
    assert.equal(agent.loadLedger(requestId).status,'RUNNING');
-   entered();await new Promise(resolve=>{release=resolve;});terminal=true;return {stdout:'not trusted'};
+   options.onSpawn({pid:43210,startedAt:'2026-12-07T01:00:00.000Z'});
+   assert.equal(agent.loadLedger(requestId).childProcess.state,'SPAWNED');
+   entered();await new Promise(resolve=>{release=resolve;});terminal=true;
+   options.onExit({exitCode:0,signal:null,endedAt:'2026-12-07T01:00:01.000Z'});
+   return {stdout:'not trusted'};
   }
   let v;
   if(args[0]==='repo')v={isPrivate:true,nameWithOwner:REPO};
@@ -2786,5 +2790,10 @@ test('Watchdog refresh claims before nonblocking apply and uses exact journal re
  assert.equal(settled.result.targetWatchdogSourceSha,sourceSha);
  assert.equal(settled.result.watchdogStage,'HEALTHY_AFTER_RELEASE');
  assert.equal(settled.result.automaticRetryAllowed,false);assert.equal(settled.result.targetControllerSha,null);
+ assert.deepEqual(settled.childProcess,{schema:'ZGMINI_WATCHDOG_CHILD_LIFECYCLE_V1',
+  requestId,issueNumber:87,sourceSha,manifestSha256,state:'EXITED',pid:43210,
+  startedAt:'2026-12-07T01:00:00.000Z',endedAt:'2026-12-07T01:00:01.000Z',
+  exitCode:0,signal:null,errorCode:null});
+ assert.equal(settled.result.childProcess.state,'EXITED');
  assert.equal(agent.hasActiveWatchdogRefresh(),false);
 });
