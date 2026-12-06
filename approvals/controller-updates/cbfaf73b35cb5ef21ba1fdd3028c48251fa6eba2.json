@@ -12,7 +12,7 @@
   "approval": {
     "grade": "B",
     "scope": "PC_CONTROL_CONTROLLER_UPDATE",
-    "ref": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/commit/2881440a7ed3cdd2243a5732cfe534d3edd197e9"
+    "ref": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/commit/fb9fbc729a04d708da28459882089637cdfc02b8"
   },
   "checks": {
     "targetSha": "cbfaf73b35cb5ef21ba1fdd3028c48251fa6eba2",
@@ -28,12 +28,12 @@
   },
   "postOperation": "core-status",
   "postSourceBranch": "main",
-  "postSourceSha": "2881440a7ed3cdd2243a5732cfe534d3edd197e9",
+  "postSourceSha": "fb9fbc729a04d708da28459882089637cdfc02b8",
   "controllerOnlyInstall": true,
   "selectiveSource": {
     "schema": "ZGMINI_CONTROLLER_SELECTIVE_SOURCE_V1",
     "branch": "codex/1883-native-preimage-stager-lf-controller-20261207",
-    "mainSha": "2881440a7ed3cdd2243a5732cfe534d3edd197e9",
+    "mainSha": "fb9fbc729a04d708da28459882089637cdfc02b8",
     "customPaths": [
       "controller/preimage-manifest-contract.mjs"
     ]
