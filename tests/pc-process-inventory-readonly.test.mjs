@@ -4944,8 +4944,8 @@ test('6128 fixed request binding compares CLI, REST and pinned manifest without 
  };
  const matched=execute();
  assert.equal(matched.result.status,'READ_ONLY_OBSERVED');
+ assert.deepEqual(matched.result.failedFields,[],JSON.stringify(matched.result.checks));
  assert.equal(matched.result.code,'6128_REQUEST_BINDING_FIELDS_MATCH');
- assert.deepEqual(matched.result.failedFields,[]);
  assert.ok(Object.values(matched.result.checks).every(Boolean));
  assert.equal(matched.result.operationalWrites,0);
  assert.equal(matched.result.providerCalls,0);
