@@ -4246,7 +4246,7 @@ export async function collectMarketTaskAndLegacyGmhReadonly({
    taskState:task?.state??null,enabled:fingerprint?.enabled??null,
    xmlSha256:fingerprint?.xmlSha256??null,actionSha256:fingerprint?.actionSha256??null,
    actionCount:fingerprint?.actionCount??null,triggerCount:fingerprint?.triggerCount??null,
-   principalSha256:fingerprint?.principalSha256??null,runningInstances:fingerprint?.runningInstances??null,
+   principalSha256:fingerprint?.principalSha256??null,runningInstances:fingerprint?.runningInstances??null,sourceProcesses:fingerprint?.sourceProcesses??null,
    lastRunTimeUtc:fingerprint?.lastRunTimeUtc??null,lastTaskResult:fingerprint?.lastTaskResult??null},
   taskInventory:{status:snapshot?.taskStatus??'UNAVAILABLE',count:snapshot?.tasks?.length??null,
    tasks:Array.isArray(snapshot?.tasks)?snapshot.tasks.map(x=>({name:x.name,state:x.state})):[]},
