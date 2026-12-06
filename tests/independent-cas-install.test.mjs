@@ -207,9 +207,9 @@ test('approved read-only refresh preflight admits the owner issue on any registe
 
 test('current 19-module CAS preflight routes only the current-bundle read to PC-04',()=>{
  const workflow=fs.readFileSync(new URL('../.github/workflows/pc-independent-cas-refresh-preflight.yml',import.meta.url),'utf8');
- assert.ok(workflow.includes("contains(github.event.issue.body, '\\\"operation\\\":\\\"current-bundle-refresh-preimage-readonly\\\"')"));
- assert.ok(workflow.includes("fromJSON('[\\\"self-hosted\\\",\\\"Windows\\\",\\\"X64\\\",\\\"zgmini-pc-control\\\",\\\"zgmini-seat-04\\\"]')"));
- assert.ok(workflow.includes("|| fromJSON('[\\\"self-hosted\\\",\\\"Windows\\\",\\\"X64\\\",\\\"zgmini-pc-control\\\"]')"));
+ assert.ok(workflow.includes("contains(github.event.issue.body, '\"operation\":\"current-bundle-refresh-preimage-readonly\"')"));
+ assert.ok(workflow.includes("fromJSON('[\"self-hosted\",\"Windows\",\"X64\",\"zgmini-pc-control\",\"zgmini-seat-04\"]')"));
+ assert.ok(workflow.includes("|| fromJSON('[\"self-hosted\",\"Windows\",\"X64\",\"zgmini-pc-control\"]')"));
 });
 test('16-to-19 CAS preflight receipt validates the exact 16-file preimage, three new modules and both live manifest pins',()=>{
  const {event}=preflightEvent();
