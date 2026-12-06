@@ -26,7 +26,8 @@ test('Public PC Process Inventory source lane is exact-owner gated, hosted and r
     'permissions:\n  contents: read',
     'ref: ${{ github.event.pull_request.head.sha }}',
     'persist-credentials: false',
-    'node --test --test-concurrency=1 tests/pc-process-inventory-readonly.test.mjs'
+    'node --test --test-concurrency=1 tests/pc-process-inventory-readonly.test.mjs',
+    'node --test --test-concurrency=1 tests/gmh-task-retire.test.mjs tests/pc-process-inventory-public-source-ci.test.mjs'
   ]) assert.ok(publicWorkflow.includes(required), required);
 
   for (const forbidden of [
@@ -40,6 +41,10 @@ test('Public process CI path filter includes the existing Private job source/tes
   for (const path of [
     "      - 'tools/pc-process-inventory-readonly.mjs'",
     "      - 'tests/pc-process-inventory-readonly.test.mjs'",
+    "      - 'tools/gmh-task-retire-once.mjs'",
+    "      - 'tools/gmh-task-retire-report.mjs'",
+    "      - 'tests/gmh-task-retire.test.mjs'",
+    "      - '.github/workflows/pc-writer-b-source-once.yml'",
     "      - 'tools/ci-controller-b-activation-readonly.mjs'",
     "      - 'tools/maintenance-recovery.mjs'",
     "      - 'tools/ci-native-publisher-local-readonly.mjs'",
