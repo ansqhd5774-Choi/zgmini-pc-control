@@ -33,9 +33,9 @@ function fixture(){
  const env={GITHUB_REPOSITORY:request.controlRepository,GITHUB_EVENT_NAME:'issues',
   GITHUB_EVENT_ACTION:'opened',GITHUB_RUN_ATTEMPT:'1',GITHUB_ACTOR:'ansqhd5774-Choi',
   GITHUB_SHA:'a'.repeat(40),GITHUB_RUN_ID:'123'};
- const event={repository:{full_name:env.GITHUB_REPOSITORY,private:true},
-  sender:{login:env.GITHUB_ACTOR},issue:{number:100,title:OPERATION,
-   user:{login:env.GITHUB_ACTOR},labels:[{name:'pc-writer-b-install'}],
+ const event={repository:{id:1442936296,full_name:env.GITHUB_REPOSITORY,private:false,owner:{id:327938088,login:env.GITHUB_ACTOR}},
+  sender:{id:327938088,login:env.GITHUB_ACTOR},issue:{number:100,title:OPERATION,
+   user:{id:327938088,login:env.GITHUB_ACTOR},labels:[{name:'pc-writer-b-install'}],
    body:JSON.stringify(request)}};
  const before='<Task><Settings><Enabled>true</Enabled><Hidden>true</Hidden></Settings><Actions><Exec>fixed</Exec></Actions></Task>';
  const after='<Task><Settings><Enabled>false</Enabled><Hidden>true</Hidden></Settings><Actions><Exec>fixed</Exec></Actions></Task>';
@@ -146,7 +146,11 @@ test('lock release uncertainty downgrades effect readback without replay',async(
  const r=await retire(f.proof(),f.io,{digest:f.digest,marketTask:f.marketTask,verifySource:()=>true});
  assert.equal(r.status,'STATE_UNKNOWN');assert.equal(r.taskDisabled,true);
  assert.equal(r.code,'GMH_RETIRE_LOCK_RELEASE_UNVERIFIED');
+ assert.equal(r.disableAttempted,true);
  assert.equal(f.seen.filter(x=>x==='disable').length,1);
+ const safe=sanitizeGmhRetireResult(r,f.request,f.env);
+ assert.equal(safe.status,'STATE_UNKNOWN');assert.equal(safe.taskDisabled,true);
+ assert.equal(safe.taskChanges,1);assert.equal(safe.lockReleased,false);
 });
 
 test('reporter rejects fabricated success',()=>{
@@ -154,10 +158,42 @@ test('reporter rejects fabricated success',()=>{
  assert.equal(sanitizeGmhRetireResult({status:'PASS',code:'GMH_EXACT_TASK_DISABLED_READBACK_VERIFIED',taskDisabled:true},f.request,f.env).status,'STATE_UNKNOWN');
 });
 
-test('existing Writer B lane dispatches only this exact operation',()=>{
- const workflow=readFileSync(new URL('../.github/workflows/pc-writer-b-source-once.yml',import.meta.url),'utf8');
- assert.ok(workflow.includes("github.event.issue.title == '"+OPERATION+"'"));
- assert.ok(workflow.includes('gmh-task-retire-once.mjs'));
- assert.ok(workflow.includes('gmh-task-retire-report.mjs'));
- assert.ok(workflow.includes('zgmini-writer-source-b-one-at-a-time'));
+test('dedicated public GMH workflow uses exact identities, Main ancestry and shared B serialization without widening private B',()=>{
+ const workflow=readFileSync(new URL('../.github/workflows/pc-gmh-exact-retire-once.yml',import.meta.url),'utf8');
+ const privateWriter=readFileSync(new URL('../.github/workflows/pc-writer-b-source-once.yml',import.meta.url),'utf8');
+ for(const required of [
+  "github.repository == 'ansqhd5774-Choi/zgmini-pc-control'",
+  "github.event.repository.full_name == 'ansqhd5774-Choi/zgmini-pc-control'",
+  "github.event.repository.private == false",
+  "github.event.repository.id == 1442936296",
+  "github.event.repository.owner.id == 327938088",
+  "github.actor_id == 327938088",
+  "github.event.sender.id == 327938088",
+  "github.event.issue.user.id == 327938088",
+  "github.ref == 'refs/heads/main'",
+  "github.event.issue.title == '"+OPERATION+"'",
+  "contains(github.event.issue.labels.*.name, 'pc-writer-b-install')",
+  'group: zgmini-writer-source-b-one-at-a-time',
+  'cancel-in-progress: false',
+  'runs-on: [self-hosted, Windows, X64, zgmini-pc-control]',
+  'fetch-depth: 0',
+  'GITHUB_EVENT_ACTION: ${{ github.event.action }}',
+  'gmh-task-retire-once.mjs',
+  'gmh-task-retire-report.mjs'
+ ])assert.ok(workflow.includes(required),required);
+ assert.doesNotMatch(workflow,/workflow_dispatch:|schedule:/);
+ assert.ok(!privateWriter.includes("github.event.issue.title == '"+OPERATION+"'"));
+ assert.ok(!privateWriter.includes('gmh-task-retire-once.mjs'));
+});
+test('authorization rejects Private visibility, wrong immutable repository ID and wrong Owner ID',()=>{
+ for(const mutate of [
+  f=>{f.event.repository.private=true;},
+  f=>{f.event.repository.id=1;},
+  f=>{f.event.repository.owner.id=1;},
+  f=>{f.event.sender.id=1;},
+  f=>{f.event.issue.user.id=1;}
+ ]){
+  const f=fixture();mutate(f);assert.throws(()=>f.proof());
+  assert.deepEqual(f.seen,[]);
+ }
 });

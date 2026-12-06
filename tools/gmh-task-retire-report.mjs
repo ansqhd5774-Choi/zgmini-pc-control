@@ -17,8 +17,9 @@ function verifyEvent(event,env){
  need(env?.GITHUB_REPOSITORY===REPO&&env.GITHUB_EVENT_NAME==='issues'&&
   env.GITHUB_EVENT_ACTION==='opened'&&env.GITHUB_RUN_ATTEMPT==='1'&&
   env.GITHUB_ACTOR===OWNER&&RUN.test(env.GITHUB_RUN_ID??'')&&SHA40.test(env.GITHUB_SHA??'')&&
-  event?.repository?.full_name===REPO&&event.repository.private===true&&
-  event.sender?.login===OWNER&&event.issue?.user?.login===OWNER&&
+  event?.repository?.full_name===REPO&&event.repository.id===1442936296&&event.repository.private===false&&
+  event.repository.owner?.id===327938088&&event.sender?.login===OWNER&&event.sender?.id===327938088&&
+  event.issue?.user?.login===OWNER&&event.issue?.user?.id===327938088&&
   event.issue?.title===OPERATION&&!event.issue.pull_request&&
   event.issue.labels?.some(x=>x.name==='pc-writer-b-install')&&
   Number.isSafeInteger(event.issue.number)&&event.issue.number>0,
@@ -59,9 +60,22 @@ export function sanitizeGmhRetireResult(raw,request,env){
    otherTaskDefinitionsSha256:raw.otherTaskDefinitionsSha256};
  if(raw.status==='PREFLIGHT_STOP'&&raw.taskDisabled===false&&raw.taskChanges===0&&raw.disableAttempted!==true)
   return {...base,...common,status:'PREFLIGHT_STOP',taskDisabled:false,taskChanges:0};
- if(raw.status==='STATE_UNKNOWN'&&raw.disableAttempted===true)
+ if(raw.status==='STATE_UNKNOWN'&&raw.disableAttempted===true){
+  if(raw.code==='GMH_RETIRE_LOCK_RELEASE_UNVERIFIED'&&raw.taskDisabled===true&&
+   raw.taskChanges===1&&raw.protectedTaskUnchanged===true&&raw.lockReleased===false&&
+   raw.beforeXmlSha256===PINS.xml&&raw.actionSha256===PINS.action&&
+   SHA64.test(raw.afterXmlSha256??'')&&SHA64.test(raw.protectedTaskXmlSha256??'')&&
+   raw.protectedMarketParquetTaskXmlSha256===PINS.protectedSchtasksXml&&
+   SHA64.test(raw.otherTaskDefinitionsSha256??''))
+   return {...base,...common,status:'STATE_UNKNOWN',taskDisabled:true,taskChanges:1,
+    protectedTaskUnchanged:true,disableAttempted:true,lockReleased:false,
+    beforeXmlSha256:raw.beforeXmlSha256,afterXmlSha256:raw.afterXmlSha256,
+    actionSha256:raw.actionSha256,protectedTaskXmlSha256:raw.protectedTaskXmlSha256,
+    protectedMarketParquetTaskXmlSha256:raw.protectedMarketParquetTaskXmlSha256,
+    otherTaskDefinitionsSha256:raw.otherTaskDefinitionsSha256};
   return {...base,...common,status:'STATE_UNKNOWN',taskDisabled:false,
    taskChanges:0,disableAttempted:true,lockReleased:false};
+ }
  return base;
 }
 function asText(v){return Object.entries(v).map(([k,x])=>k+'='+String(x)).join('\n')+'\n';}

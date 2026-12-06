@@ -49,6 +49,7 @@ test('Public process CI path filter includes the existing Private job source/tes
     "      - 'tools/gmh-task-retire-report.mjs'",
     "      - 'tests/gmh-task-retire.test.mjs'",
     "      - '.github/workflows/pc-writer-b-source-once.yml'",
+    "      - '.github/workflows/pc-gmh-exact-retire-once.yml'",
     "      - 'tools/ci-controller-b-activation-readonly.mjs'",
     "      - 'tools/maintenance-recovery.mjs'",
     "      - 'tools/ci-native-publisher-local-readonly.mjs'",

@@ -268,12 +268,17 @@ test('CNN exact Sidecar B workflow owns its shared-label issue without false rej
  assert.equal(inspectSharedIssueAdmission(base()).state,'ADMITTED_TO_WORKFLOW');
 });
 
-test('exact GMH task retirement is delegated to its exact Writer B approval workflow',async()=>{
+test('exact GMH task retirement is delegated to its exact Public Windows workflow',async()=>{
  const title='gmh-exact-task-retire-once';
- const controlWorkflow=readFileSync(new URL('../.github/workflows/pc-writer-b-source-once.yml',import.meta.url),'utf8');
+ const controlWorkflow=readFileSync(new URL('../.github/workflows/pc-gmh-exact-retire-once.yml',import.meta.url),'utf8');
+ const privateWorkflow=readFileSync(new URL('../.github/workflows/pc-writer-b-source-once.yml',import.meta.url),'utf8');
+ assert.ok(controlWorkflow.includes("github.event.repository.private == false"));
+ assert.ok(controlWorkflow.includes("github.event.repository.id == 1442936296"));
+ assert.ok(controlWorkflow.includes("github.event.repository.owner.id == 327938088"));
  assert.ok(controlWorkflow.includes("github.event.issue.title == '"+title+"'"));
- assert.ok(controlWorkflow.includes('tools\\\\gmh-task-retire-once.mjs'));
- assert.ok(controlWorkflow.includes('tools\\\\gmh-task-retire-report.mjs'));
+ assert.ok(controlWorkflow.includes('gmh-task-retire-once.mjs'));
+ assert.ok(controlWorkflow.includes('gmh-task-retire-report.mjs'));
+ assert.ok(!privateWorkflow.includes("github.event.issue.title == '"+title+"'"));
  const exact={...issue(title),body:JSON.stringify({
   schema:'ZGMINI_GMH_TASK_RETIRE_REQUEST_V1',
   requestId:'19800000-1206-4d1a-8b01-202612060006',

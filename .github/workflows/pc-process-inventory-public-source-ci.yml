@@ -63,6 +63,7 @@ on:
       - 'tools/gmh-task-retire-report.mjs'
       - 'tests/gmh-task-retire.test.mjs'
       - '.github/workflows/pc-writer-b-source-once.yml'
+      - '.github/workflows/pc-gmh-exact-retire-once.yml'
       - 'tools/w04-3409-source-preflight-readonly.mjs'
       - 'tools/supervisor-orphan-seat-readonly.mjs'
       - 'tools/supervisor-orphan-console-readonly.mjs'

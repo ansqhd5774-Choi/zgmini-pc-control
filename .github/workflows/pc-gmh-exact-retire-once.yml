@@ -1,0 +1,61 @@
+# Exact one-shot retirement of the replaced GMH scheduled task.
+# This is a Public-repository-specific route; it does not widen the private Writer B lane.
+name: ZGMINI Public Exact GMH Task Retirement Once
+on:
+  issues:
+    types: [opened]
+permissions:
+  contents: write
+  issues: write
+jobs:
+  gmh-exact-retire:
+    if: >-
+      github.repository == 'ansqhd5774-Choi/zgmini-pc-control' &&
+      github.event.repository.full_name == 'ansqhd5774-Choi/zgmini-pc-control' &&
+      github.event.repository.private == false &&
+      github.event.repository.id == 1442936296 &&
+      github.event.repository.owner.id == 327938088 &&
+      github.actor_id == 327938088 &&
+      github.ref == 'refs/heads/main' &&
+      github.event.action == 'opened' &&
+      github.actor == 'ansqhd5774-Choi' &&
+      github.event.sender.login == 'ansqhd5774-Choi' &&
+      github.event.sender.id == 327938088 &&
+      github.event.issue.user.login == 'ansqhd5774-Choi' &&
+      github.event.issue.user.id == 327938088 &&
+      github.event.issue.title == 'gmh-exact-task-retire-once' &&
+      contains(github.event.issue.labels.*.name, 'pc-writer-b-install') &&
+      github.run_attempt == 1
+    concurrency:
+      group: zgmini-writer-source-b-one-at-a-time
+      cancel-in-progress: false
+      queue: max
+    runs-on: [self-hosted, Windows, X64, zgmini-pc-control]
+    timeout-minutes: 12
+    defaults:
+      run:
+        shell: cmd
+    env:
+      GITHUB_EVENT_ACTION: ${{ github.event.action }}
+      GIT_CONFIG_COUNT: '1'
+      GIT_CONFIG_KEY_0: core.autocrlf
+      GIT_CONFIG_VALUE_0: 'false'
+    steps:
+      - name: Pin exact Main control source and approval manifest
+        id: control
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: ansqhd5774-Choi/zgmini-pc-control
+          ref: ${{ github.sha }}
+          path: writer-b-control
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Disable only the exact replaced GMH scheduled task with preimage backup and CAS
+        if: github.event.issue.title == 'gmh-exact-task-retire-once'
+        id: retire
+        run: '"E:\\ZGmini\\runtime\\node.exe" "%GITHUB_WORKSPACE%\\writer-b-control\\tools\\gmh-task-retire-once.mjs"'
+      - name: Publish redacted exact-task JSON TXT and originating Issue readback
+        if: always() && steps.control.outcome == 'success' && github.event.issue.title == 'gmh-exact-task-retire-once'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: '"E:\\ZGmini\\runtime\\node.exe" "%GITHUB_WORKSPACE%\\writer-b-control\\tools\\gmh-task-retire-report.mjs"'
