@@ -4931,10 +4931,10 @@ test('6128 fixed request binding compares CLI, REST and pinned manifest without 
    calls.push({binary,args,options});
    let value;
    if(args[0]==='issue'&&args[1]==='view')value=cliIssue;
-   else if(args[1]==='repos/ansqhd5774-Choi/zgmini-pc-control/issues/6175')value=restIssue;
-   else if(args[1]==='repos/ansqhd5774-Choi/zgmini-pc-control/branches/main')
+   else if(args[3]==='repos/ansqhd5774-Choi/zgmini-pc-control/issues/6175')value=restIssue;
+   else if(args[3]==='repos/ansqhd5774-Choi/zgmini-pc-control/branches/main')
     value={name:'main',commit:{sha:mainSha}};
-   else if(args[1]==='repos/ansqhd5774-Choi/zgmini-pc-control/contents/'+manifestPath+'?ref='+mainSha)
+   else if(args[3]==='repos/ansqhd5774-Choi/zgmini-pc-control/contents/'+manifestPath+'?ref='+mainSha)
     value=file;
    else assert.fail('Unexpected fixed read '+JSON.stringify(args));
    return {status:0,stdout:JSON.stringify(value),stderr:''};
