@@ -1,0 +1,63 @@
+{
+  "schema": "ZGMINI_CONTROLLER_SELECTIVE_PIN_V1",
+  "installedSha": "f26d3c07ee4db79270659e4b048592904bbf6537",
+  "targetSha": "801fdd5c223855b8866f18e113edb4c3d43c9b06",
+  "sourceMainSha": "fb9abaa5636ffc03ca44b073e42c600953f3130f",
+  "targetBranch": "codex/native-source-final-overlay-5900",
+  "customPaths": [
+    "controller/common.mjs",
+    "controller/operations.mjs",
+    "controller/pc-source-origin-readonly.mjs"
+  ],
+  "allowFiles": [
+    {
+      "path": "controller/asset-r10-source-readonly.mjs",
+      "sha256": "2e6ce3a5788508aaa81e2c305985a69a68687280010245cf0b431796d91cb3d9"
+    },
+    {
+      "path": "controller/common.mjs",
+      "sha256": "6b37ef34eefdf02558a58954cf668cf23399b353e0047b0a2029b2d1f26df77a"
+    },
+    {
+      "path": "controller/core-completed-lineage-readonly.mjs",
+      "sha256": "b4478c6654bfe0da7438fdcfc17c4e63ffa0fd54a21cf3015679a5586cb6f19b"
+    },
+    {
+      "path": "controller/core-native-readonly.mjs",
+      "sha256": "68d1f483bcdf051ef85a2712764f9f264e442ce2b46f8739abc1ebcced67a47e"
+    },
+    {
+      "path": "controller/core-runtime-source-readonly.mjs",
+      "sha256": "1b0c93a705f6837ca1d9941920604ee70a438f46cefdea174c1cfa395ff71ff2"
+    },
+    {
+      "path": "controller/core-runtime-source-wmi.mjs",
+      "sha256": "9c4803cff0b76210b0ed0be41ca37a75d07cfdd1f4b85c9835aacc5f9cadc935"
+    },
+    {
+      "path": "controller/core-source-context.mjs",
+      "sha256": "14884b82067b177ebd3c646e374b7c81eb1bfe0019877bcd4d9f953adaaab789"
+    },
+    {
+      "path": "controller/inflation-event129-evidence-readonly.mjs",
+      "sha256": "76453777c85a358483e6aecbcc266e8364af2f6f4b01d0e47967f8e39d558203"
+    },
+    {
+      "path": "controller/operations.mjs",
+      "sha256": "fb905645110b341b2ef4e83a41851d2fa09040fcf31d9906c31651a3c1864333"
+    },
+    {
+      "path": "controller/pc-source-origin-readonly.mjs",
+      "sha256": "e5eb749b0bb161c7d90f6d260e06487e13deaf22fe06d7aa271f0eae2709738a"
+    },
+    {
+      "path": "controller/release-calendar-runtime-readonly.mjs",
+      "sha256": "00accb7d0f7c468369cff5a82d957ac534fc25e6a19d19c112661a9a1a9a07fe"
+    },
+    {
+      "path": "controller/shared-resource-release-readonly.mjs",
+      "sha256": "72616162216dc62d04cc4b5a0a90a2c854b99438dbd129ed4353b181248ee995"
+    }
+  ],
+  "approvalRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/commit/fb9abaa5636ffc03ca44b073e42c600953f3130f"
+}
