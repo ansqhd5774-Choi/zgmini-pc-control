@@ -5,7 +5,7 @@ const source='269445d29a4f12b58799d5423b88c8429eedc92c',manifest='a'.repeat(64),
 function fixture(){
  const insertions=[{anchor:'  // Reuse the existing public snapshot table; publish only the bounded display score.',position:'before',text:'  // Native-only approved insertion\n'}],path='scripts/pc-writer/run-local.mjs';
  const effectFile={path,change:'M',afterSha256:after,candidateSha256:candidate,insertions};
- const scope={files:[{path,change:'M',nativeAfter:{insertions}}]};
+ const scope={files:[{path,change:'M',nativeAfter:{candidateSha256:candidate,insertions}}]};
  const ledger={report:{result:{scopedPreimage:{nativeAfterStatus:{status:'PASS',nativeSourceSha:source,nativeManifestSha256:manifest,candidateSourceSha:'4f59579d9ecce263d2b5b67ed9b560da56a3d4f6'},files:[{path,nativeAfter:{path,nativeSourceSha:source,nativeManifestSha256:manifest,beforeSha256:before,candidateSha256:candidate,afterSha256:after}}]}}}};
  const plan={source,previousSelector:{manifestSha256:manifest},overlay:[{path,beforeSha256:before}]};
  return {effect:{candidateSourceSha:'4f59579d9ecce263d2b5b67ed9b560da56a3d4f6',files:[effectFile]},aScope:scope,ledger,plan};
