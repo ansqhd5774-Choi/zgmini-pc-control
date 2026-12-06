@@ -1802,9 +1802,42 @@ export function createMaintenanceAgent({
       if(prior.status==='RUNNING'&&watchdogRefreshWorker?.requestId!==raw.requestId){
         const observed=watchdogRefreshReadResult(journalRequest);
         if(observed.status!=='RUNNING')settled=persistResult(prior,toResult(observed));
-        else if(observed.code==='WATCHDOG_REFRESH_JOURNAL_NOT_OBSERVED'&&
-          Date.now()-Date.parse(prior.createdAt)>120000)
-          settled=persistResult(prior,toResult({status:'UNKNOWN',code:'WATCHDOG_REFRESH_INSTALL_OUTCOME_UNKNOWN'}));
+        else if(observed.code==='WATCHDOG_REFRESH_JOURNAL_NOT_OBSERVED'){
+          const child=prior.childProcess;
+          const identityMatches=child?.schema==='ZGMINI_WATCHDOG_CHILD_LIFECYCLE_V1'&&
+            child.requestId===raw.requestId&&child.issueNumber===issue.number&&
+            child.sourceSha===raw.sourceSha&&child.manifestSha256===raw.manifestSha256;
+          if(identityMatches&&child.state==='SPAWN_FAILED'){
+            settled=persistResult(prior,toResult({status:'BLOCKED',
+              code:'WATCHDOG_REFRESH_CHILD_SPAWN_FAILED',childProcess:child}));
+          }else if(identityMatches&&child.state==='EXITED'){
+            settled=persistResult(prior,toResult({status:'UNKNOWN',
+              code:'WATCHDOG_REFRESH_CHILD_EXITED_WITHOUT_JOURNAL',childProcess:child}));
+          }else if(identityMatches&&child.state==='SPAWNED'&&Number.isSafeInteger(child.pid)&&
+              typeof child.startedAt==='string'&&Number.isFinite(Date.parse(child.startedAt))){
+            let probe={state:'UNKNOWN'};
+            try{probe=watchdogChildProcessProbe(child.pid)??probe;}catch{/* unknown is fail-closed */}
+            if(probe.state==='ALIVE'&&Number.isFinite(Date.parse(probe.processStartedAt))&&
+               Math.abs(Date.parse(probe.processStartedAt)-Date.parse(child.startedAt))<=15000){
+              // The exact PID/start-time identity is alive. Keep RUNNING after receiver restart.
+            }else if(probe.state==='EXITED'){
+              settled=persistResult(prior,toResult({status:'UNKNOWN',
+                code:'WATCHDOG_REFRESH_CHILD_EXITED_WITHOUT_JOURNAL',
+                childProcess:{...child,state:'EXITED',endedAt:child.endedAt??now()}}));
+            }else if(probe.state==='ALIVE'){
+              settled=persistResult(prior,toResult({status:'UNKNOWN',
+                code:'WATCHDOG_REFRESH_CHILD_PID_REUSED_OR_IDENTITY_MISMATCH',childProcess:child}));
+            }else if(Date.now()-Date.parse(prior.createdAt)>120000){
+              settled=persistResult(prior,toResult({status:'UNKNOWN',
+                code:'WATCHDOG_REFRESH_CHILD_IDENTITY_UNVERIFIED',childProcess:child}));
+            }
+          }else if(Date.now()-Date.parse(prior.createdAt)>120000){
+            settled=persistResult(prior,toResult({status:'UNKNOWN',
+              code:identityMatches?'WATCHDOG_REFRESH_CHILD_START_NOT_CONFIRMED':
+                'WATCHDOG_REFRESH_CHILD_LIFECYCLE_UNAVAILABLE',
+              childProcess:identityMatches?child:null}));
+          }
+        }
       }
       if(TERMINAL.has(settled.status)&&settled.result){
         const delivered=await deliverReports(settled,request.operation);
@@ -1852,9 +1885,12 @@ export function createMaintenanceAgent({
             env:{...safeUpdaterEnv(),ZGMINI_WATCHDOG_REFRESH_MANIFEST_SHA256:raw.manifestSha256},
             onSpawn:event=>{entry=persistWatchdogChildLifecycle(identity,
               {state:'SPAWNED',pid:event.pid,startedAt:event.startedAt});},
-            onExit:event=>{entry=persistWatchdogChildLifecycle(identity,
-              {...(loadLedger(raw.requestId)?.childProcess??{}),state:'EXITED',
-               endedAt:event.endedAt,exitCode:event.exitCode,signal:event.signal});},
+            onExit:event=>{
+              const previous=loadLedger(raw.requestId)?.childProcess??{};
+              entry=persistWatchdogChildLifecycle(identity,
+                {...previous,state:previous.state==='SPAWN_FAILED'?'SPAWN_FAILED':'EXITED',
+                 endedAt:event.endedAt,exitCode:event.exitCode,signal:event.signal});
+            },
             onSpawnError:event=>{entry=persistWatchdogChildLifecycle(identity,
               {state:'SPAWN_FAILED',errorCode:event.errorCode,endedAt:event.endedAt});}
           });
