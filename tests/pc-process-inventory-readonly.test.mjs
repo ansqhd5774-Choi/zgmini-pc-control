@@ -4995,23 +4995,6 @@ test('fixed #6199 projection refuses a mismatched request ledger and only proves
  assert.equal(proven.automaticRetryAllowed,false);
 });
 
-test('fixed refresh projection accepts the exact pre-terminal RUNNING journal',()=>{
- const result=projectWatchdog6199OutcomeReadonly({
-  ledgerFileState:'ABSENT',
-  journalFileState:'READ',
-  journal:{requestId:'61280000-0000-4000-8000-202612070001',
-   status:'RUNNING',stage:'CLAIMED'},
-  receiverFileState:'ABSENT',lockOwnerFileState:'ABSENT',
-  recoveryMarkerFileState:'ABSENT'
- });
- assert.equal(result.status,'READ_ONLY_OBSERVED');
- assert.equal(result.installJournal.status,'RUNNING');
- assert.equal(result.installJournal.code,'INSTALL_JOURNAL_RUNNING');
- assert.equal(result.installJournal.stage,'CLAIMED');
- assert.equal(result.installJournal.identityVerified,true);
- assert.equal(result.installSuccessProven,false);
- assert.equal(result.automaticRetryAllowed,false);
-});
 test('market task readonly returns only exact legacy GMH fingerprint and task roster',async()=>{
  const fp={name:'ZGMINI-PC-GetMarketHistory-ETF',enabled:true,state:'Ready',xmlSha256:'a'.repeat(64),actionSha256:'b'.repeat(64),principalSha256:'c'.repeat(64),actionCount:1,triggerCount:3,runningInstances:0,sourceProcesses:0,lastRunTimeUtc:'2026-12-06T08:00:00Z',lastTaskResult:0};
  const result=await collectMarketTaskAndLegacyGmhReadonly({
@@ -5034,4 +5017,69 @@ test('market task readonly does not promote missing fingerprint or task inventor
  assert.equal(result.status,'PARTIAL');
  assert.equal(result.legacyGmhTask.status,'UNVERIFIED');
  assert.equal(result.legacyGmhTask.xmlSha256,null);
+});
+
+
+test("fixed #6199 readonly projection accepts the installer's exact initial RUNNING journal shape",()=>{
+ const requestId='61280000-0000-4000-8000-202612070001';
+ const base={ledgerFileState:'ABSENT',journalFileState:'READ',
+  receiverFileState:'ABSENT',lockOwnerFileState:'ABSENT',recoveryMarkerFileState:'ABSENT'};
+ const initial={requestId,status:'RUNNING',stage:'CLAIMED'};
+ const projected=projectWatchdog6199OutcomeReadonly({...base,journal:initial});
+ assert.equal(projected.status,'READ_ONLY_OBSERVED');
+ assert.equal(projected.installJournal.status,'RUNNING');
+ assert.equal(projected.installJournal.code,'INSTALLER_RUNNING');
+ assert.equal(projected.installJournal.stage,'CLAIMED');
+ assert.equal(projected.installJournal.at,null);
+ assert.equal(projected.installSuccessProven,false);
+ assert.equal(projected.automaticRetryAllowed,false);
+});
+
+test('fixed #6199 RUNNING journal validates identity, optional fields and actual installer phases',()=>{
+ const requestId='61280000-0000-4000-8000-202612070001';
+ const base={ledgerFileState:'ABSENT',journalFileState:'READ',
+  receiverFileState:'ABSENT',lockOwnerFileState:'ABSENT',recoveryMarkerFileState:'ABSENT'};
+ const laterRunning={requestId,status:'RUNNING',stage:'ROTATION_REQUESTED',
+  schema:'ZGMINI_INDEPENDENT_CAS_INSTALL_RESULT_V1',
+  sourceSha:'3fba859d360d46610337cd93a993d907a0e9d7ee',
+  code:'INSTALL_GUARDIAN_ROTATION_REQUESTED',at:'2026-12-06T15:12:00.000Z'};
+ const projected=projectWatchdog6199OutcomeReadonly({...base,journal:laterRunning});
+ assert.equal(projected.status,'READ_ONLY_OBSERVED');
+ assert.equal(projected.installJournal.status,'RUNNING');
+ assert.equal(projected.installJournal.code,'INSTALL_GUARDIAN_ROTATION_REQUESTED');
+ assert.equal(projected.installJournal.stage,'ROTATION_REQUESTED');
+ assert.equal(projected.installJournal.at,'2026-12-06T15:12:00.000Z');
+ for(const journal of [
+  {...laterRunning,stage:'EXECUTE_ARBITRARY_COMMAND'},
+  {...laterRunning,requestId:'61280000-0000-4000-8000-202612060001'},
+  {...laterRunning,sourceSha:'a'.repeat(40)},
+  {...laterRunning,schema:'UNEXPECTED_SCHEMA'},
+  {...laterRunning,at:'not-a-timestamp'}
+ ]){
+  const rejected=projectWatchdog6199OutcomeReadonly({...base,journal});
+  assert.equal(rejected.status,'STATE_UNKNOWN');
+  assert.equal(rejected.code,'WATCHDOG_6199_JOURNAL_IDENTITY_INVALID');
+ }
+});
+
+test('fixed #6199 terminal journal still requires exact source, code, schema and timestamp',()=>{
+ const base={ledgerFileState:'ABSENT',journalFileState:'READ',
+  receiverFileState:'ABSENT',lockOwnerFileState:'ABSENT',recoveryMarkerFileState:'ABSENT'};
+ const terminal={schema:'ZGMINI_INDEPENDENT_CAS_INSTALL_RESULT_V1',
+  requestId:'61280000-0000-4000-8000-202612070001',
+  sourceSha:'3fba859d360d46610337cd93a993d907a0e9d7ee',
+  status:'PASS',code:'INDEPENDENT_CAS_INSTALLED_AND_GUARDIAN_ATTESTED',
+  stage:'HEALTHY_AFTER_RELEASE',at:'2026-12-06T15:40:00.000Z'};
+ const proven=projectWatchdog6199OutcomeReadonly({...base,journal:terminal});
+ assert.equal(proven.installJournal.status,'SUCCEEDED');
+ assert.equal(proven.installSuccessProven,true);
+ for(const journal of [
+  {...terminal,sourceSha:'a'.repeat(40)},
+  {...terminal,code:'UNSAFE CODE'},
+  {...terminal,schema:'UNEXPECTED_SCHEMA'},
+  {...terminal,at:'invalid'}
+ ]){
+  const rejected=projectWatchdog6199OutcomeReadonly({...base,journal});
+  assert.equal(rejected.status,'STATE_UNKNOWN');
+ }
 });

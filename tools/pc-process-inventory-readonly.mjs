@@ -4546,20 +4546,32 @@ export function projectWatchdog6199OutcomeReadonly(raw){
  let installJournal={fileState:files.journal,status:'ABSENT',code:'INSTALL_JOURNAL_ABSENT',
   stage:null,at:null,identityVerified:false};
  if(files.journal==='READ'){
-  if(journal?.requestId!==WATCHDOG_6199_REQUEST)
+  const running=journal?.status==='RUNNING';
+  const runningStages=['CLAIMED','BACKUP_VERIFIED','STAGED','ROTATION_REQUESTED',
+   'NEW_ORIGIN_VERIFIED','READY2_AND_POSTCHECK_VERIFIED','HEALTHY_AFTER_RELEASE'];
+  if(journal?.requestId!==WATCHDOG_6199_REQUEST||
+    (running&&(
+     (journal.schema!==undefined&&journal.schema!=='ZGMINI_INDEPENDENT_CAS_INSTALL_RESULT_V1')||
+     (journal.sourceSha!==undefined&&journal.sourceSha!==WATCHDOG_6199_SOURCE_SHA)||
+     (journal.code!==undefined&&code(journal.code)==='UNVERIFIED')||
+     (journal.at!==undefined&&stamp(journal.at)===null)||
+     !runningStages.includes(journal.stage)
+    ))||
+    (!running&&(
+     journal.schema!=='ZGMINI_INDEPENDENT_CAS_INSTALL_RESULT_V1'||
+     journal.sourceSha!==WATCHDOG_6199_SOURCE_SHA||
+     code(journal.code)==='UNVERIFIED'
+    )))
    return unknown('WATCHDOG_6199_JOURNAL_IDENTITY_INVALID');
-  // The installer creates this exact pre-terminal journal before creating
-  // backup files; sourceSha/code/schema are only present in terminal records.
-  if(journal.status==='RUNNING'){
-   if(journal.stage!=='CLAIMED')
-    return unknown('WATCHDOG_6199_RUNNING_JOURNAL_SHAPE_INVALID');
-   installJournal={fileState:'READ',status:'RUNNING',code:'INSTALL_JOURNAL_RUNNING',
-    stage:'CLAIMED',at:null,identityVerified:true};
+  if(running){
+   installJournal={fileState:'READ',status:'RUNNING',
+    code:journal.code===undefined?'INSTALLER_RUNNING':code(journal.code),
+    stage:journal.stage,at:journal.at===undefined?null:stamp(journal.at),identityVerified:true};
   }else if(journal.schema==='ZGMINI_INDEPENDENT_CAS_INSTALL_RESULT_V1'&&
    journal.sourceSha===WATCHDOG_6199_SOURCE_SHA&&
    ['PASS','ROLLED_BACK','STATE_UNKNOWN'].includes(journal.status)&&
    stamp(journal.at)&&typeof journal.stage==='string'&&
-   /^[A-Z][A-Z0-9_]{0,79}$/.test(journal.stage)&&code(journal.code)!=='UNVERIFIED'){
+   /^[A-Z][A-Z0-9_]{0,79}$/.test(journal.stage)){
    const mapped=journal.status==='PASS'&&
     journal.code==='INDEPENDENT_CAS_INSTALLED_AND_GUARDIAN_ATTESTED'&&
     journal.stage==='HEALTHY_AFTER_RELEASE'?'SUCCEEDED':
