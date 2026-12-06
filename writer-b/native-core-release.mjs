@@ -165,6 +165,22 @@ export function authorizeIndependentNativeWriter({context,effectBytes,aRequest,a
  const effect=validateNativeCoreEffect(JSON.parse(effectBytes));validateWriterBPreimageReceiptIdentity({request:aRequest,ledger,effect:{preimageExecutionSha:effect.preimageExecutionSha}});
  need(effect.preimageIssueNumber===request.preimageIssueNumber&&effect.preimageRequestId===aRequest.requestId&&effect.preimageManifestPath===aRequest.preimageManifestPath&&effect.preimageManifestSha256===aRequest.preimageManifestSha256&&effect.candidateSourceSha===aRequest.sourceSha&&effect.files.every(f=>aScope.files.some(a=>a.path===f.path)),'WRITER_NATIVE_INDEPENDENT_SCOPE_STOP');
  if(effect.mode==='BOOTSTRAP')need(!hasNativeCoreRegistration(),'WRITER_NATIVE_ALREADY_REGISTERED');else if(effect.mode!=='RESTORE')need(hasNativeCoreRegistration(),'WRITER_NATIVE_REGISTRATION_REQUIRED');
- const prepared=prepareNativeCoreRelease({effect,ledger,candidateRoot});const auth=Object.freeze({request,effect,plan:prepared.plan,planBytes:prepared.bytes});return seal(auth);
+ const prepared=prepareNativeCoreRelease({effect,ledger,candidateRoot});
+ const preview=ledger?.report?.result?.scopedPreimage;
+ const previewStatus=preview?.nativeAfterStatus;
+ for(const f of effect.files.filter(x=>Object.hasOwn(x,'insertions'))){
+  const approved=aScope.files.find(x=>x.path===f.path);
+  const observed=preview?.files?.find(x=>x.path===f.path)?.nativeAfter;
+  need(approved?.change==='M'&&approved.nativeAfter&&
+   JSON.stringify(approved.nativeAfter.insertions)===JSON.stringify(f.insertions)&&
+   observed?.path===f.path&&observed.beforeSha256===f.beforeSha256&&
+   observed.candidateSha256===f.candidateSha256&&observed.afterSha256===f.afterSha256&&
+   previewStatus?.status==='PASS'&&previewStatus.nativeSourceSha===prepared.plan.source&&
+   previewStatus.nativeManifestSha256===prepared.plan.previousSelector?.manifestSha256&&
+   observed.nativeSourceSha===prepared.plan.source&&
+   observed.nativeManifestSha256===prepared.plan.previousSelector?.manifestSha256,
+   'WRITER_NATIVE_AFTER_PREVIEW_RECEIPT_STOP');
+ }
+ const auth=Object.freeze({request,effect,plan:prepared.plan,planBytes:prepared.bytes});return seal(auth);
 }
 
