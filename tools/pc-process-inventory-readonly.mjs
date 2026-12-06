@@ -3744,6 +3744,8 @@ export function inspect6128RefreshReadbackReadonly({watchdogRoot='E:/ZGmini/auto
   const finalMaintenanceManifest=stableRead(maintenanceManifestPath,maintenance,131072);
   const finalCasClaim=stableRead(casClaimPath,receiptRoot,16384);
   const finalCasResult=stableRead(casResultPath,receiptRoot,16384);
+  if([casClaimRead,casResultRead,ledgerRead,journalRead,receiverRead].some(x=>x.state==='UNVERIFIED'))
+   return unknown('FIXED_RECEIPT_FILE_UNVERIFIED');
   if(finalWatchInstall.state!=='READ'||!finalWatchInstall.bytes.equals(watchInstall.bytes)||
    finalMaintenanceManifest.state!=='READ'||!finalMaintenanceManifest.bytes.equals(maintenanceManifestRead.bytes)||
    finalCasClaim.state!==casClaimRead.state||(casClaimRead.state==='READ'&&!finalCasClaim.bytes.equals(casClaimRead.bytes))||
