@@ -32,6 +32,12 @@
 
 기존 `pc-independent-job` Issue를 `pc-independent` 라벨과 **동시에** 생성한다. 승인된 기존 `ZGMINI_PC_JOB_V1` 요청의 `operation:"core-status"`를 사용한다. Watchdog가 설치된 Controller Engine을 직접 실행하고 원본 요청 식별값에 연결된 결과를 반환한다. 별도 Actions 실행, 새 Runner, Core 시작·전환·복원은 필요하지 않다.
 
+실제 성공한 #6067의 본문은 다음과 같다. 새 업무에서는 requestId/chatId를 고유하게 만들며 아래 완료 요청을 재제출하지 않는다. sourceSha는 해당 업무의 유효한 승인 입력을 사용한다.
+
+```json
+{"schema":"ZGMINI_PC_JOB_V1","requestId":"pc-5900-native-source-remote-final-20261206-01","chatId":"chat-5900-native-source-final-20261206","operation":"core-status","sourceRepository":"ansqhd5774-Choi/zgmini","sourceBranch":"main","sourceSha":"5b63c7aea5f18bb7c972957356cf3161cda61901"}
+```
+
 영수증은 `executionRoute:INDEPENDENT_WATCHDOG`, 실제 Controller SHA, 원본 requestId와 Native source 역할을 대조한다. 결과의 JSON/TXT 두 링크는 원격 바이트 readback까지 확인한다. `run-90<issue>-1-seat-X`는 독립 결과의 논리 식별자이며 Actions Run으로 해석하지 않는다. 결과 전달 실패는 저장된 원본 결과의 전달만 재개하고 PC 효과를 재실행하지 않는다.
 
 ## 유지보수 장애와 API 낭비 방지
@@ -43,3 +49,11 @@ drain에서 정확한 UUID 형식의 `supervisor.dead-...` 보관 디렉터리�
 설치 전환 이전 `INTAKE_PAUSED/waitForDrain` 실패는 `tools/controller-preswitch-reconcile.mjs --prepare <requestId>`의 실제 결과로 정확한 CAS 명세를 만든 뒤 기존 인증 환경에서 `--execute <requestId>`를 한 번 실행한다. 현재 설치본·운영자 계보·원본 원장·죽은 소유자·미전환 stage·보호 상태와 정확한 승인 명세를 검증한다. 접수/대기 원장만 복원하고 원본 잠금은 바이트 보존 보관한다. 과거 실패 원장을 PASS로 바꾸거나 원본 설치를 재실행하지 않는다. 전환 후 장애나 임의 잠금 제거에는 적용하지 않는다.
 
 소스 병합, 설치, 실PC 검사, 일반챗 요청과 결과 회수는 각각 기록한다. 최신 설치 및 실제 회수 증거는 #5900 원장과 연결된 결과 파일을 따른다.
+
+## 2026-12-06 실제 적용 및 회수
+
+- Controller #6063: `801fdd5c223855b8866f18e113edb4c3d43c9b06`, `APPROVED_UPDATE_AND_DIAGNOSTIC_VERIFIED`. 자동 사후 검사 #6065 / Run 47604687796에서 Native 선택·실행·완료가 VERIFIED였다.
+- Receiver: `166b93e983d47fd8f3266b2a6bb4ea61ce43a7b3`, Windows origin 검증 PASS.
+- Watchdog: `8666635950d8df0c3b7a7e07527c38e18eeb5d05`, 19개 모듈 기존 CAS 갱신, `INDEPENDENT_CAS_INSTALLED_AND_GUARDIAN_ATTESTED/HEALTHY_AFTER_RELEASE` PASS.
+- 일반챗 동일 독립 요청 [#6067](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6067): `INDEPENDENT_WATCHDOG`, 실제 실행 Controller SHA 일치, Native 선택·실행·완료 VERIFIED. [JSON](../../results/906067-1-seat-1.json) / [TXT](../../results/906067-1-seat-1.txt) 두 파일의 원격 바이트와 요청 식별값을 대조했다.
+- [집계 증거](../../results/native-core-source-compatibility-5900-20261206.json)는 직접 관측 6개와 독립 원격 결과를 구분한다. 15개 기능을 각각 원격 재실행했다고 주장하지 않는다. 업무 데이터 PARTIAL과 프로세스 종료 시각 미수집은 별도 한계로 유지한다.
