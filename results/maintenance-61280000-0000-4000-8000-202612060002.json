@@ -1,0 +1,17 @@
+{
+  "schema": "ZGMINI_PC_MAINTENANCE_RESULT_V1",
+  "requestId": "61280000-0000-4000-8000-202612060002",
+  "targetControllerSha": null,
+  "targetWatchdogSourceSha": "3fba859d360d46610337cd93a993d907a0e9d7ee",
+  "watchdogManifestSha256": "9ae384934522753488a25e8adb2024d0dfc009ae1948b3847877b0db8046cb03",
+  "watchdogStage": null,
+  "automaticRetryAllowed": false,
+  "status": "BLOCKED",
+  "code": "WATCHDOG_REFRESH_ISOLATED_SOURCE_INVALID",
+  "lastPass": "NONE",
+  "firstFail": "WATCHDOG_REFRESH_ISOLATED_SOURCE_INVALID",
+  "actualControllerSha": null,
+  "recoverySha": null,
+  "protectedStateUnchanged": null,
+  "workflowEnabled": null
+}
