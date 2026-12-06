@@ -4589,15 +4589,18 @@ export function projectWatchdog6199OutcomeReadonly(raw){
   owner.nonce.length>=16&&owner.nonce.length<=128;
  const markerMatch=files.recoveryMarker==='READ'&&nonceValid&&
   marker?.requestOwnerPid===ownerPid&&marker?.nonce===owner.nonce;
+ const markerOwnerMatches=files.recoveryMarker==='ABSENT'?null:
+  files.recoveryMarker==='READ'&&files.lockOwner==='READ'?markerMatch:null;
+ const held=files.lockOwner==='READ'?true:
+  files.lockOwner==='ABSENT'&&files.recoveryMarker==='ABSENT'?false:null;
  const installLease={
-  held:files.lockOwner==='READ'||files.recoveryMarker==='READ',
-  ownerFileState:files.lockOwner,recoveryMarkerState:files.recoveryMarker,
+  held,ownerFileState:files.lockOwner,recoveryMarkerState:files.recoveryMarker,
   ownerPid,ownerAt:files.lockOwner==='READ'?stamp(owner?.at):null,
   ownerBootAt:files.lockOwner==='READ'&&Number.isFinite(owner?.bootAt)&&owner.bootAt>0?
    owner.bootAt:null,
   ownerPidAlive:ownerPid&&typeof raw.lockOwnerPidAlive==='boolean'?
    raw.lockOwnerPidAlive:null,
-  markerOwnerMatches:markerMatch,ownerBoundTo6199Request:false
+  markerOwnerMatches,ownerBoundTo6199Request:false
  };
  const allKnown=Object.values(files).every(x=>x==='READ'||x==='ABSENT');
  return {
@@ -4673,8 +4676,8 @@ export function inspectWatchdog6199OutcomeReadonly({
    maintenance,16384);
   const recoveryMarker=stableRead(path.join(maintenance,'leases','controller-install','RECOVERY_REQUIRED.json'),
    maintenance,16384);
-  const ownerPid=Number.isSafeInteger(lockOwner.value?.pid)&&lockOwner.value.pid>0?
-   lockOwner.value.pid:null;
+  const ownerPid=Number.isSafeInteger(lockOwner.value?.pid)&&lockOwner.value.pid>0&&
+   lockOwner.value.pid<=2147483647?lockOwner.value.pid:null;
   let lockOwnerPidAlive=null;
   if(lockOwner.state==='READ'&&ownerPid)try{lockOwnerPidAlive=pidProbe(ownerPid);}
    catch{lockOwnerPidAlive=null;}
