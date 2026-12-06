@@ -39,9 +39,9 @@ test('Native AFTER preview stops on stale inventory, candidate pin or ambiguous 
  let r=deriveNativeAfterPreview({dataRoot:f.data,candidateRoot:f.candidateRoot,candidateSourceSha:candidateSha,files:f.files,strictWindowsRoots:false,runGit:f.runGit});
  assert.notEqual(r.status,'PASS');
  fs.writeFileSync(f.nativeFile,f.original);
- r=deriveNativeAfterPreview({dataRoot:f.data,candidateRoot:f.candidateRoot,candidateSourceSha:'a'.repeat(40),files:f.files,strictWindowsRoots:false,runGit:f.runGit});
- assert.equal(r.code,'NATIVE_AFTER_CANDIDATE_HEAD_STOP');
- const duplicate={...f.files[0],nativeAfter:{insertions:[{anchor:'const anchor=1;',position:'after',text:'// 1\n'},{anchor:'const anchor=1;',position:'before',text:'// 2\n'}]}};
+ r=deriveNativeAfterPreview({dataRoot:f.data,candidateRoot:f.candidateRoot,candidateSourceSha:'not-a-sha',files:f.files,strictWindowsRoots:false,runGit:f.runGit});
+ assert.equal(r.code,'NATIVE_AFTER_ARGUMENTS_STOP');
+ const duplicate={...f.files[0],nativeAfter:{candidateSha256:hash(f.candidate),insertions:[{anchor:'const anchor=1;',position:'after',text:'// 1\n'},{anchor:'const anchor=1;',position:'before',text:'// 2\n'}]}};
  r=deriveNativeAfterPreview({dataRoot:f.data,candidateRoot:f.candidateRoot,candidateSourceSha:candidateSha,files:[duplicate],strictWindowsRoots:false,runGit:f.runGit});
  assert.equal(r.status,'STATE_UNKNOWN');
 });
