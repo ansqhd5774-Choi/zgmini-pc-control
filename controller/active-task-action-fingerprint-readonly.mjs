@@ -109,13 +109,17 @@ foreach($name in $names){
   }
   $info=Get-ScheduledTaskInfo -TaskName $name -ErrorAction Stop
   $intervals=@();$intervalStatus='NONE'
-  foreach($trigger in @($task.Triggers)){
-   if($trigger.Repetition -and $trigger.Repetition.Interval){
+  try {
+   [xml]$taskXml=$xml
+   $intervalNodes=$taskXml.SelectNodes("//*[local-name()='Repetition']/*[local-name()='Interval']")
+   if($intervalNodes.Count -gt 0){
     $intervalStatus='READ'
-    try {$intervals+=([int64]([TimeSpan]::Parse([string]$trigger.Repetition.Interval)).TotalSeconds)}
-    catch {$intervalStatus='UNVERIFIED'}
+    foreach($intervalNode in $intervalNodes){
+     try {$intervals+=([int64]([System.Xml.XmlConvert]::ToTimeSpan([string]$intervalNode.InnerText)).TotalSeconds)}
+     catch {$intervalStatus='UNVERIFIED'}
+    }
    }
-  }
+  } catch {$intervalStatus='UNVERIFIED'}
   $last=$null;$next=$null
   if($info.LastRunTime -and $info.LastRunTime -gt [datetime]::MinValue){$last=$info.LastRunTime.ToUniversalTime().ToString('o')}
   if($info.NextRunTime -and $info.NextRunTime -gt [datetime]::MinValue){$next=$info.NextRunTime.ToUniversalTime().ToString('o')}
