@@ -31,7 +31,7 @@ const sha=b=>createHash('sha256').update(b).digest('hex');
 const need=(x,c)=>{if(!x)throw Object.assign(Error(c),{code:c});};
 const exact=(x,k)=>x&&typeof x==='object'&&!Array.isArray(x)&&Object.keys(x).length===k.length&&k.every(y=>Object.hasOwn(x,y));
 const proofs=new WeakSet();
-const REVIEWED=['tools/gmh-task-retire-once.mjs','tools/gmh-task-retire-report.mjs','r17-writer-b/r17-b-claim.mjs'];
+const REVIEWED=['.github/workflows/pc-writer-b-source-once.yml','tools/gmh-task-retire-once.mjs','tools/gmh-task-retire-report.mjs','tools/marketparquet-task-source-readonly.mjs','r17-writer-b/r17-b-claim.mjs'];
 const REQUEST_KEYS=['schema','requestId','chatId','operation','controlRepository','approvalManifestPath','approvalManifestSha256'];
 const APPROVAL_KEYS=['schema','status','scope','requestId','controlSourceSha','taskName','taskXmlSha256','actionSha256','principalSha256','taskEnabled','taskState','actionCount','triggerCount','runningInstances','sourceProcesses','protectedTaskName','protectedTaskXmlSha256','protectedTaskEnabled','protectedEntrySha256','helperSha256','cycleSha256','maxDisables','allowProviderCalls','allowSourceWrites','allowDatabaseWrites','allowOtherTaskChanges','allowScheduleChanges'];
 function runGit(root,args){const r=spawnSync('C:/Program Files/Git/cmd/git.exe',['-C',root,...args],{encoding:null,windowsHide:true,shell:false,timeout:20000,maxBuffer:524288});need(!r.error&&r.status===0,'GMH_RETIRE_GIT_READ_STOP');return r.stdout;}
@@ -45,12 +45,12 @@ export function authorize({event,env,manifestBytes}){
  let req;try{req=JSON.parse(event.issue.body)}catch{need(false,'GMH_RETIRE_REQUEST_JSON_STOP')}
  need(exact(req,REQUEST_KEYS)&&req.schema===REQUEST_SCHEMA&&req.operation===OPERATION&&req.controlRepository===REPO&&UUID.test(req.requestId??'')&&UUID.test(req.chatId??'')&&MANIFEST.test(req.approvalManifestPath??'')&&SHA64.test(req.approvalManifestSha256??'')&&Buffer.isBuffer(manifestBytes)&&sha(manifestBytes)===req.approvalManifestSha256,'GMH_RETIRE_REQUEST_STOP');
  let m;try{m=JSON.parse(manifestBytes.toString('utf8'))}catch{need(false,'GMH_RETIRE_MANIFEST_JSON_STOP')}
- need(exact(m,APPROVAL_KEYS)&&m.schema==='ZGMINI_GMH_TASK_RETIRE_APPROVAL_V1'&&m.status==='APPROVED_B'&&m.scope==='W03_GMH_EXACT_TASK_REPLACED_RETIRE'&&m.requestId===req.requestId&&SHA40.test(m.controlSourceSha??'')&&m.taskName===TASK&&m.taskXmlSha256===PINS.xml&&m.actionSha256===PINS.action&&m.principalSha256===PINS.principal&&m.taskEnabled===true&&m.taskState==='Ready'&&m.actionCount===1&&m.triggerCount===1&&m.runningInstances===0&&m.sourceProcesses===0&&m.protectedTaskName===PROTECTED_TASK&&SHA64.test(m.protectedTaskXmlSha256??'')&&m.protectedTaskEnabled===false&&m.protectedEntrySha256===PINS.protectedEntry&&m.helperSha256===PINS.helper&&m.cycleSha256===PINS.cycle&&m.maxDisables===1&&['allowProviderCalls','allowSourceWrites','allowDatabaseWrites','allowOtherTaskChanges','allowScheduleChanges'].every(k=>m[k]===false),'GMH_RETIRE_APPROVAL_STOP');
+ need(exact(m,APPROVAL_KEYS)&&m.schema==='ZGMINI_GMH_TASK_RETIRE_APPROVAL_V1'&&m.status==='APPROVED_B'&&m.scope==='W03_GMH_EXACT_TASK_REPLACED_RETIRE'&&m.requestId===req.requestId&&SHA40.test(m.controlSourceSha??'')&&m.taskName===TASK&&m.taskXmlSha256===PINS.xml&&m.actionSha256===PINS.action&&m.principalSha256===PINS.principal&&m.taskEnabled===true&&m.taskState==='Ready'&&m.actionCount===1&&m.triggerCount===1&&m.runningInstances===0&&m.sourceProcesses===0&&m.protectedTaskName===PROTECTED_TASK&&m.protectedTaskXmlSha256===PINS.protectedSchtasksXml&&m.protectedTaskEnabled===false&&m.protectedEntrySha256===PINS.protectedEntry&&m.helperSha256===PINS.helper&&m.cycleSha256===PINS.cycle&&m.maxDisables===1&&['allowProviderCalls','allowSourceWrites','allowDatabaseWrites','allowOtherTaskChanges','allowScheduleChanges'].every(k=>m[k]===false),'GMH_RETIRE_APPROVAL_STOP');
  const proof=Object.freeze({request:Object.freeze(req),manifest:Object.freeze(m),controlSha:env.GITHUB_SHA});proofs.add(proof);return proof;
 }
-function equivalentDefinition(a,b){
- const norm=s=>s.replace(/<Enabled>\s*(?:true|false)\s*<\/Enabled>/i,'<Enabled>__</Enabled>').replace(/>\s+</g,'><').replace(/^\uFEFF/,'').trim();
- return typeof a==='string'&&typeof b==='string'&&/<Settings(?:\s|>)/i.test(a)&&/<Settings(?:\s|>)/i.test(b)&&norm(a)===norm(b);
+export function equivalentDefinition(a,b){
+ const normalize=s=>s.replace(/<Settings(?:\s[^>]*)?>[\s\S]*?<\/Settings>/i,t=>t.replace(/<Enabled>\s*(?:true|false)\s*<\/Enabled>/gi,'' )).replace(/>\s+</g,'><').replace(/^\uFEFF/,'').trim();
+ return typeof a==='string'&&typeof b==='string'&&/<Settings(?:\s|>)/i.test(a)&&/<Settings(?:\s|>)/i.test(b)&&normalize(a)===normalize(b);
 }
 function powershell(script){
  need(process.platform==='win32','GMH_RETIRE_WINDOWS_REQUIRED_STOP');
@@ -97,7 +97,7 @@ export async function retire(proof,io,{digest=sha,marketTask=inspectMarketParque
   const before=await io.read(),mp=marketTask();
   need(mp.status==='PASS'&&mp.taskEnabled===false&&mp.entryFileSha256===PINS.protectedEntry&&
    before.target.enabled===true&&before.target.state==='Ready'&&before.target.xmlSha256===PINS.xml&&before.target.actionSha256===PINS.action&&before.target.principalSha256===PINS.principal&&before.target.actionCount===1&&before.target.triggerCount===1&&before.target.runningInstances===0&&before.target.sourceProcesses===0&&
-   before.protected.enabled===false&&before.protected.xmlSha256===mp.taskXmlSha256&&before.otherTaskDefinitionsSha256&&
+   before.protected.enabled===false&&SHA64.test(before.protected.xmlSha256??'')&&mp.taskXmlSha256===PINS.protectedSchtasksXml&&before.otherTaskDefinitionsSha256&&
    fileSha(HELPER,PINS.helper)===PINS.helper&&fileSha(CYCLE,PINS.cycle)===PINS.cycle,'GMH_RETIRE_PREIMAGE_STOP');
   need(digest(Buffer.from(before.target.xml,'utf8'))===PINS.xml,'GMH_RETIRE_PREIMAGE_XML_STOP');
   await io.claim(lock,id);claimed=true;
@@ -105,21 +105,21 @@ export async function retire(proof,io,{digest=sha,marketTask=inspectMarketParque
   const again=await io.read(),mpAgain=marketTask();
   need(mpAgain.status==='PASS'&&mpAgain.taskEnabled===false&&mpAgain.taskXmlSha256===mp.taskXmlSha256&&
    again.target.enabled===true&&again.target.state==='Ready'&&again.target.xmlSha256===PINS.xml&&again.target.actionSha256===PINS.action&&again.target.principalSha256===PINS.principal&&again.target.runningInstances===0&&again.target.sourceProcesses===0&&
-   again.protected.enabled===false&&again.protected.xmlSha256===before.protected.xmlSha256&&again.otherTaskDefinitionsSha256===before.otherTaskDefinitionsSha256,'GMH_RETIRE_PRE_DISABLE_DRIFT_STOP');
+   again.protected.enabled===false&&again.protected.xmlSha256===before.protected.xmlSha256&&mpAgain.taskXmlSha256===PINS.protectedSchtasksXml&&again.otherTaskDefinitionsSha256===before.otherTaskDefinitionsSha256,'GMH_RETIRE_PRE_DISABLE_DRIFT_STOP');
   attempted=true;await io.disable();
   const after=await io.read(),mpAfter=marketTask();
   need(after.target.enabled===false&&after.target.state==='Disabled'&&after.target.runningInstances===0&&after.target.sourceProcesses===0&&
    after.target.actionSha256===before.target.actionSha256&&after.target.principalSha256===before.target.principalSha256&&after.target.actionCount===before.target.actionCount&&after.target.triggerCount===before.target.triggerCount&&
-   equivalentDefinition(before.target.xml,after.target.xml)&&after.protected.enabled===false&&after.protected.xmlSha256===before.protected.xmlSha256&&after.otherTaskDefinitionsSha256===before.otherTaskDefinitionsSha256&&
+   equivalentDefinition(before.target.xml,after.target.xml)&&after.protected.enabled===false&&after.protected.xmlSha256===before.protected.xmlSha256&&mpAfter.taskXmlSha256===PINS.protectedSchtasksXml&&after.otherTaskDefinitionsSha256===before.otherTaskDefinitionsSha256&&
    mpAfter.status==='PASS'&&mpAfter.taskEnabled===false&&mpAfter.taskXmlSha256===mp.taskXmlSha256&&
    fileSha(HELPER,PINS.helper)===PINS.helper&&fileSha(CYCLE,PINS.cycle)===PINS.cycle,'GMH_RETIRE_POSTCHECK_STOP');
-  return {...base,status:'PASS',code:'GMH_EXACT_TASK_DISABLED_READBACK_VERIFIED',taskDisabled:true,protectedTaskUnchanged:true,
+  return {...base,status:'PASS',code:'GMH_EXACT_TASK_DISABLED_READBACK_VERIFIED',taskDisabled:true,taskChanges:1,protectedTaskUnchanged:true,
    beforeXmlSha256:before.target.xmlSha256,afterXmlSha256:after.target.xmlSha256,actionSha256:after.target.actionSha256,
    protectedTaskXmlSha256:after.protected.xmlSha256,otherTaskDefinitionsSha256:after.otherTaskDefinitionsSha256};
- }catch(e){retain=attempted||claimed;return {...base,status:attempted?'STATE_UNKNOWN':'PREFLIGHT_STOP',
+ }catch(e){retain=attempted;return {...base,status:attempted?'STATE_UNKNOWN':'PREFLIGHT_STOP',
   code:/^GMH_RETIRE_[A-Z0-9_]{3,100}$/.test(e?.code??'')?e.code:'GMH_RETIRE_UNCLASSIFIED_STOP',
   disableAttempted:attempted};}
- finally{if(lock)try{await io.release(lock,id,retain)}catch{}}
+ finally{if(lock)try{await io.release(lock,id,retain)}catch{retain=true;}}
 }
 function readManifest(root,relative){
  need(MANIFEST.test(relative??''),'GMH_RETIRE_MANIFEST_PATH_STOP');
