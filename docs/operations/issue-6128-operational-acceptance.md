@@ -20,7 +20,7 @@
 4. [#6159](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6159) 실제 운영 Runner `zgmini-pc-04`에서 `REFRESH_19_TO_19_CAS` 읽기 전용 사전관측 PASS:
    - 설치 모듈 19개, Main 대상 파일 인벤토리 32개.
    - #6159 source `c50d635173ea29b0f1a79a05851edd4bbb65513d`에서 target `3fba859d360d46610337cd93a993d907a0e9d7ee`까지 8커밋 전진. 32개 source 중 2개가 갱신됐고, 19개 설치 모듈의 목표 차이는 3개 변경·16개 동일.
-   - 해당 파일 설치 preimage SHA-256 `deee16073efc253a301fd46f1eb0351a803b21acd407dea1a5f13a1c8eb8c7ea`, 대상 SHA-256 `ac22ee268dc6173e7800beb556400431a49a8388034e385d317762228c9121c1`.
+   - 실제 차이 3개: `tools/independent-cas-operation-handlers.mjs` (`deee16073efc253a301fd46f1eb0351a803b21acd407dea1a5f13a1c8eb8c7ea` → `ac22ee268dc6173e7800beb556400431a49a8388034e385d317762228c9121c1`), `tools/independent-writer/preimage-manifest-contract.mjs` (`c59d5d36f0024b7a4b1781ea6eef9351f6275db33c8799bec05bf99abebbfcc1` → `f888b1c24e8ccaf7df36ba6bbefe8d55f56ba6a9580cbdd4cae81b8bf843abff`), `tools/independent-writer/writer-install-preimage-readonly.mjs` (`c6c2cd434c58713813e0dd6ba1468fd0e120d91bdfb9351d7b3814670cbd2026` → `6f5a9c0d3cc35f0b862f53fdac879d9b28fd35e164d4f012a784490764953b3d`).
    - Maintenance preimage VERIFIED, 활성 전환 마커 없음, 신규 모듈 없음, ACL 변경 0.
    - `executionAuthorized=false`, `installationAuthorized=false`: 관측만 성공했고 설치 권한은 발급되지 않았다.
 5. [#6147](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6147)의 두 `writer-install-preimage-readonly` 결과는 SUMMARY_ONLY다. 번들별 상세 증거가 아니므로 19→19 비교에는 사용하지 않는다.
