@@ -183,17 +183,35 @@ function readManifest(root,relative){
  return fs.readFileSync(f);
 }
 export async function entry({event,env,root,io=nativeIO()}={}){
- need(process.platform==='win32','GMH_RETIRE_WINDOWS_REQUIRED_STOP');
- const checkoutSha=env.ZGMINI_CONTROL_SHA??env.GITHUB_SHA;
- need(SHA40.test(checkoutSha),'GMH_RETIRE_CONTROL_SHA_STOP');
- need(runGit(root,['rev-parse','HEAD']).toString().trim()===checkoutSha,'GMH_RETIRE_HEAD_STOP');
- const req=JSON.parse(event?.issue?.body??'{}');const bytes=readManifest(root,req.approvalManifestPath);
- const proof=authorize({event,env,manifestBytes:bytes});
- need(sha(bytes)===req.approvalManifestSha256,'GMH_RETIRE_MANIFEST_HASH_STOP');
- runGit(root,['merge-base','--is-ancestor',proof.manifest.controlSourceSha,'HEAD']);
- runGit(root,['diff','--quiet',proof.manifest.controlSourceSha,'HEAD','--',...REVIEWED]);
- runGit(root,['diff','--quiet','HEAD','--',...REVIEWED]);
- return retire(proof,io);
+ let stage='PLATFORM';
+ try{
+  need(process.platform==='win32','GMH_RETIRE_WINDOWS_REQUIRED_STOP');
+  stage='CONTROL_SHA';
+  const checkoutSha=env.ZGMINI_CONTROL_SHA??env.GITHUB_SHA;
+  need(SHA40.test(checkoutSha),'GMH_RETIRE_CONTROL_SHA_STOP');
+  stage='CHECKOUT_HEAD';
+  need(runGit(root,['rev-parse','HEAD']).toString().trim()===checkoutSha,'GMH_RETIRE_HEAD_STOP');
+  stage='REQUEST_PARSE';
+  const req=JSON.parse(event?.issue?.body??'{}');
+  stage='MANIFEST_PATH_READ';
+  const bytes=readManifest(root,req.approvalManifestPath);
+  stage='REQUEST_AND_OWNER_AUTHORIZATION';
+  const proof=authorize({event,env,manifestBytes:bytes});
+  stage='MANIFEST_RAW_HASH';
+  need(sha(bytes)===req.approvalManifestSha256,'GMH_RETIRE_MANIFEST_HASH_STOP');
+  stage='APPROVAL_ANCESTRY';
+  runGit(root,['merge-base','--is-ancestor',proof.manifest.controlSourceSha,'HEAD']);
+  stage='APPROVED_BASE_REVIEWED_FILES';
+  runGit(root,['diff','--quiet',proof.manifest.controlSourceSha,'HEAD','--',...REVIEWED]);
+  stage='CHECKOUT_REVIEWED_FILES';
+  runGit(root,['diff','--quiet','HEAD','--',...REVIEWED]);
+  stage='EXACT_TASK_PREFLIGHT_AND_RETIRE';
+  return retire(proof,io);
+ }catch(e){
+  if(/^GMH_RETIRE_[A-Z0-9_]{3,100}$/.test(e?.code??''))throw e;
+  const code='GMH_RETIRE_ENTRY_'+stage+'_STOP';
+  throw Object.assign(new Error(code),{code});
+ }
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
  let result;try{result=await entry({event:JSON.parse(fs.readFileSync(process.env.GITHUB_EVENT_PATH,'utf8')),env:process.env,root:path.join(process.env.GITHUB_WORKSPACE,'writer-b-control')});}

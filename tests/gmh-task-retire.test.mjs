@@ -174,6 +174,29 @@ test('PowerShell read-only preflight exposes only fixed stage codes and exact ro
  assert.doesNotMatch(source,/process\.stderr\.write\([^\n]*(?:stdout|stderr|CommandLine|Exception)/);
 });
 
+test('manifest raw-byte mismatch is a fixed request rejection, not an unclassified setup failure',()=>{
+ const f=fixture();
+ f.request.approvalManifestSha256='a'.repeat(64);
+ f.event.issue.body=JSON.stringify(f.request);
+ assert.throws(()=>f.proof(),e=>e?.code==='GMH_RETIRE_REQUEST_STOP');
+ assert.deepEqual(f.seen,[]);
+});
+test('entry preflight maps non-domain exceptions to fixed stage codes only',()=>{
+ const source=readFileSync(new URL('../tools/gmh-task-retire-once.mjs',import.meta.url),'utf8');
+ const start=source.indexOf('export async function entry(');
+ const end=source.indexOf('\nif(process.argv[1]',start);
+ assert.ok(start>=0&&end>start);
+ const body=source.slice(start,end);
+ for(const stage of [
+  'PLATFORM','CONTROL_SHA','CHECKOUT_HEAD','REQUEST_PARSE','MANIFEST_PATH_READ',
+  'REQUEST_AND_OWNER_AUTHORIZATION','MANIFEST_RAW_HASH','APPROVAL_ANCESTRY',
+  'APPROVED_BASE_REVIEWED_FILES','CHECKOUT_REVIEWED_FILES','EXACT_TASK_PREFLIGHT_AND_RETIRE'
+ ])assert.ok(body.includes("stage='"+stage+"'"),stage);
+ assert.ok(body.includes("const code='GMH_RETIRE_ENTRY_'+stage+'_STOP';"));
+ assert.ok(body.includes("if(/^GMH_RETIRE_[A-Z0-9_]{3,100}$/.test(e?.code??''))throw e;"));
+ assert.doesNotMatch(body,/console\.(?:log|error)\(e\.(?:message|stack)|JSON\.stringify\(e\)/);
+});
+
 test('reporter rejects fabricated success',()=>{
  const f=fixture();
  assert.equal(sanitizeGmhRetireResult({status:'PASS',code:'GMH_EXACT_TASK_DISABLED_READBACK_VERIFIED',taskDisabled:true},f.request,f.env).status,'STATE_UNKNOWN');
