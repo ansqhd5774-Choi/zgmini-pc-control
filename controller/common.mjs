@@ -1,3 +1,4 @@
+import {projectCoreSourcePublicSummary} from './core-source-context.mjs';
 import fs from 'node:fs';import path from 'node:path';import os from 'node:os';import {createHash} from 'node:crypto';
 import {createRequire} from 'node:module';
 // Logical read-only access: SQLite owns its read locks/WAL coordination.
@@ -147,6 +148,7 @@ export function publicPcReportProjection(report){
    report.seat:null,
   status,code,
   actualExecutionSha:safe(report.actualExecutionSha,/^[a-f0-9]{40}$/),
+  ...(report.operation==='core-status'&&projectCoreSourcePublicSummary(report.result?.core?.nativeCore)?{nativeCore:projectCoreSourcePublicSummary(report.result.core.nativeCore)}:{}),
   reportTransfer:{status:'SUMMARY_ONLY',code:'PUBLIC_REPOSITORY_REDACTED'}
  });
 }

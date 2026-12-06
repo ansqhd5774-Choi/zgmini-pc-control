@@ -6,6 +6,7 @@ import {createHash} from 'node:crypto';
 import {spawnSync} from 'node:child_process';
 import {TextDecoder} from 'node:util';
 import {fileURLToPath} from 'node:url';
+import {coreSourceContextForDataRoot,nativeOwnerObservation} from './core-source-context.mjs';
 import {verifyCoreTaskEvent129} from './inflation-event129-b-proof.mjs';
 import {coreVbsTaskEventCandidates,verifyCoreVbsTaskWitness,
  assertPinnedVbsLaunchers,APPROVED_VBS_CHAIN_FILES} from './inflation-vbs-b-proof.mjs';
@@ -206,8 +207,13 @@ function safeProbe(raw){
 }
 export async function inspectInflationEvent129Once({
  platform=process.platform,clock=Date.now,readLock=lockReader,
- execute=command,hashFile=pinHash,probePath=PROBE
+ execute=command,hashFile=pinHash,probePath=PROBE,sourceContext=null
 }={}){
+ const context=sourceContext?sourceContext():readLock===lockReader&&execute===command?coreSourceContextForDataRoot('E:/ZGmini/data'):null;
+ const native=nativeOwnerObservation(context);
+ if(native)return {...basic(),...native,scope:'CORE_OWNER_NATIVE_READONLY_ONLY',
+  proofKind:'NATIVE_MANIFEST_TASK_PROCESS_PIN',event129Verified:false,
+  nativeSourceSha:context.active?.sourceSha??null};
  const out=basic(),finish=()=>{
   if(JSON.stringify(out).length>MAX_RESULT)return {status:'STATE_UNKNOWN',
    code:'INFL_E129_RESULT_LIMIT_STOP',authorizesB:false,

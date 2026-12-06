@@ -6,6 +6,7 @@ import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {spawnSync,execFileSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
+import {readNativeSourceIdentitySync} from './core-native-readonly.mjs';
 
 const nodePath=String.raw`E:\ZGmini\runtime\node.exe`;
 const projectsRoot=String.raw`E:\ZGmini\projects`;
@@ -117,7 +118,7 @@ export function readCoreLockSnapshot({
 }={}){
  try{
   const stat=lstat(file);
-  if(!stat.isFile()||stat.isSymbolicLink()||stat.size<2||stat.size>512)
+  if(!stat.isFile()||stat.isSymbolicLink()||stat.size<2||stat.size>8192)
    return {state:'UNKNOWN'};
   const bytes=read(file);
   if(!Buffer.isBuffer(bytes)||bytes.length!==stat.size)
@@ -127,7 +128,9 @@ export function readCoreLockSnapshot({
   if(!validPid(value?.pid)||!Number.isSafeInteger(value?.at)||
      value.at<946684800000||value.at>clock()+60000)
    return {state:'UNKNOWN'};
-  return {state:'PRESENT',pid:value.pid,at:value.at,
+  if(!value.coreRelease&&stat.size>512)return {state:'UNKNOWN'};
+  const native=value.coreRelease&&/^[a-f0-9]{40}$/.test(value.coreRelease.source??'')&&/^[a-f0-9]{64}$/.test(value.coreRelease.manifestSha256??'')&&Number.isSafeInteger(value.createdAtMs)&&Number.isSafeInteger(value.launcherPid)&&Number.isSafeInteger(value.launcherCreatedAtMs)?{coreRelease:value.coreRelease,createdAtMs:value.createdAtMs,launcherPid:value.launcherPid,launcherCreatedAtMs:value.launcherCreatedAtMs}:{};
+  return {state:'PRESENT',pid:value.pid,at:value.at,...native,
    fingerprint:createHash('sha256').update(bytes).digest('hex')};
  }catch(error){
   return error?.code==='ENOENT'?{state:'ABSENT'}:{state:'UNKNOWN'};
@@ -157,6 +160,7 @@ export function classifyCoreLockOwner(snapshot,before,after,
   return unverified('CORE_LOCK_PROCESS_START_UNVERIFIED');
  if(match.createdAtMs>before.at+5000)
   return unverified('CORE_LOCK_PID_REUSE_POSSIBLE');
+ if(before.coreRelease){if(Math.abs(match.createdAtMs-before.createdAtMs)>1||match.parentPid!==before.launcherPid)return unverified('CORE_LOCK_NATIVE_PROCESS_IDENTITY_MISMATCH');const parent=snapshot.processes.find(p=>p.pid===before.launcherPid);if(!parent||Math.abs(parent.createdAtMs-before.launcherCreatedAtMs)>1)return unverified('CORE_LOCK_NATIVE_LAUNCHER_IDENTITY_MISMATCH');}
  const core=classifyCoreSnapshot(snapshot,{realpath,includeOwnerPid:true});
  if(core.status!=='PASS')return unverified('CORE_LOCK_TASK_LINEAGE_UNVERIFIED');
  if(core.ownerPid!==before.pid)return unverified('CORE_LOCK_PID_NOT_LINKED_CORE');
@@ -190,13 +194,14 @@ export function hashActiveCoreFiles(sourceRoot,{realpath=fs.realpathSync.native,
 export function readActiveCoreSourceIdentity(sourceRoot,{
  realpath=fs.realpathSync.native,lstat=fs.lstatSync,read=fs.readFileSync,
  run=execFileSync,gitBinary=selectCoreGitBinary(),
- configFile=String.raw`E:\ZGmini\data\pc-writer\config.json`,
+ configFile=String.raw`E:\ZGmini\data\pc-writer\config.json`,nativeIdentity=readNativeSourceIdentitySync,
 }={}){
  const fail=code=>({status:'UNVERIFIED',code});
  const digest=b=>createHash('sha256').update(b).digest('hex');
  try{
   const root=norm(realpath(sourceRoot)),base=norm(realpath(projectsRoot));
   if(!root.startsWith(base+'\\'))return fail('CORE_SOURCE_IDENTITY_PATH_INVALID');
+  if(root.startsWith(norm(String.raw`E:\ZGmini\projects\core-releases`)+'\\'))return nativeIdentity(root);
   if(!gitBinary)return fail('CORE_SOURCE_GIT_NOT_INSTALLED');
   const git=args=>run(gitBinary,
    ['--no-optional-locks','-c','core.fsmonitor=false',

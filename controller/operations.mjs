@@ -1,3 +1,5 @@
+import {coreSourceContextForDataRoot,coreRecordSourceBinding} from './core-source-context.mjs';
+import {nativeCoreForDataRoot} from './core-native-readonly.mjs';
 import {inspectProcessInventoryReadonly,inspectServiceTaskInventoryReadonly} from './process-inventory-readonly.mjs';
 import {inspectS64069ReconciliationReadonly} from './s6-journal-readonly.mjs';
 import fs from 'node:fs';import path from 'node:path';import os from 'node:os';import {execFileSync,spawn,spawnSync} from 'node:child_process';import {TextDecoder} from 'node:util';import {need,digest,writeJson} from './common.mjs';
@@ -301,7 +303,7 @@ export function readCore(dataRoot,{queryTask,retiredTaskEvidence=nativeRetiredIr
 export function nativeTaskXml(task){return execFileSync(path.join(process.env.SystemRoot||'C:/Windows','System32','schtasks.exe'),['/Query','/TN',task,'/XML'],{windowsHide:true,timeout:12000,maxBuffer:262144});}
 export async function runOperation(request,context){
  const {workspace,dataRoot,policy,host,queryTask=nativeTaskXml,retiredTaskEvidence=nativeRetiredIranEvidence}=context;
- if(request.operation==='process-inventory-readonly')return inspectProcessInventoryReadonly(context.processInventoryOptions??{});
+ if(request.operation==='process-inventory-readonly'){const result=await inspectProcessInventoryReadonly(context.processInventoryOptions??{}),native=nativeCoreForDataRoot(dataRoot);return native&&native.mode!=='LEGACY'?{...result,nativeCore:native}:result;}
  if(request.operation==='process-service-task-inventory-readonly')return inspectServiceTaskInventoryReadonly(context.processInventoryOptions??{});
  if(request.operation==='controller-operating-audit-readonly')return inspectControllerOperatingAuditReadonly();
  if(request.operation==='controller-s6-4069-journal-readonly')return inspectS64069ReconciliationReadonly();
@@ -323,7 +325,9 @@ export async function runOperation(request,context){
    {taskXmlHashes:context.protectedTaskHashes,retiredTaskEvidence:retiredProbe,onStage}:
    {queryTask,retiredTaskEvidence:retiredProbe,onStage};
   const core=readCore(dataRoot,options);
-   core.usBreadthR2=inspectUsBreadthR2PrivateReadonly(dataRoot);
+   const sourceContext=coreSourceContextForDataRoot(dataRoot),native=sourceContext?.nativeCore;if(native&&native.mode!=='LEGACY'){core.nativeCore=native;core.legacyApprovedSourceSha=core.approvedSourceSha;core.selectedSourceSha=native.selected?.sourceSha??null;core.approvedSourceSha=native.active?.verified?native.active.sourceSha:native.selected?.sourceSha??core.approvedSourceSha;core.approvalScope=native.active?.verified?'EXECUTING_NATIVE_RELEASE':'SELECTED_RELEASE';}
+   const breadthSource=coreRecordSourceBinding(sourceContext,core.approvedSourceSha);
+   core.usBreadthR2={...inspectUsBreadthR2PrivateReadonly(dataRoot,{approvedSourceSha:breadthSource.sourceSha}),sourceScope:breadthSource.scope};
    const taskObservationUnverified=partial||core.retiredTaskObservation==='UNVERIFIED';
    return {status:taskObservationUnverified?'STATE_UNKNOWN':'PASS',
    code:taskObservationUnverified?'CORE_READONLY_TASK_OBSERVATION_UNVERIFIED':'CORE_READONLY_DIAGNOSIS',core,
@@ -331,8 +335,12 @@ export async function runOperation(request,context){
    providerCalls:0,d1Writes:0,sqliteOpened:false};
 
  }
- if(request.operation==='d05-lineage-readonly')return summarizeD05LineageOperation(
-  inspectD05LineageReadonly(dataRoot,{approvedSourceSha:Object.hasOwn(context,'d05ApprovedSourceSha')?context.d05ApprovedSourceSha:readCore(dataRoot).approvedSourceSha}));
+ if(request.operation==='d05-lineage-readonly'){
+  const source=coreSourceContextForDataRoot(dataRoot),native=source&&source.mode!=='LEGACY';
+  const sha=Object.hasOwn(context,'d05ApprovedSourceSha')?context.d05ApprovedSourceSha:native?source.recordSource?.sourceSha??null:readCore(dataRoot).approvedSourceSha;
+  const lineage=inspectD05LineageReadonly(dataRoot,{approvedSourceSha:sha});
+  return summarizeD05LineageOperation({...lineage,approvedSourceScope:native?source.recordSource?.scope??'NATIVE_UNVERIFIED':'LEGACY_CONFIG',sourceIdentityVerified:native?!!source.recordSource:null});
+ }
  if(request.operation==='sector-r3-dated-ledger-readonly')return inspectSectorR3DatedLedger(dataRoot);
  if(request.operation==='sector-r3-d1-api-readback-readonly')return inspectSectorR3D1ApiReadback(dataRoot);
  if(request.operation==='core-runtime-source-readonly')return inspectCoreRuntimeSource();
@@ -345,7 +353,7 @@ export async function runOperation(request,context){
  if(request.operation==='fear-greed-archive-status')return inspectFearGreedArchive(dataRoot,{queryTask});
  if(request.operation==='cnn-public-d1-api-readback-readonly')return await inspectCnnPublicReadback(dataRoot);
  if(request.operation==='alpaca-quota-readonly')return inspectAlpacaQuotaReadonly(dataRoot);
- if(request.operation==='pc-source-preflight')return inspectPcSource({dataRoot,coreTaskXml:queryTask('ZGMINI-PC-Local-Core')});
+ if(request.operation==='pc-source-preflight'){const native=nativeCoreForDataRoot(dataRoot);if(native?.selected?.status==='VERIFIED')return {status:native.status,code:native.status==='PASS'?'PC_NATIVE_SOURCE_PREFLIGHT_VERIFIED':'PC_NATIVE_SOURCE_OBSERVATION_PARTIAL',evidenceLevel:'NATIVE_MANIFEST_TASK_AND_PROCESS',runtimeSourceVerified:native.active?.verified===true,sourceResolved:true,sourceHead:native.active?.sourceSha??native.selected.sourceSha,configApprovedSha:native.active?.sourceSha??native.selected.sourceSha,legacyConfigApprovedSha:native.legacySourceSha,nativeCore:native,operationalWrites:0,providerCalls:0,d1Writes:0,sqliteOpened:false};return inspectPcSource({dataRoot,coreTaskXml:queryTask('ZGMINI-PC-Local-Core')});}
  if(request.operation==='writer-install-preimage-readonly')return inspectWriterInstallPreimage(dataRoot,{coreTaskXml:queryTask('ZGMINI-PC-Local-Core'),approvedPreimageScope:context.approvedPreimageScope});
  if(request.operation==='writer-publication-evidence-readonly')return inspectWriterPublicationEvidence(dataRoot);
  if(request.operation==='employment-r6-d1-readback-readonly')return inspectEmploymentR6D1Readback(dataRoot);
