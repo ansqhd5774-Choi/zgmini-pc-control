@@ -13,6 +13,7 @@ import {commitApprovedWriterBOverlay} from './git-stage.mjs';
 import {isolatedGitEnvironment} from './git-environment.mjs';
 import {atomicBytes} from './config-source-cas.mjs';
 import {materializeApprovedWriterFile,validateInsertions} from './insert-only-patch.mjs';
+import {assertNativeAfterPreviewEvidence} from './native-after-preview-contract.mjs';
 import {verifyWriterBImportAvailability} from './import-availability.mjs';
 import {nativeCoreDependencyFiles} from './native-core-dependencies.mjs';
 import {readWindowsCoreLauncherHandoff,readNativeCoreTaskBytes} from './windows-adapter.mjs';
@@ -166,21 +167,7 @@ export function authorizeIndependentNativeWriter({context,effectBytes,aRequest,a
  need(effect.preimageIssueNumber===request.preimageIssueNumber&&effect.preimageRequestId===aRequest.requestId&&effect.preimageManifestPath===aRequest.preimageManifestPath&&effect.preimageManifestSha256===aRequest.preimageManifestSha256&&effect.candidateSourceSha===aRequest.sourceSha&&effect.files.every(f=>aScope.files.some(a=>a.path===f.path)),'WRITER_NATIVE_INDEPENDENT_SCOPE_STOP');
  if(effect.mode==='BOOTSTRAP')need(!hasNativeCoreRegistration(),'WRITER_NATIVE_ALREADY_REGISTERED');else if(effect.mode!=='RESTORE')need(hasNativeCoreRegistration(),'WRITER_NATIVE_REGISTRATION_REQUIRED');
  const prepared=prepareNativeCoreRelease({effect,ledger,candidateRoot});
- const preview=ledger?.report?.result?.scopedPreimage;
- const previewStatus=preview?.nativeAfterStatus;
- for(const f of effect.files.filter(x=>Object.hasOwn(x,'insertions'))){
-  const approved=aScope.files.find(x=>x.path===f.path);
-  const observed=preview?.files?.find(x=>x.path===f.path)?.nativeAfter;
-  need(approved?.change==='M'&&approved.nativeAfter&&
-   JSON.stringify(approved.nativeAfter.insertions)===JSON.stringify(f.insertions)&&
-   observed?.path===f.path&&observed.beforeSha256===f.beforeSha256&&
-   observed.candidateSha256===f.candidateSha256&&observed.afterSha256===f.afterSha256&&
-   previewStatus?.status==='PASS'&&previewStatus.nativeSourceSha===prepared.plan.source&&
-   previewStatus.nativeManifestSha256===prepared.plan.previousSelector?.manifestSha256&&
-   observed.nativeSourceSha===prepared.plan.source&&
-   observed.nativeManifestSha256===prepared.plan.previousSelector?.manifestSha256,
-   'WRITER_NATIVE_AFTER_PREVIEW_RECEIPT_STOP');
- }
+ if(effect.files.some(f=>Object.hasOwn(f,'insertions')))assertNativeAfterPreviewEvidence({effect,aScope,ledger,plan:prepared.plan});
  const auth=Object.freeze({request,effect,plan:prepared.plan,planBytes:prepared.bytes});return seal(auth);
 }
 
