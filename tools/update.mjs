@@ -48,6 +48,13 @@ const checkout='E:/ZGmini/projects/zgmini-pc-control';
 const controlRepository='ansqhd5774-Choi/zgmini-pc-control';
 const gh='C:/Program Files/GitHub CLI/gh.exe';
 const node='E:/ZGmini/runtime/node.exe';
+// Supervisor archives are evidence, not live job leases. Unknown entries and
+// aliases still block drain. Keep archives in place; never delete to pass a gate.
+export function blockingControllerLeaseEntries(entries){
+ if(!Array.isArray(entries))throw Object.assign(Error('CONTROLLER_LEASE_INVENTORY_UNVERIFIED'),{code:'CONTROLLER_LEASE_INVENTORY_UNVERIFIED'});
+ const archived=/^supervisor\.dead-[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
+ return entries.filter(e=>e?.name!=='supervisor'&&!(archived.test(e?.name??'')&&e.isDirectory?.()===true&&e.isSymbolicLink?.()===false));
+}
 const requiredRunners=Array.from({length:6},(_,n)=>`zgmini-pc-0${n+1}`);
 // The six dedicated PC seats are the maintenance resource. An independently
 // scoped runner registered in the same repository must not count as a seventh
@@ -1607,11 +1614,11 @@ export function makePorts(packageData,issueNumber,{recoveryOperator=false,public
    // Jobs (including result-upload) must finish normally. A quiet double-check
    // avoids replacing files during a newly completed upload's last lease.
    let quiet=0;
-   for(let n=0;n<180;n++){
+   for(let n=0;n<36;n++){
     const rows=apiRunners(),seats=dedicatedPcRunnerRows(rows);
     need(seats!==null,'RUNNER_SET_DRIFT');
     need(seats.every(x=>x.status==='online'),'RUNNERS_NOT_ONLINE');
-    const busy=seats.some(x=>x.busy),leases=fs.readdirSync(path.join(controlRoot,'leases')).filter(x=>x!=='supervisor');
+    const busy=seats.some(x=>x.busy),leases=blockingControllerLeaseEntries(fs.readdirSync(path.join(controlRoot,'leases'),{withFileTypes:true}));
     const pending=['in_progress','queued','waiting'].map(status=>github(`actions/workflows/pc-job.yml/runs?status=${status}&per_page=1`).total_count||0).reduce((a,b)=>a+b,0);
     if(!busy&&!leases.length&&!pending){
      quiet++;
@@ -1623,7 +1630,9 @@ export function makePorts(packageData,issueNumber,{recoveryOperator=false,public
       return;
      }
     }else quiet=0;
-    await wait(3000);
+    // Same nine-minute nominal observation window with five times fewer
+    // shared GitHub API polls. Two independent quiet observations still apply.
+    await wait(15000);
    }
    throw Object.assign(Error('DRAIN_WAIT_TIMEOUT'),{code:'DRAIN_WAIT_TIMEOUT'});
   },

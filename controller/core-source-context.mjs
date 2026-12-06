@@ -35,6 +35,11 @@ export function nativeOwnerObservation(context){
   lockOwner:{status:verified?'VERIFIED_ACTIVE_CORE':'UNVERIFIED',...(verified?{pid:a.pid,createdAtMs:a.createdAtMs}:{})},
   authorizesB:false,operationalWrites:0,providerCalls:0,d1Writes:0,sqliteOpened:false};
 }
+export function coreRecordSourceBinding(context,legacySourceSha=null){
+ if(!context||context.mode==='LEGACY')return {sourceSha:SHA.test(legacySourceSha??'')?legacySourceSha:null,scope:'LEGACY_CONFIG',verified:null};
+ const i=context.recordSource;
+ return {sourceSha:i?.sourceSha??null,scope:i?.scope??'NATIVE_UNVERIFIED',verified:!!i};
+}
 
 export function projectCoreSourcePublicSummary(v){
  if(!v||!['PASS','STATE_UNKNOWN'].includes(v.status)||!['NATIVE','LEGACY_WITH_NATIVE_HISTORY'].includes(v.mode))return null;

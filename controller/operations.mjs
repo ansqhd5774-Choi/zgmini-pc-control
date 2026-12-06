@@ -1,5 +1,5 @@
 import {nativeCoreForDataRoot} from './core-native-readonly.mjs';
-import {coreSourceContextForDataRoot} from './core-source-context.mjs';
+import {coreSourceContextForDataRoot,coreRecordSourceBinding} from './core-source-context.mjs';
 import {inspectW06FixedReceiptsReadonly} from './w06-fixed-receipt-readonly.mjs';
 import {inspectProcessInventoryReadonly,inspectServiceTaskInventoryReadonly} from './process-inventory-readonly.mjs';
 import {inspectPolicyCas} from './policy-cas-readonly.mjs';
@@ -349,8 +349,9 @@ export async function runOperation(request,context){
    {taskXmlHashes:context.protectedTaskHashes,retiredTaskEvidence:retiredProbe,onStage}:
    {queryTask,retiredTaskEvidence:retiredProbe,onStage};
   const core=readCore(dataRoot,options);
-   const native=nativeCoreForDataRoot(dataRoot);if(native&&native.mode!=='LEGACY'){core.nativeCore=native;core.legacyApprovedSourceSha=core.approvedSourceSha;core.selectedSourceSha=native.selected?.sourceSha??null;core.approvedSourceSha=native.active?.verified?native.active.sourceSha:native.selected?.sourceSha??core.approvedSourceSha;core.approvalScope=native.active?.verified?'EXECUTING_NATIVE_RELEASE':'SELECTED_RELEASE';}
-   core.usBreadthR2=inspectUsBreadthR2PrivateReadonly(dataRoot,{approvedSourceSha:core.approvedSourceSha});
+   const sourceContext=coreSourceContextForDataRoot(dataRoot),native=sourceContext?.nativeCore;if(native&&native.mode!=='LEGACY'){core.nativeCore=native;core.legacyApprovedSourceSha=core.approvedSourceSha;core.selectedSourceSha=native.selected?.sourceSha??null;core.approvedSourceSha=native.active?.verified?native.active.sourceSha:native.selected?.sourceSha??core.approvedSourceSha;core.approvalScope=native.active?.verified?'EXECUTING_NATIVE_RELEASE':'SELECTED_RELEASE';}
+   const breadthSource=coreRecordSourceBinding(sourceContext,core.approvedSourceSha);
+   core.usBreadthR2={...inspectUsBreadthR2PrivateReadonly(dataRoot,{approvedSourceSha:breadthSource.sourceSha}),sourceScope:breadthSource.scope};
    const taskObservationUnverified=partial||core.retiredTaskObservation==='UNVERIFIED';
    return {status:taskObservationUnverified?'STATE_UNKNOWN':'PASS',
    code:taskObservationUnverified?'CORE_READONLY_TASK_OBSERVATION_UNVERIFIED':'CORE_READONLY_DIAGNOSIS',core,
