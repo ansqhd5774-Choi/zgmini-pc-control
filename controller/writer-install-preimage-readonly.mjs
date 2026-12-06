@@ -162,11 +162,20 @@ function nativeAfterGitHead(root,runGit){
  if(typeof v!=='string'||!SHA40.test(v.trim()))throw Error('NATIVE_AFTER_GIT_HEAD_STOP');
  return v.trim();
 }
-export function deriveNativeAfterPreview({dataRoot,candidateSourceSha,files,fileSystem=fs,strictWindowsRoots=true,runGit=(cwd,args)=>execFileSync('git',['-c','maintenance.auto=false','-c','gc.auto=0','-c','core.fsmonitor=false',...args],{cwd,encoding:'utf8',windowsHide:true,timeout:30000})}={}){
+export function deriveNativeAfterPreview({dataRoot,candidateRoot,candidateSourceSha,files,fileSystem=fs,strictWindowsRoots=true,runGit=(cwd,args)=>execFileSync('git',['-c','maintenance.auto=false','-c','gc.auto=0','-c','core.fsmonitor=false',...args],{cwd,encoding:'utf8',windowsHide:true,timeout:30000})}={}){
  try{
-  if((strictWindowsRoots&&process.platform!=='win32')||!path.isAbsolute(dataRoot??'')||!SHA40.test(candidateSourceSha??'')||!Array.isArray(files)||files.length<1||files.length>32)return nativeAfterFailure('NATIVE_AFTER_ARGUMENTS_STOP');
+  if((strictWindowsRoots&&process.platform!=='win32')||!path.isAbsolute(dataRoot??'')||!path.isAbsolute(candidateRoot??'')||!SHA40.test(candidateSourceSha??'')||!Array.isArray(files)||files.length<1||files.length>32)return nativeAfterFailure('NATIVE_AFTER_ARGUMENTS_STOP');
   const data=fileSystem.realpathSync.native(dataRoot),base=path.dirname(data);
   if(path.basename(data).toLowerCase()!=='data'||path.basename(base).toLowerCase()!=='zgmini'||(strictWindowsRoots&&path.parse(base).root.toLowerCase()!=='e:\\'))return nativeAfterFailure('NATIVE_AFTER_DATA_ROOT_STOP');
+  const candidate=fileSystem.realpathSync.native(candidateRoot);
+  const expectedCandidate=path.resolve(base,'projects','zgmini-earnings-history-pc-release');
+  if(candidate.toLowerCase()!==expectedCandidate.toLowerCase()||
+   !nativeAfterInside(base,candidate)||fileSystem.lstatSync(candidate).isSymbolicLink()||
+   !fileSystem.lstatSync(candidate).isDirectory())return nativeAfterFailure('NATIVE_AFTER_CANDIDATE_ROOT_STOP');
+  if(nativeAfterGitHead(candidate,runGit)!==candidateSourceSha)
+   return nativeAfterFailure('NATIVE_AFTER_CANDIDATE_HEAD_STOP');
+  if(runGit(candidate,['status','--porcelain','--untracked-files=all']).trim()!=='')
+   return nativeAfterFailure('NATIVE_AFTER_CANDIDATE_DIRTY_STOP');
   const configPath=path.join(data,'pc-writer','config.json');
   const configBytes=nativeAfterRead(configPath,data,{fileSystem,maxBytes:131072,minBytes:2}),config=JSON.parse(configBytes.toString('utf8'));
   const selector=config?.coreRelease;
@@ -184,13 +193,14 @@ export function deriveNativeAfterPreview({dataRoot,candidateSourceSha,files,file
   for(const f of files){
    if(!f||!safeRel(f.path)||f.change!=='M'||!f.nativeAfter||Object.keys(f).sort().join('|')!=='change|nativeAfter|path')return nativeAfterFailure('NATIVE_AFTER_SCOPE_STOP');
    const patch=f.nativeAfter;
-   if(!patch||Object.keys(patch).sort().join('|')!=='candidateSha256|insertions'||!SHA64.test(patch.candidateSha256??'')||!Array.isArray(patch.insertions))return nativeAfterFailure('NATIVE_AFTER_PATCH_SCOPE_STOP');
+   if(!patch||Object.keys(patch).sort().join('|')!=='insertions'||!Array.isArray(patch.insertions))return nativeAfterFailure('NATIVE_AFTER_PATCH_SCOPE_STOP');
    validateInsertions(patch.insertions,{filePath:f.path});
-   const nativeFile=path.join(root,...f.path.split('/'));
-   const nativeStamp=nativeAfterStamp(nativeFile,fileSystem),nativeBytes=nativeAfterRead(nativeFile,root,{fileSystem});
+   const nativeFile=path.join(root,...f.path.split('/')),candidateFile=path.join(candidate,...f.path.split('/'));
+   const nativeStamp=nativeAfterStamp(nativeFile,fileSystem),candidateStamp=nativeAfterStamp(candidateFile,fileSystem);
+   const nativeBytes=nativeAfterRead(nativeFile,root,{fileSystem}),candidateBytes=nativeAfterRead(candidateFile,candidate,{fileSystem});
    const manifestFile=manifest.files.find(x=>x.path===f.path);
    if(!manifestFile||!SHA64.test(manifestFile.sha256??'')||manifestFile.sha256!==nativeAfterSha256(nativeBytes))return nativeAfterFailure('NATIVE_AFTER_MANIFEST_FILE_DRIFT');
-   const beforeSha256=nativeAfterSha256(nativeBytes),candidateSha256=patch.candidateSha256;
+   const beforeSha256=nativeAfterSha256(nativeBytes),candidateSha256=nativeAfterSha256(candidateBytes);
    const nativeText=new TextDecoder('utf-8',{fatal:true}).decode(nativeBytes);
    const newline=nativeText.includes('\r\n')?'\r\n':'\n';
    for(const op of patch.insertions){
@@ -198,12 +208,12 @@ export function deriveNativeAfterPreview({dataRoot,candidateSourceSha,files,file
     if(approvedBlock&&nativeText.includes(approvedBlock))return nativeAfterFailure('NATIVE_AFTER_PATCH_ALREADY_PRESENT');
    }
    const after=applyApprovedInsertions(nativeBytes,patch.insertions,{filePath:f.path}),afterSha256=nativeAfterSha256(after);
-   if(nativeAfterStamp(nativeFile,fileSystem)!==nativeStamp)return nativeAfterFailure('NATIVE_AFTER_FILE_CHANGED_DURING_READ');
+   if(nativeAfterStamp(nativeFile,fileSystem)!==nativeStamp||nativeAfterStamp(candidateFile,fileSystem)!==candidateStamp)return nativeAfterFailure('NATIVE_AFTER_FILE_CHANGED_DURING_READ');
    out.push({path:f.path,nativeSourceSha:selector.source,nativeManifestSha256:selector.manifestSha256,beforeSha256,candidateSha256,afterSha256,insertions:patch.insertions.length});
   }
   const freshConfig=nativeAfterRead(configPath,data,{fileSystem,maxBytes:131072,minBytes:2});
   const freshManifest=nativeAfterRead(manifestPath,journalRoot,{fileSystem,maxBytes:32*1024*1024,minBytes:100});
-  if(!freshConfig.equals(configBytes)||!freshManifest.equals(manifestBytes)||nativeAfterGitHead(root,runGit)!==selector.source)return nativeAfterFailure('NATIVE_AFTER_PIN_CHANGED_DURING_READ');
+  if(!freshConfig.equals(configBytes)||!freshManifest.equals(manifestBytes)||nativeAfterGitHead(root,runGit)!==selector.source||nativeAfterGitHead(candidate,runGit)!==candidateSourceSha||runGit(candidate,['status','--porcelain','--untracked-files=all']).trim()!=='')return nativeAfterFailure('NATIVE_AFTER_PIN_CHANGED_DURING_READ');
   return {status:'PASS',code:'NATIVE_AFTER_HASH_DERIVED_READONLY',nativeSourceSha:selector.source,nativeManifestSha256:selector.manifestSha256,candidateSourceSha,nativeAfter:out,providerCalls:0,d1Writes:0,operationalWrites:0,sqliteOpened:false};
  }catch(e){return nativeAfterFailure(typeof e?.message==='string'&&/^NATIVE_AFTER_[A-Z0-9_]+$/.test(e.message)?e.message:'NATIVE_AFTER_READONLY_UNVERIFIED');}
 }
@@ -354,7 +364,9 @@ export function inspectWriterInstallPreimage(dataRoot,{coreTaskXml,
    scope.files[i].change==='M');
   const nativeTargets=scope.files.filter(x=>x.nativeAfter);
   if(nativeTargets.length){
-   if(!/^[0-9a-f]{40}$/.test(candidateSourceSha??''))return {...result,status:'BLOCKED',code:'WRITER_NATIVE_AFTER_CANDIDATE_SOURCE_MISMATCH'};
+   if(!/^[0-9a-f]{40}$/.test(candidateSourceSha??'')||
+      candidateSourceSha!==result.sourceHead||candidate?.clean!==true)
+    return {...result,status:'BLOCKED',code:'WRITER_NATIVE_AFTER_CANDIDATE_SOURCE_MISMATCH'};
    const preview=deriveNativeAfterPreview({dataRoot:data,candidateRoot:source,
     candidateSourceSha,files:nativeTargets,fileSystem});
    result.scopedPreimage.nativeAfterStatus={status:preview.status,code:preview.code,
