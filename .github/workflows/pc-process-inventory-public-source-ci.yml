@@ -56,6 +56,10 @@ on:
       - 'controller/fixed-readonly-bytes.mjs'
       - 'watchdog-b/standby-r6-contract.mjs'
       - 'tools/marketparquet-task-source-readonly.mjs'
+      - 'tools/gmh-task-retire-once.mjs'
+      - 'tools/gmh-task-retire-report.mjs'
+      - 'tests/gmh-task-retire.test.mjs'
+      - '.github/workflows/pc-writer-b-source-once.yml'
       - 'tools/w04-3409-source-preflight-readonly.mjs'
       - 'tools/supervisor-orphan-seat-readonly.mjs'
       - 'tools/supervisor-orphan-console-readonly.mjs'
@@ -109,6 +113,11 @@ jobs:
           $ErrorActionPreference = 'Stop'
           node --test --test-concurrency=1 tests/pc-process-inventory-readonly.test.mjs tests/controller-process-inventory-readonly.test.mjs tests/w06-cnn-task-cadence-readonly.test.mjs tests/runner-job-history-readonly.test.mjs tests/w03-paid-private-readonly.test.mjs tests/w03-paid-source-coverage-readonly.test.mjs tests/cnn-r10-guard-replay-readonly.test.mjs writer-config-b/result-pair-atomic.test.mjs tests/maintenance-recovery-5259.test.mjs tests/maintenance-recovery.test.mjs tests/independent-recovery-lane.test.mjs
           if ($LASTEXITCODE -ne 0) { throw 'PC Process Inventory source tests failed' }
+      - name: Verify exact GMH replacement task retirement CAS and readback
+        shell: pwsh
+        run: |
+          node --test --test-concurrency=1 tests/gmh-task-retire.test.mjs tests/pc-process-inventory-public-source-ci.test.mjs
+          if ($LASTEXITCODE -ne 0) { throw 'GMH exact task retirement tests failed' }
       - name: Verify configured Controller B policy is read-only and redacted
         shell: pwsh
         run: |
