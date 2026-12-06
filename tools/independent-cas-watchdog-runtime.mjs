@@ -489,6 +489,7 @@ export function projectIndependentDiagnostic(issue,receipt,root){
     secFacts:project(v?.secFacts,['fileCount']),secSubmissions:project(v?.secSubmissions,['fileCount'])};
   }
   if(request.operation==='core-status'){
+   out.jobId=report.jobId;out.seat=report.seat;
    const native=projectNativeCoreDiagnostic(report.result?.core?.nativeCore);if(native)out.nativeCore=native;
    const checkpoints=report.result?.core?.checkpoints;
    if(checkpoints)out.checkpoints=Object.fromEntries(['local-cycle-last-run.json','local-collection-last-run.json','local-writer-last-run.json'].map(k=>{
@@ -530,7 +531,41 @@ export function projectCurrentDataAlerts(dataRoot){
  }
  return {scope:'CURRENT_SAVED_ALERT_STATE_NOT_HISTORICAL_CAUSE_PROOF',state:observed?'OBSERVED':'UNVERIFIED',alerts,checkpoints};
 }
-function publishIndependentDiagnostic(issue,receipt,root,run){
+export async function publishIndependentCoreSourceResultPair(issue,receipt,root,{installed,run=execFileSync,ports}={}){
+ const projected=projectIndependentDiagnostic(issue,receipt,root);
+ if(projected?.operation!=='core-status'||!projected.nativeCore)return null;
+ const request=JSON.parse(issue.body);
+ if(!ports){
+  const pinned=verifyIndependentRuntimeManifest({installed,kind:'controller',root});
+  const names=['controller/report-upload-atomic.mjs','controller/report-upload-verified.mjs'];
+  verifyInstalledExecutionFiles(root,pinned.manifest.controllerFiles,names);
+  if(!pinned.bytes.equals(verifyIndependentRuntimeManifest({installed,kind:'controller',root}).bytes))throw Error('INDEPENDENT_RUNTIME_MANIFEST_CHANGED');
+  const atomic=await import(pathToFileURL(path.join(root,names[0])).href+'#'+pinned.manifest.controllerFiles[names[0]]);
+  const renderer=await import(pathToFileURL(path.join(root,names[1])).href+'#'+pinned.manifest.controllerFiles[names[1]]);
+  const api=async(route,method='GET',body)=>{
+   try{
+    const args=['api','repos/'+REPO+'/'+route,'--method',method,...(body?['--input','-']:[])];
+    const stdout=run(gh,args,{encoding:'utf8',windowsHide:true,timeout:20000,maxBuffer:2*1024*1024,...(body?{input:JSON.stringify(body)}:{})});
+    return {status:method==='POST'?201:200,data:stdout.trim()?JSON.parse(stdout):{}};
+   }catch(error){
+    const status=String(error?.stderr??'').match(/\(HTTP ([45]\d\d)\)/)?.[1];
+    if(!status)throw Error('INDEPENDENT_NATIVE_RETURN_API_UNVERIFIED');
+    let data={};try{data=JSON.parse(String(error.stdout??''));}catch{}
+    return {status:Number(status),data};
+   }
+  };
+  ports={render:renderer.renderBoundedReport,upload:atomic.uploadVerifiedReportPairAtomic,api};
+ }
+ const payload={schema:'ZGMINI_PC_RESULT_V1',executionRoute:'INDEPENDENT_WATCHDOG',
+  jobId:projected.jobId,requestId:request.requestId,operation:'core-status',seat:projected.seat,
+  sourceRepository:request.sourceRepository,sourceBranch:request.sourceBranch,requestedSourceSha:request.sourceSha,
+  status:receipt.status,code:'PUBLIC_RESULT_CODE_REDACTED',actualExecutionSha:receipt.actualExecutionSha??null,
+  nativeCore:projected.nativeCore,operationalWrites:0,providerCalls:0,d1Writes:0,sqliteOpened:false,
+  reportTransfer:{status:'NATIVE_SUMMARY',code:'FIXED_NATIVE_PROJECTION'}};
+ const {json,txt}=ports.render(payload,32768);
+ return await ports.upload({api:ports.api,repository:REPO,runId:'90'+issue.number,attempt:1,seat:projected.seat,json,txt});
+}
+async function publishIndependentDiagnostic(issue,receipt,root,run,installed){
  const projected=projectIndependentDiagnostic(issue,receipt,root);
  // Current alert evidence is independent of the historical Engine result.
  // The existing host manifest must identify the fixed operating data root.
@@ -540,7 +575,10 @@ function publishIndependentDiagnostic(issue,receipt,root,run){
  const currentAlerts=issue.number===5546&&dataRoot?projectCurrentDataAlerts(dataRoot):null;
  if(!projected&&!currentAlerts)return false;
  const payload={historical:projected,currentAlerts};
- const body='<!-- zgmini-independent-diagnostic-v1:'+issue.number+' -->\nIndependent A fixed diagnostic (saved result; no replay)\n\n'+JSON.stringify(payload);
+ let pair=null;
+ try{if(projected?.nativeCore)pair=await publishIndependentCoreSourceResultPair(issue,receipt,root,{installed,run});}catch{return false;}
+ const body='<!-- zgmini-independent-diagnostic-v1:'+issue.number+' -->\nIndependent A fixed diagnostic (saved result; no replay)\n\n'+JSON.stringify(payload)+
+  (pair?'\n\n'+pair.links.join('\n'):'');
  if(body.length>12000)return false;
  try{
   const pages=ghJson(['--paginate','--slurp','repos/'+REPO+'/issues/'+issue.number+'/comments?per_page=100'],run);
@@ -690,9 +728,9 @@ export async function pollIndependentController({installed,run=execFileSync,plat
     if(!resume){
      // Opt-in only for the original two diagnostic requests; no global re-publication.
      // Failed delivery is retried from saved evidence, never from the operation.
-     if([5545,5546].includes(issue.number)&&old.fixedDiagnosticPublished!==true){
+     if(([5545,5546].includes(issue.number)||JSON.parse(issue.body)?.operation==='core-status')&&old.fixedDiagnosticPublished!==true){
       try{
-       if(publishIndependentDiagnostic(issue,old,control,run)){
+       if(await publishIndependentDiagnostic(issue,old,control,run,installed)){
         const current=JSON.parse(fs.readFileSync(file,'utf8'));
         const tmp=file+'.diagnostic.tmp';
         fs.writeFileSync(tmp,JSON.stringify({...current,fixedDiagnosticPublished:true})+'\n',{flag:'wx',mode:0o600});fs.renameSync(tmp,file);
@@ -794,6 +832,12 @@ export async function pollIndependentController({installed,run=execFileSync,plat
    if(!sameDeliveredWait&&publishIndependentJobReceipt(terminal,run,receipts)){
     const published={...terminal,reportPublished:true,diagnosticPublished:true,...(PUBLIC_OPERATING_AUDIT_CODES.has(terminal.code)?{publishedAuditCode:terminal.code}:{})},tmp=file+'.published.tmp';
     fs.writeFileSync(tmp,JSON.stringify(published)+'\n',{flag:'wx',mode:0o600});fs.renameSync(tmp,file);
+   }
+   if(grade==='A'&&JSON.parse(issue.body)?.operation==='core-status'){
+    try{if(await publishIndependentDiagnostic(issue,terminal,control,run,installed)){
+     const current=JSON.parse(fs.readFileSync(file,'utf8')),tmp=file+'.diagnostic.tmp';
+     fs.writeFileSync(tmp,JSON.stringify({...current,fixedDiagnosticPublished:true})+'\n',{flag:'wx',mode:0o600});fs.renameSync(tmp,file);
+    }}catch{/* Retry publication from the original saved receipt, never execute again. */}
    }
    // This exact B outcome observes an unfinished Receiver ledger; it has
    // not started a second maintenance effect. Keep the durable QUEUED receipt
