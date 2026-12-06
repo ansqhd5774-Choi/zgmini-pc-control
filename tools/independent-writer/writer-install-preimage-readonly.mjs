@@ -3,11 +3,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
+import {execFileSync} from 'node:child_process';
+import {TextDecoder} from 'node:util';
 import {inspectPcSource} from './pc-source-readonly.mjs';
 import {readFixedReadonlyBytes} from './fixed-readonly-bytes.mjs';
 import {isSafePreimagePath,PREIMAGE_SOURCE_ROOT} from './preimage-manifest-contract.mjs';
-import {deriveNativeAfterPreview} from './native-after-preview-readonly.mjs';
-import {validateInsertions} from './insert-only-patch.mjs';
 
 const sha256=bytes=>createHash('sha256').update(bytes).digest('hex');
 const SHA40=/^[0-9a-f]{40}$/i;
@@ -44,6 +44,166 @@ const empty=(path,expectedEffect)=>({path,expectedEffect,exists:null,sha256:null
   state:'NOT_OBSERVED',trackedDirty:null});
 const inside=(root,file)=>{const rel=path.relative(root,file);
  return rel!==''&&rel!=='..'&&!rel.startsWith('..'+path.sep)&&!path.isAbsolute(rel);};
+const nativePatchStop=code=>{throw Object.assign(new Error(code),{code});};
+const nativePatchNeed=(ok,code)=>{if(!ok)nativePatchStop(code);};
+const nativePatchSha256=x=>createHash('sha256').update(x).digest('hex');
+// Fixed selectors for PC Core only. They match syntax, never arbitrary values,
+// and still require the exact 64-hex PC preimage + approved after SHA at B.
+const NATIVE_PATCH_SEC_CORE_PATH='scripts/pc-writer/collect-local.mjs';
+const NATIVE_PATCH_SEC_CORE_SELECTORS=Object.freeze({
+ '@zgmini:sec-core:entry':/^\s*(?:export\s+)?(?:default\s+)?async\s+function\s+collectLocal\s*\(/,
+ '@zgmini:sec-core:quota':/^\s*(?:const|let)\s+quota\s*=\s*createQuotaFetch\s*\(/
+});
+export function insertionAnchorIndices(lines,anchor,{filePath=null}={}){
+ if(typeof anchor!=='string'||!Array.isArray(lines))
+  nativePatchStop('WRITER_B_INSERT_CONTRACT_STOP');
+ if(anchor.startsWith('@zgmini:sec-core:')){
+  nativePatchNeed(Object.hasOwn(NATIVE_PATCH_SEC_CORE_SELECTORS,anchor),'WRITER_B_INSERT_SELECTOR_UNKNOWN_STOP');
+  nativePatchNeed(filePath===NATIVE_PATCH_SEC_CORE_PATH,'WRITER_B_INSERT_SELECTOR_TARGET_STOP');
+  const pattern=NATIVE_PATCH_SEC_CORE_SELECTORS[anchor];
+  return lines.flatMap((line,index)=>pattern.test(line)?[index]:[]);
+ }
+ return lines.flatMap((line,index)=>line===anchor?[index]:[]);
+}
+const nativePatchKeys=(obj,list)=>obj!==null&&typeof obj==='object'&&
+ !Array.isArray(obj)&&Object.keys(obj).length===list.length&&
+ list.every(k=>Object.hasOwn(obj,k));
+
+// Exact-line replacement is an explicit, narrowly scoped overlay effect.
+// The older insertion-only preview contract continues to reject it.
+const EXACT_REPLACE_PATHS=new Set(['scripts/pc-writer/local-cycle.mjs','scripts/pc-writer/run-local.mjs']);
+export function validateInsertions(insertions,{filePath=null}={}){
+ nativePatchNeed(Array.isArray(insertions)&&insertions.length>=1&&insertions.length<=16,
+  'WRITER_B_INSERT_COUNT_STOP');
+ let total=0;
+ const seen=new Set();
+ for(const op of insertions){
+  nativePatchNeed(nativePatchKeys(op,['anchor','position','text'])&&
+   (['before','after'].includes(op.position)||
+    op.position==='replace-exact'&&EXACT_REPLACE_PATHS.has(filePath))&&
+   typeof op.anchor==='string'&&op.anchor.length>=8&&op.anchor.length<=500&&
+   !/[\r\n\0]/.test(op.anchor)&&
+   typeof op.text==='string'&&op.text.length>=2&&op.text.length<=4096&&
+   op.text.endsWith('\n')&&!op.text.includes('\r')&&!op.text.includes('\0'),
+   'WRITER_B_INSERT_CONTRACT_STOP');
+  if(op.position==='replace-exact'){
+   nativePatchNeed(!op.anchor.startsWith('@zgmini:')&&op.text.slice(0,-1)!==op.anchor,'WRITER_B_EXACT_REPLACE_CONTRACT_STOP');
+  }
+  if(op.anchor.startsWith('@zgmini:sec-core:'))
+   nativePatchNeed(Object.hasOwn(NATIVE_PATCH_SEC_CORE_SELECTORS,op.anchor),'WRITER_B_INSERT_SELECTOR_UNKNOWN_STOP');
+  total+=Buffer.byteLength(op.anchor)+Buffer.byteLength(op.text);
+  nativePatchNeed(total<=12000,'WRITER_B_INSERT_BYTES_STOP');
+  nativePatchNeed(!seen.has(op.anchor),'WRITER_B_INSERT_DUPLICATE_ANCHOR_STOP');
+  seen.add(op.anchor);
+ }
+ return insertions;
+}
+
+export function applyApprovedInsertions(original,insertions,{filePath=null}={}){
+ nativePatchNeed(Buffer.isBuffer(original)&&original.length>=1&&original.length<=2_000_000,
+  'WRITER_B_INSERT_PREIMAGE_BYTES_STOP');
+ validateInsertions(insertions,{filePath});
+ let source;
+ try{source=new TextDecoder('utf-8',{fatal:true}).decode(original);}
+ catch{nativePatchStop('WRITER_B_INSERT_PREIMAGE_UTF8_STOP');}
+ nativePatchNeed(!source.includes('\0'),'WRITER_B_INSERT_PREIMAGE_UTF8_STOP');
+ const crlf=source.includes('\r\n');
+ nativePatchNeed(!crlf||!source.replaceAll('\r\n','').includes('\r'),
+  'WRITER_B_INSERT_MIXED_NEWLINE_STOP');
+ nativePatchNeed(crlf||!source.includes('\r'),'WRITER_B_INSERT_MIXED_NEWLINE_STOP');
+ const newline=crlf?'\r\n':'\n';
+ const lines=source.split(newline);
+ const prepared=[];
+ const positions=new Set();
+ for(const op of insertions){
+  const matches=insertionAnchorIndices(lines,op.anchor,{filePath});
+  nativePatchNeed(matches.length===1,'WRITER_B_INSERT_ANCHOR_MATCH_STOP');
+  const index=matches[0];
+  // Windows PC source may legitimately omit its terminal newline. Inserting
+  // after its final unterminated line would change that original line, so
+  // reject only that placement rather than blocking the whole source.
+  nativePatchNeed(source.endsWith(newline)||op.position!=='after'||index<lines.length-1,
+   'WRITER_B_INSERT_UNTERMINATED_EOF_APPEND_STOP');
+  nativePatchNeed(!positions.has(index),'WRITER_B_INSERT_ANCHOR_OVERLAP_STOP');
+  positions.add(index);
+  prepared.push({anchorIndex:index,index:index+(op.position==='after'?1:0),
+   remove:op.position==='replace-exact'?1:0,text:op.text.slice(0,-1).split('\n')});
+ }
+ // Splice from the bottom so original line offsets never drift.
+ // Preserve legacy insertion-only ordering; mixed edits use original anchors.
+ const replaced=prepared.some(op=>op.remove===1);
+ prepared.sort((a,b)=>replaced?b.anchorIndex-a.anchorIndex:b.index-a.index);
+ for(const op of prepared)lines.splice(op.index,op.remove,...op.text);
+ const patched=Buffer.from(lines.join(newline),'utf8');
+ nativePatchNeed((replaced?!patched.equals(original):patched.length>original.length)&&patched.length>=1&&patched.length<=2_000_000,
+  'WRITER_B_INSERT_RESULT_BYTES_STOP');
+ return patched;
+}
+
+
+const nativeAfterSha256=b=>createHash('sha256').update(b).digest('hex');
+const SHA40=/^[a-f0-9]{40}$/;
+const SHA64=/^[a-f0-9]{64}$/;
+const UUID=/^[a-f0-9-]{36}$/;
+const safeRel=p=>typeof p==='string'&&/^(?:lib|worker|scripts\/pc-writer)\/[A-Za-z0-9][A-Za-z0-9_./-]{0,150}\.mjs$/.test(p)&&!p.split('/').some(x=>!x||x==='.'||x==='..');
+const nativeAfterInside=(root,file)=>{const rel=path.relative(root,file);return rel!==''&&rel!=='..'&&!rel.startsWith('..'+path.sep)&&!path.isAbsolute(rel);};
+const nativeAfterFailure=code=>({status:'STATE_UNKNOWN',code,nativeAfter:[],providerCalls:0,d1Writes:0,operationalWrites:0});
+function nativeAfterRead(file,root,{fileSystem=fs,maxBytes=2_000_000,minBytes=1}={}){
+ const r=readFixedReadonlyBytes(file,{fileSystem,verifiedRoot:root,minBytes,maxBytes});
+ if(!r.ok)throw Error('NATIVE_AFTER_'+r.reason);
+ return r.bytes;
+}
+function nativeAfterStamp(file,fileSystem=fs){
+ const x=fileSystem.lstatSync(file);
+ if(!x.isFile()||x.isSymbolicLink()||x.nlink!==1)throw Error('NATIVE_AFTER_FILE_IDENTITY_STOP');
+ return [x.dev,x.ino,x.size,x.mtimeMs,x.ctimeMs].join(':');
+}
+function nativeAfterGitHead(root,runGit){
+ const v=runGit(root,['rev-parse','HEAD']);
+ if(typeof v!=='string'||!SHA40.test(v.trim()))throw Error('NATIVE_AFTER_GIT_HEAD_STOP');
+ return v.trim();
+}
+export function deriveNativeAfterPreview({dataRoot,candidateSourceSha,files,fileSystem=fs,strictWindowsRoots=true,runGit=(cwd,args)=>execFileSync('git',['-c','maintenance.auto=false','-c','gc.auto=0','-c','core.fsmonitor=false',...args],{cwd,encoding:'utf8',windowsHide:true,timeout:30000})}={}){
+ try{
+  if((strictWindowsRoots&&process.platform!=='win32')||!path.isAbsolute(dataRoot??'')||!SHA40.test(candidateSourceSha??'')||!Array.isArray(files)||files.length<1||files.length>32)return nativeAfterFailure('NATIVE_AFTER_ARGUMENTS_STOP');
+  const data=fileSystem.realpathSync.native(dataRoot),base=path.dirname(data);
+  if(path.basename(data).toLowerCase()!=='data'||path.basename(base).toLowerCase()!=='zgmini'||(strictWindowsRoots&&path.parse(base).root.toLowerCase()!=='e:\\'))return nativeAfterFailure('NATIVE_AFTER_DATA_ROOT_STOP');
+  const configPath=path.join(data,'pc-writer','config.json');
+  const configBytes=nativeAfterRead(configPath,data,{fileSystem,maxBytes:131072,minBytes:2}),config=JSON.parse(configBytes.toString('utf8'));
+  const selector=config?.coreRelease;
+  if(!selector||!UUID.test(selector.requestId??'')||!SHA40.test(selector.source??'')||!SHA64.test(selector.manifestSha256??''))return nativeAfterFailure('NATIVE_AFTER_NATIVE_SELECTOR_MISSING');
+  const parent=path.join(base,'projects','core-releases');
+  const expectedRoot=path.join(parent,selector.source),root=fileSystem.realpathSync.native(expectedRoot);
+  if(root.toLowerCase()!==path.resolve(expectedRoot).toLowerCase()||!nativeAfterInside(parent,root)||fileSystem.lstatSync(root).isSymbolicLink()||!fileSystem.lstatSync(root).isDirectory())return nativeAfterFailure('NATIVE_AFTER_NATIVE_ROOT_STOP');
+  if(nativeAfterGitHead(root,runGit)!==selector.source)return nativeAfterFailure('NATIVE_AFTER_NATIVE_HEAD_DRIFT');
+  const journalRoot=path.join(data,'pc-writer','writer-b-install-once'),manifestPath=path.join(journalRoot,selector.requestId,'core-runtime.json');
+  const manifestBytes=nativeAfterRead(manifestPath,journalRoot,{fileSystem,maxBytes:32*1024*1024,minBytes:100});
+  if(nativeAfterSha256(manifestBytes)!==selector.manifestSha256)return nativeAfterFailure('NATIVE_AFTER_NATIVE_MANIFEST_SHA_STOP');
+  const manifest=JSON.parse(manifestBytes.toString('utf8'));
+  if(manifest.schema!=='ZGMINI_NATIVE_CORE_RELEASE_V1'||manifest.source!==selector.source||path.resolve(manifest.root).toLowerCase()!==path.resolve(root).toLowerCase()||!Array.isArray(manifest.files))return nativeAfterFailure('NATIVE_AFTER_NATIVE_MANIFEST_IDENTITY_STOP');
+  const out=[];
+  for(const f of files){
+   if(!f||!safeRel(f.path)||f.change!=='M'||!f.nativeAfter||Object.keys(f).sort().join('|')!=='change|nativeAfter|path')return nativeAfterFailure('NATIVE_AFTER_SCOPE_STOP');
+   const patch=f.nativeAfter;
+   if(!patch||Object.keys(patch).sort().join('|')!=='candidateSha256|insertions'||!SHA64.test(patch.candidateSha256??'')||!Array.isArray(patch.insertions))return nativeAfterFailure('NATIVE_AFTER_PATCH_SCOPE_STOP');
+   validateInsertions(patch.insertions,{filePath:f.path});
+   const nativeFile=path.join(root,...f.path.split('/'));
+   const nativeStamp=nativeAfterStamp(nativeFile,fileSystem);
+   const nativeBytes=nativeAfterRead(nativeFile,root,{fileSystem});
+   const manifestFile=manifest.files.find(x=>x.path===f.path);
+   if(!manifestFile||!SHA64.test(manifestFile.sha256??'')||manifestFile.sha256!==nativeAfterSha256(nativeBytes))return nativeAfterFailure('NATIVE_AFTER_MANIFEST_FILE_DRIFT');
+   const beforeSha256=nativeAfterSha256(nativeBytes),candidateSha256=patch.candidateSha256;
+   const after=applyApprovedInsertions(nativeBytes,patch.insertions,{filePath:f.path}),afterSha256=nativeAfterSha256(after);
+   if(nativeAfterStamp(nativeFile,fileSystem)!==nativeStamp)return nativeAfterFailure('NATIVE_AFTER_FILE_CHANGED_DURING_READ');
+   out.push({path:f.path,nativeSourceSha:selector.source,nativeManifestSha256:selector.manifestSha256,beforeSha256,candidateSha256,afterSha256,insertions:patch.insertions.length});
+  }
+  const freshConfig=nativeAfterRead(configPath,data,{fileSystem,maxBytes:131072,minBytes:2});
+  const freshManifest=nativeAfterRead(manifestPath,journalRoot,{fileSystem,maxBytes:32*1024*1024,minBytes:100});
+  if(!freshConfig.equals(configBytes)||!freshManifest.equals(manifestBytes)||nativeAfterGitHead(root,runGit)!==selector.source)return nativeAfterFailure('NATIVE_AFTER_PIN_CHANGED_DURING_READ');
+  return {status:'PASS',code:'NATIVE_AFTER_HASH_DERIVED_READONLY',nativeSourceSha:selector.source,nativeManifestSha256:selector.manifestSha256,candidateSourceSha,nativeAfter:out,providerCalls:0,d1Writes:0,operationalWrites:0,sqliteOpened:false};
+ }catch(e){return nativeAfterFailure(typeof e?.message==='string'&&/^NATIVE_AFTER_[A-Z0-9_]+$/.test(e.message)?e.message:'NATIVE_AFTER_READONLY_UNVERIFIED');}
+}
+
 const safeOption=value=>value===true?'ENABLED':value===false?'DISABLED':
  value===undefined?'ABSENT':'UNRECOGNIZED';
 const approvedScope=value=>{
