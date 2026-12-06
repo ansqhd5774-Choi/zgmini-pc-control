@@ -27,7 +27,7 @@ function fixture(t){
  return {data,candidateRoot,nativeRoot,nativeFile,candidateFile,target,original,candidate,manifest,selector,insertions,files,runGit};
 }
 test('Native AFTER hash is derived from the exact selected immutable root and candidate source',t=>{
- const f=fixture(t),r=deriveNativeAfterPreview({dataRoot:f.data,candidateRoot:f.candidateRoot,candidateSourceSha:candidateSha,files:f.files,strictWindowsRoots:false,runGit:f.runGit});
+ const f=fixture(t),r=deriveNativeAfterPreview({dataRoot:f.data,candidateSourceSha:candidateSha,files:f.files,strictWindowsRoots:false,runGit:f.runGit});
  assert.equal(r.status,'PASS');assert.equal(r.code,'NATIVE_AFTER_HASH_DERIVED_READONLY');
  const item=r.nativeAfter[0];assert.equal(item.beforeSha256,hash(f.original));assert.equal(item.candidateSha256,hash(f.candidate));
  assert.equal(item.afterSha256,hash(Buffer.from('const anchor=1;\n// approved native insertion\nconst unrelated=2;\n')));
