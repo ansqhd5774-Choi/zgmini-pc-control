@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
-import {deriveNativeAfterPreview} from './native-after-preview-readonly.mjs';
+import {deriveNativeAfterPreview} from './writer-install-preimage-readonly.mjs';
 import {validatePreimageApproval} from './preimage-manifest-contract.mjs';
 const hash=b=>createHash('sha256').update(b).digest('hex');
 const source='269445d29a4f12b58799d5423b88c8429eedc92c';
