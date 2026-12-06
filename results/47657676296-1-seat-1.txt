@@ -1,0 +1,9 @@
+schema=ZGMINI_PC_RESULT_V1
+jobId=run-47657676296-1-seat-1
+requestId=null
+operation=null
+seat=null
+status=BLOCKED
+code=PUBLIC_RESULT_CODE_REDACTED
+actualExecutionSha=null
+reportTransfer={"status":"SUMMARY_ONLY","code":"PUBLIC_REPOSITORY_REDACTED"}
