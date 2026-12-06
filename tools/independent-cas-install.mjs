@@ -535,6 +535,46 @@ function writerConfigSuccessorEvidence(snapshot,writerId,installAt){
  const head=execFileSync('git',['rev-parse','HEAD'],{cwd:'E:/ZGmini/projects/zgmini-earnings-history-pc-release',encoding:'utf8',windowsHide:true}).trim();
  return validateWriterConfigSuccessor({requestId:writerId,before:read('config.original.bin'),current:fs.readFileSync(config),expectedBefore:snapshot.protectedState[config],preimage:JSON.parse(read('preimage.json')),provenance:JSON.parse(read('provenance.json')),receipt,head,finalizedAt:journal.at(-1).at,installAt});
 }
+export function validateWriterConfigSuccessorChain({steps,current,expectedBefore,head,installAt,isAncestor}){
+ const stop='INSTALL_RECOVERY_WRITER_CHAIN_UNVERIFIED';
+ need(Array.isArray(steps)&&steps.length>0&&steps.length<=32&&
+  steps.every(x=>x&&typeof x==='object')&&
+  new Set(steps.map(x=>x.requestId)).size===steps.length&&
+  typeof isAncestor==='function',stop);
+ const chain=[];let expected=expectedBefore,after=installAt;
+ for(let i=0;i<steps.length;i++){
+  const step=steps[i],target=i+1<steps.length?steps[i+1].before:current;
+  need(isAncestor(step.provenance?.preparedLocalSha,head)===true,stop);
+  const proof=validateWriterConfigSuccessor({...step,current:target,expectedBefore:expected,
+   head:step.provenance.preparedLocalSha,installAt:after});
+  chain.push(proof);expected=proof.afterSha256;after=step.finalizedAt;
+ }
+ need(chain.at(-1).sourceSha===head,stop);
+ return {...chain.at(-1),beforeSha256:expectedBefore,chain};
+}
+function writerConfigSuccessorChainEvidence(snapshot,ids,installAt){
+ const config='E:/ZGmini/data/pc-writer/config.json';
+ const sourceRoot='E:/ZGmini/projects/zgmini-earnings-history-pc-release';
+ direct(config);
+ need(Array.isArray(ids)&&ids.length>0&&ids.length<=32&&
+  ids.every(id=>/^[a-f0-9-]{36}$/.test(id)),'INSTALL_RECOVERY_WRITER_CHAIN_UNVERIFIED');
+ const steps=ids.map(requestId=>{
+  const root='E:/ZGmini/data/pc-writer/writer-b-install-once/'+requestId;
+  const read=name=>{const p=path.join(root,name);direct(p);return fs.readFileSync(p);};
+  const journal=read('journal.jsonl').toString('utf8').trim().split(/\r?\n/).map(x=>JSON.parse(x));
+  need(journal.at(-1)?.phase==='FINALIZED','INSTALL_RECOVERY_WRITER_CHAIN_UNVERIFIED');
+  return {requestId,before:read('config.original.bin'),preimage:JSON.parse(read('preimage.json')),
+   provenance:JSON.parse(read('provenance.json')),
+   receipt:JSON.parse(source('HEAD','results/maintenance-'+requestId+'.json')),
+   finalizedAt:journal.at(-1).at};
+ });
+ const head=execFileSync('git',['rev-parse','HEAD'],{cwd:sourceRoot,encoding:'utf8',windowsHide:true}).trim();
+ return validateWriterConfigSuccessorChain({steps,current:fs.readFileSync(config),
+  expectedBefore:snapshot.protectedState[config],head,installAt,isAncestor:(ancestor,tip)=>{
+   try{execFileSync('git',['merge-base','--is-ancestor',ancestor,tip],
+    {cwd:sourceRoot,windowsHide:true,stdio:'pipe'});return true;}catch{return false;}
+  }});
+}
 // Automatic reconciliation selects only a uniquely verified, already finalized
 // Writer successor. Never infer lineage from the latest commit or timestamp.
 export function selectVerifiedWriterSuccessor(ids,verify){
@@ -599,7 +639,10 @@ async function reconcileLateInstall(id,writerSuccessor=null,{automatic=false,man
    need(JSON.stringify({...currentProtection,[config]:expectedProtection[config]})===JSON.stringify(expectedProtection),'INSTALL_RECOVERY_PROTECTION_DRIFT');
    if(currentProtection[config]!==expectedProtection[config])writerSuccessor=automaticWriterSuccessor(snapshot,original).requestId;
   }
-  if(writerSuccessor){successorEvidence=writerConfigSuccessorEvidence(snapshot,writerSuccessor,original.at);expectedProtection['E:/ZGmini/data/pc-writer/config.json']=successorEvidence.afterSha256;}
+  if(writerSuccessor){successorEvidence=Array.isArray(writerSuccessor)?
+   writerConfigSuccessorChainEvidence(snapshot,writerSuccessor,original.at):
+   writerConfigSuccessorEvidence(snapshot,writerSuccessor,original.at);
+   expectedProtection['E:/ZGmini/data/pc-writer/config.json']=successorEvidence.afterSha256;}
   need(readTrustedReceiptAclDigest().sha256===a.receiptPathAclSha256&&JSON.stringify(protection())===JSON.stringify(expectedProtection),'INSTALL_RECOVERY_PROTECTION_DRIFT');
   const current=load(home+'/receiver/owner.json');need(current.pid===owner.pid&&current.nonce===owner.nonce,'INSTALL_RECOVERY_OWNER_CHANGED');witness('ATTEST',owner.pid);
  };
@@ -634,6 +677,9 @@ export async function main(args=process.argv.slice(2),candidateEvidence={}){
  if(operatorSession&&args.length===3&&args[0]==='--reconcile-auto'&&/^[a-f0-9-]{36}$/.test(args[1])&&/^[a-f0-9]{64}$/.test(args[2]))return reconcileLateInstall(args[1],null,{automatic:true,manifestSha256:args[2]});
  if(operatorSession&&args.length===2&&args[0]==='--reconcile'&&/^[a-f0-9-]{36}$/.test(args[1]))return reconcileLateInstall(args[1]);
  if(operatorSession&&args.length===4&&args[0]==='--reconcile'&&args[2]==='--writer-successor'&&[args[1],args[3]].every(x=>/^[a-f0-9-]{36}$/.test(x)))return reconcileLateInstall(args[1],args[3]);
+ if(operatorSession&&args.length===4&&args[0]==='--reconcile'&&args[2]==='--writer-successors'&&
+  /^[a-f0-9-]{36}$/.test(args[1])&&args[3].split(',').length<=32&&args[3].split(',').every(x=>/^[a-f0-9-]{36}$/.test(x)))
+  return reconcileLateInstall(args[1],args[3].split(','));
  if(args.length===1&&args[0]==='--observe'){
   need(operatorSession||preflightContext?.operation==='independent-cas-read-only-observation','INSTALL_OPERATOR_ONLY');
   const observation=await observeReadOnly();
