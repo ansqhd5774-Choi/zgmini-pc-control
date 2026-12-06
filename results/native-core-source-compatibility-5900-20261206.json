@@ -1,0 +1,179 @@
+{
+  "schema": "ZGMINI_NATIVE_SOURCE_COMPATIBILITY_EVIDENCE_V1",
+  "at": "2026-12-06T03:50:16.525Z",
+  "issue": 5900,
+  "status": "PASS",
+  "controller": {
+    "sourceSha": "801fdd5c223855b8866f18e113edb4c3d43c9b06",
+    "installedBytesVerified": true,
+    "requestIssue": 6063,
+    "requestId": "pc-update-43a03775-ae04-4a10-9ca8-1f7a5855b05f",
+    "status": "PASS",
+    "code": "APPROVED_UPDATE_AND_DIAGNOSTIC_VERIFIED",
+    "postcheckIssue": 6065,
+    "postcheckRun": 47604687796
+  },
+  "maintenance": {
+    "sourceSha": "166b93e983d47fd8f3266b2a6bb4ea61ce43a7b3",
+    "handoffStatus": "PASS",
+    "intakeRecovery": {
+      "requestId": "pc-update-94e29609-53dc-418a-9216-971708d41948",
+      "status": "PRE_SWITCH_INTAKE_RECOVERED",
+      "workflowEnabled": true,
+      "backlogReconciled": true,
+      "leaseArchived": true,
+      "originalLedgerPreserved": true,
+      "originalRequestRetried": false
+    }
+  },
+  "watchdog": {
+    "schema": "ZGMINI_INDEPENDENT_CAS_INSTALL_RESULT_V1",
+    "requestId": "59000000-6056-4db6-9c31-202612060002",
+    "status": "PASS",
+    "code": "INDEPENDENT_CAS_INSTALLED_AND_GUARDIAN_ATTESTED",
+    "stage": "HEALTHY_AFTER_RELEASE",
+    "sourceSha": "8666635950d8df0c3b7a7e07527c38e18eeb5d05",
+    "at": "2026-12-06T03:47:25.771Z",
+    "installedBundleBytesVerified": true,
+    "moduleCount": 19
+  },
+  "independentRemote": {
+    "issue": 6067,
+    "executionRoute": "INDEPENDENT_WATCHDOG",
+    "requestId": "pc-5900-native-source-remote-final-20261206-01",
+    "jobId": "run-906067-1-seat-1",
+    "status": "PASS",
+    "actualExecutionSha": "801fdd5c223855b8866f18e113edb4c3d43c9b06",
+    "artifacts": [
+      {
+        "path": "results/906067-1-seat-1.json",
+        "sha256": "796c982418c2a751821f45a7b94893a8877a1700b338ecea5c8d2114bb228959",
+        "remoteReadback": "VERIFIED"
+      },
+      {
+        "path": "results/906067-1-seat-1.txt",
+        "sha256": "0341684e0deb072b7b0551349dec2e1625fb4cfa86fcda6282d6bac426c56ec1",
+        "remoteReadback": "VERIFIED"
+      }
+    ],
+    "nativeCore": {
+      "status": "PASS",
+      "mode": "NATIVE",
+      "code": "NATIVE_CORE_OBSERVED",
+      "legacySourceSha": "72e78ff9fa311840b573973198db2a48fdda76ad",
+      "selected": {
+        "status": "VERIFIED",
+        "sourceSha": "9bd35e0085facf0fa6074c93a2eac5082714a3b3",
+        "manifestSha256": "54ace9a0481360548182389fe6fb013b09f1fdc0d489c0be05229909f1a9f23b",
+        "taskDefinitionSha256": "dd81987c7efa4b1e343af30329a580613bb920dec89c1aa7a436ef935f0bb028",
+        "requestId": "59000000-6045-4db6-9c31-202612060001",
+        "activationId": "59000000-6045-4db6-9c31-202612060001"
+      },
+      "active": {
+        "status": "VERIFIED",
+        "verified": true,
+        "sourceSha": "9bd35e0085facf0fa6074c93a2eac5082714a3b3",
+        "manifestSha256": "54ace9a0481360548182389fe6fb013b09f1fdc0d489c0be05229909f1a9f23b",
+        "pid": 11336,
+        "createdAtMs": 1796528404668,
+        "nativeRunId": "4fa0d741-559b-44c5-a35f-1801dd43b25b",
+        "taskOriginVerified": true
+      },
+      "selectedDiffersFromActive": false,
+      "completed": {
+        "status": "VERIFIED",
+        "code": "NATIVE_CORE_COMPLETED_LINEAGE_VERIFIED",
+        "lineageVerified": true,
+        "sourceSha": "9bd35e0085facf0fa6074c93a2eac5082714a3b3",
+        "manifestSha256": "54ace9a0481360548182389fe6fb013b09f1fdc0d489c0be05229909f1a9f23b",
+        "coreCycleId": "4345f863-dabe-4914-bba4-9d7d72aa33d7",
+        "nativeRunId": "f596524e-9b9c-45a0-8267-5a1b12aa8bad",
+        "pid": 30024,
+        "createdAtMs": 1796528104482,
+        "startedAt": "2026-12-06T03:35:06.173Z",
+        "finalReportAt": "2026-12-06T03:38:30.482Z",
+        "processExitAt": null,
+        "processExitTimeVerified": false,
+        "collectionStatus": "COMPLETE",
+        "writerStatus": "VERIFIED_WITH_GAPS",
+        "cycleStatus": "PUBLICATION_NOT_VERIFIED",
+        "collectionExit": 0,
+        "publicationExit": 1,
+        "allBusinessDataVerified": false
+      },
+      "policyEnabled": true,
+      "operationalWrites": 0,
+      "providerCalls": 0,
+      "d1Writes": 0,
+      "sqliteOpened": false
+    }
+  },
+  "adapterRuntimeObservations": [
+    {
+      "adapter": "asset",
+      "status": "PASS",
+      "code": "ASSET_R10_NATIVE_SOURCE_BYTES_READONLY",
+      "evidenceKind": "Direct Owner read-only runtime observation with new source; reused after identical module deployment"
+    },
+    {
+      "adapter": "calendar",
+      "status": "PASS",
+      "code": "RELEASE_CALENDAR_SOURCE_INVENTORY_READONLY",
+      "evidenceKind": "Direct Owner read-only runtime observation with new source; reused after identical module deployment"
+    },
+    {
+      "adapter": "shared",
+      "status": "PASS",
+      "code": "SHARED_RESOURCE_READONLY_SNAPSHOT",
+      "evidenceKind": "Direct Owner read-only runtime observation with new source; reused after identical module deployment"
+    },
+    {
+      "adapter": "lock",
+      "status": "PASS",
+      "code": "INFL_CORE_TASK_LINKED_E_LOCK_OBSERVED",
+      "evidenceKind": "Direct Owner read-only runtime observation with new source; reused after identical module deployment"
+    },
+    {
+      "adapter": "owner",
+      "status": "PASS",
+      "code": "CORE_NATIVE_TASK_LINKED_LOCK_OWNER_VERIFIED",
+      "evidenceKind": "Direct Owner read-only runtime observation with new source; reused after identical module deployment"
+    },
+    {
+      "adapter": "d05",
+      "status": "PASS",
+      "code": "D05_READONLY_DIAGNOSIS",
+      "evidenceKind": "Direct Owner read-only runtime observation with new source; reused after identical module deployment"
+    }
+  ],
+  "compatibilityMapping": "docs/operations/native-source-compatibility.md",
+  "reusedTests": [
+    {
+      "path": "tests/core-source-context.test.mjs",
+      "status": "PASS",
+      "count": 10
+    },
+    {
+      "path": "tests/controller-preswitch-reconcile.test.mjs",
+      "status": "PASS",
+      "count": 6
+    },
+    {
+      "path": "tests/independent-cas-abc-execution.test.mjs",
+      "status": "PASS",
+      "count": 55
+    }
+  ],
+  "limitations": [
+    "Business PARTIAL and publication gaps remain a separate data issue; allBusinessDataVerified is false.",
+    "processExitAt is null; finalReportAt is not an OS exit timestamp.",
+    "Conflict fixture is not live Runtime authentication; Writer A logical Legacy scope remains intentional.",
+    "Six adapter observations and the independent core-status result are different evidence types; not fifteen separate remote executions."
+  ],
+  "preserved": [
+    "Native activate/restore lifecycle evidence",
+    "Legacy Korea/CNN",
+    "SQLite/D1 and single Core lock",
+    "Original stopped requests and recovery journals"
+  ]
+}

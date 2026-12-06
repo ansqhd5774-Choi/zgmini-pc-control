@@ -1,5 +1,7 @@
 ## Native 실행과 원격 관측의 구현 범위 — 2026-12-06
 
+**실PC 원격 관측 적용 완료:** Controller #6063 (`801fdd5…`), Receiver `166b93e…`, Watchdog `8666635…`가 설치됐고 일반챗 동일 독립 A [#6067](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6067)의 Native 선택·실행·완료와 JSON/TXT 원격 회수가 검증됐다. [실제 요청·15개 기능 적용 범위·증거 정본](docs/operations/native-source-compatibility.md)을 재사용한다. 과거 구형 조회의 Native 미지원 보고를 현재 상태로 복원하거나 같은 수명주기 시험을 반복하지 않는다. 업무 PARTIAL과 정확한 OS 종료 시각 미수집은 별도로 유지한다.
+
 Native 실행·전환·복원과 함께 일반챗의 기존 독립 A `core-status`에서 `nativeCore.selected/active/completed` 결과를 반환하는 기능을 구현 범위에 포함한다. 이를 불필요한 검증이나 후속 고도화로 제외하지 않는다. 선택 source와 실행 source의 차이는 정상 전환일 수 있으며 실행 pin으로 인증한다. 완료 계보 `lineageVerified`와 업무 데이터의 `allBusinessDataVerified`를 구분한다. 소스 병합과 실제 설치·원격 결과 반환은 각각 보고한다. 세부 지원 상태와 실제 증거는 아래 운영 정본을 따른다. 이 기준을 무관한 업무의 새 전역 실행 Gate로 사용하지 않는다.
 
 ## 2026-12-05 실제 불변 Core 버전 운영 (#5900)
