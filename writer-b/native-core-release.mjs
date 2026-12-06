@@ -13,6 +13,7 @@ import {commitApprovedWriterBOverlay} from './git-stage.mjs';
 import {isolatedGitEnvironment} from './git-environment.mjs';
 import {atomicBytes} from './config-source-cas.mjs';
 import {materializeApprovedWriterFile,validateInsertions} from './insert-only-patch.mjs';
+import {assertNativeAfterPreviewEvidence} from './native-after-preview-contract.mjs';
 import {verifyWriterBImportAvailability} from './import-availability.mjs';
 import {nativeCoreDependencyFiles} from './native-core-dependencies.mjs';
 import {readWindowsCoreLauncherHandoff,readNativeCoreTaskBytes} from './windows-adapter.mjs';
@@ -165,6 +166,8 @@ export function authorizeIndependentNativeWriter({context,effectBytes,aRequest,a
  const effect=validateNativeCoreEffect(JSON.parse(effectBytes));validateWriterBPreimageReceiptIdentity({request:aRequest,ledger,effect:{preimageExecutionSha:effect.preimageExecutionSha}});
  need(effect.preimageIssueNumber===request.preimageIssueNumber&&effect.preimageRequestId===aRequest.requestId&&effect.preimageManifestPath===aRequest.preimageManifestPath&&effect.preimageManifestSha256===aRequest.preimageManifestSha256&&effect.candidateSourceSha===aRequest.sourceSha&&effect.files.every(f=>aScope.files.some(a=>a.path===f.path)),'WRITER_NATIVE_INDEPENDENT_SCOPE_STOP');
  if(effect.mode==='BOOTSTRAP')need(!hasNativeCoreRegistration(),'WRITER_NATIVE_ALREADY_REGISTERED');else if(effect.mode!=='RESTORE')need(hasNativeCoreRegistration(),'WRITER_NATIVE_REGISTRATION_REQUIRED');
- const prepared=prepareNativeCoreRelease({effect,ledger,candidateRoot});const auth=Object.freeze({request,effect,plan:prepared.plan,planBytes:prepared.bytes});return seal(auth);
+ const prepared=prepareNativeCoreRelease({effect,ledger,candidateRoot});
+ if(effect.files.some(f=>Object.hasOwn(f,'insertions')))assertNativeAfterPreviewEvidence({effect,aScope,ledger,plan:prepared.plan});
+ const auth=Object.freeze({request,effect,plan:prepared.plan,planBytes:prepared.bytes});return seal(auth);
 }
 
