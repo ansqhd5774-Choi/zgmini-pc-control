@@ -21,7 +21,9 @@ export const independentCasFiles=Object.freeze([
  'tools/independent-writer/writer-install-preimage-readonly.mjs',
  'tools/independent-writer/pc-source-readonly.mjs',
  'tools/independent-writer/fixed-readonly-bytes.mjs',
- 'tools/independent-writer/preimage-manifest-contract.mjs'
+ 'tools/independent-writer/preimage-manifest-contract.mjs',
+ 'tools/independent-writer/native-after-preview-readonly.mjs',
+ 'tools/independent-writer/insert-only-patch.mjs'
 ]);
 function directDirectoryChain(directory,io){
  const absolute=path.resolve(directory),volume=path.parse(absolute).root;
