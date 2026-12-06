@@ -5029,6 +5029,18 @@ test('fixed #6199 ledger projects only the exact bound child lifecycle fields',(
  assert.equal(JSON.stringify(projected).includes('commandLine'),false);
  assert.equal(projected.installSuccessProven,false);
  assert.equal(projected.automaticRetryAllowed,false);
+
+ // A read-only post-restart process probe proves that the PID is no longer
+ // alive, but it does not know the exact exit time. Do not fabricate endedAt.
+ const unobserved={...childProcess,state:'EXITED_UNOBSERVED',endedAt:null,
+  reconciledAt:'2026-12-06T15:11:01.000Z'};
+ const reconciled=projectWatchdog6199OutcomeReadonly({
+  ledgerFileState:'READ',ledger:fixedWatchdog6199Ledger({childProcess:unobserved}),
+  ...watchdog6199EmptyFiles});
+ assert.equal(reconciled.maintenanceLedger.childProcess.evidenceState,'VERIFIED');
+ assert.equal(reconciled.maintenanceLedger.childProcess.state,'EXITED_UNOBSERVED');
+ assert.equal(reconciled.maintenanceLedger.childProcess.endedAt,null);
+ assert.equal(reconciled.maintenanceLedger.childProcess.reconciledAt,'2026-12-06T15:11:01.000Z');
 });
 
 test('fixed #6199 child lifecycle fails closed on identity, field and phase mismatch',()=>{
@@ -5049,6 +5061,7 @@ test('fixed #6199 child lifecycle fails closed on identity, field and phase mism
   {...childProcess,pid:0},
   {...childProcess,startedAt:'not-a-time'},
   {...childProcess,state:'SPAWNED',endedAt:'2026-12-06T15:10:57.500Z'},
+  {...childProcess,state:'EXITED_UNOBSERVED',reconciledAt:null},
   {...childProcess,errorCode:'raw error text'},
   {...childProcess,rawStdout:'PRIVATE_RAW_OUTPUT'}
  ]){
