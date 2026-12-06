@@ -124,3 +124,47 @@
 4. 단독/동시 결과 동등성·PID 중첩·메모리 계측·JSON/TXT 회수
 
 중복 요청 생성, source 검증 약화, 실제 source를 manifest에 맞춘 덮어쓰기, 19개 범위 확대는 금지한다.
+
+
+## 2026-12-07 재개 상태 — #6199 UNKNOWN 원장 대조 및 재관측
+
+### #6199의 실제 read-only 관측
+
+- #6199 requestId `61280000-0000-4000-8000-202612070001`은 terminal `UNKNOWN / WATCHDOG_REFRESH_INSTALL_OUTCOME_UNKNOWN`이다. 저장된 JSON/TXT는 결과 전달 `VERIFIED`이나 설치 성공 영수증이 아니다.
+- PC-04 고정 read-only probe [#6237](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6237), Run `47673296863`, 2026-12-06 16:29:50 UTC의 결과:
+  - 정확한 maintenance ledger 읽기, terminal UNKNOWN, 생성→완료 약 54초.
+  - 해당 requestId의 install journal ABSENT.
+  - controller-install lease owner ABSENT, recovery marker ABSENT.
+  - Receiver LISTENING.
+  - `installSuccessProven=false`, `automaticRetryAllowed=false`, operationalWrites 0.
+- 이 결과는 #6199의 설치 성공을 부정하며, 동시에 PC의 19개 설치 파일이 모두 기존 preimage 그대로라고 증명하지는 않는다. 파일별 현재 해시를 별도로 읽어야 한다.
+- 상세 JSON/TXT: [JSON](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/main/results/pc-process-inventory-47673296863-1-operating.json) / [TXT](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/main/results/pc-process-inventory-47673296863-1-operating.txt).
+
+### 실행 경로 개선의 현재 상태
+
+- [PR #6231](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/6231) 병합: 기존 Maintenance ledger에 apply child STARTING/SPAWNED(PID·시각)/EXITED(exit code·시각)/SPAWN_FAILED를 연결하고 Receiver 재시작 시 같은 child의 PID와 Windows process start time을 대조한다. 과거 #6199의 누락된 PID/exit 기록을 소급 복구하지 않는다.
+- [PR #6234](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/6234) 병합: installer의 실제 초기 RUNNING journal `{requestId,status:"RUNNING",stage:"CLAIMED"}` 형식을 허용하고 terminal journal 검증은 엄격하게 유지한다.
+- 이 개선은 향후 요청의 실행 증거 판별을 보완한다. #6199를 성공으로 바꾸거나 재실행을 허용하지 않는다.
+
+### 최신 source 비교
+
+- 현재 Main HEAD 관측: `e44d344283c0493ba703c43e4ca0c94a2ca59ffc`.
+- 기존 승인 target `3fba859d360d46610337cd93a993d907a0e9d7ee` 이후 Main은 68커밋 전진했다.
+- 기존 manifest의 32개 source 경로 중 Main에서 후속 변경된 경로는 2개다: `tools/independent-writer/writer-install-preimage-readonly.mjs`, `tools/independent-writer/preimage-manifest-contract.mjs`.
+- 승인 target/source pin을 최신 Main으로 자동 이동하거나 32개 검사 조건을 완화하지 않는다. 새 target이 필요하면 바뀐 파일의 실제 바이트·SHA와 정확한 범위를 다시 묶어 별도 검증한다.
+
+### 현재 재관측 요청
+
+- [#6247](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6247): `current-bundle-refresh-preimage-readonly`
+- requestId `61280000-0000-4000-8000-202612070005`, Workflow run `47674768654`.
+- 2026-12-07 확인 시 `refresh-preimage-readonly` job은 IN_PROGRESS. 완료 결과나 실제 Runner identity는 아직 확인되지 않았다.
+- 해당 결과가 PC-04에서 수행됐고 19개 설치 파일·manifest·ACL·runtime pin이 유효하게 회수됐을 때만 #6199 이후의 현행 preimage로 인정한다. 다른 PC 결과는 PC-04의 설치 preimage 증거로 사용하지 않는다.
+- 이 요청은 read-only이며 설치·적용·재시도 권한이 없다.
+
+### 다음 실행 순서
+
+1. #6247의 동일 Run 결과를 회수하고 실제 Runner가 PC-04인지 확인한다. 완료된 조회를 재실행하지 않는다.
+2. 19개 현행 preimage 및 32개 source map, ACL, Controller/Maintenance pin을 기존 #6159·승인 target과 대조한다. 불일치 파일만 원인과 바이트 기준을 확인한다.
+3. #6199를 replay하지 않는다. 새 설치가 정당화되는 경우에만 정확한 현행 preimage·target SHA·고유 requestId를 결합한 새 one-shot 명세를 준비하고 기존 CAS/backup/rollback/Guardian 보호 경로를 사용한다.
+4. 실제 19/19 파일별 readback과 HEALTHY 사후 상태가 확인된 뒤에만 단독 1건 → 고유 requestId 2건 동시 시험으로 진행한다.
+
