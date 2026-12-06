@@ -103,7 +103,7 @@ function sanitizeServiceTaskSnapshot(raw){
    !Number.isSafeInteger(x.lastTaskResult))return null;
   return {name:x.name,enabled:x.enabled,state:x.state,xmlSha256:x.xmlSha256,actionSha256:x.actionSha256,
    actionCount:x.actionCount,triggerCount:x.triggerCount,principalSha256:x.principalSha256,
-   runningInstances:x.runningInstances,lastRunTimeUtc:x.lastRunTimeUtc,lastTaskResult:x.lastTaskResult};
+   runningInstances:x.runningInstances,sourceProcesses:x.sourceProcesses,lastRunTimeUtc:x.lastRunTimeUtc,lastTaskResult:x.lastTaskResult};
  });
  if(services.some(x=>x===null)||tasks.some(x=>x===null)||taskFingerprints.some(x=>x===null)||startup.some(x=>x===null)||
     !['OK','UNAVAILABLE'].includes(raw.serviceStatus)||!['OK','UNAVAILABLE'].includes(raw.taskStatus)||
