@@ -1,0 +1,84 @@
+# #6128 운영 수용 계획 — 24GB 메모리 증설
+
+- 원본 이슈: https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6128
+- 구현 PR: https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/6133
+- 실행 브랜치: https://github.com/ansqhd5774-Choi/zgmini-pc-control/tree/fix/6128-operational-acceptance
+- 계획 기준 Main: `790e7c6870cac6dcc2c5741a394d4a78b6fb6700` (계획 브랜치 생성 기준)
+- 실제 PC 설치 Preimage: [#6159](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6159), requestId `61280000-0000-4000-8000-202612060001`
+
+## 목표
+
+24GB RAM에서 이미 구현된 독립 연구 동적 0/1/2 슬롯과 자식 Node old-space 1,536MiB 설정이 실제 PC에서 안전하게 적용되고, 동일한 저장 입력의 2개 동시 연구가 단독 실행과 같은 결과를 반환하는지 확인한다.
+
+이번 남은 범위는 **Watchdog 19→19 번들 갱신 + 실PC 연구 2-slot 수용 검증**이다. 새로운 스케줄러나 공통 중량 작업 병렬화는 목표가 아니다.
+
+## 이미 완료되어 재실행하지 않을 근거
+
+1. [PR #6133](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/6133) squash 병합 완료. Main 병합 SHA `ef73ddf1f0fdb4d33d00b6eb43f2cad4df5da291`.
+2. PR HEAD `99ae735279c724641e75f12f4fa4ed69b465411f` 기준 CI 4개 성공. Independent CAS Source Tests Windows 실행 포함.
+3. 코드에는 연구 예산 최대 2개, 자식별 old-space 1,536MiB, 비-heap 예산 1,024MiB/자식, OS·다른 작업 보존 예산 1,024MiB, 메모리 상태별 0/1/2 슬롯 산정 및 동시 poll claim이 반영됐다.
+4. [#6159](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6159) 실제 운영 Runner `zgmini-pc-04`에서 `REFRESH_19_TO_19_CAS` 읽기 전용 사전관측 PASS:
+   - 설치 모듈 19개, Main 대상 파일 인벤토리 32개.
+   - 동일 18개, 변경 1개: `tools/independent-cas-operation-handlers.mjs`.
+   - 해당 파일 설치 preimage SHA-256 `deee16073efc253a301fd46f1eb0351a803b21acd407dea1a5f13a1c8eb8c7ea`, 대상 SHA-256 `ac22ee268dc6173e7800beb556400431a49a8388034e385d317762228c9121c1`.
+   - Maintenance preimage VERIFIED, 활성 전환 마커 없음, 신규 모듈 없음, ACL 변경 0.
+   - `executionAuthorized=false`, `installationAuthorized=false`: 관측만 성공했고 설치 권한은 발급되지 않았다.
+5. [#6147](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6147)의 두 `writer-install-preimage-readonly` 결과는 SUMMARY_ONLY다. 번들별 상세 증거가 아니므로 19→19 비교에는 사용하지 않는다.
+
+## 실행 계획 — 필수 작업 4단계
+
+### 1. 설치 명세를 정확히 구성한다
+
+- #6159의 19개 설치 preimage, 번들 manifest SHA, 설치 source SHA, receipt ACL SHA, Controller/Maintenance runtime pin을 입력 증거로 사용한다.
+- 계획 브랜치 기준 Main 및 현재 최신 Main에서 설치 대상 32개 source 파일을 대조한다. #6159 이후 해당 32개 파일에 변화가 없다면 저장된 source hashes를 재사용한다. 관련 파일이 달라졌으면 달라진 source hash만 갱신하며, 설치 PC 상태가 바뀌지 않았으면 19개 preimage 관측을 무조건 반복하지 않는다.
+- 기존 `ZGMINI_INDEPENDENT_CAS_INSTALL_V1` 검증기와 `REFRESH_19_TO_19_CAS` 계약에 맞춰 정확한 target/source/preimage/19개 파일 hash/32개 설치 source hash/runtime pin을 하나의 설치 명세로 묶는다.
+- 설치 대상은 기존 19개 경로 그대로다. 새 모듈 추가·삭제, ACL 변경, Controller/Maintenance 교체, DB·D1 변경은 포함하지 않는다.
+- **완료 증거:** 명세 검증기 PASS, source ancestry 및 전체 파일 hash 일치, target과 설치 preimage 각 19개 경로의 명확한 대조.
+
+### 2. 기존 보호 경로로 19→19 설치한다
+
+- 먼저 현재 코드와 운영 계약에서 `--apply <requestId>`를 수행하는 실제 인증 Windows 실행 경로를 특정한다. #6159의 read-only Workflow는 `--prepare-current-refresh` 관측용이므로 설치 실행 경로로 오인하지 않는다.
+- 기존 독립 Watchdog/Maintenance 실행 계약에 연결된 경로가 있으면 그 경로만 사용한다. 실행 어댑터가 없으면 기존 실행기의 단회 Claim·정확한 Manifest 검증·Lease/CAS·백업/rollback·Guardian 회전을 유지하는 최소 연결만 설계·구현한다. 새 Workflow, 새 Runner, 예약, 임의 shell 원격 실행을 만들지 않는다.
+- 적용 직전 설치기의 기존 `ready()`와 19개 전체 파일 CAS 검사가 현재 Preimage를 다시 대조하도록 한다. 하나라도 달라졌거나 lease/transition marker가 생기면 해당 설치 효과만 중단하고 현재 원장부터 재조정한다.
+- 동일 requestId의 설치 효과는 한 번만 수행한다. 결과 전달 실패는 PC 설치를 재실행하지 않고 기존 terminal receipt 전달만 복구한다.
+- **완료 증거:** 원본 request/manifest SHA, 단회 Claim, 백업/복구 기록, 설치 결과 영수증 및 Guardian 회전 후 HEALTHY 상태.
+
+### 3. 설치 결과를 파일 단위로 readback 한다
+
+- 설치된 19개 파일의 SHA-256을 승인된 목표와 각각 비교한다. 19/19 일치가 설치 완료 기준이다.
+- 기존 18개가 불필요하게 바뀌지 않았는지, 변경 대상 1개가 목표 hash로 바뀌었는지 확인한다.
+- Watchdog HEALTHY, Controller/Maintenance runtime pin 및 receipt ACL 불변, 활성 transition marker 없음, 설치 lease 종료/정상 archive를 함께 대조한다.
+- **완료 증거:** PC 설치 원장의 세부 JSON/TXT와 파일별 SHA readback. GitHub 공개 SUMMARY만으로 설치 상세 검증을 대체하지 않는다.
+
+### 4. 실제 2-slot 연구를 단회 검증한다
+
+- 기존 독립 연구 실행 계약과 이미 저장된 동일 source/input을 사용한다. 공급자 재호출, 새 데이터 다운로드, DB/D1 write, 게시 효과는 시험에서 제외한다.
+- 단독 기준 실행 1건을 확보한 다음, 서로 다른 고유 requestId를 가진 연구 2건을 동시에 한 번 접수한다. 동일 requestId 중복 접수는 시험하지 않는다.
+- 실제 동적 admission이 가용 메모리에 따라 2개를 허용했는지, 실제 자식 PID 2개가 겹쳐 실행됐는지 확인한다. 실행 전·중·후 가용 RAM과 각 자식 RSS/Private Commit, 시작·종료 시각을 기록한다.
+- 단독/동시 결과의 처리 개수, 산출값, 결측·상태, 결과 해시를 대조한다. 결과 본문 및 기존 JSON/TXT 전달 파일까지 회수한다.
+- **완료 증거:** 두 실행의 requestId·actualExecutionSha·PID/시각·결과 해시·처리 개수·소요시간·메모리 계측 및 일반챗 결과 회수 링크.
+
+## 중단·복구 기준
+
+- OOM, paging 급증, 예약 Core/다른 업무의 신규 장애, 결과 불일치 또는 결과 회수 실패가 나타나면 신규 시험 접수를 중단한다. 이미 실행 중인 타 업무를 강제 종료하지 않는다.
+- 설치 hash/CAS drift는 추정값으로 덮지 않는다. 원본 request·lease·journal을 확인하고 기존 백업/rollback 계약만 사용한다.
+- 설치 전환 실패 시 변경 대상은 기존 19개 번들 갱신 범위에 한정한다. DB·D1·Writer 데이터·Core 버전·공급자 입력을 복구 시험 대상으로 끌어들이지 않는다.
+- 실제 관측값과 이전 성공 영수증을 구분하고 UNKNOWN을 PASS로 바꾸지 않는다.
+
+## 이번 작업에서 제외할 항목
+
+- `maxHeavyJobs=1` 및 공통 heavy lease 변경
+- DB/파일/설치 lease, SQLite/D1 보호, API quota/호출 제한 변경
+- Theme 384/1536MiB, R6 1536MiB, 기타 전용 검사 128/160/384MiB 힙 제한 일괄 수정
+- 전체 스케줄러 재개발, Runner/Workflow/예약 추가, 다른 업무의 병렬화
+- 이미 PASS인 PR CI, #6147, #6159의 동일 조회·동일 실행 반복
+- 새로운 공급자 다운로드, DB 쓰기, 점수 계산·게시, 공개 API/UI 변경
+- 추가 Owner 재승인 또는 사용자에게 일반 수동 실행을 기본 선행조건으로 요구하는 절차
+
+## 현재 완료점 / 다음 실행
+
+- 완료: 코드 Main 병합, 관련 CI 4개, #6159 실제 19개 Preimage 및 18/1 차이 확인.
+- 미완료: 정확한 설치 명세 및 지원되는 실제 `--apply` 경로, Watchdog 19→19 운영 반영/readback, 실PC 2-slot 연구 결과 회수.
+- 다음 첫 행동: #6159의 19개/32개 해시 증거를 최신 Main의 관련 32개 파일과 대조하고, 기존 설치 계약으로 정확한 갱신 Manifest 및 실제 적용 경로를 확정한다. Preimage/Claim이 달라진 경우에만 해당 범위의 관측·조정을 추가한다.
+
+이 문서는 계획 정본이다. 이 브랜치의 계획 기록과 실제 소스/운영 변경, PC 설치, 연구 결과 검증을 서로 다른 완료 상태로 보고한다.
