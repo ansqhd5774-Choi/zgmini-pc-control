@@ -9,7 +9,7 @@ export function assertNativeAfterPreviewEvidence({effect,aScope,ledger,plan}={})
  const insertions=files.filter(f=>Object.hasOwn(f,'insertions'));
  const approved=scopeFiles.filter(f=>Object.hasOwn(f,'nativeAfter'));
  if(insertions.length<1||insertions.length!==approved.length||
-  status?.status!=='PASS'||status.nativeSourceSha!==plan.source||
+  status?.status!=='PASS'||status.nativeSourceSha!==plan.source||status.candidateSourceSha!==effect.candidateSourceSha||
   status.nativeManifestSha256!==plan.previousSelector.manifestSha256)return fail();
  const seen=new Set();
  for(const f of insertions){
