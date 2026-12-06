@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import fs from 'node:fs';import os from 'node:os';import path from 'node:path';import {createHash} from 'node:crypto';import {setTimeout as wait} from 'node:timers/promises';
-import {validateIndependentResearchRequest,stageIndependentResearchSource,pollIndependentResearch} from '../tools/independent-cas-operation-handlers.mjs';
+import {validateIndependentResearchRequest,stageIndependentResearchSource,pollIndependentResearch,independentResearchCapacity,independentResearchBudget} from '../tools/independent-cas-operation-handlers.mjs';
 const hash=b=>createHash('sha1').update(Buffer.from('blob '+Buffer.byteLength(b)+'\0')).update(b).digest('hex');
 const sha='a'.repeat(40),treeSha='b'.repeat(40);
 function fixture(t,source){
@@ -189,4 +189,57 @@ test('failed function cannot be reused as completed research',async t=>{
  const request=retainedRequest(f,prior);
  const result=await pollIndependentResearch({number:11,body:JSON.stringify(request)},f.opts);
  assert.equal(result.code,'RESEARCH_RESULT_ARCHIVE_MISMATCH');assert.equal(launches,0);
+});
+
+
+test('24GB research budget derives capacity from measured free memory and keeps a system reserve',()=>{
+ const GiB=1024**3;
+ assert.deepEqual(independentResearchBudget,{
+  maxConcurrent:2,maxOldSpaceMiB:1536,systemHeadroomMiB:1024,processOverheadMiB:1024
+ });
+ assert.equal(independentResearchCapacity(3.5*GiB-1),0);
+ assert.equal(independentResearchCapacity(3.5*GiB),1);
+ assert.equal(independentResearchCapacity(6*GiB),2);
+ assert.equal(independentResearchCapacity(9.23*GiB),2);
+ assert.equal(independentResearchCapacity(Number.NaN),0);
+ assert.equal(independentResearchCapacity(-1),0);
+});
+
+test('simultaneous distinct research polls never exceed the two admitted launch slots',async t=>{
+ const f=fixture(t,'export function calculate(){}');
+ const GiB=1024**3;
+ f.opts.freeMemory=()=>9.23*GiB;
+ f.opts.isAlive=()=>true;
+ let launches=0;
+ f.opts.launch=()=>{
+  const pid=50000+(++launches);
+  return {pid,on(){return this;},unref(){}};
+ };
+ const second={...f.r,requestId:'pc-generic-test-0002'};
+ const third={...f.r,requestId:'pc-generic-test-0003'};
+ const results=await Promise.all([
+  pollIndependentResearch(f.issue,f.opts),
+  pollIndependentResearch({number:11,body:JSON.stringify(second)},f.opts),
+  pollIndependentResearch({number:12,body:JSON.stringify(third)},f.opts)
+ ]);
+ assert.equal(launches,2);
+ assert.deepEqual(results.map(x=>x.code).sort(),[
+  'RESEARCH_RESOURCE_WAIT','RESEARCH_RUNNING','RESEARCH_RUNNING'
+ ]);
+});
+
+test('simultaneous duplicate polls share one launch claim',async t=>{
+ const f=fixture(t,'export function calculate(){}');
+ f.opts.freeMemory=()=>9.23*1024**3;
+ let launches=0;
+ f.opts.launch=()=>{
+  launches++;
+  return {pid:51000,on(){return this;},unref(){}};
+ };
+ const results=await Promise.all([
+  pollIndependentResearch(f.issue,f.opts),
+  pollIndependentResearch(f.issue,f.opts)
+ ]);
+ assert.equal(launches,1);
+ assert.ok(results.every(x=>x.code==='RESEARCH_RUNNING'));
 });
