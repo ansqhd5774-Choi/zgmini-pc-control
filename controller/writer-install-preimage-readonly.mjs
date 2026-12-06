@@ -194,11 +194,10 @@ export function inspectWriterInstallPreimage(dataRoot,{coreTaskXml,
     candidateSourceSha:result.sourceHead,files:nativeTargets,fileSystem});
    result.scopedPreimage.nativeAfterStatus={status:preview.status,code:preview.code,
     nativeSourceSha:preview.nativeSourceSha??null,nativeManifestSha256:preview.nativeManifestSha256??null};
-   if(preview.status==='PASS'){
-    for(const item of preview.nativeAfter){
-     const target=result.scopedPreimage.files.find(x=>x.path===item.path);
-     if(target)target.nativeAfter=item;
-    }
+   if(preview.status!=='PASS')return {...result,status:'BLOCKED',code:'WRITER_NATIVE_AFTER_PREVIEW_UNVERIFIED'};
+   for(const item of preview.nativeAfter){
+    const target=result.scopedPreimage.files.find(x=>x.path===item.path);
+    if(target)target.nativeAfter=item;
    }
   }
  }else{
