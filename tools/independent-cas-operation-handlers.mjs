@@ -313,11 +313,13 @@ export async function pollIndependentResearch(issue,{receipts,readJson,dataRoot=
    const prior=JSON.parse(fs.readFileSync(file));
    if(prior.terminal)continue;
    const childAlive=Number.isSafeInteger(prior.pid)&&prior.pid>0&&isAlive(prior.pid);
-   const launchOwnerAlive=!Number.isSafeInteger(prior.pid)&&
-    Number.isSafeInteger(prior.ownerPid)&&prior.ownerPid>0&&isAlive(prior.ownerPid)&&
+   // A state written immediately before spawn reserves a slot even if the
+   // Watchdog restarts in the tiny spawn-to-PID-readback interval. The
+   // reservation expires at the original request deadline; it never replays it.
+   const launchReservationActive=!Number.isSafeInteger(prior.pid)&&
     Number.isSafeInteger(prior.startedAt)&&now()-prior.startedAt<=
      ((Number.isSafeInteger(prior.timeoutSeconds)?prior.timeoutSeconds:300)+30)*1000;
-   if(childAlive||launchOwnerAlive)activeResearchIds.add(prior.requestId??name.slice('research-'.length,-'.json'.length));
+   if(childAlive||launchReservationActive)activeResearchIds.add(prior.requestId??name.slice('research-'.length,-'.json'.length));
   }
   const pendingClaims=[...independentResearchLaunchClaims].filter(id=>!activeResearchIds.has(id));
   if(activeResearchIds.size+pendingClaims.length>=capacity)
