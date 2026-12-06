@@ -6,9 +6,9 @@ function fixture(){
  const insertions=[{anchor:'  // Reuse the existing public snapshot table; publish only the bounded display score.',position:'before',text:'  // Native-only approved insertion\n'}],path='scripts/pc-writer/run-local.mjs';
  const effectFile={path,change:'M',afterSha256:after,candidateSha256:candidate,insertions};
  const scope={files:[{path,change:'M',nativeAfter:{candidateSha256:candidate,insertions}}]};
- const ledger={report:{result:{scopedPreimage:{nativeAfterStatus:{status:'PASS',nativeSourceSha:source,nativeManifestSha256:manifest},files:[{path,nativeAfter:{path,nativeSourceSha:source,nativeManifestSha256:manifest,beforeSha256:before,candidateSha256:candidate,afterSha256:after}}]}}}};
+ const ledger={report:{result:{scopedPreimage:{nativeAfterStatus:{status:'PASS',nativeSourceSha:source,nativeManifestSha256:manifest,candidateSourceSha:'4f59579d9ecce263d2b5b67ed9b560da56a3d4f6'},files:[{path,nativeAfter:{path,nativeSourceSha:source,nativeManifestSha256:manifest,beforeSha256:before,candidateSha256:candidate,afterSha256:after}}]}}}};
  const plan={source,previousSelector:{manifestSha256:manifest},overlay:[{path,beforeSha256:before}]};
- return {effect:{files:[effectFile]},aScope:scope,ledger,plan};
+ return {effect:{candidateSourceSha:'4f59579d9ecce263d2b5b67ed9b560da56a3d4f6',files:[effectFile]},aScope:scope,ledger,plan};
 }
 test('Native B requires exact A-derived AFTER hash, candidate, before and selected-release pins',()=>{
  const f=fixture();assert.equal(assertNativeAfterPreviewEvidence(f),true);
@@ -17,6 +17,7 @@ test('Native B rejects forged hash, source, selector, insertion or preimage',()=
  const mutations=[
   x=>x.ledger.report.result.scopedPreimage.files[0].nativeAfter.afterSha256='e'.repeat(64),
   x=>x.ledger.report.result.scopedPreimage.nativeAfterStatus.nativeSourceSha='e'.repeat(40),
+  x=>x.ledger.report.result.scopedPreimage.nativeAfterStatus.candidateSourceSha='e'.repeat(40),
   x=>x.effect.files[0].candidateSha256='e'.repeat(64),
   x=>x.effect.files[0].insertions[0].text='// changed\n',
   x=>x.aScope.files[0].nativeAfter.insertions=[],
