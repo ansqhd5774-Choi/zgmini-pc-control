@@ -4,6 +4,23 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
 
+const validateInsertions=(insertions,{filePath=null}={})=>{
+ if(!Array.isArray(insertions)||insertions.length<1||insertions.length>16)throw Object.assign(Error('WRITER_B_INSERT_COUNT_STOP'),{code:'WRITER_B_INSERT_COUNT_STOP'});
+ let total=0;const seen=new Set();
+ for(const op of insertions){
+  const valid=op&&typeof op==='object'&&!Array.isArray(op)&&Object.keys(op).sort().join('|')==='anchor|position|text'&&
+   (['before','after'].includes(op.position)||op.position==='replace-exact'&&['scripts/pc-writer/local-cycle.mjs','scripts/pc-writer/run-local.mjs'].includes(filePath))&&
+   typeof op.anchor==='string'&&op.anchor.length>=8&&op.anchor.length<=500&&!/[\\r\\n\\0]/.test(op.anchor)&&
+   typeof op.text==='string'&&op.text.length>=2&&op.text.length<=4096&&op.text.endsWith('\\n')&&!op.text.includes('\\r')&&!op.text.includes('\\0');
+  if(!valid)throw Object.assign(Error('WRITER_B_INSERT_CONTRACT_STOP'),{code:'WRITER_B_INSERT_CONTRACT_STOP'});
+  if(op.position==='replace-exact'&&(op.anchor.startsWith('@zgmini:')||op.text.slice(0,-1)===op.anchor))throw Object.assign(Error('WRITER_B_EXACT_REPLACE_CONTRACT_STOP'),{code:'WRITER_B_EXACT_REPLACE_CONTRACT_STOP'});
+  if(op.anchor.startsWith('@zgmini:sec-core:')&&!['@zgmini:sec-core:entry','@zgmini:sec-core:quota'].includes(op.anchor))throw Object.assign(Error('WRITER_B_INSERT_SELECTOR_UNKNOWN_STOP'),{code:'WRITER_B_INSERT_SELECTOR_UNKNOWN_STOP'});
+  total+=Buffer.byteLength(op.anchor)+Buffer.byteLength(op.text);
+  if(total>12000||seen.has(op.anchor))throw Object.assign(Error('WRITER_B_INSERT_DUPLICATE_ANCHOR_STOP'),{code:'WRITER_B_INSERT_DUPLICATE_ANCHOR_STOP'});
+  seen.add(op.anchor);
+ }
+ return insertions;
+};
 const sha256=bytes=>createHash('sha256').update(bytes).digest('hex');
 const fail=code=>{throw Object.assign(new Error(code),{code});};
 const requireThat=(ok,code)=>{if(!ok)fail(code);};
@@ -47,13 +64,17 @@ export function validatePreimageApproval(bytes,{expectedSha256,manifestPath}={})
   'PREIMAGE_STAGE_MANIFEST_SCOPE_STOP');
  const seen=new Set();
  for(const item of manifest.files){
-  requireThat(exact(item,['path','change'])&&isSafePreimagePath(item.path)&&
+  const normal=exact(item,['path','change']);
+  const native=exact(item,['path','change','nativeAfter'])&&item.change==='M'&&
+   exact(item.nativeAfter,['candidateSha256','insertions'])&&/^[0-9a-f]{64}$/.test(item.nativeAfter.candidateSha256??'')&&Array.isArray(item.nativeAfter.insertions);
+  requireThat((normal||native)&&isSafePreimagePath(item.path)&&
    ['M','A'].includes(item.change),'PREIMAGE_STAGE_MANIFEST_SCOPE_STOP');
+  if(native)validateInsertions(item.nativeAfter.insertions,{filePath:item.path});
   const key=item.path.toLowerCase();
   requireThat(!seen.has(key),'PREIMAGE_STAGE_MANIFEST_SCOPE_STOP');seen.add(key);
  }
  return {scope:'APPROVED_MANIFEST',sourceRoot:PREIMAGE_SOURCE_ROOT,
-  files:manifest.files.map(x=>({path:x.path,change:x.change})),
+  files:manifest.files.map(x=>({path:x.path,change:x.change,...(x.nativeAfter?{nativeAfter:{candidateSha256:x.nativeAfter.candidateSha256,insertions:x.nativeAfter.insertions}}:{})})),
   manifestSha256:expectedSha256,manifestPath};
 }
 
