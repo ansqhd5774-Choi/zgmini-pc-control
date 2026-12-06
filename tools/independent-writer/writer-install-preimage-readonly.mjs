@@ -6,6 +6,8 @@ import {createHash} from 'node:crypto';
 import {inspectPcSource} from './pc-source-readonly.mjs';
 import {readFixedReadonlyBytes} from './fixed-readonly-bytes.mjs';
 import {isSafePreimagePath,PREIMAGE_SOURCE_ROOT} from './preimage-manifest-contract.mjs';
+import {deriveNativeAfterPreview} from './native-after-preview-readonly.mjs';
+import {validateInsertions} from './insert-only-patch.mjs';
 
 const sha256=bytes=>createHash('sha256').update(bytes).digest('hex');
 const SHA40=/^[0-9a-f]{40}$/i;
@@ -54,9 +56,11 @@ const approvedScope=value=>{
    return false;
  const seen=new Set();
  for(const item of value.files){
-  if(!item||Object.keys(item).sort().join('|')!=='change|path'||
-    !isSafePreimagePath(item.path)||!['M','A'].includes(item.change)||
-    seen.has(item.path.toLowerCase()))return false;
+  const normal=item&&Object.keys(item).sort().join('|')==='change|path';
+  const native=item&&Object.keys(item).sort().join('|')==='change|nativeAfter|path'&&
+   item.change==='M'&&item.nativeAfter&&Object.keys(item.nativeAfter).sort().join('|')==='candidateSha256|insertions'&&/^[0-9a-f]{64}$/.test(item.nativeAfter.candidateSha256??'')&&Array.isArray(item.nativeAfter.insertions);
+  if(!(normal||native)||!isSafePreimagePath(item.path)||!['M','A'].includes(item.change)||seen.has(item.path.toLowerCase()))return false;
+  if(native){try{validateInsertions(item.nativeAfter.insertions,{filePath:item.path});}catch{return false;}}
   seen.add(item.path.toLowerCase());
  }
  return value;
@@ -83,7 +87,7 @@ export function readR6OptInStatus(dataRoot,{fileSystem=fs}={}){
 /** The caller may inject fixture dependencies, but never a file list. */
 export function inspectWriterInstallPreimage(dataRoot,{coreTaskXml,
  fileSystem=fs,inspectSource=inspectPcSource,strictPlatform=true,
- approvedPreimageScope=null}={}){
+ approvedPreimageScope=null,candidateSourceSha=null}={}){
  const scope=approvedScope(approvedPreimageScope);
  const result={status:'STATE_UNKNOWN',code:'WRITER_PREIMAGE_SOURCE_UNVERIFIED',
   observedAt:new Date().toISOString(),
@@ -184,6 +188,19 @@ export function inspectWriterInstallPreimage(dataRoot,{coreTaskXml,
   // seven-field requests keep the exact historical 22-path result unchanged.
   result.scopedPreimage.files=filesFor(scope.files.map(x=>x.path),(_,i)=>
    scope.files[i].change==='M');
+  const nativeTargets=scope.files.filter(x=>x.nativeAfter);
+  if(nativeTargets.length){
+   if(!/^[0-9a-f]{40}$/.test(candidateSourceSha??''))return {...result,status:'BLOCKED',code:'WRITER_NATIVE_AFTER_CANDIDATE_SOURCE_MISMATCH'};
+   const preview=deriveNativeAfterPreview({dataRoot:data,candidateRoot:source,
+    candidateSourceSha,files:nativeTargets,fileSystem});
+   result.scopedPreimage.nativeAfterStatus={status:preview.status,code:preview.code,
+    nativeSourceSha:preview.nativeSourceSha??null,nativeManifestSha256:preview.nativeManifestSha256??null,candidateSourceSha:preview.candidateSourceSha??null};
+   if(preview.status!=='PASS')return {...result,status:'BLOCKED',code:'WRITER_NATIVE_AFTER_PREVIEW_UNVERIFIED'};
+   for(const item of preview.nativeAfter){
+    const target=result.scopedPreimage.files.find(x=>x.path===item.path);
+    if(target)target.nativeAfter=item;
+   }
+  }
  }else{
   result.calendar=filesFor(CALENDAR_PREIMAGE_FILES,(_,i)=>i===2);
   result.employmentR6=filesFor(EMPLOYMENT_R6_PREIMAGE_FILES,(_,i)=>i<11);
