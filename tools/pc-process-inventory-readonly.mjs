@@ -4561,7 +4561,7 @@ export function projectWatchdog6199OutcomeReadonly(raw){
     child.state==='SPAWN_FAILED'?
      child.pid===null&&child.startedAt===null&&child.endedAt!==null&&child.errorCode!==null:
     child.state==='EXITED_UNOBSERVED'?
-     child.pid!==null&&child.startedAt!==null&&child.endedAt!==null&&child.reconciledAt!==null:false);
+     child.pid!==null&&child.startedAt!==null&&child.reconciledAt!==null:false);
    if(identity&&valuesValid&&phaseValid){
     childProcess={evidenceState:'VERIFIED',state:child.state,pid:child.pid,
      startedAt:child.startedAt===null?null:stamp(child.startedAt),
