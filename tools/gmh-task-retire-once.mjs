@@ -88,7 +88,7 @@ export function nativeIO(){return {
  disable:()=>disableExact(),
  release:(lock,id,retain)=>releaseInstallClaim({fd:lock.fd,sharedLock:SHARED,requestId:id,retain})
 };}
-export async function retire(proof,io,{digest=sha,marketTask=inspectMarketParquetTask}={}){
+export async function retire(proof,io,{digest=sha,marketTask=inspectMarketParquetTask,verifySource=()=>fileSha(HELPER,PINS.helper)===PINS.helper&&fileSha(CYCLE,PINS.cycle)===PINS.cycle}={}){
  need(proofs.has(proof)&&proof.manifest.taskName===TASK,'GMH_RETIRE_PROOF_REQUIRED');
  const id=proof.request.requestId;
  let lock=null,attempted=false,retain=false,releaseFailed=false,result;
@@ -106,7 +106,7 @@ export async function retire(proof,io,{digest=sha,marketTask=inspectMarketParque
    before.target.triggerCount===1&&before.target.runningInstances===0&&before.target.sourceProcesses===0&&
    before.protected.enabled===false&&SHA64.test(before.protected.xmlSha256??'')&&
    SHA64.test(before.otherTaskDefinitionsSha256??'')&&
-   fileSha(HELPER,PINS.helper)===PINS.helper&&fileSha(CYCLE,PINS.cycle)===PINS.cycle,
+   verifySource()===true,
    'GMH_RETIRE_PREIMAGE_STOP');
   need(digest(Buffer.from(before.target.xml,'utf8'))===PINS.xml,'GMH_RETIRE_PREIMAGE_XML_STOP');
   await io.claim(lock,id);
@@ -139,9 +139,7 @@ export async function retire(proof,io,{digest=sha,marketTask=inspectMarketParque
    after.otherTaskDefinitionsSha256===before.otherTaskDefinitionsSha256&&
    mpAfter.status==='PASS'&&mpAfter.taskEnabled===false&&
    mpAfter.taskXmlSha256===PINS.protectedSchtasksXml&&
-   mpAfter.entryFileSha256===PINS.protectedEntry&&
-   fileSha(HELPER,PINS.helper)===PINS.helper&&
-   fileSha(CYCLE,PINS.cycle)===PINS.cycle,
+   mpAfter.entryFileSha256===PINS.protectedEntry&&verifySource()===true,
    'GMH_RETIRE_POSTCHECK_STOP');
   result={...base,status:'PASS',code:'GMH_EXACT_TASK_DISABLED_READBACK_VERIFIED',
    taskDisabled:true,taskChanges:1,protectedTaskUnchanged:true,
