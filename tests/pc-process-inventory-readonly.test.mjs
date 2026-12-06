@@ -20,7 +20,7 @@ import {safeRuntimeSignals} from '../tools/automation-status.mjs';
 import {inspectCiControllerBReceiverReadOnly,inspectCiControllerBPolicyCasReadonly} from '../tools/pc-process-inventory-readonly.mjs';
 import assert from 'node:assert/strict';
 import {classifyInstalledReconciliationProof,main as maintenanceRecoveryMain} from '../tools/maintenance-recovery.mjs';
-import {authenticateProcess,collect,sanitizeProbe,sanitizeMaintenanceStatus,project2960MaintenanceStatus,project3409MaintenanceStatus,compact3409ProcessResult,projectEr1PostcheckLinkReadonly,assess3409OriginalLeaseLineage,project3516MaintenanceStatus,compact3516ProcessResult,assess3516OriginalLeaseLineage,project4938MaintenanceStatus,compact4938ProcessResult,assess4938OriginalLeaseLineage,project3409PauseWindows,compare2960ProtectedBaseline,classify2960ProtectionDifference,assess2960OriginalLeaseLineage,compact2960ProcessResult,projectD05WriterCheckpoint,compactD05WriterResult,inspectD05PrivateFinalReceiptReadonly,classify996LeaseCorrelation,inspect996LeaseCorrelation,classify1501LeaseCorrelation,inspect1501LeaseCorrelation,classify1501RecoveryCheckpoint,classify1841RecoveryCheckpoint,summarize2094StageStatus,inspect2094StageReadonly,collect2094HistoricalStageReadonly,project2505RecoveryReadonly,inspect2505RecoveryReadonly,inspect2505RecoveryByteProof,collect2505HistoricalRecoveryReadonly,project2505WriterSourceOnlyDelta,inspect1841LeaseCorrelation,inspectW052821RecoveryCasReadonly,inspectW052821CheckoutReadonly,collectW052821RecoveryReadonly,classifyW052821OwnerPidChronology,sanitizeW05OperatorTopologyProbe,collectW05OperatorTopology,w05OperatorTopologyText,projectObservedProviderHosts,classify1501BacklogBytes,inspect1501BacklogReadonly,sanitizeRuntimeSignals,sanitizeDedicatedRunnerEvidence,projectTargetEndpointStatus,serializeProcessResult,toText,projectMaintenanceReceiverReadonly,collectMaintenanceReceiverReadonly,SCHEMA,TITLE,ROLE_OPERATION}
+import {authenticateProcess,collect,sanitizeProbe,sanitizeMaintenanceStatus,project2960MaintenanceStatus,project3409MaintenanceStatus,compact3409ProcessResult,projectEr1PostcheckLinkReadonly,assess3409OriginalLeaseLineage,project3516MaintenanceStatus,compact3516ProcessResult,assess3516OriginalLeaseLineage,project4938MaintenanceStatus,compact4938ProcessResult,assess4938OriginalLeaseLineage,project3409PauseWindows,compare2960ProtectedBaseline,classify2960ProtectionDifference,assess2960OriginalLeaseLineage,compact2960ProcessResult,projectD05WriterCheckpoint,compactD05WriterResult,inspectD05PrivateFinalReceiptReadonly,classify996LeaseCorrelation,inspect996LeaseCorrelation,classify1501LeaseCorrelation,inspect1501LeaseCorrelation,classify1501RecoveryCheckpoint,classify1841RecoveryCheckpoint,summarize2094StageStatus,inspect2094StageReadonly,collect2094HistoricalStageReadonly,project2505RecoveryReadonly,inspect2505RecoveryReadonly,inspect2505RecoveryByteProof,collect2505HistoricalRecoveryReadonly,project2505WriterSourceOnlyDelta,inspect1841LeaseCorrelation,inspectW052821RecoveryCasReadonly,inspectW052821CheckoutReadonly,collectW052821RecoveryReadonly,classifyW052821OwnerPidChronology,sanitizeW05OperatorTopologyProbe,collectW05OperatorTopology,w05OperatorTopologyText,projectObservedProviderHosts,classify1501BacklogBytes,inspect1501BacklogReadonly,sanitizeRuntimeSignals,sanitizeDedicatedRunnerEvidence,projectTargetEndpointStatus,serializeProcessResult,toText,projectMaintenanceReceiverReadonly,collectMaintenanceReceiverReadonly,SCHEMA,TITLE,ROLE_OPERATION,collectMarketTaskAndLegacyGmhReadonly}
  from '../tools/pc-process-inventory-readonly.mjs';
 import {inspect3160RecoveryCasReadonly,inspectGenericRecoveryCasReadonly,inspectPreSwitchProtectionReadonly,inspectSuccessfulProtectionHistoryReadonly,inspect5667WriterOverlapReadonly} from '../tools/pc-process-inventory-readonly.mjs';
 import {inspect3160RollbackPreflightReadonly} from '../tools/pc-process-inventory-readonly.mjs';
@@ -4809,4 +4809,27 @@ test('fixed 5829 checkpoint projects original identity, actual readiness and mis
   assert.equal(inspect5829RecoveryCheckpointReadonly(opts).originalReconciliation,'VERIFIED_PASS');
   assert.equal(inspect5829RecoveryCheckpointReadonly({...opts,now:now+30001}).ready2Fresh,false);
  }finally{fs.rmSync(tmp,{recursive:true,force:true})}
+});
+
+test('market task readonly returns only exact legacy GMH fingerprint and task roster',async()=>{
+ const fp={name:'ZGMINI-PC-GetMarketHistory-ETF',enabled:true,state:'Ready',xmlSha256:'a'.repeat(64),actionSha256:'b'.repeat(64),principalSha256:'c'.repeat(64),actionCount:1,triggerCount:3,runningInstances:0,lastRunTimeUtc:'2026-12-06T08:00:00Z',lastTaskResult:0};
+ const result=await collectMarketTaskAndLegacyGmhReadonly({
+  marketTask:()=>({status:'PASS',code:'MARKETPARQUET_TASK_SOURCE_FINGERPRINTED'}),
+  serviceTask:async()=>({status:'PASS',snapshot:{taskStatus:'OK',taskFingerprintStatus:'OK',tasks:[{name:fp.name,state:'Ready'},{name:'ZGMINI-PC-Local-Core',state:'Running'}],taskFingerprints:[fp]}})
+ });
+ assert.equal(result.status,'PASS');
+ assert.equal(result.legacyGmhTask.enabled,true);
+ assert.equal(result.legacyGmhTask.runningInstances,0);
+ assert.equal(result.legacyGmhTask.actionSha256,'b'.repeat(64));
+ assert.deepEqual(result.taskInventory.tasks.map(x=>x.name),[fp.name,'ZGMINI-PC-Local-Core']);
+ assert.equal(result.providerCalls,0);assert.equal(result.taskChanges,0);
+});
+test('market task readonly does not promote missing fingerprint or task inventory',async()=>{
+ const result=await collectMarketTaskAndLegacyGmhReadonly({
+  marketTask:()=>({status:'PASS'}),
+  serviceTask:async()=>({status:'STATE_UNKNOWN',snapshot:null})
+ });
+ assert.equal(result.status,'PARTIAL');
+ assert.equal(result.legacyGmhTask.status,'UNVERIFIED');
+ assert.equal(result.legacyGmhTask.xmlSha256,null);
 });
