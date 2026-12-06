@@ -70,7 +70,7 @@ test('read-only inspector reports PASS only for eight exact single-action finger
  const run=await inspectActiveTaskActionFingerprintsReadonly({
   platform:'win32',systemRoot:'C:/Windows',
   spawnImpl:(exe,args,options)=>{
-   assert.match(exe,/powershell\\.exe$/i);
+   assert.match(exe,/powershell\.exe$/i);
    assert.equal(options.shell,false);
    commandLineWasHidden=true;
    return {status:0,stdout:JSON.stringify(fixture),stderr:''};
