@@ -1,0 +1,9 @@
+schema=ZGMINI_PC_RESULT_V1
+jobId=run-47674782142-1-seat-1
+requestId=pc-update-0596f0b5-28d6-4459-8faa-48a4267b1b5f-postcheck
+operation=core-status
+seat=1
+status=PASS
+code=PUBLIC_RESULT_CODE_REDACTED
+actualExecutionSha=283b8a426b7b360bc5ecce6139dd9cfc64823eed
+reportTransfer={"status":"SUMMARY_ONLY","code":"PUBLIC_REPOSITORY_REDACTED"}
