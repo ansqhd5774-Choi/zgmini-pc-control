@@ -4885,10 +4885,14 @@ test('fixed #6199 readonly probe admits only the exact operating inventory scope
  assert.equal(admitted.watchdog6199OutcomeReadonly,true);
  assert.throws(()=>authenticateProcess(scoped,env,'handoff'));
  for(const probe of ['watchdog-6199-refresh-outcome-readonly;cmd',
-  'watchdog-6199-refresh-outcome-readonly-other','watchdog-6128-refresh-cas-readonly']){
+  'watchdog-6199-refresh-outcome-readonly-other']){
   assert.throws(()=>authenticateProcess({...e,issue:{...e.issue,
    body:JSON.stringify({...raw,probe})}},env,'operating'));
  }
+ const legacy6128=authenticateProcess({...e,issue:{...e.issue,
+  body:JSON.stringify({...raw,probe:'watchdog-6128-refresh-cas-readonly'})}},env,'operating');
+ assert.equal(legacy6128.watchdog6128RefreshCasReadonly,true);
+ assert.equal(legacy6128.watchdog6199OutcomeReadonly,undefined);
  assert.throws(()=>authenticateProcess({...scoped,issue:{...scoped.issue,
   body:JSON.stringify({...JSON.parse(scoped.issue.body),path:'E:/private'})}},env,'operating'));
 });
