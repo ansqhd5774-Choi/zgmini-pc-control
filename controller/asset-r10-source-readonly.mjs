@@ -6,6 +6,7 @@ import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {inspectPcSource} from './pc-source-readonly.mjs';
 import {readFixedReadonlyBytes} from './fixed-readonly-bytes.mjs';
+import {coreSourceContextForDataRoot} from './core-source-context.mjs';
 
 export const R10_SOURCE_FILES=Object.freeze([
  'lib/diagnostic-layer/asset-bubble-r10-raw-evidence-r1.mjs',
@@ -36,7 +37,7 @@ function readApprovedSha(dataRoot,{fileSystem=fs}={}){
  *  Production always passes only the fixed dataRoot and Core Task XML.
  */
 export function inspectAssetR10SourceBytes(dataRoot,{coreTaskXml,
- fileSystem=fs,inspectSource=inspectPcSource,strictPlatform=true}={}){
+ fileSystem=fs,inspectSource=inspectPcSource,strictPlatform=true,sourceContext=coreSourceContextForDataRoot}={}){
  const result={status:'BLOCKED',code:'ASSET_R10_SOURCE_PATH_UNVERIFIED',
   evidenceLevel:'READONLY_SOURCE_BYTES_NOT_LIVE_PROCESS',
   pcOperationalApprovedSha:null,lastWriterSourceSha:null,
@@ -55,6 +56,23 @@ export function inspectAssetR10SourceBytes(dataRoot,{coreTaskXml,
     (strictPlatform&&path.parse(root).root.toLowerCase()!=='e:\\'))return result;
  }catch{return result;}
  result.pcOperationalApprovedSha=readApprovedSha(data,{fileSystem});
+ const context=sourceContext(data);
+ if(context&&context.mode!=='LEGACY'){
+  const identity=context.operational;
+  if(!identity)return {...result,code:'ASSET_R10_NATIVE_SOURCE_UNVERIFIED'};
+  const expected=new Map(identity.files.map(f=>[f.path,f.sha256]));
+  let changed=false;
+  result.files=R10_SOURCE_FILES.map(relative=>{
+   const read=readFixedReadonlyBytes(path.join(identity.root,...relative.split('/')),{fileSystem,verifiedRoot:identity.root,maxBytes:MAX_FILE_BYTES});
+   if(!read.ok){if(expected.has(relative))changed=true;return {path:relative,exists:false,sha256:null};}
+   const digest=sha256(read.bytes);if(expected.get(relative)!==digest)changed=true;
+   return {path:relative,exists:true,sha256:digest};
+  });
+  return {...result,status:changed?'BLOCKED':'PASS',code:changed?'ASSET_R10_NATIVE_SOURCE_BYTES_CHANGED':'ASSET_R10_NATIVE_SOURCE_BYTES_READONLY',
+   evidenceLevel:'VERIFIED_NATIVE_MANIFEST_SOURCE_BYTES',pcOperationalApprovedSha:identity.sourceSha,
+   sourceScope:identity.scope,sourceIdentityConsistent:!changed,runtimeSourceVerified:!!context.active&&!changed,
+   coreTaskSourceLinked:!!context.active,sourceCandidate:{type:identity.scope,path:'projects/core-releases/'+identity.sourceSha,head:identity.sourceSha,trackedClean:true}};
+ }
  let trace;
  try{trace=inspectSource({dataRoot:data,coreTaskXml});}
  catch{return {...result,code:'ASSET_R10_TASK_TRACE_UNVERIFIED'};}
