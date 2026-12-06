@@ -87,7 +87,7 @@ export function readR6OptInStatus(dataRoot,{fileSystem=fs}={}){
 /** The caller may inject fixture dependencies, but never a file list. */
 export function inspectWriterInstallPreimage(dataRoot,{coreTaskXml,
  fileSystem=fs,inspectSource=inspectPcSource,strictPlatform=true,
- approvedPreimageScope=null}={}){
+ approvedPreimageScope=null,candidateSourceSha=null}={}){
  const scope=approvedScope(approvedPreimageScope);
  const result={status:'STATE_UNKNOWN',code:'WRITER_PREIMAGE_SOURCE_UNVERIFIED',
   observedAt:new Date().toISOString(),
@@ -190,8 +190,9 @@ export function inspectWriterInstallPreimage(dataRoot,{coreTaskXml,
    scope.files[i].change==='M');
   const nativeTargets=scope.files.filter(x=>x.nativeAfter);
   if(nativeTargets.length){
+   if(!/^[0-9a-f]{40}$/.test(candidateSourceSha??'')||candidateSourceSha!==result.sourceHead)return {...result,status:'BLOCKED',code:'WRITER_NATIVE_AFTER_CANDIDATE_SOURCE_MISMATCH'};
    const preview=deriveNativeAfterPreview({dataRoot:data,candidateRoot:source,
-    candidateSourceSha:result.sourceHead,files:nativeTargets,fileSystem});
+    candidateSourceSha,files:nativeTargets,fileSystem});
    result.scopedPreimage.nativeAfterStatus={status:preview.status,code:preview.code,
     nativeSourceSha:preview.nativeSourceSha??null,nativeManifestSha256:preview.nativeManifestSha256??null};
    if(preview.status!=='PASS')return {...result,status:'BLOCKED',code:'WRITER_NATIVE_AFTER_PREVIEW_UNVERIFIED'};
