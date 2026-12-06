@@ -58,7 +58,7 @@ function powershell(script){
  const r=spawnSync(exe,['-NoProfile','-NonInteractive','-EncodedCommand',Buffer.from(script,'utf16le').toString('base64')],{encoding:'utf8',windowsHide:true,shell:false,timeout:45000,maxBuffer:262144});
  need(!r.error,'GMH_RETIRE_POWERSHELL_LAUNCH_STOP');
  need(r.status===0&&typeof r.stdout==='string'&&r.stdout.length<262144,'GMH_RETIRE_POWERSHELL_EXIT_STOP');
- let x;try{x=JSON.parse(r.stdout.replace(/^\\uFEFF/,'').trim())}catch{need(false,'GMH_RETIRE_POWERSHELL_JSON_STOP')}
+ let x;try{x=JSON.parse(r.stdout.replace(/^\uFEFF/,'').trim())}catch{need(false,'GMH_RETIRE_POWERSHELL_JSON_STOP')}
  if(x?.readFailed===true){
   need(/^GMH_RETIRE_READ_[A-Z0-9_]{3,80}_FAILED$/.test(x.code??''),'GMH_RETIRE_POWERSHELL_READ_CODE_STOP');
   need(false,x.code);
@@ -71,7 +71,7 @@ $stage='TASK_SCHEDULER_CONNECT'
 try{
  $targetName='ZGMINI-PC-GetMarketHistory-ETF';$protectedName='ZGMINI-PC-MarketParquet-ETF'
  $service=New-Object -ComObject Schedule.Service;$service.Connect()
- $stage='TASK_FOLDER_READ';$folder=$service.GetFolder('\\')
+ $stage='TASK_FOLDER_READ';$folder=$service.GetFolder('\')
  $stage='TARGET_TASK_READ';$target=Get-ScheduledTask -TaskName $targetName -ErrorAction Stop
  $stage='PROTECTED_TASK_READ';$protected=Get-ScheduledTask -TaskName $protectedName -ErrorAction Stop
  $stage='TARGET_XML_READ';$xml=Export-ScheduledTask -TaskName $targetName -ErrorAction Stop
