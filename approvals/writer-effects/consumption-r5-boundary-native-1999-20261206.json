@@ -1,0 +1,23 @@
+{
+  "schema": "ZGMINI_WRITER_NATIVE_CORE_EFFECT_V1",
+  "mode": "ACTIVATE",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "candidateSourceSha": "204648436c092ab1fbce867928d35c35ebd23277",
+  "preimageIssueNumber": 6069,
+  "preimageRequestId": "pc-1999-consumption-boundary-native-preimage-20261206-01",
+  "preimageManifestPath": "approvals/writer-preimage/consumption-r5-boundary-native-1999-20261206.json",
+  "preimageManifestSha256": "d73a664fd12c3271fff1bfed6b25eb22f7258e93c13c27e9a856f2f0ae207f54",
+  "preimageExecutionSha": "801fdd5c223855b8866f18e113edb4c3d43c9b06",
+  "files": [
+    {
+      "path": "worker/consumption-r5-reader.mjs",
+      "change": "M",
+      "afterSha256": "8a200a35168512313df49ee4ab9017d1eb53198aaafd94af2ad1fb72da523342"
+    },
+    {
+      "path": "lib/economic-consumption-stored-display-r4.mjs",
+      "change": "M",
+      "afterSha256": "87f69519cee9338296ba9f86e0e406035ccfda0231be84f940edcdadf3c7bf61"
+    }
+  ]
+}
