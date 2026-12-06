@@ -4995,6 +4995,23 @@ test('fixed #6199 projection refuses a mismatched request ledger and only proves
  assert.equal(proven.automaticRetryAllowed,false);
 });
 
+test('#6199 readonly projection accepts the installer's exact pre-terminal RUNNING journal',()=>{
+ const result=projectWatchdog6199OutcomeReadonly({
+  ledgerFileState:'ABSENT',
+  journalFileState:'READ',
+  journal:{requestId:'61280000-0000-4000-8000-202612070001',
+   status:'RUNNING',stage:'CLAIMED'},
+  receiverFileState:'ABSENT',lockOwnerFileState:'ABSENT',
+  recoveryMarkerFileState:'ABSENT'
+ });
+ assert.equal(result.status,'READ_ONLY_OBSERVED');
+ assert.equal(result.installJournal.status,'RUNNING');
+ assert.equal(result.installJournal.code,'INSTALL_JOURNAL_RUNNING');
+ assert.equal(result.installJournal.stage,'CLAIMED');
+ assert.equal(result.installJournal.identityVerified,true);
+ assert.equal(result.installSuccessProven,false);
+ assert.equal(result.automaticRetryAllowed,false);
+});
 test('market task readonly returns only exact legacy GMH fingerprint and task roster',async()=>{
  const fp={name:'ZGMINI-PC-GetMarketHistory-ETF',enabled:true,state:'Ready',xmlSha256:'a'.repeat(64),actionSha256:'b'.repeat(64),principalSha256:'c'.repeat(64),actionCount:1,triggerCount:3,runningInstances:0,sourceProcesses:0,lastRunTimeUtc:'2026-12-06T08:00:00Z',lastTaskResult:0};
  const result=await collectMarketTaskAndLegacyGmhReadonly({
