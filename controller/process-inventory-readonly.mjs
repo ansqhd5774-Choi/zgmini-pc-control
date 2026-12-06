@@ -39,10 +39,11 @@ try{
  $service=New-Object -ComObject Schedule.Service;$service.Connect()
  $comTask=$service.GetFolder('\').GetTask($targetName)
  $instances=[int]$comTask.GetInstances(0).Count
+ $sourceProcesses=[int]@(Get-CimInstance -ClassName Win32_Process -Filter "Name='node.exe'" -ErrorAction Stop | Where-Object { $_.CommandLine -like '*r181-primary-cycle.mjs*' }).Count
  $info=Get-ScheduledTaskInfo -TaskName $targetName -ErrorAction Stop
  $lastRun=$null
  if($info.LastRunTime -and $info.LastRunTime -gt [datetime]::MinValue){$lastRun=$info.LastRunTime.ToUniversalTime().ToString('o')}
- $taskFingerprints=@([pscustomobject]@{name=$targetName;enabled=[bool]$target.Settings.Enabled;state=[string]$target.State;xmlSha256=$xmlHash;actionSha256=$actionHash;actionCount=$actions.Count;triggerCount=@($target.Triggers).Count;principalSha256=$principalHash;runningInstances=$instances;lastRunTimeUtc=$lastRun;lastTaskResult=[int]$info.LastTaskResult})
+ $taskFingerprints=@([pscustomobject]@{name=$targetName;enabled=[bool]$target.Settings.Enabled;state=[string]$target.State;xmlSha256=$xmlHash;actionSha256=$actionHash;actionCount=$actions.Count;triggerCount=@($target.Triggers).Count;principalSha256=$principalHash;runningInstances=$instances;sourceProcesses=$sourceProcesses;lastRunTimeUtc=$lastRun;lastTaskResult=[int]$info.LastTaskResult})
 }catch{$taskFingerprintStatus='UNAVAILABLE'}
 $startup=@();$startupStatus='OK'
 try{$folder=Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\Startup';if(Test-Path -LiteralPath $folder -PathType Container){$startup=@(Get-ChildItem -LiteralPath $folder -File -ErrorAction Stop | Where-Object {$_.Name -match '(?i)^ZGMINI[-_. ]'} | Select-Object -First 24 | ForEach-Object {[string]$_.Name})}}catch{$startupStatus='UNAVAILABLE'}
@@ -97,6 +98,7 @@ function sanitizeServiceTaskSnapshot(raw){
    !/^[a-f0-9]{64}$/.test(x.principalSha256??'')||x.actionCount!==1||
    !Number.isSafeInteger(x.triggerCount)||x.triggerCount<0||x.triggerCount>64||
    !Number.isSafeInteger(x.runningInstances)||x.runningInstances<0||x.runningInstances>32||
+   !Number.isSafeInteger(x.sourceProcesses)||x.sourceProcesses<0||x.sourceProcesses>128||
    !(x.lastRunTimeUtc===null||(typeof x.lastRunTimeUtc==='string'&&Number.isFinite(Date.parse(x.lastRunTimeUtc))))||
    !Number.isSafeInteger(x.lastTaskResult))return null;
   return {name:x.name,enabled:x.enabled,state:x.state,xmlSha256:x.xmlSha256,actionSha256:x.actionSha256,
