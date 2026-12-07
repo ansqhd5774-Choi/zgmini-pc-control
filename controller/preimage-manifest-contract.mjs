@@ -4,23 +4,28 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
 
-const validateInsertions=(insertions,{filePath=null}={})=>{
+const EXACT_REPLACE_PATHS=new Set(['scripts/pc-writer/local-cycle.mjs','scripts/pc-writer/run-local.mjs']);
+const SEC_CORE_SELECTORS=new Set(['@zgmini:sec-core:entry','@zgmini:sec-core:quota']);
+
+/** Validate bounded insertion operations for native-after preimage manifests and workers. */
+export function validateInsertions(insertions,{filePath=null}={}){
  if(!Array.isArray(insertions)||insertions.length<1||insertions.length>16)throw Object.assign(Error('WRITER_B_INSERT_COUNT_STOP'),{code:'WRITER_B_INSERT_COUNT_STOP'});
  let total=0;const seen=new Set();
  for(const op of insertions){
   const valid=op&&typeof op==='object'&&!Array.isArray(op)&&Object.keys(op).sort().join('|')==='anchor|position|text'&&
-   (['before','after'].includes(op.position)||op.position==='replace-exact'&&['scripts/pc-writer/local-cycle.mjs','scripts/pc-writer/run-local.mjs'].includes(filePath))&&
+   (['before','after'].includes(op.position)||op.position==='replace-exact'&&EXACT_REPLACE_PATHS.has(filePath))&&
    typeof op.anchor==='string'&&op.anchor.length>=8&&op.anchor.length<=500&&!/[\r\n\0]/.test(op.anchor)&&
    typeof op.text==='string'&&op.text.length>=2&&op.text.length<=4096&&op.text.endsWith('\n')&&!op.text.includes('\r')&&!op.text.includes('\0');
   if(!valid)throw Object.assign(Error('WRITER_B_INSERT_CONTRACT_STOP'),{code:'WRITER_B_INSERT_CONTRACT_STOP'});
   if(op.position==='replace-exact'&&(op.anchor.startsWith('@zgmini:')||op.text.slice(0,-1)===op.anchor))throw Object.assign(Error('WRITER_B_EXACT_REPLACE_CONTRACT_STOP'),{code:'WRITER_B_EXACT_REPLACE_CONTRACT_STOP'});
-  if(op.anchor.startsWith('@zgmini:sec-core:')&&!['@zgmini:sec-core:entry','@zgmini:sec-core:quota'].includes(op.anchor))throw Object.assign(Error('WRITER_B_INSERT_SELECTOR_UNKNOWN_STOP'),{code:'WRITER_B_INSERT_SELECTOR_UNKNOWN_STOP'});
+  if(op.anchor.startsWith('@zgmini:sec-core:')&&!SEC_CORE_SELECTORS.has(op.anchor))throw Object.assign(Error('WRITER_B_INSERT_SELECTOR_UNKNOWN_STOP'),{code:'WRITER_B_INSERT_SELECTOR_UNKNOWN_STOP'});
   total+=Buffer.byteLength(op.anchor)+Buffer.byteLength(op.text);
-  if(total>12000||seen.has(op.anchor))throw Object.assign(Error('WRITER_B_INSERT_DUPLICATE_ANCHOR_STOP'),{code:'WRITER_B_INSERT_DUPLICATE_ANCHOR_STOP'});
+  if(total>12000)throw Object.assign(Error('WRITER_B_INSERT_BYTES_STOP'),{code:'WRITER_B_INSERT_BYTES_STOP'});
+  if(seen.has(op.anchor))throw Object.assign(Error('WRITER_B_INSERT_DUPLICATE_ANCHOR_STOP'),{code:'WRITER_B_INSERT_DUPLICATE_ANCHOR_STOP'});
   seen.add(op.anchor);
  }
  return insertions;
-};
+}
 const sha256=bytes=>createHash('sha256').update(bytes).digest('hex');
 const fail=code=>{throw Object.assign(new Error(code),{code});};
 const requireThat=(ok,code)=>{if(!ok)fail(code);};
@@ -46,6 +51,34 @@ export function isSafePreimagePath(value){
  return typeof value==='string'&&(RELATIVE_FILE.test(value)||CNN_TS_DEPENDENCIES.has(value))&&value.length<=180&&
   !value.split('/').some(s=>!s||s==='.'||s==='..');
 }
+/** Validate a nativeAfter intent object containing bounded insertions. */
+export function validateNativeAfterIntent(value,{filePath}={}){
+ if(!exact(value,['insertions'])||!Array.isArray(value.insertions))return false;
+ try{validateInsertions(value.insertions,{filePath});return true;}catch{return false;}
+}
+
+/** Single-source validation for staged/runtime approved preimage scope objects. */
+export function validateApprovedPreimageScope(value){
+ if(value===null||value===undefined)return null;
+ if(value?.scope!=='APPROVED_MANIFEST'||value.sourceRoot!==PREIMAGE_SOURCE_ROOT||
+   typeof value.manifestPath!=='string'||!SCOPE_PATH.test(value.manifestPath)||
+   !/^[0-9a-f]{64}$/.test(value.manifestSha256??'')||
+   !Array.isArray(value.files)||value.files.length<1||value.files.length>32)
+  return false;
+ const seen=new Set();
+ for(const item of value.files){
+  const normal=exact(item,['path','change']);
+  const native=exact(item,['path','change','nativeAfter'])&&item.change==='M'&&
+   validateNativeAfterIntent(item.nativeAfter,{filePath:item.path});
+  if(!(normal||native)||!isSafePreimagePath(item.path)||!['M','A'].includes(item.change))
+   return false;
+  const key=item.path.toLowerCase();
+  if(seen.has(key))return false;
+  seen.add(key);
+ }
+ return value;
+}
+
 export function validatePreimageApproval(bytes,{expectedSha256,manifestPath}={}){
  requireThat(Buffer.isBuffer(bytes)&&bytes.length>30&&bytes.length<=16_384,
   'PREIMAGE_STAGE_MANIFEST_SCOPE_STOP');

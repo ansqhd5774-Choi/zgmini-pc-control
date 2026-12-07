@@ -3,9 +3,11 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import {fileURLToPath} from 'node:url';
 import {createHash} from 'node:crypto';
 import {inspectWriterInstallPreimage,CALENDAR_PREIMAGE_FILES,
  EMPLOYMENT_R6_PREIMAGE_FILES} from '../controller/writer-install-preimage-readonly.mjs';
+import {validatePreimageApproval,validateApprovedPreimageScope} from '../controller/preimage-manifest-contract.mjs';
 
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
 const SHA='a'.repeat(40);
@@ -167,5 +169,31 @@ test('approved scoped preimage selects identity-only trace without changing lega
   assert.equal(scoped.code,'WRITER_APPROVED_PREIMAGE_READONLY');
   assert.equal(scoped.scopedPreimage.files.length,1);
   assert.equal(scoped.operationalWrites,0);
+ }finally{f.finish();}
+});
+
+test('all real approvals/writer-preimage manifests pass single-source contract and worker scope validation',()=>{
+ const approvalsDir=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..','approvals','writer-preimage');
+ const manifestFiles=fs.readdirSync(approvalsDir).filter(name=>name.endsWith('.json')).sort();
+ assert.ok(manifestFiles.length>0);
+ const f=fixture();
+ try{
+  for(const name of manifestFiles){
+   const bytes=fs.readFileSync(path.join(approvalsDir,name));
+   const manifestPath=`approvals/writer-preimage/${name}`;
+   const approved=validatePreimageApproval(bytes,{expectedSha256:sha(bytes),manifestPath});
+   assert.equal(validateApprovedPreimageScope(approved),approved,manifestPath);
+  }
+  const nativeManifestPath='approvals/writer-preimage/ionq-supplemental-1883-native-after-20261206.json';
+  const nativeBytes=fs.readFileSync(path.join(approvalsDir,'ionq-supplemental-1883-native-after-20261206.json'));
+  const nativeScope=validatePreimageApproval(nativeBytes,{expectedSha256:sha(nativeBytes),manifestPath:nativeManifestPath});
+  const workerResult=inspectWriterInstallPreimage(f.data,{strictPlatform:false,inspectSource:f.trace,approvedPreimageScope:nativeScope});
+  assert.notEqual(workerResult.code,'WRITER_PREIMAGE_SCOPE_UNAPPROVED');
+  const malformedNative=structuredClone(nativeScope);
+  malformedNative.files[0].nativeAfter.candidateSha256='a'.repeat(64);
+  assert.equal(validateApprovedPreimageScope(malformedNative),false);
+  const blocked=inspectWriterInstallPreimage(f.data,{strictPlatform:false,inspectSource:f.trace,approvedPreimageScope:malformedNative});
+  assert.equal(blocked.status,'BLOCKED');
+  assert.equal(blocked.code,'WRITER_PREIMAGE_SCOPE_UNAPPROVED');
  }finally{f.finish();}
 });
