@@ -7,7 +7,8 @@ import {execFileSync} from 'node:child_process';
 import {TextDecoder} from 'node:util';
 import {inspectPcSource} from './pc-source-readonly.mjs';
 import {readFixedReadonlyBytes} from './fixed-readonly-bytes.mjs';
-import {isSafePreimagePath,PREIMAGE_SOURCE_ROOT} from './preimage-manifest-contract.mjs';
+import {isSafePreimagePath,PREIMAGE_SOURCE_ROOT,validateInsertions,validateNativeAfterIntent,validateApprovedPreimageScope} from './preimage-manifest-contract.mjs';
+export {validateInsertions,validateNativeAfterIntent};
 
 const sha256=bytes=>createHash('sha256').update(bytes).digest('hex');
 const SHA40=/^[0-9a-f]{40}$/i;
@@ -65,40 +66,6 @@ export function insertionAnchorIndices(lines,anchor,{filePath=null}={}){
  }
  return lines.flatMap((line,index)=>line===anchor?[index]:[]);
 }
-const nativePatchKeys=(obj,list)=>obj!==null&&typeof obj==='object'&&
- !Array.isArray(obj)&&Object.keys(obj).length===list.length&&
- list.every(k=>Object.hasOwn(obj,k));
-
-// Exact-line replacement is an explicit, narrowly scoped overlay effect.
-// The older insertion-only preview contract continues to reject it.
-const EXACT_REPLACE_PATHS=new Set(['scripts/pc-writer/local-cycle.mjs','scripts/pc-writer/run-local.mjs']);
-export function validateInsertions(insertions,{filePath=null}={}){
- nativePatchNeed(Array.isArray(insertions)&&insertions.length>=1&&insertions.length<=16,
-  'WRITER_B_INSERT_COUNT_STOP');
- let total=0;
- const seen=new Set();
- for(const op of insertions){
-  nativePatchNeed(nativePatchKeys(op,['anchor','position','text'])&&
-   (['before','after'].includes(op.position)||
-    op.position==='replace-exact'&&EXACT_REPLACE_PATHS.has(filePath))&&
-   typeof op.anchor==='string'&&op.anchor.length>=8&&op.anchor.length<=500&&
-   !/[\r\n\0]/.test(op.anchor)&&
-   typeof op.text==='string'&&op.text.length>=2&&op.text.length<=4096&&
-   op.text.endsWith('\n')&&!op.text.includes('\r')&&!op.text.includes('\0'),
-   'WRITER_B_INSERT_CONTRACT_STOP');
-  if(op.position==='replace-exact'){
-   nativePatchNeed(!op.anchor.startsWith('@zgmini:')&&op.text.slice(0,-1)!==op.anchor,'WRITER_B_EXACT_REPLACE_CONTRACT_STOP');
-  }
-  if(op.anchor.startsWith('@zgmini:sec-core:'))
-   nativePatchNeed(Object.hasOwn(NATIVE_PATCH_SEC_CORE_SELECTORS,op.anchor),'WRITER_B_INSERT_SELECTOR_UNKNOWN_STOP');
-  total+=Buffer.byteLength(op.anchor)+Buffer.byteLength(op.text);
-  nativePatchNeed(total<=12000,'WRITER_B_INSERT_BYTES_STOP');
-  nativePatchNeed(!seen.has(op.anchor),'WRITER_B_INSERT_DUPLICATE_ANCHOR_STOP');
-  seen.add(op.anchor);
- }
- return insertions;
-}
-
 export function applyApprovedInsertions(original,insertions,{filePath=null}={}){
  nativePatchNeed(Buffer.isBuffer(original)&&original.length>=1&&original.length<=2_000_000,
   'WRITER_B_INSERT_PREIMAGE_BYTES_STOP');
@@ -220,32 +187,6 @@ export function deriveNativeAfterPreview({dataRoot,candidateRoot,candidateSource
 
 const safeOption=value=>value===true?'ENABLED':value===false?'DISABLED':
  value===undefined?'ABSENT':'UNRECOGNIZED';
-export function validateNativeAfterIntent(value,{filePath}={}){
- if(!value||typeof value!=='object'||Array.isArray(value)||
-   Object.keys(value).sort().join('|')!=='insertions'||!Array.isArray(value.insertions))
-  return false;
- try{validateInsertions(value.insertions,{filePath});return true;}catch{return false;}
-}
-
-const approvedScope=value=>{
- if(value===null||value===undefined)return null;
- if(value?.scope!=='APPROVED_MANIFEST'||value.sourceRoot!==PREIMAGE_SOURCE_ROOT||
-   typeof value.manifestPath!=='string'||
-   !/^approvals\/writer-preimage\/[a-z0-9][a-z0-9-]{3,79}\.json$/.test(value.manifestPath)||
-   !/^[0-9a-f]{64}$/.test(value.manifestSha256??'')||
-   !Array.isArray(value.files)||value.files.length<1||value.files.length>32)
-   return false;
- const seen=new Set();
- for(const item of value.files){
-  const normal=item&&Object.keys(item).sort().join('|')==='change|path';
-  const native=item&&Object.keys(item).sort().join('|')==='change|nativeAfter|path'&&
-   item.change==='M'&&validateNativeAfterIntent(item.nativeAfter,{filePath:item.path});
-  if(!(normal||native)||!isSafePreimagePath(item.path)||!['M','A'].includes(item.change)||seen.has(item.path.toLowerCase()))return false;
-  if(native){try{validateInsertions(item.nativeAfter.insertions,{filePath:item.path});}catch{return false;}}
-  seen.add(item.path.toLowerCase());
- }
- return value;
-};
 
 /** Return only the two public opt-in states; never return the rest of config. */
 export function readR6OptInStatus(dataRoot,{fileSystem=fs}={}){
@@ -269,7 +210,7 @@ export function readR6OptInStatus(dataRoot,{fileSystem=fs}={}){
 export function inspectWriterInstallPreimage(dataRoot,{coreTaskXml,
  fileSystem=fs,inspectSource=inspectPcSource,strictPlatform=true,
  approvedPreimageScope=null,candidateSourceSha=null}={}){
- const scope=approvedScope(approvedPreimageScope);
+ const scope=validateApprovedPreimageScope(approvedPreimageScope);
  const result={status:'STATE_UNKNOWN',code:'WRITER_PREIMAGE_SOURCE_UNVERIFIED',
   observedAt:new Date().toISOString(),
   evidenceLevel:'FIXED_CHECKOUT_NOT_LIVE_CORE_PROCESS',runtimeSourceVerified:false,
