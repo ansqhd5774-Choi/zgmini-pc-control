@@ -65,8 +65,9 @@ function powershell(script){
  }
  return x;
 }
+export const GMH_TASK_HASH_SCRIPT=String.raw`function Get-GmhTaskDefinitionHash([string]$s){$h=[Security.Cryptography.SHA256]::Create();try{return ([BitConverter]::ToString($h.ComputeHash([Text.Encoding]::UTF8.GetBytes($s)))).Replace('-','').ToLowerInvariant()}finally{$h.Dispose()}}`;
 const READ_SCRIPT=String.raw`$ErrorActionPreference='Stop'
-function H([string]$s){$h=[Security.Cryptography.SHA256]::Create();try{return ([BitConverter]::ToString($h.ComputeHash([Text.Encoding]::UTF8.GetBytes($s)))).Replace('-','').ToLowerInvariant()}finally{$h.Dispose()}}
+${GMH_TASK_HASH_SCRIPT}
 $stage='TASK_SCHEDULER_CONNECT'
 try{
  $targetName='ZGMINI-PC-GetMarketHistory-ETF';$protectedName='ZGMINI-PC-MarketParquet-ETF'
@@ -79,21 +80,22 @@ try{
  $stage='TARGET_ACTION_READ';$actions=@($target.Actions);$actionText=[string]$actions[0].Execute+([string][char]10)+[string]$actions[0].Arguments
  $stage='SOURCE_PROCESS_READ';$sourceProcesses=[int]@(Get-CimInstance -ClassName Win32_Process -Filter "Name='node.exe'" -ErrorAction Stop | Where-Object {$_.CommandLine -like '*r181-primary-cycle.mjs*'}).Count
  $stage='TASK_LIST_READ';$all=@(Get-ScheduledTask -ErrorAction Stop | Where-Object {$_.TaskName -match '(?i)^ZGMINI[-_ ]'})
- $stage='OTHER_TASK_XML_READ';$otherDefs=@();foreach($t in $all){if($t.TaskName -ne $targetName){$otherXml=Export-ScheduledTask -TaskName $t.TaskName -TaskPath $t.TaskPath -ErrorAction Stop;$otherDefs+=([string]$t.TaskPath+[string]$t.TaskName+'|'+(H([string]$otherXml)))}}
- $otherHash=H(($otherDefs|Sort-Object) -join [string][char]10)
+ $stage='OTHER_TASK_XML_READ';$otherDefs=@();foreach($t in $all){if($t.TaskName -ne $targetName){$otherXml=Export-ScheduledTask -TaskName $t.TaskName -TaskPath $t.TaskPath -ErrorAction Stop;$otherDefs+=([string]$t.TaskPath+[string]$t.TaskName+'|'+(Get-GmhTaskDefinitionHash([string]$otherXml)))}}
+ $otherHash=Get-GmhTaskDefinitionHash(($otherDefs|Sort-Object) -join [string][char]10)
  $stage='TASK_INFO_READ';$ti=Get-ScheduledTaskInfo -TaskName $targetName -ErrorAction Stop
  $pi=Get-ScheduledTaskInfo -TaskName $protectedName -ErrorAction Stop
  $stage='TASK_INSTANCE_COUNT_READ';$runningInstances=[int]$folder.GetTask($targetName).GetInstances(0).Count
  $stage='SNAPSHOT_ENCODE'
  [ordered]@{
-  target=[pscustomobject]@{enabled=[bool]$target.Settings.Enabled;state=[string]$target.State;xmlSha256=(H([string]$xml));xmlBase64=[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes([string]$xml));actionSha256=(H($actionText));actionCount=$actions.Count;triggerCount=@($target.Triggers).Count;principalSha256=(H([string]$target.Principal.UserId));runningInstances=$runningInstances;sourceProcesses=$sourceProcesses;lastTaskResult=[int]$ti.LastTaskResult}
-  protected=[pscustomobject]@{enabled=[bool]$protected.Settings.Enabled;state=[string]$protected.State;xmlSha256=(H([string]$protectedXml));xmlBase64=[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes([string]$protectedXml));lastTaskResult=[int]$pi.LastTaskResult}
+  target=[pscustomobject]@{enabled=[bool]$target.Settings.Enabled;state=[string]$target.State;xmlSha256=(Get-GmhTaskDefinitionHash([string]$xml));xmlBase64=[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes([string]$xml));actionSha256=(Get-GmhTaskDefinitionHash($actionText));actionCount=$actions.Count;triggerCount=@($target.Triggers).Count;principalSha256=(Get-GmhTaskDefinitionHash([string]$target.Principal.UserId));runningInstances=$runningInstances;sourceProcesses=$sourceProcesses;lastTaskResult=[int]$ti.LastTaskResult}
+  protected=[pscustomobject]@{enabled=[bool]$protected.Settings.Enabled;state=[string]$protected.State;xmlSha256=(Get-GmhTaskDefinitionHash([string]$protectedXml));xmlBase64=[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes([string]$protectedXml));lastTaskResult=[int]$pi.LastTaskResult}
   otherTaskDefinitionsSha256=$otherHash
  }|ConvertTo-Json -Compress -Depth 5
 }catch{
  [ordered]@{readFailed=$true;code=('GMH_RETIRE_READ_'+$stage+'_FAILED')}|ConvertTo-Json -Compress
 }`;
 function disableExact(){powershell(String.raw`$ErrorActionPreference='Stop';$s=New-Object -ComObject Schedule.Service;$s.Connect();$t=$s.GetFolder('\').GetTask('ZGMINI-PC-GetMarketHistory-ETF');$t.Enabled=$false;[ordered]@{disabled=[bool](!$t.Enabled)}|ConvertTo-Json -Compress`);}
+function nativeRead(){return powershell(READ_SCRIPT);}
 export function nativeIO(){return {
  acquire:id=>acquireInstallLock({journalRoot:ROOT,requestId:id,sharedLock:SHARED}),
  claim:(lock,id)=>createInstallJournal({journalRoot:ROOT,requestId:id,sharedLock:SHARED,fd:lock.fd}),
