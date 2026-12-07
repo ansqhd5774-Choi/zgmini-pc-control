@@ -1,0 +1,450 @@
+{
+  "schema": "ZGMINI_FUNCTIONAL_PROVIDER_FINAL_EVIDENCE_V1",
+  "checkedAt": "2026-12-07T09:58:43.132Z",
+  "source": {
+    "candidate": "cfec773df58ecda97bef2e8a316a17c9595e3e96",
+    "native": "24136bc4d9dabaec0f7c298e0480ba01329c9fe8",
+    "manifestSha256": "91597815931eb523b1856f1987d3d181c65b8090fdddd947896fda75e2f45dec"
+  },
+  "installation": {
+    "preimageIssue": 6318,
+    "installIssue": 6320,
+    "requestId": "19800000-6318-4db6-9c31-202612070001",
+    "verifiedFiles": 6,
+    "unchangedTaskBinding": true,
+    "unchangedStableEntry": true,
+    "unchangedExecutionConfig": true,
+    "jsonTxtRetrieved": "2/2"
+  },
+  "verification": {
+    "relatedTestsPassed": 60,
+    "sourcePrChecks": "2072/2079/2082 PASS",
+    "coreSourceEvidence": "24136bc4d9dabaec0f7c298e0480ba01329c9fe8",
+    "ppiAndSce": {
+      "status": "COMPLETE",
+      "providerRequests": 2,
+      "updated": [
+        {
+          "source": "bls8",
+          "status": "SAVED_READBACK",
+          "providerRequests": 1
+        },
+        {
+          "source": "sce",
+          "status": "STORED",
+          "providerRequests": 1
+        }
+      ],
+      "unchanged": [],
+      "partial": [],
+      "skipped": [
+        "electricity",
+        "gas"
+      ],
+      "failed": []
+    },
+    "dol": {
+      "checkedAt": "2026-12-07T09:35:32.271Z",
+      "status": "LINEAGE_VERIFIED",
+      "verifiedRows": 4,
+      "releaseDate": "2026-12-03",
+      "observationWeeks": {
+        "INITIAL_CLAIMS": "2026-11-28",
+        "INITIAL_CLAIMS_4W": "2026-11-28",
+        "CONTINUED_CLAIMS": "2026-11-21",
+        "INSURED_UNEMPLOYMENT_RATE": "2026-11-21"
+      },
+      "originalPdfSha256": "53b00b0e889c7db8c832ac4fb0455567d97e142abada1cf2064ce9e7f4e92a3a",
+      "runStatus": "SUCCESS",
+      "completedAt": "2026-12-07T09:34:30.927Z",
+      "collectedRows": 3064,
+      "rejected": 0,
+      "missingSeries": []
+    }
+  },
+  "functional": {
+    "version": 1,
+    "source": "PC_FUNCTIONAL_PROVIDER_V1",
+    "inventoryComplete": true,
+    "observedAt": "2026-12-07T09:35:00.029Z",
+    "api": {
+      "normal": 13,
+      "failed": 0,
+      "partial": 1,
+      "unknown": 0,
+      "total": 14
+    },
+    "http": {
+      "normal": 22,
+      "failed": 0,
+      "partial": 0,
+      "unknown": 0,
+      "total": 22
+    }
+  },
+  "sqliteApiEqual": true,
+  "allProvidersNormal": false,
+  "allBusinessDataVerified": false,
+  "classifications": [
+    {
+      "host": "api.bls.gov",
+      "method": "API",
+      "state": "NORMAL",
+      "roles": [
+        "growth",
+        "employment",
+        "inflation"
+      ]
+    },
+    {
+      "host": "api.census.gov",
+      "method": "API",
+      "state": "NORMAL",
+      "roles": [
+        "growth"
+      ]
+    },
+    {
+      "host": "api.earningsapi.com",
+      "method": "API",
+      "state": "NORMAL",
+      "roles": [
+        "earnings-calendar"
+      ]
+    },
+    {
+      "host": "api.stlouisfed.org",
+      "method": "API",
+      "state": "PARTIAL",
+      "roles": [
+        "macro",
+        "inflation",
+        "consumption"
+      ]
+    },
+    {
+      "host": "apps.bea.gov",
+      "method": "API",
+      "state": "NORMAL",
+      "roles": [
+        "consumption",
+        "core-pce"
+      ]
+    },
+    {
+      "host": "data-dbg.krx.co.kr",
+      "method": "API",
+      "state": "NORMAL",
+      "roles": [
+        "korea"
+      ]
+    },
+    {
+      "host": "data.financialresearch.gov",
+      "method": "API",
+      "state": "NORMAL",
+      "roles": [
+        "credit"
+      ]
+    },
+    {
+      "host": "data.sec.gov",
+      "method": "API",
+      "state": "NORMAL",
+      "roles": [
+        "earnings"
+      ]
+    },
+    {
+      "host": "ecos.bok.or.kr",
+      "method": "API",
+      "state": "NORMAL",
+      "roles": [
+        "korea"
+      ]
+    },
+    {
+      "host": "en.wikipedia.org",
+      "method": "API",
+      "state": "NORMAL",
+      "roles": [
+        "earnings-universe"
+      ]
+    },
+    {
+      "host": "markets.newyorkfed.org",
+      "method": "API",
+      "state": "NORMAL",
+      "roles": [
+        "rates"
+      ]
+    },
+    {
+      "host": "production.dataviz.cnn.io",
+      "method": "API",
+      "state": "NORMAL",
+      "roles": [
+        "fear-greed"
+      ]
+    },
+    {
+      "host": "marketparquet.com",
+      "method": "API",
+      "state": "NORMAL",
+      "roles": [
+        "paid-theme",
+        "paid-breadth"
+      ]
+    },
+    {
+      "host": "www.treasurydirect.gov",
+      "method": "API",
+      "state": "NORMAL",
+      "roles": [
+        "treasury-api"
+      ]
+    },
+    {
+      "host": "getmarkethistory.com",
+      "method": "API",
+      "state": "RETIRED",
+      "roles": [
+        "configured-theme-history"
+      ]
+    },
+    {
+      "host": "marketparquet.com",
+      "method": "HTTP",
+      "state": "NORMAL",
+      "roles": [
+        "paid-raw-download"
+      ]
+    },
+    {
+      "host": "www.treasurydirect.gov",
+      "method": "HTTP",
+      "state": "NORMAL",
+      "roles": [
+        "treasury-calendar"
+      ]
+    },
+    {
+      "host": "cdn.www.census.gov",
+      "method": "HTTP",
+      "state": "NORMAL",
+      "roles": [
+        "growth-history"
+      ]
+    },
+    {
+      "host": "data.bis.org",
+      "method": "HTTP",
+      "state": "NORMAL",
+      "roles": [
+        "bisdsr",
+        "bistc"
+      ]
+    },
+    {
+      "host": "home.treasury.gov",
+      "method": "HTTP",
+      "state": "NORMAL",
+      "roles": [
+        "tic-calendar"
+      ]
+    },
+    {
+      "host": "ir.eia.gov",
+      "method": "HTTP",
+      "state": "NORMAL",
+      "roles": [
+        "eia-calendar"
+      ]
+    },
+    {
+      "host": "oui.doleta.gov",
+      "method": "HTTP",
+      "state": "NORMAL",
+      "roles": [
+        "employment"
+      ]
+    },
+    {
+      "host": "raw.githubusercontent.com",
+      "method": "HTTP",
+      "state": "NORMAL",
+      "roles": [
+        "breadth-universe"
+      ]
+    },
+    {
+      "host": "thedocs.worldbank.org",
+      "method": "HTTP",
+      "state": "NORMAL",
+      "roles": [
+        "commodity-history"
+      ]
+    },
+    {
+      "host": "www.bea.gov",
+      "method": "HTTP",
+      "state": "NORMAL",
+      "roles": [
+        "bea-calendar"
+      ]
+    },
+    {
+      "host": "www.bls.gov",
+      "method": "HTTP",
+      "state": "NORMAL",
+      "roles": [
+        "bls-calendar"
+      ]
+    },
+    {
+      "host": "www.census.gov",
+      "method": "HTTP",
+      "state": "NORMAL",
+      "roles": [
+        "census-calendar"
+      ]
+    },
+    {
+      "host": "www.cftc.gov",
+      "method": "HTTP",
+      "state": "NORMAL",
+      "roles": [
+        "cftc-calendar"
+      ]
+    },
+    {
+      "host": "www.eia.gov",
+      "method": "HTTP",
+      "state": "NORMAL",
+      "roles": [
+        "eia-epm-calendar",
+        "supply-r10"
+      ]
+    },
+    {
+      "host": "www.federalreserve.gov",
+      "method": "HTTP",
+      "state": "NORMAL",
+      "roles": [
+        "fed-calendar",
+        "fed-monthly-calendar",
+        "fed-fomc-calendar",
+        "rates"
+      ]
+    },
+    {
+      "host": "www.nass.usda.gov",
+      "method": "HTTP",
+      "state": "NORMAL",
+      "roles": [
+        "nass-calendar"
+      ]
+    },
+    {
+      "host": "www.newyorkfed.org",
+      "method": "HTTP",
+      "state": "NORMAL",
+      "roles": [
+        "nyfed-calendar",
+        "gscpi"
+      ]
+    },
+    {
+      "host": "www.sec.gov",
+      "method": "HTTP",
+      "state": "NORMAL",
+      "roles": [
+        "fundflows"
+      ]
+    },
+    {
+      "host": "www.usda.gov",
+      "method": "HTTP",
+      "state": "NORMAL",
+      "roles": [
+        "usda-calendar"
+      ]
+    },
+    {
+      "host": "www.frbsf.org",
+      "method": "HTTP",
+      "state": "NORMAL",
+      "roles": [
+        "supply-r10"
+      ]
+    },
+    {
+      "host": "fred.stlouisfed.org",
+      "method": "HTTP",
+      "state": "NORMAL",
+      "roles": [
+        "supply-consumption"
+      ]
+    },
+    {
+      "host": "press.spglobal.com",
+      "method": "HTTP",
+      "state": "NORMAL",
+      "roles": [
+        "pit-universe"
+      ]
+    }
+  ],
+  "remaining": [
+    {
+      "classification": "UPSTREAM_DATA_GAP",
+      "host": "api.stlouisfed.org",
+      "role": "consumption",
+      "status": "PARTIAL",
+      "code": "OFFICIAL_OCT2025_CPS_CPI_NOT_PUBLISHED",
+      "referenceMonth": "2025-10",
+      "calculationMonth": "2026-10",
+      "healthImplementationBlocker": false
+    }
+  ],
+  "benchmark": {
+    "rows": 2553,
+    "first": "2016-10-07",
+    "last": "2026-12-03",
+    "providerCalls": 1,
+    "publicWrites": 0,
+    "historyPrefixPreserved": true,
+    "r7Status": "PASS",
+    "r7SignalDate": "2026-12-04",
+    "r7ProviderCalls": 0,
+    "r7PublicMutation": false
+  },
+  "ui": {
+    "scriptSha256": "8af596b1bf5af9376eab077c30ae3da2b68c46dcad935b24557387ba043c1cd8",
+    "results": [
+      {
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "status": "PASS",
+        "interaction": "MOUSE_HOVER_OPEN_ESCAPE_CLOSE",
+        "checkedAt": "2026-12-07T09:52:44.248Z",
+        "observedAt": "2026-12-07T09:35:00.029Z",
+        "overflow": false
+      },
+      {
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "status": "PASS",
+        "interaction": "FIRST_TOUCH_OPEN_SECOND_TOUCH_CLOSE",
+        "checkedAt": "2026-12-07T09:52:48.184Z",
+        "observedAt": "2026-12-07T09:35:00.029Z",
+        "overflow": false
+      }
+    ]
+  },
+  "runtimeSnapshotReadAt": "2026-12-07T09:52:17.167Z"
+}
