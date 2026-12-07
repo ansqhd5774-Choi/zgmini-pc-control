@@ -4,10 +4,22 @@ import {createHash} from 'node:crypto';
 import fs from 'node:fs';
 import {
  authorize,retire,equivalentDefinition,OPERATION,REQUEST_SCHEMA,TASK,
- PROTECTED_TASK,PINS
+ PROTECTED_TASK,PINS,nativeIO,GMH_TASK_HASH_SCRIPT
 } from '../tools/gmh-task-retire-once.mjs';
 import {sanitizeGmhRetireResult} from '../tools/gmh-task-retire-report.mjs';
 import {readFileSync} from 'node:fs';
+import {spawnSync} from 'node:child_process';
+
+test('production Windows adapter can be constructed without task mutation',()=>{
+ const ports=nativeIO();
+ for(const name of ['acquire','claim','read','backup','disable','release'])assert.equal(typeof ports[name],'function');
+});
+test('production Task hash works in Windows PowerShell with the built-in h alias present',{skip:process.platform!=='win32'},()=>{
+ const text='<Task><Settings><Enabled>true</Enabled></Settings></Task>';
+ const script=`$ErrorActionPreference='Stop';${GMH_TASK_HASH_SCRIPT};if(!(Get-Alias h)){throw 'Missing standard alias'};Get-GmhTaskDefinitionHash('${text}')`;
+ const r=spawnSync('powershell.exe',['-NoProfile','-NonInteractive','-EncodedCommand',Buffer.from(script,'utf16le').toString('base64')],{encoding:'utf8',windowsHide:true,timeout:20000});
+ assert.equal(r.status,0,r.stderr);assert.equal(r.stdout.trim(),sha(Buffer.from(text)));
+});
 
 const sha=b=>createHash('sha256').update(b).digest('hex');
 function fixture(){
