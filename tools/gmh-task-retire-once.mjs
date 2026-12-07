@@ -228,6 +228,19 @@ export async function entry({event,env,root,io=nativeIO()}={}){
   throw Object.assign(new Error(code),{code});
  }
 }
+export function encodeGmhRetireResult(result){return JSON.stringify(result)+'\n';}
+export function persistGmhRetireResult(result,{temp=process.env.RUNNER_TEMP,root=ROOT}={}){
+ const bytes=encodeGmhRetireResult(result);
+ // Only a claimed request already owns this directory. Keep terminal evidence
+ // beyond Runner temp cleanup; a publication retry must never repeat disable.
+ if(UUID.test(result?.requestId??'')&&result?.taskChanges===1){
+  const directory=path.join(root,result.requestId),s=fs.lstatSync(directory);
+  need(s.isDirectory()&&!s.isSymbolicLink(),'GMH_RETIRE_RESULT_DIRECTORY_STOP');
+  const f=path.join(directory,'result.json'),fd=fs.openSync(f,'wx');
+  try{fs.writeFileSync(fd,bytes);fs.fsyncSync(fd);}finally{fs.closeSync(fd);}
+ }
+ fs.writeFileSync(path.join(temp,'gmh-task-retire-result.json'),bytes,{flag:'wx'});
+}
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
  let result,stage='EVENT_PATH_READ';
  try{
@@ -242,9 +255,9 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
    taskDisabled:false,providerCalls:0,sourceWrites:0,sqliteWrites:0,d1Writes:0,taskChanges:0,retry:'NO_REPLAY'};
  }
  try{
-  fs.writeFileSync(path.join(process.env.RUNNER_TEMP,'gmh-task-retire-result.json'),JSON.stringify(result)+'\\n',{flag:'wx'});
+  persistGmhRetireResult(result);
  }catch{
-  process.stderr.write('GMH_RETIRE_CLI_RESULT_WRITE_STOP\\n');
+  process.stderr.write('GMH_RETIRE_CLI_RESULT_WRITE_STOP\n');
   process.exitCode=1;
  }
  console.log(result.status+' '+result.code);if(result.status!=='PASS')process.exitCode=1;

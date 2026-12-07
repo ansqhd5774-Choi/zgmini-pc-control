@@ -86,10 +86,17 @@ async function readback(fetchApi,url,headers,bytes){
    Buffer.from(v.content.replace(/\s/g,''),'base64').equals(Buffer.from(bytes));
  }catch{return false;}
 }
+export function parseGmhRetireResult(raw){
+ if(typeof raw!=='string'||Buffer.byteLength(raw)>8192)return null;
+ try{return JSON.parse(raw);}catch{}
+ // Compatibility only for the exact historical terminal suffix defect.
+ if(raw.endsWith('\\n'))try{return JSON.parse(raw.slice(0,-2));}catch{}
+ return null;
+}
 export async function publishGmhRetireReceipt({event,env,raw,fetchApi=fetch}={}){
  const request=verifyEvent(event,env);
  need(typeof env.GITHUB_TOKEN==='string'&&env.GITHUB_TOKEN.length>=20,'GMH_RETIRE_REPORT_TOKEN_STOP');
- let parsed=null;try{parsed=typeof raw==='string'&&Buffer.byteLength(raw)<=8192?JSON.parse(raw):null;}catch{}
+ const parsed=parseGmhRetireResult(raw);
  const out=sanitizeGmhRetireResult(parsed,request,env);
  const headers={accept:'application/vnd.github+json',authorization:'Bearer '+env.GITHUB_TOKEN,
   'x-github-api-version':'2022-11-28','content-type':'application/json','user-agent':'zgmini-gmh-retire'};
