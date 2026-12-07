@@ -95,7 +95,20 @@ try{
  [ordered]@{readFailed=$true;code=('GMH_RETIRE_READ_'+$stage+'_FAILED')}|ConvertTo-Json -Compress
 }`;
 function disableExact(){powershell(String.raw`$ErrorActionPreference='Stop';$s=New-Object -ComObject Schedule.Service;$s.Connect();$t=$s.GetFolder('\').GetTask('ZGMINI-PC-GetMarketHistory-ETF');$t.Enabled=$false;[ordered]@{disabled=[bool](!$t.Enabled)}|ConvertTo-Json -Compress`);}
-function nativeRead(){return powershell(READ_SCRIPT);}
+export function decodeNativeTaskSnapshot(snapshot){
+ const decoded={...snapshot};
+ for(const key of ['target','protected']){
+  const row=snapshot?.[key],encoded=row?.xmlBase64;
+  need(typeof encoded==='string'&&encoded.length>0&&encoded.length<=131072&&/^[A-Za-z0-9+/]+={0,2}$/.test(encoded),'GMH_RETIRE_XML_ENCODING_STOP');
+  const bytes=Buffer.from(encoded,'base64');
+  need(bytes.toString('base64')===encoded&&sha(bytes)===row.xmlSha256,'GMH_RETIRE_XML_HASH_STOP');
+  const xml=bytes.toString('utf8');
+  need(Buffer.from(xml,'utf8').equals(bytes)&&/<Task(?:\s|>)/.test(xml),'GMH_RETIRE_XML_DECODE_STOP');
+  decoded[key]={...row,xml};
+ }
+ return decoded;
+}
+function nativeRead(){return decodeNativeTaskSnapshot(powershell(READ_SCRIPT));}
 export function nativeIO(){return {
  acquire:id=>acquireInstallLock({journalRoot:ROOT,requestId:id,sharedLock:SHARED}),
  claim:(lock,id)=>createInstallJournal({journalRoot:ROOT,requestId:id,sharedLock:SHARED,fd:lock.fd}),
