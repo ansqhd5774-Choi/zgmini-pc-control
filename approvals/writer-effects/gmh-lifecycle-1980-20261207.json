@@ -1,0 +1,18 @@
+{
+  "schema": "ZGMINI_WRITER_NATIVE_CORE_EFFECT_V1",
+  "mode": "ACTIVATE",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "candidateSourceSha": "034c733e080942bae7ed4564dcda09eec8aad8cc",
+  "preimageIssueNumber": 6309,
+  "preimageRequestId": "pc-1980-gmh-lifecycle-preimage-20261207-01",
+  "preimageManifestPath": "approvals/writer-preimage/gmh-lifecycle-1980-20261207.json",
+  "preimageManifestSha256": "a796938c971104eed31aeca92e2a1ac722f6f916b1b5366e329f16ffbad51786",
+  "preimageExecutionSha": "cbfaf73b35cb5ef21ba1fdd3028c48251fa6eba2",
+  "files": [
+    {
+      "path": "scripts/pc-writer/functional-provider-runtime.mjs",
+      "change": "M",
+      "afterSha256": "4bad78a4cf40aa4b57775997b52c3a378d0494b73104258a6df20e071be155fd"
+    }
+  ]
+}
