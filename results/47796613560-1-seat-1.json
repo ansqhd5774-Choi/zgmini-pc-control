@@ -1,0 +1,65 @@
+{
+  "schema": "ZGMINI_PC_RESULT_V1",
+  "jobId": "run-47796613560-1-seat-1",
+  "requestId": "pc-update-f0c73e9e-8795-4611-a82d-a32aa686e0bd-postcheck",
+  "operation": "core-status",
+  "seat": 1,
+  "status": "PASS",
+  "code": "PUBLIC_RESULT_CODE_REDACTED",
+  "actualExecutionSha": "02406f1e365e25bd3d290cccd20795f1b2187ddf",
+  "nativeCore": {
+    "status": "PASS",
+    "mode": "NATIVE",
+    "code": "NATIVE_CORE_OBSERVED",
+    "legacySourceSha": "72e78ff9fa311840b573973198db2a48fdda76ad",
+    "selected": {
+      "status": "VERIFIED",
+      "sourceSha": "24136bc4d9dabaec0f7c298e0480ba01329c9fe8",
+      "manifestSha256": "91597815931eb523b1856f1987d3d181c65b8090fdddd947896fda75e2f45dec",
+      "taskDefinitionSha256": "dd81987c7efa4b1e343af30329a580613bb920dec89c1aa7a436ef935f0bb028",
+      "requestId": "19800000-6318-4db6-9c31-202612070001",
+      "activationId": "19800000-6318-4db6-9c31-202612070001"
+    },
+    "active": {
+      "status": "VERIFIED",
+      "verified": true,
+      "sourceSha": "24136bc4d9dabaec0f7c298e0480ba01329c9fe8",
+      "manifestSha256": "91597815931eb523b1856f1987d3d181c65b8090fdddd947896fda75e2f45dec",
+      "pid": 34228,
+      "createdAtMs": 1796637606111,
+      "nativeRunId": "a0ab151e-a06a-40d7-82df-dafff18910b0",
+      "taskOriginVerified": true
+    },
+    "selectedDiffersFromActive": false,
+    "completed": {
+      "status": "VERIFIED",
+      "code": "NATIVE_CORE_COMPLETED_LINEAGE_VERIFIED",
+      "lineageVerified": true,
+      "sourceSha": "24136bc4d9dabaec0f7c298e0480ba01329c9fe8",
+      "manifestSha256": "91597815931eb523b1856f1987d3d181c65b8090fdddd947896fda75e2f45dec",
+      "coreCycleId": "60dffc42-47ed-47d0-a0d0-b4c062a0cfa6",
+      "nativeRunId": "cc75e284-1da3-46c2-952d-30e862e4e6a7",
+      "pid": 28272,
+      "createdAtMs": 1796635988473,
+      "startedAt": "2026-12-07T09:33:25.034Z",
+      "finalReportAt": "2026-12-07T09:56:13.866Z",
+      "processExitAt": null,
+      "processExitTimeVerified": false,
+      "collectionStatus": "COMPLETE",
+      "writerStatus": "VERIFIED_WITH_GAPS",
+      "cycleStatus": "PUBLICATION_NOT_VERIFIED",
+      "collectionExit": 0,
+      "publicationExit": 1,
+      "allBusinessDataVerified": false
+    },
+    "policyEnabled": true,
+    "operationalWrites": 0,
+    "providerCalls": 0,
+    "d1Writes": 0,
+    "sqliteOpened": false
+  },
+  "reportTransfer": {
+    "status": "SUMMARY_ONLY",
+    "code": "PUBLIC_REPOSITORY_REDACTED"
+  }
+}
