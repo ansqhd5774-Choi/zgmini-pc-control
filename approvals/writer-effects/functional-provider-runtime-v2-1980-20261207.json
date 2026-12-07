@@ -1,0 +1,53 @@
+{
+  "schema": "ZGMINI_WRITER_NATIVE_CORE_EFFECT_V1",
+  "mode": "ACTIVATE",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "candidateSourceSha": "93a0bec9b160cdbbb8db7c07d9454aa5e913f959",
+  "preimageIssueNumber": 6301,
+  "preimageRequestId": "pc-1980-functional-runtime-v2-preimage-20261207-01",
+  "preimageManifestPath": "approvals/writer-preimage/functional-provider-runtime-v2-1980-20261207.json",
+  "preimageManifestSha256": "a5711a05e89d62441cd314b724188719b6d3b05f76a2efa061450bc3f983ab9a",
+  "preimageExecutionSha": "cbfaf73b35cb5ef21ba1fdd3028c48251fa6eba2",
+  "files": [
+    {
+      "path": "scripts/pc-writer/api-connection-health.mjs",
+      "change": "M",
+      "afterSha256": "cd676379d2e96d7bb56039f979ac5e76cf40a5eeca9894291019fa2100c3c1ba"
+    },
+    {
+      "path": "scripts/pc-writer/functional-provider-receipt-join-1980.mjs",
+      "change": "A",
+      "afterSha256": "f4d053280418af7c13e37b2b35f24511c39a1b1d0ef85ebc436e9b3dd5583bec"
+    },
+    {
+      "path": "scripts/pc-writer/functional-provider-runtime.mjs",
+      "change": "A",
+      "afterSha256": "2558c3200286abc51f67f13877fc5f7be54dce118d3c55c177f810983b39123c"
+    },
+    {
+      "path": "scripts/pc-writer/provider-task-scope-1980.mjs",
+      "change": "A",
+      "afterSha256": "3c1f483065f389a0213b739b4237c6d50a444c6ba4b892595da582a7731bd86c"
+    },
+    {
+      "path": "scripts/pc-writer/release-calendar.mjs",
+      "change": "M",
+      "afterSha256": "4acf95a8ac2330089b12a6ed8f1f817c5474f99b7bd9cc7e9bcccd36d6169987"
+    },
+    {
+      "path": "lib/diagnostic-layer/functional-provider-counts.mjs",
+      "change": "A",
+      "afterSha256": "fa677d092ae37c3e69a08177cde05c19ab5272712af8733c89cf5eb782c094bd"
+    },
+    {
+      "path": "worker/api-connection-health.mjs",
+      "change": "M",
+      "afterSha256": "7e5e44daa3d95c63e86e8467b1fa9ab96ac6d47da6ca0680d8ba9a49f665a8bd"
+    },
+    {
+      "path": "lib/collection-resource-assessment.mjs",
+      "change": "A",
+      "afterSha256": "e800a4303c535bb880a1f26d11594ddca4be1f225e8006431cfacf31a1043d95"
+    }
+  ]
+}
