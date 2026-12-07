@@ -1,0 +1,20 @@
+{
+  "schema": "GMH_RETIRE_SUPPLEMENTAL_OBSERVATION_V1",
+  "observedAt": "2026-12-07T01:58:55.854Z",
+  "requestId": "19800000-0000-4000-8000-202612070012",
+  "originalReceipt": "STATE_UNKNOWN_PRESERVED",
+  "executorRun": 47727481934,
+  "executorCode": "GMH_EXACT_TASK_DISABLED_READBACK_VERIFIED",
+  "reconstructedOriginalResult": false,
+  "targetDisabled": true,
+  "targetState": "Disabled",
+  "runningInstances": 0,
+  "sourceProcesses": 0,
+  "backupSha256": "81b97791826e004255fbb433c2e7865889aee6136db94b8b0d4a886ffe97709c",
+  "backupMatchesApproval": true,
+  "targetDefinitionPreserved": true,
+  "protectedTaskUnchanged": true,
+  "otherTaskDefinitionsUnchanged": true,
+  "providerCalls": 0,
+  "operationalWrites": 0
+}
