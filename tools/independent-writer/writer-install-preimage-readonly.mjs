@@ -129,7 +129,14 @@ function nativeAfterGitHead(root,runGit){
  if(typeof v!=='string'||!SHA40.test(v.trim()))throw Error('NATIVE_AFTER_GIT_HEAD_STOP');
  return v.trim();
 }
-export function deriveNativeAfterPreview({dataRoot,candidateRoot,candidateSourceSha,files,fileSystem=fs,strictWindowsRoots=true,runGit=(cwd,args)=>execFileSync('git',['-c','maintenance.auto=false','-c','gc.auto=0','-c','core.fsmonitor=false',...args],{cwd,encoding:'utf8',windowsHide:true,timeout:30000})}={}){
+function defaultNativeAfterGit(cwd,args){
+ const binary=process.platform==='win32'?
+  ['C:\\Program Files\\Git\\cmd\\git.exe','C:\\Program Files (x86)\\Git\\cmd\\git.exe'].find(fs.existsSync):'git';
+ if(!binary)throw Error('NATIVE_AFTER_GIT_UNAVAILABLE');
+ return execFileSync(binary,['--no-optional-locks','-c','maintenance.auto=false','-c','gc.auto=0','-c','core.fsmonitor=false',...args],
+  {cwd,encoding:'utf8',windowsHide:true,timeout:30000,env:{...process.env,GIT_OPTIONAL_LOCKS:'0',GIT_TERMINAL_PROMPT:'0'}});
+}
+export function deriveNativeAfterPreview({dataRoot,candidateRoot,candidateSourceSha,files,fileSystem=fs,strictWindowsRoots=true,runGit=defaultNativeAfterGit}={}){
  try{
   if((strictWindowsRoots&&process.platform!=='win32')||!path.isAbsolute(dataRoot??'')||!path.isAbsolute(candidateRoot??'')||!SHA40.test(candidateSourceSha??'')||!Array.isArray(files)||files.length<1||files.length>32)return nativeAfterFailure('NATIVE_AFTER_ARGUMENTS_STOP');
   const data=fileSystem.realpathSync.native(dataRoot),base=path.dirname(data);
