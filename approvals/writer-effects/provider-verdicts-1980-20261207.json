@@ -1,0 +1,43 @@
+{
+  "schema": "ZGMINI_WRITER_NATIVE_CORE_EFFECT_V1",
+  "mode": "ACTIVATE",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "candidateSourceSha": "3f510ba4eca6357c83ed7a56322ccedc29f30f14",
+  "preimageIssueNumber": 6314,
+  "preimageRequestId": "pc-1980-provider-verdicts-preimage-20261207-01",
+  "preimageManifestPath": "approvals/writer-preimage/provider-verdicts-1980-20261207.json",
+  "preimageManifestSha256": "e43c476a69736c5079e615b77c6c00f2ad3ae85232bc80852e0345de64d78891",
+  "preimageExecutionSha": "cbfaf73b35cb5ef21ba1fdd3028c48251fa6eba2",
+  "files": [
+    {
+      "path": "scripts/pc-writer/functional-provider-runtime.mjs",
+      "change": "M",
+      "afterSha256": "8fb12113af805253aaae6acab2cef39e3b4c72fb652f1d1fbc2b2c19f0b1db4f"
+    },
+    {
+      "path": "scripts/pc-writer/functional-provider-stored-proofs.mjs",
+      "change": "A",
+      "afterSha256": "593ebd07f10880439eac4475687203f39919346691a96602df5475b025b4be0e"
+    },
+    {
+      "path": "scripts/pc-writer/inflation-causal-recurring-r1.mjs",
+      "change": "M",
+      "afterSha256": "2ffae085ee28082dc54e510e75a4d5397211dd31ce15eefffb3c984ef3361488"
+    },
+    {
+      "path": "scripts/pc-writer/inflation-causal-bls8.mjs",
+      "change": "M",
+      "afterSha256": "2ef76e1a3224eeae4ee3a8d621bcf418d7a00e469da898ee067691f84aee52b6"
+    },
+    {
+      "path": "lib/market-score/employment-r6-dol-advance-pdf-candidate.mjs",
+      "change": "M",
+      "afterSha256": "27b546365b2e82c846323461f2ab78ebe8f34734b8b845e3fd344807930065cd"
+    },
+    {
+      "path": "lib/market-score/growth-r2-d1-store-r1.mjs",
+      "change": "M",
+      "afterSha256": "0d0989b27310500f1c1bdddc3cddae6a13235c9ae945459c3fd195f47f0dc05c"
+    }
+  ]
+}
