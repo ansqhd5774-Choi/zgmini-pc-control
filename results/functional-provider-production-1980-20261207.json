@@ -1,0 +1,314 @@
+{
+  "schema": "ZGMINI_FUNCTIONAL_PROVIDER_PRODUCTION_EVIDENCE_V1",
+  "status": "PASS",
+  "observedAt": "2026-12-07T03:10:34.376Z",
+  "verificationScope": "FUNCTIONAL_AGGREGATE_PUBLICATION_AND_CONNECTION_POPOVER",
+  "issue": "ansqhd5774-Choi/zgmini#1980",
+  "sources": {
+    "webMain": "fd05de86d1dd86e5ab072e622702552dcc221028",
+    "native": "e2087c8f3ebf0df16dcea8e09405c1a79ae656de",
+    "producerMain": "034c733e080942bae7ed4564dcda09eec8aad8cc",
+    "testScriptSha256": "8af596b1bf5af9376eab077c30ae3da2b68c46dcad935b24557387ba043c1cd8"
+  },
+  "inventory": {
+    "discoveredUniqueHosts": 35,
+    "discoveredMethodPairs": 37,
+    "discoveredApi": 15,
+    "discoveredHttp": 22,
+    "activeUniqueHosts": 34,
+    "activeMethodPairs": 36,
+    "api": {
+      "normal": 8,
+      "failed": 0,
+      "partial": 0,
+      "unknown": 6,
+      "total": 14
+    },
+    "http": {
+      "normal": 17,
+      "failed": 0,
+      "partial": 0,
+      "unknown": 5,
+      "total": 22
+    },
+    "ownerPolicyExclusions": 1,
+    "unrecoverableDeletions": 0,
+    "newReplacements": 0
+  },
+  "recovery": {
+    "nyfed": {
+      "status": "READY",
+      "policyVersion": 2,
+      "checkedAt": "2026-12-07T02:40:43.384Z",
+      "newlyRecovered": true
+    },
+    "sfFed": {
+      "status": "STORED",
+      "collectedAt": "2026-12-06T12:42:31.527Z",
+      "sha256": "7a28ffa162474281e6a819463515b19ebb1bb7c41f28b47c60772d46f1061650",
+      "reusedExistingCompletion": true
+    }
+  },
+  "retirement": {
+    "schema": "ZGMINI_UNUSED_GMH_RETIREMENT_OBSERVATION_V1",
+    "observedAt": "2026-12-07T02:44:03.7851587Z",
+    "policy": "OWNER_POLICY",
+    "provider": "getmarkethistory.com",
+    "registrationId": "ai-software",
+    "retiredAt": 1796611216342,
+    "registrationRemoved": true,
+    "archiveSha256": "a09f5e65c4aa74d2bd79730d558c40df286651b6e2a41a1d5fb1a5c56d6c192d",
+    "archiveMatches": true,
+    "noPublicPublication": true,
+    "rawDataDeleted": false,
+    "taskChanges": 0,
+    "providerCalls": 0,
+    "d1Writes": 0
+  },
+  "noPublication": {
+    "observedAt": "2026-12-07T03:07:02.602Z",
+    "registrationId": "ai-software",
+    "currentD1OutputCount": 0,
+    "noPublicOutput": true,
+    "providerCalls": 0,
+    "d1Writes": 0
+  },
+  "installation": {
+    "initial": {
+      "observedAt": "2026-12-07T02:19:36.520Z",
+      "requestId": "19800000-6301-4db6-9c31-202612070001",
+      "installedSource": "9c5184c10c5e7c6f600b6de8d5e5cbc0aa334e4c",
+      "candidateSource": "93a0bec9b160cdbbb8db7c07d9454aa5e913f959",
+      "fileCount": 8,
+      "allAfterHashesMatch": true,
+      "configExceptNativeSelectorUnchanged": true,
+      "coreTaskXmlUnchanged": true,
+      "legacySource": "72e78ff9fa311840b573973198db2a48fdda76ad",
+      "providerCalls": 0,
+      "d1Writes": 0,
+      "taskComparisonMethod": "IDENTICAL_SCHTASKS_RAW_BYTES"
+    },
+    "lifecycle": {
+      "observedAt": "2026-12-07T02:53:00.731Z",
+      "requestId": "19800000-6309-4db6-9c31-202612070001",
+      "selectedSource": "e2087c8f3ebf0df16dcea8e09405c1a79ae656de",
+      "candidateSource": "034c733e080942bae7ed4564dcda09eec8aad8cc",
+      "manifestSha256": "29f680c22ed73d156a887bfb140dc9e7272edeedbc88e4cc6326293b35871ebe",
+      "fileCount": 1,
+      "allAfterHashesMatch": true,
+      "coreTaskXmlUnchanged": true,
+      "configExceptNativeSelectorUnchanged": true,
+      "legacySource": "72e78ff9fa311840b573973198db2a48fdda76ad",
+      "registrationRemoved": true,
+      "taskChanges": 0,
+      "providerCalls": 0,
+      "d1Writes": 0
+    },
+    "requests": [
+      {
+        "issue": 6303,
+        "requestId": "19800000-6301-4db6-9c31-202612070001",
+        "native": "9c5184c10c5e7c6f600b6de8d5e5cbc0aa334e4c",
+        "phase": "FINALIZED",
+        "receiptPairVerified": true
+      },
+      {
+        "issue": 6307,
+        "requestId": "19800000-6305-4db6-9c31-202612070001",
+        "native": "52789a5fdd82c77058417853acb83d6c13e82cdd",
+        "phase": "FINALIZED",
+        "receiptPairVerified": true
+      },
+      {
+        "issue": 6311,
+        "requestId": "19800000-6309-4db6-9c31-202612070001",
+        "native": "e2087c8f3ebf0df16dcea8e09405c1a79ae656de",
+        "phase": "FINALIZED",
+        "receiptPairVerified": true
+      }
+    ]
+  },
+  "readback": {
+    "observedAt": "2026-12-07T03:08:00.512Z",
+    "selectedSource": "e2087c8f3ebf0df16dcea8e09405c1a79ae656de",
+    "writerSource": "e2087c8f3ebf0df16dcea8e09405c1a79ae656de",
+    "writerAt": "2026-12-07T03:06:13.158Z",
+    "completedCoreSource": "e2087c8f3ebf0df16dcea8e09405c1a79ae656de",
+    "completedCoreAt": "2026-12-07T03:06:49.931Z",
+    "producerSourceVerified": true,
+    "localStoredAt": 1796612773277,
+    "local": {
+      "version": 1,
+      "source": "PC_FUNCTIONAL_PROVIDER_V1",
+      "inventoryComplete": true,
+      "observedAt": "2026-12-07T03:06:13.277Z",
+      "api": {
+        "normal": 8,
+        "failed": 0,
+        "partial": 0,
+        "unknown": 6,
+        "total": 14
+      },
+      "http": {
+        "normal": 17,
+        "failed": 0,
+        "partial": 0,
+        "unknown": 5,
+        "total": 22
+      }
+    },
+    "d1StoredAt": 1796612773277,
+    "d1MatchesLocal": true,
+    "apiStatus": 200,
+    "api": {
+      "version": 1,
+      "source": "PC_FUNCTIONAL_PROVIDER_V1",
+      "inventoryComplete": true,
+      "observedAt": "2026-12-07T03:06:13.277Z",
+      "api": {
+        "normal": 8,
+        "failed": 0,
+        "partial": 0,
+        "unknown": 6,
+        "total": 14
+      },
+      "http": {
+        "normal": 17,
+        "failed": 0,
+        "partial": 0,
+        "unknown": 5,
+        "total": 22
+      }
+    },
+    "apiMatchesD1": true,
+    "providerCalls": 0,
+    "d1Writes": 0,
+    "status": "PASS"
+  },
+  "browser": {
+    "sourceSha256": "8af596b1bf5af9376eab077c30ae3da2b68c46dcad935b24557387ba043c1cd8",
+    "results": [
+      {
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "interaction": "MOUSE_HOVER_OPEN_ESCAPE_CLOSE",
+        "checkedAt": "2026-12-07T03:07:46.525Z",
+        "status": "PASS",
+        "response": {
+          "version": 1,
+          "status": "partial",
+          "coverage": "PARTIAL",
+          "normal": 15,
+          "failed": 1,
+          "unknown": 0,
+          "total": 16,
+          "api": {
+            "normal": 13,
+            "failed": 1,
+            "unknown": 0,
+            "total": 14
+          },
+          "http": {
+            "normal": 29,
+            "failed": 2,
+            "unknown": 0,
+            "total": 31
+          },
+          "functional": {
+            "version": 1,
+            "source": "PC_FUNCTIONAL_PROVIDER_V1",
+            "inventoryComplete": true,
+            "observedAt": "2026-12-07T03:06:13.277Z",
+            "api": {
+              "normal": 8,
+              "failed": 0,
+              "partial": 0,
+              "unknown": 6,
+              "total": 14
+            },
+            "http": {
+              "normal": 17,
+              "failed": 0,
+              "partial": 0,
+              "unknown": 5,
+              "total": 22
+            }
+          },
+          "checkedAt": "2026-12-07T03:06:13.277Z"
+        },
+        "popup": "API 연결 상태\nAPI : 8/14\nHTTP : 17/22\n부분 정상 0 · 장애 0 · 미확인 11\n2026-12-07 12:06 KST",
+        "overflow": false
+      },
+      {
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "interaction": "FIRST_TOUCH_OPEN_SECOND_TOUCH_CLOSE",
+        "checkedAt": "2026-12-07T03:07:48.863Z",
+        "status": "PASS",
+        "response": {
+          "version": 1,
+          "status": "partial",
+          "coverage": "PARTIAL",
+          "normal": 15,
+          "failed": 1,
+          "unknown": 0,
+          "total": 16,
+          "api": {
+            "normal": 13,
+            "failed": 1,
+            "unknown": 0,
+            "total": 14
+          },
+          "http": {
+            "normal": 29,
+            "failed": 2,
+            "unknown": 0,
+            "total": 31
+          },
+          "functional": {
+            "version": 1,
+            "source": "PC_FUNCTIONAL_PROVIDER_V1",
+            "inventoryComplete": true,
+            "observedAt": "2026-12-07T03:06:13.277Z",
+            "api": {
+              "normal": 8,
+              "failed": 0,
+              "partial": 0,
+              "unknown": 6,
+              "total": 14
+            },
+            "http": {
+              "normal": 17,
+              "failed": 0,
+              "partial": 0,
+              "unknown": 5,
+              "total": 22
+            }
+          },
+          "checkedAt": "2026-12-07T03:06:13.277Z"
+        },
+        "popup": "API 연결 상태\nAPI : 8/14\nHTTP : 17/22\n부분 정상 0 · 장애 0 · 미확인 11\n2026-12-07 12:06 KST",
+        "overflow": false
+      }
+    ]
+  },
+  "limits": {
+    "allProvidersNormal": false,
+    "unknownEvidenceRemainsExplicit": true,
+    "unrelatedDashboardIndicatorsNotValidated": true,
+    "cloudflareActiveSourceApi": {
+      "observedAt": "2026-12-07T02:09:04.512Z",
+      "status": "UNVERIFIED",
+      "code": "CLOUDFLARE_READ_PERMISSION_UNVERIFIED",
+      "sourceVerified": false,
+      "operationalWrites": 0,
+      "d1Writes": 0,
+      "providerCalls": 0
+    },
+    "actualPublicUiAndApiVerified": true
+  }
+}
