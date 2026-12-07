@@ -1,0 +1,18 @@
+{
+  "schema": "ZGMINI_WRITER_NATIVE_CORE_EFFECT_V1",
+  "mode": "ACTIVATE",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "candidateSourceSha": "2fb4305f5afc808c80d9084aadcd961959c195d8",
+  "preimageIssueNumber": 6305,
+  "preimageRequestId": "pc-1980-nyfed-redirect-preimage-20261207-01",
+  "preimageManifestPath": "approvals/writer-preimage/nyfed-unpublished-redirect-1980-20261207.json",
+  "preimageManifestSha256": "52ccc65798f81a026f75c1f85809770fc53820d9ee0ccf950914fe097571f50b",
+  "preimageExecutionSha": "cbfaf73b35cb5ef21ba1fdd3028c48251fa6eba2",
+  "files": [
+    {
+      "path": "scripts/pc-writer/release-calendar.mjs",
+      "change": "M",
+      "afterSha256": "c680fabeb6a23080d58240b3dcb3fa0c55c2403c50c7a4fb55c7f46870ba6295"
+    }
+  ]
+}
