@@ -1,0 +1,14 @@
+{
+  "schema": "ZGMINI_PC_RESULT_V1",
+  "jobId": "run-47814792956-1-seat-2",
+  "requestId": "pc-1883-native-after-preimage-20261207-6326-03",
+  "operation": "writer-install-preimage-readonly",
+  "seat": 2,
+  "status": "BLOCKED",
+  "code": "PUBLIC_RESULT_CODE_REDACTED",
+  "actualExecutionSha": "02406f1e365e25bd3d290cccd20795f1b2187ddf",
+  "reportTransfer": {
+    "status": "SUMMARY_ONLY",
+    "code": "PUBLIC_REPOSITORY_REDACTED"
+  }
+}
