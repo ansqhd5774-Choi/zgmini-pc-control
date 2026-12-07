@@ -1,0 +1,9 @@
+schema=ZGMINI_PC_RESULT_V1
+jobId=run-47792169264-1-seat-3
+requestId=pc-a7b41e62-0b0f-4d3e-9a62-202812070202
+operation=w05-cloudflare-deployment-readonly
+seat=3
+status=PASS
+code=PUBLIC_RESULT_CODE_REDACTED
+actualExecutionSha=cbfaf73b35cb5ef21ba1fdd3028c48251fa6eba2
+reportTransfer={"status":"SUMMARY_ONLY","code":"PUBLIC_REPOSITORY_REDACTED"}
