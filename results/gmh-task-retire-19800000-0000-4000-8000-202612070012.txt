@@ -1,0 +1,16 @@
+schema=ZGMINI_GMH_TASK_RETIRE_RECEIPT_V1
+requestId=19800000-0000-4000-8000-202612070012
+task=ZGMINI-PC-GetMarketHistory-ETF
+controlSha=dce6d243e7c8883e2485bf77933ceec8500351ba
+status=STATE_UNKNOWN
+code=GMH_RETIRE_RESULT_UNVERIFIED_STOP
+taskDisabled=null
+taskChanges=null
+protectedTaskUnchanged=null
+providerCalls=null
+sourceWrites=null
+sqliteWrites=null
+d1Writes=null
+noFutureHttpGuaranteed=false
+runId=47727481934
+retry=NO_REPLAY
