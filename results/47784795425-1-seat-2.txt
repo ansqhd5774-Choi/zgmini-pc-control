@@ -1,0 +1,9 @@
+schema=ZGMINI_PC_RESULT_V1
+jobId=run-47784795425-1-seat-2
+requestId=pc-1980-provider-verdicts-preimage-20261207-01
+operation=writer-install-preimage-readonly
+seat=2
+status=PASS
+code=PUBLIC_RESULT_CODE_REDACTED
+actualExecutionSha=cbfaf73b35cb5ef21ba1fdd3028c48251fa6eba2
+reportTransfer={"status":"SUMMARY_ONLY","code":"PUBLIC_REPOSITORY_REDACTED"}
