@@ -57,3 +57,45 @@ NYFed는 미게시 다음 달을 공식 동일 origin의 정확한 `/errors/404`
 [실제 Production 검증 JSON](../../results/functional-provider-production-1980-20261207.json) · [PC 화면](../../results/functional-provider-production-1980-desktop.png) · [모바일 화면](../../results/functional-provider-production-1980-mobile.png).
 
 발견은 API 15 / HTTP 22(혼합 host 2개, 합집합 35개)다. GMH 정책 제외 1개 후 활성은 API 14 / HTTP 22, 합집합 34개다. 실제 정상·미확인 수와 시각은 위 영수증을 따른다. 미확인은 데이터 장애나 정상으로 바꾸지 않는다. 이 정본은 모든 공급자가 항상 정상이라는 보장이 아니다.
+
+## 공급처별 결론과 종결 기준 — 2026-12-07 재개
+
+위 API 8/14·HTTP 17/22는 당시의 집계 전달 증거다. 11개 미확인을 남긴 채 #1980을 전체 완료로 종결한 판단은 철회했다. 사용 여부와 실제 저장·계산 결과를 판정하고, 코드 장애를 복구하거나 실제 미사용 등록을 제거한 후 종결한다. 정상 수를 높이려고 사용 중 공급자를 분모에서 삭제하지 않는다.
+
+- 독립·캐시 수집은 공유 job의 최신 `finished_at`과 분리한다. `SKIPPED_FRESH`가 이전에 검증된 분기 자료를 지우지는 않는다. 기존 보존 기한과 순수 계산 검증을 재사용한다.
+- EarningsAPI는 기존 R30 날짜별 원본 검증, 유료 MarketParquet은 최신 거래일 원본·projection 해시, Korea는 History DB 행 수·daily series·동일 일자 READY 결과, GitHub는 구성 목록·동일 거래일 성공 계산으로 증명한다.
+- Census BFS CSV는 저장된 공식 forward 발표 월과 기존 차트 record hash를 대조한다. 매일 재다운로드하지 않는다. S&P는 발표 출처·event digest·현재 구성 hash·전체 PIT 역산 결과를 검증한다. 별도 prospective benchmark 실패를 S&P 통신 실패로 표시하지 않는다.
+- R6 BLS는 기존 공식 일정의 동일 RELEASE 성공을 재사용한다. PPI는 raw series와 저장 값 및 정확한 발표 checkpoint를 대조하며, 격리한 계열은 PARTIAL로 유지한다.
+- 전체 발표 일정 수가 많다는 이유로 특정 공급자의 발표가 없다고 판단하지 않는다. 실제 2,474개 일정이 1,000개 제한 때문에 무시된 결함을 수정했다. 출처·발표일·쿼터·checkpoint 보호는 유지한다.
+- DOL은 공식 PDF의 `Thursday ,` 공백을 처리하되 정확한 요일·월·일·연도와 4개 계열 검증을 유지한다. HTTP 성공만으로 정상 처리하지 않는다.
+- 소비의 2025년 10월 CPS/CPI 공식 결측은 보간하지 않는다. 검증된 BEA 입력과 FRED 소비 계산의 PARTIAL을 분리한다. [CPS 공식 설명](https://www.bls.gov/cps/methods/2025-federal-government-shutdown-impact-cps.htm), [CPI 공식 설명](https://www.bls.gov/cpi/additional-resources/2025-federal-government-shutdown-impact-cpi-faq.htm)을 원인 근거로 사용한다.
+
+### Native 최소 변경 사전 확인
+
+새 효과의 모든 상대 참조(기존 참조 포함), 실제 설치본과 overlay의 named export, 설치기와 동일한 스키마 변경 차단을 함께 확인한다. 스키마 초기화가 있는 저장 모듈을 읽기 전용 함수 하나 때문에 통째로 교체하지 않는다. 필요한 SELECT 함수를 순수 모듈로 분리하고 기존 저장 모듈에서 재노출한다. #6316은 이 사전 확인 누락으로 변경 전에 중단됐으며 재실행하지 않았다. #6318은 수정 범위의 새 A급 조회다. 보호를 완화하거나 같은 단회 요청을 반복하지 않는다.
+
+종결에는 실제 설치, 정기 실행, 공급처별 판정, SQLite→공개 API 집계와 화면 전달을 구분해 증거를 남긴다. **미확인 0과 모든 공급자 정상은 다르다.** 외부 공식 결측은 근거와 범위를 명시한 PARTIAL로 결론을 내리며, 실제 코드 실패나 미회수 결과를 정상으로 표시하지 않는다.
+
+## 수정된 실제 운영 경로
+
+- 소스: [#2072](https://github.com/ansqhd5774-Choi/zgmini/pull/2072), [#2079](https://github.com/ansqhd5774-Choi/zgmini/pull/2079), [#2082](https://github.com/ansqhd5774-Choi/zgmini/pull/2082). 최종 후보 Main `cfec773df58ecda97bef2e8a316a17c9595e3e96`. 관련 회귀 60/60 및 각 PR CI 통과.
+- 정확한 범위: [A #6318](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6318), [scope](../../approvals/writer-preimage/provider-verdicts-v2-1980-20261207.json), [effect](../../approvals/writer-effects/provider-verdicts-v2-1980-20261207.json). 6파일, 기존 상대 참조까지 28개 가용성·실제 Native fallback named import·스키마 변경 차단 확인. A PASS·보호 상태 동일·운영 변경 0.
+- 기존 독립 B: [#6320](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6320), requestId `19800000-6318-4db6-9c31-202612070001`, `WRITER_NATIVE_CORE_REGISTERED`, `FINALIZED`. [결과 JSON](../../results/maintenance-19800000-6318-4db6-9c31-202612070001.json)·[TXT](../../results/maintenance-19800000-6318-4db6-9c31-202612070001.txt) 원격 회수 2/2.
+- 실제 Native `24136bc4d9dabaec0f7c298e0480ba01329c9fe8`, manifest SHA256 `91597815931eb523b1856f1987d3d181c65b8090fdddd947896fda75e2f45dec`. 대상 6파일 해시 일치, Task 바인딩·안정 진입점·실행 Config 동일. Legacy source `72e78ff9fa311840b573973198db2a48fdda76ad` 보존.
+- 기존 Core 종료와 잠금 해제를 확인한 뒤 기존 Task를 총 2회 검증 기동했다. 강제 종료·잠금 제거·스케줄 변경은 없다. 실제 실행 pin이 새 Native를 가리켰고 첫 결과 기록은 2026-12-07 18:31:37 KST다. 이 시각을 별도 OS 종료 증명으로 확대하지 않는다.
+- PPI `SAVED_READBACK`·SCE `STORED`, 실제 호출 각 1회, 실패·partial 0. 기존 발표 checkpoint가 갱신됐다.
+- DOL은 기존 재시도 허용 시각(18:26:19 KST) 이후 같은 Task의 수집에서 SUCCESS. 실제 처리 3,064행·거부 0·missing series 0. 전국 4개 행과 공식 PDF 원본 바이트 계보가 `LINEAGE_VERIFIED`. initial/4W는 2026-11-28, continued/rate는 2026-11-21이다. [실제 읽기 전용 검증 결과](../../results/functional-provider-dol-1980-20261207.json).
+
+설치 성공과 원자료 저장 증거를 웹 전달 완료로 대신하지 않는다. 최종 집계·화면 영수증을 함께 확인한다.
+
+## 최종 전달 검증과 남은 공식 결측
+
+[최종 JSON](../../results/functional-provider-final-1980-20261207.json) · [PC 화면](../../results/functional-provider-final-1980-desktop.png) · [모바일 화면](../../results/functional-provider-final-1980-mobile.png).
+
+2026-12-07 18:35:00.029 KST 관측 집계가 SQLite와 실제 공개 API에서 동일했다. API는 **정상 13·부분 1·실패 0·미확인 0 / 활성 14**, HTTP는 **정상 22·부분 0·실패 0·미확인 0 / 활성 22**다. PC 1440×900 hover/Escape와 모바일 390×844 첫 tap 열기/두번째 tap 닫기, 각 실제 응답의 수치·시각·팝업 경계가 모두 PASS했다. 기존 동일 검증 스크립트 SHA256 `8af596b1bf5af9376eab077c30ae3da2b68c46dcad935b24557387ba043c1cd8`를 재사용했으며 응답을 mock하지 않았다.
+
+남은 API 부분 1개는 FRED 소비 입력의 2025년 10월 CPS/CPI 공식 결측이다. 2026년 10월 소비 계산에 필요한 비교 월이 없어 PARTIAL이며, 통신 장애·미검증·정상으로 바꾸지 않는다. **전체 공급자 정상 또는 전체 업무 데이터 완료를 선언하지 않는다.** BEA 소비 입력은 별도로 정상 검증됐다. GMH는 실제 미사용 등록 삭제·보관 결과를 유지하고, 사용 중인 11개를 경고 제거 목적으로 삭제하지 않았다.
+
+별도로 발견한 R7의 오래된 SP500 비교지수는 기존 FRED 수집 1회로 갱신했다. 기존 검증된 과거 prefix를 병합하여 2016-10-07~2026-12-03의 2,553행을 보존했다. 추가 다운로드 없이 저장 자료만 사용한 실제 R7 실행이 PASS·providerCalls 0·publicMutation false였다. 재수집 시에는 최신 Main의 `mergeSp500ShadowHistory` 보존 계약을 재사용하고, 구형 설치본의 이동하는 10년 창으로 과거 검증 구간을 버리지 않는다.
+
+#1980의 종결 범위는 사용처 판정·확인된 수집 결함 복구·실제 집계 전달 검증이다. 공식 결측을 숨겨 14/14로 표시하는 작업은 종결 조건이 아니다. 새 코드·설정·원자료 변화가 없는 완료 증거를 다시 수집하거나 같은 설치를 반복하지 않는다.

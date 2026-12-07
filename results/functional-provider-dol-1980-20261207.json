@@ -1,0 +1,18 @@
+{
+  "checkedAt": "2026-12-07T09:35:32.271Z",
+  "status": "LINEAGE_VERIFIED",
+  "verifiedRows": 4,
+  "releaseDate": "2026-12-03",
+  "observationWeeks": {
+    "INITIAL_CLAIMS": "2026-11-28",
+    "INITIAL_CLAIMS_4W": "2026-11-28",
+    "CONTINUED_CLAIMS": "2026-11-21",
+    "INSURED_UNEMPLOYMENT_RATE": "2026-11-21"
+  },
+  "originalPdfSha256": "53b00b0e889c7db8c832ac4fb0455567d97e142abada1cf2064ce9e7f4e92a3a",
+  "runStatus": "SUCCESS",
+  "completedAt": "2026-12-07T09:34:30.927Z",
+  "collectedRows": 3064,
+  "rejected": 0,
+  "missingSeries": []
+}
