@@ -4,7 +4,7 @@ import {createHash} from 'node:crypto';
 import fs from 'node:fs';
 import {
  authorize,retire,equivalentDefinition,OPERATION,REQUEST_SCHEMA,TASK,
- PROTECTED_TASK,PINS,nativeIO,GMH_TASK_HASH_SCRIPT
+ PROTECTED_TASK,PINS,nativeIO,GMH_TASK_HASH_SCRIPT,decodeNativeTaskSnapshot
 } from '../tools/gmh-task-retire-once.mjs';
 import {sanitizeGmhRetireResult} from '../tools/gmh-task-retire-report.mjs';
 import {readFileSync} from 'node:fs';
@@ -22,6 +22,14 @@ test('production Task hash works in Windows PowerShell with the built-in h alias
 });
 
 const sha=b=>createHash('sha256').update(b).digest('hex');
+test('production read protocol yields the exact XML bytes used by backup and definition CAS',()=>{
+ const xml='<Task><Settings><Enabled>true</Enabled></Settings></Task>';
+ const row={xmlBase64:Buffer.from(xml).toString('base64'),xmlSha256:sha(Buffer.from(xml))};
+ const actual=decodeNativeTaskSnapshot({target:row,protected:row});
+ assert.equal(actual.target.xml,xml);assert.equal(actual.protected.xml,xml);
+ assert.throws(()=>decodeNativeTaskSnapshot({target:{...row,xmlSha256:'0'.repeat(64)},protected:row}),{code:'GMH_RETIRE_XML_HASH_STOP'});
+ assert.throws(()=>decodeNativeTaskSnapshot({target:{...row,xmlBase64:'invalid!'},protected:row}),{code:'GMH_RETIRE_XML_ENCODING_STOP'});
+});
 function fixture(){
  const requestId='a0000000-0000-4000-8000-000000000001';
  const chatId='b0000000-0000-4000-8000-000000000002';
