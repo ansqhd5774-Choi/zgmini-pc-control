@@ -269,3 +269,31 @@ test('native registration with zero source changes survives delivery without cla
 });
 
 test('native bootstrap registration can report scoped source files without becoming runtime proof',()=>{const r={...request,targetControllerSha:null,writerEffectSha256:H};const raw={status:'WRITER_NATIVE_CORE_REGISTERED',requestId:r.requestId,effectSha256:H,manifestSha256:H,sourceSha:A,candidateSourceSha:B,fileCount:9,coreReleaseMode:'BOOTSTRAP',nativeRegistrationVerified:true,runtimeVerified:false};const out=normalizedResult(r,raw,raw.status);assert.equal(out.status,'SUCCEEDED');assert.equal(out.writerFileCount,9);assert.equal(out.runtimeVerified,false);assert.deepEqual(normalizedResult(r,out,out.code),out);});
+
+
+test('Writer B preparation stage codes survive real result normalization without leaking private errors (#6373)',()=>{
+ const req={...request,targetControllerSha:null,writerEffectSha256:H};
+ const stages=['ACCEPT_REQUEST','INSTALLED_SOURCE','ORIGIN_VERIFY','CONTROL_STAGE',
+  'MAIN_SHA','ADAPTER_LOAD','REPLAN_VALIDATION','ADAPTER_EXECUTION'];
+ for(const stage of stages){
+  const code='WRITER_B_PREP_'+stage+'_STOP';
+  const raw={status:'BLOCKED',lastPass:'REQUEST_MANIFEST_AND_UNIQUE_CLAIM_VALIDATED',
+   message:'PRIVATE_RECEIVER_EXCEPTION',privateTrace:'E:\\\\PRIVATE\\\\TOKEN',guardCheck:'SECRET'};
+  const result=normalizedResult(req,raw,code);
+  assert.equal(result.status,'BLOCKED',stage);
+  assert.equal(result.code,code,stage);
+  assert.equal(result.firstFail,code,stage);
+  assert.equal(result.lastPass,raw.lastPass,stage);
+  assert.equal(result.automaticRetryAllowed,false,stage);
+  assert.equal(result.writerStatus,null,stage);
+  assert.equal(JSON.stringify(result).includes('PRIVATE'),false,stage);
+  assert.equal(JSON.stringify(result).includes('SECRET'),false,stage);
+  assert.deepEqual(normalizedResult(req,result,result.code),result,stage);
+ }
+ const explicit=normalizedResult(req,{status:'BLOCKED'},'WRITER_B_STAGE_ADAPTER_STOP');
+ assert.equal(explicit.code,'WRITER_B_STAGE_ADAPTER_STOP');
+ const unknown=normalizedResult(req,{status:'UNKNOWN'},'WRITER_B_OUTCOME_UNKNOWN_NO_REPLAY');
+ assert.equal(unknown.status,'UNKNOWN');
+ assert.equal(unknown.code,'WRITER_B_OUTCOME_UNKNOWN_NO_REPLAY');
+ assert.equal(unknown.automaticRetryAllowed,false);
+});
