@@ -339,7 +339,7 @@ test('Writer B real Receiver worker captures uncoded CONTROL_STAGE failure witho
  assert.equal(checkoutCalls,1);
 });
 
-test('Writer B real Receiver worker captures uncoded MAIN_SHA failure without replay (#6373)',async t=>{
+test('Writer B real Receiver worker preserves explicit MAIN_SHA REST guard without replay (#6373)',async t=>{
  const root=fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(),'writer-prep-fault-')));
  t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
  const installed={sourceSha:A};
@@ -374,8 +374,8 @@ test('Writer B real Receiver worker captures uncoded MAIN_SHA failure without re
   await new Promise(resolve=>setImmediate(resolve));
  }
  assert.equal(ledger?.status,'BLOCKED');
- assert.equal(ledger.result.code,'WRITER_B_PREP_MAIN_SHA_STOP');
- assert.equal(ledger.result.firstFail,'WRITER_B_PREP_MAIN_SHA_STOP');
+ assert.equal(ledger.result.code,'WRITER_B_INDEPENDENT_REST_STOP');
+ assert.equal(ledger.result.firstFail,'WRITER_B_INDEPENDENT_REST_STOP');
  assert.equal(ledger.result.automaticRetryAllowed,false);
  assert.equal(JSON.stringify(ledger.result).includes('PRIVATE_MAIN_SHA'),false);
  assert.equal(checkoutCalls,1);
@@ -534,22 +534,15 @@ test('Writer B real Receiver worker captures ORIGIN_VERIFY explicit guard failur
    throw Error('unexpected effect');
   }});
  const admission=await agent.processIssue(issue);
- assert.equal(admission.code,'WRITER_B_RECEIVER_CLAIMED');
- let ledger;
- for(let i=0;i<100;i++){
-  ledger=agent.loadLedger(request.requestId);
-  if(ledger?.status!=='RUNNING')break;
-  await new Promise(resolve=>setImmediate(resolve));
- }
- assert.equal(ledger?.status,'BLOCKED');
- assert.equal(ledger.result.code,'WRITER_B_INDEPENDENT_ORIGIN_STOP');
- assert.equal(ledger.result.firstFail,'WRITER_B_INDEPENDENT_ORIGIN_STOP');
- assert.equal(ledger.result.automaticRetryAllowed,false);
- assert.equal(JSON.stringify(ledger.result).includes('PRIVATE_CHECKOUT_PATH'),false);
+ assert.equal(admission.code,'WRITER_B_INDEPENDENT_ORIGIN_STOP');
+ assert.equal(admission.status,'BLOCKED');
+ assert.equal(admission.executionStarted,false);
+ assert.equal(agent.loadLedger(request.requestId),null);
+ assert.equal(JSON.stringify(admission).includes('PRIVATE_CHECKOUT_PATH'),false);
  assert.equal(checkoutCalls,0);
 });
 
-test('Writer B real Receiver worker captures REPLAN_VALIDATION missing original ledger guard without replay (#6373)',async t=>{
+test('Writer B real Receiver worker captures uncoded REPLAN_VALIDATION missing original ledger without replay (#6373)',async t=>{
  const root=fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(),'writer-prep-fault-')));
  t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
  const installed={sourceSha:A};
@@ -586,8 +579,8 @@ test('Writer B real Receiver worker captures REPLAN_VALIDATION missing original 
   await new Promise(resolve=>setImmediate(resolve));
  }
  assert.equal(ledger?.status,'BLOCKED');
- assert.equal(ledger.result.code,'WRITER_B_REPLAN_ORIGINAL_EVIDENCE_STOP');
- assert.equal(ledger.result.firstFail,'WRITER_B_REPLAN_ORIGINAL_EVIDENCE_STOP');
+ assert.equal(ledger.result.code,'WRITER_B_PREP_REPLAN_VALIDATION_STOP');
+ assert.equal(ledger.result.firstFail,'WRITER_B_PREP_REPLAN_VALIDATION_STOP');
  assert.equal(ledger.result.automaticRetryAllowed,false);
  assert.equal(JSON.stringify(ledger.result).includes('PRIVATE_EXECUTION_MUST_NOT_RUN'),false);
  assert.equal(checkoutCalls,1);
