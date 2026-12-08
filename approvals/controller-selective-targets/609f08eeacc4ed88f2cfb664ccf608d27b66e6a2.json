@@ -1,0 +1,15 @@
+{
+  "schema": "ZGMINI_CONTROLLER_SELECTIVE_PIN_V1",
+  "installedSha": "4e5bdb5256a0fb8191f4e25a53599ec28aca803f",
+  "targetSha": "609f08eeacc4ed88f2cfb664ccf608d27b66e6a2",
+  "sourceMainSha": "fd7e8957413c7634e0788f294002ec3d7635dfcb",
+  "targetBranch": "codex/2028-consumption-uuid-selective-20261209",
+  "customPaths": [],
+  "allowFiles": [
+    {
+      "path": "controller/consumption-r5-d1-api-readback-readonly.mjs",
+      "sha256": "9bfe233a43b07f1c30dadb61193fa70baec452e5bb449156df6aa8642238835c"
+    }
+  ],
+  "approvalRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/commit/fd7e8957413c7634e0788f294002ec3d7635dfcb"
+}
