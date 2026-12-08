@@ -15,6 +15,10 @@
     {
       "path": "worker/api-connection-health.mjs",
       "change": "M"
+    },
+    {
+      "path": "scripts/pc-writer/functional-provider-stored-proofs.mjs",
+      "change": "M"
     }
   ],
   "allowOtherPaths": false
