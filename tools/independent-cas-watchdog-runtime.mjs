@@ -390,7 +390,7 @@ export function verifyIndependentPreflight(check){
 const PUBLIC_RESULT_CODES=new Set([...PUBLIC_OPERATING_AUDIT_CODES,...INDEPENDENT_PREFLIGHT_CODES,...independentResearchResultCodes,'RESEARCH_COMPLETED','RESEARCH_RUNNING','RESEARCH_RESOURCE_WAIT','RESEARCH_REQUEST_INVALID','RESEARCH_PREPARATION_FAILED','RESEARCH_FUNCTION_FAILED','RESEARCH_RESULT_CHECK_FAILED','RESEARCH_OUTCOME_UNVERIFIED','CONTROLLER_TRANSITION_ACTIVE','REGISTERED_A_OPERATION_REQUIRED','A_READONLY_EFFECT_NOT_ALLOWED','ALL_EXECUTION_SLOTS_BUSY','RESOURCE_WAIT_MEMORY','LEASE_BUSY','PROTECTED_TASK_XML_QUERY_FAILED','PROTECTED_STATE_POSTCHECK_UNVERIFIED','MAINTENANCE_EXECUTION_ADAPTER_NOT_INSTALLED','INDEPENDENT_EXECUTION_OUTCOME_UNKNOWN','PREFLIGHT_NOT_COMPLETED','RESULT_UNVERIFIED','JOB_EXECUTION_TIMEOUT','WORKER_RESULT_MISSING','WORKER_TERMINATION_UNVERIFIED']);
 // Fixed public projection: no paths, raw messages, arbitrary hostnames or raw
  // results. The original issue and independent receipt must already be bound.
-const DIAGNOSTIC_OPERATIONS=new Set(['core-status','provider-activity-runtime-readonly','company-universe-sources-readonly']);
+const DIAGNOSTIC_OPERATIONS=new Set(['core-status','provider-activity-runtime-readonly','company-universe-sources-readonly','consumption-r5-d1-api-readback-readonly']);
 const DIAGNOSTIC_CODES=new Set(['COMPANY_UNIVERSE_LOCAL_SOURCE_INVENTORY','COMPANY_UNIVERSE_DATA_ROOT_UNVERIFIED','CORE_READONLY_DIAGNOSIS','CORE_READONLY_TASK_OBSERVATION_UNVERIFIED','CORE_CONFIG_PARSE_FAILED','REQUEST_LEDGER_PARSE_FAILED','READONLY_RESULT_PROTECTION_UNVERIFIED','PROTECTED_STATE_DRIFT_OBSERVED','INTERNAL_EXECUTION_ERROR','PROVIDER_ACTIVITY_OBSERVED','PROVIDER_ACTIVITY_PARTIAL','PROVIDER_ACTIVITY_NO_OBSERVED_HOSTS',...PUBLIC_RESULT_CODES]);
 const DIAGNOSTIC_STAGES=new Set(['REQUEST_RECEIVED','ALLOWLISTED_WORKER_STARTED','ALLOWLISTED_OPERATION_COMPLETED','ALLOWLISTED_OPERATION','RESULT_FILE','OWN_WORKER_TIMEOUT','OWN_WORKER_TERMINATION','PROTECTED_STATE_OBSERVATION','PROTECTED_STATE_POSTCHECK','REQUEST_VALIDATION','REQUEST_LEDGER','REQUEST_LEASE','SEAT_LEASE','RESOURCE_LEASE','MEMORY_ADMISSION','CORE_STATE_READ','WORKER_START','CORE_STATUS_ENTERED','CORE_LOCK_READ','CORE_CHECKPOINT_CYCLE','CORE_CHECKPOINT_COLLECTION','CORE_CHECKPOINT_WRITER','CORE_CONFIG','CORE_TASK_HASHES','CORE_STATUS_DONE']);
 const DIAGNOSTIC_HOSTS=new Set(['api.stlouisfed.org','api.bls.gov','apps.bea.gov','api.bea.gov','api.census.gov','en.wikipedia.org','data.sec.gov','www.sec.gov','api.eia.gov','api.worldbank.org','stats.bis.org','www.bis.org','data.krx.co.kr','ecos.bok.or.kr','www.koreaexim.go.kr','api.odcloud.kr']);
@@ -487,6 +487,31 @@ export function projectIndependentDiagnostic(issue,receipt,root){
     stockDaily:project(v?.stockDaily,['receiptDates','rows','uniqueSymbols','duplicateSymbols','validPriceVolumeRows','invalidRows'],['firstDate','latestDate']),
     secArchive:project(v?.secArchive,['uniqueCikEntries','duplicateCikEntries','otherEntries']),
     secFacts:project(v?.secFacts,['fileCount']),secSubmissions:project(v?.secSubmissions,['fileCount'])};
+  }
+  if(request.operation==='consumption-r5-d1-api-readback-readonly'){
+   // #2028: fixed, bounded public projection from the saved A result only.
+   // Never publish raw D1/API bodies, credentials, paths or arbitrary error text.
+   const codes=new Set(['CONSUMPTION_DATA_ROOT_INVALID','CONSUMPTION_WRITER_CONFIG_MISSING',
+    'CONSUMPTION_WRITER_CONFIG_INVALID','CONSUMPTION_WRITER_CONFIG_UNAPPROVED',
+    'CONSUMPTION_SOURCE_UNVERIFIED','CONSUMPTION_GIT_UNAVAILABLE',
+    'CONSUMPTION_SOURCE_SHA_MISMATCH','CONSUMPTION_SOURCE_FILE_UNVERIFIED',
+    'CONSUMPTION_D1_READ_UNVERIFIED','CONSUMPTION_D1_CURRENT_MISSING',
+    'CONSUMPTION_D1_SHAPE_UNVERIFIED','CONSUMPTION_API_UNAVAILABLE_OR_INVALID',
+    'CONSUMPTION_D1_API_SEMANTIC_MISMATCH','CONSUMPTION_D1_API_CURRENT_MATCHED']);
+   const v=report.result;
+   const day=x=>typeof x==='string'&&/^20\d{2}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])$/.test(x)&&
+    Number.isFinite(Date.parse(x+'T00:00:00Z'))&&new Date(x+'T00:00:00Z').toISOString().slice(0,10)===x?x:null;
+   out.consumption={scope:'SAVED_A_RESULT_NO_REPLAY',
+    resultStatus:['PASS','STATE_UNKNOWN'].includes(v?.status)?v.status:null,
+    resultCode:codes.has(v?.code)?v.code:null,
+    apiHttpStatus:Number.isInteger(v?.apiHttpStatus)&&v.apiHttpStatus>=100&&v.apiHttpStatus<=599?v.apiHttpStatus:null,
+    d1AsOfDate:day(v?.d1AsOfDate),apiAsOfDate:day(v?.apiAsOfDate),
+    observationDate:day(v?.observationDate),
+    consumptionStatus:['READY','PARTIAL'].includes(v?.consumptionStatus)?v.consumptionStatus:null,
+    missingFactors:Array.isArray(v?.missingFactors)&&v.missingFactors.length<=16&&
+     v.missingFactors.every(x=>['employment','payroll'].includes(x))?[...v.missingFactors]:null,
+    bodySha256Matched:v?.bodySha256Matched===true,
+    operationalWrites:0,providerCalls:0,d1Writes:0};
   }
   if(request.operation==='core-status'){
    out.jobId=report.jobId;out.seat=report.seat;
@@ -748,7 +773,7 @@ export async function pollIndependentController({installed,run=execFileSync,plat
     if(!resume){
      // Opt-in only for the original two diagnostic requests; no global re-publication.
      // Failed delivery is retried from saved evidence, never from the operation.
-     if(([5545,5546].includes(issue.number)||JSON.parse(issue.body)?.operation==='core-status')&&old.fixedDiagnosticPublished!==true){
+     if(([5545,5546,6406].includes(issue.number)||JSON.parse(issue.body)?.operation==='core-status')&&old.fixedDiagnosticPublished!==true){
       try{
        if(await publishIndependentDiagnostic(issue,old,control,run,installed)){
         const current=JSON.parse(fs.readFileSync(file,'utf8'));
@@ -853,7 +878,7 @@ export async function pollIndependentController({installed,run=execFileSync,plat
     const published={...terminal,reportPublished:true,diagnosticPublished:true,...(PUBLIC_OPERATING_AUDIT_CODES.has(terminal.code)?{publishedAuditCode:terminal.code}:{})},tmp=file+'.published.tmp';
     fs.writeFileSync(tmp,JSON.stringify(published)+'\n',{flag:'wx',mode:0o600});fs.renameSync(tmp,file);
    }
-   if(grade==='A'&&JSON.parse(issue.body)?.operation==='core-status'){
+   if(grade==='A'&&['core-status','consumption-r5-d1-api-readback-readonly'].includes(JSON.parse(issue.body)?.operation)){
     try{if(await publishIndependentDiagnostic(issue,terminal,control,run,installed)){
      const current=JSON.parse(fs.readFileSync(file,'utf8')),tmp=file+'.diagnostic.tmp';
      fs.writeFileSync(tmp,JSON.stringify({...current,fixedDiagnosticPublished:true})+'\n',{flag:'wx',mode:0o600});fs.renameSync(tmp,file);
