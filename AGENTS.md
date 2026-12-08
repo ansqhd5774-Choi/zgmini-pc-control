@@ -1,3 +1,7 @@
+## VS Code PowerShell 실행 코드 제공 방식 — 2026-12-09
+
+일반챗은 [공통 실행 정본](docs/PC_AUTOMATION_STANDARD.md#vs-code-powershell-실행-코드-제공-방식--2026-12-09)의 **VS Code PowerShell 실행 코드 제공 방식**을 활용한다. AI가 실제 실행 가능한 완성된 PowerShell 코드 블록을 제공하고 사용자가 VS Code 터미널에서 실행하며 AI가 반환 결과를 검증·후속 처리한다. 이 경로가 적합하면 설명·계획·대기 보고만 반복하지 말고 현재 응답에 코드를 제공한다. 개발 경로 `E:\ZGmini\VScode\zgmini`, PowerShell 5.1 호환, 명확한 대상/종료 코드/STOP/비민감 출력 기준을 적용한다. 기존 정상 자동화와 운영 보호 계약은 유지하고 새 수동 실행 Gate나 보안 우회를 만들지 않는다.
+
 ## 2026-12-09 공급자 연결 집계 회귀 방지
 
 무관한 Task 추가를 공급자 전체 판정 실패로 확대하지 않는다. 기능별 집계가 없을 때 구형 HTTP 호스트 집계로 분모를 바꾸지 않는다. 실제 소비 anchor의 검증된 저장 자료와 연결·계산 신선도를 구분한다. [최신 운영·화면 증거와 요청 계약 정본](docs/operations/functional-provider-health-1980.md)을 따른다.
