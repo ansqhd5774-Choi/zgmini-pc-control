@@ -1,3 +1,23 @@
+## 2026-12-09 집계 회귀 복구 완료 — 현재 정본
+
+DONE: 실제 SQLite·D1·공개 API·PC/모바일에서 API 14/14·HTTP 22/22, 부분 정상·장애·미확인 0 확인. 관측 시각 2026-12-09 07:07:44 KST.
+
+- 원인: 기존 공급자 Task 7개의 실행 설정은 동일했으나 무관한 Router Task 추가로 전체 개수 검사가 실패했다. 기능별 집계가 사라지자 구형 31호스트 통신 집계가 같은 표시에 사용됐다. 고의 롤백이나 Task 등록자는 확인하지 않았다.
+- 소스 [zgmini #2175](https://github.com/ansqhd5774-Choi/zgmini/pull/2175), Main 39ee397f725a2f7e729efcf22624fed114365e9f, CI 4/4 PASS. 필수 Task 누락·변경·중복은 거부하되 추가 Task만으로 실패하지 않는다. 미등록 공급자 호스트 검증 유지.
+- 공개 표시는 기능별 집계만 사용한다. 증거 누락·만료·불완전 시 미확인으로 반환하며 다른 분모의 통신 집계로 대체하지 않는다. 정상 숫자를 상수로 만들거나 공급자를 삭제하지 않는다.
+- MarketParquet 원자료는 실제 소비한 동일 anchor의 stock/ETF 파일·해시·행·영수증·기존 4일 유효기간을 검증한다. 장 마감과 공급 시차를 연결 장애로 취급하지 않는다. 가격 신선도·계산 검증은 별도로 유지한다.
+- 명세 A [#6496](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6496) PASS, 독립 B [#6498](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6498) SUCCEEDED / WRITER_NATIVE_CORE_REGISTERED / FINALIZED. Native 4eccbd2aaee6da90c81dd7ba62a66a0511279620, 4파일 해시 일치·JSON/TXT 업로드 VERIFIED.
+- 기존 Core 자연 종료 후 연결 집계 출력 2행만 기존 인증으로 게시·readback했다. 공급자 신규 호출·Task/주기/산식/원자료 변경 없음.
+- 실제 PC 1440×900 hover/Escape, 모바일 390×844 tap 열기/닫기·시각·수치·넘침 PASS. [JSON](../../results/provider-health-regression-recovery-20261209.json), [PC](../../results/provider-health-regression-1440-20261209.png), [모바일](../../results/provider-health-regression-390-20261209.png).
+
+### 이번 요청 오류 재발 방지
+
+B 명세 A는 pc-job 제목·pc-job 라벨과 WRITER_APPROVED_PREIMAGE_READONLY·scopedPreimage 영수증을 사용한다. 독립 고정 조회 WRITER_FIXED_PREIMAGE_READONLY PASS로 대체하지 않는다. 제출 전 기존 validateScopedPreparationIssue, validateWriterBPreimageReceiptIdentity, 전체 Native prepare, validateIndependentWriterIssueEnvelope를 확인한다. B chatId는 UUID이고 라벨은 pc-maintenance·pc-writer-b-install·pc-independent다. 새 승인 Gate나 새 실행기를 추가하는 규칙이 아니다.
+
+제가 작성한 #6493의 라벨/chatId와 #6491의 조회 경로 선택 오류는 정정했다. #6493 미실행 종료 및 #6495 OWNER_ISSUE_TITLE 설치 전 중단 기록을 보존하고 재실행하지 않았다. 최종 #6498은 실제 B 영수증 identity와 전체 준비 검사 통과 후 제출했다. 자동화 요청 작성 오류를 PC 장애로 기록하지 않는다.
+
+---
+
 # 기능별 API·HTTP 집계 운영 정본 (#1980)
 
 ## HTTP 잔여 3건 해결·운영 검증 완료 — 2026-12-08
