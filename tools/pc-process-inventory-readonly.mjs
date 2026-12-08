@@ -5357,6 +5357,18 @@ export function toText(r){
   ]:[]),
   'operationalWrites=0','automaticRetries=0',''].join('\r\n');
 }
+// A successful evidence projection is not a successful maintenance effect.
+export function processInventoryExitCode(result,ctx){
+ if(result?.status==='PASS')return 0;
+ const p=result?.watchdog6128RefreshCas;
+ if(ctx?.watchdog6128RefreshCasReadonly===true&&result?.role==='operating'&&
+    result.status==='READ_ONLY_OBSERVED'&&result.code==='6128_FIXED_LOCAL_RECEIPTS_PROJECTED'&&
+    p?.schema==='ZGMINI_PC_6128_READONLY_RECEIPT_V1'&&p.status===result.status&&p.code===result.code&&
+    p.operationalWrites===0&&p.providerCalls===0&&p.d1Writes===0&&p.automaticRetries===0&&
+    [p.watchdogCas,p.maintenanceRequest,p.installJournal,p.receiverPoll].every(x=>x&&typeof x.status==='string'&&!['STATE_UNKNOWN','UNVERIFIED','UNKNOWN'].includes(x.status)))
+  return 0;
+ return 2;
+}
 async function main(){
  const env=process.env,role=process.argv[2];
  const event=JSON.parse(fs.readFileSync(env.GITHUB_EVENT_PATH,'utf8'));
@@ -5393,6 +5405,7 @@ async function main(){
  if(!ack.ok)fail('COMMENT_NOT_VERIFIED');
  console.log((targeted?'W05_OPERATOR_TOPOLOGY_VERIFIED':'PROCESS_INVENTORY_VERIFIED')+
   ' role='+role+' status='+result.status+' code='+result.code);
- if(result.status!=='PASS')process.exitCode=2;
+ const exitCode=processInventoryExitCode(result,ctx);
+ if(exitCode!==0)process.exitCode=exitCode;
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url))await main();
