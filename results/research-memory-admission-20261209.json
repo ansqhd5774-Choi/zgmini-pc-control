@@ -1,0 +1,51 @@
+{
+  "schema": "ZGMINI_RESEARCH_MEMORY_ADMISSION_PROOF_V1",
+  "at": "2026-12-08T20:35:37.871Z",
+  "implementationPr": 6475,
+  "taskPreimagePr": 6477,
+  "installationPr": 6478,
+  "install": {
+    "schema": "ZGMINI_INDEPENDENT_CAS_INSTALL_RESULT_V1",
+    "requestId": "64720000-6474-4000-8000-202612090002",
+    "status": "PASS",
+    "code": "INDEPENDENT_CAS_INSTALLED_AND_GUARDIAN_ATTESTED",
+    "stage": "HEALTHY_AFTER_RELEASE",
+    "sourceSha": "3a4bc56c60a34a0fa950d464862dc190d9673f9d",
+    "at": "2026-12-08T20:34:21.686Z"
+  },
+  "modulesMatched": 19,
+  "moduleCount": 19,
+  "watchdog": {
+    "state": "HEALTHY",
+    "pid": 48244,
+    "standbyReadyCount": 2,
+    "at": "2026-12-08T20:35:34.420Z"
+  },
+  "installedPolicyProbe": {
+    "below1GiB": 0,
+    "singleAt1_5GiB": 1,
+    "activeOneAt1_5GiB": 1,
+    "activeOneAt3_5GiB": 2
+  },
+  "taskPreserved": true,
+  "queuedRequests": [
+    {
+      "issue": 6472,
+      "status": "PASS",
+      "code": "RESEARCH_COMPLETED",
+      "at": "2026-12-08T20:32:36.922Z",
+      "completedBeforeInstall": true
+    },
+    {
+      "issue": 6474,
+      "status": "PASS",
+      "code": "RESEARCH_COMPLETED",
+      "at": "2026-12-08T20:32:55.165Z",
+      "completedBeforeInstall": true
+    }
+  ],
+  "originalRequestsReplayed": false,
+  "liveNewPolicyLowMemoryWorkloadTest": "NOT_RUN",
+  "validation": "research tests 31/31; related tests 108/108; implementation CI 5/5; task-preimage CI 5/5; installation CI 3/3",
+  "transactionProtectedStateUnchanged": true
+}
