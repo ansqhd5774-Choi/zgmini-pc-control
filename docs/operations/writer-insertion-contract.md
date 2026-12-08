@@ -43,3 +43,7 @@
 Native 준비 단계는 설치 manifest가 인증하는 원본 `task.original.xml`의 해시를 먼저 검증한다. 유일한 Triggers/Repetition/Interval 값만 달라졌으면 현재 Task 전체 해시를 새 계획에 고정한다. Command·Arguments·Principal·Enabled·시작 시각·Duration 등 다른 변경은 계속 거부한다. 설치 직전에는 현재 XML 전체 해시를 다시 CAS 대조한다. Task를 수정하거나 이전 주기를 복원하지 않는다.
 
 완료 검증은 삽입 검증만으로 끝내지 않고 기존 후보·A 영수증으로 `prepareNativeCoreRelease()` 전체와 `assertNativeAfterPreviewEvidence()`를 함께 실행한다. `PREPARED_NOT_AUTHORIZED`, `operationalWrites: 0`은 준비 성공이며 실제 설치 성공이 아니다. 중단된 원본 요청은 재실행하지 않는다. 코드 병합과 Receiver source 반영·실제 준비 결과는 각각 기록한다.
+
+### #6442 실제 반영 증거
+
+구현 PR #6443 (CI 9/9), source-only 갱신 명세 PR #6445 (CI 3/3) 병합 후 Receiver source `24a3b3c711d430ffe95af6e987f2822122ab9868` 반영을 완료했다. 기존 cooperative handoff는 `STOPPED_RECEIVER_HANDOFF_AND_WINDOWS_ORIGIN_VERIFIED` PASS이며 새 Receiver heartbeat는 LISTENING이다. 실제 설치 source의 격리 checkout 검증, 전체 Native prepare, 기존 A AFTER 증거 대조가 통과했다. 운영 쓰기 0건·Task 및 보호 파일 해시 보존·원본 요청 재실행 없음·실제 Writer 설치 미실행을 [증거 JSON](../../results/native-task-cadence-compatibility-6442-20261209.json)에 분리 기록했다.

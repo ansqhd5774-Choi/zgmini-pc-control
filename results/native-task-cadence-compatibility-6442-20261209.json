@@ -1,0 +1,44 @@
+{
+  "schema": "ZGMINI_NATIVE_TASK_CADENCE_COMPATIBILITY_PROOF_V1",
+  "at": "2026-12-08T16:57:35.798Z",
+  "issue": 6442,
+  "receiverSource": "24a3b3c711d430ffe95af6e987f2822122ab9868",
+  "sourceCheckoutVerified": true,
+  "receiver": {
+    "pid": 33512,
+    "handoffStatus": "PASS",
+    "handoffCode": "STOPPED_RECEIVER_HANDOFF_AND_WINDOWS_ORIGIN_VERIFIED",
+    "handoffAt": "2026-12-08T16:56:59.502Z",
+    "heartbeatStatus": "LISTENING",
+    "heartbeatAt": "2026-12-08T16:58:06.966Z"
+  },
+  "preparation": {
+    "status": "PREPARED_NOT_AUTHORIZED",
+    "mode": "ACTIVATE",
+    "manifestSha256": "277c7f871262b35f1ce594824899d9280ac1e162b1cf4333811fb1a611f46daf",
+    "source": "7ebd91dde47bd84a829fdfd8703a1568907a694e",
+    "sourceFiles": 1653,
+    "packageFiles": 1697,
+    "operationalWrites": 0
+  },
+  "afterPreview": "PASS",
+  "taskSnapshotSha256": "721de2326f827d2d09cfb16b5053e73e46f84ec19e21a3cbfad061e0799e7c39",
+  "overlayCount": 2,
+  "protectedFiles": [
+    {
+      "label": "pc-control/host.json",
+      "unchanged": true
+    },
+    {
+      "label": "pc-writer/config.json",
+      "unchanged": true
+    },
+    {
+      "label": "pc-watchdog/INSTALL.json",
+      "unchanged": true
+    }
+  ],
+  "taskUnchanged": true,
+  "originalRequestReplayed": false,
+  "writerInstallationExecuted": false
+}
