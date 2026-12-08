@@ -1,6 +1,7 @@
 // #1883 fixed public D1 readback; no provider or write calls.
 import fs from 'node:fs';
 import path from 'node:path';
+import {createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import {pathToFileURL} from 'node:url';
 import {readFixedReadonlyBytes} from './fixed-readonly-bytes.mjs';
@@ -63,6 +64,44 @@ function approvedCheckout(dataRoot,config,fileSystem){
 }
 
 
+const digest=b=>createHash('sha256').update(b).digest('hex');
+const SHA64=/^[a-f0-9]{64}$/;
+export function approvedIonqNative(dataRoot,config,fileSystem=fs){
+ const s=config.coreRelease;
+ if(!s||!SHA40.test(s.source??'')||!UUID.test(s.requestId??'')||!SHA64.test(s.manifestSha256??''))fail('IONQ_NATIVE_SELECTOR_INVALID');
+ const real=p=>(fileSystem.realpathSync.native??fileSystem.realpathSync)(p);
+ const fixedDir=p=>{
+  const stat=fileSystem.lstatSync(p);
+  if(!stat.isDirectory()||stat.isSymbolicLink()||path.relative(p,real(p))!=='')fail('IONQ_NATIVE_ROOT_UNVERIFIED');
+  return p;
+ };
+ const data=fixedDir(path.resolve(dataRoot));
+ const parent=fixedDir(path.resolve(data,'..','projects','core-releases'));
+ const root=fixedDir(path.join(parent,s.source));
+ const journal=fixedDir(path.join(data,'pc-writer','writer-b-install-once',s.requestId));
+ const read=(p,verifiedRoot,maxBytes,code)=>{
+  const b=readFixedReadonlyBytes(p,{fileSystem,verifiedRoot,maxBytes});
+  if(!b.ok)fail(code);
+  return b.bytes;
+ };
+ const manifestPath=path.join(journal,'core-runtime.json');
+ const bytes=read(manifestPath,journal,32*1024*1024,'IONQ_NATIVE_MANIFEST_UNAVAILABLE');
+ if(digest(bytes)!==s.manifestSha256)fail('IONQ_NATIVE_MANIFEST_HASH_MISMATCH');
+ let m;try{m=JSON.parse(bytes.toString('utf8'));}catch{fail('IONQ_NATIVE_MANIFEST_INVALID');}
+ if(m?.schema!=='ZGMINI_NATIVE_CORE_RELEASE_V1'||m.source!==s.source||typeof m.root!=='string'||path.relative(root,path.resolve(m.root))!==''||!Array.isArray(m.files))fail('IONQ_NATIVE_MANIFEST_INVALID');
+ const verify=()=>{
+  for(const p of [...D1_CLIENT_FILES,...SOURCE_FILES]){
+   const rows=m.files.filter(x=>x?.path===p);
+   if(rows.length!==1||!SHA64.test(rows[0].sha256??''))fail('IONQ_NATIVE_FILE_UNAPPROVED');
+   const b=read(path.join(root,p),root,2*1024*1024,'IONQ_NATIVE_FILE_UNVERIFIED');
+   if(digest(b)!==rows[0].sha256)fail('IONQ_NATIVE_FILE_HASH_MISMATCH');
+  }
+  if(!read(manifestPath,journal,32*1024*1024,'IONQ_NATIVE_MANIFEST_UNAVAILABLE').equals(bytes))fail('IONQ_NATIVE_MANIFEST_CHANGED');
+ };
+ verify();
+ return {root,sourceSha:s.source,verify};
+}
+
 export async function inspectIonqRows(query,parsers,now=Date.now()){
  if(!Number.isSafeInteger(now)||now<1)return unknown('IONQ_CLOCK_INVALID');
  const results=[];
@@ -98,20 +137,29 @@ export async function inspectIonqRows(query,parsers,now=Date.now()){
  return {...base,status:valid===3?'PASS':'STATE_UNKNOWN',code:valid===3?'IONQ_D1_CONTRACTS_VERIFIED':'IONQ_D1_READBACK_INCOMPLETE',keysChecked:3,valid,results};
 }
 export async function inspectIonqD1Readback(dataRoot,{fileSystem=fs}={}){
+ let phase='CONFIG';
  try{
   if(typeof dataRoot!=='string'||!path.isAbsolute(dataRoot))return unknown('IONQ_DATA_ROOT_INVALID');
   const read=readFixedReadonlyBytes(path.join(dataRoot,'pc-writer','config.json'),{fileSystem,verifiedRoot:dataRoot,minBytes:2,maxBytes:131072});
   if(!read.ok)return unknown('IONQ_CONFIG_UNAVAILABLE');
   const config=JSON.parse(read.bytes.toString('utf8'));
   if(!configSafe(config))return unknown('IONQ_CONFIG_INVALID');
-  const root=approvedCheckout(dataRoot,config,fileSystem);
+  phase='SOURCE';
+  const selected=config.coreRelease===undefined?{root:approvedCheckout(dataRoot,config,fileSystem),sourceSha:config.source,verify:()=>{}}:approvedIonqNative(dataRoot,config,fileSystem);
+  const {root}=selected;
+  phase='PARSER_IMPORT';
   const parsers={};
   for(const [slot,,file,name] of slots){
    parsers[slot]=(await import(pathToFileURL(path.join(root,file)).href))[name];
    if(typeof parsers[slot]!=='function')return unknown('IONQ_PARSER_UNAVAILABLE');
   }
+  phase='CLIENT_IMPORT';
   const {client,credential}=await import(pathToFileURL(path.join(root,'scripts/pc-writer/d1.mjs')).href);
+  phase='CLIENT_INITIALIZE';
   const remote=client(config,()=>credential(root));
-  return {...await inspectIonqRows(async(sql,params)=>(await remote.query(config.core,sql,params)).results,parsers),sourceSha:config.source};
- }catch{return unknown('IONQ_APPROVED_READER_UNVERIFIED');}
+  selected.verify();
+  const fresh=readFixedReadonlyBytes(path.join(dataRoot,'pc-writer','config.json'),{fileSystem,verifiedRoot:dataRoot,minBytes:2,maxBytes:131072});
+  if(!fresh.ok||!fresh.bytes.equals(read.bytes))return unknown('IONQ_CONFIG_CHANGED');
+  return {...await inspectIonqRows(async(sql,params)=>(await remote.query(config.core,sql,params)).results,parsers),sourceSha:selected.sourceSha};
+ }catch(e){return unknown(/^IONQ_[A-Z0-9_]+$/.test(e?.code??'')?e.code:({CONFIG:'IONQ_CONFIG_INVALID',SOURCE:'IONQ_SOURCE_UNVERIFIED',PARSER_IMPORT:'IONQ_PARSER_IMPORT_FAILED',CLIENT_IMPORT:'IONQ_CLIENT_IMPORT_FAILED',CLIENT_INITIALIZE:'IONQ_CLIENT_INITIALIZE_FAILED'}[phase]??'IONQ_APPROVED_READER_UNVERIFIED'));}
 }
