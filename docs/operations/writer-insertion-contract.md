@@ -14,7 +14,7 @@
 
 ## 운영 반영·검증 경로
 
-1. 기존 focused regression에서 정본/독립 미러, A/B 동일 함수, 정상·비정상 명세와 실제 #6433 명세의 판정 일치를 확인한다.
+1. 기존 Independent CAS Source Tests의 Linux·Windows 검사에서 정본/독립 미러, A/B 동일 함수, 정상·비정상 명세와 실제 #6433 명세의 판정 일치를 확인한다.
 2. Main 병합을 운영 반영으로 간주하지 않는다. `MAINTENANCE_INSTALL.json.sourceSha`가 B의 격리 소스 checkout을 고정하므로 실제 Receiver source를 대조한다.
 3. 기존 `ZGMINI_MAINTENANCE_HANDOFF_V2`, SEVEN_TO_SEVEN, 협조 종료·백업·원래 Startup 출처 검증을 사용한다. 기존 7파일 구조를 유지한다. 살아 있는 수신기를 강제 종료하거나 잠금·원장을 삭제하지 않는다.
 4. 갱신 후 실제 설치된 Receiver source로 같은 승인 scope/effect 바이트의 **읽기 전용** 검증·AFTER 해시를 확인한다. 원본 #6433이나 같은 효과를 자동 재실행하지 않는다.
@@ -25,3 +25,13 @@
 운영 Receiver source `f1f18cda3828b06993e926c9e89890df239699de`의 scope 검증기는 잘못 이스케이프된 별도 구현이었다. 실제 LF를 문자 역슬래시+n과 비교하고 앵커의 정상 r/n/0도 거부했다. 같은 checkout의 B 효과 삽입 검증기는 정상 구현이어서 scope와 effect 판정이 갈렸다. #6431 A는 PASS였고 #6433 B의 scope 단계에서 중단됐다. 이는 Owner 승인·PC 성능·공급자 거부가 아니다.
 
 기존 오류 결과의 UNVERIFIED는 변경 없음이나 설치 성공의 증거로 취급하지 않는다. 실제 설치 원장·선택값·결과 회수를 확인한다. 이번 개선의 코드·검사·운영 반영 결과는 별도 최신 증거로 기록한다.
+
+## 운영 반영·검증 완료 — 2026-12-09
+
+- 구현 [PR #6435](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/6435): 관련 검사 295/295 및 CI 12/12 PASS. 공통 검증과 폐쇄 번들 동일성은 기존 독립 소스 CI에서 계속 검사한다. 기존 권한 고정 Intake Workflow 바이트는 변경하지 않았다.
+- 갱신 명세 [#6437](https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/6437), target `1584878c4bcfc22e1e012a0f5d2280d279374c57`. 기존 7파일 중 maintenance-contract.mjs 1개만 변경했다. 협조 종료·백업·Windows 출처·새 PID 재연결 결과는 `PASS / STOPPED_RECEIVER_HANDOFF_AND_WINDOWS_ORIGIN_VERIFIED`다.
+- 실제 Receiver가 고정하는 source checkout을 기존 검증 경로로 만들고, #6433의 동일 승인 scope/effect를 읽기 전용으로 검사했다. A scope PASS, B effect PASS, 동일 함수 재사용 확인, 원본 2파일 BEFORE 및 AFTER 해시 모두 일치했다.
+- Controller host·Writer config·Watchdog INSTALL·Core Task XML은 before/after 동일하다. 기존 7파일과 Startup 백업 해시 및 CI 정책 보존도 확인했다. 새 Receiver는 LISTENING이며 PID/Windows 출처가 확인됐다.
+- 기존 #6431 A 증거를 재사용했다. A의 새 version 필드를 운영 Controller에 설치했다고 주장하지 않으며, 이를 위해 별도 Controller/Watchdog 갱신을 강제하지 않았다.
+- **#6433 원본 Writer 설치는 재실행하지 않았다.** 이 완료는 공통 계약과 Receiver 개선 및 동일 명세의 비변경 검증이며 SEC 원자료 수집·설치 전체 완료를 뜻하지 않는다.
+- [실제 검증 JSON](../../results/writer-insertion-runtime-parity-20261209.json). 과거 BLOCKED·UNVERIFIED 영수증은 보존하고 현재 개선 증거와 구분한다.
