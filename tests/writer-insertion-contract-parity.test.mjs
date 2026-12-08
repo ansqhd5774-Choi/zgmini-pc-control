@@ -1,3 +1,4 @@
+import {execFileSync} from 'node:child_process';
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import{createHash}from'node:crypto';
 import{validateInsertions as a,validatePreimageApproval,WRITER_INSERTION_CONTRACT_VERSION}from'../controller/preimage-manifest-contract.mjs';
 import{validateInsertions as b}from'../writer-b/insert-only-patch.mjs';
@@ -13,8 +14,8 @@ test('A, B and independent paths have identical valid/invalid insertion verdicts
  assert.doesNotThrow(()=>a([cases[1]]));assert.throws(()=>a([cases[3]]),{code:'WRITER_B_INSERT_CONTRACT_STOP',guardCheck:'INSERT_TEXT_TERMINAL_LF'});
 });
 test('real #6433 scope and B effect both validate with the same approved bytes',()=>{
- const read=p=>fs.readFileSync(new URL('../'+p,import.meta.url));const path='approvals/writer-preimage/ionq-sec-runtime-native-after-v2-20261208.json',bytes=read(path);const effect=JSON.parse(read('approvals/writer-effects/ionq-sec-runtime-native-after-v2-20261208.json'));
- const scope=validatePreimageApproval(bytes,{manifestPath:path,expectedSha256:createHash('sha256').update(bytes).digest('hex')});assert.equal(validateNativeCoreEffect(effect),effect);
+ const read=p=>execFileSync('git',['show','HEAD:'+p],{cwd:new URL('..',import.meta.url)});const path='approvals/writer-preimage/ionq-sec-runtime-native-after-v2-20261208.json',bytes=read(path);const effect=JSON.parse(read('approvals/writer-effects/ionq-sec-runtime-native-after-v2-20261208.json'));
+ const scope=validatePreimageApproval(bytes,{manifestPath:path,expectedSha256:effect.preimageManifestSha256});assert.equal(validateNativeCoreEffect(effect),effect);
  for(const f of effect.files){assert.deepEqual(scope.files.find(x=>x.path===f.path).nativeAfter.insertions,f.insertions);assert.doesNotThrow(()=>a(f.insertions,{filePath:f.path}));}
 });
 test('insertion failures expose only a fixed subcondition through the existing report boundary',()=>{

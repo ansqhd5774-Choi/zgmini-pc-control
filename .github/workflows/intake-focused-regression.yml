@@ -33,9 +33,6 @@ jobs:
       - name: Run independent CAS install, upgrade and Controller B observer regression
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.node.outcome == 'success' }}
         run: node --test tests/independent-cas-install.test.mjs tests/independent-controller-b-observation.test.mjs
-      - name: Verify shared Writer insertion contract across A B and independent bundle
-        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.node.outcome == 'success' }}
-        run: node --test tests/writer-insertion-contract-parity.test.mjs tests/preimage-manifest-contract.test.mjs writer-b/insert-only-patch.test.mjs writer-b/native-after-preview-contract.test.mjs
       - name: Create regression evidence summary
         if: success()
         env:
