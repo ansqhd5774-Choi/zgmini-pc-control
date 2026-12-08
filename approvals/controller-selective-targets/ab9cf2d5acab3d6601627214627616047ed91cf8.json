@@ -1,0 +1,15 @@
+{
+  "schema": "ZGMINI_CONTROLLER_SELECTIVE_PIN_V1",
+  "installedSha": "54646034e5519fad09c2d0b5cf8fca1bd03cd2e2",
+  "targetSha": "ab9cf2d5acab3d6601627214627616047ed91cf8",
+  "sourceMainSha": "6eccc5d100a9a20df3b17d06bc2e21ffdc53a999",
+  "targetBranch": "codex/1883-ionq-split-selective-20261209",
+  "customPaths": [],
+  "allowFiles": [
+    {
+      "path": "controller/ionq-d1-readback-readonly.mjs",
+      "sha256": "a79f43424c65c4492177f24fc50f9ba56adf790c0264ca6d9cc1dc97cbcf6cd1"
+    }
+  ],
+  "approvalRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/6468"
+}
