@@ -16,7 +16,7 @@ const SOURCE_SHA='a'.repeat(40);
 const base={schema:'ZGMINI_PC_JOB_V1',requestId:'preimage-test-12345',chatId:'preimage-test',
  operation:'writer-install-preimage-readonly',sourceRepository:'ansqhd5774-Choi/zgmini',
  sourceBranch:'main',sourceSha:SOURCE_SHA};
-const policy={sourceRepository:'ansqhd5774-Choi/zgmini',operations:{
+const policy={controlRepository:'ansqhd5774-Choi/zgmini-pc-control',sourceRepository:'ansqhd5774-Choi/zgmini',operations:{
  'writer-install-preimage-readonly':{},'core-status':{}}};
 const approval={schema:'ZGMINI_WRITER_PREIMAGE_SCOPE_APPROVAL_V1',
  status:'APPROVED_A_READONLY',scope:'PC_WRITER_APPROVED_SOURCE_PREIMAGE',
@@ -28,10 +28,10 @@ const bytes=()=>Buffer.from(JSON.stringify(approval));
 const scoped=()=>({...base,preimageManifestPath:MANIFEST,
  preimageManifestSha256:sha(bytes())});
 const env=tmp=>({GITHUB_REPOSITORY:'ansqhd5774-Choi/zgmini-pc-control',
- GITHUB_ACTOR:'ansqhd5774-Choi',GITHUB_EVENT_NAME:'issues',GITHUB_RUN_ID:'999333',
+ GITHUB_ACTOR:'ansqhd5774-Choi',GITHUB_EVENT_NAME:'issues',GITHUB_REF:'refs/heads/main',GITHUB_WORKFLOW_REF:'ansqhd5774-Choi/zgmini-pc-control/.github/workflows/pc-job.yml@refs/heads/main',GITHUB_RUN_ID:'999333',
  GITHUB_RUN_ATTEMPT:'1',RUNNER_TEMP:tmp,GITHUB_SHA:SOURCE_SHA,GITHUB_TOKEN:'token-test-without-data-leak-123'});
-const event=request=>({action:'opened',repository:{private:true},
- issue:{user:{login:'ansqhd5774-Choi'},labels:[{name:'pc-job'}],
+const event=request=>({action:'opened',sender:{login:'ansqhd5774-Choi',id:327938088},repository:{id:1442936296,full_name:'ansqhd5774-Choi/zgmini-pc-control',private:true,owner:{login:'ansqhd5774-Choi',id:327938088}},
+ issue:{number:1,title:'pc-job',user:{login:'ansqhd5774-Choi',id:327938088},labels:[{name:'pc-job'}],
  body:JSON.stringify(request)}});
 
 test('legacy seven-field A contract unchanged; scope only for fixed preimage operation',()=>{

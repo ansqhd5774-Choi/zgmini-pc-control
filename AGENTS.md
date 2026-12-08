@@ -1,3 +1,7 @@
+## 2026-12-09 Writer 삽입 검증 계약
+
+A·B 삽입 검증은 하나의 정본과 바이트 동일 독립 번들을 사용한다. Main 통과와 실제 Receiver source 반영을 구분한다. 고정 실패 subcondition을 회수하며 기존 유효 A 증거를 소스 버전 차이만으로 취소하지 않는다. [계약·호환성·실제 갱신 검증 정본](docs/operations/writer-insertion-contract.md)을 따른다. Owner 재승인·새 예약·원본 중단 요청 자동 재실행을 추가하지 않는다.
+
 ## 2026-12-08 PC Job 접수·실패 통지
 
 일반 A Issue는 제목 `pc-job`·생성 시 라벨 `pc-job`·compact JSON 본문을 고정한다. 기존 `tools/pc-job-request.mjs` 또는 같은 연결 도구 인자를 재사용한다. CLI 부재는 차단 조건이 아니다. 댓글만 기다리지 않고 해당 Issue 번호의 Actions Run/Job을 대조한다. 완료된 FAILURE/SKIPPED는 RUNNING·대기로 보고하지 않는다. 기존 실패 Observer의 접수 거부 통지와 [원본 요청 복구·검증 정본](docs/operations/pc-job-intake-reliability.md)을 따른다. PC 영수증·인증·단회 원장은 유지하며 추가 Owner 승인이나 자동 PC 재시도는 없다.

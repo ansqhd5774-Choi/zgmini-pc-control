@@ -25,39 +25,9 @@ export function insertionAnchorIndices(lines,anchor,{filePath=null}={}){
  }
  return lines.flatMap((line,index)=>line===anchor?[index]:[]);
 }
-const keys=(obj,list)=>obj!==null&&typeof obj==='object'&&
- !Array.isArray(obj)&&Object.keys(obj).length===list.length&&
- list.every(k=>Object.hasOwn(obj,k));
-
-// Exact-line replacement is an explicit, narrowly scoped overlay effect.
-// The older insertion-only preview contract continues to reject it.
-const EXACT_REPLACE_PATHS=new Set(['scripts/pc-writer/local-cycle.mjs','scripts/pc-writer/run-local.mjs']);
-export function validateInsertions(insertions,{filePath=null}={}){
- need(Array.isArray(insertions)&&insertions.length>=1&&insertions.length<=16,
-  'WRITER_B_INSERT_COUNT_STOP');
- let total=0;
- const seen=new Set();
- for(const op of insertions){
-  need(keys(op,['anchor','position','text'])&&
-   (['before','after'].includes(op.position)||
-    op.position==='replace-exact'&&EXACT_REPLACE_PATHS.has(filePath))&&
-   typeof op.anchor==='string'&&op.anchor.length>=8&&op.anchor.length<=500&&
-   !/[\r\n\0]/.test(op.anchor)&&
-   typeof op.text==='string'&&op.text.length>=2&&op.text.length<=4096&&
-   op.text.endsWith('\n')&&!op.text.includes('\r')&&!op.text.includes('\0'),
-   'WRITER_B_INSERT_CONTRACT_STOP');
-  if(op.position==='replace-exact'){
-   need(!op.anchor.startsWith('@zgmini:')&&op.text.slice(0,-1)!==op.anchor,'WRITER_B_EXACT_REPLACE_CONTRACT_STOP');
-  }
-  if(op.anchor.startsWith('@zgmini:sec-core:'))
-   need(Object.hasOwn(SEC_CORE_SELECTORS,op.anchor),'WRITER_B_INSERT_SELECTOR_UNKNOWN_STOP');
-  total+=Buffer.byteLength(op.anchor)+Buffer.byteLength(op.text);
-  need(total<=12000,'WRITER_B_INSERT_BYTES_STOP');
-  need(!seen.has(op.anchor),'WRITER_B_INSERT_DUPLICATE_ANCHOR_STOP');
-  seen.add(op.anchor);
- }
- return insertions;
-}
+// Reuse A's exact validation function; do not maintain a B-only copy.
+import {validateInsertions} from './preimage-manifest-contract.mjs';
+export {validateInsertions,WRITER_INSERTION_CONTRACT_VERSION} from './preimage-manifest-contract.mjs';
 
 export function applyApprovedInsertions(original,insertions,{filePath=null}={}){
  need(Buffer.isBuffer(original)&&original.length>=1&&original.length<=2_000_000,
