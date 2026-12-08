@@ -1,3 +1,4 @@
+import './independent-writer-receiver.test.mjs'; // #6373: execute Worker-path fault regressions in the existing pinned CI suite
 import {readOwnerApprovedSubmissionScope} from '../ci-approval/public-owner-submission-scope.mjs';
 import assert from 'node:assert/strict';
 import {normalizedResult as normalizeWriterReceipt,createMaintenanceAgent as createWriterAgent} from '../tools/maintenance-agent.mjs';
