@@ -112,3 +112,42 @@ for(const [name,edit,state,postOperation] of [
  ['branch moves during read',f=>{const read=f.ports.getJson;let count=0;f.ports.getJson=async p=>{const v=await read(p);if(p===f.root+'/branches/main'&&++count===2)v.commit.sha='e'.repeat(40);return v}},'EVIDENCE_MISSING'],
  ['unknown request',f=>{f.v.requestState='UNKNOWN'},'WAIT_RESOURCE']
 ])test('tree '+name,async()=>{const f=treeFixture(postOperation);edit(f);const r=await inspectSelectiveTree(f.v,f.ports);assert.equal(r.state,state);assert.equal(r.canPublish,false);assert.equal(r.canExecute,false);});
+
+import {preparePublicWriter4135PolicyPreview,PUBLIC_WRITER_4135} from '../ci-approval/request-preview.mjs';
+function public4135Fixture(){
+ const fixed=PUBLIC_WRITER_4135;
+ const bytes=readFileSync(new URL('../'+fixed.manifestPath,import.meta.url));
+ const m=JSON.parse(bytes);
+ const pin={repository:repo,revision:'a'.repeat(40),path:fixed.manifestPath,
+  blobSha:hash('sha1',Buffer.concat([Buffer.from('blob '+bytes.length+'\0'),bytes])),
+  sha256:hash('sha256',bytes)};
+ const sourceHeadSha='b'.repeat(40),controlHead='c'.repeat(40);
+ const file=(revision,path)=>{
+  const bytes=Buffer.from('source-only fixture '+path);
+  return {repository:repo,revision,path,bytes,
+   blobSha:hash('sha1',Buffer.concat([Buffer.from('blob '+bytes.length+'\0'),bytes]))};
+ };
+ return {requestInput:{effect:'B_WRITER_SOURCE',pin,observation:{repository:repo,
+  revision:pin.revision,path:pin.path,blobSha:pin.blobSha,bytes},
+  requestIdentity:{requestId:'12345678-1234-4234-8234-123456789abc',
+   chatId:'12345678-1234-4234-8234-123456789abd'},requestState:'NEW',
+  targetSha:m.candidateSourceSha,context:{observedHead:m.baseHead,observedConfigSha:m.baseConfigSourceSha}},
+  sourceHeadSha,controlHead,installedControllerSha:'d'.repeat(40),
+  sourceWorkflow:file(sourceHeadSha,fixed.sourceWorkflowPath),
+  receiverWorkflow:file(controlHead,fixed.receiverWorkflowPath),
+  adapter:file(controlHead,fixed.adapterPath)};
+}
+test('#6390 exact #4135 approval checkout retains pinned LF bytes and rejects CRLF bytes',()=>{
+ const x=public4135Fixture(),fixed=PUBLIC_WRITER_4135;
+ const bytes=x.requestInput.observation.bytes;
+ assert.equal(hash('sha256',bytes),fixed.manifestSha256);
+ const crlf=Buffer.from(bytes.toString('utf8').replace(/\n/g,'\r\n'));
+ assert.deepEqual(JSON.parse(crlf),JSON.parse(bytes));
+ assert.notEqual(hash('sha256',crlf),fixed.manifestSha256);
+ const blobSha=hash('sha1',Buffer.concat([Buffer.from('blob '+crlf.length+'\0'),crlf]));
+ x.requestInput.pin={...x.requestInput.pin,blobSha,sha256:hash('sha256',crlf)};
+ x.requestInput.observation={...x.requestInput.observation,blobSha,bytes:crlf};
+ const r=preparePublicWriter4135PolicyPreview(x);
+ assert.equal(r.state,'REJECTED');assert.equal(r.canPublish,false);assert.equal(r.canExecute,false);assert.equal(r.canInstall??false,false);
+ assert.equal(Object.hasOwn(r,'proposedPolicy'),false);
+});
