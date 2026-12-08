@@ -38,12 +38,12 @@ const result=(state,code,extra={})=>Object.freeze({
  selfHostedAuthorized:false,controllerBAuthorized:false,
  operationalWrites:0,providerCalls:0,d1Writes:0,...extra
 });
-const validRun=r=>isId(r?.id)&&isId(r.run_attempt)&&
+const validRunIdentity=r=>isId(r?.id)&&isId(r.run_attempt)&&
  r.workflow_id===INTAKE_WORKFLOW_ID&&r.path===INTAKE_PATH&&
  r.event==='pull_request'&&isSha(r.head_sha)&&isBranch(r.head_branch)&&
- r.status==='completed'&&r.conclusion==='success'&&
  isPublicRepo(r.repository)&&r.head_repository?.id===REPO_ID&&
  r.head_repository.full_name===REPO;
+const validRun=r=>validRunIdentity(r)&&r.status==='completed'&&r.conclusion==='success';
 
 function exactIntakeJobProof(data,runId){
  if(!data||data.total_count!==1||!Array.isArray(data.jobs)||data.jobs.length!==1)
@@ -103,10 +103,10 @@ export const INTAKE_PARTIAL_RECHECK_MS=30000;
 export const INTAKE_PARTIAL_MAX_READS=3;
 const INTAKE_OBSERVATION_BUDGET_MS=120000;
 const INTAKE_FETCH_TIMEOUT_MS=15000;
-async function readIntakeJobs(getJobs,id,attempt,waitForPartialJobs){
+async function readIntakeJobs(getJobs,id,attempt,waitForPartialJobs,maxReads=INTAKE_PARTIAL_MAX_READS){
  let jobs=await getJobs(id,attempt),reads=1,budgetExhausted=false;
  let diagnostic=diagnoseIntakeJobRead(jobs,id);
- while(reads<INTAKE_PARTIAL_MAX_READS){
+ while(reads<maxReads){
   const retry=reads===1
    ?['INVENTORY_INCOMPLETE','REQUIRED_STEPS_INCOMPLETE','REQUIRED_STEP_STATUS_INCOMPLETE'].includes(diagnostic.reason)
    :diagnostic.reason==='REQUIRED_STEP_STATUS_INCOMPLETE';
@@ -248,12 +248,15 @@ export function inspectPublicIntakeRegressionEvidence({run,pullRequests,jobs,wor
 // snapshot. Do not invent its historical base or report it as observed.
 // This optional disposition is read-only and requires independently verified
 // replacement evidence; every uncertainty preserves the original failure.
-async function supersededObservation({run,pullRequests,associated,getPullRequests,getCompare,getSuccessorRuns,getRun,getJobs,getWorkflow,getArtifacts}){
+async function supersededObservation({run,pullRequests,associated,getPullRequests,getCompare,getSuccessorRuns,getRun,getJobs,getWorkflow,getArtifacts,waitForSuccessor}){
+ let stage='ELIGIBILITY';
+ const fail=()=>({diagnostic:{stage}});
  try{
   if(!Array.isArray(run.pull_requests)||run.pull_requests.length!==0||
      !Array.isArray(pullRequests)||pullRequests.length!==1||
      !Array.isArray(associated)||associated.length!==1||
-     typeof getCompare!=='function'||typeof getSuccessorRuns!=='function')return null;
+     typeof getCompare!=='function'||typeof getSuccessorRuns!=='function')return fail();
+  stage='PR_BINDING';
   const [pr]=pullRequests,[other]=associated;
   const eligibleLifecycle=p=> (p?.state==='open'&&p.merged_at==null)||
    (p?.state==='closed'&&typeof p.merged_at==='string'&&Number.isFinite(Date.parse(p.merged_at))&&isSha(p.merge_commit_sha));
@@ -264,50 +267,78 @@ async function supersededObservation({run,pullRequests,associated,getPullRequest
   const sameBinding=(a,b)=>eligible(a)&&eligible(b)&&a.number===b.number&&
    a.state===b.state&&a.head.sha===b.head.sha&&a.base.sha===b.base.sha&&
    a.merged_at===b.merged_at&&a.merge_commit_sha===b.merge_commit_sha;
-  if(!sameBinding(pr,other))return null;
+  if(!sameBinding(pr,other))return fail();
   const head=pr.head.sha,old=run.head_sha;
+  stage='ANCESTRY';
   const ancestry=await getCompare(old,head);
   if(ancestry?.status!=='ahead'||ancestry.base_commit?.sha!==old||
      ancestry.merge_base_commit?.sha!==old||ancestry.behind_by!==0||
      !Number.isSafeInteger(ancestry.total_commits)||ancestry.total_commits<1||
      ancestry.total_commits>100||ancestry.ahead_by!==ancestry.total_commits||
      !Array.isArray(ancestry.commits)||ancestry.commits.length!==ancestry.total_commits||
-     ancestry.commits.at(-1)?.sha!==head)return null;
-  const listing=await getSuccessorRuns(head);
-  if(!Array.isArray(listing?.workflow_runs)||listing.total_count!==listing.workflow_runs.length||
-     listing.total_count>=100)return null;
+     ancestry.commits.at(-1)?.sha!==head)return fail();
+  stage='SUCCESSOR_LIST';
+  const completeListing=x=>Array.isArray(x?.workflow_runs)&&x.total_count===x.workflow_runs.length&&x.total_count<100;
   const oldTime=Date.parse(run.created_at);
-  if(!Number.isFinite(oldTime))return null;
-  const candidates=listing.workflow_runs.filter(x=>validRun(x)&&x.head_sha===head&&
-   x.head_branch===run.head_branch&&x.id!==run.id&&Date.parse(x.created_at)>oldTime);
-  candidates.sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at)||b.id-a.id);
-  const chosen=candidates[0];
-  if(!chosen)return null;
+  if(!Number.isFinite(oldTime))return fail();
+  const scoped=x=>validRunIdentity(x)&&x.head_sha===head&&x.head_branch===run.head_branch&&
+   x.id!==run.id&&Date.parse(x.created_at)>oldTime;
+  const select=x=>x.workflow_runs.filter(y=>scoped(y)&&validRun(y))
+   .sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at)||b.id-a.id)[0];
+  const listing=await getSuccessorRuns(head);
+  if(!completeListing(listing))return fail();
+  let chosen=select(listing);
+  if(!chosen){
+   const pending=listing.workflow_runs.filter(x=>scoped(x)&&
+    ['queued','in_progress','pending','requested','waiting'].includes(x.status)&&x.conclusion===null);
+   if(pending.length!==1||typeof waitForSuccessor!=='function')return fail();
+   stage='SUCCESSOR_PENDING';
+   if(await waitForSuccessor(15000,4)!==true){stage='BUDGET';return fail();}
+   stage='SUCCESSOR_LIST';
+   const next=await getSuccessorRuns(head);
+   if(!completeListing(next))return fail();
+   chosen=select(next);
+   stage='SUCCESSOR_PENDING';
+   if(!chosen)return fail();
+   stage='SUCCESSOR_IDENTITY';
+   if(chosen.id!==pending[0].id||chosen.run_attempt!==pending[0].run_attempt||
+      chosen.created_at!==pending[0].created_at)return fail();
+  }
+  stage='SUCCESSOR_IDENTITY';
   const replacement=await getRun(chosen.id);
   if(!validRun(replacement)||replacement.id!==chosen.id||
      replacement.run_attempt!==chosen.run_attempt||replacement.head_sha!==head||
-     replacement.head_branch!==run.head_branch||replacement.created_at!==chosen.created_at)return null;
+     replacement.head_branch!==run.head_branch||replacement.created_at!==chosen.created_at)return fail();
+  stage='SUCCESSOR_BINDING';
   const binding=exactPullRequestBinding(replacement,[pr]);
-  if(!binding||binding.number!==pr.number)return null;
-  const [jobs,headWorkflow,baseWorkflow,artifacts]=await Promise.all([
-   getJobs(replacement.id,replacement.run_attempt),getWorkflow(INTAKE_PATH,binding.headSha),
+  if(!binding||binding.number!==pr.number)return fail();
+  stage='API_READ';
+  const [jobRead,headWorkflow,baseWorkflow,artifacts]=await Promise.all([
+   readIntakeJobs(getJobs,replacement.id,replacement.run_attempt,async ms=>typeof waitForSuccessor==='function'&&await waitForSuccessor(ms,2)===true,2),getWorkflow(INTAKE_PATH,binding.headSha),
    getWorkflow(INTAKE_PATH,binding.baseSha),getArtifacts(replacement.id)
   ]);
-  const proof=inspectPublicIntakeRegressionEvidence({run:replacement,pullRequests:[pr],jobs,
+  const proof=inspectPublicIntakeRegressionEvidence({run:replacement,pullRequests:[pr],jobs:jobRead.jobs,
    workflows:{head:headWorkflow,base:baseWorkflow},artifacts});
-  if(proof.state!=='OBSERVED_ONLY')return null;
+  if(proof.state!=='OBSERVED_ONLY'){
+   stage=jobRead.diagnostic.recheckBudgetExhausted?'BUDGET':
+    ({PUBLIC_INTAKE_REGRESSION_JOB_EVIDENCE_UNVERIFIED:'SUCCESSOR_JOB',
+      PUBLIC_INTAKE_REGRESSION_WORKFLOW_BLOB_UNVERIFIED:'SUCCESSOR_WORKFLOW',
+      PUBLIC_INTAKE_REGRESSION_ARTIFACT_UNVERIFIED:'SUCCESSOR_ARTIFACT'}[proof.code]??'SUCCESSOR_BINDING');
+   return fail();
+  }
   // An open PR can advance while the successor proof is being read. Recheck
   // its binding once; never treat this advisory disposition as authority.
   if(pr.state==='open'){
+   stage='PR_RECHECK';
    const latest=await getPullRequests(run.head_branch);
-   if(!Array.isArray(latest)||latest.length!==1||!sameBinding(pr,latest[0]))return null;
+   if(!Array.isArray(latest)||latest.length!==1||!sameBinding(pr,latest[0]))return fail();
   }
-  return {pullRequestNumber:pr.number,historicalEvidenceVerified:false,replacementPrState:pr.state,
+  return {proof:{pullRequestNumber:pr.number,historicalEvidenceVerified:false,replacementPrState:pr.state,
    replacementRun:{runId:proof.runId,attempt:proof.attempt,headSha:proof.headSha,
-    regressionJobId:proof.regressionJobId,artifactId:proof.artifactId}};
- }catch{return null;}
+    regressionJobId:proof.regressionJobId,artifactId:proof.artifactId}}};
+ }catch{stage='API_READ';return fail();}
 }
-export async function observePublicSourceCompletion({event,env,getRun,getPullRequests,getAssociatedPullRequests,getJobs,getWorkflow,getArtifacts,getCompare,getSuccessorRuns,waitForPartialJobs}={}){
+export async function observePublicSourceCompletion({event,env,getRun,getPullRequests,getAssociatedPullRequests,getJobs,getWorkflow,getArtifacts,getCompare,getSuccessorRuns,waitForPartialJobs,waitForSuccessor}={}){
  if(env?.GITHUB_EVENT_NAME!=='workflow_run'||
     env.GITHUB_REPOSITORY!==REPO||env.GITHUB_REF!=='refs/heads/main'||
     env.RUNNER_ENVIRONMENT!=='github-hosted'||!isSha(env.GITHUB_SHA)||
@@ -341,9 +372,10 @@ export async function observePublicSourceCompletion({event,env,getRun,getPullReq
    const diagnostic=inspected.diagnostic;
    if(diagnostic.reason==='HEAD_MISMATCH'&&diagnostic.commitAssociation?.reason==='HEAD_MISMATCH'){
     const superseded=await supersededObservation({run,pullRequests,associated,getPullRequests,getCompare,getSuccessorRuns,
-     getRun,getJobs,getWorkflow,getArtifacts});
-    if(superseded)return result('SUPERSEDED_UNOBSERVED','PUBLIC_INTAKE_REGRESSION_SUPERSEDED_UNOBSERVED',
-     {...sourceIdentity,prBinding:diagnostic,...superseded});
+     getRun,getJobs,getWorkflow,getArtifacts,waitForSuccessor});
+    if(superseded.proof)return result('SUPERSEDED_UNOBSERVED','PUBLIC_INTAKE_REGRESSION_SUPERSEDED_UNOBSERVED',
+     {...sourceIdentity,prBinding:diagnostic,...superseded.proof});
+    return result('EVIDENCE_MISSING','PUBLIC_INTAKE_REGRESSION_PR_BINDING_UNVERIFIED',{...sourceIdentity,prBinding:diagnostic,supersession:superseded.diagnostic});
    }
    return result('EVIDENCE_MISSING','PUBLIC_INTAKE_REGRESSION_PR_BINDING_UNVERIFIED',{...sourceIdentity,prBinding:diagnostic});
   }
@@ -372,8 +404,10 @@ export async function runPublicSourceCompletion(env=process.env){
  if(typeof token!=='string'||!token||token.length>2048)
   return result('EVIDENCE_MISSING','PUBLIC_INTAKE_REGRESSION_READ_TOKEN_UNAVAILABLE');
  const fetchJson=async route=>{
+  const remaining=Math.floor(deadline-performance.now());
+  if(remaining<=0)throw Error('OBSERVATION_BUDGET');
   const reply=await fetch('https://api.github.com/repos/'+REPO+'/'+route,{
-   method:'GET',signal:AbortSignal.timeout(INTAKE_FETCH_TIMEOUT_MS),
+   method:'GET',signal:AbortSignal.timeout(Math.min(INTAKE_FETCH_TIMEOUT_MS,remaining)),
    headers:{Accept:'application/vnd.github+json',Authorization:'Bearer '+token,
     'X-GitHub-Api-Version':'2022-11-28'}});
   if(!reply.ok)throw Error('GITHUB_READ_FAILED');
@@ -382,6 +416,11 @@ export async function runPublicSourceCompletion(env=process.env){
   return JSON.parse(body);
  };
  return observePublicSourceCompletion({event,env,
+  waitForSuccessor:async(ms,reserve)=>{
+   if(performance.now()+ms+reserve*INTAKE_FETCH_TIMEOUT_MS>deadline)return false;
+   await sleep(ms);
+   return performance.now()+reserve*INTAKE_FETCH_TIMEOUT_MS<=deadline;
+  },
   waitForPartialJobs:async ms=>{
    if(performance.now()+ms+INTAKE_FETCH_TIMEOUT_MS>deadline)return false;
    await sleep(ms);return true;
