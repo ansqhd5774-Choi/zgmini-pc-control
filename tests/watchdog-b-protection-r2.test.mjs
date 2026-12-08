@@ -56,3 +56,5 @@ test('immutable Core and Korea Task hashes reject valid-format drift or missing 
    /WATCHDOG_B_CORE_KOREA_TASK_DRIFT/);
  }
 });
+
+test('reviewed exact current Task preimage preserves immutable history and rejects later drift',()=>{const x=state();x.current['ZGMINI-PC-Local-Core']=hash('new-cadence');const approvedTaskPreimages={'ZGMINI-PC-Local-Core':{historicalSha256:x.historical['ZGMINI-PC-Local-Core'],currentSha256:x.current['ZGMINI-PC-Local-Core']}};assert.equal(requireCurrentProtection({...x,approvedTaskPreimages}),true);const y={...x,current:{...x.current,'ZGMINI-PC-Local-Core':hash('changed-after-prepare')}};assert.throws(()=>requireCurrentProtection({...y,approvedTaskPreimages}),/WATCHDOG_B_CORE_KOREA_TASK_DRIFT/);assert.throws(()=>requireCurrentProtection({...x,approvedTaskPreimages:{'ZGMINI-PC-Local-Core':{...approvedTaskPreimages['ZGMINI-PC-Local-Core'],historicalSha256:hash('wrong')}}}),/WATCHDOG_B_CORE_KOREA_TASK_DRIFT/);});
