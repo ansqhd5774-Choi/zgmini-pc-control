@@ -909,7 +909,7 @@ test('Writer B real Receiver worker captures uncoded ADAPTER_EXECUTION invoked f
  }
  assert.equal(ledger?.status,'UNKNOWN');
  assert.equal(ledger.result.code,'WRITER_B_OUTCOME_UNKNOWN_NO_REPLAY');
- assert.equal(ledger.result.firstFail,'WRITER_B_OUTCOME_UNKNOWN_NO_REPLAY');
+ assert.equal(ledger.result.firstFail,'NONE'); // UNKNOWN has no confirmed first failing stage; code carries no-replay disposition
  assert.equal(ledger.result.automaticRetryAllowed,false);
  assert.equal(JSON.stringify(ledger.result).includes('PRIVATE_AFTER_INSTALL_START'),false);
  assert.equal(checkoutCalls,1);
