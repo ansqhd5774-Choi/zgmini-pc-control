@@ -1,0 +1,14 @@
+{
+  "schema": "ZGMINI_PC_RESULT_V1",
+  "jobId": "run-48006419875-1-seat-2",
+  "requestId": "pc-update-2028a001-2028-4000-8000-202612080001-postcheck",
+  "operation": "core-status",
+  "seat": 2,
+  "status": "PASS",
+  "code": "PUBLIC_RESULT_CODE_REDACTED",
+  "actualExecutionSha": "8e208b3b5822bb55fad876fffabf0b81336bdd90",
+  "reportTransfer": {
+    "status": "SUMMARY_ONLY",
+    "code": "PUBLIC_REPOSITORY_REDACTED"
+  }
+}
