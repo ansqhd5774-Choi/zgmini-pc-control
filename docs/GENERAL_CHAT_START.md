@@ -1,3 +1,7 @@
+## VS Code PowerShell 실행 코드 제공 방식 — 2026-12-09
+
+일반챗은 [공통 실행 정본](PC_AUTOMATION_STANDARD.md#vs-code-powershell-실행-코드-제공-방식--2026-12-09)의 **VS Code PowerShell 실행 코드 제공 방식**을 활용한다. AI가 실제 실행 가능한 완성된 PowerShell 코드 블록을 제공하고 사용자가 VS Code 터미널에서 실행하며 AI가 반환 결과를 검증·후속 처리한다. 이 경로가 적합하면 설명·계획·대기 보고만 반복하지 말고 현재 응답에 코드를 제공한다. 개발 경로 `E:\ZGmini\VScode\zgmini`, PowerShell 5.1 호환, 명확한 대상/종료 코드/STOP/비민감 출력 기준을 적용한다. 기존 정상 자동화와 운영 보호 계약은 유지하고 새 수동 실행 Gate나 보안 우회를 만들지 않는다.
+
 **2026-12-05 #5900 실제 불변 Core 운영:** Core 관련 개발·설치·조회·복원 전에 [불변 Core 운영 정본](operations/immutable-core-release.md)을 우선 적용한다. Native의 `config.coreRelease` 선택과 실행별 `local-cycle.lock.coreRelease`를 구분하고 `config.source`는 Legacy/Korea/CNN용으로 해석한다. 호환 변경은 기존 독립 Writer B의 Native 효과로 준비·전환하며 #6033/#6036/#6038 성공 증거를 재사용한다. 092/`core-runtime-source-readonly`는 기존 Legacy 승인 SHA 검사이므로 Native Runtime 검증으로 제출하지 않는다. 기존 `core-status` 등 조회는 실제 설치본이 Native를 지원하는지와 반환 범위를 확인한다. 정규 Task·DB·원장 보호를 유지하고 사용자 직접 Windows 접근·기존 Core 종료 대기·별도 승인·새 Workflow를 추가하지 않는다.
 
 **2026-12-04 저장자료 연구 실행:** 새 연구 export는 [공통 독립 연구 실행](operations/independent-research-execution.md)의 `pc-independent-research`를 사용한다. 작업명별 어댑터 추가·Controller 재설치·#68 지원 대기를 선행조건으로 삼지 않는다. 기존 설치·게시·복구는 기존 효과별 경로를 유지한다.
