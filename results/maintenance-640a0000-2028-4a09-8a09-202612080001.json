@@ -1,0 +1,17 @@
+{
+  "schema": "ZGMINI_PC_MAINTENANCE_RESULT_V1",
+  "requestId": "640a0000-2028-4a09-8a09-202612080001",
+  "targetControllerSha": null,
+  "targetWatchdogSourceSha": "aca07390db6af51cb852ecf8c26e8fab66935a48",
+  "watchdogManifestSha256": "0e36643be2d8cd2fd61ff4a8ef39683a0396103cd29eec700666a9b893b66f11",
+  "watchdogStage": null,
+  "automaticRetryAllowed": false,
+  "status": "UNKNOWN",
+  "code": "WATCHDOG_REFRESH_INSTALL_OUTCOME_UNKNOWN",
+  "lastPass": "NONE",
+  "firstFail": "WATCHDOG_REFRESH_INSTALL_OUTCOME_UNKNOWN",
+  "actualControllerSha": null,
+  "recoverySha": null,
+  "protectedStateUnchanged": null,
+  "workflowEnabled": null
+}
