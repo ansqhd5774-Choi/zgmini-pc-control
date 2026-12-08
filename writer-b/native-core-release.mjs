@@ -65,8 +65,7 @@ export function assertNativeBootstrapPreimage(effect,plan,ledger){
 }
 // Owner-confirmed #6442 cadence transition, bound to both exact raw XML digests.
  // No wildcard cadence normalization: all other task edits remain fail-closed.
-export function bindApprovedNativeTaskCadence(binding,taskBytes,{mode}={}){
- const actual=sha256(taskBytes);
+export function bindApprovedNativeTaskCadence(binding,actual,{mode}={}){
  if(actual===binding.taskSha256)return binding;
  need(mode==='ACTIVATE'&&
   binding.taskSha256==='dd81987c7efa4b1e343af30329a580613bb920dec89c1aa7a436ef935f0bb028'&&
@@ -94,7 +93,7 @@ export function prepareNativeCoreRelease({effect,ledger,candidateRoot}){
  if(afterFiles.size)verifyWriterBImportAvailability({afterFiles,beforeFiles,existing:rel=>{try{fixed(path.join(root,rel),root);return true;}catch{return {available:false,reason:'NOT_FOUND'};}}});
  const task=readNativeCoreTaskBytes(),handoff=installed?null:readWindowsCoreLauncherHandoff({result:ledger.report.result});
  const registeredBinding=installed?.launcherBinding??{taskSha256:sha256(task),leaf:handoff.downstreamPath,beforeSha256:handoff.beforeSha256,afterSha256:handoff.afterSha256};
- const binding=bindApprovedNativeTaskCadence(registeredBinding,task,{mode:effect.mode});
+ const binding=bindApprovedNativeTaskCadence(registeredBinding,sha256(task),{mode:effect.mode});
  need(sha256(task)===binding.taskSha256&&fileHash(binding.leaf)===(installed?binding.afterSha256:binding.beforeSha256),'WRITER_NATIVE_LAUNCHER_DRIFT_STOP');
  if(installed)need(fileHash(ENTRY)===installed.nativeEntrySha256,'WRITER_NATIVE_ENTRY_DRIFT_STOP');
  const plan={schema:'ZGMINI_NATIVE_CORE_PLAN_V1',effectSha256:sha256(Buffer.from(JSON.stringify(effect))),operatorSha256:fileHash(own),source,tree:git(root,'rev-parse','HEAD^{tree}'),root,dependencyRoot:fs.realpathSync.native(path.join(root,'node_modules')),candidateRoot:fs.realpathSync.native(candidateRoot),configBeforeSha256:sha256(config),executionConfigSha256:identity(cfg),mode:effect.mode,overlay,files,launcherBinding:binding,nativeEntrySha256:effect.mode==='BOOTSTRAP'?(afterFiles.has(nativeFile)?sha256(afterFiles.get(nativeFile)):fileHash(path.join(root,nativeFile))):installed.nativeEntrySha256,nativeEntryBeforeSha256:installed?.nativeEntrySha256??null,nodeSha256:fileHash('E:/ZGmini/runtime/node.exe'),previousSelector:cfg.coreRelease??null,...(restoreSelector?{restoreSelector}:{}),...(handoff?{handoffBase64:handoff.replacement.toString('base64')}:{} )};
