@@ -29,7 +29,12 @@ export async function observePcFailure({event,env,getRun,getWorkflow,getJobs,get
  try{
   const w=await getWorkflow('.github/workflows/pc-job.yml');
   stage='WORKFLOW_IDENTITY';
-  if(w?.id!==r.workflow_id||w.path!==r.path||w.name!==WORKFLOW_NAME||w.state!=='active')return denied(stage);
+  const workflowIdentityMismatch=[];
+  if(w?.id!==r.workflow_id)workflowIdentityMismatch.push('ID');
+  if(w?.path!==r.path)workflowIdentityMismatch.push('PATH');
+  if(w?.name!==WORKFLOW_NAME)workflowIdentityMismatch.push('NAME');
+  if(w?.state!=='active')workflowIdentityMismatch.push('STATE');
+  if(workflowIdentityMismatch.length)return {...denied(stage),workflowIdentityMismatch};
   stage='RUN_LOOKUP';
   const a=await getRun(r.id,1);
   stage='RUN_IDENTITY';
