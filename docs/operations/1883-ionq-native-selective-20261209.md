@@ -1,0 +1,3 @@
+# IONQ Native readback repair (#1883)
+
+Source PR #6458 CI 4/4 PASS, merged Main `485d95eb7599acee8ed8bd653ba3f40835bfa837`. Installed baseline #6455 `4cc280b0ac7856651e8cb46f5b9502048e22b55b`. Target `54646034e5519fad09c2d0b5cf8fca1bd03cd2e2` single child, one file only. Operator exact Git bytes fingerprint `1ba242c011a5e4df6666a0f351cf866181119aba0ece9e8d0c5589f64ecc5cd3`, closure VERIFIED 76 modules, deltaVerified=true. Target hosted CI not observed. Native six files present, approval manifest integrity enforced by new reader. Existing CAS, backup, postcheck apply; no Writer or D1 mutation. #6457 terminal, no replay.
