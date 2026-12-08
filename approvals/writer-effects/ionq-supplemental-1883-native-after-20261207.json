@@ -1,0 +1,46 @@
+{
+  "schema": "ZGMINI_WRITER_NATIVE_CORE_EFFECT_V1",
+  "mode": "ACTIVATE",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "candidateSourceSha": "84a6e49e47fff86d8e052ead5a664ed32a2ff6dc",
+  "preimageIssueNumber": 6374,
+  "preimageRequestId": "pc-1883-native-after-preimage-20261208-01b0-01",
+  "preimageManifestPath": "approvals/writer-preimage/ionq-supplemental-1883-native-after-20261207.json",
+  "preimageManifestSha256": "7ef3a3cbb44e8600b19d10f33e1cdeed5b99ca3afd5693800e5be6ff20ad71bf",
+  "preimageExecutionSha": "137fb3fad922fa492f6dded461a151bd3913dea0",
+  "files": [
+    {
+      "path": "scripts/pc-writer/run-local.mjs",
+      "change": "M",
+      "candidateSha256": "a00e7da21fc4bd03728826794e102c8a6769e25c7c6b5c84f2fe7b905cd132bf",
+      "afterSha256": "6305c635f71ab06e17d47ff6a4fa5dde567da3c26bcc91ce2a7f745d70050dac",
+      "insertions": [
+        {
+          "anchor": "  // Reuse the existing public snapshot table; publish only the bounded display score.",
+          "position": "before",
+          "text": "  // #1883: supplemental SEC candidate; exact Writer installation scope required.\n  // Independent output and ledger; existing cycle ownership, no new task.\n  await attemptOutput(report,'ionq-supplemental-publication',async()=>{\n   const {publishStoredIonqSupplemental}=await import('./ionq-supplemental-publication.mjs');\n   report.ionqSupplemental=await publishStoredIonqSupplemental({pcHome:base,remote,coreDb:config.core,now});\n  });\n"
+        }
+      ]
+    },
+    {
+      "path": "lib/ionq-supplemental-public.mjs",
+      "change": "A",
+      "afterSha256": "9bb171bfdb5193fff14db1cedd1e445010ceecfe8753cfe93246f75382e714a3"
+    },
+    {
+      "path": "lib/ionq-supplemental-source.mjs",
+      "change": "A",
+      "afterSha256": "4372db5fe4bb037cdd04247017153cf2a292cd8387e4eabcbbf3cfe86ac2a6f3"
+    },
+    {
+      "path": "lib/ionq-supplemental-publication.mjs",
+      "change": "A",
+      "afterSha256": "484ebb316a281a52e85be0d03c491674846ecc36c109ff43ab4e358321410542"
+    },
+    {
+      "path": "scripts/pc-writer/ionq-supplemental-publication.mjs",
+      "change": "A",
+      "afterSha256": "6dff1fea523f73450abfef7e5bf3f5bc9f78adeb26a398a53949f3b0b058c196"
+    }
+  ]
+}
