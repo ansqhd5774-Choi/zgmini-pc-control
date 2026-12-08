@@ -116,3 +116,40 @@ test('unverified run identity remains redacted; complete wrong job names remain 
  const invalid=await observePcFailure({...x,getRun:async()=>x.event.workflow_run,getJobs:async()=>jobs().map((j,i)=>i===0?{...j,name:'foreign'}:j)});
  assert.equal(invalid.state,'EVIDENCE_UNVERIFIED');assert.equal(invalid.failureStage,'JOB_CONTRACT');assert.equal(invalid.runId,123);assert.equal(invalid.incidentAuthorized,false);
 });
+
+test('intake denial is reportable even with a wrong Issue title, without relaxing guard identity',async()=>{
+ const x=fixture();Object.assign(x.event.workflow_run,{display_title:'ZGMINI PC Job issue #6422',created_at:'2026-12-08T11:41:58Z',conclusion:'failure'});
+ const getIssue=async()=>({number:6422,repository_url:'https://api.github.com/repos/'+repo.full_name,user:repo.owner,title:'#1883 SEC diagnostic',labels:[{name:'pc-job'}],created_at:'2026-12-08T11:41:50Z'});
+ const r=await observePcFailure({...x,getRun:async()=>x.event.workflow_run,getJobs:async()=>jobs().map(j=>({...j,conclusion:j.name==='public-readonly-intake'?'failure':'skipped'})),getIssue});
+ assert.equal(r.state,'PUBLIC_READONLY_INTAKE_FAILED');assert.equal(r.sourceIssueVerified,true);assert.equal(r.intakeReason,'TITLE_MISMATCH');assert.equal(r.pcOperationalWrites,0);assert.equal(r.automaticPcRetries,0);assert.equal(planGuardObservation(r,[]).marker,'<!-- zgmini-pc-intake-observation:123:1 -->');
+ const other=await observePcFailure({...x,getRun:async()=>x.event.workflow_run,getJobs:async()=>jobs().map(j=>({...j,conclusion:j.name==='public-approved-a'?'failure':'skipped',steps:j.name==='public-approved-a'?[{name:'Verify pinned installed Public A Controller before all host actions',status:'completed',conclusion:'failure'}]:[]})),getIssue});assert.equal(other.sourceIssueVerified,false);
+});
+
+test('new intake state reports exactly once and does not expose the Issue body',async()=>{
+ const x=fixture();Object.assign(x.event.workflow_run,{display_title:'ZGMINI PC Job issue #6422',created_at:'2026-12-08T11:41:58Z',conclusion:'failure'});let posts=0;const marker='<!-- zgmini-pc-intake-observation:123:1 -->';let existing=false;
+ const fetchImpl=async(url,opts)=>{
+  if(opts.method==='POST'){posts++;const body=JSON.parse(opts.body).body;assert.match(body,/INTAKE_REJECTED/);assert.match(body,/TITLE_MISMATCH/);assert.doesNotMatch(body,/secret-raw-body/);return{status:201,json:async()=>({id:1,user:{login:'github-actions[bot]'},body})};}
+  const data=url.endsWith('pc-job.yml')?await x.getWorkflow():url.includes('/jobs?')?{total_count:3,jobs:jobs().map(j=>({...j,conclusion:j.name==='public-readonly-intake'?'failure':'skipped'}))}:url.endsWith('/issues/6422')?{number:6422,repository_url:'https://api.github.com/repos/'+repo.full_name,user:repo.owner,title:'bad-title',body:'secret-raw-body',labels:[{name:'pc-job'}],created_at:'2026-12-08T11:41:50Z'}:url.includes('/comments?')?(existing?[{id:1,user:{login:'github-actions[bot]'},body:marker+'\nexisting'}]:[]):url.includes('/contents/')?{type:'file',path:'.github/workflows/pc-job.yml',encoding:'base64',content:Buffer.from("run-name: 'ZGMINI PC Job issue #${{ github.event.issue.number }}'").toString('base64')}:x.event.workflow_run;
+  return{ok:true,json:async()=>data};
+ };
+ assert.equal((await reportGuardObservation({...x,env:{...x.env,GITHUB_TOKEN:'fixture'},fetchImpl})).state,'REPORTED');existing=true;assert.equal((await reportGuardObservation({...x,env:{...x.env,GITHUB_TOKEN:'fixture'},fetchImpl})).state,'ALREADY_REPORTED');assert.equal(posts,1);
+});
+
+import {reportPcFailureEvent} from '../agent-handoff/public-pc-failure-read-ports.mjs';
+test('historical observation dispatch denies unauthenticated identity before API reads',async()=>{
+ let reads=0;for(const env of [{},{GITHUB_EVENT_NAME:'workflow_dispatch',GITHUB_REPOSITORY:repo.full_name,GITHUB_REF:'refs/heads/main',GITHUB_ACTOR:'foreign'}])assert.equal((await reportPcFailureEvent({event:{inputs:{source_run_id:'123',confirmation:'observe-completed-pc-run',mode:'apply'}},env,fetchImpl:async()=>{reads++}})).state,'REPORT_NOT_ELIGIBLE');assert.equal(reads,0);
+});
+
+test('authenticated historical dispatch observes the real source run; preview never writes',async()=>{
+ const x=fixture(),run={...x.event.workflow_run,display_title:'ZGMINI PC Job issue #6422',created_at:'2026-12-08T11:41:58Z',conclusion:'failure'};
+ const env={...x.env,GITHUB_EVENT_NAME:'workflow_dispatch',GITHUB_ACTOR:'ansqhd5774-Choi',GITHUB_ACTOR_ID:'327938088',RUNNER_ENVIRONMENT:'github-hosted',GITHUB_TOKEN:'fixture',GITHUB_WORKFLOW_REF:repo.full_name+'/.github/workflows/agent-handoff-pc-failure-intake.yml@refs/heads/main'};
+ for(const mode of ['preview','apply']){
+  let posts=0;const event={repository:structuredClone(repo),sender:structuredClone(repo.owner),inputs:{source_run_id:'123',confirmation:'observe-completed-pc-run',mode}};
+  const fetchImpl=async(url,opts)=>{
+   if(opts.method==='POST'){posts++;return{status:201,json:async()=>({id:1,user:{login:'github-actions[bot]'},body:JSON.parse(opts.body).body})};}
+   const value=url.endsWith('pc-job.yml')?await x.getWorkflow():url.includes('/jobs?')?{total_count:3,jobs:jobs().map(j=>({...j,conclusion:j.name==='public-readonly-intake'?'failure':'skipped'}))}:url.endsWith('/issues/6422')?{number:6422,repository_url:'https://api.github.com/repos/'+repo.full_name,user:repo.owner,title:'wrong-title',labels:[{name:'pc-job'}],created_at:'2026-12-08T11:41:50Z'}:url.includes('/comments?')?[]:url.includes('/contents/')?{type:'file',path:'.github/workflows/pc-job.yml',encoding:'base64',content:Buffer.from("run-name: 'ZGMINI PC Job issue #${{ github.event.issue.number }}'").toString('base64')}:run;
+   return{ok:true,json:async()=>value};
+  };
+  const result=await reportPcFailureEvent({event,env,fetchImpl});assert.equal(result.state,mode==='preview'?'OBSERVATION_CANDIDATE':'REPORTED');assert.equal(posts,mode==='preview'?0:1);
+ }
+});

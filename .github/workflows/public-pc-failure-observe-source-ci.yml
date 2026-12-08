@@ -8,6 +8,12 @@ on:
       - 'agent-handoff/public-pc-failure-historical-check.mjs'
       - '.github/workflows/public-pc-failure-run-observation.yml'
       - 'tests/public-pc-failure-observe.test.mjs'
+      - 'tools/pc-job-request.mjs'
+      - 'tools/public-pc-job-candidate.mjs'
+      - 'tests/pc-job-request-client.test.mjs'
+      - 'tests/public-pc-job-candidate.test.mjs'
+      - '.github/workflows/agent-handoff-pc-failure-intake.yml'
+      - 'agent-handoff/public-pc-guard-report-cli.mjs'
       - '.github/workflows/public-pc-failure-observe-source-ci.yml'
 permissions:
   contents: read
@@ -27,12 +33,14 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
+          # Existing candidate tests authenticate pinned historical workflow bytes.
+          fetch-depth: 0
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
         with:
           node-version: '22'
           package-manager-cache: false
       - run: node --check agent-handoff/public-pc-failure-observe-cli.mjs
-      - run: node --test tests/public-pc-failure-observe.test.mjs
+      - run: node --test tests/public-pc-failure-observe.test.mjs tests/pc-job-request-client.test.mjs tests/public-pc-job-candidate.test.mjs tests/pc-job-late-label-intake.test.mjs
       - name: Revalidate original run metadata without replaying PC work
         env:
           GITHUB_TOKEN: ${{ github.token }}

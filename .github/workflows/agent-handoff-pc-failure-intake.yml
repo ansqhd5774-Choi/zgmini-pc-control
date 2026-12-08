@@ -17,6 +17,10 @@ on:
         options:
           - preview
           - apply
+      source_run_id:
+        description: 'Existing completed PC Job Run for observation only; never PC retry'
+        required: false
+        type: string
 permissions:
   contents: read
   actions: read
@@ -201,25 +205,29 @@ jobs:
         run: node agent-handoff/queue-board-runner.mjs
   report-public-controller-guard:
     if: >-
-      github.event_name == 'workflow_run' &&
       github.event.repository.private == false &&
       github.event.repository.id == 1442936296 &&
       github.event.repository.owner.id == 327938088 &&
-      github.event.workflow_run.workflow_id == 404502862 &&
-      github.event.workflow_run.head_repository.id == 1442936296 &&
-      github.event.workflow_run.actor.id == 327938088 &&
-      github.event.workflow_run.actor.login == 'ansqhd5774-Choi' &&
-      github.event.workflow_run.head_branch == 'main' &&
-      github.event.workflow_run.run_attempt == 1 &&
-      github.event.workflow_run.event == 'issues' &&
-      github.event.workflow_run.conclusion == 'failure' &&
-      github.ref == 'refs/heads/main'
+      github.ref == 'refs/heads/main' &&
+      ((github.event_name == 'workflow_run' &&
+        github.event.workflow_run.workflow_id == 404502862 &&
+        github.event.workflow_run.head_repository.id == 1442936296 &&
+        github.event.workflow_run.actor.id == 327938088 &&
+        github.event.workflow_run.actor.login == 'ansqhd5774-Choi' &&
+        github.event.workflow_run.head_branch == 'main' &&
+        github.event.workflow_run.run_attempt == 1 &&
+        github.event.workflow_run.event == 'issues' &&
+        github.event.workflow_run.conclusion == 'failure') ||
+       (github.event_name == 'workflow_dispatch' &&
+        github.actor == 'ansqhd5774-Choi' && github.actor_id == 327938088 &&
+        inputs.confirmation == 'observe-completed-pc-run' &&
+        (inputs.mode == 'preview' || inputs.mode == 'apply')))
     permissions:
       contents: read
       actions: read
       issues: write
     concurrency:
-      group: public-pc-guard-report-${{ github.event.workflow_run.id }}-${{ github.event.workflow_run.run_attempt }}
+      group: public-pc-guard-report-${{ github.event.workflow_run.id || inputs.source_run_id }}-${{ github.event.workflow_run.run_attempt || 1 }}
       cancel-in-progress: false
     runs-on: ubuntu-24.04
     timeout-minutes: 3

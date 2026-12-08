@@ -68,8 +68,6 @@ export function assessPublicPcJobCandidate({event,env}={}) {
   const issue=event?.issue;
   if(event?.sender?.id!==OWNER_ID||event.sender.login!==OWNER||
      issue?.user?.id!==OWNER_ID||issue.user.login!==OWNER||
-     (issue.title!=='pc-job'&&
-      !/^PC Update pc-[a-z0-9][a-z0-9-]{7,75} postcheck$/.test(issue.title??''))||
      issue.state!=='open'||
      !Number.isSafeInteger(issue.number)||issue.number<=0||
      // GitHub 'issues' webhook identifies the Issue in issue.number;
@@ -77,6 +75,9 @@ export function assessPublicPcJobCandidate({event,env}={}) {
      (Object.hasOwn(event,'number')&&event.number!==issue.number)||issue.pull_request||
      !Array.isArray(issue.labels)||!issue.labels.some(l=>l?.name==='pc-job'))
     return blocked('PUBLIC_PC_JOB_ISSUE_IDENTITY_DENIED');
+  if(issue.title!=='pc-job'&&
+     !/^PC Update pc-[a-z0-9][a-z0-9-]{7,75} postcheck$/.test(issue.title??''))
+    return {...blocked('PUBLIC_PC_JOB_ISSUE_IDENTITY_DENIED'),contractReason:'TITLE_MISMATCH'};
   if(event.action!=='opened'&&
     !(event.action==='labeled'&&event.label?.name==='pc-job'&&
       env.ZGMINI_PC_JOB_LATE_LABEL_ENABLED==='true'))
@@ -135,6 +136,10 @@ export function runPublicPcJobCandidate(env=process.env) {
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
   const outcome=runPublicPcJobCandidate();
   process.stdout.write(JSON.stringify(outcome)+'\n');
+  if(outcome.status==='BLOCKED'&&process.env.GITHUB_STEP_SUMMARY){
+    try{fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,
+      '## PC request intake rejected\nNot a running PC request.\n\nCode: `'+outcome.code+'`\n\nReason: `'+(outcome.contractReason??'ADMISSION_DENIED')+'`\n\nGeneral A request: title/label `pc-job`, compact contract JSON body. No automatic PC retry.\n');}catch{}
+  }
   // A valid candidate is not an operational PASS. Reject invalid CI inputs.
   if(outcome.status==='BLOCKED')process.exitCode=1;
 }

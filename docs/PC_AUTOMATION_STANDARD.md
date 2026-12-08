@@ -1,5 +1,9 @@
 ## 공식 셧다운 자료 미제공 — 2026-12-08 정정
 
+## PC Job 생성·접수 실패 상태 — 2026-12-08
+
+일반 A의 제목/라벨은 `pc-job`, 본문은 compact 계약 JSON이다. 생성 helper와 연결 도구의 고정 인자를 재사용한다. 댓글 미도착을 실행 대기로 추정하지 않고 Actions Run/Job과 PC 영수증을 구분한다. INTAKE_REJECTED·NOT_STARTED·STATE_UNKNOWN을 RUNNING으로 바꾸지 않는다. [정확한 생성·상태 조회·기존 통지 회수·원본 복구 절차](operations/pc-job-intake-reliability.md)가 정본이다. 별도 승인·PC 재시도·신규 실행기를 추가하지 않는다.
+
 #1980의 2025년 10월 CPS/CPI 셧다운 미제공은 수집 성공이 검증된 공식 원천 상태이며 연결·수집 NORMAL이다. 과거 부분 장애 기록을 현재 PC 장애·복구 필요·개발 BLOCKER로 재사용하지 않는다. 별도의 경고·재승인·복구 작업을 만들지 않고 [단일 정본](operations/functional-provider-health-1980.md#공식-셧다운-자료-미제공-판정-정정--2026-12-08)의 내부 사유와 성공 증거를 재사용한다. 계산 자료와 산식은 그대로 보존한다.
 
 ## 최우선 조회·반환 규칙 — 2026-12-04

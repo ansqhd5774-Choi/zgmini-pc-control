@@ -64,7 +64,7 @@ export async function observeWithGithub({event,env=process.env,fetchImpl}={}){
  try{
   const ports=createPublicPcReadPorts({token:env.GITHUB_TOKEN,fetchImpl});
   const result=await observePcFailure({event,env,...ports});
-  if(result.state!=='PUBLIC_A_CONTROLLER_GUARD_FAILED'||result.sourceIssueVerified!==true)return result;
+  if(!['PUBLIC_A_CONTROLLER_GUARD_FAILED','PUBLIC_READONLY_INTAKE_FAILED'].includes(result.state)||result.sourceIssueVerified!==true)return result;
   let observation={state:'OBSERVATION_UNVERIFIED'};
   try{observation=planGuardObservation(result,await ports.getComments(result.sourceIssueCandidate));}catch{}
   let sourceRunContractVerified=false;
@@ -89,11 +89,36 @@ export async function reportGuardObservation({event,env=process.env,fetchImpl=fe
  const result=await observeWithGithub({event,env,fetchImpl});
  const p=result.observation;
  if(p?.state!=='OBSERVATION_CANDIDATE'||result.sourceRunContractVerified!==true)return {state:p?.state==='OBSERVATION_PRESENT'?'ALREADY_REPORTED':'REPORT_NOT_ELIGIBLE'};
- const body=p.marker+'\nController guard failed before host actions. This is a GitHub workflow observation, not a PC execution receipt. No automatic retry or incident authorization.\nSource run: https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/'+result.runId;
+ const message=result.state==='PUBLIC_READONLY_INTAKE_FAILED'?'PC 요청 접수 실패 — 실행 대기 상태가 아닙니다. STATE: INTAKE_REJECTED. 두 PC Job은 SKIPPED로 종료됐습니다. 현재 요청 검사: '+result.intakeReason+'. 일반 A 요청 제목·라벨은 pc-job이며 본문 계약을 확인합니다.':'Controller guard failed before host actions.';
+ const body=p.marker+'\n'+message+' This is a GitHub workflow observation, not a PC execution receipt. No automatic retry or incident authorization.\nSource run: https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/'+result.runId;
  try{
   const response=await fetchImpl('https://api.github.com/repos/ansqhd5774-Choi/zgmini-pc-control/issues/'+p.issueNumber+'/comments',{method:'POST',redirect:'error',signal:AbortSignal.timeout(15000),headers:{Authorization:'Bearer '+env.GITHUB_TOKEN,Accept:'application/vnd.github+json','Content-Type':'application/json','X-GitHub-Api-Version':'2022-11-28'},body:JSON.stringify({body})});
   if(response.status!==201)return {state:'REPORT_OUTCOME_UNKNOWN'};
   const comment=await response.json();
   return {state:comment?.body===body&&comment.user?.login==='github-actions[bot]'&&Number.isSafeInteger(comment.id)&&comment.id>0?'REPORTED':'REPORT_OUTCOME_UNKNOWN'};
+ }catch{return {state:'REPORT_OUTCOME_UNKNOWN'};}
+}
+
+// Reconcile an existing completed run through this same GitHub-only observer.
+// The owner dispatch authenticates the caller; source identity is fetched again.
+// This adapter synthesizes no run evidence and cannot retry a PC operation.
+export async function reportPcFailureEvent({event,env=process.env,fetchImpl=fetch}={}){
+ if(env.GITHUB_EVENT_NAME==='workflow_run')return reportGuardObservation({event,env,fetchImpl});
+ const repo='ansqhd5774-Choi/zgmini-pc-control',owner='ansqhd5774-Choi',id=327938088;
+ const input=event?.inputs,number=Number(input?.source_run_id);
+ if(env.GITHUB_EVENT_NAME!=='workflow_dispatch'||env.GITHUB_REPOSITORY!==repo||
+  env.GITHUB_REF!=='refs/heads/main'||env.GITHUB_WORKFLOW_REF!==repo+'/.github/workflows/agent-handoff-pc-failure-intake.yml@refs/heads/main'||
+  env.GITHUB_ACTOR!==owner||String(env.GITHUB_ACTOR_ID)!==String(id)||env.RUNNER_ENVIRONMENT!=='github-hosted'||env.ZGMINI_OBSERVER_RUNNER_ENV!=='github-hosted'||
+  event?.repository?.id!==1442936296||event.repository.full_name!==repo||event.repository.private!==false||event.repository.owner?.id!==id||event.repository.owner.login!==owner||event.sender?.id!==id||event.sender.login!==owner||
+  input?.confirmation!=='observe-completed-pc-run'||!['preview','apply'].includes(input.mode)||!/^\d{1,16}$/.test(input.source_run_id??'')||!Number.isSafeInteger(number)||number<1)return {state:'REPORT_NOT_ELIGIBLE'};
+ try{
+  const ports=createPublicPcReadPorts({token:env.GITHUB_TOKEN,fetchImpl});
+  const run=await ports.getRun(number,1);
+  const source={event:{action:'completed',repository:event.repository,workflow_run:run},env:{...env,GITHUB_EVENT_NAME:'workflow_run'},fetchImpl};
+  if(input.mode==='preview'){
+   const result=await observeWithGithub(source);
+   return {state:result.observation?.state??'REPORT_NOT_ELIGIBLE',sourceState:result.state,pcOperationalWrites:0};
+  }
+  return reportGuardObservation(source);
  }catch{return {state:'REPORT_OUTCOME_UNKNOWN'};}
 }
