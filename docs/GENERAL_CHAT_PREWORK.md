@@ -4,6 +4,8 @@
 
 # 일반챗 작업 전 공통 지침
 
+**Cline 지시문 작성(2026-12-09):** 실제 소스·의존성·실패 조건을 담당자가 분석한 후 디렉터리/브랜치/이슈, 절대 규칙, 정확한 수정 파일·함수·코드, 검증 명령·기대값, 단계별 종료·반환 조건을 작성한다. Cline 내장 파일 편집만 사용하고 PowerShell 5.1 호환 및 종료 코드 확인을 명시한다. 기존 완료 증거와 정상 기능을 보호하며 [작성 정본](PC_AUTOMATION_STANDARD.md#cline-작업-지시문-작성-기준--2026-12-09)을 따른다. Cline 미사용 업무에는 기존 경로를 유지한다.
+
 **2026-12-05 #5900 Core 운영 우선 경로:** [불변 Core 실제 운영 정본](operations/immutable-core-release.md)의 Native 계약·실제 성공 영수증을 먼저 사용한다. `config.source`는 Legacy 승인, `coreRelease`는 다음 Core 선택, 실행 중인 버전은 보호된 `local-cycle.lock.coreRelease`와 실제 Task/PID/생성시각으로 구분한다. 기존 092/`core-runtime-source-readonly` 및 Legacy HEAD=config.source 검사를 Native 검증에 재사용하지 않는다. #6041 UNKNOWN은 신규 Core의 실패 증거가 아니다. 새 운영 효과 없이 확인 가능한 기존 원장·결과를 먼저 대조한다.
 
 **조사에서 멈추지 않기(2026-12-02):** 해결·복구 요청은 마지막 유효 완료점에서 독립 진단→최소 수정→필요한 기존 B 반영→실제 결과 반환까지 이어간다. 사건별 실행기 제한은 개선할 기술적 대상이며 추가 Owner 승인·일괄 수동 실행의 사유가 아니다. 진행 중 요청은 조회/resume하고 중복 실행하지 않는다. 문서/PR만으로 운영 완료 또는 근거 없는 진행률을 보고하지 않는다. [구체적 실행·종료 기준](operations/controller-operation-runbook.md#복구장애-개선은-실제-실행-결과까지-이어간다).

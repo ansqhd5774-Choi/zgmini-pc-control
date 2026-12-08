@@ -1,3 +1,7 @@
+## 2026-12-09 Cline 지시문 작성 기준
+
+Cline 사용 시 담당자가 실제 소스·의존성·실패 조건을 먼저 확인하고 파일/함수/정확한 변경/회귀시험/단계 종료 조건을 명시한다. 기존 파일 수정은 Cline 내장 read_file/replace_in_file, 터미널 파일 수정 금지, PowerShell 5.1 호환 명령 및 종료 코드 확인을 적용한다. [공통 정본](docs/PC_AUTOMATION_STANDARD.md#cline-작업-지시문-작성-기준--2026-12-09)을 따른다. Cline 전용 규칙을 다른 자동화 도구나 추가 승인 Gate로 확대하지 않는다.
+
 ## 2026-12-09 Writer 삽입 검증 계약
 
 A·B 삽입 검증은 하나의 정본과 바이트 동일 독립 번들을 사용한다. Main 통과와 실제 Receiver source 반영을 구분한다. 고정 실패 subcondition을 회수하며 기존 유효 A 증거를 소스 버전 차이만으로 취소하지 않는다. [계약·호환성·실제 갱신 검증 정본](docs/operations/writer-insertion-contract.md)을 따른다. Owner 재승인·새 예약·원본 중단 요청 자동 재실행을 추가하지 않는다.
