@@ -138,10 +138,9 @@ function defaultNativeAfterGit(cwd,args){
 }
 function defaultReadRemoteCandidateFile(relPath,sha){
  try{
-  const ghBin=process.platform==='win32'?['C:\\Program Files\\GitHub CLI\\gh.exe','C:\\Program Files (x86)\\GitHub CLI\\gh.exe'].find(fs.existsSync):'gh';
-  if(!ghBin)throw Error('NATIVE_AFTER_REMOTE_CANDIDATE_STOP');
-  const b64=execFileSync(ghBin,['api',`repos/ansqhd5774-Choi/zgmini/contents/${relPath}?ref=${sha}`,'--jq','.content'],{encoding:'utf8',windowsHide:true,timeout:30000});
-  const bytes=Buffer.from(b64.replace(/\s/g,''),'base64');
+  const curlBin=process.platform==='win32'?'C:\\Windows\\System32\\curl.exe':'curl';
+  const bytes=execFileSync(curlBin,['-fsSL',`https://raw.githubusercontent.com/ansqhd5774-Choi/zgmini/${sha}/${relPath}`],
+   {windowsHide:true,timeout:30000,maxBuffer:4*1024*1024});
   if(!Buffer.isBuffer(bytes)||bytes.length<1||bytes.length>2_000_000)throw Error('NATIVE_AFTER_REMOTE_CANDIDATE_STOP');
   return bytes;
  }catch{throw Error('NATIVE_AFTER_REMOTE_CANDIDATE_STOP');}
