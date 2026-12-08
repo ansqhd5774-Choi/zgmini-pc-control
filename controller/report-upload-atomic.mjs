@@ -82,7 +82,13 @@ export async function uploadVerifiedReportPairAtomic({api,repository,runId,attem
    verifiedBlobs=blobs;
   }
   const tree=await api('git/trees','POST',{base_tree:parent.data.tree.sha,tree:verifiedBlobs});
-  if(tree.status!==201||!/^([a-f0-9]{40})$/.test(tree.data?.sha??''))throw uploadFailure('REPORT_GIT_TREE_CREATE_UNVERIFIED');
+  if(tree?.status!==201||!/^([a-f0-9]{40})$/.test(tree.data?.sha??'')){
+   const status=Number.isInteger(tree?.status)&&tree.status>=100&&tree.status<=599?tree.status:null;
+   const reason=status===null?'RESPONSE_INVALID':status!==201?'HTTP_STATUS_UNEXPECTED':'TREE_SHA_INVALID';
+   // Keep the original code and fail-closed behavior. Never log response bytes.
+   throw Object.assign(uploadFailure('REPORT_GIT_TREE_CREATE_UNVERIFIED'),{
+    diagnosticReason:reason,httpStatus:status});
+  }
   const commit=await api('git/commits','POST',{message:`report: PC job ${runId}-${attempt} seat ${seat} (JSON+TXT)`,
    tree:tree.data.sha,parents:[parentSha]});
   if(commit.status!==201||!/^([a-f0-9]{40})$/.test(commit.data?.sha??''))throw uploadFailure('REPORT_GIT_COMMIT_CREATE_UNVERIFIED');
