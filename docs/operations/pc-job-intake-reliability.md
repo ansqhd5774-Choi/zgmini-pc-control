@@ -41,3 +41,12 @@ CLI가 없는 일반 ChatGPT는 기존 GitHub 연결 도구의 Issue 생성에 `
 ## 조사 증거
 
 [2026-12-08 조사 JSON](../../results/pc-job-intake-recurrence-20261208.json): 2026-11-01~12-08 PC Job 실패 Run 72건의 Job 메타데이터와 그중 hosted 접수 실패 25건의 로그를 확인했다. identity 거부 7, 계약 거부 17, 본문 형식 1이다. 7개 identity 거부를 모두 제목 오류로 단정하지 않는다. 전체 Actions/모든 SKIPPED의 전수조사 완료를 뜻하지 않으며 #6390의 나머지 CI 조사는 별개다.
+
+## 실제 적용·검증 완료 — 2026-12-08
+
+- 구현 PR #6424, Main `c02faa8aa3743315cf591402de0937d2f4381f1e`. 관련 회귀검사 283/283 및 CI 8/8 PASS. Workflow YAML 파싱도 통과했다.
+- 원본 #6422의 실제 실패 Run #48052268140을 기존 GitHub-only 보고 Job으로 관측했다. 실제 보고 Run [#48058676818](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/48058676818)은 SUCCESS, 로그 `reportState=REPORTED`다.
+- [자동 댓글](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6422#issuecomment-7516740512)에 INTAKE_REJECTED, 현재 요청 TITLE_MISMATCH, PC 두 Job SKIPPED, 원본 Run을 남겼다. 보고 검증 Run의 self-hosted 관련 3개 Job은 모두 SKIPPED다. PC 작업·설치·자동 재실행 0건이다.
+- 같은 operation·source SHA·명세의 #6423이 별도로 이미 접수·실행되어 기존 결과를 재사용했다. 실제 진단은 `BLOCKED / WRITER_NATIVE_AFTER_PREVIEW_UNVERIFIED`로, Workflow 성공과 구분한다. 해당 SEC/Native 진단이 완료됐다는 뜻이 아니며 #6422를 다시 실행하지 않았다.
+- 실제 검증에 인위적인 잘못된 PC 요청을 만들지 않았다. 중복 통지 억제는 회귀검사로 검증했고 같은 보고 Run을 다시 제출하지 않았다.
+- [실제 운영 증거 JSON](../../results/pc-job-intake-runtime-verification-20261208.json). #6390 전체 CI 조사는 이 접수 경로 수정과 별개다.
