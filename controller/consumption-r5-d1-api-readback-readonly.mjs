@@ -12,7 +12,7 @@ export const CONSUMPTION_READBACK_OPERATION='consumption-r5-d1-api-readback-read
 const SQL='SELECT body,stored_at FROM market_public_snapshots_v1 WHERE snapshot_key=?';
 const URL='https://zgmini.kr/api/market-score';
 const SHA40=/^[a-f0-9]{40}$/;
-const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const SOURCE_FILES=Object.freeze([
  'scripts/pc-writer/d1.mjs','scripts/pc-writer/d1-transient.mjs',
  'scripts/pc-writer/d1-diagnostics.mjs'
