@@ -859,3 +859,51 @@ for(const [name,mutate] of [
  assert.equal(out.sourceRun.runId,x.run.id);
  assert.equal(out.canExecute,false);assert.equal(out.canPublish,false);assert.equal(out.operationalWrites,0);
 });
+
+
+test('#6390 pending exact successor converges after one bounded re-list',async()=>{
+ const x=openSupersededFixture();let reads=0,waits=0;
+ x.ports.getSuccessorRuns=async()=>++reads===1?{total_count:1,workflow_runs:[{...x.replacement,status:'in_progress',conclusion:null}]}:x.listing;
+ x.ports.waitForSuccessor=async(ms,reserve)=>{assert.equal(ms,15000);assert.equal(reserve,4);waits++;return true;};
+ const out=await observePublicSourceCompletion(x.ports);
+ assert.equal(out.state,'SUPERSEDED_UNOBSERVED');assert.equal(out.historicalEvidenceVerified,false);
+ assert.equal(reads,2);assert.equal(waits,1);assert.equal(out.canExecute,false);assert.equal(out.operationalWrites,0);
+});
+for(const [name,mutate,stage,expectedReads] of [
+ ['persistent pending',x=>({...x.replacement,status:'in_progress',conclusion:null}),'SUCCESSOR_PENDING',2],
+ ['terminal failure',x=>({...x.replacement,conclusion:'failure'}),'SUCCESSOR_PENDING',2],
+ ['attempt drift',x=>({...x.replacement,run_attempt:2}),'SUCCESSOR_IDENTITY',2],
+ ['run drift',x=>({...x.replacement,id:x.replacement.id+1}),'SUCCESSOR_IDENTITY',2],
+ ['budget denied',x=>x.replacement,'BUDGET',1]
+])test('#6390 bounded successor refuses '+name,async()=>{
+ const x=openSupersededFixture();let reads=0,waits=0;
+ x.ports.getSuccessorRuns=async()=>({total_count:1,workflow_runs:[++reads===1?{...x.replacement,status:'queued',conclusion:null}:mutate(x)]});
+ x.ports.waitForSuccessor=async()=>{waits++;return name!=='budget denied';};
+ const out=await observePublicSourceCompletion(x.ports);
+ assert.equal(out.state,'EVIDENCE_MISSING');assert.equal(out.supersession.stage,stage);
+ assert.equal(reads,expectedReads);assert.equal(waits,1);assert.equal(out.replacementRun,undefined);assert.equal(out.canExecute,false);
+});
+for(const [name,rows,total] of [
+ ['empty',x=>[],0],
+ ['truncated',x=>[x.replacement],2],
+ ['multiple pending',x=>[{...x.replacement,status:'queued',conclusion:null},{...x.replacement,id:x.replacement.id+1,status:'queued',conclusion:null}],2],
+ ['foreign',x=>[{...x.replacement,workflow_id:1,status:'queued',conclusion:null}],1],
+ ['terminal',x=>[{...x.replacement,conclusion:'failure'}],1]
+])test('#6390 no wait for '+name,async()=>{
+ const x=openSupersededFixture();let waits=0;
+ x.ports.getSuccessorRuns=async()=>({total_count:total,workflow_runs:rows(x)});
+ x.ports.waitForSuccessor=async()=>{waits++;return true;};
+ const out=await observePublicSourceCompletion(x.ports);
+ assert.equal(out.state,'EVIDENCE_MISSING');assert.equal(out.supersession.stage,'SUCCESSOR_LIST');assert.equal(waits,0);
+});
+for(const persistent of [false,true])test('#6390 successor partial job bounded recheck persistent='+persistent,async()=>{
+ const x=openSupersededFixture();let reads=0,waits=0;
+ const pending=structuredClone(x.j);pending.jobs[0].steps[3].status='in_progress';pending.jobs[0].steps[3].conclusion=null;
+ x.ports.getJobs=async()=>++reads===1||persistent?pending:x.j;
+ x.ports.waitForSuccessor=async(ms,reserve)=>{assert.equal(ms,30000);assert.equal(reserve,2);waits++;return true;};
+ const out=await observePublicSourceCompletion(x.ports);
+ assert.equal(reads,2);assert.equal(waits,1);
+ assert.equal(out.state,persistent?'EVIDENCE_MISSING':'SUPERSEDED_UNOBSERVED');
+ if(persistent)assert.equal(out.supersession.stage,'SUCCESSOR_JOB');
+ assert.equal(out.canExecute,false);assert.equal(out.canPublish,false);assert.equal(out.operationalWrites,0);
+});
