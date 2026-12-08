@@ -1,3 +1,7 @@
+## 2026-12-08 PC Job 접수·실패 통지
+
+일반 A Issue는 제목 `pc-job`·생성 시 라벨 `pc-job`·compact JSON 본문을 고정한다. 기존 `tools/pc-job-request.mjs` 또는 같은 연결 도구 인자를 재사용한다. CLI 부재는 차단 조건이 아니다. 댓글만 기다리지 않고 해당 Issue 번호의 Actions Run/Job을 대조한다. 완료된 FAILURE/SKIPPED는 RUNNING·대기로 보고하지 않는다. 기존 실패 Observer의 접수 거부 통지와 [원본 요청 복구·검증 정본](docs/operations/pc-job-intake-reliability.md)을 따른다. PC 영수증·인증·단회 원장은 유지하며 추가 Owner 승인이나 자동 PC 재시도는 없다.
+
 ## 2026-12-08 셧다운 공식 미제공은 연결·수집 정상 (#1980 정정)
 
 검증된 2025년 10월 CPS/CPI 공식 미제공을 PC 장애·개발 BLOCKER로 재사용하지 않는다. 연결·응답 처리·저장이 정상이며 셧다운 사유가 확인된 이 사례는 NORMAL이다. 소비 계산의 PARTIAL은 별개의 내부 데이터 상태로 보존하고 추가 경고 문구·복구 요청·재수집·재설치·승인 요구를 만들지 않는다. [공통 정본](docs/operations/functional-provider-health-1980.md#공식-셧다운-자료-미제공-판정-정정--2026-12-08)이 과거 API 13/14·부분 1개 기록보다 우선한다. 실제 요청·파싱·저장 실패나 확인되지 않은 결측까지 정상으로 바꾸지는 않는다.

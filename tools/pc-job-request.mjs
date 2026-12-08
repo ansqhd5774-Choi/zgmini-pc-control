@@ -1,0 +1,50 @@
+// Canonical existing A-request client. Local validation never grants authority.
+import fs from 'node:fs';
+import {execFileSync} from 'node:child_process';
+import {pathToFileURL} from 'node:url';
+import {assessPublicPcJobCandidate} from './public-pc-job-candidate.mjs';
+const repo='ansqhd5774-Choi/zgmini-pc-control',owner={login:'ansqhd5774-Choi',id:327938088};
+export function buildPcJobIssue(request){
+ const issue={number:1,title:'pc-job',state:'open',user:owner,labels:[{name:'pc-job'}],body:JSON.stringify(request)};
+ const review=assessPublicPcJobCandidate({event:{action:'opened',sender:owner,repository:{id:1442936296,full_name:repo,private:false,visibility:'public',owner},issue},env:{GITHUB_REPOSITORY:repo,GITHUB_EVENT_NAME:'issues',RUNNER_ENVIRONMENT:'github-hosted',GITHUB_ACTOR:owner.login,GITHUB_SHA:'0'.repeat(40)}});
+ if(review.status!=='CANDIDATE_ONLY')throw Error(review.code+(review.contractReason?':'+review.contractReason:''));
+ return {repository:repo,title:'pc-job',labels:['pc-job'],body:issue.body};
+}
+export function classifyPcJobRun(run,jobs){
+ if(!run||!Array.isArray(jobs))return 'STATE_UNKNOWN';
+ if(run.status!=='completed')return jobs.some(j=>['approved-pc-job','public-approved-a'].includes(j.name)&&j.status==='in_progress')?'PC_JOB_RUNNING':run.status==='queued'?'WORKFLOW_QUEUED':'WORKFLOW_RUNNING';
+ const host=jobs.filter(j=>['approved-pc-job','public-approved-a'].includes(j.name));
+ if(host.length!==2)return 'STATE_UNKNOWN';
+ if(host.every(j=>j.conclusion==='skipped'))return jobs.some(j=>j.name==='public-readonly-intake'&&j.conclusion==='failure')?'INTAKE_REJECTED':'NOT_STARTED';
+ return run.conclusion==='success'?'WORKFLOW_COMPLETED_RESULT_REQUIRED':'WORKFLOW_FAILED_RESULT_REQUIRED';
+}
+const github=(route,method='GET',body)=>JSON.parse(execFileSync('gh',['api',route,'--method',method,...(body?['--input','-']:[])],{input:body?JSON.stringify(body):undefined,encoding:'utf8',windowsHide:true,timeout:30000,maxBuffer:4000000,stdio:['pipe','pipe','pipe']}));
+export function submitPcJob(request,{api=github}={}){
+ const payload=buildPcJobIssue(request),user=api('user','GET');
+ if(user.id!==owner.id||user.login!==owner.login)throw Error('REQUEST_CLIENT_OWNER_DENIED');
+ const found=api('search/issues?q='+encodeURIComponent('repo:'+repo+' is:issue in:body "'+request.requestId+'"')+'&per_page=100','GET');
+ if(found.incomplete_results!==false||!Number.isSafeInteger(found.total_count)||!Array.isArray(found.items)||found.total_count!==found.items.length)throw Error('REQUEST_LOOKUP_UNVERIFIED');
+ if(found.total_count)return {state:'EXISTING_REQUEST_REVIEW_REQUIRED',issueNumbers:found.items.map(x=>x.number),automaticRetries:0};
+ try{const created=api('repos/'+repo+'/issues','POST',{title:payload.title,labels:payload.labels,body:payload.body});
+  if(!Number.isSafeInteger(created.number)||created.number<1||created.title!==payload.title||created.body!==payload.body||created.user?.id!==owner.id||!created.labels?.some(x=>x.name==='pc-job'))return {state:'SUBMISSION_STATE_UNKNOWN',automaticRetries:0};
+  return {state:'SUBMITTED_NOT_EXECUTED',issueNumber:created.number,url:'https://github.com/'+repo+'/issues/'+created.number,automaticRetries:0};
+ }catch{return {state:'SUBMISSION_STATE_UNKNOWN',automaticRetries:0};}
+}
+if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
+ try{
+  const [mode,arg]=process.argv.slice(2);
+  if(mode==='--status'&&/^[1-9][0-9]{0,8}$/.test(arg??'')){
+   const n=Number(arg),issue=github('repos/'+repo+'/issues/'+n);
+   if(issue.user?.id!==owner.id||issue.pull_request)throw Error('REQUEST_CLIENT_ISSUE_DENIED');
+   const list=github('repos/'+repo+'/actions/workflows/pc-job.yml/runs?event=issues&branch=main&per_page=100');
+   const run=list.workflow_runs?.filter(x=>x.display_title==='ZGMINI PC Job issue #'+n).sort((a,b)=>b.id-a.id)[0];
+   const jobs=run?github('repos/'+repo+'/actions/runs/'+run.id+'/attempts/'+run.run_attempt+'/jobs?per_page=100'):null;
+   console.log(JSON.stringify({issueNumber:n,runId:run?.id??null,state:jobs&&jobs.total_count===jobs.jobs?.length?classifyPcJobRun(run,jobs.jobs):'STATE_UNKNOWN',scope:'LATEST_100_WORKFLOW_RUNS',runtimeResultVerified:false}));
+  }else{
+   if(!['--prepare','--submit'].includes(mode)||!arg)throw Error('REQUEST_CLIENT_USAGE');
+   const s=fs.lstatSync(arg);if(!s.isFile()||s.isSymbolicLink()||s.size<2||s.size>16384)throw Error('REQUEST_CLIENT_INPUT_DENIED');
+   const request=JSON.parse(fs.readFileSync(arg,'utf8').replace(/^\uFEFF/,''));
+   console.log(JSON.stringify(mode==='--prepare'?buildPcJobIssue(request):submitPcJob(request)));
+  }
+ }catch(error){const code=/^[A-Z0-9_:]+$/.test(error.message)?error.message:'REQUEST_CLIENT_FAILED';console.log(JSON.stringify({state:'STOP',code,automaticRetries:0}));process.exitCode=1;}
+}

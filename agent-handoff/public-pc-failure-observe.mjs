@@ -54,27 +54,30 @@ export async function observePcFailure({event,env,getRun,getWorkflow,getJobs,get
   const publicJob=jobs.find(j=>j.name==='public-approved-a');
   const guardSteps=Array.isArray(publicJob.steps)?publicJob.steps.filter(s=>s?.name==='Verify pinned installed Public A Controller before all host actions'):[];
   const guardBlocked=publicJob.conclusion==='failure'&&guardSteps.length===1&&guardSteps[0].status==='completed'&&guardSteps[0].conclusion==='failure';
+  const intakeBlocked=outcomes['public-readonly-intake']==='failure'&&outcomes['public-approved-a']==='skipped'&&outcomes['approved-pc-job']==='skipped';
   if(guardBlocked)state='PUBLIC_A_CONTROLLER_GUARD_FAILED';
+  else if(intakeBlocked)state='PUBLIC_READONLY_INTAKE_FAILED';
   // GitHub-generated run title is a correlation hint, not write authorization.
   const titleMatch=typeof r.display_title==='string'&&r.display_title===a.display_title
     ? /^ZGMINI PC Job issue #([1-9][0-9]*)$/.exec(r.display_title):null;
   const candidate=titleMatch?Number(titleMatch[1]):null;
   const sourceIssueCandidate=Number.isSafeInteger(candidate)&&candidate>0?candidate:null;
-  let sourceIssueVerified=false;
-  if(guardBlocked&&sourceIssueCandidate!==null&&typeof getIssue==='function'){
+  let sourceIssueVerified=false,intakeReason=null;
+  if((guardBlocked||intakeBlocked)&&sourceIssueCandidate!==null&&typeof getIssue==='function'){
    try{
     const issue=await getIssue(sourceIssueCandidate);
+    if(intakeBlocked)intakeReason=issue?.title!=='pc-job'&&!/^PC Update pc-[a-z0-9][a-z0-9-]{7,75} postcheck$/.test(issue?.title??'')?'TITLE_MISMATCH':'CONTRACT_CHECK_FAILED';
     sourceIssueVerified=issue?.number===sourceIssueCandidate&&
       issue.repository_url==='https://api.github.com/repos/'+REPO&&
       issue.user?.id===ownerId&&issue.user?.login===ownerLogin&&
       !issue.pull_request&&
-      (issue.title==='pc-job'||(typeof issue.title==='string'&&issue.title.startsWith('PC Update pc-')&&issue.title.endsWith(' postcheck')))&&
+      (intakeBlocked||issue.title==='pc-job'||(typeof issue.title==='string'&&issue.title.startsWith('PC Update pc-')&&issue.title.endsWith(' postcheck')))&&
       Array.isArray(issue.labels)&&issue.labels.some(l=>l?.name==='pc-job')&&
       Number.isFinite(Date.parse(issue.created_at))&&Number.isFinite(Date.parse(a.created_at))&&
       Date.parse(issue.created_at)<=Date.parse(a.created_at);
    }catch{}
   }
-  return {state,sourceIssueCandidate,sourceIssueVerified,runId:r.id,attempt:1,jobOutcomes:outcomes,incidentAuthorized:false,pcOperationalWrites:0,automaticPcRetries:0};
+  return {state,...(intakeReason?{intakeReason}:{}),sourceIssueCandidate,sourceIssueVerified,runId:r.id,attempt:1,jobOutcomes:outcomes,incidentAuthorized:false,pcOperationalWrites:0,automaticPcRetries:0};
  }catch(error){
   const result=denied(stage,error);
   if(!runIdentityVerified)return result;
@@ -102,10 +105,10 @@ export function classifyPublicPcSummary(report,{runId,attempt,seat}={}){
 // Observation only: never substitute this marker for a PC execution receipt.
 export function planGuardObservation(report,comments){
  const n=report?.sourceIssueCandidate,id=report?.runId;
- if(report?.state!=='PUBLIC_A_CONTROLLER_GUARD_FAILED'||report.sourceIssueVerified!==true||
+ if(!['PUBLIC_A_CONTROLLER_GUARD_FAILED','PUBLIC_READONLY_INTAKE_FAILED'].includes(report?.state)||report.sourceIssueVerified!==true||
  !Number.isSafeInteger(n)||n<1||!Number.isSafeInteger(id)||id<1||report.attempt!==1||
  !Array.isArray(comments)||comments.length>=800)return {state:'OBSERVATION_UNVERIFIED'};
- const marker='<!-- zgmini-pc-guard-observation:'+id+':1 -->';
+ const marker='<!-- '+(report.state==='PUBLIC_READONLY_INTAKE_FAILED'?'zgmini-pc-intake-observation:':'zgmini-pc-guard-observation:')+id+':1 -->';
  const matches=comments.filter(c=>typeof c?.body==='string'&&c.body.split('\n')[0]===marker);
  if(matches.length)return {state:matches.length===1&&matches[0].user?.login==='github-actions[bot]'?'OBSERVATION_PRESENT':'OBSERVATION_CONFLICT'};
  return {state:'OBSERVATION_CANDIDATE',issueNumber:n,marker,writeAuthorized:false};

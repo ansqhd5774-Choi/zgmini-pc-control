@@ -374,3 +374,5 @@ test('hosted contract denial identifies the exact rejected condition without cha
  }
  assert.equal(Object.hasOwn(assessPublicPcJobCandidate(good()),'contractReason'),false);
 });
+
+test('title mismatch is a precise fixed reason without leaking a supplied title',()=>{const x=good();x.event.issue.title='#1883 private-title-do-not-print';const r=assessPublicPcJobCandidate(x);assert.equal(r.code,'PUBLIC_PC_JOB_ISSUE_IDENTITY_DENIED');assert.equal(r.contractReason,'TITLE_MISMATCH');assert.equal(r.executionAuthorized,false);assert.doesNotMatch(JSON.stringify(r),/private-title/);});

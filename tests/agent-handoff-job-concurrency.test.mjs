@@ -387,16 +387,17 @@ test('Public PR Evidence runs on authenticated PR updates without a human approv
  assert.doesNotMatch(yaml,/self-hosted|zgmini-handoff-ci-isolated|pull_request_target|issues: write|actions: write|secrets\./);
 });
 
-test('guard reporter is independent and restricted to failed public owner source runs',()=>{
+test('guard reporter keeps owner gates and GitHub-only existing-run reconciliation',()=>{
  const yaml=read('agent-handoff-pc-failure-intake.yml');
  const parts=yaml.split('  report-public-controller-guard:\n');assert.equal(parts.length,2);
  const job=parts[1];
  for(const gate of ["github.event_name == 'workflow_run'","github.event.repository.private == false","github.event.repository.id == 1442936296","github.event.repository.owner.id == 327938088","github.event.workflow_run.workflow_id == 404502862","github.event.workflow_run.actor.id == 327938088","github.event.workflow_run.actor.login == 'ansqhd5774-Choi'","github.event.workflow_run.head_repository.id == 1442936296","github.event.workflow_run.head_branch == 'main'","github.event.workflow_run.run_attempt == 1","github.event.workflow_run.event == 'issues'","github.event.workflow_run.conclusion == 'failure'","github.ref == 'refs/heads/main'"])assert.ok(job.includes(gate),gate);
+ for(const gate of ["github.event_name == 'workflow_dispatch'","inputs.confirmation == 'observe-completed-pc-run'","github.actor_id == 327938088","github.actor == 'ansqhd5774-Choi'"])assert.ok(job.includes(gate),gate);
  assertMapping(jobFields(yaml,'report-public-controller-guard'),'permissions',{contents:'read',actions:'read',issues:'write'});
  assert.match(job,/runs-on: ubuntu-24.04/);assert.match(job,/cancel-in-progress: false/);
- assert.ok(job.includes('group: public-pc-guard-report-${{ github.event.workflow_run.id }}-${{ github.event.workflow_run.run_attempt }}'));
+ assert.ok(job.includes('group: public-pc-guard-report-${{ github.event.workflow_run.id || inputs.source_run_id }}-${{ github.event.workflow_run.run_attempt || 1 }}'));
  assert.match(job,/run: node agent-handoff\/public-pc-guard-report-cli.mjs/);
- assert.doesNotMatch(job,/needs:|self-hosted|contents: write|actions: write|pull-requests: write|workflow_dispatch|continue-on-error/);
+ assert.doesNotMatch(job,/needs:|self-hosted|contents: write|actions: write|pull-requests: write|continue-on-error/);
 });
 
 
