@@ -35,10 +35,13 @@ export function validateEvent(event){
  const raw=event.issue.body;
  if(typeof raw!=='string'||raw.length>1024)fail('REFRESH_PREFLIGHT_REQUEST_INVALID');
  let request;try{request=JSON.parse(raw);}catch{fail('REFRESH_PREFLIGHT_REQUEST_INVALID');}
- if(raw!==JSON.stringify(request)||!exact(request,['schema','operation','requestId'])||
+ const hasTarget=Object.hasOwn(request??{},'targetRequestId');
+ if(raw!==JSON.stringify(request)||!exact(request,hasTarget?['schema','operation','requestId','targetRequestId']:['schema','operation','requestId'])||
   request.schema!=='ZGMINI_INDEPENDENT_CAS_REFRESH_PREFLIGHT_V1'||
   !['writer-bundle-refresh-preimage-readonly','current-bundle-refresh-preimage-readonly','independent-cas-read-only-observation'].includes(request.operation)||
-  !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(request.requestId??'')||
+  !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89a-f0-9][a-f0-9]{3}-[a-f0-9]{12}$/.test(request.requestId??'')||
+  (hasTarget&&(request.operation!=='independent-cas-read-only-observation'||
+   !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(request.targetRequestId??'')))||
   !Number.isSafeInteger(event.issue.number)||event.issue.number<1)
   fail('REFRESH_PREFLIGHT_REQUEST_INVALID');
  return request;
@@ -61,7 +64,8 @@ export function validMaintenancePreimage(value,pins){
 export function validateResult(result,request,event){
  if(request?.operation==='independent-cas-read-only-observation'){
   const keys=['schema','status','observationOnly','executionAuthorized','installationAuthorized',
-   'activeMarkers','controllerInstallLease','files','checks','expectedRunnerName','preflightRequestId','preflightIssueNumber','controllerRecovery'];
+   'activeMarkers','controllerInstallLease','files','checks','expectedRunnerName','preflightRequestId','preflightIssueNumber','controllerRecovery',
+   ...(request?.targetRequestId?['targetInstallEvidence']:[])];
   const markerIds=new Set(independentCasTransitionMarkers.map(x=>x.id));
   const lease=result?.controllerInstallLease;
   const fileSafe=value=>value&&(
@@ -128,6 +132,36 @@ export function validateResult(result,request,event){
   };
   const failedRecoveryCheck=Object.entries(recoveryChecks).find(([,ok])=>!ok)?.[0];
   if(failedRecoveryCheck)fail('READ_ONLY_CONTROLLER_RECOVERY_'+failedRecoveryCheck.toUpperCase()+'_INVALID');
+  if(request?.targetRequestId){
+   const e=result?.targetInstallEvidence;
+   const validFileStatus=v=>['READ','ABSENT','UNAVAILABLE'].includes(v?.status);
+   const validLease=v=>exact(v,['directory','owner','marker','ownerMarkerCorrelated','ownerProcess'])&&
+    ['PRESENT','ABSENT','UNAVAILABLE'].includes(v.directory)&&
+    ['READ','ABSENT','UNAVAILABLE'].includes(v.owner)&&['READ','ABSENT','UNAVAILABLE'].includes(v.marker)&&
+    typeof v.ownerMarkerCorrelated==='boolean'&&['ALIVE','DEAD','UNKNOWN'].includes(v.ownerProcess);
+   if(!exact(e,['schema','requestId','journal','snapshot','backup','lease','observationOnly','executionAuthorized','installationAuthorized'])||
+    e.schema!=='ZGMINI_TARGET_INSTALL_EVIDENCE_READONLY_V1'||e.requestId!==request.targetRequestId||
+    e.observationOnly!==true||e.executionAuthorized!==false||e.installationAuthorized!==false||
+    !exact(e.journal,['status','sha256','identityMatched','record'])||!validFileStatus(e.journal)||
+    !(e.journal.sha256===null||/^[a-f0-9]{64}$/.test(e.journal.sha256))||
+    typeof e.journal.identityMatched!=='boolean'||
+    !(e.journal.record===null||exact(e.journal.record,['status','stage','code','sourceSha','at']))||
+    !exact(e.snapshot,['status','sha256','identityMatched','sourceSha','preimageSourceMatches','preimageManifestMatches','bundleExpectedCount','bundleReadCount','bundleMatchCount'])||
+    !validFileStatus(e.snapshot)||!(e.snapshot.sha256===null||/^[a-f0-9]{64}$/.test(e.snapshot.sha256))||
+    typeof e.snapshot.identityMatched!=='boolean'||!(e.snapshot.sourceSha===null||/^[a-f0-9]{40}$/.test(e.snapshot.sourceSha))||
+    ![e.snapshot.preimageSourceMatches,e.snapshot.preimageManifestMatches].every(x=>x===null||typeof x==='boolean')||
+    ![e.snapshot.bundleExpectedCount,e.snapshot.bundleReadCount,e.snapshot.bundleMatchCount].every(x=>x===null||Number.isSafeInteger(x)&&x>=0&&x<=19)||
+    !exact(e.backup,['directory','watchdog','manifest','bundle'])||
+    !['PRESENT','ABSENT','UNAVAILABLE'].includes(e.backup.directory)||
+    !['READ','ABSENT','UNAVAILABLE'].includes(e.backup.watchdog)||!['READ','ABSENT','UNAVAILABLE'].includes(e.backup.manifest)||
+    !e.backup.bundle||typeof e.backup.bundle!=='object'||Array.isArray(e.backup.bundle)||
+    Object.keys(e.backup.bundle).length!==independentCasFiles.length||
+    !independentCasFiles.every(p=>Object.hasOwn(e.backup.bundle,p)&&validFileStatus(e.backup.bundle[p])&&
+     (e.backup.bundle[p].sha256===undefined||/^[a-f0-9]{64}$/.test(e.backup.bundle[p].sha256))&&
+     (e.backup.bundle[p].matchesPreimage===undefined||typeof e.backup.bundle[p].matchesPreimage==='boolean'))||
+    !exact(e.lease,['current','archived'])||!validLease(e.lease.current)||!validLease(e.lease.archived))
+    fail('TARGET_INSTALL_EVIDENCE_INVALID');
+  }
   if(!exact(result,keys))fail('READ_ONLY_OBSERVATION_ENVELOPE_SHAPE_INVALID');
   if(result.schema!=='ZGMINI_INDEPENDENT_CAS_READ_ONLY_OBSERVATION_V1'||
    !['COMPLETE','INCOMPLETE'].includes(result.status))
@@ -251,6 +285,7 @@ async function main(){
    runnerName:checked.expectedRunnerName,observationOnly:true,
    activeMarkers:checked.activeMarkers,controllerInstallLease:checked.controllerInstallLease,
    files:checked.files,checks:checked.checks,controllerRecovery:checked.controllerRecovery,
+   ...(request.targetRequestId?{targetInstallEvidence:checked.targetInstallEvidence}:{}),
    executionAuthorized:false,installationAuthorized:false
   };
   body=[marker,'Independent operational Runner read-only observation — '+checked.status,
