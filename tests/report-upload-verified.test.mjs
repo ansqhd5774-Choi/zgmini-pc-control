@@ -952,3 +952,32 @@ test('changed exact receipt fails closed; unknown outcome remains bounded',async
   readComment:async()=>({status:404}),readComments:async()=>{lists++;return [];},wait:async()=>{}}),{code:'REPORT_COMMENT_OUTCOME_UNKNOWN'});
  assert.equal(lists,4);
 });
+
+
+test('atomic tree rejection preserves error code, bounded diagnostics and no commit or ref write',async()=>{
+ for(const [response,reason,status] of [
+  [{status:429,data:{message:'private-response-marker'}},'HTTP_STATUS_UNEXPECTED',429],
+  [{status:503,data:{sha:'a'.repeat(40)}},'HTTP_STATUS_UNEXPECTED',503],
+  [{status:201,data:{sha:'private-response-marker'}},'TREE_SHA_INVALID',201],
+  [{status:201,data:{}},'TREE_SHA_INVALID',201],
+  [null,'RESPONSE_INVALID',null],
+  [{status:'private-response-marker'},'RESPONSE_INVALID',null]
+ ]){
+  const f=atomicFixture();let treeCalls=0;
+  const api=async(route,method,body)=>{
+   if(route==='git/trees'&&method==='POST'){treeCalls++;return response;}
+   return f.api(route,method,body);
+  };
+  await assert.rejects(uploadVerifiedReportPairAtomic({...params,api}),error=>{
+   assert.equal(error.code,'REPORT_GIT_TREE_CREATE_UNVERIFIED');
+   assert.equal(error.message,'REPORT_GIT_TREE_CREATE_UNVERIFIED');
+   assert.equal(error.diagnosticReason,reason);
+   assert.equal(error.httpStatus,status);
+   assert.doesNotMatch(JSON.stringify(error),/private-response-marker/);
+   return true;
+  });
+  assert.equal(treeCalls,1);
+  assert.equal(f.calls.filter(x=>x.method==='POST'&&x.route==='git/commits').length,0);
+  assert.equal(f.getPatches(),0);
+ }
+});
