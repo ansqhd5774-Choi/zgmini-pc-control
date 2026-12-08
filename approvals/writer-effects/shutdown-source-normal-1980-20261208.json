@@ -1,0 +1,18 @@
+{
+  "schema": "ZGMINI_WRITER_NATIVE_CORE_EFFECT_V1",
+  "mode": "ACTIVATE",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "candidateSourceSha": "84a6e49e47fff86d8e052ead5a664ed32a2ff6dc",
+  "preimageIssueNumber": 6351,
+  "preimageRequestId": "pc-1980-shutdown-normal-preimage-20261208-01",
+  "preimageManifestPath": "approvals/writer-preimage/shutdown-source-normal-1980-20261208.json",
+  "preimageManifestSha256": "5fa82221dc7a85104abe2f13c54123c2b8e73ca6399a76a08f284b14468a0202",
+  "preimageExecutionSha": "cc43f74c905cc452a934209287fa5f033c2d8d30",
+  "files": [
+    {
+      "path": "scripts/pc-writer/functional-provider-stored-proofs.mjs",
+      "change": "M",
+      "afterSha256": "e284cfab7e4e1b43728ff71485e9cfc45122544240423669e7865ae13f800c6e"
+    }
+  ]
+}
