@@ -1,0 +1,77 @@
+{
+  "schema": "ZGMINI_PROVIDER_HEALTH_REGRESSION_RECOVERY_V1",
+  "at": "2026-12-08T22:09:28.425Z",
+  "sourcePr": 2175,
+  "sourceSha": "39ee397f725a2f7e729efcf22624fed114365e9f",
+  "sourceCiPassed": 4,
+  "preimageIssue": 6496,
+  "installIssue": 6498,
+  "requestId": "19800000-6496-4db6-9c31-202612090001",
+  "installation": {
+    "status": "SUCCEEDED",
+    "code": "WRITER_NATIVE_CORE_REGISTERED",
+    "writerStatus": "WRITER_NATIVE_CORE_REGISTERED",
+    "reportUploadStatus": "VERIFIED"
+  },
+  "live": {
+    "at": "2026-12-08T22:07:44.235Z",
+    "source": "4eccbd2aaee6da90c81dd7ba62a66a0511279620",
+    "request": "19800000-6496-4db6-9c31-202612090001",
+    "filesMatched": 4,
+    "api": {
+      "normal": 14,
+      "failed": 0,
+      "partial": 0,
+      "unknown": 0,
+      "total": 14
+    },
+    "http": {
+      "normal": 22,
+      "failed": 0,
+      "partial": 0,
+      "unknown": 0,
+      "total": 22
+    },
+    "localReadback": true,
+    "remoteReadback": true,
+    "remoteOutputRows": 2,
+    "providerCalls": 0,
+    "formulaChanged": false
+  },
+  "ui": {
+    "scriptSha256": "8af596b1bf5af9376eab077c30ae3da2b68c46dcad935b24557387ba043c1cd8",
+    "results": [
+      {
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "status": "PASS",
+        "interaction": "MOUSE_HOVER_OPEN_ESCAPE_CLOSE",
+        "checkedAt": "2026-12-08T22:08:39.167Z",
+        "popup": "API 연결 상태\nAPI : 14/14\nHTTP : 22/22\n부분 정상 0 · 장애 0 · 미확인 0\n2026-12-09 07:07 KST",
+        "overflow": false
+      },
+      {
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "status": "PASS",
+        "interaction": "FIRST_TOUCH_OPEN_SECOND_TOUCH_CLOSE",
+        "checkedAt": "2026-12-08T22:08:41.418Z",
+        "popup": "API 연결 상태\nAPI : 14/14\nHTTP : 22/22\n부분 정상 0 · 장애 0 · 미확인 0\n2026-12-09 07:07 KST",
+        "overflow": false
+      }
+    ]
+  },
+  "incorrectRequests": {
+    "fixedScopeA": 6491,
+    "malformedUnclaimedB": 6493,
+    "blockedBeforeInstallB": 6495,
+    "corrected": true
+  },
+  "providerCalls": 0,
+  "taskChanged": false,
+  "formulaChanged": false
+}
