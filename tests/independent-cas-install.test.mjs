@@ -831,6 +831,14 @@ test('authenticated current 19-module preflight binds exact mode, files and prov
  assert.doesNotMatch(refreshWorkflowSource,/--apply/);
 });
 
+test('target install evidence SHA validation is explicit and bounded',async()=>{
+ const {isValidTargetInstallSha}=await import('../tools/independent-cas-install.mjs');
+ assert.equal(isValidTargetInstallSha('a'.repeat(40)),true);
+ assert.equal(isValidTargetInstallSha('A'.repeat(40)),false);
+ assert.equal(isValidTargetInstallSha('a'.repeat(39)),false);
+ assert.equal(isValidTargetInstallSha('a'.repeat(64)),false);
+ assert.equal(isValidTargetInstallSha(null),false);
+});
 test('target-bound read-only preflight requires a UUID target and projects only fixed request evidence',()=>{
  const x=preflightEvent();const request=JSON.parse(x.event.issue.body);
  request.operation='independent-cas-read-only-observation';
