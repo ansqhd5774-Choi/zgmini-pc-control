@@ -81,7 +81,7 @@ function observeControllerInstallLeaseReadOnly(){
  }
 }
 export function summarizeIndependentCasReadOnlyObservation({
- activeMarkers=[],controllerInstallLease={},files={},checks={},controllerRecovery=null
+ activeMarkers=[],controllerInstallLease={},files={},checks={},controllerRecovery=null,targetInstallEvidence=null
 }={}){
  const allowedMarkers=new Set(independentCasTransitionMarkers.map(x=>x.id));
  const markers=Array.isArray(activeMarkers)?[...new Set(activeMarkers.filter(x=>allowedMarkers.has(x)))]:[];
@@ -103,7 +103,8 @@ export function summarizeIndependentCasReadOnlyObservation({
   controllerInstallLease:leaseStates,
   files:files&&typeof files==='object'&&!Array.isArray(files)?files:{},
   checks:safeChecks,
-  ...(controllerRecovery?{controllerRecovery}: {})
+  ...(controllerRecovery?{controllerRecovery}: {}),
+  ...(targetInstallEvidence?{targetInstallEvidence}: {})
  });
 }
 // Refresh preparation is evidence collection, not installation authorization.

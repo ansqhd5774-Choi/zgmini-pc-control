@@ -601,6 +601,25 @@ test('read-only observation is operator-only and cannot be invoked from Actions'
  }
 });
 
+test('target-specific install evidence survives the bounded read-only observation projection',()=>{
+ const target={schema:'ZGMINI_TARGET_INSTALL_EVIDENCE_READONLY_V1',
+  requestId:'640a0000-2028-4a09-8a09-202612080001',journal:{status:'ABSENT',sha256:null,identityMatched:false,record:null},
+  snapshot:{status:'ABSENT',sha256:null,identityMatched:false,sourceSha:null,
+   preimageSourceMatches:null,preimageManifestMatches:null,bundleExpectedCount:null,bundleReadCount:0,bundleMatchCount:0},
+  backup:{directory:'ABSENT',watchdog:'ABSENT',manifest:'ABSENT',
+   bundle:Object.fromEntries(independentCasFiles.map(p=>[p,{status:'ABSENT'}]))},
+  lease:{current:{directory:'ABSENT',owner:'UNAVAILABLE',marker:'UNAVAILABLE',ownerMarkerCorrelated:false,ownerProcess:'UNKNOWN'},
+   archived:{directory:'ABSENT',owner:'UNAVAILABLE',marker:'UNAVAILABLE',ownerMarkerCorrelated:false,ownerProcess:'UNKNOWN'}},
+  observationOnly:true,executionAuthorized:false,installationAuthorized:false};
+ const result=summarizeIndependentCasReadOnlyObservation({
+  activeMarkers:[],controllerInstallLease:{state:'ABSENT',ownerProcess:'UNKNOWN',recoveryMarker:'ABSENT'},
+  files:{manifest:{status:'READ',sha256:'a'.repeat(64),size:10}},
+  checks:{manifestReadable:true},targetInstallEvidence:target
+ });
+ assert.equal(result.targetInstallEvidence,target);
+ assert.equal(result.executionAuthorized,false);
+ assert.equal(result.installationAuthorized,false);
+});
 test('read-only observation remains available with active transition markers and DEAD recovery lease',()=>{
  const result=summarizeIndependentCasReadOnlyObservation({
   activeMarkers:['PAUSE','CONTROLLER_INSTALL_LEASE','UNKNOWN_PATH'],
