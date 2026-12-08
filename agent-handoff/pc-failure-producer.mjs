@@ -268,7 +268,19 @@ export async function processCompletedPcJob(event, {
     const originIssue=origin.value;
     const checked=verifySeat(seat,'FAILURE_IDENTITY',()=>
       preparePcFailureHandoff({originIssue,report,resultPath}));
-    if(!checked.ready)continue;
+    if(!checked.ready){
+      // A public projection is an observation, never full incident proof.
+      // Classify only the exact redacted envelope after the existing denial.
+      if(event.repository?.private===false&&report.schema==='ZGMINI_PC_RESULT_V1'&&
+        report.jobId===`run-${run.runId}-${run.attempt}-seat-${seat}`&&report.seat===seat&&
+        report.code==='PUBLIC_RESULT_CODE_REDACTED'&&
+        report.reportTransfer?.status==='SUMMARY_ONLY'&&
+        report.reportTransfer?.code==='PUBLIC_REPOSITORY_REDACTED'&&
+        !Object.hasOwn(report,'controlRepository')&&!Object.hasOwn(report,'chatId')){
+        result.seatProofProblems.at(-1).reason='PUBLIC_SUMMARY_FULL_PROOF_UNAVAILABLE';
+      }
+      continue;
+    }
     const prepared=checked.value;
     // A failure-proof fixture is eligible for exclusion only after the
     // authenticated original request agrees with the published result.

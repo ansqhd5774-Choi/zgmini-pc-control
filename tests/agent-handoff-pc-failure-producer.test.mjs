@@ -684,3 +684,34 @@ test('PC failure intake rejects malformed display names and preserves existing o
     assert.throws(()=>assertCompletedPcJobEvent(e),/EVENT_NOT_ALLOWED/);
   }
 });
+
+
+test('public redacted failure remains denied with bounded summary evidence reason',async()=>{
+  const e=event();e.repository.private=false;
+  const f=fixture();
+  const full=report();
+  const summary={schema:full.schema,jobId:full.jobId,requestId:full.requestId,
+    operation:full.operation,seat:full.seat,status:'FAIL',code:'PUBLIC_RESULT_CODE_REDACTED',
+    actualExecutionSha:'b'.repeat(40),
+    reportTransfer:{status:'SUMMARY_ONLY',code:'PUBLIC_REPOSITORY_REDACTED'}};
+  f.io.readReport=async p=>p.endsWith('seat-4.json')?summary:null;
+  const out=await processCompletedPcJob(e,f.io);
+  assert.equal(out.state,'PARTIAL_SEAT_PROOF_UNVERIFIED');
+  assert.deepEqual(out.seatProofProblems,[{seat:4,phase:'FAILURE_IDENTITY',
+    reason:'PUBLIC_SUMMARY_FULL_PROOF_UNAVAILABLE'}]);
+  assert.equal(out.confirmedFailures,0);
+  assert.equal(f.posts,0);assert.equal(f.routeCalls,0);
+  assert.equal(out.pcOperationalWrites,0);assert.equal(out.automaticPcRetries,0);
+  for(const changed of [{jobId:'wrong'},{seat:5},{code:'OTHER'},
+    {reportTransfer:{status:'SUMMARY_ONLY',code:'OTHER'}},{chatId:'unexpected'}]){
+    f.io.readReport=async p=>p.endsWith('seat-4.json')?{...summary,...changed}:null;
+    const denied=await processCompletedPcJob(e,f.io);
+    assert.equal(denied.state,'PARTIAL_SEAT_PROOF_UNVERIFIED');
+    assert.equal(denied.seatProofProblems[0].reason,'SEAT_PROOF_UNVERIFIED');
+    assert.equal(f.posts,0);assert.equal(f.routeCalls,0);
+  }
+  f.io.readReport=async p=>p.endsWith('seat-4.json')?summary:null;
+  const privateDenied=await processCompletedPcJob(event(),f.io);
+  assert.equal(privateDenied.seatProofProblems[0].reason,'SEAT_PROOF_UNVERIFIED');
+  assert.equal(f.posts,0);
+});
