@@ -1,0 +1,31 @@
+name: Consumption R5 D1 API readback tests
+on:
+  pull_request:
+    paths:
+      - 'controller/consumption-r5-d1-api-*.mjs'
+      - 'controller/operations.mjs'
+      - 'config/operations.json'
+      - 'tests/consumption-r5-d1-api-*.test.mjs'
+      - '.github/workflows/consumption-r5-readback-tests.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  consumption-readback:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify fixed readback modules and registry
+        run: |
+          node --check controller/consumption-r5-d1-api-comparator.mjs
+          node --check controller/consumption-r5-d1-api-readback-readonly.mjs
+          node --check controller/operations.mjs
+          node -e "const c=require('./config/operations.json');const o=c.operations['consumption-r5-d1-api-readback-readonly'];if(o?.grade!=='A'||o.timeoutSeconds!==90||o.resource!=='light')process.exit(1)"
+      - name: Run consumption readback unit tests
+        run: node --test tests/consumption-r5-d1-api-comparator.test.mjs tests/consumption-r5-d1-api-readback.test.mjs
