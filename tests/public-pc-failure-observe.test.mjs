@@ -169,3 +169,31 @@ test('job metadata recheck waits only within remaining read budget',async()=>{
   assert.equal(new Set(routes).size,1);
  }
 });
+
+test('workflow registration mismatch identifies fixed fields without exposing metadata or reading downstream',async()=>{
+ const cases=[
+  [{id:999},['ID']],
+  [{path:'private-fixture-path'},['PATH']],
+  [{name:'private-fixture-name'},['NAME']],
+  [{state:'disabled_manually'},['STATE']],
+  [{id:999,name:'private-fixture-name',state:'disabled_manually'},['ID','NAME','STATE']],
+  [null,['ID','PATH','NAME','STATE']],
+  [{},['ID','PATH','NAME','STATE']]
+ ];
+ for(const [patch,expected] of cases){
+  const x=fixture(),registration=patch===null?null:Object.keys(patch).length?{...await x.getWorkflow(),...patch}:{};
+  const calls=[];
+  const result=await observeWithGithub({...x,env:{...x.env,GITHUB_TOKEN:'private-fixture-token'},fetchImpl:async(url,opts)=>{
+   calls.push(url);assert.equal(opts.method,'GET');assert.ok(url.endsWith('/workflows/pc-job.yml'));
+   return {ok:true,json:async()=>registration};
+  }});
+  assert.equal(result.state,'EVIDENCE_UNVERIFIED');assert.equal(result.failureStage,'WORKFLOW_IDENTITY');assert.equal(result.failureCode,'EVIDENCE_UNVERIFIED');
+  assert.deepEqual(result.workflowIdentityMismatch,expected);assert.equal(calls.length,1);
+  assert.equal(result.incidentAuthorized,false);assert.equal(result.pcOperationalWrites,0);assert.equal(result.automaticPcRetries,0);
+  assert.ok(!JSON.stringify(result).includes('private-fixture'));assert.ok(!JSON.stringify(result).includes('disabled_manually'));
+ }
+ const x=fixture();const result=await observePcFailure({...x,getRun:async()=>x.event.workflow_run});
+ assert.equal(result.state,'PUBLIC_READONLY_ONLY');assert.equal(result.workflowIdentityMismatch,undefined);
+ const error=await observePcFailure({...x,getRun:async()=>x.event.workflow_run,getWorkflow:async()=>{throw Error('API_ACCESS_DENIED')}});
+ assert.equal(error.failureStage,'WORKFLOW_LOOKUP');assert.equal(error.failureCode,'API_ACCESS_DENIED');assert.equal(error.workflowIdentityMismatch,undefined);
+});
