@@ -21,7 +21,7 @@ import {safeRuntimeSignals} from '../tools/automation-status.mjs';
 import {inspectCiControllerBReceiverReadOnly,inspectCiControllerBPolicyCasReadonly} from '../tools/pc-process-inventory-readonly.mjs';
 import assert from 'node:assert/strict';
 import {classifyInstalledReconciliationProof,main as maintenanceRecoveryMain} from '../tools/maintenance-recovery.mjs';
-import {authenticateProcess,collect,sanitizeProbe,sanitizeMaintenanceStatus,project2960MaintenanceStatus,project3409MaintenanceStatus,compact3409ProcessResult,projectEr1PostcheckLinkReadonly,assess3409OriginalLeaseLineage,project3516MaintenanceStatus,compact3516ProcessResult,assess3516OriginalLeaseLineage,project4938MaintenanceStatus,compact4938ProcessResult,assess4938OriginalLeaseLineage,project3409PauseWindows,compare2960ProtectedBaseline,classify2960ProtectionDifference,assess2960OriginalLeaseLineage,compact2960ProcessResult,projectD05WriterCheckpoint,compactD05WriterResult,inspectD05PrivateFinalReceiptReadonly,classify996LeaseCorrelation,inspect996LeaseCorrelation,classify1501LeaseCorrelation,inspect1501LeaseCorrelation,classify1501RecoveryCheckpoint,classify1841RecoveryCheckpoint,summarize2094StageStatus,inspect2094StageReadonly,collect2094HistoricalStageReadonly,project2505RecoveryReadonly,inspect2505RecoveryReadonly,inspect2505RecoveryByteProof,collect2505HistoricalRecoveryReadonly,project2505WriterSourceOnlyDelta,inspect1841LeaseCorrelation,inspectW052821RecoveryCasReadonly,inspectW052821CheckoutReadonly,collectW052821RecoveryReadonly,classifyW052821OwnerPidChronology,sanitizeW05OperatorTopologyProbe,collectW05OperatorTopology,w05OperatorTopologyText,projectObservedProviderHosts,classify1501BacklogBytes,inspect1501BacklogReadonly,sanitizeRuntimeSignals,sanitizeDedicatedRunnerEvidence,projectTargetEndpointStatus,serializeProcessResult,toText,projectMaintenanceReceiverReadonly,collectMaintenanceReceiverReadonly,project6128RefreshReadback,projectWatchdog6199OutcomeReadonly,isWatchdog6199TargetRunner,SCHEMA,TITLE,ROLE_OPERATION,collectMarketTaskAndLegacyGmhReadonly}
+import {processInventoryExitCode,authenticateProcess,collect,sanitizeProbe,sanitizeMaintenanceStatus,project2960MaintenanceStatus,project3409MaintenanceStatus,compact3409ProcessResult,projectEr1PostcheckLinkReadonly,assess3409OriginalLeaseLineage,project3516MaintenanceStatus,compact3516ProcessResult,assess3516OriginalLeaseLineage,project4938MaintenanceStatus,compact4938ProcessResult,assess4938OriginalLeaseLineage,project3409PauseWindows,compare2960ProtectedBaseline,classify2960ProtectionDifference,assess2960OriginalLeaseLineage,compact2960ProcessResult,projectD05WriterCheckpoint,compactD05WriterResult,inspectD05PrivateFinalReceiptReadonly,classify996LeaseCorrelation,inspect996LeaseCorrelation,classify1501LeaseCorrelation,inspect1501LeaseCorrelation,classify1501RecoveryCheckpoint,classify1841RecoveryCheckpoint,summarize2094StageStatus,inspect2094StageReadonly,collect2094HistoricalStageReadonly,project2505RecoveryReadonly,inspect2505RecoveryReadonly,inspect2505RecoveryByteProof,collect2505HistoricalRecoveryReadonly,project2505WriterSourceOnlyDelta,inspect1841LeaseCorrelation,inspectW052821RecoveryCasReadonly,inspectW052821CheckoutReadonly,collectW052821RecoveryReadonly,classifyW052821OwnerPidChronology,sanitizeW05OperatorTopologyProbe,collectW05OperatorTopology,w05OperatorTopologyText,projectObservedProviderHosts,classify1501BacklogBytes,inspect1501BacklogReadonly,sanitizeRuntimeSignals,sanitizeDedicatedRunnerEvidence,projectTargetEndpointStatus,serializeProcessResult,toText,projectMaintenanceReceiverReadonly,collectMaintenanceReceiverReadonly,project6128RefreshReadback,projectWatchdog6199OutcomeReadonly,isWatchdog6199TargetRunner,SCHEMA,TITLE,ROLE_OPERATION,collectMarketTaskAndLegacyGmhReadonly}
  from '../tools/pc-process-inventory-readonly.mjs';
 import {inspect3160RecoveryCasReadonly,inspectGenericRecoveryCasReadonly,inspectPreSwitchProtectionReadonly,inspectSuccessfulProtectionHistoryReadonly,inspect5667WriterOverlapReadonly} from '../tools/pc-process-inventory-readonly.mjs';
 import {inspect3160RollbackPreflightReadonly} from '../tools/pc-process-inventory-readonly.mjs';
@@ -158,6 +158,23 @@ test('6128 local receipt projection binds exact CAS and maintenance request iden
  assert.equal(JSON.stringify(projected).includes('bodyDigest'),false);
 });
 
+test('#6390 exact 6128 observation exits normally without promoting blocked maintenance',()=>{
+ const p=project6128RefreshReadback({receiverStatus:{status:'LISTENING',at:'2026-12-06T14:21:01.000Z',results:[{issueNumber:6175,status:'BLOCKED',code:'WATCHDOG_REFRESH_REQUEST_BINDING_INVALID',executionStarted:false}]}});
+ const result={role:'operating',status:p.status,code:p.code,watchdog6128RefreshCas:p};
+ const ctx={watchdog6128RefreshCasReadonly:true};
+ assert.equal(processInventoryExitCode(result,ctx),0);
+ assert.equal(result.status,'READ_ONLY_OBSERVED');
+ assert.equal(p.receiverPoll.requestResult.status,'BLOCKED');
+ assert.equal(processInventoryExitCode(result,{}),2);
+ assert.equal(processInventoryExitCode({...result,role:'handoff'},ctx),2);
+ for(const status of ['PARTIAL','STATE_UNKNOWN','BLOCKED'])assert.equal(processInventoryExitCode({...result,status},ctx),2);
+ assert.equal(processInventoryExitCode({...result,code:'OTHER'},ctx),2);
+ for(const key of ['watchdogCas','maintenanceRequest','installJournal','receiverPoll']){
+  assert.equal(processInventoryExitCode({...result,watchdog6128RefreshCas:{...p,[key]:{status:'STATE_UNKNOWN'}}},ctx),2);
+ }
+ assert.equal(processInventoryExitCode({...result,watchdog6128RefreshCas:{...p,operationalWrites:1}},ctx),2);
+ assert.equal(processInventoryExitCode({status:'PASS'},{}),0);
+});
 test('6128 local receipt projection does not promote missing or mismatched claims',()=>{
  const absent=project6128RefreshReadback({});
  assert.equal(absent.watchdogCas.status,'NOT_CLAIMED');
