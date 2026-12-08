@@ -25,3 +25,4 @@ tools/operator-packets/NATIVE_WRITER_B_SUCCESSOR_POLICY_SWAP_V3.ps1 text eol=lf
 approvals/controller-updates/cde1dd372210e4658ae348cb9e2577967cb11634.json text eol=lf
 
 tests/fixtures/retired-two-pc/workflows/*.yml text eol=lf
+approvals/writer-updates/us-breadth-paid-r2-guarded-fourfile-natural-idle-20261127.json text eol=lf
