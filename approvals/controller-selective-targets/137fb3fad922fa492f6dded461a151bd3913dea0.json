@@ -1,0 +1,17 @@
+{
+  "schema": "ZGMINI_CONTROLLER_SELECTIVE_PIN_V1",
+  "installedSha": "2cb4cb8d5a9c7f262a104611695ac5df548e8657",
+  "targetSha": "137fb3fad922fa492f6dded461a151bd3913dea0",
+  "sourceMainSha": "c934a20340d3c5d9af1125e71029b310b59b8156",
+  "targetBranch": "codex/1883-curl-cand-controller-20261208",
+  "customPaths": [
+    "controller/writer-install-preimage-readonly.mjs"
+  ],
+  "allowFiles": [
+    {
+      "path": "controller/writer-install-preimage-readonly.mjs",
+      "sha256": "eb7dc3e2ee033d0c6985aed8c634bce1f9053483b4c609a8e4d7f884de2aacfc"
+    }
+  ],
+  "approvalRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/commit/c934a20340d3c5d9af1125e71029b310b59b8156"
+}
