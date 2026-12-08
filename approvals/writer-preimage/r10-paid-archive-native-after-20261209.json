@@ -1,0 +1,26 @@
+{
+  "schema": "ZGMINI_WRITER_PREIMAGE_SCOPE_APPROVAL_V1",
+  "status": "APPROVED_A_READONLY",
+  "scope": "PC_WRITER_APPROVED_SOURCE_PREIMAGE",
+  "sourceRoot": "projects/zgmini-earnings-history-pc-release",
+  "files": [
+    {
+      "path": "scripts/pc-writer/us-breadth-paid-r2-cycle.mjs",
+      "change": "M",
+      "nativeAfter": {
+        "insertions": [
+          {
+            "anchor": "  console.log('NASDAQ_ETF_BACKFILL '+JSON.stringify(backfill));",
+            "position": "after",
+            "text": "  // Existing current, US stock and ETF archive work retains priority.\n  // R10 may consume only the known remainder of this same Core budget.\n  try{\n   const {backfillStoredR10Archive}=await import('./asset-r10-archive-backfill.mjs');\n   console.log('ASSET_R10_PAID_ARCHIVE '+JSON.stringify(await backfillStoredR10Archive(base,{budget,prior:backfill})));\n  }catch{console.warn('ASSET_R10_PAID_ARCHIVE_FAILED_PREVIOUS_INPUTS_PRESERVED');}\n"
+          }
+        ]
+      }
+    },
+    {
+      "path": "scripts/pc-writer/asset-r10-archive-backfill.mjs",
+      "change": "A"
+    }
+  ],
+  "allowOtherPaths": false
+}
