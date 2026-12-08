@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import {execFileSync} from 'node:child_process';
 import {pathToFileURL} from 'node:url';
+import {validatePreimageApproval} from '../controller/preimage-manifest-contract.mjs';
 import {assessPublicPcJobCandidate} from './public-pc-job-candidate.mjs';
 const repo='ansqhd5774-Choi/zgmini-pc-control',owner={login:'ansqhd5774-Choi',id:327938088};
 export function buildPcJobIssue(request){
@@ -25,6 +26,22 @@ export function submitPcJob(request,{api=github}={}){
  const found=api('search/issues?q='+encodeURIComponent('repo:'+repo+' is:issue in:body "'+request.requestId+'"')+'&per_page=100','GET');
  if(found.incomplete_results!==false||!Number.isSafeInteger(found.total_count)||!Array.isArray(found.items)||found.total_count!==found.items.length)throw Error('REQUEST_LOOKUP_UNVERIFIED');
  if(found.total_count)return {state:'EXISTING_REQUEST_REVIEW_REQUIRED',issueNumbers:found.items.map(x=>x.number),automaticRetries:0};
+ if(Object.hasOwn(request,'preimageManifestPath')){
+  const manifestPath=request.preimageManifestPath;
+  const segments=manifestPath.split('/').map(encodeURIComponent).join('/');
+  let data;
+  try{data=api('repos/'+repo+'/contents/'+segments+'?ref=main','GET');}
+  catch{throw Error('REQUEST_PREIMAGE_MANIFEST_FETCH_STOP');}
+  if(data?.type!=='file'||data.path!==manifestPath||data.encoding!=='base64'||
+     typeof data.content!=='string'||data.content.length>24000)
+   throw Error('REQUEST_PREIMAGE_MANIFEST_FETCH_STOP');
+  const encoded=data.content.replace(/\s/g,'');
+  const bytes=Buffer.from(encoded,'base64');
+  if(bytes.toString('base64')!==encoded)throw Error('REQUEST_PREIMAGE_MANIFEST_FETCH_STOP');
+  // Reuse the runtime contract on exact remote bytes. This is not execution authority;
+  // installed staging still validates the actual event SHA independently.
+  validatePreimageApproval(bytes,{expectedSha256:request.preimageManifestSha256,manifestPath});
+ }
  try{const created=api('repos/'+repo+'/issues','POST',{title:payload.title,labels:payload.labels,body:payload.body});
   if(!Number.isSafeInteger(created.number)||created.number<1||created.title!==payload.title||created.body!==payload.body||created.user?.id!==owner.id||!created.labels?.some(x=>x.name==='pc-job'))return {state:'SUBMISSION_STATE_UNKNOWN',automaticRetries:0};
   return {state:'SUBMITTED_NOT_EXECUTED',issueNumber:created.number,url:'https://github.com/'+repo+'/issues/'+created.number,automaticRetries:0};
