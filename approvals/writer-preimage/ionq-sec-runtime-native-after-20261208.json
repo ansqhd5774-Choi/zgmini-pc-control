@@ -1,0 +1,50 @@
+{
+  "schema": "ZGMINI_WRITER_PREIMAGE_SCOPE_APPROVAL_V1",
+  "status": "APPROVED_A_READONLY",
+  "scope": "PC_WRITER_APPROVED_SOURCE_PREIMAGE",
+  "sourceRoot": "projects/zgmini-earnings-history-pc-release",
+  "files": [
+    {
+      "path": "scripts/pc-writer/sec-guard-runtime-config.mjs",
+      "change": "M",
+      "nativeAfter": {
+        "insertions": [
+          {
+            "anchor": "import path from 'node:path';",
+            "position": "after",
+            "text": "import fs from 'node:fs';\n"
+          },
+          {
+            "anchor": "function stop(code){const e=new Error(code);e.code=code;throw e;}",
+            "position": "before",
+            "text": "const SEC_LEDGER_NAME='sec-shared-reservations.json';\nconst SEC_LEDGER_MAX_BYTES=4096;\nconst SEC_LEDGER_KEYS=new Set(['version','lastReservedAt','cooldownUntil']);\n\n// Bounded, non-mutating diagnostic for the *current collector process*.\n// It returns enum states only: never a path, environment value, or ledger bytes.\nexport function inspectSecGuardRuntimeContext(env=process.env,{\n now=Date.now(),lstat=fs.lstatSync,realpath=fs.realpathSync.native,read=fs.readFileSync\n}={}){\n const flag=env?.ZGMINI_SEC_SHARED_GUARD_ENABLED;\n const flagState=flag===undefined?'UNSET':flag==='true'?'TRUE':flag==='false'?'FALSE':'INVALID';\n const configuredRoot=env?.ZGMINI_SEC_SHARED_STATE_ROOT;\n const rootState=configuredRoot===undefined?'UNSET':\n  typeof configuredRoot==='string'&&configuredRoot.length>0&&path.isAbsolute(configuredRoot)?'ABSOLUTE_SET':'INVALID';\n const out={flagState,rootState,enabled:flagState==='TRUE',rootStatus:'NOT_CHECKED',ledgerStatus:'NOT_CHECKED'};\n if(flagState!=='TRUE'||rootState!=='ABSOLUTE_SET')return out;\n if(!Number.isSafeInteger(now)||now<1)return {...out,rootStatus:'UNVERIFIED'};\n const root=path.resolve(configuredRoot);\n let rootStat,canonical;\n try{rootStat=lstat(root);canonical=realpath(root);}\n catch(e){return {...out,rootStatus:e?.code==='ENOENT'?'MISSING':'UNVERIFIED'};}\n const normalizePath=value=>{if(process.platform!=='win32')return value;const prefix='\\\\\\\\?\\\\';return (value.startsWith(prefix)?value.slice(prefix.length):value).toLowerCase();};\n const samePath=normalizePath(canonical)===normalizePath(root);\n if(!rootStat.isDirectory()||rootStat.isSymbolicLink()||!samePath)\n  return {...out,rootStatus:'UNSAFE'};\n out.rootStatus='EXISTS_VERIFIED';\n const ledger=path.join(root,SEC_LEDGER_NAME);\n let stat;\n try{stat=lstat(ledger);}\n catch(e){return {...out,ledgerStatus:e?.code==='ENOENT'?'MISSING':'UNVERIFIED'};}\n if(!stat.isFile()||stat.isSymbolicLink()||stat.nlink!==1||stat.size<2||stat.size>SEC_LEDGER_MAX_BYTES)\n  return {...out,ledgerStatus:'UNSAFE'};\n try{\n  const bytes=read(ledger);\n  if(!Buffer.isBuffer(bytes)||bytes.length!==stat.size)return {...out,ledgerStatus:'UNVERIFIED'};\n  const state=JSON.parse(bytes.toString('utf8'));\n  const valid=state?.version===1&&Number.isSafeInteger(state.cooldownUntil)&&state.cooldownUntil>=0&&\n   (state.lastReservedAt===null||Number.isSafeInteger(state.lastReservedAt)&&state.lastReservedAt>0)&&\n   Object.keys(state).every(key=>SEC_LEDGER_KEYS.has(key))&&\n   (state.lastReservedAt===null||state.lastReservedAt<=now+60000)&&\n   state.cooldownUntil<=now+660000;\n  return {...out,ledgerStatus:valid?'VALID':'INVALID'};\n }catch{return {...out,ledgerStatus:'INVALID'};}\n}\n\n"
+          }
+        ]
+      }
+    },
+    {
+      "path": "scripts/pc-writer/collect-local.mjs",
+      "change": "M",
+      "nativeAfter": {
+        "insertions": [
+          {
+            "anchor": "import {secGuardOptionsFromEnv} from './sec-guard-runtime-config.mjs';",
+            "position": "after",
+            "text": "import {inspectSecGuardRuntimeContext} from './sec-guard-runtime-config.mjs';\n"
+          },
+          {
+            "anchor": " const secGuardOptions=secGuardOptionsFromEnv(); // fail before opening SQLite",
+            "position": "after",
+            "text": " const secGuardRuntime=lane==='core'?inspectSecGuardRuntimeContext():null;\n"
+          },
+          {
+            "anchor": "  report.ionqSubmissions=ionqSubmissions;",
+            "position": "after",
+            "text": "  if(secGuardRuntime)report.secGuardRuntime=secGuardRuntime;\n"
+          }
+        ]
+      }
+    }
+  ],
+  "allowOtherPaths": false
+}
