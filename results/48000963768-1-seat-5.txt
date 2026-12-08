@@ -1,0 +1,9 @@
+schema=ZGMINI_PC_RESULT_V1
+jobId=run-48000963768-1-seat-5
+requestId=pc-1883-ionq-suppl-preimage-20261208-01
+operation=writer-install-preimage-readonly
+seat=5
+status=PASS
+code=PUBLIC_RESULT_CODE_REDACTED
+actualExecutionSha=137fb3fad922fa492f6dded461a151bd3913dea0
+reportTransfer={"status":"SUMMARY_ONLY","code":"PUBLIC_REPOSITORY_REDACTED"}
