@@ -73,7 +73,7 @@ function localAcl(file){
 }
 // Source-approved Controller identity is checked at transaction time; the
 // historical first-install Watchdog protection snapshot is NOT reset/replaced.
-export function requireCurrentProtection({historical,current}){
+export function requireCurrentProtection({historical,current,approvedTaskPreimages}){
  if(!historical||typeof historical!=='object'||Array.isArray(historical)
    ||!current||typeof current!=='object'||Array.isArray(current))
    throw error('WATCHDOG_B_PROTECTION_SCHEMA_INVALID');
@@ -93,10 +93,13 @@ export function requireCurrentProtection({historical,current}){
    ||!(/^[a-f0-9]{64}$/.test(
       current['E:/ZGmini/automation/pc-control/host.json']??'')))
    throw error('WATCHDOG_B_PROTECTED_SHAPE_OR_IRAN_INVALID');
- // Core and Korea Task digests are immutable since the first-install snapshot.
+ // Historical Task digests stay immutable. A reviewed install manifest may bind
+ // an exact current snapshot; the entire transaction must preserve that snapshot.
  // Approved Writer/Controller/Iran transitions do not authorize Task drift.
  for(const task of ['ZGMINI-PC-Local-Core','ZGMINI-PC-Local-Korea']){
-  if(!Object.hasOwn(historical,task)||historical[task]!==current[task])
+  const approved=approvedTaskPreimages?.[task];
+  const pinned=approved&&Object.keys(approved).length===2&&approved.historicalSha256===historical[task]&&approved.currentSha256===current[task]&&/^[a-f0-9]{64}$/.test(approved.currentSha256);
+  if(!Object.hasOwn(historical,task)||(historical[task]!==current[task]&&!pinned))
    throw error('WATCHDOG_B_CORE_KOREA_TASK_DRIFT');
  }
  for(const [key,value] of Object.entries(current)){
