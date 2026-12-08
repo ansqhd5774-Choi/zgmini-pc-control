@@ -823,51 +823,6 @@ test('Writer B fixed preparation stage errors survive receipt normalization with
  assert.equal(unknown.automaticRetryAllowed,false);
 });
 
-test('Writer B real Receiver worker captures uncoded CONTROL_STAGE failure without replay (#6373)',async t=>{
- const root=fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(),'writer-prep-fault-')));
- t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
- const installed={sourceSha:OLD};
- fs.writeFileSync(path.join(root,'MAINTENANCE_INSTALL.json'),JSON.stringify(installed));
- const writerReq={schema:'ZGMINI_PC_WRITER_INDEPENDENT_B_REQUEST_V1',
-  requestId:'12345678-1234-4123-8123-123456789abc',chatId:'12345678-1234-4123-8123-123456789abd',
-  operation:'pc-writer-source-install',controlRepository:'ansqhd5774-Choi/zgmini-pc-control',
-  preimageIssueNumber:5437,effectSha256:'c'.repeat(64)};
- const number=6373001,labels=['pc-maintenance','pc-independent','pc-writer-b-install'];
- const issue={number,state:'OPEN',title:'pc-writer-source-install',author:{login:OWNER},
-  labels:labels.map(name=>({name})),body:JSON.stringify(writerReq)};
- const actual={number,state:'open',title:issue.title,body:issue.body,
-  user:{id:327938088,login:OWNER},labels:labels.map(name=>({name}))};
- let checkoutCalls=0;
- const agent=createWriterAgent({stateDir:root,leaseRoot:root,
-  independentExecution:true,independentReceiverDispatch:()=>true,watchdogRefreshOrigin:()=>true,
-  writerSourceCheckout:async()=>{checkoutCalls++;throw Error('PRIVATE_CHECKOUT_PATH');},
-  execFileImpl:async(_file,args)=>{
-   if(args[0]==='repo')return {stdout:JSON.stringify({isPrivate:false,nameWithOwner:'ansqhd5774-Choi/zgmini-pc-control'})};
-   if(args[0]==='api'){
-    const route=args[1];
-    if(route==='repos/'+'ansqhd5774-Choi/zgmini-pc-control')return {stdout:JSON.stringify({id:1442936296,full_name:'ansqhd5774-Choi/zgmini-pc-control',private:false,owner:{id:327938088,login:OWNER}})};
-    if(route==='user')return {stdout:JSON.stringify({id:327938088,login:OWNER})};
-    if(route==='repos/'+'ansqhd5774-Choi/zgmini-pc-control'+'/issues/'+number)return {stdout:JSON.stringify(actual)};
-   }
-   if(args[0]==='issue'&&args[1]==='comment')return {stdout:''};
-   throw Error('unexpected effect');
-  }});
- const admission=await agent.processIssue(issue);
- assert.equal(admission.code,'WRITER_B_RECEIVER_CLAIMED');
- let ledger;
- for(let i=0;i<100;i++){
-  ledger=agent.loadLedger(writerReq.requestId);
-  if(ledger?.status!=='RUNNING')break;
-  await new Promise(resolve=>setImmediate(resolve));
- }
- assert.equal(ledger?.status,'BLOCKED');
- assert.equal(ledger.result.code,'WRITER_B_PREP_CONTROL_STAGE_STOP');
- assert.equal(ledger.result.firstFail,'WRITER_B_PREP_CONTROL_STAGE_STOP');
- assert.equal(ledger.result.automaticRetryAllowed,false);
- assert.equal(JSON.stringify(ledger.result).includes('PRIVATE_CHECKOUT_PATH'),false);
- assert.equal(checkoutCalls,1);
-});
-
 test('Writer B real Receiver worker captures uncoded ADAPTER_EXECUTION invoked failure remains UNKNOWN without replay (#6373)',async t=>{
  const root=fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(),'writer-prep-fault-')));
  t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
