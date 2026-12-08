@@ -1,0 +1,3 @@
+# IONQ split reader repair (#1883)
+
+Source PR #6466 CI 4/4 PASS, merged `6eccc5d100a9a20df3b17d06bc2e21ffdc53a999`. Last verified installed baseline #6463 `54646034e5519fad09c2d0b5cf8fca1bd03cd2e2`. Candidate `ab9cf2d5acab3d6601627214627616047ed91cf8`, single parent and one changed file. Operator exact Git bytes closure VERIFIED 76 modules, deltaVerified=true, fingerprint `2eda2ee62c3054c2fe50f9e2c31d2075e778809931f20f8a3d5b13e810271ae1`. Source CI passed; separate candidate CI not observed. Existing independent legacy D1 client and manifest-verified Native parsers; no changes to native guard, Writer, configuration or database. Preserve CAS and backup. Prior #6465 terminal, no replay.
