@@ -57,14 +57,17 @@ export const independentResearchBudget=Object.freeze({
 });
 const RESEARCH_MIB=1024*1024;
 const independentResearchLaunchClaims=new Set();
-export function independentResearchCapacity(freeBytes){
- if(!Number.isFinite(freeBytes)||freeBytes<0)return 0;
+export function independentResearchCapacity(freeBytes,activeCount=0){
+ if(!Number.isFinite(freeBytes)||freeBytes<0||!Number.isInteger(activeCount)||activeCount<0)return 0;
+ // Preserve the established 1 GiB single-worker admission. Additional workers
+ // reserve their full budget against CURRENT free RAM; running RSS is already deducted.
+ if(freeBytes<1024*RESEARCH_MIB)return Math.min(activeCount,independentResearchBudget.maxConcurrent);
  const perProcessMiB=independentResearchBudget.maxOldSpaceMiB+
   independentResearchBudget.processOverheadMiB;
  const availableMiB=Math.max(0,freeBytes/RESEARCH_MIB-
   independentResearchBudget.systemHeadroomMiB);
  return Math.min(independentResearchBudget.maxConcurrent,
-  Math.floor(availableMiB/perProcessMiB));
+  Math.max(1,activeCount+Math.floor(availableMiB/perProcessMiB)));
 }
 const researchRelative=p=>typeof p==='string'&&p.length<=240&&/^[a-zA-Z0-9][a-zA-Z0-9_./-]*$/.test(p)&&!p.split('/').some(x=>!x||x==='.'||x==='..'||/^\./.test(x));
 // A retained result is an explicit direct argument, not an arbitrary file path.
@@ -304,8 +307,6 @@ export async function pollIndependentResearch(issue,{receipts,readJson,dataRoot=
   // simultaneous-poll race while durable state/PID receipts carry running work
   // across later polls. It never acquires or blocks Controller/Heavy leases.
   if(independentResearchLaunchClaims.has(r.requestId))return queued();
-  const capacity=independentResearchCapacity(freeMemory());
-  if(capacity<1)return {status:'QUEUED',code:'RESEARCH_RESOURCE_WAIT'};
   const activeResearchIds=new Set();
   for(const name of fs.readdirSync(receipts).filter(x=>/^research-pc-[a-z0-9-]+\.json$/.test(x))){
    const file=path.join(receipts,name),stat=fs.lstatSync(file);
@@ -322,7 +323,9 @@ export async function pollIndependentResearch(issue,{receipts,readJson,dataRoot=
    if(childAlive||launchReservationActive)activeResearchIds.add(prior.requestId??name.slice('research-'.length,-'.json'.length));
   }
   const pendingClaims=[...independentResearchLaunchClaims].filter(id=>!activeResearchIds.has(id));
-  if(activeResearchIds.size+pendingClaims.length>=capacity)
+  const activeCount=activeResearchIds.size+pendingClaims.length;
+  const capacity=independentResearchCapacity(freeMemory(),activeCount);
+  if(activeCount>=capacity)
    return {status:'QUEUED',code:'RESEARCH_RESOURCE_WAIT'};
   independentResearchLaunchClaims.add(r.requestId);
   // Validate input scopes before any code is fetched or launched.

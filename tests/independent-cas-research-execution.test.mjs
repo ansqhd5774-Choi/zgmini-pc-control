@@ -197,7 +197,12 @@ test('24GB research budget derives capacity from measured free memory and keeps 
  assert.deepEqual(independentResearchBudget,{
   maxConcurrent:2,maxOldSpaceMiB:1536,systemHeadroomMiB:1024,processOverheadMiB:1024
  });
- assert.equal(independentResearchCapacity(3.5*GiB-1),0);
+ assert.equal(independentResearchCapacity(GiB-1),0);
+ assert.equal(independentResearchCapacity(GiB),1);
+ assert.equal(independentResearchCapacity(1.5*GiB),1);
+ assert.equal(independentResearchCapacity(1.5*GiB,1),1);
+ assert.equal(independentResearchCapacity(3.5*GiB-1,1),1);
+ assert.equal(independentResearchCapacity(3.5*GiB,1),2);
  assert.equal(independentResearchCapacity(3.5*GiB),1);
  assert.equal(independentResearchCapacity(6*GiB),2);
  assert.equal(independentResearchCapacity(9.23*GiB),2);
@@ -242,4 +247,13 @@ test('simultaneous duplicate polls share one launch claim',async t=>{
  ]);
  assert.equal(launches,1);
  assert.ok(results.every(x=>x.code==='RESEARCH_RUNNING'));
+});
+
+test('low-memory single admission drains queued requests without launching a second concurrent child',async t=>{
+ const f=fixture(t,'export function calculate(){}');f.opts.freeMemory=()=>1.5*1024**3;f.opts.isAlive=()=>true;let launches=0;f.opts.launch=()=>({pid:52000+(++launches),on(){return this;},unref(){}});
+ const first=await pollIndependentResearch(f.issue,f.opts);assert.equal(first.code,'RESEARCH_RUNNING');
+ const second={number:11,body:JSON.stringify({...f.r,requestId:'pc-generic-low-memory-0002'})};
+ assert.equal((await pollIndependentResearch(second,f.opts)).code,'RESEARCH_RESOURCE_WAIT');assert.equal(launches,1);
+ const state=fs.readdirSync(f.receipts).find(x=>x.startsWith('research-pc-'));const file=path.join(f.receipts,state);const x=JSON.parse(fs.readFileSync(file));x.terminal={status:'PASS',code:'RESEARCH_COMPLETED'};fs.writeFileSync(file,JSON.stringify(x));
+ assert.equal((await pollIndependentResearch(second,f.opts)).code,'RESEARCH_RUNNING');assert.equal(launches,2);
 });
