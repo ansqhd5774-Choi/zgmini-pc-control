@@ -1,0 +1,9 @@
+schema=ZGMINI_PC_RESULT_V1
+jobId=run-48185555534-1-seat-4
+requestId=pc-1947-consumption-r65-20261209-04
+operation=writer-install-preimage-readonly
+seat=4
+status=PASS
+code=PUBLIC_RESULT_CODE_REDACTED
+actualExecutionSha=ab9cf2d5acab3d6601627214627616047ed91cf8
+reportTransfer={"status":"SUMMARY_ONLY","code":"PUBLIC_REPOSITORY_REDACTED"}
