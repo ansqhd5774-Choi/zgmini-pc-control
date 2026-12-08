@@ -42,3 +42,26 @@ test('release calendar discovers only authenticated Native directories without f
 test('public JSON/TXT projection and independent comment agree and omit raw paths/config',()=>{
  const n=snapshot().nativeCore;n.secret='DO_NOT_PUBLISH';n.active.command='DO_NOT_PUBLISH';const p=projectCoreSourcePublicSummary(n);assert.deepEqual(p,projectNativeCoreDiagnostic(n));const report={schema:'ZGMINI_PC_RESULT_V1',jobId:'run-906001-1-seat-1',requestId:'pc-native-source-fixture',operation:'core-status',seat:1,status:'PASS',actualExecutionSha:a,result:{core:{nativeCore:n}}};const out=publicPcReportProjection(report);assert.deepEqual(out.nativeCore,p);assert.doesNotMatch(JSON.stringify(out),/DO_NOT_PUBLISH|E:\\|E:\//);assert.equal(publicPcReportProjection({...report,operation:'writer-install-preimage-readonly'}).nativeCore,undefined);
 });
+
+test('W05 public report carries only bounded deployment verdict, never current Main attestation',()=>{
+ const fixture={schema:'ZGMINI_PC_RESULT_V1',jobId:'run-906002-1-seat-1',
+  requestId:'pc-cloudflare-safe-fixture',operation:'w05-cloudflare-deployment-readonly',
+  seat:1,status:'PASS',actualExecutionSha:a,
+  result:{status:'PASS',code:'CF_ACTIVE_DEPLOYMENT_READONLY_VERIFIED',
+   deploymentIdentityVerified:true,domainVerified:true,
+   expectedBuildVersionActive:true,sourceShaVerified:false,
+   activeDeploymentId:'DO_NOT_PUBLISH_DEPLOYMENT',
+   activeVersions:[{versionId:'DO_NOT_PUBLISH_VERSION',percentage:100}],
+   token:'DO_NOT_PUBLISH_TOKEN'}};
+ const p=publicPcReportProjection(fixture);
+ assert.deepEqual(p.cloudflareDeployment,{
+  activeDeployment:'VERIFIED',domainBinding:'VERIFIED',
+  pinnedHistoricalBuildVersion:'ACTIVE',currentMainSourceMatch:'UNKNOWN',
+  cloudflareSourceShaAttested:false
+ });
+ assert.doesNotMatch(JSON.stringify(p),/DO_NOT_PUBLISH|CF_ACTIVE_DEPLOYMENT_READONLY_VERIFIED/);
+ assert.equal(publicPcReportProjection({...fixture,status:'STATE_UNKNOWN'}).cloudflareDeployment.activeDeployment,'UNKNOWN');
+ assert.equal(publicPcReportProjection({...fixture,result:{...fixture.result,domainVerified:false}}).cloudflareDeployment.activeDeployment,'UNKNOWN');
+ assert.equal(publicPcReportProjection({...fixture,result:{...fixture.result,expectedBuildVersionActive:false}}).cloudflareDeployment.pinnedHistoricalBuildVersion,'NOT_ACTIVE');
+ assert.equal(publicPcReportProjection({...fixture,operation:'core-status'}).cloudflareDeployment,undefined);
+});
