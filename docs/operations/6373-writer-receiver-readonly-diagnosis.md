@@ -37,20 +37,21 @@
 
 - `d22d076d71305fa85b822a8f3e9b28086cdcbfc0`: GitHub Actions 3개 `success` (48029897194, 48029897558, 48029897077).
 - `8b30347e167b2874cb1625c8b4af42765ef853e5`: GitHub Actions 3개 `success` (48030331675, 48030331684, 48030331646).
-- 실제 Receiver Worker 경로의 uncoded 예외 주입 확인: `CONTROL_STAGE`, `MAIN_SHA`, `ADAPTER_LOAD`, `ADAPTER_EXECUTION` (설치 시작 전). 설치 시작 후 오류의 `UNKNOWN / WRITER_B_OUTCOME_UNKNOWN_NO_REPLAY` 별도 테스트 유지.
+- 실제 Receiver Worker 경로의 uncoded 예외 주입 테스트 작성: `CONTROL_STAGE`, `MAIN_SHA`, `ADAPTER_LOAD`, `ADAPTER_EXECUTION` (설치 시작 전). 설치 시작 후 오류의 `UNKNOWN / WRITER_B_OUTCOME_UNKNOWN_NO_REPLAY` 별도 테스트 유지.
 - 고정 결과 코드의 정규화 확인은 8단계 전체이나, 실제 Worker 예외 주입 확인과 동일하지 않다.
 
 | 단계 | Worker 경로 예외 주입 | 잔여 판단 |
 | --- | --- | --- |
-| ACCEPT_REQUEST | CI PASS | 접수 진행 영수증 시각 생성 예외 → `WRITER_B_PREP_ACCEPT_REQUEST_STOP` |
-| INSTALLED_SOURCE | CI PASS | 설치 manifest JSON 파싱 예외 → `WRITER_B_PREP_INSTALLED_SOURCE_STOP` |
-| ORIGIN_VERIFY | CI PASS | 기존 명시적 `WRITER_B_INDEPENDENT_ORIGIN_STOP` 가드 유지 (uncoded 예외 아님) |
-| CONTROL_STAGE | CI PASS | Checkout uncoded 예외 → `WRITER_B_PREP_CONTROL_STAGE_STOP` |
-| MAIN_SHA | CI PASS | Main 조회 uncoded 예외 → `WRITER_B_PREP_MAIN_SHA_STOP` |
-| ADAPTER_LOAD | CI PASS | Adapter import uncoded 예외 → `WRITER_B_PREP_ADAPTER_LOAD_STOP` |
-| REPLAN_VALIDATION | CI PASS | Replan 원본 원장 부재 → 기존 명시적 `WRITER_B_REPLAN_ORIGINAL_EVIDENCE_STOP` 유지 (uncoded 예외 아님) |
-| ADAPTER_EXECUTION | CI PASS | `onInstallStart` 전 예외 → BLOCKED; 호출 후 예외 → UNKNOWN/no-replay |
+| ACCEPT_REQUEST | 테스트 작성·CI 실행 미확인 | 접수 진행 영수증 시각 생성 예외 → `WRITER_B_PREP_ACCEPT_REQUEST_STOP` |
+| INSTALLED_SOURCE | 테스트 작성·CI 실행 미확인 | 설치 manifest JSON 파싱 예외 → `WRITER_B_PREP_INSTALLED_SOURCE_STOP` |
+| ORIGIN_VERIFY | 테스트 작성·CI 실행 미확인 | 기존 명시적 `WRITER_B_INDEPENDENT_ORIGIN_STOP` 가드 유지 (uncoded 예외 아님) |
+| CONTROL_STAGE | 테스트 작성·CI 실행 미확인 | Checkout uncoded 예외 → `WRITER_B_PREP_CONTROL_STAGE_STOP` |
+| MAIN_SHA | 테스트 작성·CI 실행 미확인 | Main 조회 uncoded 예외 → `WRITER_B_PREP_MAIN_SHA_STOP` |
+| ADAPTER_LOAD | 테스트 작성·CI 실행 미확인 | Adapter import uncoded 예외 → `WRITER_B_PREP_ADAPTER_LOAD_STOP` |
+| REPLAN_VALIDATION | 테스트 작성·CI 실행 미확인 | Replan 원본 원장 부재 → 기존 명시적 `WRITER_B_REPLAN_ORIGINAL_EVIDENCE_STOP` 유지 (uncoded 예외 아님) |
+| ADAPTER_EXECUTION | 테스트 작성·CI 실행 미확인 | `onInstallStart` 전 예외 → BLOCKED; 호출 후 예외 → UNKNOWN/no-replay |
 
-- `dfa51b6052775456cc9febfe0ff1582a1670900b`: GitHub Actions 3개 `success` (48031977976, 48031977865, 48031977876). 전체 8단계 Worker 경로 테스트 작성 확인; 이 중 ORIGIN_VERIFY/REPLAN_VALIDATION은 기존 명시적 guard 검증이다.
+- `dfa51b6052775456cc9febfe0ff1582a1670900b`: GitHub Actions 3개 `success` (48031977976, 48031977865, 48031977876). 전체 8단계 Worker 경로 테스트 **작성** 확인; 이 중 ORIGIN_VERIFY/REPLAN_VALIDATION은 기존 명시적 guard 검증이다.
+- **2026-12-08 CI 로그 전수 확인 정정:** 최신 HEAD `d5a1918`의 성공한 3개 작업 로그에서 `tests/independent-writer-receiver.test.mjs` 실행 명령이 확인되지 않았다. Intake focused regression은 `tests/maintenance-request.test.mjs`를 실행했으나, 별도 8단계 Worker 테스트 파일을 실행하지 않았다. 따라서 8단계 Worker 테스트를 **CI PASS로 판정하지 않는다**. 실제 해당 파일을 실행하는 검증 경로 확보 전에는 회귀 검증 미완료.
 
 **종료 판정:** 이 표의 CI 합격은 진단 개선 코드의 테스트 결과다. 원본 #6373의 최초 예외 단계가 확인되거나 설치가 완료되었다는 뜻이 아니다. 원본 요청 자동 재실행 금지.
