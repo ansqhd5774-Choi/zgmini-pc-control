@@ -1,3 +1,7 @@
+## 공식 셧다운 자료 미제공 — 2026-12-08 정정
+
+#1980의 2025년 10월 CPS/CPI 셧다운 미제공은 수집 성공이 검증된 공식 원천 상태이며 연결·수집 NORMAL이다. 과거 부분 장애 기록을 현재 PC 장애·복구 필요·개발 BLOCKER로 재사용하지 않는다. 별도의 경고·재승인·복구 작업을 만들지 않고 [단일 정본](operations/functional-provider-health-1980.md#공식-셧다운-자료-미제공-판정-정정--2026-12-08)의 내부 사유와 성공 증거를 재사용한다. 계산 자료와 산식은 그대로 보존한다.
+
 ## 최우선 조회·반환 규칙 — 2026-12-04
 
 **모든 담당자·신규 대화는 첫 Issue/원장 조회 전에 이 규칙부터 적용한다.** `#issuecomment-<ID>`는 인증 REST `GET /repos/{owner}/{repo}/issues/comments/{ID}`로 해당 댓글만 읽는다. 일반 업무에서 공용 #68 전체 댓글/전체 스레드 조회(`fetch_issue_comments` 포함)를 금지한다. ID 미상은 자기 Issue/requestId·직접 링크부터 찾고 필요한 페이지를 제한 조회한 뒤 대화에 반환하기 전에 관련 필드만 선별한다. 지침/코드/로그도 필요한 구간만 조회한다. 전수조사가 실제 필요한 경우 페이지별 확인·중복 제거·누락 검증을 유지하되 전체 원문을 대화에 넣지 않는다. 마지막 유효 증거를 재사용하고 새 요청/회신에 정확한 직접 링크를 남긴다. 기존 인증·권한·안전·증거 보존은 유지하며 새 실행 Gate를 만들지 않는다. [상세 공통 정본](https://github.com/ansqhd5774-Choi/zgmini-pc-control/blob/main/docs/PC_AUTOMATION_STANDARD.md#조회출력대화-인계의-범위-관리) · [#5688](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/5688).
