@@ -129,6 +129,25 @@ export function exactPublicUpdatePostcheckTitle(title,body){
 // The public Issues transport may publish a status receipt, never the local
 // Worker result, provenance inventory, installation paths or private DB details.
 // Keep complete results on the operating PC; this is not a data publication API.
+// Fixed W05 public verdict: never publish Cloudflare identifiers, OAuth, or raw results.
+// The pinned historical build version is NOT an attestation of the current Main SHA.
+export function projectW05CloudflarePublicVerdict(report){
+ if(report?.operation!=='w05-cloudflare-deployment-readonly')return null;
+ const r=report.result;
+ const verified=report.status==='PASS'&&r?.status==='PASS'&&
+  r?.code==='CF_ACTIVE_DEPLOYMENT_READONLY_VERIFIED'&&
+  r?.deploymentIdentityVerified===true&&r?.domainVerified===true;
+ return Object.freeze({
+  activeDeployment:verified?'VERIFIED':'UNKNOWN',
+  domainBinding:verified?'VERIFIED':'UNKNOWN',
+  pinnedHistoricalBuildVersion:verified?
+   (r.expectedBuildVersionActive===true?'ACTIVE':
+    r.expectedBuildVersionActive===false?'NOT_ACTIVE':'UNKNOWN'):'UNKNOWN',
+  currentMainSourceMatch:'UNKNOWN',
+  cloudflareSourceShaAttested:false
+ });
+}
+
 export function publicPcReportProjection(report){
  need(report?.schema==='ZGMINI_PC_RESULT_V1'&&
   typeof report.jobId==='string'&&
@@ -149,6 +168,7 @@ export function publicPcReportProjection(report){
   status,code,
   actualExecutionSha:safe(report.actualExecutionSha,/^[a-f0-9]{40}$/),
   ...(report.operation==='core-status'&&projectCoreSourcePublicSummary(report.result?.core?.nativeCore)?{nativeCore:projectCoreSourcePublicSummary(report.result.core.nativeCore)}:{}),
+  ...(report.operation==='w05-cloudflare-deployment-readonly'?{cloudflareDeployment:projectW05CloudflarePublicVerdict(report)}:{}),
   reportTransfer:{status:'SUMMARY_ONLY',code:'PUBLIC_REPOSITORY_REDACTED'}
  });
 }
