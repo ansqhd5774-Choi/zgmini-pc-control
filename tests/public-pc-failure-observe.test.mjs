@@ -70,26 +70,26 @@ test('dynamic names reject mismatched titles, unsafe integers, arbitrary names a
 
 test('bounded identical GET recovers only a well-formed partial job inventory',async()=>{
  for(const total of [0,1,2,3])for(let n=0;n<=Math.min(total,2);n++){
-  const x=fixture(),calls=[];
-  const result=await observeWithGithub({...x,env:{...x.env,GITHUB_TOKEN:'fixture'},fetchImpl:async(url,opts)=>{
+  const x=fixture(),calls=[],waits=[];
+  const result=await observeWithGithub({...x,env:{...x.env,GITHUB_TOKEN:'fixture'},wait:async ms=>{waits.push(ms)},fetchImpl:async(url,opts)=>{
    assert.equal(opts.method,'GET');assert.equal(opts.redirect,'error');
    if(url.endsWith('/jobs?per_page=100')){
     calls.push(url);return {ok:true,json:async()=>calls.length===1?{total_count:total,jobs:jobs().slice(0,n)}:{total_count:3,jobs:jobs()}};
    }
    return {ok:true,json:async()=>url.endsWith('pc-job.yml')?await x.getWorkflow():x.event.workflow_run};
   }});
-  assert.equal(result.state,'PUBLIC_READONLY_ONLY');assert.equal(calls.length,2);assert.equal(calls[0],calls[1]);
+  assert.equal(result.state,'PUBLIC_READONLY_ONLY');assert.equal(calls.length,2);assert.equal(calls[0],calls[1]);assert.deepEqual(waits,[30000]);
   assert.equal(result.incidentAuthorized,false);assert.equal(result.pcOperationalWrites,0);assert.equal(result.automaticPcRetries,0);
  }
 });
 test('persistent partial inventory fails closed with verified run identity and safe counts',async()=>{
- const x=fixture();let reads=0;
- const result=await observeWithGithub({...x,env:{...x.env,GITHUB_TOKEN:'fixture'},fetchImpl:async(url,opts)=>{
+ const x=fixture(),waits=[];let reads=0;
+ const result=await observeWithGithub({...x,env:{...x.env,GITHUB_TOKEN:'fixture'},wait:async ms=>{waits.push(ms)},fetchImpl:async(url,opts)=>{
   assert.equal(opts.method,'GET');
   if(url.endsWith('/jobs?per_page=100')){reads++;return {ok:true,json:async()=>({total_count:3,jobs:jobs().slice(0,1),secret:'fixture-secret'})};}
   return {ok:true,json:async()=>url.endsWith('pc-job.yml')?await x.getWorkflow():x.event.workflow_run};
  }});
- assert.equal(reads,2);assert.equal(result.state,'EVIDENCE_UNVERIFIED');assert.equal(result.failureCode,'JOBS_INCOMPLETE');
+ assert.equal(reads,2);assert.deepEqual(waits,[30000]);assert.equal(result.state,'EVIDENCE_UNVERIFIED');assert.equal(result.failureCode,'JOBS_INCOMPLETE');
  assert.equal(result.runId,123);assert.equal(result.attempt,1);assert.equal(result.totalJobCount,3);assert.equal(result.returnedJobCount,1);assert.equal(result.jobLookupReads,2);
  assert.equal(result.incidentAuthorized,false);assert.equal(result.pcOperationalWrites,0);assert.equal(result.automaticPcRetries,0);assert.ok(!JSON.stringify(result).includes('fixture-secret'));
 });
@@ -152,4 +152,48 @@ test('authenticated historical dispatch observes the real source run; preview ne
   };
   const result=await reportPcFailureEvent({event,env,fetchImpl});assert.equal(result.state,mode==='preview'?'OBSERVATION_CANDIDATE':'REPORTED');assert.equal(posts,mode==='preview'?0:1);
  }
+});
+
+test('job metadata recheck waits only within remaining read budget',async()=>{
+ for(const [mode,expectedReads,expectedWaits] of [['complete',1,0],['recover',2,1],['persistent',2,1],['budget',1,0],['oversleep',1,1]]){
+  let clock=0,reads=0;const waits=[],routes=[];
+  const p=createPublicPcReadPorts({token:'fixture',now:()=>clock,wait:async ms=>{waits.push(ms);clock+=mode==='oversleep'?76000:ms;},fetchImpl:async(url,opts)=>{
+   routes.push(url);assert.equal(opts.method,'GET');assert.equal(opts.redirect,'error');reads++;
+   if(mode==='budget')clock=45001;
+   const complete=mode==='complete'||(mode==='recover'&&reads===2);
+   return {ok:true,json:async()=>({total_count:3,jobs:complete?jobs():jobs().slice(0,2)})};
+  }});
+  if(mode==='complete'||mode==='recover')assert.equal((await p.getJobs(123,1)).length,3);
+  else await assert.rejects(()=>p.getJobs(123,1),e=>e.message==='JOBS_INCOMPLETE'&&e.jobLookupReads===expectedReads);
+  assert.equal(reads,expectedReads);assert.deepEqual(waits,Array(expectedWaits).fill(30000));
+  assert.equal(new Set(routes).size,1);
+ }
+});
+
+test('workflow registration mismatch identifies fixed fields without exposing metadata or reading downstream',async()=>{
+ const cases=[
+  [{id:999},['ID']],
+  [{path:'private-fixture-path'},['PATH']],
+  [{name:'private-fixture-name'},['NAME']],
+  [{state:'disabled_manually'},['STATE']],
+  [{id:999,name:'private-fixture-name',state:'disabled_manually'},['ID','NAME','STATE']],
+  [null,['ID','PATH','NAME','STATE']],
+  [{},['ID','PATH','NAME','STATE']]
+ ];
+ for(const [patch,expected] of cases){
+  const x=fixture(),registration=patch===null?null:Object.keys(patch).length?{...await x.getWorkflow(),...patch}:{};
+  const calls=[];
+  const result=await observeWithGithub({...x,env:{...x.env,GITHUB_TOKEN:'private-fixture-token'},fetchImpl:async(url,opts)=>{
+   calls.push(url);assert.equal(opts.method,'GET');assert.ok(url.endsWith('/workflows/pc-job.yml'));
+   return {ok:true,json:async()=>registration};
+  }});
+  assert.equal(result.state,'EVIDENCE_UNVERIFIED');assert.equal(result.failureStage,'WORKFLOW_IDENTITY');assert.equal(result.failureCode,'EVIDENCE_UNVERIFIED');
+  assert.deepEqual(result.workflowIdentityMismatch,expected);assert.equal(calls.length,1);
+  assert.equal(result.incidentAuthorized,false);assert.equal(result.pcOperationalWrites,0);assert.equal(result.automaticPcRetries,0);
+  assert.ok(!JSON.stringify(result).includes('private-fixture'));assert.ok(!JSON.stringify(result).includes('disabled_manually'));
+ }
+ const x=fixture();const result=await observePcFailure({...x,getRun:async()=>x.event.workflow_run});
+ assert.equal(result.state,'PUBLIC_READONLY_ONLY');assert.equal(result.workflowIdentityMismatch,undefined);
+ const error=await observePcFailure({...x,getRun:async()=>x.event.workflow_run,getWorkflow:async()=>{throw Error('API_ACCESS_DENIED')}});
+ assert.equal(error.failureStage,'WORKFLOW_LOOKUP');assert.equal(error.failureCode,'API_ACCESS_DENIED');assert.equal(error.workflowIdentityMismatch,undefined);
 });

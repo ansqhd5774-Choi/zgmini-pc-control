@@ -18,5 +18,5 @@ try {
   getRun:ports.getRun,getWorkflow:ports.getWorkflow,getJobs:ports.getJobs
  });
 }catch(error){result=denied(stage,error);}
-console.log(JSON.stringify({mode:'HISTORICAL_REST_REGRESSION_ONLY',originalRunId:id,state:result.state,failureStage:result.failureStage??null,failureCode:result.failureCode??null,jobOutcomes:result.jobOutcomes??null,originalEventVerified:false,incidentAuthorized:false,pcOperationalWrites:0,automaticPcRetries:0}));
+console.log(JSON.stringify({mode:'HISTORICAL_REST_REGRESSION_ONLY',originalRunId:id,state:result.state,failureStage:result.failureStage??null,failureCode:result.failureCode??null,workflowIdentityMismatch:Array.isArray(result.workflowIdentityMismatch)?['ID','PATH','NAME','STATE'].filter(field=>result.workflowIdentityMismatch.includes(field)):null,jobOutcomes:result.jobOutcomes??null,originalEventVerified:false,incidentAuthorized:false,pcOperationalWrites:0,automaticPcRetries:0}));
 if(result.state!=='SOURCE_JOBS_ALL_SKIPPED'||result.runId!==id||result.incidentAuthorized!==false||result.pcOperationalWrites!==0||result.automaticPcRetries!==0)process.exitCode=1;
