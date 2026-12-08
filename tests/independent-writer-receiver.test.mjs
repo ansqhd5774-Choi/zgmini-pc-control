@@ -423,3 +423,46 @@ test('Writer B real Receiver worker captures uncoded ADAPTER_LOAD failure withou
  assert.equal(JSON.stringify(ledger.result).includes('PRIVATE_ADAPTER_LOAD'),false);
  assert.equal(checkoutCalls,1);
 });
+
+test('Writer B real Receiver worker captures uncoded ADAPTER_EXECUTION pre-install failure without replay (#6373)',async t=>{
+ const root=fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(),'writer-prep-fault-')));
+ t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+ const installed={sourceSha:A};
+ fs.writeFileSync(path.join(root,'MAINTENANCE_INSTALL.json'),JSON.stringify(installed));
+ const number=6373001,labels=['pc-maintenance','pc-independent','pc-writer-b-install'];
+ const issue={number,state:'OPEN',title:request.operation,author:{login:OWNER},
+  labels:labels.map(name=>({name})),body:JSON.stringify(request)};
+ const actual={number,state:'open',title:issue.title,body:issue.body,
+  user:{id:327938088,login:OWNER},labels:labels.map(name=>({name}))};
+ let checkoutCalls=0;
+ const agent=createMaintenanceAgent({stateDir:root,leaseRoot:root,
+  independentExecution:true,independentReceiverDispatch:()=>true,watchdogRefreshOrigin:()=>true,
+  writerSourceCheckout:async()=>{checkoutCalls++;return {sourceSha:A,entry:'mock-adapter.mjs'};},
+  writerAdapterLoad:async()=>({executeIndependentWriterB:async()=>{throw Error('PRIVATE_ADAPTER_EXECUTION');}}),
+  execFileImpl:async(_file,args)=>{
+   if(args[0]==='repo')return {stdout:JSON.stringify({isPrivate:false,nameWithOwner:REPO})};
+   if(args[0]==='api'){
+    const route=args[1];
+    if(route==='repos/'+REPO)return {stdout:JSON.stringify({id:1442936296,full_name:REPO,private:false,owner:{id:327938088,login:OWNER}})};
+    if(route==='user')return {stdout:JSON.stringify({id:327938088,login:OWNER})};
+    if(route==='repos/'+REPO+'/branches/main')return {stdout:JSON.stringify({commit:{sha:A}})};
+    if(route==='repos/'+REPO+'/issues/'+number)return {stdout:JSON.stringify(actual)};
+   }
+   if(args[0]==='issue'&&args[1]==='comment')return {stdout:''};
+   throw Error('unexpected effect');
+  }});
+ const admission=await agent.processIssue(issue);
+ assert.equal(admission.code,'WRITER_B_RECEIVER_CLAIMED');
+ let ledger;
+ for(let i=0;i<100;i++){
+  ledger=agent.loadLedger(request.requestId);
+  if(ledger?.status!=='RUNNING')break;
+  await new Promise(resolve=>setImmediate(resolve));
+ }
+ assert.equal(ledger?.status,'BLOCKED');
+ assert.equal(ledger.result.code,'WRITER_B_PREP_ADAPTER_EXECUTION_STOP');
+ assert.equal(ledger.result.firstFail,'WRITER_B_PREP_ADAPTER_EXECUTION_STOP');
+ assert.equal(ledger.result.automaticRetryAllowed,false);
+ assert.equal(JSON.stringify(ledger.result).includes('PRIVATE_ADAPTER_EXECUTION'),false);
+ assert.equal(checkoutCalls,1);
+});
