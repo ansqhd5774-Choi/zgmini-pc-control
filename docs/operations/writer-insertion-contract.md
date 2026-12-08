@@ -35,3 +35,11 @@
 - 기존 #6431 A 증거를 재사용했다. A의 새 version 필드를 운영 Controller에 설치했다고 주장하지 않으며, 이를 위해 별도 Controller/Watchdog 갱신을 강제하지 않았다.
 - **#6433 원본 Writer 설치는 재실행하지 않았다.** 이 완료는 공통 계약과 Receiver 개선 및 동일 명세의 비변경 검증이며 SEC 원자료 수집·설치 전체 완료를 뜻하지 않는다.
 - [실제 검증 JSON](../../results/writer-insertion-runtime-parity-20261209.json). 과거 BLOCKED·UNVERIFIED 영수증은 보존하고 현재 개선 증거와 구분한다.
+
+## Native Task 주기와 실행 인증 분리 — #6442
+
+2026-12-09 #6442는 삽입 계약 통과 후 `WRITER_NATIVE_LAUNCHER_DRIFT_STOP`에서 중단됐다. 최초 Native 설치의 Task XML은 5분, 현재 Task는 30분 주기이며 나머지 XML과 launcher 파일은 동일했다. 주기 변경 주체는 확인하지 않았다.
+
+Native 준비 단계는 설치 manifest가 인증하는 원본 `task.original.xml`의 해시를 먼저 검증한다. 유일한 Triggers/Repetition/Interval 값만 달라졌으면 현재 Task 전체 해시를 새 계획에 고정한다. Command·Arguments·Principal·Enabled·시작 시각·Duration 등 다른 변경은 계속 거부한다. 설치 직전에는 현재 XML 전체 해시를 다시 CAS 대조한다. Task를 수정하거나 이전 주기를 복원하지 않는다.
+
+완료 검증은 삽입 검증만으로 끝내지 않고 기존 후보·A 영수증으로 `prepareNativeCoreRelease()` 전체와 `assertNativeAfterPreviewEvidence()`를 함께 실행한다. `PREPARED_NOT_AUTHORIZED`, `operationalWrites: 0`은 준비 성공이며 실제 설치 성공이 아니다. 중단된 원본 요청은 재실행하지 않는다. 코드 병합과 Receiver source 반영·실제 준비 결과는 각각 기록한다.

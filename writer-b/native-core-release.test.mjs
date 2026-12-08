@@ -13,3 +13,23 @@ test('initial bootstrap can compose the scoped runtime directly into a new immut
 test('native CRLF canonicalization accepts only the exact existing Git Blob',async()=>{const {canonicalNativeSourceBytes}=await import('./native-core-release.mjs');const {createHash}=await import('node:crypto');const canonical=Buffer.from('a\nb\n'),oid=createHash('sha1').update(Buffer.from('blob '+canonical.length+'\0')).update(canonical).digest('hex');assert.deepEqual(canonicalNativeSourceBytes(Buffer.from('a\r\nb\r\n'),oid),canonical);assert.throws(()=>canonicalNativeSourceBytes(Buffer.from('changed\r\n'),oid),{code:'WRITER_NATIVE_CANONICAL_SOURCE_STOP'});});
 
 test('bootstrap binds original Config, source and exact A file bytes before registration',async()=>{const {assertNativeBootstrapPreimage}=await import('./native-core-release.mjs');const plan={source:'a'.repeat(40),configBeforeSha256:'b'.repeat(64),overlay:[{path:'scripts/pc-writer/x.mjs',change:'M',beforeSha256:'c'.repeat(64)}]},ledger={report:{result:{sourceHead:plan.source,r6Config:{configSha256:plan.configBeforeSha256},scopedPreimage:{files:[{path:plan.overlay[0].path,expectedEffect:'M',exists:true,sha256:'c'.repeat(64)}]}}}};assert.doesNotThrow(()=>assertNativeBootstrapPreimage({mode:'BOOTSTRAP'},plan,ledger));for(const delta of [{source:'d'.repeat(40)},{configBeforeSha256:'d'.repeat(64)},{overlay:[{...plan.overlay[0],beforeSha256:'d'.repeat(64)}]}])assert.throws(()=>assertNativeBootstrapPreimage({mode:'BOOTSTRAP'},{...plan,...delta},ledger),{code:'WRITER_NATIVE_BOOTSTRAP_A_DRIFT_STOP'});});
+
+const taskFixture=(interval='PT5M')=>Buffer.from('<?xml version="1.0"?><Task><Triggers><CalendarTrigger><Repetition><Interval>'+interval+'</Interval><Duration>P1D</Duration></Repetition><StartBoundary>2026-12-09T00:00:00</StartBoundary><Enabled>true</Enabled></CalendarTrigger></Triggers><Principals><Principal><UserId>fixed-owner</UserId></Principal></Principals><Actions><Exec><Command>fixed-launcher</Command><Arguments>fixed</Arguments></Exec></Actions></Task>');
+test('Native Task snapshot accepts only cadence drift against the authenticated original bytes',async()=>{
+ const {sameNativeTaskExceptCadence,bindNativeTaskSnapshot}=await import('./native-core-release.mjs');
+ const {sha256}=await import('./contract.mjs');
+ const old=taskFixture(),current=taskFixture('PT30M'),binding={taskSha256:sha256(old),leaf:'fixed',afterSha256:'a'.repeat(64)};
+ assert.equal(sameNativeTaskExceptCadence(old,current),true);
+ const fresh=bindNativeTaskSnapshot({binding,baselineTaskBytes:old,taskBytes:current});
+ assert.equal(fresh.taskSha256,sha256(current));assert.equal(binding.taskSha256,sha256(old));assert.equal(fresh.leaf,binding.leaf);
+ assert.equal(bindNativeTaskSnapshot({binding,taskBytes:old}),binding);
+ assert.throws(()=>bindNativeTaskSnapshot({binding,baselineTaskBytes:taskFixture('PT6M'),taskBytes:current}),{code:'WRITER_NATIVE_LAUNCHER_DRIFT_STOP'});
+ for(const [a,b] of [['fixed-launcher','other-launcher'],['fixed</Arguments>','other</Arguments>'],['fixed-owner','other-owner'],['<Enabled>true','<Enabled>false'],['2026-12-09','2026-12-10'],['P1D','P2D']]){
+  const changed=Buffer.from(current.toString().replace(a,b));
+  assert.equal(sameNativeTaskExceptCadence(old,changed),false);
+  assert.throws(()=>bindNativeTaskSnapshot({binding,baselineTaskBytes:old,taskBytes:changed}),{code:'WRITER_NATIVE_LAUNCHER_DRIFT_STOP'});
+ }
+ for(const xml of [current.toString().replace('</Triggers>','</Triggers><Triggers></Triggers>'),current.toString().replace('</Repetition>','</Repetition><Repetition><Interval>PT30M</Interval></Repetition>'),current.toString().replace('<Triggers>','<Other>').replace('</Triggers>','</Other>'),current.toString().replace('PT30M','invalid'),'<not-task/>'])assert.equal(sameNativeTaskExceptCadence(old,Buffer.from(xml)),false);
+ const wide=b=>Buffer.concat([Buffer.from([255,254]),Buffer.from(b.toString(),'utf16le')]);
+ assert.equal(sameNativeTaskExceptCadence(wide(old),wide(current)),true);
+});

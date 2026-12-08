@@ -17,10 +17,34 @@ import {assertNativeAfterPreviewEvidence} from './native-after-preview-contract.
 import {verifyWriterBImportAvailability} from './import-availability.mjs';
 import {nativeCoreDependencyFiles} from './native-core-dependencies.mjs';
 import {readWindowsCoreLauncherHandoff,readNativeCoreTaskBytes} from './windows-adapter.mjs';
+import {decodeTaskXmlBytes} from './windows-guards.mjs';
 const HOME='E:/ZGmini/data/pc-writer',LEGACY='E:/ZGmini/projects/zgmini-earnings-history-pc-release',PARENT='E:/ZGmini/projects/core-releases';
 const ENTRY=HOME+'/core-release-entry.mjs',JOURNALS=HOME+'/writer-b-install-once',LOCK=HOME+'/writer-source-install.lock';
 const need=(ok,c)=>{if(!ok)throw Object.assign(Error(c),{code:c});};
 const same=(a,b)=>path.resolve(a).toLowerCase()===path.resolve(b).toLowerCase();
+// Task cadence belongs to the observed scheduler policy, not executable
+// identity. Preserve every other XML byte after decoding. Never edit the Task.
+export function sameNativeTaskExceptCadence(before,after){
+ try{
+  const mask=bytes=>{
+   if(!Buffer.isBuffer(bytes)||bytes.length<64||bytes.length>131072)return null;
+   const text=decodeTaskXmlBytes(bytes),triggers=[...text.matchAll(/<Triggers>[\s\S]*?<\/Triggers>/g)];
+   if(triggers.length!==1)return null;
+   const matches=[...text.matchAll(/(<Repetition>\s*<Interval>)(P[0-9DTHMS.]+)(<\/Interval>)/g)];
+   if(matches.length!==1)return null;
+   const m=matches[0],trigger=triggers[0],start=m.index+m[1].length;
+   if(m[2].length>64||m.index<trigger.index||m.index+m[0].length>trigger.index+trigger[0].length)return null;
+   return text.slice(0,start)+'__OBSERVED_REPETITION_INTERVAL__'+text.slice(start+m[2].length);
+  };
+  const a=mask(before),b=mask(after);return a!==null&&a===b;
+ }catch{return false;}
+}
+export function bindNativeTaskSnapshot({binding,baselineTaskBytes,taskBytes}){
+ const current=sha256(taskBytes);
+ if(current===binding.taskSha256)return binding;
+ need(sha256(baselineTaskBytes)===binding.taskSha256&&sameNativeTaskExceptCadence(baselineTaskBytes,taskBytes),'WRITER_NATIVE_LAUNCHER_DRIFT_STOP');
+ return {...binding,taskSha256:current};
+}
 const json=f=>JSON.parse(fs.readFileSync(f,'utf8'));
 const own=fileURLToPath(import.meta.url),seals=new WeakMap();
 const objectHash=x=>sha256(Buffer.from(JSON.stringify(x)));
@@ -82,7 +106,11 @@ export function prepareNativeCoreRelease({effect,ledger,candidateRoot}){
  const dependencies=nativeCoreDependencyFiles(root,afterFiles),files=bindCanonicalSource(root,inventory(root,[...sourceFiles,...dependencies.files],prior?.files??[]));
  if(afterFiles.size)verifyWriterBImportAvailability({afterFiles,beforeFiles,existing:rel=>{try{fixed(path.join(root,rel),root);return true;}catch{return {available:false,reason:'NOT_FOUND'};}}});
  const task=readNativeCoreTaskBytes(),handoff=installed?null:readWindowsCoreLauncherHandoff({result:ledger.report.result});
- const binding=installed?.launcherBinding??{taskSha256:sha256(task),leaf:handoff.downstreamPath,beforeSha256:handoff.beforeSha256,afterSha256:handoff.afterSha256};
+ let binding=installed?.launcherBinding??{taskSha256:sha256(task),leaf:handoff.downstreamPath,beforeSha256:handoff.beforeSha256,afterSha256:handoff.afterSha256};
+ if(installed&&sha256(task)!==binding.taskSha256){
+  const baseline=JOURNALS+'/'+installed.requestId+'/task.original.xml';fixed(baseline,JOURNALS);
+  binding=bindNativeTaskSnapshot({binding,baselineTaskBytes:fs.readFileSync(baseline),taskBytes:task});
+ }
  need(sha256(task)===binding.taskSha256&&fileHash(binding.leaf)===(installed?binding.afterSha256:binding.beforeSha256),'WRITER_NATIVE_LAUNCHER_DRIFT_STOP');
  if(installed)need(fileHash(ENTRY)===installed.nativeEntrySha256,'WRITER_NATIVE_ENTRY_DRIFT_STOP');
  const plan={schema:'ZGMINI_NATIVE_CORE_PLAN_V1',effectSha256:sha256(Buffer.from(JSON.stringify(effect))),operatorSha256:fileHash(own),source,tree:git(root,'rev-parse','HEAD^{tree}'),root,dependencyRoot:fs.realpathSync.native(path.join(root,'node_modules')),candidateRoot:fs.realpathSync.native(candidateRoot),configBeforeSha256:sha256(config),executionConfigSha256:identity(cfg),mode:effect.mode,overlay,files,launcherBinding:binding,nativeEntrySha256:effect.mode==='BOOTSTRAP'?(afterFiles.has(nativeFile)?sha256(afterFiles.get(nativeFile)):fileHash(path.join(root,nativeFile))):installed.nativeEntrySha256,nativeEntryBeforeSha256:installed?.nativeEntrySha256??null,nodeSha256:fileHash('E:/ZGmini/runtime/node.exe'),previousSelector:cfg.coreRelease??null,...(restoreSelector?{restoreSelector}:{}),...(handoff?{handoffBase64:handoff.replacement.toString('base64')}:{} )};
