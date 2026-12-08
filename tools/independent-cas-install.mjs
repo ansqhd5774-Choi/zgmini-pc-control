@@ -241,7 +241,7 @@ export function installedObservationFiles(manifest){
   if(Array.isArray(paths)&&JSON.stringify(paths)===JSON.stringify(known))return known;
  return currentWriterCasFiles;
 }
-async function observeReadOnly(){
+async function observeReadOnly(targetRequestId=null){
  const activeMarkers=findActiveIndependentCasTransitionMarkers();
  const controllerInstallLease=observeControllerInstallLeaseReadOnly();
  const manifestFile=inspectReadOnlyFile(install);
@@ -294,6 +294,7 @@ async function observeReadOnly(){
   operationalWrites:0,providerCalls:0,d1Writes:0,executionAuthorized:false,installationAuthorized:false};}
  return summarizeIndependentCasReadOnlyObservation({
   activeMarkers,controllerInstallLease,controllerRecovery,
+  ...(targetRequestId?{targetInstallEvidence:observeTargetInstallEvidence(targetRequestId)}:{}),
   files:{
    manifest:publicReadOnlyFile(manifestFile),
    watchdog:publicReadOnlyFile(watchdogFile),
@@ -304,6 +305,97 @@ async function observeReadOnly(){
   },
   checks
  });
+}
+// Inspect one exact prior install transaction without replaying it. All paths are
+// derived from the validated UUID and fixed operational roots; only bounded
+// hashes and identity fields cross the receipt boundary.
+function targetReadOnlyFile(file){
+ const value=inspectReadOnlyFile(file);
+ return value.status==='READ'?{status:'READ',sha256:value.sha256,size:value.size,bytes:value.bytes}:
+  {status:value.code==='FILE_NOT_FOUND'?'ABSENT':'UNAVAILABLE',...(value.code&&value.code!=='FILE_NOT_FOUND'?{code:value.code}:{})};
+}
+function targetDirectoryStatus(directory){
+ try{direct(directory,true);return 'PRESENT';}
+ catch(error){return error?.code==='ENOENT'?'ABSENT':'UNAVAILABLE';}
+}
+function targetLeaseEvidence(directory){
+ const state=targetDirectoryStatus(directory);
+ if(state!=='PRESENT')return {directory:state,owner:'UNAVAILABLE',marker:'UNAVAILABLE',
+  ownerMarkerCorrelated:false,ownerProcess:'UNKNOWN'};
+ const ownerFile=targetReadOnlyFile(path.join(directory,'owner.json'));
+ const markerFile=targetReadOnlyFile(path.join(directory,'RECOVERY_REQUIRED.json'));
+ let owner=null,marker=null;
+ try{if(ownerFile.status==='READ')owner=JSON.parse(ownerFile.bytes.toString('utf8'));}catch{}
+ try{if(markerFile.status==='READ')marker=JSON.parse(markerFile.bytes.toString('utf8'));}catch{}
+ const correlated=!!owner&&!!marker&&Number.isSafeInteger(owner.pid)&&owner.pid>0&&
+  typeof owner.nonce==='string'&&owner.nonce.length>0&&owner.nonce===marker.nonce&&
+  marker.requestOwnerPid===owner.pid;
+ const aliveState=owner&&Number.isSafeInteger(owner.pid)?alive(owner.pid):null;
+ return {directory:state,owner:ownerFile.status,marker:markerFile.status,
+  ownerMarkerCorrelated:correlated,ownerProcess:aliveState===true?'ALIVE':aliveState===false?'DEAD':'UNKNOWN'};
+}
+export function observeTargetInstallEvidence(requestId){
+ if(!/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(requestId??''))
+  throw coded('TARGET_INSTALL_OBSERVATION_REQUEST_INVALID');
+ const backup=path.join(home,'backups','independent-cas-'+requestId);
+ const journalFile=targetReadOnlyFile(path.join(home,'independent-cas-install-'+requestId+'.json'));
+ const snapshotFile=targetReadOnlyFile(path.join(backup,'SNAPSHOT.json'));
+ const backupDirectory=targetDirectoryStatus(backup);
+ let journal=null,snapshot=null;
+ try{if(journalFile.status==='READ')journal=JSON.parse(journalFile.bytes.toString('utf8'));}catch{}
+ try{if(snapshotFile.status==='READ')snapshot=JSON.parse(snapshotFile.bytes.toString('utf8'));}catch{}
+ const approval=snapshot?.approval;
+ const snapshotIdentityMatched=!!approval&&approval.requestId===requestId&&
+  approval.mode==='REFRESH_19_TO_19_CAS'&&isSha(approval.sourceSha)&&
+  /^[a-f0-9]{64}$/.test(approval.preimageSourceSha256??'')&&
+  /^[a-f0-9]{64}$/.test(approval.preimageManifestSha256??'')&&
+  approval.preimageBundleFiles&&typeof approval.preimageBundleFiles==='object'&&
+  !Array.isArray(approval.preimageBundleFiles)&&
+  Object.keys(approval.preimageBundleFiles).length===independentCasFiles.length&&
+  independentCasFiles.every(p=>/^[a-f0-9]{64}$/.test(approval.preimageBundleFiles[p]??''));
+ const journalIdentityMatched=!!journal&&journal.requestId===requestId&&
+  ['RUNNING','PASS','ROLLED_BACK','STATE_UNKNOWN'].includes(journal.status)&&
+  typeof journal.stage==='string'&&/^[A-Z][A-Z0-9_]{0,79}$/.test(journal.stage)&&
+  (journal.sourceSha===undefined||isSha(journal.sourceSha));
+ const journalProjection=journalIdentityMatched?{
+  status:journal.status,stage:journal.stage,
+  code:typeof journal.code==='string'&&/^[A-Z][A-Z0-9_]{0,79}$/.test(journal.code)?journal.code:null,
+  sourceSha:isSha(journal.sourceSha)?journal.sourceSha:null,
+  at:typeof journal.at==='string'&&Number.isFinite(Date.parse(journal.at))?new Date(Date.parse(journal.at)).toISOString():null
+ }:null;
+ const backupWatchdog=targetReadOnlyFile(path.join(backup,'runner-watchdog.mjs'));
+ const backupManifest=targetReadOnlyFile(path.join(backup,'INSTALL.json'));
+ const bundle=Object.fromEntries(independentCasFiles.map(rel=>{
+  const file=targetReadOnlyFile(path.join(backup,'bundle',rel));
+  const expected=approval?.preimageBundleFiles?.[rel];
+  return [rel,{status:file.status,...(file.sha256?{sha256:file.sha256,size:file.size,
+   matchesPreimage:typeof expected==='string'&&file.sha256===expected}:{})}];
+ }));
+ const bundleReadCount=Object.values(bundle).filter(x=>x.status==='READ').length;
+ const bundleMatchCount=Object.values(bundle).filter(x=>x.matchesPreimage===true).length;
+ const currentLease=targetLeaseEvidence(path.join(maint,'leases','controller-install'));
+ const archivedLease=targetLeaseEvidence(path.join(backup,'completed-install-lease'));
+ const snapshotProjection={
+  status:snapshotFile.status,sha256:snapshotFile.sha256??null,
+  identityMatched:snapshotIdentityMatched,
+  sourceSha:isSha(approval?.sourceSha)?approval.sourceSha:null,
+  preimageSourceMatches:backupWatchdog.status==='READ'&&snapshotIdentityMatched?
+   backupWatchdog.sha256===approval.preimageSourceSha256:null,
+  preimageManifestMatches:backupManifest.status==='READ'&&snapshotIdentityMatched?
+   backupManifest.sha256===approval.preimageManifestSha256:null,
+  bundleExpectedCount:snapshotIdentityMatched?independentCasFiles.length:null,
+  bundleReadCount,bundleMatchCount
+ };
+ return {
+  schema:'ZGMINI_TARGET_INSTALL_EVIDENCE_READONLY_V1',requestId,
+  journal:{status:journalFile.status,sha256:journalFile.sha256??null,
+   identityMatched:journalIdentityMatched,record:journalProjection},
+  snapshot:snapshotProjection,
+  backup:{directory:backupDirectory,watchdog:backupWatchdog.status,
+   manifest:backupManifest.status,bundle},
+  lease:{current:currentLease,archived:archivedLease},
+  observationOnly:true,executionAuthorized:false,installationAuthorized:false
+ };
 }
 export function validateInstalledBundlePreimage(manifest,actualFiles,files,newModuleExists=false){
  if(!Array.isArray(files)||files.length===0)return false;
@@ -390,12 +482,15 @@ export function validateRefreshPreflightEvent({event,env}={}){
   const raw=event.issue.body;
   if(typeof raw!=='string'||raw.length>1024)return null;
   const request=JSON.parse(raw);
-  if(raw!==JSON.stringify(request)||Object.keys(request).length!==3||
-   !['schema','operation','requestId'].every(k=>Object.hasOwn(request,k))||
+  const hasTarget=Object.prototype.hasOwnProperty.call(request??{},'targetRequestId');
+  const expectedKeys=hasTarget?'operation,requestId,schema,targetRequestId':'operation,requestId,schema';
+  const validRequestId=value=>typeof value==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(value);
+  if(raw!==JSON.stringify(request)||Object.keys(request??{}).sort().join(',')!==expectedKeys||
    request.schema!=='ZGMINI_INDEPENDENT_CAS_REFRESH_PREFLIGHT_V1'||
    !['writer-bundle-refresh-preimage-readonly','current-bundle-refresh-preimage-readonly','independent-cas-read-only-observation'].includes(request.operation)||
-   !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89a-f0-9][a-f0-9]{3}-[a-f0-9]{12}$/.test(request.requestId??''))return null;
-  return Object.freeze({operation:request.operation,requestId:request.requestId,issueNumber:event.issue.number,runnerName:env.RUNNER_NAME});
+   !validRequestId(request.requestId)||
+   (hasTarget&&(request.operation!=='independent-cas-read-only-observation'||!validRequestId(request.targetRequestId))))return null;
+  return Object.freeze({operation:request.operation,requestId:request.requestId,issueNumber:event.issue.number,runnerName:env.RUNNER_NAME,...(hasTarget?{targetRequestId:request.targetRequestId}:{})});
  }catch{return null;}
 }
 export function validateInstallApproval(a){
@@ -636,7 +731,7 @@ export async function main(args=process.argv.slice(2),candidateEvidence={}){
  if(operatorSession&&args.length===4&&args[0]==='--reconcile'&&args[2]==='--writer-successor'&&[args[1],args[3]].every(x=>/^[a-f0-9-]{36}$/.test(x)))return reconcileLateInstall(args[1],args[3]);
  if(args.length===1&&args[0]==='--observe'){
   need(operatorSession||preflightContext?.operation==='independent-cas-read-only-observation','INSTALL_OPERATOR_ONLY');
-  const observation=await observeReadOnly();
+  const observation=await observeReadOnly(preflightContext?.targetRequestId??null);
   return preflightContext?{...observation,expectedRunnerName:preflightContext.runnerName,
    preflightRequestId:preflightContext.requestId,preflightIssueNumber:preflightContext.issueNumber}:observation;
  }

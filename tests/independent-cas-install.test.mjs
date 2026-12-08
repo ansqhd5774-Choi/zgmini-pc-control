@@ -831,6 +831,21 @@ test('authenticated current 19-module preflight binds exact mode, files and prov
  assert.doesNotMatch(refreshWorkflowSource,/--apply/);
 });
 
+test('target-bound read-only preflight requires a UUID target and projects only fixed request evidence',()=>{
+ const x=preflightEvent();const request=JSON.parse(x.event.issue.body);
+ request.operation='independent-cas-read-only-observation';
+ request.targetRequestId='22345678-1234-4234-8234-123456789abc';
+ x.event.issue.body=JSON.stringify(request);
+ assert.equal(validateRefreshPreflightEvent(x).targetRequestId,request.targetRequestId);
+ const bad={...x,event:structuredClone(x.event)};
+ const invalid=JSON.parse(bad.event.issue.body);invalid.targetRequestId='../outside';
+ bad.event.issue.body=JSON.stringify(invalid);
+ assert.equal(validateRefreshPreflightEvent(bad),null);
+ const wrong={...x,event:structuredClone(x.event)};
+ const wrongRequest=JSON.parse(wrong.event.issue.body);wrongRequest.operation='current-bundle-refresh-preimage-readonly';
+ wrong.event.issue.body=JSON.stringify(wrongRequest);
+ assert.equal(validateRefreshPreflightEvent(wrong),null);
+});
 test('current refresh maintenance preimage is exact, stable and bounded',async()=>{
  const {collectMaintenancePreimage}=await import('../tools/independent-cas-install.mjs');
  const {validMaintenancePreimage}=await import('../tools/independent-cas-refresh-preflight-report.mjs');
