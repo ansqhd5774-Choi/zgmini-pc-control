@@ -33,7 +33,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
 test('Native manifest binds all six fixed modules and rejects drift or absent parser',()=>{
- const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'ionq-native-'));
+ const tmp=fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(),'ionq-native-')));
  try{
  const data=path.join(tmp,'data'),source='a'.repeat(40),requestId='12345678-1234-4234-8234-123456789abc';
  const root=path.join(tmp,'projects','core-releases',source);
