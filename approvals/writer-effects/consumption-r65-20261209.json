@@ -1,0 +1,23 @@
+{
+  "schema": "ZGMINI_WRITER_NATIVE_CORE_EFFECT_V1",
+  "mode": "ACTIVATE",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "candidateSourceSha": "39ee397f725a2f7e729efcf22624fed114365e9f",
+  "preimageIssueNumber": 6523,
+  "preimageRequestId": "pc-1947-consumption-r65-20261209-04",
+  "preimageManifestPath": "approvals/writer-preimage/consumption-r65-20261209.json",
+  "preimageManifestSha256": "1f268126c0d6c87e9cd3479e4501ecfedee3202244440827da796c4a07ed6b4d",
+  "preimageExecutionSha": "ab9cf2d5acab3d6601627214627616047ed91cf8",
+  "files": [
+    {
+      "path": "lib/market-score/consumption-r5.mjs",
+      "change": "M",
+      "afterSha256": "33b6c636fa2e383115450d0491dd00bb634f4ea46b83ac4c694953f7981ec79d"
+    },
+    {
+      "path": "worker/consumption-r5-reader.mjs",
+      "change": "M",
+      "afterSha256": "2b9e8cf7fac2be27f65fef32de98b0d975be6a2e1cd200c61451e916ce0f800c"
+    }
+  ]
+}
