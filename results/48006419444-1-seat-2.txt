@@ -1,0 +1,10 @@
+schema=ZGMINI_PC_RESULT_V1
+jobId=run-48006419444-1-seat-2
+requestId=pc-update-2028a001-2028-4000-8000-202612080001-postcheck
+operation=core-status
+seat=2
+status=PASS
+code=PUBLIC_RESULT_CODE_REDACTED
+actualExecutionSha=8e208b3b5822bb55fad876fffabf0b81336bdd90
+nativeCore={"status":"PASS","mode":"NATIVE","code":"NATIVE_CORE_OBSERVED","legacySourceSha":"72e78ff9fa311840b573973198db2a48fdda76ad","selected":{"status":"VERIFIED","sourceSha":"7ebd91dde47bd84a829fdfd8703a1568907a694e","manifestSha256":"6d9c07c0726f2e4e661f1bb32dcf1fab91e8febf16c99b51d5d315c4b1b03c25","taskDefinitionSha256":"dd81987c7efa4b1e343af30329a580613bb920dec89c1aa7a436ef935f0bb028","requestId":"18830000-6381-4db6-9c31-202612080001","activationId":"18830000-6381-4db6-9c31-202612080001"},"active":{"status":"IDLE","verified":false,"sourceSha":null,"manifestSha256":null,"pid":null,"createdAtMs":null,"nativeRunId":null,"taskOriginVerified":false},"selectedDiffersFromActive":false,"completed":{"status":"VERIFIED","code":"NATIVE_CORE_COMPLETED_LINEAGE_VERIFIED","lineageVerified":true,"sourceSha":"7ebd91dde47bd84a829fdfd8703a1568907a694e","manifestSha256":"6d9c07c0726f2e4e661f1bb32dcf1fab91e8febf16c99b51d5d315c4b1b03c25","coreCycleId":"faa50cf7-3fe9-4ec2-b87b-b1c935dbee4c","nativeRunId":"c7e074f6-12b6-4dcc-955b-2cabbfc660b2","pid":40284,"createdAtMs":1796712605164,"startedAt":"2026-12-08T06:50:07.167Z","finalReportAt":"2026-12-08T06:56:40.724Z","processExitAt":null,"processExitTimeVerified":false,"collectionStatus":"COMPLETE","writerStatus":"VERIFIED_WITH_GAPS","cycleStatus":"PUBLICATION_NOT_VERIFIED","collectionExit":0,"publicationExit":1,"allBusinessDataVerified":false},"policyEnabled":true,"operationalWrites":0,"providerCalls":0,"d1Writes":0,"sqliteOpened":false}
+reportTransfer={"status":"SUMMARY_ONLY","code":"PUBLIC_REPOSITORY_REDACTED"}
