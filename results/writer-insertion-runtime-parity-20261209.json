@@ -1,0 +1,63 @@
+{
+  "schema": "ZGMINI_WRITER_INSERTION_RUNTIME_PARITY_V1",
+  "checkedAt": "2026-12-08T16:00:17.264Z",
+  "sourceSha": "1584878c4bcfc22e1e012a0f5d2280d279374c57",
+  "contractVersion": "ZGMINI_WRITER_INSERTIONS_V1",
+  "sharedAAndBFunction": true,
+  "scopeStatus": "PASS",
+  "effectStatus": "PASS",
+  "afterHashStatus": "PASS",
+  "effectSha256": "52a35714b05606e71fe73747ff723fe44bb075c07de6f7e0b11e9b7a25f9d2c5",
+  "scopeSha256": "fc79e52f1c8580050c0b059b885a5bb20b1c09e0f874d35fed7f65b2e4272abc",
+  "preimageIssue": 6431,
+  "blockedRequestIssue": 6433,
+  "legacyAProofReused": true,
+  "originalRequestReplayed": false,
+  "writerInstallExecuted": false,
+  "fileResults": [
+    {
+      "path": "scripts/pc-writer/sec-guard-runtime-config.mjs",
+      "beforeMatches": true,
+      "afterMatches": true
+    },
+    {
+      "path": "scripts/pc-writer/collect-local.mjs",
+      "beforeMatches": true,
+      "afterMatches": true
+    }
+  ],
+  "preserved": {
+    "controllerHost": true,
+    "writerConfig": true,
+    "watchdogInstall": true,
+    "coreTask": true
+  },
+  "sourceCheckoutVerified": true,
+  "pcOperationalWritesByVerification": 0,
+  "implementationPr": 6435,
+  "implementationCi": {
+    "passed": 12,
+    "failed": 0
+  },
+  "localRegression": {
+    "passed": 295,
+    "failed": 0
+  },
+  "handoffApprovalPr": 6437,
+  "handoff": {
+    "status": "PASS",
+    "code": "STOPPED_RECEIVER_HANDOFF_AND_WINDOWS_ORIGIN_VERIFIED",
+    "installedShaBefore": "f1f18cda3828b06993e926c9e89890df239699de",
+    "targetSha": "1584878c4bcfc22e1e012a0f5d2280d279374c57",
+    "receiverPid": 1368,
+    "receiverStatus": "LISTENING",
+    "observedAt": "2026-12-08T16:01:11.973Z",
+    "runtimeFileCount": 7,
+    "changedRuntimeFiles": [
+      "tools/maintenance-contract.mjs"
+    ],
+    "backupVerified": true,
+    "ciControllerBPolicyPreserved": true
+  },
+  "limits": "Existing valid A receipt reused. New A version metadata is source-implemented, not claimed as a new Controller A installation. No replay or installation of original SEC effect."
+}
