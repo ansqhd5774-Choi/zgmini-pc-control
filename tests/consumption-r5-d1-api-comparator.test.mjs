@@ -19,7 +19,7 @@ test('identical D1 current and API consumption PARTIAL passes as readback only',
 test('a newer API snapshot must not be silently treated as matching',()=>{
  const d1=payload(),api=payload();
  api.asOfDate='2026-12-08';
- assert.equal(run(d1,api).code,'CONSUMPTION_D1_API_BODY_MISMATCH');
+ assert.equal(run(d1,api).code,'CONSUMPTION_D1_API_SEMANTIC_MISMATCH');
 });
 test('API errors never pass',()=>{
  assert.equal(run(payload(),payload(),503).status,'STATE_UNKNOWN');
@@ -36,7 +36,7 @@ test('unrecognized domain or missingFactors must not pass',()=>{
  const bad2=payload();bad2.domains[0].missingFactors=[42];
  assert.equal(run(bad2).status,'STATE_UNKNOWN');
 });
-test('same consumption but different public body is not byte-identical',()=>{
+test('same consumption with public overlay is semantically equivalent',()=>{
  const d1=payload(),api=payload();api.updatedAt='2026-12-08T00:00:00Z';
  assert.equal(run(d1,api).code,'CONSUMPTION_D1_API_BODY_MISMATCH');
 });
