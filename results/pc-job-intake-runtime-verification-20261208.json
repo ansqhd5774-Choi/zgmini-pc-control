@@ -1,0 +1,90 @@
+{
+  "schema": "ZGMINI_PC_INTAKE_RUNTIME_VERIFICATION_V1",
+  "date": "2026-12-08",
+  "implementationPr": 6424,
+  "implementationMain": "c02faa8aa3743315cf591402de0937d2f4381f1e",
+  "localTests": {
+    "passed": 283,
+    "failed": 0
+  },
+  "implementationCi": {
+    "passed": 8,
+    "failed": 0
+  },
+  "source": {
+    "issueNumber": 6422,
+    "runId": 48052268140,
+    "runAttempt": 1,
+    "requestId": "pc-1883-sec-runtime-native-after-20261208-01",
+    "conclusion": "failure",
+    "intakeCode": "PUBLIC_PC_JOB_ISSUE_IDENTITY_DENIED",
+    "jobs": [
+      {
+        "name": "public-readonly-intake",
+        "conclusion": "failure"
+      },
+      {
+        "name": "public-approved-a",
+        "conclusion": "skipped"
+      },
+      {
+        "name": "approved-pc-job",
+        "conclusion": "skipped"
+      }
+    ],
+    "originalPcLedgerAbsent": true
+  },
+  "observation": {
+    "runId": 48058676818,
+    "workflow": "agent-handoff-pc-failure-intake.yml",
+    "mode": "observe-completed-pc-run",
+    "result": "REPORTED",
+    "job": {
+      "id": 147450751397,
+      "name": "report-public-controller-guard",
+      "runner": "github-hosted",
+      "conclusion": "success"
+    },
+    "otherJobs": [
+      {
+        "name": "enqueue-confirmed-failures",
+        "conclusion": "skipped"
+      },
+      {
+        "name": "verify-and-select-after-failure-intake",
+        "conclusion": "skipped"
+      },
+      {
+        "name": "authenticated-readonly-board-after-selection",
+        "conclusion": "skipped"
+      }
+    ],
+    "comment": {
+      "id": 7516740512,
+      "url": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6422#issuecomment-7516740512",
+      "author": "github-actions[bot]",
+      "marker": "<!-- zgmini-pc-intake-observation:48052268140:1 -->",
+      "state": "INTAKE_REJECTED",
+      "currentRequestReason": "TITLE_MISMATCH"
+    },
+    "pcOperationalWrites": 0,
+    "automaticPcRetries": 0,
+    "pcJobsStarted": 0
+  },
+  "replacement": {
+    "issueNumber": 6423,
+    "requestId": "pc-1883-sec-runtime-native-after-20261208-02",
+    "equivalentOperationSourceAndManifest": true,
+    "workflowRuns": [
+      48055220261,
+      48055220551
+    ],
+    "workflowConclusion": "success",
+    "actualDiagnosticStatus": "BLOCKED",
+    "actualDiagnosticCode": "WRITER_NATIVE_AFTER_PREVIEW_UNVERIFIED",
+    "operationalWrites": 0,
+    "protectedStateUnchanged": true,
+    "note": "Existing replacement result reused. No replay of 6422 or 6423. Underlying SEC/Native preview diagnosis is separate from the repaired intake/notification path."
+  },
+  "limits": "No deliberately malformed production request and no PC re-execution were used for verification. Runtime observer idempotency is covered by unit tests; a second production observer run was not submitted."
+}
