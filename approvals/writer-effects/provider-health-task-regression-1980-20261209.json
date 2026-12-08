@@ -1,0 +1,33 @@
+{
+  "schema": "ZGMINI_WRITER_NATIVE_CORE_EFFECT_V1",
+  "mode": "ACTIVATE",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "candidateSourceSha": "39ee397f725a2f7e729efcf22624fed114365e9f",
+  "preimageIssueNumber": 6491,
+  "preimageRequestId": "pc-1980-provider-health-task-regression-20261209-01",
+  "preimageManifestPath": "approvals/writer-preimage/provider-health-task-regression-1980-20261209.json",
+  "preimageManifestSha256": "ac044a79e5a0f3a01849f5690eeec995767182b1898cbb6cdb08ed1b13cc1c78",
+  "preimageExecutionSha": "ab9cf2d5acab3d6601627214627616047ed91cf8",
+  "files": [
+    {
+      "path": "scripts/pc-writer/functional-provider-runtime.mjs",
+      "change": "M",
+      "afterSha256": "a4eb372fe70e97734263531a8d89e0912503caa1d695a07f2e3adc53f7782fe6"
+    },
+    {
+      "path": "scripts/pc-writer/api-connection-health.mjs",
+      "change": "M",
+      "afterSha256": "556c85871689557b31b35703c8b36b4b1bf60b2048fcd9f00fc6b2052d4b985d"
+    },
+    {
+      "path": "worker/api-connection-health.mjs",
+      "change": "M",
+      "afterSha256": "4093da5f9cf4e17af9be2b32ccf42ab355d25727007f0e0f14b0ff11de8c5677"
+    },
+    {
+      "path": "scripts/pc-writer/functional-provider-stored-proofs.mjs",
+      "change": "M",
+      "afterSha256": "8799dced0a4f54125ec98f373c038f8071503ca5ba530a29176abcf8c530b01a"
+    }
+  ]
+}
