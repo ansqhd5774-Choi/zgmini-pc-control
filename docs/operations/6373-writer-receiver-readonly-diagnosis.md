@@ -40,16 +40,18 @@
 - 실제 Receiver Worker 경로의 uncoded 예외 주입 테스트 작성: `CONTROL_STAGE`, `MAIN_SHA`, `ADAPTER_LOAD`, `ADAPTER_EXECUTION` (설치 시작 전). 설치 시작 후 오류의 `UNKNOWN / WRITER_B_OUTCOME_UNKNOWN_NO_REPLAY` 별도 테스트 유지.
 - 고정 결과 코드의 정규화 확인은 8단계 전체이나, 실제 Worker 예외 주입 확인과 동일하지 않다.
 
-| 단계 | Worker 경로 예외 주입 | 잔여 판단 |
+| 단계 | 실제 CI에서 확인된 경로 | 결과 |
 | --- | --- | --- |
-| ACCEPT_REQUEST | 테스트 작성·CI 실행 미확인 | 접수 진행 영수증 시각 생성 예외 → `WRITER_B_PREP_ACCEPT_REQUEST_STOP` |
-| INSTALLED_SOURCE | 테스트 작성·CI 실행 미확인 | 설치 manifest JSON 파싱 예외 → `WRITER_B_PREP_INSTALLED_SOURCE_STOP` |
-| ORIGIN_VERIFY | 테스트 작성·CI 실행 미확인 | 기존 명시적 `WRITER_B_INDEPENDENT_ORIGIN_STOP` 가드 유지 (uncoded 예외 아님) |
-| CONTROL_STAGE | 테스트 작성·CI 실행 미확인 | Checkout uncoded 예외 → `WRITER_B_PREP_CONTROL_STAGE_STOP` |
-| MAIN_SHA | 테스트 작성·CI 실행 미확인 | Main 조회 uncoded 예외 → `WRITER_B_PREP_MAIN_SHA_STOP` |
-| ADAPTER_LOAD | 테스트 작성·CI 실행 미확인 | Adapter import uncoded 예외 → `WRITER_B_PREP_ADAPTER_LOAD_STOP` |
-| REPLAN_VALIDATION | 테스트 작성·CI 실행 미확인 | Replan 원본 원장 부재 → 기존 명시적 `WRITER_B_REPLAN_ORIGINAL_EVIDENCE_STOP` 유지 (uncoded 예외 아님) |
-| ADAPTER_EXECUTION | 테스트 작성·CI 실행 미확인 | `onInstallStart` 전 예외 → BLOCKED; 호출 후 예외 → UNKNOWN/no-replay |
+| ACCEPT_REQUEST | 진행 영수증 생성 예외 | PASS — PREP_ACCEPT_REQUEST_STOP |
+| INSTALLED_SOURCE | 설치 manifest JSON 파싱 예외 | PASS — PREP_INSTALLED_SOURCE_STOP |
+| ORIGIN_VERIFY | claim 이전 Origin 차단 | PASS — INDEPENDENT_ORIGIN_STOP (명시적 guard) |
+| CONTROL_STAGE | Checkout uncoded 예외 | PASS — PREP_CONTROL_STAGE_STOP |
+| MAIN_SHA | GitHub REST 예외 | PASS — INDEPENDENT_REST_STOP (기존 REST guard) |
+| ADAPTER_LOAD | Adapter import uncoded 예외 | PASS — PREP_ADAPTER_LOAD_STOP |
+| REPLAN_VALIDATION | 원본 원장 파일 부재 시 lstat 예외 | PASS — PREP_REPLAN_VALIDATION_STOP |
+| ADAPTER_EXECUTION | 설치 시작 전 예외 / 시작 후 예외 | PASS — BLOCKED / UNKNOWN(no-replay) |
+
+**판정 범위:** `83950cef3b01472b577bdcfdd1655fab1276c4d4`의 CI 실행 로그에서 8단계와 설치 시작 후 UNKNOWN을 포함한 **9개 사례 전부 PASS**. 운영 배포나 원본 장애 해결을 뜻하지 않는다.
 
 - `dfa51b6052775456cc9febfe0ff1582a1670900b`: GitHub Actions 3개 `success` (48031977976, 48031977865, 48031977876). 전체 8단계 Worker 경로 테스트 **작성** 확인; 이 중 ORIGIN_VERIFY/REPLAN_VALIDATION은 기존 명시적 guard 검증이다.
 - **2026-12-08 CI 로그 전수 확인 정정:** 최신 HEAD `d5a1918`의 성공한 3개 작업 로그에서 `tests/independent-writer-receiver.test.mjs` 실행 명령이 확인되지 않았다. Intake focused regression은 `tests/maintenance-request.test.mjs`를 실행했으나, 별도 8단계 Worker 테스트 파일을 실행하지 않았다. 따라서 8단계 Worker 테스트를 **CI PASS로 판정하지 않는다**. 실제 해당 파일을 실행하는 검증 경로 확보 전에는 회귀 검증 미완료.
@@ -63,3 +65,10 @@
 - 수정 `83950cef3b01472b577bdcfdd1655fab1276c4d4` / run `48033578827` / job `147364516261`: #6373 Worker 테스트 **9/9 PASS**, 전체 Intake CI SUCCESS. 다른 두 workflow `48033578843`, `48033579025`도 SUCCESS (3/3).
 - 실제 테스트별 코드: CONTROL_STAGE, MAIN_SHA REST guard, ADAPTER_LOAD, ADAPTER_EXECUTION pre-install, INSTALLED_SOURCE, ORIGIN_VERIFY admission guard, REPLAN_VALIDATION missing original ledger, ACCEPT_REQUEST, ADAPTER_EXECUTION invoked UNKNOWN/no-replay.
 - 원본 운영 이슈 #6373의 역사적 실패 단계와 설치 파일 무결성은 여전히 미확정. 소스 회귀 검증 성공을 운영 장애 해결로 해석하지 않는다.
+
+## 2026-12-08 — 운영 PC 관측 경로 한계 확인
+
+- `tools/ci-controller-b-host-state-readonly.mjs` 소스 확인: 설치 manifest, 7개 런타임 파일 일치 개수, Controller B 정책만 조회. Writer B requestId별 보호 원장은 조회하지 않는다.
+- 스크립트 실행에는 고정 `issues.opened` 이벤트, 제목/본문, runner/host, source SHA 검증이 필요하다. #6373 원본 원장 검증을 위해 새 이벤트를 임의 생성하지 않는다.
+- 현재 연결된 도구에서 운영 PC의 보호 원장을 승인된 기존 읽기 전용 세션으로 조회할 경로가 확인되지 않았다. 판정: `PC_PROTECTED_LEDGER_UNVERIFIED`, `INSTALLED_RUNTIME_BYTES_UNVERIFIED`.
+- 기존 승인된 PC 읽기 전용 관측 결과 확보 후 고정 requestId 필드 대조. 새 Issue/Workflow/Receiver 생성·재실행·배포 금지.
