@@ -1,0 +1,41 @@
+{
+  "schema": "ZGMINI_PC_UPDATE_V1",
+  "installedSha": "137fb3fad922fa492f6dded461a151bd3913dea0",
+  "targetSha": "8e208b3b5822bb55fad876fffabf0b81336bdd90",
+  "allowFiles": [
+    {
+      "path": "controller/common.mjs",
+      "sha256": "025e925cc7ff1a9f71473975948976e5ff0ada0de642533b2e81dd1ed5b679c6"
+    }
+  ],
+  "purpose": "pc-controller-maintenance",
+  "approval": {
+    "grade": "B",
+    "scope": "PC_CONTROL_CONTROLLER_UPDATE",
+    "ref": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/commit/b3c9d6cce6cd214ab03ba5eb55afa384565817a7"
+  },
+  "checks": {
+    "targetSha": "8e208b3b5822bb55fad876fffabf0b81336bdd90",
+    "status": "PASS",
+    "manifestSha256": "d006590ca4de691056ea0fe63519bd0d01ce436df9ec74d9b3f37f53f94b3468"
+  },
+  "backup": {
+    "strategy": "VERSIONED_SNAPSHOT",
+    "rollback": {
+      "kind": "RESTORE_INSTALLED_SHA",
+      "sha": "137fb3fad922fa492f6dded461a151bd3913dea0"
+    }
+  },
+  "postOperation": "core-status",
+  "postSourceBranch": "main",
+  "postSourceSha": "d8e970dffb272c7cd9d0d71127ebce21d445064f",
+  "controllerOnlyInstall": true,
+  "selectiveSource": {
+    "schema": "ZGMINI_CONTROLLER_SELECTIVE_SOURCE_V1",
+    "branch": "codex/2028-w05-public-verdict-controller-20261208",
+    "mainSha": "b3c9d6cce6cd214ab03ba5eb55afa384565817a7",
+    "customPaths": [
+      "controller/common.mjs"
+    ]
+  }
+}
