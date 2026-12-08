@@ -1,0 +1,39 @@
+{
+  "schema": "ZGMINI_PC_UPDATE_V1",
+  "installedSha": "4cc280b0ac7856651e8cb46f5b9502048e22b55b",
+  "targetSha": "54646034e5519fad09c2d0b5cf8fca1bd03cd2e2",
+  "allowFiles": [
+    {
+      "path": "controller/ionq-d1-readback-readonly.mjs",
+      "sha256": "f8740d61a35d6c977489edf5ae7a23dee9d1c04866e2ba58190101a2aca59ec8"
+    }
+  ],
+  "purpose": "pc-controller-maintenance",
+  "approval": {
+    "grade": "B",
+    "scope": "PC_CONTROL_CONTROLLER_UPDATE",
+    "ref": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/6461"
+  },
+  "checks": {
+    "targetSha": "54646034e5519fad09c2d0b5cf8fca1bd03cd2e2",
+    "status": "PASS",
+    "manifestSha256": "1ba242c011a5e4df6666a0f351cf866181119aba0ece9e8d0c5589f64ecc5cd3"
+  },
+  "backup": {
+    "strategy": "VERSIONED_SNAPSHOT",
+    "rollback": {
+      "kind": "RESTORE_INSTALLED_SHA",
+      "sha": "4cc280b0ac7856651e8cb46f5b9502048e22b55b"
+    }
+  },
+  "postOperation": "core-status",
+  "postSourceBranch": "main",
+  "postSourceSha": "075968c380fc236c25b53d243b08301f37218033",
+  "controllerOnlyInstall": true,
+  "selectiveSource": {
+    "schema": "ZGMINI_CONTROLLER_SELECTIVE_SOURCE_V1",
+    "branch": "codex/1883-ionq-native-selective-20261209",
+    "mainSha": "485d95eb7599acee8ed8bd653ba3f40835bfa837",
+    "customPaths": []
+  }
+}
