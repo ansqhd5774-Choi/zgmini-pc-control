@@ -11,6 +11,7 @@ import {inspectPcSource} from './pc-source-readonly.mjs';
 import {inspectWriterInstallPreimage} from './writer-install-preimage-readonly.mjs';
 import {inspectWriterPublicationEvidence} from './writer-publication-evidence-readonly.mjs';
 import {inspectEmploymentR6D1Readback} from './employment-r6-d1-readback-readonly.mjs';
+import {inspectIonqD1Readback} from './ionq-d1-readback-readonly.mjs';
 import {inspectR54PublicReadback} from './market-r54-d1-api-readback-readonly.mjs';
 import {inspectW05FiveKeyD1ApiReadback} from './w05-five-key-d1-api-readback-readonly.mjs';
 import {inspectConsumptionR5D1Api} from './consumption-r5-d1-api-readback-readonly.mjs';
@@ -358,6 +359,7 @@ export async function runOperation(request,context){
  if(request.operation==='writer-install-preimage-readonly')return inspectWriterInstallPreimage(dataRoot,{coreTaskXml:queryTask('ZGMINI-PC-Local-Core'),approvedPreimageScope:context.approvedPreimageScope,candidateSourceSha:request.sourceSha});
  if(request.operation==='writer-publication-evidence-readonly')return inspectWriterPublicationEvidence(dataRoot);
  if(request.operation==='employment-r6-d1-readback-readonly')return inspectEmploymentR6D1Readback(dataRoot);
+ if(request.operation==='ionq-d1-readback-readonly')return await inspectIonqD1Readback(dataRoot);
  if(request.operation==='market-r54-d1-api-readback-readonly')return inspectR54PublicReadback(dataRoot);
  if(request.operation==='w05-five-key-d1-api-readback-readonly')return await inspectW05FiveKeyD1ApiReadback(dataRoot);
  if(request.operation==='consumption-r5-d1-api-readback-readonly')return await inspectConsumptionR5D1Api(dataRoot);
