@@ -778,3 +778,23 @@ test('public Owner submission rejects mismatched immutable account or repository
 });
 
 test('commit-bound CI evidence does not require a separate Owner approval PR',async()=>{const {resolveControllerApprovalCI}=await import('../tools/maintenance-request.mjs');const f=setup(),p=ciPorts(f),ref='https://github.com/ansqhd5774-Choi/zgmini-pc-control/commit/'+p.run.head_sha;const out=await resolveControllerApprovalCI(ref,{...p,readApprovalPr:async()=>{throw Error('UNEXPECTED_APPROVAL_LOOKUP');}});assert.equal(out.headSha,p.run.head_sha);assert.equal(out.approvalPr,null);await assert.rejects(()=>resolveControllerApprovalCI(ref,{...p,readRun:async()=>({...p.run,head_sha:'0'.repeat(40)})}),/SOURCE_MISMATCH/);});
+
+
+test('Writer B preparation stage diagnostics retain safe bounded codes and no-replay boundary (#6373)',()=>{
+ const file=path.resolve('tools/maintenance-agent.mjs');
+ const syntax=spawnSync(process.execPath,['--check',file],{encoding:'utf8',timeout:15000});
+ assert.equal(syntax.status,0,syntax.stderr);
+ const source=fs.readFileSync(file,'utf8');
+ const stages=['ACCEPT_REQUEST','INSTALLED_SOURCE','ORIGIN_VERIFY','CONTROL_STAGE',
+  'MAIN_SHA','ADAPTER_LOAD','REPLAN_VALIDATION','ADAPTER_EXECUTION'];
+ for(const stage of stages){
+  assert.equal(source.split("preparationStage='"+stage+"'").length-1,1,stage);
+  const code='WRITER_B_PREP_'+stage+'_STOP';
+  assert.match(code,/^WRITER_B_[A-Z0-9_]{1,70}$/);
+  assert.ok(code.length<=80);
+ }
+ assert.ok(source.includes("invoked?'WRITER_B_OUTCOME_UNKNOWN_NO_REPLAY'"));
+ assert.ok(source.includes('/^WRITER_(?:B|NATIVE)_[A-Z0-9_]{1,70}$/.test(error?.code??error?.message??\'\')'));
+ assert.ok(source.includes('`WRITER_B_PREP_${preparationStage}_STOP`'));
+ assert.ok(!source.includes('`WRITER_B_PREP_${error'));
+});
