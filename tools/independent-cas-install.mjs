@@ -306,6 +306,9 @@ async function observeReadOnly(targetRequestId=null){
   checks
  });
 }
+export function isValidTargetInstallSha(value){
+ return typeof value==='string'&&/^[a-f0-9]{40}$/.test(value);
+}
 // Inspect one exact prior install transaction without replaying it. All paths are
 // derived from the validated UUID and fixed operational roots; only bounded
 // hashes and identity fields cross the receipt boundary.
@@ -346,7 +349,7 @@ export function observeTargetInstallEvidence(requestId){
  try{if(snapshotFile.status==='READ')snapshot=JSON.parse(snapshotFile.bytes.toString('utf8'));}catch{}
  const approval=snapshot?.approval;
  const snapshotIdentityMatched=!!approval&&approval.requestId===requestId&&
-  approval.mode==='REFRESH_19_TO_19_CAS'&&isSha(approval.sourceSha)&&
+  approval.mode==='REFRESH_19_TO_19_CAS'&&isValidTargetInstallSha(approval.sourceSha)&&
   /^[a-f0-9]{64}$/.test(approval.preimageSourceSha256??'')&&
   /^[a-f0-9]{64}$/.test(approval.preimageManifestSha256??'')&&
   approval.preimageBundleFiles&&typeof approval.preimageBundleFiles==='object'&&
@@ -356,11 +359,11 @@ export function observeTargetInstallEvidence(requestId){
  const journalIdentityMatched=!!journal&&journal.requestId===requestId&&
   ['RUNNING','PASS','ROLLED_BACK','STATE_UNKNOWN'].includes(journal.status)&&
   typeof journal.stage==='string'&&/^[A-Z][A-Z0-9_]{0,79}$/.test(journal.stage)&&
-  (journal.sourceSha===undefined||isSha(journal.sourceSha));
+  (journal.sourceSha===undefined||isValidTargetInstallSha(journal.sourceSha));
  const journalProjection=journalIdentityMatched?{
   status:journal.status,stage:journal.stage,
   code:typeof journal.code==='string'&&/^[A-Z][A-Z0-9_]{0,79}$/.test(journal.code)?journal.code:null,
-  sourceSha:isSha(journal.sourceSha)?journal.sourceSha:null,
+  sourceSha:isValidTargetInstallSha(journal.sourceSha)?journal.sourceSha:null,
   at:typeof journal.at==='string'&&Number.isFinite(Date.parse(journal.at))?new Date(Date.parse(journal.at)).toISOString():null
  }:null;
  const backupWatchdog=targetReadOnlyFile(path.join(backup,'runner-watchdog.mjs'));
@@ -378,7 +381,7 @@ export function observeTargetInstallEvidence(requestId){
  const snapshotProjection={
   status:snapshotFile.status,sha256:snapshotFile.sha256??null,
   identityMatched:snapshotIdentityMatched,
-  sourceSha:isSha(approval?.sourceSha)?approval.sourceSha:null,
+  sourceSha:isValidTargetInstallSha(approval?.sourceSha)?approval.sourceSha:null,
   preimageSourceMatches:backupWatchdog.status==='READ'&&snapshotIdentityMatched?
    backupWatchdog.sha256===approval.preimageSourceSha256:null,
   preimageManifestMatches:backupManifest.status==='READ'&&snapshotIdentityMatched?
