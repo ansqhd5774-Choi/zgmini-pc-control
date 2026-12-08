@@ -24,7 +24,7 @@ const fail=code=>{throw Object.assign(new Error(code),{code});};
 const base={providerCalls:0,d1Writes:0,sqliteWrites:0,operationalWrites:0};
 const unknown=code=>({...base,status:'STATE_UNKNOWN',code,results:[]});
 const configSafe=c=>SHA40.test(c?.source??'')&&
- /^[0-9a-f]{32}$/.test(c?.account??'')&&UUID.test(c?.core??'');
+ /^[0-9a-f]{32}$/.test(c?.account??'')&&UUID.test(c?.core??'')&&UUID.test(c?.history??'');
 
 // Reuse the same fixed, already installed Writer checkout and git integrity
 // checks as the separate W01/W04 A-grade D1 readbacks.
@@ -47,7 +47,7 @@ function approvedCheckout(dataRoot,config,fileSystem){
  let head;
  try{head=git(['rev-parse','HEAD']);}catch{fail('IONQ_SOURCE_HEAD_UNVERIFIED');}
  if(head!==config.source)fail('IONQ_APPROVED_SOURCE_SHA_MISMATCH');
- for(const p of [...D1_CLIENT_FILES,...SOURCE_FILES]){
+ for(const p of config.coreRelease===undefined?[...D1_CLIENT_FILES,...SOURCE_FILES]:D1_CLIENT_FILES){
   try{
    git(['ls-files','--error-unmatch','--',p]);
    git(['diff','--quiet','HEAD','--',p]);
@@ -147,6 +147,8 @@ export async function inspectIonqD1Readback(dataRoot,{fileSystem=fs}={}){
   phase='SOURCE';
   const selected=config.coreRelease===undefined?{root:approvedCheckout(dataRoot,config,fileSystem),sourceSha:config.source,verify:()=>{}}:approvedIonqNative(dataRoot,config,fileSystem);
   const {root}=selected;
+  phase='CLIENT_SOURCE';
+  const clientRoot=approvedCheckout(dataRoot,config,fileSystem);
   phase='PARSER_IMPORT';
   const parsers={};
   for(const [slot,,file,name] of slots){
@@ -154,12 +156,15 @@ export async function inspectIonqD1Readback(dataRoot,{fileSystem=fs}={}){
    if(typeof parsers[slot]!=='function')return unknown('IONQ_PARSER_UNAVAILABLE');
   }
   phase='CLIENT_IMPORT';
-  const {client,credential}=await import(pathToFileURL(path.join(root,'scripts/pc-writer/d1.mjs')).href);
+  const {client,credential}=await import(pathToFileURL(path.join(clientRoot,'scripts/pc-writer/d1.mjs')).href);
   phase='CLIENT_INITIALIZE';
-  const remote=client(config,()=>credential(root));
+  if(typeof client!=='function'||typeof credential!=='function')return unknown('IONQ_CLIENT_EXPORT_UNAVAILABLE');
+  const remote=client(config,()=>credential(clientRoot));
+  phase='SOURCE_RECHECK';
   selected.verify();
+  if(approvedCheckout(dataRoot,config,fileSystem)!==clientRoot)return unknown('IONQ_CLIENT_SOURCE_CHANGED');
   const fresh=readFixedReadonlyBytes(path.join(dataRoot,'pc-writer','config.json'),{fileSystem,verifiedRoot:dataRoot,minBytes:2,maxBytes:131072});
   if(!fresh.ok||!fresh.bytes.equals(read.bytes))return unknown('IONQ_CONFIG_CHANGED');
-  return {...await inspectIonqRows(async(sql,params)=>(await remote.query(config.core,sql,params)).results,parsers),sourceSha:selected.sourceSha};
- }catch(e){return unknown(/^IONQ_[A-Z0-9_]+$/.test(e?.code??'')?e.code:({CONFIG:'IONQ_CONFIG_INVALID',SOURCE:'IONQ_SOURCE_UNVERIFIED',PARSER_IMPORT:'IONQ_PARSER_IMPORT_FAILED',CLIENT_IMPORT:'IONQ_CLIENT_IMPORT_FAILED',CLIENT_INITIALIZE:'IONQ_CLIENT_INITIALIZE_FAILED'}[phase]??'IONQ_APPROVED_READER_UNVERIFIED'));}
+  return {...await inspectIonqRows(async(sql,params)=>(await remote.query(config.core,sql,params)).results,parsers),sourceSha:selected.sourceSha,clientSourceSha:config.source};
+ }catch(e){return unknown(/^IONQ_[A-Z0-9_]+$/.test(e?.code??'')?e.code:({CONFIG:'IONQ_CONFIG_INVALID',SOURCE:'IONQ_SOURCE_UNVERIFIED',CLIENT_SOURCE:'IONQ_CLIENT_SOURCE_UNVERIFIED',SOURCE_RECHECK:'IONQ_SOURCE_RECHECK_FAILED',PARSER_IMPORT:'IONQ_PARSER_IMPORT_FAILED',CLIENT_IMPORT:'IONQ_CLIENT_IMPORT_FAILED',CLIENT_INITIALIZE:'IONQ_CLIENT_INITIALIZE_FAILED'}[phase]??'IONQ_APPROVED_READER_UNVERIFIED'));}
 }
