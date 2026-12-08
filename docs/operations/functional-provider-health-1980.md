@@ -8,6 +8,15 @@
 
 공식 근거: [BLS CPS 셧다운 영향](https://www.bls.gov/cps/methods/2025-federal-government-shutdown-impact-cps.htm), [BLS CPI 셧다운 FAQ](https://www.bls.gov/cpi/additional-resources/2025-federal-government-shutdown-impact-cpi-faq.htm). 과거 영수증은 이력을 위해 보존하며 그 당시 오분류를 현재 판정으로 가져오지 않는다. 코드 반영과 운영 검증은 아래 새 실행 증거를 기준으로 구분한다.
 
+### 정정 완료 및 실제 운영 증거
+
+- 소스 [PR #2143](https://github.com/ansqhd5774-Choi/zgmini/pull/2143), 공통 지침 #6349, 단일 파일 효과 명세 #6352를 Main에 반영했다. 관련 소스 검사 22/22 및 각 PR CI가 통과했다.
+- 기존 A #6351 → 독립 B #6353으로 1파일을 반영했다. B는 FINALIZED/WRITER_NATIVE_CORE_REGISTERED, 결과 JSON/TXT 2/2다. Native source는 `10198292a1789527e1acf24d8acf32962f5ccb0f`다.
+- 기존 실행 종료 후 기존 Core Task를 1회 시작했다. 2026-12-08 14:18:34 KST의 실제 저장·공개 집계는 **API 14/14, 부분 정상 0, 장애 0, 미확인 0**이다. 소비 역할은 NORMAL, 계산 PARTIAL과 공식 미제공 null은 그대로다. 실행 설정·entry·Node·Task 연결은 기존 값과 일치한다.
+- PC 1440×900 및 모바일 390×844에서 실제 API 수치·시각과 팝업 표시/닫기·넘침 검사가 PASS다. 새 경고 문구는 추가하지 않았다.
+- 같은 관측의 HTTP는 19/22, 장애 1·미확인 2다. 이는 셧다운 정정과 별개이며 이 기록으로 전체 #1980 정상 종결을 주장하지 않는다.
+- [운영 검증 JSON](../../results/shutdown-source-normal-1980-20261208.json), [PC 화면](../../results/shutdown-source-normal-1980-desktop.png), [모바일 화면](../../results/shutdown-source-normal-1980-mobile.png).
+
 대상: `zgmini.kr`의 기존 연결 상태 표시. 통신 성공과 실제 목적 데이터의 정상 판정을 구분한다. 정상 수를 올리기 위해 실패·미확인을 정상으로 바꾸거나 사용 중 공급자를 분모에서 숨기지 않는다.
 
 ## 실제 코드와 전달 경로
