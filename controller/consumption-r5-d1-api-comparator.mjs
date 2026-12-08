@@ -55,9 +55,9 @@ export function compareConsumptionD1Api({d1Row,apiResponse}={}){
  if(!a)return {...out,code:'CONSUMPTION_D1_SHAPE_UNVERIFIED'};
  if(out.apiHttpStatus!==200||!b)
   return {...out,code:'CONSUMPTION_API_UNAVAILABLE_OR_INVALID'};
- const equal=digest(d1)===digest(api);
- out.bodySha256Matched=equal;
- if(!equal)return {...out,code:'CONSUMPTION_D1_API_BODY_MISMATCH'};
+ // Public GET intentionally masks retired fields and overlays paid breadth.
+ // Whole-body hashes are diagnostic only; compare the consumption contract.
+ out.bodySha256Matched=digest(d1)===digest(api);
  if(a.asOfDate!==b.asOfDate||a.status!==b.status||
     a.observationDate!==b.observationDate||
     JSON.stringify(a.missingFactors)!==JSON.stringify(b.missingFactors))
