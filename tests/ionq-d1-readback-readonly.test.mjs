@@ -66,7 +66,7 @@ test('independent reader uses manifest parsers and approved legacy client, not n
  const clientPaths=['scripts/pc-writer/d1.mjs','scripts/pc-writer/d1-transient.mjs','scripts/pc-writer/d1-diagnostics.mjs'];
  const parserPaths=['lib/ionq-filing-public.mjs','lib/ionq-financial-history-public.mjs','lib/ionq-supplemental-public.mjs'];
  const parserNames=['parseIonqPublic','parseIonqHistory','parseIonqSupplemental'];
- const parserBody=i=> 'export const '+parserNames[i]+'=()=>'+JSON.stringify(i===0?{fields:[{value:1}],periodEnd}:{series:[{points:[{value:1}]}],anchor:{periodEnd}})+';';
+ const parserBody=i=> 'export const '+parserNames[i]+'=()=>('+JSON.stringify(i===0?{fields:[{value:1}],periodEnd}:{series:[{points:[{value:1}]}],anchor:{periodEnd}})+');';
  for(let i=0;i<3;i++)put(native,parserPaths[i],parserBody(i));
  for(const p of clientPaths)put(native,p,"throw Error('native client must not execute');");
  put(legacy,clientPaths[0], "export const credential=()=>{throw Error('no real credential');}; export const client=()=>({query:async()=>({results:[{body:'{}',stored_at:1}]})});");
