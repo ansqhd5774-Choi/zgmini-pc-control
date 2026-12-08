@@ -482,14 +482,14 @@ export function validateRefreshPreflightEvent({event,env}={}){
   const raw=event.issue.body;
   if(typeof raw!=='string'||raw.length>1024)return null;
   const request=JSON.parse(raw);
-  const hasTarget=Object.hasOwn(request??{},'targetRequestId');
-  if(raw!==JSON.stringify(request)||Object.keys(request).length!==(hasTarget?4:3)||
-   !['schema','operation','requestId',...(hasTarget?['targetRequestId']:[])].every(k=>Object.hasOwn(request,k))||
+  const hasTarget=Object.prototype.hasOwnProperty.call(request??{},'targetRequestId');
+  const expectedKeys=hasTarget?'operation,requestId,schema,targetRequestId':'operation,requestId,schema';
+  const validRequestId=value=>typeof value==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(value);
+  if(raw!==JSON.stringify(request)||Object.keys(request??{}).sort().join(',')!==expectedKeys||
    request.schema!=='ZGMINI_INDEPENDENT_CAS_REFRESH_PREFLIGHT_V1'||
    !['writer-bundle-refresh-preimage-readonly','current-bundle-refresh-preimage-readonly','independent-cas-read-only-observation'].includes(request.operation)||
-   !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89a-f0-9][a-f0-9]{3}-[a-f0-9]{12}$/.test(request.requestId??'')||
-   (hasTarget&&(request.operation!=='independent-cas-read-only-observation'||
-    !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89a-f0-9][a-f0-9]{12}$/.test(request.targetRequestId??''))))return null;
+   !validRequestId(request.requestId)||
+   (hasTarget&&(request.operation!=='independent-cas-read-only-observation'||!validRequestId(request.targetRequestId))))return null;
   return Object.freeze({operation:request.operation,requestId:request.requestId,issueNumber:event.issue.number,runnerName:env.RUNNER_NAME,...(hasTarget?{targetRequestId:request.targetRequestId}:{})});
  }catch{return null;}
 }
