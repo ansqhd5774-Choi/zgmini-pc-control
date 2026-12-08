@@ -42,3 +42,35 @@ test('invalid root does not access readers',async()=>{
  });
  assert.equal(result.code,'CONSUMPTION_DATA_ROOT_INVALID');
 });
+
+test('canonical Writer UUID passes real config gate; malformed UUID fails closed',async t=>{
+ const fs=await import('node:fs');
+ const os=await import('node:os');
+ const path=await import('node:path');
+ const root=fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(),'consumption-config-')));
+ t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+ fs.mkdirSync(path.join(root,'pc-writer'));
+ const file=path.join(root,'pc-writer','config.json');
+ const config={source:'a'.repeat(40),account:'b'.repeat(32),core:'12345678-1234-1234-1234-123456789abc'};
+ // Deliberately deny the checkout lookup after the real file/config checks.
+ // No Git, credential, network or database access is possible.
+ const fileSystem={...fs,realpathSync:Object.assign(p=>{
+  if(p===file)return fs.realpathSync(p);
+  throw Error('fixture checkout denied');
+ },{native:p=>{
+  if(p===file)return fs.realpathSync.native(p);
+  throw Error('fixture checkout denied');
+ }})};
+ let apiCalls=0;
+ const options={fileSystem,fetchFixed:async()=>{apiCalls++;throw Error('unexpected API');}};
+ fs.writeFileSync(file,JSON.stringify(config));
+ assert.equal((await inspectConsumptionR5D1Api(root,options)).code,'CONSUMPTION_SOURCE_UNVERIFIED');
+ for(const core of ['12345678-1234-1234-123456789abc','12345678-1234-1234-1234-123456789abz','']){
+  fs.writeFileSync(file,JSON.stringify({...config,core}));
+  const result=await inspectConsumptionR5D1Api(root,options);
+  assert.equal(result.code,'CONSUMPTION_WRITER_CONFIG_UNAPPROVED');
+  assert.equal(result.d1Writes,0);
+  assert.equal(result.operationalWrites,0);
+ }
+ assert.equal(apiCalls,0);
+});
