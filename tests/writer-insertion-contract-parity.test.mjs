@@ -3,7 +3,7 @@ import test from 'node:test';import assert from 'node:assert/strict';import fs f
 import{validateInsertions as a,validatePreimageApproval,WRITER_INSERTION_CONTRACT_VERSION}from'../controller/preimage-manifest-contract.mjs';
 import{validateInsertions as b}from'../writer-b/insert-only-patch.mjs';
 import{validateInsertions as independent}from'../tools/independent-writer/preimage-manifest-contract.mjs';
-import{validateNativeCoreEffect}from'../writer-b/native-core-release.mjs';
+import{validateNativeCoreEffect,bindApprovedNativeTaskCadence}from'../writer-b/native-core-release.mjs';
 import{writerGuardDiagnosticProjection}from'../tools/maintenance-contract.mjs';
 const source=new URL('../controller/preimage-manifest-contract.mjs',import.meta.url),mirror=new URL('../tools/independent-writer/preimage-manifest-contract.mjs',import.meta.url);
 const valid=()=>({anchor:'  // original normal anchor',position:'after',text:'  // normal LF insertion\n'});
@@ -22,4 +22,16 @@ test('insertion failures expose only a fixed subcondition through the existing r
  let error;try{a([{...valid(),text:'sensitive-literal\\n'}])}catch(e){error=e}
  assert.deepEqual(writerGuardDiagnosticProjection(error),{guardCheck:'INSERT_TEXT_TERMINAL_LF'});assert.doesNotMatch(JSON.stringify(writerGuardDiagnosticProjection(error)),/sensitive/);
  assert.deepEqual(writerGuardDiagnosticProjection({code:error.code,guardCheck:'sensitive'}),{});
+});
+
+test('Native ACTIVATE accepts only exact owner-confirmed cadence transition #6442',()=>{
+ const old='dd81987c7efa4b1e343af30329a580613bb920dec89c1aa7a436ef935f0bb028';
+ const next='721de2326f827d2d09cfb16b5053e73e46f84ec19e21a3cbfad061e0799e7c39';
+ const binding=Object.freeze({taskSha256:old,leaf:'fixed-launcher',beforeSha256:'a'.repeat(64),afterSha256:'b'.repeat(64)});
+ assert.equal(bindApprovedNativeTaskCadence(binding,old,{mode:'ACTIVATE'}),binding);
+ assert.deepEqual(bindApprovedNativeTaskCadence(binding,next,{mode:'ACTIVATE'}),{...binding,taskSha256:next});
+ assert.equal(binding.taskSha256,old);
+ for(const mode of ['BOOTSTRAP','RESTORE','RESTORE_LEGACY',undefined])assert.throws(()=>bindApprovedNativeTaskCadence(binding,next,{mode}),{code:'WRITER_NATIVE_LAUNCHER_DRIFT_STOP'});
+ assert.throws(()=>bindApprovedNativeTaskCadence(binding,'f'.repeat(64),{mode:'ACTIVATE'}),{code:'WRITER_NATIVE_LAUNCHER_DRIFT_STOP'});
+ assert.throws(()=>bindApprovedNativeTaskCadence({...binding,taskSha256:'e'.repeat(64)},next,{mode:'ACTIVATE'}),{code:'WRITER_NATIVE_LAUNCHER_DRIFT_STOP'});
 });
