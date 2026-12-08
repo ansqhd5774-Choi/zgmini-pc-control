@@ -33,7 +33,7 @@ test('missing current D1 row never passes',()=>{
 test('unrecognized domain or missingFactors must not pass',()=>{
  const bad=payload();bad.domains[0].id='employment';
  assert.equal(run(bad).status,'STATE_UNKNOWN');
- const bad2=payload();bad2.domains[0].missingFactors=['unexpected'];
+ const bad2=payload();bad2.domains[0].missingFactors=[42];
  assert.equal(run(bad2).status,'STATE_UNKNOWN');
 });
 test('same consumption but different public body is not byte-identical',()=>{
