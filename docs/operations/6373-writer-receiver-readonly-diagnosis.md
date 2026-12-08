@@ -42,13 +42,15 @@
 
 | 단계 | Worker 경로 예외 주입 | 잔여 판단 |
 | --- | --- | --- |
-| ACCEPT_REQUEST | 미검증 | `acknowledgeAcceptedRequest` 예외 주입 가능성 검토; 불필요한 production seam 추가 금지 |
-| INSTALLED_SOURCE | 미검증 | 파일 종류·크기·JSON 파싱 오류 중 명시적 코드와 uncoded 예외 구분 |
-| ORIGIN_VERIFY | 미검증 | 기존 `WRITER_B_INDEPENDENT_ORIGIN_STOP` 명시적 가드 보존 확인 |
+| ACCEPT_REQUEST | CI PASS | 접수 진행 영수증 시각 생성 예외 → `WRITER_B_PREP_ACCEPT_REQUEST_STOP` |
+| INSTALLED_SOURCE | CI PASS | 설치 manifest JSON 파싱 예외 → `WRITER_B_PREP_INSTALLED_SOURCE_STOP` |
+| ORIGIN_VERIFY | CI PASS | 기존 명시적 `WRITER_B_INDEPENDENT_ORIGIN_STOP` 가드 유지 (uncoded 예외 아님) |
 | CONTROL_STAGE | CI PASS | Checkout uncoded 예외 → `WRITER_B_PREP_CONTROL_STAGE_STOP` |
 | MAIN_SHA | CI PASS | Main 조회 uncoded 예외 → `WRITER_B_PREP_MAIN_SHA_STOP` |
 | ADAPTER_LOAD | CI PASS | Adapter import uncoded 예외 → `WRITER_B_PREP_ADAPTER_LOAD_STOP` |
-| REPLAN_VALIDATION | 미검증 | Replan 전용 요청 조건 필요; 일반 install 요청에 강제하지 않음 |
+| REPLAN_VALIDATION | CI PASS | Replan 원본 원장 부재 → 기존 명시적 `WRITER_B_REPLAN_ORIGINAL_EVIDENCE_STOP` 유지 (uncoded 예외 아님) |
 | ADAPTER_EXECUTION | CI PASS | `onInstallStart` 전 예외 → BLOCKED; 호출 후 예외 → UNKNOWN/no-replay |
+
+- `dfa51b6052775456cc9febfe0ff1582a1670900b`: GitHub Actions 3개 `success` (48031977976, 48031977865, 48031977876). 전체 8단계 Worker 경로 테스트 작성 확인; 이 중 ORIGIN_VERIFY/REPLAN_VALIDATION은 기존 명시적 guard 검증이다.
 
 **종료 판정:** 이 표의 CI 합격은 진단 개선 코드의 테스트 결과다. 원본 #6373의 최초 예외 단계가 확인되거나 설치가 완료되었다는 뜻이 아니다. 원본 요청 자동 재실행 금지.
