@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {inspectIonqRows} from '../controller/ionq-d1-readback-readonly.mjs';
+import {inspectIonqRows,approvedIonqNative} from '../controller/ionq-d1-readback-readonly.mjs';
 const now=Date.parse('2026-12-08T00:00:00Z');
 const periodEnd='2026-09-30';
 const points=[{value:0},{value:null},{value:12}];
@@ -26,4 +26,30 @@ test('missing duplicate and query error remain distinct',async()=>{
 test('future timestamp, malformed JSON and rejected contract',async()=>{
  let i=0;const r=await inspectIonqRows(async()=>[[{...row,stored_at:now+1}],[{...row,body:'bad'}],[row]][i++],{...parsers,supplemental:()=>null},now);
  assert.deepEqual(r.results.map(x=>x.status),['INVALID_STORED_AT','INVALID_CONTRACT','INVALID_CONTRACT']);
+});
+
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {createHash} from 'node:crypto';
+test('Native manifest binds all six fixed modules and rejects drift or absent parser',()=>{
+ const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'ionq-native-'));
+ try{
+ const data=path.join(tmp,'data'),source='a'.repeat(40),requestId='12345678-1234-4234-8234-123456789abc';
+ const root=path.join(tmp,'projects','core-releases',source);
+ const journal=path.join(data,'pc-writer','writer-b-install-once',requestId);
+ fs.mkdirSync(journal,{recursive:true});
+ const paths=['lib/ionq-filing-public.mjs','lib/ionq-financial-history-public.mjs','lib/ionq-supplemental-public.mjs','scripts/pc-writer/d1.mjs','scripts/pc-writer/d1-transient.mjs','scripts/pc-writer/d1-diagnostics.mjs'];
+ const hash=b=>createHash('sha256').update(b).digest('hex');
+ const files=paths.map(p=>{const f=path.join(root,p);fs.mkdirSync(path.dirname(f),{recursive:true});fs.writeFileSync(f,p);return {path:p,sha256:hash(p)};});
+ const bytes=JSON.stringify({schema:'ZGMINI_NATIVE_CORE_RELEASE_V1',source,root,files});
+ fs.writeFileSync(path.join(journal,'core-runtime.json'),bytes);
+ const cfg={coreRelease:{source,requestId,manifestSha256:hash(bytes)}};
+ const approved=approvedIonqNative(data,cfg);assert.equal(approved.sourceSha,source);
+ assert.throws(()=>approvedIonqNative(data,{coreRelease:{...cfg.coreRelease,manifestSha256:'b'.repeat(64)}}),/IONQ_NATIVE_MANIFEST_HASH_MISMATCH/);
+ fs.writeFileSync(path.join(root,paths[2]),'drift');
+ assert.throws(()=>approved.verify(),/IONQ_NATIVE_FILE_HASH_MISMATCH/);
+ fs.unlinkSync(path.join(root,paths[2]));
+ assert.throws(()=>approvedIonqNative(data,cfg),/IONQ_NATIVE_FILE_UNVERIFIED/);
+ }finally{fs.rmSync(tmp,{recursive:true,force:true});}
 });
