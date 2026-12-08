@@ -1,3 +1,4 @@
+import {WRITER_INSERTION_CONTRACT_VERSION} from '../controller/preimage-manifest-contract.mjs';
 // Hash-bound proof that Native B uses exactly the AFTER bytes observed by A.
 // No host access, mutation, fallback or weakening of the Native effect schema.
 const fail=()=>{throw Object.assign(Error('WRITER_NATIVE_AFTER_PREVIEW_RECEIPT_STOP'),{code:'WRITER_NATIVE_AFTER_PREVIEW_RECEIPT_STOP'});};
@@ -11,6 +12,9 @@ export function assertNativeAfterPreviewEvidence({effect,aScope,ledger,plan}={})
  if(insertions.length<1||insertions.length!==approved.length||
   status?.status!=='PASS'||status.nativeSourceSha!==plan.source||status.candidateSourceSha!==effect.candidateSourceSha||
   status.nativeManifestSha256!==plan.previousSelector.manifestSha256)return fail();
+ // Legacy valid A evidence remains reusable; explicit future versions cannot
+ // silently pass an older B implementation. This applies only to this effect.
+ if(status.insertionContractVersion!==undefined&&status.insertionContractVersion!==WRITER_INSERTION_CONTRACT_VERSION)throw Object.assign(Error('WRITER_NATIVE_AFTER_CONTRACT_VERSION_STOP'),{code:'WRITER_NATIVE_AFTER_CONTRACT_VERSION_STOP'});
  const seen=new Set();
  for(const f of insertions){
   if(seen.has(f.path))return fail();seen.add(f.path);
