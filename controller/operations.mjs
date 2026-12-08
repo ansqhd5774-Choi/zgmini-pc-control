@@ -14,6 +14,7 @@ import {inspectWriterPublicationEvidence} from './writer-publication-evidence-re
 import {inspectEmploymentR6D1Readback} from './employment-r6-d1-readback-readonly.mjs';
 import {inspectR54PublicReadback} from './market-r54-d1-api-readback-readonly.mjs';
 import {inspectW05FiveKeyD1ApiReadback} from './w05-five-key-d1-api-readback-readonly.mjs';
+import {inspectIonqD1Readback} from './ionq-d1-readback-readonly.mjs';
 import {inspectConsumptionR5D1Api} from './consumption-r5-d1-api-readback-readonly.mjs';
 import {inspectW05CloudflareActive} from './w05-cloudflare-deployment-readonly.mjs';
 import {inspectW05CloudflareRum} from './w05-cloudflare-rum-readonly.mjs';
@@ -384,6 +385,7 @@ export async function runOperation(request,context){
  if(request.operation==='employment-r6-d1-readback-readonly')return inspectEmploymentR6D1Readback(dataRoot);
  if(request.operation==='market-r54-d1-api-readback-readonly')return inspectR54PublicReadback(dataRoot);
  if(request.operation==='w05-five-key-d1-api-readback-readonly')return await inspectW05FiveKeyD1ApiReadback(dataRoot);
+ if(request.operation==='ionq-d1-readback-readonly')return await inspectIonqD1Readback(dataRoot);
  if(request.operation==='consumption-r5-d1-api-readback-readonly')return await inspectConsumptionR5D1Api(dataRoot);
  if(request.operation==='w05-cloudflare-deployment-readonly')return await inspectW05CloudflareActive(dataRoot);
  if(request.operation==='w05-cloudflare-rum-readonly')return await inspectW05CloudflareRum(dataRoot);
