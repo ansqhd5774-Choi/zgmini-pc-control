@@ -113,8 +113,22 @@ function checkedShardList(shards,month){
   if(entries.some((e,i)=>e.index!==i+1))stop('SHARD_INDEX_GAP');
   return entries;
 }
-async function loadShardEvidence(io,month){
-  const shards=checkedShardList(await io.findShards(month),month);
+async function loadShardEvidence(io,month,createdShards){
+  const found=await io.findShards(month);
+  if(!Array.isArray(found))stop('SHARD_INDEX_INCOMPLETE');
+  const candidates=[...found];
+  // Search indexing is asynchronous. A known creation is authenticated by
+  // its exact Issue number and independently refreshed on every missing hit.
+  // Keep the normal full index checks, including conflicting shard indexes.
+  for(const {number,index} of createdShards?.get(month)??[]){
+    if(!candidates.some(issue=>issue?.number===number)){
+      const direct=await io.readShard(number);
+      assertShard(direct,month,index);
+      if(direct.number!==number)stop('SHARD_CREATE_READBACK');
+      candidates.push(direct);
+    }
+  }
+  const shards=checkedShardList(candidates,month);
   const entries=[];
   for(const {issue,index} of shards){
     const comments=await io.readShardComments(issue.number);
@@ -134,7 +148,7 @@ function recordedInEntries(entries,run){
   }
   return found;
 }
-async function ensureShard(io,month,entries){
+async function ensureShard(io,month,entries,createdShards){
   const last=entries.at(-1);
   if(last?.issue.state==='open'&&
      last.comments.length<SCOUT_POLICY.maxShardComments)return last.issue;
@@ -144,7 +158,7 @@ async function ensureShard(io,month,entries){
   try{result=await io.createShard(month,index,shardTitle(month,index),shardMarker(month,index));}
   catch(error){
     // A timed-out POST may have created an Issue. Never blindly send again.
-    const after=await loadShardEvidence(io,month);
+    const after=await loadShardEvidence(io,month,createdShards);
     const found=after.find(x=>x.index===index);
     if(!found){
       // Preserve an authenticated HTTP denial's fixed phase after readback.
@@ -293,6 +307,7 @@ export async function scanLatest(io,nowMs){
   // Reuse authenticated month evidence for early dedup checks only.
   // A missing marker still requires a fresh pre-write readback below.
   const checkedMonths=new Map();
+  const createdShards=new Map();
   let effectPending=false,stopReason=null;
   try{
   assertLegacyLedger(await io.readLedger());
@@ -309,7 +324,7 @@ export async function scanLatest(io,nowMs){
     const month=shardMonth(run);
     let shards=checkedMonths.get(month);
     if(!shards){
-      shards=await loadShardEvidence(io,month);
+      shards=await loadShardEvidence(io,month,createdShards);
       checkedMonths.set(month,shards);
     }
     if(recordedInEntries(shards,run)){existing++;continue;}
@@ -349,18 +364,22 @@ export async function scanLatest(io,nowMs){
     catch(error){if(budgetStop(error))break scan;if(sharedReadFailure(error))throw error;
       noteUnverified(run,'PREWRITE_RUN_UNVERIFIED');continue;}
     if(recordedFor(legacy,run)){existing++;continue;}
-    shards=await loadShardEvidence(io,month);
+    shards=await loadShardEvidence(io,month,createdShards);
     if(recordedInEntries(shards,run)){existing++;continue;}
     if(!canContinue())break scan;
     // A create can have an effect before its readback. Never convert an
     // exhausted readback budget into a successful partial disposition.
     effectPending=true;
-    let target=await ensureShard(io,month,shards);
+    const target=await ensureShard(io,month,shards,createdShards);
     effectPending=false;
     // The immediately preceding pre-write readback already authenticated
     // a reused shard. Only a new shard requires another full index read.
-    if(!shards.some(x=>x.issue.number===target.number))
-      shards=await loadShardEvidence(io,month);
+    if(!shards.some(x=>x.issue.number===target.number)){
+      const known=createdShards.get(month)??[];
+      known.push({number:target.number,index:(shards.at(-1)?.index??0)+1});
+      createdShards.set(month,known);
+      shards=await loadShardEvidence(io,month,createdShards);
+    }
     if(recordedInEntries(shards,run)){existing++;continue;}
     const actual=shards.find(x=>x.issue.number===target.number);
     if(!actual||actual.issue.state!=='open'||actual.comments.length>=
@@ -370,7 +389,7 @@ export async function scanLatest(io,nowMs){
     effectPending=true;
     try{await io.postComment(target.number,report);}
     catch(error){
-      after=await loadShardEvidence(io,month);
+      after=await loadShardEvidence(io,month,createdShards);
       if(!recordedInEntries(after,run)){
         // Preserve fixed HTTP denial phase without retrying an uncertain POST.
         if(/^PROACTIVE_DIAG_RUNNER_GITHUB_HTTP_(?:401|403)_COMMENT_WRITE(?:_(?:RATE_LIMIT_SIGNAL|CAUSE_UNVERIFIED))?$/.test(error?.message??''))throw error;
@@ -378,7 +397,7 @@ export async function scanLatest(io,nowMs){
       }
     }
     // A reconciled lost ACK already supplied the exact authenticated readback.
-    after??=await loadShardEvidence(io,month);
+    after??=await loadShardEvidence(io,month,createdShards);
     if(!recordedInEntries(after,run))stop('WRITE_READBACK_STOP');
     effectPending=false;
     // A verified write must update the early-dedup snapshot for later runs.
