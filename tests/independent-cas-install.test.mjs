@@ -834,7 +834,7 @@ test('authenticated current 19-module preflight binds exact mode, files and prov
 test('target-bound read-only preflight requires a UUID target and projects only fixed request evidence',()=>{
  const x=preflightEvent();const request=JSON.parse(x.event.issue.body);
  request.operation='independent-cas-read-only-observation';
- request.targetRequestId='640a0000-2028-4a09-8a09-202612080001';
+ request.targetRequestId='22345678-1234-4234-8234-123456789abc';
  x.event.issue.body=JSON.stringify(request);
  assert.equal(validateRefreshPreflightEvent(x).targetRequestId,request.targetRequestId);
  const bad={...x,event:structuredClone(x.event)};
