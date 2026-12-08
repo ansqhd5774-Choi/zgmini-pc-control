@@ -1,12 +1,15 @@
 import {observePcFailure,planGuardObservation,denied,JOBS} from './public-pc-failure-observe.mjs';
+import {setTimeout as sleep} from 'node:timers/promises';
+const PARTIAL_RECHECK_MS=30000;
+const FETCH_TIMEOUT_MS=15000;
 const base='https://api.github.com/repos/ansqhd5774-Choi/zgmini-pc-control/actions/';
-export function createPublicPcReadPorts({token,fetchImpl=fetch,now=()=>performance.now()}={}){
+export function createPublicPcReadPorts({token,fetchImpl=fetch,now=()=>performance.now(),wait=sleep}={}){
  if(typeof token!=='string'||!token||typeof fetchImpl!=='function')throw Error('READ_PORT_UNAVAILABLE');
  const deadline=now()+90000;
  const get=async (route,root=base)=>{
   const remaining=Math.floor(deadline-now());
   if(remaining<=0)throw Error('READ_DEADLINE_EXCEEDED');
-  const response=await fetchImpl(root+route,{method:'GET',redirect:'error',signal:AbortSignal.timeout(Math.min(15000,remaining)),headers:{Authorization:'Bearer '+token,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'}});
+  const response=await fetchImpl(root+route,{method:'GET',redirect:'error',signal:AbortSignal.timeout(Math.min(FETCH_TIMEOUT_MS,remaining)),headers:{Authorization:'Bearer '+token,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'}});
   if(!response.ok)throw Error(({401:'API_AUTHENTICATION_FAILED',403:'API_ACCESS_DENIED',404:'API_RESOURCE_NOT_FOUND',429:'API_RATE_LIMITED'})[response.status]??'API_READ_UNAVAILABLE');
   const value=await response.json();
   if(now()>=deadline)throw Error('READ_DEADLINE_EXCEEDED');
@@ -51,7 +54,10 @@ export function createPublicPcReadPorts({token,fetchImpl=fetch,now=()=>performan
       new Set(rows.map(row=>row?.name)).size===count&&
       rows.every(row=>JOBS.includes(row?.name)&&row.status==='completed'&&
         ['success','failure','cancelled','skipped'].includes(row.conclusion));
-    if(reads===1&&partial)continue;
+    if(reads===1&&partial&&deadline-now()>=PARTIAL_RECHECK_MS+FETCH_TIMEOUT_MS){
+     await wait(PARTIAL_RECHECK_MS);
+     if(deadline-now()>=FETCH_TIMEOUT_MS)continue;
+    }
     throw Object.assign(Error('JOBS_INCOMPLETE'),{
      totalJobCount:Number.isSafeInteger(total)&&total>=0?total:null,
      returnedJobCount:count,jobLookupReads:reads
@@ -60,9 +66,9 @@ export function createPublicPcReadPorts({token,fetchImpl=fetch,now=()=>performan
   }
  });
 }
-export async function observeWithGithub({event,env=process.env,fetchImpl}={}){
+export async function observeWithGithub({event,env=process.env,fetchImpl,now,wait}={}){
  try{
-  const ports=createPublicPcReadPorts({token:env.GITHUB_TOKEN,fetchImpl});
+  const ports=createPublicPcReadPorts({token:env.GITHUB_TOKEN,fetchImpl,now,wait});
   const result=await observePcFailure({event,env,...ports});
   if(!['PUBLIC_A_CONTROLLER_GUARD_FAILED','PUBLIC_READONLY_INTAKE_FAILED'].includes(result.state)||result.sourceIssueVerified!==true)return result;
   let observation={state:'OBSERVATION_UNVERIFIED'};
