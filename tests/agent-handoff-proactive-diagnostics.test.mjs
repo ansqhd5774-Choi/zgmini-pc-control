@@ -586,3 +586,36 @@ test('#5479 post-effect readback budget exhaustion is not reported as partial su
  await assert.rejects(()=>scanLatest(io,now),/WRITE_READBACK_BUDGET_UNKNOWN/);
  assert.equal(io.posted.length,1);
 });
+
+test('#6390 search lag after acknowledged shard creation preserves exact readback and avoids duplicate creation within scan',async()=>{
+  const io=ioFor([run(901),run(902)]);
+  const create=io.createShard;
+  let creates=0;
+  io.createShard=async(...args)=>{creates++;return create(...args);};
+  io.findShards=async()=>[];
+  const result=await scanLatest(io,now);
+  assert.equal(result.newReports,2);
+  assert.equal(creates,1);
+  assert.equal(io.shards.size,1);
+  assert.equal(io.posted.length,2);
+});
+test('#6390 search lag does not permit a conflicting index or closed direct shard',async()=>{
+  for(const mode of ['conflict','closed']){
+    const io=ioFor([run(903)]);
+    const create=io.createShard,find=io.findShards,read=io.readShard;
+    let created=false;
+    io.createShard=async(...args)=>{const result=await create(...args);created=true;return result;};
+    io.findShards=async month=>{
+      if(!created)return find(month);
+      if(mode==='closed')return [];
+      const original=(await find(month))[0];
+      return [{...original,number:9999}];
+    };
+    io.readShard=async n=>{
+      const result=await read(n);
+      return mode==='closed'?{...result,state:'closed'}:result;
+    };
+    await assert.rejects(()=>scanLatest(io,now),mode==='closed'?/SHARD_WRITE_SCOPE_DRIFT/:/SHARD_INDEX_CONFLICT/);
+    assert.equal(io.posted.length,0);
+  }
+});
