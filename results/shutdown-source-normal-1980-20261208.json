@@ -1,0 +1,186 @@
+{
+  "schema": "ZGMINI_SHUTDOWN_CLASSIFICATION_VERIFICATION_V1",
+  "sourceSha": "84a6e49e47fff86d8e052ead5a664ed32a2ff6dc",
+  "preimageIssue": 6351,
+  "installIssue": 6353,
+  "scopeFiles": 1,
+  "sourceTests": {
+    "passed": 22
+  },
+  "checkedAt": "2026-12-08T05:22:15.673Z",
+  "native": {
+    "source": "10198292a1789527e1acf24d8acf32962f5ccb0f",
+    "requestId": "19800000-6351-4db6-9c31-202612080001",
+    "manifestSha256": "deddd4427a5aa788df3b5b1e52cb98ea548c34320bbe4d2bcf3d11f88476ab42",
+    "activationId": "19800000-6351-4db6-9c31-202612080001"
+  },
+  "installedFileMatches": true,
+  "classification": {
+    "host": "api.stlouisfed.org",
+    "method": "API",
+    "role": "consumption",
+    "verdict": "NORMAL",
+    "code": "OFFICIAL_OCT2025_CPS_CPI_NOT_PUBLISHED"
+  },
+  "calculationStatus": "PARTIAL",
+  "officialMissingMonthsPreserved": true,
+  "local": {
+    "version": 1,
+    "source": "PC_FUNCTIONAL_PROVIDER_V1",
+    "inventoryComplete": true,
+    "observedAt": "2026-12-08T05:18:34.398Z",
+    "api": {
+      "normal": 14,
+      "failed": 0,
+      "partial": 0,
+      "unknown": 0,
+      "total": 14
+    },
+    "http": {
+      "normal": 19,
+      "failed": 1,
+      "partial": 0,
+      "unknown": 2,
+      "total": 22
+    }
+  },
+  "apiStatus": 200,
+  "functional": {
+    "version": 1,
+    "source": "PC_FUNCTIONAL_PROVIDER_V1",
+    "inventoryComplete": true,
+    "observedAt": "2026-12-08T05:18:34.398Z",
+    "api": {
+      "normal": 14,
+      "failed": 0,
+      "partial": 0,
+      "unknown": 0,
+      "total": 14
+    },
+    "http": {
+      "normal": 19,
+      "failed": 1,
+      "partial": 0,
+      "unknown": 2,
+      "total": 22
+    }
+  },
+  "ui": {
+    "sourceSha256": "8af596b1bf5af9376eab077c30ae3da2b68c46dcad935b24557387ba043c1cd8",
+    "results": [
+      {
+        "viewport": {
+          "width": 1440,
+          "height": 900
+        },
+        "interaction": "MOUSE_HOVER_OPEN_ESCAPE_CLOSE",
+        "checkedAt": "2026-12-08T05:21:20.093Z",
+        "status": "PASS",
+        "response": {
+          "version": 1,
+          "status": "partial",
+          "coverage": "PARTIAL",
+          "normal": 15,
+          "failed": 1,
+          "unknown": 0,
+          "total": 16,
+          "api": {
+            "normal": 13,
+            "failed": 1,
+            "unknown": 0,
+            "total": 14
+          },
+          "http": {
+            "normal": 29,
+            "failed": 2,
+            "unknown": 0,
+            "total": 31
+          },
+          "functional": {
+            "version": 1,
+            "source": "PC_FUNCTIONAL_PROVIDER_V1",
+            "inventoryComplete": true,
+            "observedAt": "2026-12-08T05:18:34.398Z",
+            "api": {
+              "normal": 14,
+              "failed": 0,
+              "partial": 0,
+              "unknown": 0,
+              "total": 14
+            },
+            "http": {
+              "normal": 19,
+              "failed": 1,
+              "partial": 0,
+              "unknown": 2,
+              "total": 22
+            }
+          },
+          "checkedAt": "2026-12-08T05:18:34.398Z"
+        },
+        "popup": "API 연결 상태\nAPI : 14/14\nHTTP : 19/22\n부분 정상 0 · 장애 1 · 미확인 2\n2026-12-08 14:18 KST",
+        "overflow": false
+      },
+      {
+        "viewport": {
+          "width": 390,
+          "height": 844
+        },
+        "interaction": "FIRST_TOUCH_OPEN_SECOND_TOUCH_CLOSE",
+        "checkedAt": "2026-12-08T05:21:23.194Z",
+        "status": "PASS",
+        "response": {
+          "version": 1,
+          "status": "partial",
+          "coverage": "PARTIAL",
+          "normal": 15,
+          "failed": 1,
+          "unknown": 0,
+          "total": 16,
+          "api": {
+            "normal": 13,
+            "failed": 1,
+            "unknown": 0,
+            "total": 14
+          },
+          "http": {
+            "normal": 29,
+            "failed": 2,
+            "unknown": 0,
+            "total": 31
+          },
+          "functional": {
+            "version": 1,
+            "source": "PC_FUNCTIONAL_PROVIDER_V1",
+            "inventoryComplete": true,
+            "observedAt": "2026-12-08T05:18:34.398Z",
+            "api": {
+              "normal": 14,
+              "failed": 0,
+              "partial": 0,
+              "unknown": 0,
+              "total": 14
+            },
+            "http": {
+              "normal": 19,
+              "failed": 1,
+              "partial": 0,
+              "unknown": 2,
+              "total": 22
+            }
+          },
+          "checkedAt": "2026-12-08T05:18:34.398Z"
+        },
+        "popup": "API 연결 상태\nAPI : 14/14\nHTTP : 19/22\n부분 정상 0 · 장애 1 · 미확인 2\n2026-12-08 14:18 KST",
+        "overflow": false
+      }
+    ]
+  },
+  "scopeNote": "Official October 2025 CPS/CPI non-publication is NORMAL collection. Calculation PARTIAL and nulls are preserved. Other HTTP findings remain separate.",
+  "unchangedProtectionBindings": {
+    "executionConfigSha256": true,
+    "nativeEntrySha256": true,
+    "nodeSha256": true,
+    "launcherBinding": true
+  }
+}
