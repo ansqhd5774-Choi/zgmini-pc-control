@@ -4,7 +4,6 @@ import {createHash} from 'node:crypto';
 
 const MAX_BODY_BYTES=2_000_000;
 const DAY=/^20\d{2}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])$/;
-const FACTORS=Object.freeze(['employment','payroll']);
 const base=code=>({
  status:'STATE_UNKNOWN',code,d1StoredAt:null,apiHttpStatus:null,
  d1AsOfDate:null,apiAsOfDate:null,consumptionStatus:null,
@@ -31,14 +30,12 @@ const extract=value=>{
  if(domains.length!==1)return null;
  const d=domains[0];
  if(!['READY','PARTIAL'].includes(d.status))return null;
- const date=d.observationDate??d.asOfDate;
- if(!validDate(date))return null;
+ const date=d.observationDate??d.consumptionDisplay?.observationDate??d.updatedAt??null;
+ if(date!==null&&!validDate(date))return null;
  const missing=d.missingFactors;
  if(!Array.isArray(missing)||missing.some(x=>typeof x!=='string')||
     new Set(missing).size!==missing.length)return null;
  if(d.status==='READY'&&missing.length)return null;
- if(d.status==='PARTIAL'&&missing.length===0)return null;
- if(missing.some(x=>!FACTORS.includes(x)))return null;
  return {asOfDate:value.asOfDate,status:d.status,
   observationDate:date,missingFactors:[...missing].sort()};
 };
