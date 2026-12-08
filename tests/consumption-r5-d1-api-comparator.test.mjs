@@ -38,5 +38,7 @@ test('unrecognized domain or missingFactors must not pass',()=>{
 });
 test('same consumption with public overlay is semantically equivalent',()=>{
  const d1=payload(),api=payload();api.updatedAt='2026-12-08T00:00:00Z';
- assert.equal(run(d1,api).code,'CONSUMPTION_D1_API_BODY_MISMATCH');
+ const result=run(d1,api);
+ assert.equal(result.code,'CONSUMPTION_D1_API_CURRENT_MATCHED');
+ assert.equal(result.bodySha256Matched,false);
 });
