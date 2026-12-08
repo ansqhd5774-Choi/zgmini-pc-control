@@ -72,3 +72,16 @@
 - 스크립트 실행에는 고정 `issues.opened` 이벤트, 제목/본문, runner/host, source SHA 검증이 필요하다. #6373 원본 원장 검증을 위해 새 이벤트를 임의 생성하지 않는다.
 - 현재 연결된 도구에서 운영 PC의 보호 원장을 승인된 기존 읽기 전용 세션으로 조회할 경로가 확인되지 않았다. 판정: `PC_PROTECTED_LEDGER_UNVERIFIED`, `INSTALLED_RUNTIME_BYTES_UNVERIFIED`.
 - 기존 승인된 PC 읽기 전용 관측 결과 확보 후 고정 requestId 필드 대조. 새 Issue/Workflow/Receiver 생성·재실행·배포 금지.
+
+## 2026-12-08 — 세 원본 요청의 공개 증거 교차 검증
+
+| 요청 Issue | 요청 ID 끝자리 | Preimage Issue | Effect SHA256 앞 12자리 | 공개 결과 |
+| --- | --- | --- | --- | --- |
+| #6373 | `6371-...0001` | #6371 | `ab2e6a2c1048` | BLOCKED / WRITER_B_RECEIVER_PREPARATION_STOP |
+| #6376 | `6374-...0001` | #6374 | `83d096419878` | BLOCKED / WRITER_B_RECEIVER_PREPARATION_STOP |
+| #6379 | `6374-...0002` | #6374 | `83d096419878` | BLOCKED / WRITER_B_RECEIVER_PREPARATION_STOP |
+
+- 세 요청 모두 `lastPass=REQUEST_MANIFEST_AND_UNIQUE_CLAIM_VALIDATED`, `firstFail=WRITER_B_RECEIVER_PREPARATION_STOP`, `automaticRetryAllowed=false`. 공개 결과의 `writerSourceSha`, `writerManifestSha256`, `writerFileCount`, `protectedStateUnchanged`는 모두 null이다.
+- #6374는 **요청 Issue가 아니라** #6376·#6379가 참조하는 preimage Issue이며, 그 자체는 `pc-job / writer-install-preimage-readonly` 요청이다. 이전 진행 보고의 '#6374 요청 2건' 표현은 부정확했으며 정확히는 '#6374를 preimage로 참조하는 #6376·#6379 두 요청'이다.
+- 동일 공개 실패 코드와 단계는 재현성 있는 **공개 증상** 증거이나, PC 설치 SHA가 각 시점에 동일했는지, 같은 내부 예외인지, 보호 상태가 동일한지는 확인되지 않았다. 두 요청의 동일 Effect SHA도 동일 PC 내부 실패 원인을 증명하지 않는다.
+- 원본 요청 재실행·신규 요청 생성 없이 세 결과 파일과 요청 Issue의 정적 필드만 비교했다.
