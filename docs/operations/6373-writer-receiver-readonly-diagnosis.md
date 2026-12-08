@@ -55,3 +55,11 @@
 - **2026-12-08 CI 로그 전수 확인 정정:** 최신 HEAD `d5a1918`의 성공한 3개 작업 로그에서 `tests/independent-writer-receiver.test.mjs` 실행 명령이 확인되지 않았다. Intake focused regression은 `tests/maintenance-request.test.mjs`를 실행했으나, 별도 8단계 Worker 테스트 파일을 실행하지 않았다. 따라서 8단계 Worker 테스트를 **CI PASS로 판정하지 않는다**. 실제 해당 파일을 실행하는 검증 경로 확보 전에는 회귀 검증 미완료.
 
 **종료 판정:** 이 표의 CI 합격은 진단 개선 코드의 테스트 결과다. 원본 #6373의 최초 예외 단계가 확인되거나 설치가 완료되었다는 뜻이 아니다. 원본 요청 자동 재실행 금지.
+
+## 2026-12-08 — 실제 Worker-path CI 재검증
+
+- 연결 경로: `tests/maintenance-request.test.mjs`에서 `tests/independent-writer-receiver.test.mjs`를 import하여 기존 고정 Intake CI에서 실행한다. Workflow bytes 변경 없음.
+- 첫 실행 `a6d047749ffdb14db877c7e24def628a9e8a6b1f` / run `48033171478`: Worker-path 테스트 3건 실패. 실제 guard 우선순위 및 원본 원장 파일 누락 시 uncoded 예외가 테스트 기대값과 달랐음.
+- 수정 `83950cef3b01472b577bdcfdd1655fab1276c4d4` / run `48033578827` / job `147364516261`: #6373 Worker 테스트 **9/9 PASS**, 전체 Intake CI SUCCESS. 다른 두 workflow `48033578843`, `48033579025`도 SUCCESS (3/3).
+- 실제 테스트별 코드: CONTROL_STAGE, MAIN_SHA REST guard, ADAPTER_LOAD, ADAPTER_EXECUTION pre-install, INSTALLED_SOURCE, ORIGIN_VERIFY admission guard, REPLAN_VALIDATION missing original ledger, ACCEPT_REQUEST, ADAPTER_EXECUTION invoked UNKNOWN/no-replay.
+- 원본 운영 이슈 #6373의 역사적 실패 단계와 설치 파일 무결성은 여전히 미확정. 소스 회귀 검증 성공을 운영 장애 해결로 해석하지 않는다.
