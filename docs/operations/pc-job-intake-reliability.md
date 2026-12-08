@@ -16,6 +16,19 @@ node tools/pc-job-request.mjs --status 6422
 
 CLI가 없는 일반 ChatGPT는 기존 GitHub 연결 도구의 Issue 생성에 `title: pc-job`, `labels: [pc-job]`, `body: JSON.stringify(request)`를 그대로 전달한다. CLI 부재를 전체 차단으로 만들지 않는다. 같은 공식 본문 검증을 유지하고 임의 제목·추가 필드를 넣지 않는다.
 
+### 승인 Manifest 지정 요청의 제출 전 확인
+
+`writer-install-preimage-readonly`에 `preimageManifestPath`와 `preimageManifestSha256`을 지정한 경우에만 적용한다. 기존 7필드 A 요청에는 이 확인을 추가하지 않는다.
+
+- 기존 requestId의 요청과 실행 흔적부터 확인한다. 기존 요청은 결과 회수를 우선하고 자동 재제출하지 않는다.
+- CLI의 `--submit`은 #6524에서 적용한 원격 Contents 조회 및 기존 `validatePreimageApproval` 계약을 재사용한다. `--prepare`는 여전히 로컬 형식 확인만 한다.
+- 직접 Connector 제출은 Issue 생성 전에 control 저장소 `ansqhd5774-Choi/zgmini-pc-control`의 최신 main에서 요청에 지정된 정확한 Manifest 경로를 조회한다. 업무 저장소 sourceSha와 control 저장소 Manifest revision은 구분한다. 유사한 파일명 또는 다른 승인 해시를 대체하지 않는다.
+- Contents 응답의 file/path/base64와 디코딩한 정확한 원본 바이트를 확인하고 SHA256을 요청의 승인 해시와 대조한다. JSON 재직렬화, 개행 정규화, Git blob SHA1 또는 임의 해시 대체를 하지 않는다. 기존 `controller/preimage-manifest-contract.mjs`의 승인 schema, 고정 sourceRoot, 허용 파일 범위와 수량, M/A 및 기존 nativeAfter 계약을 그대로 확인한다.
+- 경로 누락, 원본 해시 불일치, 승인 범위 위반 또는 검증 불가라면 해당 scoped 요청만 생성하지 않고 구체적인 이유를 기록한다. 기존 인증 CLI가 사용 가능하면 동일 검증기로 확인한다. 다른 정상 요청을 막거나 임의의 신규 승인을 만들지 않는다.
+- 이 사전 확인은 권한 부여가 아니다. 실제 실행 당시 GITHUB_SHA에 고정된 기존 Runtime Manifest 검증 및 단회 원장이 최종 판단한다. 조회와 생성 사이의 변경 가능성은 남는다.
+
+#6390에서 #6514·#6517·#6521의 6개 실행 당시 control SHA에 지정 파일이 존재하지 않았음을 확인했다. 다른 정상 승인 파일과 해시는 서로 달랐다. #6524는 기존 CLI 경로의 사전 검증을 구현했으며 직접 Connector 경로는 이 절차를 준수하는 방식이다. Connector 서버 자체에 새로운 자동 강제 검증이 설치됐다는 의미가 아니다.
+
 ## 생성 후 결과 확인
 
 댓글만 기다리지 않는다. Issue 번호가 들어간 `ZGMINI PC Job issue #<번호>` Run과 Job 결과를 함께 확인한다. 실행 성공 판정은 기존 PC 결과 JSON/TXT로 따로 한다.
