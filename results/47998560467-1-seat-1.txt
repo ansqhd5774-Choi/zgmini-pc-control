@@ -1,0 +1,9 @@
+schema=ZGMINI_PC_RESULT_V1
+jobId=run-47998560467-1-seat-1
+requestId=pc-1883-native-after-preimage-20261208-01b0-01
+operation=writer-install-preimage-readonly
+seat=1
+status=PASS
+code=PUBLIC_RESULT_CODE_REDACTED
+actualExecutionSha=137fb3fad922fa492f6dded461a151bd3913dea0
+reportTransfer={"status":"SUMMARY_ONLY","code":"PUBLIC_REPOSITORY_REDACTED"}
