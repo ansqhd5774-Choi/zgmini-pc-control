@@ -80,7 +80,15 @@ export async function inspectIonqRows(query,parsers,now=Date.now()){
      row.storedAt=t;
      row.status='INVALID_CONTRACT';
      const parsed=parsers[slot](JSON.parse(rows[0].body),new Date(now).toISOString().slice(0,10));
-     if(parsed)row.status='VALID';
+     if(parsed){
+      const points=slot==='filing'?Object.values(parsed.fields):parsed.series.flatMap(s=>s.points);
+      const valid=points.filter(p=>Number.isFinite(p?.value)).length;
+      row.totalPoints=points.length;
+      row.validPoints=valid;
+      row.missingPoints=points.length-valid;
+      row.periodEnd=slot==='filing'?parsed.periodEnd:parsed.anchor.periodEnd;
+      row.status='VALID';
+     }
     }
    }
   }catch{}
