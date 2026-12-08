@@ -1,5 +1,6 @@
 import {readOwnerApprovedSubmissionScope} from '../ci-approval/public-owner-submission-scope.mjs';
 import assert from 'node:assert/strict';
+import {normalizedResult as normalizeWriterReceipt} from '../tools/maintenance-agent.mjs';
 import fs from 'node:fs';
 import {createHash} from 'node:crypto';
 import os from 'node:os';
@@ -797,4 +798,27 @@ test('Writer B preparation stage diagnostics retain safe bounded codes and no-re
  assert.ok(source.includes('/^WRITER_(?:B|NATIVE)_[A-Z0-9_]{1,70}$/.test(error?.code??error?.message??\'\')'));
  assert.ok(source.includes('`WRITER_B_PREP_${preparationStage}_STOP`'));
  assert.ok(!source.includes('`WRITER_B_PREP_${error'));
+});
+
+test('Writer B fixed preparation stage errors survive receipt normalization without private data (#6373)',()=>{
+ const request={operation:'pc-writer-source-install',requestId:'12345678-1234-4123-8123-123456789abc',
+  targetControllerSha:null,writerEffectSha256:'c'.repeat(64)};
+ for(const stage of ['ACCEPT_REQUEST','INSTALLED_SOURCE','ORIGIN_VERIFY','CONTROL_STAGE',
+  'MAIN_SHA','ADAPTER_LOAD','REPLAN_VALIDATION','ADAPTER_EXECUTION']){
+  const code='WRITER_B_PREP_'+stage+'_STOP';
+  const result=normalizeWriterReceipt(request,{status:'BLOCKED',
+   lastPass:'REQUEST_MANIFEST_AND_UNIQUE_CLAIM_VALIDATED',
+   message:'PRIVATE_EXCEPTION',privateTrace:'SECRET'},code);
+  assert.equal(result.status,'BLOCKED',stage);
+  assert.equal(result.code,code,stage);
+  assert.equal(result.firstFail,code,stage);
+  assert.equal(result.automaticRetryAllowed,false,stage);
+  assert.equal(JSON.stringify(result).includes('PRIVATE_EXCEPTION'),false,stage);
+  assert.equal(JSON.stringify(result).includes('SECRET'),false,stage);
+  assert.deepEqual(normalizeWriterReceipt(request,result,result.code),result,stage);
+ }
+ const unknown=normalizeWriterReceipt(request,{status:'UNKNOWN'},'WRITER_B_OUTCOME_UNKNOWN_NO_REPLAY');
+ assert.equal(unknown.status,'UNKNOWN');
+ assert.equal(unknown.code,'WRITER_B_OUTCOME_UNKNOWN_NO_REPLAY');
+ assert.equal(unknown.automaticRetryAllowed,false);
 });
