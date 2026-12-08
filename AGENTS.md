@@ -1,3 +1,7 @@
+## 2026-12-08 셧다운 공식 미제공은 연결·수집 정상 (#1980 정정)
+
+검증된 2025년 10월 CPS/CPI 공식 미제공을 PC 장애·개발 BLOCKER로 재사용하지 않는다. 연결·응답 처리·저장이 정상이며 셧다운 사유가 확인된 이 사례는 NORMAL이다. 소비 계산의 PARTIAL은 별개의 내부 데이터 상태로 보존하고 추가 경고 문구·복구 요청·재수집·재설치·승인 요구를 만들지 않는다. [공통 정본](docs/operations/functional-provider-health-1980.md#공식-셧다운-자료-미제공-판정-정정--2026-12-08)이 과거 API 13/14·부분 1개 기록보다 우선한다. 실제 요청·파싱·저장 실패나 확인되지 않은 결측까지 정상으로 바꾸지는 않는다.
+
 ## Native 실행과 원격 관측의 구현 범위 — 2026-12-06
 
 **실PC 원격 관측 적용 완료:** Controller #6063 (`801fdd5…`), Receiver `166b93e…`, Watchdog `8666635…`가 설치됐고 일반챗 동일 독립 A [#6067](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6067)의 Native 선택·실행·완료와 JSON/TXT 원격 회수가 검증됐다. [실제 요청·15개 기능 적용 범위·증거 정본](docs/operations/native-source-compatibility.md)을 재사용한다. 과거 구형 조회의 Native 미지원 보고를 현재 상태로 복원하거나 같은 수명주기 시험을 반복하지 않는다. 업무 PARTIAL과 정확한 OS 종료 시각 미수집은 별도로 유지한다.
