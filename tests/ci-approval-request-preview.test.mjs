@@ -107,6 +107,20 @@ function public4135Fixture(){
   receiverWorkflow:file(controlHead,fixed.receiverWorkflowPath),
   adapter:file(controlHead,fixed.adapterPath)};
 }
+test('#6390 exact #4135 approval checkout retains pinned LF bytes and rejects CRLF bytes',()=>{
+ const x=public4135Fixture(),fixed=PUBLIC_WRITER_4135;
+ const bytes=x.requestInput.observation.bytes;
+ assert.equal(hash('sha256',bytes),fixed.manifestSha256);
+ const crlf=Buffer.from(bytes.toString('utf8').replace(/\n/g,'\r\n'));
+ assert.deepEqual(JSON.parse(crlf),JSON.parse(bytes));
+ assert.notEqual(hash('sha256',crlf),fixed.manifestSha256);
+ const blobSha=hash('sha1',Buffer.concat([Buffer.from('blob '+crlf.length+'\0'),crlf]));
+ x.requestInput.pin={...x.requestInput.pin,blobSha,sha256:hash('sha256',crlf)};
+ x.requestInput.observation={...x.requestInput.observation,blobSha,bytes:crlf};
+ const r=preparePublicWriter4135PolicyPreview(x);
+ check(r,'REJECTED');assert.equal(r.canInstall??false,false);
+ assert.equal(Object.hasOwn(r,'proposedPolicy'),false);
+});
 test('exact #4135 native preview binds future first attempt and separate final main pin without an installed grant',()=>{
  const x=public4135Fixture(),r=preparePublicWriter4135PolicyPreview(x);
  check(r,'PUBLIC_WRITER_POLICY_PREVIEW_ONLY');assert.equal(r.canInstall,false);
