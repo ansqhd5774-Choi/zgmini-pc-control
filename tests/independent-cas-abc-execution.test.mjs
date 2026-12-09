@@ -5,6 +5,22 @@ import {independentCasFiles} from '../tools/independent-cas-bundle-verifier.mjs'
 import {publishIndependentCoreSourceResultPair} from '../tools/independent-cas-watchdog-runtime.mjs';
 import {canReuseTerminalIndependentIssue} from '../tools/independent-cas-watchdog-runtime.mjs';
 import {renderBoundedReport} from '../controller/report-upload-verified.mjs';
+import {independentPublicReceipt,projectIndependentMaintenanceDiagnostics} from '../tools/independent-cas-watchdog-runtime.mjs';
+
+test('Writer failures expose code, stage, dependency and original result links without raw secrets',()=>{
+ const diagnostic={sourceKind:'APPROVED_AFTER',sourcePath:'worker/market-operational-refresh.mjs',dependencyPath:'worker/market-retired-breadth-domain.mjs',reason:'NOT_FOUND'};
+ const maintenanceDiagnostics={lastPass:'REQUEST_MANIFEST_AND_UNIQUE_CLAIM_VALIDATED',firstFail:'WRITER_B_IMPORT_MISSING_DEPENDENCY_STOP',importDiagnostics:{code:'WRITER_B_IMPORT_MISSING_DEPENDENCY_STOP',diagnostic},error:'SECRET_TOKEN',config:{token:'SECRET_TOKEN'}};
+ const body=independentPublicReceipt({issueNumber:6545,grade:'B',status:'BLOCKED',code:'WRITER_B_IMPORT_MISSING_DEPENDENCY_STOP',maintenanceRequestId:'21680000-2026-4910-8000-000000000003',maintenanceDiagnostics});
+ assert.match(body,/code=WRITER_B_IMPORT_MISSING_DEPENDENCY_STOP/);
+ assert.match(body,/REQUEST_MANIFEST_AND_UNIQUE_CLAIM_VALIDATED/);
+ assert.match(body,/worker\/market-retired-breadth-domain.mjs/);
+ assert.match(body,/maintenance-21680000-2026-4910-8000-000000000003.json/);
+ assert.doesNotMatch(body,/RESULT_REDACTED|SECRET_TOKEN/);
+ for(const code of ['WRITER_B_FUTURE_CONTRACT_STOP','INDEPENDENT_MAINTENANCE_PENDING','WRITER_NATIVE_CORE_REGISTERED'])
+  assert.match(independentPublicReceipt({issueNumber:1,grade:'B',status:'BLOCKED',code}),new RegExp('code='+code));
+ for(const bad of ['C:/Users/private.json','worker/../../private.json','worker/secret\nTOKEN'])
+  assert.equal(projectIndependentMaintenanceDiagnostics({importDiagnostics:{code:'WRITER_B_IMPORT_MISSING_DEPENDENCY_STOP',diagnostic:{...diagnostic,dependencyPath:bad}}}).importDiagnostics,undefined);
+});
 const sha=x=>createHash('sha256').update(x).digest('hex');
 const owner={id:327938088,login:'ansqhd5774-Choi'};
 const externalPins=()=>({schema:independentRuntimeManifestPinSchema,
@@ -93,6 +109,32 @@ test('unknown diagnostic code is redacted even if uppercase',async t=>{
  await pollIndependentController(f.opts);
  assert.match(f.comments[0].body,/code=RESULT_REDACTED/);
  assert.doesNotMatch(f.comments[0].body,/SECRET_PRIVATE_VALUE/);
+});
+
+test('old B blocked receipt publishes retained Receiver diagnostics once without another effect',async t=>{
+ const f=fixture(t,{title:'pc-writer-source-install'});
+ const requestId='21680000-2026-4910-8000-000000000003';
+ f.issue.body=JSON.stringify({requestId});
+ f.opts.executeBPort=async()=>{throw Error('MUST_NOT_REPLAY');};
+ const file=path.join(f.receipts,'independent-job-900.json');
+ fs.writeFileSync(file,JSON.stringify({schema:'ZGMINI_INDEPENDENT_JOB_RECEIPT_V1',issueNumber:900,grade:'B',bodyDigest:sha(f.issue.body),status:'BLOCKED',code:'WRITER_B_IMPORT_MISSING_DEPENDENCY_STOP',reportPublished:true,diagnosticPublished:true}));
+ const requests=path.join(f.opts.maintenanceRoot,'requests');fs.mkdirSync(requests,{recursive:true});
+ fs.writeFileSync(path.join(requests,sha(requestId)+'.json'),JSON.stringify({issueNumber:900,actor:owner.login,bodyDigest:sha(f.issue.body),result:{firstFail:'WRITER_B_IMPORT_MISSING_DEPENDENCY_STOP',importDiagnostics:{code:'WRITER_B_IMPORT_MISSING_DEPENDENCY_STOP',diagnostic:{sourceKind:'APPROVED_AFTER',sourcePath:'worker/a.mjs',dependencyPath:'worker/missing.mjs',reason:'NOT_FOUND'}}}}));
+ await pollIndependentController(f.opts);
+ assert.equal(f.effects,0);assert.equal(f.comments.length,1);
+ assert.match(f.comments[0].body,/worker\/missing.mjs/);
+ await pollIndependentController(f.opts);
+ assert.equal(f.effects,0);assert.equal(f.comments.length,1);
+});
+
+test('fresh B outcome retains diagnostics across executor, durable receipt and public comment',async t=>{
+ const f=fixture(t,{title:'pc-writer-source-install'});
+ f.issue.body=JSON.stringify({requestId:'21680000-2026-4910-8000-000000000003'});
+ f.opts.executeBPort=async()=>({status:'BLOCKED',code:'WRITER_B_INSERT_CONTRACT_STOP',maintenanceDiagnostics:{firstFail:'WRITER_B_INSERT_CONTRACT_STOP',guardCheck:'INSERT_POSITION_UNSUPPORTED',error:'SECRET_RAW_ERROR'}});
+ await pollIndependentController(f.opts);
+ assert.match(f.comments[0].body,/INSERT_POSITION_UNSUPPORTED/);
+ assert.doesNotMatch(f.comments[0].body,/SECRET_RAW_ERROR/);
+ assert.equal(JSON.parse(fs.readFileSync(path.join(f.receipts,'independent-job-900.json'))).maintenanceDiagnostics.guardCheck,'INSERT_POSITION_UNSUPPORTED');
 });
 
 test('external runtime manifest pins require exact schema, identities and both independent digests',()=>{

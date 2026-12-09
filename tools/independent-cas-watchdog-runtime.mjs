@@ -376,6 +376,7 @@ export async function executeIndependentJob(issue,{executeA,executeB}={}){
  return {status:result?.status??'UNKNOWN',code:result?.code??'RESULT_UNVERIFIED',grade,
   ...(executionSha?{actualExecutionSha:executionSha}:{}),
   ...(writerSummary?{writerSummary}:{}),
+  ...(grade==='B'?{maintenanceDiagnostics:projectIndependentMaintenanceDiagnostics(result?.maintenanceDiagnostics)}:{}),
   ...(grade==='A'&&issue.title==='pc-independent-research'&&result?.researchSummary?{researchSummary:result.researchSummary}:{})};
 }
 const PUBLIC_OPERATING_AUDIT_CODES=new Set(['OPERATING_AUDIT_READONLY_VERIFIED','OPERATING_AUDIT_EVIDENCE_INCOMPLETE','RUNNER_COMMAND_EXECUTED']);
@@ -629,10 +630,40 @@ export function deliverIndependentResearchReceipt(receipt,{receipts,run=execFile
   catch(error){if(/\(HTTP 404\)/.test(String(error.stderr??'')))throw Object.assign(Error('NOT_FOUND'),{status:404});throw Error('PRIVATE_RESEARCH_DELIVERY_PENDING');}
  }});
 }
+// Diagnostic codes are fixed machine identifiers, not raw error text. New Writer
+// stop codes must remain visible without another Watchdog allowlist deployment.
+const publicResultCode=code=>PUBLIC_RESULT_CODES.has(code)||
+ typeof code==='string'&&/^(?:WRITER_B_|WRITER_NATIVE_|INDEPENDENT_MAINTENANCE_|MAINTENANCE_)[A-Z0-9_]{1,80}$/.test(code);
+export function projectIndependentMaintenanceDiagnostics(value){
+ const out={};
+ for(const key of ['lastPass','firstFail','guardCheck','preimageCheck'])
+  if(typeof value?.[key]==='string'&&/^[A-Z][A-Z0-9_]{0,99}$/.test(value[key]))out[key]=value[key];
+ const v=value?.importDiagnostics;
+ const relative=p=>typeof p==='string'&&p.length<=180&&/^(?:scripts\/pc-writer|lib|worker)\/[A-Za-z0-9_./-]+$/.test(p)&&!p.split('/').some(x=>!x||x==='.'||x==='..');
+ const entry=d=>d?.sourceKind==='APPROVED_AFTER'&&relative(d.sourcePath)&&relative(d.dependencyPath)&&
+  ['NOT_FOUND','SYMLINK','NOT_FILE','SIZE','OUTSIDE_ROOT','READ_ERROR','UNAVAILABLE_OR_UNSAFE'].includes(d.reason)?
+  {sourceKind:d.sourceKind,sourcePath:d.sourcePath,dependencyPath:d.dependencyPath,reason:d.reason}:null;
+ const diagnostic=entry(v?.diagnostic);
+ if(v?.code==='WRITER_B_IMPORT_MISSING_DEPENDENCY_STOP'&&diagnostic){
+  out.importDiagnostics={code:v.code,diagnostic};
+  if(Array.isArray(v.diagnostics)&&v.diagnostics.length>=2&&v.diagnostics.length<=8&&
+   Number.isSafeInteger(v.diagnosticsOmitted)&&v.diagnosticsOmitted>=0&&v.diagnosticsOmitted<=1024){
+   const entries=v.diagnostics.map(entry);
+   if(entries.every(Boolean)&&JSON.stringify(entries[0])===JSON.stringify(diagnostic))
+    Object.assign(out.importDiagnostics,{diagnostics:entries,diagnosticsOmitted:v.diagnosticsOmitted});
+  }
+ }
+ return out;
+}
 export function independentPublicReceipt(receipt){
  const writerSummary=receipt.grade==='A'?projectIndependentWriterSummary(receipt.writerSummary):null;
  const status=['PASS','FAIL','BLOCKED','UNKNOWN','STATE_UNKNOWN','QUEUED','SUCCEEDED','POSTCHECK_PENDING'].includes(receipt.status)?receipt.status:'UNKNOWN';
- return '<!-- zgmini-independent-job:'+receipt.issueNumber+' -->\nIndependent Controller '+receipt.grade+' — '+status+'\n\nexecutionRoute=INDEPENDENT_WATCHDOG; issue='+receipt.issueNumber+'; code='+(PUBLIC_RESULT_CODES.has(receipt.code)?receipt.code:'RESULT_REDACTED')+
+ const diagnostics=receipt.grade==='B'?projectIndependentMaintenanceDiagnostics(receipt.maintenanceDiagnostics):{};
+ const requestId=receipt.grade==='B'&&/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(receipt.maintenanceRequestId??'')?receipt.maintenanceRequestId:null;
+ const resultBase='https://github.com/'+REPO+'/blob/main/results/maintenance-'+requestId;
+ return '<!-- zgmini-independent-job:'+receipt.issueNumber+' -->\nIndependent Controller '+receipt.grade+' — '+status+'\n\nexecutionRoute=INDEPENDENT_WATCHDOG; issue='+receipt.issueNumber+'; code='+(publicResultCode(receipt.code)?receipt.code:'RESULT_REDACTED')+
+  (Object.keys(diagnostics).length?'\n\nMAINTENANCE_DIAGNOSTICS: '+JSON.stringify(diagnostics):'')+
+  (requestId?'\n\nREQUEST_ID: '+requestId+'\n상세 결과: [JSON]('+resultBase+'.json) · [TXT]('+resultBase+'.txt)\n결과 파일이 아직 없으면 원본 요청의 Maintenance 결과 댓글을 확인합니다. 실행 효과를 재요청하지 않습니다.':'')+
   (receipt.grade==='A'&&status==='PASS'&&typeof receipt.actualExecutionSha==='string'&&/^[a-f0-9]{40}$/.test(receipt.actualExecutionSha)?'; actualExecutionSha='+receipt.actualExecutionSha:'')+
   (writerSummary?'\n\nWRITER_CALCULATION_DIAGNOSTICS: '+JSON.stringify(writerSummary):'')+
   (receipt.researchSummary?'\n\nRESEARCH_RESULT: '+JSON.stringify(projectIndependentResearchReceipt(receipt.researchSummary)):'');
@@ -665,6 +696,18 @@ function reusableTerminalIssueSnapshot(issue,receipts){
   if(!s.isFile()||s.isSymbolicLink()||s.nlink!==1||s.size>16384)return false;
   return canReuseTerminalIndependentIssue(issue,JSON.parse(fs.readFileSync(file,'utf8')));
  }catch{return false;}
+}
+function retainedMaintenanceDiagnostics(issue,maintenanceRoot){
+ try{
+  const request=JSON.parse(issue.body),id=request.requestId;
+  if(!/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(id??''))return {};
+  const base={maintenanceRequestId:id},file=path.join(maintenanceRoot,'requests',createHash('sha256').update(id).digest('hex')+'.json');
+  if(!fs.existsSync(file))return base;
+  const st=fs.lstatSync(file);if(!st.isFile()||st.isSymbolicLink()||st.nlink!==1||st.size>1024*1024)return base;
+  const ledger=JSON.parse(fs.readFileSync(file,'utf8'));
+  if(ledger.issueNumber!==issue.number||ledger.actor!==OWNER||ledger.bodyDigest!==createHash('sha256').update(issue.body).digest('hex'))return base;
+  return {...base,maintenanceDiagnostics:projectIndependentMaintenanceDiagnostics(ledger.result)};
+ }catch{return {};}
 }
 export async function pollIndependentController({installed,run=execFileSync,platform=process.platform,env=process.env,
  controlRoot=control,maintenanceRoot=maintenance,watchdogRoot=home,getReceiptDirectory,executeAPort,executeBPort}={}){
@@ -766,9 +809,10 @@ export async function pollIndependentController({installed,run=execFileSync,plat
      isolate('BLOCKED','REQUEST_CHANGED_AFTER_CLAIM',issue.number);continue;
     }
     resume=old.status==='QUEUED'&&old.resumeAllowed===true;
+    if(grade==='B'&&!resume)old={...old,...retainedMaintenanceDiagnostics(issue,maintenance)};
     priorReceipt=old;
-    if(!resume&&(!old.reportPublished||(old.researchSummary?.completed&&old.researchSummary.privateDelivery?.status!=='DELIVERED')||(!old.diagnosticPublished&&PUBLIC_RESULT_CODES.has(old.code))||(PUBLIC_OPERATING_AUDIT_CODES.has(old.code)&&old.publishedAuditCode!==old.code))&&publishIndependentJobReceipt(old,run,receipts)){
-     const tmp=file+'.publish.tmp';fs.writeFileSync(tmp,JSON.stringify({...old,reportPublished:true,diagnosticPublished:true,...(PUBLIC_OPERATING_AUDIT_CODES.has(old.code)?{publishedAuditCode:old.code}:{})})+'\n',{flag:'wx',mode:0o600});fs.renameSync(tmp,file);
+    if(!resume&&(!old.reportPublished||(grade==='B'&&old.publicReceiptRevision!==2)||(old.researchSummary?.completed&&old.researchSummary.privateDelivery?.status!=='DELIVERED')||(!old.diagnosticPublished&&publicResultCode(old.code))||(PUBLIC_OPERATING_AUDIT_CODES.has(old.code)&&old.publishedAuditCode!==old.code))&&publishIndependentJobReceipt(old,run,receipts)){
+     const tmp=file+'.publish.tmp';fs.writeFileSync(tmp,JSON.stringify({...old,reportPublished:true,diagnosticPublished:true,publicReceiptRevision:2,...(PUBLIC_OPERATING_AUDIT_CODES.has(old.code)?{publishedAuditCode:old.code}:{})})+'\n',{flag:'wx',mode:0o600});fs.renameSync(tmp,file);
     }
     if(!resume){
      // Opt-in only for the original two diagnostic requests; no global re-publication.
@@ -855,7 +899,8 @@ export async function pollIndependentController({installed,run=execFileSync,plat
      if(!ledger||ledger.status==='RUNNING')return {status:'QUEUED',code:'INDEPENDENT_MAINTENANCE_PENDING'};
      if(ledger.issueNumber!==issue.number||ledger.actor!==OWNER||ledger.bodyDigest!==createHash('sha256').update(issue.body).digest('hex'))
       return {status:'BLOCKED',code:'INDEPENDENT_MAINTENANCE_RECEIPT_MISMATCH'};
-     return {status:ledger.result?.status??ledger.status,code:ledger.result?.code??ledger.code??'INDEPENDENT_MAINTENANCE_RECEIPT'};
+     return {status:ledger.result?.status??ledger.status,code:ledger.result?.code??ledger.code??'INDEPENDENT_MAINTENANCE_RECEIPT',
+      maintenanceDiagnostics:projectIndependentMaintenanceDiagnostics(ledger.result)};
     })
    });}catch{result={status:'UNKNOWN',code:'INDEPENDENT_EXECUTION_OUTCOME_UNKNOWN'};}
    const terminal={...start,status:result.status,code:/^[A-Z0-9_]{1,100}$/.test(result.code??'')?result.code:'RESULT_REDACTED',
@@ -863,6 +908,8 @@ export async function pollIndependentController({installed,run=execFileSync,plat
     ...(result.actualExecutionSha?{actualExecutionSha:result.actualExecutionSha}:{}),
     ...(result.researchSummary?{researchSummary:projectIndependentResearchReceipt(result.researchSummary)}:{}),
    ...(result.writerSummary?{writerSummary:result.writerSummary}:{}),
+    ...(grade==='B'?{maintenanceRequestId:JSON.parse(issue.body).requestId,
+     maintenanceDiagnostics:projectIndependentMaintenanceDiagnostics(result.maintenanceDiagnostics)}:{}),
     resumeAllowed:result.status==='QUEUED'&&['MAINTENANCE_INSTALL_IN_PROGRESS','ALL_EXECUTION_SLOTS_BUSY','INDEPENDENT_MAINTENANCE_PENDING','RESEARCH_RUNNING','RESEARCH_RESOURCE_WAIT'].includes(result.code)};
    // An unchanged, already delivered Receiver-wait receipt needs no repeated
    // remote comment lookup. Never reuse delivery proof for a changed outcome.
@@ -875,7 +922,7 @@ export async function pollIndependentController({installed,run=execFileSync,plat
    const tmp=file+'.tmp';fs.writeFileSync(tmp,JSON.stringify(terminal)+'\n',{flag:'wx',mode:0o600});fs.renameSync(tmp,file);
    // Retry delivery from the durable terminal receipt, never the effect.
    if(!sameDeliveredWait&&publishIndependentJobReceipt(terminal,run,receipts)){
-    const published={...terminal,reportPublished:true,diagnosticPublished:true,...(PUBLIC_OPERATING_AUDIT_CODES.has(terminal.code)?{publishedAuditCode:terminal.code}:{})},tmp=file+'.published.tmp';
+    const published={...terminal,reportPublished:true,diagnosticPublished:true,publicReceiptRevision:2,...(PUBLIC_OPERATING_AUDIT_CODES.has(terminal.code)?{publishedAuditCode:terminal.code}:{})},tmp=file+'.published.tmp';
     fs.writeFileSync(tmp,JSON.stringify(published)+'\n',{flag:'wx',mode:0o600});fs.renameSync(tmp,file);
    }
    if(grade==='A'&&['core-status','consumption-r5-d1-api-readback-readonly'].includes(JSON.parse(issue.body)?.operation)){
