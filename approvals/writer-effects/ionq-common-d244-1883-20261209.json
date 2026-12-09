@@ -1,0 +1,48 @@
+{
+  "schema": "ZGMINI_WRITER_NATIVE_CORE_EFFECT_V1",
+  "mode": "ACTIVATE",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "candidateSourceSha": "32ab927a757a81f667485fe10547e9c40111205e",
+  "preimageIssueNumber": 6540,
+  "preimageRequestId": "pc-1883-d244-common-preimage-20261209-01",
+  "preimageManifestPath": "approvals/writer-preimage/ionq-common-d244-1883-20261209.json",
+  "preimageManifestSha256": "2666d5ba950ab41a4fb5c4461c7987c36b9d329b7cc97302367435bee5bd6800",
+  "preimageExecutionSha": "ab9cf2d5acab3d6601627214627616047ed91cf8",
+  "files": [
+    {
+      "path": "scripts/pc-writer/ionq-financial-history-publication.mjs",
+      "change": "M",
+      "afterSha256": "f95f992583f0d4fc142bc55e2d5dc94d9c239e819e7b880189756e8bc72ba64b"
+    },
+    {
+      "path": "lib/ionq-financial-history-public.mjs",
+      "change": "M",
+      "afterSha256": "549310cf9d48028c97c22e2ff24aaa977ff10178611a9362aad04661ec7f540a"
+    },
+    {
+      "path": "lib/ionq-financial-history-source.mjs",
+      "change": "M",
+      "afterSha256": "b9510a8d7c09c6d7520a7f5b4a8f82cc50ac058a718057149002f22500952068"
+    },
+    {
+      "path": "lib/ionq-financial-history.mjs",
+      "change": "M",
+      "afterSha256": "2d2e66b82213253fc7e13e0d126eaa37c3af4945779b55c3c7917dcd3690e3"
+    },
+    {
+      "path": "lib/ionq-filing-candidate.mjs",
+      "change": "M",
+      "afterSha256": "9d8b906ad10d58fe47047b6cb747a16989a2bc5c450e9d97f3192e2bdf895bb7"
+    },
+    {
+      "path": "lib/company-security-identity.mjs",
+      "change": "A",
+      "afterSha256": "3b12140fb424b24c79af1e4e86549849e2b6f3f292a745e4c9641ef3685c9fea"
+    },
+    {
+      "path": "lib/company-fiscal-calendar.mjs",
+      "change": "A",
+      "afterSha256": "18036cbe83364844d29a050536e36544f667886b9ed1b0fafe1c81eb82506972"
+    }
+  ]
+}
