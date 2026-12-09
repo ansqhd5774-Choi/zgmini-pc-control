@@ -1,0 +1,37 @@
+{
+  "schema": "ZGMINI_WRITER_PREIMAGE_SCOPE_APPROVAL_V1",
+  "status": "APPROVED_A_READONLY",
+  "scope": "PC_WRITER_APPROVED_SOURCE_PREIMAGE",
+  "sourceRoot": "projects/zgmini-earnings-history-pc-release",
+  "files": [
+    {
+      "path": "scripts/pc-writer/ionq-financial-history-publication.mjs",
+      "change": "M"
+    },
+    {
+      "path": "lib/ionq-financial-history-public.mjs",
+      "change": "M"
+    },
+    {
+      "path": "lib/ionq-financial-history-source.mjs",
+      "change": "M"
+    },
+    {
+      "path": "lib/ionq-financial-history.mjs",
+      "change": "M"
+    },
+    {
+      "path": "lib/ionq-filing-candidate.mjs",
+      "change": "M"
+    },
+    {
+      "path": "lib/company-security-identity.mjs",
+      "change": "A"
+    },
+    {
+      "path": "lib/company-fiscal-calendar.mjs",
+      "change": "A"
+    }
+  ],
+  "allowOtherPaths": false
+}
