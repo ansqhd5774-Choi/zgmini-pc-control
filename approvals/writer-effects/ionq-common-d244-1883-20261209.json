@@ -27,7 +27,7 @@
     {
       "path": "lib/ionq-financial-history.mjs",
       "change": "M",
-      "afterSha256": "2d2e66b82213253fc7e13e0d126eaa37c3af4945779b55c3c7917dcd3690e3"
+      "afterSha256": "2d2e66b82213253fc7e13e0d126eaaee37c3af4945779b55c3c7917dcd3690e3"
     },
     {
       "path": "lib/ionq-filing-candidate.mjs",
