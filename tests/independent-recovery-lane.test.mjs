@@ -215,14 +215,14 @@ test('different source revisions cannot concurrently update the recovery runtime
  const release=acquireRecoveryLaneUpdate(area,'a'.repeat(40));
  assert.throws(()=>acquireRecoveryLaneUpdate(area,'b'.repeat(40)),{code:'EEXIST'});
  release();const next=acquireRecoveryLaneUpdate(area,'b'.repeat(40));next();
- fs.rmdirSync(area);
+ fs.rmSync(area,{recursive:true});
 });
 test('a changed update owner cannot be released by another transaction',()=>{
  const area=fs.mkdtempSync(path.join(os.tmpdir(),'zgmini-recovery-update-'));
  const release=acquireRecoveryLaneUpdate(area,'a'.repeat(40)),owner=path.join(area,'active','owner.json');
  const previous=fs.readFileSync(owner);fs.writeFileSync(owner,JSON.stringify({nonce:'other'}));
  assert.throws(release,/CLAIM_CHANGED/);assert.equal(fs.existsSync(owner),true);
- fs.writeFileSync(owner,previous);release();fs.rmdirSync(area);
+ fs.writeFileSync(owner,previous);release();fs.rmSync(area,{recursive:true});
 });
 test('fixed recovery self-update authenticates source/spec without arbitrary commands or refs',()=>{
  const i=issue();i.title='pc-recovery-lane-update';i.body=JSON.stringify({schema:'ZGMINI_RECOVERY_LANE_UPDATE_REQUEST_V1',operation:'recovery-lane-update',
@@ -1306,3 +1306,27 @@ for(const [name,mutate] of [
  ['wrong transition digest',f=>f.transitionOwnerSha256='f'.repeat(64)],['legacy lease',f=>f.lease={pid:f.lease.pid,nonce:f.lease.nonce}],
  ['older lease',f=>f.lease={...f.lease,at:'2026-12-10T14:59:59Z'}]
 ])test('#6705 preclaim recovery denies '+name,()=>{const f=preclaimLeaseProof();mutate(f);assert.equal(!!verifyCasPreclaimLease(f),false);});
+
+test('#6705 recovery release archives exact owner without an ownerless active window',t=>{
+ const f=sharedTransitionFixture(t),release=acquireRecoveryLaneUpdate(f.area,'a'.repeat(40));
+ const raw=fs.readFileSync(f.owner),owner=JSON.parse(raw);
+ release();
+ assert.equal(fs.existsSync(f.active),false);
+ assert.deepEqual(fs.readFileSync(path.join(f.area,'recovery-released-'+owner.nonce,'owner.json')),raw);
+ const next=acquireWatchdogCasTransition(f.root,casTransitionSpec),nextRaw=fs.readFileSync(f.owner);
+ assert.throws(release,/CLAIM_CHANGED/);
+ assert.deepEqual(fs.readFileSync(f.owner),nextRaw);next.release();
+});
+test('#6705 recovery holder does not discard foreign active evidence',t=>{
+ const f=sharedTransitionFixture(t),release=acquireRecoveryLaneUpdate(f.area,'a'.repeat(40));
+ const extra=path.join(f.active,'foreign-evidence.json');fs.writeFileSync(extra,'preserve');
+ assert.throws(release,/CLAIM_CHANGED/);
+ assert.equal(fs.readFileSync(extra,'utf8'),'preserve');assert.equal(fs.existsSync(f.owner),true);
+});
+test('#6705 inert prepared recovery directory does not block a later shared claim',t=>{
+ const f=sharedTransitionFixture(t),prepared=path.join(f.area,'.active-prepared-00000000-0000-4000-8000-000000000001');
+ fs.mkdirSync(prepared);fs.writeFileSync(path.join(prepared,'owner.json'),'partial');
+ const cas=acquireWatchdogCasTransition(f.root,casTransitionSpec);cas.release();
+ const release=acquireRecoveryLaneUpdate(f.area,'a'.repeat(40));release();
+ assert.equal(fs.readFileSync(path.join(prepared,'owner.json'),'utf8'),'partial');
+});
