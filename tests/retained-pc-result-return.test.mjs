@@ -1,6 +1,10 @@
 import test from 'node:test';import assert from 'node:assert/strict';import{createHash}from'node:crypto';
-import{prepareRetainedPcEvidence,deliverRetainedPcEvidence}from'../tools/return-retained-pc-result.mjs';
+import{prepareRetainedPcEvidence,deliverRetainedPcEvidence,retainedPcApiRoute}from'../tools/return-retained-pc-result.mjs';
 const hash=x=>createHash('sha256').update(x).digest('hex');
+test('repository identity GET has no trailing slash while child resources retain one separator',()=>{
+ assert.equal(retainedPcApiRoute(''),'repos/ansqhd5774-Choi/zgmini-pc-control');
+ assert.equal(retainedPcApiRoute('issues/6549'),'repos/ansqhd5774-Choi/zgmini-pc-control/issues/6549');
+});
 function fixture(){
  const request={schema:'ZGMINI_PC_JOB_V1',requestId:'pc-retained-fixture-20261210',operation:'writer-install-preimage-readonly',sourceRepository:'ansqhd5774-Choi/zgmini',sourceBranch:'main',sourceSha:'a'.repeat(40)};
  const issue={number:6549,title:'pc-job',body:JSON.stringify(request),user:{id:327938088,login:'ansqhd5774-Choi'}};

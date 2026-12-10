@@ -6,6 +6,7 @@ import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {publicPcReportProjection} from '../controller/common.mjs';
 const repository='ansqhd5774-Choi/zgmini-pc-control';
+export const retainedPcApiRoute=route=>'repos/'+repository+(route?'/'+route:'');
 const digest=b=>createHash('sha256').update(b).digest('hex');
 const need=(x,code)=>{if(!x)throw Object.assign(Error(code),{code});};
 export function prepareRetainedPcEvidence({issue,ledger}){
@@ -54,7 +55,7 @@ export async function deliverRetainedPcEvidence(prepared,{api}){
 async function main(args){
  need(args.length===2&&args[0]==='--issue'&&/^[1-9][0-9]*$/.test(args[1]),'RETAINED_ARGS');
  const gh='C:/Program Files/GitHub CLI/gh.exe';
- const api=async(route,method='GET',body)=>{try{return JSON.parse(execFileSync(gh,['api','repos/'+repository+'/'+route,'--method',method,...(body?['--input','-']:[])],{encoding:'utf8',windowsHide:true,maxBuffer:8*1024*1024,stdio:['pipe','pipe','pipe'],...(body?{input:JSON.stringify(body)}:{})}));}catch(e){if(/HTTP 404/.test(String(e.stderr??'')))throw Object.assign(Error('NOT_FOUND'),{status:404});throw Error('RETAINED_DELIVERY_API');}};
+ const api=async(route,method='GET',body)=>{try{return JSON.parse(execFileSync(gh,['api',retainedPcApiRoute(route),'--method',method,...(body?['--input','-']:[])],{encoding:'utf8',windowsHide:true,maxBuffer:8*1024*1024,stdio:['pipe','pipe','pipe'],...(body?{input:JSON.stringify(body)}:{})}));}catch(e){if(/HTTP 404/.test(String(e.stderr??'')))throw Object.assign(Error('NOT_FOUND'),{status:404,code:'RETAINED_METADATA_NOT_FOUND'});throw Object.assign(Error('RETAINED_DELIVERY_API'),{code:'RETAINED_DELIVERY_API'});}};
  const repo=await api('');need(repo.id===1442936296&&repo.owner?.id===327938088,'RETAINED_REPOSITORY');
  const user=JSON.parse(execFileSync(gh,['api','user'],{encoding:'utf8',windowsHide:true}));need(user.id===327938088&&user.login==='ansqhd5774-Choi','RETAINED_ACTOR');
  const issue=await api('issues/'+args[1]),request=JSON.parse(issue.body);
