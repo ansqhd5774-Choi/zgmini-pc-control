@@ -781,7 +781,7 @@ export function acquireWatchdogCasTransition(root,{requestId,targetSourceSha,app
   need(fs.readFileSync(ownerFile).equals(raw),'INSTALL_WATCHDOG_TRANSITION_OWNER_CHANGED');
   return true;
  };
- return {assertOwned,release(){
+ return {assertOwned,ownerSha256:hash(raw),release(){
   assertOwned();
   archiveWatchdogCasTransition(root,raw);released=true;
  }};
@@ -795,7 +795,26 @@ export function finishWatchdogCasTransition(result,transition){
  try{transition.release();return {...result,watchdogTransitionRelease:'VERIFIED'};}
  catch{return {...result,watchdogTransitionRelease:'UNVERIFIED',watchdogTransitionReleaseCode:'INSTALL_WATCHDOG_TRANSITION_RELEASE_UNVERIFIED'};}
 }
-export function selectWatchdogCasTransitionRecovery({owner,approval,approvalSha256,ownerAlive,leaseAbsent,journal,backupAbsent,preimageVerified,postimageVerified,reconciled}={}){
+// A durable checkpoint is written only after the exact in-lease file,
+// protection, external-pin and READY2 checks, before releasing the lease.
+// Its current postimage and origin must still be independently verified.
+export function verifyCasPostreleaseCheckpoint({checkpoint,ownerSha256,approval,journal,manifestSha256,snapshotSha256,currentOwner}={}){
+ return checkpoint?.schema==='ZGMINI_WATCHDOG_CAS_POSTCHECK_V1'&&
+  checkpoint.requestId===approval?.requestId&&checkpoint.sourceSha===approval?.sourceSha&&
+  /^[a-f0-9]{64}$/.test(ownerSha256??'')&&checkpoint.transitionOwnerSha256===ownerSha256&&
+  /^[a-f0-9]{64}$/.test(manifestSha256??'')&&checkpoint.manifestSha256===manifestSha256&&
+  /^[a-f0-9]{64}$/.test(snapshotSha256??'')&&checkpoint.snapshotSha256===snapshotSha256&&
+  Number.isSafeInteger(currentOwner?.pid)&&currentOwner.pid>0&&typeof currentOwner.nonce==='string'&&currentOwner.nonce.length>0&&
+  checkpoint.newPid===currentOwner.pid&&checkpoint.newNonce===currentOwner.nonce&&
+  Number.isFinite(Date.parse(checkpoint.at))&&Number.isFinite(Date.parse(journal?.at))&&
+  Date.parse(checkpoint.at)<=Date.parse(journal.at)&&
+  journal?.schema==='ZGMINI_INDEPENDENT_CAS_INSTALL_RESULT_V1'&&
+  journal.requestId===approval.requestId&&journal.sourceSha===approval.sourceSha&&
+  journal.stage==='READY2_AND_POSTCHECK_VERIFIED'&&
+  ((journal.status==='RUNNING'&&journal.code==='INSTALL_POSTCHECK_VERIFIED_BEFORE_RELEASE')||
+   journal.status==='STATE_UNKNOWN');
+}
+export function selectWatchdogCasTransitionRecovery({owner,approval,approvalSha256,ownerAlive,leaseAbsent,journal,backupAbsent,preimageVerified,postimageVerified,reconciled,checkpointVerified}={}){
  if(owner?.schema!=='ZGMINI_WATCHDOG_CAS_TRANSITION_V1'||Object.hasOwn(owner,'sourceSha')||
   !Number.isSafeInteger(owner.pid)||owner.pid<=0||!(/^[a-f0-9-]{36}$/.test(owner.nonce??''))||
   !Number.isFinite(Date.parse(owner.at))||ownerAlive!==false||leaseAbsent!==true||
@@ -810,8 +829,9 @@ export function selectWatchdogCasTransitionRecovery({owner,approval,approvalSha2
  if(journal.status==='ROLLED_BACK'&&preimageVerified===true)return 'TERMINAL_ROLLBACK';
  if(journal.status==='STATE_UNKNOWN'&&journal.stage==='NEW_ORIGIN_VERIFIED'&&
   validateReconciledInstallReceipt(reconciled,journal,approval)&&postimageVerified===true)return 'RECONCILED_PASS';
- // A released maintenance lease is not sufficient evidence of success. The
- // post-release crash route needs a separate full activation proof.
+ if(journal.stage==='READY2_AND_POSTCHECK_VERIFIED'&&['RUNNING','STATE_UNKNOWN'].includes(journal.status)&&
+  checkpointVerified===true&&postimageVerified===true)return 'POSTRELEASE_READBACK';
+ // A released maintenance lease alone is never sufficient.
  return null;
 }
 // Explicit, approved operator reconciliation for current 19-to-19 refreshes.
@@ -831,7 +851,10 @@ function reconcileWatchdogCasTransition(id,approvalDigest){
   direct(file);return fs.readFileSync(file);
  };
  const absent=file=>{try{fs.lstatSync(file);return false;}catch(e){if(e.code==='ENOENT')return true;throw e;}};
- const journalBytes=optionalBytes(journalFile),reconciledBytes=optionalBytes(reconciledFile);
+ const checkpointFile=path.join(backup,'POSTCHECK.json');
+ const journalBytes=optionalBytes(journalFile),reconciledBytes=optionalBytes(reconciledFile),checkpointBytes=optionalBytes(checkpointFile);
+ const checkpoint=checkpointBytes?JSON.parse(checkpointBytes):null;
+ let checkpointVerified=false;
  const journal=journalBytes?JSON.parse(journalBytes):null,reconciled=reconciledBytes?JSON.parse(reconciledBytes):null;
  const leaseAbsent=()=>absent(maint+'/leases/controller-install')&&absent(maint+'/leases/controller-recovery');
  const preimage=()=>{
@@ -865,6 +888,8 @@ function reconcileWatchdogCasTransition(id,approvalDigest){
   if(!snapshot.oldOwner?.nonce||current.pid===snapshot.oldOwner.pid||current.nonce===snapshot.oldOwner.nonce||
    !activationReady(load(home+'/STATUS.json'),current.pid,false))return false;
   witness('ATTEST',current.pid);assertCurrentRefreshExternalPins(a);
+  checkpointVerified=verifyCasPostreleaseCheckpoint({checkpoint,ownerSha256:hash(raw),approval:a,journal,
+   manifestSha256:state.manifestSha256,snapshotSha256:hash(fs.readFileSync(snapshotFile)),currentOwner:current});
   const fresh=load(home+'/receiver/owner.json');
   return fresh.pid===current.pid&&fresh.nonce===current.nonce&&activationReady(load(home+'/STATUS.json'),fresh.pid,false)&&
    readRefreshPreimage().manifestSha256===state.manifestSha256;
@@ -872,11 +897,13 @@ function reconcileWatchdogCasTransition(id,approvalDigest){
  const verify=()=>{
   need(fs.readFileSync(ownerFile).equals(raw)&&alive(owner.pid)===false&&leaseAbsent(),'INSTALL_WATCHDOG_TRANSITION_RECOVERY_UNVERIFIED');
   const equal=(x,y)=>x===null||y===null?x===y:x.equals(y);
-  need(equal(optionalBytes(journalFile),journalBytes)&&equal(optionalBytes(reconciledFile),reconciledBytes),'INSTALL_WATCHDOG_TRANSITION_JOURNAL_DRIFT');
+  need(equal(optionalBytes(journalFile),journalBytes)&&equal(optionalBytes(reconciledFile),reconciledBytes)&&
+   equal(optionalBytes(checkpointFile),checkpointBytes),'INSTALL_WATCHDOG_TRANSITION_JOURNAL_DRIFT');
   const preimageVerified=(journal===null||journal.status==='ROLLED_BACK')&&preimage();
-  const postimageVerified=(journal?.status==='PASS'||journal?.status==='STATE_UNKNOWN')&&postimage();
+  checkpointVerified=false;
+  const postimageVerified=['PASS','STATE_UNKNOWN','RUNNING'].includes(journal?.status)&&postimage();
   return selectWatchdogCasTransitionRecovery({owner,approval:a,approvalSha256:approvalDigest,ownerAlive:alive(owner.pid),
-   leaseAbsent:leaseAbsent(),journal,backupAbsent:absent(backup),preimageVerified,postimageVerified,reconciled});
+   leaseAbsent:leaseAbsent(),journal,backupAbsent:absent(backup),preimageVerified,postimageVerified,reconciled,checkpointVerified});
  };
  const mode=verify();need(mode&&verify()===mode,'INSTALL_WATCHDOG_TRANSITION_RECOVERY_UNVERIFIED');
  archiveWatchdogCasTransition(home,raw);
@@ -1067,6 +1094,15 @@ export async function main(args=process.argv.slice(2),candidateEvidence={}){
      for(const d of destinations){direct(d.file);need(fs.readFileSync(d.file).equals(d.bytes),'INSTALL_POSTCHECK_BYTES_MISMATCH');}
      assertCurrentRefreshExternalPins(a);
       stage='READY2_AND_POSTCHECK_VERIFIED';
+     transition.assertOwned();
+     const checkpoint={schema:'ZGMINI_WATCHDOG_CAS_POSTCHECK_V1',requestId:a.requestId,sourceSha:a.sourceSha,
+      transitionOwnerSha256:transition.ownerSha256,manifestSha256:hash(fs.readFileSync(install)),
+      snapshotSha256:hash(fs.readFileSync(backup+'/SNAPSHOT.json')),newPid:owner.pid,newNonce:owner.nonce,at:new Date().toISOString()};
+     const checkpointFile=backup+'/POSTCHECK.json',checkpointBytes=Buffer.from(JSON.stringify(checkpoint)+'\n');
+     const checkpointFd=fs.openSync(checkpointFile,'wx');
+     try{fs.writeFileSync(checkpointFd,checkpointBytes);fs.fsyncSync(checkpointFd);}finally{fs.closeSync(checkpointFd);}
+     need(fs.readFileSync(checkpointFile).equals(checkpointBytes),'INSTALL_POSTCHECK_CHECKPOINT_DRIFT');
+     record('RUNNING','INSTALL_POSTCHECK_VERIFIED_BEFORE_RELEASE');
      transition.assertOwned();lock.release();lockReleased=true;
      for(let k=0;k<35;k++){
       const live=load(home+'/STATUS.json'),current=load(home+'/receiver/owner.json');
