@@ -91,6 +91,26 @@ Function ExactChildArgs(binary,script,arg,raw)
   Next
  Next
 End Function
+' Fixed paths and arguments contain no whitespace. Only exact tokens,
+' optionally individually quoted, are accepted for this recovery child.
+Function ExactRecoveryArgs(binary,script,mode,originalId,sourceSha,raw)
+ Dim re,normalized,tokens,expected,i,q
+ ExactRecoveryArgs=False
+ If IsNull(raw) Then Exit Function
+ Set re=New RegExp
+ re.Pattern=" +"
+ re.Global=True
+ normalized=re.Replace(LCase(Trim(Replace(Replace(CStr(raw),vbTab," "),"/","\")))," ")
+ tokens=Split(normalized," ")
+ expected=Array(LCase(binary),LCase(script),LCase(mode),"--request-id",LCase(originalId),"--source-sha",LCase(sourceSha))
+ If UBound(tokens)<>UBound(expected) Then Exit Function
+ q=Chr(34)
+ For i=0 To UBound(expected)
+  If tokens(i)<>expected(i) And tokens(i)<>q & expected(i) & q Then Exit Function
+ Next
+ If Err.Number<>0 Then Exit Function
+ ExactRecoveryArgs=True
+End Function
 Function ChildOf(child,parent)
  ChildOf=False
  Dim cb,pb,cs,ps
@@ -105,9 +125,13 @@ Function ChildOf(child,parent)
  If CLng(child.ParentProcessId)<>CLng(parent.ProcessId) Or Err.Number<>0 Then Exit Function
  ChildOf=True
 End Function
-Dim installerMode
+Dim installerMode,recoveryMode
  installerMode=False
-If WScript.Arguments.Count=6 Then
+ recoveryMode=False
+If WScript.Arguments.Count=8 Then
+ If UCase(CStr(WScript.Arguments(0)))<>"ATTEST_RECOVERY" Then Deny
+ recoveryMode=True
+ElseIf WScript.Arguments.Count=6 Then
  If UCase(CStr(WScript.Arguments(0)))<>"ATTEST_INSTALLER" Then Deny
  installerMode=True
 ElseIf WScript.Arguments.Count=2 Then
@@ -135,7 +159,7 @@ If watchBorn="" Or watchSid="" Then Deny
 elapsed=AgeSeconds(watchBorn)
 ' Guardian resets its restart counter after 600 seconds of normal Watchdog
 ' runtime. A younger process must not be rotated.
-If Not installerMode And UCase(CStr(WScript.Arguments(0)))<>"ATTEST" And elapsed<600 Then Deny
+If Not installerMode And Not recoveryMode And UCase(CStr(WScript.Arguments(0)))<>"ATTEST" And elapsed<600 Then Deny
 If Not PidOk(watch.ParentProcessId) Then Deny
 guardianPid=CLng(watch.ParentProcessId)
 Set guardian=OnlyProcess(svc,guardianPid)
@@ -148,6 +172,36 @@ guardianSid=OwnerSid(guardian)
 If guardianBorn="" Or guardianSid<>watchSid Or guardianBorn>watchBorn Then Deny
 If CStr(guardian.SessionId)<>CStr(watch.SessionId) Then Deny
 If Err.Number<>0 Then Deny
+' New read-only recovery-child attestation. No rotation or process effect.
+' Verify the exact staged program, request, source, mode and living ancestry.
+If recoveryMode Then
+ Dim recoveryChild,recoveryWorker,stageId,originalId,sourceSha,mode,recoveryPattern,recoveryPath,recoveryWorkerPath
+ If Not PidOk(WScript.Arguments(2)) Or Not PidOk(WScript.Arguments(3)) Then Deny
+ stageId=LCase(CStr(WScript.Arguments(4)))
+ originalId=LCase(CStr(WScript.Arguments(5)))
+ sourceSha=LCase(CStr(WScript.Arguments(6)))
+ mode=LCase(CStr(WScript.Arguments(7)))
+ Set recoveryPattern=New RegExp
+ recoveryPattern.Pattern="^pc-[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$"
+ If Not recoveryPattern.Test(stageId) Then Deny
+ recoveryPattern.Pattern="^pc-update-[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$"
+ If Not recoveryPattern.Test(originalId) Then Deny
+ recoveryPattern.Pattern="^[a-f0-9]{40}$"
+ If Not recoveryPattern.Test(sourceSha) Then Deny
+ If mode<>"inspect-installed-final" And mode<>"reconcile-installed" Then Deny
+ Set recoveryChild=OnlyProcess(svc,CLng(WScript.Arguments(2)))
+ Set recoveryWorker=OnlyProcess(svc,CLng(WScript.Arguments(3)))
+ If recoveryChild Is Nothing Or recoveryWorker Is Nothing Then Deny
+ If Not ChildOf(recoveryChild,recoveryWorker) Or Not ChildOf(recoveryWorker,watch) Or Not ChildOf(watch,guardian) Then Deny
+ If LCase(Replace(CStr(recoveryChild.ExecutablePath),"/","\"))<>nodePath Or LCase(Replace(CStr(recoveryWorker.ExecutablePath),"/","\"))<>nodePath Then Deny
+ recoveryPath="e:\zgmini\automation\pc-watchdog\recovery-lane\sources\" & stageId & "\tools\maintenance-recovery.mjs"
+ recoveryWorkerPath="e:\zgmini\automation\pc-watchdog\independent-recovery-lane.mjs"
+ If Not ExactRecoveryArgs(nodePath,recoveryPath,mode,originalId,sourceSha,recoveryChild.CommandLine) Then Deny
+ If Not ExactChildArgs(nodePath,recoveryWorkerPath,"--poll",recoveryWorker.CommandLine) Then Deny
+ If Err.Number<>0 Then Deny
+ WScript.Echo "WATCHDOG_RECOVERY_CHILD_ATTESTED"
+ WScript.Quit 0
+End If
 ' Read-only extension. The Guardian checks above are unchanged; require
 ' the exact live installer -> recovery worker -> Watchdog chain.
 If installerMode Then
