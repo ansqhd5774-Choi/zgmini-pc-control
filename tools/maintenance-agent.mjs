@@ -191,6 +191,32 @@ const safeCode=value=>typeof value==="string"&&/^[A-Z][A-Z0-9_]{0,79}$/.test(val
 const isSha=value=>typeof value==="string"&&SHA40.test(value);
 const safeString=(value,pattern)=>typeof value==="string"&&pattern.test(value)?value:null;
 
+// Diagnostic projection only: no arbitrary error string or stderr is
+// returned. A bare 403 is not proof of quota exhaustion.
+export function repositoryFailureCode(stage,error,{invalidResponse=false}={}){
+  if(stage!=="GRAPHQL"&&stage!=="REST")return "GITHUB_REPOSITORY_CHECK_FAILED";
+  const prefix="GITHUB_REPOSITORY_"+stage+"_";
+  if(invalidResponse)return prefix+"INVALID_RESPONSE";
+  const err=error??{};
+  const raw=[err.stderr,err.stdout,err.message].map(v=>
+    typeof v==="string"?v.slice(0,8192):Buffer.isBuffer(v)?v.subarray(0,8192).toString("utf8"):"").join("\n");
+  if(/\bsecondary rate limit\b|\babuse detection\b/i.test(raw))return prefix+"SECONDARY_RATE_LIMIT";
+  if(/\bAPI rate limit exceeded\b|\brate limit exceeded\b|\brate limit has been exceeded\b|\bRATE_LIMITED\b|\bHTTP\s+429\b/i.test(raw))
+    return prefix+"RATE_LIMIT";
+  if(/\bHTTP\s+401\b|\bbad credentials\b|\bauthentication required\b|\bnot logged into\b|\bgh auth login\b|\btoken has expired\b/i.test(raw))
+    return prefix+"AUTH_FAILED";
+  if(/\bHTTP\s+403\b|\bresource not accessible\b|\bFORBIDDEN\b/i.test(raw))
+    return prefix+"ACCESS_DENIED";
+  if(err.code==="ENOENT"||err.code==="EACCES"||err.code==="EPERM")return prefix+"CLI_UNAVAILABLE";
+  if(err.code==="ETIMEDOUT"||err.code==="ERR_CHILD_PROCESS_TIMEOUT"||
+    /\b(?:timed out|timeout|deadline exceeded)\b/i.test(raw))return prefix+"TIMEOUT";
+  if(["ECONNRESET","ECONNREFUSED","ENOTFOUND","EAI_AGAIN","ENETUNREACH","EHOSTUNREACH"].includes(err.code)||
+    /\b(?:connection reset|connection refused|could not resolve host|no such host|network is unreachable|TLS handshake|dial tcp)\b/i.test(raw))
+    return prefix+"TRANSPORT_FAILED";
+  if(/\bHTTP\s+5\d\d\b/i.test(raw))return prefix+"UPSTREAM_FAILED";
+  return prefix+"CHECK_FAILED";
+}
+
 function defaultExecFile(file,args,options={}){
   const {onSpawn,onExit,onSpawnError,...execOptions}=options;
   const notify=(callback,value)=>{try{if(typeof callback==='function')callback(Object.freeze(value));}catch{/* telemetry cannot change child execution */}};
@@ -1087,16 +1113,23 @@ export function createMaintenanceAgent({
       fs.rmdirSync(lease.dir);
     }catch{throw coded("REPORT_UPLOAD_MUTEX_RELEASE_FAILED");}
   }
+  // Only repository admission reads use the detailed, bounded classifier.
+  // No extra probe, retry or cached authorization.
+  async function repositoryJson(args,stage){
+    let response;
+    try{response=await github(args);}
+    catch(error){throw coded(repositoryFailureCode(stage,error));}
+    try{return parseJsonOutput(response,"GITHUB_REPOSITORY_RESPONSE_INVALID");}
+    catch{throw coded(repositoryFailureCode(stage,null,{invalidResponse:true}));}
+  }
   async function repositoryAllowed(){
-    const info=await githubJson(["repo","view",repo,"--json","isPrivate,nameWithOwner"],
-      "GITHUB_REPOSITORY_CHECK_FAILED");
+    const info=await repositoryJson(["repo","view",repo,"--json","isPrivate,nameWithOwner"],"GRAPHQL");
     if(info?.nameWithOwner!==repo)throw coded("GITHUB_REPOSITORY_IDENTITY_UNVERIFIED");
     if(info.isPrivate===true)return 'PRIVATE';
     if(info.isPrivate!==false)throw coded("GITHUB_REPOSITORY_IDENTITY_UNVERIFIED");
     // In Public, only a source intake may run. Authenticate the numeric repo
     // and owner through the canonical GitHub REST API; this never grants B.
-    const canonical=await githubJson(["api","repos/"+repo],
-      "GITHUB_REPOSITORY_CHECK_FAILED");
+    const canonical=await repositoryJson(["api","repos/"+repo],"REST");
     if(canonical?.id!==1442936296||canonical.full_name!==repo||
        canonical.owner?.id!==327938088||
        canonical.owner?.login!=='ansqhd5774-Choi'||

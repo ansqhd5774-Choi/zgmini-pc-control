@@ -164,7 +164,7 @@ function fixture(t,{privateRepo=true,actor=ACTOR,labels=["pc-maintenance"],
   extraIssueSummaries=[],extraIssueDetails=[],progressError=null,
   s6RawManifest=null,s6Status=null,s6ApplyResult=null,s6ApplyError=null,
   s6ApplyRaw=null,publicMetadataPatch={},requestPatch={},
-  publicCiProof=null,publicOwnerProof=null,installedCiPolicy=null,continuationProof=null,independentExecution=false,independentReceiverDispatch=()=>false}={}){
+  publicCiProof=null,publicOwnerProof=null,installedCiPolicy=null,continuationProof=null,independentExecution=false,independentReceiverDispatch=()=>false,repositoryFaults={}}={}){
   const root=fs.mkdtempSync(path.join(os.tmpdir(),"zgmini-maintainer-agent-test-"));
   t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
   const leaseRoot=path.join(root,"leases");fs.mkdirSync(leaseRoot);
@@ -189,6 +189,8 @@ function fixture(t,{privateRepo=true,actor=ACTOR,labels=["pc-maintenance"],
     assert.equal(options.shell,false);
     if(file==="gh"||file.endsWith("/GitHub CLI/gh.exe")){
       if(args[0]==="repo"&&args[1]==="view"){
+        if(repositoryFaults.graphql)throw repositoryFaults.graphql;
+        if(repositoryFaults.graphqlInvalid)return {stdout:"not-json"};
         return {stdout:JSON.stringify({isPrivate:privateRepo,nameWithOwner:REPO})};
       }
       if(args[0]==="issue"&&args[1]==="list"){
@@ -202,6 +204,10 @@ function fixture(t,{privateRepo=true,actor=ACTOR,labels=["pc-maintenance"],
         return {stdout:JSON.stringify(extraIssueDetails.find(row=>row.number===number)??issue)};
       }
       if(args[0]==="api"){
+        if(args[1]===`repos/${REPO}`){
+          if(repositoryFaults.rest)throw repositoryFaults.rest;
+          if(repositoryFaults.restInvalid)return {stdout:"not-json"};
+        }
         if(continuationProof&&(args[1].includes('/contents/approvals/maintenance-handoffs/')||args[1].endsWith('/pulls/99')))
           return {stdout:JSON.stringify(await continuationProof(args[1].slice(`repos/${REPO}/`.length)))};
         if(publicCiProof&&args[1]===`repos/${REPO}/issues/${issue.number}`){
@@ -2936,4 +2942,50 @@ test('settled independent Watchdog and Writer requests skip redundant remote rea
   const bad=await agent.pollOnce();assert.ok(views>previous);
   assert.ok(bad.some(x=>x.code==='REQUEST_ID_REUSE_CONFLICT'));
  }
+});
+
+import {repositoryFailureCode} from "../tools/maintenance-agent.mjs";
+for(const stage of ["GRAPHQL","REST"]){
+  for(const [cause,error] of [
+    ["RATE_LIMIT",{stderr:"gh: API rate limit exceeded (HTTP 403)"}],
+    ["SECONDARY_RATE_LIMIT",{stderr:"You have exceeded a secondary rate limit (HTTP 403)"}],
+    ["RATE_LIMIT",{stderr:"gh: HTTP 429"}],
+    ["AUTH_FAILED",{stderr:"HTTP 401: Bad credentials"}],
+    ["ACCESS_DENIED",{stderr:"HTTP 403"}],
+    ["CLI_UNAVAILABLE",{code:"ENOENT"}],
+    ["TIMEOUT",{code:"ETIMEDOUT"}],
+    ["TRANSPORT_FAILED",{code:"ECONNRESET"}],
+    ["UPSTREAM_FAILED",{stderr:"HTTP 503"}],
+    ["CHECK_FAILED",{message:"unclassified diagnostic SECRET_TEST_VALUE"}],
+  ])test("repository diagnostics "+stage+" "+cause,()=>{
+    assert.equal(repositoryFailureCode(stage,error),"GITHUB_REPOSITORY_"+stage+"_"+cause);
+  });
+  test("repository invalid response "+stage,()=>{
+    assert.equal(repositoryFailureCode(stage,null,{invalidResponse:true}),"GITHUB_REPOSITORY_"+stage+"_INVALID_RESPONSE");
+  });
+}
+test("repository admission GraphQL failure stops before issue lookup and REST admission",async t=>{
+  const f=fixture(t,{repositoryFaults:{graphql:Object.assign(Error("secret"),{stderr:"HTTP 401"})}});
+  await assert.rejects(f.agent.pollOnce(),{code:"GITHUB_REPOSITORY_GRAPHQL_AUTH_FAILED"});
+  assert.equal(f.stats.applies,0);
+  assert.equal(f.stats.issueViews,0);
+  assert.equal(f.calls.filter(c=>c.args[0]==="api").length,0);
+});
+test("repository admission REST quota failure does not grant public access or retry",async t=>{
+  const f=fixture(t,{privateRepo:false,repositoryFaults:{rest:Object.assign(Error("secret"),{stderr:"API rate limit exceeded (HTTP 403)"})}});
+  await assert.rejects(f.agent.pollOnce(),{code:"GITHUB_REPOSITORY_REST_RATE_LIMIT"});
+  assert.equal(f.stats.applies,0);
+  assert.equal(f.stats.issueViews,0);
+  assert.equal(f.calls.filter(c=>c.args[0]==="api"&&c.args[1]===`repos/${REPO}`).length,1);
+});
+test("repository admission malformed JSON stays fail closed for either stage",async t=>{
+  for(const [privateRepo,repositoryFaults,code] of [
+    [true,{graphqlInvalid:true},"GITHUB_REPOSITORY_GRAPHQL_INVALID_RESPONSE"],
+    [false,{restInvalid:true},"GITHUB_REPOSITORY_REST_INVALID_RESPONSE"]
+  ]){
+    const f=fixture(t,{privateRepo,repositoryFaults});
+    await assert.rejects(f.agent.pollOnce(),{code});
+    assert.equal(f.stats.applies,0);
+    assert.equal(f.stats.issueViews,0);
+  }
 });
