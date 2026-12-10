@@ -1,4 +1,5 @@
 import {createHash} from 'node:crypto';
+import {assembleReportParts} from './report-upload-verified.mjs';
 
 
 function verifyAtomicRemoteFile(response,bytes){
@@ -27,7 +28,7 @@ function uploadFailure(code){return Object.assign(Error(code),{code});}
  * Main is updated using a non-force fast-forward ref update. If Main moves
  * while the tree is being prepared, rebuild on the new tip; never force-push.
  */
-export async function uploadVerifiedReportPairAtomic({api,repository,runId,attempt,seat,json,txt,
+export async function uploadVerifiedReportPairAtomic({api,repository,runId,attempt,seat,json,txt,parts=[],
  wait=ms=>new Promise(resolve=>setTimeout(resolve,ms)),maxRefRetries=3}){
  const repoParts=typeof repository==='string'?repository.split('/') : [];
  const runText=String(runId??''),attemptText=String(attempt??'');
@@ -36,11 +37,14 @@ export async function uploadVerifiedReportPairAtomic({api,repository,runId,attem
     runText.length<1||runText.length>20||![...runText].every(c=>c>='0'&&c<='9')||
     attemptText.length<1||attemptText.length>3||![...attemptText].every(c=>c>='0'&&c<='9')||
     !['1','2','3','4','5','6'].includes(String(seat))||
-    typeof json!=='string'||typeof txt!=='string'||
+    typeof json!=='string'||typeof txt!=='string'||!Array.isArray(parts)||parts.length>1024||parts.some(p=>typeof p!=='string'||Buffer.byteLength(p)>1048576)||
     !Number.isInteger(maxRefRetries)||maxRefRetries<1||maxRefRetries>5)
   throw uploadFailure('REPORT_GIT_ATOMIC_INPUT_INVALID');
  const base=`results/${runId}-${attempt}-seat-${seat}`;
+ let envelope;try{envelope=JSON.parse(json);}catch{throw uploadFailure('REPORT_GIT_ATOMIC_INPUT_INVALID');}
+ if(parts.length||envelope.reportTransfer?.status==='PAGED')assembleReportParts(envelope,parts);
  const entries=[['json',base+'.json',json],['txt',base+'.txt',txt]];
+ for(let i=0;i<parts.length;i++)entries.push(['part',base+'.part-'+String(i+1).padStart(4,'0')+'.json',parts[i]]);
  const bytes=entries.map(([,file,contents])=>({file,bytes:Buffer.from(contents,'utf8')}));
  const readRef=async()=>{
   const r=await api('git/ref/heads/main');
@@ -82,7 +86,13 @@ export async function uploadVerifiedReportPairAtomic({api,repository,runId,attem
    verifiedBlobs=blobs;
   }
   const tree=await api('git/trees','POST',{base_tree:parent.data.tree.sha,tree:verifiedBlobs});
-  if(tree.status!==201||!/^([a-f0-9]{40})$/.test(tree.data?.sha??''))throw uploadFailure('REPORT_GIT_TREE_CREATE_UNVERIFIED');
+  if(tree?.status!==201||!/^([a-f0-9]{40})$/.test(tree.data?.sha??'')){
+   const status=Number.isInteger(tree?.status)&&tree.status>=100&&tree.status<=599?tree.status:null;
+   const reason=status===null?'RESPONSE_INVALID':status!==201?'HTTP_STATUS_UNEXPECTED':'TREE_SHA_INVALID';
+   // Keep the original code and fail-closed behavior. Never log response bytes.
+   throw Object.assign(uploadFailure('REPORT_GIT_TREE_CREATE_UNVERIFIED'),{
+    diagnosticReason:reason,httpStatus:status});
+  }
   const commit=await api('git/commits','POST',{message:`report: PC job ${runId}-${attempt} seat ${seat} (JSON+TXT)`,
    tree:tree.data.sha,parents:[parentSha]});
   if(commit.status!==201||!/^([a-f0-9]{40})$/.test(commit.data?.sha??''))throw uploadFailure('REPORT_GIT_COMMIT_CREATE_UNVERIFIED');
