@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import fs from 'node:fs';import path from 'node:path';import os from 'node:os';
 import {createHash} from 'node:crypto';
-import {handoffGhRead,selectHandoffIntent,decide,archiveDeadLease,validateHandoffIntent,verifyHandoffPass,validateHandoffStaging,validateExistingHandoffReceipt,verifyHandoffIsolatedSource,verifyIndependentCasBundleBeforeImport,independentCasBundleFiles} from '../tools/runner-watchdog.mjs';
+import {handoffPollEmptyStatus,handoffPollReceiptStatus,handoffGhRead,selectHandoffIntent,decide,archiveDeadLease,validateHandoffIntent,verifyHandoffPass,validateHandoffStaging,validateExistingHandoffReceipt,verifyHandoffIsolatedSource,verifyIndependentCasBundleBeforeImport,independentCasBundleFiles} from '../tools/runner-watchdog.mjs';
 test('fresh heartbeat is required for healthy status',()=>{
  const now=Date.now(),owner={pid:123};
  assert.equal(decide({owner,live:true,heartbeat:new Date(now).toISOString(),now}),'HEALTHY');
@@ -436,4 +436,21 @@ test('Observer poll integration is separately scoped and reuses existing timer',
  assert.match(source,/void pollIndependentInstalledRecovery\(\);void pollObserver\(\);/);
  const rotation=source.slice(source.indexOf('function rotateRecoveryWatchdog()'),source.indexOf('ensureRecoveryLane();setInterval(ensureRecoveryLane'));
  assert.doesNotMatch(rotation,/observerPolling/);
+});
+
+// #6737: observation cannot fabricate an empty queue or successful receipt.
+test('handoff current polling: complete empty inventory is idle; malformed or capped is unknown',()=>{
+ const idle={status:'IDLE',code:'HANDOFF_NO_REQUEST'};
+ assert.deepEqual(handoffPollEmptyStatus([]),idle);
+ assert.deepEqual(handoffPollEmptyStatus([{number:1,title:'pc-job'}]),idle);
+ for(const items of [null,[null],[{number:0,title:'pc-job'}],[{number:1}],[{number:1,title:'pc-maintenance-handoff'}],
+  [{number:1,title:'a'},{number:1,title:'b'}],Array.from({length:1000},(_,i)=>({number:i+1,title:'pc-job'}))])
+  assert.equal(handoffPollEmptyStatus(items).status,'UNKNOWN');
+});
+test('handoff current polling: terminal receipt success, blocked, unknown stay distinct',()=>{
+ assert.equal(handoffPollReceiptStatus({status:'PASS',code:'STOPPED_RECEIVER_HANDOFF_AND_WINDOWS_ORIGIN_VERIFIED'}).status,'PROCESSED');
+ for(const state of ['BLOCKED','RECOVERY_REQUIRED','AUTOMATION_BLOCKED'])
+  assert.equal(handoffPollReceiptStatus({status:state,code:'HANDOFF_TEST_FAILURE'}).status,'BLOCKED');
+ for(const state of ['STATE_UNKNOWN','RUNNING',null])
+  assert.equal(handoffPollReceiptStatus({status:state,code:'HANDOFF_TEST_UNKNOWN'}).status,'UNKNOWN');
 });
