@@ -1330,3 +1330,53 @@ test('#6705 inert prepared recovery directory does not block a later shared clai
  const release=acquireRecoveryLaneUpdate(f.area,'a'.repeat(40));release();
  assert.equal(fs.readFileSync(path.join(prepared,'owner.json'),'utf8'),'partial');
 });
+
+import {archiveRecoveryLaneUpdate,finishRecoveryInstall,preserveResumedRecoveryResult} from '../tools/install-recovery-lane.mjs';
+import {archiveCompletedRecoveryUpdate} from '../tools/independent-recovery-lane.mjs';
+test('#6705 activation PASS is preserved if scoped owner release fails',()=>{
+ const result={status:'PASS',code:'RECOVERY_INSTALL_STAGED_ACTIVATION_RESUMED'};
+ const actual=finishRecoveryInstall(result,()=>{throw Error('release failure');});
+ assert.deepEqual(actual,{...result,watchdogTransitionRelease:'UNVERIFIED',watchdogTransitionReleaseCode:'RECOVERY_INSTALL_CLAIM_RELEASE_UNVERIFIED'});
+ assert.deepEqual(finishRecoveryInstall(result,()=>{}),{...result,watchdogTransitionRelease:'VERIFIED'});
+ assert.throws(()=>finishRecoveryInstall({status:'UNKNOWN'},()=>{}),/TERMINAL_REQUIRED/);
+});
+for(const first of ['operator','automatic'])test('#6705 '+first+' finalizer cannot move a successor claim',t=>{
+ const f=sharedTransitionFixture(t),release=acquireRecoveryLaneUpdate(f.area,'a'.repeat(40)),raw=fs.readFileSync(f.owner);
+ const owner=JSON.parse(raw),archive=path.join(f.area,'recovery-released-'+owner.nonce,'owner.json');
+ const operator=()=>archiveRecoveryLaneUpdate(f.area,raw);
+ const automatic=()=>archiveCompletedRecoveryUpdate(f.area,raw,{pidAlive:()=>false});
+ (first==='operator'?operator:automatic)();
+ const next=acquireWatchdogCasTransition(f.root,casTransitionSpec),newRaw=fs.readFileSync(f.owner);
+ (first==='operator'?automatic:operator)();
+ assert.deepEqual(fs.readFileSync(f.owner),newRaw);assert.deepEqual(fs.readFileSync(archive),raw);
+ assert.throws(release,/CLAIM_CHANGED/);next.release();
+});
+test('#6705 automatic finalizer rejects live owner and foreign evidence',t=>{
+ const f=sharedTransitionFixture(t),release=acquireRecoveryLaneUpdate(f.area,'a'.repeat(40)),raw=fs.readFileSync(f.owner);
+ assert.throws(()=>archiveCompletedRecoveryUpdate(f.area,raw,{pidAlive:()=>true}),/CLAIM_CHANGED/);
+ const extra=path.join(f.active,'extra');fs.writeFileSync(extra,'keep');
+ assert.throws(()=>archiveCompletedRecoveryUpdate(f.area,raw,{pidAlive:()=>false}),/CLAIM_CHANGED/);
+ assert.deepEqual(fs.readFileSync(f.owner),raw);assert.equal(fs.readFileSync(extra,'utf8'),'keep');
+ fs.unlinkSync(extra);release();
+});
+test('#6705 resume receipt preserves STAGED original and refuses conflicting receipt',t=>{
+ const f=sharedTransitionFixture(t),file=path.join(f.area,'result.complete.json'),original=path.join(f.area,'result.json');
+ const staged={schema:'ZGMINI_RECOVERY_LANE_INSTALL_RESULT_V1',sourceSha:'a'.repeat(40),sourceMainSpecSha256:'b'.repeat(64),
+  maintenanceManifestSha256:'c'.repeat(64),protectionSha256:'d'.repeat(64),oldPid:101,status:'STAGED'};
+ const terminal={...staged,status:'PASS',code:'RECOVERY_INSTALL_STAGED_ACTIVATION_RESUMED',newPid:102,reinstalled:false};
+ fs.writeFileSync(original,JSON.stringify(staged));
+ assert.deepEqual(preserveResumedRecoveryResult(file,terminal),terminal);
+ const saved=fs.readFileSync(file);assert.deepEqual(preserveResumedRecoveryResult(file,terminal),terminal);
+ assert.throws(()=>preserveResumedRecoveryResult(file,{...terminal,newPid:103}),/RECEIPT_DRIFT/);
+ assert.deepEqual(fs.readFileSync(file),saved);assert.deepEqual(JSON.parse(fs.readFileSync(original)),staged);
+});
+test('#6705 resume preserves matching automatic completion receipt without rewriting',t=>{
+ const f=sharedTransitionFixture(t),file=path.join(f.area,'result.complete.json');
+ const identity={schema:'ZGMINI_RECOVERY_LANE_INSTALL_RESULT_V1',sourceSha:'a'.repeat(40),sourceMainSpecSha256:'b'.repeat(64),
+  maintenanceManifestSha256:'c'.repeat(64),protectionSha256:'d'.repeat(64),oldPid:101,status:'PASS'};
+ const auto={...identity,code:'RECOVERY_INSTALL_COMPLETED_STATE_VERIFIED_AFTER_INTERRUPTION',reconciledAt:'2026-12-10T16:00:00Z'};
+ fs.writeFileSync(file,JSON.stringify(auto));const raw=fs.readFileSync(file);
+ const resume={...identity,code:'RECOVERY_INSTALL_STAGED_ACTIVATION_RESUMED',newPid:102,reinstalled:false};
+ assert.deepEqual(preserveResumedRecoveryResult(file,resume),auto);assert.deepEqual(fs.readFileSync(file),raw);
+ assert.throws(()=>preserveResumedRecoveryResult(file,{...resume,sourceMainSpecSha256:'e'.repeat(64)}),/RECEIPT_DRIFT/);
+});
