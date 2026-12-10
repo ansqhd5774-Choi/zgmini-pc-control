@@ -8,7 +8,7 @@
 & 'E:\ZGmini\automation\pc-monitor\pc-work-monitor.ps1'
 ```
 
-CMD에서는 `E:\ZGmini\automation\pc-monitor\pc-work-monitor.cmd`를 실행한다. 탐색기에서 CMD 파일을 더블클릭해도 된다. 기본 5초 간격이며 `Ctrl+C`는 모니터만 종료한다. 관리자 권한·GitHub 연결·새 서비스·Runner·예약 등록은 필요하지 않다. 작업 종료·재실행·설정 변경·원자료 다운로드를 수행하지 않는다.
+CMD에서는 `E:\ZGmini\automation\pc-monitor\pc-work-monitor.cmd`를 실행한다. 탐색기에서 CMD 파일을 더블클릭해도 된다. 기본 5초 간격이며 `Ctrl+C`는 모니터만 종료한다. 관리자 권한·새 서비스·Runner·예약 등록은 필요하지 않다. GitHub 한도 표시에는 기존 gh CLI 인증이 필요하며, 조회가 실패해도 로컬 관찰은 계속한다. 운영 작업 종료·재실행·설정 변경·원자료 다운로드를 수행하지 않는다. 연속 콘솔 모니터는 세션 내 mutex로 중복 실행을 방지한다.
 
 한 번만 조회하거나 기계적으로 읽으려면:
 
@@ -52,6 +52,19 @@ CMD에서는 `E:\ZGmini\automation\pc-monitor\pc-work-monitor.cmd`를 실행한�
 
 ## 부하와 검증
 
-GitHub/API 폴링은 0회다. 파일은 지정된 상태 디렉터리만 조회하고, 원자료 디렉터리를 재귀 탐색하지 않는다. 256KiB 초과 JSON·reparse 경로는 읽지 않고 파일 변경 시각 캐시를 사용한다. 상태 파일 일부가 없거나 기록 중이어도 다른 관찰을 계속한다. JSON 출력에도 전체 CommandLine·환경변수·설정·원자료를 넣지 않는다.
+콘솔 화면은 기존 GitHub CLI로 `api --hostname github.com rate_limit`을 비동기 조회한다(60초 간격, 10초 제한, 자체 조회 자식만 종료). REST/GraphQL 잔여량 및 캐시의 관측 소모 속도를 표시한다. Ollama `/api/version` 및 AI Router `/health`의 localhost HTTP 확인도 60초 간격으로 수행한다. `-Json`은 화면 렌더링을 호출하지 않으므로 이 화면 전용 네트워크 확인을 시작하지 않는다. 운영본의 기존 하단 안내 `GitHub 호출 없음`은 구형 문구이며 실제 동작은 위 조회 계약을 따른다. 파일은 지정된 상태 디렉터리만 조회하고, 원자료 디렉터리를 재귀 탐색하지 않는다. 256KiB 초과 JSON·reparse 경로는 읽지 않고 파일 변경 시각 캐시를 사용한다. 상태 파일 일부가 없거나 기록 중이어도 다른 관찰을 계속한다. JSON 출력에도 전체 CommandLine·환경변수·설정·원자료를 넣지 않는다.
 
 회귀 검사는 `powershell.exe -NoProfile -File tests/pc-work-monitor.test.ps1`로 실행한다. 설치 후 `-Once -Json`과 실제 콘솔 화면을 확인한다. 이 모니터는 관찰 도구이며 설치/수집/계산의 새로운 선행조건이 아니다.
+
+## R1 — 일시적 차단의 관측 분류 (#6727)
+
+`Get-ZgV8StatusRow`에서 다음 두 가지 정확한 component/status/code 조합만 별도 분류한다. 실행기의 원본 상태, admission, ACL, lease, CAS, claim 및 복구 권한은 변경하지 않는다.
+
+| 대상과 코드 (BLOCKED) | 첫 관측 | 지속 관측 |
+| --- | --- | --- |
+| 독립 CAS / CONTROLLER_TRANSITION_ACTIVE | OBSERVED | 생산자 보고 시각 기준 240초 이상 WARNING |
+| 설치 복구 실행기 / INSTALLED_RECOVERY_ISSUE_INVENTORY_INVALID | OBSERVED | 두 번째 별도 보고부터 WARNING, 3개 이상 별도 보고 및 최초~최신 보고 120초 이상이면 FAULT |
+
+보고 파일의 수정 시각 및 생산자 `at`의 유효 범위를 확인한다. 같은 `at`의 반복 읽기는 카운트하지 않으며 컴포넌트별 메모리에서 관측 이력을 유지한다. 정상·다른 상태, 누락 또는 유효 범위 이탈 시 기존 이력은 초기화될 수 있다. 모니터를 재시작하면 이력이 초기화된다. 관측 사이에 발생했다가 사라진 보고까지 복원하거나 실제 연속 실행 실패를 단정하지 않는다. 다른 오류와 과거/event-only 기록은 기존 분류를 유지한다.
+
+운영 검증: 2026-12-11 KST 설치 전 SHA256 `F636ED1F95C941F7303A3DB1FDD8DC544493D38918F5328CA81BD584864332DD`, 설치 후 `6BA1ACF319369E5B541C8657608A5F3B42DFDCD46228896BC363EAD9FFBAAFF9`. 사용자 Windows 구문 및 13개 R1 시뮬레이션 통과, 02:07:10 콘솔 장애 0건, 설치 잠금 없음. 실제 재발 시 분류 동작은 미관측. 소스 동기화는 해당 운영 파일 바이트를 보존하고 회귀 테스트를 추가한다. 운영 재설치는 하지 않는다.
