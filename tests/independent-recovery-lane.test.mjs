@@ -1093,3 +1093,57 @@ test('#6705 invalid transition bindings cannot create an active claim',t=>{
  assert.throws(()=>acquireWatchdogCasTransition(f.root,{...casTransitionSpec,requestId:'../outside'}),/TRANSITION_BINDING_INVALID/);
  assert.equal(fs.existsSync(f.active),false);
 });
+
+import {finishWatchdogCasTransition,selectWatchdogCasTransitionRecovery} from '../tools/independent-cas-install.mjs';
+test('#6705 terminal PASS and ROLLED_BACK cannot be changed by release failure',()=>{
+ for(const status of ['PASS','ROLLED_BACK']){
+  const terminal=Object.freeze({status,code:'ORIGINAL',stage:'VERIFIED'});let attempts=0;
+  const result=finishWatchdogCasTransition(terminal,{release(){attempts++;throw Error('denied');}});
+  assert.deepEqual(result,{...terminal,watchdogTransitionRelease:'UNVERIFIED',watchdogTransitionReleaseCode:'INSTALL_WATCHDOG_TRANSITION_RELEASE_UNVERIFIED'});
+  assert.equal(attempts,1);assert.equal(terminal.code,'ORIGINAL');assert.equal(terminal.status,status);
+  assert.deepEqual(finishWatchdogCasTransition(terminal,{release(){}}),{...terminal,watchdogTransitionRelease:'VERIFIED'});
+ }
+});
+test('#6705 nonterminal result cannot release shared claim',()=>{
+ assert.throws(()=>finishWatchdogCasTransition({status:'STATE_UNKNOWN'},{release(){assert.fail('release');}}),/TERMINAL_REQUIRED/);
+});
+function casTransitionRecoveryFixture(){
+ const approval={requestId:casTransitionSpec.requestId,sourceSha:casTransitionSpec.targetSourceSha};
+ const owner={schema:'ZGMINI_WATCHDOG_CAS_TRANSITION_V1',pid:101,nonce:'11111111-2222-4333-8444-555555555555',
+  requestId:approval.requestId,targetSourceSha:approval.sourceSha,approvalSha256:casTransitionSpec.approvalSha256,at:'2026-12-10T15:00:00Z'};
+ return {owner,approval,approvalSha256:owner.approvalSha256,ownerAlive:false,leaseAbsent:true,journal:null,backupAbsent:true,preimageVerified:true,postimageVerified:false};
+}
+test('#6705 exact preclaim no-effect proof and terminal results permit only scoped recovery',()=>{
+ const f=casTransitionRecoveryFixture();
+ assert.equal(selectWatchdogCasTransitionRecovery(f),'PRECLAIM_NO_EFFECT');
+ const journal={schema:'ZGMINI_INDEPENDENT_CAS_INSTALL_RESULT_V1',requestId:f.approval.requestId,sourceSha:f.approval.sourceSha,
+  status:'PASS',stage:'HEALTHY_AFTER_RELEASE',code:'INDEPENDENT_CAS_INSTALLED_AND_GUARDIAN_ATTESTED',at:'2026-12-10T15:01:00Z'};
+ assert.equal(selectWatchdogCasTransitionRecovery({...f,journal,postimageVerified:true,preimageVerified:false}),'TERMINAL_PASS');
+ assert.equal(selectWatchdogCasTransitionRecovery({...f,journal:{...journal,status:'ROLLED_BACK'}}),'TERMINAL_ROLLBACK');
+ assert.equal(selectWatchdogCasTransitionRecovery({...f,journal,postimageVerified:false}),null);
+ assert.equal(selectWatchdogCasTransitionRecovery({...f,journal:{...journal,status:'ROLLED_BACK'},preimageVerified:false}),null);
+});
+for(const [name,patch] of [
+ ['live owner',{ownerAlive:true}],['unknown owner',{ownerAlive:null}],['controller lease',{leaseAbsent:false}],
+ ['backup exists',{backupAbsent:false}],['unverified preimage',{preimageVerified:false}],['approval drift',{approvalSha256:'c'.repeat(64)}],
+ ['missing journal proof',{journal:{status:'RUNNING'}}],
+ ['post-release crash without terminal proof',{journal:{status:'STATE_UNKNOWN',stage:'READY2_AND_POSTCHECK_VERIFIED'}}]
+])test('#6705 recovery denies '+name,()=>assert.equal(selectWatchdogCasTransitionRecovery({...casTransitionRecoveryFixture(),...patch}),null));
+test('#6705 old recovery owner, foreign request and stale journal are not CAS recovery evidence',()=>{
+ const f=casTransitionRecoveryFixture();
+ assert.equal(selectWatchdogCasTransitionRecovery({...f,owner:{...f.owner,sourceSha:f.owner.targetSourceSha}}),null);
+ assert.equal(selectWatchdogCasTransitionRecovery({...f,owner:{...f.owner,requestId:'foreign'}}),null);
+ const journal={schema:'ZGMINI_INDEPENDENT_CAS_INSTALL_RESULT_V1',requestId:f.approval.requestId,sourceSha:f.approval.sourceSha,
+  status:'ROLLED_BACK',at:'2026-12-10T14:59:59Z'};
+ assert.equal(selectWatchdogCasTransitionRecovery({...f,journal}),null);
+});
+test('#6705 exact late recovery receipt is accepted only with verified current postimage',()=>{
+ const f=casTransitionRecoveryFixture(),journal={schema:'ZGMINI_INDEPENDENT_CAS_INSTALL_RESULT_V1',requestId:f.approval.requestId,sourceSha:f.approval.sourceSha,
+  status:'STATE_UNKNOWN',stage:'NEW_ORIGIN_VERIFIED',code:'INSTALL_NEW_RUNTIME_HEALTH_UNVERIFIED',at:'2026-12-10T15:01:00Z'};
+ const reconciled={schema:'ZGMINI_INDEPENDENT_CAS_INSTALL_RECONCILIATION_V1',requestId:journal.requestId,sourceSha:journal.sourceSha,
+  status:'PASS',code:'INDEPENDENT_CAS_LATE_HEALTH_VERIFIED',stage:'HEALTHY_AFTER_RELEASE',originalStatus:'STATE_UNKNOWN',
+  installReexecuted:false,rotationReexecuted:false,originalJournalPreserved:true,leaseArchived:true,at:'2026-12-10T15:02:00Z'};
+ assert.equal(selectWatchdogCasTransitionRecovery({...f,journal,reconciled,postimageVerified:true}),'RECONCILED_PASS');
+ assert.equal(selectWatchdogCasTransitionRecovery({...f,journal,reconciled:{...reconciled,rotationReexecuted:true},postimageVerified:true}),null);
+ assert.equal(selectWatchdogCasTransitionRecovery({...f,journal,reconciled,postimageVerified:false}),null);
+});
