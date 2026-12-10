@@ -59,7 +59,8 @@ test('W05 public report carries only bounded deployment verdict, never current M
   pinnedHistoricalBuildVersion:'ACTIVE',currentMainSourceMatch:'UNKNOWN',
   cloudflareSourceShaAttested:false
  });
- assert.doesNotMatch(JSON.stringify(p),/DO_NOT_PUBLISH|CF_ACTIVE_DEPLOYMENT_READONLY_VERIFIED/);
+ assert.doesNotMatch(JSON.stringify(p),/DO_NOT_PUBLISH/);
+ assert.equal(p.result.code,'CF_ACTIVE_DEPLOYMENT_READONLY_VERIFIED');
  assert.equal(publicPcReportProjection({...fixture,status:'STATE_UNKNOWN'}).cloudflareDeployment.activeDeployment,'UNKNOWN');
  assert.equal(publicPcReportProjection({...fixture,result:{...fixture.result,domainVerified:false}}).cloudflareDeployment.activeDeployment,'UNKNOWN');
  assert.equal(publicPcReportProjection({...fixture,result:{...fixture.result,expectedBuildVersionActive:false}}).cloudflareDeployment.pinnedHistoricalBuildVersion,'NOT_ACTIVE');

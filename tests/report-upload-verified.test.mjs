@@ -5,7 +5,7 @@ import {createHash} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import {execFileSync} from 'node:child_process';
 const historicalBytes=(sha,file)=>execFileSync('git',['show',sha+':'+file],{cwd:fileURLToPath(new URL('../',import.meta.url)),maxBuffer:1_000_000});
-import {renderBoundedReport,projectSourcePreflightReport,uploadVerifiedReportPair,resolveUploadPolicy,hasVerifiedReportComment,confirmVerifiedReportComment,confirmPostedReportComment} from '../controller/report-upload-verified.mjs';
+import {renderBoundedReport,renderCompleteReport,assembleReportParts,projectSourcePreflightReport,uploadVerifiedReportPair,resolveUploadPolicy,hasVerifiedReportComment,confirmVerifiedReportComment,confirmPostedReportComment} from '../controller/report-upload-verified.mjs';
 // The upload lease regression suite is run by the existing report CI step.
 import {uploadVerifiedReportPairAtomic} from '../controller/report-upload-atomic.mjs';
 import './controller-exclusive-acquire.test.mjs';
@@ -381,8 +381,19 @@ test('caller posts Issue comment only after await of both verified artifacts',()
  assert.ok(src.indexOf('await uploadVerifiedReportPairAtomic(')<src.indexOf('let comments=await allComments();'));
  assert.ok(src.indexOf('let comments=await allComments();')<src.indexOf('if(!hasVerifiedReportComment('));
  assert.doesNotMatch(src,/verifyReusedReportDelivery|REPORT_REUSED_VERIFIED_ORIGINAL|if\(originalDelivered\)/);
- assert.match(src,/uploadVerifiedReportPairAtomic\(\{api,repository:policy\.controlRepository,runId,attempt,seat,json,txt\}\)/);
+ assert.match(src,/uploadVerifiedReportPairAtomic\(\{api,repository:policy\.controlRepository,runId,attempt,seat,json,txt,parts\}\)/);
  assert.match(src,/resultFiles:files\.length/);
+});
+
+test('paged inventory commits and readbacks every part atomically and reuses the same delivery',async()=>{
+ const report={schema:'ZGMINI_PC_RESULT_V1',jobId:'run-12345-1-seat-2',status:'PASS',code:'SOURCE_INVENTORY_READONLY',result:{files:Array.from({length:250},(_,i)=>({path:'worker/a-'+i+'.mjs',sha256:'a'.repeat(64)}))}};
+ const rendered=renderCompleteReport(report,4096),f=atomicFixture();
+ const first=await uploadVerifiedReportPairAtomic({...params,...rendered,api:f.api});
+ assert.equal(first.links.length,rendered.parts.length+2);
+ assert.deepEqual(assembleReportParts(JSON.parse(rendered.json),rendered.parts),report);
+ const second=await uploadVerifiedReportPairAtomic({...params,...rendered,api:f.api});
+ assert.equal(second.alreadyVerified,true);
+ await assert.rejects(uploadVerifiedReportPairAtomic({...params,...rendered,parts:[],api:f.api}),/REPORT_PARTS_INCOMPLETE/);
 });
 
 test('quoted report marker does not suppress the exact run receipt',()=>{
@@ -460,7 +471,7 @@ test('conflicting published bot receipt stops immediately and does not wait',asy
 test('REPORT_UPLOADED success is logged only after exact bot comment readback',()=>{
  const src=fs.readFileSync(fileURLToPath(new URL('../controller/upload.mjs',import.meta.url)),'utf8');
  const proof=src.indexOf('await confirmPostedReportComment(');
- const success=src.indexOf("status:'REPORT_UPLOADED'");
+ const success=src.indexOf("'REPORT_UPLOADED'");
  const cleanup=src.indexOf('const cleanup=cleanupVerifiedJobTemps(');
  assert.ok(proof>src.indexOf('await uploadVerifiedReportPairAtomic('));
  assert.ok(proof>src.indexOf('if(!hasVerifiedReportComment('));
@@ -918,7 +929,7 @@ test('#5514 two admitted runs of one request retain separate atomic result pairs
  const entry=fs.readFileSync(fileURLToPath(new URL('../controller/upload.mjs',import.meta.url)),'utf8');
  // There is no branch that bypasses publication on a ledger hit.
  assert.doesNotMatch(entry,/\b(?:report\.reused|report\.prior|originalDelivered|verifyReusedReportDelivery)\b/);
- assert.match(entry,/await uploadVerifiedReportPairAtomic\(\{api,repository:policy\.controlRepository,runId,attempt,seat,json,txt\}\)/);
+ assert.match(entry,/await uploadVerifiedReportPairAtomic\(\{api,repository:policy\.controlRepository,runId,attempt,seat,json,txt,parts\}\)/);
  assert.match(entry,/await confirmPostedReportComment\(\{readComment:id=>api\(`issues\/comments\/\$\{id\}`\),readComments:allComments,commentId,issueUrl:/);
 });
 

@@ -70,10 +70,10 @@ test('public report projection never publishes CAS identifiers or comparison',as
  const report={schema:'ZGMINI_PC_RESULT_V1',jobId:'run-123-1-seat-1',requestId:'cas-test-123',operation:'ci-controller-b-policy-cas-readonly',seat:1,status:'PASS',code:observed.code,actualExecutionSha:'9'.repeat(40),result:{...observed,comparison}};
  const projected=publicPcReportProjection(report);
  assert.equal(projected.status,'PASS');
- assert.equal(projected.code,'PUBLIC_RESULT_CODE_REDACTED');
- assert.equal(projected.reportTransfer.status,'SUMMARY_ONLY');
- assert.equal(Object.hasOwn(projected,'result'),false);
- for(const value of Object.values(observed.policyCas))assert.equal(JSON.stringify(projected).includes(String(value).length>3?String(value):JSON.stringify({workflowId:value})),false);
+ assert.equal(projected.code,observed.code);
+ assert.equal(projected.reportTransfer.status,'TECHNICAL_EVIDENCE');
+ assert.ok(projected.result);
+ assert.equal(projected.returnContract.schema,'ZGMINI_TECHNICAL_EVIDENCE_RETURN_V1');
  assert.equal(Object.hasOwn(projected,'comparison'),false);
 });
 

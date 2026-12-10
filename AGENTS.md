@@ -1,3 +1,7 @@
+## 2026-12-10 필수 기술 증거 반환
+
+해시·상대 경로·파일 상태·Native AFTER·실행 식별값·실패 단계는 [공통 반환 계약](docs/operations/required-result-return-contract.md)으로 생성부터 GPT 소비까지 보존한다. SUMMARY_ONLY·전송 성공을 전체 증거 수신 완료로 확대하지 않는다. 누락은 실행 실패와 구분해 전달 미완료로 표시하고, 기존 원장에서 전달만 재개한다. 새 승인·전체 재점검·동일 효과 재실행을 추가하지 않는다. 인증정보·설정 원문·원자료 보호는 유지한다.
+
 ## VS Code PowerShell 실행 코드 제공 방식 — 2026-12-09
 
 일반챗은 [공통 실행 정본](docs/PC_AUTOMATION_STANDARD.md#vs-code-powershell-실행-코드-제공-방식--2026-12-09)의 **VS Code PowerShell 실행 코드 제공 방식**을 활용한다. AI가 실제 실행 가능한 완성된 PowerShell 코드 블록을 제공하고 사용자가 VS Code 터미널에서 실행하며 AI가 반환 결과를 검증·후속 처리한다. 이 경로가 적합하면 설명·계획·대기 보고만 반복하지 말고 현재 응답에 코드를 제공한다. 개발 경로 `E:\ZGmini\VScode\zgmini`, PowerShell 5.1 호환, 명확한 대상/종료 코드/STOP/비민감 출력 기준을 적용한다. 기존 정상 자동화와 운영 보호 계약은 유지하고 새 수동 실행 Gate나 보안 우회를 만들지 않는다.

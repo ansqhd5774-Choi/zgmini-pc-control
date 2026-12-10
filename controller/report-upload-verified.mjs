@@ -106,6 +106,39 @@ export function renderBoundedReport(report,maxReportBytes){
  return {json,txt};
 }
 
+// Oversized technical results travel as verified fixed-path chunks, not an
+// inventory hash in place of the required inventory. No operation is repeated.
+export function renderCompleteReport(report,maxReportBytes){
+ if(!Number.isSafeInteger(maxReportBytes)||maxReportBytes<2048)fail('REPORT_SIZE');
+ const full=render(report,maxReportBytes);
+ if(Buffer.byteLength(full.json)+Buffer.byteLength(full.txt)<=maxReportBytes)return {...full,parts:[]};
+ if(!/^run-[0-9]{1,20}-[0-9]{1,3}-seat-[1-6]$/.test(report.jobId??''))fail('REPORT_ID');
+ const bytes=Buffer.from(JSON.stringify(report),'utf8'),digest=createHash('sha256').update(bytes).digest('hex');
+ const chunkBytes=Math.floor(maxReportBytes/3),count=Math.ceil(bytes.length/chunkBytes);
+ if(count>1024)fail('REPORT_SIZE');
+ const parts=Array.from({length:count},(_,i)=>{const chunk=bytes.subarray(i*chunkBytes,(i+1)*chunkBytes);return JSON.stringify({
+  schema:'ZGMINI_REPORT_PART_V1',jobId:report.jobId,index:i+1,count,fullSha256:digest,
+  chunkSha256:createHash('sha256').update(chunk).digest('hex'),encoding:'base64',data:chunk.toString('base64')})+'\n';});
+ const transfer={status:'PAGED',code:'COMPLETE_TECHNICAL_RESULT_PARTS',fullSha256:digest,
+  fullBytes:bytes.length,partCount:count,pathPattern:'results/'+report.jobId.slice(4)+'.part-<0001..'+String(count).padStart(4,'0')+'>.json'};
+ const envelope={...Object.fromEntries(Object.entries(report).filter(([k])=>!['result','prior','reportTransfer'].includes(k))),reportTransfer:transfer};
+ const rendered=render(envelope,maxReportBytes);
+ if(Buffer.byteLength(rendered.json)+Buffer.byteLength(rendered.txt)>maxReportBytes)fail('REPORT_SIZE');
+ return {...rendered,parts};
+}
+
+export function assembleReportParts(envelope,parts){
+ const t=envelope?.reportTransfer;
+ if(t?.status!=='PAGED'||!Array.isArray(parts)||parts.length!==t.partCount)fail('REPORT_PARTS_INCOMPLETE');
+ const chunks=parts.map((input,i)=>{let p;try{p=typeof input==='string'?JSON.parse(input):input;}catch{fail('REPORT_PART_INVALID');}
+  if(p?.schema!=='ZGMINI_REPORT_PART_V1'||p.jobId!==envelope.jobId||p.index!==i+1||p.count!==parts.length||
+   p.fullSha256!==t.fullSha256||p.encoding!=='base64'||typeof p.data!=='string')fail('REPORT_PART_INVALID');
+  const b=Buffer.from(p.data,'base64');if(b.toString('base64')!==p.data||createHash('sha256').update(b).digest('hex')!==p.chunkSha256)fail('REPORT_PART_HASH');return b;});
+ const bytes=Buffer.concat(chunks);if(bytes.length!==t.fullBytes||createHash('sha256').update(bytes).digest('hex')!==t.fullSha256)fail('REPORT_PARTS_HASH');
+ let result;try{result=JSON.parse(bytes.toString('utf8'));}catch{fail('REPORT_PART_INVALID');}
+ if(result.jobId!==envelope.jobId)fail('REPORT_ID');return result;
+}
+
 // A quoted marker or another account's comment is not this run's receipt.
 // An existing bot receipt with the same exact first-line identity but different
 // content is ambiguous: never overwrite or silently accept conflicting evidence.

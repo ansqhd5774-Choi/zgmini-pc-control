@@ -1,0 +1,52 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import {publicPcReportProjection} from '../controller/common.mjs';
+import {projectTechnicalEvidence,publicTechnicalCode,normalizeTechnicalEnvelope} from '../tools/independent-cas-projection.mjs';
+import {renderCompleteReport,assembleReportParts} from '../controller/report-upload-verified.mjs';
+import {independentPublicReceipt,projectIndependentMaintenanceDiagnostics,executeIndependentJob} from '../tools/independent-cas-watchdog-runtime.mjs';
+const h='a'.repeat(64),sha='b'.repeat(40);
+const report=()=>({schema:'ZGMINI_PC_RESULT_V1',jobId:'run-12345-1-seat-2',requestId:'pc-native-after-fixture',operation:'writer-install-preimage-readonly',seat:2,status:'PASS',code:'WRITER_APPROVED_PREIMAGE_READONLY',actualExecutionSha:sha,result:{status:'PASS',scopedPreimage:{manifestPath:'approvals/writer-preimage/test.json',manifestSha256:h,files:[{path:'worker/a.mjs',state:'PRESENT',sha256:h,nativeAfter:{nativeSourceSha:sha,nativeManifestSha256:h,beforeSha256:h,candidateSha256:h,afterSha256:h}},{path:'worker/new.mjs',state:'ABSENT',sha256:null}]},config:{token:'DO_NOT_PUBLISH'},command:'DO_NOT_PUBLISH',message:'DO_NOT_PUBLISH'}});
+
+test('approved scoped and Native AFTER evidence reaches public JSON without config or raw messages',()=>{
+ const input=report(),before=structuredClone(input),out=publicPcReportProjection(input);
+ assert.equal(out.code,input.code);assert.equal(out.result.scopedPreimage.files[0].nativeAfter.afterSha256,h);
+ assert.equal(out.result.scopedPreimage.files[1].state,'ABSENT');assert.equal(out.result.scopedPreimage.files[1].sha256,null);
+ assert.equal(out.returnContract.status,'COMPLETE');assert.equal(out.reportTransfer.status,'TECHNICAL_EVIDENCE');
+ assert.doesNotMatch(JSON.stringify(out),/DO_NOT_PUBLISH|token|command|message/);assert.deepEqual(input,before);
+});
+test('missing required PRESENT or AFTER hash is delivery incomplete while execution remains PASS',()=>{
+ const input=report();delete input.result.scopedPreimage.files[0].nativeAfter.afterSha256;
+ input.result.scopedPreimage.files[0].sha256=null;
+ const out=publicPcReportProjection(input);assert.equal(out.status,'PASS');assert.equal(out.returnContract.status,'INCOMPLETE');
+ assert.ok(out.returnContract.missingFields.some(x=>x.endsWith('/afterSha256')));
+ assert.ok(out.returnContract.missingFields.some(x=>x.endsWith('/sha256')));
+ const normalized=normalizeTechnicalEnvelope({value:{status:'PASS'},returnContract:out.returnContract});
+ assert.equal(normalized.returnContract.status,'INCOMPLETE');
+ assert.ok(normalized.returnContract.missingFields.some(x=>x.endsWith('/afterSha256')));
+});
+test('large result round trips every file, verifies chunks and rejects missing, reordered and tampered parts',()=>{
+ const input=report();input.result.files=Array.from({length:600},(_,i)=>({path:'worker/file-'+i+'.mjs',sha256:h,state:'PRESENT'}));
+ const projected=publicPcReportProjection(input),rendered=renderCompleteReport(projected,4096),envelope=JSON.parse(rendered.json);
+ assert.ok(rendered.parts.length>1);assert.equal(envelope.reportTransfer.status,'PAGED');
+ assert.deepEqual(assembleReportParts(envelope,rendered.parts),projected);
+ assert.throws(()=>assembleReportParts(envelope,rendered.parts.slice(1)),/REPORT_PARTS_INCOMPLETE/);
+ assert.throws(()=>assembleReportParts(envelope,[...rendered.parts].reverse()),/REPORT_PART_INVALID/);
+ const bad=JSON.parse(rendered.parts[0]);bad.data=Buffer.from('changed').toString('base64');
+ assert.throws(()=>assembleReportParts(envelope,[JSON.stringify(bad),...rendered.parts.slice(1)]),/REPORT_PART_HASH/);
+});
+test('general A retains structured result and B keeps hashes, waits, timing and original failure state',async()=>{
+ const a=await executeIndependentJob({title:'pc-independent-job',body:'{}'},{executeA:async()=>({report:report()})});
+ assert.equal(a.operationEvidence.value.scopedPreimage.files[0].sha256,h);
+ const b=projectIndependentMaintenanceDiagnostics({writerManifestSha256:h,writerSourceSha:sha,writerFileCount:2,protectedStateUnchanged:null,writerTiming:{coordinatorMs:100,naturalIdleWaitMs:10,confirmedLockIntervalMs:null},idleObservation:{samples:2,activeSamples:2}});
+ assert.equal(b.writerManifestSha256,h);assert.equal(b.writerTiming.naturalIdleWaitMs,10);assert.equal(b.idleObservation.samples,2);
+ for(const status of ['FAILED','RECOVERY_REQUIRED'])assert.match(independentPublicReceipt({issueNumber:1,grade:'B',status,code:'NEW_REGISTERED_FAILURE'}),new RegExp('— '+status));
+ assert.equal(publicTechnicalCode('NEW_REGISTERED_FAILURE'),'NEW_REGISTERED_FAILURE');assert.equal(publicTechnicalCode('SECRET_PRIVATE_VALUE'),null);
+ assert.equal(projectTechnicalEvidence({path:'E:/private/config.json',secret:'DO_NOT_PUBLISH'}).value.path,undefined);
+});
+test('Controller and existing 19-module bundle embed byte-identical pure return contract',()=>{
+ const src=fs.readFileSync(new URL('../tools/independent-cas-projection.mjs',import.meta.url),'utf8').replace(/\r\n/g,'\n');
+ const expected=src.slice(src.indexOf('// One technical-evidence contract'),src.indexOf('export function projectIndependentCas('));
+ const controller=fs.readFileSync(new URL('../controller/core-source-context.mjs',import.meta.url),'utf8').replace(/\r\n/g,'\n');
+ assert.equal(controller.split('// BEGIN GENERATED TECHNICAL RETURN CONTRACT\n')[1].split('// END GENERATED TECHNICAL RETURN CONTRACT')[0],expected);
+});
