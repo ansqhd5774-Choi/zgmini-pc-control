@@ -1396,7 +1396,7 @@ test('#6705 unrelated staging EEXIST is not promoted to transition BUSY',()=>{
 });
 test('#6705 ordinary recovery admission precedes effect claim and staging',()=>{
  const src=fs.readFileSync(new URL('../tools/install-recovery-lane.mjs',import.meta.url),'utf8').split('export async function install(')[1];
- const order=["onStage('TRANSITION_ADMISSION')","acquireRecoveryInstallAdmission(area,source)","onStage('INSTALL_CLAIM')","fs.mkdirSync(claim)","onStage('STAGE_FILES')","onStage('FILE_REPLACEMENT')"];
+ const order=["onStage('TRANSITION_ADMISSION')","acquireRecoveryInstallAdmission(area,source,acquireRecoveryLaneUpdate,","onStage('INSTALL_CLAIM')","fs.mkdirSync(claim)","onStage('STAGE_FILES')","onStage('FILE_REPLACEMENT')"];
  assert.ok(order.every(x=>src.includes(x)));
  assert.deepEqual(order.map(x=>src.indexOf(x)),order.map(x=>src.indexOf(x)).sort((a,b)=>a-b));
  assert.match(src,/if\(!effectHandlerEntered\)release\(\)/);
@@ -1436,4 +1436,60 @@ test('#6705 preexisting diagnostic or target claim cannot establish busy baselin
  const f=busyEffectFixture(t);assert.equal(observeRecoveryBusyBaseline(f.args),false);
  fs.unlinkSync(f.exit);fs.mkdirSync(path.join(f.area,'claim-'+f.r.sourceSha));
  assert.equal(observeRecoveryBusyBaseline(f.args),false);
+});
+
+import {verifyRecoveryPreclaim,preserveRecoveryPreclaimConsumption,recoveryPreclaimConsumed} from '../tools/install-recovery-lane.mjs';
+const preclaimBinding={approvalSha256:'b'.repeat(64),watchdogPid:101,watchdogNonce:'watchdog-nonce',maintenanceManifestSha256:'c'.repeat(64)};
+function recoveryPreclaimFixture(t){
+ const f=sharedTransitionFixture(t),source='a'.repeat(40);
+ acquireRecoveryInstallAdmission(f.area,source,acquireRecoveryLaneUpdate,preclaimBinding);
+ const raw=fs.readFileSync(f.owner),owner=JSON.parse(raw);
+ const spec={schema:'ZGMINI_RECOVERY_LANE_INSTALL_V1',operation:'WATCHDOG_RECOVERY_LANE_ONLY',sourceSha:source,interruptedInstall:null};
+ const proof={owner,spec,approvalSha256:preclaimBinding.approvalSha256,ownerAlive:false,claimAbsent:true,leaseAbsent:true,rotationAbsent:true,preimageVerified:true};
+ return {...f,source,raw,proof};
+}
+test('#6705 exact bound recovery preclaim proof precedes scoped archival',t=>{
+ const f=recoveryPreclaimFixture(t);
+ assert.equal(verifyRecoveryPreclaim(f.proof),true);
+ assert.equal(recoveryPreclaimConsumed(f.area,f.source),false);
+ const verify=()=>verifyRecoveryPreclaim(f.proof)&&fs.readFileSync(f.owner).equals(f.raw);
+ const result=preserveRecoveryPreclaimConsumption(f.area,f.raw,verify);
+ assert.equal(result.ownerSha256,hash(f.raw));assert.equal(recoveryPreclaimConsumed(f.area,f.source),true);
+ assert.deepEqual(preserveRecoveryPreclaimConsumption(f.area,f.raw,verify),result);
+ archiveRecoveryLaneUpdate(f.area,f.raw);
+ const next=acquireWatchdogCasTransition(f.root,casTransitionSpec),nextRaw=fs.readFileSync(f.owner);
+ archiveRecoveryLaneUpdate(f.area,f.raw);
+ assert.deepEqual(fs.readFileSync(f.owner),nextRaw);next.release();
+});
+for(const [name,change] of [
+ ['legacy owner',p=>delete p.owner.schema],['foreign CAS owner',p=>p.owner.schema='ZGMINI_WATCHDOG_CAS_TRANSITION_V1'],
+ ['live owner',p=>p.ownerAlive=true],['owner liveness unknown',p=>p.ownerAlive=null],
+ ['target claim present',p=>p.claimAbsent=false],['maintenance lease present',p=>p.leaseAbsent=false],
+ ['rotation present',p=>p.rotationAbsent=false],['preimage changed',p=>p.preimageVerified=false],
+ ['approval mismatch',p=>p.approvalSha256='d'.repeat(64)],['source mismatch',p=>p.spec.sourceSha='d'.repeat(40)],
+ ['historical reconciliation',p=>p.spec.preReconcile={}],['interrupted install',p=>p.spec.interruptedInstall={}]
+])test('#6705 preclaim '+name+' cannot authorize retirement',t=>{
+ const f=recoveryPreclaimFixture(t);change(f.proof);
+ assert.equal(verifyRecoveryPreclaim(f.proof),false);
+ assert.throws(()=>preserveRecoveryPreclaimConsumption(f.area,f.raw,()=>verifyRecoveryPreclaim(f.proof)),/PRECLAIM_UNVERIFIED/);
+ assert.equal(recoveryPreclaimConsumed(f.area,f.source),false);assert.deepEqual(fs.readFileSync(f.owner),f.raw);
+});
+test('#6705 preclaim consumption conflict retains original owner and evidence',t=>{
+ const f=recoveryPreclaimFixture(t),dir=path.join(f.area,'no-effect-'+f.source);
+ fs.mkdirSync(dir);const file=path.join(dir,'receipt.json');fs.writeFileSync(file,'foreign');
+ assert.throws(()=>preserveRecoveryPreclaimConsumption(f.area,f.raw,()=>true),/RECEIPT_DRIFT/);
+ assert.equal(fs.readFileSync(file,'utf8'),'foreign');assert.deepEqual(fs.readFileSync(f.owner),f.raw);
+});
+test('#6705 preparation crash leaves inert directory without consuming source',t=>{
+ const f=recoveryPreclaimFixture(t);const stage=path.join(f.area,'.no-effect-prepared-inert');fs.mkdirSync(stage);
+ fs.writeFileSync(path.join(stage,'receipt.json'),'partial');
+ assert.equal(recoveryPreclaimConsumed(f.area,f.source),false);
+ assert.equal(preserveRecoveryPreclaimConsumption(f.area,f.raw,()=>true).ownerSha256,hash(f.raw));
+ assert.equal(fs.readFileSync(path.join(stage,'receipt.json'),'utf8'),'partial');
+});
+test('#6705 consumed preclaim is checked before and after ordinary admission',()=>{
+ const src=fs.readFileSync(new URL('../tools/install-recovery-lane.mjs',import.meta.url),'utf8').split('export async function install(')[1];
+ const admission=src.indexOf('acquireRecoveryInstallAdmission(area,source,acquireRecoveryLaneUpdate,');
+ const checks=[...src.matchAll(/!recoveryPreclaimConsumed\(area,source\)/g)].map(x=>x.index);
+ assert.equal(checks.length,2);assert.ok(checks[0]<admission&&admission<checks[1]&&checks[1]<src.indexOf('fs.mkdirSync(claim)'));
 });
