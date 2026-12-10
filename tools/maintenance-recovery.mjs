@@ -878,6 +878,29 @@ export function verifyPublicCoreStatusRecoveryProof({proof,issue,run,job,receipt
  const seat=Number(proof.runnerName?.slice(-2));
  const step=name=>{const rows=job.steps?.filter(s=>s.name===name);return rows?.length===1&&rows[0].conclusion==='success';};
  const finished=Date.parse(job.completed_at),started=Date.parse(job.started_at),terminal=Date.parse(ledger.updatedAt);
+ // The fullReportSha256 commits to the private original, not this public projection.
+ // The caller verifies the exact committed public receipt bytes against resultSha256.
+ const t=receipt.reportTransfer,c=receipt.returnContract;
+ const legacyReceipt=receipt.code==='PUBLIC_RESULT_CODE_REDACTED'&&
+  t?.status==='SUMMARY_ONLY'&&t.code==='PUBLIC_REPOSITORY_REDACTED';
+ const receiptStart=Date.parse(receipt.startedAt),receiptEnd=Date.parse(receipt.finishedAt);
+ const technicalReceipt=receipt.code==='CORE_READONLY_DIAGNOSIS'&&
+  t?.status==='TECHNICAL_EVIDENCE'&&t.code==='STRUCTURED_TECHNICAL_RETURN'&&
+  t.hashRepresentation==='COMPACT_JSON_UTF8'&&/^[a-f0-9]{64}$/.test(t.fullReportSha256??'')&&
+  c?.schema==='ZGMINI_TECHNICAL_EVIDENCE_RETURN_V1'&&c.status==='COMPLETE'&&
+  Array.isArray(c.missingFields)&&c.missingFields.length===0&&
+  Number.isSafeInteger(c.protectedFieldCount)&&c.protectedFieldCount>0&&c.executionStatusUnchanged===true&&
+  receipt.controlRepository===repository&&receipt.controlSourceSha===targetSha&&
+  receipt.sourceRepository==='ansqhd5774-Choi/zgmini'&&receipt.sourceBranch==='main'&&
+  receipt.requestedSourceSha===proof.sourceSha&&receipt.reused!==true&&receipt.reuseCode===undefined&&
+  receipt.exitCode===0&&receipt.operationalWrites===0&&receipt.providerCalls===0&&receipt.d1Writes===0&&
+  receipt.protectedStateUnchanged===true&&/^[a-f0-9]{64}$/.test(receipt.protectedBeforeSha256??'')&&
+  receipt.protectedBeforeSha256===receipt.protectedAfterSha256&&
+  receipt.lastPass==='ALLOWLISTED_OPERATION_COMPLETED'&&receipt.firstFail===null&&
+  receipt.result?.status==='PASS'&&receipt.result.code==='CORE_READONLY_DIAGNOSIS'&&
+  receipt.result.providerCalls===0&&receipt.result.d1Writes===0&&receipt.result.sqliteOpened===false&&
+  Number.isFinite(receiptStart)&&Number.isFinite(receiptEnd)&&
+  receiptStart>=started&&receiptEnd>=receiptStart&&receiptEnd<=finished;
  return /^[a-f0-9]{40}$/.test(proof.sourceSha??'')&&
   /^[a-f0-9]{40}$/.test(proof.workflowSourceSha??'')&&
   /^zgmini-pc-0[1-6]$/.test(proof.runnerName??'')&&
@@ -902,9 +925,8 @@ export function verifyPublicCoreStatusRecoveryProof({proof,issue,run,job,receipt
   proof.resultPath==='results/'+run.id+'-1-seat-'+seat+'.json'&&
   receipt.schema==='ZGMINI_PC_RESULT_V1'&&receipt.jobId==='run-'+run.id+'-1-seat-'+seat&&
   receipt.seat===seat&&receipt.operation==='core-status'&&receipt.status==='PASS'&&
-  receipt.code==='PUBLIC_RESULT_CODE_REDACTED'&&receipt.actualExecutionSha===targetSha&&
-  receipt.reportTransfer?.status==='SUMMARY_ONLY'&&
-  receipt.reportTransfer?.code==='PUBLIC_REPOSITORY_REDACTED';
+  receipt.actualExecutionSha===targetSha&&
+  (legacyReceipt||technicalReceipt);
 }
 
 export function installedRecoveryProofScopeMatches(proofCase,fixedProof){

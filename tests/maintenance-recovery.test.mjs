@@ -760,3 +760,37 @@ for(const [name,mutate] of [
  ['old proof',f=>f.ledger.updatedAt='2026-12-02T15:38:00Z'],
  ['wrong path',f=>f.proof.resultPath='results/201-1-seat-4.json']
 ])test('public core recovery proof rejects '+name,()=>{const f=publicCoreFixture();mutate(f);assert.equal(verifyPublicCoreStatusRecoveryProof(f),false);});
+
+function technicalCoreFixture(){
+ const f=publicCoreFixture(),h='e'.repeat(64);
+ Object.assign(f.receipt,{code:'CORE_READONLY_DIAGNOSIS',controlRepository:'ansqhd5774-Choi/zgmini-pc-control',
+  controlSourceSha:f.targetSha,sourceRepository:'ansqhd5774-Choi/zgmini',sourceBranch:'main',requestedSourceSha:f.proof.sourceSha,
+  exitCode:0,operationalWrites:0,providerCalls:0,d1Writes:0,protectedStateUnchanged:true,protectedBeforeSha256:h,protectedAfterSha256:h,
+  lastPass:'ALLOWLISTED_OPERATION_COMPLETED',firstFail:null,startedAt:'2026-12-02T15:36:10Z',finishedAt:'2026-12-02T15:36:20Z',
+  result:{status:'PASS',code:'CORE_READONLY_DIAGNOSIS',providerCalls:0,d1Writes:0,sqliteOpened:false},
+  returnContract:{schema:'ZGMINI_TECHNICAL_EVIDENCE_RETURN_V1',status:'COMPLETE',missingFields:[],protectedFieldCount:29,executionStatusUnchanged:true},
+  reportTransfer:{status:'TECHNICAL_EVIDENCE',code:'STRUCTURED_TECHNICAL_RETURN',hashRepresentation:'COMPACT_JSON_UTF8',fullReportSha256:h}});
+ return f;
+}
+test('public core recovery accepts complete fresh technical projection',()=>assert.equal(verifyPublicCoreStatusRecoveryProof(technicalCoreFixture()),true));
+for(const [name,mutate] of [
+ ['incomplete',r=>r.returnContract.status='INCOMPLETE'],
+ ['missing fields',r=>r.returnContract.missingFields=['/core']],
+ ['invalid commitment',r=>r.reportTransfer.fullReportSha256='invalid'],
+ ['mixed transfer',r=>r.reportTransfer.status='SUMMARY_ONLY'],
+ ['reused',r=>r.reused=true],
+ ['reuse marker',r=>r.reuseCode='DUPLICATE_REUSED_NO_EXECUTION'],
+ ['nonzero exit',r=>r.exitCode=1],
+ ['operational write',r=>r.operationalWrites=1],
+ ['provider call',r=>r.providerCalls=1],
+ ['D1 write',r=>r.d1Writes=1],
+ ['protection changed',r=>r.protectedStateUnchanged=false],
+ ['protection digest drift',r=>r.protectedAfterSha256='f'.repeat(64)],
+ ['wrong control source',r=>r.controlSourceSha='f'.repeat(40)],
+ ['wrong application source',r=>r.requestedSourceSha='f'.repeat(40)],
+ ['nested failure',r=>r.result.status='FAIL'],
+ ['nested SQLite access',r=>r.result.sqliteOpened=true],
+ ['old execution',r=>r.startedAt='2026-12-02T15:29:00Z'],
+ ['late execution',r=>r.finishedAt='2026-12-02T15:38:00Z'],
+ ['first failure',r=>r.firstFail='UNKNOWN']
+])test('technical recovery proof rejects '+name,()=>{const f=technicalCoreFixture();mutate(f.receipt);assert.equal(verifyPublicCoreStatusRecoveryProof(f),false);});
