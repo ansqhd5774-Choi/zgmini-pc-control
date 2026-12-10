@@ -722,6 +722,96 @@ async function reconnect(r,spec,directory){
  throw Object.assign(Error(),{code:'RECOVERY_LANE_RECONNECT_OUTCOME_UNKNOWN'});
 }
 
+// Read-only discovery candidate. Not used by the operating poll until a real
+// Owner-session parity and cost probe passes and the transport is reviewed.
+export const RECOVERY_DISCOVERY_QUERY = `query RecoveryDiscovery($cursor: String) {
+ viewer { login databaseId }
+ repository(owner: "ansqhd5774-Choi", name: "zgmini-pc-control") {
+  nameWithOwner databaseId
+  owner { __typename login ... on User { databaseId } }
+  issues(first: 100, after: $cursor, states: [OPEN], labels: ["pc-maintenance"], orderBy: {field: CREATED_AT, direction: DESC}) {
+   totalCount pageInfo { hasNextPage endCursor }
+   nodes { number state title body
+    author { __typename login ... on User { databaseId } }
+    labels(first: 100) { totalCount pageInfo { hasNextPage } nodes { name } }
+   }
+  }
+ }
+ rateLimit { cost remaining resetAt }
+}`;
+export async function readGraphqlRecoveryDiscovery(readPage){
+ const issues=[],numbers=new Set(),cursors=new Set();let cursor=null,total=null,cost=0,pages=0,rate=null;
+ for(let n=0;n<10;n++){
+  const envelope=await readPage(cursor);
+  need(envelope&&(!Object.hasOwn(envelope,'errors')||Array.isArray(envelope.errors)&&envelope.errors.length===0),
+   'RECOVERY_GRAPHQL_RESPONSE_ERROR');
+  const {viewer,repository:repo,rateLimit}=envelope.data??{};
+  need(viewer?.databaseId===327938088&&viewer.login==='ansqhd5774-Choi'&&repo?.databaseId===1442936296&&
+   repo.nameWithOwner===repository&&repo.owner?.__typename==='User'&&repo.owner.databaseId===327938088&&
+   repo.owner.login==='ansqhd5774-Choi','RECOVERY_LANE_IDENTITY_UNVERIFIED');
+  need(Number.isSafeInteger(rateLimit?.cost)&&rateLimit.cost>0&&Number.isSafeInteger(rateLimit.remaining)&&rateLimit.remaining>=0&&
+   Number.isFinite(Date.parse(rateLimit.resetAt)),'RECOVERY_GRAPHQL_RATE_EVIDENCE_INVALID');
+  rate=rateLimit;cost+=rateLimit.cost;pages++;
+  const page=repo.issues,info=page?.pageInfo;
+  need(Number.isSafeInteger(page?.totalCount)&&page.totalCount>=0&&page.totalCount<=1000&&
+   (total===null||total===page.totalCount)&&Array.isArray(page.nodes)&&page.nodes.length<=100&&
+   typeof info?.hasNextPage==='boolean','RECOVERY_GRAPHQL_INVENTORY_INCOMPLETE');
+  total=page.totalCount;
+  for(const issue of page.nodes){
+   const labels=issue?.labels,author=issue?.author;
+   need(Number.isSafeInteger(issue?.number)&&issue.number>0&&!numbers.has(issue.number)&&issue.state==='OPEN'&&
+    typeof issue.title==='string'&&typeof issue.body==='string'&&Array.isArray(labels?.nodes)&&
+    labels.nodes.length===labels.totalCount&&labels.nodes.length<=100&&labels.pageInfo?.hasNextPage===false&&
+    labels.nodes.every(l=>typeof l?.name==='string')&&labels.nodes.some(l=>l.name==='pc-maintenance'),
+    'RECOVERY_GRAPHQL_ISSUE_INCOMPLETE');
+   if(author?.login==='ansqhd5774-Choi'||author?.databaseId===327938088)
+    need(author.__typename==='User'&&author.login==='ansqhd5774-Choi'&&author.databaseId===327938088,'RECOVERY_GRAPHQL_AUTHOR_UNVERIFIED');
+   numbers.add(issue.number);
+   issues.push({number:issue.number,state:'open',title:issue.title,body:issue.body,
+    user:author?.__typename==='User'?{id:author.databaseId,login:author.login}:null,
+    labels:labels.nodes.map(l=>({name:l.name}))});
+  }
+  if(!info.hasNextPage){
+   need(issues.length===total,'RECOVERY_GRAPHQL_INVENTORY_INCOMPLETE');
+   return {issues,pages,cost,remaining:rate.remaining,resetAt:rate.resetAt};
+  }
+  need(page.nodes.length>0&&issues.length<total&&typeof info.endCursor==='string'&&info.endCursor.length>0&&!cursors.has(info.endCursor),
+   'RECOVERY_GRAPHQL_CURSOR_INVALID');
+  cursors.add(info.endCursor);cursor=info.endCursor;
+ }
+ throw Object.assign(Error('RECOVERY_GRAPHQL_INVENTORY_INCOMPLETE'),{code:'RECOVERY_GRAPHQL_INVENTORY_INCOMPLETE'});
+}
+export function compareRecoveryDiscovery(rest,graphql){
+ const accepted=i=>!!(parseRecoveryLaneUpdate(i)||parseRecoveryLaneIssue(i)||parseWriterPreparationIssue(i)||parseWatchdogLateRecoveryIssue(i));
+ const project=i=>({number:i.number,title:i.title,state:i.state,bodySha256:sha(i.body),
+  userId:i.user.id,login:i.user.login,labels:i.labels.map(l=>l.name).sort()});
+ const a=rest.filter(accepted).map(project),b=graphql.filter(accepted).map(project);
+ const left=new Map(a.map(i=>[i.number,JSON.stringify(i)])),right=new Map(b.map(i=>[i.number,JSON.stringify(i)]));
+ const missing=[...left.keys()].filter(n=>!right.has(n)),extra=[...right.keys()].filter(n=>!left.has(n));
+ const changed=[...left.keys()].filter(n=>right.has(n)&&left.get(n)!==right.get(n));
+ const orderEqual=a.length===b.length&&a.every((i,n)=>i.number===b[n].number);
+ return {parity:missing.length===0&&extra.length===0&&changed.length===0&&orderEqual&&left.size===a.length&&right.size===b.length,
+  restEligible:a.length,graphqlEligible:b.length,missing,extra,changed,orderEqual};
+}
+// Explicit diagnostic only: two fresh inventories, no effect, no worker loop.
+export async function probeRecoveryDiscoveryParity(){
+ const gql=await readGraphqlRecoveryDiscovery(async cursor=>{
+  const args=['api','graphql','--method','POST','-f','query='+RECOVERY_DISCOVERY_QUERY];
+  if(cursor!==null)args.push('-f','cursor='+cursor);
+  return JSON.parse(await run(gh,args));
+ });
+ const user=JSON.parse(await run(gh,['api','user']));
+ const repo=JSON.parse(await run(gh,['api','repos/'+repository]));
+ need(user.id===327938088&&user.login==='ansqhd5774-Choi'&&repo.id===1442936296&&repo.owner?.id===327938088,'RECOVERY_LANE_IDENTITY_UNVERIFIED');
+ const pages=JSON.parse(await run(gh,['api','--paginate','--slurp','repos/'+repository+'/issues?state=open&labels=pc-maintenance&per_page=100']));
+ need(Array.isArray(pages)&&pages.length>=1&&pages.length<=10&&pages.every(Array.isArray),'RECOVERY_LANE_ISSUE_INVENTORY_INCOMPLETE');
+ const rest=pages.flat();
+ return {...compareRecoveryDiscovery(rest,gql.issues),restInventory:rest.filter(i=>!i.pull_request).length,
+  graphqlInventory:gql.issues.length,restDiscoveryCalls:2+pages.length,graphqlRequests:gql.pages,
+  graphqlCost:gql.cost,graphqlRemaining:gql.remaining,graphqlResetAt:gql.resetAt,
+  operationalWrites:0,executionAuthorized:false,originalRequestRetried:false};
+}
+
 export async function pollIndependentRecoveryLane({issueNumber=null}={}){
  need(issueNumber===null||Number.isSafeInteger(issueNumber)&&issueNumber>0,'RECOVERY_LANE_ISSUE_SCOPE_INVALID');
  need(process.platform==='win32'&&!process.env.GITHUB_ACTIONS&&!process.env.RUNNER_NAME,'RECOVERY_LANE_INDEPENDENT_WINDOWS_REQUIRED');

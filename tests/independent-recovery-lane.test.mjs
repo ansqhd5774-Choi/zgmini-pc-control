@@ -615,3 +615,61 @@ test('report cache has bounded entries, restart and clock rollback require fresh
  await createRecoveryReportDelivery(ports)(11,reportMarker,reportBody);
  assert.equal(reads,5);
 });
+
+import {readGraphqlRecoveryDiscovery,compareRecoveryDiscovery,RECOVERY_DISCOVERY_QUERY} from '../tools/independent-recovery-lane.mjs';
+const discoveryNode=(issue=prepareIssue())=>({number:issue.number,state:'OPEN',title:issue.title,body:issue.body,
+ author:{__typename:'User',login:issue.user.login,databaseId:issue.user.id},
+ labels:{totalCount:issue.labels.length,pageInfo:{hasNextPage:false},nodes:issue.labels}});
+const discoveryPage=(nodes,total=nodes.length,next=false,cursor=null)=>({data:{
+ viewer:{login:'ansqhd5774-Choi',databaseId:327938088},
+ repository:{nameWithOwner:'ansqhd5774-Choi/zgmini-pc-control',databaseId:1442936296,owner:{__typename:'User',login:'ansqhd5774-Choi',databaseId:327938088},
+ issues:{nodes,totalCount:total,pageInfo:{hasNextPage:next,endCursor:cursor}}},
+ rateLimit:{cost:2,remaining:4900,resetAt:'2026-12-10T14:00:00Z'}}});
+test('GraphQL discovery normalizes exact authenticated owner issue fields and accounts for every page cost',async()=>{
+ const issue=prepareIssue(),second={...issue,number:8999};
+ const calls=[];
+ const actual=await readGraphqlRecoveryDiscovery(async cursor=>{
+  calls.push(cursor);return cursor===null?discoveryPage([discoveryNode(issue)],2,true,'cursor1'):discoveryPage([discoveryNode(second)],2);
+ });
+ assert.deepEqual(calls,[null,'cursor1']);assert.equal(actual.pages,2);assert.equal(actual.cost,4);
+ assert.equal(compareRecoveryDiscovery([issue,second],actual.issues).parity,true);
+ assert.match(RECOVERY_DISCOVERY_QUERY,/states: \[OPEN\]/);
+ assert.match(RECOVERY_DISCOVERY_QUERY,/labels: \["pc-maintenance"\]/);
+ assert.doesNotMatch(RECOVERY_DISCOVERY_QUERY,/\bmutation\b/);
+});
+test('GraphQL discovery rejects partial errors, identity drift, missing pages or labels, and cursor cycles',async()=>{
+ const cases=[
+  [p=>({...p,errors:[{message:'partial'}]}),'RESPONSE_ERROR'],
+  [p=>{p.data.viewer.databaseId=0;return p;},'IDENTITY_UNVERIFIED'],
+  [p=>{p.data.repository.databaseId=0;return p;},'IDENTITY_UNVERIFIED'],
+  [p=>{p.data.repository.owner.databaseId=0;return p;},'IDENTITY_UNVERIFIED'],
+  [p=>{p.data.repository.issues.nodes[0].author.databaseId=0;return p;},'AUTHOR_UNVERIFIED'],
+  [p=>{p.data.repository.issues.nodes[0].labels.pageInfo.hasNextPage=true;return p;},'ISSUE_INCOMPLETE'],
+  [p=>{p.data.repository.issues.nodes[0].labels.totalCount=2;return p;},'ISSUE_INCOMPLETE'],
+  [p=>{p.data.repository.issues.totalCount=2;return p;},'INVENTORY_INCOMPLETE'],
+  [p=>{p.data.rateLimit.cost=null;return p;},'RATE_EVIDENCE_INVALID'],
+  [p=>{p.data.repository.issues.pageInfo={hasNextPage:true,endCursor:null};p.data.repository.issues.totalCount=2;return p;},'CURSOR_INVALID']
+ ];
+ for(const [alter,code] of cases)await assert.rejects(()=>readGraphqlRecoveryDiscovery(()=>alter(discoveryPage([discoveryNode()]))),new RegExp(code));
+ await assert.rejects(()=>readGraphqlRecoveryDiscovery(()=>discoveryPage([discoveryNode()],2,true,'same')),/ISSUE_INCOMPLETE|CURSOR_INVALID/);
+});
+test('GraphQL parity compares admitted requests including body bytes, owner, labels and order; ignores unrelated PRs',async()=>{
+ const i=prepareIssue(),second={...i,number:8999};
+ const normalized=(await readGraphqlRecoveryDiscovery(()=>discoveryPage([discoveryNode(i),discoveryNode(second)]))).issues;
+ assert.equal(compareRecoveryDiscovery([i,second],normalized).parity,true);
+ assert.equal(compareRecoveryDiscovery([i,second,{...i,number:8998,title:'unrelated PR',pull_request:{}}],normalized).parity,true);
+ // All four parsers bind exact owner and request shape. Changed body bytes
+ // remain valid JSON but must fail parity before any transport switch.
+ const changed=normalized.map((x,n)=>n?x:{...x,body:x.body+' '});
+ assert.deepEqual(compareRecoveryDiscovery([i,second],changed).changed,[i.number]);
+ assert.equal(compareRecoveryDiscovery([i,second],normalized.slice().reverse()).orderEqual,false);
+ assert.deepEqual(compareRecoveryDiscovery([i,second],normalized.slice(1)).missing,[i.number]);
+ assert.equal(compareRecoveryDiscovery([i,second],normalized.map((x,n)=>n?x:{...x,labels:[...x.labels,{name:'other'}]})).parity,false);
+});
+test('GraphQL discovery candidate does not change the live REST polling path',()=>{
+ const source=fs.readFileSync(new URL('../tools/independent-recovery-lane.mjs',import.meta.url),'utf8');
+ const start=source.indexOf('export async function pollIndependentRecoveryLane('),end=source.indexOf('export function runRecoveryLoop(',start);
+ const live=source.slice(start,end);
+ assert.match(live,/\['api','user'\]/);assert.match(live,/--paginate/);
+ assert.doesNotMatch(live,/readGraphqlRecoveryDiscovery|probeRecoveryDiscoveryParity/);
+});
