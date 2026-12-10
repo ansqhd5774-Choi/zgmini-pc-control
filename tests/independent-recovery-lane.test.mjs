@@ -256,7 +256,7 @@ test('independent heartbeat continues while a long recovery operation awaits com
 });
 test('invalid parent identity stops only recovery heartbeat and does not dispatch a new effect',async()=>{
  let checks=0,fatals=0,polls=0;
- const stop=runRecoveryLoop({poll:async()=>{polls++;return {status:'LISTENING'};},assertBound:()=>{if(++checks>1)throw Error('lost');},
+ const stop=runRecoveryLoop({poll:async()=>{polls++;return {status:'LISTENING'};},assertBound:()=>{if(++checks>2)throw Error('lost');},
   onFatal:()=>fatals++,report:()=>{},intervalMs:20,heartbeatMs:10});
  await new Promise(resolve=>setTimeout(resolve,55));stop();assert.equal(fatals,1);assert.equal(polls,1);
 });
@@ -549,4 +549,11 @@ test('verified binding heartbeat is distinct from prior polling outcome; legacy 
   assert.ok(active);assert.equal(active.status,'STARTING');assert.equal(active.bindingStatus,'BOUND');
   assert.equal(verifyRecoveryWorkerBinding({...base,now:Date.now(),heartbeat:{...h,...active}}),true);
  }finally{stop();finish({status:'LISTENING',results:[]});}
+});
+
+test('binding loss at poll entry prevents effect dispatch and no polling heartbeat is emitted',async()=>{
+ let checks=0,polls=0,fatals=0;const beats=[];
+ const stop=runRecoveryLoop({poll:async()=>{polls++;return {status:'LISTENING'};},assertBound:()=>{if(++checks>1)throw Error('lost');},onFatal:()=>fatals++,report:s=>beats.push(s),intervalMs:20,heartbeatMs:10});
+ await new Promise(resolve=>setTimeout(resolve,35));stop();
+ assert.equal(polls,0);assert.equal(fatals,1);assert.equal(beats.length,1);assert.equal(beats[0].phase,'IDLE');
 });
