@@ -539,3 +539,28 @@ test('new, queued, changed or incomplete requests cannot reuse a terminal snapsh
 test('a fresh request still performs its own detail GET before its single effect',async t=>{
  const f=fixture(t);let gets=0;const run=f.opts.run;f.opts.run=(bin,args,opts)=>{if(args.includes('repos/ansqhd5774-Choi/zgmini-pc-control/issues/900'))gets++;return run(bin,args,opts);};await pollIndependentController(f.opts);assert.equal(gets,1);assert.equal(f.effects,1);await pollIndependentController(f.opts);assert.equal(gets,1);assert.equal(f.effects,1);
 });
+
+import {isIndependentControllerCandidate,independentControllerDetailFailure} from '../tools/independent-cas-watchdog-runtime.mjs';
+test('authenticated non-controller inventory is excluded before detail reads; registered new work still uses exact GET',async t=>{
+ const f=fixture(t),base=f.issue;f.issues.length=0;
+ for(let i=0;i<28;i++)f.issues.push({...base,number:800+i,title:'pc-independent-cas-readonly'});
+ f.issues.push({...base,number:830,title:'pc-watchdog-current-refresh'},{...base,number:831,title:'pc-maintenance-handoff'},
+  {...base,number:832,title:'pc-independent-installed-recovery'},{...base,number:833,user:{id:2,login:'other'}},base);
+ const detail=[];const run=f.opts.run;f.opts.run=(bin,args,opts)=>{const a=args.find(x=>x.startsWith('repos/ansqhd5774-Choi/zgmini-pc-control/issues/')&&/^[0-9]+$/.test(x.split('/').at(-1)));if(a)detail.push(Number(a.split('/').at(-1)));return run(bin,args,opts);};
+ const first=await pollIndependentController(f.opts);assert.equal(first.status,'PASS');assert.equal(f.effects,1);assert.deepEqual(detail,[900]);
+ await pollIndependentController(f.opts);assert.deepEqual(detail,[900]);assert.equal(f.effects,1);
+ f.issues[0].title='pc-independent-job';const next=await pollIndependentController(f.opts);assert.equal(next.issueNumber,800);assert.deepEqual(detail,[900,800]);assert.equal(f.effects,2);
+});
+test('fixed identity collection remains a candidate; unrelated lane and non-owner are not candidates',()=>{
+ const i={number:1,state:'open',user:owner,labels:[{name:'pc-independent'}],title:'pc-company-identity-collection'};
+ assert.equal(isIndependentControllerCandidate(i),true);
+ for(const title of ['pc-watchdog-current-refresh','pc-independent-cas-readonly','pc-maintenance-handoff','pc-independent-installed-recovery','unrelated'])assert.equal(isIndependentControllerCandidate({...i,title}),false);
+ assert.equal(isIndependentControllerCandidate({...i,user:{id:2,login:'other'}}),false);
+});
+test('REST detail failure is explicit and no new claim or effect is made',async t=>{
+ const f=fixture(t),run=f.opts.run;
+ f.opts.run=(bin,args,opts)=>{if(args.includes('repos/ansqhd5774-Choi/zgmini-pc-control/issues/900'))throw Object.assign(Error('private diagnostic'),{stderr:'gh: API rate limit exceeded (HTTP 403)'});return run(bin,args,opts);};
+ const result=await pollIndependentController(f.opts);assert.equal(result.code,'INDEPENDENT_CONTROLLER_DETAIL_RATE_LIMIT');assert.equal(result.issueNumber,900);assert.equal(f.effects,0);assert.deepEqual(fs.readdirSync(f.receipts),[]);assert.doesNotMatch(JSON.stringify(result),/private diagnostic/);
+ assert.equal(independentControllerDetailFailure({stderr:'gh: Forbidden (HTTP 403)'}),'INDEPENDENT_CONTROLLER_DETAIL_UNVERIFIED');
+ assert.equal(independentControllerDetailFailure({stderr:'gh: Bad Gateway (HTTP 502)'}),'INDEPENDENT_CONTROLLER_DETAIL_TRANSPORT_UNAVAILABLE');
+});

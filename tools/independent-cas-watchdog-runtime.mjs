@@ -872,6 +872,23 @@ function controllerDiscovery(run){
  return read();
 }
 
+// The authenticated, complete inventory may exclude work owned by another
+// lane, but it never authorizes an effect. Re-evaluate on each fresh poll.
+export function isIndependentControllerCandidate(issue){
+ return !!issue&&Number.isSafeInteger(issue.number)&&issue.number>0&&issue.state==='open'&&
+  !issue.pull_request&&issue.user?.id===OWNER_ID&&issue.user.login===OWNER&&
+  Array.isArray(issue.labels)&&issue.labels.some(x=>x?.name==='pc-independent')&&
+  !['pc-maintenance-handoff','pc-independent-installed-recovery'].includes(issue.title)&&
+  (issue.title==='pc-company-identity-collection'||!!independentExecutionRoute(issue));
+}
+// Detail failures are classified without raw stderr/body. A shared failure
+// still stops the current poll; no claim, replay or new global gate.
+export function independentControllerDetailFailure(error){
+ const kind=controllerDiscoveryError(error);
+ if(kind==='CONTROLLER_DISCOVERY_RATE_LIMIT')return 'INDEPENDENT_CONTROLLER_DETAIL_RATE_LIMIT';
+ if(kind==='CONTROLLER_DISCOVERY_TRANSPORT_UNAVAILABLE')return 'INDEPENDENT_CONTROLLER_DETAIL_TRANSPORT_UNAVAILABLE';
+ return 'INDEPENDENT_CONTROLLER_DETAIL_UNVERIFIED';
+}
 export async function pollIndependentController({installed,run=execFileSync,platform=process.platform,env=process.env,
  controlRoot=control,maintenanceRoot=maintenance,watchdogRoot=home,getReceiptDirectory,executeAPort,executeBPort}={}){
  const control=controlRoot,maintenance=maintenanceRoot,home=watchdogRoot;
@@ -907,11 +924,13 @@ export async function pollIndependentController({installed,run=execFileSync,plat
    return scoped.length?{...result,isolatedIssues:scoped}:result;
   };
   for(const summary of discovery.issues.sort((a,b)=>a.number-b.number)){
-   if(summary.pull_request||!Number.isSafeInteger(summary.number))continue;
+   if(!isIndependentControllerCandidate(summary))continue;
    // The authenticated Issues list already contains the complete request.
    // Reuse it only for unchanged, terminal receipts: no execution can resume.
    // New, queued, changed or incomplete requests retain the fresh individual GET.
-   const issue=reusableTerminalIssueSnapshot(summary,receipts)?summary:ghJson(['repos/'+REPO+'/issues/'+summary.number],run);
+   let issue;
+   try{issue=reusableTerminalIssueSnapshot(summary,receipts)?summary:ghJson(['repos/'+REPO+'/issues/'+summary.number],run);}
+   catch(e){return withIsolated({status:'UNKNOWN',code:independentControllerDetailFailure(e),issueNumber:summary.number});}
    if(issue?.state!=='open'||issue.pull_request||issue.number!==summary.number
     ||issue.user?.id!==OWNER_ID||issue.user.login!==OWNER
     ||!issue.labels?.some(x=>x.name==='pc-independent'))continue;
