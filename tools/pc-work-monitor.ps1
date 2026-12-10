@@ -1125,6 +1125,48 @@ function Get-ZgV8ReceiptRow($Row,$Receipts) {
 }
 # END_ZGMINI_COMPONENT_HEALTH_V9
 
+# #6737: current lane health is separate from the last historical event.
+function Get-ZgHandoffPollRow($Current,$Historical,[bool]$CurrentFilePresent=$false,[datetime]$Now=[datetime]::UtcNow) {
+    $Name='인수인계'
+    if (!$Current -and !$CurrentFilePresent) {
+        return (Get-ZgV8StatusRow $Name $Historical 240 $true $Now)
+    }
+    if (!$Current -or $Current.Value.schema -ne 'ZGMINI_HANDOFF_POLL_STATUS_V1') {
+        return (New-ZgHealthRow $Name '현재 조회 기록 미확인' 'WARNING')
+    }
+    $V=$Current.Value
+    $Stamp=[datetimeoffset]::MinValue
+    if (![datetimeoffset]::TryParse([string]$V.at,[ref]$Stamp)) {
+        return (New-ZgHealthRow $Name '현재 조회 시각 미확인' 'WARNING')
+    }
+    $Age=($Now-$Stamp.UtcDateTime).TotalSeconds
+    $FileAge=($Now-$Current.Modified).TotalSeconds
+    if ($Age -lt -5 -or $Age -gt 240 -or $FileAge -lt -5 -or $FileAge -gt 240) {
+        return (New-ZgHealthRow $Name '현재 조회 기록 지연' 'WARNING' ('기록 {0}초 전' -f [math]::Round($Age)))
+    }
+    $Code=Get-MonitorText $V.code 90
+    if (!$Code) { return (New-ZgHealthRow $Name '현재 조회 코드 미확인' 'WARNING') }
+    $Detail='기록 {0}초 전' -f [math]::Round([math]::Max(0,$Age))
+    if ($V.phase) { $Detail+=' | '+(Get-MonitorText $V.phase 40) }
+    if ($V.issueNumber -gt 0) { $Detail+=' | #'+$V.issueNumber }
+    if ($Historical -and $Historical.Value.code) {
+        $Detail+=' | 이전 이벤트: '+(Get-MonitorText $Historical.Value.code 90)
+    }
+    switch ([string]$V.status) {
+        'IDLE' {
+            if ($Code -eq 'HANDOFF_NO_REQUEST') { return (New-ZgHealthRow $Name '요청 없음·대기' 'WAIT' $Detail $Code) }
+        }
+        'WAITING' {
+            if ($Code -eq 'HANDOFF_TRANSITION_DEFERRED') { return (New-ZgHealthRow $Name '전환 대기' 'WAIT' $Detail $Code) }
+        }
+        'RUNNING' { return (New-ZgHealthRow $Name '실행 보고' 'RUNNING' $Detail $Code) }
+        'PROCESSED' { return (New-ZgHealthRow $Name '처리 보고' 'OBSERVED' $Detail $Code) }
+        'BLOCKED' { return (New-ZgHealthRow $Name '현재 차단·실패' 'FAULT' $Detail $Code) }
+        'UNKNOWN' { return (New-ZgHealthRow $Name '현재 결과 미확정' 'WARNING' $Detail $Code) }
+    }
+    return (New-ZgHealthRow $Name '현재 상태 미확정' 'WARNING' $Detail $Code)
+}
+
 function Get-ZgV5Rows($Snapshot) {
     $BaseRows=@(Get-ZgV8BaseRows $Snapshot)
     try {
@@ -1139,12 +1181,15 @@ function Get-ZgV5Rows($Snapshot) {
         }
         foreach ($Entry in @(
             @{Name='설치 복구 실행기';File='INSTALLED_RECOVERY_STATUS.json';Limit=240;Event=$false},
-            @{Name='독립 CAS';File='INDEPENDENT_CAS_STATUS.json';Limit=240;Event=$false},
-            @{Name='인수인계';File='HANDOFF_STATUS.json';Limit=240;Event=$true}
+            @{Name='독립 CAS';File='INDEPENDENT_CAS_STATUS.json';Limit=240;Event=$false}
         )) {
             $Record=Read-MonitorRecord (Join-Path $Root ('automation\pc-watchdog\'+$Entry.File))
             Get-ZgV8StatusRow $Entry.Name $Record $Entry.Limit $Entry.Event
         }
+        $HandoffPollPath=Join-Path $Root 'automation\pc-watchdog\HANDOFF_POLL_STATUS.json'
+        $HandoffPoll=Read-MonitorRecord $HandoffPollPath
+        $HandoffHistory=Read-MonitorRecord (Join-Path $Root 'automation\pc-watchdog\HANDOFF_STATUS.json')
+        Get-ZgHandoffPollRow $HandoffPoll $HandoffHistory (Test-Path -LiteralPath $HandoffPollPath)
     } catch {
         # Preserve existing rows if an added check fails, with explicit warning.
         $BaseRows

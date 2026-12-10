@@ -129,4 +129,22 @@ Assert-Monitor ((Get-ZgV8StatusRow $n $null 240 $false $t0).Category -eq 'WARNIN
 Assert-Monitor ((Get-ZgV8StatusRow $n $r 240 $false ($t0.AddSeconds(241))).Category -eq 'HISTORICAL') 'R1 stale scoped failure remains historical'
 Remove-Variable ZgV10TransientHealth -Scope Script -ErrorAction SilentlyContinue
 
+# #6737: current poll evidence never rewrites the historical event.
+function New-HandoffPollReport($State,$Code,$At) {
+    [pscustomobject]@{Modified=$At;Value=[pscustomobject]@{schema='ZGMINI_HANDOFF_POLL_STATUS_V1';status=$State;code=$Code;at=$At.ToString('o');phase='QUEUE_PARSE';issueNumber=$null}}
+}
+$old=New-R1Report 'BLOCKED' 'HANDOFF_UNCLASSIFIED' ($t0.AddHours(-3))
+$idle=New-HandoffPollReport 'IDLE' 'HANDOFF_NO_REQUEST' $t0
+$row=Get-ZgHandoffPollRow $idle $old $true $t0
+Assert-Monitor ($row.Category -eq 'WAIT' -and $row.Detail -match 'HANDOFF_UNCLASSIFIED') 'current idle and historical event are separate'
+Assert-Monitor ($old.Value.status -eq 'BLOCKED') 'historical record unchanged'
+Assert-Monitor ((Get-ZgHandoffPollRow $null $old $false $t0).Category -eq 'HISTORICAL') 'legacy event-only fallback'
+Assert-Monitor ((Get-ZgHandoffPollRow $null $old $true $t0).Category -eq 'WARNING') 'invalid existing current record is warning'
+Assert-Monitor ((Get-ZgHandoffPollRow $idle $old $true ($t0.AddSeconds(241))).Category -eq 'WARNING') 'stale current status is not idle'
+Assert-Monitor ((Get-ZgHandoffPollRow (New-HandoffPollReport 'BLOCKED' 'HANDOFF_QUEUE_READ_FAILED' $t0) $old $true $t0).Category -eq 'FAULT') 'current failure remains fault'
+Assert-Monitor ((Get-ZgHandoffPollRow (New-HandoffPollReport 'UNKNOWN' 'HANDOFF_QUEUE_COVERAGE_UNVERIFIED' $t0) $old $true $t0).Category -eq 'WARNING') 'incomplete inventory not idle'
+Assert-Monitor ((Get-ZgHandoffPollRow (New-HandoffPollReport 'WAITING' 'HANDOFF_TRANSITION_DEFERRED' $t0) $old $true $t0).Category -eq 'WAIT') 'scoped transition deferral'
+Assert-Monitor ((Get-ZgHandoffPollRow (New-HandoffPollReport 'IDLE' 'HANDOFF_UNCLASSIFIED' $t0) $old $true $t0).Category -eq 'WARNING') 'unknown idle code rejected'
+Assert-Monitor ((Get-ZgHandoffPollRow (New-HandoffPollReport 'RUNNING' 'HANDOFF_SOURCE_PREPARING' $t0) $old $true $t0).Category -eq 'RUNNING') 'running distinct from historical'
+
 Write-Output "PASS: $checks monitoring assertions"
