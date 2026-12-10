@@ -71,8 +71,50 @@ Function ExactWatchdogArgs(binary,script,raw)
  End If
  ExactWatchdogArgs=(tail=(Chr(34) & LCase(script) & Chr(34)) Or tail=LCase(script))
 End Function
-If WScript.Arguments.Count<>2 Then Deny
-If UCase(CStr(WScript.Arguments(0)))<>"PROBE" And UCase(CStr(WScript.Arguments(0)))<>"ACTIVATE" And UCase(CStr(WScript.Arguments(0)))<>"ATTEST" Then Deny
+' Exact token sequence for the two fixed Node child commands. No flags,
+' extra arguments, alternate executable, or arbitrary caller-supplied path.
+Function ExactChildArgs(binary,script,arg,raw)
+ Dim re,normalized
+ Set re=New RegExp
+ re.Pattern=" +"
+ re.Global=True
+ normalized=re.Replace(LCase(Trim(Replace(Replace(CStr(raw),vbTab," "),"/","\")))," ")
+ Dim q
+ q=Chr(34)
+ ExactChildArgs=False
+ Dim binToken,scriptToken,argToken
+ For Each binToken In Array(LCase(binary),q & LCase(binary) & q)
+  For Each scriptToken In Array(LCase(script),q & LCase(script) & q)
+   For Each argToken In Array(LCase(arg),q & LCase(arg) & q)
+    If normalized=binToken & " " & scriptToken & " " & argToken Then ExactChildArgs=True
+   Next
+  Next
+ Next
+End Function
+Function ChildOf(child,parent)
+ ChildOf=False
+ Dim cb,pb,cs,ps
+ Err.Clear
+ cb=Created(child)
+ pb=Created(parent)
+ cs=OwnerSid(child)
+ ps=OwnerSid(parent)
+ If cb="" Or pb="" Or cs="" Or ps="" Then Exit Function
+ If Right(cb,4)<>Right(pb,4) Or Left(cb,21)<Left(pb,21) Then Exit Function
+ If cs<>ps Or CStr(child.SessionId)<>CStr(parent.SessionId) Then Exit Function
+ If CLng(child.ParentProcessId)<>CLng(parent.ProcessId) Or Err.Number<>0 Then Exit Function
+ ChildOf=True
+End Function
+Dim installerMode
+ installerMode=False
+If WScript.Arguments.Count=6 Then
+ If UCase(CStr(WScript.Arguments(0)))<>"ATTEST_INSTALLER" Then Deny
+ installerMode=True
+ElseIf WScript.Arguments.Count=2 Then
+ If UCase(CStr(WScript.Arguments(0)))<>"PROBE" And UCase(CStr(WScript.Arguments(0)))<>"ACTIVATE" And UCase(CStr(WScript.Arguments(0)))<>"ATTEST" Then Deny
+Else
+ Deny
+End If
 If Not PidOk(WScript.Arguments(1)) Then Deny
 Dim svc,watch,guardian,watchPid,guardianPid,nodePath,scriptPath
 Dim startupPath,cmdExpected,watchBorn,guardianBorn,watchSid,guardianSid,elapsed,rc
@@ -93,7 +135,7 @@ If watchBorn="" Or watchSid="" Then Deny
 elapsed=AgeSeconds(watchBorn)
 ' Guardian resets its restart counter after 600 seconds of normal Watchdog
 ' runtime. A younger process must not be rotated.
-If UCase(CStr(WScript.Arguments(0)))<>"ATTEST" And elapsed<600 Then Deny
+If Not installerMode And UCase(CStr(WScript.Arguments(0)))<>"ATTEST" And elapsed<600 Then Deny
 If Not PidOk(watch.ParentProcessId) Then Deny
 guardianPid=CLng(watch.ParentProcessId)
 Set guardian=OnlyProcess(svc,guardianPid)
@@ -106,6 +148,31 @@ guardianSid=OwnerSid(guardian)
 If guardianBorn="" Or guardianSid<>watchSid Or guardianBorn>watchBorn Then Deny
 If CStr(guardian.SessionId)<>CStr(watch.SessionId) Then Deny
 If Err.Number<>0 Then Deny
+' Read-only extension. The Guardian checks above are unchanged; require
+' the exact live installer -> recovery worker -> Watchdog chain.
+If installerMode Then
+ Dim installer,worker,requestId,target,pattern,installerPath,workerPath
+ If Not PidOk(WScript.Arguments(2)) Or Not PidOk(WScript.Arguments(3)) Then Deny
+ requestId=LCase(CStr(WScript.Arguments(4)))
+ target=LCase(CStr(WScript.Arguments(5)))
+ Set pattern=New RegExp
+ pattern.Pattern="^pc-[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$"
+ If Not pattern.Test(requestId) Then Deny
+ pattern.Pattern="^[a-f0-9]{40}$"
+ If Not pattern.Test(target) Then Deny
+ Set installer=OnlyProcess(svc,CLng(WScript.Arguments(2)))
+ Set worker=OnlyProcess(svc,CLng(WScript.Arguments(3)))
+ If installer Is Nothing Or worker Is Nothing Then Deny
+ If Not ChildOf(installer,worker) Or Not ChildOf(worker,watch) Or Not ChildOf(watch,guardian) Then Deny
+ If LCase(Replace(CStr(installer.ExecutablePath),"/","\"))<>nodePath Or LCase(Replace(CStr(worker.ExecutablePath),"/","\"))<>nodePath Then Deny
+ installerPath="e:\zgmini\automation\pc-watchdog\recovery-lane\sources\" & requestId & "\tools\install-recovery-lane.mjs"
+ workerPath="e:\zgmini\automation\pc-watchdog\independent-recovery-lane.mjs"
+ If Not ExactChildArgs(nodePath,installerPath,target,installer.CommandLine) Then Deny
+ If Not ExactChildArgs(nodePath,workerPath,"--poll",worker.CommandLine) Then Deny
+ If Err.Number<>0 Then Deny
+ WScript.Echo "WATCHDOG_INSTALLER_ATTESTED"
+ WScript.Quit 0
+End If
 If UCase(CStr(WScript.Arguments(0)))="PROBE" Then WScript.Echo "WATCHDOG_ROTATION_VERIFIED" : WScript.Quit 0
 If UCase(CStr(WScript.Arguments(0)))="ATTEST" Then WScript.Echo "WATCHDOG_RUNTIME_ATTESTED" : WScript.Quit 0
 ' The WMI object was selected by exact PID+parent+creation+owner+commandline.

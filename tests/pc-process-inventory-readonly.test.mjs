@@ -3189,7 +3189,7 @@ test('R4 Guardian A admits one fixed operating probe but no path, command or han
  }
 });
 test('R4 Guardian inspector runs ONLY the pinned historical helper PROBE, never ACTIVATE',()=>{
- const helper=fs.readFileSync(new URL('../watchdog-b/guardian-rotate.vbs',import.meta.url));
+ const helper=fs.readFileSync(new URL('../watchdog-b/guardian-rotate-r4-historical.vbs',import.meta.url));
  assert.equal(createHash('sha256').update(helper).digest('hex'),
   'ba4890ca8c8dd7ba4d885d88aff000443a58d1a8b1c9d01f386e10b3e0aa3bbe');
  const paths=[],calls=[];
