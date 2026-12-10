@@ -1,0 +1,55 @@
+{
+  "schema": "ZGMINI_PC_INSTALLED_RECOVERY_APPROVAL_V2",
+  "approved": true,
+  "operation": "RECONCILE_INSTALLED",
+  "requestId": "pc-update-65680000-2026-4910-8000-000000000006",
+  "issueNumber": 6650,
+  "sourceSha": "66a9bd37ea2f6630b3f8febe2614928a42a73b5a",
+  "targetControllerSha": "3b6014c258e21c974c547c848445d9373fbaf775",
+  "approvedCurrentWriterConfigSha256": "15f1f31950bbd3e39a4c7e130077ba6e82721f237d1537061fdab826daa6ae37",
+  "files": [
+    {
+      "path": "tools/maintenance-recovery.mjs",
+      "sha256": "94158609b1e28a2f7b8407cb0ad9caa010b4f91b7b65ea3adc2c1baa5c909408"
+    },
+    {
+      "path": "tools/update.mjs",
+      "sha256": "26b921341b9960737b64c5e77d395eaf6406c05753d66b73d7dd534c0444a557"
+    },
+    {
+      "path": "tools/maintenance-contract.mjs",
+      "sha256": "f9bdf04a3a9bf9af03125fd6d2e1d34adb9492f3ab11a183acc1cca14bbaba33"
+    },
+    {
+      "path": "controller/fixed-readonly-bytes.mjs",
+      "sha256": "ef545e7621da26f790ac15089aba3c82956fb40e287c3a1ec9ad13cddfe3bdf8"
+    }
+  ],
+  "casDigests": {
+    "ledgerSha256": "da7c1898a64cdf588fbbe142eff7588487b806bfee377af4319ad9bfe144ad5e",
+    "ownerSha256": "50c0e03cd6cd940ec9fb22823a4caa09ce5283b13e64b9d9540a1c679d866f6e",
+    "markerSha256": "f4d96056c75e89268f479d7f35170cde11e33e221597d362d0ee1e641e7f2481",
+    "backlogSha256": "b0adf33575a33c0bd7350d3f7c847bfef9f4e1d35cda94168662e69acbeb6678",
+    "snapshotSha256": "963cceea9cbc0ba90a7abacf4874716ad9f0a123971ff659ba9c5bb963f4c9d7",
+    "protectionSha256": "ebd9aa1f86ffa399e605de7679ef788267fdc7f0a22c25abdea8925f27488ca1",
+    "writerSha256": "15f1f31950bbd3e39a4c7e130077ba6e82721f237d1537061fdab826daa6ae37"
+  },
+  "postcheck": {
+    "issueNumber": 6653,
+    "sourceBranch": "main",
+    "sourceSha": "7ea48b3fbe5738ba576ba9d36684c0388e7b2f8a"
+  },
+  "proof": {
+    "kind": "PUBLIC_CORE_STATUS",
+    "issueNumber": 6664,
+    "runId": 48546372839,
+    "jobId": 149151485933,
+    "runnerName": "zgmini-pc-01",
+    "sourceSha": "7ea48b3fbe5738ba576ba9d36684c0388e7b2f8a",
+    "workflowSourceSha": "0f0e6cb1c46f7a6e1264838b6e776288fb2c5ff2",
+    "resultPath": "results/48546372839-1-seat-1.json",
+    "resultSha256": "61f9a4a099a4d5a801bb88bc0adb7b4bd3a1f33e725f3cefb7e20f40e71a8377"
+  },
+  "originalPostcheckVerified": false,
+  "sevenFileCasVerified": true
+}
