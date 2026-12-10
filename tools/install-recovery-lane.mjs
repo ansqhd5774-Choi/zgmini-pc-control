@@ -43,11 +43,18 @@ export function verifyBootstrapLease({lease,marker,ledger,ownerAlive,expected,di
 }
 export function acquireRecoveryLaneUpdate(area,source){
  const active=path.join(area,'active');fs.mkdirSync(active);
- const nonce=randomUUID();fs.writeFileSync(active+'/owner.json',JSON.stringify({pid:process.pid,nonce,sourceSha:source})+'\n',{flag:'wx'});
- return ()=>{
-  need(read(active+'/owner.json').nonce===nonce,'RECOVERY_INSTALL_CLAIM_CHANGED');
-  fs.unlinkSync(active+'/owner.json');fs.rmdirSync(active);
+ const nonce=randomUUID(),ownerFile=path.join(active,'owner.json');
+ const ownerBytes=Buffer.from(JSON.stringify({pid:process.pid,nonce,sourceSha:source})+'\n');
+ fs.writeFileSync(ownerFile,ownerBytes,{flag:'wx'});
+ const assertOwned=()=>{
+  direct(ownerFile);need(fs.readFileSync(ownerFile).equals(ownerBytes),'RECOVERY_INSTALL_CLAIM_CHANGED');
+  return true;
  };
+ const release=()=>{
+  assertOwned();fs.unlinkSync(ownerFile);fs.rmdirSync(active);
+ };
+ release.assertOwned=assertOwned;
+ return release;
 }
 // Track only successful replacements made by this installer. A failed
 // prewrite check must never restore a foreign manifest. Exact full-set CAS
@@ -444,7 +451,7 @@ export async function install(source,{onStage=()=>{}}={}){
  need(sha(destinations[0].after)===next.recoveryLane.sha256&&sha(destinations[1].after)===next.recoveryLane.runtimeVerifierSha256&&
   sha(destinations[2].after)===next.sha256&&fs.readFileSync(manifestStage).equals(destinations[3].after),'RECOVERY_INSTALL_STAGED_BYTES_DRIFT');
  const ownTransition=()=>alive(owner.pid)&&read(home+'/receiver/owner.json').nonce===owner.nonce&&leaseCas();
- const transaction=createRecoveryFileTransaction(destinations,{archiveDir:claim,guard:ownTransition});
+ const transaction=createRecoveryFileTransaction(destinations,{archiveDir:claim,guard:()=>release.assertOwned()&&ownTransition()});
  need(acl(watchStage)===sourceAcl&&acl(manifestStage)===manifestAcl,'RECOVERY_INSTALL_STAGED_ACL_DRIFT');
  need(fs.readFileSync(installedFile).equals(installedRaw)&&sha(fs.readFileSync(watch))===before.sha256&&
   read(home+'/receiver/owner.json').nonce===owner.nonce&&leaseCas()&&JSON.stringify(protection())===JSON.stringify(protectedBefore),
