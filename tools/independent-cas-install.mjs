@@ -772,6 +772,33 @@ export function acquireWatchdogCasTransition(root,{requestId,targetSourceSha,app
  }};
 }
 
+// Terminal install evidence is independent of releasing the transition name.
+// A failure to archive the claim cannot turn a verified install into an
+// unknown effect, or re-enter rollback. The original journal is untouched.
+export function finishWatchdogCasTransition(result,transition){
+ need(result?.status==='PASS'||result?.status==='ROLLED_BACK','INSTALL_WATCHDOG_TRANSITION_TERMINAL_REQUIRED');
+ try{transition.release();return {...result,watchdogTransitionRelease:'VERIFIED'};}
+ catch{return {...result,watchdogTransitionRelease:'UNVERIFIED',watchdogTransitionReleaseCode:'INSTALL_WATCHDOG_TRANSITION_RELEASE_UNVERIFIED'};}
+}
+export function selectWatchdogCasTransitionRecovery({owner,approval,approvalSha256,ownerAlive,leaseAbsent,journal,backupAbsent,preimageVerified,postimageVerified,reconciled}={}){
+ if(owner?.schema!=='ZGMINI_WATCHDOG_CAS_TRANSITION_V1'||Object.hasOwn(owner,'sourceSha')||
+  !Number.isSafeInteger(owner.pid)||owner.pid<=0||!(/^[a-f0-9-]{36}$/.test(owner.nonce??''))||
+  !Number.isFinite(Date.parse(owner.at))||ownerAlive!==false||leaseAbsent!==true||
+  owner.requestId!==approval?.requestId||owner.targetSourceSha!==approval?.sourceSha||
+  owner.approvalSha256!==approvalSha256||!(/^[a-f0-9]{64}$/.test(approvalSha256??'')))return null;
+ if(journal===null&&backupAbsent===true&&preimageVerified===true)return 'PRECLAIM_NO_EFFECT';
+ if(journal?.schema!=='ZGMINI_INDEPENDENT_CAS_INSTALL_RESULT_V1'||journal.requestId!==owner.requestId||
+  journal.sourceSha!==owner.targetSourceSha||!Number.isFinite(Date.parse(journal.at))||
+  Date.parse(journal.at)<Date.parse(owner.at))return null;
+ if(journal.status==='PASS'&&journal.stage==='HEALTHY_AFTER_RELEASE'&&
+  journal.code==='INDEPENDENT_CAS_INSTALLED_AND_GUARDIAN_ATTESTED'&&postimageVerified===true)return 'TERMINAL_PASS';
+ if(journal.status==='ROLLED_BACK'&&preimageVerified===true)return 'TERMINAL_ROLLBACK';
+ if(journal.status==='STATE_UNKNOWN'&&journal.stage==='NEW_ORIGIN_VERIFIED'&&
+  validateReconciledInstallReceipt(reconciled,journal,approval)&&postimageVerified===true)return 'RECONCILED_PASS';
+ // A released maintenance lease is not sufficient evidence of success. The
+ // post-release crash route needs a separate full activation proof.
+ return null;
+}
 export async function main(args=process.argv.slice(2),candidateEvidence={}){
  const operatorSession=process.platform==='win32'&&!process.env.GITHUB_ACTIONS&&!process.env.RUNNER_NAME;
  let preflightContext=null;
@@ -964,7 +991,7 @@ export async function main(args=process.argv.slice(2),candidateEvidence={}){
        for(const d of destinations){direct(d.file);need(fs.readFileSync(d.file).equals(d.bytes),'INSTALL_POSTRELEASE_BYTES_MISMATCH');}
        transition.assertOwned();
        stage='HEALTHY_AFTER_RELEASE';const result=record('PASS','INDEPENDENT_CAS_INSTALLED_AND_GUARDIAN_ATTESTED');
-       transition.release();return result;
+       return finishWatchdogCasTransition(result,transition);
       }
       await wait(1000);
      }
@@ -989,7 +1016,7 @@ export async function main(args=process.argv.slice(2),candidateEvidence={}){
      need(fs.readFileSync(d.file).equals(d.previousBytes),'INSTALL_ROLLBACK_VERIFY_MISMATCH');
     }else fs.unlinkSync(d.file);
    }
-   lock.release();const result=record('ROLLED_BACK',e.code??'INSTALL_PREACTIVATION_FAILED');transition.release();return result;
+   lock.release();const result=record('ROLLED_BACK',e.code??'INSTALL_PREACTIVATION_FAILED');return finishWatchdogCasTransition(result,transition);
   }
   if(!lockReleased)lock.holdForRecovery();
   return record('STATE_UNKNOWN',e.code??'INSTALL_ACTIVATION_UNVERIFIED');
