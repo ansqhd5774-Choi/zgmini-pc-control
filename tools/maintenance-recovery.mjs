@@ -1298,7 +1298,7 @@ export function classifyInstalledContinuation({approval,originalApproval,origina
  let old,receipt,claim,body;
  try{old=JSON.parse(originalApprovalBytes);receipt=JSON.parse(receiptBytes);claim=JSON.parse(claimBytes);body=JSON.parse(issue.body);}catch{return fail('RECOVERY_CONTINUATION_EVIDENCE_INVALID');}
  const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
- if(!same(old,originalApproval)||old.schema!=='ZGMINI_PC_INSTALLED_RECOVERY_APPROVAL_V2'||
+ if(!old||!receipt||!claim||!body||!same(old,originalApproval)||old.schema!=='ZGMINI_PC_INSTALLED_RECOVERY_APPROVAL_V2'||
   old.approved!==true||old.operation!=='RECONCILE_INSTALLED'||
   !['schema','approved','operation','requestId','issueNumber','targetControllerSha','approvedCurrentWriterConfigSha256','casDigests','postcheck','proof'].every(k=>same(old[k],approval[k])))
   return fail('RECOVERY_CONTINUATION_SCOPE_CHANGED');
@@ -1395,7 +1395,6 @@ function installedContinuationGuard({id,approval,g,rel}){
   return verdict;
  };
  return {verify,begin:()=>{
-  verify();
   const value={schema:'ZGMINI_INSTALLED_RECOVERY_CONTINUATION_JOURNAL_V1',requestId:id,originalRecoveryRequestId:c.requestId,
    originalReceiptSha256:c.receiptSha256,originalClaimSha256:c.claimSha256,approvalSha256:digest(continuationRaw),
    status:'CONTINUATION_STARTED',originalRequestRetried:false,pid:process.pid,at:new Date().toISOString()};
@@ -1633,7 +1632,10 @@ async function reconcileInstalledRecoveryFixed({id,source,g,before,mode,continua
  // the original independent inspection; never infer six Runner API states
  // from a 403 or substitute new A success for the missing #2965 result.
  const continuation=continuationMode?installedContinuationGuard({id,approval,g,rel}):null;
- if(continuation)continuation.verify();
+ if(continuation){
+  need(approval.watchdogOrigin===undefined,'RECOVERY_CONTINUATION_DESKTOP_SCOPE_REQUIRED');
+  continuation.verify();
+ }
  const verifyOrigin=()=>verifyInstalledRecoveryOrigin({id,source,g,raw,rel,targetSha,generic,mode,approval,verifyRecoveryOperator});
  const origin=verifyOrigin();
  const proof={
@@ -1654,8 +1656,8 @@ async function reconcileInstalledRecoveryFixed({id,source,g,before,mode,continua
   operatorVerified:true
  };
  const verdict=classifyInstalledReconciliationProof(proof);
- const prearchive=()=>{
-   if(continuation)continuation.verify({owned:mode==='RECONCILE'});
+ const prearchive=({owned=mode==='RECONCILE'}={})=>{
+   if(continuation)continuation.verify({owned});
    if(origin==='WATCHDOG')need(verifyOrigin()==='WATCHDOG','RECOVERY_WATCHDOG_ORIGIN_CHANGED');
    const now=take();
    need(Object.keys(now).every(k=>bytes[k].equals(now[k]))&&
@@ -1695,7 +1697,7 @@ async function reconcileInstalledRecoveryFixed({id,source,g,before,mode,continua
    if(continuation){
     // Full prearchive validation before the one-shot journal is created.
     // The original atomic reservation repeats validation before PREPARED.
-    continuation.verify();
+    prearchive({owned:false});
     continuation.begin();
    }
    return archiveInstalledStateTransaction({
