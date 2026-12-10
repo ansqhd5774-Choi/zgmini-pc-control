@@ -1366,9 +1366,10 @@ test('#6705 resume receipt preserves STAGED original and refuses conflicting rec
  const terminal={...staged,status:'PASS',code:'RECOVERY_INSTALL_STAGED_ACTIVATION_RESUMED',newPid:102,reinstalled:false};
  fs.writeFileSync(original,JSON.stringify(staged));
  assert.deepEqual(preserveResumedRecoveryResult(file,terminal),terminal);
- const saved=fs.readFileSync(file);assert.deepEqual(preserveResumedRecoveryResult(file,terminal),terminal);
+ const published=path.join(file.replace(/\.json$/,''),'receipt.json');
+ const saved=fs.readFileSync(published);assert.deepEqual(preserveResumedRecoveryResult(file,terminal),terminal);
  assert.throws(()=>preserveResumedRecoveryResult(file,{...terminal,newPid:103}),/RECEIPT_DRIFT/);
- assert.deepEqual(fs.readFileSync(file),saved);assert.deepEqual(JSON.parse(fs.readFileSync(original)),staged);
+ assert.deepEqual(fs.readFileSync(published),saved);assert.equal(fs.existsSync(file),false);assert.deepEqual(JSON.parse(fs.readFileSync(original)),staged);
 });
 test('#6705 resume preserves matching automatic completion receipt without rewriting',t=>{
  const f=sharedTransitionFixture(t),file=path.join(f.area,'result.complete.json');
@@ -1492,4 +1493,69 @@ test('#6705 consumed preclaim is checked before and after ordinary admission',()
  const admission=src.indexOf('acquireRecoveryInstallAdmission(area,source,acquireRecoveryLaneUpdate,');
  const checks=[...src.matchAll(/!recoveryPreclaimConsumed\(area,source\)/g)].map(x=>x.index);
  assert.equal(checks.length,2);assert.ok(checks[0]<admission&&admission<checks[1]&&checks[1]<src.indexOf('fs.mkdirSync(claim)'));
+});
+
+import {writeRecoveryInstallJournal,reserveRecoveryResumeAttempt} from '../tools/install-recovery-lane.mjs';
+import {readRecoveryCompletion,publishRecoveryCompletion} from '../tools/independent-recovery-lane.mjs';
+function completionReceiptFixture(t){
+ const f=sharedTransitionFixture(t),claim=path.join(f.area,'claim-'+'a'.repeat(40));fs.mkdirSync(claim);
+ const file=path.join(claim,'result.complete.json'),dir=file.replace(/\.json$/,'');
+ const original={schema:'ZGMINI_RECOVERY_LANE_INSTALL_RESULT_V1',sourceSha:'a'.repeat(40),sourceMainSpecSha256:'b'.repeat(64),
+  maintenanceManifestSha256:'c'.repeat(64),protectionSha256:'d'.repeat(64),oldPid:101,status:'STAGED'};
+ const auto={...original,status:'PASS',code:'RECOVERY_INSTALL_COMPLETED_STATE_VERIFIED_AFTER_INTERRUPTION',newPid:102};
+ const resume={...original,status:'PASS',code:'RECOVERY_INSTALL_STAGED_ACTIVATION_RESUMED',newPid:102,reinstalled:false};
+ return {...f,claim,file,dir,original,auto,resume};
+}
+for(const first of ['operator','worker'])test('#6705 '+first+' completion publication is shared without overwrite',t=>{
+ const f=completionReceiptFixture(t);
+ const operator=()=>preserveResumedRecoveryResult(f.file,f.resume);
+ const worker=()=>publishRecoveryCompletion(f.file,f.original,f.auto);
+ const expected=first==='operator'?f.resume:f.auto;
+ assert.deepEqual((first==='operator'?operator:worker)(),expected);
+ const published=path.join(f.dir,'receipt.json'),raw=fs.readFileSync(published);
+ assert.deepEqual((first==='operator'?worker:operator)(),expected);
+ assert.deepEqual(readRecoveryCompletion(f.file,f.original),expected);
+ assert.deepEqual(fs.readFileSync(published),raw);assert.equal(fs.existsSync(f.file),false);
+});
+test('#6705 incomplete prepared completion receipt cannot block verified publication',t=>{
+ const f=completionReceiptFixture(t),prepared=f.dir+'.prepared-interrupted';
+ fs.mkdirSync(prepared);fs.writeFileSync(path.join(prepared,'receipt.json'),'{"status":');
+ assert.equal(readRecoveryCompletion(f.file,f.original),null);
+ assert.deepEqual(publishRecoveryCompletion(f.file,f.original,f.auto),f.auto);
+ assert.equal(fs.readFileSync(path.join(prepared,'receipt.json'),'utf8'),'{"status":');
+});
+test('#6705 historical partial completion receipt is not overwritten or classified PASS',t=>{
+ const f=completionReceiptFixture(t);fs.writeFileSync(f.file,'{"status":');
+ assert.throws(()=>readRecoveryCompletion(f.file,f.original));
+ assert.throws(()=>preserveResumedRecoveryResult(f.file,f.resume));
+ assert.equal(fs.readFileSync(f.file,'utf8'),'{"status":');assert.equal(fs.existsSync(f.dir),false);
+});
+test('#6705 foreign completion source cannot be treated as original result',t=>{
+ const f=completionReceiptFixture(t);
+ fs.mkdirSync(f.dir);fs.writeFileSync(path.join(f.dir,'receipt.json'),JSON.stringify({...f.auto,sourceSha:'e'.repeat(40)}));
+ assert.throws(()=>readRecoveryCompletion(f.file,f.original),/COMPLETION_DRIFT/);
+ assert.throws(()=>preserveResumedRecoveryResult(f.file,f.resume),/RECEIPT_DRIFT/);
+});
+test('#6705 interrupted stage journal preparation leaves prior durable STAGED journal',t=>{
+ const f=completionReceiptFixture(t),file=path.join(f.claim,'result.json');
+ writeRecoveryInstallJournal(file,f.original);
+ fs.writeFileSync(file+'.prepared-interrupted','{"status":');
+ assert.deepEqual(JSON.parse(fs.readFileSync(file)),f.original);
+ writeRecoveryInstallJournal(file,f.auto);
+ assert.deepEqual(JSON.parse(fs.readFileSync(file)),f.auto);
+ assert.equal(fs.readFileSync(file+'.prepared-interrupted','utf8'),'{"status":');
+});
+test('#6705 one resume signal attempt stays consumed even after interruption',t=>{
+ const f=completionReceiptFixture(t),owner=Buffer.from('exact original retained owner');
+ const proof=reserveRecoveryResumeAttempt(f.claim,owner),file=path.join(f.claim,'resume-attempt','receipt.json'),raw=fs.readFileSync(file);
+ assert.equal(proof.ownerSha256,hash(owner));
+ assert.throws(()=>reserveRecoveryResumeAttempt(f.claim,owner),/RESUME_ATTEMPT_CONSUMED/);
+ assert.throws(()=>reserveRecoveryResumeAttempt(f.claim,Buffer.from('other')),/RESUME_ATTEMPT_CONSUMED/);
+ assert.deepEqual(fs.readFileSync(file),raw);
+});
+test('#6705 legacy and new completion receipts with conflicting activation PID remain unverified',t=>{
+ const f=completionReceiptFixture(t);
+ publishRecoveryCompletion(f.file,f.original,f.auto);
+ fs.writeFileSync(f.file,JSON.stringify({...f.resume,newPid:103}));
+ assert.throws(()=>readRecoveryCompletion(f.file,f.original),/COMPLETION_DRIFT/);
 });
