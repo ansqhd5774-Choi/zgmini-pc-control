@@ -2548,6 +2548,17 @@ import './ci-approval-request-preview.test.mjs';
 
 const actualPublicOwner=issue=>({number:issue.number,title:issue.title,state:'open',body:issue.body,user:{id:327938088,login:ACTOR},labels:issue.labels});
 const boundedPublicOwnerManifest={controllerOnlyInstall:true,selectiveSource:{schema:'ZGMINI_CONTROLLER_SELECTIVE_SOURCE_V1',branch:'codex/public-owner-approved-effect',mainSha:'e'.repeat(40),customPaths:[]}};
+test('Public Owner exact heavy selective B applies once with existing authenticated path',async t=>{
+ const f=fixture(t,{privateRepo:false,publicOwnerProof:actualPublicOwner,manifestPatch:{...boundedPublicOwnerManifest,purpose:'pc-controller-heavy-readonly',approval:{grade:'B',scope:'PC_CONTROL_HEAVY_READONLY_UPDATE',ref:'https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/99'}}});
+ const first=await f.agent.pollOnce();assert.equal(first.find(x=>x.status==='SUCCEEDED')?.code,'UPDATE_COMMITTED',JSON.stringify(first));assert.equal(f.stats.applies,1);
+ await f.agent.pollOnce();assert.equal(f.stats.applies,1);
+});
+test('Public Owner classifier preserves exact scope and file boundaries',async()=>{
+ const {isPublicOwnerControllerManifest}=await import('../tools/maintenance-agent.mjs');
+ const m={schema:'ZGMINI_PC_UPDATE_V1',purpose:'pc-controller-heavy-readonly',controllerOnlyInstall:true,approval:{grade:'B',scope:'PC_CONTROL_HEAVY_READONLY_UPDATE',ref:'https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/99'},selectiveSource:{schema:'ZGMINI_CONTROLLER_SELECTIVE_SOURCE_V1'},allowFiles:[{path:'config/operations.json',sha256:'a'.repeat(64)}]};
+ assert.equal(isPublicOwnerControllerManifest(m),true);
+ for(const bad of [{...m,approval:{...m.approval,scope:'PC_CONTROL_CONTROLLER_UPDATE'}},{...m,purpose:'pc-controller-maintenance'},{...m,purpose:'pc-controller-moderate-readonly',approval:{...m.approval,scope:'PC_CONTROL_MODERATE_READONLY_UPDATE'}},{...m,controllerOnlyInstall:false},{...m,infrastructureEvidence:{}},{...m,allowFiles:[{path:'tools/update.mjs',sha256:'a'.repeat(64)}]},{...m,approval:{...m.approval,grade:'A'}},{...m,selectiveSource:null}])assert.equal(isPublicOwnerControllerManifest(bad),false);
+});
 test('Public Owner exact approved selective B applies once without a Publisher flag or repeated approval',async t=>{
  const f=fixture(t,{privateRepo:false,publicOwnerProof:actualPublicOwner,manifestPatch:boundedPublicOwnerManifest});
  const first=await f.agent.pollOnce();assert.equal(first.find(x=>x.status==='SUCCEEDED')?.code,'UPDATE_COMMITTED',JSON.stringify(first));assert.equal(f.stats.applies,1);
