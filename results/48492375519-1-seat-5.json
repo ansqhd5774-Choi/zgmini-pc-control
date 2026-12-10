@@ -1,0 +1,214 @@
+{
+  "controlRepository": "ansqhd5774-Choi/zgmini-pc-control",
+  "controlSourceSha": "82db971a2c35e35a7afc00965e008f3dab4bd83d",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "requestedSourceSha": "7ea48b3fbe5738ba576ba9d36684c0388e7b2f8a",
+  "sourceBranch": "main",
+  "exitCode": 0,
+  "operationalWrites": 0,
+  "providerCalls": 0,
+  "d1Writes": 0,
+  "protectedStateUnchanged": true,
+  "protectedBeforeSha256": "ea8b430c6dcde4a9f41b7f5bfccc38d7349ed69c6dc5e8c130cedd053cc260de",
+  "protectedAfterSha256": "ea8b430c6dcde4a9f41b7f5bfccc38d7349ed69c6dc5e8c130cedd053cc260de",
+  "startedAt": "2026-12-10T07:03:26.600Z",
+  "finishedAt": "2026-12-10T07:04:10.792Z",
+  "schema": "ZGMINI_PC_RESULT_V1",
+  "jobId": "run-48492375519-1-seat-5",
+  "requestId": "pc-2168-freshness-inventory-20261210-01",
+  "operation": "source-inventory-runtime-readonly",
+  "seat": 5,
+  "status": "PASS",
+  "code": "SOURCE_INVENTORY_STORED_READONLY",
+  "result": {
+    "status": "PASS",
+    "code": "SOURCE_INVENTORY_STORED_READONLY",
+    "scope": "STORED_PC_SQLITE_ONLY",
+    "overallUniqueSourceCount": null,
+    "core": {
+      "status": "PASS",
+      "code": "STORED_INVENTORY_READONLY",
+      "sqliteOpened": true,
+      "observedTableCount": 8,
+      "targetTableCount": 8,
+      "tableAvailability": {
+        "batch": true,
+        "employment": true,
+        "employmentR6": true,
+        "breadth": true,
+        "breadthUniverse": true,
+        "earningsUniverse": true,
+        "consumption": true,
+        "feeds": true
+      },
+      "batch": {
+        "knownFamilies": {
+          "macro": {
+            "latestBodyKeys": {
+              "status": "OBSERVED_KEYS_NOT_ACTIVE_SERIES_PROOF",
+              "rateR2SeriesKeys": null
+            }
+          },
+          "credit": {
+            "latestBodyKeys": {
+              "status": "OBSERVED_KEYS_NOT_ACTIVE_SERIES_PROOF",
+              "rootSeriesKeys": null,
+              "rateR2SeriesKeys": null,
+              "providerSummaryKeys": null
+            }
+          },
+          "supply": {
+            "latestBodyKeys": {
+              "status": "OBSERVED_KEYS_NOT_ACTIVE_SERIES_PROOF",
+              "rootSeriesKeys": null,
+              "rateR2SeriesKeys": null,
+              "providerSummaryKeys": null
+            }
+          },
+          "fundFlows": {
+            "latestBodyKeys": {
+              "status": "OBSERVED_KEYS_NOT_ACTIVE_SERIES_PROOF",
+              "rootSeriesKeys": null,
+              "rateR2SeriesKeys": null
+            }
+          },
+          "bisDsr": {
+            "latestBodyKeys": {
+              "status": "OBSERVED_KEYS_NOT_ACTIVE_SERIES_PROOF",
+              "rootSeriesKeys": null,
+              "rateR2SeriesKeys": null,
+              "providerSummaryKeys": null
+            }
+          },
+          "bisTc": {
+            "latestBodyKeys": {
+              "status": "OBSERVED_KEYS_NOT_ACTIVE_SERIES_PROOF",
+              "rootSeriesKeys": null,
+              "rateR2SeriesKeys": null,
+              "providerSummaryKeys": null
+            }
+          },
+          "rates": {
+            "latestBodyKeys": {
+              "status": "OBSERVED_KEYS_NOT_ACTIVE_SERIES_PROOF",
+              "rootSeriesKeys": null,
+              "externalKeys": null
+            }
+          }
+        }
+      },
+      "employment": {
+        "latestRetrievedAt": "2026-12-09T04:22:06.264Z"
+      },
+      "employmentR6": {
+        "latestRetrievedAt": "2026-12-07T09:34:17.133Z"
+      },
+      "breadth": {
+        "latestTradeDate": "2026-12-08"
+      },
+      "breadthUniverse": {
+        "latestTradeDate": "2026-12-08",
+        "reportedMemberCount": 503
+      },
+      "earningsUniverse": {
+        "reportedSecurityCount": 503,
+        "reportedIssuerCount": 500,
+        "retrievedAt": "2026-12-08T15:53:23.643Z"
+      },
+      "consumption": {
+        "latestScoreDate": "2026-09-30"
+      },
+      "publicFeeds": {
+        "countedAsRawInput": false
+      },
+      "census2027Diagnostic": {
+        "status": "OBSERVED",
+        "attempts": [
+          {
+            "code": "SOURCE_PARSE_OR_FORMAT_FAILED"
+          }
+        ],
+        "attemptedAt": "2026-12-10T01:21:14.938Z"
+      },
+      "treasuryTawsInput": {
+        "status": "OBSERVED",
+        "fromDate": "2025-12-11",
+        "toDate": "2026-12-10",
+        "rawRowCount": 445,
+        "storedAwardedCount": 436,
+        "eligibleCountMatchesStored": true,
+        "textBytes": 3033044,
+        "textSha256": "38528b1a0d44c77e4eaeff7c41f7d2b71bf58388303319d19b9b5072e637c9de",
+        "scope": "ELIGIBLE_RESULT_COUNT_NOT_FULL_PARSER_REVALIDATION"
+      },
+      "r54StoredEvent": {
+        "status": "VERIFIED",
+        "reason": "STORED_EVENT_CONFIRMED",
+        "asOfDate": "2026-12-10",
+        "eventCalculatedAt": "2026-12-10T06:50:42.897Z",
+        "datedSnapshotMatched": true,
+        "trendLastDate": "2026-12-10",
+        "eventVerified": true
+      }
+    },
+    "history": {
+      "status": "PASS",
+      "code": "STORED_INVENTORY_READONLY",
+      "sqliteOpened": true,
+      "observedTableCount": 0,
+      "targetTableCount": 8,
+      "tableAvailability": {
+        "batch": false,
+        "employment": false,
+        "employmentR6": false,
+        "breadth": false,
+        "breadthUniverse": false,
+        "earningsUniverse": false,
+        "consumption": false,
+        "feeds": false
+      },
+      "batch": null,
+      "employment": null,
+      "employmentR6": null,
+      "breadth": null,
+      "breadthUniverse": null,
+      "earningsUniverse": null,
+      "consumption": null,
+      "publicFeeds": null,
+      "census2027Diagnostic": null,
+      "treasuryTawsInput": null,
+      "r54StoredEvent": {
+        "status": "UNVERIFIED",
+        "reason": "TABLE_NOT_PRESENT",
+        "currentStoredAt": null,
+        "asOfDate": null,
+        "methodologyVersion": null,
+        "score": null,
+        "eventCalculatedAt": null,
+        "datedSnapshotMatched": false,
+        "trendLastDate": null,
+        "eventVerified": false
+      }
+    },
+    "providerCalls": 0,
+    "d1Writes": 0,
+    "operationalWrites": 0,
+    "sqliteOpened": true
+  },
+  "returnContract": {
+    "schema": "ZGMINI_TECHNICAL_EVIDENCE_RETURN_V1",
+    "status": "COMPLETE",
+    "missingFields": [],
+    "protectedFieldCount": 52,
+    "executionStatusUnchanged": true
+  },
+  "lastPass": "ALLOWLISTED_OPERATION_COMPLETED",
+  "firstFail": null,
+  "actualExecutionSha": "82db971a2c35e35a7afc00965e008f3dab4bd83d",
+  "reportTransfer": {
+    "status": "TECHNICAL_EVIDENCE",
+    "code": "STRUCTURED_TECHNICAL_RETURN",
+    "fullReportSha256": "f428198d20f8dfd8cc6264e2211b0a341fb740d8560d1f0787d5808e6d0cc803",
+    "hashRepresentation": "COMPACT_JSON_UTF8"
+  }
+}
