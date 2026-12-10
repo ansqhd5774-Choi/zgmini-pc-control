@@ -28,6 +28,14 @@ export function projectTechnicalEvidence(value){
     const y=walk(x,k,pointer+'/'+k,depth+1);if(y!==undefined)out[k]=y;
    }return out;
   }
+  // Narrow public consumption evidence only, with finite bounded scores.
+  if(/^\/publicConsumptionEvidence\/(?:publishedScore|lastPointScore)$/.test(pointer))
+   return typeof v==='number'&&Number.isFinite(v)&&v>=0&&v<=100?v:(missing.push(pointer),undefined);
+  if(pointer==='/publicConsumptionEvidence/methodologyVersion'||pointer==='/publicConsumptionEvidence/historyMode'){
+   if((pointer.endsWith('/methodologyVersion')&&v==='CONSUMPTION_R65')||
+      (pointer.endsWith('/historyMode')&&v==='STORED_DAILY_R65'))return v;
+   missing.push(pointer);return undefined;
+  }
   if(typeof v==='boolean')return v;
   if(typeof v==='number'&&Number.isFinite(v)&&numericKey(key))return v;
   if(typeof v==='string'){
