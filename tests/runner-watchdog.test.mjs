@@ -410,3 +410,30 @@ test('Observer preflight failure and changed last snapshot do not create a durab
   assert.equal(posts,1);
  }finally{fs.rmSync(root,{recursive:true,force:true});}
 });
+
+test('Observer expired preparation retires only a provably unsent intent',async()=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'zgmini-observer-recovery-'));
+ try{
+  const now=Date.parse('2026-12-10T09:10:00Z'),journal=createObserverRecoveryJournal(root);
+  const snapshot={now,workflow:{id:420165650,path:'.github/workflows/agent-handoff-proactive-diagnostics.yml',state:'active'},inventory:{complete:true,observedAt:now,coveredSince:now-3600000,runs:[]},claim:{verified:true,state:'CLEAR'}};
+  const auth={verified:true,actionsWrite:true,ownerId:327938088,ownerLogin:'ansqhd5774-Choi',repositoryId:1442936296};
+  let clock=now,posts=0;
+  const cli=createObserverGithubIo({clock:()=>clock,journal,run:async a=>{if(a.includes('POST'))posts++;throw Error('unexpected');}});
+  const io={authorization:async()=>auth,readSnapshot:async()=>snapshot,prepareDispatch:async()=>({ready:true}),dispatch:cli.dispatch};
+  assert.equal((await recoverObserverOnce({snapshot,journal,io})).code,'OBSERVER_PREFLIGHT_EXPIRED');
+  assert.equal(journal.read(),null);assert.equal(posts,0);
+  assert.equal(fs.readdirSync(root).filter(f=>f.startsWith('observer-recovery-not-sent-')).length,1);
+  io.dispatch=async()=>{throw Error('OBSERVER_PREFLIGHT_EXPIRED');};
+  assert.equal((await recoverObserverOnce({snapshot,journal,io})).code,'OBSERVER_NO_REPLAY');
+  assert.notEqual(journal.read(),null);
+ }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
+test('Observer poll integration is separately scoped and reuses existing timer',()=>{
+ const source=fs.readFileSync(new URL('../tools/runner-watchdog.mjs',import.meta.url),'utf8');
+ assert.match(source,/installed\.observerRecovery\?\.enabled!==true/);
+ assert.match(source,/observerPolling=true/);
+ assert.match(source,/finally\{observerPolling=false;\}/);
+ assert.match(source,/void pollIndependentInstalledRecovery\(\);void pollObserver\(\);/);
+ const rotation=source.slice(source.indexOf('function rotateRecoveryWatchdog()'),source.indexOf('ensureRecoveryLane();setInterval(ensureRecoveryLane'));
+ assert.doesNotMatch(rotation,/observerPolling/);
+});

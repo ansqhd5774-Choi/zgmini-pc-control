@@ -303,6 +303,9 @@ export function decideObserverRecovery({now,workflow,inventory,claim}={}){
 // The caller must supply a protected existing directory, a single watchdog
 // owner and verified read/write capability. This adapter is not installed or
 // wired to a timer by this source change.
+class ObserverDispatchNotSent extends Error {
+ constructor(){super('OBSERVER_PREFLIGHT_EXPIRED');}
+}
 export function createObserverRecoveryJournal(directory){
  const pending=path.join(directory,'observer-recovery-pending.json');
  function exclusive(file,value){
@@ -330,6 +333,12 @@ export function createObserverRecoveryJournal(directory){
    if(fs.existsSync(resultFile(v)))return null;
    try{exclusive(pending,v);}catch(e){if(e.code==='EEXIST')return null;throw e;}
    return v;
+  },
+  retireNotSent(v){
+   if(readPending()?.requestId!==v.requestId||this.accepted(v))throw Error('OBSERVER_CLAIM_CHANGED');
+   const file=path.join(directory,'observer-recovery-not-sent-'+v.requestId+'.json');
+   exclusive(file,{...v,code:'OBSERVER_PREFLIGHT_EXPIRED'});
+   fs.unlinkSync(pending);
   },
   recordAccepted(v,runId){
    if(!Number.isSafeInteger(runId)||runId<1)throw Error('OBSERVER_RUN_ID_INVALID');
@@ -429,7 +438,11 @@ export async function recoverObserverOnce({snapshot,journal,io}){
    const response=await io.dispatch({workflowId:420165650,ref:'main',requestId:intent.requestId});
    journal.recordAccepted(intent,response?.workflow_run_id);
    return {status:'ACCEPTED',runId:response.workflow_run_id};
-  }catch{
+  }catch(e){
+   if(e instanceof ObserverDispatchNotSent){
+    journal.retireNotSent(intent);
+    return {status:'NO_ACTION',code:'OBSERVER_PREFLIGHT_EXPIRED'};
+   }
    return {status:'OUTCOME_UNKNOWN',code:'OBSERVER_NO_REPLAY'};
   }
  }catch{
@@ -514,7 +527,7 @@ export function createObserverGithubIo({run=handoffGhRead,clock=Date.now,journal
     throw Error('OBSERVER_DISPATCH_INPUT_INVALID');
    // Consume an in-memory preparation exactly once; no extra remote preflight
    // after journal claim. The durable intent remains on any ambiguous POST.
-   if(preparedUntil===0||clock()>preparedUntil)throw Error('OBSERVER_PREFLIGHT_EXPIRED');
+   if(preparedUntil===0||clock()>preparedUntil)throw new ObserverDispatchNotSent();
    preparedUntil=0;
    return JSON.parse(await run([...args,'--method','POST',flow+'/dispatches',
     '-f','ref=main','-f','inputs[recovery_request_id]='+input.requestId]));
@@ -1367,6 +1380,28 @@ let independentCasPolling=false;
  void pollHandoff();setInterval(()=>{void pollHandoff();},60000);
  void pollIndependentJobs();setInterval(()=>{void pollIndependentJobs();},15000);
  void pollIndependentCas();setInterval(()=>{void pollIndependentCas();},60000);
- void pollIndependentInstalledRecovery();setInterval(()=>{void pollIndependentInstalledRecovery();},60000);
+ // Observer has its own in-flight guard and status file. No shared admission
+ // predicate, lock, rotation wait or retry budget is changed. Installed
+ // policy must explicitly enable the fixed recovery effect; legacy installs
+ // retain their existing behavior.
+ let observerPolling=false,observerNextAt=0;
+ async function pollObserver(){
+  if(observerPolling||rotationRequested()||installed.observerRecovery?.enabled!==true||
+     installed.observerRecovery?.workflowId!==420165650||Date.now()<observerNextAt)return;
+  observerPolling=true;
+  observerNextAt=Date.now()+300000;
+  try{
+   const journal=createObserverRecoveryJournal(home);
+   const io=createObserverGithubIo({journal});
+   // Reconcile existing durable requests before acquiring a fresh inventory.
+   const snapshot=journal.read()?undefined:await io.readSnapshot();
+   const result=await recoverObserverOnce({snapshot,journal,io});
+   write(path.join(home,'OBSERVER_RECOVERY_STATUS.json'),{at:new Date().toISOString(),...result});
+  }catch{
+   try{write(path.join(home,'OBSERVER_RECOVERY_STATUS.json'),{at:new Date().toISOString(),status:'NO_ACTION',code:'OBSERVER_POLL_UNVERIFIED'});}catch{}
+  }finally{observerPolling=false;}
+ }
+ void pollIndependentInstalledRecovery();void pollObserver();
+ setInterval(()=>{void pollIndependentInstalledRecovery();void pollObserver();},60000);
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href)main().catch(()=>{process.exitCode=1;});
