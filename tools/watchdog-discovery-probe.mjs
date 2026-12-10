@@ -52,12 +52,16 @@ export function readWatchdogGraphql(scope,readPage){
  }
  throw Object.assign(Error('WATCHDOG_GRAPHQL_INVENTORY_INCOMPLETE'),{code:'WATCHDOG_GRAPHQL_INVENTORY_INCOMPLETE'});
 }
+export function normalizeRestProbeIssue(i){
+ need(i&&typeof i==='object'&&(i.body===null||typeof i.body==='string'),'WATCHDOG_REST_ISSUE_INCOMPLETE');
+ return i.body===null?{...i,body:''}:i;
+}
 function project(i){
  return JSON.stringify({number:i.number,title:i.title,state:i.state,bodySha256:hash(i.body),
   ownerVerified:i.user?.id===OWNER_ID&&i.user?.login===OWNER,login:i.user?.login??null,labels:i.labels.map(l=>l.name).sort()});
 }
 export function compareWatchdogInventories(rest,gql){
- const a=rest.filter(i=>!i.pull_request),b=gql;
+ const a=rest.filter(i=>!i.pull_request).map(normalizeRestProbeIssue),b=gql;
  const map=rows=>new Map(rows.map(i=>[i.number,project(i)]));
  const left=map(a),right=map(b),missing=[...left.keys()].filter(n=>!right.has(n)),
   extra=[...right.keys()].filter(n=>!left.has(n)),changed=[...left.keys()].filter(n=>right.has(n)&&left.get(n)!==right.get(n));
@@ -84,7 +88,7 @@ function readRest(scope){
   need(Array.isArray(rows)&&rows.length<=100,'WATCHDOG_REST_INVENTORY_INCOMPLETE');
   for(const i of rows){
    need(Number.isSafeInteger(i?.number)&&i.number>0&&!ids.has(i.number)&&i.state==='open'&&typeof i.title==='string'&&
-    typeof i.body==='string'&&Array.isArray(i.labels)&&i.labels.every(l=>typeof l?.name==='string')&&
+    (i.body===null||typeof i.body==='string')&&Array.isArray(i.labels)&&i.labels.every(l=>typeof l?.name==='string')&&
     (!label||i.labels.some(l=>l.name===label)),'WATCHDOG_REST_ISSUE_INCOMPLETE');
    ids.add(i.number);issues.push(i);
   }

@@ -40,3 +40,15 @@ test('Watchdog GraphQL rejects identity mismatch, partial errors, incomplete lab
  assert.throws(()=>readWatchdogGraphql('independent',()=>page([node(1,'other',[])])),/ISSUE_INCOMPLETE/);
  assert.throws(()=>readWatchdogGraphql('all',()=>page([node()],2,true,'same')),/ISSUE_INCOMPLETE|CURSOR_OR_QUOTA_INVALID/);
 });
+
+import {normalizeRestProbeIssue} from '../tools/watchdog-discovery-probe.mjs';
+test('REST null issue body represents empty text for parity only; malformed non-null body remains rejected',()=>{
+ const r=readWatchdogGraphql('all',()=>page([{...node(6330,'unrelated',[]),body:''}])).issues;
+ const rest=[{...r[0],body:null}];
+ assert.equal(compareWatchdogInventories(rest,r).parity,true);
+ assert.equal(rest[0].body,null);
+ assert.equal(normalizeRestProbeIssue(rest[0]).body,'');
+ assert.throws(()=>normalizeRestProbeIssue({...rest[0],body:7}),/ISSUE_INCOMPLETE/);
+ assert.throws(()=>normalizeRestProbeIssue({...rest[0],body:undefined}),/ISSUE_INCOMPLETE/);
+ assert.equal(compareWatchdogInventories(rest,[{...r[0],body:'nonempty'}]).parity,false);
+});
