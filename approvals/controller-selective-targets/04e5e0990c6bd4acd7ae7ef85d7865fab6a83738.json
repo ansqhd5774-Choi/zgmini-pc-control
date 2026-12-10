@@ -1,0 +1,31 @@
+{
+  "schema": "ZGMINI_CONTROLLER_SELECTIVE_PIN_V1",
+  "installedSha": "ab9cf2d5acab3d6601627214627616047ed91cf8",
+  "targetSha": "04e5e0990c6bd4acd7ae7ef85d7865fab6a83738",
+  "sourceMainSha": "fb92b5d4e27f1cd61a6057e940cbb62659523547",
+  "targetBranch": "codex/required-result-controller-overlay-20261210",
+  "customPaths": [],
+  "allowFiles": [
+    {
+      "path": "controller/common.mjs",
+      "sha256": "d218207d946808bd885d2c236a52736f2ada89969f037311afdb8fc7729b826b"
+    },
+    {
+      "path": "controller/core-source-context.mjs",
+      "sha256": "5aff69582fbb6ff44b8c495456260d22457403b0f1d6fba01f959c9521dcce02"
+    },
+    {
+      "path": "controller/report-upload-atomic.mjs",
+      "sha256": "345e41b9a38b3a283e8522b4f02d2dac6c26214ec75592462fed1e7aa1f6d2bb"
+    },
+    {
+      "path": "controller/report-upload-verified.mjs",
+      "sha256": "527a44791cda1f049fd08368d97290e567a0cf5d80e7336b355219889dd4947d"
+    },
+    {
+      "path": "controller/upload.mjs",
+      "sha256": "1f6bf320e930d9b6143262aa2a69ded6f642332e50aa51160d3034dbbb9ec09a"
+    }
+  ],
+  "approvalRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/commit/fb92b5d4e27f1cd61a6057e940cbb62659523547"
+}
