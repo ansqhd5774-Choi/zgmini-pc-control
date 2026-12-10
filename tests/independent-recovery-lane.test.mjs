@@ -666,10 +666,51 @@ test('GraphQL parity compares admitted requests including body bytes, owner, lab
  assert.deepEqual(compareRecoveryDiscovery([i,second],normalized.slice(1)).missing,[i.number]);
  assert.equal(compareRecoveryDiscovery([i,second],normalized.map((x,n)=>n?x:{...x,labels:[...x.labels,{name:'other'}]})).parity,false);
 });
-test('GraphQL discovery candidate does not change the live REST polling path',()=>{
+test('live GraphQL discovery retains exact existing per-effect request and approval guards',()=>{
  const source=fs.readFileSync(new URL('../tools/independent-recovery-lane.mjs',import.meta.url),'utf8');
  const start=source.indexOf('export async function pollIndependentRecoveryLane('),end=source.indexOf('export function runRecoveryLoop(',start);
  const live=source.slice(start,end);
- assert.match(live,/\['api','user'\]/);assert.match(live,/--paginate/);
- assert.doesNotMatch(live,/readGraphqlRecoveryDiscovery|probeRecoveryDiscoveryParity/);
+ assert.match(live,/await discoverRecoveryIssues\(\)/);
+ assert.match(live,/parseRecoveryLaneIssue\(await api\('issues\/'\+r.issueNumber\)\)/);
+ assert.match(live,/RECOVERY_LANE_SPEC_CHANGED_BEFORE_CLAIM/);
+ assert.match(source,/const discoverRecoveryIssues=createRecoveryDiscovery/);
+ assert.doesNotMatch(live,/probeRecoveryDiscoveryParity/);
+});
+
+import {createRecoveryDiscovery,classifyRecoveryDiscoveryFailure} from '../tools/independent-recovery-lane.mjs';
+const transportFailure=code=>Object.assign(Error(code),{code});
+const gqlDiscovery=()=>({issues:[prepareIssue()],pages:1,cost:1,remaining:100,resetAt:'2026-12-10T14:00:00Z'});
+test('normal 30-second discovery uses GraphQL only, 120 actual points in simulated hour',async()=>{
+ let now=0,g=0,r=0,points=0;
+ const discover=createRecoveryDiscovery({now:()=>now,readGraphql:async()=>{g++;return gqlDiscovery();},readRest:async()=>{r++;throw Error('unexpected REST');}});
+ for(let i=0;i<120;i++){now=i*30000;const x=await discover();points+=x.graphqlCost;assert.equal(x.transport,'GRAPHQL');}
+ assert.deepEqual({g,r,points},{g:120,r:0,points:120});
+});
+test('known transport outage falls back to fresh REST only; retry GraphQL at bounded interval',async()=>{
+ let now=0,g=0,r=0;
+ const discover=createRecoveryDiscovery({now:()=>now,readGraphql:async()=>{if(++g===1)throw transportFailure('RECOVERY_DISCOVERY_TRANSPORT_UNAVAILABLE');return gqlDiscovery();},
+  readRest:async()=>{r++;return {issues:[prepareIssue()],requests:3};}});
+ assert.equal((await discover()).transport,'REST_FALLBACK');now=30000;assert.equal((await discover()).transport,'REST_FALLBACK');
+ now=60000;assert.equal((await discover()).transport,'GRAPHQL');assert.deepEqual({g,r},{g:2,r:2});
+});
+test('identity, malformed inventory and partial errors never permit fallback',async()=>{
+ for(const code of ['RECOVERY_LANE_IDENTITY_UNVERIFIED','RECOVERY_GRAPHQL_RESPONSE_ERROR','RECOVERY_GRAPHQL_INVENTORY_INCOMPLETE','RECOVERY_DISCOVERY_CLI_FAILED']){
+  let r=0;const discover=createRecoveryDiscovery({readGraphql:async()=>{throw transportFailure(code);},readRest:async()=>{r++;}});
+  await assert.rejects(discover,new RegExp(code));assert.equal(r,0);
+ }
+});
+test('rate limit defers only discovery, no REST fallback, bounded exponential retry and reset evidence',async()=>{
+ let now=0,g=0,r=0;
+ const discover=createRecoveryDiscovery({now:()=>now,readGraphql:async()=>{g++;throw transportFailure('RECOVERY_DISCOVERY_RATE_LIMIT');},readRest:async()=>{r++;}});
+ for(const at of [0,30000,60000,90000,179999,180000]){now=at;await assert.rejects(discover,/RATE_LIMIT/);}
+ assert.deepEqual({g,r},{g:3,r:0});
+ let t=0,reads=0;const exhausted=createRecoveryDiscovery({now:()=>t,readGraphql:async()=>{reads++;return {...gqlDiscovery(),remaining:0,resetAt:new Date(120000).toISOString()};},readRest:async()=>{throw Error('unexpected');}});
+ assert.equal((await exhausted()).transport,'GRAPHQL');t=120000;await assert.rejects(exhausted,/RATE_LIMIT/);
+ t=121000;await exhausted();assert.equal(reads,2);
+});
+test('CLI rate and transport classification is narrow and sanitized',()=>{
+ assert.equal(classifyRecoveryDiscoveryFailure({stderr:'gh: API rate limit exceeded for user (HTTP 403)'}),'RECOVERY_DISCOVERY_RATE_LIMIT');
+ assert.equal(classifyRecoveryDiscoveryFailure({stderr:'gh: secondary rate limit (HTTP 403)'}),'RECOVERY_DISCOVERY_SECONDARY_LIMIT');
+ assert.equal(classifyRecoveryDiscoveryFailure({stderr:'gh: Bad Gateway (HTTP 502)'}),'RECOVERY_DISCOVERY_TRANSPORT_UNAVAILABLE');
+ assert.equal(classifyRecoveryDiscoveryFailure({stderr:'gh: forbidden (HTTP 403)'}),'RECOVERY_DISCOVERY_CLI_FAILED');
 });
