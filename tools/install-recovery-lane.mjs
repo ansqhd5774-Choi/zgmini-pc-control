@@ -43,10 +43,76 @@ export function verifyBootstrapLease({lease,marker,ledger,ownerAlive,expected,di
 }
 export function acquireRecoveryLaneUpdate(area,source){
  const active=path.join(area,'active');fs.mkdirSync(active);
- const nonce=randomUUID();fs.writeFileSync(active+'/owner.json',JSON.stringify({pid:process.pid,nonce,sourceSha:source})+'\n',{flag:'wx'});
- return ()=>{
-  need(read(active+'/owner.json').nonce===nonce,'RECOVERY_INSTALL_CLAIM_CHANGED');
-  fs.unlinkSync(active+'/owner.json');fs.rmdirSync(active);
+ const nonce=randomUUID(),ownerFile=path.join(active,'owner.json');
+ const ownerBytes=Buffer.from(JSON.stringify({pid:process.pid,nonce,sourceSha:source})+'\n');
+ fs.writeFileSync(ownerFile,ownerBytes,{flag:'wx'});
+ const assertOwned=()=>{
+  direct(ownerFile);need(fs.readFileSync(ownerFile).equals(ownerBytes),'RECOVERY_INSTALL_CLAIM_CHANGED');
+  return true;
+ };
+ const release=()=>{
+  assertOwned();fs.unlinkSync(ownerFile);fs.rmdirSync(active);
+ };
+ release.assertOwned=assertOwned;
+ return release;
+}
+// Track only successful replacements made by this installer. A failed
+// prewrite check must never restore a foreign manifest. Exact full-set CAS
+// before each replace/rollback is a defense in depth, not a substitute for
+// cross-installer exclusion (separate transition ownership is #6705).
+export function createRecoveryFileTransaction(entries,{guard=()=>true,archiveDir}={}){
+ const states=new Map();
+ let attempted=false;
+ for(const e of entries){
+  need(e&&typeof e.file==='string'&&!states.has(e.file)&&
+   (e.before===null||Buffer.isBuffer(e.before))&&Buffer.isBuffer(e.after),'RECOVERY_INSTALL_TRANSACTION_INVALID');
+  states.set(e.file,{before:e.before===null?null:Buffer.from(e.before),after:Buffer.from(e.after),written:false});
+ }
+ const current=file=>{
+  try{fs.lstatSync(file);}catch(e){if(e.code!=='ENOENT')throw e;direct(path.dirname(file),true);return null;}
+  direct(file);return fs.readFileSync(file);
+ };
+ const equal=(a,b)=>a===null||b===null?a===b:a.equals(b);
+ const expected=state=>state.written?state.after:state.before;
+ const assertExpected=()=>{
+  need(guard()===true,'RECOVERY_INSTALL_TRANSACTION_OWNER_DRIFT');
+  for(const [file,state] of states)need(equal(current(file),expected(state)),'RECOVERY_INSTALL_TRANSACTION_FILE_DRIFT');
+ };
+ return {
+  get attempted(){return attempted;},
+  get writtenCount(){return [...states.values()].filter(s=>s.written).length;},
+  replace(file,staged){
+   const state=states.get(file);need(state&&!state.written,'RECOVERY_INSTALL_TRANSACTION_INVALID');
+   assertExpected();direct(staged);
+   need(fs.readFileSync(staged).equals(state.after),'RECOVERY_INSTALL_TRANSACTION_STAGE_DRIFT');
+   if(equal(state.before,state.after)){fs.unlinkSync(staged);return;}
+   // A failed rename is not automatically proof of no effect.
+   attempted=true;fs.renameSync(staged,file);state.written=true;
+  },
+  rollback(){
+   const written=[...states.entries()].filter(([,s])=>s.written);
+   if(written.length===0)return false;
+   // No partial restore if any original or own postimage already drifted.
+   assertExpected();
+   for(const [file,state] of written.reverse()){
+    assertExpected();
+    if(state.before===null){
+     direct(archiveDir,true);
+     const retired=path.join(archiveDir,'unused-'+randomUUID()+'-'+path.basename(file));
+     need(!fs.existsSync(retired),'RECOVERY_INSTALL_TRANSACTION_ARCHIVE_CONFLICT');
+     fs.renameSync(file,retired);
+    }else{
+     const staged=file+'.rollback-'+randomUUID();
+     fs.copyFileSync(file,staged,fs.constants.COPYFILE_EXCL);
+     fs.writeFileSync(staged,state.before);
+     need(fs.readFileSync(staged).equals(state.before),'RECOVERY_INSTALL_TRANSACTION_STAGE_DRIFT');
+     assertExpected();
+     fs.renameSync(staged,file);
+    }
+    state.written=false;
+   }
+   assertExpected();return true;
+  }
  };
 }
 export function verifyStagedRecoveryActivation({result,source,specDigest,installed,watchDigest,workerDigest,verifierDigest,
@@ -364,6 +430,7 @@ export async function install(source,{onStage=()=>{}}={}){
  need(!fs.existsSync(activeRecovery)||alive(read(activeRecovery).pid)===false,'RECOVERY_INSTALL_RECOVERY_EFFECT_RUNNING');
  onStage('STAGE_FILES');
  const watchStage=home+'/watchdog-'+randomUUID()+'.staged',manifestStage=home+'/install-'+randomUUID()+'.staged',workerStage=home+'/recovery-'+randomUUID()+'.staged';
+ const verifierStage=home+'/verifier-'+randomUUID()+'.staged';
  fs.copyFileSync(watch,watchStage);fs.copyFileSync(installedFile,manifestStage);
  if(oldWorker)fs.copyFileSync(worker,workerStage);
  else fs.writeFileSync(workerStage,'',{flag:'wx'});
@@ -373,6 +440,18 @@ export async function install(source,{onStage=()=>{}}={}){
   recoveryLane:{schema:'ZGMINI_INDEPENDENT_RECOVERY_LANE_V1',sourceSha:source,sha256:spec.files['tools/independent-recovery-lane.mjs'],
    runtimeVerifierSha256:spec.files['tools/public-controller-tree-readonly.mjs'],cooperativeRotation:true}};
  fs.writeFileSync(manifestStage,JSON.stringify(next,null,2)+'\n');
+ if(oldVerifier)fs.copyFileSync(verifier,verifierStage);else fs.writeFileSync(verifierStage,'',{flag:'wx'});
+ fs.writeFileSync(verifierStage,git(['show',source+':tools/public-controller-tree-readonly.mjs']));
+ const destinations=[
+  {file:worker,before:oldWorker,after:fs.readFileSync(workerStage),staged:workerStage},
+  {file:verifier,before:oldVerifier,after:fs.readFileSync(verifierStage),staged:verifierStage},
+  {file:watch,before:old,after:fs.readFileSync(watchStage),staged:watchStage},
+  {file:installedFile,before:installedRaw,after:Buffer.from(JSON.stringify(next,null,2)+'\n'),staged:manifestStage}
+ ];
+ need(sha(destinations[0].after)===next.recoveryLane.sha256&&sha(destinations[1].after)===next.recoveryLane.runtimeVerifierSha256&&
+  sha(destinations[2].after)===next.sha256&&fs.readFileSync(manifestStage).equals(destinations[3].after),'RECOVERY_INSTALL_STAGED_BYTES_DRIFT');
+ const ownTransition=()=>alive(owner.pid)&&read(home+'/receiver/owner.json').nonce===owner.nonce&&leaseCas();
+ const transaction=createRecoveryFileTransaction(destinations,{archiveDir:claim,guard:()=>release.assertOwned()&&ownTransition()});
  need(acl(watchStage)===sourceAcl&&acl(manifestStage)===manifestAcl,'RECOVERY_INSTALL_STAGED_ACL_DRIFT');
  need(fs.readFileSync(installedFile).equals(installedRaw)&&sha(fs.readFileSync(watch))===before.sha256&&
   read(home+'/receiver/owner.json').nonce===owner.nonce&&leaseCas()&&JSON.stringify(protection())===JSON.stringify(protectedBefore),
@@ -386,11 +465,7 @@ export async function install(source,{onStage=()=>{}}={}){
    (!oldWorker||sha(fs.readFileSync(worker))===spec.installedRecoveryModuleSha256)&&leaseCas(),
    'RECOVERY_INSTALL_PREWRITE_CAS_DRIFT');
   onStage('FILE_REPLACEMENT');
-  fs.renameSync(workerStage,worker);
-  const verifierStage=home+'/verifier-'+randomUUID()+'.staged';
-  if(oldVerifier)fs.copyFileSync(verifier,verifierStage);else fs.writeFileSync(verifierStage,'',{flag:'wx'});
-  fs.writeFileSync(verifierStage,git(['show',source+':tools/public-controller-tree-readonly.mjs']));fs.renameSync(verifierStage,verifier);
-  fs.renameSync(watchStage,watch);fs.renameSync(manifestStage,installedFile);
+  for(const d of destinations)transaction.replace(d.file,d.staged);
   save({status:'STAGED'});
   need(sha(fs.readFileSync(watch))===next.sha256&&sha(fs.readFileSync(worker))===next.recoveryLane.sha256&&sha(fs.readFileSync(verifier))===next.recoveryLane.runtimeVerifierSha256&&
    acl(watch)===sourceAcl&&acl(installedFile)===manifestAcl&&leaseCas()&&
@@ -417,26 +492,25 @@ export async function install(source,{onStage=()=>{}}={}){
   }
   throw Object.assign(Error(),{code:'RECOVERY_INSTALL_ACTIVATION_OUTCOME_UNKNOWN'});
  }catch(e){
-  let rolledBack=false;
-  if(!activationSignalled&&alive(owner.pid)&&read(home+'/receiver/owner.json').nonce===owner.nonce&&
-   [before.sha256,next.sha256].includes(sha(fs.readFileSync(watch)))){
-   const backWatch=home+'/rollback-'+randomUUID()+'.mjs',backInstall=home+'/rollback-'+randomUUID()+'.json';
-   fs.copyFileSync(watch,backWatch);fs.copyFileSync(installedFile,backInstall);
-   fs.writeFileSync(backWatch,old);fs.writeFileSync(backInstall,installedRaw);
-   fs.renameSync(backWatch,watch);fs.renameSync(backInstall,installedFile);
-   if(fs.existsSync(worker)&&sha(fs.readFileSync(worker))===next.recoveryLane.sha256){
-    fs.renameSync(worker,claim+'/unused-recovery-module.mjs');
-    if(oldWorker)fs.writeFileSync(worker,oldWorker,{flag:'wx'});
+  let rolledBack=false,rollbackCode=null;
+  // A prewrite rejection has no runtime-file effect. Do not inspect a foreign
+  // postimage as if it were ours, and never enter rollback in this case.
+  const noFileEffect=!activationSignalled&&!transaction.attempted;
+  if(!noFileEffect&&!activationSignalled){
+   try{
+    if(ownTransition()&&acl(watch)===sourceAcl&&acl(installedFile)===manifestAcl&&
+     JSON.stringify(protection())===JSON.stringify(protectedBefore)){
+     rolledBack=transaction.rollback()&&acl(watch)===sourceAcl&&acl(installedFile)===manifestAcl;
+    }
+   }catch(rollbackError){
+    rollbackCode=/^RECOVERY_INSTALL_[A-Z0-9_]{1,70}$/.test(rollbackError?.code??'')?
+     rollbackError.code:'RECOVERY_INSTALL_ROLLBACK_UNVERIFIED';
    }
-   if(fs.existsSync(verifier)&&sha(fs.readFileSync(verifier))===next.recoveryLane.runtimeVerifierSha256){
-    fs.renameSync(verifier,claim+'/unused-runtime-verifier.mjs');
-    if(oldVerifier)fs.writeFileSync(verifier,oldVerifier,{flag:'wx'});
-   }
-   rolledBack=sha(fs.readFileSync(watch))===before.sha256&&fs.readFileSync(installedFile).equals(installedRaw)&&
-    acl(watch)===sourceAcl&&acl(installedFile)===manifestAcl;
   }
-  save({status:rolledBack?'ROLLED_BACK':'RECOVERY_REQUIRED',code:e.code??'RECOVERY_INSTALL_OUTCOME_UNKNOWN'});
-  if(rolledBack)release();throw e;
+  save({status:noFileEffect?'NO_RUNTIME_FILE_EFFECT':rolledBack?'ROLLED_BACK':'RECOVERY_REQUIRED',
+   code:e.code??'RECOVERY_INSTALL_OUTCOME_UNKNOWN',runtimeFileEffectStarted:transaction.attempted,
+   remainingOwnedReplacements:transaction.writtenCount,...(rollbackCode?{rollbackCode}:{})});
+  if(noFileEffect||rolledBack)release();throw e;
  }
 }
 // The staged installer owns this independent diagnostic receipt; it survives

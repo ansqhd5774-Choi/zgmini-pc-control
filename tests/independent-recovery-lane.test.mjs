@@ -878,3 +878,105 @@ test('incomplete continuation remains UNKNOWN without retrying original effect',
  assert.equal((await processRecoveryLaneIssue(f.i,x.ports)).status,'UNKNOWN');
  assert.deepEqual(x.calls,['publish']);assert.equal(x.effects.size,0);
 });
+
+import {createRecoveryFileTransaction} from '../tools/install-recovery-lane.mjs';
+
+function fileTransactionFixture(t,{absentWorker=false,guard=()=>true}={}){
+ const dir=fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()),'zgmini-recovery-rollback-'));
+ t.after(()=>fs.rmSync(dir,{recursive:true,force:true,maxRetries:5,retryDelay:50}));
+ const names=['worker','verifier','watchdog','INSTALL.json'];
+ const entries=names.map(name=>{
+  const file=path.join(dir,name),staged=file+'.stage';
+  const before=name==='worker'&&absentWorker?null:Buffer.from('before:'+name);
+  const after=name==='watchdog'?before:Buffer.from('after:'+name);
+  if(before!==null)fs.writeFileSync(file,before);
+  fs.writeFileSync(staged,after);
+  return {file,staged,before,after};
+ });
+ const tx=createRecoveryFileTransaction(entries,{guard,archiveDir:dir});
+ const read=e=>fs.existsSync(e.file)?fs.readFileSync(e.file):null;
+ return {dir,entries,tx,read};
+}
+test('#6705 prewrite manifest drift with identical Watchdog does not restore foreign manifest',t=>{
+ const {entries,tx,read}=fileTransactionFixture(t);
+ const foreign=Buffer.from('new CAS policy');
+ fs.writeFileSync(entries[3].file,foreign);
+ assert.throws(()=>tx.replace(entries[0].file,entries[0].staged),/TRANSACTION_FILE_DRIFT/);
+ assert.equal(tx.attempted,false);assert.equal(tx.writtenCount,0);
+ assert.equal(tx.rollback(),false);
+ assert.deepEqual(read(entries[3]),foreign);
+ for(const e of entries.slice(0,3))assert.deepEqual(read(e),e.before);
+});
+test('#6705 verified partial replacement restores only files actually changed by this installer',t=>{
+ const {entries,tx,read}=fileTransactionFixture(t);
+ const unchangedWatch=fs.statSync(entries[2].file).ino;
+ for(const e of entries.slice(0,3))tx.replace(e.file,e.staged);
+ assert.equal(tx.attempted,true);assert.equal(tx.writtenCount,2);
+ assert.equal(fs.statSync(entries[2].file).ino,unchangedWatch);
+ assert.equal(tx.rollback(),true);assert.equal(tx.writtenCount,0);
+ for(const e of entries)assert.deepEqual(read(e),e.before);
+});
+test('#6705 competing manifest change after own worker replacement prevents all rollback writes',t=>{
+ const {entries,tx,read}=fileTransactionFixture(t);
+ tx.replace(entries[0].file,entries[0].staged);
+ const foreign=Buffer.from('different approved manifest');fs.writeFileSync(entries[3].file,foreign);
+ assert.throws(()=>tx.replace(entries[1].file,entries[1].staged),/TRANSACTION_FILE_DRIFT/);
+ assert.throws(()=>tx.rollback(),/TRANSACTION_FILE_DRIFT/);
+ assert.deepEqual(read(entries[0]),entries[0].after);
+ assert.deepEqual(read(entries[3]),foreign);
+ assert.equal(tx.writtenCount,1);
+});
+test('#6705 drift of a written postimage prevents rollback of every owned file',t=>{
+ const {entries,tx,read}=fileTransactionFixture(t);
+ tx.replace(entries[0].file,entries[0].staged);tx.replace(entries[1].file,entries[1].staged);
+ const foreign=Buffer.from('foreign worker');fs.writeFileSync(entries[0].file,foreign);
+ assert.throws(()=>tx.rollback(),/TRANSACTION_FILE_DRIFT/);
+ assert.deepEqual(read(entries[0]),foreign);assert.deepEqual(read(entries[1]),entries[1].after);
+});
+test('#6705 new worker is archived only when exact newly created bytes remain',t=>{
+ const {dir,entries,tx,read}=fileTransactionFixture(t,{absentWorker:true});
+ tx.replace(entries[0].file,entries[0].staged);assert.equal(tx.writtenCount,1);
+ assert.equal(tx.rollback(),true);assert.equal(read(entries[0]),null);
+ const archives=fs.readdirSync(dir).filter(n=>n.startsWith('unused-'));
+ assert.equal(archives.length,1);assert.deepEqual(fs.readFileSync(path.join(dir,archives[0])),entries[0].after);
+});
+test('#6705 newly appeared foreign worker prevents any mutation and is not archived',t=>{
+ const {dir,entries,tx,read}=fileTransactionFixture(t,{absentWorker:true});
+ const foreign=Buffer.from('foreign created worker');fs.writeFileSync(entries[0].file,foreign);
+ assert.throws(()=>tx.replace(entries[0].file,entries[0].staged),/TRANSACTION_FILE_DRIFT/);
+ assert.equal(tx.attempted,false);assert.equal(tx.rollback(),false);
+ assert.deepEqual(read(entries[0]),foreign);assert.equal(fs.readdirSync(dir).filter(n=>n.startsWith('unused-')).length,0);
+});
+test('#6705 stage byte drift before first replacement leaves operating bytes unchanged',t=>{
+ const {entries,tx,read}=fileTransactionFixture(t);
+ fs.writeFileSync(entries[0].staged,'unapproved');
+ assert.throws(()=>tx.replace(entries[0].file,entries[0].staged),/TRANSACTION_STAGE_DRIFT/);
+ assert.equal(tx.attempted,false);assert.equal(tx.rollback(),false);
+ for(const e of entries)assert.deepEqual(read(e),e.before);
+});
+test('#6705 revoked transition ownership stops replacement and rollback',t=>{
+ let owned=true;
+ const {entries,tx,read}=fileTransactionFixture(t,{guard:()=>owned});
+ tx.replace(entries[0].file,entries[0].staged);owned=false;
+ assert.throws(()=>tx.replace(entries[1].file,entries[1].staged),/TRANSACTION_OWNER_DRIFT/);
+ assert.throws(()=>tx.rollback(),/TRANSACTION_OWNER_DRIFT/);
+ assert.deepEqual(read(entries[0]),entries[0].after);assert.deepEqual(read(entries[1]),entries[1].before);
+});
+test('#6705 complete own transaction including manifest restores exact original bytes',t=>{
+ const {entries,tx,read}=fileTransactionFixture(t);
+ for(const e of entries)tx.replace(e.file,e.staged);
+ assert.equal(tx.writtenCount,3);assert.deepEqual(read(entries[3]),entries[3].after);
+ assert.equal(tx.rollback(),true);
+ for(const e of entries)assert.deepEqual(read(e),e.before);
+});
+test('#6705 update claim cannot be released when source identity changes but nonce stays the same',t=>{
+ const dir=fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()),'zgmini-recovery-owner-'));
+ t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+ const release=acquireRecoveryLaneUpdate(dir,'a'.repeat(40)),ownerFile=path.join(dir,'active','owner.json');
+ const original=fs.readFileSync(ownerFile),foreign=JSON.parse(original);foreign.sourceSha='b'.repeat(40);
+ fs.writeFileSync(ownerFile,JSON.stringify(foreign)+'\n');
+ assert.throws(()=>release.assertOwned(),/CLAIM_CHANGED/);assert.throws(release,/CLAIM_CHANGED/);
+ assert.equal(fs.existsSync(ownerFile),true);
+ fs.writeFileSync(ownerFile,original);assert.equal(release.assertOwned(),true);release();
+ assert.equal(fs.existsSync(path.join(dir,'active')),false);
+});
