@@ -253,7 +253,7 @@ test('independent preflight retains fixed verification codes and redacts unexpec
  assert.deepEqual(verifyIndependentPreflight(()=>42),{ok:true,value:42});
 });
 
-import {createControllerDiscovery,readGraphqlControllerInventory,readAuthenticatedFullInventory} from '../tools/independent-cas-watchdog-runtime.mjs';
+import {createControllerDiscovery,readGraphqlControllerInventory,readAuthenticatedFullInventory,readGraphqlFullInventoryAsync} from '../tools/independent-cas-watchdog-runtime.mjs';
 const gqlOwner={__typename:'User',login:'ansqhd5774-Choi',databaseId:327938088};
 const gqlNode=n=>({number:n,title:'pc-independent-job',state:'OPEN',body:'{}',author:gqlOwner,
  labels:{totalCount:1,pageInfo:{hasNextPage:false},nodes:[{name:'pc-independent'}]}});
@@ -295,13 +295,19 @@ test('full inventory requires public repo, retains unlabelled and bot rows witho
  assert.equal(result.issues[0].user.id,null);assert.equal(result.issues[0].number,2);
  assert.throws(()=>readGraphqlControllerInventory(()=>{const p=gqlPage([bot]);p.data.repository.isPrivate=true;return p;},{fullInventory:true}),/GITHUB_READER_IDENTITY_MISMATCH/);
 });
-test('full inventory rate deferral is isolated between CAS and installed recovery',()=>{
+test('CAS rate deferral does not affect asynchronous full inventory',async()=>{
  let calls=0;
- const run=()=>{if(++calls===1)throw Object.assign(Error('rate'),{stderr:'gh: API rate limit exceeded (HTTP 403)'});return JSON.stringify(gqlPage([]));};
+ const run=()=>{calls++;throw Object.assign(Error('rate'),{stderr:'gh: API rate limit exceeded (HTTP 403)'});};
  assert.throws(()=>readAuthenticatedFullInventory({run,lane:'cas'}),/CONTROLLER_DISCOVERY_RATE_LIMIT/);
- assert.deepEqual(readAuthenticatedFullInventory({run,lane:'installedRecovery'}).issues,[]);
+ assert.deepEqual((await readGraphqlFullInventoryAsync(async()=>gqlPage([]))).issues,[]);
  assert.throws(()=>readAuthenticatedFullInventory({run,lane:'cas'}),/CONTROLLER_DISCOVERY_RATE_LIMIT/);
- assert.equal(calls,2);
+ assert.equal(calls,1);
+});
+test('async full inventory validates all pages and never accepts partial response',async()=>{
+ let calls=0;
+ const result=await readGraphqlFullInventoryAsync(async args=>{await Promise.resolve();calls++;return calls===1?gqlPage([gqlNode(2)],2,true,'a'):gqlPage([gqlNode(1)],2);});
+ assert.equal(calls,2);assert.deepEqual(result.issues.map(x=>x.number),[2,1]);
+ await assert.rejects(readGraphqlFullInventoryAsync(async()=>gqlPage([gqlNode(1)],2)),/GITHUB_ISSUE_INVENTORY_INCOMPLETE/);
 });
 test('full inventory malformed evidence does not fall back or admit partial pages',()=>{
  let calls=0;

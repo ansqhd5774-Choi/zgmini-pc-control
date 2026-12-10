@@ -1129,9 +1129,91 @@ function inspectInstalledRecoveryCompletion(approval){
   return validateInstalledRecoveryCompletion({record,ownerBytes,markerBytes,approval,originalLeaseExists})?record:null;
  }catch{return null;}
 }
-function readInstalledRecoveryIssues(readAuthenticatedFullInventory){
- const {issues}=readAuthenticatedFullInventory({lane:'installedRecovery'});
- const rows=issues.filter(x=>x?.title===installedRecoveryTitle&&!x.pull_request);
+
+async function installedRecoveryGhJson(args,read=handoffGhRead){
+ let raw;
+ try{
+  raw=await read(['api',...args]);
+ }catch(error){
+  if(args[0]==='graphql')throw error;
+  code('INSTALLED_RECOVERY_GITHUB_READ_FAILED');
+ }
+ try{
+  return JSON.parse(raw);
+ }catch{
+  code('INSTALLED_RECOVERY_GITHUB_JSON_INVALID');
+ }
+}
+
+
+async function readInstalledRecoveryRestIssues(){
+
+ const pages=[];
+ let complete=false;
+
+ for(let page=1;page<=10;page++){
+  const items=await installedRecoveryGhJson([
+   'repos/'+repo+'/issues?state=open&per_page=100&page='+page
+  ]);
+
+  if(!Array.isArray(items)||items.length>100)
+   code('INSTALLED_RECOVERY_ISSUE_INVENTORY_INVALID');
+
+  pages.push(items);
+
+  if(items.length<100){
+   complete=true;
+   break;
+  }
+ }
+
+ if(!complete)
+  code('INSTALLED_RECOVERY_PAGE_LIMIT_REACHED');
+
+ const rows=pages.flat().filter(
+  x=>x?.title===installedRecoveryTitle&&!x.pull_request
+ );
+
+ if(rows.length>1)
+  code('INSTALLED_RECOVERY_MULTIPLE_REQUESTS');
+
+ if(!rows.length)return [];
+
+ const viewer=await installedRecoveryGhJson(['user']);
+ const repository=await installedRecoveryGhJson(['repos/'+repo]);
+
+ if(viewer?.id!==OWNER_ID||viewer?.login!==OWNER||
+  repository?.id!==REPO_ID||
+  repository?.full_name!==repo||
+  repository?.owner?.id!==OWNER_ID||
+  repository?.private!==false)
+  code('INSTALLED_RECOVERY_GITHUB_IDENTITY_MISMATCH');
+
+ return rows;
+}
+let installedRecoveryRetryAt=0;
+let installedRecoveryRetryDelay=60000;
+async function readInstalledRecoveryIssues(readGraphqlFullInventoryAsync,now=Date.now){
+ if(now()<installedRecoveryRetryAt)code('INSTALLED_RECOVERY_GITHUB_RATE_LIMIT');
+ let inventory;
+ try{
+  inventory=await readGraphqlFullInventoryAsync(args=>installedRecoveryGhJson(args));
+ }catch(error){
+  const reason=error?.code;
+  if(reason==='CONTROLLER_DISCOVERY_RATE_LIMIT'){
+   const reset=Date.parse(error.resetAt??'');
+   installedRecoveryRetryAt=Math.max(now()+installedRecoveryRetryDelay,Number.isFinite(reset)?reset+1000:0);
+   installedRecoveryRetryDelay=Math.min(installedRecoveryRetryDelay*2,900000);
+   code('INSTALLED_RECOVERY_GITHUB_RATE_LIMIT');
+  }
+  if(reason==='CONTROLLER_DISCOVERY_TRANSPORT_UNAVAILABLE')return readInstalledRecoveryRestIssues();
+  if(reason==='GITHUB_READER_IDENTITY_MISMATCH')code('INSTALLED_RECOVERY_GITHUB_IDENTITY_MISMATCH');
+  if(reason==='GITHUB_ISSUE_INVENTORY_INCOMPLETE')code('INSTALLED_RECOVERY_ISSUE_INVENTORY_INVALID');
+  code('INSTALLED_RECOVERY_GITHUB_READ_FAILED');
+ }
+ installedRecoveryRetryDelay=60000;
+ installedRecoveryRetryAt=inventory.remaining===0?Math.max(now()+1000,Date.parse(inventory.resetAt)+1000):0;
+ const rows=inventory.issues.filter(x=>x?.title===installedRecoveryTitle&&!x.pull_request);
  if(rows.length>1)code('INSTALLED_RECOVERY_MULTIPLE_REQUESTS');
  return rows;
 }
@@ -1149,15 +1231,15 @@ function safeInstalledRecoveryDirectory(directory){
   return true;
  }catch{return false;}
 }
-function postInstalledRecoveryReceipt(issueNumber,requestId,result){
+async function postInstalledRecoveryReceipt(issueNumber,requestId,result){
  const marker='zgmini-independent-installed-recovery:'+requestId;
- const prior=JSON.parse(ghRead(['issue','view',String(issueNumber),'--repo',repo,'--json','comments']));
+ const prior=JSON.parse(await handoffGhRead(['issue','view',String(issueNumber),'--repo',repo,'--json','comments']));
  if(prior.comments?.some(c=>String(c.body??'').includes(marker)))return 'EXISTING';
  const body=['<!-- '+marker+' -->','Independent Watchdog installed recovery result',
   'requestId='+requestId,'status='+result.status,'code='+safeCode(result.code),
   'originalRequestId='+installedRecoveryId,'historicalPostcheck=OUTCOME_UNKNOWN',
   'automaticRetry=false'].join('\n');
- ghRead(['issue','comment',String(issueNumber),'--repo',repo,'--body',body]);
+ await handoffGhRead(['issue','comment',String(issueNumber),'--repo',repo,'--body',body]);
  return 'POSTED';
 }
 async function pollIndependentInstalledRecovery(){
@@ -1172,12 +1254,22 @@ async function pollIndependentInstalledRecovery(){
   const policy=installed.independentCasPolicy;
   if(!verifyIndependentCasBundleBeforeImport(policy))code('INSTALLED_RECOVERY_WATCHDOG_BUNDLE_UNVERIFIED');
   if(!safeInstalledRecoveryDirectory(claimDir))code('INSTALLED_RECOVERY_RECEIPT_DIRECTORY_UNTRUSTED');
-  const {trustedReceiptDirectory,readAuthenticatedFullInventory}=await import(pathToFileURL(path.join(control,
+  const {trustedReceiptDirectory,readGraphqlFullInventoryAsync}=await import(pathToFileURL(path.join(control,
    'tools/independent-cas-watchdog-runtime.mjs')).href);
   if(path.resolve(trustedReceiptDirectory(policy))!==path.resolve(claimDir))
    code('INSTALLED_RECOVERY_RECEIPT_ACL_UNVERIFIED');
-  const rows=readInstalledRecoveryIssues(readAuthenticatedFullInventory);
-  if(!rows.length)return;
+  const rows=await readInstalledRecoveryIssues(readGraphqlFullInventoryAsync);
+  if(!rows.length){
+   write(path.join(home,'INSTALLED_RECOVERY_STATUS.json'),{
+    at:new Date().toISOString(),
+    status:'IDLE',
+    code:'NO_INSTALLED_RECOVERY_REQUEST',
+    identityVerified:false,
+    issueNumber:null,
+    executionRetried:false
+   });
+   return;
+  }
   const issue=rows[0];issueNumber=issue.number;
   if(issue.user?.id!==OWNER_ID||issue.user?.login!==OWNER||issue.state!=='open'||
    !Array.isArray(issue.labels)||!issue.labels.some(x=>x?.name==='pc-maintenance'))
@@ -1186,7 +1278,7 @@ async function pollIndependentInstalledRecovery(){
   const request=validateInstalledRecoveryIntent(issue,body);
   if(!request)code('INSTALLED_RECOVERY_REQUEST_REJECTED');
   const manifestPath='approvals/maintenance-recoveries/'+installedRecoveryId+'.installed.json';
-  const manifestResponse=JSON.parse(ghRead(['api','repos/'+repo+'/contents/'+manifestPath+'?ref=main']));
+  const manifestResponse=await installedRecoveryGhJson(['repos/'+repo+'/contents/'+manifestPath+'?ref=main']);
   if(manifestResponse?.type!=='file'||manifestResponse.encoding!=='base64'||
     typeof manifestResponse.content!=='string')code('INSTALLED_RECOVERY_MANIFEST_REMOTE_UNAVAILABLE');
   const raw=Buffer.from(manifestResponse.content.replace(/\s/g,''),'base64');
@@ -1201,7 +1293,7 @@ async function pollIndependentInstalledRecovery(){
    const existing=read(claimFile),decision=classifyInstalledRecoveryClaim(existing,request.requestId,issueNumber);
    if(decision.action==='BLOCKED')code(decision.code);
    if(decision.action==='REUSE_TERMINAL'){
-    postInstalledRecoveryReceipt(issueNumber,request.requestId,existing);return;
+    await postInstalledRecoveryReceipt(issueNumber,request.requestId,existing);return;
    }
    const report=path.join(process.env.TEMP??'','ZGMINI_W04_4938_RECOVERY_ONCE_V1.txt');
    let reportText='';
@@ -1212,7 +1304,7 @@ async function pollIndependentInstalledRecovery(){
     const terminal={...existing,status:observed.status,code:observed.code,
      reportVerified:observed.status==='RECOVERED_INSTALLED_STATE',at:new Date().toISOString()};
     const temp=claimFile+'.tmp';fs.writeFileSync(temp,JSON.stringify(terminal)+'\\n',{flag:'wx',mode:0o600});fs.renameSync(temp,claimFile);
-    postInstalledRecoveryReceipt(issueNumber,request.requestId,terminal);
+    await postInstalledRecoveryReceipt(issueNumber,request.requestId,terminal);
    }
    return;
   }
@@ -1251,7 +1343,7 @@ async function pollIndependentInstalledRecovery(){
   const terminal={...before,status:childResult.status,code:childResult.code,
    reportVerified:childResult.status==='RECOVERED_INSTALLED_STATE',at:new Date().toISOString()};
   const temp=claimFile+'.tmp';fs.writeFileSync(temp,JSON.stringify(terminal)+'\\n',{flag:'wx',mode:0o600});fs.renameSync(temp,claimFile);
-  if(childResult.status!=='UNKNOWN')postInstalledRecoveryReceipt(issueNumber,request.requestId,terminal);
+  if(childResult.status!=='UNKNOWN')await postInstalledRecoveryReceipt(issueNumber,request.requestId,terminal);
  }catch(error){
   try{write(path.join(home,'INSTALLED_RECOVERY_STATUS.json'),{
    at:new Date().toISOString(),status:'BLOCKED',code:safeCode(error?.code??error?.message),

@@ -56,7 +56,7 @@ function ghJson(args,run=execFileSync){
  return JSON.parse(raw);
 }
 // Each lane has its own authenticated discovery state; no cross-lane deferral.
-const fullInventoryByLane={cas:new WeakMap(),installedRecovery:new WeakMap()};
+const fullInventoryByLane={cas:new WeakMap()};
 export function readAuthenticatedFullInventory({run=execFileSync,lane='cas'}={}){
  const cache=Object.hasOwn(fullInventoryByLane,lane)?fullInventoryByLane[lane]:null;
  if(!cache)throw discoveryFailure('GITHUB_READER_IDENTITY_MISMATCH');
@@ -774,13 +774,13 @@ function controllerDiscoveryError(error){
  if(/(?:\bHTTP (?:502|503|504)\b|\b(?:502 Bad Gateway|503 Service Unavailable|504 Gateway Timeout)\b)/i.test(stderr)||error?.code==='ETIMEDOUT')return 'CONTROLLER_DISCOVERY_TRANSPORT_UNAVAILABLE';
  return 'CONTROLLER_DISCOVERY_UNVERIFIED';
 }
-export function readGraphqlControllerInventory(read,{fullInventory=false}={}){
+function* graphqlInventoryPages({fullInventory=false}={}){
  const issues=[],ids=new Set(),cursors=new Set();let cursor=null,total=null,visibility=null,points=0;
  for(let p=1;p<=10;p++){
   const args=['graphql','--method','POST','-f','query='+(fullInventory?controllerDiscoveryQuery.replace(',labels:["pc-independent"]',''):controllerDiscoveryQuery)];
   if(cursor!==null)args.push('-f','cursor='+cursor);
   let envelope;
-  try{envelope=read(args);}catch(e){
+  try{envelope=yield args;}catch(e){
    let payload;try{payload=JSON.parse(e.stdout??'');}catch{}
    if(Array.isArray(payload?.errors)&&payload.errors.length){
     if(payload.errors.some(x=>x?.type==='RATE_LIMITED'))throw discoveryFailure('CONTROLLER_DISCOVERY_RATE_LIMIT');
@@ -823,6 +823,16 @@ export function readGraphqlControllerInventory(read,{fullInventory=false}={}){
   cursor=info.endCursor;cursors.add(cursor);
  }
  throw discoveryFailure('GITHUB_ISSUE_INVENTORY_INCOMPLETE');
+}
+export function readGraphqlControllerInventory(read,options={}){
+ const pages=graphqlInventoryPages(options);let step=pages.next();
+ while(!step.done){let value;try{value=read(step.value);}catch(error){step=pages.throw(error);continue;}step=pages.next(value);}
+ return step.value;
+}
+export async function readGraphqlFullInventoryAsync(read){
+ const pages=graphqlInventoryPages({fullInventory:true});let step=pages.next();
+ while(!step.done){let value;try{value=await read(step.value);}catch(error){step=pages.throw(error);continue;}step=pages.next(value);}
+ return step.value;
 }
 function readRestControllerInventory(read,{fullInventory=false}={}){
  const viewer=read(['user']),repository=read(['repos/'+REPO]);
