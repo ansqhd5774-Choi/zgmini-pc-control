@@ -41,11 +41,51 @@ export function verifyBootstrapLease({lease,marker,ledger,ownerAlive,expected,di
   ledger?.requestId===expected?.requestId&&ledger?.status==='RECOVERY_REQUIRED'&&
   ['ownerSha256','markerSha256','ledgerSha256'].every(k=>digests?.[k]===expected?.[k]);
 }
+// The fixed nonempty archive is the cross-finalizer exclusion. A second
+// finalizer must observe the exact old owner, never move a successor.
+export function archiveRecoveryLaneUpdate(area,raw){
+ const owner=JSON.parse(raw);
+ need(Number.isSafeInteger(owner.pid)&&owner.pid>0&&/^[a-f0-9]{40}$/.test(owner.sourceSha??'')&&
+  /^[a-f0-9-]{36}$/.test(owner.nonce??''),'RECOVERY_INSTALL_CLAIM_CHANGED');
+ const active=path.join(area,'active'),archived=path.join(area,'recovery-released-'+owner.nonce);
+ direct(area,true);
+ const verify=dir=>{
+  direct(dir,true);const file=path.join(dir,'owner.json');direct(file);
+  need(fs.readdirSync(dir).length===1&&fs.readFileSync(file).equals(raw),'RECOVERY_INSTALL_CLAIM_CHANGED');
+ };
+ if(fs.existsSync(archived)){verify(archived);return;}
+ verify(active);
+ try{fs.renameSync(active,archived);}catch(e){if(!fs.existsSync(archived))throw e;}
+ verify(archived);
+}
+// The activation has already been proven and its terminal receipt stored.
+// A release error is independent evidence, not an activation failure.
+export function finishRecoveryInstall(result,release){
+ need(result?.status==='PASS','RECOVERY_INSTALL_TERMINAL_REQUIRED');
+ try{release();return {...result,watchdogTransitionRelease:'VERIFIED'};}
+ catch{return {...result,watchdogTransitionRelease:'UNVERIFIED',watchdogTransitionReleaseCode:'RECOVERY_INSTALL_CLAIM_RELEASE_UNVERIFIED'};}
+}
+export function preserveResumedRecoveryResult(file,result){
+ need(result?.status==='PASS'&&result.code==='RECOVERY_INSTALL_STAGED_ACTIVATION_RESUMED','RECOVERY_INSTALL_TERMINAL_REQUIRED');
+ const readExisting=()=>{
+  direct(file);const existing=read(file);
+  const keys=['schema','sourceSha','sourceMainSpecSha256','oldPid','maintenanceManifestSha256','protectionSha256'];
+  need(existing.status==='PASS'&&keys.every(k=>existing[k]===result[k])&&
+   (existing.code==='RECOVERY_INSTALL_COMPLETED_STATE_VERIFIED_AFTER_INTERRUPTION'||
+    (existing.code===result.code&&existing.newPid===result.newPid&&existing.reinstalled===false)),
+   'RECOVERY_INSTALL_RESUME_RECEIPT_DRIFT');
+  return existing;
+ };
+ if(fs.existsSync(file))return readExisting();
+ let fd;
+ try{fd=fs.openSync(file,'wx',0o600);}catch(e){if(e.code==='EEXIST')return readExisting();throw e;}
+ try{fs.writeFileSync(fd,JSON.stringify(result,null,2)+'\n');fs.fsyncSync(fd);}finally{fs.closeSync(fd);}
+ return readExisting();
+}
 export function acquireRecoveryLaneUpdate(area,source){
  direct(area,true);
  const active=path.join(area,'active'),nonce=randomUUID();
  const prepared=path.join(area,'.active-prepared-'+nonce);
- const archived=path.join(area,'recovery-released-'+nonce);
  const ownerFile=path.join(active,'owner.json');
  const ownerBytes=Buffer.from(JSON.stringify({pid:process.pid,nonce,sourceSha:source})+'\n');
  const absent=file=>{try{fs.lstatSync(file);return false;}catch(e){if(e.code==='ENOENT')return true;throw e;}};
@@ -68,13 +108,7 @@ export function acquireRecoveryLaneUpdate(area,source){
  };
  assertOwned();
  const release=()=>{
-  assertOwned();need(absent(archived),'RECOVERY_INSTALL_CLAIM_CHANGED');
-  // Never unlink the owner before dropping the active name. A crash on
-  // either side of this rename leaves an intact, identifiable owner.
-  fs.renameSync(active,archived);
-  released=true;
-  direct(path.join(archived,'owner.json'));
-  need(fs.readdirSync(archived).length===1&&fs.readFileSync(path.join(archived,'owner.json')).equals(ownerBytes),'RECOVERY_INSTALL_CLAIM_CHANGED');
+  assertOwned();archiveRecoveryLaneUpdate(area,ownerBytes);released=true;
  };
  release.assertOwned=assertOwned;
  return release;
@@ -159,7 +193,8 @@ export async function resumeRecoveryActivation(source){
  const area=home+'/recovery-lane-install',claim=area+'/claim-'+source;
  for(const p of [home+'/INSTALL.json',home+'/runner-watchdog.mjs',home+'/independent-recovery-lane.mjs',
   home+'/public-controller-tree-readonly.mjs',claim+'/result.json',area+'/active/owner.json'])direct(p);
- const result=read(claim+'/result.json'),installed=read(home+'/INSTALL.json'),active=read(area+'/active/owner.json'),owner=read(home+'/receiver/owner.json');
+ const result=read(claim+'/result.json'),installedRaw=fs.readFileSync(home+'/INSTALL.json'),installed=JSON.parse(installedRaw),
+  activeRaw=fs.readFileSync(area+'/active/owner.json'),active=JSON.parse(activeRaw),owner=read(home+'/receiver/owner.json');
  const {protection}=await import('./install-runner-watchdog.mjs');
  need(verifyStagedRecoveryActivation({result,source,specDigest:sha(raw),installed,
   watchDigest:sha(fs.readFileSync(home+'/runner-watchdog.mjs')),workerDigest:sha(fs.readFileSync(home+'/independent-recovery-lane.mjs')),
@@ -177,15 +212,33 @@ export async function resumeRecoveryActivation(source){
  need(cmd('cscript.exe',['//NoLogo',maintenance+'/tools/maintenance-ancestry.vbs','OPERATOR',String(process.pid),'0']).trim()==='INDEPENDENT_OPERATOR'&&
   cmd('cscript.exe',['//NoLogo',path.join(repo,'watchdog-b/guardian-rotate.vbs'),'ATTEST',String(owner.pid)]).trim()==='WATCHDOG_RUNTIME_ATTESTED',
   'RECOVERY_INSTALL_RESUME_ORIGIN_UNVERIFIED');
- const fresh=read(home+'/receiver/owner.json');need(fresh.pid===owner.pid&&fresh.nonce===owner.nonce&&alive(active.pid)===false,
+ const fresh=read(home+'/receiver/owner.json');need(fresh.pid===owner.pid&&fresh.nonce===owner.nonce&&alive(active.pid)===false&&
+  fs.readFileSync(area+'/active/owner.json').equals(activeRaw),
   'RECOVERY_INSTALL_RESUME_OWNER_CHANGED');
  fs.writeFileSync(home+'/RECOVERY_LANE_ROTATE.json',JSON.stringify({pid:owner.pid,nonce:owner.nonce,installerPid:process.pid,sourceSha:source})+'\n',{flag:'wx'});
  for(let n=0;n<75;n++){
   await new Promise(resolve=>setTimeout(resolve,1000));
   const current=read(home+'/receiver/owner.json'),status=read(home+'/INDEPENDENT_RECOVERY_STATUS.json');
   if(current.pid!==owner.pid&&alive(current.pid)&&status.watchdogPid===current.pid&&status.sourceSha===source&&
-   status.status==='LISTENING'&&Number.isSafeInteger(status.pid)&&alive(status.pid)&&Date.now()-Date.parse(status.at)<45000)
-   return {status:'PASS',code:'RECOVERY_INSTALL_STAGED_ACTIVATION_RESUMED',sourceSha:source,oldPid:owner.pid,newPid:current.pid,reinstalled:false};
+   status.status==='LISTENING'&&Number.isSafeInteger(status.pid)&&alive(status.pid)&&Date.now()-Date.parse(status.at)<45000){
+   // No second activation or file replacement. Preserve the original
+   // STAGED journal and recheck the approved postimage before finalizing.
+   const health=read(home+'/STATUS.json');
+   need(health.pid===current.pid&&Date.now()-Date.parse(health.at)<45000&&
+    fs.readFileSync(home+'/INSTALL.json').equals(installedRaw)&&
+    sha(fs.readFileSync(home+'/runner-watchdog.mjs'))===installed.sha256&&
+    sha(fs.readFileSync(home+'/independent-recovery-lane.mjs'))===installed.recoveryLane.sha256&&
+    sha(fs.readFileSync(home+'/public-controller-tree-readonly.mjs'))===installed.recoveryLane.runtimeVerifierSha256&&
+    sha(fs.readFileSync(maintenance+'/MAINTENANCE_INSTALL.json'))===result.maintenanceManifestSha256&&
+    sha(JSON.stringify(protection()))===result.protectionSha256&&
+    !fs.existsSync(maintenance+'/leases/controller-install')&&!fs.existsSync(maintenance+'/leases/controller-recovery'),
+    'RECOVERY_INSTALL_RESUME_POSTCHECK_DRIFT');
+   const terminal={...result,status:'PASS',code:'RECOVERY_INSTALL_STAGED_ACTIVATION_RESUMED',sourceSha:source,oldPid:owner.pid,newPid:current.pid,reinstalled:false};
+   const saved=preserveResumedRecoveryResult(claim+'/result.complete.json',terminal);
+   return finishRecoveryInstall(saved,()=>{
+    need(alive(active.pid)===false,'RECOVERY_INSTALL_CLAIM_CHANGED');archiveRecoveryLaneUpdate(area,activeRaw);
+   });
+  }
  }
  throw Object.assign(Error(),{code:'RECOVERY_INSTALL_RESUME_ACTIVATION_UNKNOWN'});
 }
@@ -510,7 +563,7 @@ export async function install(source,{onStage=()=>{}}={}){
     read(home+'/INDEPENDENT_RECOVERY_STATUS.json').status==='LISTENING'&&
     Date.now()-Date.parse(read(home+'/INDEPENDENT_RECOVERY_STATUS.json').at)<45000){
     const result={...record,status:'PASS',code:'INDEPENDENT_RECOVERY_LANE_INSTALLED_AND_LISTENING',newPid:current.pid};
-    save(result);release();return result;
+    save(result);return finishRecoveryInstall(result,release);
    }
   }
   throw Object.assign(Error(),{code:'RECOVERY_INSTALL_ACTIVATION_OUTCOME_UNKNOWN'});
