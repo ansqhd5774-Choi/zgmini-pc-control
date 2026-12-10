@@ -98,3 +98,39 @@ test('existing six-seat policy and existing A operation cannot drift',()=>{
     controllerAdmissionForPurpose('pc-controller-heavy-readonly')),
   /CONTROLLER_EXISTING_OPERATION_CHANGED/);
 });
+
+const selectiveSource={schema:'ZGMINI_CONTROLLER_SELECTIVE_SOURCE_V1',
+  branch:'codex/heavy-selective-regression',mainSha:'a'.repeat(40),
+  customPaths:['config/operations.json']};
+
+test('owner heavy selective overlay uses existing heavy profile and exact scope',()=>{
+  const result=validate(makeManifest({selectiveSource}));
+  assert.deepEqual(result.manifest.selectiveSource,selectiveSource);
+  assert.equal(validateControllerConfigTransition(prev,next,
+    controllerAdmissionForPurpose(result.manifest.purpose)),true);
+  assert.throws(()=>validate(makeManifest({selectiveSource,
+    approval:{...makeManifest().approval,scope:'PC_CONTROL_CONTROLLER_UPDATE'}})),
+    /UPDATE_EXECUTION_SPEC_INVALID/);
+});
+
+test('heavy selective overlay does not expand existing protected policy or CI native approval',()=>{
+  assert.throws(()=>validate(makeManifest({selectiveSource,ciNativeApproval:{
+    schema:'ZGMINI_CI_NATIVE_B_POLICY_APPROVAL_V1',effect:'A_READONLY',
+    nativePolicySha256:'b'.repeat(64)}})),/UPDATE_CI_NATIVE_OWNER_SCOPE_DENIED/);
+  assert.throws(()=>validate(makeManifest({selectiveSource:{...selectiveSource,branch:'fix/heavy-selective'}})),
+    /SELECTIVE_SOURCE_BRANCH_INVALID/);
+  assert.throws(()=>validate(makeManifest({selectiveSource:{...selectiveSource,customPaths:['controller/unapproved.mjs']}})),
+    /SELECTIVE_SOURCE_CUSTOM_PATH_INVALID/);
+  assert.throws(()=>validateControllerConfigTransition(prev,
+    {...next,maxHeavyJobs:2},controllerAdmissionForPurpose('pc-controller-heavy-readonly')),
+    /CONTROLLER_CONFIG_PROTECTED_POLICY_CHANGED/);
+});
+
+test('controller config rejection retains exact safe error code',()=>{
+  assert.throws(()=>validateControllerConfigTransition(prev,next,
+    controllerAdmissionForPurpose('pc-controller-maintenance')),
+    {code:'CONTROLLER_NEW_OPERATION_NOT_READONLY_A'});
+  assert.throws(()=>validateControllerConfigTransition(prev,
+    {...next,maxHeavyJobs:2},controllerAdmissionForPurpose('pc-controller-heavy-readonly')),
+    {code:'CONTROLLER_CONFIG_PROTECTED_POLICY_CHANGED'});
+});

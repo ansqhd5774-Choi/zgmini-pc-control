@@ -1,0 +1,17 @@
+{
+  "schema": "ZGMINI_PC_MAINTENANCE_RESULT_V1",
+  "requestId": "66780000-1211-4a91-8b22-202612110002",
+  "targetControllerSha": null,
+  "targetWatchdogSourceSha": "ae236c428dc1140bd0d27f7bd8ffba21166839c8",
+  "watchdogManifestSha256": "17a5f1d96ce1450c0c15d6284eb17b3dd2c0985e13a775a352f0bc557a44b6d3",
+  "watchdogStage": null,
+  "automaticRetryAllowed": false,
+  "status": "UNKNOWN",
+  "code": "WATCHDOG_REFRESH_CHILD_EXITED_WITHOUT_JOURNAL",
+  "lastPass": "NONE",
+  "firstFail": "WATCHDOG_REFRESH_CHILD_EXITED_WITHOUT_JOURNAL",
+  "actualControllerSha": null,
+  "recoverySha": null,
+  "protectedStateUnchanged": null,
+  "workflowEnabled": null
+}

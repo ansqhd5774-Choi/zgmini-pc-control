@@ -7,7 +7,17 @@ const exactRunName=r=>{
  const match=/^ZGMINI PC Job issue #([1-9][0-9]*)$/.exec(r.name);
  return match!==null&&Number.isSafeInteger(Number(match[1]));
 };
+// Preserve exact legacy three-job observations and admit only the named fourth
+// reporting job introduced by the missing-label notice. No arbitrary expansion.
 export const JOBS=Object.freeze(['approved-pc-job','public-approved-a','public-readonly-intake']);
+export const NOTICE_JOB='owner-missing-label-notice';
+export const KNOWN_JOBS=Object.freeze([...JOBS,NOTICE_JOB]);
+export function exactJobInventory(jobs){
+ if(!Array.isArray(jobs))return false;
+ const expected=jobs.length===JOBS.length?JOBS:jobs.length===KNOWN_JOBS.length?KNOWN_JOBS:null;
+ return expected!==null&&new Set(jobs.map(j=>j?.name)).size===expected.length&&
+  expected.every(name=>jobs.some(j=>j?.name===name&&j.status==='completed'&&['success','failure','cancelled','skipped'].includes(j.conclusion)));
+}
 const exactRepo=r=>r?.id===repoId&&r.full_name===REPO&&r.private===false&&r.owner?.id===ownerId&&r.owner?.login===ownerLogin;
 const failureStages=new Set(['EVENT_VALIDATION','WORKFLOW_LOOKUP','WORKFLOW_IDENTITY','RUN_LOOKUP','RUN_IDENTITY','JOB_LOOKUP','JOB_CONTRACT','READ_PORT_SETUP','EVENT_READ']);
 const failureCodes=new Set(['API_AUTHENTICATION_FAILED','API_ACCESS_DENIED','API_RESOURCE_NOT_FOUND','API_RATE_LIMITED','API_READ_UNAVAILABLE','READ_DEADLINE_EXCEEDED','READ_PORT_UNAVAILABLE','JOBS_INCOMPLETE']);
@@ -47,19 +57,18 @@ export async function observePcFailure({event,env,getRun,getWorkflow,getJobs,get
   stage='JOB_LOOKUP';
   const jobs=await getJobs(r.id,1);
   stage='JOB_CONTRACT';
-  if(!Array.isArray(jobs)||jobs.length!==JOBS.length||
-   new Set(jobs.map(j=>j?.name)).size!==JOBS.length||
-   JOBS.some(name=>!jobs.some(j=>j?.name===name&&j.status==='completed'&&['success','failure','cancelled','skipped'].includes(j.conclusion))))return {...denied(stage),runId:r.id,attempt:1};
-  const outcomes=Object.fromEntries(JOBS.map(name=>[name,jobs.find(j=>j.name===name).conclusion]));
+  if(!exactJobInventory(jobs))return {...denied(stage),runId:r.id,attempt:1};
+  const outcomes=Object.fromEntries(jobs.map(j=>[j.name,j.conclusion]));
+  const noticeInactive=outcomes[NOTICE_JOB]===undefined||outcomes[NOTICE_JOB]==='skipped';
   let state='SOURCE_JOB_MIXED_OUTCOME';
-  if(JOBS.every(name=>outcomes[name]==='skipped'))state='SOURCE_JOBS_ALL_SKIPPED';
+  if(jobs.every(j=>j.conclusion==='skipped'))state='SOURCE_JOBS_ALL_SKIPPED';
   else if(outcomes['public-readonly-intake']==='success'&&outcomes['public-approved-a']==='skipped'&&outcomes['approved-pc-job']==='skipped')state='PUBLIC_READONLY_ONLY';
   else if(outcomes['public-approved-a']==='success')state='PUBLIC_A_JOB_RAN';
-  else if(JOBS.some(name=>['failure','cancelled'].includes(outcomes[name])))state='SOURCE_JOB_FAILURE_OR_CANCELLED';
+  else if(jobs.some(j=>['failure','cancelled'].includes(j.conclusion)))state='SOURCE_JOB_FAILURE_OR_CANCELLED';
   const publicJob=jobs.find(j=>j.name==='public-approved-a');
   const guardSteps=Array.isArray(publicJob.steps)?publicJob.steps.filter(s=>s?.name==='Verify pinned installed Public A Controller before all host actions'):[];
-  const guardBlocked=publicJob.conclusion==='failure'&&guardSteps.length===1&&guardSteps[0].status==='completed'&&guardSteps[0].conclusion==='failure';
-  const intakeBlocked=outcomes['public-readonly-intake']==='failure'&&outcomes['public-approved-a']==='skipped'&&outcomes['approved-pc-job']==='skipped';
+  const guardBlocked=noticeInactive&&publicJob.conclusion==='failure'&&guardSteps.length===1&&guardSteps[0].status==='completed'&&guardSteps[0].conclusion==='failure';
+  const intakeBlocked=noticeInactive&&outcomes['public-readonly-intake']==='failure'&&outcomes['public-approved-a']==='skipped'&&outcomes['approved-pc-job']==='skipped';
   if(guardBlocked)state='PUBLIC_A_CONTROLLER_GUARD_FAILED';
   else if(intakeBlocked)state='PUBLIC_READONLY_INTAKE_FAILED';
   // GitHub-generated run title is a correlation hint, not write authorization.

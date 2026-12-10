@@ -1,0 +1,51 @@
+{
+  "controlRepository": "ansqhd5774-Choi/zgmini-pc-control",
+  "controlSourceSha": "3b6014c258e21c974c547c848445d9373fbaf775",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "requestedSourceSha": "7ea48b3fbe5738ba576ba9d36684c0388e7b2f8a",
+  "sourceBranch": "main",
+  "exitCode": 0,
+  "operationalWrites": 0,
+  "providerCalls": 0,
+  "d1Writes": 0,
+  "protectedStateUnchanged": true,
+  "protectedBeforeSha256": "ea8b430c6dcde4a9f41b7f5bfccc38d7349ed69c6dc5e8c130cedd053cc260de",
+  "protectedAfterSha256": "ea8b430c6dcde4a9f41b7f5bfccc38d7349ed69c6dc5e8c130cedd053cc260de",
+  "startedAt": "2026-12-10T13:28:45.827Z",
+  "finishedAt": "2026-12-10T13:30:13.687Z",
+  "schema": "ZGMINI_PC_RESULT_V1",
+  "jobId": "run-48556656867-1-seat-4",
+  "requestId": "pc-65680000-6672-4b81-9c31-202612100014",
+  "operation": "cline-fixed-communication",
+  "seat": 4,
+  "status": "PASS",
+  "code": "CLINE_FIXED_COMMUNICATION_VERIFIED",
+  "result": {
+    "operationalWrites": 0,
+    "providerCalls": 0,
+    "d1Writes": 0,
+    "status": "PASS",
+    "code": "CLINE_FIXED_COMMUNICATION_VERIFIED",
+    "clineMessageSent": true,
+    "modelInferenceCalls": 1,
+    "durationMs": 79406,
+    "exitCode": 0,
+    "toolCalls": 0
+  },
+  "returnContract": {
+    "schema": "ZGMINI_TECHNICAL_EVIDENCE_RETURN_V1",
+    "status": "COMPLETE",
+    "missingFields": [],
+    "protectedFieldCount": 3,
+    "executionStatusUnchanged": true
+  },
+  "lastPass": "ALLOWLISTED_OPERATION_COMPLETED",
+  "firstFail": null,
+  "actualExecutionSha": "3b6014c258e21c974c547c848445d9373fbaf775",
+  "reportTransfer": {
+    "status": "TECHNICAL_EVIDENCE",
+    "code": "STRUCTURED_TECHNICAL_RETURN",
+    "fullReportSha256": "5c374e692bb69476dc3f2d604a4b3155cf7c60132032052fc60c38281ba4b966",
+    "hashRepresentation": "COMPACT_JSON_UTF8"
+  }
+}

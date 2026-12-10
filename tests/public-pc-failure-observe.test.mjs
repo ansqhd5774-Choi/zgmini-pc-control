@@ -94,7 +94,7 @@ test('persistent partial inventory fails closed with verified run identity and s
  assert.equal(result.incidentAuthorized,false);assert.equal(result.pcOperationalWrites,0);assert.equal(result.automaticPcRetries,0);assert.ok(!JSON.stringify(result).includes('fixture-secret'));
 });
 test('malformed or expanded job responses never trigger a second GET',async()=>{
- const malformed=[null,{total_count:4,jobs:jobs()},{total_count:1,jobs:jobs().slice(0,2)},{total_count:'3',jobs:[]},{total_count:3,jobs:null},{total_count:3,jobs:[jobs()[0],jobs()[0]]},{total_count:3,jobs:[{...jobs()[0],name:'foreign'}]},{total_count:3,jobs:[{...jobs()[0],status:'queued'}]}];
+ const malformed=[null,{total_count:5,jobs:jobs()},{total_count:1,jobs:jobs().slice(0,2)},{total_count:'3',jobs:[]},{total_count:3,jobs:null},{total_count:3,jobs:[jobs()[0],jobs()[0]]},{total_count:3,jobs:[{...jobs()[0],name:'foreign'}]},{total_count:3,jobs:[{...jobs()[0],status:'queued'}]}];
  for(const value of malformed){
   let reads=0;const p=createPublicPcReadPorts({token:'fixture',fetchImpl:async()=>{reads++;return {ok:true,json:async()=>value}}});
   await assert.rejects(()=>p.getJobs(123,1),/JOBS_INCOMPLETE/);assert.equal(reads,1);
@@ -196,4 +196,37 @@ test('workflow registration mismatch identifies fixed fields without exposing me
  assert.equal(result.state,'PUBLIC_READONLY_ONLY');assert.equal(result.workflowIdentityMismatch,undefined);
  const error=await observePcFailure({...x,getRun:async()=>x.event.workflow_run,getWorkflow:async()=>{throw Error('API_ACCESS_DENIED')}});
  assert.equal(error.failureStage,'WORKFLOW_LOOKUP');assert.equal(error.failureCode,'API_ACCESS_DENIED');assert.equal(error.workflowIdentityMismatch,undefined);
+});
+
+test('actual #6654 four-job contract reports guard failure without PC work',async()=>{
+ const x=fixture(),run=x.event.workflow_run;
+ Object.assign(run,{display_title:'ZGMINI PC Job issue #6654',created_at:'2026-12-10T12:14:15Z',conclusion:'failure'});
+ const list=[...jobs().map(j=>j.name==='public-approved-a'?{...j,conclusion:'failure',steps:[
+  {name:'Verify pinned installed Public A Controller before all host actions',status:'completed',conclusion:'failure'},
+  {name:'Execute fixed host allowlist entry',status:'completed',conclusion:'skipped'},
+  {name:'Upload sanitized TXT JSON and issue result',status:'completed',conclusion:'skipped'}]}:j),
+  {name:'owner-missing-label-notice',status:'completed',conclusion:'skipped'}];
+ for(const mode of ['valid','wrong-source','foreign','duplicate','notice-active']){
+  let posts=0;const rows=structuredClone(list);
+  if(mode==='foreign')rows[3].name='unknown-job';
+  if(mode==='duplicate')rows[3].name=rows[0].name;
+  if(mode==='notice-active')rows[3].conclusion='success';
+  const fetchImpl=async(url,opts)=>{
+   if(opts.method==='POST'){posts++;assert.ok(url.endsWith('/issues/6654/comments'));const body=JSON.parse(opts.body).body;assert.match(body,/FIRST_FAIL: INSTALLED_CONTROLLER_GUARD/);return {status:201,json:async()=>({id:1,user:{login:'github-actions[bot]'},body})};}
+   assert.equal(opts.method,'GET');
+   const value=url.endsWith('pc-job.yml')?await x.getWorkflow():url.includes('/jobs?')?{total_count:4,jobs:rows}:url.endsWith('/issues/6654')?{number:6654,repository_url:'https://api.github.com/repos/'+repo.full_name,user:repo.owner,title:'pc-job',labels:[{name:'pc-job'}],created_at:'2026-12-10T12:14:11Z'}:url.includes('/comments?')?[]:url.includes('/contents/')?{type:'file',path:'.github/workflows/pc-job.yml',encoding:'base64',content:Buffer.from("run-name: 'ZGMINI PC Job issue #${{ github.event.issue.number }}'"+(mode==='wrong-source'?'':'\njobs:\n  owner-missing-label-notice:\n    runs-on: ubuntu-latest')).toString('base64')}:run;
+   return {ok:true,json:async()=>value};
+  };
+  const result=await reportGuardObservation({...x,env:{...x.env,GITHUB_TOKEN:'fixture'},fetchImpl});
+  assert.equal(result.state,mode==='valid'?'REPORTED':'REPORT_NOT_ELIGIBLE',mode);
+  assert.equal(posts,mode==='valid'?1:0,mode);
+ }
+});
+test('known fourth job supports bounded partial read and does not turn notice-only into all-skipped',async()=>{
+ const rows=[...jobs(),{name:'owner-missing-label-notice',status:'completed',conclusion:'skipped'}];
+ let reads=0,waits=0;
+ const p=createPublicPcReadPorts({token:'fixture',wait:async()=>{waits++},fetchImpl:async()=>({ok:true,json:async()=>({total_count:4,jobs:++reads===1?rows.slice(0,3):rows})})});
+ assert.equal((await p.getJobs(123,1)).length,4);assert.equal(reads,2);assert.equal(waits,1);
+ const x=fixture();const result=await observePcFailure({...x,getRun:async()=>x.event.workflow_run,getJobs:async()=>rows.map(j=>({...j,conclusion:j.name==='owner-missing-label-notice'?'success':'skipped'}))});
+ assert.equal(result.state,'SOURCE_JOB_MIXED_OUTCOME');assert.equal(result.incidentAuthorized,false);assert.equal(result.pcOperationalWrites,0);
 });

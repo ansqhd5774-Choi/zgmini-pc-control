@@ -3189,7 +3189,7 @@ test('R4 Guardian A admits one fixed operating probe but no path, command or han
  }
 });
 test('R4 Guardian inspector runs ONLY the pinned historical helper PROBE, never ACTIVATE',()=>{
- const helper=fs.readFileSync(new URL('../watchdog-b/guardian-rotate.vbs',import.meta.url));
+ const helper=fs.readFileSync(new URL('../watchdog-b/guardian-rotate-r4-historical.vbs',import.meta.url));
  assert.equal(createHash('sha256').update(helper).digest('hex'),
   'ba4890ca8c8dd7ba4d885d88aff000443a58d1a8b1c9d01f386e10b3e0aa3bbe');
  const paths=[],calls=[];
@@ -5235,4 +5235,121 @@ test('active Task action fingerprint probe is fixed, operating-only, and rejects
   assert.throws(()=>authenticateProcess({...scoped,issue:{...scoped.issue,
    body:JSON.stringify({...raw,probe:'active-task-action-fingerprints-readonly',...extra})}},env,'operating'));
  }
+});
+
+test('R3 existing watchdog A reports matching fixed recovery component hashes without changing legacy status',()=>{
+ const home=fs.mkdtempSync(path.join(os.tmpdir(),'zgmini-r3-components-'));
+ const hash=b=>createHash('sha256').update(b).digest('hex');
+ try{
+  const source='// watchdog fixture source',module='// recovery fixture source',verifier='// verifier fixture source';
+  fs.writeFileSync(path.join(home,'runner-watchdog.mjs'),source);
+  fs.writeFileSync(path.join(home,'independent-recovery-lane.mjs'),module);
+  fs.writeFileSync(path.join(home,'public-controller-tree-readonly.mjs'),verifier);
+  const manifest={sha256:hash(source),scope:'RUNNER_RECOVERY_AND_MAINTENANCE_HANDOFF_V1',
+   recoveryLane:{sha256:hash(module),runtimeVerifierSha256:hash(verifier)}};
+  fs.writeFileSync(path.join(home,'INSTALL.json'),JSON.stringify(manifest));
+  const result=inspectR3WatchdogPreimageReadonly({watchdogHome:home});
+  assert.equal(result.status,'PASS');
+  assert.deepEqual(result.recoveryComponents,{status:'MATCH',moduleSha256:hash(module),verifierSha256:hash(verifier)});
+  assert.match(toText({watchdogR3Preimage:result}),new RegExp(hash(module)));
+  fs.writeFileSync(path.join(home,'independent-recovery-lane.mjs'),module+' changed');
+  const drift=inspectR3WatchdogPreimageReadonly({watchdogHome:home});
+  assert.equal(drift.status,'PASS');assert.equal(drift.recoveryComponents.status,'UNVERIFIED');
+  assert.equal(drift.recoveryComponents.moduleSha256,null);
+  fs.rmSync(path.join(home,'public-controller-tree-readonly.mjs'));
+  assert.equal(inspectR3WatchdogPreimageReadonly({watchdogHome:home}).status,'PASS');
+ }finally{fs.rmSync(home,{recursive:true,force:true});}
+});
+
+import {inspect6622RecoveryCheckpointReadonly} from '../tools/pc-process-inventory-readonly.mjs';
+test('6622 fixed readback distinguishes pre-claim absence from staged original without effect',()=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'zgmini-6622-'));
+ try{
+  const target='88e589fa5ef5bbe89afeb98e5a1552972ed7e1e9',spec='fc81c9bf7f3497e5928b63ae273ae5ec8dccadc18e1d168f2d8a13151a95c97a';
+  const claim=path.join(root,'recovery-lane-install','claim-'+target);
+  const initial=inspect6622RecoveryCheckpointReadonly({root,maintenance:root});
+  assert.equal(initial.claimDirectory,'ABSENT');assert.equal(initial.installResult,'ABSENT');
+  fs.mkdirSync(claim,{recursive:true});
+  fs.writeFileSync(path.join(claim,'result.json'),JSON.stringify({sourceSha:target,sourceMainSpecSha256:spec,status:'PREPARED',code:'RECOVERY_INSTALL_TEST_FAILURE',private:'DO_NOT_PUBLISH'}));
+  const observed=inspect6622RecoveryCheckpointReadonly({root,maintenance:root});
+  assert.equal(observed.installResult,'PREPARED');assert.equal(observed.installCode,'RECOVERY_INSTALL_TEST_FAILURE');
+  assert.equal(observed.operationalWrites,0);assert.ok(!JSON.stringify(observed).includes('DO_NOT_PUBLISH'));
+  fs.writeFileSync(path.join(claim,'result.json'),JSON.stringify({sourceSha:target,status:'PASS'}));
+  assert.equal(inspect6622RecoveryCheckpointReadonly({root,maintenance:root}).installResult,'UNVERIFIED');
+  const original=event('operating'),body=JSON.parse(original.issue.body);
+  const requested={...original,issue:{...original.issue,body:JSON.stringify({...body,probe:'watchdog-6622-checkpoint-readonly'})}};
+  assert.equal(authenticateProcess(requested,env,'operating').watchdog6622CheckpointReadonly,true);
+  assert.throws(()=>authenticateProcess(requested,env,'handoff'));
+ }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
+
+import {inspect6639RecoveryCheckpointReadonly} from '../tools/pc-process-inventory-readonly.mjs';
+test('6639 fixed checkpoint reads only original staged installer diagnostic and rejects mismatched source',()=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'zgmini-6639-'));
+ try{
+  const target='6ea859e219a6b4915cf3ee99c862eeb668513a50',request='pc-63900000-6637-4cde-8fab-202612100005';
+  const stage=path.join(root,'recovery-lane','sources',request);
+  fs.mkdirSync(path.join(stage,'tools'),{recursive:true});
+  const initial=inspect6639RecoveryCheckpointReadonly({root,maintenance:root});
+  assert.equal(initial.scope,'FIXED_6639_READ_ONLY');assert.equal(initial.installerDiagnostic.state,'ABSENT');
+  fs.writeFileSync(path.join(stage,'tools','install-recovery-lane.mjs'),'different bytes');
+  fs.writeFileSync(path.join(stage,'recovery-installer-exit.json'),JSON.stringify({schema:'ZGMINI_RECOVERY_INSTALL_EXIT_V1',sourceSha:target,stage:'OPERATOR_ANCESTRY',status:'AUTOMATION_BLOCKED',exitCode:2,code:'RECOVERY_INSTALL_OPERATOR_UNVERIFIED',at:new Date().toISOString(),private:'DO_NOT_PUBLISH'}));
+  const observed=inspect6639RecoveryCheckpointReadonly({root,maintenance:root});
+  assert.equal(observed.stagedInstaller,'MISMATCH');assert.equal(observed.installerDiagnostic.state,'UNVERIFIED');
+  assert.ok(!JSON.stringify(observed).includes('DO_NOT_PUBLISH'));
+  const original=event('operating'),body=JSON.parse(original.issue.body);
+  const requested={...original,issue:{...original.issue,body:JSON.stringify({...body,probe:'watchdog-6639-checkpoint-readonly'})}};
+  assert.equal(authenticateProcess(requested,env,'operating').watchdog6639CheckpointReadonly,true);
+  assert.throws(()=>authenticateProcess(requested,env,'handoff'));
+ }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
+
+import {inspect6649RecoveryCheckpointReadonly} from '../tools/pc-process-inventory-readonly.mjs';
+test('6649 exact checkpoint reads original installer exit and leaves previous probes unchanged',()=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'zgmini-6649-'));
+ try{
+  const request='pc-63900000-6648-4cde-8fab-202612100007';
+  const stage=path.join(root,'recovery-lane','sources',request);
+  fs.mkdirSync(path.join(stage,'tools'),{recursive:true});
+  assert.equal(inspect6649RecoveryCheckpointReadonly({root,maintenance:root}).installerDiagnostic.state,'ABSENT');
+  const source=fs.readFileSync(new URL('./fixtures/recovery-installer-6649.txt',import.meta.url));
+  fs.writeFileSync(path.join(stage,'tools','install-recovery-lane.mjs'),source);
+  fs.writeFileSync(path.join(stage,'recovery-installer-exit.json'),JSON.stringify({schema:'ZGMINI_RECOVERY_INSTALL_EXIT_V1',sourceSha:'66ce801245853f602ad33f12017b09d31baf77ae',stage:'OPERATOR_ANCESTRY',status:'AUTOMATION_BLOCKED',exitCode:2,code:'RECOVERY_INSTALL_AUTOMATIC_ORIGIN_UNVERIFIED',at:new Date().toISOString(),private:'DO_NOT_PUBLISH'}));
+  const result=inspect6649RecoveryCheckpointReadonly({root,maintenance:root});
+  assert.equal(result.scope,'FIXED_6649_READ_ONLY');
+  assert.equal(result.stagedInstaller,'MATCH');
+  assert.equal(result.installerDiagnostic.state,'VERIFIED');
+  assert.equal(result.installerDiagnostic.code,'RECOVERY_INSTALL_AUTOMATIC_ORIGIN_UNVERIFIED');
+  assert.ok(!JSON.stringify(result).includes('DO_NOT_PUBLISH'));
+  const original=event('operating'),body=JSON.parse(original.issue.body);
+  const requested={...original,issue:{...original.issue,body:JSON.stringify({...body,probe:'watchdog-6649-checkpoint-readonly'})}};
+  assert.equal(authenticateProcess(requested,env,'operating').watchdog6649CheckpointReadonly,true);
+  assert.throws(()=>authenticateProcess(requested,env,'handoff'));
+ }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
+
+import {inspect6661RecoveryCheckpointReadonly} from '../tools/pc-process-inventory-readonly.mjs';
+test('6661 original receipt is scoped to approved installer bytes, bounded errors and the exact operating probe',()=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'zgmini-6661-'));
+ try{
+  const request='pc-63900000-6657-4cde-8fab-202612100009',target='61e773de508c39f85a9bd07b8e59c71eb01dece0';
+  const stage=path.join(root,'recovery-lane','sources',request);
+  fs.mkdirSync(path.join(stage,'tools'),{recursive:true});
+  assert.equal(inspect6661RecoveryCheckpointReadonly({root,maintenance:root}).installerDiagnostic.state,'ABSENT');
+  const bytes=fs.readFileSync(new URL('./fixtures/recovery-installer-6661.txt',import.meta.url));
+  const file=path.join(stage,'tools','install-recovery-lane.mjs');
+  fs.writeFileSync(file,bytes);
+  fs.writeFileSync(path.join(stage,'recovery-installer-exit.json'),JSON.stringify({schema:'ZGMINI_RECOVERY_INSTALL_EXIT_V1',sourceSha:target,stage:'OPERATOR_ANCESTRY',status:'AUTOMATION_BLOCKED',exitCode:2,code:'RECOVERY_INSTALL_GH_USER_FAILED',childExitCode:1,at:new Date().toISOString(),private:'DO_NOT_PUBLISH'}));
+  const result=inspect6661RecoveryCheckpointReadonly({root,maintenance:root});
+  assert.equal(result.scope,'FIXED_6661_READ_ONLY');
+  assert.equal(result.stagedInstaller,'MATCH');
+  assert.deepEqual(result.installerDiagnostic,{state:'VERIFIED',stage:'OPERATOR_ANCESTRY',code:'RECOVERY_INSTALL_GH_USER_FAILED',exitCode:2,childExitCode:1});
+  assert.ok(!JSON.stringify(result).includes('DO_NOT_PUBLISH'));
+  fs.appendFileSync(file,'changed');
+  assert.equal(inspect6661RecoveryCheckpointReadonly({root,maintenance:root}).installerDiagnostic.state,'UNVERIFIED');
+  const original=event('operating'),body=JSON.parse(original.issue.body);
+  const requested={...original,issue:{...original.issue,body:JSON.stringify({...body,probe:'watchdog-6661-checkpoint-readonly'})}};
+  assert.equal(authenticateProcess(requested,env,'operating').watchdog6661CheckpointReadonly,true);
+  assert.throws(()=>authenticateProcess(requested,env,'handoff'));
+ }finally{fs.rmSync(root,{recursive:true,force:true});}
 });

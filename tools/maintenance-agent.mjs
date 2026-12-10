@@ -191,6 +191,32 @@ const safeCode=value=>typeof value==="string"&&/^[A-Z][A-Z0-9_]{0,79}$/.test(val
 const isSha=value=>typeof value==="string"&&SHA40.test(value);
 const safeString=(value,pattern)=>typeof value==="string"&&pattern.test(value)?value:null;
 
+// Diagnostic projection only: no arbitrary error string or stderr is
+// returned. A bare 403 is not proof of quota exhaustion.
+export function repositoryFailureCode(stage,error,{invalidResponse=false}={}){
+  if(stage!=="GRAPHQL"&&stage!=="REST")return "GITHUB_REPOSITORY_CHECK_FAILED";
+  const prefix="GITHUB_REPOSITORY_"+stage+"_";
+  if(invalidResponse)return prefix+"INVALID_RESPONSE";
+  const err=error??{};
+  const raw=[err.stderr,err.stdout,err.message].map(v=>
+    typeof v==="string"?v.slice(0,8192):Buffer.isBuffer(v)?v.subarray(0,8192).toString("utf8"):"").join("\n");
+  if(/\bsecondary rate limit\b|\babuse detection\b/i.test(raw))return prefix+"SECONDARY_RATE_LIMIT";
+  if(/\bAPI rate limit exceeded\b|\brate limit exceeded\b|\brate limit has been exceeded\b|\bRATE_LIMITED\b|\bHTTP\s+429\b/i.test(raw))
+    return prefix+"RATE_LIMIT";
+  if(/\bHTTP\s+401\b|\bbad credentials\b|\bauthentication required\b|\bnot logged into\b|\bgh auth login\b|\btoken has expired\b/i.test(raw))
+    return prefix+"AUTH_FAILED";
+  if(/\bHTTP\s+403\b|\bresource not accessible\b|\bFORBIDDEN\b/i.test(raw))
+    return prefix+"ACCESS_DENIED";
+  if(err.code==="ENOENT"||err.code==="EACCES"||err.code==="EPERM")return prefix+"CLI_UNAVAILABLE";
+  if(err.code==="ETIMEDOUT"||err.code==="ERR_CHILD_PROCESS_TIMEOUT"||
+    /\b(?:timed out|timeout|deadline exceeded)\b/i.test(raw))return prefix+"TIMEOUT";
+  if(["ECONNRESET","ECONNREFUSED","ENOTFOUND","EAI_AGAIN","ENETUNREACH","EHOSTUNREACH"].includes(err.code)||
+    /\b(?:connection reset|connection refused|could not resolve host|no such host|network is unreachable|TLS handshake|dial tcp)\b/i.test(raw))
+    return prefix+"TRANSPORT_FAILED";
+  if(/\bHTTP\s+5\d\d\b/i.test(raw))return prefix+"UPSTREAM_FAILED";
+  return prefix+"CHECK_FAILED";
+}
+
 function defaultExecFile(file,args,options={}){
   const {onSpawn,onExit,onSpawnError,...execOptions}=options;
   const notify=(callback,value)=>{try{if(typeof callback==='function')callback(Object.freeze(value));}catch{/* telemetry cannot change child execution */}};
@@ -355,9 +381,12 @@ function atomicReplace(file,contents){
 // The authenticated Public Owner path stays limited to its existing exact Controller effect.
 export function isPublicOwnerControllerManifest(manifest){
  const files=manifest?.allowFiles;
- return manifest?.schema==='ZGMINI_PC_UPDATE_V1'&&manifest.purpose==='pc-controller-maintenance'&&
+ const purposeScope=(manifest?.purpose==='pc-controller-maintenance'&&
+  manifest.approval?.scope==='PC_CONTROL_CONTROLLER_UPDATE')||
+  (manifest?.purpose==='pc-controller-heavy-readonly'&&
+  manifest.approval?.scope==='PC_CONTROL_HEAVY_READONLY_UPDATE');
+ return manifest?.schema==='ZGMINI_PC_UPDATE_V1'&&purposeScope&&
   manifest.controllerOnlyInstall===true&&manifest.approval?.grade==='B'&&
-  manifest.approval.scope==='PC_CONTROL_CONTROLLER_UPDATE'&&
   parseExecutionSourceReference(manifest.approval.ref)!==null&&
   manifest.selectiveSource?.schema==='ZGMINI_CONTROLLER_SELECTIVE_SOURCE_V1'&&
   !Object.hasOwn(manifest,'infrastructureEvidence')&&Array.isArray(files)&&files.length>0&&files.length<=32&&
@@ -1084,16 +1113,23 @@ export function createMaintenanceAgent({
       fs.rmdirSync(lease.dir);
     }catch{throw coded("REPORT_UPLOAD_MUTEX_RELEASE_FAILED");}
   }
+  // Only repository admission reads use the detailed, bounded classifier.
+  // No extra probe, retry or cached authorization.
+  async function repositoryJson(args,stage){
+    let response;
+    try{response=await github(args);}
+    catch(error){throw coded(repositoryFailureCode(stage,error));}
+    try{return parseJsonOutput(response,"GITHUB_REPOSITORY_RESPONSE_INVALID");}
+    catch{throw coded(repositoryFailureCode(stage,null,{invalidResponse:true}));}
+  }
   async function repositoryAllowed(){
-    const info=await githubJson(["repo","view",repo,"--json","isPrivate,nameWithOwner"],
-      "GITHUB_REPOSITORY_CHECK_FAILED");
+    const info=await repositoryJson(["repo","view",repo,"--json","isPrivate,nameWithOwner"],"GRAPHQL");
     if(info?.nameWithOwner!==repo)throw coded("GITHUB_REPOSITORY_IDENTITY_UNVERIFIED");
     if(info.isPrivate===true)return 'PRIVATE';
     if(info.isPrivate!==false)throw coded("GITHUB_REPOSITORY_IDENTITY_UNVERIFIED");
     // In Public, only a source intake may run. Authenticate the numeric repo
     // and owner through the canonical GitHub REST API; this never grants B.
-    const canonical=await githubJson(["api","repos/"+repo],
-      "GITHUB_REPOSITORY_CHECK_FAILED");
+    const canonical=await repositoryJson(["api","repos/"+repo],"REST");
     if(canonical?.id!==1442936296||canonical.full_name!==repo||
        canonical.owner?.id!==327938088||
        canonical.owner?.login!=='ansqhd5774-Choi'||
@@ -2291,7 +2327,31 @@ export function createMaintenanceAgent({
   const settledIssueCache=new Map();
   let independentWorker=null;
   const CACHE_TERMINAL=new Set(["SUCCEEDED","FAILED","BLOCKED"]);
-  function safelyDeliveredLedger(issue,requestId){
+  // The special routes never replay a settled effect. Extend the existing
+  // observation-only fast path to them, binding their own exact effect IDs.
+  function specialSettledBinding(issue,ledger,requestId,visibility){
+    if(![WATCHDOG_REFRESH_ISSUE_TITLE,INDEPENDENT_WRITER_ISSUE_TITLE].includes(issue.title))return true;
+    if(watchdogRefreshOrigin()!==true||independentReceiverDispatch()!==true||
+       issue.author.login!=='ansqhd5774-Choi'||!issue.labels.some(x=>x?.name==='pc-independent')||
+       ledger.targetControllerSha!==null||ledger.result?.automaticRetryAllowed!==false)return false;
+    const raw=JSON.parse(issue.body);
+    if(raw.requestId!==requestId)return false;
+    if(issue.title===WATCHDOG_REFRESH_ISSUE_TITLE){
+      const request={requestId,operation:'current-bundle-refresh',targetControllerSha:null,
+        targetWatchdogSourceSha:raw.sourceSha,watchdogManifestSha256:raw.manifestSha256};
+      return raw.schema==='ZGMINI_INDEPENDENT_CAS_REMOTE_REFRESH_V1'&&raw.operation==='current-bundle-refresh'&&
+        isSha(raw.sourceSha)&&SHA256.test(raw.manifestSha256??'')&&
+        ledger.fingerprint===sha256(JSON.stringify(request))&&
+        ledger.targetWatchdogSourceSha===raw.sourceSha&&ledger.result.targetWatchdogSourceSha===raw.sourceSha&&
+        ledger.watchdogManifestSha256===raw.manifestSha256&&ledger.result.watchdogManifestSha256===raw.manifestSha256;
+    }
+    if(visibility!=='PUBLIC'||!issue.labels.some(x=>x?.name==='pc-writer-b-install')||
+       issue.labels.some(x=>/^pc-writer-b-extended-drain-/.test(x?.name??'')))return false;
+    const validated=validateIndependentWriterIssueEnvelope(raw,{actor:issue.author.login,controlRepository:repo});
+    return ledger.fingerprint===sha256(JSON.stringify({...validated,targetControllerSha:null,writerEffectSha256:validated.effectSha256}))&&
+      ledger.writerEffectSha256===validated.effectSha256&&ledger.result.writerEffectSha256===validated.effectSha256;
+  }
+  function safelyDeliveredLedger(issue,requestId,visibility){
     if(!REQUEST_ID.test(requestId)||!issueIsTrusted(issue,
       {allowedActors,title:issue?.title,label})||typeof issue.body!=="string")return false;
     const file=ledgerPath(requestId);
@@ -2300,6 +2360,8 @@ export function createMaintenanceAgent({
       const stat=fs.lstatSync(file);
       if(!stat.isFile()||stat.size>65_536)return false;
       const ledger=loadLedger(requestId);
+      if([WATCHDOG_REFRESH_ISSUE_TITLE,INDEPENDENT_WRITER_ISSUE_TITLE].includes(issue.title)&&
+         (stat.nlink!==1||!ledger||!specialSettledBinding(issue,ledger,requestId,visibility)))return false;
       return ledger?.schema==="ZGMINI_PC_MAINTENANCE_LEDGER_V1"
         &&ledger.issueNumber===issue.number&&ledger.actor===issue.author.login
         &&ledger.bodyDigest===sha256(issue.body)
@@ -2312,6 +2374,11 @@ export function createMaintenanceAgent({
           ||(ledger.commentUploadStatus==="REPORT_UPLOAD_PENDING"
             &&ledger.deliveryCommentPosted===true));
     }catch{return false;}
+  }
+  function rememberSettledIssue(entry,issue,result,visibility){
+    if(typeof entry.updatedAt==="string"&&entry.updatedAt.length>0&&
+       typeof result?.requestId==="string"&&safelyDeliveredLedger(issue,result.requestId,visibility))
+      settledIssueCache.set(entry.number,{title:entry.title,updatedAt:entry.updatedAt,requestId:result.requestId,issue});
   }
   async function pollOnce(){
     const visibility=await repositoryAllowed();
@@ -2336,7 +2403,7 @@ export function createMaintenanceAgent({
       const updatedAt=entry?.updatedAt;
       if(cached&&entry.title===cached.title&&typeof updatedAt==="string"
         &&updatedAt.length>0&&updatedAt===cached.updatedAt
-        &&safelyDeliveredLedger(cached.issue,cached.requestId))continue;
+        &&safelyDeliveredLedger(cached.issue,cached.requestId,visibility))continue;
       // If the Issue changed, the process restarted, or the ledger is uncertain,
       // return to full actor/body/label validation and pending delivery recovery.
       settledIssueCache.delete(number);
@@ -2344,11 +2411,13 @@ export function createMaintenanceAgent({
         const issue=await issueDetails(number);
         if(issue?.title===INDEPENDENT_WRITER_ISSUE_TITLE&&issue.labels?.some(x=>x.name==='pc-independent')){
           const result=await processIndependentWriterIssue(issue,visibility);
+          rememberSettledIssue(entry,issue,result,visibility);
           results.push({...result,executionRoute:'INDEPENDENT_MAINTENANCE_RECEIVER'});
           continue;
         }
         if(issue?.title===WATCHDOG_REFRESH_ISSUE_TITLE){
           const result=await processWatchdogRefreshIssue(issue,visibility);
+          rememberSettledIssue(entry,issue,result,visibility);
           results.push({...result,executionRoute:'INDEPENDENT_MAINTENANCE_RECEIVER'});
           continue;
         }
@@ -2359,6 +2428,7 @@ export function createMaintenanceAgent({
             updateScript,verifyInstalledSource,verifyRecoverySource,inspectOriginalRecovery,installedShaFromStatus,
             ghTimeoutMs,updateTimeoutMs,now});
           const independentResult=await independentWorker.processIssue(issue);
+          rememberSettledIssue(entry,issue,independentResult,visibility);
           results.push({...independentResult,executionRoute:'INDEPENDENT_MAINTENANCE_RECEIVER'});
           continue;
         }
@@ -2379,12 +2449,7 @@ export function createMaintenanceAgent({
             :{status:'IGNORED',issueNumber:issue?.number})
           :await processIssue(issue);
         results.push(result);
-        if(typeof updatedAt==="string"&&updatedAt.length>0
-          &&typeof result?.requestId==="string"
-          &&safelyDeliveredLedger(issue,result.requestId)){
-          settledIssueCache.set(number,{title:entry.title,updatedAt,
-            requestId:result.requestId,issue});
-        }
+        rememberSettledIssue(entry,issue,result,visibility);
       }catch(error){results.push({issueNumber:number,status:"BLOCKED",
         code:safeCode(error?.code??error?.message)});}
     }

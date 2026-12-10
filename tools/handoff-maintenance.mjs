@@ -638,7 +638,13 @@ export async function main(args=process.argv.slice(2)){
    result.code=/^[A-Z_]+$/.test(error.code??'')?error.code:'HANDOFF_EXECUTION_ERROR';persist();return result;
  }
 }
+// Bind a fixed exception report to the admitted target; never publish raw errors.
+export function handoffExceptionResult(args,error){
+ const targetSha=args.length===2&&args[0]==='--source-sha'&&/^[a-f0-9]{40}$/.test(args[1])?args[1]:null;
+ const code=typeof error?.code==='string'&&/^HANDOFF_[A-Z0-9_]{1,80}$/.test(error.code)?error.code:'HANDOFF_ENVIRONMENT_ERROR';
+ return {targetSha,status:'AUTOMATION_BLOCKED',code};
+}
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
  try{const result=await main();console.log(JSON.stringify(result));if(result.status!=='PASS')process.exitCode=1;}
- catch(e){console.log(JSON.stringify({status:'AUTOMATION_BLOCKED',code:e.code??'HANDOFF_ENVIRONMENT_ERROR'}));process.exitCode=1;}
+ catch(e){console.log(JSON.stringify(handoffExceptionResult(process.argv.slice(2),e)));process.exitCode=1;}
 }

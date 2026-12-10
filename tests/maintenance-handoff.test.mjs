@@ -647,3 +647,11 @@ test('#5551 source-pin handoff recognizes exact changed Writer closure without e
  assert.deepEqual(handoffFilePlan('SEVEN_TO_SEVEN',files,ordinary,
   {...context,runGit:()=>{throw Error('unexpected Git');}}).writes,['tools/update.mjs']);
 });
+
+test('handoff exception reports preserve admitted target and safe code',async()=>{
+ const {handoffExceptionResult}=await import('../tools/handoff-maintenance.mjs');
+ const target='a'.repeat(40);
+ assert.deepEqual(handoffExceptionResult(['--source-sha',target],{code:'HANDOFF_RECEIVER_NOT_PROVEN_STOPPED'}),{targetSha:target,status:'AUTOMATION_BLOCKED',code:'HANDOFF_RECEIVER_NOT_PROVEN_STOPPED'});
+ assert.equal(handoffExceptionResult(['--source-sha',target],{code:'raw private text'}).code,'HANDOFF_ENVIRONMENT_ERROR');
+ assert.equal(handoffExceptionResult(['--source-sha','bad'],{}).targetSha,null);
+});

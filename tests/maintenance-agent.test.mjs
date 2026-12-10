@@ -164,7 +164,7 @@ function fixture(t,{privateRepo=true,actor=ACTOR,labels=["pc-maintenance"],
   extraIssueSummaries=[],extraIssueDetails=[],progressError=null,
   s6RawManifest=null,s6Status=null,s6ApplyResult=null,s6ApplyError=null,
   s6ApplyRaw=null,publicMetadataPatch={},requestPatch={},
-  publicCiProof=null,publicOwnerProof=null,installedCiPolicy=null,continuationProof=null,independentExecution=false,independentReceiverDispatch=()=>false}={}){
+  publicCiProof=null,publicOwnerProof=null,installedCiPolicy=null,continuationProof=null,independentExecution=false,independentReceiverDispatch=()=>false,repositoryFaults={}}={}){
   const root=fs.mkdtempSync(path.join(os.tmpdir(),"zgmini-maintainer-agent-test-"));
   t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
   const leaseRoot=path.join(root,"leases");fs.mkdirSync(leaseRoot);
@@ -189,6 +189,8 @@ function fixture(t,{privateRepo=true,actor=ACTOR,labels=["pc-maintenance"],
     assert.equal(options.shell,false);
     if(file==="gh"||file.endsWith("/GitHub CLI/gh.exe")){
       if(args[0]==="repo"&&args[1]==="view"){
+        if(repositoryFaults.graphql)throw repositoryFaults.graphql;
+        if(repositoryFaults.graphqlInvalid)return {stdout:"not-json"};
         return {stdout:JSON.stringify({isPrivate:privateRepo,nameWithOwner:REPO})};
       }
       if(args[0]==="issue"&&args[1]==="list"){
@@ -202,6 +204,10 @@ function fixture(t,{privateRepo=true,actor=ACTOR,labels=["pc-maintenance"],
         return {stdout:JSON.stringify(extraIssueDetails.find(row=>row.number===number)??issue)};
       }
       if(args[0]==="api"){
+        if(args[1]===`repos/${REPO}`){
+          if(repositoryFaults.rest)throw repositoryFaults.rest;
+          if(repositoryFaults.restInvalid)return {stdout:"not-json"};
+        }
         if(continuationProof&&(args[1].includes('/contents/approvals/maintenance-handoffs/')||args[1].endsWith('/pulls/99')))
           return {stdout:JSON.stringify(await continuationProof(args[1].slice(`repos/${REPO}/`.length)))};
         if(publicCiProof&&args[1]===`repos/${REPO}/issues/${issue.number}`){
@@ -2548,6 +2554,17 @@ import './ci-approval-request-preview.test.mjs';
 
 const actualPublicOwner=issue=>({number:issue.number,title:issue.title,state:'open',body:issue.body,user:{id:327938088,login:ACTOR},labels:issue.labels});
 const boundedPublicOwnerManifest={controllerOnlyInstall:true,selectiveSource:{schema:'ZGMINI_CONTROLLER_SELECTIVE_SOURCE_V1',branch:'codex/public-owner-approved-effect',mainSha:'e'.repeat(40),customPaths:[]}};
+test('Public Owner exact heavy selective B applies once with existing authenticated path',async t=>{
+ const f=fixture(t,{privateRepo:false,publicOwnerProof:actualPublicOwner,manifestPatch:{...boundedPublicOwnerManifest,purpose:'pc-controller-heavy-readonly',approval:{grade:'B',scope:'PC_CONTROL_HEAVY_READONLY_UPDATE',ref:'https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/99'}}});
+ const first=await f.agent.pollOnce();assert.equal(first.find(x=>x.status==='SUCCEEDED')?.code,'UPDATE_COMMITTED',JSON.stringify(first));assert.equal(f.stats.applies,1);
+ await f.agent.pollOnce();assert.equal(f.stats.applies,1);
+});
+test('Public Owner classifier preserves exact scope and file boundaries',async()=>{
+ const {isPublicOwnerControllerManifest}=await import('../tools/maintenance-agent.mjs');
+ const m={schema:'ZGMINI_PC_UPDATE_V1',purpose:'pc-controller-heavy-readonly',controllerOnlyInstall:true,approval:{grade:'B',scope:'PC_CONTROL_HEAVY_READONLY_UPDATE',ref:'https://github.com/ansqhd5774-Choi/zgmini-pc-control/pull/99'},selectiveSource:{schema:'ZGMINI_CONTROLLER_SELECTIVE_SOURCE_V1'},allowFiles:[{path:'config/operations.json',sha256:'a'.repeat(64)}]};
+ assert.equal(isPublicOwnerControllerManifest(m),true);
+ for(const bad of [{...m,approval:{...m.approval,scope:'PC_CONTROL_CONTROLLER_UPDATE'}},{...m,purpose:'pc-controller-maintenance'},{...m,purpose:'pc-controller-moderate-readonly',approval:{...m.approval,scope:'PC_CONTROL_MODERATE_READONLY_UPDATE'}},{...m,controllerOnlyInstall:false},{...m,infrastructureEvidence:{}},{...m,allowFiles:[{path:'tools/update.mjs',sha256:'a'.repeat(64)}]},{...m,approval:{...m.approval,grade:'A'}},{...m,selectiveSource:null}])assert.equal(isPublicOwnerControllerManifest(bad),false);
+});
 test('Public Owner exact approved selective B applies once without a Publisher flag or repeated approval',async t=>{
  const f=fixture(t,{privateRepo:false,publicOwnerProof:actualPublicOwner,manifestPatch:boundedPublicOwnerManifest});
  const first=await f.agent.pollOnce();assert.equal(first.find(x=>x.status==='SUCCEEDED')?.code,'UPDATE_COMMITTED',JSON.stringify(first));assert.equal(f.stats.applies,1);
@@ -2584,6 +2601,53 @@ test('enabled independent B dispatch runs inside the existing Receiver and prese
  const f=fixture(t,{privateRepo:false,labels:['pc-maintenance','pc-independent'],publicOwnerProof:actualPublicOwner,independentReceiverDispatch:()=>true});
  const out=await f.agent.pollOnce();assert.ok(out.some(x=>x.status==='SUCCEEDED'&&x.executionRoute==='INDEPENDENT_MAINTENANCE_RECEIVER'));assert.equal(f.stats.applies,1);
  await f.agent.pollOnce();assert.equal(f.stats.applies,1);
+});
+
+test('independent receiver caches delivered duplicates without bypassing fresh request checks',async t=>{
+ let enabled=true;
+ const f=fixture(t,{privateRepo:false,labels:['pc-maintenance','pc-independent'],
+  publicOwnerProof:actualPublicOwner,independentReceiverDispatch:()=>enabled,
+  issuePatch:{updatedAt:'2026-11-06T07:30:00Z'}});
+ const first=await f.agent.pollOnce();
+ assert.ok(first.some(x=>x.status==='SUCCEEDED'&&x.executionRoute==='INDEPENDENT_MAINTENANCE_RECEIVER'));
+ assert.equal(f.stats.applies,1);
+ const before=f.stats.issueViews;
+ const restBefore=f.calls.filter(c=>c.args[0]==='api'&&c.args[1]===`repos/${REPO}/issues/${f.issue.number}`).length;
+ const second=await f.agent.pollOnce();
+ assert.equal(second.some(x=>x.requestId===REQUEST_ID),false);
+ assert.equal(f.stats.issueViews,before);
+ assert.equal(f.calls.filter(c=>c.args[0]==='api'&&c.args[1]===`repos/${REPO}/issues/${f.issue.number}`).length,restBefore);
+ assert.equal(f.stats.applies,1);
+ f.issue.body=' '+f.issue.body;
+ f.issue.updatedAt='2026-11-06T07:31:00Z';
+ const changed=await f.agent.pollOnce();
+ assert.ok(changed.some(x=>x.code==='REQUEST_ID_REUSE_CONFLICT'));
+ assert.ok(f.stats.issueViews>before);
+ assert.equal(f.stats.applies,1);
+ enabled=false;
+ f.issue.updatedAt='2026-11-06T07:32:00Z';
+ await f.agent.pollOnce();
+ assert.equal(f.stats.applies,1);
+});
+
+test('independent receiver retains observation for UNKNOWN and incomplete delivery',async t=>{
+ for(const mutate of [
+  entry=>({...entry,status:'UNKNOWN',result:{...entry.result,status:'UNKNOWN'}}),
+  entry=>({...entry,commentPosted:false}),
+  entry=>({...entry,reportUploadStatus:'REPORT_UPLOAD_PENDING'})
+ ]){
+  const f=fixture(t,{privateRepo:false,labels:['pc-maintenance','pc-independent'],
+   publicOwnerProof:actualPublicOwner,independentReceiverDispatch:()=>true,
+   issuePatch:{updatedAt:'2026-11-06T07:30:00Z'}});
+  await f.agent.pollOnce();
+  assert.equal(f.stats.applies,1);
+  const file=path.join(f.root,'requests',digest(REQUEST_ID)+'.json');
+  fs.writeFileSync(file,JSON.stringify(mutate(JSON.parse(fs.readFileSync(file,'utf8')))));
+  const before=f.stats.issueViews;
+  await f.agent.pollOnce();
+  assert.ok(f.stats.issueViews>before);
+  assert.equal(f.stats.applies,1);
+ }
 });
 
 test('dedicated Watchdog refresh preparation binds REST identity and immutable Main blob without execution',async()=>{
@@ -2869,4 +2933,106 @@ test('Watchdog refresh claims before nonblocking apply and uses exact journal re
   reconciledAt:null,exitCode:0,signal:null,errorCode:null});
  assert.equal(settled.result.childProcess.state,'EXITED');
  assert.equal(agent.hasActiveWatchdogRefresh(),false);
+});
+
+test('settled independent Watchdog and Writer requests skip redundant remote reads only with exact fully delivered ledgers',async t=>{
+ for(const route of ['watchdog','writer']){
+  const root=fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()),'zgmini-special-settled-'));
+  t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+  const requestId='22345678-1234-4123-8123-123456789abc',sourceSha='a'.repeat(40),manifestSha256='b'.repeat(64),effectSha256='c'.repeat(64);
+  const writer=route==='writer',title=writer?'pc-writer-source-install':'pc-watchdog-current-refresh';
+  const raw=writer?{schema:'ZGMINI_PC_WRITER_INDEPENDENT_B_REQUEST_V1',requestId,chatId:'32345678-1234-4123-8123-123456789abc',
+    operation:title,controlRepository:REPO,preimageIssueNumber:99,effectSha256}:
+    {schema:'ZGMINI_INDEPENDENT_CAS_REMOTE_REFRESH_V1',operation:'current-bundle-refresh',requestId,sourceSha,runnerName:'zgmini-pc-04',manifestSha256};
+  const request=writer?{...raw,targetControllerSha:null,writerEffectSha256:effectSha256}:
+    {requestId,operation:'current-bundle-refresh',targetControllerSha:null,targetWatchdogSourceSha:sourceSha,watchdogManifestSha256:manifestSha256};
+  const body=JSON.stringify(raw),labels=[{name:'pc-maintenance'},{name:'pc-independent'},...(writer?[{name:'pc-writer-b-install'}]:[])];
+  const issue={number:88,title,state:'OPEN',body,author:{login:ACTOR},labels,comments:[]};
+  const actual={number:88,title,state:'open',body,user:{id:327938088,login:ACTOR},labels};
+  let reads=0,views=0,origin=true,updatedAt='2026-12-10T13:00:00Z';
+  const execFileImpl=async(binary,args)=>{
+   let v;
+   if(args[0]==='repo')v={isPrivate:!writer,nameWithOwner:REPO};
+   else if(args[0]==='issue'&&args[1]==='list')v=[{number:88,title,updatedAt}];
+   else if(args[0]==='issue'&&args[1]==='view'){views++;v=issue;}
+   else if(args[0]==='api'&&args[1]==='repos/'+REPO)v={id:1442936296,full_name:REPO,private:!writer,owner:{id:327938088,login:ACTOR}};
+   else if(args[0]==='api'&&args[1]==='user'){reads++;v={id:327938088,login:ACTOR};}
+   else if(args[0]==='api'&&args[1]==='repos/'+REPO+'/issues/88'){reads++;v=actual;}
+   else assert.fail('unexpected effect, delivery or API call '+args);
+   return {stdout:JSON.stringify(v)};
+  };
+  const leaseRoot=path.join(root,'leases');fs.mkdirSync(leaseRoot);
+  const agent=createMaintenanceAgent({stateDir:root,leaseRoot,execFileImpl,independentReceiverDispatch:()=>true,watchdogRefreshOrigin:()=>origin});
+  const file=path.join(root,'requests',digest(requestId)+'.json');
+  const ledger={schema:'ZGMINI_PC_MAINTENANCE_LEDGER_V1',requestId,issueNumber:88,actor:ACTOR,
+   fingerprint:digest(JSON.stringify(request)),bodyDigest:digest(body),targetControllerSha:null,
+   ...(writer?{writerEffectSha256:effectSha256}:{targetWatchdogSourceSha:sourceSha,watchdogManifestSha256:manifestSha256}),
+   status:'BLOCKED',result:normalizedResult(request,{status:'BLOCKED'},'FIXTURE_BLOCKED'),
+   reportUploadStatus:'VERIFIED',commentPosted:true,commentUploadStatus:'VERIFIED'};
+  fs.writeFileSync(file,JSON.stringify(ledger));
+  const first=await agent.pollOnce();assert.ok(first.some(x=>x.code==='DUPLICATE_REQUEST_SUPPRESSED'),JSON.stringify(first));
+  const before={reads,views};
+  for(let n=0;n<60;n++)await agent.pollOnce();
+  assert.deepEqual({reads,views},before,route+' 60 unchanged polls require no further issue-specific calls');
+  updatedAt='2026-12-10T13:01:00Z';await agent.pollOnce();
+  assert.ok(reads>before.reads&&views>before.views);
+  let previous=views;origin=false;await agent.pollOnce();assert.ok(views>previous);
+  origin=true;await agent.pollOnce();
+  // An incomplete result must leave the fast path; the report-blocked
+  // status preserves the existing no-replay delivery behavior.
+  previous=views;fs.writeFileSync(file,JSON.stringify({...ledger,reportUploadStatus:'REPORT_UPLOAD_BLOCKED'}));
+  await agent.pollOnce();assert.ok(views>previous);
+  fs.writeFileSync(file,JSON.stringify(ledger));await agent.pollOnce();
+  previous=views;
+  const mismatch=writer?{writerEffectSha256:'d'.repeat(64)}:{targetWatchdogSourceSha:'d'.repeat(40)};
+  fs.writeFileSync(file,JSON.stringify({...ledger,...mismatch}));
+  const bad=await agent.pollOnce();assert.ok(views>previous);
+  assert.ok(bad.some(x=>x.code==='REQUEST_ID_REUSE_CONFLICT'));
+ }
+});
+
+import {repositoryFailureCode} from "../tools/maintenance-agent.mjs";
+for(const stage of ["GRAPHQL","REST"]){
+  for(const [cause,error] of [
+    ["RATE_LIMIT",{stderr:"gh: API rate limit exceeded (HTTP 403)"}],
+    ["SECONDARY_RATE_LIMIT",{stderr:"You have exceeded a secondary rate limit (HTTP 403)"}],
+    ["RATE_LIMIT",{stderr:"gh: HTTP 429"}],
+    ["AUTH_FAILED",{stderr:"HTTP 401: Bad credentials"}],
+    ["ACCESS_DENIED",{stderr:"HTTP 403"}],
+    ["CLI_UNAVAILABLE",{code:"ENOENT"}],
+    ["TIMEOUT",{code:"ETIMEDOUT"}],
+    ["TRANSPORT_FAILED",{code:"ECONNRESET"}],
+    ["UPSTREAM_FAILED",{stderr:"HTTP 503"}],
+    ["CHECK_FAILED",{message:"unclassified diagnostic SECRET_TEST_VALUE"}],
+  ])test("repository diagnostics "+stage+" "+cause,()=>{
+    assert.equal(repositoryFailureCode(stage,error),"GITHUB_REPOSITORY_"+stage+"_"+cause);
+  });
+  test("repository invalid response "+stage,()=>{
+    assert.equal(repositoryFailureCode(stage,null,{invalidResponse:true}),"GITHUB_REPOSITORY_"+stage+"_INVALID_RESPONSE");
+  });
+}
+test("repository admission GraphQL failure stops before issue lookup and REST admission",async t=>{
+  const f=fixture(t,{repositoryFaults:{graphql:Object.assign(Error("secret"),{stderr:"HTTP 401"})}});
+  await assert.rejects(f.agent.pollOnce(),{code:"GITHUB_REPOSITORY_GRAPHQL_AUTH_FAILED"});
+  assert.equal(f.stats.applies,0);
+  assert.equal(f.stats.issueViews,0);
+  assert.equal(f.calls.filter(c=>c.args[0]==="api").length,0);
+});
+test("repository admission REST quota failure does not grant public access or retry",async t=>{
+  const f=fixture(t,{privateRepo:false,repositoryFaults:{rest:Object.assign(Error("secret"),{stderr:"API rate limit exceeded (HTTP 403)"})}});
+  await assert.rejects(f.agent.pollOnce(),{code:"GITHUB_REPOSITORY_REST_RATE_LIMIT"});
+  assert.equal(f.stats.applies,0);
+  assert.equal(f.stats.issueViews,0);
+  assert.equal(f.calls.filter(c=>c.args[0]==="api"&&c.args[1]===`repos/${REPO}`).length,1);
+});
+test("repository admission malformed JSON stays fail closed for either stage",async t=>{
+  for(const [privateRepo,repositoryFaults,code] of [
+    [true,{graphqlInvalid:true},"GITHUB_REPOSITORY_GRAPHQL_INVALID_RESPONSE"],
+    [false,{restInvalid:true},"GITHUB_REPOSITORY_REST_INVALID_RESPONSE"]
+  ]){
+    const f=fixture(t,{privateRepo,repositoryFaults});
+    await assert.rejects(f.agent.pollOnce(),{code});
+    assert.equal(f.stats.applies,0);
+    assert.equal(f.stats.issueViews,0);
+  }
 });

@@ -760,3 +760,249 @@ for(const [name,mutate] of [
  ['old proof',f=>f.ledger.updatedAt='2026-12-02T15:38:00Z'],
  ['wrong path',f=>f.proof.resultPath='results/201-1-seat-4.json']
 ])test('public core recovery proof rejects '+name,()=>{const f=publicCoreFixture();mutate(f);assert.equal(verifyPublicCoreStatusRecoveryProof(f),false);});
+
+function technicalCoreFixture(){
+ const f=publicCoreFixture(),h='e'.repeat(64);
+ Object.assign(f.receipt,{code:'CORE_READONLY_DIAGNOSIS',controlRepository:'ansqhd5774-Choi/zgmini-pc-control',
+  controlSourceSha:f.targetSha,sourceRepository:'ansqhd5774-Choi/zgmini',sourceBranch:'main',requestedSourceSha:f.proof.sourceSha,
+  exitCode:0,operationalWrites:0,providerCalls:0,d1Writes:0,protectedStateUnchanged:true,protectedBeforeSha256:h,protectedAfterSha256:h,
+  lastPass:'ALLOWLISTED_OPERATION_COMPLETED',firstFail:null,startedAt:'2026-12-02T15:36:10Z',finishedAt:'2026-12-02T15:36:20Z',
+  result:{status:'PASS',code:'CORE_READONLY_DIAGNOSIS',providerCalls:0,d1Writes:0,sqliteOpened:false},
+  returnContract:{schema:'ZGMINI_TECHNICAL_EVIDENCE_RETURN_V1',status:'COMPLETE',missingFields:[],protectedFieldCount:29,executionStatusUnchanged:true},
+  reportTransfer:{status:'TECHNICAL_EVIDENCE',code:'STRUCTURED_TECHNICAL_RETURN',hashRepresentation:'COMPACT_JSON_UTF8',fullReportSha256:h}});
+ return f;
+}
+test('public core recovery accepts complete fresh technical projection',()=>assert.equal(verifyPublicCoreStatusRecoveryProof(technicalCoreFixture()),true));
+for(const [name,mutate] of [
+ ['incomplete',r=>r.returnContract.status='INCOMPLETE'],
+ ['missing fields',r=>r.returnContract.missingFields=['/core']],
+ ['invalid commitment',r=>r.reportTransfer.fullReportSha256='invalid'],
+ ['mixed transfer',r=>r.reportTransfer.status='SUMMARY_ONLY'],
+ ['reused',r=>r.reused=true],
+ ['reuse marker',r=>r.reuseCode='DUPLICATE_REUSED_NO_EXECUTION'],
+ ['nonzero exit',r=>r.exitCode=1],
+ ['operational write',r=>r.operationalWrites=1],
+ ['provider call',r=>r.providerCalls=1],
+ ['D1 write',r=>r.d1Writes=1],
+ ['protection changed',r=>r.protectedStateUnchanged=false],
+ ['protection digest drift',r=>r.protectedAfterSha256='f'.repeat(64)],
+ ['wrong control source',r=>r.controlSourceSha='f'.repeat(40)],
+ ['wrong application source',r=>r.requestedSourceSha='f'.repeat(40)],
+ ['nested failure',r=>r.result.status='FAIL'],
+ ['nested SQLite access',r=>r.result.sqliteOpened=true],
+ ['old execution',r=>r.startedAt='2026-12-02T15:29:00Z'],
+ ['late execution',r=>r.finishedAt='2026-12-02T15:38:00Z'],
+ ['first failure',r=>r.firstFail='UNKNOWN']
+])test('technical recovery proof rejects '+name,()=>{const f=technicalCoreFixture();mutate(f.receipt);assert.equal(verifyPublicCoreStatusRecoveryProof(f),false);});
+
+import {installedRecoveryMode,finishInstalledRecoveryValidation} from '../tools/maintenance-recovery.mjs';
+
+test('final installed recovery inspection explicitly uses the full read-only route for generic and fixed cases',()=>{
+ for(const fixed of [true,false]){
+  assert.equal(installedRecoveryMode('inspect-installed-final',fixed),'FINAL_READONLY');
+  assert.equal(installedRecoveryMode('reconcile-installed',fixed),'RECONCILE');
+ }
+ assert.equal(installedRecoveryMode('inspect-installed',false),'LINEAGE_READONLY');
+ assert.equal(installedRecoveryMode('inspect-installed',true),'FIXED_READONLY');
+ assert.equal(installedRecoveryMode('abort-untouched',false),null);
+ assert.equal(installedRecoveryMode('inspect',true),null);
+});
+
+function finalPreflightFixture(mode='FINAL_READONLY'){
+ const calls={prearchive:0,archive:0};
+ const options={mode,verdict:{status:'INSTALLED_RECONCILIATION_ELIGIBLE',code:'INSTALLED_RECOVERY_PREFLIGHT_VERIFIED'},
+  requestId:'pc-update-12345678-1234-4234-8234-123456789abc',sourceSha:'a'.repeat(40),
+  casDigests:{ledgerSha256:'b'.repeat(64)},
+  prearchive:()=>{calls.prearchive++;return true;},
+  archive:()=>{calls.archive++;return {status:'fixture-only'};}};
+ return {options,calls};
+}
+
+test('final read-only preflight checks live evidence but never reserves or archives',()=>{
+ const {options,calls}=finalPreflightFixture();
+ const result=finishInstalledRecoveryValidation(options);
+ assert.deepEqual(calls,{prearchive:1,archive:0});
+ assert.equal(result.prearchiveVerified,true);
+ assert.equal(result.executionAuthorized,false);
+ assert.equal(result.changed,false);
+ assert.equal(result.leaseArchived,false);
+ assert.equal(result.operationalWrites,0);
+ assert.deepEqual(result.casDigests,options.casDigests);
+});
+
+test('final read-only inspection returns the exact existing verification failure, with no effect',()=>{
+ const {options,calls}=finalPreflightFixture();
+ options.verdict={status:'RECOVERY_REQUIRED',code:'RECOVERY_OPERATOR_ATTESTATION_UNVERIFIED'};
+ assert.throws(()=>finishInstalledRecoveryValidation(options),{code:'RECOVERY_OPERATOR_ATTESTATION_UNVERIFIED'});
+ assert.deepEqual(calls,{prearchive:0,archive:0});
+});
+
+test('final read-only inspection rejects live CAS drift or an occupied recovery reservation without effects',()=>{
+ for(const code of ['INSTALLED_RECOVERY_PREARCHIVE_CAS_DRIFT','INSTALLED_RECOVERY_OTHER_CLAIM_ACTIVE']){
+  const {options,calls}=finalPreflightFixture();
+  options.prearchive=()=>{calls.prearchive++;throw Object.assign(Error(code),{code});};
+  assert.throws(()=>finishInstalledRecoveryValidation(options),{code});
+  assert.deepEqual(calls,{prearchive:1,archive:0});
+ }
+ const {options,calls}=finalPreflightFixture();
+ options.prearchive=()=>false;
+ assert.throws(()=>finishInstalledRecoveryValidation(options),{code:'INSTALLED_RECOVERY_PREARCHIVE_UNVERIFIED'});
+ assert.equal(calls.archive,0);
+});
+
+test('legacy fixed inspection and reconcile preserve their distinct paths',()=>{
+ const read=finalPreflightFixture('FIXED_READONLY');
+ assert.equal(finishInstalledRecoveryValidation(read.options).changed,false);
+ assert.deepEqual(read.calls,{prearchive:0,archive:0});
+ const effect=finalPreflightFixture('RECONCILE');
+ assert.deepEqual(finishInstalledRecoveryValidation(effect.options),{status:'fixture-only'});
+ assert.deepEqual(effect.calls,{prearchive:0,archive:1});
+ const unknown=finalPreflightFixture('LINEAGE_READONLY');
+ assert.throws(()=>finishInstalledRecoveryValidation(unknown.options),{code:'INSTALLED_RECOVERY_MODE_INVALID'});
+ assert.deepEqual(unknown.calls,{prearchive:0,archive:0});
+});
+
+test('final inspection of an inactive lease never authorizes another recovery effect',()=>{
+ const base=fs.mkdtempSync(path.join(os.tmpdir(),'zgmini-final-inspect-'));
+ try{
+  const id='pc-update-12345678-1234-4234-8234-123456789abc';
+  const verdict=classifyInactiveInstalledRecovery(id,'inspect-installed-final',{base});
+  assert.equal(verdict.executionAuthorized,false);
+  assert.equal(verdict.originalRequestRetried,false);
+  assert.notEqual(verdict.status,'INSTALLED_RECONCILIATION_ELIGIBLE');
+  assert.deepEqual(fs.readdirSync(base),[]);
+ }finally{fs.rmSync(base,{recursive:true,force:true});}
+});
+
+import {verifyWatchdogRecoveryBinding} from '../tools/maintenance-recovery.mjs';
+function watchdogRecoveryBindingFixture(){
+ const stageId='pc-65680000-6667-4b81-9c31-202612100013',originalId='pc-update-65680000-2026-4910-8000-000000000006';
+ const source='a'.repeat(40),targetSha='b'.repeat(40),manifestSha='c'.repeat(64),issueNumber=6672;
+ const body=JSON.stringify({schema:'ZGMINI_PC_MAINTENANCE_REQUEST_V1',requestId:stageId,
+  chatId:'chat-recovery-test',operation:'controller-installed-recovery',controlRepository:'ansqhd5774-Choi/zgmini-pc-control',
+  targetControllerSha:targetSha,approvalManifestSha256:manifestSha,originalRequestId:originalId});
+ const now=Date.parse('2026-12-10T13:00:00Z');
+ return {stageId,originalId,source,targetSha,manifestSha,now,workerPid:20,
+  stage:{sourceSha:source,specSha256:manifestSha,mainSha:'d'.repeat(40)},
+  record:{schema:'ZGMINI_INDEPENDENT_RECOVERY_RECEIPT_V1',requestId:stageId,originalRequestId:originalId,
+   issueNumber,status:'RUNNING',code:'RECOVERY_LANE_CLAIMED',bodyDigest:createHash('sha256').update(body).digest('hex')},
+  claim:{requestId:stageId,originalRequestId:originalId,issueNumber},
+  issue:{number:issueNumber,state:'open',title:'pc-independent-controller-recovery',user:{login:'ansqhd5774-Choi',id:327938088},
+   labels:[{name:'pc-maintenance'}],body},
+  installed:{sha256:'e'.repeat(64),recoveryLane:{schema:'ZGMINI_INDEPENDENT_RECOVERY_LANE_V1',sourceSha:'f'.repeat(40),sha256:'1'.repeat(64)}},
+  owner:{pid:10,nonce:'12345678-1234-4234-8234-123456789abc'},
+  heartbeat:{pid:20,watchdogPid:10,sourceSha:'f'.repeat(40),bindingStatus:'BOUND',phase:'POLLING',status:'LISTENING',at:'2026-12-10T12:59:55Z'}};
+}
+test('Watchdog recovery binding admits only exact active request and effect identity',()=>{
+ assert.equal(verifyWatchdogRecoveryBinding(watchdogRecoveryBindingFixture()),true);
+});
+for(const [name,mutate] of [
+ ['old unknown effect',f=>f.record.status='UNKNOWN'],
+ ['unclaimed request',f=>f.record.code='QUEUED'],
+ ['missing claim',f=>delete f.claim],
+ ['different claim',f=>f.claim.requestId='pc-other'],
+ ['different original',f=>f.claim.originalRequestId='pc-update-other'],
+ ['different issue',f=>f.claim.issueNumber++],
+ ['revoked issue',f=>f.issue.state='closed'],
+ ['wrong owner',f=>f.issue.user.id=1],
+ ['missing label',f=>f.issue.labels=[]],
+ ['changed body',f=>f.issue.body+=' '],
+ ['wrong staged source',f=>f.stage.sourceSha='0'.repeat(40)],
+ ['wrong manifest',f=>f.stage.specSha256='0'.repeat(64)],
+ ['unbound worker',f=>f.heartbeat.bindingStatus='UNKNOWN'],
+ ['idle worker',f=>f.heartbeat.phase='IDLE'],
+ ['wrong worker',f=>f.heartbeat.pid++],
+ ['wrong Watchdog',f=>f.heartbeat.watchdogPid++],
+ ['wrong worker source',f=>f.heartbeat.sourceSha='0'.repeat(40)],
+ ['stale heartbeat',f=>f.now+=60000],
+ ['future heartbeat',f=>f.now-=60000],
+ ['invalid nonce',f=>f.owner.nonce='bad'],
+ ['unexpected path',f=>f.stageId='../other'],
+])test('Watchdog recovery binding rejects '+name,()=>{const f=watchdogRecoveryBindingFixture();mutate(f);assert.equal(verifyWatchdogRecoveryBinding(f),false);});
+test('Watchdog origin opt-in preserves desktop policy and requires a positive WMI response',()=>{
+ const s=fs.readFileSync(new URL('../tools/maintenance-recovery.mjs',import.meta.url),'utf8');
+ const block=s.slice(s.indexOf('function verifyInstalledRecoveryOrigin('),s.indexOf('async function reconcileInstalledRecoveryFixed('));
+ assert.match(block,/approval\.watchdogOrigin!=='ATTEST_RECOVERY_V1'/);
+ assert.match(block,/verifyRecoveryOperator\(0,\{sourceDesktopAncestry:id===REC5259\}\)/);
+ assert.match(block,/WATCHDOG_RECOVERY_CHILD_ATTESTED/);
+ assert.match(block,/policy\.sourceSha\+':\\?'\+gitPath|policy\.sourceSha\+':'\+gitPath/);
+ assert.match(block,/RECOVERY_WATCHDOG_ORIGIN_APPROVAL_DRIFT/);
+ assert.match(s,/if\(origin==='WATCHDOG'\)need\(verifyOrigin\(\)==='WATCHDOG'/);
+});
+
+import {classifyInstalledContinuation} from '../tools/maintenance-recovery.mjs';
+function continuationFixture(){
+ const id='pc-update-65680000-2026-4910-8000-000000000006',requestId='pc-65680000-6667-4b81-9c31-202612100013';
+ const hash=b=>createHash('sha256').update(b).digest('hex');
+ const bytes=o=>Buffer.from(JSON.stringify(o));
+ const old={schema:'ZGMINI_PC_INSTALLED_RECOVERY_APPROVAL_V2',approved:true,operation:'RECONCILE_INSTALLED',
+  requestId:id,issueNumber:6650,sourceSha:'a'.repeat(40),targetControllerSha:'b'.repeat(40),
+  approvedCurrentWriterConfigSha256:'c'.repeat(64),casDigests:{writerSha256:'c'.repeat(64)},postcheck:{issueNumber:6653},proof:{issueNumber:6664}};
+ const originalApprovalBytes=bytes(old),originalApprovalSha256=hash(originalApprovalBytes);
+ const body=JSON.stringify({schema:'ZGMINI_PC_MAINTENANCE_REQUEST_V1',requestId,chatId:'chat-recovery-test',
+  operation:'controller-installed-recovery',controlRepository:'ansqhd5774-Choi/zgmini-pc-control',
+  targetControllerSha:old.targetControllerSha,approvalManifestSha256:originalApprovalSha256,originalRequestId:id});
+ const receiptBytes=bytes({schema:'ZGMINI_INDEPENDENT_RECOVERY_RECEIPT_V1',requestId,originalRequestId:id,
+  issueNumber:6672,status:'UNKNOWN',code:'RECOVERY_LANE_RESULT_NOT_VERIFIED',bodyDigest:hash(body),at:'2026-12-10T12:55:28.393Z'});
+ const claimBytes=bytes({requestId,issueNumber:6672,originalRequestId:id});
+ const approval={...structuredClone(old),sourceSha:'d'.repeat(40),continuation:{schema:'ZGMINI_INSTALLED_RECOVERY_CONTINUATION_V1',
+  requestId,issueNumber:6672,originalApprovalSha256,receiptSha256:hash(receiptBytes),claimSha256:hash(claimBytes)}};
+ return {approval,originalApproval:old,originalApprovalBytes,receiptBytes,claimBytes,
+  issue:{number:6672,state:'open',title:'pc-independent-controller-recovery',user:{id:327938088,login:'ansqhd5774-Choi'},
+   labels:[{name:'pc-maintenance'}],body},stage:{sourceSha:old.sourceSha,specSha256:originalApprovalSha256},
+  archiveEntries:[],reservationAbsent:true,journalAbsent:true,oldChildAbsent:true,oldSourceVerified:true,installLeasePresent:true};
+}
+test('continuation classifier positively verifies exact pre-effect boundary but grants no execution authority',()=>{
+ const f=continuationFixture();
+ const result=classifyInstalledContinuation(f);
+ assert.equal(result.status,'PRE_EFFECT_BOUNDARY_VERIFIED');
+ assert.equal(result.executionAuthorized,false);
+ assert.equal(result.changed,false);
+});
+for(const [name,mutate] of [
+ ['prior PREPARED record',f=>f.archiveEntries=['original-installed-prepared.json']],
+ ['prior archive',f=>f.archiveEntries=['original-installed.lease']],
+ ['prior complete record',f=>f.archiveEntries=['original-installed.complete.json']],
+ ['unreadable inventory',f=>f.archiveEntries=null],
+ ['active reservation',f=>f.reservationAbsent=false],
+ ['unknown reservation',f=>f.reservationAbsent=null],
+ ['prior continuation',f=>f.journalAbsent=false],
+ ['live old child',f=>f.oldChildAbsent=false],
+ ['unknown child',f=>f.oldChildAbsent=null],
+ ['original lease missing',f=>f.installLeasePresent=false],
+ ['receipt bytes drift',f=>f.receiptBytes=Buffer.concat([f.receiptBytes,Buffer.from(' ')])],
+ ['claim bytes drift',f=>f.claimBytes=Buffer.concat([f.claimBytes,Buffer.from(' ')])],
+ ['original approval drift',f=>f.originalApprovalBytes=Buffer.concat([f.originalApprovalBytes,Buffer.from(' ')])],
+ ['new target',f=>f.approval.targetControllerSha='f'.repeat(40)],
+ ['new CAS',f=>f.approval.casDigests.writerSha256='f'.repeat(64)],
+ ['new proof',f=>f.approval.proof.issueNumber++],
+ ['revoked request',f=>f.issue.state='closed'],
+ ['wrong issuer',f=>f.issue.user.id=1],
+ ['missing label',f=>f.issue.labels=[]],
+ ['changed body',f=>f.issue.body+=' '],
+ ['old source drift',f=>f.oldSourceVerified=false],
+ ['different stage',f=>f.stage.sourceSha='f'.repeat(40)],
+ ['unapproved Watchdog route',f=>f.approval.watchdogOrigin='ATTEST_RECOVERY_V1'],
+ ['missing continuation approval',f=>delete f.approval.continuation],
+])test('continuation rejects '+name,()=>{
+ const f=continuationFixture();mutate(f);
+ const r=classifyInstalledContinuation(f);
+ assert.equal(r.status,'BLOCKED');assert.equal(r.changed,false);assert.equal(r.executionAuthorized,false);
+});
+test('continuation rejects a different historical terminal status even with matching digest',()=>{
+ const f=continuationFixture(),receipt=JSON.parse(f.receiptBytes);
+ receipt.status='PASS';f.receiptBytes=Buffer.from(JSON.stringify(receipt));
+ f.approval.continuation.receiptSha256=createHash('sha256').update(f.receiptBytes).digest('hex');
+ assert.equal(classifyInstalledContinuation(f).code,'RECOVERY_CONTINUATION_CLAIM_UNVERIFIED');
+});
+test('continuation routing preserves legacy behavior and separates inspection from effect',()=>{
+ assert.equal(installedRecoveryMode('inspect-installed-continuation',false),'FINAL_READONLY');
+ assert.equal(installedRecoveryMode('continue-installed',false),'RECONCILE');
+ assert.equal(installedRecoveryMode('inspect-installed',false),'LINEAGE_READONLY');
+ const s=fs.readFileSync(new URL('../tools/maintenance-recovery.mjs',import.meta.url),'utf8');
+ assert.match(s,/prearchive\(\{owned:false\}\);\s+continuation\.begin\(\);/);
+ assert.match(s,/fs\.writeFileSync\(journal,journalBytes,\{flag:'wx',mode:0o600\}\)/);
+ assert.match(s,/continuation\.verify\(\{owned\}\)/);
+ assert.match(s,/RECOVERY_CONTINUATION_DESKTOP_SCOPE_REQUIRED/);
+ assert.match(s,/\.continuation\.json/);
+});

@@ -1,0 +1,13 @@
+{
+  "schema": "ZGMINI_PC_MAINTENANCE_RESULT_V1",
+  "requestId": "pc-update-65680000-2026-4910-8000-000000000005",
+  "targetControllerSha": "3b6014c258e21c974c547c848445d9373fbaf775",
+  "status": "BLOCKED",
+  "code": "PUBLIC_B_EFFECT_SEPARATE_AUTH_REQUIRED",
+  "lastPass": "NONE",
+  "firstFail": "PUBLIC_B_EFFECT_SEPARATE_AUTH_REQUIRED",
+  "actualControllerSha": null,
+  "recoverySha": null,
+  "protectedStateUnchanged": null,
+  "workflowEnabled": null
+}

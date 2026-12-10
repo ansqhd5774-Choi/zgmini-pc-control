@@ -1,0 +1,13 @@
+{
+  "schema": "ZGMINI_PC_MAINTENANCE_RESULT_V1",
+  "requestId": "pc-update-65680000-2026-4910-8000-000000000003",
+  "targetControllerSha": "b519390822bb240beb4f93d0ec2f07e603af1323",
+  "status": "BLOCKED",
+  "code": "SELECTIVE_TARGET_PARENT_MISMATCH",
+  "lastPass": "BLOCKED",
+  "firstFail": "RECEIVED",
+  "actualControllerSha": "6feadd63318cde7e16b27fb88457716a225f5f89",
+  "recoverySha": null,
+  "protectedStateUnchanged": null,
+  "workflowEnabled": true
+}

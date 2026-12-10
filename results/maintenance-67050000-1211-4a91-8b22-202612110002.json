@@ -1,0 +1,17 @@
+{
+  "schema": "ZGMINI_PC_MAINTENANCE_RESULT_V1",
+  "requestId": "67050000-1211-4a91-8b22-202612110002",
+  "targetControllerSha": null,
+  "targetWatchdogSourceSha": "0f8c6fd3be0dace3b2c27d24b1a761bc9adec55d",
+  "watchdogManifestSha256": "9be15b0399f468284afe80ee2ebd02c765affbc708829ccb7a7390928fd71d62",
+  "watchdogStage": "HEALTHY_AFTER_RELEASE",
+  "automaticRetryAllowed": false,
+  "status": "SUCCEEDED",
+  "code": "INDEPENDENT_CAS_INSTALLED_AND_GUARDIAN_ATTESTED",
+  "lastPass": "HEALTHY_AFTER_RELEASE",
+  "firstFail": "NONE",
+  "actualControllerSha": null,
+  "recoverySha": null,
+  "protectedStateUnchanged": true,
+  "workflowEnabled": null
+}
