@@ -1212,3 +1212,41 @@ for(const [name,mutate] of [
 ])test('#6705 postrelease readback rejects '+name,()=>{
  const {evidence}=postreleaseFixture();mutate(evidence);assert.equal(!!verifyCasPostreleaseCheckpoint(evidence),false);
 });
+
+import {publishPreparedCasClaim} from '../tools/independent-cas-install.mjs';
+test('#6705 prepared directory left by an interrupted process does not occupy the active name',t=>{
+ const f=sharedTransitionFixture(t);
+ const orphan=path.join(f.area,'.active-prepared-11111111-2222-4333-8444-555555555555');
+ const child=`import fs from 'node:fs';fs.mkdirSync(${JSON.stringify(orphan)});fs.writeFileSync(${JSON.stringify(path.join(orphan,'owner.json'))},'partial');process.exit(7);`;
+ assert.throws(()=>execFileSync(process.execPath,['--input-type=module','-e',child],{windowsHide:true,timeout:10000}),e=>e.status===7);
+ assert.equal(fs.existsSync(f.active),false);
+ const claim=acquireWatchdogCasTransition(f.root,casTransitionSpec);
+ assert.equal(JSON.parse(fs.readFileSync(f.owner)).schema,'ZGMINI_WATCHDOG_CAS_TRANSITION_V1');
+ assert.equal(fs.readFileSync(path.join(orphan,'owner.json'),'utf8'),'partial');
+ claim.release();
+});
+test('#6705 populated publication never removes existing empty legacy claim',t=>{
+ const f=sharedTransitionFixture(t);fs.mkdirSync(f.active);
+ assert.throws(()=>publishPreparedCasClaim(f.area,'active',Buffer.from('owned'),'11111111-2222-4333-8444-555555555555'),/TRANSITION_BUSY/);
+ assert.deepEqual(fs.readdirSync(f.active),[]);
+});
+test('#6705 interrupted preparation with same nonce is never overwritten',t=>{
+ const f=sharedTransitionFixture(t),nonce='11111111-2222-4333-8444-555555555555',stage=path.join(f.area,'.active-prepared-'+nonce);
+ fs.mkdirSync(stage);fs.writeFileSync(path.join(stage,'owner.json'),'original');
+ assert.throws(()=>publishPreparedCasClaim(f.area,'active',Buffer.from('new'),nonce),{code:'EEXIST'});
+ assert.equal(fs.readFileSync(path.join(stage,'owner.json'),'utf8'),'original');assert.equal(fs.existsSync(f.active),false);
+});
+test('#6705 published claim contains complete original owner bytes',t=>{
+ const f=sharedTransitionFixture(t),nonce='11111111-2222-4333-8444-555555555555',raw=Buffer.from('exact owner bytes');
+ assert.equal(publishPreparedCasClaim(f.area,'active',raw,nonce),f.active);
+ assert.deepEqual(fs.readFileSync(f.owner),raw);
+ assert.equal(fs.existsSync(path.join(f.area,'.active-prepared-'+nonce)),false);
+});
+test('#6705 Windows native directory rename does not replace a competing empty directory',{skip:process.platform!=='win32'},t=>{
+ const f=sharedTransitionFixture(t),stage=path.join(f.area,'.prepared-windows');
+ fs.mkdirSync(stage);fs.writeFileSync(path.join(stage,'owner.json'),'source');
+ fs.mkdirSync(f.active);
+ assert.throws(()=>fs.renameSync(stage,f.active));
+ assert.deepEqual(fs.readdirSync(f.active),[]);
+ assert.equal(fs.readFileSync(path.join(stage,'owner.json'),'utf8'),'source');
+});
