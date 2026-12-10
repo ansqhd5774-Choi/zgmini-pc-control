@@ -25,6 +25,8 @@ on:
       - 'tests/runner-job-history-readonly.test.mjs'
       - 'tests/pc-process-inventory-readonly.test.mjs'
       - 'controller/process-inventory-readonly.mjs'
+      - 'controller/cline-fixed-communication.mjs'
+      - 'tests/controller-cline-fixed-communication.test.mjs'
       - 'controller/cline-communication-readonly.mjs'
       - 'tests/controller-cline-communication-readonly.test.mjs'
       - 'controller/active-task-action-fingerprint-readonly.mjs'
@@ -118,7 +120,7 @@ jobs:
       - name: Verify fixed Cline capability observation
         shell: pwsh
         run: |
-          node --test tests/controller-cline-communication-readonly.test.mjs
+          node --test tests/controller-cline-communication-readonly.test.mjs tests/controller-cline-fixed-communication.test.mjs
           if ($LASTEXITCODE -ne 0) { throw 'Cline capability source tests failed' }
       - name: Verify process inventory and shared resource contracts
         shell: pwsh
