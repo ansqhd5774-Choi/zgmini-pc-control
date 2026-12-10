@@ -1089,6 +1089,7 @@ function Get-ZgV9Latest($Receipts,[string]$Pattern) {
 # #6737: registered operation ledger observations, not file-level validation.
 # No HTTP, new processes, ledger writes, inference, or changes to execution admission.
 $script:ZgLedgerScan=$null
+$script:ZgLedgerFailure=''
 function Convert-ZgLedgerEvidence($Ledger,[string]$FileName,$Registered,[datetime]$Now) {
     $R=$Ledger.report
     if (!$R -or $R.schema -cne 'ZGMINI_PC_RESULT_V1' -or
@@ -1171,8 +1172,12 @@ function Get-ZgLedgerCounts($Aggregate) {
 function Test-ZgLedgerDirectory([string]$Path) {
     try {
         $D=Get-Item -LiteralPath $Path -ErrorAction Stop
-        for (; $D; $D=$D.Parent) {
-            if (!$D.PSIsContainer -or ($D.Attributes -band [IO.FileAttributes]::ReparsePoint)) { return $false }
+        for (; $null -ne $D; $D=$D.Parent) {
+            # .Parent returns a native DirectoryInfo, not necessarily a
+            # provider-decorated Get-Item object with PSIsContainer.
+            if ($D -isnot [IO.DirectoryInfo] -or !$D.Exists -or
+                !($D.Attributes -band [IO.FileAttributes]::Directory) -or
+                ($D.Attributes -band [IO.FileAttributes]::ReparsePoint)) { return $false }
         }
         return $true
     } catch { return $false }
@@ -1191,19 +1196,26 @@ function Read-ZgLedgerEvidenceFile($File,$Registered,[datetime]$Now) {
 }
 function Get-ZgLedgerCoverage {
     $Now=[datetime]::UtcNow
+    $Stage='LEDGER_CONTEXT_READ_FAILED'
+    $script:ZgLedgerFailure=''
     try {
         $Control=Join-Path $Root 'automation\pc-control'
         $Dir=Join-Path $Control 'ledger'
         $HostRecord=Read-MonitorRecord (Join-Path $Control 'host.json')
         $PolicyRecord=Read-MonitorRecord (Join-Path $Control 'config\operations.json')
-        if (!$HostRecord -or !$PolicyRecord -or
-            $HostRecord.Value.controllerSourceSha -cnotmatch '^[a-f0-9]{40}$' -or
-            !(Test-ZgLedgerDirectory $Dir)) { throw 'LEDGER_CONTEXT_UNVERIFIED' }
+        if (!$HostRecord) { $Stage='LEDGER_HOST_UNREADABLE';throw $Stage }
+        if (!$PolicyRecord) { $Stage='LEDGER_POLICY_UNREADABLE';throw $Stage }
+        if ($HostRecord.Value.controllerSourceSha -cnotmatch '^[a-f0-9]{40}$') {
+            $Stage='LEDGER_HOST_SOURCE_UNVERIFIED';throw $Stage
+        }
+        if (!(Test-ZgLedgerDirectory $Dir)) { $Stage='LEDGER_DIRECTORY_UNSAFE_OR_UNREADABLE';throw $Stage }
+        $Stage='LEDGER_REGISTRY_UNVERIFIED'
         $Registered=@{}
         foreach ($P in $PolicyRecord.Value.operations.PSObject.Properties) {
             if ($P.Value.grade -ceq 'A' -and $P.Name -cmatch '^[a-z0-9][a-z0-9-]{0,99}$') { $Registered[$P.Name]=$true }
         }
         if (!$Registered.Count) { throw 'LEDGER_REGISTRY_EMPTY' }
+        $Stage='LEDGER_INVENTORY_FAILED'
         $Key=$HostRecord.Key+'|'+$PolicyRecord.Key+'|'+$HostRecord.Value.controllerSourceSha
         $S=$script:ZgLedgerScan
         if (!$S -or $S.Key -cne $Key -or ($S.Complete -and ($Now-$S.CompletedAt).TotalSeconds -ge 120)) {
@@ -1216,6 +1228,7 @@ function Get-ZgLedgerCoverage {
                 Complete=$false;CompletedAt=$null;Truncated=($Total -gt 2000)}
             $script:ZgLedgerScan=$S
         }
+        $Stage='LEDGER_SCAN_FAILED'
         if (!$S.Complete) {
             # Incremental, bounded work per UI refresh; no raw result payload retained.
             $Clock=[Diagnostics.Stopwatch]::StartNew()
@@ -1230,10 +1243,14 @@ function Get-ZgLedgerCoverage {
             }
         }
         return $S
-    } catch { $script:ZgLedgerScan=$null;return $null }
+    } catch {
+        $script:ZgLedgerFailure=$Stage
+        $script:ZgLedgerScan=$null
+        return $null
+    }
 }
 function Get-ZgLedgerCoverageRow($Coverage) {
-    if (!$Coverage) { return (New-ZgHealthRow 'A급 실행 증거' '원장 조회 미확인' 'WARNING') }
+    if (!$Coverage) { return (New-ZgHealthRow 'A급 실행 증거' '원장 조회 미확인' 'WARNING' '' $script:ZgLedgerFailure) }
     $C=Get-ZgLedgerCounts $Coverage.Aggregate
     $Status="현행 PASS $($C.CurrentPass)/$($C.Total) | 과거 포함 PASS $($C.EverPass)/$($C.Total)"
     $Detail="관찰 $($C.Observed)/$($C.Total) | 현행 비성공 $($C.CurrentNonPass) | 원장 $($Coverage.Index)/$($Coverage.Total) | 유효 $($C.Valid) | 제외 $($Coverage.Rejected)"
