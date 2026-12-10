@@ -1147,3 +1147,28 @@ test('#6705 exact late recovery receipt is accepted only with verified current p
  assert.equal(selectWatchdogCasTransitionRecovery({...f,journal,reconciled:{...reconciled,rotationReexecuted:true},postimageVerified:true}),null);
  assert.equal(selectWatchdogCasTransitionRecovery({...f,journal,reconciled,postimageVerified:false}),null);
 });
+
+import {archiveWatchdogCasTransition} from '../tools/independent-cas-install.mjs';
+test('#6705 repeated archive reconciliation never moves a later active owner',t=>{
+ const f=sharedTransitionFixture(t),first=acquireWatchdogCasTransition(f.root,casTransitionSpec);
+ const raw=fs.readFileSync(f.owner);first.release();
+ const second=acquireWatchdogCasTransition(f.root,{...casTransitionSpec,targetSourceSha:'e'.repeat(40)});
+ const secondRaw=fs.readFileSync(f.owner);
+ assert.equal(archiveWatchdogCasTransition(f.root,raw),true);
+ assert.deepEqual(fs.readFileSync(f.owner),secondRaw);
+ second.release();
+});
+test('#6705 archive rejects foreign active owner and preserves its bytes',t=>{
+ const f=sharedTransitionFixture(t),first=acquireWatchdogCasTransition(f.root,casTransitionSpec);
+ const raw=fs.readFileSync(f.owner),foreign=JSON.parse(raw);foreign.nonce='11111111-2222-4333-8444-555555555555';
+ if(foreign.nonce===JSON.parse(raw).nonce)foreign.nonce='22222222-3333-4444-8555-666666666666';
+ assert.throws(()=>archiveWatchdogCasTransition(f.root,Buffer.from(JSON.stringify(foreign)+'\n')),/TRANSITION_OWNER_CHANGED/);
+ assert.deepEqual(fs.readFileSync(f.owner),raw);first.release();
+});
+test('#6705 corrupt existing archive cannot cause another active owner to be moved',t=>{
+ const f=sharedTransitionFixture(t),claim=acquireWatchdogCasTransition(f.root,casTransitionSpec),raw=fs.readFileSync(f.owner),owner=JSON.parse(raw);
+ const archive=path.join(f.area,'cas-released-'+owner.nonce);fs.mkdirSync(archive);fs.writeFileSync(path.join(archive,'owner.json'),'foreign');
+ assert.throws(()=>archiveWatchdogCasTransition(f.root,raw),/TRANSITION_ARCHIVE_DRIFT/);
+ assert.deepEqual(fs.readFileSync(f.owner),raw);
+ fs.rmSync(archive,{recursive:true});claim.release();
+});
