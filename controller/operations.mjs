@@ -2,6 +2,7 @@ import {nativeCoreForDataRoot} from './core-native-readonly.mjs';
 import {coreSourceContextForDataRoot,coreRecordSourceBinding} from './core-source-context.mjs';
 import {inspectW06FixedReceiptsReadonly} from './w06-fixed-receipt-readonly.mjs';
 import {inspectProcessInventoryReadonly,inspectServiceTaskInventoryReadonly} from './process-inventory-readonly.mjs';
+import {inspectClineCommunicationReadonly} from './cline-communication-readonly.mjs';
 import {inspectPolicyCas} from './policy-cas-readonly.mjs';
 import {inspectS64069ReconciliationReadonly} from './s6-journal-readonly.mjs';
 import fs from 'node:fs';import path from 'node:path';import os from 'node:os';import {execFileSync,spawn,spawnSync} from 'node:child_process';import {TextDecoder} from 'node:util';import {need,digest,writeJson} from './common.mjs';
@@ -329,6 +330,7 @@ export async function runOperation(request,context){
  const {workspace,dataRoot,policy,host,queryTask=nativeTaskXml,retiredTaskEvidence=nativeRetiredIranEvidence}=context;
  if(request.operation==='process-inventory-readonly'){const result=await inspectProcessInventoryReadonly(context.processInventoryOptions??{}),native=nativeCoreForDataRoot(dataRoot);return native&&native.mode!=='LEGACY'?{...result,nativeCore:native}:result;}
  if(request.operation==='process-service-task-inventory-readonly')return inspectServiceTaskInventoryReadonly(context.processInventoryOptions??{});
+ if(request.operation==='cline-communication-readonly')return inspectClineCommunicationReadonly(context.clineCommunicationOptions??{});
  if(request.operation==='controller-operating-audit-readonly')return inspectControllerOperatingAuditReadonly();
  if(request.operation==='w06-fixed-receipt-readonly')return inspectW06FixedReceiptsReadonly();
  if(request.operation==='ci-controller-b-policy-cas-readonly')return inspectPolicyCas();

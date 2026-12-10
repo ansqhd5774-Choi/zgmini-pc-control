@@ -78,7 +78,8 @@
     "earnings-bea-nipa-capture-readonly": {"grade":"A","timeoutSeconds":60,"resource":"light"},
     "w05-wpsfd42-service-readonly": {"grade":"A","timeoutSeconds":90,"resource":"light"},
     "process-inventory-readonly": {"grade":"A","timeoutSeconds":60,"resource":"light"},
-    "process-service-task-inventory-readonly": {"grade":"A","timeoutSeconds":60,"resource":"light"}
+    "process-service-task-inventory-readonly": {"grade":"A","timeoutSeconds":60,"resource":"light"},
+    "cline-communication-readonly": {"grade":"A","timeoutSeconds":60,"resource":"light"}
   },
   "mutationsEnabled": false,
   "maxHeavyJobs": 1,
