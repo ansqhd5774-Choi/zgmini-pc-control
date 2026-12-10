@@ -65,22 +65,57 @@ export function finishRecoveryInstall(result,release){
  try{release();return {...result,watchdogTransitionRelease:'VERIFIED'};}
  catch{return {...result,watchdogTransitionRelease:'UNVERIFIED',watchdogTransitionReleaseCode:'RECOVERY_INSTALL_CLAIM_RELEASE_UNVERIFIED'};}
 }
+// Complete receipts are published as a nonempty directory. Unlike a file
+// rename on Windows, directory rename cannot replace a competing destination.
+// The legacy flat receipt remains read-only and is never overwritten.
 export function preserveResumedRecoveryResult(file,result){
  need(result?.status==='PASS'&&result.code==='RECOVERY_INSTALL_STAGED_ACTIVATION_RESUMED','RECOVERY_INSTALL_TERMINAL_REQUIRED');
- const readExisting=()=>{
-  direct(file);const existing=read(file);
+ const dir=file.replace(/\.json$/,''),published=path.join(dir,'receipt.json');
+ need(dir!==file,'RECOVERY_INSTALL_RESUME_RECEIPT_DRIFT');
+ const validate=existing=>{
   const keys=['schema','sourceSha','sourceMainSpecSha256','oldPid','maintenanceManifestSha256','protectionSha256'];
   need(existing.status==='PASS'&&keys.every(k=>existing[k]===result[k])&&
-   (existing.code==='RECOVERY_INSTALL_COMPLETED_STATE_VERIFIED_AFTER_INTERRUPTION'||
+   ((existing.code==='RECOVERY_INSTALL_COMPLETED_STATE_VERIFIED_AFTER_INTERRUPTION'&&
+     (!Object.hasOwn(existing,'newPid')||existing.newPid===result.newPid))||
     (existing.code===result.code&&existing.newPid===result.newPid&&existing.reinstalled===false)),
    'RECOVERY_INSTALL_RESUME_RECEIPT_DRIFT');
   return existing;
  };
- if(fs.existsSync(file))return readExisting();
- let fd;
- try{fd=fs.openSync(file,'wx',0o600);}catch(e){if(e.code==='EEXIST')return readExisting();throw e;}
+ const observed=()=>{
+  let legacy=null,current=null;
+  if(!absentEntry(file)){direct(file);legacy=validate(read(file));}
+  if(!absentEntry(dir)){direct(dir,true);direct(published);need(fs.readdirSync(dir).length===1,'RECOVERY_INSTALL_RESUME_RECEIPT_DRIFT');current=validate(read(published));}
+  return current??legacy;
+ };
+ const prior=observed();if(prior)return prior;
+ const prepared=dir+'.prepared-'+randomUUID();fs.mkdirSync(prepared);
+ const fd=fs.openSync(path.join(prepared,'receipt.json'),'wx',0o600);
  try{fs.writeFileSync(fd,JSON.stringify(result,null,2)+'\n');fs.fsyncSync(fd);}finally{fs.closeSync(fd);}
- return readExisting();
+ const concurrent=observed();if(concurrent)return concurrent;
+ try{fs.renameSync(prepared,dir);}catch(e){if(absentEntry(dir))throw e;}
+ const saved=observed();need(saved,'RECOVERY_INSTALL_RESUME_RECEIPT_DRIFT');return saved;
+}
+// The original installer alone owns its mutable stage journal. A crash
+// during a new write must leave the last complete journal readable.
+export function writeRecoveryInstallJournal(file,value){
+ const temp=file+'.prepared-'+randomUUID(),fd=fs.openSync(temp,'wx',0o600);
+ try{fs.writeFileSync(fd,JSON.stringify(value,null,2)+'\n');fs.fsyncSync(fd);}finally{fs.closeSync(fd);}
+ fs.renameSync(temp,file);
+}
+// One explicit resume signal attempt per original retained transaction.
+// An uncertain attempt remains consumed; never replay a rotation.
+export function reserveRecoveryResumeAttempt(claim,ownerRaw){
+ direct(claim,true);
+ const dir=path.join(claim,'resume-attempt'),prepared=dir+'.prepared-'+randomUUID();
+ const proof={schema:'ZGMINI_RECOVERY_RESUME_ATTEMPT_V1',ownerSha256:sha(ownerRaw),pid:process.pid,nonce:randomUUID()};
+ need(absentEntry(dir),'RECOVERY_INSTALL_RESUME_ATTEMPT_CONSUMED');
+ fs.mkdirSync(prepared);
+ const fd=fs.openSync(path.join(prepared,'receipt.json'),'wx',0o600);
+ try{fs.writeFileSync(fd,JSON.stringify(proof)+'\n');fs.fsyncSync(fd);}finally{fs.closeSync(fd);}
+ need(absentEntry(dir),'RECOVERY_INSTALL_RESUME_ATTEMPT_CONSUMED');
+ try{fs.renameSync(prepared,dir);}catch(e){if(!absentEntry(dir))need(false,'RECOVERY_INSTALL_RESUME_ATTEMPT_CONSUMED');throw e;}
+ direct(path.join(dir,'receipt.json'));need(JSON.stringify(read(path.join(dir,'receipt.json')))===JSON.stringify(proof),'RECOVERY_INSTALL_RESUME_OWNER_CHANGED');
+ return proof;
 }
 export function acquireRecoveryLaneUpdate(area,source,binding=null){
  direct(area,true);
@@ -311,6 +346,7 @@ export async function resumeRecoveryActivation(source){
  need(cmd('cscript.exe',['//NoLogo',maintenance+'/tools/maintenance-ancestry.vbs','OPERATOR',String(process.pid),'0']).trim()==='INDEPENDENT_OPERATOR'&&
   cmd('cscript.exe',['//NoLogo',path.join(repo,'watchdog-b/guardian-rotate.vbs'),'ATTEST',String(owner.pid)]).trim()==='WATCHDOG_RUNTIME_ATTESTED',
   'RECOVERY_INSTALL_RESUME_ORIGIN_UNVERIFIED');
+ reserveRecoveryResumeAttempt(claim,activeRaw);
  const fresh=read(home+'/receiver/owner.json');need(fresh.pid===owner.pid&&fresh.nonce===owner.nonce&&alive(active.pid)===false&&
   fs.readFileSync(area+'/active/owner.json').equals(activeRaw),
   'RECOVERY_INSTALL_RESUME_OWNER_CHANGED');
@@ -603,7 +639,7 @@ export async function install(source,{onStage=()=>{}}={}){
   ...(priorReconciliation?{preReconciledRequestId:priorReconciliation.requestId,preReconciliationCode:priorReconciliation.code}:{}),
   sourceMainSpecSha256:sha(raw),protectionSha256:sha(JSON.stringify(protectedBefore)),
   maintenanceManifestSha256:sha(fs.readFileSync(maintenance+'/MAINTENANCE_INSTALL.json'))};
- const save=v=>fs.writeFileSync(claim+'/result.json',JSON.stringify({...record,...v},null,2)+'\n');
+ const save=v=>writeRecoveryInstallJournal(claim+'/result.json',{...record,...v});
  save({});
  fs.writeFileSync(claim+'/watchdog.before.mjs',old,{flag:'wx'});
  fs.writeFileSync(claim+'/install.before.json',installedRaw,{flag:'wx'});
