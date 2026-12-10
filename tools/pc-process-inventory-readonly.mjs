@@ -325,11 +325,22 @@ export function inspectR3WatchdogPreimageReadonly({
    .includes(installed?.scope)?installed.scope:'UNVERIFIED';
   const installedMatch=declaredSha256!==null&&sourceSha256===declaredSha256&&
    scope!=='UNVERIFIED';
+  // Supplemental component evidence does not change legacy A success semantics.
+  // Fixed files only; never return manifest contents or credential material.
+  let recoveryComponents={status:'UNVERIFIED',moduleSha256:null,verifierSha256:null};
+  try{
+   const moduleSha256=createHash('sha256').update(readBytes('independent-recovery-lane.mjs',1048576)).digest('hex');
+   const verifierSha256=createHash('sha256').update(readBytes('public-controller-tree-readonly.mjs',1048576)).digest('hex');
+   if(installedMatch&&installed.recoveryLane?.sha256===moduleSha256&&
+      installed.recoveryLane?.runtimeVerifierSha256===verifierSha256&&
+      readBytes('INSTALL.json',16384).equals(manifest)&&readBytes('runner-watchdog.mjs',262144).equals(source))
+    recoveryComponents={status:'MATCH',moduleSha256,verifierSha256};
+  }catch{/* supplemental absence never blocks the original watchdog A observation */}
   return {schema:'ZGMINI_R3_WATCHDOG_PREIMAGE_A_V1',
    status:installedMatch?'PASS':'STATE_UNKNOWN',
    code:installedMatch?'WATCHDOG_PREIMAGE_SOURCE_AND_MANIFEST_MATCH':
     'WATCHDOG_PREIMAGE_SOURCE_OR_SCOPE_UNVERIFIED',
-   sourceSha256,manifestSha256,declaredSha256,scope,installedMatch,
+   sourceSha256,manifestSha256,declaredSha256,scope,installedMatch,recoveryComponents,
    operationalWrites:0,providerCalls:0,d1Writes:0};
  }catch(error){return unknown(error.message==='WATCHDOG_PREIMAGE_CHANGED_DURING_READ'?
   'WATCHDOG_PREIMAGE_CHANGED_DURING_READ':'WATCHDOG_PREIMAGE_READ_UNVERIFIED');}
@@ -5306,7 +5317,10 @@ export function toText(r){
    'watchdogR3Preimage='+r.watchdogR3Preimage.code,
    'watchdogSourceSha256='+(r.watchdogR3Preimage.sourceSha256??'UNKNOWN'),
    'watchdogManifestSha256='+(r.watchdogR3Preimage.manifestSha256??'UNKNOWN'),
-   'watchdogSourceMatchesManifest='+r.watchdogR3Preimage.installedMatch
+   'watchdogSourceMatchesManifest='+r.watchdogR3Preimage.installedMatch,
+   'watchdogRecoveryComponents='+(r.watchdogR3Preimage.recoveryComponents?.status??'UNVERIFIED'),
+   'watchdogRecoveryModuleSha256='+(r.watchdogR3Preimage.recoveryComponents?.moduleSha256??'UNKNOWN'),
+   'watchdogRuntimeVerifierSha256='+(r.watchdogR3Preimage.recoveryComponents?.verifierSha256??'UNKNOWN')
   ]:[]),
   ...(r.ciNativePublisherLocal?[
    'ciNativePublisherLocal='+r.ciNativePublisherLocal.code,
