@@ -2287,7 +2287,31 @@ export function createMaintenanceAgent({
   const settledIssueCache=new Map();
   let independentWorker=null;
   const CACHE_TERMINAL=new Set(["SUCCEEDED","FAILED","BLOCKED"]);
-  function safelyDeliveredLedger(issue,requestId){
+  // The special routes never replay a settled effect. Extend the existing
+  // observation-only fast path to them, binding their own exact effect IDs.
+  function specialSettledBinding(issue,ledger,requestId,visibility){
+    if(![WATCHDOG_REFRESH_ISSUE_TITLE,INDEPENDENT_WRITER_ISSUE_TITLE].includes(issue.title))return true;
+    if(watchdogRefreshOrigin()!==true||independentReceiverDispatch()!==true||
+       issue.author.login!=='ansqhd5774-Choi'||!issue.labels.some(x=>x?.name==='pc-independent')||
+       ledger.targetControllerSha!==null||ledger.result?.automaticRetryAllowed!==false)return false;
+    const raw=JSON.parse(issue.body);
+    if(raw.requestId!==requestId)return false;
+    if(issue.title===WATCHDOG_REFRESH_ISSUE_TITLE){
+      const request={requestId,operation:'current-bundle-refresh',targetControllerSha:null,
+        targetWatchdogSourceSha:raw.sourceSha,watchdogManifestSha256:raw.manifestSha256};
+      return raw.schema==='ZGMINI_INDEPENDENT_CAS_REMOTE_REFRESH_V1'&&raw.operation==='current-bundle-refresh'&&
+        isSha(raw.sourceSha)&&SHA256.test(raw.manifestSha256??'')&&
+        ledger.fingerprint===sha256(JSON.stringify(request))&&
+        ledger.targetWatchdogSourceSha===raw.sourceSha&&ledger.result.targetWatchdogSourceSha===raw.sourceSha&&
+        ledger.watchdogManifestSha256===raw.manifestSha256&&ledger.result.watchdogManifestSha256===raw.manifestSha256;
+    }
+    if(visibility!=='PUBLIC'||!issue.labels.some(x=>x?.name==='pc-writer-b-install')||
+       issue.labels.some(x=>/^pc-writer-b-extended-drain-/.test(x?.name??'')))return false;
+    const validated=validateIndependentWriterIssueEnvelope(raw,{actor:issue.author.login,controlRepository:repo});
+    return ledger.fingerprint===sha256(JSON.stringify({...validated,targetControllerSha:null,writerEffectSha256:validated.effectSha256}))&&
+      ledger.writerEffectSha256===validated.effectSha256&&ledger.result.writerEffectSha256===validated.effectSha256;
+  }
+  function safelyDeliveredLedger(issue,requestId,visibility){
     if(!REQUEST_ID.test(requestId)||!issueIsTrusted(issue,
       {allowedActors,title:issue?.title,label})||typeof issue.body!=="string")return false;
     const file=ledgerPath(requestId);
@@ -2296,6 +2320,8 @@ export function createMaintenanceAgent({
       const stat=fs.lstatSync(file);
       if(!stat.isFile()||stat.size>65_536)return false;
       const ledger=loadLedger(requestId);
+      if([WATCHDOG_REFRESH_ISSUE_TITLE,INDEPENDENT_WRITER_ISSUE_TITLE].includes(issue.title)&&
+         (stat.nlink!==1||!ledger||!specialSettledBinding(issue,ledger,requestId,visibility)))return false;
       return ledger?.schema==="ZGMINI_PC_MAINTENANCE_LEDGER_V1"
         &&ledger.issueNumber===issue.number&&ledger.actor===issue.author.login
         &&ledger.bodyDigest===sha256(issue.body)
@@ -2308,6 +2334,11 @@ export function createMaintenanceAgent({
           ||(ledger.commentUploadStatus==="REPORT_UPLOAD_PENDING"
             &&ledger.deliveryCommentPosted===true));
     }catch{return false;}
+  }
+  function rememberSettledIssue(entry,issue,result,visibility){
+    if(typeof entry.updatedAt==="string"&&entry.updatedAt.length>0&&
+       typeof result?.requestId==="string"&&safelyDeliveredLedger(issue,result.requestId,visibility))
+      settledIssueCache.set(entry.number,{title:entry.title,updatedAt:entry.updatedAt,requestId:result.requestId,issue});
   }
   async function pollOnce(){
     const visibility=await repositoryAllowed();
@@ -2332,7 +2363,7 @@ export function createMaintenanceAgent({
       const updatedAt=entry?.updatedAt;
       if(cached&&entry.title===cached.title&&typeof updatedAt==="string"
         &&updatedAt.length>0&&updatedAt===cached.updatedAt
-        &&safelyDeliveredLedger(cached.issue,cached.requestId))continue;
+        &&safelyDeliveredLedger(cached.issue,cached.requestId,visibility))continue;
       // If the Issue changed, the process restarted, or the ledger is uncertain,
       // return to full actor/body/label validation and pending delivery recovery.
       settledIssueCache.delete(number);
@@ -2340,11 +2371,13 @@ export function createMaintenanceAgent({
         const issue=await issueDetails(number);
         if(issue?.title===INDEPENDENT_WRITER_ISSUE_TITLE&&issue.labels?.some(x=>x.name==='pc-independent')){
           const result=await processIndependentWriterIssue(issue,visibility);
+          rememberSettledIssue(entry,issue,result,visibility);
           results.push({...result,executionRoute:'INDEPENDENT_MAINTENANCE_RECEIVER'});
           continue;
         }
         if(issue?.title===WATCHDOG_REFRESH_ISSUE_TITLE){
           const result=await processWatchdogRefreshIssue(issue,visibility);
+          rememberSettledIssue(entry,issue,result,visibility);
           results.push({...result,executionRoute:'INDEPENDENT_MAINTENANCE_RECEIVER'});
           continue;
         }
@@ -2375,12 +2408,7 @@ export function createMaintenanceAgent({
             :{status:'IGNORED',issueNumber:issue?.number})
           :await processIssue(issue);
         results.push(result);
-        if(typeof updatedAt==="string"&&updatedAt.length>0
-          &&typeof result?.requestId==="string"
-          &&safelyDeliveredLedger(issue,result.requestId)){
-          settledIssueCache.set(number,{title:entry.title,updatedAt,
-            requestId:result.requestId,issue});
-        }
+        rememberSettledIssue(entry,issue,result,visibility);
       }catch(error){results.push({issueNumber:number,status:"BLOCKED",
         code:safeCode(error?.code??error?.message)});}
     }
