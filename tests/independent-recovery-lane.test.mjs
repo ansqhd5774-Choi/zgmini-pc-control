@@ -1034,3 +1034,62 @@ for(const [name,change] of [
  ['interrupted install approval',f=>{f.spec.interruptedInstall={};writePreEffectJSON(f.specFile,f.spec);f.r.manifestSha256=hash(fs.readFileSync(f.specFile));}]
 ])test('#6705 '+name+' remains UNKNOWN',t=>{const f=preEffectFixture(t);change(f);assert.equal(classifyRecoveryUpdatePreEffect(f.args),null);});
 test('#6705 existing diagnostic cannot be a fresh launch baseline',t=>{const f=preEffectFixture(t);assert.equal(observeRecoveryUpdateBaseline(f.args),false);});
+
+import {acquireWatchdogCasTransition} from '../tools/independent-cas-install.mjs';
+const casTransitionSpec={requestId:'63900000-6695-4cde-8fab-202612100014',targetSourceSha:'a'.repeat(40),approvalSha256:'b'.repeat(64)};
+function sharedTransitionFixture(t){
+ const root=fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()),'zgmini-6705-shared-'));
+ t.after(()=>fs.rmSync(root,{recursive:true,force:true,maxRetries:5,retryDelay:50}));
+ const area=path.join(root,'recovery-lane-install');fs.mkdirSync(area);
+ const active=path.join(area,'active'),owner=path.join(active,'owner.json');
+ return {root,area,active,owner};
+}
+function transitionChild(mode,f){
+ const cas=pathToFileURL(path.resolve('tools/independent-cas-install.mjs')).href;
+ const recovery=pathToFileURL(path.resolve('tools/install-recovery-lane.mjs')).href;
+ const source=mode==='cas'||mode==='cas-crash'?
+  `import {acquireWatchdogCasTransition as acquire} from ${JSON.stringify(cas)};const run=()=>acquire(${JSON.stringify(f.root)},${JSON.stringify(casTransitionSpec)});`:
+  `import {acquireRecoveryLaneUpdate as acquire} from ${JSON.stringify(recovery)};const run=()=>acquire(${JSON.stringify(f.area)},'a'.repeat(40));`;
+ const script=source+`try{const claim=run();if(${JSON.stringify(mode)}!=='cas-crash'){if(typeof claim==='function')claim();else claim.release();}console.log('ACQUIRED');}catch(e){console.log(e.code??'UNKNOWN');}`;
+ return execFileSync(process.execPath,['--input-type=module','-e',script],{encoding:'utf8',windowsHide:true,timeout:15000}).trim();
+}
+test('#6705 legacy recovery holder excludes CAS in a separate process',t=>{
+ const f=sharedTransitionFixture(t),release=acquireRecoveryLaneUpdate(f.area,'a'.repeat(40)),raw=fs.readFileSync(f.owner);
+ assert.equal(transitionChild('cas',f),'INSTALL_WATCHDOG_TRANSITION_BUSY');assert.deepEqual(fs.readFileSync(f.owner),raw);
+ release();assert.equal(transitionChild('cas',f),'ACQUIRED');
+});
+test('#6705 CAS holder excludes legacy recovery in a separate process even for identical target',t=>{
+ const f=sharedTransitionFixture(t),claim=acquireWatchdogCasTransition(f.root,casTransitionSpec),raw=fs.readFileSync(f.owner);
+ const owner=JSON.parse(raw);assert.equal(owner.targetSourceSha,casTransitionSpec.targetSourceSha);assert.equal(Object.hasOwn(owner,'sourceSha'),false);
+ assert.equal(transitionChild('recovery',f),'EEXIST');assert.deepEqual(fs.readFileSync(f.owner),raw);
+ claim.release();assert.equal(transitionChild('recovery',f),'ACQUIRED');
+ const archive=path.join(f.area,'cas-released-'+owner.nonce,'owner.json');assert.deepEqual(fs.readFileSync(archive),raw);
+});
+test('#6705 CAS owner death retains shared claim instead of automatic takeover',t=>{
+ const f=sharedTransitionFixture(t);assert.equal(transitionChild('cas-crash',f),'ACQUIRED');
+ const raw=fs.readFileSync(f.owner);
+ assert.throws(()=>acquireWatchdogCasTransition(f.root,casTransitionSpec),/TRANSITION_BUSY/);
+ assert.equal(transitionChild('recovery',f),'EEXIST');assert.deepEqual(fs.readFileSync(f.owner),raw);
+});
+test('#6705 CAS release rejects changed owner bytes with same nonce',t=>{
+ const f=sharedTransitionFixture(t),claim=acquireWatchdogCasTransition(f.root,casTransitionSpec),raw=fs.readFileSync(f.owner);
+ const x=JSON.parse(raw);x.approvalSha256='c'.repeat(64);writePreEffectJSON(f.owner,x);
+ assert.throws(()=>claim.release(),/TRANSITION_OWNER_CHANGED/);assert.equal(fs.existsSync(f.active),true);
+ fs.writeFileSync(f.owner,raw);claim.release();assert.equal(fs.existsSync(f.active),false);
+});
+test('#6705 existing ownerless active directory is never removed or taken over',t=>{
+ const f=sharedTransitionFixture(t);fs.mkdirSync(f.active);
+ assert.throws(()=>acquireWatchdogCasTransition(f.root,casTransitionSpec),/TRANSITION_BUSY/);
+ assert.equal(fs.readdirSync(f.active).length,0);assert.equal(transitionChild('recovery',f),'EEXIST');
+});
+test('#6705 unrelated read-only inspection is unaffected by transition ownership',t=>{
+ const f=sharedTransitionFixture(t),manifest=path.join(f.root,'INSTALL.json');fs.writeFileSync(manifest,'unchanged');
+ const claim=acquireWatchdogCasTransition(f.root,casTransitionSpec);
+ assert.equal(fs.readFileSync(manifest,'utf8'),'unchanged');
+ assert.equal(fs.existsSync(path.join(f.root,'controller-install')),false);claim.release();
+});
+test('#6705 invalid transition bindings cannot create an active claim',t=>{
+ const f=sharedTransitionFixture(t);
+ assert.throws(()=>acquireWatchdogCasTransition(f.root,{...casTransitionSpec,requestId:'../outside'}),/TRANSITION_BINDING_INVALID/);
+ assert.equal(fs.existsSync(f.active),false);
+});
