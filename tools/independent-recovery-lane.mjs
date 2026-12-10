@@ -835,6 +835,39 @@ export function archiveCompletedRecoveryUpdate(area,raw,{pidAlive=alive}={}){
  try{fs.renameSync(active,archived);}catch(e){if(!fs.existsSync(archived))throw e;}
  verify(archived);
 }
+// The installed worker is standalone; use the same nonempty-directory
+// publication contract as the pinned operator installer, without an import.
+export function readRecoveryCompletion(file,original){
+ const dir=file.replace(/\.json$/,''),published=path.join(dir,'receipt.json');
+ const valid=value=>{
+  const keys=['schema','sourceSha','sourceMainSpecSha256','oldPid','maintenanceManifestSha256','protectionSha256'];
+  need(value?.status==='PASS'&&keys.every(k=>value[k]===original[k])&&
+   (value.code==='RECOVERY_INSTALL_COMPLETED_STATE_VERIFIED_AFTER_INTERRUPTION'||
+    (value.code==='RECOVERY_INSTALL_STAGED_ACTIVATION_RESUMED'&&Number.isSafeInteger(value.newPid)&&value.newPid>0&&
+     value.newPid!==original.oldPid&&value.reinstalled===false)),'RECOVERY_LANE_UPDATE_COMPLETION_DRIFT');
+  return value;
+ };
+ let legacy=null,current=null;
+ if(!absentRecoveryEntry(file))legacy=valid(json(file));
+ if(!absentRecoveryEntry(dir)){
+  direct(dir,true);need(fs.readdirSync(dir).length===1,'RECOVERY_LANE_UPDATE_COMPLETION_DRIFT');
+  current=valid(json(published));
+ }
+ if(legacy&&current&&Object.hasOwn(legacy,'newPid')&&Object.hasOwn(current,'newPid'))
+  need(legacy.newPid===current.newPid,'RECOVERY_LANE_UPDATE_COMPLETION_DRIFT');
+ return current??legacy;
+}
+export function publishRecoveryCompletion(file,original,result){
+ const prior=readRecoveryCompletion(file,original);if(prior)return prior;
+ const dir=file.replace(/\.json$/,''),prepared=dir+'.prepared-'+randomUUID();
+ fs.mkdirSync(prepared);
+ const fd=fs.openSync(path.join(prepared,'receipt.json'),'wx',0o600);
+ try{fs.writeFileSync(fd,JSON.stringify(result,null,2)+'\n');fs.fsyncSync(fd);}finally{fs.closeSync(fd);}
+ const concurrent=readRecoveryCompletion(file,original);if(concurrent)return concurrent;
+ try{fs.renameSync(prepared,dir);}catch(e){if(absentRecoveryEntry(dir))throw e;}
+ const saved=readRecoveryCompletion(file,original);
+ need(saved,'RECOVERY_LANE_UPDATE_COMPLETION_DRIFT');return saved;
+}
 // A Guardian restart reconciles its durable install result; it never invokes B twice.
 async function processLaneUpdate(issue){
  const r=parseRecoveryLaneUpdate(issue),file=path.join(home,'requests',sha(r.requestId)+'.json');
@@ -842,7 +875,8 @@ async function processLaneUpdate(issue){
   const resultFile=path.join(path.dirname(home),'recovery-lane-install','claim-'+r.sourceSha,'result.json');
   if(!fs.existsSync(resultFile))return null;
   const completeFile=resultFile.replace('result.json','result.complete.json');
-  let result=json(fs.existsSync(completeFile)?completeFile:resultFile);
+  const original=json(resultFile);
+  let result=readRecoveryCompletion(completeFile,original)??original;
   const installed=json(path.join(path.dirname(home),'INSTALL.json'));
   if(result.sourceSha!==r.sourceSha||installed.recoveryLane?.sourceSha!==r.sourceSha||
    sha(direct(path.join(path.dirname(home),'independent-recovery-lane.mjs')))!==installed.recoveryLane.sha256||
@@ -869,8 +903,14 @@ async function processLaneUpdate(issue){
    if(sha(JSON.stringify(protection()))!==result.protectionSha256)return null;
    const owner=json(path.join(path.dirname(home),'receiver/owner.json'));
    if(owner.pid!==process.ppid||owner.pid===result.oldPid||!alive(owner.pid))return null;
-   result={...result,status:'PASS',code:'RECOVERY_INSTALL_COMPLETED_STATE_VERIFIED_AFTER_INTERRUPTION',reconciledAt:new Date().toISOString()};
-   write(completeFile,result,true); // Preserve the interrupted original result.
+   // Validate the third runtime file against the same approved closure before
+   // publishing completion, including when the installer died mid-journal.
+   if(spec.files?.['tools/runner-watchdog.mjs']!==installed.sha256||
+    spec.files?.['tools/independent-recovery-lane.mjs']!==installed.recoveryLane.sha256||
+    spec.files?.['tools/public-controller-tree-readonly.mjs']!==installed.recoveryLane.runtimeVerifierSha256||
+    sha(direct(path.join(path.dirname(home),'public-controller-tree-readonly.mjs')))!==installed.recoveryLane.runtimeVerifierSha256)return null;
+   result=publishRecoveryCompletion(completeFile,original,{...result,status:'PASS',code:'RECOVERY_INSTALL_COMPLETED_STATE_VERIFIED_AFTER_INTERRUPTION',
+    newPid:owner.pid,reconciledAt:new Date().toISOString()});
   }
   if(activeBytes){
    archiveCompletedRecoveryUpdate(path.dirname(active),activeBytes);
