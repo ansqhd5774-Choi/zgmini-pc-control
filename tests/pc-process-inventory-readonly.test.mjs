@@ -5282,3 +5282,24 @@ test('6622 fixed readback distinguishes pre-claim absence from staged original w
   assert.throws(()=>authenticateProcess(requested,env,'handoff'));
  }finally{fs.rmSync(root,{recursive:true,force:true});}
 });
+
+import {inspect6639RecoveryCheckpointReadonly} from '../tools/pc-process-inventory-readonly.mjs';
+test('6639 fixed checkpoint reads only original staged installer diagnostic and rejects mismatched source',()=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'zgmini-6639-'));
+ try{
+  const target='6ea859e219a6b4915cf3ee99c862eeb668513a50',request='pc-63900000-6637-4cde-8fab-202612100005';
+  const stage=path.join(root,'recovery-lane','sources',request);
+  fs.mkdirSync(path.join(stage,'tools'),{recursive:true});
+  const initial=inspect6639RecoveryCheckpointReadonly({root,maintenance:root});
+  assert.equal(initial.scope,'FIXED_6639_READ_ONLY');assert.equal(initial.installerDiagnostic.state,'ABSENT');
+  fs.writeFileSync(path.join(stage,'tools','install-recovery-lane.mjs'),'different bytes');
+  fs.writeFileSync(path.join(stage,'recovery-installer-exit.json'),JSON.stringify({schema:'ZGMINI_RECOVERY_INSTALL_EXIT_V1',sourceSha:target,stage:'OPERATOR_ANCESTRY',status:'AUTOMATION_BLOCKED',exitCode:2,code:'RECOVERY_INSTALL_OPERATOR_UNVERIFIED',at:new Date().toISOString(),private:'DO_NOT_PUBLISH'}));
+  const observed=inspect6639RecoveryCheckpointReadonly({root,maintenance:root});
+  assert.equal(observed.stagedInstaller,'MISMATCH');assert.equal(observed.installerDiagnostic.state,'UNVERIFIED');
+  assert.ok(!JSON.stringify(observed).includes('DO_NOT_PUBLISH'));
+  const original=event('operating'),body=JSON.parse(original.issue.body);
+  const requested={...original,issue:{...original.issue,body:JSON.stringify({...body,probe:'watchdog-6639-checkpoint-readonly'})}};
+  assert.equal(authenticateProcess(requested,env,'operating').watchdog6639CheckpointReadonly,true);
+  assert.throws(()=>authenticateProcess(requested,env,'handoff'));
+ }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
