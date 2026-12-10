@@ -1,0 +1,52 @@
+{
+  "requestId": "pc-2168-native-after-20261210-01",
+  "actualA": {
+    "status": "PASS",
+    "code": "WRITER_APPROVED_PREIMAGE_READONLY",
+    "scopeFileCount": 5,
+    "nativeAfterKeys": [
+      "path",
+      "nativeSourceSha",
+      "nativeManifestSha256",
+      "beforeSha256",
+      "candidateSha256",
+      "afterSha256",
+      "insertions"
+    ],
+    "publicCode": "PUBLIC_RESULT_CODE_REDACTED",
+    "publicHasResult": false,
+    "publicScopeFiles": 0
+  },
+  "bProjection": {
+    "preserved": [
+      "lastPass",
+      "firstFail"
+    ],
+    "hashesReturned": false,
+    "timingReturned": false
+  },
+  "aExecutor": {
+    "status": "PASS",
+    "hasOperationResult": false
+  },
+  "oversize": {
+    "transfer": "SUMMARY_ONLY",
+    "fullInventoryTransferVerified": false,
+    "hasRemoteLocation": false
+  },
+  "operationalWrites": 0,
+  "sourceSha": "18b7346bf2f5bfd8d2861b14079075a529f31f97",
+  "inspectedAt": "2026-12-10T00:16:14.347Z",
+  "statusProjectionReproduction": [
+    {
+      "input": "FAILED",
+      "publicTitle": "Independent Controller B — UNKNOWN"
+    },
+    {
+      "input": "RECOVERY_REQUIRED",
+      "publicTitle": "Independent Controller B — UNKNOWN"
+    }
+  ],
+  "inspectionOnly": true,
+  "runtimeModified": false
+}
