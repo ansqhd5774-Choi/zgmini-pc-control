@@ -410,7 +410,7 @@ export function inspectInstalledRecoveryArchive(requestId,{base=root,io=fs}={}){
 
 // No active install lease never grants another recovery effect.
 export function classifyInactiveInstalledRecovery(requestId,mode,{base=root,io=fs}={}){
- if(!['inspect-installed','reconcile-installed'].includes(mode))
+ if(!['inspect-installed','inspect-installed-final','reconcile-installed'].includes(mode))
   return Object.freeze({schema:'ZGMINI_PC_RECOVERY_RESULT_V1',requestId,
    status:'NO_ACTIVE_INSTALL_LEASE',code:'REUSE_EXISTING_RECOVERY_EVIDENCE',
    changed:false,leaseArchived:null,intakeResumed:null,
@@ -1158,7 +1158,28 @@ export function verifyInstalledRecoveryBackupFiles({snapshotBytes,installedShaBe
  }catch{return false;}
 }
 
-async function reconcileInstalledRecoveryFixed({id,source,g,before,inspectOnly=false}){
+// Route selection is explicit: the new final inspection cannot enter the
+// archive path. Existing lineage-only inspection remains backward compatible.
+export function installedRecoveryMode(mode,hasFixedCase){
+ if(mode==='inspect-installed-final')return 'FINAL_READONLY';
+ if(mode==='inspect-installed')return hasFixedCase?'FIXED_READONLY':'LINEAGE_READONLY';
+ if(mode==='reconcile-installed')return 'RECONCILE';
+ return null;
+}
+export function finishInstalledRecoveryValidation({mode,verdict,requestId,sourceSha,casDigests,prearchive,archive}){
+ need(verdict.status==='INSTALLED_RECONCILIATION_ELIGIBLE',verdict.code);
+ if(mode==='FINAL_READONLY'){
+  need(prearchive()===true,'INSTALLED_RECOVERY_PREARCHIVE_UNVERIFIED');
+  return {schema:'ZGMINI_PC_INSTALLED_RECOVERY_INSPECT_V1',requestId,sourceSha,...verdict,
+   casDigests,prearchiveVerified:true,changed:false,executionAuthorized:false,
+   leaseArchived:false,operationalWrites:0,next:'EXACT_APPROVED_RECONCILIATION_ONLY'};
+ }
+ if(mode==='FIXED_READONLY')return {schema:'ZGMINI_PC_INSTALLED_RECOVERY_INSPECT_V1',
+  requestId,sourceSha,...verdict,changed:false,next:'EXACT_APPROVED_RECONCILIATION_ONLY'};
+ need(mode==='RECONCILE','INSTALLED_RECOVERY_MODE_INVALID');
+ return archive();
+}
+async function reconcileInstalledRecoveryFixed({id,source,g,before,mode}){
  let fixed=fixedInstalledRecoveryCase(id);
  const generic=fixed===null;
  const {verifyRecoveryOperator,protectedSnapshot,loadApprovedPackage}=await import('./update.mjs');
@@ -1403,13 +1424,7 @@ async function reconcileInstalledRecoveryFixed({id,source,g,before,inspectOnly=f
   operatorVerified:true
  };
  const verdict=classifyInstalledReconciliationProof(proof);
- need(verdict.status==='INSTALLED_RECONCILIATION_ELIGIBLE',verdict.code);
- if(inspectOnly)return {schema:'ZGMINI_PC_INSTALLED_RECOVERY_INSPECT_V1',requestId:id,sourceSha:source,...verdict,changed:false,next:'EXACT_APPROVED_RECONCILIATION_ONLY'};
- return archiveInstalledStateTransaction({
-  base:root,requestId:id,sourceSha:source,targetSha,
-  casDigests:cas,ownerBytes:bytes.owner,markerBytes:bytes.marker,
-  ledgerBytes:bytes.ledger,
-  prearchive:()=>{
+ const prearchive=()=>{
    const now=take();
    need(Object.keys(now).every(k=>bytes[k].equals(now[k]))&&
     before.state.ownerAlive===false&&alive(owner.pid)===false&&
@@ -1436,13 +1451,24 @@ async function reconcileInstalledRecoveryFixed({id,source,g,before,inspectOnly=f
     live.markerBytes.equals(bytes.marker),
     'INSTALLED_RECOVERY_FINAL_RUNTIME_DRIFT');
    return true;
-  }
- },INSTALLED_ARCHIVE_AUTH);
-
+ };
+ return finishInstalledRecoveryValidation({mode,verdict,requestId:id,sourceSha:source,casDigests:cas,
+  prearchive:()=>{
+   // Inspection observes but never acquires the transaction reservation.
+   need(!fs.existsSync(path.join(root,'leases/controller-recovery')),
+    'INSTALLED_RECOVERY_OTHER_CLAIM_ACTIVE');
+   return prearchive();
+  },
+  archive:()=>archiveInstalledStateTransaction({
+   base:root,requestId:id,sourceSha:source,targetSha,
+   casDigests:cas,ownerBytes:bytes.owner,markerBytes:bytes.marker,
+   ledgerBytes:bytes.ledger,prearchive
+  },INSTALLED_ARCHIVE_AUTH)
+ });
 }
 export function main(args=process.argv.slice(2)){
  need(process.platform==='win32'&&!process.env.GITHUB_ACTIONS&&!process.env.RUNNER_NAME,'RECOVERY_OPERATOR_WINDOWS_REQUIRED');
- need(args.length===5&&['inspect','inspect-installed','abort-untouched','reconcile-installed'].includes(args[0])&&args[1]==='--request-id'&&args[3]==='--source-sha', 'RECOVERY_USAGE');
+ need(args.length===5&&['inspect','inspect-installed','inspect-installed-final','abort-untouched','reconcile-installed'].includes(args[0])&&args[1]==='--request-id'&&args[3]==='--source-sha', 'RECOVERY_USAGE');
  const [mode,,id,,source]=args;
  need(/^pc-[a-z0-9-]{8,76}$/.test(id)&&/^[a-f0-9]{40}$/.test(source),'RECOVERY_IDENTITY_FORMAT');
  const g=(args,label)=>inspectStep(label,()=>execFileSync('git',args,{cwd:repo,windowsHide:true,maxBuffer:4e6}));
@@ -1452,14 +1478,14 @@ export function main(args=process.argv.slice(2)){
  need(digest(pinned)===digest(toolBytes),'RECOVERY_SOURCE_DRIFT');
  if(!fs.existsSync(path.join(root,'leases/controller-install'))){
   const result=classifyInactiveInstalledRecovery(id,mode);
-  if(mode==='inspect'||mode==='inspect-installed'||mode==='reconcile-installed')
+  if(mode==='inspect'||mode==='inspect-installed'||mode==='inspect-installed-final'||mode==='reconcile-installed')
    return {...result,sourceSha:source};
   need(false,'RECOVERY_ALREADY_RELEASED_NO_RETRY');
  }
  const before=observe(id);
- if(mode==='inspect-installed'&&fixedInstalledRecoveryCase(id)===null)
-   return inspectOriginalInstalledRecovery({id,source,before});
-  if(['reconcile-installed','inspect-installed'].includes(mode))return reconcileInstalledRecoveryFixed({id,source,g,before,inspectOnly:mode==='inspect-installed'});
+ const recoveryMode=installedRecoveryMode(mode,fixedInstalledRecoveryCase(id)!==null);
+ if(recoveryMode==='LINEAGE_READONLY')return inspectOriginalInstalledRecovery({id,source,before});
+ if(recoveryMode!==null)return reconcileInstalledRecoveryFixed({id,source,g,before,mode:recoveryMode});
  const decision=classifyRecovery(before.state);
  let result={schema:'ZGMINI_PC_RECOVERY_RESULT_V1',requestId:id,sourceSha:source,...decision,
   actualControllerSha:before.state.actualSha,operationalWrites:0};
