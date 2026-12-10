@@ -256,6 +256,47 @@ export function archiveDeadLease(directory,isAlive=alive,destination=null){
  fs.renameSync(directory,archived); // Preserve evidence; never delete a lock.
  return archived;
 }
+
+// Observer-only decision; no I/O, no shared runner state or execution authority.
+// A delayed schedule and a missing schedule are not distinguishable immediately.
+export function decideObserverRecovery({now,workflow,inventory,claim}={}){
+ const unknown=reason=>({action:'NONE',reason});
+ const period=900000,offset=540000,grace=1800000;
+ if(!Number.isSafeInteger(now)||now<grace+period)return unknown('CLOCK_UNVERIFIED');
+ if(workflow?.id!==420165650||workflow?.path!=='.github/workflows/agent-handoff-proactive-diagnostics.yml')
+  return unknown('WORKFLOW_IDENTITY_UNVERIFIED');
+ if(workflow.state!=='active')return unknown('WORKFLOW_INACTIVE');
+ if(!inventory||inventory.complete!==true||!Array.isArray(inventory.runs)||
+    !Number.isSafeInteger(inventory.observedAt)||inventory.observedAt>now||
+    now-inventory.observedAt>60000)return unknown('INVENTORY_UNVERIFIED');
+ const slot=Math.floor((now-grace-offset)/period)*period+offset;
+ if(!Number.isSafeInteger(inventory.coveredSince)||inventory.coveredSince>slot)
+  return unknown('INVENTORY_UNVERIFIED');
+ const ids=new Set();
+ let recent=false;
+ for(const run of inventory.runs){
+  const at=Date.parse(run?.created_at);
+  if(!Number.isSafeInteger(run?.id)||run.id<1||ids.has(run.id)||
+     run.workflow_id!==workflow.id||run.head_branch!=='main'||
+     !Number.isFinite(at)||at>inventory.observedAt||
+     typeof run.event!=='string'||typeof run.status!=='string')
+   return unknown('INVENTORY_UNVERIFIED');
+  ids.add(run.id);
+  if(run.status!=='completed')return unknown('ACTIVE_OR_UNKNOWN_RUN');
+  if(at>=slot&&(run.event==='schedule'||run.event==='workflow_dispatch')&&run.conclusion==='success')
+   recent=true;
+  // A new scheduled/dispatch run, even failed or skipped, is not a missing event.
+  if(at>=slot&&(run.event==='schedule'||run.event==='workflow_dispatch'))
+   recent=true;
+ }
+ if(recent)return unknown('RUN_ALREADY_OBSERVED');
+ // Durable receipt ownership/reconciliation must be verified by an adapter.
+ if(claim?.verified!==true||!['CLEAR','PENDING','UNKNOWN','COMPLETE'].includes(claim.state))
+  return unknown('CLAIM_UNVERIFIED');
+ if(claim.state!=='CLEAR')return unknown('RECOVERY_ALREADY_RECORDED');
+ return {action:'CANDIDATE_ONLY',reason:'SCHEDULE_GAP',slot};
+}
+
 function workflowActive(){return JSON.parse(execFileSync(gh,['api','repos/ansqhd5774-Choi/zgmini-pc-control/actions/workflows/pc-job.yml'],{encoding:'utf8',windowsHide:true,timeout:20000})).state==='active';}
 function verifyController(){
  const host=read(path.join(control,'host.json'));

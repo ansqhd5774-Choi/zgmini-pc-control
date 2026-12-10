@@ -270,3 +270,27 @@ test('handoff GitHub I/O yields to independent timers and retains limits',async(
  callback(null,'[]');assert.equal(await pending,'[]');
  await assert.rejects(handoffGhRead([],(_e,_a,_o,done)=>done(Error('offline'))),/offline/);
 });
+
+ 
+import {decideObserverRecovery} from '../tools/runner-watchdog.mjs';
+test('Observer gap candidate is scoped, read-only and independent of PC locks',()=>{
+ const now=Date.parse('2026-12-10T09:10:00Z');
+ const input={now,workflow:{id:420165650,path:'.github/workflows/agent-handoff-proactive-diagnostics.yml',state:'active'},
+  inventory:{complete:true,observedAt:now,coveredSince:now-3600000,runs:[]},
+  claim:{verified:true,state:'CLEAR'}};
+ const decide=overrides=>decideObserverRecovery({...input,...overrides});
+ const candidate=decide({});
+ assert.deepEqual(candidate,{action:'CANDIDATE_ONLY',reason:'SCHEDULE_GAP',slot:Date.parse('2026-12-10T08:39:00Z')});
+ assert.deepEqual(decide({controllerLocked:true,writerLocked:true,runnerBusy:true}),candidate);
+ for(const state of ['PENDING','UNKNOWN','COMPLETE'])assert.equal(decide({claim:{verified:true,state}}).reason,'RECOVERY_ALREADY_RECORDED');
+ assert.equal(decide({claim:{verified:false,state:'CLEAR'}}).reason,'CLAIM_UNVERIFIED');
+ assert.equal(decide({workflow:{...input.workflow,state:'disabled_manually'}}).reason,'WORKFLOW_INACTIVE');
+ assert.equal(decide({workflow:{...input.workflow,id:1}}).reason,'WORKFLOW_IDENTITY_UNVERIFIED');
+ for(const inventory of [{...input.inventory,complete:false},{...input.inventory,observedAt:now-60001},{...input.inventory,coveredSince:now}])
+  assert.equal(decide({inventory}).reason,'INVENTORY_UNVERIFIED');
+ const run={id:123,workflow_id:420165650,head_branch:'main',created_at:new Date(now-120000).toISOString(),event:'schedule',status:'completed',conclusion:'failure'};
+ assert.equal(decide({inventory:{...input.inventory,runs:[run]}}).reason,'RUN_ALREADY_OBSERVED');
+ assert.equal(decide({inventory:{...input.inventory,runs:[{...run,status:'queued'}]}}).reason,'ACTIVE_OR_UNKNOWN_RUN');
+ assert.equal(decide({inventory:{...input.inventory,runs:[{...run,workflow_id:1}]}}).reason,'INVENTORY_UNVERIFIED');
+ assert.equal(decide({inventory:{...input.inventory,runs:[{...run,event:'issues'}]}}).action,'CANDIDATE_ONLY');
+});
