@@ -873,3 +873,59 @@ test('final inspection of an inactive lease never authorizes another recovery ef
   assert.deepEqual(fs.readdirSync(base),[]);
  }finally{fs.rmSync(base,{recursive:true,force:true});}
 });
+
+import {verifyWatchdogRecoveryBinding} from '../tools/maintenance-recovery.mjs';
+function watchdogRecoveryBindingFixture(){
+ const stageId='pc-65680000-6667-4b81-9c31-202612100013',originalId='pc-update-65680000-2026-4910-8000-000000000006';
+ const source='a'.repeat(40),targetSha='b'.repeat(40),manifestSha='c'.repeat(64),issueNumber=6672;
+ const body=JSON.stringify({schema:'ZGMINI_PC_MAINTENANCE_REQUEST_V1',requestId:stageId,
+  chatId:'chat-recovery-test',operation:'controller-installed-recovery',controlRepository:'ansqhd5774-Choi/zgmini-pc-control',
+  targetControllerSha:targetSha,approvalManifestSha256:manifestSha,originalRequestId:originalId});
+ const now=Date.parse('2026-12-10T13:00:00Z');
+ return {stageId,originalId,source,targetSha,manifestSha,now,workerPid:20,
+  stage:{sourceSha:source,specSha256:manifestSha,mainSha:'d'.repeat(40)},
+  record:{schema:'ZGMINI_INDEPENDENT_RECOVERY_RECEIPT_V1',requestId:stageId,originalRequestId:originalId,
+   issueNumber,status:'RUNNING',code:'RECOVERY_LANE_CLAIMED',bodyDigest:createHash('sha256').update(body).digest('hex')},
+  claim:{requestId:stageId,originalRequestId:originalId,issueNumber},
+  issue:{number:issueNumber,state:'open',title:'pc-independent-controller-recovery',user:{login:'ansqhd5774-Choi',id:327938088},
+   labels:[{name:'pc-maintenance'}],body},
+  installed:{sha256:'e'.repeat(64),recoveryLane:{schema:'ZGMINI_INDEPENDENT_RECOVERY_LANE_V1',sourceSha:'f'.repeat(40),sha256:'1'.repeat(64)}},
+  owner:{pid:10,nonce:'12345678-1234-4234-8234-123456789abc'},
+  heartbeat:{pid:20,watchdogPid:10,sourceSha:'f'.repeat(40),bindingStatus:'BOUND',phase:'POLLING',status:'LISTENING',at:'2026-12-10T12:59:55Z'}};
+}
+test('Watchdog recovery binding admits only exact active request and effect identity',()=>{
+ assert.equal(verifyWatchdogRecoveryBinding(watchdogRecoveryBindingFixture()),true);
+});
+for(const [name,mutate] of [
+ ['old unknown effect',f=>f.record.status='UNKNOWN'],
+ ['unclaimed request',f=>f.record.code='QUEUED'],
+ ['missing claim',f=>delete f.claim],
+ ['different claim',f=>f.claim.requestId='pc-other'],
+ ['different original',f=>f.claim.originalRequestId='pc-update-other'],
+ ['different issue',f=>f.claim.issueNumber++],
+ ['revoked issue',f=>f.issue.state='closed'],
+ ['wrong owner',f=>f.issue.user.id=1],
+ ['missing label',f=>f.issue.labels=[]],
+ ['changed body',f=>f.issue.body+=' '],
+ ['wrong staged source',f=>f.stage.sourceSha='0'.repeat(40)],
+ ['wrong manifest',f=>f.stage.specSha256='0'.repeat(64)],
+ ['unbound worker',f=>f.heartbeat.bindingStatus='UNKNOWN'],
+ ['idle worker',f=>f.heartbeat.phase='IDLE'],
+ ['wrong worker',f=>f.heartbeat.pid++],
+ ['wrong Watchdog',f=>f.heartbeat.watchdogPid++],
+ ['wrong worker source',f=>f.heartbeat.sourceSha='0'.repeat(40)],
+ ['stale heartbeat',f=>f.now+=60000],
+ ['future heartbeat',f=>f.now-=60000],
+ ['invalid nonce',f=>f.owner.nonce='bad'],
+ ['unexpected path',f=>f.stageId='../other'],
+])test('Watchdog recovery binding rejects '+name,()=>{const f=watchdogRecoveryBindingFixture();mutate(f);assert.equal(verifyWatchdogRecoveryBinding(f),false);});
+test('Watchdog origin opt-in preserves desktop policy and requires a positive WMI response',()=>{
+ const s=fs.readFileSync(new URL('../tools/maintenance-recovery.mjs',import.meta.url),'utf8');
+ const block=s.slice(s.indexOf('function verifyInstalledRecoveryOrigin('),s.indexOf('async function reconcileInstalledRecoveryFixed('));
+ assert.match(block,/approval\.watchdogOrigin!=='ATTEST_RECOVERY_V1'/);
+ assert.match(block,/verifyRecoveryOperator\(0,\{sourceDesktopAncestry:id===REC5259\}\)/);
+ assert.match(block,/WATCHDOG_RECOVERY_CHILD_ATTESTED/);
+ assert.match(block,/policy\.sourceSha\+':\\?'\+gitPath|policy\.sourceSha\+':'\+gitPath/);
+ assert.match(block,/RECOVERY_WATCHDOG_ORIGIN_APPROVAL_DRIFT/);
+ assert.match(s,/if\(origin==='WATCHDOG'\)need\(verifyOrigin\(\)==='WATCHDOG'/);
+});
