@@ -2,7 +2,7 @@
 // task/ACL changes, Controller replacement, or request replay.
 import fs from 'node:fs';
 import path from 'node:path';
-import {createHash} from 'node:crypto';
+import {createHash,randomUUID} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {validateRemoteRefreshBinding} from './independent-cas-remote-refresh-contract.mjs';
@@ -727,6 +727,51 @@ async function reconcileLateInstall(id,writerSuccessor=null,{automatic=false,man
  }
  fail('INSTALL_RECOVERY_POSTRELEASE_HEALTH_UNVERIFIED');
 }
+// Share the recovery installer's existing atomic active directory, not the
+// Controller-wide installation lease. The CAS owner intentionally has no
+// sourceSha field: older recovery receivers must never reconcile this claim
+// as a recovery-lane update, even for the same target commit.
+// Uncertain effects retain the claim. No elapsed-time or dead-PID takeover.
+export function acquireWatchdogCasTransition(root,{requestId,targetSourceSha,approvalSha256}={}){
+ need(/^[a-f0-9-]{36}$/.test(requestId??'')&&/^[a-f0-9]{40}$/.test(targetSourceSha??'')&&
+  /^[a-f0-9]{64}$/.test(approvalSha256??''),'INSTALL_WATCHDOG_TRANSITION_BINDING_INVALID');
+ need(path.isAbsolute(root),'INSTALL_WATCHDOG_TRANSITION_ROOT_INVALID');
+ // Require the actual fixed directory, not an alias, before creating a claim.
+ for(let p=path.resolve(root);;p=path.dirname(p)){
+  direct(p,true);if(path.dirname(p)===p)break;
+ }
+ const area=path.join(root,'recovery-lane-install');
+ try{fs.mkdirSync(area);}catch(e){if(e.code!=='EEXIST')throw e;}
+ direct(area,true);
+ const active=path.join(area,'active'),ownerFile=path.join(active,'owner.json');
+ try{fs.mkdirSync(active);}catch(e){
+  if(e.code==='EEXIST')fail('INSTALL_WATCHDOG_TRANSITION_BUSY');
+  throw e;
+ }
+ const owner={schema:'ZGMINI_WATCHDOG_CAS_TRANSITION_V1',pid:process.pid,nonce:randomUUID(),
+  requestId,targetSourceSha,approvalSha256,at:new Date().toISOString()};
+ const raw=Buffer.from(JSON.stringify(owner)+'\n');
+ const fd=fs.openSync(ownerFile,'wx');
+ try{fs.writeFileSync(fd,raw);fs.fsyncSync(fd);}finally{fs.closeSync(fd);}
+ let released=false;
+ const assertOwned=()=>{
+  need(!released,'INSTALL_WATCHDOG_TRANSITION_ALREADY_RELEASED');
+  direct(area,true);direct(active,true);direct(ownerFile);
+  need(fs.readFileSync(ownerFile).equals(raw),'INSTALL_WATCHDOG_TRANSITION_OWNER_CHANGED');
+  return true;
+ };
+ return {assertOwned,release(){
+  assertOwned();
+  need(fs.readdirSync(active).length===1,'INSTALL_WATCHDOG_TRANSITION_CONTENTS_CHANGED');
+  const archived=path.join(area,'cas-released-'+owner.nonce);
+  need(!fs.existsSync(archived),'INSTALL_WATCHDOG_TRANSITION_ARCHIVE_EXISTS');
+  // Atomically remove the active name, preserving the exact owner evidence.
+  fs.renameSync(active,archived);released=true;
+  direct(path.join(archived,'owner.json'));
+  need(fs.readFileSync(path.join(archived,'owner.json')).equals(raw),'INSTALL_WATCHDOG_TRANSITION_ARCHIVE_DRIFT');
+ }};
+}
+
 export async function main(args=process.argv.slice(2),candidateEvidence={}){
  const operatorSession=process.platform==='win32'&&!process.env.GITHUB_ACTIONS&&!process.env.RUNNER_NAME;
  let preflightContext=null;
@@ -818,11 +863,20 @@ export async function main(args=process.argv.slice(2),candidateEvidence={}){
  }
  const journal=home+'/independent-cas-install-'+a.requestId+'.json',backup=home+'/backups/independent-cas-'+a.requestId;
  need(!fs.existsSync(journal)&&!fs.existsSync(backup),'INSTALL_REQUEST_CONSUMED');
- const lock=acquireMaintenanceLock(maint,'controller-install');
+ // Existing recovery installers already contend on this same atomic name.
+ // Acquire before the existing Controller lease and before any effect claim.
+ const transition=acquireWatchdogCasTransition(home,{requestId:a.requestId,targetSourceSha:a.sourceSha,approvalSha256:hash(manifestBytes)});
+ let lock;
+ try{
+  transition.assertOwned();
+  need(hash(fs.readFileSync(install))===a.preimageManifestSha256&&hash(fs.readFileSync(script))===a.preimageSourceSha256,'INSTALL_CAS_MISMATCH');
+  lock=acquireMaintenanceLock(maint,'controller-install');
+ }catch(e){transition.release();throw e;}
  let stage='CLAIMED',rotated=false,lockReleased=false;
  const written=[];
  const record=(status,code)=>{const result={schema:'ZGMINI_INDEPENDENT_CAS_INSTALL_RESULT_V1',requestId:a.requestId,status,code,stage,sourceSha:a.sourceSha,at:new Date().toISOString()};fs.writeFileSync(journal,JSON.stringify(result,null,2)+'\n');return result;};
  try{
+  transition.assertOwned();
   fs.writeFileSync(journal,JSON.stringify({requestId:a.requestId,status:'RUNNING',stage})+'\n',{flag:'wx'});
   fs.mkdirSync(backup);
   for(const p of [script,install]){
@@ -846,6 +900,7 @@ export async function main(args=process.argv.slice(2),candidateEvidence={}){
   need(hash(fs.readFileSync(install))===a.preimageManifestSha256&&hash(fs.readFileSync(script))===a.preimageSourceSha256&&readTrustedReceiptAclDigest().sha256===a.receiptPathAclSha256,'INSTALL_PREWRITE_CAS_MISMATCH');
   if(upgrading){const latest=readInstalledBundlePreimage(load(install),prior);need(latest.manifestSha256===a.preimageBundleManifestSha256&&samePinnedFiles(latest.files,a.preimageBundleFiles,prior),'INSTALL_PREWRITE_BUNDLE_CAS_MISMATCH');}
   for(const d of destinations){
+   transition.assertOwned();
    // The only added directory is the fixed, hash-pinned read-only snapshot.
    if(d.rel.startsWith('tools/independent-writer/')){
     const dir=path.join(control,'tools/independent-writer');
@@ -873,6 +928,7 @@ export async function main(args=process.argv.slice(2),candidateEvidence={}){
     }else{fs.writeFileSync(tmp,'',{flag:'wx'});createdTemp=true;}
     fs.writeFileSync(tmp,d.bytes);
     need(hash(fs.readFileSync(tmp))===hash(d.bytes),'INSTALL_STAGED_BYTES_MISMATCH');
+    transition.assertOwned();
     fs.renameSync(tmp,d.file);createdTemp=false;
     written.push({...d,previousBytes});
    }catch(e){
@@ -882,10 +938,10 @@ export async function main(args=process.argv.slice(2),candidateEvidence={}){
   }
   stage='STAGED';
   need(JSON.stringify(protection())===JSON.stringify(before.protectedState),'INSTALL_PROTECTION_DRIFT');
-  witness('PROBE',before.owner.pid);
+  transition.assertOwned();witness('PROBE',before.owner.pid);
   // Exactly one bounded, already existing Guardian-owned process rotation.
   rotated=true;stage='ROTATION_REQUESTED';record('RUNNING','INSTALL_GUARDIAN_ROTATION_REQUESTED');
-  witness('ACTIVATE',before.owner.pid);
+  transition.assertOwned();witness('ACTIVATE',before.owner.pid);
   for(let i=0;i<55;i++){
    await wait(1000);
    let owner;try{owner=load(home+'/receiver/owner.json');}catch{continue;}
@@ -898,7 +954,7 @@ export async function main(args=process.argv.slice(2),candidateEvidence={}){
      for(const d of destinations){direct(d.file);need(fs.readFileSync(d.file).equals(d.bytes),'INSTALL_POSTCHECK_BYTES_MISMATCH');}
      assertCurrentRefreshExternalPins(a);
       stage='READY2_AND_POSTCHECK_VERIFIED';
-     lock.release();lockReleased=true;
+     transition.assertOwned();lock.release();lockReleased=true;
      for(let k=0;k<35;k++){
       const live=load(home+'/STATUS.json'),current=load(home+'/receiver/owner.json');
       need(current.pid===owner.pid&&current.nonce===owner.nonce,'INSTALL_POSTRELEASE_OWNER_CHANGED');
@@ -906,7 +962,9 @@ export async function main(args=process.argv.slice(2),candidateEvidence={}){
        witness('ATTEST',owner.pid);
        need(readTrustedReceiptAclDigest().sha256===a.receiptPathAclSha256&&JSON.stringify(protection())===JSON.stringify(before.protectedState),'INSTALL_POSTRELEASE_DRIFT');
        for(const d of destinations){direct(d.file);need(fs.readFileSync(d.file).equals(d.bytes),'INSTALL_POSTRELEASE_BYTES_MISMATCH');}
-       stage='HEALTHY_AFTER_RELEASE';return record('PASS','INDEPENDENT_CAS_INSTALLED_AND_GUARDIAN_ATTESTED');
+       transition.assertOwned();
+       stage='HEALTHY_AFTER_RELEASE';const result=record('PASS','INDEPENDENT_CAS_INSTALLED_AND_GUARDIAN_ATTESTED');
+       transition.release();return result;
       }
       await wait(1000);
      }
@@ -919,7 +977,9 @@ export async function main(args=process.argv.slice(2),candidateEvidence={}){
   fail('INSTALL_NEW_ORIGIN_UNVERIFIED');
  }catch(e){
   if(!rotated){
+   transition.assertOwned();
    for(const d of written.reverse()){
+    transition.assertOwned();
     need(fs.readFileSync(d.file).equals(d.bytes),'INSTALL_ROLLBACK_CAS_MISMATCH');
     if(d.previousBytes){
      const rollbackTmp=d.file+'.'+a.requestId+'.rollback.tmp';
@@ -929,7 +989,7 @@ export async function main(args=process.argv.slice(2),candidateEvidence={}){
      need(fs.readFileSync(d.file).equals(d.previousBytes),'INSTALL_ROLLBACK_VERIFY_MISMATCH');
     }else fs.unlinkSync(d.file);
    }
-   lock.release();return record('ROLLED_BACK',e.code??'INSTALL_PREACTIVATION_FAILED');
+   lock.release();const result=record('ROLLED_BACK',e.code??'INSTALL_PREACTIVATION_FAILED');transition.release();return result;
   }
   if(!lockReleased)lock.holdForRecovery();
   return record('STATE_UNKNOWN',e.code??'INSTALL_ACTIVATION_UNVERIFIED');
