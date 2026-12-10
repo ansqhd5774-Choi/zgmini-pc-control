@@ -5260,3 +5260,25 @@ test('R3 existing watchdog A reports matching fixed recovery component hashes wi
   assert.equal(inspectR3WatchdogPreimageReadonly({watchdogHome:home}).status,'PASS');
  }finally{fs.rmSync(home,{recursive:true,force:true});}
 });
+
+import {inspect6622RecoveryCheckpointReadonly} from '../tools/pc-process-inventory-readonly.mjs';
+test('6622 fixed readback distinguishes pre-claim absence from staged original without effect',()=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'zgmini-6622-'));
+ try{
+  const target='88e589fa5ef5bbe89afeb98e5a1552972ed7e1e9',spec='fc81c9bf7f3497e5928b63ae273ae5ec8dccadc18e1d168f2d8a13151a95c97a';
+  const claim=path.join(root,'recovery-lane-install','claim-'+target);
+  const initial=inspect6622RecoveryCheckpointReadonly({root,maintenance:root});
+  assert.equal(initial.claimDirectory,'ABSENT');assert.equal(initial.installResult,'ABSENT');
+  fs.mkdirSync(claim,{recursive:true});
+  fs.writeFileSync(path.join(claim,'result.json'),JSON.stringify({sourceSha:target,sourceMainSpecSha256:spec,status:'PREPARED',code:'RECOVERY_INSTALL_TEST_FAILURE',private:'DO_NOT_PUBLISH'}));
+  const observed=inspect6622RecoveryCheckpointReadonly({root,maintenance:root});
+  assert.equal(observed.installResult,'PREPARED');assert.equal(observed.installCode,'RECOVERY_INSTALL_TEST_FAILURE');
+  assert.equal(observed.operationalWrites,0);assert.ok(!JSON.stringify(observed).includes('DO_NOT_PUBLISH'));
+  fs.writeFileSync(path.join(claim,'result.json'),JSON.stringify({sourceSha:target,status:'PASS'}));
+  assert.equal(inspect6622RecoveryCheckpointReadonly({root,maintenance:root}).installResult,'UNVERIFIED');
+  const original=event('operating'),body=JSON.parse(original.issue.body);
+  const requested={...original,issue:{...original.issue,body:JSON.stringify({...body,probe:'watchdog-6622-checkpoint-readonly'})}};
+  assert.equal(authenticateProcess(requested,env,'operating').watchdog6622CheckpointReadonly,true);
+  assert.throws(()=>authenticateProcess(requested,env,'handoff'));
+ }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
