@@ -2035,9 +2035,10 @@ export function createMaintenanceAgent({
     const worker={requestId:raw.requestId,promise:null};
     writerWorker=worker;
     worker.promise=Promise.resolve().then(async()=>{
-      let entry=held.entry,invoked=false;
+      let entry=held.entry,invoked=false,preparationStage='ACCEPT_REQUEST';
       try{
         entry=await acknowledgeAcceptedRequest(entry);
+        preparationStage='INSTALLED_SOURCE';
         const installedFile=path.join(root,'MAINTENANCE_INSTALL.json'),stat=fs.lstatSync(installedFile);
         if(!stat.isFile()||stat.isSymbolicLink()||stat.nlink!==1||stat.size<1||stat.size>131072)
           throw coded('WRITER_B_STAGE_INSTALLED_SOURCE_STOP');
@@ -2049,15 +2050,20 @@ export function createMaintenanceAgent({
               fs.readFileSync(installedFile).equals(installedBytes);
           }catch{return false;}
         };
+        preparationStage='ORIGIN_VERIFY';
         if(!verifyOrigin())throw coded('WRITER_B_INDEPENDENT_ORIGIN_STOP');
+        preparationStage='CONTROL_STAGE';
         const staged=await writerSourceCheckout({installed,requestId:raw.requestId},{execFileImpl,ghBinary});
         if(staged?.sourceSha!==installed.sourceSha||!verifyOrigin())
           throw coded('WRITER_B_STAGE_CONTROL_SOURCE_STOP');
+        preparationStage='MAIN_SHA';
         const mainSha=(await getJson('branches/main'))?.commit?.sha;
         if(!isSha(mainSha))throw coded('WRITER_B_APPROVAL_MAIN_STOP');
+        preparationStage='ADAPTER_LOAD';
         const adapter=await writerAdapterLoad(staged.entry);
         if(typeof adapter?.executeIndependentWriterB!=='function'||!verifyOrigin())
           throw coded('WRITER_B_STAGE_ADAPTER_STOP');
+        preparationStage='REPLAN_VALIDATION';
         let restoredWriterReplan;
         if(raw.schema===INDEPENDENT_WRITER_REPLAN_SCHEMA){
           const priorFile=ledgerPath(raw.replanFromRequestId),priorStat=fs.lstatSync(priorFile);
@@ -2067,6 +2073,7 @@ export function createMaintenanceAgent({
             originalIssue:await getJson('issues/'+raw.replanFromIssueNumber),
             originalLedger:loadLedger(raw.replanFromRequestId)});
         }
+        preparationStage='ADAPTER_EXECUTION';
         const result=await adapter.executeIndependentWriterB({repository,identity,issue:actual,
           controlSha:installed.sourceSha,getIssue:number=>getJson('issues/'+number),
           restoredWriterReplan,
@@ -2081,7 +2088,7 @@ export function createMaintenanceAgent({
           ...writerImportDiagnosticProjection(error),...(!invoked?writerGuardDiagnosticProjection(error):{})},
           invoked?'WRITER_B_OUTCOME_UNKNOWN_NO_REPLAY':
            /^WRITER_(?:B|NATIVE)_[A-Z0-9_]{1,70}$/.test(error?.code??error?.message??'')?
-            (error.code??error.message):'WRITER_B_RECEIVER_PREPARATION_STOP'));
+            (error.code??error.message):`WRITER_B_PREP_${preparationStage}_STOP`));
       }
     }).catch(()=>{/* Preserve the existing durable claim; never replay. */})
       .finally(()=>{if(writerWorker===worker)writerWorker=null;});
