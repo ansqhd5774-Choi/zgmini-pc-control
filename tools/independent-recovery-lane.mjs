@@ -444,12 +444,125 @@ export function decideSupervisorReconnect({host,status,owner,ownerAlive,children
  return ownerAlive===false&&childrenAlive===false?'RECONNECT_VERIFIED_INSTALLED':'OWNER_UNVERIFIED';
 }
 
+// A completed Desktop continuation has its own approved source, but never a
+// new effect claim. Verify immutable historical evidence, not current mutable
+// runtime files (which may legitimately have advanced since the archive).
+export function verifyContinuationArchive({r,originalBytes,continuationBytes,evidence}={}){
+ try{
+  const {receiptBytes,claimBytes,journalBytes,archiveBytes,ownerBytes,markerBytes,ledgerBytes,stageBytes,
+   installLeaseAbsent,recoveryLeaseAbsent}=evidence;
+  if(r.inspect||!id.test(r.requestId)||!original.test(r.originalRequestId)||
+   installLeaseAbsent!==true||recoveryLeaseAbsent!==true||
+   ![originalBytes,continuationBytes,receiptBytes,claimBytes,journalBytes,archiveBytes,ownerBytes,markerBytes,ledgerBytes,stageBytes].every(Buffer.isBuffer))return null;
+  const old=validateRecoveryLaneSpec(originalBytes,r);
+  const next=validateRecoveryLaneSpec(continuationBytes,{...r,approvalManifestSha256:sha(continuationBytes)});
+  if(isPreSwitch(old)||isPreSwitch(next)||old.sourceSha===next.sourceSha||
+   old.continuation!==undefined||next.watchdogOrigin!==undefined)return null;
+  const c=next.continuation,receipt=JSON.parse(receiptBytes),claim=JSON.parse(claimBytes),
+   journal=JSON.parse(journalBytes),done=JSON.parse(archiveBytes),stage=JSON.parse(stageBytes);
+  const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+  const scope=o=>Object.fromEntries(Object.entries(o).filter(([k])=>!['sourceSha','files','continuation'].includes(k)));
+  if(!same(scope(old),scope(next))||
+   !exact(c,['schema','requestId','issueNumber','originalApprovalSha256','receiptSha256','claimSha256'])||
+   c.schema!=='ZGMINI_INSTALLED_RECOVERY_CONTINUATION_V1'||c.requestId!==r.requestId||c.issueNumber!==r.issueNumber||
+   c.originalApprovalSha256!==sha(originalBytes)||c.receiptSha256!==sha(receiptBytes)||c.claimSha256!==sha(claimBytes)||
+   receipt.schema!=='ZGMINI_INDEPENDENT_RECOVERY_RECEIPT_V1'||receipt.requestId!==r.requestId||
+   receipt.issueNumber!==r.issueNumber||receipt.originalRequestId!==r.originalRequestId||receipt.bodyDigest!==r.bodyDigest||
+   receipt.status!=='UNKNOWN'||receipt.code!=='RECOVERY_LANE_RESULT_NOT_VERIFIED'||receipt.leaseArchived===true||
+   !exact(claim,['requestId','issueNumber','originalRequestId'])||
+   claim.requestId!==r.requestId||claim.issueNumber!==r.issueNumber||claim.originalRequestId!==r.originalRequestId||
+   stage.sourceSha!==old.sourceSha||stage.specSha256!==sha(originalBytes)||!/^[a-f0-9]{40}$/.test(stage.mainSha??''))return null;
+  if(journal.schema!=='ZGMINI_INSTALLED_RECOVERY_CONTINUATION_JOURNAL_V1'||
+   journal.requestId!==r.originalRequestId||journal.originalRecoveryRequestId!==r.requestId||
+   journal.originalReceiptSha256!==c.receiptSha256||journal.originalClaimSha256!==c.claimSha256||
+   journal.approvalSha256!==sha(continuationBytes)||journal.status!=='CONTINUATION_STARTED'||
+   journal.originalRequestRetried!==false||!Number.isSafeInteger(journal.pid)||journal.pid<=0)return null;
+  const times=[receipt.at,journal.at,done.archivedAt].map(v=>Date.parse(v));
+  if(!times.every(Number.isFinite)||times[0]>times[1]||times[1]>times[2])return null;
+  if(done.schema!=='ZGMINI_PC_INSTALLED_RECOVERY_RESULT_V1'||
+   done.status!=='RECOVERED_INSTALLED_STATE'||done.code!=='INSTALLED_RUNTIME_RECOVERED_HISTORIC_POSTCHECK_UNKNOWN'||
+   done.requestId!==r.originalRequestId||done.installedSha!==r.targetControllerSha||done.sourceSha!==next.sourceSha||
+   done.leaseArchived!==true||done.historicalLedgerPreserved!==true||done.historicalPostcheck!=='OUTCOME_UNKNOWN'||
+   done.originalPostcheckVerified!==false||done.originalRequestRetried!==false||done.controllerChanged!==false||
+   done.workflowChanged!==false||done.writerChanged!==false||done.dbD1Writes!==0||
+   !Array.isArray(done.failedChecks)||done.failedChecks.length!==0||!exact(done.casDigests,casKeys)||
+   !casKeys.every(k=>done.casDigests[k]===old.casDigests[k])||
+   sha(ownerBytes)!==old.casDigests.ownerSha256||sha(markerBytes)!==old.casDigests.markerSha256||
+   sha(ledgerBytes)!==old.casDigests.ledgerSha256)return null;
+  return {schema:'ZGMINI_RECOVERY_CONTINUATION_RECONCILIATION_V1',requestId:r.requestId,
+   originalRequestId:r.originalRequestId,issueNumber:r.issueNumber,bodyDigest:r.bodyDigest,
+   status:'PASS',code:'RECOVERY_LANE_CONTINUATION_ARCHIVE_RECONCILED',leaseArchived:true,
+   historicalPostcheck:'OUTCOME_UNKNOWN',originalRequestRetried:false,originalReceiptPreserved:true,
+   originalReceiptSha256:sha(receiptBytes),originalClaimSha256:sha(claimBytes),
+   originalApprovalSha256:sha(originalBytes),continuationApprovalSha256:sha(continuationBytes),
+   journalSha256:sha(journalBytes),archiveSha256:sha(archiveBytes),sourceSha:next.sourceSha,archivedAt:done.archivedAt};
+ }catch{return null;}
+}
+// undefined: legacy route, null: continuation evidence incomplete. The
+// original UNKNOWN is never rewritten. A saved positive proof is historical
+// delivery evidence, not an admission cache; reverify all local digests.
+export async function reconcileCompletedContinuation(r,p){
+ const first=p.readEvidence();
+ if(first===undefined||first===null)return first;
+ const saved=p.loadSaved();
+ let originalBytes,continuationBytes;
+ if(saved){
+  originalBytes=Buffer.from(saved.originalApprovalBase64??'','base64');
+  continuationBytes=Buffer.from(saved.continuationApprovalBase64??'','base64');
+ }else{
+  [originalBytes,continuationBytes]=await Promise.all([p.readApproval('installed'),p.readApproval('continuation')]);
+ }
+ const evidence=p.readEvidence();
+ if(!evidence)return null;
+ const result=verifyContinuationArchive({r,originalBytes,continuationBytes,evidence});
+ if(!result)return null;
+ if(saved){
+  need(JSON.stringify(saved.result)===JSON.stringify(result),'RECOVERY_CONTINUATION_SAVED_PROOF_DRIFT');
+ }else{
+  p.saveVerified({result,originalApprovalBase64:originalBytes.toString('base64'),
+   continuationApprovalBase64:continuationBytes.toString('base64')});
+ }
+ return result;
+}
+function continuationEvidence(r,file){
+ const effect=sha('INSTALLED_RECOVERY:'+r.originalRequestId);
+ const journal=path.join(maintenance,'requests','continuation-'+effect+'.json');
+ if(!fs.existsSync(journal))return undefined;
+ if(fs.existsSync(maintenance+'/leases/controller-install')||fs.existsSync(maintenance+'/leases/controller-recovery'))return null;
+ const dir=path.join(maintenance,'recovery');direct(dir,true);
+ const files=fs.readdirSync(dir).filter(n=>n.startsWith(r.originalRequestId+'-installed-')&&n.endsWith('.complete.json'));
+ if(files.length!==1)return null;
+ const archive=path.join(dir,files[0]),archived=archive.replace(/\.complete\.json$/,'.lease');
+ return {receiptBytes:direct(file),claimBytes:direct(path.join(maintenance,'requests','effect-'+effect+'.json')),
+  journalBytes:direct(journal),archiveBytes:direct(archive),ownerBytes:direct(path.join(archived,'owner.json')),
+  markerBytes:direct(path.join(archived,'RECOVERY_REQUIRED.json')),
+  ledgerBytes:direct(path.join(maintenance,'ledger',r.originalRequestId+'.json')),
+  stageBytes:direct(path.join(home,'sources',r.requestId,'.recovery-stage.json')),
+  installLeaseAbsent:!fs.existsSync(maintenance+'/leases/controller-install'),
+  recoveryLeaseAbsent:!fs.existsSync(maintenance+'/leases/controller-recovery')};
+}
+async function readContinuationApproval(r,kind){
+ need(['installed','continuation'].includes(kind),'RECOVERY_CONTINUATION_APPROVAL_KIND_INVALID');
+ const f=await api('contents/approvals/maintenance-recoveries/'+r.originalRequestId+'.'+kind+'.json?ref=main');
+ const b=Buffer.from(f.content??'','base64');
+ need(f.type==='file'&&f.encoding==='base64'&&blob(b)===f.sha,'RECOVERY_CONTINUATION_APPROVAL_BLOB_UNVERIFIED');
+ return b;
+}
+
 // Ports make crash, receiver absence and publication failure testable without operational effects.
 export async function processRecoveryLaneIssue(issue,p){
  const r=parseRecoveryLaneIssue(issue);if(!r)return {status:'IGNORED'};
  let record=await p.load(r);
  if(record){
   need(record.bodyDigest===r.bodyDigest&&record.issueNumber===r.issueNumber,'RECOVERY_LANE_REQUEST_CHANGED');
+  if(record.status==='UNKNOWN'&&record.code==='RECOVERY_LANE_RESULT_NOT_VERIFIED'&&p.reconcileContinuation){
+   const continued=await p.reconcileContinuation(record,r);
+   if(continued!==undefined){
+    const observed=continued??record;
+    try{await p.publish(r,observed);}catch{/* Only historical delivery retries. */}
+    return {...observed,reused:true};
+   }
+  }
   if(['RUNNING','UNKNOWN'].includes(record.status)){
    const recovered=await p.reconcile?.(record,r);
    if(recovered){record={...record,...recovered};await p.save(r,record);}
@@ -922,6 +1035,12 @@ export async function pollIndependentRecoveryLane({issueNumber=null}={}){
      const effect=path.join(maintenance,'requests','effect-'+sha('INSTALLED_RECOVERY:'+r.originalRequestId)+'.json');
      direct(path.dirname(effect),true);write(effect,{requestId:r.requestId,issueNumber:r.issueNumber,originalRequestId:r.originalRequestId},true);
     },
+    reconcileContinuation:(_record,request)=>reconcileCompletedContinuation(request,{
+     readEvidence:()=>continuationEvidence(request,file),
+     readApproval:kind=>readContinuationApproval(request,kind),
+     loadSaved:()=>fs.existsSync(file+'.continuation-reconciled.json')?json(file+'.continuation-reconciled.json'):null,
+     saveVerified:value=>write(file+'.continuation-reconciled.json',value,true)
+    }),
     reconcile:async()=>{
      if(r.originalRequestId===preSwitchId){
       const approval=validateRecoveryLaneSpec(Buffer.from((await api('contents/approvals/maintenance-recoveries/'+r.originalRequestId+'.installed.json?ref=main')).content,'base64'),r);

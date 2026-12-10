@@ -742,3 +742,139 @@ test('guardian recovery attestation accepts only fixed argument grammar and pres
  assert.match(helper,/Arguments\.Count=6 Then\s+If UCase\(CStr\(WScript\.Arguments\(0\)\)\)<>"ATTEST_INSTALLER" Then Deny/);
  assert.match(helper,/If Not installerMode And Not recoveryMode And UCase\(CStr\(WScript\.Arguments\(0\)\)\)<>"ATTEST" And elapsed<600 Then Deny/);
 });
+
+import {verifyContinuationArchive,reconcileCompletedContinuation} from '../tools/independent-recovery-lane.mjs';
+
+function completedContinuationFixture(){
+ const bytes=o=>Buffer.from(JSON.stringify(o)+'\n');
+ const ownerBytes=bytes({pid:23,nonce:'owner'}),markerBytes=bytes({requestId:spec.requestId}),
+  ledgerBytes=bytes({requestId:spec.requestId,status:'RECOVERY_REQUIRED'});
+ const old={...structuredClone(spec),originalPostcheckVerified:false,sevenFileCasVerified:true,
+  casDigests:{...spec.casDigests,ownerSha256:hash(ownerBytes),markerSha256:hash(markerBytes),ledgerSha256:hash(ledgerBytes)}};
+ const originalBytes=bytes(old),i=issue();
+ i.body=JSON.stringify({...JSON.parse(i.body),approvalManifestSha256:hash(originalBytes)});
+ const r=parseRecoveryLaneIssue(i);
+ const receiptBytes=bytes({schema:'ZGMINI_INDEPENDENT_RECOVERY_RECEIPT_V1',requestId:r.requestId,
+  issueNumber:r.issueNumber,originalRequestId:r.originalRequestId,bodyDigest:r.bodyDigest,
+  status:'UNKNOWN',code:'RECOVERY_LANE_RESULT_NOT_VERIFIED',at:'2026-12-10T12:00:00Z'});
+ const claimBytes=bytes({requestId:r.requestId,issueNumber:r.issueNumber,originalRequestId:r.originalRequestId});
+ const next={...old,sourceSha:'e'.repeat(40),files:old.files.map(f=>({...f})),
+  continuation:{schema:'ZGMINI_INSTALLED_RECOVERY_CONTINUATION_V1',requestId:r.requestId,issueNumber:r.issueNumber,
+   originalApprovalSha256:hash(originalBytes),receiptSha256:hash(receiptBytes),claimSha256:hash(claimBytes)}};
+ const continuationBytes=bytes(next);
+ const journalBytes=bytes({schema:'ZGMINI_INSTALLED_RECOVERY_CONTINUATION_JOURNAL_V1',requestId:r.originalRequestId,
+  originalRecoveryRequestId:r.requestId,originalReceiptSha256:hash(receiptBytes),originalClaimSha256:hash(claimBytes),
+  approvalSha256:hash(continuationBytes),status:'CONTINUATION_STARTED',originalRequestRetried:false,pid:42,at:'2026-12-10T13:00:00Z'});
+ const archiveBytes=bytes({schema:'ZGMINI_PC_INSTALLED_RECOVERY_RESULT_V1',requestId:r.originalRequestId,
+  status:'RECOVERED_INSTALLED_STATE',code:'INSTALLED_RUNTIME_RECOVERED_HISTORIC_POSTCHECK_UNKNOWN',
+  installedSha:r.targetControllerSha,sourceSha:next.sourceSha,leaseArchived:true,historicalLedgerPreserved:true,
+  historicalPostcheck:'OUTCOME_UNKNOWN',originalPostcheckVerified:false,originalRequestRetried:false,
+  controllerChanged:false,workflowChanged:false,writerChanged:false,dbD1Writes:0,failedChecks:[],
+  casDigests:old.casDigests,archivedAt:'2026-12-10T13:01:00Z'});
+ const stageBytes=bytes({mainSha:'a'.repeat(40),sourceSha:old.sourceSha,specSha256:hash(originalBytes)});
+ return {r,i,originalBytes,continuationBytes,evidence:{receiptBytes,claimBytes,journalBytes,archiveBytes,
+  ownerBytes,markerBytes,ledgerBytes,stageBytes,installLeaseAbsent:true,recoveryLeaseAbsent:true}};
+}
+const changeContinuationJSON=(bytes,change)=>{
+ const value=JSON.parse(bytes);change(value);return Buffer.from(JSON.stringify(value)+'\n');
+};
+test('approved continuation with a distinct source proves the historical archive without changing original receipt',()=>{
+ const f=completedContinuationFixture(),before=Buffer.from(f.evidence.receiptBytes);
+ const result=verifyContinuationArchive(f);
+ assert.equal(result.status,'PASS');
+ assert.equal(result.code,'RECOVERY_LANE_CONTINUATION_ARCHIVE_RECONCILED');
+ assert.equal(result.originalReceiptPreserved,true);
+ assert.equal(result.originalRequestRetried,false);
+ assert.equal(result.historicalPostcheck,'OUTCOME_UNKNOWN');
+ assert.deepEqual(f.evidence.receiptBytes,before);
+ assert.equal(result.originalReceiptSha256,hash(before));
+});
+for(const key of ['receiptBytes','claimBytes','journalBytes','archiveBytes','ownerBytes','markerBytes','ledgerBytes','stageBytes']){
+ test('continuation rejects drift in '+key,()=>{
+  const f=completedContinuationFixture();
+  f.evidence[key]=Buffer.from('{}');
+  assert.equal(verifyContinuationArchive(f),null);
+ });
+}
+
+for(const [name,key,change] of [
+ ['source','archiveBytes',v=>v.sourceSha='b'.repeat(40)],
+ ['retry','archiveBytes',v=>v.originalRequestRetried=true],
+ ['lease','archiveBytes',v=>v.leaseArchived=false],
+ ['ledger','archiveBytes',v=>v.historicalLedgerPreserved=false],
+ ['CAS','archiveBytes',v=>v.casDigests.writerSha256='b'.repeat(64)],
+ ['chronology','archiveBytes',v=>v.archivedAt='2026-12-10T12:30:00Z'],
+ ['database write','archiveBytes',v=>v.dbD1Writes=1],
+ ['controller change','archiveBytes',v=>v.controllerChanged=true],
+ ['historical postcheck','archiveBytes',v=>v.originalPostcheckVerified=true],
+ ['approval hash','journalBytes',v=>v.approvalSha256='b'.repeat(64)],
+ ['request binding','journalBytes',v=>v.originalRecoveryRequestId='pc-aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee'],
+ ['stage binding','stageBytes',v=>v.specSha256='b'.repeat(64)]
+]){
+ test('continuation rejects '+name,()=>{
+  const f=completedContinuationFixture();
+  f.evidence[key]=changeContinuationJSON(f.evidence[key],change);
+  assert.equal(verifyContinuationArchive(f),null);
+ });
+}
+test('continuation rejects changed approved scope even when journal hash follows changed manifest',()=>{
+ for(const change of [v=>v.proof={kind:'CORE_STATUS_READONLY'},v=>v.casDigests.writerSha256='b'.repeat(64),
+  v=>v.postcheck={sourceSha:'b'.repeat(40)},v=>v.watchdogOrigin='ATTEST_RECOVERY_V1',v=>v.continuation.issueNumber++]){
+  const f=completedContinuationFixture();
+  f.continuationBytes=changeContinuationJSON(f.continuationBytes,change);
+  f.evidence.journalBytes=changeContinuationJSON(f.evidence.journalBytes,j=>j.approvalSha256=hash(f.continuationBytes));
+  assert.equal(verifyContinuationArchive(f),null);
+ }
+});
+test('continuation requires absent install and recovery reservations and exact original approval',()=>{
+ const f=completedContinuationFixture();
+ for(const key of ['installLeaseAbsent','recoveryLeaseAbsent']){
+  assert.equal(verifyContinuationArchive({...f,evidence:{...f.evidence,[key]:false}}),null);
+ }
+ assert.equal(verifyContinuationArchive({...f,originalBytes:Buffer.from('{}')}),null);
+ assert.equal(verifyContinuationArchive({...f,r:{...f.r,inspect:true}}),null);
+});
+test('verified sidecar is saved once, reused without remote approval reads, and rejects later local drift',async()=>{
+ const f=completedContinuationFixture();let saved=null,reads=0,writes=0;
+ const ports={readEvidence:()=>f.evidence,readApproval:kind=>{reads++;return kind==='installed'?f.originalBytes:f.continuationBytes;},
+  loadSaved:()=>saved,saveVerified:v=>{writes++;saved=structuredClone(v);}};
+ const first=await reconcileCompletedContinuation(f.r,ports);
+ assert.equal(first.status,'PASS');assert.equal(reads,2);assert.equal(writes,1);
+ assert.deepEqual(await reconcileCompletedContinuation(f.r,ports),first);
+ assert.equal(reads,2);assert.equal(writes,1);
+ f.evidence.archiveBytes=changeContinuationJSON(f.evidence.archiveBytes,v=>v.leaseArchived=false);
+ assert.equal(await reconcileCompletedContinuation(f.r,ports),null);
+ assert.equal(reads,2);assert.equal(writes,1);
+});
+test('absent or incomplete continuation does not fetch approvals or persist a receipt',async()=>{
+ const f=completedContinuationFixture();
+ for(const evidence of [undefined,null]){
+  const result=await reconcileCompletedContinuation(f.r,{readEvidence:()=>evidence,
+   readApproval:()=>assert.fail('remote read'),loadSaved:()=>assert.fail('sidecar read'),saveVerified:()=>assert.fail('write')});
+  assert.equal(result,evidence);
+ }
+});
+test('continuation receipt publication never overwrites original UNKNOWN or calls effect ports',async()=>{
+ const f=completedContinuationFixture(),x=fixture(),originalRecord=JSON.parse(f.evidence.receiptBytes);
+ x.records.set(f.r.requestId,originalRecord);
+ x.ports.reconcileContinuation=()=>verifyContinuationArchive(f);
+ x.ports.reconcile=()=>assert.fail('legacy reconciliation');
+ x.ports.publish=()=>{throw Error('offline');};
+ assert.equal((await processRecoveryLaneIssue(f.i,x.ports)).status,'PASS');
+ assert.deepEqual(x.records.get(f.r.requestId),originalRecord);
+ let delivered;
+ x.ports.publish=(_r,v)=>{delivered=v;};
+ assert.equal((await processRecoveryLaneIssue(f.i,x.ports)).status,'PASS');
+ assert.equal(delivered.originalReceiptPreserved,true);
+ assert.deepEqual(x.records.get(f.r.requestId),originalRecord);
+ assert.deepEqual(x.calls,[]);
+ assert.equal(x.effects.size,0);
+});
+test('incomplete continuation remains UNKNOWN without retrying original effect',async()=>{
+ const f=completedContinuationFixture(),x=fixture();
+ x.records.set(f.r.requestId,JSON.parse(f.evidence.receiptBytes));
+ x.ports.reconcileContinuation=()=>null;
+ x.ports.reconcile=()=>assert.fail('legacy reconciliation');
+ assert.equal((await processRecoveryLaneIssue(f.i,x.ports)).status,'UNKNOWN');
+ assert.deepEqual(x.calls,['publish']);assert.equal(x.effects.size,0);
+});
