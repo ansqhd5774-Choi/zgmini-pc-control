@@ -269,3 +269,361 @@ test('native registration with zero source changes survives delivery without cla
 });
 
 test('native bootstrap registration can report scoped source files without becoming runtime proof',()=>{const r={...request,targetControllerSha:null,writerEffectSha256:H};const raw={status:'WRITER_NATIVE_CORE_REGISTERED',requestId:r.requestId,effectSha256:H,manifestSha256:H,sourceSha:A,candidateSourceSha:B,fileCount:9,coreReleaseMode:'BOOTSTRAP',nativeRegistrationVerified:true,runtimeVerified:false};const out=normalizedResult(r,raw,raw.status);assert.equal(out.status,'SUCCEEDED');assert.equal(out.writerFileCount,9);assert.equal(out.runtimeVerified,false);assert.deepEqual(normalizedResult(r,out,out.code),out);});
+
+
+test('Writer B preparation stage codes survive real result normalization without leaking private errors (#6373)',()=>{
+ const req={...request,targetControllerSha:null,writerEffectSha256:H};
+ const stages=['ACCEPT_REQUEST','INSTALLED_SOURCE','ORIGIN_VERIFY','CONTROL_STAGE',
+  'MAIN_SHA','ADAPTER_LOAD','REPLAN_VALIDATION','ADAPTER_EXECUTION'];
+ for(const stage of stages){
+  const code='WRITER_B_PREP_'+stage+'_STOP';
+  const raw={status:'BLOCKED',lastPass:'REQUEST_MANIFEST_AND_UNIQUE_CLAIM_VALIDATED',
+   message:'PRIVATE_RECEIVER_EXCEPTION',privateTrace:'E:\\\\PRIVATE\\\\TOKEN',guardCheck:'SECRET'};
+  const result=normalizedResult(req,raw,code);
+  assert.equal(result.status,'BLOCKED',stage);
+  assert.equal(result.code,code,stage);
+  assert.equal(result.firstFail,code,stage);
+  assert.equal(result.lastPass,raw.lastPass,stage);
+  assert.equal(result.automaticRetryAllowed,false,stage);
+  assert.equal(result.writerStatus,null,stage);
+  assert.equal(JSON.stringify(result).includes('PRIVATE'),false,stage);
+  assert.equal(JSON.stringify(result).includes('SECRET'),false,stage);
+  assert.deepEqual(normalizedResult(req,result,result.code),result,stage);
+ }
+ const explicit=normalizedResult(req,{status:'BLOCKED'},'WRITER_B_STAGE_ADAPTER_STOP');
+ assert.equal(explicit.code,'WRITER_B_STAGE_ADAPTER_STOP');
+ const unknown=normalizedResult(req,{status:'UNKNOWN'},'WRITER_B_OUTCOME_UNKNOWN_NO_REPLAY');
+ assert.equal(unknown.status,'UNKNOWN');
+ assert.equal(unknown.code,'WRITER_B_OUTCOME_UNKNOWN_NO_REPLAY');
+ assert.equal(unknown.automaticRetryAllowed,false);
+});
+
+test('Writer B real Receiver worker captures uncoded CONTROL_STAGE failure without replay (#6373)',async t=>{
+ const root=fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(),'writer-prep-fault-')));
+ t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+ const installed={sourceSha:A};
+ fs.writeFileSync(path.join(root,'MAINTENANCE_INSTALL.json'),JSON.stringify(installed));
+ const number=6373001,labels=['pc-maintenance','pc-independent','pc-writer-b-install'];
+ const issue={number,state:'OPEN',title:request.operation,author:{login:OWNER},
+  labels:labels.map(name=>({name})),body:JSON.stringify(request)};
+ const actual={number,state:'open',title:issue.title,body:issue.body,
+  user:{id:327938088,login:OWNER},labels:labels.map(name=>({name}))};
+ let checkoutCalls=0;
+ const agent=createMaintenanceAgent({stateDir:root,leaseRoot:root,
+  independentExecution:true,independentReceiverDispatch:()=>true,watchdogRefreshOrigin:()=>true,
+  writerSourceCheckout:async()=>{checkoutCalls++;throw Error('PRIVATE_CHECKOUT_PATH');},
+  execFileImpl:async(_file,args)=>{
+   if(args[0]==='repo')return {stdout:JSON.stringify({isPrivate:false,nameWithOwner:REPO})};
+   if(args[0]==='api'){
+    const route=args[1];
+    if(route==='repos/'+REPO)return {stdout:JSON.stringify({id:1442936296,full_name:REPO,private:false,owner:{id:327938088,login:OWNER}})};
+    if(route==='user')return {stdout:JSON.stringify({id:327938088,login:OWNER})};
+    if(route==='repos/'+REPO+'/issues/'+number)return {stdout:JSON.stringify(actual)};
+   }
+   if(args[0]==='issue'&&args[1]==='comment')return {stdout:''};
+   throw Error('unexpected effect');
+  }});
+ const admission=await agent.processIssue(issue);
+ assert.equal(admission.code,'WRITER_B_RECEIVER_CLAIMED');
+ let ledger;
+ for(let i=0;i<100;i++){
+  ledger=agent.loadLedger(request.requestId);
+  if(ledger?.status!=='RUNNING')break;
+  await new Promise(resolve=>setImmediate(resolve));
+ }
+ assert.equal(ledger?.status,'BLOCKED');
+ assert.equal(ledger.result.code,'WRITER_B_PREP_CONTROL_STAGE_STOP');
+ assert.equal(ledger.result.firstFail,'WRITER_B_PREP_CONTROL_STAGE_STOP');
+ assert.equal(ledger.result.automaticRetryAllowed,false);
+ assert.equal(JSON.stringify(ledger.result).includes('PRIVATE_CHECKOUT_PATH'),false);
+ assert.equal(checkoutCalls,1);
+});
+
+test('Writer B real Receiver worker preserves explicit MAIN_SHA REST guard without replay (#6373)',async t=>{
+ const root=fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(),'writer-prep-fault-')));
+ t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+ const installed={sourceSha:A};
+ fs.writeFileSync(path.join(root,'MAINTENANCE_INSTALL.json'),JSON.stringify(installed));
+ const number=6373001,labels=['pc-maintenance','pc-independent','pc-writer-b-install'];
+ const issue={number,state:'OPEN',title:request.operation,author:{login:OWNER},
+  labels:labels.map(name=>({name})),body:JSON.stringify(request)};
+ const actual={number,state:'open',title:issue.title,body:issue.body,
+  user:{id:327938088,login:OWNER},labels:labels.map(name=>({name}))};
+ let checkoutCalls=0;
+ const agent=createMaintenanceAgent({stateDir:root,leaseRoot:root,
+  independentExecution:true,independentReceiverDispatch:()=>true,watchdogRefreshOrigin:()=>true,
+  writerSourceCheckout:async()=>{checkoutCalls++;return {sourceSha:A,entry:'mock-adapter.mjs'};},
+  execFileImpl:async(_file,args)=>{
+   if(args[0]==='repo')return {stdout:JSON.stringify({isPrivate:false,nameWithOwner:REPO})};
+   if(args[0]==='api'){
+    const route=args[1];
+    if(route==='repos/'+REPO)return {stdout:JSON.stringify({id:1442936296,full_name:REPO,private:false,owner:{id:327938088,login:OWNER}})};
+    if(route==='user')return {stdout:JSON.stringify({id:327938088,login:OWNER})};
+    if(route==='repos/'+REPO+'/branches/main')throw Error('PRIVATE_MAIN_SHA');
+    if(route==='repos/'+REPO+'/issues/'+number)return {stdout:JSON.stringify(actual)};
+   }
+   if(args[0]==='issue'&&args[1]==='comment')return {stdout:''};
+   throw Error('unexpected effect');
+  }});
+ const admission=await agent.processIssue(issue);
+ assert.equal(admission.code,'WRITER_B_RECEIVER_CLAIMED');
+ let ledger;
+ for(let i=0;i<100;i++){
+  ledger=agent.loadLedger(request.requestId);
+  if(ledger?.status!=='RUNNING')break;
+  await new Promise(resolve=>setImmediate(resolve));
+ }
+ assert.equal(ledger?.status,'BLOCKED');
+ assert.equal(ledger.result.code,'WRITER_B_INDEPENDENT_REST_STOP');
+ assert.equal(ledger.result.firstFail,'WRITER_B_INDEPENDENT_REST_STOP');
+ assert.equal(ledger.result.automaticRetryAllowed,false);
+ assert.equal(JSON.stringify(ledger.result).includes('PRIVATE_MAIN_SHA'),false);
+ assert.equal(checkoutCalls,1);
+});
+
+test('Writer B real Receiver worker captures uncoded ADAPTER_LOAD failure without replay (#6373)',async t=>{
+ const root=fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(),'writer-prep-fault-')));
+ t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+ const installed={sourceSha:A};
+ fs.writeFileSync(path.join(root,'MAINTENANCE_INSTALL.json'),JSON.stringify(installed));
+ const number=6373001,labels=['pc-maintenance','pc-independent','pc-writer-b-install'];
+ const issue={number,state:'OPEN',title:request.operation,author:{login:OWNER},
+  labels:labels.map(name=>({name})),body:JSON.stringify(request)};
+ const actual={number,state:'open',title:issue.title,body:issue.body,
+  user:{id:327938088,login:OWNER},labels:labels.map(name=>({name}))};
+ let checkoutCalls=0;
+ const agent=createMaintenanceAgent({stateDir:root,leaseRoot:root,
+  independentExecution:true,independentReceiverDispatch:()=>true,watchdogRefreshOrigin:()=>true,
+  writerSourceCheckout:async()=>{checkoutCalls++;return {sourceSha:A,entry:'mock-adapter.mjs'};},
+  writerAdapterLoad:async()=>{throw Error('PRIVATE_ADAPTER_LOAD');},
+  execFileImpl:async(_file,args)=>{
+   if(args[0]==='repo')return {stdout:JSON.stringify({isPrivate:false,nameWithOwner:REPO})};
+   if(args[0]==='api'){
+    const route=args[1];
+    if(route==='repos/'+REPO)return {stdout:JSON.stringify({id:1442936296,full_name:REPO,private:false,owner:{id:327938088,login:OWNER}})};
+    if(route==='user')return {stdout:JSON.stringify({id:327938088,login:OWNER})};
+    if(route==='repos/'+REPO+'/branches/main')return {stdout:JSON.stringify({commit:{sha:A}})};
+    if(route==='repos/'+REPO+'/issues/'+number)return {stdout:JSON.stringify(actual)};
+   }
+   if(args[0]==='issue'&&args[1]==='comment')return {stdout:''};
+   throw Error('unexpected effect');
+  }});
+ const admission=await agent.processIssue(issue);
+ assert.equal(admission.code,'WRITER_B_RECEIVER_CLAIMED');
+ let ledger;
+ for(let i=0;i<100;i++){
+  ledger=agent.loadLedger(request.requestId);
+  if(ledger?.status!=='RUNNING')break;
+  await new Promise(resolve=>setImmediate(resolve));
+ }
+ assert.equal(ledger?.status,'BLOCKED');
+ assert.equal(ledger.result.code,'WRITER_B_PREP_ADAPTER_LOAD_STOP');
+ assert.equal(ledger.result.firstFail,'WRITER_B_PREP_ADAPTER_LOAD_STOP');
+ assert.equal(ledger.result.automaticRetryAllowed,false);
+ assert.equal(JSON.stringify(ledger.result).includes('PRIVATE_ADAPTER_LOAD'),false);
+ assert.equal(checkoutCalls,1);
+});
+
+test('Writer B real Receiver worker captures uncoded ADAPTER_EXECUTION pre-install failure without replay (#6373)',async t=>{
+ const root=fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(),'writer-prep-fault-')));
+ t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+ const installed={sourceSha:A};
+ fs.writeFileSync(path.join(root,'MAINTENANCE_INSTALL.json'),JSON.stringify(installed));
+ const number=6373001,labels=['pc-maintenance','pc-independent','pc-writer-b-install'];
+ const issue={number,state:'OPEN',title:request.operation,author:{login:OWNER},
+  labels:labels.map(name=>({name})),body:JSON.stringify(request)};
+ const actual={number,state:'open',title:issue.title,body:issue.body,
+  user:{id:327938088,login:OWNER},labels:labels.map(name=>({name}))};
+ let checkoutCalls=0;
+ const agent=createMaintenanceAgent({stateDir:root,leaseRoot:root,
+  independentExecution:true,independentReceiverDispatch:()=>true,watchdogRefreshOrigin:()=>true,
+  writerSourceCheckout:async()=>{checkoutCalls++;return {sourceSha:A,entry:'mock-adapter.mjs'};},
+  writerAdapterLoad:async()=>({executeIndependentWriterB:async()=>{throw Error('PRIVATE_ADAPTER_EXECUTION');}}),
+  execFileImpl:async(_file,args)=>{
+   if(args[0]==='repo')return {stdout:JSON.stringify({isPrivate:false,nameWithOwner:REPO})};
+   if(args[0]==='api'){
+    const route=args[1];
+    if(route==='repos/'+REPO)return {stdout:JSON.stringify({id:1442936296,full_name:REPO,private:false,owner:{id:327938088,login:OWNER}})};
+    if(route==='user')return {stdout:JSON.stringify({id:327938088,login:OWNER})};
+    if(route==='repos/'+REPO+'/branches/main')return {stdout:JSON.stringify({commit:{sha:A}})};
+    if(route==='repos/'+REPO+'/issues/'+number)return {stdout:JSON.stringify(actual)};
+   }
+   if(args[0]==='issue'&&args[1]==='comment')return {stdout:''};
+   throw Error('unexpected effect');
+  }});
+ const admission=await agent.processIssue(issue);
+ assert.equal(admission.code,'WRITER_B_RECEIVER_CLAIMED');
+ let ledger;
+ for(let i=0;i<100;i++){
+  ledger=agent.loadLedger(request.requestId);
+  if(ledger?.status!=='RUNNING')break;
+  await new Promise(resolve=>setImmediate(resolve));
+ }
+ assert.equal(ledger?.status,'BLOCKED');
+ assert.equal(ledger.result.code,'WRITER_B_PREP_ADAPTER_EXECUTION_STOP');
+ assert.equal(ledger.result.firstFail,'WRITER_B_PREP_ADAPTER_EXECUTION_STOP');
+ assert.equal(ledger.result.automaticRetryAllowed,false);
+ assert.equal(JSON.stringify(ledger.result).includes('PRIVATE_ADAPTER_EXECUTION'),false);
+ assert.equal(checkoutCalls,1);
+});
+
+test('Writer B real Receiver worker captures uncoded INSTALLED_SOURCE JSON parse failure without replay (#6373)',async t=>{
+ const root=fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(),'writer-prep-fault-')));
+ t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+ const installed={sourceSha:A};
+ fs.writeFileSync(path.join(root,'MAINTENANCE_INSTALL.json'),'{PRIVATE_INVALID_JSON');
+ const number=6373001,labels=['pc-maintenance','pc-independent','pc-writer-b-install'];
+ const issue={number,state:'OPEN',title:request.operation,author:{login:OWNER},
+  labels:labels.map(name=>({name})),body:JSON.stringify(request)};
+ const actual={number,state:'open',title:issue.title,body:issue.body,
+  user:{id:327938088,login:OWNER},labels:labels.map(name=>({name}))};
+ let checkoutCalls=0;
+ const agent=createMaintenanceAgent({stateDir:root,leaseRoot:root,
+  independentExecution:true,independentReceiverDispatch:()=>true,watchdogRefreshOrigin:()=>true,
+  writerSourceCheckout:async()=>{checkoutCalls++;throw Error('PRIVATE_CHECKOUT_PATH');},
+  execFileImpl:async(_file,args)=>{
+   if(args[0]==='repo')return {stdout:JSON.stringify({isPrivate:false,nameWithOwner:REPO})};
+   if(args[0]==='api'){
+    const route=args[1];
+    if(route==='repos/'+REPO)return {stdout:JSON.stringify({id:1442936296,full_name:REPO,private:false,owner:{id:327938088,login:OWNER}})};
+    if(route==='user')return {stdout:JSON.stringify({id:327938088,login:OWNER})};
+    if(route==='repos/'+REPO+'/issues/'+number)return {stdout:JSON.stringify(actual)};
+   }
+   if(args[0]==='issue'&&args[1]==='comment')return {stdout:''};
+   throw Error('unexpected effect');
+  }});
+ const admission=await agent.processIssue(issue);
+ assert.equal(admission.code,'WRITER_B_RECEIVER_CLAIMED');
+ let ledger;
+ for(let i=0;i<100;i++){
+  ledger=agent.loadLedger(request.requestId);
+  if(ledger?.status!=='RUNNING')break;
+  await new Promise(resolve=>setImmediate(resolve));
+ }
+ assert.equal(ledger?.status,'BLOCKED');
+ assert.equal(ledger.result.code,'WRITER_B_PREP_INSTALLED_SOURCE_STOP');
+ assert.equal(ledger.result.firstFail,'WRITER_B_PREP_INSTALLED_SOURCE_STOP');
+ assert.equal(ledger.result.automaticRetryAllowed,false);
+ assert.equal(JSON.stringify(ledger.result).includes('PRIVATE_INVALID_JSON'),false);
+ assert.equal(checkoutCalls,0);
+});
+
+test('Writer B real Receiver worker captures ORIGIN_VERIFY explicit guard failure without replay (#6373)',async t=>{
+ const root=fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(),'writer-prep-fault-')));
+ t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+ const installed={sourceSha:A};
+ fs.writeFileSync(path.join(root,'MAINTENANCE_INSTALL.json'),JSON.stringify(installed));
+ const number=6373001,labels=['pc-maintenance','pc-independent','pc-writer-b-install'];
+ const issue={number,state:'OPEN',title:request.operation,author:{login:OWNER},
+  labels:labels.map(name=>({name})),body:JSON.stringify(request)};
+ const actual={number,state:'open',title:issue.title,body:issue.body,
+  user:{id:327938088,login:OWNER},labels:labels.map(name=>({name}))};
+ let checkoutCalls=0;
+ const agent=createMaintenanceAgent({stateDir:root,leaseRoot:root,
+  independentExecution:true,independentReceiverDispatch:()=>true,watchdogRefreshOrigin:()=>false,
+  writerSourceCheckout:async()=>{checkoutCalls++;throw Error('PRIVATE_CHECKOUT_PATH');},
+  execFileImpl:async(_file,args)=>{
+   if(args[0]==='repo')return {stdout:JSON.stringify({isPrivate:false,nameWithOwner:REPO})};
+   if(args[0]==='api'){
+    const route=args[1];
+    if(route==='repos/'+REPO)return {stdout:JSON.stringify({id:1442936296,full_name:REPO,private:false,owner:{id:327938088,login:OWNER}})};
+    if(route==='user')return {stdout:JSON.stringify({id:327938088,login:OWNER})};
+    if(route==='repos/'+REPO+'/issues/'+number)return {stdout:JSON.stringify(actual)};
+   }
+   if(args[0]==='issue'&&args[1]==='comment')return {stdout:''};
+   throw Error('unexpected effect');
+  }});
+ const admission=await agent.processIssue(issue);
+ assert.equal(admission.code,'WRITER_B_INDEPENDENT_ORIGIN_STOP');
+ assert.equal(admission.status,'BLOCKED');
+ assert.equal(admission.executionStarted,false);
+ assert.equal(agent.loadLedger(request.requestId),null);
+ assert.equal(JSON.stringify(admission).includes('PRIVATE_CHECKOUT_PATH'),false);
+ assert.equal(checkoutCalls,0);
+});
+
+test('Writer B real Receiver worker captures uncoded REPLAN_VALIDATION missing original ledger without replay (#6373)',async t=>{
+ const root=fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(),'writer-prep-fault-')));
+ t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+ const installed={sourceSha:A};
+ fs.writeFileSync(path.join(root,'MAINTENANCE_INSTALL.json'),JSON.stringify(installed));
+ const replan={...request,schema:INDEPENDENT_WRITER_REPLAN_SCHEMA,replanFromIssueNumber:5716,replanFromRequestId:'22345678-1234-4123-8123-123456789abc'};
+ const number=6373001,labels=['pc-maintenance','pc-independent','pc-writer-b-install'];
+ const issue={number,state:'OPEN',title:request.operation,author:{login:OWNER},
+  labels:labels.map(name=>({name})),body:JSON.stringify(replan)};
+ const actual={number,state:'open',title:issue.title,body:issue.body,
+  user:{id:327938088,login:OWNER},labels:labels.map(name=>({name}))};
+ let checkoutCalls=0;
+ const agent=createMaintenanceAgent({stateDir:root,leaseRoot:root,
+  independentExecution:true,independentReceiverDispatch:()=>true,watchdogRefreshOrigin:()=>true,
+  writerSourceCheckout:async()=>{checkoutCalls++;return {sourceSha:A,entry:'mock-adapter.mjs'};},
+  writerAdapterLoad:async()=>({executeIndependentWriterB:async()=>{throw Error('PRIVATE_EXECUTION_MUST_NOT_RUN');}}),
+  execFileImpl:async(_file,args)=>{
+   if(args[0]==='repo')return {stdout:JSON.stringify({isPrivate:false,nameWithOwner:REPO})};
+   if(args[0]==='api'){
+    const route=args[1];
+    if(route==='repos/'+REPO)return {stdout:JSON.stringify({id:1442936296,full_name:REPO,private:false,owner:{id:327938088,login:OWNER}})};
+    if(route==='user')return {stdout:JSON.stringify({id:327938088,login:OWNER})};
+    if(route==='repos/'+REPO+'/branches/main')return {stdout:JSON.stringify({commit:{sha:A}})};
+    if(route==='repos/'+REPO+'/issues/'+number)return {stdout:JSON.stringify(actual)};
+   }
+   if(args[0]==='issue'&&args[1]==='comment')return {stdout:''};
+   throw Error('unexpected effect');
+  }});
+ const admission=await agent.processIssue(issue);
+ assert.equal(admission.code,'WRITER_B_RECEIVER_CLAIMED');
+ let ledger;
+ for(let i=0;i<100;i++){
+  ledger=agent.loadLedger(replan.requestId);
+  if(ledger?.status!=='RUNNING')break;
+  await new Promise(resolve=>setImmediate(resolve));
+ }
+ assert.equal(ledger?.status,'BLOCKED');
+ assert.equal(ledger.result.code,'WRITER_B_PREP_REPLAN_VALIDATION_STOP');
+ assert.equal(ledger.result.firstFail,'WRITER_B_PREP_REPLAN_VALIDATION_STOP');
+ assert.equal(ledger.result.automaticRetryAllowed,false);
+ assert.equal(JSON.stringify(ledger.result).includes('PRIVATE_EXECUTION_MUST_NOT_RUN'),false);
+ assert.equal(checkoutCalls,1);
+});
+
+test('Writer B real Receiver worker captures uncoded ACCEPT_REQUEST progress receipt failure without replay (#6373)',async t=>{
+ const root=fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(),'writer-prep-fault-')));
+ t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+ const installed={sourceSha:A};
+ fs.writeFileSync(path.join(root,'MAINTENANCE_INSTALL.json'),JSON.stringify(installed));
+ const number=6373001,labels=['pc-maintenance','pc-independent','pc-writer-b-install'];
+ const issue={number,state:'OPEN',title:request.operation,author:{login:OWNER},
+  labels:labels.map(name=>({name})),body:JSON.stringify(request)};
+ const actual={number,state:'open',title:issue.title,body:issue.body,
+  user:{id:327938088,login:OWNER},labels:labels.map(name=>({name}))};
+ let checkoutCalls=0,nowCalls=0;
+ const agent=createMaintenanceAgent({stateDir:root,leaseRoot:root,
+  now:()=>{nowCalls++;if(nowCalls===2)throw Error('PRIVATE_ACCEPT_REQUEST');return new Date('2026-12-08T00:00:00Z').toISOString();},
+  independentExecution:true,independentReceiverDispatch:()=>true,watchdogRefreshOrigin:()=>true,
+  writerSourceCheckout:async()=>{checkoutCalls++;throw Error('PRIVATE_CHECKOUT_PATH');},
+  execFileImpl:async(_file,args)=>{
+   if(args[0]==='repo')return {stdout:JSON.stringify({isPrivate:false,nameWithOwner:REPO})};
+   if(args[0]==='api'){
+    const route=args[1];
+    if(route==='repos/'+REPO)return {stdout:JSON.stringify({id:1442936296,full_name:REPO,private:false,owner:{id:327938088,login:OWNER}})};
+    if(route==='user')return {stdout:JSON.stringify({id:327938088,login:OWNER})};
+    if(route==='repos/'+REPO+'/issues/'+number)return {stdout:JSON.stringify(actual)};
+   }
+   if(args[0]==='issue'&&args[1]==='comment')return {stdout:''};
+   throw Error('unexpected effect');
+  }});
+ const admission=await agent.processIssue(issue);
+ assert.equal(admission.code,'WRITER_B_RECEIVER_CLAIMED');
+ let ledger;
+ for(let i=0;i<100;i++){
+  ledger=agent.loadLedger(request.requestId);
+  if(ledger?.status!=='RUNNING')break;
+  await new Promise(resolve=>setImmediate(resolve));
+ }
+ assert.equal(ledger?.status,'BLOCKED');
+ assert.equal(ledger.result.code,'WRITER_B_PREP_ACCEPT_REQUEST_STOP');
+ assert.equal(ledger.result.firstFail,'WRITER_B_PREP_ACCEPT_REQUEST_STOP');
+ assert.equal(ledger.result.automaticRetryAllowed,false);
+ assert.equal(JSON.stringify(ledger.result).includes('PRIVATE_ACCEPT_REQUEST'),false);
+ assert.equal(checkoutCalls,0);
+});

@@ -1,5 +1,7 @@
+import './independent-writer-receiver.test.mjs'; // #6373: execute Worker-path fault regressions in the existing pinned CI suite
 import {readOwnerApprovedSubmissionScope} from '../ci-approval/public-owner-submission-scope.mjs';
 import assert from 'node:assert/strict';
+import {normalizedResult as normalizeWriterReceipt,createMaintenanceAgent as createWriterAgent} from '../tools/maintenance-agent.mjs';
 import fs from 'node:fs';
 import {createHash} from 'node:crypto';
 import os from 'node:os';
@@ -778,3 +780,93 @@ test('public Owner submission rejects mismatched immutable account or repository
 });
 
 test('commit-bound CI evidence does not require a separate Owner approval PR',async()=>{const {resolveControllerApprovalCI}=await import('../tools/maintenance-request.mjs');const f=setup(),p=ciPorts(f),ref='https://github.com/ansqhd5774-Choi/zgmini-pc-control/commit/'+p.run.head_sha;const out=await resolveControllerApprovalCI(ref,{...p,readApprovalPr:async()=>{throw Error('UNEXPECTED_APPROVAL_LOOKUP');}});assert.equal(out.headSha,p.run.head_sha);assert.equal(out.approvalPr,null);await assert.rejects(()=>resolveControllerApprovalCI(ref,{...p,readRun:async()=>({...p.run,head_sha:'0'.repeat(40)})}),/SOURCE_MISMATCH/);});
+
+
+test('Writer B preparation stage diagnostics retain safe bounded codes and no-replay boundary (#6373)',()=>{
+ const file=path.resolve('tools/maintenance-agent.mjs');
+ const syntax=spawnSync(process.execPath,['--check',file],{encoding:'utf8',timeout:15000});
+ assert.equal(syntax.status,0,syntax.stderr);
+ const source=fs.readFileSync(file,'utf8');
+ const stages=['ACCEPT_REQUEST','INSTALLED_SOURCE','ORIGIN_VERIFY','CONTROL_STAGE',
+  'MAIN_SHA','ADAPTER_LOAD','REPLAN_VALIDATION','ADAPTER_EXECUTION'];
+ for(const stage of stages){
+  assert.equal(source.split("preparationStage='"+stage+"'").length-1,1,stage);
+  const code='WRITER_B_PREP_'+stage+'_STOP';
+  assert.match(code,/^WRITER_B_[A-Z0-9_]{1,70}$/);
+  assert.ok(code.length<=80);
+ }
+ assert.ok(source.includes("invoked?'WRITER_B_OUTCOME_UNKNOWN_NO_REPLAY'"));
+ assert.ok(source.includes('/^WRITER_(?:B|NATIVE)_[A-Z0-9_]{1,70}$/.test(error?.code??error?.message??\'\')'));
+ assert.ok(source.includes('`WRITER_B_PREP_${preparationStage}_STOP`'));
+ assert.ok(!source.includes('`WRITER_B_PREP_${error'));
+});
+
+test('Writer B fixed preparation stage errors survive receipt normalization without private data (#6373)',()=>{
+ const request={operation:'pc-writer-source-install',requestId:'12345678-1234-4123-8123-123456789abc',
+  targetControllerSha:null,writerEffectSha256:'c'.repeat(64)};
+ for(const stage of ['ACCEPT_REQUEST','INSTALLED_SOURCE','ORIGIN_VERIFY','CONTROL_STAGE',
+  'MAIN_SHA','ADAPTER_LOAD','REPLAN_VALIDATION','ADAPTER_EXECUTION']){
+  const code='WRITER_B_PREP_'+stage+'_STOP';
+  const result=normalizeWriterReceipt(request,{status:'BLOCKED',
+   lastPass:'REQUEST_MANIFEST_AND_UNIQUE_CLAIM_VALIDATED',
+   message:'PRIVATE_EXCEPTION',privateTrace:'SECRET'},code);
+  assert.equal(result.status,'BLOCKED',stage);
+  assert.equal(result.code,code,stage);
+  assert.equal(result.firstFail,code,stage);
+  assert.equal(result.automaticRetryAllowed,false,stage);
+  assert.equal(JSON.stringify(result).includes('PRIVATE_EXCEPTION'),false,stage);
+  assert.equal(JSON.stringify(result).includes('SECRET'),false,stage);
+  assert.deepEqual(normalizeWriterReceipt(request,result,result.code),result,stage);
+ }
+ const unknown=normalizeWriterReceipt(request,{status:'UNKNOWN'},'WRITER_B_OUTCOME_UNKNOWN_NO_REPLAY');
+ assert.equal(unknown.status,'UNKNOWN');
+ assert.equal(unknown.code,'WRITER_B_OUTCOME_UNKNOWN_NO_REPLAY');
+ assert.equal(unknown.automaticRetryAllowed,false);
+});
+
+test('Writer B real Receiver worker captures uncoded ADAPTER_EXECUTION invoked failure remains UNKNOWN without replay (#6373)',async t=>{
+ const root=fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(),'writer-prep-fault-')));
+ t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+ const installed={sourceSha:OLD};
+ fs.writeFileSync(path.join(root,'MAINTENANCE_INSTALL.json'),JSON.stringify(installed));
+ const writerReq={schema:'ZGMINI_PC_WRITER_INDEPENDENT_B_REQUEST_V1',
+  requestId:'12345678-1234-4123-8123-123456789abc',chatId:'12345678-1234-4123-8123-123456789abd',
+  operation:'pc-writer-source-install',controlRepository:'ansqhd5774-Choi/zgmini-pc-control',
+  preimageIssueNumber:5437,effectSha256:'c'.repeat(64)};
+ const number=6373001,labels=['pc-maintenance','pc-independent','pc-writer-b-install'];
+ const issue={number,state:'OPEN',title:'pc-writer-source-install',author:{login:OWNER},
+  labels:labels.map(name=>({name})),body:JSON.stringify(writerReq)};
+ const actual={number,state:'open',title:issue.title,body:issue.body,
+  user:{id:327938088,login:OWNER},labels:labels.map(name=>({name}))};
+ let checkoutCalls=0;
+ const agent=createWriterAgent({stateDir:root,leaseRoot:root,
+  independentExecution:true,independentReceiverDispatch:()=>true,watchdogRefreshOrigin:()=>true,
+  writerSourceCheckout:async()=>{checkoutCalls++;return {sourceSha:OLD,entry:'/tmp/mock-writer-adapter.mjs'};},
+  writerAdapterLoad:async()=>({executeIndependentWriterB:async({onInstallStart})=>{onInstallStart();throw Error('PRIVATE_AFTER_INSTALL_START');}}),
+  execFileImpl:async(_file,args)=>{
+   if(args[0]==='repo')return {stdout:JSON.stringify({isPrivate:false,nameWithOwner:'ansqhd5774-Choi/zgmini-pc-control'})};
+   if(args[0]==='api'){
+    const route=args[1];
+    if(route==='repos/'+'ansqhd5774-Choi/zgmini-pc-control')return {stdout:JSON.stringify({id:1442936296,full_name:'ansqhd5774-Choi/zgmini-pc-control',private:false,owner:{id:327938088,login:OWNER}})};
+    if(route==='repos/'+'ansqhd5774-Choi/zgmini-pc-control'+'/branches/main')return {stdout:JSON.stringify({commit:{sha:OLD}})};
+    if(route==='user')return {stdout:JSON.stringify({id:327938088,login:OWNER})};
+    if(route==='repos/'+'ansqhd5774-Choi/zgmini-pc-control'+'/issues/'+number)return {stdout:JSON.stringify(actual)};
+   }
+   if(args[0]==='issue'&&args[1]==='comment')return {stdout:''};
+   throw Error('unexpected effect');
+  }});
+ const admission=await agent.processIssue(issue);
+ assert.equal(admission.code,'WRITER_B_RECEIVER_CLAIMED');
+ let ledger;
+ for(let i=0;i<100;i++){
+  ledger=agent.loadLedger(writerReq.requestId);
+  if(ledger?.status!=='RUNNING')break;
+  await new Promise(resolve=>setImmediate(resolve));
+ }
+ assert.equal(ledger?.status,'UNKNOWN');
+ assert.equal(ledger.result.code,'WRITER_B_OUTCOME_UNKNOWN_NO_REPLAY');
+ assert.equal(ledger.result.firstFail,'NONE'); // UNKNOWN has no confirmed first failing stage; code carries no-replay disposition
+ assert.equal(ledger.result.automaticRetryAllowed,false);
+ assert.equal(JSON.stringify(ledger.result).includes('PRIVATE_AFTER_INSTALL_START'),false);
+ assert.equal(checkoutCalls,1);
+});
