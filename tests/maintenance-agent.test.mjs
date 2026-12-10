@@ -2881,3 +2881,58 @@ test('Watchdog refresh claims before nonblocking apply and uses exact journal re
  assert.equal(settled.result.childProcess.state,'EXITED');
  assert.equal(agent.hasActiveWatchdogRefresh(),false);
 });
+
+test('settled independent Watchdog and Writer requests skip redundant remote reads only with exact fully delivered ledgers',async t=>{
+ for(const route of ['watchdog','writer']){
+  const root=fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()),'zgmini-special-settled-'));
+  t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+  const requestId='22345678-1234-4123-8123-123456789abc',sourceSha='a'.repeat(40),manifestSha256='b'.repeat(64),effectSha256='c'.repeat(64);
+  const writer=route==='writer',title=writer?'pc-writer-source-install':'pc-watchdog-current-refresh';
+  const raw=writer?{schema:'ZGMINI_PC_WRITER_INDEPENDENT_B_REQUEST_V1',requestId,chatId:'32345678-1234-4123-8123-123456789abc',
+    operation:title,controlRepository:REPO,preimageIssueNumber:99,effectSha256}:
+    {schema:'ZGMINI_INDEPENDENT_CAS_REMOTE_REFRESH_V1',operation:'current-bundle-refresh',requestId,sourceSha,runnerName:'zgmini-pc-04',manifestSha256};
+  const request=writer?{...raw,targetControllerSha:null,writerEffectSha256:effectSha256}:
+    {requestId,operation:'current-bundle-refresh',targetControllerSha:null,targetWatchdogSourceSha:sourceSha,watchdogManifestSha256:manifestSha256};
+  const body=JSON.stringify(raw),labels=[{name:'pc-maintenance'},{name:'pc-independent'},...(writer?[{name:'pc-writer-b-install'}]:[])];
+  const issue={number:88,title,state:'OPEN',body,author:{login:ACTOR},labels,comments:[]};
+  const actual={number:88,title,state:'open',body,user:{id:327938088,login:ACTOR},labels};
+  let reads=0,views=0,origin=true,updatedAt='2026-12-10T13:00:00Z';
+  const execFileImpl=async(binary,args)=>{
+   let v;
+   if(args[0]==='repo')v={isPrivate:!writer,nameWithOwner:REPO};
+   else if(args[0]==='issue'&&args[1]==='list')v=[{number:88,title,updatedAt}];
+   else if(args[0]==='issue'&&args[1]==='view'){views++;v=issue;}
+   else if(args[0]==='api'&&args[1]==='repos/'+REPO)v={id:1442936296,full_name:REPO,private:!writer,owner:{id:327938088,login:ACTOR}};
+   else if(args[0]==='api'&&args[1]==='user'){reads++;v={id:327938088,login:ACTOR};}
+   else if(args[0]==='api'&&args[1]==='repos/'+REPO+'/issues/88'){reads++;v=actual;}
+   else assert.fail('unexpected effect, delivery or API call '+args);
+   return {stdout:JSON.stringify(v)};
+  };
+  const agent=createMaintenanceAgent({stateDir:root,execFileImpl,independentReceiverDispatch:()=>true,watchdogRefreshOrigin:()=>origin});
+  const file=path.join(root,'requests',digest(requestId)+'.json');
+  const ledger={schema:'ZGMINI_PC_MAINTENANCE_LEDGER_V1',requestId,issueNumber:88,actor:ACTOR,
+   fingerprint:digest(JSON.stringify(request)),bodyDigest:digest(body),targetControllerSha:null,
+   ...(writer?{writerEffectSha256:effectSha256}:{targetWatchdogSourceSha:sourceSha,watchdogManifestSha256:manifestSha256}),
+   status:'BLOCKED',result:normalizedResult(request,{status:'BLOCKED'},'FIXTURE_BLOCKED'),
+   reportUploadStatus:'VERIFIED',commentPosted:true,commentUploadStatus:'VERIFIED'};
+  fs.writeFileSync(file,JSON.stringify(ledger));
+  const first=await agent.pollOnce();assert.ok(first.some(x=>x.code==='DUPLICATE_REQUEST_SUPPRESSED'),JSON.stringify(first));
+  const before={reads,views};
+  for(let n=0;n<60;n++)await agent.pollOnce();
+  assert.deepEqual({reads,views},before,route+' 60 unchanged polls require no further issue-specific calls');
+  updatedAt='2026-12-10T13:01:00Z';await agent.pollOnce();
+  assert.ok(reads>before.reads&&views>before.views);
+  let previous=views;origin=false;await agent.pollOnce();assert.ok(views>previous);
+  origin=true;await agent.pollOnce();
+  // An incomplete result must leave the fast path; the report-blocked
+  // status preserves the existing no-replay delivery behavior.
+  previous=views;fs.writeFileSync(file,JSON.stringify({...ledger,reportUploadStatus:'REPORT_UPLOAD_BLOCKED'}));
+  await agent.pollOnce();assert.ok(views>previous);
+  fs.writeFileSync(file,JSON.stringify(ledger));await agent.pollOnce();
+  previous=views;
+  const mismatch=writer?{writerEffectSha256:'d'.repeat(64)}:{targetWatchdogSourceSha:'d'.repeat(40)};
+  fs.writeFileSync(file,JSON.stringify({...ledger,...mismatch}));
+  const bad=await agent.pollOnce();assert.ok(views>previous);
+  assert.ok(bad.some(x=>x.code==='REQUEST_ID_REUSE_CONFLICT'));
+ }
+});
