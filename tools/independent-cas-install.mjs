@@ -2,13 +2,14 @@
 // task/ACL changes, Controller replacement, or request replay.
 import fs from 'node:fs';
 import path from 'node:path';
+import os from 'node:os';
 import {createHash,randomUUID} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {validateRemoteRefreshBinding} from './independent-cas-remote-refresh-contract.mjs';
 import {independentCasFiles} from './independent-cas-bundle-verifier.mjs';
 import {independentControllerPolicy,independentControllerEnabled,independentRuntimeManifestPinSchema,validIndependentRuntimeManifestPins,readTrustedReceiptAclDigest} from './independent-cas-watchdog-runtime.mjs';
-import {acquireMaintenanceLock,maintenanceLockStatus} from './maintenance-lock.mjs';
+import {maintenanceLockStatus} from './maintenance-lock.mjs';
 import {protection} from './install-runner-watchdog.mjs';
 import {requireCurrentProtection} from '../watchdog-b/upgrade.mjs';
 import {observeInstalledControllerRecovery4938} from './maintenance-recovery.mjs';
@@ -781,6 +782,55 @@ export function publishPreparedCasClaim(parent,name,ownerBytes,nonce){
  need(fs.readFileSync(path.join(target,'owner.json')).equals(ownerBytes),'INSTALL_WATCHDOG_TRANSITION_OWNER_CHANGED');
  return target;
 }
+// Only this CAS installer uses a bound lease. The existing Maintenance
+// receiver, controller-update lease implementation and all consumers of the
+// fixed controller-install name keep their original contracts.
+export function acquireBoundCasMaintenanceLease(root,{requestId,sourceSha,transitionOwnerSha256,approvalSha256}={}){
+ need(/^[a-f0-9-]{36}$/.test(requestId??'')&&/^[a-f0-9]{40}$/.test(sourceSha??'')&&
+  /^[a-f0-9]{64}$/.test(transitionOwnerSha256??'')&&/^[a-f0-9]{64}$/.test(approvalSha256??''),'INSTALL_CAS_LEASE_BINDING_INVALID');
+ direct(root,true);
+ const parent=path.join(root,'leases');
+ try{fs.mkdirSync(parent);}catch(e){if(e.code!=='EEXIST')throw e;}
+ direct(parent,true);
+ const owner={pid:process.pid,nonce:randomUUID(),bootAt:Date.now()-os.uptime()*1000,at:new Date().toISOString(),
+  schema:'ZGMINI_CAS_BOUND_MAINTENANCE_LEASE_V1',requestId,sourceSha,transitionOwnerSha256,approvalSha256};
+ const raw=Buffer.from(JSON.stringify(owner)+'\n');
+ const dir=publishPreparedCasClaim(parent,'controller-install',raw,owner.nonce);
+ let released=false;
+ const assertOwned=()=>{
+  need(!released,'MAINTENANCE_LOCK_ALREADY_RELEASED');direct(path.join(dir,'owner.json'));
+  need(fs.readFileSync(path.join(dir,'owner.json')).equals(raw),'MAINTENANCE_LOCK_OWNER_CHANGED');
+ };
+ return {owner,release(){
+  if(released)return;
+  assertOwned();archiveBoundCasMaintenanceLease(root,raw);released=true;
+ },holdForRecovery(){
+  assertOwned();fs.writeFileSync(path.join(dir,'RECOVERY_REQUIRED.json'),
+   JSON.stringify({requestOwnerPid:owner.pid,nonce:owner.nonce,at:new Date().toISOString(),next:'INSPECT_INSTALL_SHA_PROCESS_AND_LEDGER'})+'\n',{flag:'wx'});
+ }};
+}
+export function archiveBoundCasMaintenanceLease(root,raw){
+ const owner=JSON.parse(raw),parent=path.join(root,'leases'),active=path.join(parent,'controller-install');
+ need(owner.schema==='ZGMINI_CAS_BOUND_MAINTENANCE_LEASE_V1'&&/^[a-f0-9-]{36}$/.test(owner.nonce??''),'INSTALL_CAS_LEASE_BINDING_INVALID');
+ direct(parent,true);
+ const archive=path.join(parent,'controller-install.cas-released-'+owner.nonce),saved=path.join(archive,'owner.json');
+ const verify=()=>{direct(archive,true);direct(saved);need(fs.readdirSync(archive).length===1&&fs.readFileSync(saved).equals(raw),'INSTALL_CAS_LEASE_ARCHIVE_DRIFT');return true;};
+ if(fs.existsSync(archive))return verify();
+ direct(active,true);direct(path.join(active,'owner.json'));
+ need(fs.readdirSync(active).length===1&&fs.readFileSync(path.join(active,'owner.json')).equals(raw),'INSTALL_CAS_LEASE_OWNER_OR_MARKER_CHANGED');
+ try{fs.renameSync(active,archive);}catch(e){if(!fs.existsSync(archive))throw e;}
+ return verify();
+}
+export function verifyCasPreclaimLease({lease,transitionOwner,transitionOwnerSha256,approval,approvalSha256,ownerAlive,journalAbsent,backupAbsent,markerAbsent,preimageVerified}={}){
+ return lease?.schema==='ZGMINI_CAS_BOUND_MAINTENANCE_LEASE_V1'&&transitionOwner?.schema==='ZGMINI_WATCHDOG_CAS_TRANSITION_V1'&&
+  Number.isSafeInteger(lease.pid)&&lease.pid>0&&lease.pid===transitionOwner.pid&&ownerAlive===false&&
+  /^[a-f0-9-]{36}$/.test(lease.nonce??'')&&Number.isFinite(Date.parse(lease.at))&&Number.isFinite(Date.parse(transitionOwner.at))&&
+  Date.parse(lease.at)>=Date.parse(transitionOwner.at)&&lease.requestId===approval?.requestId&&transitionOwner.requestId===approval?.requestId&&
+  lease.sourceSha===approval?.sourceSha&&transitionOwner.targetSourceSha===approval?.sourceSha&&
+  lease.transitionOwnerSha256===transitionOwnerSha256&&/^[a-f0-9]{64}$/.test(transitionOwnerSha256??'')&&
+  lease.approvalSha256===approvalSha256&&transitionOwner.approvalSha256===approvalSha256&&/^[a-f0-9]{64}$/.test(approvalSha256??'')&&
+  journalAbsent===true&&backupAbsent===true&&markerAbsent===true&&preimageVerified===true;
+}
 export function acquireWatchdogCasTransition(root,{requestId,targetSourceSha,approvalSha256}={}){
  need(/^[a-f0-9-]{36}$/.test(requestId??'')&&/^[a-f0-9]{40}$/.test(targetSourceSha??'')&&
   /^[a-f0-9]{64}$/.test(approvalSha256??''),'INSTALL_WATCHDOG_TRANSITION_BINDING_INVALID');
@@ -860,7 +910,7 @@ export function selectWatchdogCasTransitionRecovery({owner,approval,approvalSha2
 // Explicit, approved operator reconciliation for current 19-to-19 refreshes.
 // All other unknown/legacy states remain retained for their original recovery
 // route. No runtime replacement, rotation, Controller lease removal or replay.
-function reconcileWatchdogCasTransition(id,approvalDigest){
+async function reconcileWatchdogCasTransition(id,approvalDigest){
  const approvalFile=path.join(repo,'approvals/independent-cas-activations',id+'.json');
  direct(approvalFile);const rawApproval=fs.readFileSync(approvalFile),a=validateInstallApproval(JSON.parse(rawApproval));
  need(hash(rawApproval)===approvalDigest&&a.requestId===id&&a.mode==='REFRESH_19_TO_19_CAS','INSTALL_WATCHDOG_TRANSITION_APPROVAL_UNVERIFIED');
@@ -879,7 +929,47 @@ function reconcileWatchdogCasTransition(id,approvalDigest){
  const checkpoint=checkpointBytes?JSON.parse(checkpointBytes):null;
  let checkpointVerified=false;
  const journal=journalBytes?JSON.parse(journalBytes):null,reconciled=reconciledBytes?JSON.parse(reconciledBytes):null;
- const leaseAbsent=()=>absent(maint+'/leases/controller-install')&&absent(maint+'/leases/controller-recovery');
+ const maintenanceLease=maint+'/leases/controller-install',maintenanceOwner=maintenanceLease+'/owner.json';
+ const leaseAbsent=()=>absent(maintenanceLease)&&absent(maint+'/leases/controller-recovery');
+ // A new-format exact lease may be archived only before any effect journal
+ // or backup exists, with the same full preimage and process binding.
+ if(!absent(maintenanceLease)&&journal===null){
+  const leaseRaw=optionalBytes(maintenanceOwner);need(leaseRaw,'INSTALL_CAS_PRECLAIM_LEASE_UNVERIFIED');
+  const lease=JSON.parse(leaseRaw),marker=maintenanceLease+'/RECOVERY_REQUIRED.json';
+  const preclaimVerify=()=>{
+   assertRecoveryNotStopped();
+   need(absent(maint+'/leases/controller-recovery')&&findActiveIndependentCasTransitionMarkers().every(x=>x==='CONTROLLER_INSTALL_LEASE'),
+    'INSTALL_CAS_PRECLAIM_LEASE_UNVERIFIED');
+   need(fs.readFileSync(ownerFile).equals(raw)&&fs.readFileSync(maintenanceOwner).equals(leaseRaw)&&
+    fs.readdirSync(maintenanceLease).length===1,'INSTALL_CAS_PRECLAIM_LEASE_UNVERIFIED');
+   const state=readRefreshPreimage(),bundle=readInstalledBundlePreimage(state.m,independentCasFiles);
+   const current=load(home+'/receiver/owner.json'),status=load(home+'/STATUS.json');
+   need(activationReady(status,current.pid,true)||activationReady(status,current.pid,false),'INSTALL_CAS_PRECLAIM_RUNTIME_UNVERIFIED');
+   witness('ATTEST',current.pid);
+   requireCurrentProtection({historical:load(home+'/PROTECTION_BEFORE.json'),current:protection(),approvedTaskPreimages:a.approvedTaskPreimages});
+   assertCurrentRefreshExternalPins(a);
+   const fresh=load(home+'/receiver/owner.json');
+   const preimageVerified=state.manifestSha256===a.preimageManifestSha256&&state.sourceSha256===a.preimageSourceSha256&&
+    bundle.manifestSha256===a.preimageBundleManifestSha256&&samePinnedFiles(bundle.files,a.preimageBundleFiles,independentCasFiles)&&
+    readTrustedReceiptAclDigest().sha256===a.receiptPathAclSha256&&fresh.pid===current.pid&&fresh.nonce===current.nonce&&
+    readRefreshPreimage().manifestSha256===state.manifestSha256;
+   return verifyCasPreclaimLease({lease,transitionOwner:owner,transitionOwnerSha256:hash(raw),approval:a,approvalSha256:approvalDigest,
+    ownerAlive:alive(owner.pid),journalAbsent:absent(journalFile),backupAbsent:absent(backup),markerAbsent:absent(marker),preimageVerified});
+  };
+  need(preclaimVerify()&&preclaimVerify(),'INSTALL_CAS_PRECLAIM_LEASE_UNVERIFIED');
+  const consumed=path.join(area,'cas-preclaim-'+id+'.json'),proof=Buffer.from(JSON.stringify({
+   schema:'ZGMINI_CAS_PRECLAIM_CONSUMED_V1',requestId:id,sourceSha:a.sourceSha,approvalSha256:approvalDigest,
+   transitionOwnerSha256:hash(raw),maintenanceOwnerSha256:hash(leaseRaw)})+'\n');
+  if(!fs.existsSync(consumed)){const fd=fs.openSync(consumed,'wx');try{fs.writeFileSync(fd,proof);fs.fsyncSync(fd);}finally{fs.closeSync(fd);}}
+  direct(consumed);need(fs.readFileSync(consumed).equals(proof)&&preclaimVerify(),'INSTALL_CAS_PRECLAIM_RECEIPT_DRIFT');
+  archiveBoundCasMaintenanceLease(maint,leaseRaw);
+  // Keep the scoped transition until the original Watchdog is healthy again.
+  for(let i=0;i<35;i++){
+   const current=load(home+'/receiver/owner.json');
+   if(leaseAbsent()&&activationReady(load(home+'/STATUS.json'),current.pid,false))break;
+   await wait(1000);
+  }
+ }
  const preimage=()=>{
   const state=ready(a.approvedTaskPreimages);
   const bundle=readInstalledBundlePreimage(state.m,independentCasFiles);
@@ -929,6 +1019,15 @@ function reconcileWatchdogCasTransition(id,approvalDigest){
    leaseAbsent:leaseAbsent(),journal,backupAbsent:absent(backup),preimageVerified,postimageVerified,reconciled,checkpointVerified});
  };
  const mode=verify();need(mode&&verify()===mode,'INSTALL_WATCHDOG_TRANSITION_RECOVERY_UNVERIFIED');
+ if(mode==='PRECLAIM_NO_EFFECT'){
+  // Mark the original request consumed before freeing the shared resource.
+  // An existing bound lease receipt is preserved; this second proof is
+  // independent of the lease and covers the no-lease crash path too.
+  const consumed=path.join(area,'cas-no-effect-'+id+'.json'),proof=Buffer.from(JSON.stringify({
+   schema:'ZGMINI_CAS_NO_EFFECT_V1',requestId:id,sourceSha:a.sourceSha,approvalSha256:approvalDigest,transitionOwnerSha256:hash(raw)})+'\n');
+  if(!fs.existsSync(consumed)){const fd=fs.openSync(consumed,'wx');try{fs.writeFileSync(fd,proof);fs.fsyncSync(fd);}finally{fs.closeSync(fd);}}
+  direct(consumed);need(fs.readFileSync(consumed).equals(proof)&&verify()===mode,'INSTALL_CAS_PRECLAIM_RECEIPT_DRIFT');
+ }
  archiveWatchdogCasTransition(home,raw);
  return {schema:'ZGMINI_WATCHDOG_CAS_TRANSITION_RECOVERY_V1',status:'PASS',code:'INSTALL_WATCHDOG_TRANSITION_ARCHIVED',
   requestId:id,sourceSha:a.sourceSha,mode,ownerSha256:hash(raw),originalJournalPreserved:true,
@@ -1025,7 +1124,8 @@ export async function main(args=process.argv.slice(2),candidateEvidence={}){
   else need(!fs.existsSync(d.file),'INSTALL_UPGRADE_NEW_MODULE_ALREADY_EXISTS');
  }
  const journal=home+'/independent-cas-install-'+a.requestId+'.json',backup=home+'/backups/independent-cas-'+a.requestId;
- need(!fs.existsSync(journal)&&!fs.existsSync(backup),'INSTALL_REQUEST_CONSUMED');
+ need(!fs.existsSync(journal)&&!fs.existsSync(backup)&&!fs.existsSync(home+'/recovery-lane-install/cas-preclaim-'+a.requestId+'.json')&&
+  !fs.existsSync(home+'/recovery-lane-install/cas-no-effect-'+a.requestId+'.json'),'INSTALL_REQUEST_CONSUMED');
  // Existing recovery installers already contend on this same atomic name.
  // Acquire before the existing Controller lease and before any effect claim.
  const transition=acquireWatchdogCasTransition(home,{requestId:a.requestId,targetSourceSha:a.sourceSha,approvalSha256:hash(manifestBytes)});
@@ -1033,8 +1133,13 @@ export async function main(args=process.argv.slice(2),candidateEvidence={}){
  try{
   transition.assertOwned();
   need(hash(fs.readFileSync(install))===a.preimageManifestSha256&&hash(fs.readFileSync(script))===a.preimageSourceSha256,'INSTALL_CAS_MISMATCH');
-  lock=acquireMaintenanceLock(maint,'controller-install');
- }catch(e){transition.release();throw e;}
+  lock=acquireBoundCasMaintenanceLease(maint,{requestId:a.requestId,sourceSha:a.sourceSha,transitionOwnerSha256:transition.ownerSha256,approvalSha256:hash(manifestBytes)});
+ }catch(e){
+  // Only known pre-effect rejections permit releasing the outer claim.
+  // An uncertain lease publication must retain the transition for readback.
+  if(['INSTALL_CAS_MISMATCH','MAINTENANCE_LOCK_BUSY_OR_RECOVERY_REQUIRED'].includes(e?.code))transition.release();
+  throw e;
+ }
  let stage='CLAIMED',rotated=false,lockReleased=false;
  const written=[];
  const record=(status,code)=>{const result={schema:'ZGMINI_INDEPENDENT_CAS_INSTALL_RESULT_V1',requestId:a.requestId,status,code,stage,sourceSha:a.sourceSha,at:new Date().toISOString()};fs.writeFileSync(journal,JSON.stringify(result,null,2)+'\n');return result;};
