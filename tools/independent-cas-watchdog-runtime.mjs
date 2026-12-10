@@ -635,6 +635,7 @@ export function deliverIndependentResearchReceipt(receipt,{receipts,run=execFile
 // Diagnostic codes are fixed machine identifiers, not raw error text. New Writer
 // stop codes must remain visible without another Watchdog allowlist deployment.
 const publicResultCode=code=>publicTechnicalCode(code)!==null;
+const validMaintenanceReceiptId=id=>typeof id==='string'&&/^(?:pc-(?:update-)?)?[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(id);
 export function projectIndependentMaintenanceDiagnostics(value){
  const out={};
  for(const key of ['writerManifestSha256','writerSourceSha','writerCandidateSourceSha','writerEffectSha256','writerFileCount',
@@ -666,7 +667,7 @@ export function independentPublicReceipt(receipt){
  const writerSummary=receipt.grade==='A'?projectIndependentWriterSummary(receipt.writerSummary):null;
  const status=['PASS','FAIL','FAILED','BLOCKED','UNKNOWN','STATE_UNKNOWN','QUEUED','SUCCEEDED','POSTCHECK_PENDING','RECOVERY_REQUIRED','ROLLED_BACK'].includes(receipt.status)?receipt.status:'UNKNOWN';
  const diagnostics=receipt.grade==='B'?projectIndependentMaintenanceDiagnostics(receipt.maintenanceDiagnostics):{};
- const requestId=receipt.grade==='B'&&/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(receipt.maintenanceRequestId??'')?receipt.maintenanceRequestId:null;
+ const requestId=receipt.grade==='B'&&validMaintenanceReceiptId(receipt.maintenanceRequestId)?receipt.maintenanceRequestId:null;
  const resultBase='https://github.com/'+REPO+'/blob/main/results/maintenance-'+requestId;
  return '<!-- zgmini-independent-job:'+receipt.issueNumber+' -->\nIndependent Controller '+receipt.grade+' — '+status+'\n\nexecutionRoute=INDEPENDENT_WATCHDOG; issue='+receipt.issueNumber+'; code='+(publicResultCode(receipt.code)?receipt.code:'RESULT_REDACTED')+
   (Object.keys(diagnostics).length?'\n\nMAINTENANCE_DIAGNOSTICS: '+JSON.stringify(diagnostics):'')+
@@ -744,7 +745,7 @@ function reusableTerminalIssueSnapshot(issue,receipts){
 function retainedMaintenanceDiagnostics(issue,maintenanceRoot){
  try{
   const request=JSON.parse(issue.body),id=request.requestId;
-  if(!/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(id??''))return {};
+  if(!validMaintenanceReceiptId(id))return {};
   const base={maintenanceRequestId:id},file=path.join(maintenanceRoot,'requests',createHash('sha256').update(id).digest('hex')+'.json');
   if(!fs.existsSync(file))return base;
   const st=fs.lstatSync(file);if(!st.isFile()||st.isSymbolicLink()||st.nlink!==1||st.size>1024*1024)return base;
