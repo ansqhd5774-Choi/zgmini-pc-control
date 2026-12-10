@@ -58,3 +58,10 @@ test('Controller and Writer receipt identifiers both retain direct result links'
  }
  assert.doesNotMatch(independentPublicReceipt({issueNumber:1,grade:'B',status:'BLOCKED',maintenanceRequestId:'../secret'}),/\.\.\/secret/);
 });
+
+test('existing algorithm-prefixed hashes survive without weakening required scoped SHA256',()=>{
+ const formulaHash='sha256:'+ 'a'.repeat(64), legacyHash='sha1:'+'b'.repeat(40);
+ const p=projectTechnicalEvidence({formulaHash,legacyHash});
+ assert.equal(p.value.formulaHash,formulaHash);assert.equal(p.value.legacyHash,legacyHash);assert.equal(p.returnContract.status,'COMPLETE');
+ assert.equal(projectTechnicalEvidence({formulaHash:'sha256:INVALID'}).returnContract.status,'INCOMPLETE');
+});
