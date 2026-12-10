@@ -1103,7 +1103,8 @@ function Convert-ZgLedgerEvidence($Ledger,[string]$FileName,$Registered,[datetim
         $R.status -cnotin @('PASS','FAIL','BLOCKED','STATE_UNKNOWN') -or
         $R.code -cnotmatch '^[A-Z0-9_]{1,100}$') { return $null }
     $Stamp=[datetimeoffset]::MinValue
-    if (![datetimeoffset]::TryParse([string]$R.finishedAt,[ref]$Stamp) -or
+    if ($R.finishedAt -isnot [string] -or $R.finishedAt -cnotmatch '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,7})?(Z|[+-]\d{2}:\d{2})$' -or
+        ![datetimeoffset]::TryParse([string]$R.finishedAt,[ref]$Stamp) -or
         $Stamp.UtcDateTime -gt $Now.AddSeconds(5)) { return $null }
     $Actual=if ($R.actualExecutionSha -cmatch '^[a-f0-9]{40}$') {[string]$R.actualExecutionSha} else {''}
     $ClineProof=$false
@@ -1112,19 +1113,23 @@ function Convert-ZgLedgerEvidence($Ledger,[string]$FileName,$Registered,[datetim
         $Actual -ceq $R.controlSourceSha -and $R.result.status -ceq 'PASS' -and
         $R.result.code -ceq $R.code -and $R.result.clineMessageSent -is [bool] -and
         $R.result.clineMessageSent -eq $true -and
-        $R.result.modelInferenceCalls -is [ValueType] -and $R.result.modelInferenceCalls -eq 1 -and
-        $R.result.exitCode -is [ValueType] -and $R.result.exitCode -eq 0 -and
-        $R.result.toolCalls -is [ValueType] -and $R.result.toolCalls -eq 0 -and
-        $R.operationalWrites -is [ValueType] -and $R.operationalWrites -eq 0 -and
-        $R.providerCalls -is [ValueType] -and $R.providerCalls -eq 0 -and
-        $R.d1Writes -is [ValueType] -and $R.d1Writes -eq 0) { $ClineProof=$true }
+        ($R.result.modelInferenceCalls -is [int] -or $R.result.modelInferenceCalls -is [long]) -and $R.result.modelInferenceCalls -eq 1 -and
+        ($R.result.exitCode -is [int] -or $R.result.exitCode -is [long]) -and $R.result.exitCode -eq 0 -and
+        ($R.result.toolCalls -is [int] -or $R.result.toolCalls -is [long]) -and $R.result.toolCalls -eq 0 -and
+        ($R.operationalWrites -is [int] -or $R.operationalWrites -is [long]) -and $R.operationalWrites -eq 0 -and
+        ($R.providerCalls -is [int] -or $R.providerCalls -is [long]) -and $R.providerCalls -eq 0 -and
+        ($R.d1Writes -is [int] -or $R.d1Writes -is [long]) -and $R.d1Writes -eq 0) { $ClineProof=$true }
     [pscustomobject]@{Operation=[string]$R.operation;Status=[string]$R.status;Code=[string]$R.code;
         At=$Stamp.UtcDateTime;ControlSha=[string]$R.controlSourceSha;ActualSha=$Actual;
         ClineProof=$ClineProof}
 }
 function Select-ZgLedgerLatest($Old,$New) {
-    if (!$Old -or $New.At -gt $Old.At -or
-        ($New.At -eq $Old.At -and ($New.Status -ne 'PASS' -or !$New.ClineProof))) { return $New }
+    if (!$Old -or $New.At -gt $Old.At) { return $New }
+    if ($New.At -eq $Old.At) {
+        # Equal timestamps cannot make a non-success disappear behind PASS.
+        if ($Old.Status -eq 'PASS' -and $New.Status -ne 'PASS') { return $New }
+        if ($Old.Status -eq 'PASS' -and $New.Status -eq 'PASS' -and $Old.ClineProof -and !$New.ClineProof) { return $New }
+    }
     return $Old
 }
 function New-ZgLedgerAggregate($Registered,[string]$ControllerSha) {
@@ -1261,11 +1266,11 @@ function Get-ZgV8ReceiptRow($Row,$Coverage) {
     }
     if ($Last.Status -ne 'PASS' -or !$Last.ClineProof) {
         $Category=if ($Current) {'WARNING'} else {'HISTORICAL'}
-        return (New-ZgHealthRow 'Cline' $Row.Status $Category '최신 통신 기록 비성공 또는 증거 불충분' $Last.Code)
+        return (New-ZgHealthRow 'Cline' $Row.Status $Category '최신 관측 통신 기록 비성공 또는 증거 불충분' $Last.Code)
     }
     $When=$Last.At.ToLocalTime().ToString('MM-dd HH:mm')
     $Version=if ($Last.ControlSha -ceq $Coverage.Aggregate.ControllerSha) {'현행 버전'} else {'과거 버전·현행 미검증'}
-    return (New-ZgHealthRow 'Cline' ($Row.Status+" | 통신 PASS $When | $Version") 'OBSERVED')
+    return (New-ZgHealthRow 'Cline' ($Row.Status+" | 통신 PASS 기록 $When | $Version") 'OBSERVED')
 }
 # END_ZGMINI_COMPONENT_HEALTH_V9
 
