@@ -343,7 +343,11 @@ test('installed Public A Controller must pass immutable host gate before old PC 
  assert.match(script,/createHash\('sha256'\)/);
  assert.match(script,/process\.exit\(2\)/);
  assert.match(script,/catch\{process\.exitCode=2\}/);
- const privateHead=wf.slice(0,wf.indexOf('  public-approved-a:'));
+ const noticeStart=wf.indexOf('\n  # Report a malformed Owner request');
+ const noticeEnd=wf.indexOf('  approved-pc-job:',noticeStart);
+ assert.ok(noticeStart>0&&noticeEnd>noticeStart,'isolated hosted notice must precede unchanged private job');
+ const withoutNotice=wf.slice(0,noticeStart)+wf.slice(noticeEnd);
+ const privateHead=withoutNotice.slice(0,withoutNotice.indexOf('  public-approved-a:'));
  const original=execFileSync('git',['show',base+':.github/workflows/pc-job.yml'],
   {cwd:root,encoding:'utf8',maxBuffer:1_000_000}).replace(/\r\n/g,'\n');
  const correlationLine="run-name: 'ZGMINI PC Job issue #${{ github.event.issue.number }}'\n";
@@ -489,4 +493,32 @@ test('PC concurrency is admitted-job scoped and preserves valid pending requests
  assert.equal(observer.get('runs-on'),'ubuntu-latest');
  assert.equal(observer.has('concurrency'),false);
  assert.equal(observer.has('needs'),false);
+});
+
+test('missing-label Owner notice is hosted, event-specific, and does not enter PC lanes',()=>{
+ const fields=jobFields(wf,'owner-missing-label-notice');
+ assert.equal(fields.get('runs-on'),'ubuntu-latest');
+ assert.equal(fields.has('needs'),false);
+ assert.equal(fields.has('concurrency'),false);
+ const notice=wf.split('  owner-missing-label-notice:\n')[1].split('  approved-pc-job:\n')[0];
+ for(const predicate of [
+  "github.event.repository.id == 1442936296",
+  "github.event.repository.owner.id == 327938088",
+  "github.actor_id == 327938088",
+  "github.event.sender.id == 327938088",
+  "github.event.issue.user.id == 327938088",
+  "github.event.action == 'opened'",
+  "github.event.issue.title == 'pc-job'",
+  "github.event.issue.pull_request == null",
+  "!contains(github.event.issue.labels.*.name, 'pc-job')"
+ ]) assert.ok(notice.includes(predicate),predicate);
+ assert.match(notice,/permissions:\n\s+issues: write/);
+ assert.doesNotMatch(notice,/self-hosted|controller\\entry|actions\/checkout|issues\/.*\/labels/);
+ for(const field of ['REQUEST_LABEL_MISSING','LAST_PASS:','FIRST_FAIL:','EXPECTED:','ACTUAL:','REASON:','EXECUTION: NOT_ADMITTED_BY_THIS_EVENT','RECOVERY:','RESULT_COMMENT_LOOKUP_FAILED','RESULT_COMMENT_DELIVERY_FAILED'])assert.ok(notice.includes(field),field);
+ assert.ok(notice.indexOf('tee -a "$GITHUB_STEP_SUMMARY"')<notice.indexOf('gh api --method POST'));
+ assert.match(notice,/pc-job-missing-label-run:/);
+ assert.match(notice,/grep -Fq/);
+ for(const name of ['approved-pc-job','public-approved-a','public-readonly-intake']){
+  assert.ok(jobFields(wf,name).get('if').includes("contains(github.event.issue.labels.*.name, 'pc-job')"));
+ }
 });

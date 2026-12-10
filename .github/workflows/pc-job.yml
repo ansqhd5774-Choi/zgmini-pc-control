@@ -10,6 +10,48 @@ permissions:
   contents: write
   issues: write
 jobs:
+
+  # Report a malformed Owner request without entering any PC execution lane.
+  owner-missing-label-notice:
+    if: >-
+      github.repository == 'ansqhd5774-Choi/zgmini-pc-control' &&
+      github.event.repository.id == 1442936296 &&
+      github.event.repository.owner.id == 327938088 &&
+      github.actor_id == 327938088 &&
+      github.event.sender.id == 327938088 &&
+      github.event.issue.user.id == 327938088 &&
+      github.event_name == 'issues' &&
+      github.ref == 'refs/heads/main' &&
+      github.event.action == 'opened' &&
+      github.event.issue.title == 'pc-job' &&
+      github.event.issue.pull_request == null &&
+      !contains(github.event.issue.labels.*.name, 'pc-job')
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      issues: write
+    steps:
+      - name: Return precise missing-label diagnostic
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          number=$(jq -er '.issue.number | select(type == "number" and . > 0)' "$GITHUB_EVENT_PATH")
+          marker="<!-- pc-job-missing-label-run:$GITHUB_RUN_ID -->"
+          report=$(printf '%s\n' "$marker" 'GitHub Actions — BLOCKED' 'CODE: REQUEST_LABEL_MISSING' 'LAST_PASS: OWNER_REQUEST_OPENED' 'FIRST_FAIL: REQUIRED_PC_JOB_LABEL_AT_OPEN' 'EXPECTED: pc-job label present' 'ACTUAL: pc-job label absent at opened event' 'REASON: Both PC execution jobs require the pc-job label.' 'EXECUTION: NOT_ADMITTED_BY_THIS_EVENT' 'RECOVERY: Check the original request for any later claim/run/result; if still unclaimed, use the existing authorized late-label route on the same Issue. Do not create a duplicate request.' "RUN: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID")
+          printf '%s\n' "$report" | tee -a "$GITHUB_STEP_SUMMARY"
+          if ! existing=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$number/comments" --jq '.[].body'); then
+            echo "::error::RESULT_COMMENT_LOOKUP_FAILED: cannot check existing diagnostic marker; original diagnostic is in Job Summary."
+            exit 1
+          fi
+          if grep -Fq "$marker" <<< "$existing"; then
+            exit 0
+          fi
+          if ! gh api --method POST "repos/$GITHUB_REPOSITORY/issues/$number/comments" -f "body=$report" --jq '.id'; then
+            echo "::error::RESULT_COMMENT_DELIVERY_FAILED: GitHub comment POST failed; original diagnostic is in Job Summary."
+            exit 1
+          fi
+
   approved-pc-job:
     if: >-
       github.repository == 'ansqhd5774-Choi/zgmini-pc-control' &&
