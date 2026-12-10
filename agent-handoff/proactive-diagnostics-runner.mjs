@@ -113,8 +113,8 @@ function checkedShardList(shards,month){
   if(entries.some((e,i)=>e.index!==i+1))stop('SHARD_INDEX_GAP');
   return entries;
 }
-async function loadShardEvidence(io,month,createdShards){
-  const found=await io.findShards(month);
+async function loadShardEvidence(io,month,createdShards,foundOverride){
+  const found=foundOverride??await io.findShards(month);
   if(!Array.isArray(found))stop('SHARD_INDEX_INCOMPLETE');
   const candidates=[...found];
   // Search indexing is asynchronous. A known creation is authenticated by
@@ -292,7 +292,7 @@ export function createRunInventory(readPage,nowMs,{maxRequests=RUN_INVENTORY_REQ
 
 export async function scanLatest(io,nowMs){
   if(!io||(typeof io.openInventory!=='function'&&typeof io.listRuns!=='function')||['getRun','getJobs','getLog','readLedger','readLegacyComments',
-    'findShards','readShard','readShardComments','createShard','postComment']
+    'findShards','findShardsForCreate','readShard','readShardComments','createShard','postComment']
     .some(k=>typeof io[k]!=='function'))stop('IO_REQUIRED');
   const canContinue=()=>typeof io.canContinue!=='function'||io.canContinue();
   // Legacy injected listRuns remains for callers/tests; production uses windows.
@@ -367,6 +367,19 @@ export async function scanLatest(io,nowMs){
     shards=await loadShardEvidence(io,month,createdShards);
     if(recordedInEntries(shards,run)){existing++;continue;}
     if(!canContinue())break scan;
+    // Before a new shard POST, reconcile the search index with a bounded
+    // non-search repository issue listing. This covers earlier scans too.
+    const last=shards.at(-1);
+    if(!last||last.issue.state!=='open'||last.comments.length>=SCOUT_POLICY.maxShardComments){
+      const direct=checkedShardList(await io.findShardsForCreate(month),month);
+      const known=direct.map(({issue,index})=>({number:issue.number,index}));
+      if(shards.some(({issue,index})=>!known.some(x=>x.number===issue.number&&x.index===index)))
+        stop('SHARD_INDEX_DRIFT');
+      createdShards.set(month,known);
+      shards=await loadShardEvidence(io,month,createdShards,direct.map(x=>x.issue));
+      if(recordedInEntries(shards,run)){existing++;continue;}
+      if(!canContinue())break scan;
+    }
     // A create can have an effect before its readback. Never convert an
     // exhausted readback budget into a successful partial disposition.
     effectPending=true;
@@ -432,7 +445,7 @@ export function githubRequestPhase(resource,method='GET'){
   if(/^actions\/runs\/\d+\/attempts\/\d+\/jobs\?/.test(resource))return 'RUN_JOBS';
   if(/^actions\/runs\/\d+$/.test(resource))return 'RUN_IDENTITY';
   if(/^actions\/jobs\/\d+\/logs$/.test(resource))return 'JOB_LOG';
-  if(resource.startsWith('search/issues?'))return 'SHARD_INDEX';
+  if(resource.startsWith('search/issues?')||resource.startsWith('issues?'))return 'SHARD_INDEX';
   if(/^issues\/\d+\/comments\?/.test(resource))return 'LEDGER_COMMENTS';
   if(/^issues\/\d+\/comments$/.test(resource))return method==='POST'?'COMMENT_WRITE':'LEDGER_COMMENTS';
   if(/^issues\/\d+$/.test(resource))return 'ISSUE_IDENTITY';
@@ -530,6 +543,32 @@ async function listPaged(resource,limit,request){
   }
   stop('PAGE_LIMIT_STOP');
 }
+// Repository issue listing is independent of the search index. Shards may
+// be created after their report month; scan from newest to its start.
+// A bounded or inconsistent listing is not evidence of absence.
+export async function findShardsBeforeCreate(month,readPage,{maxPages=50}={}){
+  if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)||!Number.isSafeInteger(maxPages)||maxPages<1||maxPages>50)
+    stop('SHARD_LIST_INVALID');
+  const cutoff=Date.parse(month+'-01T00:00:00Z');
+  let previous=Infinity;
+  const ids=new Set(),matches=[];
+  for(let page=1;page<=maxPages;page++){
+    const rows=await readPage(page);
+    if(!Array.isArray(rows)||rows.length>100)stop('SHARD_LIST_INCOMPLETE');
+    let older=false;
+    for(const issue of rows){
+      const time=Date.parse(issue?.created_at);
+      if(!goodId(issue?.number)||ids.has(issue.number)||!Number.isFinite(time)||time>previous)
+        stop('SHARD_LIST_UNSTABLE');
+      ids.add(issue.number);previous=time;
+      if(time<cutoff){older=true;continue;}
+      if(!issue.pull_request&&typeof issue.title==='string'&&issue.title.startsWith('ZGMINI Proactive Diagnostics '+month+' #'))
+        matches.push(issue);
+    }
+    if(older||rows.length<100)return matches;
+  }
+  stop('SHARD_LIST_INCOMPLETE');
+}
 export async function main(env=process.env){
   if(!env.GITHUB_EVENT_PATH)stop('EVENT_PATH_MISSING');
   const event=JSON.parse(fs.readFileSync(env.GITHUB_EVENT_PATH,'utf8'));
@@ -574,6 +613,8 @@ export async function main(env=process.env){
         typeof x.title==='string'&&
         x.title.startsWith('ZGMINI Proactive Diagnostics '+month+' #'));
     },
+    findShardsForCreate:month=>findShardsBeforeCreate(month,page=>request(
+      'issues?state=all&sort=created&direction=desc&per_page=100&page='+page)),
     readShard:n=>request('issues/'+n),
     readShardComments:n=>listPaged('issues/'+n+'/comments',SCOUT_POLICY.maxShardPages,request),
     createShard:(month,index,title,body)=>request('issues',{method:'POST',
