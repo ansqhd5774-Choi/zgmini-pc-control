@@ -42,16 +42,39 @@ export function verifyBootstrapLease({lease,marker,ledger,ownerAlive,expected,di
   ['ownerSha256','markerSha256','ledgerSha256'].every(k=>digests?.[k]===expected?.[k]);
 }
 export function acquireRecoveryLaneUpdate(area,source){
- const active=path.join(area,'active');fs.mkdirSync(active);
- const nonce=randomUUID(),ownerFile=path.join(active,'owner.json');
+ direct(area,true);
+ const active=path.join(area,'active'),nonce=randomUUID();
+ const prepared=path.join(area,'.active-prepared-'+nonce);
+ const archived=path.join(area,'recovery-released-'+nonce);
+ const ownerFile=path.join(active,'owner.json');
  const ownerBytes=Buffer.from(JSON.stringify({pid:process.pid,nonce,sourceSha:source})+'\n');
- fs.writeFileSync(ownerFile,ownerBytes,{flag:'wx'});
+ const absent=file=>{try{fs.lstatSync(file);return false;}catch(e){if(e.code==='ENOENT')return true;throw e;}};
+ const busy=()=>{throw Object.assign(Error('Recovery install transition already held'),{code:'EEXIST'});};
+ if(!absent(active))busy();
+ fs.mkdirSync(prepared);
+ const stagedOwner=path.join(prepared,'owner.json');
+ const fd=fs.openSync(stagedOwner,'wx');
+ try{fs.writeFileSync(fd,ownerBytes);fs.fsyncSync(fd);}finally{fs.closeSync(fd);}
+ direct(stagedOwner);need(fs.readFileSync(stagedOwner).equals(ownerBytes),'RECOVERY_INSTALL_CLAIM_CHANGED');
+ // Operating installer is Windows-only: rename cannot replace an existing
+ // directory, including a legacy empty active. Prepared directories are inert.
+ if(!absent(active))busy();
+ try{fs.renameSync(prepared,active);}catch(e){if(!absent(active))busy();throw e;}
+ let released=false;
  const assertOwned=()=>{
-  direct(ownerFile);need(fs.readFileSync(ownerFile).equals(ownerBytes),'RECOVERY_INSTALL_CLAIM_CHANGED');
+  need(!released,'RECOVERY_INSTALL_CLAIM_CHANGED');
+  direct(ownerFile);need(fs.readdirSync(active).length===1&&fs.readFileSync(ownerFile).equals(ownerBytes),'RECOVERY_INSTALL_CLAIM_CHANGED');
   return true;
  };
+ assertOwned();
  const release=()=>{
-  assertOwned();fs.unlinkSync(ownerFile);fs.rmdirSync(active);
+  assertOwned();need(absent(archived),'RECOVERY_INSTALL_CLAIM_CHANGED');
+  // Never unlink the owner before dropping the active name. A crash on
+  // either side of this rename leaves an intact, identifiable owner.
+  fs.renameSync(active,archived);
+  released=true;
+  direct(path.join(archived,'owner.json'));
+  need(fs.readdirSync(archived).length===1&&fs.readFileSync(path.join(archived,'owner.json')).equals(ownerBytes),'RECOVERY_INSTALL_CLAIM_CHANGED');
  };
  release.assertOwned=assertOwned;
  return release;
