@@ -564,3 +564,54 @@ test('binding loss at poll entry prevents dispatch and polling heartbeat',async(
  await new Promise(resolve=>setTimeout(resolve,35));stop();
  assert.equal(polls,0);assert.equal(fatals,1);assert.equal(beats.length,1);assert.equal(beats[0].phase,'IDLE');
 });
+
+import {createRecoveryReportDelivery} from '../tools/independent-recovery-lane.mjs';
+const reportMarker='<!-- independent-recovery-lane:pc-11111111-2222-4333-8444-555555555555:PASS -->';
+const reportBody=()=>reportMarker+'\\nresult';
+const reportComment=(body=reportBody(),id=42,owner=327938088)=>({id,user:{id:owner},body});
+test('confirmed report observations reduce 120 unchanged polls to 12 comment reads without new writes',async()=>{
+ let now=0,reads=0,posts=0;
+ const deliver=createRecoveryReportDelivery({now:()=>now,readComments:async()=>{reads++;return [reportComment()];},postComment:async()=>{posts++;}});
+ for(let i=0;i<120;i++){now=i*30000;await deliver(11,reportMarker,reportBody);}
+ assert.equal(reads,12);assert.equal(posts,0);
+});
+test('positive POST ack is exact, issue and state markers isolated; TTL does not renew on hits',async()=>{
+ let now=0,reads=0,posts=0;
+ const saved=new Map();
+ const deliver=createRecoveryReportDelivery({now:()=>now,readComments:async n=>{reads++;return saved.get(n)??[];},postComment:async(n,body)=>{
+  posts++;const c=reportComment(body,posts);saved.set(n,[...(saved.get(n)??[]),c]);return c;
+ }});
+ assert.equal(await deliver(11,reportMarker,reportBody),'POSTED_CONFIRMED');
+ now=299999;assert.equal(await deliver(11,reportMarker,reportBody),'CONFIRMED_RECENTLY');
+ assert.equal(await deliver(12,reportMarker,reportBody),'POSTED_CONFIRMED');
+ const next=reportMarker.replace(':PASS',':UNKNOWN');
+ assert.equal(await deliver(11,next,()=>next+'\\nresult'),'POSTED_CONFIRMED');
+ now=300000;saved.set(11,saved.get(11).filter(c=>!c.body.startsWith(reportMarker)));
+ assert.equal(await deliver(11,reportMarker,reportBody),'POSTED_CONFIRMED');
+ assert.equal(reads,4);assert.equal(posts,4);
+});
+test('ambiguous POST reconciles by original marker; failed reads, foreign ack and invalid ack never cache',async()=>{
+ let reads=0,posts=0,stored=[],failRead=true;
+ const deliver=createRecoveryReportDelivery({now:()=>0,readComments:async()=>{reads++;if(failRead)throw Error('READ_DOWN');return stored;},postComment:async(_n,body)=>{
+  posts++;stored=[reportComment(body)];throw Error('POST_ACK_LOST');
+ }});
+ await assert.rejects(deliver(11,reportMarker,reportBody),/READ_DOWN/);assert.equal(posts,0);failRead=false;
+ await assert.rejects(deliver(11,reportMarker,reportBody),/POST_ACK_LOST/);
+ assert.equal(await deliver(11,reportMarker,reportBody),'OBSERVED');
+ assert.equal(await deliver(11,reportMarker,reportBody),'CONFIRMED_RECENTLY');
+ assert.equal(reads,3);assert.equal(posts,1);
+ for(const ack of [null,reportComment(reportBody(),42,999),reportComment('wrong body'),reportComment(reportBody(),0)]){
+  let calls=0;const invalid=createRecoveryReportDelivery({readComments:async()=>{calls++;return [reportComment(reportBody(),1,999)];},postComment:async()=>ack});
+  assert.equal(await invalid(11,reportMarker,reportBody),'POSTED_UNVERIFIED');
+  await invalid(11,reportMarker,reportBody);assert.equal(calls,2);
+ }
+});
+test('report cache has bounded entries, restart and clock rollback require fresh observation',async()=>{
+ let now=10,reads=0;
+ const ports={now:()=>now,capacity:1,readComments:async()=>{reads++;return [reportComment()];},postComment:async()=>{throw Error('unexpected')}};
+ const deliver=createRecoveryReportDelivery(ports);
+ await deliver(11,reportMarker,reportBody);await deliver(12,reportMarker,reportBody);await deliver(11,reportMarker,reportBody);
+ now=9;await deliver(11,reportMarker,reportBody);
+ await createRecoveryReportDelivery(ports)(11,reportMarker,reportBody);
+ assert.equal(reads,5);
+});

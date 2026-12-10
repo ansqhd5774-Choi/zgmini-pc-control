@@ -51,6 +51,43 @@ const run=(binary,args,cwd,timeout=60000)=>new Promise((resolve,reject)=>{
  });
 });
 const api=async route=>JSON.parse(await run(gh,['api','repos/'+repository+'/'+route]));
+// Delivery-only, bounded positive observation cache. Never used by admission,
+// source/manifest verification, CAS, or execution. Expiry never extends on hits.
+export function createRecoveryReportDelivery({readComments,postComment,now=Date.now,ttlMs=300000,capacity=512}){
+ need(Number.isSafeInteger(ttlMs)&&ttlMs>0&&Number.isSafeInteger(capacity)&&capacity>0,'RECOVERY_REPORT_CACHE_POLICY_INVALID');
+ const confirmed=new Map();
+ const observed=(comment,marker)=>comment?.user?.id===327938088&&typeof comment.body==='string'&&comment.body.startsWith(marker);
+ const remember=key=>{
+  const at=now();if(!Number.isFinite(at))return;
+  confirmed.delete(key);confirmed.set(key,at);
+  while(confirmed.size>capacity)confirmed.delete(confirmed.keys().next().value);
+ };
+ return async (issueNumber,marker,makeBody)=>{
+  need(Number.isSafeInteger(issueNumber)&&issueNumber>0&&typeof marker==='string'&&marker.startsWith('<!-- ')&&marker.endsWith(' -->'),'RECOVERY_REPORT_TARGET_INVALID');
+  const key=JSON.stringify([issueNumber,marker]),at=confirmed.get(key),time=now();
+  if(at!==undefined&&Number.isFinite(time)&&time>=at&&time-at<ttlMs)return 'CONFIRMED_RECENTLY';
+  confirmed.delete(key);
+  const comments=await readComments(issueNumber);
+  need(Array.isArray(comments),'RECOVERY_REPORT_COMMENT_INVENTORY_INVALID');
+  if(comments.some(c=>observed(c,marker))){remember(key);return 'OBSERVED';}
+  const body=makeBody();
+  need(typeof body==='string'&&body.startsWith(marker),'RECOVERY_REPORT_BODY_INVALID');
+  const ack=await postComment(issueNumber,body);
+  if(observed(ack,marker)&&Number.isSafeInteger(ack.id)&&ack.id>0){remember(key);return 'POSTED_CONFIRMED';}
+  return 'POSTED_UNVERIFIED';
+ };
+}
+const deliverRecoveryReport=createRecoveryReportDelivery({
+ readComments:async number=>{
+  const pages=JSON.parse(await run(gh,['api','--paginate','--slurp','repos/'+repository+'/issues/'+number+'/comments?per_page=100']));
+  need(Array.isArray(pages)&&pages.every(Array.isArray),'RECOVERY_REPORT_COMMENT_INVENTORY_INVALID');
+  return pages.flat();
+ },
+ postComment:async(number,body)=>{
+  const raw=await run(gh,['api','repos/'+repository+'/issues/'+number+'/comments','--method','POST','-f','body='+body]);
+  try{return JSON.parse(raw);}catch{return null;}
+ }
+});
 const runtimeEvidence=new Set();
 export function verifyRecoveryMaintenanceSpec(manifest,spec){
  const keys=['tools/maintenance-contract.mjs','tools/maintenance-apply.mjs','tools/maintenance-agent.mjs',
@@ -209,10 +246,10 @@ async function executeWatchdogLateRecovery(directory,r){
 async function publishWatchdogLateRecovery(r,receipt){
  need(verifiedWatchdogLateReceipt(r,receipt),'WATCHDOG_LATE_RECOVERY_RECEIPT_UNVERIFIED');
  const marker='<!-- independent-watchdog-cas-reconcile:'+r.requestId+' -->';
- const comments=JSON.parse(await run(gh,['api','--paginate','--slurp','repos/'+repository+'/issues/'+r.issueNumber+'/comments?per_page=100'])).flat();
- if(comments.some(c=>c.user?.id===327938088&&c.body?.startsWith(marker)))return;
+ await deliverRecoveryReport(r.issueNumber,marker,()=>{
  const result={requestId:r.requestId,sourceSha:r.sourceSha,status:receipt.status,code:receipt.code,stage:receipt.stage,originalStatus:receipt.originalStatus,leaseArchived:true,originalJournalPreserved:true,installReexecuted:false,rotationReexecuted:false};
- await run(gh,['api','repos/'+repository+'/issues/'+r.issueNumber+'/comments','--method','POST','-f','body='+marker+'\nWATCHDOG_RECONCILIATION: '+JSON.stringify(result)]);
+  return marker+'\nWATCHDOG_RECONCILIATION: '+JSON.stringify(result);
+ });
 }
 
 export function parseRecoveryLaneUpdate(issue){
@@ -362,14 +399,13 @@ async function prepareWriter(r){
 }
 async function publishWriterPreparation(r,record){
  const marker='<!-- independent-writer-preparation:'+r.requestId+':'+record.status+' -->';
- const comments=JSON.parse(await run(gh,['api','--paginate','--slurp','repos/'+repository+'/issues/'+r.issueNumber+'/comments?per_page=100'])).flat();
- if(comments.some(c=>c.user?.id===327938088&&c.body?.startsWith(marker)))return;
+ await deliverRecoveryReport(r.issueNumber,marker,()=>{
  const projection={requestId:r.requestId,preimageIssueNumber:r.preimageIssueNumber,status:record.status,code:record.code,
   executionRoute:'INDEPENDENT_WATCHDOG',operationalWrites:0,executionAuthorized:false,
   ...(record.result?{result:projectWriterPreparation(record.result,r)}:{}),
   ...(record.status==='BLOCKED'?{...projectWriterPreparationDiagnostics(record),...projectWriterPreparationImportDiagnostics(record)}:{})};
- await run(gh,['api','repos/'+repository+'/issues/'+r.issueNumber+'/comments','--method','POST','-f',
-  'body='+marker+'\nWriter preparation (read-only)\n```json\n'+JSON.stringify(projection,null,2)+'\n```']);
+  return marker+'\nWriter preparation (read-only)\n```json\n'+JSON.stringify(projection,null,2)+'\n```';
+ });
 }
 export function validateRecoveryLaneSpec(raw,r){
  need(Buffer.isBuffer(raw)&&sha(raw)===r.approvalManifestSha256,'RECOVERY_LANE_SPEC_HASH_MISMATCH');
@@ -502,14 +538,14 @@ async function execute(directory,spec,mode){
 }
 async function publishRecovery(r,record,preflight=false){
  const marker='<!-- independent-recovery-lane:'+r.requestId+':'+record.status+(preflight?':'+record.code:'')+' -->';
- const comments=JSON.parse(await run(gh,['api','--paginate','--slurp','repos/'+repository+'/issues/'+r.issueNumber+'/comments?per_page=100'])).flat();
- if(comments.some(c=>c.user?.id===327938088&&c.body?.startsWith(marker)))return;
+ await deliverRecoveryReport(r.issueNumber,marker,()=>{
  const publicResult={requestId:record.requestId,originalRequestId:record.originalRequestId,status:record.status,code:record.code,
   leaseArchived:record.leaseArchived??false,originalRequestRetried:false,historicalPostcheck:record.historicalPostcheck??'UNCHANGED',
   ...(record.operation==='recovery-lane-update'&&record.installerDiagnostic&&
       /^RECOVERY_INSTALL_[A-Z0-9_]{1,70}$/.test(record.installerDiagnostic.code??'')?
    {installerDiagnostic:{stage:record.installerDiagnostic.stage,code:record.installerDiagnostic.code,exitCode:record.installerDiagnostic.exitCode}}:{})};
- await run(gh,['api','repos/'+repository+'/issues/'+r.issueNumber+'/comments','--method','POST','-f','body='+marker+'\nIndependent recovery executor\n```json\n'+JSON.stringify(publicResult,null,2)+'\n```']);
+  return marker+'\nIndependent recovery executor\n```json\n'+JSON.stringify(publicResult,null,2)+'\n```';
+ });
 }
 
 // The worker deliberately exits when its installed bytes change. An updater
