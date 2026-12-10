@@ -65,3 +65,10 @@ test('existing algorithm-prefixed hashes survive without weakening required scop
  assert.equal(p.value.formulaHash,formulaHash);assert.equal(p.value.legacyHash,legacyHash);assert.equal(p.returnContract.status,'COMPLETE');
  assert.equal(projectTechnicalEvidence({formulaHash:'sha256:INVALID'}).returnContract.status,'INCOMPLETE');
 });
+
+test('duplicate delivery recovers bound original evidence without another operation',()=>{
+ const prior=report(), reused={...prior,jobId:'run-12346-1-seat-3',seat:3,result:undefined,reused:true,reuseCode:'DUPLICATE_REUSED_NO_EXECUTION',prior};
+ const out=publicPcReportProjection(reused);assert.equal(out.returnContract.status,'COMPLETE');assert.equal(out.result.scopedPreimage.files[0].sha256,h);assert.equal(out.reused,true);
+ const twice={...reused,prior:reused};assert.equal(publicPcReportProjection(twice).result.scopedPreimage.files[0].sha256,h);
+ for(const key of ['requestId','operation','actualExecutionSha']){const bad=structuredClone(reused);bad.prior[key]='different';assert.equal(publicPcReportProjection(bad).result,undefined);}
+});

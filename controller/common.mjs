@@ -161,7 +161,16 @@ export function publicPcReportProjection(report){
  // Share the typed diagnostic/evidence contract with the independent route.
  // Raw configuration, free text and credential-shaped values remain private.
  const code=publicTechnicalCode(report.code)??'PUBLIC_RESULT_CODE_REDACTED';
- const evidence=report.result!==undefined?projectTechnicalEvidence(report.result):null;
+ // Engine reuse preserves the authenticated prior report rather than replaying the effect.
+ let resultReport=report;
+ for(let depth=0;resultReport.result===undefined&&depth<16;depth++){
+  const prior=resultReport.prior;
+  if(resultReport.reused!==true||resultReport.reuseCode!=='DUPLICATE_REUSED_NO_EXECUTION'||
+   !prior||prior.requestId!==report.requestId||prior.operation!==report.operation||
+   prior.actualExecutionSha!==report.actualExecutionSha)break;
+  resultReport=prior;
+ }
+ const evidence=resultReport.result!==undefined?projectTechnicalEvidence(resultReport.result):null;
  if(evidence&&report.code&&!publicTechnicalCode(report.code)){
   evidence.returnContract.status='INCOMPLETE';evidence.returnContract.missingFields.push('/code');
  }
