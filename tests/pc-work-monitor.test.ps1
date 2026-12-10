@@ -223,17 +223,28 @@ try {
     $f=New-LedgerFixture 'core-status' 'PASS' $cur $t0
     $f | ConvertTo-Json -Depth 8 -Compress | Set-Content -LiteralPath (Join-Path $LedgerDir 'pc-fixture-1234.json') -Encoding UTF8
     'invalid json' | Set-Content -LiteralPath (Join-Path $LedgerDir 'pc-invalid-1234.json') -Encoding UTF8
+    Assert-Monitor (Test-ZgLedgerDirectory $LedgerDir) 'native directory ancestor traversal accepts ordinary directories'
+    Assert-Monitor (!(Test-ZgLedgerDirectory $HostFile)) 'file is not accepted as ledger directory'
+    Assert-Monitor (!(Test-ZgLedgerDirectory (Join-Path $C 'missing'))) 'missing ledger directory rejected'
     $script:ZgLedgerScan=$null
     $s=Get-ZgLedgerCoverage
     for ($j=0;$j -lt 5 -and $s -and !$s.Complete;$j++) { $s=Get-ZgLedgerCoverage }
-    Assert-Monitor ($s -and $s.Complete -and $s.Index -eq 2 -and $s.Rejected -eq 1) 'real fixture scan counts valid and invalid files'
+    if (!$s) { throw ('FIXTURE_LEDGER_SCAN_UNAVAILABLE: '+$script:ZgLedgerFailure) }
+    $observed=Get-ZgLedgerCounts $s.Aggregate
+    $fixtureSummary="complete=$($s.Complete); scanned=$($s.Index); total=$($s.Total); rejected=$($s.Rejected); valid=$($observed.Valid)"
+    Assert-Monitor ($s.Complete -and $s.Index -eq 2 -and $s.Rejected -eq 1) ('real fixture scan counts valid and invalid files: '+$fixtureSummary)
     Assert-Monitor ((Get-ZgLedgerCounts $s.Aggregate).CurrentPass -eq 1) 'real fixture current pass'
     @{controllerSourceSha=$past} | ConvertTo-Json -Compress | Set-Content -LiteralPath $HostFile -Encoding UTF8
     $script:RecordCache.Clear()
     $s=Get-ZgLedgerCoverage
     for ($j=0;$j -lt 5 -and $s -and !$s.Complete;$j++) { $s=Get-ZgLedgerCoverage }
+    if (!$s) { throw ('FIXTURE_LEDGER_RESCAN_UNAVAILABLE: '+$script:ZgLedgerFailure) }
     $counts=Get-ZgLedgerCounts $s.Aggregate
     Assert-Monitor ($s.Complete -and $counts.CurrentPass -eq 0 -and $counts.EverPass -eq 1) 'Controller source change invalidates cache and preserves historical pass'
+    Remove-Item -LiteralPath $HostFile
+    $script:RecordCache.Clear()
+    $s=Get-ZgLedgerCoverage
+    Assert-Monitor (!$s -and $script:ZgLedgerFailure -eq 'LEDGER_HOST_UNREADABLE') 'missing context exposes bounded failure code'
 } finally {
     $Root=$PreviousRoot
     $script:ZgLedgerScan=$null
