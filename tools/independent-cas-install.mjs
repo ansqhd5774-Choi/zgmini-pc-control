@@ -732,6 +732,27 @@ async function reconcileLateInstall(id,writerSuccessor=null,{automatic=false,man
 // sourceSha field: older recovery receivers must never reconcile this claim
 // as a recovery-lane update, even for the same target commit.
 // Uncertain effects retain the claim. No elapsed-time or dead-PID takeover.
+// Fixed nonce destination is also the cross-finalizer exclusion: once the
+// nonempty directory is archived, a later rename cannot replace it. Never
+// delete the archive or move an unrelated new active owner.
+export function archiveWatchdogCasTransition(root,raw){
+ const owner=JSON.parse(raw);
+ need(owner.schema==='ZGMINI_WATCHDOG_CAS_TRANSITION_V1'&&/^[a-f0-9-]{36}$/.test(owner.nonce??''),'INSTALL_WATCHDOG_TRANSITION_BINDING_INVALID');
+ const area=path.join(root,'recovery-lane-install'),active=path.join(area,'active');
+ const archived=path.join(area,'cas-released-'+owner.nonce),saved=path.join(archived,'owner.json');
+ direct(area,true);
+ const verifyArchive=()=>{
+  direct(archived,true);direct(saved);
+  need(fs.readdirSync(archived).length===1&&fs.readFileSync(saved).equals(raw),'INSTALL_WATCHDOG_TRANSITION_ARCHIVE_DRIFT');
+  return true;
+ };
+ if(fs.existsSync(archived))return verifyArchive();
+ direct(active,true);direct(path.join(active,'owner.json'));
+ need(fs.readdirSync(active).length===1&&fs.readFileSync(path.join(active,'owner.json')).equals(raw),'INSTALL_WATCHDOG_TRANSITION_OWNER_CHANGED');
+ try{fs.renameSync(active,archived);}
+ catch(e){if(!fs.existsSync(archived))throw e;}
+ return verifyArchive();
+}
 export function acquireWatchdogCasTransition(root,{requestId,targetSourceSha,approvalSha256}={}){
  need(/^[a-f0-9-]{36}$/.test(requestId??'')&&/^[a-f0-9]{40}$/.test(targetSourceSha??'')&&
   /^[a-f0-9]{64}$/.test(approvalSha256??''),'INSTALL_WATCHDOG_TRANSITION_BINDING_INVALID');
@@ -762,13 +783,7 @@ export function acquireWatchdogCasTransition(root,{requestId,targetSourceSha,app
  };
  return {assertOwned,release(){
   assertOwned();
-  need(fs.readdirSync(active).length===1,'INSTALL_WATCHDOG_TRANSITION_CONTENTS_CHANGED');
-  const archived=path.join(area,'cas-released-'+owner.nonce);
-  need(!fs.existsSync(archived),'INSTALL_WATCHDOG_TRANSITION_ARCHIVE_EXISTS');
-  // Atomically remove the active name, preserving the exact owner evidence.
-  fs.renameSync(active,archived);released=true;
-  direct(path.join(archived,'owner.json'));
-  need(fs.readFileSync(path.join(archived,'owner.json')).equals(raw),'INSTALL_WATCHDOG_TRANSITION_ARCHIVE_DRIFT');
+  archiveWatchdogCasTransition(root,raw);released=true;
  }};
 }
 
@@ -799,6 +814,76 @@ export function selectWatchdogCasTransitionRecovery({owner,approval,approvalSha2
  // post-release crash route needs a separate full activation proof.
  return null;
 }
+// Explicit, approved operator reconciliation for current 19-to-19 refreshes.
+// All other unknown/legacy states remain retained for their original recovery
+// route. No runtime replacement, rotation, Controller lease removal or replay.
+function reconcileWatchdogCasTransition(id,approvalDigest){
+ const approvalFile=path.join(repo,'approvals/independent-cas-activations',id+'.json');
+ direct(approvalFile);const rawApproval=fs.readFileSync(approvalFile),a=validateInstallApproval(JSON.parse(rawApproval));
+ need(hash(rawApproval)===approvalDigest&&a.requestId===id&&a.mode==='REFRESH_19_TO_19_CAS','INSTALL_WATCHDOG_TRANSITION_APPROVAL_UNVERIFIED');
+ git(['merge-base','--is-ancestor',a.sourceSha,'HEAD']);
+ const area=path.join(home,'recovery-lane-install'),active=path.join(area,'active'),ownerFile=path.join(active,'owner.json');
+ direct(ownerFile);const raw=fs.readFileSync(ownerFile),owner=JSON.parse(raw);
+ const journalFile=path.join(home,'independent-cas-install-'+id+'.json'),backup=path.join(home,'backups','independent-cas-'+id);
+ const reconciledFile=journalFile.replace(/\.json$/,'.reconciled.json');
+ const optionalBytes=file=>{
+  try{fs.lstatSync(file);}catch(e){if(e.code==='ENOENT')return null;throw e;}
+  direct(file);return fs.readFileSync(file);
+ };
+ const absent=file=>{try{fs.lstatSync(file);return false;}catch(e){if(e.code==='ENOENT')return true;throw e;}};
+ const journalBytes=optionalBytes(journalFile),reconciledBytes=optionalBytes(reconciledFile);
+ const journal=journalBytes?JSON.parse(journalBytes):null,reconciled=reconciledBytes?JSON.parse(reconciledBytes):null;
+ const leaseAbsent=()=>absent(maint+'/leases/controller-install')&&absent(maint+'/leases/controller-recovery');
+ const preimage=()=>{
+  const state=ready(a.approvedTaskPreimages);
+  const bundle=readInstalledBundlePreimage(state.m,independentCasFiles);
+  return state.manifestSha256===a.preimageManifestSha256&&state.sourceSha256===a.preimageSourceSha256&&
+   bundle.manifestSha256===a.preimageBundleManifestSha256&&samePinnedFiles(bundle.files,a.preimageBundleFiles,independentCasFiles)&&
+   readTrustedReceiptAclDigest().sha256===a.receiptPathAclSha256;
+ };
+ const postimage=()=>{
+  assertRecoveryNotStopped();
+  const snapshotFile=path.join(backup,'SNAPSHOT.json');direct(snapshotFile);
+  const snapshot=load(snapshotFile),state=readRefreshPreimage(),m=state.m;
+  if(JSON.stringify(snapshot.approval)!==JSON.stringify(a)||m.approvedTargetSourceSha!==a.sourceSha||
+   state.sourceSha256!==a.files['tools/runner-watchdog.mjs'])return false;
+  const bundle=readInstalledBundlePreimage(m,independentCasFiles);
+  const expected={schema:'ZGMINI_INDEPENDENT_CAS_BUNDLE_V1',files:independentCasFiles.map(p=>({path:p,sha256:a.files[p]}))};
+  if(!samePinnedFiles(bundle.files,Object.fromEntries(expected.files.map(x=>[x.path,x.sha256])),independentCasFiles)||
+   bundle.manifestSha256!==hash(JSON.stringify(expected))||JSON.stringify(m.independentCasPolicy.bundleManifest)!==JSON.stringify(expected)||
+   m.independentCasPolicy.receiptPathAclSha256!==a.receiptPathAclSha256||
+   JSON.stringify(m.independentControllerPolicy)!==JSON.stringify(a.independentControllerPolicy)||
+   JSON.stringify(m.externalRuntimeManifestPins)!==JSON.stringify(a.externalRuntimeManifestPins))return false;
+  const expectedProtection={...snapshot.protectedState};
+  if(reconciled?.writerConfigSuccessor){
+   const proof=writerConfigSuccessorEvidence(snapshot,reconciled.writerConfigSuccessor.requestId,journal.at);
+   if(JSON.stringify(proof)!==JSON.stringify(reconciled.writerConfigSuccessor))return false;
+   expectedProtection['E:/ZGmini/data/pc-writer/config.json']=proof.afterSha256;
+  }
+  if(readTrustedReceiptAclDigest().sha256!==a.receiptPathAclSha256||JSON.stringify(protection())!==JSON.stringify(expectedProtection))return false;
+  const current=load(home+'/receiver/owner.json');
+  if(!snapshot.oldOwner?.nonce||current.pid===snapshot.oldOwner.pid||current.nonce===snapshot.oldOwner.nonce||
+   !activationReady(load(home+'/STATUS.json'),current.pid,false))return false;
+  witness('ATTEST',current.pid);assertCurrentRefreshExternalPins(a);
+  const fresh=load(home+'/receiver/owner.json');
+  return fresh.pid===current.pid&&fresh.nonce===current.nonce&&activationReady(load(home+'/STATUS.json'),fresh.pid,false)&&
+   readRefreshPreimage().manifestSha256===state.manifestSha256;
+ };
+ const verify=()=>{
+  need(fs.readFileSync(ownerFile).equals(raw)&&alive(owner.pid)===false&&leaseAbsent(),'INSTALL_WATCHDOG_TRANSITION_RECOVERY_UNVERIFIED');
+  const equal=(x,y)=>x===null||y===null?x===y:x.equals(y);
+  need(equal(optionalBytes(journalFile),journalBytes)&&equal(optionalBytes(reconciledFile),reconciledBytes),'INSTALL_WATCHDOG_TRANSITION_JOURNAL_DRIFT');
+  const preimageVerified=(journal===null||journal.status==='ROLLED_BACK')&&preimage();
+  const postimageVerified=(journal?.status==='PASS'||journal?.status==='STATE_UNKNOWN')&&postimage();
+  return selectWatchdogCasTransitionRecovery({owner,approval:a,approvalSha256:approvalDigest,ownerAlive:alive(owner.pid),
+   leaseAbsent:leaseAbsent(),journal,backupAbsent:absent(backup),preimageVerified,postimageVerified,reconciled});
+ };
+ const mode=verify();need(mode&&verify()===mode,'INSTALL_WATCHDOG_TRANSITION_RECOVERY_UNVERIFIED');
+ archiveWatchdogCasTransition(home,raw);
+ return {schema:'ZGMINI_WATCHDOG_CAS_TRANSITION_RECOVERY_V1',status:'PASS',code:'INSTALL_WATCHDOG_TRANSITION_ARCHIVED',
+  requestId:id,sourceSha:a.sourceSha,mode,ownerSha256:hash(raw),originalJournalPreserved:true,
+  installReexecuted:false,rotationReexecuted:false,at:new Date().toISOString()};
+}
 export async function main(args=process.argv.slice(2),candidateEvidence={}){
  const operatorSession=process.platform==='win32'&&!process.env.GITHUB_ACTIONS&&!process.env.RUNNER_NAME;
  let preflightContext=null;
@@ -807,6 +892,7 @@ export async function main(args=process.argv.slice(2),candidateEvidence={}){
  }
  need(process.platform==='win32'&&(operatorSession||preflightContext!==null),'INSTALL_OPERATOR_ONLY');
  need(git(['remote','get-url','origin']).toString().trim().replace(/\.git$/,'')==='https://github.com/ansqhd5774-Choi/zgmini-pc-control','INSTALL_REPO_MISMATCH');
+ if(operatorSession&&args.length===3&&args[0]==='--reconcile-transition'&&/^[a-f0-9-]{36}$/.test(args[1])&&/^[a-f0-9]{64}$/.test(args[2]))return reconcileWatchdogCasTransition(args[1],args[2]);
  if(operatorSession&&args.length===3&&args[0]==='--reconcile-auto'&&/^[a-f0-9-]{36}$/.test(args[1])&&/^[a-f0-9]{64}$/.test(args[2]))return reconcileLateInstall(args[1],null,{automatic:true,manifestSha256:args[2]});
  if(operatorSession&&args.length===2&&args[0]==='--reconcile'&&/^[a-f0-9-]{36}$/.test(args[1]))return reconcileLateInstall(args[1]);
  if(operatorSession&&args.length===4&&args[0]==='--reconcile'&&args[2]==='--writer-successor'&&[args[1],args[3]].every(x=>/^[a-f0-9-]{36}$/.test(x)))return reconcileLateInstall(args[1],args[3]);
