@@ -453,3 +453,30 @@ test('detached installer spawn and process exit failures retain scoped diagnosti
   assert.equal(readRecoveryInstallerDiagnostic(directory,source).stage,'OPERATOR_ANCESTRY');
  }finally{fs.rmSync(directory,{recursive:true,force:true});}
 });
+
+import {recoveryInstallerOriginMode,verifyAutomaticRecoveryRequest} from '../tools/install-recovery-lane.mjs';
+test('automatic installer origin is bound to exact staged owner request; manual path retains operator mode',()=>{
+ const root=path.resolve('fixture-watchdog'),requestId='pc-63900000-6637-4cde-8fab-202612100005',source='a'.repeat(40),manifestSha256='b'.repeat(64);
+ const dir=path.join(root,'recovery-lane','sources',requestId);
+ assert.deepEqual(recoveryInstallerOriginMode(dir,root),{mode:'WATCHDOG',requestId});
+ assert.deepEqual(recoveryInstallerOriginMode(path.join(root,'other',requestId),root),{mode:'OPERATOR'});
+ const body=JSON.stringify({schema:'ZGMINI_RECOVERY_LANE_UPDATE_REQUEST_V1',operation:'recovery-lane-update',requestId,controlRepository:'ansqhd5774-Choi/zgmini-pc-control',sourceSha:source,manifestSha256});
+ const issue={number:6639,title:'pc-recovery-lane-update',state:'open',user:{id:327938088,login:'ansqhd5774-Choi'},labels:[{name:'pc-maintenance'}],body};
+ const record={schema:'ZGMINI_INDEPENDENT_RECOVERY_RECEIPT_V1',operation:'recovery-lane-update',requestId,sourceSha:source,issueNumber:6639,bodyDigest:createHash('sha256').update(body).digest('hex'),status:'RUNNING',code:'RECOVERY_LANE_UPDATE_CLAIMED'};
+ const args={requestId,source,manifestSha256,issue,record};
+ assert.equal(verifyAutomaticRecoveryRequest(args),true);
+ for(const patch of [{source:'c'.repeat(40)},{manifestSha256:'d'.repeat(64)},{issue:{...issue,state:'closed'}},{issue:{...issue,user:{id:1}}},{issue:{...issue,labels:[]}},{record:{...record,status:'UNKNOWN'}},{record:{...record,bodyDigest:'wrong'}}])
+  assert.equal(verifyAutomaticRecoveryRequest({...args,...patch}),false);
+});
+test('guardian installer attestation is read-only and preserves the existing rotation branch',()=>{
+ const helper=fs.readFileSync(new URL('../watchdog-b/guardian-rotate.vbs',import.meta.url),'utf8');
+ const start=helper.indexOf('If installerMode Then'),end=helper.indexOf('If UCase(CStr(WScript.Arguments(0)))="PROBE" Then',start);
+ assert.ok(start>=0&&end>start);
+ const block=helper.slice(start,end);
+ assert.match(block,/ChildOf\(installer,worker\).*ChildOf\(worker,watch\).*ChildOf\(watch,guardian\)/);
+ assert.match(block,/ExactChildArgs\(nodePath,installerPath,target,installer.CommandLine\)/);
+ assert.match(block,/ExactChildArgs\(nodePath,workerPath,"--poll",worker.CommandLine\)/);
+ assert.match(block,/WATCHDOG_INSTALLER_ATTESTED/);
+ assert.doesNotMatch(block,/\.Terminate\(/);
+ assert.match(helper.slice(end),/watch\.Terminate\(0\)/);
+});

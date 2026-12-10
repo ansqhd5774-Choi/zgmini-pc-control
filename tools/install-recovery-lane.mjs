@@ -204,6 +204,48 @@ async function preReconcileOriginal(spec,source,installedRaw,old){
   }
  });
 }
+// A staged automatic update must be bound to the existing authenticated
+// receiver request. Manual execution keeps the original OPERATOR contract.
+export function recoveryInstallerOriginMode(repoDir,homeDir){
+ const relative=path.relative(path.resolve(homeDir,'recovery-lane','sources'),path.resolve(repoDir));
+ if(/^pc-[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(relative))return {mode:'WATCHDOG',requestId:relative};
+ return {mode:'OPERATOR'};
+}
+export function verifyAutomaticRecoveryRequest({requestId,record,issue,source,manifestSha256}){
+ if(!record||!issue||issue.title!=='pc-recovery-lane-update'||issue.state!=='open'||issue.pull_request||
+    issue.user?.id!==327938088||issue.user?.login!=='ansqhd5774-Choi'||!issue.labels?.some(l=>l.name==='pc-maintenance')||
+    !Number.isSafeInteger(issue.number)||typeof issue.body!=='string'||Buffer.byteLength(issue.body)>2048)return false;
+ let r;try{r=JSON.parse(issue.body);}catch{return false;}
+ return !!r&&typeof r==='object'&&!Array.isArray(r)&&Object.keys(r).length===6&&
+  r.schema==='ZGMINI_RECOVERY_LANE_UPDATE_REQUEST_V1'&&r.operation==='recovery-lane-update'&&r.requestId===requestId&&
+  r.controlRepository===repository&&r.sourceSha===source&&r.manifestSha256===manifestSha256&&
+  record.schema==='ZGMINI_INDEPENDENT_RECOVERY_RECEIPT_V1'&&record.operation===r.operation&&record.requestId===requestId&&
+  record.sourceSha===source&&record.issueNumber===issue.number&&record.bodyDigest===sha(issue.body)&&
+  record.status==='RUNNING'&&record.code==='RECOVERY_LANE_UPDATE_CLAIMED';
+}
+function attestAutomaticRecoveryInstaller({origin,source,raw,before,spec,owner,helper}){
+ const requestFile=path.join(home,'recovery-lane','requests',sha(origin.requestId)+'.json');
+ direct(requestFile);const record=read(requestFile);
+ need(Number.isSafeInteger(record.issueNumber)&&record.issueNumber>0,'RECOVERY_INSTALL_REQUEST_UNVERIFIED');
+ const issue=JSON.parse(cmd('gh',['api','repos/'+repository+'/issues/'+record.issueNumber]));
+ const user=JSON.parse(cmd('gh',['api','user']));
+ const repositoryInfo=JSON.parse(cmd('gh',['api','repos/'+repository]));
+ need(user.id===327938088&&user.login==='ansqhd5774-Choi'&&repositoryInfo.id===1442936296&&repositoryInfo.owner?.id===327938088&&
+  verifyAutomaticRecoveryRequest({requestId:origin.requestId,record,issue,source,manifestSha256:sha(raw)}),
+  'RECOVERY_INSTALL_REQUEST_UNVERIFIED');
+ const worker=path.join(home,'independent-recovery-lane.mjs');
+ direct(worker);
+ need(sha(fs.readFileSync(worker))===before.recoveryLane?.sha256&&before.recoveryLane.sha256===spec.installedRecoveryModuleSha256,
+  'RECOVERY_INSTALL_MODULE_PREIMAGE_DRIFT');
+ const heartbeatFile=path.join(home,'INDEPENDENT_RECOVERY_STATUS.json');
+ direct(heartbeatFile);const heartbeat=read(heartbeatFile);
+ const age=Date.now()-Date.parse(heartbeat.at);
+ need(heartbeat.status==='LISTENING'&&heartbeat.pid===process.ppid&&heartbeat.watchdogPid===owner.pid&&
+  heartbeat.sourceSha===before.recoveryLane.sourceSha&&Number.isFinite(age)&&age>=0&&age<60000,
+  'RECOVERY_INSTALL_WORKER_BINDING_UNVERIFIED');
+ need(cmd('cscript.exe',['//NoLogo',helper,'ATTEST_INSTALLER',String(owner.pid),String(process.pid),
+  String(process.ppid),origin.requestId,source]).trim()==='WATCHDOG_INSTALLER_ATTESTED','RECOVERY_INSTALL_AUTOMATIC_ORIGIN_UNVERIFIED');
+}
 export async function install(source,{onStage=()=>{}}={}){
  onStage('OPERATOR_ENVIRONMENT');
  need(process.platform==='win32'&&!process.env.GITHUB_ACTIONS&&!process.env.RUNNER_NAME,'RECOVERY_INSTALL_OPERATOR_REQUIRED');
@@ -231,9 +273,11 @@ export async function install(source,{onStage=()=>{}}={}){
   direct(path.join(maintenance,p));need(sha(fs.readFileSync(path.join(maintenance,p)))===h,'RECOVERY_INSTALL_MAINTENANCE_DRIFT');
  }
  onStage('OPERATOR_ANCESTRY');
- need(cmd('cscript.exe',['//NoLogo',maintenance+'/tools/maintenance-ancestry.vbs','OPERATOR',String(process.pid),'0']).trim()==='INDEPENDENT_OPERATOR','RECOVERY_INSTALL_OPERATOR_UNVERIFIED');
- onStage('WATCHDOG_ORIGIN');
  const owner=read(home+'/receiver/owner.json'),helper=path.join(repo,'watchdog-b/guardian-rotate.vbs');
+ const origin=recoveryInstallerOriginMode(repo,home);
+ if(origin.mode==='WATCHDOG')attestAutomaticRecoveryInstaller({origin,source,raw,before,spec,owner,helper});
+ else need(cmd('cscript.exe',['//NoLogo',maintenance+'/tools/maintenance-ancestry.vbs','OPERATOR',String(process.pid),'0']).trim()==='INDEPENDENT_OPERATOR','RECOVERY_INSTALL_OPERATOR_UNVERIFIED');
+ onStage('WATCHDOG_ORIGIN');
  const cooperative=before.recoveryLane?.cooperativeRotation===true;
  need(alive(owner.pid)&&cmd('cscript.exe',['//NoLogo',helper,cooperative?'ATTEST':'PROBE',String(owner.pid)]).trim()===(cooperative?'WATCHDOG_RUNTIME_ATTESTED':'WATCHDOG_ROTATION_VERIFIED'),
   'RECOVERY_INSTALL_WATCHDOG_ORIGIN_UNVERIFIED');
