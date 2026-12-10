@@ -5236,3 +5236,27 @@ test('active Task action fingerprint probe is fixed, operating-only, and rejects
    body:JSON.stringify({...raw,probe:'active-task-action-fingerprints-readonly',...extra})}},env,'operating'));
  }
 });
+
+test('R3 existing watchdog A reports matching fixed recovery component hashes without changing legacy status',()=>{
+ const home=fs.mkdtempSync(path.join(os.tmpdir(),'zgmini-r3-components-'));
+ const hash=b=>createHash('sha256').update(b).digest('hex');
+ try{
+  const source='// watchdog fixture source',module='// recovery fixture source',verifier='// verifier fixture source';
+  fs.writeFileSync(path.join(home,'runner-watchdog.mjs'),source);
+  fs.writeFileSync(path.join(home,'independent-recovery-lane.mjs'),module);
+  fs.writeFileSync(path.join(home,'public-controller-tree-readonly.mjs'),verifier);
+  const manifest={sha256:hash(source),scope:'RUNNER_RECOVERY_AND_MAINTENANCE_HANDOFF_V1',
+   recoveryLane:{sha256:hash(module),runtimeVerifierSha256:hash(verifier)}};
+  fs.writeFileSync(path.join(home,'INSTALL.json'),JSON.stringify(manifest));
+  const result=inspectR3WatchdogPreimageReadonly({watchdogHome:home});
+  assert.equal(result.status,'PASS');
+  assert.deepEqual(result.recoveryComponents,{status:'MATCH',moduleSha256:hash(module),verifierSha256:hash(verifier)});
+  assert.match(toText({watchdogR3Preimage:result}),new RegExp(hash(module)));
+  fs.writeFileSync(path.join(home,'independent-recovery-lane.mjs'),module+' changed');
+  const drift=inspectR3WatchdogPreimageReadonly({watchdogHome:home});
+  assert.equal(drift.status,'PASS');assert.equal(drift.recoveryComponents.status,'UNVERIFIED');
+  assert.equal(drift.recoveryComponents.moduleSha256,null);
+  fs.rmSync(path.join(home,'public-controller-tree-readonly.mjs'));
+  assert.equal(inspectR3WatchdogPreimageReadonly({watchdogHome:home}).status,'PASS');
+ }finally{fs.rmSync(home,{recursive:true,force:true});}
+});
