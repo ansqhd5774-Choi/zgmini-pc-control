@@ -794,3 +794,82 @@ for(const [name,mutate] of [
  ['late execution',r=>r.finishedAt='2026-12-02T15:38:00Z'],
  ['first failure',r=>r.firstFail='UNKNOWN']
 ])test('technical recovery proof rejects '+name,()=>{const f=technicalCoreFixture();mutate(f.receipt);assert.equal(verifyPublicCoreStatusRecoveryProof(f),false);});
+
+import {installedRecoveryMode,finishInstalledRecoveryValidation} from '../tools/maintenance-recovery.mjs';
+
+test('final installed recovery inspection explicitly uses the full read-only route for generic and fixed cases',()=>{
+ for(const fixed of [true,false]){
+  assert.equal(installedRecoveryMode('inspect-installed-final',fixed),'FINAL_READONLY');
+  assert.equal(installedRecoveryMode('reconcile-installed',fixed),'RECONCILE');
+ }
+ assert.equal(installedRecoveryMode('inspect-installed',false),'LINEAGE_READONLY');
+ assert.equal(installedRecoveryMode('inspect-installed',true),'FIXED_READONLY');
+ assert.equal(installedRecoveryMode('abort-untouched',false),null);
+ assert.equal(installedRecoveryMode('inspect',true),null);
+});
+
+function finalPreflightFixture(mode='FINAL_READONLY'){
+ const calls={prearchive:0,archive:0};
+ const options={mode,verdict:{status:'INSTALLED_RECONCILIATION_ELIGIBLE',code:'INSTALLED_RECOVERY_PREFLIGHT_VERIFIED'},
+  requestId:'pc-update-12345678-1234-4234-8234-123456789abc',sourceSha:'a'.repeat(40),
+  casDigests:{ledgerSha256:'b'.repeat(64)},
+  prearchive:()=>{calls.prearchive++;return true;},
+  archive:()=>{calls.archive++;return {status:'fixture-only'};}};
+ return {options,calls};
+}
+
+test('final read-only preflight checks live evidence but never reserves or archives',()=>{
+ const {options,calls}=finalPreflightFixture();
+ const result=finishInstalledRecoveryValidation(options);
+ assert.deepEqual(calls,{prearchive:1,archive:0});
+ assert.equal(result.prearchiveVerified,true);
+ assert.equal(result.executionAuthorized,false);
+ assert.equal(result.changed,false);
+ assert.equal(result.leaseArchived,false);
+ assert.equal(result.operationalWrites,0);
+ assert.deepEqual(result.casDigests,options.casDigests);
+});
+
+test('final read-only inspection returns the exact existing verification failure, with no effect',()=>{
+ const {options,calls}=finalPreflightFixture();
+ options.verdict={status:'RECOVERY_REQUIRED',code:'RECOVERY_OPERATOR_ATTESTATION_UNVERIFIED'};
+ assert.throws(()=>finishInstalledRecoveryValidation(options),{code:'RECOVERY_OPERATOR_ATTESTATION_UNVERIFIED'});
+ assert.deepEqual(calls,{prearchive:0,archive:0});
+});
+
+test('final read-only inspection rejects live CAS drift or an occupied recovery reservation without effects',()=>{
+ for(const code of ['INSTALLED_RECOVERY_PREARCHIVE_CAS_DRIFT','INSTALLED_RECOVERY_OTHER_CLAIM_ACTIVE']){
+  const {options,calls}=finalPreflightFixture();
+  options.prearchive=()=>{calls.prearchive++;throw Object.assign(Error(code),{code});};
+  assert.throws(()=>finishInstalledRecoveryValidation(options),{code});
+  assert.deepEqual(calls,{prearchive:1,archive:0});
+ }
+ const {options,calls}=finalPreflightFixture();
+ options.prearchive=()=>false;
+ assert.throws(()=>finishInstalledRecoveryValidation(options),{code:'INSTALLED_RECOVERY_PREARCHIVE_UNVERIFIED'});
+ assert.equal(calls.archive,0);
+});
+
+test('legacy fixed inspection and reconcile preserve their distinct paths',()=>{
+ const read=finalPreflightFixture('FIXED_READONLY');
+ assert.equal(finishInstalledRecoveryValidation(read.options).changed,false);
+ assert.deepEqual(read.calls,{prearchive:0,archive:0});
+ const effect=finalPreflightFixture('RECONCILE');
+ assert.deepEqual(finishInstalledRecoveryValidation(effect.options),{status:'fixture-only'});
+ assert.deepEqual(effect.calls,{prearchive:0,archive:1});
+ const unknown=finalPreflightFixture('LINEAGE_READONLY');
+ assert.throws(()=>finishInstalledRecoveryValidation(unknown.options),{code:'INSTALLED_RECOVERY_MODE_INVALID'});
+ assert.deepEqual(unknown.calls,{prearchive:0,archive:0});
+});
+
+test('final inspection of an inactive lease never authorizes another recovery effect',()=>{
+ const base=fs.mkdtempSync(path.join(os.tmpdir(),'zgmini-final-inspect-'));
+ try{
+  const id='pc-update-12345678-1234-4234-8234-123456789abc';
+  const verdict=classifyInactiveInstalledRecovery(id,'inspect-installed-final',{base});
+  assert.equal(verdict.executionAuthorized,false);
+  assert.equal(verdict.originalRequestRetried,false);
+  assert.notEqual(verdict.status,'INSTALLED_RECONCILIATION_ELIGIBLE');
+  assert.deepEqual(fs.readdirSync(base),[]);
+ }finally{fs.rmSync(base,{recursive:true,force:true});}
+});
