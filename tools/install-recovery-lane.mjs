@@ -89,7 +89,7 @@ export function acquireRecoveryLaneUpdate(area,source){
  const ownerFile=path.join(active,'owner.json');
  const ownerBytes=Buffer.from(JSON.stringify({pid:process.pid,nonce,sourceSha:source})+'\n');
  const absent=file=>{try{fs.lstatSync(file);return false;}catch(e){if(e.code==='ENOENT')return true;throw e;}};
- const busy=()=>{throw Object.assign(Error('Recovery install transition already held'),{code:'EEXIST'});};
+ const busy=()=>{throw Object.assign(Error('Recovery install transition already held'),{code:'EEXIST',transitionBusy:true});};
  if(!absent(active))busy();
  fs.mkdirSync(prepared);
  const stagedOwner=path.join(prepared,'owner.json');
@@ -112,6 +112,16 @@ export function acquireRecoveryLaneUpdate(area,source){
  };
  release.assertOwned=assertOwned;
  return release;
+}
+// Only contention on the fixed shared name is an admission rejection.
+// An unrelated EEXIST (e.g. staging collision) is not a BUSY proof.
+export function acquireRecoveryInstallAdmission(area,source,acquire=acquireRecoveryLaneUpdate){
+ try{return acquire(area,source);}
+ catch(e){
+  if(e?.code==='EEXIST'&&e.transitionBusy===true)
+   throw Object.assign(Error('RECOVERY_INSTALL_TRANSITION_BUSY'),{code:'RECOVERY_INSTALL_TRANSITION_BUSY'});
+  throw e;
+ }
 }
 // Track only successful replacements made by this installer. A failed
 // prewrite check must never restore a foreign manifest. Exact full-set CAS
@@ -478,12 +488,22 @@ export async function install(source,{onStage=()=>{}}={}){
   return verifyBootstrapLease({lease,marker:JSON.parse(markerBytes),ledger:JSON.parse(ledgerBytes),ownerAlive:alive(lease.pid),expected,
    digests:{ownerSha256:sha(ownerBytes),markerSha256:sha(markerBytes),ledgerSha256:sha(ledgerBytes)}});
  }
+ // Reserve before the single-use target claim and before staging files.
+ // The explicitly approved historical preReconcile is kept separate above.
+ const area=home+'/recovery-lane-install';fs.mkdirSync(area,{recursive:true});direct(area,true);
+ onStage('TRANSITION_ADMISSION');
+ const release=acquireRecoveryInstallAdmission(area,source);
+ let effectHandlerEntered=false;
+ try{
+ release.assertOwned();
+ need(fs.readFileSync(installedFile).equals(installedRaw)&&fs.readFileSync(watch).equals(old)&&
+  read(home+'/receiver/owner.json').nonce===owner.nonce,'RECOVERY_INSTALL_PREWRITE_CAS_DRIFT');
  need(leaseCas(),'RECOVERY_INSTALL_LIVE_OR_CHANGED_INSTALL');
  onStage('PROTECTION_AND_ACL');
  const {protection}=await import('./install-runner-watchdog.mjs');
  const protectedBefore=protection(),sourceAcl=acl(watch),manifestAcl=acl(installedFile);
  onStage('INSTALL_CLAIM');
- const area=home+'/recovery-lane-install';fs.mkdirSync(area,{recursive:true});direct(area,true);
+ release.assertOwned();
  const claim=area+'/claim-'+source;fs.mkdirSync(claim); // Exclusive, durable B effect claim.
  const record={schema:'ZGMINI_RECOVERY_LANE_INSTALL_RESULT_V1',sourceSha:source,status:'PREPARED',at:new Date().toISOString(),oldPid:owner.pid,
   controllerChanged:false,receiverChanged:false,coreDbD1Writes:0,interruptedLeaseReleased:priorReconciliation!==null,
@@ -533,9 +553,10 @@ export async function install(source,{onStage=()=>{}}={}){
   read(home+'/receiver/owner.json').nonce===owner.nonce&&leaseCas()&&JSON.stringify(protection())===JSON.stringify(protectedBefore),
   'RECOVERY_INSTALL_FINAL_CAS_DRIFT');
  onStage('EFFECT_CAS');
- const release=acquireRecoveryLaneUpdate(area,source); // Serialize different revisions too.
- // A second prewrite CAS closes the window while acquiring the shared update lane.
+ release.assertOwned();
+ // The reservation remains owned across all effects and terminal checks.
  let activationSignalled=false;
+ effectHandlerEntered=true;
  try{
   need(fs.readFileSync(installedFile).equals(installedRaw)&&sha(fs.readFileSync(watch))===before.sha256&&
    (!oldWorker||sha(fs.readFileSync(worker))===spec.installedRecoveryModuleSha256)&&leaseCas(),
@@ -587,6 +608,11 @@ export async function install(source,{onStage=()=>{}}={}){
    code:e.code??'RECOVERY_INSTALL_OUTCOME_UNKNOWN',runtimeFileEffectStarted:transaction.attempted,
    remainingOwnedReplacements:transaction.writtenCount,...(rollbackCode?{rollbackCode}:{})});
   if(noFileEffect||rolledBack)release();throw e;
+ }
+ }finally{
+  // Preparation never enters runtime replacement. Preserve any single-use
+  // target claim already created, but release our scoped reservation.
+  if(!effectHandlerEntered)release();
  }
 }
 // The staged installer owns this independent diagnostic receipt; it survives
