@@ -343,7 +343,11 @@ test('installed Public A Controller must pass immutable host gate before old PC 
  assert.match(script,/createHash\('sha256'\)/);
  assert.match(script,/process\.exit\(2\)/);
  assert.match(script,/catch\{process\.exitCode=2\}/);
- const privateHead=wf.slice(0,wf.indexOf('  public-approved-a:'));
+ const noticeStart=wf.indexOf('\n  # Report a malformed Owner request');
+ const noticeEnd=wf.indexOf('  approved-pc-job:',noticeStart);
+ assert.ok(noticeStart>0&&noticeEnd>noticeStart,'isolated hosted notice must precede unchanged private job');
+ const withoutNotice=wf.slice(0,noticeStart)+wf.slice(noticeEnd);
+ const privateHead=withoutNotice.slice(0,withoutNotice.indexOf('  public-approved-a:'));
  const original=execFileSync('git',['show',base+':.github/workflows/pc-job.yml'],
   {cwd:root,encoding:'utf8',maxBuffer:1_000_000}).replace(/\r\n/g,'\n');
  const correlationLine="run-name: 'ZGMINI PC Job issue #${{ github.event.issue.number }}'\n";
