@@ -1,0 +1,28 @@
+{
+  "controlRepository": "ansqhd5774-Choi/zgmini-pc-control",
+  "controlSourceSha": "04e5e0990c6bd4acd7ae7ef85d7865fab6a83738",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "requestedSourceSha": "299a58072ad41cae2df43a58b5ee99fb3dca7663",
+  "sourceBranch": "main",
+  "operationalWrites": 0,
+  "providerCalls": 0,
+  "d1Writes": 0,
+  "protectedStateUnchanged": true,
+  "startedAt": "2026-12-10T02:25:37.579Z",
+  "finishedAt": "2026-12-10T02:25:37.580Z",
+  "reused": true,
+  "schema": "ZGMINI_PC_RESULT_V1",
+  "jobId": "run-48456278439-1-seat-4",
+  "requestId": "pc-2168-r65-daily-runtime-20261210-01",
+  "operation": "core-status",
+  "seat": 4,
+  "status": "PASS",
+  "code": "CORE_READONLY_DIAGNOSIS",
+  "lastPass": "ALLOWLISTED_OPERATION_COMPLETED",
+  "firstFail": null,
+  "actualExecutionSha": "04e5e0990c6bd4acd7ae7ef85d7865fab6a83738",
+  "reportTransfer": {
+    "status": "SUMMARY_ONLY",
+    "code": "PUBLIC_REPOSITORY_REDACTED"
+  }
+}
