@@ -1103,9 +1103,15 @@ function Convert-ZgLedgerEvidence($Ledger,[string]$FileName,$Registered,[datetim
         $R.status -cnotin @('PASS','FAIL','BLOCKED','STATE_UNKNOWN') -or
         $R.code -cnotmatch '^[A-Z0-9_]{1,100}$') { return $null }
     $Stamp=[datetimeoffset]::MinValue
-    if ($R.finishedAt -isnot [string] -or $R.finishedAt -cnotmatch '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,7})?(Z|[+-]\d{2}:\d{2})$' -or
-        ![datetimeoffset]::TryParse([string]$R.finishedAt,[ref]$Stamp) -or
-        $Stamp.UtcDateTime -gt $Now.AddSeconds(5)) { return $null }
+    # Windows PowerShell retains JSON date strings; newer pwsh may parse them.
+    if ($R.finishedAt -is [datetimeoffset]) { $Stamp=$R.finishedAt }
+    elseif ($R.finishedAt -is [datetime]) {
+        if ($R.finishedAt.Kind -eq [DateTimeKind]::Unspecified) { return $null }
+        $Stamp=[datetimeoffset]$R.finishedAt
+    } elseif ($R.finishedAt -is [string] -and $R.finishedAt -cmatch '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,7})?(Z|[+-]\d{2}:\d{2})$') {
+        if (![datetimeoffset]::TryParse([string]$R.finishedAt,[ref]$Stamp)) { return $null }
+    } else { return $null }
+    if ($Stamp.UtcDateTime -gt $Now.AddSeconds(5)) { return $null }
     $Actual=if ($R.actualExecutionSha -cmatch '^[a-f0-9]{40}$') {[string]$R.actualExecutionSha} else {''}
     $ClineProof=$false
     if ($R.operation -ceq 'cline-fixed-communication' -and $R.status -ceq 'PASS' -and
