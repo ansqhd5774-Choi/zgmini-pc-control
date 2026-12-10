@@ -480,3 +480,21 @@ test('guardian installer attestation is read-only and preserves the existing rot
  assert.doesNotMatch(block,/\.Terminate\(/);
  assert.match(helper.slice(end),/watch\.Terminate\(0\)/);
 });
+
+import {recoveryInstallerAuthenticatedRead,recoveryInstallerWmiRead} from '../tools/install-recovery-lane.mjs';
+test('automatic installer reuses exact recovery CLI and isolates API failures without leaking child output',()=>{
+ for(const [kind,route] of [['ISSUE','repos/fixture/issues/1'],['USER','user'],['REPO','repos/fixture']]){
+  assert.deepEqual(recoveryInstallerAuthenticatedRead(kind,[route],(binary,args,opts)=>{
+   assert.equal(binary,'C:/Program Files/GitHub CLI/gh.exe');assert.deepEqual(args,['api',route]);
+   assert.equal(opts.timeout,60000);assert.equal(opts.maxBuffer,6000000);assert.equal(opts.env.GIT_TERMINAL_PROMPT,'0');
+   return '{"id":1}';
+  }),{id:1});
+  assert.throws(()=>recoveryInstallerAuthenticatedRead(kind,[route],()=>{throw Object.assign(Error('PRIVATE_OUTPUT'),{status:1,stderr:'PRIVATE_OUTPUT'})}),e=>{
+   const r=projectRecoveryInstallerExit({source:'a'.repeat(40),stage:'OPERATOR_ANCESTRY',error:e});
+   assert.equal(r.code,'RECOVERY_INSTALL_GH_'+kind+'_FAILED');assert.equal(r.childExitCode,1);
+   assert.ok(!JSON.stringify(r).includes('PRIVATE_OUTPUT'));return true;
+  });
+ }
+ assert.throws(()=>recoveryInstallerWmiRead(['//NoLogo'],()=>{throw Object.assign(Error('PRIVATE_OUTPUT'),{status:5})}),e=>e.code==='RECOVERY_INSTALL_WMI_FAILED'&&e.status===5);
+ assert.equal(recoveryInstallerWmiRead(['//NoLogo'],()=> 'WATCHDOG_INSTALLER_ATTESTED\n'),'WATCHDOG_INSTALLER_ATTESTED');
+});

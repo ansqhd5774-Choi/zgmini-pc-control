@@ -223,13 +223,29 @@ export function verifyAutomaticRecoveryRequest({requestId,record,issue,source,ma
   record.sourceSha===source&&record.issueNumber===issue.number&&record.bodyDigest===sha(issue.body)&&
   record.status==='RUNNING'&&record.code==='RECOVERY_LANE_UPDATE_CLAIMED';
 }
+// Use the same absolute CLI and inherited authentication environment as the
+// installed independent recovery transport. Never expose raw child output.
+export function recoveryInstallerAuthenticatedRead(kind,args,execute=cmd){
+ const codes={ISSUE:'RECOVERY_INSTALL_GH_ISSUE_FAILED',USER:'RECOVERY_INSTALL_GH_USER_FAILED',REPO:'RECOVERY_INSTALL_GH_REPO_FAILED'};
+ need(Object.hasOwn(codes,kind),'RECOVERY_INSTALL_API_KIND_INVALID');
+ try{
+  return JSON.parse(execute('C:/Program Files/GitHub CLI/gh.exe',['api',...args],
+   {timeout:60000,maxBuffer:6000000,env:{...process.env,GIT_TERMINAL_PROMPT:'0'}}));
+ }catch(e){
+  throw Object.assign(Error(codes[kind]),{code:codes[kind],...(Number.isInteger(e?.status)?{status:e.status}:{})});
+ }
+}
+export function recoveryInstallerWmiRead(args,execute=cmd){
+ try{return execute('cscript.exe',args).trim();}
+ catch(e){throw Object.assign(Error('RECOVERY_INSTALL_WMI_FAILED'),{code:'RECOVERY_INSTALL_WMI_FAILED',...(Number.isInteger(e?.status)?{status:e.status}:{})});}
+}
 function attestAutomaticRecoveryInstaller({origin,source,raw,before,spec,owner,helper}){
  const requestFile=path.join(home,'recovery-lane','requests',sha(origin.requestId)+'.json');
  direct(requestFile);const record=read(requestFile);
  need(Number.isSafeInteger(record.issueNumber)&&record.issueNumber>0,'RECOVERY_INSTALL_REQUEST_UNVERIFIED');
- const issue=JSON.parse(cmd('gh',['api','repos/'+repository+'/issues/'+record.issueNumber]));
- const user=JSON.parse(cmd('gh',['api','user']));
- const repositoryInfo=JSON.parse(cmd('gh',['api','repos/'+repository]));
+ const issue=recoveryInstallerAuthenticatedRead('ISSUE',['repos/'+repository+'/issues/'+record.issueNumber]);
+ const user=recoveryInstallerAuthenticatedRead('USER',['user']);
+ const repositoryInfo=recoveryInstallerAuthenticatedRead('REPO',['repos/'+repository]);
  need(user.id===327938088&&user.login==='ansqhd5774-Choi'&&repositoryInfo.id===1442936296&&repositoryInfo.owner?.id===327938088&&
   verifyAutomaticRecoveryRequest({requestId:origin.requestId,record,issue,source,manifestSha256:sha(raw)}),
   'RECOVERY_INSTALL_REQUEST_UNVERIFIED');
@@ -243,8 +259,8 @@ function attestAutomaticRecoveryInstaller({origin,source,raw,before,spec,owner,h
  need(heartbeat.status==='LISTENING'&&heartbeat.pid===process.ppid&&heartbeat.watchdogPid===owner.pid&&
   heartbeat.sourceSha===before.recoveryLane.sourceSha&&Number.isFinite(age)&&age>=0&&age<60000,
   'RECOVERY_INSTALL_WORKER_BINDING_UNVERIFIED');
- need(cmd('cscript.exe',['//NoLogo',helper,'ATTEST_INSTALLER',String(owner.pid),String(process.pid),
-  String(process.ppid),origin.requestId,source]).trim()==='WATCHDOG_INSTALLER_ATTESTED','RECOVERY_INSTALL_AUTOMATIC_ORIGIN_UNVERIFIED');
+ need(recoveryInstallerWmiRead(['//NoLogo',helper,'ATTEST_INSTALLER',String(owner.pid),String(process.pid),
+  String(process.ppid),origin.requestId,source])==='WATCHDOG_INSTALLER_ATTESTED','RECOVERY_INSTALL_AUTOMATIC_ORIGIN_UNVERIFIED');
 }
 export async function install(source,{onStage=()=>{}}={}){
  onStage('OPERATOR_ENVIRONMENT');
