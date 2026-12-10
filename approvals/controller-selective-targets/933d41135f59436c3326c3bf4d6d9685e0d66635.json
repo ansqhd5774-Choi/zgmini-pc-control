@@ -1,0 +1,26 @@
+{
+  "schema": "ZGMINI_CONTROLLER_SELECTIVE_PIN_V1",
+  "installedSha": "82db971a2c35e35a7afc00965e008f3dab4bd83d",
+  "targetSha": "933d41135f59436c3326c3bf4d6d9685e0d66635",
+  "sourceMainSha": "609367b861309dedb96a4a9604bc2208d77ea1f9",
+  "targetBranch": "codex/6568-cline-controller-install-20261210",
+  "customPaths": [
+    "config/operations.json",
+    "controller/operations.mjs"
+  ],
+  "allowFiles": [
+    {
+      "path": "config/operations.json",
+      "sha256": "f07d7f8c61ff8595f0d519da6b7accc084ccb88f59d63b5b6044b6f6e2752f2b"
+    },
+    {
+      "path": "controller/cline-communication-readonly.mjs",
+      "sha256": "d2d74b0a6167730efd1af6affba70a0109f5b73988d1ff2582698d423bc36d14"
+    },
+    {
+      "path": "controller/operations.mjs",
+      "sha256": "c40ecc6916c3f5f8ebe444dbc2f9276e24562b9185eb0814c3108cb2eedfb174"
+    }
+  ],
+  "approvalRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/commit/609367b861309dedb96a4a9604bc2208d77ea1f9"
+}
