@@ -199,10 +199,12 @@ export async function reconcileRecoveryPreclaim(source,approvalDigest){
   const installed=read(manifestFile),current=read(home+'/receiver/owner.json'),status=read(home+'/STATUS.json');
   if(installed.sha256!==spec.installedWatchdogSha256||installed.recoveryLane?.sourceSha===source||
    current.pid!==owner.watchdogPid||current.nonce!==owner.watchdogNonce||!alive(current.pid)||
-   status.pid!==current.pid||status.status!=='HEALTHY'||Date.now()-Date.parse(status.at)<0||!(Date.now()-Date.parse(status.at)<45000))return false;
+   status.pid!==current.pid||status.state!=='HEALTHY'||Date.now()-Date.parse(status.at)<0||!(Date.now()-Date.parse(status.at)<45000))return false;
   if(recoveryInstallerWmiRead(['//NoLogo',path.join(repo,'watchdog-b/guardian-rotate.vbs'),'ATTEST',String(current.pid)])!=='WATCHDOG_RUNTIME_ATTESTED')return false;
   const fresh=read(home+'/receiver/owner.json');
-  return fresh.pid===current.pid&&fresh.nonce===current.nonce&&matches(manifestFile,spec.installedManifestSha256)&&
+  return fresh.pid===current.pid&&fresh.nonce===current.nonce&&alive(fresh.pid)&&matches(manifestFile,spec.installedManifestSha256)&&
+   matches(watch,spec.installedWatchdogSha256)&&matches(home+'/independent-recovery-lane.mjs',spec.installedRecoveryModuleSha256)&&
+   matches(home+'/public-controller-tree-readonly.mjs',spec.installedVerifierSha256)&&matches(maintenanceFile,owner.maintenanceManifestSha256)&&
    absentEntry(area+'/claim-'+source)&&absentEntry(maintenance+'/leases/controller-install')&&absentEntry(maintenance+'/leases/controller-recovery')&&
    absentEntry(home+'/RECOVERY_LANE_ROTATE.json')&&fs.readFileSync(ownerFile).equals(ownerRaw)&&alive(owner.pid)===false;
  };
