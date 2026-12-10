@@ -546,7 +546,7 @@ test('authenticated non-controller inventory is excluded before detail reads; re
  for(let i=0;i<28;i++)f.issues.push({...base,number:800+i,title:'pc-independent-cas-readonly'});
  f.issues.push({...base,number:830,title:'pc-watchdog-current-refresh'},{...base,number:831,title:'pc-maintenance-handoff'},
   {...base,number:832,title:'pc-independent-installed-recovery'},{...base,number:833,user:{id:2,login:'other'}},base);
- const detail=[];const run=f.opts.run;f.opts.run=(bin,args,opts)=>{const a=args.find(x=>/^repos\\/[^/]+\\/[^/]+\\/issues\\/\\d+$/.test(x));if(a)detail.push(Number(a.split('/').at(-1)));return run(bin,args,opts);};
+ const detail=[];const run=f.opts.run;f.opts.run=(bin,args,opts)=>{const a=args.find(x=>x.startsWith('repos/ansqhd5774-Choi/zgmini-pc-control/issues/')&&/^[0-9]+$/.test(x.split('/').at(-1)));if(a)detail.push(Number(a.split('/').at(-1)));return run(bin,args,opts);};
  const first=await pollIndependentController(f.opts);assert.equal(first.status,'PASS');assert.equal(f.effects,1);assert.deepEqual(detail,[900]);
  await pollIndependentController(f.opts);assert.deepEqual(detail,[900]);assert.equal(f.effects,1);
  f.issues[0].title='pc-independent-job';const next=await pollIndependentController(f.opts);assert.equal(next.issueNumber,800);assert.deepEqual(detail,[900,800]);assert.equal(f.effects,2);
