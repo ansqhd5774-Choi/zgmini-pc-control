@@ -1214,11 +1214,11 @@ export function verifyWatchdogRecoveryBinding({stageId,originalId,source,manifes
   heartbeat.sourceSha===policy.sourceSha&&heartbeat.bindingStatus==='BOUND'&&heartbeat.phase==='POLLING'&&
   ['STARTING','LISTENING','UNKNOWN'].includes(heartbeat.status)&&Number.isFinite(age)&&age>=0&&age<60000;
 }
-function verifyInstalledRecoveryOrigin({id,source,g,raw,rel,targetSha,generic,mode,verifyRecoveryOperator}){
+function verifyInstalledRecoveryOrigin({id,source,g,raw,rel,targetSha,generic,mode,approval,verifyRecoveryOperator}){
  const stagedRoot=path.resolve(recoveryWatchdogRoot,'recovery-lane','sources');
  const relative=path.relative(stagedRoot,repo);
  const underStage=relative!==''&&!relative.startsWith('..'+path.sep)&&relative!=='..'&&!path.isAbsolute(relative);
- if(!underStage){
+ if(!underStage||!generic||approval.watchdogOrigin!=='ATTEST_RECOVERY_V1'){
   verifyRecoveryOperator(0,{sourceDesktopAncestry:id===REC5259});
   return 'DESKTOP';
  }
@@ -1503,7 +1503,7 @@ async function reconcileInstalledRecoveryFixed({id,source,g,before,mode}){
  // Existing maintainer source/issue/Controller path already validated by
  // the original independent inspection; never infer six Runner API states
  // from a 403 or substitute new A success for the missing #2965 result.
- const verifyOrigin=()=>verifyInstalledRecoveryOrigin({id,source,g,raw,rel,targetSha,generic,mode,verifyRecoveryOperator});
+ const verifyOrigin=()=>verifyInstalledRecoveryOrigin({id,source,g,raw,rel,targetSha,generic,mode,approval,verifyRecoveryOperator});
  const origin=verifyOrigin();
  const proof={
   originalLedger:original&&before.state.identityVerified===true,
