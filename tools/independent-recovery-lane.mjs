@@ -710,7 +710,7 @@ export function readRecoveryInstallerDiagnostic(directory,source){
  const files=['recovery-installer-exit.json','recovery-installer-spawn-error.json','recovery-installer-process-exit.json'];
  const stages=new Set(['START','OPERATOR_ENVIRONMENT','MAIN_MANIFEST','SOURCE_INTEGRITY','INSTALLED_PREIMAGE',
   'MAINTENANCE_INTEGRITY','OPERATOR_ANCESTRY','WATCHDOG_ORIGIN','INSTALL_LEASE','PROTECTION_AND_ACL',
-  'INSTALL_CLAIM','STAGE_FILES','EFFECT_CAS','FILE_REPLACEMENT','GUARDIAN_ACTIVATION','SPAWN_ERROR','PROCESS_EXIT']);
+  'TRANSITION_ADMISSION','INSTALL_CLAIM','STAGE_FILES','EFFECT_CAS','FILE_REPLACEMENT','GUARDIAN_ACTIVATION','SPAWN_ERROR','PROCESS_EXIT']);
  for(const name of files){
   try{
    const file=path.join(directory,name);
@@ -731,6 +731,7 @@ export function readRecoveryInstallerDiagnostic(directory,source){
 // A conservative, request-scoped observation only. This must not gate launch,
 // release an effect claim, replay an installer or reinterpret an old UNKNOWN.
 const preEffectCode='RECOVERY_LANE_UPDATE_PREIMAGE_CHANGED_BEFORE_EFFECT';
+const busyEffectCode='RECOVERY_LANE_UPDATE_TRANSITION_BUSY_BEFORE_EFFECT';
 function absentRecoveryEntry(file){
  try{fs.lstatSync(file);return false;}catch(e){if(e.code==='ENOENT')return true;throw e;}
 }
@@ -754,6 +755,36 @@ export function observeRecoveryUpdateBaseline(args){
   const p=updateObservationPaths(args.r,args.record,args.directory,args.watchdogRoot);
   return !!p&&absentRecoveryEntry(p.exit)&&absentRecoveryEntry(p.claim)&&absentRecoveryEntry(p.active);
  }catch{return false;}
+}
+// Unlike the preimage-drift baseline, contention may legitimately exist
+// at launch and at observation. The foreign owner's state is not our proof.
+export function observeRecoveryBusyBaseline(args){
+ try{
+  const p=updateObservationPaths(args.r,args.record,args.directory,args.watchdogRoot);
+  return !!p&&absentRecoveryEntry(p.exit)&&absentRecoveryEntry(p.claim);
+ }catch{return false;}
+}
+export function classifyRecoveryUpdateBusy({r,record,directory,watchdogRoot,busyBaseline,now=Date.now()}={}){
+ try{
+  if(busyBaseline!==true||!Number.isFinite(now))return null;
+  const p=updateObservationPaths(r,record,directory,watchdogRoot);
+  if(!p||!absentRecoveryEntry(p.claim)||fs.lstatSync(p.exit).size>4096)return null;
+  const raw=direct(p.exit),x=JSON.parse(raw),at=Date.parse(x.at);
+  if(x.schema!=='ZGMINI_RECOVERY_INSTALL_EXIT_V1'||x.sourceSha!==r.sourceSha||
+   x.stage!=='TRANSITION_ADMISSION'||x.status!=='AUTOMATION_BLOCKED'||x.exitCode!==2||
+   x.code!=='RECOVERY_INSTALL_TRANSITION_BUSY'||!Number.isFinite(at)||at<Date.parse(record.at)||at>now)return null;
+  const approval=direct(p.spec),spec=JSON.parse(approval);
+  if(sha(approval)!==r.manifestSha256||spec.schema!=='ZGMINI_RECOVERY_LANE_INSTALL_V1'||
+   spec.sourceSha!==r.sourceSha||spec.operation!=='WATCHDOG_RECOVERY_LANE_ONLY'||spec.interruptedInstall!==null||
+   Object.hasOwn(spec,'preReconcile')||sha(direct(p.installer))!==spec.files?.['tools/install-recovery-lane.mjs'])return null;
+  // The exact pinned installer only emits this code when its shared-name
+  // acquisition fails before the per-source effect claim. Foreign writes are
+  // permitted concurrently; no claim absence or owner health is inferred
+  // from their manifest, and no foreign owner is touched.
+  if(!absentRecoveryEntry(p.claim)||!direct(p.exit).equals(raw))return null;
+  return {status:'BLOCKED',code:busyEffectCode,runtimeFileEffectStarted:false,
+   installerDiagnostic:{stage:x.stage,code:x.code,exitCode:x.exitCode}};
+ }catch{return null;}
 }
 export function classifyRecoveryUpdatePreEffect({r,record,directory,watchdogRoot,baseline,now=Date.now()}={}){
  try{
@@ -849,7 +880,7 @@ async function processLaneUpdate(issue){
  let record=fs.existsSync(file)?json(file):null;
  if(record){
   need(record.bodyDigest===r.bodyDigest&&record.issueNumber===r.issueNumber,'RECOVERY_LANE_REQUEST_CHANGED');
-  if(record.status==='BLOCKED'&&record.code===preEffectCode){await publishRecovery(r,record);return record;}
+  if(record.status==='BLOCKED'&&[preEffectCode,busyEffectCode].includes(record.code)){await publishRecovery(r,record);return record;}
   if(await completed()){record={...record,status:'PASS',code:'RECOVERY_LANE_UPDATE_ARCHIVE_VERIFIED'};write(file,record);}
   await publishRecovery(r,record);return record;
  }
@@ -883,7 +914,7 @@ async function processLaneUpdate(issue){
  need(parseRecoveryLaneUpdate(await api('issues/'+r.issueNumber))?.bodyDigest===r.bodyDigest,'RECOVERY_LANE_REQUEST_REVOKED');
  write(file,record,true);
  const observation={r,record,directory,watchdogRoot:path.dirname(home)};
- const baseline=observeRecoveryUpdateBaseline(observation);
+ const baseline=observeRecoveryUpdateBaseline(observation),busyBaseline=observeRecoveryBusyBaseline(observation);
  try{
   startRecoveryInstaller(directory,r.sourceSha);
   for(let attempt=0;attempt<120;attempt++){
@@ -895,7 +926,7 @@ async function processLaneUpdate(issue){
   need(await completed(),'RECOVERY_LANE_UPDATE_OUTCOME_UNKNOWN');
   record={...record,status:'PASS',code:'RECOVERY_LANE_UPDATE_ARCHIVE_VERIFIED'};
  }catch(e){
-  const proof=e?.code==='RECOVERY_LANE_UPDATE_OUTCOME_UNKNOWN'?classifyRecoveryUpdatePreEffect({...observation,baseline}):null;
+  const proof=e?.code==='RECOVERY_LANE_UPDATE_OUTCOME_UNKNOWN'?(classifyRecoveryUpdatePreEffect({...observation,baseline})??classifyRecoveryUpdateBusy({...observation,busyBaseline})):null;
   record=proof?{...record,...proof}:{...record,status:'UNKNOWN',code:safe(e)};
  }
  write(file,record);await publishRecovery(r,record);return record;
