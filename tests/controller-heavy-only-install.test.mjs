@@ -125,3 +125,12 @@ test('heavy selective overlay does not expand existing protected policy or CI na
     {...next,maxHeavyJobs:2},controllerAdmissionForPurpose('pc-controller-heavy-readonly')),
     /CONTROLLER_CONFIG_PROTECTED_POLICY_CHANGED/);
 });
+
+test('controller config rejection retains exact safe error code',()=>{
+  assert.throws(()=>validateControllerConfigTransition(prev,next,
+    controllerAdmissionForPurpose('pc-controller-maintenance')),
+    {code:'CONTROLLER_NEW_OPERATION_NOT_READONLY_A'});
+  assert.throws(()=>validateControllerConfigTransition(prev,
+    {...next,maxHeavyJobs:2},controllerAdmissionForPurpose('pc-controller-heavy-readonly')),
+    {code:'CONTROLLER_CONFIG_PROTECTED_POLICY_CHANGED'});
+});
