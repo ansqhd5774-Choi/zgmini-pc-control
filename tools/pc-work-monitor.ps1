@@ -1086,7 +1086,153 @@ function Get-ZgV9Latest($Receipts,[string]$Pattern) {
     $MatchesFound | Sort-Object @{Expression='At';Descending=$true},@{Expression={if ($_.Value.status -in @('PASS','SUCCEEDED')) {0} else {1}};Descending=$true} | Select-Object -First 1
 }
 
-function Get-ZgV8ReceiptRow($Row,$Receipts) {
+# #6737: registered operation ledger observations, not file-level validation.
+# No HTTP, new processes, ledger writes, inference, or changes to execution admission.
+$script:ZgLedgerScan=$null
+function Convert-ZgLedgerEvidence($Ledger,[string]$FileName,$Registered,[datetime]$Now) {
+    $R=$Ledger.report
+    if (!$R -or $R.schema -cne 'ZGMINI_PC_RESULT_V1' -or
+        $Ledger.payloadSha -cnotmatch '^[a-f0-9]{64}$' -or
+        $R.requestId -cnotmatch '^[a-z0-9][a-z0-9-]{7,79}$' -or
+        $FileName -cne ($R.requestId+'.json') -or
+        $R.jobId -cnotmatch '^run-[0-9]{1,20}-[0-9]+-seat-[1-6]$' -or
+        $R.controlRepository -cne 'ansqhd5774-Choi/zgmini-pc-control' -or
+        $R.controlSourceSha -cnotmatch '^[a-f0-9]{40}$' -or
+        $R.operation -cnotmatch '^[a-z0-9][a-z0-9-]{0,99}$' -or
+        !$Registered.ContainsKey([string]$R.operation) -or
+        $R.status -cnotin @('PASS','FAIL','BLOCKED','STATE_UNKNOWN') -or
+        $R.code -cnotmatch '^[A-Z0-9_]{1,100}$') { return $null }
+    $Stamp=[datetimeoffset]::MinValue
+    if (![datetimeoffset]::TryParse([string]$R.finishedAt,[ref]$Stamp) -or
+        $Stamp.UtcDateTime -gt $Now.AddSeconds(5)) { return $null }
+    $Actual=if ($R.actualExecutionSha -cmatch '^[a-f0-9]{40}$') {[string]$R.actualExecutionSha} else {''}
+    $ClineProof=$false
+    if ($R.operation -ceq 'cline-fixed-communication' -and $R.status -ceq 'PASS' -and
+        $R.code -ceq 'CLINE_FIXED_COMMUNICATION_VERIFIED' -and
+        $Actual -ceq $R.controlSourceSha -and $R.result.status -ceq 'PASS' -and
+        $R.result.code -ceq $R.code -and $R.result.clineMessageSent -is [bool] -and
+        $R.result.clineMessageSent -eq $true -and
+        $R.result.modelInferenceCalls -is [ValueType] -and $R.result.modelInferenceCalls -eq 1 -and
+        $R.result.exitCode -is [ValueType] -and $R.result.exitCode -eq 0 -and
+        $R.result.toolCalls -is [ValueType] -and $R.result.toolCalls -eq 0 -and
+        $R.operationalWrites -is [ValueType] -and $R.operationalWrites -eq 0 -and
+        $R.providerCalls -is [ValueType] -and $R.providerCalls -eq 0 -and
+        $R.d1Writes -is [ValueType] -and $R.d1Writes -eq 0) { $ClineProof=$true }
+    [pscustomobject]@{Operation=[string]$R.operation;Status=[string]$R.status;Code=[string]$R.code;
+        At=$Stamp.UtcDateTime;ControlSha=[string]$R.controlSourceSha;ActualSha=$Actual;
+        ClineProof=$ClineProof}
+}
+function Select-ZgLedgerLatest($Old,$New) {
+    if (!$Old -or $New.At -gt $Old.At -or
+        ($New.At -eq $Old.At -and ($New.Status -ne 'PASS' -or !$New.ClineProof))) { return $New }
+    return $Old
+}
+function New-ZgLedgerAggregate($Registered,[string]$ControllerSha) {
+    [pscustomobject]@{Registered=$Registered;ControllerSha=$ControllerSha;Operations=@{};Valid=0}
+}
+function Add-ZgLedgerEvidence($Aggregate,$Evidence) {
+    if (!$Evidence) { return }
+    $Aggregate.Valid++
+    $Key=$Evidence.Operation
+    if (!$Aggregate.Operations.ContainsKey($Key)) {
+        $Aggregate.Operations[$Key]=[pscustomobject]@{Latest=$null;Current=$null;Pass=$null;ClinePass=$null}
+    }
+    $Item=$Aggregate.Operations[$Key]
+    $Item.Latest=Select-ZgLedgerLatest $Item.Latest $Evidence
+    if ($Evidence.ControlSha -ceq $Aggregate.ControllerSha) {
+        $Item.Current=Select-ZgLedgerLatest $Item.Current $Evidence
+    }
+    if ($Evidence.Status -ceq 'PASS') {
+        $Item.Pass=Select-ZgLedgerLatest $Item.Pass $Evidence
+        if ($Evidence.ClineProof) { $Item.ClinePass=Select-ZgLedgerLatest $Item.ClinePass $Evidence }
+    }
+}
+function Get-ZgLedgerCounts($Aggregate) {
+    $Rows=@($Aggregate.Operations.Values)
+    [pscustomobject]@{
+        Total=$Aggregate.Registered.Count;Observed=$Aggregate.Operations.Count
+        EverPass=@($Rows | Where-Object {$_.Pass}).Count
+        CurrentPass=@($Rows | Where-Object {$_.Current -and $_.Current.Status -eq 'PASS'}).Count
+        CurrentNonPass=@($Rows | Where-Object {$_.Current -and $_.Current.Status -ne 'PASS'}).Count
+        Valid=$Aggregate.Valid
+    }
+}
+function Test-ZgLedgerDirectory([string]$Path) {
+    try {
+        $D=Get-Item -LiteralPath $Path -ErrorAction Stop
+        for (; $D; $D=$D.Parent) {
+            if (!$D.PSIsContainer -or ($D.Attributes -band [IO.FileAttributes]::ReparsePoint)) { return $false }
+        }
+        return $true
+    } catch { return $false }
+}
+function Read-ZgLedgerEvidenceFile($File,$Registered,[datetime]$Now) {
+    try {
+        $Before=Get-Item -LiteralPath $File.FullName -ErrorAction Stop
+        if ($Before.PSIsContainer -or $Before.Length -le 0 -or $Before.Length -gt 4194304 -or
+            ($Before.Attributes -band [IO.FileAttributes]::ReparsePoint)) { return $null }
+        $Raw=Get-Content -LiteralPath $Before.FullName -Raw -Encoding UTF8 -ErrorAction Stop
+        $After=Get-Item -LiteralPath $Before.FullName -ErrorAction Stop
+        if ($After.Length -ne $Before.Length -or $After.LastWriteTimeUtc -ne $Before.LastWriteTimeUtc -or
+            ($After.Attributes -band [IO.FileAttributes]::ReparsePoint)) { return $null }
+        Convert-ZgLedgerEvidence ($Raw | ConvertFrom-Json -ErrorAction Stop) $Before.Name $Registered $Now
+    } catch { return $null }
+}
+function Get-ZgLedgerCoverage {
+    $Now=[datetime]::UtcNow
+    try {
+        $Control=Join-Path $Root 'automation\pc-control'
+        $Dir=Join-Path $Control 'ledger'
+        $HostRecord=Read-MonitorRecord (Join-Path $Control 'host.json')
+        $PolicyRecord=Read-MonitorRecord (Join-Path $Control 'config\operations.json')
+        if (!$HostRecord -or !$PolicyRecord -or
+            $HostRecord.Value.controllerSourceSha -cnotmatch '^[a-f0-9]{40}$' -or
+            !(Test-ZgLedgerDirectory $Dir)) { throw 'LEDGER_CONTEXT_UNVERIFIED' }
+        $Registered=@{}
+        foreach ($P in $PolicyRecord.Value.operations.PSObject.Properties) {
+            if ($P.Value.grade -ceq 'A' -and $P.Name -cmatch '^[a-z0-9][a-z0-9-]{0,99}$') { $Registered[$P.Name]=$true }
+        }
+        if (!$Registered.Count) { throw 'LEDGER_REGISTRY_EMPTY' }
+        $Key=$HostRecord.Key+'|'+$PolicyRecord.Key+'|'+$HostRecord.Value.controllerSourceSha
+        $S=$script:ZgLedgerScan
+        if (!$S -or $S.Key -cne $Key -or ($S.Complete -and ($Now-$S.CompletedAt).TotalSeconds -ge 120)) {
+            $Files=@(Get-ChildItem -LiteralPath $Dir -File -Filter '*.json' -ErrorAction Stop |
+                Where-Object {$_.Name -cmatch '^[a-z0-9][a-z0-9-]{7,79}\.json$'} |
+                Sort-Object @{Expression='LastWriteTimeUtc';Descending=$true},Name)
+            $Total=$Files.Count
+            $S=[pscustomobject]@{Key=$Key;Aggregate=(New-ZgLedgerAggregate $Registered $HostRecord.Value.controllerSourceSha);
+                Files=@($Files | Select-Object -First 2000);Total=$Total;Index=0;Rejected=0;
+                Complete=$false;CompletedAt=$null;Truncated=($Total -gt 2000)}
+            $script:ZgLedgerScan=$S
+        }
+        if (!$S.Complete) {
+            # Incremental, bounded work per UI refresh; no raw result payload retained.
+            $Clock=[Diagnostics.Stopwatch]::StartNew()
+            $Batch=0
+            while ($S.Index -lt $S.Files.Count -and $Batch -lt 200 -and ($Batch -eq 0 -or $Clock.ElapsedMilliseconds -lt 300)) {
+                $E=Read-ZgLedgerEvidenceFile $S.Files[$S.Index] $S.Aggregate.Registered $Now
+                if ($E) { Add-ZgLedgerEvidence $S.Aggregate $E } else { $S.Rejected++ }
+                $S.Index++;$Batch++
+            }
+            if ($S.Index -eq $S.Files.Count) {
+                $S.Complete=$true;$S.CompletedAt=[datetime]::UtcNow;$S.Files=@()
+            }
+        }
+        return $S
+    } catch { $script:ZgLedgerScan=$null;return $null }
+}
+function Get-ZgLedgerCoverageRow($Coverage) {
+    if (!$Coverage) { return (New-ZgHealthRow 'A급 실행 증거' '원장 조회 미확인' 'WARNING') }
+    $C=Get-ZgLedgerCounts $Coverage.Aggregate
+    $Status="현행 PASS $($C.CurrentPass)/$($C.Total) | 과거 포함 PASS $($C.EverPass)/$($C.Total)"
+    $Detail="관찰 $($C.Observed)/$($C.Total) | 현행 비성공 $($C.CurrentNonPass) | 원장 $($Coverage.Index)/$($Coverage.Total) | 유효 $($C.Valid) | 제외 $($Coverage.Rejected)"
+    if (!$Coverage.Complete -or $Coverage.Truncated) {
+        return (New-ZgHealthRow 'A급 실행 증거' ($Status+' | 부분 조사') 'WARNING' $Detail)
+    }
+    # Execution history is not an availability probe or a file-level proof.
+    return (New-ZgHealthRow 'A급 실행 증거' ($Status+' | '+$Detail) 'OBSERVED')
+}
+function Get-ZgV8ReceiptRow($Row,$Coverage) {
     if ($Row.Category -in @('FAULT','OFF')) { return $Row }
     if ($Row.Name -eq 'MCP') {
         return (New-ZgHealthRow $Row.Name ($Row.Status+' | 세션 미검증') $Row.Category $Row.Detail $Row.Code)
@@ -1096,32 +1242,30 @@ function Get-ZgV8ReceiptRow($Row,$Receipts) {
         if ($Row.Detail) { $Label+=' | '+$Row.Detail }
         return (New-ZgHealthRow $Row.Name $Label $Row.Category '' $Row.Code)
     }
-    $Pattern=switch ($Row.Name) {
-        '조회기' { '^CORE_READONLY_DIAGNOSIS(?:_|$)' }
-        '검증 관련 모듈' { '^IONQ_D1_CONTRACTS(?:_|$)' }
-        'Cline' { '^CLINE_FIXED_COMMUNICATION(?:_|$)|^CLINE_(?:OUTPUT_LIMIT|JSON_INVALID)$' }
-        default { '' }
+    if ($Row.Name -in @('조회기','검증 관련 모듈')) {
+        # File-name inventory alone is neither successful execution nor a fault.
+        if ($Row.Status -notmatch '^[1-9][0-9]*개') { return $Row }
+        return (New-ZgHealthRow $Row.Name ($Row.Status+' | 파일별 검증 미판정') 'OBSERVED')
     }
-    if (!$Pattern) { return $Row }
-    $R=Get-ZgV9Latest $Receipts $Pattern
-    $Detail='개별 결과 미확인 | 최근 최대 200건'
-    $Code=''
-    if ($R) {
-        $When=$R.At.ToLocalTime().ToString('MM-dd HH:mm')
-        $Good=$R.Value.status -in @('PASS','SUCCEEDED')
-        $Label=if ($Good) {'개별 성공'} else {'최근 비성공'}
-        $Detail="$Label #$($R.Value.issueNumber) | $When | 전체 미검증"
-        $Code=[string]$R.Value.code
+    if ($Row.Name -ne 'Cline') { return $Row }
+    if ($Row.Category -eq 'WARNING') { return $Row }
+    $Item=if ($Coverage) {$Coverage.Aggregate.Operations['cline-fixed-communication']} else {$null}
+    if (!$Item) { return (New-ZgHealthRow 'Cline' $Row.Status 'WARNING' '모델 통신 원장 미확인') }
+    $Last=$Item.Latest
+    $Current=$Item.Current
+    if ($Current -and ($Current.Status -ne 'PASS' -or !$Current.ClineProof)) {
+        return (New-ZgHealthRow 'Cline' $Row.Status 'WARNING' '현행 통신 비성공 또는 증거 불충분' $Current.Code)
     }
-    if ($Row.Name -eq 'Cline') {
-        $C=Get-ZgV9Latest $Receipts '^CLINE_CAPABILITY(?:_|$)'
-        if ($C) {
-            $Cap=if ($C.Value.status -in @('PASS','SUCCEEDED')) {'기능 조회 성공'} else {'기능 조회 비성공'}
-            $Detail+=" | $Cap #$($C.Value.issueNumber)"
-        }
-        if (!$R) { $Detail=$Detail.Replace('개별 결과 미확인','모델 통신 미확인') }
+    if (!$Coverage.Complete -or $Coverage.Truncated) {
+        return (New-ZgHealthRow 'Cline' $Row.Status 'WARNING' '통신 기록 부분 조사 중' $Last.Code)
     }
-    return (New-ZgHealthRow $Row.Name $Row.Status 'WARNING' $Detail $Code)
+    if ($Last.Status -ne 'PASS' -or !$Last.ClineProof) {
+        $Category=if ($Current) {'WARNING'} else {'HISTORICAL'}
+        return (New-ZgHealthRow 'Cline' $Row.Status $Category '최신 통신 기록 비성공 또는 증거 불충분' $Last.Code)
+    }
+    $When=$Last.At.ToLocalTime().ToString('MM-dd HH:mm')
+    $Version=if ($Last.ControlSha -ceq $Coverage.Aggregate.ControllerSha) {'현행 버전'} else {'과거 버전·현행 미검증'}
+    return (New-ZgHealthRow 'Cline' ($Row.Status+" | 통신 PASS $When | $Version") 'OBSERVED')
 }
 # END_ZGMINI_COMPONENT_HEALTH_V9
 
@@ -1170,15 +1314,16 @@ function Get-ZgHandoffPollRow($Current,$Historical,[bool]$CurrentFilePresent=$fa
 function Get-ZgV5Rows($Snapshot) {
     $BaseRows=@(Get-ZgV8BaseRows $Snapshot)
     try {
-        $Receipts=@(Get-ZgV8ReceiptIndex)
+        $Coverage=Get-ZgLedgerCoverage
         $Watchdog=Read-MonitorRecord (Join-Path $Root 'automation\pc-watchdog\STATUS.json')
         foreach ($Row in $BaseRows) {
             switch ($Row.Name) {
                 'Standby' { Get-ZgV8Standby $Watchdog $Snapshot.Tasks }
                 'AI Router' { Get-ZgV8RouterHealth }
-                default { Get-ZgV8ReceiptRow $Row $Receipts }
+                default { Get-ZgV8ReceiptRow $Row $Coverage }
             }
         }
+        Get-ZgLedgerCoverageRow $Coverage
         foreach ($Entry in @(
             @{Name='설치 복구 실행기';File='INSTALLED_RECOVERY_STATUS.json';Limit=240;Event=$false},
             @{Name='독립 CAS';File='INDEPENDENT_CAS_STATUS.json';Limit=240;Event=$false}
