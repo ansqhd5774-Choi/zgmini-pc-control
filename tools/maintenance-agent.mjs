@@ -2421,6 +2421,7 @@ export function createMaintenanceAgent({
             updateScript,verifyInstalledSource,verifyRecoverySource,inspectOriginalRecovery,installedShaFromStatus,
             ghTimeoutMs,updateTimeoutMs,now});
           const independentResult=await independentWorker.processIssue(issue);
+          rememberSettledIssue(entry,issue,independentResult,visibility);
           results.push({...independentResult,executionRoute:'INDEPENDENT_MAINTENANCE_RECEIVER'});
           continue;
         }
