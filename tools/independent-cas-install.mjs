@@ -753,6 +753,34 @@ export function archiveWatchdogCasTransition(root,raw){
  catch(e){if(!fs.existsSync(archived))throw e;}
  return verifyArchive();
 }
+// The operating entry point is Windows-only. On Windows a directory rename
+// cannot replace an existing directory, even an empty legacy claim. Publish
+// a fully written nonempty directory in one rename, never mkdir(active)
+// followed by a separate owner write. The initial absence check additionally
+// protects a pre-existing empty legacy directory in hosted POSIX source tests;
+// POSIX replacement of an empty directory is not an operating guarantee.
+export function publishPreparedCasClaim(parent,name,ownerBytes,nonce){
+ need(['active','controller-install'].includes(name)&&/^[a-f0-9-]{36}$/.test(nonce??'')&&Buffer.isBuffer(ownerBytes),
+  'INSTALL_WATCHDOG_TRANSITION_BINDING_INVALID');
+ direct(parent,true);
+ const target=path.join(parent,name),stage=path.join(parent,'.'+name+'-prepared-'+nonce);
+ const absent=file=>{try{fs.lstatSync(file);return false;}catch(e){if(e.code==='ENOENT')return true;throw e;}};
+ const busy=()=>fail(name==='active'?'INSTALL_WATCHDOG_TRANSITION_BUSY':'MAINTENANCE_LOCK_BUSY_OR_RECOVERY_REQUIRED');
+ if(!absent(target))busy();
+ fs.mkdirSync(stage);
+ const stagedOwner=path.join(stage,'owner.json');
+ const fd=fs.openSync(stagedOwner,'wx');
+ try{fs.writeFileSync(fd,ownerBytes);fs.fsyncSync(fd);}finally{fs.closeSync(fd);}
+ direct(stagedOwner);need(fs.readFileSync(stagedOwner).equals(ownerBytes),'INSTALL_WATCHDOG_TRANSITION_OWNER_CHANGED');
+ // A crash before this rename leaves only an inert prepared directory.
+ // Never delete an unverified or foreign staging directory on failure.
+ if(!absent(target))busy();
+ try{fs.renameSync(stage,target);}
+ catch(e){if(!absent(target))busy();throw e;}
+ direct(path.join(target,'owner.json'));
+ need(fs.readFileSync(path.join(target,'owner.json')).equals(ownerBytes),'INSTALL_WATCHDOG_TRANSITION_OWNER_CHANGED');
+ return target;
+}
 export function acquireWatchdogCasTransition(root,{requestId,targetSourceSha,approvalSha256}={}){
  need(/^[a-f0-9-]{36}$/.test(requestId??'')&&/^[a-f0-9]{40}$/.test(targetSourceSha??'')&&
   /^[a-f0-9]{64}$/.test(approvalSha256??''),'INSTALL_WATCHDOG_TRANSITION_BINDING_INVALID');
@@ -765,15 +793,10 @@ export function acquireWatchdogCasTransition(root,{requestId,targetSourceSha,app
  try{fs.mkdirSync(area);}catch(e){if(e.code!=='EEXIST')throw e;}
  direct(area,true);
  const active=path.join(area,'active'),ownerFile=path.join(active,'owner.json');
- try{fs.mkdirSync(active);}catch(e){
-  if(e.code==='EEXIST')fail('INSTALL_WATCHDOG_TRANSITION_BUSY');
-  throw e;
- }
  const owner={schema:'ZGMINI_WATCHDOG_CAS_TRANSITION_V1',pid:process.pid,nonce:randomUUID(),
   requestId,targetSourceSha,approvalSha256,at:new Date().toISOString()};
  const raw=Buffer.from(JSON.stringify(owner)+'\n');
- const fd=fs.openSync(ownerFile,'wx');
- try{fs.writeFileSync(fd,raw);fs.fsyncSync(fd);}finally{fs.closeSync(fd);}
+ publishPreparedCasClaim(area,'active',raw,owner.nonce);
  let released=false;
  const assertOwned=()=>{
   need(!released,'INSTALL_WATCHDOG_TRANSITION_ALREADY_RELEASED');
