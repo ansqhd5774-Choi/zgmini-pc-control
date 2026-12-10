@@ -1250,3 +1250,59 @@ test('#6705 Windows native directory rename does not replace a competing empty d
  assert.deepEqual(fs.readdirSync(f.active),[]);
  assert.equal(fs.readFileSync(path.join(stage,'owner.json'),'utf8'),'source');
 });
+
+import {acquireBoundCasMaintenanceLease,archiveBoundCasMaintenanceLease,verifyCasPreclaimLease} from '../tools/independent-cas-install.mjs';
+import {acquireMaintenanceLock as acquireLegacyMaintenanceLock} from '../tools/maintenance-lock.mjs';
+function boundLeaseFixture(t){
+ const f=sharedTransitionFixture(t),transition=acquireWatchdogCasTransition(f.root,casTransitionSpec);
+ const transitionOwner=JSON.parse(fs.readFileSync(f.owner)),maintRoot=path.join(f.root,'maint');
+ fs.mkdirSync(maintRoot);
+ const bind={requestId:casTransitionSpec.requestId,sourceSha:casTransitionSpec.targetSourceSha,
+  approvalSha256:casTransitionSpec.approvalSha256,transitionOwnerSha256:transition.ownerSha256};
+ const leasePath=path.join(maintRoot,'leases','controller-install'),ownerFile=path.join(leasePath,'owner.json');
+ return {...f,transition,transitionOwner,maintRoot,bind,leasePath,ownerFile};
+}
+test('#6705 CAS bound maintenance lease retains legacy path and excludes existing Controller installer',t=>{
+ const f=boundLeaseFixture(t),lock=acquireBoundCasMaintenanceLease(f.maintRoot,f.bind),raw=fs.readFileSync(f.ownerFile);
+ const owner=JSON.parse(raw);
+ assert.equal(owner.pid,process.pid);assert.equal(owner.requestId,f.bind.requestId);assert.equal(owner.transitionOwnerSha256,f.transition.ownerSha256);
+ assert.throws(()=>acquireLegacyMaintenanceLock(f.maintRoot,'controller-install'),/MAINTENANCE_LOCK_BUSY_OR_RECOVERY_REQUIRED/);
+ lock.release();assert.equal(fs.existsSync(f.leasePath),false);
+ assert.deepEqual(fs.readFileSync(path.join(f.maintRoot,'leases','controller-install.cas-released-'+owner.nonce,'owner.json')),raw);
+ const legacy=acquireLegacyMaintenanceLock(f.maintRoot,'controller-install');legacy.release();f.transition.release();
+});
+test('#6705 legacy maintenance lease cannot be replaced by bound CAS lease',t=>{
+ const f=boundLeaseFixture(t),lock=acquireLegacyMaintenanceLock(f.maintRoot,'controller-install'),raw=fs.readFileSync(f.ownerFile);
+ assert.throws(()=>acquireBoundCasMaintenanceLease(f.maintRoot,f.bind),/MAINTENANCE_LOCK_BUSY_OR_RECOVERY_REQUIRED/);
+ assert.deepEqual(fs.readFileSync(f.ownerFile),raw);lock.release();f.transition.release();
+});
+test('#6705 bound CAS maintenance lease keeps recovery marker compatible and refuses release',t=>{
+ const f=boundLeaseFixture(t),lock=acquireBoundCasMaintenanceLease(f.maintRoot,f.bind),raw=fs.readFileSync(f.ownerFile);
+ lock.holdForRecovery();const marker=JSON.parse(fs.readFileSync(path.join(f.leasePath,'RECOVERY_REQUIRED.json')));
+ assert.equal(marker.nonce,lock.owner.nonce);assert.equal(marker.requestOwnerPid,process.pid);
+ assert.throws(()=>lock.release(),/INSTALL_CAS_LEASE_OWNER_OR_MARKER_CHANGED/);assert.deepEqual(fs.readFileSync(f.ownerFile),raw);
+});
+test('#6705 bound CAS lease archive never moves a later legacy lease',t=>{
+ const f=boundLeaseFixture(t),lock=acquireBoundCasMaintenanceLease(f.maintRoot,f.bind),raw=fs.readFileSync(f.ownerFile);
+ lock.release();
+ const later=acquireLegacyMaintenanceLock(f.maintRoot,'controller-install'),laterRaw=fs.readFileSync(f.ownerFile);
+ assert.equal(archiveBoundCasMaintenanceLease(f.maintRoot,raw),true);
+ assert.deepEqual(fs.readFileSync(f.ownerFile),laterRaw);later.release();f.transition.release();
+});
+function preclaimLeaseProof(){
+ const f=casTransitionRecoveryFixture(),transitionOwner=f.owner;
+ const lease={schema:'ZGMINI_CAS_BOUND_MAINTENANCE_LEASE_V1',pid:transitionOwner.pid,nonce:'22222222-3333-4444-8555-666666666666',
+  at:'2026-12-10T15:00:01Z',requestId:f.approval.requestId,sourceSha:f.approval.sourceSha,
+  transitionOwnerSha256:'d'.repeat(64),approvalSha256:f.approvalSha256};
+ return {lease,transitionOwner,transitionOwnerSha256:lease.transitionOwnerSha256,approval:f.approval,approvalSha256:f.approvalSha256,
+  ownerAlive:false,journalAbsent:true,backupAbsent:true,markerAbsent:true,preimageVerified:true};
+}
+test('#6705 only exact bound dead preclaim lease with full preimage may be archived',()=>assert.equal(verifyCasPreclaimLease(preclaimLeaseProof()),true));
+for(const [name,mutate] of [
+ ['live owner',f=>f.ownerAlive=true],['unknown owner',f=>f.ownerAlive=null],['journal exists',f=>f.journalAbsent=false],
+ ['backup exists',f=>f.backupAbsent=false],['marker exists',f=>f.markerAbsent=false],['preimage changed',f=>f.preimageVerified=false],
+ ['foreign PID',f=>f.lease={...f.lease,pid:f.lease.pid+1}],['foreign request',f=>f.lease={...f.lease,requestId:'foreign'}],
+ ['foreign source',f=>f.lease={...f.lease,sourceSha:'e'.repeat(40)}],['wrong approval',f=>f.approvalSha256='f'.repeat(64)],
+ ['wrong transition digest',f=>f.transitionOwnerSha256='f'.repeat(64)],['legacy lease',f=>f.lease={pid:f.lease.pid,nonce:f.lease.nonce}],
+ ['older lease',f=>f.lease={...f.lease,at:'2026-12-10T14:59:59Z'}]
+])test('#6705 preclaim recovery denies '+name,()=>{const f=preclaimLeaseProof();mutate(f);assert.equal(!!verifyCasPreclaimLease(f),false);});
