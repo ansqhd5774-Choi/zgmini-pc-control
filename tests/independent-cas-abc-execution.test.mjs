@@ -38,6 +38,14 @@ function fixture(t,{title='pc-independent-job'}={}){
   executeAPort:async()=>{effects++;return {status:'PASS',code:'FIXTURE_READ'};},
   executeBPort:async()=>{effects++;return {status:'PASS',code:'FIXTURE_WRITE'};},
   run:(_bin,args)=>{
+   if(args.includes('graphql')){
+    const author={__typename:'User',login:owner.login,databaseId:owner.id};
+    return JSON.stringify({data:{viewer:author,repository:{nameWithOwner:'ansqhd5774-Choi/zgmini-pc-control',databaseId:1442936296,isPrivate:false,owner:author,
+     issues:{totalCount:issues.length,pageInfo:{hasNextPage:false,endCursor:null},nodes:issues.map(i=>({number:i.number,title:i.title,state:'OPEN',body:i.body??'',
+      author:i.user?{__typename:'User',login:i.user.login,databaseId:i.user.id}:null,
+      labels:{totalCount:i.labels.length,pageInfo:{hasNextPage:false},nodes:i.labels}}))}},
+     rateLimit:{cost:1,remaining:4900,resetAt:'2030-01-01T00:00:00Z'}}});
+   }
    if(args.includes('user'))return JSON.stringify(owner);
    if(args.includes('repos/ansqhd5774-Choi/zgmini-pc-control'))return JSON.stringify({id:1442936296,full_name:'ansqhd5774-Choi/zgmini-pc-control',owner,private:false});
    if(args.includes('--method')){if(failDelivery)throw Error('fixture delivery failure');const body=args.find(x=>x.startsWith('body=')).slice(5);const c={user:owner,body};comments.push(c);return JSON.stringify(c);}
@@ -521,7 +529,7 @@ test('Native result delivery failure preserves original ledger and cannot replay
 test('28 unchanged terminal requests use one authenticated list, zero detail GETs and zero effects',async t=>{
  const f=fixture(t),base=f.issue;f.issues.length=0;
  for(let i=0;i<28;i++){const issue={...base,number:900+i};f.issues.push(issue);fs.writeFileSync(path.join(f.receipts,'independent-job-'+issue.number+'.json'),JSON.stringify({schema:'ZGMINI_INDEPENDENT_JOB_RECEIPT_V1',issueNumber:issue.number,grade:'A',status:'PASS',code:'FIXTURE_READ',bodyDigest:sha(issue.body),reportPublished:true,diagnosticPublished:true}));}
- let detailGets=0,listGets=0;const run=f.opts.run;f.opts.run=(bin,args,opts)=>{if(args.some(x=>/^repos\/[^/]+\/[^/]+\/issues\/\d+$/.test(x)))detailGets++;if(args.some(x=>x.includes('?state=open')))listGets++;return run(bin,args,opts);};await pollIndependentController(f.opts);assert.equal(listGets,1);assert.equal(detailGets,0);assert.equal(f.effects,0);
+ let detailGets=0,listGets=0;const run=f.opts.run;f.opts.run=(bin,args,opts)=>{if(args.some(x=>/^repos\/[^/]+\/[^/]+\/issues\/\d+$/.test(x)))detailGets++;if(args.includes('graphql'))listGets++;return run(bin,args,opts);};await pollIndependentController(f.opts);assert.equal(listGets,1);assert.equal(detailGets,0);assert.equal(f.effects,0);
 });
 test('new, queued, changed or incomplete requests cannot reuse a terminal snapshot',()=>{
  const issue={number:900,state:'open',title:'pc-independent-job',body:'{}',user:owner,labels:[{name:'pc-independent'}]},r={schema:'ZGMINI_INDEPENDENT_JOB_RECEIPT_V1',issueNumber:900,grade:'A',status:'PASS',bodyDigest:sha('{}')};assert.equal(canReuseTerminalIndependentIssue(issue,r),true);

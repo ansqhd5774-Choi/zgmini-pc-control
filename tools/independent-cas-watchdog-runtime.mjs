@@ -768,6 +768,110 @@ function retainedOperationEvidence(issue,receipt,controlRoot,receipts){
   return {operationEvidenceRef:retainIndependentOperationEvidence(issue.number,projectTechnicalEvidence(report.result),receipts)};
  }catch{return {};}
 }
+// Independent Controller discovery only: actual owner probe 117/117 rows,
+// identical bodies, labels and ordering, two GraphQL points versus four REST GETs.
+// The CAS and installed-recovery readers retain their original REST paths.
+const controllerDiscoveryQuery='query WatchdogDiscovery($cursor:String){viewer{login databaseId} repository(owner:"ansqhd5774-Choi",name:"zgmini-pc-control"){nameWithOwner databaseId isPrivate owner{__typename login ... on User{databaseId}} issues(first:100,after:$cursor,states:[OPEN],orderBy:{field:CREATED_AT,direction:DESC},labels:["pc-independent"]){totalCount pageInfo{hasNextPage endCursor} nodes{number title state body author{__typename login ... on User{databaseId}} labels(first:100){totalCount pageInfo{hasNextPage} nodes{name}}}}} rateLimit{cost remaining resetAt}}';
+function discoveryFailure(code,resetAt=null){return Object.assign(Error(code),{code,resetAt});}
+function discoveryNeed(ok,code){if(!ok)throw discoveryFailure(code);}
+function controllerDiscoveryError(error){
+ const stderr=typeof error?.stderr==='string'?error.stderr:'';
+ if(/secondary rate limit|abuse detection|rate limit exceeded|API rate limit|rate limit for|\(HTTP 429\)/i.test(stderr))return 'CONTROLLER_DISCOVERY_RATE_LIMIT';
+ if(/(?:\bHTTP (?:502|503|504)\b|\b(?:502 Bad Gateway|503 Service Unavailable|504 Gateway Timeout)\b)/i.test(stderr)||error?.code==='ETIMEDOUT')return 'CONTROLLER_DISCOVERY_TRANSPORT_UNAVAILABLE';
+ return 'CONTROLLER_DISCOVERY_UNVERIFIED';
+}
+export function readGraphqlControllerInventory(read){
+ const issues=[],ids=new Set(),cursors=new Set();let cursor=null,total=null,visibility=null,points=0;
+ for(let p=1;p<=10;p++){
+  const args=['graphql','--method','POST','-f','query='+controllerDiscoveryQuery];
+  if(cursor!==null)args.push('-f','cursor='+cursor);
+  let envelope;
+  try{envelope=read(args);}catch(e){
+   let payload;try{payload=JSON.parse(e.stdout??'');}catch{}
+   if(Array.isArray(payload?.errors)&&payload.errors.length){
+    if(payload.errors.some(x=>x?.type==='RATE_LIMITED'))throw discoveryFailure('CONTROLLER_DISCOVERY_RATE_LIMIT');
+    throw discoveryFailure('CONTROLLER_DISCOVERY_UNVERIFIED');
+   }
+   throw discoveryFailure(controllerDiscoveryError(e));
+  }
+  if(Array.isArray(envelope?.errors)&&envelope.errors.some(x=>x?.type==='RATE_LIMITED'))throw discoveryFailure('CONTROLLER_DISCOVERY_RATE_LIMIT');
+  discoveryNeed(envelope&&(!Object.hasOwn(envelope,'errors')||Array.isArray(envelope.errors)&&!envelope.errors.length),'CONTROLLER_DISCOVERY_UNVERIFIED');
+  const {viewer,repository:repo,rateLimit:rate}=envelope.data??{};
+  discoveryNeed(viewer?.databaseId===OWNER_ID&&viewer.login===OWNER&&repo?.databaseId===REPO_ID&&repo.nameWithOwner===REPO&&
+   repo.owner?.__typename==='User'&&repo.owner.databaseId===OWNER_ID&&repo.owner.login===OWNER&&
+   typeof repo.isPrivate==='boolean'&&(visibility===null||visibility===repo.isPrivate),'GITHUB_READER_IDENTITY_MISMATCH');
+  visibility=repo.isPrivate;
+  discoveryNeed(Number.isSafeInteger(rate?.cost)&&rate.cost>0&&Number.isSafeInteger(rate.remaining)&&rate.remaining>=0&&
+   Number.isFinite(Date.parse(rate.resetAt)),'CONTROLLER_DISCOVERY_RATE_EVIDENCE_INVALID');
+  points+=rate.cost;
+  const page=repo.issues,info=page?.pageInfo;
+  discoveryNeed(Number.isSafeInteger(page?.totalCount)&&page.totalCount>=0&&page.totalCount<=1000&&(total===null||total===page.totalCount)&&
+   Array.isArray(page.nodes)&&page.nodes.length<=100&&typeof info?.hasNextPage==='boolean','GITHUB_ISSUE_INVENTORY_INCOMPLETE');
+  total=page.totalCount;
+  for(const i of page.nodes){
+   const author=i?.author,labels=i?.labels;
+   discoveryNeed(Number.isSafeInteger(i?.number)&&i.number>0&&!ids.has(i.number)&&i.state==='OPEN'&&typeof i.title==='string'&&
+    typeof i.body==='string'&&Array.isArray(labels?.nodes)&&labels.nodes.length===labels.totalCount&&labels.nodes.length<=100&&
+    labels.pageInfo?.hasNextPage===false&&labels.nodes.every(x=>typeof x?.name==='string')&&labels.nodes.some(x=>x.name==='pc-independent'),
+    'GITHUB_ISSUE_INVENTORY_INCOMPLETE');
+   if(author?.login===OWNER||author?.databaseId===OWNER_ID)
+    discoveryNeed(author.__typename==='User'&&author.login===OWNER&&author.databaseId===OWNER_ID,'GITHUB_READER_IDENTITY_MISMATCH');
+   ids.add(i.number);issues.push({number:i.number,title:i.title,state:'open',body:i.body,
+    user:author?{login:author.login,id:author.__typename==='User'?author.databaseId:null}:null,
+    labels:labels.nodes.map(x=>({name:x.name}))});
+  }
+  if(!info.hasNextPage){
+   discoveryNeed(issues.length===total,'GITHUB_ISSUE_INVENTORY_INCOMPLETE');
+   return {issues,requests:p,points,remaining:rate.remaining,resetAt:rate.resetAt};
+  }
+  if(rate.remaining===0)throw discoveryFailure('CONTROLLER_DISCOVERY_RATE_LIMIT',rate.resetAt);
+  discoveryNeed(page.nodes.length>0&&issues.length<total&&typeof info.endCursor==='string'&&info.endCursor.length>0&&!cursors.has(info.endCursor),'GITHUB_ISSUE_INVENTORY_INCOMPLETE');
+  cursor=info.endCursor;cursors.add(cursor);
+ }
+ throw discoveryFailure('GITHUB_ISSUE_INVENTORY_INCOMPLETE');
+}
+function readRestControllerInventory(read){
+ const viewer=read(['user']),repository=read(['repos/'+REPO]);
+ discoveryNeed(viewer?.id===OWNER_ID&&viewer?.login===OWNER&&repository?.id===REPO_ID&&repository.owner?.id===OWNER_ID&&repository.full_name===REPO,'GITHUB_READER_IDENTITY_MISMATCH');
+ const pages=read(['--paginate','--slurp','repos/'+REPO+'/issues?state=open&labels=pc-independent&per_page=100']);
+ discoveryNeed(Array.isArray(pages)&&pages.length>0&&pages.length<=10&&pages.every(Array.isArray)&&pages.flat().length<=1000,'GITHUB_ISSUE_INVENTORY_INCOMPLETE');
+ return {issues:pages.flat(),transport:'REST_FALLBACK',requests:2+pages.length,points:0};
+}
+export function createControllerDiscovery(read,{now=Date.now}={}){
+ let retryAt=0,delay=60000,fallbackUntil=0;
+ function rate(resetAt){
+  const reset=Date.parse(resetAt??'');retryAt=Math.max(now()+delay,Number.isFinite(reset)?reset+1000:0);
+  delay=Math.min(delay*2,900000);throw discoveryFailure('CONTROLLER_DISCOVERY_RATE_LIMIT');
+ }
+ function rest(){
+  try{return readRestControllerInventory(read);}catch(e){
+   if(controllerDiscoveryError(e)==='CONTROLLER_DISCOVERY_RATE_LIMIT')rate();
+   throw e;
+  }
+ }
+ return ()=>{
+  if(now()<retryAt)throw discoveryFailure('CONTROLLER_DISCOVERY_RATE_LIMIT');
+  if(now()<fallbackUntil)return rest();
+  let result;
+  try{result=readGraphqlControllerInventory(read);}catch(e){
+   if(e.code==='CONTROLLER_DISCOVERY_RATE_LIMIT')rate(e.resetAt);
+   if(e.code!=='CONTROLLER_DISCOVERY_TRANSPORT_UNAVAILABLE')throw e;
+   fallbackUntil=now()+60000;return rest();
+  }
+  delay=60000;retryAt=0;fallbackUntil=0;
+  if(result.remaining===0)retryAt=Math.max(now()+1000,Date.parse(result.resetAt)+1000);
+  return {...result,transport:'GRAPHQL'};
+ };
+}
+// State is scoped to the Controller discovery transport. No other lane shares
+// this deferral, and fresh issue/effect/receipt checks below remain unchanged.
+const controllerDiscoveryByReader=new WeakMap();
+function controllerDiscovery(run){
+ let read=controllerDiscoveryByReader.get(run);
+ if(!read){read=createControllerDiscovery(args=>ghJson(args,run));controllerDiscoveryByReader.set(run,read);}
+ return read();
+}
+
 export async function pollIndependentController({installed,run=execFileSync,platform=process.platform,env=process.env,
  controlRoot=control,maintenanceRoot=maintenance,watchdogRoot=home,getReceiptDirectory,executeAPort,executeBPort}={}){
  const control=controlRoot,maintenance=maintenanceRoot,home=watchdogRoot;
@@ -781,13 +885,13 @@ export async function pollIndependentController({installed,run=execFileSync,plat
    return {status:'BLOCKED',code:'INDEPENDENT_CAS_BUNDLE_UNVERIFIED'};
   if(!validIndependentRuntimeManifestPins(installed.externalRuntimeManifestPins))
    return {status:'BLOCKED',code:'INDEPENDENT_RUNTIME_MANIFEST_PINS_INVALID'};
-  const viewer=ghJson(['user'],run),repository=ghJson(['repos/'+REPO],run);
-  if(viewer?.id!==OWNER_ID||viewer?.login!==OWNER||repository?.id!==REPO_ID
-   ||repository.owner?.id!==OWNER_ID||repository.full_name!==REPO)
-   return {status:'BLOCKED',code:'GITHUB_READER_IDENTITY_MISMATCH'};
-  const pages=ghJson(['--paginate','--slurp','repos/'+REPO+'/issues?state=open&labels=pc-independent&per_page=100'],run);
-  if(!Array.isArray(pages)||pages.length>10||!pages.every(Array.isArray))
-   return {status:'BLOCKED',code:'GITHUB_ISSUE_INVENTORY_INCOMPLETE'};
+  let discovery;
+  try{discovery=controllerDiscovery(run);}catch(e){
+   const code=e?.code;
+   if(['GITHUB_READER_IDENTITY_MISMATCH','GITHUB_ISSUE_INVENTORY_INCOMPLETE','CONTROLLER_DISCOVERY_RATE_EVIDENCE_INVALID'].includes(code))return {status:'BLOCKED',code};
+   if(['CONTROLLER_DISCOVERY_RATE_LIMIT','CONTROLLER_DISCOVERY_UNVERIFIED'].includes(code))return {status:'UNKNOWN',code};
+   throw e;
+  }
   const receipts=getReceiptDirectory?getReceiptDirectory():trustedReceiptDirectory(installed.independentCasPolicy,{run});
   const isolatedIssues=[];
   let pendingMaintenance=null;
@@ -802,7 +906,7 @@ export async function pollIndependentController({installed,run=execFileSync,plat
      issueNumber:pendingMaintenance.issueNumber});
    return scoped.length?{...result,isolatedIssues:scoped}:result;
   };
-  for(const summary of pages.flat().sort((a,b)=>a.number-b.number)){
+  for(const summary of discovery.issues.sort((a,b)=>a.number-b.number)){
    if(summary.pull_request||!Number.isSafeInteger(summary.number))continue;
    // The authenticated Issues list already contains the complete request.
    // Reuse it only for unchanged, terminal receipts: no execution can resume.
