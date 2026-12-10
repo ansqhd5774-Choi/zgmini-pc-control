@@ -418,3 +418,19 @@ test('Observer install setting is optional and preserves unrelated manifest fiel
  assert.ok(source.indexOf('const observerFields=observerRecoveryInstallFields(before,spec)')<source.indexOf("const claim=area+'/claim-'"));
  assert.match(source,/const next=\{\.\.\.before,\.\.\.observerFields,/);
 });
+
+import {projectRecoveryInstallerExit,install as installRecoveryLane} from '../tools/install-recovery-lane.mjs';
+test('recovery installer preserves stage and bounded error classification without leaking exception text',async()=>{
+ const source='a'.repeat(40);
+ const r=projectRecoveryInstallerExit({source,stage:'OPERATOR_ANCESTRY',error:Object.assign(Error('private command output'),{code:'RECOVERY_INSTALL_OPERATOR_UNVERIFIED'})});
+ assert.equal(r.code,'RECOVERY_INSTALL_OPERATOR_UNVERIFIED');assert.equal(r.stage,'OPERATOR_ANCESTRY');assert.equal(r.exitCode,2);
+ assert.ok(!JSON.stringify(r).includes('private command output'));
+ const child=projectRecoveryInstallerExit({source,stage:'PROTECTION_AND_ACL',error:Object.assign(Error('private'),{status:7,stderr:'private'})});
+ assert.equal(child.code,'RECOVERY_INSTALL_CHILD_EXIT_NONZERO');assert.equal(child.childExitCode,7);
+ assert.ok(!JSON.stringify(child).includes('private'));
+ assert.equal(projectRecoveryInstallerExit({source,stage:'START',error:{code:'ENOENT'}}).code,'RECOVERY_INSTALL_SYSTEM_ENOENT');
+ if(process.platform!=='win32'){
+  const stages=[];await assert.rejects(installRecoveryLane(source,{onStage:s=>stages.push(s)}),/RECOVERY_INSTALL_OPERATOR_REQUIRED/);
+  assert.deepEqual(stages,['OPERATOR_ENVIRONMENT']);
+ }
+});
