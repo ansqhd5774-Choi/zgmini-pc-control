@@ -355,9 +355,12 @@ function atomicReplace(file,contents){
 // The authenticated Public Owner path stays limited to its existing exact Controller effect.
 export function isPublicOwnerControllerManifest(manifest){
  const files=manifest?.allowFiles;
- return manifest?.schema==='ZGMINI_PC_UPDATE_V1'&&manifest.purpose==='pc-controller-maintenance'&&
+ const purposeScope=(manifest?.purpose==='pc-controller-maintenance'&&
+  manifest.approval?.scope==='PC_CONTROL_CONTROLLER_UPDATE')||
+  (manifest?.purpose==='pc-controller-heavy-readonly'&&
+  manifest.approval?.scope==='PC_CONTROL_HEAVY_READONLY_UPDATE');
+ return manifest?.schema==='ZGMINI_PC_UPDATE_V1'&&purposeScope&&
   manifest.controllerOnlyInstall===true&&manifest.approval?.grade==='B'&&
-  manifest.approval.scope==='PC_CONTROL_CONTROLLER_UPDATE'&&
   parseExecutionSourceReference(manifest.approval.ref)!==null&&
   manifest.selectiveSource?.schema==='ZGMINI_CONTROLLER_SELECTIVE_SOURCE_V1'&&
   !Object.hasOwn(manifest,'infrastructureEvidence')&&Array.isArray(files)&&files.length>0&&files.length<=32&&
