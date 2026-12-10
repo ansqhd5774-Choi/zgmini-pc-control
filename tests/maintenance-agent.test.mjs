@@ -2908,7 +2908,8 @@ test('settled independent Watchdog and Writer requests skip redundant remote rea
    else assert.fail('unexpected effect, delivery or API call '+args);
    return {stdout:JSON.stringify(v)};
   };
-  const agent=createMaintenanceAgent({stateDir:root,execFileImpl,independentReceiverDispatch:()=>true,watchdogRefreshOrigin:()=>origin});
+  const leaseRoot=path.join(root,'leases');fs.mkdirSync(leaseRoot);
+  const agent=createMaintenanceAgent({stateDir:root,leaseRoot,execFileImpl,independentReceiverDispatch:()=>true,watchdogRefreshOrigin:()=>origin});
   const file=path.join(root,'requests',digest(requestId)+'.json');
   const ledger={schema:'ZGMINI_PC_MAINTENANCE_LEDGER_V1',requestId,issueNumber:88,actor:ACTOR,
    fingerprint:digest(JSON.stringify(request)),bodyDigest:digest(body),targetControllerSha:null,
