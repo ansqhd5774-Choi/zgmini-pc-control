@@ -1,0 +1,15 @@
+{
+  "schema": "ZGMINI_CONTROLLER_SELECTIVE_PIN_V1",
+  "installedSha": "3b6014c258e21c974c547c848445d9373fbaf775",
+  "targetSha": "7107f3f4a3799d5e87731adc5b6f3eb849926c9b",
+  "sourceMainSha": "69d46e3b458ab3fbc2768853bc897d0dbf1566ff",
+  "targetBranch": "codex/2168-native-observer-after-cline-20261210",
+  "customPaths": [],
+  "allowFiles": [
+    {
+      "path": "controller/core-native-readonly.mjs",
+      "sha256": "e165fa53e1867208b7ee0a19bd784ebf8a0f1783b010072d57d0a877530f56d1"
+    }
+  ],
+  "approvalRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/commit/69d46e3b458ab3fbc2768853bc897d0dbf1566ff"
+}
