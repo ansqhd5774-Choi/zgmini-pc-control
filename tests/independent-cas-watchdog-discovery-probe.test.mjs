@@ -62,3 +62,19 @@ test('parity identifies differing fields without disclosing contents or acceptin
  assert.deepEqual(result.changedFields,[{number:1,fields:['bodySha256'],body:{restBytes:4,graphqlBytes:3,newlineOnly:true,restCRLF:1,graphqlCRLF:0}},{number:2,fields:['title','labels']}]);
  assert.equal(JSON.stringify(result).includes('a\\r\\nb'),false);
 });
+
+test('only observed unlabelled GitHub Actions bot display difference is classified separately from strict parity',()=>{
+ const r=readWatchdogGraphql('all',()=>page([{...node(6684,'[CI] failure',[]),author:{__typename:'Bot',login:'github-actions'}}])).issues;
+ const rest=[{...r[0],user:{type:'Bot',id:41898282,login:'github-actions[bot]'}}];
+ let result=compareWatchdogInventories(rest,r);
+ assert.equal(result.parity,false);assert.equal(result.admissionParity,true);
+ assert.deepEqual(result.botDisplayOnly,[6684]);assert.deepEqual(result.unexplainedChanges,[]);
+ for(const bad of [
+  {...r[0],user:{...r[0].user,actorType:'User'}},
+  {...r[0],user:{...r[0].user,login:'another-bot'}},
+  {...r[0],body:'changed'},
+  {...r[0],labels:[{name:'pc-maintenance'}]}
+ ])assert.equal(compareWatchdogInventories(rest,[bad]).admissionParity,false);
+ assert.equal(compareWatchdogInventories([{...rest[0],user:{...rest[0].user,id:1}}],r).admissionParity,false);
+ assert.equal(compareWatchdogInventories([{...rest[0],labels:[{name:'pc-maintenance'}]}],[{...r[0],labels:[{name:'pc-maintenance'}]}]).admissionParity,false);
+});

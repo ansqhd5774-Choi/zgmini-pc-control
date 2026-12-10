@@ -39,7 +39,7 @@ export function readWatchdogGraphql(scope,readPage){
     need(author.__typename==='User'&&author.login===OWNER&&author.databaseId===OWNER_ID,'WATCHDOG_GRAPHQL_AUTHOR_MISMATCH');
    ids.add(i.number);
    issues.push({number:i.number,title:i.title,state:'open',body:i.body,
-    user:author?{login:author.login,id:author.__typename==='User'?author.databaseId:null}:null,
+    user:author?{login:author.login,id:author.__typename==='User'?author.databaseId:null,actorType:author.__typename}:null,
     labels:labels.nodes.map(l=>({name:l.name}))});
   }
   if(!page.pageInfo.hasNextPage){
@@ -79,10 +79,24 @@ export function compareWatchdogInventories(rest,gql){
  });
  const orderEqual=a.length===b.length&&a.every((i,n)=>i.number===b[n].number);
  const unique=left.size===a.length&&right.size===b.length;
+ // Known GitHub Actions representation only, observed on 12 live issues.
+ // Preserve raw parity and all owner/body/label comparisons. This diagnostic
+ // grants no authority; no general suffix removal or bot impersonation.
+ const leftRows=new Map(a.map(i=>[i.number,i]));
+ const botDisplayOnly=changedFields.filter(d=>{
+  const x=leftRows.get(d.number),y=rightRows.get(d.number);
+  return d.fields.length===1&&d.fields[0]==='login'&&
+   x.user?.type==='Bot'&&x.user.id===41898282&&x.user.login==='github-actions[bot]'&&
+   y.user?.actorType==='Bot'&&y.user.id===null&&y.user.login==='github-actions'&&
+   x.labels.length===0&&y.labels.length===0;
+ }).map(d=>d.number);
+ const unexplainedChanges=changed.filter(n=>!botDisplayOnly.includes(n));
+ const admissionParity=unique&&orderEqual&&!missing.length&&!extra.length&&!unexplainedChanges.length;
  const special=rows=>({controller:rows.filter(i=>i.labels.some(l=>l.name==='pc-independent')).length,
    cas:rows.filter(i=>i.title==='pc-independent-cas-readonly').length,
    installedRecovery:rows.filter(i=>i.title==='pc-independent-installed-recovery').length});
  return {parity:unique&&orderEqual&&!missing.length&&!extra.length&&!changed.length,
+  admissionParity,botDisplayOnly,unexplainedChanges,
   restIssues:a.length,graphqlIssues:b.length,restPullRequests:rest.length-a.length,missing,extra,changed,changedFields,orderEqual,
   restCandidates:special(a),graphqlCandidates:special(b)};
 }
