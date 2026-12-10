@@ -1,0 +1,349 @@
+{
+  "schema": "ZGMINI_RETAINED_PC_EVIDENCE_V1",
+  "issueNumber": 6549,
+  "originalRequestId": "pc-2168-native-after-20261210-01",
+  "originalJobId": "run-48431759103-1-seat-1",
+  "executionReplayed": false,
+  "report": {
+    "controlRepository": "ansqhd5774-Choi/zgmini-pc-control",
+    "controlSourceSha": "ab9cf2d5acab3d6601627214627616047ed91cf8",
+    "sourceRepository": "ansqhd5774-Choi/zgmini",
+    "requestedSourceSha": "299a58072ad41cae2df43a58b5ee99fb3dca7663",
+    "sourceBranch": "main",
+    "exitCode": 0,
+    "operationalWrites": 0,
+    "providerCalls": 0,
+    "d1Writes": 0,
+    "protectedStateUnchanged": true,
+    "protectedBeforeSha256": "ea8b430c6dcde4a9f41b7f5bfccc38d7349ed69c6dc5e8c130cedd053cc260de",
+    "protectedAfterSha256": "ea8b430c6dcde4a9f41b7f5bfccc38d7349ed69c6dc5e8c130cedd053cc260de",
+    "startedAt": "2026-12-09T23:34:47.195Z",
+    "finishedAt": "2026-12-09T23:34:49.269Z",
+    "schema": "ZGMINI_PC_RESULT_V1",
+    "jobId": "run-48431759103-1-seat-1",
+    "requestId": "pc-2168-native-after-20261210-01",
+    "operation": "writer-install-preimage-readonly",
+    "seat": 1,
+    "status": "PASS",
+    "code": "WRITER_APPROVED_PREIMAGE_READONLY",
+    "result": {
+      "status": "PASS",
+      "code": "WRITER_APPROVED_PREIMAGE_READONLY",
+      "observedAt": "2026-12-09T23:34:47.617Z",
+      "evidenceLevel": "FIXED_CHECKOUT_NOT_LIVE_CORE_PROCESS",
+      "runtimeSourceVerified": false,
+      "sourceHead": "72e78ff9fa311840b573973198db2a48fdda76ad",
+      "approvedConfigSource": "72e78ff9fa311840b573973198db2a48fdda76ad",
+      "checkpointSource": "dda3e0b24b43c24191ef22719691035279a1bf69",
+      "sourceIdentityConsistent": false,
+      "coreTaskSourceLinked": false,
+      "taskLaunchers": [
+        {
+          "path": "data/pc-writer/archive-sidecar-r7/run-original-then-archive.vbs",
+          "sha256": "9d5bc3429cd74813207cfc393eb04eff11a78106096964b80bf7833440385b7c"
+        },
+        {
+          "path": "data/pc-writer/cutover-evidence/inflation-r37-2026-10-20T19-39-19-549Z/run-local-core.vbs",
+          "sha256": "bb3e11c0b5c8da07162b1c824e7b52e7a7c2f987c079f29713211a2413932b01"
+        },
+        {
+          "path": "data/pc-writer/archive-sidecar-r7/archive-run.mjs",
+          "sha256": "894411dea16462c4ee305f7ec80102d81662063f5f76c8a8384f04977e860ac3"
+        },
+        {
+          "path": "data/pc-writer/cutover-evidence/inflation-r37-2026-10-20T19-39-19-549Z/run-local-core.vbs.r38-865e799b8991.vbs",
+          "sha256": "c70c2ac8fbc66094d0e813a41a404e6a28ba0db5dd79e45745ae5994c7f27844"
+        },
+        {
+          "path": "data/pc-writer/earnings-risk-provisional-r23/ZGMINI_EARNINGS_R38_AUTO_DISPATCH.mjs",
+          "sha256": "4346e5e4406f893ede75e994e3a1e7253bde2bb8eacd7656b365e3a82e3704f1"
+        },
+        {
+          "path": "data/pc-writer/archive-sidecar-r7/archive-core-r10.mjs",
+          "sha256": "e96d9ba669ee053d0b3558db36f1f5f7a28648b8ea26b7937f62a19bb4495c84"
+        },
+        {
+          "path": "data/pc-writer/archive-sidecar-r7/verified-checks-r10.mjs",
+          "sha256": "f88f7b25a1a6f9157e1e7b23901a30076927f0a63e98e9aff88643a02854a02f"
+        },
+        {
+          "path": "data/pc-writer/core-release-entry.mjs",
+          "sha256": "9d140f8102c988de9ad9ff2aa3812cd352c0acafc5a0dadcd1a0b5fa86c8951c"
+        }
+      ],
+      "r6Config": {
+        "status": "PASS",
+        "configSha256": "b1a18f3c5eb8b0c9bac73b484c95510be73079f7a56e32906a48d9cf95f55a1d",
+        "keys": {},
+        "reason": null
+      },
+      "calendar": [
+        {
+          "path": "lib/market-calendar-company-ko.mjs",
+          "expectedEffect": "A",
+          "exists": null,
+          "sha256": null,
+          "state": "NOT_OBSERVED",
+          "trackedDirty": null
+        },
+        {
+          "path": "lib/market-calendar-issuer-alias-coverage.mjs",
+          "expectedEffect": "A",
+          "exists": null,
+          "sha256": null,
+          "state": "NOT_OBSERVED",
+          "trackedDirty": null
+        },
+        {
+          "path": "scripts/pc-writer/market-calendar-er1-auto-output.mjs",
+          "expectedEffect": "M",
+          "exists": null,
+          "sha256": null,
+          "state": "NOT_OBSERVED",
+          "trackedDirty": null
+        }
+      ],
+      "employmentR6": [
+        {
+          "path": "lib/market-score/employment-r4-bed-provider.mjs",
+          "expectedEffect": "M",
+          "exists": null,
+          "sha256": null,
+          "state": "NOT_OBSERVED",
+          "trackedDirty": null
+        },
+        {
+          "path": "lib/market-score/employment-r4-shadow-store.mjs",
+          "expectedEffect": "M",
+          "exists": null,
+          "sha256": null,
+          "state": "NOT_OBSERVED",
+          "trackedDirty": null
+        },
+        {
+          "path": "lib/market-score/employment-r6-collector.mjs",
+          "expectedEffect": "M",
+          "exists": null,
+          "sha256": null,
+          "state": "NOT_OBSERVED",
+          "trackedDirty": null
+        },
+        {
+          "path": "lib/market-score/employment-r6-contract.mjs",
+          "expectedEffect": "M",
+          "exists": null,
+          "sha256": null,
+          "state": "NOT_OBSERVED",
+          "trackedDirty": null
+        },
+        {
+          "path": "lib/market-score/employment-r6-feature-engine.mjs",
+          "expectedEffect": "M",
+          "exists": null,
+          "sha256": null,
+          "state": "NOT_OBSERVED",
+          "trackedDirty": null
+        },
+        {
+          "path": "lib/market-score/employment-r6-observation-reader.mjs",
+          "expectedEffect": "M",
+          "exists": null,
+          "sha256": null,
+          "state": "NOT_OBSERVED",
+          "trackedDirty": null
+        },
+        {
+          "path": "lib/market-score/employment-r6-provider.mjs",
+          "expectedEffect": "M",
+          "exists": null,
+          "sha256": null,
+          "state": "NOT_OBSERVED",
+          "trackedDirty": null
+        },
+        {
+          "path": "lib/market-score/employment-r6-scheduler.mjs",
+          "expectedEffect": "M",
+          "exists": null,
+          "sha256": null,
+          "state": "NOT_OBSERVED",
+          "trackedDirty": null
+        },
+        {
+          "path": "lib/market-score/employment-r6-store.mjs",
+          "expectedEffect": "M",
+          "exists": null,
+          "sha256": null,
+          "state": "NOT_OBSERVED",
+          "trackedDirty": null
+        },
+        {
+          "path": "scripts/pc-writer/collect-local.mjs",
+          "expectedEffect": "M",
+          "exists": null,
+          "sha256": null,
+          "state": "NOT_OBSERVED",
+          "trackedDirty": null
+        },
+        {
+          "path": "scripts/pc-writer/run-local.mjs",
+          "expectedEffect": "M",
+          "exists": null,
+          "sha256": null,
+          "state": "NOT_OBSERVED",
+          "trackedDirty": null
+        },
+        {
+          "path": "lib/market-score/employment-r6-one-year-read-model.mjs",
+          "expectedEffect": "A",
+          "exists": null,
+          "sha256": null,
+          "state": "NOT_OBSERVED",
+          "trackedDirty": null
+        },
+        {
+          "path": "lib/market-score/employment-r6-window.mjs",
+          "expectedEffect": "A",
+          "exists": null,
+          "sha256": null,
+          "state": "NOT_OBSERVED",
+          "trackedDirty": null
+        },
+        {
+          "path": "scripts/pc-writer/employment-r6-auto-collection.mjs",
+          "expectedEffect": "A",
+          "exists": null,
+          "sha256": null,
+          "state": "NOT_OBSERVED",
+          "trackedDirty": null
+        },
+        {
+          "path": "scripts/pc-writer/employment-r6-auto-publication.mjs",
+          "expectedEffect": "A",
+          "exists": null,
+          "sha256": null,
+          "state": "NOT_OBSERVED",
+          "trackedDirty": null
+        },
+        {
+          "path": "scripts/pc-writer/employment-r6-candidate-locator.mjs",
+          "expectedEffect": "A",
+          "exists": null,
+          "sha256": null,
+          "state": "NOT_OBSERVED",
+          "trackedDirty": null
+        },
+        {
+          "path": "scripts/pc-writer/employment-r6-one-year-stage.mjs",
+          "expectedEffect": "A",
+          "exists": null,
+          "sha256": null,
+          "state": "NOT_OBSERVED",
+          "trackedDirty": null
+        },
+        {
+          "path": "scripts/pc-writer/employment-r6-pit-coverage.mjs",
+          "expectedEffect": "A",
+          "exists": null,
+          "sha256": null,
+          "state": "NOT_OBSERVED",
+          "trackedDirty": null
+        },
+        {
+          "path": "worker/employment-r6-public-display.mjs",
+          "expectedEffect": "A",
+          "exists": null,
+          "sha256": null,
+          "state": "NOT_OBSERVED",
+          "trackedDirty": null
+        }
+      ],
+      "operationalWrites": 0,
+      "providerCalls": 0,
+      "d1Writes": 0,
+      "sqliteOpened": false,
+      "scopedPreimage": {
+        "manifestPath": "approvals/writer-preimage/consumption-latest-daily-2168-native-after-20261210.json",
+        "manifestSha256": "df975f6667ad04624f763bdf8f80e68752afd4ac0180fdecd109bf01db66b69b",
+        "files": [
+          {
+            "path": "lib/economic-consumption-stored-display-r4.mjs",
+            "expectedEffect": "M",
+            "exists": true,
+            "sha256": "3358f6e7510cf7156c7f19648ad98187bddf168ef15c2625311c0fa1a020306f",
+            "state": "PRESENT",
+            "trackedDirty": false,
+            "existingAdditionCollision": false
+          },
+          {
+            "path": "lib/market-score/consumption-r65.mjs",
+            "expectedEffect": "M",
+            "exists": false,
+            "sha256": null,
+            "state": "ABSENT",
+            "trackedDirty": null,
+            "existingAdditionCollision": false
+          },
+          {
+            "path": "worker/consumption-daily-history.mjs",
+            "expectedEffect": "A",
+            "exists": false,
+            "sha256": null,
+            "state": "ABSENT",
+            "trackedDirty": null,
+            "existingAdditionCollision": false
+          },
+          {
+            "path": "worker/consumption-r5-reader.mjs",
+            "expectedEffect": "M",
+            "exists": true,
+            "sha256": "86a30c9734b1d5d54700c94bd7e63be47d74b61899308ab418dd784414e36fd4",
+            "state": "PRESENT",
+            "trackedDirty": false,
+            "existingAdditionCollision": false
+          },
+          {
+            "path": "worker/market-operational-refresh.mjs",
+            "expectedEffect": "M",
+            "exists": true,
+            "sha256": "198bde35277edbbd2ea46533a823443bdf057a3d8b7fa1e02d288aa30581f882",
+            "state": "PRESENT",
+            "trackedDirty": false,
+            "existingAdditionCollision": false,
+            "nativeAfter": {
+              "path": "worker/market-operational-refresh.mjs",
+              "nativeSourceSha": "dda3e0b24b43c24191ef22719691035279a1bf69",
+              "nativeManifestSha256": "46848ddffdbb1fcdfeed45208cf8f48f07fcdbb45d5609f7c924ebda266dc77a",
+              "beforeSha256": "198bde35277edbbd2ea46533a823443bdf057a3d8b7fa1e02d288aa30581f882",
+              "candidateSha256": "4639f0d05db516727f085129dc50a43a0cd3649e597ef55d68a8600659860ff8",
+              "afterSha256": "651c7e70a84e4f70c010c033bd29f9638c2f79ab1a621046da329381b0c1cfca",
+              "insertions": 2
+            }
+          }
+        ],
+        "nativeAfterStatus": {
+          "status": "PASS",
+          "code": "NATIVE_AFTER_HASH_DERIVED_READONLY",
+          "nativeSourceSha": "dda3e0b24b43c24191ef22719691035279a1bf69",
+          "nativeManifestSha256": "46848ddffdbb1fcdfeed45208cf8f48f07fcdbb45d5609f7c924ebda266dc77a",
+          "candidateSourceSha": "299a58072ad41cae2df43a58b5ee99fb3dca7663"
+        }
+      }
+    },
+    "returnContract": {
+      "schema": "ZGMINI_TECHNICAL_EVIDENCE_RETURN_V1",
+      "status": "COMPLETE",
+      "missingFields": [],
+      "protectedFieldCount": 9,
+      "executionStatusUnchanged": true
+    },
+    "lastPass": "ALLOWLISTED_OPERATION_COMPLETED",
+    "firstFail": null,
+    "actualExecutionSha": "ab9cf2d5acab3d6601627214627616047ed91cf8",
+    "reportTransfer": {
+      "status": "TECHNICAL_EVIDENCE",
+      "code": "STRUCTURED_TECHNICAL_RETURN",
+      "fullReportSha256": "188d7989e3c9165db9bbe8e632a5858e1bd75ff6c403fa03c57dc0e71270a02e",
+      "hashRepresentation": "COMPACT_JSON_UTF8"
+    }
+  }
+}
