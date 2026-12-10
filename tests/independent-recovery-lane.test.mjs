@@ -1380,3 +1380,60 @@ test('#6705 resume preserves matching automatic completion receipt without rewri
  assert.deepEqual(preserveResumedRecoveryResult(file,resume),auto);assert.deepEqual(fs.readFileSync(file),raw);
  assert.throws(()=>preserveResumedRecoveryResult(file,{...resume,sourceMainSpecSha256:'e'.repeat(64)}),/RECEIPT_DRIFT/);
 });
+
+import {acquireRecoveryInstallAdmission} from '../tools/install-recovery-lane.mjs';
+import {observeRecoveryBusyBaseline,classifyRecoveryUpdateBusy} from '../tools/independent-recovery-lane.mjs';
+test('#6705 shared CAS contention does not consume recovery target claim',t=>{
+ const f=sharedTransitionFixture(t),held=acquireWatchdogCasTransition(f.root,casTransitionSpec),raw=fs.readFileSync(f.owner);
+ const source='b'.repeat(40),claim=path.join(f.area,'claim-'+source);
+ assert.throws(()=>acquireRecoveryInstallAdmission(f.area,source),{code:'RECOVERY_INSTALL_TRANSITION_BUSY'});
+ assert.equal(fs.existsSync(claim),false);assert.deepEqual(fs.readFileSync(f.owner),raw);
+ held.release();const release=acquireRecoveryInstallAdmission(f.area,source);release();
+});
+test('#6705 unrelated staging EEXIST is not promoted to transition BUSY',()=>{
+ const error=Object.assign(Error('staging collision'),{code:'EEXIST'});
+ assert.throws(()=>acquireRecoveryInstallAdmission('unused','a'.repeat(40),()=>{throw error;}),e=>e===error);
+});
+test('#6705 ordinary recovery admission precedes effect claim and staging',()=>{
+ const src=fs.readFileSync(new URL('../tools/install-recovery-lane.mjs',import.meta.url),'utf8').split('export async function install(')[1];
+ const order=["onStage('TRANSITION_ADMISSION')","acquireRecoveryInstallAdmission(area,source)","onStage('INSTALL_CLAIM')","fs.mkdirSync(claim)","onStage('STAGE_FILES')","onStage('FILE_REPLACEMENT')"];
+ assert.ok(order.every(x=>src.includes(x)));
+ assert.deepEqual(order.map(x=>src.indexOf(x)),order.map(x=>src.indexOf(x)).sort((a,b)=>a-b));
+ assert.match(src,/if\(!effectHandlerEntered\)release\(\)/);
+});
+function busyEffectFixture(t){
+ const f=preEffectFixture(t);fs.unlinkSync(f.exit);
+ fs.mkdirSync(path.join(f.area,'active'));
+ f.args.busyBaseline=observeRecoveryBusyBaseline(f.args);
+ assert.equal(f.args.busyBaseline,true);assert.equal(observeRecoveryUpdateBaseline(f.args),false);
+ f.receipt={...f.receipt,stage:'TRANSITION_ADMISSION',code:'RECOVERY_INSTALL_TRANSITION_BUSY'};
+ writePreEffectJSON(f.exit,f.receipt);return f;
+}
+test('#6705 authenticated admission busy is BLOCKED without modifying foreign active',t=>{
+ const f=busyEffectFixture(t);
+ const owner=path.join(f.area,'active','owner.json');fs.writeFileSync(owner,'foreign');
+ assert.deepEqual(classifyRecoveryUpdateBusy(f.args),{status:'BLOCKED',code:'RECOVERY_LANE_UPDATE_TRANSITION_BUSY_BEFORE_EFFECT',runtimeFileEffectStarted:false,
+  installerDiagnostic:{stage:'TRANSITION_ADMISSION',code:'RECOVERY_INSTALL_TRANSITION_BUSY',exitCode:2}});
+ assert.equal(fs.readFileSync(owner,'utf8'),'foreign');assert.equal(fs.existsSync(path.join(f.area,'claim-'+f.r.sourceSha)),false);
+ fs.rmSync(path.join(f.area,'active'),{recursive:true});
+ assert.equal(classifyRecoveryUpdateBusy(f.args).status,'BLOCKED');
+});
+for(const [name,change] of [
+ ['missing fresh baseline',f=>f.args.busyBaseline=false],
+ ['historical UNKNOWN',f=>f.record.status='UNKNOWN'],
+ ['target claim created',f=>fs.mkdirSync(path.join(f.area,'claim-'+f.r.sourceSha))],
+ ['wrong stage',f=>{f.receipt.stage='FILE_REPLACEMENT';writePreEffectJSON(f.exit,f.receipt);}],
+ ['generic EEXIST',f=>{f.receipt.code='RECOVERY_INSTALL_SYSTEM_EEXIST';writePreEffectJSON(f.exit,f.receipt);}],
+ ['wrong source',f=>{f.receipt.sourceSha='d'.repeat(40);writePreEffectJSON(f.exit,f.receipt);}],
+ ['stale receipt',f=>{f.receipt.at='2026-12-10T15:11:03Z';writePreEffectJSON(f.exit,f.receipt);}],
+ ['future receipt',f=>{f.receipt.at='2026-12-10T15:11:31Z';writePreEffectJSON(f.exit,f.receipt);}],
+ ['changed installer',f=>fs.appendFileSync(f.installer,'drift')],
+ ['changed approval',f=>fs.appendFileSync(f.specFile,' ')],
+ ['preReconcile effect allowed',f=>{f.spec.preReconcile={};writePreEffectJSON(f.specFile,f.spec);f.r.manifestSha256=hash(fs.readFileSync(f.specFile));}],
+ ['interrupted lease effect allowed',f=>{f.spec.interruptedInstall={};writePreEffectJSON(f.specFile,f.spec);f.r.manifestSha256=hash(fs.readFileSync(f.specFile));}]
+])test('#6705 busy '+name+' remains UNKNOWN',t=>{const f=busyEffectFixture(t);change(f);assert.equal(classifyRecoveryUpdateBusy(f.args),null);});
+test('#6705 preexisting diagnostic or target claim cannot establish busy baseline',t=>{
+ const f=busyEffectFixture(t);assert.equal(observeRecoveryBusyBaseline(f.args),false);
+ fs.unlinkSync(f.exit);fs.mkdirSync(path.join(f.area,'claim-'+f.r.sourceSha));
+ assert.equal(observeRecoveryBusyBaseline(f.args),false);
+});
