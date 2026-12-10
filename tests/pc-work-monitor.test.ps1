@@ -78,4 +78,55 @@ try {
     if (!$resolved.StartsWith($tempRoot,[StringComparison]::OrdinalIgnoreCase) -or (Split-Path $resolved -Leaf) -notlike 'zgmini-monitor-tests-*') { throw 'Unexpected cleanup path' }
     Remove-Item -LiteralPath $resolved -Recurse -Force
 }
+
+# #6727: deterministic report timestamps; no PC operations or API calls.
+$script:ZgV10TransientHealth=@{}
+function New-R1Report([string]$State,[string]$Code,[datetime]$At) {
+    [pscustomobject]@{Modified=$At;Value=[pscustomobject]@{status=$State;code=$Code;at=$At.ToString('o')}}
+}
+$t0=[datetime]::UtcNow
+$n='설치 복구 실행기'
+$c='INSTALLED_RECOVERY_ISSUE_INVENTORY_INVALID'
+$cas='독립 CAS'
+$transition='CONTROLLER_TRANSITION_ACTIVE'
+$r=New-R1Report 'BLOCKED' $c $t0
+Assert-Monitor ((Get-ZgV8StatusRow $n $r 240 $false $t0).Category -eq 'OBSERVED') 'R1 first failure is observed'
+for ($i=1;$i -le 20;$i++) {
+    $row=Get-ZgV8StatusRow $n $r 240 $false ($t0.AddSeconds($i*5))
+    if ($row.Category -ne 'OBSERVED' -or $script:ZgV10TransientHealth[$n].Count -ne 1) { throw 'R1 duplicate report counted' }
+}
+Assert-Monitor ($script:ZgV10TransientHealth[$n].Count -eq 1) 'R1 twenty duplicate reads count once'
+$t1=$t0.AddSeconds(60)
+$r1=New-R1Report 'BLOCKED' $c $t1
+Assert-Monitor ((Get-ZgV8StatusRow $n $r1 240 $false $t1).Category -eq 'WARNING') 'R1 second distinct failure is warning'
+$t2=$t0.AddSeconds(119)
+$r2=New-R1Report 'BLOCKED' $c $t2
+Assert-Monitor ((Get-ZgV8StatusRow $n $r2 240 $false $t2).Category -eq 'WARNING') 'R1 three reports before 120 seconds remain warning'
+$t3=$t0.AddSeconds(120)
+$r3=New-R1Report 'BLOCKED' $c $t3
+Assert-Monitor ((Get-ZgV8StatusRow $n $r3 240 $false $t3).Category -eq 'FAULT') 'R1 persistent failure becomes fault'
+$t4=$t0.AddSeconds(121)
+Assert-Monitor ((Get-ZgV8StatusRow $n (New-R1Report 'IDLE' 'NO_INSTALLED_RECOVERY_REQUEST' $t4) 240 $false $t4).Category -eq 'WAIT') 'R1 normal recovery'
+$t5=$t0.AddSeconds(180)
+Assert-Monitor ((Get-ZgV8StatusRow $n (New-R1Report 'BLOCKED' $c $t5) 240 $false $t5).Category -eq 'OBSERVED') 'R1 counter reset after normal recovery'
+Assert-Monitor ((Get-ZgV8StatusRow $cas (New-R1Report 'BLOCKED' $transition $t0) 240 $false $t0).Category -eq 'OBSERVED') 'R1 transition initially observed'
+Assert-Monitor ((Get-ZgV8StatusRow $cas (New-R1Report 'BLOCKED' $transition $t3) 240 $false $t3).Category -eq 'OBSERVED') 'R1 transition before 240 seconds'
+$t6=$t0.AddSeconds(240)
+Assert-Monitor ((Get-ZgV8StatusRow $cas (New-R1Report 'BLOCKED' $transition $t6) 240 $false $t6).Category -eq 'WARNING') 'R1 prolonged transition warning'
+Assert-Monitor ($script:ZgV10TransientHealth[$n].Count -eq 1) 'R1 component histories isolated'
+Assert-Monitor ((Get-ZgV8StatusRow $n (New-R1Report 'RECOVERY_REQUIRED' 'RECOVERY_REQUIRED' $t0) 240 $false $t0).Category -eq 'FAULT') 'R1 recovery-required stays fault'
+$other=New-R1Report 'BLOCKED' 'UNRELATED_FAILURE' $t0
+Assert-Monitor ((Get-ZgV8StatusRow $n $other 240 $false $t0).Category -eq 'FAULT') 'R1 unrelated failure stays fault'
+Assert-Monitor ((Get-ZgV8StatusRow $n $other 240 $false ($t0.AddSeconds(300))).Category -eq 'HISTORICAL') 'R1 stale failure stays historical'
+Assert-Monitor ((Get-ZgV8StatusRow $n $other 240 $true $t0).Category -eq 'HISTORICAL') 'R1 event-only failure stays historical'
+Assert-Monitor ((Get-ZgV8StatusRow $cas (New-R1Report 'BLOCKED' $c $t0) 240 $false $t0).Category -eq 'FAULT') 'R1 exemptions limited to exact component and code'
+$bad=New-R1Report 'BLOCKED' $c $t0
+$bad.Value.at='invalid'
+Assert-Monitor ((Get-ZgV8StatusRow $n $bad 240 $false $t0).Category -eq 'WARNING') 'R1 malformed producer time is warning'
+$bad.Value.at=$t0.AddSeconds(6).ToString('o')
+Assert-Monitor ((Get-ZgV8StatusRow $n $bad 240 $false $t0).Category -eq 'WARNING') 'R1 future producer time is warning'
+Assert-Monitor ((Get-ZgV8StatusRow $n $null 240 $false $t0).Category -eq 'WARNING') 'R1 missing record is warning'
+Assert-Monitor ((Get-ZgV8StatusRow $n $r 240 $false ($t0.AddSeconds(241))).Category -eq 'HISTORICAL') 'R1 stale scoped failure remains historical'
+Remove-Variable ZgV10TransientHealth -Scope Script -ErrorAction SilentlyContinue
+
 Write-Output "PASS: $checks monitoring assertions"
