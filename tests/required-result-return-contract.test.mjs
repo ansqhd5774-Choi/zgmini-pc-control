@@ -50,3 +50,11 @@ test('Controller and existing 19-module bundle embed byte-identical pure return 
  const controller=fs.readFileSync(new URL('../controller/core-source-context.mjs',import.meta.url),'utf8').replace(/\r\n/g,'\n');
  assert.equal(controller.split('// BEGIN GENERATED TECHNICAL RETURN CONTRACT\n')[1].split('// END GENERATED TECHNICAL RETURN CONTRACT')[0],expected);
 });
+test('Controller and Writer receipt identifiers both retain direct result links',()=>{
+ for(const prefix of ['', 'pc-', 'pc-update-']){
+  const id=prefix+'3a05665f-7b09-40de-9af1-a53a901b9cfb';
+  const body=independentPublicReceipt({issueNumber:6554,grade:'B',status:'SUCCEEDED',code:'CONTROLLER_UPDATED',maintenanceRequestId:id});
+  assert.ok(body.includes('results/maintenance-'+id+'.json'));
+ }
+ assert.doesNotMatch(independentPublicReceipt({issueNumber:1,grade:'B',status:'BLOCKED',maintenanceRequestId:'../secret'}),/\.\.\/secret/);
+});
