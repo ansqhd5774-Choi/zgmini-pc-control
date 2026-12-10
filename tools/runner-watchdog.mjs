@@ -1077,12 +1077,14 @@ export async function main(){
     child.stderr.on('data',()=>{}); // No operator stderr or secrets in GitHub.
     child.on('error',()=>resolve({status:'STATE_UNKNOWN',code:'HANDOFF_SPAWN_UNCERTAIN'}));
     child.on('close',(exitCode,signal)=>{
-     if(limit||signal)return resolve({status:'STATE_UNKNOWN',code:'HANDOFF_OUTCOME_UNCERTAIN'});
+     if(limit)return resolve({status:'STATE_UNKNOWN',code:'HANDOFF_OUTPUT_LIMIT_EXCEEDED'});
+     if(signal)return resolve({status:'STATE_UNKNOWN',code:'HANDOFF_CHILD_SIGNAL_EXIT'});
      try{
       const lines=output.trim().split(/\r?\n/),json=JSON.parse(lines[lines.length-1]);
-      if(json.targetSha!==plan.admitted.targetSha||!['PASS','BLOCKED',
-          'RECOVERY_REQUIRED','AUTOMATION_BLOCKED'].includes(json.status))
-        return resolve({status:'STATE_UNKNOWN',code:'HANDOFF_OUTCOME_UNCERTAIN'});
+      if(json.targetSha!==plan.admitted.targetSha)
+        return resolve({status:'STATE_UNKNOWN',code:'HANDOFF_RESULT_TARGET_MISMATCH'});
+      if(!['PASS','BLOCKED','RECOVERY_REQUIRED','AUTOMATION_BLOCKED'].includes(json.status))
+        return resolve({status:'STATE_UNKNOWN',code:'HANDOFF_RESULT_STATUS_INVALID'});
       if(json.status==='PASS'){
        try{
         verifyHandoffPass({report:json,
@@ -1092,10 +1094,10 @@ export async function main(){
        }catch{return resolve({status:'STATE_UNKNOWN',code:'HANDOFF_PASS_RUNTIME_READBACK_MISMATCH'});}
       }
       return resolve({status:json.status,code:safeCode(json.code??'HANDOFF_UNKNOWN')});
-     }catch{return resolve({status:'STATE_UNKNOWN',code:'HANDOFF_OUTCOME_UNCERTAIN'});}
+     }catch{return resolve({status:'STATE_UNKNOWN',code:'HANDOFF_RESULT_JSON_INVALID'});}
     });
    });
-   const receipt={...initial,...result,at:new Date().toISOString()};
+   const receipt={...initial,phase:'OPERATOR_INVOCATION',...result,at:new Date().toISOString()};
    write(receiptFile,receipt);
    await postHandoffReceipt(issueNumber,receipt);
   }catch(error){
