@@ -2603,6 +2603,53 @@ test('enabled independent B dispatch runs inside the existing Receiver and prese
  await f.agent.pollOnce();assert.equal(f.stats.applies,1);
 });
 
+test('independent receiver caches delivered duplicates without bypassing fresh request checks',async t=>{
+ let enabled=true;
+ const f=fixture(t,{privateRepo:false,labels:['pc-maintenance','pc-independent'],
+  publicOwnerProof:actualPublicOwner,independentReceiverDispatch:()=>enabled,
+  issuePatch:{updatedAt:'2026-11-06T07:30:00Z'}});
+ const first=await f.agent.pollOnce();
+ assert.ok(first.some(x=>x.status==='SUCCEEDED'&&x.executionRoute==='INDEPENDENT_MAINTENANCE_RECEIVER'));
+ assert.equal(f.stats.applies,1);
+ const before=f.stats.issueViews;
+ const restBefore=f.calls.filter(c=>c.args[0]==='api'&&c.args[1]===`repos/${REPO}/issues/${f.issue.number}`).length;
+ const second=await f.agent.pollOnce();
+ assert.equal(second.some(x=>x.requestId===REQUEST_ID),false);
+ assert.equal(f.stats.issueViews,before);
+ assert.equal(f.calls.filter(c=>c.args[0]==='api'&&c.args[1]===`repos/${REPO}/issues/${f.issue.number}`).length,restBefore);
+ assert.equal(f.stats.applies,1);
+ f.issue.body=' '+f.issue.body;
+ f.issue.updatedAt='2026-11-06T07:31:00Z';
+ const changed=await f.agent.pollOnce();
+ assert.ok(changed.some(x=>x.code==='REQUEST_ID_REUSE_CONFLICT'));
+ assert.ok(f.stats.issueViews>before);
+ assert.equal(f.stats.applies,1);
+ enabled=false;
+ f.issue.updatedAt='2026-11-06T07:32:00Z';
+ await f.agent.pollOnce();
+ assert.equal(f.stats.applies,1);
+});
+
+test('independent receiver retains observation for UNKNOWN and incomplete delivery',async t=>{
+ for(const mutate of [
+  entry=>({...entry,status:'UNKNOWN',result:{...entry.result,status:'UNKNOWN'}}),
+  entry=>({...entry,commentPosted:false}),
+  entry=>({...entry,reportUploadStatus:'REPORT_UPLOAD_PENDING'})
+ ]){
+  const f=fixture(t,{privateRepo:false,labels:['pc-maintenance','pc-independent'],
+   publicOwnerProof:actualPublicOwner,independentReceiverDispatch:()=>true,
+   issuePatch:{updatedAt:'2026-11-06T07:30:00Z'}});
+  await f.agent.pollOnce();
+  assert.equal(f.stats.applies,1);
+  const file=path.join(f.root,'requests',digest(REQUEST_ID)+'.json');
+  fs.writeFileSync(file,JSON.stringify(mutate(JSON.parse(fs.readFileSync(file,'utf8')))));
+  const before=f.stats.issueViews;
+  await f.agent.pollOnce();
+  assert.ok(f.stats.issueViews>before);
+  assert.equal(f.stats.applies,1);
+ }
+});
+
 test('dedicated Watchdog refresh preparation binds REST identity and immutable Main blob without execution',async()=>{
  const {prepareWatchdogRefreshRequest:prepare}=await import('../tools/maintenance-agent.mjs');
  const requestId='12345678-1234-4123-8123-123456789abc',sourceSha='a'.repeat(40),
