@@ -1,0 +1,102 @@
+{
+  "schema": "ZGMINI_INDEPENDENT_CAS_INSTALL_V1",
+  "scope": "OPERATOR_WATCHDOG_ABC_WITH_ONE_GUARDIAN_ROTATION",
+  "mode": "REFRESH_19_TO_19_CAS",
+  "requestId": "67110000-1211-4a91-8b22-202612110002",
+  "sourceSha": "ad93ed43010182020dc1aefc0263c0cf6f38928a",
+  "expectedRunnerName": "zgmini-pc-04",
+  "preimageManifestSha256": "2c0b2c5360158e2a3d80ac5b6340485c4df3f9e584b0dda6b137077610acc3cd",
+  "preimageSourceSha256": "09251654d5c6dcf0be3ac18e50adf97e049a2a69fac5fa67df5c50219cba971f",
+  "receiptPathAclSha256": "c541341e8f4c3505d125035e654577a06a882b7b07761f6be9e61e3accc8be60",
+  "preimageBundleManifestSha256": "c6055a3813643c8d6f389346ff28533bba4e1a00408e198a26bc04ce6cd516d4",
+  "externalRuntimeManifestPins": {
+    "schema": "ZGMINI_INDEPENDENT_RUNTIME_MANIFEST_PINS_V1",
+    "controller": {
+      "schema": "ZGMINI_PC_HOST_V1",
+      "sourceSha": "3b6014c258e21c974c547c848445d9373fbaf775",
+      "sha256": "19965e081bde3fb28a59d77b9c29536fdda04076eabf5225c247f4720bd41fe0"
+    },
+    "maintenance": {
+      "schema": "ZGMINI_PC_MAINTENANCE_INSTALL_V1",
+      "sourceSha": "2bf4f8c08af862c35306a4ea7a4f22859e670413",
+      "sha256": "aa138111267f2989843b1a3fae33365982f6b2fbf6d89b7cccc08b06f07df4a9"
+    }
+  },
+  "independentControllerPolicy": {
+    "schema": "ZGMINI_INDEPENDENT_CONTROLLER_POLICY_V1",
+    "enabled": true,
+    "grades": [
+      "A",
+      "B",
+      "C"
+    ],
+    "label": "pc-independent",
+    "read": true,
+    "write": true,
+    "system": true,
+    "arbitraryCommands": false
+  },
+  "approvalBasis": "Issue #6711 continuation; authenticated #6715 preflight, merged #6713 and source CI. Only Watchdog and install manifest change; preserve exact existing Core task hash pair subject to live protection checks. No replay.",
+  "approvalRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6715#issuecomment-7592566418",
+  "approvedTaskPreimages": {
+    "ZGMINI-PC-Local-Core": {
+      "historicalSha256": "dd81987c7efa4b1e343af30329a580613bb920dec89c1aa7a436ef935f0bb028",
+      "currentSha256": "721de2326f827d2d09cfb16b5053e73e46f84ec19e21a3cbfad061e0799e7c39"
+    }
+  },
+  "preimageBundleFiles": {
+    "tools/independent-cas-bundle-verifier.mjs": "6d0265347c032716f232deccdd4c79334e01f0fce3ce3e7d9c1f9736600eccb2",
+    "tools/independent-cas-contract.mjs": "13cbebc945e4d6d9ec73f80a9113e80cf6225939e11f2398d35fe84abbf08dcb",
+    "tools/independent-cas-installed-bytes.mjs": "c7ddf5c69267afbe7b03a6f8282305e08fe3d7cc772d84c276589894c19f29bd",
+    "tools/independent-cas-projection.mjs": "50930f9991aa5a8a5beeadbea41c3c9d79268d0d25c18fecfaf481013ef4954c",
+    "tools/independent-cas-operation-router.mjs": "d2b1a2e7be8caeb0b1bd99a3a50716e3b47e0440f0870e5bef97c6f87b891630",
+    "tools/independent-cas-operation-executor.mjs": "e30a586570ec8548e6840ed0dbaae1433951dc184489f5a87202e54a341a5847",
+    "tools/independent-cas-operation-handlers.mjs": "b6465e43622eefebaf805828a8d6a3151552ee4795c24a4601c5eae7873433eb",
+    "tools/independent-cas-watchdog-runtime.mjs": "5e0de14583c115730f1b56e004da3b9f2e2fa86fd80b69e9de6e7aa921a7586f",
+    "tools/independent-cas-intake.mjs": "2d7760768f835b841d6a5aa41d9a4e3ebc6c298e8c965dddc9533e30598e9a9c",
+    "tools/independent-cas-watchdog-adapter.mjs": "4fb6212177212925c964aad9ed6cd5073244f8fd75cd242453f85aef1dab8d73",
+    "tools/independent-cas-receipt-store.mjs": "cc1013a0b944d5c95387403acdba993a3b5a5ac5492e4410b2c236fd1c02bc8f",
+    "tools/independent-cas-local-observation.mjs": "427272e56ffc885daa4bfde21475f8a16dea691fdafa40f9885a62abded2d960",
+    "tools/independent-cas-readonly-dispatch.mjs": "b20ec64f9c19f2e55dfcce48fafec92f5362f0b9a512c0c8edac8e63b6275bfa",
+    "tools/independent-controller-b-observation.mjs": "7a3c7f807b3e1a000a9246bd98f0fc583dd6db4c62d8bfdc10d781314050f5c5",
+    "tools/independent-cas-writer-observation.mjs": "3b6accb7b171c3357c63b47e64dac9bd73eff6c20a50e857bdea9562f0be4d9c",
+    "tools/independent-writer/writer-install-preimage-readonly.mjs": "e91a9693472f3bf42a9466f09adc4869870b49ad8d11726d2580217a1440c657",
+    "tools/independent-writer/pc-source-readonly.mjs": "41252cf0a3a9902f414a2b3b56459187cd44dd52247e92e3a8b50a4d2ac9f71a",
+    "tools/independent-writer/fixed-readonly-bytes.mjs": "ef545e7621da26f790ac15089aba3c82956fb40e287c3a1ec9ad13cddfe3bdf8",
+    "tools/independent-writer/preimage-manifest-contract.mjs": "0b2582dec18409b5a5715b8bdc0ea56117335d4e353fb0b5a1c5b19a2c0a2b39"
+  },
+  "files": {
+    "tools/independent-cas-bundle-verifier.mjs": "6d0265347c032716f232deccdd4c79334e01f0fce3ce3e7d9c1f9736600eccb2",
+    "tools/independent-cas-contract.mjs": "13cbebc945e4d6d9ec73f80a9113e80cf6225939e11f2398d35fe84abbf08dcb",
+    "tools/independent-cas-installed-bytes.mjs": "c7ddf5c69267afbe7b03a6f8282305e08fe3d7cc772d84c276589894c19f29bd",
+    "tools/independent-cas-projection.mjs": "50930f9991aa5a8a5beeadbea41c3c9d79268d0d25c18fecfaf481013ef4954c",
+    "tools/independent-cas-operation-router.mjs": "d2b1a2e7be8caeb0b1bd99a3a50716e3b47e0440f0870e5bef97c6f87b891630",
+    "tools/independent-cas-operation-executor.mjs": "e30a586570ec8548e6840ed0dbaae1433951dc184489f5a87202e54a341a5847",
+    "tools/independent-cas-operation-handlers.mjs": "b6465e43622eefebaf805828a8d6a3151552ee4795c24a4601c5eae7873433eb",
+    "tools/independent-cas-watchdog-runtime.mjs": "5e0de14583c115730f1b56e004da3b9f2e2fa86fd80b69e9de6e7aa921a7586f",
+    "tools/independent-cas-intake.mjs": "2d7760768f835b841d6a5aa41d9a4e3ebc6c298e8c965dddc9533e30598e9a9c",
+    "tools/independent-cas-watchdog-adapter.mjs": "4fb6212177212925c964aad9ed6cd5073244f8fd75cd242453f85aef1dab8d73",
+    "tools/independent-cas-receipt-store.mjs": "cc1013a0b944d5c95387403acdba993a3b5a5ac5492e4410b2c236fd1c02bc8f",
+    "tools/independent-cas-local-observation.mjs": "427272e56ffc885daa4bfde21475f8a16dea691fdafa40f9885a62abded2d960",
+    "tools/independent-cas-readonly-dispatch.mjs": "b20ec64f9c19f2e55dfcce48fafec92f5362f0b9a512c0c8edac8e63b6275bfa",
+    "tools/independent-controller-b-observation.mjs": "7a3c7f807b3e1a000a9246bd98f0fc583dd6db4c62d8bfdc10d781314050f5c5",
+    "tools/independent-cas-writer-observation.mjs": "3b6accb7b171c3357c63b47e64dac9bd73eff6c20a50e857bdea9562f0be4d9c",
+    "tools/independent-writer/writer-install-preimage-readonly.mjs": "e91a9693472f3bf42a9466f09adc4869870b49ad8d11726d2580217a1440c657",
+    "tools/independent-writer/pc-source-readonly.mjs": "41252cf0a3a9902f414a2b3b56459187cd44dd52247e92e3a8b50a4d2ac9f71a",
+    "tools/independent-writer/fixed-readonly-bytes.mjs": "ef545e7621da26f790ac15089aba3c82956fb40e287c3a1ec9ad13cddfe3bdf8",
+    "tools/independent-writer/preimage-manifest-contract.mjs": "0b2582dec18409b5a5715b8bdc0ea56117335d4e353fb0b5a1c5b19a2c0a2b39",
+    "tools/runner-watchdog.mjs": "84925444daeb52ca5a308708e71f5565b7257e5f33fb31cd789934378a8891eb",
+    "tools/independent-cas-install.mjs": "55b3d4d44161d20a3cc5199679674871a548376e3e02c066355bab4590799efc",
+    "tools/independent-cas-remote-refresh-contract.mjs": "d37d84a00924235f73a5f12988ef07d6f3ecc57c8ea1e7187cf28541392306bb",
+    "watchdog-b/guardian-rotate.vbs": "5a398f186a9935c9c9dbdc955f07179aee6e1a09fdb5d348fde57eecb65db7cd",
+    "tools/maintenance-lock.mjs": "f0218971b1bcbdbc446a6ab7757026f345df147e09a869e630659fb136f00798",
+    "tools/install-runner-watchdog.mjs": "cc61f8ddc02ccfb3f829a756cfa42a60c06607c94640eb809ec40e9b58ff1e52",
+    "watchdog-b/upgrade.mjs": "4998cf52f175b25916e4b6fcd929b41857b75aa5f4520ba447f2a7c33ca3effb",
+    "watchdog-b/contract.mjs": "e36dba1655d977f8a96d247766edfa2b766ae2548428873e993733af85859597",
+    "watchdog-b/standby-r4-contract.mjs": "24d5088afad10f02cfd9b4d6a84563d32997a808e318ebb362d5ca11e6f8ca07",
+    "watchdog-b/standby-r5-contract.mjs": "d4b0e38d0513f6da6fe157c7de2455c422a3aa8f1b984eeabdd75d9319d53933",
+    "watchdog-b/standby-r6-contract.mjs": "15ca670ee330d96b2cd5ba5723261ccdffd2603ef9efc7a8d112a528bbe73079",
+    "tools/independent-cas-refresh-preflight-report.mjs": "203ab3678884ca6b4aecab6445c348f856b20994cf6d542b75627e2f6535363b",
+    ".github/workflows/pc-independent-cas-refresh-preflight.yml": "3e35781ca558f2fda4ba50532fb52998d8bc35ed97493c12c7d219159f38ba10"
+  }
+}
