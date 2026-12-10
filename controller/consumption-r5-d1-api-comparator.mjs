@@ -23,6 +23,26 @@ const safeBody=value=>{
  return null;
 };
 const digest=value=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
+// Only explicitly published consumption values; never return a raw body.
+const score=v=>typeof v==='number'&&Number.isFinite(v)&&v>=0&&v<=100?v:null;
+const detail=(d,asOfDate)=>{
+ const trend=Array.isArray(d.trend)&&d.trend.length<=370?d.trend:null;
+ const points=trend?.map(p=>({date:p?.date,value:score(p?.value)}))??null;
+ const valid=!!points&&points.every((p,i)=>validDate(p.date)&&p.date<=asOfDate&&
+  p.value!==null&&(i===0||points[i-1].date<p.date));
+ const last=valid?points.at(-1):null;
+ const version=d.methodologyVersion==='CONSUMPTION_R65'?'CONSUMPTION_R65':null;
+ const daily=d.historyMode==='STORED_DAILY_R65';
+ const updatedAt=validDate(d.updatedAt)?d.updatedAt:null;
+ const current=score(d.score);
+ return {publishedScore:current,methodologyVersion:version,historyMode:daily?'STORED_DAILY_R65':null,
+  updatedAt,dailyPointCount:daily&&valid?points.length:null,
+  firstPointDate:daily&&valid?points[0]?.date??null:null,
+  lastPointDate:daily?last?.date??null:null,lastPointScore:daily?last?.value??null:null,
+  dailyTrendSha256:daily&&valid?digest(points):null,
+  dailyHistoryVerified:daily&&version!==null&&d.status==='READY'&&current!==null&&
+   !!last&&last.date===updatedAt&&updatedAt===asOfDate&&last.value===current};
+};
 const extract=value=>{
  if(!value||value.status!=='SUCCESS'||!validDate(value.asOfDate)||
     !Array.isArray(value.domains))return null;
@@ -37,7 +57,7 @@ const extract=value=>{
     new Set(missing).size!==missing.length)return null;
  if(d.status==='READY'&&missing.length)return null;
  return {asOfDate:value.asOfDate,status:d.status,
-  observationDate:date,missingFactors:[...missing].sort()};
+  observationDate:date,missingFactors:[...missing].sort(),detail:detail(d,value.asOfDate)};
 };
 export function compareConsumptionD1Api({d1Row,apiResponse}={}){
  const out=base('CONSUMPTION_D1_API_NOT_VERIFIED');
@@ -60,9 +80,10 @@ export function compareConsumptionD1Api({d1Row,apiResponse}={}){
  out.bodySha256Matched=digest(d1)===digest(api);
  if(a.asOfDate!==b.asOfDate||a.status!==b.status||
     a.observationDate!==b.observationDate||
-    JSON.stringify(a.missingFactors)!==JSON.stringify(b.missingFactors))
+    JSON.stringify(a.missingFactors)!==JSON.stringify(b.missingFactors)||
+    JSON.stringify(a.detail)!==JSON.stringify(b.detail))
   return {...out,code:'CONSUMPTION_D1_API_SEMANTIC_MISMATCH'};
  return {...out,status:'PASS',code:'CONSUMPTION_D1_API_CURRENT_MATCHED',
   consumptionStatus:a.status,observationDate:a.observationDate,
-  missingFactors:a.missingFactors};
+  missingFactors:a.missingFactors,publicConsumptionEvidence:a.detail};
 }
