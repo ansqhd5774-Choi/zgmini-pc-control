@@ -767,7 +767,7 @@ export function inspectR4GuardianOriginReadonly({
   if(!Number.isSafeInteger(owner?.pid)||owner.pid<=0)
    throw Error('OWNER');
   const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../watchdog-b');
-  const guardian=path.join(root,'guardian-rotate.vbs');
+  const guardian=path.join(root,'guardian-rotate-r4-historical.vbs');
   const origin=path.join(root,'guardian-origin-readonly.vbs');
   if(createHash('sha256').update(filesystem.readFileSync(guardian)).digest('hex')!==
      GUARDIAN_R4_HELPER_SHA)
