@@ -929,3 +929,80 @@ test('Watchdog origin opt-in preserves desktop policy and requires a positive WM
  assert.match(block,/RECOVERY_WATCHDOG_ORIGIN_APPROVAL_DRIFT/);
  assert.match(s,/if\(origin==='WATCHDOG'\)need\(verifyOrigin\(\)==='WATCHDOG'/);
 });
+
+import {classifyInstalledContinuation} from '../tools/maintenance-recovery.mjs';
+function continuationFixture(){
+ const id='pc-update-65680000-2026-4910-8000-000000000006',requestId='pc-65680000-6667-4b81-9c31-202612100013';
+ const hash=b=>createHash('sha256').update(b).digest('hex');
+ const bytes=o=>Buffer.from(JSON.stringify(o));
+ const old={schema:'ZGMINI_PC_INSTALLED_RECOVERY_APPROVAL_V2',approved:true,operation:'RECONCILE_INSTALLED',
+  requestId:id,issueNumber:6650,sourceSha:'a'.repeat(40),targetControllerSha:'b'.repeat(40),
+  approvedCurrentWriterConfigSha256:'c'.repeat(64),casDigests:{writerSha256:'c'.repeat(64)},postcheck:{issueNumber:6653},proof:{issueNumber:6664}};
+ const originalApprovalBytes=bytes(old),originalApprovalSha256=hash(originalApprovalBytes);
+ const body=JSON.stringify({schema:'ZGMINI_PC_MAINTENANCE_REQUEST_V1',requestId,chatId:'chat-recovery-test',
+  operation:'controller-installed-recovery',controlRepository:'ansqhd5774-Choi/zgmini-pc-control',
+  targetControllerSha:old.targetControllerSha,approvalManifestSha256:originalApprovalSha256,originalRequestId:id});
+ const receiptBytes=bytes({schema:'ZGMINI_INDEPENDENT_RECOVERY_RECEIPT_V1',requestId,originalRequestId:id,
+  issueNumber:6672,status:'UNKNOWN',code:'RECOVERY_LANE_RESULT_NOT_VERIFIED',bodyDigest:hash(body),at:'2026-12-10T12:55:28.393Z'});
+ const claimBytes=bytes({requestId,issueNumber:6672,originalRequestId:id});
+ const approval={...structuredClone(old),sourceSha:'d'.repeat(40),continuation:{schema:'ZGMINI_INSTALLED_RECOVERY_CONTINUATION_V1',
+  requestId,issueNumber:6672,originalApprovalSha256,receiptSha256:hash(receiptBytes),claimSha256:hash(claimBytes)}};
+ return {approval,originalApproval:old,originalApprovalBytes,receiptBytes,claimBytes,
+  issue:{number:6672,state:'open',title:'pc-independent-controller-recovery',user:{id:327938088,login:'ansqhd5774-Choi'},
+   labels:[{name:'pc-maintenance'}],body},stage:{sourceSha:old.sourceSha,specSha256:originalApprovalSha256},
+  archiveEntries:[],reservationAbsent:true,journalAbsent:true,oldChildAbsent:true,oldSourceVerified:true,installLeasePresent:true};
+}
+test('continuation classifier positively verifies exact pre-effect boundary but grants no execution authority',()=>{
+ const f=continuationFixture();
+ const result=classifyInstalledContinuation(f);
+ assert.equal(result.status,'PRE_EFFECT_BOUNDARY_VERIFIED');
+ assert.equal(result.executionAuthorized,false);
+ assert.equal(result.changed,false);
+});
+for(const [name,mutate] of [
+ ['prior PREPARED record',f=>f.archiveEntries=['original-installed-prepared.json']],
+ ['prior archive',f=>f.archiveEntries=['original-installed.lease']],
+ ['prior complete record',f=>f.archiveEntries=['original-installed.complete.json']],
+ ['unreadable inventory',f=>f.archiveEntries=null],
+ ['active reservation',f=>f.reservationAbsent=false],
+ ['unknown reservation',f=>f.reservationAbsent=null],
+ ['prior continuation',f=>f.journalAbsent=false],
+ ['live old child',f=>f.oldChildAbsent=false],
+ ['unknown child',f=>f.oldChildAbsent=null],
+ ['original lease missing',f=>f.installLeasePresent=false],
+ ['receipt bytes drift',f=>f.receiptBytes=Buffer.concat([f.receiptBytes,Buffer.from(' ')])],
+ ['claim bytes drift',f=>f.claimBytes=Buffer.concat([f.claimBytes,Buffer.from(' ')])],
+ ['original approval drift',f=>f.originalApprovalBytes=Buffer.concat([f.originalApprovalBytes,Buffer.from(' ')])],
+ ['new target',f=>f.approval.targetControllerSha='f'.repeat(40)],
+ ['new CAS',f=>f.approval.casDigests.writerSha256='f'.repeat(64)],
+ ['new proof',f=>f.approval.proof.issueNumber++],
+ ['revoked request',f=>f.issue.state='closed'],
+ ['wrong issuer',f=>f.issue.user.id=1],
+ ['missing label',f=>f.issue.labels=[]],
+ ['changed body',f=>f.issue.body+=' '],
+ ['old source drift',f=>f.oldSourceVerified=false],
+ ['different stage',f=>f.stage.sourceSha='f'.repeat(40)],
+ ['unapproved Watchdog route',f=>f.approval.watchdogOrigin='ATTEST_RECOVERY_V1'],
+ ['missing continuation approval',f=>delete f.approval.continuation],
+])test('continuation rejects '+name,()=>{
+ const f=continuationFixture();mutate(f);
+ const r=classifyInstalledContinuation(f);
+ assert.equal(r.status,'BLOCKED');assert.equal(r.changed,false);assert.equal(r.executionAuthorized,false);
+});
+test('continuation rejects a different historical terminal status even with matching digest',()=>{
+ const f=continuationFixture(),receipt=JSON.parse(f.receiptBytes);
+ receipt.status='PASS';f.receiptBytes=Buffer.from(JSON.stringify(receipt));
+ f.approval.continuation.receiptSha256=createHash('sha256').update(f.receiptBytes).digest('hex');
+ assert.equal(classifyInstalledContinuation(f).code,'RECOVERY_CONTINUATION_CLAIM_UNVERIFIED');
+});
+test('continuation routing preserves legacy behavior and separates inspection from effect',()=>{
+ assert.equal(installedRecoveryMode('inspect-installed-continuation',false),'FINAL_READONLY');
+ assert.equal(installedRecoveryMode('continue-installed',false),'RECONCILE');
+ assert.equal(installedRecoveryMode('inspect-installed',false),'LINEAGE_READONLY');
+ const s=fs.readFileSync(new URL('../tools/maintenance-recovery.mjs',import.meta.url),'utf8');
+ assert.match(s,/prearchive\(\{owned:false\}\);\s+continuation\.begin\(\);/);
+ assert.match(s,/fs\.writeFileSync\(journal,journalBytes,\{flag:'wx',mode:0o600\}\)/);
+ assert.match(s,/continuation\.verify\(\{owned\}\)/);
+ assert.match(s,/RECOVERY_CONTINUATION_DESKTOP_SCOPE_REQUIRED/);
+ assert.match(s,/\.continuation\.json/);
+});
