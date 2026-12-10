@@ -794,7 +794,7 @@ export function runRecoveryLoop({poll,report,assertBound,onFatal,intervalMs=3000
  };
  const tick=async()=>{
   if(busy||stopped)return;busy=true;
-  // Publish the active binding before an admitted poll can launch its child.
+  // Publish the verified active binding before a poll can launch an installer.
   beat();if(stopped){busy=false;return;}
   try{snapshot=await poll();}catch(e){snapshot={status:'UNKNOWN',code:safe(e),results:[]};}
   finally{busy=false;beat();}

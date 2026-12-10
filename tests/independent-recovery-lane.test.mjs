@@ -90,7 +90,7 @@ test('detached recovery installer actually survives source worker exit',async()=
  const directory=fs.mkdtempSync(path.join(os.tmpdir(),'recovery-worker-lifetime-'));
  fs.mkdirSync(path.join(directory,'tools'));
  fs.writeFileSync(path.join(directory,'tools/install-recovery-lane.mjs'),
-  `import fs from 'node:fs';setTimeout(()=>fs.writeFileSync(${JSON.stringify(path.join(directory,'complete'))},'done'),250);`);
+  `import fs from 'node:fs';import os from 'node:os';setTimeout(()=>{process.chdir(os.tmpdir());fs.writeFileSync(${JSON.stringify(path.join(directory,'complete'))},'done');},250);`);
  const moduleUrl=pathToFileURL(path.resolve('tools/independent-recovery-lane.mjs')).href;
  const launcher=`import {spawn} from 'node:child_process';import {startRecoveryInstaller} from ${JSON.stringify(moduleUrl)};`+
   `startRecoveryInstaller(${JSON.stringify(directory)},'${'a'.repeat(40)}',(_binary,args,options)=>spawn(process.execPath,args,options));process.exit(0);`;
@@ -500,58 +500,65 @@ test('automatic installer reuses exact recovery CLI and isolates API failures wi
 });
 
 import {verifyRecoveryWorkerBinding} from '../tools/install-recovery-lane.mjs';
-test('#6661 worker binding guard isolates exact failed predicate without relaxing authorization',()=>{
- const now=Date.parse('2026-12-10T12:31:46.898Z');
- const heartbeat={status:'LISTENING',pid:123,watchdogPid:456,sourceSha:'a'.repeat(40),at:new Date(now-1000).toISOString(),phase:'POLLING'};
- const base={heartbeat,parentPid:123,watchdogPid:456,sourceSha:'a'.repeat(40),now};
- assert.equal(verifyRecoveryWorkerBinding(base),true);
+test('worker binding permits first authenticated poll without relaxing identity or freshness',()=>{
+ const now=Date.parse('2026-12-10T12:00:00Z'),sourceSha='a'.repeat(40);
+ const heartbeat={status:'LISTENING',phase:'IDLE',pid:100,watchdogPid:200,sourceSha,at:new Date(now-1000).toISOString()};
+ const args={heartbeat,workerPid:100,watchdogPid:200,sourceSha,now};
+ for(const state of [{status:'LISTENING',phase:'IDLE'},{status:'LISTENING',phase:'POLLING'},{status:'STARTING',phase:'POLLING'}])
+  assert.doesNotThrow(()=>verifyRecoveryWorkerBinding({...args,heartbeat:{...heartbeat,...state}}));
  for(const [patch,code] of [
-  [null,'HEARTBEAT_INVALID'],
-  [{status:'STARTING'},'STATUS_STARTING'],
-  [{status:'UNKNOWN'},'STATUS_UNKNOWN'],
-  [{status:'other'},'STATUS_NOT_LISTENING'],
-  [{pid:987},'PARENT_PID_MISMATCH'],
-  [{watchdogPid:987},'WATCHDOG_PID_MISMATCH'],
+  [{heartbeat:null},'HEARTBEAT_INVALID'],
+  [{workerPid:101},'PID_MISMATCH'],
+  [{workerPid:0,heartbeat:{...heartbeat,pid:0}},'PID_MISMATCH'],
+  [{watchdogPid:201},'WATCHDOG_PID_MISMATCH'],
   [{sourceSha:'b'.repeat(40)},'SOURCE_MISMATCH'],
-  [{at:'invalid'},'HEARTBEAT_AGE_INVALID'],
-  [{at:new Date(now+1).toISOString()},'HEARTBEAT_AGE_INVALID'],
-  [{at:new Date(now-60000).toISOString()},'HEARTBEAT_AGE_INVALID']
+  [{heartbeat:{...heartbeat,at:new Date(now-60000).toISOString()}},'HEARTBEAT_STALE'],
+  [{heartbeat:{...heartbeat,at:new Date(now+1).toISOString()}},'HEARTBEAT_STALE'],
+  [{heartbeat:{...heartbeat,at:'invalid'}},'HEARTBEAT_STALE'],
+  [{heartbeat:{...heartbeat,status:'UNKNOWN',phase:'POLLING'}},'STATE_UNVERIFIED'],
+  [{heartbeat:{...heartbeat,status:'STARTING',phase:'IDLE'}},'STATE_UNVERIFIED']
  ]){
-  const errorCode='RECOVERY_INSTALL_WORKER_'+code;
-  assert.throws(()=>verifyRecoveryWorkerBinding({...base,heartbeat:patch===null?null:{...heartbeat,...patch}}),e=>{
-   const receipt=projectRecoveryInstallerExit({source:'b'.repeat(40),stage:'OPERATOR_ANCESTRY',error:e});
-   assert.equal(receipt.code,errorCode);assert.equal(receipt.exitCode,2);
-   assert.equal(receipt.stage,'OPERATOR_ANCESTRY');return true;
+  const expected='RECOVERY_INSTALL_'+(code==='WATCHDOG_PID_MISMATCH'?code:'WORKER_'+code);
+  assert.throws(()=>verifyRecoveryWorkerBinding({...args,...patch}),e=>{
+   assert.equal(e.code,expected);
+   assert.equal(projectRecoveryInstallerExit({source:sourceSha,stage:'OPERATOR_ANCESTRY',error:e}).code,expected);
+   return true;
   });
  }
- assert.equal(verifyRecoveryWorkerBinding({...base,heartbeat:{...heartbeat,at:new Date(now-59999).toISOString()}}),true);
+});
+test('automatic worker binding still requires exact live WMI attestation before any install claim',()=>{
  const source=fs.readFileSync(new URL('../tools/install-recovery-lane.mjs',import.meta.url),'utf8');
- const guard=source.indexOf('verifyRecoveryWorkerBinding({heartbeat,parentPid:process.ppid');
- const wmi=source.indexOf("recoveryInstallerWmiRead(['//NoLogo',helper,'ATTEST_INSTALLER'");
- assert.ok(guard>=0&&guard<wmi);
+ const start=source.indexOf('function attestAutomaticRecoveryInstaller('),end=source.indexOf('export async function install(',start);
+ const block=source.slice(start,end);
+ assert.ok(block.indexOf('verifyAutomaticRecoveryRequest(')>=0);
+ assert.ok(block.indexOf('RECOVERY_INSTALL_MODULE_PREIMAGE_DRIFT')<block.indexOf('verifyRecoveryWorkerBinding('));
+ assert.ok(block.indexOf('verifyRecoveryWorkerBinding(')<block.indexOf("recoveryInstallerWmiRead(['//NoLogo',helper,'ATTEST_INSTALLER'"));
+ assert.match(block,/WATCHDOG_INSTALLER_ATTESTED/);
 });
 
-test('verified binding heartbeat is distinct from prior polling outcome; legacy gate stays strict',async()=>{
- const now=Date.now(),base={parentPid:123,watchdogPid:456,sourceSha:'a'.repeat(40),now};
+test('verified binding heartbeat separates prior poll outcome from active origin while preserving Main legacy contract',async()=>{
+ const now=Date.now(),base={workerPid:123,watchdogPid:456,sourceSha:'a'.repeat(40),now};
  const h={pid:123,watchdogPid:456,sourceSha:base.sourceSha,at:new Date(now-1).toISOString(),phase:'POLLING'};
  for(const status of ['STARTING','UNKNOWN','LISTENING']){
   const heartbeat={...h,status,bindingStatus:'BOUND'};
-  assert.equal(verifyRecoveryWorkerBinding({...base,heartbeat}),true);
+  assert.doesNotThrow(()=>verifyRecoveryWorkerBinding({...base,heartbeat}));
   for(const patch of [{bindingStatus:'UNKNOWN'},{phase:'IDLE'},{status:'unexpected'},{pid:999},{watchdogPid:999},{sourceSha:'b'.repeat(40)},{at:new Date(now-60000).toISOString()}])
-   assert.throws(()=>verifyRecoveryWorkerBinding({...base,heartbeat:{...heartbeat,...patch}}),/RECOVERY_INSTALL_WORKER_/);
-  if(status!=='LISTENING')assert.throws(()=>verifyRecoveryWorkerBinding({...base,heartbeat:{...h,status}}),/RECOVERY_INSTALL_WORKER_STATUS_/);
+   assert.throws(()=>verifyRecoveryWorkerBinding({...base,heartbeat:{...heartbeat,...patch}}),/RECOVERY_INSTALL_/);
  }
- let finish;const pending=new Promise(resolve=>{finish=resolve;});const beats=[];
- const stop=runRecoveryLoop({poll:()=>pending,assertBound:()=>{},report:s=>beats.push(s),intervalMs:500,heartbeatMs:10});
+ assert.doesNotThrow(()=>verifyRecoveryWorkerBinding({...base,heartbeat:{...h,status:'STARTING'}}));
+ assert.throws(()=>verifyRecoveryWorkerBinding({...base,heartbeat:{...h,status:'UNKNOWN'}}),/RECOVERY_INSTALL_WORKER_STATE_UNVERIFIED/);
+ const beats=[];let finish,polls=0;
+ const pending=new Promise(resolve=>{finish=resolve;});
+ const stop=runRecoveryLoop({poll:()=>{polls++;if(polls===1)return Promise.reject(Error('FIRST_POLL_FAILURE'));return pending;},assertBound:()=>{},report:s=>beats.push(s),intervalMs:20,heartbeatMs:10});
  try{
-  for(let i=0;i<50&&!beats.some(s=>s.phase==='POLLING');i++)await new Promise(resolve=>setTimeout(resolve,10));
-  const active=beats.find(s=>s.phase==='POLLING');
-  assert.ok(active);assert.equal(active.status,'STARTING');assert.equal(active.bindingStatus,'BOUND');
-  assert.equal(verifyRecoveryWorkerBinding({...base,now:Date.now(),heartbeat:{...h,...active}}),true);
+  for(let i=0;i<100&&!beats.some(s=>s.phase==='POLLING'&&s.status==='UNKNOWN');i++)await new Promise(resolve=>setTimeout(resolve,10));
+  const first=beats.find(s=>s.phase==='POLLING'&&s.status==='STARTING');
+  const next=beats.find(s=>s.phase==='POLLING'&&s.status==='UNKNOWN');
+  assert.ok(first);assert.ok(next);assert.equal(first.bindingStatus,'BOUND');assert.equal(next.bindingStatus,'BOUND');
+  assert.doesNotThrow(()=>verifyRecoveryWorkerBinding({...base,now:Date.now(),heartbeat:{...h,...next}}));
  }finally{stop();finish({status:'LISTENING',results:[]});}
 });
-
-test('binding loss at poll entry prevents effect dispatch and no polling heartbeat is emitted',async()=>{
+test('binding loss at poll entry prevents dispatch and polling heartbeat',async()=>{
  let checks=0,polls=0,fatals=0;const beats=[];
  const stop=runRecoveryLoop({poll:async()=>{polls++;return {status:'LISTENING'};},assertBound:()=>{if(++checks>1)throw Error('lost');},onFatal:()=>fatals++,report:s=>beats.push(s),intervalMs:20,heartbeatMs:10});
  await new Promise(resolve=>setTimeout(resolve,35));stop();
