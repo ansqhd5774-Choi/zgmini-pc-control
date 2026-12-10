@@ -1,0 +1,15 @@
+{
+  "schema": "ZGMINI_CONTROLLER_SELECTIVE_PIN_V1",
+  "installedSha": "6feadd63318cde7e16b27fb88457716a225f5f89",
+  "targetSha": "13aceedd94add486c7537bfd5a04f3a0e0201c63",
+  "sourceMainSha": "69d46e3b458ab3fbc2768853bc897d0dbf1566ff",
+  "targetBranch": "fix/6572-native-observer-install-20261210",
+  "customPaths": [],
+  "allowFiles": [
+    {
+      "path": "controller/core-native-readonly.mjs",
+      "sha256": "e165fa53e1867208b7ee0a19bd784ebf8a0f1783b010072d57d0a877530f56d1"
+    }
+  ],
+  "approvalRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/commit/69d46e3b458ab3fbc2768853bc897d0dbf1566ff"
+}
