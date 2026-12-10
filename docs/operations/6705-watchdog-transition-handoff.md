@@ -29,3 +29,18 @@
 
 ## 진행 판단
 선행 소스 개선 완료, 공통 실행권 및 핵심 회수 구현 완료(호환성·예외 구간 최종 검증 미완료), 실제 배포 0%. 이번 인계는 문서/메타데이터 갱신만 수행하며 신규 기능·이슈·브랜치·운영 요청을 추가하지 않는다.
+
+## 2026-12-11 KST — 최종 소스 검증 및 배포 전 인계
+
+- 이전 문서의 57개 테스트/24882b5는 초기 체크포인트다. 현재 검증된 통합 코드 head `3d40144b6551d2942af4642241061c015c203a4b`: 107개 신규 테스트 선언, CI 5/5 PASS, Independent CAS Source Tests [48593751448](https://github.com/ansqhd5774-Choi/zgmini-pc-control/actions/runs/48593751448), Linux 149320498002 / Windows 149320498700 success. `33c766b2e534ca2fc48ef34be61a85ccaa0096bf`는 최신 main `e25a67da3d079eeeac4fc1f64f3e8e7a75cdcdc2`의 승인/결과 9개 경로만 통합했다. 위 검증된 기능 파일은 변경하지 않았다. 새 head CI는 별도 확인.
+- #6718 기존 설치 결과 UNKNOWN / WATCHDOG_REFRESH_CHILD_EXITED_WITHOUT_JOURNAL. 기존 원장 및 결과를 유지하고 재실행 금지. [실제 PC 및 53개 승인 대조](https://github.com/ansqhd5774-Choi/zgmini-pc-control/issues/6705#issuecomment-7593204815): 2026-12-10T16:37:35.666Z 관측 시 대상 child EXITED/DEAD/exit 1, journal/backup 없음, 공유 active와 두 Maintenance lease 없음, 현재 manifest와 watchdog은 #6718 승인 preimage 일치. HEALTHY/LISTENING/READY2, CAS 19/19, recovery/verifier 일치. 현재 지속 효과 없음의 관측 증거이지 역사적 효과 부재나 종료 원인의 증명은 아님. 53개 기존 승인 중 현재 두 preimage 일치는 종료된 #6718만 해당. 배포 직전 재관측 필요.
+
+### 기존 운영 경로를 통한 순차 배포 준비
+
+1. #6678의 #6718 진단 및 후속 공유 파일 갱신과 겹치지 않도록 담당자와 조정한다. 일반 읽기/독립 업무는 차단하지 않는다. 원래 #6705/#6712 Draft hold를 유지하며 별도 소스 병합 승인 전에는 main 변경 금지. 소스 병합만으로 운영 설치나 완료 판정이 되지 않는다.
+2. 승인된 병합 소스 SHA를 고정한다. 기존 `pc-independent-cas-refresh-preimage`의 `current-bundle-refresh-preimage-readonly` 결과로 최신 19개 preimage, manifest/watchdog, bundle manifest, ACL, 외부 runtime pin, 보호 상태를 확보한다. 실행 중인 공유 writer 및 공유 active/maintenance lease가 없음을 실제 PC에서 확인한다. 이전 관측을 새로운 승인으로 전용하지 않는다.
+3. 신규 UUID와 해당 소스의 정확한 32-file closure로 새 CAS 승인만 생성한다. 기존 Receiver가 main approval byte pin, isolated target checkout, 32-file hash, validateRemoteRefreshApproval, staged manifest, origin 및 issue binding을 검증한 뒤 고정 --apply를 호출한다. 원본 #6718 요청/승인/ledger는 불변. CAS terminal SUCCEEDED/HEALTHY_AFTER_RELEASE, 새 공유 claim release, 실제 19/19, HEALTHY/READY2/LISTENING 및 기존 recovery module 무결성 확인 후에만 다음 단계.
+4. CAS postimage의 새 INSTALL.json/watchdog와 기존 recovery worker/verifier 해시를 읽고 독립적으로 새 6-file Recovery approval을 구성한다. 기존 `pc-recovery-lane-update` 경로 사용. CAS와 Recovery 병행 금지. 과거 preReconcile 승인 또는 interruptedInstall lease 재사용 금지. 새 Recovery Worker의 LISTENING, 정확한 소스/manifest 및 세 runtime 파일, CAS bundle 19/19, standby 2, 공유 active/lease 부재, 보호 정책과 과거 영수증 보존 확인. 각 단계 UNKNOWN/BLOCKED는 원래 증거 보존, 무효과 임의 단정/재실행 금지.
+5. 양쪽 설치 경로의 실제 검증 완료 뒤 #6705 종료. 별도 운영 장애 유발 테스트 없음. #6718의 정확한 종료 원인 수정은 #6678 담당이며 본 작업에서 별도 구현하지 않는다.
+
+이 체크포인트는 문서/브랜치 통합만 수행한다. 신규 승인서 발행, main 병합, PC 변경 및 설치 요청은 하지 않았다.
