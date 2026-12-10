@@ -6,7 +6,7 @@ import {
   assertSameRun,buildDiagnosis
 } from '../agent-handoff/proactive-diagnostics.mjs';
 import {
-  scanLatest,createRunInventory,diagnosticWindows,validateScoutEvent,lookbackQuery,readLegacyProactiveArchive,githubRequestPhase,github403Signal,readBoundedLogEvidence,REPO,OWNER
+  scanLatest,createRunInventory,diagnosticWindows,validateScoutEvent,lookbackQuery,readLegacyProactiveArchive,githubRequestPhase,github403Signal,readBoundedLogEvidence,findShardsBeforeCreate,REPO,OWNER
 } from '../agent-handoff/proactive-diagnostics-runner.mjs';
 const now=Date.parse('2026-11-16T13:00:00Z');
 const recent='2026-11-16T12:00:00Z',old='2026-08-16T12:00:00Z';
@@ -29,6 +29,7 @@ function ioFor(runs,initial=[]){
     readLedger:async()=>ledger(),
     readLegacyComments:async()=>structuredClone(archive),
     findShards:async month=>[...shards.values()].filter(x=>x.issue.title.startsWith('ZGMINI Proactive Diagnostics '+month+' #')).map(x=>structuredClone(x.issue)),
+    findShardsForCreate:async month=>[...shards.values()].filter(x=>x.issue.title.startsWith('ZGMINI Proactive Diagnostics '+month+' #')).map(x=>structuredClone(x.issue)),
     readShard:async n=>structuredClone(shards.get(n).issue),
     readShardComments:async n=>structuredClone(shards.get(n).comments),
     createShard:async(month,index,title,body)=>{
@@ -618,4 +619,32 @@ test('#6390 search lag does not permit a conflicting index or closed direct shar
     await assert.rejects(()=>scanLatest(io,now),mode==='closed'?/SHARD_WRITE_SCOPE_DRIFT/:/SHARD_INDEX_CONFLICT/);
     assert.equal(io.posted.length,0);
   }
+});
+
+test('#6390 cross-scan missing search hit reuses existing shard without duplicate creation',async()=>{
+  const io=ioFor([run(910)]);
+  await scanLatest(io,now);
+  io.findShards=async()=>[];
+  let creates=0;const create=io.createShard;
+  io.createShard=async(...args)=>{creates++;return create(...args);};
+  const second=await scanLatest(io,now);
+  assert.equal(second.alreadyRecorded,1);
+  assert.equal(second.newReports,0);
+  assert.equal(creates,0);
+  assert.equal(io.shards.size,1);
+});
+test('#6390 cross-scan incomplete direct listing cannot create a shard',async()=>{
+  const io=ioFor([run(911)]);
+  io.findShardsForCreate=async()=>{throw Error('PROACTIVE_DIAG_RUNNER_SHARD_LIST_INCOMPLETE');};
+  await assert.rejects(()=>scanLatest(io,now),/SHARD_LIST_INCOMPLETE/);
+  assert.equal(io.shards.size,0);
+  assert.equal(io.posted.length,0);
+});
+test('#6390 direct listing checks month boundary, pagination and unstable snapshots',async()=>{
+  const rows=Array.from({length:100},(_,i)=>({number:500-i,created_at:'2026-12-02T00:00:00Z',title:'other'}));
+  const shard={number:399,created_at:'2026-12-01T00:00:00Z',title:'ZGMINI Proactive Diagnostics 2026-12 #1'};
+  const older={number:398,created_at:'2026-11-30T23:59:59Z',title:'other'};
+  assert.deepEqual(await findShardsBeforeCreate('2026-12',async p=>p===1?rows:[shard,older]),[shard]);
+  await assert.rejects(()=>findShardsBeforeCreate('2026-12',async()=>rows,{maxPages:1}),/SHARD_LIST_INCOMPLETE/);
+  await assert.rejects(()=>findShardsBeforeCreate('2026-12',async()=>rows,{maxPages:2}),/SHARD_LIST_UNSTABLE/);
 });
