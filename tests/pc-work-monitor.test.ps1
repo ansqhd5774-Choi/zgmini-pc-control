@@ -170,6 +170,9 @@ $f=New-LedgerFixture 'core-status' 'FAIL' $cur $t0
 Add-ZgLedgerEvidence $agg (Convert-ZgLedgerEvidence $f 'pc-fixture-1234.json' $reg $t0)
 $cnt=Get-ZgLedgerCounts $agg
 Assert-Monitor ($cnt.Total -eq 3 -and $cnt.Observed -eq 1 -and $cnt.EverPass -eq 1 -and $cnt.CurrentPass -eq 0 -and $cnt.CurrentNonPass -eq 1) 'prior PASS does not hide current failure or inflate operation coverage'
+$f=New-LedgerFixture 'core-status' 'PASS' $cur $t0
+Add-ZgLedgerEvidence $agg (Convert-ZgLedgerEvidence $f 'pc-fixture-1234.json' $reg $t0)
+Assert-Monitor ((Get-ZgLedgerCounts $agg).CurrentNonPass -eq 1) 'equal-time PASS cannot override non-success'
 Assert-Monitor (!$agg.Operations.ContainsKey('failure-proof')) 'unobserved proof operation not executed'
 Assert-Monitor (!(Convert-ZgLedgerEvidence $f 'pc-other-1234.json' $reg $t0)) 'wrong file identity rejected'
 $f.report.operation='not-registered'
@@ -180,7 +183,8 @@ $f.report.finishedAt=$t0.ToString('o');$f.payloadSha='invalid'
 Assert-Monitor (!(Convert-ZgLedgerEvidence $f 'pc-fixture-1234.json' $reg $t0)) 'invalid payload digest rejected'
 $f=New-LedgerFixture 'cline-fixed-communication' 'PASS' $past ($t0.AddHours(-1))
 $f.report.code='CLINE_FIXED_COMMUNICATION_VERIFIED'
-Assert-Monitor (!(Convert-ZgLedgerEvidence $f 'pc-fixture-1234.json' $reg $t0).ClineProof) 'PASS alone is not model communication evidence'
+$unproved=Convert-ZgLedgerEvidence $f 'pc-fixture-1234.json' $reg $t0
+Assert-Monitor ($unproved -and !$unproved.ClineProof) 'PASS alone is not model communication evidence'
 $f.report | Add-Member -NotePropertyName result -NotePropertyValue ([pscustomobject]@{status='PASS';code=$f.report.code;clineMessageSent=$true;modelInferenceCalls=1;exitCode=0;toolCalls=0})
 $e=Convert-ZgLedgerEvidence $f 'pc-fixture-1234.json' $reg $t0
 Assert-Monitor ($e.ClineProof) 'actual fixed model response receipt accepted'
@@ -203,5 +207,40 @@ Assert-Monitor ((Get-ZgV8ReceiptRow (New-ZgHealthRow 'Cline' '모듈 누락' 'WA
 $f=New-LedgerFixture 'cline-fixed-communication' 'FAIL' $cur $t0
 Add-ZgLedgerEvidence $agg (Convert-ZgLedgerEvidence $f 'pc-fixture-1234.json' $reg $t0)
 Assert-Monitor ((Get-ZgV8ReceiptRow $row $coverage).Category -eq 'WARNING') 'current communication failure not masked by historical success'
+
+# Exercise actual directory scanning, cache invalidation and persisted projection in a fixture.
+$PreviousRoot=$Root
+$FixtureRoot=Join-Path $env:TEMP ('zgmini-monitor-ledger-'+[guid]::NewGuid().ToString('N'))
+try {
+    $Root=$FixtureRoot
+    $C=Join-Path $Root 'automation\pc-control'
+    $LedgerDir=Join-Path $C 'ledger'
+    New-Item -ItemType Directory -Path $LedgerDir,(Join-Path $C 'config') -Force | Out-Null
+    $HostFile=Join-Path $C 'host.json'
+    @{controllerSourceSha=$cur} | ConvertTo-Json -Compress | Set-Content -LiteralPath $HostFile -Encoding UTF8
+    @{operations=@{'core-status'=@{grade='A'};'cline-fixed-communication'=@{grade='A'};'unrelated'=@{grade='B'}}} |
+        ConvertTo-Json -Depth 4 -Compress | Set-Content -LiteralPath (Join-Path $C 'config\operations.json') -Encoding UTF8
+    $f=New-LedgerFixture 'core-status' 'PASS' $cur $t0
+    $f | ConvertTo-Json -Depth 8 -Compress | Set-Content -LiteralPath (Join-Path $LedgerDir 'pc-fixture-1234.json') -Encoding UTF8
+    'invalid json' | Set-Content -LiteralPath (Join-Path $LedgerDir 'pc-invalid-1234.json') -Encoding UTF8
+    $script:ZgLedgerScan=$null
+    $s=Get-ZgLedgerCoverage
+    for ($j=0;$j -lt 5 -and $s -and !$s.Complete;$j++) { $s=Get-ZgLedgerCoverage }
+    Assert-Monitor ($s -and $s.Complete -and $s.Index -eq 2 -and $s.Rejected -eq 1) 'real fixture scan counts valid and invalid files'
+    Assert-Monitor ((Get-ZgLedgerCounts $s.Aggregate).CurrentPass -eq 1) 'real fixture current pass'
+    @{controllerSourceSha=$past} | ConvertTo-Json -Compress | Set-Content -LiteralPath $HostFile -Encoding UTF8
+    $script:RecordCache.Clear()
+    $s=Get-ZgLedgerCoverage
+    for ($j=0;$j -lt 5 -and $s -and !$s.Complete;$j++) { $s=Get-ZgLedgerCoverage }
+    $counts=Get-ZgLedgerCounts $s.Aggregate
+    Assert-Monitor ($s.Complete -and $counts.CurrentPass -eq 0 -and $counts.EverPass -eq 1) 'Controller source change invalidates cache and preserves historical pass'
+} finally {
+    $Root=$PreviousRoot
+    $script:ZgLedgerScan=$null
+    $script:RecordCache.Clear()
+    if ((Split-Path $FixtureRoot -Leaf) -like 'zgmini-monitor-ledger-*' -and (Test-Path -LiteralPath $FixtureRoot)) {
+        Remove-Item -LiteralPath $FixtureRoot -Recurse -Force
+    }
+}
 
 Write-Output "PASS: $checks monitoring assertions"
