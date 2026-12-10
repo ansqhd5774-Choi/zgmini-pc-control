@@ -498,3 +498,40 @@ test('automatic installer reuses exact recovery CLI and isolates API failures wi
  assert.throws(()=>recoveryInstallerWmiRead(['//NoLogo'],()=>{throw Object.assign(Error('PRIVATE_OUTPUT'),{status:5})}),e=>e.code==='RECOVERY_INSTALL_WMI_FAILED'&&e.status===5);
  assert.equal(recoveryInstallerWmiRead(['//NoLogo'],()=> 'WATCHDOG_INSTALLER_ATTESTED\n'),'WATCHDOG_INSTALLER_ATTESTED');
 });
+
+import {verifyRecoveryWorkerBinding} from '../tools/install-recovery-lane.mjs';
+test('worker binding permits first authenticated poll without relaxing identity or freshness',()=>{
+ const now=Date.parse('2026-12-10T12:00:00Z'),sourceSha='a'.repeat(40);
+ const heartbeat={status:'LISTENING',phase:'IDLE',pid:100,watchdogPid:200,sourceSha,at:new Date(now-1000).toISOString()};
+ const args={heartbeat,workerPid:100,watchdogPid:200,sourceSha,now};
+ for(const state of [{status:'LISTENING',phase:'IDLE'},{status:'LISTENING',phase:'POLLING'},{status:'STARTING',phase:'POLLING'}])
+  assert.doesNotThrow(()=>verifyRecoveryWorkerBinding({...args,heartbeat:{...heartbeat,...state}}));
+ for(const [patch,code] of [
+  [{heartbeat:null},'HEARTBEAT_INVALID'],
+  [{workerPid:101},'PID_MISMATCH'],
+  [{workerPid:0,heartbeat:{...heartbeat,pid:0}},'PID_MISMATCH'],
+  [{watchdogPid:201},'WATCHDOG_PID_MISMATCH'],
+  [{sourceSha:'b'.repeat(40)},'SOURCE_MISMATCH'],
+  [{heartbeat:{...heartbeat,at:new Date(now-60000).toISOString()}},'HEARTBEAT_STALE'],
+  [{heartbeat:{...heartbeat,at:new Date(now+1).toISOString()}},'HEARTBEAT_STALE'],
+  [{heartbeat:{...heartbeat,at:'invalid'}},'HEARTBEAT_STALE'],
+  [{heartbeat:{...heartbeat,status:'UNKNOWN',phase:'POLLING'}},'STATE_UNVERIFIED'],
+  [{heartbeat:{...heartbeat,status:'STARTING',phase:'IDLE'}},'STATE_UNVERIFIED']
+ ]){
+  const expected='RECOVERY_INSTALL_'+(code==='WATCHDOG_PID_MISMATCH'?code:'WORKER_'+code);
+  assert.throws(()=>verifyRecoveryWorkerBinding({...args,...patch}),e=>{
+   assert.equal(e.code,expected);
+   assert.equal(projectRecoveryInstallerExit({source:sourceSha,stage:'OPERATOR_ANCESTRY',error:e}).code,expected);
+   return true;
+  });
+ }
+});
+test('automatic worker binding still requires exact live WMI attestation before any install claim',()=>{
+ const source=fs.readFileSync(new URL('../tools/install-recovery-lane.mjs',import.meta.url),'utf8');
+ const start=source.indexOf('function attestAutomaticRecoveryInstaller('),end=source.indexOf('export async function install(',start);
+ const block=source.slice(start,end);
+ assert.ok(block.indexOf('verifyAutomaticRecoveryRequest(')>=0);
+ assert.ok(block.indexOf('RECOVERY_INSTALL_MODULE_PREIMAGE_DRIFT')<block.indexOf('verifyRecoveryWorkerBinding('));
+ assert.ok(block.indexOf('verifyRecoveryWorkerBinding(')<block.indexOf("recoveryInstallerWmiRead(['//NoLogo',helper,'ATTEST_INSTALLER'"));
+ assert.match(block,/WATCHDOG_INSTALLER_ATTESTED/);
+});
