@@ -249,8 +249,12 @@ export function verifyRecoveryWorkerBinding({heartbeat,workerPid,watchdogPid,sou
  need(typeof sourceSha==='string'&&/^[a-f0-9]{40}$/.test(sourceSha)&&heartbeat.sourceSha===sourceSha,'RECOVERY_INSTALL_WORKER_SOURCE_MISMATCH');
  const age=now-Date.parse(heartbeat.at);
  need(Number.isFinite(age)&&age>=0&&age<60000,'RECOVERY_INSTALL_WORKER_HEARTBEAT_STALE');
- need(heartbeat.status==='LISTENING'||(heartbeat.status==='STARTING'&&heartbeat.phase==='POLLING'),
-  'RECOVERY_INSTALL_WORKER_STATE_UNVERIFIED');
+ // New receivers report binding only after the original assertBound passes.
+ // Preserve the Main legacy first-poll contract for upgrading old receivers.
+ const stateVerified=Object.hasOwn(heartbeat,'bindingStatus')?
+  heartbeat.bindingStatus==='BOUND'&&heartbeat.phase==='POLLING'&&['STARTING','LISTENING','UNKNOWN'].includes(heartbeat.status):
+  heartbeat.status==='LISTENING'||(heartbeat.status==='STARTING'&&heartbeat.phase==='POLLING');
+ need(stateVerified,'RECOVERY_INSTALL_WORKER_STATE_UNVERIFIED');
 }
 function attestAutomaticRecoveryInstaller({origin,source,raw,before,spec,owner,helper}){
  const requestFile=path.join(home,'recovery-lane','requests',sha(origin.requestId)+'.json');
