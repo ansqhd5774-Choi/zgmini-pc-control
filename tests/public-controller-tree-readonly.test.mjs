@@ -44,3 +44,20 @@ for(const custom of [['controller/upload.mjs'],['controller/common.mjs','control
   await assert.rejects(()=>verify(f.ports),/PUBLIC_TREE_SELECTIVE_SOURCE_INVALID/);
  });
 }
+
+test('registered heavy readonly Controller verifies identical full tree contract',async()=>{
+ const f=fixture();f.spec.purpose='pc-controller-heavy-readonly';f.spec.approval.scope='PC_CONTROL_HEAVY_READONLY_UPDATE';
+ const baseline=fixture();await verify(baseline.ports);
+ const result=await verify(f.ports);assert.equal(result.status,'PASS');assert.equal(result.executionAuthorized,false);
+ assert.deepEqual(f.routes,baseline.routes);assert.equal(f.reads(),baseline.reads());
+});
+for(const [purpose,scope] of [
+ ['pc-controller-heavy-readonly','PC_CONTROL_CONTROLLER_UPDATE'],
+ ['pc-controller-maintenance','PC_CONTROL_HEAVY_READONLY_UPDATE'],
+ ['pc-controller-moderate-readonly','PC_CONTROL_MODERATE_READONLY_UPDATE'],
+ ['writer-install','PC_CONTROL_HEAVY_READONLY_UPDATE']
+])test('tree verifier rejects mismatched or unsupported approval '+purpose+' '+scope,async()=>{
+ const f=fixture();f.spec.purpose=purpose;f.spec.approval.scope=scope;
+ await assert.rejects(()=>verify(f.ports),/PUBLIC_TREE_SPEC_SCOPE_INVALID/);
+ assert.equal(f.reads(),0);
+});
