@@ -714,3 +714,31 @@ test('CLI rate and transport classification is narrow and sanitized',()=>{
  assert.equal(classifyRecoveryDiscoveryFailure({stderr:'gh: Bad Gateway (HTTP 502)'}),'RECOVERY_DISCOVERY_TRANSPORT_UNAVAILABLE');
  assert.equal(classifyRecoveryDiscoveryFailure({stderr:'gh: forbidden (HTTP 403)'}),'RECOVERY_DISCOVERY_CLI_FAILED');
 });
+
+test('guardian recovery attestation binds the exact live recovery chain and exits before rotation',()=>{
+ const helper=fs.readFileSync(new URL('../watchdog-b/guardian-rotate.vbs',import.meta.url),'utf8');
+ const start=helper.indexOf('If recoveryMode Then'),end=helper.indexOf('If installerMode Then',start);
+ assert.ok(start>=0&&end>start);
+ const block=helper.slice(start,end);
+ assert.match(block,/ChildOf\(recoveryChild,recoveryWorker\).*ChildOf\(recoveryWorker,watch\).*ChildOf\(watch,guardian\)/);
+ assert.match(block,/recoveryChild\.ExecutablePath/);
+ assert.match(block,/recoveryWorker\.ExecutablePath/);
+ assert.match(block,/recovery-lane\\sources\\.*stageId.*\\tools\\maintenance-recovery\.mjs/);
+ assert.match(block,/ExactRecoveryArgs\(nodePath,recoveryPath,mode,originalId,sourceSha,recoveryChild\.CommandLine\)/);
+ assert.match(block,/ExactChildArgs\(nodePath,recoveryWorkerPath,"--poll",recoveryWorker\.CommandLine\)/);
+ assert.match(block,/WATCHDOG_RECOVERY_CHILD_ATTESTED"\s+WScript\.Quit 0/);
+ assert.doesNotMatch(block,/\.Terminate\(/);
+ assert.match(helper.slice(end),/watch\.Terminate\(0\)/);
+});
+
+test('guardian recovery attestation accepts only fixed argument grammar and preserves legacy mode selection',()=>{
+ const helper=fs.readFileSync(new URL('../watchdog-b/guardian-rotate.vbs',import.meta.url),'utf8');
+ const matcher=helper.slice(helper.indexOf('Function ExactRecoveryArgs('),helper.indexOf('Function ChildOf('));
+ assert.match(matcher,/expected=Array\(LCase\(binary\),LCase\(script\),LCase\(mode\),"--request-id",LCase\(originalId\),"--source-sha",LCase\(sourceSha\)\)/);
+ assert.match(matcher,/UBound\(tokens\)<>UBound\(expected\) Then Exit Function/);
+ assert.match(matcher,/tokens\(i\)<>expected\(i\) And tokens\(i\)<>q & expected\(i\) & q Then Exit Function/);
+ assert.match(helper,/Arguments\.Count=8 Then\s+If UCase\(CStr\(WScript\.Arguments\(0\)\)\)<>"ATTEST_RECOVERY" Then Deny/);
+ assert.match(helper,/If mode<>"inspect-installed-final" And mode<>"reconcile-installed" Then Deny/);
+ assert.match(helper,/Arguments\.Count=6 Then\s+If UCase\(CStr\(WScript\.Arguments\(0\)\)\)<>"ATTEST_INSTALLER" Then Deny/);
+ assert.match(helper,/If Not installerMode And Not recoveryMode And UCase\(CStr\(WScript\.Arguments\(0\)\)\)<>"ATTEST" And elapsed<600 Then Deny/);
+});
