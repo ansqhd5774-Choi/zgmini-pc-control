@@ -1,0 +1,51 @@
+{
+  "controlRepository": "ansqhd5774-Choi/zgmini-pc-control",
+  "controlSourceSha": "04e5e0990c6bd4acd7ae7ef85d7865fab6a83738",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "requestedSourceSha": "299a58072ad41cae2df43a58b5ee99fb3dca7663",
+  "sourceBranch": "main",
+  "exitCode": 0,
+  "operationalWrites": 0,
+  "providerCalls": 0,
+  "d1Writes": 0,
+  "protectedStateUnchanged": true,
+  "protectedBeforeSha256": "ea8b430c6dcde4a9f41b7f5bfccc38d7349ed69c6dc5e8c130cedd053cc260de",
+  "protectedAfterSha256": "ea8b430c6dcde4a9f41b7f5bfccc38d7349ed69c6dc5e8c130cedd053cc260de",
+  "startedAt": "2026-12-10T02:27:09.869Z",
+  "finishedAt": "2026-12-10T02:27:12.034Z",
+  "schema": "ZGMINI_PC_RESULT_V1",
+  "jobId": "run-48456553566-1-seat-4",
+  "requestId": "pc-2168-r65-daily-d1-api-20261210-01",
+  "operation": "consumption-r5-d1-api-readback-readonly",
+  "seat": 4,
+  "status": "PASS",
+  "code": "CONSUMPTION_D1_API_CURRENT_MATCHED",
+  "result": {
+    "status": "PASS",
+    "code": "CONSUMPTION_D1_API_CURRENT_MATCHED",
+    "d1AsOfDate": "2026-12-10",
+    "apiAsOfDate": "2026-12-10",
+    "observationDate": "2026-10-01",
+    "missingFactors": [],
+    "bodySha256Matched": true,
+    "providerCalls": 0,
+    "d1Writes": 0,
+    "operationalWrites": 0
+  },
+  "returnContract": {
+    "schema": "ZGMINI_TECHNICAL_EVIDENCE_RETURN_V1",
+    "status": "COMPLETE",
+    "missingFields": [],
+    "protectedFieldCount": 3,
+    "executionStatusUnchanged": true
+  },
+  "lastPass": "ALLOWLISTED_OPERATION_COMPLETED",
+  "firstFail": null,
+  "actualExecutionSha": "04e5e0990c6bd4acd7ae7ef85d7865fab6a83738",
+  "reportTransfer": {
+    "status": "TECHNICAL_EVIDENCE",
+    "code": "STRUCTURED_TECHNICAL_RETURN",
+    "fullReportSha256": "5a3625a5a022984006bdde3665f438315ce237af77e102fa2ef8d66f05201158",
+    "hashRepresentation": "COMPACT_JSON_UTF8"
+  }
+}
