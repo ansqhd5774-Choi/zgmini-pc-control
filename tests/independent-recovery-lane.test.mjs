@@ -403,3 +403,18 @@ test('bootstrap never proceeds after revoked original request, unknown finalizer
  await assert.rejects(finalizeBeforeRecoveryLaneUpdate(f.spec,p),/OUTCOME_UNVERIFIED/);assert.equal(execs,2);
  absent=true;assert.equal((await finalizeBeforeRecoveryLaneUpdate(f.spec,p)).status,'PASS');assert.equal(execs,2);
 });
+
+import {observerRecoveryInstallFields} from '../tools/install-recovery-lane.mjs';
+test('Observer install setting is optional and preserves unrelated manifest fields',()=>{
+ const before={sha256:'old',standby:{approved:true},observerRecovery:{enabled:true,workflowId:420165650}};
+ assert.deepEqual(observerRecoveryInstallFields(before,{}),{});
+ const enabled=observerRecoveryInstallFields(before,{observerRecovery:{enabled:true,workflowId:420165650}});
+ assert.deepEqual(enabled,{observerRecovery:{enabled:true,workflowId:420165650}});
+ assert.deepEqual({...before,...observerRecoveryInstallFields(before,{})},before);
+ assert.deepEqual(observerRecoveryInstallFields(before,{observerRecovery:{enabled:false,workflowId:420165650}}),{observerRecovery:{enabled:false,workflowId:420165650}});
+ for(const observerRecovery of [null,{}, {enabled:true,workflowId:1},{enabled:'true',workflowId:420165650},{enabled:true,workflowId:420165650,token:'unexpected'}])
+  assert.throws(()=>observerRecoveryInstallFields(before,{observerRecovery}),/RECOVERY_INSTALL_OBSERVER_SCOPE_INVALID/);
+ const source=fs.readFileSync(new URL('../tools/install-recovery-lane.mjs',import.meta.url),'utf8');
+ assert.ok(source.indexOf('const observerFields=observerRecoveryInstallFields(before,spec)')<source.indexOf("const claim=area+'/claim-'"));
+ assert.match(source,/const next=\{\.\.\.before,\.\.\.observerFields,/);
+});

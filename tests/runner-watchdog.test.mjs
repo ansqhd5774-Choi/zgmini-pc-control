@@ -270,3 +270,170 @@ test('handoff GitHub I/O yields to independent timers and retains limits',async(
  callback(null,'[]');assert.equal(await pending,'[]');
  await assert.rejects(handoffGhRead([],(_e,_a,_o,done)=>done(Error('offline'))),/offline/);
 });
+
+ 
+import {decideObserverRecovery} from '../tools/runner-watchdog.mjs';
+test('Observer gap candidate is scoped, read-only and independent of PC locks',()=>{
+ const now=Date.parse('2026-12-10T09:10:00Z');
+ const input={now,workflow:{id:420165650,path:'.github/workflows/agent-handoff-proactive-diagnostics.yml',state:'active'},
+  inventory:{complete:true,observedAt:now,coveredSince:now-3600000,runs:[]},
+  claim:{verified:true,state:'CLEAR'}};
+ const decide=overrides=>decideObserverRecovery({...input,...overrides});
+ const candidate=decide({});
+ assert.deepEqual(candidate,{action:'CANDIDATE_ONLY',reason:'SCHEDULE_GAP',slot:Date.parse('2026-12-10T08:39:00Z')});
+ assert.deepEqual(decide({controllerLocked:true,writerLocked:true,runnerBusy:true}),candidate);
+ for(const state of ['PENDING','UNKNOWN','COMPLETE'])assert.equal(decide({claim:{verified:true,state}}).reason,'RECOVERY_ALREADY_RECORDED');
+ assert.equal(decide({claim:{verified:false,state:'CLEAR'}}).reason,'CLAIM_UNVERIFIED');
+ assert.equal(decide({workflow:{...input.workflow,state:'disabled_manually'}}).reason,'WORKFLOW_INACTIVE');
+ assert.equal(decide({workflow:{...input.workflow,id:1}}).reason,'WORKFLOW_IDENTITY_UNVERIFIED');
+ for(const inventory of [{...input.inventory,complete:false},{...input.inventory,observedAt:now-60001},{...input.inventory,coveredSince:now}])
+  assert.equal(decide({inventory}).reason,'INVENTORY_UNVERIFIED');
+ const run={id:123,workflow_id:420165650,head_branch:'main',created_at:new Date(now-120000).toISOString(),event:'schedule',status:'completed',conclusion:'failure'};
+ assert.equal(decide({inventory:{...input.inventory,runs:[run]}}).reason,'RUN_ALREADY_OBSERVED');
+ assert.equal(decide({inventory:{...input.inventory,runs:[{...run,status:'queued'}]}}).reason,'ACTIVE_OR_UNKNOWN_RUN');
+ assert.equal(decide({inventory:{...input.inventory,runs:[{...run,workflow_id:1}]}}).reason,'INVENTORY_UNVERIFIED');
+ assert.equal(decide({inventory:{...input.inventory,runs:[{...run,event:'issues'}]}}).action,'CANDIDATE_ONLY');
+});
+
+import {createObserverRecoveryJournal,recoverObserverOnce} from '../tools/runner-watchdog.mjs';
+test('Observer durable intent prevents a replay after ambiguous POST and restart',async()=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'zgmini-observer-recovery-'));
+ try{
+  const now=Date.parse('2026-12-10T09:10:00Z');
+  const snapshot={now,workflow:{id:420165650,path:'.github/workflows/agent-handoff-proactive-diagnostics.yml',state:'active'},inventory:{complete:true,observedAt:now,coveredSince:now-3600000,runs:[]},claim:{verified:true,state:'CLEAR'}};
+  const auth={verified:true,actionsWrite:true,ownerId:327938088,ownerLogin:'ansqhd5774-Choi',repositoryId:1442936296};
+  let calls=0;
+  const io={authorization:async()=>auth,readSnapshot:async()=>snapshot,dispatch:async()=>{calls++;throw Error('timeout');}};
+  assert.equal((await recoverObserverOnce({snapshot,journal:createObserverRecoveryJournal(root),io})).status,'OUTCOME_UNKNOWN');
+  const next={...snapshot,now:now+3600000,inventory:{...snapshot.inventory,observedAt:now+3600000}};
+  assert.equal((await recoverObserverOnce({snapshot:next,journal:createObserverRecoveryJournal(root),io})).code,'OBSERVER_NO_REPLAY');
+  assert.equal(calls,1);
+ }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
+test('Observer accepted run is reconciled by exact ID and terminal receipt',async()=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'zgmini-observer-recovery-'));
+ try{
+  const now=Date.parse('2026-12-10T09:10:00Z');
+  const snapshot={now,workflow:{id:420165650,path:'.github/workflows/agent-handoff-proactive-diagnostics.yml',state:'active'},inventory:{complete:true,observedAt:now,coveredSince:now-3600000,runs:[]},claim:{verified:true,state:'CLEAR'}};
+  const auth={verified:true,actionsWrite:true,ownerId:327938088,ownerLogin:'ansqhd5774-Choi',repositoryId:1442936296};
+  let calls=0,run={id:123,workflow_id:420165650,head_branch:'main',event:'workflow_dispatch',actor:{id:327938088,login:'ansqhd5774-Choi'},status:'in_progress',created_at:new Date(now).toISOString()};
+  const io={authorization:async()=>auth,readSnapshot:async()=>snapshot,dispatch:async v=>{assert.equal(v.workflowId,420165650);assert.equal(v.ref,'main');assert.match(v.requestId,/^[a-f0-9-]{36}$/);calls++;return {workflow_run_id:123};},readRun:async id=>{assert.equal(id,123);return run;}};
+  const execute=(override={})=>recoverObserverOnce({snapshot,journal:createObserverRecoveryJournal(root),io:{...io,...override}});
+  assert.equal((await execute({authorization:async()=>({...auth,actionsWrite:false})})).code,'OBSERVER_AUTH_UNVERIFIED');
+  assert.equal((await execute()).status,'ACCEPTED');
+  assert.equal((await execute()).status,'PENDING');
+  run={...run,status:'completed',conclusion:'failure',id:124};
+  assert.equal((await execute()).status,'PENDING');
+  run={...run,id:123};
+  assert.deepEqual(await execute(),{status:'TERMINAL',runId:123,conclusion:'failure'});
+  assert.equal((await execute()).code,'OBSERVER_ALREADY_CLAIMED');
+  assert.equal(calls,1);
+ }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
+
+import {matchObserverRecoveryRun} from '../tools/runner-watchdog.mjs';
+test('Observer lost ACK is reconciled only by exact unique dispatch correlation',async()=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'zgmini-observer-recovery-'));
+ try{
+  const now=Date.parse('2026-12-10T09:10:00Z');
+  const journal=createObserverRecoveryJournal(root);
+  const intent=journal.claim(now-1800000,now);
+  const run={id:432,workflow_id:420165650,head_branch:'main',event:'workflow_dispatch',
+    actor:{id:327938088,login:'ansqhd5774-Choi'},created_at:new Date(now).toISOString(),
+    display_title:'ZGMINI Observer recovery '+intent.requestId,status:'completed',conclusion:'success'};
+  const inventory={complete:true,runs:[run]};
+  assert.equal(matchObserverRecoveryRun(intent,inventory).id,432);
+  for(const bad of [{complete:false,runs:[run]},{complete:true,runs:[run,{...run,id:433}]},
+    {complete:true,runs:[{...run,display_title:'ordinary dispatch'}]},
+    {complete:true,runs:[{...run,actor:{id:1,login:'other'}}]}])
+   assert.equal(matchObserverRecoveryRun(intent,bad),null);
+  let dispatches=0;
+  const io={readRecoveryRuns:async()=>inventory,readRun:async id=>{assert.equal(id,432);return run;},dispatch:async()=>{dispatches++;}};
+  assert.deepEqual(await recoverObserverOnce({journal,io}),{status:'TERMINAL',runId:432,conclusion:'success'});
+  assert.equal(dispatches,0);assert.equal(journal.read(),null);
+ }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
+test('Observer workflow correlation input preserves original admission and concurrency',()=>{
+ const flow=fs.readFileSync(new URL('../.github/workflows/agent-handoff-proactive-diagnostics.yml',import.meta.url),'utf8');
+ assert.match(flow,/recovery_request_id:/);
+ assert.match(flow,/ZGMINI Observer recovery \{0\}/);
+ assert.match(flow,/group: zgmini-proactive-diagnostics-ledger/);
+ assert.match(flow,/github\.actor_id == 327938088/);
+ assert.match(flow,/cron: '9,24,39,54 \* \* \* \*'/);
+});
+
+import {createObserverGithubIo} from '../tools/runner-watchdog.mjs';
+test('Observer GitHub CLI adapter pins repository, owner, workflow and API method',async()=>{
+ const now=Date.parse('2026-12-10T09:10:00Z'),calls=[];
+ const uuid='12345678-1234-4234-8234-123456789abc';
+ const run=async a=>{
+  calls.push(a);
+  const ep=a[a.indexOf('--method')+2]==='--include'?a[a.indexOf('--method')+3]:a[a.indexOf('--method')+2];
+  if(ep==='user')return 'HTTP/2 200 OK\r\nX-OAuth-Scopes: repo, read:org\r\n\r\n'+JSON.stringify({id:327938088,login:'ansqhd5774-Choi'});
+  if(ep==='repos/ansqhd5774-Choi/zgmini-pc-control')return JSON.stringify({id:1442936296,full_name:'ansqhd5774-Choi/zgmini-pc-control',owner:{id:327938088,login:'ansqhd5774-Choi'},default_branch:'main',permissions:{push:true}});
+  if(ep.endsWith('/workflows/420165650'))return JSON.stringify({id:420165650,path:'.github/workflows/agent-handoff-proactive-diagnostics.yml',state:'active'});
+  if(ep.includes('/runs?'))return JSON.stringify({total_count:0,workflow_runs:[]});
+  if(ep.endsWith('/dispatches'))return JSON.stringify({workflow_run_id:432});
+  throw Error('unexpected endpoint');
+ };
+ const io=createObserverGithubIo({run,clock:()=>now,journal:{read:()=>null}});
+ assert.equal((await io.authorization()).actionsWrite,true);
+ assert.equal((await io.readSnapshot()).inventory.complete,true);
+ await assert.rejects(()=>io.dispatch({workflowId:1,ref:'main',requestId:uuid}),/INPUT_INVALID/);
+ assert.deepEqual(await io.prepareDispatch(),{ready:true});
+ assert.equal((await io.dispatch({workflowId:420165650,ref:'main',requestId:uuid})).workflow_run_id,432);
+ await assert.rejects(()=>io.dispatch({workflowId:420165650,ref:'main',requestId:uuid}),/PREFLIGHT_EXPIRED/);
+ const posts=calls.filter(a=>a.includes('POST'));assert.equal(posts.length,1);
+ assert.ok(posts[0].includes('repos/ansqhd5774-Choi/zgmini-pc-control/actions/workflows/420165650/dispatches'));
+ assert.ok(posts[0].includes('inputs[recovery_request_id]='+uuid));
+ assert.ok(calls.every(a=>a.includes('github.com')&&a.includes('X-GitHub-Api-Version: 2026-03-10')));
+ const denied=createObserverGithubIo({run:async()=> 'HTTP/2 200 OK\r\nX-OAuth-Scopes: read:org\r\n\r\n'+JSON.stringify({id:327938088,login:'ansqhd5774-Choi'})});
+ assert.equal((await denied.authorization()).verified,false);
+});
+
+test('Observer preflight failure and changed last snapshot do not create a durable intent',async()=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'zgmini-observer-recovery-'));
+ try{
+  const now=Date.parse('2026-12-10T09:10:00Z'),journal=createObserverRecoveryJournal(root);
+  const snapshot={now,workflow:{id:420165650,path:'.github/workflows/agent-handoff-proactive-diagnostics.yml',state:'active'},inventory:{complete:true,observedAt:now,coveredSince:now-3600000,runs:[]},claim:{verified:true,state:'CLEAR'}};
+  const auth={verified:true,actionsWrite:true,ownerId:327938088,ownerLogin:'ansqhd5774-Choi',repositoryId:1442936296};
+  let posts=0,reads=0;
+  const io={authorization:async()=>auth,readSnapshot:async()=>snapshot,prepareDispatch:async()=>({ready:false,code:'OBSERVER_ACTIVE_OR_UNKNOWN'}),dispatch:async()=>{posts++;return {workflow_run_id:99};}};
+  assert.equal((await recoverObserverOnce({snapshot,journal,io})).code,'OBSERVER_ACTIVE_OR_UNKNOWN');
+  assert.equal(journal.read(),null);
+  io.prepareDispatch=async()=>({ready:true});
+  io.readSnapshot=async()=>++reads===1?snapshot:{...snapshot,inventory:{...snapshot.inventory,complete:false}};
+  assert.equal((await recoverObserverOnce({snapshot,journal,io})).code,'OBSERVER_SNAPSHOT_CHANGED');
+  assert.equal(journal.read(),null);assert.equal(posts,0);
+  io.readSnapshot=async()=>snapshot;
+  assert.equal((await recoverObserverOnce({snapshot,journal,io})).status,'ACCEPTED');
+  assert.equal(posts,1);
+ }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
+
+test('Observer expired preparation retires only a provably unsent intent',async()=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'zgmini-observer-recovery-'));
+ try{
+  const now=Date.parse('2026-12-10T09:10:00Z'),journal=createObserverRecoveryJournal(root);
+  const snapshot={now,workflow:{id:420165650,path:'.github/workflows/agent-handoff-proactive-diagnostics.yml',state:'active'},inventory:{complete:true,observedAt:now,coveredSince:now-3600000,runs:[]},claim:{verified:true,state:'CLEAR'}};
+  const auth={verified:true,actionsWrite:true,ownerId:327938088,ownerLogin:'ansqhd5774-Choi',repositoryId:1442936296};
+  let clock=now,posts=0;
+  const cli=createObserverGithubIo({clock:()=>clock,journal,run:async a=>{if(a.includes('POST'))posts++;throw Error('unexpected');}});
+  const io={authorization:async()=>auth,readSnapshot:async()=>snapshot,prepareDispatch:async()=>({ready:true}),dispatch:cli.dispatch};
+  assert.equal((await recoverObserverOnce({snapshot,journal,io})).code,'OBSERVER_PREFLIGHT_EXPIRED');
+  assert.equal(journal.read(),null);assert.equal(posts,0);
+  assert.equal(fs.readdirSync(root).filter(f=>f.startsWith('observer-recovery-not-sent-')).length,1);
+  io.dispatch=async()=>{throw Error('OBSERVER_PREFLIGHT_EXPIRED');};
+  assert.equal((await recoverObserverOnce({snapshot,journal,io})).code,'OBSERVER_NO_REPLAY');
+  assert.notEqual(journal.read(),null);
+ }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
+test('Observer poll integration is separately scoped and reuses existing timer',()=>{
+ const source=fs.readFileSync(new URL('../tools/runner-watchdog.mjs',import.meta.url),'utf8');
+ assert.match(source,/installed\.observerRecovery\?\.enabled!==true/);
+ assert.match(source,/observerPolling=true/);
+ assert.match(source,/finally\{observerPolling=false;\}/);
+ assert.match(source,/void pollIndependentInstalledRecovery\(\);void pollObserver\(\);/);
+ const rotation=source.slice(source.indexOf('function rotateRecoveryWatchdog()'),source.indexOf('ensureRecoveryLane();setInterval(ensureRecoveryLane'));
+ assert.doesNotMatch(rotation,/observerPolling/);
+});

@@ -1,4 +1,5 @@
 name: ZGMINI Proactive GitHub Diagnostics
+run-name: ${{ github.event_name == 'workflow_dispatch' && inputs.recovery_request_id != '' && format('ZGMINI Observer recovery {0}', inputs.recovery_request_id) || 'ZGMINI Proactive GitHub Diagnostics' }}
 on:
   # Source pushes use PR CI; periodic and authenticated owner diagnostic paths remain.
   # Existing schedule remains the 15-minute periodic path.
@@ -7,7 +8,13 @@ on:
     types: [labeled]
   schedule:
     - cron: '9,24,39,54 * * * *'
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      recovery_request_id:
+        description: Optional Observer recovery correlation UUID
+        required: false
+        type: string
+        default: ''
 permissions: {}
 jobs:
   newest-first-diagnostic-scanner:
