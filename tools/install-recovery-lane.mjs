@@ -204,17 +204,21 @@ async function preReconcileOriginal(spec,source,installedRaw,old){
   }
  });
 }
-export async function install(source){
+export async function install(source,{onStage=()=>{}}={}){
+ onStage('OPERATOR_ENVIRONMENT');
  need(process.platform==='win32'&&!process.env.GITHUB_ACTIONS&&!process.env.RUNNER_NAME,'RECOVERY_INSTALL_OPERATOR_REQUIRED');
  need(/^[a-f0-9]{40}$/.test(source??''),'RECOVERY_INSTALL_SOURCE_INVALID');
+ onStage('MAIN_MANIFEST');
  const rel='approvals/recovery-lanes/'+source+'.json',raw=git(['show','HEAD:'+rel]),spec=JSON.parse(raw);
  const remote=JSON.parse(cmd('gh',['api','repos/'+repository+'/contents/'+rel+'?ref=main']));
  need(Buffer.from(remote.content??'','base64').equals(raw),'RECOVERY_INSTALL_MAIN_SPEC_DRIFT');
  need(spec.schema==='ZGMINI_RECOVERY_LANE_INSTALL_V1'&&spec.sourceSha===source&&
   spec.operation==='WATCHDOG_RECOVERY_LANE_ONLY'&&spec.files&&Object.keys(spec.files).length===files.length,
   'RECOVERY_INSTALL_SPEC_INVALID');
+ onStage('SOURCE_INTEGRITY');
  git(['merge-base','--is-ancestor',source,'HEAD']);
  for(const f of files){direct(path.join(repo,f));need(sha(git(['show',source+':'+f]))===spec.files[f]&&sha(fs.readFileSync(path.join(repo,f)))===spec.files[f],'RECOVERY_INSTALL_SOURCE_DRIFT');}
+ onStage('INSTALLED_PREIMAGE');
  direct(home,true);direct(maintenance,true);
  const installedFile=home+'/INSTALL.json',watch=home+'/runner-watchdog.mjs',worker=home+'/independent-recovery-lane.mjs';
  direct(installedFile);direct(watch);
@@ -222,14 +226,18 @@ export async function install(source){
  const installedRaw=fs.readFileSync(installedFile),before=JSON.parse(installedRaw),old=fs.readFileSync(watch);
  const observerFields=observerRecoveryInstallFields(before,spec);
  need(sha(installedRaw)===spec.installedManifestSha256&&sha(old)===spec.installedWatchdogSha256&&sha(old)===before.sha256,'RECOVERY_INSTALL_PREIMAGE_DRIFT');
+ onStage('MAINTENANCE_INTEGRITY');
  for(const [p,h] of Object.entries(read(maintenance+'/MAINTENANCE_INSTALL.json').files)){
   direct(path.join(maintenance,p));need(sha(fs.readFileSync(path.join(maintenance,p)))===h,'RECOVERY_INSTALL_MAINTENANCE_DRIFT');
  }
+ onStage('OPERATOR_ANCESTRY');
  need(cmd('cscript.exe',['//NoLogo',maintenance+'/tools/maintenance-ancestry.vbs','OPERATOR',String(process.pid),'0']).trim()==='INDEPENDENT_OPERATOR','RECOVERY_INSTALL_OPERATOR_UNVERIFIED');
+ onStage('WATCHDOG_ORIGIN');
  const owner=read(home+'/receiver/owner.json'),helper=path.join(repo,'watchdog-b/guardian-rotate.vbs');
  const cooperative=before.recoveryLane?.cooperativeRotation===true;
  need(alive(owner.pid)&&cmd('cscript.exe',['//NoLogo',helper,cooperative?'ATTEST':'PROBE',String(owner.pid)]).trim()===(cooperative?'WATCHDOG_RUNTIME_ATTESTED':'WATCHDOG_ROTATION_VERIFIED'),
   'RECOVERY_INSTALL_WATCHDOG_ORIGIN_UNVERIFIED');
+ onStage('INSTALL_LEASE');
  const leaseDir=maintenance+'/leases/controller-install';
  // The original finalizer must succeed against the unmodified Watchdog
  // manifest before the update is allowed to stage any replacement bytes.
@@ -255,8 +263,10 @@ export async function install(source){
    digests:{ownerSha256:sha(ownerBytes),markerSha256:sha(markerBytes),ledgerSha256:sha(ledgerBytes)}});
  }
  need(leaseCas(),'RECOVERY_INSTALL_LIVE_OR_CHANGED_INSTALL');
+ onStage('PROTECTION_AND_ACL');
  const {protection}=await import('./install-runner-watchdog.mjs');
  const protectedBefore=protection(),sourceAcl=acl(watch),manifestAcl=acl(installedFile);
+ onStage('INSTALL_CLAIM');
  const area=home+'/recovery-lane-install';fs.mkdirSync(area,{recursive:true});direct(area,true);
  const claim=area+'/claim-'+source;fs.mkdirSync(claim); // Exclusive, durable B effect claim.
  const record={schema:'ZGMINI_RECOVERY_LANE_INSTALL_RESULT_V1',sourceSha:source,status:'PREPARED',at:new Date().toISOString(),oldPid:owner.pid,
@@ -278,6 +288,7 @@ export async function install(source){
  if(oldVerifier){direct(verifier);fs.writeFileSync(claim+'/verifier.before.mjs',oldVerifier,{flag:'wx'});}
  const activeRecovery=maintenance+'/leases/controller-recovery/owner.json';
  need(!fs.existsSync(activeRecovery)||alive(read(activeRecovery).pid)===false,'RECOVERY_INSTALL_RECOVERY_EFFECT_RUNNING');
+ onStage('STAGE_FILES');
  const watchStage=home+'/watchdog-'+randomUUID()+'.staged',manifestStage=home+'/install-'+randomUUID()+'.staged',workerStage=home+'/recovery-'+randomUUID()+'.staged';
  fs.copyFileSync(watch,watchStage);fs.copyFileSync(installedFile,manifestStage);
  if(oldWorker)fs.copyFileSync(worker,workerStage);
@@ -292,6 +303,7 @@ export async function install(source){
  need(fs.readFileSync(installedFile).equals(installedRaw)&&sha(fs.readFileSync(watch))===before.sha256&&
   read(home+'/receiver/owner.json').nonce===owner.nonce&&leaseCas()&&JSON.stringify(protection())===JSON.stringify(protectedBefore),
   'RECOVERY_INSTALL_FINAL_CAS_DRIFT');
+ onStage('EFFECT_CAS');
  const release=acquireRecoveryLaneUpdate(area,source); // Serialize different revisions too.
  // A second prewrite CAS closes the window while acquiring the shared update lane.
  let activationSignalled=false;
@@ -299,6 +311,7 @@ export async function install(source){
   need(fs.readFileSync(installedFile).equals(installedRaw)&&sha(fs.readFileSync(watch))===before.sha256&&
    (!oldWorker||sha(fs.readFileSync(worker))===spec.installedRecoveryModuleSha256)&&leaseCas(),
    'RECOVERY_INSTALL_PREWRITE_CAS_DRIFT');
+  onStage('FILE_REPLACEMENT');
   fs.renameSync(workerStage,worker);
   const verifierStage=home+'/verifier-'+randomUUID()+'.staged';
   if(oldVerifier)fs.copyFileSync(verifier,verifierStage);else fs.writeFileSync(verifierStage,'',{flag:'wx'});
@@ -310,6 +323,7 @@ export async function install(source){
    JSON.stringify(protection())===JSON.stringify(protectedBefore),'RECOVERY_INSTALL_POSTWRITE_DRIFT');
   // A timeout here is already an uncertain signal: do not roll back bytes a
   // restarted Guardian may be executing. The durable staged record is retained.
+  onStage('GUARDIAN_ACTIVATION');
   activationSignalled=true;
   if(cooperative)fs.writeFileSync(home+'/RECOVERY_LANE_ROTATE.json',JSON.stringify({pid:owner.pid,nonce:owner.nonce,installerPid:process.pid,sourceSha:source})+'\n',{flag:'wx'});
   else need(cmd('cscript.exe',['//NoLogo',helper,'ACTIVATE',String(owner.pid)]).trim()==='WATCHDOG_ROTATION_SIGNALLED','RECOVERY_INSTALL_ACTIVATION_UNKNOWN');
@@ -351,7 +365,43 @@ export async function install(source){
   if(rolledBack)release();throw e;
  }
 }
+// The staged installer owns this independent diagnostic receipt; it survives
+// worker exit and does not depend on stdout, inherited handles or a new runner.
+// Only fixed stage and error codes leave the exception boundary.
+export function projectRecoveryInstallerExit({source,stage,error}){
+ const knownCode=typeof error?.code==='string'&&/^RECOVERY_INSTALL_[A-Z0-9_]{1,70}$/.test(error.code);
+ const systemCodes=new Set(['ENOENT','EACCES','EPERM','EEXIST','EBUSY','ETIMEDOUT','ENOSPC']);
+ return {schema:'ZGMINI_RECOVERY_INSTALL_EXIT_V1',sourceSha:source,stage,
+  status:error?'AUTOMATION_BLOCKED':'RETURNED',exitCode:error?2:0,
+  code:error?(knownCode?error.code:systemCodes.has(error.code)?'RECOVERY_INSTALL_SYSTEM_'+error.code:
+   Number.isInteger(error.status)?'RECOVERY_INSTALL_CHILD_EXIT_NONZERO':'RECOVERY_INSTALL_UNVERIFIED'):'RECOVERY_INSTALL_RETURNED',
+  ...(error&&Number.isInteger(error.status)&&error.status>=0&&error.status<=255?{childExitCode:error.status}:{}),
+  at:new Date().toISOString()};
+}
+function preserveInstallerExit(receipt){
+ // Only the authenticated request's fixed staged source directory may receive
+ // diagnostics. Failure to write diagnostics never changes the effect outcome.
+ try{
+  const base=path.dirname(repo),fixed=path.resolve(home,'recovery-lane','sources');
+  if(path.resolve(base)!==fixed||!/^pc-[a-f0-9-]{36}$/.test(path.basename(repo))||
+     !/^[a-f0-9]{40}$/.test(receipt.sourceSha??''))return;
+  direct(repo,true);
+  const file=path.join(repo,'recovery-installer-exit.json');
+  const fd=fs.openSync(file,'wx',0o600);
+  try{fs.writeFileSync(fd,JSON.stringify(receipt)+'\n');fs.fsyncSync(fd);}finally{fs.closeSync(fd);}
+ }catch{/* preserve original outcome; no overwrite or retry */}
+}
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
- try{console.log(JSON.stringify(await (process.argv[2]==='--resume-activation'&&process.argv.length===4?
-  resumeRecoveryActivation(process.argv[3]):install(process.argv[2]))));}catch(e){console.log(JSON.stringify({status:'AUTOMATION_BLOCKED',code:/^[A-Z0-9_]+$/.test(e.code??'')?e.code:'RECOVERY_INSTALL_UNVERIFIED'}));process.exitCode=2;}
+ const resume=process.argv[2]==='--resume-activation'&&process.argv.length===4;
+ let stage=resume?'RESUME_ACTIVATION':'START';
+ const source=resume?process.argv[3]:process.argv[2];
+ try{
+  const result=await (resume?resumeRecoveryActivation(source):install(source,{onStage:s=>{stage=s;}}));
+  if(!resume)preserveInstallerExit(projectRecoveryInstallerExit({source,stage}));
+  console.log(JSON.stringify(result));
+ }catch(e){
+  const receipt=projectRecoveryInstallerExit({source,stage,error:e});
+  if(!resume)preserveInstallerExit(receipt);
+  console.log(JSON.stringify({status:receipt.status,code:receipt.code,stage:receipt.stage}));process.exitCode=2;
+ }
 }

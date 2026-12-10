@@ -505,16 +505,63 @@ async function publishRecovery(r,record,preflight=false){
  const comments=JSON.parse(await run(gh,['api','--paginate','--slurp','repos/'+repository+'/issues/'+r.issueNumber+'/comments?per_page=100'])).flat();
  if(comments.some(c=>c.user?.id===327938088&&c.body?.startsWith(marker)))return;
  const publicResult={requestId:record.requestId,originalRequestId:record.originalRequestId,status:record.status,code:record.code,
-  leaseArchived:record.leaseArchived??false,originalRequestRetried:false,historicalPostcheck:record.historicalPostcheck??'UNCHANGED'};
+  leaseArchived:record.leaseArchived??false,originalRequestRetried:false,historicalPostcheck:record.historicalPostcheck??'UNCHANGED',
+  ...(record.operation==='recovery-lane-update'&&record.installerDiagnostic&&
+      /^RECOVERY_INSTALL_[A-Z0-9_]{1,70}$/.test(record.installerDiagnostic.code??'')?
+   {installerDiagnostic:{stage:record.installerDiagnostic.stage,code:record.installerDiagnostic.code,exitCode:record.installerDiagnostic.exitCode}}:{})};
  await run(gh,['api','repos/'+repository+'/issues/'+r.issueNumber+'/comments','--method','POST','-f','body='+marker+'\nIndependent recovery executor\n```json\n'+JSON.stringify(publicResult,null,2)+'\n```']);
 }
 
 // The worker deliberately exits when its installed bytes change. An updater
 // must survive that exit and the subsequent cooperative Watchdog rotation.
 export function startRecoveryInstaller(directory,source,start=spawn){
- const child=start(node,[path.join(directory,'tools/install-recovery-lane.mjs'),source],
-  {cwd:directory,windowsHide:true,detached:true,stdio:'ignore'});
- child.on('error',()=>{});child.unref();return child;
+ // Keep the existing detached lifecycle. Diagnostic writes are best effort,
+ // fixed to the already authenticated staging directory, and never authorize
+ // a second execution or change the install outcome.
+ const preserve=(stage,error,exitCode)=>{
+  try{
+   direct(directory,true);
+   const code=stage==='SPAWN_ERROR'?
+    (['ENOENT','EACCES','EPERM','EAGAIN','EMFILE','ENFILE'].includes(error?.code)?
+     'RECOVERY_INSTALL_SPAWN_'+error.code:'RECOVERY_INSTALL_SPAWN_UNVERIFIED'):
+    'RECOVERY_INSTALL_PROCESS_EXIT';
+   write(path.join(directory,stage==='SPAWN_ERROR'?'recovery-installer-spawn-error.json':'recovery-installer-process-exit.json'),
+    {schema:'ZGMINI_RECOVERY_INSTALL_LAUNCH_V1',sourceSha:source,stage,code,
+     exitCode:Number.isInteger(exitCode)&&exitCode>=0&&exitCode<=255?exitCode:null,at:new Date().toISOString()},true);
+  }catch{/* Diagnostics must never interfere with the original effect. */}
+ };
+ let child;
+ try{
+  child=start(node,[path.join(directory,'tools/install-recovery-lane.mjs'),source],
+   {cwd:directory,windowsHide:true,detached:true,stdio:'ignore'});
+ }catch(e){preserve('SPAWN_ERROR',e);throw e;}
+ child.on('error',e=>preserve('SPAWN_ERROR',e));
+ child.on('exit',code=>preserve('PROCESS_EXIT',null,code));
+ child.unref();return child;
+}
+
+// A verified diagnostic is a failure observation, not proof that an effect
+// did not occur. No replay, release or new admission is derived from it.
+export function readRecoveryInstallerDiagnostic(directory,source){
+ const files=['recovery-installer-exit.json','recovery-installer-spawn-error.json','recovery-installer-process-exit.json'];
+ const stages=new Set(['START','OPERATOR_ENVIRONMENT','MAIN_MANIFEST','SOURCE_INTEGRITY','INSTALLED_PREIMAGE',
+  'MAINTENANCE_INTEGRITY','OPERATOR_ANCESTRY','WATCHDOG_ORIGIN','INSTALL_LEASE','PROTECTION_AND_ACL',
+  'INSTALL_CLAIM','STAGE_FILES','EFFECT_CAS','FILE_REPLACEMENT','GUARDIAN_ACTIVATION','SPAWN_ERROR','PROCESS_EXIT']);
+ for(const name of files){
+  try{
+   const file=path.join(directory,name);
+   if(fs.lstatSync(file).size>4096)continue;
+   const x=json(file);
+   if(x.sourceSha!==source||!stages.has(x.stage)||!/^RECOVERY_INSTALL_[A-Z0-9_]{1,70}$/.test(x.code??'')||
+      !Number.isFinite(Date.parse(x.at)))continue;
+   const installer=x.schema==='ZGMINI_RECOVERY_INSTALL_EXIT_V1'&&name===files[0]&&x.status==='AUTOMATION_BLOCKED'&&x.exitCode===2;
+   const spawn=x.schema==='ZGMINI_RECOVERY_INSTALL_LAUNCH_V1'&&name===files[1]&&x.stage==='SPAWN_ERROR';
+   const exit=x.schema==='ZGMINI_RECOVERY_INSTALL_LAUNCH_V1'&&name===files[2]&&x.stage==='PROCESS_EXIT'&&Number.isInteger(x.exitCode)&&x.exitCode>0&&x.exitCode<=255;
+   if(!installer&&!spawn&&!exit)continue;
+   return {stage:x.stage,code:x.code,exitCode:Number.isInteger(x.exitCode)&&x.exitCode>=0&&x.exitCode<=255?x.exitCode:null};
+  }catch{/* Legacy staging, missing receipts and invalid receipts remain unknown. */}
+ }
+ return null;
 }
 
 // Fixed self-update entry. It stages authenticated Main source and invokes only
@@ -601,6 +648,8 @@ async function processLaneUpdate(issue){
   startRecoveryInstaller(directory,r.sourceSha);
   for(let attempt=0;attempt<120;attempt++){
    if(await completed())break;
+   const diagnostic=readRecoveryInstallerDiagnostic(directory,r.sourceSha);
+   if(diagnostic){record={...record,installerDiagnostic:diagnostic};break;}
    await new Promise(resolve=>setTimeout(resolve,2000));
   }
   need(await completed(),'RECOVERY_LANE_UPDATE_OUTCOME_UNKNOWN');
