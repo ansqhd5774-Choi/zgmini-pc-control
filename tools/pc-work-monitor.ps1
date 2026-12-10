@@ -237,7 +237,30 @@ function Get-PCWorkSnapshot {
     Set-MonitorTaskGroups $tasks $raw $scheduled
     return [pscustomobject]@{Schema='ZGMINI_PC_WORK_MONITOR_V1';At=$now.ToUniversalTime().ToString('o');Memory=[pscustomobject]@{
         TotalGB=[Math]::Round($os.TotalVisibleMemorySize/1MB,2);UsedGB=[Math]::Round(($os.TotalVisibleMemorySize-$os.FreePhysicalMemory)/1MB,2);FreeMB=[Math]::Round($os.FreePhysicalMemory/1KB)
-    };Tasks=$tasks;Services=$services;RecentRecords=$recent;MemoryLeaders=$memoryLeaders;ScheduledTasks=$scheduled;InstallLeasePresent=(Test-Path -LiteralPath (Join-Path $Root 'automation\pc-maintenance\leases\controller-install'))}
+    };Tasks=$tasks;Services=$services;ComponentPresence=[pscustomobject]@{
+        RunnerIdentity=@($raw | Where-Object {
+            $_.Name -match '^Runner\.Listener(\.exe)?$' -and $_.ExecutablePath
+        } | ForEach-Object {
+            [pscustomobject]@{Path=$_.ExecutablePath;Started=([datetime]$_.CreationDate).ToUniversalTime().ToString('o')}
+        })
+
+        RunnerPaths=@($raw | Where-Object {
+            $_.Name -match '^Runner\.Listener(\.exe)?$' -and
+            $_.ExecutablePath
+        } | ForEach-Object { $_.ExecutablePath })
+        RunnerListener=@($raw | Where-Object {
+            $_.Name -match '^Runner\.Listener(\.exe)?$'
+        }).Count
+        RunnerWorker=@($raw | Where-Object {
+            $_.Name -match '^Runner\.Worker(\.exe)?$'
+        }).Count
+        Cline=@($raw | Where-Object {
+            $_.Name -match '^cline(\.exe)?$'
+        }).Count
+        Ollama=@($raw | Where-Object {
+            $_.Name -match '^ollama(\.exe)?$'
+        }).Count
+    };RecentRecords=$recent;MemoryLeaders=$memoryLeaders;ScheduledTasks=$scheduled;InstallLeasePresent=(Test-Path -LiteralPath (Join-Path $Root 'automation\pc-maintenance\leases\controller-install'))}
 }
 function Show-MonitorWorkRows($Tasks) {
     foreach ($task in $Tasks) {
@@ -251,9 +274,1248 @@ function Show-MonitorWorkRows($Tasks) {
         if ($task.HeartbeatAt -or $task.LastObservedActivityAt) { Write-Host "  진행 보고: $($task.HeartbeatAt) | 관찰된 최근 CPU/IO: $($task.LastObservedActivityAt)" }
     }
 }
-function Show-PCWorkSnapshot($Snapshot) {
-    Clear-Host
+
+# ZGMINI_COMPONENT_HEALTH_V2
+
+$script:ZgHealthObservations = @{}
+
+function Get-ZgComponentHealth($Service) {
+
+    $State = ([string]$Service.State).Trim().ToUpperInvariant()
+    $Code = ([string]$Service.Code).Trim().ToUpperInvariant()
+    $Age = $Service.AgeSeconds
+
+    $Failure = (
+        $State -match '^(FAILED|FAIL|ERROR|FAULTED|CRASHED|UNHEALTHY)$' -or
+        $Code -match '(^|_)(FAILED|FAILURE|ERROR|FATAL|CRASHED|TIMEOUT)($|_)'
+    )
+
+    $Unknown = (
+        $State -match '^(UNKNOWN|UNAVAILABLE|STALE)$' -or
+        $Code -match '(^|_)(UNKNOWN|UNAVAILABLE|STALE)($|_)'
+    )
+
+    $Status = '확인 불가'
+    $Category = 'WARNING'
+
+    if ($null -eq $Age -or $Age -lt 0) {
+        $Status = '상태 기록 확인 불가'
+    }
+    elseif ($Age -gt (Get-ZgHealthAgeLimit $Service.Name)) {
+
+        if ($Failure) {
+            $Status = '최근 장애·기록 지연'
+            $Category = 'HISTORICAL'
+        }
+        else {
+            $Status = '상태 기록 지연'
+        }
+    }
+    elseif ($Failure) {
+        $Status = '장애'
+        $Category = 'FAULT'
+    }
+    elseif ($State -match '^(OFF|DISABLED)$') {
+        $Status = 'OFF'
+        $Category = 'OFF'
+    }
+    elseif ($State -match '^(PAUSED|SUSPENDED)$') {
+        $Status = '일시정지'
+    }
+    elseif ($State -match '^(STOPPED|EXITED|TERMINATED)$') {
+        $Status = '정지·원인 미확인'
+    }
+    elseif ($Unknown) {
+        $Status = '확인 불가'
+    }
+    elseif (
+        $State -match '^(QUEUED|PENDING|ACCEPTED)$'
+    ) {
+        $Status = '접수 대기'
+        $Category = 'WAIT'
+    }
+    elseif (
+        $State -match '^(RUNNING|BUSY|EXECUTING|PROCESSING)$'
+    ) {
+        $Status = '실행 중'
+        $Category = 'RUNNING'
+    }
+    elseif (
+        $State -match '^(IDLE|READY|WAITING|POLL_WAIT|STANDBY)$'
+    ) {
+        $Status = '대기'
+        $Category = 'WAIT'
+    }
+    elseif (
+        $State -match '^(LISTENING|HEALTHY|OK|ACTIVE|PASS)$'
+    ) {
+        $Status = '정상 보고'
+        $Category = 'OK'
+    }
+
+    return [pscustomobject]@{
+        Name       = $Service.Name
+        Status     = $Status
+        Category   = $Category
+        State      = $State
+        Code       = $Code
+        AgeSeconds = $Age
+    }
+}
+
+function New-ZgHealthRow {
+    param(
+        [string]$Name,
+        [string]$Status,
+        [string]$Category,
+        [string]$Detail = '',
+        [string]$Code = '',
+        $AgeSeconds = $null
+    )
+
+    [pscustomobject]@{
+        Name       = $Name
+        Status     = $Status
+        Category   = $Category
+        Detail     = $Detail
+        Code       = $Code
+        AgeSeconds = $AgeSeconds
+    }
+}
+
+function Get-ZgHealthColor([string]$Category) {
+
+    switch ($Category) {
+        'OK'         { return 'Green' }
+        'RUNNING'    { return 'Cyan' }
+        'OBSERVED'   { return 'Cyan' }
+        'WAIT'       { return 'Gray' }
+        'OFF'        { return 'DarkGray' }
+        'FAULT'      { return 'Red' }
+        'HISTORICAL' { return 'Yellow' }
+        default      { return 'Yellow' }
+    }
+}
+
+function Get-ZgDisplayWidth([string]$Text) {
+
+    $Width = 0
+
+    foreach ($Character in $Text.ToCharArray()) {
+
+        if ([int]$Character -ge 0x1100) {
+            $Width += 2
+        }
+        else {
+            $Width++
+        }
+    }
+
+    return $Width
+}
+
+function Format-ZgHealthName([string]$Name) {
+
+    $Padding = [math]::Max(
+        1,
+        24 - (Get-ZgDisplayWidth $Name)
+    )
+
+    return ($Name + (' ' * $Padding))
+}
+
+function Get-ZgObservationDuration($Row) {
+
+    $Key = [string]$Row.Name
+
+    if ($Row.Category -notin @(
+        'FAULT', 'WARNING', 'HISTORICAL'
+    )) {
+        $script:ZgHealthObservations.Remove($Key)
+        return ''
+    }
+
+    $Signature = "$($Row.Category)|$($Row.Status)|$($Row.Code)"
+    $Now = [datetime]::UtcNow
+
+    if (
+        !$script:ZgHealthObservations.ContainsKey($Key) -or
+        $script:ZgHealthObservations[$Key].Signature -ne $Signature
+    ) {
+        $script:ZgHealthObservations[$Key] = @{
+            Signature = $Signature
+            FirstSeen = $Now
+        }
+    }
+
+    $Elapsed = $Now -
+        $script:ZgHealthObservations[$Key].FirstSeen
+
+    return (
+        '관측 {0}분 {1}초' -f
+        [math]::Floor($Elapsed.TotalMinutes),
+        $Elapsed.Seconds
+    )
+}
+
+
+# ZGMINI_COMPONENT_HEALTH_V3
+
+$script:ZgV3Cache = $null
+$script:ZgV3CacheAt = [datetime]::MinValue
+$script:ZgOllamaTask = $null
+$script:ZgOllamaClient = $null
+$script:ZgOllamaLast = [datetime]::MinValue
+$script:ZgOllamaState = 'INITIALIZING'
+
+function Get-ZgHealthAgeLimit([string]$Name) {
+    switch ($Name) {
+        'Controller' { return 60 }
+        'Watchdog'   { return 60 }
+        '독립 접수'   { return 90 }
+        '복구 경로'   { return 120 }
+        '유지보수'    { return 300 }
+        default      { return 120 }
+    }
+}
+
+function Get-ZgV3Inventory {
+
+    if (
+        $null -ne $script:ZgV3Cache -and
+        ((Get-Date) - $script:ZgV3CacheAt).TotalSeconds -lt 60
+    ) {
+        return $script:ZgV3Cache
+    }
+
+    $ControllerDir = Join-Path $Root 'automation\pc-control\controller'
+    $RunnerDir = Join-Path $Root 'automation\pc-control\runners'
+
+    $Files = @(
+        Get-ChildItem -LiteralPath $ControllerDir `
+            -File -Filter '*.mjs' -ErrorAction Stop
+    )
+
+    $Readers = @(
+        $Files | Where-Object {
+            $_.Name -match 'readonly'
+        }
+    )
+
+    $Verifiers = @(
+        $Files | Where-Object {
+            $_.Name -match 'verif|validat|audit|attest|readback|integrity'
+        }
+    )
+
+    $Registered = @(
+        Get-ChildItem -LiteralPath $RunnerDir `
+            -Directory -ErrorAction Stop |
+        Where-Object {
+            Test-Path -LiteralPath (
+                Join-Path $_.FullName '.runner'
+            )
+        } |
+        ForEach-Object { $_.FullName }
+    )
+
+    $ClineModules = @(
+        $Files | Where-Object {
+            $_.Name -in @(
+                'cline-communication-readonly.mjs',
+                'cline-fixed-communication.mjs'
+            )
+        }
+    ).Count
+
+    $script:ZgV3Cache = [pscustomobject]@{
+        Readers = $Readers.Count
+        Verifiers = $Verifiers.Count
+        Registered = $Registered
+        ClineModules = $ClineModules
+    }
+
+    $script:ZgV3CacheAt = Get-Date
+
+    return $script:ZgV3Cache
+}
+
+function Get-ZgOllamaHealth {
+
+    try {
+        if (
+            $null -ne $script:ZgOllamaTask -and
+            $script:ZgOllamaTask.IsCompleted
+        ) {
+            try {
+                $Body = $script:ZgOllamaTask.GetAwaiter().GetResult()
+                $Data = $Body | ConvertFrom-Json -ErrorAction Stop
+
+                if (!$Data.version) {
+                    throw 'INVALID_VERSION_RESPONSE'
+                }
+
+                $script:ZgOllamaState = 'OK'
+            }
+            catch {
+                $script:ZgOllamaState = 'FAILED'
+            }
+            finally {
+                $script:ZgOllamaTask = $null
+            }
+        }
+
+        if (
+            $null -eq $script:ZgOllamaTask -and
+            ((Get-Date) - $script:ZgOllamaLast).TotalSeconds -ge 60
+        ) {
+            $script:ZgOllamaLast = Get-Date
+
+            if ($null -eq $script:ZgOllamaClient) {
+                Add-Type -AssemblyName System.Net.Http
+
+                $Handler = New-Object System.Net.Http.HttpClientHandler
+                $Handler.UseProxy = $false
+                $Handler.AllowAutoRedirect = $false
+
+                $script:ZgOllamaClient = New-Object `
+                    System.Net.Http.HttpClient -ArgumentList $Handler
+
+                $script:ZgOllamaClient.Timeout = `
+                    [TimeSpan]::FromSeconds(3)
+            }
+
+            $script:ZgOllamaTask = `
+                $script:ZgOllamaClient.GetStringAsync(
+                    'http://127.0.0.1:11434/api/version'
+                )
+        }
+    }
+    catch {
+        $script:ZgOllamaState = 'FAILED'
+        $script:ZgOllamaTask = $null
+    }
+
+    return $script:ZgOllamaState
+}
+
+# ZGMINI_COMPONENT_HEALTH_V4
+$script:ZgRateSamples=@{}
+$script:ZgRunnerLogCache=@{}
+function Get-ZgRateTrend($Name,$Remaining,$Reset,$At) {
+    if ($null -eq $At) { return $null }
+    $At=[datetime]$At
+    $Old=$script:ZgRateSamples[$Name]
+    if (!$Old -or $Old.Reset -ne $Reset -or $Remaining -gt $Old.Remaining) {
+        $script:ZgRateSamples[$Name]=@{Reset=$Reset;Remaining=$Remaining;At=$At;Rate=$null}
+        return $null
+    }
+    $Minutes=($At-$Old.At).TotalMinutes
+    if ($Minutes -gt 0) {
+        $Rate=if ($Remaining -eq 0 -or $Old.Remaining -eq 0) { $null } else { ($Old.Remaining-$Remaining)/$Minutes }
+        $script:ZgRateSamples[$Name]=@{Reset=$Reset;Remaining=$Remaining;At=$At;Rate=$Rate}
+        return $Rate
+    }
+    if ($Remaining -eq 0) { return $null }
+    return $Old.Rate
+}
+function Get-ZgRunnerLogState($Lines) {
+    $State='UNKNOWN'
+    foreach ($Line in $Lines) {
+        if ($Line -match '(?i)session deleted|runner connect error|connection.*fail|session.*fail|HTTP Status: (Conflict|Unauthorized|Forbidden)|reconnecting') { $State='ERROR' }
+        elseif ($Line -match '(?i)listening for jobs|runner reconnected') { $State='CONNECTED_RECORDED' }
+    }
+    return $State
+}
+function Get-ZgRunnerEvidenceRows($Snapshot,$Inventory) {
+    foreach ($Dir in $Inventory.Registered) {
+        $Seat=Split-Path -Leaf $Dir
+        $Exe=Join-Path $Dir 'bin\Runner.Listener.exe'
+        $Live=@($Snapshot.ComponentPresence.RunnerIdentity | Where-Object { $_.Path -eq $Exe })
+        if ($Live.Count -ne 1) {
+            New-ZgHealthRow "Runner $Seat" '실행 식별 불가' 'WARNING' "일치 $($Live.Count)개"
+            continue
+        }
+        try {
+            $Key="$Exe/$($Live[0].Started)"
+            $Cached=$script:ZgRunnerLogCache[$Key]
+            if (!$Cached -or ((Get-Date)-$Cached.At).TotalSeconds -ge 60) {
+                $Log=Get-ChildItem -LiteralPath (Join-Path $Dir '_diag') -Filter 'Runner_*.log' -File -ErrorAction Stop | Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 1
+                $State='UNKNOWN'
+                if ($Log -and $Log.Length -le 33554432 -and $Log.LastWriteTimeUtc -ge ([datetime]$Live[0].Started).ToUniversalTime()) {
+                    # Require log filename timestamp to belong to current listener lifetime.
+                    $M=[regex]::Match($Log.Name,'^Runner_(\d{8}-\d{6})-utc\.log$')
+                    if ($M.Success) {
+                        $LogStart=[datetime]::ParseExact($M.Groups[1].Value,'yyyyMMdd-HHmmss',[Globalization.CultureInfo]::InvariantCulture,[Globalization.DateTimeStyles]::AssumeUniversal).ToUniversalTime()
+                        if ($LogStart -ge ([datetime]$Live[0].Started).ToUniversalTime().AddSeconds(-10)) {
+                            $State=Get-ZgRunnerLogState @(if ($Log.Length -le 2097152) { Get-Content -LiteralPath $Log.FullName -ErrorAction Stop } else { Get-Content -LiteralPath $Log.FullName -Tail 400 -ErrorAction Stop })
+                        }
+                    }
+                }
+                if ($script:ZgRunnerLogCache.Count -gt 32) { $script:ZgRunnerLogCache.Clear() }
+                $Cached=@{At=Get-Date;State=$State}
+                $script:ZgRunnerLogCache[$Key]=$Cached
+            }
+            switch ($Cached.State) {
+                'ERROR' { New-ZgHealthRow "Runner $Seat" '마지막 연결 오류' 'WARNING' '현재 연결 미확정' }
+                'CONNECTED_RECORDED' { New-ZgHealthRow "Runner $Seat" '접수 연결 기록 있음' 'OBSERVED' '현재 연결 미확정' }
+                default { New-ZgHealthRow "Runner $Seat" '연결 근거 부족' 'WARNING' }
+            }
+        } catch { New-ZgHealthRow "Runner $Seat" '로그 확인 불가' 'WARNING' }
+    }
+}
+# END_ZGMINI_COMPONENT_HEALTH_V4
+
+function Get-ZgV3Rows($Snapshot) {
+
+    # Detect the existing recovery marker without changing it.
+
+    $RecoveryMarker = Join-Path $Root `
+        'automation\pc-maintenance\leases\controller-install\RECOVERY_REQUIRED.json'
+
+    if (Test-Path -LiteralPath $RecoveryMarker -PathType Leaf) {
+        New-ZgHealthRow `
+            '설치 복구' '복구 필요' 'FAULT' `
+            '' 'RECOVERY_REQUIRED'
+    }
+    elseif ($Snapshot.InstallLeasePresent) {
+        New-ZgHealthRow `
+            '설치 잠금' '잠금 존재' 'WARNING'
+    }
+    else {
+        New-ZgHealthRow `
+            '설치 잠금' '잠금 없음' 'OK'
+    }
+
+    try {
+        $Inventory = Get-ZgV3Inventory
+
+        New-ZgHealthRow `
+            '조회기' "$($Inventory.Readers)개 모듈 발견" `
+            'WARNING' '실행 검증 미확보'
+
+        New-ZgHealthRow `
+            '검증 관련 모듈' "$($Inventory.Verifiers)개 발견" `
+            'WARNING' '실행 검증 미확보'
+
+        Get-ZgRunnerEvidenceRows $Snapshot $Inventory
+        $Expected = @($Inventory.Registered).Count
+        $Matched = 0
+
+        foreach ($Dir in $Inventory.Registered) {
+            $RunnerExe = Join-Path $Dir 'bin\Runner.Listener.exe'
+
+            if (@(
+                $Snapshot.ComponentPresence.RunnerPaths |
+                Where-Object { $_ -eq $RunnerExe }
+            ).Count -gt 0) {
+                $Matched++
+            }
+        }
+
+        if ($Expected -eq 0) {
+            New-ZgHealthRow `
+                'Controller Runner' '등록 미확인' 'WARNING'
+        }
+        elseif ($Matched -lt $Expected) {
+            New-ZgHealthRow `
+                'Controller Runner' "$Matched/$Expected 관찰" `
+                'WARNING' '누락 또는 조회 불가'
+        }
+        else {
+            New-ZgHealthRow `
+                'Controller Runner' "$Matched/$Expected 관찰" `
+                'OBSERVED' '연결 미검증'
+        }
+
+        if ($Inventory.ClineModules -eq 2) {
+            New-ZgHealthRow `
+                'Cline 통신 모듈' '2/2 설치 관찰' 'OBSERVED'
+        }
+        else {
+            New-ZgHealthRow `
+                'Cline 통신 모듈' `
+                "$($Inventory.ClineModules)/2 발견" 'WARNING'
+        }
+    }
+    catch {
+        New-ZgHealthRow `
+            '모듈 인벤토리' '조회 실패' 'WARNING'
+    }
+
+    foreach ($Component in @(
+        @{Name='Standby';Pattern='^standby\.mjs$'},
+        @{Name='AI Router';Pattern='^zg-ai-router\.mjs$'},
+        @{Name='MCP';Pattern='^zg-mcp\.mjs$'}
+    )) {
+        $Count = @(
+            $Snapshot.Tasks | Where-Object {
+                $_.Stage -match $Component.Pattern
+            }
+        ).Count
+
+        if ($Count -gt 0) {
+            New-ZgHealthRow `
+                $Component.Name "$Count 개 관찰" 'OBSERVED'
+        }
+        else {
+            New-ZgHealthRow `
+                $Component.Name '실행 미확인' 'WARNING'
+        }
+    }
+
+    switch (Get-ZgOllamaHealth) {
+        'OK' {
+            New-ZgHealthRow `
+                'Ollama API' '정상 응답' 'OK'
+        }
+        'FAILED' {
+            New-ZgHealthRow `
+                'Ollama API' '응답 확인 실패' 'WARNING'
+        }
+        default {
+            New-ZgHealthRow `
+                'Ollama API' '확인 중' 'WARNING'
+        }
+    }
+}
+
+# END_ZGMINI_COMPONENT_HEALTH_V3
+
+# ZGMINI_COMPONENT_HEALTH_V5
+function Get-ZgV8BaseRows($Snapshot) {
+    foreach ($Service in $Snapshot.Services) {
+        $H = Get-ZgComponentHealth $Service
+        $Detail = if ($null -ne $H.AgeSeconds) { "$($H.AgeSeconds)초 전" } else { '기록 없음' }
+        if ($H.Status -eq '일시정지' -and $Snapshot.InstallLeasePresent) { $Detail += ' | 설치 잠금' }
+        $Code = if ($H.Category -in @('FAULT','WARNING','HISTORICAL')) { $H.Code } else { '' }
+        New-ZgHealthRow $H.Name $H.Status $H.Category $Detail $Code $H.AgeSeconds
+    }
+    $Extra = @(Get-ZgV3Rows $Snapshot)
+    $Seats = @($Extra | Where-Object { $_.Name -match '^Runner \d+$' })
+    $ControllerRunner = $Extra | Where-Object { $_.Name -eq 'Controller Runner' } | Select-Object -First 1
+    if ($Seats.Count -gt 0) {
+        $Good = @($Seats | Where-Object { $_.Category -eq 'OBSERVED' }).Count
+        $Bad = @($Seats | Where-Object { $_.Status -eq '마지막 연결 오류' })
+        $Uncertain = @($Seats | Where-Object { $_.Category -eq 'WARNING' -and $_.Status -ne '마지막 연결 오류' })
+        $Detail = "연결 기록 $Good/$($Seats.Count) | 현재 미확정"
+        $Code = ''
+        if ($Bad.Count) { $Code = '마지막 연결 오류: ' + (($Bad | ForEach-Object { $_.Name -replace '^Runner ','' }) -join ',') }
+        if ($Uncertain.Count) {
+            if ($Code) { $Code += ' | ' }
+            $Code += '근거 부족: ' + (($Uncertain | ForEach-Object { $_.Name -replace '^Runner ','' }) -join ',')
+        }
+        $Category = if ($Bad.Count -or $Uncertain.Count -or $ControllerRunner.Category -eq 'WARNING') { 'WARNING' } else { 'OBSERVED' }
+        $Label = if ($ControllerRunner) { $ControllerRunner.Status } else { '가동 수 미확인' }
+        New-ZgHealthRow 'Controller Runner' $Label $Category $Detail $Code
+    } elseif ($ControllerRunner) { $ControllerRunner }
+    else { New-ZgHealthRow 'Controller Runner' '등록/연결 미확인' 'WARNING' }
+    foreach ($R in $Extra) {
+        if ($R.Name -match '^Runner \d+$' -or $R.Name -in @('Controller Runner','Cline 통신 모듈','Ollama API')) { continue }
+        $R
+    }
+    $P = $Snapshot.ComponentPresence
+    if ($null -ne $P) {
+        New-ZgHealthRow 'Runner 실행기' $(if ($P.RunnerWorker -gt 0) { "$($P.RunnerWorker)개 관찰" } else { '실행 없음' }) $(if ($P.RunnerWorker -gt 0) { 'RUNNING' } else { 'WAIT' })
+        $ClineModules = $Extra | Where-Object { $_.Name -eq 'Cline 통신 모듈' } | Select-Object -First 1
+        $ClineDetail = if ($ClineModules) { $ClineModules.Status + ' | 통신 미검증' } else { '통신 근거 없음' }
+        $ClineStatus = if ($P.Cline -gt 0) { "$($P.Cline)개 관찰" } else { '실행 없음' }
+        $ClineCategory = if (!$ClineModules -or $ClineModules.Category -eq 'WARNING') { 'WARNING' } else { 'OBSERVED' }
+        New-ZgHealthRow 'Cline' $ClineStatus $ClineCategory $ClineDetail
+        $O = $Extra | Where-Object { $_.Name -eq 'Ollama API' } | Select-Object -First 1
+        if ($O) { New-ZgHealthRow 'Ollama' $O.Status $O.Category "서버 프로세스 $($P.Ollama)개" $O.Code }
+        else { New-ZgHealthRow 'Ollama' '응답 미확인' 'WARNING' }
+        New-ZgHealthRow '전체 Runner 접수' "$($P.RunnerListener)개 관찰" 'OBSERVED' '전체 연결 미확정'
+    } else { New-ZgHealthRow '프로세스' '수집 결과 없음' 'WARNING' }
+    New-ZgHealthRow 'PC Monitor' '정상 실행' 'OK'
+}
+# ZGMINI_COMPONENT_HEALTH_V8
+$script:ZgV8RouterTask=$null
+$script:ZgV8RouterClient=$null
+$script:ZgV8RouterAttempt=[datetime]::MinValue
+$script:ZgV8RouterResult='INITIALIZING'
+$script:ZgV8RouterCompleted=$null
+$script:ZgV8ReceiptCache=$null
+$script:ZgV8ReceiptAt=[datetime]::MinValue
+
+function Get-ZgV8StatusRow(
+    $Name,
+    $Record,
+    [int]$Limit,
+    [bool]$EventOnly=$false,
+    [datetime]$Now=[datetime]::UtcNow
+) {
+    if (!(Get-Variable ZgV10TransientHealth -Scope Script -ErrorAction SilentlyContinue)) {
+        $script:ZgV10TransientHealth = @{}
+    }
+
+    $History = $script:ZgV10TransientHealth
+
+    if (!$Record) {
+        $History.Remove($Name)
+        return (New-ZgHealthRow $Name '기록 미확인' 'WARNING')
+    }
+
+    $V=$Record.Value
+    $State=[string]$V.status
+
+    if (!$State) {
+        $State=[string]$V.state
+    }
+
+    $State=$State.ToUpperInvariant()
+    $Code=Get-MonitorText $V.code 90
+    $Age=[math]::Round(($Now-$Record.Modified).TotalSeconds)
+    $Detail="기록 ${Age}초 전"
+
+    if ($Age -lt 0) {
+        $History.Remove($Name)
+        return (New-ZgHealthRow $Name '기록 시각 이상' 'WARNING' $Detail $Code)
+    }
+
+    $Failure=(
+        $State -in @('BLOCKED','FAILED','FAIL','ERROR','RECOVERY_REQUIRED') -or
+        $Code -match '(^|_)(FAILED|FAILURE|ERROR|TIMEOUT)($|_)'
+    )
+
+    $Transition=(
+        $Name -eq '독립 CAS' -and
+        $Code -eq 'CONTROLLER_TRANSITION_ACTIVE'
+    )
+
+    $Inventory=(
+        $Name -eq '설치 복구 실행기' -and
+        $Code -eq 'INSTALLED_RECOVERY_ISSUE_INVENTORY_INVALID'
+    )
+
+    if (
+        $State -eq 'BLOCKED' -and
+        ($Transition -or $Inventory) -and
+        !$EventOnly -and
+        $Age -le $Limit
+    ) {
+        $Stamp=[datetimeoffset]::MinValue
+
+        $AtProperty=$V.PSObject.Properties['at']
+
+        if (
+            !$AtProperty -or
+            ![datetimeoffset]::TryParse(
+                [string]$AtProperty.Value,
+                [Globalization.CultureInfo]::InvariantCulture,
+                [Globalization.DateTimeStyles]::AssumeUniversal,
+                [ref]$Stamp
+            )
+        ) {
+            $History.Remove($Name)
+            return (New-ZgHealthRow $Name '발생 시각 미확인' 'WARNING' $Detail $Code)
+        }
+
+        $At=$Stamp.UtcDateTime
+        $ProducerAge=($Now-$At).TotalSeconds
+
+        if ($ProducerAge -lt -5 -or $ProducerAge -gt $Limit) {
+            $History.Remove($Name)
+            return (New-ZgHealthRow $Name '보고 시각 검증 필요' 'WARNING' $Detail $Code)
+        }
+
+        $Signature="$State|$Code"
+        $Previous=$History[$Name]
+
+        if (
+            !$Previous -or
+            $Previous.Signature -ne $Signature -or
+            ($At-$Previous.Last).TotalSeconds -gt $Limit
+        ) {
+            $Previous=@{
+                Signature=$Signature
+                First=$At
+                Last=$At
+                Count=1
+            }
+        }
+        elseif ($At -lt $Previous.Last) {
+            return (New-ZgHealthRow $Name '기록 순서 이상' 'WARNING' $Detail $Code)
+        }
+        elseif ($At -gt $Previous.Last) {
+            $Previous.Count++
+            $Previous.Last=$At
+        }
+
+        $History[$Name]=$Previous
+
+        $Duration=[math]::Max(
+            0,
+            ($Previous.Last-$Previous.First).TotalSeconds
+        )
+
+        $Detail+=" | 연속 $($Previous.Count)회"
+
+        if ($Transition) {
+            if ($Duration -ge 240) {
+                return (New-ZgHealthRow $Name '전환 차단 장기화' 'WARNING' $Detail $Code)
+            }
+
+            return (New-ZgHealthRow $Name '전환 차단 관찰' 'OBSERVED' $Detail $Code)
+        }
+
+        if ($Previous.Count -ge 3 -and $Duration -ge 120) {
+            return (New-ZgHealthRow $Name '목록 검증 실패 지속' 'FAULT' $Detail $Code)
+        }
+
+        if ($Previous.Count -ge 2) {
+            return (New-ZgHealthRow $Name '목록 검증 재관측' 'WARNING' $Detail $Code)
+        }
+
+        return (New-ZgHealthRow $Name '일시적 목록 검증 실패' 'OBSERVED' $Detail $Code)
+    }
+
+    $History.Remove($Name)
+
+    if ($Failure) {
+        if ($Age -gt $Limit -or $EventOnly) {
+            return (New-ZgHealthRow $Name '마지막 차단·실패' 'HISTORICAL' $Detail $Code)
+        }
+
+        return (New-ZgHealthRow $Name '차단·실패 보고' 'FAULT' $Detail $Code)
+    }
+
+    if ($EventOnly) {
+        return (New-ZgHealthRow $Name "최근 기록 $State" 'OBSERVED' $Detail $Code)
+    }
+
+    if ($Age -gt $Limit) {
+        return (New-ZgHealthRow $Name '기록 지연' 'WARNING' $Detail $Code)
+    }
+
+    if ($State -in @('OFF','DISABLED')) {
+        return (New-ZgHealthRow $Name 'OFF' 'OFF' $Detail $Code)
+    }
+
+    if ($State -in @('IDLE','READY','WAITING','QUEUED','NOOP')) {
+        return (New-ZgHealthRow $Name '대기 보고' 'WAIT' $Detail $Code)
+    }
+
+    if ($State -in @('RUNNING','PROCESSING')) {
+        return (New-ZgHealthRow $Name '실행 보고' 'RUNNING' $Detail $Code)
+    }
+
+    if ($State -eq 'PROCESSED') {
+        return (New-ZgHealthRow $Name '배치 처리 보고' 'OBSERVED' $Detail $Code)
+    }
+
+    if ($State -in @('LISTENING','HEALTHY','OK')) {
+        return (New-ZgHealthRow $Name '정상 보고' 'OK' $Detail $Code)
+    }
+
+    return (New-ZgHealthRow $Name '상태 미확정' 'WARNING' $Detail $Code)
+}
+
+function Get-ZgV8Standby($Record,$Tasks) {
+    if (!$Record) { return (New-ZgHealthRow 'Standby' '준비 상태 미확인' 'WARNING') }
+    $V=$Record.Value
+    $Age=([datetime]::UtcNow-$Record.Modified).TotalSeconds
+    if ($Age -lt 0 -or $Age -gt 60) { return (New-ZgHealthRow 'Standby' '준비 기록 지연' 'WARNING') }
+    $Ready=0; $Seen=@{}
+    foreach ($Seat in @(@($V.standbyPid,$V.standbyRole),@($V.secondStandbyPid,$V.secondStandbyRole))) {
+        $Id=0
+        if (![int]::TryParse([string]$Seat[0],[ref]$Id) -or $Id -le 0 -or $Seen.ContainsKey($Id)) { continue }
+        $Seen[$Id]=$true
+        if ($Seat[1] -eq 'READY' -and @($Tasks | Where-Object { $_.PID -eq $Id -and $_.Role -eq '대기 프로세스' }).Count -eq 1) { $Ready++ }
+    }
+    if ($Ready -eq 2 -and $V.standbyReadyCount -eq 2) { return (New-ZgHealthRow 'Standby' '2/2 READY 보고' 'OK' 'PID 대조 완료') }
+    return (New-ZgHealthRow 'Standby' "$Ready/2 READY 확인" 'WARNING' '기록과 프로세스 대조')
+}
+
+function Get-ZgV8RouterHealth {
+    $Now=[datetime]::UtcNow
+    try {
+        if ($null -ne $script:ZgV8RouterTask -and $script:ZgV8RouterTask.IsCompleted) {
+            try {
+                $Response=$script:ZgV8RouterTask.GetAwaiter().GetResult()
+                try { $script:ZgV8RouterResult=if ($Response.IsSuccessStatusCode) {'OK'} else {'FAILED'} }
+                finally { $Response.Dispose() }
+            } catch { $script:ZgV8RouterResult='FAILED' }
+            finally { $script:ZgV8RouterTask=$null; $script:ZgV8RouterCompleted=$Now }
+        }
+        if ($null -eq $script:ZgV8RouterTask -and ($Now-$script:ZgV8RouterAttempt).TotalSeconds -ge 60) {
+            $script:ZgV8RouterAttempt=$Now
+            if (!$script:ZgV8RouterClient) {
+                Add-Type -AssemblyName System.Net.Http
+                $Handler=New-Object System.Net.Http.HttpClientHandler
+                $Handler.UseProxy=$false; $Handler.AllowAutoRedirect=$false
+                $script:ZgV8RouterClient=New-Object System.Net.Http.HttpClient -ArgumentList $Handler
+                $script:ZgV8RouterClient.Timeout=[TimeSpan]::FromSeconds(3)
+            }
+            $script:ZgV8RouterTask=$script:ZgV8RouterClient.GetAsync('http://127.0.0.1:4141/health',[System.Net.Http.HttpCompletionOption]::ResponseHeadersRead)
+        }
+    } catch { $script:ZgV8RouterResult='FAILED'; $script:ZgV8RouterCompleted=$Now; $script:ZgV8RouterTask=$null }
+    if ($null -eq $script:ZgV8RouterCompleted -or ($Now-$script:ZgV8RouterCompleted).TotalSeconds -gt 90) { return (New-ZgHealthRow 'AI Router' '응답 확인 중·지연' 'WARNING') }
+    if ($script:ZgV8RouterResult -eq 'OK') { return (New-ZgHealthRow 'AI Router' 'Health HTTP 응답' 'OK' '하위 모델 동작 미검증') }
+    return (New-ZgHealthRow 'AI Router' 'Health 응답 실패' 'WARNING' '' 'LOCAL_HEALTH_CHECK_FAILED')
+}
+
+# ZGMINI_COMPONENT_HEALTH_V9
+function Get-ZgV8ReceiptIndex {
+    $Now=[datetime]::UtcNow
+    if (($Now-$script:ZgV8ReceiptAt).TotalSeconds -lt 120) { return $script:ZgV8ReceiptCache }
+    $script:ZgV8ReceiptAt=$Now; $script:ZgV8ReceiptCache=@()
+    try {
+        $Dir=Join-Path $Root 'automation\pc-watchdog\independent-cas-receipts'
+        $Files=@(Get-ChildItem -LiteralPath $Dir -File -Filter 'independent-job-*.json' -ErrorAction Stop | Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 200)
+        $script:ZgV8ReceiptCache=@(foreach ($File in $Files) {
+            if ($File.Length -gt 524288) { continue }
+            try {
+                $R=Read-MonitorRecord $File.FullName
+                if ($R -and $R.Value.issueNumber -gt 0 -and $R.Value.code) { $R }
+            } catch { continue }
+        })
+    } catch { $script:ZgV8ReceiptCache=@() }
+    return $script:ZgV8ReceiptCache
+}
+function Get-ZgV9Latest($Receipts,[string]$Pattern) {
+    $MatchesFound=@(foreach ($R in $Receipts) {
+        if ([string]$R.Value.code -notmatch $Pattern) { continue }
+        try {
+            if (!$R.Value.at) { continue }
+            $At=([DateTimeOffset]$R.Value.at).UtcDateTime
+            if ($At -gt [datetime]::UtcNow.AddSeconds(5)) { continue }
+            [pscustomobject]@{At=$At;Value=$R.Value}
+        } catch { continue }
+    })
+    $MatchesFound | Sort-Object @{Expression='At';Descending=$true},@{Expression={if ($_.Value.status -in @('PASS','SUCCEEDED')) {0} else {1}};Descending=$true} | Select-Object -First 1
+}
+
+function Get-ZgV8ReceiptRow($Row,$Receipts) {
+    if ($Row.Category -in @('FAULT','OFF')) { return $Row }
+    if ($Row.Name -eq 'MCP') {
+        return (New-ZgHealthRow $Row.Name ($Row.Status+' | 세션 미검증') $Row.Category $Row.Detail $Row.Code)
+    }
+    if ($Row.Name -eq 'Controller Runner') {
+        $Label=$Row.Status
+        if ($Row.Detail) { $Label+=' | '+$Row.Detail }
+        return (New-ZgHealthRow $Row.Name $Label $Row.Category '' $Row.Code)
+    }
+    $Pattern=switch ($Row.Name) {
+        '조회기' { '^CORE_READONLY_DIAGNOSIS(?:_|$)' }
+        '검증 관련 모듈' { '^IONQ_D1_CONTRACTS(?:_|$)' }
+        'Cline' { '^CLINE_FIXED_COMMUNICATION(?:_|$)|^CLINE_(?:OUTPUT_LIMIT|JSON_INVALID)$' }
+        default { '' }
+    }
+    if (!$Pattern) { return $Row }
+    $R=Get-ZgV9Latest $Receipts $Pattern
+    $Detail='개별 결과 미확인 | 최근 최대 200건'
+    $Code=''
+    if ($R) {
+        $When=$R.At.ToLocalTime().ToString('MM-dd HH:mm')
+        $Good=$R.Value.status -in @('PASS','SUCCEEDED')
+        $Label=if ($Good) {'개별 성공'} else {'최근 비성공'}
+        $Detail="$Label #$($R.Value.issueNumber) | $When | 전체 미검증"
+        $Code=[string]$R.Value.code
+    }
+    if ($Row.Name -eq 'Cline') {
+        $C=Get-ZgV9Latest $Receipts '^CLINE_CAPABILITY(?:_|$)'
+        if ($C) {
+            $Cap=if ($C.Value.status -in @('PASS','SUCCEEDED')) {'기능 조회 성공'} else {'기능 조회 비성공'}
+            $Detail+=" | $Cap #$($C.Value.issueNumber)"
+        }
+        if (!$R) { $Detail=$Detail.Replace('개별 결과 미확인','모델 통신 미확인') }
+    }
+    return (New-ZgHealthRow $Row.Name $Row.Status 'WARNING' $Detail $Code)
+}
+# END_ZGMINI_COMPONENT_HEALTH_V9
+
+function Get-ZgV5Rows($Snapshot) {
+    $BaseRows=@(Get-ZgV8BaseRows $Snapshot)
+    try {
+        $Receipts=@(Get-ZgV8ReceiptIndex)
+        $Watchdog=Read-MonitorRecord (Join-Path $Root 'automation\pc-watchdog\STATUS.json')
+        foreach ($Row in $BaseRows) {
+            switch ($Row.Name) {
+                'Standby' { Get-ZgV8Standby $Watchdog $Snapshot.Tasks }
+                'AI Router' { Get-ZgV8RouterHealth }
+                default { Get-ZgV8ReceiptRow $Row $Receipts }
+            }
+        }
+        foreach ($Entry in @(
+            @{Name='설치 복구 실행기';File='INSTALLED_RECOVERY_STATUS.json';Limit=240;Event=$false},
+            @{Name='독립 CAS';File='INDEPENDENT_CAS_STATUS.json';Limit=240;Event=$false},
+            @{Name='인수인계';File='HANDOFF_STATUS.json';Limit=240;Event=$true}
+        )) {
+            $Record=Read-MonitorRecord (Join-Path $Root ('automation\pc-watchdog\'+$Entry.File))
+            Get-ZgV8StatusRow $Entry.Name $Record $Entry.Limit $Entry.Event
+        }
+    } catch {
+        # Preserve existing rows if an added check fails, with explicit warning.
+        $BaseRows
+        New-ZgHealthRow 'V8 추가 검사' '조회 실패' 'WARNING'
+    }
+}
+# END_ZGMINI_COMPONENT_HEALTH_V8
+function Get-ZgV5Summary($Rows) {
+    $Counts = @{}
+    foreach ($K in @('OK','RUNNING','WAIT','OFF','FAULT','WARNING','HISTORICAL','OBSERVED')) {
+        $Counts[$K] = @($Rows | Where-Object { $_.Category -eq $K }).Count
+    }
+    return $Counts
+}
+# ZGMINI_COMPONENT_HEALTH_V6
+function Show-ZgComponentHealth($Snapshot) {
+    try {
+        $Severity = @{FAULT=0;HISTORICAL=1;WARNING=2;OK=3;RUNNING=4;WAIT=5;OFF=6;OBSERVED=7}
+        $Rows = @(Get-ZgV5Rows $Snapshot | Group-Object Name | ForEach-Object {
+            $_.Group | Sort-Object { $Severity[$_.Category] } | Select-Object -First 1
+        })
+        $Counts = Get-ZgV5Summary $Rows
+        $Schedules = @($Snapshot.ScheduledTasks | Where-Object { $null -ne $_ })
+        $ScheduleFailures = @($Schedules | Where-Object {
+            $_.State -notin @('Disabled','Running') -and $null -ne $_.LastResult -and $_.LastResult -ne 0
+        })
+        Write-Host '[자동화 시스템 운영 상태]' -ForegroundColor Cyan
+        Write-Host ('장애 {0} | 주의 {1} | 과거 장애 {2} | 예약 결과 확인 {3}' -f $Counts.FAULT,$Counts.WARNING,$Counts.HISTORICAL,$ScheduleFailures.Count) -ForegroundColor $(if ($Counts.FAULT) {'Red'} elseif ($Counts.WARNING -or $Counts.HISTORICAL -or $ScheduleFailures.Count) {'Yellow'} else {'Green'})
+        Write-Host ('정상 보고 {0} | 실행 {1} | 대기 {2} | OFF {3} | 관찰 {4}' -f $Counts.OK,$Counts.RUNNING,$Counts.WAIT,$Counts.OFF,$Counts.OBSERVED)
+        $Order = @{FAULT=0;HISTORICAL=1;WARNING=2;OK=3;RUNNING=4;WAIT=5;OFF=6;OBSERVED=7}
+        foreach ($Row in ($Rows | Sort-Object { $Order[$_.Category] })) {
+            $Color = Get-ZgHealthColor $Row.Category
+            $Duration = Get-ZgObservationDuration $Row
+            $Line = (Format-ZgHealthName $Row.Name) + ': ' + $Row.Status
+            if ($Duration) { $Line += ' | ' + $Duration }
+            Write-Host $Line -ForegroundColor $Color
+            if ($Row.Category -in @('FAULT','WARNING','HISTORICAL') -and ($Row.Detail -or $Row.Code)) {
+                if ($Row.Detail) { Write-Host ('  ' + $Row.Detail) -ForegroundColor $Color }
+                if ($Row.Code) { Write-Host ('  ' + $Row.Code) -ForegroundColor $Color }
+            }
+        }
+        $Running = @($Schedules | Where-Object State -eq 'Running').Count
+        $Ready = @($Schedules | Where-Object State -eq 'Ready').Count
+        $Off = @($Schedules | Where-Object State -eq 'Disabled').Count
+        $Other = $Schedules.Count - $Running - $Ready - $Off
+        Write-Host ('[예약 작업] 전체 {0} | 실행 {1} | 대기 {2} | OFF {3} | 기타 {4}' -f $Schedules.Count,$Running,$Ready,$Off,$Other) -ForegroundColor Cyan
+        if (!$Schedules.Count) { Write-Host '  예약 작업 조회 근거 없음' -ForegroundColor Yellow }
+        foreach ($Task in $ScheduleFailures) {
+            $Last = if ($Task.LastRun) { ([datetime]$Task.LastRun).ToString('MM-dd HH:mm') } else { '미확인' }
+            Write-Host ('  {0} | 결과 {1} | {2}' -f ($Task.Name -replace '^ZGMINI-PC-',''),$Task.LastResult,$Last) -ForegroundColor Yellow
+        }
+        Write-Host '관찰=기능 미검증 | 장애 관측 시간=모니터 시작 이후' -ForegroundColor DarkGray
+        Write-Host ''
+    } catch { Write-Host ('[운영 상태판 오류] ' + $_.Exception.Message) -ForegroundColor Yellow }
+}
+# END_ZGMINI_COMPONENT_HEALTH_V6
+# END_ZGMINI_COMPONENT_HEALTH_V5
+
+# END_ZGMINI_COMPONENT_HEALTH_V2
+
+function Get-ZgV7Frame($Snapshot) {
+    $FrameWidth=120
+    try { $FrameWidth=[math]::Max(40,$Host.UI.RawUI.WindowSize.Width-1) } catch {}
     Write-Host "ZGmini 전체 PC 작업 모니터 | $(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')" -ForegroundColor Cyan
+
+    # ZGMINI_GITHUB_RATE_LIMIT_V1
+
+    if (-not (Get-Variable ZgApiMonitor -Scope Script -ErrorAction SilentlyContinue)) {
+
+        $script:ZgApiMonitor = @{
+            Data          = $null
+            LastSuccess   = $null
+            LastAttempt   = [datetime]::MinValue
+            Process       = $null
+            OutputTask    = $null
+            ErrorTask     = $null
+            StartedAt     = $null
+            Status        = 'INITIALIZING'
+            Error         = ''
+            RefreshSeconds = 60
+            TimeoutSeconds = 10
+        }
+    }
+
+    $ApiState = $script:ZgApiMonitor
+    $ApiNow = Get-Date
+
+    try {
+
+        # Collect completed background request.
+
+        if ($null -ne $ApiState.Process) {
+
+            if (
+                $ApiState.Process.HasExited -and
+                $ApiState.OutputTask.IsCompleted -and
+                $ApiState.ErrorTask.IsCompleted
+            ) {
+
+                try {
+
+                    $ApiRaw = $ApiState.OutputTask.GetAwaiter().GetResult()
+                    $ApiError = $ApiState.ErrorTask.GetAwaiter().GetResult()
+
+                    if ($ApiState.Process.ExitCode -ne 0) {
+
+                        $ApiState.Status = 'QUERY_FAILED'
+                        $ApiState.Error = 'GH_EXIT_' + $ApiState.Process.ExitCode
+
+                    } else {
+
+                        $ApiResult = $ApiRaw | ConvertFrom-Json
+
+                        if (
+                            $null -eq $ApiResult.resources.core -or
+                            $null -eq $ApiResult.resources.graphql
+                        ) {
+                            throw 'INVALID_RATE_LIMIT_RESPONSE'
+                        }
+
+                        $ApiState.Data = $ApiResult.resources
+                        $ApiState.LastSuccess = Get-Date
+                        $ApiState.Status = 'OK'
+                        $ApiState.Error = ''
+                    }
+
+                } finally {
+
+                    $ApiState.Process.Dispose()
+                    $ApiState.Process = $null
+                    $ApiState.OutputTask = $null
+                    $ApiState.ErrorTask = $null
+                }
+
+            } elseif (
+                ($ApiNow - $ApiState.StartedAt).TotalSeconds -ge
+                $ApiState.TimeoutSeconds
+            ) {
+
+                try {
+                    if (!$ApiState.Process.HasExited) {
+                        $ApiState.Process.Kill()
+                    }
+                } finally {
+                    $ApiState.Process.Dispose()
+                    $ApiState.Process = $null
+                    $ApiState.OutputTask = $null
+                    $ApiState.ErrorTask = $null
+                    $ApiState.Status = 'QUERY_TIMEOUT'
+                    $ApiState.Error = 'TIMEOUT_10_SECONDS'
+                }
+            }
+        }
+
+        # Start a new request only when the cache interval expires.
+
+        if (
+            $null -eq $ApiState.Process -and
+            ($ApiNow - $ApiState.LastAttempt).TotalSeconds -ge
+            $ApiState.RefreshSeconds
+        ) {
+
+            $ApiState.LastAttempt = $ApiNow
+
+            $ApiInfo = New-Object System.Diagnostics.ProcessStartInfo
+
+            $ApiInfo.FileName = 'C:\Program Files\GitHub CLI\gh.exe'
+            $ApiInfo.Arguments = 'api --hostname github.com rate_limit'
+            $ApiInfo.UseShellExecute = $false
+            $ApiInfo.CreateNoWindow = $true
+            $ApiInfo.RedirectStandardOutput = $true
+            $ApiInfo.RedirectStandardError = $true
+
+            $ApiInfo.EnvironmentVariables['GH_PROMPT_DISABLED'] = '1'
+            $ApiInfo.EnvironmentVariables['GH_NO_UPDATE_NOTIFIER'] = '1'
+            $ApiInfo.EnvironmentVariables['GH_NO_EXTENSION_UPDATE_NOTIFIER'] = '1'
+
+            $ApiProc = New-Object System.Diagnostics.Process
+            $ApiProc.StartInfo = $ApiInfo
+
+            try {
+
+                if (!$ApiProc.Start()) {
+                    throw 'GH_PROCESS_START_FAILED'
+                }
+
+                $ApiState.Process = $ApiProc
+                $ApiState.StartedAt = Get-Date
+                $ApiState.OutputTask = $ApiProc.StandardOutput.ReadToEndAsync()
+                $ApiState.ErrorTask = $ApiProc.StandardError.ReadToEndAsync()
+                $ApiState.Status = 'QUERYING'
+
+            } catch {
+
+                try {
+                    if (!$ApiProc.HasExited) {
+                        $ApiProc.Kill()
+                    }
+                } catch {}
+
+                $ApiProc.Dispose()
+
+                $ApiState.Process = $null
+                $ApiState.OutputTask = $null
+                $ApiState.ErrorTask = $null
+
+                throw
+            }
+        }
+
+    } catch {
+
+        $ApiState.Status = 'QUERY_FAILED'
+        $ApiState.Error = $_.Exception.Message
+
+    }
+
+    # Render GitHub API quota independently.
+
+    try {
+
+        Write-Host ''
+        Write-Host '[GitHub API 실시간 한도]' -ForegroundColor Cyan
+
+        if ($null -ne $ApiState.Data) {
+
+            foreach ($ApiItem in @(
+                @{
+                    Name = 'REST API'
+                    Data = $ApiState.Data.core
+                },
+                @{
+                    Name = 'GraphQL API'
+                    Data = $ApiState.Data.graphql
+                }
+            )) {
+
+                $ApiLimit = [long]$ApiItem.Data.limit
+                $ApiRemaining = [long]$ApiItem.Data.remaining
+                $ApiUsed = $ApiLimit - $ApiRemaining
+
+                $ApiPercent = if ($ApiLimit -gt 0) {
+                    [math]::Round(
+                        100.0 * $ApiRemaining / $ApiLimit,
+                        1
+                    )
+                } else {
+                    0
+                }
+
+                $ApiColor = if ($ApiPercent -ge 50) {
+                    'Green'
+                } elseif ($ApiPercent -ge 20) {
+                    'Yellow'
+                } else {
+                    'Red'
+                }
+
+                $ApiReset = [DateTimeOffset]::FromUnixTimeSeconds(
+                    [long]$ApiItem.Data.reset
+                ).ToOffset([TimeSpan]::FromHours(9))
+
+                $ApiSeconds = [math]::Max(
+                    0,
+                    ($ApiReset - [DateTimeOffset]::UtcNow).TotalSeconds
+                )
+
+                $ApiCountdown = [TimeSpan]::FromSeconds($ApiSeconds)
+
+                $ApiBarLength = 20
+
+                $ApiFilled = [int][math]::Floor(
+                    $ApiBarLength * $ApiPercent / 100
+                )
+
+                $ApiFilled = [math]::Max(
+                    0,
+                    [math]::Min($ApiBarLength, $ApiFilled)
+                )
+
+                $ApiBar = (
+                    ('#' * $ApiFilled) +
+                    ('-' * ($ApiBarLength - $ApiFilled))
+                )
+
+                Write-Host (
+                    '{0,-12} [{1}] {2:N0}/{3:N0} ({4:N1}%)' -f
+                    $ApiItem.Name,
+                    $ApiBar,
+                    $ApiRemaining,
+                    $ApiLimit,
+                    $ApiPercent
+                ) -ForegroundColor $ApiColor
+
+                Write-Host (
+                    '  사용 {0:N0} | 초기화 {1} KST | 남은 {2}분 {3}초' -f
+                    $ApiUsed,
+                    $ApiReset.ToString('HH:mm:ss'),
+                    [math]::Floor($ApiCountdown.TotalMinutes),
+                    $ApiCountdown.Seconds
+                )
+                try {
+                    $Rate=Get-ZgRateTrend $ApiItem.Name $ApiRemaining $ApiItem.Data.reset $ApiState.LastSuccess
+                    if ($ApiRemaining -eq 0) {
+                        Write-Host '  한도 소진 | 실제 요청 시도량 측정 불가' -ForegroundColor Red
+                    } elseif ($ApiSeconds -le 0) {
+                        Write-Host '  초기화 시각 경과 | 신규 조회 필요' -ForegroundColor Yellow
+                    } elseif ($null -ne $Rate) {
+                        $TrendText='  최근 구간 소모 {0:N1}/분 (캐시 기준)' -f $Rate
+                        if ($Rate -gt 0 -and $ApiSeconds -gt 0) {
+                            $EtaMinutes=$ApiRemaining/$Rate
+                            if ($EtaMinutes*60 -lt $ApiSeconds) {
+                                $TrendText+=' | 초기화 전 소진 예상 {0:N1}분' -f $EtaMinutes
+                            } else { $TrendText+=' | 초기화 전 소진 예상 없음' }
+                        }
+                        Write-Host $TrendText -ForegroundColor DarkGray
+                    } else { Write-Host '  소모 속도: 다음 정상 조회 후 산출' -ForegroundColor DarkGray }
+                } catch { Write-Host '  소모 속도 확인 불가' -ForegroundColor Yellow }
+
+            }
+
+            $ApiAge = [math]::Max(
+                0,
+                [math]::Floor(
+                    ((Get-Date) - $ApiState.LastSuccess).TotalSeconds
+                )
+            )
+
+            Write-Host (
+                'API 상태: {0} | 데이터 경과: {1}초 | 조회 주기: 60초' -f
+                $ApiState.Status,
+                $ApiAge
+            ) -ForegroundColor $(if (
+                $ApiState.Status -eq 'OK'
+            ) {
+                'DarkGray'
+            } else {
+                'Yellow'
+            })
+
+        } else {
+
+            Write-Host 'REST API    : 조회값 없음' -ForegroundColor Yellow
+            Write-Host 'GraphQL API : 조회값 없음' -ForegroundColor Yellow
+
+            Write-Host (
+                'API 상태: ' + $ApiState.Status
+            ) -ForegroundColor Yellow
+        }
+
+        if ($ApiState.Error) {
+
+            Write-Host (
+                'API 오류: ' + $ApiState.Error
+            ) -ForegroundColor Red
+        }
+
+        Write-Host ''
+
+    } catch {
+
+        Write-Host (
+            '[GitHub API 표시 오류] ' + $_.Exception.Message
+        ) -ForegroundColor Yellow
+    }
+
+    # END_ZGMINI_GITHUB_RATE_LIMIT_V1
+
+    Show-ZgComponentHealth $Snapshot
+
+
     Write-Host "RAM $($Snapshot.Memory.UsedGB)/$($Snapshot.Memory.TotalGB) GB | 여유 $($Snapshot.Memory.FreeMB) MB | 설치 잠금: $($Snapshot.InstallLeasePresent)"
     Write-Host "`n[현재 업무·기타 실행] 정기 작업 계보가 확인되지 않은 실행을 포함합니다."
     $foreground=@($Snapshot.Tasks | Where-Object {$_.Group -eq 'WORK'})
@@ -282,16 +1544,44 @@ function Show-PCWorkSnapshot($Snapshot) {
         Write-Host ("{0}: {1}개 | PID {2}" -f $_.Name,$_.Count,(($_.Group | ForEach-Object {$_.PID}) -join ','))
     }
     Write-Host '[Controller·수신기 상태] 경과 초가 크면 오래된 기록입니다.'
-    $Snapshot.Services | Format-Table -AutoSize | Out-Host
+    $Snapshot.Services | Format-Table -AutoSize | Out-String -Width $FrameWidth | ForEach-Object { Write-Host $_.TrimEnd() }
     Write-Host '[최근 결과·대기 기록] 과거 결과이며 현재 작업의 완료 증거와 구분합니다.'
-    $Snapshot.RecentRecords | Select-Object Name,Status,Stage,Code,@{n='기록시각';e={([datetime]$_.RecordedAt).ToLocalTime().ToString('MM-dd HH:mm:ss')}} | Format-Table -Wrap -AutoSize | Out-Host
+    $Snapshot.RecentRecords | Select-Object Name,Status,Stage,Code,@{n='기록시각';e={([datetime]$_.RecordedAt).ToLocalTime().ToString('MM-dd HH:mm:ss')}} | Format-Table -Wrap -AutoSize | Out-String -Width $FrameWidth | ForEach-Object { Write-Host $_.TrimEnd() }
     Write-Host '[메모리 상위 앱] WorkingMB=현재 RAM, PrivateMB=전용 커밋(페이지 파일 포함)'
-    $Snapshot.MemoryLeaders | Format-Table -AutoSize | Out-Host
+    $Snapshot.MemoryLeaders | Format-Table -AutoSize | Out-String -Width $FrameWidth | ForEach-Object { Write-Host $_.TrimEnd() }
     Write-Host '[ZGmini 예약 작업]'
-    $Snapshot.ScheduledTasks | Select-Object Name,State,RepeatInterval,LastRun,NextRun,LastResult | Format-Table -AutoSize | Out-Host
+    $Snapshot.ScheduledTasks | Select-Object Name,State,RepeatInterval,LastRun,NextRun,LastResult | Format-Table -AutoSize | Out-String -Width $FrameWidth | ForEach-Object { Write-Host $_.TrimEnd() }
     Write-Host "Ctrl+C: 모니터만 종료 | ${IntervalSeconds}초 간격 | 작업 종료·재실행·GitHub 호출 없음"
 }
+# ZGMINI_MONITOR_STABILITY_V7
+function Show-PCWorkSnapshot($Snapshot) {
+    $Frame=@(Get-ZgV7Frame $Snapshot 6>&1)
+    # Clear only after collection; avoid residual lines when the next frame is shorter.
+    try { [Console]::Clear() } catch { Clear-Host }
+    foreach ($Entry in $Frame) {
+        if ($Entry -is [Management.Automation.InformationRecord] -and $Entry.MessageData -is [Management.Automation.HostInformationMessage]) {
+            $M=$Entry.MessageData
+            $ArgsMap=@{Object=$M.Message;NoNewline=[bool]$M.NoNewLine}
+            if ($null -ne $M.ForegroundColor) { $ArgsMap.ForegroundColor=$M.ForegroundColor }
+            if ($null -ne $M.BackgroundColor) { $ArgsMap.BackgroundColor=$M.BackgroundColor }
+            Write-Host @ArgsMap
+        } else { Write-Host ([string]$Entry) }
+    }
+}
+# END_ZGMINI_MONITOR_STABILITY_V7
 if ($LibraryOnly) { return }
+$ZgMonitorMutex=$null
+$ZgMonitorOwnsMutex=$false
+try {
+    if (!$Once -and !$Json) {
+        $ZgMonitorMutex=[System.Threading.Mutex]::new($false,'Local\ZGmini-PC-Work-Monitor-V7')
+        try { $ZgMonitorOwnsMutex=$ZgMonitorMutex.WaitOne(0) }
+        catch [System.Threading.AbandonedMutexException] { $ZgMonitorOwnsMutex=$true }
+        if (!$ZgMonitorOwnsMutex) {
+            Write-Warning 'MONITOR_ALREADY_RUNNING: 기존 모니터 창을 사용하십시오.'
+            return
+        }
+    }
 do {
     try {
         $snapshot=Get-PCWorkSnapshot
@@ -300,3 +1590,9 @@ do {
     } catch { Write-Warning '상태 조회에 실패했습니다. 실행 중인 작업에는 영향을 주지 않았습니다.'; if ($Once) { exit 1 } }
     if (!$Once) { Start-Sleep -Seconds $IntervalSeconds }
 } while (!$Once)
+} finally {
+    if ($null -ne $ZgMonitorMutex) {
+        if ($ZgMonitorOwnsMutex) { $ZgMonitorMutex.ReleaseMutex() }
+        $ZgMonitorMutex.Dispose()
+    }
+}
