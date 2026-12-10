@@ -502,6 +502,18 @@ export async function processRecoveryLaneIssue(issue,p){
  return record;
 }
 
+// Optional exact-source Guardian helper for the new approved recovery origin.
+async function bindRecoveryOriginHelper(directory,spec,existing){
+ if(spec.watchdogOrigin!=='ATTEST_RECOVERY_V1')return;
+ need(!isPreSwitch(spec),'RECOVERY_LANE_ORIGIN_SCOPE_INVALID');
+ const rel='watchdog-b/guardian-rotate.vbs',file=path.join(directory,rel);
+ // run() decodes stdout; Git show bytes for the UTF-8 ASCII helper are preserved.
+ const pinned=Buffer.from(await run('git',['show',spec.sourceSha+':'+rel],directory));
+ need(pinned.length>0&&pinned.length<=65536,'RECOVERY_LANE_ORIGIN_HELPER_INVALID');
+ const local=direct(file);
+ if(existing)need(local.equals(pinned),'RECOVERY_LANE_ORIGIN_HELPER_DRIFT');
+ else fs.writeFileSync(file,pinned);
+}
 async function stage(r,spec){
  const revision=await api('git/ref/heads/main');const head=revision.object?.sha;
  need(/^[a-f0-9]{40}$/.test(head??''),'RECOVERY_LANE_MAIN_UNVERIFIED');
@@ -510,6 +522,7 @@ async function stage(r,spec){
   const saved=json(path.join(directory,'.recovery-stage.json'));
   need(saved.specSha256===r.approvalManifestSha256&&saved.sourceSha===spec.sourceSha&&
    spec.files.every(f=>sha(direct(path.join(directory,f.path)))===f.sha256), 'RECOVERY_LANE_STAGE_UNVERIFIED');
+  await bindRecoveryOriginHelper(directory,spec,true);
   return directory;
  }
  await run('git',['clone','--quiet','--filter=blob:none','--no-checkout','--single-branch','--branch','main',
@@ -525,6 +538,7 @@ async function stage(r,spec){
   need(sha(bytes)===f.sha256,'RECOVERY_LANE_SOURCE_PIN_MISMATCH');
   direct(path.join(directory,f.path));fs.writeFileSync(path.join(directory,f.path),bytes);
  }
+ await bindRecoveryOriginHelper(directory,spec,false);
  write(path.join(directory,'.recovery-stage.json'),{mainSha:head,sourceSha:spec.sourceSha,specSha256:r.approvalManifestSha256},true);
  return directory;
 }

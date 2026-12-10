@@ -1179,6 +1179,104 @@ export function finishInstalledRecoveryValidation({mode,verdict,requestId,source
  need(mode==='RECONCILE','INSTALLED_RECOVERY_MODE_INVALID');
  return archive();
 }
+// A Watchdog child is a distinct, positively authenticated origin, not a
+// fallback for an arbitrary process that failed desktop operator verification.
+const recoveryWatchdogRoot='E:/ZGmini/automation/pc-watchdog';
+const recoveryUuid=/^pc-[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
+export function verifyWatchdogRecoveryBinding({stageId,originalId,source,manifestSha,targetSha,stage,record,claim,issue,
+ installed,owner,heartbeat,workerPid,now=Date.now()}={}){
+ const hex40=v=>typeof v==='string'&&/^[a-f0-9]{40}$/.test(v);
+ const hex64=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
+ const pid=v=>Number.isSafeInteger(v)&&v>0;
+ const exact=(o,keys)=>o&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).length===keys.length&&keys.every(k=>Object.hasOwn(o,k));
+ if(!recoveryUuid.test(stageId??'')||!/^pc-update-[a-f0-9-]{36}$/.test(originalId??'')||
+  !hex40(source)||!hex40(targetSha)||!hex64(manifestSha)||stage?.sourceSha!==source||
+  stage.specSha256!==manifestSha||!hex40(stage.mainSha))return false;
+ if(record?.schema!=='ZGMINI_INDEPENDENT_RECOVERY_RECEIPT_V1'||record.requestId!==stageId||
+  record.originalRequestId!==originalId||record.status!=='RUNNING'||record.code!=='RECOVERY_LANE_CLAIMED'||
+  !pid(record.issueNumber)||!hex64(record.bodyDigest)||
+  !exact(claim,['requestId','issueNumber','originalRequestId'])||
+  claim.requestId!==stageId||claim.issueNumber!==record.issueNumber||claim.originalRequestId!==originalId)return false;
+ if(issue?.number!==record.issueNumber||issue.state!=='open'||issue.pull_request||
+  !['pc-independent-controller-recovery','pc-controller-installed-recovery'].includes(issue.title)||
+  issue.user?.login!=='ansqhd5774-Choi'||issue.user?.id!==327938088||
+  !issue.labels?.some(l=>l.name==='pc-maintenance')||typeof issue.body!=='string'||
+  Buffer.byteLength(issue.body)>4096||digest(issue.body)!==record.bodyDigest)return false;
+ let body;try{body=JSON.parse(issue.body);}catch{return false;}
+ if(!exact(body,['schema','requestId','chatId','operation','controlRepository','targetControllerSha','approvalManifestSha256','originalRequestId'])||
+  body.schema!=='ZGMINI_PC_MAINTENANCE_REQUEST_V1'||body.operation!=='controller-installed-recovery'||
+  body.controlRepository!==repository||body.requestId!==stageId||body.originalRequestId!==originalId||
+  !/^chat-[a-z0-9-]{1,75}$/.test(body.chatId??'')||body.targetControllerSha!==targetSha||body.approvalManifestSha256!==manifestSha)return false;
+ const policy=installed?.recoveryLane,age=now-Date.parse(heartbeat?.at??'');
+ return policy?.schema==='ZGMINI_INDEPENDENT_RECOVERY_LANE_V1'&&hex40(policy.sourceSha)&&hex64(policy.sha256)&&
+  hex64(installed.sha256)&&pid(workerPid)&&pid(owner?.pid)&&owner.pid!==workerPid&&
+  /^[a-f0-9-]{36}$/.test(owner.nonce??'')&&heartbeat?.pid===workerPid&&heartbeat.watchdogPid===owner.pid&&
+  heartbeat.sourceSha===policy.sourceSha&&heartbeat.bindingStatus==='BOUND'&&heartbeat.phase==='POLLING'&&
+  ['STARTING','LISTENING','UNKNOWN'].includes(heartbeat.status)&&Number.isFinite(age)&&age>=0&&age<60000;
+}
+function verifyInstalledRecoveryOrigin({id,source,g,raw,rel,targetSha,generic,mode,approval,verifyRecoveryOperator}){
+ const stagedRoot=path.resolve(recoveryWatchdogRoot,'recovery-lane','sources');
+ const relative=path.relative(stagedRoot,repo);
+ const underStage=relative!==''&&!relative.startsWith('..'+path.sep)&&relative!=='..'&&!path.isAbsolute(relative);
+ if(!underStage||!generic||approval.watchdogOrigin!=='ATTEST_RECOVERY_V1'){
+  verifyRecoveryOperator(0,{sourceDesktopAncestry:id===REC5259});
+  return 'DESKTOP';
+ }
+ // Fixed historic cases and other modes retain their original authority.
+ need(generic&&['FINAL_READONLY','RECONCILE'].includes(mode)&&recoveryUuid.test(relative),'RECOVERY_WATCHDOG_ORIGIN_SCOPE_INVALID');
+ const stageId=relative;
+ const readDirect=file=>{
+  for(let q=path.resolve(file);;q=path.dirname(q)){
+   const stat=fs.lstatSync(q);
+   need(!stat.isSymbolicLink()&&(q===path.resolve(file)?stat.isFile()&&stat.nlink===1:stat.isDirectory()),
+    'RECOVERY_WATCHDOG_ORIGIN_PATH_UNSAFE');
+   if(path.dirname(q)===q)break;
+  }
+  return fs.readFileSync(file);
+ };
+ const readJson=file=>JSON.parse(readDirect(file));
+ const observeBinding=()=>{
+  const stage=readJson(path.join(repo,'.recovery-stage.json'));
+  const record=readJson(path.join(recoveryWatchdogRoot,'recovery-lane','requests',digest(stageId)+'.json'));
+  const claim=readJson(path.join(root,'requests','effect-'+digest('INSTALLED_RECOVERY:'+id)+'.json'));
+  const installed=readJson(path.join(recoveryWatchdogRoot,'INSTALL.json'));
+  const owner=readJson(path.join(recoveryWatchdogRoot,'receiver','owner.json'));
+  const heartbeat=readJson(path.join(recoveryWatchdogRoot,'INDEPENDENT_RECOVERY_STATUS.json'));
+  return {stage,record,claim,installed,owner,heartbeat};
+ };
+ const binding=inspectStep('RECOVERY_WATCHDOG_ORIGIN_EVIDENCE_UNREADABLE',observeBinding);
+ need(Number.isSafeInteger(binding.record.issueNumber)&&binding.record.issueNumber>0,'RECOVERY_WATCHDOG_ORIGIN_ISSUE_INVALID');
+ const issue=github('issues/'+binding.record.issueNumber);
+ const current=github('contents/'+rel+'?ref=main');
+ need(current?.type==='file'&&current.encoding==='base64'&&Buffer.from(current.content??'','base64').equals(raw),
+  'RECOVERY_WATCHDOG_ORIGIN_APPROVAL_DRIFT');
+ const check=b=>verifyWatchdogRecoveryBinding({stageId,originalId:id,source,manifestSha:digest(raw),targetSha,
+  ...b,issue,workerPid:process.ppid});
+ need(check(binding),'RECOVERY_WATCHDOG_ORIGIN_BINDING_UNVERIFIED');
+ const policy=binding.installed.recoveryLane;
+ g(['merge-base','--is-ancestor',policy.sourceSha,'HEAD'],'RECOVERY_WATCHDOG_ORIGIN_SOURCE_ANCESTRY');
+ for(const [local,gitPath,expected] of [
+  ['runner-watchdog.mjs','tools/runner-watchdog.mjs',binding.installed.sha256],
+  ['independent-recovery-lane.mjs','tools/independent-recovery-lane.mjs',policy.sha256]]){
+  need(digest(readDirect(path.join(recoveryWatchdogRoot,local)))===expected&&
+   digest(g(['show',policy.sourceSha+':'+gitPath],'RECOVERY_WATCHDOG_ORIGIN_SOURCE_UNAVAILABLE'))===expected,
+   'RECOVERY_WATCHDOG_ORIGIN_SOURCE_DRIFT');
+ }
+ const helper=path.join(repo,'watchdog-b','guardian-rotate.vbs');
+ need(readDirect(helper).equals(g(['show',source+':watchdog-b/guardian-rotate.vbs'],'RECOVERY_WATCHDOG_ORIGIN_HELPER_UNAVAILABLE')),
+  'RECOVERY_WATCHDOG_ORIGIN_HELPER_DRIFT');
+ const latest=inspectStep('RECOVERY_WATCHDOG_ORIGIN_EVIDENCE_UNREADABLE',observeBinding);
+ need(check(latest)&&JSON.stringify(latest.installed)===JSON.stringify(binding.installed)&&
+  JSON.stringify(latest.owner)===JSON.stringify(binding.owner)&&
+  JSON.stringify(latest.record)===JSON.stringify(binding.record)&&JSON.stringify(latest.claim)===JSON.stringify(binding.claim),
+  'RECOVERY_WATCHDOG_ORIGIN_BINDING_CHANGED');
+ const output=inspectStep('RECOVERY_WATCHDOG_ORIGIN_WMI_FAILED',()=>execFileSync('cscript.exe',
+  ['//NoLogo',helper,'ATTEST_RECOVERY',String(latest.owner.pid),String(process.pid),String(process.ppid),
+   stageId,id,source,mode==='FINAL_READONLY'?'inspect-installed-final':'reconcile-installed'],
+  {encoding:'utf8',windowsHide:true,timeout:12000,maxBuffer:4096}));
+ need(output.trim()==='WATCHDOG_RECOVERY_CHILD_ATTESTED','RECOVERY_WATCHDOG_ORIGIN_ATTESTATION_UNVERIFIED');
+ return 'WATCHDOG';
+}
 async function reconcileInstalledRecoveryFixed({id,source,g,before,mode}){
  let fixed=fixedInstalledRecoveryCase(id);
  const generic=fixed===null;
@@ -1405,7 +1503,8 @@ async function reconcileInstalledRecoveryFixed({id,source,g,before,mode}){
  // Existing maintainer source/issue/Controller path already validated by
  // the original independent inspection; never infer six Runner API states
  // from a 403 or substitute new A success for the missing #2965 result.
- verifyRecoveryOperator(0,{sourceDesktopAncestry:id===REC5259});
+ const verifyOrigin=()=>verifyInstalledRecoveryOrigin({id,source,g,raw,rel,targetSha,generic,mode,approval,verifyRecoveryOperator});
+ const origin=verifyOrigin();
  const proof={
   originalLedger:original&&before.state.identityVerified===true,
   ownerAndMarker:ownerMatch&&before.state.identityVerified===true&&
@@ -1425,6 +1524,7 @@ async function reconcileInstalledRecoveryFixed({id,source,g,before,mode}){
  };
  const verdict=classifyInstalledReconciliationProof(proof);
  const prearchive=()=>{
+   if(origin==='WATCHDOG')need(verifyOrigin()==='WATCHDOG','RECOVERY_WATCHDOG_ORIGIN_CHANGED');
    const now=take();
    need(Object.keys(now).every(k=>bytes[k].equals(now[k]))&&
     before.state.ownerAlive===false&&alive(owner.pid)===false&&
