@@ -1,3 +1,5 @@
+// Include the separate recovery I/O cases in the existing fixed CI entrypoint.
+import './runner-watchdog-installed-recovery-io.test.mjs';
 import {createHash} from 'node:crypto';
 import test from 'node:test';
 import assert from 'node:assert/strict';
