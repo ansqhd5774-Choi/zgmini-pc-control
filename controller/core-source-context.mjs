@@ -51,3 +51,72 @@ export function projectCoreSourcePublicSummary(v){
  const c=v.completed,completed=c?{status:status(c.status),code:code(c.code),lineageVerified:c.status==='VERIFIED'&&c.lineageVerified===true&&!!sha(c.sourceSha)&&!!uuid(c.coreCycleId)&&!!uuid(c.nativeRunId),sourceSha:sha(c.sourceSha),manifestSha256:hash(c.manifestSha256),coreCycleId:uuid(c.coreCycleId),nativeRunId:uuid(c.nativeRunId),pid:count(c.pid),createdAtMs:count(c.createdAtMs),startedAt:stamp(c.startedAt),finalReportAt:stamp(c.finalReportAt),processExitAt:null,processExitTimeVerified:false,collectionStatus:status(c.collectionStatus),writerStatus:status(c.writerStatus),cycleStatus:status(c.cycleStatus),collectionExit:count(c.collectionExit),publicationExit:count(c.publicationExit),allBusinessDataVerified:c.allBusinessDataVerified===true&&c.collectionStatus==='COMPLETE'&&c.writerStatus==='VERIFIED'&&c.cycleStatus==='COMPLETE'&&c.collectionExit===0&&c.publicationExit===0}:null;
  return {status:v.status,mode:v.mode,code:code(v.code),legacySourceSha:sha(v.legacySourceSha),selected,active,selectedDiffersFromActive:!!selected&&active?.verified===true&&selected.sourceSha!==active.sourceSha,completed,policyEnabled:v.policyEnabled===true,operationalWrites:0,providerCalls:0,d1Writes:0,sqliteOpened:false};
 }
+
+// BEGIN GENERATED TECHNICAL RETURN CONTRACT
+// One technical-evidence contract for PC Job and independent A/B. This is not
+// a projection of raw data, configuration, command lines or exception messages.
+export function publicTechnicalCode(value){
+ return typeof value==='string'&&/^[A-Z][A-Z0-9_]{0,99}$/.test(value)&&
+  !/(?:DO_NOT_PUBLISH|CANARY)|^(?:SECRET|TOKEN|PASSWORD|API_KEY|AUTHORIZATION|PRIVATE_KEY)_/.test(value)?value:null;
+}
+const secretKey=key=>/(?:secret|token|password|credential|authorization|cookie|api.?key|private.?key)/i.test(key);
+const hashKey=key=>/(?:sha(?:1|256)?|hash|digest|oid)$/i.test(key);
+const enumKey=key=>/^(?:schema|kind|status|code|reason|lastPass|firstFail|guardCheck|preimageCheck|evidenceLevel|mode|phase|stage|state|sourceKind|source|expectedEffect|fileState|reportUploadStatus|reportUploadCode|commentUploadStatus|commentUploadCode|workflowState|operationalRecovery|writerStatus|coreReleaseMode|hashRepresentation|filesHashRepresentation)$/i.test(key);
+const numericKey=key=>/(?:count|bytes|size|length|offset|index|attempt|seat|pid|exit|ms|samples|streak|writes|calls|instances|processes|lines|insertions|version|seconds|minutes|files|state|^at$|AtMs$)/i.test(key);
+const identifierKey=key=>/^(?:requestId|chatId|jobId|runId|nativeRunId|coreCycleId|activationId|operation|id|scope|sourceRepository|controlRepository|repository|sourceBranch|preimageRequestId)$/i.test(key);
+const pathKey=key=>/(?:path|file|module|manifestPath)$/i.test(key);
+const relative=value=>typeof value==='string'&&value.length<=240&&/^[A-Za-z0-9_.-]+(?:\/[A-Za-z0-9_.-]+)*$/.test(value)&&!value.split('/').some(p=>p==='.'||p==='..');
+const privateField=key=>secretKey(key)||/^(?:config|rawConfig|environment|env|raw|command|commandLine|stdout|stderr|message|stack|error|args|headers|sourceRootAbsolute)$/i.test(key);
+export function projectTechnicalEvidence(value){
+ const missing=[],omitted=[];let nodes=0;
+ const walk=(v,key,pointer,depth)=>{
+  if(++nodes>100000||depth>40){missing.push(pointer);return undefined;}
+  if(privateField(key)){omitted.push(pointer);return undefined;}
+  if(v===null)return null;
+  if(Array.isArray(v))return v.map((x,i)=>walk(x,key,pointer+'/'+i,depth+1)).filter(x=>x!==undefined);
+  if(v&&typeof v==='object'){
+   const out={};for(const [k,x]of Object.entries(v)){
+    if(['__proto__','constructor','prototype'].includes(k)||!relative(k)){omitted.push(pointer);continue;}
+    const y=walk(x,k,pointer+'/'+k,depth+1);if(y!==undefined)out[k]=y;
+   }return out;
+  }
+  if(typeof v==='boolean')return v;
+  if(typeof v==='number'&&Number.isFinite(v)&&numericKey(key))return v;
+  if(typeof v==='string'){
+   if(/^(?:gh[pousr]_|github_pat_|sk-|gsk_|AIza|Bearer\s)/.test(v)){omitted.push(pointer);return undefined;}
+   if(key==='markerPrefix'&&/^zgmini-operation-evidence:[1-9][0-9]*:[a-f0-9]{64}:$/.test(v))return v;
+   if(/^(?:source|head|sourceHead|approvedConfigSource|checkpointSource)$/i.test(key)&&/^[a-f0-9]{40}$/.test(v))return v;
+   if(hashKey(key)||key.includes('/')){if(/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(v))return v;if(hashKey(key)){missing.push(pointer);return undefined;}}
+   if(enumKey(key)){const code=publicTechnicalCode(v);if(code)return code;missing.push(pointer);return undefined;}
+   if(identifierKey(key)&&v.length<=160&&/^[A-Za-z0-9][A-Za-z0-9_./-]*$/.test(v)&&!v.includes('..'))return v;
+   if(pathKey(key)&&relative(v))return v;
+   if(/(?:At|Date|Time|^at$|observedAt|startedAt|finishedAt)$/i.test(key)&&v.length<=32&&/^\d{4}-\d{2}-\d{2}(?:T.*Z)?$/.test(v)&&Number.isFinite(Date.parse(v)))return v;
+  }
+  omitted.push(pointer);return undefined;
+ };
+ const result=walk(value,'','',0);
+ if(value?.scopedPreimage){
+  const s=value.scopedPreimage;
+  if(!/^[a-f0-9]{64}$/.test(s.manifestSha256??''))missing.push('/scopedPreimage/manifestSha256');
+  if(!Array.isArray(s.files)||s.files.length===0)missing.push('/scopedPreimage/files');
+  for(const [i,f]of (s.files??[]).entries()){
+   if(!['PRESENT','ABSENT'].includes(f.state))missing.push('/scopedPreimage/files/'+i+'/state');
+   if(f.state==='PRESENT'&&!/^[a-f0-9]{64}$/.test(f.sha256??''))missing.push('/scopedPreimage/files/'+i+'/sha256');
+   if(f.nativeAfter)for(const k of ['nativeSourceSha','nativeManifestSha256','beforeSha256','candidateSha256','afterSha256'])
+    if(!new RegExp('^[a-f0-9]{'+(k==='nativeSourceSha'?40:64)+'}$').test(f.nativeAfter[k]??''))missing.push('/scopedPreimage/files/'+i+'/nativeAfter/'+k);
+  }
+ }
+ return {value:result??null,returnContract:{schema:'ZGMINI_TECHNICAL_EVIDENCE_RETURN_V1',
+  status:missing.length?'INCOMPLETE':'COMPLETE',missingFields:[...new Set(missing)],
+  protectedFieldCount:omitted.length,executionStatusUnchanged:true}};
+}
+export function normalizeTechnicalEnvelope(evidence){
+ const out=projectTechnicalEvidence(evidence?.value),prior=evidence?.returnContract;
+ if(prior?.schema==='ZGMINI_TECHNICAL_EVIDENCE_RETURN_V1'&&prior.status==='INCOMPLETE'){
+  out.returnContract.status='INCOMPLETE';
+  const fields=Array.isArray(prior.missingFields)?prior.missingFields.filter(x=>typeof x==='string'&&x.length<=512&&/^\/[A-Za-z0-9_.\/-]*$/.test(x)):[];
+  out.returnContract.missingFields=[...new Set([...out.returnContract.missingFields,...fields])];
+ }
+ return out;
+}
+// END GENERATED TECHNICAL RETURN CONTRACT

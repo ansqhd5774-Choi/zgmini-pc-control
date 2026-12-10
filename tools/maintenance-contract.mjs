@@ -1540,6 +1540,17 @@ export function summarizeMaintenancePublicPostcheckLedger(input={}){
  const jobId=`run-${runId}-${attempt}-seat-${seat}`;
  const unknown=()=>Object.freeze({status:'LOCAL_RESULT_UNVERIFIED',
   code:'POSTCHECK_PUBLIC_LOCAL_PROVENANCE_UNVERIFIED',postSourceVerified:false});
+ // V2 adds typed evidence; bind it to the original full protected report rather
+ // than requiring the historical redacted nine-key shape forever.
+ if(publicReport?.returnContract?.schema==='ZGMINI_TECHNICAL_EVIDENCE_RETURN_V1'){
+  if(publicReport.schema!=='ZGMINI_PC_RESULT_V1'||publicReport.jobId!==jobId||
+   publicReport.requestId!==request.requestId||publicReport.operation!==operation||publicReport.seat!==seat||
+   publicReport.status!==report.status||publicReport.code!==report.code||publicReport.actualExecutionSha!==controllerSha||
+   publicReport.returnContract.status!=='COMPLETE'||publicReport.reportTransfer?.status!=='TECHNICAL_EVIDENCE'||
+   publicReport.reportTransfer.hashRepresentation!=='COMPACT_JSON_UTF8'||
+   publicReport.reportTransfer.fullReportSha256!==createHash('sha256').update(JSON.stringify(report)).digest('hex'))return unknown();
+  return Object.freeze({status:'LOCAL_RESULT_MATCHED',code:'POSTCHECK_PUBLIC_LEDGER_AND_SAFE_RECEIPT_VERIFIED',postSourceVerified:true,actualExecutionSha:controllerSha});
+ }
  // The published view is intentionally only status/source SHA + Job ID. Any
  // extra/source/inventory field is not a valid public projected receipt.
  const keys=['schema','jobId','requestId','operation','seat','status','code',
@@ -1634,7 +1645,8 @@ export function readExistingPublicPostcheckReport(input,{readContent}={}){
   if(report?.schema!=='ZGMINI_PC_RESULT_V1'||report.requestId!==input.requestId+'-postcheck'||
      report.jobId!=='run-'+run.id+'-'+run.run_attempt+'-seat-'+seat||
      report.operation!==input.operation||report.seat!==seat||report.status!=='PASS'||
-     report.code!=='PUBLIC_RESULT_CODE_REDACTED')return null;
+     (report.code!=='PUBLIC_RESULT_CODE_REDACTED'&&!(report.returnContract?.schema==='ZGMINI_TECHNICAL_EVIDENCE_RETURN_V1'&&
+      report.returnContract.status==='COMPLETE'&&report.reportTransfer?.status==='TECHNICAL_EVIDENCE'&&SHA256.test(report.reportTransfer.fullReportSha256??''))))return null;
   // Still requires the existing local full-ledger verifier and live B
   // protection/Runner checks. Do not treat the Contents result as a bot comment.
   return {report,runId:run.id,jobId:job.id};

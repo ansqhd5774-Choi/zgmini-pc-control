@@ -137,6 +137,20 @@ test('fresh B outcome retains diagnostics across executor, durable receipt and p
  assert.equal(JSON.parse(fs.readFileSync(path.join(f.receipts,'independent-job-900.json'))).maintenanceDiagnostics.guardCheck,'INSERT_POSITION_UNSUPPORTED');
 });
 
+test('large general A result survives durable receipt and comment parts without a second execution',async t=>{
+ const f=fixture(t);let executions=0;
+ f.opts.executeAPort=async()=>{executions++;return {report:{schema:'ZGMINI_PC_RESULT_V1',status:'PASS',code:'SOURCE_INVENTORY_READONLY',result:{files:Array.from({length:300},(_,i)=>({path:'worker/part-'+i+'.mjs',state:'PRESENT',sha256:'a'.repeat(64)}))}}};};
+ await pollIndependentController(f.opts);
+ const file=path.join(f.receipts,'independent-job-900.json'),saved=JSON.parse(fs.readFileSync(file));
+ assert.ok(fs.statSync(file).size<16384);assert.equal(saved.operationEvidenceDelivery.status,'DELIVERED');
+ const parts=f.comments.filter(x=>x.body.startsWith('<!-- zgmini-operation-evidence:')).map(x=>JSON.parse(x.body.split('```json\n')[1].split('\n```')[0]));
+ assert.ok(parts.length>1);assert.equal(parts.length,saved.operationEvidenceDelivery.partCount);
+ const bytes=Buffer.concat(parts.map(p=>Buffer.from(p.data,'base64')));
+ assert.equal(sha(bytes),saved.operationEvidenceRef.sha256);assert.equal(JSON.parse(bytes).value.files.length,300);
+ const before=f.comments.length;await pollIndependentController(f.opts);
+ assert.equal(executions,1);assert.equal(f.comments.length,before);
+});
+
 test('external runtime manifest pins require exact schema, identities and both independent digests',()=>{
  const pins=externalPins();assert.equal(validIndependentRuntimeManifestPins(pins),true);
  for(const mutate of [x=>delete x.controller,x=>x.maintenance.sha256='z'.repeat(64),

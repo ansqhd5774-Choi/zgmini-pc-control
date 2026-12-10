@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {createHash} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
+import {publicPcReportProjection} from '../controller/common.mjs';
 import {classifyMaintenancePostcheckLink as classify,
  selectMaintenancePostcheckRun as select,
  summarizeMaintenancePostcheckLocalPointer as localPointer,
@@ -204,7 +205,7 @@ test('updater reads registration only after NO_RUN and preserves original execut
  const src=fs.readFileSync(fileURLToPath(new URL('../tools/update.mjs',import.meta.url)),'utf8');
  const classifyAt=src.indexOf('const link=classifyMaintenancePostcheckLink({');
  const onlyNoRun=src.indexOf("if(link.state==='NO_RUN'){",classifyAt);
- const workflowLookup=src.indexOf("github('actions/workflows/pc-job.yml')",onlyNoRun);
+ const workflowLookup=src.indexOf("readPostcheck('actions/workflows/pc-job.yml')",onlyNoRun);
  const localReceiptAt=src.indexOf("if(['ENTRY_REJECT','UPLOAD_MISSING'].includes",workflowLookup);
  assert.ok(classifyAt>=0&&onlyNoRun>classifyAt&&workflowLookup>onlyNoRun&&
   localReceiptAt>workflowLookup);
@@ -296,6 +297,10 @@ test('public summary is accepted only with exact protected full-result ledger an
  assert.deepEqual(ok,{status:'LOCAL_RESULT_MATCHED',
   code:'POSTCHECK_PUBLIC_LEDGER_AND_SAFE_RECEIPT_VERIFIED',
   postSourceVerified:true,actualExecutionSha:controllerSha});
+ const full=publicPcReportProjection(report);
+ assert.equal(publicLedger({...params,publicReport:full}).status,'LOCAL_RESULT_MATCHED');
+ const wrongHash=structuredClone(full);wrongHash.reportTransfer.fullReportSha256='0'.repeat(64);
+ assert.equal(publicLedger({...params,publicReport:wrongHash}).status,'LOCAL_RESULT_UNVERIFIED');
  assert.equal(JSON.stringify(ok).includes('secret'),false);
  for(const mutate of [
   p=>p.ledger.report.controlSourceSha='d'.repeat(40),

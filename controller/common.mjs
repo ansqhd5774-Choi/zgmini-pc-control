@@ -1,4 +1,5 @@
 import {projectCoreSourcePublicSummary} from './core-source-context.mjs';
+import {projectTechnicalEvidence,publicTechnicalCode} from './core-source-context.mjs';
 import fs from 'node:fs';import path from 'node:path';import os from 'node:os';import {createHash} from 'node:crypto';
 import {createRequire} from 'node:module';
 // Logical read-only access: SQLite owns its read locks/WAL coordination.
@@ -155,22 +156,33 @@ export function publicPcReportProjection(report){
   /^run-[0-9]{1,20}-[0-9]{1,3}-seat-[1-6]$/.test(report.jobId),
   'PUBLIC_REPORT_SCOPE_UNVERIFIED');
  const safe=(value,pattern)=>typeof value==='string'&&pattern.test(value)?value:null;
- const status=['PASS','FAIL','BLOCKED','STATE_UNKNOWN'].includes(report.status)?
+ const status=['PASS','FAIL','FAILED','BLOCKED','STATE_UNKNOWN','UNKNOWN','RECOVERY_REQUIRED','ROLLED_BACK'].includes(report.status)?
   report.status:'BLOCKED';
- // A syntactically safe uppercase code can still encode a secret.
- // Public callers receive only status; full diagnostic code stays on PC.
- const code='PUBLIC_RESULT_CODE_REDACTED';
+ // Share the typed diagnostic/evidence contract with the independent route.
+ // Raw configuration, free text and credential-shaped values remain private.
+ const code=publicTechnicalCode(report.code)??'PUBLIC_RESULT_CODE_REDACTED';
+ const evidence=report.result!==undefined?projectTechnicalEvidence(report.result):null;
+ if(evidence&&report.code&&!publicTechnicalCode(report.code)){
+  evidence.returnContract.status='INCOMPLETE';evidence.returnContract.missingFields.push('/code');
+ }
  return Object.freeze({
+  ...projectTechnicalEvidence(Object.fromEntries(['controlRepository','controlSourceSha','sourceRepository','requestedSourceSha','sourceBranch',
+   'exitCode','operationalWrites','providerCalls','d1Writes','protectedStateUnchanged','protectedBeforeSha256','protectedAfterSha256',
+   'startedAt','finishedAt','reuseCode','reused','bodyDigest'].filter(k=>Object.hasOwn(report,k)).map(k=>[k,report[k]]))).value,
   schema:'ZGMINI_PC_RESULT_V1',jobId:report.jobId,
   requestId:safe(report.requestId,/^[a-z0-9][a-z0-9-]{7,79}$/),
   operation:safe(report.operation,/^[a-z0-9][a-z0-9-]{1,79}$/),
   seat:Number.isSafeInteger(report.seat)&&report.seat>=1&&report.seat<=6?
    report.seat:null,
   status,code,
+  ...(evidence?{result:evidence.value,returnContract:evidence.returnContract}:{}),
+  ...Object.fromEntries(['lastPass','firstFail'].filter(k=>report[k]===null||publicTechnicalCode(report[k])).map(k=>[k,report[k]])),
   actualExecutionSha:safe(report.actualExecutionSha,/^[a-f0-9]{40}$/),
   ...(report.operation==='core-status'&&projectCoreSourcePublicSummary(report.result?.core?.nativeCore)?{nativeCore:projectCoreSourcePublicSummary(report.result.core.nativeCore)}:{}),
   ...(report.operation==='w05-cloudflare-deployment-readonly'?{cloudflareDeployment:projectW05CloudflarePublicVerdict(report)}:{}),
-  reportTransfer:{status:'SUMMARY_ONLY',code:'PUBLIC_REPOSITORY_REDACTED'}
+  reportTransfer:{status:evidence?(evidence.returnContract.status==='COMPLETE'?'TECHNICAL_EVIDENCE':'INCOMPLETE'):'SUMMARY_ONLY',
+   code:evidence?'STRUCTURED_TECHNICAL_RETURN':'PUBLIC_REPOSITORY_REDACTED',
+   ...(evidence?{fullReportSha256:createHash('sha256').update(JSON.stringify(report)).digest('hex'),hashRepresentation:'COMPACT_JSON_UTF8'}:{})}
  });
 }
 

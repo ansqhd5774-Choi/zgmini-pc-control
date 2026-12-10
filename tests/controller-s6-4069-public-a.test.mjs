@@ -35,7 +35,8 @@ test('Public A #4069 verifies only fixed historical failure and resume, keeps jo
  const publicResult=projectS6PublicReceipt({schema:'ZGMINI_PC_RESULT_V1',jobId:'run-123-1-seat-1',requestId:'pc-test-4069',operation:'controller-s6-4069-journal-readonly',seat:1,status:matched.status,result:matched});
  assert.equal(publicResult.status,'PASS');
  assert.equal(publicResult.code,'PUBLIC_RESULT_CODE_REDACTED');
- assert.equal(Object.hasOwn(publicResult,'result'),false);
+ assert.equal(publicResult.result.status,matched.status);
+ assert.equal(publicResult.returnContract.schema,'ZGMINI_TECHNICAL_EVIDENCE_RETURN_V1');
  assert.doesNotMatch(JSON.stringify(publicResult),/RECOVERY_REQUIRED|nonce|WATCHDOG_RELEASE|journalPhase|maintenance\//);
  const policy=JSON.parse(fs.readFileSync(new URL('../config/operations.json',import.meta.url),'utf8'));
  assert.deepEqual(policy.operations['controller-s6-4069-journal-readonly'],{grade:'A',timeoutSeconds:60,resource:'light'});

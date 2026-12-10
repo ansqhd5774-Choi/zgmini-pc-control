@@ -1,4 +1,5 @@
 import {createHash} from 'node:crypto';
+import {assembleReportParts} from './report-upload-verified.mjs';
 
 
 function verifyAtomicRemoteFile(response,bytes){
@@ -27,7 +28,7 @@ function uploadFailure(code){return Object.assign(Error(code),{code});}
  * Main is updated using a non-force fast-forward ref update. If Main moves
  * while the tree is being prepared, rebuild on the new tip; never force-push.
  */
-export async function uploadVerifiedReportPairAtomic({api,repository,runId,attempt,seat,json,txt,
+export async function uploadVerifiedReportPairAtomic({api,repository,runId,attempt,seat,json,txt,parts=[],
  wait=ms=>new Promise(resolve=>setTimeout(resolve,ms)),maxRefRetries=3}){
  const repoParts=typeof repository==='string'?repository.split('/') : [];
  const runText=String(runId??''),attemptText=String(attempt??'');
@@ -36,11 +37,14 @@ export async function uploadVerifiedReportPairAtomic({api,repository,runId,attem
     runText.length<1||runText.length>20||![...runText].every(c=>c>='0'&&c<='9')||
     attemptText.length<1||attemptText.length>3||![...attemptText].every(c=>c>='0'&&c<='9')||
     !['1','2','3','4','5','6'].includes(String(seat))||
-    typeof json!=='string'||typeof txt!=='string'||
+    typeof json!=='string'||typeof txt!=='string'||!Array.isArray(parts)||parts.length>1024||parts.some(p=>typeof p!=='string'||Buffer.byteLength(p)>1048576)||
     !Number.isInteger(maxRefRetries)||maxRefRetries<1||maxRefRetries>5)
   throw uploadFailure('REPORT_GIT_ATOMIC_INPUT_INVALID');
  const base=`results/${runId}-${attempt}-seat-${seat}`;
+ let envelope;try{envelope=JSON.parse(json);}catch{throw uploadFailure('REPORT_GIT_ATOMIC_INPUT_INVALID');}
+ if(parts.length||envelope.reportTransfer?.status==='PAGED')assembleReportParts(envelope,parts);
  const entries=[['json',base+'.json',json],['txt',base+'.txt',txt]];
+ for(let i=0;i<parts.length;i++)entries.push(['part',base+'.part-'+String(i+1).padStart(4,'0')+'.json',parts[i]]);
  const bytes=entries.map(([,file,contents])=>({file,bytes:Buffer.from(contents,'utf8')}));
  const readRef=async()=>{
   const r=await api('git/ref/heads/main');

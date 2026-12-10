@@ -10,6 +10,7 @@ import {planIndependentRecovery} from './independent-cas-contract.mjs';
 import {recordIndependentIncident} from './independent-cas-receipt-store.mjs';
 import {pollIndependentResearch,independentResearchResultCodes,deliverRetainedResearchResult,privateResearchRepository,observeFixedIdentityCollection,projectFixedIdentityReceipt,deliverFixedIdentityResult} from './independent-cas-operation-handlers.mjs';
 import {readFixedReadonlyBytes} from './independent-writer/fixed-readonly-bytes.mjs';
+import {projectTechnicalEvidence,publicTechnicalCode,normalizeTechnicalEnvelope} from './independent-cas-projection.mjs';
 
 const REPO='ansqhd5774-Choi/zgmini-pc-control',REPO_ID=1442936296;
 const OWNER='ansqhd5774-Choi',OWNER_ID=327938088;
@@ -376,6 +377,7 @@ export async function executeIndependentJob(issue,{executeA,executeB}={}){
  return {status:result?.status??'UNKNOWN',code:result?.code??'RESULT_UNVERIFIED',grade,
   ...(executionSha?{actualExecutionSha:executionSha}:{}),
   ...(writerSummary?{writerSummary}:{}),
+  ...(grade==='A'&&result?.result?{operationEvidence:projectTechnicalEvidence(result.result)}:{}),
   ...(grade==='B'?{maintenanceDiagnostics:projectIndependentMaintenanceDiagnostics(result?.maintenanceDiagnostics)}:{}),
   ...(grade==='A'&&issue.title==='pc-independent-research'&&result?.researchSummary?{researchSummary:result.researchSummary}:{})};
 }
@@ -632,10 +634,15 @@ export function deliverIndependentResearchReceipt(receipt,{receipts,run=execFile
 }
 // Diagnostic codes are fixed machine identifiers, not raw error text. New Writer
 // stop codes must remain visible without another Watchdog allowlist deployment.
-const publicResultCode=code=>PUBLIC_RESULT_CODES.has(code)||
- typeof code==='string'&&/^(?:WRITER_B_|WRITER_NATIVE_|INDEPENDENT_MAINTENANCE_|MAINTENANCE_)[A-Z0-9_]{1,80}$/.test(code);
+const publicResultCode=code=>publicTechnicalCode(code)!==null;
 export function projectIndependentMaintenanceDiagnostics(value){
  const out={};
+ for(const key of ['writerManifestSha256','writerSourceSha','writerCandidateSourceSha','writerEffectSha256','writerFileCount',
+  'writerStatus','coreReleaseMode','nativeRegistrationVerified','runtimeVerified','automaticRetryAllowed','protectedStateUnchanged',
+  'workflowEnabled','reportUploadStatus','reportUploadCode','commentUploadStatus','writerTiming','idleObservation']){
+  if(value?.[key]!==undefined){const projected=projectTechnicalEvidence({[key]:value[key]});
+   if(Object.hasOwn(projected.value??{},key))out[key]=projected.value[key];}
+ }
  for(const key of ['lastPass','firstFail','guardCheck','preimageCheck'])
   if(typeof value?.[key]==='string'&&/^[A-Z][A-Z0-9_]{0,99}$/.test(value[key]))out[key]=value[key];
  const v=value?.importDiagnostics;
@@ -657,7 +664,7 @@ export function projectIndependentMaintenanceDiagnostics(value){
 }
 export function independentPublicReceipt(receipt){
  const writerSummary=receipt.grade==='A'?projectIndependentWriterSummary(receipt.writerSummary):null;
- const status=['PASS','FAIL','BLOCKED','UNKNOWN','STATE_UNKNOWN','QUEUED','SUCCEEDED','POSTCHECK_PENDING'].includes(receipt.status)?receipt.status:'UNKNOWN';
+ const status=['PASS','FAIL','FAILED','BLOCKED','UNKNOWN','STATE_UNKNOWN','QUEUED','SUCCEEDED','POSTCHECK_PENDING','RECOVERY_REQUIRED','ROLLED_BACK'].includes(receipt.status)?receipt.status:'UNKNOWN';
  const diagnostics=receipt.grade==='B'?projectIndependentMaintenanceDiagnostics(receipt.maintenanceDiagnostics):{};
  const requestId=receipt.grade==='B'&&/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(receipt.maintenanceRequestId??'')?receipt.maintenanceRequestId:null;
  const resultBase='https://github.com/'+REPO+'/blob/main/results/maintenance-'+requestId;
@@ -666,12 +673,49 @@ export function independentPublicReceipt(receipt){
   (requestId?'\n\nREQUEST_ID: '+requestId+'\n상세 결과: [JSON]('+resultBase+'.json) · [TXT]('+resultBase+'.txt)\n결과 파일이 아직 없으면 원본 요청의 Maintenance 결과 댓글을 확인합니다. 실행 효과를 재요청하지 않습니다.':'')+
   (receipt.grade==='A'&&status==='PASS'&&typeof receipt.actualExecutionSha==='string'&&/^[a-f0-9]{40}$/.test(receipt.actualExecutionSha)?'; actualExecutionSha='+receipt.actualExecutionSha:'')+
   (writerSummary?'\n\nWRITER_CALCULATION_DIAGNOSTICS: '+JSON.stringify(writerSummary):'')+
+  (receipt.operationEvidence?'\n\nOPERATION_EVIDENCE: '+JSON.stringify(normalizeTechnicalEnvelope(receipt.operationEvidence)):'')+
+  (receipt.operationEvidenceDelivery?'\n\nOPERATION_EVIDENCE_DELIVERY: '+JSON.stringify(projectTechnicalEvidence(receipt.operationEvidenceDelivery).value):'')+
   (receipt.researchSummary?'\n\nRESEARCH_RESULT: '+JSON.stringify(projectIndependentResearchReceipt(receipt.researchSummary)):'');
+}
+export function retainIndependentOperationEvidence(issueNumber,evidence,receipts){
+ const bytes=Buffer.from(JSON.stringify(normalizeTechnicalEnvelope(evidence)));
+ const sha256=createHash('sha256').update(bytes).digest('hex');
+ const file=path.join(receipts,'operation-evidence-'+issueNumber+'-'+sha256+'.json');
+ if(fs.existsSync(file)){
+  const st=fs.lstatSync(file);if(!st.isFile()||st.isSymbolicLink()||st.nlink!==1||!fs.readFileSync(file).equals(bytes))throw Error('OPERATION_EVIDENCE_CONFLICT');
+ }else fs.writeFileSync(file,bytes,{flag:'wx',mode:0o600});
+ return {sha256,bytes:bytes.length};
+}
+function operationEvidenceDelivery(receipt,run,receipts){
+ const ref=receipt.operationEvidenceRef;
+ if(!ref)return {};
+ if(!receipts||!/^[a-f0-9]{64}$/.test(ref.sha256??'')||!Number.isSafeInteger(ref.bytes)||ref.bytes<1||ref.bytes>32*1024*1024)throw Error('OPERATION_EVIDENCE_UNVERIFIED');
+ const file=path.join(receipts,'operation-evidence-'+receipt.issueNumber+'-'+ref.sha256+'.json'),st=fs.lstatSync(file);
+ if(!st.isFile()||st.isSymbolicLink()||st.nlink!==1||st.size!==ref.bytes)throw Error('OPERATION_EVIDENCE_UNVERIFIED');
+ const bytes=fs.readFileSync(file);if(createHash('sha256').update(bytes).digest('hex')!==ref.sha256)throw Error('OPERATION_EVIDENCE_UNVERIFIED');
+ const evidence=JSON.parse(bytes);
+ if(bytes.length<6000)return {operationEvidence:evidence,operationEvidenceDelivery:{status:'DELIVERED',kind:'INLINE',sha256:ref.sha256}};
+ const chunkBytes=4500,count=Math.ceil(bytes.length/chunkBytes),prefix='zgmini-operation-evidence:'+receipt.issueNumber+':'+ref.sha256+':';
+ const pages=ghJson(['--paginate','--slurp','repos/'+REPO+'/issues/'+receipt.issueNumber+'/comments?per_page=100'],run);
+ if(!Array.isArray(pages)||!pages.every(Array.isArray))throw Error('OPERATION_EVIDENCE_DELIVERY_PENDING');
+ const existing=pages.flat();
+ for(let i=0;i<count;i++){
+  const part=bytes.subarray(i*chunkBytes,(i+1)*chunkBytes);
+  const body='<!-- '+prefix+(i+1)+' -->\n```json\n'+JSON.stringify({schema:'ZGMINI_OPERATION_EVIDENCE_PART_V1',issueNumber:receipt.issueNumber,index:i+1,count,
+   fullSha256:ref.sha256,chunkSha256:createHash('sha256').update(part).digest('hex'),encoding:'base64',data:part.toString('base64')})+'\n```';
+  if(existing.some(x=>x.user?.id===OWNER_ID&&x.body===body))continue;
+  const created=ghJson(['--method','POST','repos/'+REPO+'/issues/'+receipt.issueNumber+'/comments','-f','body='+body],run);
+  if(created?.user?.id!==OWNER_ID||created.body!==body)throw Error('OPERATION_EVIDENCE_DELIVERY_PENDING');
+ }
+ return {operationEvidenceDelivery:{status:'DELIVERED',kind:'COMMENT_PARTS',sha256:ref.sha256,bytes:ref.bytes,partCount:count,markerPrefix:prefix}};
 }
 function publishIndependentJobReceipt(receipt,run,receipts){
  if(receipt.status==='RUNNING')return false;
  if(receipts)deliverIndependentResearchReceipt(receipt,{receipts,run});
- const body=independentPublicReceipt(receipt);
+ let operationReturn={};
+ try{operationReturn=operationEvidenceDelivery(receipt,run,receipts);}catch{return false;}
+ const body=independentPublicReceipt({...receipt,...operationReturn});
+ if(operationReturn.operationEvidenceDelivery)receipt.operationEvidenceDelivery=operationReturn.operationEvidenceDelivery;
  try{
   const pages=ghJson(['--paginate','--slurp','repos/'+REPO+'/issues/'+receipt.issueNumber+'/comments?per_page=100'],run);
   if(!Array.isArray(pages)||pages.length>10||!pages.every(Array.isArray))return false;
@@ -707,6 +751,20 @@ function retainedMaintenanceDiagnostics(issue,maintenanceRoot){
   const ledger=JSON.parse(fs.readFileSync(file,'utf8'));
   if(ledger.issueNumber!==issue.number||ledger.actor!==OWNER||ledger.bodyDigest!==createHash('sha256').update(issue.body).digest('hex'))return base;
   return {...base,maintenanceDiagnostics:projectIndependentMaintenanceDiagnostics(ledger.result)};
+ }catch{return {};}
+}
+function retainedOperationEvidence(issue,receipt,controlRoot,receipts){
+ try{
+  const request=JSON.parse(issue.body);
+  if(request.schema!=='ZGMINI_PC_JOB_V1'||!/^pc-[a-z0-9-]{5,77}$/.test(request.requestId??''))return {};
+  const file=path.join(controlRoot,'ledger',request.requestId+'.json'),st=fs.lstatSync(file);
+  if(!st.isFile()||st.isSymbolicLink()||st.nlink!==1||st.size>32*1024*1024)return {};
+  const ledger=JSON.parse(fs.readFileSync(file)),report=ledger.report;
+  if((ledger.payloadSha??ledger.bodyDigest)!==createHash('sha256').update(JSON.stringify(request)).digest('hex')||
+   report?.requestId!==request.requestId||report.operation!==request.operation||report.requestedSourceSha!==request.sourceSha||
+   report.sourceRepository!==request.sourceRepository||report.sourceBranch!==request.sourceBranch||
+   report.status!==receipt.status||report.code!==receipt.code||!report.result)return {};
+  return {operationEvidenceRef:retainIndependentOperationEvidence(issue.number,projectTechnicalEvidence(report.result),receipts)};
  }catch{return {};}
 }
 export async function pollIndependentController({installed,run=execFileSync,platform=process.platform,env=process.env,
@@ -810,9 +868,10 @@ export async function pollIndependentController({installed,run=execFileSync,plat
     }
     resume=old.status==='QUEUED'&&old.resumeAllowed===true;
     if(grade==='B'&&!resume)old={...old,...retainedMaintenanceDiagnostics(issue,maintenance)};
+    if(grade==='A'&&!resume&&!old.operationEvidenceRef)old={...old,...retainedOperationEvidence(issue,old,control,receipts)};
     priorReceipt=old;
-    if(!resume&&(!old.reportPublished||(grade==='B'&&old.publicReceiptRevision!==2)||(old.researchSummary?.completed&&old.researchSummary.privateDelivery?.status!=='DELIVERED')||(!old.diagnosticPublished&&publicResultCode(old.code))||(PUBLIC_OPERATING_AUDIT_CODES.has(old.code)&&old.publishedAuditCode!==old.code))&&publishIndependentJobReceipt(old,run,receipts)){
-     const tmp=file+'.publish.tmp';fs.writeFileSync(tmp,JSON.stringify({...old,reportPublished:true,diagnosticPublished:true,publicReceiptRevision:2,...(PUBLIC_OPERATING_AUDIT_CODES.has(old.code)?{publishedAuditCode:old.code}:{})})+'\n',{flag:'wx',mode:0o600});fs.renameSync(tmp,file);
+    if(!resume&&(!old.reportPublished||(grade==='B'&&old.publicReceiptRevision!==3)||(old.operationEvidenceRef&&!old.operationEvidenceDelivery)||(old.researchSummary?.completed&&old.researchSummary.privateDelivery?.status!=='DELIVERED')||(!old.diagnosticPublished&&publicResultCode(old.code))||(PUBLIC_OPERATING_AUDIT_CODES.has(old.code)&&old.publishedAuditCode!==old.code))&&publishIndependentJobReceipt(old,run,receipts)){
+     const tmp=file+'.publish.tmp';fs.writeFileSync(tmp,JSON.stringify({...old,reportPublished:true,diagnosticPublished:true,publicReceiptRevision:3,...(PUBLIC_OPERATING_AUDIT_CODES.has(old.code)?{publishedAuditCode:old.code}:{})})+'\n',{flag:'wx',mode:0o600});fs.renameSync(tmp,file);
     }
     if(!resume){
      // Opt-in only for the original two diagnostic requests; no global re-publication.
@@ -907,6 +966,7 @@ export async function pollIndependentController({installed,run=execFileSync,plat
     at:new Date().toISOString(),executionRoute:'INDEPENDENT_WATCHDOG',
     ...(result.actualExecutionSha?{actualExecutionSha:result.actualExecutionSha}:{}),
     ...(result.researchSummary?{researchSummary:projectIndependentResearchReceipt(result.researchSummary)}:{}),
+    ...(result.operationEvidence?{operationEvidenceRef:retainIndependentOperationEvidence(issue.number,result.operationEvidence,receipts)}:{}),
    ...(result.writerSummary?{writerSummary:result.writerSummary}:{}),
     ...(grade==='B'?{maintenanceRequestId:JSON.parse(issue.body).requestId,
      maintenanceDiagnostics:projectIndependentMaintenanceDiagnostics(result.maintenanceDiagnostics)}:{}),
@@ -922,7 +982,7 @@ export async function pollIndependentController({installed,run=execFileSync,plat
    const tmp=file+'.tmp';fs.writeFileSync(tmp,JSON.stringify(terminal)+'\n',{flag:'wx',mode:0o600});fs.renameSync(tmp,file);
    // Retry delivery from the durable terminal receipt, never the effect.
    if(!sameDeliveredWait&&publishIndependentJobReceipt(terminal,run,receipts)){
-    const published={...terminal,reportPublished:true,diagnosticPublished:true,publicReceiptRevision:2,...(PUBLIC_OPERATING_AUDIT_CODES.has(terminal.code)?{publishedAuditCode:terminal.code}:{})},tmp=file+'.published.tmp';
+    const published={...terminal,reportPublished:true,diagnosticPublished:true,publicReceiptRevision:3,...(PUBLIC_OPERATING_AUDIT_CODES.has(terminal.code)?{publishedAuditCode:terminal.code}:{})},tmp=file+'.published.tmp';
     fs.writeFileSync(tmp,JSON.stringify(published)+'\n',{flag:'wx',mode:0o600});fs.renameSync(tmp,file);
    }
    if(grade==='A'&&['core-status','consumption-r5-d1-api-readback-readonly'].includes(JSON.parse(issue.body)?.operation)){

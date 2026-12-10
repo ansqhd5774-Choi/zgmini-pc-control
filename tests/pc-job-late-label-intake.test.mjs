@@ -262,11 +262,11 @@ test('public JSON/TXT export never contains local private result payload or toke
  const publicReceipt=publicPcReportProjection(original);
  assert.deepEqual(Object.keys(publicReceipt).sort(),[
   'actualExecutionSha','code','jobId','operation','reportTransfer','requestId',
-  'schema','seat','status'
+  'schema','seat','status','result','returnContract'
  ].sort());
- assert.equal(publicReceipt.reportTransfer.status,'SUMMARY_ONLY');
- assert.equal(publicReceipt.reportTransfer.code,'PUBLIC_REPOSITORY_REDACTED');
- assert.equal(publicReceipt.code,'PUBLIC_RESULT_CODE_REDACTED');
+ assert.equal(publicReceipt.reportTransfer.status,'INCOMPLETE');
+ assert.equal(publicReceipt.reportTransfer.code,'STRUCTURED_TECHNICAL_RETURN');
+ assert.equal(publicReceipt.code,'RUNNER_COMMAND_EXECUTED');
  assert.equal(publicReceipt.status,'PASS');
  assert.doesNotMatch(JSON.stringify(publicReceipt),
   /DO_NOT_PUBLISH_TEST_SECRET|ghp_fake_not_real|private|ZGmini|internal raw source/);
@@ -283,7 +283,7 @@ test('public report uploader verifies repo API identity before selecting sanitiz
  assert.match(upload,/typeof repository\.data\.private==='boolean'/);
  assert.match(upload,/repository\.data\.private\?report:\s*publicPcReportProjection\(report\)/);
  assert.match(upload,/REPORT_REPOSITORY_UNVERIFIED/);
- const before=upload.indexOf('const {json,txt}=renderBoundedReport');
+ const before=upload.indexOf('const {json,txt,parts}=renderCompleteReport');
  const after=upload.indexOf('uploadVerifiedReportPairAtomic(');
  assert.ok(before>upload.indexOf('repository=await api')&&after>before);
 });
