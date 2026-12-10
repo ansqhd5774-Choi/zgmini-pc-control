@@ -1,0 +1,63 @@
+{
+  "controlRepository": "ansqhd5774-Choi/zgmini-pc-control",
+  "controlSourceSha": "82db971a2c35e35a7afc00965e008f3dab4bd83d",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "requestedSourceSha": "299a58072ad41cae2df43a58b5ee99fb3dca7663",
+  "sourceBranch": "main",
+  "exitCode": 0,
+  "operationalWrites": 0,
+  "providerCalls": 0,
+  "d1Writes": 0,
+  "protectedStateUnchanged": true,
+  "protectedBeforeSha256": "ea8b430c6dcde4a9f41b7f5bfccc38d7349ed69c6dc5e8c130cedd053cc260de",
+  "protectedAfterSha256": "ea8b430c6dcde4a9f41b7f5bfccc38d7349ed69c6dc5e8c130cedd053cc260de",
+  "startedAt": "2026-12-10T03:18:07.766Z",
+  "finishedAt": "2026-12-10T03:18:09.531Z",
+  "schema": "ZGMINI_PC_RESULT_V1",
+  "jobId": "run-48463269398-1-seat-2",
+  "requestId": "pc-2168-r65-daily-detail-20261210-01",
+  "operation": "consumption-r5-d1-api-readback-readonly",
+  "seat": 2,
+  "status": "PASS",
+  "code": "CONSUMPTION_D1_API_CURRENT_MATCHED",
+  "result": {
+    "status": "PASS",
+    "code": "CONSUMPTION_D1_API_CURRENT_MATCHED",
+    "d1AsOfDate": "2026-12-10",
+    "apiAsOfDate": "2026-12-10",
+    "observationDate": "2026-10-01",
+    "missingFactors": [],
+    "bodySha256Matched": true,
+    "providerCalls": 0,
+    "d1Writes": 0,
+    "operationalWrites": 0,
+    "publicConsumptionEvidence": {
+      "publishedScore": 39.83877118644068,
+      "methodologyVersion": "CONSUMPTION_R65",
+      "historyMode": null,
+      "updatedAt": "2026-10-01",
+      "dailyPointCount": null,
+      "firstPointDate": null,
+      "lastPointDate": null,
+      "lastPointScore": null,
+      "dailyTrendSha256": null,
+      "dailyHistoryVerified": false
+    }
+  },
+  "returnContract": {
+    "schema": "ZGMINI_TECHNICAL_EVIDENCE_RETURN_V1",
+    "status": "COMPLETE",
+    "missingFields": [],
+    "protectedFieldCount": 3,
+    "executionStatusUnchanged": true
+  },
+  "lastPass": "ALLOWLISTED_OPERATION_COMPLETED",
+  "firstFail": null,
+  "actualExecutionSha": "82db971a2c35e35a7afc00965e008f3dab4bd83d",
+  "reportTransfer": {
+    "status": "TECHNICAL_EVIDENCE",
+    "code": "STRUCTURED_TECHNICAL_RETURN",
+    "fullReportSha256": "5cb17080931cf0752cd01839d068069372d3967187dd9302106d1a38173802f9",
+    "hashRepresentation": "COMPACT_JSON_UTF8"
+  }
+}
