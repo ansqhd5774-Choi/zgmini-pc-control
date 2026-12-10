@@ -1,0 +1,39 @@
+{
+  "schema": "ZGMINI_PC_UPDATE_V1",
+  "installedSha": "6feadd63318cde7e16b27fb88457716a225f5f89",
+  "targetSha": "13aceedd94add486c7537bfd5a04f3a0e0201c63",
+  "allowFiles": [
+    {
+      "path": "controller/core-native-readonly.mjs",
+      "sha256": "e165fa53e1867208b7ee0a19bd784ebf8a0f1783b010072d57d0a877530f56d1"
+    }
+  ],
+  "purpose": "pc-controller-maintenance",
+  "approval": {
+    "grade": "B",
+    "scope": "PC_CONTROL_CONTROLLER_UPDATE",
+    "ref": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/commit/69d46e3b458ab3fbc2768853bc897d0dbf1566ff"
+  },
+  "checks": {
+    "targetSha": "13aceedd94add486c7537bfd5a04f3a0e0201c63",
+    "status": "PASS",
+    "manifestSha256": "8ebe288c862afacf0084458be329033514dc4f2b2f213351deff96e1a343c429"
+  },
+  "backup": {
+    "strategy": "VERSIONED_SNAPSHOT",
+    "rollback": {
+      "kind": "RESTORE_INSTALLED_SHA",
+      "sha": "6feadd63318cde7e16b27fb88457716a225f5f89"
+    }
+  },
+  "postOperation": "core-status",
+  "postSourceBranch": "main",
+  "postSourceSha": "7ea48b3fbe5738ba576ba9d36684c0388e7b2f8a",
+  "controllerOnlyInstall": true,
+  "selectiveSource": {
+    "schema": "ZGMINI_CONTROLLER_SELECTIVE_SOURCE_V1",
+    "branch": "fix/6572-native-observer-install-20261210",
+    "mainSha": "69d46e3b458ab3fbc2768853bc897d0dbf1566ff",
+    "customPaths": []
+  }
+}
