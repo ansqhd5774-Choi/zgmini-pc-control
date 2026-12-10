@@ -239,13 +239,20 @@ export function recoveryInstallerWmiRead(args,execute=cmd){
  try{return execute('cscript.exe',args).trim();}
  catch(e){throw Object.assign(Error('RECOVERY_INSTALL_WMI_FAILED'),{code:'RECOVERY_INSTALL_WMI_FAILED',...(Number.isInteger(e?.status)?{status:e.status}:{})});}
 }
-// Preserve every original binding predicate; only split diagnostics. A failed
-// heartbeat cannot authorize installation and cannot replace WMI attestation.
+// The legacy status is the previous poll outcome, not the IPC binding state.
+// New receivers attest binding after assertBound() on every heartbeat.
+// Legacy receivers keep the original LISTENING requirement. Request, exact
+// installed bytes, PID, source, age and subsequent WMI attestation still apply.
 export function verifyRecoveryWorkerBinding({heartbeat,parentPid,watchdogPid,sourceSha,now=Date.now()}){
  need(heartbeat&&typeof heartbeat==='object','RECOVERY_INSTALL_WORKER_HEARTBEAT_INVALID');
- need(heartbeat.status==='LISTENING',
-  heartbeat.status==='STARTING'?'RECOVERY_INSTALL_WORKER_STATUS_STARTING':
-  heartbeat.status==='UNKNOWN'?'RECOVERY_INSTALL_WORKER_STATUS_UNKNOWN':'RECOVERY_INSTALL_WORKER_STATUS_NOT_LISTENING');
+ if(Object.hasOwn(heartbeat,'bindingStatus')){
+  need(heartbeat.bindingStatus==='BOUND'&&['STARTING','LISTENING','UNKNOWN'].includes(heartbeat.status)&&
+   heartbeat.phase==='POLLING','RECOVERY_INSTALL_WORKER_BINDING_STATE_INVALID');
+ }else{
+  need(heartbeat.status==='LISTENING',
+   heartbeat.status==='STARTING'?'RECOVERY_INSTALL_WORKER_STATUS_STARTING':
+   heartbeat.status==='UNKNOWN'?'RECOVERY_INSTALL_WORKER_STATUS_UNKNOWN':'RECOVERY_INSTALL_WORKER_STATUS_NOT_LISTENING');
+ }
  need(heartbeat.pid===parentPid,'RECOVERY_INSTALL_WORKER_PARENT_PID_MISMATCH');
  need(heartbeat.watchdogPid===watchdogPid,'RECOVERY_INSTALL_WORKER_WATCHDOG_PID_MISMATCH');
  need(heartbeat.sourceSha===sourceSha,'RECOVERY_INSTALL_WORKER_SOURCE_MISMATCH');

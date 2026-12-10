@@ -789,7 +789,7 @@ export function runRecoveryLoop({poll,report,assertBound,onFatal,intervalMs=3000
  let busy=false,snapshot={status:'STARTING',results:[]},stopped=false;
  const beat=()=>{
   if(stopped)return;
-  try{assertBound();report({...snapshot,at:new Date().toISOString(),phase:busy?'POLLING':'IDLE'});}
+  try{assertBound();report({...snapshot,bindingStatus:'BOUND',at:new Date().toISOString(),phase:busy?'POLLING':'IDLE'});}
   catch(e){stop();onFatal?.(e);}
  };
  const tick=async()=>{

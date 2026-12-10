@@ -530,3 +530,23 @@ test('#6661 worker binding guard isolates exact failed predicate without relaxin
  const wmi=source.indexOf("recoveryInstallerWmiRead(['//NoLogo',helper,'ATTEST_INSTALLER'");
  assert.ok(guard>=0&&guard<wmi);
 });
+
+test('verified binding heartbeat is distinct from prior polling outcome; legacy gate stays strict',async()=>{
+ const now=Date.now(),base={parentPid:123,watchdogPid:456,sourceSha:'a'.repeat(40),now};
+ const h={pid:123,watchdogPid:456,sourceSha:base.sourceSha,at:new Date(now-1).toISOString(),phase:'POLLING'};
+ for(const status of ['STARTING','UNKNOWN','LISTENING']){
+  const heartbeat={...h,status,bindingStatus:'BOUND'};
+  assert.equal(verifyRecoveryWorkerBinding({...base,heartbeat}),true);
+  for(const patch of [{bindingStatus:'UNKNOWN'},{phase:'IDLE'},{status:'unexpected'},{pid:999},{watchdogPid:999},{sourceSha:'b'.repeat(40)},{at:new Date(now-60000).toISOString()}])
+   assert.throws(()=>verifyRecoveryWorkerBinding({...base,heartbeat:{...heartbeat,...patch}}),/RECOVERY_INSTALL_WORKER_/);
+  if(status!=='LISTENING')assert.throws(()=>verifyRecoveryWorkerBinding({...base,heartbeat:{...h,status}}),/RECOVERY_INSTALL_WORKER_STATUS_/);
+ }
+ let finish;const pending=new Promise(resolve=>{finish=resolve;});const beats=[];
+ const stop=runRecoveryLoop({poll:()=>pending,assertBound:()=>{},report:s=>beats.push(s),intervalMs:500,heartbeatMs:10});
+ try{
+  for(let i=0;i<50&&!beats.some(s=>s.phase==='POLLING');i++)await new Promise(resolve=>setTimeout(resolve,10));
+  const active=beats.find(s=>s.phase==='POLLING');
+  assert.ok(active);assert.equal(active.status,'STARTING');assert.equal(active.bindingStatus,'BOUND');
+  assert.equal(verifyRecoveryWorkerBinding({...base,now:Date.now(),heartbeat:{...h,...active}}),true);
+ }finally{stop();finish({status:'LISTENING',results:[]});}
+});
