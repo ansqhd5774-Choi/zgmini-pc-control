@@ -26,3 +26,7 @@ approvals/controller-updates/cde1dd372210e4658ae348cb9e2577967cb11634.json text 
 
 tests/fixtures/retired-two-pc/workflows/*.yml text eol=lf
 approvals/writer-updates/us-breadth-paid-r2-guarded-fourfile-natural-idle-20261127.json text eol=lf
+
+# Byte-exact historical installer test fixtures; do not normalize on checkout.
+tests/fixtures/recovery-installer-6649.txt -text
+tests/fixtures/recovery-installer-6661.txt -text

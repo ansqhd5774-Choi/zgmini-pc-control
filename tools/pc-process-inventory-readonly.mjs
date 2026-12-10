@@ -867,6 +867,8 @@ export function authenticateProcess(event,env,role){
   const is5829Recovery=withW05&&raw.probe==='watchdog-5829-checkpoint-readonly';
   const is6622Recovery=withW05&&raw.probe==='watchdog-6622-checkpoint-readonly';
   const is6639Recovery=withW05&&raw.probe==='watchdog-6639-checkpoint-readonly';
+  const is6649Recovery=withW05&&raw.probe==='watchdog-6649-checkpoint-readonly';
+  const is6661Recovery=withW05&&raw.probe==='watchdog-6661-checkpoint-readonly';
   const isFullMaintenance=withW05&&raw.probe==='maintenance-full-status-readonly';
   const isOperator=withW05&&raw.probe==='w05-operator-topology-readonly';
   const is2960=withW05&&raw.probe===PROBE2960;
@@ -914,7 +916,7 @@ export function authenticateProcess(event,env,role){
  const isCiActivation=withW05&&raw.probe===CI_CONTROLLER_B_ACTIVATION_PROBE;
  const isCiNativeLocal=withW05&&raw.probe===CI_NATIVE_PUBLISHER_LOCAL_PROBE;
  const isCiPolicyCas=withW05&&raw.probe===CI_CONTROLLER_B_POLICY_CAS_PROBE;
- const allowedOperatingProbe=withRecoveryCas||isRecoverySnapshot||isCiReceiver||isBacklog||isHttpProvider||is5186Receipt||is5187Receipt||is5188Receipt||is5189Receipt||isW06FixedReceipt||isW06CurrentPoint||isW01Public||isMarketTask||isHttp32||isW03Private||isCompanySources||isCompanySecCoverage||isCompanyIdentityContext||is5829Recovery||is6622Recovery||is6639Recovery||isFullMaintenance||isOperator||is2960||is3409||isEr1Postcheck||is3516||is4938||is5259||is4834||
+ const allowedOperatingProbe=withRecoveryCas||isRecoverySnapshot||isCiReceiver||isBacklog||isHttpProvider||is5186Receipt||is5187Receipt||is5188Receipt||is5189Receipt||isW06FixedReceipt||isW06CurrentPoint||isW01Public||isMarketTask||isHttp32||isW03Private||isCompanySources||isCompanySecCoverage||isCompanyIdentityContext||is5829Recovery||is6622Recovery||is6639Recovery||is6649Recovery||is6661Recovery||isFullMaintenance||isOperator||is2960||is3409||isEr1Postcheck||is3516||is4938||is5259||is4834||
   isD05Writer||isD05PrivateReceipt||isD05Theme||isD05Registration||is3160||isW052821Recovery||
   isCnnStaticGuard||isCnnGitPredicates||isCnnBPins||isCnnBResources||
   isCnnBCore||isW06Task||isActiveTaskActions||is6128WatchdogCas||isR3Watchdog||isR3Wmi||isOrphanSeatMap||isOrphanConsoleCohort||isOrphanOwnerCas||isOrphanSelfNonce||isOrphanSixBirth||isOrphanSixBinary||isMaintenanceReceiver||isR4Runtime||isR5Runtime||isR6Runtime||isS6Preimage||isS6NextPreimage||isS6Predrain||isS6Journal||isS6CurrentJournal||isS6ReceiverLedger||isR4GuardianOrigin||isCiPolicyCas||isWatchdog6199Outcome;
@@ -942,6 +944,8 @@ export function authenticateProcess(event,env,role){
   ...(is5829Recovery?{watchdog5829CheckpointReadonly:true}:{}),
   ...(is6622Recovery?{watchdog6622CheckpointReadonly:true}:{}),
   ...(is6639Recovery?{watchdog6639CheckpointReadonly:true}:{}),
+  ...(is6649Recovery?{watchdog6649CheckpointReadonly:true}:{}),
+  ...(is6661Recovery?{watchdog6661CheckpointReadonly:true}:{}),
   ...(isHttp32?{http32CheckpointsReadonly:true}:{}),
   ...(isRecoverySnapshot?{historicalRecoverySnapshotReadonly:true}:{}),
   ...(isCiReceiver?{ciControllerBReceiverReadonly:true}:{}),
@@ -4435,14 +4439,16 @@ export function inspectCompanyIdentityContextReadonly(env=process.env,check=iden
   watchdogEnvironmentVerified:false,writerEnvironmentVerified:false,
   providerCalls:0,operationalWrites:0,d1Writes:0};
 }
-// Fixed readback of #6622 only. Never reruns an installer or exposes raw records.
+// Fixed historical recovery checkpoints only. Never reruns an installer or exposes raw records.
 export function inspect6622RecoveryCheckpointReadonly(options={}){return inspectFixedRecoveryCheckpointReadonly(options,6622);}
 export function inspect6639RecoveryCheckpointReadonly(options={}){return inspectFixedRecoveryCheckpointReadonly(options,6639);}
+export function inspect6649RecoveryCheckpointReadonly(options={}){return inspectFixedRecoveryCheckpointReadonly(options,6649);}
+export function inspect6661RecoveryCheckpointReadonly(options={}){return inspectFixedRecoveryCheckpointReadonly(options,6661);}
 function inspectFixedRecoveryCheckpointReadonly({root='E:/ZGmini/automation/pc-watchdog',maintenance='E:/ZGmini/automation/pc-maintenance',io=fs,pidAlive=pid=>{try{process.kill(pid,0);return true}catch(e){return e.code==='ESRCH'?false:null}},now=Date.now()}={},issue){
- const next=issue===6639;
- const target=next?'6ea859e219a6b4915cf3ee99c862eeb668513a50':'88e589fa5ef5bbe89afeb98e5a1552972ed7e1e9';
- const request=next?'pc-63900000-6637-4cde-8fab-202612100005':'pc-63900000-6621-4cde-8fab-202612100003';
- const spec=next?'1ae36ec86b0f9d713848ae1603e6b0434604ca767544f14a44c6e51d4490f124':'fc81c9bf7f3497e5928b63ae273ae5ec8dccadc18e1d168f2d8a13151a95c97a';
+ const current=issue===6661,latest=issue===6649,next=issue===6639||latest||current;
+ const target=current?'61e773de508c39f85a9bd07b8e59c71eb01dece0':latest?'66ce801245853f602ad33f12017b09d31baf77ae':next?'6ea859e219a6b4915cf3ee99c862eeb668513a50':'88e589fa5ef5bbe89afeb98e5a1552972ed7e1e9';
+ const request=current?'pc-63900000-6657-4cde-8fab-202612100009':latest?'pc-63900000-6648-4cde-8fab-202612100007':next?'pc-63900000-6637-4cde-8fab-202612100005':'pc-63900000-6621-4cde-8fab-202612100003';
+ const spec=current?'69a8627f5c65bf90a5cdc917a38194fb0603c69460882e095b4f014499295eab':latest?'2f3202403c0ebd299d27d74f4cda47283ebbd7a32abbd4b9bbba585fc2c35edd':next?'1ae36ec86b0f9d713848ae1603e6b0434604ca767544f14a44c6e51d4490f124':'fc81c9bf7f3497e5928b63ae273ae5ec8dccadc18e1d168f2d8a13151a95c97a';
  const digest=b=>createHash('sha256').update(b).digest('hex');
  const read=(file,parse=true)=>{
   try{
@@ -4477,10 +4483,10 @@ function inspectFixedRecoveryCheckpointReadonly({root='E:/ZGmini/automation/pc-w
  const stagedInstaller=next?read(path.join(stageDir,'tools','install-recovery-lane.mjs'),false):{state:'ABSENT'};
  const stages=new Set(['START','OPERATOR_ENVIRONMENT','MAIN_MANIFEST','SOURCE_INTEGRITY','INSTALLED_PREIMAGE','MAINTENANCE_INTEGRITY','OPERATOR_ANCESTRY','WATCHDOG_ORIGIN','INSTALL_LEASE','PROTECTION_AND_ACL','INSTALL_CLAIM','STAGE_FILES','EFFECT_CAS','FILE_REPLACEMENT','GUARDIAN_ACTIVATION']);
  const validExit=exit.state==='READ'&&exit.value?.schema==='ZGMINI_RECOVERY_INSTALL_EXIT_V1'&&exit.value.sourceSha===target&&stages.has(exit.value.stage)&&/^RECOVERY_INSTALL_[A-Z0-9_]{1,70}$/.test(exit.value.code??'')&&Number.isFinite(Date.parse(exit.value.at))&&((exit.value.status==='AUTOMATION_BLOCKED'&&exit.value.exitCode===2)||(exit.value.status==='RETURNED'&&exit.value.exitCode===0));
- const stagedMatch=stagedInstaller.state==='READ'&&stagedInstaller.digest==='60fd55586d6f40a9af4f51614929e61b55f3ae7ffef9a4077dd42bfa0f0a0bb5';
+ const stagedMatch=stagedInstaller.state==='READ'&&stagedInstaller.digest===(current?'30a2fd807762b747d7c62570880e2dce20d14448580737e25756495d12f5a6bc':latest?'aa59f670ed8410223dd0bc7bdabdf2703ccf3d19e9d33964be1c7bbe05c72a91':'60fd55586d6f40a9af4f51614929e61b55f3ae7ffef9a4077dd42bfa0f0a0bb5');
  const installerDiagnostic=validExit&&stagedMatch?{state:'VERIFIED',stage:exit.value.stage,code:exit.value.code,exitCode:exit.value.exitCode,childExitCode:Number.isInteger(exit.value.childExitCode)&&exit.value.childExitCode>=0&&exit.value.childExitCode<=255?exit.value.childExitCode:null}:{state:exit.state==='READ'?'UNVERIFIED':exit.state};
  
- return {scope:next?'FIXED_6639_READ_ONLY':'FIXED_6622_READ_ONLY',receiverRecord:statusOf(job,job.value?.requestId===request&&job.value?.issueNumber===issue&&job.value?.sourceSha===target,['RUNNING','UNKNOWN','PASS','BLOCKED']),
+ return {scope:current?'FIXED_6661_READ_ONLY':latest?'FIXED_6649_READ_ONLY':next?'FIXED_6639_READ_ONLY':'FIXED_6622_READ_ONLY',receiverRecord:statusOf(job,job.value?.requestId===request&&job.value?.issueNumber===issue&&job.value?.sourceSha===target,['RUNNING','UNKNOWN','PASS','BLOCKED']),
   ...(next?{stagedInstaller:stagedMatch?'MATCH':stagedInstaller.state==='READ'?'MISMATCH':stagedInstaller.state,installerDiagnostic}:{}),
   claimDirectory:directory(claim),installResult:statusOf(result,bound(result),['PREPARED','STAGED','PASS','ROLLED_BACK','RECOVERY_REQUIRED']),installCode:exactCode(result),
   completedResult:statusOf(complete,bound(complete),['PASS']),completedCode:exactCode(complete),
@@ -4918,6 +4924,12 @@ export function collect(role,ctx,env=process.env){
   const observed=inspect6128RefreshReadbackReadonly();
   return {...base,status:observed.status,code:observed.code,watchdog6128RefreshCas:observed};
  }
+ if(ctx.watchdog6661CheckpointReadonly===true){
+  return {...base,status:'PASS',code:'WATCHDOG_6661_CHECKPOINT_OBSERVED',watchdog6661Checkpoint:inspect6661RecoveryCheckpointReadonly()};
+ }
+ if(ctx.watchdog6649CheckpointReadonly===true){
+  return {...base,status:'PASS',code:'WATCHDOG_6649_CHECKPOINT_OBSERVED',watchdog6649Checkpoint:inspect6649RecoveryCheckpointReadonly()};
+ }
  if(ctx.watchdog6639CheckpointReadonly===true){
   return {...base,status:'PASS',code:'WATCHDOG_6639_CHECKPOINT_OBSERVED',watchdog6639Checkpoint:inspect6639RecoveryCheckpointReadonly()};
  }
@@ -5197,6 +5209,8 @@ export function toText(r){
   'maintenanceStatus='+(r.maintenance?.status??'NOT_APPLICABLE'),
   ...(r.watchdog6199Outcome?['watchdog6199Outcome='+JSON.stringify(r.watchdog6199Outcome)]:[]),
   ...(r.companyIdentityContext?['companyIdentityContext='+JSON.stringify(r.companyIdentityContext)]:[]),
+  ...(r.watchdog6661Checkpoint?['watchdog6661Checkpoint='+JSON.stringify(r.watchdog6661Checkpoint)]:[]),
+  ...(r.watchdog6649Checkpoint?['watchdog6649Checkpoint='+JSON.stringify(r.watchdog6649Checkpoint)]:[]),
   ...(r.watchdog6639Checkpoint?['watchdog6639Checkpoint='+JSON.stringify(r.watchdog6639Checkpoint)]:[]),
   ...(r.watchdog6622Checkpoint?['watchdog6622Checkpoint='+JSON.stringify(r.watchdog6622Checkpoint)]:[]),
   ...(r.watchdog5829Checkpoint?['watchdog5829Checkpoint='+JSON.stringify(r.watchdog5829Checkpoint)]:[]),
