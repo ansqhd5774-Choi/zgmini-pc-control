@@ -427,6 +427,82 @@ export async function recoverObserverOnce({snapshot,journal,io}){
  }
 }
 
+
+// Fixed GitHub CLI adapter: never accepts a caller-supplied endpoint or token.
+// OAuth/classic scope evidence is read from headers in memory, never logged.
+// Other token types remain unsupported until their existing Actions grant can
+// be verified without changing authentication. No calls are made on import.
+export function createObserverGithubIo({run=handoffGhRead,clock=Date.now,journal}={}){
+ const base='repos/'+repo,flow=base+'/actions/workflows/420165650';
+ const args=['api','--hostname','github.com','-H','Accept: application/vnd.github+json','-H','X-GitHub-Api-Version: 2026-03-10'];
+ const get=async endpoint=>JSON.parse(await run([...args,'--method','GET',endpoint]));
+ const invalid=()=>({verified:false,actionsWrite:false});
+ async function authorization(){
+  try{
+   const raw=await run([...args,'--method','GET','--include','user']);
+   const split=/\r?\n\r?\n/.exec(raw);
+   if(!split)return invalid();
+   const head=raw.slice(0,split.index),body=JSON.parse(raw.slice(split.index+split[0].length));
+   if(!/^HTTP\/\S+ 200(?:\s|$)/.test(head)||body.id!==OWNER_ID||body.login!==OWNER)return invalid();
+   const scope=head.match(/^x-oauth-scopes:\s*([^\r\n]*)/im);
+   if(!scope||!scope[1].split(',').map(x=>x.trim()).includes('repo'))return invalid();
+   const repository=await get(base);
+   if(repository.id!==REPO_ID||repository.full_name!==repo||repository.owner?.id!==OWNER_ID||
+      repository.owner?.login!==OWNER||repository.default_branch!=='main'||
+      repository.permissions?.push!==true)return invalid();
+   return {verified:true,actionsWrite:true,ownerId:body.id,ownerLogin:body.login,repositoryId:repository.id};
+  }catch{return invalid();}
+ }
+ // A bounded query with stable counts; no partial page is accepted as proof of absence.
+ async function list(since,status){
+  const observedAt=clock(),ids=new Set(),runs=[];
+  const filter=status?'&status='+status:'&created='+encodeURIComponent('>='+new Date(since).toISOString());
+  let expected=null;
+  for(let page=1;page<=4;page++){
+   const data=await get(flow+'/runs?branch=main&per_page=100&page='+page+filter);
+   if(!Number.isSafeInteger(data.total_count)||data.total_count<0||data.total_count>400||
+      !Array.isArray(data.workflow_runs)||data.workflow_runs.length>100||
+      (expected!==null&&expected!==data.total_count))return {complete:false,runs:[]};
+   expected=data.total_count;
+   for(const r of data.workflow_runs){
+    if(!Number.isSafeInteger(r?.id)||r.id<1||ids.has(r.id)||r.workflow_id!==420165650||
+       r.head_branch!=='main')return {complete:false,runs:[]};
+    ids.add(r.id);runs.push(r);
+   }
+   if(runs.length===expected)return {complete:true,runs,observedAt,coveredSince:since};
+   if(runs.length>expected||data.workflow_runs.length!==100)return {complete:false,runs:[]};
+  }
+  return {complete:false,runs:[]};
+ }
+ async function readSnapshot(){
+  const now=clock(),workflow=await get(flow),inventory=await list(now-86400000);
+  const claim={verified:true,state:journal.read()?'PENDING':'CLEAR'};
+  return {now:clock(),workflow,inventory,claim};
+ }
+ return {authorization,readSnapshot,
+  readRecoveryRuns:intent=>list(intent.requestedAt-60000),
+  readRun:id=>{
+   if(!Number.isSafeInteger(id)||id<1)throw Error('OBSERVER_RUN_ID_INVALID');
+   return get(base+'/actions/runs/'+id);
+  },
+  async dispatch(input){
+   if(input?.workflowId!==420165650||input.ref!=='main'||
+      !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(input.requestId??''))
+    throw Error('OBSERVER_DISPATCH_INPUT_INVALID');
+   // Verify existing authorization again at the effect boundary. Do not
+   // request scopes or change credentials. The workflow is fixed to main.
+   if(!(await authorization()).verified)throw Error('OBSERVER_AUTH_UNVERIFIED');
+   // Recheck all existing nonterminal statuses, including old queued runs.
+   for(const status of ['queued','in_progress','waiting','requested','pending']){
+    const active=await list(0,status);
+    if(!active.complete||active.runs.length)throw Error('OBSERVER_ACTIVE_OR_UNKNOWN');
+   }
+   return JSON.parse(await run([...args,'--method','POST',flow+'/dispatches',
+    '-f','ref=main','-f','inputs[recovery_request_id]='+input.requestId]));
+  }
+ };
+}
+
 function workflowActive(){return JSON.parse(execFileSync(gh,['api','repos/ansqhd5774-Choi/zgmini-pc-control/actions/workflows/pc-job.yml'],{encoding:'utf8',windowsHide:true,timeout:20000})).state==='active';}
 function verifyController(){
  const host=read(path.join(control,'host.json'));

@@ -361,3 +361,30 @@ test('Observer workflow correlation input preserves original admission and concu
  assert.match(flow,/github\.actor_id == 327938088/);
  assert.match(flow,/cron: '9,24,39,54 \* \* \* \*'/);
 });
+
+import {createObserverGithubIo} from '../tools/runner-watchdog.mjs';
+test('Observer GitHub CLI adapter pins repository, owner, workflow and API method',async()=>{
+ const now=Date.parse('2026-12-10T09:10:00Z'),calls=[];
+ const uuid='12345678-1234-4234-8234-123456789abc';
+ const run=async a=>{
+  calls.push(a);
+  const ep=a[a.indexOf('--method')+2]==='--include'?a[a.indexOf('--method')+3]:a[a.indexOf('--method')+2];
+  if(ep==='user')return 'HTTP/2 200 OK\r\nX-OAuth-Scopes: repo, read:org\r\n\r\n'+JSON.stringify({id:327938088,login:'ansqhd5774-Choi'});
+  if(ep==='repos/ansqhd5774-Choi/zgmini-pc-control')return JSON.stringify({id:1442936296,full_name:'ansqhd5774-Choi/zgmini-pc-control',owner:{id:327938088,login:'ansqhd5774-Choi'},default_branch:'main',permissions:{push:true}});
+  if(ep.endsWith('/workflows/420165650'))return JSON.stringify({id:420165650,path:'.github/workflows/agent-handoff-proactive-diagnostics.yml',state:'active'});
+  if(ep.includes('/runs?'))return JSON.stringify({total_count:0,workflow_runs:[]});
+  if(ep.endsWith('/dispatches'))return JSON.stringify({workflow_run_id:432});
+  throw Error('unexpected endpoint');
+ };
+ const io=createObserverGithubIo({run,clock:()=>now,journal:{read:()=>null}});
+ assert.equal((await io.authorization()).actionsWrite,true);
+ assert.equal((await io.readSnapshot()).inventory.complete,true);
+ await assert.rejects(()=>io.dispatch({workflowId:1,ref:'main',requestId:uuid}),/INPUT_INVALID/);
+ assert.equal((await io.dispatch({workflowId:420165650,ref:'main',requestId:uuid})).workflow_run_id,432);
+ const posts=calls.filter(a=>a.includes('POST'));assert.equal(posts.length,1);
+ assert.ok(posts[0].includes('repos/ansqhd5774-Choi/zgmini-pc-control/actions/workflows/420165650/dispatches'));
+ assert.ok(posts[0].includes('inputs[recovery_request_id]='+uuid));
+ assert.ok(calls.every(a=>a.includes('github.com')&&a.includes('X-GitHub-Api-Version: 2026-03-10')));
+ const denied=createObserverGithubIo({run:async()=> 'HTTP/2 200 OK\r\nX-OAuth-Scopes: read:org\r\n\r\n'+JSON.stringify({id:327938088,login:'ansqhd5774-Choi'})});
+ assert.equal((await denied.authorization()).verified,false);
+});
