@@ -52,3 +52,13 @@ test('REST null issue body represents empty text for parity only; malformed non-
  assert.throws(()=>normalizeRestProbeIssue({...rest[0],body:undefined}),/ISSUE_INCOMPLETE/);
  assert.equal(compareWatchdogInventories(rest,[{...r[0],body:'nonempty'}]).parity,false);
 });
+
+test('parity identifies differing fields without disclosing contents or accepting newline changes',()=>{
+ const r=readWatchdogGraphql('all',()=>page([{...node(1),body:'a\nb'},node(2)])).issues;
+ const rest=[{...r[0],body:'a\r\nb'},{...r[1],title:'different',labels:[{name:'other'}]}];
+ const result=compareWatchdogInventories(rest,r);
+ assert.equal(result.parity,false);
+ assert.deepEqual(result.changed,[1,2]);
+ assert.deepEqual(result.changedFields,[{number:1,fields:['bodySha256'],body:{restBytes:4,graphqlBytes:3,newlineOnly:true,restCRLF:1,graphqlCRLF:0}},{number:2,fields:['title','labels']}]);
+ assert.equal(JSON.stringify(result).includes('a\\r\\nb'),false);
+});

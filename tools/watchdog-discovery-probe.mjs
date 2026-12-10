@@ -65,13 +65,25 @@ export function compareWatchdogInventories(rest,gql){
  const map=rows=>new Map(rows.map(i=>[i.number,project(i)]));
  const left=map(a),right=map(b),missing=[...left.keys()].filter(n=>!right.has(n)),
   extra=[...right.keys()].filter(n=>!left.has(n)),changed=[...left.keys()].filter(n=>right.has(n)&&left.get(n)!==right.get(n));
+ const rightRows=new Map(b.map(i=>[i.number,i]));
+ // Diagnostic metadata only: do not normalize execution bodies or weaken
+ // parity. Distinguish newline representation from substantive body changes.
+ const changedFields=a.filter(i=>changed.includes(i.number)).map(i=>{
+  const other=rightRows.get(i.number),p=JSON.parse(project(i)),q=JSON.parse(project(other));
+  const fields=Object.keys(p).filter(k=>JSON.stringify(p[k])!==JSON.stringify(q[k]));
+  return {number:i.number,fields,...(fields.includes('bodySha256')?{
+   body:{restBytes:Buffer.byteLength(i.body),graphqlBytes:Buffer.byteLength(other.body),
+    newlineOnly:i.body.replace(/\r\n/g,'\n')===other.body.replace(/\r\n/g,'\n'),
+    restCRLF:(i.body.match(/\r\n/g)??[]).length,graphqlCRLF:(other.body.match(/\r\n/g)??[]).length}
+  }:{})};
+ });
  const orderEqual=a.length===b.length&&a.every((i,n)=>i.number===b[n].number);
  const unique=left.size===a.length&&right.size===b.length;
  const special=rows=>({controller:rows.filter(i=>i.labels.some(l=>l.name==='pc-independent')).length,
    cas:rows.filter(i=>i.title==='pc-independent-cas-readonly').length,
    installedRecovery:rows.filter(i=>i.title==='pc-independent-installed-recovery').length});
  return {parity:unique&&orderEqual&&!missing.length&&!extra.length&&!changed.length,
-  restIssues:a.length,graphqlIssues:b.length,restPullRequests:rest.length-a.length,missing,extra,changed,orderEqual,
+  restIssues:a.length,graphqlIssues:b.length,restPullRequests:rest.length-a.length,missing,extra,changed,changedFields,orderEqual,
   restCandidates:special(a),graphqlCandidates:special(b)};
 }
 function ghJson(args){
