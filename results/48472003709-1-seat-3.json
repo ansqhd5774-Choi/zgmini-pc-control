@@ -1,0 +1,63 @@
+{
+  "controlRepository": "ansqhd5774-Choi/zgmini-pc-control",
+  "controlSourceSha": "82db971a2c35e35a7afc00965e008f3dab4bd83d",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "requestedSourceSha": "e85620a3cc49f948faa18c18dab040f2c5dc6b8b",
+  "sourceBranch": "main",
+  "exitCode": 0,
+  "operationalWrites": 0,
+  "providerCalls": 0,
+  "d1Writes": 0,
+  "protectedStateUnchanged": true,
+  "protectedBeforeSha256": "ea8b430c6dcde4a9f41b7f5bfccc38d7349ed69c6dc5e8c130cedd053cc260de",
+  "protectedAfterSha256": "ea8b430c6dcde4a9f41b7f5bfccc38d7349ed69c6dc5e8c130cedd053cc260de",
+  "startedAt": "2026-12-10T04:26:57.440Z",
+  "finishedAt": "2026-12-10T04:26:59.789Z",
+  "schema": "ZGMINI_PC_RESULT_V1",
+  "jobId": "run-48472003709-1-seat-3",
+  "requestId": "pc-2168-writer-history-readback-20261210-01",
+  "operation": "consumption-r5-d1-api-readback-readonly",
+  "seat": 3,
+  "status": "PASS",
+  "code": "CONSUMPTION_D1_API_CURRENT_MATCHED",
+  "result": {
+    "status": "PASS",
+    "code": "CONSUMPTION_D1_API_CURRENT_MATCHED",
+    "d1AsOfDate": "2026-12-10",
+    "apiAsOfDate": "2026-12-10",
+    "observationDate": "2026-12-10",
+    "missingFactors": [],
+    "bodySha256Matched": true,
+    "providerCalls": 0,
+    "d1Writes": 0,
+    "operationalWrites": 0,
+    "publicConsumptionEvidence": {
+      "publishedScore": 39.83877118644068,
+      "methodologyVersion": "CONSUMPTION_R65",
+      "historyMode": "STORED_DAILY_R65",
+      "updatedAt": "2026-12-10",
+      "dailyPointCount": 3,
+      "firstPointDate": "2026-12-08",
+      "lastPointDate": "2026-12-10",
+      "lastPointScore": 39.83877118644068,
+      "dailyTrendSha256": "22108fbcfd97a85746327003fa8c9cba70f24f45ea3b0702d07c8d7acb8f330e",
+      "dailyHistoryVerified": true
+    }
+  },
+  "returnContract": {
+    "schema": "ZGMINI_TECHNICAL_EVIDENCE_RETURN_V1",
+    "status": "COMPLETE",
+    "missingFields": [],
+    "protectedFieldCount": 3,
+    "executionStatusUnchanged": true
+  },
+  "lastPass": "ALLOWLISTED_OPERATION_COMPLETED",
+  "firstFail": null,
+  "actualExecutionSha": "82db971a2c35e35a7afc00965e008f3dab4bd83d",
+  "reportTransfer": {
+    "status": "TECHNICAL_EVIDENCE",
+    "code": "STRUCTURED_TECHNICAL_RETURN",
+    "fullReportSha256": "1eb55f00076ee80d44215db56dbd85551aaa0e297f3cba2cd5e78a0523aed197",
+    "hashRepresentation": "COMPACT_JSON_UTF8"
+  }
+}
