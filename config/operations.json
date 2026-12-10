@@ -7,6 +7,7 @@
   "operations": {
     "process-inventory-readonly": {"grade":"A","timeoutSeconds":60,"resource":"light"},
     "process-service-task-inventory-readonly": {"grade":"A","timeoutSeconds":60,"resource":"light"},
+    "cline-communication-readonly": {"grade":"A","timeoutSeconds":60,"resource":"light"},
     "runner-smoke": {"grade":"A","timeoutSeconds":60,"resource":"light"},
     "controller-operating-audit-readonly": {"grade":"A","timeoutSeconds":60,"resource":"light"},
     "controller-s6-4069-journal-readonly": {"grade":"A","timeoutSeconds":60,"resource":"light"},
