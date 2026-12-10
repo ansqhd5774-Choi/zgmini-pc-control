@@ -18,6 +18,9 @@ on:
       - 'tests/retained-pc-result-return.test.mjs'
       - 'tools/independent-writer/**'
       - 'tools/runner-watchdog.mjs'
+      - 'tools/independent-recovery-lane.mjs'
+      - 'tools/install-recovery-lane.mjs'
+      - 'tests/independent-recovery-lane.test.mjs'
       - 'tests/runner-watchdog.test.mjs'
       - 'tests/runner-watchdog-installed-recovery.test.mjs'
       - 'tools/independent-controller-b-observation.mjs'
@@ -41,7 +44,7 @@ jobs:
           node-version: '24.19.0'
           package-manager-cache: false
       - name: Run fixed source tests
-        run: node --test tests/independent-cas-*.test.mjs tests/independent-controller-b-observation.test.mjs tests/runner-watchdog.test.mjs tests/runner-watchdog-installed-recovery.test.mjs tests/pc-source-readonly.test.mjs tests/writer-install-preimage-readonly.test.mjs tests/writer-insertion-contract-parity.test.mjs tests/preimage-manifest-contract.test.mjs writer-b/insert-only-patch.test.mjs writer-b/native-after-preview-contract.test.mjs writer-b/native-core-release.test.mjs tests/required-result-return-contract.test.mjs tests/retained-pc-result-return.test.mjs
+        run: node --test tests/independent-recovery-lane.test.mjs tests/independent-cas-*.test.mjs tests/independent-controller-b-observation.test.mjs tests/runner-watchdog.test.mjs tests/runner-watchdog-installed-recovery.test.mjs tests/pc-source-readonly.test.mjs tests/writer-install-preimage-readonly.test.mjs tests/writer-insertion-contract-parity.test.mjs tests/preimage-manifest-contract.test.mjs writer-b/insert-only-patch.test.mjs writer-b/native-after-preview-contract.test.mjs writer-b/native-core-release.test.mjs tests/required-result-return-contract.test.mjs tests/retained-pc-result-return.test.mjs
   windows-source:
     runs-on: windows-latest
     timeout-minutes: 5
@@ -55,4 +58,4 @@ jobs:
           package-manager-cache: false
       - name: Run independent CAS tests on Windows
         shell: pwsh
-        run: node --test tests/independent-cas-*.test.mjs tests/independent-controller-b-observation.test.mjs tests/runner-watchdog.test.mjs tests/runner-watchdog-installed-recovery.test.mjs tests/pc-source-readonly.test.mjs tests/writer-install-preimage-readonly.test.mjs tests/writer-insertion-contract-parity.test.mjs tests/preimage-manifest-contract.test.mjs writer-b/insert-only-patch.test.mjs writer-b/native-after-preview-contract.test.mjs writer-b/native-core-release.test.mjs tests/required-result-return-contract.test.mjs tests/retained-pc-result-return.test.mjs
+        run: node --test tests/independent-recovery-lane.test.mjs tests/independent-cas-*.test.mjs tests/independent-controller-b-observation.test.mjs tests/runner-watchdog.test.mjs tests/runner-watchdog-installed-recovery.test.mjs tests/pc-source-readonly.test.mjs tests/writer-install-preimage-readonly.test.mjs tests/writer-insertion-contract-parity.test.mjs tests/preimage-manifest-contract.test.mjs writer-b/insert-only-patch.test.mjs writer-b/native-after-preview-contract.test.mjs writer-b/native-core-release.test.mjs tests/required-result-return-contract.test.mjs tests/retained-pc-result-return.test.mjs

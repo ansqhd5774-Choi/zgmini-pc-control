@@ -434,3 +434,22 @@ test('recovery installer preserves stage and bounded error classification withou
   assert.deepEqual(stages,['OPERATOR_ENVIRONMENT']);
  }
 });
+
+import {readRecoveryInstallerDiagnostic} from '../tools/independent-recovery-lane.mjs';
+test('detached installer spawn and process exit failures retain scoped diagnostics',()=>{
+ const directory=fs.mkdtempSync(path.join(os.tmpdir(),'recovery-launch-proof-'));
+ const source='a'.repeat(40);
+ try{
+  const handlers={};
+  startRecoveryInstaller(directory,source,()=>({on:(name,fn)=>{handlers[name]=fn;},unref:()=>{}}));
+  handlers.error(Object.assign(Error('private launch details'),{code:'ENOENT'}));
+  assert.deepEqual(readRecoveryInstallerDiagnostic(directory,source),{stage:'SPAWN_ERROR',code:'RECOVERY_INSTALL_SPAWN_ENOENT',exitCode:null});
+  assert.equal(readRecoveryInstallerDiagnostic(directory,'b'.repeat(40)),null);
+  assert.ok(!fs.readFileSync(path.join(directory,'recovery-installer-spawn-error.json'),'utf8').includes('private launch details'));
+  fs.rmSync(path.join(directory,'recovery-installer-spawn-error.json'));
+  handlers.exit(2);
+  assert.deepEqual(readRecoveryInstallerDiagnostic(directory,source),{stage:'PROCESS_EXIT',code:'RECOVERY_INSTALL_PROCESS_EXIT',exitCode:2});
+  fs.writeFileSync(path.join(directory,'recovery-installer-exit.json'),JSON.stringify({schema:'ZGMINI_RECOVERY_INSTALL_EXIT_V1',sourceSha:source,stage:'OPERATOR_ANCESTRY',status:'AUTOMATION_BLOCKED',exitCode:2,code:'RECOVERY_INSTALL_OPERATOR_UNVERIFIED',at:new Date().toISOString()}));
+  assert.equal(readRecoveryInstallerDiagnostic(directory,source).stage,'OPERATOR_ANCESTRY');
+ }finally{fs.rmSync(directory,{recursive:true,force:true});}
+});
