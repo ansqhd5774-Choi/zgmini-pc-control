@@ -613,6 +613,25 @@ export function validateExistingHandoffReceipt(issue,body,receipt,issueNumber){
    code('HANDOFF_LEDGER_REQUEST_DRIFT');
  return admitted;
 }
+// Current polling health is not an installation receipt. A capped or malformed
+// inventory cannot prove an empty queue. Preserve the existing effect admission.
+export function handoffPollEmptyStatus(listed){
+ if(!Array.isArray(listed)||listed.length>=1000)
+  return {status:'UNKNOWN',code:'HANDOFF_QUEUE_COVERAGE_UNVERIFIED'};
+ const seen=new Set();
+ for(const item of listed){
+  if(!Number.isSafeInteger(item?.number)||item.number<1||seen.has(item.number)||
+     typeof item.title!=='string'||!item.title||item.title===handoffTitle)
+   return {status:'UNKNOWN',code:'HANDOFF_QUEUE_COVERAGE_UNVERIFIED'};
+  seen.add(item.number);
+ }
+ return {status:'IDLE',code:'HANDOFF_NO_REQUEST'};
+}
+export function handoffPollReceiptStatus(receipt){
+ const status=receipt?.status==='PASS'?'PROCESSED':
+  ['BLOCKED','RECOVERY_REQUIRED','AUTOMATION_BLOCKED'].includes(receipt?.status)?'BLOCKED':'UNKNOWN';
+ return {status,code:safeCode(receipt?.code)};
+}
 // Only proven terminal receipts may be skipped. Unknown outcomes and
 // multiple new write intents still block the handoff lane.
 export async function selectHandoffIntent(intents,inspect){
@@ -997,16 +1016,29 @@ export async function main(){
   if(handoffActive||rotationRequested()||installed.scope!==handoffScope)return;
   if(process.platform!=='win32'||process.env.GITHUB_ACTIONS||process.env.RUNNER_NAME)return;
   handoffActive=true;
-  let issueNumber=null,receiptFile=null;
+  let issueNumber=null,receiptFile=null,phase='PRECHECK';
+  // Best effort only: observation failure must not alter admission or replay effects.
+  const pollStatus=(status,code)=>{
+   try{write(path.join(home,'HANDOFF_POLL_STATUS.json'),{
+    schema:'ZGMINI_HANDOFF_POLL_STATUS_V1',at:new Date().toISOString(),status,code,phase,issueNumber});}
+   catch{/* Missing/stale health will be visible in the monitor. */}
+  };
+  const receiptStatus=receipt=>{const r=handoffPollReceiptStatus(receipt);pollStatus(r.status,r.code);};
   try{
    // Paused/active Controller transitions are never used as a handoff window.
    if(fs.existsSync(path.join(home,'PAUSE'))||fs.existsSync(path.join(control,'DRAIN'))
-     ||fs.existsSync(path.join(maintenance,'leases/controller-install')))return;
-   const listed=JSON.parse(await handoffGhRead(['issue','list','--repo',repo,'--label','pc-maintenance',
-     '--state','open','--limit','1000','--json','number,title']));
+     ||fs.existsSync(path.join(maintenance,'leases/controller-install'))){
+    pollStatus('WAITING','HANDOFF_TRANSITION_DEFERRED');return;
+   }
+   phase='QUEUE_READ';
+   const raw=await handoffGhRead(['issue','list','--repo',repo,'--label','pc-maintenance',
+     '--state','open','--limit','1000','--json','number,title']);
+   phase='QUEUE_PARSE';
+   const listed=JSON.parse(raw);
    if(!Array.isArray(listed))code('HANDOFF_ISSUE_LIST_INVALID');
    const intents=listed.filter(q=>q?.title===handoffTitle);
-   if(!intents.length)return;
+   if(!intents.length){const r=handoffPollEmptyStatus(listed);pollStatus(r.status,r.code);return;}
+   phase='QUEUE_SELECT';
    // Avoid extra network reads for the normal single-intent path.
    if(intents.length===1&&Number.isSafeInteger(intents[0].number)){
     issueNumber=intents[0].number;
@@ -1026,10 +1058,12 @@ export async function main(){
       return 'SOURCE_STAGING_FAILED';
      return 'UNVERIFIED';
     });
-    if(issueNumber===null)return;
+    if(issueNumber===null){pollStatus('PROCESSED','HANDOFF_NO_NEW_INTENT');return;}
    }
+   phase='ISSUE_READ';
    const issue=JSON.parse(await handoffGhRead(['issue','view',String(issueNumber),'--repo',repo,
      '--json','number,title,state,author,labels,body']));
+   phase='REQUEST_VALIDATE';
    let body;
    try{body=JSON.parse(issue.body??'');}
    catch{code('HANDOFF_SOURCE_STAGING_REQUEST_DENIED');}
@@ -1046,11 +1080,13 @@ export async function main(){
      const unknown={...receipt,status:'STATE_UNKNOWN',
        code:'HANDOFF_INTERRUPTED_RECONCILE',at:new Date().toISOString()};
      write(receiptFile,unknown);
+     phase='RESULT_DELIVERY';
      await postHandoffReceipt(issueNumber,unknown);
-     return;
+     receiptStatus(unknown);return;
     }
+    phase='RESULT_DELIVERY';
     if(receipt.status&&receipt.code)await postHandoffReceipt(issueNumber,receipt);
-    return;
+    receiptStatus(receipt);return;
    }
    const initial={schema:'ZGMINI_WATCHDOG_HANDOFF_RECEIPT_V1',
      requestId:admitted.requestId,issueNumber,targetSha:admitted.targetSha,
@@ -1059,15 +1095,18 @@ export async function main(){
    // failure is terminal BLOCKED; no automatic retries, force pulls or resets.
    fs.writeFileSync(receiptFile,JSON.stringify(initial)+'\n',{flag:'wx',mode:0o600});
    let plan;
+   phase='SOURCE_PREPARE';pollStatus('RUNNING','HANDOFF_SOURCE_PREPARING');
    try{plan=await prepareHandoff(issue,body);}
    catch(e){
     const failed={...initial,status:'BLOCKED',phase:'SOURCE_STAGING_FAILED',
       code:safeCode(e?.code??e?.message),at:new Date().toISOString()};
     write(receiptFile,failed);
+    phase='RESULT_DELIVERY';
     await postHandoffReceipt(issueNumber,failed);
-    return;
+    receiptStatus(failed);return;
    }
    write(receiptFile,{...initial,phase:'OPERATOR_INVOCATION'});
+   phase='OPERATOR_INVOCATION';pollStatus('RUNNING','HANDOFF_OPERATOR_RUNNING');
    const result=await new Promise(resolve=>{
     const child=spawn(node,[plan.script,'--source-sha',plan.admitted.targetSha],
       {cwd:plan.cwd,windowsHide:true,stdio:['ignore','pipe','pipe']});
@@ -1099,9 +1138,12 @@ export async function main(){
    });
    const receipt={...initial,phase:'OPERATOR_INVOCATION',...result,at:new Date().toISOString()};
    write(receiptFile,receipt);
+   phase='RESULT_DELIVERY';
    await postHandoffReceipt(issueNumber,receipt);
+   receiptStatus(receipt);
   }catch(error){
    const c=safeCode(error?.code??error?.message);
+   pollStatus('BLOCKED',c==='HANDOFF_UNCLASSIFIED'?'HANDOFF_'+phase+'_FAILED':c);
    write(path.join(home,'HANDOFF_STATUS.json'),{at:new Date().toISOString(),
      status:'BLOCKED',code:c,issueNumber});
   }finally{handoffActive=false;}
