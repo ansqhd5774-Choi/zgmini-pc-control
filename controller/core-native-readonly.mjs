@@ -22,6 +22,32 @@ function descriptor(d){need(d&&SHA.test(d.source??'')&&UUID.test(d.requestId??''
 function manifest(d){descriptor(d);const raw=bytes(HOME+'/writer-b-install-once/'+d.requestId+'/core-runtime.json',32*1024*1024),m=JSON.parse(raw);need(digest(raw)===d.manifestSha256&&m.schema==='ZGMINI_NATIVE_CORE_RELEASE_V1'&&m.requestId===d.requestId&&m.source===d.source&&norm(m.root)===norm(PROJECTS+'/core-releases/'+d.source),'NATIVE_CORE_MANIFEST_INVALID');return m;}
 function committedSelection(d){const id=d.activationId??d.requestId;need(UUID.test(id),'NATIVE_CORE_SELECTION_INVALID');const rows=bytes(HOME+'/writer-b-install-once/'+id+'/journal.jsonl',128*1024).toString('utf8').trim().split('\n').map(JSON.parse),intent=rows.findLastIndex(r=>r.phase==='NATIVE_ACTIVATION_INTENT');need(intent>=0&&rows.slice(intent+1).some(r=>r.phase==='FINALIZED')&&!rows.slice(intent+1).some(r=>r.phase==='RECOVERY_REQUIRED'),'NATIVE_CORE_SELECTION_NOT_COMMITTED');const s=rows[intent].selector;need(s?.source===d.source&&s.requestId===d.requestId&&s.manifestSha256===d.manifestSha256&&(d.activationId===undefined||s.activationId===d.activationId),'NATIVE_CORE_SELECTION_JOURNAL_MISMATCH');}
 function rootsProtected(){const script="$ErrorActionPreference='Stop';$sid=[Security.Principal.WindowsIdentity]::GetCurrent().User.Value;$mask=[int]([Security.AccessControl.FileSystemRights]::Write -bor [Security.AccessControl.FileSystemRights]::Delete -bor [Security.AccessControl.FileSystemRights]::DeleteSubdirectoriesAndFiles -bor [Security.AccessControl.FileSystemRights]::ChangePermissions -bor [Security.AccessControl.FileSystemRights]::TakeOwnership);foreach($p in @('E:\\ZGmini\\data\\pc-writer','E:\\ZGmini\\projects\\core-releases')){$a=[System.IO.Directory]::GetAccessControl($p);if($a.GetOwner([Security.Principal.SecurityIdentifier]).Value -notin @($sid,'S-1-5-18')){throw 'OWNER'};foreach($r in $a.Access){if($r.AccessControlType -eq 'Allow' -and (([int]$r.FileSystemRights -band $mask) -ne 0) -and $r.IdentityReference.Translate([Security.Principal.SecurityIdentifier]).Value -notin @($sid,'S-1-5-18')){throw 'ACL'}}};'VERIFIED'";need(execFileSync('C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe',['-NoProfile','-NonInteractive','-Command',script],{windowsHide:true,encoding:'utf8',timeout:10000,stdio:['ignore','pipe','ignore']}).trim()==='VERIFIED','NATIVE_CORE_ROOT_PROTECTION_UNVERIFIED');}
+// Authenticate the original installation and the currently committed selection separately.
+// A changed cadence must be the only decoded XML difference and must match the selected manifest.
+export function assertNativeTaskBinding({original,selected,baselineTaskBytes,taskBytes,leafBytes}){
+ need(original&&HASH.test(original.taskSha256??'')&&HASH.test(original.afterSha256??'')&&typeof original.leaf==='string','NATIVE_CORE_TASK_BINDING_INVALID');
+ need(digest(leafBytes)===original.afterSha256,'NATIVE_CORE_LAUNCHER_LEAF_CHANGED');
+ const current=digest(taskBytes);
+ if(selected)need(selected.leaf===original.leaf&&selected.afterSha256===original.afterSha256&&selected.taskSha256===current,'NATIVE_CORE_SELECTED_TASK_BINDING_CHANGED');
+ if(current===original.taskSha256)return;
+ need(selected&&Buffer.isBuffer(baselineTaskBytes)&&digest(baselineTaskBytes)===original.taskSha256,'NATIVE_CORE_TASK_BASELINE_UNVERIFIED');
+ const mask=raw=>{
+  if(!Buffer.isBuffer(raw)||raw.length<64||raw.length>131072)return null;
+  let xml;
+  if(raw[0]===255&&raw[1]===254){if((raw.length-2)%2)return null;xml=raw.subarray(2).toString('utf16le');}
+  else if(raw[0]===60&&raw[1]===0){if(raw.length%2)return null;xml=raw.toString('utf16le');}
+  else if(raw[0]===254&&raw[1]===255)return null;
+  else {const b=raw[0]===239&&raw[1]===187&&raw[2]===191?raw.subarray(3):raw;xml=b.toString('utf8');if(!Buffer.from(xml,'utf8').equals(b))return null;}
+  if(!/^\s*<\?xml|^\s*<Task\b/.test(xml))return null;
+  const triggers=[...xml.matchAll(/<Triggers>[\s\S]*?<\/Triggers>/g)],matches=[...xml.matchAll(/(<Repetition>\s*<Interval>)(P[0-9DTHMS.]+)(<\/Interval>)/g)];
+  if(triggers.length!==1||matches.length!==1)return null;
+  const m=matches[0],t=triggers[0],i=m.index+m[1].length;
+  if(m[2].length>64||m.index<t.index||m.index+m[0].length>t.index+t[0].length)return null;
+  return xml.slice(0,i)+'__OBSERVED_REPETITION_INTERVAL__'+xml.slice(i+m[2].length);
+ };
+ const before=mask(baselineTaskBytes),after=mask(taskBytes);
+ need(before!==null&&before===after,'NATIVE_CORE_TASK_NON_CADENCE_DRIFT');
+}
 export function classifyNativeCompleted(cycle,identity){
  const fail=code=>({status:'UNVERIFIED',code,lineageVerified:false,allBusinessDataVerified:false,processExitTimeVerified:false});
  const pin=cycle?.coreReleaseExecution,link=cycle?.coreResultLineage,id=cycle?.coreCycleId;
@@ -39,7 +65,12 @@ export async function inspectNativeCoreReadonly(){
   const configBytes=bytes(HOME+'/config.json',65536),cfg=JSON.parse(configBytes),lockBytes=optional(HOME+'/local-cycle.lock',8192),lock=lockBytes?JSON.parse(lockBytes):null,completedBytes=optional(HOME+'/local-core-completed-last-run.json',2_000_000),completed=completedBytes?JSON.parse(completedBytes):null;
   if(!cfg.coreRelease&&!cfg.coreReleaseInstall&&!lock?.coreRelease)return {nativeCore:{status:'PASS',mode:'LEGACY',code:'NATIVE_CORE_NOT_SELECTED',...effects},identities:{}};
   rootsProtected();const install=descriptor(cfg.coreReleaseInstall??cfg.coreRelease),im=manifest(install);committedSelection(install);
-  const taskBytes=execFileSync('C:/Windows/System32/schtasks.exe',['/Query','/TN','ZGMINI-PC-Local-Core','/XML'],{windowsHide:true,encoding:null,timeout:10000,maxBuffer:131072,stdio:['ignore','pipe','ignore']});need(digest(taskBytes)===im.launcherBinding?.taskSha256&&digest(bytes(im.launcherBinding.leaf,131072))===im.launcherBinding.afterSha256,'NATIVE_CORE_LAUNCHER_BINDING_CHANGED');
+  const queryTask=()=>execFileSync('C:/Windows/System32/schtasks.exe',['/Query','/TN','ZGMINI-PC-Local-Core','/XML'],{windowsHide:true,encoding:null,timeout:10000,maxBuffer:131072,stdio:['ignore','pipe','ignore']});
+  const taskBytes=queryTask(),selectedManifest=cfg.coreRelease?manifest(cfg.coreRelease):null;
+  if(cfg.coreRelease)committedSelection(cfg.coreRelease);
+  const baselineTaskBytes=digest(taskBytes)===im.launcherBinding?.taskSha256?null:bytes(HOME+'/writer-b-install-once/'+install.requestId+'/task.original.xml',131072);
+  const leafBytes=bytes(im.launcherBinding.leaf,131072);
+  assertNativeTaskBinding({original:im.launcherBinding,selected:selectedManifest?.launcherBinding,baselineTaskBytes,taskBytes,leafBytes});
   const entry=bytes(ENTRY,128*1024);need(HASH.test(im.nativeEntrySha256??'')&&digest(entry)===im.nativeEntrySha256,'NATIVE_CORE_KERNEL_BYTES_MISMATCH');
   const git='C:/Program Files/Git/cmd/git.exe',blob=execFileSync(git,['--no-optional-locks','-C',im.root,'cat-file','blob',im.source+':scripts/pc-writer/core-release-native.mjs'],{windowsHide:true,timeout:5000,maxBuffer:128*1024,stdio:['ignore','pipe','ignore']});need(digest(blob)===digest(entry),'NATIVE_CORE_KERNEL_GIT_MISMATCH');
   const kernel=await import(pathToFileURL(ENTRY).href+'#'+digest(entry));kernel.assertNativeRootAcl();
@@ -49,7 +80,7 @@ export async function inspectNativeCoreReadonly(){
   const {inspectCoreRuntimeSource}=await import('./core-runtime-source-readonly.mjs');const runtime=inspectCoreRuntimeSource({sourceIdentity:root=>identities[path.win32.basename(root)]??{status:'UNVERIFIED',code:'NATIVE_CORE_EXECUTION_MANIFEST_UNAVAILABLE'}});
   let active={status:lock?.coreRelease?'UNVERIFIED':lock?'OTHER_LANE':'IDLE',verified:false,code:activeError??runtime.code};
   if(lock?.coreRelease&&activeIdentity&&runtime.status==='PASS'&&runtime.lockOwner?.status==='VERIFIED_ACTIVE_CORE'&&runtime.sourceIdentity?.sourceSha===lock.coreRelease.source)active={status:'VERIFIED',verified:true,sourceSha:lock.coreRelease.source,manifestSha256:lock.coreRelease.manifestSha256,pid:lock.pid,createdAtMs:lock.createdAtMs,nativeRunId:lock.runId,taskOriginVerified:true};
-  need(digest(bytes(ENTRY,128*1024))===digest(entry),'NATIVE_CORE_KERNEL_CHANGED_DURING_READ');need(digest(bytes(im.launcherBinding.leaf,131072))===im.launcherBinding.afterSha256,'NATIVE_CORE_LAUNCHER_BINDING_CHANGED');
+  need(digest(bytes(ENTRY,128*1024))===digest(entry),'NATIVE_CORE_KERNEL_CHANGED_DURING_READ');need(bytes(im.launcherBinding.leaf,131072).equals(leafBytes),'NATIVE_CORE_LAUNCHER_LEAF_CHANGED');need(queryTask().equals(taskBytes),'NATIVE_CORE_TASK_CHANGED_DURING_READ');if(baselineTaskBytes)need(bytes(HOME+'/writer-b-install-once/'+install.requestId+'/task.original.xml',131072).equals(baselineTaskBytes),'NATIVE_CORE_TASK_BASELINE_CHANGED_DURING_READ');
   need(bytes(HOME+'/config.json',65536).equals(configBytes),'NATIVE_CORE_CONFIG_CHANGED_DURING_READ');const afterLock=optional(HOME+'/local-cycle.lock',8192);need((!lockBytes&&!afterLock)||lockBytes&&afterLock&&lockBytes.equals(afterLock),'NATIVE_CORE_OWNER_CHANGED_DURING_READ');if(completedBytes)need(bytes(HOME+'/local-core-completed-last-run.json',2_000_000).equals(completedBytes),'NATIVE_CORE_COMPLETED_CHANGED_DURING_READ');
   return {nativeCore:{status:active.status==='UNVERIFIED'?'STATE_UNKNOWN':'PASS',code:active.status==='UNVERIFIED'?'NATIVE_CORE_ACTIVE_UNVERIFIED':'NATIVE_CORE_OBSERVED',mode:cfg.coreRelease?'NATIVE':'LEGACY_WITH_NATIVE_HISTORY',legacySourceSha:SHA.test(cfg.source??'')?cfg.source:null,selected:selected?{status:'VERIFIED',sourceSha:selected.sourceSha,manifestSha256:selected.manifestSha256,taskDefinitionSha256:selected.taskDefinitionSha256,requestId:cfg.coreRelease.requestId,activationId:cfg.coreRelease.activationId}:null,active,selectedDiffersFromActive:!!selected&&active.verified&&selected.sourceSha!==active.sourceSha,completed:completedResult,policyEnabled:cfg.enabled===true,...effects},identities};
  }catch(e){return {nativeCore:unavailable(/^NATIVE_CORE_[A-Z0-9_]+$/.test(e.code??'')?e.code:'NATIVE_CORE_OBSERVATION_UNAVAILABLE'),identities:{}};}
