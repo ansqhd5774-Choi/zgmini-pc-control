@@ -27,6 +27,15 @@ function direct(p,isDir=false){
 // Scope the builtin-module path to this read-only child, never change machine policy.
 const acl=p=>cmd('powershell.exe',['-NoLogo','-NoProfile','-NonInteractive','-Command',"$ErrorActionPreference='Stop'; (Get-Acl -LiteralPath '"+p+"').Sddl"],
  {env:{...process.env,PSModulePath:path.join(process.env.SystemRoot??'C:/Windows','System32/WindowsPowerShell/v1.0/Modules')}}).trim();
+// Optional, fixed Observer effect. No new requirement for existing update manifests.
+export function observerRecoveryInstallFields(before,spec){
+ if(!Object.hasOwn(spec,'observerRecovery'))return {};
+ const p=spec.observerRecovery;
+ need(p&&typeof p==='object'&&!Array.isArray(p)&&Object.keys(p).length===2&&
+  Object.hasOwn(p,'enabled')&&typeof p.enabled==='boolean'&&p.workflowId===420165650,
+  'RECOVERY_INSTALL_OBSERVER_SCOPE_INVALID');
+ return {observerRecovery:{enabled:p.enabled,workflowId:420165650}};
+}
 export function verifyBootstrapLease({lease,marker,ledger,ownerAlive,expected,digests}){
  return ownerAlive===false&&lease?.pid===marker?.requestOwnerPid&&lease?.nonce===marker?.nonce&&
   ledger?.requestId===expected?.requestId&&ledger?.status==='RECOVERY_REQUIRED'&&
@@ -211,6 +220,7 @@ export async function install(source){
  direct(installedFile);direct(watch);
  need(!fs.existsSync(home+'/PAUSE')&&!fs.existsSync(home+'/GUARDIAN_STOP.txt'),'RECOVERY_INSTALL_EXPLICIT_STOP');
  const installedRaw=fs.readFileSync(installedFile),before=JSON.parse(installedRaw),old=fs.readFileSync(watch);
+ const observerFields=observerRecoveryInstallFields(before,spec);
  need(sha(installedRaw)===spec.installedManifestSha256&&sha(old)===spec.installedWatchdogSha256&&sha(old)===before.sha256,'RECOVERY_INSTALL_PREIMAGE_DRIFT');
  for(const [p,h] of Object.entries(read(maintenance+'/MAINTENANCE_INSTALL.json').files)){
   direct(path.join(maintenance,p));need(sha(fs.readFileSync(path.join(maintenance,p)))===h,'RECOVERY_INSTALL_MAINTENANCE_DRIFT');
@@ -274,7 +284,7 @@ export async function install(source){
  else fs.writeFileSync(workerStage,'',{flag:'wx'});
  fs.writeFileSync(workerStage,git(['show',source+':tools/independent-recovery-lane.mjs']));
  fs.writeFileSync(watchStage,git(['show',source+':tools/runner-watchdog.mjs']));
- const next={...before,sha256:spec.files['tools/runner-watchdog.mjs'],approvedTargetSourceSha:source,upgradedAt:new Date().toISOString(),
+ const next={...before,...observerFields,sha256:spec.files['tools/runner-watchdog.mjs'],approvedTargetSourceSha:source,upgradedAt:new Date().toISOString(),
   recoveryLane:{schema:'ZGMINI_INDEPENDENT_RECOVERY_LANE_V1',sourceSha:source,sha256:spec.files['tools/independent-recovery-lane.mjs'],
    runtimeVerifierSha256:spec.files['tools/public-controller-tree-readonly.mjs'],cooperativeRotation:true}};
  fs.writeFileSync(manifestStage,JSON.stringify(next,null,2)+'\n');
