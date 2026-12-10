@@ -1134,7 +1134,8 @@ async function installedRecoveryGhJson(args,read=handoffGhRead){
  let raw;
  try{
   raw=await read(['api',...args]);
- }catch{
+ }catch(error){
+  if(args[0]==='graphql')throw error;
   code('INSTALLED_RECOVERY_GITHUB_READ_FAILED');
  }
  try{
@@ -1145,7 +1146,7 @@ async function installedRecoveryGhJson(args,read=handoffGhRead){
 }
 
 
-async function readInstalledRecoveryIssues(){
+async function readInstalledRecoveryRestIssues(){
 
  const pages=[];
  let complete=false;
@@ -1190,6 +1191,32 @@ async function readInstalledRecoveryIssues(){
 
  return rows;
 }
+let installedRecoveryRetryAt=0;
+let installedRecoveryRetryDelay=60000;
+async function readInstalledRecoveryIssues(readGraphqlFullInventoryAsync,now=Date.now){
+ if(now()<installedRecoveryRetryAt)code('INSTALLED_RECOVERY_GITHUB_RATE_LIMIT');
+ let inventory;
+ try{
+  inventory=await readGraphqlFullInventoryAsync(args=>installedRecoveryGhJson(args));
+ }catch(error){
+  const reason=error?.code;
+  if(reason==='CONTROLLER_DISCOVERY_RATE_LIMIT'){
+   const reset=Date.parse(error.resetAt??'');
+   installedRecoveryRetryAt=Math.max(now()+installedRecoveryRetryDelay,Number.isFinite(reset)?reset+1000:0);
+   installedRecoveryRetryDelay=Math.min(installedRecoveryRetryDelay*2,900000);
+   code('INSTALLED_RECOVERY_GITHUB_RATE_LIMIT');
+  }
+  if(reason==='CONTROLLER_DISCOVERY_TRANSPORT_UNAVAILABLE')return readInstalledRecoveryRestIssues();
+  if(reason==='GITHUB_READER_IDENTITY_MISMATCH')code('INSTALLED_RECOVERY_GITHUB_IDENTITY_MISMATCH');
+  if(reason==='GITHUB_ISSUE_INVENTORY_INCOMPLETE')code('INSTALLED_RECOVERY_ISSUE_INVENTORY_INVALID');
+  code('INSTALLED_RECOVERY_GITHUB_READ_FAILED');
+ }
+ installedRecoveryRetryDelay=60000;
+ installedRecoveryRetryAt=inventory.remaining===0?Math.max(now()+1000,Date.parse(inventory.resetAt)+1000):0;
+ const rows=inventory.issues.filter(x=>x?.title===installedRecoveryTitle&&!x.pull_request);
+ if(rows.length>1)code('INSTALLED_RECOVERY_MULTIPLE_REQUESTS');
+ return rows;
+}
 function safeInstalledRecoveryDirectory(directory){
  const root=path.resolve(home),target=path.resolve(directory),relative=path.relative(root,target);
  if(path.isAbsolute(relative)||relative==='..'||relative.startsWith('..'+path.sep))return false;
@@ -1227,11 +1254,11 @@ async function pollIndependentInstalledRecovery(){
   const policy=installed.independentCasPolicy;
   if(!verifyIndependentCasBundleBeforeImport(policy))code('INSTALLED_RECOVERY_WATCHDOG_BUNDLE_UNVERIFIED');
   if(!safeInstalledRecoveryDirectory(claimDir))code('INSTALLED_RECOVERY_RECEIPT_DIRECTORY_UNTRUSTED');
-  const {trustedReceiptDirectory}=await import(pathToFileURL(path.join(control,
+  const {trustedReceiptDirectory,readGraphqlFullInventoryAsync}=await import(pathToFileURL(path.join(control,
    'tools/independent-cas-watchdog-runtime.mjs')).href);
   if(path.resolve(trustedReceiptDirectory(policy))!==path.resolve(claimDir))
    code('INSTALLED_RECOVERY_RECEIPT_ACL_UNVERIFIED');
-  const rows=await readInstalledRecoveryIssues();
+  const rows=await readInstalledRecoveryIssues(readGraphqlFullInventoryAsync);
   if(!rows.length){
    write(path.join(home,'INSTALLED_RECOVERY_STATUS.json'),{
     at:new Date().toISOString(),

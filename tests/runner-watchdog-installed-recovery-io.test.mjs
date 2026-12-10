@@ -33,7 +33,8 @@ function fixture(responses){
  };
  vm.createContext(context);
  vm.runInContext(discovery+'\n'+receipt,context);
- return {calls,queue,discover:()=>context.readInstalledRecoveryIssues(),
+ return {calls,queue,discover:()=>context.readInstalledRecoveryRestIssues(),
+  primary:(read,now)=>context.readInstalledRecoveryIssues(read,now),
   post:()=>context.postInstalledRecoveryReceipt(5024,'test-request',{status:'RECOVERED_INSTALLED_STATE',code:'TEST_OK'})};
 }
 const full=Array.from({length:100},(_,i)=>({number:i+1,title:'unrelated'}));
@@ -90,4 +91,27 @@ test('failed receipt read never posts; failed post is not reported successful',a
  assert.equal(a.calls.length,1);
  const b=fixture([{comments:[]},Error('post failed')]);await assert.rejects(b.post(),/post failed/);
  assert.equal(b.calls.length,2);
+});
+
+test('GraphQL primary preserves async transport and selects only recovery title',async()=>{
+ const f=fixture([]);let finished=false;
+ const rows=await f.primary(async()=>{await Promise.resolve();finished=true;return {issues:[request,{number:3,title:'ordinary'}],remaining:10};});
+ assert.equal(finished,true);assert.equal(rows[0].number,501);assert.equal(f.calls.length,0);
+});
+test('GraphQL rate limit is recovery-local and avoids fallback and immediate retry',async()=>{
+ const f=fixture([]);let calls=0;
+ const read=async()=>{calls++;throw Object.assign(Error('rate'),{code:'CONTROLLER_DISCOVERY_RATE_LIMIT'});};
+ await assert.rejects(f.primary(read,()=>0),{code:'INSTALLED_RECOVERY_GITHUB_RATE_LIMIT'});
+ await assert.rejects(f.primary(read,()=>1),{code:'INSTALLED_RECOVERY_GITHUB_RATE_LIMIT'});
+ assert.equal(calls,1);assert.equal(f.calls.length,0);
+});
+test('GraphQL identity failure never triggers REST fallback',async()=>{
+ const f=fixture([]);
+ await assert.rejects(f.primary(async()=>{throw Object.assign(Error('identity'),{code:'GITHUB_READER_IDENTITY_MISMATCH'});}),{code:'INSTALLED_RECOVERY_GITHUB_IDENTITY_MISMATCH'});
+ assert.equal(f.calls.length,0);
+});
+test('GraphQL transport outage preserves bounded asynchronous REST fallback',async()=>{
+ const f=fixture([[]]);
+ assert.equal((await f.primary(async()=>{throw Object.assign(Error('transport'),{code:'CONTROLLER_DISCOVERY_TRANSPORT_UNAVAILABLE'});})).length,0);
+ assert.equal(f.calls.length,1);
 });
