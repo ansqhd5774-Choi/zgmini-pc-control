@@ -26,10 +26,14 @@ test('current refresh rechecks external pins under shared lock before writes and
  let reads=0;
  assertCurrentRefreshExternalPins({...a,mode:'UPGRADE_16_TO_19_CAS_WITH_WRITER_A'},()=>{reads++;throw Error('unrelated');});
  assert.equal(reads,0);
- const claim=source.indexOf("const lock=acquireMaintenanceLock(maint,'controller-install')");
+ const transition=source.indexOf('const transition=acquireWatchdogCasTransition(home,');
+ const claim=source.indexOf("lock=acquireMaintenanceLock(maint,'controller-install')",transition);
  const prewrite=source.indexOf('assertCurrentRefreshExternalPins(a);',claim);
  const writes=source.indexOf('for(const d of destinations){',prewrite);
  const postcheck=source.indexOf('assertCurrentRefreshExternalPins(a);',prewrite+1);
  const release=source.indexOf('lock.release();lockReleased=true;',postcheck);
- assert.ok(claim>=0&&prewrite>claim&&writes>prewrite&&postcheck>writes&&release>postcheck);
+ assert.ok(transition>=0&&claim>transition&&prewrite>claim&&writes>prewrite&&postcheck>writes&&release>postcheck);
+ const finalHealth=source.indexOf("stage='HEALTHY_AFTER_RELEASE'",release);
+ const transitionRelease=source.indexOf('return finishWatchdogCasTransition(result,transition)',finalHealth);
+ assert.ok(finalHealth>release&&transitionRelease>finalHealth);
 });
