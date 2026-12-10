@@ -865,6 +865,7 @@ export function authenticateProcess(event,env,role){
   const isCompanySecCoverage=withW05&&raw.probe==='company-sec-archive-coverage-readonly';
   const isCompanyIdentityContext=withW05&&raw.probe==='company-identity-context-readonly';
   const is5829Recovery=withW05&&raw.probe==='watchdog-5829-checkpoint-readonly';
+  const is6622Recovery=withW05&&raw.probe==='watchdog-6622-checkpoint-readonly';
   const isFullMaintenance=withW05&&raw.probe==='maintenance-full-status-readonly';
   const isOperator=withW05&&raw.probe==='w05-operator-topology-readonly';
   const is2960=withW05&&raw.probe===PROBE2960;
@@ -912,7 +913,7 @@ export function authenticateProcess(event,env,role){
  const isCiActivation=withW05&&raw.probe===CI_CONTROLLER_B_ACTIVATION_PROBE;
  const isCiNativeLocal=withW05&&raw.probe===CI_NATIVE_PUBLISHER_LOCAL_PROBE;
  const isCiPolicyCas=withW05&&raw.probe===CI_CONTROLLER_B_POLICY_CAS_PROBE;
- const allowedOperatingProbe=withRecoveryCas||isRecoverySnapshot||isCiReceiver||isBacklog||isHttpProvider||is5186Receipt||is5187Receipt||is5188Receipt||is5189Receipt||isW06FixedReceipt||isW06CurrentPoint||isW01Public||isMarketTask||isHttp32||isW03Private||isCompanySources||isCompanySecCoverage||isCompanyIdentityContext||is5829Recovery||isFullMaintenance||isOperator||is2960||is3409||isEr1Postcheck||is3516||is4938||is5259||is4834||
+ const allowedOperatingProbe=withRecoveryCas||isRecoverySnapshot||isCiReceiver||isBacklog||isHttpProvider||is5186Receipt||is5187Receipt||is5188Receipt||is5189Receipt||isW06FixedReceipt||isW06CurrentPoint||isW01Public||isMarketTask||isHttp32||isW03Private||isCompanySources||isCompanySecCoverage||isCompanyIdentityContext||is5829Recovery||is6622Recovery||isFullMaintenance||isOperator||is2960||is3409||isEr1Postcheck||is3516||is4938||is5259||is4834||
   isD05Writer||isD05PrivateReceipt||isD05Theme||isD05Registration||is3160||isW052821Recovery||
   isCnnStaticGuard||isCnnGitPredicates||isCnnBPins||isCnnBResources||
   isCnnBCore||isW06Task||isActiveTaskActions||is6128WatchdogCas||isR3Watchdog||isR3Wmi||isOrphanSeatMap||isOrphanConsoleCohort||isOrphanOwnerCas||isOrphanSelfNonce||isOrphanSixBirth||isOrphanSixBinary||isMaintenanceReceiver||isR4Runtime||isR5Runtime||isR6Runtime||isS6Preimage||isS6NextPreimage||isS6Predrain||isS6Journal||isS6CurrentJournal||isS6ReceiverLedger||isR4GuardianOrigin||isCiPolicyCas||isWatchdog6199Outcome;
@@ -938,6 +939,7 @@ export function authenticateProcess(event,env,role){
   ...(isCompanySecCoverage?{companySecArchiveCoverageReadonly:true}:{}),
   ...(isCompanyIdentityContext?{companyIdentityContextReadonly:true}:{}),
   ...(is5829Recovery?{watchdog5829CheckpointReadonly:true}:{}),
+  ...(is6622Recovery?{watchdog6622CheckpointReadonly:true}:{}),
   ...(isHttp32?{http32CheckpointsReadonly:true}:{}),
   ...(isRecoverySnapshot?{historicalRecoverySnapshotReadonly:true}:{}),
   ...(isCiReceiver?{ciControllerBReceiverReadonly:true}:{}),
@@ -4431,6 +4433,54 @@ export function inspectCompanyIdentityContextReadonly(env=process.env,check=iden
   watchdogEnvironmentVerified:false,writerEnvironmentVerified:false,
   providerCalls:0,operationalWrites:0,d1Writes:0};
 }
+// Fixed readback of #6622 only. Never reruns an installer or exposes raw records.
+export function inspect6622RecoveryCheckpointReadonly({root='E:/ZGmini/automation/pc-watchdog',maintenance='E:/ZGmini/automation/pc-maintenance',io=fs,pidAlive=pid=>{try{process.kill(pid,0);return true}catch(e){return e.code==='ESRCH'?false:null}},now=Date.now()}={}){
+ const target='88e589fa5ef5bbe89afeb98e5a1552972ed7e1e9',request='pc-63900000-6621-4cde-8fab-202612100003';
+ const spec='fc81c9bf7f3497e5928b63ae273ae5ec8dccadc18e1d168f2d8a13151a95c97a';
+ const digest=b=>createHash('sha256').update(b).digest('hex');
+ const read=(file,parse=true)=>{
+  try{
+   const p=path.resolve(file),st=io.lstatSync(p);
+   if(!st.isFile()||st.isSymbolicLink()||st.nlink!==1||st.size<1||st.size>1048576)return {state:'UNVERIFIED'};
+   for(let d=path.dirname(p);;d=path.dirname(d)){const a=io.lstatSync(d);if(!a.isDirectory()||a.isSymbolicLink())return {state:'UNVERIFIED'};if(path.dirname(d)===d)break;}
+   const bytes=io.readFileSync(p),after=io.lstatSync(p);
+   if(bytes.length!==st.size||after.ino!==st.ino||after.dev!==st.dev||after.mtimeMs!==st.mtimeMs||after.ctimeMs!==st.ctimeMs||after.size!==st.size)return {state:'UNVERIFIED'};
+   return {state:'READ',digest:digest(bytes),value:parse?JSON.parse(bytes):null};
+  }catch(e){return {state:e.code==='ENOENT'?'ABSENT':'UNVERIFIED'}}
+ };
+ const directory=p=>{try{const s=io.lstatSync(p);return s.isDirectory()&&!s.isSymbolicLink()?'PRESENT':'UNVERIFIED'}catch(e){return e.code==='ENOENT'?'ABSENT':'UNVERIFIED'}};
+ const alive=x=>{try{return Number.isSafeInteger(x)&&x>0?pidAlive(x):null}catch{return null}};
+ const area=path.join(root,'recovery-lane-install'),claim=path.join(area,'claim-'+target),base=path.join(root,'recovery-lane');
+ const job=read(path.join(base,'requests',digest(request)+'.json'));
+ const result=read(path.join(claim,'result.json')),complete=read(path.join(claim,'result.complete.json'));
+ const installed=read(path.join(root,'INSTALL.json')),watch=read(path.join(root,'runner-watchdog.mjs'),false);
+ const module=read(path.join(root,'independent-recovery-lane.mjs'),false),verifier=read(path.join(root,'public-controller-tree-readonly.mjs'),false);
+ const owner=read(path.join(root,'receiver','owner.json')),status=read(path.join(root,'STATUS.json')),heartbeat=read(path.join(root,'INDEPENDENT_RECOVERY_STATUS.json'));
+ const observer=read(path.join(root,'OBSERVER_RECOVERY_STATUS.json'));
+ const active=read(path.join(area,'active','owner.json')),lease=read(path.join(maintenance,'leases','controller-install','owner.json')),recovery=read(path.join(maintenance,'leases','controller-recovery','owner.json'));
+ const statusOf=(r,bound,allowed)=>r.state!=='READ'?r.state:bound&&allowed.includes(r.value?.status)?r.value.status:'UNVERIFIED';
+ const bound=r=>r.value?.sourceSha===target&&r.value?.sourceMainSpecSha256===spec;
+ const exactCode=r=>typeof r.value?.code==='string'&&/^RECOVERY_INSTALL_[A-Z0-9_]{1,70}$/.test(r.value.code)&&bound(r)?r.value.code:null;
+ const fresh=r=>Number.isFinite(Date.parse(r.value?.at))&&Date.parse(r.value.at)<=now&&now-Date.parse(r.value.at)<60000;
+ const ownerLive=alive(owner.value?.pid);
+ const liveMatch=installed.state==='READ'&&watch.state==='READ'&&module.state==='READ'&&verifier.state==='READ'&&installed.value?.sha256===watch.digest&&installed.value?.recoveryLane?.sha256===module.digest&&installed.value?.recoveryLane?.runtimeVerifierSha256===verifier.digest;
+ const targetLive=liveMatch&&installed.value.recoveryLane.sourceSha===target;
+ const leaseState=(r)=>({state:r.state,ownerAlive:alive(r.value?.pid)});
+ return {scope:'FIXED_6622_READ_ONLY',receiverRecord:statusOf(job,job.value?.requestId===request&&job.value?.issueNumber===6622&&job.value?.sourceSha===target,['RUNNING','UNKNOWN','PASS','BLOCKED']),
+  claimDirectory:directory(claim),installResult:statusOf(result,bound(result),['PREPARED','STAGED','PASS','ROLLED_BACK','RECOVERY_REQUIRED']),installCode:exactCode(result),
+  completedResult:statusOf(complete,bound(complete),['PASS']),completedCode:exactCode(complete),
+  backupFiles:['watchdog.before.mjs','install.before.json','module.before.mjs','verifier.before.mjs'].map(n=>read(path.join(claim,n),false).state),
+  installedManifest:installed.digest==='ffa8f3ec74243f6a50b3018bac31367f780edef1a894a76ecafd57da3a47a468'?'ORIGINAL_PREIMAGE':targetLive?'TARGET_VERIFIED':installed.state==='READ'?'OTHER':'UNVERIFIED',
+  componentHashesMatch:liveMatch,observerEnabled:targetLive&&installed.value.observerRecovery?.enabled===true&&installed.value.observerRecovery?.workflowId===420165650,
+  runtimeOwnerLive:ownerLive,watchdogStatusFresh:ownerLive===true&&status.value?.pid===owner.value?.pid&&fresh(status),
+  independentListening:ownerLive===true&&heartbeat.value?.watchdogPid===owner.value?.pid&&alive(heartbeat.value?.pid)===true&&heartbeat.value?.status==='LISTENING'&&fresh(heartbeat),
+  independentTargetSource:heartbeat.value?.sourceSha===target,
+  observerStatus:targetLive&&fresh(observer)&&['NO_ACTION','PENDING','ACCEPTED','TERMINAL','OUTCOME_UNKNOWN'].includes(observer.value?.status)?observer.value.status:null,
+  observerCode:targetLive&&fresh(observer)&&/^OBSERVER_[A-Z0-9_]{1,70}$/.test(observer.value?.code??'')?observer.value.code:null,
+  updateActive:{...leaseState(active),target:active.value?.sourceSha===target},controllerInstall:leaseState(lease),controllerRecovery:leaseState(recovery),
+  operationalWrites:0,providerCalls:0,d1Writes:0};
+}
+
 // Fixed original #5829 checkpoints only. No caller paths, raw contents,
  // process environment, credentials, or effect/recovery invocation.
 export function inspect5829RecoveryCheckpointReadonly({root='E:/ZGmini/automation/pc-watchdog',maintenance='E:/ZGmini/automation/pc-maintenance',io=fs,pidAlive=pid=>{try{process.kill(pid,0);return true}catch(e){return e.code==='ESRCH'?false:null}},now=Date.now()}={}){
@@ -4853,6 +4903,9 @@ export function collect(role,ctx,env=process.env){
   const observed=inspect6128RefreshReadbackReadonly();
   return {...base,status:observed.status,code:observed.code,watchdog6128RefreshCas:observed};
  }
+ if(ctx.watchdog6622CheckpointReadonly===true){
+  return {...base,status:'PASS',code:'WATCHDOG_6622_CHECKPOINT_OBSERVED',watchdog6622Checkpoint:inspect6622RecoveryCheckpointReadonly()};
+ }
  if(ctx.watchdog5829CheckpointReadonly===true){
   return {...base,status:'PASS',code:'WATCHDOG_5829_CHECKPOINT_OBSERVED',watchdog5829Checkpoint:inspect5829RecoveryCheckpointReadonly()};
  }
@@ -5126,6 +5179,7 @@ export function toText(r){
   'maintenanceStatus='+(r.maintenance?.status??'NOT_APPLICABLE'),
   ...(r.watchdog6199Outcome?['watchdog6199Outcome='+JSON.stringify(r.watchdog6199Outcome)]:[]),
   ...(r.companyIdentityContext?['companyIdentityContext='+JSON.stringify(r.companyIdentityContext)]:[]),
+  ...(r.watchdog6622Checkpoint?['watchdog6622Checkpoint='+JSON.stringify(r.watchdog6622Checkpoint)]:[]),
   ...(r.watchdog5829Checkpoint?['watchdog5829Checkpoint='+JSON.stringify(r.watchdog5829Checkpoint)]:[]),
   ...(r.w06FixedReceipt?['w06FixedReceipt='+JSON.stringify(r.w06FixedReceipt)]:[]),
   ...(r.activeTaskActionFingerprints?['activeTaskActionFingerprints='+JSON.stringify(r.activeTaskActionFingerprints)]:[]),
