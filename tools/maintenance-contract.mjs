@@ -737,16 +737,16 @@ export function controllerAdmissionForPurpose(purpose){
 export function validateControllerConfigTransition(previous,next,{resourceProfile='LIGHT_READONLY_90'}={}){
   const object=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
   if(!object(previous)||!object(next)||!object(previous.operations)||
-    !object(next.operations))throw Error('CONTROLLER_CONFIG_INVALID');
+    !object(next.operations))throw Object.assign(Error('CONTROLLER_CONFIG_INVALID'),{code:'CONTROLLER_CONFIG_INVALID'});
   if(previous.seats!==6||next.seats!==6||
     previous.mutationsEnabled!==false||next.mutationsEnabled!==false){
-    throw Error('CONTROLLER_CONFIG_WRITE_OR_SEATS_CHANGED');
+    throw Object.assign(Error('CONTROLLER_CONFIG_WRITE_OR_SEATS_CHANGED'),{code:'CONTROLLER_CONFIG_WRITE_OR_SEATS_CHANGED'});
   }
   const protectedKeys=x=>Object.keys(x).filter(key=>key!=='operations').sort();
   const keys=protectedKeys(previous);
   if(JSON.stringify(keys)!==JSON.stringify(protectedKeys(next))||
     keys.some(key=>JSON.stringify(previous[key])!==JSON.stringify(next[key]))){
-    throw Error('CONTROLLER_CONFIG_PROTECTED_POLICY_CHANGED');
+    throw Object.assign(Error('CONTROLLER_CONFIG_PROTECTED_POLICY_CHANGED'),{code:'CONTROLLER_CONFIG_PROTECTED_POLICY_CHANGED'});
   }
   // Owner decision #5197: retire only the exact historical Alpaca A operation.
   // All other existing operation and protected policy checks remain unchanged.
@@ -756,14 +756,14 @@ export function validateControllerConfigTransition(previous,next,{resourceProfil
   if(removing&&(historical?.grade!=='A'||historical.resource!=='light'||
     historical.timeoutSeconds!==60||Object.keys(historical).sort().join(',')!=='grade,resource,timeoutSeconds'||
     Object.keys(next.operations).some(name=>!Object.hasOwn(previous.operations,name))))
-    throw Error('CONTROLLER_RETIRED_OPERATION_TRANSITION_INVALID');
+    throw Object.assign(Error('CONTROLLER_RETIRED_OPERATION_TRANSITION_INVALID'),{code:'CONTROLLER_RETIRED_OPERATION_TRANSITION_INVALID'});
   if(!Object.hasOwn(previous.operations,retired)&&Object.hasOwn(next.operations,retired))
-    throw Error('CONTROLLER_RETIRED_OPERATION_REINTRODUCED');
+    throw Object.assign(Error('CONTROLLER_RETIRED_OPERATION_REINTRODUCED'),{code:'CONTROLLER_RETIRED_OPERATION_REINTRODUCED'});
   for(const [name,definition] of Object.entries(previous.operations)){
     if(removing&&name===retired)continue;
     if(!Object.hasOwn(next.operations,name)||
       JSON.stringify(definition)!==JSON.stringify(next.operations[name])){
-      throw Error('CONTROLLER_EXISTING_OPERATION_CHANGED');
+      throw Object.assign(Error('CONTROLLER_EXISTING_OPERATION_CHANGED'),{code:'CONTROLLER_EXISTING_OPERATION_CHANGED'});
     }
   }
   for(const [name,definition] of Object.entries(next.operations)){
@@ -790,7 +790,7 @@ export function validateControllerConfigTransition(previous,next,{resourceProfil
       (resourceProfile==='LEGACY_R6_ONLY'&&name==='employment-r6-candidate-stage-readonly'));
     const approvedModerate=moderateShape&&resourceProfile==='MODERATE_READONLY_180_1024';
     if(!/^[a-z][a-z0-9-]{2,60}$/.test(name)||!(allowedLight||approvedHeavy||approvedModerate)){
-      throw Error('CONTROLLER_NEW_OPERATION_NOT_READONLY_A');
+      throw Object.assign(Error('CONTROLLER_NEW_OPERATION_NOT_READONLY_A'),{code:'CONTROLLER_NEW_OPERATION_NOT_READONLY_A'});
     }
   }
   return true;
