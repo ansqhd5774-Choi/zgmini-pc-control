@@ -239,3 +239,38 @@ test('independent preflight retains fixed verification codes and redacts unexpec
  assert.deepEqual(verifyIndependentPreflight(()=>{throw Error('private path or token')}),{ok:false,result:{status:'BLOCKED',code:'INDEPENDENT_PREFLIGHT_EXCEPTION'}});
  assert.deepEqual(verifyIndependentPreflight(()=>42),{ok:true,value:42});
 });
+
+import {createControllerDiscovery,readGraphqlControllerInventory} from '../tools/independent-cas-watchdog-runtime.mjs';
+const gqlOwner={__typename:'User',login:'ansqhd5774-Choi',databaseId:327938088};
+const gqlNode=n=>({number:n,title:'pc-independent-job',state:'OPEN',body:'{}',author:gqlOwner,
+ labels:{totalCount:1,pageInfo:{hasNextPage:false},nodes:[{name:'pc-independent'}]}});
+const gqlPage=(nodes,total=nodes.length,next=false,cursor=null)=>({data:{viewer:gqlOwner,repository:{nameWithOwner:'ansqhd5774-Choi/zgmini-pc-control',databaseId:1442936296,isPrivate:false,owner:gqlOwner,
+ issues:{totalCount:total,nodes,pageInfo:{hasNextPage:next,endCursor:cursor}}},rateLimit:{cost:1,remaining:4900,resetAt:'2026-12-10T14:00:00Z'}}});
+test('Controller discovery uses two complete pages, preserves bodies and costs, no REST calls',()=>{
+ const calls=[];
+ const r=readGraphqlControllerInventory(args=>{calls.push(args);return calls.length===1?gqlPage([gqlNode(2)],2,true,'a'):gqlPage([gqlNode(1)],2);});
+ assert.equal(r.points,2);assert.equal(r.requests,2);assert.deepEqual(r.issues.map(x=>x.number),[2,1]);assert.ok(calls.every(x=>x[0]==='graphql'));
+ assert.ok(calls[1].includes('cursor=a'));assert.equal(r.issues[0].user.id,327938088);
+});
+test('Controller inventory malformed, identity or partial evidence cannot fall back',()=>{
+ for(const [alter,code] of [
+  [p=>({...p,errors:[{message:'partial'}]}),'CONTROLLER_DISCOVERY_UNVERIFIED'],
+  [p=>{p.data.viewer={...gqlOwner,databaseId:2};return p;},'GITHUB_READER_IDENTITY_MISMATCH'],
+  [p=>{p.data.repository.issues.totalCount=2;return p;},'GITHUB_ISSUE_INVENTORY_INCOMPLETE'],
+  [p=>{p.data.repository.issues.nodes[0].labels.pageInfo.hasNextPage=true;return p;},'GITHUB_ISSUE_INVENTORY_INCOMPLETE']
+ ]){let rest=0;const read=createControllerDiscovery(args=>{if(args[0]!=='graphql')rest++;return alter(gqlPage([gqlNode(1)]));});
+ assert.throws(read,new RegExp(code));assert.equal(rest,0);}
+});
+test('Controller discovery transport outage permits fresh authenticated REST and returns to GraphQL',()=>{
+ let time=0,g=0,r=0;const read=createControllerDiscovery(args=>{
+  if(args[0]==='graphql'){if(++g===1)throw Object.assign(Error('transport'),{stderr:'gh: Bad Gateway (HTTP 502)'});return gqlPage([gqlNode(1)]);}
+  r++;return args[0]==='user'?viewer:args[0]==='repos/ansqhd5774-Choi/zgmini-pc-control'?repo:[[]];
+ },{now:()=>time});
+ assert.equal(read().transport,'REST_FALLBACK');time=15000;assert.equal(read().transport,'REST_FALLBACK');time=60000;assert.equal(read().transport,'GRAPHQL');
+ assert.deepEqual({g,r},{g:2,r:6});
+});
+test('Controller rate exhaustion defers only this discovery and never sends REST burst',()=>{
+ let time=0,g=0,r=0;const read=createControllerDiscovery(args=>{if(args[0]==='graphql')g++;else r++;throw Object.assign(Error('rate'),{stderr:'gh: API rate limit exceeded (HTTP 403)'});},{now:()=>time});
+ for(const at of [0,15000,30000,60000,179999,180000]){time=at;assert.throws(read,/CONTROLLER_DISCOVERY_RATE_LIMIT/);}
+ assert.deepEqual({g,r},{g:3,r:0});
+});

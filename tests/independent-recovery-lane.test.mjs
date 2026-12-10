@@ -742,3 +742,295 @@ test('guardian recovery attestation accepts only fixed argument grammar and pres
  assert.match(helper,/Arguments\.Count=6 Then\s+If UCase\(CStr\(WScript\.Arguments\(0\)\)\)<>"ATTEST_INSTALLER" Then Deny/);
  assert.match(helper,/If Not installerMode And Not recoveryMode And UCase\(CStr\(WScript\.Arguments\(0\)\)\)<>"ATTEST" And elapsed<600 Then Deny/);
 });
+
+import {verifyContinuationArchive,reconcileCompletedContinuation} from '../tools/independent-recovery-lane.mjs';
+
+function completedContinuationFixture(){
+ const bytes=o=>Buffer.from(JSON.stringify(o)+'\n');
+ const ownerBytes=bytes({pid:23,nonce:'owner'}),markerBytes=bytes({requestId:spec.requestId}),
+  ledgerBytes=bytes({requestId:spec.requestId,status:'RECOVERY_REQUIRED'});
+ const old={...structuredClone(spec),originalPostcheckVerified:false,sevenFileCasVerified:true,
+  casDigests:{...spec.casDigests,ownerSha256:hash(ownerBytes),markerSha256:hash(markerBytes),ledgerSha256:hash(ledgerBytes)}};
+ const originalBytes=bytes(old),i=issue();
+ i.body=JSON.stringify({...JSON.parse(i.body),approvalManifestSha256:hash(originalBytes)});
+ const r=parseRecoveryLaneIssue(i);
+ const receiptBytes=bytes({schema:'ZGMINI_INDEPENDENT_RECOVERY_RECEIPT_V1',requestId:r.requestId,
+  issueNumber:r.issueNumber,originalRequestId:r.originalRequestId,bodyDigest:r.bodyDigest,
+  status:'UNKNOWN',code:'RECOVERY_LANE_RESULT_NOT_VERIFIED',at:'2026-12-10T12:00:00Z'});
+ const claimBytes=bytes({requestId:r.requestId,issueNumber:r.issueNumber,originalRequestId:r.originalRequestId});
+ const next={...old,sourceSha:'e'.repeat(40),files:old.files.map(f=>({...f})),
+  continuation:{schema:'ZGMINI_INSTALLED_RECOVERY_CONTINUATION_V1',requestId:r.requestId,issueNumber:r.issueNumber,
+   originalApprovalSha256:hash(originalBytes),receiptSha256:hash(receiptBytes),claimSha256:hash(claimBytes)}};
+ const continuationBytes=bytes(next);
+ const journalBytes=bytes({schema:'ZGMINI_INSTALLED_RECOVERY_CONTINUATION_JOURNAL_V1',requestId:r.originalRequestId,
+  originalRecoveryRequestId:r.requestId,originalReceiptSha256:hash(receiptBytes),originalClaimSha256:hash(claimBytes),
+  approvalSha256:hash(continuationBytes),status:'CONTINUATION_STARTED',originalRequestRetried:false,pid:42,at:'2026-12-10T13:00:00Z'});
+ const archiveBytes=bytes({schema:'ZGMINI_PC_INSTALLED_RECOVERY_RESULT_V1',requestId:r.originalRequestId,
+  status:'RECOVERED_INSTALLED_STATE',code:'INSTALLED_RUNTIME_RECOVERED_HISTORIC_POSTCHECK_UNKNOWN',
+  installedSha:r.targetControllerSha,sourceSha:next.sourceSha,leaseArchived:true,historicalLedgerPreserved:true,
+  historicalPostcheck:'OUTCOME_UNKNOWN',originalPostcheckVerified:false,originalRequestRetried:false,
+  controllerChanged:false,workflowChanged:false,writerChanged:false,dbD1Writes:0,failedChecks:[],
+  casDigests:old.casDigests,archivedAt:'2026-12-10T13:01:00Z'});
+ const stageBytes=bytes({mainSha:'a'.repeat(40),sourceSha:old.sourceSha,specSha256:hash(originalBytes)});
+ return {r,i,originalBytes,continuationBytes,evidence:{receiptBytes,claimBytes,journalBytes,archiveBytes,
+  ownerBytes,markerBytes,ledgerBytes,stageBytes,installLeaseAbsent:true,recoveryLeaseAbsent:true}};
+}
+const changeContinuationJSON=(bytes,change)=>{
+ const value=JSON.parse(bytes);change(value);return Buffer.from(JSON.stringify(value)+'\n');
+};
+test('approved continuation with a distinct source proves the historical archive without changing original receipt',()=>{
+ const f=completedContinuationFixture(),before=Buffer.from(f.evidence.receiptBytes);
+ const result=verifyContinuationArchive(f);
+ assert.equal(result.status,'PASS');
+ assert.equal(result.code,'RECOVERY_LANE_CONTINUATION_ARCHIVE_RECONCILED');
+ assert.equal(result.originalReceiptPreserved,true);
+ assert.equal(result.originalRequestRetried,false);
+ assert.equal(result.historicalPostcheck,'OUTCOME_UNKNOWN');
+ assert.deepEqual(f.evidence.receiptBytes,before);
+ assert.equal(result.originalReceiptSha256,hash(before));
+});
+for(const key of ['receiptBytes','claimBytes','journalBytes','archiveBytes','ownerBytes','markerBytes','ledgerBytes','stageBytes']){
+ test('continuation rejects drift in '+key,()=>{
+  const f=completedContinuationFixture();
+  f.evidence[key]=Buffer.from('{}');
+  assert.equal(verifyContinuationArchive(f),null);
+ });
+}
+
+for(const [name,key,change] of [
+ ['source','archiveBytes',v=>v.sourceSha='b'.repeat(40)],
+ ['retry','archiveBytes',v=>v.originalRequestRetried=true],
+ ['lease','archiveBytes',v=>v.leaseArchived=false],
+ ['ledger','archiveBytes',v=>v.historicalLedgerPreserved=false],
+ ['CAS','archiveBytes',v=>v.casDigests.writerSha256='b'.repeat(64)],
+ ['chronology','archiveBytes',v=>v.archivedAt='2026-12-10T12:30:00Z'],
+ ['database write','archiveBytes',v=>v.dbD1Writes=1],
+ ['controller change','archiveBytes',v=>v.controllerChanged=true],
+ ['historical postcheck','archiveBytes',v=>v.originalPostcheckVerified=true],
+ ['approval hash','journalBytes',v=>v.approvalSha256='b'.repeat(64)],
+ ['request binding','journalBytes',v=>v.originalRecoveryRequestId='pc-aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee'],
+ ['stage binding','stageBytes',v=>v.specSha256='b'.repeat(64)]
+]){
+ test('continuation rejects '+name,()=>{
+  const f=completedContinuationFixture();
+  f.evidence[key]=changeContinuationJSON(f.evidence[key],change);
+  assert.equal(verifyContinuationArchive(f),null);
+ });
+}
+test('continuation rejects changed approved scope even when journal hash follows changed manifest',()=>{
+ for(const change of [v=>v.proof={kind:'CORE_STATUS_READONLY'},v=>v.casDigests.writerSha256='b'.repeat(64),
+  v=>v.postcheck={sourceSha:'b'.repeat(40)},v=>v.watchdogOrigin='ATTEST_RECOVERY_V1',v=>v.continuation.issueNumber++]){
+  const f=completedContinuationFixture();
+  f.continuationBytes=changeContinuationJSON(f.continuationBytes,change);
+  f.evidence.journalBytes=changeContinuationJSON(f.evidence.journalBytes,j=>j.approvalSha256=hash(f.continuationBytes));
+  assert.equal(verifyContinuationArchive(f),null);
+ }
+});
+test('continuation requires absent install and recovery reservations and exact original approval',()=>{
+ const f=completedContinuationFixture();
+ for(const key of ['installLeaseAbsent','recoveryLeaseAbsent']){
+  assert.equal(verifyContinuationArchive({...f,evidence:{...f.evidence,[key]:false}}),null);
+ }
+ assert.equal(verifyContinuationArchive({...f,originalBytes:Buffer.from('{}')}),null);
+ assert.equal(verifyContinuationArchive({...f,r:{...f.r,inspect:true}}),null);
+});
+test('verified sidecar is saved once, reused without remote approval reads, and rejects later local drift',async()=>{
+ const f=completedContinuationFixture();let saved=null,reads=0,writes=0;
+ const ports={readEvidence:()=>f.evidence,readApproval:kind=>{reads++;return kind==='installed'?f.originalBytes:f.continuationBytes;},
+  loadSaved:()=>saved,saveVerified:v=>{writes++;saved=structuredClone(v);}};
+ const first=await reconcileCompletedContinuation(f.r,ports);
+ assert.equal(first.status,'PASS');assert.equal(reads,2);assert.equal(writes,1);
+ assert.deepEqual(await reconcileCompletedContinuation(f.r,ports),first);
+ assert.equal(reads,2);assert.equal(writes,1);
+ f.evidence.archiveBytes=changeContinuationJSON(f.evidence.archiveBytes,v=>v.leaseArchived=false);
+ assert.equal(await reconcileCompletedContinuation(f.r,ports),null);
+ assert.equal(reads,2);assert.equal(writes,1);
+});
+test('absent or incomplete continuation does not fetch approvals or persist a receipt',async()=>{
+ const f=completedContinuationFixture();
+ for(const evidence of [undefined,null]){
+  const result=await reconcileCompletedContinuation(f.r,{readEvidence:()=>evidence,
+   readApproval:()=>assert.fail('remote read'),loadSaved:()=>assert.fail('sidecar read'),saveVerified:()=>assert.fail('write')});
+  assert.equal(result,evidence);
+ }
+});
+test('continuation receipt publication never overwrites original UNKNOWN or calls effect ports',async()=>{
+ const f=completedContinuationFixture(),x=fixture(),originalRecord=JSON.parse(f.evidence.receiptBytes);
+ x.records.set(f.r.requestId,originalRecord);
+ x.ports.reconcileContinuation=()=>verifyContinuationArchive(f);
+ x.ports.reconcile=()=>assert.fail('legacy reconciliation');
+ x.ports.publish=()=>{throw Error('offline');};
+ assert.equal((await processRecoveryLaneIssue(f.i,x.ports)).status,'PASS');
+ assert.deepEqual(x.records.get(f.r.requestId),originalRecord);
+ let delivered;
+ x.ports.publish=(_r,v)=>{delivered=v;};
+ assert.equal((await processRecoveryLaneIssue(f.i,x.ports)).status,'PASS');
+ assert.equal(delivered.originalReceiptPreserved,true);
+ assert.deepEqual(x.records.get(f.r.requestId),originalRecord);
+ assert.deepEqual(x.calls,[]);
+ assert.equal(x.effects.size,0);
+});
+test('incomplete continuation remains UNKNOWN without retrying original effect',async()=>{
+ const f=completedContinuationFixture(),x=fixture();
+ x.records.set(f.r.requestId,JSON.parse(f.evidence.receiptBytes));
+ x.ports.reconcileContinuation=()=>null;
+ x.ports.reconcile=()=>assert.fail('legacy reconciliation');
+ assert.equal((await processRecoveryLaneIssue(f.i,x.ports)).status,'UNKNOWN');
+ assert.deepEqual(x.calls,['publish']);assert.equal(x.effects.size,0);
+});
+
+import {createRecoveryFileTransaction} from '../tools/install-recovery-lane.mjs';
+
+function fileTransactionFixture(t,{absentWorker=false,guard=()=>true}={}){
+ const dir=fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()),'zgmini-recovery-rollback-'));
+ t.after(()=>fs.rmSync(dir,{recursive:true,force:true,maxRetries:5,retryDelay:50}));
+ const names=['worker','verifier','watchdog','INSTALL.json'];
+ const entries=names.map(name=>{
+  const file=path.join(dir,name),staged=file+'.stage';
+  const before=name==='worker'&&absentWorker?null:Buffer.from('before:'+name);
+  const after=name==='watchdog'?before:Buffer.from('after:'+name);
+  if(before!==null)fs.writeFileSync(file,before);
+  fs.writeFileSync(staged,after);
+  return {file,staged,before,after};
+ });
+ const tx=createRecoveryFileTransaction(entries,{guard,archiveDir:dir});
+ const read=e=>fs.existsSync(e.file)?fs.readFileSync(e.file):null;
+ return {dir,entries,tx,read};
+}
+test('#6705 prewrite manifest drift with identical Watchdog does not restore foreign manifest',t=>{
+ const {entries,tx,read}=fileTransactionFixture(t);
+ const foreign=Buffer.from('new CAS policy');
+ fs.writeFileSync(entries[3].file,foreign);
+ assert.throws(()=>tx.replace(entries[0].file,entries[0].staged),/TRANSACTION_FILE_DRIFT/);
+ assert.equal(tx.attempted,false);assert.equal(tx.writtenCount,0);
+ assert.equal(tx.rollback(),false);
+ assert.deepEqual(read(entries[3]),foreign);
+ for(const e of entries.slice(0,3))assert.deepEqual(read(e),e.before);
+});
+test('#6705 verified partial replacement restores only files actually changed by this installer',t=>{
+ const {entries,tx,read}=fileTransactionFixture(t);
+ const unchangedWatch=fs.statSync(entries[2].file).ino;
+ for(const e of entries.slice(0,3))tx.replace(e.file,e.staged);
+ assert.equal(tx.attempted,true);assert.equal(tx.writtenCount,2);
+ assert.equal(fs.statSync(entries[2].file).ino,unchangedWatch);
+ assert.equal(tx.rollback(),true);assert.equal(tx.writtenCount,0);
+ for(const e of entries)assert.deepEqual(read(e),e.before);
+});
+test('#6705 competing manifest change after own worker replacement prevents all rollback writes',t=>{
+ const {entries,tx,read}=fileTransactionFixture(t);
+ tx.replace(entries[0].file,entries[0].staged);
+ const foreign=Buffer.from('different approved manifest');fs.writeFileSync(entries[3].file,foreign);
+ assert.throws(()=>tx.replace(entries[1].file,entries[1].staged),/TRANSACTION_FILE_DRIFT/);
+ assert.throws(()=>tx.rollback(),/TRANSACTION_FILE_DRIFT/);
+ assert.deepEqual(read(entries[0]),entries[0].after);
+ assert.deepEqual(read(entries[3]),foreign);
+ assert.equal(tx.writtenCount,1);
+});
+test('#6705 drift of a written postimage prevents rollback of every owned file',t=>{
+ const {entries,tx,read}=fileTransactionFixture(t);
+ tx.replace(entries[0].file,entries[0].staged);tx.replace(entries[1].file,entries[1].staged);
+ const foreign=Buffer.from('foreign worker');fs.writeFileSync(entries[0].file,foreign);
+ assert.throws(()=>tx.rollback(),/TRANSACTION_FILE_DRIFT/);
+ assert.deepEqual(read(entries[0]),foreign);assert.deepEqual(read(entries[1]),entries[1].after);
+});
+test('#6705 new worker is archived only when exact newly created bytes remain',t=>{
+ const {dir,entries,tx,read}=fileTransactionFixture(t,{absentWorker:true});
+ tx.replace(entries[0].file,entries[0].staged);assert.equal(tx.writtenCount,1);
+ assert.equal(tx.rollback(),true);assert.equal(read(entries[0]),null);
+ const archives=fs.readdirSync(dir).filter(n=>n.startsWith('unused-'));
+ assert.equal(archives.length,1);assert.deepEqual(fs.readFileSync(path.join(dir,archives[0])),entries[0].after);
+});
+test('#6705 newly appeared foreign worker prevents any mutation and is not archived',t=>{
+ const {dir,entries,tx,read}=fileTransactionFixture(t,{absentWorker:true});
+ const foreign=Buffer.from('foreign created worker');fs.writeFileSync(entries[0].file,foreign);
+ assert.throws(()=>tx.replace(entries[0].file,entries[0].staged),/TRANSACTION_FILE_DRIFT/);
+ assert.equal(tx.attempted,false);assert.equal(tx.rollback(),false);
+ assert.deepEqual(read(entries[0]),foreign);assert.equal(fs.readdirSync(dir).filter(n=>n.startsWith('unused-')).length,0);
+});
+test('#6705 stage byte drift before first replacement leaves operating bytes unchanged',t=>{
+ const {entries,tx,read}=fileTransactionFixture(t);
+ fs.writeFileSync(entries[0].staged,'unapproved');
+ assert.throws(()=>tx.replace(entries[0].file,entries[0].staged),/TRANSACTION_STAGE_DRIFT/);
+ assert.equal(tx.attempted,false);assert.equal(tx.rollback(),false);
+ for(const e of entries)assert.deepEqual(read(e),e.before);
+});
+test('#6705 revoked transition ownership stops replacement and rollback',t=>{
+ let owned=true;
+ const {entries,tx,read}=fileTransactionFixture(t,{guard:()=>owned});
+ tx.replace(entries[0].file,entries[0].staged);owned=false;
+ assert.throws(()=>tx.replace(entries[1].file,entries[1].staged),/TRANSACTION_OWNER_DRIFT/);
+ assert.throws(()=>tx.rollback(),/TRANSACTION_OWNER_DRIFT/);
+ assert.deepEqual(read(entries[0]),entries[0].after);assert.deepEqual(read(entries[1]),entries[1].before);
+});
+test('#6705 complete own transaction including manifest restores exact original bytes',t=>{
+ const {entries,tx,read}=fileTransactionFixture(t);
+ for(const e of entries)tx.replace(e.file,e.staged);
+ assert.equal(tx.writtenCount,3);assert.deepEqual(read(entries[3]),entries[3].after);
+ assert.equal(tx.rollback(),true);
+ for(const e of entries)assert.deepEqual(read(e),e.before);
+});
+test('#6705 update claim cannot be released when source identity changes but nonce stays the same',t=>{
+ const dir=fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()),'zgmini-recovery-owner-'));
+ t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+ const release=acquireRecoveryLaneUpdate(dir,'a'.repeat(40)),ownerFile=path.join(dir,'active','owner.json');
+ const original=fs.readFileSync(ownerFile),foreign=JSON.parse(original);foreign.sourceSha='b'.repeat(40);
+ fs.writeFileSync(ownerFile,JSON.stringify(foreign)+'\n');
+ assert.throws(()=>release.assertOwned(),/CLAIM_CHANGED/);assert.throws(release,/CLAIM_CHANGED/);
+ assert.equal(fs.existsSync(ownerFile),true);
+ fs.writeFileSync(ownerFile,original);assert.equal(release.assertOwned(),true);release();
+ assert.equal(fs.existsSync(path.join(dir,'active')),false);
+});
+
+import {observeRecoveryUpdateBaseline,classifyRecoveryUpdatePreEffect} from '../tools/independent-recovery-lane.mjs';
+const writePreEffectJSON=(p,v)=>fs.writeFileSync(p,JSON.stringify(v)+'\n');
+function preEffectFixture(t){
+ const watchdogRoot=fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()),'zgmini-6705-'));
+ t.after(()=>fs.rmSync(watchdogRoot,{recursive:true,force:true}));
+ const r={requestId:'pc-66960000-6701-4cde-8fab-202612100001',sourceSha:'a'.repeat(40),issueNumber:6702,bodyDigest:'b'.repeat(64)};
+ const directory=path.join(watchdogRoot,'recovery-lane','sources',r.requestId),area=path.join(watchdogRoot,'recovery-lane-install');
+ const installer=path.join(directory,'tools','install-recovery-lane.mjs'),specFile=path.join(directory,'approvals','recovery-lanes',r.sourceSha+'.json');
+ fs.mkdirSync(path.dirname(installer),{recursive:true});fs.mkdirSync(path.dirname(specFile),{recursive:true});fs.mkdirSync(area);
+ fs.writeFileSync(installer,'pinned installer');
+ const manifest=path.join(watchdogRoot,'INSTALL.json'),watch=path.join(watchdogRoot,'runner-watchdog.mjs');
+ fs.writeFileSync(watch,'unchanged Watchdog');
+ const before={sha256:hash(fs.readFileSync(watch)),recoveryLane:{sourceSha:'c'.repeat(40)},policy:'old'};
+ writePreEffectJSON(manifest,before);
+ const spec={schema:'ZGMINI_RECOVERY_LANE_INSTALL_V1',operation:'WATCHDOG_RECOVERY_LANE_ONLY',sourceSha:r.sourceSha,
+  installedManifestSha256:hash(fs.readFileSync(manifest)),installedWatchdogSha256:before.sha256,interruptedInstall:null,
+  files:{'tools/install-recovery-lane.mjs':hash(fs.readFileSync(installer))}};
+ writePreEffectJSON(specFile,spec);r.manifestSha256=hash(fs.readFileSync(specFile));
+ const record={schema:'ZGMINI_INDEPENDENT_RECOVERY_RECEIPT_V1',operation:'recovery-lane-update',requestId:r.requestId,
+  sourceSha:r.sourceSha,issueNumber:r.issueNumber,bodyDigest:r.bodyDigest,status:'RUNNING',code:'RECOVERY_LANE_UPDATE_CLAIMED',at:'2026-12-10T15:11:04Z'};
+ const args={r,record,directory,watchdogRoot,now:Date.parse('2026-12-10T15:11:30Z')};
+ const baseline=observeRecoveryUpdateBaseline(args);assert.equal(baseline,true);args.baseline=baseline;
+ writePreEffectJSON(manifest,{...before,policy:'new CAS policy'});
+ const exit=path.join(directory,'recovery-installer-exit.json');
+ const receipt={schema:'ZGMINI_RECOVERY_INSTALL_EXIT_V1',sourceSha:r.sourceSha,stage:'INSTALLED_PREIMAGE',
+  status:'AUTOMATION_BLOCKED',exitCode:2,code:'RECOVERY_INSTALL_PREIMAGE_DRIFT',at:'2026-12-10T15:11:28Z'};
+ writePreEffectJSON(exit,receipt);
+ return {args,r,record,receipt,exit,area,manifest,watch,before,spec,specFile,installer};
+}
+test('#6705 exact #6702-shaped preimage failure is BLOCKED, with all bytes untouched',t=>{
+ const f=preEffectFixture(t),before=fs.readFileSync(f.manifest),exit=fs.readFileSync(f.exit);
+ assert.deepEqual(classifyRecoveryUpdatePreEffect(f.args),{status:'BLOCKED',code:'RECOVERY_LANE_UPDATE_PREIMAGE_CHANGED_BEFORE_EFFECT',runtimeFileEffectStarted:false,
+  installerDiagnostic:{stage:'INSTALLED_PREIMAGE',code:'RECOVERY_INSTALL_PREIMAGE_DRIFT',exitCode:2}});
+ assert.deepEqual(fs.readFileSync(f.manifest),before);assert.deepEqual(fs.readFileSync(f.exit),exit);
+ assert.equal(fs.readdirSync(f.area).length,0);
+});
+for(const [name,change] of [
+ ['stale receipt',x=>x.at='2026-12-10T15:11:03Z'],['future receipt',x=>x.at='2026-12-10T15:11:31Z'],
+ ['wrong source',x=>x.sourceSha='d'.repeat(40)],['generic process exit',x=>{x.schema='ZGMINI_RECOVERY_INSTALL_LAUNCH_V1';x.stage='PROCESS_EXIT';}],
+ ['file replacement failure',x=>x.stage='FILE_REPLACEMENT'],['activation failure',x=>x.stage='GUARDIAN_ACTIVATION'],
+ ['different error',x=>x.code='RECOVERY_INSTALL_ACTIVATION_OUTCOME_UNKNOWN'],['bad exit code',x=>x.exitCode=0],['wrong status',x=>x.status='RETURNED']
+])test('#6705 '+name+' remains UNKNOWN',t=>{const f=preEffectFixture(t);change(f.receipt);writePreEffectJSON(f.exit,f.receipt);assert.equal(classifyRecoveryUpdatePreEffect(f.args),null);});
+for(const [name,change] of [
+ ['missing baseline',f=>f.args.baseline=false],['old UNKNOWN',f=>f.record.status='UNKNOWN'],['changed issue',f=>f.record.issueNumber++],
+ ['changed body',f=>f.record.bodyDigest='e'.repeat(64)],['untrusted path',f=>f.args.directory=f.watchdogRoot],
+ ['target claim exists',f=>fs.mkdirSync(path.join(f.area,'claim-'+f.r.sourceSha))],['active transition',f=>fs.mkdirSync(path.join(f.area,'active'))],
+ ['missing receipt',f=>fs.unlinkSync(f.exit)],['changed installer',f=>fs.writeFileSync(f.installer,'different')],['changed approval',f=>fs.appendFileSync(f.specFile,' ')],
+ ['no actual drift',f=>writePreEffectJSON(f.manifest,f.before)],['inconsistent current runtime',f=>fs.writeFileSync(f.watch,'partial write')],
+ ['target already installed',f=>writePreEffectJSON(f.manifest,{...f.before,recoveryLane:{sourceSha:f.r.sourceSha}})],
+ ['preReconcile approval',f=>{f.spec.preReconcile={};writePreEffectJSON(f.specFile,f.spec);f.r.manifestSha256=hash(fs.readFileSync(f.specFile));}],
+ ['interrupted install approval',f=>{f.spec.interruptedInstall={};writePreEffectJSON(f.specFile,f.spec);f.r.manifestSha256=hash(fs.readFileSync(f.specFile));}]
+])test('#6705 '+name+' remains UNKNOWN',t=>{const f=preEffectFixture(t);change(f);assert.equal(classifyRecoveryUpdatePreEffect(f.args),null);});
+test('#6705 existing diagnostic cannot be a fresh launch baseline',t=>{const f=preEffectFixture(t);assert.equal(observeRecoveryUpdateBaseline(f.args),false);});

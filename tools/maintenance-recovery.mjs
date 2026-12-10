@@ -410,7 +410,7 @@ export function inspectInstalledRecoveryArchive(requestId,{base=root,io=fs}={}){
 
 // No active install lease never grants another recovery effect.
 export function classifyInactiveInstalledRecovery(requestId,mode,{base=root,io=fs}={}){
- if(!['inspect-installed','inspect-installed-final','reconcile-installed'].includes(mode))
+ if(!['inspect-installed','inspect-installed-final','inspect-installed-continuation','continue-installed','reconcile-installed'].includes(mode))
   return Object.freeze({schema:'ZGMINI_PC_RECOVERY_RESULT_V1',requestId,
    status:'NO_ACTIVE_INSTALL_LEASE',code:'REUSE_EXISTING_RECOVERY_EVIDENCE',
    changed:false,leaseArchived:null,intakeResumed:null,
@@ -1161,9 +1161,9 @@ export function verifyInstalledRecoveryBackupFiles({snapshotBytes,installedShaBe
 // Route selection is explicit: the new final inspection cannot enter the
 // archive path. Existing lineage-only inspection remains backward compatible.
 export function installedRecoveryMode(mode,hasFixedCase){
- if(mode==='inspect-installed-final')return 'FINAL_READONLY';
+ if(mode==='inspect-installed-final'||mode==='inspect-installed-continuation')return 'FINAL_READONLY';
  if(mode==='inspect-installed')return hasFixedCase?'FIXED_READONLY':'LINEAGE_READONLY';
- if(mode==='reconcile-installed')return 'RECONCILE';
+ if(mode==='reconcile-installed'||mode==='continue-installed')return 'RECONCILE';
  return null;
 }
 export function finishInstalledRecoveryValidation({mode,verdict,requestId,sourceSha,casDigests,prearchive,archive}){
@@ -1179,15 +1179,241 @@ export function finishInstalledRecoveryValidation({mode,verdict,requestId,source
  need(mode==='RECONCILE','INSTALLED_RECOVERY_MODE_INVALID');
  return archive();
 }
-async function reconcileInstalledRecoveryFixed({id,source,g,before,mode}){
+// A Watchdog child is a distinct, positively authenticated origin, not a
+// fallback for an arbitrary process that failed desktop operator verification.
+const recoveryWatchdogRoot='E:/ZGmini/automation/pc-watchdog';
+const recoveryUuid=/^pc-[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
+export function verifyWatchdogRecoveryBinding({stageId,originalId,source,manifestSha,targetSha,stage,record,claim,issue,
+ installed,owner,heartbeat,workerPid,now=Date.now()}={}){
+ const hex40=v=>typeof v==='string'&&/^[a-f0-9]{40}$/.test(v);
+ const hex64=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
+ const pid=v=>Number.isSafeInteger(v)&&v>0;
+ const exact=(o,keys)=>o&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).length===keys.length&&keys.every(k=>Object.hasOwn(o,k));
+ if(!recoveryUuid.test(stageId??'')||!/^pc-update-[a-f0-9-]{36}$/.test(originalId??'')||
+  !hex40(source)||!hex40(targetSha)||!hex64(manifestSha)||stage?.sourceSha!==source||
+  stage.specSha256!==manifestSha||!hex40(stage.mainSha))return false;
+ if(record?.schema!=='ZGMINI_INDEPENDENT_RECOVERY_RECEIPT_V1'||record.requestId!==stageId||
+  record.originalRequestId!==originalId||record.status!=='RUNNING'||record.code!=='RECOVERY_LANE_CLAIMED'||
+  !pid(record.issueNumber)||!hex64(record.bodyDigest)||
+  !exact(claim,['requestId','issueNumber','originalRequestId'])||
+  claim.requestId!==stageId||claim.issueNumber!==record.issueNumber||claim.originalRequestId!==originalId)return false;
+ if(issue?.number!==record.issueNumber||issue.state!=='open'||issue.pull_request||
+  !['pc-independent-controller-recovery','pc-controller-installed-recovery'].includes(issue.title)||
+  issue.user?.login!=='ansqhd5774-Choi'||issue.user?.id!==327938088||
+  !issue.labels?.some(l=>l.name==='pc-maintenance')||typeof issue.body!=='string'||
+  Buffer.byteLength(issue.body)>4096||digest(issue.body)!==record.bodyDigest)return false;
+ let body;try{body=JSON.parse(issue.body);}catch{return false;}
+ if(!exact(body,['schema','requestId','chatId','operation','controlRepository','targetControllerSha','approvalManifestSha256','originalRequestId'])||
+  body.schema!=='ZGMINI_PC_MAINTENANCE_REQUEST_V1'||body.operation!=='controller-installed-recovery'||
+  body.controlRepository!==repository||body.requestId!==stageId||body.originalRequestId!==originalId||
+  !/^chat-[a-z0-9-]{1,75}$/.test(body.chatId??'')||body.targetControllerSha!==targetSha||body.approvalManifestSha256!==manifestSha)return false;
+ const policy=installed?.recoveryLane,age=now-Date.parse(heartbeat?.at??'');
+ return policy?.schema==='ZGMINI_INDEPENDENT_RECOVERY_LANE_V1'&&hex40(policy.sourceSha)&&hex64(policy.sha256)&&
+  hex64(installed.sha256)&&pid(workerPid)&&pid(owner?.pid)&&owner.pid!==workerPid&&
+  /^[a-f0-9-]{36}$/.test(owner.nonce??'')&&heartbeat?.pid===workerPid&&heartbeat.watchdogPid===owner.pid&&
+  heartbeat.sourceSha===policy.sourceSha&&heartbeat.bindingStatus==='BOUND'&&heartbeat.phase==='POLLING'&&
+  ['STARTING','LISTENING','UNKNOWN'].includes(heartbeat.status)&&Number.isFinite(age)&&age>=0&&age<60000;
+}
+function verifyInstalledRecoveryOrigin({id,source,g,raw,rel,targetSha,generic,mode,approval,verifyRecoveryOperator}){
+ const stagedRoot=path.resolve(recoveryWatchdogRoot,'recovery-lane','sources');
+ const relative=path.relative(stagedRoot,repo);
+ const underStage=relative!==''&&!relative.startsWith('..'+path.sep)&&relative!=='..'&&!path.isAbsolute(relative);
+ if(!underStage||!generic||approval.watchdogOrigin!=='ATTEST_RECOVERY_V1'){
+  verifyRecoveryOperator(0,{sourceDesktopAncestry:id===REC5259});
+  return 'DESKTOP';
+ }
+ // Fixed historic cases and other modes retain their original authority.
+ need(generic&&['FINAL_READONLY','RECONCILE'].includes(mode)&&recoveryUuid.test(relative),'RECOVERY_WATCHDOG_ORIGIN_SCOPE_INVALID');
+ const stageId=relative;
+ const readDirect=file=>{
+  for(let q=path.resolve(file);;q=path.dirname(q)){
+   const stat=fs.lstatSync(q);
+   need(!stat.isSymbolicLink()&&(q===path.resolve(file)?stat.isFile()&&stat.nlink===1:stat.isDirectory()),
+    'RECOVERY_WATCHDOG_ORIGIN_PATH_UNSAFE');
+   if(path.dirname(q)===q)break;
+  }
+  return fs.readFileSync(file);
+ };
+ const readJson=file=>JSON.parse(readDirect(file));
+ const observeBinding=()=>{
+  const stage=readJson(path.join(repo,'.recovery-stage.json'));
+  const record=readJson(path.join(recoveryWatchdogRoot,'recovery-lane','requests',digest(stageId)+'.json'));
+  const claim=readJson(path.join(root,'requests','effect-'+digest('INSTALLED_RECOVERY:'+id)+'.json'));
+  const installed=readJson(path.join(recoveryWatchdogRoot,'INSTALL.json'));
+  const owner=readJson(path.join(recoveryWatchdogRoot,'receiver','owner.json'));
+  const heartbeat=readJson(path.join(recoveryWatchdogRoot,'INDEPENDENT_RECOVERY_STATUS.json'));
+  return {stage,record,claim,installed,owner,heartbeat};
+ };
+ const binding=inspectStep('RECOVERY_WATCHDOG_ORIGIN_EVIDENCE_UNREADABLE',observeBinding);
+ need(Number.isSafeInteger(binding.record.issueNumber)&&binding.record.issueNumber>0,'RECOVERY_WATCHDOG_ORIGIN_ISSUE_INVALID');
+ const issue=github('issues/'+binding.record.issueNumber);
+ const current=github('contents/'+rel+'?ref=main');
+ need(current?.type==='file'&&current.encoding==='base64'&&Buffer.from(current.content??'','base64').equals(raw),
+  'RECOVERY_WATCHDOG_ORIGIN_APPROVAL_DRIFT');
+ const check=b=>verifyWatchdogRecoveryBinding({stageId,originalId:id,source,manifestSha:digest(raw),targetSha,
+  ...b,issue,workerPid:process.ppid});
+ need(check(binding),'RECOVERY_WATCHDOG_ORIGIN_BINDING_UNVERIFIED');
+ const policy=binding.installed.recoveryLane;
+ g(['merge-base','--is-ancestor',policy.sourceSha,'HEAD'],'RECOVERY_WATCHDOG_ORIGIN_SOURCE_ANCESTRY');
+ for(const [local,gitPath,expected] of [
+  ['runner-watchdog.mjs','tools/runner-watchdog.mjs',binding.installed.sha256],
+  ['independent-recovery-lane.mjs','tools/independent-recovery-lane.mjs',policy.sha256]]){
+  need(digest(readDirect(path.join(recoveryWatchdogRoot,local)))===expected&&
+   digest(g(['show',policy.sourceSha+':'+gitPath],'RECOVERY_WATCHDOG_ORIGIN_SOURCE_UNAVAILABLE'))===expected,
+   'RECOVERY_WATCHDOG_ORIGIN_SOURCE_DRIFT');
+ }
+ const helper=path.join(repo,'watchdog-b','guardian-rotate.vbs');
+ need(readDirect(helper).equals(g(['show',source+':watchdog-b/guardian-rotate.vbs'],'RECOVERY_WATCHDOG_ORIGIN_HELPER_UNAVAILABLE')),
+  'RECOVERY_WATCHDOG_ORIGIN_HELPER_DRIFT');
+ const latest=inspectStep('RECOVERY_WATCHDOG_ORIGIN_EVIDENCE_UNREADABLE',observeBinding);
+ need(check(latest)&&JSON.stringify(latest.installed)===JSON.stringify(binding.installed)&&
+  JSON.stringify(latest.owner)===JSON.stringify(binding.owner)&&
+  JSON.stringify(latest.record)===JSON.stringify(binding.record)&&JSON.stringify(latest.claim)===JSON.stringify(binding.claim),
+  'RECOVERY_WATCHDOG_ORIGIN_BINDING_CHANGED');
+ const output=inspectStep('RECOVERY_WATCHDOG_ORIGIN_WMI_FAILED',()=>execFileSync('cscript.exe',
+  ['//NoLogo',helper,'ATTEST_RECOVERY',String(latest.owner.pid),String(process.pid),String(process.ppid),
+   stageId,id,source,mode==='FINAL_READONLY'?'inspect-installed-final':'reconcile-installed'],
+  {encoding:'utf8',windowsHide:true,timeout:12000,maxBuffer:4096}));
+ need(output.trim()==='WATCHDOG_RECOVERY_CHILD_ATTESTED','RECOVERY_WATCHDOG_ORIGIN_ATTESTATION_UNVERIFIED');
+ return 'WATCHDOG';
+}
+// An UNKNOWN receipt is not itself evidence of an unstarted archive.
+// A separate immutable continuation approval must bind the original
+// receipt, effect, approved bytes and fresh absence observations.
+export function classifyInstalledContinuation({approval,originalApproval,originalApprovalBytes,receiptBytes,claimBytes,
+ issue,stage,archiveEntries,reservationAbsent,journalAbsent,oldChildAbsent,oldSourceVerified,installLeasePresent}={}){
+ const fail=code=>({status:'BLOCKED',code,executionAuthorized:false,changed:false});
+ const c=approval?.continuation;
+ const h=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
+ const id=approval?.requestId;
+ if(!c||c.schema!=='ZGMINI_INSTALLED_RECOVERY_CONTINUATION_V1'||
+  !recoveryUuid.test(c.requestId??'')||!Number.isSafeInteger(c.issueNumber)||c.issueNumber<=0||
+  ![c.receiptSha256,c.claimSha256,c.originalApprovalSha256].every(h)||
+  !/^pc-update-[a-f0-9-]{36}$/.test(id??'')||approval?.watchdogOrigin!==undefined)
+  return fail('RECOVERY_CONTINUATION_APPROVAL_INVALID');
+ if(!Buffer.isBuffer(originalApprovalBytes)||!Buffer.isBuffer(receiptBytes)||!Buffer.isBuffer(claimBytes)||
+  digest(originalApprovalBytes)!==c.originalApprovalSha256||
+  digest(receiptBytes)!==c.receiptSha256||digest(claimBytes)!==c.claimSha256)
+  return fail('RECOVERY_CONTINUATION_EVIDENCE_DRIFT');
+ let old,receipt,claim,body;
+ try{old=JSON.parse(originalApprovalBytes);receipt=JSON.parse(receiptBytes);claim=JSON.parse(claimBytes);body=JSON.parse(issue.body);}catch{return fail('RECOVERY_CONTINUATION_EVIDENCE_INVALID');}
+ const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+ if(!old||!receipt||!claim||!body||!same(old,originalApproval)||old.schema!=='ZGMINI_PC_INSTALLED_RECOVERY_APPROVAL_V2'||
+  old.approved!==true||old.operation!=='RECONCILE_INSTALLED'||
+  !['schema','approved','operation','requestId','issueNumber','targetControllerSha','approvedCurrentWriterConfigSha256','casDigests','postcheck','proof'].every(k=>same(old[k],approval[k])))
+  return fail('RECOVERY_CONTINUATION_SCOPE_CHANGED');
+ if(receipt.schema!=='ZGMINI_INDEPENDENT_RECOVERY_RECEIPT_V1'||receipt.requestId!==c.requestId||
+  receipt.originalRequestId!==id||receipt.issueNumber!==c.issueNumber||
+  receipt.status!=='UNKNOWN'||receipt.code!=='RECOVERY_LANE_RESULT_NOT_VERIFIED'||
+  receipt.leaseArchived===true||!h(receipt.bodyDigest)||!Number.isFinite(Date.parse(receipt.at))||
+  claim.requestId!==c.requestId||claim.originalRequestId!==id||claim.issueNumber!==c.issueNumber||
+  Object.keys(claim).length!==3)
+  return fail('RECOVERY_CONTINUATION_CLAIM_UNVERIFIED');
+ if(issue.number!==c.issueNumber||issue.state!=='open'||issue.pull_request||
+  issue.user?.id!==327938088||issue.user?.login!=='ansqhd5774-Choi'||
+  !['pc-independent-controller-recovery','pc-controller-installed-recovery'].includes(issue.title)||
+  !issue.labels?.some(l=>l.name==='pc-maintenance')||typeof issue.body!=='string'||
+  Buffer.byteLength(issue.body)>4096||digest(issue.body)!==receipt.bodyDigest||
+  body.schema!=='ZGMINI_PC_MAINTENANCE_REQUEST_V1'||body.operation!=='controller-installed-recovery'||
+  body.controlRepository!==repository||body.requestId!==c.requestId||body.originalRequestId!==id||
+  body.targetControllerSha!==old.targetControllerSha||body.approvalManifestSha256!==c.originalApprovalSha256||
+  stage?.specSha256!==c.originalApprovalSha256||stage.sourceSha!==old.sourceSha||oldSourceVerified!==true)
+  return fail('RECOVERY_CONTINUATION_LINEAGE_UNVERIFIED');
+ if(installLeasePresent!==true||!Array.isArray(archiveEntries)||archiveEntries.length!==0||
+  reservationAbsent!==true||journalAbsent!==true||oldChildAbsent!==true)
+  return fail('RECOVERY_CONTINUATION_PRE_EFFECT_NOT_PROVEN');
+ return {status:'PRE_EFFECT_BOUNDARY_VERIFIED',code:'RECOVERY_CONTINUATION_EXISTING_CLAIM_VERIFIED',
+  executionAuthorized:false,changed:false};
+}
+function installedContinuationGuard({id,approval,g,rel}){
+ const c=approval.continuation;
+ need(c&&recoveryUuid.test(c.requestId??'')&&Number.isSafeInteger(c.issueNumber)&&c.issueNumber>0,
+  'RECOVERY_CONTINUATION_APPROVAL_INVALID');
+ const fixedRead=file=>{
+  for(let q=path.resolve(file);;q=path.dirname(q)){
+   const stat=fs.lstatSync(q);
+   need(!stat.isSymbolicLink()&&(q===path.resolve(file)?stat.isFile()&&stat.nlink===1:stat.isDirectory()),
+    'RECOVERY_CONTINUATION_PATH_UNSAFE');
+   if(path.dirname(q)===q)break;
+  }
+  return fs.readFileSync(file);
+ };
+ const absent=file=>{try{fs.lstatSync(file);return false;}catch(e){if(e.code==='ENOENT')return true;throw e;}};
+ const originalRel='approvals/maintenance-recoveries/'+id+'.installed.json';
+ const requestRoot=path.join(recoveryWatchdogRoot,'recovery-lane','requests');
+ const stageRoot=path.join(recoveryWatchdogRoot,'recovery-lane','sources',c.requestId);
+ const originalBytes=fixedRead(path.join(repo,originalRel));
+ need(originalBytes.equals(g(['show','HEAD:'+originalRel],'RECOVERY_CONTINUATION_ORIGINAL_APPROVAL_UNAVAILABLE')),
+  'RECOVERY_CONTINUATION_ORIGINAL_APPROVAL_DRIFT');
+ const originalApproval=JSON.parse(originalBytes);
+ const journal=path.join(root,'requests','continuation-'+digest('INSTALLED_RECOVERY:'+id)+'.json');
+ const reservation=path.join(root,'leases','controller-recovery');
+ const archiveDir=path.join(root,'recovery');
+ const continuationRaw=fixedRead(path.join(repo,rel));
+ const remoteCheck=(p,b)=>{
+  const current=github('contents/'+p+'?ref=main');
+  need(current?.type==='file'&&current.encoding==='base64'&&Buffer.from(current.content??'','base64').equals(b),
+   'RECOVERY_CONTINUATION_MAIN_APPROVAL_DRIFT');
+ };
+ const childAbsent=()=>{
+  // Fixed WMI inventory; no raw command lines are emitted. Only the current
+  // process is exempt; unreadable relevant Node command lines fail closed.
+  const ps="$ErrorActionPreference='Stop';$a='"+id+"';$b='"+c.requestId+"';$self="+process.pid+
+   ";$rows=@(Get-CimInstance Win32_Process -Filter \"Name = 'node.exe'\");"+
+   "foreach($p in $rows){if($p.ProcessId -eq $self){continue};"+
+   "$cmd=[string]$p.CommandLine;if([string]::IsNullOrWhiteSpace($cmd)){"+
+   "if(-not $p.ExecutablePath -or $p.ExecutablePath -ieq 'E:\\ZGmini\\runtime\\node.exe'){exit 2};continue};"+
+   "if($cmd.IndexOf($a,[StringComparison]::OrdinalIgnoreCase)-ge 0 -or $cmd.IndexOf($b,[StringComparison]::OrdinalIgnoreCase)-ge 0){exit 2}};"+
+   "Write-Output 'RECOVERY_CHILD_ABSENCE_VERIFIED'";
+  try{return execFileSync('C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe',
+   ['-NoProfile','-NonInteractive','-Command',ps],{encoding:'utf8',windowsHide:true,timeout:20000,maxBuffer:4096}).trim()==='RECOVERY_CHILD_ABSENCE_VERIFIED';}
+  catch{return false;}
+ };
+ let journalBytes=null;
+ const verify=({owned=false}={})=>{
+  remoteCheck(originalRel,originalBytes);remoteCheck(rel,continuationRaw);
+  const issue=github('issues/'+c.issueNumber);
+  const receiptBytes=fixedRead(path.join(requestRoot,digest(c.requestId)+'.json'));
+  const claimBytes=fixedRead(path.join(root,'requests','effect-'+digest('INSTALLED_RECOVERY:'+id)+'.json'));
+  const stage=JSON.parse(fixedRead(path.join(stageRoot,'.recovery-stage.json')));
+  const oldSourceVerified=Array.isArray(originalApproval.files)&&originalApproval.files.length===4&&
+   ['tools/maintenance-recovery.mjs','tools/update.mjs','tools/maintenance-contract.mjs','controller/fixed-readonly-bytes.mjs'].every(p=>{
+    const matches=originalApproval.files.filter(v=>v.path===p&&/^[a-f0-9]{64}$/.test(v.sha256??''));
+    return matches.length===1&&digest(fixedRead(path.join(stageRoot,p)))===matches[0].sha256&&
+     digest(g(['show',originalApproval.sourceSha+':'+p],'RECOVERY_CONTINUATION_OLD_SOURCE_UNAVAILABLE'))===matches[0].sha256;
+   });
+  const stat=fs.lstatSync(archiveDir);
+  need(stat.isDirectory()&&!stat.isSymbolicLink()&&path.relative(fs.realpathSync(root),fs.realpathSync(archiveDir))==='recovery',
+   'RECOVERY_CONTINUATION_ARCHIVE_PATH_UNSAFE');
+  const archiveEntries=fs.readdirSync(archiveDir).filter(n=>n.toLowerCase()===id||n.toLowerCase().startsWith(id+'-'));
+  const ownReservation=owned&&JSON.parse(fixedRead(path.join(reservation,'owner.json')));
+  const reservationAbsent=owned?ownReservation?.pid===process.pid&&ownReservation.requestId===id&&/^[a-f0-9-]{36}$/.test(ownReservation.nonce??''):absent(reservation);
+  const verdict=classifyInstalledContinuation({approval,originalApproval,originalApprovalBytes:originalBytes,receiptBytes,claimBytes,issue,stage,
+   archiveEntries,reservationAbsent,journalAbsent:owned?Buffer.isBuffer(journalBytes)&&fixedRead(journal).equals(journalBytes):absent(journal),
+   oldChildAbsent:childAbsent(),oldSourceVerified,installLeasePresent:!absent(path.join(root,'leases','controller-install'))});
+  need(verdict.status==='PRE_EFFECT_BOUNDARY_VERIFIED',verdict.code);
+  return verdict;
+ };
+ return {verify,begin:()=>{
+  const value={schema:'ZGMINI_INSTALLED_RECOVERY_CONTINUATION_JOURNAL_V1',requestId:id,originalRecoveryRequestId:c.requestId,
+   originalReceiptSha256:c.receiptSha256,originalClaimSha256:c.claimSha256,approvalSha256:digest(continuationRaw),
+   status:'CONTINUATION_STARTED',originalRequestRetried:false,pid:process.pid,at:new Date().toISOString()};
+  journalBytes=Buffer.from(JSON.stringify(value,null,2)+'\n');
+  // Journal is not a new effect claim; it permanently prevents a second
+  // continuation, including after timeout, crash or report failure.
+  fs.writeFileSync(journal,journalBytes,{flag:'wx',mode:0o600});
+ }};
+}
+async function reconcileInstalledRecoveryFixed({id,source,g,before,mode,continuationMode=false}){
  let fixed=fixedInstalledRecoveryCase(id);
  const generic=fixed===null;
  const {verifyRecoveryOperator,protectedSnapshot,loadApprovedPackage}=await import('./update.mjs');
  const {selectPreservedRecoveryProtection}=await import('./maintenance-contract.mjs');
  const {readFixedReadonlyBytes}=await import('../controller/fixed-readonly-bytes.mjs');
  const postWriterRequested=id===REC3409&&source!==W04_3409_ORIGINAL_SOURCE;
- const rel=postWriterRequested?W04_3409_POST_WRITER_APPROVAL:
-  'approvals/maintenance-recoveries/'+id+'.installed.json';
+ need(!continuationMode||generic,'RECOVERY_CONTINUATION_GENERIC_SCOPE_REQUIRED');
+ const rel=continuationMode?'approvals/maintenance-recoveries/'+id+'.continuation.json':
+  postWriterRequested?W04_3409_POST_WRITER_APPROVAL:'approvals/maintenance-recoveries/'+id+'.installed.json';
  const raw=inspectStep('INSTALLED_RECOVERY_APPROVAL_MISSING',()=>fs.readFileSync(path.join(repo,rel)));
  need(digest(raw)===digest(g(['show','HEAD:'+rel],'INSTALLED_RECOVERY_APPROVAL_NOT_COMMITTED')),
   'INSTALLED_RECOVERY_APPROVAL_DRIFT');
@@ -1405,7 +1631,13 @@ async function reconcileInstalledRecoveryFixed({id,source,g,before,mode}){
  // Existing maintainer source/issue/Controller path already validated by
  // the original independent inspection; never infer six Runner API states
  // from a 403 or substitute new A success for the missing #2965 result.
- verifyRecoveryOperator(0,{sourceDesktopAncestry:id===REC5259});
+ const continuation=continuationMode?installedContinuationGuard({id,approval,g,rel}):null;
+ if(continuation){
+  need(approval.watchdogOrigin===undefined,'RECOVERY_CONTINUATION_DESKTOP_SCOPE_REQUIRED');
+  continuation.verify();
+ }
+ const verifyOrigin=()=>verifyInstalledRecoveryOrigin({id,source,g,raw,rel,targetSha,generic,mode,approval,verifyRecoveryOperator});
+ const origin=verifyOrigin();
  const proof={
   originalLedger:original&&before.state.identityVerified===true,
   ownerAndMarker:ownerMatch&&before.state.identityVerified===true&&
@@ -1424,7 +1656,9 @@ async function reconcileInstalledRecoveryFixed({id,source,g,before,mode}){
   operatorVerified:true
  };
  const verdict=classifyInstalledReconciliationProof(proof);
- const prearchive=()=>{
+ const prearchive=({owned=mode==='RECONCILE'}={})=>{
+   if(continuation)continuation.verify({owned});
+   if(origin==='WATCHDOG')need(verifyOrigin()==='WATCHDOG','RECOVERY_WATCHDOG_ORIGIN_CHANGED');
    const now=take();
    need(Object.keys(now).every(k=>bytes[k].equals(now[k]))&&
     before.state.ownerAlive===false&&alive(owner.pid)===false&&
@@ -1459,16 +1693,24 @@ async function reconcileInstalledRecoveryFixed({id,source,g,before,mode}){
     'INSTALLED_RECOVERY_OTHER_CLAIM_ACTIVE');
    return prearchive();
   },
-  archive:()=>archiveInstalledStateTransaction({
-   base:root,requestId:id,sourceSha:source,targetSha,
-   casDigests:cas,ownerBytes:bytes.owner,markerBytes:bytes.marker,
-   ledgerBytes:bytes.ledger,prearchive
-  },INSTALLED_ARCHIVE_AUTH)
+  archive:()=>{
+   if(continuation){
+    // Full prearchive validation before the one-shot journal is created.
+    // The original atomic reservation repeats validation before PREPARED.
+    prearchive({owned:false});
+    continuation.begin();
+   }
+   return archiveInstalledStateTransaction({
+    base:root,requestId:id,sourceSha:source,targetSha,
+    casDigests:cas,ownerBytes:bytes.owner,markerBytes:bytes.marker,
+    ledgerBytes:bytes.ledger,prearchive
+   },INSTALLED_ARCHIVE_AUTH);
+  }
  });
 }
 export function main(args=process.argv.slice(2)){
  need(process.platform==='win32'&&!process.env.GITHUB_ACTIONS&&!process.env.RUNNER_NAME,'RECOVERY_OPERATOR_WINDOWS_REQUIRED');
- need(args.length===5&&['inspect','inspect-installed','inspect-installed-final','abort-untouched','reconcile-installed'].includes(args[0])&&args[1]==='--request-id'&&args[3]==='--source-sha', 'RECOVERY_USAGE');
+ need(args.length===5&&['inspect','inspect-installed','inspect-installed-final','inspect-installed-continuation','continue-installed','abort-untouched','reconcile-installed'].includes(args[0])&&args[1]==='--request-id'&&args[3]==='--source-sha', 'RECOVERY_USAGE');
  const [mode,,id,,source]=args;
  need(/^pc-[a-z0-9-]{8,76}$/.test(id)&&/^[a-f0-9]{40}$/.test(source),'RECOVERY_IDENTITY_FORMAT');
  const g=(args,label)=>inspectStep(label,()=>execFileSync('git',args,{cwd:repo,windowsHide:true,maxBuffer:4e6}));
@@ -1478,14 +1720,15 @@ export function main(args=process.argv.slice(2)){
  need(digest(pinned)===digest(toolBytes),'RECOVERY_SOURCE_DRIFT');
  if(!fs.existsSync(path.join(root,'leases/controller-install'))){
   const result=classifyInactiveInstalledRecovery(id,mode);
-  if(mode==='inspect'||mode==='inspect-installed'||mode==='inspect-installed-final'||mode==='reconcile-installed')
+  if(['inspect','inspect-installed','inspect-installed-final','inspect-installed-continuation','continue-installed','reconcile-installed'].includes(mode))
    return {...result,sourceSha:source};
   need(false,'RECOVERY_ALREADY_RELEASED_NO_RETRY');
  }
  const before=observe(id);
  const recoveryMode=installedRecoveryMode(mode,fixedInstalledRecoveryCase(id)!==null);
  if(recoveryMode==='LINEAGE_READONLY')return inspectOriginalInstalledRecovery({id,source,before});
- if(recoveryMode!==null)return reconcileInstalledRecoveryFixed({id,source,g,before,mode:recoveryMode});
+ if(recoveryMode!==null)return reconcileInstalledRecoveryFixed({id,source,g,before,mode:recoveryMode,
+  continuationMode:mode==='inspect-installed-continuation'||mode==='continue-installed'});
  const decision=classifyRecovery(before.state);
  let result={schema:'ZGMINI_PC_RECOVERY_RESULT_V1',requestId:id,sourceSha:source,...decision,
   actualControllerSha:before.state.actualSha,operationalWrites:0};

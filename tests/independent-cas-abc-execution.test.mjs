@@ -38,6 +38,14 @@ function fixture(t,{title='pc-independent-job'}={}){
   executeAPort:async()=>{effects++;return {status:'PASS',code:'FIXTURE_READ'};},
   executeBPort:async()=>{effects++;return {status:'PASS',code:'FIXTURE_WRITE'};},
   run:(_bin,args)=>{
+   if(args.includes('graphql')){
+    const author={__typename:'User',login:owner.login,databaseId:owner.id};
+    return JSON.stringify({data:{viewer:author,repository:{nameWithOwner:'ansqhd5774-Choi/zgmini-pc-control',databaseId:1442936296,isPrivate:false,owner:author,
+     issues:{totalCount:issues.length,pageInfo:{hasNextPage:false,endCursor:null},nodes:issues.map(i=>({number:i.number,title:i.title,state:'OPEN',body:i.body??'',
+      author:i.user?{__typename:'User',login:i.user.login,databaseId:i.user.id}:null,
+      labels:{totalCount:i.labels.length,pageInfo:{hasNextPage:false},nodes:i.labels}}))}},
+     rateLimit:{cost:1,remaining:4900,resetAt:'2030-01-01T00:00:00Z'}}});
+   }
    if(args.includes('user'))return JSON.stringify(owner);
    if(args.includes('repos/ansqhd5774-Choi/zgmini-pc-control'))return JSON.stringify({id:1442936296,full_name:'ansqhd5774-Choi/zgmini-pc-control',owner,private:false});
    if(args.includes('--method')){if(failDelivery)throw Error('fixture delivery failure');const body=args.find(x=>x.startsWith('body=')).slice(5);const c={user:owner,body};comments.push(c);return JSON.stringify(c);}
@@ -521,7 +529,7 @@ test('Native result delivery failure preserves original ledger and cannot replay
 test('28 unchanged terminal requests use one authenticated list, zero detail GETs and zero effects',async t=>{
  const f=fixture(t),base=f.issue;f.issues.length=0;
  for(let i=0;i<28;i++){const issue={...base,number:900+i};f.issues.push(issue);fs.writeFileSync(path.join(f.receipts,'independent-job-'+issue.number+'.json'),JSON.stringify({schema:'ZGMINI_INDEPENDENT_JOB_RECEIPT_V1',issueNumber:issue.number,grade:'A',status:'PASS',code:'FIXTURE_READ',bodyDigest:sha(issue.body),reportPublished:true,diagnosticPublished:true}));}
- let detailGets=0,listGets=0;const run=f.opts.run;f.opts.run=(bin,args,opts)=>{if(args.some(x=>/^repos\/[^/]+\/[^/]+\/issues\/\d+$/.test(x)))detailGets++;if(args.some(x=>x.includes('?state=open')))listGets++;return run(bin,args,opts);};await pollIndependentController(f.opts);assert.equal(listGets,1);assert.equal(detailGets,0);assert.equal(f.effects,0);
+ let detailGets=0,listGets=0;const run=f.opts.run;f.opts.run=(bin,args,opts)=>{if(args.some(x=>/^repos\/[^/]+\/[^/]+\/issues\/\d+$/.test(x)))detailGets++;if(args.includes('graphql'))listGets++;return run(bin,args,opts);};await pollIndependentController(f.opts);assert.equal(listGets,1);assert.equal(detailGets,0);assert.equal(f.effects,0);
 });
 test('new, queued, changed or incomplete requests cannot reuse a terminal snapshot',()=>{
  const issue={number:900,state:'open',title:'pc-independent-job',body:'{}',user:owner,labels:[{name:'pc-independent'}]},r={schema:'ZGMINI_INDEPENDENT_JOB_RECEIPT_V1',issueNumber:900,grade:'A',status:'PASS',bodyDigest:sha('{}')};assert.equal(canReuseTerminalIndependentIssue(issue,r),true);
@@ -530,4 +538,29 @@ test('new, queued, changed or incomplete requests cannot reuse a terminal snapsh
 });
 test('a fresh request still performs its own detail GET before its single effect',async t=>{
  const f=fixture(t);let gets=0;const run=f.opts.run;f.opts.run=(bin,args,opts)=>{if(args.includes('repos/ansqhd5774-Choi/zgmini-pc-control/issues/900'))gets++;return run(bin,args,opts);};await pollIndependentController(f.opts);assert.equal(gets,1);assert.equal(f.effects,1);await pollIndependentController(f.opts);assert.equal(gets,1);assert.equal(f.effects,1);
+});
+
+import {isIndependentControllerCandidate,independentControllerDetailFailure} from '../tools/independent-cas-watchdog-runtime.mjs';
+test('authenticated non-controller inventory is excluded before detail reads; registered new work still uses exact GET',async t=>{
+ const f=fixture(t),base=f.issue;f.issues.length=0;
+ for(let i=0;i<28;i++)f.issues.push({...base,number:800+i,title:'pc-independent-cas-readonly'});
+ f.issues.push({...base,number:830,title:'pc-watchdog-current-refresh'},{...base,number:831,title:'pc-maintenance-handoff'},
+  {...base,number:832,title:'pc-independent-installed-recovery'},{...base,number:833,user:{id:2,login:'other'}},base);
+ const detail=[];const run=f.opts.run;f.opts.run=(bin,args,opts)=>{const a=args.find(x=>x.startsWith('repos/ansqhd5774-Choi/zgmini-pc-control/issues/')&&/^[0-9]+$/.test(x.split('/').at(-1)));if(a)detail.push(Number(a.split('/').at(-1)));return run(bin,args,opts);};
+ const first=await pollIndependentController(f.opts);assert.equal(first.status,'PASS');assert.equal(f.effects,1);assert.deepEqual(detail,[900]);
+ await pollIndependentController(f.opts);assert.deepEqual(detail,[900]);assert.equal(f.effects,1);
+ f.issues[0].title='pc-independent-job';const next=await pollIndependentController(f.opts);assert.equal(next.issueNumber,800);assert.deepEqual(detail,[900,800]);assert.equal(f.effects,2);
+});
+test('fixed identity collection remains a candidate; unrelated lane and non-owner are not candidates',()=>{
+ const i={number:1,state:'open',user:owner,labels:[{name:'pc-independent'}],title:'pc-company-identity-collection'};
+ assert.equal(isIndependentControllerCandidate(i),true);
+ for(const title of ['pc-watchdog-current-refresh','pc-independent-cas-readonly','pc-maintenance-handoff','pc-independent-installed-recovery','unrelated'])assert.equal(isIndependentControllerCandidate({...i,title}),false);
+ assert.equal(isIndependentControllerCandidate({...i,user:{id:2,login:'other'}}),false);
+});
+test('REST detail failure is explicit and no new claim or effect is made',async t=>{
+ const f=fixture(t),run=f.opts.run;
+ f.opts.run=(bin,args,opts)=>{if(args.includes('repos/ansqhd5774-Choi/zgmini-pc-control/issues/900'))throw Object.assign(Error('private diagnostic'),{stderr:'gh: API rate limit exceeded (HTTP 403)'});return run(bin,args,opts);};
+ const result=await pollIndependentController(f.opts);assert.equal(result.code,'INDEPENDENT_CONTROLLER_DETAIL_RATE_LIMIT');assert.equal(result.issueNumber,900);assert.equal(f.effects,0);assert.deepEqual(fs.readdirSync(f.receipts),[]);assert.doesNotMatch(JSON.stringify(result),/private diagnostic/);
+ assert.equal(independentControllerDetailFailure({stderr:'gh: Forbidden (HTTP 403)'}),'INDEPENDENT_CONTROLLER_DETAIL_UNVERIFIED');
+ assert.equal(independentControllerDetailFailure({stderr:'gh: Bad Gateway (HTTP 502)'}),'INDEPENDENT_CONTROLLER_DETAIL_TRANSPORT_UNAVAILABLE');
 });
