@@ -1,0 +1,13 @@
+{
+  "schema": "ZGMINI_PC_MAINTENANCE_RESULT_V1",
+  "requestId": "pc-update-65720000-2026-4910-8000-000000000001",
+  "targetControllerSha": "13aceedd94add486c7537bfd5a04f3a0e0201c63",
+  "status": "BLOCKED",
+  "code": "SELECTIVE_SOURCE_BRANCH_INVALID",
+  "lastPass": "NONE",
+  "firstFail": "SELECTIVE_SOURCE_BRANCH_INVALID",
+  "actualControllerSha": null,
+  "recoverySha": null,
+  "protectedStateUnchanged": null,
+  "workflowEnabled": null
+}
