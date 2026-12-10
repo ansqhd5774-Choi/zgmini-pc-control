@@ -498,3 +498,35 @@ test('automatic installer reuses exact recovery CLI and isolates API failures wi
  assert.throws(()=>recoveryInstallerWmiRead(['//NoLogo'],()=>{throw Object.assign(Error('PRIVATE_OUTPUT'),{status:5})}),e=>e.code==='RECOVERY_INSTALL_WMI_FAILED'&&e.status===5);
  assert.equal(recoveryInstallerWmiRead(['//NoLogo'],()=> 'WATCHDOG_INSTALLER_ATTESTED\n'),'WATCHDOG_INSTALLER_ATTESTED');
 });
+
+import {verifyRecoveryWorkerBinding} from '../tools/install-recovery-lane.mjs';
+test('#6661 worker binding guard isolates exact failed predicate without relaxing authorization',()=>{
+ const now=Date.parse('2026-12-10T12:31:46.898Z');
+ const heartbeat={status:'LISTENING',pid:123,watchdogPid:456,sourceSha:'a'.repeat(40),at:new Date(now-1000).toISOString(),phase:'POLLING'};
+ const base={heartbeat,parentPid:123,watchdogPid:456,sourceSha:'a'.repeat(40),now};
+ assert.equal(verifyRecoveryWorkerBinding(base),true);
+ for(const [patch,code] of [
+  [null,'HEARTBEAT_INVALID'],
+  [{status:'STARTING'},'STATUS_STARTING'],
+  [{status:'UNKNOWN'},'STATUS_UNKNOWN'],
+  [{status:'other'},'STATUS_NOT_LISTENING'],
+  [{pid:987},'PARENT_PID_MISMATCH'],
+  [{watchdogPid:987},'WATCHDOG_PID_MISMATCH'],
+  [{sourceSha:'b'.repeat(40)},'SOURCE_MISMATCH'],
+  [{at:'invalid'},'HEARTBEAT_AGE_INVALID'],
+  [{at:new Date(now+1).toISOString()},'HEARTBEAT_AGE_INVALID'],
+  [{at:new Date(now-60000).toISOString()},'HEARTBEAT_AGE_INVALID']
+ ]){
+  const errorCode='RECOVERY_INSTALL_WORKER_'+code;
+  assert.throws(()=>verifyRecoveryWorkerBinding({...base,heartbeat:patch===null?null:{...heartbeat,...patch}}),e=>{
+   const receipt=projectRecoveryInstallerExit({source:'b'.repeat(40),stage:'OPERATOR_ANCESTRY',error:e});
+   assert.equal(receipt.code,errorCode);assert.equal(receipt.exitCode,2);
+   assert.equal(receipt.stage,'OPERATOR_ANCESTRY');return true;
+  });
+ }
+ assert.equal(verifyRecoveryWorkerBinding({...base,heartbeat:{...heartbeat,at:new Date(now-59999).toISOString()}}),true);
+ const source=fs.readFileSync(new URL('../tools/install-recovery-lane.mjs',import.meta.url),'utf8');
+ const guard=source.indexOf('verifyRecoveryWorkerBinding({heartbeat,parentPid:process.ppid');
+ const wmi=source.indexOf("recoveryInstallerWmiRead(['//NoLogo',helper,'ATTEST_INSTALLER'");
+ assert.ok(guard>=0&&guard<wmi);
+});

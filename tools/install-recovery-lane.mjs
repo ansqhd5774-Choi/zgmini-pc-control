@@ -239,6 +239,20 @@ export function recoveryInstallerWmiRead(args,execute=cmd){
  try{return execute('cscript.exe',args).trim();}
  catch(e){throw Object.assign(Error('RECOVERY_INSTALL_WMI_FAILED'),{code:'RECOVERY_INSTALL_WMI_FAILED',...(Number.isInteger(e?.status)?{status:e.status}:{})});}
 }
+// Preserve every original binding predicate; only split diagnostics. A failed
+// heartbeat cannot authorize installation and cannot replace WMI attestation.
+export function verifyRecoveryWorkerBinding({heartbeat,parentPid,watchdogPid,sourceSha,now=Date.now()}){
+ need(heartbeat&&typeof heartbeat==='object','RECOVERY_INSTALL_WORKER_HEARTBEAT_INVALID');
+ need(heartbeat.status==='LISTENING',
+  heartbeat.status==='STARTING'?'RECOVERY_INSTALL_WORKER_STATUS_STARTING':
+  heartbeat.status==='UNKNOWN'?'RECOVERY_INSTALL_WORKER_STATUS_UNKNOWN':'RECOVERY_INSTALL_WORKER_STATUS_NOT_LISTENING');
+ need(heartbeat.pid===parentPid,'RECOVERY_INSTALL_WORKER_PARENT_PID_MISMATCH');
+ need(heartbeat.watchdogPid===watchdogPid,'RECOVERY_INSTALL_WORKER_WATCHDOG_PID_MISMATCH');
+ need(heartbeat.sourceSha===sourceSha,'RECOVERY_INSTALL_WORKER_SOURCE_MISMATCH');
+ const age=now-Date.parse(heartbeat.at);
+ need(Number.isFinite(age)&&age>=0&&age<60000,'RECOVERY_INSTALL_WORKER_HEARTBEAT_AGE_INVALID');
+ return true;
+}
 function attestAutomaticRecoveryInstaller({origin,source,raw,before,spec,owner,helper}){
  const requestFile=path.join(home,'recovery-lane','requests',sha(origin.requestId)+'.json');
  direct(requestFile);const record=read(requestFile);
@@ -255,10 +269,7 @@ function attestAutomaticRecoveryInstaller({origin,source,raw,before,spec,owner,h
   'RECOVERY_INSTALL_MODULE_PREIMAGE_DRIFT');
  const heartbeatFile=path.join(home,'INDEPENDENT_RECOVERY_STATUS.json');
  direct(heartbeatFile);const heartbeat=read(heartbeatFile);
- const age=Date.now()-Date.parse(heartbeat.at);
- need(heartbeat.status==='LISTENING'&&heartbeat.pid===process.ppid&&heartbeat.watchdogPid===owner.pid&&
-  heartbeat.sourceSha===before.recoveryLane.sourceSha&&Number.isFinite(age)&&age>=0&&age<60000,
-  'RECOVERY_INSTALL_WORKER_BINDING_UNVERIFIED');
+ verifyRecoveryWorkerBinding({heartbeat,parentPid:process.ppid,watchdogPid:owner.pid,sourceSha:before.recoveryLane.sourceSha});
  need(recoveryInstallerWmiRead(['//NoLogo',helper,'ATTEST_INSTALLER',String(owner.pid),String(process.pid),
   String(process.ppid),origin.requestId,source])==='WATCHDOG_INSTALLER_ATTESTED','RECOVERY_INSTALL_AUTOMATIC_ORIGIN_UNVERIFIED');
 }
