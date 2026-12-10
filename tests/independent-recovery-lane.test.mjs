@@ -980,3 +980,57 @@ test('#6705 update claim cannot be released when source identity changes but non
  fs.writeFileSync(ownerFile,original);assert.equal(release.assertOwned(),true);release();
  assert.equal(fs.existsSync(path.join(dir,'active')),false);
 });
+
+import {observeRecoveryUpdateBaseline,classifyRecoveryUpdatePreEffect} from '../tools/independent-recovery-lane.mjs';
+const writePreEffectJSON=(p,v)=>fs.writeFileSync(p,JSON.stringify(v)+'\n');
+function preEffectFixture(t){
+ const watchdogRoot=fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()),'zgmini-6705-'));
+ t.after(()=>fs.rmSync(watchdogRoot,{recursive:true,force:true}));
+ const r={requestId:'pc-66960000-6701-4cde-8fab-202612100001',sourceSha:'a'.repeat(40),issueNumber:6702,bodyDigest:'b'.repeat(64)};
+ const directory=path.join(watchdogRoot,'recovery-lane','sources',r.requestId),area=path.join(watchdogRoot,'recovery-lane-install');
+ const installer=path.join(directory,'tools','install-recovery-lane.mjs'),specFile=path.join(directory,'approvals','recovery-lanes',r.sourceSha+'.json');
+ fs.mkdirSync(path.dirname(installer),{recursive:true});fs.mkdirSync(path.dirname(specFile),{recursive:true});fs.mkdirSync(area);
+ fs.writeFileSync(installer,'pinned installer');
+ const manifest=path.join(watchdogRoot,'INSTALL.json'),watch=path.join(watchdogRoot,'runner-watchdog.mjs');
+ fs.writeFileSync(watch,'unchanged Watchdog');
+ const before={sha256:hash(fs.readFileSync(watch)),recoveryLane:{sourceSha:'c'.repeat(40)},policy:'old'};
+ writePreEffectJSON(manifest,before);
+ const spec={schema:'ZGMINI_RECOVERY_LANE_INSTALL_V1',operation:'WATCHDOG_RECOVERY_LANE_ONLY',sourceSha:r.sourceSha,
+  installedManifestSha256:hash(fs.readFileSync(manifest)),installedWatchdogSha256:before.sha256,interruptedInstall:null,
+  files:{'tools/install-recovery-lane.mjs':hash(fs.readFileSync(installer))}};
+ writePreEffectJSON(specFile,spec);r.manifestSha256=hash(fs.readFileSync(specFile));
+ const record={schema:'ZGMINI_INDEPENDENT_RECOVERY_RECEIPT_V1',operation:'recovery-lane-update',requestId:r.requestId,
+  sourceSha:r.sourceSha,issueNumber:r.issueNumber,bodyDigest:r.bodyDigest,status:'RUNNING',code:'RECOVERY_LANE_UPDATE_CLAIMED',at:'2026-12-10T15:11:04Z'};
+ const args={r,record,directory,watchdogRoot,now:Date.parse('2026-12-10T15:11:30Z')};
+ const baseline=observeRecoveryUpdateBaseline(args);assert.equal(baseline,true);args.baseline=baseline;
+ writePreEffectJSON(manifest,{...before,policy:'new CAS policy'});
+ const exit=path.join(directory,'recovery-installer-exit.json');
+ const receipt={schema:'ZGMINI_RECOVERY_INSTALL_EXIT_V1',sourceSha:r.sourceSha,stage:'INSTALLED_PREIMAGE',
+  status:'AUTOMATION_BLOCKED',exitCode:2,code:'RECOVERY_INSTALL_PREIMAGE_DRIFT',at:'2026-12-10T15:11:28Z'};
+ writePreEffectJSON(exit,receipt);
+ return {args,r,record,receipt,exit,area,manifest,watch,before,spec,specFile,installer};
+}
+test('#6705 exact #6702-shaped preimage failure is BLOCKED, with all bytes untouched',t=>{
+ const f=preEffectFixture(t),before=fs.readFileSync(f.manifest),exit=fs.readFileSync(f.exit);
+ assert.deepEqual(classifyRecoveryUpdatePreEffect(f.args),{status:'BLOCKED',code:'RECOVERY_LANE_UPDATE_PREIMAGE_CHANGED_BEFORE_EFFECT',runtimeFileEffectStarted:false,
+  installerDiagnostic:{stage:'INSTALLED_PREIMAGE',code:'RECOVERY_INSTALL_PREIMAGE_DRIFT',exitCode:2}});
+ assert.deepEqual(fs.readFileSync(f.manifest),before);assert.deepEqual(fs.readFileSync(f.exit),exit);
+ assert.equal(fs.readdirSync(f.area).length,0);
+});
+for(const [name,change] of [
+ ['stale receipt',x=>x.at='2026-12-10T15:11:03Z'],['future receipt',x=>x.at='2026-12-10T15:11:31Z'],
+ ['wrong source',x=>x.sourceSha='d'.repeat(40)],['generic process exit',x=>{x.schema='ZGMINI_RECOVERY_INSTALL_LAUNCH_V1';x.stage='PROCESS_EXIT';}],
+ ['file replacement failure',x=>x.stage='FILE_REPLACEMENT'],['activation failure',x=>x.stage='GUARDIAN_ACTIVATION'],
+ ['different error',x=>x.code='RECOVERY_INSTALL_ACTIVATION_OUTCOME_UNKNOWN'],['bad exit code',x=>x.exitCode=0],['wrong status',x=>x.status='RETURNED']
+])test('#6705 '+name+' remains UNKNOWN',t=>{const f=preEffectFixture(t);change(f.receipt);writePreEffectJSON(f.exit,f.receipt);assert.equal(classifyRecoveryUpdatePreEffect(f.args),null);});
+for(const [name,change] of [
+ ['missing baseline',f=>f.args.baseline=false],['old UNKNOWN',f=>f.record.status='UNKNOWN'],['changed issue',f=>f.record.issueNumber++],
+ ['changed body',f=>f.record.bodyDigest='e'.repeat(64)],['untrusted path',f=>f.args.directory=f.watchdogRoot],
+ ['target claim exists',f=>fs.mkdirSync(path.join(f.area,'claim-'+f.r.sourceSha))],['active transition',f=>fs.mkdirSync(path.join(f.area,'active'))],
+ ['missing receipt',f=>fs.unlinkSync(f.exit)],['changed installer',f=>fs.writeFileSync(f.installer,'different')],['changed approval',f=>fs.appendFileSync(f.specFile,' ')],
+ ['no actual drift',f=>writePreEffectJSON(f.manifest,f.before)],['inconsistent current runtime',f=>fs.writeFileSync(f.watch,'partial write')],
+ ['target already installed',f=>writePreEffectJSON(f.manifest,{...f.before,recoveryLane:{sourceSha:f.r.sourceSha}})],
+ ['preReconcile approval',f=>{f.spec.preReconcile={};writePreEffectJSON(f.specFile,f.spec);f.r.manifestSha256=hash(fs.readFileSync(f.specFile));}],
+ ['interrupted install approval',f=>{f.spec.interruptedInstall={};writePreEffectJSON(f.specFile,f.spec);f.r.manifestSha256=hash(fs.readFileSync(f.specFile));}]
+])test('#6705 '+name+' remains UNKNOWN',t=>{const f=preEffectFixture(t);change(f);assert.equal(classifyRecoveryUpdatePreEffect(f.args),null);});
+test('#6705 existing diagnostic cannot be a fresh launch baseline',t=>{const f=preEffectFixture(t);assert.equal(observeRecoveryUpdateBaseline(f.args),false);});

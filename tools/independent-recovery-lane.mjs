@@ -668,6 +668,7 @@ async function publishRecovery(r,record,preflight=false){
  await deliverRecoveryReport(r.issueNumber,marker,()=>{
  const publicResult={requestId:record.requestId,originalRequestId:record.originalRequestId,status:record.status,code:record.code,
   leaseArchived:record.leaseArchived??false,originalRequestRetried:false,historicalPostcheck:record.historicalPostcheck??'UNCHANGED',
+  ...(record.operation==='recovery-lane-update'&&record.status==='BLOCKED'&&record.code===preEffectCode&&record.runtimeFileEffectStarted===false?{runtimeFileEffectStarted:false}:{}),
   ...(record.operation==='recovery-lane-update'&&record.installerDiagnostic&&
       /^RECOVERY_INSTALL_[A-Z0-9_]{1,70}$/.test(record.installerDiagnostic.code??'')?
    {installerDiagnostic:{stage:record.installerDiagnostic.stage,code:record.installerDiagnostic.code,exitCode:record.installerDiagnostic.exitCode}}:{})};
@@ -727,6 +728,63 @@ export function readRecoveryInstallerDiagnostic(directory,source){
  return null;
 }
 
+// A conservative, request-scoped observation only. This must not gate launch,
+// release an effect claim, replay an installer or reinterpret an old UNKNOWN.
+const preEffectCode='RECOVERY_LANE_UPDATE_PREIMAGE_CHANGED_BEFORE_EFFECT';
+function absentRecoveryEntry(file){
+ try{fs.lstatSync(file);return false;}catch(e){if(e.code==='ENOENT')return true;throw e;}
+}
+function updateObservationPaths(r,record,directory,watchdogRoot){
+ if(!/^pc-[a-f0-9-]{36}$/.test(r?.requestId??'')||!(/^[a-f0-9]{40}$/.test(r?.sourceSha??''))||
+  !(/^[a-f0-9]{64}$/.test(r?.manifestSha256??''))||record?.schema!=='ZGMINI_INDEPENDENT_RECOVERY_RECEIPT_V1'||
+  record.operation!=='recovery-lane-update'||record.status!=='RUNNING'||record.code!=='RECOVERY_LANE_UPDATE_CLAIMED'||
+  record.requestId!==r.requestId||record.sourceSha!==r.sourceSha||record.issueNumber!==r.issueNumber||
+  record.bodyDigest!==r.bodyDigest||!Number.isFinite(Date.parse(record.at)))return null;
+ const expected=path.join(watchdogRoot,'recovery-lane','sources',r.requestId);
+ if(path.resolve(directory)!==path.resolve(expected))return null;
+ direct(watchdogRoot,true);direct(directory,true);
+ const area=path.join(watchdogRoot,'recovery-lane-install');direct(area,true);
+ return {claim:path.join(area,'claim-'+r.sourceSha),active:path.join(area,'active'),
+  exit:path.join(directory,'recovery-installer-exit.json'),
+  spec:path.join(directory,'approvals','recovery-lanes',r.sourceSha+'.json'),
+  installer:path.join(directory,'tools','install-recovery-lane.mjs')};
+}
+export function observeRecoveryUpdateBaseline(args){
+ try{
+  const p=updateObservationPaths(args.r,args.record,args.directory,args.watchdogRoot);
+  return !!p&&absentRecoveryEntry(p.exit)&&absentRecoveryEntry(p.claim)&&absentRecoveryEntry(p.active);
+ }catch{return false;}
+}
+export function classifyRecoveryUpdatePreEffect({r,record,directory,watchdogRoot,baseline,now=Date.now()}={}){
+ try{
+  if(baseline!==true||!Number.isFinite(now))return null;
+  const p=updateObservationPaths(r,record,directory,watchdogRoot);
+  if(!p||!absentRecoveryEntry(p.claim)||!absentRecoveryEntry(p.active)||fs.lstatSync(p.exit).size>4096)return null;
+  const raw=direct(p.exit),x=JSON.parse(raw),at=Date.parse(x.at);
+  // Only the original installer-authored receipt, before the first possible
+  // runtime or preReconcile effect. Generic process exits are not evidence.
+  if(x.schema!=='ZGMINI_RECOVERY_INSTALL_EXIT_V1'||x.sourceSha!==r.sourceSha||
+   x.stage!=='INSTALLED_PREIMAGE'||x.status!=='AUTOMATION_BLOCKED'||x.exitCode!==2||
+   x.code!=='RECOVERY_INSTALL_PREIMAGE_DRIFT'||!Number.isFinite(at)||at<Date.parse(record.at)||at>now)return null;
+  const approval=direct(p.spec),spec=JSON.parse(approval);
+  if(sha(approval)!==r.manifestSha256||spec.schema!=='ZGMINI_RECOVERY_LANE_INSTALL_V1'||
+   spec.sourceSha!==r.sourceSha||spec.operation!=='WATCHDOG_RECOVERY_LANE_ONLY'||spec.interruptedInstall!==null||
+   Object.hasOwn(spec,'preReconcile')||!(/^[a-f0-9]{64}$/.test(spec.installedManifestSha256??''))||
+   !(/^[a-f0-9]{64}$/.test(spec.installedWatchdogSha256??''))||
+   sha(direct(p.installer))!==spec.files?.['tools/install-recovery-lane.mjs'])return null;
+  const manifestFile=path.join(watchdogRoot,'INSTALL.json'),watchFile=path.join(watchdogRoot,'runner-watchdog.mjs');
+  const installedRaw=direct(manifestFile),installed=JSON.parse(installedRaw),watch=direct(watchFile);
+  // Require an independently observed, internally consistent successor, not
+  // missing or partially replaced runtime bytes. Do not bless a target install.
+  if(installed.recoveryLane?.sourceSha===r.sourceSha||sha(watch)!==installed.sha256||
+   (sha(installedRaw)===spec.installedManifestSha256&&sha(watch)===spec.installedWatchdogSha256))return null;
+  if(!absentRecoveryEntry(p.claim)||!absentRecoveryEntry(p.active)||!direct(p.exit).equals(raw)||
+   !direct(manifestFile).equals(installedRaw)||!direct(watchFile).equals(watch))return null;
+  return {status:'BLOCKED',code:preEffectCode,runtimeFileEffectStarted:false,
+   installerDiagnostic:{stage:x.stage,code:x.code,exitCode:x.exitCode}};
+ }catch{return null;}
+}
+
 // Fixed self-update entry. It stages authenticated Main source and invokes only
 // the pinned bootstrap installer, without using the Controller/Receiver handoff.
 // A Guardian restart reconciles its durable install result; it never invokes B twice.
@@ -775,6 +833,7 @@ async function processLaneUpdate(issue){
  let record=fs.existsSync(file)?json(file):null;
  if(record){
   need(record.bodyDigest===r.bodyDigest&&record.issueNumber===r.issueNumber,'RECOVERY_LANE_REQUEST_CHANGED');
+  if(record.status==='BLOCKED'&&record.code===preEffectCode){await publishRecovery(r,record);return record;}
   if(await completed()){record={...record,status:'PASS',code:'RECOVERY_LANE_UPDATE_ARCHIVE_VERIFIED'};write(file,record);}
   await publishRecovery(r,record);return record;
  }
@@ -807,6 +866,8 @@ async function processLaneUpdate(issue){
   issueNumber:r.issueNumber,bodyDigest:r.bodyDigest,status:'RUNNING',code:'RECOVERY_LANE_UPDATE_CLAIMED',at:new Date().toISOString()};
  need(parseRecoveryLaneUpdate(await api('issues/'+r.issueNumber))?.bodyDigest===r.bodyDigest,'RECOVERY_LANE_REQUEST_REVOKED');
  write(file,record,true);
+ const observation={r,record,directory,watchdogRoot:path.dirname(home)};
+ const baseline=observeRecoveryUpdateBaseline(observation);
  try{
   startRecoveryInstaller(directory,r.sourceSha);
   for(let attempt=0;attempt<120;attempt++){
@@ -817,7 +878,10 @@ async function processLaneUpdate(issue){
   }
   need(await completed(),'RECOVERY_LANE_UPDATE_OUTCOME_UNKNOWN');
   record={...record,status:'PASS',code:'RECOVERY_LANE_UPDATE_ARCHIVE_VERIFIED'};
- }catch(e){record={...record,status:'UNKNOWN',code:safe(e)};}
+ }catch(e){
+  const proof=e?.code==='RECOVERY_LANE_UPDATE_OUTCOME_UNKNOWN'?classifyRecoveryUpdatePreEffect({...observation,baseline}):null;
+  record=proof?{...record,...proof}:{...record,status:'UNKNOWN',code:safe(e)};
+ }
  write(file,record);await publishRecovery(r,record);return record;
 }
 async function reconnect(r,spec,directory){
