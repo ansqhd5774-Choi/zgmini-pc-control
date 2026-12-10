@@ -787,6 +787,23 @@ export function classifyRecoveryUpdatePreEffect({r,record,directory,watchdogRoot
 
 // Fixed self-update entry. It stages authenticated Main source and invokes only
 // the pinned bootstrap installer, without using the Controller/Receiver handoff.
+// The operator resume and automatic finalizer must compete for the same
+// nonce-fixed, nonempty destination. Never rename a successor's active.
+export function archiveCompletedRecoveryUpdate(area,raw,{pidAlive=alive}={}){
+ const owner=JSON.parse(raw);
+ need(Number.isSafeInteger(owner.pid)&&owner.pid>0&&/^[a-f0-9]{40}$/.test(owner.sourceSha??'')&&
+  /^[a-f0-9-]{36}$/.test(owner.nonce??'')&&pidAlive(owner.pid)===false,'RECOVERY_LANE_UPDATE_CLAIM_CHANGED');
+ const active=path.join(area,'active'),archived=path.join(area,'recovery-released-'+owner.nonce);
+ direct(area,true);
+ const verify=dir=>{
+  direct(dir,true);need(fs.readdirSync(dir).length===1&&direct(path.join(dir,'owner.json')).equals(raw),'RECOVERY_LANE_UPDATE_CLAIM_CHANGED');
+ };
+ if(fs.existsSync(archived)){verify(archived);return;}
+ verify(active);
+ need(pidAlive(owner.pid)===false,'RECOVERY_LANE_UPDATE_CLAIM_CHANGED');
+ try{fs.renameSync(active,archived);}catch(e){if(!fs.existsSync(archived))throw e;}
+ verify(archived);
+}
 // A Guardian restart reconciles its durable install result; it never invokes B twice.
 async function processLaneUpdate(issue){
  const r=parseRecoveryLaneUpdate(issue),file=path.join(home,'requests',sha(r.requestId)+'.json');
@@ -825,8 +842,7 @@ async function processLaneUpdate(issue){
    write(completeFile,result,true); // Preserve the interrupted original result.
   }
   if(activeBytes){
-   need(activeBytes.equals(direct(active+'/owner.json'))&&alive(activeOwner.pid)===false,'RECOVERY_LANE_UPDATE_CLAIM_CHANGED');
-   fs.renameSync(active,path.join(path.dirname(resultFile),'active.reconciled-'+randomUUID()));
+   archiveCompletedRecoveryUpdate(path.dirname(active),activeBytes);
   }
   return result;
  };
