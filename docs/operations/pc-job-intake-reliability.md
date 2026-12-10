@@ -63,3 +63,6 @@ CLI가 없는 일반 ChatGPT는 기존 GitHub 연결 도구의 Issue 생성에 `
 - 같은 operation·source SHA·명세의 #6423이 별도로 이미 접수·실행되어 기존 결과를 재사용했다. 실제 진단은 `BLOCKED / WRITER_NATIVE_AFTER_PREVIEW_UNVERIFIED`로, Workflow 성공과 구분한다. 해당 SEC/Native 진단이 완료됐다는 뜻이 아니며 #6422를 다시 실행하지 않았다.
 - 실제 검증에 인위적인 잘못된 PC 요청을 만들지 않았다. 중복 통지 억제는 회귀검사로 검증했고 같은 보고 Run을 다시 제출하지 않았다.
 - [실제 운영 증거 JSON](../../results/pc-job-intake-runtime-verification-20261208.json). #6390 전체 CI 조사는 이 접수 경로 수정과 별개다.
+
+## Missing label at creation (#6576)
+The existing pc-job.yml has a separate GitHub-hosted Owner-only reporting job for an opened `pc-job` Issue missing its mandatory label. It does not dispatch PC work or change labels. The fixed diagnostic includes REQUEST_LABEL_MISSING, last pass, first fail, expected/actual label presence, reason, event-specific non-admission and recovery guidance. The same diagnostic is written to Job Summary before attempting a comment; comment lookup or delivery failure fails the reporting job with a distinct explicit error. Existing run marker avoids ordinary duplicate notices. Do not infer that a later event has not executed. Normal admission and PC protection remain unchanged. A workflow that never starts cannot report from inside itself.
