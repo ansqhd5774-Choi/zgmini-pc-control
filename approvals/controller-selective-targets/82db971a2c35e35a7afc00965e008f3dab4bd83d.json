@@ -1,0 +1,19 @@
+{
+  "schema": "ZGMINI_CONTROLLER_SELECTIVE_PIN_V1",
+  "installedSha": "04e5e0990c6bd4acd7ae7ef85d7865fab6a83738",
+  "targetSha": "82db971a2c35e35a7afc00965e008f3dab4bd83d",
+  "sourceMainSha": "59ce66a3fe189af5b3a24bc4ad00f5fca5a63f86",
+  "targetBranch": "codex/2168-consumption-readback-overlay-20261210",
+  "customPaths": [],
+  "allowFiles": [
+    {
+      "path": "controller/consumption-r5-d1-api-comparator.mjs",
+      "sha256": "b9e51ad03a2cc49815ea4daf266534cd8bc949692f778ac60e76bdea0566f81f"
+    },
+    {
+      "path": "controller/core-source-context.mjs",
+      "sha256": "8837af9c47f32fcc4d53d0d2cd53875dfb6b5f07469b43df71933af37e4f9cc7"
+    }
+  ],
+  "approvalRef": "https://github.com/ansqhd5774-Choi/zgmini-pc-control/commit/59ce66a3fe189af5b3a24bc4ad00f5fca5a63f86"
+}
