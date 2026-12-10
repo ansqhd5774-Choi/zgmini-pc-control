@@ -1172,3 +1172,43 @@ test('#6705 corrupt existing archive cannot cause another active owner to be mov
  assert.deepEqual(fs.readFileSync(f.owner),raw);
  fs.rmSync(archive,{recursive:true});claim.release();
 });
+
+import {verifyCasPostreleaseCheckpoint} from '../tools/independent-cas-install.mjs';
+function postreleaseFixture(){
+ const f=casTransitionRecoveryFixture();
+ const journal={schema:'ZGMINI_INDEPENDENT_CAS_INSTALL_RESULT_V1',requestId:f.approval.requestId,sourceSha:f.approval.sourceSha,
+  status:'RUNNING',code:'INSTALL_POSTCHECK_VERIFIED_BEFORE_RELEASE',stage:'READY2_AND_POSTCHECK_VERIFIED',at:'2026-12-10T15:01:01Z'};
+ const checkpoint={schema:'ZGMINI_WATCHDOG_CAS_POSTCHECK_V1',requestId:f.approval.requestId,sourceSha:f.approval.sourceSha,
+  transitionOwnerSha256:'d'.repeat(64),manifestSha256:'e'.repeat(64),snapshotSha256:'f'.repeat(64),
+  newPid:202,newNonce:'new-owner',at:'2026-12-10T15:01:00Z'};
+ const evidence={checkpoint,approval:f.approval,journal,ownerSha256:checkpoint.transitionOwnerSha256,manifestSha256:checkpoint.manifestSha256,
+  snapshotSha256:checkpoint.snapshotSha256,currentOwner:{pid:202,nonce:'new-owner'}};
+ return {f,journal,checkpoint,evidence};
+}
+test('#6705 exact postrelease checkpoint and fresh verified postimage permit readback after process exit',()=>{
+ const {f,journal,evidence}=postreleaseFixture();
+ assert.equal(verifyCasPostreleaseCheckpoint(evidence),true);
+ assert.equal(selectWatchdogCasTransitionRecovery({...f,journal,postimageVerified:true,checkpointVerified:verifyCasPostreleaseCheckpoint(evidence)}),'POSTRELEASE_READBACK');
+ assert.equal(selectWatchdogCasTransitionRecovery({...f,journal,postimageVerified:true,checkpointVerified:false}),null);
+ assert.equal(selectWatchdogCasTransitionRecovery({...f,journal,postimageVerified:false,checkpointVerified:true}),null);
+ assert.equal(selectWatchdogCasTransitionRecovery({...f,journal,postimageVerified:true,checkpointVerified:true,leaseAbsent:false}),null);
+});
+test('#6705 postrelease checkpoint accepts matching unknown journal but not earlier phases',()=>{
+ const {evidence,journal}=postreleaseFixture();
+ assert.equal(verifyCasPostreleaseCheckpoint({...evidence,journal:{...journal,status:'STATE_UNKNOWN',code:'INSTALL_POSTRELEASE_HEALTH_UNVERIFIED'}}),true);
+ for(const stage of ['CLAIMED','STAGED','NEW_ORIGIN_VERIFIED','ROTATION_REQUESTED'])
+  assert.equal(verifyCasPostreleaseCheckpoint({...evidence,journal:{...journal,stage}}),false);
+});
+for(const [name,mutate] of [
+ ['foreign transition',f=>f.ownerSha256='a'.repeat(64)],
+ ['changed manifest',f=>f.manifestSha256='a'.repeat(64)],
+ ['changed snapshot',f=>f.snapshotSha256='a'.repeat(64)],
+ ['changed PID',f=>f.currentOwner={...f.currentOwner,pid:203}],
+ ['changed nonce',f=>f.currentOwner={...f.currentOwner,nonce:'foreign'}],
+ ['future checkpoint',f=>f.checkpoint={...f.checkpoint,at:'2026-12-10T15:02:00Z'}],
+ ['wrong approval',f=>f.approval={...f.approval,sourceSha:'c'.repeat(40)}],
+ ['missing checkpoint',f=>f.checkpoint=null],
+ ['wrong journal code',f=>f.journal={...f.journal,code:'INSTALL_GUARDIAN_ROTATION_REQUESTED'}]
+])test('#6705 postrelease readback rejects '+name,()=>{
+ const {evidence}=postreleaseFixture();mutate(evidence);assert.equal(!!verifyCasPostreleaseCheckpoint(evidence),false);
+});
