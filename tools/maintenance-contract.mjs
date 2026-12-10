@@ -997,7 +997,8 @@ export function validateUpdateRequest(issue,manifestBytes,{
     requireKeys(x,['schema','branch','mainSha','customPaths'],
       'SELECTIVE_SOURCE_FIELDS_INVALID');
     if(x.schema!=='ZGMINI_CONTROLLER_SELECTIVE_SOURCE_V1'||
-      raw.controllerOnlyInstall!==true||raw.purpose!=='pc-controller-maintenance'||
+      raw.controllerOnlyInstall!==true||
+      !['pc-controller-maintenance','pc-controller-heavy-readonly'].includes(raw.purpose)||
       Object.hasOwn(raw,'infrastructureEvidence'))
       throw Error('SELECTIVE_SOURCE_SCOPE_INVALID');
     requireSha(x.mainSha,'SELECTIVE_SOURCE_MAIN_SHA_INVALID');
