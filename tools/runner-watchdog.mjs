@@ -1129,15 +1129,9 @@ function inspectInstalledRecoveryCompletion(approval){
   return validateInstalledRecoveryCompletion({record,ownerBytes,markerBytes,approval,originalLeaseExists})?record:null;
  }catch{return null;}
 }
-function readInstalledRecoveryIssues(){
- const viewer=ghJson(['user']),repository=ghJson(['repos/'+repo]);
- if(viewer?.id!==OWNER_ID||viewer?.login!==OWNER||repository?.id!==REPO_ID||
-  repository?.full_name!==repo||repository?.owner?.id!==OWNER_ID||repository?.private!==false)
-  code('INSTALLED_RECOVERY_GITHUB_IDENTITY_MISMATCH');
- const pages=ghJson(['--paginate','--slurp','repos/'+repo+'/issues?state=open&per_page=100']);
- if(!Array.isArray(pages)||!pages.every(Array.isArray)||pages.length>10)
-  code('INSTALLED_RECOVERY_ISSUE_INVENTORY_INVALID');
- const rows=pages.flat().filter(x=>x?.title===installedRecoveryTitle&&!x.pull_request);
+function readInstalledRecoveryIssues(readAuthenticatedFullInventory){
+ const {issues}=readAuthenticatedFullInventory({lane:'installedRecovery'});
+ const rows=issues.filter(x=>x?.title===installedRecoveryTitle&&!x.pull_request);
  if(rows.length>1)code('INSTALLED_RECOVERY_MULTIPLE_REQUESTS');
  return rows;
 }
@@ -1178,11 +1172,11 @@ async function pollIndependentInstalledRecovery(){
   const policy=installed.independentCasPolicy;
   if(!verifyIndependentCasBundleBeforeImport(policy))code('INSTALLED_RECOVERY_WATCHDOG_BUNDLE_UNVERIFIED');
   if(!safeInstalledRecoveryDirectory(claimDir))code('INSTALLED_RECOVERY_RECEIPT_DIRECTORY_UNTRUSTED');
-  const {trustedReceiptDirectory}=await import(pathToFileURL(path.join(control,
+  const {trustedReceiptDirectory,readAuthenticatedFullInventory}=await import(pathToFileURL(path.join(control,
    'tools/independent-cas-watchdog-runtime.mjs')).href);
   if(path.resolve(trustedReceiptDirectory(policy))!==path.resolve(claimDir))
    code('INSTALLED_RECOVERY_RECEIPT_ACL_UNVERIFIED');
-  const rows=readInstalledRecoveryIssues();
+  const rows=readInstalledRecoveryIssues(readAuthenticatedFullInventory);
   if(!rows.length)return;
   const issue=rows[0];issueNumber=issue.number;
   if(issue.user?.id!==OWNER_ID||issue.user?.login!==OWNER||issue.state!=='open'||
@@ -1192,7 +1186,7 @@ async function pollIndependentInstalledRecovery(){
   const request=validateInstalledRecoveryIntent(issue,body);
   if(!request)code('INSTALLED_RECOVERY_REQUEST_REJECTED');
   const manifestPath='approvals/maintenance-recoveries/'+installedRecoveryId+'.installed.json';
-  const manifestResponse=ghJson(['repos/'+repo+'/contents/'+manifestPath+'?ref=main']);
+  const manifestResponse=JSON.parse(ghRead(['api','repos/'+repo+'/contents/'+manifestPath+'?ref=main']));
   if(manifestResponse?.type!=='file'||manifestResponse.encoding!=='base64'||
     typeof manifestResponse.content!=='string')code('INSTALLED_RECOVERY_MANIFEST_REMOTE_UNAVAILABLE');
   const raw=Buffer.from(manifestResponse.content.replace(/\s/g,''),'base64');

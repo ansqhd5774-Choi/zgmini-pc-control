@@ -55,47 +55,41 @@ function ghJson(args,run=execFileSync){
  if(typeof raw!=='string'||Buffer.byteLength(raw)>2*1024*1024)throw Error('GITHUB_RESPONSE_INVALID');
  return JSON.parse(raw);
 }
+// Each lane has its own authenticated discovery state; no cross-lane deferral.
+const fullInventoryByLane={cas:new WeakMap(),installedRecovery:new WeakMap()};
+export function readAuthenticatedFullInventory({run=execFileSync,lane='cas'}={}){
+ const cache=Object.hasOwn(fullInventoryByLane,lane)?fullInventoryByLane[lane]:null;
+ if(!cache)throw discoveryFailure('GITHUB_READER_IDENTITY_MISMATCH');
+ let read=cache.get(run);
+ if(!read){read=createControllerDiscovery(args=>ghJson(args,run),{fullInventory:true});cache.set(run,read);}
+ return read();
+}
+function casInventoryFailure(error){
+ const code=error?.code;
+ return ['GITHUB_READER_IDENTITY_MISMATCH','GITHUB_ISSUE_INVENTORY_INCOMPLETE'].includes(code)
+  ?safe('BLOCKED',code):safe('UNKNOWN','GITHUB_READER_UNAVAILABLE');
+}
 export function readAuthenticatedIndependentCasRequest({run=execFileSync}={}){
  try{
-  const viewer=ghJson(['user'],run);
-  const repo=ghJson(['repos/'+REPO],run);
-  if(viewer?.id!==OWNER_ID||viewer?.login!==OWNER||
-     repo?.id!==REPO_ID||repo?.full_name!==REPO||repo?.owner?.id!==OWNER_ID||repo?.private!==false)
-   return {status:'BLOCKED',code:'GITHUB_READER_IDENTITY_MISMATCH',executionAuthorized:false};
-  const pages=ghJson(['--paginate','--slurp','repos/'+REPO+'/issues?state=open&per_page=100'],run);
-  if(!Array.isArray(pages)||!pages.every(page=>Array.isArray(page))||pages.length>10)
-   return {status:'BLOCKED',code:'GITHUB_ISSUE_INVENTORY_INCOMPLETE',executionAuthorized:false};
-  const issues=pages.flat();
-  if(issues.length>1000)return {status:'BLOCKED',code:'GITHUB_ISSUE_INVENTORY_INCOMPLETE',executionAuthorized:false};
-  const matches=issues.filter(x=>x?.title===TITLE&&!x.pull_request);
-  if(matches.length===0)return {status:'IDLE',code:'NO_REQUEST',executionAuthorized:false};
-  if(matches.length!==1)return {status:'BLOCKED',code:'MULTIPLE_REQUESTS',executionAuthorized:false};
-  const issue=matches[0];
+  const result=readAuthenticatedIndependentCasRequests({run});
+  if(result.status!=='ADMITTED')return result;
+  if(result.issues.length!==1)return safe('BLOCKED','MULTIPLE_REQUESTS');
+  const issue=result.issues[0];
   if(issue?.user?.id!==OWNER_ID||issue?.user?.login!==OWNER||issue?.state!=='open'||
      !Number.isSafeInteger(issue.number)||typeof issue.body!=='string')
-   return {status:'BLOCKED',code:'GITHUB_ISSUE_IDENTITY_MISMATCH',executionAuthorized:false};
-  return {status:'ADMITTED',repository:{id:repo.id,full_name:repo.full_name,private:repo.private},
-   issues:[issue],readerVerified:true,executionAuthorized:false};
- }catch{return {status:'UNKNOWN',code:'GITHUB_READER_UNAVAILABLE',executionAuthorized:false};}
+   return safe('BLOCKED','GITHUB_ISSUE_IDENTITY_MISMATCH');
+  return result;
+ }catch(error){return casInventoryFailure(error);}
 }
-
 /** Authenticated complete issue inventory for isolated per-request admission. */
 export function readAuthenticatedIndependentCasRequests({run=execFileSync}={}){
  try{
-  const viewer=ghJson(['user'],run),repo=ghJson(['repos/'+REPO],run);
-  if(viewer?.id!==OWNER_ID||viewer.login!==OWNER||
-     repo?.id!==REPO_ID||repo.full_name!==REPO||repo.owner?.id!==OWNER_ID||repo.private!==false)
-   return safe('BLOCKED','GITHUB_READER_IDENTITY_MISMATCH');
-  const pages=ghJson(['--paginate','--slurp','repos/'+REPO+'/issues?state=open&per_page=100'],run);
-  if(!Array.isArray(pages)||pages.length>10||!pages.every(Array.isArray))
-   return safe('BLOCKED','GITHUB_ISSUE_INVENTORY_INCOMPLETE');
-  const issues=pages.flat();
-  if(issues.length>1000)return safe('BLOCKED','GITHUB_ISSUE_INVENTORY_INCOMPLETE');
+  const {issues}=readAuthenticatedFullInventory({run,lane:'cas'});
   const matches=issues.filter(x=>x?.title===TITLE&&!x.pull_request);
   if(!matches.length)return safe('IDLE','NO_REQUEST');
-  return {status:'ADMITTED',repository:{id:repo.id,full_name:repo.full_name,private:repo.private},
+  return {status:'ADMITTED',repository:{id:REPO_ID,full_name:REPO,private:false},
    issues:matches,readerVerified:true,executionAuthorized:false};
- }catch{return safe('UNKNOWN','GITHUB_READER_UNAVAILABLE');}
+ }catch(error){return casInventoryFailure(error);}
 }
 const RECEIPT_TRUSTED_PATHS=Object.freeze([
  'E:/ZGmini','E:/ZGmini/automation','E:/ZGmini/automation/pc-watchdog',
@@ -770,7 +764,7 @@ function retainedOperationEvidence(issue,receipt,controlRoot,receipts){
 }
 // Independent Controller discovery only: actual owner probe 117/117 rows,
 // identical bodies, labels and ordering, two GraphQL points versus four REST GETs.
-// The CAS and installed-recovery readers retain their original REST paths.
+// Full-inventory lanes reuse validation, with separate retry state and public-repository pin.
 const controllerDiscoveryQuery='query WatchdogDiscovery($cursor:String){viewer{login databaseId} repository(owner:"ansqhd5774-Choi",name:"zgmini-pc-control"){nameWithOwner databaseId isPrivate owner{__typename login ... on User{databaseId}} issues(first:100,after:$cursor,states:[OPEN],orderBy:{field:CREATED_AT,direction:DESC},labels:["pc-independent"]){totalCount pageInfo{hasNextPage endCursor} nodes{number title state body author{__typename login ... on User{databaseId}} labels(first:100){totalCount pageInfo{hasNextPage} nodes{name}}}}} rateLimit{cost remaining resetAt}}';
 function discoveryFailure(code,resetAt=null){return Object.assign(Error(code),{code,resetAt});}
 function discoveryNeed(ok,code){if(!ok)throw discoveryFailure(code);}
@@ -780,10 +774,10 @@ function controllerDiscoveryError(error){
  if(/(?:\bHTTP (?:502|503|504)\b|\b(?:502 Bad Gateway|503 Service Unavailable|504 Gateway Timeout)\b)/i.test(stderr)||error?.code==='ETIMEDOUT')return 'CONTROLLER_DISCOVERY_TRANSPORT_UNAVAILABLE';
  return 'CONTROLLER_DISCOVERY_UNVERIFIED';
 }
-export function readGraphqlControllerInventory(read){
+export function readGraphqlControllerInventory(read,{fullInventory=false}={}){
  const issues=[],ids=new Set(),cursors=new Set();let cursor=null,total=null,visibility=null,points=0;
  for(let p=1;p<=10;p++){
-  const args=['graphql','--method','POST','-f','query='+controllerDiscoveryQuery];
+  const args=['graphql','--method','POST','-f','query='+(fullInventory?controllerDiscoveryQuery.replace(',labels:["pc-independent"]',''):controllerDiscoveryQuery)];
   if(cursor!==null)args.push('-f','cursor='+cursor);
   let envelope;
   try{envelope=read(args);}catch(e){
@@ -799,7 +793,7 @@ export function readGraphqlControllerInventory(read){
   const {viewer,repository:repo,rateLimit:rate}=envelope.data??{};
   discoveryNeed(viewer?.databaseId===OWNER_ID&&viewer.login===OWNER&&repo?.databaseId===REPO_ID&&repo.nameWithOwner===REPO&&
    repo.owner?.__typename==='User'&&repo.owner.databaseId===OWNER_ID&&repo.owner.login===OWNER&&
-   typeof repo.isPrivate==='boolean'&&(visibility===null||visibility===repo.isPrivate),'GITHUB_READER_IDENTITY_MISMATCH');
+   typeof repo.isPrivate==='boolean'&&(!fullInventory||repo.isPrivate===false)&&(visibility===null||visibility===repo.isPrivate),'GITHUB_READER_IDENTITY_MISMATCH');
   visibility=repo.isPrivate;
   discoveryNeed(Number.isSafeInteger(rate?.cost)&&rate.cost>0&&Number.isSafeInteger(rate.remaining)&&rate.remaining>=0&&
    Number.isFinite(Date.parse(rate.resetAt)),'CONTROLLER_DISCOVERY_RATE_EVIDENCE_INVALID');
@@ -812,12 +806,12 @@ export function readGraphqlControllerInventory(read){
    const author=i?.author,labels=i?.labels;
    discoveryNeed(Number.isSafeInteger(i?.number)&&i.number>0&&!ids.has(i.number)&&i.state==='OPEN'&&typeof i.title==='string'&&
     typeof i.body==='string'&&Array.isArray(labels?.nodes)&&labels.nodes.length===labels.totalCount&&labels.nodes.length<=100&&
-    labels.pageInfo?.hasNextPage===false&&labels.nodes.every(x=>typeof x?.name==='string')&&labels.nodes.some(x=>x.name==='pc-independent'),
+    labels.pageInfo?.hasNextPage===false&&labels.nodes.every(x=>typeof x?.name==='string')&& (fullInventory||labels.nodes.some(x=>x.name==='pc-independent')),
     'GITHUB_ISSUE_INVENTORY_INCOMPLETE');
-   if(author?.login===OWNER||author?.databaseId===OWNER_ID)
+   if(!fullInventory&&(author?.login===OWNER||author?.databaseId===OWNER_ID))
     discoveryNeed(author.__typename==='User'&&author.login===OWNER&&author.databaseId===OWNER_ID,'GITHUB_READER_IDENTITY_MISMATCH');
    ids.add(i.number);issues.push({number:i.number,title:i.title,state:'open',body:i.body,
-    user:author?{login:author.login,id:author.__typename==='User'?author.databaseId:null}:null,
+    user:author?{login:author.login,id:author.__typename==='User'&&(!fullInventory||((author.login===OWNER)===(author.databaseId===OWNER_ID)))?author.databaseId:null}:null,
     labels:labels.nodes.map(x=>({name:x.name}))});
   }
   if(!info.hasNextPage){
@@ -830,21 +824,21 @@ export function readGraphqlControllerInventory(read){
  }
  throw discoveryFailure('GITHUB_ISSUE_INVENTORY_INCOMPLETE');
 }
-function readRestControllerInventory(read){
+function readRestControllerInventory(read,{fullInventory=false}={}){
  const viewer=read(['user']),repository=read(['repos/'+REPO]);
- discoveryNeed(viewer?.id===OWNER_ID&&viewer?.login===OWNER&&repository?.id===REPO_ID&&repository.owner?.id===OWNER_ID&&repository.full_name===REPO,'GITHUB_READER_IDENTITY_MISMATCH');
- const pages=read(['--paginate','--slurp','repos/'+REPO+'/issues?state=open&labels=pc-independent&per_page=100']);
+ discoveryNeed(viewer?.id===OWNER_ID&&viewer?.login===OWNER&&repository?.id===REPO_ID&&repository.owner?.id===OWNER_ID&&repository.full_name===REPO&&(!fullInventory||repository.private===false),'GITHUB_READER_IDENTITY_MISMATCH');
+ const pages=read(['--paginate','--slurp','repos/'+REPO+'/issues?state=open'+(fullInventory?'':'&labels=pc-independent')+'&per_page=100']);
  discoveryNeed(Array.isArray(pages)&&pages.length>0&&pages.length<=10&&pages.every(Array.isArray)&&pages.flat().length<=1000,'GITHUB_ISSUE_INVENTORY_INCOMPLETE');
  return {issues:pages.flat(),transport:'REST_FALLBACK',requests:2+pages.length,points:0};
 }
-export function createControllerDiscovery(read,{now=Date.now}={}){
+export function createControllerDiscovery(read,{now=Date.now,fullInventory=false}={}){
  let retryAt=0,delay=60000,fallbackUntil=0;
  function rate(resetAt){
   const reset=Date.parse(resetAt??'');retryAt=Math.max(now()+delay,Number.isFinite(reset)?reset+1000:0);
   delay=Math.min(delay*2,900000);throw discoveryFailure('CONTROLLER_DISCOVERY_RATE_LIMIT');
  }
  function rest(){
-  try{return readRestControllerInventory(read);}catch(e){
+  try{return readRestControllerInventory(read,{fullInventory});}catch(e){
    if(controllerDiscoveryError(e)==='CONTROLLER_DISCOVERY_RATE_LIMIT')rate();
    throw e;
   }
@@ -853,7 +847,7 @@ export function createControllerDiscovery(read,{now=Date.now}={}){
   if(now()<retryAt)throw discoveryFailure('CONTROLLER_DISCOVERY_RATE_LIMIT');
   if(now()<fallbackUntil)return rest();
   let result;
-  try{result=readGraphqlControllerInventory(read);}catch(e){
+  try{result=readGraphqlControllerInventory(read,{fullInventory});}catch(e){
    if(e.code==='CONTROLLER_DISCOVERY_RATE_LIMIT')rate(e.resetAt);
    if(e.code!=='CONTROLLER_DISCOVERY_TRANSPORT_UNAVAILABLE')throw e;
    fallbackUntil=now()+60000;return rest();
