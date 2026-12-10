@@ -380,11 +380,33 @@ test('Observer GitHub CLI adapter pins repository, owner, workflow and API metho
  assert.equal((await io.authorization()).actionsWrite,true);
  assert.equal((await io.readSnapshot()).inventory.complete,true);
  await assert.rejects(()=>io.dispatch({workflowId:1,ref:'main',requestId:uuid}),/INPUT_INVALID/);
+ assert.deepEqual(await io.prepareDispatch(),{ready:true});
  assert.equal((await io.dispatch({workflowId:420165650,ref:'main',requestId:uuid})).workflow_run_id,432);
+ await assert.rejects(()=>io.dispatch({workflowId:420165650,ref:'main',requestId:uuid}),/PREFLIGHT_EXPIRED/);
  const posts=calls.filter(a=>a.includes('POST'));assert.equal(posts.length,1);
  assert.ok(posts[0].includes('repos/ansqhd5774-Choi/zgmini-pc-control/actions/workflows/420165650/dispatches'));
  assert.ok(posts[0].includes('inputs[recovery_request_id]='+uuid));
  assert.ok(calls.every(a=>a.includes('github.com')&&a.includes('X-GitHub-Api-Version: 2026-03-10')));
  const denied=createObserverGithubIo({run:async()=> 'HTTP/2 200 OK\r\nX-OAuth-Scopes: read:org\r\n\r\n'+JSON.stringify({id:327938088,login:'ansqhd5774-Choi'})});
  assert.equal((await denied.authorization()).verified,false);
+});
+
+test('Observer preflight failure and changed last snapshot do not create a durable intent',async()=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'zgmini-observer-recovery-'));
+ try{
+  const now=Date.parse('2026-12-10T09:10:00Z'),journal=createObserverRecoveryJournal(root);
+  const snapshot={now,workflow:{id:420165650,path:'.github/workflows/agent-handoff-proactive-diagnostics.yml',state:'active'},inventory:{complete:true,observedAt:now,coveredSince:now-3600000,runs:[]},claim:{verified:true,state:'CLEAR'}};
+  const auth={verified:true,actionsWrite:true,ownerId:327938088,ownerLogin:'ansqhd5774-Choi',repositoryId:1442936296};
+  let posts=0,reads=0;
+  const io={authorization:async()=>auth,readSnapshot:async()=>snapshot,prepareDispatch:async()=>({ready:false,code:'OBSERVER_ACTIVE_OR_UNKNOWN'}),dispatch:async()=>{posts++;return {workflow_run_id:99};}};
+  assert.equal((await recoverObserverOnce({snapshot,journal,io})).code,'OBSERVER_ACTIVE_OR_UNKNOWN');
+  assert.equal(journal.read(),null);
+  io.prepareDispatch=async()=>({ready:true});
+  io.readSnapshot=async()=>++reads===1?snapshot:{...snapshot,inventory:{...snapshot.inventory,complete:false}};
+  assert.equal((await recoverObserverOnce({snapshot,journal,io})).code,'OBSERVER_SNAPSHOT_CHANGED');
+  assert.equal(journal.read(),null);assert.equal(posts,0);
+  io.readSnapshot=async()=>snapshot;
+  assert.equal((await recoverObserverOnce({snapshot,journal,io})).status,'ACCEPTED');
+  assert.equal(posts,1);
+ }finally{fs.rmSync(root,{recursive:true,force:true});}
 });

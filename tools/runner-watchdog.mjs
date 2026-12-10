@@ -413,7 +413,17 @@ export async function recoverObserverOnce({snapshot,journal,io}){
   const next=decideObserverRecovery(fresh);
   if(next.action!=='CANDIDATE_ONLY'||next.slot!==decision.slot)
    return {status:'NO_ACTION',code:'OBSERVER_SNAPSHOT_CHANGED'};
-  const intent=journal.claim(next.slot,fresh.now);
+  // All remote preflight checks finish BEFORE the durable effect intent.
+  // A preflight failure is not an ambiguous POST and must not poison the journal.
+  if(typeof io.prepareDispatch==='function'){
+   const prepared=await io.prepareDispatch();
+   if(prepared?.ready!==true)return {status:'NO_ACTION',code:prepared?.code==='OBSERVER_ACTIVE_OR_UNKNOWN'?'OBSERVER_ACTIVE_OR_UNKNOWN':'OBSERVER_PREFLIGHT_UNVERIFIED'};
+  }
+  const last=typeof io.prepareDispatch==='function'?await io.readSnapshot():fresh;
+  const finalDecision=decideObserverRecovery(last);
+  if(finalDecision.action!=='CANDIDATE_ONLY'||finalDecision.slot!==next.slot)
+   return {status:'NO_ACTION',code:'OBSERVER_SNAPSHOT_CHANGED'};
+  const intent=journal.claim(next.slot,last.now);
   if(!intent)return {status:'NO_ACTION',code:'OBSERVER_ALREADY_CLAIMED'};
   try{
    const response=await io.dispatch({workflowId:420165650,ref:'main',requestId:intent.requestId});
@@ -436,6 +446,7 @@ export function createObserverGithubIo({run=handoffGhRead,clock=Date.now,journal
  const base='repos/'+repo,flow=base+'/actions/workflows/420165650';
  const args=['api','--hostname','github.com','-H','Accept: application/vnd.github+json','-H','X-GitHub-Api-Version: 2026-03-10'];
  const get=async endpoint=>JSON.parse(await run([...args,'--method','GET',endpoint]));
+ let preparedUntil=0;
  const invalid=()=>({verified:false,actionsWrite:false});
  async function authorization(){
   try{
@@ -485,18 +496,26 @@ export function createObserverGithubIo({run=handoffGhRead,clock=Date.now,journal
    if(!Number.isSafeInteger(id)||id<1)throw Error('OBSERVER_RUN_ID_INVALID');
    return get(base+'/actions/runs/'+id);
   },
+  async prepareDispatch(){
+   preparedUntil=0;
+   try{
+    if(!(await authorization()).verified)return {ready:false,code:'OBSERVER_AUTH_UNVERIFIED'};
+    for(const status of ['queued','in_progress','waiting','requested','pending']){
+     const active=await list(0,status);
+     if(!active.complete||active.runs.length)return {ready:false,code:'OBSERVER_ACTIVE_OR_UNKNOWN'};
+    }
+    preparedUntil=clock()+60000;
+    return {ready:true};
+   }catch{return {ready:false,code:'OBSERVER_PREFLIGHT_UNVERIFIED'};}
+  },
   async dispatch(input){
    if(input?.workflowId!==420165650||input.ref!=='main'||
       !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(input.requestId??''))
     throw Error('OBSERVER_DISPATCH_INPUT_INVALID');
-   // Verify existing authorization again at the effect boundary. Do not
-   // request scopes or change credentials. The workflow is fixed to main.
-   if(!(await authorization()).verified)throw Error('OBSERVER_AUTH_UNVERIFIED');
-   // Recheck all existing nonterminal statuses, including old queued runs.
-   for(const status of ['queued','in_progress','waiting','requested','pending']){
-    const active=await list(0,status);
-    if(!active.complete||active.runs.length)throw Error('OBSERVER_ACTIVE_OR_UNKNOWN');
-   }
+   // Consume an in-memory preparation exactly once; no extra remote preflight
+   // after journal claim. The durable intent remains on any ambiguous POST.
+   if(preparedUntil===0||clock()>preparedUntil)throw Error('OBSERVER_PREFLIGHT_EXPIRED');
+   preparedUntil=0;
    return JSON.parse(await run([...args,'--method','POST',flow+'/dispatches',
     '-f','ref=main','-f','inputs[recovery_request_id]='+input.requestId]));
   }
