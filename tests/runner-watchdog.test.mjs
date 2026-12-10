@@ -317,7 +317,7 @@ test('Observer accepted run is reconciled by exact ID and terminal receipt',asyn
   const snapshot={now,workflow:{id:420165650,path:'.github/workflows/agent-handoff-proactive-diagnostics.yml',state:'active'},inventory:{complete:true,observedAt:now,coveredSince:now-3600000,runs:[]},claim:{verified:true,state:'CLEAR'}};
   const auth={verified:true,actionsWrite:true,ownerId:327938088,ownerLogin:'ansqhd5774-Choi',repositoryId:1442936296};
   let calls=0,run={id:123,workflow_id:420165650,head_branch:'main',event:'workflow_dispatch',actor:{id:327938088,login:'ansqhd5774-Choi'},status:'in_progress',created_at:new Date(now).toISOString()};
-  const io={authorization:async()=>auth,readSnapshot:async()=>snapshot,dispatch:async v=>{assert.deepEqual(v,{workflowId:420165650,ref:'main'});calls++;return {workflow_run_id:123};},readRun:async id=>{assert.equal(id,123);return run;}};
+  const io={authorization:async()=>auth,readSnapshot:async()=>snapshot,dispatch:async v=>{assert.equal(v.workflowId,420165650);assert.equal(v.ref,'main');assert.match(v.requestId,/^[a-f0-9-]{36}$/);calls++;return {workflow_run_id:123};},readRun:async id=>{assert.equal(id,123);return run;}};
   const execute=(override={})=>recoverObserverOnce({snapshot,journal:createObserverRecoveryJournal(root),io:{...io,...override}});
   assert.equal((await execute({authorization:async()=>({...auth,actionsWrite:false})})).code,'OBSERVER_AUTH_UNVERIFIED');
   assert.equal((await execute()).status,'ACCEPTED');
@@ -329,4 +329,35 @@ test('Observer accepted run is reconciled by exact ID and terminal receipt',asyn
   assert.equal((await execute()).code,'OBSERVER_ALREADY_CLAIMED');
   assert.equal(calls,1);
  }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
+
+import {matchObserverRecoveryRun} from '../tools/runner-watchdog.mjs';
+test('Observer lost ACK is reconciled only by exact unique dispatch correlation',async()=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'zgmini-observer-recovery-'));
+ try{
+  const now=Date.parse('2026-12-10T09:10:00Z');
+  const journal=createObserverRecoveryJournal(root);
+  const intent=journal.claim(now-1800000,now);
+  const run={id:432,workflow_id:420165650,head_branch:'main',event:'workflow_dispatch',
+    actor:{id:327938088,login:'ansqhd5774-Choi'},created_at:new Date(now).toISOString(),
+    display_title:'ZGMINI Observer recovery '+intent.requestId,status:'completed',conclusion:'success'};
+  const inventory={complete:true,runs:[run]};
+  assert.equal(matchObserverRecoveryRun(intent,inventory).id,432);
+  for(const bad of [{complete:false,runs:[run]},{complete:true,runs:[run,{...run,id:433}]},
+    {complete:true,runs:[{...run,display_title:'ordinary dispatch'}]},
+    {complete:true,runs:[{...run,actor:{id:1,login:'other'}}]}])
+   assert.equal(matchObserverRecoveryRun(intent,bad),null);
+  let dispatches=0;
+  const io={readRecoveryRuns:async()=>inventory,readRun:async id=>{assert.equal(id,432);return run;},dispatch:async()=>{dispatches++;}};
+  assert.deepEqual(await recoverObserverOnce({journal,io}),{status:'TERMINAL',runId:432,conclusion:'success'});
+  assert.equal(dispatches,0);assert.equal(journal.read(),null);
+ }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
+test('Observer workflow correlation input preserves original admission and concurrency',()=>{
+ const flow=fs.readFileSync(new URL('../.github/workflows/agent-handoff-proactive-diagnostics.yml',import.meta.url),'utf8');
+ assert.match(flow,/recovery_request_id:/);
+ assert.match(flow,/ZGMINI Observer recovery \{0\}/);
+ assert.match(flow,/group: zgmini-proactive-diagnostics-ledger/);
+ assert.match(flow,/github\.actor_id == 327938088/);
+ assert.match(flow,/cron: '9,24,39,54 \* \* \* \*'/);
 });

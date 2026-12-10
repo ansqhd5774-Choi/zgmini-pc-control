@@ -367,12 +367,36 @@ export function createObserverRecoveryJournal(directory){
  };
 }
 
+// Correlation is a dedicated dispatch input rendered by the fixed workflow
+// as its run title. Time, actor or a single nearby run alone is not evidence.
+export function matchObserverRecoveryRun(intent,inventory){
+ if(inventory?.complete!==true||!Array.isArray(inventory.runs)||
+    !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(intent?.requestId??'')||
+    !Number.isSafeInteger(intent.requestedAt))return null;
+ const title='ZGMINI Observer recovery '+intent.requestId;
+ const candidates=inventory.runs.filter(r=>r?.display_title===title);
+ if(candidates.length!==1)return null;
+ const r=candidates[0];
+ if(!Number.isSafeInteger(r.id)||r.id<1||r.workflow_id!==420165650||
+    r.head_branch!=='main'||r.event!=='workflow_dispatch'||
+    r.actor?.id!==OWNER_ID||r.actor?.login!==OWNER||
+    !Number.isFinite(Date.parse(r.created_at))||Date.parse(r.created_at)<intent.requestedAt-60000)
+  return null;
+ return r;
+}
+
 export async function recoverObserverOnce({snapshot,journal,io}){
  try{
   const pending=journal.read();
   if(pending){
-   const receipt=journal.accepted(pending);
-   if(!receipt)return {status:'OUTCOME_UNKNOWN',code:'OBSERVER_NO_REPLAY'};
+   let receipt=journal.accepted(pending);
+   if(!receipt){
+    if(typeof io.readRecoveryRuns!=='function')return {status:'OUTCOME_UNKNOWN',code:'OBSERVER_NO_REPLAY'};
+    const matched=matchObserverRecoveryRun(pending,await io.readRecoveryRuns(pending));
+    if(!matched)return {status:'OUTCOME_UNKNOWN',code:'OBSERVER_NO_REPLAY'};
+    journal.recordAccepted(pending,matched.id);
+    receipt=journal.accepted(pending);
+   }
    const run=await io.readRun(receipt.runId);
    return journal.finish(pending,run)?
     {status:'TERMINAL',runId:receipt.runId,conclusion:run.conclusion??null}:
@@ -392,7 +416,7 @@ export async function recoverObserverOnce({snapshot,journal,io}){
   const intent=journal.claim(next.slot,fresh.now);
   if(!intent)return {status:'NO_ACTION',code:'OBSERVER_ALREADY_CLAIMED'};
   try{
-   const response=await io.dispatch({workflowId:420165650,ref:'main'});
+   const response=await io.dispatch({workflowId:420165650,ref:'main',requestId:intent.requestId});
    journal.recordAccepted(intent,response?.workflow_run_id);
    return {status:'ACCEPTED',runId:response.workflow_run_id};
   }catch{
