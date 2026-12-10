@@ -294,3 +294,39 @@ test('Observer gap candidate is scoped, read-only and independent of PC locks',(
  assert.equal(decide({inventory:{...input.inventory,runs:[{...run,workflow_id:1}]}}).reason,'INVENTORY_UNVERIFIED');
  assert.equal(decide({inventory:{...input.inventory,runs:[{...run,event:'issues'}]}}).action,'CANDIDATE_ONLY');
 });
+
+import {createObserverRecoveryJournal,recoverObserverOnce} from '../tools/runner-watchdog.mjs';
+test('Observer durable intent prevents a replay after ambiguous POST and restart',async()=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'zgmini-observer-recovery-'));
+ try{
+  const now=Date.parse('2026-12-10T09:10:00Z');
+  const snapshot={now,workflow:{id:420165650,path:'.github/workflows/agent-handoff-proactive-diagnostics.yml',state:'active'},inventory:{complete:true,observedAt:now,coveredSince:now-3600000,runs:[]},claim:{verified:true,state:'CLEAR'}};
+  const auth={verified:true,actionsWrite:true,ownerId:327938088,ownerLogin:'ansqhd5774-Choi',repositoryId:1442936296};
+  let calls=0;
+  const io={authorization:async()=>auth,readSnapshot:async()=>snapshot,dispatch:async()=>{calls++;throw Error('timeout');}};
+  assert.equal((await recoverObserverOnce({snapshot,journal:createObserverRecoveryJournal(root),io})).status,'OUTCOME_UNKNOWN');
+  const next={...snapshot,now:now+3600000,inventory:{...snapshot.inventory,observedAt:now+3600000}};
+  assert.equal((await recoverObserverOnce({snapshot:next,journal:createObserverRecoveryJournal(root),io})).code,'OBSERVER_NO_REPLAY');
+  assert.equal(calls,1);
+ }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
+test('Observer accepted run is reconciled by exact ID and terminal receipt',async()=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'zgmini-observer-recovery-'));
+ try{
+  const now=Date.parse('2026-12-10T09:10:00Z');
+  const snapshot={now,workflow:{id:420165650,path:'.github/workflows/agent-handoff-proactive-diagnostics.yml',state:'active'},inventory:{complete:true,observedAt:now,coveredSince:now-3600000,runs:[]},claim:{verified:true,state:'CLEAR'}};
+  const auth={verified:true,actionsWrite:true,ownerId:327938088,ownerLogin:'ansqhd5774-Choi',repositoryId:1442936296};
+  let calls=0,run={id:123,workflow_id:420165650,head_branch:'main',event:'workflow_dispatch',actor:{id:327938088,login:'ansqhd5774-Choi'},status:'in_progress',created_at:new Date(now).toISOString()};
+  const io={authorization:async()=>auth,readSnapshot:async()=>snapshot,dispatch:async v=>{assert.deepEqual(v,{workflowId:420165650,ref:'main'});calls++;return {workflow_run_id:123};},readRun:async id=>{assert.equal(id,123);return run;}};
+  const execute=(override={})=>recoverObserverOnce({snapshot,journal:createObserverRecoveryJournal(root),io:{...io,...override}});
+  assert.equal((await execute({authorization:async()=>({...auth,actionsWrite:false})})).code,'OBSERVER_AUTH_UNVERIFIED');
+  assert.equal((await execute()).status,'ACCEPTED');
+  assert.equal((await execute()).status,'PENDING');
+  run={...run,status:'completed',conclusion:'failure',id:124};
+  assert.equal((await execute()).status,'PENDING');
+  run={...run,id:123};
+  assert.deepEqual(await execute(),{status:'TERMINAL',runId:123,conclusion:'failure'});
+  assert.equal((await execute()).code,'OBSERVER_ALREADY_CLAIMED');
+  assert.equal(calls,1);
+ }finally{fs.rmSync(root,{recursive:true,force:true});}
+});

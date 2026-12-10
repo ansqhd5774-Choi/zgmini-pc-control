@@ -297,6 +297,112 @@ export function decideObserverRecovery({now,workflow,inventory,claim}={}){
  return {action:'CANDIDATE_ONLY',reason:'SCHEDULE_GAP',slot};
 }
 
+
+// Observer receipts are independent of PC job/maintenance claims. An ambiguous
+// response retains the intent across slots and restarts; never replay a POST.
+// The caller must supply a protected existing directory, a single watchdog
+// owner and verified read/write capability. This adapter is not installed or
+// wired to a timer by this source change.
+export function createObserverRecoveryJournal(directory){
+ const pending=path.join(directory,'observer-recovery-pending.json');
+ function exclusive(file,value){
+  const fd=fs.openSync(file,'wx',0o600);
+  try{fs.writeFileSync(fd,JSON.stringify(value)+'\n');fs.fsyncSync(fd);}
+  finally{fs.closeSync(fd);}
+ }
+ function readPending(){
+  try{
+   const st=fs.lstatSync(pending);
+   if(!st.isFile()||st.isSymbolicLink())throw Error('OBSERVER_JOURNAL_INVALID');
+   const v=JSON.parse(fs.readFileSync(pending,'utf8'));
+   if(v.schema!=='ZGMINI_OBSERVER_RECOVERY_V1'||!Number.isSafeInteger(v.slot)||
+      !Number.isSafeInteger(v.requestedAt)||typeof v.requestId!=='string')
+    throw Error('OBSERVER_JOURNAL_INVALID');
+   return v;
+  }catch(e){if(e.code==='ENOENT')return null;throw e;}
+ }
+ const resultFile=v=>path.join(directory,'observer-recovery-'+v.slot+'.json');
+ return {
+  read:readPending,
+  claim(slot,now){
+   if(!Number.isSafeInteger(slot)||!Number.isSafeInteger(now)||slot>now)throw Error('OBSERVER_SLOT_INVALID');
+   const v={schema:'ZGMINI_OBSERVER_RECOVERY_V1',slot,requestedAt:now,requestId:randomUUID()};
+   if(fs.existsSync(resultFile(v)))return null;
+   try{exclusive(pending,v);}catch(e){if(e.code==='EEXIST')return null;throw e;}
+   return v;
+  },
+  recordAccepted(v,runId){
+   if(!Number.isSafeInteger(runId)||runId<1)throw Error('OBSERVER_RUN_ID_INVALID');
+   if(readPending()?.requestId!==v.requestId)throw Error('OBSERVER_CLAIM_CHANGED');
+   exclusive(resultFile(v),{...v,runId});
+  },
+  accepted(v){
+   try{
+    const file=resultFile(v),st=fs.lstatSync(file);
+    if(!st.isFile()||st.isSymbolicLink())throw Error('OBSERVER_RECEIPT_INVALID');
+    const r=JSON.parse(fs.readFileSync(file,'utf8'));
+    if(r.requestId!==v.requestId||r.slot!==v.slot||!Number.isSafeInteger(r.runId)||r.runId<1)
+     throw Error('OBSERVER_RECEIPT_INVALID');
+    return r;
+   }catch(e){if(e.code==='ENOENT')return null;throw e;}
+  },
+  finish(v,run){
+   const r=this.accepted(v);
+   if(!r||readPending()?.requestId!==v.requestId||run?.id!==r.runId||
+      run.workflow_id!==420165650||run.head_branch!=='main'||run.event!=='workflow_dispatch'||
+      run.actor?.id!==OWNER_ID||run.actor?.login!==OWNER||run.status!=='completed'||
+      !Number.isFinite(Date.parse(run.created_at))||Date.parse(run.created_at)<v.requestedAt-60000)
+    return false;
+   // A separate immutable receipt preserves the actual conclusion, even failure.
+   const done=path.join(directory,'observer-recovery-terminal-'+v.slot+'.json');
+   try{exclusive(done,{...r,conclusion:run.conclusion??null});}
+   catch(e){if(e.code!=='EEXIST')throw e;
+    const old=JSON.parse(fs.readFileSync(done,'utf8'));
+    if(old.requestId!==r.requestId||old.runId!==r.runId||old.conclusion!==(run.conclusion??null))throw e;
+   }
+   // Only the verified single Watchdog owner may retire its matching intent.
+   if(readPending()?.requestId!==v.requestId)throw Error('OBSERVER_CLAIM_CHANGED');
+   fs.unlinkSync(pending);return true;
+  }
+ };
+}
+
+export async function recoverObserverOnce({snapshot,journal,io}){
+ try{
+  const pending=journal.read();
+  if(pending){
+   const receipt=journal.accepted(pending);
+   if(!receipt)return {status:'OUTCOME_UNKNOWN',code:'OBSERVER_NO_REPLAY'};
+   const run=await io.readRun(receipt.runId);
+   return journal.finish(pending,run)?
+    {status:'TERMINAL',runId:receipt.runId,conclusion:run.conclusion??null}:
+    {status:'PENDING',runId:receipt.runId};
+  }
+  const decision=decideObserverRecovery(snapshot);
+  if(decision.action!=='CANDIDATE_ONLY')return {status:'NO_ACTION',code:decision.reason};
+  // This is an explicit adapter contract, not permission inferred from a GET.
+  const auth=await io.authorization();
+  if(auth?.verified!==true||auth.actionsWrite!==true||auth.ownerId!==OWNER_ID||
+     auth.ownerLogin!==OWNER||auth.repositoryId!==REPO_ID)
+   return {status:'NO_ACTION',code:'OBSERVER_AUTH_UNVERIFIED'};
+  const fresh=await io.readSnapshot();
+  const next=decideObserverRecovery(fresh);
+  if(next.action!=='CANDIDATE_ONLY'||next.slot!==decision.slot)
+   return {status:'NO_ACTION',code:'OBSERVER_SNAPSHOT_CHANGED'};
+  const intent=journal.claim(next.slot,fresh.now);
+  if(!intent)return {status:'NO_ACTION',code:'OBSERVER_ALREADY_CLAIMED'};
+  try{
+   const response=await io.dispatch({workflowId:420165650,ref:'main'});
+   journal.recordAccepted(intent,response?.workflow_run_id);
+   return {status:'ACCEPTED',runId:response.workflow_run_id};
+  }catch{
+   return {status:'OUTCOME_UNKNOWN',code:'OBSERVER_NO_REPLAY'};
+  }
+ }catch{
+  return {status:'NO_ACTION',code:'OBSERVER_ADAPTER_UNVERIFIED'};
+ }
+}
+
 function workflowActive(){return JSON.parse(execFileSync(gh,['api','repos/ansqhd5774-Choi/zgmini-pc-control/actions/workflows/pc-job.yml'],{encoding:'utf8',windowsHide:true,timeout:20000})).state==='active';}
 function verifyController(){
  const host=read(path.join(control,'host.json'));
