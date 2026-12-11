@@ -1,0 +1,29 @@
+{
+  "schema": "ZGMINI_PC_MAINTENANCE_RESULT_V1",
+  "requestId": "1883d248-6821-4b09-8a09-202612110001",
+  "targetControllerSha": null,
+  "writerEffectSha256": "b091411fcb4c6fcfe88fcb6053deecd4b0534669301e042baa0a3d281de906e0",
+  "writerStatus": null,
+  "writerManifestSha256": null,
+  "writerSourceSha": null,
+  "writerCandidateSourceSha": null,
+  "writerFileCount": null,
+  "importDiagnostics": {
+    "code": "WRITER_B_IMPORT_MISSING_DEPENDENCY_STOP",
+    "diagnostic": {
+      "sourceKind": "APPROVED_AFTER",
+      "sourcePath": "lib/company-public-directory.mjs",
+      "dependencyPath": "lib/company-detail-route.mjs",
+      "reason": "NOT_FOUND"
+    }
+  },
+  "automaticRetryAllowed": false,
+  "status": "BLOCKED",
+  "code": "WRITER_B_IMPORT_MISSING_DEPENDENCY_STOP",
+  "lastPass": "REQUEST_MANIFEST_AND_UNIQUE_CLAIM_VALIDATED",
+  "firstFail": "WRITER_B_IMPORT_MISSING_DEPENDENCY_STOP",
+  "actualControllerSha": null,
+  "recoverySha": null,
+  "protectedStateUnchanged": null,
+  "workflowEnabled": null
+}
