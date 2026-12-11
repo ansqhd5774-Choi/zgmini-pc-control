@@ -619,13 +619,56 @@ function Get-ZgRateTrend($Name,$Remaining,$Reset,$At) {
     if ($Remaining -eq 0) { return $null }
     return $Old.Rate
 }
-function Get-ZgRunnerLogState($Lines) {
-    $State='UNKNOWN'
+function Get-ZgRunnerLogState($Lines,[string]$State='UNKNOWN') {
     foreach ($Line in $Lines) {
         if ($Line -match '(?i)session deleted|runner connect error|connection.*fail|session.*fail|HTTP Status: (Conflict|Unauthorized|Forbidden)|reconnecting') { $State='ERROR' }
         elseif ($Line -match '(?i)listening for jobs|runner reconnected') { $State='CONNECTED_RECORDED' }
     }
     return $State
+}
+# Scan in file order without retaining the full log or losing older decisive records.
+# A stable file observation is not evidence of a live connection.
+function Get-ZgRunnerLogFileState([string]$Path,[datetime]$ListenerStartUtc) {
+    $Stream=$null; $Reader=$null
+    try {
+        $Before=Get-Item -LiteralPath $Path -ErrorAction Stop
+        if ($Before.PSIsContainer -or $Before.Length -gt 33554432 -or
+            ($Before.Attributes -band [IO.FileAttributes]::ReparsePoint) -or
+            $Before.LastWriteTimeUtc -lt $ListenerStartUtc) { return 'UNKNOWN' }
+        for ($Parent=$Before.Directory; $null -ne $Parent; $Parent=$Parent.Parent) {
+            if ($Parent.Attributes -band [IO.FileAttributes]::ReparsePoint) { return 'UNKNOWN' }
+        }
+        $M=[regex]::Match($Before.Name,'^Runner_(\d{8}-\d{6})-utc\.log$')
+        if (!$M.Success) { return 'UNKNOWN' }
+        $LogStart=[datetime]::ParseExact($M.Groups[1].Value,'yyyyMMdd-HHmmss',[Globalization.CultureInfo]::InvariantCulture,[Globalization.DateTimeStyles]::AssumeUniversal).ToUniversalTime()
+        if ($LogStart -lt $ListenerStartUtc.AddSeconds(-10)) { return 'UNKNOWN' }
+        $Length=$Before.Length
+        $Modified=$Before.LastWriteTimeUtc.Ticks
+        $Created=$Before.CreationTimeUtc.Ticks
+        # Do not share delete: replacement during the open handle must fail.
+        $Stream=[IO.File]::Open($Path,[IO.FileMode]::Open,[IO.FileAccess]::Read,[IO.FileShare]::ReadWrite)
+        if ($Stream.Length -ne $Length) { return 'UNKNOWN' }
+        $Reader=[IO.StreamReader]::new($Stream,[Text.Encoding]::Default,$true,4096,$true)
+        $State='UNKNOWN'
+        $ErrorPattern=[regex]::new('(?i)session deleted|runner connect error|connection.*fail|session.*fail|HTTP Status: (Conflict|Unauthorized|Forbidden)|reconnecting')
+        $ConnectPattern=[regex]::new('(?i)listening for jobs|runner reconnected')
+        while (!$Reader.EndOfStream) {
+            if ($Stream.Length -ne $Length -or $Stream.Position -gt $Length) { return 'UNKNOWN' }
+            $Line=$Reader.ReadLine()
+            if ($null -eq $Line) { break }
+            if ($ErrorPattern.IsMatch($Line)) { $State='ERROR' }
+            elseif ($ConnectPattern.IsMatch($Line)) { $State='CONNECTED_RECORDED' }
+        }
+        $After=Get-Item -LiteralPath $Path -ErrorAction Stop
+        if ($Stream.Length -ne $Length -or $After.Length -ne $Length -or
+            $After.LastWriteTimeUtc.Ticks -ne $Modified -or $After.CreationTimeUtc.Ticks -ne $Created -or
+            ($After.Attributes -band [IO.FileAttributes]::ReparsePoint)) { return 'UNKNOWN' }
+        return $State
+    } catch { return 'UNKNOWN' }
+    finally {
+        if ($Reader) { $Reader.Dispose() }
+        if ($Stream) { $Stream.Dispose() }
+    }
 }
 function Get-ZgRunnerEvidenceRows($Snapshot,$Inventory) {
     foreach ($Dir in $Inventory.Registered) {
@@ -648,7 +691,7 @@ function Get-ZgRunnerEvidenceRows($Snapshot,$Inventory) {
                     if ($M.Success) {
                         $LogStart=[datetime]::ParseExact($M.Groups[1].Value,'yyyyMMdd-HHmmss',[Globalization.CultureInfo]::InvariantCulture,[Globalization.DateTimeStyles]::AssumeUniversal).ToUniversalTime()
                         if ($LogStart -ge ([datetime]$Live[0].Started).ToUniversalTime().AddSeconds(-10)) {
-                            $State=Get-ZgRunnerLogState @(if ($Log.Length -le 2097152) { Get-Content -LiteralPath $Log.FullName -ErrorAction Stop } else { Get-Content -LiteralPath $Log.FullName -Tail 400 -ErrorAction Stop })
+                            $State=Get-ZgRunnerLogFileState $Log.FullName (([datetime]$Live[0].Started).ToUniversalTime())
                         }
                     }
                 }
