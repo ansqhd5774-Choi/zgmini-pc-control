@@ -1641,28 +1641,28 @@ function Show-ZgFunctionalDetails($Public) {
 }
 
 function Show-ZgProviderHealth {
-    Write-Host '[외부 데이터 공급자 연결 상태]' -ForegroundColor Cyan
+    Write-Host '[외부 데이터 공급자]' -ForegroundColor Cyan
     $public=Get-ZgProviderPublicState
     if ($public.Data) {
-        foreach ($pair in @(@('API',$public.Data.Api),@('HTTP',$public.Data.Http))) {
-            $v=$pair[1]
-            $color=if ($v.failed -gt 0) {'Red'} elseif ($v.partial -gt 0 -or $v.unknown -gt 0) {'Yellow'} else {'Green'}
-            Write-Host ("{0} {1}/{2} | 장애 {3} | 부분 {4} | 미확인 {5}" -f $pair[0],$v.normal,$v.total,$v.failed,$v.partial,$v.unknown) -ForegroundColor $color
-        }
-        Write-Host ('게시 관측: '+(Format-ZgProviderTime $public.Data.At))
-    } else {Write-Host ('집계 조회 미확인: '+$public.Status) -ForegroundColor Yellow}
-    Show-ZgFunctionalDetails $public
-    $alerts=Get-ZgTransportAlerts
-    Write-Host '[별도 통신 장애 기록 - 기능별 집계와 중복 합산하지 않음]' -ForegroundColor Cyan
-    if ($alerts.Status -ne 'OBSERVED') {Write-Host ('통신 원장 조회: '+$alerts.Status) -ForegroundColor Yellow}
-    elseif (!$alerts.Active.Count) {Write-Host '기록된 활성 통신 장애 0' -ForegroundColor Green}
-    foreach ($v in $alerts.Active) {
-        Write-Host ("{0} | 코드 {1} | 요청 ID {2}" -f $v.HostName,$v.Code,$v.Route) -ForegroundColor Red
-        Write-Host ("  최초 {0} | 최근 {1} | 경과 {2}초 | 미복구" -f (Format-ZgProviderTime $v.First),(Format-ZgProviderTime $v.Last),$v.Seconds)
+        $api=$public.Data.Api
+        $http=$public.Data.Http
+        Write-Host ("API {0}/{1} | HTTP {2}/{3}" -f $api.normal,$api.total,$http.normal,$http.total)
+        Write-Host ("장애 {0} | 부분 {1} | 미확인 {2}" -f ($api.failed+$http.failed),($api.partial+$http.partial),($api.unknown+$http.unknown))
+    } else {
+        Write-Host ('집계 조회 미확인: '+$public.Status) -ForegroundColor Yellow
     }
-    foreach ($v in $alerts.Recovered) {
-        $duration=if ($null -eq $v.Seconds) {'미확인'} else {"$($v.Seconds)초"}
-        Write-Host ("최근 복구 {0} | 코드 {1} | 요청 ID {2} | 최초 {3} | 복구 {4} | 지속 {5}" -f $v.HostName,$v.Code,$v.Route,(Format-ZgProviderTime $v.First),(Format-ZgProviderTime $v.Last),$duration) -ForegroundColor DarkCyan
+
+    $alerts=Get-ZgTransportAlerts
+    if ($alerts.Status -ne 'OBSERVED') {
+        Write-Host ('통신 장애 조회 미확인: '+$alerts.Status) -ForegroundColor Yellow
+    } else {
+        $providers=@($alerts.Active | Group-Object HostName | Sort-Object Name)
+        for ($i=0; $i -lt $providers.Count; $i++) {
+            $provider=$providers[$i]
+            $codes=@($provider.Group | ForEach-Object {$_.Code} | Sort-Object -Unique)
+            $codeText=if ($codes.Count -eq 1) {$codes[0]} else {$codes -join ','}
+            Write-Host ("- 장애 {0} | {1} | HTTP {2}" -f ($i+1),$provider.Name,$codeText) -ForegroundColor Red
+        }
     }
     Write-Host ''
 }
