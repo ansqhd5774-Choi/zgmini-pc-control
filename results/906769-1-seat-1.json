@@ -1,0 +1,73 @@
+{
+  "schema": "ZGMINI_PC_RESULT_V1",
+  "executionRoute": "INDEPENDENT_WATCHDOG",
+  "jobId": "run-906769-1-seat-1",
+  "requestId": "pc-2223-consumption-backcast-core-status-20261211-01",
+  "operation": "core-status",
+  "seat": 1,
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "sourceBranch": "main",
+  "requestedSourceSha": "7765824c769ac74b77f8c8a7aef3ce67b9e08b1c",
+  "status": "PASS",
+  "code": "PUBLIC_RESULT_CODE_REDACTED",
+  "actualExecutionSha": "fd0b6ddaefcf3399efc9f6322f699216ad353bee",
+  "nativeCore": {
+    "status": "PASS",
+    "mode": "NATIVE",
+    "code": "NATIVE_CORE_OBSERVED",
+    "legacySourceSha": "72e78ff9fa311840b573973198db2a48fdda76ad",
+    "selected": {
+      "status": "VERIFIED",
+      "sourceSha": "37926966637e7cb7e40a1c269f9f3cbd772716b3",
+      "manifestSha256": "a938e30ee17490594200e273e1d1cb03d6ac53bbcd6042fa1ef28b4d79626075",
+      "taskDefinitionSha256": "721de2326f827d2d09cfb16b5053e73e46f84ec19e21a3cbfad061e0799e7c39",
+      "requestId": "22230000-1211-4a91-8b22-202612110001",
+      "activationId": "22230000-1211-4a91-8b22-202612110001"
+    },
+    "active": {
+      "status": "VERIFIED",
+      "verified": true,
+      "sourceSha": "37926966637e7cb7e40a1c269f9f3cbd772716b3",
+      "manifestSha256": "a938e30ee17490594200e273e1d1cb03d6ac53bbcd6042fa1ef28b4d79626075",
+      "pid": 9744,
+      "createdAtMs": 1796962806155,
+      "nativeRunId": "6d410e80-cb31-4499-9cc7-6c4d0cf0f072",
+      "taskOriginVerified": true
+    },
+    "selectedDiffersFromActive": false,
+    "completed": {
+      "status": "VERIFIED",
+      "code": "NATIVE_CORE_COMPLETED_LINEAGE_VERIFIED",
+      "lineageVerified": true,
+      "sourceSha": "bdc32b0cac7ea6a358c3f89082a649eb0b890953",
+      "manifestSha256": "27c813c26a850521061d193b70de58254b98b8581d54b4cb23a26be69ce640e3",
+      "coreCycleId": "4fe0edcf-dbba-4221-b86a-b4cabf70c46a",
+      "nativeRunId": "a1dabb87-e67a-46b7-8f67-b08bb3557834",
+      "pid": 34824,
+      "createdAtMs": 1796961004057,
+      "startedAt": "2026-12-11T03:50:05.683Z",
+      "finalReportAt": "2026-12-11T04:02:02.820Z",
+      "processExitAt": null,
+      "processExitTimeVerified": false,
+      "collectionStatus": "COMPLETE",
+      "writerStatus": "VERIFIED",
+      "cycleStatus": "COMPLETE",
+      "collectionExit": 0,
+      "publicationExit": 0,
+      "allBusinessDataVerified": true
+    },
+    "policyEnabled": true,
+    "operationalWrites": 0,
+    "providerCalls": 0,
+    "d1Writes": 0,
+    "sqliteOpened": false
+  },
+  "operationalWrites": 0,
+  "providerCalls": 0,
+  "d1Writes": 0,
+  "sqliteOpened": false,
+  "reportTransfer": {
+    "status": "NATIVE_SUMMARY",
+    "code": "FIXED_NATIVE_PROJECTION"
+  }
+}
