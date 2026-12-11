@@ -1,0 +1,69 @@
+{
+  "schema": "ZGMINI_WRITER_PREIMAGE_SCOPE_APPROVAL_V1",
+  "status": "APPROVED_A_READONLY",
+  "scope": "PC_WRITER_APPROVED_SOURCE_PREIMAGE",
+  "sourceRoot": "projects/zgmini-earnings-history-pc-release",
+  "files": [
+    {
+      "path": "lib/company-submissions-refresh.mjs",
+      "change": "A"
+    },
+    {
+      "path": "lib/ionq-submissions-public.mjs",
+      "change": "A"
+    },
+    {
+      "path": "scripts/pc-writer/company-submissions-core-bridge.mjs",
+      "change": "A"
+    },
+    {
+      "path": "scripts/pc-writer/company-submissions-publication-store.mjs",
+      "change": "A"
+    },
+    {
+      "path": "scripts/pc-writer/company-submissions-publication.mjs",
+      "change": "A"
+    },
+    {
+      "path": "scripts/pc-writer/company-submissions-refresh-store.mjs",
+      "change": "A"
+    },
+    {
+      "path": "scripts/pc-writer/collect-local.mjs",
+      "change": "M",
+      "nativeAfter": {
+        "insertions": [
+          {
+            "anchor": "  let ionqSubmissions={status:'SKIPPED_NON_CORE',providerRequests:0};",
+            "position": "after",
+            "text": "  let ionqSubmissionsRefresh={status:'SKIPPED_NON_CORE',providerRequests:0};\n"
+          },
+          {
+            "anchor": "   }catch{ionqSubmissions={status:'FAILED_PRESERVE_EXISTING',providerRequests:0};}",
+            "position": "after",
+            "text": "   // Keep first intake; refresh only the approved retained issuer via the same guarded fetch.\n   try{\n    const {ACTIVE_COMPANY_SUBMISSIONS,refreshRegisteredCompanySubmissions}=await import('./company-submissions-core-bridge.mjs');\n    ionqSubmissionsRefresh=await refreshRegisteredCompanySubmissions({base,identity:ACTIVE_COMPANY_SUBMISSIONS[0],initial:ionqSubmissions,guard:inspectSecGuardRuntimeContext(),fetchImpl:globalThis.fetch});\n   }catch{ionqSubmissionsRefresh={status:'SUBMISSIONS_REFRESH_UNVERIFIED',providerRequests:null};}\n"
+          },
+          {
+            "anchor": "  report.ionqSubmissions=ionqSubmissions;",
+            "position": "after",
+            "text": "  report.ionqSubmissionsRefresh=ionqSubmissionsRefresh;\n"
+          }
+        ]
+      }
+    },
+    {
+      "path": "scripts/pc-writer/run-local.mjs",
+      "change": "M",
+      "nativeAfter": {
+        "insertions": [
+          {
+            "anchor": "  // Reuse the existing public snapshot table; publish only the bounded display score.",
+            "position": "before",
+            "text": "  // #1883: stored SEC filing list, independent of the three financial outputs.\n  try{\n   const {ACTIVE_COMPANY_SUBMISSIONS,publishRegisteredCompanySubmissions}=await import('./company-submissions-core-bridge.mjs');\n   report.ionqSubmissions=await publishRegisteredCompanySubmissions({base,identity:ACTIVE_COMPANY_SUBMISSIONS[0],remote,coreDb:config.core,now});\n  }catch{report.ionqSubmissions={status:'SUBMISSIONS_PUBLICATION_UNVERIFIED',providerCalls:0,d1Writes:null};}\n"
+          }
+        ]
+      }
+    }
+  ],
+  "allowOtherPaths": false
+}
