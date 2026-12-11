@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
-import {atomicBytes,compareAndSwapWriterConfigSource,compareAndSwapVersionedWriterConfigSource,buildVersionedConfigBootstrap,compareAndSwapWriterConfigBootstrap} from './config-source-cas.mjs';
+import {replaceConfigOnly,atomicBytes,compareAndSwapWriterConfigSource,compareAndSwapVersionedWriterConfigSource,buildVersionedConfigBootstrap,compareAndSwapWriterConfigBootstrap} from './config-source-cas.mjs';
 const A='a'.repeat(40),B='b'.repeat(40),C='c'.repeat(40);
 function setup(t){
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'zgmini-cas-5900-'));
@@ -144,4 +144,31 @@ test('bootstrap cannot replay after completed config CAS',t=>{
  const s=bootstrapFixture(t);compareAndSwapWriterConfigBootstrap(s.args);const after=fs.readFileSync(s.file);
  assert.throws(()=>compareAndSwapWriterConfigBootstrap(s.args),{code:'WRITER_B_CONFIG_EXTERNAL_DRIFT_STOP'});
  assert.deepEqual(fs.readFileSync(s.file),after);assert.equal(s.receipts.length,1);
+});
+
+test('root source transition preserves nested Native selectors and all other bytes',()=>{
+ const raw=Buffer.from('{\r\n "coreRelease":{"source":"'+A+'"},\r\n "source" : "'+A+'", "coreReleaseInstall":{"source":"'+C+'"}, "other":[{"source":"'+B+'"}], "note":"\\"source\\":\\"'+A+'\\""\r\n}\r\n');
+ const expected=Buffer.from(raw.toString().replace('"source" : "'+A+'"','"source" : "'+B+'"'));
+ assert.deepEqual(replaceConfigOnly(raw,A,B),expected);
+ assert.deepEqual(replaceConfigOnly(raw,A,A),raw);
+ assert.deepEqual(replaceConfigOnly(expected,B,A),raw);
+});
+test('duplicate root source including escaped keys remains rejected',()=>{
+ for(const raw of ['{"source":"'+A+'","source":"'+A+'"}',
+  '{"source":"'+A+'","\\u0073ource":"'+A+'"}',
+  '{"source":null,"source":"'+A+'"}',
+  '{"source":"'+A+'","source":null}',
+  '{"coreRelease":{"source":"'+A+'"}}',
+  '{"source":1,"coreRelease":{"source":"'+A+'"}}']){
+  assert.throws(()=>replaceConfigOnly(Buffer.from(raw),A,B),{code:'WRITER_B_CONFIG_CAS_STOP'});
+ }
+});
+test('escaped root property name is preserved and only literal value changes',()=>{
+ const raw=Buffer.from('{"\\u0073ource":"'+A+'","nested":{"source":"'+A+'"}}');
+ assert.deepEqual(replaceConfigOnly(raw,A,B),Buffer.from('{"\\u0073ource":"'+B+'","nested":{"source":"'+A+'"}}'));
+});
+test('invalid target SHA and malformed UTF8 are not rewritten',()=>{
+ assert.throws(()=>replaceConfigOnly(Buffer.from('{"source":"'+A+'"}'),A,'invalid'),{code:'WRITER_B_CONFIG_CAS_STOP'});
+ const raw=Buffer.concat([Buffer.from('{"source":"'+A+'","note":"'),Buffer.from([255]),Buffer.from('"}')]);
+ assert.throws(()=>replaceConfigOnly(raw,A,B),{code:'WRITER_B_CONFIG_CAS_STOP'});
 });
