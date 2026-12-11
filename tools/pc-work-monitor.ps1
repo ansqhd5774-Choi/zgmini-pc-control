@@ -650,11 +650,14 @@ function Get-ZgRunnerLogFileState([string]$Path,[datetime]$ListenerStartUtc) {
         if ($Stream.Length -ne $Length) { return 'UNKNOWN' }
         $Reader=[IO.StreamReader]::new($Stream,[Text.Encoding]::Default,$true,4096,$true)
         $State='UNKNOWN'
+        $ErrorPattern=[regex]::new('(?i)session deleted|runner connect error|connection.*fail|session.*fail|HTTP Status: (Conflict|Unauthorized|Forbidden)|reconnecting')
+        $ConnectPattern=[regex]::new('(?i)listening for jobs|runner reconnected')
         while (!$Reader.EndOfStream) {
             if ($Stream.Length -ne $Length -or $Stream.Position -gt $Length) { return 'UNKNOWN' }
             $Line=$Reader.ReadLine()
             if ($null -eq $Line) { break }
-            $State=Get-ZgRunnerLogState @($Line) $State
+            if ($ErrorPattern.IsMatch($Line)) { $State='ERROR' }
+            elseif ($ConnectPattern.IsMatch($Line)) { $State='CONNECTED_RECORDED' }
         }
         $After=Get-Item -LiteralPath $Path -ErrorAction Stop
         if ($Stream.Length -ne $Length -or $After.Length -ne $Length -or
