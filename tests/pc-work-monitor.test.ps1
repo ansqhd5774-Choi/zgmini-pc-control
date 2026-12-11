@@ -300,4 +300,52 @@ $x=Convert-ZgTransportAlerts $state $pn
 Assert-Monitor ($null -eq $x.Recovered[0].First -and $null -eq $x.Recovered[0].Seconds) 'truncated recovery has unknown duration'
 Assert-Monitor ((Convert-ZgTransportAlerts $null $pn).Status -eq 'UNAVAILABLE') 'missing alert state not healthy'
 
+
+# Execute the exact embedded reader with a disposable SQLite fixture when Node supports node:sqlite.
+$fixtureNode=Get-Command node.exe -ErrorAction SilentlyContinue
+if (!$fixtureNode) {$fixtureNode=Get-Command node -ErrorAction SilentlyContinue}
+if ($fixtureNode) {
+    & $fixtureNode.Source --no-warnings -e "require('node:sqlite')" 2>$null
+    if ($LASTEXITCODE -eq 0) {
+        $source=Get-Content -LiteralPath (Join-Path $PSScriptRoot '../tools/pc-work-monitor.ps1') -Raw
+        $reader=[regex]::Match($source,"(?s)const \{DatabaseSync\}=require\('node:sqlite'\);.*?process\.exitCode=1\}")
+        Assert-Monitor ($reader.Success) 'exact embedded SQLite reader located'
+        $fixtureDir=Join-Path $env:TEMP ('zgmini-provider-fixture-'+[guid]::NewGuid().ToString('N'))
+        $oldDb=$env:ZG_MONITOR_DB;$oldExpected=$env:ZG_MONITOR_EXPECTED
+        try {
+            New-Item -ItemType Directory -Path $fixtureDir | Out-Null
+            $env:ZG_MONITOR_DB=Join-Path $fixtureDir 'core.sqlite'
+            $setup=@'
+const {DatabaseSync}=require('node:sqlite');
+const db=new DatabaseSync(process.env.ZG_MONITOR_DB);
+const now=Date.parse('2026-12-11T10:00:00Z');
+const out={version:1,source:'PC_FUNCTIONAL_PROVIDER_V1',inventoryComplete:true,observedAt:new Date(now).toISOString(),api:{normal:0,failed:0,partial:0,unknown:1,total:1},http:{normal:1,failed:0,partial:0,unknown:0,total:1}};
+const input={observedAt:out.observedAt,inventoryComplete:true,publicationEligible:true,historicalAudit:false,roster:[{host:'api.example.com',method:'API',requiredRoles:['theme'],lifecycle:'ACTIVE'},{host:'www.example.com',method:'HTTP',requiredRoles:['calendar'],lifecycle:'ACTIVE'}],evidence:[{host:'www.example.com',method:'HTTP',role:'calendar',verdict:'NORMAL',observedAt:now-1000,validThrough:now+1000,outputVerified:true}]};
+db.exec('CREATE TABLE public_feed_snapshots_v1(kind TEXT,feed_key TEXT,snapshot_key TEXT,body TEXT,stored_at TEXT)');
+const st=db.prepare('INSERT INTO public_feed_snapshots_v1 VALUES(?,?,?,?,?)');
+st.run('input','functional-provider-evidence-v1','current',JSON.stringify(input),out.observedAt);
+st.run('output','functional-connection-health-v1','current',JSON.stringify(out),out.observedAt);
+db.close();console.log(JSON.stringify(out));
+'@
+            $env:ZG_MONITOR_EXPECTED=($setup | & $fixtureNode.Source --no-warnings -)
+            Assert-Monitor ($LASTEXITCODE -eq 0) 'fixture database created'
+            $before=(Get-FileHash -LiteralPath $env:ZG_MONITOR_DB -Algorithm SHA256).Hash
+            $result=$reader.Value | & $fixtureNode.Source --no-warnings -
+            $exit=$LASTEXITCODE;$v=$result | ConvertFrom-Json
+            Assert-Monitor ($exit -eq 0 -and $v.status -eq 'VERIFIED' -and $v.rows.Count -eq 1) 'exact reader replays fixture'
+            Assert-Monitor ($v.rows[0].roles[0].code -eq 'MISSING_ROLE_EVIDENCE') 'missing role evidence identified'
+            Assert-Monitor ((Get-FileHash -LiteralPath $env:ZG_MONITOR_DB -Algorithm SHA256).Hash -eq $before) 'fixture database bytes unchanged'
+            $expected=$env:ZG_MONITOR_EXPECTED | ConvertFrom-Json
+            $expected.api.normal=1;$expected.api.unknown=0
+            $env:ZG_MONITOR_EXPECTED=$expected | ConvertTo-Json -Depth 5 -Compress
+            $result=$reader.Value | & $fixtureNode.Source --no-warnings -
+            $exit=$LASTEXITCODE
+            Assert-Monitor ($exit -ne 0 -and ($result | ConvertFrom-Json).status -eq 'UNVERIFIED') 'public mismatch rejects local detail'
+        } finally {
+            $env:ZG_MONITOR_DB=$oldDb;$env:ZG_MONITOR_EXPECTED=$oldExpected
+            Remove-Item -LiteralPath $fixtureDir -Recurse -Force
+        }
+    } else {Write-Output 'SKIP: node:sqlite unavailable'}
+} else {Write-Output 'SKIP: node executable unavailable'}
+
 Write-Output "PASS: $checks monitoring assertions"
