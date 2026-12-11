@@ -33,3 +33,24 @@ test('Native Task snapshot accepts only cadence drift against the authenticated 
  const wide=b=>Buffer.concat([Buffer.from([255,254]),Buffer.from(b.toString(),'utf16le')]);
  assert.equal(sameNativeTaskExceptCadence(wide(old),wide(current)),true);
 });
+
+
+test('Legacy effect exact replacements only; Native effects and extra grants refused',async()=>{
+ const {validateLegacyEffect}=await import('./legacy-effect-contract.mjs');
+ const e={...effect(),schema:'ZGMINI_WRITER_LEGACY_EFFECT_V1',mode:'ACTIVATE',files:[{path:'scripts/pc-writer/run-local.mjs',change:'M',afterSha256:'d'.repeat(64)}]};
+ assert.equal(validateLegacyEffect(e),e);
+ for(const delta of [{schema:'ZGMINI_WRITER_NATIVE_CORE_EFFECT_V1'},{mode:'RESTORE'},{command:'x'},{sourceRoot:'x'},{allowTaskDefinitionChanges:true},{files:[]},{files:[{...e.files[0],change:'A'}]},{files:[{...e.files[0],afterSha256:'bad'}]},{files:[{...e.files[0],path:'../x.mjs'}]},{files:[e.files[0],{...e.files[0],path:e.files[0].path.toUpperCase()}]}])assert.throws(()=>validateLegacyEffect({...e,...delta}));
+ assert.throws(()=>validateNativeCoreEffect(e));
+});
+test('Legacy effect must match exact authenticated A file scope and clean preimage metadata',async()=>{
+ const {assertLegacyEffectScope}=await import('./legacy-effect-contract.mjs');
+ const e={...effect(),schema:'ZGMINI_WRITER_LEGACY_EFFECT_V1',mode:'ACTIVATE',files:[{path:'scripts/pc-writer/run-local.mjs',change:'M',afterSha256:'d'.repeat(64)}]};
+ const request={sourceSha:e.candidateSourceSha,requestId:e.preimageRequestId,preimageManifestPath:e.preimageManifestPath,preimageManifestSha256:e.preimageManifestSha256};
+ const scope={manifestPath:e.preimageManifestPath,manifestSha256:e.preimageManifestSha256,files:[{path:e.files[0].path,change:'M'}]};
+ const row={path:e.files[0].path,expectedEffect:'M',exists:true,state:'PRESENT',trackedDirty:false,sha256:'e'.repeat(64)};
+ const result={scopedPreimage:{files:[row]}};
+ assert.equal(assertLegacyEffectScope(e,{request,scope,result}),e);
+ for(const delta of [{trackedDirty:true},{exists:false},{sha256:null},{path:'scripts/pc-writer/other.mjs'},{expectedEffect:'A'}])assert.throws(()=>assertLegacyEffectScope(e,{request,scope,result:{scopedPreimage:{files:[{...row,...delta}]}}}),{code:'WRITER_LEGACY_A_SCOPE_STOP'});
+ assert.throws(()=>assertLegacyEffectScope(e,{request:{...request,sourceSha:'f'.repeat(40)},scope,result}));
+ assert.throws(()=>assertLegacyEffectScope(e,{request,scope:{...scope,files:[...scope.files,...scope.files]},result}));
+});
