@@ -1,0 +1,76 @@
+{
+  "schema": "ZGMINI_WRITER_NATIVE_CORE_EFFECT_V1",
+  "mode": "ACTIVATE",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "candidateSourceSha": "249a7e4345579fe0a41d028500aa4590c7fab650",
+  "preimageIssueNumber": 6821,
+  "preimageRequestId": "pc-1883-d248-native-after-20261211-02",
+  "preimageManifestPath": "approvals/writer-preimage/company-registry-d248-native-after-1883-20261211.json",
+  "preimageManifestSha256": "6cd0b8001354fe25b5d44b79f44bd4b27498bf1c57a1d73aeb26d5b81c8e3db4",
+  "preimageExecutionSha": "fd0b6ddaefcf3399efc9f6322f699216ad353bee",
+  "files": [
+    {
+      "path": "lib/company-public-directory.mjs",
+      "change": "A",
+      "afterSha256": "d25f0793297788a4df8d95dec1221a7ac2ccdc601128f291099372c27e8666af"
+    },
+    {
+      "path": "lib/company-registered-work.mjs",
+      "change": "A",
+      "afterSha256": "dbb304eb90af601f3f9aaa29b0c0ec00e23b002feb65579e8faa131a6e442656"
+    },
+    {
+      "path": "lib/company-stored-registry.mjs",
+      "change": "A",
+      "afterSha256": "7888cbbf1796ec786d616bdd2a238367e4dd3cf1e29a8352e839cdde07b46d5e"
+    },
+    {
+      "path": "lib/company-submissions-refresh.mjs",
+      "change": "M",
+      "afterSha256": "46988a1f9b56df43f63fb23ddd1cb852fe70ed87c2861d9d18dff223ceee95b7"
+    },
+    {
+      "path": "scripts/pc-writer/collect-local.mjs",
+      "change": "M",
+      "afterSha256": "4338888839f8b91081deee5f52be0a0cd3d84fa71e812861b12e35cf50476759"
+    },
+    {
+      "path": "scripts/pc-writer/company-directory-publication-store.mjs",
+      "change": "A",
+      "afterSha256": "a632a0fc4993cf1b3367c0557f6026baf16fae53f72200c36a56d33235744f96"
+    },
+    {
+      "path": "scripts/pc-writer/company-directory-publication.mjs",
+      "change": "A",
+      "afterSha256": "743be19f529babbb2c635dfc355e8d926923d70525ca5c5bf0a658997ece549a"
+    },
+    {
+      "path": "scripts/pc-writer/company-submissions-core-bridge.mjs",
+      "change": "M",
+      "afterSha256": "41083a4d10554f85e60de3c2b194a4f809ee07f3da104f0728b3bbee0de5905f"
+    },
+    {
+      "path": "scripts/pc-writer/run-local.mjs",
+      "change": "M",
+      "afterSha256": "d96433a8d71dbb924b866e79bb5626cc79ce7a581453a4f556b9f71dd6a24bc5",
+      "candidateSha256": "92536844280cbb528906f9e2d375bff8928d5aa1ac25fccdf36435bd29fee360",
+      "insertions": [
+        {
+          "anchor": "   const {publishRegisteredCompanySubmissionsBatch}=await import('./company-submissions-core-bridge.mjs');",
+          "position": "replace-exact",
+          "text": "   const {publishCompanySubmissionsCycle}=await import('./company-submissions-core-bridge.mjs');\n"
+        },
+        {
+          "anchor": "   report.companySubmissions=await publishRegisteredCompanySubmissionsBatch({base,remote,coreDb:config.core,now});",
+          "position": "replace-exact",
+          "text": "   report.companySubmissions=await publishCompanySubmissionsCycle({base,remote,coreDb:config.core,now});\n"
+        },
+        {
+          "anchor": "  // Reuse the existing public snapshot table; publish only the bounded display score.",
+          "position": "before",
+          "text": "  // D248: independent directory output; no candidate-only publication authority.\n  await attemptOutput(report,'company-directory-publication',async()=>{\n   const {publishCompanyDirectoryCycle}=await import('./company-submissions-core-bridge.mjs');\n   report.companyDirectory=await publishCompanyDirectoryCycle({base,remote,coreDb:config.core,now});\n  });\n"
+        }
+      ]
+    }
+  ]
+}
