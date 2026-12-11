@@ -11,11 +11,27 @@ const digest=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
 export function replaceConfigOnly(raw,from,to){
  const text=raw.toString('utf8');
- const matches=[...text.matchAll(/"source"\s*:\s*"([a-f0-9]{40})"/gi)];
- need(matches.length===1&&matches[0][1]===from,'WRITER_B_CONFIG_CAS_STOP');
- const swapped=text.slice(0,matches[0].index)+matches[0][0].replace(from,to)+
-  text.slice(matches[0].index+matches[0][0].length);
- const oldJson=JSON.parse(text),newJson=JSON.parse(swapped);
+ need(Buffer.from(text,'utf8').equals(raw)&&sha(from)&&sha(to),'WRITER_B_CONFIG_CAS_STOP');
+ const oldJson=JSON.parse(text);
+ need(oldJson!==null&&typeof oldJson==='object'&&!Array.isArray(oldJson)&&oldJson.source===from,'WRITER_B_CONFIG_CAS_STOP');
+ // JSON has already been parsed. Tokenize strings and structural delimiters
+ // to locate exactly one root property, not a nested selector or string text.
+ const tokens=[...text.matchAll(/"(?:\\[\s\S]|[^"\\])*"|[{}\[\]:,]/g)];
+ let depth=0;const matches=[];
+ for(let i=0;i<tokens.length;i++){
+  const token=tokens[i][0];
+  if(token==='{'||token==='['){depth++;continue;}
+  if(token==='}'||token===']'){depth--;continue;}
+  if(depth===1&&token.startsWith('"')&&tokens[i+1]?.[0]===':'&&JSON.parse(token)==='source'){
+   const value=tokens[i+2];
+   need(value?.[0]===JSON.stringify(from)&&/^\s*$/.test(text.slice(tokens[i+1].index+1,value.index)),'WRITER_B_CONFIG_CAS_STOP');
+   matches.push(value);
+  }
+ }
+ need(matches.length===1,'WRITER_B_CONFIG_CAS_STOP');
+ const value=matches[0];
+ const swapped=text.slice(0,value.index)+JSON.stringify(to)+text.slice(value.index+value[0].length);
+ const newJson=JSON.parse(swapped);
  need(JSON.stringify({...oldJson,source:to})===JSON.stringify(newJson),
   'WRITER_B_CONFIG_ONLY_SOURCE_STOP');
  return Buffer.from(swapped,'utf8');
