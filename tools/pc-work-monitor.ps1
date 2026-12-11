@@ -1655,14 +1655,17 @@ function Show-ZgProviderHealth {
     $alerts=Get-ZgTransportAlerts
     if ($alerts.Status -ne 'OBSERVED') {
         Write-Host ('통신 장애 조회 미확인: '+$alerts.Status) -ForegroundColor Yellow
-    } else {
-        $providers=@($alerts.Active | Group-Object HostName | Sort-Object Name)
-        for ($i=0; $i -lt $providers.Count; $i++) {
-            $provider=$providers[$i]
-            $codes=@($provider.Group | ForEach-Object {$_.Code} | Sort-Object -Unique)
-            $codeText=if ($codes.Count -eq 1) {$codes[0]} else {$codes -join ','}
-            Write-Host ("- 장애 {0} | {1} | HTTP {2}" -f ($i+1),$provider.Name,$codeText) -ForegroundColor Red
-        }
+    }
+    $providers=@($alerts.Active | Group-Object HostName | Sort-Object Name)
+    for ($i=0; $i -lt $providers.Count; $i++) {
+        $provider=$providers[$i]
+        $codes=@($provider.Group | ForEach-Object {$_.Code -split ',\s*'} | Sort-Object -Unique)
+        $codeText=(@($codes | ForEach-Object {
+            if ($_ -match '^[45]\d\d$') {'HTTP '+$_}
+            elseif ($_ -eq 'CODE_UNVERIFIED') {'오류 코드 미확인'}
+            else {$_}
+        }) -join ', ')
+        Write-Host ("- 장애 {0} | {1} | {2}" -f ($i+1),$provider.Name,$codeText) -ForegroundColor Red
     }
     Write-Host ''
 }
