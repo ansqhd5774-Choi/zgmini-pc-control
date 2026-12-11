@@ -1,0 +1,79 @@
+{
+  "schema": "ZGMINI_WRITER_NATIVE_CORE_EFFECT_V1",
+  "mode": "ACTIVATE",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "candidateSourceSha": "9dfd91476f9e5d327a44cf32dbe8abe44b5a8324",
+  "preimageIssueNumber": 6756,
+  "preimageRequestId": "pc-1883-d246-preimage-20261211-01",
+  "preimageManifestPath": "approvals/writer-preimage/ionq-submissions-d246-1883-20261211.json",
+  "preimageManifestSha256": "dfd23f1a886a7299c2fad1658122ff2d031ee665f98442389a71c91d835083a1",
+  "preimageExecutionSha": "fd0b6ddaefcf3399efc9f6322f699216ad353bee",
+  "files": [
+    {
+      "path": "lib/company-submissions-refresh.mjs",
+      "change": "A",
+      "afterSha256": "d3ac4d7ffd8c7349ef1d582cc664020967a7c1f47905fe48fa044a71972a4328"
+    },
+    {
+      "path": "lib/ionq-submissions-public.mjs",
+      "change": "A",
+      "afterSha256": "91c956dfbfe034900d87ba7aa6e78b555626252030a5d779177a0131e238449f"
+    },
+    {
+      "path": "scripts/pc-writer/company-submissions-core-bridge.mjs",
+      "change": "A",
+      "afterSha256": "7cd0c016f6c153de72852351f90470332d1b589ba5a4f09168bdbd79b13e3784"
+    },
+    {
+      "path": "scripts/pc-writer/company-submissions-publication-store.mjs",
+      "change": "A",
+      "afterSha256": "d8f2430f1e3e5c6e74eb96086eb2741b533f27572051212625bd25c9869c264b"
+    },
+    {
+      "path": "scripts/pc-writer/company-submissions-publication.mjs",
+      "change": "A",
+      "afterSha256": "f14fa925238087acc8284d6c6e875b5eec2b4f752417416b1cf08027036a542d"
+    },
+    {
+      "path": "scripts/pc-writer/company-submissions-refresh-store.mjs",
+      "change": "A",
+      "afterSha256": "5081f7bac381dee17d4a1903d135ad72e4620d6777cc742af3bcf438cdd9de01"
+    },
+    {
+      "path": "scripts/pc-writer/collect-local.mjs",
+      "change": "M",
+      "afterSha256": "ce5612caa550e941565fdb822227ebe052e39fab2e3d24c74c57f7f10b62cf36",
+      "candidateSha256": "ce5612caa550e941565fdb822227ebe052e39fab2e3d24c74c57f7f10b62cf36",
+      "insertions": [
+        {
+          "anchor": "  let ionqSubmissions={status:'SKIPPED_NON_CORE',providerRequests:0};",
+          "position": "after",
+          "text": "  let ionqSubmissionsRefresh={status:'SKIPPED_NON_CORE',providerRequests:0};\n"
+        },
+        {
+          "anchor": "   }catch{ionqSubmissions={status:'FAILED_PRESERVE_EXISTING',providerRequests:0};}",
+          "position": "after",
+          "text": "   // Keep first intake; refresh only the approved retained issuer via the same guarded fetch.\n   try{\n    const {ACTIVE_COMPANY_SUBMISSIONS,refreshRegisteredCompanySubmissions}=await import('./company-submissions-core-bridge.mjs');\n    ionqSubmissionsRefresh=await refreshRegisteredCompanySubmissions({base,identity:ACTIVE_COMPANY_SUBMISSIONS[0],initial:ionqSubmissions,guard:inspectSecGuardRuntimeContext(),fetchImpl:globalThis.fetch});\n   }catch{ionqSubmissionsRefresh={status:'SUBMISSIONS_REFRESH_UNVERIFIED',providerRequests:null};}\n"
+        },
+        {
+          "anchor": "  report.ionqSubmissions=ionqSubmissions;",
+          "position": "after",
+          "text": "  report.ionqSubmissionsRefresh=ionqSubmissionsRefresh;\n"
+        }
+      ]
+    },
+    {
+      "path": "scripts/pc-writer/run-local.mjs",
+      "change": "M",
+      "afterSha256": "eb7d3d7c8206b62c073b8c54de5e04b5ac2d2c2f47afeb693ae3b1d622b7fce9",
+      "candidateSha256": "8ebcfb49515e12792c1d857ad1fd60257f745c36d901ae8a994508cd49def3af",
+      "insertions": [
+        {
+          "anchor": "  // Reuse the existing public snapshot table; publish only the bounded display score.",
+          "position": "before",
+          "text": "  // #1883: stored SEC filing list, independent of the three financial outputs.\n  try{\n   const {ACTIVE_COMPANY_SUBMISSIONS,publishRegisteredCompanySubmissions}=await import('./company-submissions-core-bridge.mjs');\n   report.ionqSubmissions=await publishRegisteredCompanySubmissions({base,identity:ACTIVE_COMPANY_SUBMISSIONS[0],remote,coreDb:config.core,now});\n  }catch{report.ionqSubmissions={status:'SUBMISSIONS_PUBLICATION_UNVERIFIED',providerCalls:0,d1Writes:null};}\n"
+        }
+      ]
+    }
+  ]
+}
