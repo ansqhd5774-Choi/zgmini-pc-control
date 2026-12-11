@@ -1,0 +1,64 @@
+{
+  "schema": "ZGMINI_WRITER_PREIMAGE_SCOPE_APPROVAL_V1",
+  "status": "APPROVED_A_READONLY",
+  "scope": "PC_WRITER_APPROVED_SOURCE_PREIMAGE",
+  "sourceRoot": "projects/zgmini-earnings-history-pc-release",
+  "files": [
+    {
+      "path": "lib/company-public-directory.mjs",
+      "change": "A"
+    },
+    {
+      "path": "lib/company-registered-work.mjs",
+      "change": "A"
+    },
+    {
+      "path": "lib/company-stored-registry.mjs",
+      "change": "A"
+    },
+    {
+      "path": "lib/company-submissions-refresh.mjs",
+      "change": "M"
+    },
+    {
+      "path": "scripts/pc-writer/collect-local.mjs",
+      "change": "M"
+    },
+    {
+      "path": "scripts/pc-writer/company-directory-publication-store.mjs",
+      "change": "A"
+    },
+    {
+      "path": "scripts/pc-writer/company-directory-publication.mjs",
+      "change": "A"
+    },
+    {
+      "path": "scripts/pc-writer/company-submissions-core-bridge.mjs",
+      "change": "M"
+    },
+    {
+      "path": "scripts/pc-writer/run-local.mjs",
+      "change": "M",
+      "nativeAfter": {
+        "insertions": [
+          {
+            "anchor": "   const {publishRegisteredCompanySubmissionsBatch}=await import('./company-submissions-core-bridge.mjs');",
+            "position": "replace-exact",
+            "text": "   const {publishCompanySubmissionsCycle}=await import('./company-submissions-core-bridge.mjs');\n"
+          },
+          {
+            "anchor": "   report.companySubmissions=await publishRegisteredCompanySubmissionsBatch({base,remote,coreDb:config.core,now});",
+            "position": "replace-exact",
+            "text": "   report.companySubmissions=await publishCompanySubmissionsCycle({base,remote,coreDb:config.core,now});\n"
+          },
+          {
+            "anchor": "  // Reuse the existing public snapshot table; publish only the bounded display score.",
+            "position": "before",
+            "text": "  // D248: independent directory output; no candidate-only publication authority.\n  await attemptOutput(report,'company-directory-publication',async()=>{\n   const {publishCompanyDirectoryCycle}=await import('./company-submissions-core-bridge.mjs');\n   report.companyDirectory=await publishCompanyDirectoryCycle({base,remote,coreDb:config.core,now});\n  });\n"
+          }
+        ]
+      }
+    }
+  ],
+  "allowOtherPaths": false
+}
