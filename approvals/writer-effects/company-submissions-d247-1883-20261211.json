@@ -1,0 +1,33 @@
+{
+  "schema": "ZGMINI_WRITER_NATIVE_CORE_EFFECT_V1",
+  "mode": "ACTIVATE",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "candidateSourceSha": "38536279301f78b2759dcf1b09ae7d9e44238356",
+  "preimageIssueNumber": 6787,
+  "preimageRequestId": "pc-1883-d247-preimage-20261211-01",
+  "preimageManifestPath": "approvals/writer-preimage/company-submissions-d247-1883-20261211.json",
+  "preimageManifestSha256": "352698445b8e4a15eb686676b4afdedf6a8fc112040ff3f5a4b90ecb9add3f32",
+  "preimageExecutionSha": "fd0b6ddaefcf3399efc9f6322f699216ad353bee",
+  "files": [
+    {
+      "path": "scripts/pc-writer/ionq-submissions-intake.mjs",
+      "change": "M",
+      "afterSha256": "2806c4560fed810014fdf125b79e48ebde711454ab2cd5141fa9bbdb5f69d804"
+    },
+    {
+      "path": "scripts/pc-writer/company-submissions-core-bridge.mjs",
+      "change": "M",
+      "afterSha256": "a5a5fc669c1f47f33a85974ca3965cdeb7010130fce2574b40b8c65d32f8a3a6"
+    },
+    {
+      "path": "scripts/pc-writer/collect-local.mjs",
+      "change": "M",
+      "afterSha256": "491295685430a4b868f724a4074a36f530b6c3a4e269761588f89f01e090f6ee"
+    },
+    {
+      "path": "scripts/pc-writer/run-local.mjs",
+      "change": "M",
+      "afterSha256": "1bedac003d6aac0943a1b0553f89db990b7d912e279db05f30ff0aec2378d47c"
+    }
+  ]
+}
