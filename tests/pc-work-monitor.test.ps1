@@ -254,4 +254,50 @@ try {
     }
 }
 
+
+# #6837 provider health fixtures, no live network or operational DB.
+$pn=[DateTimeOffset]::Parse('2026-12-11T10:00:00Z')
+$good=@{version=1;source='PC_FUNCTIONAL_PROVIDER_V1';inventoryComplete=$true;observedAt=$pn.AddMinutes(-1).ToString('o');api=@{normal=14;failed=0;partial=0;unknown=0;total=14};http=@{normal=22;failed=0;partial=0;unknown=0;total=22}}
+Assert-Monitor ((Convert-ZgFunctionalSummary $good $pn).Api.normal -eq 14) 'provider verified counts'
+$good.api.normal=13;$good.api.unknown=1
+Assert-Monitor ((Convert-ZgFunctionalSummary $good $pn).Api.unknown -eq 1) 'unknown distinct from failure'
+$good.api.normal=12
+Assert-Monitor ($null -eq (Convert-ZgFunctionalSummary $good $pn)) 'inconsistent counts rejected'
+$good.api.normal=13;$good.api.unknown='1'
+Assert-Monitor ($null -eq (Convert-ZgFunctionalSummary $good $pn)) 'string counts rejected'
+$good.api.unknown=1;$good.observedAt=$pn.AddHours(-2).AddSeconds(-1).ToString('o')
+Assert-Monitor ($null -eq (Convert-ZgFunctionalSummary $good $pn)) 'stale counts rejected'
+$good.observedAt=$pn.AddSeconds(1).ToString('o')
+Assert-Monitor ($null -eq (Convert-ZgFunctionalSummary $good $pn)) 'future counts rejected'
+$good.observedAt=$pn.ToString('o');$good.inventoryComplete=$false
+Assert-Monitor ($null -eq (Convert-ZgFunctionalSummary $good $pn)) 'unverified inventory rejected'
+$good.inventoryComplete=$true;$good.source='PC_COMMUNICATION_STATE_V1'
+Assert-Monitor ($null -eq (Convert-ZgFunctionalSummary $good $pn)) 'transport not substituted for functional counts'
+$rk='example.com:0123456789abcdef0123456789abcdef'
+$first=$pn.AddMinutes(-20).ToUnixTimeMilliseconds()
+$last=$pn.AddMinutes(-2).ToUnixTimeMilliseconds()
+$state=@{communicationVersion=1;active=@{};communicationSeen=@{};events=@()}
+$state.active[$rk]=@{label='example.com';since=$first;lastSeen=$last;detail='503, TIMEOUT'}
+$state.communicationSeen[$rk]=@{at=$last;outcome='FAILED'}
+$state.events=@(@{key=$rk;at=$first;status='COMMUNICATION_FAILED'})
+$state=$state | ConvertTo-Json -Depth 8 | ConvertFrom-Json
+$x=Convert-ZgTransportAlerts $state $pn
+Assert-Monitor ($x.Status -eq 'OBSERVED' -and $x.Active.Count -eq 1) 'persisted incident observed'
+Assert-Monitor ($x.Active[0].Code -eq '503, TIMEOUT' -and $x.Active[0].Seconds -eq 1200) 'actual codes and initial time preserved'
+Assert-Monitor ((Convert-ZgTransportAlerts $state $pn.AddMinutes(1)).Active[0].Seconds -eq 1260) 'duration based on producer not monitor start'
+$state.active.PSObject.Properties[$rk].Value.detail='PRIVATE_DO_NOT_SHOW'
+$x=Convert-ZgTransportAlerts $state $pn
+Assert-Monitor ($x.Active[0].Code -eq 'CODE_UNVERIFIED') 'raw arbitrary detail not exposed'
+$state.communicationSeen.PSObject.Properties[$rk].Value.at=$first
+Assert-Monitor ((Convert-ZgTransportAlerts $state $pn).Status -eq 'PARTIAL') 'inconsistent state not green'
+$state.active=[pscustomobject]@{}
+$state.events+= [pscustomobject]@{key=$rk;at=$last;status='COMMUNICATION_RECOVERED'}
+$x=Convert-ZgTransportAlerts $state $pn
+Assert-Monitor ($x.Active.Count -eq 0 -and $x.Recovered.Count -eq 1 -and $x.Recovered[0].Seconds -eq 1080) 'recovery duration from retained events'
+Assert-Monitor ($x.Recovered[0].Code -eq 'CODE_UNVERIFIED') 'missing historical code not fabricated'
+$state.events=@($state.events[1])
+$x=Convert-ZgTransportAlerts $state $pn
+Assert-Monitor ($null -eq $x.Recovered[0].First -and $null -eq $x.Recovered[0].Seconds) 'truncated recovery has unknown duration'
+Assert-Monitor ((Convert-ZgTransportAlerts $null $pn).Status -eq 'UNAVAILABLE') 'missing alert state not healthy'
+
 Write-Output "PASS: $checks monitoring assertions"
