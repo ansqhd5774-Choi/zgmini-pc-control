@@ -348,4 +348,32 @@ db.close();console.log(JSON.stringify(out));
     } else {Write-Output 'SKIP: node:sqlite unavailable'}
 } else {Write-Output 'SKIP: node executable unavailable'}
 
+# #6846: use the actual file reader; no Runner or PC operation.
+$runnerFixture=Join-Path $env:TEMP ('zgmini-runner-log-tests-'+[guid]::NewGuid().ToString('N'))
+try {
+    New-Item -ItemType Directory -Path $runnerFixture | Out-Null
+    $listenerStart=[datetime]::UtcNow.AddMinutes(-1)
+    $logName='Runner_'+$listenerStart.ToString('yyyyMMdd-HHmmss')+'-utc.log'
+    $logPath=Join-Path $runnerFixture $logName
+    [IO.File]::WriteAllText($logPath,"Listening for Jobs"+[Environment]::NewLine)
+    Assert-Monitor ((Get-ZgRunnerLogFileState $logPath $listenerStart) -eq 'CONNECTED_RECORDED') 'small log records connection'
+    $noise=('x'*2048)+[Environment]::NewLine
+    $large=$noise*1100
+    [IO.File]::WriteAllText($logPath,"Listening for Jobs"+[Environment]::NewLine+$large)
+    Assert-Monitor ((Get-Item -LiteralPath $logPath).Length -gt 2097152) 'fixture exceeds former tail threshold'
+    Assert-Monitor ((Get-ZgRunnerLogFileState $logPath $listenerStart) -eq 'CONNECTED_RECORDED') 'large log retains decisive record outside tail400'
+    [IO.File]::AppendAllText($logPath,"runner connect error"+[Environment]::NewLine)
+    Assert-Monitor ((Get-ZgRunnerLogFileState $logPath $listenerStart) -eq 'ERROR') 'later error overrides earlier connection'
+    [IO.File]::AppendAllText($logPath,"runner reconnected"+[Environment]::NewLine)
+    Assert-Monitor ((Get-ZgRunnerLogFileState $logPath $listenerStart) -eq 'CONNECTED_RECORDED') 'later connection overrides earlier error'
+    Assert-Monitor ((Get-ZgRunnerLogFileState $logPath $listenerStart.AddMinutes(2)) -eq 'UNKNOWN') 'invalid lifetime rejected'
+    [IO.File]::WriteAllText($logPath,$large)
+    Assert-Monitor ((Get-ZgRunnerLogFileState $logPath $listenerStart) -eq 'UNKNOWN') 'no decisive record remains unknown'
+    $handle=[IO.File]::OpenWrite($logPath)
+    try { $handle.SetLength(33554433) } finally { $handle.Dispose() }
+    Assert-Monitor ((Get-ZgRunnerLogFileState $logPath $listenerStart) -eq 'UNKNOWN') 'oversize log rejected'
+} finally {
+    Remove-Item -LiteralPath $runnerFixture -Recurse -Force
+}
+
 Write-Output "PASS: $checks monitoring assertions"
