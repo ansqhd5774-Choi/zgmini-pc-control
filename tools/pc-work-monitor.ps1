@@ -8,7 +8,7 @@ param(
     [switch]$LibraryOnly
 )
 
-# Read-only local observer. No HTTP, provider requests, process control or log writes.
+# Read-only observer: existing health/quota queries only; no provider requests, task control or log writes.
 $script:PreviousProcesses = @{}
 $script:RecordCache = @{}
 $script:NextWorkNumber = 0
@@ -1423,6 +1423,251 @@ function Show-ZgComponentHealth($Snapshot) {
 
 # END_ZGMINI_COMPONENT_HEALTH_V2
 
+# ZGMINI_PROVIDER_HEALTH_6837: independent read-only observation, no provider calls.
+function Convert-ZgProviderTime($Value) {
+    try {
+        if ($Value -is [int] -or $Value -is [long]) {
+            if ($Value -le 0) { return $null }
+            return [DateTimeOffset]::FromUnixTimeMilliseconds([long]$Value)
+        }
+        if ($Value -is [string] -and $Value -match '^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d)$') {
+            return [DateTimeOffset]::Parse($Value,[Globalization.CultureInfo]::InvariantCulture)
+        }
+    } catch {}
+    return $null
+}
+function Convert-ZgFunctionalSummary($Value,[DateTimeOffset]$Now=[DateTimeOffset]::UtcNow) {
+    if ($null -eq $Value -or $Value.version -ne 1 -or $Value.source -cne 'PC_FUNCTIONAL_PROVIDER_V1' -or $Value.inventoryComplete -isnot [bool] -or !$Value.inventoryComplete) { return $null }
+    $at=Convert-ZgProviderTime $Value.observedAt
+    if ($null -eq $at -or $at -gt $Now -or ($Now-$at).TotalSeconds -gt 7200) { return $null }
+    foreach ($line in @($Value.api,$Value.http)) {
+        if ($null -eq $line) { return $null }
+        foreach ($key in @('normal','failed','partial','unknown','total')) {
+            $n=$line.$key
+            if (($n -isnot [int] -and $n -isnot [long]) -or $n -lt 0 -or $n -gt 128) { return $null }
+        }
+        if ($line.total -le 0 -or ($line.normal+$line.failed+$line.partial+$line.unknown) -ne $line.total) { return $null }
+    }
+    return [pscustomobject]@{At=$at;Api=$Value.api;Http=$Value.http}
+}
+function Convert-ZgTransportAlerts($Value,[DateTimeOffset]$Now=[DateTimeOffset]::UtcNow) {
+    $unavailable=[pscustomobject]@{Status='UNAVAILABLE';Active=@();Recovered=@()}
+    if ($null -eq $Value -or $Value.communicationVersion -ne 1 -or $null -eq $Value.active -or $null -eq $Value.communicationSeen) { return $unavailable }
+    $active=@();$recovered=@();$invalid=$false
+    foreach ($p in $Value.active.PSObject.Properties) {
+        if ($p.Name -cnotmatch '^([a-z0-9-]+(?:\.[a-z0-9-]+)+):([a-f0-9]{32})$') { $invalid=$true;continue }
+        $hostName=$Matches[1];$route=$Matches[2];$v=$p.Value
+        $seen=$Value.communicationSeen.PSObject.Properties[$p.Name]
+        $first=Convert-ZgProviderTime $v.since;$last=Convert-ZgProviderTime $v.lastSeen
+        if ($null -eq $first -or $null -eq $last -or $first -gt $last -or $last -gt $Now -or $v.label -cne $hostName -or !$seen -or $seen.Value.outcome -cne 'FAILED' -or $seen.Value.at -ne $v.lastSeen) { $invalid=$true;continue }
+        $code=if ($v.detail -is [string] -and $v.detail -cmatch '^(?:[45]\d\d|NETWORK_ERROR|TIMEOUT)(?:, (?:[45]\d\d|NETWORK_ERROR|TIMEOUT))*$') {$v.detail} else {'CODE_UNVERIFIED'}
+        $active+=[pscustomobject]@{HostName=$hostName;Route=$route;Code=$code;First=$first;Last=$last;Seconds=[long][Math]::Floor(($Now-$first).TotalSeconds)}
+    }
+    $starts=@{}
+    foreach ($e in @($Value.events | Select-Object -Last 200)) {
+        if ($e.status -cnotin @('COMMUNICATION_FAILED','COMMUNICATION_RECOVERED') -or $e.key -isnot [string] -or $e.key -cnotmatch '^([a-z0-9-]+(?:\.[a-z0-9-]+)+):([a-f0-9]{32})$') {continue}
+        $hostName=$Matches[1];$route=$Matches[2];$at=Convert-ZgProviderTime $e.at
+        if ($null -eq $at -or $at -gt $Now) {continue}
+        if ($e.status -ceq 'COMMUNICATION_FAILED') {$starts[$e.key]=$at;continue}
+        $first=$starts[$e.key];$seconds=$null
+        if ($null -ne $first -and $first -le $at) {$seconds=[long][Math]::Floor(($at-$first).TotalSeconds)} else {$first=$null}
+        $recovered+=[pscustomobject]@{HostName=$hostName;Route=$route;Code='CODE_UNVERIFIED';First=$first;Last=$at;Seconds=$seconds}
+        $starts.Remove($e.key)
+    }
+    return [pscustomobject]@{Status=$(if($invalid){'PARTIAL'}else{'OBSERVED'});Active=$active;Recovered=@($recovered | Sort-Object Last -Descending | Select-Object -First 5)}
+}
+function Get-ZgTransportAlerts {
+    try {
+        $file=Join-Path $Root 'data\pc-writer\data-alert-state.json'
+        $item=Get-Item -LiteralPath $file -ErrorAction Stop
+        if ($item.PSIsContainer -or $item.Length -gt 8MB -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -or !(Test-ZgLedgerDirectory $item.Directory.FullName)) { throw 'UNSAFE_STATE' }
+        $length=$item.Length;$ticks=$item.LastWriteTimeUtc.Ticks
+        $value=Get-Content -LiteralPath $file -Raw -Encoding UTF8 -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
+        $after=Get-Item -LiteralPath $file -ErrorAction Stop
+        if ($after.Length -ne $length -or $after.LastWriteTimeUtc.Ticks -ne $ticks) {throw 'STATE_CHANGED'}
+        return Convert-ZgTransportAlerts $value
+    } catch {return Convert-ZgTransportAlerts $null}
+}
+function Get-ZgProviderPublicState {
+    $now=[DateTimeOffset]::UtcNow
+    if (!$script:ZgProviderQuery) {
+        $script:ZgProviderQuery=@{Client=$null;Task=$null;Data=$null;Attempt=[DateTimeOffset]::MinValue;Status='INITIALIZING';Started=$null}
+    }
+    $s=$script:ZgProviderQuery
+    try {
+        if ($s.Task -and $s.Task.IsCompleted) {
+            try {
+                $raw=$s.Task.GetAwaiter().GetResult()
+                if ($raw.Length -gt 65536) {throw 'RESPONSE_TOO_LARGE'}
+                $summary=Convert-ZgFunctionalSummary (($raw | ConvertFrom-Json -ErrorAction Stop).functional) $now
+                if (!$summary) {throw 'FUNCTIONAL_RESPONSE_UNVERIFIED'}
+                $s.Data=$summary;$s.Status='OK'
+            } catch {$s.Status='MONITOR_QUERY_FAILED';$s.Data=$null}
+            finally {$s.Task=$null}
+        }
+        if (!$s.Task -and ($now-$s.Attempt).TotalSeconds -ge 60) {
+            $s.Attempt=$now
+            if (!$s.Client) {
+                Add-Type -AssemblyName System.Net.Http -ErrorAction Stop
+                $handler=New-Object System.Net.Http.HttpClientHandler
+                $handler.AllowAutoRedirect=$false
+                $s.Client=[System.Net.Http.HttpClient]::new($handler)
+                $s.Client.Timeout=[TimeSpan]::FromSeconds(5)
+                $s.Client.MaxResponseContentBufferSize=65536
+            }
+            $s.Task=$s.Client.GetStringAsync('https://zgmini.kr/api/api-connection-health')
+            $s.Started=$now
+            if (!$s.Data) {$s.Status='QUERYING'}
+        }
+    } catch {$s.Status='MONITOR_QUERY_FAILED';$s.Data=$null;$s.Task=$null}
+    if ($s.Data -and (($now-$s.Data.At).TotalSeconds -gt 7200 -or $s.Data.At -gt $now)) {$s.Data=$null;$s.Status='SOURCE_STALE'}
+    return [pscustomobject]@{Status=$s.Status;Data=$s.Data}
+}
+function Format-ZgProviderTime($Value) {
+    if ($null -eq $Value) {return '미확인'}
+    return $Value.ToLocalTime().ToString('yyyy-MM-dd HH:mm:ss zzz')
+}
+
+# Read only fixed snapshot keys in a bounded child process. No DB initialization.
+function Get-ZgFunctionalLocalState($Public) {
+    if (!$Public.Data) {return [pscustomobject]@{Status='PUBLIC_UNVERIFIED';Rows=@()}}
+    $key=$Public.Data.At.ToUniversalTime().ToString('o')
+    if (!$script:ZgLocalProvider) {$script:ZgLocalProvider=@{Key='';Result=$null;Process=$null;Out=$null;Err=$null;Started=$null;Attempt=[DateTimeOffset]::MinValue}}
+    $s=$script:ZgLocalProvider;$now=[DateTimeOffset]::UtcNow
+    $pending=[pscustomobject]@{Status='LOCAL_QUERY_PENDING';Rows=@()}
+    try {
+        if ($s.Process) {
+            if ($s.Process.HasExited -and $s.Out.IsCompleted -and $s.Err.IsCompleted) {
+                try {
+                    $raw=$s.Out.GetAwaiter().GetResult()
+                    if ($s.Process.ExitCode -ne 0 -or $raw.Length -gt 262144) {throw 'LOCAL_QUERY_FAILED'}
+                    $v=$raw | ConvertFrom-Json -ErrorAction Stop
+                    if ($v.status -cne 'VERIFIED') {throw 'LOCAL_EVIDENCE_UNVERIFIED'}
+                    $s.Result=$v
+                } catch {$s.Result=[pscustomobject]@{Status='LOCAL_EVIDENCE_UNVERIFIED';Rows=@()}}
+                finally {$s.Process.Dispose();$s.Process=$null;$s.Out=$null;$s.Err=$null}
+            } elseif (($now-$s.Started).TotalSeconds -ge 5) {
+                try {if (!$s.Process.HasExited) {$s.Process.Kill()}} catch {}
+                $s.Process.Dispose();$s.Process=$null;$s.Out=$null;$s.Err=$null
+                $s.Result=[pscustomobject]@{Status='LOCAL_QUERY_TIMEOUT';Rows=@()}
+            }
+        }
+        if (!$s.Process -and ($s.Key -ne $key -or ($now-$s.Attempt).TotalSeconds -ge 60)) {
+            $s.Key=$key;$s.Result=$null;$s.Attempt=$now
+            $node=Join-Path $Root 'runtime\node.exe'
+            $db=Join-Path $Root 'data\pc-writer\storage\core.sqlite'
+            foreach ($file in @($node,$db)) {
+                $i=Get-Item -LiteralPath $file -ErrorAction Stop
+                if ($i.PSIsContainer -or ($i.Attributes -band [IO.FileAttributes]::ReparsePoint) -or !(Test-ZgLedgerDirectory $i.Directory.FullName)) {throw 'LOCAL_PATH_UNVERIFIED'}
+            }
+            $js=@'
+const {DatabaseSync}=require('node:sqlite');
+const {gunzipSync}=require('node:zlib');
+function main(){
+ const expected=JSON.parse(process.env.ZG_MONITOR_EXPECTED);
+ const now=Date.parse(expected.observedAt);
+ const db=new DatabaseSync(process.env.ZG_MONITOR_DB,{readOnly:true});
+ try{
+ db.exec('PRAGMA query_only=ON; PRAGMA busy_timeout=1000; BEGIN');
+ const stmt=db.prepare("SELECT body,stored_at FROM public_feed_snapshots_v1 WHERE kind=? AND feed_key=? AND snapshot_key='current'");
+ const decode=r=>{if(!r||typeof r.body!=='string'||r.body.length>32*1024*1024)throw Error();return JSON.parse(r.body.startsWith('gzip:')?gunzipSync(Buffer.from(r.body.slice(5),'base64'),{maxOutputLength:32*1024*1024}).toString('utf8'):r.body)};
+ const input=decode(stmt.get('input','functional-provider-evidence-v1')),out=decode(stmt.get('output','functional-connection-health-v1'));
+ const counts=['normal','failed','partial','unknown','total'];
+ if(!Number.isSafeInteger(now)||input.inventoryComplete!==true||input.publicationEligible!==true||input.historicalAudit===true||Date.parse(input.observedAt)!==now||Date.parse(out.observedAt)!==now||out.version!==1||out.source!=='PC_FUNCTIONAL_PROVIDER_V1'||out.inventoryComplete!==true)throw Error();
+ for(const m of ['api','http'])for(const k of counts)if(out[m]?.[k]!==expected[m]?.[k])throw Error();
+ const valid=x=>typeof x==='string'&&/^[a-z0-9][a-z0-9._:-]{0,179}$/.test(x);
+ const roster=new Map(),proofs=new Map(),rows=[];
+ if(!Array.isArray(input.roster)||input.roster.length>256||!Array.isArray(input.evidence)||input.evidence.length>50000)throw Error();
+ for(const r of input.roster){
+ const k=r.host+'|'+r.method;
+ if(!valid(r.host)||!['API','HTTP'].includes(r.method)||!Array.isArray(r.requiredRoles)||!r.requiredRoles.length||r.requiredRoles.some(x=>!valid(x))||new Set(r.requiredRoles).size!==r.requiredRoles.length||roster.has(k)||!['ACTIVE','RETIRED'].includes(r.lifecycle))throw Error();
+ if(r.lifecycle==='RETIRED'&&(!['UNRECOVERABLE','OWNER_POLICY','REPLACED'].includes(r.retirementReason)||r.retirementVerified!==true||!Number.isSafeInteger(r.retiredAt)||r.retiredAt<=0||r.retiredAt>now))throw Error();
+ roster.set(k,r);
+ }
+ for(const e of input.evidence){
+ const id=e.host+'|'+e.method,r=roster.get(id),k=id+'|'+e.role,old=proofs.get(k);
+ if(!r||!r.requiredRoles.includes(e.role)||!['NORMAL','FAILED','PARTIAL','UNKNOWN'].includes(e.verdict)||!Number.isSafeInteger(e.observedAt)||e.observedAt<=0||e.observedAt>now||!Number.isSafeInteger(e.validThrough)||e.validThrough<e.observedAt)throw Error();
+ if(old&&old.observedAt===e.observedAt&&(old.verdict!==e.verdict||old.validThrough!==e.validThrough||old.outputVerified!==e.outputVerified))throw Error();
+ if(!old||old.observedAt<e.observedAt)proofs.set(k,e);
+ }
+ const replay={api:{normal:0,failed:0,partial:0,unknown:0,total:0},http:{normal:0,failed:0,partial:0,unknown:0,total:0}};
+ for(const [id,r] of roster){
+ if(r.lifecycle!=='ACTIVE')continue;
+ const roles=r.requiredRoles.map(role=>{
+ const e=proofs.get(id+'|'+role);
+ const code=!e?'MISSING_ROLE_EVIDENCE':e.validThrough<now?'EVIDENCE_EXPIRED':e.verdict==='NORMAL'&&e.outputVerified!==true?'OUTPUT_NOT_VERIFIED':e.verdict==='NORMAL'?'NORMAL':'FUNCTIONAL_'+e.verdict;
+ const state=['MISSING_ROLE_EVIDENCE','EVIDENCE_EXPIRED','OUTPUT_NOT_VERIFIED'].includes(code)?'UNKNOWN':e.verdict;
+ return {role,state,code,observedAt:e?.observedAt??null,validThrough:e?.validThrough??null};
+ });
+ const states=roles.map(x=>x.state);
+ const state=states.every(x=>x==='NORMAL')?'NORMAL':states.includes('PARTIAL')||(states.includes('NORMAL')&&states.includes('FAILED'))?'PARTIAL':states.includes('FAILED')?'FAILED':'UNKNOWN';
+ const c=replay[r.method.toLowerCase()];c.total++;c[state.toLowerCase()]++;
+ if(state!=='NORMAL')rows.push({host:r.host,method:r.method,state,roles:roles.filter(x=>x.state!=='NORMAL')});
+ }
+ for(const m of ['api','http'])for(const k of counts)if(replay[m][k]!==out[m][k])throw Error();
+ console.log(JSON.stringify({status:'VERIFIED',observedAt:expected.observedAt,rows}));
+ }finally{db.close()}
+}
+try{main()}catch{console.log(JSON.stringify({status:'UNVERIFIED',rows:[]}));process.exitCode=1}
+'@
+            $info=New-Object System.Diagnostics.ProcessStartInfo
+            $info.FileName=$node;$info.Arguments='--no-warnings -'
+            $info.UseShellExecute=$false;$info.CreateNoWindow=$true
+            $info.RedirectStandardInput=$true;$info.RedirectStandardOutput=$true;$info.RedirectStandardError=$true
+            $info.EnvironmentVariables['ZG_MONITOR_DB']=$db
+            $info.EnvironmentVariables['ZG_MONITOR_EXPECTED']=(@{observedAt=$key;api=$Public.Data.Api;http=$Public.Data.Http}|ConvertTo-Json -Depth 4 -Compress)
+            $info.EnvironmentVariables.Remove('NODE_OPTIONS')
+            $proc=New-Object System.Diagnostics.Process;$proc.StartInfo=$info
+            try {
+                if (!$proc.Start()) {throw 'LOCAL_PROCESS_START_FAILED'}
+                $s.Process=$proc;$s.Started=$now
+                $s.Out=$proc.StandardOutput.ReadToEndAsync();$s.Err=$proc.StandardError.ReadToEndAsync()
+                $proc.StandardInput.Write($js);$proc.StandardInput.Close()
+            } catch {try {if (!$proc.HasExited) {$proc.Kill()}} catch {}; $proc.Dispose();$s.Process=$null;throw}
+        }
+        if ($s.Key -eq $key -and $s.Result) {return $s.Result}
+    } catch {return [pscustomobject]@{Status='LOCAL_QUERY_FAILED';Rows=@()}}
+    return $pending
+}
+function Show-ZgFunctionalDetails($Public) {
+    $v=Get-ZgFunctionalLocalState $Public
+    if ($v.Status -cne 'VERIFIED') {Write-Host ('기능별 상세: '+$v.Status) -ForegroundColor Yellow;return}
+    foreach ($row in $v.Rows) {
+        $color=if ($row.state -ceq 'FAILED') {'Red'} else {'Yellow'}
+        foreach ($role in $row.roles) {
+            Write-Host ("{0} | {1} | {2} | {3} | 진단 {4} | 증거 관측 {5}" -f $row.host,$row.method,$role.role,$role.state,$role.code,(Format-ZgProviderTime (Convert-ZgProviderTime $role.observedAt))) -ForegroundColor $color
+        }
+    }
+}
+
+function Show-ZgProviderHealth {
+    Write-Host '[외부 데이터 공급자 연결 상태]' -ForegroundColor Cyan
+    $public=Get-ZgProviderPublicState
+    if ($public.Data) {
+        foreach ($pair in @(@('API',$public.Data.Api),@('HTTP',$public.Data.Http))) {
+            $v=$pair[1]
+            $color=if ($v.failed -gt 0) {'Red'} elseif ($v.partial -gt 0 -or $v.unknown -gt 0) {'Yellow'} else {'Green'}
+            Write-Host ("{0} {1}/{2} | 장애 {3} | 부분 {4} | 미확인 {5}" -f $pair[0],$v.normal,$v.total,$v.failed,$v.partial,$v.unknown) -ForegroundColor $color
+        }
+        Write-Host ('게시 관측: '+(Format-ZgProviderTime $public.Data.At))
+    } else {Write-Host ('집계 조회 미확인: '+$public.Status) -ForegroundColor Yellow}
+    Show-ZgFunctionalDetails $public
+    $alerts=Get-ZgTransportAlerts
+    Write-Host '[별도 통신 장애 기록 - 기능별 집계와 중복 합산하지 않음]' -ForegroundColor Cyan
+    if ($alerts.Status -ne 'OBSERVED') {Write-Host ('통신 원장 조회: '+$alerts.Status) -ForegroundColor Yellow}
+    elseif (!$alerts.Active.Count) {Write-Host '기록된 활성 통신 장애 0' -ForegroundColor Green}
+    foreach ($v in $alerts.Active) {
+        Write-Host ("{0} | 코드 {1} | 요청 ID {2}" -f $v.HostName,$v.Code,$v.Route) -ForegroundColor Red
+        Write-Host ("  최초 {0} | 최근 {1} | 경과 {2}초 | 미복구" -f (Format-ZgProviderTime $v.First),(Format-ZgProviderTime $v.Last),$v.Seconds)
+    }
+    foreach ($v in $alerts.Recovered) {
+        $duration=if ($null -eq $v.Seconds) {'미확인'} else {"$($v.Seconds)초"}
+        Write-Host ("최근 복구 {0} | 코드 {1} | 요청 ID {2} | 최초 {3} | 복구 {4} | 지속 {5}" -f $v.HostName,$v.Code,$v.Route,(Format-ZgProviderTime $v.First),(Format-ZgProviderTime $v.Last),$duration) -ForegroundColor DarkCyan
+    }
+    Write-Host ''
+}
+# END_ZGMINI_PROVIDER_HEALTH_6837
+
 function Get-ZgV7Frame($Snapshot) {
     $FrameWidth=120
     try { $FrameWidth=[math]::Max(40,$Host.UI.RawUI.WindowSize.Width-1) } catch {}
@@ -1731,6 +1976,7 @@ function Get-ZgV7Frame($Snapshot) {
 
     # END_ZGMINI_GITHUB_RATE_LIMIT_V1
 
+    try { Show-ZgProviderHealth } catch { Write-Host '[공급자 모니터 조회 실패] MONITOR_RENDER_FAILED' -ForegroundColor Yellow }
     Show-ZgComponentHealth $Snapshot
 
 
@@ -1769,7 +2015,7 @@ function Get-ZgV7Frame($Snapshot) {
     $Snapshot.MemoryLeaders | Format-Table -AutoSize | Out-String -Width $FrameWidth | ForEach-Object { Write-Host $_.TrimEnd() }
     Write-Host '[ZGmini 예약 작업]'
     $Snapshot.ScheduledTasks | Select-Object Name,State,RepeatInterval,LastRun,NextRun,LastResult | Format-Table -AutoSize | Out-String -Width $FrameWidth | ForEach-Object { Write-Host $_.TrimEnd() }
-    Write-Host "Ctrl+C: 모니터만 종료 | ${IntervalSeconds}초 간격 | 작업 종료·재실행·GitHub 호출 없음"
+    Write-Host "Ctrl+C: 모니터만 종료 | ${IntervalSeconds}초 간격 | 운영 작업 종료·재실행 없음 | 상태 조회 전용"
 }
 # ZGMINI_MONITOR_STABILITY_V7
 function Show-PCWorkSnapshot($Snapshot) {

@@ -254,4 +254,98 @@ try {
     }
 }
 
+
+# #6837 provider health fixtures, no live network or operational DB.
+$pn=[DateTimeOffset]::Parse('2026-12-11T10:00:00Z')
+$good=@{version=1;source='PC_FUNCTIONAL_PROVIDER_V1';inventoryComplete=$true;observedAt=$pn.AddMinutes(-1).ToString('o');api=@{normal=14;failed=0;partial=0;unknown=0;total=14};http=@{normal=22;failed=0;partial=0;unknown=0;total=22}}
+Assert-Monitor ((Convert-ZgFunctionalSummary $good $pn).Api.normal -eq 14) 'provider verified counts'
+$good.api.normal=13;$good.api.unknown=1
+Assert-Monitor ((Convert-ZgFunctionalSummary $good $pn).Api.unknown -eq 1) 'unknown distinct from failure'
+$good.api.normal=12
+Assert-Monitor ($null -eq (Convert-ZgFunctionalSummary $good $pn)) 'inconsistent counts rejected'
+$good.api.normal=13;$good.api.unknown='1'
+Assert-Monitor ($null -eq (Convert-ZgFunctionalSummary $good $pn)) 'string counts rejected'
+$good.api.unknown=1;$good.observedAt=$pn.AddHours(-2).AddSeconds(-1).ToString('o')
+Assert-Monitor ($null -eq (Convert-ZgFunctionalSummary $good $pn)) 'stale counts rejected'
+$good.observedAt=$pn.AddSeconds(1).ToString('o')
+Assert-Monitor ($null -eq (Convert-ZgFunctionalSummary $good $pn)) 'future counts rejected'
+$good.observedAt=$pn.ToString('o');$good.inventoryComplete=$false
+Assert-Monitor ($null -eq (Convert-ZgFunctionalSummary $good $pn)) 'unverified inventory rejected'
+$good.inventoryComplete=$true;$good.source='PC_COMMUNICATION_STATE_V1'
+Assert-Monitor ($null -eq (Convert-ZgFunctionalSummary $good $pn)) 'transport not substituted for functional counts'
+$rk='example.com:0123456789abcdef0123456789abcdef'
+$first=$pn.AddMinutes(-20).ToUnixTimeMilliseconds()
+$last=$pn.AddMinutes(-2).ToUnixTimeMilliseconds()
+$state=@{communicationVersion=1;active=@{};communicationSeen=@{};events=@()}
+$state.active[$rk]=@{label='example.com';since=$first;lastSeen=$last;detail='503, TIMEOUT'}
+$state.communicationSeen[$rk]=@{at=$last;outcome='FAILED'}
+$state.events=@(@{key=$rk;at=$first;status='COMMUNICATION_FAILED'})
+$state=$state | ConvertTo-Json -Depth 8 | ConvertFrom-Json
+$x=Convert-ZgTransportAlerts $state $pn
+Assert-Monitor ($x.Status -eq 'OBSERVED' -and $x.Active.Count -eq 1) 'persisted incident observed'
+Assert-Monitor ($x.Active[0].Code -eq '503, TIMEOUT' -and $x.Active[0].Seconds -eq 1200) 'actual codes and initial time preserved'
+Assert-Monitor ((Convert-ZgTransportAlerts $state $pn.AddMinutes(1)).Active[0].Seconds -eq 1260) 'duration based on producer not monitor start'
+$state.active.PSObject.Properties[$rk].Value.detail='PRIVATE_DO_NOT_SHOW'
+$x=Convert-ZgTransportAlerts $state $pn
+Assert-Monitor ($x.Active[0].Code -eq 'CODE_UNVERIFIED') 'raw arbitrary detail not exposed'
+$state.communicationSeen.PSObject.Properties[$rk].Value.at=$first
+Assert-Monitor ((Convert-ZgTransportAlerts $state $pn).Status -eq 'PARTIAL') 'inconsistent state not green'
+$state.active=[pscustomobject]@{}
+$state.events+= [pscustomobject]@{key=$rk;at=$last;status='COMMUNICATION_RECOVERED'}
+$x=Convert-ZgTransportAlerts $state $pn
+Assert-Monitor ($x.Active.Count -eq 0 -and $x.Recovered.Count -eq 1 -and $x.Recovered[0].Seconds -eq 1080) 'recovery duration from retained events'
+Assert-Monitor ($x.Recovered[0].Code -eq 'CODE_UNVERIFIED') 'missing historical code not fabricated'
+$state.events=@($state.events[1])
+$x=Convert-ZgTransportAlerts $state $pn
+Assert-Monitor ($null -eq $x.Recovered[0].First -and $null -eq $x.Recovered[0].Seconds) 'truncated recovery has unknown duration'
+Assert-Monitor ((Convert-ZgTransportAlerts $null $pn).Status -eq 'UNAVAILABLE') 'missing alert state not healthy'
+
+
+# Execute the exact embedded reader with a disposable SQLite fixture when Node supports node:sqlite.
+$fixtureNode=Get-Command node.exe -ErrorAction SilentlyContinue
+if (!$fixtureNode) {$fixtureNode=Get-Command node -ErrorAction SilentlyContinue}
+if ($fixtureNode) {
+    & $fixtureNode.Source --no-warnings -e "require('node:sqlite')" 2>$null
+    if ($LASTEXITCODE -eq 0) {
+        $source=Get-Content -LiteralPath (Join-Path $PSScriptRoot '../tools/pc-work-monitor.ps1') -Raw
+        $reader=[regex]::Match($source,"(?s)const \{DatabaseSync\}=require\('node:sqlite'\);.*?process\.exitCode=1\}")
+        Assert-Monitor ($reader.Success) 'exact embedded SQLite reader located'
+        $fixtureDir=Join-Path $env:TEMP ('zgmini-provider-fixture-'+[guid]::NewGuid().ToString('N'))
+        $oldDb=$env:ZG_MONITOR_DB;$oldExpected=$env:ZG_MONITOR_EXPECTED
+        try {
+            New-Item -ItemType Directory -Path $fixtureDir | Out-Null
+            $env:ZG_MONITOR_DB=Join-Path $fixtureDir 'core.sqlite'
+            $setup=@'
+const {DatabaseSync}=require('node:sqlite');
+const db=new DatabaseSync(process.env.ZG_MONITOR_DB);
+const now=Date.parse('2026-12-11T10:00:00Z');
+const out={version:1,source:'PC_FUNCTIONAL_PROVIDER_V1',inventoryComplete:true,observedAt:new Date(now).toISOString(),api:{normal:0,failed:0,partial:0,unknown:1,total:1},http:{normal:1,failed:0,partial:0,unknown:0,total:1}};
+const input={observedAt:out.observedAt,inventoryComplete:true,publicationEligible:true,historicalAudit:false,roster:[{host:'api.example.com',method:'API',requiredRoles:['theme'],lifecycle:'ACTIVE'},{host:'www.example.com',method:'HTTP',requiredRoles:['calendar'],lifecycle:'ACTIVE'}],evidence:[{host:'www.example.com',method:'HTTP',role:'calendar',verdict:'NORMAL',observedAt:now-1000,validThrough:now+1000,outputVerified:true}]};
+db.exec('CREATE TABLE public_feed_snapshots_v1(kind TEXT,feed_key TEXT,snapshot_key TEXT,body TEXT,stored_at TEXT)');
+const st=db.prepare('INSERT INTO public_feed_snapshots_v1 VALUES(?,?,?,?,?)');
+st.run('input','functional-provider-evidence-v1','current',JSON.stringify(input),out.observedAt);
+st.run('output','functional-connection-health-v1','current',JSON.stringify(out),out.observedAt);
+db.close();console.log(JSON.stringify(out));
+'@
+            $env:ZG_MONITOR_EXPECTED=($setup | & $fixtureNode.Source --no-warnings -)
+            Assert-Monitor ($LASTEXITCODE -eq 0) 'fixture database created'
+            $before=(Get-FileHash -LiteralPath $env:ZG_MONITOR_DB -Algorithm SHA256).Hash
+            $result=$reader.Value | & $fixtureNode.Source --no-warnings -
+            $exit=$LASTEXITCODE;$v=$result | ConvertFrom-Json
+            Assert-Monitor ($exit -eq 0 -and $v.status -eq 'VERIFIED' -and $v.rows.Count -eq 1) 'exact reader replays fixture'
+            Assert-Monitor ($v.rows[0].roles[0].code -eq 'MISSING_ROLE_EVIDENCE') 'missing role evidence identified'
+            Assert-Monitor ((Get-FileHash -LiteralPath $env:ZG_MONITOR_DB -Algorithm SHA256).Hash -eq $before) 'fixture database bytes unchanged'
+            $expected=$env:ZG_MONITOR_EXPECTED | ConvertFrom-Json
+            $expected.api.normal=1;$expected.api.unknown=0
+            $env:ZG_MONITOR_EXPECTED=$expected | ConvertTo-Json -Depth 5 -Compress
+            $result=$reader.Value | & $fixtureNode.Source --no-warnings -
+            $exit=$LASTEXITCODE
+            Assert-Monitor ($exit -ne 0 -and ($result | ConvertFrom-Json).status -eq 'UNVERIFIED') 'public mismatch rejects local detail'
+        } finally {
+            $env:ZG_MONITOR_DB=$oldDb;$env:ZG_MONITOR_EXPECTED=$oldExpected
+            Remove-Item -LiteralPath $fixtureDir -Recurse -Force
+        }
+    } else {Write-Output 'SKIP: node:sqlite unavailable'}
+} else {Write-Output 'SKIP: node executable unavailable'}
+
 Write-Output "PASS: $checks monitoring assertions"
