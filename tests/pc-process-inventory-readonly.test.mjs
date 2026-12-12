@@ -5353,3 +5353,20 @@ test('6661 original receipt is scoped to approved installer bytes, bounded error
   assert.throws(()=>authenticateProcess(requested,env,'handoff'));
  }finally{fs.rmSync(root,{recursive:true,force:true});}
 });
+
+
+test('Growth public D1/API probe is a distinct fixed operating A scope',()=>{
+ const e=event(),raw=JSON.parse(e.issue.body),probe='growth-public-v2-readonly';
+ const request=(extra={})=>({...e,issue:{...e.issue,body:JSON.stringify({...raw,probe,...extra})}});
+ const ctx=authenticateProcess(request(),env,'operating');
+ assert.equal(ctx.growthPublicV2Readonly,true);
+ assert.equal(ctx.w01PublicV2Readonly,undefined);
+ assert.throws(()=>authenticateProcess(request(),env,'handoff'));
+ for(const extra of [
+  {path:'E:/private/secret'}, {sql:'SELECT *'}, {url:'https://attacker.invalid'},
+  {table:'private_table'}, {probe:probe+';cmd'}, {probe:'w01-public-v2-readonly'}
+ ]) assert.throws(()=>authenticateProcess(request(extra),env,'operating'));
+ const legacy=request({probe:'w01-public-v2-readonly'});
+ assert.equal(authenticateProcess(legacy,env,'operating').w01PublicV2Readonly,true);
+ assert.equal(authenticateProcess(legacy,env,'operating').growthPublicV2Readonly,undefined);
+});
