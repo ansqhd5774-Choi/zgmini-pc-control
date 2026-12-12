@@ -45,6 +45,40 @@ await confirmPostedReportComment({readComment:id=>api(`issues/comments/${id}`),r
 console.log(JSON.stringify({status:transfer?.status==='SUMMARY_ONLY'||transfer?.status==='INCOMPLETE'?'REPORT_SUMMARY_UPLOADED':'REPORT_UPLOADED',
  executionStatus:publishedReport.status,evidenceDelivery:transfer?.status??'FULL',returnContract:publishedReport.returnContract??null,
  partCount:parts.length,issueNumber:pointer.issueNumber,resultFiles:files.length,artifactBytes:0,atomicCommitSha:published.commitSha,atomicCommitCreated:published.atomicCommitCreated,runUrl}));
+// Development proposals use the existing local private transport.
+// Execution and delivery outcomes remain independent.
+let developmentDelivery=null;
+if(report.operation==='cline-development-proposal'&&report.status==='PASS'){
+ try{
+  const {recoverInstalledDevelopmentDelivery}=await import('./cline-development-delivery-recovery.mjs');
+  const {execFileSync}=await import('node:child_process');
+  const localEnv={...process.env};
+  for(const key of Object.keys(localEnv)){
+   if(['GH_TOKEN','GITHUB_TOKEN','GH_ENTERPRISE_TOKEN','GITHUB_ENTERPRISE_TOKEN'].includes(key.toUpperCase()))
+    delete localEnv[key];
+  }
+  developmentDelivery=await recoverInstalledDevelopmentDelivery({
+   root,
+   requestId:report.requestId,
+   run:(bin,args,options)=>execFileSync(bin,args,{...options,env:localEnv})
+  });
+ }catch{
+  developmentDelivery={status:'PENDING',code:'DEV_PRIVATE_DELIVERY_PENDING'};
+ }
+ console.log(JSON.stringify({
+  developmentDelivery:developmentDelivery.status,
+  code:developmentDelivery.code,
+  requestId:report.requestId,
+  ...(developmentDelivery.status==='DELIVERED'?{
+   sha256:developmentDelivery.sha256,
+   bytes:developmentDelivery.bytes,
+   receiptPersisted:developmentDelivery.receiptPersisted===true,
+   ...(developmentDelivery.receiptPersisted!==true?{
+    receiptCode:'DEV_DELIVERY_RECEIPT_PENDING'
+   }:{})
+  }:{})
+ }));
+}
 // Only after the durable JSON/TXT pair and matching comment are confirmed may
 // optional local temporary cleanup begin; its failure remains non-fatal.
 const cleanup=cleanupVerifiedJobTemps({root,runId,attempt,seat,issueNumber:pointer.issueNumber,
