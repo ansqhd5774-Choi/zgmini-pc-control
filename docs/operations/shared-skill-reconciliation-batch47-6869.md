@@ -1,0 +1,8 @@
+# #6869 Batch47 missing ledger recovery and denominator audit
+Branch inspected: codex/shared-skill-library-20261212. Re-read B32 consolidated ledger, B36–42, B44–45, B43 semantic evidence.
+1. B32 path rows: 181 = 163 controller + 18 product. Nine controller rows explicitly carry prior P1 evidence labels and are not independently rehashed.
+2. B36–42 product path rows: 63. B44: 7. B45: 7. One duplicate B44/B45: tests/diagnostic-layer-batch-a-components.test.mjs, same blob 0a7ace05b250f2657478000f6eba71782ef96840. Product unique paths in B36–45 = 76; plus B32 product 18 = 94.
+3. Controller total 199 is a historical reported aggregate; B33–35 detailed ledgers are not present under the expected names on this branch. GitHub code search and commit search for Batch33/34/35 and shared-skill-new-paths returned no recoverable matching records. The extra 36 controller entries cannot be independently enumerated or deduplicated.
+4. Therefore 293/3485 (8.41%) is a provisional historical total, not fully audited. Verifiable named ledger paths = 181 + 76 = 257 unique (including 9 prior-evidence-labelled rows); controller subset from B32 163, product 94. Unreconciled historical controller delta = 36.
+5. Denominator 3485 has not been independently confirmed against repository trees at the pinned refs. No tree-enumeration API is available through current connector tools. Cannot certify denominator completeness.
+6. Gates 0/6; static review only, no runtime tests, no production changes. Next obtain B33–35 source records or original commits and repository tree inventory; only then certify aggregate and denominator.
