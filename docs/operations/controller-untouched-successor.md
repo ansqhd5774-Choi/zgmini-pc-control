@@ -1,11 +1,11 @@
 # Controller 무변경 실패 후 동일 효과 이어받기 (#6881)
 
-이미 인증된 별도 Owner 설치 요청이 동일 baseline·target·Manifest를 가리키는 경우, 최초 요청의 `CONTROL_DIRTY` 무변경 실패를 기존 Receiver에서 이어받는다. 원본 요청을 재실행하거나 승인 명세를 변경하지 않는다. 별도 승인·Workflow·사용자 수동 실행은 추가하지 않는다.
+이미 인증된 별도 Owner 설치 요청이 동일 baseline·target·Manifest를 가리키는 경우, 최초 요청의 검증된 무변경 validation 실패를 기존 Receiver에서 이어받는다. 원본 요청을 재실행하거나 승인 명세를 변경하지 않는다. 별도 승인·Workflow·사용자 수동 실행은 추가하지 않는다.
 
 ## 허용 범위
 
 - 원본 Owner Issue의 작성자 숫자 ID, 제목·라벨·본문 digest와 보존 Receiver ledger/승인 package를 대조한다.
-- 원본 updater ledger의 `BLOCKED / CONTROL_DIRTY / PREVALIDATION_UNTOUCHED_VERIFIED`, `failureOperation=validate`, `mutationStarted=false`, `affectedScope=REQUEST_ONLY`, 원래 baseline·target·fingerprint·Issue를 모두 확인한다.
+- 원본 updater ledger의 `BLOCKED / PREVALIDATION_UNTOUCHED_VERIFIED` 및 Receiver와 updater의 동일한 고정 오류 코드, `failureOperation=validate`, `mutationStarted=false`, `affectedScope=REQUEST_ONLY`, 원래 baseline·target·fingerprint·Issue를 모두 확인한다.
 - 현재 설치 baseline 일치, 민감 경로 clean, 설치 lease 없음, backup/stage/snapshot/이전 host/보호 snapshot/backlog 없음이 실제 읽기에서 확인돼야 한다. `false`와 `UNVERIFIED`는 다르다.
 - 정상 updater의 명세·실행 계보·CAS·잠금·백업·Runner 재연결·사후검사는 그대로 수행한다. 성공·진행 중·불확실·변경 시작·복구 보류는 이어받을 수 없다.
 
@@ -18,3 +18,4 @@
 ## 이번 적용
 
 원본 #6879, 이미 등록된 후속 요청 #6880, 승인 #6878을 재사용한다. #6881은 결함 처리 원장이며 실행 요청이 아니다. 소스 구현·CI와 운영 반영·실제 설치 성공은 구분한다. 실제 결과 확보 전에는 이 문서를 설치 완료 증거로 사용하지 않는다.
+오류 이름별 새 허용목록을 만들지 않는다. 현재 clean/CAS/무변경 증거 확인 뒤에도 기존 updater의 전체 validate를 다시 거치므로, 해소되지 않은 정책은 변경 전에 그대로 중단한다. #6880의 Cline 신규 B급 operation 정책 거부는 #6568 범위이며 이 개선이 해당 권한을 부여하지 않는다.
