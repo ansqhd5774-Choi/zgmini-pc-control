@@ -1,0 +1,68 @@
+{
+  "schema": "ZGMINI_WRITER_NATIVE_CORE_EFFECT_V1",
+  "mode": "ACTIVATE",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "candidateSourceSha": "4ae44ebf3ab0eec7573c6d5e423b8c3c7005f2d1",
+  "preimageIssueNumber": 6871,
+  "preimageRequestId": "pc-18830000-d249-4b81-9c31-202612120002",
+  "preimageManifestPath": "approvals/writer-preimage/d249-rpo-1883-r2-20261212.json",
+  "preimageManifestSha256": "5153f81305ef943df9c9f0dfb99f0d1004630278747cdcf776571812b418353a",
+  "preimageExecutionSha": "fd0b6ddaefcf3399efc9f6322f699216ad353bee",
+  "files": [
+    {
+      "path": "lib/company-rpo-approved-work.mjs",
+      "change": "A",
+      "afterSha256": "7e825b765807b9a053a1aa3337b3cedf282661205cf1075d0da0edf00631d5be"
+    },
+    {
+      "path": "lib/company-rpo-candidate.mjs",
+      "change": "A",
+      "afterSha256": "861ef137a9e47a6fd19084698018fa7b0273d9ab17f2f720234bae3d1dbfd18d"
+    },
+    {
+      "path": "lib/company-rpo-public.mjs",
+      "change": "A",
+      "afterSha256": "ad145e62c20acceec76507f842763dcba816c4649b76b1d02874bc3e24cc0277"
+    },
+    {
+      "path": "scripts/pc-writer/company-rpo-common-work.mjs",
+      "change": "A",
+      "afterSha256": "3d37a7dcab6db32bc8cb131178f170fadad59a30434677011130d219ef2d1f9c"
+    },
+    {
+      "path": "scripts/pc-writer/company-rpo-fair-work-r2.mjs",
+      "change": "A",
+      "afterSha256": "8ec8d5b69cbb1fb7ba767d29aa563d1286d1baeaf65524c3ac77dd4bb2ed8dc9"
+    },
+    {
+      "path": "scripts/pc-writer/company-rpo-native-publication-r2.mjs",
+      "change": "A",
+      "afterSha256": "624715a6ac604cf3c52816d173daf3cbccf3ba667aa07b5872a2decc99a48098"
+    },
+    {
+      "path": "scripts/pc-writer/company-rpo-publication-store.mjs",
+      "change": "A",
+      "afterSha256": "8c1fb1719065a6da0c4e65be14728bcc0da688e9e4b00b33ebbc473fd053f189"
+    },
+    {
+      "path": "scripts/pc-writer/company-rpo-publication.mjs",
+      "change": "A",
+      "afterSha256": "d362df972b37174911b61abbde3f04f1037b87a3efc9a4b09eb95d00e66335e1"
+    },
+    {
+      "path": "scripts/pc-writer/company-rpo-runtime-budget.mjs",
+      "change": "A",
+      "afterSha256": "d55a8b473947b5c1a4fb368e3b91000f62b10bb38430b3a2c1cb105ff061d7a4"
+    },
+    {
+      "path": "scripts/pc-writer/company-stored-registry-readonly.mjs",
+      "change": "A",
+      "afterSha256": "d0dd28dd2336a3cb968db9a1062cffda98b55fc954fbf7f2ec60bdaa6d846b31"
+    },
+    {
+      "path": "scripts/pc-writer/run-local.mjs",
+      "change": "M",
+      "afterSha256": "b9efc868a4486642325c160ae4914adca9f44e5487c94536c1da88d74c523f7c"
+    }
+  ]
+}
