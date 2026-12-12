@@ -15,7 +15,15 @@ test('preserves allowlisted SDK setup and invocation failures',()=>{
     'SDK_LOAD_FAILED',
     'SDK_AGENT_CONSTRUCTION_FAILED',
     'SDK_RUN_FAILED',
-    'SDK_EVALUATION_FAILED'
+    'SDK_EVALUATION_FAILED',
+    'INVALID_ADAPTER_INPUT',
+    'INVALID_SOURCE_SNAPSHOT',
+    'INVALID_SOURCE_FILE',
+    'PROMPT_SIZE_LIMIT',
+    'INPUT_READ_FAILED',
+    'INVALID_CHILD_ARGUMENTS',
+    'CHILD_FAILED',
+    'OUTPUT_LIMIT'
   ]){
     assert.equal(
       classifyDevelopmentChildFailure({status:'FAILED',code}),
