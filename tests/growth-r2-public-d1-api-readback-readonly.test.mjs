@@ -183,7 +183,8 @@ test('bad public status, future snapshot date, or trend mismatch fails validatio
  const variants=[
   {...body(),status:'PARTIAL'},
   {...body(),asOfDate:'2026-12-13'},
-  body({trend:[{label:'2026-12-11',value:score}]})
+  body({trend:[{label:'2026-12-11',value:score}]}),
+  body({trend:[{label:DAY,value:score-0.01}]})
  ];
  for(const invalidBody of variants){
   const invalid=JSON.stringify(invalidBody),setup=fixed();
