@@ -13,10 +13,19 @@ function publicBody(){
   date:new Date(start.getTime()+i*86400000).toISOString().slice(0,10),
   value:48+(i%9),status:'READY'
  }));
- const ids=['G010','G011','G012','G013','G014','G015','G016','G017','G018','G019','G020','G021','G022','G023','G024','G035','G036','G040','G042','G043','G044','G060','G061','G062'];
- const indicators=ids.map((id,i)=>({
-  id,status:'READY',score:50+i/10,
-  source:'Fixture Source',observationDate:'2026-11-30',
+ const factors=[
+  ['G010','Census M3'],['G011','Census M3'],['G012','Census M3'],['G013','Census M3'],
+  ['G014','Census M3'],['G015','Census M3'],['G016','Census M3'],
+  ['G017','Census M3 derived'],['G018','Census M3 derived'],
+  ['G019','Federal Reserve G.17'],['G020','Federal Reserve G.17'],
+  ['G021','Federal Reserve G.17'],['G022','Federal Reserve G.17'],
+  ['G023','Federal Reserve G.17'],['G024','Federal Reserve G.17'],
+  ['G035','BLS CES'],['G036','BLS CES'],['G040','BLS CES'],['G042','BLS CES'],
+  ['G043','BLS CES'],['G044','BLS CES'],
+  ['G060','Census BFS'],['G061','Census BFS'],['G062','Census BFS']
+ ];
+ const indicators=factors.map(([id,source])=>({
+  id,status:'READY',score:52.25,source,observationDate:'2026-11-30',
   availableAt:'2026-12-01T12:00:00.000Z'
  }));
  const domain={
