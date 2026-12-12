@@ -194,6 +194,19 @@ test('all real approvals/writer-preimage manifests pass single-source contract a
     assert.equal(validateApprovedPreimageScope(current),current);
     continue;
    }
+   // D249's first manifest is superseded: it incorrectly included an existing
+   // scripts/research reader as a new Writer preimage. Keep it as pinned
+   // negative evidence; the actual PC request #6871 used the corrected R2.
+   if(name==='d249-rpo-1883-20261212.json'){
+    const historicalBlob=createHash('sha1').update(Buffer.concat([Buffer.from('blob '+bytes.length+'\\0'),bytes])).digest('hex');
+    assert.equal(historicalBlob,'096b6b714419837c5fceb962df5b946fcb4b7d18',manifestPath);
+    assert.throws(()=>validatePreimageApproval(bytes,{expectedSha256:sha(bytes),manifestPath}),{code:'PREIMAGE_STAGE_MANIFEST_SCOPE_STOP'});
+    const replacementName='d249-rpo-1883-r2-20261212.json';
+    const replacement=fs.readFileSync(path.join(approvalsDir,replacementName));
+    const current=validatePreimageApproval(replacement,{expectedSha256:sha(replacement),manifestPath:'approvals/writer-preimage/'+replacementName});
+    assert.equal(validateApprovedPreimageScope(current),current);
+    continue;
+   }
    const approved=validatePreimageApproval(bytes,{expectedSha256:sha(bytes),manifestPath});
    assert.equal(validateApprovedPreimageScope(approved),approved,manifestPath);
   }
