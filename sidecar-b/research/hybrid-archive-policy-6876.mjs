@@ -57,8 +57,8 @@ function legacyDecision(input){
     !HEX40.test(legacy.head??'')||legacy.head!==legacy.configSource||
     legacy.approvedDescendant!==true||legacy.worktreeClean!==true||
     legacy.approvedManifestSetVerified!==true)return blocked('LEGACY_RESTORE_NOT_VERIFIED');
- if(!LEGACY_COMPLETE.has(completed?.status)||completed?.coreCheckoutSourceSha!==legacy.head||
-    completed?.executionMode!=='LEGACY'||!UUID.test(completed?.coreCycleId??''))return blocked('LEGACY_CORE_COMPLETION_NOT_VERIFIED');
+ if(!LEGACY_COMPLETE.has(completed?.status)||completed?.lane!=='core'||
+    completed?.coreCheckoutSourceSha!==legacy.head||!UUID.test(completed?.coreCycleId??''))return blocked('LEGACY_CORE_COMPLETION_NOT_VERIFIED');
  const cycle=completed.coreCycleId;
  if(writer?.status!=='VERIFIED'||writer?.source!==legacy.head||writer?.coreCycleId!==cycle||
     writer?.mode!=='PUBLISH')return blocked('LEGACY_WRITER_OWNERSHIP_NOT_VERIFIED');
