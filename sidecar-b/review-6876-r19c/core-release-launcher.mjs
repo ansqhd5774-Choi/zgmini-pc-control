@@ -68,11 +68,11 @@ function writeInvocationCandidate(root,{producer,runId,sourceSha}){
  try{fs.writeFileSync(fd,bytes);fs.fsyncSync(fd);}finally{fs.closeSync(fd);}
  return {status:'CANDIDATE_WRITTEN',executionAuthorized:false};
 }
-function consumeInvocationCandidate(root,consumer,verifyReceipt){
+function consumeInvocationCandidate(root,consumer,verifyReceipt,context){
  try{
   const p=filename(checkRoot(root),consumer),bytes=stableRead(p);
   const r=JSON.parse(bytes.toString('utf8'));
-  if(r.schema!=='ZGMINI_ARCHIVE_INVOCATION_RESEARCH_V1'||!compareInvocation({...r,consumer}).eligible||verifyReceipt(r)!==true)throw Error('INVOCATION_INVALID');
+  if(r.schema!=='ZGMINI_ARCHIVE_INVOCATION_RESEARCH_V1'||!compareInvocation({...r,consumer}).eligible||verifyReceipt(r,consumer,context)!==true)throw Error('INVOCATION_INVALID');
   // Exclusive durable claim; no replay even after ambiguous claim write.
   const claim=fs.openSync(p+'.consumed','wx');
   try{fs.writeFileSync(claim,JSON.stringify({consumer,runId:r.runId}));fs.fsyncSync(claim);}finally{fs.closeSync(claim);}
@@ -168,12 +168,6 @@ function observeWindowsArchiveIdentity(role){
   return Number.isSafeInteger(identity?.outerCreatedMs)&&identity.outerCreatedMs<=now&&now-identity.outerCreatedMs<=MAX_RECEIPT_AGE;
  }
 
- function fixedReceiptMatches(r,consumer){
-  const file=path.join(HOME6876,'local-core-release-last-run.json'),s=fs.lstatSync(file);
-  if(!s.isFile()||s.isSymbolicLink()||s.nlink!==1||s.size<1||s.size>4096||fs.realpathSync.native(file).toLowerCase()!==path.resolve(file).toLowerCase())return false;
-  const actual=JSON.parse(stableRead(file).toString('utf8')),at=Date.parse(actual.at);
-  return actual.source===r.sourceSha&&actual.runId===r.runId&&actual.status==='CHILD_EXIT_OBSERVED'&&actual.exitCode===0&&Number.isSafeInteger(at)&&at>=r.producer.processCreatedMs&&at<=consumer.processCreatedMs;
- }
  function produce(claim,outcome,lane){
   try{
    if(lane!=='core'||outcome.state!=='CHILD_EXIT_OBSERVED'||outcome.exitCode!==0||!protectedRoot())return;
@@ -181,12 +175,13 @@ function observeWindowsArchiveIdentity(role){
    if(producer&&fresh(producer)&&withinCapacity())writeInvocationCandidate(ROOT,{producer,runId:claim.runId,sourceSha:claim.source});
   }catch{} // Never alter the original Core return.
  }
- function consume(){
+ function consume(verifyReceipt=()=>false){
   try{
-   if(!protectedRoot())return false;
+   if(typeof verifyReceipt!=='function'||!protectedRoot())return false;
    const consumer=observeWindowsArchiveIdentity('consumer');
    if(!consumer||!fresh(consumer))return false;
-   return consumeInvocationCandidate(ROOT,consumer,r=>fixedReceiptMatches(r,consumer)).status==='CANDIDATE_CONSUMED';
+   const context={stableRead,protectedFile,home:HOME6876};
+   return consumeInvocationCandidate(ROOT,consumer,verifyReceipt,context).status==='CANDIDATE_CONSUMED';
   }catch{return false}
  }
  return {produce,consume};
