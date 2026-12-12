@@ -1,0 +1,18 @@
+{
+  "schema": "ZGMINI_WRITER_NATIVE_CORE_EFFECT_V1",
+  "mode": "ACTIVATE",
+  "sourceRepository": "ansqhd5774-Choi/zgmini",
+  "candidateSourceSha": "e4dd1b2769ee23664bba92426a9db78a3a9e661d",
+  "preimageIssueNumber": 6919,
+  "preimageRequestId": "pc-2272-nass-native-m-preimage-20261212-03",
+  "preimageManifestPath": "approvals/writer-preimage/nass-auxiliary-health-2272-native-m-20261212.json",
+  "preimageManifestSha256": "ac29e198e06cac92006137895afa6ff23f077affd3aa2df309424195f236d216",
+  "preimageExecutionSha": "47480986bd9ddabd74d5fbee0dcf2ecf18e652bb",
+  "files": [
+    {
+      "path": "scripts/pc-writer/functional-provider-runtime.mjs",
+      "change": "M",
+      "afterSha256": "5932a07512ceb12836ddb52a7e6c4d61e83318645c85ad2f4bc1c6c3b52c4284"
+    }
+  ]
+}
