@@ -34,3 +34,27 @@ test('invalid source or dry run cannot be recorded publish evidence',()=>{
   assert.equal(project({...w,companySecRetained:{}}).state,'UNVERIFIED');
  }
 });
+
+test('expected source mismatch invalidates saved publication evidence',()=>{
+ const p=project({...writer,expectedSource:'b'.repeat(40),companySecRetained:{status:'SWEEP_COMPLETE'}});
+ assert.equal(p.sourceMatch,false);
+ assert.equal(p.state,'UNVERIFIED');
+});
+test('expected native run mismatch invalidates saved publication evidence',()=>{
+ const p=project({...writer,nativeRunId:'native-run-1234',expectedNativeRunId:'native-run-5678',companySecRetained:{status:'SWEEP_COMPLETE'}});
+ assert.equal(p.runMatch,false);
+ assert.equal(p.state,'UNVERIFIED');
+});
+test('stale saved evidence cannot be considered current',()=>{
+ const p=project({...writer,observedAt:'2026-12-14T10:00:01Z',companySecRetained:{status:'SWEEP_COMPLETE'}});
+ assert.equal(p.stale,true);
+ assert.equal(p.state,'UNVERIFIED');
+});
+test('matching run and source remain saved evidence only',()=>{
+ const p=project({...writer,expectedSource:writer.source,nativeRunId:'native-run-1234',expectedNativeRunId:'native-run-1234',observedAt:'2026-12-12T10:00:00Z',companySecRetained:{status:'SWEEP_COMPLETE'}});
+ assert.equal(p.sourceMatch,true);
+ assert.equal(p.runMatch,true);
+ assert.equal(p.stale,false);
+ assert.equal(p.state,'RECORDED_NOT_FRESHNESS_VERIFIED');
+ assert.equal(p.freshD1Verified,false);
+});
