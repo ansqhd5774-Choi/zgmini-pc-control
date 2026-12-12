@@ -1,0 +1,113 @@
+// #6876 hybrid Archive policy model. Pure decision logic only; no side effects.
+const HEX40=/^[a-f0-9]{40}$/;
+const HEX64=/^[a-f0-9]{64}$/;
+const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+const NATIVE_COMPLETE=new Set(['COMPLETE','COMPLETE_WITH_COLLECTION_GAPS']);
+const LEGACY_COMPLETE=new Set(['COMPLETE','COMPLETE_WITH_COLLECTION_GAPS']);
+
+function blocked(reason){
+ return Object.freeze({mode:'UNKNOWN_OR_FAILED',action:'BLOCK',reason,executionAuthorized:false});
+}
+function nativeDecision(input){
+ const {legacy,nativeSelection,completed,writer,publication,launchReceipt,outer,requiredEffects=[]}=input;
+ if(!legacy||legacy.head!==legacy.configSource||!HEX40.test(legacy.head??'')||
+    legacy.approvedDescendant!==true||legacy.worktreeClean!==true||
+    legacy.legacyContractVerified!==true)return blocked('LEGACY_BASELINE_NOT_VERIFIED');
+ if(!nativeSelection||!HEX40.test(nativeSelection.source??'')||
+    !UUID.test(nativeSelection.requestId??'')||
+    !HEX64.test(nativeSelection.manifestSha256??'')||
+    nativeSelection.activationId!==nativeSelection.requestId)return blocked('NATIVE_SELECTION_INVALID');
+ const exec=completed?.coreReleaseExecution;
+ const rel=exec?.coreRelease;
+ if(!NATIVE_COMPLETE.has(completed?.status)||!['COMPLETE','PARTIAL'].includes(completed?.collectionStatus)||
+    completed?.publicationExit!==0||completed?.coreCheckoutSourceSha!==nativeSelection.source||
+    exec?.nativeOriginVerified!==true||!Number.isSafeInteger(exec?.pid)||exec.pid<=0||
+    !UUID.test(exec?.runId??'')||rel?.source!==nativeSelection.source||
+    rel?.requestId!==nativeSelection.requestId||rel?.manifestSha256!==nativeSelection.manifestSha256||
+    rel?.activationId!==nativeSelection.activationId)return blocked('NATIVE_COMPLETION_NOT_VERIFIED');
+ const cycle=completed?.coreCycleId, lineage=completed?.coreResultLineage;
+ if(!UUID.test(cycle??'')||lineage?.status!=='VERIFIED'||lineage?.coreCycleId!==cycle||
+    lineage?.writer?.source!==nativeSelection.source||lineage?.writer?.status!=='VERIFIED'||
+    lineage?.writer?.mode!=='PUBLISH')return blocked('NATIVE_LINEAGE_MISMATCH');
+ if(writer?.status!=='VERIFIED'||writer?.mode!=='PUBLISH'||
+    writer?.source!==nativeSelection.source||writer?.coreCycleId!==cycle)return blocked('NATIVE_WRITER_MISMATCH');
+ if(publication?.status!=='VERIFIED'||publication?.source!==nativeSelection.source||
+    publication?.coreCycleId!==undefined&&publication.coreCycleId!==cycle)return blocked('NATIVE_PUBLICATION_MISMATCH');
+ if(launchReceipt?.status!=='CHILD_EXIT_OBSERVED'||launchReceipt?.exitCode!==0||
+    launchReceipt?.source!==nativeSelection.source||launchReceipt?.runId!==exec.runId)return blocked('NATIVE_LAUNCH_RECEIPT_MISMATCH');
+ if(outer?.sameInvocationVerified!==true||outer?.activeCoreCycle===true||
+    !Number.isSafeInteger(outer?.producerCreatedAtMs)||!Number.isSafeInteger(outer?.consumerCreatedAtMs)||
+    outer.consumerCreatedAtMs<outer.producerCreatedAtMs)return blocked('OUTER_INVOCATION_NOT_VERIFIED');
+ if(!Array.isArray(requiredEffects)||requiredEffects.length===0||
+    requiredEffects.some(e=>e?.status!=='VERIFIED'||e?.required!==true))return blocked('REQUIRED_NATIVE_EFFECT_NOT_VERIFIED');
+ return Object.freeze({
+  mode:'NATIVE_VERIFIED',action:'RETIRE_DUPLICATE_ARCHIVE',
+  reason:'SAME_VERIFIED_NATIVE_CYCLE',executionAuthorized:false,
+  source:nativeSelection.source,requestId:nativeSelection.requestId,
+  manifestSha256:nativeSelection.manifestSha256,runId:exec.runId,
+  coreCycleId:cycle,collectionStatus:completed.collectionStatus,
+  receiptStatus:'RETIRED_NATIVE_DUPLICATE'
+ });
+}
+function legacyDecision(input){
+ const {legacy,completed,writer,launchReceipt,outer}=input;
+ if(!legacy||legacy.executionMode!=='LEGACY'||legacy.legacyContractVerified!==true||
+    !HEX40.test(legacy.head??'')||legacy.head!==legacy.configSource||
+    legacy.approvedDescendant!==true||legacy.worktreeClean!==true||
+    legacy.approvedManifestSetVerified!==true)return blocked('LEGACY_RESTORE_NOT_VERIFIED');
+ if(!LEGACY_COMPLETE.has(completed?.status)||completed?.coreCheckoutSourceSha!==legacy.head||
+    completed?.executionMode!=='LEGACY'||!UUID.test(completed?.coreCycleId??''))return blocked('LEGACY_CORE_COMPLETION_NOT_VERIFIED');
+ const cycle=completed.coreCycleId;
+ if(writer?.status!=='VERIFIED'||writer?.source!==legacy.head||writer?.coreCycleId!==cycle||
+    writer?.mode!=='LEGACY_ARCHIVE_COMPATIBLE')return blocked('LEGACY_WRITER_OWNERSHIP_NOT_VERIFIED');
+ if(launchReceipt?.status!=='CHILD_EXIT_OBSERVED'||launchReceipt?.exitCode!==0||
+    launchReceipt?.source!==legacy.head||launchReceipt?.runId!==completed?.runId)return blocked('LEGACY_LAUNCH_RECEIPT_MISMATCH');
+ if(outer?.sameInvocationVerified!==true||outer?.activeCoreCycle===true||
+    !Number.isSafeInteger(outer?.producerCreatedAtMs)||!Number.isSafeInteger(outer?.consumerCreatedAtMs)||
+    outer.consumerCreatedAtMs<outer.producerCreatedAtMs)return blocked('LEGACY_OUTER_INVOCATION_NOT_VERIFIED');
+ return Object.freeze({
+  mode:'LEGACY_PRESERVE',action:'RUN_LEGACY_ARCHIVE',
+  reason:'VERIFIED_LEGACY_RESTORE_CYCLE',executionAuthorized:false,
+  source:legacy.head,coreCycleId:cycle,receiptStatus:'LEGACY_ARCHIVE_CONTINUED'
+ });
+}
+
+/**
+ * Decide using a verified completion mode, never by selector presence alone.
+ * A Native selection with a Legacy fallback is evaluated only from the actual
+ * completed executionMode and its distinct Legacy completion proof.
+ */
+export function decideHybridArchive(input={}){
+ const mode=input.completed?.executionMode;
+ if(mode==='NATIVE')return nativeDecision(input);
+ if(mode==='LEGACY')return legacyDecision(input);
+ return blocked('EXECUTION_MODE_NOT_PROVEN');
+}
+
+/**
+ * A slot is reusable only after a terminal state is durable and all recorded
+ * process identities are proven absent from a successful process snapshot.
+ * A missing/failed snapshot is never interpreted as process absence.
+ */
+export function isHybridSlotReclaimable(slot,processSnapshot){
+ if(!slot||!['CONSUMED','ABANDONED'].includes(slot.state))return false;
+ if(!processSnapshot||processSnapshot.status!=='VERIFIED'||!Array.isArray(processSnapshot.processes))return false;
+ const identities=[slot.producer,slot.consumer].filter(Boolean);
+ if(!slot.producer||slot.consumer===null&&slot.state!=='ABANDONED')return false;
+ for(const id of identities){
+  if(!Number.isSafeInteger(id.pid)||id.pid<=0||!Number.isSafeInteger(id.createdAtMs)||id.createdAtMs<=0)return false;
+  if(processSnapshot.processes.some(p=>p.pid===id.pid&&p.createdAtMs===id.createdAtMs))return false;
+ }
+ return true;
+}
+
+export function planHybridSlotReservation(slots,{capacity=256,processSnapshot}={}){
+ if(!Array.isArray(slots)||!Number.isSafeInteger(capacity)||capacity<1)return {status:'BLOCKED',reason:'INVALID_SLOT_INVENTORY'};
+ const normalized=slots.slice(0,capacity);
+ if(slots.length>capacity)return {status:'BLOCKED',reason:'CAPACITY_INVENTORY_OVERFLOW'};
+ const reusable=normalized.findIndex(slot=>slot===null||slot===undefined||
+  isHybridSlotReclaimable(slot,processSnapshot));
+ if(reusable>=0)return {status:'SLOT_AVAILABLE',slotIndex:reusable,requiresReclaim:normalized[reusable]!=null,atomicCreateRequired:true};
+ if(normalized.length<capacity)return {status:'SLOT_AVAILABLE',slotIndex:normalized.length,requiresReclaim:false,atomicCreateRequired:true};
+ return {status:'BLOCKED',reason:'CAPACITY_FULL_OR_EVIDENCE_ACTIVE'};
+}
