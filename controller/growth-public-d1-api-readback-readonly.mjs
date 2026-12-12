@@ -126,19 +126,14 @@ function growthEvidence(body){
    return {valid:false,code:'GROWTH_REFERENCE_POINT_INVALID'};
   previous=p.date;
  }
- if(!d.scoreComparisons||!PERIODS.every(k=>
-  Object.hasOwn(d.scoreComparisons,k)&&
-  (d.scoreComparisons[k]===null||scoreDelta(d.scoreComparisons[k]))))
-  return {valid:false,code:'GROWTH_PERIOD_COMPARISON_INVALID'};
  return {
   valid:true,code:'GROWTH_R2_CONTRACT_VERIFIED',
   asOfDate:d.asOfDate,score:d.score,indicatorCount:d.indicators.length,
   actualHistoryCount:actual.points.length,referenceHistoryCount:backcast.points.length,
-  displayDays:expected+1,periodCount:PERIODS.length,
+  displayDays:expected+1,
   notPit:backcast.historyMode===BACKCAST_MODE&&backcast.lookAheadSafe===false
  };
 }
-function scoreDelta(n){return typeof n==='number'&&Number.isFinite(n)&&Math.abs(n)<=100;}
 function projection(body){
  const d=growthDomain(body);
  if(!d)return null;
