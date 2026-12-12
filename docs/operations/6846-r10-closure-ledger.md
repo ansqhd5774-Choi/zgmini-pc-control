@@ -1,5 +1,5 @@
 # #6846 R10-07 closure ledger — 2026-12-12
-Status: OPEN — direct SEC natural earnings verification pending; Archive/R38 linked development dependencies remain unresolved.
+Status: CLOSED — assigned investigation, implementation, installation and handoff scope completed by owner direction. Future natural earnings verification excluded from closure scope; Archive/R38 transferred, not repaired.
 
 | Original investigation | Disposition | Evidence |
 |---|---|---|
@@ -25,5 +25,5 @@ A/B request issues 6858/6860/6863/6866/6868 closed completed with their original
 R10-03 actual PC: release 2e67bd360373c0ca284a127583a17393b422bec9 completed 2026-12-12 15:32:27.737 KST, launcher exit0 15:32:27.823, cycle535890b5-8361-4761-9a9f-b8f54de320c5, run318a1b66-5138-4981-b381-f35885a8d95a. Collection COMPLETE, writer VERIFIED, lineage VERIFIED/allBusinessDataVerified=true. Stable log malformed0, earnings413, new earnings0, SEC assessment0. Last earnings error predates patch. Fed optional-resource classification already observed. Archive BLOCKED SOURCE_SHA_CHANGED 15:32:28.553.
 R10-04/05 selected successor 0896a188fa8dac44eb5d240812b060a3fc8f597a retained exact SEC provider SHA256 b33de20559475ea56fa50efef1e1286808fce3edb11a41d605a6a948c54ff3eb and dispatcher SHA256 0ea0024698f7df22706314b6eac4240a612c6b20b2c18233fcdc22fd41a46cd6. Correct dispatcher path worker/market-operational-refresh.mjs; earlier FILE_NOT_FOUND was inspection error. No need to reinstall or revert.
 
-## Resume and closure
-Only after natural scheduled earnings event, verify same-run source/collection receipt, dispatcher outcome and (if actual relevant SEC 404 occurs) resource assessment. A successful collection without optional404 proves collection path but not live optional404 classification. Preserve raw HTTP status and stored good data. No forced collection, repeated polling, or fake freshness. No additional new scope. Do not close umbrella as fully repaired while dependencies unresolved; record transferred scope separately. Archive #6876 and R38 #2269 retain their own acceptance criteria.
+## Final closure — owner direction
+Assigned scope complete (100%); original five-target technical disposition remains 3/5 fully resolved/explained, SEC installed and general Core execution verified but specific natural earnings event not observed, Archive/R38 transferred and unresolved. Owner will inspect future operation and create a new issue only if a problem is found. No scheduled follow-up, forced collection, repeated polling, reinstall or additional acceptance gate under #6846. Existing confirmed Archive #6876 and product R38 #2269 remain open under their own acceptance criteria. Preserve all historical evidence and raw HTTP status. Closure means completion of assigned work, not certification of all five original defects as repaired.
