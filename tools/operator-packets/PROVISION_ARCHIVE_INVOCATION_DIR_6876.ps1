@@ -30,6 +30,7 @@ function Get-SafeIdentity([string]$path){
  $resolved=[IO.Path]::GetFullPath((Resolve-Path -LiteralPath $path).Path)
  if($resolved -ine $full){Stop-S 'REALPATH_DRIFT_STOP'}
  $acl=Get-Acl -LiteralPath $path
+ $sddlHash=[BitConverter]::ToString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($acl.Sddl))).Replace('-','').ToLowerInvariant()
  $ownerSid=Resolve-Sid $acl.Owner
  if($ownerSid -cne $ExpectedTaskSid){Stop-S 'OWNER_SID_MISMATCH'}
  if($acl.AreAccessRulesProtected){Stop-S 'ACL_INHERITANCE_CHANGED'}
@@ -47,7 +48,7 @@ function Get-SafeIdentity([string]$path){
  if(@($actual|Sort-Object -Unique).Count -ne 2){Stop-S 'ACL_IDENTITY_DUPLICATE'}
  if(@($actual|Where-Object{$_ -eq $ExpectedTaskSid}).Count -ne 1 -or
     @($actual|Where-Object{$_ -eq $SystemSid}).Count -ne 1){Stop-S 'ACL_IDENTITY_SET_MISMATCH'}
- return [ordered]@{path=$full;ownerSid=$ownerSid;rulesProtected=$false;aceCount=2;writeSids=@($actual|Sort-Object)}
+ return [ordered]@{path=$full;ownerSid=$ownerSid;rulesProtected=$false;aceCount=2;writeSids=@($actual|Sort-Object);sddlSha256=$sddlHash}
 }
 function Verify-ParentAndReceipt(){
  if(!(Test-Path -LiteralPath $HomePath -PathType Container)){Stop-S 'PARENT_MISSING'}
@@ -69,6 +70,8 @@ function Verify-ParentAndReceipt(){
  return [ordered]@{parent=$parent;fixedReceipt=$fixed;taskPrincipal=$principal;taskSid=$ExpectedTaskSid;taskState=[string]$task.State;logonType=[string]$task.Principal.LogonType;runLevel=[string]$task.Principal.RunLevel;schedulePid=[int]$service.ProcessId;relatedProcessCount=0}
 }
 if($ExpectedTaskSid -eq $SystemSid){Stop-S 'TASK_SID_CANNOT_BE_SYSTEM'}
+$currentSid=[Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+if($currentSid -cne $ExpectedTaskSid){Stop-S 'CURRENT_USER_MUST_MATCH_TASK_PRINCIPAL'}
 $before=Verify-ParentAndReceipt
 if(Test-Path -LiteralPath $ReceiptPath){Stop-S 'RECEIPT_DIRECTORY_ALREADY_EXISTS'}
 # Create exactly one child. Default ACL inheritance is intentional; no explicit
@@ -77,7 +80,7 @@ if(Test-Path -LiteralPath $ReceiptPath){Stop-S 'RECEIPT_DIRECTORY_ALREADY_EXISTS
 try{
  $after=Get-SafeIdentity $ReceiptPath
  $again=Verify-ParentAndReceipt
- if(Test-Path -LiteralPath (Join-Path $ReceiptPath '*')){Stop-S 'UNEXPECTED_CHILD_CREATED_DURING_PROVISION'}
+ if(@(Get-ChildItem -LiteralPath $ReceiptPath -Force).Count -ne 0){Stop-S 'UNEXPECTED_CHILD_CREATED_DURING_PROVISION'}
  [ordered]@{
   issue=6876
   stage='R19-RECEIPT-DIRECTORY-PROVISIONED'
@@ -87,8 +90,8 @@ try{
   taskPrincipal=$again.taskPrincipal
   taskSid=$again.taskSid
   schedulePid=$again.schedulePid
-  parentAclUnchanged=($before.parent.aceCount -eq $again.parent.aceCount -and $before.parent.ownerSid -eq $again.parent.ownerSid)
-  fixedReceiptAclUnchanged=($before.fixedReceipt.aceCount -eq $again.fixedReceipt.aceCount -and $before.fixedReceipt.ownerSid -eq $again.fixedReceipt.ownerSid)
+  parentAclUnchanged=($before.parent.sddlSha256 -ceq $again.parent.sddlSha256)
+  fixedReceiptAclUnchanged=($before.fixedReceipt.sddlSha256 -ceq $again.fixedReceipt.sddlSha256)
   createdOneDirectory=$true
   parentAclChanged=$false
   existingFilesChanged=0
