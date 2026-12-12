@@ -12,7 +12,7 @@ const METHOD='GROWTH_R2_G16_CANDIDATE_R1';
 const SHA64=/^[a-f0-9]{64}$/;
 const score=v=>typeof v==='number'&&Number.isFinite(v)&&v>=0&&v<=100;
 const epoch=v=>Number.isSafeInteger(v)&&v>0&&v<=8640000000000000;
-const day=v=>typeof v==='string'&&/^\\d{4}-\\d{2}-\\d{2}$/.test(v)&&
+const day=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&
  Number.isFinite(Date.parse(v+'T00:00:00Z'))&&
  new Date(v+'T00:00:00Z').toISOString().slice(0,10)===v;
 const hash=value=>createHash('sha256').update(value,'utf8').digest('hex');
