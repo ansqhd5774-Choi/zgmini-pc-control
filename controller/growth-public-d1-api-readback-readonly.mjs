@@ -99,6 +99,10 @@ function growthEvidence(body){
    return {valid:false,code:'GROWTH_TREND_INVALID'};
   previous=date;
  }
+ const asOfDate=new Date(d.asOfDate+'T00:00:00.000Z');
+ const startYear=asOfDate.getUTCFullYear()-1,startMonth=asOfDate.getUTCMonth();
+ const startDay=Math.min(asOfDate.getUTCDate(),new Date(Date.UTC(startYear,startMonth+1,0)).getUTCDate());
+ const start=new Date(Date.UTC(startYear,startMonth,startDay)).toISOString().slice(0,10);
  const actual=d.growthActualHistory;
  if(actual?.historyMode!==ACTUAL_MODE||actual.methodologyVersion!==METHOD||
   actual.asOfDate!==d.asOfDate||!Array.isArray(actual.points)||
@@ -113,10 +117,6 @@ function growthEvidence(body){
  if(previous!==d.asOfDate||actual.points.at(-1)?.value!==d.score)
   return {valid:false,code:'GROWTH_ACTUAL_CURRENT_MISMATCH'};
  const backcast=d.growthBackcast;
- const asOfDate=new Date(d.asOfDate+'T00:00:00.000Z');
- const startYear=asOfDate.getUTCFullYear()-1,startMonth=asOfDate.getUTCMonth();
- const startDay=Math.min(asOfDate.getUTCDate(),new Date(Date.UTC(startYear,startMonth+1,0)).getUTCDate());
- const start=new Date(Date.UTC(startYear,startMonth,startDay)).toISOString().slice(0,10);
  const expected=(Date.parse(d.asOfDate+'T00:00:00.000Z')-Date.parse(start+'T00:00:00.000Z'))/86400000;
  if(backcast?.historyMode!==BACKCAST_MODE||backcast.policy!==BACKCAST_POLICY||
   backcast.lookAheadSafe!==false||backcast.methodologyVersion!==METHOD||
