@@ -2,408 +2,87 @@
   "schema": "ZGMINI_PC_OPERATIONS_V1",
   "controlRepository": "ansqhd5774-Choi/zgmini-pc-control",
   "sourceRepository": "ansqhd5774-Choi/zgmini",
-  "allowedActors": [
-    "ansqhd5774-Choi"
-  ],
+  "allowedActors": ["ansqhd5774-Choi"],
   "seats": 6,
   "operations": {
-    "asset-r10-publication-status": {
-      "grade": "A",
-      "timeoutSeconds": 60,
-      "resource": "light"
-    },
-    "asset-r10-source-readonly": {
-      "grade": "A",
-      "timeoutSeconds": 60,
-      "resource": "light"
-    },
-    "ci-controller-b-policy-cas-readonly": {
-      "grade": "A",
-      "timeoutSeconds": 60,
-      "resource": "light"
-    },
-    "cline-communication-readonly": {
-      "grade": "A",
-      "timeoutSeconds": 60,
-      "resource": "light"
-    },
-    "cline-development-proposal": {
-      "grade": "A",
-      "timeoutSeconds": 240,
-      "resource": "heavy",
-      "minimumFreeMiB": 1536
-    },
-    "cline-fixed-communication": {
-      "grade": "A",
-      "timeoutSeconds": 240,
-      "resource": "heavy",
-      "minimumFreeMiB": 1536
-    },
-    "cnn-public-d1-api-readback-readonly": {
-      "grade": "A",
-      "timeoutSeconds": 90,
-      "resource": "light"
-    },
-    "company-universe-sources-readonly": {
-      "grade": "A",
-      "timeoutSeconds": 90,
-      "resource": "light"
-    },
-    "consumption-r5-d1-api-readback-readonly": {
-      "grade": "A",
-      "timeoutSeconds": 90,
-      "resource": "light"
-    },
-    "controller-operating-audit-readonly": {
-      "grade": "A",
-      "timeoutSeconds": 60,
-      "resource": "light"
-    },
-    "controller-s6-4069-journal-readonly": {
-      "grade": "A",
-      "timeoutSeconds": 60,
-      "resource": "light"
-    },
-    "core-conflict-proof": {
-      "grade": "A",
-      "timeoutSeconds": 30,
-      "resource": "light"
-    },
-    "core-runtime-source-readonly": {
-      "grade": "A",
-      "timeoutSeconds": 60,
-      "resource": "light"
-    },
-    "core-status": {
-      "grade": "A",
-      "timeoutSeconds": 60,
-      "resource": "light"
-    },
-    "d05-lineage-readonly": {
-      "grade": "A",
-      "timeoutSeconds": 60,
-      "resource": "light"
-    },
-    "earnings-bea-mfg-archive-readonly": {
-      "grade": "A",
-      "timeoutSeconds": 60,
-      "resource": "light"
-    },
-    "earnings-bea-nipa-capture-readonly": {
-      "grade": "A",
-      "timeoutSeconds": 60,
-      "resource": "light"
-    },
-    "earnings-bea-unit-archive-readonly": {
-      "grade": "A",
-      "timeoutSeconds": 60,
-      "resource": "light"
-    },
-    "employment-r6-candidate-stage-readonly": {
-      "grade": "A",
-      "timeoutSeconds": 240,
-      "resource": "heavy",
-      "minimumFreeMiB": 1536
-    },
-    "employment-r6-collection-evidence-readonly": {
-      "grade": "A",
-      "timeoutSeconds": 60,
-      "resource": "light"
-    },
-    "employment-r6-d1-readback-readonly": {
-      "grade": "A",
-      "timeoutSeconds": 90,
-      "resource": "light"
-    },
-    "employment-r6-host-cas-readonly": {
-      "grade": "A",
-      "timeoutSeconds": 60,
-      "resource": "light"
-    },
-    "employment-r6-raw-run-attestation-readonly": {
-      "grade": "A",
-      "timeoutSeconds": 90,
-      "resource": "light"
-    },
-    "employment-r6-wal-memory-preflight": {
-      "grade": "A",
-      "timeoutSeconds": 60,
-      "resource": "light"
-    },
-    "failure-proof": {
-      "grade": "A",
-      "timeoutSeconds": 30,
-      "resource": "light"
-    },
-    "fear-greed-archive-status": {
-      "grade": "A",
-      "timeoutSeconds": 60,
-      "resource": "light"
-    },
-    "growth-r2-d1-api-readback-readonly": {
-      "grade": "A",
-      "timeoutSeconds": 90,
-      "resource": "light"
-    },
-    "inflation-a401-private23-readonly": {
-      "grade": "A",
-      "timeoutSeconds": 60,
-      "resource": "light"
-    },
-    "inflation-a407-integrity-readonly": {
-      "grade": "A",
-      "timeoutSeconds": 60,
-      "resource": "light"
-    },
-    "inflation-candidates-runtime-readonly": {
-      "grade": "A",
-      "timeoutSeconds": 60,
-      "resource": "light"
-    },
-    "inflation-causal-saved-status": {
-      "grade": "A",
-      "timeoutSeconds": 60,
-      "resource": "light"
-    },
-    "inflation-census-m3-archive-headers-readonly": {
-      "grade": "A",
-      "timeoutSeconds": 60,
-      "resource": "light"
-    },
-    "inflation-core-lock-observation-readonly": {
-      "grade": "A",
-      "timeoutSeconds": 240,
-      "resource": "heavy",
-      "minimumFreeMiB": 1536
-    },
-    "inflation-event129-evidence-readonly": {
-      "grade": "A",
-      "timeoutSeconds": 90,
-      "resource": "light"
-    },
-    "inflation-r2-d1-readback-readonly": {
-      "grade": "A",
-      "timeoutSeconds": 90,
-      "resource": "light"
-    },
-    "inflation-r2-local-readonly": {
-      "grade": "A",
-      "timeoutSeconds": 60,
-      "resource": "light"
-    },
-    "inflation19-d1-readback-readonly": {
-      "grade": "A",
-      "timeoutSeconds": 90,
-      "resource": "light"
-    },
-    "inflation19-runtime-readonly": {
-      "grade": "A",
-      "timeoutSeconds": 60,
-      "resource": "light"
-    },
-    "inflation7-d1-readback-readonly": {
-      "grade": "A",
-      "timeoutSeconds": 90,
-      "resource": "light"
-    },
-    "ionq-d1-readback-readonly": {
-      "grade": "A",
-      "timeoutSeconds": 90,
-      "resource": "light"
-    },
-    "isolation-proof": {
-      "grade": "A",
-      "timeoutSeconds": 90,
-      "resource": "light"
-    },
-    "market-calendar-er1-nov30-availability": {
-      "grade": "A",
-      "timeoutSeconds": 60,
-      "resource": "light"
-    },
-    "market-calendar-er1-saved-status": {
-      "grade": "A",
-      "timeoutSeconds": 60,
-      "resource": "light"
-    },
-    "market-calendar-r44-input-audit-readonly": {
-      "grade": "A",
-      "timeoutSeconds": 60,
-      "resource": "light"
-    },
-    "market-calendar-r44-production-readonly": {
-      "grade": "A",
-      "timeoutSeconds": 60,
-      "resource": "light"
-    },
-    "market-calendar-r44-runtime-readonly": {
-      "grade": "A",
-      "timeoutSeconds": 60,
-      "resource": "light"
-    },
-    "market-r54-d1-api-readback-readonly": {
-      "grade": "A",
-      "timeoutSeconds": 90,
-      "resource": "light"
-    },
-    "pc-source-origin-readonly": {
-      "grade": "A",
-      "timeoutSeconds": 60,
-      "resource": "light"
-    },
-    "pc-source-preflight": {
-      "grade": "A",
-      "timeoutSeconds": 60,
-      "resource": "light"
-    },
-    "process-inventory-readonly": {
-      "grade": "A",
-      "timeoutSeconds": 60,
-      "resource": "light"
-    },
-    "process-service-task-inventory-readonly": {
-      "grade": "A",
-      "timeoutSeconds": 60,
-      "resource": "light"
-    },
-    "provider-activity-runtime-readonly": {
-      "grade": "A",
-      "timeoutSeconds": 60,
-      "resource": "light"
-    },
-    "r17-268-postcancel-readonly": {
-      "grade": "A",
-      "timeoutSeconds": 90,
-      "resource": "light"
-    },
-    "r47-task-action-readonly": {
-      "grade": "A",
-      "timeoutSeconds": 60,
-      "resource": "light"
-    },
-    "r54-runtime-binding-readonly": {
-      "grade": "A",
-      "timeoutSeconds": 60,
-      "resource": "light"
-    },
-    "r54-sixfile-inventory-readonly": {
-      "grade": "A",
-      "timeoutSeconds": 60,
-      "resource": "light"
-    },
-    "release-calendar-runtime-readonly": {
-      "grade": "A",
-      "timeoutSeconds": 60,
-      "resource": "light"
-    },
-    "runner-smoke": {
-      "grade": "A",
-      "timeoutSeconds": 60,
-      "resource": "light"
-    },
-    "sector-r3-d1-api-readback-readonly": {
-      "grade": "A",
-      "timeoutSeconds": 90,
-      "resource": "light"
-    },
-    "sector-r3-dated-ledger-readonly": {
-      "grade": "A",
-      "timeoutSeconds": 60,
-      "resource": "light"
-    },
-    "shared-resource-release-readonly": {
-      "grade": "A",
-      "timeoutSeconds": 60,
-      "resource": "light"
-    },
-    "source-audit": {
-      "grade": "A",
-      "timeoutSeconds": 60,
-      "resource": "light"
-    },
-    "source-inventory-runtime-readonly": {
-      "grade": "A",
-      "timeoutSeconds": 60,
-      "resource": "light"
-    },
-    "theme-common-tests": {
-      "grade": "A",
-      "timeoutSeconds": 180,
-      "resource": "heavy",
-      "minimumFreeMiB": 384
-    },
-    "theme-l7-runtime-readonly": {
-      "grade": "A",
-      "timeoutSeconds": 60,
-      "resource": "light"
-    },
-    "theme-nine-r32-raw-coverage-readonly": {
-      "grade": "A",
-      "timeoutSeconds": 240,
-      "resource": "heavy",
-      "minimumFreeMiB": 1536
-    },
-    "theme-platform-shadow-readonly": {
-      "grade": "A",
-      "timeoutSeconds": 240,
-      "resource": "heavy",
-      "minimumFreeMiB": 1536
-    },
-    "timeout-proof": {
-      "grade": "A",
-      "timeoutSeconds": 5,
-      "resource": "light"
-    },
-    "us-breadth-r17-preflight": {
-      "grade": "A",
-      "timeoutSeconds": 60,
-      "resource": "light"
-    },
-    "us-breadth-r17-runtime-readonly": {
-      "grade": "A",
-      "timeoutSeconds": 60,
-      "resource": "light"
-    },
-    "w05-cloudflare-deployment-readonly": {
-      "grade": "A",
-      "timeoutSeconds": 90,
-      "resource": "light"
-    },
-    "w05-cloudflare-rum-readonly": {
-      "grade": "A",
-      "timeoutSeconds": 60,
-      "resource": "light"
-    },
-    "w05-five-key-d1-api-readback-readonly": {
-      "grade": "A",
-      "timeoutSeconds": 90,
-      "resource": "light"
-    },
-    "w05-wpsfd42-service-readonly": {
-      "grade": "A",
-      "timeoutSeconds": 90,
-      "resource": "light"
-    },
-    "w06-fixed-receipt-readonly": {
-      "grade": "A",
-      "timeoutSeconds": 60,
-      "resource": "light"
-    },
-    "writer-b-1063-recovery-readonly": {
-      "grade": "A",
-      "timeoutSeconds": 60,
-      "resource": "light"
-    },
-    "writer-install-preimage-readonly": {
-      "grade": "A",
-      "timeoutSeconds": 60,
-      "resource": "light"
-    },
-    "writer-publication-evidence-readonly": {
-      "grade": "A",
-      "timeoutSeconds": 60,
-      "resource": "light"
-    }
+    "ci-controller-b-policy-cas-readonly": {"grade":"A","timeoutSeconds":60,"resource":"light"},
+    "runner-smoke": {"grade":"A","timeoutSeconds":60,"resource":"light"},
+    "w06-fixed-receipt-readonly": {"grade":"A","timeoutSeconds":60,"resource":"light"},
+    "controller-operating-audit-readonly": {"grade":"A","timeoutSeconds":60,"resource":"light"},
+    "controller-s6-4069-journal-readonly": {"grade":"A","timeoutSeconds":60,"resource":"light"},
+    "core-status": {"grade":"A","timeoutSeconds":60,"resource":"light"},
+    "d05-lineage-readonly": {"grade":"A","timeoutSeconds":60,"resource":"light"},
+    "sector-r3-dated-ledger-readonly": {"grade":"A","timeoutSeconds":60,"resource":"light"},
+    "sector-r3-d1-api-readback-readonly": {"grade":"A","timeoutSeconds":90,"resource":"light"},
+    "core-runtime-source-readonly": {"grade":"A","timeoutSeconds":60,"resource":"light"},
+    "inflation-core-lock-observation-readonly": {"grade":"A","timeoutSeconds":240,"resource":"heavy","minimumFreeMiB":1536},
+    "inflation-event129-evidence-readonly": {"grade":"A","timeoutSeconds":90,"resource":"light"},
+    "shared-resource-release-readonly": {"grade":"A","timeoutSeconds":60,"resource":"light"},
+    "writer-b-1063-recovery-readonly": {"grade":"A","timeoutSeconds":60,"resource":"light"},
+    "pc-source-preflight": {"grade":"A","timeoutSeconds":60,"resource":"light"},
+    "writer-install-preimage-readonly": {"grade":"A","timeoutSeconds":60,"resource":"light"},
+    "writer-publication-evidence-readonly": {"grade":"A","timeoutSeconds":60,"resource":"light"},
+    "employment-r6-d1-readback-readonly": {"grade":"A","timeoutSeconds":90,"resource":"light"},
+    "market-r54-d1-api-readback-readonly": {"grade":"A","timeoutSeconds":90,"resource":"light"},
+    "growth-r2-d1-api-readback-readonly": {"grade":"A","timeoutSeconds":90,"resource":"light"},
+    "w05-five-key-d1-api-readback-readonly": {"grade":"A","timeoutSeconds":90,"resource":"light"},
+    "ionq-d1-readback-readonly": {"grade":"A","timeoutSeconds":90,"resource":"light"},
+    "consumption-r5-d1-api-readback-readonly": {"grade":"A","timeoutSeconds":90,"resource":"light"},
+    "w05-cloudflare-deployment-readonly": {"grade":"A","timeoutSeconds":90,"resource":"light"},
+    "w05-cloudflare-rum-readonly": {"grade":"A","timeoutSeconds":60,"resource":"light"},
+    "inflation7-d1-readback-readonly": {"grade":"A","timeoutSeconds":90,"resource":"light"},
+    "inflation19-d1-readback-readonly": {"grade":"A","timeoutSeconds":90,"resource":"light"},
+    "us-breadth-r17-preflight": {"grade":"A","timeoutSeconds":60,"resource":"light"},
+    "us-breadth-r17-runtime-readonly": {"grade":"A","timeoutSeconds":60,"resource":"light"},
+    "r17-268-postcancel-readonly": {"grade":"A","timeoutSeconds":90,"resource":"light"},
+    "pc-source-origin-readonly": {"grade":"A","timeoutSeconds":60,"resource":"light"},
+    "r54-sixfile-inventory-readonly": {"grade":"A","timeoutSeconds":60,"resource":"light"},
+    "r54-runtime-binding-readonly": {"grade":"A","timeoutSeconds":60,"resource":"light"},
+    "r47-task-action-readonly": {"grade":"A","timeoutSeconds":60,"resource":"light"},
+    "release-calendar-runtime-readonly": {"grade":"A","timeoutSeconds":60,"resource":"light"},
+    "company-universe-sources-readonly": {"grade":"A","timeoutSeconds":90,"resource":"light"},
+    "source-inventory-runtime-readonly": {"grade":"A","timeoutSeconds":60,"resource":"light"},
+    "provider-activity-runtime-readonly": {"grade":"A","timeoutSeconds":60,"resource":"light"},
+    "fear-greed-archive-status": {"grade":"A","timeoutSeconds":60,"resource":"light"},
+    "cnn-public-d1-api-readback-readonly": {"grade":"A","timeoutSeconds":90,"resource":"light"},
+    "market-calendar-r44-runtime-readonly": {"grade":"A","timeoutSeconds":60,"resource":"light"},
+    "market-calendar-r44-input-audit-readonly": {"grade":"A","timeoutSeconds":60,"resource":"light"},
+    "market-calendar-r44-production-readonly": {"grade":"A","timeoutSeconds":60,"resource":"light"},
+    "market-calendar-er1-saved-status": {"grade":"A","timeoutSeconds":60,"resource":"light"},
+    "market-calendar-er1-nov30-availability": {"grade":"A","timeoutSeconds":60,"resource":"light"},
+    "asset-r10-publication-status": {"grade":"A","timeoutSeconds":60,"resource":"light"},
+    "asset-r10-source-readonly": {"grade":"A","timeoutSeconds":60,"resource":"light"},
+    "source-audit": {"grade":"A","timeoutSeconds":60,"resource":"light"},
+    "theme-common-tests": {"grade":"A","timeoutSeconds":180,"resource":"heavy","minimumFreeMiB":384},
+    "theme-platform-shadow-readonly": {"grade":"A","timeoutSeconds":240,"resource":"heavy","minimumFreeMiB":1536},
+    "theme-l7-runtime-readonly": {"grade":"A","timeoutSeconds":60,"resource":"light"},
+    "theme-nine-r32-raw-coverage-readonly": {"grade":"A","timeoutSeconds":240,"resource":"heavy","minimumFreeMiB":1536},
+    "inflation-a401-private23-readonly": {"grade":"A","timeoutSeconds":60,"resource":"light"},
+    "inflation-a407-integrity-readonly": {"grade":"A","timeoutSeconds":60,"resource":"light"},
+    "inflation-causal-saved-status": {"grade":"A","timeoutSeconds":60,"resource":"light"},
+    "inflation19-runtime-readonly": {"grade":"A","timeoutSeconds":60,"resource":"light"},
+    "inflation-r2-local-readonly": {"grade":"A","timeoutSeconds":60,"resource":"light"},
+    "inflation-r2-d1-readback-readonly": {"grade":"A","timeoutSeconds":90,"resource":"light"},
+    "inflation-census-m3-archive-headers-readonly": {"grade":"A","timeoutSeconds":60,"resource":"light"},
+    "inflation-candidates-runtime-readonly": {"grade":"A","timeoutSeconds":60,"resource":"light"},
+    "isolation-proof": {"grade":"A","timeoutSeconds":90,"resource":"light"},
+    "core-conflict-proof": {"grade":"A","timeoutSeconds":30,"resource":"light"},
+    "failure-proof": {"grade":"A","timeoutSeconds":30,"resource":"light"},
+    "timeout-proof": {"grade":"A","timeoutSeconds":5,"resource":"light"},
+    "employment-r6-wal-memory-preflight": {"grade":"A","timeoutSeconds":60,"resource":"light"},
+    "employment-r6-candidate-stage-readonly": {"grade":"A","timeoutSeconds":240,"resource":"heavy","minimumFreeMiB":1536},
+    "employment-r6-host-cas-readonly": {"grade":"A","timeoutSeconds":60,"resource":"light"},
+    "employment-r6-collection-evidence-readonly": {"grade":"A","timeoutSeconds":60,"resource":"light"},
+    "employment-r6-raw-run-attestation-readonly": {"grade":"A","timeoutSeconds":90,"resource":"light"},
+    "earnings-bea-mfg-archive-readonly": {"grade":"A","timeoutSeconds":60,"resource":"light"},
+    "earnings-bea-unit-archive-readonly": {"grade":"A","timeoutSeconds":60,"resource":"light"},
+    "earnings-bea-nipa-capture-readonly": {"grade":"A","timeoutSeconds":60,"resource":"light"},
+    "w05-wpsfd42-service-readonly": {"grade":"A","timeoutSeconds":90,"resource":"light"},
+    "process-inventory-readonly": {"grade":"A","timeoutSeconds":60,"resource":"light"},
+    "process-service-task-inventory-readonly": {"grade":"A","timeoutSeconds":60,"resource":"light"},
+    "cline-communication-readonly": {"grade":"A","timeoutSeconds":60,"resource":"light"},
+    "cline-fixed-communication": {"grade":"A","timeoutSeconds":240,"resource":"heavy","minimumFreeMiB":1536},
+    "cline-development-proposal": {"grade":"A","timeoutSeconds":240,"resource":"heavy","minimumFreeMiB":1536}
   },
   "mutationsEnabled": false,
   "maxHeavyJobs": 1,
