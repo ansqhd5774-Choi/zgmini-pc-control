@@ -450,29 +450,42 @@ test('08 new delivery modules belong to installable controller tree',()=>{
   assert.ok(deployed.includes(file),file);
 });
 
-test('09 automatic uploader calls recovery before public publication',()=>{
+test('09 private delivery follows verified public publication',()=>{
  const source=fs.readFileSync(
   new URL('../controller/upload.mjs',import.meta.url),
   'utf8'
  );
 
- const recovery=source.indexOf(
-  'await recoverInstalledDevelopmentDelivery('
+ const publish=source.indexOf(
+  'const published=await uploadVerifiedReportPairAtomic('
  );
 
- const publication=source.indexOf(
-  'await uploadVerifiedReportPairAtomic('
+ const confirm=source.indexOf(
+  'await confirmPostedReportComment('
  );
 
- assert.ok(recovery>=0);
- assert.ok(publication>recovery);
+ const delivery=source.indexOf(
+  'developmentDelivery=await recoverInstalledDevelopmentDelivery('
+ );
+
+ const cleanup=source.indexOf(
+  'const cleanup=cleanupVerifiedJobTemps('
+ );
+
+ assert.ok(publish>=0);
+ assert.ok(confirm>publish);
+ assert.ok(delivery>confirm);
+ assert.ok(cleanup>delivery);
 
  assert.match(
   source,
   /report\.operation==='cline-development-proposal'&&report\.status==='PASS'/
  );
 
- assert.match(source,/delete localEnv\[key\]/);
+ assert.match(
+  source,
+  /DEV_PRIVATE_DELIVERY_PENDING/
+ );
 });
 
 

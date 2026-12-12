@@ -355,3 +355,62 @@ test('13 transport failure does not disclose stderr',async()=>{
   error=>error.message==='DEV_PRIVATE_DELIVERY_PENDING'
  );
 });
+
+test('development protection accepts exact Engine NOT_APPLICABLE contract',async()=>{
+ const {developmentProtectionAccepted}=await import(
+  '../controller/cline-development-delivery-recovery.mjs'
+ );
+
+ const report={
+  protectedStateUnchanged:null,
+  protectionObservation:'NOT_APPLICABLE',
+  effectClass:'POLICY_A_MUTATIONS_DISABLED',
+  protectionScope:{
+   activeTasks:false,
+   protectedTasks:[],
+   writerFiles:false,
+   retiredTask:false
+  },
+  protectedBeforeSha256:null,
+  protectedAfterSha256:null
+ };
+
+ assert.equal(developmentProtectionAccepted(report),true);
+
+ assert.equal(developmentProtectionAccepted({
+  protectedStateUnchanged:true
+ }),true);
+
+ for(const changes of [
+  {protectedStateUnchanged:false},
+  {protectionObservation:'UNVERIFIED'},
+  {protectionObservation:undefined},
+  {effectClass:'REGISTERED_OPERATION'},
+  {protectionScope:undefined},
+  {protectedBeforeSha256:'a'.repeat(64)},
+  {protectedAfterSha256:'b'.repeat(64)},
+  {protectionScope:{
+   ...report.protectionScope,
+   activeTasks:true
+  }},
+  {protectionScope:{
+   ...report.protectionScope,
+   protectedTasks:['unexpected']
+  }},
+  {protectionScope:{
+   ...report.protectionScope,
+   writerFiles:true
+  }},
+  {protectionScope:{
+   ...report.protectionScope,
+   retiredTask:true
+  }}
+ ]){
+  assert.equal(
+   developmentProtectionAccepted({
+    ...report,...changes
+   }),
+   false
+  );
+ }
+});

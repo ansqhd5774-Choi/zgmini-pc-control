@@ -27,6 +27,25 @@ function readLedger(file){
  return JSON.parse(fs.readFileSync(file,'utf8'));
 }
 
+export function developmentProtectionAccepted(report){
+ if(report?.protectedStateUnchanged===true)
+  return true;
+
+ const scope=report?.protectionScope;
+
+ return (
+  report?.protectedStateUnchanged===null&&
+  report.protectionObservation==='NOT_APPLICABLE'&&
+  report.effectClass==='POLICY_A_MUTATIONS_DISABLED'&&
+  scope?.activeTasks===false&&
+  Array.isArray(scope.protectedTasks)&&
+  scope.protectedTasks.length===0&&
+  scope.writerFiles===false&&
+  scope.retiredTask===false&&
+  report.protectedBeforeSha256===null&&
+  report.protectedAfterSha256===null
+ );
+}
 export async function recoverDevelopmentDelivery({
  root,requestId,api
 }={}){
@@ -71,7 +90,7 @@ export async function recoverDevelopmentDelivery({
      original.requestedSourceSha!==report.requestedSourceSha||
      original.status!=='PASS'||
      original.code!=='DEV_PROPOSAL_LOCAL_VERIFIED'||
-     original.protectedStateUnchanged!==true||
+     !developmentProtectionAccepted(original)||
      original.resourceLeasesRetained===true||
      !/^run-\d{1,20}-\d{1,3}-seat-[1-6]$/.test(
       original.jobId??''
