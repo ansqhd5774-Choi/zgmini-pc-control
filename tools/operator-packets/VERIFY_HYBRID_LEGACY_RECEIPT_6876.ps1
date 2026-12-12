@@ -9,17 +9,17 @@ $GH='C:\Program Files\GitHub CLI\gh.exe'
 $Git='C:\Program Files\Git\cmd\git.exe'
 $Node='E:\ZGmini\runtime\node.exe'
 $LegacyRepo='ansqhd5774-Choi/zgmini'
-$LegacyPin='e819d01f0ebfb8ffe7807f46576d0b1442b1d382'
+$LegacyPin='b8bf88e750f13df69bc8b5b7491d2f3ad6bcc26e'
 $HybridRepo='ansqhd5774-Choi/zgmini-pc-control'
-$HybridPin='a6f098b3c7f5f4937f9b5ce6f6fedca543626ac4'
+$HybridPin='2519d7206ae27d081d5253e3082aad288469200f'
 $Temp=Join-Path $env:TEMP ('ZGMINI-6876-COMBINED-VERIFY-'+[guid]::NewGuid().ToString('N'))
 $LegacyRoot=Join-Path $Temp 'legacy'
 $HybridRoot=Join-Path $Temp 'hybrid'
 $Files=@(
- @{Repo=$LegacyRepo;Pin=$LegacyPin;Root=$LegacyRoot;Path='scripts/pc-writer/core-release-native.mjs';Name='core-release-native.mjs';Blob='a483af1b2a38bf8744fd885a3ec56e27c47bf646'}
- @{Repo=$LegacyRepo;Pin=$LegacyPin;Root=$LegacyRoot;Path='scripts/pc-writer/core-release-native.test.mjs';Name='core-release-native.test.mjs';Blob='a9b20b7a5999f1d4ee0010643ab7b41024f26cfb'}
- @{Repo=$HybridRepo;Pin=$HybridPin;Root=$HybridRoot;Path='sidecar-b/research/hybrid-archive-policy-6876.mjs';Name='hybrid-archive-policy-6876.mjs';Blob='3486b72279627e4effaa106c4baffe1ce42d9158'}
- @{Repo=$HybridRepo;Pin=$HybridPin;Root=$HybridRoot;Path='sidecar-b/research/hybrid-archive-policy-6876.test.mjs';Name='hybrid-archive-policy-6876.test.mjs';Blob='66cd3565dcb087573284d5ec7b11d2df099d5e44'}
+ @{Repo=$LegacyRepo;Pin=$LegacyPin;Root=$LegacyRoot;Path='scripts/pc-writer/core-release-native.mjs';Name='core-release-native.mjs';Blob='9489f6aa6fb0a9a64c20b621d2169618376480b8'}
+ @{Repo=$LegacyRepo;Pin=$LegacyPin;Root=$LegacyRoot;Path='scripts/pc-writer/core-release-native.test.mjs';Name='core-release-native.test.mjs';Blob='568fdcde1e1087d3b80be3115333cb91371bf3fa'}
+ @{Repo=$HybridRepo;Pin=$HybridPin;Root=$HybridRoot;Path='sidecar-b/research/hybrid-archive-policy-6876.mjs';Name='hybrid-archive-policy-6876.mjs';Blob='da60da36692d5e29bb879e6237d6fbe5532101a8'}
+ @{Repo=$HybridRepo;Pin=$HybridPin;Root=$HybridRoot;Path='sidecar-b/research/hybrid-archive-policy-6876.test.mjs';Name='hybrid-archive-policy-6876.test.mjs';Blob='cf547c9bd716efdf900841cb5d3fe887b50cedb9'}
 )
 $Verified=0
 $Syntax=0
@@ -59,7 +59,7 @@ try {
  & $Node --version
  if($LASTEXITCODE -ne 0){throw 'NODE_VERSION_FAILED'}
 
- Write-Host '=== 3. LEGACY FIXED-ENTRY RECEIPT PRODUCER: 20 TESTS ==='
+ Write-Host '=== 3. LEGACY FIXED-ENTRY RECEIPT PRODUCER: 22 TESTS ==='
  Push-Location $LegacyRoot
  try{
   $LegacyOutput=& $Node --test --test-reporter=tap .\core-release-native.test.mjs 2>&1
@@ -69,11 +69,11 @@ try {
  $LegacyReport=$LegacyOutput -join [Environment]::NewLine
  $LegacyPassed=[regex]::Match($LegacyReport,'(?m)^# pass (\d+)\s*$').Groups[1].Value
  $LegacyFailed=[regex]::Match($LegacyReport,'(?m)^# fail (\d+)\s*$').Groups[1].Value
- if($LegacyExit -ne 0 -or $LegacyPassed -ne '20' -or $LegacyFailed -ne '0'){
+ if($LegacyExit -ne 0 -or $LegacyPassed -ne '22' -or $LegacyFailed -ne '0'){
   throw 'LEGACY_RECEIPT_PRODUCER_TEST_FAILED'
  }
 
- Write-Host '=== 4. HYBRID POLICY CONSUMER: 36 TESTS ==='
+ Write-Host '=== 4. HYBRID POLICY CONSUMER: 39 TESTS ==='
  Push-Location $HybridRoot
  try{
   $HybridOutput=& $Node --test --test-reporter=tap .\hybrid-archive-policy-6876.test.mjs 2>&1
@@ -84,8 +84,8 @@ try {
  $HybridPassed=[regex]::Match($HybridReport,'(?m)^# pass (\d+)\s*$').Groups[1].Value
  $HybridFailed=[regex]::Match($HybridReport,'(?m)^# fail (\d+)\s*$').Groups[1].Value
  $Success=(
-  $HybridExit -eq 0 -and $HybridPassed -eq '36' -and $HybridFailed -eq '0' -and
-  $LegacyExit -eq 0 -and $LegacyPassed -eq '20' -and $LegacyFailed -eq '0'
+  $HybridExit -eq 0 -and $HybridPassed -eq '39' -and $HybridFailed -eq '0' -and
+  $LegacyExit -eq 0 -and $LegacyPassed -eq '22' -and $LegacyFailed -eq '0'
  )
  [ordered]@{
   issue=6876
@@ -97,15 +97,15 @@ try {
   expectedBlobs=4
   syntaxChecks=$Syntax
   expectedSyntaxChecks=4
-  legacyExpectedTests=20
+  legacyExpectedTests=22
   legacyPassedTests=$LegacyPassed
   legacyFailedTests=$LegacyFailed
   legacyTestExit=$LegacyExit
-  hybridExpectedTests=36
+  hybridExpectedTests=39
   hybridPassedTests=$HybridPassed
   hybridFailedTests=$HybridFailed
   hybridTestExit=$HybridExit
-  totalExpectedTests=56
+  totalExpectedTests=61
   totalPassedTests=([int]$LegacyPassed+[int]$HybridPassed)
   productionFilesChanged=0
   taskStarts=0
