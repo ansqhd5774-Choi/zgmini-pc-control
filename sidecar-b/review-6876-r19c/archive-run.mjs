@@ -143,11 +143,11 @@ function writeInvocationCandidate(root,{producer,runId,sourceSha}){
  try{fs.writeFileSync(fd,bytes);fs.fsyncSync(fd);}finally{fs.closeSync(fd);}
  return {status:'CANDIDATE_WRITTEN',executionAuthorized:false};
 }
-function consumeInvocationCandidate(root,consumer,verifyReceipt){
+function consumeInvocationCandidate(root,consumer,verifyReceipt,context){
  try{
   const p=filename(checkRoot(root),consumer),bytes=stableRead(p);
   const r=JSON.parse(bytes.toString('utf8'));
-  if(r.schema!=='ZGMINI_ARCHIVE_INVOCATION_RESEARCH_V1'||!compareInvocation({...r,consumer}).eligible||verifyReceipt(r)!==true)throw Error('INVOCATION_INVALID');
+  if(r.schema!=='ZGMINI_ARCHIVE_INVOCATION_RESEARCH_V1'||!compareInvocation({...r,consumer}).eligible||verifyReceipt(r,consumer,context)!==true)throw Error('INVOCATION_INVALID');
   // Exclusive durable claim; no replay even after ambiguous claim write.
   const claim=fs.openSync(p+'.consumed','wx');
   try{fs.writeFileSync(claim,JSON.stringify({consumer,runId:r.runId}));fs.fsyncSync(claim);}finally{fs.closeSync(claim);}
@@ -243,47 +243,6 @@ function observeWindowsArchiveIdentity(role){
   return Number.isSafeInteger(identity?.outerCreatedMs)&&identity.outerCreatedMs<=now&&now-identity.outerCreatedMs<=MAX_RECEIPT_AGE;
  }
 
- function fixedReceiptMatches(r,consumer){
-  const file=path.join(HOME6876,'local-core-release-last-run.json'),stat=fs.lstatSync(file);
-  if(!stat.isFile()||stat.isSymbolicLink()||stat.nlink!==1||stat.size<1||stat.size>4096||fs.realpathSync.native(file).toLowerCase()!==path.resolve(file).toLowerCase())return false;
-  const actual=JSON.parse(stableRead(file).toString('utf8')),receiptAt=Date.parse(actual.at);
-  if(actual.source!==r.sourceSha||actual.runId!==r.runId||actual.status!=='CHILD_EXIT_OBSERVED'||actual.exitCode!==0||!Number.isSafeInteger(receiptAt)||receiptAt<r.producer.processCreatedMs||receiptAt>consumer.processCreatedMs)return false;
-  // V3's single APPROVED literal remains unchanged. This successor-only check
-  // separates the Legacy checkout identity from the exact completed Native run.
-  try{
-   const cfg=readJson(path.join(HOME6876,'config.json'));
-   const completed=readJson(path.join(HOME6876,'local-core-completed-last-run.json'));
-   const writer=readJson(path.join(HOME6876,'local-writer-last-run.json'));
-   const publication=readJson(path.join(HOME6876,'local-publication-ledger.json'));
-   const legacyHead=execFileSync('git',['rev-parse','HEAD'],{cwd:SRC,encoding:'utf8',windowsHide:true}).trim();
-   const dirty=execFileSync('git',['status','--porcelain','--untracked-files=no'],{cwd:SRC,encoding:'utf8',windowsHide:true}).trim();
-   if(dirty)return false;
-   execFileSync('git',['merge-base','--is-ancestor',LEGACY_APPROVED_BASELINE_6876,legacyHead],{cwd:SRC,windowsHide:true,stdio:'ignore'});
-   const overlayLog=execFileSync('git',['log','--reverse','--format=%H%x09%P%x09%s',LEGACY_APPROVED_BASELINE_6876+'..'+legacyHead],{cwd:SRC,encoding:'utf8',windowsHide:true}).trim();
-   const overlayRows=overlayLog?overlayLog.split(/\r?\n/):[];
-   if(overlayRows.length>512)return false;
-   let previous=LEGACY_APPROVED_BASELINE_6876;
-   for(const row of overlayRows){
-    const first=row.indexOf('\t'),second=row.indexOf('\t',first+1);
-    if(first!==40||second<0)return false;
-    const commit=row.slice(0,first),parent=row.slice(first+1,second),subject=row.slice(second+1);
-    if(parent!==previous||subject!=='Approved Writer B exact manifest file overlay')return false;
-    previous=commit;
-   }
-   if(previous!==legacyHead)return false;
-   const decision=evaluateArchiveDuplicateHandoff({
-    legacy:{approvedBaseline:LEGACY_APPROVED_BASELINE_6876,head:legacyHead,configSource:cfg.source,approvedDescendant:true,worktreeClean:true},
-    nativeSelection:cfg.coreRelease,
-    completed,
-    launchReceipt:actual,
-    writer,
-    publication,
-    producerProcessCreatedAt:r.producer.processCreatedMs,
-    consumerProcessCreatedAt:consumer.processCreatedMs
-   });
-   return decision.eligible===true&&decision.skipDuplicateArchive===true;
-  }catch{return false}
- }
  function produce(claim,outcome,lane){
   try{
    if(lane!=='core'||outcome.state!=='CHILD_EXIT_OBSERVED'||outcome.exitCode!==0||!protectedRoot())return;
@@ -291,23 +250,92 @@ function observeWindowsArchiveIdentity(role){
    if(producer&&fresh(producer)&&withinCapacity())writeInvocationCandidate(ROOT,{producer,runId:claim.runId,sourceSha:claim.source});
   }catch{} // Never alter the original Core return.
  }
- function consume(){
+ function consume(verifyReceipt=()=>false){
   try{
-   if(!protectedRoot())return false;
+   if(typeof verifyReceipt!=='function'||!protectedRoot())return false;
    const consumer=observeWindowsArchiveIdentity('consumer');
    if(!consumer||!fresh(consumer))return false;
-   return consumeInvocationCandidate(ROOT,consumer,r=>fixedReceiptMatches(r,consumer)).status==='CANDIDATE_CONSUMED';
+   const context={stableRead,protectedFile,home:HOME6876};
+   return consumeInvocationCandidate(ROOT,consumer,verifyReceipt,context).status==='CANDIDATE_CONSUMED';
   }catch{return false}
  }
  return {produce,consume};
 
 })();
 
+function verifyArchiveNativeHandoff6876(record,consumer,io){
+ try{
+  const file=path.join(io.home,'local-core-release-last-run.json');
+  const stat=fs.lstatSync(file);
+  if(!stat.isFile()||stat.isSymbolicLink()||stat.nlink!==1||stat.size<1||stat.size>4096||
+     fs.realpathSync.native(file).toLowerCase()!==path.resolve(file).toLowerCase())return false;
+  const actual=JSON.parse(io.stableRead(file).toString('utf8'));
+  const receiptAt=Date.parse(actual.at);
+  if(actual.source!==record.sourceSha||actual.runId!==record.runId||
+     actual.status!=='CHILD_EXIT_OBSERVED'||actual.exitCode!==0||
+     !Number.isSafeInteger(receiptAt)||receiptAt<record.producer.processCreatedMs||
+     receiptAt>consumer.processCreatedMs)return false;
+
+  const cfg=readJson(path.join(HOME,'config.json'));
+  const completed=readJson(path.join(HOME,'local-core-completed-last-run.json'));
+  const writer=readJson(path.join(HOME,'local-writer-last-run.json'));
+  const publication=readJson(path.join(HOME,'local-publication-ledger.json'));
+
+  const legacyHead=execFileSync('git',['rev-parse','HEAD'],{
+   cwd:SRC,encoding:'utf8',windowsHide:true
+  }).trim();
+  const dirty=execFileSync('git',['status','--porcelain','--untracked-files=no'],{
+   cwd:SRC,encoding:'utf8',windowsHide:true
+  }).trim();
+  if(dirty)return false;
+
+  execFileSync('git',['merge-base','--is-ancestor',LEGACY_APPROVED_BASELINE_6876,legacyHead],{
+   cwd:SRC,windowsHide:true,stdio:'ignore'
+  });
+  const log=execFileSync('git',['log','--reverse','--format=%H%x09%P%x09%s',
+   LEGACY_APPROVED_BASELINE_6876+'..'+legacyHead],{
+   cwd:SRC,encoding:'utf8',windowsHide:true
+  }).trim();
+  const rows=log?log.split(/\r?\n/):[];
+  if(rows.length>512)return false;
+  let previous=LEGACY_APPROVED_BASELINE_6876;
+  for(const row of rows){
+   const first=row.indexOf('\t'),second=row.indexOf('\t',first+1);
+   if(first!==40||second<0)return false;
+   const commit=row.slice(0,first),parent=row.slice(first+1,second),subject=row.slice(second+1);
+   if(!/^[a-f0-9]{40}$/.test(commit)||parent!==previous||
+      subject!=='Approved Writer B exact manifest file overlay')return false;
+   previous=commit;
+  }
+  if(previous!==legacyHead)return false;
+
+  const decision=evaluateArchiveDuplicateHandoff({
+   legacy:{
+    approvedBaseline:LEGACY_APPROVED_BASELINE_6876,
+    head:legacyHead,
+    configSource:cfg.source,
+    approvedDescendant:true,
+    worktreeClean:true,
+    enabled:cfg.enabled,
+    collectionTarget:cfg.collectionTarget
+   },
+   nativeSelection:cfg.coreRelease,
+   completed,
+   launchReceipt:actual,
+   writer,
+   publication,
+   producerProcessCreatedAt:record.producer.processCreatedMs,
+   consumerProcessCreatedAt:consumer.processCreatedMs
+  });
+  return decision.eligible===true&&decision.skipDuplicateArchive===true;
+ }catch{return false}
+}
+
 export async function run({dryRun=false,publishRemote=true}={}){
  const report={version:'ZGMINI_ARCHIVE_ACTIVATION_R7',at:new Date().toISOString(),status:'CHECKING',mode:dryRun?'READ_ONLY':'ARCHIVE_LOCAL_AND_D1',approvedSha:APPROVED,providerCalls:0,sourceChanges:0,configChanges:0,taskChanges:0};
  let db;
  try{
-  if(!dryRun&&publishRemote&&process.argv.slice(2).join(' ')==='--quiet'&&archiveHandoff6876.consume()){
+  if(!dryRun&&publishRemote&&process.argv.slice(2).join(' ')==='--quiet'&&!activeCycle()&&archiveHandoff6876.consume(verifyArchiveNativeHandoff6876)){
    report.status='RETIRED_NATIVE_DUPLICATE';return report;
   }
   const cfg=approvedCheck();
