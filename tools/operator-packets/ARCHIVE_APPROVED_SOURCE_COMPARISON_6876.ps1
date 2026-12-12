@@ -15,7 +15,7 @@ function Invoke-Git([string[]]$GitArgs){
  $out=& $script:Git -C $Source @GitArgs 2>&1
  $code=$LASTEXITCODE
  if($code -ne 0){throw ('GIT_COMMAND_FAILED: '+($GitArgs -join ' ')+' : '+($out -join ' '))}
- return [pscustomobject]@{Lines=[string[]]$out}
+ return [pscustomobject]@{Lines=[string[]]@($out)}
 }
 if(!(Test-Path -LiteralPath $Source -PathType Container)){throw 'SOURCE_DIRECTORY_MISSING'}
 $head=(Invoke-Git @('rev-parse','HEAD')).Lines[0].Trim()
