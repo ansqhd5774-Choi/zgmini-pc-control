@@ -24,6 +24,7 @@ import {inspectHttp32TwoHostCheckpoints} from '../controller/http32-two-host-che
 import {inspectSidecarSourceGate} from '../controller/fear-greed-archive-readonly.mjs';
 import {inspectCnnCurrentPointReadback,inspectCnnReferencePointReadback,validCnnReferencePoint} from '../controller/cnn-public-d1-api-readback-readonly.mjs';
 import {inspectW01PublicReadback} from '../controller/writer-publication-evidence-readonly.mjs';
+import {inspectGrowthPublicReadback} from '../controller/growth-public-d1-api-readback-readonly.mjs';
 import {inspectCnnGitPredicatesReadonly} from '../controller/cnn-sidecar-git-predicates-readonly.mjs';
 import {inspectSidecarBManifestPreimageReadonly,inspectSidecarBResourceFlagsReadonly,inspectSidecarBCoreReadinessReadonly} from '../sidecar-b/operating-probe.mjs';
 import {maintenanceLockStatus} from './maintenance-lock.mjs';
@@ -857,6 +858,7 @@ export function authenticateProcess(event,env,role){
    const isW06FixedReceipt=withW05&&raw.probe==='w06-fixed-receipt-readonly';
    const isW06CurrentPoint=(withW05||withW06Reference)&&raw.probe==='w06-current-point-readonly';
    const isW01Public=withW05&&raw.probe==='w01-public-v2-readonly';
+  const isGrowthPublic=withW05&&raw.probe==='growth-public-v2-readonly';
   const is5189Receipt=withW05&&raw.probe==='independent-5189-receipt-readonly';
   const isMarketTask=withW05&&raw.probe==='marketparquet-task-source-readonly';
   const isHttp32=withW05&&raw.probe==='http32-two-host-checkpoints-readonly';
@@ -919,7 +921,7 @@ export function authenticateProcess(event,env,role){
  const allowedOperatingProbe=withRecoveryCas||isRecoverySnapshot||isCiReceiver||isBacklog||isHttpProvider||is5186Receipt||is5187Receipt||is5188Receipt||is5189Receipt||isW06FixedReceipt||isW06CurrentPoint||isW01Public||isMarketTask||isHttp32||isW03Private||isCompanySources||isCompanySecCoverage||isCompanyIdentityContext||is5829Recovery||is6622Recovery||is6639Recovery||is6649Recovery||is6661Recovery||isFullMaintenance||isOperator||is2960||is3409||isEr1Postcheck||is3516||is4938||is5259||is4834||
   isD05Writer||isD05PrivateReceipt||isD05Theme||isD05Registration||is3160||isW052821Recovery||
   isCnnStaticGuard||isCnnGitPredicates||isCnnBPins||isCnnBResources||
-  isCnnBCore||isW06Task||isActiveTaskActions||is6128WatchdogCas||isR3Watchdog||isR3Wmi||isOrphanSeatMap||isOrphanConsoleCohort||isOrphanOwnerCas||isOrphanSelfNonce||isOrphanSixBirth||isOrphanSixBinary||isMaintenanceReceiver||isR4Runtime||isR5Runtime||isR6Runtime||isS6Preimage||isS6NextPreimage||isS6Predrain||isS6Journal||isS6CurrentJournal||isS6ReceiverLedger||isR4GuardianOrigin||isCiPolicyCas||isWatchdog6199Outcome;
+  isCnnBCore||isW06Task||isActiveTaskActions||is6128WatchdogCas||isR3Watchdog||isR3Wmi||isOrphanSeatMap||isOrphanConsoleCohort||isOrphanOwnerCas||isOrphanSelfNonce||isOrphanSixBirth||isOrphanSixBinary||isMaintenanceReceiver||isR4Runtime||isR5Runtime||isR6Runtime||isS6Preimage||isS6NextPreimage||isS6Predrain||isS6Journal||isS6CurrentJournal||isS6ReceiverLedger||isR4GuardianOrigin||isCiPolicyCas||isWatchdog6199Outcome||isGrowthPublic;
  const acceptedProbe=(role==='operating'&&allowedOperatingProbe)||
   (role==='handoff'&&(isCiReceiptRoot||isCiActivation||isCiNativeLocal));
  if(!raw||(!basic&&!withJobs&&!withW05&&!withW06Reference&&!withRecoveryCas)||
@@ -957,6 +959,7 @@ export function authenticateProcess(event,env,role){
    ...(isW06FixedReceipt?{w06FixedReceiptReadonly:true}:{}),
    ...(isW06CurrentPoint?{w06CurrentPointReadonly:true,...(withW06Reference?{w06ReferencePoint:raw.referencePoint}:{})}:{}),
   ...(isW01Public?{w01PublicV2Readonly:true}:{}),
+  ...(isGrowthPublic?{growthPublicV2Readonly:true}:{}),
   ...(is5189Receipt?{independent5189ReceiptReadonly:true}:{}),
   ...(isMarketTask?{marketTaskReadonly:true}:{}),
   ...(isOperator?{w05OperatorTopology:true}:{}),
@@ -4867,6 +4870,10 @@ export function collect(role,ctx,env=process.env){
   const c1501Backlog=inspect1501BacklogReadonly();
   return {...base,status:c1501Backlog.status==='STATE_UNKNOWN'?'PARTIAL':'PASS',code:c1501Backlog.code,c1501Backlog};
  }
+ if(ctx.growthPublicV2Readonly===true){
+  return inspectGrowthPublicReadback(CNN_SIDECAR_DATA_ROOT).then(observed=>
+   ({...base,status:observed.status,code:observed.code,growthPublicV2:observed}));
+ }
  if(ctx.w01PublicV2Readonly===true){
   return inspectW01PublicReadback(CNN_SIDECAR_DATA_ROOT).then(observed=>
    ({...base,status:observed.status,code:observed.code,w01PublicV2:observed}));
@@ -5218,6 +5225,7 @@ export function toText(r){
   ...(r.activeTaskActionFingerprints?['activeTaskActionFingerprints='+JSON.stringify(r.activeTaskActionFingerprints)]:[]),
   ...(r.w06CurrentPoint?['w06CurrentPoint='+JSON.stringify(r.w06CurrentPoint)]:[]),
   ...(r.w01PublicV2?['w01PublicV2='+JSON.stringify(r.w01PublicV2)]:[]),
+  ...(r.growthPublicV2?['growthPublicV2='+JSON.stringify(r.growthPublicV2)]:[]),
   ...(r.s6PredrainInputs?[
    's6PredrainLeaseCount='+(r.s6PredrainInputs.relatedLeaseCount??'UNKNOWN'),
    's6PredrainPendingWorkCount='+(r.s6PredrainInputs.pendingWorkCount??'UNKNOWN'),
