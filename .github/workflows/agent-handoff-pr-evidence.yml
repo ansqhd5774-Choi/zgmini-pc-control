@@ -40,6 +40,8 @@ jobs:
         with:
           # A normal PR merge-ref is not the same SHA as the proposed fix.
           ref: ${{ github.event.pull_request.head.sha }}
+          # Historical handoff fixtures compare immutable approved Git blobs.
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # Node 24 pinned
         id: node
