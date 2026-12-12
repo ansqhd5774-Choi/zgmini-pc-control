@@ -1,0 +1,7 @@
+# #6869 Batch76 source bundle regression contracts
+Controller pin 484f239bbe4ebdb8a9a42bf437098486dedf6b57. Baseline index B75 Controller 204 plus B75 delta one =205; new path absent from both. Product 124 unchanged.
+| Path | Blob | Classification |
+|---|---|---|
+| tests/source-bundle-register.test.mjs | 717292aaaa39504b5188faf48fb0f3e463925bfd | 19 full test bodies |
+Full source inspected, not executed. Tests cover owner/request/trace labels, single-key overlay and existing fields, raw digest, unexpected inventory, changed decoder, missing package and relative import, traversal, comments/JSDoc/string masking and template expression, manifest mismatch, duplicate registration, symlink/junction, exact approval bytes and path, exact staging reuse. Four host apply fixtures: drift before backup, successful swap with exact backup/readback, retained-lease rollback after injected post-swap probe failure, lost lease after swap retains new host and returns RECOVERY_REQUIRED. Fixture overrides process.platform to win32 and uses injected lease callback; not real Windows or live lease evidence. No temp collision, partial write, rename failure, rollback-target drift or directory fsync test in this file. Lexical import scan is not full dependency closure. Keep approval, lease, backup, CAS and rollback policy distinct; no implementation or runtime changes.
+Cumulative 330/3485 (206 Controller,124 product), 3155 remaining; historical denominator. Next inspect actual maintainer caller and lease binding, compare tests, dedup using indexes and deltas.
