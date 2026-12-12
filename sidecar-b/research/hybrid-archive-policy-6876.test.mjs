@@ -168,7 +168,7 @@ test('Native source, request, manifest and activation must match',()=>{
 
 test('Native completed checkout must match the selected Native source',()=>{
  const d=decideHybridArchive(nativeFixture({completed:{coreCheckoutSourceSha:legacyHead}}));
- assert.equal(d.reason,'NATIVE_COMPLETION_NOT_VERIFIED');
+ assert.equal(d.reason,'NATIVE_EXECUTION_RECEIPT_MISMATCH');
 });
 
 test('Native origin and exact run identity are mandatory',()=>{
