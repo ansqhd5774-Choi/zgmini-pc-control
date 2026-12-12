@@ -9,15 +9,15 @@ $GH='C:\Program Files\GitHub CLI\gh.exe'
 $Git='C:\Program Files\Git\cmd\git.exe'
 $Node='E:\ZGmini\runtime\node.exe'
 $LegacyRepo='ansqhd5774-Choi/zgmini'
-$LegacyPin='b8bf88e750f13df69bc8b5b7491d2f3ad6bcc26e'
+$LegacyPin='1fa7eee3958ab22e223c3317c1ddc1dc1361df53'
 $HybridRepo='ansqhd5774-Choi/zgmini-pc-control'
 $HybridPin='f4c2f333b51378f6d83a16e8a2b35f2b1020d3f3'
 $Temp=Join-Path $env:TEMP ('ZGMINI-6876-COMBINED-VERIFY-'+[guid]::NewGuid().ToString('N'))
 $LegacyRoot=Join-Path $Temp 'legacy'
 $HybridRoot=Join-Path $Temp 'hybrid'
 $Files=@(
- @{Repo=$LegacyRepo;Pin=$LegacyPin;Root=$LegacyRoot;Path='scripts/pc-writer/core-release-native.mjs';Name='core-release-native.mjs';Blob='9489f6aa6fb0a9a64c20b621d2169618376480b8'}
- @{Repo=$LegacyRepo;Pin=$LegacyPin;Root=$LegacyRoot;Path='scripts/pc-writer/core-release-native.test.mjs';Name='core-release-native.test.mjs';Blob='568fdcde1e1087d3b80be3115333cb91371bf3fa'}
+ @{Repo=$LegacyRepo;Pin=$LegacyPin;Root=$LegacyRoot;Path='scripts/pc-writer/core-release-native.mjs';Name='core-release-native.mjs';Blob='6818d035a51933607551da7498b4ce62e47cb3c5'}
+ @{Repo=$LegacyRepo;Pin=$LegacyPin;Root=$LegacyRoot;Path='scripts/pc-writer/core-release-native.test.mjs';Name='core-release-native.test.mjs';Blob='b8a88f54edb4a06787afa7dbac91e39b366fa711'}
  @{Repo=$HybridRepo;Pin=$HybridPin;Root=$HybridRoot;Path='sidecar-b/research/hybrid-archive-policy-6876.mjs';Name='hybrid-archive-policy-6876.mjs';Blob='97c3d900a26cceafe8ac1b88e420b8b0ccbff531'}
  @{Repo=$HybridRepo;Pin=$HybridPin;Root=$HybridRoot;Path='sidecar-b/research/hybrid-archive-policy-6876.test.mjs';Name='hybrid-archive-policy-6876.test.mjs';Blob='2ab7380d96a2c7ca74df03c7e754e7150f38629f'}
 )
@@ -69,7 +69,7 @@ try {
  $LegacyReport=$LegacyOutput -join [Environment]::NewLine
  $LegacyPassed=[regex]::Match($LegacyReport,'(?m)^# pass (\d+)\s*$').Groups[1].Value
  $LegacyFailed=[regex]::Match($LegacyReport,'(?m)^# fail (\d+)\s*$').Groups[1].Value
- if($LegacyExit -ne 0 -or $LegacyPassed -ne '22' -or $LegacyFailed -ne '0'){
+ if($LegacyExit -ne 0 -or $LegacyPassed -ne '25' -or $LegacyFailed -ne '0'){
   throw 'LEGACY_RECEIPT_PRODUCER_TEST_FAILED'
  }
 
@@ -97,7 +97,7 @@ try {
   expectedBlobs=4
   syntaxChecks=$Syntax
   expectedSyntaxChecks=4
-  legacyExpectedTests=22
+  legacyExpectedTests=25
   legacyPassedTests=$LegacyPassed
   legacyFailedTests=$LegacyFailed
   legacyTestExit=$LegacyExit
@@ -105,7 +105,7 @@ try {
   hybridPassedTests=$HybridPassed
   hybridFailedTests=$HybridFailed
   hybridTestExit=$HybridExit
-  totalExpectedTests=61
+  totalExpectedTests=64
   totalPassedTests=([int]$LegacyPassed+[int]$HybridPassed)
   productionFilesChanged=0
   taskStarts=0
