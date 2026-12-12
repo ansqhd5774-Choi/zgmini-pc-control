@@ -35,6 +35,7 @@ test('successor contract is imported only by review Archive candidate',()=>{
 test('Archive-only verifier checks approved Legacy overlay ancestry and Native cycle',()=>{
  assert.match(archive,/function verifyArchiveNativeHandoff6876\(record,consumer,io\)/);
  assert.match(archive,/merge-base','--is-ancestor',LEGACY_APPROVED_BASELINE_6876/);
+ assert.match(archive,/log','--reverse','--format=%H%x09%P%x09%s'/);
  assert.match(archive,/Approved Writer B exact manifest file overlay/);
  assert.match(archive,/nativeSelection:cfg\.coreRelease/);
  assert.match(archive,/writer,\s*publication,/);
