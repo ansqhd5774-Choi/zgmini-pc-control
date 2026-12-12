@@ -430,7 +430,7 @@ test('installed Public A Controller must pass immutable host gate before old PC 
  const stage=scope.slice(scope.indexOf('      - name: Stage approved'),scope.indexOf('      - name: Execute fixed'));
  const execute=scope.slice(scope.indexOf('      - name: Execute fixed'),scope.indexOf('      - name: Upload sanitized'));
  const upload=scope.slice(scope.indexOf('      - name: Upload sanitized'));
- assert.match(stage,/if: steps\.installed_controller\.outcome == 'success' && contains/);
+ assert.match(stage,/if: steps\.installed_controller\.outcome == 'success' && \(contains\(github\.event\.issue\.body, 'preimageManifestPath'\) \|\| contains\(github\.event\.issue\.body, 'developmentManifestPath'\)\)/);
  assert.match(execute,/if: steps\.installed_controller\.outcome == 'success'/);
  assert.match(upload,/if: always\(\) && steps\.installed_controller\.outcome == 'success'/);
  assert.ok(scope.indexOf('id: installed_controller')<scope.indexOf('Stage approved'));
