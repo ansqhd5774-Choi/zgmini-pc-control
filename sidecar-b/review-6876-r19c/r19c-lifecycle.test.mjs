@@ -20,7 +20,7 @@ test('successful consume fsyncs exclusive claim before deleting transient receip
 test('ambiguous and failed consumes do not run success cleanup',()=>{
  const s=embedded(archive),start=s.indexOf('function consumeInvocationCandidate('),end=s.indexOf('\n}',start);
  const body=s.slice(start,end);
- assert.ok(body.indexOf('verifyReceipt(r)!==true')<body.indexOf('fs.openSync(p+'.consumed','wx')'));
+ assert.ok(body.indexOf('verifyReceipt(r)!==true')<body.indexOf("fs.openSync(p+'.consumed','wx')"));
  assert.ok(body.indexOf("return {status:'CANDIDATE_UNAVAILABLE'")>body.indexOf("return {status:'CANDIDATE_CONSUMED'"));
 });
 test('capacity remains bounded and rejects unexpected filenames',()=>{
