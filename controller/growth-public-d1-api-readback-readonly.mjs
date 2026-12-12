@@ -96,14 +96,16 @@ function growthEvidence(body){
  const d=growthDomain(body);
  if(!d)return {valid:false,code:'GROWTH_DOMAIN_MISSING'};
  const asOf=body.asOfDate;
- if(d.status!=='READY'||d.methodologyVersion!==METHOD||d.freshness!=='STORED_D1_HISTORY_ONLY'||
-  !score(d.score)||
-  !Array.isArray(d.missingFactors)||d.missingFactors.length!==0||
-  typeof d.interpretation!=='string'||
-  !d.interpretation.startsWith('Growth R2: 24/24 stored feature history -> expanding percentile -> approved W2 weights; no missing reweight')||
-  !Array.isArray(d.indicators)||d.indicators.length!==GROWTH_FEATURE_IDS.length||
-  !Array.isArray(d.trend)||d.trend.length<1||d.trend.length>367)
-  return {valid:false,code:'GROWTH_CURRENT_CONTRACT_INVALID'};
+ const currentFailures=[];
+ if(d.status!=='READY')currentFailures.push('STATUS');
+ if(d.methodologyVersion!==METHOD)currentFailures.push('METHODOLOGY');
+ if(d.freshness!=='STORED_D1_HISTORY_ONLY')currentFailures.push('FRESHNESS');
+ if(!score(d.score))currentFailures.push('SCORE');
+ if(!Array.isArray(d.missingFactors)||d.missingFactors.length!==0)currentFailures.push('MISSING_FACTORS');
+ if(typeof d.interpretation!=='string'||!d.interpretation.startsWith('Growth R2: 24/24 stored feature history -> expanding percentile -> approved W2 weights; no missing reweight'))currentFailures.push('INTERPRETATION');
+ if(!Array.isArray(d.indicators)||d.indicators.length!==GROWTH_FEATURE_IDS.length)currentFailures.push('INDICATOR_COUNT');
+ if(!Array.isArray(d.trend)||d.trend.length<1||d.trend.length>367)currentFailures.push('TREND_COUNT');
+ if(currentFailures.length)return {valid:false,code:'GROWTH_CURRENT_CONTRACT_INVALID',failed:currentFailures};
  let weighted=0;
  const cutoff=Date.parse(asOf+'T23:59:59.999Z');
  for(let i=0;i<GROWTH_FEATURES.length;i++){
