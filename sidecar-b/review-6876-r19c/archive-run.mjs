@@ -8,6 +8,7 @@ import {pathToFileURL} from 'node:url';
 import {DatabaseSync} from 'node:sqlite';
 import {CNN_KEY,CNN_VERSION,COMP_PREFIX,COMPOSITE_VERSION,cnnGroup,cnnMerge,compositeSample,compositeMerge} from './archive-core-r10.mjs';
 import {captureVerifiedCheck,publishVerifiedChecks} from './verified-checks-r10.mjs';
+import {evaluateArchiveDuplicateHandoff,LEGACY_APPROVED_BASELINE_6876} from './archive-native-successor-contract-6876.mjs';
 const APPROVED='c8ed53a3991212dd1778742cda8a86ac133e0796';
 const SRC='E:\\ZGmini\\projects\\zgmini-earnings-history-pc-release';
 const HOME='E:\\ZGmini\\data\\pc-writer';
@@ -243,10 +244,33 @@ function observeWindowsArchiveIdentity(role){
  }
 
  function fixedReceiptMatches(r,consumer){
-  const file=path.join(HOME6876,'local-core-release-last-run.json'),s=fs.lstatSync(file);
-  if(!s.isFile()||s.isSymbolicLink()||s.nlink!==1||s.size<1||s.size>4096||fs.realpathSync.native(file).toLowerCase()!==path.resolve(file).toLowerCase())return false;
-  const actual=JSON.parse(stableRead(file).toString('utf8')),at=Date.parse(actual.at);
-  return actual.source===r.sourceSha&&actual.runId===r.runId&&actual.status==='CHILD_EXIT_OBSERVED'&&actual.exitCode===0&&Number.isSafeInteger(at)&&at>=r.producer.processCreatedMs&&at<=consumer.processCreatedMs;
+  const file=path.join(HOME6876,'local-core-release-last-run.json'),stat=fs.lstatSync(file);
+  if(!stat.isFile()||stat.isSymbolicLink()||stat.nlink!==1||stat.size<1||stat.size>4096||fs.realpathSync.native(file).toLowerCase()!==path.resolve(file).toLowerCase())return false;
+  const actual=JSON.parse(stableRead(file).toString('utf8')),receiptAt=Date.parse(actual.at);
+  if(actual.source!==r.sourceSha||actual.runId!==r.runId||actual.status!=='CHILD_EXIT_OBSERVED'||actual.exitCode!==0||!Number.isSafeInteger(receiptAt)||receiptAt<r.producer.processCreatedMs||receiptAt>consumer.processCreatedMs)return false;
+  // V3's single APPROVED literal remains unchanged. This successor-only check
+  // separates the Legacy checkout identity from the exact completed Native run.
+  try{
+   const cfg=readJson(path.join(HOME6876,'config.json'));
+   const completed=readJson(path.join(HOME6876,'local-core-completed-last-run.json'));
+   const writer=readJson(path.join(HOME6876,'local-writer-last-run.json'));
+   const publication=readJson(path.join(HOME6876,'local-publication-ledger.json'));
+   const legacyHead=execFileSync('git',['rev-parse','HEAD'],{cwd:SRC,encoding:'utf8',windowsHide:true}).trim();
+   const dirty=execFileSync('git',['status','--porcelain','--untracked-files=no'],{cwd:SRC,encoding:'utf8',windowsHide:true}).trim();
+   if(dirty)return false;
+   execFileSync('git',['merge-base','--is-ancestor',LEGACY_APPROVED_BASELINE_6876,legacyHead],{cwd:SRC,windowsHide:true,stdio:'ignore'});
+   const decision=evaluateArchiveDuplicateHandoff({
+    legacy:{approvedBaseline:LEGACY_APPROVED_BASELINE_6876,head:legacyHead,configSource:cfg.source,approvedDescendant:true,worktreeClean:true},
+    nativeSelection:cfg.coreRelease,
+    completed,
+    launchReceipt:actual,
+    writer,
+    publication,
+    producerProcessCreatedAt:r.producer.processCreatedMs,
+    consumerProcessCreatedAt:consumer.processCreatedMs
+   });
+   return decision.eligible===true&&decision.skipDuplicateArchive===true;
+  }catch{return false}
  }
  function produce(claim,outcome,lane){
   try{
