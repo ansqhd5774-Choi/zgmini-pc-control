@@ -1,0 +1,32 @@
+{
+  "schema": "ZGMINI_CLINE_APPROVAL_V1",
+  "status": "APPROVED",
+  "scope": "PROPOSAL_ONLY",
+  "request": {
+    "schema": "ZGMINI_CLINE_DEVELOPMENT_REQUEST_V1",
+    "requestId": "pc-6568-cline-operator-flow-20261212-01",
+    "issueNumber": 6904,
+    "sourceRepository": "ansqhd5774-Choi/zgmini",
+    "sourceSha": "e4dd1b2769ee23664bba92426a9db78a3a9e661d",
+    "targetBranch": "codex/6568-cline-operator-flow-20261212",
+    "operation": "development-patch",
+    "allowedFiles": [
+      "docs/CLINE_OPERATOR_PROMPT_GUIDELINES_R1.md"
+    ],
+    "testProfile": "unit-focused",
+    "instruction": "Update only docs/CLINE_OPERATOR_PROMPT_GUIDELINES_R1.md. After section 4.2 and before section 5, add one concise subsection titled \"4.3 Controller 승인 Cline 개발 proposal 경로 (#6568)\". Explain, in Korean, the verified distinction between the interactive auto-free router in 4.1 and the Controller-managed development proposal operation: the latter is an Owner-authenticated pc-job request with a matching ZGMINI_CLINE_APPROVAL_V1 manifest; it acquires only the exact approved files/source SHA/branch, runs the fixed local Ollama provider/model qwen3:8b with one SDK agent iteration, zero reported cost, no tools/extensions, and returns a validated proposal only. It does not apply patches, modify operational files, or grant arbitrary command execution. State that execution PASS and private delivery DELIVERED are separate; private delivery must use the existing user-session recovery helper and verify the exact proposal hash and remote readback, because the NETWORK SERVICE Runner credential is not the user's keyring. Never synthesize approval manifests or proposals. Do not change the router, settings, source code, tests, other files, or existing wording elsewhere. Keep the new subsection brief and consistent with R3 terminology."
+  },
+  "spec": {
+    "requestId": "pc-6568-cline-operator-flow-20261212-01",
+    "issueNumber": 6904,
+    "sourceRepository": "ansqhd5774-Choi/zgmini",
+    "sourceSha": "e4dd1b2769ee23664bba92426a9db78a3a9e661d",
+    "targetBranch": "codex/6568-cline-operator-flow-20261212",
+    "operation": "development-patch",
+    "approvedAllowedFiles": [
+      "docs/CLINE_OPERATOR_PROMPT_GUIDELINES_R1.md"
+    ],
+    "testProfile": "unit-focused",
+    "instruction": "Update only docs/CLINE_OPERATOR_PROMPT_GUIDELINES_R1.md. After section 4.2 and before section 5, add one concise subsection titled \"4.3 Controller 승인 Cline 개발 proposal 경로 (#6568)\". Explain, in Korean, the verified distinction between the interactive auto-free router in 4.1 and the Controller-managed development proposal operation: the latter is an Owner-authenticated pc-job request with a matching ZGMINI_CLINE_APPROVAL_V1 manifest; it acquires only the exact approved files/source SHA/branch, runs the fixed local Ollama provider/model qwen3:8b with one SDK agent iteration, zero reported cost, no tools/extensions, and returns a validated proposal only. It does not apply patches, modify operational files, or grant arbitrary command execution. State that execution PASS and private delivery DELIVERED are separate; private delivery must use the existing user-session recovery helper and verify the exact proposal hash and remote readback, because the NETWORK SERVICE Runner credential is not the user's keyring. Never synthesize approval manifests or proposals. Do not change the router, settings, source code, tests, other files, or existing wording elsewhere. Keep the new subsection brief and consistent with R3 terminology."
+  }
+}
