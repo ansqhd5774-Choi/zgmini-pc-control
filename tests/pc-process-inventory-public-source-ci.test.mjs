@@ -27,6 +27,7 @@ test('Public PC Process Inventory source lane is exact-owner gated, hosted and r
     'ref: ${{ github.event.pull_request.head.sha }}',
     'persist-credentials: false',
     'node --test --test-concurrency=1 tests/pc-process-inventory-readonly.test.mjs',
+    'tests/growth-r2-public-d1-api-readback-readonly.test.mjs tests/growth-r2-process-probe-auth.test.mjs',
     'node --test --test-concurrency=1 tests/gmh-task-retire.test.mjs tests/pc-process-inventory-public-source-ci.test.mjs',
     'node --test --test-concurrency=1 tests/shared-resource-issue-admission.test.mjs'
   ]) assert.ok(publicWorkflow.includes(required), required);
@@ -44,6 +45,9 @@ test('Public process CI path filter includes the existing Private job source/tes
     "      - 'controller/active-task-action-fingerprint-readonly.mjs'",
     "      - 'tests/active-task-action-fingerprint-readonly.test.mjs'",
     "      - 'tests/pc-process-inventory-readonly.test.mjs'",
+    "      - 'controller/growth-r2-public-d1-api-readback-readonly.mjs'",
+    "      - 'tests/growth-r2-public-d1-api-readback-readonly.test.mjs'",
+    "      - 'tests/growth-r2-process-probe-auth.test.mjs'",
     "      - 'shared-resource/issue-admission.mjs'",
     "      - 'shared-resource/issue-admission-report.mjs'",
     "      - 'tests/shared-resource-issue-admission.test.mjs'",
