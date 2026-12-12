@@ -63,7 +63,7 @@ function growthDomain(body){
  return {snapshotDate:body.asOfDate,score:d.score,methodologyVersion:d.methodologyVersion,
   coverage:d.coverage,indicatorCount:d.indicators.length,trendPointCount:d.trend.length};
 }
-function readLocal(dataRoot,{fileSystem=fs,openDatabase=(filename)=>new DatabaseSync(filename,{readOnly:true,timeout:1000})}={}){
+export function readGrowthLocal(dataRoot,{fileSystem=fs,openDatabase=(filename)=>new DatabaseSync(filename,{readOnly:true,timeout:1000})}={}){
  const unknown={state:'UNVERIFIED',current:null,day:null};
  if(typeof dataRoot!=='string'||!path.isAbsolute(dataRoot))return unknown;
  const filename=path.join(dataRoot,'pc-writer','storage','core.sqlite');
@@ -71,7 +71,7 @@ function readLocal(dataRoot,{fileSystem=fs,openDatabase=(filename)=>new Database
  try{
   const root=fileSystem.realpathSync.native(dataRoot);
   const stat=fileSystem.lstatSync(filename);
-  if(!stat.isFile()||stat.isSymbolicLink()||!Number.isSafeInteger(stat.size)||
+  if(!stat.isFile()||stat.isSymbolicLink()||stat.nlink!==1||!Number.isSafeInteger(stat.size)||
    stat.size<100||stat.size>2_000_000_000)return unknown;
   const real=fileSystem.realpathSync.native(filename),rel=path.relative(root,real);
   if(!rel||rel==='..'||rel.startsWith('..'+path.sep)||path.isAbsolute(rel))return unknown;
@@ -127,7 +127,7 @@ function generation(a,b){
  const changed=required.some(k=>a[k]!==null&&b[k]!==null&&a[k]!==b[k]);
  return {changed,coherent:!changed&&required.every(k=>a[k]!==null&&b[k]!==null)};
 }
-function compareOne(dataRoot,{localRead=readLocal,queryFixed=readPublicMarketRows,
+function compareOne(dataRoot,{localRead=readGrowthLocal,queryFixed=readPublicMarketRows,
  fetchFixed=fetchPublic,fileSystem=fs}={}){
  return (async()=>{
   const result=base(),local=await localRead(dataRoot,{fileSystem});
