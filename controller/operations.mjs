@@ -46,6 +46,7 @@ import {inspectD05LineageReadonly,summarizeD05LineageOperation} from './d05-line
 import {inspectSectorR3DatedLedger} from './sector-r3-dated-ledger-readonly.mjs';
 import {inspectSectorR3D1ApiReadback} from './sector-r3-d1-api-readback-readonly.mjs';
 import {inspectReleaseCalendarRuntime} from './release-calendar-runtime-readonly.mjs';
+import {inspectCompanyUniverseSources} from './company-universe-sources-readonly.mjs';
 import {inspectSourceInventory} from './source-inventory-runtime-readonly.mjs';
 import {inspectProviderActivity} from './provider-activity-runtime-readonly.mjs';
 import {inspectThemeL7RuntimeReadonly} from './theme-l7-runtime-readonly.mjs';
@@ -596,6 +597,7 @@ export async function runOperation(request,context){
   let coreTaskXml=null;try{coreTaskXml=queryTask('ZGMINI-PC-Local-Core');}catch{}
   return inspectReleaseCalendarRuntime(dataRoot,{coreTaskXml});
  }
+ if(request.operation==='company-universe-sources-readonly')return inspectCompanyUniverseSources(dataRoot);
  if(request.operation==='source-inventory-runtime-readonly')return inspectSourceInventory(dataRoot);
  if(request.operation==='provider-activity-runtime-readonly')return inspectProviderActivity(dataRoot);
  if(request.operation==='market-calendar-r44-runtime-readonly')return inspectDeltaR44CheckpointEvidence(dataRoot);
