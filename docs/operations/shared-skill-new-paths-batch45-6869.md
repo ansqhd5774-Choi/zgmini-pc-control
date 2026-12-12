@@ -1,0 +1,12 @@
+# #6869 Batch45 diagnostic model and component survey
+Product pin 584c3aec41edb91ca0b3a51c467fcddc9efa9022. Seven new paths absent from consolidated B32 and product B36–44 ledgers. Static source and test inspection only.
+| Path | Blob | Classification |
+|---|---|---|
+| lib/diagnostic-layer/model.mjs | 3b9fa2f053e168e217927f0ff2ae97c189a304de | generic clamp/expanding percentile plus domain scoring functions; extract only primitive helpers after API audit |
+| lib/diagnostic-layer/score-transform-r1.mjs | 61df4c198aa35107ad38dbfb1ec0865de3ff7cb6 | observation-count lag, positive-value YoY and R1 transforms; domain policy |
+| lib/diagnostic-layer/batch-a-components.mjs | 18f70f6098552396fe8c6b1b910a6ed6fe247b8b | exact date alignment, percentile and domain-specific macro components |
+| lib/diagnostic-layer/batch-b-components.mjs | e360c288c441b73bff456ad1880d80dbb612b1f9 | shared series math, 60/252 warmup, current-vintage only; domain policy |
+| tests/diagnostic-layer-score-transform-r1.test.mjs | b149d47983b8492f2d07a8b148d9af5c969d38b4 | exact formulas, 52/60/252 warmups, observation lags, current-vintage disclaimer |
+| tests/diagnostic-layer-batch-a-components.test.mjs | 0a7ace05b250f2657478000f6eba71782ef96840 | calendar lag, exact alignment, prefix stability, quarter completeness, domain thresholds |
+| tests/diagnostic-layer-batch-b.test.mjs | a47855f71d8734764469a9d8a07fc7b3a375dde9 | registry scope, authority, endpoint allowlist, no fabricated availability, prefix stability |
+All four modules depend on series-math.mjs except model.mjs. Batch A/B and R1 use distinct transforms and warmup contracts; do not merge formulas. model.mjs expanding percentile returns fraction 0–1, series-math output rows scale 0–100 with metadata, optimized liquidity implementation is Fenwick-based; APIs are not interchangeable. Test sources inspected, not executed. Batch36 original 12 product paths and cumulative increments B36–45 cross-check: 30+8+7+9+9+9+9+7+7=95 new product paths from initial 18, product=113? Recomputed product cumulative should 18 + (12+8+7+9+9+9+9+7+7)=95; controller 199; total 294. Correction: previous B44 stated product 88 by adding B36 12 through B44 7, but 18+70=88; B45 +7 =95. Overall 294/3485, remaining3191. (Controller 199/1309; product95/2176). No runtime tests or production changes. Next audit ledger historical coverage and test execution strategy; no shared module promotion until six gates.
