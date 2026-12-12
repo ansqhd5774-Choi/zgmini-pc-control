@@ -67,8 +67,9 @@ test('different D1 stored_at cannot pass on equal scores and body',async()=>{
 
 test('API body must be the same canonical full public snapshot',async()=>{
  const setup=fixed();
+ const altered=body();altered.modelVersion='different';
  setup.fetchFixed=async()=>({state:'READ',httpStatus:200,
-  body:body({modelVersion:'different'}),rawHash:'other'});
+  body:altered,rawHash:'other'});
  const r=await inspectGrowthPublicReadback('E:/ZGmini/data',setup);
  assert.equal(r.status,'STATE_UNKNOWN');
  assert.equal(r.stages.apiBody,false);
@@ -120,13 +121,14 @@ test('local current/day must be the same stored generation',async()=>{
 });
 
 test('one observed SQLite generation change permits exactly one bounded full read repeat',async()=>{
- const a=local(),b=local();b.current={...b.current,body:JSON.stringify(body({score:score-1}))};
- b.day={...b.current};
+ const a=local(),b=local(),bBody=JSON.stringify(body({score:score-1}));
+ b.current={body:bBody,stored_at:STORED};b.day={...b.current};
  const snapshots=[a,b,b,b];let reads=0,queries=0,fetches=0;
  const r=await inspectGrowthPublicReadback('E:/ZGmini/data',{
   localRead:async()=>snapshots[Math.min(reads++,snapshots.length-1)],
-  queryFixed:async()=>{queries++;return d1();},
-  fetchFixed:async()=>{fetches++;return api();}
+  queryFixed:async()=>{queries++;return queries===1?d1():{
+   current:{body:bBody,stored_at:STORED},day:{body:bBody,stored_at:STORED}};},
+  fetchFixed:async()=>{fetches++;return fetches===1?api():{state:'READ',httpStatus:200,body:JSON.parse(bBody)};}
  });
  assert.equal(r.generation.attempts,2);
  assert.equal(r.generation.changed,true);
