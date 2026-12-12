@@ -1,0 +1,27 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {writeInvocationCandidate as write,consumeInvocationCandidate as consume} from './archive-invocation-transport-6876.mjs';
+const producer={outerPid:101,outerCreatedMs:1000,processPid:102,processCreatedMs:1100};
+const consumer={outerPid:101,outerCreatedMs:1000,processPid:103,processCreatedMs:1200};
+const receipt={producer,runId:'12345678-1234-4123-8123-123456789abc',sourceSha:'a'.repeat(40)};
+const withRoot=fn=>{const root=fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()),'archive-6876-'));try{fn(root)}finally{fs.rmSync(root,{recursive:true,force:true})}};
+const file=root=>path.join(root,'archive-101-1000.json');
+test('write and consume never grant authority',()=>withRoot(root=>{
+ assert.deepEqual(write(root,receipt),{status:'CANDIDATE_WRITTEN',executionAuthorized:false});
+ assert.deepEqual(consume(root,consumer),{status:'CANDIDATE_CONSUMED',executionAuthorized:false});
+}));
+test('second consumption denied',()=>withRoot(root=>{write(root,receipt);consume(root,consumer);assert.equal(consume(root,consumer).status,'CANDIDATE_UNAVAILABLE')}));
+test('duplicate producer cannot overwrite',()=>withRoot(root=>{write(root,receipt);const before=fs.readFileSync(file(root));assert.throws(()=>write(root,receipt));assert.deepEqual(fs.readFileSync(file(root)),before)}));
+test('missing receipt',()=>withRoot(root=>assert.equal(consume(root,consumer).status,'CANDIDATE_UNAVAILABLE')));
+test('reused outer pid',()=>withRoot(root=>{write(root,receipt);assert.equal(consume(root,{...consumer,outerCreatedMs:1001}).status,'CANDIDATE_UNAVAILABLE')}));
+test('consumer older than producer',()=>withRoot(root=>{write(root,receipt);assert.equal(consume(root,{...consumer,processCreatedMs:1050}).status,'CANDIDATE_UNAVAILABLE')}));
+test('partial JSON',()=>withRoot(root=>{fs.writeFileSync(file(root),'{');assert.equal(consume(root,consumer).status,'CANDIDATE_UNAVAILABLE')}));
+test('oversized receipt',()=>withRoot(root=>{fs.writeFileSync(file(root),'x'.repeat(4097));assert.equal(consume(root,consumer).status,'CANDIDATE_UNAVAILABLE')}));
+test('wrong schema',()=>withRoot(root=>{write(root,receipt);const r=JSON.parse(fs.readFileSync(file(root)));r.schema='other';fs.writeFileSync(file(root),JSON.stringify(r));assert.equal(consume(root,consumer).status,'CANDIDATE_UNAVAILABLE')}));
+test('existing ambiguous consumption claim denies reuse',()=>withRoot(root=>{write(root,receipt);fs.writeFileSync(file(root)+'.consumed','');assert.equal(consume(root,consumer).status,'CANDIDATE_UNAVAILABLE')}));
+test('invalid source',()=>withRoot(root=>assert.throws(()=>write(root,{...receipt,sourceSha:'bad'}))));
+test('invalid run id',()=>withRoot(root=>assert.throws(()=>write(root,{...receipt,runId:'bad'}))));
+test('non-directory root',()=>withRoot(root=>{write(root,receipt);assert.throws(()=>write(file(root),receipt));assert.equal(consume(file(root),consumer).status,'CANDIDATE_UNAVAILABLE')}));
