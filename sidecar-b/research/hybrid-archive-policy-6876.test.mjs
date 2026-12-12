@@ -250,6 +250,11 @@ test('Native Publication must match the selected source and Cycle',()=>{
  assert.equal(d.reason,'NATIVE_PUBLICATION_MISMATCH');
 });
 
+test('Native retirement blocks when Publication omits the exact Core Cycle',()=>{
+ const d=decideHybridArchive(nativeFixture({publication:{coreCycleId:null}}));
+ assert.equal(d.reason,'NATIVE_PUBLICATION_MISMATCH');
+});
+
 test('Native outer invocation must be proven and no Core cycle may remain active',()=>{
  assert.equal(decideHybridArchive(nativeFixture({outer:{sameInvocationVerified:false}})).reason,'OUTER_INVOCATION_NOT_VERIFIED');
  assert.equal(decideHybridArchive(nativeFixture({outer:{activeCoreCycle:true}})).reason,'OUTER_INVOCATION_NOT_VERIFIED');
