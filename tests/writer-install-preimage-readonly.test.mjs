@@ -185,7 +185,7 @@ test('all real approvals/writer-preimage manifests pass single-source contract a
    // an active approval. Pin the exact Git blob; any edited or new invalid
    // manifest must still fail this inventory test.
    if(name==='chart-2028-credit-supply-20261210.json'){
-    const canonicalBytes=Buffer.from(bytes.toString('utf8').replace(/\r\n/g,'\n'),'utf8');
+    const canonicalBytes=Buffer.from(bytes.toString('utf8').replace(/\r\n|\r/g,'\n'),'utf8');
     const historicalBlob=createHash('sha1').update(Buffer.concat([Buffer.from('blob '+canonicalBytes.length+'\0'),canonicalBytes])).digest('hex');
     assert.equal(historicalBlob,'3aff6416dca711c16dd7c4b6e3ae6c488f48f88f',manifestPath);
     assert.throws(()=>validatePreimageApproval(bytes,{expectedSha256:sha(bytes),manifestPath}),{code:'PREIMAGE_STAGE_MANIFEST_SCOPE_STOP'});
