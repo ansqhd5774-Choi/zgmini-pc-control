@@ -30,7 +30,7 @@ function publicBody(){
  }));
  const domain={
   id:'growth',status:'READY',methodologyVersion:'GROWTH_R2_G16_CANDIDATE_R1',
-  freshness:'STORED_D1_HISTORY_ONLY',score:52.25,missingFactors:[],
+  freshness:'STORED_D1_HISTORY_ONLY',asOfDate:DAY,score:52.25,missingFactors:[],
   inputSnapshotId:'a'.repeat(64),
   interpretation:'Growth R2: 24/24 stored feature history -> expanding percentile -> approved W2 weights; no missing reweight',
   indicators,trend:[{label:DAY,value:52.25}],
